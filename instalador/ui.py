@@ -18,7 +18,7 @@ Funções:
 - barra(atual, total, largura)        "████░░  14/17" (ASCII sem TTY)
 - autor(kit)                          o titular do LICENSE, ou "prumo"
 - abertura(kit, versao, verbo)        o painel de apresentação, só do instalar num terminal
-- linha_de_abertura(versao, operacao) ">_ prumo vX.Y.Z · remoção": a abertura nos outros casos
+- linha_de_abertura(versao, operacao) "o prumo vX.Y.Z · remoção": a abertura nos outros casos
 - simbolo(tipo)                       "✓" (ok), "!" (aviso), "✗" (erro), "·" (ja), "○" (plano),
                                       "◆" (feito), "◇" (andamento)
 - largura(saida)                      colunas para envolver: piso 60, teto 100; 80 sem TTY
@@ -47,9 +47,9 @@ FRAMES = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
 _ZERA = "\x1b[0m"
 # A paleta é a do site (docs/site): tinta e cinza quentes, e o amarelo de segurança #ffe600 como o
-# único acento. A marca é a placa do logo, tinta sobre amarelo, que se lê em fundo claro e escuro;
-# o destaque é o negrito da própria tinta do terminal. Cada cor traz o código SGR de cada perfil; o
-# perfil sem cor não pinta nada.
+# único acento. A marca é o "o" pendurado no fio, tinta sobre a placa amarela, que se lê em fundo
+# claro e escuro; o destaque é o negrito da própria tinta do terminal. Cada cor traz o código SGR de
+# cada perfil; o perfil sem cor não pinta nada.
 _CORES = {
     "marca": {"truecolor": "1;38;2;17;17;16;48;2;255;230;0", "256": "1;38;5;16;48;5;220", "16": "1;30;43"},
     "acento": {"truecolor": "38;2;255;230;0", "256": "38;5;220", "16": "33"},
@@ -339,12 +339,12 @@ def _colorir_trecho(linha, trecho, pintar, saida=None, erro=None):
     return linha[:inicio] + pintar(trecho, saida, erro) + linha[inicio + len(trecho):]
 
 
-# O logo do site: a placa amarela com o prompt.
-LOGO = ">_"
+# O logo do site: o "o" pendurado no fio, tinta sobre a placa amarela.
+LOGO = "o"
 
 
 def _placa(saida=None, erro=None):
-    """A placa do logo com folga dos dois lados; sem TTY, o prompt entre colchetes. As duas formas
+    """A placa do logo com folga dos dois lados; sem TTY, o logo entre colchetes. As duas formas
     têm a mesma largura: o título da caixa não muda de tamanho com a cor."""
     return marca(" " + LOGO + " ", saida, erro) if em_tty(saida, erro) else "[" + LOGO + "]"
 
@@ -352,7 +352,7 @@ def _placa(saida=None, erro=None):
 def abertura(kit, versao, verbo="instalação do ambiente de IA", saida=None, erro=None):
     """Painel de produto compartilhado: identidade, operação, capacidades, agentes e procedência.
 
-    No TTY, o título é o logo do site (a placa >_ e o nome em negrito), a frase em negrito, os
+    No TTY, o título é o logo do site (a placa do logo e o nome em negrito), a frase em negrito, os
     rótulos das seções em cinza e a borda fina."""
     titulo = "[" + LOGO + "] prumo" + ((" · " + versao) if versao else "")
     operacao = (verbo[:1].upper() + verbo[1:]) if verbo else "Ambiente de IA"
@@ -376,7 +376,7 @@ def abertura(kit, versao, verbo="instalação do ambiente de IA", saida=None, er
         return caixa(titulo, linhas, saida=saida, erro=erro)
 
     def logo(titulo):
-        # "[>_]" vira a placa " >_ ", da mesma largura: a borda da caixa continua alinhada.
+        # "[o]" vira a placa " o ", da mesma largura: a borda da caixa continua alinhada.
         nome, _, versao_txt = titulo[len(LOGO) + 3:].partition(" · ")
         return (_placa(saida, erro) + " " + destaque(nome, saida, erro)
                 + (fraco(" · " + versao_txt, saida, erro) if versao_txt else ""))

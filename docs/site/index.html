@@ -34,7 +34,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#111110,#ecece6);--suave:light-dark(#55554f,#a6a69f);--concreto:light-dark(#d8d8d4,#2a2a28);--concreto-2:light-dark(#ececea,#222220);--linha:light-dark(#111110,#ecece6);--fina:light-dark(#c9c9c4,#3a3a37);--amarelo:#ffe600;--o1:light-dark(#ffd600,#ffe600);--o2:light-dark(#f2a900,#ffc400);--term:#1a1a19;--term-ink:#ecece6}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
+*,*::before,*::after{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
 a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
@@ -79,9 +79,9 @@ nav a:hover{color:var(--ink)}
 .caminho{list-style:none;margin:0;padding:0}
 .caminho li{position:relative;padding:0 0 13px 36px}
 .caminho li:last-child{padding-bottom:0}
-.caminho li::after{content:"";position:absolute;top:0;left:0;width:20px;height:20px;border-radius:50%;background:var(--concreto);border:6px solid var(--linha)}
+.caminho li::after{content:"";position:absolute;top:0;left:0;width:32px;height:32px;border-radius:50%;background:var(--concreto);border:6px solid var(--linha)}
 .caminho li:last-child::after{background:linear-gradient(var(--o1),var(--o2))}
-.caminho li:not(:last-child)::before{content:"";position:absolute;left:7px;top:20px;bottom:0;width:6px;background:var(--linha)}
+.caminho li:not(:last-child)::before{content:"";position:absolute;left:13px;top:20px;bottom:0;width:6px;background:var(--linha)}
 .caminho b{font-size:16.5px;font-weight:700;letter-spacing:-.01em}
 .caminho small{font:12.5px "JetBrains Mono",monospace;color:var(--suave);margin-left:10px}
 .rota-band{background:var(--concreto)}
@@ -90,7 +90,7 @@ nav a:hover{color:var(--ink)}
 .rota{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));position:relative}
 .rota::before{content:"";position:absolute;left:0;right:0;top:15px;height:6px;background:var(--linha)}
 .rota li{position:relative;padding:44px 18px 0 0}
-.rota li::before{content:"";position:absolute;top:4px;left:0;width:28px;height:28px;border-radius:50%;background:var(--concreto);border:6px solid var(--linha)}
+.rota li::before{content:"";position:absolute;top:-2px;left:0;width:40px;height:40px;border-radius:50%;background:var(--concreto);border:6px solid var(--linha)}
 .rota li:last-child::before{background:linear-gradient(var(--o1),var(--o2))}
 .rota b{display:block;font-size:19px;font-weight:700;letter-spacing:-.01em}
 .rota small{display:block;font:13px "JetBrains Mono",monospace;color:var(--suave);margin-top:2px}
@@ -438,7 +438,7 @@ DELEGACAO 40.0% das chamadas em subagente (8/20), meta 50% VIOLADA: tarefa fecha
 <div class="term" data-term="instalador">
             <div class="barra"><i></i><i></i><i></i><span>~/projetos/loja</span></div>
 <pre><span class="p"><b>$</b> npx @bsdesenv/prumo@1.2.0 instalar --simular</span>
-<span class="d">╭─ </span><span class="k"> &gt;_ </span> <span class="b">prumo</span><span class="d"> · v1.2.0</span><span class="d"> ───────────────────────────────────────────────────╮</span>
+<span class="d">╭─ </span><span class="k"> o </span> <span class="b">prumo</span><span class="d"> · v1.2.0</span><span class="d"> ───────────────────────────────────────────────────────╮</span>
 <span class="d">│</span> <span class="b">AMBIENTE DE IA PARA AGENTES DE CÓDIGO</span>                                      <span class="d">│</span>
 <span class="d">│</span> Regras, contexto e proteção adaptados ao seu projeto.                      <span class="d">│</span>
 <span class="d">├────────────────────────────────────────────────────────────────────────────┤</span>
@@ -451,7 +451,7 @@ DELEGACAO 40.0% das chamadas em subagente (8/20), meta 50% VIOLADA: tarefa fecha
 <span class="d">│</span> statusline · atualização segura · backup na remoção                        <span class="d">│</span>
 <span class="d">├────────────────────────────────────────────────────────────────────────────┤</span>
 <span class="d">│</span> <span class="d">AGENTES SUPORTADOS</span>                                                         <span class="d">│</span>
-<span class="d">│</span> Claude Code + OpenCode · npmjs.com/package/@bsdesenv/prumo              <span class="d">│</span>
+<span class="d">│</span> Claude Code + OpenCode · npmjs.com/package/@bsdesenv/prumo                 <span class="d">│</span>
 <span class="d">│</span> MIT · Bruno Santos                                                         <span class="d">│</span>
 <span class="d">╰────────────────────────────────────────────────────────────────────────────╯</span>
 <span class="d">  projeto   ~/projetos/loja  (simulação: nada é escrito)</span>

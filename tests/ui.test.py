@@ -147,7 +147,7 @@ def main():
     abertura = ui.abertura(AQUI, "v1.6.0", "instalação do ambiente de IA", saida=sem, erro=sem)
     texto_abertura = "\n".join(abertura)
     conferir("abertura: apresenta marca, versão e operação",
-             abertura[0].startswith("+- [>_] prumo · v1.6.0")
+             abertura[0].startswith("+- [o] prumo · v1.6.0")
              and "OPERAÇÃO" in texto_abertura and "Instalação do ambiente de IA" in texto_abertura)
     conferir("abertura: explica capacidades, agentes, repositório, licença e mantenedor",
              "spec/ como fonte de verdade · skills e subagentes" in texto_abertura
@@ -163,7 +163,7 @@ def main():
              and ui.linha_de_abertura("", "atualização", saida=sem, erro=sem) == "prumo · atualização")
     conferir("linha de abertura: no TTY, a placa do logo antes do nome",
              ui.linha_de_abertura("v1.6.0", "remoção", saida=tty, erro=tty)
-             == ui.marca(" >_ ", tty, tty) + " " + ui.destaque("prumo", tty, tty) + " v1.6.0 · remoção")
+             == ui.marca(" o ", tty, tty) + " " + ui.destaque("prumo", tty, tty) + " v1.6.0 · remoção")
     abertura_remover = ui.abertura(AQUI, "v1.6.0", "remoção do ambiente de IA", saida=sem, erro=sem)
     conferir("abertura: o fluxo de remoção também identifica a operação atual",
              "Remoção do ambiente de IA" in "\n".join(abertura_remover))
@@ -174,9 +174,9 @@ def main():
     conferir("abertura: marca e hierarquia têm cor no TTY",
              "\x1b[" in texto_cor and "Diagnóstico e atualização" in ui.sem_ansi(texto_cor)
              and "AGENTES SUPORTADOS" in ui.sem_ansi(texto_cor))
-    conferir("abertura: o título é o logo do site, a placa >_ e o nome em negrito",
-             "\x1b[1;38;2;17;17;16;48;2;255;230;0m >_ \x1b[0m \x1b[1mprumo\x1b[0m" in abertura_cor[0]
-             and ui.sem_ansi(abertura_cor[0]).startswith("╭─  >_  prumo · v1.6.0 ─"))
+    conferir("abertura: o título é o logo do site, a placa o e o nome em negrito",
+             "\x1b[1;38;2;17;17;16;48;2;255;230;0m o \x1b[0m \x1b[1mprumo\x1b[0m" in abertura_cor[0]
+             and ui.sem_ansi(abertura_cor[0]).startswith("╭─  o  prumo · v1.6.0 ─"))
     conferir("abertura: sem matiz fora da paleta do site (só tinta, cinza e o amarelo da placa)",
              not re.search(r"\x1b\[[0-9;]*38;2;(122;162;247|187;154;247)", texto_cor))
     conferir("abertura: cor não altera a largura das linhas",

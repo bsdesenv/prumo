@@ -921,7 +921,8 @@ def provas():
              and "instalação cancelada: nada foi escrito" in saida
              and foto(HOME) == antes_home_ctrl)
     conferir("num terminal, o instalar abre com o painel de apresentação",
-             " >_ " in saida and "AGENTES SUPORTADOS" in saida and "travas de commit · custo e memória" in saida)
+             " o  prumo" in re.sub(r"\x1b\[[0-9;]*m", "", saida)
+             and "AGENTES SUPORTADOS" in saida and "travas de commit · custo e memória" in saida)
 
 
 def main():
