@@ -5,9 +5,10 @@ confere o projeto e escolhe o roteiro, para instalar ou para atualizar.
 
 <div align="center">
 
-<img src="docs/site/img/logo.svg" alt="" width="64">
-
-# prumo
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/site/img/prumo-escuro.svg">
+  <img src="docs/site/img/prumo-claro.svg" alt="prumo" width="440">
+</picture>
 
 **A IA trabalhando no seu projeto como alguém da casa.**
 
