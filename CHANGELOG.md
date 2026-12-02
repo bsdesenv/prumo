@@ -4,7 +4,7 @@ Uma seção por versão, e cada versão é uma tag. O `atualizar.py` grava a ver
 (`spec/_fontes/kit.json`) quando todas as cópias diretas ficam em dia, e o `aviso-kit.py` avisa o
 usuário, na abertura da sessão, quando sai tag mais nova.
 
-## Não lançado
+## v1.2.0 (02/12/2026)
 
 - **O selo do npm no README mostra a versão.** Ele apontava para o pacote `prumo`, sem escopo, e
   mostrava "package not found"; agora aponta para `@bsdesenv/prumo`. A seção 16B.8 da documentação
