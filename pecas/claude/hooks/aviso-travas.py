@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Aviso de trava desligada: hook SessionStart e Stop do Claude Code.
+
+Por que existe: trava que nao esta ligada nao roda, entao nao barra nem avisa sozinha. A de commit
+(spec/_fontes/hooks) depende do core.hooksPath do clone e do bit de execucao de cada hook: sem um ou
+outro, o git nao roda o hook, ou o ignora com uma dica, e o commit passa. E onde o projeto usa o
+opencode, o plugin do safety-net e da API da 1.x: na 2.x ele nao carrega, e a trava some sem erro.
+
+Cada evento confere o que cabe no tempo dele:
+  SessionStart  a trava de commit e, onde o opencode vale, a versao do CLI, que e lenta
+  Stop          so a trava de commit (git config e modo dos arquivos), no fim de cada resposta, que e
+                quando o usuario age; repete ate resolver
+
+O aviso vai so ao usuario (systemMessage): ligar a trava e com ele, porque grava em .git/config.
+Avisa, nunca bloqueia: toda falha sai com 0 e em silencio.
+"""
+
+import json
+import os
+import re
+import subprocess
+import sys
+
+PASTA = os.path.join("spec", "_fontes", "hooks")
+GANCHOS = ("pre-commit", "commit-msg", "pre-push")  # os hooks do git que o kit distribui
+
+
+def git(proj, *args):
+    r = subprocess.run(["git", "-C", proj, *args], capture_output=True, text=True, timeout=5)
+    return r.returncode, r.stdout.strip()
+
+
+def trava_de_commit(proj):
+    """O que deixa a trava de commit desligada; vazio se esta ligada, ou se nao ha o que travar."""
+    pasta = os.path.join(proj, PASTA)
+    rc, topo = git(proj, "rev-parse", "--show-toplevel")
+    if rc or not os.path.isdir(pasta):
+        return []
+    rel = os.path.relpath(pasta, topo)
+    _, valor = git(proj, "config", "--path", "core.hooksPath")
+    if not valor or os.path.realpath(os.path.join(topo, valor)) != os.path.realpath(pasta):
+        onde = f"aponta para {valor}" if valor else "ausente"
+        return [f"trava de commit desligada, core.hooksPath {onde} (ligar: git config core.hooksPath {rel})"]
+    sem_x = [h for h in GANCHOS if os.path.isfile(os.path.join(pasta, h)) and not os.access(os.path.join(pasta, h), os.X_OK)]
+    if sem_x:
+        return [f"o git ignora {', '.join(sem_x)}, sem permissão de execução (ligar: chmod +x "
+                + " ".join(os.path.join(rel, h) for h in sem_x) + ")"]
+    return []
+
+
+def opencode_2(proj):
+    """A versao do CLI do opencode quando o projeto usa o opencode e o CLI esta na 2.x ou mais nova."""
+    try:
+        with open(os.path.join(proj, "spec", "_fontes", "kit.json"), encoding="utf-8") as f:
+            runtimes = json.load(f).get("runtimes")
+    except (OSError, ValueError, AttributeError):
+        runtimes = None
+    usa = "opencode" in runtimes if isinstance(runtimes, list) \
+        else any(os.path.exists(os.path.join(proj, p)) for p in (".opencode", "opencode.json"))
+    if not usa:
+        return None
+    try:
+        r = subprocess.run(["opencode", "--version"], capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    m = re.match(r"\s*v?(\d+)\.", r.stdout)
+    return r.stdout.strip() if m and int(m.group(1)) >= 2 else None
+
+
+def main():
+    evento = json.load(sys.stdin).get("hook_event_name")
+    if evento not in ("SessionStart", "Stop"):
+        return
+    proj = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
+    problemas = trava_de_commit(proj)
+    v2 = opencode_2(proj) if evento == "SessionStart" else None
+    if v2:
+        problemas.append(f"safety-net fora do opencode {v2}, porque o plugin é da API da 1.x (voltar à 1.19.5)")
+    if problemas:
+        print(json.dumps({"systemMessage": "Trava desligada: " + "; ".join(problemas) + "."}, ensure_ascii=False))
+
+
+try:
+    main()
+except Exception:
+    pass
+sys.exit(0)

@@ -1,0 +1,13 @@
+---
+description: Executor pleno para o que resta decidir, nomeado na linha `Decidir:` do prompt, arquitetura, query legada, lógica sutil, debug em aberto. Tarefa já desenhada vai ao mecanico, em qualquer número de arquivos
+mode: subagent
+model: <MODELO_PLENO>
+steps: 60
+temperature: 0.1
+permission:
+  task:
+    "*": deny
+    mecanico: allow
+    explore: allow
+color: "#3182CE"
+---

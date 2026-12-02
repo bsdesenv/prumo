@@ -1,0 +1,332 @@
+"""O plano de remoção: o que pode sair do projeto, o que é do usuário e o que fica.
+
+planejar(ctx, opcoes) é puro: lê o estado e devolve (acoes, pendencias, contagem), sem escrever
+nada. Quem aplica é o acoes.executar; quem decide é este arquivo. A checagem de segurança mora
+AQUI, não no executor: apaga só entra para o que é do kit.
+
+O que é do kit:
+- peça cujo blob do destino está no histórico da origem, ou está registrado em adaptadas no
+  kit.json (quem portou à mão não perde o registro: o remover reconhece);
+- instância cujo blob é o do template — ninguém preencheu —, ou que difere do template só pelos
+  modelos que o instalar grava (o que o kit.json registra, mais o padrão que ele aplica): a
+  gravação é do instalar, não do projeto (o mesmo critério das adaptadas);
+- o spec/_fontes/kit.json, que é do kit inteiro.
+
+O que NÃO é do kit (vira pendência, nunca apaga):
+- peça ou instância editada ou preenchida: "apague à mão";
+- core.hooksPath com valor alheio;
+- memória ($MEM) sem a flag memoria;
+- o resto da pasta spec/ sem a flag spec.
+
+Formas das ações: apaga, pasta-fora, desconfig e linha-fora (as de remoção do acoes.py). O destino
+de apaga é relativo ao projeto, ou absoluto para a memória. resumo(proj, acoes) diz o plano em
+palavras de quem usa, agrupado por pasta e com contagem: é o que a tela mostra.
+
+ctx tem a forma do 271126 (kit, proj, manifesto, respostas, git, mem); git é a raiz do repositório
+ou None. opcoes é {"spec": bool, "memoria": bool}. contagem é (n_arquivos, n_pastas) do que entra
+em apaga e pasta-fora. Pendências: {"categoria", "onde", "texto", "problema"}: a categoria em
+palavra de quem usa (memória, editado, git, spec) e o id do roteiro.
+"""
+import importlib.util
+import json
+import os
+import subprocess
+
+from instalador import modelos as modelos_mod
+from instalador.respostas import HOOKS_PATH, PADRAO_MODELO, kit_json_path, ler_kit_json
+
+
+def _atualizar(kit):
+    """blob, historico e nome do atualizar.py do kit, por importlib, como o acoes faz com o main."""
+    spec = importlib.util.spec_from_file_location("atualizar_kit", os.path.join(kit, "atualizar.py"))
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+def _git(proj, *args):
+    try:
+        r = subprocess.run(["git", "-C", proj, *args], capture_output=True, text=True)
+    except OSError:
+        return 1, ""
+    return r.returncode, r.stdout.strip()
+
+
+def _arquivos_da_peca(kit, origem):
+    """A peça que é pasta abre em arquivos, como o atualizar faz; devolve caminhos relativos ao kit."""
+    base = os.path.join(kit, origem)
+    saida = []
+    if os.path.isdir(base):
+        for raiz, dirs, arqs in os.walk(base):
+            dirs[:] = sorted(d for d in dirs if d != "__pycache__")
+            for a in sorted(arqs):
+                saida.append(os.path.relpath(os.path.join(raiz, a), kit))
+    elif os.path.isfile(base):
+        saida.append(origem)
+    return saida
+
+
+def planejar(ctx, opcoes):
+    """Devolve (acoes, pendencias, (n_arquivos, n_pastas)) do que é do kit neste projeto."""
+    proj, mem, kit, man = ctx["proj"], ctx["mem"], ctx["kit"], ctx["manifesto"]
+    acoes, pend = [], []
+
+    roteiro = {"memória": "remover-memoria", "editado": "remover-editado", "git": "remover-hooks-path",
+               "spec": "remover-spec"}
+
+    def add(categoria, onde, texto):
+        pend.append({"categoria": categoria, "onde": onde, "texto": texto, "problema": roteiro[categoria]})
+
+    atualizar = _atualizar(kit)
+    kj = ler_kit_json(proj)
+    adaptadas = kj.get("adaptadas") if isinstance(kj.get("adaptadas"), dict) else {}
+    na_raiz = bool(ctx.get("git")) and os.path.realpath(ctx["git"]) == os.path.realpath(proj)
+
+    def apagavel(caminho, origem_rel):
+        """O arquivo é do kit: blob no histórico da origem, ou registrado em adaptadas."""
+        try:
+            b = atualizar.blob(caminho)
+        except OSError:
+            return False
+        if b in atualizar.historico(origem_rel):
+            return True
+        reg = adaptadas.get(atualizar.nome(proj, caminho))
+        return bool(reg) and reg.get("local") == b
+
+    def memoria(destino, origem_rel):
+        """Peça de memória: sem a flag vira pendência; com ela, a mesma regra de blob."""
+        caminho = os.path.join(mem, destino[len("$MEM/"):])
+        if not os.path.lexists(caminho):
+            return
+        if not opcoes.get("memoria"):
+            add("memória", caminho, "memória do runtime: rode com --memoria para levar")
+            return
+        if apagavel(caminho, origem_rel):
+            acoes.append({"tipo": "apaga", "destino": caminho})
+        else:
+            add("memória", caminho, "editado por você; apague à mão")
+
+    # --- peças e instâncias ---
+    for peca in man.get("pecas", []):
+        destino = peca["destino"]
+        if destino.startswith("$MEM/"):
+            for origem_rel in _arquivos_da_peca(kit, peca["origem"]):
+                memoria(destino, origem_rel)
+            continue
+        e_pasta = os.path.isdir(os.path.join(kit, peca["origem"]))
+        for origem_rel in _arquivos_da_peca(kit, peca["origem"]):
+            rel = os.path.relpath(origem_rel, peca["origem"]) if e_pasta else ""
+            rel_destino = os.path.normpath(os.path.join(destino, rel)) if rel else destino
+            caminho = os.path.join(proj, rel_destino)
+            if not os.path.lexists(caminho):
+                continue
+            if apagavel(caminho, origem_rel):
+                acoes.append({"tipo": "apaga", "destino": rel_destino})
+            else:
+                add("editado", rel_destino, "editado por você; apague à mão")
+
+    modelos_kj = kj["modelos"] if isinstance(kj.get("modelos"), dict) else {}
+
+    def escolhas_efetivas(runtime):
+        """O que o instalar pode ter gravado nesse runtime: o que o kit.json registra, mais o
+        padrão do kit para o papel sem resposta (o padrão não se grava, mas se aplica)."""
+        por_kj = modelos_kj.get(runtime) if isinstance(modelos_kj.get(runtime), dict) else {}
+        return {papel: por_kj.get(papel) or PADRAO_MODELO.get(runtime, {}).get(papel)
+                for papel in modelos_mod.PAPEIS}
+
+    def instancia_apagavel(caminho, inst):
+        """A instância é do kit: blob igual ao do template, ou diferente só pelos modelos que o
+        instalar grava (o kit.json registra, mais o padrão que ele aplica) — o mesmo critério das
+        adaptadas."""
+        template = os.path.join(kit, inst["origem"])
+        if not os.path.isfile(template):
+            return False
+        if atualizar.blob(caminho) == atualizar.blob(template):
+            return True
+        runtime = inst.get("sinal")
+        escolhas = escolhas_efetivas(runtime)
+        if not escolhas:
+            return False
+        destino = inst["destino"]
+        if destino == "opencode.json":
+            try:
+                with open(caminho, encoding="utf-8") as f:
+                    dados_proj = json.load(f)
+                with open(template, encoding="utf-8") as f:
+                    dados_tpl = json.load(f)
+            except (OSError, ValueError):
+                return False
+            return dados_proj == modelos_mod.com_modelos_opencode(dados_tpl, escolhas)
+        papel = modelos_mod.AGENTES_POR_PAPEL.get(runtime, {}).get(destino)
+        if not papel or not escolhas.get(papel):
+            return False
+        try:
+            with open(caminho, encoding="utf-8") as f:
+                texto_proj = f.read()
+            with open(template, encoding="utf-8") as f:
+                texto_tpl = f.read()
+        except OSError:
+            return False
+        esperado = modelos_mod.trocar_model(texto_tpl, escolhas[papel])
+        return esperado is not None and texto_proj == esperado
+
+    for inst in man.get("instancias", []):
+        destino = inst["destino"]
+        if destino.startswith("$MEM/"):
+            memoria(destino, inst["origem"])
+            continue
+        caminho = os.path.join(proj, destino)
+        if not os.path.lexists(caminho):
+            continue
+        # a instância confere com o template que está no kit: ninguém preencheu. O histórico não
+        # vale aqui — no pacote só as peças têm histórico; o template, todas as portas têm.
+        if instancia_apagavel(caminho, inst):
+            acoes.append({"tipo": "apaga", "destino": destino})
+        else:
+            add("editado", destino, "preenchida pelo projeto; apague à mão")
+
+    # --- o kit.json ---
+    if os.path.lexists(kit_json_path(proj)):
+        acoes.append({"tipo": "apaga", "destino": os.path.relpath(kit_json_path(proj), proj)})
+
+    # --- pastas do kit que ficariam vazias, de baixo para cima ---
+    # A remoção apaga arquivos; sem esta parte, as pastas de peças e de instâncias (.claude/agents,
+    # .opencode/..., spec/_fontes/fixtures) ficariam vazias no projeto. Só entra pasta que o plano
+    # esvazia por inteiro: conteúdo do usuário, .git, .claude e .opencode com arquivos ficam.
+    planejados = {os.path.realpath(os.path.join(proj, a["destino"]))
+                  for a in acoes if a["tipo"] == "apaga"}
+    candidatas = set()
+    for a in acoes:
+        if a["tipo"] != "apaga":
+            continue
+        caminho = a["destino"] if os.path.isabs(a["destino"]) else os.path.join(proj, a["destino"])
+        atual = os.path.realpath(os.path.dirname(caminho))
+        raiz = os.path.realpath(proj)
+        while raiz != atual and os.path.commonpath([raiz, atual]) == raiz:
+            candidatas.add(atual)
+            atual = os.path.dirname(atual)
+    for pasta in man.get("pastas", []):
+        candidatas.add(os.path.realpath(os.path.join(proj, pasta["destino"])))
+
+    vazio = {}
+
+    def esvazia(caminho):
+        if caminho in vazio:
+            return vazio[caminho]
+        try:
+            nomes = os.listdir(caminho)
+        except OSError:
+            return False
+        for nome in nomes:
+            filho = os.path.realpath(os.path.join(caminho, nome))
+            if filho in planejados:
+                continue
+            if os.path.isdir(filho) and not os.path.islink(filho) and esvazia(filho):
+                continue
+            vazio[caminho] = False
+            return False
+        vazio[caminho] = True
+        return True
+
+    for caminho in sorted(candidatas, key=lambda c: c.count(os.sep), reverse=True):
+        if not os.path.isdir(caminho) or os.path.islink(caminho):
+            continue
+        if esvazia(caminho):
+            acoes.append({"tipo": "pasta-fora", "destino": os.path.relpath(caminho, proj)})
+            planejados.add(caminho)
+            vazio[caminho] = True
+
+    # --- a trava ---
+    _, hooks = _git(proj, "config", "--get", "core.hooksPath")
+    if hooks == HOOKS_PATH:
+        acoes.append({"tipo": "desconfig", "chave": "core.hooksPath", "valor": HOOKS_PATH})
+    elif hooks:
+        add("git", "core.hooksPath",
+            "valor alheio (%s): desconfigure à mão com git config --unset core.hooksPath" % hooks)
+
+    # --- as linhas de ignore que o instalar escreveu: só as exatas do manifesto, e só as que
+    # estão lá — a segunda chamada não tem nada a fazer ---
+    caminhos = list(man.get("ignorar", {}).get("time", [])) + list(man.get("ignorar", {}).get("escolha", []))
+
+    def linhas_de(caminho):
+        try:
+            with open(os.path.join(proj, caminho), encoding="utf-8") as f:
+                return f.read().splitlines()
+        except OSError:
+            return []
+
+    for c in caminhos:
+        if c in linhas_de(".gitignore"):
+            acoes.append({"tipo": "linha-fora", "arquivo": ".gitignore", "texto": c})
+    if na_raiz:
+        code, rel = _git(proj, "rev-parse", "--git-path", "info/exclude")
+        if code == 0 and rel:
+            for c in caminhos:
+                if c in linhas_de(rel):
+                    acoes.append({"tipo": "linha-fora", "arquivo": rel, "texto": c})
+
+    # --- o que ficou ---
+    if os.path.isdir(os.path.join(proj, "spec")) and not opcoes.get("spec"):
+        add("spec", "spec/", "spec/ fica: --spec apaga a pasta inteira, com backup")
+
+    n_arquivos = sum(1 for a in acoes if a["tipo"] == "apaga")
+    n_pastas = sum(1 for a in acoes if a["tipo"] == "pasta-fora")
+    return acoes, pend, (n_arquivos, n_pastas)
+
+
+def _grupo(proj, caminho, pasta=False):
+    """A pasta que agrupa o que sai: a primeira do caminho no projeto (.claude/, spec/), o próprio
+    arquivo na raiz, e a pasta inteira, com ~, para o que é de fora, como a memória."""
+    if os.path.isabs(caminho):
+        if caminho.startswith(proj + os.sep):
+            caminho = os.path.relpath(caminho, proj)
+        else:
+            from instalador import ui
+            return ui.curto(os.path.dirname(caminho)) + "/"
+    partes = caminho.split("/", 1)
+    return partes[0] + "/" if len(partes) > 1 or pasta else partes[0]
+
+
+def _conta(n, um, varios):
+    return "%d %s" % (n, um if n == 1 else varios)
+
+
+def resumo(proj, acoes):
+    """O plano em palavras de quem usa, agrupado por pasta e com contagem, na ordem em que cada grupo
+    aparece. Devolve [{"rotulo", "valor", "indices"}]; indices são as posições das ações do grupo,
+    para quem mostra o resultado marcar o que foi feito."""
+    grupos, ordem = {}, []
+
+    def entra(chave, rotulo, i):
+        if chave not in grupos:
+            grupos[chave] = {"rotulo": rotulo, "arquivos": 0, "pastas": 0, "linhas": 0, "indices": []}
+            ordem.append(chave)
+        grupos[chave]["indices"].append(i)
+        return grupos[chave]
+
+    for i, a in enumerate(acoes):
+        if a["tipo"] == "apaga":
+            entra(("apagar", _grupo(proj, a["destino"])), "apagar", i)["arquivos"] += 1
+        elif a["tipo"] == "pasta-fora":
+            entra(("apagar", _grupo(proj, a["destino"], pasta=True)), "apagar", i)["pastas"] += 1
+        elif a["tipo"] == "linha-fora":
+            entra(("tirar", a["arquivo"]), "tirar do", i)["linhas"] += 1
+        elif a["tipo"] == "desconfig":
+            entra(("desfazer", a["chave"]), "desfazer", i)
+    saida = []
+    for chave in ordem:
+        g = grupos[chave]
+        if chave[0] == "apagar" and not chave[1].endswith("/"):  # um arquivo da raiz, como o CLAUDE.md
+            valor = chave[1]
+        elif chave[0] == "apagar":
+            partes = [_conta(g["arquivos"], "arquivo", "arquivos")] if g["arquivos"] else []
+            if g["pastas"]:
+                partes.append(_conta(g["pastas"], "pasta vazia", "pastas vazias"))
+            valor = "%s (%s)" % (chave[1], ", ".join(partes))
+        elif chave[0] == "tirar":
+            valor = "%s (%s do kit)" % (chave[1], _conta(g["linhas"], "linha", "linhas"))
+        else:
+            valor = "%s (a trava de commit que o kit ligou)" % chave[1]
+        saida.append({"rotulo": g["rotulo"], "valor": valor, "indices": g["indices"]})
+    return saida
+

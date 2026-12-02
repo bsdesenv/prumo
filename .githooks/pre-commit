@@ -1,0 +1,4 @@
+#!/bin/sh
+# Hook do próprio kit, que não vai aos projetos: a árvore que vai ao commit passa pela trava de
+# genérico. Liga-se uma vez por clone: git config core.hooksPath .githooks
+exec sh "$(git rev-parse --show-toplevel)/manutencao/verificar-generico.sh"

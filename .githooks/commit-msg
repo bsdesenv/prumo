@@ -1,0 +1,4 @@
+#!/bin/sh
+# Hook do próprio kit, que não vai aos projetos: a mensagem passa pela trava de genérico, que também
+# recusa a marca de ferramenta de IA. Liga-se uma vez por clone: git config core.hooksPath .githooks
+exec sh "$(git rev-parse --show-toplevel)/manutencao/verificar-generico.sh" --mensagem "$1"

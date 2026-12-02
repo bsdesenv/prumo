@@ -1,0 +1,32 @@
+# Check de release: todo deploy e release. O merge na branch de deploy dispara o deploy, entao o
+# commit que chega por MR tem de ser o que a ferramenta de release tagueou (vX.Y.Z).
+#
+# TEMPLATE do prumo. Acrescentar este job ao .gitlab-ci.yml (ou salvar como arquivo proprio e
+# incluir com `include: local:`) e trocar `main` pela branch de deploy. A logica mora aqui dentro, e
+# nao num script da spec/, porque a spec/ nao e versionada e o CI so enxerga o que e. O par para
+# GitHub e pecas/ci/release-github.yml, com a mesma logica.
+#
+# Sinaliza, nao bloqueia: bloquear o merge pede a opcao de MR que exige pipeline verde.
+release:tag-de-versao:
+  stage: test
+  image: alpine:3
+  variables:
+    # Clone inteiro: o raso padrao (20) pode deixar a tag de fora, e 0 traz branches e tags
+    # (docs.gitlab.com, "Limit the number of changes fetched during clone").
+    GIT_DEPTH: "0"
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main"
+  before_script:
+    - apk add --no-cache git
+    - git config --global --add safe.directory "$CI_PROJECT_DIR"
+  script:
+    # Em pipeline de MR comum o CI_COMMIT_SHA ja e o topo da branch de origem; em pipeline de merged
+    # results ele e o merge, e o topo vem em CI_MERGE_REQUEST_SOURCE_BRANCH_SHA (predefined_variables).
+    - SHA="${CI_MERGE_REQUEST_SOURCE_BRANCH_SHA:-$CI_COMMIT_SHA}"
+    - |
+      tag=$(git tag --points-at "$SHA" --list 'v*')
+      if [ -z "$tag" ]; then
+        echo "O commit $(git rev-parse --short "$SHA") chega a branch de deploy sem tag de versao. Rode o release e envie com git push --follow-tags; se a tag subiu depois, rode o job de novo."
+        exit 1
+      fi
+      echo "Release $tag"

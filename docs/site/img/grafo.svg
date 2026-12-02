@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 408" width="860" height="408" role="img" aria-labelledby="t d">
+<title id="t">A tarefa grande vira um grafo</title><desc id="d">Cinco tarefas em três ondas: o contrato primeiro, depois consulta, tela e exportação em paralelo, por fim o teste. Cada tarefa vai a um subagente: o leve no que já está desenhado, o médio só onde há decisão. A sessão principal planeja, integra e confere.</desc>
+<style>
+text{font-family:-apple-system,BlinkMacSystemFont,&quot;Segoe UI&quot;,&quot;Noto Sans&quot;,Helvetica,Arial,sans-serif;fill:#1f2328}
+.mono{font-family:ui-monospace,SFMono-Regular,&quot;SF Mono&quot;,Menlo,Consolas,&quot;Liberation Mono&quot;,monospace}
+.mute{fill:#59636e}
+.ln{stroke:#1f2328;fill:none}
+.cx{fill:#f6f8fa;stroke:#1f2328}
+.cheio{fill:#1f2328}
+.vazio{fill:#ffffff;stroke:#1f2328}
+.inv{fill:#ffffff}
+.am{fill:#ffe600}
+.preto{fill:#111110}
+@media (prefers-color-scheme: dark){
+text{fill:#f0f6fc}.mute{fill:#9198a1}.ln{stroke:#f0f6fc}.cx{fill:#161b22;stroke:#f0f6fc}
+.cheio{fill:#f0f6fc}.vazio{fill:#0d1117;stroke:#f0f6fc}.inv{fill:#0d1117}
+}
+text.preto,.preto text{fill:#111110}
+</style>
+<defs><marker id="seta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="cheio"/></marker></defs>
+<text x="24" y="24" font-size="16" font-weight="600" text-anchor="start" class="mono mute">onda 1</text>
+<text x="306" y="24" font-size="16" font-weight="600" text-anchor="start" class="mono mute">onda 2, em paralelo</text>
+<text x="588" y="24" font-size="16" font-weight="600" text-anchor="start" class="mono mute">onda 3</text>
+<path d="M272 175.0 C289.0 175.0 289.0 83.0 304 83.0" class="ln" stroke-width="2" marker-end="url(#seta)"/>
+<path d="M272 175.0 C289.0 175.0 289.0 175.0 304 175.0" class="ln" stroke-width="2" marker-end="url(#seta)"/>
+<path d="M272 175.0 C289.0 175.0 289.0 267.0 304 267.0" class="ln" stroke-width="2" marker-end="url(#seta)"/>
+<path d="M554 83.0 C571.0 83.0 571.0 175.0 586 175.0" class="ln" stroke-width="2" marker-end="url(#seta)"/>
+<path d="M554 175.0 C571.0 175.0 571.0 175.0 586 175.0" class="ln" stroke-width="2" marker-end="url(#seta)"/>
+<path d="M554 267.0 C571.0 267.0 571.0 175.0 586 175.0" class="ln" stroke-width="2" marker-end="url(#seta)"/>
+<rect x="24" y="136" width="248" height="78" rx="9" class="cx" stroke-width="2"/>
+<text x="40" y="166" font-size="18" font-weight="700" text-anchor="start">T1  o contrato</text>
+<rect x="40.75" y="178.75" width="60" height="24.5" rx="5" class="vazio" stroke-width="1.5"/><text x="70.75" y="196" font-size="15" font-weight="600" text-anchor="middle" class="mono">pleno</text>
+<rect x="306" y="44" width="248" height="78" rx="9" class="cx" stroke-width="2"/>
+<text x="322" y="74" font-size="18" font-weight="700" text-anchor="start">T2  a consulta</text>
+<rect x="322" y="86" width="89" height="26" rx="5" class="am"/><text x="366.4" y="104" font-size="15" font-weight="600" text-anchor="middle" class="mono preto">mecanico</text>
+<rect x="306" y="136" width="248" height="78" rx="9" class="cx" stroke-width="2"/>
+<text x="322" y="166" font-size="18" font-weight="700" text-anchor="start">T3  a tela</text>
+<rect x="322" y="178" width="89" height="26" rx="5" class="am"/><text x="366.4" y="196" font-size="15" font-weight="600" text-anchor="middle" class="mono preto">mecanico</text>
+<rect x="306" y="228" width="248" height="78" rx="9" class="cx" stroke-width="2"/>
+<text x="322" y="258" font-size="18" font-weight="700" text-anchor="start">T4  a exportação</text>
+<rect x="322" y="270" width="89" height="26" rx="5" class="am"/><text x="366.4" y="288" font-size="15" font-weight="600" text-anchor="middle" class="mono preto">mecanico</text>
+<rect x="588" y="136" width="248" height="78" rx="9" class="cx" stroke-width="2"/>
+<text x="604" y="166" font-size="18" font-weight="700" text-anchor="start">T5  o teste</text>
+<rect x="604" y="178" width="98" height="26" rx="5" class="am"/><text x="652.95" y="196" font-size="15" font-weight="600" text-anchor="middle" class="mono preto">navegador</text>
+<rect x="24" y="338" width="52" height="26" rx="5" class="am"/><text x="50.2" y="356" font-size="15" font-weight="600" text-anchor="middle" class="mono preto">leve</text>
+<text x="88.4" y="357" font-size="17" font-weight="400" text-anchor="start">no que já está desenhado</text>
+<rect x="24.75" y="374.75" width="60" height="24.5" rx="5" class="vazio" stroke-width="1.5"/><text x="54.75" y="392" font-size="15" font-weight="600" text-anchor="middle" class="mono">médio</text>
+<text x="97.5" y="393" font-size="17" font-weight="400" text-anchor="start">só onde há decisão</text>
+<text x="836" y="357" font-size="17" font-weight="700" text-anchor="end">A sessão principal planeja,</text>
+<text x="836" y="393" font-size="17" font-weight="700" text-anchor="end">integra e confere.</text>
+</svg>

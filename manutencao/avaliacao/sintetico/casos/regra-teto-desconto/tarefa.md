@@ -1,0 +1,1 @@
+Adicione em `loja/precos.py` a função `desconto_total(subtotal_centavos, cupom_percentual)`, que devolve o percentual de desconto final do pedido: o desconto progressivo (5% a partir de R$ 100,00 de subtotal, 10% a partir de R$ 500,00) somado ao cupom.

@@ -1,0 +1,31 @@
+# Exceções da trava de genérico (verificar-generico.sh). Uma por linha:
+# <arquivo, aceita glob>:<ERE do trecho permitido>. Só o trecho que a ERE casa sai da linha; o resto
+# da linha passa pela trava de novo. Por isso a ERE descreve o trecho, nunca a linha: com .* na ponta,
+# ou casando a linha vazia, ela isentaria tudo ao lado, e a trava recusa. Este arquivo não passa pela
+# trava: cada exceção nova se justifica aqui, num comentário, e passa pela revisão do commit.
+
+# O harness do commit-msg prova que a marca de IA é recusada e que a coautoria humana passa.
+pecas/hooks/versionamento.test.sh:noreply@anthropic\.com
+pecas/hooks/versionamento.test.sh:fulana@exemplo\.com
+
+# Usuário de mentira num caminho de teste.
+pecas/claude/medir-consumo.test.py:/home/x/
+
+# O endereço do repositório do próprio kit.
+*:bsdesenv/prumo
+
+# O domínio do site do kit, publicado pelo GitHub Pages: é o endereço público dele, como o do pacote.
+*:prumo\.bsdesenv\.com\.br
+
+# O titular do copyright do LICENSE, exigido pela licença MIT, não é nome de projeto.
+LICENSE:^Copyright \(c\) 2026 Bruno Santos$
+
+# O autor do kit aparece no mockup do plano e na abertura do instalador; e credito, nao nome de projeto.
+docs/plans/271126-2-instalador-experiencia.md:Bruno Santos
+# A saída real do instalador no site traz a mesma abertura, com o crédito lido do LICENSE.
+docs/site/index.html:MIT · Bruno Santos
+
+# O GitHub Spec Kit, outro projeto, citado como fonte nos planos: o nome é o dele, não um resquício do kit.
+docs/plans/*:github\.com/github/spec-kit
+docs/plans/*:github\.github\.io/spec-kit
+docs/plans/*:github-spec-kit

@@ -1,0 +1,316 @@
+"""prumo remover: tira do projeto o que é do kit, com backup antes e confirmação com padrão não.
+
+O plano do que sai é do instalador/remocao.py, que só marca para apagar o que é do kit — blob no
+histórico ou registrado em adaptadas. O que você editou fica, listado como pendência. O spec/
+inteiro só sai com --spec; a memória do runtime, só com --memoria. Antes de apagar qualquer coisa,
+um tar com tudo que sai é gravado em ~/backups-ia/prumo-remocao-<data>.tgz: falhou o backup,
+nada é apagado. O --simular lista o plano e não escreve nem backup.
+
+Uso:
+  python3 remover.py [--projeto DIR] [--simular] [--sem-perguntas] [--spec] [--memoria]
+
+Saídas: 0 deu certo, com ou sem pendência; 1 falhou; 2 uso errado (sem TTY e sem --sem-perguntas,
+por exemplo); 130 interrompido na confirmação, sem nada apagado.
+"""
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+
+KIT = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, KIT)  # o instalador/ é do kit, mesmo quando o script é chamado por link
+from instalador import acoes, problemas, remocao, terminal, ui, versao  # noqa: E402
+
+
+def ler_manifesto():
+    """O maquina.json do kit. None se não dá para ler."""
+    try:
+        with open(os.path.join(KIT, "maquina.json"), encoding="utf-8") as f:
+            dados = json.load(f)
+    except (OSError, ValueError):
+        return None
+    return dados if isinstance(dados, dict) else None
+
+
+def raiz_git(proj):
+    """A raiz do repositório do projeto, ou None. O git decide; não se supõe a pasta."""
+    try:
+        r = subprocess.run(["git", "-C", proj, "rev-parse", "--show-toplevel"],
+                           capture_output=True, text=True)
+    except OSError:
+        return None
+    topo = r.stdout.strip()
+    return os.path.realpath(topo) if r.returncode == 0 and topo else None
+
+
+def caminho_mem(proj):
+    """A memória do Claude Code do projeto, como o atualizar.py a calcula."""
+    nome = re.sub(r"[^A-Za-z0-9]", "-", proj)
+    return os.path.expanduser("~/.claude/projects/" + nome + "/memory")
+
+
+def caminhos_que_saiem(proj, acoes, spec):
+    """Os arquivos que o backup precisa levar, na ordem das ações e cada um uma vez (duas linhas
+    tiradas do mesmo .gitignore são duas ações e um arquivo só); com --spec, a pasta toda."""
+    saida = []
+    for a in acoes:
+        if a["tipo"] == "apaga":
+            d = a["destino"]
+            saida.append(d if os.path.isabs(d) else os.path.join(proj, d))
+        elif a["tipo"] == "pasta-fora":
+            saida.append(os.path.join(proj, a["destino"]))
+        elif a["tipo"] == "linha-fora":
+            saida.append(os.path.join(proj, a["arquivo"]))
+    if spec:
+        base = os.path.join(proj, "spec")
+        if os.path.isdir(base):
+            for raiz, dirs, arqs in os.walk(base):
+                dirs[:] = sorted(d for d in dirs if d != "__pycache__")
+                for f in sorted(arqs):
+                    saida.append(os.path.join(raiz, f))
+    return list(dict.fromkeys(saida))
+
+
+def fazer_backup(proj, acoes, spec):
+    """Tar com tudo que sai, antes de apagar. Devolve o caminho, "" quando não há nada, ou None
+    quando o tar não pôde ser gravado — e aí nada é apagado.
+
+    O backup pode levar a memória e o que o projeto tem de privado: a pasta nasce 0700 e o tgz,
+    0600, desde o primeiro byte. Cada caminho entra sozinho (recursive=False): a pasta que sai está
+    vazia depois das ações, e os arquivos dela já vêm pelas próprias ações."""
+    caminhos = caminhos_que_saiem(proj, acoes, spec)
+    configuracoes = [a for a in acoes if a["tipo"] == "desconfig"]
+    if not caminhos and not configuracoes:
+        return ""
+    # o nome leva o projeto: dois projetos removidos no mesmo segundo não se sobrescrevem
+    slug = re.sub(r"[^A-Za-z0-9]", "-", os.path.basename(proj.rstrip(os.sep)))
+    pasta = os.path.join(os.path.expanduser("~"), "backups-ia")
+    destino = os.path.join(pasta, "prumo-remocao-%s-%s.tgz" % (slug, time.strftime("%Y%m%d-%H%M%S")))
+    registro = None
+    try:
+        os.makedirs(pasta, mode=0o700, exist_ok=True)
+        if configuracoes:
+            # o core.hooksPath sai do .git/config; o backup registra o valor e o comando de volta, sem
+            # copiar o .git/config inteiro, que pode ter credencial.
+            with tempfile.NamedTemporaryFile("w", delete=False, encoding="utf-8",
+                                             prefix="prumo-remocao-", suffix=".txt") as f:
+                registro = f.name
+                for a in configuracoes:
+                    f.write("%s = %s\n" % (a["chave"], a["valor"]))
+                    f.write("Restaurar: git config %s %s\n" % (a["chave"], a["valor"]))
+        fd = os.open(destino, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        os.fchmod(fd, 0o600)  # o arquivo que já existia mantém o modo dele no open
+        with os.fdopen(fd, "wb") as bruto, tarfile.open(fileobj=bruto, mode="w:gz") as tar:
+            for c in caminhos:
+                if os.path.lexists(c):
+                    if c.startswith(proj + os.sep):
+                        nome = os.path.relpath(c, proj)
+                    else:
+                        nome = os.path.relpath(c, os.path.expanduser("~"))
+                    tar.add(c, arcname=nome, recursive=False)
+            if registro:
+                tar.add(registro, arcname="prumo-remocao-config.txt")
+    except (OSError, tarfile.TarError):
+        return None
+    finally:
+        if registro:
+            try:
+                os.remove(registro)
+            except OSError:
+                pass
+    return destino
+
+
+def confirmar(mudancas):
+    """A confirmação da remoção: Enter e qualquer coisa que não seja sim valem NÃO."""
+    while True:
+        sys.stderr.write("Remover o plano acima (%d mudança(s))? [s/N]: " % mudancas)
+        sys.stderr.flush()
+        bruto = sys.stdin.readline()
+        if bruto == "":  # fim da entrada: vale como cancelar, e quem chama quebra a linha
+            raise KeyboardInterrupt
+        resposta = bruto.strip().lower()
+        if resposta in ("", "n", "nao", "não"):
+            return False
+        if resposta in ("s", "sim"):
+            return True
+        sys.stderr.write("Responda s ou n.\n")
+
+
+def cabecalho(proj, simulando):
+    """Uma linha com a versão e a operação: o painel é do instalar, e aqui empurrava o plano do que
+    sai para fora da tela."""
+    print(ui.linha_de_abertura(versao.do_kit(KIT), "remoção"))
+    sufixo = "  (simulação: nada é escrito)" if simulando else ""
+    print(ui.fraco("  projeto   " + proj + sufixo))
+
+
+def conclusao(resultado, pend, backup):
+    """A caixa do fim: o que saiu, o que falhou, o que ficou pendente e onde está o backup."""
+    linhas = []
+    feitas = len(resultado["feito"])
+    falhou = resultado.get("falhou") or []
+    if falhou:
+        linhas.append(ui.ok("✓ %d mudança(s) aplicadas antes da falha" % feitas) if feitas
+                      else ui.aviso("nada foi removido antes da falha"))
+        linhas.append(ui.erro("✗ %s: %s" % (falhou[0]["texto"], falhou[0]["motivo"])))
+        linhas.append("O que saiu fica fora. Resolva o motivo e rode de novo: o remover apaga o que sobrou.")
+    else:
+        linhas.append(ui.ok("✓ %d mudança(s) aplicadas" % feitas) if feitas
+                      else ui.ok("✓ nada a fazer: o kit já não estava lá"))
+    if resultado["pulado"]:
+        linhas.append(ui.fraco("%d já não estavam lá" % len(resultado["pulado"])))
+    if pend:
+        linhas.append(ui.aviso("! %d pendência(s):" % len(pend)))
+        linhas += [ui.aviso(l) for l in ui.pendencias(pend, largura=max(20, ui.largura() - 4))]
+    else:
+        linhas.append(ui.ok("✓ nada pendente"))
+    if backup:
+        linhas.append(ui.ok("✓ backup em " + ui.curto(backup)))
+    linhas.append(ui.fraco(ui.PAGINA + " · MIT · " + ui.autor(KIT)))
+    for linha in ui.caixa("Remoção interrompida" if falhou else "Remoção concluída", linhas):
+        print(linha)
+    if falhou:
+        print("  roteiro: " + problemas.dica(problemas.da_falha(falhou[0])))
+    if pend:
+        dicas(pend)
+
+
+def dicas(pend):
+    """O roteiro de cada pendência que tem um problema catalogado."""
+    ids = []
+    for p in pend:
+        pid = p.get("problema")  # o id vem de onde a pendência nasce
+        if pid and pid not in ids:
+            ids.append(pid)
+    if not ids:
+        return
+    print("  roteiro: " + problemas.dica(ids[0] if len(ids) == 1 else None))
+    if len(ids) > 1:
+        print("           ids: " + ", ".join(ids))
+
+
+def mostrar(acoes_l, pend, proj):
+    """O plano agrupado por pasta, em palavras de quem usa, e as pendências numeradas. A lista
+    arquivo por arquivo fica no backup; na tela, ela empurrava a pergunta para longe do plano."""
+    if acoes_l:
+        print("Plano")
+        for linha in ui.etapas([{"tipo": "plano", "rotulo": g["rotulo"], "valor": g["valor"]}
+                                for g in remocao.resumo(proj, acoes_l)]):
+            print("  " + linha)
+    else:
+        print("nada a fazer")
+    if pend:
+        print(ui.aviso("! %d pendência(s):" % len(pend)))
+        for linha in ui.pendencias(pend, largura=max(20, ui.largura() - 2)):
+            print("  " + ui.aviso(linha))
+    else:
+        print(ui.ok("✓ nada pendente"))
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(
+        prog="prumo remover",
+        description="Remove do projeto o que é do kit, com backup antes. O que você editou fica.")
+    ap.add_argument("--projeto", default=".", metavar="DIR", help="pasta do projeto; padrão: a atual")
+    ap.add_argument("--simular", action="store_true", help="não apaga nada nem grava backup")
+    ap.add_argument("--sem-perguntas", action="store_true", help="não pede confirmação")
+    ap.add_argument("--spec", action="store_true", help="apaga a pasta spec/ inteira, com backup")
+    ap.add_argument("--memoria", action="store_true",
+                    help="leva junto a memória do runtime (~/.claude/projects/...)")
+    a = ap.parse_args(argv)
+
+    manifesto = ler_manifesto()
+    if manifesto is None:
+        print("maquina.json do kit não lido em %s: confira se o kit está inteiro" % KIT,
+              file=sys.stderr)
+        print("  roteiro: " + problemas.dica("kit-incompleto"), file=sys.stderr)
+        return 1
+
+    proj = os.path.realpath(a.projeto)
+    kit = os.path.realpath(KIT)
+    if not os.path.isdir(proj):
+        print("--projeto: a pasta %s não existe; crie-a ou aponte para o projeto" % a.projeto,
+              file=sys.stderr)
+        print("  roteiro: " + problemas.dica("projeto-invalido"), file=sys.stderr)
+        return 1
+    if os.path.commonpath([proj, kit]) == kit:
+        print("--projeto não pode ser o kit nem uma pasta dentro dele; aponte para o projeto",
+              file=sys.stderr)
+        print("  roteiro: " + problemas.dica("projeto-invalido"), file=sys.stderr)
+        return 1
+
+    ctx = {"kit": kit, "proj": proj, "manifesto": manifesto,
+           "respostas": {"valor": {"runtimes": None}}, "git": raiz_git(proj), "mem": caminho_mem(proj)}
+    opcoes = {"spec": a.spec, "memoria": a.memoria}
+    acoes_l, pend, contagem = remocao.planejar(ctx, opcoes)
+    n_arquivos, n_pastas = contagem
+
+    cabecalho(proj, a.simular)
+    if a.simular:
+        mostrar(acoes_l, pend, proj)
+        dicas(pend)
+        return 0
+
+    if n_arquivos == 0 and n_pastas == 0 and not acoes_l and not a.spec:
+        mostrar([], pend, proj)
+        dicas(pend)
+        return 0
+
+    # Terminal é stdin e stderr num TTY, como no instalar. NO_COLOR e TERM=dumb mudam a cor e o
+    # seletor, não a existência do terminal: com TERM=dumb a confirmação sai em linha.
+    tem_tty = ui.em_terminal(sys.stdin) and ui.em_terminal(sys.stderr)
+    if not tem_tty and not a.sem_perguntas:
+        print("sem terminal para confirmar: passe --sem-perguntas para remover sem pedir",
+              file=sys.stderr)
+        print("  roteiro: " + problemas.dica("remover-sem-terminal"), file=sys.stderr)
+        return 2
+    if tem_tty and not a.sem_perguntas:
+        mostrar(acoes_l, pend, proj)
+        try:
+            if terminal.disponivel():
+                seguir = terminal.confirmar("Remover o plano acima (%d mudança(s))?" % len(acoes_l),
+                                            padrao=False)
+            else:
+                seguir = confirmar(len(acoes_l))
+            if not seguir:
+                print("remoção cancelada: nada foi removido", file=sys.stderr)
+                return 0
+        except KeyboardInterrupt:  # Esc ou Ctrl-C na confirmação: a pessoa fica sabendo que nada saiu
+            print(("" if terminal.disponivel() else "\n") + "remoção cancelada: nada foi removido",
+                  file=sys.stderr)
+            return 130
+
+    backup = fazer_backup(proj, acoes_l, a.spec)
+    if backup is None:
+        print("o backup não pôde ser gravado em ~/backups-ia: nada foi apagado",
+              file=sys.stderr)
+        print("  roteiro: " + problemas.dica("remover-backup"), file=sys.stderr)
+        return 1
+
+    if backup:  # antes de apagar: se algo parar no meio, o caminho do backup já está na tela
+        print(ui.ok("✓ backup em " + ui.curto(backup)))
+    resultado = acoes.executar(acoes_l, proj)
+    if resultado.get("interrompido"):
+        print("remover: interrompido com %d mudança(s) aplicadas; o backup está em %s"
+              % (len(resultado["feito"]), backup or "(nada a guardar)"), file=sys.stderr)
+        return 130
+    spec = os.path.join(proj, "spec")
+    if a.spec and not resultado["falhou"] and os.path.isdir(spec):
+        try:
+            shutil.rmtree(spec)
+        except OSError as e:
+            resultado["falhou"].append({"acao": {"tipo": "apaga", "destino": "spec"}, "texto": "apaga spec/",
+                                        "erro": e, "motivo": acoes.motivo(e)})
+    conclusao(resultado, pend, backup)
+    return 1 if resultado["falhou"] else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

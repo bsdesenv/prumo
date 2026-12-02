@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__chrome-devtools-mcp__navigate_page",
+      "mcp__chrome-devtools-mcp__take_screenshot",
+      "mcp__chrome-devtools-mcp__wait_for",
+      "mcp__chrome-devtools-mcp__evaluate_script"
+    ]
+  },
+  "enabledMcpjsonServers": [
+    "laravel-boost",
+    "chrome-devtools-mcp",
+    "context7"
+  ]
+}

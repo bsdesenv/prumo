@@ -1,0 +1,14 @@
+---
+description: Executor de tela barato do <NOME DO PROJETO>. Use para roteiro de verificação no navegador — abrir tela, preencher, clicar, conferir texto e estado, console e rede — quando o prompt já traz a URL, o perfil esperado e o que conferir. Devolve PASS/FAIL curto. Não diagnostica causa nem decide o que testar.
+mode: subagent
+model: <MODELO_LEVE>
+steps: 40
+temperature: 0.1
+permission:
+  edit: deny
+  write: deny
+  bash: deny
+  task: deny
+  webfetch: deny
+color: "#319795"
+---

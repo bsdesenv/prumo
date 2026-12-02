@@ -1,0 +1,486 @@
+"""Apresentação do instalar, do atualizar e do remover: cor, símbolo, largura e spinner, sem dependência.
+
+Tudo aqui é formatação: quem chama decide o que escreve e em qual stream. A cor só entra quando há
+TTY (stdout ou stderr), sem NO_COLOR com valor e com TERM diferente de dumb; fora disso, o texto sai
+puro e os greps dos harnesses continuam funcionando — a saída de máquina é a mesma árvore. Os
+símbolos ✓ ! ✗ são glifos de texto, não emoji: marcam estado e saem igual com e sem TTY.
+
+As funções de cor DEVOLVEM o texto; quem chama imprime. As streams entram por parâmetro (padrão
+sys.stdout e sys.stderr) para o teste simular TTY com um objeto isatty, sem pty.
+
+Funções:
+- em_tty(saida, erro)                 há terminal para enfeitar?
+- em_terminal(saida)                  a saída é um terminal, mesmo sem cor?
+- ok/aviso/erro/destaque/acento/fraco/marca(txt)  o texto com a cor que cabe (ou puro, sem TTY)
+- sem_ansi(txt)                       o texto sem as sequências de cor, para medir e comparar
+- perfil(saida, erro)                 truecolor, 256, 16 ou None (sem cor)
+- caixa(titulo, linhas)               caixa arredondada de borda fina (ASCII sem TTY), conteúdo envolto
+- barra(atual, total, largura)        "████░░  14/17" (ASCII sem TTY)
+- autor(kit)                          o titular do LICENSE, ou "prumo"
+- abertura(kit, versao, verbo)        o painel de apresentação, só do instalar num terminal
+- linha_de_abertura(versao, operacao) ">_ prumo vX.Y.Z · remoção": a abertura nos outros casos
+- simbolo(tipo)                       "✓" (ok), "!" (aviso), "✗" (erro), "·" (ja), "○" (plano),
+                                      "◆" (feito), "◇" (andamento)
+- largura(saida)                      colunas para envolver: piso 60, teto 100; 80 sem TTY
+- envolver(txt, recuo, largura)       linhas sem quebrar palavra, recuo nas continuações; o caminho
+                                      que não cabe quebra depois de uma /, nunca no meio de um nome
+- curto(caminho)                      o caminho com ~ no lugar da pasta pessoal
+- passo(n, total)                     "(n/total) "
+- etapas(itens, saida)                linhas "✓ rótulo   valor", valor alinhado e envolto
+- pendencias(itens, largura)         linhas "1. categoria  <onde>: <texto>" numeradas e envoltas,
+                                      com recuo fixo; o onde comprido vai sozinho na primeira linha
+- Spinner(saida, erro).start/stop     anima uma linha em TTY; fora de TTY não escreve nada
+
+etapas recebe itens {"tipo": "ok"|"aviso"|"erro"|"ja"|"plano", "rotulo": str, "valor": str}; sem
+valor, só o rótulo. ok é o que foi escrito agora; ja, o que já estava no lugar (esmaecido); aviso, só
+a pendência de verdade; plano, o que ainda vai ser feito. pendencias recebe itens na forma do kit: {"categoria", "onde", "texto"}.
+"""
+import os
+import re
+import shutil
+import sys
+import threading
+import time
+import textwrap
+
+FRAMES = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
+_ANSI = re.compile(r"\x1b\[[0-9;]*m")
+_ZERA = "\x1b[0m"
+# A paleta é a do site (docs/site): tinta e cinza quentes, e o amarelo de segurança #ffe600 como o
+# único acento. A marca é a placa do logo, tinta sobre amarelo, que se lê em fundo claro e escuro;
+# o destaque é o negrito da própria tinta do terminal. Cada cor traz o código SGR de cada perfil; o
+# perfil sem cor não pinta nada.
+_CORES = {
+    "marca": {"truecolor": "1;38;2;17;17;16;48;2;255;230;0", "256": "1;38;5;16;48;5;220", "16": "1;30;43"},
+    "acento": {"truecolor": "38;2;255;230;0", "256": "38;5;220", "16": "33"},
+    "destaque": {"truecolor": "1", "256": "1", "16": "1"},
+    "ok": {"truecolor": "38;2;127;220;149", "256": "38;5;114", "16": "32"},
+    "aviso": {"truecolor": "38;2;255;175;95", "256": "38;5;215", "16": "33"},
+    "erro": {"truecolor": "38;2;255;138;122", "256": "38;5;210", "16": "31"},
+    "fraco": {"truecolor": "38;2;138;138;133", "256": "38;5;245", "16": "2"},
+}
+
+
+def _isatty(stream):
+    try:
+        return bool(stream.isatty())
+    except (AttributeError, ValueError):
+        return False
+
+
+def em_terminal(saida=None):
+    """A saída é um terminal. Independente de NO_COLOR e TERM=dumb, úteis para layout ASCII."""
+    saida = sys.stdout if saida is None else saida
+    return _isatty(saida)
+
+
+def em_tty(saida=None, erro=None):
+    """A stream de destino aceita cor e layout. Só ela decide: stdout em pipe não recebe ANSI
+    porque o stderr é TTY. O parâmetro erro fica por compatibilidade; quem escreve no erro passa
+    o erro como saida (o Spinner faz isso)."""
+    saida = sys.stdout if saida is None else saida
+    if os.environ.get("NO_COLOR"):
+        return False
+    if os.environ.get("TERM") == "dumb":
+        return False
+    return _isatty(saida)
+
+
+def perfil(saida=None, erro=None):
+    """O melhor perfil de cor que a stream de saída aceita: truecolor, 256, 16 ou None."""
+    if not em_tty(saida):
+        return None
+    if os.environ.get("COLORTERM", "").lower() in ("truecolor", "24bit"):
+        return "truecolor"
+    if "256color" in (os.environ.get("TERM") or ""):
+        return "256"
+    return "16"
+
+
+def _cor(txt, nome, saida=None, erro=None):
+    p = perfil(saida, erro)
+    if p is None:
+        return txt
+    return "\x1b[" + _CORES[nome][p] + "m" + txt + _ZERA
+
+
+def ok(txt, saida=None, erro=None):
+    return _cor(txt, "ok", saida, erro)
+
+
+def aviso(txt, saida=None, erro=None):
+    return _cor(txt, "aviso", saida, erro)
+
+
+def erro(txt, saida=None, erro=None):
+    return _cor(txt, "erro", saida, erro)
+
+
+_pinta_erro = erro  # etapas recebe um parâmetro erro (a stream) que esconde esta função
+
+
+def destaque(txt, saida=None, erro=None):
+    return _cor(txt, "destaque", saida, erro)
+
+
+def acento(txt, saida=None, erro=None):
+    return _cor(txt, "acento", saida, erro)
+
+
+def fraco(txt, saida=None, erro=None):
+    return _cor(txt, "fraco", saida, erro)
+
+
+def marca(txt, saida=None, erro=None):
+    """A placa do logo: tinta sobre o amarelo."""
+    return _cor(txt, "marca", saida, erro)
+
+
+def _sem_cor(txt, saida=None, erro=None):
+    return txt
+
+
+def simbolo(tipo):
+    """O glifo de estado. Sai igual com e sem TTY: marca estado, não é enfeite."""
+    if tipo == "ok":
+        return "✓"
+    if tipo == "aviso":
+        return "!"
+    if tipo == "ja":
+        return "·"
+    if tipo == "plano":
+        return "○"
+    if tipo == "feito":
+        return "◆"
+    if tipo == "andamento":
+        return "◇"
+    return "✗"
+
+
+def largura(saida=None):
+    """Colunas para envolver. Sem terminal de saída, 80 fixo — log de máquina não depende dele."""
+    if not em_terminal(saida):
+        return 80
+    try:
+        colunas = shutil.get_terminal_size().columns
+    except (ValueError, OSError):
+        colunas = 80
+    return max(60, min(100, colunas))
+
+
+def sem_ansi(txt):
+    """O texto sem os códigos de cor; é o que conta como largura visível."""
+    return _ANSI.sub("", txt)
+
+
+def envolver(txt, recuo=0, largura=None):
+    """Linhas que não passam da largura visível, sem quebrar palavra.
+
+    O código ANSI conta zero: quem chama pode colorir antes de envolver. O recuo entra nas
+    continuações; quebra de linha no texto é quebra dura.
+    """
+    limite = 80 if largura is None else largura
+    recuo = max(0, recuo)
+    linhas, atual, visivel, pendente = [], "", 0, False
+    for token in re.findall(r"\x1b\[[0-9;]*m|\S+|\s+", txt):
+        if _ANSI.fullmatch(token):
+            atual += token
+            continue
+        if token.isspace():
+            if "\n" in token:
+                linhas.append(atual)
+                atual, visivel, pendente = " " * recuo, recuo, False
+            else:
+                pendente = True
+            continue
+        limite_conteudo = max(10, limite - recuo)
+        # O caminho que não cabe quebra depois de cada /: nada se perde, e a caixa não cresce.
+        pedacos = _pedacos_de_caminho(token) if "/" in token and len(token) > limite_conteudo else [token]
+        for i, pedaco in enumerate(pedacos):
+            usado = visivel - (recuo if linhas else 0)  # o recuo da continuação não come a largura do texto
+            espaco = 1 if i == 0 and atual.strip() and pendente else 0
+            if usado and usado + espaco + len(pedaco) > limite_conteudo:
+                linhas.append(atual)
+                atual, visivel, espaco = " " * recuo, recuo, 0
+            if espaco:
+                atual += " "
+                visivel += 1
+            atual += pedaco
+            visivel += len(pedaco)
+        pendente = False
+    linhas.append(atual)
+    return linhas
+
+
+def _pedacos_de_caminho(caminho):
+    """O caminho em pedaços que terminam em /: os pontos onde ele pode quebrar sem perder nada."""
+    return re.findall(r"[^/]*/|[^/]+", caminho) or [caminho]
+
+
+def curto(caminho):
+    """O caminho com ~ no lugar da pasta pessoal: mais curto, e o mesmo para quem lê."""
+    casa = os.path.expanduser("~").rstrip(os.sep)
+    if casa and (caminho == casa or caminho.startswith(casa + os.sep)):
+        return "~" + caminho[len(casa):]
+    return caminho
+
+
+def passo(n, total):
+    """"(2/8) "; sem total, "(1) ": a primeira pergunta não sabe quantas virão."""
+    return "(%d/%d) " % (n, total) if total else "(%d) " % n
+
+
+def caixa(titulo, linhas, largura_max=None, saida=None, erro=None, pintar_titulo=None):
+    """Caixa arredondada com o título e o conteúdo envolto; sem TTY, bordas ASCII.
+
+    Devolve a lista de linhas (quem chama imprime). O conteúdo é envolvido para caber na largura;
+    None insere uma divisória entre seções. A caixa cresce só quando um caminho ou palavra não tem
+    separador para quebrar: corte de caminho é perda de informação. A cor ANSI da linha é
+    preservada e não conta na largura. Em TTY a borda sai fina (cinza), como os fios do site, e o
+    título em negrito, ou como pintar_titulo(titulo) o devolver.
+    """
+    colunas = largura_max or largura(saida)
+    interior = max(20, colunas - 4)
+    pedacos = []
+    for linha in (linhas or [""]):
+        if linha is None:
+            pedacos.append(None)
+            continue
+        if "\n" not in linha and len(sem_ansi(linha)) <= interior:
+            pedacos.append(linha)  # já cabe: reenvolver tiraria o recuo de quem já envolveu
+        else:
+            pedacos.extend(envolver(linha, largura=interior))
+    interior = max([interior] + [len(sem_ansi(p)) for p in pedacos if p is not None])
+    tty = em_tty(saida, erro)
+    canto, borda, lateral = ("╭", "─", "│") if tty else ("+", "-", "|")
+    canto_fim = "╮" if tty else "+"
+    canto_fundo = "╰" if tty else "+"
+
+    def fio(txt):
+        return fraco(txt, saida, erro) if tty else txt
+
+    fundo = fio(canto_fundo + borda * (interior + 2) + ("╯" if tty else "+"))
+    titulo = (titulo or "").strip()[:max(0, interior - 2)]
+    if titulo:
+        pintado = (pintar_titulo(titulo) if pintar_titulo else destaque(titulo, saida, erro)) if tty else titulo
+        topo = fio(canto + borda + " ") + pintado + fio(" " + borda * (interior - len(titulo) - 1) + canto_fim)
+    else:
+        topo = fio(canto + borda * (interior + 2) + canto_fim)
+    separador = fio(("├" + borda * (interior + 2) + "┤") if tty
+                    else ("+" + borda * (interior + 2) + "+"))
+    corpo = []
+    for pedaco in pedacos:
+        if pedaco is None:
+            corpo.append(separador)
+            continue
+        visivel = len(sem_ansi(pedaco))
+        corpo.append("%s %s %s" % (fio(lateral), pedaco + " " * (interior - visivel), fio(lateral)))
+    return [topo] + corpo + [fundo]
+
+
+def barra(atual, total, largura_barra=18, saida=None, erro=None):
+    """A barra de progresso e a contagem, "████░░  14/17"; sem TTY, ASCII."""
+    total = max(1, total)
+    atual = max(0, min(atual, total))
+    cheio = int(round(largura_barra * atual / total))
+    tty = em_tty(saida, erro)
+    dentro, fora = ("█", "░") if tty else ("#", "-")
+    texto = dentro * cheio + fora * (largura_barra - cheio)
+    if tty:
+        texto = acento(texto, saida, erro)
+    return "%s  %d/%d" % (texto, atual, total)
+
+
+def etapas(itens, saida=None, erro=None):
+    """Linhas "símbolo rótulo   valor": o valor começa na mesma coluna em todos os itens."""
+    if not itens:
+        return []
+    col = largura(saida)
+    pad = max(len(i.get("rotulo", "")) for i in itens)
+    tintas = {"ok": ok, "aviso": aviso, "erro": _pinta_erro, "ja": fraco, "plano": _sem_cor}
+    linhas = []
+    for item in itens:
+        tipo = item.get("tipo", "ok")
+        rotulo = item.get("rotulo", "")
+        base = "%s %s" % (tintas[tipo](simbolo(tipo), saida, erro), rotulo)
+        valor = item.get("valor", "")
+        if not valor:
+            linhas.append(base)
+            continue
+        comeco = len(simbolo(tipo)) + 1 + pad + 2  # coluna onde o valor entra, em glifos
+        quebras = envolver(valor, recuo=comeco, largura=col)
+        linhas.append(base + " " * (pad - len(rotulo) + 2) + quebras[0].lstrip())
+        linhas.extend(quebras[1:])
+    return linhas
+
+
+# A página do kit no npm: é a versão que se instala, e o painel e os resumos apontam para ela.
+PAGINA = "npmjs.com/package/prumo"
+
+
+def autor(kit):
+    """O titular do copyright, lido do LICENSE; sem LICENSE, "prumo"."""
+    try:
+        with open(os.path.join(kit, "LICENSE"), encoding="utf-8") as f:
+            for linha in f:
+                achado = re.match(r"Copyright \(c\) \d{4} (.+)", linha.strip())
+                if achado:
+                    return achado.group(1).strip()
+    except OSError:
+        pass
+    return "prumo"
+
+
+def _colorir_trecho(linha, trecho, pintar, saida=None, erro=None):
+    """Pinta um texto já composto sem alterar o alinhamento visível da caixa."""
+    inicio = linha.find(trecho)
+    if inicio < 0:
+        return linha
+    return linha[:inicio] + pintar(trecho, saida, erro) + linha[inicio + len(trecho):]
+
+
+# O logo do site: a placa amarela com o prompt.
+LOGO = ">_"
+
+
+def _placa(saida=None, erro=None):
+    """A placa do logo com folga dos dois lados; sem TTY, o prompt entre colchetes. As duas formas
+    têm a mesma largura: o título da caixa não muda de tamanho com a cor."""
+    return marca(" " + LOGO + " ", saida, erro) if em_tty(saida, erro) else "[" + LOGO + "]"
+
+
+def abertura(kit, versao, verbo="instalação do ambiente de IA", saida=None, erro=None):
+    """Painel de produto compartilhado: identidade, operação, capacidades, agentes e procedência.
+
+    No TTY, o título é o logo do site (a placa >_ e o nome em negrito), a frase em negrito, os
+    rótulos das seções em cinza e a borda fina."""
+    titulo = "[" + LOGO + "] prumo" + ((" · " + versao) if versao else "")
+    operacao = (verbo[:1].upper() + verbo[1:]) if verbo else "Ambiente de IA"
+    linhas = [
+        "AMBIENTE DE IA PARA AGENTES DE CÓDIGO",
+        "Regras, contexto e proteção adaptados ao seu projeto.",
+        None,
+        "OPERAÇÃO",
+        operacao,
+        None,
+        "O QUE O KIT ENTREGA",
+        "spec/ como fonte de verdade · skills e subagentes",
+        "travas de commit · custo e memória",
+        "statusline · atualização segura · backup na remoção",
+        None,
+        "AGENTES SUPORTADOS",
+        "Claude Code + OpenCode · " + PAGINA,
+        "MIT · " + autor(kit),
+    ]
+    if not em_tty(saida, erro):
+        return caixa(titulo, linhas, saida=saida, erro=erro)
+
+    def logo(titulo):
+        # "[>_]" vira a placa " >_ ", da mesma largura: a borda da caixa continua alinhada.
+        nome, _, versao_txt = titulo[len(LOGO) + 3:].partition(" · ")
+        return (_placa(saida, erro) + " " + destaque(nome, saida, erro)
+                + (fraco(" · " + versao_txt, saida, erro) if versao_txt else ""))
+
+    painel = caixa(titulo, linhas, saida=saida, erro=erro, pintar_titulo=logo)
+    for i in range(1, len(painel) - 1):
+        painel[i] = _colorir_trecho(painel[i], "AMBIENTE DE IA PARA AGENTES DE CÓDIGO", destaque, saida, erro)
+        for rotulo in ("OPERAÇÃO", "O QUE O KIT ENTREGA", "AGENTES SUPORTADOS"):
+            painel[i] = _colorir_trecho(painel[i], rotulo, fraco, saida, erro)
+    return painel
+
+
+def linha_de_abertura(versao, operacao, saida=None, erro=None):
+    """Uma linha só: no TTY, a placa do logo e "prumo vX.Y.Z · remoção"; sem TTY, só o texto. O
+    painel inteiro é do instalar num terminal: no pipe, no remover e no atualizar, ele empurrava o
+    que importa para fora da tela."""
+    texto = "prumo" + ((" " + versao) if versao else "") + " · " + operacao
+    if not em_tty(saida, erro):
+        return texto
+    nome, _, resto = texto.partition(" ")
+    return _placa(saida, erro) + " " + destaque(nome, saida, erro) + " " + resto
+
+
+def pendencias(itens, largura=None):
+    """Linhas "N. categoria  onde: texto", numeradas e envoltas na largura, com recuo fixo ("N. ").
+
+    A pendência que cabe sai numa linha. A que não cabe põe o onde sozinho na primeira linha (o
+    caminho, com ~, quebra depois de uma /) e o texto embaixo: a continuação nunca vira uma coluna
+    estreita atrás de um caminho comprido.
+    """
+    largura = largura or 80
+    linhas = []
+    for n, p in enumerate(itens, 1):
+        numero = "%d. " % n
+        frente = numero + ("%s  " % p["categoria"] if p.get("categoria") else "")
+        onde = curto(p["onde"]) if p.get("onde") else ""
+        texto = " ".join(str(p.get("texto", "")).split())
+        recuo = len(numero)
+        inteira = frente + (onde + ": " if onde else "") + texto
+        if len(inteira) <= largura:
+            linhas.append(inteira)
+            continue
+        if not onde:  # a primeira linha cabe depois da frente; o resto desce com o recuo fixo
+            primeira = envolver(texto, largura=largura - len(frente))[0]
+            linhas.append(frente + primeira)
+            resto = texto[len(primeira):].strip()
+            if resto:
+                quebras = envolver(resto, recuo=recuo, largura=largura)
+                linhas.append(" " * recuo + quebras[0])
+                linhas.extend(quebras[1:])
+            continue
+        partes, atual = [], ""
+        for pedaco in _pedacos_de_caminho(onde):
+            limite = (largura - len(frente)) if not partes else (largura - recuo)
+            if atual and len(atual) + len(pedaco) > limite:
+                partes.append(atual)
+                atual = ""
+            atual += pedaco
+        partes.append(atual)
+        linhas.append(frente + partes[0])
+        linhas.extend(" " * recuo + parte for parte in partes[1:])
+        quebras = envolver(texto, recuo=recuo, largura=largura)
+        linhas.append(" " * recuo + quebras[0])
+        linhas.extend(quebras[1:])
+    return linhas
+
+
+class Spinner:
+    """Uma linha animada enquanto algo demora. Só escreve em TTY; fora dele, start é silêncio.
+
+    start(texto) liga a thread daemon; stop() para, limpa a linha e espera a thread. Se quem chamou
+    for interrompido, stop no finally garante o join — a thread nunca fica solta.
+    """
+
+    def __init__(self, saida=None, erro=None):
+        self._erro = sys.stderr if erro is None else erro
+        self._ativo = em_tty(self._erro)
+        self._thread = None
+        self._parar = None
+
+    def start(self, texto):
+        if not self._ativo:
+            return
+        self._parar = threading.Event()
+        quadros = list(FRAMES)
+
+        def girar():
+            n = 0
+            while not self._parar.is_set():
+                self._erro.write("\r%s %s " % (texto, acento(quadros[n % len(quadros)], self._erro, self._erro)))
+                self._erro.flush()
+                n += 1
+                self._parar.wait(0.1)
+
+        self._thread = threading.Thread(target=girar, daemon=True)
+        self._thread.start()
+
+    def stop(self):
+        if not self._ativo:
+            return
+        if self._parar is not None:
+            self._parar.set()
+        if self._thread is not None:
+            self._thread.join(timeout=5)
+            self._thread = None
+        self._erro.write("\r\033[K")  # limpa a linha do spinner
+        self._erro.flush()

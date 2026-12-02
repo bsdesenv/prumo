@@ -1,0 +1,8 @@
+---
+name: pleno
+description: Executor pleno do <NOME DO PROJETO>. Use quando resta decisão técnica local, nomeada na linha `Decidir:` do prompt — desenhar query, escolher entre abordagens, adaptar padrão a caso novo, debug de uma camada com stack trace. Sem decisão para nomear, a tarefa é do `mecanico`, em qualquer número de arquivos. Não usar para decisão de arquitetura nem para tarefa cujo critério de pronto ainda está sendo descoberto.
+model: <MODELO_PLENO>
+effort: high
+maxTurns: 60
+tools: Read, Edit, Write, Grep, Glob, Bash, Agent, Skill, WebFetch, mcp__laravel-boost, mcp__context7
+---

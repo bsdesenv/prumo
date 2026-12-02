@@ -1,0 +1,184 @@
+#!/usr/bin/env sh
+# pre-push: todo deploy e um release. Recusa o push direto para a branch de deploy de um commit sem
+# a tag vX.Y.Z que a ferramenta de release cria. Quando o deploy entra por PR ou MR, quem cobra e o
+# workflow de release do CI; este hook pega o atalho que o contorna.
+#
+# Sem nenhuma tag v* no repositorio o projeto nao versiona, e o hook sai da frente: quem sinaliza
+# a pendencia e a checagem 7D do spec-analyze.
+#
+# Na branch de trabalho (BRANCH_RELEASE) o hook nao recusa: confere e AVISA, e quem sobe decide. Se
+# ha commit desde a ultima tag, calcula a versao (comando de release com --dry-run) e:
+#   - com terminal: pergunta se faz a release agora (s roda a release e para o push, para o
+#     proximo levar a tag; qualquer outra resposta deixa subir);
+#   - sem terminal (o VS Code roda o hook sem /dev/tty): para o push UMA vez por commit, com a
+#     decisao na primeira linha do stderr, que e a que o VS Code mostra. O SHA avisado fica em
+#     .git/release-avisada (nao versionado); sincronizar de novo deixa passar.
+#
+# No push da BRANCH_RELEASE roda tambem a verificacao da doc (verificar-inventario.sh e
+# verificar-documentacao.sh, os que existirem; ~5 s). E o unico momento em que ela corre: no commit
+# seria lento demais, e sem ela a doc envelhece sem ninguem ver. Verde: nada muda. Vermelha com
+# terminal: avisa e deixa subir. Vermelha sem terminal: para UMA vez por commit, com a decisao na
+# primeira linha; o SHA fica em .git/verificacao-avisada (nao versionado) e o proximo push passa.
+# Se o aviso de release tambem para no mesmo push, e uma parada so, com as duas mensagens, e os dois
+# SHAs ficam marcados: nunca duas paradas seguidas para o mesmo commit.
+#
+# Overrides por variavel de ambiente, SO DE TESTE (o harness nao tem npm nem terminal):
+#   PRE_PUSH_COMANDO_RELEASE   substitui COMANDO_RELEASE
+#   PRE_PUSH_COMANDO_VERIFICAR comando unico (sh -c) no lugar dos dois scripts de verificacao
+#   PRE_PUSH_RESPOSTA         se definida, substitui a leitura de /dev/tty e conta como "ha terminal"
+#
+# Ativo pelo mesmo core.hooksPath do pre-commit. Escapar num push especifico:
+#   git push --no-verify
+
+# ============================================
+# CONFIGURACAO (ajustar por projeto)
+# ============================================
+
+# A branch cujo push dispara o deploy.
+BRANCH_DEPLOY="main"
+
+# A branch de trabalho, a que abre PR para BRANCH_DEPLOY: o push dela avisa (e oferece) a release
+# em vez de recusar.
+# Preenchido pelo COMO-REPLICAR com a branch de trabalho, a que abre PR para BRANCH_DEPLOY. Vazio
+# desliga o aviso e a verificacao.
+BRANCH_RELEASE=""
+
+# O comando que calcula a versao pelos commits, sobe, escreve o changelog e cria a tag.
+COMANDO_RELEASE="npm run release"
+
+# Os scripts da verificacao da doc, relativos a raiz. Os que nao existirem sao pulados.
+SCRIPTS_VERIFICAR="spec/_fontes/verificar-inventario.sh spec/_fontes/verificar-documentacao.sh"
+
+# ============================================
+
+[ -n "$(git tag --list 'v*' | head -n 1)" ] || exit 0
+
+COMANDO_RELEASE="${PRE_PUSH_COMANDO_RELEASE:-$COMANDO_RELEASE}"
+
+# Ha alguem para responder? O VS Code le o stderr por pipe. Sem o -t 2, um VS Code aberto de um
+# terminal herdaria o /dev/tty, e o push ficaria esperando uma resposta que ninguem ve.
+ha_terminal() {
+  [ -n "${PRE_PUSH_RESPOSTA+x}" ] && return 0
+  [ -t 2 ] && ( : </dev/tty ) 2>/dev/null
+}
+
+# Roda a verificacao da doc para um push da BRANCH_RELEASE. Devolve 1 para parar o push.
+verificar_doc() {
+  sha="$1"
+  marca=$(git rev-parse --git-path verificacao-avisada)
+  [ "$(cat "$marca" 2>/dev/null)" != "$sha" ] || return 0
+
+  falhas=""
+  if [ -n "${PRE_PUSH_COMANDO_VERIFICAR+x}" ]; then
+    sh -c "$PRE_PUSH_COMANDO_VERIFICAR" </dev/null >/dev/null 2>&1 || falhas="$PRE_PUSH_COMANDO_VERIFICAR"
+  else
+    raiz=$(git rev-parse --show-toplevel 2>/dev/null) || return 0
+    for script in $SCRIPTS_VERIFICAR; do
+      [ -f "$raiz/$script" ] || continue
+      (cd "$raiz" && sh "$script" </dev/null >/dev/null 2>&1) || falhas="$falhas $script"
+    done
+  fi
+  [ -n "$falhas" ] || return 0
+  falhas="${falhas# }"
+
+  if ha_terminal; then
+    echo "pre-push: a doc ou o inventario divergem do codigo ($falhas). Para ver: sh ${falhas%% *}" >&2
+    return 0
+  fi
+
+  echo "$sha" >"$marca"
+  echo "pre-push: a doc ou o inventario divergem do codigo; rode sh ${falhas%% *}. Sincronizar de novo sobe assim mesmo." >&2
+  echo "  Falhou: $falhas. O aviso vale uma vez por commit; commit novo, aviso novo." >&2
+  return 1
+}
+
+# Avisa (e oferece) a release de um push para a BRANCH_RELEASE. Devolve 0 para deixar subir.
+avisar_release() {
+  sha="$1"
+  ultima=$(git describe --tags --abbrev=0 --match 'v*' "$sha" 2>/dev/null) || return 0
+  [ "$(git rev-list --count "$ultima..$sha")" -gt 0 ] || return 0
+
+  marca=$(git rev-parse --git-path release-avisada)
+  [ "$(cat "$marca" 2>/dev/null)" != "$sha" ] || return 0
+
+  # stdin do hook e a lista de refs: o comando de release nao pode le-la.
+  versoes=$($COMANDO_RELEASE -- --dry-run </dev/null 2>&1 \
+    | sed -n 's/.*bumping version in package\.json from \([0-9][0-9.]*\) to \([0-9][0-9.]*\).*/\1 \2/p' | head -n 1)
+  versao=""
+  tipo=""
+  if [ -n "$versoes" ]; then
+    de="${versoes% *}"
+    para="${versoes#* }"
+    if [ "${de%%.*}" != "${para%%.*}" ]; then tipo="major"
+    elif [ "$(echo "$de" | cut -d. -f2)" != "$(echo "$para" | cut -d. -f2)" ]; then tipo="minor"
+    else tipo="patch"; fi
+    versao="v$para"
+  fi
+
+  # Pergunta so quando o sha empurrado e o HEAD (a release commita em cima dele) e ha terminal.
+  tem_terminal=0
+  if [ "$sha" = "$(git rev-parse HEAD)" ]; then
+    if [ -n "${PRE_PUSH_RESPOSTA+x}" ]; then
+      tem_terminal=1
+    elif ha_terminal; then
+      tem_terminal=1
+    fi
+  fi
+
+  if [ "$tem_terminal" -eq 1 ]; then
+    printf 'pre-push: a %s vai subir sem release. Fazer a release%s agora? [s/N] ' \
+      "$BRANCH_RELEASE" "${versao:+ $versao ($tipo)}" >&2
+    if [ -n "${PRE_PUSH_RESPOSTA+x}" ]; then
+      resposta="$PRE_PUSH_RESPOSTA"
+      echo "$resposta" >&2
+    else
+      read -r resposta </dev/tty || resposta=""
+    fi
+    case "$resposta" in
+      s | S) ;;
+      *) return 0 ;;
+    esac
+
+    if ! git diff --quiet || ! git diff --cached --quiet; then
+      echo "pre-push: ha alteracao rastreada nao commitada; o package.json alterado entraria no commit da release." >&2
+      echo "  Commite ou guarde (git stash) e tente de novo." >&2
+      return 1
+    fi
+    if ! saida=$($COMANDO_RELEASE </dev/null 2>&1); then
+      echo "pre-push: a release falhou:" >&2
+      echo "$saida" >&2
+      return 1
+    fi
+    echo "pre-push: release $versao criada (commit e tag). Faca o push de novo para subir junto." >&2
+    return 1
+  fi
+
+  echo "$sha" >"$marca"
+  echo "pre-push: a $BRANCH_RELEASE vai subir sem release${versao:+ (seria a $versao, $tipo)}. Com release: $COMANDO_RELEASE e sincronize. Sem release: sincronize de novo." >&2
+  echo "  O aviso vale uma vez por commit; commit novo, aviso novo." >&2
+  return 1
+}
+
+while read -r _ref_local sha_local ref_remota _sha_remota; do
+  if [ -n "$BRANCH_RELEASE" ] && [ "$ref_remota" = "refs/heads/$BRANCH_RELEASE" ]; then
+    case "$sha_local" in *[!0]*) ;; *) continue ;; esac
+    # As duas conferencias rodam sempre, para uma parada so carregar as duas mensagens.
+    parar=0
+    verificar_doc "$sha_local" || parar=1
+    avisar_release "$sha_local" || parar=1
+    [ "$parar" -eq 0 ] || exit 1
+    continue
+  fi
+  [ "$ref_remota" = "refs/heads/$BRANCH_DEPLOY" ] || continue
+  # sha zerado e remocao da branch remota, nao release: fica com o git.
+  case "$sha_local" in *[!0]*) ;; *) continue ;; esac
+
+  if [ -z "$(git tag --points-at "$sha_local" --list 'v*')" ]; then
+    echo "pre-push: o commit $(git rev-parse --short "$sha_local") vai para $BRANCH_DEPLOY sem tag de versao." >&2
+    echo "  $COMANDO_RELEASE" >&2
+    echo "  git push --follow-tags   # commit e tag no mesmo push" >&2
+    exit 1
+  fi
+done
+
+exit 0

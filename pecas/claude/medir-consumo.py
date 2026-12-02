@@ -1,0 +1,1054 @@
+#!/usr/bin/env python3
+"""Mede o consumo de token deste projeto nos dois runtimes.
+
+Uso:  python3 .claude/medir-consumo.py [--dias N] [--kit COMMIT] [--gravar-baseline]  (rodar na raiz do projeto)
+
+Claude Code: os .jsonl de ~/.claude/projects/<raiz-do-projeto>/, inclusive os de subagente em
+<sessao>/subagents/. opencode: as sessoes abertas nesta raiz no SQLite de
+~/.local/share/opencode/opencode.db, que e um banco so para a maquina inteira.
+
+Responde o que decide o gasto: quanto contexto foi relido, quantas idas ao servidor custou, o que
+ocupava o contexto, de que o custo e feito (leitura e gravacao de cache, entrada, saida), quanto
+pesa o preambulo de cada agente e quanto do trabalho desceu para subagente. Com
+.claude/consumo-baseline.json presente, imprime o delta contra ela; so --gravar-baseline a
+substitui, para a referencia nao andar sozinha a cada medicao.
+
+Abre o custo pelo que decide: RACIOCINIO da sessao principal por esforco, GRAVACAO (inicio,
+incremento, regravacao e a causa dela, e a fatia gravada com TTL de 1 h), TAXA DE ACERTO do cache (principal e subagentes, com alerta abaixo do piso), as REGRAVACOES inteiras com a causa e o TTL recomendado, ERROS por classe, LOTE e SAIDA por agente. Campo que uma
+versao do Claude Code nao grava cai numa heuristica, nunca numa excecao.
+
+Fora dos runtimes, mede pelo git da mesma janela (bloco QUALIDADE): o retrabalho, que e o fix que
+volta a um arquivo de feat ou refactor recente, e o CUSTO POR ENTREGA, que e o custo que o token
+sozinho nao mostra. Com --dias, mostra tambem o retrabalho da janela de mesmo tamanho que termina
+no commit do kit (--kit, ou o que .claude/consumo-kit guarda), para a serie.
+
+O custo de uma sessao e a soma do contexto de cada chamada, e o contexto so cresce: por isso o
+numero de idas ao servidor pesa mais que o tamanho de qualquer resposta.
+"""
+
+import bisect
+import collections
+import datetime as dt
+import glob
+import json
+import os
+import re
+import sqlite3
+import statistics
+import subprocess
+import sys
+
+RAIZ = os.getcwd()
+# O Claude Code nomeia a pasta de transcripts trocando por "-" cada caractere da raiz que nao e letra
+# nem digito; versoes antigas so trocavam a "/". Numa raiz com "." ou "_" as duas pastas existem, e a
+# antiga guarda o historico: le as duas, sem repetir.
+DIR = os.path.expanduser("~/.claude/projects/" + re.sub(r"[^A-Za-z0-9]", "-", RAIZ))
+DIR_ANTIGO = os.path.expanduser("~/.claude/projects/" + RAIZ.replace("/", "-"))
+OPENCODE_DB = os.path.expanduser("~/.local/share/opencode/opencode.db")
+BASELINE = os.path.join(RAIZ, ".claude", "consumo-baseline.json")
+# O commit do kit que o projeto tomou como marco: so uma linha. E dado do projeto, nao do kit, e por
+# isso mora em arquivo, que a atualizacao do kit nao sobrescreve. Sem --kit e sem o arquivo, nao ha serie.
+KIT_ARQ = os.path.join(RAIZ, ".claude", "consumo-kit")
+
+# Os precos moram em precos.json, ao lado deste script: uma tabela so, lida por medidor e hooks.
+# PRUMO_PRECOS aponta outra tabela (só o harness usa; em projeto vale o precos.json ao lado).
+CAMINHO_PRECOS = os.environ.get("PRUMO_PRECOS") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "precos.json")
+
+
+def carregar_precos(caminho=CAMINHO_PRECOS):
+    """(modelos, gravacao) do precos.json. Ausente ou invalido: sem modelos (todo modelo sai em
+    SEM PRECO) e a gravacao padrao, com uma linha no stderr."""
+    try:
+        with open(caminho, encoding="utf-8") as f:
+            dados = json.load(f)
+        modelos = dados["modelos"]
+        if not isinstance(modelos, dict):
+            raise ValueError("modelos")
+        gravacao = {"5m": float(dados["gravacao"]["5m"]), "1h": float(dados["gravacao"]["1h"])}
+        return modelos, gravacao
+    except (OSError, ValueError, KeyError, TypeError):
+        print(f"precos.json ausente ou invalido: {caminho}", file=sys.stderr)
+        return {}, {"5m": 1.25, "1h": 2.0}
+
+
+MODELOS, GRAVACAO = carregar_precos(CAMINHO_PRECOS)
+# Gravacao de cache em multiplo do input: 1,25x no TTL de 5 min e 2x no de 1 h, que o usage separa
+# em cache_creation. Os multiplicadores moram em precos.json.
+GRAVACAO_5M = GRAVACAO["5m"]
+GRAVACAO_1H = GRAVACAO["1h"]
+# Os componentes do custo, na ordem em que o relatorio os lista.
+COMPONENTES = {
+    "leitura": "leitura de cache",
+    "gravacao": "gravacao de cache",
+    "entrada": "entrada",
+    "saida": "saida",
+}
+IMG_TOK = 1400  # aproximacao de uma imagem de tela no contexto
+CHARS_POR_TOKEN = 3.6  # aproximacao de texto e JSON, no contexto e no que a resposta escreveu
+TETO = 200_000  # contexto por chamada acima do qual a sessao ja devia ter sido limpa
+META_LOTE = 60  # % maximo de respostas com uma so ferramenta
+# % minimo de chamadas em subagente onde a sessao e o modelo forte. No opencode a sessao ja e o
+# modelo barato e escala para o pro: la delegar nao baixa custo, e a meta nao se aplica.
+META_DELEGACAO = 50
+# % do custo, do contexto ou das chamadas de subagente numa sessao so a partir do qual o relatorio
+# descreve aquela sessao, nao um habito: no
+# projeto de origem, uma sessao somou 54% do contexto do mes e 1.848 das ~2.900 chamadas de subagente.
+META_CONCENTRACAO = 50
+JANELA_RETRABALHO = dt.timedelta(days=14)  # um fix volta a um arquivo de feat ou refactor de ate 14 dias antes
+CONVENCIONAL = re.compile(r"(feat|fix|refactor)(\([^)]*\))?!?:")
+# Gravacao de cache: abaixo disto, o que sobra alem do crescimento do contexto e granularidade do
+# bloco de cache, nao causa. O contexto que encolhe abaixo de 70% do anterior e compactacao.
+REGRAVACAO_MINIMA = 5_000
+ENCOLHEU = 0.7
+TTL_5M, TTL_1H = 5, 60  # minutos; sem o detalhe do usage tudo paga o de 5 min, entao o TTL tambem
+# Taxa de acerto do cache da conversa principal, leitura / (leitura + gravacao + entrada), na janela
+# medida: abaixo do piso e alerta, com amostra de pelo menos MIN_ACERTO chamadas. O piso fica abaixo do
+# que a principal sustenta (97 a 98% em 30 dias de dois projetos, com TTL de 1 h) e acima do que uma
+# regravacao por pausa a cada poucas dezenas de turnos ja custa. Subagente nao tem piso: roda sem pausa e abre transcript
+# novo, entao a taxa dele e informativa. Dia com menos de MIN_ACERTO_DIA chamadas nao conta.
+PISO_ACERTO = 90.0
+MIN_ACERTO = 100
+MIN_ACERTO_DIA = 20
+MAX_REGRAVACOES = 10  # regravacoes inteiras listadas, as de maior custo
+# A conta do TTL (§4.4 do plano de cache): 1 h paga 0,75 x n a mais por turno e cada pausa de 5 a 60 min
+# que ele cobre poupa ~1,2 x C; compensa quando ha uma pausa dessas a cada 1,6 x C / n turnos.
+K_TTL = 1.6
+SEM_ESFORCO = "sem esforco"  # a linha do assistant sem o campo effort
+# toolDenialKind: o que o usuario recusou ou interrompeu e qualidade; o resto e a trava do ambiente
+NEGACAO_USUARIO = {"user-rejected", "interrupted"}
+# Sem toolDenialKind, o texto do resultado: a recusa e a interrupcao do usuario tem frase propria do Claude Code
+TEXTO_USUARIO = re.compile(r"doesn't want to proceed|interrupted by user", re.I)
+CLASSES_ERRO = {"ambiente": "negacao do ambiente", "usuario": "negacao do usuario", "falha": "saida diferente de zero"}
+# Ferramentas cuja 2a palavra e subcomando (None: qualquer palavra simples; conjunto: so estas). Nas
+# demais ela e argumento (`cat arquivo`, `python3 script.py`) e nunca sai no relatorio.
+SUBCOMANDO = {
+    "git": None, "npm": None, "yarn": None, "pnpm": None, "composer": None, "docker": None, "gh": None,
+    "systemctl": None, "kubectl": None, "cargo": None, "go": None, "pip": None, "pip3": None, "apt": None,
+    "apt-get": None, "brew": None, "php": {"artisan"},
+}
+PALAVRA = re.compile(r"[a-z][a-z-]{0,19}")  # sem caminho, ponto, aspa, `=`, `$` nem flag: so nome de subcomando
+# Prefixo do comando Bash que nao diz o que ele faz: `cd <dir> &&` e atribuicoes `VAR=valor`.
+# Envelope (`sudo`, `env`, `time`) fica como cabeca: cada um tem flags proprias com e sem argumento,
+# e pular errado poe o argumento (`sudo --user <nome>`) no relatorio. Em 07/11/2026, 2 de 2.319
+# comandos Bash comecavam com envelope.
+PREFIXO_BASH = re.compile(
+    r"""\s*(?:cd\s+(?:"[^"]*"|'[^']*'|[^\s&;]+)\s*(?:&&|;)|[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|\S*))\s*""")
+
+
+def preco(modelo, prompt=0):
+    """(input, output, leitura de cache) em US$/MTok, ou None fora da tabela. Busca o ID exato, sem o
+    contexto `[...]` nem a data `-AAAAMMDD`; nunca cai em prefixo nem em modelo vizinho. Faixa
+    `acima_de` vale quando o prompt da chamada passa dela."""
+    linha = MODELOS.get(re.sub(r"-\d{8}$", "", re.sub(r"\[[^\]]*\]$", "", modelo)))
+    if linha is None:
+        return None
+    if "acima_de" in linha and prompt > linha["acima_de"]:
+        linha = linha["acima"]
+    return linha["entrada"], linha["saida"], linha["leitura"]
+
+
+def fmt(n):
+    return f"{n / 1e9:.2f}B" if n >= 1e9 else f"{n / 1e6:.0f}M" if n >= 1e6 else f"{n / 1e3:.0f}k"
+
+
+def corte(argv):
+    """Primeiro dia medido (ISO) e a janela em dias; sem --dias, o historico inteiro."""
+    if "--dias" in argv:
+        n = int(argv[argv.index("--dias") + 1])
+        return (dt.date.today() - dt.timedelta(days=n)).isoformat(), n
+    return "0000-00-00", None
+
+
+def novo(rotulo_ocupacao):
+    return {
+        "ctx": [],
+        "ctx_agente": collections.defaultdict(list),  # o contexto de cada chamada, por agente, a principal incluida
+        "transcr": collections.defaultdict(set),  # transcripts com chamada de cada agente (so o Claude Code)
+        "custo": 0.0,
+        "saida": 0,
+        "saida_sub": 0,  # a parte da saida que veio de subagente, para a media dos dois sair separada
+        "piso": 0,  # respostas em que o escrito venceu o usage gravado (so o Claude Code)
+        "comp": collections.Counter(),
+        "pre": collections.defaultdict(list),
+        "sub": 0,
+        "por_modelo": collections.defaultdict(collections.Counter),
+        "por_agente": collections.defaultdict(collections.Counter),
+        "sem_preco": collections.Counter(),
+        "iter_fora": collections.Counter(),  # iteracao do usage que nao e da resposta (ex.: o advisor), por tipo
+        "sessoes": collections.defaultdict(collections.Counter),  # contexto, custo, chamadas e subagente por sessao
+        "ferramentas": collections.Counter(),
+        "ocupacao": collections.Counter(),
+        "ocup_agente": collections.Counter(),  # a mesma ocupacao, por agente (so o Claude Code)
+        "ocup_bash": collections.Counter(),  # comando e resultado do Bash, pela cabeca do comando
+        "ocup_res_bash": collections.Counter(),  # so o resultado do Bash, por agente
+        "ocup_res_read": collections.Counter(),  # so o resultado do Read, por agente
+        "rotulo_ocupacao": rotulo_ocupacao,
+        "erros": collections.Counter(),  # por ferramenta
+        "erros_classe": collections.Counter(),  # ambiente, usuario ou falha
+        "erros_bash": collections.Counter(),  # (classe, cabeca do comando) do Bash
+        "erros_falha": collections.Counter(),  # falha real (saida diferente de zero) por ferramenta
+        "erros_falha_agente": collections.Counter(),  # falha real por agente, a principal incluida
+        "agentes": collections.defaultdict(collections.Counter),  # chamadas e saida por agente, a principal incluida
+        "ferr_agente": collections.defaultdict(collections.Counter),  # ferramentas por resposta, por agente
+        "grav": collections.Counter(),  # US$ de gravacao por (principal|subagentes, inicio|incremento|regravacao)
+        "grav_tok": collections.Counter(),  # tokens gravados por (grupo, total|1h): o TTL que o Claude Code escolheu
+        "regrav": collections.Counter(),  # US$ de regravacao por causa
+        "regrav_n": collections.Counter(),  # chamadas de regravacao por causa
+        "cache_tok": collections.Counter(),  # tokens e chamadas por (grupo, leitura|gravacao|entrada|chamadas|t_*|novos|pausas_5_60)
+        "acerto_dia": collections.defaultdict(collections.Counter),  # (grupo, dia) -> leitura, total, chamadas
+        "eventos": [],  # cada regravacao inteira: (US$, grupo, quando, sessao, tokens, causa, detalhe)
+        "raciocinio": collections.defaultdict(collections.Counter),  # da principal, por esforco
+    }
+
+
+def mult_gravacao(cc, cc1h):
+    """Multiplo medio do input que a gravacao de uma chamada paga: 1,25x na parte de 5 min e 2x na de
+    1 h. Detalhe de 1 h maior que o total gravado nao vira custo negativo."""
+    if not cc:
+        return 0.0
+    cc1h = min(max(cc1h, 0), cc)
+    return ((cc - cc1h) * GRAVACAO_5M + cc1h * GRAVACAO_1H) / cc
+
+
+def contar(d, modelo, cr, cc, inp, out, sessao, sub, agente=None, custo=None, cc1h=0, transcript=None):
+    """Soma uma chamada de API. custo None calcula pela tabela; o opencode ja grava o dele, sem
+    separar componentes. cc1h: dos cc tokens gravados, os de TTL de 1 h; o resto paga o de 5 min."""
+    total = cr + cc + inp
+    d["ctx"].append(total)
+    d["saida"] += out
+    d["saida_sub"] += out if sub else 0
+    d["sub"] += 1 if sub else 0
+    if custo is None:
+        custo = 0.0
+        p = preco(modelo, total)
+        if p:
+            pi, po, pl = p
+            partes = {
+                "leitura": cr * pl,
+                "gravacao": pi * cc * mult_gravacao(cc, cc1h),
+                "entrada": inp * pi,
+                "saida": out * po,
+            }
+            for k, v in partes.items():
+                d["comp"][k] += v / 1e6
+            custo = sum(partes.values()) / 1e6
+        elif not modelo.startswith("<"):  # <synthetic> e mensagem local, nao chamada paga
+            d["sem_preco"][modelo] += 1
+    d["custo"] += custo
+    ses = d["sessoes"][sessao]
+    ses["ctx"] += total
+    ses["custo"] += custo
+    ses["sub"] += 1 if sub else 0
+    # O agente da principal e o da chamada sem tipo: no opencode ele vem nomeado (build, pro)
+    quem = agente or ("subagente" if sub else "principal")
+    d["ctx_agente"][quem].append(total)
+    if transcript is not None:
+        d["transcr"][quem].add(transcript)
+    ag = d["agentes"][quem]
+    ag["chamadas"] += 1
+    ag["saida"] += out
+    grupos = [d["por_modelo"][modelo]]
+    if agente:
+        grupos.append(d["por_agente"][agente])
+    for c in grupos:
+        c["chamadas"] += 1
+        c["custo"] += custo
+        c["cache"] += cr
+
+
+def contexto(u):
+    """Tokens que a chamada leu, da cache ou nao: o contexto dela."""
+    u = u or {}
+    return sum(u.get(k) or 0 for k in ("cache_read_input_tokens", "cache_creation_input_tokens", "input_tokens"))
+
+
+def escrita(b):
+    """Caracteres que o modelo escreveu num bloco da resposta: o texto, o raciocinio (quando o
+    transcript o traz) e a entrada da chamada de ferramenta. Outro tipo de bloco vale 0."""
+    t = b.get("type")
+    if t == "text":
+        return len(b.get("text") or "")
+    if t == "thinking":
+        return len(b.get("thinking") or "")
+    if t == "tool_use":
+        return len(json.dumps(b.get("input") or {}, ensure_ascii=False))
+    return 0
+
+
+def ler(fp, desde):
+    """Linhas do transcript dentro da janela e se a 1a chamada paga dele tambem caiu dentro dela: so
+    a 1a chamada de um transcript e preambulo, e a de uma sessao aberta antes da janela nao e."""
+    linhas, abre_dentro, vista = [], False, False
+    with open(fp, errors="replace", encoding="utf-8") as f:
+        for line in f:
+            if not line.startswith("{"):
+                continue
+            try:
+                o = json.loads(line)
+            except ValueError:
+                continue
+            if o.get("type") == "api-request-blob":
+                # Repete o historico da requisicao (tool_use, tool_result, texto) sem timestamp: sem
+                # este corte, o historico antigo entrava em toda janela e o resto contava em dobro.
+                continue
+            dentro = (o.get("timestamp") or "9999")[:10] >= desde
+            if not vista:
+                m = o.get("message") or {}
+                if m.get("id") and contexto(m.get("usage")):
+                    vista, abre_dentro = True, dentro
+            if dentro:
+                linhas.append(o)
+    return linhas, abre_dentro
+
+
+def tipo_subagente(fp):
+    """Tipo do subagente (mecanico, pleno, navegador...): o campo agentType do agent-<id>.meta.json
+    que o Claude Code grava ao lado do transcript. Sem o arquivo, o rotulo generico."""
+    try:
+        with open(fp[: -len(".jsonl")] + ".meta.json", encoding="utf-8") as f:
+            return json.load(f).get("agentType") or "subagente"
+    except (OSError, ValueError, AttributeError):
+        return "subagente"
+
+
+def cabeca(comando):
+    """O comando Bash sem o `cd <dir> &&` nem os `VAR=valor` iniciais: o primeiro token (so o nome,
+    sem o caminho do executavel) e, nas ferramentas de SUBCOMANDO, o subcomando (`git grep`, `npm
+    run`, `php artisan`). So a cabeca sai no relatorio, nunca o comando inteiro: o resto pode carregar
+    caminho, nome ou segredo. A 2a palavra so entra se for nome simples: flag, caminho e texto ficam."""
+    resto = comando if isinstance(comando, str) else ""
+    while True:
+        m = PREFIXO_BASH.match(resto)
+        if not m:
+            break
+        resto = resto[m.end():]
+    partes = resto.split(None, 2)
+    if not partes:
+        return "?"
+    nome = os.path.basename(partes[0])[:30]
+    if not re.match(r"\w", nome):  # `&&`, `$(...)`, `(cd`: sintaxe do shell, nao diz qual comando e
+        return "?"
+    if nome in SUBCOMANDO and len(partes) > 1 and PALAVRA.fullmatch(partes[1]):
+        permitidos = SUBCOMANDO[nome]
+        if permitidos is None or partes[1] in permitidos:
+            return f"{nome} {partes[1]}"
+    return nome
+
+
+def hora(o):
+    """Horario da linha do transcript, sempre com fuso, ou None se faltar ou nao for ISO."""
+    try:
+        h = dt.datetime.fromisoformat((o.get("timestamp") or "").replace("Z", "+00:00"))
+    except (ValueError, AttributeError):
+        return None
+    return h if h.tzinfo else h.replace(tzinfo=dt.timezone.utc)
+
+
+def dividir_gravacao(cr, cc, ctx, anterior, abre, marcada, quando, modelo=None, versao=None):
+    """(inicio, incremento, regravacao, causa): os cc tokens gravados de uma chamada divididos. O
+    incremento e o que entrou no contexto desde a chamada anterior; o que passa disso e prefixo que o
+    cache perdeu e foi gravado de novo. anterior: (contexto, horario, TTL em min, modelo, versao do
+    Claude Code) da chamada anterior do transcript, ou None na 1a da janela: se o transcript abriu nela
+    e inicio, se abriu antes e quase nada veio do cache foi retomada, e o resto e incremento.
+
+    Causa da regravacao, da mais certa para a heuristica: compactacao pelo marcador isCompactSummary
+    entre as duas chamadas; sem marcador, contexto que encolheu; sobra pequena (ruido do bloco de
+    cache); intervalo maior que o TTL vigente (pausa: o cache expirou de qualquer jeito, e a troca de
+    modelo ou de versao que veio junto, comum ao retomar, nao e a causa); modelo diferente do da chamada
+    anterior (o cache e por modelo); versao do Claude Code diferente (muda o prompt do sistema e as
+    ferramentas); sem horario; ou desconhecida. Modelo ou versao ausente numa das pontas nao e troca."""
+    if anterior is None:
+        if abre:
+            return cc, 0, 0, None
+        return (0, 0, cc, "retomada") if cr < 0.5 * ctx else (0, cc, 0, None)
+    ctx_a, quando_a, ttl, modelo_a, versao_a = anterior[:5]
+    inc = min(cc, max(0, ctx - ctx_a))
+    rew = cc - inc
+    if not rew:
+        return 0, inc, 0, None
+    if marcada:
+        causa = "compactacao"
+    elif ctx < ENCOLHEU * ctx_a:
+        causa = "compactacao (deduzida)"
+    elif rew <= REGRAVACAO_MINIMA:
+        causa = "pequena"
+    elif quando is not None and quando_a is not None and (quando - quando_a).total_seconds() > ttl * 60:
+        causa = "pausa"
+    elif modelo and modelo_a and modelo != modelo_a:
+        causa = "troca de modelo"
+    elif versao and versao_a and versao != versao_a:
+        causa = "troca de versao"
+    elif quando is None or quando_a is None:
+        causa = "sem horario"
+    else:
+        causa = "desconhecida"
+    return 0, inc, rew, causa
+
+
+def detalhe_causa(causa, anterior, modelo, versao, quando):
+    """O que a causa tem de verificavel, para a listagem das regravacoes inteiras."""
+    if causa == "pausa":
+        return f"{(quando - anterior[1]).total_seconds() / 60:.0f} min, TTL de {anterior[2]} min"
+    if causa == "troca de modelo":
+        return f"{anterior[3]} -> {modelo}"
+    if causa == "troca de versao":
+        return f"{anterior[4]} -> {versao}"
+    return ""
+
+
+def classe_erro(o, b, texto):
+    """ambiente, usuario ou falha para um tool_result da linha `o`, ou None se nao for erro. O
+    toolDenialKind da linha separa a negacao do ambiente (regra de permissao, modo automatico) da do
+    usuario; sem ele, o texto do resultado, e o que sobra de erro e saida diferente de zero."""
+    kind = o.get("toolDenialKind")
+    if kind:
+        return "usuario" if kind in NEGACAO_USUARIO else "ambiente"
+    inicio = texto[:400]
+    negado = "has been denied" in inicio
+    if not (b.get("is_error") or negado):
+        return None
+    if TEXTO_USUARIO.search(inicio):
+        return "usuario"
+    return "ambiente" if negado else "falha"
+
+
+def medir_claude(desde):
+    """Claude Code. Uma resposta da API vira varias linhas do .jsonl, uma por bloco, com o mesmo
+    message.id e o usage repetido: conta uma chamada por id, com o ultimo usage. Contar por linha
+    multiplicava contexto e custo.
+
+    Contexto e cache saem desse usage; a saida nao. O transcript de subagente grava o output_tokens
+    parcial do streaming, e o ultimo de cada id fica abaixo do que a resposta escreveu. A saida da
+    resposta e o maior entre o gravado e o escrito (texto, raciocinio visivel e entrada das
+    ferramentas, cada bloco uma vez por id). O escrito e so piso: o raciocinio e cobrado, mas o bloco
+    thinking sai vazio no transcript, e por isso onde o gravado e final ele passa do escrito."""
+    d = novo("tokens estimados x chamadas seguintes")
+    contados = set()  # tool_use_id de erro ja somado: o transcript repete o bloco, e o id e unico no mundo
+    for fp in sorted({fp for d in (DIR, DIR_ANTIGO) for fp in glob.glob(os.path.join(d, "**", "*.jsonl"), recursive=True)}):
+        sub = f"{os.sep}subagents{os.sep}" in fp
+        # O subagente soma na sessao que o chamou: <sessao>/subagents/agent-*.jsonl
+        sessao = os.path.basename(os.path.dirname(os.path.dirname(fp)) if sub else fp)[:8]
+        linhas, abre_dentro = ler(fp, desde)
+        agente = tipo_subagente(fp) if sub else None
+        ultimo, inicio, esforco, quando, versao = {}, {}, {}, {}, {}
+        marcas = [i for i, o in enumerate(linhas) if o.get("isCompactSummary")]
+        escrito, vistos = collections.Counter(), set()  # caracteres escritos por id e os blocos ja somados
+        for i, o in enumerate(linhas):
+            m = o.get("message") or {}
+            if m.get("usage") and m.get("id"):
+                ultimo[m["id"]] = (m, sub or bool(o.get("isSidechain")))
+                inicio.setdefault(m["id"], i)
+                quando.setdefault(m["id"], hora(o))
+                versao.setdefault(m["id"], o.get("version"))
+                if o.get("effort"):
+                    esforco.setdefault(m["id"], o["effort"])
+                # Uma linha pode trazer mais de um bloco e o mesmo bloco pode voltar em outra linha
+                # da resposta: cada bloco conta uma vez por id, pelo proprio JSON.
+                cont = m.get("content")
+                for b in cont if isinstance(cont, list) else ():
+                    if not isinstance(b, dict):
+                        continue
+                    chave = (m["id"], json.dumps(b, sort_keys=True))
+                    if chave not in vistos:
+                        vistos.add(chave)
+                        escrito[m["id"]] += escrita(b)
+        primeira = abre_dentro
+        anterior, ttl = None, TTL_5M
+        for mid, (m, lateral) in ultimo.items():
+            u = m["usage"]
+            for it in u.get("iterations") or []:  # o topo do usage so traz a resposta; o resto fica aqui
+                if isinstance(it, dict) and it.get("type", "message") != "message":
+                    d["iter_fora"][it["type"]] += 1
+            cr = u.get("cache_read_input_tokens") or 0
+            cc = u.get("cache_creation_input_tokens") or 0
+            inp = u.get("input_tokens") or 0
+            if cr + cc + inp:
+                if primeira:
+                    d["pre"][agente or "principal"].append(cr + cc + inp)
+                primeira = False
+                det = u.get("cache_creation")  # gravacao por TTL; sem ele, tudo paga o de 5 min
+                cc1h = (det.get("ephemeral_1h_input_tokens") or 0) if isinstance(det, dict) else 0
+                gravado = u.get("output_tokens") or 0
+                saida = max(gravado, int(escrito[mid] / CHARS_POR_TOKEN))
+                if saida > gravado:
+                    d["piso"] += 1
+                contar(d, m.get("model", "?"), cr, cc, inp, saida, sessao, lateral, agente, cc1h=cc1h, transcript=fp)
+                grupo = "subagentes" if lateral else "principal"
+                for chave, v in (("leitura", cr), ("gravacao", cc), ("entrada", inp), ("chamadas", 1)):
+                    d["cache_tok"][(grupo, chave)] += v
+                if quando[mid]:
+                    dia = d["acerto_dia"][(grupo, quando[mid].date().isoformat())]
+                    dia["leitura"] += cr
+                    dia["total"] += cr + cc + inp
+                    dia["chamadas"] += 1
+                p = preco(m.get("model", "?"), cr + cc + inp)
+                if p:
+                    pi, po, _ = p
+                    marcada = any(inicio.get(ant, -1) < k < inicio[mid] for k in marcas) if anterior else False
+                    # Chamada lateral entre duas da principal no mesmo arquivo: nao ha o que comparar de modelo
+                    # nem de versao com a anterior, que e de outro contexto
+                    mesmo_lado = anterior is None or anterior[5] == lateral
+                    modelo, ver = (m.get("model"), versao[mid]) if mesmo_lado else (None, None)
+                    ini, inc, rew, causa = dividir_gravacao(
+                        cr, cc, cr + cc + inp, anterior, abre_dentro and anterior is None, marcada, quando[mid],
+                        modelo, ver)
+                    tarifa = pi * mult_gravacao(cc, cc1h) / 1e6  # US$ por token gravado
+                    ct = d["cache_tok"]
+                    ct[(grupo, "t_chamadas")] += 1
+                    ct[(grupo, "t_ctx")] += cr + cc + inp
+                    ct[(grupo, "novos")] += inc
+                    if anterior and quando[mid] and anterior[1] and mesmo_lado:
+                        if TTL_5M < (quando[mid] - anterior[1]).total_seconds() / 60 <= TTL_1H:
+                            ct[(grupo, "pausas_5_60")] += 1
+                    d["grav_tok"][(grupo, "total")] += cc
+                    d["grav_tok"][(grupo, "1h")] += min(max(cc1h, 0), cc)
+                    for cat, n in (("inicio", ini), ("incremento", inc), ("regravacao", rew)):
+                        if n:
+                            d["grav"][(grupo, cat)] += n * tarifa
+                    if causa:
+                        d["regrav"][causa] += rew * tarifa
+                        d["regrav_n"][causa] += 1
+                        if causa != "pequena":  # a sobra pequena e ruido do bloco, nao regravacao inteira
+                            h = quando[mid].strftime("%Y-%m-%d %H:%M") if quando[mid] else "sem horario"
+                            d["eventos"].append((rew * tarifa, grupo, h, sessao, rew, causa,
+                                                 detalhe_causa(causa, anterior, m.get("model"), versao[mid], quando[mid])
+                                                 if anterior else ""))
+                    if not lateral:  # raciocinio e a saida cobrada que a resposta nao escreveu
+                        r = d["raciocinio"][esforco.get(mid, SEM_ESFORCO)]
+                        rac = max(0.0, saida - escrito[mid] / CHARS_POR_TOKEN)
+                        r["chamadas"] += 1
+                        r["tokens"] += rac
+                        r["custo"] += rac * po / 1e6
+                if cc:  # o TTL vigente e o da ultima gravacao; leitura pura nao diz
+                    ttl = TTL_1H if 2 * cc1h >= cc and cc1h else TTL_5M
+                anterior = (cr + cc + inp, quando[mid], ttl, m.get("model"), versao[mid], lateral)
+                ant = mid
+        chamadas = sorted(inicio.values())
+        nomes, comandos, por_id = {}, {}, collections.Counter()
+        quem_agente = agente or "principal"
+        for i, o in enumerate(linhas):
+            m = o.get("message") or {}
+            cont = m.get("content")
+            if not isinstance(cont, list):
+                continue
+            # O bloco fica no contexto de toda chamada que vem depois dele
+            restantes = len(chamadas) - bisect.bisect_left(chamadas, i)
+            for b in cont:
+                if not isinstance(b, dict):
+                    continue
+                t = b.get("type")
+                if t == "tool_use":
+                    por_id[m.get("id")] += 1
+                    nomes[b.get("id")] = b.get("name")
+                    comandos[b.get("id")] = (b.get("input") or {}).get("command")
+                    tok = escrita(b) / CHARS_POR_TOKEN
+                    d["ocupacao"][f"comando:{b.get('name')}"] += tok * restantes
+                    d["ocup_agente"][quem_agente] += tok * restantes
+                    if b.get("name") == "Bash":
+                        d["ocup_bash"][cabeca(comandos[b.get("id")])] += tok * restantes
+                elif t == "tool_result":
+                    nm = nomes.get(b.get("tool_use_id"), "?")
+                    c = b.get("content")
+                    if isinstance(c, list):
+                        tok = sum(
+                            IMG_TOK
+                            if isinstance(cb, dict) and cb.get("type") == "image"
+                            else len(json.dumps(cb, ensure_ascii=False)) / CHARS_POR_TOKEN
+                            for cb in c
+                        )
+                        texto = ""
+                    else:
+                        texto = c if isinstance(c, str) else json.dumps(c, ensure_ascii=False)
+                        tok = len(texto) / CHARS_POR_TOKEN
+                    d["ocupacao"][f"resultado:{nm}"] += tok * restantes
+                    d["ocup_agente"][quem_agente] += tok * restantes
+                    if nm == "Bash":
+                        d["ocup_bash"][cabeca(comandos.get(b.get("tool_use_id")))] += tok * restantes
+                        d["ocup_res_bash"][quem_agente] += tok * restantes
+                    elif nm == "Read":
+                        d["ocup_res_read"][quem_agente] += tok * restantes
+                    tid = b.get("tool_use_id")
+                    classe = classe_erro(o, b, texto)
+                    if classe and (tid is None or tid not in contados):
+                        contados.add(tid)
+                        d["erros"][nm] += 1
+                        d["erros_classe"][classe] += 1
+                        if nm == "Bash":
+                            d["erros_bash"][(classe, cabeca(comandos.get(tid)))] += 1
+                        if classe == "falha":
+                            d["erros_falha"][nm] += 1
+                            d["erros_falha_agente"][quem_agente] += 1
+                elif t == "text":
+                    quem = "assistant" if o.get("type") == "assistant" else "user"
+                    d["ocupacao"][f"texto:{quem}"] += escrita(b) / CHARS_POR_TOKEN * restantes
+                    d["ocup_agente"][quem_agente] += escrita(b) / CHARS_POR_TOKEN * restantes
+        for n in por_id.values():
+            d["ferramentas"][min(n, 4)] += 1
+            d["ferr_agente"][quem_agente][min(n, 4)] += 1
+    return d
+
+
+def medir_opencode(desde):
+    """opencode. O banco e da maquina inteira, entao so entram as sessoes abertas nesta raiz; o
+    subagente roda em sessao filha, e parent_id preenchido e o sinal de delegacao."""
+    if not os.path.exists(OPENCODE_DB):
+        return None
+    desde_ms = 0 if desde == "0000-00-00" else int(dt.datetime.fromisoformat(desde).timestamp() * 1000)
+    args = (RAIZ, desde_ms)
+    d = novo("bytes gravados por tipo de parte")
+    con = sqlite3.connect(f"file:{OPENCODE_DB}?mode=ro", uri=True)
+    for dados, sessao, pai in con.execute(
+        """SELECT m.data, s.id, s.parent_id FROM message m JOIN session s ON s.id = m.session_id
+           WHERE s.directory = ? AND m.time_created >= ? AND json_extract(m.data, '$.role') = 'assistant'""",
+        args,
+    ):
+        o = json.loads(dados)
+        t = o.get("tokens") or {}
+        cache = t.get("cache") or {}
+        cr, cc, inp = cache.get("read") or 0, cache.get("write") or 0, t.get("input") or 0
+        if cr + cc + inp:
+            contar(d, o.get("modelID", "?"), cr, cc, inp, t.get("output") or 0,
+                   (pai or sessao)[-8:], pai is not None, o.get("agent", "?"), o.get("cost") or 0.0)
+    for (n,) in con.execute(
+        """SELECT COUNT(*) FROM message m
+           JOIN session s ON s.id = m.session_id
+           JOIN part p ON p.message_id = m.id AND json_extract(p.data, '$.type') = 'tool'
+           WHERE s.directory = ? AND m.time_created >= ? AND json_extract(m.data, '$.role') = 'assistant'
+           GROUP BY m.id""",
+        args,
+    ):
+        d["ferramentas"][min(n, 4)] += 1
+    for tipo, ferramenta, tamanho in con.execute(
+        """SELECT json_extract(p.data, '$.type'), json_extract(p.data, '$.tool'), SUM(LENGTH(p.data))
+           FROM part p JOIN session s ON s.id = p.session_id
+           WHERE s.directory = ? AND p.time_created >= ?
+           GROUP BY 1, 2""",
+        args,
+    ):
+        d["ocupacao"][f"{tipo}:{ferramenta}" if ferramenta else tipo] += tamanho
+    con.close()
+    return d
+
+
+def historico(desde, ate="9999-99-99"):
+    """Commits feat, fix e refactor do git do cwd, do mais antigo ao mais novo, como (quando, tipo,
+    dentro da janela [desde, ate), arquivos). Inclui os 14 dias anteriores a janela, que o retrabalho precisa.
+    None fora de git ou se o git falhar; lista vazia se nao houve commit desses tipos."""
+    args = ["git", "-c", "core.quotepath=off", "log", "--no-merges", "--name-only", "--format=%x1e%cI%x1f%s"]
+    try:
+        if desde != "0000-00-00":  # 15 dias de folga: os 14 anteriores ao 1o fix da janela entram no log
+            args.append("--since=" + (dt.date.fromisoformat(desde) - dt.timedelta(days=15)).isoformat())
+        r = subprocess.run(args, capture_output=True, text=True, timeout=20)
+        if r.returncode:
+            return None
+        commits = []
+        for bloco in r.stdout.split("\x1e")[1:]:
+            cab, _, arquivos = bloco.partition("\n")
+            data, _, assunto = cab.partition("\x1f")
+            m = CONVENCIONAL.match(assunto)
+            if m:
+                # O git novo escreve o fuso zero como "Z", que o fromisoformat so aceita do Python 3.11
+                commits.append((dt.datetime.fromisoformat(data.replace("Z", "+00:00")), m.group(1), desde <= data[:10] < ate,
+                                {a for a in arquivos.splitlines() if a}))
+        # O git lista do mais novo: inverter antes do sort estavel deixa a ordem do log entre datas iguais
+        return sorted(reversed(commits), key=lambda c: c[0])
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
+
+def entregas(commits):
+    """Quantos commits feat, fix ou refactor caem na janela: a entrega que o custo paga."""
+    return sum(1 for c in commits if c[2])
+
+
+def retrabalho(desde, commits=False, ate="9999-99-99"):
+    """(pct, a, b) do git do cwd na janela, ou None. b: commits feat, fix e refactor da janela; a: os
+    fix que tocam arquivo de um feat ou refactor dos 14 dias anteriores a ele. E o que o custo em
+    token nao mostra: o fix que volta ao que acabou de ser feito. Fora de git ou sem commit: None.
+    commits: o historico() ja lido, para o git nao rodar duas vezes; ate: teto exclusivo da janela."""
+    if commits is False:
+        commits = historico(desde, ate)
+    if commits is None:
+        return None
+    b = entregas(commits)
+    if not b:
+        return None
+    a = 0
+    for i, (quando, tipo, dentro, arquivos) in enumerate(commits):
+        if tipo != "fix" or not dentro:
+            continue
+        for antes, tipo_antes, _, arquivos_antes in reversed(commits[:i]):
+            if quando - antes > JANELA_RETRABALHO:
+                break
+            if tipo_antes != "fix" and arquivos & arquivos_antes:
+                a += 1
+                break
+    return round(100 * a / b, 1), a, b
+
+
+def retrabalho_antes_do_kit(dias, kit):
+    """(pct, a, b, de, ate) da janela de `dias` dias que termina no dia do commit `kit`, ou None. E a
+    serie do retrabalho: sem o numero de antes, o de depois nao diz se a delegacao piorou a qualidade.
+    So git log, nenhum transcript; sem janela (historico inteiro) ou sem o commit no repo: None."""
+    if not dias or not kit:
+        return None
+    try:
+        r = subprocess.run(["git", "show", "-s", "--format=%cs", kit], capture_output=True, text=True, timeout=20)
+        if r.returncode:
+            return None
+        ate = dt.date.fromisoformat(r.stdout.strip())
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+    de = (ate - dt.timedelta(days=dias)).isoformat()
+    medido = retrabalho(de, ate=ate.isoformat())
+    return (*medido, de, ate.isoformat()) if medido else None
+
+
+def kit_de_referencia(argv):
+    """O commit da serie: --kit, senao a primeira linha de .claude/consumo-kit, senao None."""
+    if "--kit" in argv:
+        i = argv.index("--kit") + 1
+        return argv[i] if i < len(argv) else None
+    try:
+        with open(KIT_ARQ, encoding="utf-8") as f:
+            return f.readline().strip() or None
+    except OSError:
+        return None
+
+
+def taxa_acerto(d, grupo):
+    """(taxa em %, chamadas) do grupo: leitura / (leitura + gravacao + entrada), ou None sem chamada."""
+    ct = d["cache_tok"]
+    total = ct[(grupo, "leitura")] + ct[(grupo, "gravacao")] + ct[(grupo, "entrada")]
+    return (100 * ct[(grupo, "leitura")] / total, ct[(grupo, "chamadas")]) if total else None
+
+
+def recomendar_ttl(d, grupo):
+    """Texto da recomendacao de TTL do grupo, pela conta do plano de cache (§4.4): 1 h compensa quando
+    ha uma pausa de 5 a 60 min a cada K_TTL x C / n turnos, com C o contexto medio e n os tokens novos
+    por turno. Sem horario ou sem tokens novos nao ha conta."""
+    ct = d["cache_tok"]
+    turnos, novos = ct[(grupo, "t_chamadas")], ct[(grupo, "novos")]
+    if not turnos or not novos:
+        return None
+    c, n, pausas = ct[(grupo, "t_ctx")] / turnos, novos / turnos, ct[(grupo, "pausas_5_60")]
+    limite = K_TTL * c / n
+    conta = f"C {c / 1000:.0f}k, n {n / 1000:.1f}k, limite 1 pausa a cada {limite:.0f} turnos"
+    if not pausas:
+        return f"5 min (nenhuma pausa de {TTL_5M} a {TTL_1H} min em {turnos} turnos; {conta})"
+    k = turnos / pausas
+    achado = f"pausas de {TTL_5M} a {TTL_1H} min: {pausas} em {turnos} turnos, 1 a cada {k:.0f}; {conta}"
+    return f"1 h ({achado})" if k <= limite else f"5 min ({achado})"
+
+
+def resumir(titulo, d, dias, meta_delegacao=True):
+    """Imprime o bloco de um runtime e devolve as metricas que a linha de base guarda."""
+    ctx = sorted(d["ctx"])
+    janela = f"{dias} dias" if dias else "historico inteiro"
+    if not ctx:
+        print(f"== {titulo} ({janela}): nenhuma chamada no periodo")
+        return None
+    n = len(ctx)
+    media = sum(ctx) // n
+    acima = 100 * sum(1 for c in ctx if c > TETO) / n
+    fpr = d["ferramentas"]
+    lote = 100 * fpr[1] / (sum(fpr.values()) or 1)
+    delegacao = 100 * d["sub"] / n
+    print(f"== {titulo} ({janela})")
+    print(f"chamadas de API: {n} | contexto lido: {fmt(sum(ctx))} | custo equivalente: US$ {d['custo']:.2f}")
+    print(f"contexto por chamada: media {media // 1000}k | mediana {ctx[n // 2] // 1000}k | "
+          f"p90 {ctx[int(n * 0.9)] // 1000}k | pico {ctx[-1] // 1000}k | acima de {TETO // 1000}k: {acima:.0f}%")
+    if d["transcr"]:  # so o Claude Code: o opencode nao separa o transcript
+        ordem = sorted(d["ctx_agente"].items(), key=lambda kv: (kv[0] != "principal", -len(kv[1]), kv[0]))
+        itens = []
+        for ag, v in ordem[:6]:
+            v = sorted(v)
+            nt = len(d["transcr"][ag]) or 1
+            itens.append(f"{ag} media {sum(v) // len(v) // 1000}k p90 {v[int(len(v) * 0.9)] // 1000}k, "
+                         f"{nt} transcripts, {len(v) / nt:.1f} chamadas por transcript (n={len(v)})")
+        resto = sum(len(v) for _, v in ordem[6:])
+        print("CONTEXTO por agente: " + " | ".join(itens) + (f" | mais {len(ordem) - 6}, com {resto} chamadas" if resto else ""))
+    custo_comp = sum(d["comp"].values())
+    if custo_comp:  # so onde a tabela calculou o custo: o opencode grava o total sem separar
+        pct = {k: 100 * d["comp"][k] / custo_comp for k in COMPONENTES}
+        print("COMPOSICAO DO CUSTO " + " | ".join(f"{rot} {pct[k]:.1f}%" for k, rot in COMPONENTES.items()))
+    pct_custo = lambda v: 100 * v / d["custo"] if d["custo"] else 0.0
+    regrav_total = sum(d["regrav"].values())
+    # Fatia gravada a 1 h (2x) e nao a 5 min (1,25x), por grupo: diz o TTL que o Claude Code usou de fato
+    pct_1h = {g: 100 * d["grav_tok"][(g, "1h")] / d["grav_tok"][(g, "total")]
+              for g in ("principal", "subagentes") if d["grav_tok"][(g, "total")]}
+    if d["grav"]:
+        grupos = []
+        for grupo in ("principal", "subagentes"):
+            itens = {c: d["grav"][(grupo, c)] for c in ("inicio", "incremento", "regravacao")}
+            if any(itens.values()):
+                grupos.append(f"{grupo} US$ {sum(itens.values()):.2f} ({pct_custo(sum(itens.values())):.1f}%): "
+                              + " | ".join(f"{c} US$ {v:.2f} ({pct_custo(v):.1f}%)" for c, v in itens.items())
+                              + (f" | TTL de 1 h em {pct_1h[grupo]:.1f}% dos tokens" if grupo in pct_1h else ""))
+        print("GRAVACAO " + " || ".join(grupos))
+        if regrav_total:
+            print("GRAVACAO regravacao por causa: " + " | ".join(
+                f"{c} US$ {v:.2f} ({pct_custo(v):.1f}%, {d['regrav_n'][c]} chamadas)" for c, v in d["regrav"].most_common()))
+    if d["cache_tok"]:  # so o Claude Code: o opencode nao separa leitura de gravacao por chamada
+        taxas = {g: taxa_acerto(d, g) for g in ("principal", "subagentes")}
+        itens = [f"{g} {t[0]:.1f}% (n={t[1]})" for g, t in taxas.items() if t]
+        alerta = ""
+        tp = taxas["principal"]
+        if tp and tp[1] >= MIN_ACERTO and tp[0] < PISO_ACERTO:
+            alerta = (f" | ALERTA: a principal esta abaixo do piso de {PISO_ACERTO:.0f}%, o que regrava o contexto"
+                      " inteiro esta em REGRAVACOES e GRAVACAO regravacao por causa")
+        print("TAXA DE ACERTO do cache, leitura / (leitura + gravacao + entrada): " + " | ".join(itens) + alerta)
+        dias_ruins = sorted(
+            (100 * v["leitura"] / v["total"], dia) for (g, dia), v in d["acerto_dia"].items()
+            if g == "principal" and v["chamadas"] >= MIN_ACERTO_DIA and v["total"]
+            and 100 * v["leitura"] / v["total"] < PISO_ACERTO)
+        if dias_ruins:
+            print(f"TAXA DE ACERTO por dia: {len(dias_ruins)} dia(s) da principal abaixo de {PISO_ACERTO:.0f}% "
+                  f"(com {MIN_ACERTO_DIA} chamadas ou mais), o pior {dias_ruins[0][1]} com {dias_ruins[0][0]:.1f}%")
+        if d["eventos"]:
+            eventos = sorted(d["eventos"], key=lambda e: -e[0])
+            print(f"REGRAVACOES inteiras {len(eventos)}, as {min(len(eventos), MAX_REGRAVACOES)} mais caras (UTC): " + " | ".join(
+                f"{h} {g} {ses} {tok / 1000:.0f}k US$ {custo:.2f} {causa}" + (f" ({det})" if det else "")
+                for custo, g, h, ses, tok, causa, det in eventos[:MAX_REGRAVACOES]))
+        for g in ("principal", "subagentes"):
+            rec = recomendar_ttl(d, g)
+            if rec:
+                print(f"TTL recomendado {g}: {rec}")
+    saida_media = d["saida"] // n
+    # Principal e subagente separados: o esforco mexe na saida da principal, e a media junta dilui isso
+    principais = n - d["sub"]
+    saida_principal = (d["saida"] - d["saida_sub"]) // principais if principais else None
+    partes = [f"SAIDA media de {saida_media} tokens por chamada"]
+    if principais:
+        partes.append(f"principal {saida_principal}")
+    if d["sub"]:
+        partes.append(f"subagente {d['saida_sub'] // d['sub']}")
+    if d["piso"]:
+        partes.append(f"piso em {d['piso']} respostas: usage gravado abaixo do escrito, sem o raciocinio")
+    print(" | ".join(partes))
+    if len(d["agentes"]) > 1:
+        ordem = sorted(d["agentes"].items(), key=lambda kv: (-kv[1]["chamadas"], kv[0]))
+        print("SAIDA por agente: " + " | ".join(f"{ag} {c['saida'] // c['chamadas']} (n={c['chamadas']})" for ag, c in ordem[:6]))
+    rac_custo = sum(r["custo"] for r in d["raciocinio"].values())
+    if d["raciocinio"]:
+        print(f"RACIOCINIO da principal US$ {rac_custo:.2f} ({pct_custo(rac_custo):.1f}%), a saida cobrada menos o escrito: "
+              + " | ".join(f"{ef} {r['chamadas']} chamadas, {1000 * r['custo'] / r['chamadas']:.1f} mUS$ por chamada, "
+                           f"US$ {r['custo']:.2f}"
+                           for ef, r in sorted(d["raciocinio"].items(), key=lambda kv: -kv[1]["chamadas"])))
+    pre = {ag: (statistics.median(v), len(v)) for ag, v in d["pre"].items()}
+    if pre:
+        ordem = sorted(pre.items(), key=lambda kv: (kv[0] != "principal", -kv[1][1], kv[0]))
+        print("PREAMBULO mediano da 1a chamada de cada transcript: "
+              + " | ".join(f"{ag} {med / 1000:.1f}k (n={qtd})" for ag, (med, qtd) in ordem))
+    dist = " ".join(f"{'4+' if k == 4 else k}:{fpr[k]}" for k in sorted(fpr))
+    por_ag = sorted(d["ferr_agente"].items(), key=lambda kv: (-sum(kv[1].values()), kv[0]))
+    ag_lote = "".join(f" | {ag} {100 * c[1] / sum(c.values()):.1f}% (n={sum(c.values())})" for ag, c in por_ag[:6]
+                      ) if len(por_ag) > 1 else ""
+    print(f"LOTE {lote:.1f}% das respostas com 1 ferramenta, meta abaixo de {META_LOTE}%"
+          f"{' VIOLADA: chamadas independentes vao na mesma resposta' if lote >= META_LOTE else ''} ({dist}){ag_lote}")
+    if meta_delegacao:
+        print(f"DELEGACAO {delegacao:.1f}% das chamadas em subagente ({d['sub']}/{n}), meta {META_DELEGACAO}%"
+              + (" VIOLADA: tarefa fechada vai para o executor barato do roteamento.md"
+                 if delegacao < META_DELEGACAO else ""))
+    else:
+        print(f"DELEGACAO {delegacao:.1f}% das chamadas em subagente ({d['sub']}/{n}), sem meta: a sessao ja roda no modelo barato")
+    for rotulo, grupo in (("MODELO", d["por_modelo"]), ("AGENTE", d["por_agente"])):
+        itens = sorted(grupo.items(), key=lambda x: -x[1]["chamadas"])
+        for nome, c in itens[:5]:
+            print(f"{rotulo:7} {nome:30} {c['chamadas']:6} chamadas  cache lido {fmt(c['cache']):>6}"
+                  f"  US$ {c['custo']:9.2f}")
+        if len(itens) > 5:
+            print(f"{rotulo:7} mais {len(itens) - 5}, com {sum(c['chamadas'] for _, c in itens[5:])} chamadas")
+    if d["sem_preco"]:
+        print("SEM PRECO, fora do custo: "
+              + ", ".join(f"{m} ({k} chamadas)" for m, k in d["sem_preco"].most_common()))
+    if d["iter_fora"]:
+        print("USO FORA DA CONTA (iteracao que nao e da resposta, como a do advisor): "
+              + ", ".join(f"{t} ({k})" for t, k in d["iter_fora"].most_common()))
+    # A distribuicao por sessao vem antes de qualquer conclusao de habito: uma sessao fora da curva
+    # puxa a media, a delegacao e o lote, e o relatorio passa a descrever ela.
+    ses = sorted(d["sessoes"].items(), key=lambda kv: (-kv[1]["custo"], -kv[1]["ctx"]))
+    ctx_total = sum(c["ctx"] for _, c in ses) or 1
+    print(f"SESSOES {len(ses)}, mediana US$ {statistics.median(c['custo'] for _, c in ses):.2f} por sessao | mais caras: "
+          + " | ".join(f"{k} US$ {c['custo']:.2f} ({pct_custo(c['custo']):.0f}% do custo, {100 * c['ctx'] / ctx_total:.0f}%"
+                       f" do contexto, {c['sub']}/{d['sub']} chamadas de subagente)" for k, c in ses[:3]))
+    # A maior fatia de cada eixo, que pode ser de sessoes diferentes: a sessao que domina o contexto ou
+    # o subagente distorce a delegacao mesmo sem dominar o custo.
+    fatias = collections.defaultdict(list)
+    for eixo, rotulo, total in (("custo", "do custo", d["custo"]), ("ctx", "do contexto", ctx_total),
+                                ("sub", "das chamadas de subagente", d["sub"])):
+        if total and len(ses) > 1:
+            k, c = max(ses, key=lambda kv: kv[1][eixo])
+            fatias[k].append((100 * c[eixo] / total, rotulo))
+    maior = max((p for fs in fatias.values() for p, _ in fs), default=0.0)
+    for k, fs in fatias.items():
+        altas = [f"{p:.0f}% {rotulo}" for p, rotulo in fs if p >= META_CONCENTRACAO]
+        if altas:
+            print(f"  CONCENTRADA: a sessao {k} responde por {' e '.join(altas)}. Media, delegacao e lote descrevem"
+                  " ela, nao um habito: nenhuma regra de roteamento sai desta medida sozinha")
+    tot = sum(d["ocupacao"].values()) or 1
+    print(f"O QUE OCUPA O CONTEXTO ({d['rotulo_ocupacao']}):")
+    for k, v in d["ocupacao"].most_common(6):
+        print(f"  {k:40} {fmt(v):>7}  {100 * v / tot:4.1f}%")
+    # Sublinhas dos mesmos tokens por outro recorte (so o Claude Code); o % e sobre o mesmo total
+    for rotulo, recorte in (("por agente", d["ocup_agente"]), ("Bash por cabeca", d["ocup_bash"]),
+                            ("resultado:Bash por agente", d["ocup_res_bash"]),
+                            ("resultado:Read por agente", d["ocup_res_read"])):
+        if recorte:
+            print(f"  {rotulo}: " + " | ".join(f"{k} {fmt(v)} {100 * v / tot:.1f}%" for k, v in recorte.most_common(5)))
+    if d["erros"]:
+        total = sum(d["erros"].values())
+        classes = "".join(f" | {rot} {d['erros_classe'][k]}" for k, rot in CLASSES_ERRO.items() if d["erros_classe"][k])
+        bash = ""
+        for k, rot in CLASSES_ERRO.items():
+            cabecas = [(c, v) for (cl, c), v in d["erros_bash"].most_common() if cl == k][:5]
+            if cabecas:
+                bash += f" | Bash, {rot}: " + ", ".join(f"{c} {v}" for c, v in cabecas)
+        print(f"ERROS {total}, ~{fmt(total * media)} de contexto desperdicado{classes} | por ferramenta: "
+              + ", ".join(f"{k} {v}" for k, v in d["erros"].most_common(3)) + bash)
+        if d["erros_falha"]:  # a falha real sozinha, por ferramenta e por agente: o "por ferramenta" acima soma as tres classes
+            itens = d["erros_falha"].most_common()
+            outras = sum(v for _, v in itens[5:])
+            print("  falha real por ferramenta: " + ", ".join(f"{k} {v}" for k, v in itens[:5])
+                  + (f", outras {outras}" if outras else "")
+                  + " | por agente: " + ", ".join(f"{k} {v}" for k, v in d["erros_falha_agente"].most_common()))
+    metricas = {"media": media, "pct_acima": round(acima, 1), "pct_lote": round(lote, 1),
+                "pct_delegacao": round(delegacao, 1), "saida_media": saida_media, "chamadas": n,
+                "custo_chamada": round(d["custo"] / n, 4), "pct_erros": round(100 * sum(d["erros"].values()) / n, 1),
+                "custo": round(d["custo"], 4), "sessoes": len(ses), "pct_maior_sessao": round(maior, 1)}
+    if d["erros"]:  # qualidade e a negacao do usuario e a falha real; a negacao do ambiente e atrito com a trava
+        metricas["pct_qualidade"] = round(100 * (d["erros_classe"]["usuario"] + d["erros_classe"]["falha"]) / n, 1)
+        metricas["pct_ambiente"] = round(100 * d["erros_classe"]["ambiente"] / n, 1)
+    if d["raciocinio"]:
+        metricas["pct_raciocinio"] = round(pct_custo(rac_custo), 1)
+    if d["grav"]:
+        metricas["pct_regravacao"] = round(pct_custo(regrav_total), 1)
+        metricas["pct_regrav_pausa"] = round(pct_custo(d["regrav"]["pausa"]), 1)
+        metricas["pct_regrav_compactacao"] = round(
+            pct_custo(d["regrav"]["compactacao"] + d["regrav"]["compactacao (deduzida)"]), 1)
+        metricas["compactacoes"] = d["regrav_n"]["compactacao"] + d["regrav_n"]["compactacao (deduzida)"]
+        metricas.update({f"pct_1h_{g}": round(v, 1) for g, v in pct_1h.items()})
+    for g in ("principal", "subagentes"):
+        t = taxa_acerto(d, g)
+        if t:
+            metricas[f"acerto_{g}"] = round(t[0], 1)
+    if principais:
+        metricas["saida_principal"] = saida_principal
+    if custo_comp:
+        metricas.update({f"pct_{k}": round(pct[k], 1) for k in COMPONENTES})
+    if "principal" in pre:
+        metricas["preambulo"] = int(pre["principal"][0])
+    return metricas
+
+
+# (chave na linha de base, rotulo, formato do valor, mostra a variacao relativa)
+DELTAS = (
+    ("media", "contexto medio", lambda v: f"{v // 1000}k", True),
+    ("pct_acima", "acima de 200k", lambda v: f"{v:.1f}%", False),
+    ("pct_lote", "lote", lambda v: f"{v:.1f}%", False),
+    ("pct_delegacao", "delegacao", lambda v: f"{v:.1f}%", False),
+    ("saida_media", "saida media", str, True),
+    ("saida_principal", "saida principal", str, True),
+    ("preambulo", "preambulo principal", lambda v: f"{v / 1000:.1f}k", True),
+    ("custo_chamada", "custo por chamada", lambda v: f"US$ {v:.3f}", True),
+    ("pct_erros", "erros", lambda v: f"{v:.1f}%", False),
+    ("pct_qualidade", "erros de qualidade", lambda v: f"{v:.1f}%", False),
+    ("pct_ambiente", "negacoes do ambiente", lambda v: f"{v:.1f}%", False),
+    ("pct_raciocinio", "raciocinio", lambda v: f"{v:.1f}%", False),
+    ("pct_regravacao", "regravacao", lambda v: f"{v:.1f}%", False),
+    ("pct_regrav_pausa", "regravacao por pausa", lambda v: f"{v:.1f}%", False),
+    ("pct_regrav_compactacao", "regravacao por compactacao", lambda v: f"{v:.1f}%", False),
+    ("compactacoes", "compactacoes", str, True),
+    ("acerto_principal", "taxa de acerto da principal", lambda v: f"{v:.1f}%", False),
+    ("acerto_subagentes", "taxa de acerto dos subagentes", lambda v: f"{v:.1f}%", False),
+    ("pct_1h_principal", "gravacao a 1 h na principal", lambda v: f"{v:.1f}%", False),
+    ("pct_1h_subagentes", "gravacao a 1 h nos subagentes", lambda v: f"{v:.1f}%", False),
+    ("pct_maior_sessao", "maior sessao no custo", lambda v: f"{v:.1f}%", False),
+    ("custo_entrega", "custo por entrega", lambda v: f"US$ {v:.2f}", True),
+    ("pct_retrabalho", "retrabalho", lambda v: f"{v:.1f}%", False),
+    ("pct_leitura", "custo em leitura", lambda v: f"{v:.1f}%", False),
+    ("pct_gravacao", "custo em gravacao", lambda v: f"{v:.1f}%", False),
+    ("pct_entrada", "custo em entrada", lambda v: f"{v:.1f}%", False),
+    ("pct_saida", "custo em saida", lambda v: f"{v:.1f}%", False),
+)
+
+
+def delta(antes, agora):
+    """Uma linha com antes -> agora de cada metrica que as duas pontas guardam: uma linha de base
+    gravada antes de a metrica existir so compara o que tem."""
+    partes = []
+    for chave, rotulo, formato, variacao in DELTAS:
+        a, b = antes.get(chave), agora.get(chave)
+        if a is None or b is None:
+            continue
+        var = f" ({(b - a) / a * 100:+.0f}%)" if variacao and a else ""
+        partes.append(f"{rotulo} {formato(a)} -> {formato(b)}{var}")
+    return " | ".join(partes)
+
+
+def main():
+    desde, dias = corte(sys.argv)
+    base = {}
+    if os.path.exists(BASELINE):
+        try:
+            with open(BASELINE, encoding="utf-8") as f:
+                base = json.load(f)
+        except ValueError:
+            print(f"linha de base ilegivel, ignorada: {BASELINE}")
+    resumo = {}
+    for chave, titulo, medir in (("claude", "CLAUDE CODE", medir_claude), ("opencode", "OPENCODE", medir_opencode)):
+        dados = medir(desde)
+        if dados is None:
+            print(f"== {titulo}: banco nao encontrado\n")
+            continue
+        metricas = resumir(titulo, dados, dias, chave == "claude")
+        if metricas:
+            resumo[chave] = metricas
+            antes = (base.get("runtimes") or {}).get(chave)
+            if antes:
+                aviso = "" if base.get("periodo_dias") == dias else f", janela diferente ({base.get('periodo_dias')} dias)"
+                print(f"DELTA contra a linha de base de {base.get('data', '?')}{aviso}: {delta(antes, metricas)}")
+        print()
+    git = {}
+    commits = historico(desde)
+    qualidade = retrabalho(desde, commits)
+    claude = resumo.get("claude")
+    # Sem commit na janela o custo nao comprou entrega: dito, em vez de calar o bloco
+    sem_entrega = commits is not None and not entregas(commits) and claude
+    if qualidade or sem_entrega:
+        print("== QUALIDADE (git, mesma janela)")
+    if qualidade:
+        pct, a, b = qualidade
+        git = {"pct_retrabalho": pct}
+        print(f"RETRABALHO {pct}% ({a}/{b}): fix que volta a arquivo de feat ou refactor dos 14 dias anteriores")
+        serie = retrabalho_antes_do_kit(dias, kit_de_referencia(sys.argv))
+        if serie:
+            pct_a, a_a, b_a, de, ate = serie
+            git["pct_retrabalho_antes"] = pct_a
+            # So compara quando a janela atual comeca no kit ou depois: antes disso ela mistura os dois lados
+            razao = f", janela atual {pct / pct_a:.1f}x" if pct_a and desde >= ate else ""
+            print(f"RETRABALHO antes do kit {pct_a}% ({a_a}/{b_a}): {dias} dias, de {de} a {ate} (exclusive){razao}")
+        if claude:
+            git["custo_entrega"] = round(claude["custo"] / b, 4)
+            print(f"CUSTO POR ENTREGA US$ {claude['custo'] / b:.2f} (US$ {claude['custo']:.2f} no Claude Code / {b} commits "
+                  f"feat, fix ou refactor) | por chamada US$ {claude['custo_chamada']:.3f}")
+    elif sem_entrega:
+        print(f"CUSTO POR ENTREGA sem entrega na janela: nenhum commit feat, fix ou refactor "
+              f"(US$ {claude['custo']:.2f} no Claude Code)")
+    if qualidade or sem_entrega:
+        # Base gravada antes do bloco existir nao tem "git": nao ha o que comparar, e nao e erro
+        diff = delta(base.get("git") or {}, git)
+        if diff:
+            print(f"DELTA contra a linha de base de {base.get('data', '?')}: {diff}")
+        print()
+    if "--gravar-baseline" in sys.argv and resumo:
+        os.makedirs(os.path.dirname(BASELINE), exist_ok=True)
+        with open(BASELINE, "w", encoding="utf-8") as f:
+            json.dump({"data": dt.date.today().isoformat(), "periodo_dias": dias, "runtimes": resumo,
+                       **({"git": git} if git else {})}, f, indent=2)
+            f.write("\n")
+        print(f"linha de base gravada em {os.path.relpath(BASELINE)}")
+
+
+if __name__ == "__main__":
+    main()

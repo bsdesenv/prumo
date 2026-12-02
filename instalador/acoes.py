@@ -1,0 +1,278 @@
+"""Executor das acoes do instalador: aplica o que os modulos planejam, ou so descreve.
+
+Os modulos planejam e nao escrevem. Quem escreve e este arquivo (e o atualizar.main(), chamado
+daqui). Formas, cada acao com "tipo":
+  pasta       {"destino"}                           cria a pasta, se falta
+  copia       {"origem", "destino", "executavel"}   copia o arquivo; destino que existe nao e tocado
+  linha       {"arquivo", "texto"}                  acrescenta a linha, se nenhuma do arquivo e igual
+  git-config  {"chave", "valor"}                    git -C PROJ config CHAVE VALOR
+  kitjson     {"dados"}                             mescla em spec/_fontes/kit.json
+  apaga       {"destino"}                           apaga o arquivo; o que falta vai a pulado
+  desconfig   {"chave", "valor"}                    git config --unset so se o valor atual e o dado
+  linha-fora  {"arquivo", "texto"}                  remove a linha exata; o resto sai byte a byte
+  pasta-fora  {"destino"}                           rmdir de pasta vazia; com conteudo, pulado
+  atualizar   {"kit", "previstas", "arquivos"}      roda atualizar.main(argv, resultado) no mesmo processo
+  modelos     {"modelos": {harness: {papel: id}}, "origens": {...}}  grava o model dos agentes e do opencode.json
+
+Destinos sao relativos ao projeto; a origem da copia e absoluta. O destino de apaga e pasta-fora
+tambem pode ser absoluto, para a memoria.
+
+executar(acoes, proj) aplica na ordem e devolve:
+  {"feito": [linha], "pulado": [linha], "falhou": [{"acao", "texto", "erro", "motivo"}],
+   "atualizar": None ou {"codigo", "aplicadas", "pendentes": [{"estado", "caminho"}], "avisos",
+                         "motivo", "saida"}: o resultado que o atualizar.main preenche, e o texto
+                         que ele imprimiu,
+   "modelos": None ou {"feito": [linha], "pulado": [linha]}}
+  pulado e o que nao precisou escrever (pasta ja existe, linha ja esta, git config ja com o valor,
+  kit.json ja igual, apaga sem o arquivo, desconfig sem a chave ou com valor alheio, linha-fora
+  sem a linha, pasta-fora com conteudo): rodar de novo, sem resposta nova, nao escreve nada.
+  A acao atualizar nao vai a feito nem a pulado: o resultado dela e o campo "atualizar".
+  A acao modelos vai com uma linha so a feito (gravou algo) ou a pulado (nada gravado), e o
+  detalhe por arquivo fica no campo "modelos", com o motivo de cada pulado.
+  A acao que falha (permissao negada, disco cheio, git que recusa, arquivo ilegivel) para a
+  execucao: entra em falhou, com a excecao e o motivo numa linha, e as seguintes nao rodam. O que
+  veio antes fica em feito e pulado: quem chama relata o estado parcial, nunca um traceback. Erro de
+  programacao (TypeError, KeyError...) continua subindo, menos no atualizar, que e um programa
+  inteiro: qualquer excecao dele e falha da acao. Ele restaura sys.argv e sys.stdout antes. Ctrl-C tambem para, com "interrompido": True no resultado.
+
+descrever(acoes) devolve uma linha por acao, sem escrever nada. As linhas de feito e pulado
+usam o mesmo texto.
+"""
+import importlib.util
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+from instalador import modelos
+
+SUBCHAVES = ("opcionais", "git", "modelos")  # o kitjson mescla estas, em todos os níveis; as outras chaves de topo substituem
+
+
+def _ler(caminho):
+    try:
+        with open(caminho, encoding="utf-8") as f:
+            return f.read()
+    except FileNotFoundError:
+        return ""
+
+
+def _texto(a):
+    """A linha da acao. Tambem valida o tipo, antes de qualquer escrita da acao."""
+    t = a["tipo"]
+    if t == "pasta":
+        return f"pasta {a['destino']}"
+    if t == "copia":
+        return f"copia {a['destino']}"
+    if t == "linha":
+        return f"linha {a['arquivo']}: {a['texto']}"
+    if t == "git-config":
+        return f"git config {a['chave']} {a['valor']}"
+    if t == "kitjson":
+        return f"kit.json: mescla {', '.join(a['dados'])}"
+    if t == "apaga":
+        return f"apaga {a['destino']}"
+    if t == "desconfig":
+        return f"git config --unset {a['chave']} {a['valor']}"
+    if t == "linha-fora":
+        return f"linha-fora {a['arquivo']}: {a['texto']}"
+    if t == "pasta-fora":
+        return f"pasta-fora {a['destino']}"
+    if t == "atualizar":
+        return f"atualizar.py --aplicar: {len(a['previstas'])} peças previstas"
+    if t == "modelos":
+        pares = []
+        for r, por in a["modelos"].items():
+            pares.append(r + ": " + " ".join(f"{p}={v}" for p, v in por.items()))
+        return "modelos: " + " · ".join(pares)
+    raise ValueError(f"acao desconhecida: {t}")
+
+
+def _pasta(a, proj):
+    caminho = os.path.join(proj, a["destino"])
+    if os.path.isdir(caminho):
+        return False
+    os.makedirs(caminho)
+    return True
+
+
+def _copia(a, proj):
+    destino = os.path.join(proj, a["destino"])
+    # lexists e nao exists: um link quebrado ja ocupa o nome, e o copyfile escreveria no alvo dele
+    if os.path.lexists(destino):
+        return False
+    os.makedirs(os.path.dirname(destino), exist_ok=True)
+    shutil.copyfile(a["origem"], destino)  # copyfile nao leva o modo: o x vem so da acao
+    if a["executavel"]:
+        os.chmod(destino, os.stat(destino).st_mode | 0o111)
+    return True
+
+
+def _linha(a, proj):
+    caminho = os.path.join(proj, a["arquivo"])
+    atual = _ler(caminho)
+    if a["texto"] in atual.splitlines():  # linha inteira: um "in" no texto casaria prefixo
+        return False
+    os.makedirs(os.path.dirname(caminho), exist_ok=True)
+    with open(caminho, "a", encoding="utf-8") as f:
+        if atual and not atual.endswith("\n"):  # sem isso a linha nova colaria na ultima
+            f.write("\n")
+        f.write(a["texto"] + "\n")
+    return True
+
+
+def _git_config(a, proj):
+    # --local: o valor que vale aqui e o deste clone; regravar o mesmo seria escrita sem mudanca
+    atual = subprocess.run(["git", "-C", proj, "config", "--local", "--get", a["chave"]],
+                           capture_output=True, text=True)
+    if atual.returncode == 0 and atual.stdout.strip() == a["valor"]:
+        return False
+    subprocess.run(["git", "-C", proj, "config", a["chave"], a["valor"]], check=True, capture_output=True)
+    return True
+
+
+def _mesclar(atual, valor):
+    """valor sobre atual, descendo nos dicionários: o que não veio fica como estava. O modelos tem dois
+    níveis ({runtime: {papel: id}}), e a flag de um papel só não pode apagar os outros."""
+    if not (isinstance(atual, dict) and isinstance(valor, dict)):
+        return valor
+    return {**atual, **{k: _mesclar(atual.get(k), v) for k, v in valor.items()}}
+
+
+def _kitjson(a, proj):
+    caminho = os.path.join(proj, "spec", "_fontes", "kit.json")
+    texto = _ler(caminho)
+    antigo = json.loads(texto) if texto.strip() else {}  # arquivo que nao le: erro, nao sobrescreve
+    novo = dict(antigo)
+    for chave, valor in a["dados"].items():
+        novo[chave] = _mesclar(antigo.get(chave), valor) if chave in SUBCHAVES else valor
+    if novo == antigo:
+        return False
+    os.makedirs(os.path.dirname(caminho), exist_ok=True)
+    with open(caminho, "w", encoding="utf-8") as f:  # mesmo formato do atualizar.py
+        json.dump(novo, f, indent=1, ensure_ascii=False)
+        f.write("\n")
+    return True
+
+
+def _apaga(a, proj):
+    caminho = os.path.join(proj, a["destino"])
+    # lexists, como na copia: link quebrado tambem ocupa o nome; remove derruba o link, nao o alvo
+    if not os.path.lexists(caminho):
+        return False
+    os.remove(caminho)
+    return True
+
+
+def _desconfig(a, proj):
+    # --local: o valor que vale aqui e o deste clone; valor alheio nao e tocado
+    atual = subprocess.run(["git", "-C", proj, "config", "--local", "--get", a["chave"]],
+                           capture_output=True, text=True)
+    if not (atual.returncode == 0 and atual.stdout.strip() == a["valor"]):
+        return False
+    subprocess.run(["git", "-C", proj, "config", "--unset", a["chave"]], check=True, capture_output=True)
+    return True
+
+
+def _linha_fora(a, proj):
+    caminho = os.path.join(proj, a["arquivo"])
+    try:
+        # newline="": sem traduzir quebra na leitura nem na escrita, o resto sai byte a byte
+        with open(caminho, encoding="utf-8", newline="") as f:
+            atual = f.read()
+    except FileNotFoundError:
+        return False
+    # keepends: cada pedaco e a linha com a quebra que tinha; tirar o pedaco tira a linha inteira
+    pedacos = atual.splitlines(keepends=True)
+    # toda copia da linha sai: deixar uma faria a re-execucao escrever de novo
+    restam = [p for p in pedacos if p.rstrip("\r\n") != a["texto"]]
+    if len(restam) == len(pedacos):
+        return False
+    with open(caminho, "w", encoding="utf-8", newline="") as f:
+        f.write("".join(restam))
+    return True
+
+
+def _pasta_fora(a, proj):
+    caminho = os.path.join(proj, a["destino"])
+    # listdir conta link quebrado como conteudo: so pasta de verdade, e vazia, sai
+    if not os.path.isdir(caminho) or os.listdir(caminho):
+        return False
+    os.rmdir(caminho)
+    return True
+
+
+def _atualizar(a, proj):
+    # modulo novo a cada chamada: nenhum estado de uma execucao vaza para a seguinte
+    spec = importlib.util.spec_from_file_location("atualizar_kit", os.path.join(a["kit"], "atualizar.py"))
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    saida_antiga, captura, resultado = sys.stdout, io.StringIO(), {}
+    try:
+        sys.stdout = captura  # o diagnostico em texto e do atualizar; o instalar le o resultado
+        codigo = modulo.main(["--aplicar", "--projeto", proj], resultado=resultado)
+    finally:  # se o main levanta, sobe a excecao, mas o processo volta como estava
+        sys.stdout = saida_antiga
+    return dict(resultado, codigo=codigo, saida=captura.getvalue())
+
+
+def _modelos(a, proj):
+    """modelos: quem grava nos agentes e no opencode.json e o instalador, nunca a IA."""
+    return modelos.aplicar(proj, a["modelos"], a.get("origens"))
+
+
+# O que uma acao pode encontrar no disco e no git do projeto; o resto e bug e sobe.
+FALHAS = (OSError, subprocess.CalledProcessError, ValueError)
+
+
+def motivo(e):
+    """A falha numa linha, sem traceback: o que o sistema disse e onde."""
+    if isinstance(e, subprocess.CalledProcessError):
+        err = e.stderr.decode("utf-8", "replace") if isinstance(e.stderr, bytes) else (e.stderr or "")
+        cmd = os.path.basename(e.cmd[0]) if isinstance(e.cmd, (list, tuple)) and e.cmd else str(e.cmd)
+        return "%s saiu %d%s" % (cmd, e.returncode, (": " + " ".join(err.split())) if err.strip() else "")
+    if isinstance(e, OSError) and e.strerror and e.filename:
+        return "%s: %s" % (e.strerror, e.filename)
+    return "%s: %s" % (type(e).__name__, " ".join(str(e).split()))
+
+
+_APLICA = {"pasta": _pasta, "copia": _copia, "linha": _linha, "git-config": _git_config,
+           "kitjson": _kitjson, "apaga": _apaga, "desconfig": _desconfig, "linha-fora": _linha_fora,
+           "pasta-fora": _pasta_fora}
+
+
+def executar(acoes, proj):
+    resultado = {"feito": [], "pulado": [], "falhou": [], "atualizar": None, "modelos": None}
+    for a in acoes:
+        texto = _texto(a)
+        try:
+            if a["tipo"] == "atualizar":
+                resultado["atualizar"] = _atualizar(a, proj)
+            elif a["tipo"] == "modelos":
+                parte = _modelos(a, proj)
+                if parte["feito"]:
+                    resultado["feito"].append(texto)
+                elif parte["pulado"]:
+                    resultado["pulado"].append(texto)
+                resultado["modelos"] = parte
+            elif _APLICA[a["tipo"]](a, proj):
+                resultado["feito"].append(texto)
+            else:
+                resultado["pulado"].append(texto)
+        except Exception as e:  # noqa: BLE001
+            # O atualizar é um programa inteiro no mesmo processo: qualquer exceção dele é falha da
+            # ação. Nas outras, só o que o disco e o git dão; o resto é bug e sobe.
+            if not isinstance(e, FALHAS) and a["tipo"] != "atualizar":
+                raise
+            resultado["falhou"].append({"acao": a, "texto": texto, "erro": e, "motivo": motivo(e)})
+            break
+        except KeyboardInterrupt:  # Ctrl-C: para aqui, e quem chama sabe quantas foram aplicadas
+            resultado["interrompido"] = True
+            break
+    return resultado
+
+
+def descrever(acoes):
+    return [_texto(a) for a in acoes]

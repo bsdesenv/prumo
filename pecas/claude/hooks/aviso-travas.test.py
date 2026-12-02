@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+"""Harness do aviso-travas.py: repositorio descartavel com os hooks do kit, e um opencode falso.
+
+Prova os dois sentidos: avisa com core.hooksPath ausente ou apontando para outra pasta, com hook sem
+permissao de execucao e com o opencode 2.x num projeto que usa o opencode; cala com tudo ligado, com
+o opencode 1.x, fora de repositorio git, sem hooks do kit e em entrada quebrada. O opencode so se
+confere na abertura: no fim de cada resposta, so o que e rapido.
+"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+
+HOOK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "aviso-travas.py")
+falhas = []
+
+
+def conferir(nome, ok):
+    print(("ok     " if ok else "FALHA  ") + nome)
+    if not ok:
+        falhas.append(nome)
+
+
+def escrever(caminho, texto, exe=False):
+    os.makedirs(os.path.dirname(caminho), exist_ok=True)
+    with open(caminho, "w") as f:
+        f.write(texto)
+    os.chmod(caminho, 0o755 if exe else 0o644)
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    proj, bin_ = os.path.join(tmp, "proj"), os.path.join(tmp, "bin")
+    for h in ("pre-commit", "commit-msg"):
+        escrever(os.path.join(proj, "spec", "_fontes", "hooks", h), "#!/bin/sh\nexit 0\n", exe=True)
+    subprocess.run(["git", "init", "-q", proj], check=True)
+    escrever(os.path.join(bin_, "opencode"), "#!/bin/sh\necho 1.19.5\n", exe=True)
+
+    def rodar(evento="Stop", entrada=None, onde=proj):
+        e = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        e.update(CLAUDE_PROJECT_DIR=onde, PATH=bin_ + os.pathsep + e["PATH"])
+        r = subprocess.run([sys.executable, HOOK], capture_output=True, text=True, env=e,
+                           input=entrada if entrada is not None else json.dumps({"hook_event_name": evento}))
+        return r.returncode, r.stdout.strip()
+
+    def aviso(*args, **kw):
+        rc, out = rodar(*args, **kw)
+        return json.loads(out).get("systemMessage", "") if rc == 0 and out else ""
+
+    def hooks_path(valor):
+        subprocess.run(["git", "-C", proj, "config", "--unset", "core.hooksPath"], capture_output=True)
+        if valor:
+            subprocess.run(["git", "-C", proj, "config", "core.hooksPath", valor], check=True)
+
+    msg = aviso()
+    conferir("core.hooksPath ausente: avisa no Stop, com o comando que liga",
+             "core.hooksPath ausente" in msg and "git config core.hooksPath spec/_fontes/hooks" in msg)
+    conferir("core.hooksPath ausente: avisa tambem na abertura", "core.hooksPath ausente" in aviso("SessionStart"))
+    rc, out = rodar()
+    conferir("o aviso vai so ao usuario e nao bloqueia", rc == 0 and "additionalContext" not in out
+             and "decision" not in out)
+    hooks_path(".git/hooks")
+    conferir("core.hooksPath em outra pasta: avisa com a pasta", "aponta para .git/hooks" in aviso())
+    hooks_path("spec/_fontes/hooks")
+    conferir("tudo ligado: silencio no Stop", rodar() == (0, ""))
+    conferir("tudo ligado e opencode 1.x: silencio na abertura", rodar("SessionStart") == (0, ""))
+    hooks_path(os.path.join(proj, "spec", "_fontes", "hooks"))
+    conferir("core.hooksPath absoluto para a mesma pasta conta como ligado", rodar() == (0, ""))
+    os.chmod(os.path.join(proj, "spec", "_fontes", "hooks", "commit-msg"), 0o644)
+    msg = aviso()
+    conferir("hook sem permissao de execucao: avisa com o chmod", "o git ignora commit-msg" in msg
+             and "chmod +x spec/_fontes/hooks/commit-msg" in msg and "pre-commit" not in msg)
+    os.chmod(os.path.join(proj, "spec", "_fontes", "hooks", "commit-msg"), 0o755)
+    escrever(os.path.join(bin_, "opencode"), "#!/bin/sh\necho 2.3.0\n", exe=True)
+    conferir("opencode 2.x sem o opencode no projeto: silencio", rodar("SessionStart") == (0, ""))
+    os.makedirs(os.path.join(proj, ".opencode"))
+    conferir("opencode 2.x num projeto com opencode: avisa na abertura", "opencode 2.3.0" in aviso("SessionStart"))
+    conferir("opencode 2.x: no Stop nao confere, porque o CLI e lento", rodar() == (0, ""))
+    escrever(os.path.join(proj, "spec", "_fontes", "kit.json"), json.dumps({"runtimes": ["claude"]}))
+    conferir("a resposta runtimes vence a pasta .opencode", rodar("SessionStart") == (0, ""))
+    os.remove(os.path.join(proj, "spec", "_fontes", "kit.json"))
+    conferir("outro evento: silencio", rodar("UserPromptSubmit") == (0, ""))
+    conferir("entrada quebrada: silencio, sem bloquear", rodar(entrada="{") == (0, ""))
+    fora = os.path.join(tmp, "fora")
+    escrever(os.path.join(fora, "spec", "_fontes", "hooks", "pre-commit"), "#!/bin/sh\n", exe=True)
+    conferir("fora de repositorio git: silencio", rodar(onde=fora) == (0, ""))
+    sem = os.path.join(tmp, "sem")
+    subprocess.run(["git", "init", "-q", sem], check=True)
+    conferir("repositorio sem os hooks do kit: silencio", rodar(onde=sem) == (0, ""))
+
+print(f"aviso-travas: {len(falhas)} falha(s)")
+sys.exit(1 if falhas else 0)

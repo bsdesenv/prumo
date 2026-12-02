@@ -1,0 +1,9 @@
+# Camada de IA fora do repositório, como no cenário com restrições
+.claude/
+.opencode/
+spec/
+CLAUDE.md
+AGENTS.md
+opencode.json
+.env
+__pycache__/

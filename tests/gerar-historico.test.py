@@ -1,0 +1,208 @@
+#!/usr/bin/env python3
+"""Harness do manutencao/gerar-historico.py: um kit falso git com renomeacao e uma pasta, e o pecas.json conferido
+contra o proprio git.
+
+Prova que cada origem sai aberta em arquivos, com o atual igual ao blob da arvore e o historico igual
+ao do git log --follow (a renomeacao entra); que os objetos tem o conteudo de cada blob; que duas
+execucoes dao os mesmos bytes; e que clone raso e subpasta saem 1 dizendo por que.
+
+E prova a trava de generico no historico: versao atual com achado sai 1; versao antiga com achado sai 1
+listando o hash, sem repetir o trecho, ate o hash entrar no historico-retido, que tira o conteudo e
+deixa o hash; a lista local acha o termo que a camada de padroes nao ve; sem a trava, sai 1.
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+AQUI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+falhas = []
+
+
+def conferir(nome, ok):
+    print(("ok     " if ok else "FALHA  ") + nome)
+    if not ok:
+        falhas.append(nome)
+
+
+def escrever(caminho, texto):
+    os.makedirs(os.path.dirname(caminho), exist_ok=True)
+    with open(caminho, "w") as f:
+        f.write(texto)
+
+
+def arvore(raiz):
+    """Conteudo de todo arquivo sob a raiz: duas execucoes tem que dar o mesmo mapa."""
+    r = {}
+    for d, _, arqs in os.walk(raiz):
+        for a in arqs:
+            with open(os.path.join(d, a), "rb") as f:
+                r[os.path.relpath(os.path.join(d, a), raiz)] = f.read()
+    return r
+
+
+def git(cwd, env, *args):
+    return subprocess.run(["git", *args], cwd=cwd, env=env, capture_output=True, check=True).stdout
+
+
+def commit(kit, env, msg):
+    git(kit, env, "add", "-A")
+    git(kit, env, "commit", "-q", "-m", msg)
+
+
+def rodar(pasta, env):
+    return subprocess.run([sys.executable, "manutencao/gerar-historico.py"], cwd=pasta, env=env,
+                          capture_output=True, text=True)
+
+
+def esperado(kit, env, origem):
+    """O historico como o git o conta: todo blob da origem no git log --follow, renomeacoes incluidas."""
+    saida = git(kit, env, "log", "--follow", "--format=", "--raw", "--no-abbrev", "--", origem).decode()
+    hashes = set()
+    for linha in saida.splitlines():
+        if linha.startswith(":"):
+            hashes.update(linha.split()[2:4])
+    hashes.discard("0" * 40)
+    return sorted(hashes)
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    home = os.path.join(tmp, "home")
+    os.makedirs(home)
+    cfg = os.path.join(tmp, "gitconfig")
+    escrever(cfg, "[user]\n\tname = teste\n\temail = teste@example.com\n[commit]\n\tgpgsign = false\n")
+    # Sem GIT_* herdado (um hook pode trazer GIT_INDEX_FILE) e sem a config do usuario.
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_") and k != "XDG_CONFIG_HOME"}
+    env.update(HOME=home, GIT_CONFIG_GLOBAL=cfg, GIT_CONFIG_NOSYSTEM="1")
+
+    kit = os.path.join(tmp, "kit")
+    os.makedirs(kit)
+    git(kit, env, "init", "-q")
+    escrever(os.path.join(kit, "arq.txt"), "v1\n")
+    escrever(os.path.join(kit, "antigo.md"), "linha 1\nlinha 2\nlinha 3\nlinha 4\n")
+    escrever(os.path.join(kit, "pasta", "a.txt"), "a\n")
+    escrever(os.path.join(kit, "pasta", "b.txt"), "b\n")
+    escrever(os.path.join(kit, "pasta", "__pycache__", "a.cpython-312.pyc"), "lixo\n")
+    escrever(os.path.join(kit, "maquina.json"), json.dumps({"pecas": [
+        {"origem": "arq.txt", "destino": "arq.txt"},
+        {"origem": "novo.md", "destino": "novo.md"},
+        {"origem": "pasta", "destino": "pasta"},
+    ]}))
+    os.makedirs(os.path.join(kit, "manutencao"), exist_ok=True)
+    shutil.copy(os.path.join(AQUI, "manutencao/gerar-historico.py"), os.path.join(kit, "manutencao/gerar-historico.py"))
+    escrever(os.path.join(kit, ".gitignore"), "/historico/\n")  # como no kit: o gerado nao entra nos commits
+    trava = os.path.join(kit, "manutencao", "verificar-generico.sh")
+    os.makedirs(os.path.dirname(trava), exist_ok=True)
+    shutil.copy(os.path.join(AQUI, "manutencao", "verificar-generico.sh"), trava)
+    commit(kit, env, "v1")
+    antigo_v1 = git(kit, env, "rev-parse", "HEAD:antigo.md").decode().strip()
+
+    escrever(os.path.join(kit, "arq.txt"), "v2\n")
+    commit(kit, env, "arq.txt v2")
+
+    # Renomeia com conteudo quase igual: so o --follow liga o novo.md ao antigo.md.
+    git(kit, env, "mv", "antigo.md", "novo.md")
+    escrever(os.path.join(kit, "novo.md"), "linha 1\nlinha 2\nlinha 3\nlinha 4\nlinha 5\n")
+    commit(kit, env, "renomeia antigo.md para novo.md")
+    conferir("o kit falso tem a renomeacao que o --follow precisa achar",
+             antigo_v1 in esperado(kit, env, "novo.md"))
+
+    r = rodar(kit, env)
+    conferir("o script roda na raiz do kit falso", r.returncode == 0)
+    with open(os.path.join(kit, "historico", "pecas.json"), encoding="utf-8") as f:
+        dados = json.load(f)
+    pecas = dados["pecas"]
+    conferir("pecas.json: formato 1, e a pasta aberta em arquivos sem __pycache__",
+             dados.get("formato") == 1 and sorted(pecas) == ["arq.txt", "novo.md", "pasta/a.txt", "pasta/b.txt"])
+    for origem, p in pecas.items():
+        conferir(f"{origem}: atual e o blob da arvore",
+                 p["atual"] == git(kit, env, "rev-parse", "HEAD:" + origem).decode().strip())
+        conferir(f"{origem}: historico igual ao git log --follow", p["historico"] == esperado(kit, env, origem))
+    conferir("novo.md: a versao antes da renomeacao entra no historico", antigo_v1 in pecas["novo.md"]["historico"])
+
+    objetos = os.path.join(kit, "historico", "objetos")
+    hashes = {h for p in pecas.values() for h in p["historico"]}
+    conferir("objetos: um arquivo por blob do historico, com o conteudo do git cat-file",
+             arvore(objetos) == {h: git(kit, env, "cat-file", "blob", h) for h in hashes})
+
+    antes = arvore(os.path.join(kit, "historico"))
+    escrever(os.path.join(objetos, "0" * 40), "objeto de versao que saiu\n")
+    r = rodar(kit, env)
+    conferir("duas execucoes dao os mesmos bytes, e o objeto que sobrou some",
+             r.returncode == 0 and arvore(os.path.join(kit, "historico")) == antes)
+
+    # A trava de generico no historico. O e-mail se monta por partes: este arquivo passa pela trava do kit.
+    real = "ana.souza" + "@" + "empresa-real.com.br"
+    retido = os.path.join(kit, "manutencao", "historico-retido")
+    antes = arvore(os.path.join(kit, "historico"))
+    escrever(os.path.join(kit, "arq.txt"), "v3\ncontato: " + real + "\n")
+    commit(kit, env, "arq.txt com e-mail")
+    plantado = git(kit, env, "rev-parse", "HEAD:arq.txt").decode().strip()
+    r = rodar(kit, env)
+    conferir("versao atual com e-mail real sai 1 e diz que e a atual",
+             r.returncode == 1 and "versao atual" in r.stderr and "arq.txt" in r.stderr)
+    conferir("a falha deixa o historico anterior como estava", arvore(os.path.join(kit, "historico")) == antes)
+
+    escrever(os.path.join(kit, "arq.txt"), "v4\n")
+    commit(kit, env, "arq.txt sem e-mail")
+    r = rodar(kit, env)
+    conferir("versao antiga com e-mail real sai 1 e lista o hash a reter",
+             r.returncode == 1 and plantado in r.stderr and "historico-retido" in r.stderr)
+    conferir("a saida nao repete o trecho acusado", real not in r.stderr + r.stdout)
+
+    escrever(retido, "# versao com e-mail\n" + plantado + "  # arq.txt\n")
+    r = rodar(kit, env)
+    with open(os.path.join(kit, "historico", "pecas.json"), encoding="utf-8") as f:
+        pecas = json.load(f)["pecas"]
+    conferir("com o hash retido, sai 0 e conta a versao retida", r.returncode == 0 and "1 versao(oes) retida" in r.stdout)
+    conferir("o hash retido fica no historico da peca (a copia igual ainda e defasada)",
+             plantado in pecas["arq.txt"]["historico"])
+    conferir("o conteudo retido fica fora dos objetos", not os.path.exists(os.path.join(objetos, plantado)))
+
+    escrever(os.path.join(kit, "novo.md"), "linha 1\nProjeto Zorbax\n")
+    commit(kit, env, "novo.md com termo")
+    escrever(os.path.join(kit, "novo.md"), "linha 1\nlinha 2\nlinha 3\nlinha 4\nlinha 5\n")
+    commit(kit, env, "novo.md sem termo")
+    termo = git(kit, env, "rev-parse", "HEAD~1:novo.md").decode().strip()
+    r = rodar(kit, env)
+    conferir("sem a lista local, o termo passa e a saida diz que so os padroes rodaram",
+             r.returncode == 0 and "sem lista local" in r.stderr)
+    escrever(os.path.join(home, ".config", "prumo", "termos-proibidos"), "zorbax\n")
+    r = rodar(kit, env)
+    conferir("com a lista local, o termo numa versao antiga sai 1 e lista o hash",
+             r.returncode == 1 and termo in r.stderr and "termo da lista local" in r.stderr)
+    os.remove(os.path.join(home, ".config", "prumo", "termos-proibidos"))
+
+    atual = git(kit, env, "rev-parse", "HEAD:arq.txt").decode().strip()
+    escrever(retido, plantado + "\n" + atual + "\n")
+    r = rodar(kit, env)
+    conferir("reter a versao atual sai 1", r.returncode == 1 and "versao atual de arq.txt" in r.stderr)
+    escrever(retido, "nao-e-hash\n")
+    r = rodar(kit, env)
+    conferir("linha do historico-retido que nao e hash sai 1", r.returncode == 1 and "40 caracteres" in r.stderr)
+    escrever(retido, plantado + "\n")
+    os.remove(trava)
+    r = rodar(kit, env)
+    conferir("sem a trava de generico, sai 1 dizendo que falta", r.returncode == 1 and "falta" in r.stderr)
+    shutil.copy(os.path.join(AQUI, "manutencao", "verificar-generico.sh"), trava)
+
+
+    raso = os.path.join(tmp, "raso")
+    git(tmp, env, "clone", "-q", "--depth", "1", "file://" + kit, raso)
+    os.makedirs(os.path.join(raso, "manutencao"), exist_ok=True)
+    shutil.copy(os.path.join(AQUI, "manutencao/gerar-historico.py"), os.path.join(raso, "manutencao/gerar-historico.py"))
+    r = rodar(raso, env)
+    conferir("clone raso sai 1 dizendo que e raso", r.returncode == 1 and "raso" in r.stderr)
+    conferir("clone raso nao grava historico", not os.path.exists(os.path.join(raso, "historico")))
+
+    sub = os.path.join(kit, "sub")
+    os.makedirs(os.path.join(sub, "manutencao"))
+    shutil.copy(os.path.join(AQUI, "manutencao/gerar-historico.py"), os.path.join(sub, "manutencao"))
+    r = rodar(sub, env)
+    conferir("pasta dentro de outro repositorio sai 1 dizendo que nao e a raiz",
+             r.returncode == 1 and "raiz" in r.stderr)
+
+print(f"gerar-historico: {len(falhas)} falha(s)")
+sys.exit(1 if falhas else 0)

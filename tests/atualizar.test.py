@@ -1,0 +1,882 @@
+#!/usr/bin/env python3
+"""Harness do atualizar.py: um kit falso com historico, um projeto em cada estado, e o manifesto real.
+
+Prova que a copia sem edicao e trocada (achada no historico, renomeacao incluida), que a editada nunca
+e sobrescrita e para o grupo dela, que o sinal decide o que entra, que o modo vem da origem, que a
+pasta lista o que sobrou, e que o diagnostico nao escreve nada. E que a adaptacao registrada com
+--portada nao e escudo: a mudanca do kit entra por merge, o conflito para o grupo, e a edicao
+posterior reabre a editada.
+"""
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+
+AQUI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+falhas = []
+# O mesmo roteiro roda duas vezes: no kit com git (o clone) e, num processo filho, no kit sem .git e com
+# historico/ (o pacote do npm). Os cenarios sao os mesmos, so o kit falso muda de forma.
+PACOTE = os.environ.get("ATUALIZAR_TESTE_PACOTE") == "1"
+
+
+def conferir(nome, ok):
+    nome = "pacote: " + nome if PACOTE else nome
+    print(("ok     " if ok else "FALHA  ") + nome)
+    if not ok:
+        falhas.append(nome)
+
+
+def escrever(caminho, texto, exe=False):
+    os.makedirs(os.path.dirname(caminho), exist_ok=True)
+    with open(caminho, "w") as f:
+        f.write(texto)
+    os.chmod(caminho, 0o755 if exe else 0o644)
+
+
+def ler(caminho):
+    try:
+        with open(caminho) as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def git(cwd, *args):
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args], cwd=cwd, check=True,
+                   capture_output=True)
+
+
+def foto(raiz):
+    """Conteudo e modo de toda a arvore: o diagnostico nao pode mudar nada."""
+    r = {}
+    for d, _, arqs in os.walk(raiz):
+        for a in arqs:
+            c = os.path.join(d, a)
+            r[c] = (ler(c), os.stat(c).st_mode)
+    return r
+
+
+def pty_roteiro_atualizar(cmd, cwd, env, passos, prazo=30):
+    """Roda o comando num pseudo-terminal seguindo o roteiro [(texto esperado, teclas)]. Devolve
+    (codigo, saida, o texto que nao apareceu)."""
+    import pty
+    import select
+    import time
+    pid, fd = pty.fork()
+    if pid == 0:
+        os.chdir(cwd)
+        os.execve(cmd[0], cmd, env)
+    lido, visto, faltou = bytearray(), 0, None
+
+    def ler(limite):
+        prontos, _, _ = select.select([fd], [], [], max(0.05, limite))
+        if not prontos:
+            return True
+        try:
+            bloco = os.read(fd, 4096)
+        except OSError:
+            return False
+        lido.extend(bloco)
+        return bool(bloco)
+
+    try:
+        for texto, teclas in passos:
+            alvo, fim = texto.encode("utf-8"), time.time() + prazo
+            while lido.find(alvo, visto) < 0 and time.time() < fim:
+                if not ler(fim - time.time()):
+                    break
+            achado = lido.find(alvo, visto)
+            if achado < 0:
+                faltou = texto
+                break
+            visto = achado + len(alvo)
+            time.sleep(0.15)
+            os.write(fd, teclas)
+        while ler(2):
+            pass
+    finally:
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+        _, status = os.waitpid(pid, 0)
+    return (os.WEXITSTATUS(status) if os.WIFEXITED(status) else -1), bytes(lido).decode("utf-8", "replace"), faltou
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    kit, proj, home = (os.path.join(tmp, n) for n in ("kit", "proj", "home"))
+    fonte = kit  # onde o kit e escrito e commitado; no pacote, kit passa a ser a copia sem .git
+    ROTULO = "kit alterado" if PACOTE else "kit sujo"
+    if PACOTE:
+        kit = os.path.join(tmp, "pacote")
+
+    def sincronizar():
+        """Faz do git do kit falso o pacote: copia sem .git, com o historico do manutencao/gerar-historico.py real
+        e o package.json na versao da ultima tag. O historico sai do git antes da copia e nao fica nele."""
+        r = subprocess.run([sys.executable, os.path.join(AQUI, "manutencao/gerar-historico.py"), fonte],
+                           capture_output=True, text=True)
+        conferir("gerar-historico grava o historico do kit falso", r.returncode == 0)
+        shutil.rmtree(kit, ignore_errors=True)
+        shutil.copytree(fonte, kit, ignore=shutil.ignore_patterns(".git"))
+        shutil.rmtree(os.path.join(fonte, "historico"))
+        tag = subprocess.run(["git", "-C", fonte, "describe", "--tags", "--abbrev=0"], capture_output=True,
+                             text=True).stdout.strip()
+        escrever(f"{kit}/package.json", json.dumps({"name": "kit-falso", "version": tag[1:]}))
+
+    def commitar(msg, tag=None):
+        git(fonte, "add", "-A")
+        git(fonte, "commit", "-qm", msg)
+        if tag:
+            git(fonte, "tag", tag)
+        if PACOTE:
+            sincronizar()
+
+    # Kit v1
+    escrever(f"{fonte}/a.sh", "a v1\n")
+    escrever(f"{fonte}/a.test.sh", "teste de a\n")
+    B1 = "".join(f"linha {n} de b\n" for n in range(12))  # renomeacao real: quase todo o arquivo fica
+    escrever(f"{fonte}/old_b.py", B1, exe=True)
+    escrever(f"{fonte}/c.js", "c\n")
+    escrever(f"{fonte}/fx/1.txt", "fx1 v1\n")
+    escrever(f"{fonte}/m.md", "memoria\n")
+    escrever(f"{fonte}/h", "hook\n", exe=True)
+    escrever(f"{fonte}/e.sh", "e\n", exe=True)
+    escrever(f"{fonte}/o.txt", "o\n")
+    escrever(f"{fonte}/n.sh", "nucleo\n")
+    git(tmp, "init", "-q", fonte)
+    git(fonte, "add", "-A")
+    git(fonte, "commit", "-qm", "v1")
+    # Kit v2: a.sh e fx/1 mudam, old_b.py vira b.py com outro conteudo, fx/2 nasce
+    escrever(f"{fonte}/a.sh", "a v2\n")
+    escrever(f"{fonte}/fx/1.txt", "fx1 v2\n")
+    escrever(f"{fonte}/fx/2.txt", "fx2\n")
+    git(fonte, "mv", "old_b.py", "b.py")
+    escrever(f"{fonte}/b.py", B1 + "linha nova da v2\n", exe=True)
+    pecas = [
+        {"origem": "a.sh", "destino": "spec/_fontes/a.sh", "sinal": "spec", "grupo": "g1"},
+        {"origem": "a.test.sh", "destino": "spec/_fontes/a.test.sh", "sinal": "spec", "grupo": "g1"},
+        {"origem": "b.py", "destino": ".claude/b.py", "sinal": "claude", "grupo": "b"},
+        {"origem": "c.js", "destino": ".opencode/c.js", "sinal": "opencode", "grupo": "c"},
+        {"origem": "fx", "destino": "spec/_fontes/fx", "sinal": "spec", "grupo": "fx"},
+        {"origem": "m.md", "destino": "$MEM/m.md", "sinal": "claude", "grupo": "m"},
+        {"origem": "h", "destino": "spec/_fontes/hooks/h", "sinal": "hooks", "grupo": "h"},
+        {"origem": "e.sh", "destino": "spec/_fontes/e.sh", "sinal": "spec", "grupo": "e"},
+        {"origem": "o.txt", "destino": "spec/_fontes/o.txt", "sinal": "spec", "grupo": "o"},
+        {"origem": "g.sh", "destino": ".claude/g.sh", "sinal": "claude", "grupo": "g", "opcional": "custo"},
+        {"origem": "n.sh", "destino": ".claude/n.sh", "sinal": "claude", "grupo": "nucleo", "core": True},
+    ]
+    escrever(f"{fonte}/g.sh", "guarda\n", exe=True)
+    # peca com lacuna para a IA preencher: quando o --aplicar a escreve, o fim diz a frase do agente
+    escrever(f"{fonte}/l.md", "projeto <NOME DO PROJETO>\n")
+    pecas.append({"origem": "l.md", "destino": "spec/_fontes/l.md", "sinal": "spec", "grupo": "l",
+                  "lacunas": ["<NOME DO PROJETO>"]})
+    escrever(f"{fonte}/maquina.json", json.dumps({"pecas": pecas}))
+    shutil.copy(os.path.join(AQUI, "atualizar.py"), fonte)
+    shutil.copytree(os.path.join(AQUI, "instalador"), os.path.join(fonte, "instalador"),
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    commitar("v2", "v0.2.0")
+
+    # Projeto: a.sh antigo num grupo com a.test.sh editado; b.py na versao do nome antigo; sem
+    # opencode nem hooks; fx/1 antigo, fx/2 faltando e uma sobra; e.sh igual sem o +x; o.txt em dia
+    escrever(f"{proj}/spec/_fontes/a.sh", "a v1\n")
+    escrever(f"{proj}/spec/_fontes/a.test.sh", "teste de a, mudado no projeto\n")
+    escrever(f"{proj}/.claude/b.py", B1)
+    escrever(f"{proj}/spec/_fontes/fx/1.txt", "fx1 v1\n")
+    escrever(f"{proj}/spec/_fontes/fx/velho.txt", "o kit apagou\n")
+    escrever(f"{proj}/spec/_fontes/e.sh", "e\n")
+    escrever(f"{proj}/spec/_fontes/o.txt", "o\n")
+    escrever(f"{proj}/.claude/n.sh", "nucleo\n")
+    env = {**os.environ, "HOME": home}
+    mem = os.path.join(home, ".claude", "projects", proj.replace("/", "-").replace(".", "-").replace("_", "-"),
+                       "memory", "m.md")
+
+    def pty_atualizar(args, passos):
+        return pty_roteiro_atualizar([sys.executable, os.path.join(kit, "atualizar.py"), *args], proj, env, passos)
+
+    def rodar(*args, onde=None):
+        r = subprocess.run([sys.executable, os.path.join(onde or kit, "atualizar.py"), *args], cwd=proj, env=env,
+                           capture_output=True, text=True)
+        estados = {}
+        for linha in r.stdout.splitlines()[1:]:
+            partes = linha.split()
+            if len(partes) >= 2 and partes[0] in ("editada", "sobra", "defasada", "falta", "modo"):
+                estados[partes[1]] = partes[0]
+        return r, estados
+
+    antes = foto(proj)
+    r, est = rodar()
+    conferir("diagnostico: sai 1 com pendencia e nao escreve nada", r.returncode == 1 and foto(proj) == antes
+             and not os.path.exists(mem))
+    conferir("versao antiga no historico e defasada", est.get("spec/_fontes/a.sh") == "defasada")
+    conferir("versao antiga com o nome de antes da renomeacao e defasada", est.get(".claude/b.py") == "defasada")
+    conferir("diferente de toda versao e editada", est.get("spec/_fontes/a.test.sh") == "editada")
+    conferir("pasta vale por arquivo: antigo, faltando e sobra",
+             est.get("spec/_fontes/fx/1.txt") == "defasada" and est.get("spec/_fontes/fx/2.txt") == "falta"
+             and est.get("spec/_fontes/fx/velho.txt") == "sobra")
+    conferir("memoria vai para a pasta do Claude Code do projeto", est.get(mem.replace(home, "~")) == "falta")
+    conferir("sem o sinal a peca fica fora", ".opencode/c.js" not in est and "spec/_fontes/hooks/h" not in est
+             and "fora 2 " in r.stdout)
+    conferir("igual sem o bit de execucao da origem e modo", est.get("spec/_fontes/e.sh") == "modo")
+    conferir("em dia nao aparece", "spec/_fontes/o.txt" not in est)
+    conferir("a peca do grupo parado diz que espera", "espera o grupo g1" in r.stdout)
+    if PACOTE:
+        # Pacote sem o historico: sem defasada nem merge o diagnostico enganaria, entao nao roda
+        os.rename(f"{kit}/historico/pecas.json", f"{kit}/historico/pecas.off")
+        r0, _ = rodar()
+        os.rename(f"{kit}/historico/pecas.off", f"{kit}/historico/pecas.json")
+        conferir("pacote sem historico/pecas.json: sai 1, diz que esta incompleto e o que fazer",
+                 r0.returncode == 1 and "pacote incompleto" in r0.stdout and "reinstalar" in r0.stdout
+                 and foto(proj) == antes)
+        # Kit dentro de outro repositorio: o git que responde e o de fora, e nao vale
+        fora = os.path.join(tmp, "fora")
+        git(tmp, "init", "-q", fora)
+        shutil.copytree(kit, os.path.join(fora, "kit"))
+        rf, estf = rodar(onde=os.path.join(fora, "kit"))
+        conferir("pacote dentro de outro repositorio git: usa o historico do pacote, nao o git de fora",
+                 estf == est and rf.stdout.splitlines()[0] == r.stdout.splitlines()[0])
+
+    r, est = rodar("--aplicar")
+    conferir("aplicar: sai 1 enquanto ha editada", r.returncode == 1)
+    conferir("aplicar: a editada fica como estava",
+             ler(f"{proj}/spec/_fontes/a.test.sh") == "teste de a, mudado no projeto\n")
+    conferir("aplicar: o grupo da editada fica parado inteiro", ler(f"{proj}/spec/_fontes/a.sh") == "a v1\n")
+    conferir("aplicar: a defasada vira a atual, com o modo da origem",
+             ler(f"{proj}/.claude/b.py") == ler(f"{kit}/b.py") and os.access(f"{proj}/.claude/b.py", os.X_OK))
+    conferir("aplicar: a pasta atualiza e cria, e a sobra fica para a mao",
+             ler(f"{proj}/spec/_fontes/fx/1.txt") == "fx1 v2\n" and ler(f"{proj}/spec/_fontes/fx/2.txt") == "fx2\n"
+             and os.path.exists(f"{proj}/spec/_fontes/fx/velho.txt"))
+    conferir("aplicar: a memoria nasce na pasta do projeto", ler(mem) == "memoria\n")
+    conferir("aplicar: o modo e corrigido sem mudar o conteudo",
+             os.access(f"{proj}/spec/_fontes/e.sh", os.X_OK) and ler(f"{proj}/spec/_fontes/e.sh") == "e\n")
+    conferir("aplicar: peca fora nao entra", not os.path.exists(f"{proj}/.opencode/c.js"))
+    conferir("aplicar: a peca com lacuna escrita agora traz a frase para colar no agente",
+             "lacunas para a IA preencher" in r.stdout and "Continue a atualização do ambiente de IA" in r.stdout)
+    pendente_kj = json.loads(ler(f"{proj}/spec/_fontes/kit.json") or "{}")
+    conferir("aplicar com pendencia nao grava versao, mas grava a porta", "versao" not in pendente_kj
+             and pendente_kj.get("porta") == ("npm" if PACOTE else "clone") and "versao fica em nenhuma" in r.stdout)
+
+    # Resolvida a editada e apagada a sobra, o grupo anda e tudo fica em dia
+    escrever(f"{proj}/spec/_fontes/a.test.sh", "teste de a\n")
+    os.remove(f"{proj}/spec/_fontes/fx/velho.txt")
+    r, _ = rodar("--aplicar")
+    r2, est2 = rodar()
+    conferir("sem peca com lacuna escrita, a frase do agente nao sai", "lacunas para a IA" not in r.stdout)
+    conferir("resolvida a mao, o grupo anda e o projeto fica em dia",
+             ler(f"{proj}/spec/_fontes/a.sh") == "a v2\n" and r.returncode == 0 and r2.returncode == 0 and not est2)
+    gravado = json.loads(ler(f"{proj}/spec/_fontes/kit.json") or "{}")
+    conferir("em dia, grava a versao do kit, e nao o caminho dele", gravado.get("versao") == "v0.2.0"
+             and gravado.get("porta") == ("npm" if PACOTE else "clone") and "kit" not in gravado and "em v0.2.0" in r2.stdout.splitlines()[0])
+    gravado["kit"] = "/caminho/de/outra/maquina"
+    escrever(f"{proj}/spec/_fontes/kit.json", json.dumps(gravado))
+    rodar("--aplicar")
+    conferir("o caminho que o kit.json antigo gravava sai na atualizacao",
+             "kit" not in json.loads(ler(f"{proj}/spec/_fontes/kit.json") or "{}"))
+
+    # O kit e soberano: a editada nao se sobrescreve sem a pessoa, e quem mantem fica desatualizado.
+    # Nao ha porte a mao nem registro de adaptacao: o registro antigo e ignorado e sai.
+    escrever(f"{fonte}/a.sh", "a v3\n")
+    escrever(f"{fonte}/a.test.sh", "teste de a v3\n")
+    commitar("v3", "v0.3.0")
+    escrever(f"{proj}/spec/_fontes/a.sh", "a v2\nlocal\n")
+    gravado = json.loads(ler(f"{proj}/spec/_fontes/kit.json") or "{}")
+    gravado["adaptadas"] = {"spec/_fontes/a.sh": {"local": "0" * 40, "kit": "1" * 40}}  # do modelo antigo
+    escrever(f"{proj}/spec/_fontes/kit.json", json.dumps(gravado))
+    antes = foto(proj)
+    r, est = rodar()
+    conferir("editada: o diagnostico diz que o --aplicar pergunta e que o grupo espera, sem escrever nada",
+             est.get("spec/_fontes/a.sh") == "editada" and est.get("spec/_fontes/a.test.sh") == "defasada"
+             and "o --aplicar pergunta se troca pela do kit" in r.stdout and "o grupo g1 espera junto" in r.stdout
+             and "portada" not in r.stdout and "diff" not in r.stdout and r.returncode == 1 and foto(proj) == antes)
+    r, est = rodar("--aplicar")
+    conferir("sem terminal, o --aplicar mantem a editada, o grupo espera e a versao nao avanca",
+             ler(f"{proj}/spec/_fontes/a.sh") == "a v2\nlocal\n" and ler(f"{proj}/spec/_fontes/a.test.sh") == "teste de a\n"
+             and "mantida: fica desatualizada" in r.stdout and "--trocar spec/_fontes/a.sh troca" in r.stdout
+             and r.returncode == 1 and json.loads(ler(f"{proj}/spec/_fontes/kit.json")).get("versao") == "v0.2.0")
+    conferir("o registro de adaptacao do modelo antigo e ignorado e sai no --aplicar",
+             "adaptadas" not in json.loads(ler(f"{proj}/spec/_fontes/kit.json")))
+    r, est = rodar("--trocar", "spec/_fontes/a.sh")
+    backups = sorted(os.listdir(os.path.join(home, "backups-ia")))
+    with tarfile.open(os.path.join(home, "backups-ia", backups[-1])) as tar:
+        guardado = tar.extractfile("spec/_fontes/a.sh").read().decode()
+    conferir("--trocar: o backup e 0600, numa pasta 0700",
+             os.stat(os.path.join(home, "backups-ia", backups[-1])).st_mode & 0o777 == 0o600
+             and os.stat(os.path.join(home, "backups-ia")).st_mode & 0o777 == 0o700)
+    conferir("--trocar: a copia do kit entra, o grupo anda e a versao avanca, sem precisar de --aplicar",
+             ler(f"{proj}/spec/_fontes/a.sh") == "a v3\n" and ler(f"{proj}/spec/_fontes/a.test.sh") == "teste de a v3\n"
+             and r.returncode == 0 and not est
+             and json.loads(ler(f"{proj}/spec/_fontes/kit.json")).get("versao") == "v0.3.0")
+    conferir("--trocar: a copia do projeto vai antes ao backup, com o caminho na tela",
+             guardado == "a v2\nlocal\n" and backups[-1] in r.stdout
+             and r.stdout.index(backups[-1]) < r.stdout.index("aplicado:"))
+    escrever(f"{proj}/.claude/n.sh", "nucleo\nlocal\n")  # peca core: a mesma regra
+    escrever(f"{proj}/spec/_fontes/fx/velho.txt", "o kit apagou\n")
+    r, est = rodar("--aceitar")
+    conferir("--aceitar troca a core editada e apaga a sobra, sem perguntar",
+             ler(f"{proj}/.claude/n.sh") == "nucleo\n" and not os.path.exists(f"{proj}/spec/_fontes/fx/velho.txt")
+             and r.returncode == 0 and not est)
+    r, _ = rodar("--trocar", "spec/_fontes/nao-existe.sh")
+    conferir("--trocar do que nao e editada nem sobra: erro", r.returncode == 1 and "não é peça editada nem sobra" in r.stdout)
+
+    # No terminal, a pergunta sai peca por peca: troca uma (Enter) e mantem a outra (seta e Enter)
+    escrever(f"{proj}/spec/_fontes/e.sh", "e\nlocal\n")
+    escrever(f"{proj}/spec/_fontes/o.txt", "o\nlocal\n")
+    codigo, saida, faltou = pty_atualizar(["--aplicar"], [
+        ("Mudar alguma escolha anterior", b"\n"),
+        ("Trocar spec/_fontes/e.sh", b"\r"),
+        ("Trocar spec/_fontes/o.txt", b"\x1b[B\r"),
+    ])
+    conferir("no terminal, a pergunta e por peca: a trocada entra, a mantida fica",
+             faltou is None and ler(f"{proj}/spec/_fontes/e.sh") == "e\n" and ler(f"{proj}/spec/_fontes/o.txt") == "o\nlocal\n"
+             and "manter a minha" in saida and codigo == 1)
+    escrever(f"{proj}/spec/_fontes/o.txt", "o\n")
+
+    # Kit sujo em peca do manifesto: nao aplica nem troca; sujeira fora do manifesto nao bloqueia, e o
+    # diagnostico roda sempre
+    escrever(f"{kit}/nota.txt", "rascunho fora do manifesto\n")
+    r, _ = rodar("--aplicar")
+    conferir("sujeira fora do manifesto nao bloqueia", ROTULO not in r.stdout)
+    escrever(f"{kit}/a.sh", "a v3\nmexida sem commit\n")
+    r, _ = rodar("--aplicar")
+    conferir("kit sujo: --aplicar recusa e nada muda", r.returncode == 1 and ROTULO in r.stdout
+             and "a.sh" in r.stdout and ler(f"{proj}/spec/_fontes/a.sh") == "a v3\n")
+    r, _ = rodar("--trocar", "spec/_fontes/a.test.sh")
+    conferir("kit sujo: --trocar recusa", r.returncode == 1 and ROTULO in r.stdout)
+    r, _ = rodar()
+    conferir("kit sujo: o diagnostico continua rodando", ROTULO not in r.stdout)
+    escrever(f"{fonte}/a.sh", "a v3\nmexida sem commit\n")  # no pacote a mexida so existia na copia
+    commitar("v7")
+    if not PACOTE:
+        # Nome com espaco e acento numa pasta do manifesto: sem -z, o git poe o nome entre aspas e
+        # escapa o acento, e a peca suja passava por limpa
+        escrever(f"{kit}/fx/anotação do dia.txt", "rascunho\n")
+        r, _ = rodar("--aplicar")
+        conferir("kit sujo: nome com espaco e acento numa pasta do manifesto tambem recusa",
+                 r.returncode == 1 and ROTULO in r.stdout and "anotação do dia.txt" in r.stdout)
+        os.remove(f"{kit}/fx/anotação do dia.txt")
+        # O git do kit que nao responde: sem saber se o kit esta limpo, nao aplica (falha fechada)
+        indice = f"{kit}/.git/index"
+        with open(indice, "rb") as f:
+            guardado = f.read()
+        with open(indice, "wb") as f:
+            f.write(b"isto nao e um indice do git")
+        r, _ = rodar("--aplicar")
+        with open(indice, "wb") as f:
+            f.write(guardado)
+        conferir("git do kit que falha: --aplicar recusa e diz que nao deu para conferir",
+                 r.returncode == 1 and "não deu para conferir" in r.stdout)
+        r, _ = rodar("--aplicar")
+        conferir("com o git de volta, o kit limpo aplica", "não deu para conferir" not in r.stdout
+                 and ROTULO not in r.stdout)
+
+    # Respostas do kit.json: runtimes vence a deteccao; atribuicao mexe so no "attribution" do settings
+    p2 = os.path.join(tmp, "proj2")
+    for d in ("spec/_fontes", ".claude", ".opencode"):
+        os.makedirs(os.path.join(p2, d))
+    cfg = {"a": 1, "hooks": {"x": ["ç"]}}
+    escrever(f"{p2}/.claude/settings.json", json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
+    escrever(f"{p2}/spec/_fontes/kit.json", json.dumps({"runtimes": ["claude"]}))
+
+    def rodar2(*args):
+        return subprocess.run([sys.executable, os.path.join(kit, "atualizar.py"), *args], cwd=p2, env=env,
+                              capture_output=True, text=True)
+    r = rodar2()
+    conferir("resposta runtimes vence a pasta: .opencode existe, e a peca do opencode fica fora",
+             ".opencode/c.js" not in r.stdout and not os.path.exists(f"{p2}/.opencode/c.js"))
+    conferir("atribuicao sem resposta nenhuma: pendente no diagnostico, sem escrever",
+             "atribuicao pendente" in r.stdout and json.loads(ler(f"{p2}/.claude/settings.json")) == cfg)
+    rodar2("--aplicar")
+    conferir("atribuicao: settings ganha attribution vazio e guarda o resto",
+             json.loads(ler(f"{p2}/.claude/settings.json")) == dict(cfg, attribution={"commit": "", "pr": ""}))
+    escrever(f"{p2}/spec/_fontes/kit.json", json.dumps({"runtimes": ["claude"], "atribuicao": True}))
+    rodar2("--aplicar")
+    conferir("resposta antiga atribuicao true nao traz a marca de volta",
+             json.loads(ler(f"{p2}/.claude/settings.json")) == dict(cfg, attribution={"commit": "", "pr": ""}))
+    # Opcional respondido false: a peca fica fora, e o hook que ainda a chama vira pendencia
+    hook = {"hooks": {"PreToolUse": [{"hooks": [{"command": "\"$CLAUDE_PROJECT_DIR/.claude/g.sh\""}]}]}}
+    escrever(f"{p2}/.claude/settings.json", json.dumps(hook, indent=2) + "\n")
+    escrever(f"{p2}/spec/_fontes/kit.json", json.dumps({"runtimes": ["claude"], "opcionais": {"custo": False}}))
+    os.remove(f"{p2}/.claude/g.sh")  # projeto sem o modulo: a peca nao pode voltar
+    r = rodar2("--aplicar")
+    conferir("opcional false: a peca fica fora e o hook que a chama vira pendencia",
+             not os.path.exists(f"{p2}/.claude/g.sh") and "hook aponta para peca fora" in r.stdout and r.returncode == 1)
+    escrever(f"{p2}/spec/_fontes/kit.json", json.dumps({"runtimes": ["claude"]}))
+    r = rodar2("--aplicar")
+    conferir("opcional sem resposta: a peca entra, e o hook deixa de ser orfao",
+             os.path.exists(f"{p2}/.claude/g.sh") and "hook aponta" not in r.stdout)
+    proprio = json.dumps(cfg, indent=4) + "\n"
+    escrever(f"{p2}/.claude/settings.json", proprio)
+    escrever(f"{p2}/spec/_fontes/kit.json", json.dumps({"runtimes": ["claude"]}))
+    r = rodar2("--aplicar")
+    conferir("settings com formato proprio: nao regrava, fica para a mao e pendente",
+             ler(f"{p2}/.claude/settings.json") == proprio and "atribuicao a mao" in r.stdout and r.returncode == 1)
+
+    # Hook que o kit liga e o projeto nao: a peca desce pela copia, a fiacao do settings.json nao
+    escrever(f"{kit}/pecas/claude/settings.json", json.dumps({"hooks": {
+        "Stop": [{"hooks": [{"command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/g.sh\""}]}],
+        "PreToolUse": [{"hooks": [{"command": "\"$CLAUDE_PROJECT_DIR/.claude/g.sh\""},
+                                  {"command": "\"$CLAUDE_PROJECT_DIR/.claude/x.sh\""}]}]}}))
+    sem_stop = dict(hook, attribution={"commit": "", "pr": ""})  # g.sh so no PreToolUse
+    escrever(f"{p2}/.claude/settings.json", json.dumps(sem_stop, indent=2) + "\n")
+    r = rodar2()
+    conferir("hook do kit sem fiacao no projeto: pendencia com a peca e o evento",
+             "sem fiacao, ligar .claude/g.sh em Stop" in r.stdout and r.returncode == 1)
+    conferir("so o evento que falta: o PreToolUse ligado nao aparece", "em PreToolUse" not in r.stdout)
+    conferir("comando do kit que nao chama peca do manifesto nao vira pendencia", "x.sh" not in r.stdout)
+    ligado = dict(sem_stop, hooks=dict(hook["hooks"], Stop=[{"hooks": [{"command": "python3 .claude/g.sh"}]}]))
+    escrever(f"{p2}/.claude/settings.json", json.dumps(ligado, indent=2) + "\n")
+    r = rodar2()
+    conferir("fiacao em outro formato de comando conta como ligada", "sem fiacao" not in r.stdout and r.returncode == 0)
+    escrever(f"{p2}/.claude/settings.json", json.dumps(sem_stop, indent=2) + "\n")
+    escrever(f"{p2}/spec/_fontes/kit.json", json.dumps({"runtimes": ["claude"], "opcionais": {"custo": False}}))
+    conferir("peca fora nao pede fiacao", "sem fiacao" not in rodar2().stdout)
+    escrever(f"{p2}/spec/_fontes/kit.json", json.dumps({"runtimes": ["claude"]}))
+    # O --aplicar liga a fiacao quando o resto fica byte a byte; no formato proprio, o trecho a colar
+    escrever(f"{p2}/.claude/settings.json", json.dumps(sem_stop, indent=2) + "\n")
+    r = rodar2("--aplicar")
+    stop = [{"hooks": [{"command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/g.sh\""}]}]
+    conferir("aplicar: a fiacao entra com o comando do kit, e o resto fica",
+             "fiacao ligada, .claude/g.sh em Stop" in r.stdout and "sem fiacao" not in r.stdout
+             and json.loads(ler(f"{p2}/.claude/settings.json")) == dict(sem_stop, hooks=dict(sem_stop["hooks"], Stop=stop)))
+    conferir("aplicar: com a fiacao ligada, nada fica pendente", rodar2().returncode == 0)
+    proprio = json.dumps(sem_stop, indent=4) + "\n"
+    escrever(f"{p2}/.claude/settings.json", proprio)
+    r = rodar2("--aplicar")
+    conferir("formato proprio: a fiacao fica para a mao, com o trecho exato a colar",
+             ler(f"{p2}/.claude/settings.json") == proprio and r.returncode == 1
+             and 'colar em hooks.Stop: {"command": "python3 \\"$CLAUDE_PROJECT_DIR/.claude/g.sh\\""}' in r.stdout)
+    conferir("formato proprio: a pendencia da fiacao nao segura a versao", "versao gravada" in r.stdout)
+    # Trava: o kit poe o onFailure block, e sem ele a trava que falha libera a chamada
+    escrever(f"{kit}/pecas/claude/settings.json", json.dumps({"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [
+        {"command": "\"$CLAUDE_PROJECT_DIR/.claude/g.sh\"", "onFailure": "block"}]}]}}))
+    escrever(f"{p2}/.claude/settings.json", json.dumps(sem_stop, indent=2) + "\n")
+    r = rodar2()
+    conferir("trava sem onFailure block: pendencia no diagnostico, sem escrever",
+             "trava sem a forma que barra, .claude/g.sh em PreToolUse" in r.stdout and r.returncode == 1
+             and json.loads(ler(f"{p2}/.claude/settings.json")) == sem_stop)
+    r = rodar2("--aplicar")
+    barra = json.loads(json.dumps(sem_stop))
+    barra["hooks"]["PreToolUse"][0]["hooks"][0]["onFailure"] = "block"
+    conferir("aplicar: a trava ganha o onFailure block, e o resto fica",
+             "trava com a forma que barra, .claude/g.sh em PreToolUse" in r.stdout
+             and json.loads(ler(f"{p2}/.claude/settings.json")) == barra and rodar2().returncode == 0)
+    escrever(f"{p2}/.claude/settings.json", json.dumps(sem_stop, indent=4) + "\n")
+    conferir("formato proprio: a trava fica para a mao, com o campo a colar",
+             'no hook de .claude/g.sh em hooks.PreToolUse: "onFailure": "block"' in rodar2("--aplicar").stdout)
+    os.remove(f"{kit}/pecas/claude/settings.json")
+
+    # opencode 2.x na maquina: o plugin do kit e da API da 1.x e sumiria sem erro
+    fb = os.path.join(tmp, "bin")
+    escrever(f"{fb}/opencode", "#!/bin/sh\necho 2.3.0\n", exe=True)
+    env_bin = {**env, "PATH": fb + os.pathsep + env["PATH"]}
+    rodar3 = lambda: subprocess.run([sys.executable, os.path.join(kit, "atualizar.py")], cwd=p2, env=env_bin,
+                                    capture_output=True, text=True)
+    escrever(f"{p2}/spec/_fontes/kit.json", json.dumps({"runtimes": ["claude", "opencode"]}))
+    r = rodar3()
+    conferir("opencode 2.x onde o opencode vale: pendencia", "ambiente  OpenCode 2.3.0" in r.stdout and r.returncode == 1)
+    escrever(f"{p2}/spec/_fontes/kit.json", json.dumps({"runtimes": ["claude"]}))
+    conferir("opencode 2.x onde o opencode nao vale: calado", "ambiente" not in rodar3().stdout)
+    escrever(f"{fb}/opencode", "#!/bin/sh\necho 1.19.5\n", exe=True)
+    escrever(f"{p2}/spec/_fontes/kit.json", json.dumps({"runtimes": ["claude", "opencode"]}))
+    conferir("opencode 1.x: calado", "ambiente" not in rodar3().stdout)
+
+    # Ajuste que nao e copia nao segura a versao: um settings de formato proprio avisava e prendia a
+    # versao para sempre, com o aviso-kit dizendo "versao desconhecida" num projeto em dia
+    p3 = os.path.join(tmp, "proj3")
+    for d in ("spec/_fontes", ".claude"):
+        os.makedirs(os.path.join(p3, d))
+    escrever(f"{p3}/.claude/settings.json", json.dumps({"a": 1}, indent=4) + "\n")
+    r3 = subprocess.run([sys.executable, os.path.join(kit, "atualizar.py"), "--aplicar"], cwd=p3, env=env,
+                        capture_output=True, text=True)
+    conferir("ajuste de atribuicao nao segura a versao: copias em dia gravam, e ainda sai 1",
+             r3.returncode == 1 and "atribuicao a mao" in r3.stdout and "versao gravada" in r3.stdout
+             and json.loads(ler(f"{p3}/spec/_fontes/kit.json") or "{}").get("versao"))
+
+    # --- kit.json invalido: nao se regrava o que nao se conseguiu ler ---
+    pbad = os.path.join(tmp, "kit-json-ruim")
+    os.makedirs(os.path.join(pbad, "spec", "_fontes"))
+    for nome, texto in (("json quebrado", "{quebrado\n"), ("lista", "[]\n"), ("nulo", "null\n"),
+                        ("vazio", "\n")):
+        escrever(f"{pbad}/spec/_fontes/kit.json", texto)
+        for modo in ((), ("--aplicar",)):
+            r = subprocess.run([sys.executable, os.path.join(kit, "atualizar.py"), "--projeto", pbad, *modo],
+                               cwd=pbad, env=env, capture_output=True, text=True)
+            conferir(f"kit.json {nome} ({'aplicar' if modo else 'diagnostico'}): sai 1, avisa e nao regrava",
+                     r.returncode == 1 and "corrija ou apague" in r.stderr
+                     and ler(f"{pbad}/spec/_fontes/kit.json") == texto)
+    os.remove(f"{pbad}/spec/_fontes/kit.json")
+    r = subprocess.run([sys.executable, os.path.join(kit, "atualizar.py"), "--projeto", pbad],
+                       cwd=pbad, env=env, capture_output=True, text=True)
+    conferir("kit.json ausente continua sendo projeto novo, sem erro de leitura",
+             "corrija ou apague" not in r.stderr)
+
+
+# O manifesto real: toda origem existe e esta no git do kit, destino nao se repete, sinal conhecido
+if PACOTE:
+    print(f"atualizar: {len(falhas)} falha(s) no modo pacote")
+    sys.exit(1 if falhas else 0)
+r = subprocess.run([sys.executable, os.path.abspath(__file__)], env={**os.environ, "ATUALIZAR_TESTE_PACOTE": "1"},
+                   capture_output=True, text=True)
+print(r.stdout, end="")
+conferir("o roteiro inteiro, no modo pacote (kit sem .git, com historico/)", r.returncode == 0)
+
+with open(os.path.join(AQUI, "maquina.json")) as f:
+    reais = json.load(f)["pecas"]
+versionados = set(subprocess.run(["git", "-C", AQUI, "ls-files"], capture_output=True, text=True).stdout.split())
+sem_origem = [p["origem"] for p in reais
+              if p["origem"] not in versionados and not any(v.startswith(p["origem"] + "/") for v in versionados)]
+conferir("manifesto: toda origem versionada no kit" + (f" (faltam {sem_origem})" if sem_origem else ""), not sem_origem)
+destinos = [p["destino"] for p in reais]
+conferir("manifesto: destino unico", len(destinos) == len(set(destinos)))
+conferir("manifesto: sinal conhecido", all(p["sinal"] in ("claude", "opencode", "spec", "hooks") for p in reais))
+conferir("manifesto: opcional conhecido, e a trava de comando destrutivo nunca e opcional",
+         all(p.get("opcional") in (None, "custo", "rodape", "release") for p in reais)
+         and all(not p.get("opcional") for p in reais if p["grupo"] == "safety-net"))
+conferir("manifesto: trava, validador e receita sao core",
+         all(p.get("core") for p in reais
+             if p["grupo"] in ("safety-net", "verificadores", "trava-pleno", "pecas/hooks/commit-msg")
+             or p["origem"] in ("pecas/spec/SKILL.md", "pecas/spec/consumo/SKILL.md")))
+pin = json.load(open(os.path.join(AQUI, "pecas", "opencode", "package.json")))["dependencies"]["@opencode-ai/plugin"]
+conferir("opencode: o plugin fica numa versao exata da linha 1.x", re.fullmatch(r"1\.\d+\.\d+", pin) is not None)
+roteiros = "".join(open(os.path.join(AQUI, d)).read() for d in ("ATUALIZAR.md", "COMO-REPLICAR.md"))
+duplicadas = [p["origem"] for p in reais if f'cp "$K/{p["origem"]}"' in roteiros or f'"$K/{p["origem"]}|' in roteiros]
+conferir("lista unica: nenhum roteiro copia a mao uma peca do manifesto" + (f" ({duplicadas})" if duplicadas else ""),
+         not duplicadas)
+
+# A busca do kit: a mesma linha em todo bloco dos roteiros e das skills, e ela funciona. O kit se acha
+# por PRUMO ou subindo a partir do projeto ate a pasta com prumo/ (ou .prumo/) dentro.
+BUSCA = ('K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do '
+         '[ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}')
+blocos_k = {d: [l.strip() for l in open(os.path.join(AQUI, d), encoding="utf-8") if l.strip().startswith("K=")]
+            for d in ("ATUALIZAR.md", "COMO-REPLICAR.md", "skills/ambiente-ia/SKILL.md", "pecas/spec/consumo/SKILL.md")}
+conferir("busca do kit: todo bloco K= dos roteiros e das skills e a mesma linha",
+         all(blocos_k.values()) and all(l == BUSCA for ls in blocos_k.values() for l in ls))
+with tempfile.TemporaryDirectory() as tb:
+    fundo = os.path.join(tb, "projetos", "cliente", "app")
+    os.makedirs(fundo)
+
+    def achar(**env):
+        e = {k: v for k, v in os.environ.items() if k not in ("PRUMO", "PWD")}
+        e.update(env)
+        return subprocess.run(["sh", "-c", BUSCA + '; printf %s "$K"'], cwd=fundo, env=e, capture_output=True,
+                              text=True).stdout
+    conferir("busca do kit: sem kit, K fica vazio", achar() == "")
+    for nome in ("prumo", ".prumo"):
+        kit_b = os.path.join(tb, "projetos", nome)
+        os.makedirs(kit_b)
+        open(os.path.join(kit_b, "COMO-REPLICAR.md"), "w").close()
+        conferir(f"busca do kit: acha {nome}/ subindo de um projeto em subpasta",
+                 os.path.realpath(achar() or "/nada") == os.path.realpath(kit_b))
+        shutil.rmtree(kit_b)
+    conferir("busca do kit: PRUMO vence a convencao", achar(PRUMO="/outro/kit") == "/outro/kit")
+
+# O kit em dia antes do roteiro: a mesma linha nos dois roteiros; clone limpo e atras avanca, e mudanca
+# local no kit segura o pull, porque copia suja nao bate com versao nenhuma.
+INICIO_PULL = 'if [ -z "$(git -C "$K" status'
+pulls = [l.strip() for d in ("ATUALIZAR.md", "COMO-REPLICAR.md")
+         for l in open(os.path.join(AQUI, d), encoding="utf-8") if l.strip().startswith(INICIO_PULL)]
+conferir("kit em dia: os dois roteiros trazem o kit com a mesma linha", len(pulls) == 2 and pulls[0] == pulls[1])
+with tempfile.TemporaryDirectory() as tp:
+    orig, clone_p = os.path.join(tp, "origem"), os.path.join(tp, "clone")
+
+    def g(cwd, *args):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args], cwd=cwd, check=True,
+                       capture_output=True)
+    os.makedirs(orig)
+    g(orig, "init", "-q")
+    g(orig, "commit", "-q", "--allow-empty", "-m", "a")
+    subprocess.run(["git", "clone", "-q", orig, clone_p], check=True, capture_output=True)
+    g(orig, "commit", "-q", "--allow-empty", "-m", "b")
+
+    def puxar():
+        return subprocess.run(["sh", "-c", 'K="$1"; ' + pulls[0], "sh", clone_p], capture_output=True,
+                              text=True).stdout
+
+    def topo(r):
+        return subprocess.run(["git", "-C", r, "rev-parse", "HEAD"], capture_output=True, text=True).stdout
+    puxar()
+    conferir("kit em dia: clone limpo e atras avanca", topo(clone_p) == topo(orig))
+    g(orig, "commit", "-q", "--allow-empty", "-m", "c")
+    with open(os.path.join(clone_p, "x"), "w") as fx:
+        fx.write("x")
+    g(clone_p, "add", "x")
+    saida = puxar()
+    conferir("kit em dia: com mudanca local no kit, nao puxa e diz por que",
+             topo(clone_p) != topo(orig) and "mudança local" in saida)
+
+# Experimento de atualizacao (criterio de aceite da F2): um projeto com as copias diretas da ultima
+# tag e conteudo calibrado, atualizado pelo kit atual, com a camada dentro e fora do git e com um e
+# dois runtimes. Conteudo nunca muda, a editada fica e aparece, e o resto fica igual ao kit.
+def versao(t):
+    return tuple(int(x) for x in t[1:].split("."))
+
+
+# O experimento roda contra um clone do kit em HEAD: o atualizar.py recusa kit sujo em peca do
+# manifesto, e o harness nao pode depender de a working tree de quem desenvolve estar limpa. O
+# atualizar.py, o maquina.json, o pecas/claude/settings.json (a fiacao que ele confere) e os modulos do
+# instalador/ atuais entram no clone, porque sao o que se testa; nenhum deles e peca do manifesto,
+# entao o clone segue limpo.
+exp_tmp = tempfile.mkdtemp()
+KITEXP = os.path.join(exp_tmp, "kit")
+subprocess.run(["git", "clone", "-q", AQUI, KITEXP], check=True, capture_output=True)
+for atual in ["atualizar.py", "maquina.json", "pecas/claude/settings.json"] + [
+        os.path.join("instalador", m) for m in os.listdir(os.path.join(AQUI, "instalador")) if m.endswith(".py")]:
+    shutil.copy(os.path.join(AQUI, atual), os.path.join(KITEXP, atual))
+
+tags = sorted((t for t in subprocess.run(["git", "-C", KITEXP, "tag", "--merged", "HEAD", "v*.*.*"],
+                                         capture_output=True, text=True).stdout.split()), key=versao)
+na_head = subprocess.run(["git", "-C", KITEXP, "tag", "--points-at", "HEAD"], capture_output=True, text=True).stdout.split()
+anterior = (tags[-2] if len(tags) > 1 else None) if tags and tags[-1] in na_head else (tags[-1] if tags else None)
+# Sem tag anterior so pode ser a primeira versao, num repositorio inteiro: clone raso perde as tags, e ai
+# o experimento nao pode sumir calado. Na primeira versao ele nao tem de onde partir, e diz isso.
+raso = subprocess.run(["git", "-C", AQUI, "rev-parse", "--is-shallow-repository"], capture_output=True,
+                      text=True).stdout.strip() == "true"
+primeira = anterior is None and not raso and all(t in na_head for t in tags)
+conferir("experimento: ha tag anterior (no CI, o checkout precisa de fetch-depth 0)", anterior is not None or primeira)
+if primeira:
+    print("pulado experimento da versao anterior: primeira versao, sem tag antes dela; vale a partir da segunda tag")
+
+
+def da_tag(origem):
+    """Os arquivos da origem na tag anterior: (caminho relativo a origem, conteudo, executavel)."""
+    r = subprocess.run(["git", "-C", KITEXP, "ls-tree", "-r", anterior, "--", origem], capture_output=True, text=True)
+    for linha in r.stdout.splitlines():
+        meta, caminho = linha.split("\t", 1)
+        modo, _, obj = meta.split()
+        dados = subprocess.run(["git", "-C", KITEXP, "cat-file", "blob", obj], capture_output=True).stdout
+        yield os.path.relpath(caminho, origem) if caminho != origem else "", dados, modo == "100755"
+
+
+def fiacao(cfg):
+    """Pares (evento, comando) dos hooks de um settings.json."""
+    return {(ev, h["command"]) for ev, regras in cfg.get("hooks", {}).items() for r in regras for h in r["hooks"]}
+
+
+def travas(cfg):
+    """Os pares de fiacao com o onFailure block: a trava que barra quando falha."""
+    return {(ev, h["command"]) for ev, regras in cfg.get("hooks", {}).items() for r in regras for h in r["hooks"]
+            if h.get("onFailure") == "block"}
+
+
+# O projeto traz a fiacao da versao anterior, como o settings.json portado na instalacao dela: o
+# --aplicar liga o hook que o kit ligou depois, e so ele, e poe nas travas o onFailure block.
+HOOKS_ANT = json.loads(next((d for _, d, _ in da_tag("pecas/claude/settings.json")), b"{}")).get("hooks", {}) if anterior else {}
+HOOKS_KIT = json.loads(ler(os.path.join(KITEXP, "pecas/claude/settings.json"))).get("hooks", {})
+NOVOS = fiacao({"hooks": HOOKS_KIT}) - fiacao({"hooks": HOOKS_ANT})
+SETTINGS = {"x": 1, "hooks": HOOKS_ANT}
+CONTEUDO = {"spec/produto.md": "# Produto calibrado\n", "CLAUDE.md": "# Projeto\n",
+            ".claude/settings.json": json.dumps(SETTINGS, indent=2, ensure_ascii=False) + "\n",
+            "spec/_fontes/kit.json": '{"rastreador": "nenhum"}\n'}
+EDITADA = ".claude/skills/spec/SKILL.md"
+for no_git in (True, False):
+    for dois in (False, True):
+        cenario = f"camada {'no git' if no_git else 'fora do git'}, {'dois runtimes' if dois else 'so Claude Code'}"
+        if anterior is None:
+            break
+        with tempfile.TemporaryDirectory() as tmp:
+            proj, home = os.path.join(tmp, "proj"), os.path.join(tmp, "home")
+            for d in ("spec/_fontes/hooks", ".claude") + ((".opencode",) if dois else ()):
+                os.makedirs(os.path.join(proj, d))
+            for p in reais:
+                if p["destino"].startswith("$MEM/") or (p["sinal"] == "opencode" and not dois):
+                    continue
+                for rel, dados, exe in da_tag(p["origem"]):
+                    destino = os.path.join(proj, p["destino"], rel) if rel else os.path.join(proj, p["destino"])
+                    os.makedirs(os.path.dirname(destino), exist_ok=True)
+                    with open(destino, "wb") as f:
+                        f.write(dados)
+                    os.chmod(destino, 0o755 if exe else 0o644)
+            for c, texto in CONTEUDO.items():
+                escrever(os.path.join(proj, c), texto)
+            escrever(os.path.join(proj, EDITADA), ler(os.path.join(KITEXP, "pecas/spec/SKILL.md")) + "convencao do projeto\n")
+            editada = ler(os.path.join(proj, EDITADA))
+            git(tmp, "init", "-q", proj)
+            if not no_git:
+                escrever(os.path.join(proj, ".gitignore"), ".claude/\n.opencode/\nspec/\nCLAUDE.md\n")
+            git(proj, "add", "-A")
+            git(proj, "commit", "-qm", "projeto na versao anterior")
+            env_exp = {**os.environ, "HOME": home}
+            cmd = [sys.executable, os.path.join(KITEXP, "atualizar.py"), "--aplicar"]
+            r = subprocess.run(cmd, cwd=proj, env=env_exp, capture_output=True, text=True)
+            em_dia = all(ler(os.path.join(proj, p["destino"])) == ler(os.path.join(KITEXP, p["origem"]))
+                         for p in reais if os.path.isfile(os.path.join(KITEXP, p["origem"]))
+                         and not p["destino"].startswith("$MEM/") and p["destino"] != EDITADA
+                         and (dois or p["sinal"] != "opencode"))
+            aplicadas = int((re.search(r"aplicado: (\d+)", r.stdout) or [0, 0])[1])
+            conferir(f"{cenario}: o resto da maquina fica igual ao kit ({aplicadas} pecas trocadas)",
+                     em_dia and aplicadas > 0)
+            final = json.loads(ler(os.path.join(proj, ".claude/settings.json")))
+            conferir(f"{cenario}: o conteudo calibrado nao muda, e o settings.json ganha so o attribution vazio e os hooks do kit",
+                     all(ler(os.path.join(proj, c)) == t for c, t in CONTEUDO.items()
+                         if c not in ("spec/_fontes/kit.json", ".claude/settings.json"))
+                     and {k: v for k, v in final.items() if k != "hooks"} == {"x": 1, "attribution": {"commit": "", "pr": ""}}
+                     and fiacao(final) == fiacao({"hooks": HOOKS_KIT}) and travas(final) == travas({"hooks": HOOKS_KIT}))
+            conferir(f"{cenario}: hook que o kit ligou depois da versao anterior entra ligado, e so ele",
+                     all(f"fiacao ligada, {cmd.split('$CLAUDE_PROJECT_DIR/')[1].split(chr(34))[0]} em {ev}" in r.stdout
+                         for ev, cmd in NOVOS) and r.stdout.count("fiacao ligada") == len(NOVOS)
+                     and "sem fiacao" not in r.stdout)
+            conferir(f"{cenario}: a editada fica e aparece, e a versao nao e gravada",
+                     ler(os.path.join(proj, EDITADA)) == editada and r.returncode == 1 and f"editada   {EDITADA}" in r.stdout
+                     and {k: v for k, v in json.loads(ler(os.path.join(proj, "spec/_fontes/kit.json"))).items()
+                          if k != "porta"} == json.loads(CONTEUDO["spec/_fontes/kit.json"])
+                     and json.loads(ler(os.path.join(proj, "spec/_fontes/kit.json"))).get("porta")
+                     == ("npm" if PACOTE else "clone"))
+            conferir(f"{cenario}: runtime ausente nao ganha peca", dois or not os.path.exists(os.path.join(proj, ".opencode")))
+            escrever(os.path.join(proj, EDITADA), ler(os.path.join(KITEXP, "pecas/spec/SKILL.md")))
+            r = subprocess.run(cmd, cwd=proj, env=env_exp, capture_output=True, text=True)
+            gravado = json.loads(ler(os.path.join(proj, "spec/_fontes/kit.json")) or "{}")
+            conferir(f"{cenario}: resolvida a editada, fica em dia sem portar o settings.json e grava a versao sem perder as respostas",
+                     r.returncode == 0 and gravado.get("versao", "").startswith("v") and gravado.get("rastreador") == "nenhum")
+
+shutil.rmtree(exp_tmp, ignore_errors=True)
+# --- a apresentação: cor só em TTY; fora dele, a saída segue como sempre ---
+tmp = tempfile.mkdtemp(prefix="atualizar-tty-")
+try:
+    proj = os.path.join(tmp, "p")
+    os.makedirs(proj)
+    r = subprocess.run([sys.executable, os.path.join(AQUI, "atualizar.py"), "--projeto", proj],
+                       capture_output=True, text=True)
+    conferir("fora de TTY a saída não ganha ANSI e sai 0",
+             "\x1b" not in r.stdout and r.returncode == 0)
+    conferir("fora de TTY a primeira linha segue byte a byte como sempre",
+             r.stdout.startswith("atualizar: kit "))
+    r_sem_cor = subprocess.run([sys.executable, os.path.join(AQUI, "atualizar.py"), "--projeto", proj],
+                               capture_output=True, text=True,
+                               env={**os.environ, "NO_COLOR": "1", "TERM": "dumb"})
+    conferir("fora de TTY NO_COLOR e TERM=dumb mantêm a saída exatamente igual",
+             r_sem_cor.stdout == r.stdout and r_sem_cor.stderr == r.stderr
+             and r_sem_cor.returncode == r.returncode)
+    os.makedirs(os.path.join(proj, "spec", "_fontes"), exist_ok=True)
+    os.makedirs(os.path.join(proj, ".claude"), exist_ok=True)
+    import pty
+    import select
+    pid, fd = pty.fork()
+    if pid == 0:
+        os.execve(sys.executable, [sys.executable, os.path.join(AQUI, "atualizar.py"),
+                                    "--projeto", proj], dict(os.environ))
+    pedaco = bytearray()
+    while True:
+        prontos, _, _ = select.select([fd], [], [], 15)
+        if not prontos:
+            break
+        try:
+            bloco = os.read(fd, 4096)
+        except OSError:
+            break
+        if not bloco:
+            break
+        pedaco.extend(bloco)
+    _, st = os.waitpid(pid, 0)
+    saida = pedaco.decode("utf-8", "replace")
+    conferir("em pty a linha de abertura e o contexto do projeto aparecem, sem o painel do instalar",
+             " >_ " in saida and "prumo" in saida and " · atualização" in saida
+             and "AGENTES SUPORTADOS" not in saida
+             and "disponível:" in saida and os.WIFEXITED(st))
+    conferir("em pty o resumo e o resultado final aparecem",
+             "Resumo" in saida and "Revisão necessária" in saida
+             and "Rode novamente com --aplicar" in saida)
+    conferir("em pty a cor aparece", "\x1b[" in saida)
+    visiveis = [re.sub(r"\x1b\[[0-9;]*m", "", l) for l in saida.splitlines()]
+    # caminho sem separador para quebrar é a exceção que a caixa também deixa crescer
+    conferir("em pty nenhuma linha passa da largura da caixa, salvo caminho que não quebra",
+             all(len(l) <= 100 or " " not in l[12:].strip() for l in visiveis))
+    conferir("em pty o código mantém 1 quando há peças faltando",
+             os.WIFEXITED(st) and os.WEXITSTATUS(st) == 1)
+
+    pid, fd = pty.fork()
+    if pid == 0:
+        env_sem_cor = {**os.environ, "NO_COLOR": "1", "TERM": "dumb"}
+        os.execve(sys.executable, [sys.executable, os.path.join(AQUI, "atualizar.py"),
+                                  "--projeto", proj], env_sem_cor)
+    pedaco = bytearray()
+    while True:
+        prontos, _, _ = select.select([fd], [], [], 15)
+        if not prontos:
+            break
+        try:
+            bloco = os.read(fd, 4096)
+        except OSError:
+            break
+        if not bloco:
+            break
+        pedaco.extend(bloco)
+    _, st = os.waitpid(pid, 0)
+    saida_sem_cor = pedaco.decode("utf-8", "replace")
+    conferir("em pty NO_COLOR/TERM=dumb mantém as caixas em ASCII, sem ANSI",
+             "+-" in saida_sem_cor and "Resumo" in saida_sem_cor
+             and "\x1b[" not in saida_sem_cor and os.WIFEXITED(st)
+             and os.WEXITSTATUS(st) == 1)
+finally:
+    shutil.rmtree(tmp, ignore_errors=True)
+
+# --- requer, direto na funcao ---
+sys.path.insert(0, AQUI)
+import atualizar as _mod
+
+_peça = {"sinal": "claude", "requer": ["custo", "rodape"]}
+conferir("requer: os dois desligados deixam a peca fora",
+         _mod.desligada(_peça, {"opcionais": {"custo": False, "rodape": False}}))
+conferir("requer: um ligado mantem a peca",
+         not _mod.desligada(_peça, {"opcionais": {"custo": True, "rodape": False}}))
+
+# --- escolhas: num worktree, o .git é arquivo, e a escolha nova de versionar sai igual ---
+import tempfile as _tf_wt
+with _tf_wt.TemporaryDirectory() as _tw:
+    _base = os.path.join(_tw, "base")
+    os.makedirs(_base)
+    git(_base, "init", "-q")
+    git(_base, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "i")
+    _wt = os.path.join(_tw, "wt")
+    git(_base, "worktree", "add", "-q", _wt, "-b", "ramo")
+    _perguntas = []
+    _sn = _mod.perguntar_sim_nao
+    _mod.perguntar_sim_nao = lambda texto, padrao: _perguntas.append(texto) or False  # não: nada roda
+    try:
+        _mod.escolhas_na_atualizacao(_wt, {})
+    finally:
+        _mod.perguntar_sim_nao = _sn
+    _chamadas = []
+    _sn, _run = _mod.perguntar_sim_nao, _mod.subprocess.run
+    _mod.perguntar_sim_nao = lambda texto, padrao: True
+    _mod.subprocess.run = lambda cmd, *a, **k: _chamadas.append(cmd) if cmd[0] != "git" else _run(cmd, *a, **k)
+    try:
+        _mod.escolhas_na_atualizacao(_wt, {})
+    finally:
+        _mod.perguntar_sim_nao, _mod.subprocess.run = _sn, _run
+    _ajuda = subprocess.run([sys.executable, os.path.join(AQUI, "atualizar.py"), "--help"],
+                            capture_output=True, text=True).stdout
+    conferir("escolhas: o help não promete deixar as cópias de fora",
+             "sem aplicar as copias" not in _ajuda and "aplica o que a resposta muda" in " ".join(_ajuda.split()))
+    conferir("escolhas: o instalar chamado pelo atualizar recebe --pelo-atualizar, que cala a frase do agente",
+             len(_chamadas) == 2 and all("--pelo-atualizar" in c for c in _chamadas))
+    conferir("escolhas: num worktree, a escolha nova de versionar é oferecida",
+             os.path.isfile(os.path.join(_wt, ".git")) and any(t.startswith("Escolha nova do kit: versionar") for t in _perguntas))
+
+# --- hooks_devidos: peça falta/sobra não ganha fiação; presente ganha ---
+import tempfile as _tf
+with _tf.TemporaryDirectory() as _tp:
+    _proj = os.path.join(_tp, "p")
+    os.makedirs(os.path.join(_proj, ".claude", "hooks"))
+    escrever(os.path.join(_proj, ".claude", "settings.json"), "{}\n")
+    _faltante = os.path.join(_proj, ".claude", "hooks", "aviso-contexto.py")
+    _presente = os.path.join(_proj, ".claude", "hooks", "aviso-lote.py")
+    _faltante_rel = os.path.relpath(_faltante, _proj)
+    _presente_rel = os.path.relpath(_presente, _proj)
+    _itens = [{"destino": _faltante, "estado": "falta"},
+              {"destino": _presente, "estado": "editada"}]
+    _devidos = _mod.hooks_devidos(_proj, _itens)
+    conferir("hooks_devidos: peça falta não entra na fiação do settings",
+             not any(d[1] == _faltante_rel for d in _devidos))
+    conferir("hooks_devidos: peça presente no grupo parado continua devida",
+             any(d[1] == _presente_rel for d in _devidos))
+    _itens[0]["estado"] = "ok"
+    _devidos = _mod.hooks_devidos(_proj, _itens)
+    conferir("hooks_devidos: a peça que deixou de faltar entra na próxima execução",
+             any(d[1] == _faltante_rel for d in _devidos))
+
+print(f"atualizar: {len(falhas)} falha(s)")
+sys.exit(1 if falhas else 0)

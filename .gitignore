@@ -1,0 +1,29 @@
+# O kit e so texto. Isto e para o que aparece sem ser convidado.
+*.tar.gz
+*.zip
+*.bak
+*.swp
+*~
+.DS_Store
+Thumbs.db
+
+# Estado local de rodar o medidor na raiz do kit, que não é projeto
+/.claude/
+
+# Cache do Python criado ao importar o medidor nos testes
+__pycache__/
+
+# Resultados das rodadas de avaliação: ficam na máquina que rodou
+manutencao/avaliacao/*/resultados/
+
+# Pacote npm: o histórico e o tarball saem do prepack, não se versionam
+/historico/
+*.tgz
+
+# Pastas de estudos e notas de pesquisa: material de trabalho, nao versionado
+docs/estudos/
+
+# Sobras do harness do safety-net morto sem limpar, e o log da trava quando ela roda no próprio kit
+.safety-net-arvore.*/
+.safety-net-repo.*/
+/pecas/claude/hooks/safety-net.log

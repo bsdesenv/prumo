@@ -1,0 +1,941 @@
+#!/usr/bin/env python3
+"""Prova o instalar inteiro pela linha de comando, sobre o clone do HEAD com o motor do working tree.
+
+O kit do teste é o clone do HEAD numa pasta temporária, com instalar.py, atualizar.py e a pasta
+instalador/ por cima: o instalar chama o main do atualizar no mesmo processo, e os dois andam juntos. HOME e GIT_CONFIG_GLOBAL ficam na mesma pasta. Cada prova usa um projeto próprio; o teste
+confere o que foi escrito, a segunda rodada sem escrita, o --simular, as etapas, o kit.json antes do
+atualizar, as pendências e as saídas do atualizar, e o terminal num pseudo-terminal de verdade.
+"""
+import errno
+import hashlib
+import json
+import os
+import pty
+import re
+import select
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+AQUI = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+FALHAS = []
+TOTAL = 0
+BASE = None
+KIT = None
+HOME = None
+GITCONFIG = None
+ENV = None
+MANIFESTO = None
+RUNTIMES = ["claude", "opencode"]
+OPCIONAIS = {
+    "custo": True,
+    "rodape": True,
+    "release": False,
+    "verificar-comentarios": True,
+    "verificar-documentacao": True,
+    "verificar-template": True,
+    "verificar-entrega": True,
+    "navegador": True,
+}
+ARGS = ["--runtimes", ",".join(RUNTIMES)]
+for _chave, _valor in OPCIONAIS.items():
+    ARGS += ["--opcional", _chave + "=" + ("sim" if _valor else "nao")]
+ARGS += ["--ignorar", "maquina", "--trava", "sim", "--sem-perguntas"]
+
+# O instalar confere o kit sujo pelo atualizar.py (GIT e alteradas ou sujas) antes de instalar. O
+# falso responde "kit limpo, sem git", que é o contrato; o que faltar quebra o instalar, de propósito.
+LIMPO = '''GIT = False
+
+
+def alteradas():
+    return []
+
+
+'''
+
+FAKE_ORDEM = LIMPO + '''import json, os, sys
+
+
+def main(argv=None, resultado=None):
+    proj = argv[argv.index("--projeto") + 1]
+    caminho = os.path.join(proj, "spec", "_fontes", "kit.json")
+    with open(caminho, encoding="utf-8") as f:
+        dados = json.load(f)
+    with open(os.path.join(proj, "spec", "_fontes", "visto-pelo-atualizar.json"), "w",
+              encoding="utf-8") as f:
+        json.dump(dados, f, indent=1, ensure_ascii=False)
+    print("atualizar falso viu o kit.json")
+    resultado.update(aplicadas=1)
+    return 0
+'''
+
+FAKE_UM = LIMPO + '''def main(argv=None, resultado=None):
+    print("atualizar: kit v0, projeto x em v0")  # o cabeçalho que a pendência não pode virar
+    resultado.update(pendentes=[{"estado": "editada", "caminho": "spec/_fontes/editada.md"}])
+    return 1
+'''
+
+FAKE_ERRO = LIMPO + '''def main(argv=None, resultado=None):
+    raise RuntimeError("falha proposital do atualizar")
+'''
+
+
+def conferir(nome, ok):
+    global TOTAL
+    TOTAL += 1
+    print(("ok     " if ok else "FALHA  ") + nome)
+    if not ok:
+        FALHAS.append(nome)
+
+
+def escrever(caminho, texto):
+    os.makedirs(os.path.dirname(caminho), exist_ok=True)
+    with open(caminho, "w", encoding="utf-8") as f:
+        f.write(texto)
+
+
+def ler(caminho):
+    with open(caminho, encoding="utf-8") as f:
+        return f.read()
+
+
+def ler_json(caminho):
+    with open(caminho, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def preparar():
+    global BASE, KIT, HOME, GITCONFIG, ENV, MANIFESTO
+    BASE = tempfile.mkdtemp(prefix="instalar-")
+    HOME = os.path.join(BASE, "home")
+    os.makedirs(HOME)
+    GITCONFIG = os.path.join(BASE, "gitconfig")
+    escrever(GITCONFIG, "[user]\n\tname = Teste\n\temail = teste@example.com\n"
+                        "[init]\n\tdefaultBranch = main\n")
+    ENV = os.environ.copy()
+    ENV.update(HOME=HOME, GIT_CONFIG_GLOBAL=GITCONFIG, GIT_CONFIG_NOSYSTEM="1",
+               GIT_CONFIG_SYSTEM=os.devnull, PYTHONDONTWRITEBYTECODE="1")
+    # opencode falso: a lista de modelos é fixa, para a validação e as perguntas serem da prova
+    FAKE_OPENCODE = os.path.join(BASE, "opencode-falso")
+    escrever(FAKE_OPENCODE, "#!/bin/sh\n"
+                            "if [ \"$1\" = models ]; then\n"
+                            "  echo 'INFO carregando providers'\n"
+                            "  echo 'google/gemini-x'\n"
+                            "  echo 'google/gemini-mini'\n"
+                            "  echo 'google/modelo-com-um-nome-bem-comprido-para-forcar-a-quebra-de-linha-no-plano'\n"
+                            "  exit 0\n"
+                            "fi\n"
+                            "exit 2\n")
+    os.chmod(FAKE_OPENCODE, 0o755)
+    ENV["PRUMO_OPENCODE"] = FAKE_OPENCODE
+
+    KIT = os.path.join(BASE, "kit")
+    subprocess.run(["git", "clone", "-q", AQUI, KIT], check=True, env=ENV)
+    shutil.copy2(os.path.join(AQUI, "instalar.py"), os.path.join(KIT, "instalar.py"))
+    shutil.copy2(os.path.join(AQUI, "atualizar.py"), os.path.join(KIT, "atualizar.py"))
+    shutil.rmtree(os.path.join(KIT, "instalador"))
+    shutil.copytree(os.path.join(AQUI, "instalador"), os.path.join(KIT, "instalador"),
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    MANIFESTO = ler_json(os.path.join(KIT, "maquina.json"))
+
+
+def limpar():
+    if BASE:
+        shutil.rmtree(BASE, ignore_errors=True)
+
+
+def projeto(nome, git=True):
+    p = os.path.join(BASE, "projetos", nome)
+    os.makedirs(p)
+    if git:
+        subprocess.run(["git", "-C", p, "init", "-q"], check=True, capture_output=True, env=ENV)
+    return p
+
+
+def rodar(proj, *argumentos, **kw):
+    kit = kw.get("kit") or KIT
+    return subprocess.run([sys.executable, os.path.join(kit, "instalar.py"), "--projeto", proj,
+                           *argumentos],
+                          stdin=subprocess.DEVNULL, capture_output=True, text=True, env=ENV)
+
+
+def mem_de(proj):
+    nome = "".join(c if c.isalnum() and c.isascii() else "-" for c in os.path.realpath(proj))
+    return os.path.join(HOME, ".claude", "projects", nome, "memory")
+
+
+def foto(raiz):
+    """Conteúdo e mtime de cada arquivo da árvore, sem o .git: é o que a escrita mudaria."""
+    saida = {}
+    for base, dirs, arqs in os.walk(raiz):
+        if ".git" in dirs:
+            dirs.remove(".git")
+        for a in arqs:
+            caminho = os.path.join(base, a)
+            with open(caminho, "rb") as f:
+                dados = f.read()
+            saida[os.path.relpath(caminho, raiz)] = (hashlib.sha256(dados).hexdigest(),
+                                                     os.stat(caminho).st_mtime_ns)
+    return saida
+
+
+def secao(saida, titulo):
+    """As linhas de conteúdo que vêm depois do título (com recuo), até a seção seguinte."""
+    linhas, dentro = [], False
+    for linha in saida.splitlines():
+        if linha.strip() == titulo:
+            dentro = True
+            continue
+        if dentro:
+            if linha and not linha.startswith(" "):
+                break
+            if linha.strip():
+                linhas.append(linha.rstrip())
+    return linhas
+
+
+def pendencias_de(saida):
+    """As primeiras linhas das pendências, com ou sem a borda da caixa."""
+    import re as _re
+    achadas = []
+    for linha in saida.splitlines():
+        texto = linha.strip()
+        if texto.startswith(("│", "|")):
+            texto = texto[1:].strip()
+        achado = _re.match(r"^(\d+\. passo \S+)", texto)
+        if achado:
+            achadas.append(achado.group(1))
+    return achadas
+
+
+def vale(item, runtimes, opcionais):
+    if item["sinal"] not in ("spec", "hooks") and item["sinal"] not in runtimes:
+        return False
+    chave = item.get("opcional")
+    return not (chave and opcionais.get(chave) is False)
+
+
+def destinos_esperados(proj, runtimes, opcionais):
+    mem = mem_de(proj)
+    saida = [os.path.join(proj, p["destino"]) for p in MANIFESTO["pastas"]
+             if p["sinal"] in ("spec", "hooks") or p["sinal"] in runtimes]
+    for item in MANIFESTO["instancias"]:
+        if item.get("opcional") and opcionais.get(item["opcional"]) is not True:
+            continue
+        if vale(item, runtimes, opcionais):
+            saida.append(os.path.join(proj, item["destino"]))
+    for item in MANIFESTO["pecas"]:
+        if not vale(item, runtimes, opcionais):
+            continue
+        destino = item["destino"]
+        base = os.path.join(mem, destino[5:]) if destino.startswith("$MEM/") \
+            else os.path.join(proj, destino)
+        origem = os.path.join(KIT, item["origem"])
+        if os.path.isdir(origem):  # peça que é pasta: o atualizar abre em arquivos
+            for raiz, dirs, arqs in os.walk(origem):
+                dirs[:] = sorted(d for d in dirs if d != "__pycache__")
+                for a in sorted(arqs):
+                    saida.append(os.path.join(base, os.path.relpath(os.path.join(raiz, a), origem)))
+        else:
+            saida.append(base)
+    return saida
+
+
+def destinos_mem(proj, runtimes, opcionais):
+    mem = mem_de(proj)
+    return [os.path.join(mem, p["destino"][5:]) for p in MANIFESTO["pecas"]
+            if p["destino"].startswith("$MEM/") and vale(p, runtimes, opcionais)]
+
+
+def fake_kit(nome, atualizar):
+    kit = os.path.join(BASE, "kits", nome)
+    os.makedirs(os.path.dirname(kit), exist_ok=True)
+    shutil.copytree(KIT, kit, ignore=shutil.ignore_patterns("__pycache__"))
+    escrever(os.path.join(kit, "atualizar.py"), atualizar)
+    return kit
+
+
+def pty_rodar(proj, ctrl_c=False, prazo=30):
+    pid, fd = pty.fork()
+    if pid == 0:
+        os.execve(sys.executable, [sys.executable, os.path.join(KIT, "instalar.py"),
+                                   "--projeto", proj], ENV)
+    lido = bytearray()
+
+    def ler_ate(texto, limite=None):
+        alvo = texto.encode("utf-8")
+        fim = time.time() + (limite or prazo)
+        while alvo not in lido:
+            restante = fim - time.time()
+            if restante <= 0:
+                raise RuntimeError(f"prazo esperando {texto!r}: {bytes(lido[-800:])!r}")
+            prontos, _, _ = select.select([fd], [], [], restante)
+            if not prontos:
+                continue
+            try:
+                bloco = os.read(fd, 4096)
+            except OSError as e:
+                if e.errno == errno.EIO:
+                    break
+                raise
+            if not bloco:
+                break
+            lido.extend(bloco)
+        if alvo not in lido:
+            raise RuntimeError(f"fim da saída sem {texto!r}: {bytes(lido[-800:])!r}")
+
+    try:
+        ler_ate("Quais assistentes")
+        if ctrl_c:
+            os.write(fd, b"\x03")
+        else:
+            # runtimes: marca claude e opencode com espaço e seta
+            os.write(fd, b" \x1b[B \r")
+            ler_ate("Quais extras")
+            os.write(fd, b"\r")  # custo e rodapé no padrão
+            for titulo in ("você usa no Claude Code", "tarefas simples no Claude Code", "tarefas difíceis no Claude Code",
+                           "você usa no OpenCode", "tarefas simples no OpenCode",
+                           "tarefas difíceis no OpenCode"):
+                ler_ate(titulo)
+                os.write(fd, b"\r")  # modelo: principal/opencode pendente; leve e pleno, o padrão
+            ler_ate("Guardar a spec/")
+            os.write(fd, b"\r")  # versionar: Enter decide depois
+            ler_ate("configuração da IA fora do git")
+            os.write(fd, b"\r")  # consentimento: Enter decide depois
+            ler_ate("Barrar commit")
+            os.write(fd, b"\r")  # consentimento: Enter decide depois
+            ler_ate("Seguir")
+            os.write(fd, b"\x1b[B\x1b[B\r")  # seguir, voltar e corrigir, cancelar: duas setas
+        while True:
+            prontos, _, _ = select.select([fd], [], [], prazo)
+            if not prontos:
+                break
+            try:
+                bloco = os.read(fd, 4096)
+            except OSError as e:
+                if e.errno == errno.EIO:
+                    break
+                raise
+            if not bloco:
+                break
+            lido.extend(bloco)
+    finally:
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+        _, status = os.waitpid(pid, 0)
+    codigo = os.WEXITSTATUS(status) if os.WIFEXITED(status) else -1
+    return codigo, bytes(lido).decode("utf-8", "replace")
+
+
+def pty_roteiro(proj, passos, prazo=30):
+    """Roda o instalar num pseudo-terminal seguindo o roteiro [(texto esperado, teclas)]: espera cada
+    texto aparecer depois do anterior e manda as teclas. Devolve (código, saída, o que faltou)."""
+    pid, fd = pty.fork()
+    if pid == 0:
+        os.execve(sys.executable, [sys.executable, os.path.join(KIT, "instalar.py"), "--projeto", proj], ENV)
+    lido, visto, faltou = bytearray(), 0, None
+
+    def ler(limite):
+        fim = time.time() + limite
+        while time.time() < fim:
+            prontos, _, _ = select.select([fd], [], [], max(0.05, fim - time.time()))
+            if not prontos:
+                return True
+            try:
+                bloco = os.read(fd, 4096)
+            except OSError:
+                return False
+            if not bloco:
+                return False
+            lido.extend(bloco)
+            return True
+        return True
+
+    try:
+        for texto, teclas in passos:
+            alvo, fim = texto.encode("utf-8"), time.time() + prazo
+            while lido.find(alvo, visto) < 0 and time.time() < fim:
+                if not ler(fim - time.time()):
+                    break
+            achado = lido.find(alvo, visto)
+            if achado < 0:
+                faltou = texto
+                break
+            visto = achado + len(alvo)
+            time.sleep(0.15)  # o seletor liga o modo raw depois de desenhar
+            os.write(fd, teclas)
+        while ler(5):
+            if not select.select([fd], [], [], 0.5)[0]:
+                break
+    finally:
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+        _, status = os.waitpid(pid, 0)
+    return (os.WEXITSTATUS(status) if os.WIFEXITED(status) else -1), bytes(lido).decode("utf-8", "replace"), faltou
+
+
+def pty_ate_o_fim(proj, *argumentos, prazo=30):
+    """Roda o instalar num pseudo-terminal sem responder nada, até ele sair. Devolve (código, saída)."""
+    pid, fd = pty.fork()
+    if pid == 0:
+        os.execve(sys.executable, [sys.executable, os.path.join(KIT, "instalar.py"), "--projeto", proj,
+                                   *argumentos], ENV)
+    lido = bytearray()
+    try:
+        while True:
+            prontos, _, _ = select.select([fd], [], [], prazo)
+            if not prontos:
+                break
+            try:
+                bloco = os.read(fd, 4096)
+            except OSError as e:
+                if e.errno == errno.EIO:
+                    break
+                raise
+            if not bloco:
+                break
+            lido.extend(bloco)
+    finally:
+        os.close(fd)
+        _, status = os.waitpid(pid, 0)
+    return (os.WEXITSTATUS(status) if os.WIFEXITED(status) else -1), bytes(lido).decode("utf-8", "replace")
+
+
+def pty_rodar_confirmar(proj, prazo=45):
+    """Fluxo completo em pty: escolhe os modelos no seletor e confirma a instalação."""
+    pid, fd = pty.fork()
+    if pid == 0:
+        os.execve(sys.executable, [sys.executable, os.path.join(KIT, "instalar.py"),
+                                   "--projeto", proj], ENV)
+    lido = bytearray()
+
+    def ler_ate(texto, limite=None):
+        alvo = texto.encode("utf-8")
+        fim = time.time() + (limite or prazo)
+        while alvo not in lido:
+            restante = fim - time.time()
+            if restante <= 0:
+                raise RuntimeError(f"prazo esperando {texto!r}: {bytes(lido[-800:])!r}")
+            prontos, _, _ = select.select([fd], [], [], restante)
+            if not prontos:
+                continue
+            try:
+                bloco = os.read(fd, 4096)
+            except OSError as e:
+                if e.errno == errno.EIO:
+                    break
+                raise
+            if not bloco:
+                break
+            lido.extend(bloco)
+        if alvo not in lido:
+            raise RuntimeError(f"fim da saída sem {texto!r}: {bytes(lido[-800:])!r}")
+
+    try:
+        ler_ate("Quais assistentes")
+        os.write(fd, b" \x1b[B \r")  # claude e opencode
+        ler_ate("Quais extras")
+        os.write(fd, b"\r")
+        ler_ate("você usa no Claude Code")
+        os.write(fd, b"\x1b[B\x1b[B\r")  # pendente, haiku, sonnet
+        ler_ate("tarefas simples no Claude Code")
+        os.write(fd, b"\r")  # haiku, o padrão
+        ler_ate("tarefas difíceis no Claude Code")
+        os.write(fd, b"\r")  # sonnet, o padrão
+        ler_ate("você usa no OpenCode")
+        os.write(fd, b"\x1b[B\x1b[B\r")  # pendente, gemini-mini, gemini-x
+        ler_ate("tarefas simples no OpenCode")
+        os.write(fd, b"\x1b[B\r")  # gemini-mini
+        ler_ate("tarefas difíceis no OpenCode")
+        os.write(fd, b"\x1b[B\x1b[B\r")  # gemini-x
+        ler_ate("Guardar a spec/")
+        os.write(fd, b"\r")
+        ler_ate("configuração da IA fora do git")
+        os.write(fd, b"\r")
+        ler_ate("Barrar commit")
+        os.write(fd, b"\r")
+        ler_ate("Seguir")
+        os.write(fd, b"\r")  # sim (o padrão)
+        while True:
+            prontos, _, _ = select.select([fd], [], [], prazo)
+            if not prontos:
+                break
+            try:
+                bloco = os.read(fd, 4096)
+            except OSError as e:
+                if e.errno == errno.EIO:
+                    break
+                raise
+            if not bloco:
+                break
+            lido.extend(bloco)
+    finally:
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+        _, status = os.waitpid(pid, 0)
+    codigo = os.WEXITSTATUS(status) if os.WIFEXITED(status) else -1
+    return codigo, bytes(lido).decode("utf-8", "replace")
+
+
+def provas():
+    p = projeto("principal")
+    r = rodar(p, *ARGS)
+    conferir("projeto vazio com os runtimes e os opcionais em sim sai 0", r.returncode == 0)
+    faltam = [d for d in destinos_esperados(p, RUNTIMES, OPCIONAIS) if not os.path.exists(d)]
+    conferir("a árvore inteira do manifesto é criada", not faltam)
+    conferir("stdout traz o resultado, uma ação e a frase com o kit absoluto",
+             "Instalando" in r.stdout and "settings.json" in r.stdout
+             and ("Continue a instalação do ambiente de IA. O kit está em "
+                  + os.path.realpath(KIT)) in r.stdout)
+    conferir("fora de TTY a saída não tem ANSI", "\x1b" not in r.stdout)
+    plano_saida = rodar(projeto("plano-glifos"), *ARGS, "--simular").stdout
+    linhas_plano = plano_saida[plano_saida.index("Plano"):].splitlines()[1:]
+    conferir("o plano sai com o glifo de futuro, sem ✓ e sem barra",
+             linhas_plano and linhas_plano[0].strip().startswith("○")
+             and not any(l.strip().startswith("✓") for l in linhas_plano) and "#---" not in plano_saida)
+    conferir("o plano e o resumo contam as peças do kit na mesma unidade, arquivos",
+             re.search(r"○ peças do kit\s+(\d+) arquivo", plano_saida) is not None
+             and re.search(r"peças do kit: (\d+) arquivo\(s\) aplicados", r.stdout) is not None
+             and re.search(r"○ peças do kit\s+(\d+)", plano_saida).group(1)
+             == re.search(r"peças do kit: (\d+) arquivo", r.stdout).group(1))
+    conferir("a cópia mostra a contagem uma vez só",
+             not any(re.search(r"copia \d+/\d+", l) for l in r.stdout.splitlines()))
+    # A frase do agente sai inteira, para ser copiada; o resto cabe nas 80 colunas do pipe, com as
+    # pendências da memória do Claude, que são caminhos absolutos sob a pasta pessoal.
+    largas = [l for l in r.stdout.splitlines() if len(l) > 80 and "Continue a instalação" not in l]
+    conferir("em pipe, nenhuma linha passa de 80 colunas, nem a caixa com as pendências da memória",
+             not largas and "~/.claude/projects/" in r.stdout)
+    conferir("o cabeçalho traz versão, projeto e runtime",
+             " · instalação" in r.stdout and "runtime   claude, opencode" in r.stdout)
+    conferir("em pipe, o painel dá lugar a uma linha com a versão e a operação",
+             r.stdout.splitlines()[0].startswith("prumo ")
+             and r.stdout.splitlines()[0].endswith(" · instalação")
+             and "travas de commit · custo e memória" not in r.stdout)
+
+    arq_kit = os.path.join(p, "spec", "_fontes", "kit.json")
+    kj = ler_json(arq_kit)
+    conferir("kit.json tem as respostas explícitas de runtimes, opcionais e git",
+             kj.get("runtimes") == RUNTIMES and kj.get("opcionais") == OPCIONAIS
+             and kj.get("git") == {"ignorar": "maquina", "trava": True})
+    conferir("kit.json não guarda $MEM cru", "$MEM" not in ler(arq_kit))
+
+    escolha = MANIFESTO["ignorar"]["escolha"]
+    exclude = ler(os.path.join(p, ".git", "info", "exclude")).splitlines()
+    conferir("ignorar maquina: os caminhos no .git/info/exclude e o docs/ no .gitignore",
+             all(c in exclude for c in escolha)
+             and MANIFESTO["ignorar"]["time"][0] in ler(os.path.join(p, ".gitignore")).splitlines())
+    hooks = subprocess.run(["git", "-C", p, "config", "--get", "core.hooksPath"],
+                           capture_output=True, text=True, env=ENV).stdout.strip()
+    conferir("trava sim: core.hooksPath gravado no clone", hooks == "spec/_fontes/hooks")
+
+    mem = mem_de(p)
+    esperados_mem = sorted(os.path.relpath(c, HOME) for c in destinos_mem(p, RUNTIMES, OPCIONAIS))
+    conferir("fora do projeto só as peças de memória em $MEM", sorted(foto(HOME)) == esperados_mem)
+
+    antes = foto(p)
+    r2 = rodar(p, *ARGS)
+    conferir("a segunda execução sai 0 e não escreve nada",
+             r2.returncode == 0 and foto(p) == antes)
+    execucao = r2.stdout[r2.stdout.index("Instalando"):r2.stdout.index("Instalação concluída")].splitlines()[1:-1]
+    conferir("a segunda execução vira uma linha esmaecida, sem ! de pendência",
+             len(execucao) == 1 and execucao[0].strip().startswith("· ")
+             and "já estavam no lugar" in execucao[0] and "✓ tudo em dia: nada foi escrito" in r2.stdout)
+
+    antes_sim = foto(p)
+    rs = rodar(p, *ARGS, "--simular")
+    conferir("--simular lista as mesmas ações da execução", rs.returncode == 0
+             and secao(rs.stdout, "Plano") != [] and "\x1b" not in rs.stdout)
+    conferir("--simular lista as mesmas pendências",
+             pendencias_de(rs.stdout) == pendencias_de(r2.stdout))
+    conferir("--simular mostra as peças de memória fora do projeto",
+             any(l.strip().startswith(mem) for l in rs.stdout.splitlines()))
+    conferir("--simular marca a simulação no cabeçalho", "simulação" in rs.stdout)
+    conferir("--simular não escreve nada", foto(p) == antes_sim)
+
+    ps = projeto("simular-vazio")
+    antes_vazio = foto(ps)
+    antes_home = foto(HOME)
+    rv = rodar(ps, *ARGS, "--simular")
+    conferir("--simular num projeto vazio não escreve no projeto nem fora dele",
+             rv.returncode == 0 and foto(ps) == antes_vazio and foto(HOME) == antes_home)
+    conferir("--simular num projeto vazio lista ações, pendências e a frase",
+             "settings.json" in rv.stdout and "pendência" in rv.stdout
+             and "Continue a instalação do ambiente de IA. O kit está em " in rv.stdout)
+
+    pi = projeto("ignorar")
+    ri = rodar(pi, "--etapa", "ignorar", "--ignorar", "maquina", "--sem-perguntas")
+    conferir("--etapa ignorar roda sem runtimes e escreve só o ignore",
+             ri.returncode == 0 and not os.path.exists(os.path.join(pi, ".claude"))
+             and "spec/" in ler(os.path.join(pi, ".git", "info", "exclude")).splitlines()
+             and "docs/" in ler(os.path.join(pi, ".gitignore")).splitlines())
+    pip = projeto("ignorar-sem-resposta")
+    rip = rodar(pip, "--etapa", "ignorar", "--sem-perguntas")
+    conferir("--etapa ignorar sem resposta sai 0 com a pendência",
+             rip.returncode == 0 and "Sem resposta sobre o ignore" in rip.stdout)
+
+    pv = projeto("versionar")
+    rv2 = rodar(pv, "--etapa", "ignorar", "--ignorar", "time", "--versionar", "ambos", "--sem-perguntas")
+    kv = ler_json(os.path.join(pv, "spec", "_fontes", "kit.json"))
+    linhas_gi = ler(os.path.join(pv, ".gitignore")).splitlines()
+    conferir("--versionar ambos grava git.versionar no kit.json e tira spec/ e docs/ do ignore",
+             rv2.returncode == 0 and kv.get("git", {}).get("versionar") == "ambos"
+             and "spec/" not in linhas_gi and "docs/" not in linhas_gi and ".claude" in linhas_gi)
+
+    # --- mudar a escolha gravada ajusta o ignore que o kit já tinha escrito ---
+    pr3 = projeto("ignore-reconfigurado")
+    rodar(pr3, "--etapa", "ignorar", "--ignorar", "time", "--versionar", "nenhum", "--sem-perguntas")
+    r3 = rodar(pr3, "--etapa", "ignorar", "--ignorar", "time", "--versionar", "ambos", "--sem-perguntas")
+    conferir("nenhum -> ambos: as linhas de spec/ e docs/ saem do .gitignore",
+             r3.returncode == 0
+             and "spec/" not in ler(os.path.join(pr3, ".gitignore")).splitlines()
+             and "docs/" not in ler(os.path.join(pr3, ".gitignore")).splitlines()
+             and subprocess.run(["git", "-C", pr3, "check-ignore", "-q", "spec/x"],
+                                capture_output=True, env=ENV).returncode != 0)
+    r3b = rodar(pr3, "--etapa", "ignorar", "--ignorar", "time", "--versionar", "ambos", "--sem-perguntas")
+    conferir("a reconfiguração repetida não escreve de novo", r3b.returncode == 0)
+    pr4 = projeto("ignore-time-maquina")
+    rodar(pr4, "--etapa", "ignorar", "--ignorar", "time", "--versionar", "nenhum", "--sem-perguntas")
+    r4 = rodar(pr4, "--etapa", "ignorar", "--ignorar", "maquina", "--versionar", "nenhum", "--sem-perguntas")
+    excl = ler(os.path.join(pr4, ".git", "info", "exclude")).splitlines()
+    conferir("time -> maquina: a escolha muda de arquivo, sem perder o docs/ do time",
+             r4.returncode == 0
+             and all(c in excl for c in MANIFESTO["ignorar"]["escolha"])
+             and ler(os.path.join(pr4, ".gitignore")).splitlines() == MANIFESTO["ignorar"]["time"])
+
+    # --- peça do kit editada no projeto: a pendência cita o caminho dela, pelo resultado do atualizar ---
+    ped = projeto("peca-editada")
+    rodar(ped, *ARGS)
+    editavel = next(pc["destino"] for pc in MANIFESTO["pecas"]
+                    if pc["destino"].startswith("spec/_fontes/") and os.path.isfile(os.path.join(ped, pc["destino"])))
+    with open(os.path.join(ped, editavel), "a", encoding="utf-8") as f:
+        f.write("\n# edição local\n")
+    red = rodar(ped, *ARGS)
+    conferir("peça editada: o instalar sai 0 e a pendência cita o caminho dela, não o cabeçalho do atualizar",
+             red.returncode == 0 and ("atualização  " + editavel) in red.stdout
+             and "pergunta se troca pela do kit" in " ".join(red.stdout.split())
+             and "atualizar: kit" not in red.stdout)
+
+    # --- falha no meio: ✗ com o motivo, o resumo do que foi aplicado, o roteiro do tipo e saída 1 ---
+    if os.geteuid() != 0:  # root ignora a permissão da pasta
+        pf = projeto("falha-no-meio")
+        os.makedirs(os.path.join(pf, ".claude"))
+        os.chmod(os.path.join(pf, ".claude"), 0o555)
+        try:
+            rf = rodar(pf, *ARGS)
+        finally:
+            os.chmod(os.path.join(pf, ".claude"), 0o755)
+        conferir("falha no meio: sai 1, sem traceback, com ✗ e o motivo",
+                 rf.returncode == 1 and "Traceback" not in rf.stderr
+                 and "\n  ✗ " in rf.stdout and os.path.join(pf, ".claude") in rf.stdout)
+        conferir("falha no meio: a caixa diz o que foi aplicado e o roteiro sai do tipo da ação",
+                 "Instalação interrompida" in rf.stdout and "aplicadas antes da falha" in rf.stdout
+                 and re.search(r"problemas(\.py)? acao-falhou", rf.stdout) is not None
+                 and "cole no agente" not in rf.stdout)
+        conferir("falha no meio: o que veio antes ficou gravado",
+                 os.path.isfile(os.path.join(pf, "spec", "_fontes", "kit.json")))
+        rf2 = rodar(pf, *ARGS)
+        conferir("falha no meio: resolvido o motivo, rodar de novo termina a instalação",
+                 rf2.returncode == 0 and "Instalação concluída" in rf2.stdout)
+
+    # --- os modelos respondidos por flag: o instalador grava exatamente o que foi respondido ---
+    pm = projeto("modelos")
+    rm = rodar(pm, *ARGS,
+               "--modelo", "claude:principal=claude-sonnet-5-5",
+               "--modelo", "opencode:principal=google/gemini-x",
+               "--modelo", "opencode:leve=google/gemini-mini",
+               "--modelo", "opencode:pleno=google/gemini-x")
+    conferir("instalar com --modelo sai 0", rm.returncode == 0)
+    ag_claude = ler(os.path.join(pm, ".claude", "agents", "pleno.md"))
+    ag_mec = ler(os.path.join(pm, ".claude", "agents", "mecanico.md"))
+    conferir("o pleno do Claude fica com o padrão e o mecanico com o do papel leve",
+             "model: sonnet" in ag_claude and "model: haiku" in ag_mec
+             and "MODELO_" not in ag_claude + ag_mec)
+    oc = ler_json(os.path.join(pm, "opencode.json"))
+    conferir("o opencode.json recebe principal, small_model e o explore segue o principal",
+             oc.get("model") == "google/gemini-x" and oc.get("small_model") == "google/gemini-mini"
+             and oc.get("agent", {}).get("explore", {}).get("model") == "google/gemini-x")
+    ag_op = ler(os.path.join(pm, ".opencode", "agents", "pleno.md"))
+    conferir("os agentes do opencode recebem os ids respondidos",
+             "model: google/gemini-x" in ag_op
+             and "model: google/gemini-mini" in ler(os.path.join(pm, ".opencode", "agents", "mecanico.md")))
+    km = ler_json(os.path.join(pm, "spec", "_fontes", "kit.json")).get("modelos")
+    conferir("o kit.json guarda os respondidos por flag; o padrão aplicado fica de fora",
+             km == {"claude": {"principal": "claude-sonnet-5-5"},
+                    "opencode": {"principal": "google/gemini-x", "leve": "google/gemini-mini",
+                                 "pleno": "google/gemini-x"}})
+    sobra = [os.path.join(raiz, a) for raiz, _, arqs in os.walk(pm) for a in arqs
+             if "MODELO_" in (ler(os.path.join(raiz, a)) or "")]
+    conferir("com todos os papéis respondidos, nenhum placeholder de modelo sobra", not sobra)
+    antes_modelos = foto(pm)
+    r2m = rodar(pm, *ARGS,
+                "--modelo", "claude:principal=claude-sonnet-5-5",
+                "--modelo", "opencode:principal=google/gemini-x",
+                "--modelo", "opencode:leve=google/gemini-mini",
+                "--modelo", "opencode:pleno=google/gemini-x")
+    conferir("a segunda rodada com as mesmas respostas não escreve nada",
+             r2m.returncode == 0 and foto(pm) == antes_modelos)
+    # a flag de um papel só não apaga os outros papéis gravados, e o remover ainda reconhece o agente
+    rp = rodar(pm, "--etapa", "modelos", "--sem-perguntas", "--modelo", "opencode:leve=google/gemini-x")
+    conferir("a flag de um papel só preserva os outros papéis no kit.json",
+             rp.returncode == 0
+             and ler_json(os.path.join(pm, "spec", "_fontes", "kit.json")).get("modelos")
+             == {"claude": {"principal": "claude-sonnet-5-5"},
+                 "opencode": {"principal": "google/gemini-x", "leve": "google/gemini-x", "pleno": "google/gemini-x"}})
+    rrem = subprocess.run([sys.executable, os.path.join(KIT, "remover.py"), "--projeto", pm, "--simular"],
+                          stdin=subprocess.DEVNULL, capture_output=True, text=True, env=ENV)
+    # do kit: entra no plano para apagar; editado: viraria pendência "editado", com o caminho
+    pend_rem = rrem.stdout[rrem.stdout.find("pendência"):] if "pendência" in rrem.stdout else ""
+    plano_rem = rrem.stdout[:len(rrem.stdout) - len(pend_rem)]
+    conferir("depois da flag parcial, o remover reconhece o agente e o opencode.json gravados pelo kit",
+             rrem.returncode == 0 and re.search(r"apagar\s+opencode\.json", plano_rem) is not None
+             and re.search(r"apagar\s+\.opencode/ \(", plano_rem) is not None
+             and "mecanico.md" not in pend_rem and "opencode.json" not in pend_rem)
+    # o que o Claude Code aceita no agente (fable, inherit) entra; o que só vale na sessão, não
+    rfi = rodar(projeto("fable-inherit"), "--etapa", "modelos", "--runtimes", "claude", "--sem-perguntas",
+                "--modelo", "claude:leve=fable", "--modelo", "claude:pleno=inherit", "--simular")
+    conferir("--modelo claude:leve=fable e claude:pleno=inherit valem", rfi.returncode == 0)
+    rpi = rodar(projeto("principal-inherit"), "--etapa", "modelos", "--runtimes", "claude", "--sem-perguntas",
+                "--modelo", "claude:principal=inherit", "--simular")
+    conferir("--modelo claude:principal=inherit sai 2, dizendo onde inherit vale",
+             rpi.returncode == 2 and "só vale no leve e no pleno" in rpi.stderr)
+    rdg = rodar(projeto("digitacao"), "--etapa", "modelos", "--runtimes", "claude", "--sem-perguntas",
+                "--modelo", "claude:pleno=sonet", "--simular")
+    conferir("--modelo com erro de digitação sai 2 com a sugestão",
+             rdg.returncode == 2 and "você quis dizer sonnet?" in rdg.stderr)
+    arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abc123"
+    rarn = rodar(projeto("provedor"), "--etapa", "modelos", "--runtimes", "claude", "--sem-perguntas",
+                 "--modelo", "claude:pleno=" + arn, "--simular")
+    conferir("--modelo com nome de provedor entra, com o aviso de conferir",
+             rarn.returncode == 0 and "provedor ou gateway" in rarn.stdout)
+    ri = rodar(projeto("degraus"), *ARGS, "--modelo", "claude:leve=sonnet", "--modelo", "claude:pleno=haiku")
+    conferir("o degrau invertido no Claude vira aviso no stdout, com o comando de correção",
+             ri.returncode == 0 and "aviso: claude: o leve (sonnet) é degrau acima do pleno (haiku)"
+             in ri.stdout and "--modelo claude:pleno=sonnet" in ri.stdout)
+    rf = rodar(projeto("fundidos"), *ARGS, "--modelo", "opencode:leve=google/gemini-x",
+               "--modelo", "opencode:pleno=google/gemini-x")
+    conferir("o mesmo id no leve e no pleno vira aviso de degraus fundidos",
+             rf.returncode == 0 and "os degraus se fundiram" in rf.stdout
+             and "opencode:leve=ID" in rf.stdout)
+    conferir("a escada correta não gera aviso de degrau", "degrau" not in rm.stdout)
+
+    # --- o plano não trunca um valor comprido: a continuação aparece na linha seguinte ---
+    pl = projeto("plano-longo")
+    longo = "google/modelo-com-um-nome-bem-comprido-para-forcar-a-quebra-de-linha-no-plano"
+    rl = rodar(pl, "--etapa", "modelos", "--runtimes", "opencode", "--sem-perguntas",
+               "--modelo", "opencode:leve=" + longo, "--simular")
+    conferir("o plano mostra o modelo comprido inteiro, sem cortar o fim (quebra só depois da /)",
+             rl.returncode == 0 and longo in "".join(l.strip() for l in rl.stdout.splitlines()))
+
+    # --- o padrão aplicado não troca o modelo que o projeto escreveu; flag e tty trocam ---
+    pr = projeto("modelo-protegido")
+    escrever(os.path.join(pr, ".claude/agents/mecanico.md"),
+             "---\nname: mecanico\nmodel: meu-modelo-custom\n---\ncorpo\n")
+    escrever(os.path.join(pr, ".claude/agents/pleno.md"),
+             "---\nname: pleno\nmodel: <MODELO_PLENO>\n---\ncorpo\n")
+    escrever(os.path.join(pr, "opencode.json"),
+             json.dumps({"model": "projeto/meu-principal", "small_model": "<MODELO_LEVE>"}) + "\n")
+    escrever(os.path.join(pr, "spec/_fontes/kit.json"),
+             json.dumps({"modelos": {"opencode": {"principal": "google/gemini-x"}}}) + "\n")
+    protege = ["--etapa", "modelos", "--runtimes", "claude,opencode", "--sem-perguntas"]
+    rp = rodar(pr, *protege)
+    conferir("padrão sem resposta preserva o model próprio do agente e do opencode.json",
+             rp.returncode == 0
+             and "model: meu-modelo-custom" in ler(os.path.join(pr, ".claude/agents/mecanico.md"))
+             and "model: sonnet" in ler(os.path.join(pr, ".claude/agents/pleno.md"))
+             and ler_json(os.path.join(pr, "opencode.json"))["model"] == "projeto/meu-principal"
+             and "model próprio preservado" in rp.stdout)
+    antes_protegido = foto(pr)
+    rp2 = rodar(pr, *protege)
+    conferir("a segunda rodada do modelo protegido não escreve nada",
+             rp2.returncode == 0 and foto(pr) == antes_protegido)
+    rpf = rodar(pr, "--etapa", "modelos", "--runtimes", "claude", "--sem-perguntas",
+                "--modelo", "claude:leve=opus")
+    conferir("flag explícita de modelo sobrescreve o valor do projeto",
+             rpf.returncode == 0
+             and "model: opus" in ler(os.path.join(pr, ".claude/agents/mecanico.md")))
+
+    # --- kit sujo em peça ou template de instância não instala: nada de cópia sem commit ---
+    kit_sujo = fake_kit("sujo", ler(os.path.join(KIT, "atualizar.py")))
+    escrever(os.path.join(kit_sujo, "pecas/claude/agents/pleno.md"),
+             ler(os.path.join(kit_sujo, "pecas/claude/agents/pleno.md")) + "\nmexido sem commit\n")
+    escrever(os.path.join(kit_sujo, "pecas/spec/SKILL.md"),
+             ler(os.path.join(kit_sujo, "pecas/spec/SKILL.md")) + "\nmexido sem commit\n")
+    psujo = projeto("kit-sujo")
+    rsujo = rodar(psujo, *ARGS, kit=kit_sujo)
+    conferir("kit sujo em peça do manifesto ou template: sai 1 e não copia nada",
+             rsujo.returncode == 1 and "mudança não commitada" in rsujo.stderr
+             and "pecas/claude/agents/pleno.md" in rsujo.stderr
+             and not os.path.exists(os.path.join(psujo, ".claude")))
+    rsim = rodar(psujo, *ARGS, "--simular", kit=kit_sujo)
+    conferir("--simular continua livre com o kit sujo",
+             rsim.returncode == 0 and "mudança não commitada" not in rsim.stderr)
+    # Nome com espaço e acento numa pasta do manifesto: sem -z, o git escapa o nome e ele passava
+    kit_acento = fake_kit("acento", ler(os.path.join(KIT, "atualizar.py")))
+    escrever(os.path.join(kit_acento, "pecas/scripts/fixtures/anotação do dia.txt"), "rascunho\n")
+    pacento = projeto("kit-acento")
+    racento = rodar(pacento, *ARGS, kit=kit_acento)
+    conferir("kit sujo com nome de espaço e acento numa pasta do manifesto: sai 1 e não copia nada",
+             racento.returncode == 1 and "anotação do dia.txt" in racento.stderr
+             and not os.path.exists(os.path.join(pacento, ".claude")))
+    # O git do kit que não responde: sem saber se o kit está limpo, não instala (falha fechada)
+    kit_quebrado = fake_kit("git-quebrado", ler(os.path.join(KIT, "atualizar.py")))
+    escrever(os.path.join(kit_quebrado, ".git", "index"), "isto não é um índice do git")
+    pquebrado = projeto("kit-git-quebrado")
+    rquebrado = rodar(pquebrado, *ARGS, kit=kit_quebrado)
+    conferir("git do kit que falha: o instalar sai 1, diz que não deu para conferir e não copia nada",
+             rquebrado.returncode == 1 and "não deu para conferir" in rquebrado.stderr
+             and not os.path.exists(os.path.join(pquebrado, ".claude")))
+
+    fake = fake_kit("ordem", FAKE_ORDEM)
+    po = projeto("ordem")
+    ro = rodar(po, "--etapa", "maquina", "--runtimes", "claude", "--opcional", "custo=nao",
+               "--sem-perguntas", kit=fake)
+    visto = ler_json(os.path.join(po, "spec", "_fontes", "visto-pelo-atualizar.json"))
+    conferir("o kit.json com as respostas explícitas chega ao atualizar",
+             ro.returncode == 0 and visto == {
+                 "runtimes": ["claude"], "opcionais": {"custo": False, "rodape": False}})
+    conferir("o atualizar bem-sucedido aparece com ✓ na execução",
+             any(l.strip().startswith("✓ peças do kit") for l in ro.stdout.splitlines()))
+
+    fake = fake_kit("um", FAKE_UM)
+    pu = projeto("atualizar-um")
+    ru = rodar(pu, "--etapa", "maquina", "--runtimes", "claude", "--sem-perguntas", kit=fake)
+    conferir("retorno 1 do atualizar vira pendência da atualização com o caminho da peça, e o instalar sai 0",
+             ru.returncode == 0 and "atualização  spec/_fontes/editada.md" in ru.stdout
+             and "pergunta se troca pela do kit" in " ".join(ru.stdout.split()) and "atualizar: kit v0" not in ru.stdout
+             and "editada" in ru.stdout.split("ids:")[-1].splitlines()[0]
+             and "npx prumo@" in ru.stdout and " atualizar" in ru.stdout)
+    conferir("o retorno 1 do atualizar avisa no stderr", "aviso:" in ru.stderr and "saiu 1" in ru.stderr)
+    conferir("o atualizar com retorno 1 aparece com ! na execução",
+             any(l.strip().startswith("! peças do kit") for l in ru.stdout.splitlines()))
+
+    fake = fake_kit("erro", FAKE_ERRO)
+    pe = projeto("atualizar-erro")
+    rerro = rodar(pe, "--etapa", "maquina", "--runtimes", "claude", "--sem-perguntas", kit=fake)
+    conferir("exceção do atualizar é falha da ação: saída 1, ✗ com o motivo e o roteiro do atualizar",
+             rerro.returncode == 1 and "Traceback" not in rerro.stderr
+             and any(l.strip().startswith("✗ peças do kit") for l in rerro.stdout.splitlines())
+             and "RuntimeError: falha proposital do atualizar" in rerro.stdout
+             and re.search(r"problemas(\.py)? atualizar-falhou", rerro.stdout) is not None)
+
+    pbad = projeto("kit-json-ruim")
+    arq_bad = os.path.join(pbad, "spec", "_fontes", "kit.json")
+    escrever(arq_bad, "{ruim")
+    rbad = rodar(pbad, "--etapa", "maquina", "--runtimes", "claude", "--sem-perguntas")
+    conferir("kit.json ilegível sai 1 pedindo para corrigir ou apagar, sem sobrescrever",
+             rbad.returncode == 1 and "corrija ou apague" in rbad.stderr
+             and ler(arq_bad) == "{ruim" and not os.path.exists(os.path.join(pbad, ".claude")))
+
+    pv = projeto("validacao")
+    rv2 = rodar(pv, "--etapa", "maquina", "--sem-perguntas")
+    conferir("sem TTY, a etapa maquina sem runtimes sai 2 nomeando a flag",
+             rv2.returncode == 2 and "--runtimes" in rv2.stderr)
+    conferir("--projeto igual ao kit, dentro dele ou inexistente sai 1",
+             rodar(KIT, "--runtimes", "claude").returncode == 1
+             and rodar(os.path.join(KIT, "instalador"), "--runtimes", "claude").returncode == 1
+             and rodar(os.path.join(BASE, "nao-existe"), "--runtimes", "claude").returncode == 1)
+    conferir("chave, valor, runtime ou etapa desconhecidos saem 2",
+             rodar(pv, "--opcional", "xyz=sim").returncode == 2
+             and rodar(pv, "--opcional", "custo=talvez").returncode == 2
+             and rodar(pv, "--runtimes", "claude,gemini").returncode == 2
+             and rodar(pv, "--etapa", "deploy").returncode == 2)
+    conferir("--modelo fora do formato, do harness, do papel ou do valor sai 2",
+             rodar(pv, "--modelo", "sem-formato").returncode == 2
+             and rodar(pv, "--modelo", "claude:leve").returncode == 2
+             and rodar(pv, "--modelo", "foo:leve=haiku").returncode == 2
+             and rodar(pv, "--modelo", "claude:x=haiku").returncode == 2
+             and rodar(pv, "--modelo", "claude:leve=gemini-x").returncode == 2)
+    ro = rodar(pv, "--modelo", "opencode:leve=google/outro")
+    conferir("--modelo do opencode fora da lista sai 2 com a lista da máquina",
+             ro.returncode == 2 and "google/gemini-x" in ro.stderr and "google/gemini-mini" in ro.stderr)
+    ro = rodar(pv, "--etapa", "modelos", "--modelo", "opencode:leve=google/gemini-x", "--sem-perguntas")
+    conferir("--modelo do opencode na lista aceita na linha de comando", ro.returncode == 0)
+
+    ppt = projeto("pty")
+    antes_pty = foto(ppt)
+    antes_home_pty = foto(HOME)
+    codigo, saida = pty_rodar(ppt)
+    conferir("no pseudo-terminal as perguntas saem, o resumo aparece e n sai 0 sem escrever",
+             codigo == 0 and "Quais assistentes" in saida and "Quais extras ligar?" in saida
+             and "configuração da IA fora do git" in saida
+             and "você usa no Claude Code" in saida and "tarefas simples no OpenCode" in saida
+             and "Barrar commit" in saida and "Plano" in saida and "Resumo" in saida
+             and "settings.json" in saida
+             and "Seguir com a instalação?" in saida and foto(ppt) == antes_pty
+             and foto(HOME) == antes_home_pty)
+
+    # --- voltar: ← refaz a pergunta anterior, e "voltar e corrigir" refaz tudo, sem escrever ---
+    pvolta = projeto("pty-voltar")
+    antes_volta, antes_home_volta = foto(pvolta), foto(HOME)
+    codigo, saida, faltou = pty_roteiro(pvolta, [
+        ("Quais assistentes", b" \r"),                 # marca o claude
+        ("Quais extras", b"\x1b[D"),              # ← volta para os agentes
+        ("Quais assistentes", b"\r"),                  # a resposta dada volta marcada: Enter segue
+        ("Quais extras", b"\r"),
+        ("você usa no Claude Code", b"\r"),
+        ("tarefas simples no Claude Code", b"\r"),
+        ("tarefas difíceis no Claude Code", b"\r"),
+        ("Guardar a spec/", b"\r"),
+        ("configuração da IA fora do git", b"\r"),
+        ("Barrar commit", b"\r"),
+        ("Seguir com a instalação?", b"\x1b[B\r"),  # voltar e corrigir
+        ("Quais assistentes", b"\x1b"),               # as perguntas recomeçam; Esc cancela
+    ])
+    conferir("voltar: ← refaz a pergunta anterior e a confirmação refaz as perguntas, sem escrever",
+             faltou is None and codigo == 130 and "← voltar" in saida
+             and "instalação cancelada: nada foi escrito" in saida
+             and foto(pvolta) == antes_volta and foto(HOME) == antes_home_volta)
+
+    psim = projeto("pty-simular")
+    antes_sim_pty = foto(psim)
+    codigo, saida = pty_ate_o_fim(psim, "--simular")
+    conferir("--simular sem --runtimes no terminal sai 2 e diz que o --simular não pergunta",
+             codigo == 2 and "o --simular não pergunta" in saida and "Plano" not in saida
+             and foto(psim) == antes_sim_pty)
+
+    pconf = projeto("pty-confirma")
+    codigo, saida = pty_rodar_confirmar(pconf)
+    conferir("o seletor de modelos grava as respostas e a instalação segue",
+             codigo == 0
+             and "model: haiku" in ler(os.path.join(pconf, ".claude/agents/mecanico.md"))
+             and "model: sonnet" in ler(os.path.join(pconf, ".claude/agents/pleno.md"))
+             and ler_json(os.path.join(pconf, "opencode.json")).get("model") == "google/gemini-x"
+             and ler_json(os.path.join(pconf, "opencode.json")).get("small_model")
+             == "google/gemini-mini"
+             and "model: google/gemini-x" in ler(os.path.join(pconf, ".opencode/agents/pleno.md")))
+
+    pctrl = projeto("pty-ctrl")
+    antes_ctrl = foto(pctrl)
+    antes_home_ctrl = foto(HOME)
+    codigo, saida = pty_rodar(pctrl, ctrl_c=True)
+    conferir("Ctrl-C nas perguntas sai 130 sem escrever, e diz que nada foi escrito",
+             codigo == 130 and "Quais assistentes" in saida and foto(pctrl) == antes_ctrl
+             and "instalação cancelada: nada foi escrito" in saida
+             and foto(HOME) == antes_home_ctrl)
+    conferir("num terminal, o instalar abre com o painel de apresentação",
+             " >_ " in saida and "AGENTES SUPORTADOS" in saida and "travas de commit · custo e memória" in saida)
+
+
+def main():
+    try:
+        preparar()
+        provas()
+    finally:
+        limpar()
+    if FALHAS:
+        print(f"instalar: {len(FALHAS)} falha(s) de {TOTAL} provas")
+        return 1
+    print(f"instalar: tudo verde, {TOTAL} provas")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

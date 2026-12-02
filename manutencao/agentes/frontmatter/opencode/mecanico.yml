@@ -1,0 +1,10 @@
+---
+description: Executor barato para toda tarefa que o prompt já desenhou, em qualquer número de arquivos (caminhos, a mudança e o comando de verificação no prompt), edição pontual, rename, lint fix, CRUD com template, passo já decidido no plano e repetição do padrão que o pleno escreveu, devolvendo o resultado em lista curta
+mode: subagent
+model: <MODELO_LEVE>
+steps: 30
+temperature: 0.1
+permission:
+  task: deny
+color: "#38A169"
+---

@@ -1,0 +1,8 @@
+---
+name: mecanico
+description: Executor barato do <NOME DO PROJETO>. Use proactively para toda tarefa que o prompt já desenhou, em qualquer número de arquivos — caminhos, template de referência, assinatura ou passos, e o comando de verificação no prompt: edição pontual, rename, lint, CRUD a partir de template, passo já decidido no plano, repetição do padrão que o `pleno` acabou de escrever. Não usar quando resta decisão: essa vai ao `pleno`, com a linha `Decidir:`.
+model: <MODELO_LEVE>
+effort: high
+maxTurns: 30
+tools: Read, Edit, Write, Grep, Glob, Bash
+---

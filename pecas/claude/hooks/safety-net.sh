@@ -1,0 +1,947 @@
+#!/usr/bin/env bash
+# safety-net.sh - Hook PreToolUse: bloqueia comandos destrutivos antes de chegar ao shell,
+# e leitura de arquivo intocavel pelas ferramentas que nao obedecem ao permissions.deny.
+# Equivalente simplificado do plugin opencode cc-safety-net.
+set -u
+
+# ============================================
+# CONFIGURACAO
+# ============================================
+# Override existe para o harness de teste apontar o log para um arquivo descartavel,
+# em vez de sujar o log real com centenas de linhas de fixture.
+LOG_FILE="${SAFETY_NET_LOG:-$(dirname "$0")/safety-net.log}"
+LOG_MAX_LINHAS=5000      # acima disto, rotaciona
+LOG_MANTER_LINHAS=2000   # quanto sobra depois da rotacao
+ALLOWED_EXIT_CODE=0
+BLOCKED_EXIT_CODE=2   # exit 2 = bloqueia a tool call no Claude Code (exit 1 so reporta erro e deixa passar)
+
+# Calibracao por projeto: o conf e instancia, mora ao lado do hook e so liga o que esta listado
+# aqui. BANCO_NASCE_DE_MIGRATION=1 libera `php artisan migrate` e `php artisan db:seed`, para o
+# projeto greenfield cuja base nasce de migration e seed e nao tem dado real; a decisao se
+# registra em spec/regras.md. O resto da politica nao e calibravel: mecanismo ou regra nova se
+# muda no prumo, nunca nesta copia.
+CONF="$(dirname "$0")/safety-net.conf"
+[ -f "$CONF" ] && . "$CONF"
+
+# ============================================
+# EXTRAIR COMANDO DO JSON DE ENTRADA (parser real, nao regex/sed)
+# ============================================
+INPUT="$(cat)"
+CMD="(nao lido)"
+
+# Rotaciona antes de escrever: sem isto o log so cresce (chegou a 720KB em 07/08/2026).
+rotacionar_log() {
+    local linhas
+    # Sem log ainda, nada a rotacionar; e o "<" de arquivo que falta escreve o erro antes do motivo.
+    [ -f "$LOG_FILE" ] || return 0
+    linhas="$(wc -l < "$LOG_FILE" 2>/dev/null || echo 0)"
+    [ "$linhas" -le "$LOG_MAX_LINHAS" ] && return 0
+    tail -n "$LOG_MANTER_LINHAS" "$LOG_FILE" > "$LOG_FILE.tmp" 2>/dev/null \
+        && mv "$LOG_FILE.tmp" "$LOG_FILE" 2>/dev/null
+}
+
+log_action() {
+    local action="$1" reason="$2"
+    rotacionar_log
+    printf '[%s] %s: REASON=%s CMD=%s\n' "$(date -Iseconds)" "$action" "$reason" "$CMD" >> "$LOG_FILE" 2>/dev/null
+}
+
+block() {
+    local reason="$1"
+    log_action "BLOQUEADO" "$reason"
+    printf 'safety-net: comando bloqueado\nMotivo: %s\nComando: %s\nSe a acao e intencional, peca ao usuario para rodar manualmente.\n' "$reason" "$CMD" >&2
+    exit "$BLOCKED_EXIT_CODE"
+}
+
+# Trava que libera quando falha parece cobertura. Sem python3, ou com entrada que nao e um JSON com
+# tool_name, a trava nao sabe o que conferir: barra, e o motivo diz o que fazer.
+command -v python3 >/dev/null 2>&1 \
+    || block "falta o python3 no PATH, e sem ele a trava nao le a chamada: instalar o python3 e repetir"
+TOOL_NAME="$(printf '%s' "$INPUT" | python3 -c '
+import json, sys
+nome = json.load(sys.stdin).get("tool_name")
+if not isinstance(nome, str) or not nome:
+    sys.exit(1)
+print(nome)
+' 2>/dev/null)" || block "entrada do hook que nao e um JSON com tool_name: a trava nao sabe o que conferir"
+
+# ============================================
+# 0. ARQUIVO INTOCAVEL NAO SE LE
+# ============================================
+# A lista e uma so: os padroes de permissions.deny no settings.json, Read(...) para quem le
+# e Edit(...)/Write(...) para quem escreve. As ferramentas nativas do Claude Code ja a
+# obedecem; este juiz a leva ao que nao obedece: o Bash e as ferramentas que o plugin do
+# opencode entrega (Read, Grep, Glob, LS, e Edit e Write, que cobrem o edit, o write e o
+# apply_patch dele). Padrao novo na lista vale aqui sem mexer no hook nem no plugin.
+#
+# Sintaxe do Claude Code: "//x" absoluto, "~/x" na home, "/x" e "x" relativos a raiz do
+# projeto, "**/" em qualquer profundidade (inclusive nenhuma), "*" e "?" dentro de um
+# segmento. Sem lista legivel o juiz barra o que confere: trava que falha calada parece
+# cobertura.
+RAIZ="$(cd "$(dirname "$0")/../.." && pwd)"
+# O settings.json e o vizinho da pasta do hook: .claude/ no projeto, pecas/claude/ no kit.
+SETTINGS="$(dirname "$0")/../settings.json"
+JUIZ_INTOCAVEL='
+import fnmatch, json, os, re, shlex, subprocess, sys
+
+raiz = os.path.realpath(os.environ["RAIZ"])
+
+# Quem imprime conteudo de arquivo, e as opcoes curtas de cada um que consomem o
+# argumento seguinte ("-A 3", "-n 5"): esse argumento nao e caminho.
+LEITORES = {
+    "cat": "", "tac": "", "nl": "bdfhilnsvw", "less": "", "more": "", "head": "nc",
+    "tail": "ncs", "cut": "bcdf", "sort": "kotST", "uniq": "fs", "diff": "", "comm": "",
+    "strings": "nt", "xxd": "cglos", "od": "AjNtw", "hexdump": "enfs", "base64": "w",
+    "jq": "", "bat": "lrH", "source": "", ".": "",
+    "grep": "efABCmdD", "egrep": "efABCmdD", "fgrep": "efABCmdD", "zgrep": "efABCmdD",
+    "rg": "efABCmgtTjMEr", "ag": "ABCGmg", "awk": "fvF", "gawk": "fvF", "sed": "efl",
+}
+# Nestes o primeiro posicional e o padrao ou o programa, a menos que venha por -e ou -f.
+# E o que deixa "grep -rn \.env src" rodar: o \.env ali e padrao de busca.
+PADRAO_PRIMEIRO = {"grep", "egrep", "fgrep", "zgrep", "rg", "ag", "awk", "gawk", "sed", "jq"}
+LONGAS_COM_ARG = {
+    "--regexp", "--expression", "--file", "--include", "--exclude", "--exclude-dir",
+    "--max-count", "--context", "--after-context", "--before-context", "--glob", "--type",
+    "--type-not", "--replace", "--lines", "--bytes", "--field-separator", "--assign",
+    "--delimiter", "--fields", "--key", "--output", "--directories", "--iglob",
+}
+# Palavra de controle do shell que antecede o comando ("do git grep", "then cat", "{ cat"):
+# sem tira-la, o comando de dentro de um loop, de um if ou de um grupo nao seria visto.
+PREFIXOS = {"sudo", "command", "builtin", "exec", "nice", "nohup", "time", "env",
+            "do", "then", "else", "elif", "if", "while", "until", "{", "!"}
+GREPS = {"grep", "egrep", "fgrep"}
+# O git grep le pelo pathspec, sem operando de caminho. Do git, as opcoes globais que
+# consomem o argumento seguinte (o -C e diretorio e tem tratamento a parte) e as que mudam
+# o pathspec, que o ls-files precisa repetir para listar o mesmo que o grep varreria. Do
+# grep, as opcoes que consomem argumento (-e, -f, -A 3, --max-depth 2; o -O so aceita o
+# valor colado) e o que separa curinga de nome no pathspec.
+GIT_GLOBAIS_COM_ARG = {"-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--config-env"}
+GIT_GLOBAIS_PATHSPEC = {"--literal-pathspecs", "--glob-pathspecs", "--noglob-pathspecs", "--icase-pathspecs"}
+GG_CURTAS_COM_ARG = "ABCmfe"
+GG_LONGAS_COM_ARG = {"--max-depth", "--max-count", "--context", "--after-context",
+                     "--before-context", "--threads", "--parent-basename"}
+CURINGA = re.compile(r"[*?\[\\]")
+
+def operandos(nome, args):
+    """Os caminhos que o leitor recebe e, em quem busca, o que decide a recursao."""
+    com_arg = LEITORES[nome]
+    padrao_pendente = nome in PADRAO_PRIMEIRO
+    # O grep -r le arquivo oculto. O rg e sempre recursivo, mas pula oculto (e o .env com
+    # ele) sem --hidden, -. ou -uu: so entao a arvore dele interessa.
+    busca = {"recursiva": nome == "rg", "oculto": nome in GREPS, "u": 0,
+             "include": [], "exclude": [], "exclude_dir": []}
+    def glob_rg(valor):
+        if valor.startswith("!"):
+            busca["exclude"].append(valor[1:])
+            busca["exclude_dir"].append(valor[1:])
+        else:
+            busca["include"].append(valor)
+    caminhos, fim_das_opcoes, i = [], False, 0
+    while i < len(args):
+        a, i = args[i], i + 1
+        if fim_das_opcoes or a == "-" or not a.startswith("-"):
+            if padrao_pendente:
+                padrao_pendente = False
+            else:
+                caminhos.append(a)
+        elif a == "--":
+            fim_das_opcoes = True
+        elif a.startswith("--"):
+            opcao, igual, valor = a.partition("=")
+            if not igual and opcao in LONGAS_COM_ARG:
+                valor, i = (args[i] if i < len(args) else ""), i + 1
+            if opcao in ("--regexp", "--expression", "--file"):
+                padrao_pendente = False
+                if opcao == "--file":
+                    caminhos.append(valor)
+            elif opcao in ("--recursive", "--dereference-recursive") or (
+                    opcao == "--directories" and valor == "recurse"):
+                busca["recursiva"] = True
+            elif opcao == "--hidden":
+                busca["oculto"] = True
+            elif opcao in ("--include", "--exclude", "--exclude-dir"):
+                busca[opcao[2:].replace("-", "_")].append(valor)
+            elif opcao in ("--glob", "--iglob"):
+                glob_rg(valor)
+        else:
+            # Curtas agrupadas: -rn, -A3, -A 3, -e padrao, -f arquivo.
+            for j, letra in enumerate(a[1:], 1):
+                if letra in com_arg:
+                    valor = a[j + 1:]
+                    if not valor:
+                        valor, i = (args[i] if i < len(args) else ""), i + 1
+                    if letra in "ef" and nome in PADRAO_PRIMEIRO:
+                        padrao_pendente = False
+                        if letra == "f":
+                            caminhos.append(valor)
+                    elif letra == "g" and nome == "rg":
+                        glob_rg(valor)
+                    elif letra == "d" and nome in GREPS and valor == "recurse":
+                        busca["recursiva"] = True
+                    break
+                if letra in "rR" and nome in GREPS:
+                    busca["recursiva"] = True
+                elif letra == "." and nome == "rg":
+                    busca["oculto"] = True
+                elif letra == "u" and nome == "rg":
+                    busca["u"] += 1
+    busca["oculto"] = busca["oculto"] or busca["u"] >= 2
+    return caminhos, busca
+
+def listados(nome, args):
+    """Diretorios que uma listagem recursiva percorre. ls sem -R lista um nivel so e nao
+    percorre nada: ls backend/vendor/bin e fluxo diario. find e tree sao sempre recursivos."""
+    if nome == "find":
+        inicio = []
+        for a in args:
+            if a in ("-H", "-L", "-P"):
+                continue
+            if a.startswith(("-", "(", "!")):
+                break
+            inicio.append(a)
+        return inicio or ["."]
+    com_arg = {"ls": "ITw", "tree": "LIPoHT"}[nome]
+    recursiva = nome == "tree"
+    diretorios, fim_das_opcoes, i = [], False, 0
+    while i < len(args):
+        a, i = args[i], i + 1
+        if fim_das_opcoes or a == "-" or not a.startswith("-"):
+            diretorios.append(a)
+        elif a == "--":
+            fim_das_opcoes = True
+        elif a.startswith("--"):
+            recursiva = recursiva or a == "--recursive"
+        else:
+            for j, letra in enumerate(a[1:], 1):
+                if letra in com_arg:
+                    if not a[j + 1:]:
+                        i += 1
+                    break
+                if letra == "R" and nome == "ls":
+                    recursiva = True
+    return (diretorios or ["."]) if recursiva else []
+
+def lidos_pelo_bash(comando, cwd):
+    """(caminho, cwd) de cada arquivo que um leitor recebe como operando ou por "<", as buscas
+    recursivas e os git grep."""
+    # Crase, $( e quebra de linha abrem comando novo; viram separador antes do shlex.
+    texto = comando.replace("`", " ; ").replace("$(", " ; ").replace("\n", " ; ")
+    # O descritor colado ao redirecionamento (2>/dev/null, 2>&1) o shlex entrega como palavra
+    # solta, que viraria operando: o git grep x 2>/dev/null ganharia o pathspec "2", que nao
+    # casa arquivo nenhum, e passaria.
+    texto = re.sub(r"(^|[\s;|&(])\d+(?=[<>])", r"\1", texto)
+    try:
+        lex = shlex.shlex(texto, posix=True, punctuation_chars=True)
+        lex.whitespace_split = True
+        tokens = list(lex)
+    except ValueError:
+        tokens = texto.split()
+    segmentos, palavras, entradas = [], [], []
+    it = iter(tokens)
+    for tok in it:
+        if tok in ("<(", ">(") or (tok and set(tok) <= set("();|&")):
+            segmentos.append((palavras, entradas))
+            palavras, entradas = [], []
+        elif tok == "<":
+            entradas.append(next(it, ""))
+        elif tok and (tok[0] in "<>" or tok.startswith("&>")):
+            next(it, None)
+        else:
+            palavras.append(tok)
+    segmentos.append((palavras, entradas))
+    lidos, buscas, greps = [], [], []
+    for palavras, entradas in segmentos:
+        lidos += [(e, cwd) for e in entradas if e]
+        while palavras and (palavras[0] in PREFIXOS or re.fullmatch(r"\w+=.*", palavras[0])):
+            palavras = palavras[1:]
+        if not palavras:
+            continue
+        nome, args = os.path.basename(palavras[0]), palavras[1:]
+        if nome == "cd":
+            destino = [a for a in args if a == "-" or not a.startswith("-")] or ["~"]
+            if destino[0] != "-":
+                cwd = os.path.normpath(os.path.join(cwd, os.path.expanduser(destino[0])))
+        elif nome in ("ls", "find", "tree"):
+            lidos += [(c, cwd) for c in listados(nome, args) if c]
+        elif nome == "git":
+            gg = git_grep(args, cwd)
+            if gg:
+                lidos += gg["operandos"]
+                greps.append(gg)
+        elif nome in LEITORES:
+            caminhos, busca = operandos(nome, args)
+            lidos += [(c, cwd) for c in caminhos if c]
+            # Busca recursiva sem caminho desce do diretorio corrente.
+            if busca["recursiva"] and busca["oculto"]:
+                buscas += [(nome, os.path.normpath(os.path.join(cwd, os.path.expanduser(c))), busca)
+                           for c in (caminhos or ["."])]
+    return lidos, buscas, greps
+
+def lida_pela_busca(busca, nome, caminho=""):
+    if any(fnmatch.fnmatchcase(nome, g) for g in busca["exclude"]):
+        return False
+    # O git grep --no-index escolhe pelo pathspec, nao por --include.
+    if "casa" in busca and not busca["casa"](caminho):
+        return False
+    return not busca["include"] or any(fnmatch.fnmatchcase(nome, g) for g in busca["include"])
+
+def atravessados(diretorio, busca):
+    """Arquivos da lista que a busca recursiva le dentro do diretorio."""
+    achados = []
+    for atual, dirs, arqs in os.walk(diretorio):
+        # Diretorio da lista (vendor, node_modules, storage, .git) nao e descido: o que ha
+        # la dentro e ruido, nao segredo, e varre-lo custaria segundos a cada grep.
+        dirs[:] = [d for d in dirs
+                   if not any(fnmatch.fnmatchcase(d, g) for g in busca["exclude_dir"])
+                   and not negado(os.path.join(atual, d), atual, resolver=False)]
+        achados += [os.path.join(atual, a) for a in arqs
+                    if lida_pela_busca(busca, a, os.path.join(atual, a))
+                    and negado(os.path.join(atual, a), atual, resolver=False)]
+    return achados
+
+def rodar_git(diretorio, args):
+    """Saida do git, ou None se ele falhar. Fora de repositorio, sem git ou com pathspec
+    invalido o git grep tambem falharia e nao leria nada: nao barra. O -c do comando nao e
+    repassado (e config de quem escreveu, e core.fsmonitor executa programa), o lock opcional
+    do indice fica desligado e o git nao espera por terminal nem por mais de 10 s."""
+    try:
+        r = subprocess.run(["git", "-c", "core.fsmonitor=false"] + args, cwd=diretorio,
+                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                           stderr=subprocess.DEVNULL, timeout=10,
+                           env=dict(os.environ, GIT_OPTIONAL_LOCKS="0"))
+    except Exception:
+        return None
+    return r.stdout if r.returncode == 0 else None
+
+def e_revisao(diretorio, arg):
+    """Sem o --, o git trata como revisao o que o rev-parse resolve, e o resto e pathspec. A
+    revisao e conferida contra o indice atual, e nao contra a arvore dela: aproximacao, porque
+    um ls-tree por revisao custaria mais do que o que a trava pega a mais."""
+    if arg.startswith("-"):
+        return False
+    return rodar_git(diretorio, ["rev-parse", "--verify", "-q", arg]) is not None
+
+def item_pathspec(bruto):
+    """Um item do pathspec: se exclui, se parte da raiz do repositorio (top), se o disco nao
+    sabe interpretar (top, glob, attr, prefix) e o padrao sem a magia."""
+    item = {"exclui": False, "top": False, "incerto": False, "literal": False,
+            "icase": False, "padrao": bruto}
+    if not bruto.startswith(":"):
+        return item
+    if bruto.startswith(":("):
+        fim = bruto.find(")")
+        if fim < 0:
+            return item
+        item["padrao"] = bruto[fim + 1:]
+        for palavra in bruto[2:fim].split(","):
+            if palavra == "exclude":
+                item["exclui"] = True
+            elif palavra == "top":
+                item["top"] = item["incerto"] = True
+            elif palavra == "literal":
+                item["literal"] = True
+            elif palavra == "icase":
+                item["icase"] = True
+            elif palavra == "glob" or palavra.startswith(("attr", "prefix")):
+                item["incerto"] = True
+        return item
+    # Forma curta: ":!x" e ":^x" excluem, ":/x" parte da raiz, e um ":" fecha a magia.
+    pos = 1
+    while pos < len(bruto) and bruto[pos] in "!^/":
+        if bruto[pos] == "/":
+            item["top"] = item["incerto"] = True
+        else:
+            item["exclui"] = True
+        pos += 1
+    if pos < len(bruto) and bruto[pos] == ":":
+        pos += 1
+    item["padrao"] = bruto[pos:]
+    return item
+
+def prefixo_literal(padrao):
+    """O trecho do pathspec antes do primeiro curinga, cortado no ultimo diretorio inteiro: o
+    que o git grep le por nome, conferido como o operando de um cat."""
+    m = CURINGA.search(padrao)
+    if not m:
+        return padrao
+    antes = padrao[:m.start()]
+    return antes.rpartition("/")[0] + "/" if "/" in antes else ""
+
+def casa_item(rel, item):
+    """O item casa o caminho relativo ao diretorio do grep? Sem curinga o git compara por
+    diretorio inteiro; com curinga, por fnmatch sem FNM_PATHNAME, em que o * atravessa a
+    barra: por isso a exclusao de *.lock tira tambem o lock file de um subdiretorio."""
+    if item["incerto"]:
+        # O que o disco nao sabe interpretar: o positivo vale por tudo e a exclusao nao
+        # exclui, para a trava errar barrando a mais, nunca a menos.
+        return not item["exclui"]
+    padrao = os.path.normpath(item["padrao"]) if item["padrao"] else "."
+    if item["icase"]:
+        rel, padrao = rel.lower(), padrao.lower()
+    if padrao == "." or rel == padrao or rel.startswith(padrao + "/"):
+        return True
+    return not item["literal"] and bool(CURINGA.search(padrao)) and fnmatch.fnmatchcase(rel, padrao)
+
+def casa_pathspec(rel, itens):
+    """O pathspec inteiro casa o caminho: algum item positivo (ou nenhum, e vale tudo) e
+    nenhuma exclusao."""
+    positivos = [i for i in itens if not i["exclui"]]
+    if positivos and not any(casa_item(rel, i) for i in positivos):
+        return False
+    return not any(casa_item(rel, i) for i in itens if i["exclui"])
+
+def git_grep(args, cwd):
+    """O git grep que o segmento roda, ou None. O git nao le por operando de caminho e sim
+    por pathspec: o que ele varre e o que o git ls-files lista para o mesmo pathspec, no
+    diretorio em que roda, e e isso que se confere. --no-index varre o disco como o grep -r."""
+    i, globais = 0, []
+    # Opcoes globais antes do subcomando: git -C dir -c k=v --no-pager -P grep ...
+    while i < len(args) and args[i].startswith("-"):
+        a, i = args[i], i + 1
+        if a == "-C":
+            if i < len(args):
+                cwd = os.path.normpath(os.path.join(cwd, os.path.expanduser(args[i])))
+            i += 1
+        elif a in GIT_GLOBAIS_COM_ARG:
+            i += 1
+        elif a in GIT_GLOBAIS_PATHSPEC:
+            globais.append(a)
+    if i >= len(args) or args[i] != "grep":
+        return None
+    resto = args[i + 1:]
+    # O git para de ler opcao no primeiro posicional, e esse primeiro posicional e o padrao,
+    # a menos que ele venha por -e ou -f (que tambem sao arquivo lido).
+    pendente, no_index, untracked, exclude_standard, arquivos, j = True, False, False, None, [], 0
+    while j < len(resto) and resto[j] != "--" and resto[j] != "-" and resto[j].startswith("-"):
+        a, j = resto[j], j + 1
+        if a.startswith("--"):
+            opcao, igual, _ = a.partition("=")
+            if opcao in GG_LONGAS_COM_ARG and not igual:
+                j += 1
+            elif opcao == "--no-index":
+                no_index = True
+            elif opcao == "--untracked":
+                untracked = True
+            elif opcao in ("--exclude-standard", "--no-exclude-standard"):
+                exclude_standard = opcao == "--exclude-standard"
+        else:
+            for k, letra in enumerate(a[1:], 1):
+                if letra in GG_CURTAS_COM_ARG:
+                    valor = a[k + 1:]
+                    if not valor:
+                        valor, j = (resto[j] if j < len(resto) else ""), j + 1
+                    if letra in "ef":
+                        pendente = False
+                        if letra == "f":
+                            arquivos.append(valor)
+                    break
+                if letra == "O":
+                    break
+    if pendente:
+        # Sem padrao ainda, um -- na frente nao separa nada: o padrao vem logo depois.
+        if j < len(resto) and resto[j] == "--":
+            j += 1
+        j += 1
+    resto = resto[j:]
+    if "--" in resto:
+        n = resto.index("--")
+        ps, dashdash = resto[n + 1:], True
+    else:
+        # Sem o --, a corrida inicial do que e revisao fica de fora do pathspec. Com
+        # --no-index ou --untracked o git nao aceita revisao: tudo e pathspec.
+        n = 0
+        while not (no_index or untracked) and n < len(resto) and e_revisao(cwd, resto[n]):
+            n += 1
+        ps, dashdash = resto[n:], False
+    itens = [item_pathspec(p) for p in ps]
+    # O que o git le por nome vale como operando de cat: -f arquivo, o prefixo literal de cada
+    # pathspec positivo, e o proprio diretorio quando nao ha pathspec positivo.
+    operandos_git = [(f, cwd) for f in arquivos if f]
+    positivos = [it for it in itens if not it["exclui"]]
+    for it in positivos:
+        fixo = "" if it["top"] else prefixo_literal(it["padrao"])
+        if fixo:
+            operandos_git.append((fixo, cwd))
+    if not positivos:
+        operandos_git.append((cwd, cwd))
+    busca = None
+    if no_index:
+        busca = {"recursiva": True, "oculto": True, "u": 0, "include": [], "exclude": [],
+                 "exclude_dir": [],
+                 "casa": lambda c: casa_pathspec(os.path.relpath(c, cwd), itens)}
+    return {"dir": cwd, "ps": ps, "dashdash": dashdash, "globais": globais,
+            "untracked": untracked, "exclude_standard": exclude_standard, "busca": busca,
+            "operandos": operandos_git}
+
+def diretorio_podado(pai, base, cache):
+    """O diretorio esta na lista, ou dentro de um que esta, abaixo da base da busca?"""
+    if pai == "/" or pai == base or base.startswith(pai + "/"):
+        return False
+    if pai not in cache:
+        cache[pai] = bool(negado(pai, "/", resolver=False)) or diretorio_podado(
+            os.path.dirname(pai), base, cache)
+    return cache[pai]
+
+def varridos_pelo_git(g):
+    """Arquivos da lista que o git grep varre: os que o git ls-files lista para o mesmo
+    pathspec, no mesmo diretorio, mais os nao rastreados com --untracked. Dentro de diretorio
+    da lista (vendor, .github) so conta o que o pathspec nomeia, e isso ja foi conferido como
+    operando: o resto e ruido, e e podado como na busca recursiva."""
+    base = g["dir"]
+    comandos = [g["globais"] + ["ls-files", "-z", "--"] + g["ps"]]
+    if g["untracked"]:
+        padrao_do_git = ["--exclude-standard"] if g["exclude_standard"] is not False else []
+        comandos.append(g["globais"] + ["ls-files", "-z", "--others"] + padrao_do_git
+                        + ["--"] + g["ps"])
+    podados, achados = {}, []
+    for comando in comandos:
+        saida = rodar_git(base, comando) or b""
+        for rel in saida.decode("utf-8", "surrogateescape").split("\0"):
+            if not rel:
+                continue
+            absoluto = os.path.normpath(os.path.join(base, rel))
+            if (not diretorio_podado(os.path.dirname(absoluto), base, podados)
+                    and negado(absoluto, base, resolver=False)):
+                achados.append(absoluto)
+    return achados
+
+def para_regex(padrao):
+    if padrao.startswith("//"):
+        base, corpo = "/", padrao[2:]
+    elif padrao.startswith("~/"):
+        base, corpo = os.path.expanduser("~") + "/", padrao[2:]
+    else:
+        base, corpo = raiz + "/", re.sub(r"^\.?/", "", padrao)
+    r, i = "", 0
+    while i < len(corpo):
+        if corpo.startswith("**/", i):
+            r, i = r + "(?:.*/)?", i + 3
+        elif corpo.startswith("**", i):
+            r, i = r + ".*", i + 2
+        elif corpo[i] == "*":
+            r, i = r + "[^/]*", i + 1
+        elif corpo[i] == "?":
+            r, i = r + "[^/]", i + 1
+        else:
+            r, i = r + re.escape(corpo[i]), i + 1
+    return re.compile(re.escape(base) + r)
+
+# Escrita confere os Edit(...) e os Write(...) juntos: no Claude Code a regra Edit vale para
+# toda ferramenta que edita, e as duas listas da base sao a mesma.
+padroes = {"Read": [], "Edit": []}
+try:
+    with open(os.environ["SETTINGS"]) as f:
+        for regra in json.load(f)["permissions"]["deny"]:
+            m = re.fullmatch(r"(Read|Edit|Write)\((.+)\)", regra)
+            if m:
+                lista = "Read" if m.group(1) == "Read" else "Edit"
+                padroes[lista].append((regra, para_regex(m.group(2))))
+except Exception:
+    padroes = {"Read": [], "Edit": []}
+
+def negado(caminho, cwd, resolver=True, lista="Read"):
+    """A regra da lista que o caminho casa, ou None."""
+    absoluto = os.path.normpath(os.path.join(cwd, os.path.expanduser(caminho)))
+    # realpath pega o symlink que aponta para dentro da lista; na varredura da arvore fica
+    # de fora, porque custa um lstat por componente em cada arquivo. O c + "/" pega o
+    # diretorio: "**/vendor/**" casa o conteudo, e listar ou buscar nele le o conteudo.
+    for c in ((absoluto, os.path.realpath(absoluto)) if resolver else (absoluto,)):
+        for alvo in (c, c + "/"):
+            for regra, rx in padroes[lista]:
+                if rx.fullmatch(alvo):
+                    return regra
+    return None
+
+def caminhos_da_ferramenta(ferramenta, entrada, cwd):
+    caminhos = [entrada[k] for k in ("file_path", "filePath", "path")
+                if isinstance(entrada.get(k), str) and entrada[k]]
+    # No Glob o diretorio pode vir dentro do padrao ("backend/vendor/**/*.php"): a parte
+    # fixa, ate o primeiro curinga, e caminho. No Grep o pattern e regex, nao caminho.
+    padrao = entrada.get("pattern")
+    if ferramenta == "Glob" and isinstance(padrao, str):
+        fixo = []
+        for segmento in padrao.split("/"):
+            if re.search(r"[*?\[{]", segmento):
+                break
+            fixo.append(segmento)
+        if fixo:
+            caminhos.append(os.path.join(caminhos[0] if caminhos else cwd, "/".join(fixo)))
+    # O apply_patch do opencode traz no texto cada arquivo que cria, edita, apaga ou renomeia.
+    texto = entrada.get("patchText")
+    if isinstance(texto, str):
+        caminhos += re.findall(r"^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+?)\s*$", texto, re.M)
+    # Sem caminho, Grep, Glob e LS trabalham no diretorio corrente.
+    return caminhos or ([] if ferramenta in ("Read", "Edit", "Write") else [cwd])
+
+dados = json.load(sys.stdin)
+ferramenta = dados.get("tool_name", "")
+entrada = dados.get("tool_input") or {}
+cwd = dados.get("cwd") or raiz
+if ferramenta == "Bash":
+    alvos, buscas, greps = lidos_pelo_bash(os.environ.get("ANALISADO", ""), cwd)
+else:
+    alvos = [(c, cwd) for c in caminhos_da_ferramenta(ferramenta, entrada, cwd)]
+    buscas, greps = [], []
+lista = "Edit" if ferramenta in ("Edit", "Write") else "Read"
+if (alvos or buscas or greps) and not padroes[lista]:
+    print(ferramenta)
+    print("arquivo intocavel - lista " + lista + "(...) ilegivel em .claude/settings.json: sem ela o juiz nao sabe o que liberar")
+    sys.exit()
+for caminho, base in alvos:
+    regra = negado(caminho, base, lista=lista)
+    if regra:
+        print(ferramenta + " " + caminho)
+        print("arquivo intocavel - " + caminho + " casa com " + regra + " do .claude/settings.json")
+        sys.exit()
+# A mensagem traz o --exclude pronto: quem foi barrado refaz a busca sem pedir a ninguem.
+for nome, diretorio, busca in buscas:
+    achados = atravessados(diretorio, busca)
+    if achados:
+        nomes = sorted({os.path.basename(a) for a in achados})
+        if nome == "rg":
+            saida = " ".join("-g \x27!" + n + "\x27" for n in nomes)
+        else:
+            saida = " ".join("--exclude=" + n for n in nomes)
+        relativos = [os.path.relpath(a, raiz) for a in achados]
+        resto = " e mais " + str(len(relativos) - 5) if len(relativos) > 5 else ""
+        print(ferramenta)
+        print("arquivo intocavel - busca recursiva em " + os.path.relpath(diretorio, raiz) + " le "
+              + ", ".join(relativos[:5]) + resto + ", da lista do .claude/settings.json."
+              + " Estreite o diretorio, use --include, ou exclua: " + saida)
+        sys.exit()
+# O git grep varre pelo pathspec, entao a mensagem traz a exclusao de pathspec pronta, com os
+# caminhos relativos ao diretorio em que ele roda. O -- so entra se o comando ainda nao tem
+# pathspec: um segundo -- vira item do pathspec, e caminho solto antes de um -- o git recusa.
+for g in greps:
+    achados = atravessados(g["dir"], g["busca"]) if g["busca"] else varridos_pelo_git(g)
+    if achados:
+        relativos = sorted(os.path.relpath(a, g["dir"]) for a in achados)
+        saida = " ".join("\x27:!" + r + "\x27" for r in relativos)
+        resto = " e mais " + str(len(relativos) - 5) if len(relativos) > 5 else ""
+        como = "exclua, somando ao pathspec: " if (g["ps"] or g["dashdash"]) else "exclua: -- "
+        print(ferramenta)
+        print("arquivo intocavel - git grep em " + os.path.relpath(g["dir"], raiz) + " le "
+              + ", ".join(relativos[:5]) + resto + ", da lista do .claude/settings.json."
+              + " Estreite o pathspec ou " + como + saida)
+        sys.exit()
+'
+
+# Saida do juiz: vazia libera; senao, linha 1 e o alvo e linha 2 o motivo. No Bash o log
+# fica com o comando inteiro, que e o que se precisa para reproduzir.
+conferir_intocavel() {
+    local saida
+    saida="$(printf '%s' "$INPUT" | RAIZ="$RAIZ" SETTINGS="$SETTINGS" ANALISADO="${ANALISADO:-}" python3 -c "$JUIZ_INTOCAVEL" 2>/dev/null)" \
+        || block "erro interno do juiz de arquivo intocavel: rodar o harness do safety-net e levar a correcao ao prumo"
+    [ -n "$saida" ] || return 0
+    [ "$TOOL_NAME" = "Bash" ] || CMD="${saida%%$'\n'*}"
+    block "${saida#*$'\n'}"
+}
+
+case "$TOOL_NAME" in
+    Bash) ;;
+    Read|Grep|Glob|LS|Edit|Write) conferir_intocavel; exit "$ALLOWED_EXIT_CODE" ;;
+    *) exit "$ALLOWED_EXIT_CODE" ;;
+esac
+
+CMD="$(printf '%s' "$INPUT" | python3 -c '
+import json, sys
+print(json.load(sys.stdin).get("tool_input", {}).get("command", ""))
+' 2>/dev/null)" || { CMD="(nao lido)"; block "entrada do Bash sem tool_input legivel: a trava nao le o comando"; }
+
+[ -n "$CMD" ] || exit "$ALLOWED_EXIT_CODE"
+
+# Desembrulha bash -c / sh -c / eval pra analisar o comando real escondido dentro,
+# em vez de depender de regras hardcoded por wrapper.
+UNWRAP="$(printf '%s' "$CMD" | python3 -c '
+import re, sys
+cmd = sys.stdin.read()
+m = re.search(r"\b(?:bash|sh)\s+-c\s+[\x27\"](.*)[\x27\"]\s*$", cmd, re.S)
+if not m:
+    m = re.search(r"\beval\s+[\x27\"]?(.*?)[\x27\"]?\s*$", cmd, re.S)
+print(m.group(1) if m else "")
+' 2>/dev/null)"
+
+ANALISADO="$CMD"
+[ -n "$UNWRAP" ] && ANALISADO="$CMD"$'\n'"$UNWRAP"
+ANALISADO_LOWER="$(printf '%s' "$ANALISADO" | tr '[:upper:]' '[:lower:]')"
+
+# Arquivo intocavel antes da whitelist: e ela que libera cat, grep e sed pelo prefixo. O juiz confere
+# o operando de caminho de quem imprime conteudo, nao o texto do comando, entao padrao de
+# busca e mensagem de commit que citam ".env" passam. Em busca recursiva (grep -r, rg com
+# oculto) confere tambem a arvore: grep -rn x backend/ le o backend/.env sem nomea-lo.
+# O git grep nao tem operando de caminho, so pathspec: confere os arquivos que ele varreria,
+# que sao os do git ls-files com o mesmo pathspec, no diretorio em que roda (cd x &&, git -C
+# x); com --untracked entram os nao rastreados, e com --no-index vale a arvore, como no grep -r.
+# Ate 07/10/2026 um git grep sem exclusao imprimiu uma linha de um lock file e passou.
+# Barra acidente, nao intencao; nao pega, e fica dito aqui para ninguem contar com isso:
+#   - leitura por interpretador (php -r, python3 -c);
+#   - glob que o shell so expande depois (cat backend/.e*);
+#   - find ... -exec cat, ou xargs, partindo de um diretorio permitido;
+#   - o conteudo dos diretorios da lista numa busca recursiva que passa por eles: e
+#     ruido, nao segredo, e a varredura nao desce neles;
+#   - git grep chamado por alias, xargs ou find -exec; com --recurse-submodules, --git-dir
+#     ou --work-tree (o ls-files roda no diretorio do comando, sem eles); com variavel do
+#     shell no pathspec ($d), que o juiz ve sem expandir;
+#   - git grep numa revisao antiga: confere contra o indice atual, nao contra a arvore dela;
+#   - git log -S/-G, git show e git diff sobre arquivo da lista (fora desta trava).
+# Barra a mais, e o pathspec exato destrava: --max-depth e --exclude-standard sob --no-index
+# (o juiz le o disco inteiro), e os parenteses de --and \( \), que o shell parte em dois
+# comandos e escondem o pathspec que vem depois.
+conferir_intocavel
+
+# Comando encadeado (&&, ||, ;, |, `, $()) nao pode ser liberado so pelo prefixo da whitelist —
+# senao "cd /tmp && rm -rf *" passaria batido no match de "^cd ".
+is_chained() {
+    printf '%s' "$1" | grep -qE '&&|\|\||[;|]|`|\$\('
+}
+
+CHAINED=0
+is_chained "$ANALISADO" && CHAINED=1
+
+allow_simple() {
+    # so libera de vez se nao houver encadeamento; senao cai para a blacklist decidir
+    [ "$CHAINED" -eq 0 ] && exit "$ALLOWED_EXIT_CODE"
+}
+
+# ============================================
+# 1. WHITELIST - Padroes SEGUROS (permitir primeiro, exceto se encadeados)
+# ============================================
+
+case "$ANALISADO_LOWER" in
+    "git status"*|"git log"*|"git diff"*|"git show"*|"git remote -v"*) allow_simple ;;
+    "git branch") allow_simple ;;
+    "git branch "*)
+        case "$ANALISADO_LOWER" in
+            *" -d "*|*" -d"|*" --delete"*) : ;;  # nao libera aqui, deixa a blacklist decidir
+            *) allow_simple ;;
+        esac
+        ;;
+    "git checkout -b "*|"git checkout --track "*|"git switch -c "*|"git switch "*) allow_simple ;;
+    "git add "*|"git commit "*|"git stash push"*|"git stash pop"*) allow_simple ;;
+    "git merge "*|"git pull"*|"git fetch"*|"git clone "*|"git init"*|"git tag "*) allow_simple ;;
+    *"git push --force-with-lease"*) allow_simple ;;
+    "cp "*|"mv "*|"touch "*|"mkdir "*|"cat "*|"less "*|"head "*|"tail "*|"grep "*|"awk "*|"sed "*) allow_simple ;;
+    "ls"|"ls "*|"pwd"|"cd "*|"echo "*|"which "*|"whoami"|"uname"*|"ps"*|"top"*|"htop"*|"df"*|"du"*|"free"*) allow_simple ;;
+    "ping "*) allow_simple ;;
+    "docker ps"*|"docker images"*|"docker inspect "*|"docker logs "*) allow_simple ;;
+    "php artisan migrate:status"*|"php artisan route:list"*|"php artisan tinker") allow_simple ;;
+esac
+
+if [ "${BANCO_NASCE_DE_MIGRATION:-0}" = "1" ]; then
+    # O espaco exigido depois de "migrate" separa daqui os migrate:fresh/reset/rollback,
+    # que continuam na blacklist mesmo com a calibracao ligada.
+    case "$ANALISADO_LOWER" in
+        "php artisan migrate"|"php artisan migrate "*|"php artisan db:seed"|"php artisan db:seed "*) allow_simple ;;
+    esac
+fi
+
+if printf '%s' "$ANALISADO_LOWER" | grep -qE '^rm[[:space:]]+[^-/][^[:space:]]*$'; then
+    allow_simple
+fi
+if printf '%s' "$ANALISADO_LOWER" | grep -qE '^curl[[:space:]]' && ! printf '%s' "$ANALISADO_LOWER" | grep -qE '\|.*\b(ba)?sh\b'; then
+    allow_simple
+fi
+if printf '%s' "$ANALISADO_LOWER" | grep -qE '^wget[[:space:]]' && ! printf '%s' "$ANALISADO_LOWER" | grep -qE '\|.*\b(ba)?sh\b'; then
+    allow_simple
+fi
+
+# ============================================
+# 2. BLACKLIST - Padroes DESTRUTIVOS (bloquear)
+# ============================================
+
+# O "--" nao e detalhe: sem ele, padrao que comeca com "-" (ex.: "->delete\(") e lido
+# como opcao pelo grep e a regra some em silencio, sem erro. O grep desta maquina e o
+# ugrep, que reclama alto em alguns casos e ignora em outros. Regra que nao dispara e
+# pior que regra ausente, porque parece cobertura.
+check() {
+    printf '%s' "$ANALISADO_LOWER" | grep -qE -- "$1" && block "$2"
+}
+
+# --- GIT DESTRUTIVO ---
+check 'git[[:space:]]+reset[[:space:]]+--hard' "git reset --hard - destroi alteracoes nao commitadas permanentemente"
+check 'git[[:space:]]+reset[[:space:]]+--merge' "git reset --merge - pode perder dados"
+check 'git[[:space:]]+checkout[[:space:]]+--([[:space:]]|$)' "git checkout -- - sobrescreve arquivo com versao do HEAD"
+check 'git[[:space:]]+checkout[[:space:]]+\.' "git checkout . - descarta todas as alteracoes locais"
+check 'git[[:space:]]+restore([[:space:]]+--staged)?[[:space:]]+\.' "git restore . - descarta/remove alteracoes locais em massa"
+check 'git[[:space:]]+restore[[:space:]]+--source=' "git restore --source - restaura de outro commit, pode sobrescrever"
+check 'git[[:space:]]+clean[[:space:]]+-[a-z]*[fd]' "git clean -f/-fd/-fdx - remove arquivos nao rastreados em massa"
+check 'git[[:space:]]+push[[:space:]]+--delete' "git push --delete - deleta ref remota"
+check 'git[[:space:]]+branch[[:space:]]+-d\b' "git branch -D - deleta branch com commits nao mergeados"
+check 'git[[:space:]]+stash[[:space:]]+drop' "git stash drop - deleta stash com trabalho em progresso"
+check 'git[[:space:]]+stash[[:space:]]+clear' "git stash clear - deleta todas as stashes"
+check 'git[[:space:]]+rebase[[:space:]]+(-i|--interactive)' "git rebase -i - pode dropar commits permanentemente"
+check 'git[[:space:]]+rebase[[:space:]]+--skip' "git rebase --skip - pula commits durante rebase"
+check 'git[[:space:]]+filter-branch' "git filter-branch - rewrite massivo do historico"
+check 'git[[:space:]]+filter-repo' "git filter-repo - rewrite massivo do historico"
+check 'git[[:space:]]+reflog[[:space:]]+expire' "git reflog expire - elimina reflog (ultimo recurso de recuperacao)"
+check 'git[[:space:]]+gc[[:space:]]+--prune=now' "git gc --prune=now - coleta lixo imediatamente"
+check 'git[[:space:]]+submodule[[:space:]]+deinit[[:space:]]+-f' "git submodule deinit -f - remove submodulos e dados"
+check 'git[[:space:]]+submodule[[:space:]]+update.*--force' "git submodule update --force - forca atualizacao de submodulos"
+check 'git[[:space:]]+remote[[:space:]]+remove' "git remote remove - remove configuracao de remote"
+check 'git[[:space:]]+remote[[:space:]]+set-url' "git remote set-url - altera URL do remote"
+check 'git[[:space:]]+worktree[[:space:]]+remove[[:space:]]+-f' "git worktree remove -f - remove worktree forcado"
+if printf '%s' "$ANALISADO_LOWER" | grep -qE 'git[[:space:]]+push[[:space:]]+(--force\b|-f\b)' && ! printf '%s' "$ANALISADO_LOWER" | grep -qE 'force-with-lease'; then
+    block "git push --force/-f - sobrescreve historico remoto"
+fi
+
+# --- SISTEMA DESTRUTIVO ---
+# O rm nao da pra detectar por regex de token unico. A versao antiga exigia r e f no
+# mesmo argumento (-[a-z]*r[a-z]*f), entao "rm -r -f x" e "xargs rm -f" passavam batido.
+# Aqui os flags sao coletados por invocacao de rm, com as formas longas expandidas,
+# e bloqueia quando r e f aparecem juntos, nao importa como foram escritos.
+rm_recursivo_forcado() {
+    printf '%s' "$ANALISADO_LOWER" | python3 -c '
+import re, sys
+texto = sys.stdin.read()
+# Cada invocacao de rm: inicio de linha, ou depois de separador de comando, ou via xargs/exec.
+for m in re.finditer(r"(?:^|[\n;|&`]|\$\(|\bxargs\s+(?:-[^\s]+\s+)*|-exec\s+)\s*rm\b", texto):
+    flags = set()
+    for tok in texto[m.end():].split():
+        if tok.startswith("--"):
+            nome = tok[2:]
+            if "recursive".startswith(nome) and nome: flags.add("r")
+            elif "force".startswith(nome) and nome: flags.add("f")
+            elif nome == "no-preserve-root": flags.add("r"); flags.add("f")
+            elif nome == "": break          # "--" encerra os flags
+            else: continue
+        elif tok.startswith("-") and len(tok) > 1:
+            flags.update(c for c in tok[1:] if c.isalpha())
+        else:
+            break                            # primeiro operando: acabaram os flags
+        if {"r", "f"} <= flags:
+            sys.exit(0)
+sys.exit(1)
+' 2>/dev/null
+}
+if rm_recursivo_forcado; then
+    block "rm recursivo e forcado - remove diretorio inteiro sem confirmacao"
+fi
+# --- PAYLOAD DE INTERPRETADOR ---
+# O hook le o TEXTO do comando. Ate 02/09/2026 nenhuma regra olhava dentro do payload
+# de um interpretador, entao um heredoc de python que apagasse arquivo passava inteiro
+# — e o allow global libera `python3 -c`, `python3 -` e `node -e` sem prompt. Era o
+# unico caminho de remocao que a trava nao via.
+#
+# As regras abaixo so valem quando o comando E um interpretador com codigo inline. Sem
+# essa condicao elas barrariam tambem escrever um arquivo-fonte que apaga arquivo por
+# heredoc — o servico que descarta arquivo do storage, por exemplo, que e legitimo.
+# Escrever codigo assim continua passando; executar remocao por interpretador, nao.
+eh_payload_de_interpretador() {
+    printf '%s' "$ANALISADO_LOWER" | grep -qE -- \
+        '(^|[[:space:]|;&(])(python3?|node|perl|ruby)([[:space:]]+-[a-z]+)*[[:space:]]+(-c|-e|-)([[:space:]]|$)' \
+        && return 0
+    printf '%s' "$ANALISADO_LOWER" | grep -qE -- \
+        '(^|[[:space:]|;&(])(python3?|node|perl|ruby)[^|;&]*<<' && return 0
+    return 1
+}
+if eh_payload_de_interpretador; then
+    check '\bshutil\.rmtree\(' "shutil.rmtree() em payload de interpretador - apaga arvore de diretorio"
+    check '\bos\.(remove|unlink|rmdir|removedirs)\(' "os.remove/unlink/rmdir em payload - apaga arquivo ou diretorio"
+    check '\.unlink\(' "unlink() em payload - apaga arquivo"
+    check '(\bfs\.(promises\.)?|require\([\x27"]fs[\x27"]\)\.|\bfsp\.|\bfse\.)(rm|unlink|rmdir|remove)(sync)?\(' "fs.rm/unlink/rmdir em payload - apaga arquivo ou diretorio"
+    check '\b(rmsync|unlinksync|rmdirsync)\(' "fs.rmSync/unlinkSync/rmdirSync em payload - apaga arquivo ou diretorio"
+    check '\brimraf\b' "rimraf em payload - apaga arvore de diretorio"
+    check '\b(os\.system|os\.popen|subprocess\.[a-z_]+|execsync|spawnsync|exec)\([^)]*\brm[[:space:]]+-' "rm chamado de dentro do payload do interpretador"
+fi
+
+check 'find[[:space:]].*-delete\b' "find -delete - remove arquivos em lote sem confirmacao"
+check 'find[[:space:]].*-exec[[:space:]]+rm' "find -exec rm - remove arquivos em lote via exec"
+check 'chmod[[:space:]]+(-r[[:space:]]+)?777\b' "chmod 777 - permissoes totais, risco de seguranca"
+check 'chmod[[:space:]]+(-r[[:space:]]+)?a\+rwx' "chmod a+rwx - permissoes totais, risco de seguranca"
+check '\bsudo[[:space:]]+rm\b' "sudo rm - escala privilegios para destruir dados"
+if printf '%s' "$ANALISADO_LOWER" | grep -qE '\bsudo\b' && printf '%s' "$ANALISADO_LOWER" | grep -qE '\bsudo\b.*-[a-z]*r[a-z]*f'; then
+    block "sudo com -rf - escala privilegios + destruicao recursiva"
+fi
+check '\bmkfs(\.[a-z0-9]+)?\b' "mkfs - formata filesystem"
+check '\bdd[[:space:]].*if=' "dd - escrita em baixo nivel no disco"
+# shred so vale em POSICAO DE COMANDO. A regra antiga (palavra solta) barrava a palavra
+# citada em grep, heredoc ou mensagem de commit encadeada. Posicao de comando: inicio de
+# linha, depois de ; | & ( { ` $( ou then/do/else/!, depois de -exec, dentro de sh -c "...",
+# e atras de wrapper (xargs, sudo, env, command, builtin, exec, nohup, time, nice, timeout...)
+# com opcoes e VAR=valor no meio. Aceita caminho (/usr/bin/shred) e aspas no comando.
+# Sobra falso positivo se o separador estiver dentro de aspas ("a; shred"): o erro e para
+# o lado seguro. O que apaga de verdade continua barrado.
+shred_em_comando() {
+    printf '%s' "$ANALISADO_LOWER" | python3 -c '
+import re, sys
+texto = sys.stdin.read()
+sep = (r"(?:^|[\n;|&`({]|\$\(|(?<!\S)!|\b(?:then|do|else|elif|if|while|until)\s"
+       r"|-(?:exec|execdir|ok|okdir)\s|\b(?:ba|z|da|k)?sh\s+(?:-\S+\s+)*-[a-z]*c\s+[\"\x27])")
+embrulho = (r"(?:\b(?:xargs|sudo|doas|env|command|builtin|exec|nohup|time|nice|ionice|timeout|stdbuf|setsid)\s+"
+            r"(?:-\S+\s+(?:[^-\s]\S*\s+)?|\S+=\S*\s+|[0-9][0-9a-z.]*\s+)*)*")
+nome = r"[\"\x27\\]?(?:[^\s;|&\"\x27`()]*/)?[\"\x27]?shred[\"\x27]?(?=[\s;|&)\"\x27`<>]|$)"
+sys.exit(0 if re.search(sep + r"\s*" + embrulho + nome, texto) else 1)
+' 2>/dev/null
+}
+if shred_em_comando; then
+    block "shred - sobrescreve e apaga arquivos de forma irreversivel"
+fi
+check 'history[[:space:]]+-c\b' "history -c - limpa historico de comandos"
+
+# --- DOCKER DESTRUTIVO ---
+check 'docker[[:space:]]+system[[:space:]]+prune' "docker system prune - remove containers/imagens/volumes em massa"
+check 'docker[[:space:]]+volume[[:space:]]+prune' "docker volume prune - remove volumes em massa"
+check 'docker[[:space:]]+network[[:space:]]+prune' "docker network prune - remove networks em massa"
+check 'docker[[:space:]]+container[[:space:]]+prune' "docker container prune - remove containers parados em massa"
+check 'docker[[:space:]]+image[[:space:]]+prune' "docker image prune - remove imagens nao utilizadas em massa"
+check 'docker[[:space:]]+rm[[:space:]]+-f' "docker rm -f - forca remocao de container"
+check 'docker[[:space:]]+rmi[[:space:]]' "docker rmi - remove imagem"
+check 'docker[[:space:]]+volume[[:space:]]+rm' "docker volume rm - remove volume com dados"
+check 'docker[[:space:]]+network[[:space:]]+rm' "docker network rm - remove network"
+
+# --- KUBERNETES DESTRUTIVO ---
+check 'kubectl[[:space:]]+delete' "kubectl delete - deleta recursos de infraestrutura"
+check 'kubectl[[:space:]]+.*--all\b' "kubectl --all - afeta todos os recursos"
+check 'kubectl[[:space:]]+.*--force\b' "kubectl --force - forca operacao destrutiva"
+
+# --- SQL E ORM DESTRUTIVO ---
+# O banco de desenvolvimento pode ter dado real e ser compartilhado com o time, e o
+# hook nao tem como saber se e o caso. Nenhuma
+# remocao de dado ou de estrutura passa por aqui, com WHERE ou sem, em teste ou fora
+# dele. Em Oracle, DDL ainda faz COMMIT implicito: um TRUNCATE dentro de uma
+# transacao comita tudo que veio antes e o rollback vira no-op.
+# Quando a acao for legitima, ela e do humano, rodando a mao. Nao ha escape aqui.
+check '\bdrop[[:space:]]+(table|database|schema|view|index|sequence|trigger|synonym|procedure|function|package|materialized[[:space:]]+view)\b' "DROP - remove estrutura do banco"
+check '\btruncate[[:space:]]+(table[[:space:]]+)?[a-z_]' "TRUNCATE - remove todos os dados da tabela"
+check '\bdelete[[:space:]]+from\b' "DELETE FROM - remove registro. Com WHERE ou sem, nao se roda por aqui"
+check '\balter[[:space:]]+table\b.*\bdrop\b' "ALTER TABLE ... DROP - remove coluna ou constraint"
+# Nome da tabela e qualquer token sem espaco: so letra e _ deixava passar tb_mod1_x,
+# schema.tabela e "TABELA", que e o nome real nos bancos dos projetos.
+check '\brename[[:space:]]+(table[[:space:]]+)?[^[:space:]]+[[:space:]]+to\b' "RENAME - altera estrutura do banco"
+check '\balter[[:space:]]+(table|index|view|sequence)\b.*\brename\b' "ALTER ... RENAME - renomeia tabela, coluna ou constraint"
+
+# Mesmas acoes pela camada do ORM, que o regex de SQL nao alcanca.
+check '->[[:space:]]*(force)?delete\(' "->delete() / ->forceDelete() - remove registro pelo ORM"
+check '->[[:space:]]*truncate\(' "->truncate() - esvazia a tabela pelo ORM"
+check '\bschema::[[:space:]]*(drop|dropifexists|dropcolumn)\b' "Schema::drop - remove estrutura pelo ORM"
+check '\bdb::[[:space:]]*unprepared\(' "DB::unprepared - executa SQL cru sem bind, caminho comum de DDL"
+
+# --- LARAVEL/PHP DESTRUTIVO ---
+# make() de factory grava os pais declarados como X::factory(): em 29/09/2026 um tinker "sem
+# persistir" deixou registros falsos na base. Factory so em teste. Duas condicoes em separado
+# porque o tinker por heredoc poe o codigo em outra linha.
+if printf '%s' "$ANALISADO_LOWER" | grep -qE 'artisan[[:space:]]+tinker' \
+    && printf '%s' "$ANALISADO_LOWER" | grep -qE '::[[:space:]]*factory[[:space:]]*\('; then
+    block "factory em tinker - make() e create() gravam na base de verdade; factory so em teste"
+fi
+# Mudar schema e semear dado sao acoes do humano, pelo mesmo motivo do bloco acima, salvo a
+# calibracao BANCO_NASCE_DE_MIGRATION do conf (base greenfield, sem dado real). A regra de
+# schema do projeto (quem altera e por qual caminho) mora em spec/regras.md.
+# O regex nao casa migrate:status (whitelisted acima) por exigir fim de palavra apos "migrate".
+if [ "${BANCO_NASCE_DE_MIGRATION:-0}" != "1" ]; then
+    check 'php[[:space:]]+artisan[[:space:]]+migrate([[:space:]]|$)' "php artisan migrate - altera o schema do banco; quem roda e o humano, ver a regra de schema em spec/regras.md"
+    check 'php[[:space:]]+artisan[[:space:]]+db:seed' "db:seed - grava dado no banco; quem roda e o humano, ver spec/regras.md"
+fi
+check 'php[[:space:]]+artisan[[:space:]]+migrate:rollback' "migrate:rollback - reverte migrations (pode perder dados)"
+check 'php[[:space:]]+artisan[[:space:]]+migrate:reset' "migrate:reset - reverte todas as migrations"
+check 'php[[:space:]]+artisan[[:space:]]+migrate:fresh' "migrate:fresh - recria banco (DROP ALL TABLES)"
+check 'php[[:space:]]+artisan[[:space:]]+db:wipe' "db:wipe - limpa banco de dados"
+
+# --- EXECUCAO DE CODIGO ARBITRARIO ---
+check '\b(curl|wget)\b.*\|.*\b(ba)?sh\b' "pipe para shell - executa codigo arbitrario baixado"
+
+# ============================================
+# 3. COMANDOS NAO RECONHECIDOS -> permitir com log
+# ============================================
+log_action "NAO_RECONHECIDO" "comando nao classificado explicitamente"
+exit "$ALLOWED_EXIT_CODE"

@@ -1,0 +1,52 @@
+# CI do kit: roda todos os harnesses pelo testar.sh, o mesmo comando de antes de dar mudança por
+# pronta. Os harnesses montam os próprios repositórios descartáveis, com identidade de git própria.
+name: testar
+on:
+  push:
+  pull_request:
+# Sem permissão no topo: o job pede só o que usa. As actions vão fixadas pelo commit, como no
+# publicar.yml: a tag pode ser movida, o commit não.
+permissions: {}
+jobs:
+  harnesses:
+    permissions:
+      contents: read
+    # Duas rodadas: o Python de hoje e o 3.8, a versão mínima que o conferir-maquina.sh cobra. O 3.8
+    # roda no ubuntu-22.04, que ainda o tem no setup-python.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - python: "3.12"
+            os: ubuntu-24.04
+          - python: "3.8"
+            os: ubuntu-22.04
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0  # o atualizar.py reconhece a cópia intacta pelo histórico, e o experimento parte da tag anterior
+          persist-credentials: false  # o token do checkout não fica no git local
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+      - run: sh testar.sh
+      - name: trava de genérico
+        if: matrix.python == '3.12'
+        # A árvore inteira, e a mensagem e a árvore de cada commit deste push ou PR: o repositório é
+        # público, e o commit publica o que o seguinte tira. A lista local nunca vem ao repositório,
+        # então aqui roda só a camada de padrões; com ela, roda o pre-push do kit. Push de branch nova
+        # não tem base: confere o commit do topo.
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          sh manutencao/verificar-generico.sh
+          if [ -n "$BASE" ] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            sh manutencao/verificar-generico.sh --commits "$BASE..HEAD"
+          else
+            sh manutencao/verificar-generico.sh --commits "HEAD^!"
+          fi

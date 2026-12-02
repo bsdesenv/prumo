@@ -1,0 +1,8 @@
+# Versões antigas de peças cujo conteúdo o pacote do npm não leva, lidas pelo manutencao/gerar-historico.py no
+# prepack. Um hash de blob por linha; # comenta. O hash continua no historico/pecas.json, então a
+# cópia igual a uma destas versões ainda se reconhece como defasada; só o conteúdo fica fora do
+# pacote, e com ele a base do merge daquela versão.
+#
+# Entra aqui a versão antiga que a trava de genérico acusa. O gerador para e lista as linhas a
+# acrescentar; o CI não tem a lista local, e é este arquivo que faz o pacote de lá sair igual ao da
+# máquina de quem lança. O comentário diz a peça e o motivo, nunca o trecho.

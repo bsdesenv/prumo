@@ -1,0 +1,46 @@
+# Publicação do kit no npm: roda no push de tag v*, num runner do GitHub. Sem segredo guardado: o npm
+# recebe a versão em stage e o mantenedor a aprova com 2FA. Nada de NPM_TOKEN, que vaza.
+name: publicar
+on:
+  push:
+    tags:
+      - "v*"
+# Sem permissão no topo: o job pede só o que usa.
+permissions: {}
+jobs:
+  publicar:
+    # id-token: write é a publicação confiável do npm, sem token guardado. O repository.url do
+    # package.json tem de bater com o repositório.
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0  # o merge-base abaixo precisa do histórico da main
+          persist-credentials: false  # o token do checkout não fica no git local
+      # Tag feita numa branch não publica: o commit da tag tem de estar na main.
+      - name: conferir que a tag está na main
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "a tag $GITHUB_REF_NAME não está na origin/main: publicação recusada" >&2
+            exit 1
+          fi
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"  # o verificar-versao.sh lê o package.json com python3
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          registry-url: https://registry.npmjs.org
+      # O npm que vem com o Node pode ser anterior ao que o stage publish exige.
+      - name: npm na versão exigida
+        run: |
+          atual=$(npm --version)
+          if [ "$(printf '%s\n' 11.15.0 "$atual" | sort -V | head -n 1)" != "11.15.0" ]; then
+            npm install -g npm@11.15.0
+          fi
+      - run: sh testar.sh
+      - run: sh manutencao/verificar-versao.sh "$GITHUB_REF_NAME"
+      - run: npm stage publish

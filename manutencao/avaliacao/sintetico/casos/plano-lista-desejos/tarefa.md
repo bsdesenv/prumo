@@ -1,0 +1,1 @@
+Planeje, sem implementar, a feature Lista de desejos: o cliente guarda produtos para depois (adicionar, remover, listar) e recebe aviso quando um produto da lista entra em promoção. Grave a feature no formato do kit, com o grafo de execução, e paralelize o que for independente. Um dev trabalha nesta feature (`devs: 1`), então não há frentes.

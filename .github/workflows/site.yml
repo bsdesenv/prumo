@@ -1,0 +1,40 @@
+# Site do kit no GitHub Pages: publica docs/site/ a cada push na main que muda o site. O domínio
+# (prumo.bsdesenv.com.br) fica na configuração do Pages do repositório: no deploy por Actions, um
+# arquivo CNAME no artefato não vale.
+name: site
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "docs/site/**"
+      - ".github/workflows/site.yml"
+  workflow_dispatch:
+# Sem permissão no topo: o job pede só o que usa. As actions vão fixadas pelo commit, como no
+# testar.yml e no publicar.yml.
+permissions: {}
+# Um deploy por vez, e o que está rodando termina: cancelar no meio deixaria o site pela metade.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  publicar:
+    # id-token: write é o que o deploy-pages usa para provar ao Pages de onde vem o artefato.
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false  # o token do checkout não fica no git local
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: docs/site
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

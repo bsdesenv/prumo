@@ -1,0 +1,30 @@
+#!/bin/sh
+# Hook do próprio kit, que não vai aos projetos: cada commit que sobe passa pela trava de genérico, a
+# mensagem e a árvore, com a lista local. O pre-commit confere o índice de cada commit; isto pega o que
+# entrou com --no-verify ou noutra máquina, antes de chegar ao remoto, onde o que sai não se recolhe.
+# Liga-se uma vez por clone: git config core.hooksPath .githooks
+#
+# O git passa o remoto em $1 e, na entrada, uma linha por ref: local, sha local, remota, sha remoto.
+# Sobe o que o remoto ainda não tem: os commits do sha local fora das branches que se conhecem dele.
+zero=0000000000000000000000000000000000000000
+trava="$(git rev-parse --show-toplevel)/manutencao/verificar-generico.sh"
+versao="$(git rev-parse --show-toplevel)/manutencao/verificar-versao.sh"
+st=0
+while read -r ref local _ _; do
+  [ "$local" = "$zero" ] && continue  # apagar uma ref não sobe conteúdo
+  sh "$trava" --commits "$local" --not --remotes="$1" || st=1
+  # Tag de versão só sobe com tudo na versão dela: o mesmo portão do publicar.yml, sobre a árvore do
+  # commit da tag. Doc, site ou imagem esquecidos barram aqui, antes de a tag existir no remoto.
+  case $ref in
+    refs/tags/v[0-9]*)
+      arvore=$(mktemp -d)
+      if git archive "$local" | tar -x -C "$arvore"; then
+        sh "$versao" "${ref#refs/tags/}" "$arvore" || st=1
+      else
+        st=1
+      fi
+      rm -rf "$arvore"
+      ;;
+  esac
+done
+exit $st

@@ -1,0 +1,21 @@
+{
+  "_comentario": "Template. Trocar <CAMINHO_ABSOLUTO_ARTISAN> pelo artisan do projeto. Remover os servidores que o projeto nao usa. O browserUrl aponta para 127.0.0.1:9222, a porta de depuracao de costume: abrir o navegador com --remote-debugging-port=9222, ou trocar a porta aqui. As tres flags de screenshot cortam o payload de imagem em 3 a 5 vezes ante o PNG. O context7 vai pinado no MAJOR: pega correcao e feature sozinho, e barra so a virada de major, onde o contrato quebra. Conferir o major atual com 'npm view @upstash/context7-mcp version' ao montar um projeto novo.",
+  "mcpServers": {
+    "laravel-boost": {
+      "type": "stdio",
+      "command": "php",
+      "args": ["<CAMINHO_ABSOLUTO_ARTISAN>", "boost:mcp", "--quiet"]
+    },
+    "chrome-devtools-mcp": {
+      "type": "stdio",
+      "command": "chrome-devtools-mcp",
+      "args": ["--browserUrl", "http://127.0.0.1:9222", "--no-performance-crux", "--no-usage-statistics",
+               "--screenshotFormat", "webp", "--screenshotQuality", "70", "--screenshotMaxWidth", "1280"]
+    },
+    "context7": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@upstash/context7-mcp@4"]
+    }
+  }
+}

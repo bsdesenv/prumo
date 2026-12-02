@@ -1,0 +1,509 @@
+{
+ "_comentario": [
+  "Copias diretas: o projeto recebe a origem como esta, com o modo dela. O atualizar.py le esta lista, e o",
+  "ATUALIZAR.md e o COMO-REPLICAR.md apontam para ela, sem lista propria. Origem que e pasta vale por arquivo.",
+  "grupo: pecas que so funcionam juntas (o harness e o que ele testa) atualizam juntas, ou nenhuma.",
+  "sinal: o que o projeto tem para a peca valer. claude: .claude/; opencode: .opencode/ ou opencode.json;",
+  "spec: spec/_fontes/; hooks: spec/_fontes/hooks/. $MEM e a pasta de memoria do Claude Code do projeto.",
+  "opcional: o modulo da instalacao (custo, release); com a resposta false no kit.json, a peca fica fora.",
+  "core: trava, validador ou receita. Nao tem adaptacao local (--portada recusa, registro antigo vira fork):",
+  "peculiaridade de projeto entra pela instancia que o core le, e mecanismo novo se muda no prumo.",
+  "instancias: o que o Passo 6 copia uma vez e nunca atualiza; sinal, executavel, opcional e lacunas por entrada. O atualizar.py le so pecas.",
+  "opcionais: o catalogo das escolhas. padrao (true, sinal ou null, que e pendente), decide (usuario ou agente) e descricao.",
+  "ignorar: os caminhos do Passo 2 (time e escolha). O COMO-REPLICAR.md aponta para ca, sem lista propria.",
+  "pastas: as pastas vazias do Passo 6, com o sinal que as faz valer."
+ ],
+ "pecas": [
+  {
+   "origem": "pecas/spec/SKILL.md",
+   "destino": ".claude/skills/spec/SKILL.md",
+   "sinal": "claude",
+   "grupo": "pecas/spec/SKILL.md",
+   "core": true
+  },
+  {
+   "origem": "pecas/spec/consumo/SKILL.md",
+   "destino": ".claude/skills/consumo/SKILL.md",
+   "sinal": "claude",
+   "grupo": "pecas/spec/consumo/SKILL.md",
+   "opcional": "custo",
+   "core": true
+  },
+  {
+   "origem": "pecas/scripts/instalar-review.sh",
+   "destino": "spec/_fontes/instalar-review.sh",
+   "sinal": "spec",
+   "grupo": "instalar-review.sh"
+  },
+  {
+   "origem": "pecas/claude/hooks/safety-net.sh",
+   "destino": ".claude/hooks/safety-net.sh",
+   "sinal": "claude",
+   "grupo": "safety-net",
+   "core": true
+  },
+  {
+   "origem": "pecas/claude/hooks/safety-net.test.sh",
+   "destino": ".claude/hooks/safety-net.test.sh",
+   "sinal": "claude",
+   "grupo": "safety-net",
+   "core": true
+  },
+  {
+   "origem": "pecas/opencode/plugins/safety-net.js",
+   "destino": ".opencode/plugins/safety-net.js",
+   "sinal": "opencode",
+   "grupo": "safety-net",
+   "core": true
+  },
+  {
+   "origem": "pecas/opencode/plugins/safety-net.test.mjs",
+   "destino": ".opencode/plugins/safety-net.test.mjs",
+   "sinal": "opencode",
+   "grupo": "safety-net",
+   "core": true
+  },
+  {
+   "origem": "pecas/opencode/package.json",
+   "destino": ".opencode/package.json",
+   "sinal": "opencode",
+   "grupo": "pecas/opencode/package.json"
+  },
+  {
+   "origem": "pecas/claude/hooks/aviso-lote.py",
+   "destino": ".claude/hooks/aviso-lote.py",
+   "sinal": "claude",
+   "grupo": "aviso-lote",
+   "opcional": "custo"
+  },
+  {
+   "origem": "pecas/claude/hooks/aviso-lote.test.py",
+   "destino": ".claude/hooks/aviso-lote.test.py",
+   "sinal": "claude",
+   "grupo": "aviso-lote",
+   "opcional": "custo"
+  },
+  {
+   "origem": "pecas/claude/hooks/aviso-delegacao.py",
+   "destino": ".claude/hooks/aviso-delegacao.py",
+   "sinal": "claude",
+   "grupo": "aviso-delegacao",
+   "opcional": "custo"
+  },
+  {
+   "origem": "pecas/claude/hooks/aviso-delegacao.test.py",
+   "destino": ".claude/hooks/aviso-delegacao.test.py",
+   "sinal": "claude",
+   "grupo": "aviso-delegacao",
+   "opcional": "custo"
+  },
+  {
+   "origem": "pecas/claude/hooks/aviso-contexto.py",
+   "destino": ".claude/hooks/aviso-contexto.py",
+   "sinal": "claude",
+   "grupo": "aviso-contexto",
+   "opcional": "custo"
+  },
+  {
+   "origem": "pecas/claude/hooks/aviso-contexto.test.py",
+   "destino": ".claude/hooks/aviso-contexto.test.py",
+   "sinal": "claude",
+   "grupo": "aviso-contexto",
+   "opcional": "custo"
+  },
+  {
+   "origem": "pecas/claude/hooks/aviso-leitura.py",
+   "destino": ".claude/hooks/aviso-leitura.py",
+   "sinal": "claude",
+   "grupo": "aviso-leitura",
+   "opcional": "custo"
+  },
+  {
+   "origem": "pecas/claude/hooks/aviso-leitura.test.py",
+   "destino": ".claude/hooks/aviso-leitura.test.py",
+   "sinal": "claude",
+   "grupo": "aviso-leitura",
+   "opcional": "custo"
+  },
+  {
+   "origem": "pecas/claude/hooks/aviso-plano.py",
+   "destino": ".claude/hooks/aviso-plano.py",
+   "sinal": "claude",
+   "grupo": "aviso-plano"
+  },
+  {
+   "origem": "pecas/claude/hooks/aviso-plano.test.py",
+   "destino": ".claude/hooks/aviso-plano.test.py",
+   "sinal": "claude",
+   "grupo": "aviso-plano"
+  },
+  {
+   "origem": "pecas/claude/hooks/aviso-consumo.py",
+   "destino": ".claude/hooks/aviso-consumo.py",
+   "sinal": "claude",
+   "grupo": "aviso-consumo",
+   "opcional": "custo"
+  },
+  {
+   "origem": "pecas/claude/hooks/aviso-consumo.test.py",
+   "destino": ".claude/hooks/aviso-consumo.test.py",
+   "sinal": "claude",
+   "grupo": "aviso-consumo",
+   "opcional": "custo"
+  },
+  {
+   "origem": "pecas/claude/hooks/trava-pleno.py",
+   "destino": ".claude/hooks/trava-pleno.py",
+   "sinal": "claude",
+   "grupo": "trava-pleno",
+   "core": true
+  },
+  {
+   "origem": "pecas/claude/hooks/trava-pleno.test.py",
+   "destino": ".claude/hooks/trava-pleno.test.py",
+   "sinal": "claude",
+   "grupo": "trava-pleno",
+   "core": true
+  },
+  {
+   "origem": "pecas/claude/hooks/aviso-kit.py",
+   "destino": ".claude/hooks/aviso-kit.py",
+   "sinal": "claude",
+   "grupo": "aviso-kit"
+  },
+  {
+   "origem": "pecas/claude/hooks/aviso-kit.test.py",
+   "destino": ".claude/hooks/aviso-kit.test.py",
+   "sinal": "claude",
+   "grupo": "aviso-kit"
+  },
+  {
+   "origem": "pecas/claude/hooks/aviso-travas.py",
+   "destino": ".claude/hooks/aviso-travas.py",
+   "sinal": "claude",
+   "grupo": "aviso-travas",
+   "core": true
+  },
+  {
+   "origem": "pecas/claude/hooks/aviso-travas.test.py",
+   "destino": ".claude/hooks/aviso-travas.test.py",
+   "sinal": "claude",
+   "grupo": "aviso-travas",
+   "core": true
+  },
+  {
+   "origem": "pecas/claude/statusline.py",
+   "destino": ".claude/statusline.py",
+   "sinal": "claude",
+   "grupo": "statusline",
+   "opcional": "rodape"
+  },
+  {
+   "origem": "pecas/claude/statusline.test.py",
+   "destino": ".claude/statusline.test.py",
+   "sinal": "claude",
+   "grupo": "statusline",
+   "opcional": "rodape"
+  },
+  {
+   "origem": "pecas/claude/medir-consumo.py",
+   "destino": ".claude/medir-consumo.py",
+   "sinal": "claude",
+   "grupo": "medidor",
+   "opcional": "custo"
+  },
+  {
+   "origem": "pecas/claude/medir-consumo.test.py",
+   "destino": ".claude/medir-consumo.test.py",
+   "sinal": "claude",
+   "grupo": "medidor",
+   "opcional": "custo"
+  },
+  {
+   "origem": "pecas/claude/medir-mcp.py",
+   "destino": ".claude/medir-mcp.py",
+   "sinal": "claude",
+   "grupo": "medir-mcp",
+   "opcional": "custo"
+  },
+  {
+   "origem": "pecas/scripts/verificar-plano.sh",
+   "destino": "spec/_fontes/verificar-plano.sh",
+   "sinal": "spec",
+   "grupo": "verificadores",
+   "core": true
+  },
+  {
+   "origem": "pecas/scripts/verificar-preambulo.sh",
+   "destino": "spec/_fontes/verificar-preambulo.sh",
+   "sinal": "spec",
+   "grupo": "verificadores",
+   "core": true
+  },
+  {
+   "origem": "pecas/scripts/verificar.test.sh",
+   "destino": "spec/_fontes/verificar.test.sh",
+   "sinal": "spec",
+   "grupo": "verificadores",
+   "core": true
+  },
+  {
+   "origem": "pecas/scripts/fixtures",
+   "destino": "spec/_fontes/fixtures",
+   "sinal": "spec",
+   "grupo": "verificadores",
+   "core": true
+  },
+  {
+   "origem": "pecas/scripts/verificar-entrega.test.sh",
+   "destino": "spec/_fontes/verificar-entrega.test.sh",
+   "sinal": "spec",
+   "grupo": "verificar-entrega.test.sh"
+  },
+  {
+   "origem": "pecas/hooks/commit-msg",
+   "destino": "spec/_fontes/hooks/commit-msg",
+   "sinal": "hooks",
+   "grupo": "pecas/hooks/commit-msg",
+   "core": true
+  },
+  {
+   "origem": "pecas/hooks/pre-commit",
+   "destino": "spec/_fontes/hooks/pre-commit",
+   "sinal": "hooks",
+   "grupo": "versionamento",
+   "core": true
+  },
+  {
+   "origem": "pecas/hooks/versionamento.test.sh",
+   "destino": "spec/_fontes/hooks/versionamento.test.sh",
+   "sinal": "hooks",
+   "grupo": "versionamento"
+  },
+  {
+   "origem": "pecas/memory/planos-em-docs-plans.md",
+   "destino": "$MEM/planos-em-docs-plans.md",
+   "sinal": "claude",
+   "grupo": "pecas/memory/planos-em-docs-plans.md"
+  },
+  {
+   "origem": "pecas/memory/executor-nome-modelo-runtime.md",
+   "destino": "$MEM/executor-nome-modelo-runtime.md",
+   "sinal": "claude",
+   "grupo": "pecas/memory/executor-nome-modelo-runtime.md"
+  }
+ ],
+ "instancias": [
+  {
+   "origem": "pecas/spec/analyze/SKILL.md",
+   "destino": ".claude/skills/spec-analyze/SKILL.md",
+   "sinal": "claude",
+   "executavel": false,
+   "lacunas": ["<CAMINHO_DOS_MODELS>", "<DECLARACAO_SEM_TABELA>", "<EXTENSAO>", "<COMO_EXTRAIR_O_NOME_DA_TABELA_DO_ARQUIVO>", "<FALLBACK_QUANDO_O_NOME_E_IMPLICITO>", "<PADRAO_DE_LINHA_COMENTADA>", "<ARQUIVO_DE_ROTAS>", "<PADRAO_DE_NOME_DE_ROTA>", "<LIMPEZA>", "<REFERENCIA_DE_FRONT_DO_INVENTARIO>", "<caminho do front>", "<ext>", "<SKILL.md do inventário>", "<referências do inventário>", "<PADRAO_DE_PERFIL_NA_ROTA>"]
+  },
+  {
+   "origem": "pecas/spec/templates/feature.md",
+   "destino": "spec/_fontes/feature.md",
+   "sinal": "spec",
+   "executavel": false,
+   "lacunas": []
+  },
+  {
+   "origem": "backup.sh",
+   "destino": "spec/_fontes/backup.sh",
+   "sinal": "spec",
+   "executavel": true,
+   "lacunas": []
+  },
+  {
+   "origem": "pecas/scripts/verificar-inventario.sh",
+   "destino": "spec/_fontes/verificar-inventario.sh",
+   "sinal": "spec",
+   "executavel": true,
+   "lacunas": [
+    "<caminho dos controllers>",
+    "<ext>",
+    "<caminho das validações>",
+    "<ext do front>",
+    "<caminho do front>",
+    "<seção de rotas>",
+    "<arquivo de rotas do front>"
+   ]
+  },
+  {
+   "origem": "pecas/hooks/spec-acompanha",
+   "destino": "spec/_fontes/hooks/spec-acompanha",
+   "sinal": "spec",
+   "executavel": true,
+   "lacunas": []
+  },
+  {
+   "origem": "pecas/claude/settings.json",
+   "destino": ".claude/settings.json",
+   "sinal": "claude",
+   "executavel": false,
+   "lacunas": ["__FRONT_BUILD_DIRS__", "__COMANDOS_DE_VERIFICACAO__"]
+  },
+  {
+   "origem": "pecas/claude/settings.local.json",
+   "destino": ".claude/settings.local.json",
+   "sinal": "claude",
+   "executavel": false,
+   "lacunas": []
+  },
+  {
+   "origem": "pecas/claude/hooks/safety-net.fixtures.txt",
+   "destino": ".claude/hooks/safety-net.fixtures.txt",
+   "sinal": "claude",
+   "executavel": false,
+   "lacunas": []
+  },
+  {
+   "origem": "pecas/claude/agents/mecanico.md",
+   "destino": ".claude/agents/mecanico.md",
+   "sinal": "claude",
+   "executavel": false,
+   "lacunas": ["<NOME DO PROJETO>", "<MODELO_LEVE>"]
+  },
+  {
+   "origem": "pecas/claude/agents/pleno.md",
+   "destino": ".claude/agents/pleno.md",
+   "sinal": "claude",
+   "executavel": false,
+   "lacunas": ["<NOME DO PROJETO>", "<MODELO_PLENO>"]
+  },
+  {
+   "origem": "pecas/claude/agents/levantamento.md",
+   "destino": ".claude/agents/levantamento.md",
+   "sinal": "claude",
+   "executavel": false,
+   "lacunas": ["<NOME DO PROJETO>", "<projeto>", "<MODELO_LEVE>"]
+  },
+  {
+   "origem": "pecas/claude/agents/navegador.md",
+   "destino": ".claude/agents/navegador.md",
+   "sinal": "claude",
+   "executavel": false,
+   "opcional": "navegador",
+   "lacunas": ["<NOME DO PROJETO>", "<projeto>", "<MODELO_LEVE>"]
+  },
+  {
+   "origem": "pecas/opencode/agents/mecanico.md",
+   "destino": ".opencode/agents/mecanico.md",
+   "sinal": "opencode",
+   "executavel": false,
+   "lacunas": ["<NOME DO PROJETO>", "<MODELO_LEVE>"]
+  },
+  {
+   "origem": "pecas/opencode/agents/navegador.md",
+   "destino": ".opencode/agents/navegador.md",
+   "sinal": "opencode",
+   "executavel": false,
+   "opcional": "navegador",
+   "lacunas": ["<NOME DO PROJETO>", "<MODELO_LEVE>", "<projeto>"]
+  },
+  {
+   "origem": "pecas/opencode/agents/pleno.md",
+   "destino": ".opencode/agents/pleno.md",
+   "sinal": "opencode",
+   "executavel": false,
+   "lacunas": ["<NOME DO PROJETO>", "<MODELO_PLENO>"]
+  },
+  {
+   "origem": "pecas/mcp/mcp.json",
+   "destino": ".mcp.json",
+   "sinal": "claude",
+   "executavel": false,
+   "lacunas": ["<CAMINHO_ABSOLUTO_ARTISAN>"]
+  },
+  {
+   "origem": "pecas/mcp/opencode.json",
+   "destino": "opencode.json",
+   "sinal": "opencode",
+   "executavel": false,
+   "lacunas": ["<CAMINHO_ABSOLUTO_ARTISAN>", "<MODELO_PRINCIPAL>", "<MODELO_LEVE>"]
+  },
+  {
+   "origem": "pecas/scripts/verificar-comentarios.sh",
+   "destino": "spec/_fontes/verificar-comentarios.sh",
+   "sinal": "spec",
+   "executavel": true,
+   "opcional": "verificar-comentarios",
+   "lacunas": ["<caminhos de código, separados por espaço, ex.: backend/app src>", "<ext1>", "<ext2>"]
+  },
+  {
+   "origem": "pecas/scripts/verificar-documentacao.sh",
+   "destino": "spec/_fontes/verificar-documentacao.sh",
+   "sinal": "spec",
+   "executavel": true,
+   "opcional": "verificar-documentacao",
+   "lacunas": ["<regex de caminho de código deste stack, ex.: (app|src|routes|config|tests)/[A-Za-z0-9_/.-]+\\.(ext1|ext2)>", "<arquivo que declara as seções da navegação>", "<padrão que extrai a chave de seção, ex.: chave: '[^']+'>", "<limpeza, ex.: s/chave: //;s/'//g>", "<caminhos de código onde o rótulo apareceria, ex.: src>", "<arquivo que declara o menu>", "<arquivo que declara as rotas do front>", "<padrão que extrai o nome da rota do menu>", "<limpeza>", "<padrão que acha a rota, ex.: name: '$rota'>", "<padrão do caminho do módulo>", "<READMEs que são só navegação, ex.: README.md docs/README.md>"]
+  },
+  {
+   "origem": "pecas/scripts/verificar-template.sh",
+   "destino": "spec/_fontes/verificar-template.sh",
+   "sinal": "spec",
+   "executavel": true,
+   "opcional": "verificar-template",
+   "lacunas": ["<caminho do front, ex.: src>", "<extensao do arquivo de componente, ex.: *.vue, *.svelte, *.blade.php>", "<lista das globais do framework, ex.: emit|slots|refs|attrs|el|event|props|route|router>"]
+  },
+  {
+   "origem": "pecas/scripts/verificar-entrega.sh",
+   "destino": "spec/_fontes/verificar-entrega.sh",
+   "sinal": "spec",
+   "executavel": true,
+   "opcional": "verificar-entrega",
+   "lacunas": ["<comando de lint do front>", "<pastas do front>", "<extensoes do front>", "<formatador do back>", "<pastas do back>", "<extensoes do back>"]
+  }
+ ],
+ "opcionais": {
+  "custo": {
+   "padrao": true,
+   "decide": "usuario",
+   "descricao": "mostra quanto cada conversa gasta e avisa quando o gasto sobe"
+  },
+  "rodape": {
+   "padrao": true,
+   "decide": "usuario",
+   "descricao": "linha embaixo da tela com o custo e quanto da conversa já foi usado"
+  },
+  "release": {
+   "padrao": "sinal",
+   "decide": "usuario",
+   "descricao": "confere o padrão das mensagens de commit e a versão antes do push"
+  },
+  "verificar-comentarios": {
+   "padrao": null,
+   "decide": "agente",
+   "descricao": "reprova comentário que virou artigo; só onde o código tem docblock e //"
+  },
+  "verificar-documentacao": {
+   "padrao": null,
+   "decide": "agente",
+   "descricao": "confronta docs/dev e docs/uso com o código; só onde as duas pastas existem"
+  },
+  "verificar-template": {
+   "padrao": null,
+   "decide": "agente",
+   "descricao": "reprova expressão de template que só funciona no script; só com template declarativo"
+  },
+  "verificar-entrega": {
+   "padrao": null,
+   "decide": "agente",
+   "descricao": "portão do fim da tarefa: lint, formatador e verificadores"
+  },
+  "navegador": {
+   "padrao": null,
+   "decide": "agente",
+   "descricao": "agente navegador nos dois runtimes; só com MCP de navegador e a skill de QA"
+  }
+ },
+ "ignorar": {
+  "time": ["docs/"],
+  "escolha": ["spec/", ".claude", ".opencode", "CLAUDE.md", "AGENTS.md", ".mcp.json", "opencode.json"]
+ },
+ "pastas": [
+  {"destino": "spec/features", "sinal": "spec"},
+  {"destino": "docs/plans", "sinal": "spec"}
+ ]
+}

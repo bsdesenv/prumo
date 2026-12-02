@@ -1,0 +1,1828 @@
+# Documentação do prumo
+
+A documentação técnica do kit: o que ele instala, como as peças se encaixam e por quê. Nenhum termo
+é usado antes de ser explicado, e tudo o que aparece aqui existe de verdade dentro do kit.
+
+Para instalar e sair usando, o [`README.md`](../README.md) basta. A visão de conjunto, com as camadas e
+o caminho de uma tarefa, está na [seção 4](#4-como-o-kit-funciona-por-cima); as outras aprofundam
+cada peça.
+
+---
+
+## Índice
+
+1. [O que é o prumo](#1-o-que-é-o-prumo)
+2. [O problema que ele resolve](#2-o-problema-que-ele-resolve)
+3. [Vocabulário: as 12 palavras que você precisa saber](#3-vocabulário-as-12-palavras-que-você-precisa-saber)
+4. [Como o kit funciona por cima](#4-como-o-kit-funciona-por-cima)
+5. [Instalando em um projeto](#5-instalando-em-um-projeto)
+6. [O que aparece no projeto depois da instalação](#6-o-que-aparece-no-projeto-depois-da-instalação)
+7. [A pasta `spec/`, arquivo por arquivo](#7-a-pasta-spec-arquivo-por-arquivo)
+8. [O fluxo de trabalho: SPECIFY, PLAN, TASKS, IMPLEMENT](#8-o-fluxo-de-trabalho-specify-plan-tasks-implement)
+9. [Quem executa cada tarefa (e por que isso é dinheiro)](#9-quem-executa-cada-tarefa-e-por-que-isso-é-dinheiro)
+10. [As travas: o que o kit bloqueia sozinho](#10-as-travas-o-que-o-kit-bloqueia-sozinho)
+11. [Os verificadores estáticos](#11-os-verificadores-estáticos)
+12. [A auditoria `spec-analyze`](#12-a-auditoria-spec-analyze)
+13. [Custo: por que cada conversa custa dinheiro](#13-custo-por-que-cada-conversa-custa-dinheiro)
+14. [Manter a `spec/` verdadeira](#14-manter-a-spec-verdadeira)
+15. [Template contra instância (a regra que evita o desastre)](#15-template-contra-instância-a-regra-que-evita-o-desastre)
+16. [Atualizando um projeto que já tem o ambiente](#16-atualizando-um-projeto-que-já-tem-o-ambiente)
+16B. [O instalador por linha de comando](#16b-o-instalador-por-linha-de-comando)
+17. [Outros agentes, branches e time](#17-outros-agentes-branches-e-time)
+18. [Alterar o kit sem quebrar os projetos](#18-alterar-o-kit-sem-quebrar-os-projetos)
+19. [Problemas comuns](#19-problemas-comuns)
+20. [Mapa de arquivos do kit](#20-mapa-de-arquivos-do-kit)
+
+---
+
+## 1. O que é o prumo
+
+O prumo é uma **pasta com arquivos prontos** que você instala em um projeto para que o
+assistente de IA (o Claude Code, por exemplo) trabalhe ali com regras, contexto e limites — em vez
+de improvisar a cada conversa.
+
+Ele não é um programa nem um serviço: é texto, mais scripts de shell e de Python que o runtime e o
+git chamam nos momentos certos. Quem faz o trabalho é o próprio assistente de IA, lendo esses
+arquivos. Da máquina, pede pouco: git, `python3` e o runtime (seção 5.1).
+
+Nasceu em projetos Laravel + Quasar, e é neles que cada peça foi provada. O núcleo não depende de
+stack: em Node, TypeScript ou outro, a instalação detecta o stack, confirma com você e preenche as
+lacunas com os caminhos, os comandos e as convenções de lá. Duas peças ainda só conhecem Laravel: a
+trava de comando destrutivo reconhece os comandos de banco do `artisan`, e não os de um ORM de Node
+(como o `prisma migrate reset`); e o MCP `laravel-boost`, que a instalação tira onde não serve. Um
+`DROP` em SQL é barrado em qualquer stack.
+
+Depois de instalado, um projeto ganha três coisas:
+
+| Ganho | Na prática |
+|---|---|
+| **Contexto** | Uma pasta `spec/` que responde "o que é este sistema", "o que não pode ser feito" e "como se escreve código aqui" |
+| **Processo** | Um passo a passo que a IA segue em toda tarefa, do pedido até o commit |
+| **Travas** | Bloqueios automáticos: comando perigoso barrado antes de rodar, commit barrado quando a documentação ficou mentirosa |
+
+---
+
+## 2. O problema que ele resolve
+
+Quando você pede algo para um assistente de IA dentro de um projeto grande, três coisas dão errado
+com frequência:
+
+**1. Ele não sabe as regras da casa.** Não sabe que aquela tabela do banco não pode ser alterada,
+que existe um jeito certo de criar um endpoint, que aquele diretório é gerado automaticamente. Aí
+ele inventa um caminho razoável — e razoável não é o mesmo que certo.
+
+**2. A documentação envelhece e ninguém percebe.** Você escreve um arquivo bonito explicando o
+sistema. Três meses depois o sistema mudou e o arquivo não. A partir daí ele não ajuda: atrapalha,
+porque a IA acredita nele.
+
+**3. A conta cresce sem sintoma.** Cada mensagem que você manda faz a IA reler **toda** a conversa
+anterior. Uma sessão longa custa muito mais que várias curtas fazendo o mesmo trabalho. Isso não
+aparece em log nem em erro — aparece na fatura no fim do mês.
+
+O kit ataca os três. Contra o primeiro, a pasta `spec/`. Contra o segundo, travas e verificadores
+que reprovam documentação desatualizada. Contra o terceiro, regras de operação barata e três
+medidores que põem o número na tela.
+
+---
+
+## 3. Vocabulário: as 12 palavras que você precisa saber
+
+| Palavra | O que significa aqui |
+|---|---|
+| **Agente** | O assistente de IA que lê seu código e edita arquivos. Neste kit, o Claude Code e o OpenCode |
+| **Runtime** | O programa onde o agente roda. O kit suporta dois: Claude Code e OpenCode. Cada um procura arquivos de configuração com nomes diferentes, e é por isso que várias peças aparecem em dupla |
+| **Sessão** | Uma conversa, do começo até você limpar com `/clear`. Tudo o que foi dito nela continua sendo relido a cada nova mensagem |
+| **Contexto** | Tudo o que o agente "está enxergando" naquele momento: as instruções, os arquivos abertos, o histórico da conversa. Quanto maior, mais caro |
+| **Token** | A unidade de cobrança. Aproximadamente um pedaço de palavra. Você paga por token lido e por token escrito |
+| **Prompt / preâmbulo** | O bloco fixo de instruções que vai junto em toda chamada: as regras do sistema, a lista de ferramentas e o `CLAUDE.md` do projeto |
+| **`CLAUDE.md`** | O arquivo de instruções que o agente carrega **sempre**, em toda tarefa. Por isso ele é curto: cada linha ali custa em todo turno |
+| **Skill** | Um procedimento passo a passo que o agente lê **só quando precisa**. Fica em `.claude/skills/<nome>/SKILL.md`. É o oposto do `CLAUDE.md`: barato porque é sob demanda |
+| **Subagente** | Uma segunda IA, chamada pela principal para uma tarefa fechada, com contexto próprio (que começa vazio, e portanto barato). Fica em `.claude/agents/<nome>.md` |
+| **MCP** | Um servidor que dá ferramentas extras ao agente — por exemplo, controlar o navegador para conferir uma tela, ou consultar a documentação de uma biblioteca |
+| **Hook** | Um script que roda sozinho num momento definido. Há dois tipos: os do runtime, ligados a eventos da sessão (antes de um comando, ao fim da resposta, na abertura), e os do git, que rodam no commit e no push. O kit usa os dois (seção 10) |
+| **Fixture** | Um caso de teste de exemplo. Neste kit, um arquivo que **deve** ser reprovado (`reprova-*`) ou que **deve** passar (`passa-*`) por um verificador |
+
+Mais quatro termos que aparecem o tempo todo:
+
+- **`spec/`** — a pasta de contexto do projeto: o que o sistema é, o que não pode, como se coda.
+  É a "fonte de verdade".
+- **Degrau** — o nível de modelo que executa uma tarefa: leve, médio ou forte. Cada subagente tem
+  o seu, e a tarefa vai ao mais barato que a resolve (seção 9).
+- **Grafo e onda** — a quebra de uma tarefa grande em tarefas menores, dizendo quem depende de
+  quem. Uma onda é o grupo de tarefas que podem rodar juntas (seção 8).
+- **Spec-driven development** — desenvolvimento guiado por especificação: primeiro se escreve o
+  que vai mudar e como se prova que funcionou; só depois se escreve o código. O kit segue o
+  pipeline que o GitHub Spec Kit, o OpenSpec e o Kiro consolidaram (`specify → plan → tasks →
+  implement`, mais `analyze`), com três desvios de propósito, registrados na tabela Rosetta que a
+  instalação gera no `README.md` da `spec/`.
+
+---
+
+## 4. Como o kit funciona por cima
+
+A ideia central é curta: **o kit mora fora do seu projeto e nunca é copiado para dentro dele.**
+
+```
+~/projetos/prumo/         <- o kit. Não faz parte de nenhum projeto
+~/projetos/meu-projeto/      <- seu projeto. Recebe só o RESULTADO da instalação
+```
+
+O agente lê o roteiro que está no kit, faz perguntas sobre o seu projeto, e escreve no projeto
+arquivos preenchidos com as respostas. O kit em si não vira arquivo do projeto. Isso evita dois
+problemas: material do kit entrando no commit de quem o usa, e dez projetos com dez cópias
+divergentes do mesmo texto.
+
+O gatilho é a própria frase. Com o kit clonado na raiz da pasta dos projetos, você abre o agente em
+qualquer projeto e pede *"Instale o ambiente de IA a partir do projeto prumo"*. O agente acha a
+pasta, e o README dela o manda para [`skills/ambiente-ia/SKILL.md`](../skills/ambiente-ia/SKILL.md), o
+roteador, que confere se o projeto já tem o ambiente e escolhe o roteiro. Nada se instala na
+máquina: o kit se acha subindo a partir do projeto, ou pelo `PRUMO` de quem o clonou em outro
+lugar.
+
+### Como o kit chega ao projeto
+
+Por uma de duas portas, e o que decide qual é o projeto ter ou não o `spec/produto.md` (seção 5.2):
+
+| Porta | Quando | O que é do agente | O que é de script |
+|---|---|---|---|
+| Instalação ([`COMO-REPLICAR.md`](../COMO-REPLICAR.md)) | O projeto nunca teve o ambiente | Detectar o stack, entrevistar você e escrever a `spec/` e as instâncias a partir dos templates | O `instalar --etapa maquina`, no passo 6, chama o `atualizar.py --aplicar` para as cópias diretas |
+| Atualização ([`ATUALIZAR.md`](../ATUALIZAR.md)) | O projeto já tem | Reconhecer o projeto de novo e portar à mão o que é instância | O `atualizar.py` diagnostica cada cópia direta e traz as que ficaram para trás |
+
+A divisão segue uma fronteira só. **Cópia direta** é a peça que vale igual em todo projeto e chega
+como está; **instância** é a peça preenchida com a realidade de um projeto, e nunca se sobrescreve
+(seção 15). A lista das cópias diretas é o `maquina.json`, e o mecanismo está na seção 16. As duas
+portas de comando (clone e npm) e o motor comum estão na [seção 16B](#16b-o-instalador-por-linha-de-comando).
+
+### As peças, em camadas
+
+Depois de instalado, o ambiente age em camadas. O que as separa é quando cada uma entra em jogo e
+quanto contexto ela custa:
+
+| Camada | Peças | Quando age | Custo de contexto |
+|---|---|---|---|
+| Instrução permanente | O `CLAUDE.md`, e o `AGENTS.md` que aponta para ele | Em toda chamada, de todo agente | Pago em toda chamada; por isso curto |
+| Conhecimento sob demanda | A `spec/` e as skills (`spec`, `spec-analyze`, `consumo`, inventário, QA) | Quando a tarefa pede | Só o que se lê, e a classificação da tarefa decide quanto |
+| Execução delegada | Os subagentes `levantamento`, `mecanico`, `pleno`, `navegador` e `review` | Quando a sessão principal delega | Contexto próprio, que começa vazio; a sessão recebe só o resultado |
+| Hooks do runtime | `safety-net`, `trava-pleno` e oito avisos | Em eventos da sessão: antes e depois de uma ferramenta, ao receber o pedido, ao fim da resposta, na abertura | Nenhum enquanto calados; o aviso é uma linha |
+| Hooks do git | `pre-commit`, `commit-msg` e `pre-push` | No commit e no push, seja do agente, seja seu | Nenhum: rodam fora da sessão |
+| Verificadores | Os `verificar-*.sh` e o portão de entrega | Por comando, na gravação do grafo e no push | Só a saída do que falhou |
+| Medidores | O rodapé, o `medir-consumo.py` e o `medir-mcp.py` | A cada turno, ou por comando | O rodapé fica fora do contexto do modelo |
+
+No OpenCode, um plugin faz o papel das duas travas, e o medidor por comando lê as sessões dele
+também; os avisos, o rodapé e a medição diária são só do Claude Code (a tabela da seção 17.1).
+
+### O caminho de uma tarefa
+
+```
+pedido
+  ├─ classificação, pela tabela de spec/roteamento.md: quantas fases, quanto da
+  │  spec ler, qual degrau executa                                          (seção 8)
+  ├─ SPECIFY → PLAN → TASKS: o que muda, o que reusar, o grafo em ondas      (seção 8)
+  │     └─ a cada gravação do grafo, o verificar-plano.sh confere ciclo, donos e provas
+  ├─ IMPLEMENT: cada tarefa no degrau mais barato que a resolve              (seção 9)
+  │     └─ o safety-net barra comando destrutivo; a trava-pleno segura a escada
+  ├─ verificar: o portão de entrega, num comando só                          (seção 11)
+  ├─ revisar, quando a tarefa pagar: o subagente review lê o diff            (seção 9)
+  ├─ spec/ atualizada, com a sua aprovação                                   (seção 14)
+  └─ commit: o pre-commit e o commit-msg barram material de IA e spec esquecida (seção 10)
+```
+
+Tarefa pequena pula as fases do meio: a profundidade é escolhida, não fixa (seção 8).
+
+---
+
+## 5. Instalando em um projeto
+
+### 5.1. Requisitos
+
+| Requisito | Como conferir | Se faltar |
+|---|---|---|
+| Linux ou WSL2 | — | É onde o kit é provado. O macOS não foi testado, e o Windows fora do WSL não é suportado: os hooks e os scripts são de shell |
+| O kit na raiz da pasta dos projetos, ou o `npx` | `ls ../prumo/COMO-REPLICAR.md`, da raiz do projeto | `git clone https://github.com/bsdesenv/prumo.git` na pasta dos projetos. Clonado em outro lugar, `export PRUMO=<caminho>` no perfil do shell, ou o caminho dito no pedido. O `npx prumo@1.0.0 instalar` dispensa o clone (seção 16B.1) |
+| git e bash | `git --version`, `bash --version` | O roteiro para: os hooks de commit e os verificadores rodam neles |
+| `python3` 3.8 ou mais novo | `python3 -V` | O roteiro para. Num projeto já instalado, as travas barram, com o motivo, toda chamada que conferem (o Bash, as ferramentas de arquivo do OpenCode e o `Agent`) até ele ser instalado; o rodapé de custo e os medidores somem calados |
+| Claude Code 2.1.295 ou mais novo | `claude --version` | Trava que falha sem decidir (script que não roda, tempo estourado) deixa a chamada passar, em vez de barrar |
+| OpenCode na linha 1.x | `opencode --version` | Na 2.x, o plugin da trava de comando destrutivo não carrega, e não há erro que mostre isso |
+| node | `node --version` | Só o OpenCode, o versionamento pelo commit e o `npx` precisam dele; o `npx` pede a 22 ou mais novo (seção 16B.1) |
+| `effortLevel` em `high` no `~/.claude/settings.json` | `grep effortLevel ~/.claude/settings.json` | O roteiro não escreve nas configurações do usuário: ele diz o que pôr. Sem isso a sessão roda no esforço padrão do modelo, e não no que o `roteamento.md` descreve. Nada quebra e ninguém vê |
+| Um repositório git no projeto | `git status` | O hook de commit precisa de git |
+
+O agente roda o `conferir-maquina.sh` do kit antes de tudo: sem git, bash ou `python3` 3.8 o roteiro
+para, com a mensagem do que instalar, e o resto só avisa. Ele não escreve nada. Quem instala pelo
+`npx` dispensa o kit clonado: o pacote leva o motor e o manifesto, e o shim confere Node e `python3`
+antes de repassar (seção 16B.1).
+
+O que **envelhece** em vez de faltar: a tabela de preços por milhão de tokens, que mora só no
+`.claude/precos.json` (campo `conferido_em`). Preço errado não quebra nada — só faz o valor em dólar
+sair torto; as contagens de token continuam certas.
+
+### 5.2. Escolher o roteiro certo — este passo não se pula
+
+Existem **dois** roteiros, e escolher o errado destrói trabalho. O teste que decide:
+
+```bash
+[ -f spec/produto.md ] && echo "JA TEM -> ATUALIZAR.md" || echo "NAO TEM -> COMO-REPLICAR.md"
+```
+
+| Resultado | Roteiro | O que ele faz |
+|---|---|---|
+| Não tem | [`COMO-REPLICAR.md`](../COMO-REPLICAR.md) | Escreve a `spec/` do zero, entrevistando você |
+| Já tem | [`ATUALIZAR.md`](../ATUALIZAR.md) | Traz só as peças novas do kit, sem tocar no conteúdo daquele projeto |
+
+**Nunca rode o `COMO-REPLICAR` num projeto que já tem o ambiente.** Ele sobrescreve o que foi
+calibrado para aquele projeto — a auditoria com os comandos reais, as fixtures com os nomes reais,
+a `spec/` que descreve aquele produto. Nada disso é versionado no git, então não há como
+recuperar. E o sintoma não aparece na hora: aparece semanas depois, quando a auditoria começa a
+responder "não se aplica" para tudo.
+
+As palavras que você usa no pedido — "instalar", "refazer", "padronizar" — **não** decidem nada.
+Quem decide é o teste acima. Os dois roteiros o rodam no topo e param quando o projeto não é o caso
+deles.
+
+### 5.3. O comando
+
+Abra o agente na raiz do projeto e diga, em português:
+
+> Instale o ambiente de IA a partir do projeto prumo.
+
+A mesma frase serve para atualizar: o agente roda o teste da seção 5.2 e segue o roteiro que ele
+indica, seja qual for a palavra do pedido. Com o kit fora da convenção, diga no pedido onde ele está.
+
+Além da frase, o `instalar` roda por linha de comando: pelo clone,
+`python3 "$K/instalar.py" --projeto .`, ou pelo `npx prumo@1.0.0 instalar`. O contrato,
+as perguntas e as etapas estão na [seção 16B](#16b-o-instalador-por-linha-de-comando).
+
+### 5.4. O que vai acontecer (instalação nova)
+
+O roteiro tem nove passos. Você participa dos passos 1 a 5, principalmente:
+
+| Passo | O que acontece | O que você faz |
+|---|---|---|
+| **1** | O agente investiga o projeto: framework, banco, rotas, comandos de teste e lint, convenção de pastas | Confere a tabela que ele apresenta e corrige o que estiver errado |
+| **1B** | Se já existe um `CLAUDE.md` grande, ele é tratado como **a melhor fonte que existe**, não como obstáculo | Confirma o que vira regra, o que vira convenção e o que é resíduo |
+| **2** | Resolve o `.gitignore`: por padrão, a `spec/`, o `.claude/` e a `docs/` não entram no repositório (para versionar a spec, seção 17.2) | Escolhe entre o ignore desta máquina e o do time, e aprova o comando |
+| **3** | Rascunha o `produto.md` lendo o código: módulos, entidades, perfis | Lê o rascunho e aponta o que ficou errado |
+| **4** | Entrevista as lacunas que o código não responde (10 perguntas) | **Responde.** É o passo que decide a qualidade de tudo |
+| **5** | Escreve os arquivos da `spec/` | Aprova |
+| **6** | Instala a "máquina": skills, subagentes, hooks, verificadores, portão de entrega, MCPs, medidores | Nada, além de conferir |
+| **7** | Ativa as travas de commit | Aprova o `git config core.hooksPath spec/_fontes/hooks`, que o agente roda depois de conferir os hooks em uso — e o `npm install` e o `push.followTags`, se o projeto versiona pelo commit |
+| **8** | Escreve ou reorganiza o `CLAUDE.md`, enxuto (ele entra em toda chamada de todo agente: a tabela de travas e a medição vão para o `AMBIENTE-IA.md`), e cria o `AGENTS.md` como link para ele | Aprova item a item |
+| **9** | Gera `spec/_IAdoc/AMBIENTE-IA.md`, a documentação de boas-vindas daquele projeto | Lê e confere |
+
+O trabalho mecânico dos passos 2, 6 e 7 é do `instalar`, que o agente chama por etapa (`--etapa
+ignorar`, `--etapa maquina` e `--etapa trava`); as perguntas, a precedência e o que cada etapa
+escreve estão na [seção 16B](#16b-o-instalador-por-linha-de-comando). O julgamento e a prosa
+continuam com o agente.
+
+Duas coisas que o agente **não** faz sem você: escrever dentro de `.git/`, que ele roda só com a sua
+aprovação, depois de conferir os hooks em uso; e apagar material antigo, que espera a verificação
+final passar.
+
+### 5.5. Como saber se deu certo
+
+O roteiro traz quinze conferências. As seis que mais pegam problema:
+
+```bash
+# 1. Nenhuma lacuna esquecida (não pode achar nada)
+grep -rn "<[A-Z_]\{4,\}>\|__FRONT_BUILD_DIRS__" .claude/ .opencode/ spec/ .mcp.json opencode.json
+
+# 2. As travas funcionam (o harness de shell do safety-net pode passar de um minuto)
+sh .claude/hooks/safety-net.test.sh
+node .opencode/plugins/safety-net.test.mjs
+python3 .claude/hooks/aviso-lote.test.py
+python3 .claude/hooks/aviso-delegacao.test.py
+python3 .claude/hooks/aviso-contexto.test.py
+python3 .claude/statusline.test.py
+python3 .claude/hooks/aviso-leitura.test.py
+python3 .claude/hooks/aviso-plano.test.py
+python3 .claude/hooks/aviso-consumo.test.py
+python3 .claude/hooks/aviso-kit.test.py
+python3 .claude/hooks/aviso-travas.test.py
+python3 .claude/hooks/trava-pleno.test.py
+
+# 3. Os executores existem de verdade (a tabela de roteamento promete estes nomes;
+#    o explore do OpenCode não tem arquivo, é declarado no OpenCode.json),
+#    e o embutido que herdaria o modelo caro está negado
+ls .claude/agents/ .opencode/agents/
+grep -c 'Agent(claude)' .claude/settings.json   # tem que devolver 1
+
+# 4. Nada de IA entrando no git
+git status --porcelain
+
+# 5. O inventário não mente
+sh spec/_fontes/verificar-inventario.sh
+
+# 6. O portão de entrega fecha verde, e o mecanismo dele passa no próprio teste
+sh spec/_fontes/verificar-entrega.test.sh
+sh spec/_fontes/verificar-entrega.sh
+```
+
+---
+
+## 6. O que aparece no projeto depois da instalação
+
+```
+meu-projeto/
+├── CLAUDE.md                  # instruções que o agente carrega SEMPRE. ~150 linhas
+├── AGENTS.md                  # link simbólico para o CLAUDE.md (o OpenCode procura este nome)
+├── .mcp.json                  # servidores MCP do Claude Code
+├── opencode.json              # o equivalente do OpenCode, com o modelo médio da sessão, o leve do small_model e a compactação
+├── spec/                      # a fonte de verdade. NÃO vai para o git
+│   ├── produto.md regras.md convencoes.md convencoes-processo.md
+│   ├── roteamento.md glossario.md estado.md README.md
+│   ├── features/              # uma ficha por feature grande
+│   ├── _fontes/               # scripts e modelos: hooks, verificadores, portão de entrega, backup, review
+│   └── _IAdoc/AMBIENTE-IA.md  # a documentação de boas-vindas do projeto
+├── .claude/                   # tudo do runtime Claude Code. NÃO vai para o git
+│   ├── settings.json          # permissões (com os embutidos caros negados), rodapé de custo, hook de segurança
+│   ├── skills/                # spec, spec-analyze, consumo, inventário, QA
+│   ├── agents/                # mecanico, pleno, navegador, levantamento, review
+│   ├── hooks/safety-net.sh    # trava de comando perigoso e de arquivo intocável
+│   ├── hooks/aviso-lote.py    # aviso de respostas seguidas com uma ferramenta só
+│   ├── hooks/aviso-delegacao.py  # aviso de sessão principal dirigindo Chrome
+│   ├── hooks/aviso-contexto.py   # aviso de contexto acima de 120k, no fim da resposta
+│   ├── hooks/aviso-leitura.py    # aviso de resultado de leitura acima de 8 KB
+│   ├── hooks/aviso-plano.py      # aviso do grafo da feature a cada gravação
+│   ├── hooks/aviso-consumo.py    # mede o consumo uma vez por dia e lança o parecer
+│   ├── hooks/aviso-kit.py        # aviso de kit com versão nova, na abertura
+│   ├── hooks/aviso-travas.py     # aviso de trava desligada, na abertura e no fim da resposta
+│   ├── hooks/trava-pleno.py      # trava do pleno sem decisão e do subagente que sobe
+│   ├── statusline.py          # rodapé com contexto, custo e esforço da sessão
+│   ├── statusline.test.py     # confere as faixas do rodapé
+│   └── medir-consumo.py       # medidor de gasto por sessão: composição do custo, saída, preâmbulo e contexto por agente
+├── .opencode/                 # o mesmo, do outro runtime
+└── docs/plans/                # planos datados. NÃO vai para o git
+```
+
+**Por que nada disso vai para o git?** Porque é material de trabalho, não de produto, e porque em
+muitos times a política não permite versionar instrução de IA. A consequência é séria: **não há
+histórico e não há como recuperar**. Por isso o kit instala o `backup.sh`, e por isso a auditoria
+cobra que ele tenha rodado.
+
+A exceção é a `docs/`, que vai no `.gitignore` do time (e não no ignore local): ela é a pasta que
+mais recebe arquivo no dia a dia e a que um `git add .` distraído commita inteira. A escolha
+`--versionar docs` ou `--versionar ambos` a leva ao repositório, e aí o instalar também tira a
+linha do ignore.
+
+---
+
+## 7. A pasta `spec/`, arquivo por arquivo
+
+Cada arquivo responde **uma** pergunta. Se você não sabe onde escrever algo, procure a pergunta.
+
+| Arquivo | Responde | Exemplo do que entra |
+|---|---|---|
+| `produto.md` | O que este sistema **é** | Para quem serve, quais módulos existem, quais entidades e perfis |
+| `regras.md` | O que **não** pode ser feito, nunca | "Não alterar a estrutura de tabela por migration: as tabelas existem em produção" — sempre com o porquê |
+| `convencoes.md` | **Como** se escreve código aqui | Onde mora cada camada, o que reusar antes de criar, quais comandos de verificação rodar |
+| `convencoes-processo.md` | Como se escreve o que **não** é código | Estilo de plano e parecer, onde arquivo novo mora. Lido só na fase de planejamento |
+| `roteamento.md` | Quanto processo e qual modelo cada tarefa merece | A tabela de decisão, os nomes dos subagentes, o registro de calibração |
+| `glossario.md` | O que cada termo do domínio significa | Principalmente **os pares que se parecem e não são a mesma coisa** |
+| `estado.md` | Onde o projeto está agora | Direção atual, decisões tomadas, perguntas em aberto (`Q-001`, `Q-002`…) |
+| `features/<nome>.md` | O que esta entrega específica faz | Histórias, critérios de aceite, suposições e o grafo de execução |
+| `README.md` | Índice da pasta | Mais a tabela Rosetta, que traduz os nomes do mercado para os nomes daqui |
+
+Duas regras que valem para a pasta inteira:
+
+1. **Ela só vale enquanto for verdade.** Uma `spec/` desatualizada é pior que nenhuma: a IA
+   acredita nela.
+2. **Regra sem o porquê é contornada.** Toda regra em `regras.md` traz a consequência concreta de
+   violá-la. Sem isso vira burocracia, e a primeira pessoa com pressa passa por cima.
+
+---
+
+## 8. O fluxo de trabalho: SPECIFY, PLAN, TASKS, IMPLEMENT
+
+Este é o coração do kit, e mora na skill `spec` ([`pecas/spec/SKILL.md`](../pecas/spec/SKILL.md)).
+
+### As quatro fases
+
+| Fase | Obrigatória? | O que entrega |
+|---|---|---|
+| **SPECIFY** | Sempre | O que muda (em comportamento, não em arquivo), o que fica **fora** de escopo, e como se prova que funcionou |
+| **PLAN** | Só em tarefa grande | Arquitetura, análise de reuso, o que já existe que resolve parte disso |
+| **TASKS** | Só em tarefa grande | O grafo em ondas: 1 tarefa = 1 entregável = 1 commit, de 2 a 5 minutos, com dono de arquivo e de contrato |
+| **IMPLEMENT** | Sempre | Implementar, testar, verificar, revisar quando pagar, e commitar |
+
+### O grafo de execução
+
+Em tarefa grande, a quebra em tarefas vira um grafo no bloco ` ```plano ` da própria feature. Cada
+tarefa declara os arquivos que **só ela escreve**, o contrato que possui ou apenas lê, de que tarefa
+depende, o contexto mínimo, a prova observável e o comando de verificação. As ondas saem do grafo:
+a onda 1 começa inteira no mesmo turno, até o `limite` de revisão declarado; a onda seguinte só
+começa depois de a anterior integrar e verificar.
+
+O `verificar-plano.sh` prova o grafo antes de gastar token: ciclo, dependência inexistente, dois
+donos no mesmo arquivo ou contrato, consumidor antes do dono, tarefa sem prova ou AC sem cobertura
+saem em vermelho. A validação é determinística e barata; o julgamento de se o `limite` é ambicioso
+continua com o usuário.
+
+Uma tarefa do bloco, tirada das fixtures do validador:
+
+```
+### T-004 — Criar pedido [pendente]
+- refs: AC-001, AC-004
+- depende: T-001
+- escreve: src/pedidos/criar.ts, src/pedidos/criar.test.ts
+- possui: -
+- le: ContratoPedido
+- contexto: src/types/pedido.ts, src/pedidos/criar.ts
+- prova: o pedido criado aparece no relatório
+- verifica: npm test -- criar
+- executor: pleno
+- decidir: a validação do pedido contra o contrato novo
+```
+
+| Campo | O que declara | O que o validador reprova |
+|---|---|---|
+| `refs` | Os critérios de aceite (`AC-xxx`) que a tarefa cobre | AC que nenhuma tarefa cobre |
+| `depende` | As tarefas que precisam fechar antes. É daqui que saem as ondas | Ciclo, tarefa inexistente, e dependência sem arquivo nem contrato em comum que não diga o porquê em `motivo_depende` |
+| `escreve` | Os arquivos que só ela escreve | Dois donos no mesmo arquivo |
+| `possui` e `le` | O contrato que ela define, ou que só lê | Dois donos no mesmo contrato, e quem lê antes de quem define |
+| `contexto` | O mínimo que o executor precisa abrir | — |
+| `prova` e `verifica` | O que se observa quando fica pronta, e o comando que confere | Tarefa sem prova |
+| `frente` | Com `devs` 2 ou mais: `0` é a fundação, `1` a `N` é o dev de cada frente | Frente ausente ou fora do intervalo, dependência entre frentes, `possui` ou arquivo de `hubs` fora da frente 0, arquivo em duas frentes, frente sem tarefa |
+| `executor` e `decidir` | O degrau (seção 9) e, acima do `mecanico`, a decisão que fica com ele | `decidir` vazio em tarefa aberta acima do `mecanico` |
+
+No topo do bloco ficam o `limite` (quantas tarefas a onda abre de uma vez: a capacidade de
+revisão), a `justificativa` dele e a `parada` (quando a onda para). A cada gravação da feature, o
+hook `aviso-plano` roda o validador e põe no contexto as ondas, ou as falhas.
+
+### Frentes: uma feature, um ou mais devs
+
+No topo do bloco fica também o `devs`: quantos devs trabalham nesta frente de trabalho. A skill
+`spec` o pergunta no TASKS, quando a pessoa não disse no pedido, e o validador exige o campo
+enquanto a feature tem tarefa pendente. `devs: 1` quer dizer sem frentes: as tarefas não levam
+`frente`. Com 2 ou mais, cada tarefa leva `frente`:
+
+- **frente 0, a fundação:** contratos (`possui`), arquivos de `hubs` e dependências novas. Entra
+  antes das outras, e é o início do plano;
+- **frentes de 1 a N:** uma por dev, com arquivos que só ela escreve. Uma frente depende só da
+  fundação ou de si mesma.
+
+`hubs` é opcional: lista os arquivos centrais (rotas, menu, permissões) que só a fundação edita.
+O validador reprova frente ausente ou fora do intervalo, `possui` ou arquivo de `hubs` fora da
+fundação, dependência entre frentes, arquivo em duas frentes e frente sem tarefa. Avisa história
+dividida entre frentes e frentes desequilibradas, e imprime a divisão de cada dev. Feature com todas
+as tarefas concluídas não precisa de `devs`: é feature antiga, e não fica vermelha.
+
+O cabeçalho pode guardar o nome de quem pega cada frente: `dev_0: Sicrano`, `dev_1: Fulano`,
+`dev_2: Beltrano`. É opcional e se preenche quando cada dev diz a frente. O nome vem do
+`git config user.name` do dev, o mesmo dos commits, qualquer que seja o remoto (GitHub, GitLab ou
+outro); a pergunta da frente já traz o nome, para o dev corrigir ali se estiver errado. Quem planeja
+diz a sua logo depois da quebra, e os outros, quando abrem a sessão para executar. Com o `user.name`
+vazio ou genérico (`root`, `ubuntu`), a skill pergunta o nome também. Nas próximas sessões, ela lê o
+mapa em vez de perguntar. O validador confere o índice
+(0 a `devs`), nome vazio, lacuna, frente repetida e o mesmo nome em duas frentes (a fundação pode
+repetir), e não exige todos os nomes de uma vez. **Sem o nome no mapa, a skill não executa tarefa
+de frente:** pergunta a frente, grava e segue; nunca escolhe por eliminação, e não
+sobrescreve o nome de uma frente ocupada sem confirmar. Com a spec versionada, o mapa chega aos
+outros clones pelo `git pull`.
+
+Na execução, a onda inteira começa no mesmo turno, um subagente por tarefa, até o `limite`. Fora de
+`escreve` o subagente não edita, e fora do contrato ele para e reporta. Ele não commita: devolve o
+diff e a evidência (comando, saída e código de saída), e a sessão integra, verifica a onda uma vez e
+commita tarefa por tarefa, marcando `[concluida]` no bloco. É desse status que a retomada lê, depois
+de compactar ou noutra sessão: a linha `retomar` do validador diz de onde seguir. Na segunda falha
+de uma tarefa, a onda para, a tarefa sobe de degrau pela regra de 1 strike, e as outras não mexem
+no arquivo dela.
+
+### A profundidade é escolhida, não fixa
+
+Este é o primeiro desvio do padrão de mercado. Em vez de rodar as quatro fases sempre, a tarefa é
+classificada antes de começar, pela tabela de `spec/roteamento.md`:
+
+| Sinal | Fases |
+|---|---|
+| 1 arquivo, menos de 30 linhas, já existe algo parecido | SPECIFY + IMPLEMENT |
+| 1 a 3 arquivos, padrão conhecido, contrato inalterado | SPECIFY + TASKS + IMPLEMENT |
+| Mais de 3 arquivos, ou toca uma regra inviolável, ou muda contrato, ou é debug sem pista | As quatro |
+| Muda a direção do produto | As quatro, mais atualizar a `spec/` com sua aprovação |
+
+O critério não é o tamanho aparente, é **quanto ainda precisa ser decidido durante a execução**.
+
+E a mesma classificação decide **quanto da `spec/` vai ser lido**. Abrir a pasta inteira para mover
+um botão já gastou mais que a própria correção.
+
+### O que o SPECIFY sempre produz
+
+Mesmo numa tarefa trivial, são três linhas. E duas coisas são obrigatórias de declarar:
+
+- **Suposição (`ASM-xxx`)** — quando o agente preencheu uma lacuna com um palpite razoável. Ele
+  não pode fingir que era certeza.
+- **Pergunta em aberto (`Q-xxx`)** — quando falta informação que só você tem. Aí ele **pergunta**,
+  em vez de adivinhar.
+
+### Onde o trabalho é gravado
+
+São dois destinos, e eles têm papéis diferentes:
+
+| Arquivo | Quando | Natureza |
+|---|---|---|
+| `docs/plans/<DDMMAA>-<nome>.md` | **Sempre**, antes de perguntar se pode executar. Vale também para parecer, análise e diagnóstico | Histórico. Não se reescreve |
+| `spec/features/<nome>.md` | Só em tarefa de 3 ou 4 fases | Estado vivo. Se atualiza até virar `implementada` |
+
+Os dois se apontam: o plano cita a feature, a feature cita o plano.
+
+### Um exemplo pequeno
+
+> **Pedido:** "o botão Cancelar do diálogo de edição está com o texto errado, deveria ser Voltar"
+
+Classificação: 1 arquivo, menos de 30 linhas → SPECIFY + IMPLEMENT, executado pelo subagente
+barato. O SPECIFY são três linhas ("troca o rótulo do botão; não mexe no comportamento; prova:
+abrir a tela e ver Voltar"). Leitura: só a seção de frontend de `convencoes.md`. Um commit.
+
+### Um exemplo grande
+
+> **Pedido:** "preciso de um relatório novo, com filtro por período e exportação"
+
+Classificação: mais de 3 arquivos e contrato novo → as quatro fases. Nasce a ficha em
+`spec/features/`, com histórias e critérios de aceite; o PLAN diz o que reusar; o TASKS quebra em
+commits; o IMPLEMENT roda cada um, com revisão antes de fechar. E, ao terminar, a `spec/` precisa
+absorver o que passou a existir — o módulo novo entra no `produto.md`.
+
+---
+
+## 9. Quem executa cada tarefa (e por que isso é dinheiro)
+
+Modelos de IA têm tamanhos e preços diferentes. Um modelo leve resolve uma edição mecânica tão
+bem quanto o pleno; o pleno é para decisão de arquitetura. O kit declara três degraus — leve,
+médio e pleno — e cinco papéis de executor, mais a sessão:
+
+| Papel | Claude Code, degrau | OpenCode, degrau | Para quê |
+|---|---|---|---|
+| Executor de tela | `navegador`, leve | `navegador`, leve | Roteiro de tela fechado: navegar, preencher, conferir texto e estado, console e rede. Devolve PASS ou FAIL |
+| Levantamento | `levantamento`, leve | `explore`, médio | Só leitura: onde se usa X, listar, contar, extrair fatos, conferir o inventário. Devolve `arquivo:linha` |
+| Executor mecânico | `mecanico`, leve | `mecanico`, leve | Tarefa fechada: rename, correção de lint, CRUD a partir de template |
+| Executor pleno | `pleno`, médio | `pleno`, forte | 1 a 3 arquivos, padrão conhecido, pode exercer julgamento local |
+| Revisor | `review` | `review` | Confere o diff antes do commit, em tarefa grande |
+| Sessão | principal, forte | `opencode.json`, médio | Trabalho padrão, decisão e conversa com o usuário |
+
+Três deles pedem ressalva. O `explore` do OpenCode não tem arquivo em `.opencode/agents/`: é
+declarado no `opencode.json`. O `review` não vem da pasta `agents/` do kit: o `instalar-review.sh`
+o gera nos dois runtimes, a partir de um corpo só. E o `navegador` só entra onde há MCP de
+navegador, nos dois runtimes.
+
+Cada subagente tem **contexto próprio, que começa vazio**. É por isso que delegar economiza: não é
+só usar um modelo mais barato, é tirar as idas ao servidor de um contexto grande e pôr num contexto
+pequeno.
+
+Os subagentes **embutidos** do Claude Code (`Explore`, `Plan`, `general-purpose` e `claude`) herdam
+o modelo da sessão, que é o caro. O kit os nega no `settings.json`, para que a tarefa não caia
+neles sem erro nenhum, e o `levantamento` (leitura e contagem, em modelo leve) faz o papel deles.
+
+O **esforço de raciocínio** também é preço. A sessão principal roda em `high`, pelo `effortLevel`
+do `~/.claude/settings.json`, e sobe para `xhigh` só em plano, arquitetura e debug não óbvio. O
+esforço do executor é fixo no `effort:` do frontmatter, para o `xhigh` do plano não vazar para quem
+só executa: `mecanico` e `pleno` em `high`, `levantamento` e `navegador` em `medium`. No OpenCode a sessão roda no degrau médio, declarado no `model` do `opencode.json`; o `mecanico` e o
+`navegador` são o leve e o `pleno` é o topo, e o `small_model` fica no leve. O bloco `compaction` do
+mesmo arquivo (`auto`, `prune`, `reserved`) faz o contexto se compactar sozinho quando enche.
+
+**A armadilha mais cara que este kit já produziu:** a tabela de `roteamento.md` nomear um executor
+barato que **não existe como arquivo** em `.claude/agents/`. Nada dá erro. O que acontece é que
+toda tarefa trivial roda no modelo principal, com a leitura inteira carregada — por semanas, sem
+sintoma nenhum além da fatura. Isso passou despercebido em dois projetos.
+
+Por isso, na conferência final: `ls .claude/agents/ .opencode/agents/`. Todo nome prometido na
+tabela precisa estar lá, menos o `explore` do OpenCode, que não tem arquivo e se confere com
+`grep explore opencode.json`.
+
+### A escada: quem chama quem
+
+A sessão principal chama qualquer degrau. De dentro de um subagente só se desce: o `pleno` chama o
+`mecanico`, para a sobra repetitiva do que ele decidiu, com o arquivo que escreveu como modelo, e o
+`levantamento`, para a leitura grande; os outros não chamam ninguém. Subir é decisão da sessão,
+pela regra de 1 strike, e o bloqueio de um subagente volta para ela.
+
+A escada tem trava, e não aviso: `.claude/hooks/trava-pleno.py` dispara em `PreToolUse` do `Agent`
+e desvia para o `mecanico` o `pleno` cujo prompt não traz a linha `Decidir:`, porque o degrau sai
+do que resta decidir, não do tamanho, e tarefa já desenhada é do `mecanico` em qualquer número de
+arquivos; o pedido que pedia mesmo decisão volta dele como BLOQUEIO barato. Dentro de subagente,
+barra a chamada que não desce. Avisar não serviria, porque o aviso chega depois de a execução no
+modelo maior estar paga, e barrar o `pleno` custaria um turno da sessão principal. No OpenCode, o
+plugin leva o `task` ao mesmo script e aplica o desvio nos argumentos, e a descida fica com o
+`permission.task` de cada agente. No grafo, o mesmo critério é o campo `decidir:`, que o
+`verificar-plano.sh` cobra de toda tarefa aberta acima do `mecanico`.
+
+### Subir de degrau: a regra de 1 strike
+
+Em tarefa sem plano, a sessão abre a execução com uma linha `Executor: <degrau>, motivo: <o que
+decide o degrau>`, para a escolha aparecer antes do gasto. Se o degrau escolhido precisar de mais de
+uma correção ou de mais de um re-prompt, a tarefa sai dele e sobe: no Claude Code, o leve sobe para
+o `pleno`, e o `pleno` volta para a sessão; no OpenCode, o leve sobe para a sessão, a sessão para o
+`pleno`, e o `pleno` decide com o usuário. Fora de um laço de erro óbvio, nunca se troca de modelo
+no meio de uma execução.
+
+O freio do laço é o teto de turnos de cada executor, no frontmatter (`maxTurns` no Claude Code,
+`steps` no OpenCode): quem bate no teto devolve o trabalho parcial, e isso conta como a falha da
+regra.
+
+---
+
+## 10. As travas: o que o kit bloqueia sozinho
+
+Documento não impede nada. Por isso o kit instala dez hooks no Claude Code (`safety-net`, `aviso-lote`, `aviso-delegacao`, `aviso-contexto`, `aviso-leitura`, `aviso-plano`, `aviso-consumo`, `aviso-kit`, `aviso-travas`, `trava-pleno`) — scripts que rodam automaticamente.
+
+Trava que falha barra: o `safety-net` e a `trava-pleno` sem `python3`, com script que não roda, código de saída inesperado ou tempo estourado barram a chamada com o motivo, no Claude Code pelo `"onFailure": "block"` do hook (Claude Code 2.1.295 ou mais novo) e no OpenCode pelo plugin. Aviso é o contrário: em falha, cala, porque não é trava. E trava desligada, que não roda e por isso não barra, vira aviso ao usuário: o `aviso-travas` confere, na abertura da sessão e no fim de cada resposta, se a trava de commit está ligada (`core.hooksPath` e o bit de execução dos hooks) e, na abertura, se o OpenCode do projeto segue na linha 1.x.
+
+### O que roda em cada momento
+
+| Momento | Peça | Tipo | O que faz |
+|---|---|---|---|
+| Abertura da sessão, e depois de `/clear` | `aviso-consumo` | medição | Mede o consumo uma vez por dia e, quando piora, lança o parecer em segundo plano (seção 13) |
+| | `aviso-kit` | aviso ao usuário | Versão nova do kit (seção 16) |
+| | `aviso-travas` | aviso ao usuário | Trava de commit desligada, ou OpenCode fora da linha 1.x |
+| Ao receber o pedido | `aviso-contexto` | aviso ao modelo | Contexto acima de 120k: delegar a leitura (seção 13) |
+| Antes de um comando de terminal | `safety-net` | **trava** | Barra comando destrutivo e leitura de arquivo intocável (10.1) |
+| Antes de chamar um subagente | `trava-pleno` | **trava** | Desvia o `pleno` sem decisão e barra a chamada que sobe (seção 9) |
+| Antes de usar o Chrome | `aviso-delegacao` | aviso ao modelo | Tela é do `navegador` (seção 13) |
+| Depois de `Bash` ou `Read` | `aviso-leitura` | aviso ao modelo | Resultado acima de 8 KB na sessão principal: delegar ao `levantamento` (seção 13) |
+| Depois de gravar um arquivo | `aviso-plano` | aviso ao modelo | Feature com grafo: roda o `verificar-plano.sh` e põe as ondas ou as falhas no contexto (seção 8) |
+| Depois de cada lote de ferramentas | `aviso-lote` | aviso ao modelo | A cada três respostas seguidas com uma ferramenta só, lembra do lote (seção 13) |
+| Ao fim de cada resposta | `aviso-contexto` | aviso ao usuário | Contexto acima de 120k ou de 160k: `/clear` antes da tarefa nova (seção 13) |
+| | `aviso-travas` | aviso ao usuário | Trava de commit desligada |
+| A cada turno | `statusline.py` | rodapé | Contexto, custo e esforço da sessão, fora do contexto do modelo |
+| `git commit` | `pre-commit` e `commit-msg` | **trava** | Material de IA fora do commit, a spec junto e, se o projeto versiona pelo commit, Conventional Commits (10.2 e 10.2B) |
+| `git push` | `pre-push` | **trava** | Se o projeto versiona pelo commit: push sem tag na branch de deploy (10.2B) |
+
+O aviso ao modelo entra no contexto e orienta a próxima chamada. O aviso ao usuário aparece só na
+tela, e chega quando ele pode agir: na abertura e no fim da resposta, nunca com a tarefa rodando.
+
+No OpenCode, só as travas existem. O plugin faz o papel do `safety-net`, e também nas ferramentas
+de arquivo (`read`, `edit`, `write` e `apply_patch`), e chama a mesma `trava-pleno` na chamada de
+subagente; o `permission.task` de cada agente barra, além disso, subir de degrau. Os avisos, o
+rodapé e a medição diária são só do Claude Code (o medidor por comando lê os dois runtimes); o
+`aviso-lote`, por exemplo, não tem como existir lá, porque o plugin não recebe o id da resposta para
+agrupar as chamadas.
+
+### 10.1. `safety-net`: comando perigoso
+
+| Onde | `.claude/hooks/safety-net.sh` e `.opencode/plugins/safety-net.js` |
+|---|---|
+| Quando roda | Antes de **todo** comando de terminal que o agente tenta executar, e de toda leitura pelas ferramentas nativas do OpenCode |
+| O que faz | Lê o comando e bloqueia o que for destrutivo antes de ele chegar ao shell. E bloqueia leitura de arquivo intocável: confere o caminho contra os `Read(...)` do `permissions.deny` |
+| Como se testa | `sh .claude/hooks/safety-net.test.sh` e `node .opencode/plugins/safety-net.test.mjs`. Pedem `git` instalado e a raiz gravável: as fixtures do `git grep` rodam num repositório descartável que o harness cria dentro da raiz e apaga ao sair. O de shell pode passar de um minuto |
+
+Ele existe em dois runtimes porque a mesma proteção precisa valer nos dois. As regras são as
+mesmas; o que muda é a ponte com cada programa.
+
+A lista de arquivo intocável (`.env`, `vendor/`, lock file) mora no `permissions.deny` do
+`.claude/settings.json`, e a ferramenta nativa do Claude Code obedece a ela sozinha. O Bash não:
+`cat .env` passava, muitas vezes sem nem pedir permissão. O `safety-net` lê a mesma lista a cada
+chamada e barra quatro coisas, no Bash e no OpenCode:
+
+- o arquivo que um comando abre (`cat .env`);
+- a busca recursiva que passa por um (`grep -rn x backend/` lê o `.env` sem citá-lo). A
+  mensagem traz o `--exclude` que resolve;
+- a listagem recursiva de uma pasta da lista (`ls -R node_modules`);
+- o `git grep` cujo pathspec alcança arquivo rastreado da lista (`git grep x` na raiz lê o lock
+  file versionado). Ele não tem operando de caminho, só pathspec, e por isso precisa de regra
+  própria: a trava confere os arquivos que ele varreria, a partir do diretório em que roda
+  (`cd x &&` e `git -C x`). A mensagem nomeia até cinco deles e traz a exclusão pronta,
+  `-- ':!caminho'`, ou somada ao pathspec que já existe. Cuidado com lock file em subpasta:
+  `':!package-lock.json'` sozinho não fecha o subdiretório, e o que fecha é
+  `':!*package-lock.json'`. `git log -S`, `git show` e `git diff` ficam fora dessa conferência.
+
+Ele barra acidente, não intenção: `php -r` e `python3 -c` que leiam o arquivo passam.
+
+### 10.2. `pre-commit` e `commit-msg`: a spec honesta
+
+| Onde | `spec/_fontes/hooks/pre-commit`, `spec/_fontes/hooks/commit-msg` e `spec/_fontes/hooks/spec-acompanha` |
+|---|---|
+| Quando roda | A cada `git commit`, em qualquer runtime — e também quando **você** commita na mão |
+| O que faz | (1) o `pre-commit` barra material de IA entrando no repositório; (2) o `commit-msg`, pelo `spec-acompanha`, barra commit que toca código descrito pela spec sem o doc certo da `spec/` junto |
+| Como se ativa | `git config core.hooksPath spec/_fontes/hooks` |
+| Como se desativa | `git config --unset core.hooksPath` |
+| Escape | Só da regra 2: a linha `Spec-OK: <motivo>` na mensagem, com 10 caracteres ou mais |
+
+Cada gatilho do bloco `GATILHOS` do `spec-acompanha` diz o prefixo de código, os docs da `spec/`
+que o satisfazem e o modo: `A` dispara só com arquivo novo (model, controller, tela), `*` com
+qualquer mudança (rotas, policy, dependência). Cada gatilho é conferido contra o doc dele: migration
+nova com só o `estado.md` mexido reprova.
+
+"O doc acompanhou" depende de a `spec/` estar no git, e o hook decide sozinho pelo `git ls-files`.
+Versionada, o doc tem de estar no stage do mesmo commit. Fora do git, que é o padrão do kit, o doc
+tem de ter mudado (mtime) depois do último commit — ainda heurística, mas conferida doc a doc, e
+não por qualquer `.md` da pasta.
+
+O escape mora na mensagem, e por isso a regra roda no `commit-msg` e não no `pre-commit`, que roda
+antes de a mensagem existir. O motivo fica no `git log`, e `git log --grep '^Spec-OK:'` mostra
+cada dispensa: escape que não deixa rastro vira o caminho de sempre. A regra 1 é política e
+**não** tem escape.
+
+Depois das regras dele, o pre-commit roda cada arquivo de `spec/_fontes/hooks/pre-commit.d/`, em ordem alfabética: é onde o projeto, ou um módulo dele, põe a trava própria, sem editar o hook do kit. Código diferente de 0 barra o commit; arquivo sem permissão de execução também barra, com a mensagem, porque trava que não roda não é trava. Sem a pasta, nada muda.
+
+As travas de commit são as mais importantes do kit porque o commit é o único ponto por onde todo
+mundo passa: os dois runtimes, e a pessoa também. Por isso o `commit-msg` entra em todo projeto,
+versione ele pelo commit ou não: sem config do commitlint, só a parte do versionamento sai da
+frente.
+
+Antes de ativar, confira se já existe hook em uso (`ls .git/hooks/`), porque `core.hooksPath`
+substitui a pasta inteira.
+
+### 10.2B. `commit-msg` e `pre-push`: o versionamento, se o projeto adotar
+
+| Onde | `spec/_fontes/hooks/commit-msg`, `spec/_fontes/hooks/pre-push` |
+|---|---|
+| Quando entra | O projeto versiona pelo commit: config do commitlint ou tag `v*`. Sem isso o `pre-push` não se instala, a parte do commitlint no `commit-msg` sai da frente, e a checagem 7D fica `PENDENTE` |
+| O que faz | O `commit-msg` recusa cabeçalho fora de Conventional Commits, que é o que a ferramenta de release lê para decidir patch, minor ou major. O `pre-push` recusa push direto para a branch de deploy de commit sem tag `v*`. No push da branch de trabalho (`BRANCH_RELEASE`) ele não recusa: se o topo sobe sem release, calcula a versão pelo `--dry-run` e para o push **uma vez por commit**, dizendo qual sairia; no terminal, pergunta se faz a release agora. No mesmo push roda `verificar-inventario.sh` e `verificar-documentacao.sh`, os que existirem, e avisa se divergem. Sincronizar de novo sobe assim mesmo |
+| Como se ativa | O mesmo `core.hooksPath` do `pre-commit`, mais `npm install` e `git config push.followTags true` em todo clone novo. O segundo faz todo `git push` levar a tag anotada — inclusive o do botão de sincronizar do VS Code, que sem ele não leva |
+| Escape | `--no-verify`, o do próprio git |
+| Harness | `sh spec/_fontes/hooks/versionamento.test.sh` |
+
+Quando o deploy entra por PR ou MR, o `pre-push` só pega o atalho; o caminho real é cobrado no CI,
+por um check que o kit traz para as duas plataformas com a mesma lógica: `pecas/ci/release-github.yml`
+(GitHub Actions, em `.github/workflows/`) e `pecas/ci/release-gitlab.yml` (job do `.gitlab-ci.yml`). A
+lógica mora no arquivo do CI, e não num script da `spec/`, porque a `spec/` não é versionada e o CI
+só enxerga o que é. Os dois sinalizam; bloquear o merge pede regra de branch com o check
+obrigatório, que é configuração da plataforma.
+
+---
+
+## 11. Os verificadores estáticos
+
+Sete scripts que não bloqueiam nada. Rodam por comando, seu ou do agente, na checklist e na
+auditoria, e três deles também sozinhos: o `aviso-plano` roda o do grafo a cada gravação da
+feature, e o `pre-push`, nos projetos que versionam pelo commit, roda o de inventário e o de
+documentação. Quatro confrontam um tipo de texto com o disco, o quinto confere o grafo da feature
+por dentro, o sexto mede o preâmbulo contra um orçamento de bytes, e o sétimo, o portão de entrega,
+junta três deles ao lint e ao formatador num comando só.
+
+| Script | Pergunta que ele faz | Entra quando |
+|---|---|---|
+| `verificar-inventario.sh` | Os nomes que a skill de inventário cita existem mesmo? | Quase sempre |
+| `verificar-documentacao.sh` | O código que esta página de doc ensina mudou depois dela? | Só se houver documentação fora da `spec/` |
+| `verificar-comentarios.sh` | Este comentário virou um artigo dentro do código? | Só nas linguagens com `/** */` e `//` |
+| `verificar-template.sh` | Esta expressão de template só funciona no script, e não na tela? | Só se o front tiver template declarativo |
+| `verificar-plano.sh` | O grafo da feature tem ciclo, arquivo com dois donos, contrato sem dono ou AC descoberto? | Sempre que houver `spec/features/` com bloco `plano` |
+| `verificar-preambulo.sh` | O que o agente carrega em toda chamada passou do orçamento de bytes? | Sempre: vem pelo `atualizar.py` e entra no portão |
+| `verificar-entrega.sh` | O lint, o formatador, o inventário, a documentação e o preâmbulo estão em ordem, de uma vez? | Quase sempre |
+
+Rodar é simples:
+
+```bash
+sh spec/_fontes/verificar-inventario.sh     # sai 1 se achar citação sem lastro
+sh spec/_fontes/verificar-plano.sh          # valida o grafo de execução em spec/features/
+sh spec/_fontes/verificar.test.sh           # roda as fixtures dos verificadores, incluindo as do grafo
+sh spec/_fontes/verificar-entrega.sh        # o fim da tarefa num comando só
+sh spec/_fontes/verificar-entrega.test.sh   # o mecanismo do portão, em repositório temporário
+```
+
+### O portão de entrega
+
+Rodar cada verificação à mão no fim da tarefa custa de três a cinco idas ao servidor, uma por
+comando, com o contexto no maior tamanho. O `verificar-entrega.sh` roda as que o projeto tem num
+comando só:
+
+| Etapa | O que roda | Quando falha |
+|---|---|---|
+| Lint do front | O lint do projeto, só nos arquivos alterados e novos que caem nas pastas e extensões declaradas | O lint sai com erro |
+| Formatador do back | O formatador do projeto, só nos arquivos alterados e novos que caem nas pastas e extensões declaradas | Só se o próprio formatador sair com erro: reescrever o arquivo não é falha, e o portão diz quais corrigiu |
+| Inventário | `verificar-inventario.sh` | O verificador sai com erro |
+| Documentação | `verificar-documentacao.sh` | O verificador sai com erro |
+| Preâmbulo | `verificar-preambulo.sh` | Um orçamento estourou, ou skill ou comando tem `model:`. Os orçamentos e o que entra na soma estão em [O cache de contexto](#o-cache-de-contexto) |
+
+Ele roda **todas** as etapas, sem parar na primeira falha (parar devolveria a ida ao servidor que
+ele existe para tirar), imprime só a que falhou (`FALHA  <etapa> (saiu N)`, com o que ela disse) e
+fecha com `entrega verde` ou `entrega vermelha`. A suíte de testes e os verificadores de comentário
+e de template ficam de fora.
+
+O que é do projeto são seis variáveis no topo do arquivo: `LINT`, `LINT_PASTAS`, `LINT_EXTENSOES`,
+`FORMATADOR`, `FORMATADOR_PASTAS` e `FORMATADOR_EXTENSOES`. Vazia, a variável desliga a etapa de
+propósito, menos `FORMATADOR_PASTAS`: vazia, ela tira o filtro e o formatador recebe os arquivos de
+todas as pastas, as fixtures dos verificadores incluídas, que ele reescreveria. Com o marcador
+`<...>` do kit ainda dentro, o portão sai vermelho antes de rodar qualquer coisa, dizendo qual
+falta, porque esquecer de preencher não pode virar etapa pulada.
+
+### A regra que vale para toda régua nova
+
+**Régua nova nasce com fixture nos dois sentidos.** Para os verificadores de documentação, de
+comentários e de template existe uma pasta em `fixtures/` com arquivos `reprova-*` (que **devem**
+ser reprovados) e `passa-*` (que **devem** passar). O `verificar.test.sh` roda todas e confere.
+O portão tem harness próprio, o `verificar-entrega.test.sh`: roda num repositório temporário, com
+as etapas trocadas por stubs, e prova o mecanismo (o que o portão pega e o que deixa passar), não
+que as pastas e os comandos preenchidos são os do projeto. Isso só se prova rodando o portão de
+verdade.
+
+Por que os dois sentidos: uma régua que só testa o que pega vira alarme falso e acaba desligada;
+uma que só testa o que ignora deixa de pegar e vira decoração. No projeto de origem, os dois
+primeiros verificadores nasceram sem fixture e precisaram de quatro correções no mesmo dia.
+
+### Por que "peça sem alvo não se instala"
+
+Um verificador que não tem o que verificar não reprova nada e **dá sensação de cobertura**. Isso é
+pior que a ausência declarada: você acha que está protegido e não está. A mesma lógica vale para
+skill que descreve um procedimento impossível e para checagem de auditoria sobre pasta que não
+existe. Quando a peça não se aplica, a resposta certa é "não se aplica", dito em três palavras.
+
+---
+
+## 12. A auditoria `spec-analyze`
+
+É uma skill instalada em `.claude/skills/spec-analyze/`, e você a chama quando quer saber se a
+`spec/` ainda é verdade:
+
+- antes de fechar uma feature;
+- ao voltar a um projeto parado;
+- quando desconfiar que a documentação envelheceu.
+
+Ela roda uma bateria de checagens de shell — de verdade, executando os comandos, nunca respondendo
+de memória — comparando a `spec/` com duas coisas: **o código que existe** e **ela mesma**.
+
+Exemplos do que ela pega:
+
+| Checagem | O que acha |
+|---|---|
+| Entidades | Uma tabela no banco que o `produto.md` não menciona |
+| Rotas e módulos | Uma tela que existe e não está listada em lugar nenhum |
+| Inventário | Um nome listado que não existe mais no disco |
+| Perguntas | Uma pergunta marcada como aberta que já foi respondida há meses |
+| Backup | Se o `backup.sh` rodou recentemente |
+| Documentação | Página de doc mais velha que o código que ela cobre |
+
+**Ela só reporta. Nunca corrige.** Uma auditoria que edita sozinha destrói a única garantia que a
+`spec/` oferece, que é ter passado por aprovação humana. Toda divergência vira o ciclo de sempre:
+detectar, perguntar, obter aprovação, atualizar.
+
+Diferença para o `commit-msg`: o hook confere se o **doc certo** acompanhou o commit e pega
+esquecimento grosseiro; a auditoria compara **conteúdo** e pega o que passa por baixo dele.
+
+---
+
+## 13. Custo: por que cada conversa custa dinheiro
+
+Esta é a parte do kit que mais se paga, e a que menos se parece com engenharia.
+
+### O mecanismo, em três frases
+
+1. Cada vez que o agente fala com o servidor, **todo o contexto é lido de novo** — a conversa
+   inteira, os arquivos que ele abriu, as instruções.
+2. O contexto **só cresce** durante a sessão.
+3. Logo, a conta tem três partes: o contexto relido a cada ida, o que se grava de novo no cache e
+   a saída. A releitura é o **número de idas ao servidor multiplicado pelo tamanho do contexto**, e
+   cresce com o **quadrado** do número de chamadas. Quanto cada parte pesa muda com o jeito de
+   trabalhar, como mostram as duas medições abaixo.
+
+### Os números que sustentam isso
+
+Medição real de 01/09/2026, antes das regras abaixo, sobre 64 sessões de 20 dias úteis do projeto
+de origem, lendo os campos de uso de cada chamada — não estimativa:
+
+| Medida | Valor |
+|---|---|
+| Contexto lido | 3,47 bilhões de tokens, em 14.248 chamadas |
+| Contexto médio por chamada | 243k (pico de 766k) |
+| Respostas que usaram **uma só** ferramenta | 92,5% |
+| Parte da conta que é releitura | 78% |
+| Custo equivalente | ≈ US$ 2.082 |
+
+Uma única sessão de 1.034 chamadas custou 12,8% do gasto de 20 dias.
+
+**O regime mudou em 07/10/2026.** Com as regras abaixo, os limites mecânicos (auto-compact perto de
+200k, saída de `Bash` cortada em 15000 caracteres, embutidos negados) e a delegação por subagente,
+a mesma conta ficou assim:
+
+| Medida | 01/09/2026 | 07/10/2026 |
+|---|---|---|
+| Custo por chamada | referência | 2,7× menor |
+| Contexto médio por chamada | 243k | 70k |
+| Releitura de contexto | 78% da conta | 36% |
+| Gravação de cache | não separada | 29% |
+| Saída | 12% | 35% |
+
+Em 07/10 a gravação está contada a 1,25×. O medidor cobra a gravação de cache de 1 hora a 2×, e com
+isso a linha `COMPOSICAO DO CUSTO` mostra 22% de releitura, 40% de gravação e 38% de saída. Com a
+sessão curta, a conta deixou de ser quase toda releitura. Três achados reescreveram a regra 7 e
+encurtaram o resto:
+
+- **O preâmbulo virou a peça maior.** 45,7k na primeira chamada da sessão principal (mediana, linha
+  `PREAMBULO`), pagos em toda chamada e gravados de novo em toda sessão e em todo subagente. Por isso
+  o `CLAUDE.md` guarda só o que muda decisão: no projeto de origem foi de 18 para 13 KB, uns 1,4k
+  tokens a menos por chamada, em todo agente. A tabela de travas e a medição moram no
+  `AMBIENTE-IA.md`, seções 3.7 e 3.10.
+- **A saída é quase toda raciocínio.** Na sessão principal, 8,5M tokens gravados contra 2,5M
+  escritos. A alavanca é o esforço da sessão, não o tamanho da resposta: `high` como padrão, `xhigh`
+  para plano, arquitetura e debug não óbvio.
+- **O transcript de subagente grava o `usage` parcial do streaming.** No modelo médio, 4,4k tokens
+  de saída gravados contra ~69k escritos. O medidor conta a saída de cada resposta pelo maior entre
+  o gravado e o escrito, a 3,6 caracteres por token, e a linha `SAIDA` separa a saída por agente.
+
+### As sete regras, em ordem de impacto
+
+Elas ficam na seção **Operação barata** do `CLAUDE.md` (modelo em
+[`pecas/spec/templates/operacao-barata.md`](../pecas/spec/templates/operacao-barata.md)), e não numa skill, porque
+regra que decide **como** cada chamada é feita precisa estar carregada antes da primeira chamada.
+
+1. **Lote.** Comandos que não dependem um do outro vão na mesma resposta. Três `grep` e um `cat`
+   que não se esperam são **uma** ida ao servidor, não quatro.
+2. **Uma tarefa, uma sessão.** Terminou, `/clear`. Seis sessões curtas custam um quarto de uma
+   longa fazendo o mesmo trabalho.
+3. **Só o que vai ser lido.** `sed -n '120,190p'` em vez de abrir o arquivo inteiro; `--stat` antes
+   do diff completo. É a maior fatia isolada do contexto. Leitura de mais de 8 KB na sessão principal é
+   do `levantamento`.
+4. **Um blob por vez.** O conteúdo de um arquivo entra no contexto uma vez só. Nada de reler o
+   arquivo depois de editar para conferir.
+5. **Orçamento de tela.** Roteiro de tela é do `navegador`. Um screenshot por verificação, e só
+   quando o que se quer ver é visual. Cada um pesa ~1,4k tokens **e fica no contexto até o fim da
+   sessão**.
+6. **Delegar é o padrão.** A sessão principal decide e confere: tela vai para o `navegador`, leitura
+   e contagem para o `levantamento`, edição fechada para o `mecanico`, julgamento local para o
+   `pleno`. Os embutidos `Explore`, `Plan`, `general-purpose` e `claude` herdam o modelo caro e
+   ficam negados.
+7. **O preâmbulo pesa.** Toda chamada paga o preâmbulo inteiro, e toda sessão nova o grava de novo.
+   O `CLAUDE.md` entra em todo agente, então guarda só o que muda decisão: o que não muda mora na
+   `spec/`. As ferramentas dos MCPs entram adiadas, só pelo nome, e desligá-los quase nunca
+   compensa: medir antes com `medir-mcp.py`.
+
+### Os três medidores
+
+| Medidor | Comando | Responde |
+|---|---|---|
+| Rodapé de sessão | automático, a cada turno | Quanto contexto esta sessão já tem, quanto custou e até quando o cache vale. Verde até 120k, amarelo até 160k, **vermelho acima** (60% e 80% da janela de compactação) — vermelho quer dizer limpar antes da próxima tarefa. Os segmentos de custo e de cache estão em [O cache de contexto](#o-cache-de-contexto) |
+| Consumo | `python3 .claude/medir-consumo.py --dias 14` | Quanto foi gasto de verdade, lendo os transcripts das sessões, comparado com a linha de base. As linhas que ele imprime estão logo abaixo |
+| Preâmbulo de MCP | `python3 .claude/medir-mcp.py` | Quanto cada servidor MCP cobra em **toda** chamada, faça ele algo ou não |
+
+O que o `medir-consumo.py` imprime, além do total:
+
+- `COMPOSICAO DO CUSTO`: releitura, gravação e saída;
+- `SAIDA`: a saída separada por agente, a principal e cada tipo de subagente;
+- `PREAMBULO`: o fixo da primeira chamada de cada transcript;
+- `CONTEXTO por agente`: média e p90 do contexto, transcripts e chamadas por transcript, a
+  principal e cada tipo de subagente;
+- `TAXA DE ACERTO do cache`, `REGRAVACOES inteiras` e `TTL recomendado`, explicadas em
+  [O cache de contexto](#o-cache-de-contexto);
+- `RACIOCINIO`, `GRAVACAO`, `ERROS` e `CUSTO POR ENTREGA`, que abrem a conta pelo que decide: o
+  raciocínio da sessão principal por esforço, a regravação de cache por causa, o erro por classe e
+  o custo por commit de entrega;
+- a comparação com a linha de base, que guarda também a saída média;
+- com `--dias`, o `RETRABALHO antes do kit`: o retrabalho da janela de mesmo tamanho que termina no
+  commit do kit, tirado de `--kit COMMIT` ou da primeira linha de `.claude/consumo-kit` (dado do
+  projeto, que a atualização do kit não sobrescreve). Sem os dois, a linha não sai.
+
+Por que a medição importa mais que a regra: **regra de economia sem número na tela envelhece em
+duas semanas.** No projeto de origem, sessões chegando a 766k passaram vinte dias sem ninguém
+perceber, porque o sintoma não aparece em log — aparece na fatura.
+
+A regra do lote tem, além do número, um aviso dentro da sessão. Lida em todo turno, ela não pegou:
+96,3% das respostas seguiam com uma ferramenta só. Lote não deixa nada no disco para verificador
+conferir, então a única trava possível é o hook `PostToolBatch` do Claude Code, que dispara uma
+vez por resposta: `.claude/hooks/aviso-lote.py` conta as respostas seguidas com uma chamada e, a
+cada cinco, põe uma linha no contexto. Avisa e nunca bloqueia, porque resposta de uma chamada é
+legítima quando a próxima depende do resultado. No OpenCode não existe: o plugin não recebe o id
+da resposta, e agrupar chamada por tempo erraria.
+
+Três outros avisos completam o controle de contexto: `.claude/hooks/aviso-contexto.py` dispara quando a
+sessão passa de 120k (amarelo) ou 160k (vermelho): no `Stop`, ao fim de cada resposta, avisa o
+usuário para dar `/clear` em tarefa nova e diz quanto uma pausa regrava (o TTL e a conta estão em
+[O cache de contexto](#o-cache-de-contexto)), porque é ali que ele escolhe o próximo pedido; no `UserPromptSubmit`, só manda o modelo delegar a leitura,
+porque o aviso ao usuário com a tarefa já rodando chegava tarde demais para mudar algo. E
+`.claude/hooks/aviso-delegacao.py` dispara em `PreToolUse` quando a sessão principal usa o Chrome
+— padrão é o subagente `navegador` com roteiro fechado. O terceiro,
+`.claude/hooks/aviso-leitura.py`, monitora resultado de `Bash` e `Read` acima de 8 KB na sessão
+principal e sugere delegar para `levantamento`.
+
+O consumo também se vigia sozinho. O `.claude/hooks/aviso-consumo.py` roda ao abrir a sessão, uma vez por dia: mede pelo `medir-consumo.py` e compara com a linha de base. A cada 7 dias, ou antes quando custo por chamada, contexto, saída, preâmbulo, erros por chamada ou retrabalho medido pelo git pioram além dos limiares do topo do script, ele lança o `pleno` em segundo plano pela skill `consumo`. O parecer confere se as melhorias anteriores funcionaram e propõe até cinco novas, cada uma com evidência, mudança, economia, risco à qualidade e o indicador que mostra se a qualidade piorou. Economia que piora erros ou retrabalho é recusada, e nada muda sem aprovação.
+
+O degrau do executor tem trava, e não aviso: a `trava-pleno`, descrita na
+[seção 9](#a-escada-quem-chama-quem) junto com a escada que ela segura.
+
+### O cache de contexto
+
+Este é o único capítulo sobre o assunto: os outros documentos do kit apontam para cá e não repetem
+a conta. O servidor guarda o começo da conversa (o prefixo) por um tempo. Chamada que repete o
+prefixo paga **leitura**, a fração mais barata do preço de entrada. Prefixo novo, ou que venceu,
+paga **gravação**, mais cara que a entrada. Mexer no prefixo inteiro regrava tudo o que vem depois
+do ponto mexido.
+
+**As quatro camadas, da mais estável para a mais volátil**
+
+| Camada | Entra | O que o kit instala | Regra |
+|---|---|---|---|
+| 0. Runtime | Em toda chamada; fixa ao abrir a sessão | `settings.json`, `.mcp.json`, `opencode.json` | Nada muda no meio; MCP mínimo, com tool search; nada desliga o cache |
+| 1. Preâmbulo | Em toda chamada | `CLAUDE.md` e `AGENTS.md`, agentes, descrições de skill, índice da memória | Só o que muda decisão em toda chamada; orçamento de bytes; skill sem `model:` |
+| 2. Sob demanda | Quando é lido, anexado ao fim | `spec/*.md`, corpo das skills, `docs/`, `references/` | Ponteiro na camada 1, conteúdo aqui; lido uma vez |
+| 3. Volátil | Anexado como mensagem | Saída de hook, medição, data, estado | Só anexa; curto; vai ao humano por `systemMessage` quando o modelo não precisa |
+
+Onde mora cada regra nova: a que vale no momento de uma decisão vira aviso de hook naquele momento
+(camada 3); a que o humano executa vira texto aqui; a camada 1 só cresce com o que muda decisão em
+toda chamada. Cache não entra na `spec/` do produto: ele muda com o runtime, e o produto não.
+
+**O TTL, por balde**
+
+O TTL é o tempo que o servidor guarda o prefixo: 5 min ou 1 h. Quem escolhe é o Claude Code, por
+balde: a conversa principal tem pausa humana e costuma sair com 1 h, o subagente roda sem pausa e
+costuma sair com 5 min. O kit **não** grava `promptCacheTtl` nem `subagentPromptCacheTtl`. A
+gravação de 1 h custa mais que a de 5 min (os multiplicadores estão no topo do `.claude/precos.json`).
+Com C tokens de contexto e n tokens novos gravados por turno, 1 h compensa quando há uma pausa de 5 a
+60 min a cada 1,6 × C ÷ n turnos, ou menos. A linha `TTL recomendado` do medidor faz essa conta por
+balde e é conta, não ordem: mudar o TTL é decisão sua, no seu `settings.json`.
+
+**O que quebra o cache**
+
+| O que acontece | Regrava | Como evitar |
+|---|---|---|
+| Pausa acima do TTL | O contexto inteiro | `/clear` antes de parar, ou voltar antes de vencer; o aviso de pausa diz quanto custa |
+| Trocar de modelo no meio da sessão | O contexto inteiro, no modelo novo | Escolher ao abrir a sessão |
+| `/compact` | O contexto inteiro, e o contexto do projeto também | Só em pausa natural |
+| Trocar de versão do Claude Code | O contexto inteiro | Atualizar entre sessões |
+| `DISABLE_PROMPT_CACHING` e variantes por modelo, `ENABLE_TOOL_SEARCH=false`, modelo `opusplan` | Cache desligado ou prefixo instável | O `aviso-consumo` avisa ao abrir a sessão |
+| Subagente retomado depois de 5 min | O contexto dele | Agente novo com prompt curto |
+
+O que **não** quebra: trocar o esforço no Opus 5.5, no Sonnet 5.5 e no
+Haiku 5.5, com chave de API ou assinatura Claude (em Bedrock, Google Cloud, gateway ou com
+`CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS`, trocar o esforço regrava como nos outros modelos); `/rewind`; editar o `CLAUDE.md` no meio da sessão (a edição só vale na sessão seguinte).
+
+**O que o kit instala para cada risco** (só no Claude Code; o OpenCode cacheia sozinho, por
+prefixo, e o kit lá só garante o `AGENTS.md` pequeno e estável, os agentes sem conteúdo volátil e o
+MCP mínimo)
+
+| Peça | O que faz |
+|---|---|
+| `.claude/precos.json` (opcional `custo`) | Tabela única de preço por modelo, com `fonte` e `conferido_em`. Preço muda aqui e em mais nenhum lugar. Busca por ID exato, sem o sufixo de data nem o `[1m]`. Modelo fora da tabela fica sem preço (`SEM PRECO` no medidor, `US$ ?` no rodapé e no aviso de pausa): nunca recebe o preço de um vizinho. O Haiku 5.5 tem uma faixa de preço acima de 100k tokens de prompt |
+| `aviso-consumo` (`SessionStart`) | Lê `~/.claude/settings.json`, `.claude/settings.json`, `.claude/settings.local.json` e o ambiente. Com cache desligado, tool search desligado ou `opusplan`, põe uma linha para o humano, só em `systemMessage`. Configuração limpa: nada |
+| `aviso-contexto` (`Stop`) | No fim da resposta, diz "Pausa acima de 5 min" ou "60 min", conforme o TTL da última chamada da conversa principal que gravou cache (sem gravação, 5 min), com o custo de regravar pelo `precos.json` ou `US$ ?` |
+| `statusline` | Custo de `cost.total_cost_usd`, contexto de `context_window.current_usage` e o segmento `cache 91% até 14:32`, ou `cache frio` em amarelo quando venceu. O campo `prompt_cache` exige Claude Code 2.1.251 ou mais novo; sem ele, cai no cálculo pelo `precos.json`. Depois de `/compact`, o contexto fica zerado até a próxima chamada |
+| `medir-consumo` | Taxa de acerto da principal e dos subagentes, por dia; as dez regravações mais caras com causa e prova; `TTL recomendado` por balde (abaixo) |
+| `verificar-preambulo.sh` (etapa `PREAMBULO` do portão) | Orçamento da camada 1: `CLAUDE.md` mais `@imports` (fora de crase e de bloco cercado), `AGENTS.md` quando não é link, `description` de agente, skill e comando, corpo de agente; `model:` em skill ou comando reprova. Os orçamentos são variáveis de ambiente no topo do script |
+
+**O que o medidor diz do cache**
+
+- `TAXA DE ACERTO do cache` e `TAXA DE ACERTO por dia`: leitura ÷ (leitura + gravação + entrada sem
+  cache). Alerta quando a principal fica abaixo de 90% com pelo menos 100 chamadas na janela do
+  `--dias`; por dia, só conta dia com 20 chamadas ou mais. Para subagente a taxa é informativa.
+- `REGRAVACOES inteiras`: as dez mais caras, cada uma com a causa e a prova. Causas, em ordem de
+  precedência: compactação, pequena, pausa (vence a troca que veio junto), troca de modelo, troca de
+  versão, sem horário, desconhecida.
+- `TTL recomendado <balde>`: a conta de cima.
+- A linha de base ganha `acerto_principal` e `acerto_subagentes`. Base gravada antes dessa versão
+  não tem os campos: regravar depois de atualizar o kit.
+
+**Regras de sessão** (são do humano; por isso moram aqui e não no preâmbulo)
+
+1. Modelo e esforço se escolhem ao abrir a sessão.
+2. Para um modelo mais barato numa parte do trabalho, abra um subagente novo, e não use `/model`.
+   Fork só quando a tarefa precisa do contexto do pai: ele lê o cache do pai, mas roda no modelo do pai.
+3. `/clear` entre tarefas; `/compact` só em pausa natural.
+4. Kit, MCP, plugin e Claude Code se atualizam entre sessões.
+5. Subagente parado há mais de 5 min está frio: um agente novo com prompt curto costuma sair mais barato.
+6. N agentes iguais lançados juntos gravam N vezes o mesmo prefixo. Só pesa no `pleno` ou no Opus,
+   com prompt grande.
+7. No TTL de 1 h, o Claude Code pode compactar sozinho uma conversa longa parada (`idleCompaction`);
+   o aviso de pausa mostra quanto custa voltar.
+
+### O que **não** funciona (já foi tentado)
+
+- **Enxugar o `CLAUDE.md` antes de encurtar as sessões.** Com o contexto médio em 243k, o preâmbulo
+  fixo era 35k, e cortar 1 KB devolvia 0,1% da conta. Com as sessões curtas (70k), o preâmbulo
+  virou a peça maior e enxugar passou a pagar. A ordem importa: primeiro a sessão curta, depois o
+  arquivo curto, tirando o que não muda decisão, nunca a regra.
+- **Pedir "seja conciso".** Em 01/09 a saída era 12% da conta; em 07/10, 35%, e quase toda
+  raciocínio, que o texto da resposta não mostra. A alavanca é o esforço da sessão, não o tamanho
+  da resposta.
+- **Desligar MCP para economizar.** Parece óbvio e quase nunca vale: no projeto de origem os três
+  servidores somavam 10,2k de um preâmbulo de 35k a 208k, e em 07/10/2026 as ferramentas dos MCPs
+  já entravam adiadas, só pelo nome. Meça com `medir-mcp.py` **antes**.
+- **Negar ferramenta embutida ou skill no `permissions.deny` para encurtar o preâmbulo.** Testado
+  em 07/10/2026: ferramenta embutida e `Skill(...)` negadas continuam na lista que o modelo recebe.
+  Saem dela só o `Agent(...)` e o servidor MCP negado inteiro (`mcp__<servidor>`), e este encurta
+  de fato: conector sem uso leva junto ferramentas que entram com o schema inteiro.
+
+---
+
+## 14. Manter a `spec/` verdadeira
+
+Uma spec desatualizada é pior que nenhuma. Por isso a skill `spec` termina toda tarefa percorrendo
+duas listas de gatilhos — e a segunda é a que sempre escapa.
+
+**Gatilhos de contradição** — a tarefa tornou falso algo que a spec afirma:
+
+- contradiz algo em `produto.md`, `regras.md` ou `convencoes.md`;
+- responde uma pergunta que estava aberta em `estado.md`;
+- confirma ou invalida uma suposição registrada;
+- muda o sentido de um termo do `glossario.md`.
+
+**Gatilhos de omissão** — a tarefa criou algo que a spec não descreve:
+
+| Criou | Atualizar |
+|---|---|
+| Entidade, tabela ou coluna nova | `produto.md`, e o inventário |
+| Módulo, tela, rota ou endpoint novo | `produto.md` |
+| Perfil ou permissão nova | `produto.md` e `regras.md` |
+| Termo de domínio novo | `glossario.md` |
+| Comando novo de build, lint ou teste | `convencoes.md` |
+| Decisão que sobreviva à tarefa | `estado.md` |
+
+**Omissão é tão grave quanto contradição.** Uma spec que descreve 8 entidades num sistema que tem 9
+não está incompleta: está **errada**, porque afirma implicitamente que são 8.
+
+A pergunta que pega o que escapa: *"o que existe no sistema depois desta tarefa que não existia
+antes, e a `spec/` não menciona?"*
+
+E o ciclo é sempre o mesmo: **detectar, perguntar, obter aprovação, atualizar.** O agente nunca
+atualiza a `spec/` por conta própria, e nunca deixa de atualizar depois de aprovado.
+
+---
+
+## 15. Template contra instância (a regra que evita o desastre)
+
+A fronteira do kit não é *genérico contra específico*. É **template contra instância**.
+
+- **Template** é o esqueleto que mora aqui no kit, com lacunas escritas como `<ASSIM>`.
+- **Instância** é o mesmo arquivo já preenchido com a realidade de um projeto.
+
+| No kit | No projeto |
+|---|---|
+| `pecas/spec/templates/produto.md` | `spec/produto.md` |
+| `pecas/spec/templates/review.md` | `spec/_fontes/review.md` |
+| `pecas/spec/templates/convencoes-processo.md` | `spec/convencoes-processo.md` |
+| `pecas/spec/templates/inventario.md` | `.claude/skills/<projeto>/SKILL.md` mais `references/backend.md` e `references/frontend.md` |
+| `pecas/claude/agents/mecanico.md` `pleno.md` `levantamento.md` e `navegador.md` (condicional: só com MCP de navegador e skill de QA) | `.claude/agents/`, com o modelo do runtime preenchido |
+| `verificar-inventario.sh` | `spec/_fontes/verificar-inventario.sh`, com os caminhos do stack |
+| `verificar-documentacao.sh` `verificar-comentarios.sh` `verificar-template.sh` | `spec/_fontes/`, com os caminhos, as extensões e os arquivos de menu e de rota do stack |
+| `verificar-entrega.sh` | `spec/_fontes/verificar-entrega.sh`, com o lint, as pastas e extensões do front e o formatador do back no bloco do topo |
+| `pecas/claude/hooks/safety-net.fixtures.txt` | `.claude/hooks/safety-net.fixtures.txt`, com os nomes reais de tabela, branch e container. O bloco `{REPO}` do `git grep` é a exceção: não leva nome do projeto e se copia como veio, e só os dois harnesses do `safety-net` o entendem |
+| `pecas/spec/templates/qa.md` | `.claude/skills/<projeto>-qa/SKILL.md` |
+| `pecas/spec/analyze/SKILL.md` com marcador | `.claude/skills/spec-analyze/` com os comandos do projeto |
+| `pecas/memory/spec-e-a-fonte-de-verdade.md` | `~/.claude/projects/<slug>/memory/` |
+| `pecas/claude/settings.json` com marcador | `.claude/settings.json` resolvido |
+| `pecas/mcp/mcp.json` com lacuna | `.mcp.json` com o caminho real |
+
+Cópia direta, sem instanciação: `pecas/spec/SKILL.md`, `pecas/spec/consumo/SKILL.md`, `instalar-review.sh`, `verificar-plano.sh`, `verificar-preambulo.sh`, `verificar.test.sh`, `verificar-entrega.test.sh` e quatro das cinco memórias (`planos-em-docs-plans`, `executor-nome-modelo-runtime`, `estruturar-resposta-em-passos` e `buscar-o-padrao-antes-de-decidir`), que valem iguais em todo projeto.
+
+**Duas instalam condicionalmente.** `qa.md` só entra se houver MCP de navegador: skill de QA num projeto sem navegador descreve um procedimento impossível, e não instalar é a resposta certa. `inventario.md` entra quase sempre, porque a checagem 3 do `spec-analyze` audita exatamente esse arquivo e sem ele nasce sem alvo; junto dele entra o `verificar-inventario.sh`, que é o que impede o inventário de mentir.
+
+**Os executores não são opcionais.** `pecas/claude/agents/mecanico.md` e `pleno.md` (mais `levantamento.md` e, condicional, `navegador.md`) são os pares do `mecanico`, do `navegador` e do `pleno` do OpenCode; no OpenCode, `navegador.md` também é condicional ao MCP de navegador. Existem porque a tabela de `roteamento.md` nomeia quem executa cada tier (leve, médio e pleno). Sem eles a tabela promete um executor que não existe, e **toda tarefa trivial roda no modelo principal com a pré-leitura inteira carregada**. Isso passou despercebido por semanas em dois projetos: é o defeito mais caro que este kit já produziu, e o mais invisível.
+
+**Instância nunca se sobrescreve.** É por isso que existem dois roteiros, e é o erro que o
+`ATUALIZAR.md` existe para evitar.
+
+### E a contrapartida: quem se acomoda é o kit
+
+Na hora de instalar, **a estrutura do projeto manda**. Convenção de nome, organização de pastas,
+jeito de fazer: são os do projeto. O kit chega como hóspede e preenche as lacunas com o que achou
+lá. Fora de `spec/`, `.claude/` e `docs/plans/`, que são o contrato do próprio ambiente, nenhum
+caminho do kit é obrigatório.
+
+Se em algum momento parecer que o projeto é que deveria se mexer para caber no kit, a leitura está
+invertida.
+
+---
+
+## 16. Atualizando um projeto que já tem o ambiente
+
+O kit muda com o tempo, e as cópias instaladas nos projetos **não se atualizam sozinhas**. Quem
+avisa que há o que trazer é o `aviso-kit`, na abertura da sessão, quando sai versão nova do kit.
+Para trazer, o roteiro é o [`ATUALIZAR.md`](../ATUALIZAR.md).
+
+Ele tem sete passos, e a ordem importa:
+
+| Passo | O que faz |
+|---|---|
+| **1** | **Backup antes de qualquer coisa.** `bash "$K/backup.sh"`, o do kit e não o do projeto, que pode estar com o `CAMADA` vazio e levar só a memória. Nada aqui é versionado, então o tar é o único caminho de volta |
+| **2** | Reconhece o projeto de novo e diagnostica: o `atualizar.py` diz o estado de cada cópia direta, e o roteiro lista as instâncias que entraram no kit depois da instalação |
+| **3** | `atualizar.py --aplicar`: traz as cópias diretas que ficaram para trás ou que faltam, e nunca toca na que o projeto editou |
+| **4** | Porta **à mão** o que é instância, conferindo antes se a seção já existe (projeto atualizado duas vezes não pode ganhar a mesma seção duplicada) |
+| **5** | Confere o `AGENTS.md` |
+| **6** | Roda tudo: os harness, os verificadores, o portão de entrega, a auditoria |
+| **7** | Relata o que mudou e onde está o backup. **Só apague o tar depois que o passo 6 passar inteiro** |
+
+O erro que este roteiro existe para evitar: rodar `cp` do kit por cima de uma instância. Parece
+eficiente — são dez arquivos, o `cp` é uma linha, o resultado parece igual. O que se perde é a
+auditoria calibrada, as fixtures com os nomes reais e a `spec/` inteira daquele produto.
+
+### O mecanismo: manifesto, histórico e versão
+
+**O manifesto.** O `maquina.json` lista as cópias diretas: de onde cada uma sai no kit (`origem`),
+para onde vai no projeto (`destino`) e quatro marcas. O `sinal` diz o que o projeto precisa ter
+para a peça valer (`.claude/`, `.opencode/`, `spec/_fontes/`); o `grupo` junta as peças que só
+funcionam juntas, como um harness e o que ele testa, e que por isso atualizam juntas ou nenhuma; o
+`opcional` liga a peça a uma chave do catálogo (`custo`, `release`, `verificar-*` e `navegador`;
+seção 16B.5); e o `core` marca trava, validador ou receita, que não aceita adaptação local. O
+`COMO-REPLICAR` e o `ATUALIZAR` apontam para ele, sem lista própria.
+
+**O estado de cada peça sai do histórico, não de uma versão gravada.** O `atualizar.py` compara a
+cópia do projeto com todas as versões da origem no git do kit:
+
+| Estado | Quer dizer | O que acontece |
+|---|---|---|
+| `ok` | Igual à origem atual | Nada |
+| `modo` | Igual, mas sem o bit de execução | O `--aplicar` corrige |
+| `defasada` | Igual a uma versão antiga da origem | O `--aplicar` troca. Nada se perde: o git do kit guarda a versão que sai |
+| `falta` | Não existe, e o sinal vale neste projeto | O `--aplicar` copia |
+| `editada` | Diferente de toda versão da origem: alguém a mudou no projeto | No terminal, o `--aplicar` pergunta, peça por peça, se troca pela do kit ou mantém. Sem terminal, mantém e avisa. `--trocar CAMINHO` troca uma, e `--aceitar`, todas |
+| `migrar` | Cópia do `pre-commit` com listas próprias, e nada mais fora delas; ou feature com grafo pendente e sem `devs:` | O `--aplicar` leva as listas para o `kit.json` (`git.naoversionar`, `git.liberar`, `git.versionar_apesar`) e troca a cópia pela do kit; na feature, grava `devs: 1` |
+| `fora` | O sinal não vale (outro runtime, sem hooks de commit) | Não entra |
+| `sobra` | Arquivo numa pasta de cópia direta que a origem não tem mais | A mesma escolha da `editada`: apagar ou manter |
+
+**O kit é soberano nas peças dele.** A cópia intacta se atualiza sozinha. A editada e a sobra só
+mudam com o sim de quem atualiza, sem porte à mão, merge nem registro de adaptação. A cópia que sai vai
+antes a um `tgz` em `~/backups-ia`, e o caminho sai na tela antes de escrever. No `pre-commit`
+trocado, as listas do projeto passam antes ao `kit.json`, também com o resto da cópia editado. A
+peça mantida fica desatualizada, a versão gravada não avança, e o grupo dela espera junto. O
+`--trocar` e o `--aceitar` já aplicam. Peça com `lacunas` no manifesto que o `--aplicar` escreve e
+ainda tem marcador faz o fim dizer a frase para colar no agente. O registro `adaptadas` de versões
+antigas é ignorado e sai no `--aplicar`.
+
+Como o reconhecimento é pelo histórico, atualiza também o projeto que nunca gravou versão. Com o
+kit sujo em peça do manifesto, o `--aplicar`, o `--trocar` e o `--aceitar` recusam: cópia sem commit
+não bate com versão nenhuma e viraria `editada` no projeto.
+
+**A versão.** Cada versão do kit é uma tag e uma seção do [`CHANGELOG.md`](../CHANGELOG.md). Quando
+todas as cópias diretas ficam em dia, o `atualizar.py` grava a versão em `spec/_fontes/kit.json`, o
+mesmo arquivo que guarda as respostas da instalação (runtimes e opcionais). Com pendência, fica gravada a anterior: o arquivo diz o que o projeto tem, não o que
+tentou ter. É dessa versão que o `aviso-kit` parte para dizer que há tag mais nova.
+
+O modo pacote do `atualizar.py` — histórico em `historico/`, versão do `package.json` e recusa
+de arquivo alterado — e o aviso de versão nova pela porta npm estão na
+[seção 16B](#16b-o-instalador-por-linha-de-comando).
+
+---
+
+## 16B. O instalador por linha de comando
+
+As seções [5](#5-instalando-em-um-projeto) e [16](#16-atualizando-um-projeto-que-já-tem-o-ambiente)
+continuam sendo as portas de entrada: a 5 diz quando instalar e o que acontece; a 16, quando
+atualizar e o que cada estado de peça quer dizer. Este capítulo detalha o motor que as duas usam: o
+contrato da linha de comando, as perguntas, o catálogo de opcionais, o `kit.json`, o modo pacote do
+`atualizar.py`, o aviso de versão nova e a publicação.
+
+O que já tem lugar em outro capítulo não se repete aqui. Os requisitos e a escolha do roteiro estão
+nas seções [5.1](#51-requisitos) e
+[5.2](#52-escolher-o-roteiro-certo--este-passo-não-se-pula); o passo a passo da instalação, na
+[5.3](#53-o-comando) e no [`COMO-REPLICAR.md`](../COMO-REPLICAR.md); o procedimento de atualização, os
+estados de cada peça e a versão, na
+[seção 16](#16-atualizando-um-projeto-que-já-tem-o-ambiente) e no
+[`ATUALIZAR.md`](../ATUALIZAR.md); a fronteira entre template e instância, na
+[seção 15](#15-template-contra-instância-a-regra-que-evita-o-desastre); as travas de commit, na
+[seção 10.2](#102-pre-commit-e-commit-msg-a-spec-honesta); e o custo e a delegação, nas seções
+[9](#9-quem-executa-cada-tarefa-e-por-que-isso-é-dinheiro) e
+[13](#13-custo-por-que-cada-conversa-custa-dinheiro).
+
+### 16B.1. Duas portas, um motor
+
+O motor é um só, em Python: `instalar.py`, `atualizar.py` e o pacote `instalador/`, os mesmos no
+clone e no pacote npm. A porta muda como se chega nele, não o que ele faz. Aqui, `$K` é a pasta do
+kit, como nos roteiros.
+
+| Porta | Como se chama | O que muda |
+|---|---|---|
+| Clone | `python3 "$K/instalar.py"` e `python3 "$K/atualizar.py"` | O motor roda do kit clonado, e o git do kit guarda o histórico das peças |
+| npm | `npx prumo@1.0.0 instalar` e `npx prumo@1.0.0 atualizar` | O `npx` baixa o pacote e o shim [`bin/prumo.mjs`](../bin/prumo.mjs) repassa ao Python; não há kit clonado |
+| Agente | A frase da [seção 5.3](#53-o-comando) | O agente lê o roteiro e chama o `instalar` nos Passos 2, 6 e 7; o passo a passo é do [`COMO-REPLICAR.md`](../COMO-REPLICAR.md) |
+
+A versão é sempre fixa, nunca `@latest`: a mesma do [`package.json`](../package.json), da tag e do
+[`CHANGELOG.md`](../CHANGELOG.md). Na instalação, a única parte que usa rede é o download que
+o próprio `npx` faz; o `instalar` não usa.
+
+O shim resolve sozinho `caminho`, `--version` e `--help` e, antes de repassar, confere a plataforma
+(`win32` sem WSL sai 1 apontando o WSL2), o Node (abaixo de 22 sai 1) e o `python3` (ausente ou
+abaixo de 3.8 sai 1, dizendo o que instalar). O repasse é por lista de argumentos, sem shell, e
+devolve o código de saída. Ele chama `python3 -E -s`, e não `-I`: o `-I` tira a pasta do script do
+`sys.path`, e o `instalar.py` importa o pacote `instalador/` e o `atualizar.py`, que moram ao lado;
+`-E` e `-s` mantêm o que o `-I` protege — as variáveis `PYTHON*` e o site-packages do usuário.
+
+O [`package.json`](../package.json) só tem o `prepack`; não há dependência nem script que rode na
+máquina de quem instala. O kit não tem telemetria.
+
+### 16B.2. O contrato da linha de comando
+
+```
+prumo instalar [--projeto DIR] [--etapa ignorar|maquina|modelos|trava]...
+                  [--runtimes claude,opencode] [--opcional CHAVE=sim|nao]...
+                  [--modelo HARNESS:PAPEL=ID]...
+                  [--ignorar maquina|time|nao] [--versionar nenhum|spec|docs|ambos] [--trava sim|nao] [--reconfigurar] [--anterior resolvido]
+                  [--simular] [--sem-perguntas]
+prumo atualizar [--aplicar] [--escolhas] [--projeto DIR] [--trocar CAMINHO] [--aceitar]
+prumo remover [--projeto DIR] [--simular] [--sem-perguntas] [--spec] [--memoria]
+prumo caminho
+prumo --help | --version
+```
+
+- `--projeto` padrão é a pasta atual, que tem de existir. Igual ao kit, ou dentro dele: saída 1.
+- `--reconfigurar` reabre as escolhas já gravadas: pergunta de novo, com a resposta atual como padrão
+  (o Enter mantém), e quem não responde fica com o que estava. Sem terminal, não pergunta nada. É o
+  que o `atualizar` oferece no `--aplicar` e o que `--escolhas` abre. Pelo `atualizar`, o `instalar`
+  roda as etapas e aplica o que a resposta muda (agentes e módulos trazem as cópias deles), mas não
+  imprime a frase de passagem para o agente, que não cabe no meio da atualização. Sem a etapa
+  `maquina`, a pergunta de runtimes não sai, e os modelos se perguntam para os runtimes gravados.
+- `--etapa` é repetível. Sem ela, rodam as quatro, na ordem `ignorar`, `maquina`, `modelos`,
+  `trava`. As pendências saem sempre do projeto inteiro.
+- Precedência, chave a chave: flag, depois resposta gravada no `kit.json`, depois pergunta no TTY,
+  depois o padrão.
+- Só resposta explícita vai para o `kit.json`: flag, TTY ou ambiente anterior detectado. Padrão
+  aplicado não se grava, e a pergunta continua aberta para a próxima rodada no terminal. O
+  `atualizar.py` segue o mesmo padrão: `custo` sem resposta entra; só o `false` explícito deixa a
+  peça fora.
+- TTY é stdin e stderr num terminal. Sem TTY, ou com `--sem-perguntas`, nunca pergunta. Sem TTY, ou
+  com `--sem-perguntas`, `--runtimes` é obrigatório quando a etapa `maquina` roda e o `kit.json`
+  não tem `runtimes`; sem ele, saída 2, com a mensagem nomeando a flag. As etapas `ignorar` e
+  `trava` não pedem runtimes.
+- `--opcional` com chave fora do catálogo sai 2, listando as válidas. Valor fora de `sim|nao`,
+  runtime ou etapa desconhecidos também saem 2.
+- `--modelo HARNESS:PAPEL=ID` responde o modelo de um papel (`principal`, `leve` ou `pleno`) num
+  harness; é repetível. No Claude vale o que o Claude Code documenta para o papel. No leve e no
+  pleno: `haiku`, `sonnet`, `opus`, `fable`, `inherit` ou um id `claude-...`. Na sessão principal: os
+  mesmos aliases e ids, mais `best`, `opusplan`, `default` e as variantes `[1m]`. O valor do outro
+  papel e o erro de digitação de um alias saem 2, com o motivo e a sugestão. O nome que o kit não
+  conhece, mas pode ser o do provedor ou do gateway (ARN do Bedrock, implantação do Foundry), entra
+  com aviso, porque o Claude Code também só o acusa na primeira chamada. No OpenCode, só um id que
+  apareça em `opencode models` desta máquina. Flag inválida sai 2.
+- `--simular` não escreve e nunca pergunta. Mostra as ações, as pendências e a frase de passagem.
+  Por não perguntar, a etapa `maquina` sem `--runtimes` sai 2, também no terminal.
+- Nunca sobrescreve. Arquivo que já existe fica e entra na lista do que foi pulado. A exceção é o
+  campo `model:` dos agentes e as chaves de modelo do `opencode.json`: só resposta explícita (`--modelo`
+  ou pergunta no TTY) troca o modelo que o projeto escreveu; o padrão aplicado só preenche
+  placeholder do kit (`<MODELO_LEVE>`, `<MODELO_PLENO>` ou `<MODELO_PRINCIPAL>`).
+- Nunca desfaz. Resposta nova que desliga um opcional, um runtime ou a trava não apaga nada: o que
+  sobrou vira pendência, com o comando para desfazer.
+- Rodar de novo, sem resposta nova, não escreve nada.
+- Árvore do projeto suja: avisa e segue.
+- Saídas: 0 deu certo, com ou sem pendência; 1 falhou; 2 uso errado; 130 interrompido. Pendência
+  não é falha. Ação que falhou no meio (permissão negada, disco cheio, o git do projeto que recusa,
+  exceção do `atualizar`) sai com `✗` e o motivo, e a execução para nela. A caixa "Instalação
+  interrompida" diz quantas ações já foram aplicadas, e o roteiro sai do tipo da ação. O que foi
+  aplicado fica, e rodar de novo refaz só o que falta. Ctrl-C nas perguntas sai 130 sem nada
+  escrito; na execução, sai 130 dizendo quantas ações foram aplicadas.
+- Na tela, cada ação leva um glifo: `✓` escrita agora, `!` só a pendência de verdade, `✗` falhou e
+  `○` ainda no plano, que sai sem barra. O que já estava no lugar vira uma linha só, `· N ação(ões)
+  já estavam no lugar`: o projeto em dia não parece pendente. O plano e o resumo contam as peças do
+  kit na mesma unidade, arquivos.
+- O `instalar` lê o resultado do `atualizar`, não o texto: o `main(argv, resultado)` devolve as
+  aplicadas, as pendentes por estado e caminho, os avisos e o motivo. A pendência que o `atualizar`
+  deixa sai por peça, com o caminho e o estado, que é o id do roteiro quando o catálogo o tem.
+- Resultado no stdout; perguntas e avisos no stderr; sem cor, em português.
+- `atualizar` repassa as flags de hoje sem mudar o comportamento. A saída 1 com pendência continua
+  como está.
+- `caminho` imprime a pasta do kit. `--help` traz exemplos e as chaves de `--opcional`, lidas do
+  catálogo.
+
+### 16B.3. A abertura, as perguntas e a divisão com o agente
+
+Num terminal, o `instalar` abre com uma caixa: versão, o que o kit é, o que ele instala, o
+repositório, a licença e o autor (lido do `LICENSE`). Em pipe, chamado pelo `atualizar`, no
+`atualizar` e no `remover`, a abertura é uma linha só, `prumo vX.Y.Z · remoção`: a caixa
+empurrava para fora da tela o plano do que sai. As perguntas são
+menus: `↑/↓` move, espaço marca (`runtimes` e módulos), Enter confirma, `←` ou Backspace volta à
+pergunta anterior (com a resposta dada como padrão; no modo linha, `<`), Esc/Ctrl-C cancela. Na
+escolha múltipla, o marcado aparece como `[✓]`, em verde, e o desmarcado como `[ ]`, esmaecido fora
+do cursor; o rodapé conta os marcados, e as dicas começam na mesma coluna. Na escolha única não
+há bolinha nem caixa: só o `❯` e a opção do cursor em destaque. Os
+modelos também são menu, com os aliases do Claude ou a lista de `opencode models` da máquina. A
+lista do OpenCode sai agrupada pelo provedor e, com mais de 10 opções, digitar filtra pelo nome
+(Backspace apaga o filtro antes de voltar). O `opencode models` só roda depois que a pessoa escolhe
+o OpenCode, e a primeira pergunta, a de agentes, sai sem total, porque o total depende dela. Sem TTY vale o modo linha. No fim, a pergunta vira uma linha `◆ Título  resposta`.
+
+O `instalar` faz o que é determinístico ou o que o usuário consentiu de forma explícita. O
+julgamento fica com o agente.
+
+| Etapa | O `instalar` faz | O agente faz |
+|---|---|---|
+| `versionar` (passo 2) | Grava `git.versionar` no kit.json, tira do ignore o que vai ao repositório (`spec/` com `spec` ou `ambos`, `docs/` com `docs` ou `ambos`) e, ao mudar uma escolha gravada, remove do `.gitignore` e do `.git/info/exclude` as linhas exatas que o kit escreveu antes. Sem resposta, deixa pendência e o hook trata os dois como fora do git | Pergunta ao usuário, escolhe `nenhum`, `spec`, `docs` ou `ambos`, responde com `--versionar` | etapa `ignorar`, com git na raiz do projeto |
+| `ignorar` (passo 2) | Escreve `.git/info/exclude` ou `.gitignore` só com resposta explícita; não repete linha; avisa o que o git ainda rastreia, menos o `spec/` e o `docs/` que o projeto já versiona sem resposta de versionar, que ficam fora do ignore e viram pendência pedindo `--versionar`; deixa pendência quando o `.gitignore` não foi commitado, não há git na raiz ou o projeto não é a raiz | Pergunta ao usuário, escolhe `maquina`, `time` ou `nao`, responde com `--ignorar` e avisa que o `.gitignore` do time precisa do commit do usuário |
+| `maquina` (passo 6) | Cria `spec/features` e `docs/plans`, copia as instâncias, dá permissão, grava o `kit.json` e chama o `atualizar.py --aplicar` para as peças do manifesto e a memória. Com o kit sujo em peça do manifesto ou template de instância, para antes de copiar | Lê o projeto, escreve a prosa e a `spec/`, preenche lacunas, decide os opcionais que dependem do projeto, instala dependência, instancia a memória e escreve o `MEMORY.md`; faz review, inventário e QA |
+| `modelos` (passo 6) | Depois das cópias, grava o `model:` dos agentes e as chaves `model`/`small_model`/`agent.explore` do `opencode.json` com as respostas. Só troca modelo que o projeto escreveu com `--modelo` ou pergunta respondida; placeholder recebe o padrão | Responde os modelos de cada papel por runtime no passo de modelos, ou corrige depois com `--etapa modelos --modelo HARNESS:PAPEL=ID` |
+| `trava` (passo 7) | Com `sim`, roda `git config core.hooksPath spec/_fontes/hooks`; com hook próprio ou outro `core.hooksPath`, não mexe e lista; com `nao` e o valor do kit, aponta o `git config --unset core.hooksPath` | Aprova com o usuário e responde `--trava sim\|nao`; instala `npm install` e `push.followTags` se o projeto versiona pelo commit |
+
+**O que é determinístico do `instalar`:** criar pastas, copiar, dar permissão, gravar respostas no
+`kit.json`, escrever as linhas de ignore e o `core.hooksPath` (só com resposta explícita), chamar o
+`atualizar.py --aplicar`, gravar os modelos escolhidos, deduzir pendências e listar.
+
+**O que fica com o agente:** ler o projeto, escrever prosa, preencher lacunas, decidir os opcionais
+que dependem do projeto, instalar dependência do projeto, instanciar a memória e escrever o
+`MEMORY.md`, e manter a `spec/` verdadeira. O `instalar` lista o que falta; não julga nem inventa.
+
+**Nunca sobrescrever.** O `instalar` não toca destino que já existe; o que já está no projeto entra
+na lista do que foi pulado. O `model:` e as chaves de modelo são a exceção controlada: só flag ou
+resposta no terminal trocam o que o projeto escreveu; o padrão só preenche placeholder do kit. O `atualizar.py` só troca a peça igual a uma versão conhecida do kit
+(`defasada`, `modo` ou `falta`) sozinho, e a `editada` só com o sim de quem atualiza. É a regra da
+[seção 15](#15-template-contra-instância-a-regra-que-evita-o-desastre), e vale para as duas portas.
+
+A regra do [`COMO-REPLICAR.md`](../COMO-REPLICAR.md), no Passo 2, continua: nada escreve em `.git/` ou
+`.gitignore` por conta própria. Flag ou resposta no TTY contam como ordem explícita; sem resposta,
+o `instalar` imprime o que escreveria e lista a pendência. O `docs/` vai sempre no `.gitignore` de
+time, mesmo quando a escolha é `maquina`: a cobertura de time do `docs/` não é escolha, a não ser que `versionar` mande versionar o `docs/`. `--ignorar
+nao` e `--trava nao` ficam gravados, para não voltarem como pendência.
+
+O `instalar` não guarda progresso: olha o projeto e deduz o que falta. Cada pendência diz o passo,
+o lugar e o que fazer. O `--simular` as lista junto com a frase pronta para colar no agente:
+"Continue a instalação do ambiente de IA. O kit está em ...". A retomada, com o que cada pendência
+aponta, está na seção "Retomar" do [`COMO-REPLICAR.md`](../COMO-REPLICAR.md). Na primeira rodada sem
+`kit.json`, se o projeto já tem `CLAUDE.md`, `AGENTS.md`, `.claude/`, `.opencode/`, `opencode.json`
+ou `.mcp.json`, o `instalar` grava a lista em `anterior`; a pendência do Passo 1B fica até o agente
+redistribuir e rodar com `--anterior resolvido`.
+
+O `instalar` escreve dentro de `--projeto`. Fora dele, só as peças de memória do manifesto em
+`$MEM`, pelo `atualizar.py --aplicar`, como em toda atualização, e só com o runtime `claude`; o
+`--simular` lista essas escritas.
+
+### 16B.4. As perguntas do terminal
+
+Todas as perguntas vêm antes de qualquer escrita. O terminal só pergunta o que flag e `kit.json`
+não responderam.
+
+| # | Chave | Pergunta, no stderr | Padrão mostrado | Quando aparece |
+|---|---|---|---|---|
+| 1 | `runtimes` | Quais assistentes de IA você usa neste projeto? `claude`, `opencode` ou os dois | os detectados: `.claude/` dá `claude`; `.opencode/` ou `opencode.json` dá `opencode`. Sem detecção, não há padrão, e Enter repete | etapa `maquina` |
+| 2 | `módulos` | Quais extras ligar? `custo`, `rodapé` e `release` (rótulo "commits") | `custo` e `rodapé` ligados; `release` pelo sinal | etapa `maquina`; `custo` e `rodapé` só com `claude` na lista final de runtimes |
+| 3–8 | `modelo.HARNESS.PAPEL` | Qual modelo você usa (`principal`), o modelo para tarefas simples (`leve`) e para tarefas difíceis (`pleno`), em cada runtime escolhido? É seletor com os aliases do Claude ou a lista de `opencode models`; um id `claude-...` fora dos aliases entra por `--modelo` | no Claude, `haiku` no leve e `sonnet` no pleno; a sessão e o OpenCode ficam pendentes | etapa `modelos`; no OpenCode, só com a lista de `opencode models` |
+| 9 | `versionar` | Guardar a spec/ e a docs/ no git do projeto? `nenhum`, `spec`, `docs` ou `ambos`, cada um com o efeito ao lado | nenhum: Enter decide depois | etapa `ignorar`, com git na raiz do projeto |
+| 10 | `ignorar` | Deixar a configuração da IA fora do git? `maquina`: `.git/info/exclude`, só nesta máquina; `time`: `.gitignore`, vale para o time e pede commit seu; `nao`. Em `maquina` e em `time`, o `docs/` vai no `.gitignore`, que vale para o time todo, salvo se `versionar` manda versionar o `docs/` | nenhum: Enter decide depois | etapa `ignorar`, com git na raiz do projeto |
+| 11 | `trava` | Barrar commit de arquivo que não deve ir ao git? Grava `core.hooksPath = spec/_fontes/hooks` no `.git/config` deste clone | nenhum: Enter decide depois | etapa `trava`, com git na raiz, sem hook próprio e sem outro `core.hooksPath` |
+
+- Enter aceita o padrão mostrado, e isso conta como resposta.
+- As perguntas de consentimento (`versionar`, `ignorar` e `trava`) não têm padrão: Enter deixa
+  pendente, sem gravar. As de modelo sem padrão também ficam pendentes.
+- Aceita `s`, `sim`, `n`, `nao` e `não`, sem diferença de caixa. Resposta inválida repete a pergunta
+  com as opções válidas.
+- Depois das perguntas vem o resumo do que vai ser feito, com o mesmo texto do `--simular`, e
+  "Seguir com a instalação?": seguir, voltar e corrigir (refaz as perguntas com as respostas dadas
+  como padrão, e o que veio por flag continua fixo) ou cancelar, que sai 0 sem escrever. No modo
+  linha, `Seguir? [S/n, v para voltar e corrigir]`.
+- Ctrl-C ou fim da entrada durante as perguntas: saída 130, sem nada escrito.
+- Não viram pergunta os opcionais que o agente decide e o ambiente anterior. Saem como pendência.
+
+### 16B.5. O catálogo de opcionais
+
+O catálogo é a chave `opcionais` do [`maquina.json`](../maquina.json); o `--help` o lê, e não há lista
+à mão. Cada chave tem `padrao` (`true`, `"sinal"` ou `null`, que é pendente), `decide` (`usuario` ou
+`agente`) e `descricao`.
+
+| Chave | Liga | Padrão | Quem decide |
+|---|---|---|---|
+| `custo` | medidor do consumo, avisos de consumo e a skill `consumo` | ligado | usuário |
+| `rodape` | o `statusline` com custo, contexto e cache | ligado | usuário |
+| `release` | commitlint, `pre-push` e check de release no CI, que o agente instala no Passo 7 | pelo sinal: config do commitlint ou tag `v*` no projeto | usuário |
+| `verificar-comentarios` | `spec/_fontes/verificar-comentarios.sh` | pendente | agente |
+| `verificar-documentacao` | `spec/_fontes/verificar-documentacao.sh` | pendente | agente |
+| `verificar-template` | `spec/_fontes/verificar-template.sh` | pendente | agente |
+| `verificar-entrega` | `spec/_fontes/verificar-entrega.sh` | pendente | agente |
+| `navegador` | o agente `navegador` dos dois runtimes | pendente | agente |
+
+`--opcional CHAVE=sim|nao` é repetível. Chave fora do catálogo sai 2, listando as válidas; valor
+fora de `sim|nao` também. Quem decide é o agente quando a peça tem lacuna que só quem leu o projeto
+preenche, ou quando depende de MCP e de skill que o agente escreve; essas chaves não viram pergunta
+no terminal. Sem resposta, a peça não é copiada e a pendência fica; `nao` deixa a peça fora, e o que
+já está no projeto vira sobra com o comando para apagar ou religar.
+
+O `precos.json` **não é peça do kit**: é arquivo do projeto, escrito pela IA depois da instalação
+com os preços dos modelos escolhidos. O `custo` antigo de um `kit.json`, sem `rodape`, migra o
+valor para o rodapé.
+
+`release` ligado sem o `spec/_fontes/hooks/pre-push`, e `navegador` ligado sem a skill de QA, são
+pendências do agente, não do `instalar`. A trava de comando (`safety-net`) e as travas de commit não
+estão no catálogo: entram pelo manifesto e pelas etapas, não por opcional.
+
+### 16B.6. O `kit.json`
+
+O arquivo é `spec/_fontes/kit.json`. Ele guarda o que o projeto respondeu e o que o `atualizar.py`
+aplicou; não guarda progresso.
+
+| Chave | Quem grava | Valor |
+|---|---|---|
+| `runtimes` | `instalar`, resposta explícita | lista com `claude`, `opencode` ou os dois |
+| `opcionais` | `instalar`, resposta explícita | `{"chave": true}` ou `false`, só as respondidas |
+| `git` | `instalar`, resposta explícita | `{"ignorar": "maquina", "time" ou "nao", "versionar": "nenhum", "spec", "docs" ou "ambos", "trava": true ou false}`, e o ajuste das listas do `pre-commit` quando o projeto tinha as dele: `"naoversionar"` (somado ao kit), `"liberar"` (tirado do kit) e `"versionar_apesar"` (exceções exatas). O `atualizar` grava os dois últimos ao migrar |
+| `anterior` | `instalar` | a lista dos caminhos do ambiente anterior, achada na primeira rodada; `"resolvido"` pela flag |
+| `porta` | `atualizar.py --aplicar` | `clone` ou `npm`, pelo modo em que rodou |
+| `versao` | `atualizar.py` | a versão do kit que o projeto tem |
+| `atualizado_em` | `atualizar.py` | a data da última atualização completa |
+| `modelos` | `instalar`, resposta explícita | `{"claude": {"leve": "haiku", "pleno": "sonnet"}, "opencode": {"principal": "provedor/id", ...}}`, só os papéis respondidos; o padrão aplicado não se grava |
+
+O `instalar` mescla o que grava: chave de topo substitui, e `opcionais` e `git` são mesclados por
+subchave, no mesmo formato do `atualizar.py` (indent 1, acento sem escape, quebra de linha no fim).
+O `atualizar.py` regrava o arquivo inteiro e preserva a chave que não conhece. `anterior` só aparece
+na primeira rodada sem `kit.json`; depois de o agente redistribuir o ambiente antigo, `--anterior
+resolvido` a substitui. O `adaptadas` de versões antigas sai no `--aplicar`.
+
+### 16B.7. O modo pacote do `atualizar.py`
+
+No clone, a versão sai do `git describe --tags --always --dirty` e o histórico de cada origem sai
+do `git log`. No pacote não há git do kit, e o `atualizar.py` entra no modo pacote quando `git -C
+KIT rev-parse --show-toplevel` não é o próprio KIT — seja porque não há `.git`, seja porque a pasta
+do kit está dentro de outro repositório.
+
+A versão segue uma regra só, no [`instalador/versao.py`](../instalador/versao.py), e o `instalar` e o
+`remover` mostram a mesma que o `atualizar` grava no `kit.json`. No clone, o `package.json` já traz
+a versão que ainda não saiu, e por isso não vale ali.
+
+| O que o `atualizar.py` precisa | No clone | No pacote |
+|---|---|---|
+| Versão do kit | `git describe` | `v` mais o `version` do [`package.json`](../package.json) |
+| Histórico de cada origem | `git log --follow` das peças do manifesto | `historico/pecas.json` |
+| Versão antiga de uma peça (a base das listas do `pre-commit`) | `git cat-file` do blob | `historico/objetos/<hash>` |
+| Kit alterado depois de pronto | `git status -z` das peças do manifesto; se o git falha, recusa | comparação de cada arquivo de peça com o `atual` registrado |
+
+O [`manutencao/gerar-historico.py`](../manutencao/gerar-historico.py) roda no `prepack` e grava `historico/pecas.json`, com
+o blob atual e todos os blobs que cada origem já teve, e `historico/objetos/`, com o conteúdo de
+cada um. Leva todos os blobs, e não só os das tags: quem instalou de um clone fora de tag tem a
+cópia reconhecida como `defasada`. Antes de gravar, passa cada versão pela trava de genérico, no
+caminho de origem: o pacote é público, e a história guarda o que a árvore de hoje já não tem. Versão
+atual com achado para o prepack; versão antiga com achado também para, até o hash dela entrar em
+`manutencao/historico-retido`. O hash retido fica no `pecas.json`, e a cópia igual a ele continua
+`defasada`; só o conteúdo daquela versão fica fora. Falha em clone raso,
+e a pasta fica fora do git; ela entra no pacote porque o `files` do `package.json` vence o
+`.gitignore` da raiz. O pacote fica perto de 1,4 MB, abaixo do orçamento de 2 MB.
+
+No pacote, o `--aplicar`, o `--trocar` e o `--aceitar` recusam se algum arquivo de peça do
+manifesto não bate com o `atual` registrado: o arquivo foi alterado depois do prepack, e a cópia não
+bateria com versão nenhuma. No clone, a mesma recusa vale para peça do manifesto com mudança não
+commitada.
+
+`--aplicar` grava `porta` (`clone` ou `npm`) mesmo quando fica pendência, para o aviso de versão nova
+saber onde procurar. Sem `historico/pecas.json` ou sem o `version` do `package.json`, o programa diz
+que o pacote está incompleto e sai 1, mandando reinstalar a versão fixa ou usar o clone; sem o
+histórico ele não teria como distinguir `defasada` de `editada`.
+
+### 16B.8. O aviso de versão nova pela porta npm
+
+O `aviso-kit` continua achando o kit clonado e buscando as tags dele uma vez por dia. Projeto
+instalado pelo `npx` não tem kit clonado, e o aviso ficaria mudo.
+
+Com `porta: npm` no `kit.json` e sem kit achado, o hook faz uma vez por dia `npm view
+prumo version`, com tempo curto e sem pedir nada. A marca da busca fica no git do
+projeto (`git rev-parse --git-path prumo-busca`) e é gravada antes da busca, como hoje no kit; a
+versão achada é gravada nela depois. Versão do registro maior que a do `kit.json` dá a mesma linha
+de aviso de hoje. Sem `npm`, sem git ou com falha, sai 0 em silêncio. A porta clone segue como hoje.
+Com o stage, o registro só mostra a versão aprovada.
+
+### 16B.9. A publicação por tag
+
+O [`publicar.yml`](../.github/workflows/publicar.yml) roda no push de tag `v*`, num runner hospedado
+pelo GitHub.
+
+- Permissões: `{}` no topo; no job, `contents: read` e `id-token: write`.
+- Actions fixadas pelo SHA completo, com a tag em comentário; checkout com `fetch-depth: 0` e
+  `persist-credentials: false`.
+- Passos: conferir que o commit da tag está na `origin/main` (fora dela, saída 1); Python 3.12 e
+  Node 24 com `registry-url`; conferir o npm e instalar `npm@11.15.0` exato se for anterior; `sh
+  testar.sh`; `sh manutencao/verificar-versao.sh "$GITHUB_REF_NAME"`; `npm stage publish`.
+- O `package.json` exige proveniência (`publishConfig.provenance`): fora do CI, o `npm publish` para
+  com `EUSAGE` antes de enviar nada, e o pacote só sai do runner.
+- Nenhum segredo. O mantenedor aprova cada versão com 2FA, pela aba Staged Packages do npmjs.com ou
+  por `npm stage approve`.
+- Tag feita em branch não publica. O `verificar-versao.sh` barra antes do publish se a tag, o
+  `package.json`, o título do CHANGELOG, uma referência `prumo@1.0.0` nas docs ou os
+  exemplos do `bin/prumo.mjs` não disserem a mesma coisa.
+
+A publicação usa OIDC (`id-token: write`), sem token guardado; o `NPM_TOKEN` não existe. Ela exige
+que o `repository.url` do `package.json` bata exatamente com o repositório, que é público. Se a
+versão aprovada pelo stage leva o atestado de proveniência, confere-se na primeira publicação, com
+`npm audit signatures` num projeto de teste. O painel e os resumos apontam para a página do pacote. Publicar da máquina do mantenedor ou direto por OIDC sem o
+stage foram descartados: o primeiro sai de uma árvore local, sem o `testar.sh` e o portão de versão
+do CI, e o segundo não tem portão humano.
+
+Os comandos desta documentação citam a versão do `package.json`. O commit de versão troca tudo junto,
+e o `verificar-versao.sh` barra a tag, no push e no CI, se algum texto ou a imagem do terminal ficar
+para trás.
+
+### 16B.10. O remover
+
+`prumo remover` tira do projeto o que é do kit — e só o que é do kit. O plano vem do
+`instalador/remocao.py`, que confere o conteúdo antes de listar qualquer arquivo para apagar.
+
+| O que | Sai quando | Senão |
+|---|---|---|
+| Peça do manifesto | o blob do destino está no histórico da origem, ou está registrado em `adaptadas` no `kit.json` | pendência "editado por você; apague à mão" |
+| Instância | o blob é o do template — ninguém preencheu —, ou difere só pelos modelos que o instalar gravou (o que o `kit.json` registra, mais o padrão que ele aplica) | pendência: editada além do modelo é do projeto |
+| `spec/_fontes/kit.json` | sempre | — |
+| `core.hooksPath` | só se o valor é o do kit | valor alheio: pendência com o comando |
+| Linhas de ignore | só as exatas do manifesto | linha alheia intocada |
+| Pastas do kit | as peças, as instâncias e as pastas do manifesto que ficariam vazias, de baixo para cima | com conteúdo do usuário, ficam |
+| Memória (`$MEM`) | só com `--memoria` | sem a flag, listada como pendência |
+| Pasta `spec/` inteira | só com `--spec` | sem a flag, só sai o que é do kit |
+
+- **Backup antes de tudo**: um tar com tudo que sai é gravado em
+  `~/backups-ia/prumo-remocao-<projeto>-<data>.tgz`, antes de apagar qualquer arquivo. Tar que
+  não pôde ser gravado é saída 1, e nada é apagado.
+- **A confirmação tem padrão não**: no terminal, o resumo do que sai e um seletor `❯ não/sim` com
+  o cursor em "não" — Enter não remove. O resumo é por pasta, com verbo e contagem (`apagar
+  .claude/ (52 arquivos, 8 pastas vazias)`, `tirar do .gitignore (2 linhas do kit)`); a lista
+  arquivo por arquivo fica no backup. A abertura é uma linha, e a conclusão é uma caixa, como no
+  `instalar`. Sem terminal, `--sem-perguntas` é obrigatória (saída 2 sem ela). Terminal é stdin e
+  stderr num TTY: `NO_COLOR` só tira a cor, e com `TERM=dumb` a confirmação sai em linha (`[s/N]`).
+- **`--simular`** lista o plano e as pendências, sem escrever nem gravar backup.
+- A segunda execução não tem nada a fazer. As saídas são as do instalar: 0 com ou sem pendência,
+  1 falha, 2 uso errado, 130 interrompido. O caminho do backup sai na tela antes de apagar. Ação
+  que falha no meio sai com `✗` e o motivo na caixa "Remoção interrompida", com o roteiro
+  `acao-falhou`, e rodar de novo apaga o que sobrou.
+- A apresentação é a do instalador: cabeçalho, etapas com `✓` e pendências numeradas, cada uma
+  com a categoria em palavra (`memória`, `editado`, `git`, `spec`; no `instalar`, `agente`,
+  `modelo`, `módulo`, `sobra`, `git`, `trava`, `atualização`) e o caminho com `~`; cor só em
+  terminal, com `NO_COLOR` e `TERM=dumb` respeitados.
+- As cores são as do site (`instalador/ui.py`): a tinta do próprio terminal, cinza nas bordas e
+  no secundário, a placa amarela `>_` do logo na abertura e o amarelo de segurança `#ffe600` como
+  único acento (o ponteiro dos seletores, a barra e a frase do próximo passo). Verde, âmbar e
+  vermelho ficam para o estado: feito, pendência e falha.
+
+---
+
+## 17. Outros agentes, branches e time
+
+### 17.1. Outros agentes: GPT, Gemini e Codex
+
+O kit suporta dois runtimes, o Claude Code e o OpenCode. Quem quer usar GPT, Gemini ou outro modelo
+usa pelo OpenCode, que fala com vários provedores.
+
+| | Claude Code | OpenCode 1.x | Gemini CLI, Codex |
+|---|---|---|---|
+| A `spec/`, o processo e as skills | Sim | Sim | Só como texto, se o agente ler o arquivo de instrução |
+| Subagentes por degrau | `mecanico`, `pleno`, `levantamento` e, condicional, `navegador` | `mecanico`, `pleno` e, condicional, `navegador`; a leitura fica com o `explore`, declarado no `opencode.json` | Não |
+| A sessão principal | O degrau forte, que delega a execução | O degrau médio, com o `small_model` no leve e a compactação pelo bloco `compaction` | — |
+| Trava de comando destrutivo | Hook `safety-net` | Plugin, que também barra ler e gravar arquivo intocável (`read`, `edit`, `write`, `apply_patch`) | Não |
+| `pleno` sem decisão desviado ao `mecanico` | Hook `trava-pleno` | O plugin chama a mesma `trava-pleno`, e o `permission.task` barra subir de degrau | Não |
+| Travas de commit e de push | Sim | Sim | Sim: são do git, não do agente |
+| Verificadores e portão de entrega | Por comando, e o do plano também pelo hook `aviso-plano` | Por comando | Por comando |
+| Medidor de consumo, por comando | Sim | Sim: lê as sessões do banco do OpenCode | Não |
+| Medição diária e parecer automático | Sim (`aviso-consumo`) | Não | Não |
+| Avisos ao modelo e ao usuário | Sim | Não: o `aviso-lote`, por exemplo, não tem como existir, porque o plugin não recebe o id da resposta | Não |
+| Rodapé de contexto e custo, memória | Sim | Não | Não |
+| Proteções de cache | Sim | O OpenCode cacheia sozinho, por prefixo; o kit mantém o `AGENTS.md` estável | — |
+| Versão | 2.1.295 ou mais nova, para a trava que falha barrar | Só a 1.x: na 2.x o plugin não carrega, e nada avisa | — |
+
+Por que o OpenCode fica na 1.x: na 2.x, o plugin do `safety-net` não carrega, e nada avisa. O
+`conferir-maquina.sh` e o `aviso-travas` apontam a versão.
+
+Gemini CLI e Codex não são suportados: o kit não instala nada para eles. O que vale lá é o que não
+depende do agente. As travas de commit rodam em todo `git commit`, de qualquer ferramenta. O Codex
+lê o `AGENTS.md`, e com ele as regras do projeto. O Gemini CLI só o lê se ele estiver listado em
+`context.fileName`, nas configurações dele; e a página oficial avisa que, para contas gratuitas e do
+Google One, ele foi substituído pelo Antigravity CLI em 18/06/2026, que o kit não conferiu. Fontes,
+conferidas em 19/11/2026: [Codex](https://learn.chatgpt.com/docs/agent-configuration/agents-md),
+[Gemini CLI](https://geminicli.com/docs/cli/gemini-md/) e
+[OpenCode](https://opencode.ai/docs/rules/).
+
+### 17.2. A spec e as branches
+
+**Fora do git, a spec é uma cópia só, no disco.** Ela não muda quando você troca de branch.
+
+```
+main          a spec diz: "o pedido tem três status"
+feature/frete  você acrescenta um quarto status, e a spec passa a dizer quatro
+git checkout main
+              o código volta a ter três status; a spec continua dizendo quatro
+```
+
+A partir daí o agente trabalha na `main` acreditando num status que não existe nela, e o
+`commit-msg` cobra a spec contra o que mudou desde o último commit, não contra a branch.
+
+**No git, cada branch carrega a sua versão da spec.** Trocar de branch troca o código e a spec
+juntos, e o merge leva a mudança da spec junto com a do código, com conflito visível quando os dois
+lados mexeram no mesmo trecho.
+
+Por padrão, a instalação deixa a spec fora do git (passo 2 da seção 5.4). Para versioná-la, diga ao
+agente na instalação: ele deixa a `spec/` fora da lista do que o `pre-commit` barra, e o
+`commit-msg` passa a cobrar a spec no próprio commit (seção 10.2). Nunca vai ao git o que é da
+máquina ou da pessoa: caminhos absolutos, chaves, o `settings.local.json` e o que conflitaria entre
+devs.
+
+### 17.3. Vários devs no mesmo projeto
+
+Com mais de um dev, versionar a spec é altamente recomendado. Fora do git, cada um tem a sua cópia,
+e elas divergem sem ninguém ver: a regra que um acrescentou não chega ao outro, e o agente de cada
+um trabalha com uma verdade diferente. O grafo da feature pode guardar o mapa `dev_<n>: <nome>` (a
+seção "Frentes" explica): cada dev diz a sua frente uma vez, o nome vem do git e entra na spec versionada, e
+o agente das próximas sessões lê o mapa em vez de perguntar. Sem o nome no mapa, ele não executa
+tarefa de frente.
+
+Quem chega a um projeto que já usa o kit começa pela spec, não pela instalação:
+
+- **A spec veio no clone:** clonar o kit e pedir a frase. O agente vê o ambiente e só o põe em dia
+  naquela máquina.
+- **A spec não veio:** pedir ao colega o pacote do `spec/_fontes/backup.sh` dele, que leva a camada
+  de IA do projeto e a memória do runtime, e extrair na raiz do projeto antes de pedir a frase. Pedir
+  a frase antes cria uma segunda spec, escrita do zero, diferente da dele.
+
+Nos dois casos, a trava de commit é ligada em cada clone (`git config core.hooksPath
+spec/_fontes/hooks`), porque essa configuração não vai ao git. O `aviso-travas` lembra, com o
+comando.
+
+### 17.4. Instrução que vale para a máquina inteira
+
+O que é seu, e não do projeto — o idioma das respostas, o jeito de escrever commit, uma ferramenta
+que só a sua máquina tem — vai no arquivo de instrução do usuário (`~/.claude/CLAUDE.md` no Claude
+Code, `~/.config/opencode/AGENTS.md` no OpenCode), não no do projeto. No do projeto, entraria em todo clone de todo colega e seria pago em toda
+chamada de todos.
+
+---
+
+## 18. Alterar o kit sem quebrar os projetos
+
+### A regra que sustenta tudo
+
+**Nada de outro projeto nem dado pessoal entra no kit.** Nem nome de sistema, de cliente, de
+entidade, de método ou de tabela, nem e-mail ou caminho de uma máquina. O que é específico de um
+projeto vira lacuna a preencher na instalação. Laravel e Quasar aparecem porque o kit nasceu neles
+e é neles que foi provado.
+
+Quem segura a regra é a trava de genérico, o `verificar-generico.sh`, que só existe no kit: roda no
+commit e no push, pelos hooks de `.githooks/`, e no CI, a cada push, sobre a árvore de cada commit novo. Sem lista, e também no CI, ela acusa
+e-mail, pasta pessoal, pasta de projeto no servidor, segredo (chave, token, chave privada, senha
+dentro de URL), CPF, CNPJ, celular e domínio de órgão público. Com a lista local, que fica fora do
+repositório, acusa os nomes dela, e barra o commit e o push quando um projeto ao lado do kit não está
+na lista. Como ligar os hooks e
+preencher a lista está no [`LEIA-ME.md`](LEIA-ME.md#a-trava-de-genérico).
+
+### Para quem mantém o kit
+
+Cada projeto tem cópias instaladas que não se atualizam sozinhas, e uma mudança aqui pode quebrar
+todos de uma vez. O que fazer ao acrescentar uma peça, os testes que provam a mudança, a avaliação
+do agente e o lançamento de uma versão estão no [`LEIA-ME.md`](LEIA-ME.md), que é escrito para quem
+mexe no kit.
+
+---
+
+## 19. Problemas comuns
+
+Esta seção cobre os sintomas do dia a dia do ambiente já instalado. Os problemas de **instalar,
+atualizar e remover** têm lista própria, gerada de `instalador/problemas.py`, e o mesmo conteúdo sai
+por `npx prumo@1.0.0 problemas` ou em [PROBLEMAS.md](../PROBLEMAS.md).
+
+| Sintoma | Causa provável | Como resolver |
+|---|---|---|
+| O colega e você têm specs diferentes do mesmo projeto | Alguém pediu a frase num clone sem a `spec/`, e a instalação escreveu outra do zero | Fique com uma só: a de quem já usava, pelo pacote do `backup.sh` dele. Para não voltar a acontecer, versione a spec (seção 17.3) |
+| O agente não acha o kit pela frase | O kit não está na raiz da pasta dos projetos | Clone-o lá, ou diga no pedido onde ele está; para os blocos dos roteiros, `export PRUMO=<caminho>` |
+| O rodapé de contexto e custo não aparece | Falta `python3`, ou o bloco `statusLine` não está no `settings.json` | `python3 -V`, e teste com `echo '{"model":{"display_name":"x"},"transcript_path":""}' \| python3 .claude/statusline.py` |
+| O `pre-commit` ou o `commit-msg` não bloqueia nada | O hook não foi ativado | `git config core.hooksPath spec/_fontes/hooks` |
+| O `commit-msg` bloqueia um commit legítimo pela spec | O gatilho não sabe se a spec já descreve o que mudou | `git commit -m "..." -m "Spec-OK: <motivo>"` — mas confira antes se a spec realmente não precisava mudar |
+| O `commit-msg` reclama da spec toda vez | Gatilho largo demais | Ajuste `GATILHOS` no `spec-acompanha`, ou troque o modo de `*` para `A` |
+| Outros hooks do projeto pararam de funcionar | `core.hooksPath` substitui `.git/hooks/` inteiro | Mova os hooks antigos para `spec/_fontes/hooks/` |
+| Todo commit é recusado com "Rode: npm install" | Clone novo, num projeto que versiona pelo commit | `npm install` |
+| O check de release fica vermelho no PR ou MR | O commit do topo não tem tag `v*`, ou a tag subiu depois dele | Rodar o release e `git push --follow-tags`; se a tag já subiu, rodar o job de novo |
+| O push pelo botão do editor subiu o commit e não a tag | `push.followTags` desligado: o sincronizar do VS Code só leva tag com `git.followTagsWhenSync` | `git config push.followTags true`, e um `git push --follow-tags` para a tag que ficou |
+| O `spec-analyze` reporta "não se aplica" em tudo | Alguém rodou o `COMO-REPLICAR` por cima de um ambiente existente | Restaure do backup e use o `ATUALIZAR.md` |
+| O agente ignora a `spec/` e pergunta o básico | A entrevista do passo 4 ficou rasa | Volte ao `produto.md` e ao `estado.md` e preencha o que ficou vago |
+| Toda tarefa pequena parece cara | Os arquivos dos subagentes não existem | `ls .claude/agents/ .opencode/agents/` e compare com a tabela de `roteamento.md` |
+| Uma tarefa rodou num subagente embutido, no modelo caro | `Agent(claude)`, ou outro embutido, fora do `deny` do `settings.json` | `grep -c 'Agent(claude)' .claude/settings.json` tem que devolver 1; se não, acrescente ao `deny`, ao lado de `Explore`, `Plan` e `general-purpose` |
+| O portão sai vermelho com `instancia incompleta` | O bloco de variáveis do `verificar-entrega.sh` ainda tem o marcador `<...>` do kit | Preencha a variável que a mensagem nomeia, no topo do arquivo; para desligar uma etapa, deixe a variável vazia de propósito |
+| O `CLAUDE.md` aparece duas vezes no contexto do OpenCode | A linha `"instructions"` no `opencode.json` | Remova a linha: o OpenCode já lê `AGENTS.md` e `CLAUDE.md` sozinho |
+| A auditoria acusa nomes que existem | O inventário comprime famílias (`foo_*`) em vez de listar um por linha | Liste cada nome por extenso, uma por linha |
+| Material de IA apareceu no `git status` | O ignore não cobre, ou o arquivo já estava rastreado | Confira com `git check-ignore -v <caminho>` e `git ls-files docs/` |
+
+---
+
+## 20. Mapa de arquivos do kit
+
+```
+README.md                   # a porta de entrada: requisitos, instalar, atualizar e usar
+COMO-REPLICAR.md            # roteiro de INSTALAÇÃO (projeto que nunca teve)
+ATUALIZAR.md                # roteiro de ATUALIZAÇÃO (projeto que já tem)
+CHANGELOG.md                # uma seção por versão; cada versão é uma tag
+LICENSE                     # MIT
+.gitignore                  # o que não vai ao git: caches, pacote, estudos e resultados de avaliação
+
+docs/
+├── DOCUMENTACAO.md         # este arquivo: a referência técnica completa
+├── LEIA-ME.md              # para quem mantém o kit: como mudar sem regredir
+├── plans/                  # os planos datados, um por mudança de decisão, com índice
+└── estudos/                # material de trabalho (fora do git)
+
+maquina.json                # o manifesto das cópias diretas, das instâncias e do catálogo de opcionais
+package.json                # o pacote npm: versão, bin, files e o prepack
+instalar.py                 # a linha de comando da instalação: respostas, perguntas e etapas
+atualizar.py                # a parte mecânica das duas portas: diagnostica e traz as cópias diretas
+remover.py                  # a remoção: tira o que o kit pôs, e só isso
+conferir-maquina.sh         # o primeiro comando dos roteiros: git, bash, python3 e o runtime
+testar.sh                   # todos os harnesses do kit, o mesmo que o CI roda a cada push
+backup.sh                   # empacota a camada de IA fora do repositório
+verificar-generico.permitidos  # as exceções da trava de genérico, lidas na raiz do repositório
+
+bin/prumo.mjs            # o shim do npx: caminho, --version, --help e o repasse ao Python
+instalador/                 # as etapas do instalador: respostas, perguntas, ações, cópias, git e pendências
+skills/ambiente-ia/SKILL.md # o roteador: acha o kit, confere se o projeto tem o ambiente e escolhe o roteiro
+historico/                  # o histórico gerado para o modo pacote (fora do git)
+tests/                      # os harnesses do kit, um por módulo; o testar.sh acha todos pelo nome
+
+pecas/                      # tudo o que vai ao projeto
+├── spec/                   # o pipeline e as skills de spec, mais os templates
+├── claude/                 # o lado Claude Code: settings, agentes (gerados), hooks, rodapé e medidores
+├── opencode/               # o lado OpenCode: agentes (gerados), plugin e package.json
+├── hooks/                  # os git hooks: pre-commit, commit-msg, pre-push e spec-acompanha
+├── scripts/                # o que vai ao spec/_fontes/: verificadores, instalar-review, fixtures e harnesses
+├── mcp/                    # os dois arquivos de configuração de MCP
+├── ci/                     # o modelo do check de release no PR (GitHub) ou MR (GitLab)
+└── memory/                 # as memórias do runtime, mais o índice
+
+manutencao/                 # só de quem mantém o kit; nada daqui vai ao pacote
+├── verificar-generico.sh   # a trava de genérico; ao lado, os verificadores de versão e de links da doc
+├── agentes/                # fonte única dos agentes: corpo e cabeçalho por runtime
+├── gerar-agentes.py        # escreve os agentes de pecas/claude/ e pecas/opencode/ a partir da fonte
+├── gerar-historico.py      # o histórico que vai no pacote, no prepack
+├── historico-retido        # versões antigas que o pacote leva sem conteúdo
+└── avaliacao/              # medição de qualidade do kit
+
+.github/workflows/          # o CI do próprio kit: testar e publicar
+.githooks/                  # os hooks do próprio kit: trava de genérico e Conventional Commits
+```
+
+### Onde continuar
+
+| Quero | Leia |
+|---|---|
+| Instalar em um projeto | [`COMO-REPLICAR.md`](../COMO-REPLICAR.md) |
+| Atualizar um projeto | [`ATUALIZAR.md`](../ATUALIZAR.md) |
+| Entender o instalador, as perguntas e a publicação | [seção 16B](#16b-o-instalador-por-linha-de-comando) |
+| Mudar o próprio kit | [`LEIA-ME.md`](LEIA-ME.md) |
+| Ver o pipeline em detalhe | [`pecas/spec/SKILL.md`](../pecas/spec/SKILL.md) |
+| Ver as checagens da auditoria | [`pecas/spec/analyze/SKILL.md`](../pecas/spec/analyze/SKILL.md) |
+| Ver as regras de custo, com os números | [`pecas/spec/templates/operacao-barata.md`](../pecas/spec/templates/operacao-barata.md) |
+| Ver como se decide a profundidade | [`pecas/spec/templates/roteamento.md`](../pecas/spec/templates/roteamento.md) |

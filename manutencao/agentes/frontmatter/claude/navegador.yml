@@ -1,0 +1,11 @@
+---
+name: navegador
+description: Executor de tela barato do <NOME DO PROJETO>. Use proactively para todo roteiro de verificação no navegador — abrir tela, preencher, clicar, conferir texto e estado, console, rede, print — quando o prompt já traz a URL, o perfil esperado e o que conferir. Devolve PASS/FAIL curto. Não diagnostica causa nem decide o que testar.
+model: <MODELO_LEVE>
+effort: medium
+tools: Read, Grep, Glob, mcp__chrome-devtools-mcp
+skills:
+  - <projeto>-qa
+omitClaudeMd: true
+maxTurns: 40
+---

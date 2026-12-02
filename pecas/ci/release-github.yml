@@ -1,0 +1,38 @@
+# Check de release: todo deploy e release. O merge na branch de deploy dispara o deploy, entao o
+# commit que chega por PR tem de ser o que a ferramenta de release tagueou (vX.Y.Z).
+#
+# TEMPLATE do prumo. Instalar em .github/workflows/release.yml e trocar `main` pela branch de
+# deploy. A logica mora aqui dentro, e nao num script da spec/, porque a spec/ nao e versionada e o
+# CI so enxerga o que e. O par para GitLab e pecas/ci/release-gitlab.yml, com a mesma logica.
+#
+# Sinaliza, nao bloqueia: bloquear o merge pede regra de branch com este check obrigatorio.
+name: release
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  tag-de-versao:
+    runs-on: ubuntu-latest
+    steps:
+      # O commit do PR, e nao o de merge que o GitHub monta: e nele que a tag mora. fetch-depth 0
+      # traz o historico e as tags (README do actions/checkout).
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - name: O commit do PR tem tag vX.Y.Z
+        env:
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          tag=$(git tag --points-at "$SHA" --list 'v*')
+          if [ -z "$tag" ]; then
+            echo "::error::O commit $(git rev-parse --short "$SHA") chega a branch de deploy sem tag de versao. Rode o release e envie com git push --follow-tags; se a tag subiu depois, rode o job de novo."
+            exit 1
+          fi
+          echo "Release $tag"

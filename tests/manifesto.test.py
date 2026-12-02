@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""Prova do manifesto da instalacao (maquina.json, o ManifestoInstalacao).
+
+Toda copia do Passo 6 tem entrada em pecas ou instancias, toda origem existe no kit, sinal e opcional
+caem no que o instalador conhece, as lacunas aparecem na origem, e o pecas/claude/settings.json so chama
+.claude/ que esta no manifesto. O manifesto real e lido; MAQUINA_JSON aponta para outra copia, e assim
+a mutacao roda sem tocar no real.
+"""
+import json
+import os
+import re
+import sys
+
+AQUI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+falhas = []
+
+
+def conferir(nome, ok):
+    print(("ok     " if ok else "FALHA  ") + nome)
+    if not ok:
+        falhas.append(nome)
+
+
+def ler(caminho):
+    with open(caminho, encoding="utf-8") as f:
+        return f.read()
+
+
+def strings(valor):
+    """Todas as strings de um JSON, em qualquer profundidade."""
+    if isinstance(valor, str):
+        yield valor
+    elif isinstance(valor, dict):
+        for v in valor.values():
+            yield from strings(v)
+    elif isinstance(valor, list):
+        for v in valor:
+            yield from strings(v)
+
+
+# Escrito aqui, nao lido do roteiro: a copia nova que entrar no Passo 6 sem entrada no manifesto faz o
+# teste ficar vermelho, em vez de sumir sem ninguem notar.
+COPIAS_PASSO_6 = [
+    ("pecas/spec/analyze/SKILL.md", ".claude/skills/spec-analyze/SKILL.md"),
+    ("pecas/spec/templates/feature.md", "spec/_fontes/feature.md"),
+    ("backup.sh", "spec/_fontes/backup.sh"),
+    ("pecas/scripts/verificar-inventario.sh", "spec/_fontes/verificar-inventario.sh"),
+    ("pecas/hooks/spec-acompanha", "spec/_fontes/hooks/spec-acompanha"),
+    ("pecas/claude/settings.json", ".claude/settings.json"),
+    ("pecas/claude/settings.local.json", ".claude/settings.local.json"),
+    ("pecas/claude/hooks/safety-net.fixtures.txt", ".claude/hooks/safety-net.fixtures.txt"),
+    ("pecas/claude/agents/mecanico.md", ".claude/agents/mecanico.md"),
+    ("pecas/claude/agents/pleno.md", ".claude/agents/pleno.md"),
+    ("pecas/claude/agents/levantamento.md", ".claude/agents/levantamento.md"),
+    ("pecas/claude/agents/navegador.md", ".claude/agents/navegador.md"),
+    ("pecas/opencode/agents/mecanico.md", ".opencode/agents/mecanico.md"),
+    ("pecas/opencode/agents/navegador.md", ".opencode/agents/navegador.md"),
+    ("pecas/opencode/agents/pleno.md", ".opencode/agents/pleno.md"),
+    ("pecas/mcp/mcp.json", ".mcp.json"),
+    ("pecas/mcp/opencode.json", "opencode.json"),
+    ("pecas/scripts/verificar-comentarios.sh", "spec/_fontes/verificar-comentarios.sh"),
+    ("pecas/scripts/verificar-documentacao.sh", "spec/_fontes/verificar-documentacao.sh"),
+    ("pecas/scripts/verificar-template.sh", "spec/_fontes/verificar-template.sh"),
+    ("pecas/scripts/verificar-entrega.sh", "spec/_fontes/verificar-entrega.sh"),
+]
+
+# Os sete caminhos do Passo 2 que a escolha do usuario cobre (docs/ vai sempre, e e o time).
+ESCOLHA_PASSO_2 = [".claude", ".opencode", "CLAUDE.md", "AGENTS.md", ".mcp.json", "opencode.json", "spec/"]
+
+caminho = os.environ.get("MAQUINA_JSON", os.path.join(AQUI, "maquina.json"))
+m = json.loads(ler(caminho))
+pecas, instancias, catalogo = m["pecas"], m["instancias"], m["opcionais"]
+entradas = pecas + instancias
+
+sem_entrada = [f"{o} -> {d}" for o, d in COPIAS_PASSO_6
+               if not any(e["origem"] == o and e["destino"] == d for e in entradas)]
+conferir("passo 6: toda copia de hoje tem entrada em pecas ou instancias"
+         + (f" (faltam {sem_entrada})" if sem_entrada else ""), not sem_entrada)
+
+# A origem se resolve no kit (AQUI), nunca na copia do manifesto: pasta vale por arquivo, e fixtures e pasta
+faltam = [e["origem"] for e in entradas if not os.path.exists(os.path.join(AQUI, e["origem"]))]
+conferir("toda origem existe no kit" + (f" (faltam {faltam})" if faltam else ""), not faltam)
+
+conferir("toda instancia tem sinal claude, opencode ou spec",
+         all(i["sinal"] in ("claude", "opencode", "spec") for i in instancias))
+
+# Opcional fora do catalogo fica sem pergunta nem padrao no instalador
+fora = [e["opcional"] for e in entradas if "opcional" in e and e["opcional"] not in catalogo]
+conferir("todo opcional de peca ou instancia esta no catalogo" + (f" (fora: {fora})" if fora else ""), not fora)
+
+
+def item_valido(v):
+    # padrao e `is True` de proposito: 1 == True em Python, e o manifesto diz true, nao 1
+    padrao_ok = "padrao" in v and (v["padrao"] is True or v["padrao"] is None or v["padrao"] == "sinal")
+    return padrao_ok and v.get("decide") in ("usuario", "agente") and isinstance(v.get("descricao"), str) \
+        and v["descricao"].strip() != ""
+
+
+ruins = [k for k, v in catalogo.items() if not item_valido(v)]
+conferir("todo item do catalogo tem padrao e decide validos, e descricao" + (f" (ruins: {ruins})" if ruins else ""),
+         not ruins)
+
+conferir("o catalogo tem rodape com padrao e decisao", item_valido(catalogo.get("rodape", {})))
+statusline = [p for p in pecas if p["origem"] in ("pecas/claude/statusline.py", "pecas/claude/statusline.test.py")]
+conferir("as duas pecas do statusline sao do opcional rodape",
+         len(statusline) == 2 and all(p.get("opcional") == "rodape" for p in statusline))
+# Sem tabela de preço fixa: o precos.json é do projeto, escrito no fim da instalação (ver a receita).
+conferir("o kit não traz tabela de preço: nenhuma peça pecas/claude/precos.json",
+         not any(p["origem"] == "pecas/claude/precos.json" for p in pecas))
+fora_requer = sorted({k for e in entradas for k in e.get("requer", []) if k not in catalogo})
+conferir("toda chave de requer existe no catalogo" + (f" (fora: {fora_requer})" if fora_requer else ""),
+         not fora_requer)
+duplos = [e["origem"] for e in entradas if "opcional" in e and "requer" in e]
+conferir("nenhuma entrada tem opcional e requer juntos" + (f" ({duplos})" if duplos else ""), not duplos)
+
+# Marcador que nao esta na origem nunca seria trocado: o agente procuraria uma lacuna que nao existe
+sem_marcador = []
+for i in instancias:
+    arq = os.path.join(AQUI, i["origem"])
+    texto = ler(arq) if os.path.isfile(arq) else ""
+    sem_marcador += [f"{i['origem']}: {mk}" for mk in i["lacunas"] if mk not in texto]
+conferir("todo marcador de lacunas aparece literalmente na origem"
+         + (f" (faltam {sem_marcador})" if sem_marcador else ""), not sem_marcador)
+
+# O Passo 1 manda rodar o medir-mcp.py para anotar o custo fixo dos servers: sem a peca no custo, o
+# projeto nao recebe o script e o total nao sai
+conferir("o pecas/claude/medir-mcp.py e peca do opcional custo, sinal claude e sem core",
+         any(p["origem"] == "pecas/claude/medir-mcp.py" and p["destino"] == ".claude/medir-mcp.py"
+             and p.get("sinal") == "claude" and p.get("opcional") == "custo" and not p.get("core")
+             for p in pecas))
+
+# Um .claude chamado por python3 no settings sem destino no manifesto fica sem instalar no projeto
+chamados = {c for s in strings(json.loads(ler(os.path.join(AQUI, "pecas", "claude", "settings.json"))))
+            for c in re.findall(r'python3\s+"?(?:\$CLAUDE_PROJECT_DIR/)?(\.claude/[^\s"\':)]+)', s)}
+sem_destino = sorted(chamados - {e["destino"] for e in entradas})
+conferir("todo .claude que o pecas/claude/settings.json chama por python3 tem destino no manifesto"
+         + (f" (faltam {sem_destino})" if sem_destino else ""), bool(chamados) and not sem_destino)
+
+ignorar = m["ignorar"]
+conferir("ignorar.time e docs/ e ignorar.escolha tem os sete caminhos do Passo 2",
+         ignorar["time"] == ["docs/"] and sorted(ignorar["escolha"]) == sorted(ESCOLHA_PASSO_2))
+
+# O catálogo aparece para quem instala: a descrição sai acentuada, como o resto da tela
+sem_acento = re.compile(r"\b(so|codigo|portao|comentario|expressao|nao|padrao|configuracao|memoria)\b")
+sem = sorted(k for k, v in m["opcionais"].items() if sem_acento.search(v.get("descricao", "")))
+conferir("as descrições do catálogo saem acentuadas" + (f" (sem acento: {sem})" if sem else ""), not sem)
+
+print(f"manifesto: {len(falhas)} falha(s)")
+sys.exit(1 if falhas else 0)

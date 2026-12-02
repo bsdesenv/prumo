@@ -1,0 +1,21 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "<MODELO_PRINCIPAL>",
+  "small_model": "<MODELO_LEVE>",
+  "agent": {
+    "explore": {
+      "model": "<MODELO_PRINCIPAL>"
+    }
+  },
+  "compaction": {
+    "auto": true,
+    "prune": true,
+    "reserved": 10000
+  },
+  "mcp": {
+    "laravel-boost": {
+      "type": "local",
+      "command": ["php", "<CAMINHO_ABSOLUTO_ARTISAN>", "boost:mcp", "--quiet"]
+    }
+  }
+}

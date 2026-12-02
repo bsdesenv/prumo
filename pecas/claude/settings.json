@@ -1,0 +1,266 @@
+{
+  "_comentario": "Base generica. As entradas de build do framework de front entram no marcador __FRONT_BUILD_DIRS__, e os comandos de verificacao obrigatoria deste stack no marcador __COMANDOS_DE_VERIFICACAO__ (ver docs/LEIA-ME.md). O allow so tem leitura e verificacao: nada que escreva, mova ou apague. O hook PreToolUse roda mesmo no que esta liberado, entao a trava de comando destrutivo segue cobrindo. Sem esse allow, cada lint, cada git diff e cada sed custa um turno inteiro de permissao, e turno negado paga o contexto inteiro sem produzir nada.",
+  "enableAllProjectMcpServers": true,
+  "_comentario_esforco": "A sessao abre em high (F1, 13/11/2026): em xhigh, o raciocinio da principal era 22% do custo. Subir com /effort xhigh quando a tarefa pedir. O settings do projeto vence o do usuario.",
+  "effortLevel": "high",
+  "_comentario_atribuicao": "Nenhum commit nem PR leva a marca do Claude Code (Co-Authored-By, Generated with): o attribution vazio a esconde, em todo projeto. O commit-msg do kit recusa a marca que escapar.",
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
+  "permissions": {
+    "deny": [
+      "Read(**/vendor/**)",
+      "Edit(**/vendor/**)",
+      "Write(**/vendor/**)",
+      "Read(**/node_modules/**)",
+      "Edit(**/node_modules/**)",
+      "Write(**/node_modules/**)",
+      "Read(.env)",
+      "Edit(.env)",
+      "Write(.env)",
+      "Read(**/.env*)",
+      "Edit(**/.env*)",
+      "Write(**/.env*)",
+      "Read(**/storage/**)",
+      "Edit(**/storage/**)",
+      "Write(**/storage/**)",
+      "Read(**/bootstrap/cache/**)",
+      "Edit(**/bootstrap/cache/**)",
+      "Write(**/bootstrap/cache/**)",
+      "Read(**/database/seeders/**)",
+      "Edit(**/database/seeders/**)",
+      "Write(**/database/seeders/**)",
+      "Read(**/database/factories/**)",
+      "Edit(**/database/factories/**)",
+      "Write(**/database/factories/**)",
+      "Read(**/package-lock.json)",
+      "Edit(**/package-lock.json)",
+      "Write(**/package-lock.json)",
+      "Read(**/yarn.lock)",
+      "Edit(**/yarn.lock)",
+      "Write(**/yarn.lock)",
+      "Read(**/pnpm-lock.yaml)",
+      "Edit(**/pnpm-lock.yaml)",
+      "Write(**/pnpm-lock.yaml)",
+      "Read(**/composer.lock)",
+      "Edit(**/composer.lock)",
+      "Write(**/composer.lock)",
+      "Read(**/dist/**)",
+      "Edit(**/dist/**)",
+      "Write(**/dist/**)",
+      "Read(**/dist-*/**)",
+      "Edit(**/dist-*/**)",
+      "Write(**/dist-*/**)",
+      "Read(**/coverage/**)",
+      "Edit(**/coverage/**)",
+      "Write(**/coverage/**)",
+      "Read(**/.git/**)",
+      "Edit(**/.git/**)",
+      "Write(**/.git/**)",
+      "Read(**/.github/**)",
+      "Edit(**/.github/**)",
+      "Write(**/.github/**)",
+      "Read(**/.idea/**)",
+      "Edit(**/.idea/**)",
+      "Write(**/.idea/**)",
+      "Read(**/.vscode/**)",
+      "Edit(**/.vscode/**)",
+      "Write(**/.vscode/**)",
+      "Read(**/.cache/**)",
+      "Edit(**/.cache/**)",
+      "Write(**/.cache/**)",
+      "Read(**/.gitlab-ci.yml)",
+      "Edit(**/.gitlab-ci.yml)",
+      "Write(**/.gitlab-ci.yml)",
+      "Read(**/Dockerfile*)",
+      "Edit(**/Dockerfile*)",
+      "Write(**/Dockerfile*)",
+      "Read(**/docker-compose*.yml)",
+      "Edit(**/docker-compose*.yml)",
+      "Write(**/docker-compose*.yml)",
+      "Read(**/*.log)",
+      "Edit(**/*.log)",
+      "Write(**/*.log)",
+      "Read(**/*.bak)",
+      "Edit(**/*.bak)",
+      "Write(**/*.bak)",
+      "Read(**/*.backup)",
+      "Edit(**/*.backup)",
+      "Write(**/*.backup)",
+      "Read(**/*.tmp)",
+      "Edit(**/*.tmp)",
+      "Write(**/*.tmp)",
+      "Read(**/*.swp)",
+      "Edit(**/*.swp)",
+      "Write(**/*.swp)",
+      "Read(**/*~)",
+      "Edit(**/*~)",
+      "Write(**/*~)",
+      "__FRONT_BUILD_DIRS__",
+      "Agent(Explore)",
+      "Agent(Plan)",
+      "Agent(general-purpose)",
+      "Agent(claude)"
+    ],
+    "allow": [
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)",
+      "Bash(git branch:*)",
+      "Bash(git check-ignore:*)",
+      "Bash(ls:*)",
+      "Bash(find:*)",
+      "Bash(grep:*)",
+      "Bash(rg:*)",
+      "Bash(cat:*)",
+      "Bash(head:*)",
+      "Bash(tail:*)",
+      "Bash(wc:*)",
+      "Bash(sed -n:*)",
+      "Bash(awk:*)",
+      "Bash(sort:*)",
+      "Bash(uniq:*)",
+      "Bash(comm:*)",
+      "Bash(diff:*)",
+      "Bash(file:*)",
+      "Bash(basename:*)",
+      "Bash(dirname:*)",
+      "Bash(mkdir -p /tmp/claude-:*)",
+      "Bash(python3 .claude/medir-consumo.py:*)",
+      "Bash(python3 .claude/medir-mcp.py:*)",
+      "Bash(sh .claude/hooks/safety-net.test.sh)",
+      "Bash(python3 .claude/hooks/aviso-lote.test.py)",
+      "Bash(node .opencode/plugins/safety-net.test.mjs)",
+      "Bash(bash spec/_fontes/verificar-inventario.sh)",
+      "Bash(sh spec/_fontes/verificar-inventario.sh)",
+      "Bash(sh spec/_fontes/verificar-documentacao.sh)",
+      "Bash(sh spec/_fontes/verificar-comentarios.sh:*)",
+      "Bash(sh spec/_fontes/verificar-template.sh:*)",
+      "Bash(sh spec/_fontes/verificar-plano.sh:*)",
+      "Bash(sh spec/_fontes/verificar-entrega.sh)",
+      "Bash(sh spec/_fontes/verificar-entrega.test.sh)",
+      "Bash(sh spec/_fontes/verificar.test.sh)",
+      "__COMANDOS_DE_VERIFICACAO__"
+    ]
+  },
+  "statusLine": {
+    "type": "command",
+    "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/statusline.py\""
+  },
+  "_comentario_travas": "Trava que falha barra: o onFailure block no safety-net e na trava-pleno faz o Claude Code barrar a chamada quando o hook nao inicia, estoura o tempo, sai com codigo diferente de 0 e 2 ou devolve JSON invalido, em vez de deixar passar. Requer Claude Code 2.1.295 ou mais novo. Trava desligada, que nao roda e por isso nao barra, o aviso-travas avisa ao usuario na abertura e no fim de cada resposta.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/safety-net.sh\"",
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__chrome-devtools-mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-delegacao.py\""
+          }
+        ]
+      },
+      {
+        "matcher": "Agent|Task",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/trava-pleno.py\"",
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "PostToolBatch": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-lote.py\""
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-contexto.py\""
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-contexto.py\""
+          },
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-travas.py\""
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash|Read",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-leitura.py\""
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-plano.py\""
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "startup|clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-consumo.py\"",
+            "timeout": 20
+          },
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-kit.py\"",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-travas.py\"",
+            "timeout": 20
+          }
+        ]
+      }
+    ]
+  },
+  "env": {
+    "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "200000",
+    "BASH_MAX_OUTPUT_LENGTH": "15000"
+  }
+}

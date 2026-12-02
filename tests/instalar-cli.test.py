@@ -1,0 +1,518 @@
+"""Prova o contrato da linha de comando e das respostas do instalar, sobre um kit falso.
+
+O kit falso tem cópia do instalar.py, instalador/ (só __init__ e respostas) e um maquina.json
+com o catálogo. A linha de comando roda por subprocess, sem TTY; o resolver roda em processo,
+com um perguntar falso que grava o que recebe. Sai 1 se alguma prova falhou.
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ORIGEM = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+RESULTADOS = []
+FALHAS = []
+
+CATALOGO = {
+    "custo": {"padrao": True, "decide": "usuario",
+              "descricao": "medidor, avisos de consumo e skill consumo"},
+    "rodape": {"padrao": True, "decide": "usuario",
+               "descricao": "statusline com custo, contexto e cache"},
+    "release": {"padrao": "sinal", "decide": "usuario",
+                "descricao": "commitlint, pre-push e check de release no CI"},
+    "verificar-comentarios": {"padrao": None, "decide": "agente",
+                              "descricao": "verificador de comentários"},
+    "verificar-documentacao": {"padrao": None, "decide": "agente",
+                               "descricao": "verificador de documentação"},
+    "verificar-template": {"padrao": None, "decide": "agente", "descricao": "verificador de template"},
+    "verificar-entrega": {"padrao": None, "decide": "agente", "descricao": "verificador de entrega"},
+    "navegador": {"padrao": None, "decide": "agente", "descricao": "agente navegador nos dois runtimes"},
+}
+
+
+def conferir(nome, ok):
+    RESULTADOS.append(nome)
+    if not ok:
+        FALHAS.append(nome)
+    print(("ok" if ok else "FALHA").ljust(7) + nome)
+
+
+class Pergunta:
+    """Perguntar falso: responde só às chaves que recebe, como um terminal faria."""
+
+    def __init__(self, resposta=None):
+        self.resposta = resposta or {}
+        self.chamadas = []
+
+    def __call__(self, itens):
+        self.chamadas.append(itens)
+        pedidas = {i["chave"] for i in itens}
+        modulos = next((i for i in itens if i["chave"] == "modulos"), None)
+        if modulos is not None and any("opcionais." + k in self.resposta for k in modulos["opcoes"]):
+            resto = {k: v for k, v in self.resposta.items() if k in pedidas and k != "modulos"}
+            resto["modulos"] = [k for k in modulos["opcoes"]
+                                if self.resposta.get("opcionais." + k) is True]
+            return resto
+        return {k: v for k, v in self.resposta.items() if k in pedidas}
+
+
+def chaves_por_chamada(pergunta):
+    return [[i["chave"] for i in c] for c in pergunta.chamadas]
+
+
+def pares(r):
+    return {k: (r["valor"][k], r["origem"][k]) for k in r["valor"]}
+
+
+def confere_pares(r, esperado):
+    p = pares(r)
+    return all(p.get(k) == v for k, v in esperado.items())
+
+
+def args(**kw):
+    a = {"etapas": ["ignorar", "maquina", "trava"], "runtimes": None, "opcionais": {},
+         "ignorar": None, "trava": None, "anterior": None, "modelos": None}
+    a.update(kw)
+    return a
+
+
+def montar_kit(base):
+    kit = os.path.join(base, "kit")
+    shutil.copytree(os.path.join(ORIGEM, "instalador"), os.path.join(kit, "instalador"),
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copy(os.path.join(ORIGEM, "instalar.py"), kit)
+    # O motor de verdade, com um atualizar vazio: o contrato da linha de comando roda inteiro,
+    # sem tocar nas peças do kit real. Ele responde "kit limpo, sem git" à conferência do kit sujo.
+    with open(os.path.join(kit, "atualizar.py"), "w", encoding="utf-8") as f:
+        f.write("GIT = False\n\n\ndef alteradas():\n    return []\n\n\n"
+                "def main(argv=None, resultado=None):\n    return 0\n")
+    with open(os.path.join(kit, "maquina.json"), "w", encoding="utf-8") as f:
+        json.dump({"pecas": [], "instancias": [], "pastas": [],
+                   "ignorar": {"time": [], "escolha": []}, "opcionais": CATALOGO},
+                  f, indent=1, ensure_ascii=False)
+    return kit
+
+
+def projeto(base, nome, git=False, kit_json=None):
+    p = os.path.join(base, "projetos", nome)
+    os.makedirs(p)
+    if git:
+        sh_git(p, "init", "-q")
+    if kit_json is not None:
+        os.makedirs(os.path.join(p, "spec", "_fontes"))
+        with open(os.path.join(p, "spec", "_fontes", "kit.json"), "w", encoding="utf-8") as f:
+            json.dump(kit_json, f)
+    return p
+
+
+def toca(p, *rels):
+    """Cria arquivos vazios (ou pastas, quando o caminho termina em /) dentro do projeto."""
+    for rel in rels:
+        caminho = os.path.join(p, rel)
+        if rel.endswith("/"):
+            os.makedirs(caminho, exist_ok=True)
+        else:
+            os.makedirs(os.path.dirname(caminho), exist_ok=True)
+            open(caminho, "w").close()
+
+
+def sh_git(p, *args_git):
+    return subprocess.run(["git", "-C", p, *args_git], capture_output=True, text=True)
+
+
+def cli(kit, *args_cli):
+    return subprocess.run([sys.executable, os.path.join(kit, "instalar.py"), *args_cli],
+                          stdin=subprocess.DEVNULL, capture_output=True, text=True)
+
+
+def provas(base):
+    home = os.path.join(base, "home")
+    os.makedirs(home)
+    gitcfg = os.path.join(base, "gitconfig")
+    with open(gitcfg, "w") as f:
+        f.write("[user]\n\tname = teste\n\temail = teste@example.com\n[commit]\n\tgpgsign = false\n")
+    os.environ["HOME"] = home
+    os.environ["GIT_CONFIG_GLOBAL"] = gitcfg
+    os.environ["GIT_CONFIG_NOSYSTEM"] = "1"
+
+    kit = montar_kit(base)
+    sys.path.insert(0, kit)
+    from instalador import respostas as R  # o do kit falso, não o instalador do repositório
+
+    manifesto = {"pecas": [], "opcionais": CATALOGO}
+
+    def resolve(p, pergunta=None, **kw):
+        return R.resolver(p, manifesto, args(**kw), pergunta)
+
+    # --- linha de comando ---
+    r = cli(kit, "--help")
+    conferir("--help lista as chaves de --opcional do catálogo",
+             r.returncode == 0 and all(c in r.stdout for c in CATALOGO))
+    conferir("--help traz a descrição de cada chave e exemplos",
+             all(v["descricao"] in r.stdout for v in CATALOGO.values()) and "exemplos" in r.stdout)
+
+    proj_cli = projeto(base, "cli")
+    r = cli(kit, "--projeto", proj_cli, "--opcional", "xyz=sim")
+    conferir("chave fora do catálogo sai 2 listando as válidas",
+             r.returncode == 2 and all(c in r.stderr for c in CATALOGO))
+    r = cli(kit, "--projeto", proj_cli, "--opcional", "custo=talvez")
+    conferir("valor fora de sim ou nao sai 2", r.returncode == 2)
+    r = cli(kit, "--projeto", proj_cli, "--runtimes", "claude,gemini")
+    conferir("runtime desconhecido sai 2", r.returncode == 2)
+    r = cli(kit, "--projeto", proj_cli, "--etapa", "deploy")
+    conferir("etapa desconhecida sai 2", r.returncode == 2)
+    r = cli(kit, "--projeto", proj_cli, "--etapa", "maquina")
+    conferir("sem TTY e sem runtimes, com a etapa maquina, sai 2 nomeando --runtimes",
+             r.returncode == 2 and "--runtimes" in r.stderr)
+    r = cli(kit, "--projeto", proj_cli, "--etapa", "ignorar")
+    conferir("--etapa ignorar não pede runtimes", r.returncode == 0)
+
+    sub = os.path.join(kit, "sub")
+    os.makedirs(sub)
+    r = cli(kit, "--projeto", kit, "--runtimes", "claude")
+    conferir("--projeto igual ao kit sai 1", r.returncode == 1)
+    r = cli(kit, "--projeto", sub, "--runtimes", "claude")
+    conferir("--projeto dentro do kit sai 1", r.returncode == 1)
+    r = cli(kit, "--projeto", os.path.join(base, "nao-existe"), "--runtimes", "claude")
+    conferir("--projeto inexistente sai 1", r.returncode == 1)
+
+    r = cli(kit, "--projeto", proj_cli, "--runtimes", "claude", "--opcional", "custo=nao",
+            "--ignorar", "maquina", "--etapa", "maquina", "--etapa", "ignorar")
+    conferir("stdout traz as ações executadas e a frase de passagem",
+             r.returncode == 0 and "Instalando" in r.stdout
+             and "já estavam no lugar" in r.stdout  # o atualizar vazio não escreveu nada
+             and "Continue a instalação do ambiente de IA. O kit está em " in r.stdout)
+
+    # --- precedência, chave a chave ---
+    p1 = projeto(base, "precedencia", git=True,
+                 kit_json={"runtimes": ["claude"], "opcionais": {"release": False},
+                           "git": {"ignorar": "time", "versionar": "nenhum"}})
+    perg1 = Pergunta({"trava": True, "opcionais.custo": True, "ignorar": "maquina", "runtimes": ["claude"]})
+    r1 = resolve(p1, perg1, runtimes=["opencode"], opcionais={"custo": False})
+    conferir("precedência: flag, kit.json e terminal valem chave a chave", confere_pares(r1, {
+        "runtimes": (["opencode"], "flag"),
+        "opcionais.custo": (False, "flag"),
+        "opcionais.release": (False, "kit.json"),
+        "ignorar": ("time", "kit.json"),
+        "versionar": ("nenhum", "kit.json"),
+        "trava": (True, "tty"),
+    }))
+    conferir("o terminal só pergunta o que flag e kit.json não responderam",
+             chaves_por_chamada(perg1) == [["trava"]])
+    conferir("gravaveis leva só flag, tty e deteccao, na forma do kit.json",
+             R.gravaveis(r1) == {"runtimes": ["opencode"],
+                                 "opcionais": {"custo": False, "rodape": False},
+                                 "git": {"trava": True}})
+
+    # --- reabrir as escolhas: o gravado vira padrão, e quem não responde fica com ele ---
+    p_re = projeto(base, "reabrir", git=True,
+                   kit_json={"runtimes": ["claude"], "opcionais": {"custo": True, "rodape": False},
+                             "git": {"ignorar": "time", "versionar": "docs", "trava": True}})
+    perg_re = Pergunta({"versionar": "ambos"})
+    r_re = resolve(p_re, perg_re, reconfigurar=True)
+    conferir("reabrir: versionar é perguntado com o gravado como padrão",
+             any(i["chave"] == "versionar" and i.get("padrao") == "docs" for c in perg_re.chamadas for i in c))
+    conferir("reabrir: a resposta nova vale, com origem tty",
+             confere_pares(r_re, {"versionar": ("ambos", "tty")}))
+    conferir("reabrir: o que não foi respondido fica com o gravado",
+             confere_pares(r_re, {"ignorar": ("time", "kit.json"), "trava": (True, "kit.json"),
+                                  "runtimes": (["claude"], "kit.json")}))
+    r_vazio = resolve(p_re, Pergunta({}), reconfigurar=True)
+    conferir("reabrir sem resposta: tudo volta com o gravado, origem kit.json",
+             confere_pares(r_vazio, {"versionar": ("docs", "kit.json"), "ignorar": ("time", "kit.json")}))
+    perg_norm = Pergunta({})
+    resolve(p_re, perg_norm)
+    conferir("sem reabrir: escolha gravada não é perguntada de novo",
+             all("versionar" not in chaves and "ignorar" not in chaves for chaves in chaves_por_chamada(perg_norm)))
+
+    # --- terminal: runtimes primeiro, depois o resto ---
+    p2 = projeto(base, "terminal", git=True)
+    toca(p2, ".claude/")
+    perg2 = Pergunta({"runtimes": ["claude", "opencode"], "opcionais.custo": False,
+                      "opcionais.release": True, "ignorar": "maquina", "trava": True})
+    r2 = resolve(p2, perg2)
+    conferir("terminal responde runtimes, módulos, ignorar e trava", confere_pares(r2, {
+        "runtimes": (["claude", "opencode"], "tty"),
+        "opcionais.custo": (False, "tty"),
+        "opcionais.rodape": (False, "tty"),
+        "opcionais.release": (True, "tty"),
+        "ignorar": ("maquina", "tty"),
+        "trava": (True, "tty"),
+    }))
+    conferir("terminal pergunta em duas chamadas, runtimes primeiro",
+             chaves_por_chamada(perg2) == [["runtimes"], ["modulos", "versionar", "ignorar", "trava"]]
+             and perg2.chamadas[0][0]["padrao"] == ["claude"])
+    itens2 = {i["chave"]: i for i in perg2.chamadas[1]} if len(perg2.chamadas) > 1 else {}
+    conferir("itens: módulos com custo e rodapé no padrão, release fora, ignorar e trava no consentimento",
+             itens2.get("modulos", {}).get("padrao") == ["custo", "rodape"]
+             and itens2.get("modulos", {}).get("opcoes") == ["custo", "rodape", "release"]
+             and itens2.get("modulos", {}).get("rotulos", {}).get("rodape") == "rodapé"
+             and itens2.get("modulos", {}).get("dicas", {}).get("custo")
+             and itens2.get("ignorar", {}).get("consentimento") is True
+             and itens2.get("ignorar", {}).get("tipo") == "escolha"
+             and itens2.get("ignorar", {}).get("opcoes") == ["maquina", "time", "nao"]
+             and itens2.get("trava", {}).get("consentimento") is True
+             and itens2.get("trava", {}).get("padrao") is None)
+
+    p3 = projeto(base, "custo-sem-resposta", git=True)
+    toca(p3, ".claude/")
+    r3 = resolve(p3, Pergunta({"runtimes": ["claude"]}))
+    conferir("custo sem resposta fica ligado com origem padrao", confere_pares(r3, {
+        "runtimes": (["claude"], "tty"),
+        "opcionais.custo": (True, "padrao"),
+        "opcionais.release": (None, "pendente"),
+        "ignorar": (None, "pendente"),
+        "trava": (None, "pendente"),
+    }))
+
+    perg4 = Pergunta({})
+    resolve(projeto(base, "so-opencode"), perg4, runtimes=["opencode"], etapas=["maquina"])
+    conferir("sem claude, a pergunta de módulos traz só o release",
+             chaves_por_chamada(perg4) == [["modulos"]]
+             and perg4.chamadas[0][0]["opcoes"] == ["release"])
+
+    # projeto vazio escolhendo claude: custo e rodapé entram na pergunta de módulos
+    perg_claude = Pergunta({"runtimes": ["claude"]})
+    resolve(projeto(base, "vazio-claude"), perg_claude, etapas=["maquina"])
+    mods_claude = next((i for c in perg_claude.chamadas for i in c if i["chave"] == "modulos"), {})
+    passos_claude = [i.get("passo") for c in perg_claude.chamadas for i in c]
+    conferir("projeto vazio + claude: custo e rodapé são perguntados",
+             mods_claude.get("opcoes") == ["custo", "rodape", "release"]
+             and passos_claude == [(1, None), (2, 2)])
+
+    # projeto vazio escolhendo opencode: só o release, e sem buraco na numeração
+    perg_oc = Pergunta({"runtimes": ["opencode"]})
+    resolve(projeto(base, "vazio-opencode"), perg_oc, etapas=["maquina"])
+    mods_oc = next((i for c in perg_oc.chamadas for i in c if i["chave"] == "modulos"), {})
+    passos_oc = [i.get("passo") for c in perg_oc.chamadas for i in c]
+    conferir("projeto vazio + opencode: a pergunta de módulos traz só o release",
+             mods_oc.get("opcoes") == ["release"] and passos_oc == [(1, None), (2, 2)])
+
+    # projeto com .claude que escolhe só opencode também não vê custo nem rodapé
+    p_oc = projeto(base, "claude-vira-opencode")
+    toca(p_oc, ".claude/")
+    perg_oc2 = Pergunta({"runtimes": ["opencode"]})
+    resolve(p_oc, perg_oc2, etapas=["maquina"])
+    mods_oc2 = next((i for c in perg_oc2.chamadas for i in c if i["chave"] == "modulos"), {})
+    conferir("projeto com .claude + opencode: custo e rodapé saem da pergunta",
+             mods_oc2.get("opcoes") == ["release"])
+
+    perg5 = Pergunta({})
+    resolve(projeto(base, "sem-deteccao"), perg5, etapas=["maquina"])
+    conferir("runtimes sem detecção não tem padrão", perg5.chamadas[0][0]["padrao"] is None)
+
+    # --- modelos: flag, kit.json, terminal e padrão, pela mesma ordem das outras chaves ---
+    os.environ["PRUMO_OPENCODE"] = os.path.join(base, "sem-opencode")  # não existe: sem lista
+    pm = projeto(base, "modelos-flag",
+                 kit_json={"modelos": {"claude": {"leve": "sonnet"},
+                                       "opencode": {"pleno": "antigo/velho"}}})
+    rm = resolve(pm, modelos={"claude": {"leve": "haiku"}})
+    conferir("modelos: flag vence kit.json, e o resto do kit.json vale", confere_pares(rm, {
+        "modelo.claude.leve": ("haiku", "flag"),
+        "modelo.claude.principal": (None, "pendente"),
+        "modelo.claude.pleno": (None, "pendente"),
+        "modelo.opencode.pleno": ("antigo/velho", "kit.json"),
+    }))
+    conferir("modelos graváveis: só o que veio de flag, tty ou detecção",
+             R.gravaveis(rm) == {"modelos": {"claude": {"leve": "haiku"}}})
+
+    pp = projeto(base, "modelos-padrao")
+    rp = resolve(pp, runtimes=["claude"], etapas=["maquina"])
+    conferir("modelos: o padrão do Claude aplica com runtimes resolvidos; a sessão não tem padrão",
+             confere_pares(rp, {"modelo.claude.leve": ("haiku", "padrao"),
+                                "modelo.claude.pleno": ("sonnet", "padrao"),
+                                "modelo.claude.principal": (None, "pendente")}))
+    conferir("modelos: o padrão aplicado nunca vai ao kit.json", R.gravaveis(rp) == {"runtimes": ["claude"]})
+
+    pt = projeto(base, "modelos-terminal")
+    perg_t = Pergunta({"runtimes": ["claude"], "modelo.claude.leve": "haiku"})
+    rt = resolve(pt, perg_t, etapas=["ignorar", "maquina", "modelos", "trava"])
+    conferir("modelos: o terminal responde o que falta, e o resto fica com o padrão",
+             confere_pares(rt, {"modelo.claude.leve": ("haiku", "tty"),
+                                "modelo.claude.pleno": ("sonnet", "padrao"),
+                                "modelo.claude.principal": (None, "pendente")}))
+    conferir("modelos: os itens de modelo vão na segunda chamada, depois dos módulos",
+             chaves_por_chamada(perg_t) == [["runtimes"],
+                                            ["modulos", "modelo.claude.principal",
+                                             "modelo.claude.leve", "modelo.claude.pleno"]])
+    it = perg_t.chamadas[1][1]
+    conferir("o item de modelo é do tipo modelo, com runtime, lista de opções e consentimento",
+             it["tipo"] == "modelo" and it["runtime"] == "claude"
+             and it["dica"] == "haiku/sonnet/opus/fable"
+             and it["validas"] == "haiku, sonnet, opus, fable, um id claude-... ou o nome no seu provedor"
+             and it["consentimento"] is True and it["papel"] == "principal"
+             and it["opcoes"] == ["haiku", "sonnet", "opus", "fable"]
+             and it["dicas"] == {"haiku": "leve", "sonnet": "equilibrado", "opus": "forte", "fable": "o mais forte"})
+
+    pi = projeto(base, "modelo-invalido")
+    perg_i = Pergunta({"modelo.claude.leve": "opusplan"})  # só vale na sessão principal
+    ri = resolve(pi, perg_i, etapas=["modelos"], runtimes=["claude"])
+    conferir("valor de terminal que não valida para o papel vira pendente e recebe o padrão",
+             confere_pares(ri, {"modelo.claude.leve": ("haiku", "padrao")}))
+
+    falso = os.path.join(base, "opencode-falso")
+    with open(falso, "w") as f:
+        f.write("#!/bin/sh\nprintf 'google/gemini-x\\ngoogle/gemini-mini\\n'\n")
+    os.chmod(falso, 0o755)
+    os.environ["PRUMO_OPENCODE"] = falso
+    po = projeto(base, "modelos-opencode")
+    perg_o = Pergunta({"modelo.opencode.principal": "google/gemini-x"})
+    ro = resolve(po, perg_o, etapas=["modelos"], runtimes=["opencode"])
+    conferir("modelos do opencode: o id da lista vale, e sem padrão fica pendente",
+             confere_pares(ro, {"modelo.opencode.principal": ("google/gemini-x", "tty"),
+                                "modelo.opencode.leve": (None, "pendente"),
+                                "modelo.opencode.pleno": (None, "pendente")}))
+    itens_o = [i for c in perg_o.chamadas for i in c if i["tipo"] == "modelo"]
+    conferir("o item do opencode carrega a lista desta máquina e diz quantos existem",
+             itens_o and itens_o[0]["lista"] == ["google/gemini-mini", "google/gemini-x"]
+             and "2 nesta máquina" in itens_o[0]["validas"])
+
+    os.environ["PRUMO_OPENCODE"] = os.path.join(base, "sem-opencode")
+    pn = projeto(base, "modelos-sem-opencode")
+    perg_n = Pergunta({})
+    rn = resolve(pn, perg_n, etapas=["modelos"], runtimes=["opencode"])
+    conferir("sem lista do opencode, as perguntas de opencode não saem e ficam pendentes",
+             confere_pares(rn, {"modelo.opencode.principal": (None, "pendente"),
+                                "modelo.opencode.leve": (None, "pendente")})
+             and perg_n.chamadas == [])
+
+    pr = projeto(base, "modelos-reabrir",
+                 kit_json={"modelos": {"claude": {"leve": "sonnet"}}})
+    perg_r = Pergunta({})
+    rr = resolve(pr, perg_r, reconfigurar=True, etapas=["modelos"], runtimes=["claude"])
+    conferir("reabrir modelos: o gravado é perguntado como padrão e fica com ele sem resposta",
+             any(i["chave"] == "modelo.claude.leve" and i.get("padrao") == "sonnet"
+                 for c in perg_r.chamadas for i in c)
+             and confere_pares(rr, {"modelo.claude.leve": ("sonnet", "kit.json")}))
+
+    # --- chamado pelo atualizar, o instalar não imprime a frase de passagem para o agente ---
+    p_pa = projeto(base, "pelo-atualizar", git=True)
+    com = cli(kit, "--projeto", p_pa, "--runtimes", "claude", "--sem-perguntas", "--etapa", "ignorar")
+    sem = cli(kit, "--projeto", p_pa, "--runtimes", "claude", "--sem-perguntas", "--etapa", "ignorar",
+              "--pelo-atualizar")
+    conferir("--pelo-atualizar cala a frase do agente, e o resto da saída fica",
+             com.returncode == 0 and sem.returncode == 0 and "cole no agente" in com.stdout
+             and "cole no agente" not in sem.stdout and "Instalação concluída" in sem.stdout)
+    conferir("--pelo-atualizar não aparece no --help: é do atualizar, não de quem instala",
+             "--pelo-atualizar" not in cli(kit, "--help").stdout)
+
+    # --- o resumo não promete custo e rodapé sem o Claude ---
+    p_oc = projeto(base, "resumo-so-opencode", git=True)
+    r = cli(kit, "--projeto", p_oc, "--runtimes", "opencode", "--simular")
+    conferir("sem o Claude nos runtimes, o resumo mostra — no custo e no rodapé",
+             r.returncode == 0 and "custo — · rodapé —" in r.stdout)
+    r = cli(kit, "--projeto", p_oc, "--etapa", "ignorar", "--simular")
+    conferir("sem runtimes, custo e rodapé ficam pendentes no resumo",
+             r.returncode == 0 and "custo pendente · rodapé pendente" in r.stdout)
+
+    # --- --reconfigurar --etapa modelos, sem --runtimes: valem os runtimes gravados ---
+    pmr = projeto(base, "reconf-modelos", git=True,
+                  kit_json={"runtimes": ["claude"],
+                            "modelos": {"claude": {"principal": "opus", "leve": "haiku", "pleno": "sonnet"}}})
+    perg_mr = Pergunta({})
+    resolve(pmr, perg_mr, reconfigurar=True, etapas=["modelos"])
+    pedidas = [i for c in perg_mr.chamadas for i in c]
+    conferir("reconfigurar só os modelos: as três perguntas saem, com o gravado como padrão",
+             [i["chave"] for i in pedidas] == ["modelo.claude.principal", "modelo.claude.leve", "modelo.claude.pleno"]
+             and [i.get("padrao") for i in pedidas] == ["opus", "haiku", "sonnet"])
+    conferir("reconfigurar só os modelos: a numeração começa em 1 e não salta",
+             [i.get("passo") for i in pedidas] == [(1, 3), (2, 3), (3, 3)])
+    perg_mi = Pergunta({})
+    resolve(pmr, perg_mi, reconfigurar=True, etapas=["modelos", "ignorar"])
+    passos = [i.get("passo") for c in perg_mi.chamadas for i in c]
+    conferir("modelos e ignorar: a numeração vai de 1 ao total, sem buraco",
+             len(passos) == 5 and [p[0] for p in passos] == [1, 2, 3, 4, 5] and {p[1] for p in passos} == {5})
+
+    # --- sem resposta, sem sinal: padrão só no que tem padrão ---
+    p6 = projeto(base, "padrao")
+    r6 = resolve(p6)
+    conferir("sem resposta e sem sinal: custo fica padrão, o resto pendente", confere_pares(r6, {
+        "runtimes": (None, "pendente"),
+        "opcionais.custo": (True, "padrao"),
+        "opcionais.release": (None, "pendente"),
+        "ignorar": (None, "pendente"),
+        "trava": (None, "pendente"),
+        "anterior": (None, "padrao"),
+        "opcionais.navegador": (None, "pendente"),
+    }))
+    conferir("release sem sinal fica pendente", confere_pares(r6, {"opcionais.release": (None, "pendente")}))
+    conferir("gravaveis só leva flag, tty e deteccao; o padrão fica de fora", R.gravaveis(r6) == {})
+
+    # --- release segue o sinal ---
+    pc = projeto(base, "commitlint")
+    toca(pc, "commitlint.config.js")
+    conferir("release segue o sinal: config do commitlint",
+             confere_pares(resolve(pc, etapas=["maquina"]), {"opcionais.release": (True, "sinal")}))
+    pt = projeto(base, "tag", git=True)
+    sh_git(pt, "commit", "-q", "--allow-empty", "-m", "inicio")
+    sh_git(pt, "tag", "v1.0.0")
+    conferir("release segue o sinal: tag v* no git",
+             confere_pares(resolve(pt, etapas=["maquina"]), {"opcionais.release": (True, "sinal")}))
+
+    # --- ignorar e trava só perguntam na raiz de um repositório, sem hook que atropele ---
+    pn = projeto(base, "sem-git")
+    pg = Pergunta({"ignorar": "time"})
+    resolve(pn, pg, etapas=["ignorar"])
+    conferir("ignorar fora de um repositório git não pergunta", pg.chamadas == [])
+
+    pgit = projeto(base, "repo", git=True)
+    psub = os.path.join(pgit, "sub")
+    os.makedirs(psub)
+    pgs = Pergunta({"ignorar": "time"})
+    resolve(psub, pgs, etapas=["ignorar"])
+    conferir("ignorar numa subpasta de repositório, fora da raiz, não pergunta", pgs.chamadas == [])
+
+    ph = projeto(base, "hook", git=True)
+    toca(ph, ".git/hooks/pre-commit")
+    ph_p = Pergunta({"trava": True})
+    resolve(ph, ph_p, etapas=["trava"])
+    conferir("trava com hook próprio em .git/hooks não pergunta", ph_p.chamadas == [])
+
+    pp = projeto(base, "hookspath", git=True)
+    sh_git(pp, "config", "core.hooksPath", "outra/pasta")
+    pp_p = Pergunta({"trava": True})
+    resolve(pp, pp_p, etapas=["trava"])
+    conferir("trava com core.hooksPath de outro valor não pergunta", pp_p.chamadas == [])
+
+    # --- ambiente anterior ---
+    pa = projeto(base, "ambiente-anterior")
+    toca(pa, "CLAUDE.md", ".mcp.json")
+    ra = resolve(pa)
+    conferir("ambiente anterior sem kit.json vira anterior com a lista, origem deteccao",
+             confere_pares(ra, {"anterior": (["CLAUDE.md", ".mcp.json"], "deteccao")})
+             and R.gravaveis(ra) == {"anterior": ["CLAUDE.md", ".mcp.json"]})
+
+    pk = projeto(base, "kit-sem-anterior", kit_json={"runtimes": ["claude"]})
+    toca(pk, "CLAUDE.md")
+    conferir("kit.json sem a chave anterior não detecta",
+             confere_pares(resolve(pk), {"anterior": (None, "padrao")}))
+
+    pka = projeto(base, "kit-anterior", kit_json={"anterior": ["AGENTS.md"]})
+    toca(pka, "CLAUDE.md")
+    conferir("anterior do kit.json vale", confere_pares(resolve(pka), {"anterior": (["AGENTS.md"], "kit.json")}))
+
+    rr = resolve(pa, anterior="resolvido")
+    conferir("--anterior resolvido dá resolvido pela flag e grava resolvido",
+             confere_pares(rr, {"anterior": ("resolvido", "flag")})
+             and R.gravaveis(rr) == {"anterior": "resolvido"})
+
+
+def main():
+    base = tempfile.mkdtemp(prefix="instalar-cli-")
+    try:
+        provas(base)
+    finally:
+        shutil.rmtree(base, ignore_errors=True)
+    total = len(RESULTADOS)
+    if FALHAS:
+        print(f"FALHOU: {len(FALHAS)} de {total} provas")
+        return 1
+    print(f"tudo verde: {total} provas")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

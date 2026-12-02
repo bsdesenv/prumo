@@ -1,0 +1,44 @@
+{
+  "name": "prumo",
+  "version": "1.0.0",
+  "description": "Instala e atualiza o prumo no projeto: skills, hooks e regras para Claude Code e OpenCode.",
+  "license": "MIT",
+  "bin": {
+    "prumo": "bin/prumo.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "prepack": "python3 manutencao/gerar-historico.py"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bsdesenv/prumo.git"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "files": [
+    "bin/",
+    "pecas/",
+    "skills/",
+    "instalador/",
+    "historico/",
+    "instalar.py",
+    "atualizar.py",
+    "remover.py",
+    "problemas.py",
+    "maquina.json",
+    "conferir-maquina.sh",
+    "COMO-REPLICAR.md",
+    "ATUALIZAR.md",
+    "PROBLEMAS.md",
+    "docs/DOCUMENTACAO.md",
+    "CHANGELOG.md",
+    "backup.sh",
+    "!**/__pycache__/",
+    "!**/*.log"
+  ]
+}

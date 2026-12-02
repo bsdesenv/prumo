@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 404" width="860" height="404" role="img" aria-labelledby="t d">
+<title id="t">Times em paralelo: cada dev na sua frente</title><desc id="d">A fundação vem primeiro, com contratos e arquivos centrais. Depois, cada dev tem uma frente com arquivos que só ela escreve. O estado de cada tarefa, pendente, em andamento ou concluída, fica na spec da feature.</desc>
+<style>
+text{font-family:-apple-system,BlinkMacSystemFont,&quot;Segoe UI&quot;,&quot;Noto Sans&quot;,Helvetica,Arial,sans-serif;fill:#1f2328}
+.mono{font-family:ui-monospace,SFMono-Regular,&quot;SF Mono&quot;,Menlo,Consolas,&quot;Liberation Mono&quot;,monospace}
+.mute{fill:#59636e}
+.ln{stroke:#1f2328;fill:none}
+.cx{fill:#f6f8fa;stroke:#1f2328}
+.cheio{fill:#1f2328}
+.vazio{fill:#ffffff;stroke:#1f2328}
+.inv{fill:#ffffff}
+.am{fill:#ffe600}
+.preto{fill:#111110}
+@media (prefers-color-scheme: dark){
+text{fill:#f0f6fc}.mute{fill:#9198a1}.ln{stroke:#f0f6fc}.cx{fill:#161b22;stroke:#f0f6fc}
+.cheio{fill:#f0f6fc}.vazio{fill:#0d1117;stroke:#f0f6fc}.inv{fill:#0d1117}
+}
+text.preto,.preto text{fill:#111110}
+</style>
+<rect x="24" y="12" width="812" height="104" rx="10" class="cx" stroke-width="2"/>
+<text x="46" y="48" font-size="20" font-weight="700" text-anchor="start">Frente 0 · fundação</text>
+<text x="46" y="76" font-size="17" font-weight="400" text-anchor="start" class="mute">contratos e arquivos centrais,</text>
+<text x="46" y="100" font-size="17" font-weight="400" text-anchor="start" class="mute">antes de todos</text>
+<text x="420" y="44" font-size="17" font-weight="400" text-anchor="start">o contrato</text>
+<rect x="590" y="25" width="98" height="26" rx="5" class="cheio"/><text x="638.95" y="43" font-size="15" font-weight="600" text-anchor="middle" class="mono inv">concluída</text>
+<text x="420" y="84" font-size="17" font-weight="400" text-anchor="start">rotas e menu</text>
+<rect x="590" y="65" width="98" height="26" rx="5" class="cheio"/><text x="638.95" y="83" font-size="15" font-weight="600" text-anchor="middle" class="mono inv">concluída</text>
+<path d="M221 116 L221 144" class="ln" stroke-width="2"/>
+<rect x="24" y="144" width="394" height="150" rx="10" class="cx" stroke-width="2"/>
+<text x="46" y="180" font-size="20" font-weight="700" text-anchor="start">Frente 1 · Ana</text>
+<text x="46" y="206" font-size="16" font-weight="400" text-anchor="start" class="mute">só ela escreve estes arquivos</text>
+<text x="46" y="246" font-size="17" font-weight="400" text-anchor="start">a consulta</text>
+<rect x="214" y="227" width="98" height="26" rx="5" class="cheio"/><text x="262.95" y="245" font-size="15" font-weight="600" text-anchor="middle" class="mono inv">concluída</text>
+<text x="46" y="282" font-size="17" font-weight="400" text-anchor="start">o filtro</text>
+<rect x="214" y="263" width="125" height="26" rx="5" class="am"/><text x="276.6" y="281" font-size="15" font-weight="600" text-anchor="middle" class="mono preto">em andamento</text>
+<path d="M639 116 L639 144" class="ln" stroke-width="2"/>
+<rect x="442" y="144" width="394" height="150" rx="10" class="cx" stroke-width="2"/>
+<text x="464" y="180" font-size="20" font-weight="700" text-anchor="start">Frente 2 · Rui</text>
+<text x="464" y="206" font-size="16" font-weight="400" text-anchor="start" class="mute">só ela escreve estes arquivos</text>
+<text x="464" y="246" font-size="17" font-weight="400" text-anchor="start">a tela</text>
+<rect x="632" y="227" width="125" height="26" rx="5" class="am"/><text x="694.6" y="245" font-size="15" font-weight="600" text-anchor="middle" class="mono preto">em andamento</text>
+<text x="464" y="282" font-size="17" font-weight="400" text-anchor="start">a exportação</text>
+<rect x="632.75" y="263.75" width="87" height="24.5" rx="5" class="vazio" stroke-width="1.5"/><text x="676.4" y="281" font-size="15" font-weight="600" text-anchor="middle" class="mono">pendente</text>
+<text x="24" y="334" font-size="18" font-weight="700" text-anchor="start">O estado mora na spec da feature.</text>
+<text x="24" y="362" font-size="17" font-weight="400" text-anchor="start">Com o git pull, cada dev vê onde o outro está,</text>
+<text x="24" y="388" font-size="17" font-weight="400" text-anchor="start">e a próxima sessão retoma da onda certa.</text>
+</svg>
