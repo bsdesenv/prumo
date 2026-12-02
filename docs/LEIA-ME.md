@@ -96,6 +96,11 @@ eficiente e apaga a calibração daquele projeto.
 cabeçalho que o runtime lê). Depois rode `python3 manutencao/gerar-agentes.py`. Nunca edite
 `pecas/claude/agents/` nem `pecas/opencode/agents/` à mão: o `tests/agentes.test.py` falha se a cópia não bater com a fonte.
 
+**As demonstrações do site são saída real.** Os terminais da página (a trava, o commit barrado, o
+portão de entrega, o plano e o consumo) saem do `python3 manutencao/gerar-demonstracoes.py`, que roda
+cada peça num projeto descartável, com fixture ou dado sintético. Mudou a mensagem de uma peça, rode o
+gerador no mesmo commit: o `tests/site.test.sh` falha quando a página mostra o que a peça já não imprime.
+
 ## Lançar uma versão
 
 Cada versão é uma tag `vX.Y.Z` e uma seção do [`CHANGELOG.md`](../CHANGELOG.md), escrita para quem

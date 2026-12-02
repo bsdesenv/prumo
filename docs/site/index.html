@@ -3,24 +3,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>prumo · a IA trabalhando no seu projeto como alguém da casa</title>
-<meta name="description" content="Regras do projeto, o contexto certo, um processo do tamanho da tarefa e travas que barram o erro antes de ele custar. Para Claude Code ou OpenCode. Nasceu em Laravel + Quasar e se ajusta ao seu stack. Código aberto, MIT.">
-<meta property="og:title" content="prumo">
-<meta property="og:description" content="A IA trabalhando no seu projeto como alguém da casa: regras, contexto, processo e travas. Instala em um comando.">
+<title>prumo · regras, processo e travas para Claude Code e OpenCode</title>
+<meta name="description" content="Sua IA no prumo: as regras da casa, um processo do tamanho de cada tarefa e travas que barram o erro antes do commit. Para Claude Code e OpenCode. Código aberto, MIT.">
+<link rel="canonical" href="https://prumo.bsdesenv.com.br/">
+<meta property="og:title" content="prumo · Sua IA no prumo.">
+<meta property="og:description" content="A IA trabalhando no seu projeto como alguém da casa: regras, processo e travas para Claude Code e OpenCode.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://prumo.bsdesenv.com.br/">
+<meta property="og:locale" content="pt_BR">
 <meta property="og:image" content="https://prumo.bsdesenv.com.br/img/instalador.png">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' width='64' height='64' role='img' aria-label='prumo'%3E%3Cdefs%3E%3ClinearGradient id='o' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23FFE600'/%3E%3Cstop offset='1' stop-color='%23FFC400'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='%23111110'/%3E%3Crect x='30' y='11' width='4' height='18.34' fill='%23ECECE6'/%3E%3Ccircle cx='32' cy='11' r='4.5' fill='%23ECECE6'/%3E%3Cpath transform='matrix(0.04956 0 0 0.04956 -103.477 42.819)' d='M2733.8 225.6Q2654.8 225.6 2595.6 191.2Q2536.4 156.8 2503.8 93.9Q2471.2 31.0 2471.2 -53.4Q2471.2 -138.4 2503.8 -200.8Q2536.4 -263.2 2595.6 -297.8Q2654.8 -332.4 2733.8 -332.4Q2812.8 -332.4 2871.7 -297.8Q2930.6 -263.2 2963.2 -200.8Q2995.8 -138.4 2995.8 -53.4Q2995.8 31.0 2963.2 93.9Q2930.6 156.8 2871.7 191.2Q2812.8 225.6 2733.8 225.6ZM2733.8 122.0Q2795.6 122.0 2829.5 75.7Q2863.4 29.4 2863.4 -53.4Q2863.4 -135.8 2829.5 -182.3Q2795.6 -228.8 2733.8 -228.8Q2672.0 -228.8 2637.8 -182.3Q2603.6 -135.8 2603.6 -53.4Q2603.6 29.4 2637.8 75.7Q2672.0 122.0 2733.8 122.0Z' fill='url(%23o)'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script>document.documentElement.className = "com-js"</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"prumo","description":"Regras da casa, um processo do tamanho de cada tarefa e travas que barram o erro antes do commit, para Claude Code e OpenCode.","applicationCategory":"DeveloperApplication","operatingSystem":"Linux, WSL2","inLanguage":"pt-BR","license":"https://opensource.org/licenses/MIT","url":"https://prumo.bsdesenv.com.br/","downloadUrl":"https://www.npmjs.com/package/@bsdesenv/prumo","offers":{"@type":"Offer","price":"0","priceCurrency":"BRL"}}</script>
 <style>
 /* VOICE  occasion: a product landing page for developers, plain and exact
    IDEA   an architect's drawing sheet: the kit is the project's spec and its guard rail
-   PICTURE the route of a task through the kit, drawn as one thick line with stations and a hatched guard rail under it; then the real installer output
-   COLOUR white ground, black ink, concrete #d8d8d4 planes, safety yellow #ffe600 only on the install command; night #1a1a19
+   PICTURE the route of a task through the kit, drawn as one thick line with stations and a hatched guard rail under it; real terminal output as proof
+   COLOUR white ground, black ink, concrete #d8d8d4 planes, safety yellow #ffe600 only on the install command and what is in progress; night #1a1a19
    TYPE   Hanken Grotesk 500 for display, Hanken Grotesk for text, JetBrains Mono for commands
-   LAYOUT laptop: title and command across the top, the route full width beneath in a concrete band; phone: title, command, route turned vertical */
+   LAYOUT laptop: title, command and a real block side by side; phone: one column, the route turned vertical like a plumb line */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#111110,#ecece6);--suave:light-dark(#55554f,#a6a69f);--concreto:light-dark(#d8d8d4,#2a2a28);--concreto-2:light-dark(#ececea,#222220);--linha:light-dark(#111110,#ecece6);--fina:light-dark(#c9c9c4,#3a3a37);--amarelo:#ffe600;--o1:light-dark(#ffd600,#ffe600);--o2:light-dark(#f2a900,#ffc400);--term:#1a1a19;--term-ink:#ecece6}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
@@ -29,16 +34,21 @@ html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
 a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
 code,pre,kbd{font-family:"JetBrains Mono","DejaVu Sans Mono",ui-monospace,monospace}
-p code,td code,li code,dd code,small code{font-size:.86em;background:var(--concreto-2);padding:.1em .35em;border-radius:4px;overflow-wrap:anywhere}
+p code,td code,li code,dd code,small code,summary code{font-size:.86em;background:var(--concreto-2);padding:.1em .35em;border-radius:4px;overflow-wrap:anywhere}
 .band{padding-block:clamp(48px,7vw,104px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
 .claro{background:var(--concreto-2)}
+.claro p code,.claro td code,.claro li code{background:var(--bg)}
 .wrap{max-width:1240px;margin:0 auto}
 h1,h2,h3{font-weight:500;letter-spacing:-.02em;line-height:1.05;margin:0}
-h1{font-size:clamp(40px,6.4vw,76px);max-width:17ch}
+h1{font-size:clamp(36px,5.2vw,64px);max-width:18ch}
 h2{font-size:clamp(30px,4vw,48px);max-width:22ch}
 h3{font-size:20px;letter-spacing:-.01em;line-height:1.25}
-.lead{font-size:clamp(18px,2vw,21px);color:var(--suave);max-width:58ch;margin:22px 0 0}
+.lead{font-size:clamp(18px,2vw,21px);color:var(--suave);max-width:54ch;margin:22px 0 0}
 .sub{color:var(--suave);max-width:60ch;margin:16px 0 0}
+.kicker,.assinatura{margin:0 0 16px;font:500 14px "JetBrains Mono",monospace;color:var(--suave)}
+.assinatura{display:flex;align-items:center;gap:12px;color:var(--ink)}
+.fio{position:relative;width:2px;height:20px;background:var(--linha);margin-bottom:6px}
+.fio::after{content:"";position:absolute;left:-3px;bottom:-7px;width:8px;height:8px;border-radius:50%;background:linear-gradient(var(--o1),var(--o2))}
 header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--fina);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
 header .wrap{display:flex;align-items:center;justify-content:space-between;height:60px;gap:16px}
 .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;text-decoration:none;white-space:nowrap}
@@ -54,60 +64,40 @@ nav a:hover{color:var(--ink)}
 .copiar:focus-visible{outline:2px solid #111;outline-offset:2px}
 .ctas{display:flex;flex-wrap:wrap;gap:10px 26px;margin-top:22px;font-weight:500}
 .ctas a{text-decoration:none;border-bottom:1.5px solid currentColor;padding-bottom:2px}
+.fatos{list-style:none;margin:26px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14.5px;color:var(--suave)}
+.fatos li:not(:first-child)::before{content:"·";margin-right:14px;color:var(--suave)}
+@media(max-width:600px){.fatos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px}.fatos li::before{display:none}}
 .abertura{padding-block:clamp(40px,5.5vw,84px)}
-.heroi{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,4fr);gap:clamp(32px,5vw,80px);align-items:end}
-.numeros{list-style:none;margin:0;padding:0;display:grid;gap:0;border-top:2px solid var(--linha)}
-.numeros li{padding:14px 0;border-bottom:1px solid var(--fina)}
-.numeros b{display:block;font-size:clamp(28px,3vw,38px);font-weight:500;letter-spacing:-.02em;line-height:1.05}
-.numeros span{display:block;color:var(--suave);font-size:15px;margin-top:4px;line-height:1.4}
+.heroi{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(32px,5vw,72px);align-items:center}
+.prova{margin:0}
+.prova .term{position:static}
 .rota-band{background:var(--concreto)}
 .rota-cab{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap;margin-bottom:34px}
-.rota-cab p{margin:0;color:var(--suave);max-width:46ch}
+.rota-cab p{margin:0;color:var(--suave);max-width:50ch}
 .rota{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));position:relative}
 .rota::before{content:"";position:absolute;left:0;right:0;top:15px;height:6px;background:var(--linha)}
 .rota li{position:relative;padding:44px 18px 0 0}
 .rota li::before{content:"";position:absolute;top:4px;left:0;width:28px;height:28px;border-radius:50%;background:var(--concreto);border:6px solid var(--linha)}
-.rota li:last-child::before{background:var(--linha)}
+.rota li:last-child::before{background:linear-gradient(var(--o1),var(--o2))}
 .rota b{display:block;font-size:19px;font-weight:700;letter-spacing:-.01em}
 .rota small{display:block;font:13px "JetBrains Mono",monospace;color:var(--suave);margin-top:2px}
 .rota span{display:block;margin-top:10px;font-size:15.5px;line-height:1.45}
 .guarda{margin-top:34px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 .guarda .faixa{flex:1 1 240px;height:18px;border:2px solid var(--linha);background:repeating-linear-gradient(135deg,var(--linha) 0 10px,transparent 10px 20px)}
 .guarda p{margin:0;font-size:15.5px;max-width:56ch}
+.rota-band code{background:var(--concreto-2)}
 .tres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,3vw,44px);margin-top:44px}
 .tres div{border-top:2px solid var(--linha);padding-top:18px}
 .tres p{margin:10px 0 0;color:var(--suave)}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%}
-.compara{margin-top:48px;font-size:16.5px}
+.compara{margin-top:40px;font-size:16.5px}
 .compara th{text-align:left;font-weight:700;padding:0 20px 12px 0;border-bottom:2px solid var(--linha);font-size:15px}
-.compara td{padding:16px 20px 16px 0;border-bottom:1px solid var(--fina);vertical-align:top;width:50%}
-.compara td:first-child{color:var(--suave)}
-.comecar{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,4vw,64px);margin-top:44px;align-items:start}
-ol.passos{list-style:none;margin:0;padding:0;display:grid;gap:30px}
-ol.passos li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:4px 14px}
-ol.passos .n{grid-row:span 2;font-size:44px;font-weight:500;line-height:.95;letter-spacing:-.03em}
-ol.passos p{margin:6px 0 0;color:var(--suave)}
-.frase{display:block;margin-top:12px;padding:12px 16px;background:var(--bg);border-left:4px solid var(--linha);color:var(--ink);font-style:italic}
-.req{margin-top:30px;padding-top:18px;border-top:1px solid var(--fina);font-size:15px;color:var(--suave)}
-.req b{color:var(--ink)}
-.term{background:var(--term);color:var(--term-ink);border-radius:12px;overflow:hidden;position:sticky;top:84px}
-.term .barra{display:flex;align-items:center;gap:7px;padding:11px 16px;background:#262624;color:#a9a9a3;font:13px "JetBrains Mono",monospace}
-.term .barra i{width:10px;height:10px;border-radius:50%;background:#4a4a46}
-.term .barra span{margin-left:8px}
-.term pre{margin:0;padding:16px 18px 20px;font-size:12.5px;line-height:1.2;overflow-x:auto}
-.term .p b{color:var(--amarelo);font-weight:400}
-.a{color:#ffe600}.d{color:#8a8a85}.b{font-weight:700}.k{background:#ffe600;color:#111110;font-weight:700}.g{color:#7fdc95}.w{color:#ffaf5f}.r{color:#ff8a7a}
-.nota{font-size:14px;color:var(--suave);margin:10px 0 0}
-.grupos{display:grid;gap:44px;margin-top:44px}
-.grupo{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,9fr);gap:24px}
-.grupo h3{padding-top:14px;border-top:2px solid var(--linha)}
-.grupo h3 small{display:block;font-size:15px;font-weight:400;color:var(--suave);margin-top:6px;letter-spacing:0;line-height:1.45}
-.cmds td{padding:13px 18px 13px 0;border-bottom:1px solid var(--fina);vertical-align:top;font-size:16px}
-.cmds tr:first-child td{border-top:2px solid var(--linha)}
-.cmds td:first-child{width:46%}
-.cmds td:first-child code{font-size:14px;background:none;padding:0}
-.economia{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,4vw,64px);margin-top:44px}
+.compara th[scope=row]{font-size:17px;padding:16px 20px 16px 0;border-bottom:1px solid var(--fina);vertical-align:top;width:16%}
+.compara td{padding:16px 20px 16px 0;border-bottom:1px solid var(--fina);vertical-align:top;width:42%}
+.compara td:nth-of-type(1){color:var(--suave)}
+.grande{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:center;gap:clamp(28px,4vw,64px);margin-top:56px;padding-top:34px;border-top:2px solid var(--linha)}
+.grande .sub{font-size:15.5px;margin-top:8px}
 .ondas{display:grid;gap:12px;margin-top:18px}
 .onda{display:grid;grid-template-columns:76px minmax(0,1fr);gap:12px;align-items:center}
 .onda>b{font-size:14px}
@@ -115,6 +105,26 @@ ol.passos p{margin:6px 0 0;color:var(--suave)}
 .onda span{background:var(--bg);border:1.5px solid var(--linha);border-radius:6px;padding:8px 12px;font-size:15px;display:inline-flex;align-items:center;gap:8px}
 .onda em{font:700 12px "JetBrains Mono",monospace;font-style:normal;padding:2px 6px;border-radius:4px;background:var(--amarelo);color:#111}
 .onda em.medio{background:transparent;border:1.5px solid var(--linha);color:var(--ink)}
+.nota{font-size:14px;color:var(--suave);margin:10px 0 0}
+.controle{list-style:none;margin:30px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px clamp(28px,4vw,64px);font-size:16px;color:var(--suave)}
+.controle b{color:var(--ink)}
+.term{background:var(--term);color:var(--term-ink);border-radius:12px;overflow:hidden}
+.term .barra{display:flex;align-items:center;gap:7px;padding:11px 16px;background:#262624;color:#a9a9a3;font:13px "JetBrains Mono",monospace}
+.term .barra i{width:10px;height:10px;border-radius:50%;background:#4a4a46}
+.term .barra span{margin-left:8px}
+.term pre{margin:0;padding:16px 18px 20px;font-size:12.5px;line-height:1.2;overflow-x:auto}
+.term pre[data-demo]{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.45}
+.term .p b{color:var(--amarelo);font-weight:400}
+.a{color:#ffe600}.d{color:#8a8a85}.b{font-weight:700}.k{background:#ffe600;color:#111110;font-weight:700}.g{color:#7fdc95}.w{color:#ffaf5f}.r{color:#ff8a7a}
+.abas{display:flex;gap:8px;margin-top:34px;overflow-x:auto;scrollbar-width:none;padding:2px}
+.abas button{font:500 15px "Hanken Grotesk",sans-serif;background:transparent;color:var(--ink);border:1.5px solid var(--linha);border-radius:8px;padding:9px 14px;cursor:pointer;white-space:nowrap}
+.abas button[aria-selected=true]{background:var(--linha);color:var(--bg)}
+.abas button:focus-visible{outline:2px solid var(--o2);outline-offset:2px}
+html:not(.com-js) .abas{display:none}
+.painel{margin-top:18px}
+.painel .leg{margin:0 0 12px;color:var(--suave);max-width:72ch}
+html:not(.com-js) .painel+.painel{margin-top:40px}
+.com-js .painel:not(.ativo){display:none}
 .times{display:grid;gap:18px;margin-top:44px}
 .fund,.frente{border:2px solid var(--linha);border-radius:12px;padding:20px 22px;background:var(--bg)}
 .fund{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 40px;align-items:start}
@@ -127,15 +137,38 @@ ol.passos p{margin:6px 0 0;color:var(--suave)}
 .st.and{background:var(--amarelo);color:#111}
 .st.pend{border:1.5px solid var(--linha);padding:1.5px 6.5px}
 .estado{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,3vw,44px);margin-top:40px}
+.estado.dois{grid-template-columns:repeat(2,minmax(0,1fr))}
 .estado div{border-top:2px solid var(--linha);padding-top:16px}
 .estado p{margin:8px 0 0;color:var(--suave)}
-.escada{margin:22px 0 0;padding:0;list-style:none;border-top:2px solid var(--linha)}
-.escada li{display:grid;grid-template-columns:130px minmax(0,1fr);gap:12px;padding:11px 0;border-bottom:1px solid var(--fina);font-size:15.5px}
-.escada b{font:700 14px "JetBrains Mono",monospace;padding-top:2px}
-.faq{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:34px clamp(28px,4vw,64px);margin:44px 0 0}
-.faq div{border-top:2px solid var(--linha);padding-top:16px}
-.faq dt{font-weight:700;font-size:19px;letter-spacing:-.01em;line-height:1.3}
-.faq dd{margin:8px 0 0;color:var(--suave)}
+.estado ul{margin:10px 0 0;padding-left:18px;color:var(--suave)}
+.estado li{margin:6px 0}
+.comecar{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,4vw,64px);margin-top:44px;align-items:start}
+ol.passos{list-style:none;margin:0;padding:0;display:grid;gap:30px}
+ol.passos li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:4px 14px}
+ol.passos .n{grid-row:span 2;font-size:44px;font-weight:500;line-height:.95;letter-spacing:-.03em}
+ol.passos p{margin:6px 0 0;color:var(--suave)}
+.frase{display:block;margin-top:12px;padding:12px 16px;background:var(--concreto-2);border-left:4px solid var(--linha);color:var(--ink);font-style:italic}
+.req{margin-top:30px;padding-top:18px;border-top:1px solid var(--fina);font-size:15px;color:var(--suave)}
+.req b{color:var(--ink)}
+.comecar .term{position:sticky;top:84px}
+details>summary{list-style:none;cursor:pointer}
+details>summary::-webkit-details-marker{display:none}
+details>summary::after{content:"+";float:right;margin-left:16px;font-weight:400}
+details[open]>summary::after{content:"−"}
+.todos{margin-top:40px}
+.todos>summary{font-size:20px;font-weight:700;padding:16px 0;border-top:2px solid var(--linha);border-bottom:1px solid var(--fina)}
+.grupos{display:grid;gap:44px;margin-top:34px}
+.grupo{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,9fr);gap:24px}
+.grupo h3{padding-top:14px;border-top:2px solid var(--linha)}
+.grupo h3 small{display:block;font-size:15px;font-weight:400;color:var(--suave);margin-top:6px;letter-spacing:0;line-height:1.45}
+.cmds td{padding:13px 18px 13px 0;border-bottom:1px solid var(--fina);vertical-align:top;font-size:16px}
+.cmds tr:first-child td{border-top:2px solid var(--linha)}
+.cmds td:first-child{width:46%}
+.cmds td:first-child code{font-size:14px;background:none;padding:0}
+.faq{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px clamp(28px,4vw,64px);margin:44px 0 0;align-items:start}
+.faq details{border-top:2px solid var(--linha);padding-top:14px}
+.faq summary{font-weight:700;font-size:19px;letter-spacing:-.01em;line-height:1.3}
+.faq details p{margin:8px 0 0;color:var(--suave)}
 .final{background:#111110;color:#ecece6}
 .final h2{max-width:20ch}
 .final .sub{color:#a6a69f}
@@ -144,9 +177,9 @@ footer{padding-block:34px 44px;padding-left:max(5vw,16px);padding-right:max(5vw,
 footer .wrap{display:flex;justify-content:space-between;gap:16px 30px;flex-wrap:wrap}
 footer nav{flex-wrap:wrap;gap:10px 22px}
 .so-leitor{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media(max-width:980px){.heroi{grid-template-columns:minmax(0,1fr);align-items:start}.numeros{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}.rota{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:40px}.rota::before{display:none}.rota li{border-top:6px solid var(--linha);padding-top:30px}.rota li::before{top:-17px}.comecar,.economia{grid-template-columns:minmax(0,1fr)}.term{position:static}}
-@media(max-width:720px){nav .some{display:none}.tres,.faq,.estado,.frentes,.fund{grid-template-columns:minmax(0,1fr)}.grupo{grid-template-columns:minmax(0,1fr);gap:10px}.compara td{padding-right:12px}}
-@media(max-width:600px){.numeros{grid-template-columns:minmax(0,1fr)}.cmd code{white-space:normal;overflow-wrap:anywhere;line-height:1.4}.rota{grid-template-columns:minmax(0,1fr);row-gap:0;padding-left:12px}.rota li{border-top:0;border-left:6px solid var(--linha);padding:0 0 26px 30px}.rota li:last-child{border-left-color:transparent}.rota li::before{top:-2px;left:-17px}.cmd{font-size:14px;padding-left:14px}.cmds td{display:block;width:auto!important;border:0;padding:0}.cmds tr{display:block;padding:12px 0;border-bottom:1px solid var(--fina)}.cmds tr:first-child td{border:0}.cmds tr:first-child{border-top:2px solid var(--linha)}.cmds td+td{margin-top:6px;color:var(--suave)}.escada li{grid-template-columns:minmax(0,1fr);gap:2px}}
+@media(max-width:980px){.heroi{grid-template-columns:minmax(0,1fr);align-items:start}.rota{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:40px}.rota::before{display:none}.rota li{border-top:6px solid var(--linha);padding-top:30px}.rota li::before{top:-17px}.comecar,.grande{grid-template-columns:minmax(0,1fr)}.comecar .term{position:static}}
+@media(max-width:720px){nav .some{display:none}.tres,.faq,.estado,.estado.dois,.frentes,.fund{grid-template-columns:minmax(0,1fr)}.grupo{grid-template-columns:minmax(0,1fr);gap:10px}.compara td{padding-right:12px}}
+@media(max-width:600px){.cmd code{white-space:normal;overflow-wrap:anywhere;line-height:1.4}.rota{grid-template-columns:minmax(0,1fr);row-gap:0;padding-left:12px}.rota li{border-top:0;border-left:6px solid var(--linha);padding:0 0 26px 30px}.rota li:last-child{border-left-color:transparent}.rota li::before{top:-2px;left:-17px}.cmd{font-size:14px;padding-left:14px}.cmds td{display:block;width:auto!important;border:0;padding:0}.cmds tr{display:block;padding:12px 0;border-bottom:1px solid var(--fina)}.cmds tr:first-child td{border:0}.cmds tr:first-child{border-top:2px solid var(--linha)}.cmds td+td{margin-top:6px;color:var(--suave)}.compara thead{display:none}.compara tr{display:block;padding:14px 0;border-bottom:1px solid var(--fina)}.compara th[scope=row],.compara td{display:block;width:auto;border:0;padding:4px 0}.compara td::before{content:attr(data-rotulo) ": ";font-weight:700;color:var(--ink)}.term pre[data-demo]{font-size:12.5px}[data-term=instalador] pre{max-height:240px;overflow:auto}.controle{grid-template-columns:minmax(0,1fr)}.compara{font-size:15.5px;margin-top:28px}.compara tr{padding:10px 0}.faq{gap:16px}.faq summary{font-size:17px}.faq details{padding-top:10px}.fund,.frente{padding:14px 16px}.tarefa{padding:6px 0}.times{gap:12px;margin-top:28px}ol.passos{gap:22px}ol.passos .n{font-size:36px}.comecar{margin-top:28px}.tres{margin-top:28px}.rota li{padding-bottom:18px}.rota span{margin-top:6px}.onda{grid-template-columns:60px minmax(0,1fr);gap:8px}.onda span{font-size:14px;padding:6px 9px}.estado{margin-top:28px;gap:20px}.grande{margin-top:40px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
@@ -157,9 +190,8 @@ footer nav{flex-wrap:wrap;gap:10px 22px}
     <a class="logo" href="#" aria-label="prumo, início"><svg viewBox="-40.0 -970.1 3075.8 1235.7" aria-hidden="true"><defs><linearGradient id="logo-o" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--o1)"/><stop offset="1" style="stop-color:var(--o2)"/></linearGradient></defs><path transform="translate(0 682)" d="M2733.8 225.6Q2654.8 225.6 2595.6 191.2Q2536.4 156.8 2503.8 93.9Q2471.2 31.0 2471.2 -53.4Q2471.2 -138.4 2503.8 -200.8Q2536.4 -263.2 2595.6 -297.8Q2654.8 -332.4 2733.8 -332.4Q2812.8 -332.4 2871.7 -297.8Q2930.6 -263.2 2963.2 -200.8Q2995.8 -138.4 2995.8 -53.4Q2995.8 31.0 2963.2 93.9Q2930.6 156.8 2871.7 191.2Q2812.8 225.6 2733.8 225.6Z" style="fill:var(--bg);stroke:var(--bg)" stroke-width="88"/><rect x="2712.7" y="-865.1" width="41.6" height="1266.7" fill="currentColor"/><circle cx="2733.5" cy="-865.1" r="65.0" fill="currentColor"/><path d="M70.4 150.0V-534.0H192.8L195.6 -420.4L183.2 -426.0Q203.2 -484.6 248.7 -515.3Q294.2 -546.0 354.8 -546.0Q431.0 -546.0 481.3 -508.2Q531.6 -470.4 556.7 -407.2Q581.8 -344.0 581.8 -267.0Q581.8 -190.4 556.5 -127.0Q531.2 -63.6 480.7 -25.8Q430.2 12.0 354.0 12.0Q314.2 12.0 279.7 -2.2Q245.2 -16.4 220.7 -42.2Q196.2 -68.0 186.0 -103.2L198.4 -113.2V150.0ZM324.0 -91.6Q382.2 -91.6 415.8 -138.2Q449.4 -184.8 449.4 -267.0Q449.4 -349.2 415.8 -395.8Q382.2 -442.4 324.0 -442.4Q285.2 -442.4 257.1 -422.8Q229.0 -403.2 213.7 -364.0Q198.4 -324.8 198.4 -267.0Q198.4 -209.2 213.4 -170.0Q228.4 -130.8 256.8 -111.2Q285.2 -91.6 324.0 -91.6Z M669.4 0.0V-534.0H789.0L793.8 -385.6L783.4 -388.2Q795.4 -465.0 828.7 -499.5Q862.0 -534.0 919.6 -534.0H969.2V-424.4H919.4Q878.2 -424.4 851.3 -412.3Q824.4 -400.2 810.9 -374.7Q797.4 -349.2 797.4 -307.6V0.0Z M1226.0 12.0Q1144.6 12.0 1097.5 -41.5Q1050.4 -95.0 1050.4 -190.2V-534.0H1178.4V-221.6Q1178.4 -154.6 1200.5 -123.3Q1222.6 -92.0 1268.8 -92.0Q1320.6 -92.0 1349.4 -126.5Q1378.2 -161.0 1378.2 -226.8V-534.0H1506.2V0.0H1388.6L1385.8 -146.6L1402.4 -141.6Q1389.6 -66.2 1344.6 -27.1Q1299.6 12.0 1226.0 12.0Z M1635.4 0.0V-534.0H1751.2L1755.4 -403.2L1742.6 -408.8Q1752.4 -452.0 1774.9 -482.5Q1797.4 -513.0 1829.8 -529.5Q1862.2 -546.0 1901.0 -546.0Q1968.8 -546.0 2010.9 -507.4Q2053.0 -468.8 2064.4 -402.0L2046.8 -401.8Q2055.6 -448.6 2077.7 -480.5Q2099.8 -512.4 2133.2 -529.2Q2166.6 -546.0 2208.6 -546.0Q2264.4 -546.0 2304.2 -522.7Q2344.0 -499.4 2365.4 -454.2Q2386.8 -409.0 2386.8 -343.4V0.0H2258.8V-309.8Q2258.8 -375.8 2236.6 -408.9Q2214.4 -442.0 2167.8 -442.0Q2137.2 -442.0 2115.3 -426.0Q2093.4 -410.0 2081.6 -379.7Q2069.8 -349.4 2069.8 -306.2V0.0H1951.4V-306.2Q1951.4 -371.6 1931.2 -406.8Q1911.0 -442.0 1862.0 -442.0Q1831.4 -442.0 1809.5 -426.0Q1787.6 -410.0 1775.5 -379.4Q1763.4 -348.8 1763.4 -306.2V0.0Z" fill="currentColor"/><path transform="translate(0 682)" d="M2733.8 225.6Q2654.8 225.6 2595.6 191.2Q2536.4 156.8 2503.8 93.9Q2471.2 31.0 2471.2 -53.4Q2471.2 -138.4 2503.8 -200.8Q2536.4 -263.2 2595.6 -297.8Q2654.8 -332.4 2733.8 -332.4Q2812.8 -332.4 2871.7 -297.8Q2930.6 -263.2 2963.2 -200.8Q2995.8 -138.4 2995.8 -53.4Q2995.8 31.0 2963.2 93.9Q2930.6 156.8 2871.7 191.2Q2812.8 225.6 2733.8 225.6ZM2733.8 122.0Q2795.6 122.0 2829.5 75.7Q2863.4 29.4 2863.4 -53.4Q2863.4 -135.8 2829.5 -182.3Q2795.6 -228.8 2733.8 -228.8Q2672.0 -228.8 2637.8 -182.3Q2603.6 -135.8 2603.6 -53.4Q2603.6 29.4 2637.8 75.7Q2672.0 122.0 2733.8 122.0Z" fill="url(#logo-o)"/></svg></a>
     <nav aria-label="Seções">
       <a class="some" href="#como">Como funciona</a>
-      <a class="some" href="#por-que">Por que</a>
+      <a class="some" href="#pratica">Na prática</a>
       <a class="some" href="#times">Times</a>
-      <a class="some" href="#comandos">Comandos</a>
       <a href="#comecar">Começar</a>
       <a href="https://github.com/bsdesenv/prumo">GitHub</a>
     </nav>
@@ -170,17 +202,37 @@ footer nav{flex-wrap:wrap;gap:10px 22px}
   <section class="band abertura">
     <div class="wrap heroi">
       <div>
-      <h1>A IA trabalhando no seu projeto como alguém da casa.</h1>
-      <p class="lead">O prumo dá ao Claude Code e ao OpenCode as regras do seu projeto, o contexto certo e um processo do tamanho de cada tarefa. E põe travas que barram o erro antes de ele custar.</p>
-      <div class="cmd"><span>$</span><code id="cmd">npx @bsdesenv/prumo@1.1.0 instalar</code><button class="copiar" type="button" data-copiar="cmd">Copiar</button></div>
-      <div class="ctas"><a href="#comecar">Começar em 3 passos</a><a href="#comandos">Guia de comandos</a><a href="https://github.com/bsdesenv/prumo">Código no GitHub</a></div>
+        <p class="assinatura"><span class="fio" aria-hidden="true"></span>Sua IA no prumo.</p>
+        <h1>A IA já sabe programar. Falta trabalhar do jeito do seu projeto.</h1>
+        <p class="lead">O prumo instala no projeto as regras da casa, um processo do tamanho de cada tarefa e travas que barram o erro antes de ele custar. Para Claude Code e OpenCode.</p>
+        <div class="cmd"><span>$</span><code id="cmd">npx @bsdesenv/prumo@1.1.0 instalar</code><button class="copiar" type="button" data-copiar="cmd">Copiar</button></div>
+        <div class="ctas"><a href="#pratica">Ver o prumo barrando</a><a href="https://github.com/bsdesenv/prumo">Código no GitHub ↗</a></div>
+        <ul class="fatos" aria-label="Em resumo"><li>Código aberto, MIT</li><li>Claude Code e OpenCode 1.x</li><li>Linux e WSL2</li><li>Em português</li></ul>
       </div>
-      <ul class="numeros" aria-label="O kit em números">
-        <li><b>1 comando</b><span>instala, com perguntas, e mostra o resumo antes de escrever</span></li>
-        <li><b>6 passos</b><span>do pedido ao commit, com trava em todo o caminho</span></li>
-        <li><b>3 degraus</b><span>de modelo, do leve ao forte; subir exige dizer qual decisão está em jogo</span></li>
-        <li><b>MIT</b><span>código aberto, para Claude Code ou OpenCode, ajustado ao seu stack na instalação</span></li>
-      </ul>
+      <figure class="prova">
+        <div class="term">
+          <div class="barra"><i></i><i></i><i></i><span>~/projetos/loja</span></div>
+<pre data-demo="trava"><span class="d"># a IA pede: rm -rf src/relatorios</span>
+safety-net: comando bloqueado
+Motivo: rm recursivo e forcado - remove diretorio inteiro sem confirmacao
+Comando: rm -rf src/relatorios
+Se a acao e intencional, peca ao usuario para rodar manualmente.</pre>
+        </div>
+        <figcaption class="nota">A IA pediu. O prumo barrou antes do shell. Saída real da trava de comandos, o <code>safety-net</code>.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="band claro" id="por-que" aria-labelledby="t-porque">
+    <div class="wrap">
+      <p class="kicker">Quanto mais a IA faz sozinha, mais caro fica o erro que ninguém vê.</p>
+      <h2 id="t-porque">Três coisas dão errado, e nenhuma aparece como erro</h2>
+      <p class="sub">O problema não é o modelo. É o que ele não sabe sobre o seu projeto.</p>
+      <div class="tres">
+        <div><h3>Ela não sabe as regras da casa</h3><p>Não sabe qual tabela não se mexe nem como se cria um endpoint aqui. Inventa um caminho razoável, e razoável não é certo.</p></div>
+        <div><h3>A documentação envelhece calada</h3><p>Depois de alguns meses ela atrapalha, porque a IA acredita nela e ninguém percebe que ela mente.</p></div>
+        <div><h3>Parece pronto e não está</h3><p>A IA diz que terminou. Sem prova, o erro aparece depois, em outra tela.</p></div>
+      </div>
     </div>
   </section>
 
@@ -188,60 +240,169 @@ footer nav{flex-wrap:wrap;gap:10px 22px}
     <div class="wrap">
       <div class="rota-cab">
         <h2 id="t-rota">O caminho de cada tarefa</h2>
-        <p>Você pede como pediria a alguém do time. O kit leva o pedido por um trajeto fixo, com proteção do começo ao fim.</p>
+        <p>Cada tarefa segue as regras do projeto e termina com prova. A correção de três linhas passa direto; a feature ganha plano, partes e testes.</p>
       </div>
       <ol class="rota">
         <li><b>Pedido</b><small>você</small><span>“Relatório novo, com filtro por período e exportação.”</span></li>
         <li><b>Regras da casa</b><small>spec/</small><span>Lê só a regra e a convenção que a tarefa toca, não a pasta inteira.</span></li>
-        <li><b>Plano</b><small>skill spec</small><span>Classifica a tarefa. Se ela merece, quebra em partes que rodam em paralelo.</span></li>
-        <li><b>Execução</b><small>subagentes</small><span>Cada parte vai ao modelo do tamanho dela.</span></li>
+        <li><b>Plano</b><small>skill spec</small><span>Se a tarefa merece, vira partes, cada uma com a prova de que ficou pronta.</span></li>
+        <li><b>Execução</b><small>subagentes</small><span>Cada parte vai ao modelo do tamanho dela; as independentes rodam juntas.</span></li>
         <li><b>Entrega</b><small>verificar-entrega</small><span>Lint, formatador e verificadores num comando, mostrando só o que falhou.</span></li>
         <li><b>Commit</b><small>commit-msg</small><span>Barrado se o código mudou e a spec ficou para trás.</span></li>
       </ol>
       <div class="guarda"><div class="faixa" aria-hidden="true"></div><p><b>Em todo o caminho:</b> um <code>rm -rf</code>, um <code>DROP</code> ou um <code>push --force</code> pedido pela IA é barrado antes de rodar.</p></div>
+      <div class="grande">
+        <div>
+          <h3>Quando a tarefa é grande, ela vira partes</h3>
+          <p class="sub">Cada parte declara os arquivos que só ela escreve, do que depende e o comando que prova que ficou pronta. As independentes rodam juntas, cada uma no degrau de modelo do tamanho dela: o leve para o que já está desenhado, o de cima só onde há decisão.</p>
+          <p class="nota">Subir de degrau exige dizer qual decisão está em jogo; sem ela, a trava devolve a tarefa ao leve. Antes de gastar token, um script confere o plano: ciclo, arquivo com dois donos, parte sem prova.</p>
+        </div>
+        <div class="ondas">
+          <div class="onda"><b>onda 1</b><div><span>o contrato dos campos <em class="medio">médio</em></span></div></div>
+          <div class="onda"><b>onda 2</b><div><span>a consulta <em>leve</em></span><span>a tela <em>leve</em></span><span>a exportação <em>leve</em></span></div></div>
+          <div class="onda"><b>onda 3</b><div><span>o teste de ponta a ponta <em>leve</em></span></div></div>
+        </div>
+      </div>
     </div>
   </section>
 
-  <section class="band" id="por-que" aria-labelledby="t-porque">
+  <section class="band" id="pratica" aria-labelledby="t-pratica">
     <div class="wrap">
-      <h2 id="t-porque">Três coisas dão errado, e nenhuma aparece como erro</h2>
-      <p class="sub">O problema não é o modelo. É o que ele não sabe sobre o seu projeto.</p>
-      <div class="tres">
-        <div><h3>Ela não sabe as regras da casa</h3><p>Não sabe qual tabela não se mexe nem como se cria um endpoint aqui. Inventa um caminho razoável, e razoável não é certo.</p></div>
-        <div><h3>A documentação envelhece calada</h3><p>Depois de alguns meses ela atrapalha, porque a IA acredita nela e ninguém percebe que ela mente.</p></div>
-        <div><h3>Parece pronto e não está</h3><p>A IA entrega tudo de uma vez e diz que terminou. Sem prova, o erro aparece depois, em outra tela.</p></div>
+      <h2 id="t-pratica">Veja o prumo barrando</h2>
+      <p class="sub">A IA trabalha. O prumo confere. Saída real das peças do prumo, gerada por script em projetos de exemplo, sem edição.</p>
+      <div class="abas" role="tablist" aria-label="Demonstrações">
+        <button type="button" role="tab" id="a-commit" aria-controls="d-commit" aria-selected="true">Commit sem spec</button>
+        <button type="button" role="tab" id="a-entrega" aria-controls="d-entrega" aria-selected="false" tabindex="-1">Entrega vermelha</button>
+        <button type="button" role="tab" id="a-plano" aria-controls="d-plano" aria-selected="false" tabindex="-1">Plano com conflito</button>
+        <button type="button" role="tab" id="a-consumo" aria-controls="d-consumo" aria-selected="false" tabindex="-1">Consumo</button>
       </div>
+      <div class="painel ativo" role="tabpanel" id="d-commit" aria-labelledby="a-commit">
+        <p class="leg">Uma rota nova chegou sem a spec junto. O <code>commit-msg</code> recusa o commit e diz as duas saídas.</p>
+        <div class="term"><div class="barra"><i></i><i></i><i></i><span>~/projetos/loja</span></div>
+<pre data-demo="commit"><span class="p"><b>$</b> git commit -m "feat(relatorio): tela de relatorios"</span>
+<span class="r">commit-msg: este commit toca codigo que a spec/ descreve e nao traz a spec/ junto.</span>
+
+Gatilhos:
+  src/router/rotas.mjs
+    -&gt; spec/produto.md  (mapa de telas e perfis)
+
+Pergunta que resolve:
+  o que existe no sistema depois deste commit que nao existia antes,
+  e a spec/ nao menciona? (entidade, tabela, coluna, rota, endpoint,
+  perfil, permissao, termo de dominio, dependencia)
+
+Duas saidas:
+  1. incluir o doc aceito no commit (git add &lt;doc aceito&gt; ...)
+  2. se a spec ja esta correta, acrescentar uma linha de trailer a mensagem
+     (uma linha, ate 90 caracteres, por causa do footer-max-line-length do commitlint):
+       Spec-OK: &lt;motivo&gt;
+     git commit -m "fix(modulo): ..." -m "Spec-OK: corrige o calculo, o modulo ja esta descrito"</pre></div>
+      </div>
+      <div class="painel" role="tabpanel" id="d-entrega" aria-labelledby="a-entrega">
+        <p class="leg">No fim da tarefa, um comando roda o lint, o formatador e os verificadores, e mostra só o que falhou. Aqui, a regra da casa contra <code>console.log</code>.</p>
+        <div class="term"><div class="barra"><i></i><i></i><i></i><span>~/projetos/loja</span></div>
+<pre data-demo="entrega"><span class="p"><b>$</b> sh spec/_fontes/verificar-entrega.sh</span>
+FALHA  lint (saiu 1)
+src/relatorio.mjs:2:  console.log(pedidos);
+entrega vermelha: falharam lint</pre></div>
+      </div>
+      <div class="painel" role="tabpanel" id="d-plano" aria-labelledby="a-plano">
+        <p class="leg">Antes de gastar token, o validador lê o plano da feature: duas frentes não escrevem o mesmo arquivo.</p>
+        <div class="term"><div class="barra"><i></i><i></i><i></i><span>~/projetos/loja</span></div>
+<pre data-demo="plano"><span class="p"><b>$</b> sh spec/_fontes/verificar-plano.sh spec/features/pedidos.md</span>
+FALHA  pedidos.md: T-002 (frente 1) e T-003 (frente 2) escrevem src/pedidos/criar.ts: nenhum arquivo em duas frentes
+plano vermelho: 1 falha(s) em pedidos.md</pre></div>
+      </div>
+      <div class="painel" role="tabpanel" id="d-consumo" aria-labelledby="a-consumo">
+        <p class="leg">O medidor lê os registros locais do agente e aponta o que corrigir. Trecho da saída, sobre uma sessão sintética.</p>
+        <div class="term"><div class="barra"><i></i><i></i><i></i><span>~/projetos/loja</span></div>
+<pre data-demo="consumo"><span class="p"><b>$</b> python3 .claude/medir-consumo.py</span>
+== CLAUDE CODE (historico inteiro)
+chamadas de API: 20 | contexto lido: 1M | custo equivalente: US$ 0.72
+<span class="d">…</span>
+COMPOSICAO DO CUSTO leitura de cache 24.5% | gravacao de cache 25.2% | entrada 0.1% | saida 50.3%
+<span class="d">…</span>
+SAIDA por agente: principal 1500 (n=12) | subagente 800 (n=8)
+<span class="d">…</span>
+DELEGACAO 40.0% das chamadas em subagente (8/20), meta 50% VIOLADA: tarefa fechada vai para o executor barato do roteamento.md</pre></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band claro" id="muda" aria-labelledby="t-muda">
+    <div class="wrap">
+      <h2 id="t-muda">Sem o prumo, com o prumo</h2>
       <div class="scroll">
         <table class="compara">
-          <thead><tr><th>Sem o kit</th><th>Com o kit</th></tr></thead>
+          <thead><tr><th><span class="so-leitor">O quê</span></th><th>Sem o prumo</th><th>Com o prumo</th></tr></thead>
           <tbody>
-            <tr><td>A IA improvisa a arquitetura a cada conversa</td><td>Uma pasta <code>spec/</code> diz o que é o sistema, o que nunca pode ser feito e como se escreve código ali</td></tr>
-            <tr><td>Toda tarefa ganha o mesmo processo, longo ou curto demais</td><td>A correção de três linhas passa direto; a feature ganha plano, partes e testes</td></tr>
-            <tr><td>Um modelo só faz do trivial ao difícil</td><td>Cada parte vai ao degrau do tamanho dela, e subir exige dizer qual decisão está em jogo</td></tr>
-            <tr><td>A documentação fica para trás sem ninguém ver</td><td>O commit é barrado quando ela deixou de dizer a verdade</td></tr>
-            <tr><td>A IA diz que terminou, sem prova</td><td>Cada parte do plano declara o comando que prova que ficou pronta, e no fim um comando roda o lint, o formatador e os verificadores de uma vez</td></tr>
-            <tr><td>Atualizar a ferramenta apaga o que você ajustou</td><td>A atualização traz só o que mudou e pergunta antes de trocar o que é seu</td></tr>
+            <tr><th scope="row">Regras da casa</th><td data-rotulo="Sem o prumo">A IA improvisa a arquitetura a cada conversa, e a doc que você escreveu envelhece calada</td><td data-rotulo="Com o prumo">A <code>spec/</code> diz o que é o sistema, o que nunca se faz e como se escreve código aqui. O commit é barrado quando ela deixa de dizer a verdade</td></tr>
+            <tr><th scope="row">Travas</th><td data-rotulo="Sem o prumo">Você descobre o <code>rm -rf</code> depois que ele rodou</td><td data-rotulo="Com o prumo">O comando sem volta é barrado antes de chegar ao shell, e o <code>.env</code> não é lido por atalho</td></tr>
+            <tr><th scope="row">Prova</th><td data-rotulo="Sem o prumo">A IA diz que terminou</td><td data-rotulo="Com o prumo">Cada parte declara o comando que prova que ficou pronta, e um comando confere lint, formatador, inventário e documentação de uma vez</td></tr>
+            <tr><th scope="row">Tokens</th><td data-rotulo="Sem o prumo">A conta, ou o limite, chega sem explicação</td><td data-rotulo="Com o prumo">Você vê o gasto por releitura, gravação e saída, e recebe até cinco correções para aprovar. <a href="https://github.com/bsdesenv/prumo/blob/main/docs/DOCUMENTACAO.md#13-custo-por-que-cada-conversa-custa-dinheiro">Como se mede</a></td></tr>
+            <tr><th scope="row">Processo</th><td data-rotulo="Sem o prumo">Toda tarefa ganha o mesmo processo, longo ou curto demais</td><td data-rotulo="Com o prumo">A correção pequena passa direto; a feature vira partes, cada uma no modelo do tamanho dela</td></tr>
+            <tr><th scope="row">Time</th><td data-rotulo="Sem o prumo">Dois devs, ou dois agentes, mexem no mesmo arquivo</td><td data-rotulo="Com o prumo">Cada frente tem arquivos só dela, e o validador barra o arquivo em duas frentes</td></tr>
           </tbody>
         </table>
       </div>
     </div>
   </section>
 
-  <section class="band claro" id="comecar" aria-labelledby="t-comecar">
+  <section class="band" id="times" aria-labelledby="t-times">
     <div class="wrap">
-      <h2 id="t-comecar">Começar em 3 passos</h2>
+      <h2 id="t-times">Times em paralelo, sem pisar no pé</h2>
+      <p class="sub">Com mais de um dev, o plano se divide em frentes. Cada frente tem arquivos só dela, e o estado de cada tarefa fica na spec.</p>
+      <div class="times">
+        <div class="fund">
+          <div><h3>Frente 0 · fundação</h3><p>Contratos e arquivos centrais, antes de todos.</p></div>
+          <div class="tarefas" style="margin-top:0"><div class="tarefa" style="border-top:0"><span>contrato do pedido</span><span class="st ok">concluída</span></div><div class="tarefa"><span>rotas e menu</span><span class="st ok">concluída</span></div></div>
+        </div>
+        <div class="frentes">
+          <div class="frente"><h3>Frente 1 · dev_1: Ana</h3><p>Arquivos da consulta e do filtro.</p><div class="tarefas"><div class="tarefa"><span>a consulta</span><span class="st ok">concluída</span></div><div class="tarefa"><span>o filtro</span><span class="st and">em andamento</span></div></div></div>
+          <div class="frente"><h3>Frente 2 · dev_2: Rui</h3><p>Arquivos da tela e da exportação.</p><div class="tarefas"><div class="tarefa"><span>a tela</span><span class="st and">em andamento</span></div><div class="tarefa"><span>a exportação</span><span class="st pend">pendente</span></div></div></div>
+        </div>
+      </div>
+      <div class="estado">
+        <div><h3>Sem conflito</h3><p>O validador barra o arquivo em duas frentes antes de alguém começar.</p></div>
+        <div><h3>Todos sabem onde cada um está</h3><p>Com a spec no git (o instalador pergunta), o <code>git pull</code> traz o estado de cada frente.</p></div>
+        <div><h3>Retoma de onde parou</h3><p>Noutra sessão, o validador diz de qual onda seguir.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band claro" id="confianca" aria-labelledby="t-confianca">
+    <div class="wrap">
+      <h2 id="t-confianca">Seu projeto continua seu</h2>
+      <p class="sub">Desenvolvimento com IA, sem perder o controle.</p>
+      <div class="estado dois">
+        <div><h3>Fica no seu projeto</h3><ul><li>Regras, spec, hooks e scripts, em arquivos que você lê</li><li>A medição de consumo, que lê os registros locais do agente</li><li>Nenhuma telemetria e nenhum servidor do prumo</li></ul></div>
+        <div><h3>Vai à rede</h3><ul><li>A busca de versão nova, uma vez por dia</li><li>O context7, que consulta documentação de bibliotecas, se você o mantiver</li><li>A tabela de preço na página do provedor, com o módulo de custo ligado</li></ul></div>
+      </div>
+      <ul class="controle">
+        <li><b>Você vê antes.</b> <code>--simular</code> mostra o plano da instalação e da remoção sem escrever nada.</li>
+        <li><b>Atualizar não apaga o que é seu.</b> A peça que você editou só é trocada se você aceitar.</li>
+        <li><b>Sair é um comando.</b> <code>remover</code> grava um backup em <code>~/backups-ia/</code> antes de apagar, e Enter vale não.</li>
+        <li><b>Você decide o que vai ao git.</b> O instalador pergunta; caminho da máquina, chave e configuração local nunca entram.</li>
+      </ul>
+      <p class="nota">O código vai para onde o seu agente já manda, o provedor do modelo; o prumo não muda isso. Cada trava tem casos de teste nos dois sentidos, o que deve barrar e o que deve passar, e o CI roda todos.</p>
+    </div>
+  </section>
+
+  <section class="band" id="comecar" aria-labelledby="t-comecar">
+    <div class="wrap">
+      <h2 id="t-comecar">Comece em 3 passos</h2>
       <p class="sub">O instalador pergunta, mostra o resumo e só escreve depois de você confirmar. O agente faz o resto com você.</p>
       <div class="comecar">
         <div>
           <ol class="passos">
             <li><span class="n">1</span><h3>Instale na raiz do projeto</h3><p>Escolha os agentes, os módulos (custo, rodapé e release), o modelo de cada papel e o que vai ao git. Setas escolhem, Enter confirma.</p></li>
-            <li><span class="n">2</span><h3>Peça ao agente</h3><p>Ele lê o código, confere com você o stack e os comandos, e faz uma entrevista curta sobre o que o código não diz.<span class="frase">Instale o ambiente de IA a partir do projeto prumo.</span></p></li>
-            <li><span class="n">3</span><h3>Trabalhe normalmente</h3><p>Peça a tarefa como pediria a alguém do time. O processo entra sozinho, e no fim um comando confere a entrega.</p></li>
+            <li><span class="n">2</span><h3>Peça ao agente</h3><p>Ele lê o código, confere com você o stack e os comandos, e faz uma entrevista curta sobre o que o código não diz. Nasceu em Laravel + Quasar; em outro stack, ajusta caminhos, testes e lint ao seu projeto.<span class="frase">Instale o ambiente de IA a partir do projeto prumo.</span></p></li>
+            <li><span class="n">3</span><h3>Trabalhe normalmente</h3><p>Peça a tarefa como pediria a alguém da casa. O processo entra sozinho, e no fim um comando confere a entrega.</p></li>
           </ol>
-          <p class="req"><b>Precisa de:</b> Linux ou WSL2, git, bash, <code>python3</code> 3.8 ou mais novo, Node 22 ou mais novo, e o Claude Code ou o OpenCode 1.x. O agente confere a máquina antes e diz o que falta.</p>
+          <p class="req"><b>Precisa de:</b> Linux ou WSL2, git, bash, <code>python3</code> 3.8 ou mais novo, Node 22 ou mais novo, e o Claude Code ou o OpenCode 1.x. O macOS ainda não foi testado. O agente confere a máquina antes e diz o que falta.</p>
         </div>
         <figure style="margin:0">
-          <div class="term">
+<div class="term" data-term="instalador">
             <div class="barra"><i></i><i></i><i></i><span>~/projetos/loja</span></div>
 <pre><span class="p"><b>$</b> npx @bsdesenv/prumo@1.1.0 instalar --simular</span>
 <span class="d">╭─ </span><span class="k"> &gt;_ </span> <span class="b">prumo</span><span class="d"> · v1.1.0</span><span class="d"> ───────────────────────────────────────────────────╮</span>
@@ -276,24 +437,19 @@ footer nav{flex-wrap:wrap;gap:10px 22px}
   ○ linha  .git/info/exclude: .mcp.json
   <span class="d">…</span></pre>
           </div>
-          <figcaption class="nota">Saída real do instalador, numa simulação: nada é escrito. O plano segue com as 118 peças do kit.</figcaption>
+          <figcaption class="nota">Saída real do instalador, numa simulação: nada é escrito. O plano segue com as 118 peças do prumo.</figcaption>
         </figure>
       </div>
-    </div>
-  </section>
-
-  <section class="band" id="comandos" aria-labelledby="t-cmd">
-    <div class="wrap">
-      <h2 id="t-cmd">Guia de comandos</h2>
-      <p class="sub">Três lugares: o terminal instala e atualiza, o agente trabalha, e o projeto confere e mede.</p>
-      <div class="grupos">
+      <details class="todos" id="comandos">
+        <summary>Todos os comandos</summary>
+<div class="grupos">
         <div class="grupo">
           <h3>No terminal<small>Instalar, atualizar e remover. <code>--help</code> em cada um mostra todas as opções.</small></h3>
           <div class="scroll"><table class="cmds"><tbody>
             <tr><td><code>npx @bsdesenv/prumo@1.1.0 instalar</code></td><td>Instala no projeto da pasta atual, com perguntas. <code>--simular</code> mostra o plano sem escrever nada</td></tr>
             <tr><td><code>npx @bsdesenv/prumo@1.1.0 atualizar</code></td><td>Só diagnostica: o que está em dia, o que é de versão antiga e o que você editou</td></tr>
             <tr><td><code>npx @bsdesenv/prumo@1.1.0 atualizar --aplicar</code></td><td>Traz o que é novo. Peça que você editou só é trocada se você aceitar</td></tr>
-            <tr><td><code>npx @bsdesenv/prumo@1.1.0 remover</code></td><td>Tira do projeto o que é do kit, com backup antes. Enter na confirmação vale não</td></tr>
+            <tr><td><code>npx @bsdesenv/prumo@1.1.0 remover</code></td><td>Tira do projeto o que é do prumo, com backup antes. Enter na confirmação vale não</td></tr>
             <tr><td><code>npx @bsdesenv/prumo@1.1.0 problemas</code></td><td>Os problemas conhecidos, com a causa e o comando de saída de cada um</td></tr>
           </tbody></table></div>
         </div>
@@ -318,91 +474,43 @@ footer nav{flex-wrap:wrap;gap:10px 22px}
           </tbody></table></div>
         </div>
       </div>
-    </div>
-  </section>
-
-  <section class="band claro" id="economia" aria-labelledby="t-eco">
-    <div class="wrap">
-      <h2 id="t-eco">A tarefa grande vira um grafo</h2>
-      <p class="sub">O pedido é quebrado em tarefas pequenas, e as que não dependem de outra rodam juntas, cada uma num subagente do tamanho dela. A sessão principal, com o modelo forte, só planeja, integra e confere.</p>
-      <div class="economia">
-        <div>
-          <h3>Ondas em paralelo</h3>
-          <p class="sub" style="font-size:15.5px;margin-top:8px">Cada parte declara os arquivos que só ela escreve, de qual depende e o comando que prova que ficou pronta.</p>
-          <div class="ondas">
-            <div class="onda"><b>onda 1</b><div><span>o contrato dos campos <em class="medio">pleno</em></span></div></div>
-            <div class="onda"><b>onda 2</b><div><span>a consulta <em>mecanico</em></span><span>a tela <em>mecanico</em></span><span>a exportação <em>mecanico</em></span></div></div>
-            <div class="onda"><b>onda 3</b><div><span>o teste de ponta a ponta <em>navegador</em></span></div></div>
-          </div>
-          <p class="nota">Um script confere o plano antes de gastar token: ciclo, arquivo com dois donos, parte sem prova.</p>
-        </div>
-        <div>
-          <h3>Cada parte vai ao degrau do tamanho dela</h3>
-          <p class="nota">Subir de degrau exige dizer qual decisão fica com quem executa. Sem ela, a trava devolve a tarefa ao degrau leve, no Claude Code e no OpenCode.</p>
-          <ul class="escada">
-            <li><b>sessão</b><span>Decide, planeja e confere</span></li>
-            <li><b>pleno</b><span>O que ainda pede uma decisão local, em poucos arquivos</span></li>
-            <li><b>mecanico</b><span>O que já está desenhado: renomear, corrigir lint, repetir um modelo</span></li>
-            <li><b>levantamento</b><span>Só leitura: onde se usa X, listar, contar</span></li>
-            <li><b>navegador</b><span>Roteiro de tela: navegar, preencher, conferir</span></li>
-          </ul>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="band" id="times" aria-labelledby="t-times">
-    <div class="wrap">
-      <h2 id="t-times">Times em paralelo, sem pisar no pé</h2>
-      <p class="sub">Com mais de um dev, o plano se divide em frentes. Cada dev fica com arquivos que só a sua frente escreve, e a spec guarda o estado de cada tarefa.</p>
-      <div class="times">
-        <div class="fund">
-          <div><h3>Frente 0 · fundação</h3><p>Contratos e arquivos centrais, antes de todos.</p></div>
-          <div class="tarefas" style="margin-top:0"><div class="tarefa" style="border-top:0"><span>contrato do pedido</span><span class="st ok">concluída</span></div><div class="tarefa"><span>rotas e menu</span><span class="st ok">concluída</span></div></div>
-        </div>
-        <div class="frentes">
-          <div class="frente"><h3>Frente 1 · dev_1: Ana</h3><p>Só ela escreve estes arquivos.</p><div class="tarefas"><div class="tarefa"><span>a consulta</span><span class="st ok">concluída</span></div><div class="tarefa"><span>o filtro</span><span class="st and">em andamento</span></div></div></div>
-          <div class="frente"><h3>Frente 2 · dev_2: Rui</h3><p>Só ela escreve estes arquivos.</p><div class="tarefas"><div class="tarefa"><span>a tela</span><span class="st and">em andamento</span></div><div class="tarefa"><span>a exportação</span><span class="st pend">pendente</span></div></div></div>
-        </div>
-      </div>
-      <div class="estado">
-        <div><h3>Sem conflito</h3><p>O validador barra o arquivo em duas frentes e a dependência entre frentes antes de alguém começar.</p></div>
-        <div><h3>Todos sabem onde cada um está</h3><p>O estado mora em <code>spec/features/</code>. Com a spec no git, o <code>git pull</code> leva a todos quem está em qual frente e o que já fechou.</p></div>
-        <div><h3>Retoma de onde parou</h3><p>Depois de compactar a conversa ou noutra sessão, o validador diz de qual onda seguir.</p></div>
-      </div>
+      </details>
     </div>
   </section>
 
   <section class="band claro" id="perguntas" aria-labelledby="t-faq">
     <div class="wrap">
       <h2 id="t-faq">Perguntas de quem chega</h2>
-      <dl class="faq">
-        <div><dt>O kit mexe no meu código?</dt><dd>Não. Ele instala arquivos de configuração e de documentação: a pasta <code>spec/</code>, a configuração do agente e alguns scripts. O código continua seu, e quem o altera é o agente, quando você pede.</dd></div>
-        <div><dt>Como o time divide uma feature?</dt><dd>Na hora do plano, a skill pergunta quantos devs vão trabalhar nela. Com dois ou mais, cada tarefa ganha uma frente: a 0 é a fundação, e cada dev fica com a sua. Quem assume uma frente só diz qual é: o nome vem do git, e a spec grava.</dd></div>
-        <div><dt>E se eu não gostar?</dt><dd><code>npx @bsdesenv/prumo@1.1.0 remover</code> tira só o que é do kit, com um backup em tar antes. O que você editou fica, e sai listado.</dd></div>
-        <div><dt>Meu código sai da máquina?</dt><dd>Pelo prumo, não: ele não tem servidor nem telemetria, e o código vai só para onde o seu agente já manda, o provedor do modelo. O prumo vai à rede para ver se há versão nova, uma vez por dia; o context7, que ele configura, consulta documentação de bibliotecas; e, com o módulo de custo, o agente confere a tabela de preço na página do provedor.</dd></div>
-        <div><dt>Quanto custa?</dt><dd>Nada. É código aberto, licença MIT. O que você paga é o do seu agente, e o kit existe para que essa conta seja menor.</dd></div>
-        <div><dt>Funciona com GPT ou Gemini?</dt><dd>Sim, pelo OpenCode 1.x: a spec, o processo, os subagentes, as travas e o medidor de consumo. Os avisos, o rodapé e a medição diária são só do Claude Code; a <a href="https://github.com/bsdesenv/prumo/blob/main/docs/DOCUMENTACAO.md#171-outros-agentes-gpt-gemini-e-codex">tabela dos runtimes</a> diz o que vale em cada um.</dd></div>
-        <div><dt>Meu projeto não é Laravel + Quasar. Serve?</dt><dd>Serve. O kit nasceu e foi provado em Laravel + Quasar, mas não depende deles. Na instalação, o agente lê o seu projeto, seja Node, TypeScript ou outro stack, confere com você o que achou e ajusta o kit a ele: os caminhos, os comandos de teste e de lint, e as convenções da casa.</dd></div>
-        <div><dt>Serve para um time?</dt><dd>Sim. Versionando a <code>spec/</code>, cada dev recebe as mesmas regras pelo <code>git pull</code>, e quem chega entra com a frase de instalação.</dd></div>
-        <div><dt>Ele atualiza sozinho?</dt><dd>Não sem você. No Claude Code, uma linha avisa quando sai versão nova; a atualização faz backup e pergunta antes de trocar o que foi ajustado.</dd></div>
-      </dl>
+      <div class="faq">
+        <details open><summary>O prumo mexe no meu código?</summary><p>Não. Ele instala configuração, documentação e scripts: a pasta <code>spec/</code>, a configuração do agente e as travas. As travas de commit entram pelo <code>core.hooksPath</code> do git, que substitui hooks que você já tenha, e o resumo do instalador mostra isso antes de escrever. Quem altera o código é o agente, quando você pede.</p></details>
+        <details><summary>Meu código sai da máquina?</summary><p>Pelo prumo, não: ele não tem servidor nem telemetria, e o código vai só para onde o seu agente já manda, o provedor do modelo. O prumo vai à rede para ver se há versão nova, uma vez por dia; o context7, que ele configura, consulta documentação de bibliotecas; e, com o módulo de custo, o agente confere a tabela de preço na página do provedor.</p></details>
+        <details><summary>Quanto custa?</summary><p>Nada: código aberto, licença MIT. Você paga o seu agente, e o prumo mede esse gasto e propõe onde cortar.</p></details>
+        <details><summary>Serve para projeto pequeno?</summary><p>Serve. O processo é do tamanho da tarefa: a correção de três linhas passa direto, sem plano; só a feature ganha plano e partes.</p></details>
+        <details><summary>Meu projeto não é Laravel + Quasar. Serve?</summary><p>Serve. O prumo nasceu e foi provado em Laravel + Quasar, mas não depende deles. Na instalação, o agente lê o seu projeto, seja Node, TypeScript ou outro stack, confere com você o que achou e ajusta o prumo a ele: os caminhos, os comandos de teste e de lint, e as convenções da casa. Uma peça ainda só conhece o Laravel: a trava reconhece os comandos de banco do <code>artisan</code>, não os de um ORM de Node. Um <code>DROP</code> em SQL é barrado em qualquer stack.</p></details>
+        <details><summary>Funciona no Mac?</summary><p>Ainda não foi testado. O prumo é provado em Linux e no WSL2, e o verificador da máquina avisa quando roda no macOS.</p></details>
+        <details><summary>Funciona com GPT ou Gemini?</summary><p>Sim, pelo OpenCode 1.x: a spec, o processo, os subagentes, as travas e o medidor de consumo. Os avisos, o rodapé e a medição diária são só do Claude Code; a <a href="https://github.com/bsdesenv/prumo/blob/main/docs/DOCUMENTACAO.md#171-outros-agentes-gpt-gemini-e-codex">tabela dos runtimes</a> diz o que vale em cada um.</p></details>
+        <details><summary>O próprio prumo pesa no contexto?</summary><p>Pouco, e medido. O que o agente carrega em toda chamada é curto por regra, e um verificador mede isso contra um orçamento de bytes. A spec e as skills só entram quando a tarefa pede.</p></details>
+        <details><summary>Já uso spec no projeto. Por que o prumo?</summary><p>A spec é a parte que outros métodos também têm. O prumo acrescenta o que faz ela valer: travas testadas, prova por tarefa, o commit barrado quando a spec envelhece e a medição do que tudo isso custa.</p></details>
+        <details><summary>Como o time divide uma feature?</summary><p>Na hora do plano, a skill pergunta quantos devs vão trabalhar nela. Com dois ou mais, cada tarefa ganha uma frente: a 0 é a fundação, e cada dev fica com a sua. Quem assume uma frente só diz qual é: o nome vem do git, e a spec grava.</p></details>
+        <details><summary>E se eu não gostar?</summary><p><code>npx @bsdesenv/prumo@1.1.0 remover</code> tira só o que é do prumo, com um backup em tar antes. O que você editou fica, e sai listado.</p></details>
+        <details><summary>Ele atualiza sozinho?</summary><p>Não sem você. No Claude Code, uma linha avisa quando sai versão nova; a atualização faz backup e pergunta antes de trocar o que foi ajustado.</p></details>
+      </div>
     </div>
   </section>
 
   <section class="band final" aria-labelledby="t-final">
     <div class="wrap">
-      <h2 id="t-final">Instale agora e peça a primeira tarefa.</h2>
-      <p class="sub">Um comando no terminal, uma frase no agente.</p>
+      <h2 id="t-final">Ponha sua IA no prumo.</h2>
+      <p class="sub">Um comando no terminal, uma frase no agente. Depois, a IA trabalha no seu projeto como alguém da casa.</p>
       <div class="cmd"><span>$</span><code id="cmd2">npx @bsdesenv/prumo@1.1.0 instalar</code><button class="copiar" type="button" data-copiar="cmd2">Copiar</button></div>
-      <div class="ctas"><a href="https://github.com/bsdesenv/prumo#readme">Ler o README</a><a href="https://github.com/bsdesenv/prumo/blob/main/docs/DOCUMENTACAO.md">Documentação técnica</a></div>
+      <div class="ctas"><a href="https://github.com/bsdesenv/prumo">Acompanhar no GitHub ↗</a><a href="https://github.com/bsdesenv/prumo#readme">Ler o README</a><a href="https://github.com/bsdesenv/prumo/blob/main/docs/DOCUMENTACAO.md">Documentação técnica</a></div>
     </div>
   </section>
 </main>
 
 <footer>
   <div class="wrap">
-    <span>prumo · licença <a href="https://github.com/bsdesenv/prumo/blob/main/LICENSE">MIT</a> · dúvidas e problemas nas <a href="https://github.com/bsdesenv/prumo/issues">issues do GitHub</a></span>
+    <span>prumo · por Bruno Santos · licença <a href="https://github.com/bsdesenv/prumo/blob/main/LICENSE">MIT</a> · dúvidas e problemas nas <a href="https://github.com/bsdesenv/prumo/issues">issues do GitHub</a></span>
     <nav aria-label="Documentação">
       <a href="https://github.com/bsdesenv/prumo#readme">README</a>
       <a href="https://github.com/bsdesenv/prumo/blob/main/docs/DOCUMENTACAO.md">Documentação</a>
@@ -421,6 +529,23 @@ footer nav{flex-wrap:wrap;gap:10px 22px}
       var volta = function (t) { b.textContent = t; setTimeout(function () { b.textContent = "Copiar"; }, 1600); };
       if (!navigator.clipboard) { volta("Selecione"); return; }
       navigator.clipboard.writeText(texto).then(function () { volta("Copiado"); document.getElementById("aviso-copia").textContent = "Comando copiado"; }, function () { volta("Selecione"); });
+    });
+  });
+  var abas = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
+  var mostrar = function (aba, foco) {
+    abas.forEach(function (a) {
+      var sim = a === aba;
+      a.setAttribute("aria-selected", sim ? "true" : "false");
+      a.tabIndex = sim ? 0 : -1;
+      document.getElementById(a.getAttribute("aria-controls")).classList.toggle("ativo", sim);
+    });
+    if (foco) aba.focus();
+  };
+  abas.forEach(function (a, i) {
+    a.addEventListener("click", function () { mostrar(a); });
+    a.addEventListener("keydown", function (e) {
+      var passo = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+      if (passo) { e.preventDefault(); mostrar(abas[(i + passo + abas.length) % abas.length], true); }
     });
   });
 }

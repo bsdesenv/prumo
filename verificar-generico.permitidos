@@ -24,6 +24,8 @@ LICENSE:^Copyright \(c\) 2026 Bruno Santos$
 docs/plans/271126-2-instalador-experiencia.md:Bruno Santos
 # A saída real do instalador no site traz a mesma abertura, com o crédito lido do LICENSE.
 docs/site/index.html:MIT · Bruno Santos
+# O crédito do autor no rodapé do site, o mesmo do LICENSE e da abertura do instalador.
+docs/site/index.html:por Bruno Santos
 
 # O GitHub Spec Kit, outro projeto, citado como fonte nos planos: o nome é o dele, não um resquício do kit.
 docs/plans/*:github\.com/github/spec-kit

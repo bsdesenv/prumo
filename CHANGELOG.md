@@ -14,6 +14,13 @@ usuário, na abertura da sessão, quando sai tag mais nova.
   tabela de preço do módulo de custo. A estação do commit nomeia o hook que barra a spec esquecida
   (`commit-msg`), a linha da entrega não sugere mais uma trava que não existe, e o menu do celular
   mostra Começar no lugar de Comandos.
+- **O site diz o que o prumo é em cinco segundos e mostra as travas agindo.** O topo diz o problema
+  (a IA já sabe programar; falta trabalhar do jeito do projeto), a assinatura passa a ser "Sua IA no
+  prumo." e, ao lado do comando, aparece a trava barrando um `rm -rf`. Uma seção nova mostra, em abas,
+  o commit barrado pela spec, o portão de entrega vermelho, o plano com arquivo em duas frentes e o
+  medidor de consumo: saída real das peças, gerada por `manutencao/gerar-demonstracoes.py` e conferida
+  pelo `tests/site.test.sh`. Entram uma seção sobre o que fica local e o que vai à rede, o FAQ do Mac,
+  do projeto pequeno e do peso no contexto, e o guia de comandos passa a abrir e fechar.
 
 ## v1.1.0 (02/12/2026)
 

@@ -46,7 +46,8 @@ def main():
     with open(SITE, encoding="utf-8") as f:
         html = f.read()
     cabeca = html[html.index("<head>") + len("<head>"):html.index("</head>")]
-    m = re.search(r'<div class="term">.*?</pre>\s*</div>', html, re.S)
+    # O terminal do instalador é o marcado: o site tem outros, com as demonstrações das travas.
+    m = re.search(r'<div class="term" data-term="instalador">.*?</pre>\s*</div>', html, re.S)
     if not m:
         sair("o terminal do site não foi achado em " + SITE)
     v = re.search(r"prumo@(\d+\.\d+\.\d+)", m.group(0))
