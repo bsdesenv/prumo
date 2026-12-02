@@ -100,6 +100,8 @@ cabeçalho que o runtime lê). Depois rode `python3 manutencao/gerar-agentes.py`
 portão de entrega, o plano e o consumo) saem do `python3 manutencao/gerar-demonstracoes.py`, que roda
 cada peça num projeto descartável, com fixture ou dado sintético. Mudou a mensagem de uma peça, rode o
 gerador no mesmo commit: o `tests/site.test.sh` falha quando a página mostra o que a peça já não imprime.
+A imagem de compartilhamento (`docs/site/img/cartao.png`) sai do `python3 manutencao/gerar-cartao-png.py`,
+com o logo e as fontes do site; as fontes moram em `docs/site/fontes/`, com as licenças OFL ao lado.
 
 ## Lançar uma versão
 

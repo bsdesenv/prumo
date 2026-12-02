@@ -3,7 +3,7 @@
 confere. A imagem leva a versão num bloco tEXt ("versao"), e o verificar-versao.sh barra a tag quando a
 imagem é de outra versão: o número velho não fica no README nem na prévia do site por esquecimento.
 
-Precisa do Google Chrome ou do Chromium e da rede, para a fonte do site.
+Precisa do Google Chrome ou do Chromium. As fontes são as do próprio site, em docs/site/fontes/.
 
 Uso: python3 manutencao/gerar-instalador-png.py
 """
@@ -19,6 +19,7 @@ import zlib
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE = os.path.join(RAIZ, "docs", "site", "index.html")
 SAIDA = os.path.join(RAIZ, "docs", "site", "img", "instalador.png")
+BASE = "file://" + os.path.join(RAIZ, "docs", "site") + "/"  # a página temporária acha as fontes do site
 ESCALA = 2  # a imagem sai com o dobro dos pixels, nítida em tela de alta densidade
 
 
@@ -54,7 +55,7 @@ def main():
     if not v:
         sair("o terminal do site não cita a versão")
     pagina = (
-        f"<!doctype html><html><head>{cabeca}<style>"
+        f"<!doctype html><html><head><base href=\"{BASE}\">{cabeca}<style>"
         "html,body{margin:0;background:#fff}body{padding:24px;display:inline-block}"
         ".term{position:static;width:722px;box-shadow:0 14px 34px rgba(0,0,0,.20)}"
         f"</style></head><body>{m.group(0)}<script>"

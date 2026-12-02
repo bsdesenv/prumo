@@ -20,7 +20,8 @@ usuário, na abertura da sessão, quando sai tag mais nova.
   o commit barrado pela spec, o portão de entrega vermelho, o plano com arquivo em duas frentes e o
   medidor de consumo: saída real das peças, gerada por `manutencao/gerar-demonstracoes.py` e conferida
   pelo `tests/site.test.sh`. Entram uma seção sobre o que fica local e o que vai à rede, o FAQ do Mac,
-  do projeto pequeno e do peso no contexto, e o guia de comandos passa a abrir e fechar.
+  do projeto pequeno e do peso no contexto, e o guia de comandos passa a abrir e fechar. As fontes
+  passam a vir do próprio site, sem chamar terceiro, e o compartilhamento ganha um cartão de 1200×630.
 
 ## v1.1.0 (02/12/2026)
 
