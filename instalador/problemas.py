@@ -22,12 +22,12 @@ def _versao():
         return "latest"
 
 
-NPX = "npx prumo@" + _versao()
-NPX_YES = "npx --yes prumo@" + _versao()
+NPX = "npx @bsdesenv/prumo@" + _versao()
+NPX_YES = "npx --yes @bsdesenv/prumo@" + _versao()
 # O kit rodando de um clone (o .git é pasta, ou arquivo num worktree). Ali o npx da versão pode nem
 # estar publicado ainda: o comando que a pessoa consegue rodar é o python3 do próprio clone.
 CLONE = os.path.exists(os.path.join(AQUI, ".git"))
-_NPX_CMD = re.compile(r"npx (?:--yes )?prumo@\S+ (instalar|atualizar|remover|problemas)\b")
+_NPX_CMD = re.compile(r"npx (?:--yes )?@bsdesenv/prumo@\S+ (instalar|atualizar|remover|problemas)\b")
 
 
 def comando(texto):

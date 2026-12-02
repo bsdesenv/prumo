@@ -894,7 +894,7 @@ def main(argv=None, resultado=None):
     if not GIT and not pacote():  # sem o historico nao ha defasada: diagnosticar assim enganaria
         resultado["motivo"] = "pacote incompleto: falta historico/pecas.json ou o version do package.json"
         print("atualizar: pacote incompleto: falta historico/pecas.json ou o version do package.json em " + KIT)
-        print("           reinstalar pela versao fixada (npx prumo@X.Y.Z, como na doc), ou rodar o "
+        print("           reinstalar pela versao fixada (npx @bsdesenv/prumo@X.Y.Z, como na doc), ou rodar o "
               "atualizar.py de um clone do prumo")
         print("  roteiro: " + problemas_mod.dica("pacote-incompleto"))
         return 1

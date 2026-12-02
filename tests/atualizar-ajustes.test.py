@@ -162,7 +162,7 @@ conferir("escolhas: diz o gravado (agentes, módulos, ignore, versionar, trava)"
          all(t in linha for t in ("agentes claude", "módulos custo", "ignorar time", "versionar docs",
                                   "trava True")))
 conferir("escolhas: diz o comando de mudança com --reconfigurar",
-         ("npx prumo@" in linha or "instalar.py" in linha) and "instalar" in linha
+         ("npx @bsdesenv/prumo@" in linha or "instalar.py" in linha) and "instalar" in linha
          and "--projeto " + proj in linha and "--reconfigurar" in linha)
 conferir("escolhas: projeto sem nada gravado diz isso",
          "sem escolhas gravadas" in at.linha_escolhas(proj, {}))

@@ -152,7 +152,7 @@ def main():
     conferir("abertura: explica capacidades, agentes, repositório, licença e mantenedor",
              "spec/ como fonte de verdade · skills e subagentes" in texto_abertura
              and "travas de commit · custo e memória" in texto_abertura
-             and "Claude Code + OpenCode · npmjs.com/package/prumo" in texto_abertura
+             and "Claude Code + OpenCode · npmjs.com/package/@bsdesenv/prumo" in texto_abertura
              and "github.com" not in texto_abertura
              and ("MIT · " + ui.autor(AQUI)) in texto_abertura)
     conferir("abertura: divisórias e largura responsiva no modo ASCII",

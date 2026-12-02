@@ -315,7 +315,7 @@ def etapas(itens, saida=None, erro=None):
 
 
 # A página do kit no npm: é a versão que se instala, e o painel e os resumos apontam para ela.
-PAGINA = "npmjs.com/package/prumo"
+PAGINA = "npmjs.com/package/@bsdesenv/prumo"
 
 
 def autor(kit):

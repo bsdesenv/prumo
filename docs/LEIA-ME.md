@@ -106,7 +106,7 @@ as duas verdes. É da tag que o `aviso-kit` dos projetos parte para dizer que h�
 **O commit da versão** leva, todos na versão nova:
 
 1. o `version` do `package.json`, e o título `## vX.Y.Z (dd/mm/aaaa)` no lugar de "Não lançado";
-2. cada `npx prumo@X.Y.Z` das docs, do shim e do site, e a abertura `vX.Y.Z` no terminal
+2. cada `npx @bsdesenv/prumo@X.Y.Z` das docs, do shim e do site, e a abertura `vX.Y.Z` no terminal
    do site;
 3. o `PROBLEMAS.md` e a imagem do terminal, refeitos: `python3 problemas.py --markdown > PROBLEMAS.md` e
    `python3 manutencao/gerar-instalador-png.py`, que gera a imagem a partir do terminal do site e grava

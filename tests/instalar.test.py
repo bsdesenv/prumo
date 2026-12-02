@@ -812,7 +812,7 @@ def provas():
              ru.returncode == 0 and "atualização  spec/_fontes/editada.md" in ru.stdout
              and "pergunta se troca pela do kit" in " ".join(ru.stdout.split()) and "atualizar: kit v0" not in ru.stdout
              and "editada" in ru.stdout.split("ids:")[-1].splitlines()[0]
-             and "npx prumo@" in ru.stdout and " atualizar" in ru.stdout)
+             and "npx @bsdesenv/prumo@" in ru.stdout and " atualizar" in ru.stdout)
     conferir("o retorno 1 do atualizar avisa no stderr", "aviso:" in ru.stderr and "saiu 1" in ru.stderr)
     conferir("o atualizar com retorno 1 aparece com ! na execução",
              any(l.strip().startswith("! peças do kit") for l in ru.stdout.splitlines()))

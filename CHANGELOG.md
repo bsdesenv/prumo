@@ -8,7 +8,7 @@ usuário, na abertura da sessão, quando sai tag mais nova.
 
 - **O prumo.** Instala no projeto as regras da casa (a pasta `spec/`), um processo do tamanho de cada
   tarefa, subagentes por degrau e travas que barram o erro antes do commit, para o Claude Code e o
-  OpenCode: `npx prumo instalar`. A atualização (`npx prumo atualizar`) traz só o que mudou e pergunta
+  OpenCode: `npx @bsdesenv/prumo instalar`. A atualização (`npx @bsdesenv/prumo atualizar`) traz só o que mudou e pergunta
   antes de trocar o que o projeto editou.
 - **O que vale em cada runtime está numa tabela** (`docs/DOCUMENTACAO.md`, seção 17.1), conferida
   contra o código, linha a linha.

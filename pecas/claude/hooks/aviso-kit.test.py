@@ -148,10 +148,10 @@ with tempfile.TemporaryDirectory() as tmp:
     conferir("porta npm sem kit: busca o registro e avisa com as duas versoes",
              rc == 0 and "v2.2.0 disponível" in aviso(out) and "está em v2.0.0" in aviso(out))
     conferir("porta npm: o aviso dá o comando do npx na versão nova, e não o ATUALIZAR.md do kit",
-             "npx prumo@2.2.0 atualizar --aplicar" in aviso(out)
-             and "npx prumo@2.2.0 caminho" in aviso(out) and "ATUALIZAR.md" not in aviso(out))
+             "npx @bsdesenv/prumo@2.2.0 atualizar --aplicar" in aviso(out)
+             and "npx @bsdesenv/prumo@2.2.0 caminho" in aviso(out) and "ATUALIZAR.md" not in aviso(out))
     conferir("a busca e um npm view do pacote, com o aviso do npm desligado",
-             chamadas_npm() == ["false view prumo version"])
+             chamadas_npm() == ["false view @bsdesenv/prumo version"])
     conferir("a marca guarda a versao lida do registro, sem o v", ler(marca_de(a)) == "2.2.0")
     rc, out = rodar({"versao": "v2.0.0", "porta": "npm"}, pasta=a, PATH=com_npm, NPM_VERSAO="9.9.9")
     conferir("segunda sessao no mesmo dia: nao chama o npm e avisa pela marca",

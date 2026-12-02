@@ -69,10 +69,10 @@ comandos:
   --help       mostra este uso
 
 exemplos:
-  npx prumo@1.0.0 instalar --runtimes claude
-  npx prumo@1.0.0 instalar --simular --sem-perguntas --runtimes claude
-  npx prumo@1.0.0 atualizar --aplicar
-  npx prumo@1.0.0 problemas editada-core
+  npx @bsdesenv/prumo@1.0.0 instalar --runtimes claude
+  npx @bsdesenv/prumo@1.0.0 instalar --simular --sem-perguntas --runtimes claude
+  npx @bsdesenv/prumo@1.0.0 atualizar --aplicar
+  npx @bsdesenv/prumo@1.0.0 problemas editada-core
 
 --opcional CHAVE=sim|nao${lista}
 `

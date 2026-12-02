@@ -31,7 +31,7 @@ montar() {
   printf '{\n  "name": "prumo",\n  "version": "1.2.3"\n}\n' > "$T/$1/package.json"
   printf '# Changelog\n\n## v1.2.3 (27/11/2026)\n\n- nada\n' > "$T/$1/CHANGELOG.md"
   for d in README.md COMO-REPLICAR.md ATUALIZAR.md PROBLEMAS.md docs/DOCUMENTACAO.md skills/ambiente-ia/SKILL.md bin/prumo.mjs docs/site/index.html; do
-    printf '# doc\n\nnpx prumo@1.2.3\n' > "$T/$1/$d"
+    printf '# doc\n\nnpx @bsdesenv/prumo@1.2.3\n' > "$T/$1/$d"
   done
 }
 
@@ -55,28 +55,28 @@ conferir "CHANGELOG sem o título nomeia o arquivo" 1 "$(contem "$saida" 'CHANGE
 
 # Versão velha numa doc: saída 1, com arquivo:linha na mensagem (a linha 5).
 montar velha
-printf '# doc\n\nlinha\n\nnpx prumo@1.2.2\n' > "$T/velha/README.md"
+printf '# doc\n\nlinha\n\nnpx @bsdesenv/prumo@1.2.2\n' > "$T/velha/README.md"
 saida=$(sh "$KIT/manutencao/verificar-versao.sh" v1.2.3 "$T/velha" 2>&1); r=$?
 conferir "versão velha numa doc sai 1" 1 "$r"
 conferir "versão velha nomeia README.md:5" 1 "$(contem "$saida" 'README.md:5:')"
 
 # Versão velha no shim: o portão também barra bin/prumo.mjs.
 montar velha-bin
-printf '# doc\n\nnpx prumo@1.2.2\n' > "$T/velha-bin/bin/prumo.mjs"
+printf '# doc\n\nnpx @bsdesenv/prumo@1.2.2\n' > "$T/velha-bin/bin/prumo.mjs"
 saida=$(sh "$KIT/manutencao/verificar-versao.sh" v1.2.3 "$T/velha-bin" 2>&1); r=$?
 conferir "versão velha no bin/prumo.mjs sai 1" 1 "$r"
 conferir "versão velha nomeia bin/prumo.mjs:3" 1 "$(contem "$saida" 'bin/prumo.mjs:3:')"
 
 # Versão velha no site: o comando que a página de entrada manda copiar também passa pelo portão.
 montar velha-site
-printf '<code>npx prumo@1.2.2 instalar</code>\n' > "$T/velha-site/docs/site/index.html"
+printf '<code>npx @bsdesenv/prumo@1.2.2 instalar</code>\n' > "$T/velha-site/docs/site/index.html"
 saida=$(sh "$KIT/manutencao/verificar-versao.sh" v1.2.3 "$T/velha-site" 2>&1); r=$?
 conferir "versão velha no site sai 1" 1 "$r"
 conferir "versão velha nomeia docs/site/index.html:1" 1 "$(contem "$saida" 'docs/site/index.html:1:')"
 
 # A versão no terminal do site: a abertura do instalador mostra vX.Y.Z.
 montar velha-abertura
-printf '<span> · v1.2.2</span>\n<code>npx prumo@1.2.3 instalar</code>\n' > "$T/velha-abertura/docs/site/index.html"
+printf '<span> · v1.2.2</span>\n<code>npx @bsdesenv/prumo@1.2.3 instalar</code>\n' > "$T/velha-abertura/docs/site/index.html"
 saida=$(sh "$KIT/manutencao/verificar-versao.sh" v1.2.3 "$T/velha-abertura" 2>&1); r=$?
 conferir "abertura velha no site sai 1" 1 "$r"
 conferir "abertura velha nomeia docs/site/index.html:1" 1 "$(contem "$saida" 'docs/site/index.html:1: mostra v1.2.2')"

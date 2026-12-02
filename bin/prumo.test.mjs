@@ -152,7 +152,7 @@ caso("problemas real: lista, detalhe e id desconhecido", () => {
   const detalhe = rodar(SHIM, ["problemas", "editada"], { cwd: VAZIO })
   assert.equal(detalhe.status, 0, detalhe.stderr)
   // no pacote, o npx da versão; no clone, o python3 do próprio kit
-  assert.ok(detalhe.stdout.includes("npx prumo@") || /python3 \S+atualizar\.py/.test(detalhe.stdout),
+  assert.ok(detalhe.stdout.includes("npx @bsdesenv/prumo@") || /python3 \S+atualizar\.py/.test(detalhe.stdout),
     detalhe.stdout)
   const errado = rodar(SHIM, ["problemas", "nao-existe"], { cwd: VAZIO })
   assert.equal(errado.status, 1)
@@ -202,7 +202,7 @@ caso("checar: sem python3, python 3.7 pedem o que instalar; 3.8 e Node 22 passam
 
 caso("package.json: nome, bin e engines, e scripts só com prepack", () => {
   const pkg = lerJson(join(KIT, "package.json"))
-  assert.equal(pkg.name, "prumo")
+  assert.equal(pkg.name, "@bsdesenv/prumo")
   assert.deepEqual(pkg.bin, { "prumo": "bin/prumo.mjs" })
   assert.equal(pkg.engines.node, ">=22")
   assert.deepEqual(Object.keys(pkg.scripts), ["prepack"])

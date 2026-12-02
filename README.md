@@ -17,14 +17,14 @@ o erro antes de ele custar. Para Claude Code e OpenCode.
 
 [Site](https://prumo.bsdesenv.com.br) · [Documentação](docs/DOCUMENTACAO.md) · [Novidades](CHANGELOG.md) · [Problemas comuns](PROBLEMAS.md)
 
-[![npm](https://img.shields.io/npm/v/prumo)](https://www.npmjs.com/package/prumo)
+[![npm](https://img.shields.io/npm/v/prumo)](https://www.npmjs.com/package/@bsdesenv/prumo)
 [![testar](https://github.com/bsdesenv/prumo/actions/workflows/testar.yml/badge.svg)](https://github.com/bsdesenv/prumo/actions/workflows/testar.yml)
 [![licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue)](LICENSE)
 
 </div>
 
 ```bash
-npx prumo@1.0.0 instalar
+npx @bsdesenv/prumo@1.0.0 instalar
 ```
 
 ---
@@ -83,7 +83,7 @@ que mente.
 você confirmar:
 
 ```bash
-npx prumo@1.0.0 instalar
+npx @bsdesenv/prumo@1.0.0 instalar
 ```
 
 **2.** Abra o agente no projeto e peça:
@@ -124,17 +124,17 @@ O agente acha o kit na pasta de cima. Clonou em outro lugar? Diga onde no pedido
 | No fim da tarefa | `sh spec/_fontes/verificar-entrega.sh` confere lint, formatador e documentação de uma vez |
 | A spec parece velha | `/spec-analyze` compara a `spec/` com o código. Só reporta |
 | A conta subiu | `/consumo` mede o gasto real e propõe correções |
-| Saiu versão nova | `npx prumo@1.0.0 atualizar --aplicar` |
+| Saiu versão nova | `npx @bsdesenv/prumo@1.0.0 atualizar --aplicar` |
 
 ## Comandos
 
 | Comando | O que faz |
 |---|---|
-| `npx prumo@1.0.0 instalar` | Instala no projeto, com perguntas |
-| `npx prumo@1.0.0 atualizar` | Diagnostica, sem escrever nada |
-| `npx prumo@1.0.0 atualizar --aplicar` | Traz o que é novo; o que você editou só troca se você aceitar |
-| `npx prumo@1.0.0 remover` | Tira o que é do kit, com backup antes |
-| `npx prumo@1.0.0 problemas` | Os problemas conhecidos e a saída de cada um |
+| `npx @bsdesenv/prumo@1.0.0 instalar` | Instala no projeto, com perguntas |
+| `npx @bsdesenv/prumo@1.0.0 atualizar` | Diagnostica, sem escrever nada |
+| `npx @bsdesenv/prumo@1.0.0 atualizar --aplicar` | Traz o que é novo; o que você editou só troca se você aceitar |
+| `npx @bsdesenv/prumo@1.0.0 remover` | Tira o que é do kit, com backup antes |
+| `npx @bsdesenv/prumo@1.0.0 problemas` | Os problemas conhecidos e a saída de cada um |
 
 <details>
 <summary>Opções</summary>
@@ -200,7 +200,7 @@ o nome vem do git, a spec grava, e as próximas sessões já sabem quem está em
 <details>
 <summary>E se eu não gostar?</summary>
 <br>
-<code>npx prumo@1.0.0 remover</code> tira só o que é do kit, com um backup em tar antes. O
+<code>npx @bsdesenv/prumo@1.0.0 remover</code> tira só o que é do kit, com um backup em tar antes. O
 que você editou fica, e sai listado.
 </details>
 

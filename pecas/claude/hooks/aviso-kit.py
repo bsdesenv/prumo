@@ -22,7 +22,7 @@ import time
 
 VERSAO = re.compile(r"^v(\d+)\.(\d+)\.(\d+)")
 DIA = 86400
-PACOTE = "prumo"
+PACOTE = "@bsdesenv/prumo"
 
 
 def numero(versao):
