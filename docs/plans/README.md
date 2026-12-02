@@ -37,5 +37,6 @@
 | 01/12/2026 | [Abertura pública: repositório limpo, README de entrada e site](011226-abertura-publica.md) | concluído |
 | 01/12/2026 | [Organização do kit: a raiz por papel, sem quebrar quem já instalou](011226-2-organizacao-do-kit.md) | concluído, na v1.7.0 |
 | 01/12/2026 | [A vitrine mostra o caminho, não a economia, e a tabela dos runtimes diz o que o código faz](011226-3-vitrine-e-tabela-dos-runtimes.md) | concluído |
-| 01/12/2026 | [Medição honesta: sem preço não vira melhora](011226-4-medicao-honesta.md) | proposto |
-| 01/12/2026 | [O escalonamento na prática: por que o médio leva quase todo o trabalho delegado](011226-5-escalonamento-na-pratica.md) | proposto |
+| 01/12/2026 | [Medição honesta: sem preço não vira melhora](011226-4-medicao-honesta.md) | executado, sem commit |
+| 01/12/2026 | [O escalonamento na prática: por que o médio leva quase todo o trabalho delegado](011226-5-escalonamento-na-pratica.md) | concluído; as mudanças no plano 021226 |
+| 02/12/2026 | [A medida do escalonamento: retrabalho por executor, escrita pelo Edit e roteamento por tarefa](021226-medida-do-escalonamento.md) | executado, sem commit |

@@ -1,6 +1,6 @@
 ---
 name: consumo
-description: "Parecer de consumo do ambiente de IA: mede pelo medir-consumo.py, julga a economia contra a qualidade e propõe até cinco correções ao kit, para aprovar. Usar quando o aviso-consumo lançar a análise, ou quando o usuário pedir análise de consumo, de custo ou de tokens. Não aplica nada."
+description: "Parecer de consumo do ambiente de IA: mantém a tabela de preço pela página do provedor, mede pelo medir-consumo.py, julga a economia contra a qualidade e propõe até cinco correções ao kit, para aprovar. Usar quando o aviso-consumo lançar a análise ou a conferência de preço, ou quando o usuário pedir análise de consumo, de custo ou de tokens. Fora a tabela, não aplica nada."
 ---
 
 # Parecer de consumo
@@ -8,7 +8,8 @@ description: "Parecer de consumo do ambiente de IA: mede pelo medir-consumo.py, 
 A regra é esta: **economia que piora a qualidade não é economia.** Erro e retrabalho são chamadas
 pagas duas vezes, e o custo deles não aparece na métrica que caiu. Quem roda esta skill é o
 `pleno`, lançado pelo `aviso-consumo` ou a pedido. O que sai daqui é proposta, e nada muda no
-ambiente sem aprovação.
+ambiente sem aprovação. A exceção é a tabela de preço (seção 0): ela é dado do projeto, e mantê-la
+é trabalho do agente, nunca do usuário.
 
 **O parecer mede o projeto; a correção é do kit.** Toda peça do ambiente vem do prumo, que
 instala e atualiza o ambiente de cada projeto, então gasto achado aqui é defeito de peça do kit.
@@ -19,6 +20,28 @@ os outros projetos nunca a recebem.
 Os indicadores de qualidade, os únicos que vetam economia, são a negação do usuário e a falha real
 (`saida diferente de zero`) da linha `ERROS`, o `RETRABALHO` e o `CUSTO POR ENTREGA`. A negação do
 ambiente é atrito com a trava, não defeito de entrega.
+
+## 0. A tabela de preço
+
+O `.claude/precos.json` dá o preço que o medidor e o rodapé usam. Ele envelhece: o provedor muda
+preço e lança modelo. Este passo vem antes de medir, e é o único que o `aviso-consumo` lança
+sozinho, quando a tabela falta, passou de 30 dias do `conferido_em` ou não tem um modelo em uso. Na
+saída do medidor, os sinais são as linhas `PRECOS` e `SEM PRECO` e o `custo nao comparavel`.
+
+1. Os modelos: os da linha `SEM PRECO`, os que já estão na tabela e os do bloco `modelos` do
+   `spec/_fontes/kit.json`. Um alias (`sonnet`, `opus`) vale pelo ID que o transcript grava, o
+   mesmo da linha `MODELO` do medidor.
+2. O preço de cada um, na página de preços do provedor (o campo `fonte`; sem ele, a página oficial),
+   lida com `WebFetch`. Em US$ por milhão de tokens, pelo ID sem a data e sem o `[1m]`:
+   `{"fonte": "<url>", "conferido_em": "<hoje>", "gravacao": {"5m": 1.25, "1h": 2.0}, "modelos":
+   {"<id>": {"entrada": 0, "saida": 0, "leitura": 0}}}`. Quando a página tem faixa por tamanho de
+   prompt, use `"acima_de": <tokens>` e um bloco `"acima"` com o mesmo formato. Os multiplicadores de
+   `gravacao` vêm da mesma página.
+3. Grave com o `conferido_em` de hoje, mesmo que nada tenha mudado: a data diz que a tabela foi
+   conferida. Modelo que a página não traz fica de fora, e a resposta diz qual é.
+4. Confira com `python3 .claude/medir-consumo.py --dias 1`: sem `PRECOS` e sem `SEM PRECO`, salvo o
+   modelo do item 3.
+5. Resposta: uma linha com o que mudou (modelo novo, preço que mudou, ou "em dia").
 
 ## 1. Entrada: só o agregado
 
@@ -33,6 +56,13 @@ ambiente é atrito com a trava, não defeito de entrega.
    falta um número para decidir, a melhoria proposta é uma métrica nova no medidor.
 4. Abaixo de 100 chamadas na janela, a amostra é pequena. O parecer registra os números, não propõe
    nada e diz quando medir de novo.
+5. **Custo sem preço não é número.** O modelo da linha `SEM PRECO` entra com custo zero, então
+   todo custo da janela sai por baixo, e o `DELTA` troca as métricas de custo por `custo nao
+   comparavel`. Com `PRECOS`, `SEM PRECO` ou `custo nao comparavel` na saída, faça a seção 0 e meça
+   de novo. O modelo que a página não trouxe segue sem preço: enquanto houver `SEM PRECO`, nenhuma
+   melhoria usa custo como `Evidência:` nem estima `Economia:` em US$. Com `linha de base gravada
+   sem preco`, o custo fica fora do `DELTA` até a próxima regravação, no ciclo da seção 5; isso não
+   gera erro e não é motivo para regravar.
 
 ## 2. Fechar o ciclo anterior
 
@@ -84,11 +114,12 @@ Correção que piorou a qualidade é a primeira linha do parecer novo, antes de 
 | `CONTEXTO por agente` (média, p90, transcripts e chamadas por transcript) | Agente com média ou p90 alto e muitas chamadas por transcript: tarefa longa demais para um transcript só, ou leitura grande que ficou no contexto. Transcript demais com poucas chamadas: preâmbulo pago sem trabalho. As chamadas dos agentes somam as da janela |
 | `LOTE` acima da meta, pelo agente que a fura | Chamadas independentes que saem uma por resposta: o texto da "Operação barata" e o `aviso-lote` |
 | Delegação abaixo da meta, ou `AGENTE <tipo>` ausente | A tabela "Quem executa" do `spec/roteamento.md`, as descrições dos agentes, o degrau que nunca aparece |
+| `AGENTE pleno` com quase todo o gasto dos subagentes | Sozinho, não é roteamento errado: a tarefa de decisão é longa e cara por chamada. Leia em `CONTEXTO por agente` quantas tarefas (transcripts) cada degrau recebeu e quantas chamadas cada uma levou. Mudança de degrau só sai de um estudo com amostra de prompts do `pleno`, que separa a decisão real (a escolha que o prompt deixa aberta) do ritual (repete a tarefa, ou o prompt já fixa a resposta), como o plano 011226-5 do prumo. O parecer não lê transcript: ele propõe o estudo, não a mudança |
 | `SAIDA` alta, pelo agente | Prompt que leva código pronto, resposta que explica o que fez, plano acima de ~10 KB |
 | `ERROS`: negação do ambiente concentrada num subcomando | O comando certo em `spec/convencoes.md`, ou a regra de `deny` ou do `safety-net` que barra o caminho certo |
 | `ERROS`: falha real (`saida diferente de zero`) concentrada numa cabeça | Comando errado documentado, ferramenta ausente no ambiente |
 | `falha real por ferramenta` concentrada em `Artifact` ou `evaluate_script` | Falha que não depende do esforço de raciocínio (conflito de publicação, script de página): sai do gatilho de qualidade de experimento de esforço, e o remédio é o roteiro da ferramenta, ou a tela no `navegador` |
-| `RETRABALHO` ou `CUSTO POR ENTREGA` subindo, ou `RETRABALHO antes do kit` abaixo do atual | Tarefa no degrau baixo demais (`mecanico` com decisão sobrando), `verifica:` fraco no grafo, revisão pulada em tarefa de 3 ou 4 fases. A linha `antes do kit` é o retrabalho da janela de mesmo tamanho que termina no commit de `.claude/consumo-kit` (ou de `--kit`): sem ela, o retrabalho de depois não diz se a delegação piorou a qualidade |
+| `RETRABALHO` ou `CUSTO POR ENTREGA` subindo, ou `RETRABALHO antes do kit` abaixo do atual | Tarefa no degrau baixo demais (`mecanico` com decisão sobrando), `verifica:` fraco no grafo, revisão pulada em tarefa de 3 ou 4 fases. A linha `antes do kit` é o retrabalho da janela de mesmo tamanho que termina no commit de `.claude/consumo-kit` (ou de `--kit`): sem ela, o retrabalho de depois não diz se a delegação piorou a qualidade A linha `RETRABALHO por executor` diz se o degrau barato volta mais que os outros: é ela, e não o retrabalho total, que veta descer trabalho ao `mecanico`, com o n de cada executor à vista. Entregas com tarefa citada abaixo de 80% deixam a linha cega: a proposta é a regra do commit da skill `spec` (o `T-NNN` na mensagem) |
 | O `aviso-consumo` disparou à toa, ou não disparou numa piora | Os `LIMIARES` de `pecas/claude/hooks/aviso-consumo.py`, sem calibração desde que nasceram |
 
 ## 4. Propor até cinco melhorias
@@ -113,6 +144,9 @@ Alavanca de juízo (esforço, modelo, degrau do executor) só entra como experim
 Uma candidata que economiza e piora a qualidade não entra entre as propostas. Ela vai para a seção
 "Recusadas", com o motivo em uma linha. Melhoria sem número no campo `Evidência:` também não entra.
 
+A tabela de preço não é melhoria nem proposta: o parecer a atualiza (seção 0) e diz numa linha
+dos Números o que mudou nela.
+
 ## 5. Linha de base
 
 Diga se é hora de regravar a base (`python3 .claude/medir-consumo.py --dias <n> --gravar-baseline`).
@@ -127,7 +161,7 @@ deriva que ela existe para mostrar.
    `<data>-parecer-de-consumo.md` e a linha no índice, cujo título começa com "Parecer de consumo".
    O parecer é medição do projeto e fica nele. Estrutura:
    - **Números:** o `CUSTO POR ENTREGA` primeiro, depois a janela, as chamadas, o custo, a linha
-     `DELTA` e os indicadores de qualidade, em até 10 linhas;
+     `DELTA`, os indicadores de qualidade e o que mudou na tabela de preço, em até 10 linhas;
    - **O ciclo anterior:** tabela com correção ou experimento, chegou, efeito e conclusão;
    - **Experimento em curso**, se um foi aprovado: o que mudou e desde quando, a janela, a partida e
      o valor que manda reverter;

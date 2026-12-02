@@ -126,7 +126,7 @@ Com grafo validado, a onda roda assim. Retomando, depois de compactar ou noutra 
 1. **Começar a onda inteira no mesmo turno**, até o `limite`, um worker por tarefa. O prompt leva `contexto`, `escreve`, `possui`/`le`, `prova`, `verifica` e o ponteiro para `regras.md`/`convencoes.md`; o do `pleno` leva também a linha `Decidir:`, com o `decidir` da tarefa. Fora de `escreve`, o worker não edita; fora do contrato, ele para e reporta.
 2. **Worker não commita.** Ele devolve o diff e a evidência: comando, saída e exit code. "Testes passaram" sem saída é alegação.
 3. **Esperar a onda fechar, integrar e verificar uma vez.** A verificação combinada da onda é uma só; suíte completa só no gate da onda e no fim da feature.
-4. **Commitar tarefa por tarefa**, um commit atômico por tarefa, com a spec junto e a tarefa marcada `[concluida]` no bloco: é desse status que a retomada lê.
+4. **Commitar tarefa por tarefa**, um commit atômico por tarefa, com a spec junto e a tarefa marcada `[concluida]` no bloco: é desse status que a retomada lê. A mensagem cita o id da tarefa (`T-NNN`), no cabeçalho ou no corpo: é por ele que o medidor abre o retrabalho por executor.
 5. **Falha:** o worker tenta uma vez, e bater no teto de turnos do agente conta como falha. Na segunda, a onda para, a tarefa sobe de tier pela regra de 1 strike, e as outras não mexem no arquivo dela. Não adiantar a onda seguinte porque a dependência "parece pronta": ela só existe depois de integrada, verificada e commitada.
 
 Ao terminar, reportar enxuto: arquivos alterados, resultado da verificação, pendências. Sem explicar o código.

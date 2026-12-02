@@ -72,6 +72,41 @@ def carregar_precos(caminho=CAMINHO_PRECOS):
 
 
 MODELOS, GRAVACAO = carregar_precos(CAMINHO_PRECOS)
+# A tabela e do agente: passada desta idade (dias desde o conferido_em), ele a confere de novo na pagina
+# do provedor (skill consumo, secao 0), lancado pelo aviso-consumo. O usuario nao precisa lembrar.
+PRECOS_VALIDADE = 30
+
+
+def precos_vencidos(caminho=CAMINHO_PRECOS, hoje=None):
+    """Por que a tabela precisa ser conferida de novo, ou None quando esta em dia: {"motivo": "ausente"}
+    quando falta, nao se le, esta fora do formato ou nao tem modelo (a regua do carregar_precos);
+    {"motivo": "sem data"} sem um conferido_em ISO; {"motivo": "vencida", "dia", "idade"} passada a
+    validade."""
+    hoje = hoje or dt.date.today()
+    try:
+        with open(caminho, encoding="utf-8") as f:
+            dados = json.load(f)
+        float(dados["gravacao"]["5m"])
+        float(dados["gravacao"]["1h"])
+        if not isinstance(dados["modelos"], dict) or not dados["modelos"]:
+            raise ValueError("modelos")
+    except (OSError, ValueError, KeyError, TypeError):
+        return {"motivo": "ausente"}
+    try:
+        dia = dt.date.fromisoformat(str(dados.get("conferido_em")))
+    except ValueError:
+        return {"motivo": "sem data"}
+    idade = (hoje - dia).days
+    return {"motivo": "vencida", "dia": dia.isoformat(), "idade": idade} if idade > PRECOS_VALIDADE else None
+
+
+def texto_precos(v):
+    """A linha PRECOS do relatorio para o resultado de precos_vencidos."""
+    estado = {"ausente": "ausente ou sem modelo", "sem data": "sem a data conferido_em"}.get(v["motivo"]) or (
+        f"conferida em {v['dia']}, ha {v['idade']} dias (validade {PRECOS_VALIDADE})")
+    return f"PRECOS tabela {estado}: o agente confere de novo na pagina do provedor (skill consumo, secao 0)"
+
+
 # Gravacao de cache em multiplo do input: 1,25x no TTL de 5 min e 2x no de 1 h, que o usage separa
 # em cache_creation. Os multiplicadores moram em precos.json.
 GRAVACAO_5M = GRAVACAO["5m"]
@@ -96,6 +131,11 @@ META_DELEGACAO = 50
 META_CONCENTRACAO = 50
 JANELA_RETRABALHO = dt.timedelta(days=14)  # um fix volta a um arquivo de feat ou refactor de ate 14 dias antes
 CONVENCIONAL = re.compile(r"(feat|fix|refactor)(\([^)]*\))?!?:")
+TAREFA = re.compile(r"\bT-\d{3,}\b")  # o id da tarefa do grafo, que o commit da tarefa cita
+TAREFA_GRAFO = re.compile(r"^#{2,6}\s+(T-\d{3,})\b")  # o titulo da tarefa no grafo da feature
+EXECUTOR = re.compile(r"^\s*-\s*executor:\s*([\w-]+)")
+# Os degraus do prumo, na ordem da linha por executor; o resto (misto, fora do grafo, sem tarefa) vem depois
+DEGRAUS = ("mecanico", "pleno", "sessao")
 # Gravacao de cache: abaixo disto, o que sobra alem do crescimento do contexto e granularidade do
 # bloco de cache, nao causa. O contexto que encolhe abaixo de 70% do anterior e compactacao.
 REGRAVACAO_MINIMA = 5_000
@@ -523,7 +563,9 @@ def medir_claude(desde):
                     ttl = TTL_1H if 2 * cc1h >= cc and cc1h else TTL_5M
                 anterior = (cr + cc + inp, quando[mid], ttl, m.get("model"), versao[mid], lateral)
                 ant = mid
-        chamadas = sorted(inicio.values())
+        # So a resposta que a contagem aceitou (contexto acima de zero) carrega o bloco: a copia sem
+        # consumo, de ferramenta que sincroniza sessoes, e a mensagem local nao sao chamada
+        chamadas = sorted(inicio[mid] for mid, (m, _) in ultimo.items() if contexto(m["usage"]))
         nomes, comandos, por_id = {}, {}, collections.Counter()
         quem_agente = agente or "principal"
         for i, o in enumerate(linhas):
@@ -632,9 +674,11 @@ def medir_opencode(desde):
 
 def historico(desde, ate="9999-99-99"):
     """Commits feat, fix e refactor do git do cwd, do mais antigo ao mais novo, como (quando, tipo,
-    dentro da janela [desde, ate), arquivos). Inclui os 14 dias anteriores a janela, que o retrabalho precisa.
-    None fora de git ou se o git falhar; lista vazia se nao houve commit desses tipos."""
-    args = ["git", "-c", "core.quotepath=off", "log", "--no-merges", "--name-only", "--format=%x1e%cI%x1f%s"]
+    dentro da janela [desde, ate), arquivos, tarefas citadas no cabecalho ou no corpo). Inclui os 14
+    dias anteriores a janela, que o retrabalho precisa. None fora de git ou se o git falhar; lista
+    vazia se nao houve commit desses tipos."""
+    args = ["git", "-c", "core.quotepath=off", "log", "--no-merges", "--name-only",
+            "--format=%x1e%cI%x1f%s%x1f%b%x1d"]
     try:
         if desde != "0000-00-00":  # 15 dias de folga: os 14 anteriores ao 1o fix da janela entram no log
             args.append("--since=" + (dt.date.fromisoformat(desde) - dt.timedelta(days=15)).isoformat())
@@ -643,13 +687,15 @@ def historico(desde, ate="9999-99-99"):
             return None
         commits = []
         for bloco in r.stdout.split("\x1e")[1:]:
-            cab, _, arquivos = bloco.partition("\n")
-            data, _, assunto = cab.partition("\x1f")
+            # O corpo pode ter varias linhas: a lista de arquivos so comeca depois do \x1d
+            cab, _, arquivos = bloco.partition("\x1d")
+            data, _, resto = cab.partition("\x1f")
+            assunto, _, corpo = resto.partition("\x1f")
             m = CONVENCIONAL.match(assunto)
             if m:
                 # O git novo escreve o fuso zero como "Z", que o fromisoformat so aceita do Python 3.11
                 commits.append((dt.datetime.fromisoformat(data.replace("Z", "+00:00")), m.group(1), desde <= data[:10] < ate,
-                                {a for a in arquivos.splitlines() if a}))
+                                {a for a in arquivos.splitlines() if a}, set(TAREFA.findall(assunto + "\n" + corpo))))
         # O git lista do mais novo: inverter antes do sort estavel deixa a ordem do log entre datas iguais
         return sorted(reversed(commits), key=lambda c: c[0])
     except (OSError, ValueError, subprocess.SubprocessError):
@@ -673,17 +719,66 @@ def retrabalho(desde, commits=False, ate="9999-99-99"):
     b = entregas(commits)
     if not b:
         return None
-    a = 0
-    for i, (quando, tipo, dentro, arquivos) in enumerate(commits):
+    a = len(voltas(commits))
+    return round(100 * a / b, 1), a, b
+
+
+def voltas(commits):
+    """Pares (fix, entrega), por indice em commits: o fix da janela que toca arquivo de um feat ou
+    refactor dos 14 dias anteriores, com o mais recente deles. E a regra do retrabalho, que conta o
+    fix, e a da linha por executor, que conta a entrega."""
+    pares = []
+    for i, (quando, tipo, dentro, arquivos, *_) in enumerate(commits):
         if tipo != "fix" or not dentro:
             continue
-        for antes, tipo_antes, _, arquivos_antes in reversed(commits[:i]):
+        for j in range(i - 1, -1, -1):
+            antes, tipo_antes, _, arquivos_antes, *_ = commits[j]
             if quando - antes > JANELA_RETRABALHO:
                 break
             if tipo_antes != "fix" and arquivos & arquivos_antes:
-                a += 1
+                pares.append((i, j))
                 break
-    return round(100 * a / b, 1), a, b
+    return pares
+
+
+def executores(raiz=RAIZ):
+    """{T-NNN: executor} do grafo das features (spec/features/**/*.md), pelo campo executor: de cada
+    tarefa. Sem grafo, vazio: o projeto nao tem de onde tirar o degrau de uma entrega."""
+    mapa = {}
+    for fp in sorted(glob.glob(os.path.join(raiz, "spec", "features", "**", "*.md"), recursive=True)):
+        try:
+            with open(fp, encoding="utf-8", errors="replace") as f:
+                linhas = f.read().splitlines()
+        except OSError:
+            continue
+        tarefa = None
+        for linha in linhas:
+            m = TAREFA_GRAFO.match(linha)
+            if m or linha.startswith("#"):
+                tarefa = m.group(1) if m else None
+                continue
+            e = EXECUTOR.match(linha)
+            if e and tarefa:
+                mapa.setdefault(tarefa, e.group(1))
+                tarefa = None
+    return mapa
+
+
+def voltas_por_executor(commits, exe):
+    """{executor: (voltaram, entregas)} das entregas feat e refactor da janela. O executor sai da
+    tarefa que o commit cita, no grafo: tarefas de executores diferentes dao "misto", tarefa que o
+    grafo nao tem, "fora do grafo", e commit sem tarefa, "sem tarefa". Voltou: um fix dos 14 dias
+    seguintes tocou arquivo dela."""
+    voltaram = {j for _, j in voltas(commits)}
+    r = collections.defaultdict(lambda: [0, 0])
+    for j, (_, tipo, dentro, _, tarefas) in enumerate(commits):
+        if tipo == "fix" or not dentro:
+            continue
+        donos = {exe[t] for t in tarefas if t in exe}
+        dono = "sem tarefa" if not tarefas else "fora do grafo" if not donos else donos.pop() if len(donos) == 1 else "misto"
+        r[dono][0] += j in voltaram
+        r[dono][1] += 1
+    return {k: tuple(v) for k, v in r.items()}
 
 
 def retrabalho_antes_do_kit(dias, kit):
@@ -915,7 +1010,9 @@ def resumir(titulo, d, dias, meta_delegacao=True):
     metricas = {"media": media, "pct_acima": round(acima, 1), "pct_lote": round(lote, 1),
                 "pct_delegacao": round(delegacao, 1), "saida_media": saida_media, "chamadas": n,
                 "custo_chamada": round(d["custo"] / n, 4), "pct_erros": round(100 * sum(d["erros"].values()) / n, 1),
-                "custo": round(d["custo"], 4), "sessoes": len(ses), "pct_maior_sessao": round(maior, 1)}
+                "custo": round(d["custo"], 4), "sessoes": len(ses), "pct_maior_sessao": round(maior, 1),
+                # Sempre gravado, vazio quando todo modelo tem preco: e o que diz se o custo se compara
+                "sem_preco": dict(d["sem_preco"])}
     if d["erros"]:  # qualidade e a negacao do usuario e a falha real; a negacao do ambiente e atrito com a trava
         metricas["pct_qualidade"] = round(100 * (d["erros_classe"]["usuario"] + d["erros_classe"]["falha"]) / n, 1)
         metricas["pct_ambiente"] = round(100 * d["erros_classe"]["ambiente"] / n, 1)
@@ -966,6 +1063,10 @@ DELTAS = (
     ("pct_maior_sessao", "maior sessao no custo", lambda v: f"{v:.1f}%", False),
     ("custo_entrega", "custo por entrega", lambda v: f"US$ {v:.2f}", True),
     ("pct_retrabalho", "retrabalho", lambda v: f"{v:.1f}%", False),
+    ("pct_entregas_tarefa", "entregas com tarefa citada", lambda v: f"{v:.1f}%", False),
+    ("pct_volta_mecanico", "entregas do mecanico que voltaram", lambda v: f"{v:.1f}%", False),
+    ("pct_volta_pleno", "entregas do pleno que voltaram", lambda v: f"{v:.1f}%", False),
+    ("pct_volta_sessao", "entregas da sessao que voltaram", lambda v: f"{v:.1f}%", False),
     ("pct_leitura", "custo em leitura", lambda v: f"{v:.1f}%", False),
     ("pct_gravacao", "custo em gravacao", lambda v: f"{v:.1f}%", False),
     ("pct_entrada", "custo em entrada", lambda v: f"{v:.1f}%", False),
@@ -973,13 +1074,53 @@ DELTAS = (
 )
 
 
-def delta(antes, agora):
+# As metricas que saem do preco: o custo, a composicao dele, e as que so a chamada com preco alimenta
+# (regravacao, raciocinio, gravacao a 1 h e compactacoes sao contadas no ramo que tem preco).
+DEPENDE_DE_PRECO = frozenset((
+    "custo_chamada", "custo_entrega", "pct_raciocinio", "pct_regravacao", "pct_regrav_pausa",
+    "pct_regrav_compactacao", "compactacoes", "pct_1h_principal", "pct_1h_subagentes", "pct_maior_sessao",
+    "pct_leitura", "pct_gravacao", "pct_entrada", "pct_saida",
+))
+
+
+def sem_preco_na_comparacao(antes, agora):
+    """(modelos sem preco das duas pontas, linha de base gravada sem preco) quando o custo de uma nao
+    se compara com o da outra; None quando se compara. Modelo sem preco entra com custo zero: a
+    variacao sairia melhora falsa, ou, com o preco chegando depois, piora falsa. A linha de base
+    gravada antes do campo sem_preco conta como sem preco quando tem custo zero com chamadas."""
+    modelos = set(agora.get("sem_preco") or {})
+    base_sem_preco = False
+    if isinstance(antes.get("sem_preco"), dict):
+        modelos |= set(antes["sem_preco"])
+    else:
+        custo = antes.get("custo", antes.get("custo_chamada"))
+        base_sem_preco = custo is not None and not custo and bool(antes.get("chamadas"))
+    return (len(modelos), base_sem_preco) if modelos or base_sem_preco else None
+
+
+def custo_incomparavel(antes, agora):
+    """O texto que o DELTA poe no lugar das metricas de custo, ou None quando o custo se compara."""
+    r = sem_preco_na_comparacao(antes, agora)
+    if r is None:
+        return None
+    n, base_sem_preco = r
+    motivos = ([f"{n} modelo{'s' if n > 1 else ''} sem preco"] if n else []) + (
+        ["linha de base gravada sem preco"] if base_sem_preco else [])
+    return "custo nao comparavel: " + ", ".join(motivos)
+
+
+def delta(antes, agora, incomparavel=None):
     """Uma linha com antes -> agora de cada metrica que as duas pontas guardam: uma linha de base
-    gravada antes de a metrica existir so compara o que tem."""
+    gravada antes de a metrica existir so compara o que tem. Com `incomparavel` (o texto de
+    custo_incomparavel), as metricas de preco saem, e o texto entra uma vez no lugar da primeira."""
     partes = []
     for chave, rotulo, formato, variacao in DELTAS:
         a, b = antes.get(chave), agora.get(chave)
         if a is None or b is None:
+            continue
+        if incomparavel and chave in DEPENDE_DE_PRECO:
+            if incomparavel not in partes:
+                partes.append(incomparavel)
             continue
         var = f" ({(b - a) / a * 100:+.0f}%)" if variacao and a else ""
         partes.append(f"{rotulo} {formato(a)} -> {formato(b)}{var}")
@@ -988,6 +1129,9 @@ def delta(antes, agora):
 
 def main():
     desde, dias = corte(sys.argv)
+    vencida = precos_vencidos()
+    if vencida:  # antes de tudo: com a tabela a conferir, todo numero em US$ abaixo vale menos
+        print(texto_precos(vencida) + "\n")
     base = {}
     if os.path.exists(BASELINE):
         try:
@@ -1007,7 +1151,10 @@ def main():
             antes = (base.get("runtimes") or {}).get(chave)
             if antes:
                 aviso = "" if base.get("periodo_dias") == dias else f", janela diferente ({base.get('periodo_dias')} dias)"
-                print(f"DELTA contra a linha de base de {base.get('data', '?')}{aviso}: {delta(antes, metricas)}")
+                # O opencode grava o proprio custo; a tabela de preco so vale no Claude Code
+                incomparavel = custo_incomparavel(antes, metricas) if chave == "claude" else None
+                print(f"DELTA contra a linha de base de {base.get('data', '?')}{aviso}: "
+                      f"{delta(antes, metricas, incomparavel)}")
         print()
     git = {}
     commits = historico(desde)
@@ -1028,6 +1175,19 @@ def main():
             # So compara quando a janela atual comeca no kit ou depois: antes disso ela mistura os dois lados
             razao = f", janela atual {pct / pct_a:.1f}x" if pct_a and desde >= ate else ""
             print(f"RETRABALHO antes do kit {pct_a}% ({a_a}/{b_a}): {dias} dias, de {de} a {ate} (exclusive){razao}")
+        exe = executores()
+        por_exe = voltas_por_executor(commits, exe) if exe else {}
+        if por_exe:
+            # Diz se o degrau barato volta mais que os outros: e isto que veta descer trabalho ao mecanico
+            ordem = [k for k in DEGRAUS if k in por_exe] + sorted(k for k in por_exe if k not in DEGRAUS)
+            total = sum(n for _, n in por_exe.values())
+            com_tarefa = total - por_exe.get("sem tarefa", (0, 0))[1]
+            git["pct_entregas_tarefa"] = round(100 * com_tarefa / total, 1)
+            git.update({f"pct_volta_{k}": round(100 * v / n, 1) for k, (v, n) in por_exe.items() if k in DEGRAUS})
+            print("RETRABALHO por executor (entrega feat ou refactor que um fix dos 14 dias seguintes tocou): "
+                  + " | ".join(f"{k} {100 * por_exe[k][0] / por_exe[k][1]:.0f}% ({por_exe[k][0]}/{por_exe[k][1]})"
+                               for k in ordem)
+                  + f"; entregas com tarefa citada {100 * com_tarefa / total:.0f}% ({com_tarefa}/{total})")
         if claude:
             git["custo_entrega"] = round(claude["custo"] / b, 4)
             print(f"CUSTO POR ENTREGA US$ {claude['custo'] / b:.2f} (US$ {claude['custo']:.2f} no Claude Code / {b} commits "
@@ -1036,8 +1196,10 @@ def main():
         print(f"CUSTO POR ENTREGA sem entrega na janela: nenhum commit feat, fix ou refactor "
               f"(US$ {claude['custo']:.2f} no Claude Code)")
     if qualidade or sem_entrega:
-        # Base gravada antes do bloco existir nao tem "git": nao ha o que comparar, e nao e erro
-        diff = delta(base.get("git") or {}, git)
+        # Base gravada antes do bloco existir nao tem "git": nao ha o que comparar, e nao e erro. O custo
+        # por entrega e o custo do Claude Code: compara so quando o dos runtimes compara.
+        base_claude = (base.get("runtimes") or {}).get("claude") or {}
+        diff = delta(base.get("git") or {}, git, custo_incomparavel(base_claude, claude or {}))
         if diff:
             print(f"DELTA contra a linha de base de {base.get('data', '?')}: {diff}")
         print()

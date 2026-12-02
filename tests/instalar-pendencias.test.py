@@ -2,6 +2,7 @@
 
 Kit e projeto falsos em pasta temporaria; deduzir() so le. Sai 1 se alguma prova falhou.
 """
+import importlib.util
 import json
 import os
 import shutil
@@ -79,8 +80,13 @@ def novo():
     escrever(os.path.join(PROJ, ".claude/agents/pleno.md"), "pronto\n")
     escrever(os.path.join(PROJ, ".claude/agents/levantamento.md"), "pronto\n")
     escrever(os.path.join(PROJ, ".claude/medir.py"))
-    escrever(os.path.join(PROJ, ".claude/precos.json"))
+    escrever(os.path.join(PROJ, ".claude/precos.json"), PRECOS_OK)
     os.makedirs(os.path.join(KIT, "x"))
+
+
+# A tabela mínima que o medidor lê: os multiplicadores da gravação e um modelo com preço.
+PRECOS_OK = json.dumps({"gravacao": {"5m": 1.25, "1h": 2.0},
+                        "modelos": {"claude-x": {"entrada": 1, "saida": 5, "leitura": 0.1}}})
 
 
 def deduzir(valor=None, origem=None, acoes=()):
@@ -181,6 +187,32 @@ conferir("navegador com claude e sem skill de QA", len(com(deduzir(NAV), "agente
 conferir("navegador sem claude: sem a cobranca da skill", com(deduzir({"runtimes": [], **NAV}), texto="QA") == [])
 escrever(os.path.join(PROJ, ".claude/skills/loja-qa/SKILL.md"))
 conferir("navegador com a skill de QA: some", com(deduzir(NAV), texto="QA") == [])
+
+# custo ligado sem a tabela de preço: o medidor não compara custo, e nada cobrava o arquivo
+novo()
+PRECOS = os.path.join(PROJ, ".claude/precos.json")
+os.remove(PRECOS)
+r = com(deduzir(), "agente", ".claude/precos.json")
+conferir("custo ligado sem precos.json: pendência do agente, que diz o que escrever",
+         len(r) == 1 and "ausente" in r[0]["texto"] and "preço de cada modelo" in r[0]["texto"])
+conferir("custo desligado: sem a cobrança do precos.json",
+         com(deduzir({"opcionais.custo": False}), onde=".claude/precos.json") == [])
+conferir("sem claude: sem a cobrança do precos.json",
+         com(deduzir({"runtimes": ["opencode"]}), onde=".claude/precos.json") == [])
+for conteudo, motivo in (("{", "ilegível"), ('{"modelos": {}}', "fora do formato"),
+                         ('{"gravacao": {"5m": 1.25, "1h": 2}, "modelos": {}}', "sem modelo"),
+                         ('{"gravacao": {"5m": 1.25, "1h": 2}, "modelos": []}', "sem modelo")):
+    escrever(PRECOS, conteudo)
+    r = com(deduzir(), "agente", ".claude/precos.json")
+    conferir(f"precos.json {motivo} ({conteudo}): a mesma pendência, com o motivo",
+             len(r) == 1 and motivo in r[0]["texto"])
+_spec = importlib.util.spec_from_file_location("instalar_kit", os.path.join(ORIGEM, "instalar.py"))
+instalar_mod = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(instalar_mod)
+conferir("o fim do instalar aponta o roteiro precos-ausente",
+         instalar_mod.dica_pendencias(com(deduzir(), onde=".claude/precos.json")).endswith(" precos-ausente"))
+escrever(PRECOS, PRECOS_OK)
+conferir("precos.json escrito: some", com(deduzir(), onde=".claude/precos.json") == [] and deduzir() == [])
 
 # dependencia do opencode
 novo()

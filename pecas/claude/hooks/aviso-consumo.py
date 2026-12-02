@@ -4,7 +4,8 @@
 Por que existe: o consumo só vira decisão se alguém olhar a medição, e ninguém roda o
 medir-consumo.py sozinho. Aqui cada sessão nova (startup ou clear) mede os últimos 7 dias contra a
 linha de base e, quando piorou ou faz uma semana da última análise, manda o modelo lançar o parecer
-em segundo plano. Medir custa uns 2 s e cresce com o histórico: por isso o cache do dia, fora do
+em segundo plano. Confere também a tabela de preço: quando ela falta, passou da validade ou não tem
+um modelo em uso, manda lançar a conferência na página do provedor, porque mantê-la é do agente. Medir custa uns 2 s e cresce com o histórico: por isso o cache do dia, fora do
 repositório.
 
 Também confere, em toda sessão, a configuração que desliga o cache de prompt (avisos_de_cache). Esses
@@ -33,6 +34,9 @@ LIMIARES = (
     ("pct_erros", "erros por chamada", 30),
 )
 LIMIAR_RETRABALHO = 10  # em pontos percentuais
+# A conferência da tabela de preço que não resolveu (página fora do ar, modelo que ela não traz) só se
+# relança depois disto: todo dia seria um subagente por sessão aberta, pelo mesmo resultado.
+RELANCE_PRECO_DIAS = 7
 
 VARIAVEIS_CACHE_DESLIGADO = (
     "DISABLE_PROMPT_CACHING",
@@ -143,14 +147,33 @@ def janela(hoje, base):
     return max(inicio, inicio_base)
 
 
+def custo_cego(med, base_claude, agora):
+    """O texto de quando o custo não se compara (modelo sem preço numa das pontas), ou None. Só há o
+    que perder com linha de base que tem custo: sem ela, a régua do custo nem roda."""
+    if med is None or base_claude.get("custo_chamada") is None or agora.get("custo_chamada") is None:
+        return None
+    r = med.sem_preco_na_comparacao(base_claude, agora)
+    if r is None:
+        return None
+    n, base_sem_preco = r
+    motivos = ([f"{n} modelo{'s' if n > 1 else ''} sem preço"] if n else []) + (
+        ["linha de base gravada sem preço"] if base_sem_preco else [])
+    return "custo não comparável: " + ", ".join(motivos)
+
+
 def comparar(base, agora, retrab):
-    """Lista de pioras, em texto. Sem linha de base não há o que comparar: o hook só vence pelos 7 dias."""
+    """Lista de pioras, em texto. Sem linha de base não há o que comparar: o hook só vence pelos 7 dias.
+    Custo sem preço numa das pontas não é "sem piora": é o vigia cego, e entra primeiro, no lugar da
+    régua do custo, para a análise começar pela tabela de preço."""
     if not base:
         return []
     med = medidor()
-    pioras = []
     base_claude = (base.get("runtimes") or {}).get("claude") or {}
+    cego = custo_cego(med, base_claude, agora)
+    pioras = [cego] if cego else []
     for chave, rotulo, limite in LIMIARES:
+        if cego and chave in med.DEPENDE_DE_PRECO:
+            continue
         antes, depois = base_claude.get(chave), agora.get(chave)
         if antes is None or depois is None or not antes:
             continue
@@ -185,8 +208,23 @@ def vencida(hoje, analise, pioras, chamadas):
     return None
 
 
+def tabela_de_preco(med, agora, hoje, caminho=None):
+    """Por que a tabela de preço precisa ser conferida de novo na página do provedor, ou None. Ela é do
+    agente, nunca do usuário: falta, não tem a data, passou da validade do medidor, ou um modelo usado
+    na janela não tem preço."""
+    v = med.precos_vencidos(caminho or med.CAMINHO_PRECOS, hoje)
+    if v:
+        if v["motivo"] == "vencida":
+            return f"tabela de preço conferida há {v['idade']} dias"
+        return "tabela de preço sem a data da conferência" if v["motivo"] == "sem data" else "tabela de preço ausente"
+    n = len(agora.get("sem_preco") or {})
+    return f"{n} modelo{'s' if n > 1 else ''} em uso sem preço" if n else None
+
+
 def sinal_de_consumo():
-    """Saída do sinal diário de consumo (dict de hook), ou None quando não há o que dizer hoje."""
+    """Saída do sinal diário de consumo (dict de hook), ou None quando não há o que dizer hoje. Dois
+    sinais: a análise (pela piora ou pelos 7 dias) e a tabela de preço. Quando os dois vencem juntos,
+    sai só a análise, que começa pela tabela (skill consumo, seção 0)."""
     med = medidor()
     if med is None:
         return None
@@ -205,11 +243,32 @@ def sinal_de_consumo():
     pioras = comparar(base, agora, retrab)
     analise = data_de(estado.get("analise"))
     motivo = vencida(hoje, analise, pioras, agora.get("chamadas") or 0)
-    novo = {"dia": hoje.isoformat(), "analise": analise.isoformat() if analise else None}
+    preco = tabela_de_preco(med, agora, hoje)
+    ultima_preco = data_de(estado.get("precos"))
+    novo = {"dia": hoje.isoformat(), "analise": analise.isoformat() if analise else None,
+            "precos": ultima_preco.isoformat() if ultima_preco else None}
+    so_preco = False
     if motivo:
         novo["analise"] = hoje.isoformat()
+        if preco:
+            novo["precos"] = hoje.isoformat()
+    elif preco and (ultima_preco is None or (hoje - ultima_preco).days >= RELANCE_PRECO_DIAS):
+        novo["precos"] = hoje.isoformat()
+        so_preco = True
     with open(cache, "w", encoding="utf-8") as f:
         json.dump(novo, f)
+    if so_preco:
+        return {
+            "systemMessage": f"Preços: {preco}; a conferência na página do provedor foi lançada em segundo plano.",
+            "hookSpecificOutput": {
+                "hookEventName": "SessionStart",
+                "additionalContext": (
+                    f"Tabela de preço a conferir ({preco}). Na primeira resposta, lance em segundo plano o"
+                    " subagente pleno com o prompt \"Decidir: o preço de cada modelo em uso, quando a página"
+                    " do provedor traz faixas ou um nome diferente do ID. Siga a skill consumo, só a seção 0.\""
+                    " Não espere por ele; quando voltar, diga ao usuário em uma linha o que mudou na tabela."),
+            },
+        }
     if not motivo:
         return None
     return {

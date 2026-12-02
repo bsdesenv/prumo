@@ -149,7 +149,7 @@
     "type": "command",
     "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/statusline.py\""
   },
-  "_comentario_travas": "Trava que falha barra: o onFailure block no safety-net e na trava-pleno faz o Claude Code barrar a chamada quando o hook nao inicia, estoura o tempo, sai com codigo diferente de 0 e 2 ou devolve JSON invalido, em vez de deixar passar. Requer Claude Code 2.1.295 ou mais novo. Trava desligada, que nao roda e por isso nao barra, o aviso-travas avisa ao usuario na abertura e no fim de cada resposta.",
+  "_comentario_travas": "Trava que falha barra: o onFailure block no safety-net, na trava-pleno e na trava-escrita faz o Claude Code barrar a chamada quando o hook nao inicia, estoura o tempo, sai com codigo diferente de 0 e 2 ou devolve JSON invalido, em vez de deixar passar. Requer Claude Code 2.1.295 ou mais novo. Trava desligada, que nao roda e por isso nao barra, o aviso-travas avisa ao usuario na abertura e no fim de cada resposta.",
   "hooks": {
     "PreToolUse": [
       {
@@ -158,6 +158,11 @@
           {
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/safety-net.sh\"",
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/trava-escrita.py\"",
             "onFailure": "block"
           }
         ]

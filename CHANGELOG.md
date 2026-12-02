@@ -4,6 +4,44 @@ Uma seção por versão, e cada versão é uma tag. O `atualizar.py` grava a ver
 (`spec/_fontes/kit.json`) quando todas as cópias diretas ficam em dia, e o `aviso-kit.py` avisa o
 usuário, na abertura da sessão, quando sai tag mais nova.
 
+## Não lançado
+
+- **Sem preço, o custo não vira melhora.** Modelo fora do `.claude/precos.json` entra com custo
+  zero, e a comparação com a linha de base dava `custo por entrega US$ 73.01 -> US$ 0.00 (-100%)`.
+  Agora, com modelo sem preço numa das pontas, as métricas que saem do preço deixam o `DELTA` e
+  entra `custo nao comparavel: N modelos sem preco` no lugar delas. A linha de base passa a gravar
+  os modelos sem preço, e a base de antes, com custo zero e chamadas, conta como gravada sem preço:
+  o preço que chega depois não vira piora falsa.
+- **O vigia do consumo não fica cego.** O `aviso-consumo` tratava a queda falsa do custo como "sem
+  piora". Agora o custo que não se compara entra como `custo não comparável`, antes das outras
+  pioras, e o parecer da skill `consumo` começa pela tabela de preço.
+- **A tabela de preço é do agente, e não envelhece.** Com o `custo` ligado no Claude Code, o
+  `.claude/precos.json` que falta, não se lê ou não tem modelo vira pendência do agente no
+  `instalar` e no fim do `atualizar`, com a frase para colar e o roteiro `precos-ausente`; o código
+  de saída do `atualizar` não muda. Depois, o `aviso-consumo` confere a tabela todo dia e, quando ela
+  falta, passa de 30 dias do `conferido_em` ou não tem um modelo em uso, lança o `pleno` para
+  conferi-la na página do provedor (skill `consumo`, seção 0), sem esperar as 100 chamadas da
+  análise. O medidor abre a saída com a linha `PRECOS` enquanto ela estiver a conferir.
+  **O que fazer:** nada. A linha de base gravada sem preço deixa o custo fora da comparação, sem
+  erro, até a próxima regravação do ciclo normal.
+- **A cópia sem consumo não conta como chamada também na ocupação do contexto.** A resposta zerada,
+  que ferramenta de sincronizar sessões grava, já ficava fora da contagem; agora fica fora também da
+  estimativa de quantas chamadas carregam cada bloco.
+
+- **O retrabalho por executor.** Onde o projeto tem grafo de feature, o medidor abre o retrabalho
+  pelo degrau que executou a entrega: a linha `RETRABALHO por executor` conta, para o `mecanico`, o
+  `pleno` e a sessão, quantas entregas voltaram num `fix` dos 14 dias seguintes, pela tarefa que o
+  commit cita, e fecha com a fração de entregas que citam tarefa. A skill `spec` passa a pedir o
+  `T-NNN` na mensagem do commit da tarefa. **O que fazer:** nada; a linha ganha precisão conforme os
+  commits novos citam a tarefa.
+- **Subagente edita com `Edit` e `Write`.** O hook novo `trava-escrita` barra, dentro de subagente, a
+  escrita de conteúdo em arquivo do projeto pelo `Bash` (`sed -i`, `perl -i`, redireção ou `tee` de
+  `cat`, `echo`, `printf` ou heredoc). Fora do projeto, como o scratchpad, o `Bash` continua
+  escrevendo. A atualização copia o hook e o liga no `settings.json`. Só no Claude Code.
+- **O parecer julga o roteamento por tarefa.** Na skill `consumo`, a fatia do `pleno` no gasto deixa
+  de ser, sozinha, sinal de roteamento errado: o parecer lê as tarefas e as chamadas por tarefa de
+  cada degrau, e a mudança de degrau só sai de estudo com amostra de prompts.
+
 ## v1.0.0 (01/12/2026)
 
 - **O prumo.** Instala no projeto as regras da casa (a pasta `spec/`), um processo do tamanho de cada

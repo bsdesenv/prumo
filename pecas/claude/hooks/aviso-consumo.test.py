@@ -13,6 +13,7 @@ import datetime as dt
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -24,6 +25,19 @@ casos = []
 def conferir(nome, condicao):
     casos.append((nome, bool(condicao)))
 
+
+def tabela_de_teste(conferido_em, pasta=None):
+    """Uma tabela de preço com um modelo, conferida na data dada; o caminho vai por PRUMO_PRECOS."""
+    f = tempfile.NamedTemporaryFile("w", suffix="-precos.json", delete=False, encoding="utf-8", dir=pasta)
+    json.dump({"fonte": "teste", "conferido_em": conferido_em, "gravacao": {"5m": 1.25, "1h": 2.0},
+               "modelos": {"claude-sonnet-5-5": {"entrada": 2, "saida": 10, "leitura": 0.1}}}, f)
+    f.close()
+    return f.name
+
+
+# Toda execução do hook neste harness vê uma tabela em dia, salvo onde o caso troca: a tabela que
+# falta ou venceu é um sinal próprio, e cada caso dela diz qual.
+os.environ["PRUMO_PRECOS"] = tabela_de_teste(dt.date.today().isoformat())
 
 spec = importlib.util.spec_from_file_location("aviso_consumo", HOOK)
 hook = importlib.util.module_from_spec(spec)
@@ -65,6 +79,19 @@ conferir("lote acima da meta pela medição absoluta",
          hook.comparar(BASE, dict(AGORA_IGUAL, pct_lote=63.0), None)
          == [f"lote 63.0% (meta {hook.medidor().META_LOTE}%)"])
 conferir("sem linha de base nenhuma piora", hook.comparar({}, dict(AGORA_IGUAL, pct_lote=99.0), (99.0, 1, 1)) == [])
+# Sem preço, o custo por chamada cai a zero: a régua de 15% não via piora, e o vigia calava cego.
+SEM_PRECO = dict(AGORA_IGUAL, custo_chamada=0.0, custo=0.0, chamadas=150, sem_preco={"claude-x": 150})
+conferir("custo sem preço não sai como sem piora: o vigia diz que ficou cego",
+         hook.comparar(BASE, SEM_PRECO, (15.0, 4, 20)) == ["custo não comparável: 1 modelo sem preço"])
+conferir("custo cego vem antes das outras pioras, e a régua do custo não roda",
+         hook.comparar(BASE, dict(SEM_PRECO, pct_erros=2.7), None)
+         == ["custo não comparável: 1 modelo sem preço", "erros por chamada +35%"])
+base_sem_preco = {"runtimes": {"claude": dict(BASE["runtimes"]["claude"], custo_chamada=0.0, custo=0.0, chamadas=150)}}
+conferir("base gravada sem preço contra agora com preço: não comparável, e nunca piora de custo",
+         hook.comparar(base_sem_preco, dict(AGORA_IGUAL, custo=150.0, chamadas=150, sem_preco={}), None)
+         == ["custo não comparável: linha de base gravada sem preço"])
+conferir("sem custo na linha de base, não há comparação de custo a perder",
+         hook.comparar({"runtimes": {"claude": {"media": 100000}}}, SEM_PRECO, None) == [])
 
 conferir("vencida com menos de 100 chamadas é None", hook.vencida(HOJE, None, [], 99) is None
          and hook.vencida(HOJE, HOJE - dt.timedelta(days=2), [PIORA_CUSTO], 99) is None)
@@ -93,6 +120,82 @@ with tempfile.TemporaryDirectory() as tmp:
     with open(cache) as f:
         intacto = f.read() == conteudo
     conferir("cache do dia sai calado e não regrava", saida == (0, "") and intacto)
+
+with tempfile.TemporaryDirectory() as tmp:
+    # De ponta a ponta, com o medidor de verdade: base gravada com preço, janela sem tabela (o
+    # precos.json que ninguém escreveu) e a última análise há 3 dias. Antes, o custo caía a zero e calava.
+    home = os.path.join(tmp, "home")
+    proj = os.path.realpath(os.path.join(tmp, "proj"))
+    pasta = os.path.join(home, ".claude", "projects", re.sub(r"[^A-Za-z0-9]", "-", proj))
+    os.makedirs(pasta)
+    os.makedirs(os.path.join(proj, ".claude"))
+    hoje = dt.date.today()
+    ontem = (hoje - dt.timedelta(days=1)).isoformat()
+    u = {"cache_read_input_tokens": 1000, "cache_creation_input_tokens": 0, "input_tokens": 10, "output_tokens": 10}
+    with open(os.path.join(pasta, "a" * 8 + "-0000-0000-0000-000000000000.jsonl"), "w") as f:
+        f.write("".join(json.dumps({"type": "assistant", "timestamp": ontem + "T12:00:00Z",
+                                    "message": {"id": f"m{i}", "model": "claude-sonnet-5-5", "usage": u,
+                                                "content": [{"type": "text", "text": "ok"}]}}) + "\n"
+                        for i in range(120)))
+    with open(os.path.join(proj, ".claude", "consumo-baseline.json"), "w") as f:
+        json.dump({"data": (hoje - dt.timedelta(days=10)).isoformat(), "periodo_dias": 7, "runtimes": {"claude": {
+            "custo_chamada": 0.0021, "custo": 0.252, "chamadas": 120, "media": 1010, "pct_erros": 0.0}}}, f)
+    with open(os.path.join(pasta, "consumo-sinal.json"), "w") as f:
+        json.dump({"dia": ontem, "analise": (hoje - dt.timedelta(days=3)).isoformat()}, f)
+    env = dict(os.environ, HOME=home, CLAUDE_PROJECT_DIR=proj)
+    env.pop("PRUMO_PRECOS", None)
+    p = subprocess.run([sys.executable, HOOK], input="{}", capture_output=True, text=True, env=env, cwd=proj)
+    dados = json.loads(p.stdout) if p.stdout.strip() else {}
+    conferir("sem tabela de preço, o vigia lança a análise pelo custo cego, e não cala",
+             p.returncode == 0 and "(custo não comparável: 1 modelo sem preço)" in dados.get("systemMessage", ""))
+    with open(os.path.join(pasta, "consumo-sinal.json")) as f:
+        estado = json.load(f)
+    conferir("análise e tabela a conferir juntas: um lançamento só, a análise, que começa pela tabela",
+             estado.get("precos") == hoje.isoformat()
+             and "Siga a skill consumo.\"" in dados.get("hookSpecificOutput", {}).get("additionalContext", ""))
+
+with tempfile.TemporaryDirectory() as tmp:
+    # A tabela é do agente: sem sessão nenhuma e sem análise a fazer, a tabela que falta ou venceu ainda
+    # lança a conferência na página do provedor; a que não se resolveu só volta depois de 7 dias.
+    home = os.path.join(tmp, "home")
+    proj = os.path.realpath(os.path.join(tmp, "proj"))
+    pasta = os.path.join(home, ".claude", "projects", re.sub(r"[^A-Za-z0-9]", "-", proj))
+    os.makedirs(pasta)
+    os.makedirs(proj)
+    hoje = dt.date.today()
+    cache = os.path.join(pasta, "consumo-sinal.json")
+
+    def sinal(tabela, precos=None):
+        with open(cache, "w") as f:
+            json.dump({"dia": "2000-01-01", "analise": hoje.isoformat(), "precos": precos}, f)
+        env = dict(os.environ, HOME=home, CLAUDE_PROJECT_DIR=proj, PRUMO_PRECOS=tabela)
+        p = subprocess.run([sys.executable, HOOK], input="{}", capture_output=True, text=True, env=env, cwd=proj)
+        with open(cache) as f:
+            estado = json.load(f)
+        return p.returncode, (json.loads(p.stdout) if p.stdout.strip() else {}), estado
+
+    velha = tabela_de_teste((hoje - dt.timedelta(days=31)).isoformat(), tmp)
+    codigo, dados, estado = sinal(velha)
+    contexto = dados.get("hookSpecificOutput", {}).get("additionalContext", "")
+    conferir("tabela vencida, sem análise a fazer: lança a conferência do preço, sem esperar 100 chamadas",
+             codigo == 0 and "tabela de preço conferida há 31 dias" in dados.get("systemMessage", "")
+             and "Decidir: o preço de cada modelo" in contexto and "seção 0" in contexto
+             and estado.get("precos") == hoje.isoformat())
+    conferir("tabela vencida, lançada há 3 dias sem resolver: não relança",
+             sinal(velha, (hoje - dt.timedelta(days=3)).isoformat())[1] == {})
+    conferir("tabela vencida, lançada há 7 dias sem resolver: relança",
+             "Preços:" in sinal(velha, (hoje - dt.timedelta(days=7)).isoformat())[1].get("systemMessage", ""))
+    conferir("tabela que falta: lança",
+             "tabela de preço ausente" in sinal(os.path.join(tmp, "nao-existe.json"))[1].get("systemMessage", ""))
+    conferir("tabela em dia: calado", sinal(tabela_de_teste(hoje.isoformat(), tmp))[1] == {})
+
+med_teste = hook.medidor()
+fresca = os.environ["PRUMO_PRECOS"]
+conferir("tabela em dia e todo modelo em uso com preço: nada a conferir",
+         hook.tabela_de_preco(med_teste, {"sem_preco": {}}, dt.date.today(), fresca) is None)
+conferir("modelo em uso sem preço, com a tabela em dia: conferir de novo",
+         hook.tabela_de_preco(med_teste, {"sem_preco": {"claude-x": 3, "claude-y": 1}}, dt.date.today(), fresca)
+         == "2 modelos em uso sem preço")
 
 CACHE_DESLIGADO = ("Cache de prompt desligado por {}: toda chamada paga o contexto inteiro."
                    " Tirar a variável do settings ou do ambiente.")

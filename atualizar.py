@@ -198,6 +198,20 @@ def opencode_2(tem):
     return r.stdout.strip() if m and int(m.group(1)) >= 2 else None
 
 
+MEDIDOR = ".claude/medir-consumo.py"
+
+
+def precos_do_projeto(proj, gravado):
+    """A pendência do .claude/precos.json (a regra é a do instalar, em instalador/pendencias.py), ou
+    None. Vale onde o medidor está no projeto e o custo não foi desligado. É trabalho do agente, como
+    a lacuna: sai no fim, com a frase para colar, e não muda o código de saída, que é o das peças."""
+    if not sinais(proj, gravado)["claude"] or desligada({"opcional": "custo"}, gravado) \
+            or not os.path.exists(os.path.join(proj, MEDIDOR)):
+        return None
+    from instalador import pendencias as pendencias_mod
+    return pendencias_mod.precos_pendente(proj)
+
+
 def pecas(proj):
     """As pecas do manifesto, com pasta aberta em arquivos e o $MEM resolvido."""
     mem = os.path.expanduser("~/.claude/projects/" + re.sub(r"[^A-Za-z0-9]", "-", proj) + "/memory")
@@ -815,8 +829,10 @@ def imprimir_resumo_tty(ui_mod, itens, aplicadas, aplicar):
         print(linha)
 
 
-def imprimir_final_tty(ui_mod, itens, pendentes, avisos, aplicadas, aplicar):
-    """Dá um resultado final inequívoco e uma orientação que respeita o modo do comando."""
+def imprimir_final_tty(ui_mod, itens, pendentes, avisos, aplicadas, aplicar, agente=()):
+    """Dá um resultado final inequívoco e uma orientação que respeita o modo do comando. agente: os
+    arquivos que só a IA escreve e ainda faltam; não são pendência das peças, mas a caixa não diz
+    "nenhuma pendência" com eles abertos."""
     total_pendencias = len(pendentes) + len(avisos)
     disponiveis = _conta(itens, ("defasada", "falta", "modo"))
     revisao = _conta(itens, ("editada", "sobra"))
@@ -835,9 +851,14 @@ def imprimir_final_tty(ui_mod, itens, pendentes, avisos, aplicadas, aplicar):
         titulo = "Atualização concluída" if aplicar else "Diagnóstico concluído"
         if aplicar and aplicadas:
             nome = "peça aplicada" if aplicadas == 1 else "peças aplicadas"
-            linhas = [ui_mod.ok("✓ %d %s; nenhuma pendência restante." % (aplicadas, nome))]
+            resto = "as peças estão em dia" if agente else "nenhuma pendência restante"
+            linhas = [ui_mod.ok("✓ %d %s; %s." % (aplicadas, nome, resto))]
+        elif agente:
+            linhas = [ui_mod.ok("✓ As peças estão em dia para os agentes detectados.")]
         else:
             linhas = [ui_mod.ok("✓ Nenhuma pendência para os agentes detectados.")]
+    if agente:
+        linhas.append(ui_mod.aviso("! Falta o trabalho do agente em %s: o que colar está abaixo." % ", ".join(agente)))
     for linha in ui_mod.caixa(titulo, linhas):
         print(linha)
 
@@ -1050,6 +1071,10 @@ def main(argv=None, resultado=None):
                          ui_mod)
         if atr != "aplicada":
             avisos.append(atr)
+    precos = precos_do_projeto(proj, gravado)
+    if precos:
+        imprimir_detalhe("  agente    ", f"{precos['onde']}: {precos['texto']}", ui_mod)
+        imprimir_detalhe("  roteiro   ", problemas_mod.dica("precos-ausente"), ui_mod)
     if a.aplicar and os.path.isdir(os.path.dirname(arq_versao)):
         # A porta diz onde o aviso de versao nova procura: vale com pendencia ou sem, senao o projeto
         # com uma editada nunca teria o aviso.
@@ -1066,10 +1091,14 @@ def main(argv=None, resultado=None):
             json.dump(gravado, f, indent=1, ensure_ascii=False)
             f.write("\n")
     if enfeita and ui_mod is not None:
-        imprimir_final_tty(ui_mod, itens, pendente, avisos, feitos if a.aplicar else 0, a.aplicar)
-    if lacunas:  # a peca trocada tem lacuna que so a IA preenche: o fim diz o que colar
+        imprimir_final_tty(ui_mod, itens, pendente, avisos, feitos if a.aplicar else 0, a.aplicar,
+                           agente=[precos["onde"]] if precos else [])
+    # O que so a IA faz (a lacuna da peca trocada, a tabela de preco): o fim diz o que colar
+    trabalho = (["%d peça(s) trocada(s) têm lacunas para a IA preencher" % len(lacunas)] if lacunas else []) + (
+        ["o preço dos modelos falta em " + precos["onde"]] if precos else [])
+    if trabalho:
         frase = "Continue a atualização do ambiente de IA. O kit está em " + KIT
-        print("Próximo passo — %d peça(s) trocada(s) têm lacunas para a IA preencher; cole no agente:" % len(lacunas))
+        print("Próximo passo — %s; cole no agente:" % " e ".join(trabalho))
         print("  " + (ui_mod.ok(frase) if enfeita and ui_mod is not None else frase))
     resultado["lacunas"] = [nome(proj, i["destino"]) for i in lacunas]
     resultado.update(codigo=1 if pendente or avisos else 0, avisos=[str(x) for x in avisos],

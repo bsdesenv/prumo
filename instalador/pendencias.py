@@ -13,11 +13,13 @@ Como cada pendencia sai do estado:
   no projeto. Com runtimes ainda sem resposta (None) nao se acusa sobra de runtime: nao ha
   decisao contra a qual comparar.
 - opcional ligado sem o trabalho do agente: release sem hooks/pre-push; navegador, com claude,
-  sem .claude/skills/*-qa/SKILL.md.
+  sem .claude/skills/*-qa/SKILL.md; custo, com claude, sem um .claude/precos.json que o medidor leia
+  (o atualizar cobra o mesmo, por precos_pendente).
 - lacuna de modelo (<MODELO_PRINCIPAL>, <MODELO_LEVE>, <MODELO_PLENO>): uma pendencia por papel e runtime, com o comando do instalar que responde e
   grava; quem grava e o instalador, nunca a IA.
 """
 import glob
+import json
 import os
 
 from instalador import modelos as modelos_mod
@@ -29,6 +31,39 @@ SOBRA_FLAG = "--opcional {c}=sim"
 # o marcador de modelo, e o papel que ele pede; a origem do runtime vem do sinal da instancia
 MARCADOR_MODELO = {"<MODELO_PRINCIPAL>": "principal", "<MODELO_LEVE>": "leve",
                    "<MODELO_PLENO>": "pleno"}
+PRECOS = ".claude/precos.json"
+
+
+def precos_invalido(proj):
+    """Por que o .claude/precos.json não dá preço a modelo nenhum, ou None quando dá. A régua é a do
+    medidor (carregar_precos): JSON com os multiplicadores da gravação e um objeto modelos."""
+    try:
+        with open(os.path.join(proj, PRECOS), encoding="utf-8") as f:
+            dados = json.load(f)
+    except FileNotFoundError:
+        return "ausente"
+    except (OSError, ValueError):
+        return "ilegível"
+    try:
+        float(dados["gravacao"]["5m"])
+        float(dados["gravacao"]["1h"])
+        modelos = dados["modelos"]
+    except (KeyError, TypeError, ValueError):
+        return "fora do formato"
+    if not isinstance(modelos, dict) or not modelos:
+        return "sem modelo nenhum"
+    return None
+
+
+def precos_pendente(proj):
+    """A pendência do precos.json, ou None. Quem chama decide se o custo vale ali: o instalar pela
+    resposta, o atualizar pelo medidor no projeto. Sem a tabela, o medidor não compara custo."""
+    motivo = precos_invalido(proj)
+    if motivo is None:
+        return None
+    return {"categoria": "agente", "onde": PRECOS,
+            "texto": "%s, com o custo ligado; escreva o preço de cada modelo pela página do provedor, "
+                     "na seção 0 da skill consumo" % motivo}
 
 
 def _ler(caminho):
@@ -143,6 +178,10 @@ def deduzir(ctx, acoes):
     if valor.get(OPC + "navegador") is True and "claude" in runtimes \
             and not glob.glob(os.path.join(proj, ".claude", "skills", "*-qa", "SKILL.md")):
         add("agente", ".claude/skills/", "navegador ligado: escreva a skill de QA .claude/skills/<projeto>-qa/SKILL.md")
+    if valor.get(OPC + "custo") is True and "claude" in runtimes:
+        precos = precos_pendente(proj)
+        if precos:
+            out.append(precos)
 
     if "opencode" in runtimes and not os.path.isdir(os.path.join(proj, ".opencode", "node_modules")):
         add("opencode", ".opencode/node_modules", "rode npm install em .opencode (dependência do plugin do OpenCode)")

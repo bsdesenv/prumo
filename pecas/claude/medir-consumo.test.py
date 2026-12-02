@@ -24,6 +24,8 @@ import tempfile
 # traz preço fixo: esta tabela existe só para as contas do harness continuarem as mesmas. O caminho
 # chega ao medidor pela variável PRUMO_PRECOS.
 PRECOS_TESTE = json.loads('{"fonte": "https://platform.claude.com/docs/en/about-claude/pricing", "conferido_em": "2026-11-26", "unidade": "US$ por milhão de tokens", "gravacao": {"5m": 1.25, "1h": 2.0}, "modelos": {"claude-opus-5-5": {"entrada": 4, "saida": 20, "leitura": 0.2}, "claude-opus-5": {"entrada": 5, "saida": 25, "leitura": 0.5}, "claude-sonnet-5-5": {"entrada": 2, "saida": 10, "leitura": 0.1}, "claude-sonnet-5": {"entrada": 2, "saida": 10, "leitura": 0.2}, "claude-haiku-5-5": {"entrada": 0.1, "saida": 0.5, "leitura": 0.01, "acima_de": 100000, "acima": {"entrada": 0.5, "saida": 2.5, "leitura": 0.05}}, "claude-haiku-4-5": {"entrada": 1, "saida": 5, "leitura": 0.1}}}')
+# Conferida hoje: a tabela do harness nunca envelhece, e a linha PRECOS só sai onde o caso a pede.
+PRECOS_TESTE["conferido_em"] = dt.date.today().isoformat()
 _precos_teste = tempfile.NamedTemporaryFile("w", suffix="-precos.json", delete=False, encoding="utf-8")
 json.dump(PRECOS_TESTE, _precos_teste)
 _precos_teste.close()
@@ -450,8 +452,8 @@ def retrabalho_em(pasta, desde="0000-00-00", ate="9999-99-99"):
         os.chdir(antes)
 
 
-def executar(home, raiz, *args):
-    return subprocess.run([sys.executable, MEDIDOR, *args], cwd=raiz, env={**os.environ, "HOME": home},
+def executar(home, raiz, *args, env=None):
+    return subprocess.run([sys.executable, MEDIDOR, *args], cwd=raiz, env={**os.environ, "HOME": home, **(env or {})},
                           capture_output=True, text=True)
 
 
@@ -771,8 +773,8 @@ with tempfile.TemporaryDirectory() as tmp:
     # Python 3.11 em diante: a saída vem pronta, porque o git desta máquina pode escrever "+00:00"
     run_real = medidor.subprocess.run
     medidor.subprocess.run = lambda args, **_: subprocess.CompletedProcess(args, 0, (
-        "\x1e2026-11-10T12:00:00Z\x1ffix(a): volta\n\na.txt\n"
-        "\x1e2026-11-09T12:00:00Z\x1ffeat(a): a\n\na.txt\n"), "")
+        "\x1e2026-11-10T12:00:00Z\x1ffix(a): volta\x1f\x1d\n\na.txt\n"
+        "\x1e2026-11-09T12:00:00Z\x1ffeat(a): a\x1f\x1d\n\na.txt\n"), "")
     try:
         com_z = medidor.historico("0000-00-00")
     finally:
@@ -1144,6 +1146,214 @@ with tempfile.TemporaryDirectory() as tmp:
         with open(os.path.join(pasta, "ab" * 4 + f"-{i}.jsonl"), "w") as f:
             f.write(linha(f"msg_nomes_{i}", "claude-sonnet-5-5", uso(0, 0, 1000, 0), {"type": "text", "text": "ok"}) + "\n")
     conferir("raiz com ponto e sublinhado: le a pasta de hoje e a antiga", "chamadas de API: 2 |" in rodar(h, r))
+
+
+# Medição honesta: modelo sem preço entra com custo zero, e a comparação de custo com ele não vale. Sem a
+# régua, a base gravada com preço contra a janela sem tabela saía -100%: melhora falsa, e o vigia cego.
+conferir("custo comparável quando as duas pontas têm todo preço",
+         medidor.custo_incomparavel({"custo": 5.0, "chamadas": 9, "sem_preco": {}},
+                                    {"custo": 4.0, "chamadas": 9, "sem_preco": {}}) is None)
+conferir("modelo sem preço na janela de agora: não comparável, com quantos modelos",
+         medidor.custo_incomparavel({"custo": 5.0, "chamadas": 9}, {"custo": 0.0, "chamadas": 9, "sem_preco": {"m-x": 9}})
+         == "custo nao comparavel: 1 modelo sem preco")
+conferir("modelos sem preço das duas pontas contam uma vez cada",
+         medidor.custo_incomparavel({"custo": 1.0, "chamadas": 9, "sem_preco": {"m-x": 1, "m-y": 2}},
+                                    {"custo": 1.0, "chamadas": 9, "sem_preco": {"m-x": 3}})
+         == "custo nao comparavel: 2 modelos sem preco")
+conferir("base anterior ao campo, com custo zero e chamadas: gravada sem preço",
+         medidor.custo_incomparavel({"custo": 0.0, "custo_chamada": 0.0, "chamadas": 9},
+                                    {"custo": 3.0, "chamadas": 9, "sem_preco": {}})
+         == "custo nao comparavel: linha de base gravada sem preco"
+         and medidor.custo_incomparavel({"custo_chamada": 0.0, "chamadas": 9},
+                                        {"custo": 3.0, "chamadas": 9, "sem_preco": {}})
+         == "custo nao comparavel: linha de base gravada sem preco")
+conferir("base anterior ao campo com custo, ou sem custo nem chamadas: nada a dizer",
+         medidor.custo_incomparavel({"custo": 2.0, "chamadas": 9}, {"custo": 3.0, "chamadas": 9, "sem_preco": {}}) is None
+         and medidor.custo_incomparavel({"custo_chamada": 0.0}, {"custo": 3.0, "chamadas": 9, "sem_preco": {}}) is None
+         and medidor.custo_incomparavel({"media": 1000}, {"custo": 3.0, "chamadas": 9, "sem_preco": {}}) is None)
+antes_h = {"media": 1000, "custo_chamada": 0.1, "pct_leitura": 50.0, "pct_regravacao": 4.0, "pct_lote": 40.0}
+agora_h = {"media": 2000, "custo_chamada": 0.0, "pct_leitura": 80.0, "pct_regravacao": 1.0, "pct_lote": 30.0}
+linha_h = medidor.delta(antes_h, agora_h, "custo nao comparavel: 1 modelo sem preco")
+conferir("delta não comparável: uma entrada no lugar das métricas de custo, as outras ficam",
+         linha_h.count("custo nao comparavel: 1 modelo sem preco") == 1
+         and not any(k in linha_h for k in ("custo por chamada", "custo em leitura", "regravacao", "-100%"))
+         and linha_h.startswith("contexto medio 1k -> 2k (+100%) | lote 40.0% -> 30.0%"))
+conferir("delta não comparável sem métrica de custo nas duas pontas: não menciona o custo",
+         "custo" not in medidor.delta({"media": 1000}, {"media": 1000, "custo_chamada": 0.0}, "custo nao comparavel: x"))
+conferir("delta comparável segue igual", medidor.delta(antes_h, agora_h) == medidor.delta(antes_h, agora_h, None)
+         and "custo por chamada US$ 0.100 -> US$ 0.000 (-100%)" in medidor.delta(antes_h, agora_h))
+conferir("toda métrica do DELTA que sai do custo está na lista das que dependem de preço",
+         {c for c, *_ in medidor.DELTAS if c.startswith(("custo", "pct_regrav", "pct_raciocinio", "pct_1h"))
+          or c in ("compactacoes", "pct_maior_sessao", "pct_leitura", "pct_gravacao", "pct_entrada", "pct_saida")}
+         == set(medidor.DEPENDE_DE_PRECO))
+
+with tempfile.TemporaryDirectory() as tmp:
+    # D1 de ponta a ponta: o projeto de uma versão anterior, com a base gravada com preço e sem o campo
+    # sem_preco, roda sem tabela de preço (o .claude/precos.json que ninguém escreveu).
+    home = os.path.join(tmp, "home")
+    repo = repo_git(os.path.join(tmp, "honesta"), [(1, "feat: a", "a.txt"), (1, "fix: a", "a.txt")])
+    sessao_em(home, repo, "e", [linha(f"msg_h{i}", "claude-sonnet-5-5", uso(1000, 0, 100, 10),
+                                      {"type": "text", "text": "ok"}, ts=agora(1)) for i in range(3)])
+    sem_tabela = {"PRUMO_PRECOS": os.path.join(tmp, "nao-existe.json")}
+    base_arq = os.path.join(repo, ".claude", "consumo-baseline.json")
+    rodar(home, repo, "--gravar-baseline")
+    gravada = ler_json(base_arq) if os.path.exists(base_arq) else {"runtimes": {"claude": {}}, "git": {}}
+    conferir("linha de base nova grava os modelos sem preço, vazio quando todos têm",
+             gravada["runtimes"]["claude"].get("sem_preco") == {})
+    gravada["runtimes"]["claude"].pop("sem_preco", None)  # a base de antes do campo
+    gravada["runtimes"]["claude"].update(custo=73.01, custo_chamada=24.3367)
+    gravada.setdefault("git", {})["custo_entrega"] = 36.505
+    with open(base_arq, "w") as f:
+        json.dump(gravada, f)
+    r = executar(home, repo, env=sem_tabela)
+    deltas = [l for l in r.stdout.splitlines() if l.startswith("DELTA")]
+    conferir("D1: base com preço e janela sem tabela dá custo não comparável, nunca -100%",
+             len(deltas) == 2 and all("custo nao comparavel: 1 modelo sem preco" in l for l in deltas)
+             and "-100%" not in r.stdout and "custo por chamada" not in deltas[0]
+             and "custo por entrega" not in deltas[1])
+    conferir("D1: o que não depende de preço continua no DELTA",
+             len(deltas) == 2 and "contexto medio" in deltas[0] and "retrabalho" in deltas[1])
+    executar(home, repo, "--gravar-baseline", env=sem_tabela)
+    conferir("linha de base gravada sem tabela guarda o modelo sem preço",
+             ler_json(base_arq)["runtimes"]["claude"].get("sem_preco") == {"claude-sonnet-5-5": 3})
+    deltas = [l for l in rodar(home, repo).splitlines() if l.startswith("DELTA")]
+    conferir("R2: o preço chega depois, e a base sem preço não vira piora",
+             len(deltas) == 2 and all("custo nao comparavel: 1 modelo sem preco" in l for l in deltas)
+             and "custo por chamada" not in deltas[0] and "custo por entrega" not in deltas[1])
+    antiga = ler_json(base_arq)
+    antiga["runtimes"]["claude"].pop("sem_preco", None)
+    with open(base_arq, "w") as f:
+        json.dump(antiga, f)
+    deltas = [l for l in rodar(home, repo).splitlines() if l.startswith("DELTA")]
+    conferir("R2: base anterior ao campo, gravada sem preço, também não compara",
+             len(deltas) == 2 and all("custo nao comparavel: linha de base gravada sem preco" in l for l in deltas))
+
+    # R5: a cópia sem consumo (de ferramenta que sincroniza sessões) não é chamada, nem na estimativa de
+    # quantas chamadas carregam um bloco. O resultado de 72.000 caracteres (20k) fica no contexto de uma
+    # chamada só, a "fim"; as duas cópias zeradas no meio não contam.
+    home = os.path.join(tmp, "home-r5")
+    raiz = os.path.realpath(os.path.join(tmp, "copias"))
+    os.makedirs(raiz)
+
+    def zerada(mid):
+        return linha(mid, "claude-sonnet-5-5", uso(0, 0, 0, 0), {"type": "text", "text": "copia"})
+
+    sessao_em(home, raiz, "f", [
+        linha("c1", "claude-sonnet-5-5", uso(1000, 0, 0, 10),
+              {"type": "tool_use", "id": "tc1", "name": "Bash", "input": {"command": "ls"}}),
+        resultado("tc1", "r" * 72_000, erro=False), zerada("z1"), zerada("z2"),
+        linha("fim", "claude-sonnet-5-5", uso(1000, 0, 0, 10), {"type": "text", "text": "ok"})])
+    dir_antes, medidor.DIR = medidor.DIR, os.path.join(home, ".claude", "projects", raiz.replace("/", "-"))
+    antigo_antes, medidor.DIR_ANTIGO = medidor.DIR_ANTIGO, medidor.DIR
+    try:
+        d5 = medidor.medir_claude("0000-00-00")
+    finally:
+        medidor.DIR, medidor.DIR_ANTIGO = dir_antes, antigo_antes
+    conferir("R5: resposta zerada fica fora da estimativa de chamadas restantes",
+             len(d5["ctx"]) == 2 and perto(d5["ocupacao"]["resultado:Bash"], 20_000.0))
+
+# A tabela de preço é do agente, e não envelhece: o medidor diz quando ela falta, está sem data ou passou
+# da validade, e o aviso-consumo lança a conferência na página do provedor.
+with tempfile.TemporaryDirectory() as tmp:
+    hoje = dt.date(2026, 12, 2)
+
+    def tabela(nome, dados):
+        caminho = os.path.join(tmp, nome)
+        with open(caminho, "w") as f:
+            f.write(dados if isinstance(dados, str) else json.dumps(dados))
+        return caminho
+
+    def em(dias):
+        return dict(PRECOS_TESTE, conferido_em=(hoje - dt.timedelta(days=dias)).isoformat())
+
+    sem_data = dict(PRECOS_TESTE)
+    sem_data.pop("conferido_em")
+    conferir("tabela conferida dentro da validade: em dia",
+             medidor.precos_vencidos(tabela("hoje.json", em(0)), hoje) is None
+             and medidor.precos_vencidos(tabela("limite.json", em(medidor.PRECOS_VALIDADE)), hoje) is None)
+    conferir("tabela conferida além da validade: vencida, com o dia e a idade",
+             medidor.precos_vencidos(tabela("velha.json", em(31)), hoje)
+             == {"motivo": "vencida", "dia": "2026-11-01", "idade": 31})
+    conferir("tabela sem a data da conferência: não se sabe a idade",
+             medidor.precos_vencidos(tabela("sem-data.json", sem_data), hoje) == {"motivo": "sem data"}
+             and medidor.precos_vencidos(tabela("data-ruim.json", dict(PRECOS_TESTE, conferido_em="ontem")), hoje)
+             == {"motivo": "sem data"})
+    conferir("tabela que falta, não se lê, está fora do formato ou não tem modelo: ausente",
+             all(medidor.precos_vencidos(c, hoje) == {"motivo": "ausente"} for c in (
+                 os.path.join(tmp, "nao-existe.json"), tabela("quebrada.json", "{"),
+                 tabela("sem-gravacao.json", {"conferido_em": "2026-12-01", "modelos": {"m": {}}}),
+                 tabela("sem-modelo.json", dict(PRECOS_TESTE, modelos={})))))
+    conferir("o texto do medidor diz o motivo e quem confere",
+             medidor.texto_precos({"motivo": "vencida", "dia": "2026-11-01", "idade": 31})
+             == "PRECOS tabela conferida em 2026-11-01, ha 31 dias (validade 30): o agente confere de novo na pagina do provedor (skill consumo, secao 0)"
+             and medidor.texto_precos({"motivo": "ausente"}).startswith("PRECOS tabela ausente ou sem modelo:"))
+    home = os.path.join(tmp, "home")
+    raiz = os.path.realpath(os.path.join(tmp, "proj"))
+    os.makedirs(raiz)
+    sessao_em(home, raiz, "g", [linha("p1", "claude-sonnet-5-5", uso(1000, 0, 0, 10), {"type": "text", "text": "ok"})])
+    velha = executar(home, raiz, env={"PRUMO_PRECOS": tabela("velha-e2e.json", dict(PRECOS_TESTE, conferido_em="2020-01-01"))})
+    conferir("a saída do medidor abre com a linha PRECOS quando a tabela venceu",
+             velha.stdout.startswith("PRECOS tabela conferida em 2020-01-01, ha "))
+    conferir("com a tabela em dia, nenhuma linha PRECOS", "PRECOS" not in rodar(home, raiz))
+
+# Retrabalho por executor: a entrega que voltou conta para o degrau que a executou, pela tarefa que o
+# commit cita. Sem isso, não havia como saber se o degrau barato piora a qualidade.
+with tempfile.TemporaryDirectory() as tmp:
+    repo = os.path.realpath(os.path.join(tmp, "grafo"))
+    os.makedirs(os.path.join(repo, "spec", "features"))
+    git(repo, "init", "-q")
+    with open(os.path.join(repo, "spec", "features", "f.md"), "w") as f:
+        f.write("## Grafo de execução\n\n### T-001 — A [concluida]\n- escreve: a.txt\n- executor: mecanico\n"
+                "- frente: 0\n\n### T-002 — B [concluida]\n- executor: pleno\n- decidir: o formato\n\n"
+                "### T-003 — C [pendente]\n- executor: mecanico\n")
+
+    def entrega(dias, assunto, arquivo, corpo=None):
+        with open(os.path.join(repo, arquivo), "a") as f:
+            f.write(assunto + "\n")
+        git(repo, "add", arquivo)
+        git(repo, "commit", "-q", "-m", assunto, *(["-m", corpo] if corpo else []),
+            quando=f"{dia(dias).isoformat()}T12:00:00+0000")
+
+    entrega(10, "feat: a", "a.txt", "Tarefa T-001.\nSegunda linha do corpo.")
+    entrega(9, "feat: b (T-002)", "b.txt")
+    entrega(8, "fix: a volta", "a.txt")
+    entrega(7, "feat: c", "c.txt")
+    entrega(6, "feat: d (T-001, T-002)", "d.txt")
+    entrega(5, "refactor: e (T-099)", "e.txt")
+    entrega(4, "feat: f (T-003)", "f.txt")
+    exe = medidor.executores(repo)
+    conferir("o executor de cada tarefa sai do grafo da feature",
+             exe == {"T-001": "mecanico", "T-002": "pleno", "T-003": "mecanico"})
+    antes = os.getcwd()
+    os.chdir(repo)
+    try:
+        commits = medidor.historico("0000-00-00")
+    finally:
+        os.chdir(antes)
+    conferir("o historico lê a tarefa citada no corpo do commit, e o corpo não vira arquivo",
+             commits is not None and commits[0][4] == {"T-001"} and commits[0][3] == {"a.txt"})
+    conferir("a entrega que voltou conta para o executor; misto, fora do grafo e sem tarefa à parte",
+             medidor.voltas_por_executor(commits, exe) == {"mecanico": (1, 2), "pleno": (0, 1), "misto": (0, 1),
+                                                           "fora do grafo": (0, 1), "sem tarefa": (0, 1)})
+    home = os.path.join(tmp, "home")
+    sessao_em(home, repo, "h", [linha("q1", "claude-sonnet-5-5", uso(1000, 0, 0, 10), {"type": "text", "text": "ok"},
+                                      ts=agora(1))])
+    saida = rodar(home, repo, "--gravar-baseline")
+    linha_exe = next((l for l in saida.splitlines() if l.startswith("RETRABALHO por executor")), "")
+    conferir("a linha RETRABALHO por executor, com o n de cada um e a fração de entregas com tarefa",
+             "mecanico 50% (1/2)" in linha_exe and "pleno 0% (0/1)" in linha_exe and "sem tarefa 0% (0/1)" in linha_exe
+             and linha_exe.endswith("entregas com tarefa citada 83% (5/6)"))
+    git_base = ler_json(os.path.join(repo, ".claude", "consumo-baseline.json")).get("git", {})
+    conferir("a linha de base guarda a fração com tarefa e a volta de cada degrau do prumo",
+             git_base.get("pct_entregas_tarefa") == 83.3 and git_base.get("pct_volta_mecanico") == 50.0
+             and git_base.get("pct_volta_pleno") == 0.0 and "pct_volta_misto" not in git_base)
+    qualidade = rodar(home, repo).partition("== QUALIDADE")[2]
+    conferir("o DELTA do bloco QUALIDADE compara a fração com tarefa e a volta do mecanico",
+             "entregas com tarefa citada 83.3% -> 83.3%" in qualidade
+             and "entregas do mecanico que voltaram 50.0% -> 50.0%" in qualidade)
+    sem_grafo = repo_git(os.path.join(tmp, "sem-grafo"), [(3, "feat: x (T-001)", "x.txt")])
+    conferir("projeto sem grafo: sem a linha por executor",
+             medidor.executores(sem_grafo) == {} and "RETRABALHO por executor" not in rodar(home, sem_grafo))
 
 
 falhas = [nome for nome, ok in casos if not ok]

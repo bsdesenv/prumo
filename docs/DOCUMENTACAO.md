@@ -163,7 +163,7 @@ quanto contexto ela custa:
 | Instrução permanente | O `CLAUDE.md`, e o `AGENTS.md` que aponta para ele | Em toda chamada, de todo agente | Pago em toda chamada; por isso curto |
 | Conhecimento sob demanda | A `spec/` e as skills (`spec`, `spec-analyze`, `consumo`, inventário, QA) | Quando a tarefa pede | Só o que se lê, e a classificação da tarefa decide quanto |
 | Execução delegada | Os subagentes `levantamento`, `mecanico`, `pleno`, `navegador` e `review` | Quando a sessão principal delega | Contexto próprio, que começa vazio; a sessão recebe só o resultado |
-| Hooks do runtime | `safety-net`, `trava-pleno` e oito avisos | Em eventos da sessão: antes e depois de uma ferramenta, ao receber o pedido, ao fim da resposta, na abertura | Nenhum enquanto calados; o aviso é uma linha |
+| Hooks do runtime | `safety-net`, `trava-pleno`, `trava-escrita` e oito avisos | Em eventos da sessão: antes e depois de uma ferramenta, ao receber o pedido, ao fim da resposta, na abertura | Nenhum enquanto calados; o aviso é uma linha |
 | Hooks do git | `pre-commit`, `commit-msg` e `pre-push` | No commit e no push, seja do agente, seja seu | Nenhum: rodam fora da sessão |
 | Verificadores | Os `verificar-*.sh` e o portão de entrega | Por comando, na gravação do grafo e no push | Só a saída do que falhou |
 | Medidores | O rodapé, o `medir-consumo.py` e o `medir-mcp.py` | A cada turno, ou por comando | O rodapé fica fora do contexto do modelo |
@@ -180,7 +180,8 @@ pedido
   ├─ SPECIFY → PLAN → TASKS: o que muda, o que reusar, o grafo em ondas      (seção 8)
   │     └─ a cada gravação do grafo, o verificar-plano.sh confere ciclo, donos e provas
   ├─ IMPLEMENT: cada tarefa no degrau mais barato que a resolve              (seção 9)
-  │     └─ o safety-net barra comando destrutivo; a trava-pleno segura a escada
+  │     └─ o safety-net barra comando destrutivo; a trava-pleno segura a escada; a trava-escrita
+  │        manda o subagente editar com Edit e Write
   ├─ verificar: o portão de entrega, num comando só                          (seção 11)
   ├─ revisar, quando a tarefa pagar: o subagente review lê o diff            (seção 9)
   ├─ spec/ atualizada, com a sua aprovação                                   (seção 14)
@@ -214,7 +215,11 @@ antes de repassar (seção 16B.1).
 
 O que **envelhece** em vez de faltar: a tabela de preços por milhão de tokens, que mora só no
 `.claude/precos.json` (campo `conferido_em`). Preço errado não quebra nada — só faz o valor em dólar
-sair torto; as contagens de token continuam certas.
+sair torto; as contagens de token continuam certas. Preço que falta é outra coisa: o modelo sai
+`SEM PRECO`, com custo zero, e o medidor deixa de comparar o custo com a linha de base (seção 13).
+Por isso a tabela é do agente, e ninguém precisa lembrar dela: o `aviso-consumo` a confere todo dia
+e, quando ela falta, passa de 30 dias do `conferido_em` ou não tem um modelo em uso, lança o `pleno`
+para conferi-la na página do provedor (skill `consumo`, seção 0).
 
 ### 5.2. Escolher o roteiro certo — este passo não se pula
 
@@ -299,6 +304,7 @@ python3 .claude/hooks/aviso-consumo.test.py
 python3 .claude/hooks/aviso-kit.test.py
 python3 .claude/hooks/aviso-travas.test.py
 python3 .claude/hooks/trava-pleno.test.py
+python3 .claude/hooks/trava-escrita.test.py
 
 # 3. Os executores existem de verdade (a tabela de roteamento promete estes nomes;
 #    o explore do OpenCode não tem arquivo, é declarado no OpenCode.json),
@@ -347,6 +353,7 @@ meu-projeto/
 │   ├── hooks/aviso-kit.py        # aviso de kit com versão nova, na abertura
 │   ├── hooks/aviso-travas.py     # aviso de trava desligada, na abertura e no fim da resposta
 │   ├── hooks/trava-pleno.py      # trava do pleno sem decisão e do subagente que sobe
+│   ├── hooks/trava-escrita.py    # trava do subagente que escreve arquivo do projeto pelo Bash
 │   ├── statusline.py          # rodapé com contexto, custo e esforço da sessão
 │   ├── statusline.test.py     # confere as faixas do rodapé
 │   └── medir-consumo.py       # medidor de gasto por sessão: composição do custo, saída, preâmbulo e contexto por agente
@@ -621,20 +628,21 @@ regra.
 
 ## 10. As travas: o que o kit bloqueia sozinho
 
-Documento não impede nada. Por isso o kit instala dez hooks no Claude Code (`safety-net`, `aviso-lote`, `aviso-delegacao`, `aviso-contexto`, `aviso-leitura`, `aviso-plano`, `aviso-consumo`, `aviso-kit`, `aviso-travas`, `trava-pleno`) — scripts que rodam automaticamente.
+Documento não impede nada. Por isso o prumo instala onze hooks no Claude Code (`safety-net`, `aviso-lote`, `aviso-delegacao`, `aviso-contexto`, `aviso-leitura`, `aviso-plano`, `aviso-consumo`, `aviso-kit`, `aviso-travas`, `trava-pleno`, `trava-escrita`) — scripts que rodam automaticamente.
 
-Trava que falha barra: o `safety-net` e a `trava-pleno` sem `python3`, com script que não roda, código de saída inesperado ou tempo estourado barram a chamada com o motivo, no Claude Code pelo `"onFailure": "block"` do hook (Claude Code 2.1.295 ou mais novo) e no OpenCode pelo plugin. Aviso é o contrário: em falha, cala, porque não é trava. E trava desligada, que não roda e por isso não barra, vira aviso ao usuário: o `aviso-travas` confere, na abertura da sessão e no fim de cada resposta, se a trava de commit está ligada (`core.hooksPath` e o bit de execução dos hooks) e, na abertura, se o OpenCode do projeto segue na linha 1.x.
+Trava que falha barra: o `safety-net`, a `trava-pleno` e a `trava-escrita` sem `python3`, com script que não roda, código de saída inesperado ou tempo estourado barram a chamada com o motivo, no Claude Code pelo `"onFailure": "block"` do hook (Claude Code 2.1.295 ou mais novo) e no OpenCode pelo plugin. Aviso é o contrário: em falha, cala, porque não é trava. E trava desligada, que não roda e por isso não barra, vira aviso ao usuário: o `aviso-travas` confere, na abertura da sessão e no fim de cada resposta, se a trava de commit está ligada (`core.hooksPath` e o bit de execução dos hooks) e, na abertura, se o OpenCode do projeto segue na linha 1.x.
 
 ### O que roda em cada momento
 
 | Momento | Peça | Tipo | O que faz |
 |---|---|---|---|
-| Abertura da sessão, e depois de `/clear` | `aviso-consumo` | medição | Mede o consumo uma vez por dia e, quando piora, lança o parecer em segundo plano (seção 13) |
+| Abertura da sessão, e depois de `/clear` | `aviso-consumo` | medição | Mede o consumo uma vez por dia e, quando piora, lança o parecer em segundo plano; quando a tabela de preço falta, venceu ou não tem um modelo em uso, lança a conferência dela na página do provedor (seção 13) |
 | | `aviso-kit` | aviso ao usuário | Versão nova do kit (seção 16) |
 | | `aviso-travas` | aviso ao usuário | Trava de commit desligada, ou OpenCode fora da linha 1.x |
 | Ao receber o pedido | `aviso-contexto` | aviso ao modelo | Contexto acima de 120k: delegar a leitura (seção 13) |
 | Antes de um comando de terminal | `safety-net` | **trava** | Barra comando destrutivo e leitura de arquivo intocável (10.1) |
 | Antes de chamar um subagente | `trava-pleno` | **trava** | Desvia o `pleno` sem decisão e barra a chamada que sobe (seção 9) |
+| Antes de um comando `Bash`, dentro de subagente | `trava-escrita` | **trava** | Barra a escrita de conteúdo em arquivo do projeto pelo `Bash` (`sed -i`, `perl -i`, redireção ou `tee` de `cat`, `echo`, `printf` ou heredoc) e manda usar `Edit` ou `Write`, que conferem o trecho exato e deixam o registro de quem escreveu. Fora do projeto (scratchpad, `/tmp`), a saída de programa gravada em arquivo, o `cp`, o `mv` e o `python3 - <<` passam. Comando que o parser não lê também passa |
 | Antes de usar o Chrome | `aviso-delegacao` | aviso ao modelo | Tela é do `navegador` (seção 13) |
 | Depois de `Bash` ou `Read` | `aviso-leitura` | aviso ao modelo | Resultado acima de 8 KB na sessão principal: delegar ao `levantamento` (seção 13) |
 | Depois de gravar um arquivo | `aviso-plano` | aviso ao modelo | Feature com grafo: roda o `verificar-plano.sh` e põe as ondas ou as falhas no contexto (seção 8) |
@@ -954,7 +962,22 @@ O que o `medir-consumo.py` imprime, além do total:
 - `RACIOCINIO`, `GRAVACAO`, `ERROS` e `CUSTO POR ENTREGA`, que abrem a conta pelo que decide: o
   raciocínio da sessão principal por esforço, a regravação de cache por causa, o erro por classe e
   o custo por commit de entrega;
-- a comparação com a linha de base, que guarda também a saída média;
+- `RETRABALHO por executor`, onde o projeto tem grafo: a entrega `feat` ou `refactor` que um `fix`
+  dos 14 dias seguintes tocou conta para o executor da tarefa que o commit cita (`T-NNN`), lido no
+  `executor:` de `spec/features/`. Tarefas de executores diferentes dão "misto", tarefa que o grafo
+  não tem dá "fora do grafo", e commit sem tarefa dá "sem tarefa". A linha fecha com a fração de
+  entregas que citam tarefa, e a linha de base guarda essa fração e a volta do `mecanico`, do
+  `pleno` e da sessão. É ela que diz se o degrau barato volta mais que os outros;
+- a comparação com a linha de base (`DELTA`), que guarda também a saída média e os modelos sem
+  preço (`sem_preco`). Modelo fora do `.claude/precos.json` entra com custo zero, e a variação do
+  custo sairia como melhora falsa, ou como piora falsa quando o preço chega depois. Por isso, com
+  modelo sem preço numa das pontas, as métricas que saem do preço (custo por chamada e por
+  entrega, composição, regravação, raciocínio, gravação a 1 h, compactações, maior sessão no custo)
+  deixam o `DELTA`, e `custo nao comparavel: N modelos sem preco` entra no lugar delas. A base
+  gravada antes do campo conta como sem preço quando tem custo zero com chamadas, e aí o texto é
+  `linha de base gravada sem preco`. Ela não gera erro nem pede regravação: o custo volta a se
+  comparar na próxima regravação do ciclo normal (skill `consumo`, seção 5). O resto do `DELTA`
+  continua;
 - com `--dias`, o `RETRABALHO antes do kit`: o retrabalho da janela de mesmo tamanho que termina no
   commit do kit, tirado de `--kit COMMIT` ou da primeira linha de `.claude/consumo-kit` (dado do
   projeto, que a atualização do kit não sobrescreve). Sem os dois, a linha não sai.
@@ -981,7 +1004,7 @@ porque o aviso ao usuário com a tarefa já rodando chegava tarde demais para mu
 `.claude/hooks/aviso-leitura.py`, monitora resultado de `Bash` e `Read` acima de 8 KB na sessão
 principal e sugere delegar para `levantamento`.
 
-O consumo também se vigia sozinho. O `.claude/hooks/aviso-consumo.py` roda ao abrir a sessão, uma vez por dia: mede pelo `medir-consumo.py` e compara com a linha de base. A cada 7 dias, ou antes quando custo por chamada, contexto, saída, preâmbulo, erros por chamada ou retrabalho medido pelo git pioram além dos limiares do topo do script, ele lança o `pleno` em segundo plano pela skill `consumo`. O parecer confere se as melhorias anteriores funcionaram e propõe até cinco novas, cada uma com evidência, mudança, economia, risco à qualidade e o indicador que mostra se a qualidade piorou. Economia que piora erros ou retrabalho é recusada, e nada muda sem aprovação.
+O consumo também se vigia sozinho. O `.claude/hooks/aviso-consumo.py` roda ao abrir a sessão, uma vez por dia: mede pelo `medir-consumo.py` e compara com a linha de base. A cada 7 dias, ou antes quando custo por chamada, contexto, saída, preâmbulo, erros por chamada ou retrabalho medido pelo git pioram além dos limiares do topo do script, ele lança o `pleno` em segundo plano pela skill `consumo`. Custo que não se compara (modelo sem preço numa das pontas) não conta como "sem piora": o vigia ficaria cego justamente quando a medida quebrou. Ele entra como `custo não comparável`, antes das outras pioras e no lugar da régua do custo, e o parecer começa pela tabela de preço. A tabela tem também um sinal próprio, que não espera as 100 chamadas: se ela falta, passou de 30 dias do `conferido_em` ou não tem um modelo usado nos últimos 7 dias, o hook lança o `pleno` só para conferi-la na página do provedor, pela seção 0 da skill `consumo`. A conferência que não resolve (página fora do ar, modelo que ela não traz) só volta depois de 7 dias, e quando a análise vence no mesmo dia sai um lançamento só. O medidor abre a saída com a linha `PRECOS` enquanto a tabela estiver a conferir. O parecer confere se as melhorias anteriores funcionaram e propõe até cinco novas, cada uma com evidência, mudança, economia, risco à qualidade e o indicador que mostra se a qualidade piorou. Economia que piora erros ou retrabalho é recusada, e nada muda sem aprovação.
 
 O degrau do executor tem trava, e não aviso: a `trava-pleno`, descrita na
 [seção 9](#a-escada-quem-chama-quem) junto com a escada que ela segura.
@@ -1038,7 +1061,7 @@ MCP mínimo)
 
 | Peça | O que faz |
 |---|---|
-| `.claude/precos.json` (opcional `custo`) | Tabela única de preço por modelo, com `fonte` e `conferido_em`. Preço muda aqui e em mais nenhum lugar. Busca por ID exato, sem o sufixo de data nem o `[1m]`. Modelo fora da tabela fica sem preço (`SEM PRECO` no medidor, `US$ ?` no rodapé e no aviso de pausa): nunca recebe o preço de um vizinho. O Haiku 5.5 tem uma faixa de preço acima de 100k tokens de prompt |
+| `.claude/precos.json` (opcional `custo`) | Tabela única de preço por modelo, com `fonte` e `conferido_em`. Preço muda aqui e em mais nenhum lugar. Busca por ID exato, sem o sufixo de data nem o `[1m]`. Modelo fora da tabela fica sem preço (`SEM PRECO` no medidor, `US$ ?` no rodapé e no aviso de pausa): nunca recebe o preço de um vizinho. O Haiku 5.5 tem uma faixa de preço acima de 100k tokens de prompt. Formato, em US$ por milhão de tokens: `{"fonte": "<url>", "conferido_em": "AAAA-MM-DD", "gravacao": {"5m": 1.25, "1h": 2.0}, "modelos": {"<id>": {"entrada": 0, "saida": 0, "leitura": 0}}}`, e a faixa é `"acima_de": <tokens>` com um bloco `"acima"` de mesmo formato. Arquivo que falta, não se lê ou não tem modelo vira a pendência `precos-ausente`. Escrever e manter a tabela é do agente (skill `consumo`, seção 0), e o `aviso-consumo` lança a conferência quando ela vence (30 dias) |
 | `aviso-consumo` (`SessionStart`) | Lê `~/.claude/settings.json`, `.claude/settings.json`, `.claude/settings.local.json` e o ambiente. Com cache desligado, tool search desligado ou `opusplan`, põe uma linha para o humano, só em `systemMessage`. Configuração limpa: nada |
 | `aviso-contexto` (`Stop`) | No fim da resposta, diz "Pausa acima de 5 min" ou "60 min", conforme o TTL da última chamada da conversa principal que gravou cache (sem gravação, 5 min), com o custo de regravar pelo `precos.json` ou `US$ ?` |
 | `statusline` | Custo de `cost.total_cost_usd`, contexto de `context_window.current_usage` e o segmento `cache 91% até 14:32`, ou `cache frio` em amarelo quando venceu. O campo `prompt_cache` exige Claude Code 2.1.251 ou mais novo; sem ele, cai no cálculo pelo `precos.json`. Depois de `/compact`, o contexto fica zerado até a próxima chamada |
@@ -1465,8 +1488,11 @@ no terminal. Sem resposta, a peça não é copiada e a pendência fica; `nao` de
 já está no projeto vira sobra com o comando para apagar ou religar.
 
 O `precos.json` **não é peça do kit**: é arquivo do projeto, escrito pela IA depois da instalação
-com os preços dos modelos escolhidos. O `custo` antigo de um `kit.json`, sem `rodape`, migra o
-valor para o rodapé.
+com os preços dos modelos escolhidos. Enquanto ele falta, não se lê ou não tem modelo, com o
+`custo` ligado no Claude Code, o `instalar` o lista como pendência do agente, e o `atualizar` (onde
+o medidor está no projeto) o cobra no fim, com a frase para colar, sem mudar o código de saída:
+roteiro `precos-ausente`. Depois, quem a mantém em dia é o `aviso-consumo` (seção 13). O `custo` antigo de um `kit.json`, sem `rodape`, migra o valor para o
+rodapé.
 
 `release` ligado sem o `spec/_fontes/hooks/pre-push`, e `navegador` ligado sem a skill de QA, são
 pendências do agente, não do `instalar`. A trava de comando (`safety-net`) e as travas de commit não
@@ -1630,6 +1656,7 @@ usa pelo OpenCode, que fala com vários provedores.
 | A sessão principal | O degrau forte, que delega a execução | O degrau médio, com o `small_model` no leve e a compactação pelo bloco `compaction` | — |
 | Trava de comando destrutivo | Hook `safety-net` | Plugin, que também barra ler e gravar arquivo intocável (`read`, `edit`, `write`, `apply_patch`) | Não |
 | `pleno` sem decisão desviado ao `mecanico` | Hook `trava-pleno` | O plugin chama a mesma `trava-pleno`, e o `permission.task` barra subir de degrau | Não |
+| Subagente que escreve arquivo do projeto pelo `Bash` | Hook `trava-escrita` | Não: o plugin não sabe se quem chama é subagente | Não |
 | Travas de commit e de push | Sim | Sim | Sim: são do git, não do agente |
 | Verificadores e portão de entrega | Por comando, e o do plano também pelo hook `aviso-plano` | Por comando | Por comando |
 | Medidor de consumo, por comando | Sim | Sim: lê as sessões do banco do OpenCode | Não |

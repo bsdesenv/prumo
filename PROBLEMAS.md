@@ -26,6 +26,7 @@ npx @bsdesenv/prumo@1.0.0 problemas editada-core
 | instalar | `opcional-pendente` | Um módulo do catálogo ficou sem decisão. |
 | instalar, atualizar | `sobra` | Arquivo numa pasta do kit que o kit não tem mais, ou de módulo e runtime desligados. |
 | instalar | `opencode-npm` | Falta `.opencode/node_modules`. |
+| instalar, atualizar | `precos-ausente` | Com o módulo `custo` ligado, o `.claude/precos.json` falta, não se lê ou não tem modelo. |
 | instalar | `anterior` | O `kit.json` acusa material de IA anterior ao kit. |
 | instalar | `git-init` | O projeto não é a raiz de um repositório git. |
 | instalar, remover | `hooks-path` | O `pre-commit` e o `commit-msg` não bloqueiam nada, ou o remover deixou um `core.hooksPath` alheio. |
@@ -648,6 +649,25 @@ Arquivo numa pasta do kit que o kit não tem mais, ou de módulo e runtime desli
 npx @bsdesenv/prumo@1.0.0 atualizar --aplicar
 npx @bsdesenv/prumo@1.0.0 atualizar --trocar <caminho>
 npx @bsdesenv/prumo@1.0.0 instalar --opcional <chave>=sim
+```
+
+### precos-ausente
+
+Com o módulo `custo` ligado, o `.claude/precos.json` falta, não se lê ou não tem modelo.
+
+**Causa:** A tabela de preço é do projeto, e quem a escreve e a mantém é o agente, nunca o usuário. Sem ela, todo modelo fica `SEM PRECO`, o custo sai zero, e o medidor diz `custo nao comparavel` em vez de comparar o custo com a linha de base.
+
+**Como resolver:**
+
+1. Cole no agente a frase do fim do instalador ou da atualização: ele escreve a tabela pela seção 0 da skill `consumo`, com o preço de cada modelo lido na página de preços do provedor.
+2. Depois disso ninguém precisa lembrar: o `aviso-consumo` confere a tabela todo dia e lança a conferência de novo quando ela passa de 30 dias, perde a data ou falta um modelo em uso.
+3. A linha de base gravada sem preço não gera erro: o custo fica fora da comparação até a próxima regravação, no ciclo normal do parecer, sem nada a fazer.
+
+**Comandos:**
+
+```sh
+python3 .claude/medir-consumo.py --dias 7
+npx @bsdesenv/prumo@1.0.0 atualizar
 ```
 
 ### hooks-path

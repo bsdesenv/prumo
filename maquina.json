@@ -166,6 +166,20 @@
    "core": true
   },
   {
+   "origem": "pecas/claude/hooks/trava-escrita.py",
+   "destino": ".claude/hooks/trava-escrita.py",
+   "sinal": "claude",
+   "grupo": "trava-escrita",
+   "core": true
+  },
+  {
+   "origem": "pecas/claude/hooks/trava-escrita.test.py",
+   "destino": ".claude/hooks/trava-escrita.test.py",
+   "sinal": "claude",
+   "grupo": "trava-escrita",
+   "core": true
+  },
+  {
    "origem": "pecas/claude/hooks/aviso-kit.py",
    "destino": ".claude/hooks/aviso-kit.py",
    "sinal": "claude",

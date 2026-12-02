@@ -406,6 +406,7 @@ def dica_pendencias(pendencias):
         ("--modelo ", "modelo-pendente"),
         ("--opcional", "opcional-pendente"),
         ("npm install em .opencode", "opencode-npm"),
+        ("preço de cada modelo", "precos-ausente"),
         ("--anterior", "anterior"),
         ("git init", "git-init"),
         ("core.hooksPath", "hooks-path"),

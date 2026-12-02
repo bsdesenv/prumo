@@ -496,6 +496,31 @@ with tempfile.TemporaryDirectory() as tmp:
              r3.returncode == 1 and "atribuicao a mao" in r3.stdout and "versao gravada" in r3.stdout
              and json.loads(ler(f"{p3}/spec/_fontes/kit.json") or "{}").get("versao"))
 
+    # Medidor no projeto e sem .claude/precos.json: o custo sai zero e nao se compara, e nada cobrava a
+    # tabela de quem ja tinha instalado. E trabalho do agente: sai no fim, com a frase, sem mudar o codigo
+    pp = os.path.join(tmp, "proj-precos")
+    escrever(f"{pp}/.claude/medir-consumo.py", "medidor\n")
+    escrever(f"{pp}/spec/_fontes/kit.json", json.dumps({"runtimes": ["claude"]}))
+
+    def rodar_precos():
+        return subprocess.run([sys.executable, os.path.join(kit, "atualizar.py")], cwd=pp, env=env,
+                              capture_output=True, text=True)
+
+    r = rodar_precos()
+    conferir("medidor sem precos.json: o fim cobra a tabela, com o roteiro e a frase do agente",
+             "agente    .claude/precos.json: ausente, com o custo ligado" in r.stdout and "precos-ausente" in r.stdout
+             and "Próximo passo — o preço dos modelos falta em .claude/precos.json; cole no agente:" in r.stdout)
+    escrever(f"{pp}/.claude/precos.json", json.dumps({"gravacao": {"5m": 1.25, "1h": 2.0},
+                                                      "modelos": {"claude-x": {"entrada": 1, "saida": 5, "leitura": 0.1}}}))
+    r2 = rodar_precos()
+    conferir("precos.json escrito: a cobrança some, e o código de saída é o mesmo de antes",
+             "precos.json" not in r2.stdout and r2.returncode == r.returncode)
+    os.remove(f"{pp}/.claude/precos.json")
+    escrever(f"{pp}/spec/_fontes/kit.json", json.dumps({"runtimes": ["claude"], "opcionais": {"custo": False}}))
+    conferir("custo desligado: sem a cobrança do precos.json", "precos.json" not in rodar_precos().stdout)
+    escrever(f"{pp}/spec/_fontes/kit.json", json.dumps({"runtimes": ["opencode"]}))
+    conferir("sem claude: sem a cobrança do precos.json", "precos.json" not in rodar_precos().stdout)
+
     # --- kit.json invalido: nao se regrava o que nao se conseguiu ler ---
     pbad = os.path.join(tmp, "kit-json-ruim")
     os.makedirs(os.path.join(pbad, "spec", "_fontes"))
