@@ -172,7 +172,7 @@ footer nav{flex-wrap:wrap;gap:10px 22px}
       <div>
       <h1>A IA trabalhando no seu projeto como alguém da casa.</h1>
       <p class="lead">O prumo dá ao Claude Code e ao OpenCode as regras do seu projeto, o contexto certo e um processo do tamanho de cada tarefa. E põe travas que barram o erro antes de ele custar.</p>
-      <div class="cmd"><span>$</span><code id="cmd">npx @bsdesenv/prumo@1.0.0 instalar</code><button class="copiar" type="button" data-copiar="cmd">Copiar</button></div>
+      <div class="cmd"><span>$</span><code id="cmd">npx @bsdesenv/prumo@1.1.0 instalar</code><button class="copiar" type="button" data-copiar="cmd">Copiar</button></div>
       <div class="ctas"><a href="#comecar">Começar em 3 passos</a><a href="#comandos">Guia de comandos</a><a href="https://github.com/bsdesenv/prumo">Código no GitHub</a></div>
       </div>
       <ul class="numeros" aria-label="O kit em números">
@@ -243,8 +243,8 @@ footer nav{flex-wrap:wrap;gap:10px 22px}
         <figure style="margin:0">
           <div class="term">
             <div class="barra"><i></i><i></i><i></i><span>~/projetos/loja</span></div>
-<pre><span class="p"><b>$</b> npx @bsdesenv/prumo@1.0.0 instalar --simular</span>
-<span class="d">╭─ </span><span class="k"> &gt;_ </span> <span class="b">prumo</span><span class="d"> · v1.0.0</span><span class="d"> ───────────────────────────────────────────────────╮</span>
+<pre><span class="p"><b>$</b> npx @bsdesenv/prumo@1.1.0 instalar --simular</span>
+<span class="d">╭─ </span><span class="k"> &gt;_ </span> <span class="b">prumo</span><span class="d"> · v1.1.0</span><span class="d"> ───────────────────────────────────────────────────╮</span>
 <span class="d">│</span> <span class="b">AMBIENTE DE IA PARA AGENTES DE CÓDIGO</span>                                      <span class="d">│</span>
 <span class="d">│</span> Regras, contexto e proteção adaptados ao seu projeto.                      <span class="d">│</span>
 <span class="d">├────────────────────────────────────────────────────────────────────────────┤</span>
@@ -290,11 +290,11 @@ footer nav{flex-wrap:wrap;gap:10px 22px}
         <div class="grupo">
           <h3>No terminal<small>Instalar, atualizar e remover. <code>--help</code> em cada um mostra todas as opções.</small></h3>
           <div class="scroll"><table class="cmds"><tbody>
-            <tr><td><code>npx @bsdesenv/prumo@1.0.0 instalar</code></td><td>Instala no projeto da pasta atual, com perguntas. <code>--simular</code> mostra o plano sem escrever nada</td></tr>
-            <tr><td><code>npx @bsdesenv/prumo@1.0.0 atualizar</code></td><td>Só diagnostica: o que está em dia, o que é de versão antiga e o que você editou</td></tr>
-            <tr><td><code>npx @bsdesenv/prumo@1.0.0 atualizar --aplicar</code></td><td>Traz o que é novo. Peça que você editou só é trocada se você aceitar</td></tr>
-            <tr><td><code>npx @bsdesenv/prumo@1.0.0 remover</code></td><td>Tira do projeto o que é do kit, com backup antes. Enter na confirmação vale não</td></tr>
-            <tr><td><code>npx @bsdesenv/prumo@1.0.0 problemas</code></td><td>Os problemas conhecidos, com a causa e o comando de saída de cada um</td></tr>
+            <tr><td><code>npx @bsdesenv/prumo@1.1.0 instalar</code></td><td>Instala no projeto da pasta atual, com perguntas. <code>--simular</code> mostra o plano sem escrever nada</td></tr>
+            <tr><td><code>npx @bsdesenv/prumo@1.1.0 atualizar</code></td><td>Só diagnostica: o que está em dia, o que é de versão antiga e o que você editou</td></tr>
+            <tr><td><code>npx @bsdesenv/prumo@1.1.0 atualizar --aplicar</code></td><td>Traz o que é novo. Peça que você editou só é trocada se você aceitar</td></tr>
+            <tr><td><code>npx @bsdesenv/prumo@1.1.0 remover</code></td><td>Tira do projeto o que é do kit, com backup antes. Enter na confirmação vale não</td></tr>
+            <tr><td><code>npx @bsdesenv/prumo@1.1.0 problemas</code></td><td>Os problemas conhecidos, com a causa e o comando de saída de cada um</td></tr>
           </tbody></table></div>
         </div>
         <div class="grupo">
@@ -379,7 +379,7 @@ footer nav{flex-wrap:wrap;gap:10px 22px}
       <dl class="faq">
         <div><dt>O kit mexe no meu código?</dt><dd>Não. Ele instala arquivos de configuração e de documentação: a pasta <code>spec/</code>, a configuração do agente e alguns scripts. O código continua seu, e quem o altera é o agente, quando você pede.</dd></div>
         <div><dt>Como o time divide uma feature?</dt><dd>Na hora do plano, a skill pergunta quantos devs vão trabalhar nela. Com dois ou mais, cada tarefa ganha uma frente: a 0 é a fundação, e cada dev fica com a sua. Quem assume uma frente só diz qual é: o nome vem do git, e a spec grava.</dd></div>
-        <div><dt>E se eu não gostar?</dt><dd><code>npx @bsdesenv/prumo@1.0.0 remover</code> tira só o que é do kit, com um backup em tar antes. O que você editou fica, e sai listado.</dd></div>
+        <div><dt>E se eu não gostar?</dt><dd><code>npx @bsdesenv/prumo@1.1.0 remover</code> tira só o que é do kit, com um backup em tar antes. O que você editou fica, e sai listado.</dd></div>
         <div><dt>Meu código sai da máquina?</dt><dd>O kit não envia nada do projeto a lugar nenhum: são arquivos e scripts locais. A única ida dele à rede é conferir, uma vez por dia, se há versão nova.</dd></div>
         <div><dt>Quanto custa?</dt><dd>Nada. É código aberto, licença MIT. O que você paga é o do seu agente, e o kit existe para que essa conta seja menor.</dd></div>
         <div><dt>Funciona com GPT ou Gemini?</dt><dd>Sim, pelo OpenCode 1.x: a spec, o processo, os subagentes, as travas e o medidor de consumo. Os avisos, o rodapé e a medição diária são só do Claude Code; a <a href="https://github.com/bsdesenv/prumo/blob/main/docs/DOCUMENTACAO.md#171-outros-agentes-gpt-gemini-e-codex">tabela dos runtimes</a> diz o que vale em cada um.</dd></div>
@@ -394,7 +394,7 @@ footer nav{flex-wrap:wrap;gap:10px 22px}
     <div class="wrap">
       <h2 id="t-final">Instale agora e peça a primeira tarefa.</h2>
       <p class="sub">Um comando no terminal, uma frase no agente.</p>
-      <div class="cmd"><span>$</span><code id="cmd2">npx @bsdesenv/prumo@1.0.0 instalar</code><button class="copiar" type="button" data-copiar="cmd2">Copiar</button></div>
+      <div class="cmd"><span>$</span><code id="cmd2">npx @bsdesenv/prumo@1.1.0 instalar</code><button class="copiar" type="button" data-copiar="cmd2">Copiar</button></div>
       <div class="ctas"><a href="https://github.com/bsdesenv/prumo#readme">Ler o README</a><a href="https://github.com/bsdesenv/prumo/blob/main/docs/DOCUMENTACAO.md">Documentação técnica</a></div>
     </div>
   </section>

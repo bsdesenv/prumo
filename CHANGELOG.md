@@ -4,7 +4,7 @@ Uma seção por versão, e cada versão é uma tag. O `atualizar.py` grava a ver
 (`spec/_fontes/kit.json`) quando todas as cópias diretas ficam em dia, e o `aviso-kit.py` avisa o
 usuário, na abertura da sessão, quando sai tag mais nova.
 
-## Não lançado
+## v1.1.0 (02/12/2026)
 
 - **Sem preço, o custo não vira melhora.** Modelo fora do `.claude/precos.json` entra com custo
   zero, e a comparação com a linha de base dava `custo por entrega US$ 73.01 -> US$ 0.00 (-100%)`.
