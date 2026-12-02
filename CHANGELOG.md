@@ -4,6 +4,17 @@ Uma seção por versão, e cada versão é uma tag. O `atualizar.py` grava a ver
 (`spec/_fontes/kit.json`) quando todas as cópias diretas ficam em dia, e o `aviso-kit.py` avisa o
 usuário, na abertura da sessão, quando sai tag mais nova.
 
+## Não lançado
+
+- **O selo do npm no README mostra a versão.** Ele apontava para o pacote `prumo`, sem escopo, e
+  mostrava "package not found"; agora aponta para `@bsdesenv/prumo`. A seção 16B.8 da documentação
+  citava o mesmo nome sem escopo no `npm view`, e o código já usava o certo.
+- **O site diz por inteiro o que vai à rede.** A resposta "Meu código sai da máquina?" dizia que a
+  única ida à rede era a busca de versão nova; agora lista também o context7 e a conferência da
+  tabela de preço do módulo de custo. A estação do commit nomeia o hook que barra a spec esquecida
+  (`commit-msg`), a linha da entrega não sugere mais uma trava que não existe, e o menu do celular
+  mostra Começar no lugar de Comandos.
+
 ## v1.1.0 (02/12/2026)
 
 - **Sem preço, o custo não vira melhora.** Modelo fora do `.claude/precos.json` entra com custo

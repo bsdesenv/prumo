@@ -143,10 +143,10 @@ ol.passos p{margin:6px 0 0;color:var(--suave)}
 footer{padding-block:34px 44px;padding-left:max(5vw,16px);padding-right:max(5vw,16px);border-top:1px solid var(--fina);font-size:15px;color:var(--suave)}
 footer .wrap{display:flex;justify-content:space-between;gap:16px 30px;flex-wrap:wrap}
 footer nav{flex-wrap:wrap;gap:10px 22px}
+.so-leitor{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media(max-width:980px){.heroi{grid-template-columns:minmax(0,1fr);align-items:start}.numeros{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}.rota{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:40px}.rota::before{display:none}.rota li{border-top:6px solid var(--linha);padding-top:30px}.rota li::before{top:-17px}.comecar,.economia{grid-template-columns:minmax(0,1fr)}.term{position:static}}
 @media(max-width:720px){nav .some{display:none}.tres,.faq,.estado,.frentes,.fund{grid-template-columns:minmax(0,1fr)}.grupo{grid-template-columns:minmax(0,1fr);gap:10px}.compara td{padding-right:12px}}
 @media(max-width:600px){.numeros{grid-template-columns:minmax(0,1fr)}.cmd code{white-space:normal;overflow-wrap:anywhere;line-height:1.4}.rota{grid-template-columns:minmax(0,1fr);row-gap:0;padding-left:12px}.rota li{border-top:0;border-left:6px solid var(--linha);padding:0 0 26px 30px}.rota li:last-child{border-left-color:transparent}.rota li::before{top:-2px;left:-17px}.cmd{font-size:14px;padding-left:14px}.cmds td{display:block;width:auto!important;border:0;padding:0}.cmds tr{display:block;padding:12px 0;border-bottom:1px solid var(--fina)}.cmds tr:first-child td{border:0}.cmds tr:first-child{border-top:2px solid var(--linha)}.cmds td+td{margin-top:6px;color:var(--suave)}.escada li{grid-template-columns:minmax(0,1fr);gap:2px}}
-@media(max-width:440px){nav .estreito{display:none}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
@@ -159,8 +159,8 @@ footer nav{flex-wrap:wrap;gap:10px 22px}
       <a class="some" href="#como">Como funciona</a>
       <a class="some" href="#por-que">Por que</a>
       <a class="some" href="#times">Times</a>
-      <a class="estreito" href="#comecar">Começar</a>
-      <a href="#comandos">Comandos</a>
+      <a class="some" href="#comandos">Comandos</a>
+      <a href="#comecar">Começar</a>
       <a href="https://github.com/bsdesenv/prumo">GitHub</a>
     </nav>
   </div>
@@ -196,7 +196,7 @@ footer nav{flex-wrap:wrap;gap:10px 22px}
         <li><b>Plano</b><small>skill spec</small><span>Classifica a tarefa. Se ela merece, quebra em partes que rodam em paralelo.</span></li>
         <li><b>Execução</b><small>subagentes</small><span>Cada parte vai ao modelo do tamanho dela.</span></li>
         <li><b>Entrega</b><small>verificar-entrega</small><span>Lint, formatador e verificadores num comando, mostrando só o que falhou.</span></li>
-        <li><b>Commit</b><small>pre-commit</small><span>Barrado se o código mudou e a documentação ficou para trás.</span></li>
+        <li><b>Commit</b><small>commit-msg</small><span>Barrado se o código mudou e a spec ficou para trás.</span></li>
       </ol>
       <div class="guarda"><div class="faixa" aria-hidden="true"></div><p><b>Em todo o caminho:</b> um <code>rm -rf</code>, um <code>DROP</code> ou um <code>push --force</code> pedido pela IA é barrado antes de rodar.</p></div>
     </div>
@@ -219,7 +219,7 @@ footer nav{flex-wrap:wrap;gap:10px 22px}
             <tr><td>Toda tarefa ganha o mesmo processo, longo ou curto demais</td><td>A correção de três linhas passa direto; a feature ganha plano, partes e testes</td></tr>
             <tr><td>Um modelo só faz do trivial ao difícil</td><td>Cada parte vai ao degrau do tamanho dela, e subir exige dizer qual decisão está em jogo</td></tr>
             <tr><td>A documentação fica para trás sem ninguém ver</td><td>O commit é barrado quando ela deixou de dizer a verdade</td></tr>
-            <tr><td>A IA diz que terminou, sem prova</td><td>Cada parte do plano declara o comando que prova que ficou pronta, e a entrega roda os verificadores antes do commit</td></tr>
+            <tr><td>A IA diz que terminou, sem prova</td><td>Cada parte do plano declara o comando que prova que ficou pronta, e no fim um comando roda o lint, o formatador e os verificadores de uma vez</td></tr>
             <tr><td>Atualizar a ferramenta apaga o que você ajustou</td><td>A atualização traz só o que mudou e pergunta antes de trocar o que é seu</td></tr>
           </tbody>
         </table>
@@ -380,7 +380,7 @@ footer nav{flex-wrap:wrap;gap:10px 22px}
         <div><dt>O kit mexe no meu código?</dt><dd>Não. Ele instala arquivos de configuração e de documentação: a pasta <code>spec/</code>, a configuração do agente e alguns scripts. O código continua seu, e quem o altera é o agente, quando você pede.</dd></div>
         <div><dt>Como o time divide uma feature?</dt><dd>Na hora do plano, a skill pergunta quantos devs vão trabalhar nela. Com dois ou mais, cada tarefa ganha uma frente: a 0 é a fundação, e cada dev fica com a sua. Quem assume uma frente só diz qual é: o nome vem do git, e a spec grava.</dd></div>
         <div><dt>E se eu não gostar?</dt><dd><code>npx @bsdesenv/prumo@1.1.0 remover</code> tira só o que é do kit, com um backup em tar antes. O que você editou fica, e sai listado.</dd></div>
-        <div><dt>Meu código sai da máquina?</dt><dd>O kit não envia nada do projeto a lugar nenhum: são arquivos e scripts locais. A única ida dele à rede é conferir, uma vez por dia, se há versão nova.</dd></div>
+        <div><dt>Meu código sai da máquina?</dt><dd>Pelo prumo, não: ele não tem servidor nem telemetria, e o código vai só para onde o seu agente já manda, o provedor do modelo. O prumo vai à rede para ver se há versão nova, uma vez por dia; o context7, que ele configura, consulta documentação de bibliotecas; e, com o módulo de custo, o agente confere a tabela de preço na página do provedor.</dd></div>
         <div><dt>Quanto custa?</dt><dd>Nada. É código aberto, licença MIT. O que você paga é o do seu agente, e o kit existe para que essa conta seja menor.</dd></div>
         <div><dt>Funciona com GPT ou Gemini?</dt><dd>Sim, pelo OpenCode 1.x: a spec, o processo, os subagentes, as travas e o medidor de consumo. Os avisos, o rodapé e a medição diária são só do Claude Code; a <a href="https://github.com/bsdesenv/prumo/blob/main/docs/DOCUMENTACAO.md#171-outros-agentes-gpt-gemini-e-codex">tabela dos runtimes</a> diz o que vale em cada um.</dd></div>
         <div><dt>Meu projeto não é Laravel + Quasar. Serve?</dt><dd>Serve. O kit nasceu e foi provado em Laravel + Quasar, mas não depende deles. Na instalação, o agente lê o seu projeto, seja Node, TypeScript ou outro stack, confere com você o que achou e ajusta o kit a ele: os caminhos, os comandos de teste e de lint, e as convenções da casa.</dd></div>
@@ -412,6 +412,7 @@ footer nav{flex-wrap:wrap;gap:10px 22px}
   </div>
 </footer>
 
+<p class="so-leitor" id="aviso-copia" role="status" aria-live="polite"></p>
 <script>
 {
   document.querySelectorAll("[data-copiar]").forEach(function (b) {
@@ -419,7 +420,7 @@ footer nav{flex-wrap:wrap;gap:10px 22px}
       var texto = document.getElementById(b.dataset.copiar).textContent;
       var volta = function (t) { b.textContent = t; setTimeout(function () { b.textContent = "Copiar"; }, 1600); };
       if (!navigator.clipboard) { volta("Selecione"); return; }
-      navigator.clipboard.writeText(texto).then(function () { volta("Copiado"); }, function () { volta("Selecione"); });
+      navigator.clipboard.writeText(texto).then(function () { volta("Copiado"); document.getElementById("aviso-copia").textContent = "Comando copiado"; }, function () { volta("Selecione"); });
     });
   });
 }

@@ -1565,7 +1565,7 @@ O `aviso-kit` continua achando o kit clonado e buscando as tags dele uma vez por
 instalado pelo `npx` não tem kit clonado, e o aviso ficaria mudo.
 
 Com `porta: npm` no `kit.json` e sem kit achado, o hook faz uma vez por dia `npm view
-prumo version`, com tempo curto e sem pedir nada. A marca da busca fica no git do
+@bsdesenv/prumo version`, com tempo curto e sem pedir nada. A marca da busca fica no git do
 projeto (`git rev-parse --git-path prumo-busca`) e é gravada antes da busca, como hoje no kit; a
 versão achada é gravada nela depois. Versão do registro maior que a do `kit.json` dá a mesma linha
 de aviso de hoje. Sem `npm`, sem git ou com falha, sai 0 em silêncio. A porta clone segue como hoje.
