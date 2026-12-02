@@ -75,7 +75,15 @@ nav a:hover{color:var(--ink)}
 .abertura{padding-block:clamp(40px,5.5vw,84px)}
 .heroi{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(32px,5vw,72px);align-items:center}
 .prova{margin:0}
-.prova .term{position:static}
+.prova .term{position:static;margin-top:18px}
+.caminho{list-style:none;margin:0;padding:0}
+.caminho li{position:relative;padding:0 0 13px 36px}
+.caminho li:last-child{padding-bottom:0}
+.caminho li::after{content:"";position:absolute;top:0;left:0;width:20px;height:20px;border-radius:50%;background:var(--concreto);border:6px solid var(--linha)}
+.caminho li:last-child::after{background:linear-gradient(var(--o1),var(--o2))}
+.caminho li:not(:last-child)::before{content:"";position:absolute;left:7px;top:20px;bottom:0;width:6px;background:var(--linha)}
+.caminho b{font-size:16.5px;font-weight:700;letter-spacing:-.01em}
+.caminho small{font:12.5px "JetBrains Mono",monospace;color:var(--suave);margin-left:10px}
 .rota-band{background:var(--concreto)}
 .rota-cab{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap;margin-bottom:34px}
 .rota-cab p{margin:0;color:var(--suave);max-width:50ch}
@@ -118,7 +126,7 @@ table{border-collapse:collapse;width:100%}
 .term .barra i{width:10px;height:10px;border-radius:50%;background:#4a4a46}
 .term .barra span{margin-left:8px}
 .term pre{margin:0;padding:16px 18px 20px;font-size:12.5px;line-height:1.2;overflow-x:auto}
-.term pre[data-demo]{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.45}
+.term pre[data-demo],.prova .term pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.45}
 .term .p b{color:var(--amarelo);font-weight:400}
 .a{color:#ffe600}.d{color:#8a8a85}.b{font-weight:700}.k{background:#ffe600;color:#111110;font-weight:700}.g{color:#7fdc95}.w{color:#ffaf5f}.r{color:#ff8a7a}
 .abas{display:flex;gap:8px;margin-top:34px;overflow-x:auto;scrollbar-width:none;padding:2px}
@@ -184,7 +192,7 @@ footer nav{flex-wrap:wrap;gap:10px 22px}
 .so-leitor{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media(max-width:980px){.heroi{grid-template-columns:minmax(0,1fr);align-items:start}.rota{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:40px}.rota::before{display:none}.rota li{border-top:6px solid var(--linha);padding-top:30px}.rota li::before{top:-17px}.comecar,.grande{grid-template-columns:minmax(0,1fr)}.comecar .term{position:static}}
 @media(max-width:720px){nav .some{display:none}.tres,.faq,.estado,.estado.dois,.frentes,.fund{grid-template-columns:minmax(0,1fr)}.grupo{grid-template-columns:minmax(0,1fr);gap:10px}.compara td{padding-right:12px}}
-@media(max-width:600px){.cmd code{white-space:normal;overflow-wrap:anywhere;line-height:1.4}.rota{grid-template-columns:minmax(0,1fr);row-gap:0;padding-left:12px}.rota li{border-top:0;border-left:6px solid var(--linha);padding:0 0 26px 30px}.rota li:last-child{border-left-color:transparent}.rota li::before{top:-2px;left:-17px}.cmd{font-size:14px;padding-left:14px}.cmds td{display:block;width:auto!important;border:0;padding:0}.cmds tr{display:block;padding:12px 0;border-bottom:1px solid var(--fina)}.cmds tr:first-child td{border:0}.cmds tr:first-child{border-top:2px solid var(--linha)}.cmds td+td{margin-top:6px;color:var(--suave)}.compara thead{display:none}.compara tr{display:block;padding:14px 0;border-bottom:1px solid var(--fina)}.compara th[scope=row],.compara td{display:block;width:auto;border:0;padding:4px 0}.compara td::before{content:attr(data-rotulo) ": ";font-weight:700;color:var(--ink)}.term pre[data-demo]{font-size:12.5px}[data-term=instalador] pre{max-height:240px;overflow:auto}.controle{grid-template-columns:minmax(0,1fr)}.compara{font-size:15.5px;margin-top:28px}.compara tr{padding:10px 0}.faq{gap:16px}.faq summary{font-size:17px}.faq details{padding-top:10px}.fund,.frente{padding:14px 16px}.tarefa{padding:6px 0}.times{gap:12px;margin-top:28px}ol.passos{gap:22px}ol.passos .n{font-size:36px}.comecar{margin-top:28px}.tres{margin-top:28px}.rota li{padding-bottom:18px}.rota span{margin-top:6px}.onda{grid-template-columns:60px minmax(0,1fr);gap:8px}.onda span{font-size:14px;padding:6px 9px}.estado{margin-top:28px;gap:20px}.grande{margin-top:40px}}
+@media(max-width:600px){.cmd code{white-space:normal;overflow-wrap:anywhere;line-height:1.4}.rota{grid-template-columns:minmax(0,1fr);row-gap:0;padding-left:12px}.rota li{border-top:0;border-left:6px solid var(--linha);padding:0 0 26px 30px}.rota li:last-child{border-left-color:transparent}.rota li::before{top:-2px;left:-17px}.cmd{font-size:14px;padding-left:14px}.cmds td{display:block;width:auto!important;border:0;padding:0}.cmds tr{display:block;padding:12px 0;border-bottom:1px solid var(--fina)}.cmds tr:first-child td{border:0}.cmds tr:first-child{border-top:2px solid var(--linha)}.cmds td+td{margin-top:6px;color:var(--suave)}.compara thead{display:none}.compara tr{display:block;padding:14px 0;border-bottom:1px solid var(--fina)}.compara th[scope=row],.compara td{display:block;width:auto;border:0;padding:4px 0}.compara td::before{content:attr(data-rotulo) ": ";font-weight:700;color:var(--ink)}.term pre[data-demo],.prova .term pre{font-size:12.5px}[data-term=instalador] pre{max-height:240px;overflow:auto}.controle{grid-template-columns:minmax(0,1fr)}.compara{font-size:15.5px;margin-top:28px}.compara tr{padding:10px 0}.faq{gap:16px}.faq summary{font-size:17px}.faq details{padding-top:10px}.fund,.frente{padding:14px 16px}.tarefa{padding:6px 0}.times{gap:12px;margin-top:28px}ol.passos{gap:22px}ol.passos .n{font-size:36px}.comecar{margin-top:28px}.tres{margin-top:28px}.rota li{padding-bottom:18px}.rota span{margin-top:6px}.onda{grid-template-columns:60px minmax(0,1fr);gap:8px}.onda span{font-size:14px;padding:6px 9px}.estado{margin-top:28px;gap:20px}.grande{margin-top:40px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
@@ -211,19 +219,29 @@ footer nav{flex-wrap:wrap;gap:10px 22px}
         <h1>A IA já sabe programar. Falta trabalhar do jeito do seu projeto.</h1>
         <p class="lead">O prumo instala no projeto as regras da casa, um processo do tamanho de cada tarefa e travas que barram o erro antes de ele custar. Para Claude Code e OpenCode.</p>
         <div class="cmd"><span>$</span><code id="cmd">npx @bsdesenv/prumo@1.2.0 instalar</code><button class="copiar" type="button" data-copiar="cmd">Copiar</button></div>
-        <div class="ctas"><a href="#pratica">Ver o prumo barrando</a><a href="https://github.com/bsdesenv/prumo">Código no GitHub ↗</a></div>
+        <div class="ctas"><a href="#como">Ver o caminho completo</a><a href="https://github.com/bsdesenv/prumo">Código no GitHub ↗</a></div>
         <ul class="fatos" aria-label="Em resumo"><li>Código aberto, MIT</li><li>Claude Code e OpenCode 1.x</li><li>Linux e WSL2</li><li>Em português</li></ul>
       </div>
       <figure class="prova">
+        <ol class="caminho" aria-label="O caminho de cada tarefa">
+          <li><b>Pedido</b><small>você</small></li>
+          <li><b>Regras da casa</b><small>spec/</small></li>
+          <li><b>Plano</b><small>skill spec</small></li>
+          <li><b>Execução</b><small>subagentes</small></li>
+          <li><b>Entrega</b><small>verificar-entrega</small></li>
+          <li><b>Commit</b><small>commit-msg</small></li>
+        </ol>
         <div class="term">
           <div class="barra"><i></i><i></i><i></i><span>~/projetos/loja</span></div>
-<pre data-demo="trava"><span class="d"># a IA pede: rm -rf src/relatorios</span>
-safety-net: comando bloqueado
-Motivo: rm recursivo e forcado - remove diretorio inteiro sem confirmacao
-Comando: rm -rf src/relatorios
-Se a acao e intencional, peca ao usuario para rodar manualmente.</pre>
+<pre><span class="p"><b>$</b> git commit -m "feat(relatorio): tela de relatorios"</span>
+<span class="r">commit-msg: este commit toca codigo que a spec/ descreve e nao traz a spec/ junto.</span>
+
+Gatilhos:
+  src/router/rotas.mjs
+    -&gt; spec/produto.md  (mapa de telas e perfis)
+<span class="d">…</span></pre>
         </div>
-        <figcaption class="nota">A IA pediu. O prumo barrou antes do shell. Saída real da trava de comandos, o <code>safety-net</code>.</figcaption>
+        <figcaption class="nota">Toda tarefa segue este caminho, do pedido ao commit. Trecho real do <code>commit-msg</code>, a última estação: o commit que deixa a spec para trás não passa. E, em todo o caminho, o <code>safety-net</code> barra o comando sem volta antes do shell.</figcaption>
       </figure>
     </div>
   </section>
@@ -279,6 +297,7 @@ Se a acao e intencional, peca ao usuario para rodar manualmente.</pre>
         <button type="button" role="tab" id="a-commit" aria-controls="d-commit" aria-selected="true">Commit sem spec</button>
         <button type="button" role="tab" id="a-entrega" aria-controls="d-entrega" aria-selected="false" tabindex="-1">Entrega vermelha</button>
         <button type="button" role="tab" id="a-plano" aria-controls="d-plano" aria-selected="false" tabindex="-1">Plano com conflito</button>
+        <button type="button" role="tab" id="a-trava" aria-controls="d-trava" aria-selected="false" tabindex="-1">Comando destrutivo</button>
         <button type="button" role="tab" id="a-consumo" aria-controls="d-consumo" aria-selected="false" tabindex="-1">Consumo</button>
       </div>
       <div class="painel ativo" role="tabpanel" id="d-commit" aria-labelledby="a-commit">
@@ -317,6 +336,15 @@ entrega vermelha: falharam lint</pre></div>
 <pre data-demo="plano"><span class="p"><b>$</b> sh spec/_fontes/verificar-plano.sh spec/features/pedidos.md</span>
 FALHA  pedidos.md: T-002 (frente 1) e T-003 (frente 2) escrevem src/pedidos/criar.ts: nenhum arquivo em duas frentes
 plano vermelho: 1 falha(s) em pedidos.md</pre></div>
+      </div>
+      <div class="painel" role="tabpanel" id="d-trava" aria-labelledby="a-trava">
+        <p class="leg">A IA pediu o <code>rm -rf</code>. O <code>safety-net</code>, a trava que vigia o caminho inteiro, barrou antes de chegar ao shell.</p>
+        <div class="term"><div class="barra"><i></i><i></i><i></i><span>~/projetos/loja</span></div>
+<pre data-demo="trava"><span class="d"># a IA pede: rm -rf src/relatorios</span>
+safety-net: comando bloqueado
+Motivo: rm recursivo e forcado - remove diretorio inteiro sem confirmacao
+Comando: rm -rf src/relatorios
+Se a acao e intencional, peca ao usuario para rodar manualmente.</pre></div>
       </div>
       <div class="painel" role="tabpanel" id="d-consumo" aria-labelledby="a-consumo">
         <p class="leg">O medidor lê os registros locais do agente e aponta o que corrigir. Trecho da saída, sobre uma sessão sintética.</p>
