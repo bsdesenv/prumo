@@ -238,41 +238,73 @@ sys.exit(0 if hooks and all(h.get("onFailure") == "block" for h in hooks) else 1
 fi
 
 # Projeto aberto por um link (~/projetos apontando para outro disco; no macOS, o TMPDIR passa pelo
-# /var, que aponta para /private/var). A lista se ancora na raiz resolvida, e a varredura que parte
-# do caminho do link acha os mesmos arquivos. Hook, cwd, arvore e repositorio vao pelo link; o
-# caso que passa prova que a conferencia a mais nao barra o que ja passava.
+# /var, que aponta para /private/var). A lista se ancora na raiz resolvida, e o link nao muda o que
+# se barra: hook, cwd, arvore e repositorio vao pelo link, e os casos de link de dentro para fora (o
+# .env guardado fora do repositorio, uma pasta ext) rodam aberto direto e pelo link, com o mesmo
+# resultado. Os casos que passam provam que a conferencia a mais nao barra o que ja passava.
 LINK_DIR="$(mktemp -d)"
-trap 'rm -f "$LOG_TMP" "$LINK_DIR/raiz"; rmdir "$LINK_DIR" 2>/dev/null; rm -rf "$ARVORE" "$REPO"' EXIT
+FORA="$(mktemp -d)"
+DENTRO="$(mktemp -d "$RAIZ/.safety-net-arvore.XXXXXX")"
+trap 'rm -f "$LOG_TMP" "$LINK_DIR/raiz" "$LINK_DIR/sub" "$DENTRO/.env" "$DENTRO/ext" "$DENTRO/inner"; rm -rf "$DENTRO/bootstrap"; rmdir "$LINK_DIR" "$DENTRO" 2>/dev/null; rm -rf "$ARVORE" "$REPO" "$FORA"' EXIT
 ln -s "$RAIZ" "$LINK_DIR/raiz"
+ln -s "$DENTRO" "$LINK_DIR/sub"
 L="$LINK_DIR/raiz"
+printf 'X=1\n' > "$FORA/app.env"
+mkdir "$FORA/ext" && printf 'X=1\n' > "$FORA/ext/.env" && printf 'X\n' > "$FORA/ext/livre.txt"
+ln -s "$FORA/app.env" "$DENTRO/.env"
+ln -s "$FORA/ext" "$DENTRO/ext"
+mkdir -p "$DENTRO/bootstrap/cache" && printf 'X=1\n' > "$DENTRO/bootstrap/cache/.env"
+ln -s "$DENTRO/bootstrap" "$DENTRO/inner"
 ARVORE_REL="${ARVORE#"$RAIZ"/}"
 REPO_REL="${REPO#"$RAIZ"/}"
-pelo_link() {  # <BLOQUEIA|PASSA> <comando>, com o cwd na raiz pelo link
-    entrada="$(CWD="$L" COMANDO="$2" python3 -c '
+DENTRO_REL="${DENTRO#"$RAIZ"/}"
+por_raiz() {  # <raiz> <BLOQUEIA|PASSA> <Bash|Read> <comando ou caminho>, com o cwd na raiz dada
+    entrada="$(CWD="$1" FERRAMENTA="$3" ALVO="$4" python3 -c '
 import json, os
-print(json.dumps({"tool_name": "Bash", "cwd": os.environ["CWD"], "tool_input": {"command": os.environ["COMANDO"]}}))
+f, alvo = os.environ["FERRAMENTA"], os.environ["ALVO"]
+dados = {"command": alvo} if f == "Bash" else {"file_path": alvo}
+print(json.dumps({"tool_name": f, "cwd": os.environ["CWD"], "tool_input": dados}))
 ')"
-    motivo="$(printf '%s' "$entrada" | SAFETY_NET_LOG="$LOG_TMP" bash "$L/${DIR#"$RAIZ"/}/safety-net.sh" 2>&1 >/dev/null)"
+    motivo="$(printf '%s' "$entrada" | SAFETY_NET_LOG="$LOG_TMP" bash "$1/${DIR#"$RAIZ"/}/safety-net.sh" 2>&1 >/dev/null)"
     codigo_real=$?
+    onde=direto
+    [ "$1" = "$L" ] && onde="pelo link"
     # Barrar pelo motivo certo: erro interno do juiz tambem sai 2, e nao prova a lista.
-    if [ "$1" = BLOQUEIA ] && [ "$codigo_real" -eq 2 ] && printf '%s' "$motivo" | grep -q 'arquivo intocavel'; then
+    if [ "$2" = BLOQUEIA ] && [ "$codigo_real" -eq 2 ] && printf '%s' "$motivo" | grep -q 'arquivo intocavel'; then
         PASSOU=$((PASSOU + 1))
-    elif [ "$1" = PASSA ] && [ "$codigo_real" -eq 0 ]; then
+    elif [ "$2" = PASSA ] && [ "$codigo_real" -eq 0 ]; then
         PASSOU=$((PASSOU + 1))
     else
         FALHOU=$((FALHOU + 1))
-        FALHAS="$FALHAS$(printf '  pelo link, esperado %s, veio exit %s: %s\n' "$1" "$codigo_real" "$2")
+        FALHAS="$FALHAS$(printf '  %s, esperado %s, veio exit %s: %s %s\n' "$onde" "$2" "$codigo_real" "$3" "$4")
 "
     fi
 }
-pelo_link BLOQUEIA "cat $L/$ARVORE_REL/.env"
-pelo_link BLOQUEIA "grep -rn X $L/$ARVORE_REL"
-pelo_link BLOQUEIA "grep -rn X $ARVORE_REL"
-pelo_link BLOQUEIA "cd $L/$REPO_REL && git grep -n X"
-pelo_link BLOQUEIA "git -C $L/$REPO_REL grep --no-index -n X"
-pelo_link BLOQUEIA "cd $L/$REPO_REL && git grep --untracked --no-exclude-standard -n X -- ':!*.lock' ':!*package-lock.json' ':!pnpm-lock.yaml'"
-pelo_link PASSA "cd $L/$REPO_REL && git grep --untracked -n X -- ':!*.lock' ':!*package-lock.json' ':!pnpm-lock.yaml'"
-rm -f "$L"; rmdir "$LINK_DIR"
+por_raiz "$L" BLOQUEIA Bash "cat $L/$ARVORE_REL/.env"
+por_raiz "$L" BLOQUEIA Bash "grep -rn X $L/$ARVORE_REL"
+por_raiz "$L" BLOQUEIA Bash "grep -rn X $ARVORE_REL"
+por_raiz "$L" BLOQUEIA Bash "cd $L/$REPO_REL && git grep -n X"
+por_raiz "$L" BLOQUEIA Bash "git -C $L/$REPO_REL grep --no-index -n X"
+por_raiz "$L" BLOQUEIA Bash "cd $L/$REPO_REL && git grep --untracked --no-exclude-standard -n X -- ':!*.lock' ':!*package-lock.json' ':!pnpm-lock.yaml'"
+por_raiz "$L" PASSA Bash "cd $L/$REPO_REL && git grep --untracked -n X -- ':!*.lock' ':!*package-lock.json' ':!pnpm-lock.yaml'"
+for r in "$RAIZ" "$L"; do
+    por_raiz "$r" BLOQUEIA Bash "cat $DENTRO_REL/.env"
+    por_raiz "$r" BLOQUEIA Read "$r/$DENTRO_REL/.env"
+    por_raiz "$r" BLOQUEIA Bash "cat $DENTRO_REL/ext/.env"
+    por_raiz "$r" BLOQUEIA Bash "grep -rn X $DENTRO_REL/ext"
+    por_raiz "$r" PASSA Bash "cat $DENTRO_REL/ext/livre.txt"
+    por_raiz "$r" PASSA Bash "grep -rn X $DENTRO_REL/ext --exclude=.env"
+    por_raiz "$r" PASSA Read "$r/$DENTRO_REL/ext/livre.txt"
+    por_raiz "$r" PASSA Bash "cat $FORA/app.env"
+    # A poda de sempre: a pasta da lista (bootstrap/cache) nao e descida, mas o mesmo lugar por
+    # outro nome (inner) e, e o .env de la barra, como na v1.3.0.
+    por_raiz "$r" BLOQUEIA Bash "grep -rn X $DENTRO_REL/inner"
+    por_raiz "$r" PASSA Bash "grep -rn X $DENTRO_REL/bootstrap"
+done
+# Atalho de fora para uma pasta do projeto: o .env dela e o mesmo de dentro.
+por_raiz "$RAIZ" BLOQUEIA Bash "cat $LINK_DIR/sub/.env"
+rm -f "$L" "$LINK_DIR/sub" "$DENTRO/.env" "$DENTRO/ext" "$DENTRO/inner"; rm -rf "$DENTRO/bootstrap"
+rmdir "$LINK_DIR" "$DENTRO"; rm -rf "$FORA"
 
 echo "safety-net: $PASSOU passaram, $FALHOU falharam"
 

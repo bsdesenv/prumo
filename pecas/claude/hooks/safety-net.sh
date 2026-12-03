@@ -285,29 +285,64 @@ def lida_pela_busca(busca, nome, caminho=""):
         return False
     return not busca["include"] or any(fnmatch.fnmatchcase(nome, g) for g in busca["include"])
 
-def negado_varrido(caminho, cwd, base, fisica):
+def no_projeto(caminho):
+    """O caminho como fica dentro do projeto, ou None se nao passa por ele. O trecho mais curto
+    que chega ao projeto por um link (o projeto aberto por um, ou um atalho de fora para uma
+    pasta dele) vira o caminho resolvido, e o resto fica como foi escrito, como escreve quem
+    abre o projeto direto: o link de dentro que aponta para fora (um .env guardado fora do
+    repositorio) conta pelo nome que tem no projeto. O caminho que ja esta sob a raiz volta
+    como veio, sem custo."""
+    if caminho == raiz or caminho.startswith(raiz + "/"):
+        return caminho
+    if not os.path.isabs(caminho):
+        return None
+    partes = caminho.split("/")
+    for i in range(2, len(partes) + 1):
+        destino = os.path.realpath("/".join(partes[:i]))
+        if destino == raiz or destino.startswith(raiz + "/"):
+            resto = "/".join(partes[i:])
+            return os.path.join(destino, resto) if resto else destino
+    return None
+
+def formas_da_base(base):
+    """As outras formas da base de uma varredura, sem repetir a propria: (achar, podar). Achar
+    soma a resolvida e a de dentro do projeto. Podar so usa a de dentro do projeto, que para
+    quem abre o projeto direto e a propria base: a poda fica a de sempre, porque podar mais e
+    achar menos. Sem link, nenhuma."""
+    dentro = no_projeto(base)
+    achar = []
+    for forma in (os.path.realpath(base), dentro):
+        if forma and forma != base and forma not in achar:
+            achar.append(forma)
+    return achar, ([dentro] if dentro and dentro != base else [])
+
+def negado_varrido(caminho, cwd, base, outras):
     """negado() de um caminho achado numa varredura que parte de base. A lista se ancora na
-    raiz resolvida: se a base passa por um link (projeto aberto por um link, ou o /var do
-    macOS, que aponta para /private/var), o caminho tambem se confere a partir da base
-    resolvida (fisica). So soma: a conferencia de sempre vem antes, e sem link e a unica."""
+    raiz resolvida: se a base passa por um link (projeto aberto por um link, o /var do macOS,
+    que aponta para /private/var, ou um link de dentro que aponta para fora), o caminho tambem
+    se confere a partir das outras formas da base. So soma: a conferencia de sempre vem antes,
+    e sem link e a unica."""
     regra = negado(caminho, cwd, resolver=False)
-    if regra is None and fisica != base:
-        absoluto = os.path.normpath(os.path.join(cwd, caminho))
-        regra = negado(os.path.join(fisica, os.path.relpath(absoluto, base)), fisica, resolver=False)
+    if regra is None and outras:
+        rel = os.path.relpath(os.path.normpath(os.path.join(cwd, caminho)), base)
+        for outra in outras:
+            regra = negado(os.path.join(outra, rel), outra, resolver=False)
+            if regra:
+                break
     return regra
 
 def atravessados(diretorio, busca):
     """Arquivos da lista que a busca recursiva le dentro do diretorio."""
-    achados, fisica = [], os.path.realpath(diretorio)
+    achados, (achar, podar) = [], formas_da_base(diretorio)
     for atual, dirs, arqs in os.walk(diretorio):
         # Diretorio da lista (vendor, node_modules, storage, .git) nao e descido: o que ha
         # la dentro e ruido, nao segredo, e varre-lo custaria segundos a cada grep.
         dirs[:] = [d for d in dirs
                    if not any(fnmatch.fnmatchcase(d, g) for g in busca["exclude_dir"])
-                   and not negado_varrido(os.path.join(atual, d), atual, diretorio, fisica)]
+                   and not negado_varrido(os.path.join(atual, d), atual, diretorio, podar)]
         achados += [os.path.join(atual, a) for a in arqs
                     if lida_pela_busca(busca, a, os.path.join(atual, a))
-                    and negado_varrido(os.path.join(atual, a), atual, diretorio, fisica)]
+                    and negado_varrido(os.path.join(atual, a), atual, diretorio, achar)]
     return achados
 
 def rodar_git(diretorio, args):
@@ -484,13 +519,13 @@ def git_grep(args, cwd):
             "untracked": untracked, "exclude_standard": exclude_standard, "busca": busca,
             "operandos": operandos_git}
 
-def diretorio_podado(pai, base, cache, fisica):
+def diretorio_podado(pai, base, cache, outras):
     """O diretorio esta na lista, ou dentro de um que esta, abaixo da base da busca?"""
     if pai == "/" or pai == base or base.startswith(pai + "/"):
         return False
     if pai not in cache:
-        cache[pai] = bool(negado_varrido(pai, "/", base, fisica)) or diretorio_podado(
-            os.path.dirname(pai), base, cache, fisica)
+        cache[pai] = bool(negado_varrido(pai, "/", base, outras)) or diretorio_podado(
+            os.path.dirname(pai), base, cache, outras)
     return cache[pai]
 
 def varridos_pelo_git(g):
@@ -499,7 +534,7 @@ def varridos_pelo_git(g):
     da lista (vendor, .github) so conta o que o pathspec nomeia, e isso ja foi conferido como
     operando: o resto e ruido, e e podado como na busca recursiva."""
     base = g["dir"]
-    fisica = os.path.realpath(base)
+    achar, podar = formas_da_base(base)
     comandos = [g["globais"] + ["ls-files", "-z", "--"] + g["ps"]]
     if g["untracked"]:
         padrao_do_git = ["--exclude-standard"] if g["exclude_standard"] is not False else []
@@ -512,8 +547,8 @@ def varridos_pelo_git(g):
             if not rel:
                 continue
             absoluto = os.path.normpath(os.path.join(base, rel))
-            if (not diretorio_podado(os.path.dirname(absoluto), base, podados, fisica)
-                    and negado_varrido(absoluto, base, base, fisica)):
+            if (not diretorio_podado(os.path.dirname(absoluto), base, podados, podar)
+                    and negado_varrido(absoluto, base, base, achar)):
                 achados.append(absoluto)
     return achados
 
@@ -554,10 +589,17 @@ except Exception:
 def negado(caminho, cwd, resolver=True, lista="Read"):
     """A regra da lista que o caminho casa, ou None."""
     absoluto = os.path.normpath(os.path.join(cwd, os.path.expanduser(caminho)))
-    # realpath pega o symlink que aponta para dentro da lista; na varredura da arvore fica
-    # de fora, porque custa um lstat por componente em cada arquivo. O c + "/" pega o
-    # diretorio: "**/vendor/**" casa o conteudo, e listar ou buscar nele le o conteudo.
-    for c in ((absoluto, os.path.realpath(absoluto)) if resolver else (absoluto,)):
+    # realpath pega o symlink que aponta para dentro da lista, e no_projeto o caminho que
+    # chega ao projeto por um link, com o resto pelo nome; as duas vem depois da forma escrita
+    # e, na varredura da arvore, ficam de fora, porque custam um lstat por componente em cada
+    # arquivo. O c + "/" pega o diretorio: "**/vendor/**" casa o conteudo, e listar ou buscar
+    # nele le o conteudo.
+    formas = [absoluto]
+    if resolver:
+        for forma in (os.path.realpath(absoluto), no_projeto(absoluto)):
+            if forma and forma not in formas:
+                formas.append(forma)
+    for c in formas:
         for alvo in (c, c + "/"):
             for regra, rx in padroes[lista]:
                 if rx.fullmatch(alvo):
