@@ -31,6 +31,14 @@ usuário, na abertura da sessão, quando sai tag mais nova.
 - **A frase de passagem pelo npm acha o kit.** Ela leva `npx @bsdesenv/prumo@X caminho` no lugar do
   caminho do cache do npm, que o npm pode limpar; o `COMO-REPLICAR.md` ganha a mesma rota que o
   roteador já tinha.
+- **O site e o README falam com quem chega.** O texto troca os nomes internos (skill, subagente,
+  degrau, onda, `commit-msg`, `safety-net`) pelo que cada peça faz, em frases curtas, e as imagens do
+  README acompanham. Correções de fato: o FAQ dizia que as travas de commit substituem os hooks que o
+  projeto já tem, e o instalador não mexe neles e avisa; o README dizia que a única ida à rede é a
+  busca de versão nova, e há também o context7 e a tabela de preços; "Precisa de" mandava o agente
+  conferir a máquina, e quem confere antes de perguntar é o instalador; e o README ensinava a chave
+  `rodapé` no `--opcional`, que o instalador recusa: a chave é `rodape`. O `caminho` entra nas tabelas
+  de comandos, e o link da tabela por agente, no FAQ do README, deixa de aparecer como texto cru.
 - **"Onda" virou "etapa".** O grupo de tarefas que rodam juntas tem o nome que o site e o README usam:
   o `verificar-plano.sh` imprime "2 etapas" e "retomar na etapa 2", e a skill `spec`, os modelos da
   `spec/` e a documentação dizem etapa. O formato do plano não muda, e um plano escrito com "onda"

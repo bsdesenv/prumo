@@ -12,8 +12,8 @@ confere o projeto e escolhe o roteiro, para instalar ou para atualizar.
 
 **A IA trabalhando no seu projeto como alguém da casa.**
 
-Regras do projeto, o contexto certo, um processo do tamanho de cada tarefa e travas que barram<br>
-o erro antes de ele custar. Para Claude Code e OpenCode.
+O prumo dá ao Claude Code e ao OpenCode as regras do seu projeto e um processo do tamanho de cada tarefa.<br>
+A IA lê só o que precisa, usa o modelo mais barato que dá conta e confere o trabalho antes de dizer que terminou.
 
 [Site](https://prumo.bsdesenv.com.br) · [Documentação](docs/DOCUMENTACAO.md) · [Novidades](CHANGELOG.md) · [Problemas comuns](PROBLEMAS.md)
 
@@ -31,37 +31,39 @@ npx @bsdesenv/prumo@1.2.0 instalar
 
 ## Por que o prumo
 
-### Regras da casa, não improviso
+### As regras do projeto, não improviso
 
-Uma pasta `spec/` diz ao agente o que é o sistema, o que nunca pode ser feito e como se escreve
-código ali. Cada pedido segue o mesmo caminho, e o agente lê só a regra que a tarefa toca.
+As regras ficam numa pasta do projeto, a `spec/`: o que é o sistema, o que nunca pode ser feito e
+como se escreve código ali. Todo pedido segue o mesmo caminho, e o agente lê só as regras que a
+tarefa toca.
 
-<img src="docs/site/img/caminho.svg" alt="O caminho de cada tarefa: pedido, regras da casa, plano, execução, entrega e commit, com a trava de comando destrutivo em todo o caminho" width="100%">
+<img src="docs/site/img/caminho.svg" alt="O caminho de cada tarefa: o pedido, as regras, o plano, a execução, a entrega e o commit, com a trava de comandos perigosos do começo ao fim" width="100%">
 
-### A tarefa grande vira um grafo
+### A tarefa grande vira partes
 
-O pedido é quebrado em tarefas pequenas. Cada uma declara os arquivos que só ela escreve, de qual
-depende e o comando que prova que ficou pronta. As que não dependem de outra rodam juntas, cada uma
-num subagente do tamanho dela: o leve no que já está desenhado, o médio só onde há decisão, e subir
-de degrau exige dizer qual decisão fica com quem executa. A sessão principal planeja, integra e
-confere.
+O pedido grande é dividido em partes pequenas. Cada parte diz quais arquivos só ela altera, de qual
+outra depende e qual comando mostra que ficou pronta. As independentes rodam ao mesmo tempo, cada
+uma num agente auxiliar com o modelo do tamanho dela: o leve para o que já está decidido, o médio só
+onde ainda há uma decisão a tomar, e para usar o médio a IA precisa dizer qual é essa decisão. A
+conversa principal planeja, junta as partes e confere o resultado.
 
-<img src="docs/site/img/grafo.svg" alt="Cinco tarefas em três ondas: o contrato primeiro, depois consulta, tela e exportação em paralelo, por fim o teste, cada uma com o seu subagente" width="100%">
+<img src="docs/site/img/grafo.svg" alt="Cinco partes em três etapas: o contrato primeiro, depois a consulta, a tela e a exportação ao mesmo tempo, por fim o teste, cada uma no seu modelo" width="100%">
 
 ### Times em paralelo, sem pisar no pé
 
-Com mais de um dev, o plano se divide em frentes. A fundação vem primeiro, com os contratos e os
-arquivos centrais; depois, cada dev pega uma frente com arquivos que só ela escreve, e o validador
-barra o arquivo em duas frentes. O estado de cada tarefa fica na spec da feature: com a `spec/` no
-git, todos sabem pelo `git pull` onde cada um está, e qualquer sessão retoma da onda certa.
+Com mais de um dev, o plano se divide em frentes de trabalho. Primeiro vem a base que todos usam,
+como os contratos e os arquivos centrais. Depois, cada dev pega uma frente, com arquivos que só ela
+altera, e um script barra o plano que põe o mesmo arquivo em duas frentes. O andamento de cada
+tarefa fica registrado na `spec/`: com ela no git, um `git pull` mostra onde cada um está, e
+qualquer conversa nova continua da etapa certa.
 
-<img src="docs/site/img/frentes.svg" alt="A fundação vem primeiro; depois a frente de cada dev, com o estado de cada tarefa, pendente, em andamento ou concluída, guardado na spec" width="100%">
+<img src="docs/site/img/frentes.svg" alt="A base vem primeiro; depois a frente de cada dev, com o andamento de cada tarefa, pendente, em andamento ou concluída, registrado no projeto" width="100%">
 
 ### Travas que barram, não avisos
 
 Um `rm -rf`, um `DROP` ou um `push --force` pedido pela IA é barrado antes de rodar. E o commit é
-barrado quando o código mudou e a documentação ficou para trás, para a IA nunca acreditar numa spec
-que mente.
+barrado quando o código muda e a documentação fica para trás, para a IA nunca trabalhar em cima de
+regras velhas.
 
 ---
 
@@ -70,49 +72,52 @@ que mente.
 - **Sistema:** Linux, ou WSL2 no Windows
 - **Ferramentas:** git, bash, `python3` 3.8+ e Node 22+
 - **Agente:** [Claude Code](https://code.claude.com) 2.1.295+ ou [OpenCode](https://opencode.ai) 1.x
-- **Stack:** nasceu em Laravel + Quasar; em Node, TypeScript ou outro stack, a instalação ajusta o kit
-  ao seu projeto
+- **Projeto:** nasceu em Laravel + Quasar; em Node, TypeScript ou outro stack, a instalação ajusta o
+  prumo ao seu projeto
+
+O instalador confere o Node, o Python e o git antes de perguntar, e diz o que falta.
 
 > [!TIP]
 > No Claude Code, ponha `"effortLevel": "high"` no `~/.claude/settings.json`, uma vez por máquina. O
-> kit foi calibrado nesse esforço.
+> prumo foi ajustado para esse nível de esforço.
 
 ## Instalação
 
-**1.** Na raiz do projeto, rode o instalador. Ele pergunta, mostra o resumo e só escreve depois de
-você confirmar:
+**1.** Na raiz do projeto, rode o instalador. Ele faz poucas perguntas, mostra um resumo e só grava
+depois que você confirma:
 
 ```bash
 npx @bsdesenv/prumo@1.2.0 instalar
 ```
 
-**2.** Abra o agente no projeto e peça:
+**2.** Abra o agente no projeto e cole a frase que o instalador mostra no fim:
 
 ```text
-Instale o ambiente de IA a partir do projeto prumo.
+Continue a instalação do ambiente de IA. O kit: npx @bsdesenv/prumo@1.2.0 caminho
 ```
 
-Ele lê o código, confere o stack com você e faz uma entrevista curta sobre o que o código não diz.
+O agente lê o código, confere com você as tecnologias e os comandos e faz algumas perguntas sobre o
+que o código não mostra.
 
 **3.** Pronto. Peça as tarefas como pediria a alguém do time.
 
 <details>
 <summary>Como fica no terminal</summary>
 <br>
-<img src="docs/site/img/instalador.png" alt="Saída real do instalador numa simulação: o painel do kit, o resumo das escolhas e o começo do plano" width="680">
+<img src="docs/site/img/instalador.png" alt="Saída real do instalador numa simulação do Recomendado: o projeto conferido, o resumo das escolhas, o que seria gravado e a frase para colar no agente" width="680">
 </details>
 
 <details>
 <summary>Sem npx: pelo clone</summary>
 
-Clone o kit na pasta dos seus projetos, uma vez por máquina, e instale por ele:
+Clone o prumo na pasta onde ficam seus projetos, uma vez por máquina, e instale a partir dele:
 
 ```bash
 git clone https://github.com/bsdesenv/prumo.git
 python3 prumo/instalar.py --projeto meu-projeto
 ```
 
-O agente acha o kit na pasta de cima. Clonou em outro lugar? Diga onde no pedido.
+A frase do fim já leva o caminho do clone para o agente.
 
 </details>
 
@@ -120,10 +125,10 @@ O agente acha o kit na pasta de cima. Clonou em outro lugar? Diga onde no pedido
 
 | Quando | Faça |
 |---|---|
-| Qualquer tarefa | Peça em linguagem natural. A skill `spec` classifica e conduz |
+| Qualquer tarefa | Peça do seu jeito. O prumo vê o tamanho da tarefa e conduz o trabalho |
 | No fim da tarefa | `sh spec/_fontes/verificar-entrega.sh` confere lint, formatador e documentação de uma vez |
-| A spec parece velha | `/spec-analyze` compara a `spec/` com o código. Só reporta |
-| A conta subiu | `/consumo` mede o gasto real e propõe correções |
+| As regras parecem velhas | `/spec-analyze` compara a `spec/` com o código. Só relata, não muda nada |
+| A conta subiu | `/consumo` mede o gasto real e sugere economias |
 | Saiu versão nova | `npx @bsdesenv/prumo@1.2.0 atualizar --aplicar` |
 
 ## Comandos
@@ -131,25 +136,27 @@ O agente acha o kit na pasta de cima. Clonou em outro lugar? Diga onde no pedido
 | Comando | O que faz |
 |---|---|
 | `npx @bsdesenv/prumo@1.2.0 instalar` | Instala no projeto, com perguntas |
-| `npx @bsdesenv/prumo@1.2.0 atualizar` | Diagnostica, sem escrever nada |
-| `npx @bsdesenv/prumo@1.2.0 atualizar --aplicar` | Traz o que é novo; o que você editou só troca se você aceitar |
-| `npx @bsdesenv/prumo@1.2.0 remover` | Tira o que é do kit, com backup antes |
-| `npx @bsdesenv/prumo@1.2.0 problemas` | Os problemas conhecidos e a saída de cada um |
+| `npx @bsdesenv/prumo@1.2.0 atualizar` | Mostra o que ficou velho e o que você editou, sem mudar nada |
+| `npx @bsdesenv/prumo@1.2.0 atualizar --aplicar` | Traz o que é novo; o que você editou só é trocado se você aceitar |
+| `npx @bsdesenv/prumo@1.2.0 remover` | Tira o que é do prumo, com backup antes |
+| `npx @bsdesenv/prumo@1.2.0 problemas` | Lista os problemas conhecidos e como resolver cada um |
+| `npx @bsdesenv/prumo@1.2.0 caminho` | Mostra a pasta do prumo na máquina; a frase do fim usa este comando |
 
 <details>
 <summary>Opções</summary>
 
 | Opção | Comando | Para |
 |---|---|---|
-| `--simular` | `instalar`, `remover` | Ver o plano sem escrever nada |
-| `--projeto DIR` | todos | Rodar de fora do projeto |
+| `--simular` | `instalar`, `remover` | Ver o que seria feito, sem gravar nada |
+| `--projeto DIR` | `instalar`, `atualizar`, `remover` | Rodar de fora do projeto |
 | `--runtimes claude,opencode` | `instalar` | Escolher os agentes sem a pergunta |
-| `--opcional custo=sim` | `instalar` | Ligar ou desligar um módulo: `custo`, `rodapé` ou `release` |
-| `--reconfigurar` | `instalar` | Reabrir as escolhas gravadas |
-| `--sem-perguntas` | `instalar`, `remover` | Rodar em script e CI |
-| `--trocar CAMINHO` | `atualizar` | Trocar uma peça editada pela do kit |
-| `--aceitar` | `atualizar` | Trocar todas as peças editadas pela do kit |
-| `--spec`, `--memoria` | `remover` | Levar junto a `spec/` e a memória do agente |
+| `--opcional custo=sim` | `instalar` | Ligar ou desligar um extra: `custo`, `rodape`, `release` e outros |
+| `--reconfigurar` | `instalar` | Refazer as escolhas da instalação |
+| `--sem-perguntas` | `instalar`, `remover` | Rodar sem perguntas, em script ou CI |
+| `--recomendado` | `instalar` | Instalar o recomendado sem perguntas; o resumo mostra o que foi escolhido |
+| `--trocar CAMINHO` | `atualizar` | Trocar um arquivo que você editou pela versão nova |
+| `--aceitar` | `atualizar` | Trocar todos os arquivos editados pela versão nova |
+| `--spec`, `--memoria` | `remover` | Apagar também a `spec/` e a memória do agente |
 
 `--help` em cada comando mostra todas.
 
@@ -160,70 +167,79 @@ O agente acha o kit na pasta de cima. Clonou em outro lugar? Diga onde no pedido
 
 | Comando | Para |
 |---|---|
-| `sh spec/_fontes/verificar-entrega.sh` | O portão do fim da tarefa |
-| `sh spec/_fontes/verificar-plano.sh` | Conferir o plano de uma feature: ciclo, arquivo com dois donos ou em duas frentes, tarefa sem prova |
+| `sh spec/_fontes/verificar-entrega.sh` | Conferir tudo no fim da tarefa: lint, formatador e documentação |
+| `sh spec/_fontes/verificar-plano.sh` | Conferir o plano de uma feature: dependência em círculo, o mesmo arquivo em duas partes ou em duas frentes, parte sem verificação |
 | `sh spec/_fontes/verificar-inventario.sh` | Achar o que a `spec/` cita e não existe mais |
 | `./spec/_fontes/backup.sh` | Guardar em `~/backups-ia/` o que o git não guarda |
-| `python3 .claude/medir-consumo.py --dias 14` | Ver quanto foi gasto, e onde |
-| `python3 .claude/medir-mcp.py` | Ver quanto cada servidor MCP cobra em toda chamada |
+| `python3 .claude/medir-consumo.py --dias 14` | Ver quanto foi gasto, e em quê |
+| `python3 .claude/medir-mcp.py` | Ver quanto cada servidor MCP pesa em toda chamada ao modelo |
 
 </details>
 
 ## Perguntas frequentes
 
 <details>
-<summary>O kit mexe no meu código?</summary>
+<summary>O prumo mexe no meu código?</summary>
 <br>
-Não. Ele instala arquivos de configuração e de documentação: a pasta <code>spec/</code>, a
-configuração do agente e alguns scripts. O código continua seu, e quem o altera é o agente, quando
-você pede.
+Não. Ele só acrescenta arquivos de apoio: as regras do projeto (a pasta <code>spec/</code>), a
+configuração do agente e as travas. As travas conferem cada commit antes de ele entrar, valem só no
+seu computador e só são ligadas se você aceitar. Se o seu projeto já tem verificações próprias de
+commit, o prumo não mexe nelas e avisa. Quem altera o código é o agente, quando você pede.
+</details>
+
+<details>
+<summary>Meu código sai da máquina?</summary>
+<br>
+Pelo prumo, não. Ele não tem servidor nem telemetria, e seu código continua indo só para onde o
+agente já manda, o provedor do modelo. O prumo usa a internet para três coisas: ver se há versão
+nova, uma vez por dia; consultar documentação de bibliotecas pelo context7, que vem configurado; e,
+com a medição de custo ligada, conferir a tabela de preços do provedor.
+</details>
+
+<details>
+<summary>Quanto custa?</summary>
+<br>
+Nada: é código aberto, licença MIT. Você continua pagando só o seu agente, e o prumo mede esse gasto
+e mostra onde cortar.
 </details>
 
 <details>
 <summary>Meu projeto não é Laravel + Quasar. Serve?</summary>
 <br>
-Serve. O kit nasceu e foi provado em Laravel + Quasar, mas não depende deles. Na instalação, o agente
-lê o seu projeto, seja Node, TypeScript ou outro stack, confere com você o que achou e ajusta o kit a
-ele: os caminhos, os comandos de teste e de lint, e as convenções da casa. O detalhe de cada stack está
-na <a href="docs/DOCUMENTACAO.md#1-o-que-é-o-prumo">documentação técnica</a>.
+Serve. O prumo nasceu e foi testado em Laravel + Quasar, mas não depende deles. Na instalação, o
+agente lê o seu projeto, seja Node, TypeScript ou outro stack, confere com você o que achou e ajusta o
+prumo a ele: os caminhos, os comandos de teste e de lint e o jeito de escrever código da casa. Uma
+parte ainda só conhece o Laravel: a trava reconhece os comandos de banco do <code>artisan</code>, mas
+não os de um ORM de Node. O detalhe de cada stack está na
+<a href="docs/DOCUMENTACAO.md#1-o-que-é-o-prumo">documentação técnica</a>.
+</details>
+
+<details>
+<summary>Funciona com GPT ou Gemini?</summary>
+<br>
+Sim, pelo OpenCode 1.x, que conversa com vários provedores. Lá valem as regras, o processo, os
+agentes auxiliares, as travas e a medição de gasto. Os avisos, a linha de status e a medição diária
+automática são só do Claude Code: a
+<a href="docs/DOCUMENTACAO.md#171-outros-agentes-gpt-gemini-e-codex">tabela por agente</a> mostra o
+que vale em cada um. Na versão 2.x do OpenCode, a trava de comandos perigosos não carrega; por isso,
+fique na 1.x.
 </details>
 
 <details>
 <summary>Como o time divide uma feature?</summary>
 <br>
-Na hora do plano, a skill pergunta quantos devs vão trabalhar nela. Com dois ou mais, cada tarefa
-ganha uma frente: a 0 é a fundação, e cada dev fica com a sua. Quem assume uma frente só diz qual é:
-o nome vem do git, a spec grava, e as próximas sessões já sabem quem está em qual. O detalhe está na
+Na hora do plano, o agente pergunta quantos devs vão trabalhar na feature. Com dois ou mais, cada
+tarefa ganha uma frente: a frente 0 é a base que todos usam, e cada dev fica com a sua. Para assumir
+uma frente, basta dizer qual: o nome vem do git, o prumo registra, e as próximas conversas já sabem
+quem está em qual. O detalhe está na
 <a href="docs/DOCUMENTACAO.md#frentes-uma-feature-um-ou-mais-devs">documentação técnica</a>.
 </details>
 
 <details>
 <summary>E se eu não gostar?</summary>
 <br>
-<code>npx @bsdesenv/prumo@1.2.0 remover</code> tira só o que é do kit, com um backup em tar antes. O
-que você editou fica, e sai listado.
-</details>
-
-<details>
-<summary>Meu código sai da máquina?</summary>
-<br>
-O kit não envia nada do projeto a lugar nenhum: são arquivos e scripts locais. A única ida dele à
-rede é conferir, uma vez por dia, se há versão nova.
-</details>
-
-<details>
-<summary>Funciona com GPT ou Gemini?</summary>
-<br>
-Sim, pelo OpenCode 1.x: a spec, o processo, os subagentes, as travas e o medidor de consumo. Os avisos, o
-rodapé e a medição diária são só do Claude Code: a [tabela dos runtimes](docs/DOCUMENTACAO.md#171-outros-agentes-gpt-gemini-e-codex)
-diz o que vale em cada um. Na 2.x do OpenCode, a trava de comando destrutivo deixa de carregar.
-</details>
-
-<details>
-<summary>Quanto custa?</summary>
-<br>
-Nada. É código aberto, licença MIT. O que você paga é o do seu agente, e o kit existe para que essa
-conta seja menor.
+<code>npx @bsdesenv/prumo@1.2.0 remover</code> tira só o que é do prumo, com um backup antes. O que
+você editou fica no projeto e aparece listado no fim.
 </details>
 
 ## Documentação
@@ -233,6 +249,6 @@ conta seja menor.
 | Entender como tudo funciona por dentro | [Documentação técnica](docs/DOCUMENTACAO.md) |
 | Resolver um problema | [Problemas comuns](PROBLEMAS.md) |
 | Ver os roteiros que o agente segue | [Instalar](COMO-REPLICAR.md) · [Atualizar](ATUALIZAR.md) |
-| Contribuir com o kit | [LEIA-ME de quem mantém](docs/LEIA-ME.md) |
+| Contribuir com o prumo | [LEIA-ME de quem mantém](docs/LEIA-ME.md) |
 
 Licença [MIT](LICENSE) · dúvidas e problemas nas [issues](https://github.com/bsdesenv/prumo/issues)
