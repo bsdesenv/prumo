@@ -11,8 +11,9 @@ jobs:
   harnesses:
     permissions:
       contents: read
-    # Duas rodadas: o Python de hoje e o 3.8, a versão mínima que o conferir-maquina.sh cobra. O 3.8
-    # roda no ubuntu-22.04, que ainda o tem no setup-python.
+    # Três rodadas: o Python de hoje e o 3.8, a versão mínima que o conferir-maquina.sh cobra, no
+    # Linux (o 3.8 roda no ubuntu-22.04, que ainda o tem no setup-python); e o macOS, com o userland
+    # BSD e o bash 3.2 do sistema.
     strategy:
       fail-fast: false
       matrix:
@@ -21,6 +22,8 @@ jobs:
             os: ubuntu-24.04
           - python: "3.8"
             os: ubuntu-22.04
+          - python: "3.12"
+            os: macos-15
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -34,9 +37,20 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "22"
+      - name: bash do macOS de fábrica
+        if: runner.os == 'macOS'
+        # O Homebrew do runner põe um bash 5 na frente. No Mac de quem instala, o `env bash` acha o
+        # 3.2 do sistema, e é ele que os hooks precisam aguentar.
+        run: |
+          mkdir -p "$RUNNER_TEMP/bash-do-sistema"
+          ln -s /bin/bash "$RUNNER_TEMP/bash-do-sistema/bash"
+          echo "$RUNNER_TEMP/bash-do-sistema" >> "$GITHUB_PATH"
+          export PATH="$RUNNER_TEMP/bash-do-sistema:$PATH"
+          bash --version | head -1
+          for c in sh sed grep date touch find stat awk; do printf '%s -> %s\n' "$c" "$(command -v "$c")"; done
       - run: sh testar.sh
       - name: trava de genérico
-        if: matrix.python == '3.12'
+        if: matrix.os == 'ubuntu-24.04'
         # A árvore inteira, e a mensagem e a árvore de cada commit deste push ou PR: o repositório é
         # público, e o commit publica o que o seguinte tira. A lista local nunca vem ao repositório,
         # então aqui roda só a camada de padrões; com ela, roda o pre-push do kit. Push de branch nova
