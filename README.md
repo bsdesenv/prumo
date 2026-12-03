@@ -10,10 +10,12 @@ confere o projeto e escolhe o roteiro, para instalar ou para atualizar.
   <img src="docs/site/img/prumo-claro.svg" alt="prumo" width="440">
 </picture>
 
-**A IA trabalhando no seu projeto como alguém da casa.**
+**Sua IA no prumo.**
 
-O prumo dá ao Claude Code e ao OpenCode as regras do seu projeto e um processo do tamanho de cada tarefa.<br>
-A IA lê só o que precisa, usa o modelo mais barato que dá conta e confere o trabalho antes de dizer que terminou.
+### A IA já sabe programar. Falta trabalhar do jeito do seu projeto.
+
+O prumo instala no projeto as regras da casa, um processo do tamanho de cada tarefa<br>
+e travas que barram o erro antes de ele custar. Para Claude Code e OpenCode.
 
 [Site](https://prumo.bsdesenv.com.br) · [Documentação](docs/DOCUMENTACAO.md) · [Novidades](CHANGELOG.md) · [Problemas comuns](PROBLEMAS.md)
 

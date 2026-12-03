@@ -4,6 +4,13 @@ Uma seção por versão, e cada versão é uma tag. O `atualizar.py` grava a ver
 (`spec/_fontes/kit.json`) quando todas as cópias diretas ficam em dia, e o `aviso-kit.py` avisa o
 usuário, na abertura da sessão, quando sai tag mais nova.
 
+## Próxima versão
+
+- **O README abre como o site.** O mesmo topo nos dois: "Sua IA no prumo.", o título "A IA já sabe
+  programar. Falta trabalhar do jeito do seu projeto." e a frase das regras da casa, do processo do
+  tamanho de cada tarefa e das travas. O topo do site volta a essa frase, que diz as travas; a da
+  v1.3.0 repetia o cartão ao lado.
+
 ## v1.3.0 (03/12/2026)
 
 - **O instalador corre no fio de prumo.** No terminal, o painel de 17 linhas dá lugar a uma linha, e o
