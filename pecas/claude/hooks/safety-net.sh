@@ -285,18 +285,29 @@ def lida_pela_busca(busca, nome, caminho=""):
         return False
     return not busca["include"] or any(fnmatch.fnmatchcase(nome, g) for g in busca["include"])
 
+def negado_varrido(caminho, cwd, base, fisica):
+    """negado() de um caminho achado numa varredura que parte de base. A lista se ancora na
+    raiz resolvida: se a base passa por um link (projeto aberto por um link, ou o /var do
+    macOS, que aponta para /private/var), o caminho tambem se confere a partir da base
+    resolvida (fisica). So soma: a conferencia de sempre vem antes, e sem link e a unica."""
+    regra = negado(caminho, cwd, resolver=False)
+    if regra is None and fisica != base:
+        absoluto = os.path.normpath(os.path.join(cwd, caminho))
+        regra = negado(os.path.join(fisica, os.path.relpath(absoluto, base)), fisica, resolver=False)
+    return regra
+
 def atravessados(diretorio, busca):
     """Arquivos da lista que a busca recursiva le dentro do diretorio."""
-    achados = []
+    achados, fisica = [], os.path.realpath(diretorio)
     for atual, dirs, arqs in os.walk(diretorio):
         # Diretorio da lista (vendor, node_modules, storage, .git) nao e descido: o que ha
         # la dentro e ruido, nao segredo, e varre-lo custaria segundos a cada grep.
         dirs[:] = [d for d in dirs
                    if not any(fnmatch.fnmatchcase(d, g) for g in busca["exclude_dir"])
-                   and not negado(os.path.join(atual, d), atual, resolver=False)]
+                   and not negado_varrido(os.path.join(atual, d), atual, diretorio, fisica)]
         achados += [os.path.join(atual, a) for a in arqs
                     if lida_pela_busca(busca, a, os.path.join(atual, a))
-                    and negado(os.path.join(atual, a), atual, resolver=False)]
+                    and negado_varrido(os.path.join(atual, a), atual, diretorio, fisica)]
     return achados
 
 def rodar_git(diretorio, args):
@@ -473,13 +484,13 @@ def git_grep(args, cwd):
             "untracked": untracked, "exclude_standard": exclude_standard, "busca": busca,
             "operandos": operandos_git}
 
-def diretorio_podado(pai, base, cache):
+def diretorio_podado(pai, base, cache, fisica):
     """O diretorio esta na lista, ou dentro de um que esta, abaixo da base da busca?"""
     if pai == "/" or pai == base or base.startswith(pai + "/"):
         return False
     if pai not in cache:
-        cache[pai] = bool(negado(pai, "/", resolver=False)) or diretorio_podado(
-            os.path.dirname(pai), base, cache)
+        cache[pai] = bool(negado_varrido(pai, "/", base, fisica)) or diretorio_podado(
+            os.path.dirname(pai), base, cache, fisica)
     return cache[pai]
 
 def varridos_pelo_git(g):
@@ -488,6 +499,7 @@ def varridos_pelo_git(g):
     da lista (vendor, .github) so conta o que o pathspec nomeia, e isso ja foi conferido como
     operando: o resto e ruido, e e podado como na busca recursiva."""
     base = g["dir"]
+    fisica = os.path.realpath(base)
     comandos = [g["globais"] + ["ls-files", "-z", "--"] + g["ps"]]
     if g["untracked"]:
         padrao_do_git = ["--exclude-standard"] if g["exclude_standard"] is not False else []
@@ -500,8 +512,8 @@ def varridos_pelo_git(g):
             if not rel:
                 continue
             absoluto = os.path.normpath(os.path.join(base, rel))
-            if (not diretorio_podado(os.path.dirname(absoluto), base, podados)
-                    and negado(absoluto, base, resolver=False)):
+            if (not diretorio_podado(os.path.dirname(absoluto), base, podados, fisica)
+                    and negado_varrido(absoluto, base, base, fisica)):
                 achados.append(absoluto)
     return achados
 

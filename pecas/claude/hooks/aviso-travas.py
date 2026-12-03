@@ -36,7 +36,9 @@ def trava_de_commit(proj):
     rc, topo = git(proj, "rev-parse", "--show-toplevel")
     if rc or not os.path.isdir(pasta):
         return []
-    rel = os.path.relpath(pasta, topo)
+    # O git devolve o topo resolvido; o projeto aberto por um link (no macOS, o /var aponta para
+    # /private/var) daria um relativo com ../ sem resolver o projeto.
+    rel = os.path.relpath(os.path.join(os.path.realpath(proj), PASTA), os.path.realpath(topo))
     _, valor = git(proj, "config", "--path", "core.hooksPath")
     if not valor or os.path.realpath(os.path.join(topo, valor)) != os.path.realpath(pasta):
         onde = f"aponta para {valor}" if valor else "ausente"

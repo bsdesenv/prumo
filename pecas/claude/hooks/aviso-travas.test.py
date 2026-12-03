@@ -56,6 +56,12 @@ with tempfile.TemporaryDirectory() as tmp:
     conferir("core.hooksPath ausente: avisa no Stop, com o comando que liga",
              "core.hooksPath ausente" in msg and "git config core.hooksPath spec/_fontes/hooks" in msg)
     conferir("core.hooksPath ausente: avisa tambem na abertura", "core.hooksPath ausente" in aviso("SessionStart"))
+    # Projeto aberto por um link (no macOS o TMPDIR passa pelo /var): o comando que liga continua
+    # relativo ao topo do repositorio, sem o ../ do caminho do link.
+    atalho = os.path.join(tmp, "atalho")
+    os.symlink(proj, atalho)
+    conferir("projeto aberto por link: o comando que liga sai relativo ao topo",
+             "git config core.hooksPath spec/_fontes/hooks)" in aviso(onde=atalho))
     rc, out = rodar()
     conferir("o aviso vai so ao usuario e nao bloqueia", rc == 0 and "additionalContext" not in out
              and "decision" not in out)
