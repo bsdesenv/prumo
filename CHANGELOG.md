@@ -4,6 +4,18 @@ Uma seção por versão, e cada versão é uma tag. O `atualizar.py` grava a ver
 (`spec/_fontes/kit.json`) quando todas as cópias diretas ficam em dia, e o `aviso-kit.py` avisa o
 usuário, na abertura da sessão, quando sai tag mais nova.
 
+## Próxima versão
+
+- **A atualização acerta o `allow` do `settings.json`.** O `settings.json` é copiado uma vez na
+  instalação, e o `allow` dos scripts do kit que faltava no projeto nunca era cobrado: cada chamada
+  ao medidor de consumo pedia permissão, e o diagnóstico não dizia nada. O `atualizar.py` passa a
+  pôr a regra do kit que falta para a peça que o projeto tem, salvo se uma regra do projeto já
+  alcançar o script, até por curinga, ou se o projeto o puser no `ask` ou no `deny`. Nenhuma regra sai, e o settings.json de formato próprio recebe o trecho exato
+  a colar.
+- **O parecer de consumo lê o `settings.json` pelo diagnóstico.** A skill `consumo` deixa de
+  comparar o arquivo com o do kit a olho, o que fez um parecer acusar um hook que estava ligado e
+  não ver o `allow` que faltava.
+
 ## v1.4.0 (03/12/2026)
 
 - **O README abre como o site.** O mesmo topo nos dois: "Sua IA no prumo.", o título "A IA já sabe

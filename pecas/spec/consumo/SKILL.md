@@ -85,7 +85,10 @@ recusou. Sem parecer anterior, não há ciclo a fechar.
    `.claude/consumo-correcoes.txt`.
 2. Chegou? Na peça copiada, é a cópia do projeto igual à do kit (`cmp`); no texto de instância
    (`CLAUDE.md`, `spec/`), é o trecho novo presente nele. Não é o `git log` da cópia. Cópia
-   diferente da peça é achado do parecer: edição à mão ou atualização incompleta.
+   diferente da peça é achado do parecer: edição à mão ou atualização incompleta. No
+   `.claude/settings.json`, não compare com o do kit a olho: as linhas `.claude/settings.json` do
+   diagnóstico (`python3 "$K/atualizar.py"`, ou `npx @bsdesenv/prumo atualizar` pela porta npm, sem `--aplicar`, que não escreve) dizem o hook sem
+   fiação, a trava sem a forma que barra e o `allow` que falta. Sem linha, nada falta.
 3. Que efeito teve? A métrica do `Indicador:` no plano do kit que a aplicou, e os indicadores de
    qualidade.
 4. Conclua: **manter**, **reverter** (economizou e piorou a qualidade) ou **ajustar**. Reverter e

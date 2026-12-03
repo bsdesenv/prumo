@@ -1246,6 +1246,14 @@ peça mantida fica desatualizada, a versão gravada não avança, e o grupo dela
 ainda tem marcador faz o fim dizer a frase para colar no agente. O registro `adaptadas` de versões
 antigas é ignorado e sai no `--aplicar`.
 
+**O `settings.json` é instância, mas o que ele deve ao kit se confere.** Copiado uma vez na
+instalação, ele não recebe o que o kit acrescenta depois. O `atualizar.py` cobra dele quatro
+coisas, todas pelas peças que o projeto tem: o hook do kit ligado no evento certo, o
+`"onFailure": "block"` nas travas, o `attribution` vazio e o `allow` dos scripts do kit. A regra de
+`allow` que falta entra, salvo se uma regra do projeto já alcançar o script, até por curinga, como
+`Bash(python3:*)`, ou se o projeto o puser no `ask` ou no `deny`. Nenhuma regra sai. O `--aplicar` regrava só quando o resto do arquivo fica igual byte a byte. Com formato
+próprio, a pendência traz o trecho exato a colar, e não segura a versão.
+
 Como o reconhecimento é pelo histórico, atualiza também o projeto que nunca gravou versão. Com o
 kit sujo em peça do manifesto, o `--aplicar`, o `--trocar` e o `--aceitar` recusam: cópia sem commit
 não bate com versão nenhuma e viraria `editada` no projeto.

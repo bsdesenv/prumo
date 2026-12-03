@@ -474,6 +474,73 @@ with tempfile.TemporaryDirectory() as tmp:
     escrever(f"{p2}/.claude/settings.json", json.dumps(sem_stop, indent=4) + "\n")
     conferir("formato proprio: a trava fica para a mao, com o campo a colar",
              'no hook de .claude/g.sh em hooks.PreToolUse: "onFailure": "block"' in rodar2("--aplicar").stdout)
+    # Allow: o settings.json e instancia, e o allow da peca que o projeto tem nao chegava a ele
+    escrever(f"{kit}/pecas/claude/settings.json", json.dumps({"permissions": {"allow": [
+        "Bash(sh .claude/g.sh:*)", "Bash(node .opencode/c.js)", "Bash(ls:*)"]}}))
+    atr = {"attribution": {"commit": "", "pr": ""}}
+
+    def com_allow(allow, **perm):
+        cfg = dict(atr, permissions=dict(perm, allow=allow))
+        escrever(f"{p2}/.claude/settings.json", json.dumps(cfg, indent=2) + "\n")
+        return cfg
+    antes = com_allow(["Bash(node .opencode/c.js)", "Bash(meu:*)"])
+    r = rodar2()
+    conferir("allow do kit sem entrada, com a peca no projeto: pendencia no diagnostico, sem escrever",
+             'falta o allow do kit para .claude/g.sh; o --aplicar poe "Bash(sh .claude/g.sh:*)"' in r.stdout
+             and r.returncode == 1 and json.loads(ler(f"{p2}/.claude/settings.json")) == antes)
+    conferir("allow do kit que nao cita peca do manifesto nao vira pendencia", "Bash(ls:*)" not in r.stdout)
+    r = rodar2("--aplicar")
+    conferir("aplicar: o allow devido entra no fim, e o resto fica, inclusive o do kit cuja peca ficou fora",
+             'allow do kit posto, "Bash(sh .claude/g.sh:*)"' in r.stdout and "c.js" not in r.stdout
+             and json.loads(ler(f"{p2}/.claude/settings.json"))
+             == dict(atr, permissions={"allow": ["Bash(node .opencode/c.js)", "Bash(meu:*)", "Bash(sh .claude/g.sh:*)"]}))
+    conferir("aplicar: com o allow em dia, nada fica pendente", rodar2().returncode == 0)
+
+    def limpo():  # sem linha de allow e saida 0: um atualizar que quebra tambem nao imprime allow
+        r = rodar2()
+        return "allow" not in r.stdout and r.returncode == 0
+    for forma in ("Bash(sh .claude/g.sh)", "Bash(sh ./.claude/g.sh *)", 'Bash(sh "$CLAUDE_PROJECT_DIR/.claude/g.sh")',
+                  f"Bash(sh {p2}/.claude/g.sh:*)", "Bash(sh .claude/g.sh*)"):
+        com_allow([forma])
+        conferir(f"allow em outra forma, que cita a mesma peca, conta como posto: {forma}",
+                 limpo())
+    for forma in ("Bash(sh:*)", "Bash(sh .claude/*)", "Bash", "Bash(*)"):
+        com_allow([forma])
+        conferir(f"allow mais amplo, que alcanca o script, conta como posto: {forma}", limpo())
+    com_allow(["Bash(python3:*)", "Edit(.claude/g.sh)"])
+    conferir("allow amplo de outro comando, ou de outra ferramenta, nao alcanca o script",
+             "falta o allow do kit para .claude/g.sh" in rodar2().stdout)
+    com_allow([], deny=["Bash(sh:*)"])
+    conferir("deny amplo que alcanca o script e recusa, e o allow nao entra", limpo())
+    com_allow([], ask=["Bash(sh ./.claude/g.sh)"])
+    conferir("peca que o projeto pos em ask, com ./, nao volta ao allow", limpo())
+    com_allow([], deny=["Bash(sh .claude/g.sh:*)"])
+    conferir("peca que o projeto pos em deny nao volta ao allow", limpo())
+    com_allow([], deny=["Edit(.claude/g.sh)"])
+    conferir("deny de outra ferramenta nao recusa o allow do Bash",
+             'falta o allow do kit para .claude/g.sh' in rodar2().stdout)
+    escrever(f"{p2}/.claude/settings.json", json.dumps(atr, indent=2) + "\n")
+    rodar2("--aplicar")
+    conferir("settings sem permissions: o --aplicar cria o allow",
+             json.loads(ler(f"{p2}/.claude/settings.json")) == dict(atr, permissions={"allow": ["Bash(sh .claude/g.sh:*)"]}))
+    com_allow([])
+    os.remove(f"{p2}/.claude/g.sh")
+    r = rodar2()
+    conferir("peca que falta: o allow espera a copia", "allow" not in r.stdout)
+    r = rodar2("--aplicar")
+    conferir("aplicar: a peca que faltava chega com o allow na mesma volta",
+             os.path.exists(f"{p2}/.claude/g.sh") and 'allow do kit posto, "Bash(sh .claude/g.sh:*)"' in r.stdout)
+    com_allow([])
+    escrever(f"{p2}/spec/_fontes/kit.json", json.dumps({"runtimes": ["claude"], "opcionais": {"custo": False}}))
+    conferir("opcional desligado, com a peca ainda no disco: nao deve allow", "allow" not in rodar2().stdout)
+    escrever(f"{p2}/spec/_fontes/kit.json", json.dumps({"runtimes": ["claude"]}))
+    proprio = json.dumps(dict(atr, permissions={"allow": []}), indent=4) + "\n"
+    escrever(f"{p2}/.claude/settings.json", proprio)
+    r = rodar2("--aplicar")
+    conferir("formato proprio: o allow fica para a mao, com o trecho exato a colar",
+             ler(f"{p2}/.claude/settings.json") == proprio and r.returncode == 1
+             and 'colar em permissions.allow: "Bash(sh .claude/g.sh:*)"' in r.stdout)
+    conferir("formato proprio: a pendencia do allow nao segura a versao", "versao gravada" in r.stdout)
     os.remove(f"{kit}/pecas/claude/settings.json")
 
     # opencode 2.x na maquina: o plugin do kit e da API da 1.x e sumiria sem erro
@@ -696,10 +763,14 @@ def travas(cfg):
 
 # O projeto traz a fiacao da versao anterior, como o settings.json portado na instalacao dela: o
 # --aplicar liga o hook que o kit ligou depois, e so ele, e poe nas travas o onFailure block.
-HOOKS_ANT = json.loads(next((d for _, d, _ in da_tag("pecas/claude/settings.json")), b"{}")).get("hooks", {}) if anterior else {}
+SET_ANT = json.loads(next((d for _, d, _ in da_tag("pecas/claude/settings.json")), b"{}")) if anterior else {}
+HOOKS_ANT = SET_ANT.get("hooks", {})
 HOOKS_KIT = json.loads(ler(os.path.join(KITEXP, "pecas/claude/settings.json"))).get("hooks", {})
 NOVOS = fiacao({"hooks": HOOKS_KIT}) - fiacao({"hooks": HOOKS_ANT})
-SETTINGS = {"x": 1, "hooks": HOOKS_ANT}
+# O allow da versao anterior sem os do modulo de custo, o caso relatado: as pecas estao, os allows nao
+CUSTO = [r for r in SET_ANT.get("permissions", {}).get("allow", []) if ".claude/medir-" in r or "aviso-lote.test" in r]
+ALLOW_ANT = [r for r in SET_ANT.get("permissions", {}).get("allow", []) if r not in CUSTO]
+SETTINGS = {"x": 1, "hooks": HOOKS_ANT, "permissions": {"allow": ALLOW_ANT}}
 CONTEUDO = {"spec/produto.md": "# Produto calibrado\n", "CLAUDE.md": "# Projeto\n",
             ".claude/settings.json": json.dumps(SETTINGS, indent=2, ensure_ascii=False) + "\n",
             "spec/_fontes/kit.json": '{"rastreador": "nenhum"}\n'}
@@ -742,11 +813,18 @@ for no_git in (True, False):
             conferir(f"{cenario}: o resto da maquina fica igual ao kit ({aplicadas} pecas trocadas)",
                      em_dia and aplicadas > 0)
             final = json.loads(ler(os.path.join(proj, ".claude/settings.json")))
-            conferir(f"{cenario}: o conteudo calibrado nao muda, e o settings.json ganha so o attribution vazio e os hooks do kit",
+            conferir(f"{cenario}: o conteudo calibrado nao muda, e o settings.json ganha so o attribution vazio, os hooks e os allows do kit",
                      all(ler(os.path.join(proj, c)) == t for c, t in CONTEUDO.items()
                          if c not in ("spec/_fontes/kit.json", ".claude/settings.json"))
-                     and {k: v for k, v in final.items() if k != "hooks"} == {"x": 1, "attribution": {"commit": "", "pr": ""}}
+                     and {k: v for k, v in final.items() if k not in ("hooks", "permissions")}
+                     == {"x": 1, "attribution": {"commit": "", "pr": ""}}
                      and fiacao(final) == fiacao({"hooks": HOOKS_KIT}) and travas(final) == travas({"hooks": HOOKS_KIT}))
+            allow = final.get("permissions", {}).get("allow", [])
+            # O projeto tem as pecas do medidor sem o allow delas: o --aplicar poe os tres, no fim, e
+            # nenhuma regra sai, nem a da instancia que a simulacao nao copia
+            conferir(f"{cenario}: os allows do medidor, que faltavam com as pecas no projeto, entram, e nada sai",
+                     len(CUSTO) == 3 and allow == ALLOW_ANT + CUSTO
+                     and r.stdout.count("allow do kit posto") == len(CUSTO))
             conferir(f"{cenario}: hook que o kit ligou depois da versao anterior entra ligado, e so ele",
                      all(f"fiacao ligada, {cmd.split('$CLAUDE_PROJECT_DIR/')[1].split(chr(34))[0]} em {ev}" in r.stdout
                          for ev, cmd in NOVOS) and r.stdout.count("fiacao ligada") == len(NOVOS)
@@ -910,6 +988,17 @@ with _tf.TemporaryDirectory() as _tp:
     _devidos = _mod.hooks_devidos(_proj, _itens)
     conferir("hooks_devidos: a peça que deixou de faltar entra na próxima execução",
              any(d[1] == _faltante_rel for d in _devidos))
+
+# --- allows_devidos: a instância não tem estado; o opcional desligado vem das respostas ---
+with _tf.TemporaryDirectory() as _tp:
+    _proj = os.path.join(_tp, "p")
+    escrever(os.path.join(_proj, ".claude", "settings.json"), json.dumps({"permissions": {"allow": []}}, indent=2) + "\n")
+    escrever(os.path.join(_proj, "spec", "_fontes", "verificar-template.sh"), "instancia\n")
+    _tpl = "spec/_fontes/verificar-template.sh"
+    conferir("allows_devidos: instância presente, com o opcional sem resposta, deve o allow",
+             any(d == _tpl for _, d in _mod.allows_devidos(_proj, [], {})))
+    conferir("allows_devidos: instância de opcional desligado, com o arquivo no disco, não deve o allow",
+             not any(d == _tpl for _, d in _mod.allows_devidos(_proj, [], {"opcionais": {"verificar-template": False}})))
 
 print(f"atualizar: {len(falhas)} falha(s)")
 sys.exit(1 if falhas else 0)
