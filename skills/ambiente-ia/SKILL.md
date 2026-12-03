@@ -13,11 +13,11 @@ O procedimento completo está no kit, fora de qualquer repositório. Quem pediu 
 
 ```bash
 K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do [ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}
-if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.3.0 caminho 2>/dev/null) || K=; fi
+if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.4.0 caminho 2>/dev/null) || K=; fi
 [ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos (ou export PRUMO=<caminho do kit>), ou instale o Node para usar o npx"; exit 1; }
 ```
 
-Ela vale o `PRUMO`, se houver, e senão sobe a partir do projeto até a pasta que tem `prumo/` (ou `.prumo/`) dentro: o kit clonado na raiz da pasta dos projetos. Clonado em outro lugar, o kit vale com `PRUMO=<caminho do kit>` na frente de cada bloco. Sem `PRUMO` e sem clone, o último recurso é o pacote publicado: o bloco roda `npx --yes @bsdesenv/prumo@1.3.0 caminho` e usa a saída, se não vazia, como `K`. A versão é fixa, nunca `@latest`.
+Ela vale o `PRUMO`, se houver, e senão sobe a partir do projeto até a pasta que tem `prumo/` (ou `.prumo/`) dentro: o kit clonado na raiz da pasta dos projetos. Clonado em outro lugar, o kit vale com `PRUMO=<caminho do kit>` na frente de cada bloco. Sem `PRUMO` e sem clone, o último recurso é o pacote publicado: o bloco roda `npx --yes @bsdesenv/prumo@1.4.0 caminho` e usa a saída, se não vazia, como `K`. A versão é fixa, nunca `@latest`.
 
 Se não achar nem pelo `npx`, **pare e avise**: o usuário clona o kit na raiz da pasta dos projetos (`git clone https://github.com/bsdesenv/prumo.git`), ou instala o Node para usar o npx.
 

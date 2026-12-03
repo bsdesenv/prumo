@@ -3,8 +3,8 @@
 Lista gerada de `instalador/problemas.py`. No terminal, o mesmo conteúdo sai por:
 
 ```sh
-npx @bsdesenv/prumo@1.3.0 problemas
-npx @bsdesenv/prumo@1.3.0 problemas editada-core
+npx @bsdesenv/prumo@1.4.0 problemas
+npx @bsdesenv/prumo@1.4.0 problemas editada-core
 ```
 
 | Etapa | Problema | O que aparece |
@@ -62,7 +62,7 @@ O comando recusa rodar no Windows nativo.
 
 ```sh
 wsl --install
-npx @bsdesenv/prumo@1.3.0 instalar
+npx @bsdesenv/prumo@1.4.0 instalar
 ```
 
 ### node-antigo
@@ -80,7 +80,7 @@ O prumo pede Node 22 ou mais, e a máquina tem uma versão menor.
 
 ```sh
 node --version
-npx @bsdesenv/prumo@1.3.0 instalar
+npx @bsdesenv/prumo@1.4.0 instalar
 ```
 
 ### python-ausente
@@ -98,7 +98,7 @@ O shim não encontra python3, ou a versão é menor que 3.8.
 
 ```sh
 python3 --version
-npx @bsdesenv/prumo@1.3.0 instalar
+npx @bsdesenv/prumo@1.4.0 instalar
 ```
 
 ### sem-terminal
@@ -115,9 +115,9 @@ A instalação parou porque não há terminal para perguntar os runtimes, ou por
 **Comandos:**
 
 ```sh
-npx @bsdesenv/prumo@1.3.0 instalar --runtimes claude --sem-perguntas
-npx @bsdesenv/prumo@1.3.0 instalar --runtimes claude --simular
-npx @bsdesenv/prumo@1.3.0 instalar --help
+npx @bsdesenv/prumo@1.4.0 instalar --runtimes claude --sem-perguntas
+npx @bsdesenv/prumo@1.4.0 instalar --runtimes claude --simular
+npx @bsdesenv/prumo@1.4.0 instalar --help
 ```
 
 ### uso-invalido
@@ -134,7 +134,7 @@ Uma flag, chave de `--opcional`, modelo ou runtime foi recusado (saída 2).
 **Comandos:**
 
 ```sh
-npx @bsdesenv/prumo@1.3.0 instalar --help
+npx @bsdesenv/prumo@1.4.0 instalar --help
 ```
 
 ### opencode-modelos
@@ -152,8 +152,8 @@ O `--modelo opencode` foi recusado porque `opencode models` não listou nada.
 
 ```sh
 opencode models
-npx @bsdesenv/prumo@1.3.0 instalar
-PRUMO_OPENCODE=/caminho/opencode npx @bsdesenv/prumo@1.3.0 instalar
+npx @bsdesenv/prumo@1.4.0 instalar
+PRUMO_OPENCODE=/caminho/opencode npx @bsdesenv/prumo@1.4.0 instalar
 ```
 
 ### atualizar-falhou
@@ -170,9 +170,9 @@ A instalação parou no motor de atualização, com o motivo ao lado do ✗.
 **Comandos:**
 
 ```sh
-npx @bsdesenv/prumo@1.3.0 atualizar
-npx @bsdesenv/prumo@1.3.0 atualizar --aplicar
-npx @bsdesenv/prumo@1.3.0 problemas
+npx @bsdesenv/prumo@1.4.0 atualizar
+npx @bsdesenv/prumo@1.4.0 atualizar --aplicar
+npx @bsdesenv/prumo@1.4.0 problemas
 ```
 
 ### arvore-suja
@@ -191,7 +191,7 @@ Aviso: a árvore do projeto tem mudanças não commitadas.
 ```sh
 git status --short
 git stash push -u -m antes-do-prumo
-npx @bsdesenv/prumo@1.3.0 instalar
+npx @bsdesenv/prumo@1.4.0 instalar
 ```
 
 ### modelo-pendente
@@ -208,8 +208,8 @@ Ficou um marcador `<MODELO_...>` num agente ou no `opencode.json`.
 **Comandos:**
 
 ```sh
-npx @bsdesenv/prumo@1.3.0 instalar --etapa modelos --modelo claude:principal=opus --modelo claude:leve=haiku --modelo claude:pleno=sonnet
-npx @bsdesenv/prumo@1.3.0 instalar --etapa modelos --modelo opencode:principal=<id> --modelo opencode:leve=<id> --modelo opencode:pleno=<id>
+npx @bsdesenv/prumo@1.4.0 instalar --etapa modelos --modelo claude:principal=opus --modelo claude:leve=haiku --modelo claude:pleno=sonnet
+npx @bsdesenv/prumo@1.4.0 instalar --etapa modelos --modelo opencode:principal=<id> --modelo opencode:leve=<id> --modelo opencode:pleno=<id>
 ```
 
 ### opcional-pendente
@@ -226,8 +226,8 @@ Um módulo do catálogo ficou sem decisão.
 **Comandos:**
 
 ```sh
-npx @bsdesenv/prumo@1.3.0 instalar --opcional release=nao
-npx @bsdesenv/prumo@1.3.0 instalar --help
+npx @bsdesenv/prumo@1.4.0 instalar --opcional release=nao
+npx @bsdesenv/prumo@1.4.0 instalar --help
 ```
 
 ### opencode-npm
@@ -245,7 +245,7 @@ Falta `.opencode/node_modules`.
 
 ```sh
 cd .opencode && npm install
-npx @bsdesenv/prumo@1.3.0 instalar
+npx @bsdesenv/prumo@1.4.0 instalar
 ```
 
 ### anterior
@@ -262,7 +262,7 @@ O `kit.json` acusa material de IA anterior ao kit.
 **Comandos:**
 
 ```sh
-npx @bsdesenv/prumo@1.3.0 instalar --anterior resolvido
+npx @bsdesenv/prumo@1.4.0 instalar --anterior resolvido
 ```
 
 ### git-init
@@ -280,7 +280,7 @@ O projeto não é a raiz de um repositório git.
 
 ```sh
 git init
-npx @bsdesenv/prumo@1.3.0 instalar
+npx @bsdesenv/prumo@1.4.0 instalar
 ```
 
 ## Atualizar
@@ -299,8 +299,8 @@ Estados `defasada`, `falta` e `modo`: cópia sem edição, atrás do kit ou sem 
 **Comandos:**
 
 ```sh
-npx @bsdesenv/prumo@1.3.0 atualizar
-npx @bsdesenv/prumo@1.3.0 atualizar --aplicar
+npx @bsdesenv/prumo@1.4.0 atualizar
+npx @bsdesenv/prumo@1.4.0 atualizar --aplicar
 ```
 
 ### editada
@@ -317,9 +317,9 @@ Uma peça do kit foi editada no projeto, e a atualização a manteve como está.
 **Comandos:**
 
 ```sh
-npx @bsdesenv/prumo@1.3.0 atualizar --aplicar
-npx @bsdesenv/prumo@1.3.0 atualizar --trocar <caminho>
-npx @bsdesenv/prumo@1.3.0 atualizar --aceitar
+npx @bsdesenv/prumo@1.4.0 atualizar --aplicar
+npx @bsdesenv/prumo@1.4.0 atualizar --trocar <caminho>
+npx @bsdesenv/prumo@1.4.0 atualizar --aceitar
 ```
 
 ### migrar
@@ -336,7 +336,7 @@ As listas do `pre-commit` do projeto vão para o `kit.json`.
 **Comandos:**
 
 ```sh
-npx @bsdesenv/prumo@1.3.0 atualizar --aplicar
+npx @bsdesenv/prumo@1.4.0 atualizar --aplicar
 ```
 
 ### grupo-parado
@@ -352,8 +352,8 @@ Peça pronta para atualizar espera o grupo inteiro.
 **Comandos:**
 
 ```sh
-npx @bsdesenv/prumo@1.3.0 atualizar --aplicar
-npx @bsdesenv/prumo@1.3.0 atualizar --trocar <caminho>
+npx @bsdesenv/prumo@1.4.0 atualizar --aplicar
+npx @bsdesenv/prumo@1.4.0 atualizar --trocar <caminho>
 ```
 
 ### fora
@@ -370,8 +370,8 @@ Peça fora do escopo dos agentes detectados, com o sinal ausente.
 **Comandos:**
 
 ```sh
-npx @bsdesenv/prumo@1.3.0 atualizar
-npx @bsdesenv/prumo@1.3.0 instalar --runtimes claude,opencode
+npx @bsdesenv/prumo@1.4.0 atualizar
+npx @bsdesenv/prumo@1.4.0 instalar --runtimes claude,opencode
 ```
 
 ### versao-suja
@@ -389,7 +389,7 @@ A versão do kit termina em `-dirty`.
 
 ```sh
 git -C <caminho-do-kit> status --short
-npx @bsdesenv/prumo@1.3.0 atualizar
+npx @bsdesenv/prumo@1.4.0 atualizar
 ```
 
 ### pacote-incompleto
@@ -406,7 +406,7 @@ Falta `historico/pecas.json` ou o `version` do `package.json`.
 **Comandos:**
 
 ```sh
-npx --yes @bsdesenv/prumo@1.3.0 atualizar
+npx --yes @bsdesenv/prumo@1.4.0 atualizar
 ```
 
 ### escolhas
@@ -423,8 +423,8 @@ Falta responder se `spec/` e `docs/` vão ao git.
 **Comandos:**
 
 ```sh
-npx @bsdesenv/prumo@1.3.0 atualizar --escolhas
-npx @bsdesenv/prumo@1.3.0 instalar --versionar ambos
+npx @bsdesenv/prumo@1.4.0 atualizar --escolhas
+npx @bsdesenv/prumo@1.4.0 instalar --versionar ambos
 ```
 
 ## Remover
@@ -443,8 +443,8 @@ O remover não confirma sem terminal.
 **Comandos:**
 
 ```sh
-npx @bsdesenv/prumo@1.3.0 remover --simular
-npx @bsdesenv/prumo@1.3.0 remover --sem-perguntas
+npx @bsdesenv/prumo@1.4.0 remover --simular
+npx @bsdesenv/prumo@1.4.0 remover --sem-perguntas
 ```
 
 ### remover-backup
@@ -463,7 +463,7 @@ O backup não pôde ser gravado em `~/backups-ia`; nada foi apagado.
 ```sh
 ls -ld ~/backups-ia
 df -h ~
-npx @bsdesenv/prumo@1.3.0 remover
+npx @bsdesenv/prumo@1.4.0 remover
 ```
 
 ### remover-editado
@@ -480,7 +480,7 @@ Arquivo editado por você ficou e saiu como pendência.
 **Comandos:**
 
 ```sh
-npx @bsdesenv/prumo@1.3.0 remover --simular
+npx @bsdesenv/prumo@1.4.0 remover --simular
 rm <caminho>
 ```
 
@@ -498,7 +498,7 @@ A memória do runtime ficou.
 **Comandos:**
 
 ```sh
-npx @bsdesenv/prumo@1.3.0 remover --memoria
+npx @bsdesenv/prumo@1.4.0 remover --memoria
 ```
 
 ### remover-spec
@@ -515,7 +515,7 @@ A pasta `spec/` ficou.
 **Comandos:**
 
 ```sh
-npx @bsdesenv/prumo@1.3.0 remover --spec
+npx @bsdesenv/prumo@1.4.0 remover --spec
 ```
 
 ### remover-confirmacao
@@ -531,7 +531,7 @@ A resposta não foi `s`, então nada foi removido.
 **Comandos:**
 
 ```sh
-npx @bsdesenv/prumo@1.3.0 remover
+npx @bsdesenv/prumo@1.4.0 remover
 ```
 
 ## Comuns
@@ -550,8 +550,8 @@ O `--projeto` não existe, ou aponta para o kit ou para uma pasta dentro dele.
 **Comandos:**
 
 ```sh
-npx @bsdesenv/prumo@1.3.0 instalar --projeto <caminho-do-projeto>
-npx @bsdesenv/prumo@1.3.0 remover --projeto <caminho-do-projeto> --simular
+npx @bsdesenv/prumo@1.4.0 instalar --projeto <caminho-do-projeto>
+npx @bsdesenv/prumo@1.4.0 remover --projeto <caminho-do-projeto> --simular
 ```
 
 ### kit-json-invalido
@@ -571,7 +571,7 @@ O `spec/_fontes/kit.json` existe, mas não é um objeto JSON legível.
 ```sh
 python3 -m json.tool spec/_fontes/kit.json
 mv spec/_fontes/kit.json spec/_fontes/kit.json.bak
-npx @bsdesenv/prumo@1.3.0 instalar
+npx @bsdesenv/prumo@1.4.0 instalar
 ```
 
 ### kit-sujo
@@ -592,7 +592,7 @@ O kit tem mudança não commitada em peça do manifesto, o arquivo do pacote dif
 ```sh
 git -C <caminho-do-kit> status --porcelain
 git -C <caminho-do-kit> add -A && git -C <caminho-do-kit> commit -m 'estado do kit'
-npx @bsdesenv/prumo@1.3.0 atualizar
+npx @bsdesenv/prumo@1.4.0 atualizar
 ```
 
 ### kit-incompleto
@@ -609,8 +609,8 @@ Falta o `maquina.json` legível, o motor das etapas ou o histórico do pacote.
 **Comandos:**
 
 ```sh
-npx --yes @bsdesenv/prumo@1.3.0 instalar
-npx @bsdesenv/prumo@1.3.0 atualizar
+npx --yes @bsdesenv/prumo@1.4.0 instalar
+npx @bsdesenv/prumo@1.4.0 atualizar
 ```
 
 ### acao-falhou
@@ -627,9 +627,9 @@ Uma ação falhou no meio da execução, com o motivo ao lado do ✗, e o comand
 **Comandos:**
 
 ```sh
-npx @bsdesenv/prumo@1.3.0 instalar
-npx @bsdesenv/prumo@1.3.0 remover --simular
-npx @bsdesenv/prumo@1.3.0 problemas acao-falhou
+npx @bsdesenv/prumo@1.4.0 instalar
+npx @bsdesenv/prumo@1.4.0 remover --simular
+npx @bsdesenv/prumo@1.4.0 problemas acao-falhou
 ```
 
 ### sobra
@@ -646,9 +646,9 @@ Arquivo numa pasta do kit que o kit não tem mais, ou de módulo e runtime desli
 **Comandos:**
 
 ```sh
-npx @bsdesenv/prumo@1.3.0 atualizar --aplicar
-npx @bsdesenv/prumo@1.3.0 atualizar --trocar <caminho>
-npx @bsdesenv/prumo@1.3.0 instalar --opcional <chave>=sim
+npx @bsdesenv/prumo@1.4.0 atualizar --aplicar
+npx @bsdesenv/prumo@1.4.0 atualizar --trocar <caminho>
+npx @bsdesenv/prumo@1.4.0 instalar --opcional <chave>=sim
 ```
 
 ### precos-ausente
@@ -667,7 +667,7 @@ Com o módulo `custo` ligado, o `.claude/precos.json` falta, não se lê ou não
 
 ```sh
 python3 .claude/medir-consumo.py --dias 7
-npx @bsdesenv/prumo@1.3.0 atualizar
+npx @bsdesenv/prumo@1.4.0 atualizar
 ```
 
 ### hooks-path
@@ -687,5 +687,5 @@ O `pre-commit` e o `commit-msg` não bloqueiam nada, ou o remover deixou um `cor
 git config --get core.hooksPath
 git config core.hooksPath spec/_fontes/hooks
 git config --unset core.hooksPath
-npx @bsdesenv/prumo@1.3.0 instalar
+npx @bsdesenv/prumo@1.4.0 instalar
 ```
