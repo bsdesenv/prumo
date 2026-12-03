@@ -49,7 +49,13 @@ elif cena == "cancelar":
         print("RESULT:nao-cancelou", flush=True)
     except KeyboardInterrupt:
         depois = termios.tcgetattr(fd)
-        print("RESULT:cancelou:%s" % (antes == depois), flush=True)
+        # O kernel do BSD (macOS) liga o PENDIN ao voltar ao modo canonico, ate a proxima leitura:
+        # e estado do kernel, que o tcsetattr nao controla (o Linux nem o implementa).
+        pendin = getattr(termios, "PENDIN", 0)
+        antes[3] &= ~pendin
+        depois[3] &= ~pendin
+        campos = [i for i in range(len(antes)) if antes[i] != depois[i]]
+        print("RESULT:cancelou:%s%s" % (antes == depois, ":campos=%s" % campos if campos else ""), flush=True)
         sys.exit(130)
 elif cena == "longa":
     opcoes = [{{"valor": "op%d" % n, "rotulo": "opção %02d" % n}} for n in range(30)]
@@ -227,12 +233,15 @@ def main():
              and "acima" in saida and "abaixo" in saida)
 
     # --- cancelamento e restauro ---
+    # Na falha, o nome traz o código e o que o filho viu: os campos do termios que não voltaram.
     codigo, saida = cena("cancelar", b"\x1b")
-    conferir("Esc cancela com 130 e restaura o termios", codigo == 130
-             and resultado(saida) == "cancelou:True")
+    ok = codigo == 130 and resultado(saida) == "cancelou:True"
+    conferir("Esc cancela com 130 e restaura o termios"
+             + ("" if ok else " (saiu %s, %s)" % (codigo, resultado(saida))), ok)
     codigo, saida = cena("cancelar", b"\x03")
-    conferir("Ctrl-C cancela com 130 e restaura o termios", codigo == 130
-             and resultado(saida) == "cancelou:True")
+    ok = codigo == 130 and resultado(saida) == "cancelou:True"
+    conferir("Ctrl-C cancela com 130 e restaura o termios"
+             + ("" if ok else " (saiu %s, %s)" % (codigo, resultado(saida))), ok)
 
     # --- sem TTY: modo linha assume ---
     r = subprocess.run([sys.executable, "-c", CODIGO.format(kit=AQUI), "sem-tty"],

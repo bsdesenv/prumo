@@ -427,8 +427,14 @@ conferir "spec-acompanha mtime: doc aceito mais novo que o commit passa" 0 $?
 # macOS: o stat do BSD nao tem -c, e o mtime vem do -f %m. Sem ele o doc parecia de 1970 e reprovava.
 bsd="$tmp/bsd"
 mkdir -p "$bsd"
-printf '#!/bin/sh\ncase "$1" in -f) exec "%s" -c %%Y "$3" ;; esac\necho "stat: illegal option -- ${1#-}" >&2\nexit 1\n' \
-  "$(command -v stat)" >"$bsd/stat"
+# O falso tira o mtime do python3, e nao do stat de verdade: no macOS o de verdade e o proprio BSD,
+# que recusa o -c.
+cat >"$bsd/stat" <<'FALSO'
+#!/bin/sh
+case "$1" in -f) exec python3 -c 'import os, sys; print(int(os.stat(sys.argv[1]).st_mtime))' "$3" ;; esac
+echo "stat: illegal option -- ${1#-}" >&2
+exit 1
+FALSO
 chmod +x "$bsd/stat"
 (PATH="$bsd:$PATH"; acompanha_mtime m-nenhuma "$mig")
 conferir "spec-acompanha mtime: com o stat do BSD (macOS), doc aceito mais novo passa" 0 $?
