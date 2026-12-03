@@ -7,20 +7,13 @@
 # próprio shebang, porque nem todos têm bit de execução.
 #
 # Uso (de qualquer diretório): sh testar.sh
-# Com TESTAR_SEM_MANUTENCAO=1, os harnesses de manutencao/ ficam de fora: é a ferramenta do
-# mantenedor, que não vai no pacote. A rodada do macOS no CI prova o que se instala, e a
-# manutenção roda no Linux, como o passo da trava de genérico.
 
 set -u
 cd "$(dirname "$0")" || exit 1
 
 ok=0
-fora=0
 falhas=""
 for t in $(git ls-files --cached --others --exclude-standard '*.test.py' '*.test.sh' '*.test.mjs'); do
-  case $t in
-    manutencao/*) if [ -n "${TESTAR_SEM_MANUTENCAO:-}" ]; then fora=$((fora + 1)); continue; fi ;;
-  esac
   case $t in
     *.py) cmd=python3 ;;
     *.mjs) cmd=node ;;
@@ -40,9 +33,6 @@ for t in $(git ls-files --cached --others --exclude-standard '*.test.py' '*.test
   fi
 done
 
-if [ "$fora" -gt 0 ]; then
-  echo "testar: $fora harness(es) de manutencao/ fora, pelo TESTAR_SEM_MANUTENCAO"
-fi
 if [ -n "$falhas" ]; then
   echo "testar: $ok verdes, falharam:$falhas"
   exit 1

@@ -49,9 +49,6 @@ jobs:
           bash --version | head -1
           for c in sh sed grep date touch find stat awk; do printf '%s -> %s\n' "$c" "$(command -v "$c")"; done
       - run: sh testar.sh
-        env:
-          # No macOS, só o que se instala: a ferramenta do mantenedor (manutencao/) roda no Linux.
-          TESTAR_SEM_MANUTENCAO: ${{ runner.os == 'macOS' && '1' || '' }}
       - name: trava de genérico
         if: matrix.os == 'ubuntu-24.04'
         # A árvore inteira, e a mensagem e a árvore de cada commit deste push ou PR: o repositório é

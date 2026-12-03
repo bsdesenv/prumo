@@ -47,8 +47,19 @@ preparar)
   for dep in ${AVALIACAO_DEPS:-node_modules vendor backend/vendor}; do
     [ -d "$PROJ/$dep" ] || continue
     mkdir -p "$cache/$(dirname "$dep")" "$(dirname "$dep")"
-    flock "$cache/.trava" sh -c '[ -d "$1" ] || cp -a "$2" "$1"' _ "$cache/$dep" "$PROJ/$dep"
-    cp -al "$cache/$dep" "$dep"
+    # A copia do cache sob trava (outra rodada pode estar montando a mesma) e a dependencia por
+    # hardlink dela, como faziam o flock com cp -a e o cp -al, que o macOS nao tem.
+    python3 - "$cache/.trava" "$cache/$dep" "$PROJ/$dep" "$dep" <<'PY'
+import fcntl, os, shutil, sys
+trava, cache, origem, destino = sys.argv[1:]
+with open(trava, "a", encoding="utf-8") as f:
+    fcntl.flock(f, fcntl.LOCK_EX)
+    if not os.path.isdir(cache):
+        shutil.copytree(origem, cache, symlinks=True)
+if os.path.isdir(destino):  # como o cp: o destino que ja e pasta recebe a copia dentro
+    destino = os.path.join(destino, os.path.basename(cache))
+shutil.copytree(cache, destino, symlinks=True, copy_function=os.link)
+PY
     printf '/%s\n' "$dep" >> .git/info/exclude
   done
   ;;
