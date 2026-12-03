@@ -41,7 +41,8 @@ conferir "interrompida por TERM, nada fica na raiz" 0 "$(sobras)"
 
 # Morta sem limpar: a sobra de duas horas sai na rodada seguinte; a recente, de outra rodada, fica.
 mkdir "$R/.safety-net-arvore.velha" "$R/.safety-net-repo.recente"
-touch -d '2 hours ago' "$R/.safety-net-arvore.velha"
+# Pelo python3, porque o touch do macOS nao aceita data relativa ('2 hours ago').
+python3 -c 'import os, sys, time; t = time.time() - 7200; os.utime(sys.argv[1], (t, t))' "$R/.safety-net-arvore.velha"
 sh "$R/.claude/hooks/safety-net.test.sh" > /dev/null 2>&1
 conferir "a sobra de duas horas sai" 0 "$(find "$R" -maxdepth 1 -name '.safety-net-arvore.velha' | wc -l | tr -d ' ')"
 conferir "a pasta recente de outra rodada fica" 1 "$(find "$R" -maxdepth 1 -name '.safety-net-repo.recente' | wc -l | tr -d ' ')"

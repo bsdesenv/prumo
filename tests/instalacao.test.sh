@@ -80,11 +80,13 @@ conferir "a etapa maquina do instalar sai 0" 0 "$r"
 [ "$r" -eq 0 ] || tail -5 "$T/instalar-maquina.out" | sed 's/^/       /'
 
 # As lacunas que o agente preencheria nos passos seguintes.
+# O -i.bak colado vale no sed do GNU e no do macOS, que pede o sufixo; o .bak sai em seguida.
 for f in "$A"/.claude/agents/*.md "$A"/.opencode/agents/*.md "$A/opencode.json"; do
-  sed -i 's/<MODELO_LEVE>/modelo-leve/g; s/<MODELO_PLENO>/modelo-pleno/g' "$f"
+  sed -i.bak 's/<MODELO_LEVE>/modelo-leve/g; s/<MODELO_PLENO>/modelo-pleno/g' "$f" && rm "$f.bak"
 done
-sed -i 's#"__COMANDOS_DE_VERIFICACAO__"#"Bash(php artisan test:*)"#; s#__FRONT_BUILD_DIRS__#frontend/dist#g' "$A/.claude/settings.json"
-sed -i "s#<CAMINHO_ABSOLUTO_ARTISAN>#$A/artisan#g" "$A/.mcp.json"
+sed -i.bak 's#"__COMANDOS_DE_VERIFICACAO__"#"Bash(php artisan test:*)"#; s#__FRONT_BUILD_DIRS__#frontend/dist#g' "$A/.claude/settings.json" \
+  && rm "$A/.claude/settings.json.bak"
+sed -i.bak "s#<CAMINHO_ABSOLUTO_ARTISAN>#$A/artisan#g" "$A/.mcp.json" && rm "$A/.mcp.json.bak"
 
 # 1. As instâncias que a instalação tem de produzir: a lista é deste harness, não do roteiro.
 for i in .claude/skills/spec-analyze/SKILL.md spec/_fontes/feature.md spec/_fontes/backup.sh \

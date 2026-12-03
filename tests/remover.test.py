@@ -20,6 +20,8 @@ import tarfile
 import tempfile
 
 AQUI = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+# O produto resolve o caminho do projeto (realpath); no macOS o TMPDIR passa pelo link /var.
+tempfile.tempdir = os.path.realpath(tempfile.gettempdir())
 sys.path.insert(0, AQUI)
 
 RESULTADOS = []

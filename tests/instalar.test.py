@@ -109,7 +109,13 @@ def ler_json(caminho):
 
 def preparar():
     global BASE, KIT, HOME, GITCONFIG, ENV, MANIFESTO
-    BASE = tempfile.mkdtemp(prefix="instalar-")
+    # Base curta e resolvida, como o produto resolve o projeto: as provas de layout contam colunas, e
+    # o TMPDIR do macOS (/var/folders/..., que aponta para /private/var) alarga a caixa e quebra o
+    # caminho. Sem escrita no /tmp, vale o TMPDIR, como antes.
+    try:
+        BASE = tempfile.mkdtemp(prefix="instalar-", dir=os.path.realpath("/tmp"))
+    except OSError:
+        BASE = os.path.realpath(tempfile.mkdtemp(prefix="instalar-"))
     HOME = os.path.join(BASE, "home")
     os.makedirs(HOME)
     GITCONFIG = os.path.join(BASE, "gitconfig")

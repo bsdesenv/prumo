@@ -389,8 +389,12 @@ git -C "$sm" add -A
 git -C "$sm" commit -q -m "chore: base"
 ct=$(git -C "$sm" log -1 --format=%ct)
 
-# Poe o mtime de um doc da spec: antes ou depois do ultimo commit (delta em segundos).
-datar() { touch -d "@$((ct + $2))" "$sm/$1"; }
+# Poe o mtime de um doc da spec: antes ou depois do ultimo commit (delta em segundos). Pelo python3,
+# que faz o mesmo que o touch -d @N do GNU (cria se falta), porque o touch do macOS nao aceita @N.
+datar() {
+  python3 -c 'import os, sys; t = int(sys.argv[2]); open(sys.argv[1], "a", encoding="utf-8").close(); os.utime(sys.argv[1], (t, t))' \
+    "$sm/$1" "$((ct + $2))"
+}
 # Todos os docs velhos: nenhum acompanhou o commit.
 envelhecer() { for f in spec/produto.md spec/regras.md spec/estado.md spec/features/x.md; do datar "$f" -100; done; }
 

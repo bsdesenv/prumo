@@ -19,6 +19,8 @@ import tarfile
 import tempfile
 
 AQUI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# O produto resolve o caminho do projeto (realpath); no macOS o TMPDIR passa pelo link /var.
+tempfile.tempdir = os.path.realpath(tempfile.gettempdir())
 falhas = []
 # O mesmo roteiro roda duas vezes: no kit com git (o clone) e, num processo filho, no kit sem .git e com
 # historico/ (o pacote do npm). Os cenarios sao os mesmos, so o kit falso muda de forma.
