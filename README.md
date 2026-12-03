@@ -71,7 +71,7 @@ regras velhas.
 
 ## Requisitos
 
-- **Sistema:** Linux, ou WSL2 no Windows
+- **Sistema:** Linux, macOS ou WSL2 no Windows
 - **Ferramentas:** git, bash, `python3` 3.8+ e Node 22+
 - **Agente:** [Claude Code](https://code.claude.com) 2.1.295+ ou [OpenCode](https://opencode.ai) 1.x
 - **Projeto:** nasceu em Laravel + Quasar; em Node, TypeScript ou outro stack, a instalação ajusta o

@@ -51,7 +51,7 @@ npx @bsdesenv/prumo@1.3.0 problemas editada-core
 
 O comando recusa rodar no Windows nativo.
 
-**Causa:** O kit é provado em Linux e WSL2; o Windows fora do WSL não é suportado.
+**Causa:** O kit é provado em Linux, macOS e WSL2; o Windows fora do WSL não é suportado.
 
 **Como resolver:**
 

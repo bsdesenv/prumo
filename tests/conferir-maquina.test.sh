@@ -93,8 +93,8 @@ rodar > /dev/null
 conferir "Claude Code compara por número: 2.10.0 é mais novo que 2.1.295" nao "$(tem 'AVISO  Claude')"
 
 maquina mac uname=Darwin
-conferir "macOS passa com informação" 0 "$(rodar)"
-conferir "e a informação aparece" sim "$(tem 'INFO   macOS')"
+conferir "macOS passa" 0 "$(rodar)"
+conferir "e sem informação, porque o macOS é provado no CI" nao "$(tem 'INFO   macOS')"
 
 maquina windows uname=MINGW64_NT-10.0
 rodar > /dev/null

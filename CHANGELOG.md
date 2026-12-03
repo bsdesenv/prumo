@@ -10,6 +10,13 @@ usuário, na abertura da sessão, quando sai tag mais nova.
   programar. Falta trabalhar do jeito do seu projeto." e a frase das regras da casa, do processo do
   tamanho de cada tarefa e das travas. O topo do site volta a essa frase, que diz as travas; a da
   v1.3.0 repetia o cartão ao lado.
+- **O prumo roda no macOS.** O CI ganha uma rodada no macOS, com o bash 3.2 e as ferramentas BSD que
+  vêm no Mac, e a checagem da máquina deixa de avisar lá. A rodada achou uma brecha que vale também
+  no Linux: com o projeto aberto por um link, o `git grep` e a busca recursiva que partiam do caminho
+  do link liam o `.env` sem ser barrados. O safety-net passa a conferir também a partir do caminho
+  resolvido, só somando à conferência de sempre, e o `aviso-travas` deixa de sugerir o
+  `core.hooksPath` com `../` nesse caso. Os testes que dependiam do GNU (`touch -d`, `sed -i`, o
+  `stat` falso) passam a valer nos dois sistemas, e o `testar.sh` mostra o caso que falhou.
 
 ## v1.3.0 (03/12/2026)
 

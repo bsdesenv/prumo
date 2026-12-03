@@ -42,7 +42,7 @@ CATALOGO = [
         "id": "windows-nativo",
         "etapas": ["instalar"],
         "sintoma": "O comando recusa rodar no Windows nativo.",
-        "causa": "O kit é provado em Linux e WSL2; o Windows fora do WSL não é suportado.",
+        "causa": "O kit é provado em Linux, macOS e WSL2; o Windows fora do WSL não é suportado.",
         "resolver": [
             "Instale o WSL2 com `wsl --install` e reinicie a máquina.",
             "Abra o terminal do WSL, entre na pasta do projeto e rode o comando de novo.",

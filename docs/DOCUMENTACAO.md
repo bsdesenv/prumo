@@ -198,7 +198,7 @@ Tarefa pequena pula as fases do meio: a profundidade é escolhida, não fixa (se
 
 | Requisito | Como conferir | Se faltar |
 |---|---|---|
-| Linux ou WSL2 | — | É onde o kit é provado. O macOS não foi testado, e o Windows fora do WSL não é suportado: os hooks e os scripts são de shell |
+| Linux, macOS ou WSL2 | — | É onde o kit é provado: o CI roda cada mudança no Linux e no macOS, com o bash 3.2 e as ferramentas BSD que vêm no Mac. O Windows fora do WSL não é suportado: os hooks e os scripts são de shell |
 | O kit na raiz da pasta dos projetos, ou o `npx` | `ls ../prumo/COMO-REPLICAR.md`, da raiz do projeto | `git clone https://github.com/bsdesenv/prumo.git` na pasta dos projetos. Clonado em outro lugar, `export PRUMO=<caminho>` no perfil do shell, ou o caminho dito no pedido. O `npx @bsdesenv/prumo@1.3.0 instalar` dispensa o clone (seção 16B.1) |
 | git e bash | `git --version`, `bash --version` | O roteiro para: os hooks de commit e os verificadores rodam neles |
 | `python3` 3.8 ou mais novo | `python3 -V` | O roteiro para. Num projeto já instalado, as travas barram, com o motivo, toda chamada que conferem (o Bash, as ferramentas de arquivo do OpenCode e o `Agent`) até ele ser instalado; o rodapé de custo e os medidores somem calados |

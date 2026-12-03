@@ -5,8 +5,8 @@
 # Falta de git, de bash ou de python3 (ou python3 abaixo da mínima) sai com 1 e diz o que instalar:
 # sem eles as travas barram toda chamada e o roteiro não roda. O resto só avisa: o node serve ao
 # opencode e ao versionamento pelo commit; o opencode na 2.x perde a trava de comando destrutivo; o
-# Claude Code antes da 2.1.295 deixa passar a chamada quando a trava falha. Windows fora do WSL e
-# macOS recebem uma linha de informação, porque o kit é provado em Linux e no WSL2.
+# Claude Code antes da 2.1.295 deixa passar a chamada quando a trava falha. Windows fora do WSL
+# recebe uma linha de informação, porque o kit é provado em Linux, no macOS e no WSL2.
 #
 # Uso, de qualquer pasta: sh conferir-maquina.sh
 
@@ -69,7 +69,6 @@ if command -v claude > /dev/null 2>&1; then
 fi
 
 case $(primeira uname -s) in
-  Darwin) info "macOS: o kit é provado em Linux e no WSL2, e aqui pode haver diferença" ;;
   MINGW* | MSYS* | CYGWIN*) info "Windows fora do WSL não é suportado: use o WSL2" ;;
 esac
 
