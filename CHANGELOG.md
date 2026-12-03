@@ -4,7 +4,7 @@ Uma seção por versão, e cada versão é uma tag. O `atualizar.py` grava a ver
 (`spec/_fontes/kit.json`) quando todas as cópias diretas ficam em dia, e o `aviso-kit.py` avisa o
 usuário, na abertura da sessão, quando sai tag mais nova.
 
-## Próxima versão
+## v1.3.0 (03/12/2026)
 
 - **O instalador corre no fio de prumo.** No terminal, o painel de 17 linhas dá lugar a uma linha, e o
   fio da marca liga a verificação do projeto, as perguntas, o resumo e a instalação até o "o" amarelo,

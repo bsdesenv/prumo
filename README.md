@@ -24,7 +24,7 @@ A IA lê só o que precisa, usa o modelo mais barato que dá conta e confere o t
 </div>
 
 ```bash
-npx @bsdesenv/prumo@1.2.0 instalar
+npx @bsdesenv/prumo@1.3.0 instalar
 ```
 
 ---
@@ -87,13 +87,13 @@ O instalador confere o Node, o Python e o git antes de perguntar, e diz o que fa
 depois que você confirma:
 
 ```bash
-npx @bsdesenv/prumo@1.2.0 instalar
+npx @bsdesenv/prumo@1.3.0 instalar
 ```
 
 **2.** Abra o agente no projeto e cole a frase que o instalador mostra no fim:
 
 ```text
-Continue a instalação do ambiente de IA. O kit: npx @bsdesenv/prumo@1.2.0 caminho
+Continue a instalação do ambiente de IA. O kit: npx @bsdesenv/prumo@1.3.0 caminho
 ```
 
 O agente lê o código, confere com você as tecnologias e os comandos e faz algumas perguntas sobre o
@@ -129,18 +129,18 @@ A frase do fim já leva o caminho do clone para o agente.
 | No fim da tarefa | `sh spec/_fontes/verificar-entrega.sh` confere lint, formatador e documentação de uma vez |
 | As regras parecem velhas | `/spec-analyze` compara a `spec/` com o código. Só relata, não muda nada |
 | A conta subiu | `/consumo` mede o gasto real e sugere economias |
-| Saiu versão nova | `npx @bsdesenv/prumo@1.2.0 atualizar --aplicar` |
+| Saiu versão nova | `npx @bsdesenv/prumo@1.3.0 atualizar --aplicar` |
 
 ## Comandos
 
 | Comando | O que faz |
 |---|---|
-| `npx @bsdesenv/prumo@1.2.0 instalar` | Instala no projeto, com perguntas |
-| `npx @bsdesenv/prumo@1.2.0 atualizar` | Mostra o que ficou velho e o que você editou, sem mudar nada |
-| `npx @bsdesenv/prumo@1.2.0 atualizar --aplicar` | Traz o que é novo; o que você editou só é trocado se você aceitar |
-| `npx @bsdesenv/prumo@1.2.0 remover` | Tira o que é do prumo, com backup antes |
-| `npx @bsdesenv/prumo@1.2.0 problemas` | Lista os problemas conhecidos e como resolver cada um |
-| `npx @bsdesenv/prumo@1.2.0 caminho` | Mostra a pasta do prumo na máquina; a frase do fim usa este comando |
+| `npx @bsdesenv/prumo@1.3.0 instalar` | Instala no projeto, com perguntas |
+| `npx @bsdesenv/prumo@1.3.0 atualizar` | Mostra o que ficou velho e o que você editou, sem mudar nada |
+| `npx @bsdesenv/prumo@1.3.0 atualizar --aplicar` | Traz o que é novo; o que você editou só é trocado se você aceitar |
+| `npx @bsdesenv/prumo@1.3.0 remover` | Tira o que é do prumo, com backup antes |
+| `npx @bsdesenv/prumo@1.3.0 problemas` | Lista os problemas conhecidos e como resolver cada um |
+| `npx @bsdesenv/prumo@1.3.0 caminho` | Mostra a pasta do prumo na máquina; a frase do fim usa este comando |
 
 <details>
 <summary>Opções</summary>
@@ -238,7 +238,7 @@ quem está em qual. O detalhe está na
 <details>
 <summary>E se eu não gostar?</summary>
 <br>
-<code>npx @bsdesenv/prumo@1.2.0 remover</code> tira só o que é do prumo, com um backup antes. O que
+<code>npx @bsdesenv/prumo@1.3.0 remover</code> tira só o que é do prumo, com um backup antes. O que
 você editou fica no projeto e aparece listado no fim.
 </details>
 
