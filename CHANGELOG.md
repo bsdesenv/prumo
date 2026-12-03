@@ -31,6 +31,13 @@ usuário, na abertura da sessão, quando sai tag mais nova.
 - **A frase de passagem pelo npm acha o kit.** Ela leva `npx @bsdesenv/prumo@X caminho` no lugar do
   caminho do cache do npm, que o npm pode limpar; o `COMO-REPLICAR.md` ganha a mesma rota que o
   roteador já tinha.
+- **"Onda" virou "etapa".** O grupo de tarefas que rodam juntas tem o nome que o site e o README usam:
+  o `verificar-plano.sh` imprime "2 etapas" e "retomar na etapa 2", e a skill `spec`, os modelos da
+  `spec/` e a documentação dizem etapa. O formato do plano não muda, e um plano escrito com "onda"
+  segue válido. O `atualizar` traz o verificador, o `aviso-plano` e a skill `spec`; nos arquivos que o
+  agente adaptou ao projeto (o modelo de feature, o `roteamento.md`, a `spec-analyze`), a troca é dele:
+  cole no agente "Continue a atualização do ambiente de IA. O kit: npx @bsdesenv/prumo@1.3.0 caminho",
+  e o Passo 4 do `ATUALIZAR.md` faz a troca.
 
 ## v1.2.0 (02/12/2026)
 

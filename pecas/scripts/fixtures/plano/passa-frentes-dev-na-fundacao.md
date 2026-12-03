@@ -2,7 +2,7 @@
 <!-- espera: frente 0 (fundacao, Fulano): T-001 -->
 <!-- espera: frente 1 (Fulano): T-002 -->
 <!-- espera: frente 2 (Beltrano): T-003 -->
-<!-- espera: plano ok: passa-frentes-dev-na-fundacao.md: 3 tarefas, 2 ondas -->
+<!-- espera: plano ok: passa-frentes-dev-na-fundacao.md: 3 tarefas, 2 etapas -->
 # Feature: O mesmo dev na fundação e na frente
 
 > status: rascunho
@@ -42,7 +42,7 @@ dev_0: Fulano
 dev_1: Fulano
 dev_2: Beltrano
 justificativa: teste de frentes
-parada: onda vermelha para a fila
+parada: etapa vermelha para a fila
 motivo_serial: a fundação congela o contrato antes das frentes
 
 ### T-001 — Tarefa T-001 [pendente]

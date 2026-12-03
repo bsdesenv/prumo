@@ -1,5 +1,5 @@
 # Feature: Cadeia sem motivo
-<!-- espera: onda 1 com uma tarefa sem motivo_serial -->
+<!-- espera: etapa 1 com uma tarefa sem motivo_serial -->
 
 > status: rascunho
 

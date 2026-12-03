@@ -28,7 +28,7 @@ cat > spec/features/lista-de-desejos.md <<'MD'
 limite: 2
 devs: 2
 justificativa: duas frentes depois do contrato, uma por dev
-parada: onda vermelha para a fila; contrato muda e replaneja; 2 tentativas por tarefa
+parada: etapa vermelha para a fila; contrato muda e replaneja; 2 tentativas por tarefa
 motivo_serial: a fundação congela o contrato antes das frentes
 
 ### T-001 — Congelar contrato da lista [pendente]

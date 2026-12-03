@@ -37,7 +37,7 @@ devs: 2
 dev_1: Fulano
 dev_01: Beltrano
 justificativa: teste de frentes
-parada: onda vermelha para a fila
+parada: etapa vermelha para a fila
 motivo_serial: a fundação congela o contrato antes das frentes
 
 ### T-001 — Tarefa T-001 [pendente]

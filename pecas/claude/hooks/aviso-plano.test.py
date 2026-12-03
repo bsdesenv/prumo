@@ -3,7 +3,7 @@
 
 Uso:  python3 .claude/hooks/aviso-plano.test.py   (de qualquer diretório)
 
-Dois sentidos: grafo verde põe as ondas e a linha `retomar` no contexto, grafo vermelho põe as
+Dois sentidos: grafo verde põe as etapas e a linha `retomar` no contexto, grafo vermelho põe as
 falhas, cortadas no teto; cala para arquivo fora de spec/features/, feature sem bloco, subpasta,
 outra ferramenta, projeto sem validador e entrada quebrada. Nunca: código diferente de zero,
 decision ou permissionDecision. Roda no kit e no projeto: acha o validador nos dois lugares.
@@ -72,9 +72,9 @@ with tempfile.TemporaryDirectory() as raiz, tempfile.TemporaryDirectory() as vaz
     feat = os.path.join(raiz, "spec", "features")
 
     verde = chamada(raiz, os.path.join(feat, "verde.md"))
-    conferir("grafo verde sai com zero e põe as ondas", verde[0] == 0 and "plano ok" in contexto(verde)
-             and "onda 1: T-001 T-002" in contexto(verde))
-    conferir("grafo verde traz a linha retomar", "retomar na onda 1: T-002" in contexto(verde))
+    conferir("grafo verde sai com zero e põe as etapas", verde[0] == 0 and "plano ok" in contexto(verde)
+             and "etapa 1: T-001 T-002" in contexto(verde))
+    conferir("grafo verde traz a linha retomar", "retomar na etapa 1: T-002" in contexto(verde))
     conferir("o aviso nomeia a feature pelo caminho relativo", "spec/features/verde.md" in contexto(verde))
     j = json.loads(verde[1])
     h = j["hookSpecificOutput"]

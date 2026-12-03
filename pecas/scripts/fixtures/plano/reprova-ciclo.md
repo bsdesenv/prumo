@@ -15,7 +15,7 @@ limite: 2
 devs: 1
 justificativa: duas tarefas em ciclo de propósito
 parada: parar
-motivo_serial: o ciclo deixa a onda 1 vazia
+motivo_serial: o ciclo deixa a etapa 1 vazia
 
 ### T-001 — A [pendente]
 - refs: AC-001

@@ -35,7 +35,7 @@
 limite: 2
 devs: 1
 justificativa: teste de frentes
-parada: onda vermelha para a fila
+parada: etapa vermelha para a fila
 
 ### T-001 — Tarefa T-001 [pendente]
 - refs: AC-001, AC-002, AC-003

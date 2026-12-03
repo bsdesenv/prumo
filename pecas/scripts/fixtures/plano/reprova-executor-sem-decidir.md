@@ -22,7 +22,7 @@
 ```plano
 limite: 6
 devs: 1
-justificativa: 6 tarefas independentes, cada uma num arquivo; a revisão absorve a onda inteira
+justificativa: 6 tarefas independentes, cada uma num arquivo; a revisão absorve a etapa inteira
 
 ### T-001 — Botão de exportar [pendente]
 - refs: AC-001

@@ -1,6 +1,6 @@
 # Feature: Quatro telas independentes
-<!-- espera: 4 tarefas, 1 ondas, onda 1 com 4 (limite 2) -->
-<!-- espera: onda 1: T-001 T-002 | T-003 T-004 -->
+<!-- espera: 4 tarefas, 1 etapas, etapa 1 com 4 (limite 2) -->
+<!-- espera: etapa 1: T-001 T-002 | T-003 T-004 -->
 
 > status: rascunho
 
@@ -16,7 +16,7 @@
 ```plano
 limite: 2
 devs: 1
-justificativa: 2 é o que a revisão absorve; 4 telas independentes formam a onda 1 e rodam em dois lotes
+justificativa: 2 é o que a revisão absorve; 4 telas independentes formam a etapa 1 e rodam em dois lotes
 
 ### T-001 — Tela A [pendente]
 - refs: AC-001

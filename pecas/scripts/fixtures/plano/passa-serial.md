@@ -1,6 +1,6 @@
 # Feature: Migração de schema
-<!-- espera: 2 tarefas, 2 ondas, onda 1 com 1 (limite 4) -->
-<!-- espera: onda 2: T-002 -->
+<!-- espera: 2 tarefas, 2 etapas, etapa 1 com 1 (limite 4) -->
+<!-- espera: etapa 2: T-002 -->
 
 > status: rascunho
 
@@ -15,8 +15,8 @@
 limite: 4
 devs: 1
 justificativa: 4 é a capacidade, mas a migração não pode começar antes do schema
-parada: onda vermelha para a fila; schema mudou e replaneja
-motivo_serial: o schema precisa existir antes da migration, então a onda 1 tem uma tarefa
+parada: etapa vermelha para a fila; schema mudou e replaneja
+motivo_serial: o schema precisa existir antes da migration, então a etapa 1 tem uma tarefa
 
 ### T-001 — Congelar schema [pendente]
 - refs: AC-001

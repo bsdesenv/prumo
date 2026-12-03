@@ -3,7 +3,7 @@
 
 Por que existe: o grafo da feature so vale validado, e "rodar o validador antes de apresentar"
 dependia de o modelo lembrar. A cada gravacao de spec/features/*.md com bloco plano, o hook roda
-spec/_fontes/verificar-plano.sh e poe o resultado no contexto: as ondas e a linha `retomar` quando
+spec/_fontes/verificar-plano.sh e poe o resultado no contexto: as etapas e a linha `retomar` quando
 verde, as falhas quando vermelho. Poupa a ida ao servidor so para rodar o validador.
 
 Avisa, nunca bloqueia: sem decision, e toda falha do proprio hook sai com 0 e em silencio. Roda
@@ -43,7 +43,7 @@ def main():
     if p.returncode == 0:
         cabeca = f"Grafo de {rel} validado pelo verificar-plano.sh:"
     else:
-        cabeca = f"Grafo de {rel} vermelho: corrigir antes de apresentar ou de executar a onda."
+        cabeca = f"Grafo de {rel} vermelho: corrigir antes de apresentar ou de executar a etapa."
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse",
                                              "additionalContext": "\n".join([cabeca] + linhas[:LINHAS] + corte)}}))
 

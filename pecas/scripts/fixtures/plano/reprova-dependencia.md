@@ -15,7 +15,7 @@ limite: 2
 devs: 1
 justificativa: duas tarefas, uma aponta para id que não existe
 parada: parar
-motivo_serial: a tarefa T-002 sozinha na onda 1
+motivo_serial: a tarefa T-002 sozinha na etapa 1
 
 ### T-001 — A [pendente]
 - refs: AC-001

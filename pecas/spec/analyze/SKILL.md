@@ -264,7 +264,7 @@ Se `spec/_fontes/verificar-plano.sh` estiver instalado, ele é a régua dessa ch
 sh spec/_fontes/verificar-plano.sh
 ```
 
-Zero falhas. O resumo de cada feature entra no relatório com tarefas, ondas, largura da onda 1 e caminho crítico. As regras são as da seção "Grafo de execução" de `spec/_fontes/feature.md`, e cada falha sai com o motivo; o validador não julga se o `limite` é ambicioso demais, isso fica na leitura da `justificativa`.
+Zero falhas. O resumo de cada feature entra no relatório com tarefas, etapas, largura da etapa 1 e caminho crítico. As regras são as da seção "Grafo de execução" de `spec/_fontes/feature.md`, e cada falha sai com o motivo; o validador não julga se o `limite` é ambicioso demais, isso fica na leitura da `justificativa`.
 
 **`spec/features/` vazia não é `N/A`, é `DIVERGE`.** Se o projeto tem histórico de trabalho (planos em `docs/plans/`, commits de feature) e nenhum arquivo aqui, o pipeline está gravando SPECIFY só no chat, ou os dois destinos estão competindo sem critério. A correção é a seção "Onde grava" de `convencoes-processo.md`, não escrever features retroativas de memória.
 

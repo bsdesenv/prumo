@@ -85,8 +85,8 @@ else
   printf 'aviso: verificar-template.sh ausente; casos de template pulados\n' >&2
 fi
 
-# A fixture de plano declara em `<!-- espera: ... -->` o que a saida traz: a onda, o lote, o motivo
-# da falha. So o codigo de saida deixava o calculo das ondas sem teste nenhum.
+# A fixture de plano declara em `<!-- espera: ... -->` o que a saida traz: a etapa, o lote, o motivo
+# da falha. So o codigo de saida deixava o calculo das etapas sem teste nenhum.
 if [ -f "$DIR/verificar-plano.sh" ]; then
   for f in "$DIR"/fixtures/plano/*.md; do
     [ -f "$f" ] || continue

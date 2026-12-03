@@ -35,7 +35,7 @@
 limite: 2
 devs: 2
 justificativa: teste de frentes
-parada: onda vermelha para a fila
+parada: etapa vermelha para a fila
 motivo_serial: a fundação congela o contrato
 
 ### T-001 — Tarefa T-001 [pendente]

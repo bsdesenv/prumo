@@ -1,5 +1,5 @@
 <!-- espera: AVISO  passa-historia-dividida.md: US-002 sai em 2 frentes -->
-<!-- espera: plano ok: passa-historia-dividida.md: 3 tarefas, 2 ondas -->
+<!-- espera: plano ok: passa-historia-dividida.md: 3 tarefas, 2 etapas -->
 # Feature: História dividida entre duas frentes
 
 > status: rascunho
@@ -36,7 +36,7 @@
 limite: 2
 devs: 2
 justificativa: teste de frentes
-parada: onda vermelha para a fila
+parada: etapa vermelha para a fila
 motivo_serial: a fundação congela o contrato
 
 ### T-001 — Tarefa T-001 [pendente]

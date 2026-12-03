@@ -87,9 +87,9 @@ Depois, quebrar em tarefas onde:
 - O formato, os campos e as regras são os da seção "Grafo de execução" de `spec/_fontes/feature.md`, que é a dona: contrato primeiro, um dono por arquivo e por contrato, `depende` só de dado ou de contrato, `contexto` mínimo, `prova` observável e `verifica` só no que a tarefa escreve.
 - `executor` é o degrau da tabela de `spec/roteamento.md`, não o modelo solto. O padrão é `mecanico`, em quantos arquivos a tarefa tiver: acima dele, `decidir:` nomeia a decisão que fica com o executor.
 
-**Ondas.** O validador calcula a onda de cada tarefa a partir de `depende`: a onda 1 é toda tarefa sem dependência. O grafo começa com o maior número de tarefas independentes que caibam no `limite`; dependência inventada para "organizar" a fila serializa o que rodaria junto.
+**Etapas.** O validador calcula a etapa de cada tarefa a partir de `depende`: a etapa 1 é toda tarefa sem dependência. O grafo começa com o maior número de tarefas independentes que caibam no `limite`; dependência inventada para "organizar" a fila serializa o que rodaria junto.
 
-Antes de apresentar, o grafo tem de estar verde. No Claude Code, o hook `aviso-plano` roda o validador a cada gravação da feature e põe no contexto as ondas ou as falhas; no OpenCode, ou sem o hook, rodar à mão. Ele não executa nada:
+Antes de apresentar, o grafo tem de estar verde. No Claude Code, o hook `aviso-plano` roda o validador a cada gravação da feature e põe no contexto as etapas ou as falhas; no OpenCode, ou sem o hook, rodar à mão. Ele não executa nada:
 
 ```sh
 sh spec/_fontes/verificar-plano.sh spec/features/<nome>.md
@@ -103,7 +103,7 @@ sh spec/_fontes/verificar-plano.sh spec/features/<nome>.md
 2. Cada `prova` descreve o resultado observável, e nenhum passo tem placeholder.
 3. Nenhuma `depende` existe só para ordenar a fila.
 
-Apresentar a quebra **como ondas**, não como lista solta: o que começa junto, o que espera, e por quê. Com frentes, apresentar também por dev: o que cada um pega, e o que depende da fundação. Paralelizar é escolha do usuário, inclusive quais tarefas; o grafo é a recomendação, e o `limite` é o teto que a revisão aguenta. Perguntar antes de executar.
+Apresentar a quebra **como etapas**, não como lista solta: o que começa junto, o que espera, e por quê. Com frentes, apresentar também por dev: o que cada um pega, e o que depende da fundação. Paralelizar é escolha do usuário, inclusive quais tarefas; o grafo é a recomendação, e o `limite` é o teto que a revisão aguenta. Perguntar antes de executar.
 
 ---
 
@@ -111,23 +111,23 @@ Apresentar a quebra **como ondas**, não como lista solta: o que começa junto, 
 
 1. Implementar, seguindo `spec/convencoes.md`.
 2. **Testar, quando a tarefa se encaixar no critério** da seção "Quando a tarefa exige teste" de `spec/convencoes.md`: lógica que decide a partir dos argumentos, ou SQL nova. Teste tem o mesmo peso do lint, não é extra. Se a tarefa não se encaixa, dizer isso em uma linha em vez de pular calado.
-3. **Verificar.** O worker roda o `verifica:` da tarefa; o orquestrador roda a verificação da camada tocada, conforme `spec/convencoes.md`, e a combinada da onda **uma vez**, no fechamento. Não inventar comando nem pular porque "a mudança é pequena", e não rodar a suíte inteira por um diff de front.
+3. **Verificar.** O worker roda o `verifica:` da tarefa; o orquestrador roda a verificação da camada tocada, conforme `spec/convencoes.md`, e a combinada da etapa **uma vez**, no fechamento. Não inventar comando nem pular porque "a mudança é pequena", e não rodar a suíte inteira por um diff de front.
 4. **Revisar**, quando a tarefa pagar (ver abaixo).
 5. **Atualizar a `spec/` antes do commit**, percorrendo as duas listas de "Manter a `spec/` verdadeira": aplicar o que o plano aprovou; o que a implementação descobriu fora dele é perguntado agora, no mesmo turno. O commit leva a spec junto. Se o `commit-msg` barrar e a spec já estiver certa, a saída é a linha `Spec-OK: <motivo>` na mensagem, com o motivo de verdade: ela fica no `git log`.
 6. **Um commit atômico por tarefa.** Nada de commit que mistura duas tarefas.
 7. **Zero scope creep.** Encontrou outra coisa para arrumar, registre em `spec/estado.md` e siga. Não arrume de carona.
 
-### Executar uma onda
+### Executar uma etapa
 
-Com grafo validado, a onda roda assim. Retomando, depois de compactar ou noutra sessão, a linha `retomar` do validador diz a onda e as tarefas de onde seguir; a `em-andamento` se confere antes de relançar.
+Com grafo validado, a etapa roda assim. Retomando, depois de compactar ou noutra sessão, a linha `retomar` do validador diz a etapa e as tarefas de onde seguir; a `em-andamento` se confere antes de relançar.
 
 **A frente do dev.** Com 2 ou mais devs, antes de executar leia o nome do dev em `git config user.name` e confira o mapa `dev_<n>`: a pessoa é o dev das frentes em que o nome dela aparece. Execute só as tarefas com `frente: <n>` dessas frentes; a frente 0 entra antes e precisa estar no main. **Sem certeza da frente, não execute nada.** Se o nome não aparece no mapa, pergunte a frente uma vez, com o nome na própria pergunta: se ele estiver errado, a pessoa corrige ali. Com o `user.name` vazio ou genérico (`root`, `ubuntu`), ou com o mapa divergindo do que a pessoa disse, só siga depois de ter o nome e a frente confirmados. Grave `dev_<n>: <nome>` no cabeçalho e commite a spec junto; se a frente já tem outro nome, não sobrescreva: confirme com a pessoa antes. Nunca escolha uma frente por eliminação, por "a que sobrou" ou pelo tamanho. Com `devs: 1`, não há frente: execute o grafo inteiro.
 
-1. **Começar a onda inteira no mesmo turno**, até o `limite`, um worker por tarefa. O prompt leva `contexto`, `escreve`, `possui`/`le`, `prova`, `verifica` e o ponteiro para `regras.md`/`convencoes.md`; o do `pleno` leva também a linha `Decidir:`, com o `decidir` da tarefa. Fora de `escreve`, o worker não edita; fora do contrato, ele para e reporta.
+1. **Começar a etapa inteira no mesmo turno**, até o `limite`, um worker por tarefa. O prompt leva `contexto`, `escreve`, `possui`/`le`, `prova`, `verifica` e o ponteiro para `regras.md`/`convencoes.md`; o do `pleno` leva também a linha `Decidir:`, com o `decidir` da tarefa. Fora de `escreve`, o worker não edita; fora do contrato, ele para e reporta.
 2. **Worker não commita.** Ele devolve o diff e a evidência: comando, saída e exit code. "Testes passaram" sem saída é alegação.
-3. **Esperar a onda fechar, integrar e verificar uma vez.** A verificação combinada da onda é uma só; suíte completa só no gate da onda e no fim da feature.
+3. **Esperar a etapa fechar, integrar e verificar uma vez.** A verificação combinada da etapa é uma só; suíte completa só no gate da etapa e no fim da feature.
 4. **Commitar tarefa por tarefa**, um commit atômico por tarefa, com a spec junto e a tarefa marcada `[concluida]` no bloco: é desse status que a retomada lê. A mensagem cita o id da tarefa (`T-NNN`), no cabeçalho ou no corpo: é por ele que o medidor abre o retrabalho por executor.
-5. **Falha:** o worker tenta uma vez, e bater no teto de turnos do agente conta como falha. Na segunda, a onda para, a tarefa sobe de tier pela regra de 1 strike, e as outras não mexem no arquivo dela. Não adiantar a onda seguinte porque a dependência "parece pronta": ela só existe depois de integrada, verificada e commitada.
+5. **Falha:** o worker tenta uma vez, e bater no teto de turnos do agente conta como falha. Na segunda, a etapa para, a tarefa sobe de tier pela regra de 1 strike, e as outras não mexem no arquivo dela. Não adiantar a etapa seguinte porque a dependência "parece pronta": ela só existe depois de integrada, verificada e commitada.
 
 Ao terminar, reportar enxuto: arquivos alterados, resultado da verificação, pendências. Sem explicar o código.
 
@@ -200,5 +200,5 @@ Se a tarefa foi delegada a subagente, o relato dele traz uma linha "o que a spec
 - Não dividir a feature entre devs sem perguntar quantos são, nem repetir a pergunta quando a pessoa já respondeu.
 - Não repetir a pergunta de qual frente o dev pega quando o mapa `dev_<n>` já responde, nem perguntar o nome que o `git config user.name` já dá.
 - Não executar tarefa de frente sem saber qual é a sua, nem deduzir pelo mapa vazio ou pelo que sobrou: pergunte e grave `dev_<n>`.
-- Não tratar paralelismo como meta. Onda larga sem contrato, sem dono de arquivo e sem revisão custa mais caro que a mesma fila em série.
+- Não tratar paralelismo como meta. Etapa larga sem contrato, sem dono de arquivo e sem revisão custa mais caro que a mesma fila em série.
 - Não duplicar a lista de tarefas no plano e na feature: a fonte é o grafo da feature, e o plano só aponta.

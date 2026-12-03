@@ -30,7 +30,7 @@ Plano de mudança reversível exige seção **Rollback** e uma **fase de remoç�
 | Quem cobra | O índice em `docs/plans/README.md` | Checagem 8 do `spec-analyze` e `verificar-plano.sh` |
 
 **A feature é a dona do grafo; o plano não o repete.** O plano conta por que a mudança existe e o
-que foi decidido; a lista executável, com dono de arquivo, contrato, onda e prova, mora em
+que foi decidido; a lista executável, com dono de arquivo, contrato, etapa e prova, mora em
 `spec/features/<nome>.md`, no bloco `plano`. Quando a feature muda depois do plano, o plano não é
 reescrito: recebe uma nota datada. Quando as duas divergem, vale a feature. O grafo é validado por
 `sh spec/_fontes/verificar-plano.sh` antes de executar.

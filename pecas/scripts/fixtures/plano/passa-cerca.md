@@ -1,5 +1,5 @@
 # Feature: AC em exemplo de código
-<!-- espera: plano ok: passa-cerca.md: 1 tarefas, 1 ondas -->
+<!-- espera: plano ok: passa-cerca.md: 1 tarefas, 1 etapas -->
 
 > status: rascunho
 

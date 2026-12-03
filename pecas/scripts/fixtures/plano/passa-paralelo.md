@@ -1,8 +1,8 @@
 # Feature: Pedido com limite
-<!-- espera: 5 tarefas, 3 ondas, onda 1 com 3 (limite 3) -->
-<!-- espera: onda 1: T-001 T-002 T-003 -->
-<!-- espera: onda 2: T-004 -->
-<!-- espera: onda 3: T-005 -->
+<!-- espera: 5 tarefas, 3 etapas, etapa 1 com 3 (limite 3) -->
+<!-- espera: etapa 1: T-001 T-002 T-003 -->
+<!-- espera: etapa 2: T-004 -->
+<!-- espera: etapa 3: T-005 -->
 
 > status: rascunho
 
@@ -39,8 +39,8 @@
 ```plano
 limite: 3
 devs: 1
-justificativa: 3 é a capacidade de revisão da onda; 3 tarefas independentes e 2 presas ao contrato
-parada: onda vermelha para a fila; contrato muda e replaneja; 2 tentativas por tarefa
+justificativa: 3 é a capacidade de revisão da etapa; 3 tarefas independentes e 2 presas ao contrato
+parada: etapa vermelha para a fila; contrato muda e replaneja; 2 tentativas por tarefa
 
 ### T-001 — Congelar contrato [pendente]
 - refs: AC-001

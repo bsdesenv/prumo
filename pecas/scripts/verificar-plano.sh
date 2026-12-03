@@ -1,5 +1,5 @@
 #!/bin/sh
-# Valida o grafo de execucao de uma feature: dependencias, ondas, donos de arquivo e de contrato.
+# Valida o grafo de execucao de uma feature: dependencias, etapas, donos de arquivo e de contrato.
 #
 # Uso:
 #   sh spec/_fontes/verificar-plano.sh                      # todas as features com bloco ```plano
@@ -7,10 +7,10 @@
 #
 # O bloco vive na secao "Grafo de execucao" da feature e e a fonte executavel das tarefas. O
 # formato esta em spec/_fontes/feature.md. O script nao executa nada do plano: so prova que o
-# grafo e aciclico, que os arquivos de cada onda sao disjuntos, que cada contrato tem um dono e
+# grafo e aciclico, que os arquivos de cada etapa sao disjuntos, que cada contrato tem um dono e
 # que nenhum consumidor comeca antes do dono.
 #
-# Sai 0 com o resumo das ondas, ou 1 com uma linha FALHA por problema. Nao tem dependencia alem de
+# Sai 0 com o resumo das etapas, ou 1 com uma linha FALHA por problema. Nao tem dependencia alem de
 # awk POSIX: roda em qualquer projeto, sem yq, sem python.
 
 set -u
@@ -58,7 +58,7 @@ function flush(   i, n, p, c) {
   if (status[atual] !~ /^(pendente|em-andamento|concluida)$/)
     erro(tid[atual] ": status invalido: " status[atual])
   if (executor[atual] ~ /^(navegador|levantamento|explore)$/)
-    erro(tid[atual] ": executor " executor[atual] " so le: tela vai no gate da onda, levantamento no PLAN")
+    erro(tid[atual] ": executor " executor[atual] " so le: tela vai no gate da etapa, levantamento no PLAN")
   else if (executor[atual] != "" && executor[atual] !~ /^(sessao|sessão|principal|pleno|mecanico)$/)
     erro(tid[atual] ": executor invalido: " executor[atual])
   if (verifica[atual] == "-")
@@ -395,13 +395,13 @@ END {
     if (anc[i, i]) { erro("ciclo envolvendo " tid[i]); ciclo = 1 }
 
   if (!ciclo) {
-    for (i = 1; i <= nt; i++) onda[i] = 1
+    for (i = 1; i <= nt; i++) etapa[i] = 1
     for (iter = 1; iter <= nt; iter++)
       for (i = 1; i <= nt; i++)
         for (k = 1; k <= ndep[i]; k++)
-          if (onda[dep[i, k]] + 1 > onda[i]) onda[i] = onda[dep[i, k]] + 1
-    for (i = 1; i <= nt; i++) { largura[onda[i]]++; if (onda[i] > maxonda) maxonda = onda[i] }
-    if (largura[1] == 1 && nt > 1 && motivo == "") erro("onda 1 com uma tarefa sem motivo_serial")
+          if (etapa[dep[i, k]] + 1 > etapa[i]) etapa[i] = etapa[dep[i, k]] + 1
+    for (i = 1; i <= nt; i++) { largura[etapa[i]]++; if (etapa[i] > maxetapa) maxetapa = etapa[i] }
+    if (largura[1] == 1 && nt > 1 && motivo == "") erro("etapa 1 com uma tarefa sem motivo_serial")
   }
 
   for (c in owner) {
@@ -438,16 +438,16 @@ END {
         erro(tid[i] " e " tid[j] " escrevem " achou " sem dependencia")
     }
 
-  # Na mesma onda, o arquivo que a vizinha escreve chega pela metade ou velho a quem o le.
+  # Na mesma etapa, o arquivo que a vizinha escreve chega pela metade ou velho a quem o le.
   if (!ciclo)
     for (i = 1; i <= nt; i++)
       for (j = 1; j <= nt; j++) {
-        if (i == j || onda[i] != onda[j]) continue
+        if (i == j || etapa[i] != etapa[j]) continue
         for (x = 1; x <= nctx[j]; x++) {
           achou = 0
           for (y = 1; y <= nw[i] && !achou; y++)
             if (overlap(ctx[j, x], w[i, y])) achou = 1
-          if (achou) erro(tid[j] ": le " ctx[j, x] " no contexto, e " tid[i] " escreve isso na mesma onda")
+          if (achou) erro(tid[j] ": le " ctx[j, x] " no contexto, e " tid[i] " escreve isso na mesma etapa")
         }
       }
 
@@ -462,13 +462,13 @@ END {
     exit 1
   }
 
-  printf "plano ok: %s: %d tarefas, %d ondas, onda 1 com %d (limite %d), caminho critico %d\n", nome, nt, maxonda, largura[1], limite, maxonda
+  printf "plano ok: %s: %d tarefas, %d etapas, etapa 1 com %d (limite %d), caminho critico %d\n", nome, nt, maxetapa, largura[1], limite, maxetapa
   if (aviso != "") print "AVISO  " nome ": " aviso
-  for (ondaAtual = 1; ondaAtual <= maxonda; ondaAtual++) {
-    linha = "  onda " ondaAtual ":"
+  for (etapaAtual = 1; etapaAtual <= maxetapa; etapaAtual++) {
+    linha = "  etapa " etapaAtual ":"
     count = 0
     for (i = 1; i <= nt; i++) {
-      if (onda[i] != ondaAtual) continue
+      if (etapa[i] != etapaAtual) continue
       if (count == limite) { linha = linha " |"; count = 0 }
       linha = linha " " tid[i]
       count++
@@ -490,18 +490,18 @@ END {
     }
   }
 
-  # Feature em curso: a onda mais baixa com tarefa aberta e de onde se retoma, e a tarefa
+  # Feature em curso: a etapa mais baixa com tarefa aberta e de onde se retoma, e a tarefa
   # em-andamento vem primeiro porque ja ocupa vaga do limite.
   for (i = 1; i <= nt; i++) {
     if (status[i] != "pendente") emcurso = 1
-    if (status[i] != "concluida" && (retoma == 0 || onda[i] < retoma)) retoma = onda[i]
+    if (status[i] != "concluida" && (retoma == 0 || etapa[i] < retoma)) retoma = etapa[i]
   }
   if (emcurso) {
-    linha = retoma ? "  retomar na onda " retoma ":" : "  retomar: nada, todas concluidas"
+    linha = retoma ? "  retomar na etapa " retoma ":" : "  retomar: nada, todas concluidas"
     count = 0
     for (vez = 1; retoma && vez <= 2; vez++)
       for (i = 1; i <= nt; i++) {
-        if (onda[i] != retoma || status[i] == "concluida") continue
+        if (etapa[i] != retoma || status[i] == "concluida") continue
         if ((vez == 1) != (status[i] == "em-andamento")) continue
         if (count == limite) { linha = linha " |"; count = 0 }
         linha = linha " " tid[i] (status[i] == "em-andamento" ? "(em-andamento)" : "")

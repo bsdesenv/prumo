@@ -1,7 +1,7 @@
 <!-- espera: frente 0 (fundacao): -->
 <!-- espera: frente 1: T-001 -->
 <!-- espera: frente 2: T-002 -->
-<!-- espera: plano ok: passa-sem-fundacao.md: 2 tarefas, 1 ondas -->
+<!-- espera: plano ok: passa-sem-fundacao.md: 2 tarefas, 1 etapas -->
 # Feature: Duas frentes sem fundação
 
 > status: rascunho
@@ -38,7 +38,7 @@
 limite: 2
 devs: 2
 justificativa: teste de frentes
-parada: onda vermelha para a fila
+parada: etapa vermelha para a fila
 
 ### T-001 — Tarefa T-001 [pendente]
 - refs: AC-001, AC-002

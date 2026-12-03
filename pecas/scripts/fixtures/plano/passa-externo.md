@@ -1,5 +1,5 @@
 # Feature: Autenticação externa
-<!-- espera: onda 1: T-001 T-002 -->
+<!-- espera: etapa 1: T-001 T-002 -->
 
 > status: rascunho
 
@@ -14,7 +14,7 @@
 limite: 2
 devs: 1
 justificativa: duas tarefas independentes; o contrato de autenticação já existe fora do plano
-parada: onda vermelha para a fila
+parada: etapa vermelha para a fila
 
 ### T-001 — Usar sessão externa [pendente]
 - refs: AC-001

@@ -108,8 +108,8 @@ Mais quatro termos que aparecem o tempo todo:
   É a "fonte de verdade".
 - **Degrau** — o nível de modelo que executa uma tarefa: leve, médio ou forte. Cada subagente tem
   o seu, e a tarefa vai ao mais barato que a resolve (seção 9).
-- **Grafo e onda** — a quebra de uma tarefa grande em tarefas menores, dizendo quem depende de
-  quem. Uma onda é o grupo de tarefas que podem rodar juntas (seção 8).
+- **Grafo e etapa** — a quebra de uma tarefa grande em tarefas menores, dizendo quem depende de
+  quem. Uma etapa é o grupo de tarefas que podem rodar juntas (seção 8).
 - **Spec-driven development** — desenvolvimento guiado por especificação: primeiro se escreve o
   que vai mudar e como se prova que funcionou; só depois se escreve o código. O kit segue o
   pipeline que o GitHub Spec Kit, o OpenSpec e o Kiro consolidaram (`specify → plan → tasks →
@@ -177,7 +177,7 @@ também; os avisos, o rodapé e a medição diária são só do Claude Code (a t
 pedido
   ├─ classificação, pela tabela de spec/roteamento.md: quantas fases, quanto da
   │  spec ler, qual degrau executa                                          (seção 8)
-  ├─ SPECIFY → PLAN → TASKS: o que muda, o que reusar, o grafo em ondas      (seção 8)
+  ├─ SPECIFY → PLAN → TASKS: o que muda, o que reusar, o grafo em etapas      (seção 8)
   │     └─ a cada gravação do grafo, o verificar-plano.sh confere ciclo, donos e provas
   ├─ IMPLEMENT: cada tarefa no degrau mais barato que a resolve              (seção 9)
   │     └─ o safety-net barra comando destrutivo; a trava-pleno segura a escada; a trava-escrita
@@ -408,15 +408,15 @@ Este é o coração do kit, e mora na skill `spec` ([`pecas/spec/SKILL.md`](../p
 |---|---|---|
 | **SPECIFY** | Sempre | O que muda (em comportamento, não em arquivo), o que fica **fora** de escopo, e como se prova que funcionou |
 | **PLAN** | Só em tarefa grande | Arquitetura, análise de reuso, o que já existe que resolve parte disso |
-| **TASKS** | Só em tarefa grande | O grafo em ondas: 1 tarefa = 1 entregável = 1 commit, de 2 a 5 minutos, com dono de arquivo e de contrato |
+| **TASKS** | Só em tarefa grande | O grafo em etapas: 1 tarefa = 1 entregável = 1 commit, de 2 a 5 minutos, com dono de arquivo e de contrato |
 | **IMPLEMENT** | Sempre | Implementar, testar, verificar, revisar quando pagar, e commitar |
 
 ### O grafo de execução
 
 Em tarefa grande, a quebra em tarefas vira um grafo no bloco ` ```plano ` da própria feature. Cada
 tarefa declara os arquivos que **só ela escreve**, o contrato que possui ou apenas lê, de que tarefa
-depende, o contexto mínimo, a prova observável e o comando de verificação. As ondas saem do grafo:
-a onda 1 começa inteira no mesmo turno, até o `limite` de revisão declarado; a onda seguinte só
+depende, o contexto mínimo, a prova observável e o comando de verificação. As etapas saem do grafo:
+a etapa 1 começa inteira no mesmo turno, até o `limite` de revisão declarado; a etapa seguinte só
 começa depois de a anterior integrar e verificar.
 
 O `verificar-plano.sh` prova o grafo antes de gastar token: ciclo, dependência inexistente, dois
@@ -443,7 +443,7 @@ Uma tarefa do bloco, tirada das fixtures do validador:
 | Campo | O que declara | O que o validador reprova |
 |---|---|---|
 | `refs` | Os critérios de aceite (`AC-xxx`) que a tarefa cobre | AC que nenhuma tarefa cobre |
-| `depende` | As tarefas que precisam fechar antes. É daqui que saem as ondas | Ciclo, tarefa inexistente, e dependência sem arquivo nem contrato em comum que não diga o porquê em `motivo_depende` |
+| `depende` | As tarefas que precisam fechar antes. É daqui que saem as etapas | Ciclo, tarefa inexistente, e dependência sem arquivo nem contrato em comum que não diga o porquê em `motivo_depende` |
 | `escreve` | Os arquivos que só ela escreve | Dois donos no mesmo arquivo |
 | `possui` e `le` | O contrato que ela define, ou que só lê | Dois donos no mesmo contrato, e quem lê antes de quem define |
 | `contexto` | O mínimo que o executor precisa abrir | — |
@@ -451,9 +451,9 @@ Uma tarefa do bloco, tirada das fixtures do validador:
 | `frente` | Com `devs` 2 ou mais: `0` é a fundação, `1` a `N` é o dev de cada frente | Frente ausente ou fora do intervalo, dependência entre frentes, `possui` ou arquivo de `hubs` fora da frente 0, arquivo em duas frentes, frente sem tarefa |
 | `executor` e `decidir` | O degrau (seção 9) e, acima do `mecanico`, a decisão que fica com ele | `decidir` vazio em tarefa aberta acima do `mecanico` |
 
-No topo do bloco ficam o `limite` (quantas tarefas a onda abre de uma vez: a capacidade de
-revisão), a `justificativa` dele e a `parada` (quando a onda para). A cada gravação da feature, o
-hook `aviso-plano` roda o validador e põe no contexto as ondas, ou as falhas.
+No topo do bloco ficam o `limite` (quantas tarefas a etapa abre de uma vez: a capacidade de
+revisão), a `justificativa` dele e a `parada` (quando a etapa para). A cada gravação da feature, o
+hook `aviso-plano` roda o validador e põe no contexto as etapas, ou as falhas.
 
 ### Frentes: uma feature, um ou mais devs
 
@@ -486,12 +486,12 @@ de frente:** pergunta a frente, grava e segue; nunca escolhe por eliminação, e
 sobrescreve o nome de uma frente ocupada sem confirmar. Com a spec versionada, o mapa chega aos
 outros clones pelo `git pull`.
 
-Na execução, a onda inteira começa no mesmo turno, um subagente por tarefa, até o `limite`. Fora de
+Na execução, a etapa inteira começa no mesmo turno, um subagente por tarefa, até o `limite`. Fora de
 `escreve` o subagente não edita, e fora do contrato ele para e reporta. Ele não commita: devolve o
-diff e a evidência (comando, saída e código de saída), e a sessão integra, verifica a onda uma vez e
+diff e a evidência (comando, saída e código de saída), e a sessão integra, verifica a etapa uma vez e
 commita tarefa por tarefa, marcando `[concluida]` no bloco. É desse status que a retomada lê, depois
 de compactar ou noutra sessão: a linha `retomar` do validador diz de onde seguir. Na segunda falha
-de uma tarefa, a onda para, a tarefa sobe de degrau pela regra de 1 strike, e as outras não mexem
+de uma tarefa, a etapa para, a tarefa sobe de degrau pela regra de 1 strike, e as outras não mexem
 no arquivo dela.
 
 ### A profundidade é escolhida, não fixa
@@ -645,7 +645,7 @@ Trava que falha barra: o `safety-net`, a `trava-pleno` e a `trava-escrita` sem `
 | Antes de um comando `Bash`, dentro de subagente | `trava-escrita` | **trava** | Barra a escrita de conteúdo em arquivo do projeto pelo `Bash` (`sed -i`, `perl -i`, redireção ou `tee` de `cat`, `echo`, `printf` ou heredoc) e manda usar `Edit` ou `Write`, que conferem o trecho exato e deixam o registro de quem escreveu. Fora do projeto (scratchpad, `/tmp`), a saída de programa gravada em arquivo, o `cp`, o `mv` e o `python3 - <<` passam. Comando que o parser não lê também passa |
 | Antes de usar o Chrome | `aviso-delegacao` | aviso ao modelo | Tela é do `navegador` (seção 13) |
 | Depois de `Bash` ou `Read` | `aviso-leitura` | aviso ao modelo | Resultado acima de 8 KB na sessão principal: delegar ao `levantamento` (seção 13) |
-| Depois de gravar um arquivo | `aviso-plano` | aviso ao modelo | Feature com grafo: roda o `verificar-plano.sh` e põe as ondas ou as falhas no contexto (seção 8) |
+| Depois de gravar um arquivo | `aviso-plano` | aviso ao modelo | Feature com grafo: roda o `verificar-plano.sh` e põe as etapas ou as falhas no contexto (seção 8) |
 | Depois de cada lote de ferramentas | `aviso-lote` | aviso ao modelo | A cada três respostas seguidas com uma ferramenta só, lembra do lote (seção 13) |
 | Ao fim de cada resposta | `aviso-contexto` | aviso ao usuário | Contexto acima de 120k ou de 160k: `/clear` antes da tarefa nova (seção 13) |
 | | `aviso-travas` | aviso ao usuário | Trava de commit desligada |

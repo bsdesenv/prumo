@@ -1,5 +1,5 @@
 <!-- espera: devs 2: a frente 0 entra antes; cada dev pega a sua -->
-<!-- espera: plano ok: passa-hub-na-fundacao.md: 3 tarefas, 2 ondas -->
+<!-- espera: plano ok: passa-hub-na-fundacao.md: 3 tarefas, 2 etapas -->
 # Feature: Arquivo central só na fundação
 
 > status: rascunho
@@ -36,7 +36,7 @@
 limite: 2
 devs: 2
 justificativa: teste de frentes
-parada: onda vermelha para a fila
+parada: etapa vermelha para a fila
 motivo_serial: a fundação congela o contrato e as rotas
 hubs: src/rotas.ts
 

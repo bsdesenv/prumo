@@ -36,7 +36,7 @@ limite: 2
 devs: 2
 dev_3: Sicrano
 justificativa: teste de frentes
-parada: onda vermelha para a fila
+parada: etapa vermelha para a fila
 motivo_serial: a fundação congela o contrato antes das frentes
 
 ### T-001 — Tarefa T-001 [pendente]

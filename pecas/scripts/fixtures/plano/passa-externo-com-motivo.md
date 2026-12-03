@@ -1,5 +1,5 @@
 # Feature: contrato externo em tarefa que depende por motivo
-<!-- espera: plano ok: passa-externo-com-motivo.md: 2 tarefas, 2 ondas -->
+<!-- espera: plano ok: passa-externo-com-motivo.md: 2 tarefas, 2 etapas -->
 
 > status: rascunho
 

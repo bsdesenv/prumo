@@ -1,7 +1,7 @@
-# Feature: Retomada no meio da onda 2
-<!-- espera: onda 1: T-001 T-002 -->
-<!-- espera: onda 2: T-003 T-004 | T-005 -->
-<!-- espera: retomar na onda 2: T-004(em-andamento) T-003 | T-005 -->
+# Feature: Retomada no meio da etapa 2
+<!-- espera: etapa 1: T-001 T-002 -->
+<!-- espera: etapa 2: T-003 T-004 | T-005 -->
+<!-- espera: retomar na etapa 2: T-004(em-andamento) T-003 | T-005 -->
 
 > status: em-implementacao
 
@@ -16,8 +16,8 @@
 ```plano
 limite: 2
 devs: 1
-justificativa: 2 é o que a revisão absorve; três consumidores do contrato formam a onda 2 em dois lotes
-parada: onda vermelha para a fila
+justificativa: 2 é o que a revisão absorve; três consumidores do contrato formam a etapa 2 em dois lotes
+parada: etapa vermelha para a fila
 
 ### T-001 — Contrato [concluida]
 - refs: AC-001
