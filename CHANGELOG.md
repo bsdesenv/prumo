@@ -10,13 +10,18 @@ usuário, na abertura da sessão, quando sai tag mais nova.
   programar. Falta trabalhar do jeito do seu projeto." e a frase das regras da casa, do processo do
   tamanho de cada tarefa e das travas. O topo do site volta a essa frase, que diz as travas; a da
   v1.3.0 repetia o cartão ao lado.
+- **Correção de segurança: o safety-net cobre o projeto aberto por um link.** Na v1.3.0, com o
+  projeto aberto por um link (`~/projetos` apontando para outro disco, ou o `/var` do macOS), o
+  `.env` guardado fora do repositório e ligado ao projeto por link passava pelo `cat` e pelo `Read`,
+  e o `git grep` e a busca recursiva que partiam do caminho do link liam o `.env` sem ser barrados.
+  O safety-net passa a conferir também o caminho resolvido e o caminho como fica dentro do projeto,
+  só somando à conferência de sempre: aberto por link, barra o mesmo que aberto direto. Quem está na
+  v1.3.0 deve atualizar.
 - **O prumo roda no macOS.** O CI ganha uma rodada no macOS, com o bash 3.2 e as ferramentas BSD que
-  vêm no Mac, e a checagem da máquina deixa de avisar lá. A rodada achou uma brecha que vale também
-  no Linux: com o projeto aberto por um link, o `git grep` e a busca recursiva que partiam do caminho
-  do link liam o `.env` sem ser barrados. O safety-net passa a conferir também a partir do caminho
-  resolvido, só somando à conferência de sempre, e o `aviso-travas` deixa de sugerir o
-  `core.hooksPath` com `../` nesse caso. Os testes que dependiam do GNU (`touch -d`, `sed -i`, o
-  `stat` falso) passam a valer nos dois sistemas, e o `testar.sh` mostra o caso que falhou.
+  vêm no Mac, e a checagem da máquina deixa de avisar lá. O `aviso-travas` deixa de sugerir o
+  `core.hooksPath` com `../` quando o projeto é aberto por link. Os testes e a ferramenta de
+  avaliação que dependiam do GNU (`touch -d`, `sed -i`, `flock`, `cp -al`, o `stat` falso) passam a
+  valer nos dois sistemas, e o `testar.sh` mostra o caso que falhou.
 
 ## v1.3.0 (03/12/2026)
 
