@@ -48,7 +48,26 @@ function lerJson(nome) {
   return JSON.parse(fs.readFileSync(join(KIT, nome), "utf8"))
 }
 
-function uso() {
+// Cor só em terminal, e nunca com NO_COLOR ou TERM=dumb: a mesma regra do motor (instalador/ui.py).
+function comCor(stream) {
+  return Boolean(stream.isTTY) && !process.env.NO_COLOR && process.env.TERM !== "dumb"
+}
+
+function pintar(stream, codigo, texto) {
+  return comCor(stream) ? `\x1b[${codigo}m${texto}\x1b[0m` : texto
+}
+
+// O titular do LICENSE, lido na hora, como o motor faz: o crédito não vira texto fixo no código.
+function autor() {
+  try {
+    const achado = fs.readFileSync(join(KIT, "LICENSE"), "utf8").match(/Copyright \(c\) \d{4} (.+)/)
+    return achado ? achado[1].trim() : "prumo"
+  } catch {
+    return "prumo"
+  }
+}
+
+export function uso(stream = process.stdout) {
   // As chaves de --opcional vêm do catálogo do maquina.json, para não virarem lista à mão.
   let chaves = []
   try {
@@ -56,32 +75,91 @@ function uso() {
   } catch {
     // Kit sem catálogo: o uso sai sem as chaves.
   }
-  const lista = chaves.length ? ` (chaves: ${chaves.join(", ")})` : ""
-  return `uso: prumo <comando> [opções]
+  const lista = chaves.length ? `\n    chaves: ${chaves.join(", ")}` : ""
+  let versao = ""
+  try {
+    versao = lerJson("package.json").version
+  } catch {
+    // Sem package.json, a primeira linha sai sem a versão.
+  }
+  const fraco = (t) => pintar(stream, "38;5;245", t)
+  const negrito = (t) => pintar(stream, "1", t)
+  const placa = comCor(stream) ? pintar(stream, "1;38;5;16;48;5;220", " o ") : "[o]"
+  return ` ${placa} ${negrito("prumo")} ${versao} ${fraco("· regras, processo e travas para Claude Code e OpenCode")}
 
-comandos:
-  instalar     instala o kit no projeto; opções: prumo instalar --help
-  atualizar    diagnóstico do kit instalado; --aplicar faz a troca
-  remover      tira do projeto o que é do kit, com backup antes; --help traz as opções
-  problemas    lista os problemas de instalar, atualizar e remover, com o que fazer
-  caminho      mostra a pasta do kit
-  --version    mostra a versão do pacote
-  --help       mostra este uso
+  ${fraco("Uso")}       npx @bsdesenv/prumo@1.2.0 <comando> [opções]
 
-exemplos:
-  npx @bsdesenv/prumo@1.2.0 instalar --runtimes claude
-  npx @bsdesenv/prumo@1.2.0 instalar --simular --sem-perguntas --runtimes claude
-  npx @bsdesenv/prumo@1.2.0 atualizar --aplicar
-  npx @bsdesenv/prumo@1.2.0 problemas editada-core
+  ${fraco("Comandos")}
+    ${negrito("instalar")}     instala no projeto da pasta atual, com perguntas
+    ${negrito("atualizar")}    mostra o que mudou; --aplicar traz o que é novo
+    ${negrito("remover")}      tira o que é do prumo, com backup antes
+    ${negrito("problemas")}    problemas conhecidos e como resolver cada um
+    ${negrito("caminho")}      mostra onde está a pasta do kit
+    ${negrito("--version")}    mostra a versão do pacote
 
---opcional CHAVE=sim|nao${lista}
+  ${fraco("Exemplos")}
+    npx @bsdesenv/prumo@1.2.0 instalar                  ${fraco("pergunta o que precisa")}
+    npx @bsdesenv/prumo@1.2.0 instalar --recomendado    ${fraco("o recomendado, sem perguntas")}
+    npx @bsdesenv/prumo@1.2.0 instalar --simular        ${fraco("mostra o plano sem escrever nada")}
+    npx @bsdesenv/prumo@1.2.0 atualizar --aplicar       ${fraco("traz a versão nova")}
+    npx @bsdesenv/prumo@1.2.0 problemas editada-core    ${fraco("um problema, com a saída")}
+
+  ${fraco("Ajuda de um comando:")} npx @bsdesenv/prumo@1.2.0 instalar --help
+  ${fraco("--opcional CHAVE=sim|nao" + lista)}
+
+  ${fraco("MIT · " + autor() + " · github.com/bsdesenv/prumo")}
 `
+}
+
+const COMANDOS = ["instalar", "atualizar", "remover", "problemas", "caminho"]
+
+// A distância de edição (Levenshtein) entre duas palavras curtas.
+function distancia(a, b) {
+  const linha = Array.from({ length: b.length + 1 }, (_, j) => j)
+  for (let i = 1; i <= a.length; i++) {
+    let anterior = linha[0]
+    linha[0] = i
+    for (let j = 1; j <= b.length; j++) {
+      const guardado = linha[j]
+      linha[j] = Math.min(linha[j] + 1, linha[j - 1] + 1, anterior + (a[i - 1] === b[j - 1] ? 0 : 1))
+      anterior = guardado
+    }
+  }
+  return linha[b.length]
+}
+
+// O comando mais perto do digitado, quando ele está a até duas trocas ou o digitado é o começo dele.
+export function sugerir(palavra) {
+  const alvo = String(palavra || "").toLowerCase()
+  if (!alvo) return null
+  let melhor = null
+  for (const c of COMANDOS) {
+    const d = c.startsWith(alvo) && alvo.length >= 3 ? 0 : distancia(alvo, c)
+    if (d <= 2 && (melhor === null || d < melhor.d)) melhor = { c, d }
+  }
+  return melhor ? melhor.c : null
+}
+
+// Uma linha do terminal, lida sem eventos: o shim é síncrono do começo ao fim.
+function lerLinha() {
+  const buf = Buffer.alloc(1)
+  let linha = ""
+  try {
+    while (fs.readSync(0, buf, 0, 1, null) === 1) {
+      const c = buf.toString("utf8")
+      if (c === "\n") break
+      linha += c
+    }
+  } catch {
+    // Sem entrada (fechada, ou não é terminal): vale como "não".
+  }
+  return linha
 }
 
 function principal(argv) {
   const [comando, ...resto] = argv
   if (comando === undefined || comando === "--help" || comando === "-h") {
-    process.stdout.write(uso())
+    process.stdout.write(uso(process.stdout))
     return 0
   }
   if (comando === "--version") {
@@ -93,17 +171,36 @@ function principal(argv) {
     return 0
   }
   if (comando !== "instalar" && comando !== "atualizar" && comando !== "remover" && comando !== "problemas") {
-    process.stderr.write(`prumo: comando desconhecido: ${comando}\n\n${uso()}`)
+    const sugestao = sugerir(comando)
+    // No terminal, pergunta antes de corrigir (o clig.dev pede isso: sugerir não é trocar sozinho).
+    if (sugestao && process.stdin.isTTY && process.stderr.isTTY) {
+      process.stderr.write(`  ${pintar(process.stderr, "38;5;210", "✗")}  ${pintar(process.stderr, "1", "Comando desconhecido: " + comando)}\n`)
+      process.stderr.write(`  ${pintar(process.stderr, "38;5;245", "│")}  Você quis dizer ${pintar(process.stderr, "1", sugestao)}? (S/n) `)
+      const resposta = lerLinha().trim().toLowerCase()
+      if (resposta === "" || resposta === "s" || resposta === "sim") return principal([sugestao, ...resto])
+      process.stderr.write(`\n${uso(process.stderr)}`)
+      return 2
+    }
+    const dica = sugestao ? `você quis dizer: ${sugestao}?\n` : ""
+    process.stderr.write(`prumo: comando desconhecido: ${comando}\n${dica}\n${uso(process.stderr)}`)
     return 2
   }
   // Os quatro comandos precisam de Python; ajuda, versão e caminho saem em qualquer máquina.
   const erro = checar({ plataforma: process.platform, node: process.version, python: versaoPython() })
   if (erro !== null) {
-    process.stderr.write(`prumo: ${erro}\n`)
+    if (comCor(process.stderr)) {
+      process.stderr.write(`  ${pintar(process.stderr, "38;5;210", "✗")}  ${pintar(process.stderr, "1", erro)}\n`)
+    } else {
+      process.stderr.write(`prumo: ${erro}\n`)
+    }
     return 1
   }
   // Lista de argumentos e sem shell: argumento com espaço ou $(...) chega ao motor literal.
-  const r = spawnSync("python3", ["-E", "-s", join(KIT, `${comando}.py`), ...resto], { stdio: "inherit" })
+  // A versão do Node vai ao motor para a verificação do terminal mostrar o que a máquina tem.
+  const r = spawnSync("python3", ["-E", "-s", join(KIT, `${comando}.py`), ...resto], {
+    stdio: "inherit",
+    env: { ...process.env, PRUMO_NODE: process.version },
+  })
   if (r.error) {
     process.stderr.write(`prumo: não consegui rodar o python3: ${r.error.message}\n`)
     return 1

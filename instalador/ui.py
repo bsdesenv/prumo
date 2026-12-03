@@ -17,10 +17,17 @@ Funções:
 - caixa(titulo, linhas)               caixa arredondada de borda fina (ASCII sem TTY), conteúdo envolto
 - barra(atual, total, largura)        "████░░  14/17" (ASCII sem TTY)
 - autor(kit)                          o titular do LICENSE, ou "prumo"
-- abertura(kit, versao, verbo)        o painel de apresentação, só do instalar num terminal
-- linha_de_abertura(versao, operacao) "o prumo vX.Y.Z · remoção": a abertura nos outros casos
+- linha_de_abertura(versao, operacao) o topo do fio, "  •  prumo X · operação" (sem TTY, o texto)
+- trilho(texto)                       uma linha na corda, "  │  texto"
+- passo_feito(rotulo, valor)          "  ◇  rótulo  valor": o passo que terminou
+- passo_ativo(titulo)                 "  ◆  título": a pergunta ou a fase da vez
+- peso(texto)                         " [o] texto": o fim do fio, o peso do prumo
+- plural(n, singular, plural)         "1 arquivo", "2 arquivos"
+- abreviar(caminho, maximo)           o caminho com ~ e, comprido demais, com "…" no meio
+- bloco_erro(titulo, causa, resolver, mais)  o erro com o caso do catálogo, no fio
+- LinhaViva(saida).mostrar/fim        uma linha reescrita no lugar; fora do terminal, só a final
 - simbolo(tipo)                       "✓" (ok), "!" (aviso), "✗" (erro), "·" (ja), "○" (plano),
-                                      "◆" (feito), "◇" (andamento)
+                                      "◇" (feito), "◆" (andamento): os do fio
 - largura(saida)                      colunas para envolver: piso 60, teto 100; 80 sem TTY
 - envolver(txt, recuo, largura)       linhas sem quebrar palavra, recuo nas continuações; o caminho
                                       que não cabe quebra depois de uma /, nunca no meio de um nome
@@ -150,10 +157,10 @@ def simbolo(tipo):
         return "·"
     if tipo == "plano":
         return "○"
-    if tipo == "feito":
-        return "◆"
-    if tipo == "andamento":
+    if tipo == "feito":  # o passo feito do fio
         return "◇"
+    if tipo == "andamento":  # a pergunta ou a fase da vez
+        return "◆"
     return "✗"
 
 
@@ -331,73 +338,115 @@ def autor(kit):
     return "prumo"
 
 
-def _colorir_trecho(linha, trecho, pintar, saida=None, erro=None):
-    """Pinta um texto já composto sem alterar o alinhamento visível da caixa."""
-    inicio = linha.find(trecho)
-    if inicio < 0:
-        return linha
-    return linha[:inicio] + pintar(trecho, saida, erro) + linha[inicio + len(trecho):]
-
-
 # O logo do site: o "o" pendurado no fio, tinta sobre a placa amarela.
 LOGO = "o"
 
-
-def _placa(saida=None, erro=None):
-    """A placa do logo com folga dos dois lados; sem TTY, o logo entre colchetes. As duas formas
-    têm a mesma largura: o título da caixa não muda de tamanho com a cor."""
-    return marca(" " + LOGO + " ", saida, erro) if em_tty(saida, erro) else "[" + LOGO + "]"
-
-
-def abertura(kit, versao, verbo="instalação do ambiente de IA", saida=None, erro=None):
-    """Painel de produto compartilhado: identidade, operação, capacidades, agentes e procedência.
-
-    No TTY, o título é o logo do site (a placa do logo e o nome em negrito), a frase em negrito, os
-    rótulos das seções em cinza e a borda fina."""
-    titulo = "[" + LOGO + "] prumo" + ((" · " + versao) if versao else "")
-    operacao = (verbo[:1].upper() + verbo[1:]) if verbo else "Ambiente de IA"
-    linhas = [
-        "AMBIENTE DE IA PARA AGENTES DE CÓDIGO",
-        "Regras, contexto e proteção adaptados ao seu projeto.",
-        None,
-        "OPERAÇÃO",
-        operacao,
-        None,
-        "O QUE O KIT ENTREGA",
-        "spec/ como fonte de verdade · skills e subagentes",
-        "travas de commit · custo e memória",
-        "statusline · atualização segura · backup na remoção",
-        None,
-        "AGENTES SUPORTADOS",
-        "Claude Code + OpenCode · " + PAGINA,
-        "MIT · " + autor(kit),
-    ]
-    if not em_tty(saida, erro):
-        return caixa(titulo, linhas, saida=saida, erro=erro)
-
-    def logo(titulo):
-        # "[o]" vira a placa " o ", da mesma largura: a borda da caixa continua alinhada.
-        nome, _, versao_txt = titulo[len(LOGO) + 3:].partition(" · ")
-        return (_placa(saida, erro) + " " + destaque(nome, saida, erro)
-                + (fraco(" · " + versao_txt, saida, erro) if versao_txt else ""))
-
-    painel = caixa(titulo, linhas, saida=saida, erro=erro, pintar_titulo=logo)
-    for i in range(1, len(painel) - 1):
-        painel[i] = _colorir_trecho(painel[i], "AMBIENTE DE IA PARA AGENTES DE CÓDIGO", destaque, saida, erro)
-        for rotulo in ("OPERAÇÃO", "O QUE O KIT ENTREGA", "AGENTES SUPORTADOS"):
-            painel[i] = _colorir_trecho(painel[i], rotulo, fraco, saida, erro)
-    return painel
+# O trilho é o fio de prumo da marca, e liga a abertura, as perguntas, a instalação e o fim: o ponto
+# no topo, a corda │ em cinza, ◆ na pergunta ou fase da vez (no amarelo), ◇ no passo feito e, no fim,
+# o "o" amarelo, o peso. Tudo começa depois de uma margem de duas colunas, e o texto, na coluna RECUO.
+MARGEM = "  "
+RECUO = 5
 
 
 def linha_de_abertura(versao, operacao, saida=None, erro=None):
-    """Uma linha só: no TTY, a placa do logo e "prumo vX.Y.Z · remoção"; sem TTY, só o texto. O
-    painel inteiro é do instalar num terminal: no pipe, no remover e no atualizar, ele empurrava o
-    que importa para fora da tela."""
+    """A abertura de uma linha: no TTY, o topo do fio, "  •  prumo X · operação"; sem TTY, só o texto,
+    "prumo X · operação". O fio que começa aqui desce por todo o comando."""
     texto = "prumo" + ((" " + versao) if versao else "") + " · " + operacao
     if not em_tty(saida, erro):
         return texto
-    nome, _, resto = texto.partition(" ")
-    return _placa(saida, erro) + " " + destaque(nome, saida, erro) + " " + resto
+    resto = texto[len("prumo"):]
+    return MARGEM + destaque("•", saida, erro) + "  " + destaque("prumo", saida, erro) + fraco(resto, saida, erro)
+
+
+def trilho(texto="", saida=None, erro=None):
+    """Uma linha na corda, "  │  texto"; sem texto, só a corda. O texto já vem pintado por quem chama.
+    Sem TTY, a corda sai igual: │ é glifo de texto."""
+    return MARGEM + fraco("│", saida, erro) + (("  " + texto) if texto else "")
+
+
+def passo_feito(rotulo, valor="", saida=None, erro=None):
+    """O passo que terminou, "  ◇  rótulo  valor", com o valor em cinza."""
+    return (MARGEM + fraco("◇", saida, erro) + "  " + rotulo
+            + (("  " + fraco(valor, saida, erro)) if valor else ""))
+
+
+def passo_ativo(titulo, saida=None, erro=None):
+    """A pergunta ou a fase da vez, "  ◆  título", com o losango no amarelo e o título em negrito."""
+    return MARGEM + acento("◆", saida, erro) + "  " + destaque(titulo, saida, erro)
+
+
+def peso(texto, saida=None, erro=None):
+    """O fim do fio: o "o" amarelo, o peso do prumo, com o o na coluna da corda. Sem TTY, "[o]", da
+    mesma largura."""
+    placa = marca(" " + LOGO + " ", saida, erro) if em_tty(saida, erro) else "[" + LOGO + "]"
+    return " " + placa + " " + texto
+
+
+def plural(n, singular, plural_=None):
+    """"1 arquivo", "2 arquivos": o número com a palavra concordando, sem "arquivo(s)"."""
+    return "%d %s" % (n, singular if n == 1 else (plural_ or singular + "s"))
+
+
+def abreviar(caminho, maximo=48):
+    """O caminho com ~ e, se ainda passa do máximo, com o meio trocado por "…": fica o começo e as
+    últimas pastas, que é o que se reconhece."""
+    c = curto(caminho)
+    if len(c) <= maximo:
+        return c
+    partes = c.split(os.sep)
+    cabeca, cauda = partes[0], []
+    for parte in reversed(partes[1:]):
+        candidata = os.sep.join([cabeca, "…"] + [parte] + cauda)
+        if len(candidata) > maximo and cauda:
+            break
+        cauda.insert(0, parte)
+    resultado = os.sep.join([cabeca, "…"] + cauda)
+    return resultado if len(resultado) <= maximo else "…" + c[-(maximo - 1):]
+
+
+def _comandos_em_destaque(texto, saida=None, erro=None):
+    """O texto do catálogo com o que vem entre crases pintado no amarelo, sem as crases."""
+    return re.sub(r"`([^`]+)`", lambda m: acento(m.group(1), saida, erro), texto)
+
+
+def bloco_erro(titulo, causa=None, resolver=(), mais=None, saida=None, erro=None):
+    """O erro que já diz o que fazer, no fio: "✗ título", a causa em cinza, os passos numerados com os
+    comandos no amarelo e, por último, onde ver mais casos. É o caso do catálogo de problemas no
+    próprio erro, em vez de um comando a mais para rodar. Devolve as linhas."""
+    col = max(20, largura(saida) - RECUO)
+    pedacos = envolver(titulo, largura=col)
+    linhas = [MARGEM + _pinta_erro("✗", saida, erro) + "  " + destaque(pedacos[0], saida, erro)]
+    linhas += [trilho(destaque(p, saida, erro), saida, erro) for p in pedacos[1:]]
+    if causa:
+        linhas += [trilho(fraco(p, saida, erro), saida, erro) for p in envolver(causa, largura=col)]
+    if resolver:
+        linhas += [trilho("", saida, erro), trilho("Para resolver", saida, erro)]
+        for n, passo_txt in enumerate(resolver, 1):
+            frente = "%d. " % n
+            quebras = envolver(passo_txt, recuo=len(frente), largura=col)
+            linhas.append(trilho(frente + _comandos_em_destaque(quebras[0], saida, erro), saida, erro))
+            linhas += [trilho(_comandos_em_destaque(q, saida, erro), saida, erro) for q in quebras[1:]]
+    if mais:
+        linhas += [trilho("", saida, erro), trilho(fraco("mais casos: " + mais, saida, erro), saida, erro)]
+    return linhas
+
+
+class LinhaViva:
+    """Uma linha que se reescreve no lugar, como a fase da vez com a contagem. Só o terminal vê as
+    versões intermediárias; fora dele, sai só a linha final. fim() fecha com o texto e a quebra."""
+
+    def __init__(self, saida=None):
+        self.saida = sys.stdout if saida is None else saida
+        self.ativa = em_terminal(self.saida)
+
+    def mostrar(self, texto):
+        if self.ativa:
+            self.saida.write("\r" + texto + "\x1b[K")
+            self.saida.flush()
+
+    def fim(self, texto):
+        self.saida.write(("\r" + texto + "\x1b[K\n") if self.ativa else (texto + "\n"))
+        self.saida.flush()
 
 
 def pendencias(itens, largura=None):

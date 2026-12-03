@@ -40,3 +40,4 @@
 | 01/12/2026 | [Medição honesta: sem preço não vira melhora](011226-4-medicao-honesta.md) | executado, sem commit |
 | 01/12/2026 | [O escalonamento na prática: por que o médio leva quase todo o trabalho delegado](011226-5-escalonamento-na-pratica.md) | concluído; as mudanças no plano 021226 |
 | 02/12/2026 | [A medida do escalonamento: retrabalho por executor, escrita pelo Edit e roteamento por tarefa](021226-medida-do-escalonamento.md) | executado, sem commit |
+| 02/12/2026 | [O instalador no prumo: o fio como trilho, uma pergunta de entrada e o fim que mostra o que é seu](021226-2-instalador-no-prumo.md) | executado, sem commit |

@@ -14,10 +14,11 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 KIT = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, KIT)  # o instalador/ é do kit, mesmo quando o script é chamado por link
-from instalador import modelos, problemas, respostas, terminal, ui, versao  # noqa: E402
+from instalador import modelos, perguntas, problemas, respostas, terminal, ui, versao  # noqa: E402
 
 SIM_NAO = {"sim": True, "nao": False}
 EXEMPLOS = f"""exemplos:
@@ -25,6 +26,7 @@ EXEMPLOS = f"""exemplos:
   {problemas.NPX} instalar --runtimes claude,opencode --opcional release=nao
   {problemas.NPX} instalar --etapa ignorar --ignorar maquina
   {problemas.NPX} instalar --etapa modelos --modelo claude:leve=haiku --modelo opencode:principal=google/gemini-x
+  {problemas.NPX} instalar --recomendado
   {problemas.NPX} instalar --simular --sem-perguntas --runtimes claude
 """
 
@@ -63,6 +65,10 @@ def montar_parser(catalogo):
     p.add_argument("--anterior", choices=("resolvido",), help="o ambiente anterior já foi redistribuído")
     p.add_argument("--simular", action="store_true", help="não escreve nada e nunca pergunta")
     p.add_argument("--sem-perguntas", action="store_true", help="nunca pergunta no terminal")
+    p.add_argument("--recomendado", action="store_true",
+                   help="instala o recomendado sem perguntar: os extras padrão, os modelos do Claude "
+                        "(opus, sonnet, haiku) e o git (configuração da IA só nesta máquina, spec/ no git, "
+                        "trava ligada); o resumo imprime os valores")
     # O atualizar reabre as escolhas por aqui: a frase de passagem para o agente não cabe no meio dele.
     p.add_argument("--pelo-atualizar", action="store_true", help=argparse.SUPPRESS)
     return p
@@ -77,6 +83,14 @@ def tem_terminal():
 
 
 def falha(msg, codigo, problema=None):
+    """O erro e o caso do catálogo. No terminal, o caso aparece no próprio erro (a causa e os passos);
+    em pipe, a mensagem e a linha do roteiro, como sempre."""
+    caso = problemas.por_id(problema) if problema else None
+    if caso and ui.em_tty(sys.stderr):
+        for linha in ui.bloco_erro(msg, caso.get("causa"), caso.get("resolver") or (), problemas.dica(problema),
+                                   saida=sys.stderr):
+            print(linha, file=sys.stderr)
+        return codigo
     print(msg, file=sys.stderr)
     if problema:
         print("  roteiro: " + problemas.dica(problema), file=sys.stderr)
@@ -192,16 +206,74 @@ def uma_linha(texto):
     return " ".join(str(texto).split())
 
 
-def cabecalho(proj, simular, painel):
-    """O painel de apresentação só num terminal e quando a pessoa chamou o instalar; em pipe ou
-    chamado pelo atualizar, uma linha com a versão e a operação."""
-    if painel:
-        for linha in ui.abertura(KIT, versao.do_kit(KIT), "instalação do ambiente de IA"):
+def cabecalho(proj, simular, tela, reconfigurar=False, embutido=False):
+    """No terminal, o topo do fio e a verificação do projeto, antes de qualquer pergunta; chamado pelo
+    atualizar (embutido), nada: o fio já começou nele. Em pipe, a linha com a versão e a operação, e o
+    projeto."""
+    if tela and embutido:
+        return
+    if tela:
+        print(ui.linha_de_abertura(versao.do_kit(KIT), "instalação do ambiente de IA"))
+        print(ui.trilho())
+        for linha in verificar_projeto(proj, simular, reconfigurar):
             print(linha)
-    else:
-        print(ui.linha_de_abertura(versao.do_kit(KIT), "instalação"))
+        sys.stdout.flush()
+        return
+    print(ui.linha_de_abertura(versao.do_kit(KIT), "instalação"))
     sufixo = "  (simulação: nada é escrito)" if simular else ""
     print(ui.fraco("  projeto   " + proj + sufixo))
+
+
+def _sujos(proj):
+    """Quantos arquivos o git do projeto mostra como mudados; sem git, zero."""
+    try:
+        r = subprocess.run(["git", "-C", proj, "--no-optional-locks", "status", "--porcelain"],
+                           capture_output=True, text=True)
+    except OSError:
+        return 0
+    return len([l for l in r.stdout.splitlines() if l.strip()]) if r.returncode == 0 else 0
+
+
+NOMES_AGENTE = {"claude": "Claude Code", "opencode": "OpenCode"}
+
+
+def verificar_projeto(proj, simular, reconfigurar=False):
+    """A verificação do terminal, antes de perguntar: o git, as versões, os agentes desta máquina, a
+    árvore suja e o ambiente anterior. O que pede atenção aparece aqui, quando ainda ajuda a decidir."""
+    linhas = [ui.passo_feito("Projeto conferido", ui.abreviar(proj))]
+    versoes = []
+    node = os.environ.get("PRUMO_NODE", "").lstrip("v")
+    if node:
+        versoes.append("Node " + node.split(".")[0])
+    versoes.append("Python %d.%d" % sys.version_info[:2])
+    raiz = raiz_git(proj)
+    if raiz == proj:
+        linhas.append(ui.trilho(ui.ok("✓") + " git na raiz, " + ", ".join(versoes)))
+    else:
+        linhas.append(ui.trilho(ui.ok("✓") + " " + ", ".join(versoes)))
+        motivo = "sem git" if raiz is None else "o projeto não é a raiz do git"
+        linhas.append(ui.trilho(ui.aviso("!") + " %s: o ignore e a trava ficam para depois" % motivo))
+    achados = [NOMES_AGENTE[r] for r in respostas.na_maquina()]
+    if achados:
+        linhas.append(ui.trilho(ui.ok("✓") + " " + " e ".join(achados)
+                                + (" encontrados" if len(achados) > 1 else " encontrado") + " nesta máquina"))
+    sujos = _sujos(proj)
+    if sujos:
+        linhas.append(ui.trilho(ui.aviso("!") + " " + ui.plural(sujos, "arquivo") + " não commitado"
+                                + ("s" if sujos > 1 else "") + ui.fraco(" · o prumo não mexe neles" if sujos > 1
+                                                                       else " · o prumo não mexe nele")))
+    if os.path.exists(respostas.kit_json_path(proj)):
+        linhas.append(ui.trilho(ui.fraco("· já instalado: " + ("reabre as escolhas" if reconfigurar
+                                                              else "pergunta só o que ficou em aberto"))))
+    else:
+        anteriores = [p for p in respostas.SINAIS_ANTERIOR if os.path.exists(os.path.join(proj, p))]
+        if anteriores:
+            linhas.append(ui.trilho(ui.aviso("!") + " ambiente de IA anterior: " + ", ".join(anteriores)
+                                    + ui.fraco(" · o agente redistribui, nada é apagado")))
+    if simular:
+        linhas.append(ui.trilho(ui.fraco("· simulação: nada é escrito")))
+    linhas.append(ui.trilho())
+    return linhas
 
 
 def resumo_escolhas(r):
@@ -393,10 +465,19 @@ def _executar_uma(acao, motor, proj, copias, resultado):
     return True
 
 
+def texto_frase(kit):
+    """A frase de passagem. Pelo clone, com o caminho do kit. Pelo npm, com o comando que acha o kit,
+    que vale mesmo depois de o npm limpar o cache onde o npx o pôs."""
+    base = "Continue a instalação do ambiente de IA. "
+    if problemas.CLONE:
+        return base + "O kit está em " + kit
+    return base + "O kit: " + problemas.NPX + " caminho"
+
+
 def frase(kit):
     """A passagem para o agente, em destaque."""
     print(ui.destaque("Próximo passo — cole no agente:"))
-    print("  " + ui.acento("Continue a instalação do ambiente de IA. O kit está em " + kit))
+    print("  " + ui.acento(texto_frase(kit)))
 
 
 def dica_pendencias(pendencias):
@@ -509,9 +590,16 @@ def avisar_arvore_suja(proj):
 
 
 def cancelada():
-    """Esc ou Ctrl-C antes de escrever: a pessoa fica sabendo que nada foi escrito. O seletor já deixa
-    o cursor no começo da linha; no modo linha, a pergunta ficou aberta e precisa da quebra."""
-    print(("" if terminal.disponivel() else "\n") + "instalação cancelada: nada foi escrito", file=sys.stderr)
+    """Esc ou Ctrl-C antes de escrever: a pessoa fica sabendo que nada foi escrito e como recomeçar. O
+    seletor já deixa o cursor no começo da linha; no modo linha, a pergunta ficou aberta e precisa da
+    quebra."""
+    if terminal.disponivel():
+        print(ui.MARGEM + ui.fraco("■", sys.stderr, sys.stderr) + "  instalação cancelada: nada foi escrito",
+              file=sys.stderr)
+        print(" " * ui.RECUO + ui.fraco("Para recomeçar: " + problemas.comando(problemas.NPX + " instalar"),
+                                        sys.stderr, sys.stderr), file=sys.stderr)
+        return
+    print("\ninstalação cancelada: nada foi escrito", file=sys.stderr)
 
 
 def perguntar_seguir():
@@ -535,6 +623,310 @@ def perguntar_seguir():
         if resposta in ("v", "voltar"):
             return "voltar"
         print("Responda s, n ou v.", file=sys.stderr)
+
+
+# --- O terminal: o fio do resumo ao peso ----------------------------------------------------------
+# Em pipe e no --simular sem terminal, a saída de cima continua igual: é dela que o roteiro do agente lê
+# as pendências e a frase. No terminal, a pessoa vê o resumo em português, os arquivos por pasta, uma
+# linha por fase e o fechamento com só o que é dela.
+
+def _rotulo_destino(destino, proj):
+    """O destino como a pessoa lê: relativo ao projeto, com ~ fora dele."""
+    if destino.startswith(proj + os.sep):
+        return destino[len(proj) + 1:]
+    return ui.curto(destino) if os.path.isabs(destino) else destino
+
+
+def destinos(acoes, proj):
+    """(projeto, memoria): o que o plano escreve no projeto e fora dele (a memória do agente), como
+    pares (destino, arquivos); a peça que é pasta conta os arquivos dela."""
+    no_projeto, fora = [], []
+    for a in acoes:
+        if a["tipo"] == "copia":
+            no_projeto.append((_rotulo_destino(a["destino"], proj), 1))
+        elif a["tipo"] == "kitjson":
+            no_projeto.append((os.path.relpath(respostas.kit_json_path(proj), proj), 1))
+        elif a["tipo"] == "atualizar":
+            contagens = a.get("contagens") or {}
+            for d in a.get("previstas", []):
+                par = (_rotulo_destino(d, proj), contagens.get(d, 1))
+                (fora if os.path.isabs(d) and not d.startswith(proj + os.sep) else no_projeto).append(par)
+    return no_projeto, fora
+
+
+def _soma(pares):
+    return sum(n for _, n in pares)
+
+
+def arquivos_agrupados(acoes, proj, completo=False):
+    """Os arquivos do plano por pasta de cima, com a contagem; completo, com cada um embaixo (a peça
+    que é pasta aparece uma vez, com quantos arquivos leva)."""
+    no_projeto, fora = destinos(acoes, proj)
+    grupos = {}
+    for d, n in no_projeto:
+        cabeca = d.split("/", 1)[0] + ("/" if "/" in d else "")
+        grupos.setdefault(cabeca, []).append((d, n))
+    if fora:
+        grupos["memória do agente"] = fora
+    largura_nome = max([len(g) for g in grupos] or [0])
+    linhas = []
+    for nome in sorted(grupos, key=lambda g: (g == "memória do agente", g)):
+        linhas.append(ui.trilho("%-*s  %s" % (largura_nome, nome, ui.fraco(ui.plural(_soma(grupos[nome]), "arquivo")))))
+        if completo:
+            linhas += [ui.trilho("  " + ui.fraco(d + (" (%s)" % ui.plural(n, "arquivo") if n > 1 else "")))
+                       for d, n in sorted(grupos[nome])]
+    return linhas
+
+
+def resumo_tela(r, acoes, proj):
+    """O que vai acontecer, em português: agentes, extras, modelos e git, com os nomes das perguntas,
+    e quantos arquivos vão ser escritos. O que ficou para depois diz "decidir depois"."""
+    valor = r["valor"]
+    rts = valor.get("runtimes") or []
+    col = max(20, ui.largura() - ui.RECUO - 10)
+    linhas = [ui.passo_feito("Resumo")]
+
+    def campo(nome, texto):
+        quebras = ui.envolver(texto, largura=col)
+        linhas.append(ui.trilho("%-10s%s" % (nome, quebras[0])))
+        linhas.extend(ui.trilho(" " * 10 + q) for q in quebras[1:])
+
+    campo("agentes", ", ".join(NOMES_AGENTE.get(x, x) for x in rts) or "decidir depois")
+    extras = [perguntas.ROTULO_EXTRA[k] for k in ("custo", "rodape", "release")
+              if valor.get("opcionais." + k) is True and (k == "release" or "claude" in rts)]
+    campo("extras", perguntas._lista(extras))
+    for n, runtime in enumerate(x for x in respostas.RUNTIMES if x in rts):
+        partes = []
+        for papel in perguntas.ESCADA_CLAUDE:
+            v = valor.get(respostas.MODELO + runtime + "." + papel)
+            partes.append("%s %s %s" % (v, perguntas.ARTIGO_PAPEL[papel], perguntas.NOME_PAPEL[papel]) if v
+                          else "%s: decidir depois" % perguntas.NOME_PAPEL[papel])
+        campo("modelos" if n == 0 else "", NOMES_AGENTE[runtime] + ": " + " · ".join(partes))
+    if raiz_git(proj) == proj:
+        campo("git", perguntas._texto_git(valor.get("ignorar") or "pendente", valor.get("versionar") or "pendente",
+                                          valor.get("trava") if valor.get("trava") is not None else "pendente"))
+    else:
+        campo("git", "sem repositório na raiz: fica para depois")
+    no_projeto, fora = destinos(acoes, proj)
+    linhas.append(ui.trilho())
+    if no_projeto or fora:
+        texto = ui.plural(_soma(no_projeto), "arquivo") + " no projeto"
+        if fora:
+            texto += ", " + ui.plural(_soma(fora), "arquivo").split(" ", 1)[0] + " na memória do agente"
+        linhas.append(ui.trilho(ui.fraco("vai escrever  ") + texto))
+        linhas.append(ui.trilho(" " * 14 + ui.fraco("nada do que já existe é sobrescrito")))
+    else:
+        linhas.append(ui.trilho(ui.fraco("nada a escrever: o projeto está em dia")))
+    for aviso_modelo in modelos.avisos(modelos_resolvidos(valor)):
+        linhas.append(ui.trilho(ui.aviso("! " + aviso_modelo)))
+    return linhas
+
+
+def perguntar_instalar(acoes, proj, embutido=False):
+    """"Instalar agora?": instalar, ver os arquivos (e perguntar de novo), voltar e corrigir, ou cancelar.
+    Chamado pelo atualizar, a pergunta é aplicar as escolhas."""
+    titulo, rotulo = ("Aplicar as escolhas?", "Aplicar") if embutido else ("Instalar agora?", "Instalar")
+    while True:
+        escolha = terminal.selecionar(titulo, [
+            {"valor": "seguir", "rotulo": rotulo, "dica": "escreve o que está no resumo"},
+            {"valor": "ver", "rotulo": "Ver os arquivos", "dica": "a lista, agrupada por pasta"},
+            {"valor": "voltar", "rotulo": "Voltar e corrigir", "dica": "refaz as perguntas, com as suas respostas"},
+            {"valor": "cancelar", "rotulo": "Cancelar", "dica": "sai sem escrever nada"}], 0,
+            rotulo_feito=titulo.rstrip("?"))
+        if escolha != "ver":
+            return escolha
+        for linha in arquivos_agrupados(acoes, proj, completo=True):
+            print(linha)
+        print(ui.trilho())
+        sys.stdout.flush()
+
+
+# As fases da instalação, na ordem das etapas: o ignore do git primeiro, a trava por último.
+FASES = (("ignore do git", ("linha", "linha-fora")),
+         ("arquivos do projeto", ("kitjson", "pasta", "copia")),
+         ("peças do kit", ("atualizar",)),
+         ("modelos dos agentes", ("modelos",)),
+         ("trava de commit", ("git-config",)))
+LARGURA_FASE = 22
+
+
+def _valor_fase(nome, grupo, feitos, proj, resultado):
+    """O que a fase deixou pronto, em poucas palavras; vazio quando nada foi escrito."""
+    if nome == "ignore do git":
+        arquivos = sorted({".git/info/exclude" if a.get("arquivo", "").endswith(os.sep + "exclude")
+                           else _rotulo_destino(a.get("arquivo", ""), proj) for a in feitos})
+        return " · ".join(arquivos)
+    if nome == "arquivos do projeto":
+        partes = ["kit.json"] if any(a["tipo"] == "kitjson" for a in feitos) else []
+        n = sum(1 for a in feitos if a["tipo"] == "copia")
+        if n:
+            partes.append(ui.plural(n, "instância", "instâncias"))
+        return " e ".join(partes)
+    if nome == "peças do kit":
+        n = aplicadas_do_kit(resultado.get("atualizar"))
+        return ui.plural(n, "arquivo") if n else ""
+    if nome == "modelos dos agentes":
+        linhas = (resultado.get("modelos") or {}).get("feito") or []
+        nomes = sorted({l.rsplit(" ", 1)[-1] for l in linhas if ": model " in l})
+        return " · ".join(nomes)
+    return "core.hooksPath" if feitos else ""
+
+
+def executar_tela(acoes, motor, proj):
+    """Uma linha por fase, reescrita no lugar com a contagem, e ✓ com o que ficou pronto no fim dela.
+    A fase que falha para tudo com ✗; o que já estava no lugar sai como · e "em dia"."""
+    resultado = {"feito": [], "pulado": [], "falhou": [], "atualizar": None, "modelos": None,
+                 "interrompido": False, "ja": 0}
+    if not acoes:
+        return resultado
+    print(ui.passo_ativo("Instalando"))
+    sys.stdout.flush()
+    for nome, tipos in FASES:
+        grupo = [a for a in acoes if a["tipo"] in tipos]
+        if not grupo:
+            continue
+        viva, feitos = ui.LinhaViva(), []
+        rotulo = nome.ljust(LARGURA_FASE)
+        try:
+            for n, acao in enumerate(grupo):
+                giro = None
+                if acao["tipo"] == "atualizar":
+                    giro = ui.Spinner()
+                    giro.start(ui.trilho(rotulo, sys.stderr, sys.stderr))
+                elif len(grupo) > 1:
+                    viva.mostrar(ui.trilho(ui.acento("◒") + " " + rotulo + ui.barra(n, len(grupo), 10)))
+                try:
+                    parte = motor[0].executar([acao], proj)
+                finally:
+                    if giro is not None:
+                        giro.stop()
+                resultado["feito"].extend(parte["feito"])
+                resultado["pulado"].extend(parte["pulado"])
+                resultado["atualizar"] = parte["atualizar"] or resultado["atualizar"]
+                resultado["modelos"] = parte.get("modelos") or resultado["modelos"]
+                if parte.get("interrompido"):
+                    resultado["interrompido"] = True
+                    viva.fim(ui.trilho(ui.aviso("■") + " " + rotulo + ui.fraco("interrompido")))
+                    return resultado
+                if parte.get("falhou"):
+                    falha_acao = parte["falhou"][0]
+                    resultado["falhou"].append(falha_acao)
+                    alvo = acao.get("destino") or acao.get("arquivo") or falha_acao["texto"]
+                    viva.fim(ui.trilho(ui.erro("✗") + " " + rotulo + ui.fraco("parou em " + _rotulo_destino(alvo, proj))))
+                    return resultado
+                if parte["feito"]:
+                    feitos.append(acao)
+        except KeyboardInterrupt:
+            resultado["interrompido"] = True
+            viva.fim(ui.trilho(ui.aviso("■") + " " + rotulo + ui.fraco("interrompido")))
+            return resultado
+        atualizar = resultado.get("atualizar") or {}
+        if nome == "peças do kit" and atualizar.get("codigo") not in (0, None):
+            viva.fim(ui.trilho(ui.aviso("!") + " " + rotulo + ui.fraco("o atualizar deixou pendência")))
+            continue
+        valor = _valor_fase(nome, grupo, feitos, proj, resultado)
+        if valor or feitos:
+            viva.fim(ui.trilho(ui.ok("✓") + " " + rotulo + ui.fraco(valor)))
+        else:
+            resultado["ja"] += 1
+            viva.fim(ui.trilho(ui.fraco("· " + rotulo + "em dia")))
+    return resultado
+
+
+def agrupar_pendencias(pendencias):
+    """As pendências em dois grupos: as tarefas do agente, contadas por tipo, e as do usuário (git e
+    trava), que aparecem uma a uma, com o comando."""
+    tipos = {"documentos": 0, "arquivos": 0, "modulos": 0, "memoria": 0, "outras": 0}
+    do_usuario = []
+    for p in pendencias:
+        categoria, texto, onde = p.get("categoria"), p.get("texto") or "", p.get("onde") or ""
+        if categoria in ("git", "trava"):
+            do_usuario.append(p)
+        elif categoria == "módulo":
+            tipos["modulos"] += 1
+        elif categoria == "memória" or onde.endswith("precos.json"):
+            tipos["memoria"] += 1
+        elif categoria == "agente" and texto.startswith("escreva"):
+            tipos["documentos"] += 1
+        elif categoria == "agente" and texto.startswith("preencha"):
+            tipos["arquivos"] += 1
+        else:
+            tipos["outras"] += 1
+    return tipos, do_usuario
+
+
+def fechamento_tela(resultado, pendencias, kit, runtimes, segundos):
+    """O fim do fio: o que ficou pronto, o que o agente vai fazer (contado por tipo), o que é do usuário
+    (com o comando) e, por último, o peso com a frase para colar no agente."""
+    escritos = (sum(1 for t in resultado["feito"] if t.split(" ", 1)[0] in ("copia", "kit.json:"))
+                + aplicadas_do_kit(resultado.get("atualizar")))
+    tempo = ("%.1f s" % segundos).replace(".", ",")
+    if resultado["feito"]:
+        linhas = [ui.passo_feito("Instalado em " + tempo, ui.plural(escritos, "arquivo") + ", nada sobrescrito"
+                                 if escritos else "nada sobrescrito")]
+    else:
+        linhas = [ui.passo_feito("Tudo em dia", "nada foi escrito")]
+    tipos, do_usuario = agrupar_pendencias(pendencias)
+    itens = [("escreve a spec/ e o " + ("CLAUDE.md" if "claude" in (runtimes or []) else "AGENTS.md"),
+              tipos["documentos"], ("documento", "documentos")),
+             ("preenche o que só o projeto sabe", tipos["arquivos"], ("arquivo", "arquivos")),
+             ("decide os módulos do projeto", tipos["modulos"], ("módulo", "módulos")),
+             ("anota a memória e os preços", tipos["memoria"], ("item", "itens")),
+             ("cuida do resto do roteiro", tipos["outras"], ("tarefa", "tarefas"))]
+    itens = [i for i in itens if i[1]]
+    if itens:
+        linhas += [ui.trilho(), ui.trilho("O agente termina lendo o seu projeto:")]
+        largura_item = max(len(i[0]) for i in itens) + 3
+        linhas += [ui.trilho("  %-*s%s" % (largura_item, rotulo, ui.fraco(ui.plural(n, *formas))))
+                   for rotulo, n, formas in itens]
+    if do_usuario:
+        linhas += [ui.trilho(), ui.trilho("Falta você")]
+        adiadas = [p for p in do_usuario if (p.get("texto") or "").startswith("Sem resposta")]
+        if adiadas:
+            linhas.append(ui.trilho(ui.aviso("!") + " decidir o que ficou para depois"))
+            linhas.append(ui.trilho("  " + ui.acento(problemas.comando(problemas.NPX + " instalar"))
+                                    + ui.fraco("  pergunta só isso")))
+        col = max(20, ui.largura() - ui.RECUO - 2)
+        for p in do_usuario:
+            if p in adiadas:
+                continue
+            texto = " ".join((p.get("texto") or "").split())
+            comando_git = re.search(r"`(git add [^`]+)`", texto)
+            if comando_git:
+                linhas.append(ui.trilho(ui.aviso("!") + " commitar o .gitignore, que ganhou as linhas do kit"))
+                linhas.append(ui.trilho("  " + ui.acento(comando_git.group(1))))
+                continue
+            quebras = ui.envolver(texto, recuo=2, largura=col)
+            linhas.append(ui.trilho(ui.aviso("!") + " " + ui._comandos_em_destaque(quebras[0])))
+            linhas += [ui.trilho(ui._comandos_em_destaque(q)) for q in quebras[1:]]
+    agente = ("o Claude Code ou o OpenCode" if {"claude", "opencode"} <= set(runtimes or [])
+              else "o OpenCode" if "opencode" in (runtimes or []) else "o Claude Code")
+    linhas += [ui.trilho(), ui.peso(ui.destaque("Abra %s nesta pasta e cole:" % agente)),
+               " " * ui.RECUO + ui.acento(texto_frase(kit))]
+    for linha in linhas:
+        print(linha)
+
+
+def simular_tela(acoes, motor, ctx, proj, kit):
+    """O --simular no terminal: os arquivos por pasta, as pendências inteiras (é o diagnóstico) e a
+    frase no peso."""
+    for linha in arquivos_agrupados(acoes, proj):
+        print(linha)
+    pend = pendencias_do_estado(ctx, acoes, motor)
+    print(ui.trilho())
+    if pend:
+        print(ui.trilho(ui.aviso("! " + ui.plural(len(pend), "pendência") + " para o agente:")))
+        for linha in ui.pendencias(pend, largura=max(20, ui.largura() - ui.RECUO - 2)):
+            print(ui.trilho("  " + linha))
+        primeira, *resto = [p.strip() for p in dica_pendencias(pend).split("\n")]
+        print(ui.trilho(ui.fraco("roteiro: " + primeira)))
+        for parte in resto:  # os ids vão na corda também, cada linha pintada por inteiro
+            print(ui.trilho(ui.fraco("         " + parte)))
+    else:
+        print(ui.trilho(ui.ok("✓") + " nada pendente"))
+    print(ui.trilho())
+    print(ui.peso(ui.destaque("Para o agente continuar, cole:")))
+    print(" " * ui.RECUO + ui.acento(texto_frase(kit)))
 
 
 def main(argv=None):
@@ -612,16 +1004,15 @@ def main(argv=None):
                          + ", ".join(sujas) + "; commite ou descarte no kit antes de instalar",
                          1, "kit-sujo")
 
-    cabecalho(proj, a.simular, painel=ui.em_terminal(sys.stdout) and not a.pelo_atualizar)
+    tela = ui.em_terminal(sys.stdout)  # o fio é de quem olha o terminal, também dentro do atualizar
+    cabecalho(proj, a.simular, tela, a.reconfigurar, embutido=a.pelo_atualizar)
     tty = tem_terminal()
-    interativo = tty and not a.sem_perguntas and not a.simular
-    perguntar = None
-    if interativo:
-        from instalador import perguntas
-        perguntar = perguntas.perguntar
+    interativo = tty and not a.sem_perguntas and not a.simular and not a.recomendado
+    perguntar = perguntas.perguntar if interativo else None
     args = {"etapas": etapas, "runtimes": runtimes, "opcionais": opcionais, "ignorar": a.ignorar,
             "versionar": a.versionar, "trava": None if a.trava is None else a.trava == "sim",
-            "anterior": a.anterior, "reconfigurar": a.reconfigurar, "modelos": modelos_flag}
+            "anterior": a.anterior, "reconfigurar": a.reconfigurar, "modelos": modelos_flag,
+            "recomendado": a.recomendado, "tela": tela and interativo}
     padroes, avisou = {}, False
     while True:  # "voltar e corrigir" na confirmação refaz as perguntas com as respostas dadas
         try:
@@ -629,17 +1020,18 @@ def main(argv=None):
         except KeyboardInterrupt:  # Esc ou Ctrl-C nas perguntas: nada foi escrito, e a pessoa fica sabendo
             cancelada()
             return 130
-        r_plano = _resolver_e_planejar(r, a, etapas, kit, proj, manifesto, tty, interativo, avisou)
+        r_plano = _resolver_e_planejar(r, a, etapas, kit, proj, manifesto, tty, interativo, avisou, tela)
         if isinstance(r_plano, int):
             return r_plano
         ctx, acoes, motor = r_plano
         avisou = True
         if not interativo:
             break
-        imprimir_plano(acoes, motor, proj)
+        if not tela:
+            imprimir_plano(acoes, motor, proj)
         sys.stdout.flush()
         try:
-            escolha = perguntar_seguir()
+            escolha = perguntar_instalar(acoes, proj, a.pelo_atualizar) if tela else perguntar_seguir()
         except KeyboardInterrupt:
             cancelada()
             return 130
@@ -647,27 +1039,34 @@ def main(argv=None):
             padroes = {k: v for k, v in r["valor"].items() if r["origem"].get(k) == "tty"}
             continue
         if escolha == "cancelar":
-            print("instalação cancelada: nada foi escrito", file=sys.stderr)
+            if tela:
+                cancelada()
+            else:
+                print("instalação cancelada: nada foi escrito", file=sys.stderr)
             return 0
         break
 
     if a.simular:
+        if tela:
+            simular_tela(acoes, motor, ctx, proj, kit)
+            return 0
         imprimir_plano(acoes, motor, proj)
         mostrar_pendencias(pendencias_do_estado(ctx, acoes, motor))
         frase(kit)
         return 0
 
-    return _executar(a, acoes, motor, ctx, proj, kit)
+    return _executar(a, acoes, motor, ctx, proj, kit, tela)
 
 
-def _resolver_e_planejar(r, a, etapas, kit, proj, manifesto, tty, interativo, avisou):
+def _resolver_e_planejar(r, a, etapas, kit, proj, manifesto, tty, interativo, avisou, tela=False):
     """Do resolvido ao plano: o resumo das escolhas e as ações. Devolve (ctx, acoes, motor), ou o
     código de saída quando falta o que a etapa precisa."""
-    if r["valor"]["runtimes"]:
+    if r["valor"]["runtimes"] and not tela:
         print(ui.fraco("  runtime   " + ", ".join(r["valor"]["runtimes"])))
 
     if "maquina" in etapas and r["valor"]["runtimes"] is None and not interativo:
-        motivo = ("o --simular não pergunta" if a.simular and tty
+        motivo = ("o --recomendado não achou agente no projeto nem nesta máquina" if a.recomendado
+                  else "o --simular não pergunta" if a.simular and tty
                   else "sem terminal para perguntar")
         return falha(motivo + ", e a etapa maquina precisa dos runtimes: "
                      "passe --runtimes claude, opencode ou os dois", 2, "sem-terminal")
@@ -678,6 +1077,11 @@ def _resolver_e_planejar(r, a, etapas, kit, proj, manifesto, tty, interativo, av
         return falha(f"instalar: o kit está incompleto, falta o motor das etapas: {e}", 1, "kit-incompleto")
     ctx = montar_ctx(kit, proj, manifesto, r)
     acoes = planejar(ctx, etapas, motor)
+    if tela:  # a árvore suja já saiu na verificação; os avisos de modelo, no resumo
+        for linha in resumo_tela(r, acoes, proj):
+            print(linha)
+        print(ui.trilho())
+        return ctx, acoes, motor
     if not avisou:
         avisar_arvore_suja(proj)
     for linha in resumo_escolhas(r):
@@ -687,8 +1091,39 @@ def _resolver_e_planejar(r, a, etapas, kit, proj, manifesto, tty, interativo, av
     return ctx, acoes, motor
 
 
-def _executar(a, acoes, motor, ctx, proj, kit):
+def _executar_tela(a, acoes, motor, ctx, proj, kit):
+    """A execução no terminal: as fases, o erro com o caso do catálogo e o fechamento com o peso."""
+    inicio = time.monotonic()
+    resultado = executar_tela(acoes, motor, proj)
+    if resultado["interrompido"]:
+        return falha("instalar: interrompido com %s; o que foi aplicado fica, e rodar de novo refaz só "
+                     "o que falta" % ui.plural(len(resultado["feito"]), "ação aplicada", "ações aplicadas"), 130)
+    if resultado["falhou"]:
+        falha_acao = resultado["falhou"][0]
+        pid = problemas.da_falha(falha_acao)
+        caso = problemas.por_id(pid) or {}
+        print(ui.trilho())
+        for linha in ui.bloco_erro(falha_acao["motivo"], caso.get("causa"), caso.get("resolver") or (),
+                                   problemas.dica(pid)):
+            print(linha)
+        return 1
+    if a.pelo_atualizar:  # o atualizar continua o fio e fecha no peso dele
+        print(ui.passo_feito("Escolhas aplicadas", "a atualização segue"))
+        return 0
+    pendencias = pendencias_do_estado(ctx, acoes, motor)
+    atualizar = resultado.get("atualizar")
+    if atualizar is not None and atualizar.get("codigo") not in (0, None):
+        pendencias.extend(pendencias_do_atualizar(atualizar))
+    print(ui.trilho())
+    fechamento_tela(resultado, pendencias, kit, ctx["respostas"]["valor"].get("runtimes"),
+                    time.monotonic() - inicio)
+    return 0
+
+
+def _executar(a, acoes, motor, ctx, proj, kit, tela=False):
     """Escreve o plano, relata e devolve o código de saída."""
+    if tela:
+        return _executar_tela(a, acoes, motor, ctx, proj, kit)
     resultado = imprimir_execucao(acoes, motor, proj)
     if resultado["interrompido"]:
         return falha("instalar: interrompido com %d ação(ões) aplicadas; o que foi aplicado fica, e "

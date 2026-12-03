@@ -15,11 +15,12 @@ Para continuar uma instalação que ficou no meio, o `instalar` deduz o que falt
 
 ```bash
 K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do [ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}
-[ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos, ou export PRUMO=<caminho do kit>"; exit 1; }
+if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.2.0 caminho 2>/dev/null) || K=; fi
+[ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos (ou export PRUMO=<caminho do kit>), ou instale o Node para usar o npx"; exit 1; }
 python3 "$K/instalar.py" --projeto . --simular
 ```
 
-Leia as **pendências** e a última linha, a frase de passagem ("Continue a instalação do ambiente de IA. O kit está em ..."), e siga os passos deste roteiro que elas apontam. A frase basta sozinha: o agente não precisa da skill instalada. O `--simular` não escreve e não pergunta; para aplicar, siga para as chamadas por etapa dos Passos 2, 6 e 7, com as respostas que faltam.
+Leia as **pendências** e a última linha, a frase de passagem ("Continue a instalação do ambiente de IA. O kit está em ...", pelo clone; "... O kit: npx @bsdesenv/prumo@X caminho", pelo npm, que é a mesma rota da segunda linha acima), e siga os passos deste roteiro que elas apontam. A frase basta sozinha: o agente não precisa da skill instalada. O `--simular` não escreve e não pergunta; para aplicar, siga para as chamadas por etapa dos Passos 2, 6 e 7, com as respostas que faltam.
 
 Se o `spec/_fontes/kit.json` ainda não tem `runtimes` (a interrupção foi antes do Passo 6), acrescente `--runtimes` à chamada com os runtimes do projeto: sem TTY, o `--simular` precisa deles para simular a etapa `maquina`.
 

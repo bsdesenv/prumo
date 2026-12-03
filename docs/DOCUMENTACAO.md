@@ -1314,7 +1314,7 @@ prumo instalar [--projeto DIR] [--etapa ignorar|maquina|modelos|trava]...
                   [--runtimes claude,opencode] [--opcional CHAVE=sim|nao]...
                   [--modelo HARNESS:PAPEL=ID]...
                   [--ignorar maquina|time|nao] [--versionar nenhum|spec|docs|ambos] [--trava sim|nao] [--reconfigurar] [--anterior resolvido]
-                  [--simular] [--sem-perguntas]
+                  [--simular] [--sem-perguntas] [--recomendado]
 prumo atualizar [--aplicar] [--escolhas] [--projeto DIR] [--trocar CAMINHO] [--aceitar]
 prumo remover [--projeto DIR] [--simular] [--sem-perguntas] [--spec] [--memoria]
 prumo caminho
@@ -1352,6 +1352,13 @@ prumo --help | --version
   apareça em `opencode models` desta máquina. Flag inválida sai 2.
 - `--simular` não escreve e nunca pergunta. Mostra as ações, as pendências e a frase de passagem.
   Por não perguntar, a etapa `maquina` sem `--runtimes` sai 2, também no terminal.
+- `--recomendado` instala o recomendado sem perguntar: o caminho do Enter na entrada do terminal
+  (seção 16B.3). Responde, como flag, o que a flag e o `kit.json` não responderam: os agentes do
+  projeto ou desta máquina, os extras ligados por padrão (custo e rodapé só com o Claude; commits pelo
+  sinal do projeto), os modelos do Claude (opus na sessão, sonnet no pleno, haiku no leve) e o git
+  (`--ignorar maquina`, `--versionar spec`, `--trava sim`), com as condições das perguntas: o git só
+  na raiz, a trava só sem hook próprio. O OpenCode não tem recomendado e fica pendente. O resumo
+  imprime cada valor. Sem agente no projeto nem na máquina, e sem `--runtimes`, sai 2.
 - Nunca sobrescreve. Arquivo que já existe fica e entra na lista do que foi pulado. A exceção é o
   campo `model:` dos agentes e as chaves de modelo do `opencode.json`: só resposta explícita (`--modelo`
   ou pergunta no TTY) troca o modelo que o projeto escreveu; o padrão aplicado só preenche
@@ -1362,8 +1369,9 @@ prumo --help | --version
 - Árvore do projeto suja: avisa e segue.
 - Saídas: 0 deu certo, com ou sem pendência; 1 falhou; 2 uso errado; 130 interrompido. Pendência
   não é falha. Ação que falhou no meio (permissão negada, disco cheio, o git do projeto que recusa,
-  exceção do `atualizar`) sai com `✗` e o motivo, e a execução para nela. A caixa "Instalação
-  interrompida" diz quantas ações já foram aplicadas, e o roteiro sai do tipo da ação. O que foi
+  exceção do `atualizar`) sai com `✗` e o motivo, e a execução para nela. Em pipe, a caixa
+  "Instalação interrompida" diz quantas ações já foram aplicadas; no terminal, a fase que parou leva
+  o `✗` e o erro mostra o caso do catálogo. O roteiro sai do tipo da ação. O que foi
   aplicado fica, e rodar de novo refaz só o que falta. Ctrl-C nas perguntas sai 130 sem nada
   escrito; na execução, sai 130 dizendo quantas ações foram aplicadas.
 - Na tela, cada ação leva um glifo: `✓` escrita agora, `!` só a pendência de verdade, `✗` falhou e
@@ -1381,19 +1389,66 @@ prumo --help | --version
 
 ### 16B.3. A abertura, as perguntas e a divisão com o agente
 
-Num terminal, o `instalar` abre com uma caixa: versão, o que o kit é, o que ele instala, o
-repositório, a licença e o autor (lido do `LICENSE`). Em pipe, chamado pelo `atualizar`, no
-`atualizar` e no `remover`, a abertura é uma linha só, `prumo vX.Y.Z · remoção`: a caixa
-empurrava para fora da tela o plano do que sai. As perguntas são
-menus: `↑/↓` move, espaço marca (`runtimes` e módulos), Enter confirma, `←` ou Backspace volta à
-pergunta anterior (com a resposta dada como padrão; no modo linha, `<`), Esc/Ctrl-C cancela. Na
-escolha múltipla, o marcado aparece como `[✓]`, em verde, e o desmarcado como `[ ]`, esmaecido fora
-do cursor; o rodapé conta os marcados, e as dicas começam na mesma coluna. Na escolha única não
-há bolinha nem caixa: só o `❯` e a opção do cursor em destaque. Os
-modelos também são menu, com os aliases do Claude ou a lista de `opencode models` da máquina. A
-lista do OpenCode sai agrupada pelo provedor e, com mais de 10 opções, digitar filtra pelo nome
-(Backspace apaga o filtro antes de voltar). O `opencode models` só roda depois que a pessoa escolhe
-o OpenCode, e a primeira pergunta, a de agentes, sai sem total, porque o total depende dela. Sem TTY vale o modo linha. No fim, a pergunta vira uma linha `◆ Título  resposta`.
+Num terminal, o `instalar` corre num fio só, o fio de prumo da marca. Abre com uma linha
+(`•  prumo vX.Y.Z · instalação do ambiente de IA`) e confere o projeto antes de perguntar: o git na
+raiz, as versões do Node e do Python, os agentes instalados nesta máquina, a árvore suja e o ambiente
+anterior. O que pede atenção aparece ali, quando ainda ajuda a decidir. Depois vêm as perguntas, o
+resumo, a instalação com uma linha por fase e o fim, no "o" amarelo, o peso, com a frase para colar no
+agente como última linha. A pergunta da vez tem `◆` no amarelo; a respondida vira `◇  Agentes  Claude
+Code`, que fica no histórico. O `atualizar` e o `remover` correm no mesmo fio: o topo, o projeto
+conferido (no `atualizar`, a versão instalada e a do kit), as perguntas no seletor (a escolha nova do
+kit, reabrir as escolhas, trocar ou manter a peça editada, apagar ou manter a sobra e a confirmação
+da remoção, em que Enter vale não), o diagnóstico contado por estado ou o plano do que sai e do que
+fica, e o fim no peso: o veredito, com o que fazer embaixo e, quando há trabalho do agente, a frase
+pela porta; no `remover`, o caminho do backup e como instalar de novo. Chamado pelo `atualizar`, o
+`instalar` corre no mesmo fio, sem repetir a abertura, e fecha com "Escolhas aplicadas". Em pipe,
+chamado pelo `atualizar`, e no `--simular` sem terminal, a saída é a de sempre: a linha
+`prumo vX.Y.Z · instalação`, o projeto, o resumo em caixa, o plano, a lista inteira das pendências e a
+frase. É dali que o roteiro do agente lê o que falta.
+
+As perguntas são menus: `↑/↓` move, espaço marca (`runtimes` e módulos), Enter confirma, `←` ou
+Backspace volta à pergunta anterior (com a resposta dada como padrão; no modo linha, `<`), Esc/Ctrl-C
+cancela e `?` mostra a explicação, quando há. Na escolha múltipla, o marcado aparece como `[✓]`, em
+verde, e o desmarcado como `[ ]`, esmaecido fora do cursor; o rodapé conta os marcados, e as dicas
+começam na mesma coluna. Na escolha única não há bolinha nem caixa: só o `❯` e a opção do cursor no
+amarelo. Os modelos também são menu, com os aliases do Claude ou a lista de `opencode models` da
+máquina. A lista do OpenCode sai agrupada pelo provedor e, com mais de 10 opções, digitar filtra pelo
+nome (Backspace apaga o filtro antes de voltar). O `opencode models` só roda depois que a pessoa
+escolhe o OpenCode. Sem TTY vale o modo linha, com o passo `(n/total)` antes de cada título.
+
+Numa instalação nova no terminal, depois dos agentes vem a entrada: "Como você quer instalar?".
+**Recomendado** responde num Enter tudo o que tem recomendado, e a prévia sob as opções diz, linha por
+linha, o que ele faz: os extras ligados por padrão, os modelos do Claude (opus na sessão, sonnet no
+pleno, haiku no leve) e o git (a configuração da IA só nesta máquina, a `spec/` no git, a `docs/` fora
+e a trava ligada). Escolher o recomendado vale como resposta a cada linha, git incluído, porque a tela
+mostra cada mudança antes do Enter. A prévia segue as condições das perguntas: custo e rodapé só com o
+Claude, commits pelo sinal do projeto, o git só na raiz e a trava só sem hook próprio. O OpenCode não
+tem recomendado, porque a lista é a da máquina: as perguntas de modelo dele aparecem nos dois
+caminhos, e a ajuda explica a escada dele (do leve para a sessão, e da sessão para o pleno).
+**Personalizar** abre os extras, os modelos do Claude numa tela (sessão, pleno e leve, na ordem da
+escada, `←/→` trocando o modelo e um aviso quando dois papéis ficam com o mesmo), os do OpenCode nas
+listas e o git numa tela (a configuração da IA, a `spec/`, a `docs/` e a trava, cada valor com o que
+faz e como desfazer), todos com o recomendado já marcado. Na tela, `↑/↓` escolhe a linha, `←/→`
+troca o valor, Enter confirma e Backspace volta. Pergunta solta, como numa reexecução que só pergunta
+a trava, continua seletor simples. `--reconfigurar` e "voltar e corrigir" vão direto às escolhas, sem
+a entrada, e `--recomendado` faz o caminho do Enter sem perguntar.
+
+Os agentes instalados nesta máquina (`claude` e `opencode` no PATH; `PRUMO_CLAUDE` e `PRUMO_OPENCODE`
+trocam o binário, e `PRUMO_SEM_DETECCAO` desliga a busca) só marcam a pergunta de agentes no terminal.
+No modo linha, o padrão continua o das pastas do projeto: script e CI não mudam de resposta por causa
+da máquina.
+
+No terminal, o resumo diz em português o que vai acontecer, com os nomes das perguntas, e quantos
+arquivos vão ser escritos no projeto e na memória do agente; "Instalar agora?" oferece instalar, ver
+os arquivos agrupados por pasta, voltar e corrigir, ou cancelar. O fim conta as tarefas do agente por
+tipo (os documentos que ele escreve, os arquivos que preenche, os módulos que decide, a memória e os
+preços) e lista só o que é do usuário, com o comando: decidir o que ficou para depois
+(`npx @bsdesenv/prumo@1.2.0 instalar`, que pergunta só isso) e o commit do `.gitignore` que ganhou as
+linhas do kit. A lista inteira fica para o agente, no `--simular`. O erro conhecido mostra, no próprio
+erro, o caso do catálogo de problemas (a causa e os passos, com os comandos no amarelo); em pipe, a
+mensagem e a linha `roteiro:`. Pelo clone, a frase de passagem traz o caminho do kit; pelo npm, traz
+`O kit: npx @bsdesenv/prumo@1.2.0 caminho`, que acha o kit mesmo depois de o npm limpar o cache onde o
+npx o pôs.
 
 O `instalar` faz o que é determinístico ou o que o usuário consentiu de forma explícita. O
 julgamento fica com o agente.
@@ -1428,7 +1483,8 @@ nao` e `--trava nao` ficam gravados, para não voltarem como pendência.
 
 O `instalar` não guarda progresso: olha o projeto e deduz o que falta. Cada pendência diz o passo,
 o lugar e o que fazer. O `--simular` as lista junto com a frase pronta para colar no agente:
-"Continue a instalação do ambiente de IA. O kit está em ...". A retomada, com o que cada pendência
+"Continue a instalação do ambiente de IA. O kit está em ..." (pelo npm, "O kit: npx
+@bsdesenv/prumo@1.2.0 caminho"). A retomada, com o que cada pendência
 aponta, está na seção "Retomar" do [`COMO-REPLICAR.md`](../COMO-REPLICAR.md). Na primeira rodada sem
 `kit.json`, se o projeto já tem `CLAUDE.md`, `AGENTS.md`, `.claude/`, `.opencode/`, `opencode.json`
 ou `.mcp.json`, o `instalar` grava a lista em `anterior`; a pendência do Passo 1B fica até o agente
@@ -1445,16 +1501,17 @@ não responderam.
 
 | # | Chave | Pergunta, no stderr | Padrão mostrado | Quando aparece |
 |---|---|---|---|---|
-| 1 | `runtimes` | Quais assistentes de IA você usa neste projeto? `claude`, `opencode` ou os dois | os detectados: `.claude/` dá `claude`; `.opencode/` ou `opencode.json` dá `opencode`. Sem detecção, não há padrão, e Enter repete | etapa `maquina` |
+| 1 | `runtimes` | Quais assistentes de IA você usa neste projeto? `claude`, `opencode` ou os dois | os detectados: `.claude/` dá `claude`; `.opencode/` ou `opencode.json` dá `opencode`; no terminal, sem pasta, os instalados nesta máquina. Sem detecção, não há padrão, e Enter repete | etapa `maquina` |
 | 2 | `módulos` | Quais extras ligar? `custo`, `rodapé` e `release` (rótulo "commits") | `custo` e `rodapé` ligados; `release` pelo sinal | etapa `maquina`; `custo` e `rodapé` só com `claude` na lista final de runtimes |
-| 3–8 | `modelo.HARNESS.PAPEL` | Qual modelo você usa (`principal`), o modelo para tarefas simples (`leve`) e para tarefas difíceis (`pleno`), em cada runtime escolhido? É seletor com os aliases do Claude ou a lista de `opencode models`; um id `claude-...` fora dos aliases entra por `--modelo` | no Claude, `haiku` no leve e `sonnet` no pleno; a sessão e o OpenCode ficam pendentes | etapa `modelos`; no OpenCode, só com a lista de `opencode models` |
+| 3–8 | `modelo.HARNESS.PAPEL` | Qual modelo você usa (`principal`), o modelo para tarefas simples (`leve`) e para tarefas difíceis (`pleno`), em cada runtime escolhido? É seletor com os aliases do Claude ou a lista de `opencode models`; um id `claude-...` fora dos aliases entra por `--modelo` | no Claude, `haiku` no leve e `sonnet` no pleno; a sessão e o OpenCode ficam pendentes. No terminal, o recomendado e a tela dos modelos marcam também `opus` na sessão | etapa `modelos`; no OpenCode, só com a lista de `opencode models` |
 | 9 | `versionar` | Guardar a spec/ e a docs/ no git do projeto? `nenhum`, `spec`, `docs` ou `ambos`, cada um com o efeito ao lado | nenhum: Enter decide depois | etapa `ignorar`, com git na raiz do projeto |
 | 10 | `ignorar` | Deixar a configuração da IA fora do git? `maquina`: `.git/info/exclude`, só nesta máquina; `time`: `.gitignore`, vale para o time e pede commit seu; `nao`. Em `maquina` e em `time`, o `docs/` vai no `.gitignore`, que vale para o time todo, salvo se `versionar` manda versionar o `docs/` | nenhum: Enter decide depois | etapa `ignorar`, com git na raiz do projeto |
-| 11 | `trava` | Barrar commit de arquivo que não deve ir ao git? Grava `core.hooksPath = spec/_fontes/hooks` no `.git/config` deste clone | nenhum: Enter decide depois | etapa `trava`, com git na raiz, sem hook próprio e sem outro `core.hooksPath` |
+| 11 | `trava` | Ligar as travas de commit neste clone? Grava `core.hooksPath = spec/_fontes/hooks` no `.git/config` deste clone: o `pre-commit` barra o material de IA (e o que o projeto listar no `naoversionar` do `kit.json`), e o `commit-msg` barra o commit de código que a `spec/` descreve sem a `spec/` junto, mais o commitlint quando o projeto o tem. Segredo como o `.env` só é barrado se o projeto o listar | nenhum: Enter decide depois | etapa `trava`, com git na raiz, sem hook próprio e sem outro `core.hooksPath` |
 
 - Enter aceita o padrão mostrado, e isso conta como resposta.
 - As perguntas de consentimento (`versionar`, `ignorar` e `trava`) não têm padrão: Enter deixa
-  pendente, sem gravar. As de modelo sem padrão também ficam pendentes.
+  pendente, sem gravar. As de modelo sem padrão também ficam pendentes. No terminal, o recomendado e a
+  tela do git trazem os valores recomendados marcados e à vista: ali, o Enter é a resposta.
 - Aceita `s`, `sim`, `n`, `nao` e `não`, sem diferença de caixa. Resposta inválida repete a pergunta
   com as opções válidas.
 - Depois das perguntas vem o resumo do que vai ser feito, com o mesmo texto do `--simular`, e
@@ -1593,7 +1650,7 @@ pelo GitHub.
 A publicação usa OIDC (`id-token: write`), sem token guardado; o `NPM_TOKEN` não existe. Ela exige
 que o `repository.url` do `package.json` bata exatamente com o repositório, que é público. Se a
 versão aprovada pelo stage leva o atestado de proveniência, confere-se na primeira publicação, com
-`npm audit signatures` num projeto de teste. O painel e os resumos apontam para a página do pacote. Publicar da máquina do mantenedor ou direto por OIDC sem o
+`npm audit signatures` num projeto de teste. O resumo de fim em pipe aponta para a página do pacote. Publicar da máquina do mantenedor ou direto por OIDC sem o
 stage foram descartados: o primeiro sai de uma árvore local, sem o `testar.sh` e o portão de versão
 do CI, e o segundo não tem portão humano.
 
@@ -1623,22 +1680,24 @@ para trás.
 - **A confirmação tem padrão não**: no terminal, o resumo do que sai e um seletor `❯ não/sim` com
   o cursor em "não" — Enter não remove. O resumo é por pasta, com verbo e contagem (`apagar
   .claude/ (52 arquivos, 8 pastas vazias)`, `tirar do .gitignore (2 linhas do kit)`); a lista
-  arquivo por arquivo fica no backup. A abertura é uma linha, e a conclusão é uma caixa, como no
-  `instalar`. Sem terminal, `--sem-perguntas` é obrigatória (saída 2 sem ela). Terminal é stdin e
+  arquivo por arquivo fica no backup. No terminal, o plano corre no fio e o fim cai no peso, com o
+  caminho do backup e o comando que instala de novo, como no `instalar`; em pipe, a conclusão é uma
+  caixa. Sem terminal, `--sem-perguntas` é obrigatória (saída 2 sem ela). Terminal é stdin e
   stderr num TTY: `NO_COLOR` só tira a cor, e com `TERM=dumb` a confirmação sai em linha (`[s/N]`).
 - **`--simular`** lista o plano e as pendências, sem escrever nem gravar backup.
 - A segunda execução não tem nada a fazer. As saídas são as do instalar: 0 com ou sem pendência,
   1 falha, 2 uso errado, 130 interrompido. O caminho do backup sai na tela antes de apagar. Ação
-  que falha no meio sai com `✗` e o motivo na caixa "Remoção interrompida", com o roteiro
-  `acao-falhou`, e rodar de novo apaga o que sobrou.
+  que falha no meio sai com `✗` e o motivo (em pipe, na caixa "Remoção interrompida"; no terminal,
+  com o caso do catálogo no próprio erro), com o roteiro `acao-falhou`, e rodar de novo apaga o que
+  sobrou.
 - A apresentação é a do instalador: cabeçalho, etapas com `✓` e pendências numeradas, cada uma
   com a categoria em palavra (`memória`, `editado`, `git`, `spec`; no `instalar`, `agente`,
   `modelo`, `módulo`, `sobra`, `git`, `trava`, `atualização`) e o caminho com `~`; cor só em
   terminal, com `NO_COLOR` e `TERM=dumb` respeitados.
-- As cores são as do site (`instalador/ui.py`): a tinta do próprio terminal, cinza nas bordas e
-  no secundário, a placa amarela com o `o` do logo na abertura e o amarelo de segurança `#ffe600` como
-  único acento (o ponteiro dos seletores, a barra e a frase do próximo passo). Verde, âmbar e
-  vermelho ficam para o estado: feito, pendência e falha.
+- As cores são as do site (`instalador/ui.py`): a tinta do próprio terminal, cinza na corda do fio
+  e no secundário, a placa amarela com o `o` do logo no fim do fio, o peso, e o amarelo de segurança
+  `#ffe600` como único acento (o `◆` da pergunta da vez, o ponteiro dos seletores, a barra e a frase
+  do próximo passo). Verde, âmbar e vermelho ficam para o estado: feito, pendência e falha.
 
 ---
 

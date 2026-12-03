@@ -9,6 +9,7 @@ teste vermelho.
 """
 import hashlib
 import os
+os.environ.setdefault("PRUMO_SEM_DETECCAO", "1")  # a máquina não marca agentes: o teste é o mesmo em toda máquina
 import re
 import pty
 import select
@@ -119,9 +120,9 @@ def rodar(kit, proj, *args):
                             "--projeto", proj, *args], capture_output=True, text=True)
 
 
-def pty_rodar(kit, proj, resposta, ambiente=None, marca=b"\xe2\x97\x87"):
+def pty_rodar(kit, proj, resposta, ambiente=None, marca=b"\xe2\x97\x86"):
     """Roda o remover num terminal de verdade e devolve (código, saída). A resposta vai depois da
-    marca da pergunta: o ◇ do seletor, ou o [s/N] da confirmação em linha."""
+    marca da pergunta: o ◆ do seletor, ou o [s/N] da confirmação em linha."""
     pid, fd = pty.fork()
     if pid == 0:
         os.execve(sys.executable, [sys.executable, os.path.join(kit, "remover.py"),
@@ -327,6 +328,10 @@ def main():
         conferir("seta para sim na confirmação remove em pty",
                  codigo == 0 and not os.path.exists(os.path.join(proj3, "spec/_fontes/um.txt")))
         conferir("em pty a saída tem cor e cabeçalho", "\x1b[" in saida and "remoção" in saida)
+        limpa = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", saida)
+        conferir("em pty o plano corre no fio e o fim cai no peso, com o backup e como instalar de novo",
+                 "◇  Plano" in limpa and "Remoção concluída" in limpa and "Backup em " in limpa
+                 and "Para instalar de novo:" in limpa)
 
         # --- mutação: pular o backup ---
         caminho_fonte = os.path.join(AQUI, "remover.py")

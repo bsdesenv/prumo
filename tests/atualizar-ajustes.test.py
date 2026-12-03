@@ -39,6 +39,13 @@ class CaixaFixa:
     def envolver(txt, recuo=0, largura=None):
         return ui.envolver(txt, recuo=recuo, largura=largura)
 
+    RECUO = ui.RECUO  # o fio: a corda e a coluna do texto, como no ui de verdade, sem cor
+    MARGEM = ui.MARGEM
+
+    @staticmethod
+    def trilho(texto="", saida=None, erro=None):
+        return ui.MARGEM + "│" + (("  " + texto) if texto else "")
+
 falhas = []
 
 
@@ -160,7 +167,7 @@ gravado_escolhas = {"runtimes": ["claude"], "opcionais": {"custo": True, "rodape
 linha = at.linha_escolhas(proj, gravado_escolhas)
 conferir("escolhas: diz o gravado (agentes, módulos, ignore, versionar, trava)",
          all(t in linha for t in ("agentes claude", "módulos custo", "ignorar time", "versionar docs",
-                                  "trava True")))
+                                  "trava sim")))
 conferir("escolhas: diz o comando de mudança com --reconfigurar",
          ("npx @bsdesenv/prumo@" in linha or "instalar.py" in linha) and "instalar" in linha
          and "--projeto " + proj in linha and "--reconfigurar" in linha)
@@ -175,10 +182,12 @@ with contextlib.redirect_stdout(saida):
     at.imprimir_detalhe(prefixo, corpo, CaixaFixa)
 linhas = saida.getvalue().splitlines()
 conferir("detalhe: nenhuma linha passa da largura da caixa", all(len(l) <= 50 for l in linhas))
-conferir("detalhe: a continuação fica alinhada ao texto",
-         linhas[0].startswith(prefixo) and all(l.startswith(" " * len(prefixo)) for l in linhas[1:]))
+corda = "  │  "  # no terminal, a margem do prefixo vira a corda do fio
+conferir("detalhe: no terminal, a linha corre na corda, e a continuação fica alinhada ao texto",
+         linhas[0].startswith(corda + prefixo[2:])
+         and all(l.startswith(corda + " " * len(prefixo[2:])) for l in linhas[1:]))
 conferir("detalhe: não quebra palavra",
-         set(sum((l.split() for l in linhas), [])) <= set((prefixo + corpo).split()))
+         set(sum((l.replace("│", " ").split() for l in linhas), [])) <= set((prefixo + corpo).split()))
 saida = io.StringIO()
 with contextlib.redirect_stdout(saida):
     at.imprimir_detalhe(prefixo, corpo, None)

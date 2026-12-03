@@ -47,6 +47,18 @@ elif cena == "trava":
     itens = [respostas.item("trava", "simnao", None, True, passo=(4, 4))]
 elif cena == "modelo":
     itens = [respostas.item_modelo("claude", "principal", None, passo=(5, 6))]
+elif cena in ("tela", "tela-oc"):  # o lote depois dos agentes numa instalação nova: extras, os três papéis e o git
+    itens = [{{"chave": "modulos", "titulo": "Quais extras ligar?", "ajuda": [], "tipo": "modulos",
+              "opcoes": ["custo", "rodape", "release"], "padrao": ["custo", "rodape"], "consentimento": False,
+              "rotulos": {{"custo": "custo", "rodape": "rodapé", "release": "commits"}}, "dicas": {{}}}},
+             respostas.item_modelo("claude", "principal", None),
+             respostas.item_modelo("claude", "leve", None, "haiku"),
+             respostas.item_modelo("claude", "pleno", None, "sonnet"),
+             respostas.item("versionar", "escolha", None, True, list(respostas.VERSIONAR)),
+             respostas.item("ignorar", "escolha", None, True, list(respostas.IGNORAR)),
+             respostas.item("trava", "simnao", None, True)]
+    if cena == "tela-oc":  # com o OpenCode, o recomendado ainda pergunta o modelo dele: dá para voltar
+        itens.append(respostas.item_modelo("opencode", "principal", ["google/x", "google/y"]))
 else:
     itens = [{{"chave": "modulos", "titulo": "Quais extras ligar?",
               "ajuda": [], "tipo": "modulos", "opcoes": ["custo", "rodape", "release"],
@@ -76,7 +88,7 @@ def ler_ate(fd, alvo, prazo=15):
     return bytes(lido)
 
 
-def cena_pty(nome, teclas, prazo=15, primeiro=b"\xe2\x97\x87"):
+def cena_pty(nome, teclas, prazo=15, primeiro=b"\xe2\x97\x86"):
     pid, fd = pty.fork()
     if pid == 0:
         os.execve(sys.executable, [sys.executable, "-c", CODIGO.format(kit=AQUI), nome],
@@ -96,6 +108,35 @@ def cena_pty(nome, teclas, prazo=15, primeiro=b"\xe2\x97\x87"):
         if "RESULT:" in linha:
             return codigo, linha.split("RESULT:", 1)[1], texto
     return codigo, None, texto
+
+
+def cena_pty_passos(nome, passos, prazo=15):
+    """Como cena_pty, mas tela a tela: espera cada texto aparecer e só então manda as teclas dele. O
+    seletor descarta o que foi digitado antes de a tela abrir (TCSAFLUSH), de propósito: um Enter a mais
+    não confirma a tela seguinte sem ela ter sido vista."""
+    pid, fd = pty.fork()
+    if pid == 0:
+        os.execve(sys.executable, [sys.executable, "-c", CODIGO.format(kit=AQUI), nome], dict(os.environ))
+    lido = bytearray()
+    for texto, teclas in passos:
+        alvo = texto.encode("utf-8")
+        while alvo not in lido:
+            mais = ler_ate(fd, alvo, prazo)
+            if not mais:
+                break
+            lido.extend(mais)
+        lido = bytearray(lido.split(alvo, 1)[1]) if alvo in lido else lido
+        os.write(fd, teclas)
+    saida = ler_ate(fd, b"RESULT:", prazo)
+    if b"RESULT:" not in saida:
+        os.kill(pid, signal.SIGKILL)
+    _, status = os.waitpid(pid, 0)
+    os.close(fd)
+    texto = saida.decode("utf-8", "replace")
+    for linha in texto.splitlines():
+        if "RESULT:" in linha:
+            return (os.WEXITSTATUS(status) if os.WIFEXITED(status) else -1), linha.split("RESULT:", 1)[1], texto
+    return -1, None, texto
 
 
 def rodar(itens, entradas):
@@ -120,7 +161,7 @@ def main():
     r, linhas = rodar([SIMNAO], "\n")
     conferir("sim/não: responde o padrão com Enter", r == {"trava": True})
     conferir("sim/não: o título é a linha de pergunta",
-             any("(2/5) Barrar commit de arquivo que não deve ir ao git?" in l for l in linhas))
+             any("(2/5) Ligar as travas de commit neste clone?" in l for l in linhas))
     conferir("sim/não: a ajuda sai indentada em linha própria",
              any(l.startswith("      Antes de cada commit") for l in linhas))
     conferir("sim/não: o prompt traz a dica e o símbolo",
@@ -333,12 +374,39 @@ def main():
     codigo, resultado, saida = cena_pty("trava", b"\x1b[B\r")
     conferir("pty consentimento: seta para sim, Enter devolve verdadeiro, com a ajuda",
              codigo == 0 and json.loads(resultado) == {"trava": True}
-             and "segredos" in saida)
+             and "barram" in saida and "kit.json" in saida)
 
     codigo, resultado, saida = cena_pty("modulos", b" \r")
     conferir("pty módulos: espaço desmarca o custo e Enter devolve o rodapé",
              codigo == 0 and json.loads(resultado) == {"modulos": ["rodape"]}
              and "rodapé" in saida)
+
+    # --- o fluxo do terminal: a entrada, o recomendado e a tela do git ---
+    recomendado = {"modulos": ["custo", "rodape"], "modelo.claude.principal": "opus",
+                   "modelo.claude.leve": "haiku", "modelo.claude.pleno": "sonnet",
+                   "versionar": "spec", "ignorar": "maquina", "trava": True}
+    codigo, resultado, saida = cena_pty("tela", b"\r")
+    conferir("tela: Enter na entrada responde o recomendado, git incluído, e a prévia diz o que ele faz",
+             codigo == 0 and json.loads(resultado) == recomendado and "O recomendado faz isto:" in saida
+             and "opus na sessão" in saida)
+    codigo, resultado, saida = cena_pty_passos("tela", [("Como você quer instalar?", b"\x1b[B\r"),
+                                                        ("Quais extras", b"\r"),
+                                                        ("Modelos do Claude Code", b"\r"),
+                                                        ("O que vai ao git?", b"\x1b[C\r")])
+    conferir("tela: personalizar abre as telas com o recomendado marcado, e → troca a configuração da IA",
+             codigo == 0 and json.loads(resultado) == dict(recomendado, ignorar="time")
+             and "configuração da IA" in saida)
+
+    codigo, resultado, saida = cena_pty_passos("tela-oc", [("Como você quer instalar?", b"\r"),
+                                                           ("você usa no OpenCode", b"\x1b[D"),
+                                                           ("Como você quer instalar?", b"\x1b[B\r"),
+                                                           ("Quais extras", b"\r"),
+                                                           ("Modelos do Claude Code", b"\r"),
+                                                           ("você usa no OpenCode", b"\r"),
+                                                           ("O que vai ao git?", b"\x1b[D\r")])
+    conferir("tela: depois do recomendado, voltar e deixar a configuração para depois não herda o recomendado",
+             codigo == 0 and "ignorar" not in json.loads(resultado)
+             and json.loads(resultado).get("versionar") == "spec")
 
     codigo, resultado, saida = cena_pty("modelo", b"\x1b[B\x1b[B\r",
                                         primeiro=b"Qual modelo")

@@ -546,10 +546,28 @@ def escolhas_na_atualizacao(proj, gravado):
     instalar = os.path.join(KIT, "instalar.py")
     git = gravado.get("git") if isinstance(gravado.get("git"), dict) else {}
     if respostas_mod.na_raiz_git(proj) and "versionar" not in git \
-            and perguntar_sim_nao("Escolha nova do kit: versionar spec/ e docs/ no git. Responder agora?", True):
+            and confirmar_no_fio("Escolha nova do kit: versionar spec/ e docs/ no git. Responder agora?", True):
         subprocess.run([sys.executable, instalar, "--projeto", proj, "--etapa", "ignorar", "--pelo-atualizar"])
-    if perguntar_sim_nao("Mudar alguma escolha anterior (agentes, módulos, ignore, versionar, trava)?", False):
+    if confirmar_no_fio("Mudar alguma escolha anterior (agentes, módulos, ignore, versionar, trava)?", False):
         subprocess.run([sys.executable, instalar, "--projeto", proj, "--reconfigurar", "--pelo-atualizar"])
+
+
+def confirmar_no_fio(texto, padrao):
+    """Sim ou não no seletor do fio, quando há terminal para ele; senão, a linha [S/n]. Esc e Ctrl-C
+    valem não, como na linha."""
+    try:
+        sys.path.insert(0, KIT)
+        from instalador import terminal
+        if terminal.disponivel():
+            try:
+                resposta = terminal.confirmar(texto, padrao)
+            except KeyboardInterrupt:
+                return False
+            if resposta is not None:
+                return resposta
+    except ImportError:
+        pass
+    return perguntar_sim_nao(texto, padrao)
 
 
 def linha_escolhas(proj, gravado):
@@ -565,7 +583,8 @@ def linha_escolhas(proj, gravado):
         partes.append("módulos " + ", ".join(modulos))
     for chave in ("ignorar", "versionar", "trava"):
         if chave in git:
-            partes.append(f"{chave} {git[chave]}")
+            valor = {True: "sim", False: "nao"}.get(git[chave], git[chave]) if isinstance(git[chave], bool) else git[chave]
+            partes.append(f"{chave} {valor}")
     resumo = " · ".join(partes) or "sem escolhas gravadas"
     return problemas_mod.comando(f"escolhas  {resumo}. Para mudar: {problemas_mod.NPX} instalar "
             f"--projeto {proj} --reconfigurar")
@@ -795,72 +814,87 @@ def imprimir_detalhe(prefixo, corpo, ui_mod):
     if ui_mod is None or not ui_mod.em_terminal():
         print(prefixo + corpo)
         return
-    recuo = len(ui_mod.sem_ansi(prefixo))
-    quebras = ui_mod.envolver(corpo, recuo=recuo, largura=ui_mod.largura())
-    print(prefixo + quebras[0])
+    # No terminal, a linha corre na corda do fio: a margem do prefixo vira "  │  ".
+    frente = prefixo[2:] if prefixo.startswith("  ") else prefixo
+    recuo = len(ui_mod.sem_ansi(frente))
+    quebras = ui_mod.envolver(corpo, recuo=recuo, largura=max(20, ui_mod.largura() - ui_mod.RECUO))
+    print(ui_mod.trilho(frente + quebras[0]))
     for linha in quebras[1:]:
-        print(linha)
+        print(ui_mod.trilho(linha))
 
 
 def imprimir_resumo_tty(ui_mod, itens, aplicadas, aplicar):
-    """Resumo curto antes do detalhe por arquivo, com estados e contagens do diagnóstico real."""
+    """O diagnóstico no fio, antes do detalhe por arquivo: as peças contadas por estado."""
     em_dia = _conta(itens, ("ok",))
     disponiveis = _conta(itens, ("defasada", "falta", "modo"))
     revisao = _conta(itens, ("editada", "sobra"))
     fora = _conta(itens, ("fora",))
     linhas = []
+    if aplicar and aplicadas:
+        linhas.append(ui_mod.ok("✓") + " " + ui_mod.plural(aplicadas, "peça aplicada", "peças aplicadas")
+                      + " nesta execução")
     if em_dia:
-        linhas.append(ui_mod.ok("✓ %d peça(s) em dia" % em_dia))
+        linhas.append(ui_mod.ok("✓") + " " + ui_mod.plural(em_dia, "peça em dia", "peças em dia"))
     if disponiveis:
-        nome = "atualização disponível" if disponiveis == 1 else "atualizações disponíveis"
-        linhas.append(ui_mod.aviso("! %d %s" % (disponiveis, nome)))
+        linhas.append(ui_mod.aviso("!") + " " + ui_mod.plural(disponiveis, "atualização disponível",
+                                                              "atualizações disponíveis"))
     if revisao:
-        nome = "peça editada no projeto" if revisao == 1 else "peças editadas no projeto"
-        acao = "mantida(s): ficam desatualizadas" if aplicar else "o --aplicar pergunta se troca pela do kit"
-        linhas.append(ui_mod.aviso("! %d %s; %s" % (revisao, nome, acao)))
+        acao = ("mantida, fica desatualizada" if revisao == 1 else "mantidas, ficam desatualizadas") if aplicar \
+            else "o --aplicar pergunta se troca pela do kit"
+        linhas.append(ui_mod.aviso("!") + " " + ui_mod.plural(revisao, "peça editada no projeto",
+                                                              "peças editadas no projeto") + "; " + acao)
     if fora:
         linhas.append(ui_mod.fraco("· %d fora do escopo dos agentes detectados" % fora))
-    if aplicar and aplicadas:
-        nome = "peça aplicada" if aplicadas == 1 else "peças aplicadas"
-        linhas.insert(0, ui_mod.ok("✓ %d %s nesta execução" % (aplicadas, nome)))
     if not linhas:
-        linhas.append(ui_mod.ok("✓ Nenhuma peça precisa de alteração para os agentes detectados."))
-    for linha in ui_mod.caixa("Resumo", linhas):
-        print(linha)
+        linhas.append(ui_mod.ok("✓") + " nenhuma peça precisa de alteração para os agentes detectados")
+    print(ui_mod.trilho())
+    print(ui_mod.passo_feito("Diagnóstico"))
+    for linha in linhas:
+        print(ui_mod.trilho(linha))
 
 
-def imprimir_final_tty(ui_mod, itens, pendentes, avisos, aplicadas, aplicar, agente=()):
-    """Dá um resultado final inequívoco e uma orientação que respeita o modo do comando. agente: os
-    arquivos que só a IA escreve e ainda faltam; não são pendência das peças, mas a caixa não diz
-    "nenhuma pendência" com eles abertos."""
+def imprimir_final_tty(ui_mod, itens, pendentes, avisos, aplicadas, aplicar, agente=(), trabalho=(), frase=""):
+    """O fim do fio: o peso com o veredito e, embaixo, o que fazer. agente: os arquivos que só a IA
+    escreve e ainda faltam; trabalho e frase: o que colar no agente, quando há."""
     total_pendencias = len(pendentes) + len(avisos)
     disponiveis = _conta(itens, ("defasada", "falta", "modo"))
     revisao = _conta(itens, ("editada", "sobra"))
+    abaixo = []
     if total_pendencias:
         titulo = "Revisão necessária"
-        linhas = [ui_mod.aviso("! %d item(ns) ainda precisa(m) de atenção." % total_pendencias)]
+        resumo = ui_mod.plural(total_pendencias, "item precisa", "itens precisam") + " de atenção"
         if not aplicar and disponiveis:
-            linhas.append("Rode novamente com --aplicar para aplicar as mudanças disponíveis.")
+            abaixo.append("Rode de novo com --aplicar para trazer as mudanças disponíveis.")
         if revisao and aplicar:
-            linhas.append("As peças mantidas ficam desatualizadas. Para trocar, rode de novo e escolha trocar.")
+            abaixo.append("As peças mantidas ficam desatualizadas. Para trocar, rode de novo e escolha trocar.")
         elif revisao:
-            linhas.append("O --aplicar pergunta, peça por peça, se troca pela versão do kit.")
+            abaixo.append("O --aplicar pergunta, peça por peça, se troca pela versão do kit.")
         elif aplicar:
-            linhas.append("Consulte os detalhes acima para resolver o que restou.")
+            abaixo.append("O detalhe acima diz o que restou e como resolver.")
     else:
         titulo = "Atualização concluída" if aplicar else "Diagnóstico concluído"
         if aplicar and aplicadas:
-            nome = "peça aplicada" if aplicadas == 1 else "peças aplicadas"
-            resto = "as peças estão em dia" if agente else "nenhuma pendência restante"
-            linhas = [ui_mod.ok("✓ %d %s; %s." % (aplicadas, nome, resto))]
-        elif agente:
-            linhas = [ui_mod.ok("✓ As peças estão em dia para os agentes detectados.")]
+            resumo = ui_mod.plural(aplicadas, "peça aplicada", "peças aplicadas") + ", " + (
+                "as peças estão em dia" if agente else "nada pendente")
         else:
-            linhas = [ui_mod.ok("✓ Nenhuma pendência para os agentes detectados.")]
-    if agente:
-        linhas.append(ui_mod.aviso("! Falta o trabalho do agente em %s: o que colar está abaixo." % ", ".join(agente)))
-    for linha in ui_mod.caixa(titulo, linhas):
-        print(linha)
+            resumo = "as peças estão em dia" if agente else "nada pendente para os agentes detectados"
+    if trabalho:
+        abaixo.append("Falta o trabalho do agente: %s. Abra o agente nesta pasta e cole:" % " e ".join(trabalho))
+    print(ui_mod.trilho())
+    print(ui_mod.peso(ui_mod.destaque(titulo) + "  " + ui_mod.fraco(resumo)))
+    recuo = " " * ui_mod.RECUO
+    for texto in abaixo:
+        for linha in ui_mod.envolver(texto, largura=max(20, ui_mod.largura() - ui_mod.RECUO)):
+            print(recuo + linha)
+    if trabalho and frase:
+        print(recuo + ui_mod.acento(frase))
+
+
+def frase_de_atualizacao():
+    """A frase para o agente continuar. Pelo clone, com o caminho do kit; pelo npm, com o comando que
+    acha o kit mesmo depois de o npm limpar o cache, como a do instalar."""
+    base = "Continue a atualização do ambiente de IA. "
+    return base + ("O kit está em " + KIT if problemas_mod.CLONE else "O kit: " + problemas_mod.NPX + " caminho")
 
 
 def kit_json_invalido(caminho):
@@ -929,20 +963,24 @@ def main(argv=None, resultado=None):
         return dados
 
     gravado = carregar()
+    enfeita, ui_mod = em_tty()
+    if enfeita and ui_mod is not None:  # o topo do fio e o projeto conferido, antes de qualquer pergunta
+        print(ui_mod.linha_de_abertura(versao, "atualização"))
+        print(ui_mod.trilho())
+        print(ui_mod.passo_feito("Projeto conferido", ui_mod.abreviar(proj)))
+        instalado = gravado.get("versao") or ""
+        if instalado and instalado == versao:
+            print(ui_mod.trilho(ui_mod.ok("✓") + " instalado " + instalado + ", a mesma versão do kit"))
+        else:
+            print(ui_mod.trilho(ui_mod.aviso("!") + " instalado " + (instalado or "sem versão gravada")
+                                + " · o kit tem " + versao))
+        sys.stdout.flush()
     if (a.aplicar or a.escolhas) and em_terminal() and os.path.isdir(os.path.dirname(arq_versao)):
         escolhas_na_atualizacao(proj, gravado)  # o instalar grava o kit.json: relê-se abaixo
         gravado = carregar()
     antes = json.dumps(gravado, sort_keys=True)
     itens, parados = diagnosticar(proj, gravado)
-    enfeita, ui_mod = em_tty()
-    if enfeita and ui_mod is not None:  # uma linha de abertura: o painel inteiro e do instalar
-        print(ui_mod.linha_de_abertura(versao, "atualização"))
-        contexto = ["projeto: " + proj,
-                    "instalado: " + (gravado.get("versao") or "versão não gravada"),
-                    "disponível: " + versao]
-        for linha in ui_mod.caixa("Projeto", contexto):
-            print(linha)
-    else:
+    if not (enfeita and ui_mod is not None):
         print(f"atualizar: kit {versao}, projeto {proj} em {gravado.get('versao') or 'versao nao gravada'}")
     if os.path.isdir(os.path.dirname(arq_versao)):
         rotulo = "escolhas  "
@@ -987,19 +1025,24 @@ def main(argv=None, resultado=None):
         if nome(proj, os.path.normpath(os.path.join(proj, os.path.expanduser(dado)))) not in escolhiveis \
                 and next(iter(citadas(proj, [dado]))) not in escolhiveis:
             avisos.append(f"--trocar {dado}: não é peça editada nem sobra do kit neste projeto")
-            print(f"  erro      {avisos[-1]}")
+            imprimir_detalhe("  erro      ", avisos[-1], ui_mod)
     lacunas = []
     if a.aplicar:
         try:
             decidir(proj, itens, a.aceitar, a.trocar)
         except KeyboardInterrupt:
-            print("\natualizar: cancelado nas perguntas; nada foi trocado", file=sys.stderr)
+            if enfeita and ui_mod is not None:
+                print(ui_mod.MARGEM + ui_mod.fraco("■", sys.stderr, sys.stderr)
+                      + "  atualizar: cancelado nas perguntas; nada foi trocado", file=sys.stderr)
+            else:
+                print("\natualizar: cancelado nas perguntas; nada foi trocado", file=sys.stderr)
             resultado.update(codigo=130, motivo="cancelado nas perguntas")
             return 130
         feitos, parados, _, escritos = aplicar(proj, itens, gravado, ui_mod)
         lacunas = com_lacunas(escritos)
         resultado["aplicadas"] = feitos
-        imprimir_detalhe("  aplicado: ", f"{feitos} peca(s)", ui_mod)
+        if not (enfeita and ui_mod is not None):  # no fio, o diagnóstico já conta as aplicadas
+            imprimir_detalhe("  aplicado: ", f"{feitos} peca(s)", ui_mod)
     if enfeita and ui_mod is not None:
         imprimir_resumo_tty(ui_mod, itens, feitos if a.aplicar else 0, a.aplicar)
     for estado in ORDEM:
@@ -1028,7 +1071,8 @@ def main(argv=None, resultado=None):
                     palavra = "%-9s" % estado
                 imprimir_detalhe(f"  {palavra} ", f"{n}{nota}", ui_mod)
     conta = lambda e: sum(1 for i in itens if i["estado"] == e)
-    imprimir_detalhe("  ", f"ok {conta('ok')} | fora {conta('fora')} (sinal ausente)", ui_mod)
+    if not (enfeita and ui_mod is not None):  # no fio, o diagnóstico acima já contou; a linha é da pipe
+        imprimir_detalhe("  ", f"ok {conta('ok')} | fora {conta('fora')} (sinal ausente)", ui_mod)
     ids = []
     for i in itens:
         pid = problema_de(i, parados)
@@ -1079,27 +1123,38 @@ def main(argv=None, resultado=None):
         # A porta diz onde o aviso de versao nova procura: vale com pendencia ou sem, senao o projeto
         # com uma editada nunca teria o aviso.
         gravado["porta"] = "clone" if GIT else "npm"
+        no_fio = enfeita and ui_mod is not None
         if pendente:  # so copia fora de dia segura a versao: ela diz o que o projeto tem
-            imprimir_detalhe("  ", f"versao fica em {gravado.get('versao') or 'nenhuma'} ate resolver o "
-                                   "que esta acima", ui_mod)
+            if no_fio:
+                print(ui_mod.trilho(ui_mod.aviso("!") + " a versão fica em %s até resolver o que está acima"
+                                    % (gravado.get('versao') or 'nenhuma')))
+            else:
+                imprimir_detalhe("  ", f"versao fica em {gravado.get('versao') or 'nenhuma'} ate resolver o "
+                                       "que esta acima", ui_mod)
         else:
             gravado.update(versao=versao, atualizado_em=dt.date.today().isoformat())
             gravado.pop("kit", None)  # o caminho e de cada maquina, e o kit.json pode ir ao git
-            imprimir_detalhe("  ", f"versao gravada: {versao}", ui_mod)
+            if no_fio:
+                print(ui_mod.trilho(ui_mod.ok("✓") + " versão gravada no projeto: " + versao))
+            else:
+                imprimir_detalhe("  ", f"versao gravada: {versao}", ui_mod)
     if json.dumps(gravado, sort_keys=True) != antes and os.path.isdir(os.path.dirname(arq_versao)):
         with open(arq_versao, "w", encoding="utf-8") as f:  # so quando algo mudou: listas, versao ou porta
             json.dump(gravado, f, indent=1, ensure_ascii=False)
             f.write("\n")
-    if enfeita and ui_mod is not None:
-        imprimir_final_tty(ui_mod, itens, pendente, avisos, feitos if a.aplicar else 0, a.aplicar,
-                           agente=[precos["onde"]] if precos else [])
     # O que so a IA faz (a lacuna da peca trocada, a tabela de preco): o fim diz o que colar
     trabalho = (["%d peça(s) trocada(s) têm lacunas para a IA preencher" % len(lacunas)] if lacunas else []) + (
         ["o preço dos modelos falta em " + precos["onde"]] if precos else [])
-    if trabalho:
-        frase = "Continue a atualização do ambiente de IA. O kit está em " + KIT
+    frase = frase_de_atualizacao()
+    if enfeita and ui_mod is not None:
+        trabalho_tty = ([ui_mod.plural(len(lacunas), "peça trocada tem", "peças trocadas têm")
+                         + " lacunas para a IA preencher"] if lacunas else []) + (
+            ["o preço dos modelos em " + precos["onde"]] if precos else [])
+        imprimir_final_tty(ui_mod, itens, pendente, avisos, feitos if a.aplicar else 0, a.aplicar,
+                           agente=[precos["onde"]] if precos else [], trabalho=trabalho_tty, frase=frase)
+    elif trabalho:
         print("Próximo passo — %s; cole no agente:" % " e ".join(trabalho))
-        print("  " + (ui_mod.ok(frase) if enfeita and ui_mod is not None else frase))
+        print("  " + frase)
     resultado["lacunas"] = [nome(proj, i["destino"]) for i in lacunas]
     resultado.update(codigo=1 if pendente or avisos else 0, avisos=[str(x) for x in avisos],
                      pendentes=[{"estado": i["estado"], "caminho": nome(proj, i["destino"])} for i in pendente])

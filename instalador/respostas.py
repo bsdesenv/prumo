@@ -24,6 +24,7 @@ Formas:
 
 import json
 import os
+import shutil
 import subprocess
 
 from instalador import modelos as modelos_mod
@@ -43,6 +44,11 @@ OPC = "opcionais."
 MODELO = "modelo."  # modelo.HARNESS.PAPEL: principal, leve ou pleno, por harness
 # O padrão do Claude: o alias que serve a cada papel. A sessão não tem padrão: quem escolhe é o dev.
 PADRAO_MODELO = {"claude": {"leve": "haiku", "pleno": "sonnet"}}
+# O recomendado: o caminho do Enter na entrada do terminal e o da flag --recomendado. No Claude, os três
+# papéis da escada, cada um num degrau; no OpenCode não há recomendado, porque a lista é a da máquina.
+# No git, a escolha do dono: a configuração da IA só nesta máquina, a spec/ no git e a trava ligada.
+RECOMENDADO_MODELO = {"claude": {"principal": "opus", "pleno": "sonnet", "leve": "haiku"}}
+RECOMENDADO_GIT = {"ignorar": "maquina", "versionar": "spec", "trava": True}
 DICA_MODELO = {"claude": "haiku/sonnet/opus/fable",
                "opencode": "um id de `opencode models`"}
 TEXTOS = {
@@ -60,9 +66,10 @@ TEXTOS = {
                 "rotulos": {"maquina": "só na minha máquina", "time": "para todo o time", "nao": "não"},
                 "dicas": {"maquina": "ninguém mais é afetado", "time": "muda o .gitignore; você faz o commit",
                           "nao": "eles podem ir ao repositório"}},
-    "trava": {"titulo": "Barrar commit de arquivo que não deve ir ao git?",
-              "ajuda": ["Antes de cada commit, confere que nem a configuração da IA nem segredos, como o "
-                        ".env, vão junto. Vale só neste computador."]},
+    "trava": {"titulo": "Ligar as travas de commit neste clone?",
+              "ajuda": ["Antes de cada commit, barram o material de IA (.claude/, CLAUDE.md e o que você "
+                        "listar no kit.json) e o commit de código que a spec/ descreve sem a spec/ junto. "
+                        "Com commitlint no projeto, conferem também a mensagem."]},
     "modelo.claude.principal": {"titulo": "Qual modelo você usa no Claude Code?",
                                 "ajuda": ["É o das suas conversas, que você escolhe no /model. O kit só anota."]},
     "modelo.claude.leve": {"titulo": "Modelo para tarefas simples no Claude Code?",
@@ -158,6 +165,16 @@ def sinal_release(proj):
         return True
     code, tags = git(proj, "tag", "--list", "v*")
     return code == 0 and bool(tags)
+
+
+def na_maquina():
+    """Os agentes instalados nesta máquina, pelo PATH. PRUMO_CLAUDE e PRUMO_OPENCODE trocam o binário, e
+    PRUMO_SEM_DETECCAO desliga a busca: o resultado não muda de máquina para máquina nos testes. Só o
+    terminal usa isto; no modo linha, o padrão continua o das pastas do projeto."""
+    if os.environ.get("PRUMO_SEM_DETECCAO"):
+        return []
+    return [runtime for runtime, var in (("claude", "PRUMO_CLAUDE"), ("opencode", "PRUMO_OPENCODE"))
+            if shutil.which(os.environ.get(var) or runtime)]
 
 
 def detectados(proj):
@@ -324,6 +341,33 @@ def resolver(proj, manifesto, args, perguntar=None):
     maquina = "maquina" in etapas
     sinal = sinal_release(proj)
 
+    if args.get("recomendado"):
+        # --recomendado: o caminho do Enter, sem perguntas. Vale como resposta (origem flag), porque é a
+        # escolha explícita de quem chamou, e o resumo imprime os valores por extenso. Segue as mesmas
+        # condições das perguntas: custo e rodapé só com o Claude, o git só na raiz, a trava só livre.
+        if maquina and "runtimes" not in origem:
+            achados = detectados(proj) or na_maquina()
+            if achados:
+                fixa("runtimes", achados, "flag")
+        rts_rec = valor.get("runtimes") or []
+        if maquina:
+            for chave in ("custo", "rodape", "release"):
+                if chave not in catalogo or OPC + chave in origem:
+                    continue
+                if chave != "release" and "claude" not in rts_rec:
+                    continue
+                fixa(OPC + chave, padrao_do_catalogo(catalogo[chave], sinal)[0] is True, "flag")
+        if "modelos" in etapas and "claude" in rts_rec:
+            for papel, v in RECOMENDADO_MODELO["claude"].items():
+                if MODELO + "claude." + papel not in origem:
+                    fixa(MODELO + "claude." + papel, v, "flag")
+        if "ignorar" in etapas and na_raiz_git(proj):
+            for chave in ("ignorar", "versionar"):
+                if chave not in origem:
+                    fixa(chave, RECOMENDADO_GIT[chave], "flag")
+        if "trava" in etapas and "trava" not in origem and na_raiz_git(proj) and trava_livre(proj):
+            fixa("trava", RECOMENDADO_GIT["trava"], "flag")
+
     if perguntar:
         # O runtimes é a primeira pergunta: custo, rodapé e modelos dependem dele. Ela sai sem total,
         # porque o total depende da resposta, e o `opencode models` (um subprocesso lento) só roda
@@ -373,8 +417,14 @@ def resolver(proj, manifesto, args, perguntar=None):
             # primeira chamada: runtimes, sem total; a resposta dá o total das outras perguntas
             perguntou_runtimes = maquina and "runtimes" not in origem
             if perguntou_runtimes:
-                ouve([item("runtimes", "runtimes", padrao_runtimes or anteriores.get("runtimes")
-                           or detectados(proj) or None, passo=(1, None))])
+                no_projeto = detectados(proj)
+                na_maq = na_maquina() if args.get("tela") else []  # o PATH só marca no terminal
+                item_rt = item("runtimes", "runtimes", padrao_runtimes or anteriores.get("runtimes")
+                               or no_projeto or na_maq or None, passo=(1, None))
+                item_rt["dicas"] = {r: ("encontrado neste projeto" if r in no_projeto
+                                        else "encontrado nesta máquina" if r in na_maq else "")
+                                    for r in RUNTIMES}
+                ouve([item_rt])
 
             rts_finais = valor.get("runtimes") or detectados(proj)
             # Os modelos se perguntam para os runtimes respondidos. Com --reconfigurar e sem a etapa
@@ -419,6 +469,9 @@ def resolver(proj, manifesto, args, perguntar=None):
                 itens.append(item("trava", "simnao", anteriores.get("trava"), True, passo=passos["trava"]))
             if itens and perguntou_runtimes:
                 itens[0]["voltar_antes"] = True  # ← na primeira deste lote volta à pergunta de agentes
+            if reconf or padroes:  # reabrir ou corrigir: direto às escolhas, sem a pergunta de entrada
+                for it in itens:
+                    it["_sem_entrada"] = True
             try:
                 ouve(itens)
             except Voltar:

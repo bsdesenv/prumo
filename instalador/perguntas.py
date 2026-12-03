@@ -5,12 +5,15 @@ ficou sem resposta fica de fora, pendente. As formas dos itens estão na docstri
 
 Com TTY, todo item é seletor: setas movem, espaço marca (runtimes e módulos), Enter confirma,
 Esc/Ctrl-C cancela. O modelo também é lista de opções válidas, com "deixar pendente" quando o
-consentimento permite. Sem TTY (pipe/CI), a resposta vem da linha do prompt, validada; inválida
-repete com as opções, e fim da entrada levanta KeyboardInterrupt.
+consentimento permite. Depois dos agentes, o lote que traz extras, modelos do Claude ou git corre no
+fluxo do terminal (_tela): numa instalação nova, a entrada "Como você quer instalar?" (Recomendado ou
+Personalizar); no personalizar, os extras, os modelos do Claude numa tela, os do OpenCode nas listas e
+o git numa tela. Sem TTY (pipe/CI), a resposta vem da linha do prompt, validada; inválida repete com
+as opções, e fim da entrada levanta KeyboardInterrupt. O modo linha não mudou com o fluxo do terminal.
 """
 import sys
 
-from instalador import modelos, terminal, ui
+from instalador import modelos, problemas, terminal, ui
 
 SIM = ("s", "sim")
 NAO = ("n", "nao", "não")
@@ -141,7 +144,9 @@ def _opcoes_terminal(item):
     if tipo == "runtimes":
         detectados = item.get("padrao") or []
         rotulos = {"claude": "Claude Code", "opencode": "OpenCode"}
-        return [{"valor": r, "rotulo": rotulos.get(r, r), "dica": "encontrado neste projeto" if r in detectados else ""}
+        dicas = item.get("dicas") or {}  # neste projeto ou nesta máquina: quem chama sabe de onde veio
+        return [{"valor": r, "rotulo": rotulos.get(r, r),
+                 "dica": dicas[r] if r in dicas else ("encontrado neste projeto" if r in detectados else "")}
                 for r in item["opcoes"]]
     if tipo == "modulos":
         rotulos = item.get("rotulos") or {}
@@ -188,22 +193,339 @@ def _indice_padrao(item, opcoes):
     return valores.index(alvo) if alvo in valores else 0
 
 
+# A linha de histórico da pergunta respondida, curta: "◇  Agentes  Claude Code".
+CURTOS = {"runtimes": "Agentes", "modulos": "Extras", "versionar": "spec/ e docs/ no git",
+          "ignorar": "Configuração da IA", "trava": "Trava de commit",
+          "modelo.opencode.principal": "OpenCode, sessão", "modelo.opencode.leve": "OpenCode, leve",
+          "modelo.opencode.pleno": "OpenCode, pleno",
+          "modelo.claude.principal": "Claude, sessão", "modelo.claude.leve": "Claude, leve",
+          "modelo.claude.pleno": "Claude, pleno"}
+
+
 def _interativa(item, entrada, saida):
-    """Uma pergunta com setas, quando há TTY; o valor e o contrato são os mesmos do modo linha."""
-    titulo = (ui.passo(*item["passo"]) if item.get("passo") else "") + item["titulo"]
+    """Uma pergunta com setas, quando há TTY; o valor e o contrato são os mesmos do modo linha. No
+    fio do terminal não há "(2/8)": o trilho já mostra onde se está."""
+    titulo = item["titulo"]
     opcoes = _opcoes_terminal(item)
     ajuda = item.get("ajuda") or []
     pode = bool(item.get("_pode_voltar"))
+    curto = CURTOS.get(item["chave"])
     if item["tipo"] in ("runtimes", "modulos"):
         return terminal.multiselecionar(
             titulo, opcoes, marcados=item.get("padrao") or [],
             minimo=1 if item["tipo"] == "runtimes" else 0,
-            entrada=entrada, saida=saida, ajuda=ajuda, pode_voltar=pode)
+            entrada=entrada, saida=saida, ajuda=ajuda, pode_voltar=pode, rotulo_feito=curto)
     escolha = terminal.selecionar(titulo, opcoes, _indice_padrao(item, opcoes), entrada, saida, ajuda,
-                                  pode_voltar=pode, filtro=len(opcoes) > LISTA_LONGA)
+                                  pode_voltar=pode, filtro=len(opcoes) > LISTA_LONGA, rotulo_feito=curto)
     if escolha is None or escolha == "pendente":
         return None
     return escolha == "sim" if item["tipo"] == "simnao" else escolha
+
+
+# --- O fluxo do terminal: a entrada, os modelos do Claude numa tela e o git numa tela --------------
+
+GIT = ("ignorar", "versionar", "trava")
+ESCADA_CLAUDE = ("principal", "pleno", "leve")  # a escada do Claude, de cima para baixo
+NOME_PAPEL = {"principal": "sessão", "pleno": "pleno", "leve": "leve"}
+ARTIGO_PAPEL = {"principal": "na", "pleno": "no", "leve": "no"}  # "opus na sessão", "haiku no leve"
+EXPLICA_PAPEL = {
+    "principal": "As conversas com você: o modelo que você escolhe no /model. O prumo só anota.",
+    "pleno": "O executor de quando ainda há o que decidir no código.",
+    "leve": "O executor do que já está desenhado: editar, ler, navegar. Um modelo mais barato basta.",
+}
+ESCADA = {
+    "claude": "A tarefa sobe do leve para o pleno, e do pleno para a sessão: três modelos diferentes "
+              "mantêm os três degraus.",
+    "opencode": "No OpenCode a tarefa sobe do leve para a sessão, e da sessão para o pleno: três modelos "
+                "diferentes mantêm os três degraus.",
+}
+DEPOIS = "Fica para depois: o instalar pergunta de novo na próxima vez."
+ROTULO_EXTRA = {"custo": "custo", "rodape": "rodapé", "release": "commits"}
+
+
+def _usa_tela(itens):
+    """O lote vai ao fluxo do terminal quando traz perguntas que se decidem juntas: os extras e mais
+    alguma coisa, ou duas ou mais do git, ou dois ou mais papéis do Claude. Pergunta solta (só a trava,
+    numa reexecução) continua seletor simples: formulário de uma linha só atrapalha."""
+    git = sum(1 for it in itens if it["chave"] in GIT)
+    claude = sum(1 for it in itens if it["tipo"] == "modelo" and it.get("runtime") == "claude")
+    mods = any(it["chave"] == "modulos" for it in itens)
+    return (mods and len(itens) > 1) or git >= 2 or claude >= 2
+
+
+def _lista(nomes):
+    """"custo", "custo e rodapé", "custo, rodapé e commits"; nada, "nenhum"."""
+    if not nomes:
+        return "nenhum"
+    return nomes[0] if len(nomes) == 1 else ", ".join(nomes[:-1]) + " e " + nomes[-1]
+
+
+def _efeitos_git():
+    """O que cada valor da tela do git faz, com o comando que desfaz: o consentimento é sobre o fato."""
+    desfaz = problemas.comando(problemas.NPX + " instalar --ignorar nao")
+    return {
+        "maquina": ".claude/, .opencode/, CLAUDE.md, AGENTS.md, .mcp.json e opencode.json entram no "
+                   ".git/info/exclude: só esta máquina é afetada. Para desfazer: " + desfaz,
+        "time": "Os mesmos arquivos entram no .gitignore, que vale para o time e pede um commit seu.",
+        "nao": "Nada é ignorado: a configuração da IA pode ir ao repositório.",
+        "spec:git": "A spec/ vai ao repositório: o time recebe as especificações pelo git pull.",
+        "spec:fora": "A spec/ fica só nesta máquina.",
+        "docs:git": "Os planos e documentos da docs/ vão ao repositório.",
+        "docs:fora": "A docs/ fica fora do repositório; com a configuração da IA fora do git, ela entra "
+                     "no .gitignore, que pede um commit seu.",
+        "trava:sim": "Antes de cada commit, barram o material de IA (e o que você listar no kit.json) e o "
+                     "commit de código que a spec/ descreve sem a spec/ junto. Com commitlint no projeto, "
+                     "conferem também a mensagem. Só neste clone (core.hooksPath).",
+        "trava:nao": "Os hooks do git ficam como estão.",
+    }
+
+
+def _recomendado(mods, claude, git):
+    """{chave: valor} do recomendado, só para o que o lote pergunta: os extras ligados por padrão, os
+    três papéis do Claude e o git que o dono escolheu."""
+    from instalador import respostas
+    rec = {}
+    if mods is not None:
+        rec["modulos"] = list(mods.get("padrao") or [])
+    for it in claude:
+        v = respostas.RECOMENDADO_MODELO["claude"].get(it.get("papel"))
+        if v in it.get("opcoes", []):
+            rec[it["chave"]] = v
+    for it in git:
+        rec[it["chave"]] = respostas.RECOMENDADO_GIT[it["chave"]]
+    return rec
+
+
+def _texto_git(ignorar, versionar, trava):
+    """O git em palavras: o que vai à linha de histórico, à prévia e ao resumo."""
+    partes = []
+    if ignorar is not None:
+        partes.append({"maquina": "configuração da IA só nesta máquina", "time": "configuração da IA no "
+                       ".gitignore do time", "nao": "configuração da IA no git"}.get(ignorar, "configuração "
+                       "da IA: decidir depois"))
+    if versionar is not None:
+        partes.append({"spec": "spec/ no git · docs/ fora", "docs": "docs/ no git · spec/ fora",
+                       "ambos": "spec/ e docs/ no git", "nenhum": "spec/ e docs/ fora"}.get(
+                           versionar, "spec/ e docs/: decidir depois"))
+    if trava is not None:
+        partes.append({True: "trava ligada", False: "trava desligada"}.get(trava, "trava: decidir depois"))
+    return " · ".join(partes)
+
+
+def _previa_recomendado(mods, claude, opencode, git, rec, saida):
+    """As linhas de "O recomendado faz isto:", uma por assunto, só do que o lote pergunta."""
+    linhas = [ui.fraco("O recomendado faz isto:", saida, saida)]
+    if mods is not None:
+        linhas.append("extras    " + _lista([ROTULO_EXTRA.get(k, k) for k in rec.get("modulos", [])]))
+    modelos_txt = []
+    if claude:
+        por = {it.get("papel"): rec.get(it["chave"]) for it in claude}
+        modelos_txt.append(" · ".join("%s %s %s" % (por[p], ARTIGO_PAPEL[p], NOME_PAPEL[p])
+                                      for p in ESCADA_CLAUDE if por.get(p)))
+    if opencode:
+        modelos_txt.append("OpenCode: você escolhe na lista desta máquina")
+    for n, txt in enumerate(modelos_txt):
+        linhas.append(("modelos   " if n == 0 else "          ") + txt)
+    git_txt = []
+    chaves = {it["chave"] for it in git}
+    if "ignorar" in chaves:
+        git_txt.append("configuração da IA fora do git, só nesta máquina")
+    if "versionar" in chaves:
+        git_txt.append("spec/ vai ao git; docs/ fica fora")
+    if "trava" in chaves:
+        git_txt += ["travas de commit neste clone: material de IA fora", "do commit; código não entra sem a spec"]
+    for n, txt in enumerate(git_txt):
+        linhas.append(("git       " if n == 0 else "          ") + txt)
+    return linhas
+
+
+def _entrada(mods, claude, opencode, git, rec, entrada, saida, pode, atual):
+    """"Como você quer instalar?": Recomendado, num Enter, ou Personalizar. A prévia diz linha por linha
+    o que o recomendado faz, git incluído: escolher Recomendado vale como resposta a cada linha."""
+    assuntos = [nome for nome, tem in (("extras", mods is not None), ("modelos", bool(claude or opencode)),
+                                       ("git", bool(git))) if tem]
+    opcoes = [{"valor": "recomendado", "rotulo": "Recomendado", "dica": "pronto num Enter"},
+              {"valor": "personalizar", "rotulo": "Personalizar", "dica": "escolher " + _lista(assuntos)}]
+    previa = {"recomendado": _previa_recomendado(mods, claude, opencode, git, rec, saida),
+              "personalizar": [ui.fraco("Cada tela já vem com o recomendado marcado: troque o que quiser.",
+                                        saida, saida)]}
+    return terminal.selecionar("Como você quer instalar?", opcoes, 1 if atual == "personalizar" else 0,
+                               entrada, saida, pode_voltar=pode, previa=previa, rotulo_feito="Instalação")
+
+
+def _form_claude(claude, atual, entrada, saida, pode):
+    """Os três papéis do Claude numa tela, na ordem da escada; ←→ troca o modelo de cada um."""
+    linhas = []
+    for papel in ESCADA_CLAUDE:
+        it = next((i for i in claude if i.get("papel") == papel), None)
+        if it is None:
+            continue
+        opcoes = [{"valor": v, "rotulo": v} for v in it.get("opcoes", [])]
+        if it.get("consentimento"):
+            opcoes.append({"valor": "pendente", "rotulo": "decidir depois", "efeito": DEPOIS})
+        valores = [o["valor"] for o in opcoes]
+        linhas.append({"chave": it["chave"], "rotulo": NOME_PAPEL[papel], "opcoes": opcoes,
+                       "efeito": EXPLICA_PAPEL[papel],
+                       "indice": valores.index(atual(it["chave"])) if atual(it["chave"]) in valores else 0})
+
+    def aviso(v):
+        escolhidos = [(NOME_PAPEL[k.rsplit(".", 1)[1]], m) for k, m in v.items() if m != "pendente"]
+        repetidos = [(a, b) for n, (a, ma) in enumerate(escolhidos) for b, mb in escolhidos[n + 1:] if ma == mb]
+        if not repetidos:
+            return ""
+        a, b = repetidos[0]
+        return "%s e %s com o mesmo modelo: subir de degrau entre eles não muda nada." % (a.capitalize(), b)
+
+    def resumo(v):
+        return " · ".join("%s %s" % (NOME_PAPEL[k.rsplit(".", 1)[1]], m if m != "pendente" else "depois")
+                          for k, m in v.items())
+
+    v = terminal.formulario("Modelos do Claude Code", linhas, entrada, saida, ajuda=[ESCADA["claude"]],
+                            pode_voltar=pode, aviso=aviso, resumo=resumo, rotulo_feito="Modelos do Claude")
+    return {k: m for k, m in v.items() if m != "pendente"}
+
+
+def _form_git(git, atual, entrada, saida, pode):
+    """O git numa tela: a configuração da IA, a spec/, a docs/ e a trava, cada uma com o que faz."""
+    efeitos = _efeitos_git()
+    chaves = {it["chave"] for it in git}
+    linhas = []
+
+    def indice(opcoes, valor):
+        valores = [o["valor"] for o in opcoes]
+        return valores.index(valor) if valor in valores else 0
+
+    if "ignorar" in chaves:
+        opcoes = [{"valor": "maquina", "rotulo": "só nesta máquina", "efeito": efeitos["maquina"]},
+                  {"valor": "time", "rotulo": "para todo o time", "efeito": efeitos["time"]},
+                  {"valor": "nao", "rotulo": "vai ao git", "efeito": efeitos["nao"]},
+                  {"valor": "pendente", "rotulo": "decidir depois", "efeito": DEPOIS}]
+        linhas.append({"chave": "ignorar", "rotulo": "configuração da IA", "opcoes": opcoes,
+                       "indice": indice(opcoes, atual("ignorar"))})
+    if "versionar" in chaves:
+        v = atual("versionar")
+        spec, docs = {"spec": ("git", "fora"), "docs": ("fora", "git"), "ambos": ("git", "git"),
+                      "nenhum": ("fora", "fora")}.get(v, ("pendente", "pendente"))
+        for chave, valor in (("spec", spec), ("docs", docs)):
+            opcoes = [{"valor": "git", "rotulo": "vai ao git", "efeito": efeitos[chave + ":git"]},
+                      {"valor": "fora", "rotulo": "fica fora", "efeito": efeitos[chave + ":fora"]},
+                      {"valor": "pendente", "rotulo": "decidir depois", "efeito": DEPOIS}]
+            linhas.append({"chave": "_" + chave, "rotulo": chave + "/", "opcoes": opcoes,
+                           "indice": indice(opcoes, valor)})
+    if "trava" in chaves:
+        t = atual("trava")
+        opcoes = [{"valor": "sim", "rotulo": "ligada", "efeito": efeitos["trava:sim"]},
+                  {"valor": "nao", "rotulo": "desligada", "efeito": efeitos["trava:nao"]},
+                  {"valor": "pendente", "rotulo": "decidir depois", "efeito": DEPOIS}]
+        linhas.append({"chave": "trava", "rotulo": "trava de commit", "opcoes": opcoes,
+                       "indice": indice(opcoes, "sim" if t is True else "nao" if t is False else "pendente")})
+
+    def converter(v):
+        """Da tela às chaves: as linhas spec/ e docs/ viram o versionar; decidir depois fica de fora."""
+        saida_v = {}
+        if "ignorar" in v and v["ignorar"] != "pendente":
+            saida_v["ignorar"] = v["ignorar"]
+        if "_spec" in v and "pendente" not in (v["_spec"], v["_docs"]):
+            saida_v["versionar"] = {("git", "fora"): "spec", ("fora", "git"): "docs", ("git", "git"): "ambos",
+                                    ("fora", "fora"): "nenhum"}[(v["_spec"], v["_docs"])]
+        if "trava" in v and v["trava"] != "pendente":
+            saida_v["trava"] = v["trava"] == "sim"
+        return saida_v
+
+    def resumo(v):
+        c = converter(v)
+        return _texto_git(c.get("ignorar", "pendente" if "ignorar" in chaves else None),
+                          c.get("versionar", "pendente" if "versionar" in chaves else None),
+                          c.get("trava", "pendente" if "trava" in chaves else None)) or "nada"
+
+    v = terminal.formulario("O que vai ao git?", linhas, entrada, saida, pode_voltar=pode, resumo=resumo,
+                            rotulo_feito="Git")
+    return converter(v)
+
+
+def _uma(item, atual, respostas, entrada, saida, pode):
+    """Uma pergunta solta dentro do fluxo: o seletor de sempre, já no valor atual."""
+    valor = _interativa(dict(item, padrao=atual(item["chave"]), _pode_voltar=pode), entrada, saida)
+    if valor is None:
+        respostas.pop(item["chave"], None)
+    else:
+        respostas[item["chave"]] = valor
+
+
+def _tela(itens, entrada, saida):
+    """O lote depois dos agentes, no terminal. Numa instalação nova, a entrada: o recomendado responde
+    tudo o que tem recomendado (e o OpenCode, que não tem, segue nas listas); o personalizar abre os
+    extras, os modelos do Claude, os do OpenCode e o git, já com o recomendado marcado. ← volta um
+    passo; no primeiro, sobe como Voltar para quem chamou refazer os agentes."""
+    por = {it["chave"]: it for it in itens}
+    mods = por.get("modulos")
+    claude = [it for it in itens if it["tipo"] == "modelo" and it.get("runtime") == "claude"]
+    opencode = [it for it in itens if it["tipo"] == "modelo" and it.get("runtime") == "opencode"]
+    git = [por[c] for c in GIT if c in por]
+    voltar_antes = bool(itens[0].get("voltar_antes"))
+    com_entrada = (mods is not None and len(itens) > 1
+                   and not any(it.get("_sem_entrada") for it in itens))
+    rec = _recomendado(mods, claude, git)
+    respostas, escolha = {}, None
+
+    def atual(chave):
+        """O valor inicial de cada tela: o já respondido, senão o padrão do item, senão o recomendado."""
+        if chave in respostas:
+            return respostas[chave]
+        padrao = por[chave].get("padrao") if chave in por else None
+        return padrao if padrao is not None else rec.get(chave)
+
+    def sequencia():
+        passos = ["entrada"] if com_entrada else []
+        if escolha != "recomendado":
+            passos += (["modulos"] if mods is not None else []) + (["claude"] if claude else [])
+        passos += ["opencode:%d" % n for n in range(len(opencode))]
+        if escolha != "recomendado" and git:
+            passos.append("git")
+        return passos
+
+    n = 0
+    while n < len(sequencia()):
+        passo = sequencia()[n]
+        pode = n > 0 or voltar_antes
+        try:
+            if passo == "entrada":
+                escolha = _entrada(mods, claude, opencode, git, rec, entrada, saida, pode, escolha)
+                if escolha == "recomendado":
+                    respostas.update(rec)
+            elif passo == "modulos":
+                item = dict(mods, padrao=atual("modulos"), _pode_voltar=pode)
+                respostas["modulos"] = _interativa(item, entrada, saida) or []
+            elif passo == "claude" and len(claude) == 1:
+                _uma(claude[0], atual, respostas, entrada, saida, pode)
+            elif passo == "claude":
+                novas = _form_claude(claude, atual, entrada, saida, pode)
+                for it in claude:  # o "decidir depois" da tela apaga o valor que estava antes
+                    respostas.pop(it["chave"], None)
+                respostas.update(novas)
+            elif passo.startswith("opencode:"):
+                it = opencode[int(passo.split(":")[1])]
+                ajuda = list(it.get("ajuda") or []) + ([ESCADA["opencode"]] if it is opencode[0] else [])
+                valor = _interativa(dict(it, ajuda=ajuda, padrao=atual(it["chave"]), _pode_voltar=pode),
+                                    entrada, saida)
+                if valor is None:
+                    respostas.pop(it["chave"], None)
+                else:
+                    respostas[it["chave"]] = valor
+            elif passo == "git" and len(git) == 1:
+                _uma(git[0], atual, respostas, entrada, saida, pode)
+            elif passo == "git":
+                novas = _form_git(git, atual, entrada, saida, pode)
+                for it in git:  # idem: o que ficou para depois não herda o recomendado de antes
+                    respostas.pop(it["chave"], None)
+                respostas.update(novas)
+        except terminal.Voltar:
+            if n == 0:
+                raise
+            n -= 1
+            continue
+        n += 1
+    return respostas
 
 
 def perguntar(itens, entrada=None, saida=None):
@@ -214,6 +536,8 @@ def perguntar(itens, entrada=None, saida=None):
     entrada = sys.stdin if entrada is None else entrada
     saida = sys.stderr if saida is None else saida
     com_setas = terminal.disponivel(entrada, saida)
+    if com_setas and itens and _usa_tela(itens):
+        return _tela(itens, entrada, saida)
     voltar_antes = bool(itens and itens[0].get("voltar_antes"))
     respostas, n = {}, 0
     while n < len(itens):

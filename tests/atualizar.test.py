@@ -10,6 +10,7 @@ posterior reabre a editada.
 import hashlib
 import json
 import os
+os.environ.setdefault("PRUMO_SEM_DETECCAO", "1")  # a máquina não marca agentes: o teste é o mesmo em toda máquina
 import re
 import shutil
 import subprocess
@@ -333,6 +334,10 @@ with tempfile.TemporaryDirectory() as tmp:
     conferir("no terminal, a pergunta e por peca: a trocada entra, a mantida fica",
              faltou is None and ler(f"{proj}/spec/_fontes/e.sh") == "e\n" and ler(f"{proj}/spec/_fontes/o.txt") == "o\nlocal\n"
              and "manter a minha" in saida and codigo == 1)
+    limpa_fio = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", saida)
+    conferir("no terminal, o fio começa no topo: o projeto conferido vem antes da primeira pergunta",
+             "Projeto conferido" in limpa_fio and "Mudar alguma escolha anterior" in limpa_fio
+             and limpa_fio.index("Projeto conferido") < limpa_fio.index("Mudar alguma escolha anterior"))
     escrever(f"{proj}/spec/_fontes/o.txt", "o\n")
 
     # Kit sujo em peca do manifesto: nao aplica nem troca; sujeira fora do manifesto nao bloqueia, e o
@@ -797,13 +802,14 @@ try:
         pedaco.extend(bloco)
     _, st = os.waitpid(pid, 0)
     saida = pedaco.decode("utf-8", "replace")
-    conferir("em pty a linha de abertura e o contexto do projeto aparecem, sem o painel do instalar",
-             " o  prumo" in re.sub(r"\x1b\[[0-9;]*m", "", saida) and " · atualização" in saida
-             and "AGENTES SUPORTADOS" not in saida
-             and "disponível:" in saida and os.WIFEXITED(st))
-    conferir("em pty o resumo e o resultado final aparecem",
-             "Resumo" in saida and "Revisão necessária" in saida
-             and "Rode novamente com --aplicar" in saida)
+    limpa = re.sub(r"\x1b\[[0-9;]*m", "", saida)
+    conferir("em pty a abertura e o projeto conferido aparecem no fio, sem o painel do instalar",
+             "•  prumo" in limpa and " · atualização" in limpa and "AGENTES SUPORTADOS" not in saida
+             and "◇  Projeto conferido" in limpa
+             and ("o kit tem" in limpa or "a mesma versão do kit" in limpa) and os.WIFEXITED(st))
+    conferir("em pty o diagnóstico e o veredito no peso aparecem, com o que fazer",
+             "◇  Diagnóstico" in limpa and "Revisão necessária" in limpa
+             and "Rode de novo com --aplicar" in limpa)
     conferir("em pty a cor aparece", "\x1b[" in saida)
     visiveis = [re.sub(r"\x1b\[[0-9;]*m", "", l) for l in saida.splitlines()]
     # caminho sem separador para quebrar é a exceção que a caixa também deixa crescer
@@ -831,8 +837,8 @@ try:
         pedaco.extend(bloco)
     _, st = os.waitpid(pid, 0)
     saida_sem_cor = pedaco.decode("utf-8", "replace")
-    conferir("em pty NO_COLOR/TERM=dumb mantém as caixas em ASCII, sem ANSI",
-             "+-" in saida_sem_cor and "Resumo" in saida_sem_cor
+    conferir("em pty NO_COLOR/TERM=dumb mantém o fio, sem ANSI",
+             "  │  " in saida_sem_cor and "Diagnóstico" in saida_sem_cor
              and "\x1b[" not in saida_sem_cor and os.WIFEXITED(st)
              and os.WEXITSTATUS(st) == 1)
 finally:

@@ -5,6 +5,7 @@ O filho do pty chama o seletor e imprime RESULT:<valor>; o pai envia as teclas e
 sem TTY confere que disponivel() é falso e o seletor devolve None. A mutação (tirar o restauro do
 termios) deixa o teste vermelho.
 """
+import json
 import os
 import re
 import pty
@@ -20,7 +21,7 @@ RESULTADOS = []
 FALHAS = []
 
 CODIGO = r'''
-import os, sys, termios
+import json, os, sys, termios
 sys.path.insert(0, {kit!r})
 from instalador import terminal
 
@@ -83,6 +84,31 @@ elif cena == "minimo":
     r = terminal.multiselecionar("Escolha ao menos um", [
         {{"valor": "a", "rotulo": "A"}}, {{"valor": "b", "rotulo": "B"}}], [], minimo=1)
     print("RESULT:%s" % ",".join(r), flush=True)
+elif cena == "formulario":
+    linhas = [{{"chave": "a", "rotulo": "primeira", "indice": 0, "opcoes": [
+                 {{"valor": "x", "rotulo": "xis", "efeito": "efeito-de-xis"}},
+                 {{"valor": "y", "rotulo": "ipsilon", "efeito": "efeito-de-ipsilon"}}]}},
+              {{"chave": "b", "rotulo": "segunda", "indice": 0, "opcoes": [
+                 {{"valor": "m", "rotulo": "eme"}}, {{"valor": "n", "rotulo": "ene"}}]}}]
+    r = terminal.formulario("Teste de formulário", linhas,
+                            aviso=lambda v: "aviso-teste" if v["b"] == "n" else "",
+                            resumo=lambda v: "resumo-%s-%s" % (v["a"], v["b"]))
+    print("RESULT:%s" % json.dumps(r, sort_keys=True), flush=True)
+elif cena == "formulario-voltar":
+    try:
+        terminal.formulario("Volta o formulário", [{{"chave": "a", "rotulo": "a", "opcoes": [
+            {{"valor": "x", "rotulo": "x"}}]}}], pode_voltar=True)
+        print("RESULT:nao-voltou", flush=True)
+    except terminal.Voltar:
+        print("RESULT:voltou", flush=True)
+elif cena == "explicacao":
+    r = terminal.selecionar("Com explicação", [{{"valor": "a", "rotulo": "A"}}], 0,
+                            explicacao=["linha-escondida"])
+    print("RESULT:%s" % r, flush=True)
+elif cena == "previa":
+    r = terminal.selecionar("Com prévia", [{{"valor": "a", "rotulo": "A"}}, {{"valor": "b", "rotulo": "B"}}], 0,
+                            previa={{"a": ["previa-de-a"], "b": ["previa-de-b"]}})
+    print("RESULT:%s" % r, flush=True)
 else:
     print("RESULT:disponivel:%s" % terminal.disponivel(), flush=True)
     print("RESULT2:%s" % terminal.selecionar("X", [{{"valor": "a", "rotulo": "A"}}]), flush=True)
@@ -119,7 +145,7 @@ def cena(nome, teclas, espera=b"RESULT:", prazo=15):
     if pid == 0:
         os.execve(sys.executable, [sys.executable, "-c", CODIGO.format(kit=AQUI), nome],
                   dict(os.environ))
-    ler_ate(fd, b"\xe2\x97\x87")  # espera o bloco aparecer (◇)
+    ler_ate(fd, b"\xe2\x97\x86")  # espera o bloco aparecer (◆)
     os.write(fd, teclas)
     saida = ler_ate(fd, espera, prazo)
     if espera not in saida:  # filho travado: não deixa o teste pendurado
@@ -145,9 +171,9 @@ def main():
     conferir("selecionar: o bloco mostra o trilho, o ponteiro e as opções",
              "│" in saida and "❯" in saida and "claude" in saida and "opencode" in saida)
     conferir("selecionar: linhas em modo raw começam na coluna zero",
-             "\r\n│" in re.sub(r"\x1b\[[0-9;]*m", "", saida))
+             "\r\n  │" in re.sub(r"\x1b\[[0-9;]*m", "", saida))
     conferir("selecionar: a pergunta vira linha de histórico",
-             "◆ Teste de seleção" in saida and "opencode" in saida.split("◆")[-1])
+             "◇  Teste de seleção" in re.sub(r"\x1b\[[0-9;]*m", "", saida) and "opencode" in saida.split("◇")[-1])
 
     # --- múltipla: desmarca o primeiro, marca o segundo ---
     codigo, saida = cena("multipla", b" \x1b[B \r")
@@ -177,7 +203,7 @@ def main():
     conferir("filtro: digitar filtra, e Enter devolve a primeira que sobrou",
              codigo == 0 and resultado(saida) == "google/gemini-3")
     conferir("filtro: a linha de histórico traz o id inteiro, com o provedor",
-             "◆ Modelo  google/gemini-3" in re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", saida))
+             "◇  Modelo  google/gemini-3" in re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", saida))
     codigo, saida = cena("filtro-apaga", b"x\x7f\x1b[B\r")
     conferir("filtro: Backspace apaga o filtro antes de voltar, e a lista volta inteira",
              codigo == 0 and resultado(saida) == "anthropic/claude-0")
@@ -252,7 +278,7 @@ def main():
               {"valor": "opencode", "rotulo": "OpenCode"},
               {"valor": "longo", "rotulo": "rótulo " + "comprido " * 8, "dica": "dica que não cabe"}]
     linhas = terminal._linhas("Agentes", opcoes, 1, {"claude"}, True, "", 60, Sem())
-    das_opcoes = [l for l in linhas if l.startswith("│  ") and l[3] in "❯ "][:3]
+    das_opcoes = [l for l in linhas if l.startswith("  │  ") and l[5] in "❯ "][:3]
     colunas = {l.index(op["rotulo"][:6]) for l, op in zip(das_opcoes, opcoes)}
     conferir("desenho: todas as opções com o rótulo na mesma coluna, com e sem o ponteiro",
              len(das_opcoes) == 3 and len(colunas) == 1)
@@ -265,9 +291,9 @@ def main():
              len({l.index(d) for l, d in zip(alinhadas[1:4], ("medidor", "statusline", "commitlint"))}) == 1)
     conferir("desenho: a opção que não cabe é cortada com …, e nenhuma linha passa da largura",
              das_opcoes[2].endswith("…") and all(len(l) <= 60 for l in linhas))
-    rodape = linhas[linhas.index(next(l for l in linhas if l.startswith("│  1 de 3 marcado(s)"))):]
+    rodape = linhas[linhas.index(next(l for l in linhas if l.startswith("  │  1 de 3 ·"))):]
     conferir("desenho: o rodapé conta os marcados, envolve na largura e mantém o trilho com dois espaços",
-             len(rodape) >= 2 and all(l.startswith("│  ") and len(l) <= 60 for l in rodape))
+             len(rodape) >= 2 and all(l.startswith("  │  ") and len(l) <= 60 for l in rodape))
     conferir("desenho: o rodapé oferece ← voltar só quando há para onde voltar",
              any("← voltar" in l for l in terminal._linhas("T", opcoes, 0, set(), False, "", 80, Sem(), (), True))
              and not any("← voltar" in l for l in terminal._linhas("T", opcoes, 0, set(), False, "", 80, Sem())))
@@ -280,17 +306,17 @@ def main():
                  for g in ("anthropic", "google", "openai") for n in range(10)]
     bloco = terminal._linhas("Modelo", agrupadas, 12, set(), False, "", 60, Sem(), busca="")
     conferir("grupos: o cabeçalho do provedor sai uma vez, antes dos modelos dele",
-             sum(1 for l in bloco if l == "│  google") == 1
-             and bloco.index("│  google") < next(i for i, l in enumerate(bloco) if "❯ m2" in l))
+             sum(1 for l in bloco if l == "  │  google") == 1
+             and bloco.index("  │  google") < next(i for i, l in enumerate(bloco) if "❯ m2" in l))
     conferir("grupos: com os cabeçalhos, o bloco cabe na altura da tela", len(bloco) <= 20)
     conferir("filtro: a linha do filtro e a dica de digitar aparecem",
              any("filtro:" in l for l in bloco) and any("digite para filtrar" in l for l in bloco))
     del os.environ["LINES"]
 
     unica = terminal._linhas("Modelo", opcoes[:2], 1, set(), False, "", 60, Sem())
-    das_unicas = [l for l in unica if l.startswith("│  ") and l[3] in "❯ "][:2]
+    das_unicas = [l for l in unica if l.startswith("  │  ") and l[5] in "❯ "][:2]
     conferir("desenho: a escolha única não tem bolinha nem caixa, só o ❯ na opção do cursor",
-             das_unicas == ["│    Claude Code  custo medidor e rodapé", "│  ❯ OpenCode"]
+             das_unicas == ["  │    Claude Code  custo medidor e rodapé", "  │  ❯ OpenCode"]
              and not any(c in "".join(unica) for c in "●○◉["))
 
     # com cor: o [✓] em verde; o desmarcado esmaecido, menos o que está sob o cursor
@@ -305,7 +331,7 @@ def main():
     tty = Tty()
     cor = terminal._linhas("Agentes", opcoes[:2] + [{"valor": "c", "rotulo": "Codex"}], 1, {"claude"},
                            True, "", 80, tty)
-    das_opcoes_cor = [l for l in cor if _ui.sem_ansi(l)[3:4] in ("❯", " ") and "[" in l]
+    das_opcoes_cor = [l for l in cor if _ui.sem_ansi(l)[5:6] in ("❯", " ") and "[" in l]
     conferir("desenho com cor: o [✓] do marcado é verde",
              _ui.ok("[✓]", tty, tty) in das_opcoes_cor[0] and "\x1b[" in das_opcoes_cor[0])
     conferir("desenho com cor: o desmarcado sob o cursor não esmaece; o de fora do cursor, sim",
@@ -313,10 +339,31 @@ def main():
              and _ui.fraco("Codex", tty, tty) in das_opcoes_cor[2])
 
     unica_cor = [l for l in terminal._linhas("Modelo", opcoes[:2], 1, set(), False, "", 80, tty)
-                 if _ui.sem_ansi(l)[3:4] in ("❯", " ") and "Code" in _ui.sem_ansi(l) or "OpenCode" in l]
-    conferir("desenho com cor: na única, a opção do cursor sai em destaque, e as outras não",
-             _ui.destaque("OpenCode", tty, tty) in unica_cor[-1]
-             and _ui.destaque("Claude Code", tty, tty) not in unica_cor[0])
+                 if _ui.sem_ansi(l)[5:6] in ("❯", " ") and "Code" in _ui.sem_ansi(l) or "OpenCode" in l]
+    conferir("desenho com cor: na única, a opção do cursor sai no amarelo do kit, e as outras não",
+             _ui.acento("OpenCode", tty, tty) in unica_cor[-1]
+             and _ui.acento("Claude Code", tty, tty) not in unica_cor[0])
+
+    # --- o formulário, a explicação do ? e a prévia que segue o cursor ---
+    codigo, saida = cena("formulario", b"\x1b[C\x1b[B\x1b[C\r")
+    limpo = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", saida)
+    conferir("formulário: → troca o valor, ↓ muda de linha, Enter devolve tudo",
+             codigo == 0 and resultado(saida) == json.dumps({"a": "y", "b": "n"}, sort_keys=True))
+    conferir("formulário: a linha do cursor mostra ‹ valor ›, e embaixo o efeito do valor",
+             "‹ ipsilon ›" in limpo and "efeito-de-ipsilon" in limpo)
+    conferir("formulário: o aviso aparece quando a combinação pede", "aviso-teste" in limpo)
+    conferir("formulário: a linha de histórico traz o resumo", "◇  Teste de formulário  resumo-y-n" in limpo)
+    codigo, saida = cena("formulario-voltar", b"\x7f")
+    conferir("formulário: Backspace volta à pergunta anterior", resultado(saida) == "voltou")
+    codigo, saida = cena("explicacao", b"?\r")
+    limpo = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", saida)
+    conferir("explicação: o rodapé oferece ? ajuda, e ? mostra a linha escondida",
+             resultado(saida) == "a" and "? ajuda" in limpo and "linha-escondida" in limpo)
+    codigo, saida = cena("previa", b"\x1b[B\r")
+    limpo = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", saida)
+    conferir("prévia: o bloco sob as opções segue a opção do cursor",
+             resultado(saida) == "b" and "previa-de-b" in limpo
+             and limpo.rfind("previa-de-a") < limpo.rfind("previa-de-b"))
 
     print("terminal: %d falha(s)   (%d ok)" % (len(FALHAS), len(RESULTADOS) - len(FALHAS)))
     return 1 if FALHAS else 0

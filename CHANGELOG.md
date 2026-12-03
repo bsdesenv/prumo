@@ -4,6 +4,34 @@ Uma seção por versão, e cada versão é uma tag. O `atualizar.py` grava a ver
 (`spec/_fontes/kit.json`) quando todas as cópias diretas ficam em dia, e o `aviso-kit.py` avisa o
 usuário, na abertura da sessão, quando sai tag mais nova.
 
+## Próxima versão
+
+- **O instalador corre no fio de prumo.** No terminal, o painel de 17 linhas dá lugar a uma linha, e o
+  fio da marca liga a verificação do projeto, as perguntas, o resumo e a instalação até o "o" amarelo,
+  o peso, com a frase para colar no agente como última linha. O `atualizar` e o `remover` correm no
+  mesmo fio: o projeto conferido, o diagnóstico contado por estado ou o plano do que sai e do que fica,
+  as perguntas no seletor (as de reabrir escolhas deixam de ser `[S/n]` digitado) e o fim no peso, com
+  o veredito, o backup e a frase quando há trabalho do agente. Em pipe e no `--simular` sem terminal, a
+  saída segue completa, como o roteiro do agente lê.
+- **Uma pergunta resolve a maioria.** Depois dos agentes, "Como você quer instalar?": o recomendado
+  responde num Enter os extras, os modelos do Claude (opus na sessão, sonnet no pleno, haiku no leve)
+  e o git, e mostra antes, linha por linha, o que faz. Personalizar abre os modelos do Claude numa tela
+  e o git numa tela, com o efeito de cada valor e como desfazer. Os modelos do OpenCode seguem nas
+  listas da máquina. A pergunta de agentes já vem marcada pelo que a máquina tem.
+- **A verificação vem antes das perguntas.** O git na raiz, as versões, os agentes instalados, a
+  árvore suja e o ambiente anterior aparecem no começo, quando ainda ajudam a decidir.
+- **O fim mostra o que é seu.** As tarefas do agente aparecem contadas por tipo, e o que é do usuário
+  vem com o comando pronto, como o commit do `.gitignore`. A lista inteira fica no `--simular`.
+- **"trava True" virou "trava sim".** A linha de escolhas do `atualizar` mostrava o valor cru do Python.
+- **A pergunta da trava diz o que ela faz.** Ela prometia barrar segredos como o `.env`, que o hook só
+  barra se o projeto o listar, e não contava que liga o `commit-msg` da spec. Agora diz as duas coisas.
+- **Erro que diz o que fazer.** No terminal, o erro conhecido mostra o caso do catálogo de problemas no
+  próprio erro, e comando errado pergunta "Você quis dizer instalar?".
+- **`--recomendado`.** Instala o recomendado sem perguntas e imprime os valores no resumo.
+- **A frase de passagem pelo npm acha o kit.** Ela leva `npx @bsdesenv/prumo@X caminho` no lugar do
+  caminho do cache do npm, que o npm pode limpar; o `COMO-REPLICAR.md` ganha a mesma rota que o
+  roteador já tinha.
+
 ## v1.2.0 (02/12/2026)
 
 - **O selo do npm no README mostra a versão.** Ele apontava para o pacote `prumo`, sem escopo, e

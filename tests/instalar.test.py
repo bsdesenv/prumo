@@ -10,6 +10,7 @@ import errno
 import hashlib
 import json
 import os
+os.environ.setdefault("PRUMO_SEM_DETECCAO", "1")  # a máquina não marca agentes: o teste é o mesmo em toda máquina
 import pty
 import re
 import select
@@ -293,21 +294,20 @@ def pty_rodar(proj, ctrl_c=False, prazo=30):
         else:
             # runtimes: marca claude e opencode com espaço e seta
             os.write(fd, b" \x1b[B \r")
+            ler_ate("Como você quer instalar?")
+            os.write(fd, b"\x1b[B\r")  # personalizar
             ler_ate("Quais extras")
             os.write(fd, b"\r")  # custo e rodapé no padrão
-            for titulo in ("você usa no Claude Code", "tarefas simples no Claude Code", "tarefas difíceis no Claude Code",
-                           "você usa no OpenCode", "tarefas simples no OpenCode",
-                           "tarefas difíceis no OpenCode"):
+            ler_ate("Modelos do Claude Code")
+            os.write(fd, b"\r")  # sessão, pleno e leve no recomendado
+            for titulo in ("você usa no OpenCode", "tarefas simples no OpenCode", "tarefas difíceis no OpenCode"):
                 ler_ate(titulo)
-                os.write(fd, b"\r")  # modelo: principal/opencode pendente; leve e pleno, o padrão
-            ler_ate("Guardar a spec/")
-            os.write(fd, b"\r")  # versionar: Enter decide depois
-            ler_ate("configuração da IA fora do git")
-            os.write(fd, b"\r")  # consentimento: Enter decide depois
-            ler_ate("Barrar commit")
-            os.write(fd, b"\r")  # consentimento: Enter decide depois
-            ler_ate("Seguir")
-            os.write(fd, b"\x1b[B\x1b[B\r")  # seguir, voltar e corrigir, cancelar: duas setas
+                os.write(fd, b"\r")  # opencode: pendente
+            ler_ate("O que vai ao git?")
+            # cada linha em decidir depois: a configuração ←, a spec/ ←, a docs/ →, a trava ←
+            os.write(fd, b"\x1b[D\x1b[B\x1b[D\x1b[B\x1b[C\x1b[B\x1b[D\r")
+            ler_ate("Instalar agora?")
+            os.write(fd, b"\x1b[B\x1b[B\x1b[B\r")  # instalar, ver, voltar e corrigir, cancelar: três setas
         while True:
             prontos, _, _ = select.select([fd], [], [], prazo)
             if not prontos:
@@ -440,28 +440,22 @@ def pty_rodar_confirmar(proj, prazo=45):
     try:
         ler_ate("Quais assistentes")
         os.write(fd, b" \x1b[B \r")  # claude e opencode
+        ler_ate("Como você quer instalar?")
+        os.write(fd, b"\x1b[B\r")  # personalizar
         ler_ate("Quais extras")
         os.write(fd, b"\r")
-        ler_ate("você usa no Claude Code")
-        os.write(fd, b"\x1b[B\x1b[B\r")  # pendente, haiku, sonnet
-        ler_ate("tarefas simples no Claude Code")
-        os.write(fd, b"\r")  # haiku, o padrão
-        ler_ate("tarefas difíceis no Claude Code")
-        os.write(fd, b"\r")  # sonnet, o padrão
+        ler_ate("Modelos do Claude Code")
+        os.write(fd, b"\r")  # opus na sessão, sonnet no pleno, haiku no leve
         ler_ate("você usa no OpenCode")
         os.write(fd, b"\x1b[B\x1b[B\r")  # pendente, gemini-mini, gemini-x
         ler_ate("tarefas simples no OpenCode")
         os.write(fd, b"\x1b[B\r")  # gemini-mini
         ler_ate("tarefas difíceis no OpenCode")
         os.write(fd, b"\x1b[B\x1b[B\r")  # gemini-x
-        ler_ate("Guardar a spec/")
-        os.write(fd, b"\r")
-        ler_ate("configuração da IA fora do git")
-        os.write(fd, b"\r")
-        ler_ate("Barrar commit")
-        os.write(fd, b"\r")
-        ler_ate("Seguir")
-        os.write(fd, b"\r")  # sim (o padrão)
+        ler_ate("O que vai ao git?")
+        os.write(fd, b"\x1b[D\x1b[B\x1b[D\x1b[B\x1b[C\x1b[B\x1b[D\r")  # o git para depois, como o teste sempre fez
+        ler_ate("Instalar agora?")
+        os.write(fd, b"\r")  # instalar (o padrão)
         while True:
             prontos, _, _ = select.select([fd], [], [], prazo)
             if not prontos:
@@ -864,12 +858,12 @@ def provas():
     antes_home_pty = foto(HOME)
     codigo, saida = pty_rodar(ppt)
     conferir("no pseudo-terminal as perguntas saem, o resumo aparece e n sai 0 sem escrever",
-             codigo == 0 and "Quais assistentes" in saida and "Quais extras ligar?" in saida
-             and "configuração da IA fora do git" in saida
-             and "você usa no Claude Code" in saida and "tarefas simples no OpenCode" in saida
-             and "Barrar commit" in saida and "Plano" in saida and "Resumo" in saida
-             and "settings.json" in saida
-             and "Seguir com a instalação?" in saida and foto(ppt) == antes_pty
+             codigo == 0 and "Quais assistentes" in saida and "Como você quer instalar?" in saida
+             and "Quais extras ligar?" in saida and "Modelos do Claude Code" in saida
+             and "tarefas simples no OpenCode" in saida and "O que vai ao git?" in saida
+             and "trava de commit" in saida and "Resumo" in saida and "arquivos no projeto" in saida
+             and "Instalar agora?" in saida and "instalação cancelada: nada foi escrito" in saida
+             and foto(ppt) == antes_pty
              and foto(HOME) == antes_home_pty)
 
     # --- voltar: ← refaz a pergunta anterior, e "voltar e corrigir" refaz tudo, sem escrever ---
@@ -877,16 +871,13 @@ def provas():
     antes_volta, antes_home_volta = foto(pvolta), foto(HOME)
     codigo, saida, faltou = pty_roteiro(pvolta, [
         ("Quais assistentes", b" \r"),                 # marca o claude
-        ("Quais extras", b"\x1b[D"),              # ← volta para os agentes
+        ("Como você quer instalar?", b"\x1b[D"),      # ← volta para os agentes
         ("Quais assistentes", b"\r"),                  # a resposta dada volta marcada: Enter segue
+        ("Como você quer instalar?", b"\x1b[B\r"),   # personalizar
         ("Quais extras", b"\r"),
-        ("você usa no Claude Code", b"\r"),
-        ("tarefas simples no Claude Code", b"\r"),
-        ("tarefas difíceis no Claude Code", b"\r"),
-        ("Guardar a spec/", b"\r"),
-        ("configuração da IA fora do git", b"\r"),
-        ("Barrar commit", b"\r"),
-        ("Seguir com a instalação?", b"\x1b[B\r"),  # voltar e corrigir
+        ("Modelos do Claude Code", b"\r"),
+        ("O que vai ao git?", b"\r"),
+        ("Instalar agora?", b"\x1b[B\x1b[B\r"),     # voltar e corrigir
         ("Quais assistentes", b"\x1b"),               # as perguntas recomeçam; Esc cancela
     ])
     conferir("voltar: ← refaz a pergunta anterior e a confirmação refaz as perguntas, sem escrever",
@@ -920,9 +911,10 @@ def provas():
              codigo == 130 and "Quais assistentes" in saida and foto(pctrl) == antes_ctrl
              and "instalação cancelada: nada foi escrito" in saida
              and foto(HOME) == antes_home_ctrl)
-    conferir("num terminal, o instalar abre com o painel de apresentação",
-             " o  prumo" in re.sub(r"\x1b\[[0-9;]*m", "", saida)
-             and "AGENTES SUPORTADOS" in saida and "travas de commit · custo e memória" in saida)
+    limpa = re.sub(r"\x1b\[[0-9;]*m", "", saida)
+    conferir("num terminal, o instalar abre com o topo do fio e confere o projeto antes de perguntar",
+             "•  prumo" in limpa and "Projeto conferido" in limpa
+             and limpa.index("Projeto conferido") < limpa.index("Quais assistentes"))
 
 
 def main():

@@ -48,7 +48,7 @@ def planejar(ctx):
                       "destino": i["destino"], "executavel": i["executavel"]})
 
     # a peca so sai com o opcional False: None e True entram, como no atualizar.py
-    previstas, arquivos = [], 0
+    previstas, arquivos, contagens = [], 0, {}
     for p in manifesto["pecas"]:
         if not _vale(p["sinal"], runtimes):
             continue
@@ -60,8 +60,11 @@ def planejar(ctx):
         if destino.startswith("$MEM/"):  # a memoria do Claude Code fica fora do projeto
             destino = ctx["mem"] + "/" + destino[len("$MEM/"):]
         previstas.append(destino)
-        arquivos += _arquivos(os.path.join(ctx["kit"], p["origem"]))
+        contagens[destino] = _arquivos(os.path.join(ctx["kit"], p["origem"]))
+        arquivos += contagens[destino]
 
-    # arquivos: a mesma unidade do resumo, que conta o que o atualizar aplicou arquivo por arquivo
-    acoes.append({"tipo": "atualizar", "kit": ctx["kit"], "previstas": previstas, "arquivos": arquivos})
+    # arquivos: a mesma unidade do resumo, que conta o que o atualizar aplicou arquivo por arquivo; a
+    # peça que é pasta conta os arquivos dela, e contagens diz quantos por peça
+    acoes.append({"tipo": "atualizar", "kit": ctx["kit"], "previstas": previstas, "arquivos": arquivos,
+                  "contagens": contagens})
     return acoes

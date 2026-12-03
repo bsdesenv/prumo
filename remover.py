@@ -143,16 +143,86 @@ def confirmar(mudancas):
         sys.stderr.write("Responda s ou n.\n")
 
 
+def no_fio():
+    """A saída é um terminal: o remover corre no fio de prumo, como o instalar. Em pipe, como sempre."""
+    return ui.em_terminal(sys.stdout)
+
+
+def falha(msg, codigo, problema):
+    """O erro e o caso do catálogo: no terminal, o caso no próprio erro; em pipe, a linha do roteiro."""
+    caso = problemas.por_id(problema)
+    if caso and ui.em_tty(sys.stderr):
+        for linha in ui.bloco_erro(msg, caso.get("causa"), caso.get("resolver") or (), problemas.dica(problema),
+                                   saida=sys.stderr):
+            print(linha, file=sys.stderr)
+        return codigo
+    print(msg, file=sys.stderr)
+    print("  roteiro: " + problemas.dica(problema), file=sys.stderr)
+    return codigo
+
+
+def cancelada():
+    """Esc, Ctrl-C ou não na confirmação: nada saiu, e a pessoa fica sabendo."""
+    if no_fio() and terminal.disponivel():
+        print(ui.MARGEM + ui.fraco("■", sys.stderr, sys.stderr) + "  remoção cancelada: nada foi removido",
+              file=sys.stderr)
+    else:
+        print(("" if terminal.disponivel() else "\n") + "remoção cancelada: nada foi removido", file=sys.stderr)
+
+
 def cabecalho(proj, simulando):
-    """Uma linha com a versão e a operação: o painel é do instalar, e aqui empurrava o plano do que
-    sai para fora da tela."""
+    """No terminal, o topo do fio e o projeto conferido. Em pipe, uma linha com a versão e a operação,
+    e o projeto."""
     print(ui.linha_de_abertura(versao.do_kit(KIT), "remoção"))
+    if no_fio():
+        print(ui.trilho())
+        print(ui.passo_feito("Projeto conferido", ui.abreviar(proj)))
+        if simulando:
+            print(ui.trilho(ui.fraco("· simulação: nada é escrito")))
+        return
     sufixo = "  (simulação: nada é escrito)" if simulando else ""
     print(ui.fraco("  projeto   " + proj + sufixo))
 
 
+def conclusao_no_fio(resultado, pend, backup):
+    """O fim no fio: o que saiu e o que ficou na corda; o peso com o veredito, o backup e como voltar.
+    A falha sai como o erro do catálogo, com o caso no próprio erro."""
+    feitas = len(resultado["feito"])
+    falhou = resultado.get("falhou") or []
+    linha = ui.ok("✓") + " " + ui.plural(feitas, "mudança aplicada", "mudanças aplicadas") if feitas \
+        else ui.ok("✓") + " nada a fazer: o kit já não estava lá"
+    if resultado["pulado"]:
+        linha += ui.fraco(" · %d já não estava%s lá" % (len(resultado["pulado"]),
+                                                        "" if len(resultado["pulado"]) == 1 else "m"))
+    print(ui.trilho(linha))
+    if pend:
+        print(ui.trilho())
+        print(ui.trilho("Ficou no projeto"))
+        for l in ui.pendencias(pend, largura=max(20, ui.largura() - ui.RECUO)):
+            print(ui.trilho(l))
+        dicas(pend)
+    if falhou:
+        pid = problemas.da_falha(falhou[0])
+        caso = problemas.por_id(pid) or {}
+        print(ui.trilho())
+        for l in ui.bloco_erro("%s: %s" % (falhou[0]["texto"], falhou[0]["motivo"]), caso.get("causa"),
+                               caso.get("resolver") or (), problemas.dica(pid)):
+            print(l)
+        return
+    print(ui.trilho())
+    print(ui.peso(ui.destaque("Remoção concluída") + "  " + ui.fraco(
+        "o backup guarda o que saiu" if backup else "nada precisou de backup")))
+    recuo = " " * ui.RECUO
+    if backup:
+        print(recuo + "Backup em " + ui.curto(backup))
+    print(recuo + "Para instalar de novo: " + ui.acento(problemas.comando(problemas.NPX + " instalar")))
+
+
 def conclusao(resultado, pend, backup):
     """A caixa do fim: o que saiu, o que falhou, o que ficou pendente e onde está o backup."""
+    if no_fio():
+        conclusao_no_fio(resultado, pend, backup)
+        return
     linhas = []
     feitas = len(resultado["feito"])
     falhou = resultado.get("falhou") or []
@@ -191,14 +261,49 @@ def dicas(pend):
             ids.append(pid)
     if not ids:
         return
+    if no_fio():  # no fio, o roteiro vai na corda, em cinza
+        print(ui.trilho(ui.fraco("roteiro: " + problemas.dica(ids[0] if len(ids) == 1 else None))))
+        if len(ids) > 1:
+            print(ui.trilho(ui.fraco("         ids: " + ", ".join(ids))))
+        return
     print("  roteiro: " + problemas.dica(ids[0] if len(ids) == 1 else None))
     if len(ids) > 1:
         print("           ids: " + ", ".join(ids))
 
 
+def fim_sem_remover(titulo, resumo, depois=""):
+    """O peso no fim de quem não removeu nada (a simulação, o projeto já sem o kit); só no fio."""
+    if not no_fio():
+        return
+    print(ui.trilho())
+    print(ui.peso(ui.destaque(titulo) + "  " + ui.fraco(resumo)))
+    if depois:
+        print(" " * ui.RECUO + depois)
+
+
+def mostrar_no_fio(acoes_l, pend, proj):
+    """O plano na corda do fio: o que sai, agrupado por pasta, e o que fica, numerado."""
+    print(ui.trilho())
+    if acoes_l:
+        print(ui.passo_feito("Plano", "o que sai do projeto"))
+        for linha in ui.etapas([{"tipo": "plano", "rotulo": g["rotulo"], "valor": g["valor"]}
+                                for g in remocao.resumo(proj, acoes_l)]):
+            print(ui.trilho(linha))
+    else:
+        print(ui.passo_feito("Plano", "nada a fazer: o kit já não está no projeto"))
+    if pend:
+        print(ui.trilho())
+        print(ui.trilho(ui.aviso("!") + " " + ui.plural(len(pend), "coisa fica", "coisas ficam") + " no projeto:"))
+        for linha in ui.pendencias(pend, largura=max(20, ui.largura() - ui.RECUO)):
+            print(ui.trilho(linha))
+
+
 def mostrar(acoes_l, pend, proj):
     """O plano agrupado por pasta, em palavras de quem usa, e as pendências numeradas. A lista
     arquivo por arquivo fica no backup; na tela, ela empurrava a pergunta para longe do plano."""
+    if no_fio():
+        mostrar_no_fio(acoes_l, pend, proj)
+        return
     if acoes_l:
         print("Plano")
         for linha in ui.etapas([{"tipo": "plano", "rotulo": g["rotulo"], "valor": g["valor"]}
@@ -228,23 +333,17 @@ def main(argv=None):
 
     manifesto = ler_manifesto()
     if manifesto is None:
-        print("maquina.json do kit não lido em %s: confira se o kit está inteiro" % KIT,
-              file=sys.stderr)
-        print("  roteiro: " + problemas.dica("kit-incompleto"), file=sys.stderr)
-        return 1
+        return falha("maquina.json do kit não lido em %s: confira se o kit está inteiro" % KIT, 1,
+                     "kit-incompleto")
 
     proj = os.path.realpath(a.projeto)
     kit = os.path.realpath(KIT)
     if not os.path.isdir(proj):
-        print("--projeto: a pasta %s não existe; crie-a ou aponte para o projeto" % a.projeto,
-              file=sys.stderr)
-        print("  roteiro: " + problemas.dica("projeto-invalido"), file=sys.stderr)
-        return 1
+        return falha("--projeto: a pasta %s não existe; crie-a ou aponte para o projeto" % a.projeto, 1,
+                     "projeto-invalido")
     if os.path.commonpath([proj, kit]) == kit:
-        print("--projeto não pode ser o kit nem uma pasta dentro dele; aponte para o projeto",
-              file=sys.stderr)
-        print("  roteiro: " + problemas.dica("projeto-invalido"), file=sys.stderr)
-        return 1
+        return falha("--projeto não pode ser o kit nem uma pasta dentro dele; aponte para o projeto", 1,
+                     "projeto-invalido")
 
     ctx = {"kit": kit, "proj": proj, "manifesto": manifesto,
            "respostas": {"valor": {"runtimes": None}}, "git": raiz_git(proj), "mem": caminho_mem(proj)}
@@ -256,46 +355,48 @@ def main(argv=None):
     if a.simular:
         mostrar(acoes_l, pend, proj)
         dicas(pend)
+        fim_sem_remover("Simulação", "nada foi removido",
+                        "Para remover de verdade: " + ui.acento(problemas.comando(problemas.NPX + " remover")))
         return 0
 
     if n_arquivos == 0 and n_pastas == 0 and not acoes_l and not a.spec:
         mostrar([], pend, proj)
         dicas(pend)
+        fim_sem_remover("Nada a remover", "o kit já não está no projeto")
         return 0
 
     # Terminal é stdin e stderr num TTY, como no instalar. NO_COLOR e TERM=dumb mudam a cor e o
     # seletor, não a existência do terminal: com TERM=dumb a confirmação sai em linha.
     tem_tty = ui.em_terminal(sys.stdin) and ui.em_terminal(sys.stderr)
     if not tem_tty and not a.sem_perguntas:
-        print("sem terminal para confirmar: passe --sem-perguntas para remover sem pedir",
-              file=sys.stderr)
-        print("  roteiro: " + problemas.dica("remover-sem-terminal"), file=sys.stderr)
-        return 2
+        return falha("sem terminal para confirmar: passe --sem-perguntas para remover sem pedir", 2,
+                     "remover-sem-terminal")
     if tem_tty and not a.sem_perguntas:
         mostrar(acoes_l, pend, proj)
         try:
             if terminal.disponivel():
-                seguir = terminal.confirmar("Remover o plano acima (%d mudança(s))?" % len(acoes_l),
+                seguir = terminal.confirmar("Remover o plano acima (%s)?" % ui.plural(len(acoes_l), "mudança"),
                                             padrao=False)
             else:
                 seguir = confirmar(len(acoes_l))
             if not seguir:
-                print("remoção cancelada: nada foi removido", file=sys.stderr)
+                cancelada()
                 return 0
         except KeyboardInterrupt:  # Esc ou Ctrl-C na confirmação: a pessoa fica sabendo que nada saiu
-            print(("" if terminal.disponivel() else "\n") + "remoção cancelada: nada foi removido",
-                  file=sys.stderr)
+            cancelada()
             return 130
 
     backup = fazer_backup(proj, acoes_l, a.spec)
     if backup is None:
-        print("o backup não pôde ser gravado em ~/backups-ia: nada foi apagado",
-              file=sys.stderr)
-        print("  roteiro: " + problemas.dica("remover-backup"), file=sys.stderr)
-        return 1
+        return falha("o backup não pôde ser gravado em ~/backups-ia: nada foi apagado", 1, "remover-backup")
 
+    if no_fio():
+        print(ui.trilho())
+        print(ui.passo_ativo("Removendo"))
     if backup:  # antes de apagar: se algo parar no meio, o caminho do backup já está na tela
-        print(ui.ok("✓ backup em " + ui.curto(backup)))
+        print(ui.trilho(ui.ok("✓") + " backup em " + ui.curto(backup)) if no_fio()
+              else ui.ok("✓ backup em " + ui.curto(backup)))
+        sys.stdout.flush()
     resultado = acoes.executar(acoes_l, proj)
     if resultado.get("interrompido"):
         print("remover: interrompido com %d mudança(s) aplicadas; o backup está em %s"

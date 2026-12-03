@@ -13,7 +13,7 @@ import fs from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
-import { checar } from "./prumo.mjs"
+import { checar, sugerir } from "./prumo.mjs"
 
 const AQUI = dirname(fs.realpathSync(fileURLToPath(import.meta.url)))
 const KIT = resolve(AQUI, "..")
@@ -75,7 +75,8 @@ caso("--help, -h e sem argumento mostram o uso com as chaves do catálogo", () =
   for (const args of [["--help"], ["-h"], []]) {
     const r = rodar(SHIM, args)
     assert.equal(r.status, 0, `${args.join(" ") || "(sem argumento)"} saiu ${r.status}`)
-    assert.match(r.stdout, /^uso: prumo/)
+    assert.match(r.stdout, /^ \[o\] prumo .*regras, processo e travas/)
+    assert.match(r.stdout, new RegExp("Uso\\s+npx @bsdesenv/prumo@\\S+ <comando>"))
     for (const chave of chaves) assert.ok(r.stdout.includes(chave), `falta a chave ${chave}`)
   }
 })
@@ -163,7 +164,24 @@ caso("subcomando desconhecido sai 2, com o uso no stderr", () => {
   const r = rodar(SHIM, ["fazer-algo"])
   assert.equal(r.status, 2)
   assert.equal(r.stdout, "")
-  assert.match(r.stderr, /uso: prumo/)
+  assert.match(r.stderr, /comando desconhecido: fazer-algo/)
+  assert.doesNotMatch(r.stderr, /você quis dizer/)
+  assert.match(r.stderr, new RegExp("Uso\\s+npx @bsdesenv/prumo"))
+})
+
+caso("comando com erro de digitação sugere o certo; fora do terminal, só sugere e sai 2", () => {
+  const r = rodar(SHIM, ["instala"])
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /comando desconhecido: instala\nvocê quis dizer: instalar\?/)
+})
+
+caso("sugerir: o comando a até duas trocas, ou o começo de um; nada quando está longe", () => {
+  assert.equal(sugerir("instala"), "instalar")
+  assert.equal(sugerir("atualiza"), "atualizar")
+  assert.equal(sugerir("remove"), "remover")
+  assert.equal(sugerir("probelmas"), "problemas")
+  assert.equal(sugerir("ins"), "instalar")
+  assert.equal(sugerir("fazer-algo"), null)
 })
 
 caso("sem python3, instalar sai 1 dizendo o que instalar", () => {

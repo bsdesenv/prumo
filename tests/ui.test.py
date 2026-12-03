@@ -143,49 +143,46 @@ def main():
              all(len(ui.sem_ansi(l)) == len(ui.sem_ansi(caixa[0])) for l in caixa
                  if not ui.sem_ansi(l).startswith(("╭", "├", "╰"))))
 
-    # --- abertura do produto ---
-    abertura = ui.abertura(AQUI, "v1.6.0", "instalação do ambiente de IA", saida=sem, erro=sem)
-    texto_abertura = "\n".join(abertura)
-    conferir("abertura: apresenta marca, versão e operação",
-             abertura[0].startswith("+- [o] prumo · v1.6.0")
-             and "OPERAÇÃO" in texto_abertura and "Instalação do ambiente de IA" in texto_abertura)
-    conferir("abertura: explica capacidades, agentes, repositório, licença e mantenedor",
-             "spec/ como fonte de verdade · skills e subagentes" in texto_abertura
-             and "travas de commit · custo e memória" in texto_abertura
-             and "Claude Code + OpenCode · npmjs.com/package/@bsdesenv/prumo" in texto_abertura
-             and "github.com" not in texto_abertura
-             and ("MIT · " + ui.autor(AQUI)) in texto_abertura)
-    conferir("abertura: divisórias e largura responsiva no modo ASCII",
-             sum(1 for l in abertura if l.startswith("+")) >= 5
-             and all(len(l) <= 80 for l in abertura))
+    # --- o fio: abertura, corda, passos, peso, plural, caminho e o bloco de erro ---
     conferir("linha de abertura: versão e operação numa linha, sem a versão quando falta",
              ui.linha_de_abertura("v1.6.0", "remoção", saida=sem, erro=sem) == "prumo v1.6.0 · remoção"
              and ui.linha_de_abertura("", "atualização", saida=sem, erro=sem) == "prumo · atualização")
-    conferir("linha de abertura: no TTY, a placa do logo antes do nome",
-             ui.linha_de_abertura("v1.6.0", "remoção", saida=tty, erro=tty)
-             == ui.marca(" o ", tty, tty) + " " + ui.destaque("prumo", tty, tty) + " v1.6.0 · remoção")
-    abertura_remover = ui.abertura(AQUI, "v1.6.0", "remoção do ambiente de IA", saida=sem, erro=sem)
-    conferir("abertura: o fluxo de remoção também identifica a operação atual",
-             "Remoção do ambiente de IA" in "\n".join(abertura_remover))
     with mock.patch.dict(os.environ, {"COLORTERM": "truecolor"}):
-        abertura_cor = ui.abertura(AQUI, "v1.6.0", "diagnóstico e atualização do ambiente de IA",
-                                   saida=tty, erro=tty)
-    texto_cor = "\n".join(abertura_cor)
-    conferir("abertura: marca e hierarquia têm cor no TTY",
-             "\x1b[" in texto_cor and "Diagnóstico e atualização" in ui.sem_ansi(texto_cor)
-             and "AGENTES SUPORTADOS" in ui.sem_ansi(texto_cor))
-    conferir("abertura: o título é o logo do site, a placa o e o nome em negrito",
-             "\x1b[1;38;2;17;17;16;48;2;255;230;0m o \x1b[0m \x1b[1mprumo\x1b[0m" in abertura_cor[0]
-             and ui.sem_ansi(abertura_cor[0]).startswith("╭─  o  prumo · v1.6.0 ─"))
-    conferir("abertura: sem matiz fora da paleta do site (só tinta, cinza e o amarelo da placa)",
-             not re.search(r"\x1b\[[0-9;]*38;2;(122;162;247|187;154;247)", texto_cor))
-    conferir("abertura: cor não altera a largura das linhas",
-             all(len(ui.sem_ansi(l)) <= 80 for l in abertura_cor))
-    with mock.patch.dict(os.environ, {"COLUMNS": "60", "COLORTERM": "", "TERM": "xterm-256color"}):
-        abertura_estreita = ui.abertura(AQUI, "v1.6.0", "instalação do ambiente de IA",
-                                        saida=tty, erro=tty)
-    conferir("abertura: conteúdo se envolve num terminal de 60 colunas",
-             all(len(ui.sem_ansi(l)) <= 60 for l in abertura_estreita))
+        topo = ui.linha_de_abertura("v1.6.0", "instalação", saida=tty, erro=tty)
+        ativo = ui.passo_ativo("Pergunta", tty, tty)
+        peso_tty = ui.peso("fim", tty, tty)
+        bloco_cor = ui.bloco_erro("Falhou", None, ["Rode `cmd`."], None, saida=tty, erro=tty)
+        esperado = {"losango": ui.acento("◆", tty, tty), "x": ui.erro("✗", tty, tty),
+                    "cmd": ui.acento("cmd", tty, tty)}
+    conferir("fio: no TTY, a abertura é o topo do fio, com o ponto e o nome em negrito",
+             ui.sem_ansi(topo) == "  •  prumo v1.6.0 · instalação" and "\x1b[1mprumo\x1b[0m" in topo)
+    conferir("fio: a corda, o passo feito e o da vez começam na mesma coluna",
+             ui.sem_ansi(ui.trilho("x", sem, sem)) == "  │  x"
+             and ui.sem_ansi(ui.passo_feito("Feito", "valor", sem, sem)) == "  ◇  Feito  valor"
+             and ui.sem_ansi(ativo) == "  ◆  Pergunta")
+    conferir("fio: a pergunta da vez tem o losango no amarelo do kit", esperado["losango"] in ativo)
+    conferir("fio: o peso é a placa do logo, com o o na coluna da corda; sem TTY, [o]",
+             ui.peso("fim", sem, sem) == " [o] fim"
+             and "\x1b[1;38;2;17;17;16;48;2;255;230;0m o \x1b[0m" in peso_tty
+             and ui.sem_ansi(peso_tty).index("o") == 2)
+    conferir("fio: sem matiz fora da paleta do site (só tinta, cinza e o amarelo)",
+             not re.search(r"\x1b\[[0-9;]*38;2;(122;162;247|187;154;247)", topo + ativo + peso_tty))
+    conferir("plural: concorda com o número, sem (s)",
+             ui.plural(1, "arquivo") == "1 arquivo" and ui.plural(2, "arquivo") == "2 arquivos"
+             and ui.plural(3, "ação", "ações") == "3 ações")
+    comprido = "/tmp/um/caminho/muito/comprido/de/verdade/loja"
+    conferir("abreviar: ~ no lugar da pasta pessoal, e reticências no meio do que não cabe",
+             ui.abreviar(os.path.expanduser("~") + "/p/loja") == "~/p/loja"
+             and ui.abreviar(comprido, 24) == "/…/de/verdade/loja")
+    bloco = ui.bloco_erro("Falhou isto", "porque sim", ["Rode `comando um`.", "Depois rode de novo."],
+                          "npx x problemas id", saida=sem, erro=sem)
+    conferir("bloco de erro: o título com ✗, a causa, os passos numerados e onde ver mais casos",
+             bloco[0] == "  ✗  Falhou isto" and "  │  porque sim" in bloco and "  │  Para resolver" in bloco
+             and "  │  1. Rode comando um." in bloco and "  │  2. Depois rode de novo." in bloco
+             and bloco[-1] == "  │  mais casos: npx x problemas id")
+    conferir("bloco de erro: no TTY, o ✗ em vermelho e o comando entre crases no amarelo, sem as crases",
+             esperado["x"] in bloco_cor[0] and esperado["cmd"] in "\n".join(bloco_cor)
+             and "`" not in "\n".join(bloco_cor))
 
     # --- barra ---
     conferir("barra: vazia, cheia e no meio (ASCII sem TTY)",
@@ -198,8 +195,8 @@ def main():
     # --- símbolo ---
     conferir("símbolos: ✓ ! ✗ ◆ ◇",
              ui.simbolo("ok") == "✓" and ui.simbolo("aviso") == "!"
-             and ui.simbolo("erro") == "✗" and ui.simbolo("feito") == "◆"
-             and ui.simbolo("andamento") == "◇")
+             and ui.simbolo("erro") == "✗" and ui.simbolo("feito") == "◇"
+             and ui.simbolo("andamento") == "◆")
 
     # --- largura ---
     with mock.patch.dict(os.environ, {"COLUMNS": "40"}):

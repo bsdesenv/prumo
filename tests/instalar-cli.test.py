@@ -7,6 +7,7 @@ com um perguntar falso que grava o que recebe. Sai 1 se alguma prova falhou.
 
 import json
 import os
+os.environ.setdefault("PRUMO_SEM_DETECCAO", "1")  # a máquina não marca agentes: o teste é o mesmo em toda máquina
 import shutil
 import subprocess
 import sys
@@ -181,10 +182,11 @@ def provas(base):
 
     r = cli(kit, "--projeto", proj_cli, "--runtimes", "claude", "--opcional", "custo=nao",
             "--ignorar", "maquina", "--etapa", "maquina", "--etapa", "ignorar")
-    conferir("stdout traz as ações executadas e a frase de passagem",
+    conferir("stdout traz as ações executadas e a frase de passagem; sem .git, a do npm, com o caminho",
              r.returncode == 0 and "Instalando" in r.stdout
              and "já estavam no lugar" in r.stdout  # o atualizar vazio não escreveu nada
-             and "Continue a instalação do ambiente de IA. O kit está em " in r.stdout)
+             and "Continue a instalação do ambiente de IA. O kit: npx @bsdesenv/prumo@" in r.stdout
+             and " caminho" in r.stdout)
 
     # --- precedência, chave a chave ---
     p1 = projeto(base, "precedencia", git=True,
@@ -440,6 +442,51 @@ def provas(base):
     }))
     conferir("release sem sinal fica pendente", confere_pares(r6, {"opcionais.release": (None, "pendente")}))
     conferir("gravaveis só leva flag, tty e deteccao; o padrão fica de fora", R.gravaveis(r6) == {})
+
+    # --- --recomendado: o caminho do Enter, sem perguntas, como flag ---
+    tudo = ["ignorar", "maquina", "modelos", "trava"]
+    prec = projeto(base, "recomendado", git=True)
+    rr = resolve(prec, recomendado=True, etapas=tudo, runtimes=["claude"])
+    conferir("--recomendado: extras padrão, os três papéis do Claude e o git do dono, como flag",
+             confere_pares(rr, {"opcionais.custo": (True, "flag"), "opcionais.rodape": (True, "flag"),
+                                "opcionais.release": (False, "flag"),
+                                "modelo.claude.principal": ("opus", "flag"),
+                                "modelo.claude.pleno": ("sonnet", "flag"), "modelo.claude.leve": ("haiku", "flag"),
+                                "ignorar": ("maquina", "flag"), "versionar": ("spec", "flag"),
+                                "trava": (True, "flag")}))
+    psem = projeto(base, "recomendado-sem-git")
+    rs = resolve(psem, recomendado=True, etapas=tudo, runtimes=["opencode"])
+    conferir("--recomendado: sem git na raiz, o git fica pendente; sem o Claude, nem custo, nem rodapé, nem modelo",
+             confere_pares(rs, {"ignorar": (None, "pendente"), "versionar": (None, "pendente"),
+                                "trava": (None, "pendente"), "modelo.opencode.principal": (None, "pendente"),
+                                "opcionais.release": (False, "flag")})
+             and pares(rs)["opcionais.custo"][1] != "flag")
+
+    # --- no terminal, a pergunta de agentes marca o que está instalado nesta máquina ---
+    bin_falso = os.path.join(base, "bin-falso")
+    os.makedirs(bin_falso)
+    claude_falso = os.path.join(bin_falso, "claude-falso")
+    with open(claude_falso, "w", encoding="utf-8") as f:
+        f.write("#!/bin/sh\nexit 0\n")
+    os.chmod(claude_falso, 0o755)
+    pdet = projeto(base, "deteccao")
+    antigo = dict(os.environ)
+    os.environ.pop("PRUMO_SEM_DETECCAO", None)
+    os.environ["PRUMO_CLAUDE"] = claude_falso
+    os.environ["PRUMO_OPENCODE"] = os.path.join(base, "sem-opencode")
+    try:
+        perg_tela, perg_linha = Pergunta(), Pergunta()
+        resolve(pdet, perg_tela, etapas=["maquina"], tela=True)
+        resolve(pdet, perg_linha, etapas=["maquina"])
+    finally:
+        os.environ.clear()
+        os.environ.update(antigo)
+    no_tela, na_linha = perg_tela.chamadas[0][0], perg_linha.chamadas[0][0]
+    conferir("terminal: o agente instalado nesta máquina vem marcado, com a dica de onde veio",
+             no_tela["chave"] == "runtimes" and no_tela["padrao"] == ["claude"]
+             and no_tela["dicas"]["claude"] == "encontrado nesta máquina" and no_tela["dicas"]["opencode"] == "")
+    conferir("modo linha: o padrão continua o das pastas do projeto, sem olhar a máquina",
+             na_linha["chave"] == "runtimes" and na_linha["padrao"] is None)
 
     # --- release segue o sinal ---
     pc = projeto(base, "commitlint")
