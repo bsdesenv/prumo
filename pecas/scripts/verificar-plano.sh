@@ -133,6 +133,7 @@ function flush(   i, n, p, c) {
 BEGIN {
   inbloco = 0; viu = 0; atual = 0; nt = 0; nerros = 0; limite = 0
   justificativa = ""; parada = ""; motivo = ""; aviso = ""; cerca = 0
+  curac = ""; emv = 0; nac = 0
   devs_v = ""; hubs_v = ""; nhub = 0; curus = ""
 }
 {
@@ -146,20 +147,33 @@ BEGIN {
       }
       next
     }
-    if (line ~ /^```plano[ \t\r]*$/) { inbloco = 1; viu = 1; next }
+    if (line ~ /^```plano[ \t\r]*$/) { inbloco = 1; viu = 1; curac = ""; next }
     if (line ~ /^```+/) {
       s = line; n = 0
       while (substr(s, 1, 1) == "`") { n++; s = substr(s, 2) }
       if (n >= 3) { cerca = n; next }
     }
     # So o titulo define US e AC: o ID citado em prosa pode ser de outra feature.
+    if (line ~ /^#+[ \t]/) curac = ""
     if (match(line, /^#+[ \t]+(US|AC)-[0-9]+/)) {
       s = substr(line, RSTART, RLENGTH)
       sub(/^#+[ \t]+/, "", s)
+      if (s ~ /^AC-/ && !(s in corpo)) acs[++nac] = s
       corpo[s] = 1
+      if (s ~ /^AC-/) { curac = s; emv = 0 }
       # A historia de cada AC: a frente que a divide em duas vira aviso.
       if (s ~ /^US-/) curus = s
       else usdeac[s] = curus
+    } else if (curac != "") {
+      # Corpo do AC. `Verificação:` marca o formato novo; antes dela, cada `Então` e `E` (com ou sem
+      # negrito) e uma clausula; depois, o item numerado so conta se traz um comando entre crases.
+      chk = line " "
+      if (chk ~ /^[ \t]*(\*\*)?Verificação:(\*\*)?[ \t]/) { temver[curac] = 1; emv = 1 }
+      else if (emv) {
+        if (chk ~ /^[ \t]*[0-9]+[.)][ \t]/ && chk ~ /`[^`]+`/) nitem[curac]++
+      }
+      else if (chk ~ /^[ \t]*[-*][ \t]+(\*\*)?Então(\*\*)?[ \t,:]/) { nentao[curac]++; nclaus[curac]++ }
+      else if (chk ~ /^[ \t]*[-*][ \t]+(\*\*)?E(\*\*)?[ \t,:]/) nclaus[curac]++
     }
     next
   }
@@ -266,7 +280,7 @@ END {
       if (t !~ /^(US|AC)-[0-9]+$/) { erro(tid[i] ": ref invalido: " t); continue }
       refl[i, ++nrefs[i]] = t
       if (!(t in corpo)) erro(tid[i] ": ref inexistente na feature: " t)
-      else coberto[t] = 1
+      else { coberto[t] = 1; if (status[i] != "concluida") aberto[t] = 1 }
     }
     n = split(depende[i], arr, ",")
     for (j = 1; j <= n; j++) {
@@ -454,6 +468,20 @@ END {
   for (c in corpo)
     if (c ~ /^AC-/ && !(c in coberto))
       erro("AC sem tarefa: " c)
+
+  # Verificacao por clausula. O sinal do formato novo e a presenca de `Verificacao:` no AC: sem ela o
+  # AC e do formato antigo, que passa com aviso, porque reprovar quebraria todo plano aberto. No novo,
+  # o AC aberto (alguma tarefa que o cita nao esta concluida) precisa de `Entao` e de um item com
+  # comando por clausula; o concluido passa.
+  for (a = 1; a <= nac; a++) {
+    c = acs[a]
+    if (!(c in temver)) { antigo = antigo (antigo == "" ? "" : ", ") c; continue }
+    if (!(c in aberto)) continue
+    if (nentao[c] == 0) erro(c ": sem Então")
+    if (nitem[c] < nclaus[c])
+      erro(c ": Verificação com " nitem[c] + 0 " item(ns) para " nclaus[c] + 0 " cláusula(s)")
+  }
+  if (antigo != "") aviso = aviso (aviso == "" ? "" : "; ") "formato antigo: " antigo " sem Verificação:"
 
   nome = arquivo; sub(/^.*\//, "", nome)
   if (nerros > 0) {

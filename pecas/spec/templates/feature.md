@@ -31,11 +31,18 @@ Como `<perfil>`, quero `<ação>`, para que `<benefício>`.
 - **Então** <resultado que o usuário vê>
 - **E** <resultado adicional, se houver>
 
+Verificação:
+1. `<teste ou comando que prova o Então>`
+2. `<teste ou comando que prova o E>`
+
 #### AC-002 — <Título>
 
 - **Dado** ...
 - **Quando** ...
 - **Então** ...
+
+Verificação:
+1. `<teste ou comando que prova o Então>`
 
 ---
 
@@ -47,6 +54,9 @@ Apagar esta seção ao preencher a feature.
 - **Do ponto de vista de quem usa.** Preferir "a tela mostra acesso negado" a "o endpoint devolve 403". A regra técnica entra em `## Notas técnicas`, não no critério.
 - **Dado, Quando e Então, os três.** Critério sem os três está incompleto e não dá para verificar.
 - **Um critério, um comportamento.** Se precisar de "e também", provavelmente são dois critérios.
+- **Uma verificação por cláusula.** Cada `Então` e cada `E` ganha um item numerado em `Verificação:`, com o
+  teste ou o comando entre crases. O validador do grafo reprova o AC aberto sem `Então` ou com item a
+  menos; o AC concluído passa. O AC sem `Verificação:` é do formato antigo: passa, com aviso.
 
 ---
 

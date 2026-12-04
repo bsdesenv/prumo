@@ -191,7 +191,7 @@ justificativa: 9 tarefas; medidor, executores e validador abrem juntos; a skill 
 - executor: pleno
 - decidir: o teto, e se o Agent entra no matcher de hoje ou num gancho próprio, sem mexer no `atualizar.py` (se ele não levar o gancho ao projeto, volta como bloqueio)
 
-### T-604 — Cada cláusula do critério tem verificação [pendente]
+### T-604 — Cada cláusula do critério tem verificação [concluida]
 - refs: AC-603
 - depende: -
 - escreve: pecas/scripts/verificar-plano.sh, pecas/scripts/verificar.test.sh, pecas/scripts/fixtures/plano, pecas/spec/templates/feature.md
