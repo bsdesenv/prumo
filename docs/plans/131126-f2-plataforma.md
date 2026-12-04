@@ -1,6 +1,6 @@
 # F2 Plataforma: a atualização mecânica, a versão e as respostas da instalação
 
-> 13/11/2026 · kit `prumo` · status: em execução
+> 13/11/2026 · kit `prumo` · status: pendente: dos itens da seção 5, o 4 (`runtimes` no `kit.json`) segue em andamento e o 7 (sincronização entre runtimes) espera; os itens 1 a 3, 5 e 6 estão feitos
 > Fase F2 do [programa revisado](121126-programa-revisado.md). Pronto quando: instala e atualiza nos
 > quatro cenários a partir da versão anterior, no CI.
 

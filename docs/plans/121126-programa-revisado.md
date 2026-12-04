@@ -1,6 +1,6 @@
 # Programa do kit, revisado: síntese da sessão e revisão de engenharia de IA
 
-> 12/11/2026 · kit `prumo` · status: aprovado
+> 12/11/2026 · kit `prumo` · status: aprovado em 12/11/2026; roteiro aberto: só a F0 tem plano concluído ([121126-f0-medida](121126-f0-medida.md)), a F1 e a F2 estão pendentes e a F3 a F5 não têm plano em `docs/plans`
 > Plano fechado em 12/11/2026. Substitui os três planos anteriores do mesmo dia
 > (`avaliacao-macro`, `kit-profissional` e `frentes-entre-devs`), que ficam como histórico.
 > É o roteiro: cada fase abre com plano próprio.

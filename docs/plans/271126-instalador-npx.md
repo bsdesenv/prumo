@@ -1,6 +1,6 @@
 # Instalador por linha de comando: npx com a mesma qualidade da instalação por agente
 
-> 27/11/2026 · kit `prumo` · status: proposto · branch `feat/instalador-npx`
+> 27/11/2026 · kit `prumo` · status: concluído: todas as tarefas da seção 7 estão `[concluida]`, e o instalador está no kit (`instalador/`, `bin/`), na v1.0.0 · branch `feat/instalador-npx`
 
 **Resumo**
 

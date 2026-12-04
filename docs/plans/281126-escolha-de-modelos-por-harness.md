@@ -1,6 +1,6 @@
 # Escolha de modelos por harness: o instalador pergunta, e cada runtime aceita o que sabe
 
-> 28/11/2026 · kit `prumo` · status: executado (a C3 fecha a ligação ao instalar; C1 e C2 commitadas em `017dc32` e `94768b9`)
+> 28/11/2026 · kit `prumo` · status: concluído em 03/12/2026, na v1.3.0 (`instalador/modelos.py`; CHANGELOG.md, v1.3.0, "Como você quer instalar?")
 > Relacionado: [ajustes de engenharia](281126-ajustes-de-engenharia.md), item B5 (instâncias não se atualizam), e a regra de que peça nova entra no instalador no mesmo commit ([LEIA-ME](../LEIA-ME.md), "Ao alterar o kit").
 > Pronto quando: o instalador pergunta o modelo de cada papel em cada harness habilitado, valida o que pode validar, grava o que respondeu, e a instalação prova que o que foi gravado é o que foi respondido.
 

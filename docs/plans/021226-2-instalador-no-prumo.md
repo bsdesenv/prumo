@@ -1,6 +1,6 @@
 # O instalador no prumo: o fio como trilho, uma pergunta de entrada e o fim que mostra o que é seu
 
-Status: executado, sem commit, na `desenv` (03/12/2026). O dono aprovou a proposta tela a tela, depois de
+Status: concluído em 03/12/2026, na v1.3.0 (commit 5cb06c5; CHANGELOG.md, v1.3.0). O dono aprovou a proposta tela a tela, depois de
 conferida no código pergunta a pergunta e por um juiz independente.
 
 ## O que a execução de ponta a ponta mostrou

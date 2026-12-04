@@ -1,6 +1,6 @@
 # Arquitetura de contexto da equipe: papéis, escolhas e caminho de escala
 
-> 23/11/2026 · kit `prumo` · status: proposto · revisado em 23/11/2026 com o modelo de várias stacks
+> 23/11/2026 · kit `prumo` · status: proposto, sobre a etapa 1 do plano de escala, que segue proposto · revisado em 23/11/2026 com o modelo de várias stacks
 > Proposta para uma equipe de 10 devs em 4 aplicações, com 3, 2, 1 e 4 devs. Os apps usam Laravel com
 > Quasar ou Spring Boot com Angular, e outras stacks podem vir. Os microsserviços compartilhados são
 > Spring Boot, rodam no ambiente de teste, e os devs os chamam sem cloná-los. Cada app tem regras de

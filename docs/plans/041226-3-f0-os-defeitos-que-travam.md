@@ -1,6 +1,6 @@
 # F0 — v1.4.1: os defeitos que travam hoje
 
-> 04/12/2026 · kit `prumo` · arquivo vivo da F0 · status: concluída, v1.4.1 · branch `desenv`
+> 04/12/2026 · kit `prumo` · arquivo vivo da F0 · status: concluída em 04/12/2026, v1.4.1 (tag v1.4.1; CHANGELOG.md) · branch `desenv`
 > O desenho está no [plano do kit dono do código](031226-o-kit-dono-do-codigo.md), seção 4 (linhas
 > 413–557), que não se reescreve. A sessão da fase lê só este arquivo, e o `contexto` de cada tarefa diz
 > o trecho do plano que o executor lê. Para retomar: `sh pecas/scripts/verificar-plano.sh <este arquivo>`.

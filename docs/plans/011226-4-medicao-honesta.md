@@ -1,6 +1,6 @@
 # Medição honesta: sem preço não vira melhora
 
-> 01/12/2026 · `prumo` · status: executado, sem commit; a versão e o CI esperam o dono (seção 5)
+> 01/12/2026 · `prumo` · status: concluído em 02/12/2026, na v1.1.0 (commit 6dcb810; CHANGELOG.md, v1.1.0)
 > Relacionado: [F1 Custo, seção 8](131126-f1-custo.md); [Cache de contexto](261126-cache-de-contexto.md), de onde vem o `precos.json` do projeto. Destrava a volta do custo à vitrine ([plano 3](011226-3-vitrine-e-tabela-dos-runtimes.md), seção 5).
 > Pronto quando: os dois defeitos têm fixture que falha antes e passa depois; cada régua cai quando é desligada de propósito; e um projeto da v1.8.0 com linha de base e sem `precos.json`, depois de atualizado, recebe a pendência e vê "custo não comparável" em vez de uma queda.
 

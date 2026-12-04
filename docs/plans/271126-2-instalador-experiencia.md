@@ -1,6 +1,6 @@
 # Instalador com experiência de produto: seletor por seta, cabeçalho e remover moderno
 
-> 27/11/2026 · kit `prumo` · status: aprovado · branch `feat/instalador-npx`
+> 27/11/2026 · kit `prumo` · status: concluído: as 10 tarefas estão `[concluida]`, e o [281126-trio-cli-experiencia](281126-trio-cli-experiencia.md) (linha 145) diz que a experiência atual as implementa · branch `feat/instalador-npx`
 
 **Resumo**
 

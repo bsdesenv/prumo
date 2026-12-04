@@ -1,6 +1,6 @@
 # Segunda revisão da `desenv` antes do merge: achados julgados e plano de correção
 
-> 30/11/2026 · kit `prumo` · status: executado, na `main` em 30/11/2026; a onda 2 executada em 01/12/2026, na `desenv` · branch `desenv` (82 commits à frente da `main`, base `792e428`)
+> 30/11/2026 · kit `prumo` · status: concluído, na `main` em 30/11/2026; a onda 2 em 01/12/2026, na v1.0.0 (CHANGELOG.md, v1.0.0) · branch `desenv` (82 commits à frente da `main`, base `792e428`)
 > Relacionado: [revisão para o merge](291126-revisao-para-merge.md) (R1–R16, executada), [instalador por npx](271126-instalador-npx.md), [escolha de modelos por harness](281126-escolha-de-modelos-por-harness.md) e [ajustes de engenharia](281126-ajustes-de-engenharia.md).
 > Pronto quando: a onda 0 estiver fechada, a onda 1 corrigida ou adiada com registro neste plano, as decisões D1–D6 respondidas, `sh testar.sh` verde em Python 3.12 e 3.8 e o CI verde na `desenv`.
 

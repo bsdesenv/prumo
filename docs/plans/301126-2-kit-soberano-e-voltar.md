@@ -1,6 +1,6 @@
 # O kit é soberano, as perguntas voltam, e o roteiro funciona antes da publicação
 
-> 30/11/2026 · kit `prumo` · status: executado · branch `desenv`
+> 30/11/2026 · kit `prumo` · status: concluído em 01/12/2026, na v1.0.0 (tag v1.0.0; CHANGELOG.md) · branch `desenv`
 > Relacionado: [segunda revisão para o merge](301126-revisao-2-para-merge.md) (executada, na `main`).
 > Pronto quando: as frentes estiverem feitas, com prova que falha sem a correção; `sh testar.sh` verde em Python 3.12 e 3.8; a atualização provada a partir da v1.5.1 e no caso real do dono; o CI verde na `desenv`.
 

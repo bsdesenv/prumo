@@ -1,6 +1,6 @@
 # Revisão sênior para o merge da `desenv` na `main`: correções, provas e portão de saída
 
-> 29/11/2026 · kit `prumo` · status: executado; o merge aguarda a decisão do dono · branch `desenv` (74 commits à frente da `main`, base `792e428`)
+> 29/11/2026 · kit `prumo` · status: concluído em 30/11/2026, na `main` (prova: o status do [301126-revisao-2-para-merge](301126-revisao-2-para-merge.md)) · branch `desenv` (74 commits à frente da `main`, base `792e428`)
 > Relacionado: [ajustes de engenharia](281126-ajustes-de-engenharia.md), [escolha de modelos por harness](281126-escolha-de-modelos-por-harness.md) e [organização do repositório](281126-organizacao-do-repositorio.md).
 > Pronto quando: os bloqueadores R1 a R4 estiverem corrigidos, a documentação estiver sincronizada com o código, as provas de regressão cobrirem cada achado e `sh testar.sh` sair verde nas duas versões de Python do CI.
 

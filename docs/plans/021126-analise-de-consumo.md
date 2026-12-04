@@ -1,6 +1,6 @@
 # Análise de consumo automática: a IA julga a economia contra a qualidade e propõe melhorias
 
-> 02/11/2026 · kit `prumo` · status: concluido
+> 02/11/2026 · kit `prumo` · status: concluído
 > Feature: nenhuma. É evolução do próprio kit. Nasceu no projeto piloto, onde fica a instância e a prova com
 > dado real: o plano da instância, no `docs/plans/` dele.
 

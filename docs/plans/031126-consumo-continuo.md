@@ -1,6 +1,6 @@
 # Consumo contínuo: o projeto mede, o kit corrige, a atualização leva a todos
 
-> 03/11/2026 · kit `prumo` · status: concluido
+> 03/11/2026 · kit `prumo` · status: concluído
 > Nasceu no projeto piloto, no primeiro parecer de consumo depois do
 > [021126](021126-analise-de-consumo.md). A medição é de lá.
 

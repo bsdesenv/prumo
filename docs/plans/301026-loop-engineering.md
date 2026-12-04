@@ -1,6 +1,6 @@
 # Loop engineering no kit: estudo conferido, revisão e travas
 
-> 30/10/2026 · kit `prumo` · status: concluido
+> 30/10/2026 · kit `prumo` · status: concluído
 > Continua [301026-paralelismo-seguro.md](301026-paralelismo-seguro.md). Feature: nenhuma.
 
 ## 1. Contexto

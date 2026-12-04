@@ -1,6 +1,6 @@
 # Programa: kit pronto para compartilhar
 
-> 19/11/2026 · kit `prumo` · status: em execução
+> 19/11/2026 · kit `prumo` · status: pendente: o plano 1 concluído, os planos 2 e 3 concluídos com itens em parte, e os planos 4 e 5 propostos
 > Cinco planos sequenciais que preparam o kit para devs que nunca o viram. Pronto quando: os cinco
 > fecharam, cada um com a sua prova.
 

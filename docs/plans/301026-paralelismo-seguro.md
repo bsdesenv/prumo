@@ -1,6 +1,6 @@
 # Paralelismo seguro no plano: DAG, contratos e ondas
 
-> 30/10/2026 · kit `prumo` · status: concluido
+> 30/10/2026 · kit `prumo` · status: concluído
 > Feature: nenhuma. É evolução do próprio kit, não de um produto instalado.
 
 ## 1. Contexto

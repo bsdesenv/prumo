@@ -1,6 +1,6 @@
 # A economia do prumo no próprio kit
 
-> 04/12/2026 · kit `prumo` · análise · status: proposto, aguardando o dono · branch `desenv`
+> 04/12/2026 · kit `prumo` · análise · status: absorvido pelo [041226-4-otimizacao-pela-f0](041226-4-otimizacao-pela-f0.md), aprovado em 04/12/2026: a otimização executa as decisões desta análise · branch `desenv`
 > O pedido do dono: as tarefas no kit saem caras perto das de um projeto com o prumo, e a delegação a
 > subagente aqui não é efetiva. É preciso analisar antes de executar os planos
 > [031226](031226-o-kit-dono-do-codigo.md) e [041226](041226-juizes-e-arquitetura.md).

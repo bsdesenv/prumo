@@ -1,6 +1,6 @@
 # Plano 2: kit genérico e independente
 
-> 19/11/2026 · kit `prumo` · status: em andamento
+> 19/11/2026 · kit `prumo` · status: concluído, com o item 9 (a prova com o Claude Code) em parte; a trava de genérico está no kit (`manutencao/verificar-generico.sh`, `tests/verificar-generico.test.sh`)
 > Plano 2 de 5 do [programa](191126-programa-kit-compartilhavel.md). Pronto quando: nenhum nome de
 > outro projeto nem dado pessoal na árvore, com uma trava que impede a volta; o kit não depende de
 > nenhum outro projeto; quem clona o kit na raiz da pasta dos projetos instala e atualiza qualquer

@@ -252,7 +252,7 @@ justificativa: 9 tarefas; medidor, executores e validador abrem juntos; a skill 
 - executor: pleno
 - decidir: onde o combinado entra na seção "A frente do dev" e como a skill diz o conflito no rebase
 
-### T-610 — O status dos planos diz o que falta [pendente]
+### T-610 — O status dos planos diz o que falta [concluida]
 - refs: AC-609
 - depende: -
 - escreve: docs/plans

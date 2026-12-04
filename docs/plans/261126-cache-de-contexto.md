@@ -1,6 +1,6 @@
 # Cache de contexto: o que a instalação do kit organiza, mede e avisa
 
-> 26/11/2026 · kit `prumo` · status: proposto
+> 26/11/2026 · kit `prumo` · status: concluído: o portão do preâmbulo (`pecas/scripts/verificar-preambulo.sh`, `tests/verificar-preambulo.test.sh`) e a seção do cache de contexto da `DOCUMENTACAO` estão no kit
 
 **Resumo**
 

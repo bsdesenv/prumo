@@ -1,6 +1,6 @@
 # A medida do escalonamento: retrabalho por executor, escrita pelo Edit e roteamento por tarefa
 
-> 02/12/2026 · `prumo` · status: executado, sem commit (seção 4)
+> 02/12/2026 · `prumo` · status: concluído em 02/12/2026, na v1.1.0 (commit 6dcb810; CHANGELOG.md, v1.1.0)
 > Relacionado: [plano 5](011226-5-escalonamento-na-pratica.md), seção 7, de onde vêm M1, M2 e M3, aprovadas pelo dono em 02/12; [plano 4](011226-4-medicao-honesta.md), seção 6.
 > Pronto quando: cada mudança tem fixture que falha antes e passa depois; cada régua cai quando é desligada; uma instalação nova e a atualização de um projeto da 1.0.0 trazem o hook novo ligado no `settings.json`; e a bateria e a trava de genérico ficam verdes.
 

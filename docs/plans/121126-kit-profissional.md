@@ -2,7 +2,7 @@
 
 > **Substituído em 12/11/2026 por [121126-programa-revisado.md](121126-programa-revisado.md).** O que segue é histórico da sessão.
 >
-> 12/11/2026 · kit `prumo` · status: proposto
+> 12/11/2026 · kit `prumo` · status: absorvido pelo [121126-programa-revisado](121126-programa-revisado.md), aprovado em 12/11/2026, como diz o aviso acima
 > Substitui as recomendações de [121126-avaliacao-macro.md](121126-avaliacao-macro.md). Este
 > documento incorpora as colocações do usuário, a medição de 30 dias do projeto de origem e as
 > fontes da seção 11.
