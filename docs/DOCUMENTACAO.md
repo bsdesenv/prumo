@@ -1216,8 +1216,11 @@ auditoria calibrada, as fixtures com os nomes reais e a `spec/` inteira daquele 
 ### O mecanismo: manifesto, histórico e versão
 
 **O manifesto.** O `maquina.json` lista as cópias diretas: de onde cada uma sai no kit (`origem`),
-para onde vai no projeto (`destino`) e quatro marcas. O `sinal` diz o que o projeto precisa ter
-para a peça valer (`.claude/`, `.opencode/`, `spec/_fontes/`); o `grupo` junta as peças que só
+para onde vai no projeto (`destino`) e cinco marcas. O `sinal` diz o que o projeto precisa ter
+para a peça valer (`.claude/`, `.opencode/`, `spec/_fontes/`, e `runtime`, que vale com qualquer
+runtime escolhido e marca a trava e as cópias de que ela precisa: `safety-net.sh`, `trava-pleno.py`,
+`settings.json` e `safety-net.fixtures.txt`; a `trava-escrita.py` segue `claude`); o `trava` marca,
+com `true`, as peças cujo hook barra, com `onFailure: block`; o `grupo` junta as peças que só
 funcionam juntas, como um harness e o que ele testa, e que por isso atualizam juntas ou nenhuma; o
 `opcional` liga a peça a uma chave do catálogo (`custo`, `release`, `verificar-*` e `navegador`;
 seção 16B.5); e o `core` marca trava, validador ou receita, que não aceita adaptação local. O
@@ -1509,7 +1512,7 @@ não responderam.
 
 | # | Chave | Pergunta, no stderr | Padrão mostrado | Quando aparece |
 |---|---|---|---|---|
-| 1 | `runtimes` | Quais assistentes de IA você usa neste projeto? `claude`, `opencode` ou os dois | os detectados: `.claude/` dá `claude`; `.opencode/` ou `opencode.json` dá `opencode`; no terminal, sem pasta, os instalados nesta máquina. Sem detecção, não há padrão, e Enter repete | etapa `maquina` |
+| 1 | `runtimes` | Quais assistentes de IA você usa neste projeto? `claude`, `opencode` ou os dois | os detectados: `CLAUDE.md` ou um arquivo de `.claude/` que não seja cópia da trava dá `claude` (uma `.claude/` só com a trava não conta); `.opencode/` ou `opencode.json` dá `opencode`; no terminal, sem pasta, os instalados nesta máquina. Sem detecção, não há padrão, e Enter repete | etapa `maquina` |
 | 2 | `módulos` | Quais extras ligar? `custo`, `rodapé` e `release` (rótulo "commits") | `custo` e `rodapé` ligados; `release` pelo sinal | etapa `maquina`; `custo` e `rodapé` só com `claude` na lista final de runtimes |
 | 3–8 | `modelo.HARNESS.PAPEL` | Qual modelo você usa (`principal`), o modelo para tarefas simples (`leve`) e para tarefas difíceis (`pleno`), em cada runtime escolhido? É seletor com os aliases do Claude ou a lista de `opencode models`; um id `claude-...` fora dos aliases entra por `--modelo` | no Claude, `haiku` no leve e `sonnet` no pleno; a sessão e o OpenCode ficam pendentes. No terminal, o recomendado e a tela dos modelos marcam também `opus` na sessão | etapa `modelos`; no OpenCode, só com a lista de `opencode models` |
 | 9 | `versionar` | Guardar a spec/ e a docs/ no git do projeto? `nenhum`, `spec`, `docs` ou `ambos`, cada um com o efeito ao lado | nenhum: Enter decide depois | etapa `ignorar`, com git na raiz do projeto |

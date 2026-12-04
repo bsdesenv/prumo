@@ -208,7 +208,7 @@ justificativa: 12 tarefas em 5 etapas; as etapas 1 e 2 têm 4 independentes cada
 - motivo_depende: o fluxo real só passa com o atualizar, o remover e o histórico já corrigidos
 - decidir: como listar os opcionais do manifesto e o que conferir em cada volta
 
-### T-512 — A 1.4.1 no CHANGELOG e na DOCUMENTACAO [pendente]
+### T-512 — A 1.4.1 no CHANGELOG e na DOCUMENTACAO [concluida]
 - refs: AC-510
 - depende: T-505, T-508, T-510, T-511
 - escreve: CHANGELOG.md, docs/DOCUMENTACAO.md

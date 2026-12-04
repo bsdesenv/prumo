@@ -4,7 +4,7 @@ Uma seção por versão, e cada versão é uma tag. O `atualizar.py` grava a ver
 (`spec/_fontes/kit.json`) quando todas as cópias diretas ficam em dia, e o `aviso-kit.py` avisa o
 usuário, na abertura da sessão, quando sai tag mais nova.
 
-## Próxima versão
+## v1.4.1 (04/12/2026)
 
 - **A atualização acerta o `allow` do `settings.json`.** O `settings.json` é copiado uma vez na
   instalação, e o `allow` dos scripts do kit que faltava no projeto nunca era cobrado: cada chamada
@@ -15,6 +15,38 @@ usuário, na abertura da sessão, quando sai tag mais nova.
 - **O parecer de consumo lê o `settings.json` pelo diagnóstico.** A skill `consumo` deixa de
   comparar o arquivo com o do kit a olho, o que fez um parecer acusar um hook que estava ligado e
   não ver o `allow` que faltava.
+- **O hook de peça que falta não barra mais o Claude Code.** O comando confere a peça antes de
+  rodar. Se ela falta, o aviso sai com 0 e a trava sai com 2, dizendo o que instalar. A trava ganhou
+  o campo `trava` no manifesto.
+- **O `atualizar` troca o comando antigo que cita peça fora.** O comando do modelo entra no lugar,
+  sem mudar o resto do arquivo, e o `atualizar` só acusa o comando que barra de verdade. Quando
+  acusa, diz a linha, em formato próprio, e sai com 1.
+- **O `remover` reescreve o `settings.json` antes de apagar qualquer arquivo.** Tira o comando de
+  arquivo ausente, o `statusLine`, os allows e as negações do kit, e guarda o original no backup. O
+  plugin core editado que fica no projeto mantém seguras as peças que ele usa.
+- **O projeto só com OpenCode instala e atualiza sem barrar.** A trava usa o sinal novo `runtime`, e
+  o `atualizar` copia o `settings.json` e o `safety-net.fixtures.txt` que faltam, sem sobrescrever.
+- **A detecção do Claude Code olha o que é do Claude.** Na instalação nova, o `CLAUDE.md` e os
+  arquivos de `.claude/` que não são cópia da trava dizem que o projeto usa o Claude Code. Uma
+  `.claude/` só com a trava não conta mais como Claude Code.
+- **Sem o script ou a lista da trava, as mensagens dizem o comando.** Elas mandam rodar
+  `npx @bsdesenv/prumo instalar`, em vez de só apontar o que falta.
+- **O verificador do inventário falha fechado.** Sem o `SKILL.md` da skill, ou com o achador
+  falhando, ele sai com erro, em vez de passar calado. A lacuna da skill entra no manifesto.
+- **Nenhum comando que só o GNU tem fica sem a versão do macOS.** `find -printf`, `readlink -f`,
+  `sed -r`, `grep -P`, `stat -c` e `date -d` saem das peças, dos modelos e dos roteiros, cada um com
+  a alternativa que roda no Mac. O `ATUALIZAR.md` ganha a conferência no Passo 4.
+- **O teste da trava não depende mais da negação de `bootstrap/cache` do Laravel.**
+- **O `remover` reconhece a cópia não preenchida de qualquer versão.** Vale para o inventário, a
+  análise e o `settings.json`, porque o histórico do pacote leva o texto dos modelos.
+- **Testes novos.** As 768 combinações de runtime e opcionais, e o fluxo real com cada opcional
+  sozinho, todos e nenhum.
+- **Problema conhecido: o deny genérico barra código fora do Laravel (V4).** Num projeto Go,
+  `cat internal/storage/db.go` sai com 2. O caminho manual e as 9 fixtures a trocar estão em
+  `docs/plans/031226-o-kit-dono-do-codigo.md`, linhas 544-552.
+- **Problema conhecido: o `settings.json` do projeto só com OpenCode** chega com as lacunas
+  `__FRONT_BUILD_DIRS__` e `__COMANDOS_DE_VERIFICACAO__`, e a cópia do `atualizar` ainda não as mostra
+  como pendência.
 
 ## v1.4.0 (03/12/2026)
 
