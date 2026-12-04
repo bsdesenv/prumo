@@ -57,6 +57,7 @@ import tempfile
 
 KIT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 MEDIDOR = os.path.join(KIT, "pecas", "claude", "medir-consumo.py")
+SEM_PRECO_SAIDA = 3  # o codigo do medidor para modelo sem preco (SEM_PRECO_SAIDA em medir-consumo.py)
 ORCAMENTO = 1.5  # US$ por execução, quando o caso não declara
 TEMPO = 900  # segundos por execução
 # Variáveis da sessão de fora que mudariam o agente de dentro: ele roda como sessão nova
@@ -196,14 +197,21 @@ PASTA_AGENTES = {"claude": ".claude/agents", "opencode": ".opencode/agents"}
 
 
 def medir(dest, runtime):
-    """As métricas do medidor do kit para a pasta da execução: chamadas, delegação, lote e custo."""
+    """As métricas do medidor do kit para a pasta da execução: chamadas, delegação, lote e custo.
+
+    O medidor sai 3 quando algum modelo ficou sem preço, mas grava a linha de base inteira: as
+    contagens valem. O custo, não: modelo sem preço entra com zero, então o custo do runtime sem
+    preço fica ausente (a execução mostra `US$ ?`), nunca 0.00 inventado."""
     r = subprocess.run([sys.executable, MEDIDOR, "--gravar-baseline"], cwd=dest, capture_output=True, text=True)
+    if r.returncode not in (0, SEM_PRECO_SAIDA):
+        return {}
     try:
         with open(os.path.join(dest, ".claude", "consumo-baseline.json"), encoding="utf-8") as f:
             m = json.load(f)["runtimes"].get(runtime) or {}
     except (OSError, ValueError, KeyError):
         return {}
-    return {k: m[k] for k in ("chamadas", "pct_delegacao", "pct_lote", "custo") if k in m} if r.returncode == 0 else {}
+    chaves = ("chamadas", "pct_delegacao", "pct_lote") + (() if m.get("sem_preco") else ("custo",))
+    return {k: m[k] for k in chaves if k in m}
 
 
 def pasta_transcripts(dest):

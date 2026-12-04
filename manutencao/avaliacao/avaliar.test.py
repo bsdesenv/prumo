@@ -286,6 +286,37 @@ with tempfile.TemporaryDirectory() as tmp:
     if e6.get("pasta"):
         subprocess.run(["rm", "-rf", os.path.dirname(pasta)])
 
+# 5. O medidor sai 3 quando falta preco, mas grava a linha de base inteira: as contagens valem e o
+# custo some (nunca 0.00 inventado); outro codigo de saida segue sem metricas.
+import importlib.util
+
+spec_av = importlib.util.spec_from_file_location("avaliar_modulo", AVALIAR)
+av = importlib.util.module_from_spec(spec_av)
+spec_av.loader.exec_module(av)
+with tempfile.TemporaryDirectory() as tmp:
+    falso = os.path.join(tmp, "medidor-falso.py")
+    medidor_real = av.MEDIDOR
+
+    def medir_falso(sem_preco, saida, runtime="claude"):
+        escrever(falso, "import json, os, sys\n"
+                 "os.makedirs('.claude', exist_ok=True)\n"
+                 f"m = {{'chamadas': 10, 'pct_delegacao': 40.0, 'pct_lote': 12.5, 'custo': 0.0, 'sem_preco': {sem_preco!r}}}\n"
+                 "json.dump({'runtimes': {'claude': m, 'opencode': dict(m, sem_preco={}, custo=1.5)}}, "
+                 "open('.claude/consumo-baseline.json', 'w'))\n"
+                 f"sys.exit({saida})\n")
+        av.MEDIDOR = falso
+        try:
+            return av.medir(tmp, runtime)
+        finally:
+            av.MEDIDOR = medidor_real
+
+    r3 = medir_falso({"m-novo": 10}, 3)
+    conferir("medidor saindo 3: chamadas e pct_* ficam", (r3.get("chamadas"), r3.get("pct_delegacao"), r3.get("pct_lote")) == (10, 40.0, 12.5))
+    conferir("medidor saindo 3 com modelo sem preco: custo ausente, nunca 0.00", r3.get("custo") is None and "custo" not in r3)
+    conferir("medidor saindo 3 por outro runtime sem preco: o custo deste fica", medir_falso({"m-novo": 10}, 3, "opencode").get("custo") == 1.5)
+    conferir("medidor saindo 0: o custo vem com o resto", medir_falso({}, 0).get("custo") == 0.0 and medir_falso({}, 0).get("chamadas") == 10)
+    conferir("medidor saindo 2 (uso errado): sem metricas", medir_falso({}, 2) == {})
+
 falhas = [nome for nome, ok in casos if not ok]
 for nome in falhas:
     print(f"  falhou: {nome}")
