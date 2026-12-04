@@ -172,7 +172,7 @@ E as que **não** se compara assim, porque foram escritas para este projeto:
 | `.claude/skills/spec-analyze/SKILL.md` | As checagens 1 a 4 com os comandos que rodam aqui |
 | `.claude/skills/<projeto>/SKILL.md` e as `references/` | O inventário |
 | `.claude/skills/<projeto>-qa/SKILL.md` | O procedimento de QA |
-| `.claude/agents/mecanico.md` `pleno.md` `navegador.md` `levantamento.md` e `.opencode/agents/mecanico.md` `navegador.md` `pleno.md` | O nome do projeto. O modelo é do instalador: placeholder (`<MODELO_LEVE>`, `<MODELO_PLENO>`, `<MODELO_PRINCIPAL>`) vira pendência, e `prumo instalar --etapa modelos --modelo HARNESS:PAPEL=ID` grava o valor. |
+| `.claude/agents/mecanico.md` `pleno.md` `navegador.md` `levantamento.md` `etapa.md` e `.opencode/agents/mecanico.md` `navegador.md` `pleno.md` `etapa.md` | O nome do projeto. O modelo é do instalador: placeholder (`<MODELO_LEVE>`, `<MODELO_PLENO>`, `<MODELO_PRINCIPAL>`) vira pendência, e `prumo instalar --etapa modelos --modelo HARNESS:PAPEL=ID` grava o valor. |
 | `spec/_fontes/verificar-inventario.sh` | Os caminhos e as categorias de nome deste stack |
 | `spec/_fontes/verificar-documentacao.sh` `verificar-comentarios.sh` `verificar-template.sh` | Os caminhos, as extensões e os arquivos de menu e de rota deste stack |
 | `spec/_fontes/verificar-entrega.sh` | O bloco de variáveis do topo: o lint, as pastas e extensões do front, o formatador do back e as pastas e extensões dele |

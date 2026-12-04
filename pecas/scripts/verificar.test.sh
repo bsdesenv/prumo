@@ -363,6 +363,59 @@ else
   printf 'aviso: verificar-documentacao.sh ausente; casos de documentacao pulados\n' >&2
 fi
 
+# ------------------------------------------------------------------------------------------------
+# Template de feature: o formato novo de `Verificação:` (um item executável por cláusula)
+#
+# O validador do grafo recusa o template como plano (ele não tem bloco ```plano, de propósito), então
+# o caso não passa por ele. Confere por grep: cada AC tem um `Verificação:` de linha própria, seguido
+# de um item numerado com comando entre crases, e a contagem de ACs é igual à de `Verificação:`.
+TEMPLATE_FEATURE="$raiz/pecas/spec/templates/feature.md"
+
+verificacao_executavel() {
+  acs=$(grep -c '^#### AC-' "$1")
+  blocos=$(grep -c '^Verificação:$' "$1")
+  executaveis=$(awk '/^Verificação:$/ { p = 1; next } p && NF { if ($0 ~ /^1\. `[^`]+`/) n++; p = 0 } END { print n + 0 }' "$1")
+  [ "$acs" -gt 0 ] && [ "$acs" -eq "$blocos" ] && [ "$blocos" -eq "$executaveis" ]
+}
+
+conferir_verificacao() {
+  if verificacao_executavel "$1"; then
+    passou=$((passou + 1))
+  else
+    falhou=$((falhou + 1))
+    falhas="${falhas}  $2
+"
+  fi
+}
+
+# Mutantes: o caso só vale se reprovar o template sem `Verificação:` e o template com o item sem comando.
+reprovar_verificacao() {
+  if verificacao_executavel "$1"; then
+    falhou=$((falhou + 1))
+    falhas="${falhas}  $2
+"
+  else
+    passou=$((passou + 1))
+  fi
+}
+
+if [ -f "$TEMPLATE_FEATURE" ]; then
+  conferir_verificacao "$TEMPLATE_FEATURE" "feature.md: cada AC tem Verificação: com item executável, e a contagem bate"
+
+  sem_verificacao=$(mktemp)
+  sed '/^Verificação:$/d' "$TEMPLATE_FEATURE" > "$sem_verificacao"
+  reprovar_verificacao "$sem_verificacao" "mutante feature.md sem Verificação: passou (deveria reprovar)"
+
+  sem_comando=$(mktemp)
+  sed 's/^1\. `\([^`]*\)`$/1. \1/' "$TEMPLATE_FEATURE" > "$sem_comando"
+  reprovar_verificacao "$sem_comando" "mutante feature.md com item sem comando passou (deveria reprovar)"
+  rm -f "$sem_verificacao" "$sem_comando"
+else
+  falhou=$((falhou + 1))
+  falhas="${falhas}  template feature.md ausente em $TEMPLATE_FEATURE
+"
+fi
+
 printf '%d caso(s) conferido(s): %d ok, %d falha(s).\n' "$((passou + falhou))" "$passou" "$falhou"
 
 [ "$falhou" -eq 0 ] && exit 0

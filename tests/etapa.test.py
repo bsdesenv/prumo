@@ -169,6 +169,48 @@ conferir("mutação: sem o T-NNN, o commit não vale", not commit_por_tarefa(bas
 conferir("mutação: sem o limite de uso, a parada não vale", not so_para_em(base.replace("limite de uso", "cansaço")))
 conferir("mutação: sem a linha da spec, o fim não vale", not linha_da_spec(base.replace("o que a spec precisa absorver", "")))
 
+# --- o roteiro de atualização: a etapa na lista de pecas, na tabela de executores e nas lacunas
+ROTEIRO = ler("ATUALIZAR.md")
+
+
+def linha_do_roteiro(t, destino):
+    """A linha da lista de pecas que podem faltar, ex.: `".claude/agents/etapa.md|condutor ...`."""
+    return re.search(rf'^\s*"{re.escape(destino)}\|', t, re.M) is not None
+
+
+def tabela_de_executores_nomeia_etapa(t):
+    return any(l.startswith("| `.claude/agents/`") and "`etapa`" in l for l in t.splitlines())
+
+
+def tabela_de_lacunas_tem_etapa(t):
+    """A linha de lacunas dos agentes lista a etapa e o `<MODELO_PRINCIPAL>` dela (o papel principal)."""
+    linhas = [l for l in t.splitlines() if l.startswith("| `.claude/agents/mecanico.md`")]
+    return len(linhas) == 1 and "etapa.md" in linhas[0] and "<MODELO_PRINCIPAL>" in linhas[0]
+
+
+CASOS_ROTEIRO = (
+    ("roteiro: `.claude/agents/etapa.md` na lista de pecas que podem faltar",
+     lambda t: linha_do_roteiro(t, ".claude/agents/etapa.md")),
+    ("roteiro: `.opencode/agents/etapa.md` na lista de pecas que podem faltar",
+     lambda t: linha_do_roteiro(t, ".opencode/agents/etapa.md")),
+    ("tabela de executores nomeia a `etapa`", tabela_de_executores_nomeia_etapa),
+    ("tabela de lacunas dos agentes: a etapa com `<MODELO_PRINCIPAL>`", tabela_de_lacunas_tem_etapa),
+)
+for nome, teste in CASOS_ROTEIRO:
+    conferir(f"ATUALIZAR.md, {nome}", teste(ROTEIRO))
+
+# cada checagem reprova o roteiro sem a exigência
+sem_linhas_do_roteiro = re.sub(r'^\s*"\.(claude|opencode)/agents/etapa\.md\|.*\n', "", ROTEIRO, flags=re.M)
+conferir("mutação: sem as linhas do roteiro, a lista não vale",
+         not linha_do_roteiro(sem_linhas_do_roteiro, ".claude/agents/etapa.md")
+         and not linha_do_roteiro(sem_linhas_do_roteiro, ".opencode/agents/etapa.md"))
+conferir("mutação: sem a `etapa` na tabela de executores, a menção não vale",
+         not tabela_de_executores_nomeia_etapa(ROTEIRO.replace("`etapa`", "`x`")))
+conferir("mutação: sem a etapa na linha de lacunas, o papel principal não vale",
+         not tabela_de_lacunas_tem_etapa("\n".join(
+             l.replace("etapa.md", "") if l.startswith("| `.claude/agents/mecanico.md`") else l
+             for l in ROTEIRO.splitlines())))
+
 if falhas:
     print(f"\n{len(falhas)} falha(s)")
     sys.exit(1)
