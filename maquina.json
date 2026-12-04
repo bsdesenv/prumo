@@ -339,6 +339,7 @@
    "sinal": "spec",
    "executavel": true,
    "lacunas": [
+    "<caminho da skill de inventário, ex.: .claude/skills/meu-projeto>",
     "<caminho dos controllers>",
     "<ext>",
     "<caminho das validações>",
@@ -463,7 +464,7 @@
    "sinal": "spec",
    "executavel": true,
    "opcional": "verificar-template",
-   "lacunas": ["<caminho do front, ex.: src>", "<extensao do arquivo de componente, ex.: *.vue, *.svelte, *.blade.php>", "<lista das globais do framework, ex.: emit|slots|refs|attrs|el|event|props|route|router>"]
+   "lacunas": ["<caminho do front, ex.: src>", "<extensao do arquivo de componente, ex.: *.vue, *.svelte, *.blade.php>"]
   },
   {
    "origem": "pecas/scripts/verificar-entrega.sh",

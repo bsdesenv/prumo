@@ -89,12 +89,12 @@ PRECOS_OK = json.dumps({"gravacao": {"5m": 1.25, "1h": 2.0},
                         "modelos": {"claude-x": {"entrada": 1, "saida": 5, "leitura": 0.1}}})
 
 
-def deduzir(valor=None, origem=None, acoes=()):
+def deduzir(valor=None, origem=None, acoes=(), manifesto=None):
     v = dict(BASE)
     v.update(valor or {})
     o = {k: "flag" for k in v}
     o.update(origem or {})
-    ctx = {"kit": KIT, "proj": PROJ, "manifesto": MANIFESTO, "git": None, "mem": MEM,
+    ctx = {"kit": KIT, "proj": PROJ, "manifesto": manifesto or MANIFESTO, "git": None, "mem": MEM,
            "respostas": {"valor": v, "origem": o}}
     return pendencias.deduzir(ctx, list(acoes))
 
@@ -274,6 +274,49 @@ conferir("a lacuna de projeto continua mandando preencher à mão",
          len(r) == 1 and "<NOME DO PROJETO>" in r[0]["texto"])
 escrever(os.path.join(PROJ, ".claude/agents/levantamento.md"), "tudo preenchido\n")
 conferir("modelo e nome preenchidos: as duas pendências somem", deduzir() == [])
+
+# O inventario e o verificar-template sao instancias e nao atualizam: a lacuna que o manifesto ganha (ou
+# perde) tem de aparecer (ou sumir) na copia que o projeto ja tem. O manifesto aqui e o real.
+with open(os.path.join(ORIGEM, "maquina.json"), encoding="utf-8") as f:
+    REAL = json.load(f)
+SHELL = {i["origem"]: i for i in REAL["instancias"] if i["origem"].endswith(".sh")}
+INV = SHELL["pecas/scripts/verificar-inventario.sh"]
+TPL = SHELL["pecas/scripts/verificar-template.sh"]
+SO = {"pecas": [], "instancias": [INV, TPL], "opcionais": REAL["opcionais"]}
+SO_BASE = {"opcionais.verificar-template": True}
+for k in REAL["opcionais"]:
+    SO_BASE.setdefault("opcionais." + k, False)
+
+
+def lido(rel):
+    with open(os.path.join(ORIGEM, rel), encoding="utf-8") as f:
+        return f.read()
+
+
+def copia_do_projeto(rel, trocas):
+    """A copia que o projeto tem: a origem com as lacunas antigas preenchidas, e as que `trocas` deixa."""
+    texto = lido(rel)
+    for lacuna in trocas:
+        texto = texto.replace(lacuna, "preenchido")
+    return texto
+
+
+novo()
+SKILL = "<caminho da skill de inventário, ex.: .claude/skills/meu-projeto>"
+antigas = [l for l in INV["lacunas"] if l != SKILL]
+escrever(os.path.join(PROJ, "spec/_fontes/verificar-inventario.sh"),
+         copia_do_projeto("pecas/scripts/verificar-inventario.sh", antigas))
+VT = "spec/_fontes/verificar-template.sh"
+escrever(os.path.join(PROJ, VT), copia_do_projeto("pecas/scripts/verificar-template.sh", TPL["lacunas"]))
+r = com(deduzir(SO_BASE, manifesto=SO), "agente", "spec/_fontes/verificar-inventario.sh:37")
+conferir("copia do inventario que ainda tem a lacuna da skill: pendencia na linha dela",
+         len(r) == 1 and SKILL in r[0]["texto"])
+conferir("a copia do verificar-template, preenchida, nao ganha pendencia pelo comentario que sobra",
+         com(deduzir(SO_BASE, manifesto=SO), onde=VT + ":60") == []
+         and "<lista das globais do framework" in lido("pecas/scripts/verificar-template.sh"))
+escrever(os.path.join(PROJ, "spec/_fontes/verificar-inventario.sh"),
+         copia_do_projeto("pecas/scripts/verificar-inventario.sh", INV["lacunas"]))
+conferir("lacuna da skill preenchida: as duas copias somem da lista", deduzir(SO_BASE, manifesto=SO) == [])
 
 shutil.rmtree(TMP, ignore_errors=True)
 print(f"\n{total[0] - len(falhas)}/{total[0]} provas ok" + (f"; falharam: {', '.join(falhas)}" if falhas else ""))

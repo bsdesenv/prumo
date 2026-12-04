@@ -37,7 +37,13 @@ cd "$raiz"
 skill="<caminho da skill de inventário, ex.: .claude/skills/meu-projeto>"
 falhas=0
 
-corpo=$(cat "$skill/SKILL.md" "$skill/references/"*.md 2>/dev/null | sed '/[Nn]ão existe/,/^$/d')
+# Falha fechada: sem a skill não há citação para conferir, e "nada citado" não pode passar por "tudo ok".
+if [ ! -f "$skill/SKILL.md" ]; then
+  printf 'FALHA  %s/SKILL.md nao existe: sem ele o inventario nao confere nada. Corrigir a variavel skill.\n' "$skill"
+  exit 1
+fi
+corpo=$( { cat "$skill/SKILL.md"; for ref in "$skill/references/"*.md; do [ -f "$ref" ] && cat "$ref"; done; } \
+  | sed '/[Nn]ão existe/,/^$/d')
 
 citados=$(mktemp); reais=$(mktemp)
 trap 'rm -f "$citados" "$reais"' EXIT INT TERM
@@ -45,7 +51,13 @@ trap 'rm -f "$citados" "$reais"' EXIT INT TERM
 conferir() {
   rotulo=$1; padrao=$2; achador=$3
   printf '%s' "$corpo" | grep -oE "$padrao" | tr -d '`' | sort -u > "$citados"
-  eval "$achador" | sort -u > "$reais"
+  # O achador que falha não pode virar "nada existe no disco" calado: a saída dele é lida só se ele saiu 0.
+  if ! ( eval "$achador" ) > "$reais"; then
+    printf 'FALHA  %s: o achador falhou, sem ele nada foi conferido\n' "$rotulo"
+    falhas=$((falhas + 1))
+    return 0
+  fi
+  sort -u -o "$reais" "$reais"
   mortos=$(comm -23 "$citados" "$reais")
   if [ -n "$mortos" ]; then
     printf 'FALHA  %s citado(s) e inexistente(s):\n' "$rotulo"

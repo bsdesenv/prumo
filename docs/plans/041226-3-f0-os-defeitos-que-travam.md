@@ -123,7 +123,7 @@ justificativa: 12 tarefas em 5 etapas; as etapas 1 e 2 têm 4 independentes cada
 - executor: pleno
 - decidir: a pasta genérica dos dois casos e de onde vem a negação dela
 
-### T-505 — O inventário falha fechado, e a lacuna entra no manifesto (V3) [pendente]
+### T-505 — O inventário falha fechado, e a lacuna entra no manifesto (V3) [concluida]
 - refs: AC-506
 - depende: T-501, T-503
 - escreve: maquina.json, pecas/scripts/verificar-inventario.sh, tests/lacunas.test.py, tests/instalar-pendencias.test.py
@@ -135,7 +135,7 @@ justificativa: 12 tarefas em 5 etapas; as etapas 1 e 2 têm 4 independentes cada
 - executor: pleno
 - decidir: a lista explícita do que não é lacuna, para os 4 achados da regex estrita
 
-### T-506 — O histórico leva o texto dos modelos das instâncias [pendente]
+### T-506 — O histórico leva o texto dos modelos das instâncias [em-andamento]
 - refs: AC-509
 - depende: T-502
 - escreve: manutencao/gerar-historico.py, instalador/remocao.py, tests/gerar-historico.test.py, tests/remocao.test.py, tests/empacotamento.test.sh
@@ -147,7 +147,7 @@ justificativa: 12 tarefas em 5 etapas; as etapas 1 e 2 têm 4 independentes cada
 - executor: pleno
 - decidir: como o histórico guarda o texto dos modelos e como o remover compara com cada versão, preenchendo antes
 
-### T-507 — O atualizar acusa só o comando que barra (V6) [pendente]
+### T-507 — O atualizar acusa só o comando que barra (V6) [em-andamento]
 - refs: AC-502
 - depende: T-501
 - escreve: atualizar.py, tests/atualizar.test.py
@@ -159,7 +159,7 @@ justificativa: 12 tarefas em 5 etapas; as etapas 1 e 2 têm 4 independentes cada
 - executor: pleno
 - decidir: como reconhecer o formato antigo e trocar só o comando, no formato canônico; e, no experimento da versão anterior, se a peça presente também migra ou se a fiação se compara por evento e peça
 
-### T-508 — As mensagens da trava dizem o comando (V2) [pendente]
+### T-508 — As mensagens da trava dizem o comando (V2) [em-andamento]
 - refs: AC-505
 - depende: T-501, T-504
 - escreve: pecas/claude/hooks/safety-net.sh, pecas/opencode/plugins/safety-net.js, pecas/claude/hooks/safety-net.test.sh, pecas/opencode/plugins/safety-net.test.mjs
