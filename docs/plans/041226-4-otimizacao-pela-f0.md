@@ -136,10 +136,12 @@ Verificação:
 #### AC-608 — Dois devs trabalham sem se atropelar
 - Então a skill traz o combinado de D10
 - E o `roteamento.md` diz o worktree de cada frente
+- E Comunicados para a outra frente. Cada frente escreve só no próprio arquivo vivo, na seção `## Comunicados para a outra frente`, entradas datadas sobre o que bloqueia ou muda contrato para a outra frente, sempre com prova (arquivo:linha, ou comando e saída). Ao fim de cada etapa, depois do rebase, a frente lê essa seção no arquivo vivo da outra e trata o que a afeta antes de seguir. Ninguém escreve no arquivo vivo da outra frente. O arquivo é público como o repositório: não leva dado pessoal, nome de pessoa, instituição ou outro projeto, caminho local (pasta pessoal, pasta do servidor), chave, token, senha nem dado crítico de infraestrutura. Se o projeto tem checagem de segredo ou de dado pessoal, ela roda antes do commit. Mensagem direta entre sessões é só aviso extra, quando houver.
 
 Verificação:
 1. `python3 tests/skill-spec.test.py` (caso do combinado)
 2. `grep -n 'worktree' pecas/spec/templates/roteamento.md`
+3. `python3 tests/skill-spec.test.py` confere, na SKILL.md e no templates/roteamento.md, o nome da seção, as regras de escrever só no próprio arquivo e de ler depois do rebase, e a lista do que não pode entrar, com um mutante (tirar a lista faz o teste falhar)
 
 #### AC-609 — O status dos planos diz o que falta
 - Então todo plano tem `status:` com concluído, absorvido, pendente, proposto ou aprovado, e a data
@@ -250,7 +252,7 @@ justificativa: 9 tarefas; medidor, executores e validador abrem juntos; a skill 
 - prova: um caso por regra de D10 na skill, que falha sem o texto; o roteamento diz o worktree
 - verifica: python3 tests/skill-spec.test.py
 - executor: pleno
-- decidir: onde o combinado entra na seção "A frente do dev" e como a skill diz o conflito no rebase
+- decidir: onde o combinado entra na seção "A frente do dev" e como a skill diz o conflito no rebase. O texto vai aos projetos: não citar `manutencao/verificar-generico.sh` (só existe no kit); a palavra "aviso" fica só para os hooks; o combinado de D10 integra com `git push origin HEAD:desenv` depois do rebase, sem trocar de branch
 
 ### T-610 — O status dos planos diz o que falta [concluida]
 - refs: AC-609
