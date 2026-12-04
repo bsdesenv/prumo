@@ -95,5 +95,37 @@ for nome, texto in ruins.items():
         recusou = True
     conferir(f"o gerador recusa {nome}", recusou)
 
+# Retorno de formato fixo (D3), nos 7 executores gerados: até 15 linhas, campos nesta ordem.
+def secao_retorno(texto):
+    """O texto da seção ## Retorno, até o próximo título de seção ('' se não existe)."""
+    if "\n## Retorno\n" not in texto:
+        return ""
+    return texto.split("\n## Retorno\n", 1)[1].split("\n## ", 1)[0]
+
+
+def campos_na_ordem(texto, campos):
+    pos = [texto.find(c + ":") for c in campos]
+    return all(p >= 0 for p in pos) and pos == sorted(pos)
+
+
+formato_ruim = []
+for rel in mapa:
+    nome = rel.split("/")[-1][:-3]
+    campos = ("STATUS", "ACHADOS", "PROVA", "DESVIOS", "RESTA") if nome == "levantamento" else ("STATUS", "FEITO", "PROVA", "DESVIOS", "RESTA")
+    secao = secao_retorno(ler("pecas/" + rel))
+    if "15 linhas" not in secao or not campos_na_ordem(secao, campos):
+        formato_ruim.append(rel)
+conferir("formato: a seção ## Retorno tem 15 linhas e os campos na ordem (ACHADOS no levantamento): " + ", ".join(formato_ruim), not formato_ruim)
+
+# Regras de execução (D4). a) nos 4 executores; b) só o pleno; c) o mecanico e o pleno.
+sem_a = [rel for rel in mapa if "Nada fora do critério" not in ler("pecas/" + rel) or "vai a `RESTA`" not in ler("pecas/" + rel)]
+conferir("regra a: as cópias trazem 'Nada fora do critério' e 'vai a `RESTA`': " + ", ".join(sem_a), not sem_a)
+
+sem_b = [f"{r}/pleno" for r in gerar.RUNTIMES if "vira teste antes do código" not in ler(f"pecas/{r}/agents/pleno.md")]
+conferir("regra b: o pleno, nos 2 runtimes, traz 'vira teste antes do código': " + ", ".join(sem_b), not sem_b)
+
+sem_c = [f"{r}/{n}" for r in gerar.RUNTIMES for n in ("mecanico", "pleno") if "nunca o que prova" not in ler(f"pecas/{r}/agents/{n}.md")]
+conferir("regra c: o mecanico e o pleno, nos 2 runtimes, trazem 'nunca o que prova': " + ", ".join(sem_c), not sem_c)
+
 print(f"agentes: {len(falhas)} falha(s)")
 sys.exit(1 if falhas else 0)

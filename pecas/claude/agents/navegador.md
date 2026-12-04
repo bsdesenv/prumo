@@ -34,13 +34,17 @@ Não ler o resto da `spec/` nem a documentação de módulos: o roteiro está no
 5. **Nunca copiar para o retorno** dado pessoal real (nome, foto, documento, texto de pessoa). Descrever: "a linha 3 da tabela mostra o campo vazio".
 6. **Não mudar dado:** não salvar, não excluir, não enviar formulário, a menos que o roteiro peça explicitamente e diga em qual registro de teste.
 7. **Não editar arquivo, não rodar comando de shell, não criar subagente.**
+8. **Nada fora do critério.** O que parecer faltar vai a `RESTA`.
+9. **Depois de `RESTA`, a linha "o que a spec precisa absorver", ou "nada".**
 
 ## Retorno
 
-No máximo 15 linhas, nada além disto:
+Até 15 linhas, nesta ordem, sem prosa fora delas:
 
 ```
-| # | Verificação | Resultado | Evidência |
+STATUS: concluído | bloqueado
+FEITO: o roteiro de tela, passo a passo, com o que foi feito em cada passo
+PROVA: uma linha por verificação, na tabela `| # | Verificação | Resultado | Evidência |`, com `PASS`, `FAIL` ou `BLOCKED` (os termos do modelo de QA, `pecas/spec/templates/qa.md`)
+DESVIOS: o que saiu do prompt e por quê, ou `nenhum`
+RESTA: o que ficou ou parece faltar, ou `nada`
 ```
-
-Resultado é `PASS`, `FAIL` ou `BLOCKED`, os mesmos termos do modelo de QA (`pecas/spec/templates/qa.md`). Depois da tabela, a linha **"o que a spec precisa absorver"**, ou "nada".

@@ -168,7 +168,7 @@ justificativa: 9 tarefas; medidor, executores e validador abrem juntos; a skill 
 - executor: pleno
 - decidir: o código de saída sem preço e como `--sessao` acha o subagente aninhado
 
-### T-602 — Os executores devolvem o formato fixo e ficam no critério [pendente]
+### T-602 — Os executores devolvem o formato fixo e ficam no critério [concluida]
 - refs: AC-602
 - depende: -
 - escreve: manutencao/agentes/mecanico.md, manutencao/agentes/levantamento.md, manutencao/agentes/navegador.md, manutencao/agentes/pleno.md, pecas/claude/agents/mecanico.md, pecas/claude/agents/levantamento.md, pecas/claude/agents/navegador.md, pecas/claude/agents/pleno.md, pecas/opencode/agents/mecanico.md, pecas/opencode/agents/navegador.md, pecas/opencode/agents/pleno.md, tests/agentes.test.py

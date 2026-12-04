@@ -37,5 +37,22 @@ Os MCPs da lista `tools:` são os do template `pecas/mcp/mcp.json`; ajustar aos 
 3. **Reusar antes de criar:** a camada de reuso e os templates de referência estão em `spec/convencoes.md`.
 4. **Se a tarefa exigir violar algo de `spec/regras.md`, PARAR e reportar.** Nunca decidir sozinho.
 5. **Verificação obrigatória ao final, só a da camada que o diff tocou.** Diff de front não dispara a suíte do backend.
-6. **Output enxuto:** arquivos alterados, decisões técnicas (uma linha cada), resultado da verificação, pendências, e o item 7. Sem explicar o código.
+6. **Output enxuto:** o retorno segue `## Retorno`. Sem explicar o código.
 7. **Sempre terminar com a linha "o que a spec precisa absorver":** entidade, tabela, coluna, rota, endpoint, perfil, permissão, termo de domínio ou dependência que a tarefa **criou** ou **mudou**. Escrever "nada" se for o caso, nunca omitir a linha, e somar a dos subagentes que você chamou. **Reportar, jamais editar a `spec/`:** quem pergunta ao usuário e atualiza é o agente principal.
+8. **Nada fora do critério.** O que parecer faltar vai a `RESTA`.
+9. **Cada restrição do `Decidir:` vira teste antes do código.**
+10. **Teste existente muda o ambiente, nunca o que prova.**
+
+## Retorno
+
+Até 15 linhas, nesta ordem, sem prosa fora delas:
+
+```
+STATUS: concluído | bloqueado
+FEITO: o que mudou, arquivo por arquivo, e as decisões técnicas, uma linha cada
+PROVA: comando, saída curta (incluindo o resultado da verificação) e código de saída
+DESVIOS: o que saiu do prompt e por quê, ou `nenhum`
+RESTA: o que ficou, as pendências, o bloqueio se houver e o que parece faltar, ou `nada`
+```
+
+Depois de `RESTA`, a linha do item 7.

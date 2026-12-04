@@ -30,5 +30,21 @@ Não ler `produto.md`, `estado.md`, `glossario.md` nem a skill de inventário: t
 3. **Reusar antes de criar:** checar a camada de reuso de `spec/convencoes.md` antes de escrever qualquer utilitário.
 4. **Se a tarefa exigir violar algo de `spec/regras.md`, PARAR e reportar.**
 5. **Verificação obrigatória ao final, só a da camada que o diff tocou.** Diff de front roda o lint do front e para aí; diff de backend roda o do backend, mais a suíte quando o critério de teste de `spec/convencoes.md` se aplicar. Não rodar a suíte inteira por um diff de front.
-6. **Output enxuto:** arquivos alterados, resultado do lint, bloqueios, e o item 7. Sem explicar o código.
+6. **Output enxuto:** o retorno segue `## Retorno`. Sem explicar o código.
 7. **Sempre terminar com a linha "o que a spec precisa absorver":** entidade, tabela, coluna, rota, endpoint, perfil, permissão, termo de domínio ou dependência que a tarefa **criou** ou **mudou**. Escrever "nada" se for o caso, nunca omitir a linha. **Reportar, jamais editar a `spec/`:** quem pergunta ao usuário e atualiza é o agente principal.
+8. **Nada fora do critério.** O que parecer faltar vai a `RESTA`.
+9. **Teste existente muda o ambiente, nunca o que prova.**
+
+## Retorno
+
+Até 15 linhas, nesta ordem, sem prosa fora delas:
+
+```
+STATUS: concluído | bloqueado
+FEITO: o que mudou, arquivo por arquivo
+PROVA: comando, saída curta (incluindo o lint) e código de saída
+DESVIOS: o que saiu do prompt e por quê, ou `nenhum`
+RESTA: o que ficou, o bloqueio se houver e o que parece faltar, ou `nada`
+```
+
+Depois de `RESTA`, a linha do item 7.

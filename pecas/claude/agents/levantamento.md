@@ -30,8 +30,17 @@ Não repetida aqui, porque duplicata deriva em silêncio:
    `diff` e `show`.
 4. **Fato sem `arquivo:linha` não entra no retorno.** Não achou: dizer "não encontrado" e onde procurou.
 5. **Lacuna que exige julgamento:** PARAR e devolver a pergunta, sem chutar.
+6. **Nada fora do critério (aqui, a pergunta do prompt).** O que parecer faltar vai a `RESTA`.
+7. **Depois de `RESTA`, a linha "o que a spec precisa absorver", ou "nada".**
 
 ## Retorno
 
-Lista `arquivo:linha — fato`, no máximo 30 linhas; acima disso, agrupar e dar a contagem. Última linha:
-**"o que a spec precisa absorver"**, ou "nada".
+Até 15 linhas, nesta ordem, sem prosa fora delas:
+
+```
+STATUS: concluído | bloqueado
+ACHADOS: fato com arquivo:linha, um por linha; acima do limite de linhas, agrupar e dar a contagem
+PROVA: o comando e a saída curta, com o código de saída; não achou: "não encontrado" e onde procurou
+DESVIOS: o que saiu do prompt e por quê, ou `nenhum`
+RESTA: o que ficou ou parece faltar, ou `nada`
+```
