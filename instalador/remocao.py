@@ -7,9 +7,11 @@ AQUI, não no executor: apaga só entra para o que é do kit.
 O que é do kit:
 - peça cujo blob do destino está no histórico da origem, ou está registrado em adaptadas no
   kit.json (quem portou à mão não perde o registro: o remover reconhece);
-- instância cujo blob é o do template — ninguém preencheu —, ou que difere do template só pelos
-  modelos que o instalar grava (o que o kit.json registra, mais o padrão que ele aplica): a
-  gravação é do instalar, não do projeto (o mesmo critério das adaptadas);
+- instância cujo blob é o do template — ninguém preencheu —, ou o de uma versão que o template já
+  teve (o histórico leva as instâncias, e o modelo muda depois da cópia), ou que difere de alguma
+  dessas versões só pelos modelos que o instalar grava (o que o kit.json registra, mais o padrão que
+  ele aplica; o modelo da versão se preenche antes de comparar): a gravação é do instalar, não do
+  projeto (o mesmo critério das adaptadas);
 - o spec/_fontes/kit.json, que é do kit inteiro.
 
 O que NÃO é do kit (vira pendência, nunca apaga):
@@ -57,6 +59,14 @@ def _atualizar(kit):
     modulo = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(modulo)
     return modulo
+
+
+def _json_dict(texto):
+    """O texto é um JSON que abre em objeto? Uma versão antiga do modelo pode não ser."""
+    try:
+        return isinstance(json.loads(texto), dict)
+    except ValueError:
+        return False
 
 
 def _git(proj, *args):
@@ -151,41 +161,54 @@ def planejar(ctx, opcoes):
         return {papel: por_kj.get(papel) or PADRAO_MODELO.get(runtime, {}).get(papel)
                 for papel in modelos_mod.PAPEIS}
 
+    def versoes_da_instancia(inst):
+        """Os textos que o modelo da instância já teve: o atual do kit e, do histórico, cada versão antiga
+        (no clone o git, no pacote o historico/objetos). O blob de uma versão que o pacote reteve não tem
+        texto, e fica de fora: o blob dela ainda vale na comparação direta."""
+        textos = []
+        for h in sorted(atualizar.historico(inst["origem"])):
+            texto = atualizar.texto_do_blob(h)
+            if texto is not None:
+                textos.append(texto)
+        return textos
+
     def instancia_apagavel(caminho, inst):
-        """A instância é do kit: blob igual ao do template, ou diferente só pelos modelos que o
-        instalar grava (o kit.json registra, mais o padrão que ele aplica) — o mesmo critério das
-        adaptadas."""
+        """A instância é do kit: igual a alguma versão do modelo (a atual ou uma que o kit já teve, porque o
+        modelo muda depois da cópia), ou diferente dela só pelos modelos que o instalar grava (o kit.json
+        registra, mais o padrão que ele aplica), com os modelos preenchidos na versão antes de comparar."""
         template = os.path.join(kit, inst["origem"])
         if not os.path.isfile(template):
             return False
-        if atualizar.blob(caminho) == atualizar.blob(template):
+        b = atualizar.blob(caminho)
+        if b == atualizar.blob(template) or b in atualizar.historico(inst["origem"]):
             return True
         runtime = inst.get("sinal")
         escolhas = escolhas_efetivas(runtime)
         if not escolhas:
             return False
         destino = inst["destino"]
+        try:
+            with open(template, encoding="utf-8") as f:
+                modelos_do_kit = [f.read()] + versoes_da_instancia(inst)
+            with open(caminho, encoding="utf-8") as f:
+                texto_proj = f.read()
+        except (OSError, ValueError):
+            return False
         if destino == "opencode.json":
             try:
-                with open(caminho, encoding="utf-8") as f:
-                    dados_proj = json.load(f)
-                with open(template, encoding="utf-8") as f:
-                    dados_tpl = json.load(f)
-            except (OSError, ValueError):
+                dados_proj = json.loads(texto_proj)
+                return any(dados_proj == modelos_mod.com_modelos_opencode(json.loads(t), escolhas)
+                           for t in modelos_do_kit if _json_dict(t))
+            except ValueError:
                 return False
-            return dados_proj == modelos_mod.com_modelos_opencode(dados_tpl, escolhas)
         papel = modelos_mod.AGENTES_POR_PAPEL.get(runtime, {}).get(destino)
         if not papel or not escolhas.get(papel):
             return False
-        try:
-            with open(caminho, encoding="utf-8") as f:
-                texto_proj = f.read()
-            with open(template, encoding="utf-8") as f:
-                texto_tpl = f.read()
-        except OSError:
-            return False
-        esperado = modelos_mod.trocar_model(texto_tpl, escolhas[papel])
-        return esperado is not None and texto_proj == esperado
+        for t in modelos_do_kit:
+            esperado = modelos_mod.trocar_model(t, escolhas[papel])
+            if esperado is not None and texto_proj == esperado:
+                return True
+        return False
 
     for inst in man.get("instancias", []):
         destino = inst["destino"]
@@ -196,8 +219,8 @@ def planejar(ctx, opcoes):
         universo.add(destino)
         if not os.path.lexists(caminho):
             continue
-        # a instância confere com o template que está no kit: ninguém preencheu. O histórico não
-        # vale aqui — no pacote só as peças têm histórico; o template, todas as portas têm.
+        # a instância confere com o modelo do kit, o atual ou uma versão que ele já teve: ninguém preencheu.
+        # O modelo muda depois da cópia, então só o atual não basta.
         if instancia_apagavel(caminho, inst):
             acoes.append({"tipo": "apaga", "destino": destino})
         else:

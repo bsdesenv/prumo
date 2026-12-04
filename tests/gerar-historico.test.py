@@ -89,7 +89,11 @@ with tempfile.TemporaryDirectory() as tmp:
         {"origem": "arq.txt", "destino": "arq.txt"},
         {"origem": "novo.md", "destino": "novo.md"},
         {"origem": "pasta", "destino": "pasta"},
+    ], "instancias": [
+        {"origem": "inst/agente.md", "destino": ".claude/agents/agente.md"},
     ]}))
+    agente_v1 = "---\nname: agente\nmodel: <MODELO_PLENO>\n---\ncorpo v1\n"
+    escrever(os.path.join(kit, "inst", "agente.md"), agente_v1)
     os.makedirs(os.path.join(kit, "manutencao"), exist_ok=True)
     shutil.copy(os.path.join(AQUI, "manutencao/gerar-historico.py"), os.path.join(kit, "manutencao/gerar-historico.py"))
     escrever(os.path.join(kit, ".gitignore"), "/historico/\n")  # como no kit: o gerado nao entra nos commits
@@ -100,6 +104,7 @@ with tempfile.TemporaryDirectory() as tmp:
     antigo_v1 = git(kit, env, "rev-parse", "HEAD:antigo.md").decode().strip()
 
     escrever(os.path.join(kit, "arq.txt"), "v2\n")
+    escrever(os.path.join(kit, "inst", "agente.md"), agente_v1.replace("<MODELO_PLENO>", "<MODELO_NOVO>"))
     commit(kit, env, "arq.txt v2")
 
     # Renomeia com conteudo quase igual: so o --follow liga o novo.md ao antigo.md.
@@ -115,7 +120,7 @@ with tempfile.TemporaryDirectory() as tmp:
         dados = json.load(f)
     pecas = dados["pecas"]
     conferir("pecas.json: formato 1, e a pasta aberta em arquivos sem __pycache__",
-             dados.get("formato") == 1 and sorted(pecas) == ["arq.txt", "novo.md", "pasta/a.txt", "pasta/b.txt"])
+             dados.get("formato") == 1 and sorted(pecas) == ["arq.txt", "inst/agente.md", "novo.md", "pasta/a.txt", "pasta/b.txt"])
     for origem, p in pecas.items():
         conferir(f"{origem}: atual e o blob da arvore",
                  p["atual"] == git(kit, env, "rev-parse", "HEAD:" + origem).decode().strip())
@@ -126,6 +131,15 @@ with tempfile.TemporaryDirectory() as tmp:
     hashes = {h for p in pecas.values() for h in p["historico"]}
     conferir("objetos: um arquivo por blob do historico, com o conteudo do git cat-file",
              arvore(objetos) == {h: git(kit, env, "cat-file", "blob", h) for h in hashes})
+
+    # A instancia leva o historico e o TEXTO de cada versao: o remover preenche o modelo antes de comparar.
+    ag = pecas.get("inst/agente.md", {"atual": "", "historico": []})
+    conferir("instancia: atual e o blob da arvore, e as duas versoes (a de antes do modelo mudar) no historico",
+             ag["atual"] == git(kit, env, "rev-parse", "HEAD:inst/agente.md").decode().strip()
+             and ag["historico"] == esperado(kit, env, "inst/agente.md") and len(ag["historico"]) == 2)
+    conferir("instancia: o texto de cada versao esta em objetos, com o campo model como era",
+             all(h in arvore(objetos) for h in ag["historico"])
+             and agente_v1.encode() in arvore(objetos).values())
 
     antes = arvore(os.path.join(kit, "historico"))
     escrever(os.path.join(objetos, "0" * 40), "objeto de versao que saiu\n")

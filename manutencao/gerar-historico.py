@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Historico do pacote: grava KIT/historico com o blob atual de cada peca do manifesto e todas as suas versoes.
+"""Historico do pacote: grava KIT/historico com o blob atual de cada peca e de cada instancia do manifesto, e todas as suas versoes.
 
 Uso:
   python3 manutencao/gerar-historico.py [KIT]   KIT padrao: a pasta acima desta
@@ -7,6 +7,12 @@ Uso:
 Roda no prepack. O pacote do npm nao tem git, entao o atualizar.py le daqui o que o git daria: a base
 do merge e o historico que diz se uma copia e defasada. Entram os blobs de todos os commits, nao so os
 das tags: quem adaptou a partir de um clone fora de tag precisa da base dele no pacote.
+
+A instancia (o modelo que o instalar copia e preenche: inventario, analise, settings.json, agentes) entra
+no mesmo pecas.json, com o texto de cada versao em objetos/. O remover precisa do texto, nao so do hash:
+a copia que o instalar so preencheu de modelo (o campo model) difere da versao antiga, e ele a reconhece
+preenchendo o modelo antigo antes de comparar. Sem o historico, o modelo que mudou depois da copia deixa
+de reconhecer a copia intacta.
 
 O pacote e publico, e a historia guarda o que a arvore de hoje ja nao tem. Cada versao passa pela trava
 de generico do kit, no caminho de origem, com a lista local quando a maquina a tem:
@@ -141,7 +147,9 @@ def main():
         sair("clone raso: o historico precisa do git completo (git fetch --unshallow)")
 
     with open(os.path.join(kit, "maquina.json"), encoding="utf-8") as f:
-        manifesto = json.load(f)["pecas"]
+        dados = json.load(f)
+    # Peca e instancia: as duas origens levam historico e texto. A instancia nao tem destino aqui, so a origem.
+    manifesto = list(dados["pecas"]) + list(dados.get("instancias", []))
 
     # Tudo em memoria antes de apagar a pasta: se algo falha, o historico anterior fica como estava.
     retido = retidos(kit)

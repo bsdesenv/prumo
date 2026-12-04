@@ -5,7 +5,8 @@
 # pelo pacote com o cache do npm isolado. Nada aqui usa a rede.
 #
 # Uso: sh empacotamento.test.sh
-# A prova de mutação aponta EMPACOTAMENTO_PACKAGE_JSON para uma cópia mutada do package.json.
+# A prova de mutação aponta EMPACOTAMENTO_PACKAGE_JSON para uma cópia mutada do package.json, e
+# EMPACOTAMENTO_GERADOR e EMPACOTAMENTO_REMOCAO para uma cópia mutada do gerar-historico.py e do remocao.py.
 
 set -u
 KIT=$(cd "$(dirname "$0")/.." && pwd)
@@ -21,6 +22,8 @@ git config --global user.name Teste
 git config --global user.email teste@example.com
 git config --global init.defaultBranch main
 PKG=${EMPACOTAMENTO_PACKAGE_JSON:-$KIT/package.json}
+GERADOR=${EMPACOTAMENTO_GERADOR:-$KIT/manutencao/gerar-historico.py}
+REMOCAO=${EMPACOTAMENTO_REMOCAO:-$KIT/instalador/remocao.py}
 
 ok=0
 falhas=0
@@ -57,6 +60,10 @@ cp "$KIT/LICENSE" "$T/kit/LICENSE"
 rm -rf "$T/kit/bin"
 cp -R "$KIT/bin" "$T/kit/bin"
 conferir "package.json, LICENSE e bin do working tree por cima" 0 0
+# O gerador do histórico e o remover, também do working tree: são o que o pacote leva e o que roda nele.
+# Depois do commit o HEAD já é isto; antes, o clone ainda teria a versão anterior.
+cp "$GERADOR" "$T/kit/manutencao/gerar-historico.py"
+cp "$REMOCAO" "$T/kit/instalador/remocao.py"
 
 # Uma versão antiga de peça com e-mail real, retida: o hash fica no histórico, o conteúdo não vai ao
 # tarball. O e-mail se monta por partes, porque este arquivo passa pela trava de genérico do kit.
@@ -213,6 +220,101 @@ grep -qxF "historico/objetos/$plantado" "$T/lista.txt"
 conferir "a versão antiga retida, com e-mail real, fica fora do tarball" 1 "$?"
 grep -q "$plantado" "$T/kit/historico/pecas.json"
 conferir "e o hash dela fica no historico/pecas.json" 0 "$?"
+
+# As instâncias (inventário, análise, settings.json, agentes): o pacote leva o histórico e o texto de cada
+# versão, e o remover que roda DO pacote, sem git, reconhece a cópia não preenchida de toda versão antiga
+# depois que o modelo atual mudou. O esperado vem do git do clone, não do pecas.json que o gerador escreveu.
+mkdir -p "$T/pkgx"
+tar -xzf "$TARBALL" -C "$T/pkgx"
+conferir "o tarball abre para a prova do remover" 0 "$?"
+cat > "$T/instancias.py" <<'PY'
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import tempfile
+
+kit, lista, pkg = sys.argv[1:4]
+sys.path.insert(0, pkg)
+from instalador import remocao  # noqa: E402  o do pacote, não o do working tree
+
+with open(os.path.join(pkg, "maquina.json"), encoding="utf-8") as f:
+    manifesto = json.load(f)
+with open(lista, encoding="utf-8") as f:
+    no_tarball = set(f.read().split("\n"))
+with open(os.path.join(pkg, "historico", "pecas.json"), encoding="utf-8") as f:
+    hist = json.load(f)["pecas"]
+retido = set()
+with open(os.path.join(kit, "manutencao", "historico-retido"), encoding="utf-8") as f:
+    for linha in f:
+        linha = linha.split("#", 1)[0].strip()
+        if linha:
+            retido.add(linha)
+falhas = []
+
+
+def git(*args):
+    return subprocess.run(["git", "-C", kit, *args], capture_output=True, check=True).stdout
+
+
+def versoes(origem):
+    hashes = set()
+    for linha in git("log", "--follow", "--format=", "--raw", "--no-abbrev", "--", origem).decode().splitlines():
+        if linha.startswith(":"):
+            hashes.update(linha.split()[2:4])
+    hashes.discard("0" * 40)
+    return hashes
+
+
+for inst in manifesto["instancias"]:
+    origem = inst["origem"]
+    esperadas = versoes(origem)
+    entrada = hist.get(origem) or {}
+    if sorted(entrada.get("historico", [])) != sorted(esperadas):
+        falhas.append("pecas.json sem o historico da instancia " + origem)
+    for h in esperadas - retido:
+        arquivo = os.path.join(pkg, "historico", "objetos", h)
+        if "historico/objetos/" + h not in no_tarball or not os.path.isfile(arquivo):
+            falhas.append("o tarball nao leva o texto de %s (%s)" % (origem, h))
+            continue
+        with open(arquivo, "rb") as f:
+            dados = f.read()
+        if hashlib.sha1(b"blob %d\0" % len(dados) + dados).hexdigest() != h:
+            falhas.append("o texto de %s no tarball nao e o blob %s" % (origem, h))
+
+reconhecidas = 0
+for origem in ("pecas/scripts/verificar-inventario.sh", "pecas/spec/analyze/SKILL.md",
+               "pecas/claude/settings.json"):
+    inst = next((i for i in manifesto["instancias"] if i["origem"] == origem), None)
+    if inst is None:
+        falhas.append("a instancia nao esta no manifesto: " + origem)
+        continue
+    antigas = versoes(origem) - {(hist.get(origem) or {}).get("atual")}
+    if not antigas:
+        falhas.append("nenhuma versao antiga de " + origem)
+    for h in sorted(antigas):
+        with tempfile.TemporaryDirectory() as proj:
+            destino = os.path.join(proj, inst["destino"])
+            os.makedirs(os.path.dirname(destino))
+            with open(destino, "wb") as f:
+                f.write(git("cat-file", "blob", h))
+            ctx = {"kit": pkg, "proj": proj, "manifesto": manifesto, "git": None,
+                   "respostas": {"valor": {"runtimes": ["claude"]}}, "mem": os.path.join(proj, "mem")}
+            acoes, pend, _ = remocao.planejar(ctx, {})
+            if any(a["tipo"] == "apaga" and a["destino"] == inst["destino"] for a in acoes):
+                reconhecidas += 1
+            else:
+                falhas.append("o remover do pacote nao reconhece a versao %s de %s" % (h[:10], origem))
+for f in falhas:
+    print("       " + f)
+print("%d versao(oes) antiga(s) reconhecida(s)" % reconhecidas)
+sys.exit(1 if falhas else 0)
+PY
+python3 "$T/instancias.py" "$T/kit" "$T/lista.txt" "$T/pkgx/package" > "$T/instancias.out" 2>&1
+r=$?
+conferir "o pacote leva o histórico e o texto das instâncias, e o remover dele reconhece a cópia da v1.4.0" 0 "$r"
+sed 's/^/       /' "$T/instancias.out"
 
 for f in pecas/claude/hooks/safety-net.test.sh pecas/claude/hooks/trava-pleno.test.py \
   pecas/opencode/plugins/safety-net.test.mjs pecas/scripts/verificar.test.sh pecas/scripts/fixtures/plano/passa-fila.md; do

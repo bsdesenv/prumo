@@ -135,7 +135,7 @@ justificativa: 12 tarefas em 5 etapas; as etapas 1 e 2 têm 4 independentes cada
 - executor: pleno
 - decidir: a lista explícita do que não é lacuna, para os 4 achados da regex estrita
 
-### T-506 — O histórico leva o texto dos modelos das instâncias [em-andamento]
+### T-506 — O histórico leva o texto dos modelos das instâncias [concluida]
 - refs: AC-509
 - depende: T-502
 - escreve: manutencao/gerar-historico.py, instalador/remocao.py, tests/gerar-historico.test.py, tests/remocao.test.py, tests/empacotamento.test.sh

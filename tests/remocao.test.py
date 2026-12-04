@@ -276,6 +276,106 @@ def main():
                  any(p["onde"] == ".claude/agents/pleno.md" and "apague à mão" in p["texto"]
                      for p in pend_sj))
 
+        # --- o histórico das instâncias: o modelo muda depois da cópia, e a cópia intacta segue sendo do kit ---
+        hist = os.path.join(base, "hist")
+        os.makedirs(hist)
+        kit_h = os.path.join(hist, "kit")
+        os.makedirs(kit_h)
+        git(kit_h, "init", "-q")
+        manifesto_h = {"pecas": [], "pastas": [], "ignorar": {}, "opcionais": {}, "instancias": [
+            {"origem": "settings-kit.json", "destino": ".claude/settings.json", "sinal": "claude",
+             "executavel": False, "lacunas": ["__FRONT_BUILD_DIRS__"]},
+            {"origem": "analise-kit.md", "destino": ".claude/skills/analise/SKILL.md", "sinal": "claude",
+             "executavel": False, "lacunas": ["<EXTENSAO>"]},
+            {"origem": "pleno-kit.md", "destino": ".claude/agents/pleno.md", "sinal": "claude",
+             "executavel": False, "lacunas": ["<MODELO_PLENO>"]},
+            {"origem": "oc-kit.json", "destino": "opencode.json", "sinal": "opencode",
+             "executavel": False, "lacunas": ["<MODELO_PRINCIPAL>"]}]}
+        v1 = {"settings-kit.json": json.dumps({"hooks": {"Stop": []}, "x": "__FRONT_BUILD_DIRS__", "rev": "v1"}) + "\n",
+              "analise-kit.md": "analise v1 <EXTENSAO>\n",
+              "pleno-kit.md": "---\nname: pleno\nmodel: <MODELO_PLENO>\n---\ncorpo v1\n",
+              "oc-kit.json": json.dumps({"model": "<MODELO_PRINCIPAL>", "small_model": "<MODELO_LEVE>",
+                                         "campo": "v1"})}
+        for nome, texto in v1.items():
+            escrever(os.path.join(kit_h, nome), texto)
+        shutil.copy(os.path.join(AQUI, "atualizar.py"), os.path.join(kit_h, "atualizar.py"))
+        escrever(os.path.join(kit_h, "maquina.json"), json.dumps(manifesto_h))
+        git(kit_h, "add", "-A")
+        git(kit_h, "commit", "-q", "-m", "v1")
+        proj_h = os.path.join(hist, "proj")
+        escrever(os.path.join(proj_h, ".claude/settings.json"), v1["settings-kit.json"])
+        escrever(os.path.join(proj_h, ".claude/skills/analise/SKILL.md"), v1["analise-kit.md"])
+        escrever(os.path.join(proj_h, ".claude/agents/pleno.md"),
+                 v1["pleno-kit.md"].replace("<MODELO_PLENO>", "sonnet"))
+        escrever(os.path.join(proj_h, "opencode.json"), json.dumps(
+            {"model": "google/gemini-x", "small_model": "google/gemini-mini", "campo": "v1",
+             "agent": {"explore": {"model": "google/gemini-x"}}}, indent=2) + "\n")
+        escrever(os.path.join(proj_h, "spec/_fontes/kit.json"),
+                 json.dumps({"modelos": {"opencode": {"principal": "google/gemini-x",
+                                                      "leve": "google/gemini-mini"}}}))
+        # O modelo muda depois da cópia: o atual do kit já não é o que o projeto recebeu.
+        for nome in v1:
+            escrever(os.path.join(kit_h, nome), v1[nome].replace("v1", "v2"))
+        git(kit_h, "add", "-A")
+        git(kit_h, "commit", "-q", "-m", "v2")
+        # O mesmo kit sem o git, como o pacote do npm: historico/ com os textos de cada versão.
+        kit_p = os.path.join(hist, "pacote")
+        shutil.copytree(kit_h, kit_p, ignore=shutil.ignore_patterns(".git"))
+        escrever(os.path.join(kit_p, "package.json"), json.dumps({"version": "1.0.0"}))
+        pecas_p = {}
+        for nome in v1:
+            hashes = [h for h in git(kit_h, "log", "--format=%H", "--", nome).stdout.split()]
+            blobs = [git(kit_h, "rev-parse", c + ":" + nome).stdout.strip() for c in hashes]
+            pecas_p[nome] = {"atual": blobs[0], "historico": sorted(blobs)}
+            for b in blobs:
+                escrever(os.path.join(kit_p, "historico/objetos", b), git(kit_h, "cat-file", "blob", b).stdout)
+        escrever(os.path.join(kit_p, "historico/pecas.json"), json.dumps({"formato": 1, "pecas": pecas_p}))
+
+        def apaga_h(kit_do_plano, proj_do_plano=proj_h):
+            ctx_h = {"kit": kit_do_plano, "proj": proj_do_plano, "manifesto": manifesto_h,
+                     "respostas": {"valor": {"runtimes": ["claude"]}}, "git": None, "mem": os.path.join(hist, "mem")}
+            acoes_h, pend_h, _ = remocao.planejar(ctx_h, {})
+            return ({a["destino"] for a in acoes_h if a["tipo"] == "apaga"},
+                    {p["onde"] for p in pend_h})
+        DE_V1 = {".claude/settings.json", ".claude/skills/analise/SKILL.md", ".claude/agents/pleno.md",
+                 "opencode.json"}
+        sai_h, fica_h = apaga_h(kit_h)
+        conferir("histórico: a cópia da v1 (settings, análise, agente com modelo, opencode.json) é do kit "
+                 "depois que o modelo muda", DE_V1 <= sai_h and not (DE_V1 & fica_h))
+        sai_p, fica_p = apaga_h(kit_p)
+        conferir("histórico, no pacote sem git: o mesmo, pelo historico/objetos",
+                 DE_V1 <= sai_p and not (DE_V1 & fica_p))
+        escrever(os.path.join(proj_h, ".claude/skills/analise/SKILL.md"), "analise do projeto <EXTENSAO>\n")
+        escrever(os.path.join(proj_h, ".claude/agents/pleno.md"),
+                 v1["pleno-kit.md"].replace("<MODELO_PLENO>", "sonnet").replace("corpo", "meu corpo"))
+        sai_e, fica_e = apaga_h(kit_h)
+        conferir("histórico: a cópia que o projeto editou continua fora, com ou sem o modelo preenchido",
+                 not ({".claude/skills/analise/SKILL.md", ".claude/agents/pleno.md"} & sai_e)
+                 and {".claude/skills/analise/SKILL.md", ".claude/agents/pleno.md"} <= fica_e)
+        escrever(os.path.join(proj_h, ".claude/skills/analise/SKILL.md"), v1["analise-kit.md"])
+        escrever(os.path.join(proj_h, ".claude/agents/pleno.md"),
+                 v1["pleno-kit.md"].replace("<MODELO_PLENO>", "sonnet"))
+
+        # mutação: o remover que compara só com o modelo atual deixa de reconhecer a cópia da v1
+        caminho_h = os.path.join(AQUI, "instalador", "remocao.py")
+        original_h = open(caminho_h, encoding="utf-8").read()
+        mutado_h = (original_h.replace('or b in atualizar.historico(inst["origem"])', 'or False')
+                    .replace("[f.read()] + versoes_da_instancia(inst)", "[f.read()]"))
+        try:
+            conferir("mutação: o texto do histórico existe para ser tirado", mutado_h.count("or False") == 1
+                     and "versoes_da_instancia(inst)]" not in mutado_h and mutado_h != original_h)
+            open(caminho_h, "w", encoding="utf-8").write(mutado_h)
+            importlib.reload(remocao)
+            sai_m, fica_m = apaga_h(kit_h)
+            conferir("mutação: comparando só com o modelo atual, a cópia da v1 vira pendência (vermelho)",
+                     not (DE_V1 & sai_m) and DE_V1 <= fica_m)
+        finally:
+            open(caminho_h, "w", encoding="utf-8").write(original_h)
+            importlib.reload(remocao)
+            sai_v, fica_v = apaga_h(kit_h)
+            conferir("mutação desfeita: a cópia da v1 volta a ser do kit (verde)",
+                     DE_V1 <= sai_v and not (DE_V1 & fica_v))
+
         # --- com as flags ---
         escrever(os.path.join(proj, "spec/produto.md"), "do usuario\n")
         _, _, _ = remocao.planejar(ctx, {"spec": True})
