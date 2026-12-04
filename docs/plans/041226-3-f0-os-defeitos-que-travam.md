@@ -183,7 +183,7 @@ justificativa: 12 tarefas em 5 etapas; as etapas 1 e 2 têm 4 independentes cada
 - executor: pleno
 - decidir: o critério do _vale, do detectados e do sinais para o sinal runtime, que não conta as instâncias de sinal runtime como Claude e não perde o projeto que já usa o Claude Code
 
-### T-510 — As 768 combinações, numa função pura (V6) [pendente]
+### T-510 — As 768 combinações, numa função pura (V6) [concluida]
 - refs: AC-503
 - depende: T-501, T-509
 - escreve: tests/combinacoes.test.py
@@ -195,7 +195,7 @@ justificativa: 12 tarefas em 5 etapas; as etapas 1 e 2 têm 4 independentes cada
 - executor: pleno
 - decidir: de onde a função tira as peças instaladas de cada combinação, pela regra do instalador e sem copiá-la
 
-### T-511 — O fluxo real com cada opcional sozinho, todos e nenhum (V6) [pendente]
+### T-511 — O fluxo real com cada opcional sozinho, todos e nenhum (V6) [em-andamento]
 - refs: AC-501, AC-503
 - depende: T-501, T-506, T-507, T-509
 - escreve: tests/fluxo-opcionais.test.sh
