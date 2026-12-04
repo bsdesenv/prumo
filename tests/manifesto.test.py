@@ -81,8 +81,22 @@ conferir("passo 6: toda copia de hoje tem entrada em pecas ou instancias"
 faltam = [e["origem"] for e in entradas if not os.path.exists(os.path.join(AQUI, e["origem"]))]
 conferir("toda origem existe no kit" + (f" (faltam {faltam})" if faltam else ""), not faltam)
 
-conferir("toda instancia tem sinal claude, opencode ou spec",
-         all(i["sinal"] in ("claude", "opencode", "spec") for i in instancias))
+conferir("toda instancia tem sinal claude, opencode, spec ou runtime",
+         all(i["sinal"] in ("claude", "opencode", "spec", "runtime") for i in instancias))
+
+# O sinal runtime marca o que o plugin do OpenCode usa: a trava e o harness, o trava-pleno e o teste, o
+# settings.json e a lista de casos. A trava-escrita e do Claude Code e nao tem o sinal; nenhuma entrada de
+# runtime e opcional, porque a trava nunca sai
+RUNTIME = {"pecas/claude/hooks/safety-net.sh", "pecas/claude/hooks/safety-net.test.sh",
+           "pecas/claude/hooks/trava-pleno.py", "pecas/claude/hooks/trava-pleno.test.py",
+           "pecas/claude/settings.json", "pecas/claude/hooks/safety-net.fixtures.txt"}
+com_runtime = {e["origem"] for e in entradas if e["sinal"] == "runtime"}
+conferir("o sinal runtime marca as seis entradas do plugin, e so elas" + (f" ({sorted(com_runtime ^ RUNTIME)})"
+         if com_runtime != RUNTIME else ""), com_runtime == RUNTIME)
+conferir("a trava-escrita fica no sinal claude: no projeto so com OpenCode ela nao se instala",
+         all(e["sinal"] == "claude" for e in entradas if e["origem"].startswith("pecas/claude/hooks/trava-escrita")))
+conferir("entrada de runtime nao tem opcional",
+         all(not e.get("opcional") and not e.get("requer") for e in entradas if e["sinal"] == "runtime"))
 
 # Opcional fora do catalogo fica sem pergunta nem padrao no instalador
 fora = [e["opcional"] for e in entradas if "opcional" in e and e["opcional"] not in catalogo]

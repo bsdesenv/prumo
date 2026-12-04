@@ -69,7 +69,11 @@ def previstas_esperadas(ctx):
     valor, mem = ctx["respostas"]["valor"], ctx["mem"]
     saida = []
     for p in MANIFESTO["pecas"]:
-        if p["sinal"] not in ("spec", "hooks") and p["sinal"] not in (valor["runtimes"] or []):
+        rts = valor["runtimes"] or []
+        if p["sinal"] == "runtime":
+            if not rts:
+                continue
+        elif p["sinal"] not in ("spec", "hooks") and p["sinal"] not in rts:
             continue
         if p.get("opcional") and valor["opcionais." + p["opcional"]] is False:
             continue
@@ -112,8 +116,18 @@ with tempfile.TemporaryDirectory() as tmp:
     proj = projeto("so-opencode")
     mem = mem_de(proj)
     acoes = copias.planejar(ctx_de(proj, mem, ["opencode"]))
-    conferir("opencode so: nenhuma acao toca .claude nem a memoria",
-             not toca_claude(acoes) and not any(d.startswith(mem) for d in destinos(acoes)))
+    runtime_dest = {e["destino"] for k in ("pecas", "instancias") for e in MANIFESTO[k] if e["sinal"] == "runtime"}
+    previstas_oc = copias.planejar(ctx_de(proj, mem, ["opencode"]))[-1]["previstas"]
+    no_claude = {d for d in destinos(acoes) + previstas_oc if d.startswith(".claude")}
+    conferir("opencode so: do .claude entra so o que tem sinal runtime, e a memoria fica fora",
+             no_claude == runtime_dest and not any(d.startswith(mem) for d in destinos(acoes) + previstas_oc))
+    conferir("opencode so: a trava, o settings.json e a lista de casos entram; a trava-escrita fica fora",
+             {".claude/hooks/safety-net.sh", ".claude/hooks/trava-pleno.py"} <= set(previstas_oc)
+             and {".claude/settings.json", ".claude/hooks/safety-net.fixtures.txt"} <= set(destinos(acoes))
+             and ".claude/hooks/trava-escrita.py" not in previstas_oc)
+    sem_rt = copias.planejar(ctx_de(projeto("sem-runtime"), mem, []))
+    conferir("sem runtime, o sinal runtime nao entra",
+             not any(d.startswith(".claude") for d in destinos(sem_rt) + sem_rt[-1]["previstas"]))
     conferir("opencode so: o .opencode e o opencode.json entram",
              ".opencode/agents/pleno.md" in destinos(acoes) and "opencode.json" in destinos(acoes))
 

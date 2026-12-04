@@ -171,7 +171,7 @@ justificativa: 12 tarefas em 5 etapas; as etapas 1 e 2 têm 4 independentes cada
 - executor: pleno
 - decidir: como cada harness simula o script ou a lista ausente
 
-### T-509 — O projeto só com OpenCode (V2) [pendente]
+### T-509 — O projeto só com OpenCode (V2) [concluida]
 - refs: AC-505
 - depende: T-501, T-505, T-507
 - escreve: maquina.json, atualizar.py, instalador/copias.py, instalador/respostas.py, tests/manifesto.test.py, tests/instalar-copias.test.py, tests/atualizar.test.py, tests/instalar-cli.test.py, tests/instalar-perguntas.test.py

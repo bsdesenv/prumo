@@ -564,6 +564,7 @@ with tempfile.TemporaryDirectory() as tmp:
     for d in ("spec/_fontes", ".claude"):
         os.makedirs(os.path.join(p3, d))
     escrever(f"{p3}/.claude/settings.json", json.dumps({"a": 1}, indent=4) + "\n")
+    escrever(f"{p3}/.claude/n.sh", "nucleo\n")  # a marca do Claude: o settings.json, de sinal runtime, nao conta
     r3 = subprocess.run([sys.executable, os.path.join(kit, "atualizar.py"), "--aplicar"], cwd=p3, env=env,
                         capture_output=True, text=True)
     conferir("ajuste de atribuicao nao segura a versao: copias em dia gravam, e ainda sai 1",
@@ -631,7 +632,7 @@ sem_origem = [p["origem"] for p in reais
 conferir("manifesto: toda origem versionada no kit" + (f" (faltam {sem_origem})" if sem_origem else ""), not sem_origem)
 destinos = [p["destino"] for p in reais]
 conferir("manifesto: destino unico", len(destinos) == len(set(destinos)))
-conferir("manifesto: sinal conhecido", all(p["sinal"] in ("claude", "opencode", "spec", "hooks") for p in reais))
+conferir("manifesto: sinal conhecido", all(p["sinal"] in ("claude", "opencode", "spec", "hooks", "runtime") for p in reais))
 conferir("manifesto: opcional conhecido, e a trava de comando destrutivo nunca e opcional",
          all(p.get("opcional") in (None, "custo", "rodape", "release") for p in reais)
          and all(not p.get("opcional") for p in reais if p["grupo"] == "safety-net"))
@@ -950,6 +951,96 @@ if anterior is not None:
     conferir("comando que barra: a peca que falta no disco, mas que a copia traz, nao acusa",
              "hook que barra" not in rr.stdout and "hook aponta" not in rr.stdout and depois == canon(so_dentro)
              and "falta" in rr.stdout)
+
+# O projeto so com OpenCode (V2): o sinal runtime traz a trava, o settings.json e a lista de casos; o resto do
+# Claude Code fica fora, e nenhum comando do settings.json barra por peca ausente. Roda contra o kit em HEAD.
+TRAVA_RT = [p["destino"] for p in reais if p["sinal"] == "runtime" and p.get("trava")]
+INST_RT = [".claude/settings.json", ".claude/hooks/safety-net.fixtures.txt"]
+FORA_CLAUDE = [".claude/hooks/trava-escrita.py", ".claude/hooks/aviso-plano.py", ".claude/skills/spec/SKILL.md"]
+
+
+def so_opencode(t, extra=None, nome="proj"):
+    pr = os.path.join(t, nome)
+    escrever(os.path.join(pr, "spec/_fontes/kit.json"), '{"runtimes": ["opencode"]}\n')
+    os.makedirs(os.path.join(pr, ".opencode"))
+    for c, texto in (extra or {}).items():
+        escrever(os.path.join(pr, c), texto)
+    return pr
+
+
+def roda_kit(pr, t, *args):
+    return subprocess.run([sys.executable, os.path.join(KITEXP, "atualizar.py"), *args], cwd=pr,
+                          env={**os.environ, "HOME": os.path.join(t, "home")}, capture_output=True, text=True)
+
+
+with tempfile.TemporaryDirectory() as t:
+    pr = so_opencode(t)
+    r = roda_kit(pr, t, "--aplicar")
+    conferir("so OpenCode: instala com saida 0 e a trava, o settings.json e a lista de casos entram",
+             r.returncode == 0 and len(TRAVA_RT) == 2 and all(os.path.isfile(os.path.join(pr, d)) for d in TRAVA_RT + INST_RT))
+    conferir("so OpenCode: o resto do Claude Code fica fora",
+             not any(os.path.exists(os.path.join(pr, d)) for d in FORA_CLAUDE))
+    conferir("so OpenCode: sem hook que barra por peca ausente, e o settings.json do kit vem inteiro",
+             "hook que barra" not in r.stdout and "hook aponta" not in r.stdout
+             and ler(os.path.join(pr, ".claude/settings.json")) == ler(os.path.join(KITEXP, "pecas/claude/settings.json")))
+    r2 = roda_kit(pr, t, "--aplicar")
+    conferir("so OpenCode: atualizar de novo sai 0 sem copiar nada",
+             r2.returncode == 0 and "que a trava usa" not in r2.stdout and "aplicado: 0" in r2.stdout)
+    conferir("so OpenCode: o diagnostico sem --aplicar tambem sai 0", roda_kit(pr, t).returncode == 0)
+
+with tempfile.TemporaryDirectory() as t:
+    custom = "casos do projeto\n"
+    pr = so_opencode(t, {INST_RT[1]: custom})
+    for d in TRAVA_RT:
+        origem = [p["origem"] for p in reais if p["destino"] == d][0]
+        os.makedirs(os.path.dirname(os.path.join(pr, d)), exist_ok=True)
+        shutil.copy(os.path.join(KITEXP, origem), os.path.join(pr, d))
+    r = roda_kit(pr, t)
+    conferir("trava instalada, sem aplicar: diz o que falta, sai 1 e nao escreve",
+             r.returncode == 1 and "falta .claude/settings.json, que a trava usa" in r.stdout
+             and not os.path.exists(os.path.join(pr, INST_RT[0])) and "safety-net.fixtures.txt, que a trava" not in r.stdout)
+    r = roda_kit(pr, t, "--aplicar")
+    conferir("trava instalada: o --aplicar copia o settings.json que falta e nao sobrescreve a lista de casos",
+             "copiado .claude/settings.json, que a trava usa" in r.stdout
+             and ler(os.path.join(pr, INST_RT[0])) == ler(os.path.join(KITEXP, "pecas/claude/settings.json"))
+             and ler(os.path.join(pr, INST_RT[1])) == custom)
+    escrever(os.path.join(pr, INST_RT[0]), '{"meu": 1}\n')
+    r = roda_kit(pr, t, "--aplicar")
+    conferir("trava instalada: o settings.json que existe nao e sobrescrito",
+             ler(os.path.join(pr, INST_RT[0])) == '{"meu": 1}\n' and "copiado" not in r.stdout)
+
+with tempfile.TemporaryDirectory() as t:
+    pr = so_opencode(t)
+    r = roda_kit(pr, t)
+    conferir("sem a trava no disco, o atualizar nao copia instancia nenhuma: so a peca que falta pede",
+             "que a trava usa" not in r.stdout and not os.path.exists(os.path.join(pr, INST_RT[0])))
+
+# Quem usa o Claude Code continua detectado: o CLAUDE.md da raiz, ou arquivo sob .claude/ que nao seja de sinal
+# runtime nem artefato da trava, com marca do kit ou sem ela; o settings.json e a trava, de sinal runtime, nao contam
+with tempfile.TemporaryDirectory() as t:
+    sem_marca = os.path.join(t, "a")
+    for d in INST_RT + TRAVA_RT + [".claude/hooks/safety-net.log", ".claude/hooks/__pycache__/x.pyc"]:
+        escrever(os.path.join(sem_marca, d), "x\n")
+    com_peca = os.path.join(t, "b")
+    escrever(os.path.join(com_peca, ".claude/hooks/aviso-plano.py"), "x\n")
+    do_time = os.path.join(t, "c")  # o clone do time: settings.json e commands/ no git, sem peca do kit
+    escrever(os.path.join(do_time, ".claude/settings.json"), "{}\n")
+    escrever(os.path.join(do_time, ".claude/commands/deploy.md"), "x\n")
+    com_md = os.path.join(t, "d")
+    escrever(os.path.join(com_md, "CLAUDE.md"), "x\n")
+    escrever(os.path.join(com_md, INST_RT[0]), "{}\n")
+    sys.path.insert(0, AQUI)
+    import atualizar as _atu
+    sn = {k: _atu.sinais(v, {}) for k, v in (("a", sem_marca), ("b", com_peca), ("c", do_time), ("d", com_md))}
+    conferir("sinais: .claude/ so com o settings.json, a trava e os artefatos dela nao e Claude Code, e o runtime nao vale sem runtime",
+             sn["a"]["claude"] is False and sn["a"]["runtime"] is False)
+    conferir("sinais: o projeto que usa o Claude Code continua detectado, com marca do kit ou sem ela",
+             sn["b"]["claude"] and sn["b"]["runtime"] and sn["c"]["claude"] and sn["c"]["runtime"])
+    conferir("sinais: o CLAUDE.md da raiz marca o Claude", sn["d"]["claude"] and sn["d"]["runtime"])
+    conferir("sinais: a resposta vence a deteccao, e runtime vale com qualquer um dos dois",
+             _atu.sinais(sem_marca, {"runtimes": ["opencode"]}) == dict(sn["a"], opencode=True, runtime=True)
+             and _atu.sinais(com_peca, {"runtimes": ["opencode"]})["claude"] is False
+             and _atu.sinais(com_peca, {"runtimes": []})["runtime"] is False)
 
 shutil.rmtree(exp_tmp, ignore_errors=True)
 # --- a apresentação: cor só em TTY; fora dele, a saída segue como sempre ---

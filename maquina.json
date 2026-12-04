@@ -5,6 +5,7 @@
   "grupo: pecas que so funcionam juntas (o harness e o que ele testa) atualizam juntas, ou nenhuma.",
   "sinal: o que o projeto tem para a peca valer. claude: .claude/; opencode: .opencode/ ou opencode.json;",
   "spec: spec/_fontes/; hooks: spec/_fontes/hooks/. $MEM e a pasta de memoria do Claude Code do projeto.",
+  "runtime: vale com qualquer runtime escolhido, e marca o que o plugin do OpenCode usa (a trava e a lista de casos). O Claude Code se detecta pelo CLAUDE.md da raiz ou por arquivo sob .claude/ que nao seja deste sinal.",
   "opcional: o modulo da instalacao (custo, release); com a resposta false no kit.json, a peca fica fora.",
   "trava: o hook do modelo com onFailure block. Com a peca ausente o comando sai com 2 e diz o que instalar; o aviso sai com 0.",
   "core: trava, validador ou receita. Nao tem adaptacao local (--portada recusa, registro antigo vira fork):",
@@ -39,7 +40,7 @@
   {
    "origem": "pecas/claude/hooks/safety-net.sh",
    "destino": ".claude/hooks/safety-net.sh",
-   "sinal": "claude",
+   "sinal": "runtime",
    "grupo": "safety-net",
    "core": true,
    "trava": true
@@ -47,7 +48,7 @@
   {
    "origem": "pecas/claude/hooks/safety-net.test.sh",
    "destino": ".claude/hooks/safety-net.test.sh",
-   "sinal": "claude",
+   "sinal": "runtime",
    "grupo": "safety-net",
    "core": true
   },
@@ -156,7 +157,7 @@
   {
    "origem": "pecas/claude/hooks/trava-pleno.py",
    "destino": ".claude/hooks/trava-pleno.py",
-   "sinal": "claude",
+   "sinal": "runtime",
    "grupo": "trava-pleno",
    "core": true,
    "trava": true
@@ -164,7 +165,7 @@
   {
    "origem": "pecas/claude/hooks/trava-pleno.test.py",
    "destino": ".claude/hooks/trava-pleno.test.py",
-   "sinal": "claude",
+   "sinal": "runtime",
    "grupo": "trava-pleno",
    "core": true
   },
@@ -359,7 +360,7 @@
   {
    "origem": "pecas/claude/settings.json",
    "destino": ".claude/settings.json",
-   "sinal": "claude",
+   "sinal": "runtime",
    "executavel": false,
    "lacunas": ["__FRONT_BUILD_DIRS__", "__COMANDOS_DE_VERIFICACAO__"]
   },
@@ -373,7 +374,7 @@
   {
    "origem": "pecas/claude/hooks/safety-net.fixtures.txt",
    "destino": ".claude/hooks/safety-net.fixtures.txt",
-   "sinal": "claude",
+   "sinal": "runtime",
    "executavel": false,
    "lacunas": []
   },

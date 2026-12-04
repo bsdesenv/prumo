@@ -279,6 +279,19 @@ def main():
     args = {"etapas": ["ignorar", "maquina", "trava"], "runtimes": None, "opcionais": {},
             "ignorar": None, "trava": None, "anterior": None}
     respostas.resolver(proj, manifesto, args, perguntar=falso)
+    # O Claude Code se detecta pelo CLAUDE.md da raiz ou por arquivo sob .claude/ que nao seja de sinal runtime
+    # (a trava, o settings.json) nem artefato dela; .claude/ vazio, ou so com as copias runtime, nao e Claude
+    rt = {"pecas": [{"destino": ".claude/hooks/safety-net.sh", "sinal": "runtime"}],
+          "instancias": [{"destino": ".claude/settings.json", "sinal": "runtime"}]}
+    conferir("detectados: .claude/ vazio nao e Claude", respostas.detectados(proj, rt) == [])
+    for rel in (".claude/hooks/safety-net.sh", ".claude/settings.json", ".claude/hooks/safety-net.log",
+                ".claude/hooks/__pycache__/x.pyc"):
+        os.makedirs(os.path.dirname(os.path.join(proj, rel)), exist_ok=True)
+        open(os.path.join(proj, rel), "w").close()
+    conferir("detectados: so as copias runtime e os artefatos dela nao sao Claude", respostas.detectados(proj, rt) == [])
+    os.makedirs(os.path.join(proj, ".claude/commands"))
+    open(os.path.join(proj, ".claude/commands/deploy.md"), "w").close()
+    conferir("detectados: arquivo do time sob .claude/ sem marca do kit e Claude", respostas.detectados(proj, rt) == ["claude"])
     passos = [i.get("passo") for i in capturadas]
     conferir("resolver: a de agentes sai sem total, e as outras de (2/5) a (5/5)",
              passos == [(1, None), (2, 5), (3, 5), (4, 5), (5, 5)])

@@ -177,11 +177,36 @@ def na_maquina():
             if shutil.which(os.environ.get(var) or runtime)]
 
 
-def detectados(proj):
-    """Runtimes achados pelas pastas. Mesmo critério do atualizar.py:115-123, copiado para o
-    instalador não depender do atualizar."""
+ARTEFATOS_RUNTIME = ("safety-net.log", "safety-net.log.tmp", ".DS_Store")
+
+
+def tem_claude(proj, manifesto):
+    """O projeto usa o Claude Code: o CLAUDE.md da raiz (o kit só o escreve com o claude nos runtimes), ou
+    qualquer arquivo sob .claude/ que não seja destino de item de sinal runtime nem artefato que a trava gera
+    (safety-net.log, __pycache__, .pyc, .safety-net-*). O .claude/ só com as cópias de sinal runtime, que
+    o projeto só com OpenCode também recebe (a trava, o settings.json), não é Claude. Uma regra para o
+    instalar e para o atualizar.sinais."""
+    if os.path.isfile(os.path.join(proj, "CLAUDE.md")):
+        return True
+    m = manifesto if isinstance(manifesto, dict) else {}
+    runtime = {e["destino"] for chave in ("pecas", "instancias") for e in (m.get(chave) or [])
+               if isinstance(e, dict) and e.get("sinal") == "runtime" and isinstance(e.get("destino"), str)}
+    for raiz, dirs, arqs in os.walk(os.path.join(proj, ".claude")):
+        dirs[:] = [d for d in dirs if d != "__pycache__" and not d.startswith(".safety-net-")]
+        for a in arqs:
+            rel = os.path.relpath(os.path.join(raiz, a), proj).replace(os.sep, "/")
+            if rel not in runtime and a not in ARTEFATOS_RUNTIME and not a.endswith(".pyc") \
+                    and not a.startswith(".safety-net-"):
+                return True
+    return False
+
+
+def detectados(proj, manifesto=None):
+    """Runtimes achados no projeto: o Claude por tem_claude, e não pela pasta .claude/, que o projeto só
+    com OpenCode também tem; o OpenCode por .opencode/ ou opencode.json. O atualizar.sinais usa o mesmo
+    tem_claude."""
     achados = []
-    if os.path.exists(os.path.join(proj, ".claude")):
+    if tem_claude(proj, manifesto):
         achados.append("claude")
     if any(os.path.exists(os.path.join(proj, p)) for p in (".opencode", "opencode.json")):
         achados.append("opencode")
@@ -346,7 +371,7 @@ def resolver(proj, manifesto, args, perguntar=None):
         # escolha explícita de quem chamou, e o resumo imprime os valores por extenso. Segue as mesmas
         # condições das perguntas: custo e rodapé só com o Claude, o git só na raiz, a trava só livre.
         if maquina and "runtimes" not in origem:
-            achados = detectados(proj) or na_maquina()
+            achados = detectados(proj, manifesto) or na_maquina()
             if achados:
                 fixa("runtimes", achados, "flag")
         rts_rec = valor.get("runtimes") or []
@@ -417,7 +442,7 @@ def resolver(proj, manifesto, args, perguntar=None):
             # primeira chamada: runtimes, sem total; a resposta dá o total das outras perguntas
             perguntou_runtimes = maquina and "runtimes" not in origem
             if perguntou_runtimes:
-                no_projeto = detectados(proj)
+                no_projeto = detectados(proj, manifesto)
                 na_maq = na_maquina() if args.get("tela") else []  # o PATH só marca no terminal
                 item_rt = item("runtimes", "runtimes", padrao_runtimes or anteriores.get("runtimes")
                                or no_projeto or na_maq or None, passo=(1, None))
@@ -426,7 +451,7 @@ def resolver(proj, manifesto, args, perguntar=None):
                                     for r in RUNTIMES}
                 ouve([item_rt])
 
-            rts_finais = valor.get("runtimes") or detectados(proj)
+            rts_finais = valor.get("runtimes") or detectados(proj, manifesto)
             # Os modelos se perguntam para os runtimes respondidos. Com --reconfigurar e sem a etapa
             # maquina, a pergunta de runtimes não sai, e valem os gravados no kit.json.
             rts_modelos = valor.get("runtimes") or (anteriores.get("runtimes") if reconf else None) or []

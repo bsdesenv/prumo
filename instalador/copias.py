@@ -6,8 +6,15 @@ e por ultimo o atualizar, que cuida das pecas do manifesto. Quem aplica e o acoe
 import os
 
 
+RUNTIMES = ("claude", "opencode")
+
+
 def _vale(sinal, runtimes):
-    """spec e hooks valem em qualquer projeto; claude e opencode so com o runtime na lista."""
+    """A regra do sinal: spec e hooks valem em qualquer projeto; runtime vale com ao menos um runtime na
+    lista (o que o plugin do OpenCode usa: a trava e a lista de casos); claude e opencode so com o
+    proprio runtime na lista. O atualizar.sinais chama esta funcao, sem regra propria."""
+    if sinal == "runtime":
+        return any(r in RUNTIMES for r in runtimes)
     return sinal in ("spec", "hooks") or sinal in runtimes
 
 

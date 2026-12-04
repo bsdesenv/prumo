@@ -143,7 +143,13 @@ def provas(base):
     sys.path.insert(0, kit)
     from instalador import respostas as R  # o do kit falso, não o instalador do repositório
 
-    manifesto = {"pecas": [], "opcionais": CATALOGO}
+    manifesto = {"pecas": [{"origem": "a", "destino": ".claude/skills/spec/SKILL.md", "sinal": "claude"},
+                           {"origem": "b", "destino": ".claude/hooks/aviso-lote.py", "sinal": "claude",
+                            "opcional": "custo"},
+                           {"origem": "c", "destino": ".claude/hooks/safety-net.sh", "sinal": "runtime"}],
+                 "instancias": [{"origem": "d", "destino": ".claude/settings.json", "sinal": "runtime"},
+                                {"origem": "e", "destino": ".claude/agents/pleno.md", "sinal": "claude"}],
+                 "opcionais": CATALOGO}
 
     def resolve(p, pergunta=None, **kw):
         return R.resolver(p, manifesto, args(**kw), pergunta)
@@ -232,7 +238,7 @@ def provas(base):
 
     # --- terminal: runtimes primeiro, depois o resto ---
     p2 = projeto(base, "terminal", git=True)
-    toca(p2, ".claude/")
+    toca(p2, ".claude/skills/spec/SKILL.md")
     perg2 = Pergunta({"runtimes": ["claude", "opencode"], "opcionais.custo": False,
                       "opcionais.release": True, "ignorar": "maquina", "trava": True})
     r2 = resolve(p2, perg2)
@@ -301,6 +307,35 @@ def provas(base):
     mods_oc2 = next((i for c in perg_oc2.chamadas for i in c if i["chave"] == "modulos"), {})
     conferir("projeto com .claude + opencode: custo e rodapé saem da pergunta",
              mods_oc2.get("opcoes") == ["release"])
+
+    # o projeto so com OpenCode tem .claude/ (a trava e o settings.json, de sinal runtime) e nao usa o Claude;
+    # o que usa o Claude Code continua detectado, com ou sem marca do kit
+    p_so_oc = projeto(base, "so-opencode-instalado")
+    toca(p_so_oc, ".claude/settings.json", ".claude/hooks/safety-net.sh", ".claude/hooks/safety-net.log",
+         ".claude/hooks/__pycache__/trava-pleno.cpython-312.pyc", ".opencode/")
+    conferir("so OpenCode: .claude/ de sinal runtime, com os artefatos dele, nao conta como Claude",
+             R.detectados(p_so_oc, manifesto) == ["opencode"])
+    perg_so = Pergunta({"runtimes": ["opencode"]})
+    resolve(p_so_oc, perg_so, etapas=["maquina"])
+    conferir("so OpenCode: a pergunta de runtimes traz so o opencode como padrao",
+             bool(perg_so.chamadas) and perg_so.chamadas[0][0]["padrao"] == ["opencode"])
+    p_time = projeto(base, "clone-do-time")
+    toca(p_time, ".claude/settings.json", ".claude/commands/deploy.md")
+    conferir("clone do time (settings.json e commands/ versionados, sem marca do kit): e Claude",
+             R.detectados(p_time, manifesto) == ["claude"])
+    p_cl_rt = projeto(base, "claude-com-runtime")
+    toca(p_cl_rt, ".claude/settings.json", ".claude/hooks/safety-net.sh", ".claude/agents/pleno.md")
+    conferir("projeto que ja usa o Claude Code: continua detectado, pela instancia de sinal claude",
+             R.detectados(p_cl_rt, manifesto) == ["claude"])
+    p_cl_pc = projeto(base, "claude-pela-peca")
+    toca(p_cl_pc, ".claude/skills/spec/SKILL.md", ".opencode/")
+    conferir("claude e opencode no projeto: os dois detectados", R.detectados(p_cl_pc, manifesto) == ["claude", "opencode"])
+    p_md = projeto(base, "claude-md")
+    toca(p_md, "CLAUDE.md", ".claude/settings.json", ".opencode/")
+    conferir("o CLAUDE.md da raiz marca o Claude", R.detectados(p_md, manifesto) == ["claude", "opencode"])
+    p_ag = projeto(base, "agents-md")
+    toca(p_ag, "AGENTS.md", ".claude/settings.json", ".opencode/")
+    conferir("o AGENTS.md nao marca o Claude", R.detectados(p_ag, manifesto) == ["opencode"])
 
     perg5 = Pergunta({})
     resolve(projeto(base, "sem-deteccao"), perg5, etapas=["maquina"])

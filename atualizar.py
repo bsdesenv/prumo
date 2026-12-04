@@ -79,7 +79,9 @@ import time
 
 KIT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, KIT)  # o instalador/ é do kit, mesmo quando o script é chamado por link
+from instalador import copias as copias_mod  # noqa: E402
 from instalador import problemas as problemas_mod  # noqa: E402
+from instalador import respostas as respostas_mod  # noqa: E402
 from instalador import versao as versao_mod  # noqa: E402
 
 ORDEM = ("migrar", "editada", "sobra", "defasada", "falta", "modo")
@@ -152,12 +154,20 @@ def executavel(caminho):
 
 
 def sinais(proj, respostas):
+    """O que o projeto tem para cada sinal valer. O claude vem das marcas do manifesto (a pasta .claude/ o
+    projeto so com OpenCode tambem tem), e o runtime, da regra do instalador/copias._vale."""
     def tem(*ps):
         return any(os.path.exists(os.path.join(proj, p)) for p in ps)
-    s = {"claude": tem(".claude"), "opencode": tem(".opencode", "opencode.json"),
+    try:
+        with open(os.path.join(KIT, "maquina.json"), encoding="utf-8") as f:
+            manifesto = json.load(f)
+    except (OSError, ValueError):
+        manifesto = {}
+    s = {"claude": respostas_mod.tem_claude(proj, manifesto), "opencode": tem(".opencode", "opencode.json"),
          "spec": tem("spec/_fontes"), "hooks": tem("spec/_fontes/hooks")}
     if isinstance(respostas.get("runtimes"), list):  # a resposta vence a deteccao
         s.update(claude="claude" in respostas["runtimes"], opencode="opencode" in respostas["runtimes"])
+    s["runtime"] = copias_mod._vale("runtime", [r for r in copias_mod.RUNTIMES if s[r]])
     return s
 
 
@@ -326,6 +336,38 @@ def hooks_orfaos(proj, itens):
         if d:
             achados.append((ev, c, d))
     return achados
+
+
+def instancias_runtime(proj, itens, respostas):
+    """As instancias de sinal runtime que faltam no projeto, quando a trava esta instalada (o settings.json
+    e a lista de casos do safety-net, que o plugin do OpenCode e os harnesses da trava leem). Lista de
+    (origem, destino absoluto). A trava esta instalada quando uma peca com `trava` que o sinal deixa
+    entrar existe no disco; a instancia que existe fica como esta, e o que falta so se copia."""
+    if not sinais(proj, respostas)["runtime"]:
+        return []
+    if not any(i.get("trava") and i["estado"] != "fora" and os.path.exists(i["destino"]) for i in itens):
+        return []
+    with open(os.path.join(KIT, "maquina.json"), encoding="utf-8") as f:
+        instancias = json.load(f).get("instancias", [])
+    return [(i["origem"], os.path.join(proj, i["destino"])) for i in instancias
+            if i["sinal"] == "runtime" and not os.path.lexists(os.path.join(proj, i["destino"]))]
+
+
+def copiar_instancias(proj, faltam, aplicar):
+    """Copia o que falta, sem sobrescrever: a instancia que apareceu entre o diagnostico e a copia fica
+    como esta. Devolve (linhas, pendentes): sem --aplicar, o que falta segura a saida em 1."""
+    linhas, pendentes = [], []
+    for origem, destino in faltam:
+        n = nome(proj, destino)
+        if not aplicar:
+            linhas.append(f"falta {n}, que a trava usa; o --aplicar copia")
+            pendentes.append(n)
+        elif os.path.lexists(destino):
+            continue
+        else:
+            copiar({"origem": origem, "destino": destino})
+            linhas.append(f"copiado {n}, que a trava usa")
+    return linhas, pendentes
 
 
 def trocar_orfaos(proj, orfaos, aplicar):
@@ -711,7 +753,6 @@ def escolhas_na_atualizacao(proj, gravado):
     """Em terminal, a atualização oferece o que o kit trouxe de escolha nova e reabre as anteriores. O
     instalar grava o kit.json, por isso quem chama relê o arquivo depois. Fora da raiz de um
     repositório (o git decide, também num worktree, em que o .git é arquivo) não há escolha de git."""
-    from instalador import respostas as respostas_mod
     instalar = os.path.join(KIT, "instalar.py")
     git = gravado.get("git") if isinstance(gravado.get("git"), dict) else {}
     if respostas_mod.na_raiz_git(proj) and "versionar" not in git \
@@ -1261,6 +1302,12 @@ def main(argv=None, resultado=None):
                              ui_mod)
             avisos.append(f"{rel}: falta devs")
     pendente += [i for i in itens if i["estado"] in ORDEM]
+    faltam = instancias_runtime(proj, itens, gravado)
+    if faltam:
+        linhas, pendentes = copiar_instancias(proj, faltam, a.aplicar)
+        for linha in linhas:
+            imprimir_detalhe("  instancia ", linha, ui_mod)
+        avisos += pendentes
     orfaos = hooks_orfaos(proj, itens)
     if orfaos:
         linhas, pendentes = trocar_orfaos(proj, orfaos, a.aplicar)
