@@ -140,6 +140,17 @@ conferir("o achador que lista o nome e depois falha tambem reprova", codigo != 0
 saida, codigo = projeto("achador-sai", CATEGORIA % "printf 'FooController\\n'; exit 3")
 conferir("o achador que da exit tambem reprova", codigo != 0 and "achador falhou" in saida)
 
+# O achador do modelo e um pipeline, e o sh POSIX nao tem pipefail: o find que erra no caminho sai 0 pelo sed.
+PIPE = "find caminho-que-nao-existe -name '*.php' | sed 's#.*/##' | sed 's/\\.php//'"
+saida, codigo = projeto("achador-pipeline", CATEGORIA % PIPE)
+conferir("o achador em pipeline com caminho inexistente reprova e mostra a mensagem do find",
+         codigo != 0 and "achador falhou" in saida and "No such file" in saida
+         and "ok     controller" not in saida)
+
+PIPE_OK = "find skill -name 'SKILL.md' | sed 's#.*/##' | sed 's/\\.md//'"
+saida, codigo = projeto("achador-pipeline-ok", CATEGORIA % PIPE_OK)
+conferir("o achador em pipeline que funciona nao reprova pela checagem nova", "achador falhou" not in saida)
+
 shutil.rmtree(TMP, ignore_errors=True)
 print(f"\n{total[0] - len(falhas)}/{total[0]} provas ok" + (f"; falharam: {', '.join(falhas)}" if falhas else ""))
 sys.exit(1 if falhas else 0)

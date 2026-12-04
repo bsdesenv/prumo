@@ -45,15 +45,19 @@ fi
 corpo=$( { cat "$skill/SKILL.md"; for ref in "$skill/references/"*.md; do [ -f "$ref" ] && cat "$ref"; done; } \
   | sed '/[Nn]ão existe/,/^$/d')
 
-citados=$(mktemp); reais=$(mktemp)
-trap 'rm -f "$citados" "$reais"' EXIT INT TERM
+citados=$(mktemp); reais=$(mktemp); erros=$(mktemp)
+trap 'rm -f "$citados" "$reais" "$erros"' EXIT INT TERM
 
 conferir() {
   rotulo=$1; padrao=$2; achador=$3
   printf '%s' "$corpo" | grep -oE "$padrao" | tr -d '`' | sort -u > "$citados"
-  # O achador que falha não pode virar "nada existe no disco" calado: a saída dele é lida só se ele saiu 0.
-  if ! ( eval "$achador" ) > "$reais"; then
+  # O achador que falha não pode virar "nada existe no disco" calado: a saída dele é lida só se ele saiu 0
+  # e não escreveu em stderr. O segundo corte cobre o pipeline (`find | sed`), onde o sh POSIX não tem
+  # pipefail e o status é o do último comando: o find que erra no caminho sai 0 pelo sed. Achador que
+  # funciona não escreve em stderr; o que escreveu falhou, e a mensagem dele aparece abaixo.
+  if ! ( eval "$achador" ) > "$reais" 2> "$erros" || [ -s "$erros" ]; then
     printf 'FALHA  %s: o achador falhou, sem ele nada foi conferido\n' "$rotulo"
+    sed 's/^/         /' "$erros"
     falhas=$((falhas + 1))
     return 0
   fi

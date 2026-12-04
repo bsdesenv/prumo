@@ -28,11 +28,14 @@ usuário, na abertura da sessão, quando sai tag mais nova.
   o `atualizar` copia o `settings.json` e o `safety-net.fixtures.txt` que faltam, sem sobrescrever.
 - **A detecção do Claude Code olha o que é do Claude.** Na instalação nova, o `CLAUDE.md` e os
   arquivos de `.claude/` que não são cópia da trava dizem que o projeto usa o Claude Code. Uma
-  `.claude/` só com a trava não conta mais como Claude Code.
+  `.claude/` só com a trava, ou só com o `settings.json`, não conta mais como Claude Code. A
+  pergunta dos runtimes continua deixando escolher o Claude Code.
 - **Sem o script ou a lista da trava, as mensagens dizem o comando.** Elas mandam rodar
   `npx @bsdesenv/prumo instalar`, em vez de só apontar o que falta.
 - **O verificador do inventário falha fechado.** Sem o `SKILL.md` da skill, ou com o achador
-  falhando, ele sai com erro, em vez de passar calado. A lacuna da skill entra no manifesto.
+  falhando, ele sai com erro, em vez de passar calado. O achador em pipeline (`find | sed`), que o
+  sh POSIX não deixa reprovar pelo status, reprova quando escreve em stderr, e a mensagem aparece.
+  A lacuna da skill entra no manifesto.
 - **Nenhum comando que só o GNU tem fica sem a versão do macOS.** `find -printf`, `readlink -f`,
   `sed -r`, `grep -P`, `stat -c` e `date -d` saem das peças, dos modelos e dos roteiros, cada um com
   a alternativa que roda no Mac. O `ATUALIZAR.md` ganha a conferência no Passo 4.
