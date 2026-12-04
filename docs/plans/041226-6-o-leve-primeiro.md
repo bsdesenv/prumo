@@ -1,6 +1,6 @@
 # O degrau pela avaliação: o leve primeiro
 
-> 04/12/2026 · kit `prumo` · arquivo vivo · status: proposto, conferido pelo juiz de nível 2, à espera do dono · frente A ·
+> 04/12/2026 · kit `prumo` · arquivo vivo · status: aprovado em 04/12/2026, conferido pelo juiz de nível 2 · frente A ·
 > branch `frente/otimizacao` · começa com o [041226-4](041226-4-otimizacao-pela-f0.md) todo `[concluida]`
 
 ## O problema, medido
