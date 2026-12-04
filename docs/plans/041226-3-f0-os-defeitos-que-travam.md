@@ -1,6 +1,6 @@
 # F0 — v1.4.1: os defeitos que travam hoje
 
-> 04/12/2026 · kit `prumo` · arquivo vivo da F0 · status: aprovado, em execução · branch `desenv`
+> 04/12/2026 · kit `prumo` · arquivo vivo da F0 · status: concluída, v1.4.1 · branch `desenv`
 > O desenho está no [plano do kit dono do código](031226-o-kit-dono-do-codigo.md), seção 4 (linhas
 > 413–557), que não se reescreve. A sessão da fase lê só este arquivo, e o `contexto` de cada tarefa diz
 > o trecho do plano que o executor lê. Para retomar: `sh pecas/scripts/verificar-plano.sh <este arquivo>`.
@@ -266,3 +266,26 @@ deixar de fora no máximo um CORRIGE aceito e não trouxer mais achados dispensa
 3. `sh testar.sh` verde aqui, e o CI no Linux e no macOS nas duas rodadas, conferido pelo `gh`.
 4. O medidor: `python3 pecas/claude/medir-consumo.py`.
 5. O lançamento: a troca de versão nos arquivos do `ad4347d` e a tag `v1.4.1`. A publicação é do dono.
+
+## Execução
+
+> 04/12/2026, numa sessão: as 12 tarefas em 5 etapas, um commit por tarefa, e a suíte verde em cada portão.
+
+- **Corrigido no caminho:** a mensagem da trava não manda tirar a trava nem editar o `settings.json`, e
+  cita `npx @bsdesenv/prumo instalar` (T-501). A do `safety-net.sh`, que serve aos dois runtimes, ficou
+  neutra (T-508). A checagem do arquivo de rotas, fora do AC, saiu (T-505). E a detecção do Claude Code
+  não perde o projeto de time sem marca do kit (T-509).
+- **Review critério por critério:** AC-501 a 505, 508 e 509 atendidos com teste. O AC-506 tinha a brecha
+  do achador em pipeline, e o AC-507 estava sem a entrada do Passo 4: os dois foram corrigidos em
+  `f5b13ad`. Fica registrado que a `.claude/` só com o `settings.json` não conta como Claude Code; a
+  pergunta dos runtimes deixa escolher.
+- **CI:** a `main` em `f20804b` ficou verde nas três rodadas (3.8 no ubuntu-22.04, 3.12 no ubuntu-24.04 e
+  3.12 no macos-15). A tag `v1.4.1` está anotada na `main`. Na tag e na `desenv`, a rodada do macos-15
+  não pegou máquina ("not acquired... capacity constraints") e foi cancelada: é a fila do GitHub, não
+  falha, e o mesmo commit passou no Mac pela `main`.
+- **Pacote:** o `publicar` da tag terminou verde, e o `npm stage publish` deixou o `@bsdesenv/prumo@1.4.1`
+  em stage, com proveniência. Aprovado pelo dono com 2FA, o npm serve a 1.4.1 como `latest`.
+- **Custo:** cerca de 1,3 milhão de tokens nos executores, somados dos avisos de cada um. O contexto da
+  sessão principal chegou a ~255 mil. A revisão no `mecanico` bateu no teto de 30 turnos sem relatório, e
+  a T-509 caiu uma vez pelo limite da API e foi retomada. O medidor não separa a sessão: ele soma a janela
+  e registra US$ 0,00 no Claude Code.
