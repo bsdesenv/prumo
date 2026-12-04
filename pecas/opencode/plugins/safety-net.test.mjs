@@ -11,7 +11,7 @@
 // A cobertura das regras em si e do harness de shell, que roda o script direto.
 
 import { execFileSync } from "node:child_process"
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { basename, dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -205,9 +205,17 @@ async function falhando(esperado, projeto, args, motivo, rotulo, path = PATH_ORI
   }
 }
 
-await falhando("BLOQUEIA", join(FALSO, "vazio"), BASH, "saida 127", "safety-net.sh inexistente")
-// O python3 sai 2 quando o script nao existe: barra pelo caminho do exit 2, com o erro dele.
-await falhando("BLOQUEIA", join(FALSO, "vazio"), TASK(), "trava-pleno.py", "trava-pleno.py inexistente")
+// Sem o script a trava nao existe: a chamada fica barrada e a mensagem diz o comando que a reinstala.
+const COMANDO = "npx @bsdesenv/prumo instalar"
+await falhando("BLOQUEIA", join(FALSO, "vazio"), BASH, COMANDO, "safety-net.sh inexistente diz o comando")
+await falhando("BLOQUEIA", join(FALSO, "vazio"), TASK(), COMANDO, "trava-pleno.py inexistente diz o comando")
+await falhando("BLOQUEIA", join(FALSO, "vazio"), TASK(), "trava-pleno.py", "trava-pleno.py inexistente diz qual peca")
+// Sem a lista legivel (o hook de verdade, sem o settings.json) o script sai 2 e a mensagem dele chega
+// pelo plugin com o comando.
+const SEMLISTA = join(FALSO, "semlista")
+mkdirSync(join(SEMLISTA, ".claude", "hooks"), { recursive: true })
+copyFileSync(join(HOOKS, "safety-net.sh"), join(SEMLISTA, ".claude", "hooks", "safety-net.sh"))
+await falhando("BLOQUEIA", SEMLISTA, [{ tool: "read" }, { args: { filePath: join(SEMLISTA, ".env") } }], COMANDO, "hook sem o settings.json diz o comando")
 await falhando("BLOQUEIA", join(FALSO, "um"), BASH, "saida 1", "safety-net.sh sai 1")
 await falhando("BLOQUEIA", join(FALSO, "um"), [{ tool: "read" }, { args: { filePath: "a" } }], "quebrado", "read com o safety-net.sh saindo 1")
 await falhando("BLOQUEIA", join(FALSO, "um"), TASK(), "saida 1", "trava-pleno.py sai 1")

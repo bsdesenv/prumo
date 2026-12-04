@@ -23,7 +23,8 @@
 //   python3 .claude/hooks/trava-pleno.test.py
 
 import { spawn } from "node:child_process"
-import { join } from "node:path"
+import { existsSync } from "node:fs"
+import { basename, join } from "node:path"
 
 const EXIT_BLOQUEIA = 2
 
@@ -76,6 +77,14 @@ export const SafetyNet = async ({ directory }) => {
         hook = ["python3", trava]
       } else {
         return
+      }
+
+      // Sem o script, a trava nao existe e a chamada fica barrada, como com qualquer outra falha dela.
+      // A mensagem chega ao modelo e diz o comando que a reinstala, o mesmo da mensagem do Claude Code.
+      if (!existsSync(hook[1])) {
+        const nome = basename(hook[1], hook[0] === "bash" ? ".sh" : ".py")
+        throw new Error(`prumo: a trava ${nome} nao esta instalada em .claude/hooks/${basename(hook[1])}. `
+          + "Para usar a trava neste projeto, rode npx @bsdesenv/prumo instalar.")
       }
 
       // Mesmo formato que o hook PreToolUse do Claude Code entrega, para os dois

@@ -312,6 +312,30 @@ for r in "$RAIZ2" "$LINK_DIR/raiz2"; do
     por_raiz "$r" BLOQUEIA Bash "grep -rn X inner"
     por_raiz "$r" PASSA Bash "grep -rn X pasta"
 done
+# Sem a lista legivel (aqui, sem o settings.json) a trava barra com 2 e a mensagem diz o comando que
+# reinstala: o modelo que le o bloqueio nao tem outro caminho. O codigo de saida e o de sempre.
+SEMLISTA="$RAIZ2/semlista"
+mkdir -p "$SEMLISTA/$HOOK_REL"
+cp "$HOOK" "$SEMLISTA/$HOOK_REL/safety-net.sh"
+for caso in "Bash|cat $SEMLISTA/.env" "Read|$SEMLISTA/.env"; do
+    ferramenta="${caso%%|*}"; alvo="${caso#*|}"
+    entrada="$(CWD="$SEMLISTA" FERRAMENTA="$ferramenta" ALVO="$alvo" python3 -c '
+import json, os
+f, alvo = os.environ["FERRAMENTA"], os.environ["ALVO"]
+dados = {"command": alvo} if f == "Bash" else {"file_path": alvo}
+print(json.dumps({"tool_name": f, "cwd": os.environ["CWD"], "tool_input": dados}))
+')"
+    motivo="$(printf '%s' "$entrada" | SAFETY_NET_LOG="$LOG_TMP" bash "$SEMLISTA/$HOOK_REL/safety-net.sh" 2>&1 >/dev/null)"
+    codigo_real=$?
+    if [ "$codigo_real" -eq 2 ] && printf '%s' "$motivo" | grep -q 'ilegivel' \
+            && printf '%s' "$motivo" | grep -qF 'npx @bsdesenv/prumo instalar'; then
+        PASSOU=$((PASSOU + 1))
+    else
+        FALHOU=$((FALHOU + 1))
+        FALHAS="$FALHAS$(printf '  sem a lista, esperado exit 2 com o comando, veio exit %s: %s %s\n' "$codigo_real" "$ferramenta" "$alvo")
+"
+    fi
+done
 # Atalho de fora para uma pasta do projeto: o .env dela e o mesmo de dentro.
 por_raiz "$RAIZ" BLOQUEIA Bash "cat $LINK_DIR/sub/.env"
 rm -f "$L" "$LINK_DIR/raiz2" "$LINK_DIR/sub" "$DENTRO/.env" "$DENTRO/ext"

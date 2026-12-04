@@ -639,7 +639,8 @@ else:
 lista = "Edit" if ferramenta in ("Edit", "Write") else "Read"
 if (alvos or buscas or greps) and not padroes[lista]:
     print(ferramenta)
-    print("arquivo intocavel - lista " + lista + "(...) ilegivel em .claude/settings.json: sem ela o juiz nao sabe o que liberar")
+    print("arquivo intocavel - lista " + lista + "(...) ilegivel em .claude/settings.json: sem ela o juiz nao sabe o que liberar. "
+          + "Para usar a trava neste projeto, rode npx @bsdesenv/prumo instalar.")
     sys.exit()
 for caminho, base in alvos:
     regra = negado(caminho, base, lista=lista)

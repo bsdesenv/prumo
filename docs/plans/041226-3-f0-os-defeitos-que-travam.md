@@ -159,7 +159,7 @@ justificativa: 12 tarefas em 5 etapas; as etapas 1 e 2 têm 4 independentes cada
 - executor: pleno
 - decidir: como reconhecer o formato antigo e trocar só o comando, no formato canônico; e, no experimento da versão anterior, se a peça presente também migra ou se a fiação se compara por evento e peça
 
-### T-508 — As mensagens da trava dizem o comando (V2) [em-andamento]
+### T-508 — As mensagens da trava dizem o comando (V2) [concluida]
 - refs: AC-505
 - depende: T-501, T-504
 - escreve: pecas/claude/hooks/safety-net.sh, pecas/opencode/plugins/safety-net.js, pecas/claude/hooks/safety-net.test.sh, pecas/opencode/plugins/safety-net.test.mjs
