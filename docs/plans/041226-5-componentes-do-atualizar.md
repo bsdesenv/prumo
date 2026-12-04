@@ -1,7 +1,8 @@
 # Frente B: o atualizar.py em módulos
 
 > 04/12/2026 · kit `prumo` · arquivo vivo · status: aprovado em 04/12/2026; grafo desenhado,
-> conferido pelos dois juízes e com o ok do dono em 04/12/2026; a execução segue da T-701 ·
+> conferido pelos dois juízes e com o ok do dono em 04/12/2026, e posto no leve primeiro (D10); a
+> execução segue da T-701 ·
 > frente B · branch `frente/componentes`
 > Decisão do dono no [041226-4](041226-4-otimizacao-pela-f0.md), D7 e D10. As regras de código são as
 > da seção 2 do [plano do kit](031226-o-kit-dono-do-codigo.md), linhas 270-400.
@@ -98,7 +99,8 @@ escolhas e `hooks_devidos` (1157-1211); `hooks_orfaos` e `allows_devidos` (1212-
   sem defeito desta frente. O teste guarda o `atualizar.py` de `9c3af29` como dado
   (`tests/atualizar-caracterizacao/base.py`), monta dois kits com o mesmo `instalador/` atual, um com a
   base e outro com a entrada atual, roda os mesmos cenários nos dois e compara saída, erro, código de
-  saída e a árvore do projeto, com o conteúdo de cada arquivo. Vale a regra 9 do plano do kit: só
+  saída e a árvore do projeto, com o conteúdo de cada arquivo; o terminal se faz pelo `pty` da
+  biblioteca padrão. Vale a regra 9 do plano do kit: só
   podem diferir o `versao` e o `atualizado_em`, além do que é do ambiente. A máscara é uma lista
   fechada no teste, e nada além dela: o caminho do kit e do projeto de cada lado, o valor do `versao`
   e do `atualizado_em`, e a hora no nome do backup, por expressão regular. Os mutantes não dependem de
@@ -122,8 +124,10 @@ escolhas e `hooks_devidos` (1157-1211); `hooks_orfaos` e `allows_devidos` (1212-
   `escolhas_na_atualizacao`, `perguntar_sim_nao`, `hooks_devidos`, `hooks_orfaos` e `allows_devidos`,
   24 usos hoje) vai, na tarefa que move a função, para o `tests/<módulo>.test.py` do módulo, com o
   mesmo rótulo, e importa dele; a troca de `perguntar_sim_nao` e de `subprocess.run` passa a ser no
-  módulo `escolhas` (`tests/atualizar.test.py:1168-1180`). O teste de módulo copia o cabeçalho do
-  primeiro, o `tests/fonte.test.py` da T-704. O fim a fim do comando fica no `tests/atualizar.test.py`.
+  módulo `escolhas` (`tests/atualizar.test.py:1168-1180`). O `tests/fonte.test.py`, o primeiro, abre
+  como o `tests/atualizar.test.py:21-34` (o `AQUI`, a lista de falhas e o `conferir`, sem o `PACOTE`),
+  e os outros testes de módulo copiam o cabeçalho dele. O fim a fim do comando fica no
+  `tests/atualizar.test.py`.
   O experimento de atualização dele põe por cima de um clone do HEAD só os `.py` do topo do
   `instalador/` (`tests/atualizar.test.py:723-728`): a T-704 o faz pôr também os `.py` das camadas,
   criando as pastas, senão o clone não tem o módulo ainda sem commit (`ModuleNotFoundError` e quatro
@@ -145,9 +149,9 @@ escolhas e `hooks_devidos` (1157-1211); `hooks_orfaos` e `allows_devidos` (1212-
   para o núcleo usam hoje só `os.sep`, `os.path.join`, `normpath`, `relpath`, `isabs`, `expanduser` e
   o `re`; (3) nenhum módulo do `instalador/` nem entrada da raiz passa de 600 linhas, salvo os da lista
   datada; (4) a lista só encolhe: arquivo dela com 600 linhas ou menos reprova, e entrada com data
-  depois de 04/12/2026 também; (5) módulo de camada abre com docstring que não cita plano. A lista nasce
-  com o `atualizar.py`, o `instalar.py` e o `instalador/problemas.py` (o catálogo, que é dado), cada um
-  com data e motivo. A checagem do escritor e a exceção do backup do remover ligam na F3 e ficam fora.
+  depois de 04/12/2026 também; (5) módulo de camada abre com docstring que não cita plano. A lista é uma
+  constante do próprio teste e nasce com o `atualizar.py`, o `instalar.py` e o
+  `instalador/problemas.py` (o catálogo, que é dado), cada um com caminho, data (dd/mm/aaaa) e motivo. A checagem do escritor e a exceção do backup do remover ligam na F3 e ficam fora.
   As camadas nascem na T-702, cada uma com um `__init__.py` cuja docstring diz a regra dela: o núcleo
   decide sobre dado e não toca o disco nem a tela; a borda lê o projeto e o kit; a tela tem cor,
   símbolo, seletores e perguntas.
@@ -172,6 +176,15 @@ escolhas e `hooks_devidos` (1157-1211); `hooks_orfaos` e `allows_devidos` (1212-
   saída e o mesmo código de saída, que o teste de caracterização compara com a versão de antes. Entra o
   `tests/arquitetura.test.py`: o núcleo não toca o disco nem a tela, e nenhum módulo passa de 600
   linhas, salvo os da lista datada, que só encolhe."
+- **D10. O leve primeiro.** Pela regra nova do kit (041226-6, a caminho da `desenv`), cada tarefa vai
+  ao mecanico quando o modelo leve a faz com tranquilidade e com a mesma qualidade. O pleno fica só
+  com o que tem `decidir` no formato da regra, sem citar decisão deste plano, e com até 5 caminhos no
+  `escreve`, nenhum diretório. São três: a T-701 e a T-704, por código que o plano não leu (como
+  levar o projeto a cada estado e como o modo pacote reconhece um kit), e a T-702, por portabilidade
+  (o Python 3.8 não tem o `sys.stdlib_module_names`). O resto do que era escolha ficou fixo aqui: o
+  terminal pelo `pty` (D3), o cabeçalho do teste de módulo (D6) e o formato da lista datada (D7). As
+  tarefas mecânicas que repetem a T-704 citam o molde por arquivo:linha: o `fonte.py` e o
+  `tests/fonte.test.py` dela, da linha 1, e os imports do kit no `atualizar.py:82-85`.
 
 ## Onde cada função mora
 
@@ -338,7 +351,7 @@ motivo_serial: a T-700 conserta a suíte, que toda etapa precisa verde
 - prova: a base é o atualizar.py de 9c3af29, byte a byte; o teste passa contra o atual e reprova os três mutantes do D3
 - verifica: python3 tests/atualizar-caracterizacao.test.py && git show 9c3af29:atualizar.py | cmp - tests/atualizar-caracterizacao/base.py
 - executor: pleno
-- decidir: os cenários que cobrem a lista do AC-701 e como montar o kit de pacote e o terminal (pty)
+- decidir: código não lido: como levar o projeto a cada estado do ORDEM e a cada sinal que o sinais lê, e como o modo pacote reconhece um kit
 
 ### T-702 — O teste de arquitetura e as camadas [pendente]
 - refs: AC-702
@@ -351,7 +364,7 @@ motivo_serial: a T-700 conserta a suíte, que toda etapa precisa verde
 - prova: a árvore de hoje passa; a lista nasce com três arquivos datados de 04/12/2026; cada regra tem mutante que reprova, e a regra 2 um por tipo
 - verifica: python3 tests/arquitetura.test.py
 - executor: pleno
-- decidir: como saber, no Python 3.8, que um import é da biblioteca padrão, e o formato da lista datada
+- decidir: portabilidade: como saber que um import é da biblioteca padrão no Python 3.8, que não tem o sys.stdlib_module_names (só a partir do 3.10)
 
 ### T-703 — O plano do kit diz a nova ordem [pendente]
 - refs: AC-706
@@ -375,7 +388,7 @@ motivo_serial: a T-700 conserta a suíte, que toda etapa precisa verde
 - prova: fonte.py e caminhos.py com os nomes da tabela; o usar do D2; um kit de pacote carregado depois de um clone; os nomes soltos reprovados pelo AST; o experimento do tests/atualizar.test.py com as camadas por cima do clone (D6); caracterização igual
 - verifica: python3 tests/atualizar-caracterizacao.test.py && python3 tests/arquitetura.test.py && python3 tests/fonte.test.py && python3 tests/atualizar.test.py && python3 tests/atualizar-ajustes.test.py && python3 tests/instalar-acoes.test.py && python3 tests/remocao.test.py && python3 tests/remover.test.py
 - executor: pleno
-- decidir: como montar, no tests/fonte.test.py, o segundo kit, de pacote, que prova a carga, e o cabeçalho que os testes de módulo copiam (D6)
+- decidir: código não lido: como o modo pacote (modo_git, _ler_pacote e o historico/) reconhece um kit, para montar o segundo kit do tests/fonte.test.py
 
 ### T-705 — A classificação vai para a borda, e a peça desligada para o núcleo [pendente]
 - refs: AC-703, AC-705
@@ -383,7 +396,7 @@ motivo_serial: a T-700 conserta a suíte, que toda etapa precisa verde
 - escreve: atualizar.py, instalador/borda/projeto.py, instalador/nucleo/estado.py, tests/projeto.test.py, tests/estado.test.py, tests/atualizar.test.py
 - possui: -
 - le: caracterizacao, arquitetura
-- contexto: D1, D2, D4, D6 e a tabela Onde cada função mora
+- contexto: D1, D2, D4, D6 e a tabela Onde cada função mora; o molde: instalador/borda/fonte.py:1, tests/fonte.test.py:1 e atualizar.py:82-85
 - prova: projeto.py e estado.py com os nomes da tabela; as checagens de sinais e desligada nos testes dos módulos; caracterização igual
 - verifica: python3 tests/atualizar-caracterizacao.test.py && python3 tests/arquitetura.test.py && python3 tests/projeto.test.py && python3 tests/estado.test.py && python3 tests/atualizar.test.py && python3 tests/atualizar-ajustes.test.py
 - executor: mecanico
@@ -394,7 +407,7 @@ motivo_serial: a T-700 conserta a suíte, que toda etapa precisa verde
 - escreve: atualizar.py, instalador/nucleo/pre_commit.py, instalador/nucleo/features.py, instalador/borda/migracao.py, tests/atualizar.test.py
 - possui: -
 - le: caracterizacao, arquitetura
-- contexto: D1, D2, D4, D5, D6 e a tabela Onde cada função mora
+- contexto: D1, D2, D4, D5, D6 e a tabela Onde cada função mora; o molde: instalador/borda/fonte.py:1, tests/fonte.test.py:1 e atualizar.py:82-85
 - prova: os três módulos com os nomes da tabela; o atualizar-ajustes passa pelos nomes reexportados; caracterização igual
 - verifica: python3 tests/atualizar-caracterizacao.test.py && python3 tests/arquitetura.test.py && python3 tests/atualizar.test.py && python3 tests/atualizar-ajustes.test.py
 - executor: mecanico
@@ -405,7 +418,7 @@ motivo_serial: a T-700 conserta a suíte, que toda etapa precisa verde
 - escreve: atualizar.py, instalador/borda/diagnostico.py, instalador/nucleo/caminhos.py, tests/atualizar.test.py
 - possui: -
 - le: caracterizacao, arquitetura
-- contexto: D1, D2, D4, D5, D6 e a tabela Onde cada função mora
+- contexto: D1, D2, D4, D5, D6 e a tabela Onde cada função mora; o molde: instalador/borda/fonte.py:1, tests/fonte.test.py:1 e atualizar.py:82-85
 - prova: diagnostico.py com os nomes da tabela e citadas em caminhos.py; caracterização igual
 - verifica: python3 tests/atualizar-caracterizacao.test.py && python3 tests/arquitetura.test.py && python3 tests/atualizar.test.py && python3 tests/atualizar-ajustes.test.py
 - executor: mecanico
@@ -416,7 +429,7 @@ motivo_serial: a T-700 conserta a suíte, que toda etapa precisa verde
 - escreve: atualizar.py, instalador/tela/escolhas.py, tests/escolhas.test.py, tests/atualizar.test.py
 - possui: -
 - le: caracterizacao, arquitetura
-- contexto: D1, D2, D4, D6 e a tabela Onde cada função mora
+- contexto: D1, D2, D4, D6 e a tabela Onde cada função mora; o molde: instalador/borda/fonte.py:1, tests/fonte.test.py:1 e atualizar.py:82-85
 - prova: escolhas.py com os nomes da tabela; as checagens de escolhas_na_atualizacao e perguntar_sim_nao no tests/escolhas.test.py, com a troca feita no módulo; caracterização igual
 - verifica: python3 tests/atualizar-caracterizacao.test.py && python3 tests/arquitetura.test.py && python3 tests/escolhas.test.py && python3 tests/atualizar.test.py && python3 tests/atualizar-ajustes.test.py
 - executor: mecanico
@@ -427,7 +440,7 @@ motivo_serial: a T-700 conserta a suíte, que toda etapa precisa verde
 - escreve: atualizar.py, instalador/tela/relatorio.py, instalador/nucleo/estado.py, tests/atualizar.test.py
 - possui: -
 - le: caracterizacao, arquitetura
-- contexto: D1, D2, D4, D6 e a tabela Onde cada função mora
+- contexto: D1, D2, D4, D6 e a tabela Onde cada função mora; o molde: instalador/borda/fonte.py:1, tests/fonte.test.py:1 e atualizar.py:82-85
 - prova: relatorio.py com os nomes da tabela e problema_de em estado.py; caracterização igual, no terminal também
 - verifica: python3 tests/atualizar-caracterizacao.test.py && python3 tests/arquitetura.test.py && python3 tests/atualizar.test.py && python3 tests/atualizar-ajustes.test.py
 - executor: mecanico
@@ -438,7 +451,7 @@ motivo_serial: a T-700 conserta a suíte, que toda etapa precisa verde
 - escreve: atualizar.py, instalador/nucleo/allows.py, instalador/borda/settings.py, tests/settings.test.py, tests/atualizar.test.py
 - possui: -
 - le: caracterizacao, arquitetura
-- contexto: D1, D2, D4, D5, D6 e a tabela Onde cada função mora
+- contexto: D1, D2, D4, D5, D6 e a tabela Onde cada função mora; o molde: instalador/borda/fonte.py:1, tests/fonte.test.py:1 e atualizar.py:82-85
 - prova: allows.py e settings.py com os nomes da tabela, ler_settings incluída; as checagens de allows_devidos no tests/settings.test.py; caracterização igual
 - verifica: python3 tests/atualizar-caracterizacao.test.py && python3 tests/arquitetura.test.py && python3 tests/settings.test.py && python3 tests/atualizar.test.py && python3 tests/atualizar-ajustes.test.py
 - executor: mecanico
@@ -449,7 +462,7 @@ motivo_serial: a T-700 conserta a suíte, que toda etapa precisa verde
 - escreve: atualizar.py, instalador/nucleo/hooks.py, instalador/borda/settings.py, tests/settings.test.py, tests/atualizar.test.py, tests/arquitetura.test.py
 - possui: -
 - le: caracterizacao
-- contexto: D1, D2, D4, D5, D6, D7 e a tabela Onde cada função mora
+- contexto: D1, D2, D4, D5, D6, D7 e a tabela Onde cada função mora; o molde: instalador/borda/fonte.py:1, tests/fonte.test.py:1 e atualizar.py:82-85
 - prova: hooks.py e settings.py com os nomes da tabela; as checagens de hooks_devidos e hooks_orfaos no tests/settings.test.py; o atualizar.py com até 600 linhas e fora da lista; nenhuma chamada direta de função movida no tests/atualizar.test.py
 - verifica: python3 tests/atualizar-caracterizacao.test.py && python3 tests/arquitetura.test.py && python3 tests/settings.test.py && python3 tests/atualizar.test.py && python3 tests/atualizar-ajustes.test.py && test "$(wc -l < atualizar.py)" -le 600
 - executor: mecanico
@@ -508,6 +521,10 @@ motivo_serial: a T-700 conserta a suíte, que toda etapa precisa verde
   `remover`, no `atualizar-ajustes` e no `instalar`; só os três arquivos da lista passam de 600
   linhas; o `package.json` leva o `instalador/` inteiro, e o `testar.sh` acha os testes novos sozinho.
 - **Fora dos juízes:** o limite do D2, com cargas intercaladas, que ninguém faz hoje.
+- **Depois dos juízes e do ok:** a regra nova do kit, "o leve primeiro" (041226-6), chegou antes do
+  push, e o grafo passou a segui-la (D10): três tarefas no pleno, cada uma com `decidir` no formato da
+  regra, e nove no mecanico; o que era escolha sem dúvida ficou fixo no D3, no D6 e no D7. Simulada
+  nas tarefas abertas, a regra não acusa nenhuma.
 
 ## Comunicados para a outra frente
 
