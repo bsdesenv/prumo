@@ -370,6 +370,8 @@ fi
 # o caso não passa por ele. Confere por grep: cada AC tem um `Verificação:` de linha própria, seguido
 # de um item numerado com comando entre crases, e a contagem de ACs é igual à de `Verificação:`.
 TEMPLATE_FEATURE="$raiz/pecas/spec/templates/feature.md"
+# No projeto instalado o template fica ao lado deste teste (spec/_fontes/feature.md).
+[ -f "$TEMPLATE_FEATURE" ] || TEMPLATE_FEATURE="$(dirname "$0")/feature.md"
 
 verificacao_executavel() {
   acs=$(grep -c '^#### AC-' "$1")
