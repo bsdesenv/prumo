@@ -875,82 +875,102 @@ for no_git in (True, False):
 
 # O comando que barra: o do formato antigo que cita peca fora (opcional desligado) troca para o do modelo, que
 # confere a peca, e o resto do arquivo nao muda, nem os allows das pecas ausentes. Roda contra a copia do
-# kit em HEAD, com a fiacao da versao anterior (a 1.4.0, so com a execucao) no settings.json do projeto.
-if anterior is not None:
-    FORA_OPC = {p["destino"] for p in reais if p.get("opcional") in ("custo", "rodape")}
-    KIT_CFG = json.loads(ler(os.path.join(KITEXP, "pecas/claude/settings.json")))
-    DESLIGA = '{"runtimes": ["claude"], "opcionais": {"custo": false, "rodape": false}}\n'
-    ALLOW_FORA = [r for r in SET_ANT.get("permissions", {}).get("allow", [])
-                  if any(f in r for f in FORA_OPC | {"aviso-lote.test", ".claude/medir-"})]
+# kit em HEAD, com a fiacao de antes da 1.4.1 (so a execucao) no settings.json do projeto. Essa fiacao sai do
+# proprio modelo, sem o teste que confere a peca, e nunca da tag anterior: num commit sem tag depois de uma
+# versao que ja corrigiu o comando, a tag anterior traz o comando novo, e o bloco fica sem o que acusar.
+FORA_OPC = {p["destino"] for p in reais if p.get("opcional") in ("custo", "rodape")}
+KIT_CFG = json.loads(ler(os.path.join(KITEXP, "pecas/claude/settings.json")))
+DESLIGA = '{"runtimes": ["claude"], "opcionais": {"custo": false, "rodape": false}}\n'
+ALLOW_FORA = [r for r in KIT_CFG.get("permissions", {}).get("allow", [])
+              if any(f in r for f in FORA_OPC | {"aviso-lote.test", ".claude/medir-"})]
+# O teste que confere a peca, na frente do comando do modelo: o da peca opcional sai calado (exit 0), e o da
+# trava barra (exit 2). Sem ele sobra so a execucao, que e a fiacao da 1.4.0, hook por hook.
+CONFERE = re.compile(r'^\[ -f "\$CLAUDE_PROJECT_DIR/[^"]+" \] \|\| (?:exit 0|\{ .*?; exit 2; \}); ')
 
-    def com_orfaos(settings, aplicar=True):
-        """Roda o atualizar num projeto so com o settings.json: (processo, settings.json depois)."""
-        with tempfile.TemporaryDirectory() as t:
-            pr = os.path.join(t, "proj")
-            os.makedirs(os.path.join(pr, "spec/_fontes"))
-            escrever(os.path.join(pr, ".claude/settings.json"), settings)
-            escrever(os.path.join(pr, "spec/_fontes/kit.json"), DESLIGA)
-            rr = subprocess.run([sys.executable, os.path.join(KITEXP, "atualizar.py")] + (["--aplicar"] if aplicar else []),
-                                cwd=pr, env={**os.environ, "HOME": os.path.join(t, "home")}, capture_output=True, text=True)
-            return rr, ler(os.path.join(pr, ".claude/settings.json"))
 
-    def canon(cfg):
-        return json.dumps(cfg, indent=2, ensure_ascii=False) + "\n"
-
-    def so_fora(cfg, f):
-        """Aplica f ao hook de cada peca fora: f(evento, hook)."""
-        for ev, regras in cfg["hooks"].items():
-            for rg in regras:
-                for h in rg["hooks"]:
-                    if peca_de(h["command"]) in FORA_OPC:
-                        f(ev, h)
-    antigo = json.loads(json.dumps(SET_ANT))
-    antigo["attribution"] = {"commit": "", "pr": ""}
-    do_kit = {(ev, peca): h["command"] for ev, peca, h in hooks_de(KIT_CFG)}
-    esperado = json.loads(json.dumps(antigo))
-    so_fora(esperado, lambda ev, h: h.update(command=do_kit[(ev, peca_de(h["command"]))]))
-    esperado["statusLine"]["command"] = KIT_CFG["statusLine"]["command"]
-    n_fora = []
-    so_fora(antigo, lambda ev, h: n_fora.append(1))
-    trocados = len(n_fora) + 1  # os hooks e o statusLine
-    rr, depois = com_orfaos(canon(antigo), aplicar=False)
-    conferir("comando que barra: no diagnostico, acusa o que o --aplicar troca, sai 1 e nao escreve",
-             rr.returncode == 1 and depois == canon(antigo) and len(n_fora) >= 3
-             and rr.stdout.count("o --aplicar troca o comando") == trocados)
-    rr, depois = com_orfaos(canon(antigo))
-    conferir("comando que barra: o --aplicar troca o antigo que cita peca fora para o do modelo, e o resto do arquivo nao muda",
-             depois == canon(esperado) and rr.stdout.count("comando que barra trocado") == trocados
-             and "hook aponta" not in rr.stdout)
-    conferir("comando que barra: os allows das pecas ausentes ficam",
-             len(ALLOW_FORA) >= 3 and all(r in json.loads(depois)["permissions"]["allow"] for r in ALLOW_FORA))
-    r2, d2 = com_orfaos(depois)
-    conferir("comando que barra: o comando novo, que confere a peca, nao acusa nada: sai 0 e nao muda o arquivo",
-             r2.returncode == 0 and d2 == depois and "hook que barra" not in r2.stdout and "hook aponta" not in r2.stdout)
-    # Em formato proprio: o comando que nao e o antigo do modelo, e o settings.json que nao e o canonico
-    proprio = json.loads(json.dumps(antigo))
-    so_fora(proprio, lambda ev, h: h.update(command=h["command"] + " --meu") if ev == "PostToolBatch" else None)
-    rr, depois = com_orfaos(canon(proprio))
-    conferir("comando que barra: em formato proprio, a saida da a linha e sai 1; o resto troca",
-             rr.returncode == 1 and "hook aponta para peca fora, tirar a entrada: python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-lote.py\" --meu"
-             in rr.stdout and '.claude/hooks/aviso-lote.py\\" --meu' in depois
-             and rr.stdout.count("comando que barra trocado") == trocados - 1)
-    texto_proprio = json.dumps(antigo, indent=4, ensure_ascii=False) + "\n"
-    rr, depois = com_orfaos(texto_proprio)
-    conferir("comando que barra: com o settings.json em formato proprio, nao regrava, diz o comando a colar e sai 1",
-             depois == texto_proprio and rr.returncode == 1
-             and "porque o settings.json tem formato proprio: trocar o comando" in rr.stdout)
-    # O arquivo que falta no disco nao conta: a copia o traz, e o comando antigo funciona ate la
-    so_dentro = json.loads(json.dumps(antigo))
-    for regras in so_dentro["hooks"].values():
+def so_execucao(cfg):
+    """O settings.json com a fiacao de antes da 1.4.1: cada comando do modelo sem o teste que confere a peca."""
+    velho = json.loads(json.dumps(cfg))
+    for regras in velho.get("hooks", {}).values():
         for rg in regras:
-            rg["hooks"] = [h for h in rg["hooks"] if peca_de(h["command"]) not in FORA_OPC]
-    so_dentro["hooks"] = {ev: [rg for rg in regras if rg["hooks"]] for ev, regras in so_dentro["hooks"].items()}
-    so_dentro["hooks"] = {ev: regras for ev, regras in so_dentro["hooks"].items() if regras}
-    del so_dentro["statusLine"]
-    rr, depois = com_orfaos(canon(so_dentro), aplicar=False)
-    conferir("comando que barra: a peca que falta no disco, mas que a copia traz, nao acusa",
-             "hook que barra" not in rr.stdout and "hook aponta" not in rr.stdout and depois == canon(so_dentro)
-             and "falta" in rr.stdout)
+            for h in rg["hooks"]:
+                h["command"] = CONFERE.sub("", h["command"])
+    velho["statusLine"]["command"] = CONFERE.sub("", velho["statusLine"]["command"])
+    return velho
+
+
+def com_orfaos(settings, aplicar=True):
+    """Roda o atualizar num projeto so com o settings.json: (processo, settings.json depois)."""
+    with tempfile.TemporaryDirectory() as t:
+        pr = os.path.join(t, "proj")
+        os.makedirs(os.path.join(pr, "spec/_fontes"))
+        escrever(os.path.join(pr, ".claude/settings.json"), settings)
+        escrever(os.path.join(pr, "spec/_fontes/kit.json"), DESLIGA)
+        rr = subprocess.run([sys.executable, os.path.join(KITEXP, "atualizar.py")] + (["--aplicar"] if aplicar else []),
+                            cwd=pr, env={**os.environ, "HOME": os.path.join(t, "home")}, capture_output=True, text=True)
+        return rr, ler(os.path.join(pr, ".claude/settings.json"))
+
+
+def canon(cfg):
+    return json.dumps(cfg, indent=2, ensure_ascii=False) + "\n"
+
+
+def so_fora(cfg, f):
+    """Aplica f ao hook de cada peca fora: f(evento, hook)."""
+    for ev, regras in cfg["hooks"].items():
+        for rg in regras:
+            for h in rg["hooks"]:
+                if peca_de(h["command"]) in FORA_OPC:
+                    f(ev, h)
+
+
+antigo = so_execucao(KIT_CFG)
+antigo["attribution"] = {"commit": "", "pr": ""}
+do_kit = {(ev, peca): h["command"] for ev, peca, h in hooks_de(KIT_CFG)}
+esperado = json.loads(json.dumps(antigo))
+so_fora(esperado, lambda ev, h: h.update(command=do_kit[(ev, peca_de(h["command"]))]))
+esperado["statusLine"]["command"] = KIT_CFG["statusLine"]["command"]
+n_fora = []
+so_fora(antigo, lambda ev, h: n_fora.append(1))
+trocados = len(n_fora) + 1  # os hooks e o statusLine
+rr, depois = com_orfaos(canon(antigo), aplicar=False)
+conferir("comando que barra: no diagnostico, acusa o que o --aplicar troca, sai 1 e nao escreve",
+         rr.returncode == 1 and depois == canon(antigo) and len(n_fora) >= 3
+         and rr.stdout.count("o --aplicar troca o comando") == trocados)
+rr, depois = com_orfaos(canon(antigo))
+conferir("comando que barra: o --aplicar troca o antigo que cita peca fora para o do modelo, e o resto do arquivo nao muda",
+         depois == canon(esperado) and rr.stdout.count("comando que barra trocado") == trocados
+         and "hook aponta" not in rr.stdout)
+conferir("comando que barra: os allows das pecas ausentes ficam",
+         len(ALLOW_FORA) >= 3 and all(r in json.loads(depois)["permissions"]["allow"] for r in ALLOW_FORA))
+r2, d2 = com_orfaos(depois)
+conferir("comando que barra: o comando novo, que confere a peca, nao acusa nada: sai 0 e nao muda o arquivo",
+         r2.returncode == 0 and d2 == depois and "hook que barra" not in r2.stdout and "hook aponta" not in r2.stdout)
+# Em formato proprio: o comando que nao e o antigo do modelo, e o settings.json que nao e o canonico
+proprio = json.loads(json.dumps(antigo))
+so_fora(proprio, lambda ev, h: h.update(command=h["command"] + " --meu") if ev == "PostToolBatch" else None)
+rr, depois = com_orfaos(canon(proprio))
+conferir("comando que barra: em formato proprio, a saida da a linha e sai 1; o resto troca",
+         rr.returncode == 1 and "hook aponta para peca fora, tirar a entrada: python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-lote.py\" --meu"
+         in rr.stdout and '.claude/hooks/aviso-lote.py\\" --meu' in depois
+         and rr.stdout.count("comando que barra trocado") == trocados - 1)
+texto_proprio = json.dumps(antigo, indent=4, ensure_ascii=False) + "\n"
+rr, depois = com_orfaos(texto_proprio)
+conferir("comando que barra: com o settings.json em formato proprio, nao regrava, diz o comando a colar e sai 1",
+         depois == texto_proprio and rr.returncode == 1
+         and "porque o settings.json tem formato proprio: trocar o comando" in rr.stdout)
+# O arquivo que falta no disco nao conta: a copia o traz, e o comando antigo funciona ate la
+so_dentro = json.loads(json.dumps(antigo))
+for regras in so_dentro["hooks"].values():
+    for rg in regras:
+        rg["hooks"] = [h for h in rg["hooks"] if peca_de(h["command"]) not in FORA_OPC]
+so_dentro["hooks"] = {ev: [rg for rg in regras if rg["hooks"]] for ev, regras in so_dentro["hooks"].items()}
+so_dentro["hooks"] = {ev: regras for ev, regras in so_dentro["hooks"].items() if regras}
+del so_dentro["statusLine"]
+rr, depois = com_orfaos(canon(so_dentro), aplicar=False)
+conferir("comando que barra: a peca que falta no disco, mas que a copia traz, nao acusa",
+         "hook que barra" not in rr.stdout and "hook aponta" not in rr.stdout and depois == canon(so_dentro)
+         and "falta" in rr.stdout)
 
 # O projeto so com OpenCode (V2): o sinal runtime traz a trava, o settings.json e a lista de casos; o resto do
 # Claude Code fica fora, e nenhum comando do settings.json barra por peca ausente. Roda contra o kit em HEAD.
