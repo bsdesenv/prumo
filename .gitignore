@@ -10,6 +10,9 @@ Thumbs.db
 # Estado local de rodar o medidor na raiz do kit, que não é projeto
 /.claude/
 
+# Preços do medidor: a tabela é de quem a preenche, não vai ao git nem ao pacote
+/pecas/claude/precos.json
+
 # Cache do Python criado ao importar o medidor nos testes
 __pycache__/
 

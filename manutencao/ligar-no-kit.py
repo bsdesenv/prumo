@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""Monta, na raiz do kit, um .claude/ local que chama as fontes de pecas/ no lugar.
+
+O .claude/ fica fora do git (.gitignore) e não instala o kit: nada de hook ou script é copiado,
+então editar a fonte já muda o que roda aqui. O script grava:
+- .claude/agents/: mecanico, levantamento e pleno, com o modelo do recomendado do instalador
+  (o navegador fica fora: depende do MCP do Chrome);
+- .claude/settings.json: o statusLine e os hooks do pecas/claude/settings.json, com os caminhos
+  trocados para as fontes. Ficam fora os hooks que só fazem sentido em projeto: aviso-kit,
+  aviso-travas, aviso-plano e aviso-delegacao.
+
+Nenhum dos hooks que entram depende de caminho de projeto: o safety-net lê o settings.json vizinho
+dele (pecas/claude/), e o aviso-consumo acha o medidor pelo próprio caminho.
+
+Uso, da raiz do kit:
+  python3 manutencao/ligar-no-kit.py             monta (rodar de novo não muda nada)
+  python3 manutencao/ligar-no-kit.py --conferir  diz se o .claude/ bate e alimenta cada hook
+  --raiz <pasta>                                 monta em outra pasta (os testes usam isso)
+"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+
+KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, KIT)
+from instalador.modelos import trocar_model  # noqa: E402
+from instalador.respostas import RECOMENDADO_MODELO  # noqa: E402
+
+AGENTES = {"mecanico": "leve", "levantamento": "leve", "pleno": "pleno"}
+FORA = ("aviso-kit.py", "aviso-travas.py", "aviso-plano.py", "aviso-delegacao.py")
+DE = '"$CLAUDE_PROJECT_DIR/.claude/'
+PARA = '"$CLAUDE_PROJECT_DIR/pecas/claude/'
+
+
+def ler(caminho):
+    with open(caminho, encoding="utf-8") as f:
+        return f.read()
+
+
+def agentes():
+    """{caminho relativo: texto} dos agentes, com o modelo do recomendado no lugar da lacuna."""
+    modelos = RECOMENDADO_MODELO["claude"]
+    saida = {}
+    for nome, papel in AGENTES.items():
+        texto = ler(os.path.join(KIT, "pecas", "claude", "agents", nome + ".md"))
+        saida[os.path.join(".claude", "agents", nome + ".md")] = trocar_model(texto, modelos[papel])
+    return saida
+
+
+def entra(comando):
+    return not any(comando.endswith(f + '"') for f in FORA)
+
+
+def configuracao():
+    """O statusLine e os hooks do settings da fonte, sem os de projeto e com os caminhos da fonte."""
+    base = json.loads(ler(os.path.join(KIT, "pecas", "claude", "settings.json")))
+    hooks = {}
+    for evento, grupos in base["hooks"].items():
+        for grupo in grupos:
+            itens = [dict(h) for h in grupo["hooks"] if entra(h["command"])]
+            for h in itens:
+                h["command"] = h["command"].replace(DE, PARA)
+            if itens:
+                hooks.setdefault(evento, []).append({**grupo, "hooks": itens})
+    status = dict(base["statusLine"])
+    status["command"] = status["command"].replace(DE, PARA)
+    return {"statusLine": status, "hooks": hooks}
+
+
+def arquivos(raiz):
+    """{caminho absoluto: texto} do que o script escreveria. Do settings.json existente, guarda o resto."""
+    saida = {os.path.join(raiz, rel): t for rel, t in agentes().items()}
+    caminho = os.path.join(raiz, ".claude", "settings.json")
+    atual = {}
+    if os.path.isfile(caminho):
+        try:
+            atual = json.loads(ler(caminho))
+        except ValueError:
+            atual = {}
+    atual = atual if isinstance(atual, dict) else {}
+    atual.update(configuracao())
+    saida[caminho] = json.dumps(atual, indent=2, ensure_ascii=False) + "\n"
+    return saida
+
+
+def montar(raiz):
+    """Grava o que difere e devolve os caminhos que mudou."""
+    mudou = []
+    for caminho, texto in arquivos(raiz).items():
+        if os.path.isfile(caminho) and ler(caminho) == texto:
+            continue
+        os.makedirs(os.path.dirname(caminho), exist_ok=True)
+        with open(caminho, "w", encoding="utf-8") as f:
+            f.write(texto)
+        mudou.append(caminho)
+    return mudou
+
+
+def entrada(evento, ferramenta, raiz):
+    """Uma entrada inofensiva do evento: comando que só lista, subagente sem pedido, resposta curta."""
+    e = {"session_id": "ligar-no-kit", "hook_event_name": evento, "cwd": raiz, "transcript_path": ""}
+    if evento == "PreToolUse":
+        e["tool_name"] = ferramenta
+        e["tool_input"] = {"command": "ls"} if ferramenta == "Bash" else \
+            {"subagent_type": "mecanico", "description": "x", "prompt": "Ler um arquivo."}
+    elif evento == "PostToolUse":
+        e.update(tool_name="Read", tool_input={}, tool_response="ok")
+    elif evento == "SessionStart":
+        e["source"] = "startup"
+    elif evento == "UserPromptSubmit":
+        e["prompt"] = "oi"
+    return e
+
+
+def conferir(raiz):
+    """As falhas: o que não bate com o que o script escreveria e o hook que não sai com 0."""
+    falhas = []
+    for caminho, texto in arquivos(raiz).items():
+        if not os.path.isfile(caminho) or ler(caminho) != texto:
+            falhas.append("difere do que o script escreve: " + os.path.relpath(caminho, raiz))
+    if falhas:
+        return falhas
+    cfg = json.loads(ler(os.path.join(raiz, ".claude", "settings.json")))
+    with tempfile.TemporaryDirectory() as tmp:
+        env = {**os.environ, "CLAUDE_PROJECT_DIR": KIT, "TMPDIR": tmp}
+        comandos = [("statusLine", None, cfg["statusLine"]["command"])]
+        for evento, grupos in cfg["hooks"].items():
+            for g in grupos:
+                comandos += [(evento, g.get("matcher", "Bash").split("|")[0], h["command"]) for h in g["hooks"]]
+        for evento, ferramenta, cmd in comandos:
+            if evento == "statusLine":
+                dado = {"session_id": "ligar-no-kit", "cwd": raiz, "model": {"display_name": "x"}}
+            else:
+                dado = entrada(evento, "Agent" if ferramenta == "Agent" else ferramenta, raiz)
+            p = subprocess.run(cmd, shell=True, input=json.dumps(dado), capture_output=True, text=True,
+                               cwd=KIT, env=env, timeout=60)
+            if p.returncode != 0:
+                falhas.append("saiu com %d: %s %s" % (p.returncode, evento, cmd))
+    return falhas
+
+
+def main(argv):
+    raiz = KIT
+    if "--raiz" in argv:
+        raiz = os.path.abspath(argv[argv.index("--raiz") + 1])
+    if "--conferir" in argv:
+        falhas = conferir(raiz)
+        for f in falhas:
+            print("FALHA  " + f)
+        print("ligar-no-kit --conferir: %d falha(s)" % len(falhas))
+        return 1 if falhas else 0
+    mudou = montar(raiz)
+    for c in mudou:
+        print("gravou " + os.path.relpath(c, raiz))
+    print("ligar-no-kit: %d arquivo(s) mudaram" % len(mudou))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

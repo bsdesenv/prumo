@@ -39,6 +39,7 @@
     "CHANGELOG.md",
     "backup.sh",
     "!**/__pycache__/",
-    "!**/*.log"
+    "!**/*.log",
+    "!pecas/claude/precos.json"
   ]
 }

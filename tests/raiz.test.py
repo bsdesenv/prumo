@@ -15,6 +15,7 @@ RAIZ = os.path.dirname(AQUI)
 # Arquivos da raiz, cada um com o motivo de estar nela.
 ARQUIVOS = {
     ".gitignore": "regras do git",
+    "CLAUDE.md": "regras de operação da sessão que trabalha no próprio kit: aponta para as fontes em pecas/spec/templates; o Claude Code o lê pela raiz",
     "README.md": "porta de entrada, o que o npm mostra",
     "CHANGELOG.md": "uma seção por versão; o npm empacota",
     "PROBLEMAS.md": "lista gerada dos problemas de instalar, atualizar e remover, empacotada e ligada no README",
