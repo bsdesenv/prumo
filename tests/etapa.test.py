@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+"""A peça `etapa` existe nos dois runtimes, entra no manifesto e no papel principal (AC-605, D2 e D8 de 041226-4).
+
+Prova que a fonte única (manutencao/agentes/etapa.md e os dois cabeçalhos) gera a peça para o Claude Code e
+para o OpenCode, que o maquina.json a registra com as lacunas dela, que o instalador a põe no papel
+principal, e que o texto da peça traz o contrato da etapa: o formato de retorno com `limite`, a retomada
+pela linha `retomar`, o que fazer com a árvore suja, a espera dos retornos antes de fechar, o portão por
+script e o commit por tarefa. No OpenCode a peça é `mode: all`: o aninhamento vem desligado (subagent_depth
+1) e cada etapa roda por `opencode run --agent etapa`, que recusa agente `subagent`. Cada checagem roda
+também sobre um texto sem a exigência, e tem de reprovar: é o que faz o caso poder falhar.
+"""
+import importlib.util
+import json
+import os
+import re
+import sys
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+RAIZ = os.path.dirname(AQUI)
+sys.path.insert(0, RAIZ)
+
+spec = importlib.util.spec_from_file_location("gerar_agentes", os.path.join(RAIZ, "manutencao", "gerar-agentes.py"))
+gerar = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(gerar)
+from instalador import modelos  # noqa: E402
+
+falhas = []
+
+
+def conferir(nome, ok):
+    print(("ok     " if ok else "FALHA  ") + nome)
+    if not ok:
+        falhas.append(nome)
+
+
+def ler(rel):
+    """O arquivo pelo caminho a partir da raiz do kit, ou vazio se não existe."""
+    caminho = os.path.join(RAIZ, rel)
+    if not os.path.isfile(caminho):
+        return ""
+    with open(caminho, encoding="utf-8") as f:
+        return f.read()
+
+
+def cabecalho(texto):
+    """O bloco entre os --- do começo."""
+    return texto.split("\n---\n", 1)[0] if texto.startswith("---\n") else ""
+
+
+def retorno_com_limite(t):
+    return "STATUS: concluído | bloqueado | limite" in t
+
+
+def retoma_pela_linha(t):
+    """A retomada lê a linha `retomar` do validador e para entre tarefas ao bater o limite."""
+    return ("linha `retomar`" in t and "entre tarefas" in t and "STATUS: limite" in t
+            and re.search(r"cada tarefa é um commit", t) is not None)
+
+
+def trata_arvore_suja(t):
+    """Retomando com a árvore suja: confere pelo `escreve`, mantém o diff parcial, bloqueia o que é alheio."""
+    return ("árvore suja" in t and "git status --short" in t and "diff parcial" in t
+            and re.search(r"fora de (?:todo|qualquer) `escreve`", t) is not None
+            and "STATUS: bloqueado" in t
+            and re.search(r"Nunca `git checkout`", t) is not None
+            and re.search(r"por caminho", t) is not None)
+
+
+def espera_os_retornos(t):
+    return re.search(r"espera[r]? (?:todos )?os retornos antes de fechar", t) is not None
+
+
+def portao_por_script(t):
+    return "verificar-entrega.sh" in t and "verificar-plano.sh" in t and "entrega verde" in t
+
+
+def commit_por_tarefa(t):
+    return re.search(r"um commit por tarefa", t) is not None and "T-NNN" in t and "`[concluida]`" in t
+
+
+def so_para_em(t):
+    """Para só em bloqueio, portão vermelho após nova tentativa, decisão do dono e limite de uso."""
+    return (re.search(r"portão vermelho após nova tentativa", t) is not None
+            and re.search(r"decisão do dono \(merge, tag, publicação, cota, direção\)", t) is not None
+            and "limite de uso" in t)
+
+
+def linha_da_spec(t):
+    return "o que a spec precisa absorver" in t
+
+
+PECA = {rt: ler(f"pecas/{rt}/agents/etapa.md") for rt in ("claude", "opencode")}
+
+# --- a fonte e a geração
+conferir("a fonte do corpo existe", ler("manutencao/agentes/etapa.md") != "")
+for rt in ("claude", "opencode"):
+    conferir(f"{rt}: o cabeçalho da fonte existe", ler(f"manutencao/agentes/frontmatter/{rt}/etapa.yml") != "")
+mapa = gerar.saidas()
+for rt in ("claude", "opencode"):
+    conferir(f"{rt}: o gerador produz a peça e ela bate com a fonte (regenerar não muda nada)",
+             f"{rt}/agents/etapa.md" in mapa and PECA[rt] == mapa.get(f"{rt}/agents/etapa.md"))
+    conferir(f"{rt}: o cabeçalho da peça é o da fonte",
+             PECA[rt] != "" and PECA[rt].startswith(ler(f"manutencao/agentes/frontmatter/{rt}/etapa.yml")))
+
+# --- o cabeçalho de cada runtime
+cab_claude, cab_oc = cabecalho(PECA["claude"]), cabecalho(PECA["opencode"])
+conferir("claude: name etapa, modelo do papel principal, e chama os workers pelo Agent",
+         "name: etapa" in cab_claude and "model: <MODELO_PRINCIPAL>" in cab_claude
+         and re.search(r"^tools:.*\bAgent\b", cab_claude, re.M) is not None)
+conferir("opencode: mode all, para o `opencode run --agent etapa` aceitar a peça",
+         re.search(r"^mode: all$", cab_oc, re.M) is not None)
+conferir("opencode: modelo do papel principal e só desce a worker (mecanico, pleno, explore)",
+         "model: <MODELO_PRINCIPAL>" in cab_oc and re.search(r'"\*": deny', cab_oc) is not None
+         and all(re.search(rf"^    {w}: allow$", cab_oc, re.M) for w in ("mecanico", "pleno", "explore")))
+conferir("mutação: mode subagent no opencode faria o `--agent etapa` cair no agente padrão",
+         re.search(r"^mode: all$", cab_oc.replace("mode: all", "mode: subagent"), re.M) is None)
+
+# --- o manifesto e o papel principal
+manifesto = json.loads(ler("maquina.json"))
+destinos = {e["destino"]: e for e in manifesto["instancias"]}
+for rt, sinal in (("claude", "claude"), ("opencode", "opencode")):
+    e = destinos.get(f".{rt}/agents/etapa.md", {})
+    conferir(f"{rt}: o manifesto copia pecas/{rt}/agents/etapa.md para .{rt}/agents/etapa.md, no sinal {sinal}",
+             e.get("origem") == f"pecas/{rt}/agents/etapa.md" and e.get("sinal") == sinal
+             and e.get("executavel") is False and "opcional" not in e)
+    conferir(f"{rt}: as lacunas do manifesto são as que a peça tem",
+             set(e.get("lacunas", [])) == {"<NOME DO PROJETO>", "<MODELO_PRINCIPAL>"}
+             and all(l in PECA[rt] for l in e.get("lacunas", [])))
+    conferir(f"{rt}: o instalador dá à etapa o papel principal",
+             modelos.AGENTES_POR_PAPEL[rt].get(f".{rt}/agents/etapa.md") == "principal")
+revisao = {"revisao-fechamento": next((e for e in manifesto["pecas"] + manifesto["instancias"] if e["origem"].endswith("templates/revisao-fechamento.md")), {})}
+conferir("o prompt da revisão por cláusula está no manifesto, em spec/_fontes/",
+         revisao["revisao-fechamento"].get("destino") == "spec/_fontes/revisao-fechamento.md"
+         and revisao["revisao-fechamento"].get("sinal") == "spec"
+         and revisao["revisao-fechamento"].get("lacunas") == [])
+
+# --- o contrato da etapa, nos dois runtimes
+CONTRATO = (("o retorno traz STATUS: concluído | bloqueado | limite", retorno_com_limite),
+            ("retoma pela linha `retomar` e para entre tarefas no limite", retoma_pela_linha),
+            ("na retomada com árvore suja, confere pelo `escreve`, mantém o diff parcial e bloqueia o alheio",
+             trata_arvore_suja),
+            ("espera os retornos dos workers antes de fechar", espera_os_retornos),
+            ("o portão é por script, e o `retomar` vem do validador", portao_por_script),
+            ("um commit por tarefa, com o T-NNN e a tarefa `[concluida]`", commit_por_tarefa),
+            ("para só em bloqueio, portão vermelho após nova tentativa, decisão do dono e limite", so_para_em),
+            ("termina com a linha do que a spec precisa absorver", linha_da_spec))
+for rt in ("claude", "opencode"):
+    for nome, teste in CONTRATO:
+        conferir(f"{rt}: {nome}", teste(PECA[rt]))
+
+# --- cada checagem reprova o texto sem a exigência
+base = PECA["claude"]
+conferir("mutação: sem `limite` no retorno, o formato não vale",
+         not retorno_com_limite(base.replace("STATUS: concluído | bloqueado | limite", "STATUS: concluído | bloqueado")))
+conferir("mutação: sem a linha `retomar`, a retomada não vale", not retoma_pela_linha(base.replace("linha `retomar`", "linha")))
+conferir("mutação: sem parar entre tarefas, a retomada não vale", not retoma_pela_linha(base.replace("entre tarefas", "a qualquer hora")))
+conferir("mutação: sem o `git status --short`, a árvore suja não vale",
+         not trata_arvore_suja(base.replace("git status --short", "git status")))
+conferir("mutação: sem manter o diff parcial, a árvore suja não vale",
+         not trata_arvore_suja(base.replace("diff parcial", "diff")))
+conferir("mutação: sem bloquear o arquivo fora do `escreve`, a árvore suja não vale",
+         not trata_arvore_suja(re.sub(r"fora de (todo|qualquer) `escreve`", "dentro", base)))
+conferir("mutação: sem a proibição do `git checkout`, a árvore suja não vale",
+         not trata_arvore_suja(base.replace("Nunca `git checkout`", "Pode `git checkout`")))
+conferir("mutação: sem esperar os retornos, o fechamento não vale",
+         not espera_os_retornos(re.sub(r"espera[r]? (todos )?os retornos antes de fechar", "fecha", base)))
+conferir("mutação: sem o validador, o portão não vale", not portao_por_script(base.replace("verificar-plano.sh", "x")))
+conferir("mutação: sem o T-NNN, o commit não vale", not commit_por_tarefa(base.replace("T-NNN", "")))
+conferir("mutação: sem o limite de uso, a parada não vale", not so_para_em(base.replace("limite de uso", "cansaço")))
+conferir("mutação: sem a linha da spec, o fim não vale", not linha_da_spec(base.replace("o que a spec precisa absorver", "")))
+
+if falhas:
+    print(f"\n{len(falhas)} falha(s)")
+    sys.exit(1)
+print("\netapa: peça nos dois runtimes, manifesto e contrato, ok")

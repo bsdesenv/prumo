@@ -128,6 +128,18 @@ try:
              "model: sonnet" in open(os.path.join(proj, ".claude/agents/pleno.md"), encoding="utf-8").read())
     conferir("aplicar: pleno do opencode recebe o pleno",
              "model: google/gemini-x" in open(os.path.join(proj, ".opencode/agents/pleno.md"), encoding="utf-8").read())
+    # A etapa é do papel principal nos dois harness: o modelo da sessão, não o do worker.
+    conferir("papéis: a etapa é do papel principal no Claude e no opencode",
+             modelos.AGENTES_POR_PAPEL["claude"].get(".claude/agents/etapa.md") == "principal"
+             and modelos.AGENTES_POR_PAPEL["opencode"].get(".opencode/agents/etapa.md") == "principal")
+    for rel in (".claude/agents/etapa.md", ".opencode/agents/etapa.md"):
+        with open(os.path.join(proj, rel), "w", encoding="utf-8") as f:
+            f.write("---\nname: etapa\nmodel: <MODELO_PRINCIPAL>\n---\n\ncorpo\n")
+    modelos.aplicar(proj, {"claude": {"principal": "opus"}, "opencode": {"principal": "google/gemini-x"}})
+    conferir("aplicar: a etapa do Claude recebe o principal",
+             "model: opus" in open(os.path.join(proj, ".claude/agents/etapa.md"), encoding="utf-8").read())
+    conferir("aplicar: a etapa do opencode recebe o principal",
+             "model: google/gemini-x" in open(os.path.join(proj, ".opencode/agents/etapa.md"), encoding="utf-8").read())
     oc = json.load(open(os.path.join(proj, "opencode.json"), encoding="utf-8"))
     conferir("aplicar: opencode.json: model é o principal, small_model é o leve, explore segue o principal",
              oc["model"] == "google/gemini-x" and oc["small_model"] == "opencode-go/mimo-v2.6-flash"

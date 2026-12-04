@@ -131,6 +131,18 @@ Com grafo validado, a etapa roda assim. Retomando, depois de compactar ou noutra
 
 Ao terminar, reportar enxuto: arquivos alterados, resultado da verificação, pendências. Sem explicar o código.
 
+### Conduzir a fase
+
+A fase aprovada roda até o fim **sem `/clear`**: a sessão conduz e manda **cada etapa** à peça `etapa`, num contexto novo, que delega as tarefas, faz a triagem, roda o portão e commita. O prompt da etapa leva só o caminho da feature, o número da etapa e a linha `retomar`, sem colar o diff das anteriores. O ritual de "Executar uma etapa" é o da `etapa`; a sessão não o repete.
+
+1. **Entre as etapas, por script.** Antes de mandar a etapa e depois do retorno, o condutor roda `sh spec/_fontes/verificar-plano.sh <feature>` (a linha `retomar` diz a etapa e as tarefas) e `git status --short`. Segue se o retorno é `STATUS: concluído`, as tarefas da etapa estão `[concluida]`, a árvore está limpa e o portão `sh spec/_fontes/verificar-entrega.sh` fecha em `entrega verde`. Não relê o diff.
+2. **Claude Code.** `Agent` com `subagent_type: etapa`. O aninhamento está provado (Claude Code 2.1.334, 04/12/2026): o retorno de cada worker chega como mensagem à parte, então a etapa espera os retornos antes de fechar.
+3. **OpenCode.** O aninhamento vem desligado: o `subagent_depth` padrão é 1 e o `task` de dentro de um subagente volta com "Subagent depth limit reached (1)" (medido no opencode 1.19.5, em 04/12/2026), e o kit não o liga. Cada etapa roda numa sessão própria: `opencode run --agent etapa "<prompt>"`. A peça é `mode: all`, porque `--agent` com um agente `subagent` cai no agente padrão. Dentro dela, delegar a worker é um nível só e funciona.
+4. **Sessão pesada.** Com o contexto da sessão já grande (o `aviso-contexto` mede), a condução vai a um subagente condutor, do tipo `etapa` (`Agent` com `subagent_type: etapa`, nunca o agente genérico, que os projetos negam), também novo. Ele roda este laço e devolve um retorno por fase. No Claude Code ele manda cada etapa num subagente `etapa` novo, e são três níveis abaixo da sessão principal (principal, condutor, etapa, executores), observados no kit em 04/12/2026. No OpenCode cada `opencode run --agent etapa` já é contexto novo e o condutor é o laço dessas execuções, chamadas pelo `Bash`, o que não aninha subagente.
+5. **Para só em** bloqueio, portão vermelho após nova tentativa, decisão do dono (merge, tag, publicação, cota, direção) ou limite de uso. Fora disso segue até fechar a fase, e o que a spec precisa absorver, somado das etapas, se pergunta uma vez, no fim da fase.
+6. **Limite sem adivinhar.** No limite a etapa para entre tarefas e devolve `STATUS: limite`. Como cada tarefa é um commit, a retomada é a linha `retomar`: o condutor a relê e manda de novo a mesma etapa quando o runtime voltar. O paralelismo é o `limite:` do grafo, igual nos dois runtimes.
+7. **Retomar com a árvore suja.** O que a árvore tem de sujo na retomada é de uma tarefa cortada antes do commit, ou de outra sessão. Arquivo dentro do `escreve` de tarefa aberta da etapa: o diff parcial fica, e o worker o completa em vez de refazer. Arquivo fora de todo `escreve` da etapa: não se toca nem se commita, e a etapa devolve `STATUS: bloqueado` nomeando-o. Nunca `git checkout`, `git restore`, `git stash` nem `git reset` para limpar a árvore.
+
 ### O passo de revisão
 
 **Quando:** tarefa classificada em 3 ou 4 fases, ou antes de fechar uma feature. Tarefa de 1 a 3 arquivos não paga o custo: a conferência é inline, no próprio IMPLEMENT, sobre o diff. Chamar o agente `review` fora desse gatilho custa a releitura da `spec/` inteira por um diff que o principal já tem em contexto.

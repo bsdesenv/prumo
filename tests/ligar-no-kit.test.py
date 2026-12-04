@@ -54,13 +54,15 @@ with tempfile.TemporaryDirectory() as tmp:
     feito = conteudo(raiz)
     conferir("a primeira rodada sai com 0", p1.returncode == 0)
     conferir("só escreve dentro de .claude/", feito and all(r.startswith(".claude" + os.sep) for r in feito))
-    conferir("monta os três agentes e o settings",
+    conferir("monta os quatro agentes e o settings",
              sorted(feito) == sorted([".claude/agents/mecanico.md", ".claude/agents/levantamento.md",
-                                      ".claude/agents/pleno.md", ".claude/settings.json"]))
+                                      ".claude/agents/pleno.md", ".claude/agents/etapa.md",
+                                      ".claude/settings.json"]))
     conferir("nenhum <MODELO_ sobra", all("<MODELO_" not in t for t in feito.values()))
-    conferir("o pleno no sonnet e o leve no haiku",
+    conferir("o pleno no sonnet, o leve no haiku e a etapa no modelo principal do recomendado",
              "model: sonnet" in feito[".claude/agents/pleno.md"]
-             and "model: haiku" in feito[".claude/agents/mecanico.md"])
+             and "model: haiku" in feito[".claude/agents/mecanico.md"]
+             and "model: opus" in feito[".claude/agents/etapa.md"])
     cfg = json.loads(feito[".claude/settings.json"])
     comandos = [cfg["statusLine"]["command"]] + [h["command"] for gs in cfg["hooks"].values()
                                                 for g in gs for h in g["hooks"]]

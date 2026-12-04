@@ -10,6 +10,8 @@ As regras de operação valem pelas fontes, que não se copiam aqui:
   barato, `pleno` no médio. O que um executor pode ler e editar, a sessão principal não lê nem edita.
 - Juiz só para desenho novo ou trava, com escopo e teto de turnos. Achado sem prova (arquivo:linha,
   comando e saída, ou número medido) não conta: é dispensado, com o motivo.
-- Cada fase numa sessão nova, lendo só o arquivo vivo dela, não os planos inteiros.
+- A fase aprovada roda até o fim sem `/clear`: a sessão conduz e manda cada etapa à peça `etapa`, num contexto
+  novo; a regra e as paradas estão na seção "Conduzir a fase" de `pecas/spec/SKILL.md`. Com a sessão pesada, a
+  condução vai a um subagente condutor. Nunca ler o plano inteiro: só o arquivo vivo da fase.
 - Saída de Bash curta; chamadas independentes na mesma resposta.
 - No fim de cada fase, meça com `python3 pecas/claude/medir-consumo.py`.

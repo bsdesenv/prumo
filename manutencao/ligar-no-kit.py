@@ -3,7 +3,7 @@
 
 O .claude/ fica fora do git (.gitignore) e não instala o kit: nada de hook ou script é copiado,
 então editar a fonte já muda o que roda aqui. O script grava:
-- .claude/agents/: mecanico, levantamento e pleno, com o modelo do recomendado do instalador
+- .claude/agents/: mecanico, levantamento, pleno e etapa, com o modelo do recomendado do instalador
   (o navegador fica fora: depende do MCP do Chrome);
 - .claude/settings.json: o statusLine e os hooks do pecas/claude/settings.json, com os caminhos
   trocados para as fontes. Ficam fora os hooks que só fazem sentido em projeto: aviso-kit,
@@ -33,7 +33,7 @@ sys.path.insert(0, KIT)
 from instalador.modelos import trocar_model  # noqa: E402
 from instalador.respostas import RECOMENDADO_MODELO  # noqa: E402
 
-AGENTES = {"mecanico": "leve", "levantamento": "leve", "pleno": "pleno"}
+AGENTES = {"mecanico": "leve", "levantamento": "leve", "pleno": "pleno", "etapa": "principal"}
 FORA = ("aviso-kit.py", "aviso-travas.py", "aviso-plano.py", "aviso-delegacao.py")
 DE = '"$CLAUDE_PROJECT_DIR/.claude/'
 PARA = '"$CLAUDE_PROJECT_DIR/pecas/claude/'

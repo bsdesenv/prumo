@@ -1,0 +1,14 @@
+---
+description: Condutor de uma etapa do grafo de execução, num contexto novo. Roda por `opencode run --agent etapa` com a feature, o número da etapa e a linha `retomar` no prompt. Delega as tarefas aos workers, faz a triagem, roda o portão e commita tarefa por tarefa
+mode: all
+model: <MODELO_PRINCIPAL>
+steps: 120
+temperature: 0.1
+permission:
+  task:
+    "*": deny
+    mecanico: allow
+    pleno: allow
+    explore: allow
+color: "#805AD5"
+---

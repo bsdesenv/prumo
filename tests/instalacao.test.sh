@@ -82,7 +82,7 @@ conferir "a etapa maquina do instalar sai 0" 0 "$r"
 # As lacunas que o agente preencheria nos passos seguintes.
 # O -i.bak colado vale no sed do GNU e no do macOS, que pede o sufixo; o .bak sai em seguida.
 for f in "$A"/.claude/agents/*.md "$A"/.opencode/agents/*.md "$A/opencode.json"; do
-  sed -i.bak 's/<MODELO_LEVE>/modelo-leve/g; s/<MODELO_PLENO>/modelo-pleno/g' "$f" && rm "$f.bak"
+  sed -i.bak 's/<MODELO_LEVE>/modelo-leve/g; s/<MODELO_PLENO>/modelo-pleno/g; s/<MODELO_PRINCIPAL>/modelo-principal/g' "$f" && rm "$f.bak"
 done
 sed -i.bak 's#"__COMANDOS_DE_VERIFICACAO__"#"Bash(php artisan test:*)"#; s#__FRONT_BUILD_DIRS__#frontend/dist#g' "$A/.claude/settings.json" \
   && rm "$A/.claude/settings.json.bak"
@@ -93,7 +93,8 @@ for i in .claude/skills/spec-analyze/SKILL.md spec/_fontes/feature.md spec/_font
   spec/_fontes/verificar-inventario.sh spec/_fontes/hooks/spec-acompanha .claude/settings.json \
   .claude/settings.local.json .claude/hooks/safety-net.fixtures.txt .claude/agents/mecanico.md \
   .claude/agents/pleno.md .claude/agents/levantamento.md .claude/agents/navegador.md \
-  .opencode/agents/mecanico.md .opencode/agents/navegador.md .opencode/agents/pleno.md .mcp.json \
+  .opencode/agents/mecanico.md .opencode/agents/navegador.md .opencode/agents/pleno.md \
+  .claude/agents/etapa.md .opencode/agents/etapa.md .mcp.json \
   opencode.json spec/_fontes/verificar-entrega.sh .claude/medir-mcp.py; do
   [ -f "$A/$i" ]
   conferir "instância no lugar: $i" 0 $?

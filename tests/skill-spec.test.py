@@ -1,11 +1,17 @@
 #!/usr/bin/env python3
-"""A skill spec revisa por cláusula e manda o prompt da sessão citar a fonte (AC-604, D4 e D6 de 041226-4).
+"""A skill spec revisa por cláusula, manda o prompt da sessão citar a fonte e conduz a fase etapa por etapa (AC-604
+e AC-605, D2, D4, D6 e D8 de 041226-4).
 
 Prova, um caso por exigência, que a skill aponta o prompt pronto da revisão por cláusula, para o
 `pleno`, com teto de turnos e formato fixo, e que o prompt pronto pede o teste que prova a cláusula e a
 borda que ele não exercita, com arquivo:linha. Prova também que a skill manda o prompt da sessão citar a
 fonte por arquivo:linha, sem colar o texto, e conferir com `grep` o nome citado. Cada checagem roda
 também sobre um texto sem a exigência, e tem de reprovar: é o que faz o caso poder falhar.
+
+O condutor (AC-605): a skill manda cada etapa à peça `etapa`, num contexto novo e sem `/clear`; confere por
+script entre as etapas; para só nas paradas de D2; retoma pela linha `retomar` no limite (D8) e diz o que
+fazer com a árvore suja. No OpenCode o aninhamento vem desligado (subagent_depth 1, medido no opencode 1.19.5),
+então cada etapa roda por `opencode run --agent etapa`, e o caso cobra esse caminho.
 """
 import os
 import re
@@ -43,6 +49,7 @@ def secao(texto, titulo):
 
 
 REVISAO = secao(SKILL, "O passo de revisão")
+CONDUTOR = secao(SKILL, "Conduzir a fase")
 
 # A pasta do projeto onde a skill diz que o prompt mora (a da feature.md); o template do kit é a origem.
 CAMINHO_PROMPT = "revisao-fechamento.md"
@@ -86,6 +93,63 @@ def skill_manda_citar_a_fonte(texto):
     return False
 
 
+def condutor_manda_cada_etapa(t):
+    """A fase roda até o fim sem /clear: cada etapa vai à peça `etapa`, em contexto novo."""
+    return (re.search(r"sem `/clear`", t) is not None and re.search(r"cada etapa", t) is not None
+            and re.search(r"peça `etapa`", t) is not None and re.search(r"contexto novo", t) is not None)
+
+
+def condutor_confere_por_script(t):
+    """Entre as etapas, o condutor confere por script: o validador, a árvore e o portão de entrega."""
+    return ("verificar-plano.sh" in t and "verificar-entrega.sh" in t and "git status --short" in t
+            and "entrega verde" in t)
+
+
+def condutor_para_so_nas_paradas(t):
+    """D2: para só em bloqueio, portão vermelho após nova tentativa, decisão do dono e limite de uso."""
+    return (re.search(r"Para só em", t) is not None and re.search(r"bloqueio", t) is not None
+            and re.search(r"portão vermelho após nova tentativa", t) is not None
+            and re.search(r"decisão do dono \(merge, tag, publicação, cota, direção\)", t) is not None
+            and "limite de uso" in t)
+
+
+def condutor_retoma_no_limite(t):
+    """D8: STATUS: limite, retomada pela linha `retomar` (cada tarefa é um commit), paralelismo pelo `limite:`."""
+    return ("STATUS: limite" in t and "linha `retomar`" in t
+            and re.search(r"cada tarefa é um commit", t) is not None
+            and re.search(r"`limite:` do grafo", t) is not None)
+
+
+def condutor_trata_arvore_suja(t):
+    """Retomando com a árvore suja: o diff parcial fica, o arquivo fora do `escreve` bloqueia, nada se descarta."""
+    return ("árvore suja" in t and "diff parcial" in t
+            and re.search(r"fora de (?:todo|qualquer) `escreve`", t) is not None
+            and re.search(r"Nunca `git checkout`", t) is not None)
+
+
+def condutor_no_claude(t):
+    """No Claude Code o aninhamento está provado: `Agent` com a `etapa`, e a etapa espera os retornos."""
+    return (re.search(r"subagent_type: etapa", t) is not None and re.search(r"os retornos antes de fechar", t) is not None)
+
+
+def condutor_no_opencode(t):
+    """No OpenCode o aninhamento vem desligado: cada etapa é uma sessão `opencode run --agent etapa`."""
+    return ("opencode run --agent etapa" in t and "subagent_depth" in t and "mode: all" in t)
+
+
+def condutor_com_sessao_pesada(t):
+    """Com a sessão pesada (o `aviso-contexto` mede), um subagente condutor novo devolve um retorno por fase."""
+    return ("`aviso-contexto`" in t and re.search(r"subagente condutor", t) is not None
+            and re.search(r"um retorno por fase", t) is not None)
+
+
+def condutor_e_subagente_etapa(t):
+    """O condutor da sessão pesada é um subagente do tipo `etapa`, e `general-purpose` (negado nos projetos) não é citado."""
+    return (re.search(r"subagente condutor, do tipo `etapa`", t) is not None
+            and re.search(r"cada etapa (?:num|em um) subagente `etapa` novo", t) is not None
+            and "general-purpose" not in t)
+
+
 # --- a revisão: o prompt pronto, para o pleno, com teto
 conferir("revisão: o passo existe na skill", REVISAO != "")
 conferir("revisão: aponta o prompt pronto por cláusula, para o `pleno`, com teto de turnos e sem segunda opinião",
@@ -102,6 +166,28 @@ conferir("revisão: o teto do prompt é o mesmo que a skill cita",
 # --- a fonte: o prompt da sessão cita arquivo:linha e confere o nome com grep
 conferir("fonte: a skill manda o prompt da sessão citar arquivo:linha, sem colar texto, e conferir o nome com `grep`",
          skill_manda_citar_a_fonte(SKILL))
+
+# --- o condutor: cada etapa à peça `etapa`, o portão por script, as paradas de D2 e a retomada de D8
+conferir("condutor: a seção existe na skill", CONDUTOR != "")
+conferir("condutor: a fase roda sem /clear e cada etapa vai à peça `etapa`, em contexto novo",
+         condutor_manda_cada_etapa(CONDUTOR))
+conferir("condutor: entre as etapas confere por script (validador, árvore e portão de entrega)",
+         condutor_confere_por_script(CONDUTOR))
+conferir("condutor: para só em bloqueio, portão vermelho após nova tentativa, decisão do dono e limite de uso",
+         condutor_para_so_nas_paradas(CONDUTOR))
+conferir("condutor: no limite devolve STATUS: limite e retoma pela linha `retomar`, com o paralelismo do `limite:`",
+         condutor_retoma_no_limite(CONDUTOR))
+conferir("condutor: retomando com a árvore suja, mantém o diff parcial e bloqueia o que é alheio",
+         condutor_trata_arvore_suja(CONDUTOR))
+conferir("condutor: no Claude Code delega pelo `Agent` e a etapa espera os retornos", condutor_no_claude(CONDUTOR))
+conferir("condutor: no OpenCode, sem aninhamento, cada etapa é `opencode run --agent etapa`",
+         condutor_no_opencode(CONDUTOR))
+conferir("condutor: com a sessão pesada, um subagente condutor devolve um retorno por fase",
+         condutor_com_sessao_pesada(CONDUTOR))
+conferir("condutor: na sessão pesada o condutor é um subagente `etapa`, que manda cada etapa a um `etapa` novo, sem general-purpose",
+         condutor_e_subagente_etapa(CONDUTOR))
+conferir("condutor: o CLAUDE.md do kit troca a sessão nova por fase pelo laço",
+         "Cada fase numa sessão nova" not in ler("CLAUDE.md") and "peça `etapa`" in ler("CLAUDE.md"))
 
 # --- o caso pode falhar: a mesma checagem sobre o texto sem a exigência reprova
 conferir("mutação: sem o arquivo do prompt, a revisão não aponta nada",
@@ -127,7 +213,47 @@ conferir("mutação: sem o `grep`, a skill não manda conferir o nome",
 conferir("mutação: sem o `sem colar`, a skill não proíbe colar o texto",
          not skill_manda_citar_a_fonte(SKILL.replace("sem colar", "colando")))
 
+conferir("mutação: sem o `/clear` negado, o condutor não manda a fase até o fim",
+         not condutor_manda_cada_etapa(CONDUTOR.replace("sem `/clear`", "com `/clear`")))
+conferir("mutação: sem a peça `etapa`, o condutor não manda a etapa",
+         not condutor_manda_cada_etapa(CONDUTOR.replace("peça `etapa`", "peça")))
+conferir("mutação: sem o validador, o condutor não confere por script",
+         not condutor_confere_por_script(CONDUTOR.replace("verificar-plano.sh", "x")))
+conferir("mutação: sem o portão de entrega, o condutor não confere por script",
+         not condutor_confere_por_script(CONDUTOR.replace("verificar-entrega.sh", "x")))
+conferir("mutação: sem a nova tentativa, a parada do portão não vale",
+         not condutor_para_so_nas_paradas(CONDUTOR.replace("portão vermelho após nova tentativa", "portão vermelho")))
+conferir("mutação: sem a decisão do dono, a parada não vale",
+         not condutor_para_so_nas_paradas(CONDUTOR.replace("decisão do dono", "decisão")))
+conferir("mutação: sem o limite de uso, a parada não vale",
+         not condutor_para_so_nas_paradas(CONDUTOR.replace("limite de uso", "cansaço")))
+conferir("mutação: sem STATUS: limite, a retomada não vale",
+         not condutor_retoma_no_limite(CONDUTOR.replace("STATUS: limite", "STATUS: parou")))
+conferir("mutação: sem a linha `retomar`, a retomada não vale",
+         not condutor_retoma_no_limite(CONDUTOR.replace("linha `retomar`", "linha")))
+conferir("mutação: sem o `limite:` do grafo, o paralelismo não vale",
+         not condutor_retoma_no_limite(CONDUTOR.replace("`limite:` do grafo", "grafo")))
+conferir("mutação: sem o diff parcial, a árvore suja não vale",
+         not condutor_trata_arvore_suja(CONDUTOR.replace("diff parcial", "diff")))
+conferir("mutação: sem a proibição do `git checkout`, a árvore suja não vale",
+         not condutor_trata_arvore_suja(CONDUTOR.replace("Nunca `git checkout`", "Pode `git checkout`")))
+conferir("mutação: sem o `Agent` da etapa, o caminho do Claude Code não vale",
+         not condutor_no_claude(CONDUTOR.replace("subagent_type: etapa", "x")))
+conferir("mutação: sem o `opencode run --agent etapa`, o caminho do OpenCode não vale",
+         not condutor_no_opencode(CONDUTOR.replace("opencode run --agent etapa", "opencode run")))
+conferir("mutação: sem o `subagent_depth`, o motivo do caminho do OpenCode não vale",
+         not condutor_no_opencode(CONDUTOR.replace("subagent_depth", "profundidade")))
+conferir("mutação: sem o `aviso-contexto`, a sessão pesada não vale",
+         not condutor_com_sessao_pesada(CONDUTOR.replace("`aviso-contexto`", "o aviso")))
+
+conferir("mutação: sem o tipo `etapa`, o condutor não é o subagente `etapa`",
+         not condutor_e_subagente_etapa(CONDUTOR.replace("do tipo `etapa`", "do tipo geral")))
+conferir("mutação: sem a etapa nova por subagente, o condutor não manda cada etapa a um `etapa`",
+         not condutor_e_subagente_etapa(CONDUTOR.replace("subagente `etapa` novo", "subagente")))
+conferir("mutação: citar general-purpose como condutor é reprovado",
+         not condutor_e_subagente_etapa(CONDUTOR + "\nO condutor é um `general-purpose`.\n"))
+
 if falhas:
     print(f"\n{len(falhas)} falha(s)")
     sys.exit(1)
-print("\nskill spec: revisão por cláusula e fonte citada, ok")
+print("\nskill spec: revisão por cláusula, fonte citada e condutor, ok")

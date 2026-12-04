@@ -215,7 +215,7 @@ justificativa: 9 tarefas; medidor, executores e validador abrem juntos; a skill 
 - executor: pleno
 - decidir: qual agente revisa e o teto de turnos
 
-### T-606 — A fase aprovada roda até o fim sem /clear [pendente]
+### T-606 — A fase aprovada roda até o fim sem /clear [concluida]
 - refs: AC-605
 - depende: T-601, T-602, T-605
 - escreve: manutencao/agentes/etapa.md, manutencao/agentes/frontmatter, manutencao/gerar-agentes.py, pecas/claude/agents/etapa.md, pecas/opencode/agents/etapa.md, maquina.json, instalador/modelos.py, manutencao/ligar-no-kit.py, pecas/spec/SKILL.md, CLAUDE.md, tests/etapa.test.py, tests/modelos.test.py, tests/manifesto.test.py, tests/instalacao.test.sh, tests/instalar-copias.test.py, tests/instalar-acoes.test.py, tests/instalar-pendencias.test.py, tests/ligar-no-kit.test.py, tests/skill-spec.test.py, tests/instalar.test.py

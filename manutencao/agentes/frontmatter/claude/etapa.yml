@@ -1,0 +1,8 @@
+---
+name: etapa
+description: Condutor de uma etapa do grafo de execução do <NOME DO PROJETO>, num contexto novo. Use para cada etapa de uma fase aprovada, com a feature, o número da etapa e a linha `retomar` no prompt. Delega as tarefas aos workers, faz a triagem, roda o portão e commita tarefa por tarefa. Não usar para tarefa solta, que vai ao `mecanico` ou ao `pleno`, nem para decidir arquitetura.
+model: <MODELO_PRINCIPAL>
+effort: high
+maxTurns: 120
+tools: Read, Edit, Write, Grep, Glob, Bash, Agent, Skill
+---

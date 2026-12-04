@@ -658,6 +658,11 @@ def provas():
     conferir("o pleno do Claude fica com o padrão e o mecanico com o do papel leve",
              "model: sonnet" in ag_claude and "model: haiku" in ag_mec
              and "MODELO_" not in ag_claude + ag_mec)
+    et_claude = ler(os.path.join(pm, ".claude", "agents", "etapa.md"))
+    et_op = ler(os.path.join(pm, ".opencode", "agents", "etapa.md"))
+    conferir("a etapa é instalada nos dois runtimes, no papel principal",
+             "model: claude-sonnet-5-5" in et_claude and "model: google/gemini-x" in et_op
+             and "MODELO_" not in et_claude + et_op)
     oc = ler_json(os.path.join(pm, "opencode.json"))
     conferir("o opencode.json recebe principal, small_model e o explore segue o principal",
              oc.get("model") == "google/gemini-x" and oc.get("small_model") == "google/gemini-mini"
