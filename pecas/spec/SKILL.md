@@ -123,7 +123,7 @@ Com grafo validado, a etapa roda assim. Retomando, depois de compactar ou noutra
 
 **A frente do dev.** Com 2 ou mais devs, antes de executar leia o nome do dev em `git config user.name` e confira o mapa `dev_<n>`: a pessoa é o dev das frentes em que o nome dela aparece. Execute só as tarefas com `frente: <n>` dessas frentes; a frente 0 entra antes e precisa estar no main. **Sem certeza da frente, não execute nada.** Se o nome não aparece no mapa, pergunte a frente uma vez, com o nome na própria pergunta: se ele estiver errado, a pessoa corrige ali. Com o `user.name` vazio ou genérico (`root`, `ubuntu`), ou com o mapa divergindo do que a pessoa disse, só siga depois de ter o nome e a frente confirmados. Grave `dev_<n>: <nome>` no cabeçalho e commite a spec junto; se a frente já tem outro nome, não sobrescreva: confirme com a pessoa antes. Nunca escolha uma frente por eliminação, por "a que sobrou" ou pelo tamanho. Com `devs: 1`, não há frente: execute o grafo inteiro.
 
-1. **Começar a etapa inteira no mesmo turno**, até o `limite`, um worker por tarefa. O prompt leva `contexto`, `escreve`, `possui`/`le`, `prova`, `verifica` e o ponteiro para `regras.md`/`convencoes.md`; o do `pleno` leva também a linha `Decidir:`, com o `decidir` da tarefa. Fora de `escreve`, o worker não edita; fora do contrato, ele para e reporta.
+1. **Começar a etapa inteira no mesmo turno**, até o `limite`, um worker por tarefa. O prompt leva `contexto`, `escreve`, `possui`/`le`, `prova`, `verifica` e o ponteiro para `regras.md`/`convencoes.md`; o do `pleno` leva também a linha `Decidir:`, com o `decidir` da tarefa. Fora de `escreve`, o worker não edita; fora do contrato, ele para e reporta. O prompt da sessão cita a fonte por arquivo:linha, sem colar o texto, e confere com `grep` o nome citado (função, classe, rota, arquivo) antes de enviar.
 2. **Worker não commita.** Ele devolve o diff e a evidência: comando, saída e exit code. "Testes passaram" sem saída é alegação.
 3. **Esperar a etapa fechar, integrar e verificar uma vez.** A verificação combinada da etapa é uma só; suíte completa só no gate da etapa e no fim da feature.
 4. **Commitar tarefa por tarefa**, um commit atômico por tarefa, com a spec junto e a tarefa marcada `[concluida]` no bloco: é desse status que a retomada lê. A mensagem cita o id da tarefa (`T-NNN`), no cabeçalho ou no corpo: é por ele que o medidor abre o retrabalho por executor.
@@ -136,6 +136,8 @@ Ao terminar, reportar enxuto: arquivos alterados, resultado da verificação, pe
 **Quando:** tarefa classificada em 3 ou 4 fases, ou antes de fechar uma feature. Tarefa de 1 a 3 arquivos não paga o custo: a conferência é inline, no próprio IMPLEMENT, sobre o diff. Chamar o agente `review` fora desse gatilho custa a releitura da `spec/` inteira por um diff que o principal já tem em contexto.
 
 **Escopo:** `git diff` contra `HEAD`, **antes** do commit. `HEAD~1..HEAD` só quando o que se revisa já foi commitado. A profundidade sai da seção de delegação de `spec/roteamento.md`.
+
+**Por cláusula, não só pelo que está sem teste.** Revisar só o que está sem teste perde o teste que prova pouco. No fechamento, cada `Então` e `E` do AC ganha uma revisão: o teste que a prova e a borda que ele não exercita, com arquivo:linha. O prompt está pronto em `spec/_fontes/revisao-fechamento.md`: preencher e enviar ao `pleno`, com teto de 20 turnos e retorno de formato fixo, até 15 linhas. Quem revisa a cláusula é o `pleno`. Sem segunda opinião: o contraditório é dos juízes do nível da tarefa.
 
 **Triagem do que voltar:**
 

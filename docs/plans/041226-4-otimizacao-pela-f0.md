@@ -203,7 +203,7 @@ justificativa: 9 tarefas; medidor, executores e validador abrem juntos; a skill 
 - executor: pleno
 - decidir: o sinal do formato novo (campo no bloco ou a presença de `Verificação:`), e como reconhecer a cláusula, com ou sem negrito, e o item executável
 
-### T-605 — A revisão por cláusula e o prompt da sessão [pendente]
+### T-605 — A revisão por cláusula e o prompt da sessão [concluida]
 - refs: AC-604
 - depende: -
 - escreve: pecas/spec/SKILL.md, pecas/spec/templates/revisao-fechamento.md, tests/skill-spec.test.py
