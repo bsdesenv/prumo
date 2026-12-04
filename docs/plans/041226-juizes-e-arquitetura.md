@@ -307,6 +307,23 @@ texto do autor, e o modelo médio é mais barato. Para calibrar, na F0:
 2. **A calibração acontece na F0,** com os dois juízes, uma vez. Custa cerca de 70 mil tokens a mais e
    dá o número que decide o modelo do juiz em todo projeto.
 
+### Escada por complexidade (D9, 1.5.0)
+
+> 04/12/2026. Substitui a escada de cinco níveis desta seção (a tabela de "A escada", níveis 0 a 4). É a
+> decisão D9 do [041226-4-otimizacao-pela-f0](041226-4-otimizacao-pela-f0.md), direção do dono de
+> 04/12/2026: o nível 3 tinha um juiz só. Na calibração da F0, o defeito mais grave, a forma de comando
+> que abriria a trava, só o juiz do outro modelo viu.
+
+| Nível | Quando | Juízes |
+|---|---|---|
+| 0, 1 | mecânica ou padrão conhecido | nenhum |
+| 2 | desenho novo | 1, em modelo diferente do autor |
+| 3 | trava, segurança, `regras.md` | 2 em paralelo, em modelos diferentes: o adversário, que só vê o diff, e o caçador de regressão, que roda a suíte num clone |
+| 4 | direção do produto | 3: mais o cético da especificação, e a réplica |
+
+Sem bajulação: alegação e caminhos, nunca a conclusão; sem cota; achado só com prova; "nada achado"
+lista o que conferiu. Base: as lentes do BMAD e a calibração da F0 (10 e 9 de 13 sozinhos, 13 juntos).
+
 ## Fontes
 
 - [BMAD: revisão de mudança, lentes e triagem](https://docs.bmad-method.org/build/review-a-change/)

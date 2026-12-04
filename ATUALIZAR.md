@@ -96,6 +96,8 @@ for alvo in \
   ".claude/agents/pleno.md|executor pleno do Claude Code" \
   ".claude/agents/navegador.md|executor de tela do Claude Code (so com MCP de navegador)" \
   ".claude/agents/levantamento.md|executor de leitura e contagem do Claude Code" \
+  ".claude/agents/etapa.md|condutor de etapa do Claude Code: conduz a fase aprovada, etapa por etapa" \
+  ".opencode/agents/etapa.md|condutor de etapa do OpenCode: conduz a fase aprovada, etapa por etapa" \
   "spec/_fontes/verificar-inventario.sh|trava que impede o inventario de mentir" \
   "spec/convencoes-processo.md|estilo de plano, separado de convencoes.md" \
   "spec/_fontes/verificar-documentacao.sh|trava que impede a doc de mentir sobre o codigo" \
@@ -242,7 +244,7 @@ Para cada item abaixo, **conferir se já existe antes de acrescentar**. Projeto 
 
 | Onde | O que procurar, e acrescentar se faltar |
 |---|---|
-| `.claude/agents/` e `.opencode/agents/` | Os executores **`mecanico`** e **`pleno`**, os mesmos papéis no OpenCode, mais o **`levantamento`** e o **`navegador`** (este só com MCP de navegador e skill de QA instalada; o `explore` do OpenCode não tem arquivo, é declarado no `opencode.json`). No OpenCode, os arquivos são `mecanico.md`, `navegador.md` e `pleno.md`; o `navegador.md` também é condicional ao MCP de navegador. Copiar do kit, preencher o nome do projeto e deixar o modelo para o instalador. **É a correção de maior retorno deste roteiro**: sem eles a tabela de `roteamento.md` promete executor barato que não existe |
+| `.claude/agents/` e `.opencode/agents/` | Os executores **`mecanico`** e **`pleno`**, os mesmos papéis no OpenCode, mais o **`levantamento`**, o **`navegador`** (este só com MCP de navegador e skill de QA instalada) e o condutor **`etapa`**, que conduz a fase aprovada etapa por etapa, nos dois runtimes (o `explore` do OpenCode não tem arquivo, é declarado no `opencode.json`). No OpenCode, os arquivos são `mecanico.md`, `navegador.md` e `pleno.md`; o `navegador.md` também é condicional ao MCP de navegador. Copiar do kit, preencher o nome do projeto e deixar o modelo para o instalador. **É a correção de maior retorno deste roteiro**: sem eles a tabela de `roteamento.md` promete executor barato que não existe |
 | `spec/roteamento.md` | A tabela de decisão nomeando **subagente**, não modelo solto, mais a segunda tabela dizendo onde cada nome é declarado nos dois runtimes. Modelo em `pecas/spec/templates/roteamento.md` |
 | `spec/roteamento.md` | Na delegação: o gatilho do `review` restrito a **3 ou 4 fases ou antes de fechar feature**. Se estiver escrito "qualquer tarefa de subagente", trocar: o revisor relê a spec inteira a cada chamada |
 | `spec/_fontes/review.md` | A seção **"Quando você roda"** e a **tabela de leitura proporcional ao diff** no lugar da lista de quatro arquivos. Conferir também o `model:` dos dois `review-frontmatter-*.txt`: o modelo do degrau de revisão de cada runtime (leve no Claude Code, médio no OpenCode), porque `inherit` faz o review rodar no tamanho do principal. Corpo em `pecas/spec/templates/review.md`. Reinstalar com `./spec/_fontes/instalar-review.sh` |
@@ -347,6 +349,8 @@ sh spec/_fontes/verificar-entrega.test.sh      # zero falhas: o mecanismo do por
 sh spec/_fontes/verificar-entrega.sh           # entrega verde, com o bloco de variáveis preenchido
 grep -c 'Agent(claude)' .claude/settings.json  # 1: o embutido que faltava no deny
 python3 .claude/medir-consumo.test.py          # zero falhas: medidor errado dá número plausível
+python3 .claude/medir-consumo.py --dias 14; echo $?  # 3: algum modelo sem preço (relatório inteiro); 0: tudo medido
+python3 .claude/medir-consumo.py --sessao <prefixo>  # mede só essa sessão e os subagentes dela
 python3 .claude/statusline.test.py             # zero falhas: faixas do rodape
 python3 .claude/hooks/aviso-lote.test.py       # zero falhas: hook que sai com 2 aqui encerra o loop do agente
 python3 .claude/hooks/aviso-delegacao.test.py  # zero falhas: aviso do navegador

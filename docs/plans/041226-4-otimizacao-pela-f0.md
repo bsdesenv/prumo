@@ -229,7 +229,7 @@ justificativa: 9 tarefas; medidor, executores e validador abrem juntos; a skill 
 - executor: pleno
 - decidir: o aninhamento no OpenCode, testado com `opencode run`, e a retomada com árvore suja
 
-### T-607 — A rodada chega a quem instala [pendente]
+### T-607 — A rodada chega a quem instala [concluida]
 - refs: AC-605, AC-606
 - depende: T-601, T-604, T-606, T-609, T-610
 - motivo_depende: documenta e empacota o que elas entregam

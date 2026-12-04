@@ -108,3 +108,10 @@ projeto, e todas as fases seguintes ganham com isso.
 - o `CLAUDE.md` versionado na raiz;
 - o juiz de fato no degrau médio, como experimento medido na F0;
 - o nome do script, `ligar-no-kit.py`.
+
+## Nota da 1.5.0 (04/12/2026)
+
+A troca de D2 está no [041226-4-otimizacao-pela-f0](041226-4-otimizacao-pela-f0.md), linha 14. A fase
+aprovada passa a rodar até o fim sem `/clear`: a sessão conduz, e cada etapa vai a uma peça `etapa` em
+contexto novo. Isso troca o "cada fase numa sessão nova" desta análise (linhas 19 e 76). O resto das
+decisões daqui segue como está.

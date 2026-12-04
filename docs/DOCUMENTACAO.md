@@ -162,7 +162,7 @@ quanto contexto ela custa:
 |---|---|---|---|
 | Instrução permanente | O `CLAUDE.md`, e o `AGENTS.md` que aponta para ele | Em toda chamada, de todo agente | Pago em toda chamada; por isso curto |
 | Conhecimento sob demanda | A `spec/` e as skills (`spec`, `spec-analyze`, `consumo`, inventário, QA) | Quando a tarefa pede | Só o que se lê, e a classificação da tarefa decide quanto |
-| Execução delegada | Os subagentes `levantamento`, `mecanico`, `pleno`, `navegador` e `review` | Quando a sessão principal delega | Contexto próprio, que começa vazio; a sessão recebe só o resultado |
+| Execução delegada | Os subagentes `levantamento`, `mecanico`, `pleno`, `navegador`, `review` e `etapa` (o condutor de uma etapa da fase) | Quando a sessão principal delega | Contexto próprio, que começa vazio; a sessão recebe só o resultado |
 | Hooks do runtime | `safety-net`, `trava-pleno`, `trava-escrita` e oito avisos | Em eventos da sessão: antes e depois de uma ferramenta, ao receber o pedido, ao fim da resposta, na abertura | Nenhum enquanto calados; o aviso é uma linha |
 | Hooks do git | `pre-commit`, `commit-msg` e `pre-push` | No commit e no push, seja do agente, seja seu | Nenhum: rodam fora da sessão |
 | Verificadores | Os `verificar-*.sh` e o portão de entrega | Por comando, na gravação do grafo e no push | Só a saída do que falhou |
@@ -216,7 +216,7 @@ antes de repassar (seção 16B.1).
 O que **envelhece** em vez de faltar: a tabela de preços por milhão de tokens, que mora só no
 `.claude/precos.json` (campo `conferido_em`). Preço errado não quebra nada — só faz o valor em dólar
 sair torto; as contagens de token continuam certas. Preço que falta é outra coisa: o modelo sai
-`SEM PRECO`, com custo zero, e o medidor deixa de comparar o custo com a linha de base (seção 13).
+`SEM PRECO`: a linha do custo diz `sem preço` e o modelo, e o código de saída do medidor é 3. O medidor deixa de comparar o custo com a linha de base (seção 13).
 Por isso a tabela é do agente, e ninguém precisa lembrar dela: o `aviso-consumo` a confere todo dia
 e, quando ela falta, passa de 30 dias do `conferido_em` ou não tem um modelo em uso, lança o `pleno`
 para conferi-la na página do provedor (skill `consumo`, seção 0).
@@ -342,7 +342,7 @@ meu-projeto/
 ├── .claude/                   # tudo do runtime Claude Code. NÃO vai para o git
 │   ├── settings.json          # permissões (com os embutidos caros negados), rodapé de custo, hook de segurança
 │   ├── skills/                # spec, spec-analyze, consumo, inventário, QA
-│   ├── agents/                # mecanico, pleno, navegador, levantamento, review
+│   ├── agents/                # mecanico, pleno, navegador, levantamento, review, etapa
 │   ├── hooks/safety-net.sh    # trava de comando perigoso e de arquivo intocável
 │   ├── hooks/aviso-lote.py    # aviso de respostas seguidas com uma ferramenta só
 │   ├── hooks/aviso-delegacao.py  # aviso de sessão principal dirigindo Chrome
@@ -494,6 +494,27 @@ de compactar ou noutra sessão: a linha `retomar` do validador diz de onde segui
 de uma tarefa, a etapa para, a tarefa sobe de degrau pela regra de 1 strike, e as outras não mexem
 no arquivo dela.
 
+**A fase sem `/clear`.** A fase aprovada roda até o fim na mesma sessão de condução, sem `/clear`. A
+sessão manda cada etapa à peça `etapa`, num contexto novo, que delega as tarefas, faz a triagem, roda o
+portão e commita; a sessão não carrega o diff das tarefas. Para só em bloqueio, em portão vermelho
+depois de nova tentativa, em decisão do dono (merge, tag, publicação, cota ou direção) ou no limite de
+uso. No limite, a etapa para entre tarefas, e o condutor retoma pela linha `retomar` quando o runtime
+voltar.
+
+**O git da frente.** Cada frente trabalha no branch `frente/<nome>`, saído da `desenv`, com um commit por
+tarefa verde. Ao fim de cada etapa: `git fetch`, rebase na `origin/desenv`, suíte verde e `git push
+origin HEAD:desenv`, sem trocar de branch. No mesmo computador, cada frente tem o seu worktree. Conflito
+no rebase em arquivo da outra frente para a etapa: a etapa para, e o caso vai ao dono, porque o recorte
+errou. A skill `spec` traz o fluxo na seção "Executar uma etapa", e o `roteamento.md` do projeto, na
+seção do worktree da frente.
+
+**Comunicados entre frentes.** Cada frente escreve só no próprio arquivo vivo, na seção `## Comunicados
+para a outra frente`, com entradas datadas sobre o que bloqueia ou muda contrato para a outra, sempre
+com prova (arquivo:linha, ou comando e saída). Ninguém escreve no arquivo vivo da outra frente. Ao fim
+de cada etapa, depois do rebase, a frente lê essa seção no arquivo vivo da outra e trata o que a afeta
+antes de seguir. O arquivo é público como o repositório: não leva dado pessoal, nome de pessoa,
+instituição, outro projeto, caminho local, chave, token, senha nem dado crítico de infraestrutura.
+
 ### A profundidade é escolhida, não fixa
 
 Este é o primeiro desvio do padrão de mercado. Em vez de rodar as quatro fases sempre, a tarefa é
@@ -554,7 +575,7 @@ absorver o que passou a existir — o módulo novo entra no `produto.md`.
 
 Modelos de IA têm tamanhos e preços diferentes. Um modelo leve resolve uma edição mecânica tão
 bem quanto o pleno; o pleno é para decisão de arquitetura. O kit declara três degraus — leve,
-médio e pleno — e cinco papéis de executor, mais a sessão:
+médio e pleno — e cinco papéis de executor, mais o condutor da fase (`etapa`) e a sessão:
 
 | Papel | Claude Code, degrau | OpenCode, degrau | Para quê |
 |---|---|---|---|
@@ -562,6 +583,7 @@ médio e pleno — e cinco papéis de executor, mais a sessão:
 | Levantamento | `levantamento`, leve | `explore`, médio | Só leitura: onde se usa X, listar, contar, extrair fatos, conferir o inventário. Devolve `arquivo:linha` |
 | Executor mecânico | `mecanico`, leve | `mecanico`, leve | Tarefa fechada: rename, correção de lint, CRUD a partir de template |
 | Executor pleno | `pleno`, médio | `pleno`, forte | 1 a 3 arquivos, padrão conhecido, pode exercer julgamento local |
+| Condutor da fase | `etapa`, principal | `etapa`, principal | Conduz a fase aprovada etapa por etapa, num contexto novo: delega as tarefas, faz a triagem, roda o portão e commita. Tarefa solta não vai a ele: vai ao `mecanico` ou ao `pleno` |
 | Revisor | `review` | `review` | Confere o diff antes do commit, em tarefa grande |
 | Sessão | principal, forte | `opencode.json`, médio | Trabalho padrão, decisão e conversa com o usuário |
 
@@ -949,6 +971,12 @@ regra que decide **como** cada chamada é feita precisa estar carregada antes da
 | Rodapé de sessão | automático, a cada turno | Quanto contexto esta sessão já tem, quanto custou e até quando o cache vale. Verde até 120k, amarelo até 160k, **vermelho acima** (60% e 80% da janela de compactação) — vermelho quer dizer limpar antes da próxima tarefa. Os segmentos de custo e de cache estão em [O cache de contexto](#o-cache-de-contexto) |
 | Consumo | `python3 .claude/medir-consumo.py --dias 14` | Quanto foi gasto de verdade, lendo os transcripts das sessões, comparado com a linha de base. As linhas que ele imprime estão logo abaixo |
 | Preâmbulo de MCP | `python3 .claude/medir-mcp.py` | Quanto cada servidor MCP cobra em **toda** chamada, faça ele algo ou não |
+
+O `medir-consumo.py` tem uma opção e um código de saída próprios. `--sessao ID` mede só a sessão cujo id
+começa por `ID`, e os subagentes dela, o aninhado incluído; não traz o `DELTA`, o bloco `QUALIDADE` nem
+`--gravar-baseline`, que são da janela. Quando algum modelo fica sem preço, o relatório sai inteiro, a
+linha do custo diz `sem preço` e o modelo, e o código de saída é 3 (0 medido, 2 uso errado). O
+`ligar-no-kit.py --conferir` reprova sem a tabela de preço.
 
 O que o `medir-consumo.py` imprime, além do total:
 

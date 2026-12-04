@@ -4,6 +4,38 @@ Uma seção por versão, e cada versão é uma tag. O `atualizar.py` grava a ver
 (`spec/_fontes/kit.json`) quando todas as cópias diretas ficam em dia, e o `aviso-kit.py` avisa o
 usuário, na abertura da sessão, quando sai tag mais nova.
 
+## v1.5.0 (04/12/2026)
+
+- **O executor devolve um formato fixo e fica no critério.** Os executores dos dois runtimes
+  respondem em até 15 linhas, em `STATUS`, `FEITO`, `PROVA`, `DESVIOS` e `RESTA` (`ACHADOS` no
+  `levantamento`). O que parecer faltar vai a `RESTA`, e nada sai do critério. A cláusula do retorno
+  maior foi dispensada: o hook não vê o relatório do subagente, que chega como mensagem à parte.
+  (T-602, AC-602)
+- **O validador do plano pede uma verificação por cláusula.** No formato novo, cada `Então` e `E` do
+  critério de aceite ganha um item em `Verificação:`. Ele reprova o AC aberto sem `Então` ou com item a
+  menos. O critério concluído e o plano no formato antigo passam, este marcado como formato antigo. O
+  `feature.md` traz o formato novo. (T-604, AC-603)
+- **A revisão do fechamento é por cláusula, com prompt pronto.** Cada `Então` e `E` do AC ganha uma
+  revisão, com arquivo:linha: o teste que a prova e a borda que ele não exercita. O prompt pronto
+  (`revisao-fechamento.md`) vai ao `pleno`, com teto de 20 turnos e retorno de até 15 linhas. O prompt
+  da sessão cita a fonte por arquivo:linha, sem colar o texto, e confere com `grep` o nome citado.
+  (T-605, AC-604)
+- **A `etapa` conduz a fase aprovada até o fim, sem `/clear`.** Peça nova nos dois runtimes. A sessão
+  manda cada etapa a um condutor em contexto novo, que delega as tarefas, faz a triagem, roda o portão e
+  commita. Para só em bloqueio, em portão vermelho depois de nova tentativa, em decisão do dono ou no
+  limite de uso, e retoma pela linha `retomar`. (T-606, AC-605)
+- **O medidor não põe custo que não mediu.** Com modelo sem preço, a linha do custo diz `sem preço` e o
+  modelo, o relatório sai inteiro e o código de saída é 3. `--sessao ID` mede só a sessão cujo id
+  começa por ID e os subagentes dela. `ligar-no-kit.py --conferir` reprova sem a tabela de preço.
+  (T-601, AC-601)
+- **O combinado entre dois devs está na skill e no roteamento.** Cada frente trabalha no branch
+  `frente/<nome>`, saído da `desenv`, com um commit por tarefa verde. Ao fim de cada etapa: rebase na
+  `origin/desenv`, suíte verde e `git push origin HEAD:desenv`. Cada frente tem o seu worktree no mesmo
+  computador. Os comunicados entre frentes ficam só no arquivo vivo de cada uma, na seção
+  `## Comunicados para a outra frente`, sem dado pessoal nem caminho local. (T-609, AC-608)
+- **Status dos planos com data e motivo.** Cada plano em `docs/plans` diz `status:` (concluído,
+  absorvido, pendente, proposto ou aprovado), com a data e o motivo. (T-610, AC-609)
+
 ## v1.4.1 (04/12/2026)
 
 - **A atualização acerta o `allow` do `settings.json`.** O `settings.json` é copiado uma vez na
