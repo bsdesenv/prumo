@@ -1,6 +1,6 @@
 # Plano 4: AGENTS.md como arquivo de instrução
 
-> 19/11/2026 · kit `prumo` · status: proposto: o kit segue com o `AGENTS.md` como link do `CLAUDE.md` (`pecas/spec/templates/ambiente-ia.md:102`)
+> 19/11/2026 · kit `prumo` · status: proposto em 04/12/2026, o kit segue com o `AGENTS.md` como link do `CLAUDE.md` (`pecas/spec/templates/ambiente-ia.md:102`)
 > Plano 4 de 5 do [programa](191126-programa-kit-compartilhavel.md). Pronto quando: projeto novo nasce
 > com o conteúdo no `AGENTS.md` e o `CLAUDE.md` com o import e só o que é do Claude Code; projeto
 > atualizado é convertido sem perder nada; e a avaliação não mostra regressão. Versão: v1.6.0.

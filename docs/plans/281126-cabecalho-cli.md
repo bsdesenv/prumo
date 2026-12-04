@@ -1,6 +1,6 @@
 # Cabeçalho de produto para instalar, atualizar e remover
 
-> 28/11/2026 · kit `prumo` · status: concluído · branch `feat/instalador-npx`
+> 28/11/2026 · kit `prumo` · status: concluído em 28/11/2026, as tarefas da seção Execução estão `[concluida]` e o painel foi trocado pelo fio de prumo na v1.3.0 (CHANGELOG.md) · branch `feat/instalador-npx`
 
 **Objetivo:** transformar a abertura simples dos três comandos num painel de produto moderno, mais informativo e reconhecível, mantendo uma versão legível sem cor e o fluxo atual de cada comando.
 

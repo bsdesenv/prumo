@@ -1,6 +1,6 @@
 # Plano 5: spec no git, a porta de entrada e o segundo dev
 
-> 19/11/2026 · kit `prumo` · status: proposto: o `atualizar.py` não tem a opção `--porta` (conferido em 04/12/2026)
+> 19/11/2026 · kit `prumo` · status: proposto em 04/12/2026, o `atualizar.py` não tem a opção `--porta` (conferido em 04/12/2026)
 > Plano 5 de 5 do [programa](191126-programa-kit-compartilhavel.md). Antecipa da F4 o pacote de
 > partida e o modo time da [seção 4.6 do programa revisado](121126-programa-revisado.md). Pronto
 > quando: a porta (instalar, atualizar ou entrar) se decide por diagnóstico; quem chega sem a spec

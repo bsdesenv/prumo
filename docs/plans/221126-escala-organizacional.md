@@ -1,6 +1,6 @@
 # Escala organizacional: o que é do kit, o que é da plataforma e onde entra o GraphRAG
 
-> 22/11/2026 · kit `prumo` · status: proposto: a etapa 0 vem depois da etapa A do contexto de time, que segue proposta, e a `DOCUMENTACAO` não cita GraphRAG
+> 22/11/2026 · kit `prumo` · status: proposto em 04/12/2026, a etapa 0 vem depois da etapa A do contexto de time, que segue proposta, e a `DOCUMENTACAO` não cita GraphRAG
 > Estudo de engenharia de IA e plano de arquitetura de referência. Para quem trabalha sozinho, não
 > muda nada: toda peça de organização entra por sinal. A etapa 0 (doc e medida) vem depois da etapa A
 > do [plano de contexto de time](221126-contexto-de-time.md); as etapas 1 e 2 só com alvo, pelos

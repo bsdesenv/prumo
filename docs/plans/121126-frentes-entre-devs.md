@@ -2,7 +2,7 @@
 
 > **Substituído em 12/11/2026 por [121126-programa-revisado.md](121126-programa-revisado.md).** O que segue é histórico da sessão.
 >
-> 12/11/2026 · kit `prumo` · status: absorvido em parte pela D10 do [041226-4-otimizacao-pela-f0](041226-4-otimizacao-pela-f0.md), aprovada em 04/12/2026: o branch por frente, o commit por tarefa e o merge ao fim da etapa; a trava `.claude/frente` (linha 152) fica para depois
+> 12/11/2026 · kit `prumo` · status: absorvido em parte em 04/12/2026 pela D10 do [041226-4-otimizacao-pela-f0](041226-4-otimizacao-pela-f0.md), que aprovou dele o branch por frente, o commit por tarefa verde, o rebase na `origin/desenv` e o `merge --ff-only` ao fim da etapa, o CHANGELOG por frente, o worktree por frente e o conflito em arquivo alheio que para a etapa; a trava `.claude/frente` (linha 152) fica para depois
 > Faz parte do [programa kit profissional](121126-kit-profissional.md): os hubs entram na F1, a
 > trava nos dois runtimes na F2, o validador e o trailer na F3.
 > **A amostra vem de uma cópia local desatualizada de um projeto com dois devs.** Ela dá uma noção, não a medida, e

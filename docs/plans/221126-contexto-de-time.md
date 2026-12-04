@@ -1,6 +1,6 @@
 # Contexto de time: enxuto, curado e verificado
 
-> 22/11/2026 · kit `prumo` · status: proposto: começa depois do plano 5 de 19/11, que segue proposto
+> 22/11/2026 · kit `prumo` · status: proposto em 04/12/2026, começa depois do plano 5 de 19/11, que segue proposto
 > Começa depois do [plano 5](191126-5-spec-no-git-e-segundo-dev.md) lançado. A etapa A tem versão
 > própria; a etapa B é conteúdo da F4 Equipe do [programa revisado](121126-programa-revisado.md) e se
 > prova no piloto com vários devs que a F4 já prevê. Pronto quando: o que o time mantém e entra em toda

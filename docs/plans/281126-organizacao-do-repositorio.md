@@ -1,6 +1,6 @@
 # Organização do repositório: raiz limpa, o que é do projeto separado do que é do kit
 
-> 28/11/2026 · kit `prumo` · status: concluído, com desvios (seção 9)
+> 28/11/2026 · kit `prumo` · status: concluído em 28/11/2026, com desvios (seção 9); o `tests/raiz.test.py` guarda a raiz
 > Relacionado: [Plano 2, kit genérico e independente](191126-2-kit-generico-e-independente.md) (nomes e caminhos pessoais, em execução) e [Plano 3, doc para qualquer dev](191126-3-doc-para-qualquer-dev.md) (doc em duas camadas, proposto). Este plano não refaz o que eles fazem: cuida de onde cada coisa mora.
 > Pronto quando: a raiz tem só o que é contrato público e configuração; cada pasta responde "o que é" e "quem consome"; a instalação em projeto limpo não muda sem decisão; e uma trava impede a raiz de voltar a crescer.
 

@@ -1,6 +1,6 @@
 # Plano 1: travas que barram em qualquer falha
 
-> 19/11/2026 · kit `prumo` · status: concluído
+> 19/11/2026 · kit `prumo` · status: concluído em 19/11/2026, o plano registra "Plano concluído" (seção 9) e o `safety-net.sh` barra sem `python3` (`pecas/claude/hooks/safety-net.sh:58`)
 > Plano 1 de 5 do [programa](191126-programa-kit-compartilhavel.md). Pronto quando: nenhuma falha de
 > trava deixa o comando passar, nos dois runtimes; a trava desligada é avisada ao usuário; e um
 > projeto instalado e um atualizado provam isso. Versão: v1.4.0, minor porque leva junto o que já está

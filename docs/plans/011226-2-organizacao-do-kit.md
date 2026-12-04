@@ -1,6 +1,6 @@
 # Organização do kit: a raiz por papel, sem quebrar quem já instalou
 
-**Data:** 01/12/2026 · status: concluído, na v1.7.0
+**Data:** 01/12/2026 · status: concluído em 01/12/2026, o layout por papel (`pecas/`, `instalador/`, `manutencao/`, `tests/`) está na v1.0.0 (`git ls-tree v1.0.0`) e o `tests/raiz.test.py` o guarda; a v1.7.0 do registro é a numeração de antes do v1.0.0 (o CHANGELOG.md abre nele)
 
 Antes da primeira publicação no npm, o dono perguntou se a organização do repositório é a que um
 engenheiro sênior faria, porque o `files` do `package.json` lista 25 pastas e arquivos. A lista em si

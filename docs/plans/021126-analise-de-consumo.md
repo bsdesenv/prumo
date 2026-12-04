@@ -1,6 +1,6 @@
 # Análise de consumo automática: a IA julga a economia contra a qualidade e propõe melhorias
 
-> 02/11/2026 · kit `prumo` · status: concluído
+> 02/11/2026 · kit `prumo` · status: concluído em 04/12/2026, a skill `consumo` (`pecas/spec/consumo/SKILL.md`) e o `aviso-consumo.py` estão no kit, e o CHANGELOG.md, v1.1.0, os cita
 > Feature: nenhuma. É evolução do próprio kit. Nasceu no projeto piloto, onde fica a instância e a prova com
 > dado real: o plano da instância, no `docs/plans/` dele.
 

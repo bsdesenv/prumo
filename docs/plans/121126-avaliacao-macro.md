@@ -2,7 +2,7 @@
 
 > **Substituído em 12/11/2026 por [121126-programa-revisado.md](121126-programa-revisado.md).** O que segue é histórico da sessão.
 >
-> 12/11/2026 · kit `prumo` · status: absorvido pelo [121126-programa-revisado](121126-programa-revisado.md), aprovado em 12/11/2026, como diz o aviso acima
+> 12/11/2026 · kit `prumo` · status: absorvido em 12/11/2026 pelo [121126-programa-revisado](121126-programa-revisado.md), que o substitui (aviso acima e linha 4 do programa)
 > Parecer. Nada foi alterado no kit; as mudanças da seção 6 esperam decisão.
 
 ## 1. Veredito

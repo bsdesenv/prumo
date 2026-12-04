@@ -1,6 +1,6 @@
 # Paralelismo seguro no plano: DAG, contratos e ondas
 
-> 30/10/2026 · kit `prumo` · status: concluído
+> 30/10/2026 · kit `prumo` · status: concluído em 04/12/2026, o `verificar-plano.sh` barra ciclo e arquivo em duas frentes (fixtures `reprova-ciclo.md` e `reprova-arquivo-em-duas-frentes.md`)
 > Feature: nenhuma. É evolução do próprio kit, não de um produto instalado.
 
 ## 1. Contexto

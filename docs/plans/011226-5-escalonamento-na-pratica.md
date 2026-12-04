@@ -1,6 +1,6 @@
 # O escalonamento na prática: por que o médio leva quase todo o trabalho delegado
 
-> 01/12/2026 · `prumo` · status: concluído; M1, M2 e M3 aprovadas pelo dono em 02/12 e executadas no [plano 021226](021226-medida-do-escalonamento.md)
+> 01/12/2026 · `prumo` · status: concluído em 02/12/2026, M1, M2 e M3 aprovadas pelo dono e executadas no [plano 021226](021226-medida-do-escalonamento.md) (commit 6dcb810, v1.1.0)
 > Relacionado: `pecas/spec/templates/roteamento.md` ("o degrau sai do que resta decidir, não do tamanho"); [F1 Custo, seção 6](131126-f1-custo.md); [plano 3](011226-3-vitrine-e-tabela-dos-runtimes.md), em que a vitrine passa a contar o escalonamento como direção, e por isso ele precisa ser verdade.
 > Pronto quando: cada pergunta da seção 2 tem número e fonte, há um diagnóstico, e as mudanças propostas têm indicador e decisão do dono. A execução das mudanças vira um plano próprio.
 

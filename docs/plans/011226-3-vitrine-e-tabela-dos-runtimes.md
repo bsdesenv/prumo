@@ -1,6 +1,6 @@
 # A vitrine mostra o caminho, não a economia, e a tabela dos runtimes diz o que o código faz
 
-> 01/12/2026 · kit `prumo` · status: concluído
+> 01/12/2026 · kit `prumo` · status: concluído em 01/12/2026, o `1/15` não consta do README.md, do `docs/site/index.html` nem da `docs/DOCUMENTACAO.md` (`git grep '1/15'` vazio) e o CHANGELOG.md, v1.0.0, traz a tabela dos runtimes
 > Relacionado: [F1 Custo](131126-f1-custo.md), de onde vem o "1/15"; [Medição honesta](011226-4-medicao-honesta.md), que é o que permite voltar a falar de custo; [O escalonamento na prática](011226-5-escalonamento-na-pratica.md).
 > Pronto quando: o README e o site não prometem economia com número, o escalonamento aparece como direção, a tabela dos runtimes da seção 17.1 bate com o código linha a linha e as frases que a contradiziam saíram.
 

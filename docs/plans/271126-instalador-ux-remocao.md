@@ -1,6 +1,6 @@
 # Instalador com cara de produto: apresentação de terminal e remover
 
-> 27/11/2026 · kit `prumo` · status: concluído: as 12 tarefas estão `[concluida]`, e o [281126-trio-cli-experiencia](281126-trio-cli-experiencia.md) (linha 145) diz que a experiência atual as implementa · branch `feat/instalador-npx`
+> 27/11/2026 · kit `prumo` · status: concluído em 04/12/2026, as 12 tarefas estão `[concluida]`, e o [281126-trio-cli-experiencia](281126-trio-cli-experiencia.md) (linha 145) diz que a experiência atual as implementa · branch `feat/instalador-npx`
 
 **Resumo**
 

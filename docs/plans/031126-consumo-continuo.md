@@ -1,6 +1,6 @@
 # Consumo contínuo: o projeto mede, o kit corrige, a atualização leva a todos
 
-> 03/11/2026 · kit `prumo` · status: concluído
+> 03/11/2026 · kit `prumo` · status: concluído em 04/12/2026, o CHANGELOG.md, v1.1.0, traz o aviso de consumo, a tabela de preço do agente e o retrabalho por executor, e a atualização leva as peças aos projetos
 > Nasceu no projeto piloto, no primeiro parecer de consumo depois do
 > [021126](021126-analise-de-consumo.md). A medição é de lá.
 

@@ -1,6 +1,6 @@
 # Cache de contexto: o que a instalação do kit organiza, mede e avisa
 
-> 26/11/2026 · kit `prumo` · status: concluído: o portão do preâmbulo (`pecas/scripts/verificar-preambulo.sh`, `tests/verificar-preambulo.test.sh`) e a seção do cache de contexto da `DOCUMENTACAO` estão no kit
+> 26/11/2026 · kit `prumo` · status: concluído em 04/12/2026, as 7 tarefas têm peça no kit: preço único no `precos.json` (lido pelo medidor, pelo statusline e pelos avisos), TTL real no `aviso-contexto.py`, número nativo no `statusline.py`, taxa de acerto no `medir-consumo.py`, aviso de `PROMPT_CACHING` no `aviso-consumo.py`, o `verificar-preambulo.sh` e a seção do cache na `DOCUMENTACAO`
 
 **Resumo**
 

@@ -1,6 +1,6 @@
 # Loop engineering no kit: estudo conferido, revisão e travas
 
-> 30/10/2026 · kit `prumo` · status: concluído
+> 30/10/2026 · kit `prumo` · status: concluído em 04/12/2026, o `aviso-plano.py` e o `verificar-plano.sh` estão no kit, com teste (`pecas/claude/hooks/aviso-plano.test.py`)
 > Continua [301026-paralelismo-seguro.md](301026-paralelismo-seguro.md). Feature: nenhuma.
 
 ## 1. Contexto

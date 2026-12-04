@@ -1,6 +1,6 @@
 # Plano 3: doc para qualquer dev
 
-> 19/11/2026 · kit `prumo` · status: concluído, com o item 5 adiado e o 7 em parte (seção 9); o kit abriu ao público em 01/12/2026 ([011226-abertura-publica](011226-abertura-publica.md))
+> 19/11/2026 · kit `prumo` · status: pendente em 04/12/2026, a entrega 5 está adiada e a 7 em parte (seção 9): a prova de seguir só o README passou no OpenCode e falta a do Claude Code; o kit abriu ao público em 01/12/2026 ([011226-abertura-publica](011226-abertura-publica.md))
 > Plano 3 de 5 do [programa](191126-programa-kit-compartilhavel.md). Pronto quando: um dev que nunca
 > viu o kit, numa máquina limpa, clona o kit e, só com o pedido, instala num projeto Laravel + Quasar
 > e atualiza um projeto, seguindo só o README; e cada assunto tem um dono na doc. Sem versão própria: não

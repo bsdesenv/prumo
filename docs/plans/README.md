@@ -17,8 +17,8 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
 | 13/11/2026 | [F2 Plataforma: a atualização mecânica, a versão e as respostas da instalação](131126-f2-plataforma.md) | pendente |
 | 19/11/2026 | [Programa: kit pronto para compartilhar](191126-programa-kit-compartilhavel.md) | pendente |
 | 19/11/2026 | [Plano 1: travas que barram em qualquer falha](191126-1-travas-que-barram.md) | concluído |
-| 19/11/2026 | [Plano 2: kit genérico e independente](191126-2-kit-generico-e-independente.md) | concluído, com o item 9 em parte |
-| 19/11/2026 | [Plano 3: doc para qualquer dev](191126-3-doc-para-qualquer-dev.md) | concluído, com o item 5 adiado e o 7 em parte |
+| 19/11/2026 | [Plano 2: kit genérico e independente](191126-2-kit-generico-e-independente.md) | pendente: a entrega 9 em parte |
+| 19/11/2026 | [Plano 3: doc para qualquer dev](191126-3-doc-para-qualquer-dev.md) | pendente: a entrega 5 adiada e a 7 em parte |
 | 19/11/2026 | [Plano 4: AGENTS.md como arquivo de instrução](191126-4-agents-md.md) | proposto |
 | 19/11/2026 | [Plano 5: spec no git, a porta de entrada e o segundo dev](191126-5-spec-no-git-e-segundo-dev.md) | proposto |
 | 22/11/2026 | [Contexto de time: enxuto, curado e verificado](221126-contexto-de-time.md) | proposto |

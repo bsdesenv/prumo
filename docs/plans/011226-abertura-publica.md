@@ -1,6 +1,6 @@
 # Abertura pública: repositório limpo, README de entrada e site
 
-**Data:** 01/12/2026 · status: concluído: público, com o site no ar e a v1.6.0 no npm
+**Data:** 01/12/2026 · status: concluído em 01/12/2026, o repositório é público (`gh repo view`: PUBLIC), o site está em `docs/site/` com o `.github/workflows/site.yml` e o pacote `@bsdesenv/prumo` está no npm (`npm view @bsdesenv/prumo version`: 1.4.1); a v1.6.0 do registro é a numeração de antes do v1.0.0
 
 O dono pediu o README como porta de entrada (o porquê, o começo e o guia de comandos), um site no
 GitHub Pages em `prumo.bsdesenv.com.br` e o repositório público, sem que nada tenha vazado em

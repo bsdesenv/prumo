@@ -1,6 +1,6 @@
 # Uma experiência profissional e coerente para instalar, atualizar e remover
 
-> 28/11/2026 · kit `prumo` · status: concluído · branch `feat/instalador-npx`
+> 28/11/2026 · kit `prumo` · status: concluído em 28/11/2026, as tarefas da seção 4 estão `[concluida]` e o `atualizar` corre no fio de prumo desde a v1.3.0 (CHANGELOG.md) · branch `feat/instalador-npx`
 
 **Objetivo:** fechar a diferença visual entre os três verbos, levando o `atualizar` à mesma clareza do `instalar` e do `remover`, sem mudar o que cada comando escreve nem como se automatiza.
 
