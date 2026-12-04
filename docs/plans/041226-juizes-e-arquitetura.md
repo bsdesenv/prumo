@@ -22,7 +22,7 @@
   de entrar sem pergunta.
 - **A arquitetura e os nomes foram para o plano do kit**, que o dono adotou: seção 2, "O código do
   prumo". Aqui fica o que a versão do juiz faz com eles (seção 6). O plano do kit também passa a se
-  executar por fase, cada uma num arquivo vivo: ele tem 83 KB, e o próprio kit pede cerca de 10 KB
+  executar por fase, cada uma num arquivo vivo: ele tem 99 KB, e o próprio kit pede cerca de 10 KB
   (`pecas/spec/templates/operacao-barata.md:62`).
 - **A economia do prumo passa a valer no próprio kit** ([análise de 04/12/2026](041226-2-economia-no-proprio-kit.md)):
   hoje a delegação daqui não economiza, porque não há degrau barato.

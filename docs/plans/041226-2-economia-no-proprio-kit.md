@@ -74,7 +74,7 @@ Nada se instala no kit, nada se copia e nada vai ao pacote.
 
 - **A ordem:** isto, a F0 (1.4.1), a versão do juiz (1.5.0), a F1 e as fases seguintes.
 - **Cada fase numa sessão nova,** que lê o arquivo vivo da fase, de cerca de 10 KB, e não os planos
-  inteiros (99 KB e 17 KB).
+  inteiros (99 KB e 22 KB).
 - **A sessão principal orquestra.** Ela monta o grafo, manda cada tarefa ao executor dela com o
   `contexto` mínimo e faz a triagem do review. O que um executor pode ler e editar, ela não lê nem edita.
 - **O degrau de cada tarefa:**

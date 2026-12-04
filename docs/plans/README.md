@@ -44,3 +44,4 @@
 | 03/12/2026 | [O kit dono do código, o projeto dono dos dados: o fim das instâncias mistas](031226-o-kit-dono-do-codigo.md) | aprovado |
 | 04/12/2026 | [O juiz independente no prumo: o portão antes do código](041226-juizes-e-arquitetura.md) | aprovado |
 | 04/12/2026 | [A economia do prumo no próprio kit](041226-2-economia-no-proprio-kit.md) | proposto |
+| 04/12/2026 | [F0 — v1.4.1: os defeitos que travam hoje (arquivo vivo da fase)](041226-3-f0-os-defeitos-que-travam.md) | proposto |

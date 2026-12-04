@@ -45,7 +45,7 @@ versão, da que custa mais a cada atualização para a que custa menos:
 | F0 | 1.4.1 | Cinco dos seis defeitos: hook para peça ausente na instalação, o remover, o projeto só com OpenCode, a lacuna do inventário, os comandos que só o GNU tem | Barram projeto em uso |
 | Juiz | 1.5.0 | O portão com juiz antes do código, opcional, recomendado e medido, com a escada do contraditório ([parecer de 04/12/2026](041226-juizes-e-arquitetura.md)) | Peça sem lacuna; da F1, traz só o "entra só com sim" |
 | F1 | 1.6.0 | A base e o código no lugar (estrutura e nomes), sem mudar comportamento | Todas as fases seguintes usam |
-| F2 | 1.7.0 | Predefinições por stack e fixtures em camadas (o sexto defeito) | O deny genérico barra código fora do Laravel |
+| F2 | 1.7.0 | Predefinições por stack e fixtures em camadas (V4) | O deny genérico barra código fora do Laravel |
 | F3 | 1.8.0 | Configuração gerada, com a base no arquivo | É o maior custo contínuo: cada entrada nova do kit pede um remendo |
 | F4 | 1.9.0 | Os sete scripts viram peça | Nenhum mudou desde a v1.0.0: o ganho vem no próximo conserto |
 | F5 | 1.10.0 | Agentes gerados | |
@@ -986,7 +986,7 @@ formas durante a transição:
   lista `mcp__*` do pleno acompanha o `.mcp.json` à mão (juiz 1).
 - **O modelo.**
   - No Claude, cada agente tem uma chave (`modelos.claude.<agente>`), com o papel como padrão. Assim,
-    o mecanico em haiku e o levantamento em sonnet convivem, como hoje (juiz 2).
+    o mecanico em haiku e o levantamento em sonnet podem conviver, como hoje (juiz 2).
   - No OpenCode, o arquivo do agente sai sem a linha `model:`, porque a do arquivo vence a da config
     (juiz 5). O modelo vai para o `opencode.json` da máquina (`agent.<nome>.model`), e o agente fica
     igual em toda máquina.
