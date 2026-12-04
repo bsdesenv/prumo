@@ -89,11 +89,10 @@ Verificação:
 
 #### AC-602 — O executor devolve o formato fixo e fica no critério
 - Então os executores de D3 pedem o retorno e trazem as regras de D4
-- E no Claude Code o retorno maior gera aviso
+- Dispensada, sem verificação: a cláusula do aviso do retorno maior no Claude Code. Motivo: CANCELADA em 04/12/2026: no Claude Code o resultado da ferramenta Agent é só a nota de lançamento e o relatório chega como mensagem à parte (observado em 04/12/2026), então o hook não veria o relatório; os retornos pesaram uns 17 mil tokens na F0. Caminho futuro, se a medição voltar a mostrar retorno longo: hook SubagentStop, que vê a última mensagem do subagente.
 
 Verificação:
 1. `python3 tests/agentes.test.py` (casos do formato e das regras)
-2. `python3 pecas/claude/hooks/aviso-leitura.test.py` (caso do retorno maior)
 
 #### AC-603 — Cada cláusula tem verificação
 - Então, no formato novo, o validador reprova o AC aberto sem `Então` ou com item a menos
@@ -114,12 +113,13 @@ Verificação:
 2. `python3 tests/skill-spec.test.py` (caso da fonte)
 
 #### AC-605 — A fase aprovada roda até o fim sem `/clear`
-- Então a peça `etapa` existe nos dois runtimes, e instalar e atualizar a copiam
+- Então a peça `etapa` existe nos dois runtimes, e o roteiro do ATUALIZAR.md traz a etapa nos dois runtimes, como o mecanico e o pleno (o atualizar.py não copia agente de nenhum tipo)
 - E a skill conduz etapa por etapa, com o portão por script e as paradas de D2 e D8
 
 Verificação:
 1. `python3 tests/etapa.test.py && python3 tests/manifesto.test.py` (a etapa no manifesto e nos dois runtimes)
 2. `python3 tests/skill-spec.test.py` (caso do condutor)
+3. `grep -n 'etapa' ATUALIZAR.md` (o roteiro traz a etapa; executado pela T-607)
 
 #### AC-606 — A rodada chega a quem instala
 - Então o CHANGELOG, o ATUALIZAR, o COMO-REPLICAR e a DOCUMENTACAO dizem o que mudou
@@ -179,14 +179,14 @@ justificativa: 9 tarefas; medidor, executores e validador abrem juntos; a skill 
 - verifica: python3 tests/agentes.test.py
 - executor: mecanico
 
-### T-603 — O aviso do retorno maior [pendente]
+### T-603 — O aviso do retorno maior: CANCELADA em 04/12/2026 [concluida]
 - refs: AC-602
 - depende: T-602
 - escreve: pecas/claude/hooks/aviso-leitura.py, pecas/claude/hooks/aviso-leitura.test.py, pecas/claude/settings.json, tests/atualizar-ajustes.test.py
 - possui: -
 - le: formato-retorno
 - contexto: D3; pecas/claude/settings.json:224-230
-- prova: acima do teto avisa, abaixo não; o projeto atualizado ganha o gancho; as negações não mudam
+- prova: CANCELADA em 04/12/2026: no Claude Code o resultado da ferramenta Agent é só a nota de lançamento e o relatório chega como mensagem à parte (observado em 04/12/2026), então o hook não veria o relatório; os retornos pesaram uns 17 mil tokens na F0. Caminho futuro, se a medição voltar a mostrar retorno longo: hook SubagentStop, que vê a última mensagem do subagente.
 - verifica: python3 pecas/claude/hooks/aviso-leitura.test.py
 - executor: pleno
 - decidir: o teto, e se o Agent entra no matcher de hoje ou num gancho próprio, sem mexer no `atualizar.py` (se ele não levar o gancho ao projeto, volta como bloqueio)
@@ -228,8 +228,8 @@ justificativa: 9 tarefas; medidor, executores e validador abrem juntos; a skill 
 - decidir: o aninhamento no OpenCode, testado com `opencode run`, e a retomada com árvore suja
 
 ### T-607 — A rodada chega a quem instala [pendente]
-- refs: AC-606
-- depende: T-601, T-603, T-604, T-606, T-609, T-610
+- refs: AC-605, AC-606
+- depende: T-601, T-604, T-606, T-609, T-610
 - motivo_depende: documenta e empacota o que elas entregam
 - escreve: CHANGELOG.md, ATUALIZAR.md, COMO-REPLICAR.md, docs/DOCUMENTACAO.md, docs/plans/041226-juizes-e-arquitetura.md, docs/plans/041226-2-economia-no-proprio-kit.md
 - possui: -
