@@ -111,7 +111,7 @@ justificativa: 12 tarefas em 5 etapas; as etapas 1 e 2 têm 4 independentes cada
 - executor: pleno
 - decidir: como o teste reconhece a alternativa declarada e ignora comentário, prosa e o próprio teste, e a alternativa do date -d
 
-### T-504 — Os casos do harness sem a negação do Laravel [em-andamento]
+### T-504 — Os casos do harness sem a negação do Laravel [concluida]
 - refs: AC-508
 - depende: -
 - escreve: pecas/claude/hooks/safety-net.test.sh

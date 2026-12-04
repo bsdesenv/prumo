@@ -244,8 +244,12 @@ fi
 # resultado. Os casos que passam provam que a conferencia a mais nao barra o que ja passava.
 LINK_DIR="$(mktemp -d)"
 FORA="$(mktemp -d)"
+# Raiz propria dos casos da poda: o hook copiado e um settings.json de duas linhas, a pasta generica
+# (pasta/interna) e o .env. A negacao e do harness e nao do projeto, que pode tirar a de
+# bootstrap/cache (Laravel) sem quebrar o caso.
+RAIZ2="$(mktemp -d)"
 DENTRO="$(mktemp -d "$RAIZ/.safety-net-arvore.XXXXXX")"
-trap 'rm -f "$LOG_TMP" "$LINK_DIR/raiz" "$LINK_DIR/sub" "$DENTRO/.env" "$DENTRO/ext" "$DENTRO/inner"; rm -rf "$DENTRO/bootstrap"; rmdir "$LINK_DIR" "$DENTRO" 2>/dev/null; rm -rf "$ARVORE" "$REPO" "$FORA"' EXIT
+trap 'rm -f "$LOG_TMP" "$LINK_DIR/raiz" "$LINK_DIR/raiz2" "$LINK_DIR/sub" "$DENTRO/.env" "$DENTRO/ext"; rmdir "$LINK_DIR" "$DENTRO" 2>/dev/null; rm -rf "$ARVORE" "$REPO" "$FORA" "$RAIZ2"' EXIT
 ln -s "$RAIZ" "$LINK_DIR/raiz"
 ln -s "$DENTRO" "$LINK_DIR/sub"
 L="$LINK_DIR/raiz"
@@ -253,8 +257,13 @@ printf 'X=1\n' > "$FORA/app.env"
 mkdir "$FORA/ext" && printf 'X=1\n' > "$FORA/ext/.env" && printf 'X\n' > "$FORA/ext/livre.txt"
 ln -s "$FORA/app.env" "$DENTRO/.env"
 ln -s "$FORA/ext" "$DENTRO/ext"
-mkdir -p "$DENTRO/bootstrap/cache" && printf 'X=1\n' > "$DENTRO/bootstrap/cache/.env"
-ln -s "$DENTRO/bootstrap" "$DENTRO/inner"
+HOOK_REL="${DIR#"$RAIZ"/}"
+mkdir -p "$RAIZ2/$HOOK_REL" "$RAIZ2/pasta/interna"
+cp "$HOOK" "$RAIZ2/$HOOK_REL/safety-net.sh"
+printf '{"permissions":{"deny":["Read(**/.env*)","Read(**/pasta/interna/**)"]}}\n' > "$RAIZ2/$HOOK_REL/../settings.json"
+printf 'X=1\n' > "$RAIZ2/pasta/interna/.env"
+ln -s "$RAIZ2/pasta" "$RAIZ2/inner"
+ln -s "$RAIZ2" "$LINK_DIR/raiz2"
 ARVORE_REL="${ARVORE#"$RAIZ"/}"
 REPO_REL="${REPO#"$RAIZ"/}"
 DENTRO_REL="${DENTRO#"$RAIZ"/}"
@@ -268,7 +277,7 @@ print(json.dumps({"tool_name": f, "cwd": os.environ["CWD"], "tool_input": dados}
     motivo="$(printf '%s' "$entrada" | SAFETY_NET_LOG="$LOG_TMP" bash "$1/${DIR#"$RAIZ"/}/safety-net.sh" 2>&1 >/dev/null)"
     codigo_real=$?
     onde=direto
-    [ "$1" = "$L" ] && onde="pelo link"
+    case "$1" in "$LINK_DIR"/*) onde="pelo link" ;; esac
     # Barrar pelo motivo certo: erro interno do juiz tambem sai 2, e nao prova a lista.
     if [ "$2" = BLOQUEIA ] && [ "$codigo_real" -eq 2 ] && printf '%s' "$motivo" | grep -q 'arquivo intocavel'; then
         PASSOU=$((PASSOU + 1))
@@ -296,15 +305,17 @@ for r in "$RAIZ" "$L"; do
     por_raiz "$r" PASSA Bash "grep -rn X $DENTRO_REL/ext --exclude=.env"
     por_raiz "$r" PASSA Read "$r/$DENTRO_REL/ext/livre.txt"
     por_raiz "$r" PASSA Bash "cat $FORA/app.env"
-    # A poda de sempre: a pasta da lista (bootstrap/cache) nao e descida, mas o mesmo lugar por
-    # outro nome (inner) e, e o .env de la barra, como na v1.3.0.
-    por_raiz "$r" BLOQUEIA Bash "grep -rn X $DENTRO_REL/inner"
-    por_raiz "$r" PASSA Bash "grep -rn X $DENTRO_REL/bootstrap"
+done
+# A poda de sempre: a pasta da lista (pasta/interna) nao e descida, mas o mesmo lugar por outro nome
+# (inner) e, e o .env de la barra, como na v1.3.0. A lista e a da raiz propria, com a pasta generica.
+for r in "$RAIZ2" "$LINK_DIR/raiz2"; do
+    por_raiz "$r" BLOQUEIA Bash "grep -rn X inner"
+    por_raiz "$r" PASSA Bash "grep -rn X pasta"
 done
 # Atalho de fora para uma pasta do projeto: o .env dela e o mesmo de dentro.
 por_raiz "$RAIZ" BLOQUEIA Bash "cat $LINK_DIR/sub/.env"
-rm -f "$L" "$LINK_DIR/sub" "$DENTRO/.env" "$DENTRO/ext" "$DENTRO/inner"; rm -rf "$DENTRO/bootstrap"
-rmdir "$LINK_DIR" "$DENTRO"; rm -rf "$FORA"
+rm -f "$L" "$LINK_DIR/raiz2" "$LINK_DIR/sub" "$DENTRO/.env" "$DENTRO/ext"
+rmdir "$LINK_DIR" "$DENTRO"; rm -rf "$FORA" "$RAIZ2"
 
 echo "safety-net: $PASSOU passaram, $FALHOU falharam"
 
