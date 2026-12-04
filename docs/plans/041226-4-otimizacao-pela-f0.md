@@ -1,6 +1,6 @@
 # A otimização pela F0: medidor, laço, regras e revisão
 
-> 04/12/2026 · kit `prumo` · arquivo vivo · status: aprovado em 04/12/2026, conferido pelo juiz de nível 2 · frente A · branch `frente/otimizacao`
+> 04/12/2026 · kit `prumo` · arquivo vivo · status: concluído em 04/12/2026, conferido pelo juiz de nível 2 · frente A · branch `frente/otimizacao`
 > Os números vêm da [F0](041226-3-f0-os-defeitos-que-travam.md), medidos na transcrição dela. O código
 > segue a seção 2 do [plano do kit](031226-o-kit-dono-do-codigo.md).
 
@@ -285,3 +285,23 @@ justificativa: 9 tarefas; medidor, executores e validador abrem juntos; a skill 
   cláusula.
 
 ## Execução
+
+- **Etapa 1** (T-601, T-602, T-604, T-605, T-610): commits 6cb887d=T-602, c5ab6d0=T-604, 2063366=T-605,
+  dc691bc e d1c226f=T-610, e7746a3=T-601, 23a05c3=fix do avaliar (T-601, a saída 3 do medidor). Esses
+  commits não citam o id: a reescrita foi dispensada porque a trava barrou; o mapa fica aqui.
+- **Etapa 2**: T-606 (a peça `etapa`, com o condutor nomeado na skill como subagente `etapa`) → 21fd21e;
+  T-603 cancelada (bac0f5e).
+- **Etapa 3**: T-609 → 3c82084, com os comunicados entre frentes e o `push HEAD:desenv`.
+- **Etapa 4**: T-607 → b80ee6f, e a revisão por cláusula com dois reparos de prova.
+- **Desvios**: duas sessões rodaram a etapa 1; o fix do avaliar veio depois dela. A T-603 foi
+  cancelada: no Claude Code o resultado da ferramenta Agent é só a nota de lançamento e o relatório
+  chega como mensagem à parte (04/12/2026), então o hook não o veria; caminho futuro, um hook
+  `SubagentStop`. O `tests/agentes.test.py` entrou no escreve da T-606 (9 cópias, 5 do Claude e 4 do
+  opencode). O AC-605 deixou de dizer que o atualizar copia a etapa: o roteiro do ATUALIZAR.md a traz
+  (o `atualizar.py` não copia agente). A cláusula dos comunicados entrou no AC-608 a pedido do dono. A
+  integração é por `git push origin HEAD:desenv`, sem trocar de branch. T-607 no leve, pela pergunta do
+  degrau aprovada no 041226-6.
+- **Roteamento:** leve 5, pleno 5, nesta sessão (a etapa 1 rodou em outra); subidas: nenhuma. Pela regra
+  nova seriam do leve: T-605, T-607 e T-609, e a T-606 partida em duas. Custo medido por agente
+  (sessão 93504a60, a da etapa 1): pleno US$ 2.47, mecanico US$ 0.03; (sessão 1c783256, esta): pleno
+  US$ 5.20, mecanico US$ 0.18. Sessões inteiras: US$ 18.56 e US$ 32.61.
