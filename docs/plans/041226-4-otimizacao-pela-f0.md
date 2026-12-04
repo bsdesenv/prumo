@@ -1,6 +1,6 @@
 # A otimização pela F0: medidor, laço, regras e revisão
 
-> 04/12/2026 · kit `prumo` · arquivo vivo · status: proposto, conferido pelo juiz de nível 2 · branch `desenv`
+> 04/12/2026 · kit `prumo` · arquivo vivo · status: aprovado em 04/12/2026, conferido pelo juiz de nível 2 · frente A · branch `frente/otimizacao`
 > Os números vêm da [F0](041226-3-f0-os-defeitos-que-travam.md), medidos na transcrição dela. O código
 > segue a seção 2 do [plano do kit](031226-o-kit-dono-do-codigo.md).
 
@@ -43,11 +43,12 @@
   Pleno, com teto e formato fixo. A skill não tem segunda opinião (a da F0 bateu no teto sem relatório):
   o contraditório é dos juízes.
 - **D7. Componentização.** Está no plano do kit (F1 e, na 1.8.0, F3), e a F0 mediu o custo de esperar:
-  9 arquivos passam de 600 linhas, e o `atualizar.py` tem 1.389. Decisão do dono neste plano: a rodada
-  seguinte, pelo laço, antecipa a primeira tarefa da F1 como está (nomes, camadas, teste de arquitetura,
-  teto de 600 linhas; `031226:385-392`) e a divisão estrutural do `atualizar.py` e do teste dele, que só
-  move grupos coesos para módulos: ele escreve como hoje até a F3 (`:296-301`), onde fica o planejar e
-  executar. Juízes de nível 3, porque esse código instala a trava.
+  9 arquivos passam de 600 linhas, e o `atualizar.py` tem 1.389. Decisão do dono: vira a frente B, do
+  dev 2, no [041226-5](041226-5-componentes-do-atualizar.md), em paralelo com esta. Ela divide o
+  `atualizar.py` e o teste dele em módulos pelas camadas da seção 2, ainda dentro de `instalador/`, e traz
+  o teste de arquitetura com o teto de 600 linhas; ele escreve como hoje até a F3 (`031226:296-301`). A
+  troca de nomes da F1 mexe em tudo e fica para depois das duas frentes. Juízes de nível 3, porque esse
+  código instala a trava.
 - **D8. Limite sem adivinhar.** A etapa se retoma pela linha `retomar`, porque cada tarefa é um commit;
   no limite, para entre tarefas, devolve `STATUS: limite`, e o condutor retoma quando o runtime voltar.
   O paralelismo é o `limite:` do grafo, igual nos dois runtimes.
@@ -64,6 +65,13 @@
 
   Sem bajulação: alegação e caminhos, nunca a conclusão; sem cota; achado só com prova; "nada achado"
   lista o que conferiu. Base: as lentes do BMAD e a calibração da F0 (10 e 9 de 13 sozinhos, 13 juntos).
+- **D10. O combinado entre dois devs.** Cada frente trabalha no seu branch, `frente/<nome>`, saído da
+  `desenv`, e faz um commit por tarefa verde. Ao fim de cada etapa: `git fetch`, rebase na
+  `origin/desenv`, suíte verde, `merge --ff-only` na `desenv` e push. A frente 0, quando houver, entra
+  antes das outras. Cada frente escreve a sua entrada do CHANGELOG no merge. No mesmo computador, cada
+  frente tem o seu worktree. Conflito em arquivo da outra frente para a etapa e vai ao dono: o recorte
+  errou. O resto do `121126` (a trava `.claude/frente`) fica para depois. A T-609 põe isto na skill; a
+  T-610 limpa o status dos planos antigos.
 
 ## Critérios de aceite
 
@@ -125,20 +133,28 @@ Verificação:
 3. local: `python3 pecas/claude/medir-consumo.py --sessao 93504a60`
 4. `grep -n 'caçador de regressão' docs/plans/041226-juizes-e-arquitetura.md && grep -n '041226-4' docs/plans/041226-2-economia-no-proprio-kit.md`
 
-#### AC-607 — A componentização está desenhada e julgada
-- Então o arquivo vivo dela passa no validador e segue a seção 2 do plano do kit
-- E os juízes de nível 3 o conferiram, e o plano do kit registra a nova ordem
+#### AC-608 — Dois devs trabalham sem se atropelar
+- Então a skill traz o combinado de D10
+- E o `roteamento.md` diz o worktree de cada frente
 
 Verificação:
-1. `sh pecas/scripts/verificar-plano.sh docs/plans/041226-5-componentes-do-atualizar.md`
-2. `grep -n 'nível 3' docs/plans/041226-5-componentes-do-atualizar.md && grep -n '041226-4' docs/plans/031226-o-kit-dono-do-codigo.md`
+1. `python3 tests/skill-spec.test.py` (caso do combinado)
+2. `grep -n 'worktree' pecas/spec/templates/roteamento.md`
+
+#### AC-609 — O status dos planos diz o que falta
+- Então todo plano tem `status:` com concluído, absorvido, pendente, proposto ou aprovado, e a data
+- E um comando lista o que falta
+
+Verificação:
+1. `for f in docs/plans/*.md; do grep -qiE 'status: (concluíd|absorvido|pendente|proposto|aprovado)' "$f" || echo "$f"; done`
+2. `grep -lE 'status: (pendente|proposto|aprovado)' docs/plans/*.md`
 
 ## Grafo de execução
 
 ```plano
 limite: 3
 devs: 1
-justificativa: 8 tarefas; medidor, executores e validador abrem juntos; a skill é o gargalo
+justificativa: 9 tarefas; medidor, executores e validador abrem juntos; a skill é o gargalo
 
 ### T-601 — O medidor não mostra custo que não mediu [pendente]
 - refs: AC-601
@@ -213,7 +229,7 @@ justificativa: 8 tarefas; medidor, executores e validador abrem juntos; a skill 
 
 ### T-607 — A rodada chega a quem instala [pendente]
 - refs: AC-606
-- depende: T-601, T-603, T-604, T-606
+- depende: T-601, T-603, T-604, T-606, T-609, T-610
 - motivo_depende: documenta e empacota o que elas entregam
 - escreve: CHANGELOG.md, ATUALIZAR.md, COMO-REPLICAR.md, docs/DOCUMENTACAO.md, docs/plans/041226-juizes-e-arquitetura.md, docs/plans/041226-2-economia-no-proprio-kit.md
 - possui: -
@@ -224,18 +240,29 @@ justificativa: 8 tarefas; medidor, executores e validador abrem juntos; a skill 
 - executor: pleno
 - decidir: a entrada de cada peça no ATUALIZAR e no COMO-REPLICAR
 
-### T-608 — O desenho da componentização [pendente]
-- refs: AC-607
-- depende: T-604, T-606
-- motivo_depende: a rodada nova roda pelo laço da T-606
-- escreve: docs/plans/041226-5-componentes-do-atualizar.md, docs/plans/031226-o-kit-dono-do-codigo.md
+### T-609 — O combinado entre dois devs [pendente]
+- refs: AC-608
+- depende: T-606
+- escreve: pecas/spec/SKILL.md, pecas/spec/templates/roteamento.md, tests/skill-spec.test.py
 - possui: -
-- le: formato-verificacao
-- contexto: D7; docs/plans/031226-o-kit-dono-do-codigo.md:270-345 e :384-396
-- prova: o arquivo vivo passa no validador, com juízes de nível 3, e o plano do kit diz a nova ordem
-- verifica: sh pecas/scripts/verificar-plano.sh docs/plans/041226-5-componentes-do-atualizar.md
-- executor: sessão
-- decidir: o corte do `atualizar.py` e do teste pelas camadas da seção 2, e o que da F1 vem junto
+- le: -
+- contexto: D10; pecas/spec/SKILL.md:124; pecas/spec/templates/roteamento.md:147; docs/plans/121126-frentes-entre-devs.md:88-170
+- prova: um caso por regra de D10 na skill, que falha sem o texto; o roteamento diz o worktree
+- verifica: python3 tests/skill-spec.test.py
+- executor: pleno
+- decidir: onde o combinado entra na seção "A frente do dev" e como a skill diz o conflito no rebase
+
+### T-610 — O status dos planos diz o que falta [pendente]
+- refs: AC-609
+- depende: -
+- escreve: docs/plans
+- possui: -
+- le: -
+- contexto: D10; todos os planos, fora o 031226, o 041226-4, o 041226-5 e o parecer dos juízes
+- prova: cada plano com status do vocabulário, data e motivo; o 121126 diz o que o D10 aprovou dele
+- verifica: grep -lE 'status: (pendente|proposto|aprovado)' docs/plans/*.md
+- executor: pleno
+- decidir: se cada plano foi executado, absorvido pelo 031226 ou segue pendente, com a prova
 ```
 
 ## Conferência
@@ -251,5 +278,8 @@ justificativa: 8 tarefas; medidor, executores e validador abrem juntos; a skill 
   aninhamento, que o juiz contestou, foi provado (D2); as verificações locais estão marcadas; D1 diz o
   que falta de fato; o navegador entra; cada cláusula tem caso nomeado.
 - **Fora do juiz:** a suíte e o aninhamento no OpenCode, que a T-606 testa.
+- **Depois do juiz:** o dono aprovou com duas frentes. A T-608 e o AC-607 foram para a frente B, e
+  entraram a T-609 e a T-610 (D10). São texto da skill e status de plano, e passam pela revisão por
+  cláusula.
 
 ## Execução
