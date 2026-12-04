@@ -302,16 +302,76 @@ def ganchos(cfg):
     return [(ev, h["command"]) for ev, _, h in entradas(cfg)]
 
 
+def confere(comando, d):
+    """O comando confere a peca antes de rodar: o formato do modelo, `[ -f "$CLAUDE_PROJECT_DIR/<peca>" ]`."""
+    return f'[ -f "$CLAUDE_PROJECT_DIR/{d}" ]' in comando
+
+
 def hooks_orfaos(proj, itens):
-    """Comandos de hook do settings.json que chamam peca fora: o arquivo some, e o hook falha sempre."""
-    fora = {os.path.relpath(i["destino"], proj) for i in itens if i["estado"] == "fora"}
+    """Os comandos do settings.json que barram por peca fora: citam peca de estado "fora" (opcional
+    desligado ou runtime ausente, a copia nao a traz) e nao conferem o arquivo antes de rodar, o formato
+    antigo do modelo. Lista de (evento, comando, peca); o statusLine tem evento None. O comando que
+    confere nao acusa, e o da peca que falta no disco tambem nao: a copia a traz de volta."""
+    fora = sorted({os.path.relpath(i["destino"], proj) for i in itens if i["estado"] == "fora"})
     cfg = ler_settings(os.path.join(proj, ".claude", "settings.json"))
     if cfg is None:
         return []
-    cmds = [c for _, c in ganchos(cfg)]
+    alvos = [(ev, h["command"]) for ev, _, h in entradas(cfg)]
     status = cfg.get("statusLine")
-    cmds.append(status.get("command") if isinstance(status, dict) else None)
-    return [c for c in cmds if isinstance(c, str) and any(f"$CLAUDE_PROJECT_DIR/{d}" in c for d in fora)]
+    if isinstance(status, dict) and isinstance(status.get("command"), str):
+        alvos.append((None, status["command"]))
+    achados = []
+    for ev, c in alvos:
+        d = next((d for d in fora if f"$CLAUDE_PROJECT_DIR/{d}" in c and not confere(c, d)), None)
+        if d:
+            achados.append((ev, c, d))
+    return achados
+
+
+def trocar_orfaos(proj, orfaos, aplicar):
+    """Troca o comando do formato antigo (so a execucao: `python3 "$CLAUDE_PROJECT_DIR/<peca>"` ou
+    `"$CLAUDE_PROJECT_DIR/<peca>"`) pelo comando que o modelo do kit tem para a peca, que confere. Regrava
+    so quando a regravacao preserva o resto byte a byte, a regra do attribution; o comando em formato
+    proprio, ou que o modelo nao tem, e o settings.json em formato proprio saem como linha para a mao.
+    Devolve (linhas, pendentes): todo comando que barra segura a saida em 1."""
+    caminho = os.path.join(proj, ".claude", "settings.json")
+    with open(caminho, encoding="utf-8") as f:
+        texto = f.read()
+    cfg = json.loads(texto)
+    canonico = json.dumps(cfg, indent=2, ensure_ascii=False) + "\n" == texto
+    kit = ler_settings(os.path.join(KIT, "pecas", "claude", "settings.json")) or {}
+    do_kit = [(ev, h["command"]) for ev, _, h in entradas(kit)]
+    if isinstance(kit.get("statusLine"), dict) and isinstance(kit["statusLine"].get("command"), str):
+        do_kit.append((None, kit["statusLine"]["command"]))
+    linhas, pendentes, trocas = [], [], {}
+    for ev, c, d in orfaos:
+        novos = [n for e, n in do_kit if confere(n, d) and f'"$CLAUDE_PROJECT_DIR/{d}"' in n and e == ev] \
+            or [n for _, n in do_kit if confere(n, d) and f'"$CLAUDE_PROJECT_DIR/{d}"' in n]
+        if c not in (f'python3 "$CLAUDE_PROJECT_DIR/{d}"', f'"$CLAUDE_PROJECT_DIR/{d}"') or not novos:
+            linhas.append(f"hook aponta para peca fora, tirar a entrada: {c}")
+            pendentes.append(c)
+            continue
+        o_que = f"hook que barra, a peca {d} esta fora"
+        if not canonico:
+            linhas.append(f"{o_que}; a mao, porque o settings.json tem formato proprio: trocar o comando "
+                          f"{json.dumps(c, ensure_ascii=False)} por {json.dumps(novos[0], ensure_ascii=False)}")
+            pendentes.append(c)
+        elif not aplicar:
+            linhas.append(f"{o_que}; o --aplicar troca o comando por {json.dumps(novos[0], ensure_ascii=False)}")
+            pendentes.append(c)
+        else:
+            trocas[(ev, c)] = novos[0]
+            linhas.append(f"comando que barra trocado, {d} em {ev or 'statusLine'}: confere a peca antes de rodar")
+    if trocas:
+        alvos = [(ev, h) for ev, _, h in entradas(cfg)]
+        if isinstance(cfg.get("statusLine"), dict):
+            alvos.append((None, cfg["statusLine"]))
+        for ev, h in alvos:
+            if (ev, h.get("command")) in trocas:
+                h["command"] = trocas[(ev, h["command"])]
+        with open(caminho, "w", encoding="utf-8") as f:
+            f.write(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
+    return linhas, pendentes
 
 
 def hooks_devidos(proj, itens):
@@ -1201,10 +1261,12 @@ def main(argv=None, resultado=None):
                              ui_mod)
             avisos.append(f"{rel}: falta devs")
     pendente += [i for i in itens if i["estado"] in ORDEM]
-    for cmd in hooks_orfaos(proj, itens):
-        imprimir_detalhe("  resposta  ", ".claude/settings.json: hook aponta para peca fora, "
-                                         f"tirar a entrada: {cmd}", ui_mod)
-        avisos.append(cmd)
+    orfaos = hooks_orfaos(proj, itens)
+    if orfaos:
+        linhas, pendentes = trocar_orfaos(proj, orfaos, a.aplicar)
+        for linha in linhas:
+            imprimir_detalhe("  ajuste    ", f".claude/settings.json: {linha}", ui_mod)
+        avisos += pendentes
     devidos = hooks_devidos(proj, itens)
     if devidos:
         linhas, pendentes = ligar_hooks(proj, devidos, a.aplicar)

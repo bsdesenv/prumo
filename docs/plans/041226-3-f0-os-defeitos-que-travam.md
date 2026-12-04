@@ -147,7 +147,7 @@ justificativa: 12 tarefas em 5 etapas; as etapas 1 e 2 têm 4 independentes cada
 - executor: pleno
 - decidir: como o histórico guarda o texto dos modelos e como o remover compara com cada versão, preenchendo antes
 
-### T-507 — O atualizar acusa só o comando que barra (V6) [em-andamento]
+### T-507 — O atualizar acusa só o comando que barra (V6) [concluida]
 - refs: AC-502
 - depende: T-501
 - escreve: atualizar.py, tests/atualizar.test.py
