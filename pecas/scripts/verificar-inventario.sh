@@ -58,14 +58,14 @@ conferir() {
 
 # Exemplos. Trocar caminho, extensão e sufixo pelos deste stack.
 conferir "controller" '`[A-Z][A-Za-z]*Controller`' \
-  "find <caminho dos controllers> -name '*.<ext>' -printf '%f\n' | sed 's/\.<ext>//'"
+  "find <caminho dos controllers> -name '*.<ext>' | sed 's#.*/##' | sed 's/\.<ext>//'"
 conferir "form request" '`[A-Z][A-Za-z]*Request`' \
-  "find <caminho das validações> -name '*.<ext>' -printf '%f\n' | sed 's/\.<ext>//'"
+  "find <caminho das validações> -name '*.<ext>' | sed 's#.*/##' | sed 's/\.<ext>//'"
 
 # Arquivo de view ou componente, citado com extensão. Nome com `*` (família comprimida) não casa o
 # padrão e sai de fora sozinho, que é o certo: curinga não é citação de nome exato.
 conferir "arquivo de view" '[A-Za-z][A-Za-z0-9_]*\.<ext do front>' \
-  "find <caminho do front> -name '*.<ext do front>' -printf '%f\n'"
+  "find <caminho do front> -name '*.<ext do front>' | sed 's#.*/##'"
 
 # Rota do front, se houver roteador declarativo. Só linha de tabela conta: a nota que explica a
 # própria convenção cita um nome de exemplo, e lê-la como citação faz a checagem reprovar por causa

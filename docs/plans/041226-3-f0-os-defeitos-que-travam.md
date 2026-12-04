@@ -99,7 +99,7 @@ justificativa: 12 tarefas em 5 etapas; as etapas 1 e 2 têm 4 independentes cada
 - executor: pleno
 - decidir: o que a reescrita reconhece como do kit num settings.json preenchido, como ela entra antes de qualquer apaga, e a mensagem quando um apaga falha depois dela
 
-### T-503 — Nenhum comando que só o GNU tem (V5) [em-andamento]
+### T-503 — Nenhum comando que só o GNU tem (V5) [concluida]
 - refs: AC-507
 - depende: -
 - escreve: pecas/scripts/verificar-inventario.sh, pecas/spec/analyze/SKILL.md, ATUALIZAR.md, tests/portabilidade.test.sh

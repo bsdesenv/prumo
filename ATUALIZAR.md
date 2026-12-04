@@ -143,6 +143,14 @@ grep -qF '{REPO}' .claude/hooks/safety-net.fixtures.txt 2>/dev/null && echo "  o
 echo "=== as fixtures do safety-net cobrem a escrita do OpenCode? ==="
 grep -qF 'apply_patch:' .claude/hooks/safety-net.fixtures.txt 2>/dev/null && echo "  ok     bloco de escrita (edit, write, apply_patch)" \
   || echo "  FALTA  o bloco de escrita em .claude/hooks/safety-net.fixtures.txt (Passo 4: acrescentar; seeders e factories viram PASSA se o projeto os tirou do deny)"
+
+echo "=== o inventario e a analise usam comando que so o GNU tem? ==="
+grep -qs -e '-printf' spec/_fontes/verificar-inventario.sh \
+  && echo "  FALTA  o -printf em spec/_fontes/verificar-inventario.sh (Passo 4: trocar o -printf por | sed 's#.*/##' nos exemplos que o projeto manteve; o -printf nao existe no macOS)" \
+  || echo "  ok     inventario sem -printf"
+grep -s 'stat -[c] ' .claude/skills/spec-analyze/SKILL.md | grep -qv 'stat -f' \
+  && echo "  FALTA  o comando de data do arquivo (so do GNU) na checagem 7B em .claude/skills/spec-analyze/SKILL.md (Passo 4: acrescentar || stat -f %m \"\$b\", a alternativa do macOS; o -printf do exemplo da omissao troca como no inventario)" \
+  || echo "  ok     analise com a alternativa do stat"
 ```
 
 **`PROMETIDO E INEXISTENTE` é o achado mais caro deste roteiro.** Significa que a tabela de decisão manda delegar a um agente que não está no disco, então toda tarefa daquele tier roda no modelo principal, com a pré-leitura inteira carregada. Não dá erro, não aparece em log: aparece na fatura, semanas depois. Aconteceu em dois projetos.
@@ -371,7 +379,7 @@ Relatar: o que foi substituído, o que foi portado à mão, o que ficou pendente
 ```bash
 K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do [ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}
 [ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos, ou export PRUMO=<caminho do kit>"; exit 1; }
-DESDE=$(python3 -c "import json; print(json.load(open('.claude/consumo-baseline.json'))['data'])" 2>/dev/null || date -d '-14 days' +%F)
+DESDE=$(python3 -c "import json; print(json.load(open('.claude/consumo-baseline.json'))['data'])" 2>/dev/null || date -d '-14 days' +%F 2>/dev/null || date -v-14d +%F)
 { echo "# kit $(git -C "$K" rev-parse --short HEAD) em $(date +%F): commits de peca de consumo desde $DESDE"
   git -C "$K" log --since="$DESDE" --format='%h %ad %s' --date=short -- \
     pecas/claude/medir-consumo.py pecas/claude/statusline.py 'pecas/claude/hooks/aviso-*.py' pecas/claude/settings.json \

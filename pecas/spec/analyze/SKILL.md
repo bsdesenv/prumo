@@ -76,7 +76,7 @@ Ele confronta cada nome **citado** no inventário e nas suas referências com o 
 **O script não cobre omissão** (o que existe no disco e não está citado). Para isso, rodando com `bash`, não com `sh`:
 
 ```bash
-comm -23 <(find <caminho do front> -name '*.<ext>' -printf '%f\n' | sort -u) \
+comm -23 <(find <caminho do front> -name '*.<ext>' | sed 's#.*/##' | sort -u) \
          <(cat <SKILL.md do inventário> <referências do inventário> \
            | grep -oE '[A-Za-z][A-Za-z0-9_]*\.<ext>' | sort -u)
 ```
@@ -195,7 +195,7 @@ Só se aplica a projeto onde a camada de IA **não** é versionada. Onde ela est
 ```bash
 ls -1t "${SPEC_BACKUP_DIR:-$HOME/backups-ia}"/*-ia-*.tar.gz 2>/dev/null | head -1 \
   | while read b; do
-      dias=$(( ( $(date +%s) - $(stat -c %Y "$b") ) / 86400 ))
+      dias=$(( ( $(date +%s) - $(stat -c %Y "$b" 2>/dev/null || stat -f %m "$b") ) / 86400 ))
       echo "$b  ($dias dias)"
       [ "$dias" -gt 14 ] && echo "REPROVA: backup com mais de 14 dias"
     done
