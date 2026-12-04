@@ -289,3 +289,8 @@ deixar de fora no máximo um CORRIGE aceito e não trouxer mais achados dispensa
   sessão principal chegou a ~255 mil. A revisão no `mecanico` bateu no teto de 30 turnos sem relatório, e
   a T-509 caiu uma vez pelo limite da API e foi retomada. O medidor não separa a sessão: ele soma a janela
   e registra US$ 0,00 no Claude Code.
+- **Custo medido depois, na transcrição (04/12/2026):** o 1,3 milhão é a soma do tamanho final de cada
+  executor, não o que se gastou. A sessão principal releu 12,0 milhões de tokens do cache em 75 chamadas;
+  a revisão de fechamento, no pleno, gastou 3,49 milhões em 41 turnos; a segunda opinião, no haiku, 1,41
+  milhão em 30 turnos, sem relatório. Foram 7 voltas de retrabalho. A otimização está no
+  [041226-4](041226-4-otimizacao-pela-f0.md).
