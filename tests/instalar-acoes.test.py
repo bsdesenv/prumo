@@ -8,7 +8,9 @@ atualizar.py, que o atualizar roda sobre um kit git falso e devolve codigo e sai
 dele sobe com sys.argv e sys.stdout restaurados, que o apaga apaga e pula o que falta (link
 quebrado conta, destino absoluto tambem), que o desconfig so faz unset quando o valor atual e o
 dado, que o linha-fora tira a linha exata e deixa o resto byte a byte, que o pasta-fora so remove
-pasta vazia, e que o descrever lista sem escrever nada.
+pasta vazia, que o reescreve tira do settings.json o que cita peca ausente (nos dois formatos de
+comando), o statusLine, os allows e as quatro negacoes Agent(...) sem deixar regra vazia, e e
+falha, sem tocar no arquivo, quando ele nao e JSON, e que o descrever lista sem escrever nada.
 """
 import json
 import os
@@ -445,6 +447,65 @@ with tempfile.TemporaryDirectory() as tmp:
     res2 = acoes.executar(mix, proj_desc)
     conferir("executar: rodar de novo nao escreve nada, e tudo vai a pulado",
              sorted(res2["pulado"]) == sorted(linhas) and res2["feito"] == [])
+
+    # reescreve: o settings.json sem o que o kit pos e nao pode ficar; o resto fica como estava
+    proj_re = os.path.join(tmp, "proj-reescreve")
+    ausentes = [".claude/hooks/aviso.py", ".claude/statusline.py"]
+    cfg_re = {"effortLevel": "high",
+              "statusLine": {"type": "command", "command": 'python3 "$CLAUDE_PROJECT_DIR/.claude/statusline.py"'},
+              "permissions": {"allow": ["Bash(git status:*)", "Bash(python3 .claude/statusline.py:*)"],
+                              "deny": ["Agent(Explore)", "Agent(Plan)", "Agent(general-purpose)", "Agent(claude)",
+                                       "Agent(meu)", "Read(**/vendor/**)"]},
+              "hooks": {"Stop": [{"hooks": [{"type": "command",
+                                             "command": 'python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/aviso.py"'}]}],
+                        "PostToolUse": [{"matcher": "Bash", "hooks": [
+                            {"type": "command",
+                             "command": '[ -f "$CLAUDE_PROJECT_DIR/.claude/hooks/aviso.py" ] && python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/aviso.py"'},
+                            {"type": "command", "command": "echo meu"}]}],
+                        "SessionStart": []}}
+    destino_re = os.path.join(proj_re, ".claude/settings.json")
+    escrever(destino_re, json.dumps(cfg_re, indent=4) + "\n")
+    os.chmod(destino_re, 0o640)
+    acao_re = {"tipo": "reescreve", "destino": ".claude/settings.json", "ausentes": ausentes}
+    res = acoes.executar([acao_re], proj_re)
+    novo_re = json.loads(ler(destino_re))
+    conferir("reescreve: a linha vai a feito",
+             res["feito"] == ["reescreve .claude/settings.json"] and res["falhou"] == [])
+    conferir("reescreve: sai o statusLine, o allow e as quatro negacoes; ficam o do projeto e o vazio que ja era",
+             "statusLine" not in novo_re
+             and novo_re["permissions"] == {"allow": ["Bash(git status:*)"],
+                                            "deny": ["Agent(meu)", "Read(**/vendor/**)"]}
+             and novo_re["hooks"]["SessionStart"] == [] and novo_re["effortLevel"] == "high")
+    conferir("reescreve: o hook que cita peca ausente sai nos dois formatos, e a regra e o evento vazios com ele",
+             "Stop" not in novo_re["hooks"]
+             and novo_re["hooks"]["PostToolUse"] == [{"matcher": "Bash", "hooks": [{"type": "command", "command": "echo meu"}]}])
+    conferir("reescreve: o modo do arquivo fica e nao sobra temporario",
+             os.stat(destino_re).st_mode & 0o777 == 0o640
+             and os.listdir(os.path.dirname(destino_re)) == ["settings.json"])
+    antes = ler_bytes(destino_re)
+    res = acoes.executar([acao_re], proj_re)
+    conferir("reescreve: a segunda execucao vai a pulado e o arquivo nao muda",
+             res["pulado"] == ["reescreve .claude/settings.json"] and res["feito"] == []
+             and ler_bytes(destino_re) == antes)
+    res = acoes.executar([{"tipo": "reescreve", "destino": ".claude/nao-ha.json", "ausentes": ausentes}], proj_re)
+    conferir("reescreve: arquivo que falta vai a pulado", res["pulado"] == ["reescreve .claude/nao-ha.json"])
+    escrever(destino_re, "{ruim")
+    res = acoes.executar([acao_re, {"tipo": "apaga", "destino": ".claude/settings.json"}], proj_re)
+    conferir("reescreve: JSON ilegivel e falha da acao, o arquivo fica e as acoes seguintes nao rodam",
+             len(res["falhou"]) == 1 and res["falhou"][0]["acao"]["tipo"] == "reescreve"
+             and ler(destino_re) == "{ruim" and res["feito"] == [] and res["pulado"] == []
+             and problemas.da_falha(res["falhou"][0]) == "acao-falhou")
+    escrever(destino_re, "[1, 2]\n")
+    res = acoes.executar([acao_re], proj_re)
+    conferir("reescreve: JSON que nao e objeto tambem e falha, sem tocar no arquivo",
+             len(res["falhou"]) == 1 and ler(destino_re) == "[1, 2]\n")
+    conferir("reescreve: o comando e reconhecido pela peca citada, nao pelo texto",
+             acoes.citados('[ -f "$CLAUDE_PROJECT_DIR/.claude/x.py" ] && python3 "${CLAUDE_PROJECT_DIR}/.claude/x.py" || exit 0',
+                           {".claude/x.py"}) == [".claude/x.py"]
+             and acoes.citados("Bash(sh ./spec/y.sh:*)", {"spec/y.sh"}) == ["spec/y.sh"]
+             and acoes.citados("python3 .claude/xx.py", {".claude/x.py"}) == [])
+    conferir("descrever: a linha da acao reescreve",
+             acoes.descrever([acao_re]) == ["reescreve .claude/settings.json"])
 
     # modelos: grava o model dos agentes e do opencode.json; quem grava e a acao, nunca a IA
     proj_mod = os.path.join(tmp, "proj-modelos")

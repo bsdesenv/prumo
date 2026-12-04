@@ -207,6 +207,7 @@ CATALOGO = [
         "resolver": [
             "Resolva o motivo que o ✗ mostra: dono e permissão da pasta (`ls -ld <pasta>`), espaço em disco (`df -h .`) ou o programa que segura o arquivo.",
             "Rode o mesmo comando de novo: o instalador refaz só o que falta, e o remover apaga o que sobrou. O backup do remover é gravado antes de apagar, e o caminho dele sai na tela.",
+            "Se o remover avisou que o `.claude/settings.json` já foi reescrito, o original está no backup, e rodar o remover de novo termina o que sobrou: ele reescreve antes de apagar, para o arquivo nunca chamar o que já saiu.",
         ],
         "comandos": [
             f"{NPX} instalar",
@@ -493,10 +494,11 @@ CATALOGO = [
         "id": "remover-editado",
         "etapas": ["remover"],
         "sintoma": "Arquivo editado por você ficou e saiu como pendência.",
-        "causa": "O remover só apaga o que reconhece como do kit.",
+        "causa": "O remover só apaga o que reconhece como do kit. O `.claude/settings.json` preenchido não se apaga: o remover o reescreve, tira dele o que o kit pôs (os comandos de arquivo que saiu, o `statusLine`, os allows e as quatro negações `Agent(...)`) e guarda o original no backup. Duas coisas seguram peça do kit para o projeto não ficar barrando: o plugin do OpenCode que você editou, que usa o `safety-net.sh`, o `trava-pleno.py` e o `settings.json` com o deny; e o `settings.json` que não é JSON legível, que o remover não consegue reescrever.",
         "resolver": [
             "Confira a lista com `--simular`.",
             "Apague à mão o que não quiser manter; o backup já tem o que saiu.",
+            "Se o `settings.json` não é JSON legível, conserte o arquivo e rode o remover de novo: ele o reescreve e apaga o que ficou por causa dele.",
         ],
         "comandos": [
             f"{NPX} remover --simular",

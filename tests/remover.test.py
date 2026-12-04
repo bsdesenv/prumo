@@ -8,6 +8,7 @@ registrada em adaptadas, preenchida, pastas, ignore e a trava. A mutação (pula
 teste vermelho.
 """
 import hashlib
+import json
 import os
 os.environ.setdefault("PRUMO_SEM_DETECCAO", "1")  # a máquina não marca agentes: o teste é o mesmo em toda máquina
 import re
@@ -31,8 +32,15 @@ MANIFESTO = {
         {"origem": "pecas/um.txt", "destino": "spec/_fontes/um.txt", "sinal": "spec"},
         {"origem": "adapt.txt", "destino": "spec/_fontes/adapt.txt", "sinal": "spec"},
         {"origem": "mem.txt", "destino": "$MEM/mem.txt", "sinal": "claude"},
+        {"origem": "pecas/aviso.py", "destino": ".claude/hooks/aviso.py", "sinal": "claude"},
+        {"origem": "pecas/safety-net.sh", "destino": ".claude/hooks/safety-net.sh", "sinal": "claude"},
+        {"origem": "pecas/trava-pleno.py", "destino": ".claude/hooks/trava-pleno.py", "sinal": "claude"},
+        {"origem": "pecas/statusline.py", "destino": ".claude/statusline.py", "sinal": "claude"},
+        {"origem": "pecas/plugin.js", "destino": ".opencode/plugins/safety-net.js", "sinal": "opencode"},
     ],
     "instancias": [
+        {"origem": "settings-kit.json", "destino": ".claude/settings.json", "sinal": "claude",
+         "executavel": False, "lacunas": []},
         {"origem": "inst.txt", "destino": "inst.txt", "sinal": "spec", "executavel": False, "lacunas": []},
         {"origem": "cheio.txt", "destino": "cheio.txt", "sinal": "spec", "executavel": False, "lacunas": []},
     ],
@@ -40,6 +48,42 @@ MANIFESTO = {
     "ignorar": {"time": ["docs/"], "escolha": ["spec/", ".claude"]},
     "opcionais": {},
 }
+
+
+PECAS_DO_SETTINGS = {"aviso.py": "aviso\n", "safety-net.sh": "rede\n", "trava-pleno.py": "trava\n",
+                     "statusline.py": "linha\n", "plugin.js": "plugin\n"}
+HOOK_ANTIGO = 'python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/%s"'
+HOOK_NOVO = '[ -f "$CLAUDE_PROJECT_DIR/.claude/hooks/%s" ] && python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/%s" || exit 0'
+SETTINGS_DO_KIT = {
+    "effortLevel": "high",
+    "permissions": {"deny": ["Read(**/vendor/**)", "Agent(Explore)", "Agent(Plan)", "Agent(general-purpose)",
+                             "Agent(claude)"],
+                    "allow": ["Bash(git status:*)", "Bash(python3 .claude/statusline.py:*)"]},
+    "statusLine": {"type": "command", "command": 'python3 "$CLAUDE_PROJECT_DIR/.claude/statusline.py"'},
+    "hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [
+        {"type": "command", "command": '"$CLAUDE_PROJECT_DIR/.claude/hooks/safety-net.sh"', "onFailure": "block"},
+        {"type": "command", "command": HOOK_NOVO % ("trava-pleno.py", "trava-pleno.py"), "onFailure": "block"}]}],
+        "Stop": [{"hooks": [{"type": "command", "command": HOOK_ANTIGO % "aviso.py"}]}]},
+}
+
+
+def settings_preenchido():
+    """O settings.json de quem usa o kit e pôs o dele: o do kit nos dois formatos de comando, e o do projeto."""
+    cfg = json.loads(json.dumps(SETTINGS_DO_KIT))
+    cfg["env"] = {"BASH_MAX_OUTPUT_LENGTH": "15000"}
+    cfg["permissions"]["deny"].append("Agent(meu)")
+    cfg["permissions"]["allow"] += ["Bash(php artisan test:*)", "Bash(python3 .claude/hooks/aviso.py)"]
+    cfg["hooks"]["PreToolUse"].append({"matcher": "Edit", "hooks": [{"type": "command", "command": "make lint"}]})
+    cfg["hooks"]["PostToolUse"] = [{"matcher": "Bash", "hooks": [
+        {"type": "command", "command": HOOK_NOVO % ("aviso.py", "aviso.py")},
+        {"type": "command", "command": "echo meu"}]}]
+    return cfg
+
+
+def comandos(cfg):
+    achados = [h.get("command", "") for regras in cfg.get("hooks", {}).values() for r in regras
+               for h in r.get("hooks", [])]
+    return [c for c in achados + [cfg.get("statusLine", {}).get("command", "")] if c]
 
 
 def conferir(nome, ok):
@@ -86,6 +130,9 @@ def montar(base):
     escrever(os.path.join(kit, "mem.txt"), "conteudo mem\n")
     escrever(os.path.join(kit, "inst.txt"), "template\n")
     escrever(os.path.join(kit, "cheio.txt"), "template2\n")
+    for nome, texto in PECAS_DO_SETTINGS.items():
+        escrever(os.path.join(kit, "pecas", nome), texto)
+    escrever(os.path.join(kit, "settings-kit.json"), json.dumps(SETTINGS_DO_KIT, indent=2) + "\n")
     shutil.copy(os.path.join(AQUI, "atualizar.py"), os.path.join(kit, "atualizar.py"))
     escrever(os.path.join(kit, "maquina.json"),
              __import__("json").dumps(MANIFESTO, indent=1, ensure_ascii=False))
@@ -335,6 +382,111 @@ def main():
                  "◇  Plano" in limpa and "Remoção concluída" in limpa and "Backup em " in limpa
                  and "Para instalar de novo:" in limpa)
 
+        # --- o settings.json preenchido: reescrito antes de apagar, com o original no backup (V1) ---
+        preenchido = json.dumps(settings_preenchido(), indent=4) + "\n"
+        iguais = {".claude/hooks/aviso.py": "aviso\n", ".claude/hooks/trava-pleno.py": "trava\n"}
+
+        def montar_settings(nome, arquivos):
+            k, pr, h = montar(os.path.join(base, nome))
+            for rel, texto in arquivos.items():
+                escrever(os.path.join(pr, rel), texto)
+            return k, pr, h
+
+        def ler_proj(pr, rel):
+            return open(os.path.join(pr, rel), encoding="utf-8").read()
+
+        kit8, proj8, home8 = montar_settings("oitava", dict(iguais, **{".claude/settings.json": preenchido}))
+        r = rodar(kit8, proj8, "--simular")
+        conferir("settings preenchido: o --simular diz que reescreve e não toca no arquivo",
+                 r.returncode == 0 and "reescrever" in r.stdout and ler_proj(proj8, ".claude/settings.json") == preenchido
+                 and lista_de_backups(home8) == [])
+        r = rodar(kit8, proj8, "--sem-perguntas")
+        novo8 = json.loads(ler_proj(proj8, ".claude/settings.json"))
+        conferir("settings preenchido: o remover sai 0 e as peças que o arquivo chamava saíram",
+                 r.returncode == 0 and not os.path.exists(os.path.join(proj8, ".claude/hooks/aviso.py"))
+                 and not os.path.exists(os.path.join(proj8, ".claude/hooks/trava-pleno.py")))
+        conferir("settings preenchido: sem comando para arquivo ausente, sem statusLine, sem allow do kit e sem as quatro negações",
+                 comandos(novo8) == ["make lint", "echo meu"] and "statusLine" not in novo8
+                 and novo8["permissions"]["allow"] == ["Bash(git status:*)", "Bash(php artisan test:*)"]
+                 and novo8["permissions"]["deny"] == ["Read(**/vendor/**)", "Agent(meu)"])
+        conferir("settings preenchido: sem regra nem evento vazio, e o que é do projeto fica",
+                 all(r_["hooks"] for regras in novo8["hooks"].values() for r_ in regras)
+                 and sorted(novo8["hooks"]) == ["PostToolUse", "PreToolUse"]
+                 and novo8["effortLevel"] == "high" and novo8["env"] == {"BASH_MAX_OUTPUT_LENGTH": "15000"})
+        backups8 = lista_de_backups(home8)
+        with tarfile.open(os.path.join(home8, "backups-ia", backups8[0])) as tar:
+            guardado = tar.extractfile(".claude/settings.json").read().decode() if ".claude/settings.json" in tar.getnames() else None
+        conferir("settings preenchido: o backup guarda o original, no formato que era", guardado == preenchido)
+        conferir("settings preenchido: o arquivo reescrito sai como pendência, e a saída diz o que o remover tirou",
+                 "settings.json" in r.stdout and "tirou dele o que era do kit" in r.stdout)
+        r = rodar(kit8, proj8, "--sem-perguntas")
+        conferir("settings preenchido: a segunda execução não tem nada a fazer e o arquivo não muda",
+                 r.returncode == 0 and "nada a fazer" in r.stdout and lista_de_backups(home8) == backups8
+                 and json.loads(ler_proj(proj8, ".claude/settings.json")) == novo8)
+
+        # plugin core editado: segura o safety-net.sh, o trava-pleno.py e o settings.json com o deny
+        kit9, proj9, home9 = montar_settings("nona", dict(iguais, **{
+            ".opencode/plugins/safety-net.js": "plugin editado por mim\n",
+            ".claude/hooks/safety-net.sh": "rede\n",
+            ".claude/settings.json": json.dumps(SETTINGS_DO_KIT, indent=2) + "\n"}))
+        r = rodar(kit9, proj9, "--sem-perguntas")
+        novo9 = json.loads(ler_proj(proj9, ".claude/settings.json")) \
+            if os.path.exists(os.path.join(proj9, ".claude/settings.json")) else {}
+        conferir("plugin editado: ficam o plugin, o safety-net.sh, o trava-pleno.py e o settings.json com o deny, e a saída diz por quê",
+                 r.returncode == 0
+                 and all(os.path.exists(os.path.join(proj9, rel)) for rel in (
+                     ".opencode/plugins/safety-net.js", ".claude/hooks/safety-net.sh",
+                     ".claude/hooks/trava-pleno.py", ".claude/settings.json"))
+                 and "Read(**/vendor/**)" in novo9.get("permissions", {}).get("deny", [])
+                 and ".opencode/plugins/safety-net.js, que você editou, o usa" in re.sub(r"\s+", " ", r.stdout))
+        conferir("plugin editado: o que o plugin não usa sai, e o settings.json fica sem o que citava peça ausente",
+                 not os.path.exists(os.path.join(proj9, ".claude/hooks/aviso.py"))
+                 and "statusLine" not in novo9 and "Stop" not in novo9.get("hooks", {})
+                 and not [d for d in novo9["permissions"]["deny"] if d.startswith("Agent(")])
+
+        # arquivo ilegível: a peça citada por hook fica, e o remover diz por quê
+        ilegivel = ('{ "hooks": { "Stop": [ { "hooks": [ { "type": "command", "command":\n'
+                    ' "python3 \\"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso.py\\"" } ] } ] },\n'
+                    ' "effortLevel": "high", }\n')
+        kit10, proj10, home10 = montar_settings("decima", dict(iguais, **{".claude/settings.json": ilegivel}))
+        r = rodar(kit10, proj10, "--sem-perguntas")
+        saida10 = re.sub(r"\s+", " ", r.stdout)
+        conferir("settings ilegível: a peça que o hook cita fica, a que ele não cita sai, e o arquivo não é tocado",
+                 r.returncode == 0 and os.path.exists(os.path.join(proj10, ".claude/hooks/aviso.py"))
+                 and not os.path.exists(os.path.join(proj10, ".claude/hooks/trava-pleno.py"))
+                 and ler_proj(proj10, ".claude/settings.json") == ilegivel)
+        conferir("settings ilegível: a saída diz por quê",
+                 "não é JSON legível" in saida10 and "o remover não consegue tirar o hook" in saida10)
+
+        # um apaga que falha depois da reescrita: o arquivo já está reescrito, e a saída manda rodar de novo
+        if os.geteuid() != 0:  # root ignora a permissão da pasta
+            kit11, proj11, home11 = montar_settings("onze", dict(iguais, **{".claude/settings.json": preenchido}))
+            hooks11 = os.path.join(proj11, ".claude", "hooks")
+            os.chmod(hooks11, 0o555)
+            try:
+                r = rodar(kit11, proj11, "--sem-perguntas")
+            finally:
+                os.chmod(hooks11, 0o755)
+            saida11 = re.sub(r"\s+", " ", r.stdout)
+            backups11 = lista_de_backups(home11)
+            conferir("apaga que falha depois da reescrita: sai 1, o settings.json já está reescrito e o original no backup",
+                     r.returncode == 1 and "Traceback" not in r.stderr
+                     and comandos(json.loads(ler_proj(proj11, ".claude/settings.json"))) == ["make lint", "echo meu"]
+                     and len(backups11) == 1)
+            conferir("apaga que falha depois da reescrita: a saída manda rodar o remover de novo",
+                     "o settings.json já foi reescrito" in saida11 and "rode o remover de novo" in saida11)
+            arq11 = os.path.join(proj11, ".claude/settings.json")
+            ficou11 = [rel for rel in iguais if os.path.exists(os.path.join(proj11, rel))]
+            foto11 = (ler_proj(proj11, ".claude/settings.json"), os.stat(arq11).st_mtime_ns)
+            conferir("apaga que falha depois da reescrita: o que o apaga não tirou segue no disco, para a segunda volta",
+                     sorted(ficou11) == sorted(iguais))
+            r = rodar(kit11, proj11, "--sem-perguntas")
+            conferir("apaga que falha depois da reescrita: rodar de novo apaga o que sobrou",
+                     r.returncode == 0 and not any(os.path.exists(os.path.join(proj11, rel)) for rel in iguais)
+                     and "nada a fazer" not in r.stdout)
+            conferir("apaga que falha depois da reescrita: o settings.json não muda na segunda volta, nem de byte nem de data",
+                     (ler_proj(proj11, ".claude/settings.json"), os.stat(arq11).st_mtime_ns) == foto11)
+
         # --- mutação: pular o backup ---
         caminho_fonte = os.path.join(AQUI, "remover.py")
         original = open(caminho_fonte, encoding="utf-8").read()
@@ -354,6 +506,50 @@ def main():
             conferir("mutação desfeita: o backup volta a gravar antes",
                      r.returncode == 0 and len(lista_de_backups(home5)) == 1
                      and not os.path.exists(os.path.join(proj5, "spec/_fontes/um.txt")))
+
+        # --- mutação: a ação reescreve que não escreve ---
+        caminho_a = os.path.join(AQUI, "instalador", "acoes.py")
+        original_a = open(caminho_a, encoding="utf-8").read()
+        mutado_a = original_a.replace('"reescreve": _reescreve}', '"reescreve": lambda a, proj: False}')
+        conferir("mutação: o texto da ação reescreve existe para ser tirado", mutado_a != original_a)
+        try:
+            open(caminho_a, "w", encoding="utf-8").write(mutado_a)
+            kit12, proj12, home12 = montar_settings("duodecima", dict(iguais, **{".claude/settings.json": preenchido}))
+            r = rodar(kit12, proj12, "--sem-perguntas")
+            conferir("mutação: sem a reescrita, o settings.json segue chamando peça que saiu (vermelho)",
+                     comandos(json.loads(ler_proj(proj12, ".claude/settings.json"))) != ["make lint", "echo meu"])
+        finally:
+            open(caminho_a, "w", encoding="utf-8").write(original_a)
+            kit13, proj13, home13 = montar_settings("decima-terceira", dict(iguais, **{".claude/settings.json": preenchido}))
+            r = rodar(kit13, proj13, "--sem-perguntas")
+            conferir("mutação desfeita: o settings.json volta a ser reescrito (verde)",
+                     comandos(json.loads(ler_proj(proj13, ".claude/settings.json"))) == ["make lint", "echo meu"])
+
+        # --- mutação: a reescrita que regrava sempre, mesmo sem nada a tirar (a segunda volta mexeria no arquivo) ---
+        original_a2 = open(caminho_a, encoding="utf-8").read()
+        original_r2 = open(os.path.join(AQUI, "instalador", "remocao.py"), encoding="utf-8").read()
+        mutado_a2 = original_a2.replace("    if novo == cfg:\n        return False\n", "    if False:\n        return False\n")
+        mutado_r2 = original_r2.replace("if acoes_mod.settings_sem_kit(cfg_s, ausentes) != cfg_s:", "if True:")
+        conferir("mutação: o texto da regravação existe para ser mudado", mutado_a2 != original_a2 and mutado_r2 != original_r2)
+        if os.geteuid() != 0:
+            try:
+                open(caminho_a, "w", encoding="utf-8").write(mutado_a2)
+                open(os.path.join(AQUI, "instalador", "remocao.py"), "w", encoding="utf-8").write(mutado_r2)
+                kit14, proj14, home14 = montar_settings("decima-quarta", dict(iguais, **{".claude/settings.json": preenchido}))
+                hooks14 = os.path.join(proj14, ".claude", "hooks")
+                os.chmod(hooks14, 0o555)
+                try:
+                    rodar(kit14, proj14, "--sem-perguntas")
+                finally:
+                    os.chmod(hooks14, 0o755)
+                arq14 = os.path.join(proj14, ".claude/settings.json")
+                foto14 = (ler_proj(proj14, ".claude/settings.json"), os.stat(arq14).st_mtime_ns)
+                rodar(kit14, proj14, "--sem-perguntas")
+                conferir("mutação: regravando sempre, o settings.json muda na segunda volta (vermelho)",
+                         (ler_proj(proj14, ".claude/settings.json"), os.stat(arq14).st_mtime_ns) != foto14)
+            finally:
+                open(caminho_a, "w", encoding="utf-8").write(original_a2)
+                open(os.path.join(AQUI, "instalador", "remocao.py"), "w", encoding="utf-8").write(original_r2)
     finally:
         segunda = os.path.join(base, "segunda", "home", "backups-ia")
         if os.path.isdir(segunda):

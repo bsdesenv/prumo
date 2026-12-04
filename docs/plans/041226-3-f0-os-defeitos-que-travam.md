@@ -87,7 +87,7 @@ justificativa: 12 tarefas em 5 etapas; as etapas 1 e 2 têm 4 independentes cada
 - executor: pleno
 - decidir: a forma portável da conferência, que termina citando a peça entre aspas sob $CLAUDE_PROJECT_DIR (o que o hooks_orfaos, o hooks_devidos e o ligar-no-kit procuram), e a mensagem da trava, que cobre a peça ausente e o runtime do Claude Code fora
 
-### T-502 — O remover reescreve o settings.json antes de apagar (V1) [em-andamento]
+### T-502 — O remover reescreve o settings.json antes de apagar (V1) [concluida]
 - refs: AC-504
 - depende: -
 - escreve: remover.py, instalador/remocao.py, instalador/acoes.py, problemas.py, instalador/problemas.py, PROBLEMAS.md, tests/remover.test.py, tests/remocao.test.py, tests/instalar-acoes.test.py

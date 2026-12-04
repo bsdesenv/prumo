@@ -67,6 +67,8 @@ def caminhos_que_saiem(proj, acoes, spec):
             saida.append(os.path.join(proj, a["destino"]))
         elif a["tipo"] == "linha-fora":
             saida.append(os.path.join(proj, a["arquivo"]))
+        elif a["tipo"] == "reescreve":  # o original vai ao backup antes da reescrita
+            saida.append(os.path.join(proj, a["destino"]))
     if spec:
         base = os.path.join(proj, "spec")
         if os.path.isdir(base):
@@ -184,6 +186,15 @@ def cabecalho(proj, simulando):
     print(ui.fraco("  projeto   " + proj + sufixo))
 
 
+def aviso_de_reescrita(resultado):
+    """A reescrita do settings.json vem antes de todo apaga, e a execução para na primeira falha: quando
+    um apaga falha depois dela, o arquivo já está sem o que era do kit, e o que falta é rodar de novo."""
+    if resultado.get("falhou") and any(t.startswith("reescreve ") for t in resultado["feito"]):
+        return ("o settings.json já foi reescrito e o original está no backup; resolva o motivo e "
+                "rode o remover de novo para apagar o que sobrou")
+    return ""
+
+
 def conclusao_no_fio(resultado, pend, backup):
     """O fim no fio: o que saiu e o que ficou na corda; o peso com o veredito, o backup e como voltar.
     A falha sai como o erro do catálogo, com o caso no próprio erro."""
@@ -205,6 +216,8 @@ def conclusao_no_fio(resultado, pend, backup):
         pid = problemas.da_falha(falhou[0])
         caso = problemas.por_id(pid) or {}
         print(ui.trilho())
+        if aviso_de_reescrita(resultado):
+            print(ui.trilho(ui.aviso("! " + aviso_de_reescrita(resultado))))
         for l in ui.bloco_erro("%s: %s" % (falhou[0]["texto"], falhou[0]["motivo"]), caso.get("causa"),
                                caso.get("resolver") or (), problemas.dica(pid)):
             print(l)
@@ -231,6 +244,8 @@ def conclusao(resultado, pend, backup):
                       else ui.aviso("nada foi removido antes da falha"))
         linhas.append(ui.erro("✗ %s: %s" % (falhou[0]["texto"], falhou[0]["motivo"])))
         linhas.append("O que saiu fica fora. Resolva o motivo e rode de novo: o remover apaga o que sobrou.")
+        if aviso_de_reescrita(resultado):
+            linhas.append(ui.aviso("! " + aviso_de_reescrita(resultado)))
     else:
         linhas.append(ui.ok("✓ %d mudança(s) aplicadas" % feitas) if feitas
                       else ui.ok("✓ nada a fazer: o kit já não estava lá"))

@@ -11,7 +11,13 @@ daqui). Formas, cada acao com "tipo":
   desconfig   {"chave", "valor"}                    git config --unset so se o valor atual e o dado
   linha-fora  {"arquivo", "texto"}                  remove a linha exata; o resto sai byte a byte
   pasta-fora  {"destino"}                           rmdir de pasta vazia; com conteudo, pulado
-  atualizar   {"kit", "previstas", "arquivos"}      roda atualizar.main(argv, resultado) no mesmo processo
+  reescreve   {"destino", "ausentes"}               tira do settings.json (JSON legivel) o que cita peca
+                                                    ausente, o statusLine, os allows e as quatro negacoes
+                                                    Agent(...) do kit, e a regra e o evento que esvaziam;
+                                                    sem nada a tirar, pulado. Vai antes de todo apaga: a
+                                                    execucao para na primeira falha, e o arquivo nao pode
+                                                    ficar chamando o que ja saiu
+  atualizar  {"kit", "previstas", "arquivos"}      roda atualizar.main(argv, resultado) no mesmo processo
   modelos     {"modelos": {harness: {papel: id}}, "origens": {...}}  grava o model dos agentes e do opencode.json
 
 Destinos sao relativos ao projeto; a origem da copia e absoluta. O destino de apaga e pasta-fora
@@ -25,7 +31,7 @@ executar(acoes, proj) aplica na ordem e devolve:
    "modelos": None ou {"feito": [linha], "pulado": [linha]}}
   pulado e o que nao precisou escrever (pasta ja existe, linha ja esta, git config ja com o valor,
   kit.json ja igual, apaga sem o arquivo, desconfig sem a chave ou com valor alheio, linha-fora
-  sem a linha, pasta-fora com conteudo): rodar de novo, sem resposta nova, nao escreve nada.
+  sem a linha, pasta-fora com conteudo, reescreve sem nada a tirar): rodar de novo, sem resposta nova, nao escreve nada.
   A acao atualizar nao vai a feito nem a pulado: o resultado dela e o campo "atualizar".
   A acao modelos vai com uma linha so a feito (gravou algo) ou a pulado (nada gravado), e o
   detalhe por arquivo fica no campo "modelos", com o motivo de cada pulado.
@@ -38,16 +44,21 @@ executar(acoes, proj) aplica na ordem e devolve:
 descrever(acoes) devolve uma linha por acao, sem escrever nada. As linhas de feito e pulado
 usam o mesmo texto.
 """
+import copy
 import importlib.util
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
+import tempfile
 
 from instalador import modelos
 
+# As negacoes que o kit poe no deny so para rotear aos agentes dele; sem os agentes, so atrapalham.
+NEGACOES_DO_KIT = ("Agent(Explore)", "Agent(Plan)", "Agent(general-purpose)", "Agent(claude)")
 SUBCHAVES = ("opcionais", "git", "modelos")  # o kitjson mescla estas, em todos os níveis; as outras chaves de topo substituem
 
 
@@ -80,6 +91,8 @@ def _texto(a):
         return f"linha-fora {a['arquivo']}: {a['texto']}"
     if t == "pasta-fora":
         return f"pasta-fora {a['destino']}"
+    if t == "reescreve":
+        return f"reescreve {a['destino']}"
     if t == "atualizar":
         return f"atualizar.py --aplicar: {len(a['previstas'])} peças previstas"
     if t == "modelos":
@@ -204,6 +217,99 @@ def _pasta_fora(a, proj):
     return True
 
 
+def citados(texto, destinos):
+    """Os destinos que um comando, uma regra de permissao ou o texto cru de um settings.json citam.
+    O reconhecimento e pela peca citada, nunca pelo texto do comando: vale para o comando do kit
+    em qualquer forma (a peca entre aspas sob $CLAUDE_PROJECT_DIR, com ou sem a conferencia na
+    frente) e para o allow Bash(python3 .claude/x.py:*)."""
+    achados = []
+    for t in re.split(r"[\s():;&|<>\[\]\"'`=\\]+", texto):
+        t = re.sub(r"^\$\{?CLAUDE_PROJECT_DIR\}?/", "", t)
+        t = t[2:] if t.startswith("./") else t
+        if t in destinos and t not in achados:
+            achados.append(t)
+    return achados
+
+
+def settings_sem_kit(cfg, ausentes):
+    """O settings.json sem o que o kit pos e nao pode ficar, numa copia: o hook e o statusLine cujo
+    comando cita peca ausente, os allows que a citam, as quatro negacoes Agent(...) e a regra e o
+    evento que esse corte deixou vazios. O resto fica como estava, inclusive o vazio que o projeto
+    ja tinha. Pura: quem grava e o _reescreve."""
+    novo = copy.deepcopy(cfg)
+    hooks = novo.get("hooks")
+    if isinstance(hooks, dict):
+        for ev in list(hooks):
+            regras = hooks[ev]
+            if not isinstance(regras, list):
+                continue
+            mantidas = []
+            for r in regras:
+                lista = r.get("hooks") if isinstance(r, dict) else None
+                if not isinstance(lista, list):
+                    mantidas.append(r)
+                    continue
+                resto = [h for h in lista if not (isinstance(h, dict) and isinstance(h.get("command"), str)
+                                                  and citados(h["command"], ausentes))]
+                if resto or not lista:
+                    r["hooks"] = resto
+                    mantidas.append(r)
+            if mantidas:
+                hooks[ev] = mantidas
+            elif regras:
+                del hooks[ev]
+        if not hooks and cfg.get("hooks"):
+            del novo["hooks"]
+    status = novo.get("statusLine")
+    if isinstance(status, dict) and isinstance(status.get("command"), str) \
+            and citados(status["command"], ausentes):
+        del novo["statusLine"]
+    perm = novo.get("permissions")
+    if isinstance(perm, dict):
+        for chave, sai in (("allow", lambda r: citados(r, ausentes)), ("deny", lambda r: r in NEGACOES_DO_KIT)):
+            lista = perm.get(chave)
+            if not isinstance(lista, list):
+                continue
+            resto = [r for r in lista if not (isinstance(r, str) and sai(r))]
+            if len(resto) == len(lista):
+                continue
+            if resto:
+                perm[chave] = resto
+            else:
+                del perm[chave]
+        if not perm and cfg.get("permissions"):
+            del novo["permissions"]
+    return novo
+
+
+def _reescreve(a, proj):
+    caminho = os.path.realpath(os.path.join(proj, a["destino"]))  # o link do dotfile continua link
+    if not os.path.isfile(caminho):
+        return False
+    with open(caminho, encoding="utf-8") as f:
+        cfg = json.load(f)  # nao e JSON: ValueError, e a acao falha sem tocar no arquivo
+    if not isinstance(cfg, dict):
+        raise ValueError(f"{a['destino']}: o JSON nao e um objeto")
+    novo = settings_sem_kit(cfg, set(a["ausentes"]))
+    if novo == cfg:
+        return False
+    # grava num vizinho e troca: a reescrita nunca deixa o settings.json pela metade
+    temporario = None
+    try:
+        with tempfile.NamedTemporaryFile("w", delete=False, encoding="utf-8", dir=os.path.dirname(caminho),
+                                         prefix=".prumo-", suffix=".tmp") as f:
+            temporario = f.name
+            json.dump(novo, f, indent=2, ensure_ascii=False)
+            f.write("\n")
+        os.chmod(temporario, os.stat(caminho).st_mode & 0o7777)
+        os.replace(temporario, caminho)
+    except BaseException:
+        if temporario and os.path.lexists(temporario):
+            os.remove(temporario)
+        raise
+    return True
+
+
 def _atualizar(a, proj):
     # modulo novo a cada chamada: nenhum estado de uma execucao vaza para a seguinte
     spec = importlib.util.spec_from_file_location("atualizar_kit", os.path.join(a["kit"], "atualizar.py"))
@@ -240,7 +346,7 @@ def motivo(e):
 
 _APLICA = {"pasta": _pasta, "copia": _copia, "linha": _linha, "git-config": _git_config,
            "kitjson": _kitjson, "apaga": _apaga, "desconfig": _desconfig, "linha-fora": _linha_fora,
-           "pasta-fora": _pasta_fora}
+           "pasta-fora": _pasta_fora, "reescreve": _reescreve}
 
 
 def executar(acoes, proj):

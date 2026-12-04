@@ -55,8 +55,15 @@ MANIFESTO = {
         {"origem": "pasta", "destino": "spec/_fontes/pasta", "sinal": "spec"},
         {"origem": "mem.txt", "destino": "$MEM/mem.txt", "sinal": "claude"},
         {"origem": "adapt.txt", "destino": "spec/_fontes/adapt.txt", "sinal": "spec"},
+        {"origem": "pecas/aviso.py", "destino": ".claude/hooks/aviso.py", "sinal": "claude"},
+        {"origem": "pecas/safety-net.sh", "destino": ".claude/hooks/safety-net.sh", "sinal": "claude"},
+        {"origem": "pecas/trava-pleno.py", "destino": ".claude/hooks/trava-pleno.py", "sinal": "claude"},
+        {"origem": "pecas/statusline.py", "destino": ".claude/statusline.py", "sinal": "claude"},
+        {"origem": "pecas/plugin.js", "destino": ".opencode/plugins/safety-net.js", "sinal": "opencode"},
     ],
     "instancias": [
+        {"origem": "settings-kit.json", "destino": ".claude/settings.json", "sinal": "claude",
+         "executavel": False, "lacunas": []},
         {"origem": "inst.txt", "destino": "inst.txt", "sinal": "spec", "executavel": False, "lacunas": []},
         {"origem": "cheio.txt", "destino": "cheio.txt", "sinal": "spec", "executavel": False, "lacunas": []},
         {"origem": "pleno-kit.md", "destino": ".claude/agents/pleno.md", "sinal": "claude",
@@ -69,6 +76,47 @@ MANIFESTO = {
     "ignorar": {"time": ["docs/"], "escolha": ["spec/", ".claude"]},
     "opcionais": {},
 }
+
+
+# As peças que o settings.json do projeto chama, e o modelo do kit: tudo cita a peça sob $CLAUDE_PROJECT_DIR.
+PECAS_DO_SETTINGS = {"aviso.py": "aviso\n", "safety-net.sh": "rede\n", "trava-pleno.py": "trava\n",
+                     "statusline.py": "linha\n", "plugin.js": "plugin\n"}
+HOOK_ANTIGO = 'python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/%s"'
+HOOK_NOVO = '[ -f "$CLAUDE_PROJECT_DIR/.claude/hooks/%s" ] && python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/%s" || exit 0'
+SETTINGS_DO_KIT = {
+    "effortLevel": "high",
+    "permissions": {"deny": ["Read(**/vendor/**)", "Agent(Explore)", "Agent(Plan)", "Agent(general-purpose)",
+                             "Agent(claude)"],
+                    "allow": ["Bash(git status:*)", "Bash(python3 .claude/statusline.py:*)"]},
+    "statusLine": {"type": "command", "command": 'python3 "$CLAUDE_PROJECT_DIR/.claude/statusline.py"'},
+    "hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [
+        {"type": "command", "command": '"$CLAUDE_PROJECT_DIR/.claude/hooks/safety-net.sh"', "onFailure": "block"},
+        {"type": "command", "command": HOOK_NOVO % ("trava-pleno.py", "trava-pleno.py"), "onFailure": "block"}]}],
+        "Stop": [{"hooks": [{"type": "command", "command": HOOK_ANTIGO % "aviso.py"}]}]},
+}
+AUSENTES = {".claude/hooks/aviso.py", ".claude/hooks/safety-net.sh", ".claude/hooks/trava-pleno.py",
+            ".claude/statusline.py"}
+
+
+def settings_preenchido():
+    """O settings.json de um projeto que usa o kit e pôs o dele: o que é do kit, nos dois formatos de
+    comando, e o que é do projeto, que fica."""
+    cfg = json.loads(json.dumps(SETTINGS_DO_KIT))
+    cfg["env"] = {"BASH_MAX_OUTPUT_LENGTH": "15000"}
+    cfg["permissions"]["deny"].append("Agent(meu)")
+    cfg["permissions"]["allow"] += ["Bash(php artisan test:*)", "Bash(python3 .claude/hooks/aviso.py)"]
+    cfg["hooks"]["PreToolUse"].append({"matcher": "Edit", "hooks": [{"type": "command", "command": "make lint"}]})
+    cfg["hooks"]["PostToolUse"] = [{"matcher": "Bash", "hooks": [
+        {"type": "command", "command": HOOK_NOVO % ("aviso.py", "aviso.py")},
+        {"type": "command", "command": "echo meu"}]}]
+    return cfg
+
+
+def comandos(cfg):
+    """Todo comando de hook e de statusLine do settings.json."""
+    achados = [h.get("command", "") for regras in cfg.get("hooks", {}).values() for r in regras
+               for h in r.get("hooks", [])]
+    return [c for c in achados + [cfg.get("statusLine", {}).get("command", "")] if c]
 
 
 def montar(base):
@@ -89,6 +137,9 @@ def montar(base):
     escrever(os.path.join(kit, "pasta/b.txt"), "conteudo b\n")
     escrever(os.path.join(kit, "mem.txt"), "conteudo mem\n")
     escrever(os.path.join(kit, "adapt.txt"), "original\n")
+    for nome, texto in PECAS_DO_SETTINGS.items():
+        escrever(os.path.join(kit, "pecas", nome), texto)
+    escrever(os.path.join(kit, "settings-kit.json"), json.dumps(SETTINGS_DO_KIT, indent=2) + "\n")
     escrever(os.path.join(kit, "inst.txt"), "template\n")
     escrever(os.path.join(kit, "cheio.txt"), "template2\n")
     escrever(os.path.join(kit, "pleno-kit.md"),
@@ -241,6 +292,146 @@ def main():
         conferir("hooksPath alheio vira pendência e não mexe",
                  any(p["categoria"] == "git" and "valor alheio" in p["texto"] for p in pend3)
                  and not any(a["tipo"] == "desconfig" for a in remocao.planejar(ctx, {})[0]))
+
+        # --- o settings.json preenchido: o remover o reescreve antes de apagar (V1) ---
+        def proj_de(nome, arquivos):
+            pasta = os.path.join(base, nome)
+            os.makedirs(pasta)
+            for rel, texto in arquivos.items():
+                escrever(os.path.join(pasta, rel), texto)
+            return pasta
+
+        def ctx_sem_git(pasta):
+            return dict(ctx_de(kit, pasta, mem), git=None)
+
+        def plano(pasta):
+            acoes_p, pend_p, _ = remocao.planejar(ctx_sem_git(pasta), {})
+            return acoes_p, pend_p, {a["destino"] for a in acoes_p if a["tipo"] == "apaga"}
+
+        pecas_iguais = {".claude/hooks/aviso.py": "aviso\n", ".claude/hooks/trava-pleno.py": "trava\n"}
+        preenchido = json.dumps(settings_preenchido(), indent=4) + "\n"
+        p1 = proj_de("settings-preenchido", dict(pecas_iguais, **{".claude/settings.json": preenchido}))
+        acoes1, pend1, apaga1 = plano(p1)
+        tipos = [a["tipo"] for a in acoes1]
+        reescreve = [a for a in acoes1 if a["tipo"] == "reescreve"]
+        conferir("settings preenchido: o plano reescreve, e a reescrita vem antes de todo apaga",
+                 len(reescreve) == 1 and reescreve[0]["destino"] == ".claude/settings.json"
+                 and tipos[0] == "reescreve" and "apaga" in tipos)
+        conferir("settings preenchido: ausentes são as peças do manifesto que não estarão lá, as que já faltavam inclusive",
+                 set(reescreve[0]["ausentes"]) >= AUSENTES
+                 and ".claude/settings.json" not in reescreve[0]["ausentes"]
+                 and ".claude/settings.json" not in apaga1)
+        conferir("settings preenchido: o arquivo que fica é pendência que diz o que o remover tirou",
+                 any(p["onde"] == ".claude/settings.json" and "tirou dele o que era do kit" in p["texto"]
+                     for p in pend1))
+        original_p1 = open(os.path.join(p1, ".claude/settings.json"), encoding="utf-8").read()
+        conferir("settings preenchido: planejar não escreve", original_p1 == preenchido)
+        res1 = acoes.executar(acoes1, p1)
+        conferir("settings preenchido: a execução reescreve primeiro e nada falha",
+                 res1["falhou"] == [] and res1["feito"][0] == "reescreve .claude/settings.json")
+        novo1 = json.load(open(os.path.join(p1, ".claude/settings.json"), encoding="utf-8"))
+        conferir("settings preenchido: nenhum comando para peça ausente, nos dois formatos, e sem o statusLine",
+                 comandos(novo1) == ["make lint", "echo meu"] and "statusLine" not in novo1)
+        conferir("settings preenchido: sem os allows das peças e sem as quatro negações Agent(...)",
+                 novo1["permissions"]["allow"] == ["Bash(git status:*)", "Bash(php artisan test:*)"]
+                 and novo1["permissions"]["deny"] == ["Read(**/vendor/**)", "Agent(meu)"])
+        conferir("settings preenchido: sem regra nem evento vazio, e o que é do projeto fica",
+                 all(r.get("hooks") for regras in novo1["hooks"].values() for r in regras)
+                 and sorted(novo1["hooks"]) == ["PostToolUse", "PreToolUse"]
+                 and [r["matcher"] for r in novo1["hooks"]["PreToolUse"]] == ["Edit"]
+                 and novo1["effortLevel"] == "high" and novo1["env"] == {"BASH_MAX_OUTPUT_LENGTH": "15000"})
+        conferir("settings preenchido: as peças iguais ao kit saíram e o arquivo ficou",
+                 not os.path.exists(os.path.join(p1, ".claude/hooks/aviso.py"))
+                 and os.path.exists(os.path.join(p1, ".claude/settings.json")))
+        depois_p1 = open(os.path.join(p1, ".claude/settings.json"), encoding="utf-8").read()
+        acoes1b, _, _ = plano(p1)
+        res1b = acoes.executar([{"tipo": "reescreve", "destino": ".claude/settings.json",
+                                 "ausentes": sorted(AUSENTES)}], p1)
+        conferir("settings preenchido: a segunda volta não tem o que reescrever e o arquivo não muda",
+                 not any(a["tipo"] == "reescreve" for a in acoes1b) and res1b["pulado"]
+                 and open(os.path.join(p1, ".claude/settings.json"), encoding="utf-8").read() == depois_p1)
+
+        so_projeto = json.dumps({"effortLevel": "high", "hooks": {"Stop": [
+            {"hooks": [{"type": "command", "command": "make lint"}]}]}}, indent=2) + "\n"
+        p2 = proj_de("settings-so-do-projeto", {".claude/settings.json": so_projeto})
+        acoes2, pend2_s, _ = plano(p2)
+        conferir("settings sem nada do kit: não há o que reescrever, e fica como pendência de arquivo preenchido",
+                 not any(a["tipo"] == "reescreve" for a in acoes2)
+                 and any(p["onde"] == ".claude/settings.json" and "apague à mão" in p["texto"] for p in pend2_s))
+
+        p3 = proj_de("settings-igual-ao-kit", {".claude/settings.json": json.dumps(SETTINGS_DO_KIT, indent=2) + "\n"})
+        acoes3, _, apaga3 = plano(p3)
+        conferir("settings igual ao modelo do kit: sai inteiro, sem reescrever",
+                 ".claude/settings.json" in apaga3 and not any(a["tipo"] == "reescreve" for a in acoes3))
+
+        # o plugin core editado segura o que ele usa
+        p4 = proj_de("plugin-editado", {
+            ".opencode/plugins/safety-net.js": "plugin editado por mim\n",
+            ".claude/hooks/safety-net.sh": "rede\n", ".claude/hooks/trava-pleno.py": "trava\n",
+            ".claude/hooks/aviso.py": "aviso\n",
+            ".claude/settings.json": json.dumps(SETTINGS_DO_KIT, indent=2) + "\n"})
+        acoes4, pend4, apaga4 = plano(p4)
+        conferir("plugin core editado: o safety-net.sh, o trava-pleno.py e o settings.json ficam, com a pendência",
+                 not ({".claude/hooks/safety-net.sh", ".claude/hooks/trava-pleno.py", ".claude/settings.json"}
+                      & apaga4)
+                 and ".claude/hooks/aviso.py" in apaga4
+                 and all(any(p["onde"] == d and ".opencode/plugins/safety-net.js" in p["texto"] for p in pend4)
+                         for d in (".claude/hooks/safety-net.sh", ".claude/hooks/trava-pleno.py"))
+                 and any(p["onde"] == ".claude/settings.json" and "plugin" in p["texto"] for p in pend4))
+        res4 = acoes.executar(acoes4, p4)
+        novo4 = json.load(open(os.path.join(p4, ".claude/settings.json"), encoding="utf-8"))
+        conferir("plugin core editado: o settings.json que fica perde o que citava peça ausente e as negações, e guarda o deny",
+                 res4["falhou"] == [] and "Read(**/vendor/**)" in novo4["permissions"]["deny"]
+                 and not [d for d in novo4["permissions"]["deny"] if d.startswith("Agent(")]
+                 and "statusLine" not in novo4 and "Stop" not in novo4["hooks"]
+                 and len(comandos(novo4)) == 2
+                 and os.path.exists(os.path.join(p4, ".claude/hooks/safety-net.sh"))
+                 and os.path.exists(os.path.join(p4, ".claude/hooks/trava-pleno.py")))
+        p4b = proj_de("plugin-intacto", {".opencode/plugins/safety-net.js": "plugin\n",
+                                         ".claude/hooks/safety-net.sh": "rede\n"})
+        _, _, apaga4b = plano(p4b)
+        conferir("plugin igual ao kit: sai junto com o que ele usa",
+                 {".opencode/plugins/safety-net.js", ".claude/hooks/safety-net.sh"} <= apaga4b)
+
+        # sem JSON legível o remover não tira o hook: a peça que ele cita fica, e diz por quê
+        ilegivel = ('{ "hooks": { "Stop": [ { "hooks": [ { "type": "command", "command":\n'
+                    ' "python3 \\"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso.py\\"" } ] } ] },\n'
+                    ' "effortLevel": "high", }\n')
+        p5 = proj_de("settings-ilegivel", dict(pecas_iguais, **{".claude/settings.json": ilegivel}))
+        acoes5, pend5, apaga5 = plano(p5)
+        conferir("settings ilegível: a peça que o hook cita fica, a que ele não cita sai, e não há reescrita",
+                 ".claude/hooks/aviso.py" not in apaga5 and ".claude/hooks/trava-pleno.py" in apaga5
+                 and not any(a["tipo"] == "reescreve" for a in acoes5))
+        conferir("settings ilegível: a pendência diz por quê, na peça e no arquivo",
+                 any(p["onde"] == ".claude/hooks/aviso.py" and "não é JSON legível" in p["texto"]
+                     and "hook" in p["texto"] for p in pend5)
+                 and any(p["onde"] == ".claude/settings.json" and "não é JSON legível" in p["texto"]
+                         for p in pend5))
+        res5 = acoes.executar(acoes5, p5)
+        conferir("settings ilegível: a execução não toca no arquivo",
+                 res5["falhou"] == [] and open(os.path.join(p5, ".claude/settings.json"), encoding="utf-8").read() == ilegivel
+                 and os.path.exists(os.path.join(p5, ".claude/hooks/aviso.py")))
+
+        # --- mutação: sem a reescrita do settings.json ---
+        caminho_r = os.path.join(AQUI, "instalador", "remocao.py")
+        original_r = open(caminho_r, encoding="utf-8").read()
+        mutado_r = original_r.replace("if acoes_mod.settings_sem_kit(cfg_s, ausentes) != cfg_s:", "if False:")
+        try:
+            conferir("mutação: o texto da reescrita existe para ser tirado", mutado_r != original_r)
+            open(caminho_r, "w", encoding="utf-8").write(mutado_r)
+            importlib.reload(remocao)
+            acoes_v, _, _ = remocao.planejar(ctx_sem_git(p1), {})
+            p1m = proj_de("settings-mutante", dict(pecas_iguais, **{".claude/settings.json": preenchido}))
+            acoes_m, _, _ = remocao.planejar(ctx_sem_git(p1m), {})
+            conferir("mutação: sem a reescrita, o plano não reescreve nada (vermelho)",
+                     not any(a["tipo"] == "reescreve" for a in acoes_m))
+        finally:
+            open(caminho_r, "w", encoding="utf-8").write(original_r)
+            importlib.reload(remocao)
+            p1v = proj_de("settings-verde", dict(pecas_iguais, **{".claude/settings.json": preenchido}))
+            acoes_verde, _, _ = remocao.planejar(ctx_sem_git(p1v), {})
+            conferir("mutação desfeita: o plano volta a reescrever o settings.json (verde)",
+                     any(a["tipo"] == "reescreve" for a in acoes_verde))
 
         # --- mutação: sem a checagem de blob ---
         caminho = os.path.join(AQUI, "instalador", "remocao.py")

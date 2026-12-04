@@ -18,8 +18,15 @@ O que NÃO é do kit (vira pendência, nunca apaga):
 - memória ($MEM) sem a flag memoria;
 - o resto da pasta spec/ sem a flag spec.
 
-Formas das ações: apaga, pasta-fora, desconfig e linha-fora (as de remoção do acoes.py). O destino
-de apaga é relativo ao projeto, ou absoluto para a memória. resumo(proj, acoes) diz o plano em
+settings.json preenchido (que não se apaga): a ação reescreve tira dele o que cita peça que não vai
+estar no projeto depois da remoção, o statusLine, os allows e as quatro negações Agent(...) do kit. Ela
+vai ANTES de todo apaga, porque o acoes.executar para na primeira falha e o arquivo não pode ficar
+chamando o que já saiu. Sem JSON legível, o remover não consegue tirar o hook: a peça que ele cita
+fica, como pendência que diz por quê. O plugin core do OpenCode que você editou fica, e com ele ficam
+o safety-net.sh, o trava-pleno.py e o settings.json com o deny, que ele usa.
+
+Formas das ações: apaga, pasta-fora, desconfig, linha-fora e reescreve (as de remoção do acoes.py). O
+destino de apaga é relativo ao projeto, ou absoluto para a memória. resumo(proj, acoes) diz o plano em
 palavras de quem usa, agrupado por pasta e com contagem: é o que a tela mostra.
 
 ctx tem a forma do 271126 (kit, proj, manifesto, respostas, git, mem); git é a raiz do repositório
@@ -32,8 +39,16 @@ import json
 import os
 import subprocess
 
+from instalador import acoes as acoes_mod
 from instalador import modelos as modelos_mod
 from instalador.respostas import HOOKS_PATH, PADRAO_MODELO, kit_json_path, ler_kit_json
+
+
+SETTINGS = ".claude/settings.json"
+PLUGIN = ".opencode/plugins/safety-net.js"
+# O que o plugin chama: sem o safety-net.sh, o trava-pleno.py e o settings.json com o deny, ele barra toda
+# chamada no OpenCode (safety-net.js, o `rodarHook` e o `task`).
+DO_PLUGIN = (".claude/hooks/safety-net.sh", ".claude/hooks/trava-pleno.py", SETTINGS)
 
 
 def _atualizar(kit):
@@ -70,6 +85,7 @@ def planejar(ctx, opcoes):
     """Devolve (acoes, pendencias, (n_arquivos, n_pastas)) do que é do kit neste projeto."""
     proj, mem, kit, man = ctx["proj"], ctx["mem"], ctx["kit"], ctx["manifesto"]
     acoes, pend = [], []
+    universo = set()  # o destino de cada peça e instância do manifesto, no projeto ou não
 
     roteiro = {"memória": "remover-memoria", "editado": "remover-editado", "git": "remover-hooks-path",
                "spec": "remover-spec"}
@@ -118,6 +134,7 @@ def planejar(ctx, opcoes):
             rel = os.path.relpath(origem_rel, peca["origem"]) if e_pasta else ""
             rel_destino = os.path.normpath(os.path.join(destino, rel)) if rel else destino
             caminho = os.path.join(proj, rel_destino)
+            universo.add(rel_destino)
             if not os.path.lexists(caminho):
                 continue
             if apagavel(caminho, origem_rel):
@@ -176,6 +193,7 @@ def planejar(ctx, opcoes):
             memoria(destino, inst["origem"])
             continue
         caminho = os.path.join(proj, destino)
+        universo.add(destino)
         if not os.path.lexists(caminho):
             continue
         # a instância confere com o template que está no kit: ninguém preencheu. O histórico não
@@ -184,6 +202,53 @@ def planejar(ctx, opcoes):
             acoes.append({"tipo": "apaga", "destino": destino})
         else:
             add("editado", destino, "preenchida pelo projeto; apague à mão")
+
+    # --- o que fica por causa de outra coisa que fica, e o settings.json que não se apaga ---
+    def apagando():
+        return {a["destino"] for a in acoes if a["tipo"] == "apaga"}
+
+    def fica(destino, texto):
+        """A peça sai do plano de apaga e vira pendência: o que fica a usa."""
+        acoes[:] = [a for a in acoes if not (a["tipo"] == "apaga" and a["destino"] == destino)]
+        pend[:] = [p for p in pend if p["onde"] != destino]
+        add("editado", destino, texto)
+
+    do_plugin = "%s, que você editou, o usa; apague os dois à mão" % PLUGIN
+    segura_o_settings = False
+    if os.path.lexists(os.path.join(proj, PLUGIN)) and PLUGIN not in apagando():
+        for d in DO_PLUGIN:
+            if d in apagando():
+                fica(d, do_plugin)
+                segura_o_settings = segura_o_settings or d == SETTINGS
+
+    inst_dest = {i["destino"] for i in man.get("instancias", [])}
+    caminho_s = os.path.join(proj, SETTINGS)
+    if SETTINGS in inst_dest and os.path.isfile(caminho_s) and SETTINGS not in apagando():
+        texto_s, cfg_s = "", None
+        try:
+            with open(caminho_s, encoding="utf-8") as f:
+                texto_s = f.read()
+            cfg_s = json.loads(texto_s)
+        except (OSError, ValueError):
+            pass
+        if isinstance(cfg_s, dict):
+            sai = apagando()
+            ausentes = {d for d in universo if d in sai or not os.path.lexists(os.path.join(proj, d))}
+            if acoes_mod.settings_sem_kit(cfg_s, ausentes) != cfg_s:
+                acoes.insert(0, {"tipo": "reescreve", "destino": SETTINGS, "ausentes": sorted(ausentes)})
+                pend[:] = [p for p in pend if p["onde"] != SETTINGS]
+                add("editado", SETTINGS, ("o plugin do OpenCode que você editou usa o deny dele; "
+                                          if segura_o_settings else "preenchido pelo projeto; ")
+                    + "o remover tirou dele o que era do kit, e o original está no backup; apague à mão o resto")
+        else:
+            # sem JSON legível o remover não tira o hook: a peça que ele cita fica, senão o hook barra
+            for d in sorted(acoes_mod.citados(texto_s, apagando())):
+                fica(d, "%s não é JSON legível e o hook dele chama este arquivo: o remover não consegue tirar "
+                     "o hook, e sem o arquivo ele barra; conserte o JSON e rode de novo, ou apague os dois à mão"
+                     % SETTINGS)
+            pend[:] = [p for p in pend if p["onde"] != SETTINGS]
+            add("editado", SETTINGS, "não é JSON legível: o remover não a reescreveu; conserte o JSON e rode "
+                "de novo, ou apague à mão")
 
     # --- o kit.json ---
     if os.path.lexists(kit_json_path(proj)):
@@ -313,6 +378,8 @@ def resumo(proj, acoes):
             entra(("tirar", a["arquivo"]), "tirar do", i)["linhas"] += 1
         elif a["tipo"] == "desconfig":
             entra(("desfazer", a["chave"]), "desfazer", i)
+        elif a["tipo"] == "reescreve":
+            entra(("reescrever", a["destino"]), "reescrever", i)
     saida = []
     for chave in ordem:
         g = grupos[chave]
@@ -325,6 +392,8 @@ def resumo(proj, acoes):
             valor = "%s (%s)" % (chave[1], ", ".join(partes))
         elif chave[0] == "tirar":
             valor = "%s (%s do kit)" % (chave[1], _conta(g["linhas"], "linha", "linhas"))
+        elif chave[0] == "reescrever":
+            valor = "%s (tira o que é do kit; o original vai ao backup)" % chave[1]
         else:
             valor = "%s (a trava de commit que o kit ligou)" % chave[1]
         saida.append({"rotulo": g["rotulo"], "valor": valor, "indices": g["indices"]})
