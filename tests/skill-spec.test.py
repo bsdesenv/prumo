@@ -12,6 +12,12 @@ O condutor (AC-605): a skill manda cada etapa à peça `etapa`, num contexto nov
 script entre as etapas; para só nas paradas de D2; retoma pela linha `retomar` no limite (D8) e diz o que
 fazer com a árvore suja. No OpenCode o aninhamento vem desligado (subagent_depth 1, medido no opencode 1.19.5),
 então cada etapa roda por `opencode run --agent etapa`, e o caso cobra esse caminho.
+
+As frentes entre devs (AC-608, D10 de 041226-4): a skill traz o combinado de git da frente, uma regra por
+caso (branch, commit por tarefa verde, fim de etapa, frente 0, CHANGELOG, worktree, conflito), põe a frente 0
+na `desenv` e traz os comunicados entre frentes (seção, escrita só no próprio arquivo, leitura depois do
+rebase, lista do que não entra); o `roteamento.md` diz o worktree de cada frente e leva os mesmos comunicados.
+O texto vai aos projetos: não cita o verificador do kit e usa "aviso" só como nome de hook.
 """
 import os
 import re
@@ -40,6 +46,7 @@ def ler(rel):
 
 SKILL = ler("pecas/spec/SKILL.md")
 TEMPLATE = ler("pecas/spec/templates/revisao-fechamento.md")
+ROTEAMENTO = ler("pecas/spec/templates/roteamento.md")
 
 
 def secao(texto, titulo):
@@ -50,6 +57,22 @@ def secao(texto, titulo):
 
 REVISAO = secao(SKILL, "O passo de revisão")
 CONDUTOR = secao(SKILL, "Conduzir a fase")
+EXECUTAR = secao(SKILL, "Executar uma etapa")
+
+
+def paragrafo(texto, inicio):
+    """O parágrafo (blocos separados por linha em branco) que começa com `inicio`, ou vazio."""
+    for p in texto.split("\n\n"):
+        if p.lstrip().startswith(inicio):
+            return p
+    return ""
+
+
+DEV_FRENTE = paragrafo(EXECUTAR, "**A frente do dev.**")
+GIT_FRENTE = paragrafo(EXECUTAR, "**O git da frente.**")
+COMUNICADOS = paragrafo(EXECUTAR, "**Comunicados entre frentes.**")
+WORKTREE_ROT = paragrafo(ROTEAMENTO, "**O worktree da frente.**")
+COMUNICADOS_ROT = paragrafo(ROTEAMENTO, "**Comunicados entre frentes.**")
 
 # A pasta do projeto onde a skill diz que o prompt mora (a da feature.md); o template do kit é a origem.
 CAMINHO_PROMPT = "revisao-fechamento.md"
@@ -150,6 +173,73 @@ def condutor_e_subagente_etapa(t):
             and "general-purpose" not in t)
 
 
+# --- as frentes entre devs: uma regra de D10 por caso, e os comunicados entre frentes
+def todos(texto, padroes):
+    """Todos os padrões aparecem no texto (e o texto existe)."""
+    return texto != "" and all(re.search(p, texto, re.I) for p in padroes)
+
+
+D10 = {
+    "branch da frente, saído da `desenv`": [r"`frente/<nome>`, saído da `desenv`"],
+    "um commit por tarefa verde": [r"um commit por tarefa verde"],
+    "fim de etapa: fetch, rebase na origin/desenv, suíte verde e o push": [
+        r"`git fetch`", r"rebase na `origin/desenv`", r"suíte verde", r"`git push origin HEAD:desenv`"],
+    "a frente 0 entra antes": [r"frente 0, quando houver, entra antes das outras"],
+    "a entrada do CHANGELOG é da frente": [r"entrada do CHANGELOG"],
+    "um worktree por frente no mesmo computador": [r"mesmo computador, cada frente tem o seu worktree"],
+    "conflito em arquivo da outra frente para a etapa e vai ao dono": [
+        r"conflito[^.]*arquivo da outra frente[^.]*para[^.]*dono[^.]*recorte errou"],
+}
+
+LISTA_PROIBIDA = ["dado pessoal", "nome de pessoa", "instituição", "outro projeto", "caminho local",
+                  "chave", "token", "senha", "infraestrutura"]
+
+COMUNICADO = {
+    "o nome da seção": [r"`## Comunicados para a outra frente`"],
+    "escreve só no próprio arquivo vivo e ninguém no da outra": [
+        r"escreve só no próprio arquivo vivo", r"Ninguém escreve no arquivo vivo da outra frente"],
+    "entradas datadas, com prova": [
+        r"entradas datadas", r"sempre com prova \(arquivo:linha, ou comando e saída\)"],
+    "lê a seção da outra depois do rebase e trata antes de seguir": [
+        r"depois do rebase, a frente lê essa seção no arquivo vivo da outra e trata o que a afeta antes de seguir"],
+    "a lista do que não pode entrar": ["público como o repositório"] + LISTA_PROIBIDA,
+    "a checagem de segredo roda antes do commit": [r"checagem de segredo ou de dado pessoal, ela roda antes do commit"],
+    "a mensagem direta é só complemento": [r"Mensagem direta entre sessões é só complemento"],
+}
+
+
+def push_depois_do_rebase(p):
+    """O push para a `desenv` vem depois do rebase, a partir do HEAD."""
+    i, j = p.find("rebase"), p.find("git push origin HEAD:desenv")
+    return 0 <= i < j
+
+
+def sem_trocar_de_branch(p):
+    """O combinado diz que não troca de branch e não manda `checkout` nem `switch`."""
+    return "sem trocar de branch" in p and re.search(r"git (?:checkout|switch)", p) is None
+
+
+def sem_verificador_do_kit(t):
+    """O texto vai aos projetos: o verificador que só existe no kit não é citado."""
+    return "verificar-generico" not in t
+
+
+def frente_0_na_desenv(p):
+    """O parágrafo "A frente do dev" põe a frente 0 na `desenv`, a base do combinado de git, e não no main."""
+    return (re.search(r"frente 0 entra antes e precisa estar na `desenv`", p) is not None
+            and "no main" not in p)
+
+
+def aviso_so_de_hook(t):
+    """A palavra "aviso" só aparece como nome de hook (`aviso-plano`, `aviso-contexto`, `aviso-consumo`)."""
+    return all(re.match(r"-\w", t[m.end():]) for m in re.finditer(r"aviso", t, re.I))
+
+
+def worktree_de_outro_nivel(t):
+    """O worktree por frente é outro nível que o dos workers: a regra de `Worktree não é pré-requisito` fica."""
+    return (re.search(r"outro nível", t) is not None and "Worktree não é pré-requisito" in t)
+
+
 # --- a revisão: o prompt pronto, para o pleno, com teto
 conferir("revisão: o passo existe na skill", REVISAO != "")
 conferir("revisão: aponta o prompt pronto por cláusula, para o `pleno`, com teto de turnos e sem segunda opinião",
@@ -188,6 +278,26 @@ conferir("condutor: na sessão pesada o condutor é um subagente `etapa`, que ma
          condutor_e_subagente_etapa(CONDUTOR))
 conferir("condutor: o CLAUDE.md do kit troca a sessão nova por fase pelo laço",
          "Cada fase numa sessão nova" not in ler("CLAUDE.md") and "peça `etapa`" in ler("CLAUDE.md"))
+
+# --- as frentes entre devs: o combinado de git da frente (D10), um caso por regra
+conferir("frentes: o parágrafo do git da frente existe na skill", GIT_FRENTE != "")
+for nome, pads in D10.items():
+    conferir("frentes: a skill diz " + nome, todos(GIT_FRENTE, pads))
+conferir("frentes: o push vem depois do rebase", push_depois_do_rebase(GIT_FRENTE))
+conferir("frentes: integra sem trocar de branch, sem checkout nem switch", sem_trocar_de_branch(GIT_FRENTE))
+conferir("frentes: o roteamento diz o worktree de cada frente",
+         todos(WORKTREE_ROT, D10["um worktree por frente no mesmo computador"] + [r"`frente/<nome>`"]))
+conferir("frentes: o worktree da frente é de outro nível e não contradiz o dos workers",
+         worktree_de_outro_nivel(WORKTREE_ROT + ROTEAMENTO))
+for rotulo, texto in (("skill", COMUNICADOS), ("roteamento", COMUNICADOS_ROT)):
+    conferir("comunicados: o parágrafo existe no " + rotulo, texto != "")
+    for nome, pads in COMUNICADO.items():
+        conferir("comunicados: " + rotulo + ", " + nome, todos(texto, pads))
+conferir("frentes: o parágrafo `A frente do dev` põe a frente 0 na `desenv`", frente_0_na_desenv(DEV_FRENTE))
+conferir("frentes: a skill e o roteamento não citam o verificador do kit",
+         sem_verificador_do_kit(SKILL) and sem_verificador_do_kit(ROTEAMENTO))
+conferir("frentes: a palavra aviso só aparece como nome de hook",
+         aviso_so_de_hook(SKILL) and aviso_so_de_hook(ROTEAMENTO))
 
 # --- o caso pode falhar: a mesma checagem sobre o texto sem a exigência reprova
 conferir("mutação: sem o arquivo do prompt, a revisão não aponta nada",
@@ -253,7 +363,42 @@ conferir("mutação: sem a etapa nova por subagente, o condutor não manda cada 
 conferir("mutação: citar general-purpose como condutor é reprovado",
          not condutor_e_subagente_etapa(CONDUTOR + "\nO condutor é um `general-purpose`.\n"))
 
+# --- as frentes: cada regra de D10 e cada regra dos comunicados reprova sem o texto
+for nome, pads in D10.items():
+    for pad in pads:
+        conferir("mutação: sem " + pad[:45] + ", a skill não diz " + nome,
+                 not todos(re.sub(pad, "", GIT_FRENTE, flags=re.I), pads))
+conferir("mutação: o push antes do rebase é reprovado",
+         not push_depois_do_rebase(GIT_FRENTE.replace("rebase", "ajuste") + " rebase"))
+conferir("mutação: sem o `sem trocar de branch`, o combinado não vale",
+         not sem_trocar_de_branch(GIT_FRENTE.replace("sem trocar de branch", "trocando")))
+conferir("mutação: mandar `git checkout` para a `desenv` é reprovado",
+         not sem_trocar_de_branch(GIT_FRENTE + " Faça `git checkout desenv`."))
+conferir("mutação: mandar `git switch` para a `desenv` é reprovado",
+         not sem_trocar_de_branch(GIT_FRENTE + " Faça `git switch desenv`."))
+conferir("mutação: sem o outro nível, o worktree da frente contradiz o dos workers",
+         not worktree_de_outro_nivel(WORKTREE_ROT.replace("outro nível", "o mesmo")
+                                     + ROTEAMENTO.replace("outro nível", "o mesmo")))
+conferir("mutação: sem o worktree da frente, o roteamento não diz o worktree",
+         not todos(re.sub(r"cada frente tem o seu worktree", "", WORKTREE_ROT), D10["um worktree por frente no mesmo computador"]))
+for rotulo, texto in (("skill", COMUNICADOS), ("roteamento", COMUNICADOS_ROT)):
+    for nome, pads in COMUNICADO.items():
+        for pad in pads:
+            conferir("mutação: sem " + pad[:45] + ", o " + rotulo + " não diz " + nome,
+                     not todos(re.sub(pad, "", texto, flags=re.I), pads))
+    conferir("mutação: sem a lista do que não entra, o " + rotulo + " reprova",
+             not todos(re.sub(r"não leva .*? nem dado crítico de infraestrutura", "não leva nada", texto, flags=re.S),
+                       COMUNICADO["a lista do que não pode entrar"]))
+conferir("mutação: com a frente 0 `no main`, o parágrafo `A frente do dev` reprova",
+         not frente_0_na_desenv(DEV_FRENTE.replace("na `desenv`", "no main")))
+conferir("mutação: sem a frente 0 na `desenv`, o parágrafo `A frente do dev` reprova",
+         not frente_0_na_desenv(DEV_FRENTE.replace("precisa estar na `desenv`", "entra antes")))
+conferir("mutação: citar o verificador do kit é reprovado",
+         not sem_verificador_do_kit(SKILL + "\nsh manutencao/verificar-generico.sh\n"))
+conferir("mutação: a palavra aviso fora de hook é reprovada",
+         not aviso_so_de_hook(ROTEAMENTO + "\nUm aviso extra.\n"))
+
 if falhas:
     print(f"\n{len(falhas)} falha(s)")
     sys.exit(1)
-print("\nskill spec: revisão por cláusula, fonte citada e condutor, ok")
+print("\nskill spec: revisão por cláusula, fonte citada, condutor e frentes, ok")

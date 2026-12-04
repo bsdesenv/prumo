@@ -242,7 +242,7 @@ justificativa: 9 tarefas; medidor, executores e validador abrem juntos; a skill 
 - executor: pleno
 - decidir: a entrada de cada peça no ATUALIZAR e no COMO-REPLICAR
 
-### T-609 — O combinado entre dois devs [pendente]
+### T-609 — O combinado entre dois devs [concluida]
 - refs: AC-608
 - depende: T-606
 - escreve: pecas/spec/SKILL.md, pecas/spec/templates/roteamento.md, tests/skill-spec.test.py
