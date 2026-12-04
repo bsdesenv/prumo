@@ -1,7 +1,13 @@
 #!/usr/bin/env python3
 """Mede o consumo de token deste projeto nos dois runtimes.
 
-Uso:  python3 .claude/medir-consumo.py [--dias N] [--kit COMMIT] [--gravar-baseline]  (rodar na raiz do projeto)
+Uso:  python3 .claude/medir-consumo.py [--dias N] [--kit COMMIT] [--gravar-baseline] [--sessao ID]  (rodar na raiz do projeto)
+
+--sessao ID mede so a sessao cujo id comeca por ID e os subagentes dela, o aninhado incluido: sem
+DELTA, sem o bloco QUALIDADE e sem --gravar-baseline, que e da janela e nao de uma sessao.
+
+Codigo de saida: 0 medido; 3 quando algum modelo ficou sem preco (o relatorio sai inteiro, a linha do
+custo diz `sem preco` e o modelo); 2 para uso errado.
 
 Claude Code: os .jsonl de ~/.claude/projects/<raiz-do-projeto>/, inclusive os de subagente em
 <sessao>/subagents/. opencode: as sessoes abertas nesta raiz no SQLite de
@@ -49,6 +55,9 @@ BASELINE = os.path.join(RAIZ, ".claude", "consumo-baseline.json")
 # O commit do kit que o projeto tomou como marco: so uma linha. E dado do projeto, nao do kit, e por
 # isso mora em arquivo, que a atualizacao do kit nao sobrescreve. Sem --kit e sem o arquivo, nao ha serie.
 KIT_ARQ = os.path.join(RAIZ, ".claude", "consumo-kit")
+# Saida com modelo sem preco: o 1 e excecao do Python e o 2 e uso errado, entao o aviso tem codigo proprio.
+SEM_PRECO_SAIDA = 3
+USO_ERRADO = 2
 
 # Os precos moram em precos.json, ao lado deste script: uma tabela so, lida por medidor e hooks.
 # PRUMO_PRECOS aponta outra tabela (só o harness usa; em projeto vale o precos.json ao lado).
@@ -197,6 +206,31 @@ def corte(argv):
         n = int(argv[argv.index("--dias") + 1])
         return (dt.date.today() - dt.timedelta(days=n)).isoformat(), n
     return "0000-00-00", None
+
+
+def sessao_pedida(argv):
+    """O prefixo do id de --sessao, ou None sem a opcao. Sem o id, ou junto de --gravar-baseline (a linha
+    de base e da janela inteira, e uma sessao so a corromperia), e uso errado: sai com USO_ERRADO."""
+    if "--sessao" not in argv:
+        return None
+    i = argv.index("--sessao") + 1
+    if i >= len(argv) or argv[i].startswith("--"):
+        print("--sessao pede o prefixo do id da sessao", file=sys.stderr)
+        sys.exit(USO_ERRADO)
+    if "--gravar-baseline" in argv:
+        print("--sessao nao grava a linha de base: ela e da janela inteira", file=sys.stderr)
+        sys.exit(USO_ERRADO)
+    return argv[i]
+
+
+def id_da_sessao(fp):
+    """O id inteiro da sessao dona do transcript: a 1a parte do caminho sob a pasta do projeto, que e a
+    pasta da sessao (subagente, o aninhado incluido, por mais fundo que esteja) ou o <id>.jsonl dela.
+    A pasta e que decide, nao o nome do arquivo: o subagente aninhado grava em subagents/ da raiz."""
+    for base in (DIR, DIR_ANTIGO):
+        if fp.startswith(base + os.sep):
+            return re.sub(r"\.jsonl$", "", os.path.relpath(fp, base).split(os.sep)[0])
+    return re.sub(r"\.jsonl$", "", os.path.basename(fp))
 
 
 def novo(rotulo_ocupacao):
@@ -452,7 +486,7 @@ def classe_erro(o, b, texto):
     return "ambiente" if negado else "falha"
 
 
-def medir_claude(desde):
+def medir_claude(desde, so_sessao=None):
     """Claude Code. Uma resposta da API vira varias linhas do .jsonl, uma por bloco, com o mesmo
     message.id e o usage repetido: conta uma chamada por id, com o ultimo usage. Contar por linha
     multiplicava contexto e custo.
@@ -461,13 +495,18 @@ def medir_claude(desde):
     parcial do streaming, e o ultimo de cada id fica abaixo do que a resposta escreveu. A saida da
     resposta e o maior entre o gravado e o escrito (texto, raciocinio visivel e entrada das
     ferramentas, cada bloco uma vez por id). O escrito e so piso: o raciocinio e cobrado, mas o bloco
-    thinking sai vazio no transcript, e por isso onde o gravado e final ele passa do escrito."""
+    thinking sai vazio no transcript, e por isso onde o gravado e final ele passa do escrito.
+
+    so_sessao: prefixo do id; so a sessao dele e os subagentes dela entram."""
     d = novo("tokens estimados x chamadas seguintes")
     contados = set()  # tool_use_id de erro ja somado: o transcript repete o bloco, e o id e unico no mundo
     for fp in sorted({fp for d in (DIR, DIR_ANTIGO) for fp in glob.glob(os.path.join(d, "**", "*.jsonl"), recursive=True)}):
         sub = f"{os.sep}subagents{os.sep}" in fp
         # O subagente soma na sessao que o chamou: <sessao>/subagents/agent-*.jsonl
-        sessao = os.path.basename(os.path.dirname(os.path.dirname(fp)) if sub else fp)[:8]
+        sessao_id = id_da_sessao(fp)
+        if so_sessao and not sessao_id.startswith(so_sessao):
+            continue
+        sessao = sessao_id[:8]
         linhas, abre_dentro = ler(fp, desde)
         agente = tipo_subagente(fp) if sub else None
         ultimo, inicio, esforco, quando, versao = {}, {}, {}, {}, {}
@@ -630,7 +669,7 @@ def medir_claude(desde):
     return d
 
 
-def medir_opencode(desde):
+def medir_opencode(desde, so_sessao=None):
     """opencode. O banco e da maquina inteira, entao so entram as sessoes abertas nesta raiz; o
     subagente roda em sessao filha, e parent_id preenchido e o sinal de delegacao."""
     if not os.path.exists(OPENCODE_DB):
@@ -644,6 +683,8 @@ def medir_opencode(desde):
            WHERE s.directory = ? AND m.time_created >= ? AND json_extract(m.data, '$.role') = 'assistant'""",
         args,
     ):
+        if so_sessao and not (pai or sessao).startswith(so_sessao):
+            continue  # a filha entra pela raiz
         o = json.loads(dados)
         t = o.get("tokens") or {}
         cache = t.get("cache") or {}
@@ -850,7 +891,13 @@ def resumir(titulo, d, dias, meta_delegacao=True):
     lote = 100 * fpr[1] / (sum(fpr.values()) or 1)
     delegacao = 100 * d["sub"] / n
     print(f"== {titulo} ({janela})")
-    print(f"chamadas de API: {n} | contexto lido: {fmt(sum(ctx))} | custo equivalente: US$ {d['custo']:.2f}")
+    # Modelo sem preco custa zero na conta: o total em US$ nao pode sair como se fosse medido
+    custo = f"US$ {d['custo']:.2f}"
+    if d["sem_preco"]:
+        modelos = ", ".join(m for m, _ in d["sem_preco"].most_common())
+        com_preco = sum(c["chamadas"] for m, c in d["por_modelo"].items() if m not in d["sem_preco"] and not m.startswith("<"))
+        custo = f"{custo} (parcial, sem preço: {modelos})" if com_preco else f"sem preço ({modelos})"
+    print(f"chamadas de API: {n} | contexto lido: {fmt(sum(ctx))} | custo equivalente: {custo}")
     print(f"contexto por chamada: media {media // 1000}k | mediana {ctx[n // 2] // 1000}k | "
           f"p90 {ctx[int(n * 0.9)] // 1000}k | pico {ctx[-1] // 1000}k | acima de {TETO // 1000}k: {acima:.0f}%")
     if d["transcr"]:  # so o Claude Code: o opencode nao separa o transcript
@@ -1129,6 +1176,7 @@ def delta(antes, agora, incomparavel=None):
 
 def main():
     desde, dias = corte(sys.argv)
+    sessao = sessao_pedida(sys.argv)
     vencida = precos_vencidos()
     if vencida:  # antes de tudo: com a tabela a conferir, todo numero em US$ abaixo vale menos
         print(texto_precos(vencida) + "\n")
@@ -1141,7 +1189,7 @@ def main():
             print(f"linha de base ilegivel, ignorada: {BASELINE}")
     resumo = {}
     for chave, titulo, medir in (("claude", "CLAUDE CODE", medir_claude), ("opencode", "OPENCODE", medir_opencode)):
-        dados = medir(desde)
+        dados = medir(desde, sessao)
         if dados is None:
             print(f"== {titulo}: banco nao encontrado\n")
             continue
@@ -1149,7 +1197,7 @@ def main():
         if metricas:
             resumo[chave] = metricas
             antes = (base.get("runtimes") or {}).get(chave)
-            if antes:
+            if antes and not sessao:  # a linha de base e da janela, nao de uma sessao
                 aviso = "" if base.get("periodo_dias") == dias else f", janela diferente ({base.get('periodo_dias')} dias)"
                 # O opencode grava o proprio custo; a tabela de preco so vale no Claude Code
                 incomparavel = custo_incomparavel(antes, metricas) if chave == "claude" else None
@@ -1157,8 +1205,8 @@ def main():
                       f"{delta(antes, metricas, incomparavel)}")
         print()
     git = {}
-    commits = historico(desde)
-    qualidade = retrabalho(desde, commits)
+    commits = None if sessao else historico(desde)  # o git e da janela, nao da sessao
+    qualidade = None if sessao else retrabalho(desde, commits)
     claude = resumo.get("claude")
     # Sem commit na janela o custo nao comprou entrega: dito, em vez de calar o bloco
     sem_entrega = commits is not None and not entregas(commits) and claude
@@ -1210,7 +1258,9 @@ def main():
                        **({"git": git} if git else {})}, f, indent=2)
             f.write("\n")
         print(f"linha de base gravada em {os.path.relpath(BASELINE)}")
+    # Depois do relatorio inteiro e da linha de base: o aviso so muda o codigo, nao corta a medida
+    return SEM_PRECO_SAIDA if any(r.get("sem_preco") for r in resumo.values()) else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

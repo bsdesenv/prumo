@@ -143,7 +143,8 @@ with tempfile.TemporaryDirectory() as tmp:
     with open(os.path.join(pasta, "consumo-sinal.json"), "w") as f:
         json.dump({"dia": ontem, "analise": (hoje - dt.timedelta(days=3)).isoformat()}, f)
     env = dict(os.environ, HOME=home, CLAUDE_PROJECT_DIR=proj)
-    env.pop("PRUMO_PRECOS", None)
+    # A tabela que falta é um caminho que não existe: sem a variável o hook cairia no precos.json do kit
+    env["PRUMO_PRECOS"] = os.path.join(tmp, "sem-tabela", "precos.json")
     p = subprocess.run([sys.executable, HOOK], input="{}", capture_output=True, text=True, env=env, cwd=proj)
     dados = json.loads(p.stdout) if p.stdout.strip() else {}
     conferir("sem tabela de preço, o vigia lança a análise pelo custo cego, e não cala",

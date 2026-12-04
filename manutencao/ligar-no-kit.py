@@ -14,9 +14,14 @@ dele (pecas/claude/), e o aviso-consumo acha o medidor pelo próprio caminho.
 
 Uso, da raiz do kit:
   python3 manutencao/ligar-no-kit.py             monta (rodar de novo não muda nada)
-  python3 manutencao/ligar-no-kit.py --conferir  diz se o .claude/ bate e alimenta cada hook
+  python3 manutencao/ligar-no-kit.py --conferir  diz se o .claude/ bate, alimenta cada hook e se a tabela
+                                                 de preço existe (pecas/claude/precos.json, ou a PRUMO_PRECOS);
+                                                 ela é do dono: escreve-se pela seção 0 da skill consumo
   --raiz <pasta>                                 monta em outra pasta (os testes usam isso)
 """
+import contextlib
+import importlib.util
+import io
 import json
 import os
 import subprocess
@@ -114,9 +119,23 @@ def entrada(evento, ferramenta, raiz):
     return e
 
 
+def tabela_de_preco():
+    """A falha da tabela de preço, ou None. Vale a regra do medidor (precos_vencidos), que lê a mesma
+    PRUMO_PRECOS: só a tabela ausente, ilegível ou sem modelo reprova; a vencida é do aviso-consumo."""
+    spec = importlib.util.spec_from_file_location("medir_consumo", os.path.join(KIT, "pecas", "claude", "medir-consumo.py"))
+    medidor = importlib.util.module_from_spec(spec)
+    with contextlib.redirect_stderr(io.StringIO()):  # o medidor avisa no stderr que a tabela falta
+        spec.loader.exec_module(medidor)
+    estado = medidor.precos_vencidos(medidor.CAMINHO_PRECOS)
+    if estado and estado["motivo"] == "ausente":
+        return "tabela de preço ausente: %s (escrever pela seção 0 da skill consumo, fora do git)" % medidor.CAMINHO_PRECOS
+    return None
+
+
 def conferir(raiz):
-    """As falhas: o que não bate com o que o script escreveria e o hook que não sai com 0."""
-    falhas = []
+    """As falhas: a tabela de preço que falta, o que não bate com o que o script escreveria e o hook que
+    não sai com 0."""
+    falhas = [f for f in (tabela_de_preco(),) if f]
     for caminho, texto in arquivos(raiz).items():
         if not os.path.isfile(caminho) or ler(caminho) != texto:
             falhas.append("difere do que o script escreve: " + os.path.relpath(caminho, raiz))

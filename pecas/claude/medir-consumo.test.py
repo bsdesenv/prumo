@@ -1356,6 +1356,103 @@ with tempfile.TemporaryDirectory() as tmp:
              medidor.executores(sem_grafo) == {} and "RETRABALHO por executor" not in rodar(home, sem_grafo))
 
 
+# AC-601, cláusula 1: com modelo sem preço a linha do custo diz `sem preço` e o modelo, nunca US$ 0,00
+# como se fosse medido, e o código de saída é próprio (3: o 1 é exceção do Python e o 2 é uso errado).
+SEM_PRECO_SAIDA = 3
+with tempfile.TemporaryDirectory() as tmp:
+    home = os.path.join(tmp, "home")
+    todos = os.path.realpath(os.path.join(tmp, "so-sem-preco"))
+    os.makedirs(todos)
+    sessao_em(home, todos, "s", [linha(f"msg_s{i}", "claude-desconhecido-9", uso(1000, 0, 100, 10),
+                                       {"type": "text", "text": "ok"}, ts=agora(1)) for i in range(2)])
+    sem_tabela = {"PRUMO_PRECOS": os.path.join(tmp, "nao-existe.json")}
+    r = executar(home, todos, env=sem_tabela)
+    custo_linha = next((l for l in r.stdout.splitlines() if l.startswith("chamadas de API")), "")
+    conferir("sem preço: a linha do custo diz `sem preço` e o modelo, sem US$ 0.00 como se fosse medido",
+             "custo equivalente: sem preço (claude-desconhecido-9)" in custo_linha and "US$ 0.00" not in custo_linha)
+    conferir("sem preço: o código de saída é o próprio, %d" % SEM_PRECO_SAIDA, r.returncode == SEM_PRECO_SAIDA)
+    conferir("sem preço: o relatório inteiro sai, com a linha SEM PRECO",
+             any(l.startswith("SEM PRECO") for l in r.stdout.splitlines()) and "Traceback" not in r.stderr)
+    r = executar(home, todos, "--gravar-baseline", env=sem_tabela)
+    conferir("sem preço: a linha de base ainda se grava, e o código continua o próprio",
+             r.returncode == SEM_PRECO_SAIDA and os.path.exists(os.path.join(todos, ".claude", "consumo-baseline.json")))
+    # Parte dos modelos com preço: o total em US$ é o parcial, dito como tal, e o código avisa igual
+    misto = os.path.realpath(os.path.join(tmp, "misto"))
+    os.makedirs(misto)
+    sessao_em(home, misto, "m", [
+        linha("msg_p", "claude-sonnet-5-5", uso(1000, 0, 100, 10), {"type": "text", "text": "ok"}, ts=agora(1)),
+        linha("msg_q", "claude-desconhecido-9", uso(1000, 0, 100, 10), {"type": "text", "text": "ok"}, ts=agora(1))])
+    r = executar(home, misto)
+    custo_linha = next((l for l in r.stdout.splitlines() if l.startswith("chamadas de API")), "")
+    conferir("sem preço em parte: o US$ sai como parcial, com o modelo sem preço",
+             "custo equivalente: US$ 0.00" in custo_linha and "parcial, sem preço: claude-desconhecido-9" in custo_linha
+             and r.returncode == SEM_PRECO_SAIDA)
+    # Todos com preço: nada de aviso, código 0
+    cheio = os.path.realpath(os.path.join(tmp, "cheio"))
+    os.makedirs(cheio)
+    sessao_em(home, cheio, "c", [linha("msg_c", "claude-sonnet-5-5", uso(1000, 0, 100, 10),
+                                       {"type": "text", "text": "ok"}, ts=agora(1))])
+    r = executar(home, cheio)
+    custo_linha = next((l for l in r.stdout.splitlines() if l.startswith("chamadas de API")), "")
+    conferir("todos com preço: o US$ sem aviso e o código 0",
+             "sem preço" not in custo_linha and "parcial" not in custo_linha and r.returncode == 0)
+
+# AC-601, cláusula 2: --sessao mede só a sessão (pelo prefixo do id) e os subagentes dela. O subagente
+# aninhado (spawnDepth 2) fica na mesma pasta subagents/ da sessão raiz; um transcript mais fundo, numa
+# subpasta, também é da raiz. O que decide é a pasta da sessão, nunca a hora nem o modelo.
+with tempfile.TemporaryDirectory() as tmp:
+    home = os.path.join(tmp, "home")
+    raiz = os.path.realpath(os.path.join(tmp, "duas"))
+    os.makedirs(raiz)
+    pasta = os.path.join(home, ".claude", "projects", raiz.replace("/", "-"))
+
+    def agente(sessao, nome, mid, tipo, profundidade, sub_pasta=""):
+        pasta_sub = os.path.join(pasta, sessao, "subagents", sub_pasta)
+        os.makedirs(pasta_sub, exist_ok=True)
+        with open(os.path.join(pasta_sub, f"agent-{nome}.jsonl"), "w") as f:
+            f.write(linha(mid, "claude-haiku-4-5", uso(2000, 0, 100, 10), {"type": "text", "text": "ok"}, True,
+                          ts=agora(1)) + "\n")
+        with open(os.path.join(pasta_sub, f"agent-{nome}.meta.json"), "w") as f:
+            json.dump({"agentType": tipo, "spawnDepth": profundidade}, f)
+
+    def principal(nome, n):
+        sessao_em(home, raiz, nome, [linha(f"msg_{nome}{i}", "claude-sonnet-5-5", uso(1000, 0, 100, 10),
+                                           {"type": "text", "text": "ok"}, ts=agora(1)) for i in range(n)])
+
+    sa, sb = "a" * 8 + "-0000-0000-0000-000000000000", "b" * 8 + "-0000-0000-0000-000000000000"
+    principal("a", 2)
+    agente(sa, "1", "msg_a_s1", "pleno", 1)
+    agente(sa, "2", "msg_a_s2", "mecanico", 2)  # o aninhado: chamado pelo pleno, na mesma pasta
+    agente(sa, "3", "msg_a_s3", "levantamento", 3, sub_pasta="agent-1")  # mais fundo, em subpasta
+    principal("b", 3)
+    agente(sb, "9", "msg_b_s9", "pleno", 1)
+    todas = rodar(home, raiz)
+    conferir("sem --sessao, as duas sessões entram", "chamadas de API: 9 |" in todas)
+    r = executar(home, raiz, "--sessao", "aaaaaaaa")
+    isolada = r.stdout
+    conferir("--sessao mede a principal e os três subagentes, o aninhado e o mais fundo incluídos",
+             "chamadas de API: 5 |" in isolada and "(3/5)" in isolada)
+    conferir("--sessao deixa a outra sessão de fora",
+             "SESSOES 1," in isolada and "bbbbbbbb" not in isolada)
+    conferir("--sessao: o subagente aninhado é contado no seu tipo",
+             any(l.startswith("AGENTE") and "mecanico" in l for l in isolada.splitlines())
+             and any(l.startswith("AGENTE") and "levantamento" in l for l in isolada.splitlines()))
+    conferir("--sessao aceita um prefixo curto do id", "chamadas de API: 4 |" in rodar(home, raiz, "--sessao", "bbbb"))
+    conferir("--sessao sem sessão com o prefixo: nenhuma chamada, sem erro",
+             "nenhuma chamada no periodo" in rodar(home, raiz, "--sessao", "zzzz"))
+    conferir("--sessao não traz o bloco QUALIDADE, que é da janela e não da sessão", "QUALIDADE" not in isolada)
+    r = executar(home, raiz, "--sessao", "aaaaaaaa", "--gravar-baseline")
+    conferir("--sessao com --gravar-baseline recusa (código 2) e não grava a linha de base de uma sessão só",
+             r.returncode == 2 and not os.path.exists(os.path.join(raiz, ".claude", "consumo-baseline.json")))
+    conferir("--sessao sem o id recusa (código 2)", executar(home, raiz, "--sessao").returncode == 2)
+    # opencode: o banco é da máquina, e a sessão filha entra pelo pai
+    montar(os.path.join(tmp, "oc"), raiz)
+    com_oc = rodar(os.path.join(tmp, "oc"), raiz, "--sessao", "ses_raiz")
+    conferir("--sessao filtra também o opencode, pela sessão raiz e as filhas",
+             "chamadas de API: 2 |" in com_oc.partition("== OPENCODE")[2]
+             and "chamadas de API: 2 |" not in rodar(os.path.join(tmp, "oc"), raiz, "--sessao", "ses_nada").partition("== OPENCODE")[2])
+
+
 falhas = [nome for nome, ok in casos if not ok]
 for nome in falhas:
     print(f"  falhou: {nome}")

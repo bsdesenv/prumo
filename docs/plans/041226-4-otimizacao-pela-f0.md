@@ -156,7 +156,7 @@ limite: 3
 devs: 1
 justificativa: 9 tarefas; medidor, executores e validador abrem juntos; a skill é o gargalo
 
-### T-601 — O medidor não mostra custo que não mediu [pendente]
+### T-601 — O medidor não mostra custo que não mediu [concluida]
 - refs: AC-601
 - depende: -
 - escreve: pecas/claude/medir-consumo.py, pecas/claude/medir-consumo.test.py, manutencao/ligar-no-kit.py, tests/ligar-no-kit.test.py, pecas/claude/precos.json
