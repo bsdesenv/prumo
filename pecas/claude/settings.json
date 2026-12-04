@@ -147,7 +147,7 @@
   },
   "statusLine": {
     "type": "command",
-    "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/statusline.py\""
+    "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/statusline.py\" ] || exit 0; python3 \"$CLAUDE_PROJECT_DIR/.claude/statusline.py\""
   },
   "_comentario_travas": "Trava que falha barra: o onFailure block no safety-net, na trava-pleno e na trava-escrita faz o Claude Code barrar a chamada quando o hook nao inicia, estoura o tempo, sai com codigo diferente de 0 e 2 ou devolve JSON invalido, em vez de deixar passar. Requer Claude Code 2.1.295 ou mais novo. Trava desligada, que nao roda e por isso nao barra, o aviso-travas avisa ao usuario na abertura e no fim de cada resposta.",
   "hooks": {
@@ -157,12 +157,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/safety-net.sh\"",
+            "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/safety-net.sh\" ] || { echo \"prumo: a trava safety-net não está instalada em .claude/hooks/safety-net.sh. Para usar o Claude Code neste projeto, rode npx @bsdesenv/prumo instalar com o Claude Code entre os runtimes.\" >&2; exit 2; }; \"$CLAUDE_PROJECT_DIR/.claude/hooks/safety-net.sh\"",
             "onFailure": "block"
           },
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/trava-escrita.py\"",
+            "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/trava-escrita.py\" ] || { echo \"prumo: a trava trava-escrita não está instalada em .claude/hooks/trava-escrita.py. Para usar o Claude Code neste projeto, rode npx @bsdesenv/prumo instalar com o Claude Code entre os runtimes.\" >&2; exit 2; }; python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/trava-escrita.py\"",
             "onFailure": "block"
           }
         ]
@@ -172,7 +172,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-delegacao.py\""
+            "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-delegacao.py\" ] || exit 0; python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-delegacao.py\""
           }
         ]
       },
@@ -181,7 +181,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/trava-pleno.py\"",
+            "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/trava-pleno.py\" ] || { echo \"prumo: a trava trava-pleno não está instalada em .claude/hooks/trava-pleno.py. Para usar o Claude Code neste projeto, rode npx @bsdesenv/prumo instalar com o Claude Code entre os runtimes.\" >&2; exit 2; }; python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/trava-pleno.py\"",
             "onFailure": "block"
           }
         ]
@@ -192,7 +192,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-lote.py\""
+            "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-lote.py\" ] || exit 0; python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-lote.py\""
           }
         ]
       }
@@ -202,7 +202,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-contexto.py\""
+            "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-contexto.py\" ] || exit 0; python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-contexto.py\""
           }
         ]
       }
@@ -212,11 +212,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-contexto.py\""
+            "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-contexto.py\" ] || exit 0; python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-contexto.py\""
           },
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-travas.py\""
+            "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-travas.py\" ] || exit 0; python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-travas.py\""
           }
         ]
       }
@@ -227,7 +227,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-leitura.py\""
+            "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-leitura.py\" ] || exit 0; python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-leitura.py\""
           }
         ]
       },
@@ -236,7 +236,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-plano.py\""
+            "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-plano.py\" ] || exit 0; python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-plano.py\""
           }
         ]
       }
@@ -247,17 +247,17 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-consumo.py\"",
+            "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-consumo.py\" ] || exit 0; python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-consumo.py\"",
             "timeout": 20
           },
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-kit.py\"",
+            "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-kit.py\" ] || exit 0; python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-kit.py\"",
             "timeout": 10
           },
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-travas.py\"",
+            "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-travas.py\" ] || exit 0; python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-travas.py\"",
             "timeout": 20
           }
         ]

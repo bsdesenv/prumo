@@ -53,10 +53,10 @@ with tempfile.TemporaryDirectory() as tmp:
     cfg = json.loads(feito[".claude/settings.json"])
     comandos = [cfg["statusLine"]["command"]] + [h["command"] for gs in cfg["hooks"].values()
                                                 for g in gs for h in g["hooks"]]
-    caminhos = [re.search(r'"\$CLAUDE_PROJECT_DIR/([^"]+)"', c) for c in comandos]
-    conferir("todo comando aponta para um arquivo de pecas/",
-             all(m and m.group(1).startswith("pecas/") and os.path.isfile(os.path.join(KIT, m.group(1)))
-                 for m in caminhos))
+    caminhos = [re.findall(r'"\$CLAUDE_PROJECT_DIR/([^"]+)"', c) for c in comandos]
+    conferir("todo comando aponta para um arquivo de pecas/, na conferência e na execução",
+             all(len(cs) == 2 and cs[0] == cs[1] and cs[0].startswith("pecas/")
+                 and os.path.isfile(os.path.join(KIT, cs[0])) for cs in caminhos))
     conferir("os hooks de projeto ficam fora",
              not any(x in c for c in comandos for x in ("aviso-kit", "aviso-travas", "aviso-plano", "aviso-delegacao")))
     conferir("as travas entram", all(any(t in c for c in comandos)

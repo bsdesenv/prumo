@@ -75,7 +75,7 @@ limite: 4
 devs: 1
 justificativa: 12 tarefas em 5 etapas; as etapas 1 e 2 têm 4 independentes cada, e o gargalo é o atualizar.py, que o V6 e depois o V2 escrevem
 
-### T-501 — O comando do modelo confere a peça, e a trava entra no manifesto (V6) [pendente]
+### T-501 — O comando do modelo confere a peça, e a trava entra no manifesto (V6) [concluida]
 - refs: AC-501
 - depende: -
 - escreve: pecas/claude/settings.json, maquina.json, tests/manifesto.test.py, tests/peca-ausente.test.py, manutencao/ligar-no-kit.py, tests/ligar-no-kit.test.py
@@ -87,7 +87,7 @@ justificativa: 12 tarefas em 5 etapas; as etapas 1 e 2 têm 4 independentes cada
 - executor: pleno
 - decidir: a forma portável da conferência, que termina citando a peça entre aspas sob $CLAUDE_PROJECT_DIR (o que o hooks_orfaos, o hooks_devidos e o ligar-no-kit procuram), e a mensagem da trava, que cobre a peça ausente e o runtime do Claude Code fora
 
-### T-502 — O remover reescreve o settings.json antes de apagar (V1) [pendente]
+### T-502 — O remover reescreve o settings.json antes de apagar (V1) [em-andamento]
 - refs: AC-504
 - depende: -
 - escreve: remover.py, instalador/remocao.py, instalador/acoes.py, problemas.py, instalador/problemas.py, PROBLEMAS.md, tests/remover.test.py, tests/remocao.test.py, tests/instalar-acoes.test.py
@@ -99,7 +99,7 @@ justificativa: 12 tarefas em 5 etapas; as etapas 1 e 2 têm 4 independentes cada
 - executor: pleno
 - decidir: o que a reescrita reconhece como do kit num settings.json preenchido, como ela entra antes de qualquer apaga, e a mensagem quando um apaga falha depois dela
 
-### T-503 — Nenhum comando que só o GNU tem (V5) [pendente]
+### T-503 — Nenhum comando que só o GNU tem (V5) [em-andamento]
 - refs: AC-507
 - depende: -
 - escreve: pecas/scripts/verificar-inventario.sh, pecas/spec/analyze/SKILL.md, ATUALIZAR.md, tests/portabilidade.test.sh
@@ -111,7 +111,7 @@ justificativa: 12 tarefas em 5 etapas; as etapas 1 e 2 têm 4 independentes cada
 - executor: pleno
 - decidir: como o teste reconhece a alternativa declarada e ignora comentário, prosa e o próprio teste, e a alternativa do date -d
 
-### T-504 — Os casos do harness sem a negação do Laravel [pendente]
+### T-504 — Os casos do harness sem a negação do Laravel [em-andamento]
 - refs: AC-508
 - depende: -
 - escreve: pecas/claude/hooks/safety-net.test.sh

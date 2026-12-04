@@ -136,6 +136,28 @@ sem_destino = sorted(chamados - {e["destino"] for e in entradas})
 conferir("todo .claude que o pecas/claude/settings.json chama por python3 tem destino no manifesto"
          + (f" (faltam {sem_destino})" if sem_destino else ""), bool(chamados) and not sem_destino)
 
+# O campo trava do manifesto diz qual peca o comando do modelo trata como trava (sai com 2 se ela falta): bate
+# com o onFailure block do modelo, nem mais nem menos
+modelo = json.loads(ler(os.path.join(AQUI, "pecas", "claude", "settings.json")))
+com_block = {re.search(r'"\$CLAUDE_PROJECT_DIR/([^"]+)"', h["command"]).group(1)
+             for gs in modelo["hooks"].values() for g in gs for h in g["hooks"] if h.get("onFailure") == "block"}
+travas = {e["destino"] for e in entradas if e.get("trava")}
+conferir("o campo trava do manifesto bate com o onFailure block do modelo"
+         + (f" (so no manifesto: {sorted(travas - com_block)}; so no modelo: {sorted(com_block - travas)})"
+            if travas != com_block else ""), bool(com_block) and travas == com_block)
+conferir("trava so vale true, em peca (nao em instancia)",
+         all(e["trava"] is True for e in entradas if "trava" in e)
+         and not any("trava" in i for i in instancias))
+
+# O comando confere a peca antes de rodar, citando a mesma peca na conferencia e na execucao (o que o
+# hooks_orfaos, o hooks_devidos e o ligar-no-kit procuram); o comportamento esta em peca-ausente.test.py
+comandos = [modelo["statusLine"]["command"]] + [h["command"] for gs in modelo["hooks"].values()
+                                                for g in gs for h in g["hooks"]]
+sem_conferencia = [c[:70] for c in comandos
+                   if not c.startswith("[ -f ") or len(set(re.findall(r'"\$CLAUDE_PROJECT_DIR/([^"]+)"', c))) != 1]
+conferir("todo comando do modelo confere a peca e cita a mesma peca na execucao"
+         + (f" ({sem_conferencia})" if sem_conferencia else ""), not sem_conferencia)
+
 ignorar = m["ignorar"]
 conferir("ignorar.time e docs/ e ignorar.escolha tem os sete caminhos do Passo 2",
          ignorar["time"] == ["docs/"] and sorted(ignorar["escolha"]) == sorted(ESCOLHA_PASSO_2))
