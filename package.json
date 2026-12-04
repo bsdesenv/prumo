@@ -1,6 +1,6 @@
 {
   "name": "@bsdesenv/prumo",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Instala e atualiza o prumo no projeto: skills, hooks e regras para Claude Code e OpenCode.",
   "license": "MIT",
   "bin": {
