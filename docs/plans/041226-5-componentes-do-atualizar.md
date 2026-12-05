@@ -536,3 +536,23 @@ motivo_serial: a T-700 conserta a suíte, que toda etapa precisa verde
   `[ -f "$CLAUDE_PROJECT_DIR/<peça>" ] || exit 0; …` na peça opcional e
   `[ -f "$CLAUDE_PROJECT_DIR/<peça>" ] || { …; exit 2; }; …` na trava. Se a frente A mudar essa forma,
   avise aqui: o caso acusa, e a frente B o ajusta.
+- **05/12/2026, T-710: a `trava-escrita` deixou passar a escrita por `python3` no Bash num subagente.**
+  Na T-710, segundo o retorno da etapa 9, o `mecanico` gravou `instalador/nucleo/allows.py`,
+  `instalador/borda/settings.py` e `tests/settings.test.py` por um script `python3` no Bash, e não pelo Edit
+  ou pelo Write. A trava deixa esse caso passar de propósito (`pecas/claude/hooks/trava-escrita.py:12`:
+  "`python3 - <<` que escreve: o destino fica dentro do código, e adivinhar daria falso positivo"). O diff
+  ficou dentro do `escreve` da tarefa, mas a escrita não passou pela conferência de trecho do Edit nem deixou
+  o registro de quem escreveu. Não bloqueia a frente B: o prompt da etapa passou a pedir Edit ou Write. A
+  trava é da frente A, e fica com ela decidir se cobre esse caso.
+- **05/12/2026: os dois grafos usam os mesmos ids, e o medidor lê o id sem a feature.**
+  O `041226-6` tem T-701 a T-706 (`docs/plans/041226-6-o-leve-primeiro.md:224-285`), e esta frente tem T-700
+  a T-712 (linhas 332-470 deste arquivo), com os commits das duas na mesma `desenv`
+  (`git log --oneline origin/desenv --grep=T-701` mostra um commit de cada frente). O medidor casa o id só
+  pelo número (`pecas/claude/medir-consumo.py:143`), então o retrabalho por executor de T-701 a T-706 pode
+  somar as duas frentes. Não bloqueia a frente B. O medidor é da frente A, e fica com ela decidir entre
+  separar por feature ou dar a cada frente a sua faixa de ids.
+- **05/12/2026: o dono pede que o achado da outra frente venha para esta seção sem lembrete.**
+  Achado que é da outra frente entra aqui na mesma etapa em que aparece, mesmo quando não bloqueia nem muda
+  contrato. Hoje a regra (`pecas/spec/SKILL.md:130`) fala só do que bloqueia ou muda contrato, e o retorno da
+  peça `etapa` (`pecas/claude/agents/etapa.md:52-57`: STATUS, FEITO, PROVA, DESVIOS, SUBIDAS e RESTA) não
+  tem campo para esse achado. As duas peças são da frente A, e fica com ela escrever a regra.
