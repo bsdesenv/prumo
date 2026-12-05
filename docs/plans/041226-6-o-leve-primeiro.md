@@ -270,7 +270,7 @@ justificativa: frente A, depois do 041226-4; o dev 2 está na frente B. Validado
 - executor: mecanico
 - decidir: -
 
-### T-705 — O custo por executor no OpenCode [pendente]
+### T-705 — O custo por executor no OpenCode [concluida]
 - refs: AC-705
 - depende: -
 - escreve: pecas/claude/medir-consumo.py, pecas/claude/medir-consumo.test.py

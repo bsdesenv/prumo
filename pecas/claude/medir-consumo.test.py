@@ -570,6 +570,13 @@ with tempfile.TemporaryDirectory() as tmp:
     conferir("opencode: a mesma divisão em principal e subagente, sem piso, que lá a saída é a final",
              next((l for l in opencode.splitlines() if l.startswith("SAIDA")), "")
              == "SAIDA media de 10 tokens por chamada | principal 10 | subagente 10")
+    # Custo por executor no opencode: o build da raiz e o pro da sessão filha, cada um na sua linha; o build de outra raiz fica fora
+    custos_agente = sorted((m.group(1), float(m.group(2)))
+                           for m in re.finditer(r"^AGENTE\s+(\S+)\s.*US\$\s+([\d.]+)$", opencode, re.M))
+    conferir("opencode: custo por executor, build e pro em linha própria, sem o build de outra raiz",
+             custos_agente == [("build", 0.5), ("pro", 0.1)])
+    conferir("opencode: os executores somam o custo da sessão desta raiz, separado do de outra",
+             perto(sum(c for _, c in custos_agente), 0.6) and "US$ 9" not in opencode)
     arquivo = os.path.join(raiz, ".claude", "consumo-baseline.json")
     conferir("sem a opção, a linha de base não nasce", not os.path.exists(arquivo))
     rodar(home, raiz, "--gravar-baseline")
