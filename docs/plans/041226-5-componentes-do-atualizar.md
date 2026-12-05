@@ -467,7 +467,7 @@ motivo_serial: a T-700 conserta a suíte, que toda etapa precisa verde
 - verifica: python3 tests/atualizar-caracterizacao.test.py && python3 tests/arquitetura.test.py && python3 tests/settings.test.py && python3 tests/atualizar.test.py && python3 tests/atualizar-ajustes.test.py && test "$(wc -l < atualizar.py)" -le 600
 - executor: mecanico
 
-### T-712 — O CHANGELOG diz a frente B [pendente]
+### T-712 — O CHANGELOG diz a frente B [concluida]
 - refs: AC-707
 - depende: T-711
 - motivo_depende: a entrada descreve a frente inteira e entra depois da última mudança

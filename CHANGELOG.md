@@ -6,6 +6,13 @@ usuário, na abertura da sessão, quando sai tag mais nova.
 
 ## Não lançado
 
+- **O atualizar em módulos (frente B).** O `atualizar.py` virou entrada fina: o kit e o git, a
+  classificação do projeto, a migração, o diagnóstico, as perguntas, o relatório, os allows e o
+  settings.json moram em `instalador/nucleo/`, `instalador/borda/` e `instalador/tela/`, com a
+  mesma saída e o mesmo código de saída, que o teste de caracterização compara com a versão de
+  antes. Entra o `tests/arquitetura.test.py`: o núcleo não toca o disco nem a tela, e nenhum
+  módulo passa de 600 linhas, salvo os da lista datada, que só encolhe. (T-700 a T-712,
+  AC-700 a AC-707)
 - **A pergunta do degrau põe o leve primeiro.** Cada tarefa do plano começa por uma pergunta: o modelo
   leve faz isso com tranquilidade, mantendo a qualidade? Se sim, é ele. O leve não basta só numa lista
   fechada, no `roteamento.md`: escolha entre alternativas que o plano não fixou, depuração de causa
