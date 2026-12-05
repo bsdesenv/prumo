@@ -1387,6 +1387,6 @@ modelo. Citar não é depender: cada fase confere os seus antes de mudar. També
 
 Os planos antigos foram concluídos em 04/12/2026 e deixaram aqui o que ainda vale. Cada item entra numa fase deste plano ou num plano próprio:
 - A F3 (Processo), do 121126-programa-revisado (121126:282), que nunca ganhou plano.
-- As perguntas de repositório, rastreador, fluxo e CI da instalação, do 131126-f2 (131126-f2:68).
-- A alavanca 5 (advisor), do 131126-f1 (131126-f1:28): a sessão roda num modelo mais barato, e o modelo forte só é chamado para desenho e julgamento. Vale só com medição.
+- As perguntas de repositório, rastreador, fluxo de git e CI da instalação, do 121126-programa-revisado (121126:166-170, a seção 4.1), que a F4 cobre (121126:283; 131126-f2:68 diz que são da F4).
+- A alavanca 5 (advisor), do 131126-f1 (131126-f1:29): a sessão roda num modelo mais barato, e o modelo forte só é chamado para desenho e julgamento. Vale só com medição.
 - A prova paga no Claude Code (191126-2:205, 191126-3:147): uma rodada depois da 1.5.0, aprovada pelo dono em 04/12/2026, que cobre também a regra do leve primeiro (041226-6).
