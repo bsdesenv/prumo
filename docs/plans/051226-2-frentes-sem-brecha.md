@@ -17,13 +17,20 @@ sozinho à frente dona, o CI vermelho de uma frente para as outras, e a versão 
 abertos dizendo que podem. A peça vale para todo projeto que instala o prumo, e o projeto de um dev só,
 com um plano aberto, **não vê diferença**, com uma única exceção, de propósito: o CI vermelho para e vira correção (a guarda de regressão, AC-912).
 
+**Emenda 1, pedido do dono em 05/12/2026.** Quem executa a frente 0 termina deixando no git um prompt
+pronto, separado e organizado, para cada frente, amarrado por plano, frente e tarefa, por id. O dev diz de
+que frente é, o agente dele grava o nome no plano, assume o prompt e executa só aquilo; planos e frentes não
+se misturam. O prompt é parte do plano: bem construído, avaliado e documentado. Entra como D14 e D15, os
+AC-935 a AC-941 e as T-904 a T-907. Na conferência da emenda o dono decidiu também que um dev pode
+ter várias frentes (D15, e `## Conferência da emenda 1`).
+
 ## Fora de escopo
 
 - O experimento da etapa no degrau pleno: é o plano `051226-3-a-etapa-no-degrau-pleno`, que só mexe no mapa de modelos depois da
   T-902 deste (ver D10) e não escreve arquivo de tarefa deste plano (D12).
 - Merge na `main`, tag e publicação continuam do dono (`pecas/claude/agents/etapa.md:43`, regra 11).
 - Trocar o `devs`, as frentes 0 a N e o mapa `dev_<n>` do bloco `plano`: o formato fica, e o plano só
-  soma campos.
+  soma campos. A única regra que sai é a recusa do mesmo nome em duas frentes (D15, AC-941).
 - Mensagem direta entre sessões: segue só como complemento, e nada depende dela.
 - A escrita por `cp`, `mv`, `dd`, `awk` e `python3 script.py` na `trava-escrita`: a garantia das frentes é o
   commit (D6a), e a `trava-escrita` só soma o que o achador já lê (D8). Ler o texto do comando nunca pega
@@ -72,7 +79,8 @@ Cada linha foi conferida com `grep -n` nesta árvore.
   feature é o estado vivo; `:124`: o arquivo vivo é o plano que a fase lê e atualiza.
 - **E9. A frente só existe como `dev_<n>: <nome>` no bloco plano** (`pecas/spec/templates/feature.md:120` e
   `:181`; `pecas/spec/SKILL.md:80` usa o `git config user.name`). Dois checkouts do mesmo usuário não se
-  distinguem, e nenhum hook sabe a frente.
+  distinguem, e nenhum hook sabe a frente. E o validador recusa o mesmo nome em duas frentes de 1 a N
+  (`pecas/scripts/verificar-plano.sh:356-363`), o que impede um dev com várias frentes: a D15 tira a recusa.
 - **E10. A trava de escrita só vê alguns jeitos de escrever.** `pecas/claude/hooks/trava-escrita.py:122-145`
   só acha `cat`, `echo`, `printf`, heredoc, `sed -i`, `perl -i` e `tee`; passam `python3 -c
   "open(...).write(...)"` e, pelo `if autoria:` de `:137`, `qualquer-comando > arquivo`. A sonda do juiz de
@@ -101,17 +109,21 @@ Cada linha foi conferida com `grep -n` nesta árvore.
 Cada frente escreve só os arquivos das próprias tarefas (o `escreve` do grafo); o validador recusa arquivo
 em duas frentes. A divisão:
 
-- **Frente 0, a fundação (primeiro):** os contratos (T-900), a prova de profundidade do condutor (T-901),
+- **Frente 0, a fundação (primeiro):** o registro da frente, o gerador de prompts, o `assumir` e os prompts
+  deste plano (T-904 a T-906), o validador com o teste e as fixtures dele (T-907, T-910 e T-911, e o
+  `feature.md` que a T-907 acerta), a correção do worktree na trava de genérico (T-925), os contratos (T-900), a prova de profundidade do condutor (T-901),
   todo registro (T-902) e a casca do commit (T-903): `maquina.json`, `pecas/claude/settings.json`,
   `instalador/modelos.py`, `manutencao/ligar-no-kit.py`, os testes de manifesto e de modelos, o condutor
   inteiro (fontes e geradas), as cascas fixas dos mecanismos (item 8 de "O que a T-900 congela") e a
-  chamada nos dois `pre-commit`. Depois da T-903, nenhuma outra tarefa deste plano toca esses arquivos.
-- **Frente 1, os mecanismos:** `pecas/scripts/verificar-plano.sh` e o teste dele, o miolo do `frentes.sh`
+  chamada nos dois `pre-commit`. Depois da T-903, nenhuma outra tarefa deste plano toca esses arquivos. O
+  validador é da fundação porque o `prompts.sh` lê o plano por ele (T-907), e a T-910 e a T-911 escrevem os
+  mesmos arquivos: um arquivo não fica em duas frentes.
+- **Frente 1, os mecanismos:** o resto do miolo do `frentes.sh`
   (`pecas/scripts/frentes/`, com o `indice.sh` do commit), a `trava-escrita`, o miolo da `trava-frente`
   (`pecas/claude/hooks/prumo_frente/`), o lado do plugin do OpenCode e os testes de cenário e de
   instalação.
 - **Frente 2, a condução e o texto:** a `etapa` (fonte e geradas), a skill `spec`, o `roteamento.md`, o
-  `convencoes.md`, a `DOCUMENTACAO.md`, o `README.md` e o `CHANGELOG.md`.
+  `convencoes.md`, a `DOCUMENTACAO.md`, o `README.md`, o `ATUALIZAR.md` e o `CHANGELOG.md`.
 - **Uma casca fixa e um miolo novo, por causa do validador.** O desenho previa esqueletos da frente 0
   preenchidos depois pelas frentes 1 e 2, mas o validador recusa arquivo em duas frentes
   (`pecas/scripts/verificar-plano.sh:405`, "nenhum arquivo em duas frentes"), e uma frente só depende da
@@ -159,11 +171,16 @@ em duas frentes. A divisão:
   dono: plano, tarefa e frente. Entre um proposto e um em execução, reprova só o proposto (D1).
 - **D4. A frente da sessão fica gravada por checkout e por worktree,** fora da árvore e fora do git, no
   caminho de `git rev-parse --git-path prumo-frente`, por `frentes.sh frente <plano> [<n>]`, quando o dev
-  diz a frente (`pecas/spec/SKILL.md:80`). Serve ao mesmo usuário do git em vários checkouts. **A frente é
+  diz a frente (`pecas/spec/SKILL.md:80`; com `devs` 2 ou mais, quem grava é o `assumir`, D15). Serve ao mesmo usuário do git em vários checkouts. **A frente é
   `<plano>` quando o plano tem `devs: 1` e `<plano>.<n>` quando tem 2 ou mais**, com `<plano>` o nome do arquivo
   sem `.md` (`051226-2-frentes-sem-brecha` para `051226-2-frentes-sem-brecha.md`). Registro que cita plano que já não está
-  em execução vale como sem frente gravada. **Quem grava é a sessão do dev:** no Claude Code, o
-  `frentes.sh frente` vindo de subagente (com `agent_type`) é barrado pela `trava-frente`, assim como a escrita do registro pelo caminho de `git rev-parse --git-path prumo-frente` e a chamada direta do `registro.sh` (AC-931); no OpenCode não há
+  em execução vale como sem frente gravada. **Registro de ex-dono também:** o registro guarda o nome numa
+  quarta chave, `dev:`, e quando ele difere do `dev_<n>` preenchido em `origin/<integracao>` (a ref local já
+  buscada) vale como sem frente gravada; com `dev_<n>` vazio ou sem origin, vale o registro (na trava só se
+  soma). O `frentes.sh frente <plano> <n>` recusa a frente cujo `dev_<n>` de origin tem outro nome; ele aceita
+  `--nome <nome>`, como o `assumir`, para quem entrou com um nome que não é o `git config user.name`. Vale para
+  a trava, o `indice` e a `faixa` (item 3 de ## Contratos). **Quem grava é a sessão do dev:** no Claude Code, o
+  `frentes.sh frente <plano>` vindo de subagente (com `agent_type`; a leitura, sem argumento, passa) é barrado pela `trava-frente`, assim como a escrita do registro pelo caminho de `git rev-parse --git-path prumo-frente` e a chamada direta do `registro.sh` (AC-931); no OpenCode não há
   como distinguir (Fora de escopo).
 - **D5. Comunicados endereçados e com id, gravados por comando.** A seção é `## Comunicados` no arquivo
   vivo; com `devs` 2 ou mais num plano só, ela ganha uma subseção `### Frente <n>` por frente (de 0 a `devs`),
@@ -224,8 +241,9 @@ em duas frentes. A divisão:
 - **D9. Versão.** O `convencoes.md` define o título pendente (padrão `## Não lançado`) e que o título da
   versão só nasce no lançamento. Cada arquivo vivo tem a linha `pode sair: sim|não — motivo`. `frentes.sh
   pode-sair` lista os planos abertos com commit desde a última tag e a linha de cada um, chama o `ci` (D7);
-  sai com erro se algum diz não, se falta a linha, se o CI não está verde ou se o `CHANGELOG.md` tem título de
-  versão sem a tag. O lançamento roda isso antes; tag e publicação continuam do dono
+  sai com erro se algum diz não, se falta a linha, se o CI não está verde, se o `CHANGELOG.md` tem título de
+  versão sem a tag ou se um plano com `devs` 2 ou mais e a frente 0 concluída tem prompt faltando, velho ou
+  órfão (D14; plano fora do git não conta). O lançamento roda isso antes; tag e publicação continuam do dono
   (`pecas/claude/agents/etapa.md:43`).
 - **D10. O condutor da sessão pesada deixa de ser do tipo `etapa`:** peça nova `condutor`, no degrau pleno,
   que só conduz o laço (retomar do validador, uma `etapa` nova por etapa, retorno curto, as paradas de
@@ -249,6 +267,35 @@ em duas frentes. A divisão:
 
 - **D13. A faixa não enviada e o pre-push.** Os commits que ainda não subiram (`HEAD --not origin/<integracao>`, depois de um `git fetch` da branch de integração, a linha `integracao:` do `convencoes.md`, item 11; nunca `@{u}` nem a branch local) são conferidos contra o `--donos` por `frentes.sh faixa` (item 4 de ## Contratos), na condução antes de cada push e no `pode-sair`. **Pre-push do git: não entra.** O kit não instala `pre-push`: o `maquina.json` não o cita, e nenhuma cópia de `instalador/` o leva aos projetos; a opção `release` só gera a pendência `instale o pre-push` (`instalador/pendencias.py:176-177`). No Claude Code, com duas ou mais frentes abertas, o subagente é barrado pela `trava-frente` em `--no-verify`, `-c core.hooksPath=`, `commit-tree` e `update-ref` (item 9 de ## Contratos). A barreira é melhor esforço: a garantia é a faixa, e a faixa pega o que a barreira deixar passar. Com uma frente, nada disso muda. No OpenCode essa barreira não existe (Fora de escopo): a conferência no commit e a faixa valem nos dois.
 
+- **D14. Um prompt por frente, no git, gerado do plano.** Três ids que já existem amarram tudo: o plano (o
+  nome do arquivo sem `.md`), a frente (`<plano>.<n>`, item 2 de ## Contratos) e a tarefa (`T-NNN`, único no
+  repositório, D2). Cada frente de 1 a `devs` tem o arquivo `prompts/<plano>/<frente>.md`, na pasta do plano.
+  Quem gera é `frentes.sh prompts <plano>`, por script, a partir do grafo e da seção `## Orientação por
+  frente`: o modelo não redige o prompt, então ele não diverge do plano. O que é julgamento (o objetivo, o que
+  a fundação entregou, o cuidado) mora no plano, nessa seção, escrito por quem fez a frente 0. O prompt não
+  traz status nem nome de dev: o andamento é do validador, o dono é do `dev_<n>`. O formato é o item 13.
+  Sem prompt de cada frente, igual ao plano e conferido (D15), a frente 0 não está terminada. **Quem acusa
+  prompt faltando, velho ou órfão é `frentes.sh prompts --conferir`; quem recusa é o `assumir` e o
+  `pode-sair`.** O validador não confere prompt: o `prompts.sh` já chama o validador (seria recursão), e a
+  recusa ali bloquearia a linha `retomar` e mexeria no `--donos`. **Pré-requisito: a pasta do plano é
+  versionada.** O prompt chega aos outros devs pelo git; com o plano ignorado, o `prompts` e o `assumir`
+  recusam, o `prompts --conferir` sai 0 dizendo que o plano está fora do git e não há conferência, e o
+  `pode-sair` não recusa por isso.
+- **D15. O dev assume a frente por comando, e o git decide quem chegou primeiro.** O dev diz a frente e a
+  sessão dele roda `frentes.sh assumir <frente>` (item 14): confere no que já está em `origin/<integracao>`
+  (nunca só na cópia local), grava `dev_<n>: <nome>`, commita com os hooks do checkout principal, envia sem
+  `--force`, troca para o branch `frente/<frente>`, grava o registro (D4) e imprime o prompt. Repetir é
+  seguro: quem já é o dono, na pasta já registrada, só confere (também o hash da avaliação) e recebe o prompt. Frente com outro nome não se
+  sobrescreve, e o mesmo nome com outro e-mail é outra pessoa; a troca de dono (`--de`) deixa um comunicado
+  para a frente. Dois ao mesmo tempo: o primeiro push vence, o segundo relê e é recusado. Integração `main`
+  ou `master` não recebe push do `assumir`: o nome entra por PR. **Um dev pode ter várias frentes** (decisão
+  do dono em 05/12/2026), um worktree por frente: o validador deixa de recusar o mesmo nome em duas frentes
+  (T-907). **Os prompts são avaliados antes de valer:** antes do push que encerra a frente 0, um leitor em
+  contexto novo recebe só o prompt e o que ele manda ler, e devolve o que ficou ambíguo; cada dúvida se
+  corrige no plano ou se dispensa com o motivo, e `### Frente 0` de `## Execução` ganha a linha
+  `Prompts conferidos: <dd/mm/aaaa> · <hash> · <resultado>`, com o hash que `frentes.sh prompts --hash
+  <plano>` imprime. Sem ela, ou com o hash de outro conteúdo, o `assumir` recusa.
+
 ## O que a T-900 congela
 
 A T-900 escreve, neste arquivo, a seção `## Contratos`, e no `feature.md` os campos novos. O conteúdo é o
@@ -258,7 +305,7 @@ que as decisões acima fixam, mais o que as tarefas seguintes leem sem reabrir:
    `depois: <plano>` (o id do plano, D12); a seção `## Comunicados` e a seção `## Execução`, que com `devs`
    2 ou mais num plano só ganham uma subseção `### Frente <n>` por frente (n de 0 a `devs`), cada frente
    escrevendo só na sua; e a linha `pode sair: sim|não — motivo` no cabeçalho do arquivo vivo. O `feature.md`
-   ganha os cinco, e o texto `- **mesmo caso:` e `- **fechado:` do D5. O heading `## Comunicados` exato é o
+   ganha os cinco, a seção `## Orientação por frente` (item 13) e o texto `- **mesmo caso:` e `- **fechado:` do D5. O heading `## Comunicados` exato é o
    formato novo; `## Comunicados para a outra frente` é o antigo e não é conferido.
 2. **A identidade da frente e o id do comunicado.** `<plano>` é o nome do arquivo do plano sem
    `.md` (ex.: `051226-2-frentes-sem-brecha`), e não o prefixo `<ddmmaa>-<n>`: dois planos do mesmo dia sem
@@ -267,15 +314,22 @@ que as decisões acima fixam, mais o que as tarefas seguintes leem sem reabrir:
    com sufixo `b`, `c`, ... para a mesma frente no mesmo minuto; o destino é a frente completa ou `todas`;
    `mesmo caso:` e `fechado:` citam o id do caso. O script gera o id, ninguém digita.
 3. **O registro da frente (D4).** Arquivo `prumo-frente` no caminho de `git rev-parse --git-path
-   prumo-frente`, com três chaves, uma por linha: `plano: <caminho do plano>`, `frente: <frente>` (o id
-   completo do item 2) e `lido: <ddmmaa-hhmm>` (a marca de leitura do `comunicados`). Registro que cita plano
-   que já não está em execução, ou frente que já não tem tarefa aberta, vale como sem frente gravada.
+   prumo-frente`, com quatro chaves, uma por linha: `plano: <caminho do plano>`, `frente: <frente>` (o id
+   completo do item 2), `lido: <ddmmaa-hhmm>` (a marca de leitura do `comunicados`) e `dev: <nome>` (o `git
+   config user.name`, ou o `--nome` dado ao `frente` ou ao `assumir`, que o passa ao `registro.sh`). Registro que cita plano
+   que já não está em execução, ou frente que já não tem tarefa aberta, vale como sem frente gravada. Vale
+   também como sem frente gravada o registro cujo `dev:` difere do `dev_<n>` preenchido no plano em
+   `origin/<integracao>` (a ref local já buscada, sem `fetch`; a branch é a do item 11); `dev_<n>` vazio, sem
+   origin ou sem o plano lá, vale o registro. Quem precisa da frente da sessão (a `trava-frente`, o `indice`,
+   a `faixa`, o `comunicar` e o `comunicados`) a lê por `frentes.sh frente`, sem argumento, e não pelo arquivo
+   direto: assim a regra vale para todos.
 4. **A interface do `frentes.sh`** (`pecas/scripts/frentes.sh`, POSIX sh, copiado para
    `spec/_fontes/frentes.sh`). Cada subcomando, a saída e o código de saída:
-   - `frente <plano> [<n>]`: grava e imprime `frente <frente> (plano <plano>)`, saída 0. Com `devs: 1`, sem
+   - `frente <plano> [<n>] [--nome <nome>]`: o nome é o `--nome`, como no `assumir`, ou o `git config user.name`; grava e imprime `frente <frente> (plano <plano>)`, saída 0. Com `devs: 1`, sem
      `<n>`; com 2 ou mais, `<n>` obrigatório, de 0 a `devs`. `<n>` com `devs: 1`, `<n>` fora do intervalo ou
-     ausente com `devs` 2 ou mais, saída 2. Sem argumento nenhum (`frente`), mostra o registro, saída 0, ou
-     `sem frente gravada` e saída 1.
+     ausente com `devs` 2 ou mais, saída 2. Com o `dev_<n>` de `origin/<integracao>` preenchido com outro nome,
+     não grava: `frente <frente> está com <nome>`, saída 1. Sem argumento nenhum (`frente`), mostra o registro
+     que vale (item 3), saída 0, ou `sem frente gravada` e saída 1.
    - `comunicar <destino> <texto>`: grava a entrada do D5 sob `## Comunicados` do arquivo vivo da frente
      da sessão (sob a `### Frente <n>` dela, com `devs` 2 ou mais), imprime o id e sai 0; sem frente gravada,
      saída 1; destino que não é frente aberta nem `todas`, saída 2. `comunicar --mesmo <id> <texto>` e
@@ -290,7 +344,9 @@ que as decisões acima fixam, mais o que as tarefas seguintes leem sem reabrir:
    - `pode-sair`: uma linha `<plano>: sim|não — <motivo>` por plano aberto com commit desde a última tag,
      `<plano>: falta a linha pode sair` quando falta, `CHANGELOG.md: título <versão> sem tag` quando for o
      caso, e `ci: <resultado>` quando o `ci` não é verde nem `sem CI`. Saída 0 se todos dizem sim e o CI está
-     verde ou sem CI; 1 em qualquer outro caso. Uma faixa com arquivo de outra frente acrescenta a linha `faixa: <arquivo>` e sai 1 (AC-924).
+     verde ou sem CI; 1 em qualquer outro caso. Uma faixa com arquivo de outra frente acrescenta a linha `faixa: <arquivo>` e sai 1 (AC-924). Para cada plano aberto com `devs` 2 ou mais e a frente 0 toda concluída, roda `prompts --conferir`: a linha dele sai junto e o `pode-sair` sai 1 (AC-936). Plano ignorado pelo git não faz o `pode-sair` recusar: o `--conferir` sai 0 (item 13).
+   - `prompts <plano>`, `prompts --conferir <plano>`, `prompts --hash <plano>` e `prompt <alvo>`: item 13.
+   - `assumir <alvo> [--nome <nome>] [--de <nome atual>]`: item 14.
    - `dono <arquivo>`: imprime `<plano> <T-NNN> <frente>` e sai 0; `compartilhado` e sai 3; `sem dono` e
      sai 1. Lê `verificar-plano.sh --donos`.
    - `indice`: confere o índice do git (`git -C <raiz> diff --cached --name-only --no-renames
@@ -308,7 +364,11 @@ que as decisões acima fixam, mais o que as tarefas seguintes leem sem reabrir:
    concluído, `AVISO`, só na conferência conjunta. Entre um proposto e um em execução (dono ou id), `FALHA` só no
    proposto, com a mensagem `depois: <plano>` ou mudar; o em execução sai como antes. `depois: <plano>` com o plano citado aberto e este em
    execução: `FALHA` dizendo o plano citado. A subseção `### Frente <n>` de `## Comunicados` com entrada de
-   outra frente: `FALHA`.
+   outra frente: `FALHA`. O mesmo nome no `dev_<n>` de duas ou mais frentes passa, e o campo `compartilhados:` é
+   aceito no bloco `plano` (T-907). `verificar-plano.sh --dados <plano>` só imprime, separado por tabulação:
+   `devs <n>`; `compartilhados <caminhos separados por vírgula, ou ->`; e, por tarefa, na ordem do bloco,
+   `tarefa <T-NNN> <título sem o status> <etapa> <frente, ou -> <refs> <depende> <escreve>`. Sai 0; sem bloco
+   `plano`, ou com ciclo (não há etapa), sai 1. O validador não confere prompt em modo nenhum (D14).
 6. **O campo `OUTRA FRENTE:`** no retorno da `etapa`, entre `SUBIDAS:` e `RESTA:`: `OUTRA FRENTE: id do
    comunicado, destino e arquivo:linha, um por linha, ou nenhuma`.
 7. **As mensagens.** Da `trava-frente` (cedo, saída 2) e do `indice` (commit, saída 1, uma linha por arquivo),
@@ -317,9 +377,10 @@ que as decisões acima fixam, mais o que as tarefas seguintes leem sem reabrir:
    gravada e com duas ou mais frentes em execução: `<arquivo> tem dono (frente X, plano P, T-NNN) e não há
    frente gravada. Grave a sua: frentes.sh frente <plano> [<n>].` Com `merge --squash` e arquivo de outra frente (AC-926), a mensagem é `<arquivo> é da frente X (plano P, T-NNN). Integre com git merge, não com merge --squash.`
 8. **O desenho dos arquivos (a casca e o miolo).** `pecas/scripts/frentes.sh` (destino
-   `spec/_fontes/frentes.sh`) repassa o subcomando a `frentes/<módulo>.sh` da mesma pasta: `frente` e `dono`
-   a `registro.sh`, `comunicar` e `comunicados` a `comunicados.sh`, `ci` a `ci.sh`, `pode-sair` a
+   `spec/_fontes/frentes.sh`) repassa o subcomando a `frentes/<módulo>.sh` da mesma pasta: `frente`
+   a `registro.sh`, `dono` a `dono.sh`, `prompts` e `prompt` a `prompts.sh`, `assumir` a `assumir.sh`, `comunicar` e `comunicados` a `comunicados.sh`, `ci` a `ci.sh`, `pode-sair` a
    `pode-sair.sh`, `indice` a `indice.sh`, `faixa` a `faixa.sh`, e o resto a `uso.sh`, que imprime o uso e sai 2.
+   Subcomando cujo módulo ainda não existe também cai no `uso.sh`.
    `pecas/claude/hooks/trava-frente.py` é um lançador que roda `prumo_frente/regra.py` da pasta dele; o que ele repassa é só 0 ou 2, e qualquer outra saída vira 2 (AC-930). Sem o
    `regra.py`, o lançador cala **só quando roda de dentro do kit** (a pasta dele termina em
    `pecas/claude/hooks`): sai 0, sem nada no stdout nem no stderr (aviso de hook ao usuário só sai no Stop);
@@ -328,7 +389,7 @@ que as decisões acima fixam, mais o que as tarefas seguintes leem sem reabrir:
    instalar.` no stderr. A T-902 prova os dois ramos com `prumo_frente/lancador.test.py`; a T-916 prova que o
    lançador barra com o `regra.py` no lugar. `pecas/hooks/frente-commit` (destino
    `spec/_fontes/hooks/frente-commit`, sinal `spec`, executável, como o `spec-acompanha`) é chamado pelo
-   `pecas/hooks/pre-commit` (e pelo `.githooks/pre-commit` do kit) quando está ao lado dele, antes do filtro ACMR de `pecas/hooks/pre-commit:99` (AC-925), e roda
+   `pecas/hooks/pre-commit` quando está ao lado dele, antes do filtro ACMR de `pecas/hooks/pre-commit:99` (AC-925); o `.githooks/pre-commit` do kit, que não tem peça ao lado, o chama por `pecas/hooks/frente-commit`, a partir da raiz, **antes** do `exec` (`sh "<raiz>/pecas/hooks/frente-commit" || exit $?`; linha depois do `exec` nunca roda). A peça roda
    `frentes.sh indice` do `spec/_fontes/` do projeto ou do `pecas/scripts/` do kit; se o `frentes/indice.sh`
    não existe, sai 0 em silêncio. As duas pastas, `pecas/scripts/frentes/` e
    `pecas/claude/hooks/prumo_frente/`, entram no `maquina.json` como pasta (a de `prumo_frente` inteira, com
@@ -339,7 +400,7 @@ que as decisões acima fixam, mais o que as tarefas seguintes leem sem reabrir:
    de `tests/manifesto.test.py:93-95` passa de 6 a 8. `frente-commit`, `frentes.sh` e `frentes/` são `spec`.
 9. **O que a `trava-frente` lê.** Claude Code: `PreToolUse` com o matcher `Edit|Write|MultiEdit|NotebookEdit|Bash`
    e `onFailure: block`; o arquivo vem de `tool_input.file_path` (`NotebookEdit`: `notebook_path`); o `Bash`
-   entra só para a regra do D4, que barra o comando com `frentes.sh frente` quando há `agent_type`; também barra o subagente que escreve o registro pelo caminho de `git rev-parse --git-path prumo-frente` ou pelo `registro.sh` (AC-931), e, com duas ou mais frentes abertas, o que roda `--no-verify`, `-c core.hooksPath=`, `commit-tree` ou `update-ref` (AC-924). A barreira casa `-n` dentro de flags curtas juntas (`-qnm`, em `git commit`), a chave `core.hooksPath` sem caixa, as variáveis `GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_*` e `GIT_CONFIG_VALUE_*`, e `git config ... hookspath`, com os casos `subagente-qnm-barra`, `subagente-hookspath-sem-caixa-barra`, `subagente-git-config-env-barra` e `subagente-git-config-hookspath-barra`; é melhor esforço, e a garantia é a faixa (D13). Essas barreiras do subagente são só do Claude Code (Fora de escopo). A trava sai só 0 ou 2 (AC-930), e nunca
+   entra só para a regra do D4, que, quando há `agent_type`, barra a **execução** (em posição de comando, também por `sh -c`) de `frentes.sh frente <plano>`, de `frentes.sh assumir`, de `assumir.sh` e de `registro.sh`, não o texto citado: a leitura, `frentes.sh frente` sem argumento, passa (caso `frente-leitura-por-subagente-passa`), e um `grep` desses textos passa (caso `grep-do-texto-passa`); também barra o subagente que escreve o registro pelo caminho de `git rev-parse --git-path prumo-frente` ou pelo `registro.sh` (AC-931), e, com duas ou mais frentes abertas, o que roda `--no-verify`, `-c core.hooksPath=`, `commit-tree` ou `update-ref` (AC-924). A barreira casa `-n` dentro de flags curtas juntas (`-qnm`, em `git commit`), a chave `core.hooksPath` sem caixa, as variáveis `GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_*` e `GIT_CONFIG_VALUE_*`, e `git config ... hookspath`, com os casos `subagente-qnm-barra`, `subagente-hookspath-sem-caixa-barra`, `subagente-git-config-env-barra` e `subagente-git-config-hookspath-barra`; é melhor esforço, e a garantia é a faixa (D13). Essas barreiras do subagente são só do Claude Code (Fora de escopo). A trava sai só 0 ou 2 (AC-930), e nunca
    para achar arquivo. OpenCode: as ferramentas `edit`, `write` e `apply_patch`; o plugin repassa o
    `tool_input` cru, `filePath`, e `patchText` com as linhas `*** Add File:`, `*** Update File:`,
    `*** Delete File:` e `*** Move to:` (o molde do parser é `pecas/claude/hooks/safety-net.sh:626`; a tabela de
@@ -362,6 +423,105 @@ que as decisões acima fixam, mais o que as tarefas seguintes leem sem reabrir:
     por `Medida da cadeia (claude):` e `Medida da cadeia (opencode):`, cada uma com a versão do binário, o
     comando, a saída curta, o código de saída e `aninha: sim|não`; e, se algum runtime não aninha, a linha
     `Saída para o runtime que não aninha:` com o que a skill passa a mandar.
+
+13. **O prompt da frente (D14).** Só com `devs` 2 ou mais, para as frentes 1 a `devs`. Caminho:
+    `<pasta do plano>/prompts/<plano>/<frente>.md`. A subpasta `prompts/` não é plano e nenhum verificador a lê
+    como tal. **Entradas, e só elas:** o bloco `plano` (`devs`, `compartilhados:` e, de cada tarefa, id, título
+    sem o status, `refs`, `depende`, `escreve`, `frente`), a etapa que o validador calcula, a seção
+    `## Orientação por frente`, subseção `### Frente <n>`, com as linhas `objetivo:`, `da fundação:` e
+    `cuidado:` (as duas primeiras com texto; `cuidado: -` vale), e a `integracao:` do `convencoes.md` (padrão
+    `desenv`). Status, `dev_<n>`, `## Comunicados`, `## Execução` e o relógio não entram: a mesma entrada dá o
+    mesmo byte. `{frentes}` e `{validador}` são os caminhos dos dois scripts a partir da raiz do repositório.
+    Comandos: `prompts <plano>` grava todos, apaga o órfão da pasta do plano e imprime os caminhos; falta de
+    orientação sai 1 com a frente e o campo; com `devs: 1`, `um dev só: sem prompt`, saída 0.
+    `prompts --conferir <plano>` não grava: 0 quando todos são iguais ao gerado, 1 com uma linha
+    `prompt falta|velho|órfão: <caminho>. Rode: {frentes} prompts <plano>`. `prompts --hash <plano>` imprime o
+    `git hash-object --stdin` dos arquivos salvos, concatenados na ordem das frentes 1 a `devs`; com prompt
+    faltando, saída 1. Com o plano ignorado pelo git, `prompts <plano>` e `prompts --hash` saem 1 dizendo
+    que a pasta do plano precisa ser versionada, e `prompts --conferir` sai 0 com `plano fora do git: sem
+    conferência de prompt`. `prompt <alvo>` imprime o arquivo salvo; o alvo é `<plano>.<n>`, `T-NNN` (o prompt da frente dona) ou `<n>`; `<n>` em mais de um plano aberto
+    lista os ids e sai 2; tarefa da frente 0, frente ou plano que não existe, saída 2. **Integração `main` ou
+    `master`:** o gerador troca duas linhas do molde, e só elas (a `integracao:` é entrada, e a mesma entrada
+    segue dando o mesmo byte). A do envio vira "No fim de cada etapa e logo depois de cada comunicado: `git
+    fetch`, rebase na `origin/{integracao}` e portão do projeto verde. Não envie para `{integracao}`: envie o
+    seu branch e abra um PR; o merge é do dono. Conflito em arquivo que não é seu: pare e pergunte.", e, em
+    "Pronto quando", o trecho "o trabalho está em `origin/{integracao}`" vira "o trabalho está num PR para
+    `{integracao}`". O molde:
+
+    ```text
+    # Prompt da frente {frente}
+
+    > Gerado por `{frentes} prompts {plano}`. Não edite: mude o plano e gere de novo.
+
+    Você executa só a frente {n} de {devs} do plano `{caminho}`. O plano é a fonte; isto é o recorte dele.
+
+    ## Objetivo
+    {objetivo}
+
+    ## O que a fundação entregou
+    {da fundação}
+
+    ## Cuidado
+    {cuidado}
+
+    ## Antes da primeira edição
+    1. Rode sempre `sh {frentes} assumir {frente}` (pode repetir: ele confere o dono em origin). Recusado, pare e diga ao dev o motivo.
+    2. Trabalhe no branch `frente/{frente}`.
+    3. Do plano, leia só `## Contratos`, os blocos das suas tarefas com o `contexto` de cada uma, os `#### AC-` listados nos `refs` delas e as decisões `D` que o `contexto` citar. Nunca o plano inteiro.
+    4. Depois do `git fetch`, a próxima é a primeira de "Suas tarefas" que não está `[concluida]` e cujas dependências estão concluídas na `origin/{integracao}` ou no seu branch.
+
+    ## Suas tarefas, na ordem
+    ### {T-NNN} · etapa {e} · {título}
+    - critérios: {refs}
+    - depende de: {cada dependência com a frente dela: "T-AAA (fundação)", "T-BBB (sua)"; "-" sem dependência}
+    - escreve: {escreve}
+
+    ## Regras
+    - Escreva só no que suas tarefas listam em `escreve`, nos compartilhados ({compartilhados ou "-"}) na sua própria entrada, e, no plano, no status das suas tarefas e na sua subseção `### Frente {n}`. O commit recusa arquivo de outra frente.
+    - Um commit por tarefa, com o `T-NNN` na mensagem, só com a `prova` e o `verifica` dela verdes.
+    - Precisa de algo de outra frente: `sh {frentes} comunicar <frente|todas> "<achado com arquivo:linha, ou comando e saída>"`. Se o subcomando sair com o uso (ainda não existe), grave à mão no formato que o `Cuidado` traz. Não conserte o arquivo dela.
+    - No começo de cada etapa: `git fetch`, rebase na `origin/{integracao}` e `sh {frentes} comunicados`. Se o subcomando sair com o uso (ainda não existe), leia só a seção `## Comunicados` do plano, como está em `origin/{integracao}`.
+    - No fim de cada etapa e logo depois de cada comunicado: `git fetch`, rebase na `origin/{integracao}`, portão do projeto verde e `git push origin HEAD:{integracao}`, nunca `--force`. Conflito em arquivo que não é seu: pare e pergunte.
+    - Dependência da fundação que ainda não está em `origin/{integracao}`: não faça a tarefa, siga nas que não dependem dela e diga ao dev o que espera.
+    - Merge na `main`, tag, publicação e mudança no que `## Contratos` fixa são do dono: pare e pergunte.
+    - Dúvida que o plano não responde: pergunte ao dev, não escolha por conta própria.
+
+    ## Pronto quando
+    Suas tarefas estão `[concluida]`, `sh {validador} {caminho}` sai 0, o portão do projeto está verde, o trabalho está em `origin/{integracao}` e a sua subseção de `## Execução` diz o que foi feito e o que ficou.
+    ```
+14. **O `assumir` (D15).** `assumir <alvo> [--nome <nome>] [--de <nome atual>]`; o alvo é `<plano>.<n>` ou `<n>`
+    (ambiguidade como no item 13), com n de 1 a `devs`; `<i>` é a branch de integração (item 11). Nesta ordem,
+    e qualquer recusa sai sem gravar nada:
+    (1) nome: `--nome` ou `git config user.name`; vazio, `root` ou `ubuntu`, saída 2 pedindo `--nome`;
+    (2) `git worktree prune`; sem remoto `origin`, saída 1; `git fetch origin
+    +refs/heads/<i>:refs/remotes/origin/<i>`, e o plano e os prompts são lidos **de lá**;
+    (3) quem já é o dono: com `dev_<n>` seu (nome e e-mail, como no passo 6) e esta pasta já registrada nesta
+    frente, só confere plano em execução, prompts iguais e o hash da linha `Prompts conferidos:` igual ao de
+    `prompts --hash` (divergiu ou falta a linha, saída 1) e imprime o prompt, saída 0, **sem exigir árvore
+    limpa**;
+    (4) a pasta de trabalho: árvore suja, saída 1; registro com outra frente que ainda tem tarefa aberta,
+    saída 1 com o comando `git worktree add` para a nova;
+    (5) o plano: ignorado pelo git ou ausente em `origin/<i>`, saída 1 dizendo que a pasta do plano precisa ser
+    versionada; plano em execução, frente 0 toda concluída, linha `Prompts conferidos:` com o hash igual ao de
+    `prompts --hash` e `prompts --conferir` verde, senão saída 1 com o motivo;
+    (6) o dono: `dev_<n>` com outro nome, sem `--de` igual a ele, saída 1 com `frente <frente> está com <nome>`.
+    Com o mesmo nome, o autor do commit `docs(plans): <nome> assume a frente <frente>` em `origin/<i>` com
+    e-mail diferente do seu `git config user.email` é outra pessoa, recusada do mesmo jeito; sem esse commit
+    (nome gravado por PR, por exemplo), vale o nome. O formato `dev_<n>: <nome>` não muda;
+    (7) antes de gravar no remoto: `refs/heads/frente` livre (um branch chamado `frente` impede
+    `frente/<frente>`) e `frente/<frente>` fora de outro worktree, senão saída 1. Dono que já é você pula para
+    (9). Havendo o que gravar e `<i>` igual a `main` ou `master`, saída 1 mandando gravar `dev_<n>` por PR;
+    (8) num worktree temporário em `origin/<i>`: grava a linha `dev_<n>: <nome>` no bloco `plano` e, com `--de`,
+    no mesmo commit, um comunicado para a frente na subseção `### Frente <n>` de `## Comunicados` dizendo a
+    troca de dono (id do item 2, da própria frente); roda o validador no plano alterado (reprovou: saída 1,
+    nada enviado); commita (`docs(plans): <nome> assume a frente <frente>`) com os hooks do checkout principal,
+    por `git -c core.hooksPath=<caminho absoluto resolvido no checkout principal, de forma portátil no macOS>`;
+    envia com `git push --porcelain origin HEAD:<i>`. Todo `[rejected]` volta ao (2), até três vezes; outra
+    falha de push ou hook, saída 1 com a mensagem do git (branch protegido: o dev grava `dev_<n>` por PR e
+    depois roda `frente`, com o mesmo `--nome` se usou). O worktree temporário sai por `trap` de `EXIT`, mais `trap 'exit 1' HUP INT TERM`;
+    (9) troca para `frente/<frente>` (criado de `origin/<i>`; se já existe, só troca, sem reset), grava o
+    registro por `registro.sh` e imprime o prompt, saída 0. Nunca `--force`, `--no-verify`, `reset` ou `stash`.
+    `--de` só depois de a pessoa confirmar a troca de dono.
 
 ## Critérios de aceite
 
@@ -419,10 +579,16 @@ Verificação:
 - Quando cada um grava uma frente diferente com `frentes.sh frente <plano> <n>`
 - Então cada worktree lê a própria frente, e nenhum arquivo novo aparece no `git status`
 - E sem frente gravada o comando sai 1 com `sem frente gravada`
+- E o registro cujo `dev:` difere do `dev_<n>` preenchido em `origin/<integracao>` vale como sem frente gravada, no `frente`, na trava, no `indice` e na `faixa`, e `frente <plano> <n>` recusa; com `dev_<n>` vazio ou sem origin, vale o registro
+- E `frente <plano> <n> --nome <nome>` grava e compara por esse nome, e não pelo `git config user.name`
 
 Verificação:
-1. `sh pecas/scripts/frentes/frentes.test.sh` (caso `frente-por-worktree`: as duas frentes lidas em separado)
-2. `sh pecas/scripts/frentes/frentes.test.sh` (caso `frente-sem-status`: `git status --short` vazio depois de gravar e sem frente: saída 1)
+1. `sh pecas/scripts/frentes/registro.test.sh` (caso `frente-por-worktree`: as duas frentes lidas em separado)
+2. `sh pecas/scripts/frentes/registro.test.sh` (caso `frente-sem-status`: `git status --short` vazio depois de gravar e sem frente: saída 1)
+3. `grep -q 'registro-de-ex-dono' pecas/scripts/frentes/registro.test.sh && sh pecas/scripts/frentes/registro.test.sh` (caso `registro-de-ex-dono`: `frente` sai 1 e `frente <plano> <n>` recusa; com `dev_<n>` vazio e sem origin, o registro vale)
+4. `grep -q 'indice-ex-dono-barra' pecas/scripts/frentes/indice.test.sh && sh pecas/scripts/frentes/indice.test.sh` (caso `indice-ex-dono-barra`: o `indice` e a `faixa` recusam o arquivo com dono)
+5. `grep -q 'ex-dono-barra' pecas/claude/hooks/prumo_frente/trava-frente.test.py && python3 pecas/claude/hooks/prumo_frente/trava-frente.test.py` (caso `ex-dono-barra`: a escrita no arquivo com dono sai 2)
+6. `grep -q 'frente-com-nome' pecas/scripts/frentes/registro.test.sh && sh pecas/scripts/frentes/registro.test.sh` (caso `frente-com-nome`: com `dev_<n>` igual ao `--nome` e diferente do `user.name`, grava e a leitura vale)
 
 #### AC-905 — O comunicado tem id de data e hora e chega à frente dona (D5)
 - Dado a frente 1 do plano `051226-2-frentes-sem-brecha` com a frente gravada e a frente 2 como dona de um arquivo
@@ -604,7 +770,7 @@ Verificação:
 - E o id do comunicado leva a frente completa, `C-<ddmmaa>-<hhmm>-051226-2-frentes-sem-brecha.1`, e o destino só aceita frente aberta completa ou `todas`
 
 Verificação:
-1. `grep -q 'frente-um-dev' pecas/scripts/frentes/frentes.test.sh && sh pecas/scripts/frentes/frentes.test.sh` (caso `frente-um-dev`: grava `frente 051226-3-a-etapa-no-degrau-pleno`; e `frente-n-devs`: grava `frente 051226-2-frentes-sem-brecha.1`; os dois pedidos errados saem 2)
+1. `grep -q 'frente-um-dev' pecas/scripts/frentes/registro.test.sh && sh pecas/scripts/frentes/registro.test.sh` (caso `frente-um-dev`: grava `frente 051226-3-a-etapa-no-degrau-pleno`; e `frente-n-devs`: grava `frente 051226-2-frentes-sem-brecha.1`; os dois pedidos errados saem 2)
 2. `sh pecas/scripts/frentes/frentes.test.sh` (casos `comunicar-id-frente-completa` e `comunicar-destino-invalido`: o id termina em `-051226-2-frentes-sem-brecha.1` e o destino `2` sozinho sai 2)
 
 #### AC-920 — A ordem entre planos: o depois (D12)
@@ -632,11 +798,11 @@ Verificação:
 - Dado o Claude Code e um subagente (evento com `agent_type`)
 - Quando o subagente roda `frentes.sh frente 051226-2-frentes-sem-brecha 1`, também por `sh -c`
 - Então a `trava-frente` sai 2 e diz que a frente é da sessão do dev, e a sessão principal passa
-- E o `frentes.sh comunicar` do subagente passa, e a skill diz a regra e o limite do OpenCode
+- E o `frentes.sh comunicar` e a leitura `frentes.sh frente`, sem argumento, do subagente passam, e a skill diz a regra e o limite do OpenCode
 
 Verificação:
 1. `grep -q 'frente-por-subagente-barra' pecas/claude/hooks/prumo_frente/trava-frente.test.py && python3 pecas/claude/hooks/prumo_frente/trava-frente.test.py` (casos `frente-por-subagente-barra` e `frente-pela-sessao-passa`)
-2. `python3 pecas/claude/hooks/prumo_frente/trava-frente.test.py` (caso `comunicar-por-subagente-passa`) e `grep -c 'sessão do dev' pecas/spec/SKILL.md` (1 ou mais; hoje 0)
+2. `python3 pecas/claude/hooks/prumo_frente/trava-frente.test.py` (casos `comunicar-por-subagente-passa` e `frente-leitura-por-subagente-passa`) e `grep -c 'sessão do dev' pecas/spec/SKILL.md` (1 ou mais; hoje 0)
 
 #### AC-923 — A ordem do grafo: a T-901 decide antes, e a T-910 espera a fundação (C12 e C15 do desenho)
 - Então a T-902 depende da T-901, e a T-910 depende da T-901 e da T-902
@@ -712,10 +878,12 @@ Verificação:
 3. `grep -q 'saida-so-0-ou-2' pecas/claude/hooks/prumo_frente/trava-frente.test.py && python3 pecas/claude/hooks/prumo_frente/trava-frente.test.py` (caso `saida-so-0-ou-2`: a falha forçada sai 2, nunca outro código; `0 falharam`)
 
 #### AC-931 — O subagente não grava o registro da frente por caminho nem por registro.sh
-- Então, com um subagente (evento com `agent_type`) e a frente 1 gravada, a trava sai 2 quando ele escreve o registro pelo caminho de `git rev-parse --git-path prumo-frente` ou roda `registro.sh`, e a sessão principal passa
+- Então, com um subagente (evento com `agent_type`) e a frente 1 gravada, a trava sai 2 quando ele escreve o registro pelo caminho de `git rev-parse --git-path prumo-frente`, roda `registro.sh`, `assumir.sh` ou `frentes.sh assumir`, e a sessão principal passa
+- E o subagente que só cita o texto, como num `grep` de `frentes.sh assumir`, de `frentes.sh frente` ou de `registro.sh`, passa
 
 Verificação:
-1. `grep -q 'registro-por-subagente-barra' pecas/claude/hooks/prumo_frente/trava-frente.test.py && python3 pecas/claude/hooks/prumo_frente/trava-frente.test.py` (casos `registro-por-subagente-barra` e `registro-sh-por-subagente-barra`: saída 2; `0 falharam`)
+1. `grep -q 'registro-por-subagente-barra' pecas/claude/hooks/prumo_frente/trava-frente.test.py && python3 pecas/claude/hooks/prumo_frente/trava-frente.test.py` (casos `registro-por-subagente-barra`, `registro-sh-por-subagente-barra` e `assumir-por-subagente-barra`: saída 2; `0 falharam`)
+2. `grep -q 'grep-do-texto-passa' pecas/claude/hooks/prumo_frente/trava-frente.test.py && python3 pecas/claude/hooks/prumo_frente/trava-frente.test.py` (caso `grep-do-texto-passa`, com os três textos: saída 0)
 
 #### AC-932 — O cd com $ que não se resolve não barra
 - Então `cd $VAR_VAZIA` seguido de heredoc ou de `python3 -c` que escreve arquivo não barra (saída 0): o cwd fica desconhecido e nenhum caminho falso dentro do projeto é usado
@@ -727,7 +895,7 @@ Verificação:
 - Então a E2 deste plano não diz que falta regra, e o D2 cita a regra de `pecas/spec/templates/feature.md:7` e a faz valer no validador
 
 Verificação:
-1. `! grep -q 'Não há regra de numeração' docs/plans/051226-2-frentes-sem-brecha.md && grep -c 'pecas/spec/templates/feature.md:7' docs/plans/051226-2-frentes-sem-brecha.md` (o `!` sai 0 e o `grep -c` dá 1 ou mais)
+1. `! grep -q 'Não há regra de numeraçã[o]' docs/plans/051226-2-frentes-sem-brecha.md && grep -c 'pecas/spec/templates/feature.md:7' docs/plans/051226-2-frentes-sem-brecha.md` (o `!` sai 0 e o `grep -c` dá 1 ou mais)
 
 #### AC-934 — Um worktree do próprio repositório não é vizinho, e a pasta vizinha que não é worktree continua barrada (E13)
 - Então a lista de vizinhos deixa de fora toda pasta que `git worktree list --porcelain` dá como worktree do mesmo repositório, comparada por realpath: o worktree passa, e a pasta que não é worktree reprova como hoje
@@ -738,23 +906,125 @@ Verificação:
 2. `grep -c 'vizinhos: worktree do mesmo repositório passa\|vizinhos: pasta que não é worktree continua barrada' tests/verificar-generico.test.sh` (dá 2)
 3. Mutação, feita pela tarefa e revertida: trocar a checagem de worktree por `os.path.exists(os.path.join(p, ".git"))` (a mutação deixa de fora toda pasta com `.git`) faz `sh tests/verificar-generico.test.sh` sair 1, com o caso `vizinhos: pasta que não é worktree continua barrada` falhando
 
+#### AC-935 — Cada frente tem um prompt gerado do plano, completo e sempre igual (D14)
+- Dado um plano com `devs: 2` e a `## Orientação por frente` preenchida
+- Quando se roda `frentes.sh prompts <plano>` duas vezes, com o status de uma tarefa e um `dev_<n>` mudados entre elas
+- Então nascem `prompts/<plano>/<plano>.1.md` e `.2.md`, iguais nas duas rodadas, no molde do item 13
+- E cada tarefa das frentes 1 e 2 aparece em um só prompt, com etapa, `refs`, `depende` com a frente de cada uma e `escreve`
+- E sem `objetivo:` ou `da fundação:` o comando sai 1 dizendo a frente e o campo, e com `devs: 1` não grava nada
+- E `prompt <plano>.1`, `prompt T-NNN` e `prompt 1` imprimem o arquivo certo, e `prompt 1` com dois planos abertos lista os dois ids e sai 2
+- E `prompts --hash <plano>` imprime o `git hash-object --stdin` dos prompts concatenados na ordem das frentes
+- E com o plano ignorado pelo git, `prompts` sai 1 dizendo que a pasta do plano precisa ser versionada
+- E com a `integracao:` em `main` ou `master`, o prompt manda não enviar para ela e abrir um PR, sem `git push origin HEAD:` na regra
+
+Verificação:
+1. `sh pecas/scripts/frentes/prompts.test.sh` (caso `gera-igual`: os dois arquivos iguais nas duas rodadas; `0 falharam`)
+2. `sh pecas/scripts/frentes/prompts.test.sh` (caso `tarefa-em-um-so`: cada `T-` das frentes 1 e 2 em um prompt só, com os quatro campos)
+3. `sh pecas/scripts/frentes/prompts.test.sh` (casos `sem-orientacao`: saída 1 com a frente e o campo; `um-dev`: nada gravado)
+4. `sh pecas/scripts/frentes/prompts.test.sh` (casos `prompt-por-id`, `prompt-por-tarefa` e `prompt-ambiguo`: saída 2 com os dois ids)
+5. `sh pecas/scripts/frentes/prompts.test.sh` (caso `hash-dos-prompts`: igual ao `git hash-object --stdin` dos arquivos concatenados, e muda quando um prompt muda)
+6. `sh pecas/scripts/frentes/prompts.test.sh` (caso `plano-ignorado`: `prompts` sai 1 e nada grava)
+7. `grep -q 'molde-integracao-main' pecas/scripts/frentes/prompts.test.sh && sh pecas/scripts/frentes/prompts.test.sh` (caso `molde-integracao-main`, com `main` e com `master`: o prompt traz `abra um PR` e não traz `git push origin HEAD:`)
+
+#### AC-936 — Prompt faltando, velho ou órfão é acusado pelo conferir, e o assumir e o pode-sair recusam (D14)
+- Dado um plano em execução com `devs: 2`, a frente 0 toda concluída e os prompts gerados
+- Quando falta um prompt, uma tarefa muda depois de gerado ou sobra um arquivo de frente que não existe
+- Então `frentes.sh prompts --conferir <plano>` sai 1 com a linha do item 13 e o comando que gera
+- E o `assumir` e o `pode-sair` recusam com o prompt velho
+- E o validador não confere prompt: a saída dele, o `--donos` e a linha `retomar` são os mesmos com o prompt velho
+- E com o plano ignorado pelo git, o `prompts --conferir` sai 0 dizendo que o plano está fora do git e não há conferência, e o `pode-sair` não recusa por isso
+
+Verificação:
+1. `sh pecas/scripts/frentes/prompts.test.sh` (casos `conferir-falta`, `conferir-velho` e `conferir-orfao`: saída 1 com a linha; `0 falharam`)
+2. `grep -q 'prompt-velho' pecas/scripts/frentes/assumir.test.sh && sh pecas/scripts/frentes/assumir.test.sh && grep -q 'prompt-velho-nao-sai' pecas/scripts/frentes/frentes.test.sh && sh pecas/scripts/frentes/frentes.test.sh` (casos `prompt-velho` e `prompt-velho-nao-sai`: saída 1)
+3. `sh pecas/scripts/frentes/prompts.test.sh` (caso `validador-ignora-prompt-velho`: o validador e o `--donos` dão a mesma saída antes e depois de o prompt envelhecer)
+4. `grep -q 'conferir-plano-ignorado' pecas/scripts/frentes/prompts.test.sh && sh pecas/scripts/frentes/prompts.test.sh && grep -q 'pode-sair-plano-ignorado' pecas/scripts/frentes/frentes.test.sh && sh pecas/scripts/frentes/frentes.test.sh` (casos `conferir-plano-ignorado`: saída 0 com `plano fora do git`; e `pode-sair-plano-ignorado`: saída 0)
+
+#### AC-937 — O dev diz a frente, e o comando grava o nome, envia e entrega o prompt (D15)
+- Dado um remoto de teste com o plano, os prompts e a linha `Prompts conferidos:`, e um clone com `user.name` Ana
+- Quando roda `frentes.sh assumir <plano>.1`
+- Então `origin/<integracao>` ganha um commit que só soma `dev_1: Ana` no bloco `plano`
+- E o clone fica no branch `frente/<plano>.1`, com o registro gravado, e o prompt sai na tela
+- E rodar de novo na mesma pasta não cria commit e imprime o prompt, mesmo com a árvore suja
+- E rodar de novo com o hash da linha `Prompts conferidos:` diferente do dos prompts é recusado
+
+Verificação:
+1. `sh pecas/scripts/frentes/assumir.test.sh` (caso `assume`: o commit novo no bare soma só a linha `dev_1: Ana`)
+2. `sh pecas/scripts/frentes/assumir.test.sh` (caso `assume`: branch, registro e saída do prompt)
+3. `sh pecas/scripts/frentes/assumir.test.sh` (casos `assume-de-novo` e `assume-de-novo-arvore-suja`: o mesmo sha no bare e o prompt na tela; `0 falharam`)
+4. `grep -q 'assume-de-novo-conferencia-velha' pecas/scripts/frentes/assumir.test.sh && sh pecas/scripts/frentes/assumir.test.sh` (caso `assume-de-novo-conferencia-velha`: prompt regerado sem nova avaliação, saída 1)
+
+#### AC-938 — Duas pessoas nunca ficam com a mesma frente, e recusa não deixa rastro (D15)
+- Então Bia, ao assumir a frente 1 da Ana, sai 1 com o nome da Ana; com `--de Ana` assume, e o mesmo commit grava o comunicado da troca na subseção da frente
+- E com o push da Ana entrando entre a leitura e o push da Bia, só um nome fica no remoto, e a saída da Bia diz `está com Ana`
+- E o mesmo nome com outro e-mail é recusado como outra pessoa
+- E nome vazio ou genérico, árvore suja, outra frente aberta registrada, frente 0 aberta, plano ignorado, prompt velho, sem a linha `Prompts conferidos:` ou com hash de outro conteúdo, sem remoto, hook que recusa e branch `frente` ocupado: saída diferente de 0, sem commit no remoto, sem registro, sem worktree temporário
+- E com a integração `main` ou `master` o comando não envia nada e manda gravar o nome por PR
+- E os hooks de uma pasta ignorada pelo git rodam no commit do `assumir`
+- E um `SIGTERM` no meio não deixa worktree temporário
+- E a mesma pessoa assume as frentes 1 e 2 em dois worktrees, cada um com o seu registro, e o plano com o nome repetido passa no validador
+
+Verificação:
+1. `sh pecas/scripts/frentes/assumir.test.sh` (casos `frente-ocupada` e `troca-com-de`: o commit da troca soma o `dev_1` e o comunicado)
+2. `sh pecas/scripts/frentes/assumir.test.sh` (caso `corrida`: um só `dev_1` no bare e `está com Ana` na saída; a mutação do push com `--force`, feita pela T-905 e revertida, o faz falhar)
+3. `sh pecas/scripts/frentes/assumir.test.sh` (caso `mesmo-nome-outro-email`: saída 1)
+4. `sh pecas/scripts/frentes/assumir.test.sh` (casos `nome-generico`, `arvore-suja`, `outra-frente`, `fundacao-aberta`, `plano-ignorado`, `prompt-velho`, `sem-conferencia`, `conferencia-velha`, `sem-remoto`, `hook-recusa` e `branch-frente-ocupado` (o branch `frente` e o `frente/<frente>` noutro worktree); cada um confere remoto, registro e `git worktree list`)
+5. `sh pecas/scripts/frentes/assumir.test.sh` (caso `integracao-main`: saída 1, `PR` na mensagem e o mesmo sha no bare)
+6. `sh pecas/scripts/frentes/assumir.test.sh` (caso `hook-em-pasta-ignorada`: o hook deixa a marca dele)
+7. `sh pecas/scripts/frentes/assumir.test.sh` (caso `sigterm-sem-worktree`: `git worktree list` igual ao de antes)
+8. `sh pecas/scripts/frentes/assumir.test.sh` (casos `duas-frentes`, com dois registros diferentes, e `duas-frentes-passa-no-validador`; `0 falharam`)
+
+#### AC-939 — Os prompts deste plano são avaliados por quem não tem o contexto (D15)
+- Então os prompts das frentes 1 e 2 estão no git, `prompts --conferir` sai 0 e a `## Execução`, em `### Frente 0`, traz `Prompts conferidos: <dd/mm/aaaa> · <hash> · <resultado>`, com o hash de `prompts --hash` e cada dúvida corrigida ou dispensada com o motivo
+- E o `Cuidado` de cada prompt traz o formato literal da entrada manual de comunicado e o portão deste kit, `sh testar.sh`, e diz que a recusa no commit só existe depois da T-912 e da T-919
+- E o `CLAUDE.md` do kit diz o que a sessão faz quando o dev diz a frente
+
+Verificação:
+1. `h=$(sh pecas/scripts/frentes.sh prompts --hash docs/plans/051226-2-frentes-sem-brecha.md) && sh pecas/scripts/frentes.sh prompts --conferir docs/plans/051226-2-frentes-sem-brecha.md && grep -q "^Prompts conferidos: [0-9/]* · $h · " docs/plans/051226-2-frentes-sem-brecha.md`
+2. `for f in docs/plans/prompts/051226-2-frentes-sem-brecha/*.[12].md; do grep -qF 'C-<ddmmaa>-<hhmm>-' "$f" && grep -qF 'sh testar.sh' "$f" && grep -qF 'T-919' "$f" || exit 1; done`
+3. `grep -q 'frentes.sh assumir' CLAUDE.md`
+
+#### AC-940 — A skill, o roteamento e a documentação dizem o ciclo inteiro (D14, D15)
+- Então a skill diz que a frente 0 termina com os prompts gerados, conferidos, commitados e enviados, que o dev diz a frente e a sessão dele roda `assumir`, e que plano mudado pede gerar e conferir de novo
+- E o `roteamento.md`, que toda sessão do projeto lê, tem a regra de uma linha: o dev disse a frente, rode `assumir`
+- E a `DOCUMENTACAO.md` tem os ids, o caminho dos prompts, os três comandos e as recusas
+- E a `DOCUMENTACAO.md` e o `ATUALIZAR.md` deixam de dizer que o validador recusa o mesmo nome em duas frentes
+
+Verificação:
+1. `grep -q 'frentes.sh assumir' pecas/spec/SKILL.md && grep -q 'frentes.sh prompts' pecas/spec/SKILL.md && python3 tests/skill-spec.test.py`
+2. `grep -q 'frentes.sh assumir' pecas/spec/templates/roteamento.md`
+3. `grep -q 'frentes.sh assumir' docs/DOCUMENTACAO.md && sh pecas/scripts/verificar-documentacao.sh`
+4. `! grep -qF 'frente repetida e o mesmo nome em duas frentes' docs/DOCUMENTACAO.md && ! grep -qF 'campo repetido e o mesmo nome em duas frentes' ATUALIZAR.md`
+
+#### AC-941 — Um dev pode ter várias frentes, e o validador entrega os dados do plano (D15)
+- Então o mesmo nome no `dev_<n>` de duas ou mais frentes passa no validador, e `dev_<n>` repetido para a mesma frente segue reprovando
+- E o validador aceita o campo `compartilhados:` no bloco `plano`
+- E `verificar-plano.sh --dados <plano>` só imprime, por tarefa, id, título, etapa, frente, `refs`, `depende` e `escreve`, mais `devs` e `compartilhados`, sem conferir prompt nenhum
+- E o `feature.md` deixa de dizer que o validador recusa o mesmo nome em duas frentes
+
+Verificação:
+1. `test -f pecas/scripts/fixtures/plano/passa-dev-em-duas-frentes.md && test -f pecas/scripts/fixtures/plano/reprova-dev-repetido.md && sh pecas/scripts/verificar.test.sh` (a fixture nova sai 0 e a do `dev_1` repetido sai 1; `0 falha(s).`)
+2. `grep -q 'compartilhados-aceito' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh` (caso `compartilhados-aceito`: saída 0)
+3. `grep -q 'dados-do-plano' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh` (caso `dados-do-plano`: as linhas do item 5 byte a byte, num plano de dois devs sem prompt nenhum)
+4. `! grep -qF 'frente repetida e o mesmo nome em duas frentes' pecas/spec/templates/feature.md`
+
 ## Grafo de execução
 
 ```plano
 limite: 4
 devs: 2
-justificativa: 19 tarefas em três frentes; a T-900 abre sozinha; a frente 1 tem duas cadeias que escrevem o mesmo arquivo (verificar-plano.sh e frentes.test.sh), e a frente 2 serializa a skill; o gargalo é a revisão de cinco mecanismos ao mesmo tempo
+justificativa: 24 tarefas em três frentes; a T-900 abre sozinha; a fundação serializa o validador (T-907, T-910 e T-911 escrevem o verificar-plano.sh e o teste dele), a frente 1 serializa o frentes.test.sh (T-912 a T-914), e a frente 2 serializa a skill; o gargalo é a revisão de cinco mecanismos ao mesmo tempo
 motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e escreve o arquivo que a T-901 também escreve
 
 ### T-900 — Os contratos: o formato, a interface do frentes.sh, o registro, os comunicados e as regras estreitas [pendente]
-- refs: AC-900, AC-933
+- refs: AC-900, AC-933, AC-935
 - depende: -
 - escreve: pecas/spec/templates/feature.md, docs/plans/051226-2-frentes-sem-brecha.md
 - possui: contrato-frentes
 - le: -
-- contexto: as decisões D3 a D9, D12 e D13, a seção "O que a T-900 congela" deste plano (itens 1 a 12), e pecas/spec/templates/feature.md:120 e :181
+- contexto: as decisões D3 a D9, D12 e D13, a seção "O que a T-900 congela" deste plano (itens 1 a 14), e pecas/spec/templates/feature.md:120 e :181
 - prova: o feature.md traz compartilhados:, depois:, ## Comunicados e ## Execução com a subseção por frente, pode sair:, mesmo caso: e fechado:; este plano tem a seção ## Contratos com o que está em "O que a T-900 congela", item por item
-- verifica: test -z "$(for t in 'compartilhados:' 'depois:' 'mesmo caso:' 'fechado:' 'pode sair:' '### Frente'; do grep -qF -- "$t" pecas/spec/templates/feature.md || echo "$t"; done)" && test "$(awk '/^## /{f=($0 ~ /^## Contratos/)} f' docs/plans/051226-2-frentes-sem-brecha.md | grep -c 'frentes.sh comunicar\|frentes.sh indice\|OUTRA FRENTE:\|prumo-frente\|apply_patch')" -ge 5 && sh pecas/scripts/verificar-plano.sh docs/plans/051226-2-frentes-sem-brecha.md
+- verifica: test -z "$(for t in 'compartilhados:' 'depois:' 'mesmo caso:' 'fechado:' 'pode sair:' '### Frente' '## Orientação por frente'; do grep -qF -- "$t" pecas/spec/templates/feature.md || echo "$t"; done)" && test "$(awk '/^## /{f=($0 ~ /^## Contratos/)} f' docs/plans/051226-2-frentes-sem-brecha.md | grep -c 'frentes.sh comunicar\|frentes.sh indice\|OUTRA FRENTE:\|prumo-frente\|apply_patch')" -ge 5 && sh pecas/scripts/verificar-plano.sh docs/plans/051226-2-frentes-sem-brecha.md
 - executor: mecanico
 - frente: 0
 
@@ -779,8 +1049,8 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - possui: -
 - le: contrato-frentes
 - contexto: os itens 8, 9 e 12 de ## Contratos e a D10 (o condutor só conduz o laço de pecas/spec/SKILL.md:144-147, com as paradas do item 5 dele, e a saída que a T-901 mediu); o lançador do item 8, com os dois ramos (sem o regra.py, cala dentro do kit e sai 2 com o comando que reinstala num projeto), provado em prumo_frente/lancador.test.py, que esta tarefa cria (o trava-frente.test.py é da T-916, outra frente); o repasse do frentes.sh inclui o indice e o faixa (AC-924), e o lançador repassa só 0 ou 2 (AC-930); os moldes pecas/claude/hooks/trava-pleno.py, as entradas de trava-pleno em maquina.json e em pecas/claude/settings.json (o matcher da trava-frente é o do item 9) e o agente pleno em manutencao/agentes/pleno.md; instalador/modelos.py:46-51, manutencao/ligar-no-kit.py:36 e tests/manifesto.test.py:90-100 (o conjunto RUNTIME de :93-95 passa de seis a oito entradas, e a mensagem do teste de seis para oito); a entrada da pasta pecas/scripts/fixtures em maquina.json, como molde de entrada de pasta
-- prova: as cascas existem na forma final (frentes.sh repassando, com o indice e o faixa, uso.sh, trava-frente.py com os dois ramos provados pelos casos sem-miolo-no-kit-passa-em-silencio e sem-miolo-no-projeto-barra de lancador.test.py), o condutor está nas fontes e nas duas gerações e só conduz o laço, e o registro está em dia (as duas pastas como pasta no maquina.json, o hook novo no settings.json com o matcher do item 9, o sinal runtime em trava-frente.py e em prumo_frente com o conjunto do teste em oito, o condutor no degrau pleno do modelos.py e o ligar-no-kit.py importando o mapa)
-- verifica: python3 manutencao/gerar-agentes.py --verificar && python3 tests/manifesto.test.py && python3 tests/modelos.test.py && python3 tests/ligar-no-kit.test.py && python3 tests/combinacoes.test.py && python3 pecas/claude/hooks/prumo_frente/lancador.test.py && grep -q '"origem": "pecas/claude/hooks/prumo_frente"' maquina.json && python3 tests/manifesto.test.py | grep -q 'marca as oito entradas do plugin' && test -f pecas/claude/agents/condutor.md && test -f pecas/opencode/agents/condutor.md && grep -q 'faixa.sh' pecas/scripts/frentes.sh
+- prova: as cascas existem na forma final (frentes.sh repassando, com o indice, o faixa, o dono, o prompts, o prompt e o assumir, uso.sh, que também responde pelo subcomando cujo módulo ainda não existe, trava-frente.py com os dois ramos provados pelos casos sem-miolo-no-kit-passa-em-silencio e sem-miolo-no-projeto-barra de lancador.test.py), o condutor está nas fontes e nas duas gerações e só conduz o laço, e o registro está em dia (as duas pastas como pasta no maquina.json, o hook novo no settings.json com o matcher do item 9, o sinal runtime em trava-frente.py e em prumo_frente com o conjunto do teste em oito, o condutor no degrau pleno do modelos.py e o ligar-no-kit.py importando o mapa)
+- verifica: python3 manutencao/gerar-agentes.py --verificar && python3 tests/manifesto.test.py && python3 tests/modelos.test.py && python3 tests/ligar-no-kit.test.py && python3 tests/combinacoes.test.py && python3 pecas/claude/hooks/prumo_frente/lancador.test.py && grep -q '"origem": "pecas/claude/hooks/prumo_frente"' maquina.json && python3 tests/manifesto.test.py | grep -q 'marca as oito entradas do plugin' && test -f pecas/claude/agents/condutor.md && test -f pecas/opencode/agents/condutor.md && grep -q 'faixa.sh' pecas/scripts/frentes.sh && grep -q 'assumir.sh' pecas/scripts/frentes.sh && grep -q 'prompts.sh' pecas/scripts/frentes.sh
 - executor: mecanico
 - frente: 0
 
@@ -791,26 +1061,80 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - escreve: pecas/hooks/frente-commit, pecas/hooks/pre-commit, .githooks/pre-commit, pecas/hooks/versionamento.test.sh, maquina.json
 - possui: -
 - le: contrato-frentes
-- contexto: D6a e os itens 7 e 8 de ## Contratos; o molde de peça chamada por hook do git: o spec-acompanha chamado pelo commit-msg (pecas/hooks/commit-msg:27) e a entrada dele em maquina.json:361; a chamada entra em pecas/hooks/pre-commit antes do filtro ACMR de :99-100 (AC-925), só quando o frente-commit está ao lado, e em .githooks/pre-commit:4, que hoje só roda o verificar-generico; o caso novo de pecas/hooks/versionamento.test.sh (o pre-commit chama a frente-commit quando ela está ao lado, e segue como era quando não está)
+- contexto: D6a e os itens 7 e 8 de ## Contratos; o molde de peça chamada por hook do git: o spec-acompanha chamado pelo commit-msg (pecas/hooks/commit-msg:27) e a entrada dele em maquina.json:361; a chamada entra em pecas/hooks/pre-commit antes do filtro ACMR de :99-100 (AC-925), só quando o frente-commit está ao lado, e em .githooks/pre-commit:4, que hoje só roda o verificar-generico; o caso novo de pecas/hooks/versionamento.test.sh (o pre-commit chama a frente-commit quando ela está ao lado, e segue como era quando não está); no kit, .githooks/pre-commit chama pecas/hooks/frente-commit pela raiz, antes do exec (item 8)
 - prova: o frente-commit existe na forma final (sai 0 em silêncio quando o frentes/indice.sh não existe, e roda o frentes.sh indice quando existe), o pre-commit e o .githooks/pre-commit o chamam sem mudar o que já barravam, o maquina.json o registra como peça spec executável, e o versionamento.test.sh prova a chamada nos dois sentidos, e a chamada fica antes do filtro ACMR (AC-925)
-- verifica: grep -q 'chama a frente-commit' pecas/hooks/versionamento.test.sh && sh pecas/hooks/versionamento.test.sh && python3 tests/manifesto.test.py && python3 tests/combinacoes.test.py && python3 tests/instalar-copias.test.py && grep -q 'frente-commit' pecas/hooks/pre-commit && grep -q 'frente-commit' .githooks/pre-commit && grep -q '"origem": "pecas/hooks/frente-commit"' maquina.json && test "$(grep -n 'frente-commit' pecas/hooks/pre-commit | head -1 | cut -d: -f1)" -lt "$(grep -n 'ACMR' pecas/hooks/pre-commit | head -1 | cut -d: -f1)"
+- verifica: grep -q 'chama a frente-commit' pecas/hooks/versionamento.test.sh && sh pecas/hooks/versionamento.test.sh && python3 tests/manifesto.test.py && python3 tests/combinacoes.test.py && python3 tests/instalar-copias.test.py && grep -q 'frente-commit' pecas/hooks/pre-commit && grep -q 'frente-commit' .githooks/pre-commit && grep -q '"origem": "pecas/hooks/frente-commit"' maquina.json && test "$(grep -n 'frente-commit' pecas/hooks/pre-commit | head -1 | cut -d: -f1)" -lt "$(grep -n 'ACMR' pecas/hooks/pre-commit | head -1 | cut -d: -f1)" && test "$(grep -n 'frente-commit' .githooks/pre-commit | head -1 | cut -d: -f1)" -lt "$(grep -n '^exec ' .githooks/pre-commit | cut -d: -f1)" && sh -x .githooks/pre-commit 2>&1 | grep -q 'pecas/hooks/frente-commit'
+- executor: mecanico
+- frente: 0
+
+### T-904 — O registro da frente e o gerador de prompts [pendente]
+- refs: AC-904, AC-919, AC-935, AC-936
+- depende: T-902, T-907
+- motivo_depende: a casca da T-902 repassa os subcomandos e registra a pasta dos módulos, e o prompts.sh lê o plano pelo --dados que a T-907 escreve
+- escreve: pecas/scripts/frentes/registro.sh, pecas/scripts/frentes/registro.test.sh, pecas/scripts/frentes/prompts.sh, pecas/scripts/frentes/prompts.test.sh
+- possui: -
+- le: contrato-frentes
+- contexto: D4, D14 e os itens 2, 3, 4, 5, 11 e 13 de ## Contratos; o bloco plano e as etapas saem de `verificar-plano.sh --dados` (o validador não se edita nem se copia aqui); o molde de harness: pecas/scripts/verificar.test.sh:25-40
+- prova: o frente grava (com a chave `dev:`) e mostra o registro por worktree; o registro de ex-dono vale como sem frente gravada e o `frente <plano> <n>` de frente ocupada em origin recusa (caso `registro-de-ex-dono`); o prompts, o prompts --conferir, o prompts --hash e o prompt fazem o item 13 byte a byte, com os casos do AC-935 e os do AC-936 que são do conferir, e o validador segue igual com prompt velho (caso `validador-ignora-prompt-velho`); o `frente` aceita `--nome` (caso `frente-com-nome`); com integração `main` ou `master` o prompt manda abrir PR (caso `molde-integracao-main`); com o plano ignorado o `prompts` sai 1 e o `--conferir` sai 0 (casos `plano-ignorado` e `conferir-plano-ignorado`)
+- verifica: test -z "$(for c in frente-por-worktree frente-sem-status frente-um-dev frente-n-devs registro-de-ex-dono frente-com-nome; do grep -qF -- $c pecas/scripts/frentes/registro.test.sh || echo $c; done)" && test -z "$(for c in gera-igual tarefa-em-um-so sem-orientacao um-dev prompt-por-id prompt-por-tarefa prompt-ambiguo hash-dos-prompts plano-ignorado conferir-falta conferir-velho conferir-orfao validador-ignora-prompt-velho molde-integracao-main conferir-plano-ignorado; do grep -qF -- $c pecas/scripts/frentes/prompts.test.sh || echo $c; done)" && sh pecas/scripts/frentes/registro.test.sh && sh pecas/scripts/frentes/prompts.test.sh
+- executor: pleno
+- decidir: portabilidade: gerar o mesmo byte e o mesmo hash a partir do --dados e da orientação, e ler o nome do dono da frente em origin sem rede, em POSIX sh que rode no Linux e no macOS
+- frente: 0
+
+### T-905 — O assumir: o nome no plano, o push, o branch, o registro e o prompt [pendente]
+- refs: AC-936, AC-937, AC-938
+- depende: T-904
+- motivo_depende: grava o registro pelo registro.sh e imprime o prompt pelo prompts.sh
+- escreve: pecas/scripts/frentes/assumir.sh, pecas/scripts/frentes/assumir.test.sh
+- possui: -
+- le: contrato-frentes
+- contexto: D14, D15 e os itens 2, 3, 5, 11, 13 e 14 de ## Contratos; os testes usam um repositório bare como origin e dois clones numa pasta temporária
+- prova: os casos dos AC-937 e AC-938 e o `prompt-velho` do AC-936 passam, e a mutação do push com --force derruba o caso corrida
+- verifica: test -z "$(for c in assume assume-de-novo assume-de-novo-arvore-suja assume-de-novo-conferencia-velha frente-ocupada troca-com-de corrida mesmo-nome-outro-email nome-generico arvore-suja outra-frente fundacao-aberta plano-ignorado prompt-velho sem-conferencia conferencia-velha sem-remoto hook-recusa branch-frente-ocupado integracao-main hook-em-pasta-ignorada sigterm-sem-worktree duas-frentes duas-frentes-passa-no-validador; do grep -qF -- $c pecas/scripts/frentes/assumir.test.sh || echo $c; done)" && sh pecas/scripts/frentes/assumir.test.sh
+- executor: pleno
+- decidir: trava: o push que arbitra a frente, a corrida e o SIGTERM provocados de forma determinística no teste, os hooks do checkout principal valendo no worktree temporário e a limpeza dele em toda saída
+- frente: 0
+
+### T-906 — Os prompts deste plano e a regra no contexto do kit [pendente]
+- refs: AC-939
+- depende: T-903, T-905, T-911, T-925
+- motivo_depende: o commit passa pelo pre-commit da T-903, o assumir da T-905 é o que a regra manda rodar, os prompts fecham a fundação, que vai até o validador da T-911, e sem a T-925 o commit de um worktree é barrado
+- escreve: docs/plans/051226-2-frentes-sem-brecha.md, docs/plans/prompts/051226-2-frentes-sem-brecha/051226-2-frentes-sem-brecha.1.md, docs/plans/prompts/051226-2-frentes-sem-brecha/051226-2-frentes-sem-brecha.2.md, CLAUDE.md
+- possui: -
+- le: -
+- contexto: D14, D15, o item 13 de ## Contratos e as tarefas das frentes 1 e 2; a seção ## Orientação por frente se escreve a partir do que as T-900 a T-905, a T-907, a T-910 e a T-911 entregaram, com arquivo:linha ou comando; no `cuidado` de cada frente vão: o formato literal da entrada manual de comunicado, `- **C-<ddmmaa>-<hhmm>-<frente> → <frente ou todas>:** <texto>`, sob a `### Frente <n>` de quem escreve (o comunicar e o comunicados só existem depois da T-912, e a trava-frente depois da T-916); o portão deste kit, `sh testar.sh`; e que a recusa no commit só existe depois da T-912 e da T-919; no CLAUDE.md, até quatro linhas
+- prova: a orientação das frentes 1 e 2 está preenchida, com o formato manual, o `sh testar.sh` e o aviso da recusa no commit no `cuidado`, os dois prompts gerados, o --conferir verde e o CLAUDE.md diz o que fazer quando o dev diz a frente; a linha Prompts conferidos, com o hash do `prompts --hash`, é da sessão, depois do leitor em contexto novo (D15)
+- verifica: sh pecas/scripts/frentes.sh prompts --conferir docs/plans/051226-2-frentes-sem-brecha.md && for f in docs/plans/prompts/051226-2-frentes-sem-brecha/*.[12].md; do grep -qF 'C-<ddmmaa>-<hhmm>-' "$f" && grep -qF 'sh testar.sh' "$f" && grep -qF 'T-919' "$f" || exit 1; done && grep -q 'frentes.sh assumir' CLAUDE.md
+- executor: pleno
+- decidir: código não lido: o que a fundação (T-900 a T-905, T-907, T-910 e T-911) entregou e o dev de cada frente precisa saber para não ter dúvida sem esta conversa
+- frente: 0
+
+### T-907 — O validador aceita um dev em várias frentes e entrega os dados do plano [pendente]
+- refs: AC-941
+- depende: T-900
+- escreve: pecas/scripts/verificar-plano.sh, pecas/scripts/verificar.test.sh, pecas/scripts/fixtures/plano/reprova-dev-nome-repetido.md, pecas/scripts/fixtures/plano/passa-dev-em-duas-frentes.md, pecas/spec/templates/feature.md
+- possui: -
+- le: -
+- contexto: D15 e o item 5 de ## Contratos; em pecas/scripts/verificar-plano.sh, a recusa que sai (:356-363, com o comentário de :341-343) e o cabeçalho que recusa campo desconhecido (:245-257); a fixture pecas/scripts/fixtures/plano/reprova-dev-nome-repetido.md passa a ser passa-dev-em-duas-frentes.md, com o `<!-- espera: -->` do resumo; o laço das fixtures em pecas/scripts/verificar.test.sh:98-112; e a frase de pecas/spec/templates/feature.md:181
+- prova: o mesmo nome em duas frentes sai 0 (fixture passa-dev-em-duas-frentes.md) e o `dev_<n>` repetido para a mesma frente segue saindo 1; `compartilhados:` no bloco plano é aceito (caso `compartilhados-aceito`); `--dados <plano>` imprime as linhas do item 5 e nada confere de prompt (caso `dados-do-plano`); o feature.md não diz mais que o mesmo nome é recusado; a saída de um plano sem esses campos é a de hoje
+- verifica: grep -q 'compartilhados-aceito' pecas/scripts/verificar.test.sh && grep -q 'dados-do-plano' pecas/scripts/verificar.test.sh && test -f pecas/scripts/fixtures/plano/passa-dev-em-duas-frentes.md && ! test -e pecas/scripts/fixtures/plano/reprova-dev-nome-repetido.md && sh pecas/scripts/verificar.test.sh && ! grep -qF 'frente repetida e o mesmo nome em duas frentes' pecas/spec/templates/feature.md
 - executor: mecanico
 - frente: 0
 
 ### T-910 — O validador confere os planos abertos juntos: obra, id único, dono por arquivo e o depois [pendente]
 - refs: AC-901, AC-902, AC-903, AC-912, AC-920, AC-923, AC-927, AC-930
-- depende: T-901, T-902
-- motivo_depende: a frente 1 entra depois da fundação que ela lê: a T-901 fecha o texto do plano e a T-902 deixa as cascas e o registro
+- depende: T-901, T-902, T-907
+- motivo_depende: entra depois do texto que a T-901 fecha e das cascas e do registro que a T-902 deixa; escreve o verificar-plano.sh e o teste depois da T-907
 - escreve: pecas/scripts/verificar-plano.sh, pecas/scripts/verificar.test.sh, pecas/scripts/fixtures/abertos/
 - possui: -
 - le: contrato-frentes
-- contexto: D1, D2, D3 e D12 e o item 5 de ## Contratos; pecas/scripts/verificar-plano.sh:300, :405 e :644 e o cabeçalho que hoje recusa campo desconhecido (:257); os casos de pecas/scripts/verificar.test.sh que rodam fixtures/plano; o conjunto conta o plano proposto (nas features, `pronta` é proposto e só `em-implementacao` está em execução, AC-927), o plano inválido não entra no `--donos` (AC-930), o dono é a tarefa pendente ou em-andamento e o arquivo do próprio plano não tem dono; o aviso de id com plano concluído só sai com dois ou mais abertos
+- contexto: D1, D2, D3 e D12 e o item 5 de ## Contratos; pecas/scripts/verificar-plano.sh:300, :405 e :644 e o cabeçalho que hoje recusa campo desconhecido (:257); os casos de pecas/scripts/verificar.test.sh que rodam fixtures/plano; o conjunto conta o plano proposto (nas features, `pronta` é proposto e só `em-implementacao` está em execução, AC-927), o plano inválido não entra no `--donos` (AC-930), o dono é a tarefa pendente ou em-andamento e o arquivo do próprio plano não tem dono; o aviso de id com plano concluído só sai com dois ou mais abertos; o `compartilhados:` já é aceito e o `--dados` já existe (T-907), e o formato dele não muda
 - prova: dois planos abertos, o conjunto conferido (o proposto entra), id repetido entre abertos e arquivo em dois donos reprovam dizendo plano, tarefa e frente, o proposto que colide com um em execução reprova só ele (com `depois:` na mensagem) e o em execução sai igual, em-andamento é dono e concluida solta o arquivo, compartilhado dos dois lados passa, id repetido com concluído é aviso só na conferência conjunta, depois: reprova plano em execução com o citado aberto, --donos e --ids imprimem o contrato, e com um plano só a saída é a de hoje; `pronta` não entra no `--donos` (caso `pronta-nao-barra`) e o plano inválido não entra (caso `plano-invalido-donos`)
 - verifica: grep -q 'abertos-passa' pecas/scripts/verificar.test.sh && grep -q 'proposto-conflito-reprova' pecas/scripts/verificar.test.sh && grep -q 'depois-reprova' pecas/scripts/verificar.test.sh && grep -q 'pronta-nao-barra' pecas/scripts/verificar.test.sh && grep -q 'plano-invalido-donos' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh
 - executor: pleno
 - decidir: pergunta: um awk que lê os planos todos da pasta de uma vez | um segundo passo em sh sobre o que o awk de cada plano já imprime com --donos
 - justificativa_pleno: as fixtures de pecas/scripts/fixtures/abertos/ são casos de decisão (cada pasta prova uma regra do D1 ao D3 e do D12 e escolhe o plano que a quebra), não repetição de um molde
-- frente: 1
+- frente: 0
 
 ### T-911 — O validador confere o formato dos comunicados [pendente]
 - refs: AC-905, AC-921
@@ -822,20 +1146,20 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - prova: formato fora do padrão, id repetido, destino que não é frente aberta, mesmo caso ou fechado com id inexistente e entrada de uma frente sob a subseção de outra reprovam, uma regra por fixture; o formato certo, a subseção certa e o formato antigo (## Comunicados para a outra frente) passam
 - verifica: grep -q 'comunicado-formato' pecas/scripts/verificar.test.sh && grep -q 'formato-antigo' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh
 - executor: mecanico
-- frente: 1
+- frente: 0
 
-### T-912 — O frentes.sh grava a frente, comunica, lê os comunicados e acha o dono [pendente]
-- refs: AC-904, AC-905, AC-912, AC-919, AC-921, AC-928
-- depende: T-910
-- motivo_depende: o subcomando dono lê o verificar-plano.sh --donos que a T-910 escreve
-- escreve: pecas/scripts/frentes/registro.sh, pecas/scripts/frentes/comunicados.sh, pecas/scripts/frentes/frentes.test.sh
+### T-912 — O frentes.sh comunica, lê os comunicados e acha o dono [pendente]
+- refs: AC-905, AC-912, AC-919, AC-921, AC-928
+- depende: T-904, T-910
+- motivo_depende: o subcomando dono lê o verificar-plano.sh --donos que a T-910 escreve, e o comunicar lê a frente da sessão pelo registro.sh da T-904
+- escreve: pecas/scripts/frentes/dono.sh, pecas/scripts/frentes/comunicados.sh, pecas/scripts/frentes/frentes.test.sh
 - possui: -
 - le: contrato-frentes
 - contexto: D4, D5, D6c e os itens 2 a 5 e 8 de ## Contratos; a casca pecas/scripts/frentes.sh que a T-902 deixou; a frente é o plano com devs 1 e plano.n com 2 ou mais, e com devs 2 ou mais o comunicar escreve sob a subseção ### Frente n da sessão; o id leva a frente em `[a-z0-9-]+`, com nome de feature sem data (AC-928)
-- prova: dois worktrees leem cada um a sua frente sem sujar o git status; frente grava o plano com devs 1 e o plano.n com 2 ou mais, e os pedidos errados saem 2; comunicar grava a entrada com o id de data, hora e frente completa (caso `comunicar-feature-sem-data`, com nome sem data), o sufixo b no mesmo minuto, sob a subseção da frente, mesmo caso e fechado; comunicados mostra o caso uma vez; dono imprime plano, tarefa e frente; registro de plano fechado vale como sem frente gravada; um dev só não é exigido
-- verifica: grep -q 'frente-um-dev' pecas/scripts/frentes/frentes.test.sh && grep -q 'comunicar-na-subsecao' pecas/scripts/frentes/frentes.test.sh && grep -q 'comunicar-feature-sem-data' pecas/scripts/frentes/frentes.test.sh && sh pecas/scripts/frentes/frentes.test.sh
+- prova: o registro é o da T-904 (registro.sh, lido e não editado); comunicar grava a entrada com o id de data, hora e frente completa (caso `comunicar-feature-sem-data`, com nome sem data), o sufixo b no mesmo minuto, sob a subseção da frente, mesmo caso e fechado; comunicados mostra o caso uma vez; dono imprime plano, tarefa e frente; registro de plano fechado vale como sem frente gravada; um dev só não é exigido
+- verifica: grep -q 'comunicar-na-subsecao' pecas/scripts/frentes/frentes.test.sh && grep -q 'comunicar-feature-sem-data' pecas/scripts/frentes/frentes.test.sh && sh pecas/scripts/frentes/frentes.test.sh
 - executor: pleno
-- decidir: portabilidade: gravar sob a seção ## Comunicados (e sob a subseção da frente), o id pelo relógio e o registro por worktree em sh POSIX, no Linux e no macOS (date, sed e mktemp do BSD)
+- decidir: portabilidade: gravar sob a seção ## Comunicados (e sob a subseção da frente) e o id pelo relógio em sh POSIX, no Linux e no macOS (date, sed e mktemp do BSD)
 - frente: 1
 
 ### T-913 — O frentes.sh diz o resultado do CI do último commit da frente [pendente]
@@ -852,15 +1176,15 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - frente: 1
 
 ### T-914 — O frentes.sh diz se a versão pode sair [pendente]
-- refs: AC-910, AC-924
+- refs: AC-910, AC-924, AC-936
 - depende: T-913, T-919
 - motivo_depende: o pode-sair chama o faixa.sh que a T-919 escreve
 - escreve: pecas/scripts/frentes/pode-sair.sh, pecas/scripts/frentes/frentes.test.sh
 - possui: -
 - le: contrato-frentes
-- contexto: D9, D13 e o item 4 de ## Contratos (o pode-sair chama a faixa); o molde: os módulos que a T-912 e a T-913 escreveram em pecas/scripts/frentes/, e o ci.sh que o pode-sair chama
-- prova: um plano que diz não, a linha ausente, o título de versão sem tag e o CI vermelho ou pendente fazem pode-sair sair 1 e listar cada plano; todos sim com ## Não lançado e CI verde ou sem CI saem 0; uma faixa com arquivo de outra frente faz sair 1 com a linha `faixa:` (caso `pode-sair-faixa-barra`)
-- verifica: grep -q 'pode-sair-ci-vermelho' pecas/scripts/frentes/frentes.test.sh && grep -q 'pode-sair-faixa-barra' pecas/scripts/frentes/frentes.test.sh && sh pecas/scripts/frentes/frentes.test.sh
+- contexto: D9, D13 e o item 4 de ## Contratos (o pode-sair chama a faixa e o prompts --conferir); o molde: os módulos que a T-912 e a T-913 escreveram em pecas/scripts/frentes/, e o ci.sh que o pode-sair chama
+- prova: um plano que diz não, a linha ausente, o título de versão sem tag e o CI vermelho ou pendente fazem pode-sair sair 1 e listar cada plano; todos sim com ## Não lançado e CI verde ou sem CI saem 0; uma faixa com arquivo de outra frente faz sair 1 com a linha `faixa:` (caso `pode-sair-faixa-barra`); plano com devs 2 ou mais, frente 0 concluída e prompt velho faz sair 1 com a linha do conferir (caso `prompt-velho-nao-sai`); plano ignorado pelo git não o faz recusar (caso `pode-sair-plano-ignorado`)
+- verifica: grep -q 'pode-sair-ci-vermelho' pecas/scripts/frentes/frentes.test.sh && grep -q 'pode-sair-faixa-barra' pecas/scripts/frentes/frentes.test.sh && grep -q 'prompt-velho-nao-sai' pecas/scripts/frentes/frentes.test.sh && grep -q 'pode-sair-plano-ignorado' pecas/scripts/frentes/frentes.test.sh && sh pecas/scripts/frentes/frentes.test.sh
 - executor: mecanico
 - frente: 1
 
@@ -878,15 +1202,15 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - frente: 1
 
 ### T-916 — A trava-frente barra a escrita em arquivo de outra frente e a gravação da frente por subagente [pendente]
-- refs: AC-906, AC-912, AC-916, AC-922, AC-924, AC-930, AC-931
+- refs: AC-904, AC-906, AC-912, AC-916, AC-922, AC-924, AC-930, AC-931
 - depende: T-912
 - motivo_depende: a regra chama o frentes.sh dono que a T-912 escreve
 - escreve: pecas/claude/hooks/prumo_frente/regra.py, pecas/claude/hooks/prumo_frente/trava-frente.test.py
 - possui: -
 - le: contrato-frentes
-- contexto: D4, D6a, D8 e D13 e os itens 4, 5, 7, 8 e 9 de ## Contratos (o Bash do subagente, AC-924 e AC-931, e a saída 0 ou 2, AC-930); o molde: pecas/claude/hooks/trava-pleno.py (entrada, motivo no stderr, saída 2) e o lançador pecas/claude/hooks/trava-frente.py da T-902; o parser de apply_patch tem molde em pecas/claude/hooks/safety-net.sh:626; todo git roda com git -C raiz
-- prova: as sete ferramentas (Edit, Write, MultiEdit, NotebookEdit, edit, write e apply_patch com Add, Update, Delete e Move) são barradas com a mensagem exata e o caso aberto citado, com e sem agent_type; compartilhado, sem dono e Bash passam; sem frente gravada e com duas frentes abertas barra o que tem dono; registro de plano fechado passa; com um dev só não barra nada; frentes.sh frente vindo de subagente é barrado e vindo da sessão passa, e comunicar de subagente passa; o registro pelo caminho de `prumo-frente` ou pelo `registro.sh` é barrado por subagente, e `--no-verify`, `-c core.hooksPath=`, `commit-tree` e `update-ref` também, com duas ou mais frentes (uma frente passa); os casos `subagente-qnm-barra` (`git commit -qnm`, com `-n` em flag curta junta), `subagente-hookspath-sem-caixa-barra` (chave `core.hooksPath` sem caixa), `subagente-git-config-env-barra` (`GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_*` e `GIT_CONFIG_VALUE_*`) e `subagente-git-config-hookspath-barra` (`git config ... hookspath`) barram o subagente com saída 2, com duas ou mais frentes (melhor esforço, AC-924); isso só no Claude Code (Fora de escopo para o OpenCode); a trava sai só 0 ou 2, e plano inválido não barra Edit, Write nem Bash; trava que falha barra; o lançador, com o regra.py no lugar, barra um caso conhecido
-- verifica: grep -q 'frente-por-subagente-barra' pecas/claude/hooks/prumo_frente/trava-frente.test.py && grep -q 'registro-por-subagente-barra' pecas/claude/hooks/prumo_frente/trava-frente.test.py && grep -q 'subagente-no-verify-barra' pecas/claude/hooks/prumo_frente/trava-frente.test.py && grep -q 'subagente-qnm-barra' pecas/claude/hooks/prumo_frente/trava-frente.test.py && grep -q 'subagente-hookspath-sem-caixa-barra' pecas/claude/hooks/prumo_frente/trava-frente.test.py && grep -q 'subagente-git-config-env-barra' pecas/claude/hooks/prumo_frente/trava-frente.test.py && grep -q 'subagente-git-config-hookspath-barra' pecas/claude/hooks/prumo_frente/trava-frente.test.py && grep -q 'saida-so-0-ou-2' pecas/claude/hooks/prumo_frente/trava-frente.test.py && python3 pecas/claude/hooks/prumo_frente/trava-frente.test.py
+- contexto: D4, D6a, D8 e D13 e os itens 3, 4, 5, 7, 8 e 9 de ## Contratos (o Bash do subagente, AC-924 e AC-931, e a saída 0 ou 2, AC-930); o molde: pecas/claude/hooks/trava-pleno.py (entrada, motivo no stderr, saída 2) e o lançador pecas/claude/hooks/trava-frente.py da T-902; o parser de apply_patch tem molde em pecas/claude/hooks/safety-net.sh:626; todo git roda com git -C raiz
+- prova: as sete ferramentas (Edit, Write, MultiEdit, NotebookEdit, edit, write e apply_patch com Add, Update, Delete e Move) são barradas com a mensagem exata e o caso aberto citado, com e sem agent_type; compartilhado, sem dono e Bash passam; sem frente gravada e com duas frentes abertas barra o que tem dono; registro de plano fechado passa; com um dev só não barra nada; frentes.sh frente com plano vindo de subagente é barrado e vindo da sessão passa, e a leitura sem argumento passa no subagente (caso `frente-leitura-por-subagente-passa`), e comunicar de subagente passa; o registro pelo caminho de `prumo-frente` ou pelo `registro.sh` é barrado por subagente, e `--no-verify`, `-c core.hooksPath=`, `commit-tree` e `update-ref` também, com duas ou mais frentes (uma frente passa); os casos `subagente-qnm-barra` (`git commit -qnm`, com `-n` em flag curta junta), `subagente-hookspath-sem-caixa-barra` (chave `core.hooksPath` sem caixa), `subagente-git-config-env-barra` (`GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_*` e `GIT_CONFIG_VALUE_*`) e `subagente-git-config-hookspath-barra` (`git config ... hookspath`) barram o subagente com saída 2, com duas ou mais frentes (melhor esforço, AC-924); isso só no Claude Code (Fora de escopo para o OpenCode); a trava sai só 0 ou 2, e plano inválido não barra Edit, Write nem Bash; trava que falha barra; o lançador, com o regra.py no lugar, barra um caso conhecido; a execução do assumir e do assumir.sh por subagente sai 2, e o `grep` que só cita o texto (`frentes.sh assumir`, `frentes.sh frente` ou `registro.sh`) passa (caso `grep-do-texto-passa`); o registro de ex-dono vale como sem frente gravada (caso `ex-dono-barra`)
+- verifica: grep -q 'frente-por-subagente-barra' pecas/claude/hooks/prumo_frente/trava-frente.test.py && grep -q 'assumir-por-subagente-barra' pecas/claude/hooks/prumo_frente/trava-frente.test.py && grep -q 'registro-por-subagente-barra' pecas/claude/hooks/prumo_frente/trava-frente.test.py && grep -q 'subagente-no-verify-barra' pecas/claude/hooks/prumo_frente/trava-frente.test.py && grep -q 'subagente-qnm-barra' pecas/claude/hooks/prumo_frente/trava-frente.test.py && grep -q 'subagente-hookspath-sem-caixa-barra' pecas/claude/hooks/prumo_frente/trava-frente.test.py && grep -q 'subagente-git-config-env-barra' pecas/claude/hooks/prumo_frente/trava-frente.test.py && grep -q 'subagente-git-config-hookspath-barra' pecas/claude/hooks/prumo_frente/trava-frente.test.py && grep -q 'saida-so-0-ou-2' pecas/claude/hooks/prumo_frente/trava-frente.test.py && grep -q 'grep-do-texto-passa' pecas/claude/hooks/prumo_frente/trava-frente.test.py && grep -q 'frente-leitura-por-subagente-passa' pecas/claude/hooks/prumo_frente/trava-frente.test.py && grep -q 'ex-dono-barra' pecas/claude/hooks/prumo_frente/trava-frente.test.py && python3 pecas/claude/hooks/prumo_frente/trava-frente.test.py
 - executor: pleno
 - decidir: pergunta: chamar o frentes.sh dono por subprocesso a cada escrita | ler os planos abertos no próprio hook, em Python
 - frente: 1
@@ -912,14 +1236,14 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - possui: -
 - le: contrato-frentes
 - contexto: D6a, D11 e a seção ## Contratos; o molde de harness: pecas/scripts/verificar.test.sh:25-40; a parte commit-barrado usa o pre-commit e o frente-commit do kit num core.hooksPath de teste e escreve o arquivo da frente 2 por onze jeitos (cp, mv, dd of=, awk, bloco com redireção, python3 script.py, python3 com heredoc, tee, bash -c, sh -c e eval); a parte commit-so-apaga, um commit que só apaga arquivo da frente 2 (AC-925); a parte um-plano-duas-frentes-rebase usa um plano com devs 2 e o rebase de uma frente sobre a outra; tests/instalacao.test.sh:92-98 é a lista das instâncias, que ganha trava-frente.py, prumo_frente/regra.py e __init__.py, frentes.sh, frentes/indice.sh e hooks/frente-commit
-- prova: a frente A é barrada ao editar arquivo da B, o commit por Bash também, grava o comunicado e a B o lê; id repetido reprova; o CHANGELOG compartilhado passa; o pode-sair recusa enquanto um diz não; duas frentes de um plano só escrevem cada uma na sua subseção e o rebase passa; um commit que só apaga arquivo de outra frente sai 1 (caso `commit-so-apaga`); o projeto de um dev só sai igual ao de hoje; e o projeto instalado num diretório temporário tem o miolo da trava-frente
-- verifica: grep -q 'commit-barrado' tests/frentes-cenario.test.sh && grep -q 'commit-so-apaga' tests/frentes-cenario.test.sh && grep -q 'prumo_frente/regra.py' tests/instalacao.test.sh && sh tests/frentes-cenario.test.sh && sh tests/instalacao.test.sh
+- prova: a frente A é barrada ao editar arquivo da B, o commit por Bash também, grava o comunicado e a B o lê; id repetido reprova; o CHANGELOG compartilhado passa; o pode-sair recusa enquanto um diz não; duas frentes de um plano só escrevem cada uma na sua subseção e o rebase passa; um commit que só apaga arquivo de outra frente sai 1 (caso `commit-so-apaga`); o projeto de um dev só sai igual ao de hoje; e o projeto instalado num diretório temporário tem o miolo da trava-frente; o projeto instalado recebe prompts.sh e assumir.sh e roda frentes.sh prompts num plano de dois devs
+- verifica: grep -q 'commit-barrado' tests/frentes-cenario.test.sh && grep -q 'commit-so-apaga' tests/frentes-cenario.test.sh && grep -q 'prumo_frente/regra.py' tests/instalacao.test.sh && grep -q 'prompts.sh' tests/instalacao.test.sh && grep -q 'assumir.sh' tests/instalacao.test.sh && sh tests/frentes-cenario.test.sh && sh tests/instalacao.test.sh
 - executor: pleno
 - decidir: pergunta: montar o cenário sobre um clone do kit com as peças copiadas pelo instalador | montar à mão só os arquivos que os scripts leem
 - frente: 1
 
 ### T-919 — O frentes.sh confere o índice do commit e a faixa não enviada contra a frente da sessão [pendente]
-- refs: AC-912, AC-918, AC-924, AC-926
+- refs: AC-904, AC-912, AC-918, AC-924, AC-926
 
 - depende: T-912
 - motivo_depende: o indice usa o registro da frente e a leitura de --donos que a T-912 já provou
@@ -927,8 +1251,8 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - possui: -
 - le: contrato-frentes
 - contexto: D6a, D13 e os itens 3, 4, 5, 7, 8 e 11 de ## Contratos (o `faixa.sh` é módulo novo, com a regra do indice; o squash usa `git rev-parse --git-path SQUASH_MSG`); o molde: os módulos que a T-912 escreveu em pecas/scripts/frentes/ e o STAGED de pecas/hooks/pre-commit:99, que filtra ACMR e aqui precisa de ACMRD com --no-renames; um só --donos por commit, e todo git com git -C raiz
-- prova: arquivo de outra frente no índice sai 1 com a mensagem exata, uma por arquivo, e o caso aberto citado; compartilhado, sem dono e arquivo do próprio plano passam; sem frente gravada e com duas frentes em execução barra o que tem dono; um dev só, merge, rebase, cherry-pick e registro de plano fechado saem 0 sem nada na tela; rodado de uma subpasta confere igual; `faixa` sai 1 por arquivo de outra frente e sai 0 em silêncio com um dev só (casos `faixa-barra` e `faixa-um-dev-passa`); `merge --squash` com arquivo de outra frente sai 1 com a mensagem de integrar com `git merge` (caso `indice-squash-barra`), e sem arquivo de outra frente passa (caso `indice-squash-passa`); a `faixa` faz `git fetch` e confere `HEAD --not origin/<integracao>`, com a branch da linha `integracao:` (ou `desenv`, sem a linha), nunca `@{u}` nem a branch local (casos `faixa-integracao-linha` e `faixa-integracao-padrao`); branch sem upstream com a `desenv` local atrasada não pega commit já integrado (caso `faixa-desenv-atrasada`); ref que não existe depois do fetch sai 1 com `escreva integracao: no convencoes.md` (caso `faixa-sem-ref`); commit com `--no-verify` que traz arquivo da frente 2 passa no commit, e a `faixa` sai 1 (caso `faixa-no-verify-pega`)
-- verifica: grep -q 'indice-cita-o-caso-aberto' pecas/scripts/frentes/indice.test.sh && grep -q 'indice-squash-barra' pecas/scripts/frentes/indice.test.sh && grep -q 'faixa-barra' pecas/scripts/frentes/indice.test.sh && grep -q 'faixa-integracao' pecas/scripts/frentes/indice.test.sh && grep -q 'faixa-desenv-atrasada' pecas/scripts/frentes/indice.test.sh && grep -q 'faixa-sem-ref' pecas/scripts/frentes/indice.test.sh && grep -q 'faixa-no-verify-pega' pecas/scripts/frentes/indice.test.sh && sh pecas/scripts/frentes/indice.test.sh
+- prova: arquivo de outra frente no índice sai 1 com a mensagem exata, uma por arquivo, e o caso aberto citado; compartilhado, sem dono e arquivo do próprio plano passam; sem frente gravada e com duas frentes em execução barra o que tem dono; um dev só, merge, rebase, cherry-pick e registro de plano fechado saem 0 sem nada na tela; rodado de uma subpasta confere igual; `faixa` sai 1 por arquivo de outra frente e sai 0 em silêncio com um dev só (casos `faixa-barra` e `faixa-um-dev-passa`); `merge --squash` com arquivo de outra frente sai 1 com a mensagem de integrar com `git merge` (caso `indice-squash-barra`), e sem arquivo de outra frente passa (caso `indice-squash-passa`); a `faixa` faz `git fetch` e confere `HEAD --not origin/<integracao>`, com a branch da linha `integracao:` (ou `desenv`, sem a linha), nunca `@{u}` nem a branch local (casos `faixa-integracao-linha` e `faixa-integracao-padrao`); branch sem upstream com a `desenv` local atrasada não pega commit já integrado (caso `faixa-desenv-atrasada`); ref que não existe depois do fetch sai 1 com `escreva integracao: no convencoes.md` (caso `faixa-sem-ref`); commit com `--no-verify` que traz arquivo da frente 2 passa no commit, e a `faixa` sai 1 (caso `faixa-no-verify-pega`); a frente da sessão se lê por `frentes.sh frente` (item 3), e o registro de ex-dono vale como sem frente gravada no `indice` e na `faixa` (caso `indice-ex-dono-barra`)
+- verifica: grep -q 'indice-cita-o-caso-aberto' pecas/scripts/frentes/indice.test.sh && grep -q 'indice-squash-barra' pecas/scripts/frentes/indice.test.sh && grep -q 'faixa-barra' pecas/scripts/frentes/indice.test.sh && grep -q 'faixa-integracao' pecas/scripts/frentes/indice.test.sh && grep -q 'faixa-desenv-atrasada' pecas/scripts/frentes/indice.test.sh && grep -q 'faixa-sem-ref' pecas/scripts/frentes/indice.test.sh && grep -q 'faixa-no-verify-pega' pecas/scripts/frentes/indice.test.sh && grep -q 'indice-ex-dono-barra' pecas/scripts/frentes/indice.test.sh && sh pecas/scripts/frentes/indice.test.sh
 - executor: pleno
 - decidir: portabilidade: ler o índice com renomeação como apagar e criar, o registro por worktree e as marcas de merge, rebase e cherry-pick em sh POSIX, no Linux e no macOS (git diff, mktemp e sed do BSD)
 - frente: 1
@@ -947,14 +1271,14 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - frente: 2
 
 ### T-921 — A skill: o arquivo vivo, o registro da frente, os comunicados endereçados, os ids e o depois [pendente]
-- refs: AC-914, AC-920, AC-922
+- refs: AC-914, AC-920, AC-922, AC-940
 - depende: T-900
 - escreve: pecas/spec/SKILL.md, tests/skill-spec.test.py
 - possui: -
 - le: contrato-frentes
-- contexto: D2, D4, D5 e D12 e os itens 1 a 5 de ## Contratos; pecas/spec/SKILL.md:53 e :124 (E8), :80 e :126 (a frente do dev), :130 (os comunicados) e :221
-- prova: a skill diz o arquivo vivo como o plano em execução nos dois lugares, manda gravar a frente com frentes.sh frente (a sessão do dev, nunca o subagente; no OpenCode o limite), troca "para a outra frente" pelos comunicados endereçados com comunicar, mesmo caso e fechado e a subseção por frente, fixa a regra dos ids (verificar-plano.sh --ids no TASKS) e diz o depois: do bloco plano; os casos novos do tests/skill-spec.test.py passam
-- verifica: grep -q 'frentes.sh frente' pecas/spec/SKILL.md && grep -qF 'depois: <plano>' pecas/spec/SKILL.md && grep -q 'sessão do dev' pecas/spec/SKILL.md && python3 tests/skill-spec.test.py
+- contexto: D2, D4, D5 e D12 e os itens 1 a 5 de ## Contratos; pecas/spec/SKILL.md:53 e :124 (E8), :80 e :126 (a frente do dev), :130 (os comunicados) e :221; D14, D15 e os itens 13 e 14; pecas/spec/SKILL.md:80, :106 e :126 passam a usar assumir, e o :128 (o git da frente, hoje `frente/<nome>`) passa ao branch `frente/<id>`
+- prova: a skill diz o arquivo vivo como o plano em execução nos dois lugares, manda gravar a frente com frentes.sh frente (a sessão do dev, nunca o subagente; no OpenCode o limite), troca "para a outra frente" pelos comunicados endereçados com comunicar, mesmo caso e fechado e a subseção por frente, fixa a regra dos ids (verificar-plano.sh --ids no TASKS) e diz o depois: do bloco plano; os casos novos do tests/skill-spec.test.py passam; e o ciclo dos prompts do AC-940: a frente 0 gera, confere com leitor em contexto novo, commita e envia; o dev diz a frente e a sessão roda assumir; plano mudado pede gerar e conferir de novo; a linha Prompts conferidos leva o hash do `prompts --hash`; e o branch da frente é `frente/<id>`
+- verifica: grep -q 'frentes.sh frente' pecas/spec/SKILL.md && grep -qF 'depois: <plano>' pecas/spec/SKILL.md && grep -q 'sessão do dev' pecas/spec/SKILL.md && grep -q 'frentes.sh assumir' pecas/spec/SKILL.md && grep -q 'frentes.sh prompts' pecas/spec/SKILL.md && grep -qF 'frente/<id>' pecas/spec/SKILL.md && python3 tests/skill-spec.test.py
 - executor: mecanico
 - frente: 2
 
@@ -973,28 +1297,28 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - frente: 2
 
 ### T-923 — O roteamento para N frentes e o convencoes com o título pendente e a linha ci [pendente]
-- refs: AC-910, AC-914
+- refs: AC-910, AC-914, AC-940
 - depende: T-900, T-901
 - motivo_depende: o roteamento põe o condutor no degrau pleno, pelo que a T-901 mediu
 - escreve: pecas/spec/templates/roteamento.md, pecas/spec/templates/convencoes.md
 - possui: -
 - le: contrato-frentes
 - contexto: D5, D7, D9 e D10 e o item 11 de ## Contratos; pecas/spec/templates/roteamento.md:145-149 (frentes entre devs, worktree e comunicados) e a tabela de degraus do mesmo arquivo; pecas/spec/templates/convencoes.md:170-205 (Commit e release)
-- prova: o roteamento fala de N frentes e dos comunicados endereçados, e põe o condutor no degrau pleno; o convencoes define o título pendente ## Não lançado, diz que o título da versão só nasce no lançamento e traz, na seção Commit e release, as linhas ci: e integracao: no formato do item 11
-- verifica: grep -q 'Não lançado' pecas/spec/templates/convencoes.md && grep -q '^ci: ' pecas/spec/templates/convencoes.md && grep -q '^integracao: ' pecas/spec/templates/convencoes.md && grep -q 'frentes.sh' pecas/spec/templates/roteamento.md && sh pecas/scripts/verificar-template.sh
+- prova: o roteamento fala de N frentes e dos comunicados endereçados, e põe o condutor no degrau pleno; o convencoes define o título pendente ## Não lançado, diz que o título da versão só nasce no lançamento e traz, na seção Commit e release, as linhas ci: e integracao: no formato do item 11; o roteamento tem a regra de uma linha: o dev disse a frente, rode frentes.sh assumir
+- verifica: grep -q 'Não lançado' pecas/spec/templates/convencoes.md && grep -q '^ci: ' pecas/spec/templates/convencoes.md && grep -q '^integracao: ' pecas/spec/templates/convencoes.md && grep -q 'frentes.sh' pecas/spec/templates/roteamento.md && sh pecas/scripts/verificar-template.sh && grep -q 'frentes.sh assumir' pecas/spec/templates/roteamento.md
 - executor: mecanico
 - frente: 2
 
 ### T-924 — A documentação, o README e o CHANGELOG [pendente]
-- refs: AC-914
+- refs: AC-914, AC-940
 - depende: T-922, T-923
 - motivo_depende: a documentação descreve o que a skill, o condutor e o roteamento passaram a dizer, e entra depois da última mudança de texto
-- escreve: docs/DOCUMENTACAO.md, README.md, CHANGELOG.md
+- escreve: docs/DOCUMENTACAO.md, README.md, CHANGELOG.md, ATUALIZAR.md
 - possui: -
 - le: contrato-frentes
-- contexto: D1 a D12 e a seção ## Contratos; docs/DOCUMENTACAO.md:458 (Frentes: uma feature, um ou mais devs), as linhas de docs/DOCUMENTACAO.md:167 e :709 que falam do pre-commit e a seção "Times em paralelo, sem pisar no pé" do README.md; o CHANGELOG.md:7 (## Não lançado), onde a entrada nasce
-- prova: a DOCUMENTACAO tem a seção de várias frentes e planos, com o frentes.sh, os comunicados, o commit que recusa arquivo de outra frente, o depois: e o pode-sair, e a faixa não enviada (sem pre-push, que o kit não instala); o README ganha uma linha em linguagem simples; o CHANGELOG tem a entrada "Frentes sem brecha" sob ## Não lançado, sem título de versão novo
-- verifica: grep -q 'Frentes sem brecha' CHANGELOG.md && grep -q 'frentes.sh' docs/DOCUMENTACAO.md && grep -q 'frente-commit' docs/DOCUMENTACAO.md && sh pecas/scripts/verificar-documentacao.sh
+- contexto: D1 a D15 e a seção ## Contratos; docs/DOCUMENTACAO.md:458 (Frentes: uma feature, um ou mais devs), docs/DOCUMENTACAO.md:483 (a recusa do mesmo nome em duas frentes, que saiu na T-907), ATUALIZAR.md:283 (a nota de porte que diz o mesmo), as linhas de docs/DOCUMENTACAO.md:167 e :709 que falam do pre-commit e a seção "Times em paralelo, sem pisar no pé" do README.md; o CHANGELOG.md:7 (## Não lançado), onde a entrada nasce
+- prova: a DOCUMENTACAO tem a seção de várias frentes e planos, com o frentes.sh, os comunicados, o commit que recusa arquivo de outra frente, o depois: e o pode-sair, e a faixa não enviada (sem pre-push, que o kit não instala); o README ganha uma linha em linguagem simples; o CHANGELOG tem a entrada "Frentes sem brecha" sob ## Não lançado, sem título de versão novo; a DOCUMENTACAO diz os ids, o caminho dos prompts, prompts, prompt, assumir e as recusas, e deixa de dizer que o mesmo nome em duas frentes é recusado (um dev pode ter várias), e o ATUALIZAR.md:283 também deixa de dizer
+- verifica: grep -q 'Frentes sem brecha' CHANGELOG.md && grep -q 'frentes.sh' docs/DOCUMENTACAO.md && grep -q 'frente-commit' docs/DOCUMENTACAO.md && grep -q 'frentes.sh assumir' docs/DOCUMENTACAO.md && ! grep -qF 'frente repetida e o mesmo nome em duas frentes' docs/DOCUMENTACAO.md && ! grep -qF 'campo repetido e o mesmo nome em duas frentes' ATUALIZAR.md && python3 tests/atualizar-ajustes.test.py && sh pecas/scripts/verificar-documentacao.sh
 - executor: mecanico
 - frente: 2
 
@@ -1009,8 +1333,32 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - prova: `sh tests/verificar-generico.test.sh` sai 0 com `0 falha(s)`; os dois casos novos existem; a mutação do AC-934 (item 3) faz o caso `vizinhos: pasta que não é worktree continua barrada` falhar, e a tarefa a reverte antes de fechar
 - verifica: `grep -c 'vizinhos: worktree do mesmo repositório passa\|vizinhos: pasta que não é worktree continua barrada' tests/verificar-generico.test.sh` dá 2 && `sh tests/verificar-generico.test.sh` sai 0 && `sh pecas/scripts/verificar-plano.sh docs/plans/051226-2-frentes-sem-brecha.md` sai 0
 - executor: mecanico
-- frente: 1
+- frente: 0
 ```
+
+## Conferência da emenda 1
+
+Dois juízes julgaram a emenda em 05/12/2026: coerência e clareza (Sonnet: 6 BLOQUEIA, 5 CORRIGE, 1 NOTA) e
+trava e concorrência (Opus: 2 BLOQUEIA, 6 CORRIGE, 2 NOTA). Todos os achados foram aceitos. Por grupo de
+correção:
+
+- **Prompt fora do validador:** o `prompts --conferir` acusa, o `assumir` e o `pode-sair` recusam (D14, AC-936).
+- **Molde do prompt:** `assumir` sempre, recorte de leitura, próxima tarefa pelas dependências, envio ao fim da etapa e do comunicado, formato manual (item 13, T-906).
+- **`assumir` e concorrência:** repetição segura, e-mail, hooks do checkout principal, limpeza em sinal, `[rejected]`, `main` por PR e comunicado na troca (D15, item 14, AC-937, AC-938).
+- **Registro de ex-dono:** vale como sem frente gravada, na trava, no `indice` e na `faixa` (D4, item 3, AC-904).
+- **Avaliação presa ao conteúdo:** a linha `Prompts conferidos:` leva o hash (D15, AC-939).
+- **Barreira do subagente:** barra a execução do `assumir`, não o texto citado (item 9, AC-931).
+- **Verificações e referências:** o `verifica` cobra o nome de cada caso, a instalação cobra os módulos novos e a skill muda o branch (T-904, T-905, T-912, T-918, T-921).
+
+**Achados da aplicação:** aceitos o PR com integração `main` ou `master`, o hash no atalho do dono, a barreira só da execução, o `frente --nome`, o `ATUALIZAR.md` na T-924 e o plano fora do git sem conferência (item 13, AC-904, AC-922, AC-931, AC-935 a AC-937, AC-940); dispensado serializar quem roda o validador na etapa em que outra tarefa o reescreve, porque a etapa roda a verificação combinada no fim e um vermelho passageiro se repete.
+
+**Decisão do dono (05/12/2026):** um dev pode ter várias frentes. A recusa do mesmo nome sai (D15, AC-941,
+T-907), e o validador, o teste e as fixtures passam à frente 0 (T-907, T-910, T-911).
+- Juiz de fechamento (Sonnet, 05/12/2026): 1 BLOQUEIA e 2 CORRIGE, aceitos: o `grep` do AC-933 casava com o próprio texto; o molde não dizia como ler comunicado antes da T-912; o `.githooks/pre-commit` do kit termina em `exec` e não tem peça ao lado.
+
+## Orientação por frente
+
+Escrita pela T-906, no fim da frente 0; é a parte de julgamento dos prompts (D14).
 
 ## Comunicados
 
