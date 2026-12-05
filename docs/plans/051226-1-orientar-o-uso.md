@@ -318,7 +318,7 @@ justificativa: frente A; o dev 2 está na frente B. O aviso de contexto vai em t
 - executor: mecanico
 - decidir: -
 
-### T-805 — A doc do aviso novo [pendente]
+### T-805 — A doc do aviso novo [concluida]
 - refs: AC-805
 - depende: -
 - escreve: pecas/spec/templates/ambiente-ia.md, docs/DOCUMENTACAO.md

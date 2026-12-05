@@ -686,6 +686,8 @@ regra.
 
 Documento não impede nada. Por isso o prumo instala onze hooks no Claude Code (`safety-net`, `aviso-lote`, `aviso-delegacao`, `aviso-contexto`, `aviso-leitura`, `aviso-plano`, `aviso-consumo`, `aviso-kit`, `aviso-travas`, `trava-pleno`, `trava-escrita`) — scripts que rodam automaticamente.
 
+**Aviso ao usuário fala a língua de quem usa.** Toda linha que um hook mostra ao usuário (`systemMessage`) diz, em frase simples, a situação, o custo quando há, e o comando exato do que fazer. Só aparece quando há algo a fazer, e não repete o que o usuário já viu, salvo trava desligada, que avisa até ser ligada. Cor de faixa, `regrava`, TTL e nome de peça só entram entre parênteses, como explicação. O teste do hook congela o texto inteiro.
+
 Trava que falha barra: o `safety-net`, a `trava-pleno` e a `trava-escrita` sem `python3`, com script que não roda, código de saída inesperado ou tempo estourado barram a chamada com o motivo, no Claude Code pelo `"onFailure": "block"` do hook (Claude Code 2.1.295 ou mais novo) e no OpenCode pelo plugin. Aviso é o contrário: em falha, cala, porque não é trava. E trava desligada, que não roda e por isso não barra, vira aviso ao usuário: o `aviso-travas` confere, na abertura da sessão e no fim de cada resposta, se a trava de commit está ligada (`core.hooksPath` e o bit de execução dos hooks) e, na abertura, se o OpenCode do projeto segue na linha 1.x.
 
 ### O que roda em cada momento
@@ -703,7 +705,7 @@ Trava que falha barra: o `safety-net`, a `trava-pleno` e a `trava-escrita` sem `
 | Depois de `Bash` ou `Read` | `aviso-leitura` | aviso ao modelo | Resultado acima de 8 KB na sessão principal: delegar ao `levantamento` (seção 13) |
 | Depois de gravar um arquivo | `aviso-plano` | aviso ao modelo | Feature com grafo: roda o `verificar-plano.sh` e põe as etapas ou as falhas no contexto (seção 8) |
 | Depois de cada lote de ferramentas | `aviso-lote` | aviso ao modelo | A cada três respostas seguidas com uma ferramenta só, lembra do lote (seção 13) |
-| Ao fim de cada resposta | `aviso-contexto` | aviso ao usuário | Contexto acima de 120k ou de 160k: `/clear` antes da tarefa nova (seção 13) |
+| Ao fim de cada resposta | `aviso-contexto` | aviso ao usuário | Uma linha, uma vez por situação: plano aprovado, plano novo, plano concluído, conversa grande, pausa ou troca de modelo que releu a conversa (seção 13) |
 | | `aviso-travas` | aviso ao usuário | Trava de commit desligada |
 | A cada turno | `statusline.py` | rodapé | Contexto, custo e esforço da sessão, fora do contexto do modelo |
 | `git commit` | `pre-commit` e `commit-msg` | **trava** | Material de IA fora do commit, a spec junto e, se o projeto versiona pelo commit, Conventional Commits (10.2 e 10.2B) |
@@ -1056,10 +1058,7 @@ cada cinco, põe uma linha no contexto. Avisa e nunca bloqueia, porque resposta 
 legítima quando a próxima depende do resultado. No OpenCode não existe: o plugin não recebe o id
 da resposta, e agrupar chamada por tempo erraria.
 
-Três outros avisos completam o controle de contexto: `.claude/hooks/aviso-contexto.py` dispara quando a
-sessão passa de 120k (amarelo) ou 160k (vermelho): no `Stop`, ao fim de cada resposta, avisa o
-usuário para dar `/clear` em tarefa nova e diz quanto uma pausa regrava (o TTL e a conta estão em
-[O cache de contexto](#o-cache-de-contexto)), porque é ali que ele escolhe o próximo pedido; no `UserPromptSubmit`, só manda o modelo delegar a leitura,
+Três outros avisos completam o controle de contexto: `.claude/hooks/aviso-contexto.py` fala com o usuário no `Stop`, ao fim da resposta, em uma linha e uma vez por situação: plano aprovado, plano novo, plano concluído, conversa grande, pausa ou troca de modelo que releu a conversa (a conta está em [O cache de contexto](#o-cache-de-contexto)), porque é ali que ele escolhe o próximo pedido; no `UserPromptSubmit`, só manda o modelo delegar a leitura,
 porque o aviso ao usuário com a tarefa já rodando chegava tarde demais para mudar algo. E
 `.claude/hooks/aviso-delegacao.py` dispara em `PreToolUse` quando a sessão principal usa o Chrome
 — padrão é o subagente `navegador` com roteiro fechado. O terceiro,
@@ -1123,9 +1122,9 @@ MCP mínimo)
 
 | Peça | O que faz |
 |---|---|
-| `.claude/precos.json` (opcional `custo`) | Tabela única de preço por modelo, com `fonte` e `conferido_em`. Preço muda aqui e em mais nenhum lugar. Busca por ID exato, sem o sufixo de data nem o `[1m]`. Modelo fora da tabela fica sem preço (`SEM PRECO` no medidor, `US$ ?` no rodapé e no aviso de pausa): nunca recebe o preço de um vizinho. O Haiku 5.5 tem uma faixa de preço acima de 100k tokens de prompt. Formato, em US$ por milhão de tokens: `{"fonte": "<url>", "conferido_em": "AAAA-MM-DD", "gravacao": {"5m": 1.25, "1h": 2.0}, "modelos": {"<id>": {"entrada": 0, "saida": 0, "leitura": 0}}}`, e a faixa é `"acima_de": <tokens>` com um bloco `"acima"` de mesmo formato. Arquivo que falta, não se lê ou não tem modelo vira a pendência `precos-ausente`. Escrever e manter a tabela é do agente (skill `consumo`, seção 0), e o `aviso-consumo` lança a conferência quando ela vence (30 dias) |
+| `.claude/precos.json` (opcional `custo`) | Tabela única de preço por modelo, com `fonte` e `conferido_em`. Preço muda aqui e em mais nenhum lugar. Busca por ID exato, sem o sufixo de data nem o `[1m]`. Modelo fora da tabela fica sem preço (`SEM PRECO` no medidor, `US$ ?` no rodapé; o aviso de fim de resposta sai sem valor): nunca recebe o preço de um vizinho. O Haiku 5.5 tem uma faixa de preço acima de 100k tokens de prompt. Formato, em US$ por milhão de tokens: `{"fonte": "<url>", "conferido_em": "AAAA-MM-DD", "gravacao": {"5m": 1.25, "1h": 2.0}, "modelos": {"<id>": {"entrada": 0, "saida": 0, "leitura": 0}}}`, e a faixa é `"acima_de": <tokens>` com um bloco `"acima"` de mesmo formato. Arquivo que falta, não se lê ou não tem modelo vira a pendência `precos-ausente`. Escrever e manter a tabela é do agente (skill `consumo`, seção 0), e o `aviso-consumo` lança a conferência quando ela vence (30 dias) |
 | `aviso-consumo` (`SessionStart`) | Lê `~/.claude/settings.json`, `.claude/settings.json`, `.claude/settings.local.json` e o ambiente. Com cache desligado, tool search desligado ou `opusplan`, põe uma linha para o humano, só em `systemMessage`. Configuração limpa: nada |
-| `aviso-contexto` (`Stop`) | No fim da resposta, diz "Pausa acima de 5 min" ou "60 min", conforme o TTL da última chamada da conversa principal que gravou cache (sem gravação, 5 min), com o custo de regravar pelo `precos.json` ou `US$ ?` |
+| `aviso-contexto` (`Stop`) | Diz quanto custa voltar de uma pausa maior que o tempo do cache (5 minutos ou 1 hora, pela última chamada que gravou cache), pelo `precos.json`; sem preço, diz só o que fazer |
 | `statusline` | Custo de `cost.total_cost_usd`, contexto de `context_window.current_usage` e o segmento `cache 91% até 14:32`, ou `cache frio` em amarelo quando venceu. O campo `prompt_cache` exige Claude Code 2.1.251 ou mais novo; sem ele, cai no cálculo pelo `precos.json`. Depois de `/compact`, o contexto fica zerado até a próxima chamada |
 | `medir-consumo` | Taxa de acerto da principal e dos subagentes, por dia; as dez regravações mais caras com causa e prova; `TTL recomendado` por balde (abaixo) |
 | `verificar-preambulo.sh` (etapa `PREAMBULO` do portão) | Orçamento da camada 1: `CLAUDE.md` mais `@imports` (fora de crase e de bloco cercado), `AGENTS.md` quando não é link, `description` de agente, skill e comando, corpo de agente; `model:` em skill ou comando reprova. Os orçamentos são variáveis de ambiente no topo do script |
