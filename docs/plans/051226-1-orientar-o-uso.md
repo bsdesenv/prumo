@@ -1,6 +1,6 @@
 # A sessão orienta o uso, na língua de quem usa
 
-> 05/12/2026 · kit `prumo` · arquivo vivo · status: aprovado em 05/12/2026, com a D9 e a D10 aceitas · frente A · branch `frente/otimizacao`
+> 05/12/2026 · kit `prumo` · arquivo vivo · status: concluído em 05/12/2026 (D9 e D10 aceitas) · frente A · branch `frente/otimizacao`
 > Pedido do dono: "o ideal é a sessão orientar tudo isso, não eu ter que ir adivinhando", "prático,
 > simples e direto para um usuário entender", "guiando o melhor uso e ultra economia mantendo a qualidade".
 > Ampliado pelo dono no mesmo dia: toda mensagem do kit ao usuário diz a situação, o custo e o que fazer,
@@ -80,7 +80,7 @@
   chamada anterior, sem `timestamp` ou sem modelo numa das pontas, cala. O tempo do cache da chamada
   anterior é o da regra do `ler()` (`aviso-contexto.py:58-80`: a última gravação, 1 hora quando a
   metade ou mais dela é de 1 hora), contado até ela. O custo é o regravado × a entrada do modelo novo
-  × a gravação desse tempo. `{m}` = segundos do intervalo // 60; `{r}` = regravado // 1000.
+  × a gravação desse tempo. `{m}` = segundos do intervalo // 60; `{r}` = regravado // 1000. O "contexto" (limite, a conta da D6 e a faixa de preço) é o da primeira chamada da resposta; troca para um modelo de família desconhecida não mostra aviso (D4).
 - **D6. Quando a troca compensa.** Para um modelo de leitura estritamente mais barata, a linha diz em quantas
   respostas a economia paga a troca: respostas = arredondar para cima (custo da troca ÷ (contexto ÷ 1
   milhão × (leitura do modelo anterior − leitura do novo))), pelo campo `leitura` do `precos.json`, lido
@@ -389,3 +389,7 @@ inventário, o formato do transcript, a conta da D6 e a frente B conferem.
   - o aviso de versão nova pelo npm perde o ponteiro do CHANGELOG: o `atualizar` já mostra o que muda.
 
 ## Execução
+
+- T-803 no commit 83e1ad6.
+- Revisão por cláusula pelo `pleno`: 2 críticos, 8 importantes e 1 menor, todos falta de prova e nenhum defeito de código; fechados pelo commit 5f67311 (18 de 18 mutações morrem).
+- `sh testar.sh`: 66 harnesses verdes, saída 0, em 05/12/2026.
