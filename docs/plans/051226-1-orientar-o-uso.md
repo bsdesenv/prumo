@@ -330,7 +330,7 @@ justificativa: frente A; o dev 2 está na frente B. O aviso de contexto vai em t
 - executor: mecanico
 - decidir: -
 
-### T-806 — O aviso de consumo na língua do usuário [pendente]
+### T-806 — O aviso de consumo na língua do usuário [concluida]
 - refs: AC-806
 - depende: -
 - escreve: pecas/claude/hooks/aviso-consumo.py, pecas/claude/hooks/aviso-consumo.test.py

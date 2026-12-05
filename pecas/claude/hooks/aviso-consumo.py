@@ -115,17 +115,19 @@ def avisos_de_cache(env, settings):
     for variavel in VARIAVEIS_CACHE_DESLIGADO:
         if variavel in efetivo and _ligada(efetivo[variavel]):
             linhas.append(
-                f"Cache de prompt desligado por {variavel}: toda chamada paga o contexto inteiro."
-                " Tirar a variável do settings ou do ambiente.")
+                f"O cache está desligado pela variável {variavel}: cada resposta paga a conversa inteira"
+                f" a preço cheio. Para ligar: tire {variavel} do .claude/settings.json ou do ambiente.")
     if efetivo.get("ENABLE_TOOL_SEARCH", "").strip().lower() in ("false", "0"):
         linhas.append(
-            "ENABLE_TOOL_SEARCH=false carrega todas as ferramentas MCP no início, e qualquer mudança de"
-            " MCP no meio da sessão regrava o cache inteiro.")
+            "A variável ENABLE_TOOL_SEARCH=false carrega todas as ferramentas MCP no início, e ligar ou"
+            " desligar um MCP no meio da conversa faz a resposta seguinte reler tudo a preço cheio. Para"
+            " evitar: tire a variável do .claude/settings.json ou do ambiente.")
     modelos = [s.get("model") for s in settings] + [efetivo.get("ANTHROPIC_MODEL")]
     if any(_texto(m).strip().lower() == "opusplan" for m in modelos):
         linhas.append(
-            "model=opusplan troca de modelo ao entrar e sair do plan mode, e cada troca regrava o cache"
-            " inteiro.")
+            "O modelo está no modo que troca sozinho entre Opus e Sonnet (opusplan), e cada troca faz a"
+            " resposta seguinte reler a conversa inteira a preço cheio. Para evitar: /model opus para"
+            " desenhar e, depois de um /clear, /model sonnet para executar.")
     return linhas
 
 
@@ -259,7 +261,7 @@ def sinal_de_consumo():
         json.dump(novo, f)
     if so_preco:
         return {
-            "systemMessage": f"Preços: {preco}; a conferência na página do provedor foi lançada em segundo plano.",
+            "systemMessage": f"A tabela de preços está sendo conferida em segundo plano ({preco}). Nada a fazer: o que mudar aparece na conversa.",
             "hookSpecificOutput": {
                 "hookEventName": "SessionStart",
                 "additionalContext": (
@@ -271,8 +273,14 @@ def sinal_de_consumo():
         }
     if not motivo:
         return None
+    if motivo == "7 dias":
+        aviso = ("Faz uma semana da última análise de consumo, e uma nova começou em segundo plano."
+                 " Nada a fazer: o resumo aparece na conversa.")
+    else:
+        aviso = ("O consumo piorou desde a última análise, e uma nova começou em segundo plano para achar"
+                 " a causa. Nada a fazer: o resumo aparece na conversa.")
     return {
-        "systemMessage": f"Consumo: análise lançada em segundo plano ({motivo}). O parecer sai na pasta de planos.",
+        "systemMessage": aviso,
         "hookSpecificOutput": {
             "hookEventName": "SessionStart",
             "additionalContext": (

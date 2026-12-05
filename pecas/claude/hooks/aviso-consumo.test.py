@@ -54,11 +54,26 @@ BASE = {
 AGORA_IGUAL = {"custo_chamada": 1000, "media": 105000, "saida_media": 510, "preambulo": 20000,
                "pct_erros": 2.2, "pct_lote": 50.0, "pct_delegacao": 60.0}
 PIORA_CUSTO = "custo por chamada +22%"
+# Textos ao usuário (systemMessage), comparados inteiros. O de cache, MCP e opusplan estão logo abaixo.
+PRECO_CONFERIR = ("A tabela de preços está sendo conferida em segundo plano ({0}). Nada a fazer: o que mudar"
+                  " aparece na conversa.")
+AVISO_7_DIAS = ("Faz uma semana da última análise de consumo, e uma nova começou em segundo plano."
+                " Nada a fazer: o resumo aparece na conversa.")
+AVISO_OUTRO_MOTIVO = ("O consumo piorou desde a última análise, e uma nova começou em segundo plano para achar"
+                      " a causa. Nada a fazer: o resumo aparece na conversa.")
+# Toda systemMessage que um caso recebe do hook entra aqui; o último caso confere as palavras proibidas.
+ao_usuario = []
+
+
+def registrar(saida):
+    if saida.strip():
+        ao_usuario.append(json.loads(saida).get("systemMessage", ""))
 
 
 def rodar(home, proj):
     env = dict(os.environ, HOME=home, CLAUDE_PROJECT_DIR=proj)
     p = subprocess.run([sys.executable, HOOK], input="{}", capture_output=True, text=True, env=env, cwd=proj)
+    registrar(p.stdout)
     return p.returncode, p.stdout
 
 
@@ -146,9 +161,20 @@ with tempfile.TemporaryDirectory() as tmp:
     # A tabela que falta é um caminho que não existe: sem a variável o hook cairia no precos.json do kit
     env["PRUMO_PRECOS"] = os.path.join(tmp, "sem-tabela", "precos.json")
     p = subprocess.run([sys.executable, HOOK], input="{}", capture_output=True, text=True, env=env, cwd=proj)
+    registrar(p.stdout)
     dados = json.loads(p.stdout) if p.stdout.strip() else {}
-    conferir("sem tabela de preço, o vigia lança a análise pelo custo cego, e não cala",
-             p.returncode == 0 and "(custo não comparável: 1 modelo sem preço)" in dados.get("systemMessage", ""))
+    conferir("sem tabela de preço, o vigia lança a análise pelo custo cego: mensagem inteira no texto de outro motivo",
+             p.returncode == 0 and dados.get("systemMessage") == AVISO_OUTRO_MOTIVO
+             and "(custo não comparável: 1 modelo sem preço)"
+             in dados.get("hookSpecificOutput", {}).get("additionalContext", ""))
+    # Análise de 8 dias: o motivo é a semana. O cache do dia volta para "ontem" para o hook rodar de novo.
+    with open(os.path.join(pasta, "consumo-sinal.json"), "w") as f:
+        json.dump({"dia": ontem, "analise": (hoje - dt.timedelta(days=8)).isoformat()}, f)
+    p = subprocess.run([sys.executable, HOOK], input="{}", capture_output=True, text=True, env=env, cwd=proj)
+    registrar(p.stdout)
+    dados = json.loads(p.stdout) if p.stdout.strip() else {}
+    conferir("análise com 8 dias de atraso: mensagem inteira no texto de 7 dias",
+             p.returncode == 0 and dados.get("systemMessage") == AVISO_7_DIAS)
     with open(os.path.join(pasta, "consumo-sinal.json")) as f:
         estado = json.load(f)
     conferir("análise e tabela a conferir juntas: um lançamento só, a análise, que começa pela tabela",
@@ -173,19 +199,21 @@ with tempfile.TemporaryDirectory() as tmp:
         p = subprocess.run([sys.executable, HOOK], input="{}", capture_output=True, text=True, env=env, cwd=proj)
         with open(cache) as f:
             estado = json.load(f)
+        registrar(p.stdout)
         return p.returncode, (json.loads(p.stdout) if p.stdout.strip() else {}), estado
 
     velha = tabela_de_teste((hoje - dt.timedelta(days=31)).isoformat(), tmp)
     codigo, dados, estado = sinal(velha)
     contexto = dados.get("hookSpecificOutput", {}).get("additionalContext", "")
     conferir("tabela vencida, sem análise a fazer: lança a conferência do preço, sem esperar 100 chamadas",
-             codigo == 0 and "tabela de preço conferida há 31 dias" in dados.get("systemMessage", "")
+             codigo == 0 and dados.get("systemMessage") == PRECO_CONFERIR.format("tabela de preço conferida há 31 dias")
              and "Decidir: o preço de cada modelo" in contexto and "seção 0" in contexto
              and estado.get("precos") == hoje.isoformat())
     conferir("tabela vencida, lançada há 3 dias sem resolver: não relança",
              sinal(velha, (hoje - dt.timedelta(days=3)).isoformat())[1] == {})
     conferir("tabela vencida, lançada há 7 dias sem resolver: relança",
-             "Preços:" in sinal(velha, (hoje - dt.timedelta(days=7)).isoformat())[1].get("systemMessage", ""))
+             sinal(velha, (hoje - dt.timedelta(days=7)).isoformat())[1].get("systemMessage")
+             == PRECO_CONFERIR.format("tabela de preço conferida há 31 dias"))
     conferir("tabela que falta: lança",
              "tabela de preço ausente" in sinal(os.path.join(tmp, "nao-existe.json"))[1].get("systemMessage", ""))
     conferir("tabela em dia: calado", sinal(tabela_de_teste(hoje.isoformat(), tmp))[1] == {})
@@ -198,11 +226,14 @@ conferir("modelo em uso sem preço, com a tabela em dia: conferir de novo",
          hook.tabela_de_preco(med_teste, {"sem_preco": {"claude-x": 3, "claude-y": 1}}, dt.date.today(), fresca)
          == "2 modelos em uso sem preço")
 
-CACHE_DESLIGADO = ("Cache de prompt desligado por {}: toda chamada paga o contexto inteiro."
-                   " Tirar a variável do settings ou do ambiente.")
-MCP = ("ENABLE_TOOL_SEARCH=false carrega todas as ferramentas MCP no início, e qualquer mudança de MCP"
-       " no meio da sessão regrava o cache inteiro.")
-OPUSPLAN = "model=opusplan troca de modelo ao entrar e sair do plan mode, e cada troca regrava o cache inteiro."
+CACHE_DESLIGADO = ("O cache está desligado pela variável {0}: cada resposta paga a conversa inteira a preço cheio."
+                   " Para ligar: tire {0} do .claude/settings.json ou do ambiente.")
+MCP = ("A variável ENABLE_TOOL_SEARCH=false carrega todas as ferramentas MCP no início, e ligar ou desligar um MCP"
+       " no meio da conversa faz a resposta seguinte reler tudo a preço cheio. Para evitar: tire a variável do"
+       " .claude/settings.json ou do ambiente.")
+OPUSPLAN = ("O modelo está no modo que troca sozinho entre Opus e Sonnet (opusplan), e cada troca faz a resposta"
+            " seguinte reler a conversa inteira a preço cheio. Para evitar: /model opus para desenhar e, depois de"
+            " um /clear, /model sonnet para executar.")
 SINAL_FALSO = """
 import importlib.util, sys
 spec = importlib.util.spec_from_file_location("aviso_consumo", sys.argv[1])
@@ -282,6 +313,16 @@ with tempfile.TemporaryDirectory() as tmp2:
     conferir("sem sinal de consumo, só systemMessage com a linha, sem hookSpecificOutput",
              codigo == 0 and dados == {"systemMessage": CACHE_DESLIGADO.format("DISABLE_PROMPT_CACHING_HAIKU")})
 
+    for i, (nome, dado, esperado) in enumerate((("ENABLE_TOOL_SEARCH=false", {"env": {"ENABLE_TOOL_SEARCH": "false"}}, MCP),
+                                                ("model opusplan", {"model": "opusplan"}, OPUSPLAN))):
+        h = os.path.join(tmp2, f"home_sozinho_{i}")
+        os.makedirs(os.path.join(h, ".claude"))
+        with open(os.path.join(h, ".claude", "settings.json"), "w") as f:
+            json.dump(dado, f)
+        codigo, saida = rodar(h, proj2)
+        conferir(f"{nome} sozinho: mensagem inteira no texto próprio",
+                 codigo == 0 and (json.loads(saida) if saida.strip() else {}) == {"systemMessage": esperado})
+
     linhas_b = [CACHE_DESLIGADO.format("DISABLE_PROMPT_CACHING_OPUS"), MCP, OPUSPLAN]
     codigo, dados = rodar_falso(home_b, proj2)
     contexto = (dados or {}).get("hookSpecificOutput", {}).get("additionalContext", "")
@@ -296,6 +337,9 @@ with tempfile.TemporaryDirectory() as tmp2:
              codigo == 0 and dados == {"systemMessage": "Consumo: teste",
                                        "hookSpecificOutput": {"hookEventName": "SessionStart",
                                                               "additionalContext": "CONTEXTO"}})
+
+conferir("nenhuma mensagem ao usuário traz vermelho, amarelo, regrava ou TTL",
+         len(ao_usuario) > 0 and not any(p in m.lower() for m in ao_usuario for p in ("vermelho", "amarelo", "regrava", "ttl")))
 
 falhas = [nome for nome, ok in casos if not ok]
 for nome in falhas:
