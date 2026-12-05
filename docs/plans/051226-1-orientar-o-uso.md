@@ -1,6 +1,6 @@
 # A sessão orienta o uso, na língua de quem usa
 
-> 05/12/2026 · kit `prumo` · arquivo vivo · status: proposto · frente A · branch `frente/otimizacao`
+> 05/12/2026 · kit `prumo` · arquivo vivo · status: aprovado em 05/12/2026, com a D9 e a D10 aceitas · frente A · branch `frente/otimizacao`
 > Pedido do dono: "o ideal é a sessão orientar tudo isso, não eu ter que ir adivinhando", "prático,
 > simples e direto para um usuário entender", "guiando o melhor uso e ultra economia mantendo a qualidade".
 > Ampliado pelo dono no mesmo dia: toda mensagem do kit ao usuário diz a situação, o custo e o que fazer,
