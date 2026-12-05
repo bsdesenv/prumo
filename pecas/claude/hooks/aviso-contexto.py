@@ -7,7 +7,9 @@ Por que existe: o gasto e a soma do contexto de cada chamada, e o contexto so cr
 
 Cada evento fala com quem pode agir nele:
   Stop              ao usuario (systemMessage), no fim da resposta, uma linha por vez: a primeira situacao
-                    ainda nao mostrada nesta conversa (D2). Plano aprovado no Opus (B abaixo do primeiro limite,
+                    ainda nao mostrada nesta conversa (D2). Troca de modelo que regravou a conversa grande (G) e
+                    pausa que regravou (F), acima do primeiro limite e com o regravado de metade do contexto
+                    anterior (D5). Plano aprovado no Opus (B abaixo do primeiro limite,
                     com o preco do Sonnet; C acima), plano novo no Sonnet (D), plano concluido acima do primeiro
                     limite (E). Conversa grande (A) acima do primeiro limite, uma vez por faixa: "grande" ao
                     passar do primeiro limite e "muito grande" ao passar do segundo. Sem preco, a frase sai sem
@@ -16,20 +18,24 @@ Cada evento fala com quem pode agir nele:
 
 Memoria (D1): um JSON por conversa em tempfile.gettempdir()/claude-aviso-contexto/<session_id>.json, com a
 lista das situacoes ja mostradas. O /clear abre outra conversa, e a memoria recomeca. Falha de leitura ou de
-gravacao sai calada, e o hook segue sem ela. resposta() (D3) le o que saiu depois do ultimo pedido do usuario,
-e planos_escritos() tira dela os planos que a resposta escreveu.
+gravacao sai calada, e o hook segue sem ela. partir() (D3) separa o que veio antes do ultimo pedido do usuario
+da resposta que acabou de sair; planos_escritos() tira dela os planos que a resposta escreveu, e regravacao()
+as chamadas que regravaram a conversa (D5).
 
 Avisa, nunca bloqueia: sem decision, e toda falha sai com 0 e em silencio.
 """
 
 import json
+import math
 import os
 import re
 import sys
 import tempfile
+from datetime import datetime
 from pathlib import Path
 
 TEMPO = {"5m": "5 minutos", "1h": "1 hora"}
+TTL_MINUTOS = {"5m": 5, "1h": 60}  # o TTL do cache em minutos: a pausa é maior que isto (D5)
 
 
 def carregar_precos():
@@ -106,10 +112,10 @@ def pedido_do_usuario(d):
     return not texto.startswith("<task-notification>")
 
 
-def resposta(caminho):
-    """D3: as linhas do transcript depois do ultimo pedido do usuario, a resposta que acabou de sair. Sem
-    pedido, o transcript inteiro. A T-802 le os planos escritos nela; a T-803 vai ler as chamadas."""
-    linhas = []
+def partir(caminho):
+    """D3: (antes, depois). Depois, as linhas que vieram depois do ultimo pedido do usuario: a resposta que acabou
+    de sair. Antes, tudo o que veio antes desse pedido. Sem pedido, o transcript inteiro e a resposta."""
+    linhas, pedido = [], None
     with open(caminho, errors="replace", encoding="utf-8") as f:
         for linha in f:
             try:
@@ -119,10 +125,11 @@ def resposta(caminho):
             if not isinstance(d, dict):
                 continue
             if pedido_do_usuario(d):
-                linhas = []
-            else:
-                linhas.append(d)
-    return linhas
+                pedido = len(linhas)
+            linhas.append(d)
+    if pedido is None:
+        return [], linhas
+    return linhas[:pedido], linhas[pedido + 1:]
 
 
 def caminho_do_plano(arquivo, cwd):
@@ -224,23 +231,30 @@ def base_do_modelo(modelo):
     return re.sub(r"-\d{8}$", "", re.sub(r"\[[^\]]*\]$", "", str(modelo or "")))
 
 
-def preco_entrada(modelo, contexto):
-    """US$/MTok de entrada, ou None fora da tabela. Mesma busca do medir-consumo: ID exato, sem o
-    contexto `[...]` nem a data `-AAAAMMDD`; nunca prefixo. Faixa `acima_de` vale quando o contexto passa dela."""
+def preco_entrada(modelo, contexto, campo="entrada"):
+    """US$/MTok do campo (entrada, ou leitura na D6), ou None fora da tabela. Mesma busca do medir-consumo: ID
+    exato, sem o contexto `[...]` nem a data `-AAAAMMDD`; nunca prefixo. Faixa `acima_de` vale quando o contexto
+    passa dela."""
     linha = MODELOS.get(base_do_modelo(modelo))
     if linha is None:
         return None
     if "acima_de" in linha and contexto > linha["acima_de"]:
         linha = linha["acima"]
-    return linha.get("entrada")
+    return linha.get(campo)
 
 
-def custo(ctx, modelo, ttl):
-    """US$ de regravar ctx tokens: input do modelo x multiplicador de gravacao do TTL. None sem preco."""
-    entrada = preco_entrada(modelo, ctx)
+def custo(ctx, modelo, ttl, contexto=None):
+    """US$ de regravar ctx tokens: input do modelo x multiplicador de gravacao do TTL. A faixa de preço vem do
+    contexto da chamada (padrão: os próprios ctx tokens). None sem preco."""
+    entrada = preco_entrada(modelo, ctx if contexto is None else contexto)
     if entrada is None:
         return None
     return ctx / 1e6 * entrada * GRAVACAO[ttl]
+
+
+def dinheiro(valor):
+    """US$ com vírgula e duas casas, como o texto decidido pede (D8)."""
+    return f"{valor:.2f}".replace(".", ",")
 
 
 def texto_conversa(tamanho, n, tempo, valor):
@@ -269,14 +283,94 @@ def texto_aprovado(plano, ctx, modelo, ttl, acima):
             f' "execute o plano {plano}".')
 
 
-def situacoes(planos, ctx, modelo, ttl, amarelo, vermelho):
-    """D2 itens 3 a 6, na ordem do D2. Devolve grupos de (chave, texto): cada grupo e uma situacao, com um item
+def chamadas_principais(linhas):
+    """D3: as chamadas da conversa principal com usage e contexto acima de zero, na ordem. Cada uma traz o contexto,
+    o modelo, o timestamp, a gravacao e o TTL da propria gravacao (None sem gravacao), como ler()."""
+    chamadas = []
+    for d in linhas:
+        m = d.get("message")
+        u = m.get("usage") if isinstance(m, dict) else None
+        if d.get("isSidechain") or not isinstance(u, dict):
+            continue
+        cc = u.get("cache_creation_input_tokens") or 0
+        det = u.get("cache_creation")
+        cc1h = (det.get("ephemeral_1h_input_tokens") or 0) if isinstance(det, dict) else 0
+        total = (u.get("cache_read_input_tokens") or 0) + cc + (u.get("input_tokens") or 0)
+        if total:
+            chamadas.append({"ctx": total, "cc": cc, "modelo": m.get("model"), "ts": d.get("timestamp"),
+                             "ttl": ("1h" if cc1h and 2 * cc1h >= cc else "5m") if cc > 0 else None})
+    return chamadas
+
+
+def ttl_ate(chamadas):
+    """TTL do cache na ultima chamada da lista, como ler(): o da ultima gravacao; sem gravacao, 5m."""
+    ttl = "5m"
+    for c in chamadas:
+        ttl = c["ttl"] or ttl
+    return ttl
+
+
+def texto_pausa(minutos, r, tempo, valor):
+    """Texto F (D5). Sem preco (valor None), o valor sai da frase."""
+    sem = "" if valor is None else f" (~US$ {dinheiro(valor)})"
+    return (f"A pausa de {minutos} min fez esta resposta reler {r} mil tokens a preço cheio{sem}."
+            f" Vai parar mais de {tempo} de novo? /clear antes de sair e, ao voltar, retome pelo plano.")
+
+
+def texto_troca(novo, r, valor, contexto, modelo_ant, modelo_novo):
+    """Texto G (D6). Com preço e leitura do modelo novo estritamente mais barata, diz em quantas respostas a
+    economia paga a troca. Nos outros casos, a outra forma, sem conta."""
+    la = preco_entrada(modelo_ant, contexto, "leitura")
+    ln = preco_entrada(modelo_novo, contexto, "leitura")
+    if valor is not None and la is not None and ln is not None and ln < la:
+        k = math.ceil(valor / (contexto / 1e6 * (la - ln)))
+        return (f"A troca para o {novo} releu {r} mil tokens a preço cheio (~US$ {dinheiro(valor)}). Compensa se"
+                f" a conversa seguir por mais ~{k} respostas; se não, troque depois de um /clear.")
+    sem = "" if valor is None else f" (~US$ {dinheiro(valor)})"
+    return (f"A troca para o {novo} releu {r} mil tokens a preço cheio{sem}. Com a conversa grande, troque depois"
+            " de um /clear e retome pelo plano.")
+
+
+def regravacao(antes, depois, amarelo):
+    """D5: a pausa (F) ou a troca de modelo (G) que regravou a conversa grande nesta resposta, como (chave, texto),
+    ou None. Compara a primeira chamada da resposta com a ultima antes do pedido, como o medidor
+    (medir-consumo.py:440-456): regravado = gravacao - max(0, contexto - contexto anterior). O contexto que vale
+    aqui (limite, D6 e preco) e o dessa primeira chamada."""
+    ant, nova = chamadas_principais(antes), chamadas_principais(depois)
+    if not ant or not nova:
+        return None
+    a, b = ant[-1], nova[0]
+    if b["ctx"] <= amarelo:
+        return None
+    rew = b["cc"] - min(b["cc"], max(0, b["ctx"] - a["ctx"]))
+    if rew <= 0 or 2 * rew < a["ctx"]:
+        return None
+    if not (a["modelo"] and b["modelo"] and a["ts"] and b["ts"]):
+        return None
+    try:
+        intervalo = (datetime.fromisoformat(b["ts"].replace("Z", "+00:00"))
+                     - datetime.fromisoformat(a["ts"].replace("Z", "+00:00"))).total_seconds()
+    except (AttributeError, TypeError, ValueError):
+        return None
+    ttl = ttl_ate(ant)
+    valor = custo(rew, b["modelo"], ttl, b["ctx"])
+    if intervalo > TTL_MINUTOS[ttl] * 60:
+        return f"pausa:{b['ts']}", texto_pausa(int(intervalo) // 60, rew // 1000, TEMPO[ttl], valor)
+    novo = familia(b["modelo"])
+    if a["modelo"] == b["modelo"] or novo is None:
+        return None
+    return (f"troca:{b['ts']}",
+            texto_troca(novo.capitalize(), rew // 1000, valor, b["ctx"], a["modelo"], b["modelo"]))
+
+
+def situacoes(regrava, planos, ctx, modelo, ttl, amarelo, vermelho):
+    """D2 itens 1 a 6, na ordem do D2. Devolve grupos de (chave, texto): cada grupo e uma situacao, com um item
     por plano na ordem da primeira aparicao. O chamador fica com o primeiro item cuja chave ainda nao foi
-    mostrada. Abaixo do primeiro limite so valem o item 3 (B) e o 4 (D)."""
+    mostrada. Abaixo do primeiro limite so valem o item 3 (B) e o 4 (D); o 1 e o 2 (G e F) vêm de regravacao()."""
     acima = ctx > amarelo
     fam = familia(modelo)
     n = ctx // 1000
-    grupos = []
+    grupos = [[regrava]] if regrava else []
     if fam == "opus":
         grupos.append([(f"aprovado:{p}", texto_aprovado(p, ctx, modelo, ttl, acima)) for p, d in planos.items()
                        if d["status"] == "aprovado" and "status: aprovado" in d["texto"]])
@@ -308,8 +402,10 @@ def main():
         sessao = e.get("session_id")
         cwd = e.get("cwd") if isinstance(e.get("cwd"), str) and e.get("cwd") else os.getcwd()
         ja = mostrado(sessao)
-        planos = planos_escritos(resposta(tp), cwd)
-        for grupo in situacoes(planos, ctx, modelo, ttl, amarelo, vermelho):
+        antes, depois = partir(tp)
+        regrava = regravacao(antes, depois, amarelo)
+        planos = planos_escritos(depois, cwd)
+        for grupo in situacoes(regrava, planos, ctx, modelo, ttl, amarelo, vermelho):
             for chave, texto in grupo:
                 if chave not in ja:
                     gravar_mostrado(sessao, ja + [chave])

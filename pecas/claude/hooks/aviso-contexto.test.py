@@ -7,13 +7,15 @@ Stop: cala no verde; avisa o usuário (systemMessage) uma linha por vez, a prime
 mostrada na conversa (memória por session_id, num TMPDIR do teste): plano aprovado (B abaixo do primeiro
 limite, com o preço do Sonnet; C acima), plano novo no Sonnet (D), plano concluído acima do primeiro limite
 (E) e a conversa grande (A, com o /clear e quanto custa voltar de uma pausa), uma vez por faixa, grande e
-muito grande. Os planos são os docs/plans/<nome>.md que a resposta escreveu e que existem no cwd do evento. UserPromptSubmit: nunca fala com o
-usuário, porque a tarefa já está rodando; fora do verde, só o additionalContext ao modelo, sem memória.
-Cala com transcript ausente ou quebrado e com evento desconhecido. Nunca: código diferente de zero,
-decision ou permissionDecision.
+muito grande. Os planos são os docs/plans/<nome>.md que a resposta escreveu e que existem no cwd do evento. A pausa
+que regravou (F) e a troca de modelo que regravou (G), acima do primeiro limite, vêm antes de tudo (D2, D5 e D6).
+UserPromptSubmit: nunca fala com o usuário, porque a tarefa já está rodando; fora do verde, só o additionalContext
+ao modelo, sem memória. Cala com transcript ausente ou quebrado e com evento desconhecido. Nunca: código diferente
+de zero, decision ou permissionDecision.
 """
 
 import json
+import math
 import os
 import subprocess
 import sys
@@ -348,6 +350,74 @@ with tempfile.TemporaryDirectory() as tmp:
     ap2 = rodada("p2b", 100_000, "claude-opus-5-5", aprova, sessao="mesma-conversa")
     conferir("segunda resposta com o mesmo plano aprovado, na mesma conversa: calada",
              "Plano aprovado. Troque" in (sai(ap1) or {}).get("systemMessage", "") and ap2 == (0, ""))
+
+    # 7. D5 (T-803): a pausa (F) e a troca de modelo (G) que regravaram a conversa grande; a linha vem antes de tudo
+    PEDIDO_L = {"type": "user", "message": {"role": "user", "content": "faça X"}}
+    ANT, UM, DOIS, DEZ = ("2026-12-05T10:00:00.000Z", "2026-12-05T10:01:00.000Z",
+                          "2026-12-05T10:02:00.000Z", "2026-12-05T10:10:00.000Z")
+    SON, OPU = "claude-sonnet-5-5", "claude-opus-5-5"
+
+    def uso_em(ts, tokens, cc, modelo):
+        """Linha com usage e timestamp: contexto `tokens`, dos quais `cc` gravados."""
+        r = uso(cc, modelo=modelo, tokens=tokens)
+        r["timestamp"] = ts
+        return r
+
+    def tc(nome, *linhas, sessao=None):
+        return chamada(seq(nome, *linhas), sessao=sessao, cwd=proj)
+
+    # F: pausa de 10 min, com a conversa de 200 mil que regravou tudo (gravação de 5 min, Sonnet: US$ 0,50)
+    pausa = tc("pau", uso_em(ANT, 200_005, 1000, SON), PEDIDO_L, uso_em(DEZ, 200_005, 200_000, SON))
+    conferir("F: pausa de 10 min que regravou 200 mil: texto F inteiro, com os minutos, o regravado e o US$",
+             sai(pausa) == {"systemMessage": "A pausa de 10 min fez esta resposta reler 200 mil tokens a preço cheio"
+                                             " (~US$ 0,50). Vai parar mais de 5 minutos de novo? /clear antes de sair"
+                                             " e, ao voltar, retome pelo plano."})
+
+    # G: troca de Opus para Sonnet, que regravou; a conta da D6 é refeita aqui com a leitura da tabela de teste
+    v_troca = 200_000 / 1e6 * PRECOS_TESTE["modelos"][SON]["entrada"] * PRECOS_TESTE["gravacao"]["5m"]
+    v_txt = f"{v_troca:.2f}".replace(".", ",")
+    k_conta = math.ceil(v_troca / (200_005 / 1e6 * (PRECOS_TESTE["modelos"][OPU]["leitura"]
+                                                    - PRECOS_TESTE["modelos"][SON]["leitura"])))
+    conferir("G: a conta da D6 dá 25 respostas (0,50 ÷ 0,020005 por resposta)", k_conta == 25)
+    troca_s = tc("tro-s", uso_em(ANT, 200_005, 1000, OPU), PEDIDO_L, uso_em(UM, 200_005, 200_000, SON))
+    conferir("G: troca para o Sonnet que regravou: texto G inteiro, com as respostas da D6",
+             sai(troca_s) == {"systemMessage": f"A troca para o Sonnet releu 200 mil tokens a preço cheio"
+                                             f" (~US$ {v_txt}). Compensa se a conversa seguir por mais ~{k_conta}"
+                                             " respostas; se não, troque depois de um /clear."})
+
+    # G: a volta ao Opus, de leitura mais cara, é a outra forma: sem conta, com o preço do Opus (4 × 1,25 = 1,00)
+    troca_o = tc("tro-o", uso_em(ANT, 200_005, 1000, SON), PEDIDO_L, uso_em(UM, 200_005, 200_000, OPU))
+    conferir("G: volta ao Opus que regravou: a outra forma do G, sem conta de respostas",
+             sai(troca_o) == {"systemMessage": "A troca para o Opus releu 200 mil tokens a preço cheio (~US$ 1,00)."
+                                             " Com a conversa grande, troque depois de um /clear e retome pelo plano."})
+
+    # ordem: troca e plano aprovado na mesma resposta, no Opus: sai só a linha G
+    plano("aprovado")
+    ordem = tc("ordem", uso_em(ANT, 200_005, 1000, SON), PEDIDO_L,
+               {"type": "assistant", "message": {"content": [aprova]}}, uso_em(UM, 200_005, 200_000, OPU))
+    conferir("troca e plano aprovado na mesma resposta: sai só a linha G",
+             sai(ordem) == {"systemMessage": "A troca para o Opus releu 200 mil tokens a preço cheio (~US$ 1,00)."
+                                             " Com a conversa grande, troque depois de um /clear e retome pelo plano."})
+
+    # troca para modelo fora da tabela: sem preço e sem leitura, a outra forma sem valor
+    fora = tc("tro-f", uso_em(ANT, 200_005, 1000, OPU), PEDIDO_L, uso_em(UM, 200_005, 200_000, "claude-sonnet-5-6"))
+    conferir("troca para modelo fora da tabela: sem US$ e sem conta, a outra forma",
+             sai(fora) == {"systemMessage": "A troca para o Sonnet releu 200 mil tokens a preço cheio. Com a conversa"
+                                            " grande, troque depois de um /clear e retome pelo plano."})
+
+    # pausa curta e sem regravação: caladas. A conversa grande fala uma vez antes, para o teste ser só de F e G.
+    sessao_pc = "pausa-curta"
+    grande_pc = chamada(seq("pc-a", uso_em(ANT, 200_005, 1000, SON)), sessao=sessao_pc, cwd=proj)
+    conferir("pausa curta: a conversa grande fala antes, uma vez, nesta conversa", "Conversa grande" in grande_pc[1])
+    curta = tc("pc-b", uso_em(ANT, 200_005, 1000, SON), PEDIDO_L, uso_em(DOIS, 200_005, 200_000, SON), sessao=sessao_pc)
+    conferir("pausa curta (2 min, dentro do TTL) que regravou: calada", curta == (0, ""))
+    sem_regrava = tc("pc-c", uso_em(ANT, 200_005, 1000, SON), PEDIDO_L, uso_em(DEZ, 200_005, 0, SON), sessao=sessao_pc)
+    conferir("pausa de 10 min sem regravação: calada", sem_regrava == (0, ""))
+    sem_horario = tc("pc-e", uso_em(ANT, 200_005, 1000, SON), PEDIDO_L, uso(200_000, modelo=SON, tokens=200_005),
+                     sessao=sessao_pc)
+    conferir("sem horário na chamada da resposta: calada, e não vira pausa", sem_horario == (0, ""))
+    abaixo = tc("pc-d", uso_em(ANT, 100_005, 1000, SON), PEDIDO_L, uso_em(DEZ, 100_005, 100_000, SON))
+    conferir("pausa de 10 min que regravou, abaixo do primeiro limite: calada", abaixo == (0, ""))
 
 conferir("nenhuma mensagem ao usuário dos casos tem amarelo, vermelho nem regrava",
          not any(p in s for s in saidas for p in ("amarelo", "vermelho", "regrava")))

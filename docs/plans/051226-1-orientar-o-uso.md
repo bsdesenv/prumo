@@ -293,7 +293,7 @@ justificativa: frente A; o dev 2 está na frente B. O aviso de contexto vai em t
 - executor: mecanico
 - decidir: -
 
-### T-803 — A pausa e a troca medidas [pendente]
+### T-803 — A pausa e a troca medidas [concluida]
 - refs: AC-803
 - depende: T-802
 - motivo_depende: a ordem da D2 junta as situações da T-802 com estas, nos mesmos dois arquivos
