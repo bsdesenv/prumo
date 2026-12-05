@@ -386,6 +386,9 @@ chamam prumo), a chave `_prumo` da base e todo arquivo que nasce neste plano.
   com sim" (parecer de 04/12/2026, seção 6).
 - **F1, primeira tarefa:**
   - a troca de nomes da tabela, menos a dos comandos, num commit só, com a prova da regra 9;
+  - ordem nova (04/12/2026, [041226-5](041226-5-componentes-do-atualizar.md)): o teste de arquitetura e o
+    `atualizar.py` em módulos chegam antes, pela frente B, e a troca de nomes vem depois das frentes A e
+    B;
   - os módulos de uma responsabilidade só vão para a camada deles; os mistos ficam na raiz do pacote,
     na lista de desmontar;
   - entram o teste de arquitetura, o executor de mutantes e a seção da `DOCUMENTACAO.md`; o `jsonio`
@@ -630,10 +633,11 @@ Nenhum comportamento muda nesta fase.
    não entra mais, salvo para corrigir defeito: espera a F3.
 
 8. **O código no lugar, como primeira tarefa** (seção 2, "O código do prumo"). A troca de nomes da
-   tabela, menos a dos comandos (F3), vai num commit só, com a prova da regra 9. Os módulos de uma
-   responsabilidade só vão para a camada deles, e os mistos ficam na lista de desmontar. Entram o
-   `tests/arquitetura.test.py`, o executor de mutantes e a convenção na `DOCUMENTACAO.md`; o `jsonio`
-   nasce com a escrita atômica.
+   tabela, menos a dos comandos (F3), vai num commit só, com a prova da regra 9. Ordem nova (04/12/2026):
+   a troca de nomes vem depois das frentes A e B, e o teste de arquitetura chega antes, com a frente B
+   ([041226-5](041226-5-componentes-do-atualizar.md)). Os módulos de uma responsabilidade só vão para a
+   camada deles, e os mistos ficam na lista de desmontar. Entram o `tests/arquitetura.test.py`, o
+   executor de mutantes e a convenção na `DOCUMENTACAO.md`; o `jsonio` nasce com a escrita atômica.
 
 **Pronto quando:** a suíte passa; há mutação nos códigos do leitor, na escrita atômica, no arquivo de
 estado e no "entra só com sim"; a matriz não muda; o teste de arquitetura passa; e a instalação

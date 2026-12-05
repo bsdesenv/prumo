@@ -366,7 +366,7 @@ motivo_serial: a T-700 conserta a suíte, que toda etapa precisa verde
 - executor: pleno
 - decidir: portabilidade: como saber que um import é da biblioteca padrão no Python 3.8, que não tem o sys.stdlib_module_names (só a partir do 3.10)
 
-### T-703 — O plano do kit diz a nova ordem [pendente]
+### T-703 — O plano do kit diz a nova ordem [concluida]
 - refs: AC-706
 - depende: T-700
 - motivo_depende: a suíte verde, que a T-700 devolveu, é a base de toda etapa
