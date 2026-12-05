@@ -589,6 +589,11 @@ motivo_serial: a T-700 conserta a suíte, que toda etapa precisa verde
   commit só. A célula macOS ficou vermelha de 37d109a a 8a38229 pelo teste, não pelo código: a correção
   mudou só o tempdir da caracterização. A frente B diz: a `desenv` atual pode sair na 1.5.0. Merge, tag e
   publicação são do dono.
+- **05/12/2026: o `ligar-no-kit.py --help` grava o `.claude/` em vez de mostrar a ajuda.**
+  O script só reconhece o `--conferir` (`manutencao/ligar-no-kit.py:167`), e qualquer outro argumento cai no
+  modo que grava. No fechamento desta fase, um `--help` regravou o `.claude/agents/etapa.md` e o `pleno.md`
+  locais, como registra a `## Execução`. Não bloqueia a frente B, porque o `.claude/` é local e fora do git. O
+  script é da frente A, e fica com ela decidir entre tratar o `--help` ou recusar argumento desconhecido.
 
 ## Execução
 
