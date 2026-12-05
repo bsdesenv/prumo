@@ -268,7 +268,7 @@ limite: 3
 devs: 1
 justificativa: frente A; o dev 2 está na frente B. O aviso de contexto vai em três passos no mesmo par de arquivos; a skill, a doc e os outros avisos abrem juntos, em arquivos disjuntos
 
-### T-801 — A memória, a resposta que acabou e a conversa grande [pendente]
+### T-801 — A memória, a resposta que acabou e a conversa grande [concluida]
 - refs: AC-801
 - depende: -
 - escreve: pecas/claude/hooks/aviso-contexto.py, pecas/claude/hooks/aviso-contexto.test.py

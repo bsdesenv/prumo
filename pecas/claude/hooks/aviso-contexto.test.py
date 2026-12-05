@@ -3,10 +3,12 @@
 
 Uso:  python3 .claude/hooks/aviso-contexto.test.py   (de qualquer diretório)
 
-Stop: cala no verde; no amarelo e no vermelho, avisa o usuário (systemMessage) com a faixa, o /clear
-e quanto a pausa regrava. UserPromptSubmit: nunca fala com o usuário, porque a tarefa já está
-rodando; fora do verde, só o additionalContext ao modelo. Cala com transcript ausente ou quebrado e
-com evento desconhecido. Nunca: código diferente de zero, decision ou permissionDecision.
+Stop: cala no verde; na conversa grande (acima do primeiro limite) avisa o usuário (systemMessage) uma
+linha com o /clear e quanto custa voltar de uma pausa; uma vez por faixa, grande e muito grande, na
+mesma conversa (memória por session_id, num TMPDIR do teste). UserPromptSubmit: nunca fala com o
+usuário, porque a tarefa já está rodando; fora do verde, só o additionalContext ao modelo, sem memória.
+Cala com transcript ausente ou quebrado e com evento desconhecido. Nunca: código diferente de zero,
+decision ou permissionDecision.
 """
 
 import json
@@ -14,6 +16,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import uuid
 from datetime import datetime, timedelta, timezone
 
 # Tabela de TESTE: os preços que o medidor usava quando o kit trazia o precos.json. O produto não
@@ -28,13 +31,15 @@ os.environ["PRUMO_PRECOS"] = _precos_teste.name
 HOOK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "aviso-contexto.py")
 VAR = "CLAUDE_CODE_AUTO_COMPACT_WINDOW"
 casos = []
+saidas = []  # stdout de cada chamada do hook: a prova de que nenhuma mensagem ao usuário tem as palavras proibidas
 
 
 def conferir(nome, condicao):
     casos.append((nome, bool(condicao)))
 
 
-def transcript(tmp, nome, tokens, lixo=False, ts=None, modelo="claude-sonnet-5-5", h1=False):
+def transcript(tmp, nome, tokens, lixo=False, ts=None, modelo="claude-sonnet-5-5", h1=False,
+               pedido=False, ferramenta=False):
     p = os.path.join(tmp, nome)
     ultima = {"message": {"usage": {"input_tokens": 5, "cache_read_input_tokens": tokens - 5 - 1000,
                                     "cache_creation_input_tokens": 1000}}}
@@ -45,7 +50,12 @@ def transcript(tmp, nome, tokens, lixo=False, ts=None, modelo="claude-sonnet-5-5
     if h1:
         ultima["message"]["usage"]["cache_creation"] = {"ephemeral_1h_input_tokens": 1000}
     with open(p, "w") as f:
+        if pedido:
+            f.write(json.dumps({"type": "user", "message": {"role": "user", "content": "faça X"}}) + "\n")
         f.write(json.dumps({"message": {"usage": {"input_tokens": 10, "cache_read_input_tokens": 1}}}) + "\n")
+        if ferramenta:
+            f.write(json.dumps({"type": "assistant", "message": {"content": [
+                {"type": "tool_use", "name": "Write", "input": {"file_path": "docs/plans/x.md", "content": "status: aprovado"}}]}}) + "\n")
         f.write(json.dumps(ultima) + "\n")
         if lixo:
             f.write("{quebrado \"usage\"\n")
@@ -57,19 +67,23 @@ def ha(minutos):
     return (datetime.now(timezone.utc) - timedelta(minutes=minutos)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
 
 
-def chamada(caminho=None, entrada=None, janela=None, evento="Stop"):
-    e = {"session_id": "s1", "hook_event_name": evento}
+def chamada(caminho=None, entrada=None, janela=None, evento="Stop", sessao=None, temp=None):
+    """Uma chamada do hook. Cada caso ganha a sua conversa (session_id único), salvo quando passa `sessao`
+    para repetir a mesma. O TMPDIR é um diretório do teste: a memória do hook não toca o /tmp real."""
+    e = {"session_id": sessao or uuid.uuid4().hex, "hook_event_name": evento}
     if evento == "UserPromptSubmit":
         e["prompt"] = "x"
     if evento is None:
         del e["hook_event_name"]
     if caminho is not None:
         e["transcript_path"] = caminho
-    ambiente = {k: v for k, v in os.environ.items() if k != VAR}  # ambiente controlado: sem a variavel
+    ambiente = {k: v for k, v in os.environ.items() if k not in (VAR, "TMPDIR")}  # ambiente controlado
+    ambiente["TMPDIR"] = temp or TEMP
     if janela is not None:
         ambiente[VAR] = janela
     p = subprocess.run([sys.executable, HOOK], input=entrada if entrada is not None else json.dumps(e),
                        capture_output=True, text=True, env=ambiente)
+    saidas.append(p.stdout)
     return p.returncode, p.stdout
 
 
@@ -86,28 +100,68 @@ def sem_decisao(j):
 
 
 with tempfile.TemporaryDirectory() as tmp:
-    # Stop: o aviso ao usuário, no fim da resposta
+    TEMP = os.path.join(tmp, "temp")  # TMPDIR de todas as chamadas: a memória do hook fica aqui
+    os.makedirs(TEMP)
+
+    # Stop: uma linha ao usuário, na conversa grande, uma vez por faixa
     conferir("Stop: verde cala", chamada(transcript(tmp, "v", 100_000)) == (0, ""))
     conferir("Stop: 150k exato cala", chamada(transcript(tmp, "l", 150_000)) == (0, ""))
     amar = chamada(transcript(tmp, "a", 200_000))
     verm = chamada(transcript(tmp, "r", 350_000))
-    conferir("Stop: amarelo avisa", amar[0] == 0 and "200k (amarelo)" in amar[1])
-    conferir("Stop: vermelho avisa", verm[0] == 0 and "350k (vermelho)" in verm[1])
+    conferir("Stop: conversa grande avisa", amar[0] == 0 and "Conversa grande (200 mil tokens)" in amar[1])
+    conferir("Stop: conversa muito grande avisa",
+             verm[0] == 0 and "Conversa muito grande (350 mil tokens)" in verm[1])
     j = sai(amar)
     msg = (j or {}).get("systemMessage", "")
-    conferir("Stop: systemMessage com /clear, docs/plans/ e o custo da pausa",
-             "/clear" in msg and "docs/plans/" in msg and "Pausa acima de 5 min regrava ~200k" in msg)
+    conferir("Stop: systemMessage com /clear, docs/plans/ e a volta em 5 minutos com preço",
+             "/clear" in msg and "docs/plans/" in msg and "Vai parar mais de 5 minutos?" in msg
+             and "A volta custa ~US$ 0,50 (a conversa inteira é relida a preço cheio)." in msg)
     conferir("Stop: sem hookSpecificOutput (o evento não leva additionalContext)",
              j is not None and "hookSpecificOutput" not in j)
     conferir("Stop: não traz decision nem permissionDecision", j is not None and sem_decisao(j))
-    conferir("Stop: avisa em toda parada fora do verde", chamada(transcript(tmp, "a", 200_000)) == amar)
-    conferir("Stop: US$ sai de contexto x preço x 1,25 (sonnet 5.5 = 2): 0.50", "US$ 0.50" in amar[1])
-    conferir("Stop: gravação de 1 h, US$ × 2,0 (0.80)",
-             "US$ 0.80" in chamada(transcript(tmp, "c1h", 200_000, h1=True))[1])
-    conferir("Stop: sufixo de data sai antes do preço (opus 5.5 = 4): 1.00",
-             "US$ 1.00" in chamada(transcript(tmp, "suf", 200_000, modelo="claude-opus-5-5-20261001"))[1])
-    conferir("Stop: modelo fora da tabela: US$ ? (sem preço, sem chute)",
-             "US$ ?" in chamada(transcript(tmp, "fora", 200_000, modelo="outro"))[1])
+    primeira = chamada(transcript(tmp, "a", 200_000), sessao="uma-vez")
+    segunda = chamada(transcript(tmp, "a", 200_000), sessao="uma-vez")
+    conferir("Stop: a mesma conversa, na mesma faixa, avisa uma vez",
+             "Conversa grande" in primeira[1] and segunda == (0, ""))
+    conferir("Stop: a memória fica em TMPDIR/claude-aviso-contexto/<session_id>.json",
+             os.path.exists(os.path.join(TEMP, "claude-aviso-contexto", "uma-vez.json")))
+    duas = transcript(tmp, "duas", 200_000, pedido=True, ferramenta=True)
+    r1 = chamada(duas, sessao="duas")
+    duas = transcript(tmp, "duas", 210_000, pedido=True, ferramenta=True)
+    r2 = chamada(duas, sessao="duas")
+    conferir("Stop: faixa grande com duas respostas, a segunda calada",
+             "Conversa grande" in r1[1] and r2 == (0, ""))
+    conferir("Stop: /clear abre outra conversa, e a faixa grande fala de novo",
+             "Conversa grande" in chamada(transcript(tmp, "duas", 200_000), sessao="depois-do-clear")[1])
+    sub1 = chamada(transcript(tmp, "subida", 200_000), sessao="subida")
+    sub2 = chamada(transcript(tmp, "subida", 350_000), sessao="subida")
+    sub3 = chamada(transcript(tmp, "subida", 360_000), sessao="subida")
+    conferir("Stop: passar do segundo limite fala como muito grande, e depois cala",
+             "Conversa grande" in sub1[1] and "Conversa muito grande" in sub2[1] and sub3 == (0, ""))
+    conferir("Stop: US$ sai de contexto x preço x 1,25 (sonnet 5.5 = 2): 0,50", "US$ 0,50" in amar[1])
+    conferir("Stop: gravação de 1 h, US$ × 2,0 (0,80)",
+             "US$ 0,80" in chamada(transcript(tmp, "c1h", 200_000, h1=True))[1])
+    conferir("Stop: sufixo de data sai antes do preço (opus 5.5 = 4): US$ 1,00",
+             "US$ 1,00" in chamada(transcript(tmp, "suf", 200_000, modelo="claude-opus-5-5-20261001"))[1])
+    fora = (sai(chamada(transcript(tmp, "fora", 200_000, modelo="outro"))) or {}).get("systemMessage", "")
+    conferir("Stop: modelo fora da tabela: sem US$ e sem chute, a frase sem valor",
+             "US$" not in fora and "A volta relê a conversa inteira a preço cheio." in fora)
+
+    # memória ilegível ou que não grava: sai calada, e o aviso sai do mesmo jeito
+    ilegivel = os.path.join(TEMP, "claude-aviso-contexto")
+    os.makedirs(ilegivel, exist_ok=True)
+    with open(os.path.join(ilegivel, "lixo.json"), "w") as f:
+        f.write("{quebrado")
+    ilegivel_r = chamada(transcript(tmp, "a", 200_000), sessao="lixo")
+    conferir("memória ilegível: o aviso sai e o código é zero",
+             ilegivel_r[0] == 0 and "Conversa grande" in ilegivel_r[1])
+    sem_gravar = os.path.join(tmp, "sem-gravar")
+    os.makedirs(sem_gravar)
+    with open(os.path.join(sem_gravar, "claude-aviso-contexto"), "w") as f:
+        f.write("arquivo no lugar da pasta da memória")
+    r = chamada(transcript(tmp, "a", 200_000), sessao="sem-gravar", temp=sem_gravar)
+    conferir("memória que não grava: o aviso sai, sem erro e com código zero",
+             r[0] == 0 and "Conversa grande" in r[1])
 
     # TTL e preço: a última chamada principal que gravou cache manda; sidechain não entra em nada
     def uso(cc, cc1h=0, modelo="claude-sonnet-5-5", sidechain=False, tokens=200_000):
@@ -131,29 +185,40 @@ with tempfile.TemporaryDirectory() as tmp:
         return (sai(chamada(caminho)) or {}).get("systemMessage", "")
 
     s5 = msg_stop(seq("t5", uso(1000)))
-    conferir("TTL (a): só gravação 5m → 5 min e multiplicador 1,25 (US$ 0.50)",
-             "Pausa acima de 5 min" in s5 and "US$ 0.50" in s5)
+    conferir("TTL (a): só gravação 5m → 5 minutos e volta a US$ 0,50 (×1,25)",
+             "Vai parar mais de 5 minutos?" in s5 and "US$ 0,50" in s5)
     s1h = msg_stop(seq("t1h", uso(1000, cc1h=1000)))
-    conferir("TTL (b): só gravação 1h → 60 min e multiplicador 2,0 (US$ 0.80)",
-             "Pausa acima de 60 min" in s1h and "US$ 0.80" in s1h)
-    conferir("TTL (c): 1h e depois 5m → 5 min",
-             "Pausa acima de 5 min" in msg_stop(seq("t1h5m", uso(1000, cc1h=1000), uso(1000))))
-    conferir("preço (d): modelo desconhecido claude-opus-5-6 → US$ ?",
-             "US$ ?" in msg_stop(seq("d", uso(1000, modelo="claude-opus-5-6"))))
-    conferir("preço (e): claude-opus-5-5 → entrada 4, US$ 1.00 (×1,25)",
-             "US$ 1.00" in msg_stop(seq("e", uso(1000, modelo="claude-opus-5-5"))))
-    conferir("TTL (f): sidechain 1h depois de principal 5m → 5 min",
-             "Pausa acima de 5 min" in msg_stop(seq("f", uso(1000), uso(1000, cc1h=1000, sidechain=True))))
+    conferir("TTL (b): só gravação 1h → 1 hora e volta a US$ 0,80 (×2,0)",
+             "Vai parar mais de 1 hora?" in s1h and "US$ 0,80" in s1h)
+    conferir("TTL (c): 1h e depois 5m → 5 minutos",
+             "Vai parar mais de 5 minutos?" in msg_stop(seq("t1h5m", uso(1000, cc1h=1000), uso(1000))))
+    sem_preco = msg_stop(seq("d", uso(1000, modelo="claude-opus-5-6")))
+    conferir("preço (d): modelo desconhecido claude-opus-5-6 → sem US$, a frase sem valor",
+             "US$" not in sem_preco and "A volta relê a conversa inteira a preço cheio." in sem_preco)
+    conferir("preço (d): sem preço, o ? só aparece nas duas perguntas do texto A",
+             sem_preco.count("?") == 2)
+    conferir("preço (e): claude-opus-5-5 → entrada 4, US$ 1,00 (×1,25)",
+             "US$ 1,00" in msg_stop(seq("e", uso(1000, modelo="claude-opus-5-5"))))
+    conferir("TTL (f): sidechain 1h depois de principal 5m → 5 minutos",
+             "Vai parar mais de 5 minutos?" in msg_stop(seq("f", uso(1000), uso(1000, cc1h=1000, sidechain=True))))
 
-    # UserPromptSubmit: a tarefa já está rodando, então nada ao usuário
+    # UserPromptSubmit: a tarefa já está rodando, então nada ao usuário, e nada entra na memória
     up = sai(chamada(transcript(tmp, "a", 200_000), evento="UserPromptSubmit"))
-    conferir("UserPromptSubmit: amarelo não fala com o usuário", up is not None and "systemMessage" not in up)
+    conferir("UserPromptSubmit: a faixa grande não fala com o usuário", up is not None and "systemMessage" not in up)
     h = (up or {}).get("hookSpecificOutput") or {}
     conferir("UserPromptSubmit: additionalContext no evento certo, com a delegação",
              h.get("hookEventName") == "UserPromptSubmit" and "Contexto em 200k" in h.get("additionalContext", "")
              and "subagente" in h["additionalContext"])
+    conferir("UserPromptSubmit: o texto ao modelo é o de antes, letra por letra",
+             h.get("additionalContext") == "Contexto em 200k. Delegue toda leitura e execução a subagente "
+             "(spec/roteamento.md, Quem executa) e não leia arquivo inteiro na sessão principal. Não peça /clear "
+             "ao usuário: o aviso saiu para ele no fim da resposta anterior.")
     conferir("UserPromptSubmit: o modelo não repete o /clear ao usuário",
              "Não peça /clear" in h.get("additionalContext", ""))
+    chamada(transcript(tmp, "ups", 200_000), evento="UserPromptSubmit", sessao="ups")
+    depois_ups = chamada(transcript(tmp, "ups", 200_000), sessao="ups")
+    conferir("UserPromptSubmit não grava a memória: o Stop da mesma conversa ainda avisa",
+             "Conversa grande" in depois_ups[1])
     conferir("UserPromptSubmit: não traz decision nem permissionDecision", up is not None and sem_decisao(up))
     conferir("UserPromptSubmit: verde cala",
              chamada(transcript(tmp, "v", 100_000), evento="UserPromptSubmit") == (0, ""))
@@ -164,17 +229,18 @@ with tempfile.TemporaryDirectory() as tmp:
 
     # faixas pela janela de autocompact, como no statusline
     conferir("janela 200000: 120k cala", chamada(transcript(tmp, "j120", 120_000), janela="200000") == (0, ""))
-    conferir("janela 200000: 121k amarelo",
-             "Contexto em 121k (amarelo)" in chamada(transcript(tmp, "j121", 121_000), janela="200000")[1])
-    conferir("janela 200000: 161k vermelho",
-             "Contexto em 161k (vermelho)" in chamada(transcript(tmp, "j161", 161_000), janela="200000")[1])
+    conferir("janela 200000: 121k é conversa grande",
+             "Conversa grande (121 mil tokens)" in chamada(transcript(tmp, "j121", 121_000), janela="200000")[1])
+    conferir("janela 200000: 161k é conversa muito grande",
+             "Conversa muito grande (161 mil tokens)" in chamada(transcript(tmp, "j161", 161_000), janela="200000")[1])
     conferir("sem a variável, 121k cala", chamada(transcript(tmp, "j121s", 121_000)) == (0, ""))
     conferir("variável inválida (abc e 0): 150k cala",
              chamada(transcript(tmp, "g150", 150_000), janela="abc") == (0, "")
              and chamada(transcript(tmp, "g150z", 150_000), janela="0") == (0, ""))
 
     # falha sai com zero e calada
-    conferir("linha quebrada no transcript é ignorada", "200k" in chamada(transcript(tmp, "q", 200_000, True))[1])
+    conferir("linha quebrada no transcript é ignorada",
+             "Conversa grande (200 mil tokens)" in chamada(transcript(tmp, "q", 200_000, True))[1])
     conferir("transcript ausente cala", chamada(os.path.join(tmp, "nao-existe")) == (0, ""))
     conferir("sem transcript_path cala", chamada() == (0, ""))
     vazio = os.path.join(tmp, "vazio")
@@ -184,6 +250,8 @@ with tempfile.TemporaryDirectory() as tmp:
     conferir("entrada vazia sai com zero e calada", chamada(entrada="") == (0, ""))
     conferir("entrada que não é objeto sai com zero e calada", chamada(entrada="[1]") == (0, ""))
 
+conferir("nenhuma mensagem ao usuário dos casos tem amarelo, vermelho nem regrava",
+         not any(p in s for s in saidas for p in ("amarelo", "vermelho", "regrava")))
 falhas = [nome for nome, ok in casos if not ok]
 for nome in falhas:
     print(f"  falhou: {nome}")

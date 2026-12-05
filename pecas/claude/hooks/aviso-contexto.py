@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
 """Aviso de contexto: hook Stop e UserPromptSubmit do Claude Code.
 
-Por que existe: o gasto e a soma do contexto de cada chamada, e o contexto so cresce. O statusline
-mostra o numero, mas ninguem olha. Calculo igual ao do .claude/statusline.py: a ultima chamada com
-usage do transcript (cache lido + cache gravado + input). Faixas: ate 150k verde, ate 300k amarelo,
-acima vermelho; com CLAUDE_CODE_AUTO_COMPACT_WINDOW, 60% e 80% dela (faixas()).
+Por que existe: o gasto e a soma do contexto de cada chamada, e o contexto so cresce. Calculo igual ao do
+.claude/statusline.py: a ultima chamada com usage do transcript (cache lido + cache gravado + input). Limites
+(faixas()): 150k e 300k sem janela; com CLAUDE_CODE_AUTO_COMPACT_WINDOW, 60% e 80% dela.
 
 Cada evento fala com quem pode agir nele:
-  Stop              ao usuario (systemMessage), no fim de cada resposta fora do verde: e quando ele
-                    escolhe o proximo pedido, entao e quando /clear e pausa ainda tem efeito. Diz a
-                    faixa e quanto uma pausa acima do TTL regrava.
-  UserPromptSubmit  so ao modelo (additionalContext): delegar a leitura. Aviso ao usuario aqui chega
-                    com o pedido ja enviado e a tarefa rodando, quando nao ha mais o que decidir.
+  Stop              ao usuario (systemMessage), no fim da resposta, so na conversa grande (acima do primeiro
+                    limite): uma linha com a situacao, o que fazer e quanto custa voltar de uma pausa (sem
+                    preco, a frase sai sem valor). Uma vez por faixa: "grande" ao passar do primeiro limite e
+                    "muito grande" ao passar do segundo.
+  UserPromptSubmit  so ao modelo (additionalContext): delegar a leitura. Sem memoria: a tarefa ja esta rodando.
+
+Memoria (D1): um JSON por conversa em tempfile.gettempdir()/claude-aviso-contexto/<session_id>.json, com a
+lista das faixas ja mostradas. O /clear abre outra conversa, e a memoria recomeca. Falha de leitura ou de
+gravacao sai calada, e o hook segue sem ela. resposta() (D3) le o que saiu depois do ultimo pedido do usuario;
+ainda nao e usada (a T-802 e a T-803 passam a usar).
 
 Avisa, nunca bloqueia: sem decision, e toda falha sai com 0 e em silencio.
 """
@@ -20,9 +24,10 @@ import json
 import os
 import re
 import sys
+import tempfile
 from pathlib import Path
 
-MINUTOS = {"5m": 5, "1h": 60}
+TEMPO = {"5m": "5 minutos", "1h": "1 hora"}
 
 
 def carregar_precos():
@@ -81,6 +86,69 @@ def ler(caminho):
     return ctx, modelo, ttl
 
 
+def pedido_do_usuario(d):
+    """D3: a linha e um pedido real do usuario: sem isSidechain nem isMeta, content texto ou lista sem
+    tool_result, e o texto nao comeca com <task-notification> (retorno de subagente em segundo plano)."""
+    if d.get("type") != "user" or d.get("isSidechain") or d.get("isMeta"):
+        return False
+    m = d.get("message")
+    conteudo = m.get("content") if isinstance(m, dict) else None
+    if isinstance(conteudo, str):
+        texto = conteudo
+    elif isinstance(conteudo, list):
+        if any(isinstance(i, dict) and i.get("type") == "tool_result" for i in conteudo):
+            return False
+        texto = "".join(i.get("text") or "" for i in conteudo if isinstance(i, dict) and i.get("type") == "text")
+    else:
+        return False
+    return not texto.startswith("<task-notification>")
+
+
+def resposta(caminho):
+    """D3: as linhas do transcript depois do ultimo pedido do usuario, a resposta que acabou de sair. Sem
+    pedido, o transcript inteiro. Ainda nao usada: a T-802 le os planos escritos nela, a T-803 as chamadas."""
+    linhas = []
+    with open(caminho, errors="replace", encoding="utf-8") as f:
+        for linha in f:
+            try:
+                d = json.loads(linha)
+            except ValueError:
+                continue
+            if not isinstance(d, dict):
+                continue
+            if pedido_do_usuario(d):
+                linhas = []
+            else:
+                linhas.append(d)
+    return linhas
+
+
+def caminho_memoria(sessao):
+    chave = re.sub(r"[^\w-]", "_", str(sessao or "sem-sessao"))
+    return os.path.join(tempfile.gettempdir(), "claude-aviso-contexto", chave + ".json")
+
+
+def mostrado(sessao):
+    """Faixas ja mostradas nesta conversa (D1). Sem arquivo ou ilegivel: nenhuma, em silencio."""
+    try:
+        with open(caminho_memoria(sessao), encoding="utf-8") as f:
+            lista = json.load(f)
+    except (OSError, ValueError):
+        return []
+    return [str(x) for x in lista] if isinstance(lista, list) else []
+
+
+def gravar_mostrado(sessao, lista):
+    """Grava as faixas mostradas. Falha de gravacao sai calada: o hook segue sem a memoria."""
+    try:
+        caminho = caminho_memoria(sessao)
+        os.makedirs(os.path.dirname(caminho), exist_ok=True)
+        with open(caminho, "w", encoding="utf-8") as f:
+            json.dump(lista, f)
+    except OSError:
+        pass
+
+
 def preco_entrada(modelo, contexto):
     """US$/MTok de entrada, ou None fora da tabela. Mesma busca do medir-consumo: ID exato, sem o
     contexto `[...]` nem a data `-AAAAMMDD`; nunca prefixo. Faixa `acima_de` vale quando o contexto passa dela."""
@@ -100,6 +168,17 @@ def custo(ctx, modelo, ttl):
     return ctx / 1e6 * entrada * GRAVACAO[ttl]
 
 
+def texto_conversa(tamanho, n, tempo, valor):
+    """Texto A (D2 item 6). Sem preco (valor None), a frase do custo vira a da releitura, sem valor."""
+    if valor is None:
+        volta = "A volta relê a conversa inteira a preço cheio."
+    else:
+        v = f"{valor:.2f}".replace(".", ",")
+        volta = f"A volta custa ~US$ {v} (a conversa inteira é relida a preço cheio)."
+    return (f"Conversa {tamanho} ({n} mil tokens). Tarefa nova? /clear e retome pelo plano em docs/plans/."
+            f" Vai parar mais de {tempo}? {volta} Para não pagar: /clear antes de sair e, ao voltar, retome pelo plano.")
+
+
 def main():
     e = json.load(sys.stdin)
     evento = e.get("hook_event_name")
@@ -112,12 +191,16 @@ def main():
         return
     n = ctx // 1000
     if evento == "Stop":
-        faixa = "amarelo" if ctx <= vermelho else "vermelho"
+        grande = ctx <= vermelho
+        chave = "faixa:grande" if grande else "faixa:muito-grande"
+        sessao = e.get("session_id")
+        ja = mostrado(sessao)
+        if chave in ja:
+            return
+        gravar_mostrado(sessao, ja + [chave])
         valor = custo(ctx, modelo, ttl)
-        texto = "?" if valor is None else f"{valor:.2f}"
-        print(json.dumps({"systemMessage":
-            f"Contexto em {n}k ({faixa}). Tarefa nova? /clear e retome pelo plano em docs/plans/."
-            f" Pausa acima de {MINUTOS[ttl]} min regrava ~{n}k (US$ {texto})."}))
+        tamanho = "grande" if grande else "muito grande"
+        print(json.dumps({"systemMessage": texto_conversa(tamanho, n, TEMPO[ttl], valor)}))
         return
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": "UserPromptSubmit",
