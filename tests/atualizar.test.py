@@ -1123,7 +1123,6 @@ finally:
     shutil.rmtree(tmp, ignore_errors=True)
 
 sys.path.insert(0, AQUI)
-import atualizar as _mod
 
 # --- escolhas: o help do atualizar (as checagens das funções movidas estão no tests/escolhas.test.py) ---
 _ajuda = subprocess.run([sys.executable, os.path.join(AQUI, "atualizar.py"), "--help"],
