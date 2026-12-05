@@ -15,3 +15,4 @@ As regras de operação valem pelas fontes, que não se copiam aqui:
   condução vai a um subagente condutor. Nunca ler o plano inteiro: só o arquivo vivo da fase.
 - Saída de Bash curta; chamadas independentes na mesma resposta.
 - No fim de cada fase, meça com `python3 pecas/claude/medir-consumo.py`.
+- O portão de entrega neste repositório é `sh testar.sh`; o `verificar-entrega.sh` de `pecas/` é o modelo dos projetos.
