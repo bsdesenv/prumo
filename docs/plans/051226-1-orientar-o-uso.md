@@ -306,7 +306,7 @@ justificativa: frente A; o dev 2 está na frente B. O aviso de contexto vai em t
 - executor: mecanico
 - decidir: -
 
-### T-804 — A skill grava a aprovação [pendente]
+### T-804 — A skill grava a aprovação [concluida]
 - refs: AC-804
 - depende: -
 - escreve: pecas/spec/SKILL.md, tests/skill-spec.test.py

@@ -139,6 +139,8 @@ Ao terminar, reportar enxuto: arquivos alterados, resultado da verificação, pe
 
 ### Conduzir a fase
 
+**A aprovação vira status.** Com o sim do dono, a primeira edição é o cabeçalho do plano: `status: aprovado`. No modelo forte, a resposta termina aí, sem executar: o `aviso-contexto`, no fim da resposta, diz ao usuário a troca de modelo e o comando (`/model sonnet`, ou `/clear` antes, com a conversa grande). A execução começa no pedido seguinte, `execute o plano <caminho>`. No modelo médio, segue.
+
 A fase aprovada roda até o fim **sem `/clear`**: a sessão conduz e manda **cada etapa** à peça `etapa`, num contexto novo, que delega as tarefas, faz a triagem, roda o portão e commita. O prompt da etapa leva só o caminho da feature, o número da etapa e a linha `retomar`, sem colar o diff das anteriores. O ritual de "Executar uma etapa" é o da `etapa`; a sessão não o repete.
 
 1. **Entre as etapas, por script.** Antes de mandar a etapa e depois do retorno, o condutor roda `sh spec/_fontes/verificar-plano.sh <feature>` (a linha `retomar` diz a etapa e as tarefas) e `git status --short`. Segue se o retorno é `STATUS: concluído`, as tarefas da etapa estão `[concluida]`, a árvore está limpa e o portão `sh spec/_fontes/verificar-entrega.sh` fecha em `entrega verde`. Não relê o diff.

@@ -171,6 +171,13 @@ def condutor_com_sessao_pesada(t):
             and re.search(r"um retorno por fase", t) is not None)
 
 
+def aprovacao_vira_status(t):
+    """O sim do dono vira `status: aprovado` no cabeçalho do plano, e no modelo forte a resposta termina aí."""
+    p = paragrafo(t, "**A aprovação vira status.**")
+    return ("`status: aprovado`" in p and "sim do dono" in p
+            and "modelo forte, a resposta termina aí" in p)
+
+
 def condutor_e_subagente_etapa(t):
     """O condutor da sessão pesada é um subagente do tipo `etapa`, e `general-purpose` (negado nos projetos) não é citado."""
     return (re.search(r"subagente condutor, do tipo `etapa`", t) is not None
@@ -405,6 +412,8 @@ conferir("condutor: no OpenCode, sem aninhamento, cada etapa é `opencode run --
          condutor_no_opencode(CONDUTOR))
 conferir("condutor: com a sessão pesada, um subagente condutor devolve um retorno por fase",
          condutor_com_sessao_pesada(CONDUTOR))
+conferir("condutor: a aprovação vira `status: aprovado`, e no modelo forte a resposta termina aí",
+         aprovacao_vira_status(CONDUTOR))
 conferir("condutor: na sessão pesada o condutor é um subagente `etapa`, que manda cada etapa a um `etapa` novo, sem general-purpose",
          condutor_e_subagente_etapa(CONDUTOR))
 conferir("condutor: o CLAUDE.md do kit troca a sessão nova por fase pelo laço",
@@ -513,6 +522,8 @@ conferir("mutação: sem o `subagent_depth`, o motivo do caminho do OpenCode nã
          not condutor_no_opencode(CONDUTOR.replace("subagent_depth", "profundidade")))
 conferir("mutação: sem o `aviso-contexto`, a sessão pesada não vale",
          not condutor_com_sessao_pesada(CONDUTOR.replace("`aviso-contexto`", "o aviso")))
+conferir("mutação: sem o `status: aprovado` do parágrafo, a aprovação não vira status",
+         not aprovacao_vira_status(CONDUTOR.replace("`status: aprovado`", "`status: pronto`")))
 
 conferir("mutação: sem o tipo `etapa`, o condutor não é o subagente `etapa`",
          not condutor_e_subagente_etapa(CONDUTOR.replace("do tipo `etapa`", "do tipo geral")))
