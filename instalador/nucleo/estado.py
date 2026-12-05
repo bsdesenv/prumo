@@ -1,7 +1,9 @@
 """Estado: a peça que sai da instalação pelo que a pessoa desligou nas respostas.
 
 Decide sobre dado: um opcional desligado tira a peça, e a peça que requer opcionais sai quando todos eles
-estão desligados. Não lê o disco nem fala com a tela: recebe o dict da peça e as respostas.
+estão desligados. O problema_de, pelo estado da peça e dos grupos parados, diz o id do roteiro que a
+resolve, ou None quando não há o que resolver. Não lê o disco nem fala com a tela: recebe o dict da peça
+e as respostas.
 """
 
 
