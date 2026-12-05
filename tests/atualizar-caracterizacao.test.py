@@ -38,7 +38,12 @@ import termios
 import time
 
 AQUI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-tempfile.tempdir = os.path.realpath(tempfile.gettempdir())
+# A raiz temporaria tem de ser curta: no macOS o TMPDIR e /var/folders/..., e o terminal abrevia com "…" o
+# caminho comprido demais, que a MASCARA nao acha (o lado vaza como v ou a). /tmp serve nos dois sistemas; o
+# TMPDIR vai junto, para o que o kit cria por conta propria ficar curto tambem.
+TEMP_CURTA = os.path.realpath("/tmp") if os.path.isdir("/tmp") else os.path.realpath(tempfile.gettempdir())
+tempfile.tempdir = TEMP_CURTA
+os.environ["TMPDIR"] = TEMP_CURTA
 BASE = os.path.join(AQUI, "tests", "atualizar-caracterizacao", "base.py")
 ATUAL = os.path.join(AQUI, "atualizar.py")
 BLOB_DA_BASE = "e4a93c60cf7456a5ae5ea69a7dbff8dfac9afac9"  # git rev-parse 9c3af29:atualizar.py
