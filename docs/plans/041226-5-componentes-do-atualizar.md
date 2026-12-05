@@ -169,7 +169,7 @@ escolhas e `hooks_devidos` (1157-1211); `hooks_orfaos` e `allows_devidos` (1212-
     a troca de nomes vem depois das frentes A e B, e o teste de arquitetura chega antes, com a frente B
     ([041226-5](041226-5-componentes-do-atualizar.md))."
 
-  A T-712 põe no topo do `CHANGELOG.md`, sob `## Em aberto` (que ela abre se não houver), a entrada
+  A T-712 põe no topo do `CHANGELOG.md`, sob `## Não lançado` (que ela abre se não houver), a entrada
   "- **O atualizar em módulos (frente B).** O `atualizar.py` virou entrada fina: o kit e o git, a
   classificação do projeto, a migração, o diagnóstico, as perguntas, o relatório, os allows e o
   settings.json moram em `instalador/nucleo/`, `instalador/borda/` e `instalador/tela/`, com a mesma
@@ -312,7 +312,7 @@ Verificação:
 2. `python3 -c "import re,sys;t=re.sub(r'\s+',' ',open('docs/plans/031226-o-kit-dono-do-codigo.md').read());sys.exit(not ('regra 9; - ordem nova (04/12/2026, [041226-5]' in t and 'regra 9. Ordem nova (04/12/2026): a troca de nomes vem depois das frentes A e B' in t))"` (cada texto logo depois da sua âncora, que é única: `031226:388` e `:633`)
 
 #### AC-707 — O CHANGELOG diz a frente B
-- Então o `CHANGELOG.md` tem a entrada da frente B sob `## Em aberto`
+- Então o `CHANGELOG.md` tem a entrada da frente B sob `## Não lançado`
 - E nenhuma doc versionada fora de `docs/plans/` cita linha do `atualizar.py` nem uma das 59 funções
   que mudaram de lugar como código, chamada (`nome(`) ou pelo módulo (`atualizar.nome`) (levantado em
   04/12/2026: nenhuma)
@@ -475,7 +475,7 @@ motivo_serial: a T-700 conserta a suíte, que toda etapa precisa verde
 - possui: -
 - le: caracterizacao
 - contexto: D9, o texto da entrada, e a verificação 2 do AC-707
-- prova: a entrada sob Em aberto; nenhuma doc fora de docs/plans cita o miolo movido
+- prova: a entrada sob Não lançado; nenhuma doc fora de docs/plans cita o miolo movido
 - verifica: grep -q "O atualizar em módulos (frente B)" CHANGELOG.md && python3 -c "import ast,re,subprocess as s,sys;n='|'.join(x.name for x in ast.parse(open('tests/atualizar-caracterizacao/base.py').read()).body if isinstance(x,ast.FunctionDef) and x.name not in ('main','aplicar','com_lacunas','kit_json_invalido'));p=re.compile(r'atualizar\.py:\d|\b(%s)\(|\batualizar\.(%s)\b'%(n,n));h=[(f,m.group(0)) for f in s.run(['git','ls-files','*.md'],capture_output=True,text=True).stdout.splitlines() if not f.startswith('docs/plans/') for m in p.finditer(open(f,encoding='utf-8').read())];print(h);sys.exit(bool(h))"
 - executor: mecanico
 ```
