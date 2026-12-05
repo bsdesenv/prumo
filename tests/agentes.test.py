@@ -127,5 +127,36 @@ conferir("regra b: o pleno, nos 2 runtimes, traz 'vira teste antes do código': 
 sem_c = [f"{r}/{n}" for r in gerar.RUNTIMES for n in ("mecanico", "pleno") if "nunca o que prova" not in ler(f"pecas/{r}/agents/{n}.md")]
 conferir("regra c: o mecanico e o pleno, nos 2 runtimes, trazem 'nunca o que prova': " + ", ".join(sem_c), not sem_c)
 
+# A descida do pleno e a repetição que volta em RESTA sem subagente aninhado, nos dois runtimes (AC-704, itens 2 e j).
+DESCIDA = "vai ao subagente `mecanico`, com o arquivo que você escreveu como template"
+SEM_SUBAGENTE_ANINHADO = ("Onde o runtime não deixa subagente chamar subagente (no OpenCode, a profundidade é 1), "
+                          "a repetição volta em `RESTA`, com o molde por arquivo:linha e a lista de arquivos, "
+                          "e a etapa a manda ao `mecanico`.")
+
+
+def desce_a_repeticao(t):
+    return DESCIDA in t
+
+
+def resta_com_o_molde_no_item_2(t):
+    """A frase fica entre o item 2 e o item 3, como continuação do item 2."""
+    i2, i3 = t.find("2. **Descer o que não pede julgamento.**"), t.find("3. **Reusar antes de criar:**")
+    return SEM_SUBAGENTE_ANINHADO in t and -1 < i2 < t.find(SEM_SUBAGENTE_ANINHADO) < i3
+
+
+PLENO = {rt: ler(f"pecas/{rt}/agents/pleno.md") for rt in gerar.RUNTIMES}
+for rt in gerar.RUNTIMES:
+    conferir(f"pleno {rt}: desce a repetição ao mecanico, com o arquivo como template", desce_a_repeticao(PLENO[rt]))
+    conferir(f"pleno {rt}: sem subagente aninhado (RESTA no OpenCode), a repetição volta em RESTA com o molde",
+             resta_com_o_molde_no_item_2(PLENO[rt]))
+
+# cada checagem reprova o pleno sem a exigência
+conferir("mutação: sem a descida ao mecanico, o pleno não desce a repetição",
+         not desce_a_repeticao(PLENO["opencode"].replace(DESCIDA, "vai ao subagente `mecanico`")))
+conferir("mutação: sem a frase de RESTA, a repetição não volta em RESTA",
+         not resta_com_o_molde_no_item_2(PLENO["opencode"].replace(SEM_SUBAGENTE_ANINHADO, "")))
+conferir("mutação: a frase de RESTA fora do item 2 não vale",
+         not resta_com_o_molde_no_item_2(PLENO["opencode"].replace(SEM_SUBAGENTE_ANINHADO, "") + SEM_SUBAGENTE_ANINHADO + "\n"))
+
 print(f"agentes: {len(falhas)} falha(s)")
 sys.exit(1 if falhas else 0)

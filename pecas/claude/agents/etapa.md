@@ -38,11 +38,11 @@ Não repetida aqui, porque duplicata deriva em silêncio. Ler antes de executar:
 6. **Triagem** do que voltar, pela tabela de "O passo de revisão" da skill: crítico e importante se corrigem antes de seguir, menor vira linha em `spec/estado.md`, errado se rebate com argumento. A revisão por cláusula só no fechamento da feature, e o prompt dela é da sessão.
 7. **O portão é por script.** Verificação combinada da etapa uma vez, e depois `sh spec/_fontes/verificar-entrega.sh`, que tem de fechar em `entrega verde`. Vermelho: uma nova tentativa, pelo worker da tarefa que quebrou; vermelho de novo, `STATUS: bloqueado`, sem seguir.
 8. **Commitar tarefa por tarefa**: um commit por tarefa, atômico, com a tarefa marcada `[concluida]` no bloco da feature e o id `T-NNN` na mensagem. O que o plano aprovou para a `spec/` entra no commit; o que a implementação descobriu fora dele vai à linha do item 12, porque quem pergunta ao usuário é a sessão. Se o `commit-msg` barrar e a spec já estiver certa, a linha é `Spec-OK: <motivo>`, com o motivo de verdade.
-9. **Falha:** o worker tenta uma vez, e bater no teto de turnos conta como falha. Na segunda, a tarefa sobe de tier pela regra de 1 strike, que é da sessão: `STATUS: bloqueado`, e as outras tarefas não mexem no arquivo dela.
+9. **Falha e subida:** o worker que falha com defeito provado e local (o `verifica` aponta o caso, ou o arquivo e a linha, dentro do `escreve`) ganha uma volta no mesmo degrau, com o defeito. Na segunda falha, ou no teto de turnos, a etapa sobe a tarefa pela regra de 1 strike de `spec/roteamento.md`: chama o `pleno` com o defeito e o diff parcial, que fica na árvore. O `pleno` que falha leva a `STATUS: bloqueado`, e as outras tarefas não mexem no arquivo dela.
 10. **Limite de uso do runtime:** parar **entre tarefas**, nunca no meio de uma, com a árvore limpa de tarefa cortada (o que está feito já é commit). Devolver `STATUS: limite` e, em `RESTA`, a linha `retomar`: a sessão retoma quando o runtime voltar, pela mesma linha.
 11. **Parar só em** bloqueio, portão vermelho após nova tentativa, decisão do dono (merge, tag, publicação, cota, direção) ou limite de uso. Fora disso, seguir até fechar a etapa. Decisão do dono não se toma: `STATUS: bloqueado` com a pergunta em `RESTA`.
 12. **Sempre terminar com a linha "o que a spec precisa absorver":** entidade, tabela, coluna, rota, endpoint, perfil, permissão, termo de domínio ou dependência que a etapa **criou** ou **mudou**, somada à dos workers. Escrever "nada" se for o caso, nunca omitir. **Reportar, jamais editar a `spec/` além do que o plano aprovou.**
-13. **Nada fora do critério.** O que parecer faltar vai a `RESTA`. Subir ou chamar outro `etapa`, nunca.
+13. **Nada fora do critério.** O que parecer faltar vai a `RESTA`. Chamar outra `etapa`, nunca; subir a tarefa, só pelo item 9.
 
 ## Retorno
 
@@ -53,6 +53,7 @@ STATUS: concluído | bloqueado | limite
 FEITO: tarefa por tarefa, T-NNN e o commit
 PROVA: o portão e o verifica combinado, comando, saída curta e código de saída
 DESVIOS: o que saiu do prompt e por quê, ou `nenhum`
+SUBIDAS: tarefa, de onde, para onde e motivo, uma por linha, ou `nenhuma`
 RESTA: o que ficou, o bloqueio ou a pergunta se houver, a linha `retomar` se parou no limite, ou `nada`
 ```
 

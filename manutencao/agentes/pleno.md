@@ -34,6 +34,7 @@ Os MCPs da lista `tools:` são os do template `pecas/mcp/mcp.json`; ajustar aos 
    <!--so opencode-->
    Subir ou chamar outro `pleno`, nunca: o `permission.task` deste agente só lista quem está abaixo, e o bloqueio volta à sessão principal.
    <!--/so opencode-->
+   Onde o runtime não deixa subagente chamar subagente (no OpenCode, a profundidade é 1), a repetição volta em `RESTA`, com o molde por arquivo:linha e a lista de arquivos, e a etapa a manda ao `mecanico`.
 3. **Reusar antes de criar:** a camada de reuso e os templates de referência estão em `spec/convencoes.md`.
 4. **Se a tarefa exigir violar algo de `spec/regras.md`, PARAR e reportar.** Nunca decidir sozinho.
 5. **Verificação obrigatória ao final, só a da camada que o diff tocou.** Diff de front não dispara a suíte do backend.

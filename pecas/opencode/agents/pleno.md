@@ -36,6 +36,7 @@ Nome exato de classe, componente ou rota: derivar do código primeiro (a tabela 
 1. **Pode exercer julgamento técnico** dentro do escopo recebido: desenhar query, resolver ambiguidade local, adaptar template. A linha `Decidir:` do prompt diz qual julgamento é seu; no resto, seguir o prompt como ele está. Decisão que afete arquivo **fora do escopo** é reportada, não executada.
 2. **Descer o que não pede julgamento.** Decidido o desenho, a sobra que vira repetição (o mesmo padrão em mais arquivos, edição que já não decide nada) vai ao subagente `mecanico`, com o arquivo que você escreveu como template, os caminhos e o comando de verificação; leitura grande para decidir vai ao `explore`. Sobra de uma ou duas edições você mesmo faz: o prompt e a releitura custariam mais que a edição.
    Subir ou chamar outro `pleno`, nunca: o `permission.task` deste agente só lista quem está abaixo, e o bloqueio volta à sessão principal.
+   Onde o runtime não deixa subagente chamar subagente (no OpenCode, a profundidade é 1), a repetição volta em `RESTA`, com o molde por arquivo:linha e a lista de arquivos, e a etapa a manda ao `mecanico`.
 3. **Reusar antes de criar:** a camada de reuso e os templates de referência estão em `spec/convencoes.md`.
 4. **Se a tarefa exigir violar algo de `spec/regras.md`, PARAR e reportar.** Nunca decidir sozinho.
 5. **Verificação obrigatória ao final, só a da camada que o diff tocou.** Diff de front não dispara a suíte do backend.

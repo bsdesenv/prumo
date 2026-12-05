@@ -89,6 +89,46 @@ def linha_da_spec(t):
     return "o que a spec precisa absorver" in t
 
 
+def volta_no_mesmo_degrau(t):
+    """Falha com defeito provado e local ganha uma volta no mesmo degrau, com o defeito."""
+    return "defeito provado e local" in t and "ganha uma volta no mesmo degrau, com o defeito" in t
+
+
+def sobe_ao_pleno(t):
+    """A subida chama o pleno com o defeito e o diff parcial, pela regra de 1 strike; o item 13 só sobe pelo item 9."""
+    return ("chama o `pleno` com o defeito e o diff parcial, que fica na árvore" in t
+            and "pela regra de 1 strike de `spec/roteamento.md`" in t
+            and "Chamar outra `etapa`, nunca; subir a tarefa, só pelo item 9." in t)
+
+
+def teto_sobe_a_tarefa(t):
+    """Na segunda falha, ou no teto de turnos, a etapa sobe a tarefa."""
+    return "Na segunda falha, ou no teto de turnos, a etapa sobe a tarefa" in t
+
+
+def pleno_que_falha_bloqueia(t):
+    return "O `pleno` que falha leva a `STATUS: bloqueado`, e as outras tarefas não mexem no arquivo dela." in t
+
+
+SUBIDAS = "SUBIDAS: tarefa, de onde, para onde e motivo, uma por linha, ou `nenhuma`"
+
+
+def secao_retorno(t):
+    """O texto da seção ## Retorno, até o próximo título ('' se não existe)."""
+    if "\n## Retorno\n" not in t:
+        return ""
+    return t.split("\n## Retorno\n", 1)[1].split("\n## ", 1)[0]
+
+
+def subidas_no_retorno(t):
+    """O retorno traz `SUBIDAS:` depois de `DESVIOS:` e antes de `RESTA:`."""
+    s = secao_retorno(t)
+    if SUBIDAS not in s:
+        return False
+    d, sb, r = s.find("DESVIOS:"), s.find(SUBIDAS), s.find("RESTA:")
+    return -1 < d < sb < r
+
+
 PECA = {rt: ler(f"pecas/{rt}/agents/etapa.md") for rt in ("claude", "opencode")}
 
 # --- a fonte e a geração
@@ -143,7 +183,12 @@ CONTRATO = (("o retorno traz STATUS: concluído | bloqueado | limite", retorno_c
             ("o portão é por script, e o `retomar` vem do validador", portao_por_script),
             ("um commit por tarefa, com o T-NNN e a tarefa `[concluida]`", commit_por_tarefa),
             ("para só em bloqueio, portão vermelho após nova tentativa, decisão do dono e limite", so_para_em),
-            ("termina com a linha do que a spec precisa absorver", linha_da_spec))
+            ("termina com a linha do que a spec precisa absorver", linha_da_spec),
+            ("volta: falha com defeito provado e local ganha uma volta no mesmo degrau", volta_no_mesmo_degrau),
+            ("subida: chama o pleno com o defeito e o diff parcial, e o item 13 só sobe pelo item 9", sobe_ao_pleno),
+            ("teto: na segunda falha, ou no teto de turnos, a tarefa sobe", teto_sobe_a_tarefa),
+            ("bloqueado: o pleno que falha leva STATUS: bloqueado", pleno_que_falha_bloqueia),
+            ("SUBIDAS no retorno, entre DESVIOS e RESTA", subidas_no_retorno))
 for rt in ("claude", "opencode"):
     for nome, teste in CONTRATO:
         conferir(f"{rt}: {nome}", teste(PECA[rt]))
@@ -168,6 +213,21 @@ conferir("mutação: sem o validador, o portão não vale", not portao_por_scrip
 conferir("mutação: sem o T-NNN, o commit não vale", not commit_por_tarefa(base.replace("T-NNN", "")))
 conferir("mutação: sem o limite de uso, a parada não vale", not so_para_em(base.replace("limite de uso", "cansaço")))
 conferir("mutação: sem a linha da spec, o fim não vale", not linha_da_spec(base.replace("o que a spec precisa absorver", "")))
+conferir("mutação: sem a volta no mesmo degrau, a falha sobe de imediato",
+         not volta_no_mesmo_degrau(base.replace("ganha uma volta no mesmo degrau, com o defeito", "sobe de imediato")))
+conferir("mutação: sem o defeito provado e local, a volta vale para qualquer falha",
+         not volta_no_mesmo_degrau(base.replace("defeito provado e local", "falha qualquer")))
+conferir("mutação: sem o pleno com o defeito e o diff parcial, a subida não vale",
+         not sobe_ao_pleno(base.replace("chama o `pleno` com o defeito e o diff parcial", "chama o `mecanico`")))
+conferir("mutação: sem o item 13 só pelo item 9, a subida avulsa não vale",
+         not sobe_ao_pleno(base.replace("subir a tarefa, só pelo item 9.", "subir a tarefa.")))
+conferir("mutação: sem o teto de turnos, o teto não vale",
+         not teto_sobe_a_tarefa(base.replace("Na segunda falha, ou no teto de turnos", "Na segunda falha")))
+conferir("mutação: sem o bloqueado do pleno, a falha dele não vale",
+         not pleno_que_falha_bloqueia(base.replace("leva a `STATUS: bloqueado`", "para")))
+conferir("mutação: sem a linha SUBIDAS, o retorno não vale", not subidas_no_retorno(base.replace(SUBIDAS + "\n", "")))
+conferir("mutação: SUBIDAS depois de RESTA, a ordem não vale",
+         not subidas_no_retorno(re.sub(r"(RESTA: [^\n]*\n)", r"\1" + SUBIDAS + "\n", base.replace(SUBIDAS + "\n", ""), count=1)))
 
 # --- o roteiro de atualização: a etapa na lista de pecas, na tabela de executores e nas lacunas
 ROTEIRO = ler("ATUALIZAR.md")

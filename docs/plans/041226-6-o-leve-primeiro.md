@@ -258,7 +258,7 @@ justificativa: frente A, depois do 041226-4; o dev 2 está na frente B. Validado
 - executor: mecanico
 - decidir: -
 
-### T-704 — A etapa sobe e o pleno desce [pendente]
+### T-704 — A etapa sobe e o pleno desce [concluida]
 - refs: AC-704
 - depende: -
 - escreve: manutencao/agentes/etapa.md, manutencao/agentes/pleno.md, pecas/claude/agents/etapa.md, pecas/claude/agents/pleno.md, pecas/opencode/agents/etapa.md, pecas/opencode/agents/pleno.md, tests/etapa.test.py, tests/agentes.test.py
