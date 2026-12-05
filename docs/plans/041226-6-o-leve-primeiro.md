@@ -333,6 +333,12 @@ conferem.
   (`pecas/scripts/verificar-plano.sh`, commit 151aaad). O 041226-5 passa
   (`sh pecas/scripts/verificar-plano.sh docs/plans/041226-5-componentes-do-atualizar.md` dá `plano ok`).
   Os três comunicados de 05/12/2026 da frente B foram lidos: nenhum entra neste plano, e ficam com o dono.
+- **05/12/2026: a 1.5.0 espera a frente B.** A frente A fechou o 041226-4 e o 041226-6 (`origin/desenv`
+  em 7840c4f). Como os commits da frente B já estão na `desenv`, a 1.5.0 só sai quando a frente B disser,
+  aqui no 041226-5, uma de duas coisas: "a `desenv` atual pode sair" (cada etapa enviada é verde e não
+  muda comportamento), ou a etapa a partir da qual pode. Os comunicados de 05/12 da frente B (escrita por
+  `python3` que a `trava-escrita` não vê, ids T-701+ repetidos nos dois grafos e a regra de levar achado
+  à outra frente) vão para um plano próprio da frente A.
 
 ## Execução
 
