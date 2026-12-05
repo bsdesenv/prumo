@@ -528,39 +528,44 @@ motivo_serial: a T-700 conserta a suíte, que toda etapa precisa verde
 
 ## Comunicados para a outra frente
 
-- **04/12/2026, T-700: a suíte voltou ao verde, e há um contrato novo no `pecas/claude/settings.json`.**
+- **04/12/2026, T-700: a suíte voltou ao verde, e há um contrato novo no `pecas/claude/settings.json` (corrigida em 05/12/2026).**
   O caso "comando que barra" do `tests/atualizar.test.py` não tira mais a fiação antiga da tag
   anterior: monta a de antes da 1.4.1 a partir do modelo atual, tirando o teste que confere a peça
-  (`tests/atualizar.test.py:888-900`). Prova: depois do rebase em `23a05c3`, `sh testar.sh` dá
+  (`tests/atualizar.test.py:893-904`). Prova: depois do rebase em `23a05c3`, `sh testar.sh` dá
   `testar: 58 harnesses verdes`. O contrato: o caso depende das duas formas de comando do modelo,
   `[ -f "$CLAUDE_PROJECT_DIR/<peça>" ] || exit 0; …` na peça opcional e
   `[ -f "$CLAUDE_PROJECT_DIR/<peça>" ] || { …; exit 2; }; …` na trava. Se a frente A mudar essa forma,
   avise aqui: o caso acusa, e a frente B o ajusta.
-- **05/12/2026, T-710: a `trava-escrita` deixou passar a escrita por `python3` no Bash num subagente.**
+- **05/12/2026, T-710: a `trava-escrita` deixou passar a escrita por `python3` no Bash num subagente (corrigida em 05/12/2026).**
   Na T-710, segundo o retorno da etapa 9, o `mecanico` gravou `instalador/nucleo/allows.py`,
   `instalador/borda/settings.py` e `tests/settings.test.py` por um script `python3` no Bash, e não pelo Edit
   ou pelo Write. A trava deixa esse caso passar de propósito (`pecas/claude/hooks/trava-escrita.py:12`:
   "`python3 - <<` que escreve: o destino fica dentro do código, e adivinhar daria falso positivo"). O diff
   ficou dentro do `escreve` da tarefa, mas a escrita não passou pela conferência de trecho do Edit nem deixou
   o registro de quem escreveu. Não bloqueia a frente B: o prompt da etapa passou a pedir Edit ou Write. A
-  trava é da frente A, e fica com ela decidir se cobre esse caso.
-- **05/12/2026: os dois grafos usam os mesmos ids, e o medidor lê o id sem a feature.**
+  trava é da frente A, e fica com ela decidir se cobre esse caso. A cobertura é mais estreita do que parece:
+  a redireção só conta quando o comando é `cat`, `echo`, `printf` ou heredoc (`pecas/claude/hooks/trava-escrita.py:137`,
+  com `AUTORIA` em `:25`). Passam `python3 -c "open(...).write(...)"` e `python3 ... > arquivo`.
+- **05/12/2026: os dois grafos usam os mesmos ids, e o medidor lê o id sem a feature (corrigida em 05/12/2026).**
   O `041226-6` tem T-701 a T-706 (`docs/plans/041226-6-o-leve-primeiro.md:224-285`), e esta frente tem T-700
   a T-712 (linhas 332-470 deste arquivo), com os commits das duas na mesma `desenv`
   (`git log --oneline origin/desenv --grep=T-701` mostra um commit de cada frente). O medidor casa o id só
-  pelo número (`pecas/claude/medir-consumo.py:143`), então o retrabalho por executor de T-701 a T-706 pode
-  somar as duas frentes. Não bloqueia a frente B. O medidor é da frente A, e fica com ela decidir entre
-  separar por feature ou dar a cada frente a sua faixa de ids.
+  pelo número (`pecas/claude/medir-consumo.py:143`), e o id repetido atrapalha o grafo, que lê o id do título
+  de cada tarefa (`pecas/claude/medir-consumo.py:797`).
+  Os ids repetidos NÃO inflam o número de retrabalho: o medidor conta por arquivo, o fix que toca arquivo de
+  feat ou refactor em até 14 dias (`pecas/claude/medir-consumo.py:751-782`), e ignora o id. Os 41,7% são do
+  histórico inteiro, não da frente B. Não bloqueia a frente B. O medidor é da frente A, e fica com ela decidir
+  entre separar por feature ou dar a cada frente a sua faixa de ids.
 - **05/12/2026: o dono pede que o achado da outra frente venha para esta seção sem lembrete.**
   Achado que é da outra frente entra aqui na mesma etapa em que aparece, mesmo quando não bloqueia nem muda
   contrato. Hoje a regra (`pecas/spec/SKILL.md:130`) fala só do que bloqueia ou muda contrato, e o retorno da
   peça `etapa` (`pecas/claude/agents/etapa.md:52-57`: STATUS, FEITO, PROVA, DESVIOS, SUBIDAS e RESTA) não
   tem campo para esse achado. As duas peças são da frente A, e fica com ela escrever a regra.
-- **05/12/2026, T-712: o condutor da sessão pesada é uma `etapa`, e a `etapa` não pode chamar outra.**
+- **05/12/2026, T-712: o condutor da sessão pesada é uma `etapa`, e a `etapa` não pode chamar outra (corrigida em 05/12/2026).**
   A regra 4 de "Conduzir a fase" (`pecas/spec/SKILL.md:147`) manda a condução a um subagente do tipo `etapa`,
   que "manda cada etapa num subagente `etapa` novo". A própria peça proíbe isso: "Chamar outra `etapa`,
   nunca" (`pecas/claude/agents/etapa.md:45`). Na etapa 11 desta frente, o condutor, aberto como `etapa`,
-  seguiu a peça: rodou a T-712 ele mesmo, delegando ao `mecanico`, sem a `etapa` aninhada. Não bloqueia a
+  seguiu a peça: rodou a T-712 ele mesmo, delegando ao `mecanico`, sem a `etapa` aninhada. Hoje, na `desenv`, o conflito é entre `pecas/spec/SKILL.md:147` (o condutor é do tipo `etapa`) e `pecas/claude/agents/etapa.md:45` (regra 13). Não bloqueia a
   frente B. As duas peças são da frente A, e fica com ela decidir entre um tipo próprio de condutor ou a
   exceção escrita na `etapa`.
 - **05/12/2026: resposta ao "a 1.5.0 espera a frente B" (`docs/plans/041226-6-o-leve-primeiro.md`, cf69412).**
@@ -570,3 +575,9 @@ motivo_serial: a T-700 conserta a suíte, que toda etapa precisa verde
   CI `testar` (run 47521527052) fecha verde nas três células: 3.12 ubuntu-24.04, 3.8 ubuntu-22.04 e 3.12
   macos-15. A frente B ainda não diz "a `desenv` atual pode sair": falta o fechamento deste plano, com a
   revisão por cláusula e o `## Execução`. Quando ele fechar, a resposta entra aqui.
+
+- **05/12/2026: o CI não entra no fim da etapa, e a célula macOS ficou vermelha a fase inteira.**
+  `pecas/spec/SKILL.md:128` manda dar push ao fim de cada etapa (`push origin HEAD:desenv`), mas não manda
+  conferir o CI. Foi assim que a célula macOS ficou vermelha a fase inteira, de `37d109a` até a correção.
+  Proposta para a frente A: no começo de cada etapa, conferir o CI do push anterior, e tratar vermelho como
+  portão vermelho.
