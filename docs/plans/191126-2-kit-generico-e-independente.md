@@ -1,6 +1,6 @@
 # Plano 2: kit genérico e independente
 
-> 19/11/2026 · kit `prumo` · status: pendente em 04/12/2026, a entrega 9 está "Em parte" (seção 9, última linha): a prova de instalar só com o pedido rodou no OpenCode e falta a do Claude Code; a trava de genérico já está no kit (`manutencao/verificar-generico.sh`, `tests/verificar-generico.test.sh`)
+> 19/11/2026 · kit `prumo` · status: concluído em 04/12/2026: a trava de genérico está em manutencao/verificar-generico.sh; a entrega 9 (prova no Claude Code) foi para "Herdado dos planos antigos" no 031226, para rodar depois da 1.5.0
 > Plano 2 de 5 do [programa](191126-programa-kit-compartilhavel.md). Pronto quando: nenhum nome de
 > outro projeto nem dado pessoal na árvore, com uma trava que impede a volta; o kit não depende de
 > nenhum outro projeto; quem clona o kit na raiz da pasta dos projetos instala e atualiza qualquer

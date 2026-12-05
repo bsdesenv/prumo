@@ -1,6 +1,6 @@
 # F2 Plataforma: a atualização mecânica, a versão e as respostas da instalação
 
-> 13/11/2026 · kit `prumo` · status: pendente em 04/12/2026, dos itens da seção 5, o 4 (`runtimes` no `kit.json`) segue em andamento e o 7 (sincronização entre runtimes) espera; os itens 1 a 3, 5 e 6 estão feitos
+> 13/11/2026 · kit `prumo` · status: concluído em 04/12/2026: os runtimes no kit.json estão em atualizar.py:168-169; o vídeo ficou fora do kit; as perguntas de repositório, rastreador, fluxo e CI foram para "Herdado dos planos antigos" no 031226; a sincronização entre runtimes depende de arquivo fora do repositório
 > Fase F2 do [programa revisado](121126-programa-revisado.md). Pronto quando: instala e atualiza nos
 > quatro cenários a partir da versão anterior, no CI.
 
