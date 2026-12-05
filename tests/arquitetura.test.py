@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Teste de arquitetura: as camadas do instalador/ e o teto de linhas dos módulos.
 
-Cinco regras, lidas pelo AST e pela contagem de linhas, sem importar nada do kit:
+Seis regras, lidas pelo AST e pela contagem de linhas, sem importar nada do kit:
   1. o nucleo/ só importa o nucleo/ e a biblioteca padrão;
   2. o nucleo/ não toca o disco nem a tela (open, print, input, subprocess, os além de os.sep e
      das funções de caminho que só calculam, sys.stdin/stdout/stderr);
   3. nenhum módulo do instalador/ nem entrada da raiz passa de 600 linhas, salvo os da LISTA datada;
   4. a LISTA só encolhe: arquivo dela com 600 linhas ou menos reprova, e entrada com data depois de
      04/12/2026 também;
-  5. módulo de camada (nucleo/, borda/, tela/) abre com docstring que não cita plano.
+  5. módulo de camada (nucleo/, borda/, tela/) abre com docstring que não cita plano;
+  6. a borda não importa a tela, e a tela importa da borda só o instalador.borda.fonte.
 
 Cada regra tem mutantes numa cópia temporária da árvore, que a reprovam; trecho de mutante que não se
 acha conta como falha. A biblioteca padrão se reconhece sem o sys.stdlib_module_names (só do 3.10 em
@@ -330,12 +331,55 @@ def regra_docstring(raiz):
     return violacoes
 
 
+def sob(nome, pacote):
+    """Diz se o nome é o pacote ou está dentro dele."""
+    return nome == pacote or nome.startswith(pacote + ".")
+
+
+def importados(no_arq, caminho):
+    """Cada import do módulo como (linha, nome absoluto, nomes do from): `import a.b` dá ("a.b", []),
+    `from a import b, c` dá ("a", ["b", "c"]). O relativo sai absoluto; o que sobe acima da raiz, não sai."""
+    for no in ast.walk(no_arq):
+        if isinstance(no, ast.Import):
+            for alias in no.names:
+                yield no.lineno, alias.name, []
+        elif isinstance(no, ast.ImportFrom):
+            absol = absoluto(caminho, no.level, no.module or "")
+            if absol is not None:
+                yield no.lineno, absol, [a.name for a in no.names]
+
+
+def regra_camadas(raiz):
+    """6. A borda não importa a tela, e a tela importa da borda só o instalador.borda.fonte."""
+    violacoes = []
+    for camada in ("borda", "tela"):
+        for caminho in modulos_da_camada(raiz, camada):
+            no_arq, erro = arvore(raiz, caminho)
+            if erro:
+                violacoes.append(erro)
+                continue
+            for linha, absol, nomes in importados(no_arq, caminho):
+                ref = "%s:%d" % (caminho, linha)
+                if camada == "borda":
+                    if sob(absol, "instalador.tela") or (absol == "instalador" and "tela" in nomes):
+                        violacoes.append("%s: a borda importa a tela (`%s`)" % (ref, absol))
+                    continue
+                # a tela: da borda, só o instalador.borda.fonte
+                if not sob(absol, "instalador.borda") and not (absol == "instalador" and "borda" in nomes):
+                    continue
+                if absol == "instalador.borda.fonte" or (absol == "instalador.borda" and nomes == ["fonte"]):
+                    continue
+                violacoes.append("%s: a tela importa da borda o que não é o fonte (`%s`)" % (ref, absol))
+    return violacoes
+
+
 REGRAS = {
     1: lambda raiz, lista: regra_import(raiz),
     2: lambda raiz, lista: regra_es(raiz),
     3: regra_teto,
     4: regra_lista,
     5: lambda raiz, lista: regra_docstring(raiz),
+    6: lambda raiz, lista: regra_camadas(raiz),
 }
 TITULOS = {
     1: "o nucleo só importa o nucleo e a biblioteca padrão",
@@ -343,6 +387,7 @@ TITULOS = {
     3: "nenhum módulo passa de %d linhas, salvo a lista datada" % TETO,
     4: "a lista datada só encolhe",
     5: "módulo de camada abre com docstring que não cita plano",
+    6: "a borda não importa a tela, e a tela importa da borda só o instalador.borda.fonte",
 }
 
 
@@ -478,6 +523,11 @@ def mais_um_import(linha):
     return ("substituir", SEMENTE, "import re\n", "import re\n" + linha + "\n")
 
 
+def semente_em(camada, *importes):
+    """Um módulo novo numa camada da cópia, com a docstring da semente e os imports dados."""
+    return ("criar", "instalador/%s/semente.py" % camada, DOC_SEMENTE + "".join(i + "\n" for i in importes))
+
+
 def casos_da_stdlib():
     positivos = ["os", "re", "sys", "json", "hashlib", "subprocess", "shutil", "__future__",
                  "collections.abc", "fcntl", "_thread", "math", "typing", "importlib.machinery"]
@@ -507,12 +557,12 @@ def main():
         achados = REGRAS[regra](AQUI, LISTA)
         conferir("regra %d: %s" % (regra, TITULOS[regra]), achados == [], achados)
 
-    # A semente limpa passa nas cinco regras: o controle de todos os mutantes.
+    # A semente limpa passa nas seis regras: o controle de todos os mutantes.
     todos = []
     for regra in sorted(REGRAS):
         achados, falta = rodar(regra, [], None)
         todos += [falta] if falta else achados
-    conferir("semente: o módulo limpo, na cópia, passa nas cinco regras", todos == [], todos)
+    conferir("semente: o módulo limpo, na cópia, passa nas seis regras", todos == [], todos)
 
     # Regra 1: o import.
     mutante(1, "import de módulo da borda", [mais_um_import("from instalador.borda import fonte")], SEMENTE)
@@ -569,6 +619,27 @@ def main():
             [("substituir", SEMENTE, "Semente do teste", "Semente do plano")], SEMENTE)
     mutante(5, "__init__.py de camada vazio",
             [("cortar", "instalador/borda/__init__.py", 0)], "instalador/borda/__init__.py")
+
+    # Regra 6: a camada. A borda não importa a tela; a tela importa da borda só o fonte.
+    MARCA_BORDA = "instalador/borda/semente.py"
+    MARCA_TELA = "instalador/tela/semente.py"
+    mutante(6, "borda importa a tela, por from", [semente_em("borda", "from instalador.tela import escolhas")],
+            MARCA_BORDA)
+    mutante(6, "borda importa a tela, por import", [semente_em("borda", "import instalador.tela.relatorio")],
+            MARCA_BORDA)
+    mutante(6, "borda importa a tela, relativa", [semente_em("borda", "from ..tela import relatorio")], MARCA_BORDA)
+    mutante(6, "tela importa outro módulo da borda, por from",
+            [semente_em("tela", "from instalador.borda import projeto")], MARCA_TELA)
+    mutante(6, "tela importa outro módulo da borda, por from de submódulo",
+            [semente_em("tela", "from instalador.borda.projeto import sinais")], MARCA_TELA)
+    mutante(6, "tela importa outro módulo da borda, por import",
+            [semente_em("tela", "import instalador.borda.projeto")], MARCA_TELA)
+    mutante(6, "tela importa outro módulo da borda, relativa",
+            [semente_em("tela", "from ..borda.projeto import sinais")], MARCA_TELA)
+    mutante(6, "tela importa o pacote da borda", [semente_em("tela", "from instalador import borda")], MARCA_TELA)
+    controle(6, "tela importa o fonte, em todas as formas",
+             [semente_em("tela", "from instalador.borda import fonte", "import instalador.borda.fonte",
+                         "from instalador.borda.fonte import KIT", "from ..borda import fonte")])
 
     print("arquitetura: %d falha(s)   (%d ok)" % (len(FALHAS), len(RESULTADOS) - len(FALHAS)))
     return 1 if FALHAS else 0
