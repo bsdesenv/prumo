@@ -233,7 +233,7 @@ justificativa: frente A, depois do 041226-4; o dev 2 está na frente B. Validado
 - executor: pleno
 - decidir: portabilidade: o validador é sh que roda no GNU e no BSD/macOS (CI macos-15), conta os caminhos e reconhece diretório no `escreve`
 
-### T-702 — Os casos restantes do validador [pendente]
+### T-702 — Os casos restantes do validador [concluida]
 - refs: AC-701, AC-702
 - depende: T-701
 - motivo_depende: o molde da fixture e do caso no teste sai da T-701

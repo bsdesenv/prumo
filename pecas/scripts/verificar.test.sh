@@ -123,6 +123,12 @@ if [ -f "$DIR/verificar-plano.sh" ]; then
   }
   degrau_caso degrau-sem-alternativa 1
   degrau_caso degrau-ok 0
+  degrau_caso degrau-cita-decisao 1
+  degrau_caso degrau-mecanico-decide 1
+  degrau_caso degrau-grande 1
+  degrau_caso degrau-diretorio 1
+  degrau_caso degrau-justificado 0
+  degrau_caso degrau-antigo 0
 else
   printf 'aviso: verificar-plano.sh ausente; casos de plano pulados\n' >&2
 fi
