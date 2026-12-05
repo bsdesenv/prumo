@@ -353,7 +353,7 @@ motivo_serial: a T-700 conserta a suíte, que toda etapa precisa verde
 - executor: pleno
 - decidir: código não lido: como levar o projeto a cada estado do ORDEM e a cada sinal que o sinais lê, e como o modo pacote reconhece um kit
 
-### T-702 — O teste de arquitetura e as camadas [pendente]
+### T-702 — O teste de arquitetura e as camadas [concluida]
 - refs: AC-702
 - depende: T-700
 - motivo_depende: a suíte verde, que a T-700 devolveu, é a base de toda etapa
