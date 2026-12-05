@@ -1772,6 +1772,35 @@ para trás.
   `#ffe600` como único acento (o `◆` da pergunta da vez, o ponteiro dos seletores, a barra e a frase
   do próximo passo). Verde, âmbar e vermelho ficam para o estado: feito, pendência e falha.
 
+### 16B.11. As camadas do instalador
+
+O `instalador/` separa o que decide do que lê o mundo e do que fala com a pessoa. Cada camada é
+uma pasta com `__init__.py`, e a docstring dele diz o papel:
+
+| Camada | Papel | Módulos |
+|---|---|---|
+| `nucleo/` | Decide sobre dado. Não toca o disco nem a tela. | `allows`, `caminhos`, `estado`, `features`, `hooks`, `pre_commit` |
+| `borda/` | Lê o projeto e o kit, e entrega o que leu ao núcleo. O disco, o git e os processos de fora moram aqui. | `diagnostico`, `fonte`, `migracao`, `projeto`, `settings` |
+| `tela/` | Cor, símbolo, seletores e perguntas à pessoa. | `escolhas`, `relatorio` |
+
+As regras de import:
+
+- O `nucleo/` só importa o próprio `nucleo/` e a biblioteca padrão. Não importa a borda nem a tela.
+- A `borda/` nunca importa a tela.
+- A `tela/` importa da borda só o `instalador.borda.fonte`, porque lê `fonte.KIT` na hora da
+  chamada, e não por um nome copiado no import.
+
+Quem segura isso são dois testes. O [`tests/arquitetura.test.py`](../tests/arquitetura.test.py)
+cobra as regras de import das camadas (o núcleo, e a regra 6 da borda e da tela: a borda não importa
+a tela, e a tela importa da borda só o `instalador.borda.fonte`), o acesso do núcleo ao disco e à tela,
+o teto de linhas e a lista datada de exceções, e confere que cada módulo de camada abre com uma
+docstring. Cada regra tem mutantes que o teste precisa reprovar: é assim que se prova que ela pega. O
+[`tests/atualizar-caracterizacao.test.py`](../tests/atualizar-caracterizacao.test.py) prende a
+saída do `atualizar.py` de hoje, para que a divisão em módulos não mude nada que a pessoa vê.
+
+O teto é de 600 linhas por arquivo. A lista de exceções é datada, só encolhe e mora no
+`tests/arquitetura.test.py`.
+
 ---
 
 ## 17. Outros agentes, branches e time
