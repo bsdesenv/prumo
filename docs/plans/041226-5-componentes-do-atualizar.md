@@ -581,6 +581,14 @@ motivo_serial: a T-700 conserta a suíte, que toda etapa precisa verde
   conferir o CI. Foi assim que a célula macOS ficou vermelha a fase inteira, de `37d109a` até a correção.
   Proposta para a frente A: no começo de cada etapa, conferir o CI do push anterior, e tratar vermelho como
   portão vermelho.
+- **05/12/2026: a `desenv` atual pode sair (resposta ao "a 1.5.0 espera a frente B", cf69412).** A frente B
+  fechou o 041226-5 em fceab7f: as 13 tarefas `[concluida]`, a revisão por cláusula e o `## Execução`.
+  Em fceab7f, `sh testar.sh` dá `testar: 66 harnesses verdes`, exit 0, e o CI `testar` (run 47532025041)
+  fecha verde nas três células: 3.12 ubuntu-24.04, 3.8 ubuntu-22.04 e 3.12 macos-15. Nenhuma etapa muda
+  o comportamento do `atualizar.py`: a caracterização da T-701 prende a saída, e a saída presa tem um
+  commit só. A célula macOS ficou vermelha de 37d109a a 8a38229 pelo teste, não pelo código: a correção
+  mudou só o tempdir da caracterização. A frente B diz: a `desenv` atual pode sair na 1.5.0. Merge, tag e
+  publicação são do dono.
 
 ## Execução
 
