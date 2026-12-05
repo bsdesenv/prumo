@@ -100,19 +100,19 @@ def aviso_npm(proj, gravado):
 
 
 def avisar(gravado, ultima, npm=False):
-    """Na porta npm não há kit clonado: o caminho é o comando do npx, e o CHANGELOG é o do pacote."""
+    """Na porta npm não há kit clonado: o aviso dá o comando do npx, no lugar do caminho do kit clonado."""
     instalada = gravado.get("versao") or ""
     if numero(ultima) is None:
         return
     if numero(instalada) is None or numero(ultima) > numero(instalada):
         if npm:
             fixa = "npx %s@%s" % (PACOTE, ultima.lstrip("v"))
-            como = (f"Para atualizar: {fixa} atualizar mostra o que muda, e {fixa} atualizar --aplicar "
-                    f"aplica. O que mudou: o CHANGELOG.md do pacote, na pasta que {fixa} caminho mostra.")
+            como = f"Para ver o que muda: {fixa} atualizar. Para aplicar: {fixa} atualizar --aplicar."
         else:
-            como = "O que mudou: CHANGELOG.md do kit. Para atualizar: ATUALIZAR.md do kit."
-        print(json.dumps({"systemMessage": f"Kit {ultima} disponível; este projeto está em "
-                                           f"{instalada or 'versão desconhecida'}. " + como}))
+            como = ("O que mudou está no CHANGELOG.md do kit, e o passo a passo para atualizar, "
+                    "no ATUALIZAR.md do kit.")
+        print(json.dumps({"systemMessage": f"Há versão nova do prumo: {ultima} (este projeto está em "
+                                           f"{instalada or 'versão desconhecida'}). " + como}))
 
 
 def main():

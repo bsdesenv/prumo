@@ -342,7 +342,7 @@ justificativa: frente A; o dev 2 está na frente B. O aviso de contexto vai em t
 - executor: mecanico
 - decidir: -
 
-### T-807 — Os avisos do kit e das travas na língua do usuário [pendente]
+### T-807 — Os avisos do kit e das travas na língua do usuário [concluida]
 - refs: AC-806
 - depende: -
 - escreve: pecas/claude/hooks/aviso-kit.py, pecas/claude/hooks/aviso-kit.test.py, pecas/claude/hooks/aviso-travas.py, pecas/claude/hooks/aviso-travas.test.py

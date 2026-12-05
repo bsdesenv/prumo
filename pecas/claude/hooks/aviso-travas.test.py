@@ -14,6 +14,7 @@ import tempfile
 
 HOOK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "aviso-travas.py")
 falhas = []
+saidas = []  # cada saida do hook, para conferir as palavras proibidas em toda mensagem
 
 
 def conferir(nome, ok):
@@ -41,6 +42,7 @@ with tempfile.TemporaryDirectory() as tmp:
         e.update(CLAUDE_PROJECT_DIR=onde, PATH=bin_ + os.pathsep + e["PATH"])
         r = subprocess.run([sys.executable, HOOK], capture_output=True, text=True, env=e,
                            input=entrada if entrada is not None else json.dumps({"hook_event_name": evento}))
+        saidas.append(r.stdout.strip())
         return r.returncode, r.stdout.strip()
 
     def aviso(*args, **kw):
@@ -52,21 +54,26 @@ with tempfile.TemporaryDirectory() as tmp:
         if valor:
             subprocess.run(["git", "-C", proj, "config", "core.hooksPath", valor], check=True)
 
+    NAO_USA = ("A trava de commit está desligada: o git não usa a pasta spec/_fontes/hooks, e o commit passa "
+               "sem as conferências do kit. Para ligar: git config core.hooksPath spec/_fontes/hooks")
+    SEM_X = ("A trava de commit está desligada: o git ignora commit-msg, sem permissão de execução. "
+             "Para ligar: chmod +x spec/_fontes/hooks/commit-msg")
+    OPENCODE_2 = ("A trava de comandos perigosos não funciona no OpenCode 2.3.0: o plugin dela é da versão 1. "
+                  "Para voltar a ter a trava: volte o OpenCode para a 1.19.5.")
     msg = aviso()
-    conferir("core.hooksPath ausente: avisa no Stop, com o comando que liga",
-             "core.hooksPath ausente" in msg and "git config core.hooksPath spec/_fontes/hooks" in msg)
-    conferir("core.hooksPath ausente: avisa tambem na abertura", "core.hooksPath ausente" in aviso("SessionStart"))
+    conferir("core.hooksPath ausente: avisa no Stop, com a mensagem inteira", msg == NAO_USA)
+    conferir("core.hooksPath ausente: avisa tambem na abertura", aviso("SessionStart") == NAO_USA)
     # Projeto aberto por um link (no macOS o TMPDIR passa pelo /var): o comando que liga continua
     # relativo ao topo do repositorio, sem o ../ do caminho do link.
     atalho = os.path.join(tmp, "atalho")
     os.symlink(proj, atalho)
     conferir("projeto aberto por link: o comando que liga sai relativo ao topo",
-             "git config core.hooksPath spec/_fontes/hooks)" in aviso(onde=atalho))
+             aviso(onde=atalho) == NAO_USA)
     rc, out = rodar()
     conferir("o aviso vai so ao usuario e nao bloqueia", rc == 0 and "additionalContext" not in out
              and "decision" not in out)
     hooks_path(".git/hooks")
-    conferir("core.hooksPath em outra pasta: avisa com a pasta", "aponta para .git/hooks" in aviso())
+    conferir("core.hooksPath em outra pasta: avisa com a mensagem inteira", aviso() == NAO_USA)
     hooks_path("spec/_fontes/hooks")
     conferir("tudo ligado: silencio no Stop", rodar() == (0, ""))
     conferir("tudo ligado e opencode 1.x: silencio na abertura", rodar("SessionStart") == (0, ""))
@@ -74,13 +81,12 @@ with tempfile.TemporaryDirectory() as tmp:
     conferir("core.hooksPath absoluto para a mesma pasta conta como ligado", rodar() == (0, ""))
     os.chmod(os.path.join(proj, "spec", "_fontes", "hooks", "commit-msg"), 0o644)
     msg = aviso()
-    conferir("hook sem permissao de execucao: avisa com o chmod", "o git ignora commit-msg" in msg
-             and "chmod +x spec/_fontes/hooks/commit-msg" in msg and "pre-commit" not in msg)
+    conferir("hook sem permissao de execucao: avisa com a mensagem inteira", msg == SEM_X)
     os.chmod(os.path.join(proj, "spec", "_fontes", "hooks", "commit-msg"), 0o755)
     escrever(os.path.join(bin_, "opencode"), "#!/bin/sh\necho 2.3.0\n", exe=True)
     conferir("opencode 2.x sem o opencode no projeto: silencio", rodar("SessionStart") == (0, ""))
     os.makedirs(os.path.join(proj, ".opencode"))
-    conferir("opencode 2.x num projeto com opencode: avisa na abertura", "opencode 2.3.0" in aviso("SessionStart"))
+    conferir("opencode 2.x num projeto com opencode: avisa na abertura", aviso("SessionStart") == OPENCODE_2)
     conferir("opencode 2.x: no Stop nao confere, porque o CLI e lento", rodar() == (0, ""))
     escrever(os.path.join(proj, "spec", "_fontes", "kit.json"), json.dumps({"runtimes": ["claude"]}))
     conferir("a resposta runtimes vence a pasta .opencode", rodar("SessionStart") == (0, ""))
@@ -93,6 +99,11 @@ with tempfile.TemporaryDirectory() as tmp:
     sem = os.path.join(tmp, "sem")
     subprocess.run(["git", "init", "-q", sem], check=True)
     conferir("repositorio sem os hooks do kit: silencio", rodar(onde=sem) == (0, ""))
+
+    mensagens = [json.loads(s)["systemMessage"] for s in saidas if s]
+    conferir("nenhuma mensagem ao usuario fala em vermelho, amarelo, regrava ou TTL",
+             bool(mensagens) and not any(p in m.lower() for m in mensagens
+                                         for p in ("vermelho", "amarelo", "regrava", "ttl")))
 
 print(f"aviso-travas: {len(falhas)} falha(s)")
 sys.exit(1 if falhas else 0)

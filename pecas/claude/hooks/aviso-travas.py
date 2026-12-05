@@ -41,12 +41,12 @@ def trava_de_commit(proj):
     rel = os.path.relpath(os.path.join(os.path.realpath(proj), PASTA), os.path.realpath(topo))
     _, valor = git(proj, "config", "--path", "core.hooksPath")
     if not valor or os.path.realpath(os.path.join(topo, valor)) != os.path.realpath(pasta):
-        onde = f"aponta para {valor}" if valor else "ausente"
-        return [f"trava de commit desligada, core.hooksPath {onde} (ligar: git config core.hooksPath {rel})"]
+        return [f"A trava de commit está desligada: o git não usa a pasta {rel}, e o commit passa sem as "
+                f"conferências do kit. Para ligar: git config core.hooksPath {rel}"]
     sem_x = [h for h in GANCHOS if os.path.isfile(os.path.join(pasta, h)) and not os.access(os.path.join(pasta, h), os.X_OK)]
     if sem_x:
-        return [f"o git ignora {', '.join(sem_x)}, sem permissão de execução (ligar: chmod +x "
-                + " ".join(os.path.join(rel, h) for h in sem_x) + ")"]
+        return [f"A trava de commit está desligada: o git ignora {', '.join(sem_x)}, sem permissão de execução. "
+                "Para ligar: chmod +x " + " ".join(os.path.join(rel, h) for h in sem_x)]
     return []
 
 
@@ -77,9 +77,10 @@ def main():
     problemas = trava_de_commit(proj)
     v2 = opencode_2(proj) if evento == "SessionStart" else None
     if v2:
-        problemas.append(f"safety-net fora do opencode {v2}, porque o plugin é da API da 1.x (voltar à 1.19.5)")
+        problemas.append(f"A trava de comandos perigosos não funciona no OpenCode {v2}: o plugin dela é da versão 1. "
+                         "Para voltar a ter a trava: volte o OpenCode para a 1.19.5.")
     if problemas:
-        print(json.dumps({"systemMessage": "Trava desligada: " + "; ".join(problemas) + "."}, ensure_ascii=False))
+        print(json.dumps({"systemMessage": "\n".join(problemas)}, ensure_ascii=False))
 
 
 try:
