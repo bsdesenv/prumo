@@ -3,9 +3,11 @@
 
 Uso:  python3 .claude/hooks/aviso-contexto.test.py   (de qualquer diretório)
 
-Stop: cala no verde; na conversa grande (acima do primeiro limite) avisa o usuário (systemMessage) uma
-linha com o /clear e quanto custa voltar de uma pausa; uma vez por faixa, grande e muito grande, na
-mesma conversa (memória por session_id, num TMPDIR do teste). UserPromptSubmit: nunca fala com o
+Stop: cala no verde; avisa o usuário (systemMessage) uma linha por vez, a primeira situação ainda não
+mostrada na conversa (memória por session_id, num TMPDIR do teste): plano aprovado (B abaixo do primeiro
+limite, com o preço do Sonnet; C acima), plano novo no Sonnet (D), plano concluído acima do primeiro limite
+(E) e a conversa grande (A, com o /clear e quanto custa voltar de uma pausa), uma vez por faixa, grande e
+muito grande. Os planos são os docs/plans/<nome>.md que a resposta escreveu e que existem no cwd do evento. UserPromptSubmit: nunca fala com o
 usuário, porque a tarefa já está rodando; fora do verde, só o additionalContext ao modelo, sem memória.
 Cala com transcript ausente ou quebrado e com evento desconhecido. Nunca: código diferente de zero,
 decision ou permissionDecision.
@@ -67,10 +69,11 @@ def ha(minutos):
     return (datetime.now(timezone.utc) - timedelta(minutes=minutos)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
 
 
-def chamada(caminho=None, entrada=None, janela=None, evento="Stop", sessao=None, temp=None):
+def chamada(caminho=None, entrada=None, janela=None, evento="Stop", sessao=None, temp=None, cwd=None):
     """Uma chamada do hook. Cada caso ganha a sua conversa (session_id único), salvo quando passa `sessao`
-    para repetir a mesma. O TMPDIR é um diretório do teste: a memória do hook não toca o /tmp real."""
-    e = {"session_id": sessao or uuid.uuid4().hex, "hook_event_name": evento}
+    para repetir a mesma. O TMPDIR é um diretório do teste: a memória do hook não toca o /tmp real. O cwd do
+    evento é o diretório do teste (sem docs/plans), salvo quando passa `cwd`."""
+    e = {"session_id": sessao or uuid.uuid4().hex, "hook_event_name": evento, "cwd": cwd or TEMP}
     if evento == "UserPromptSubmit":
         e["prompt"] = "x"
     if evento is None:
@@ -249,6 +252,102 @@ with tempfile.TemporaryDirectory() as tmp:
     conferir("entrada quebrada sai com zero e calada", chamada(entrada="{") == (0, ""))
     conferir("entrada vazia sai com zero e calada", chamada(entrada="") == (0, ""))
     conferir("entrada que não é objeto sai com zero e calada", chamada(entrada="[1]") == (0, ""))
+
+    # D2 (T-802): os planos que a resposta escreveu, com o status no disco; o cwd do evento é o projeto de teste
+    proj = os.path.join(tmp, "proj")
+    os.makedirs(os.path.join(proj, "docs", "plans"))
+    PLANO = "docs/plans/x.md"
+
+    def plano(status, nome="x.md"):
+        """docs/plans/<nome> no disco do projeto, com o status na linha 3 (o hook lê as 6 primeiras)."""
+        with open(os.path.join(proj, "docs", "plans", nome), "w", encoding="utf-8") as f:
+            f.write(f"# Plano\n\nstatus: {status}\n\ncorpo\n")
+        return f"docs/plans/{nome}"
+
+    def ferr(nome, **entrada):
+        return {"type": "tool_use", "name": nome, "input": entrada}
+
+    def edita(novo):
+        return ferr("Edit", file_path=PLANO, old_string="corpo", new_string=novo)
+
+    def rodada(nome, tokens, modelo, *itens, sessao=None, pedir=True):
+        """Stop de uma resposta: o pedido do usuário (se pedir), a resposta com as chamadas e o usage (tokens)."""
+        pedido = [{"type": "user", "message": {"role": "user", "content": "faça X"}}] if pedir else []
+        linhas = pedido + [{"type": "assistant", "message": {"content": list(itens)}}, uso(1000, modelo=modelo, tokens=tokens)]
+        return chamada(seq(nome, *linhas), sessao=sessao, cwd=proj)
+
+    aprova = edita("status: aprovado")
+    sonnet_entrada = PRECOS_TESTE["modelos"]["claude-sonnet-5-5"]["entrada"]
+    v_b = f"{100_000 / 1e6 * sonnet_entrada * PRECOS_TESTE['gravacao']['5m']:.2f}".replace(".", ",")  # 0,25
+
+    # 1. B e C: plano aprovado no Opus
+    plano("aprovado")
+    b = rodada("pb", 100_000, "claude-opus-5-5", aprova)
+    conferir("B: aprovado no Opus, abaixo do primeiro limite: texto B inteiro, com o preço do Sonnet",
+             sai(b) == {"systemMessage": f'Plano aprovado. Troque para o Sonnet agora (custa ~US$ {v_b}, uma vez):'
+                                         f' /model sonnet e diga "execute o plano {PLANO}".'})
+    plano("aprovado")
+    b_sem = rodada("pbs", 100_000, "claude-opus-5-6", aprova)
+    conferir("B sem preço do Sonnet (opus-5-6, fora da tabela): forma sem custo, sem US$ nem ?",
+             sai(b_sem) == {"systemMessage": f'Plano aprovado. Troque para o Sonnet agora: /model sonnet e diga'
+                                             f' "execute o plano {PLANO}".'})
+    plano("aprovado")
+    c = rodada("pc", 200_000, "claude-opus-5-5", aprova)
+    conferir("C: o mesmo acima do primeiro limite: texto C inteiro",
+             sai(c) == {"systemMessage": f'Plano aprovado, com a conversa grande (200 mil tokens). Para executar mais'
+                                         f' barato: /clear, /model sonnet e diga "execute o plano {PLANO}".'})
+
+    # 2. aprovado no Sonnet não é B nem C
+    plano("aprovado")
+    sb = rodada("psb", 100_000, "claude-sonnet-5-5", aprova)
+    conferir("aprovado no Sonnet, abaixo do primeiro limite: calado", sb == (0, ""))
+    plano("aprovado")
+    sa = rodada("psa", 200_000, "claude-sonnet-5-5", aprova)
+    msg_sa = (sai(sa) or {}).get("systemMessage", "")
+    conferir("aprovado no Sonnet, acima do primeiro limite: sai o A, não o B nem o C",
+             "Conversa grande (200 mil tokens)" in msg_sa and "Plano aprovado" not in msg_sa)
+
+    # 3. D: plano novo escrito no Sonnet (vale em qualquer contexto); no Opus, calado
+    plano("proposto")
+    dn = rodada("pdn", 100_000, "claude-sonnet-5-5", ferr("Write", file_path=PLANO, content="status: proposto"))
+    conferir("D: Write de plano proposto no Sonnet: texto D inteiro",
+             sai(dn) == {"systemMessage": f'Plano novo feito no Sonnet. Para desenhar, use o Opus, de preferência após'
+                                          f' /clear: /clear, /model opus e diga "revise o plano {PLANO}".'})
+    plano("proposto")
+    dn_alto = rodada("pdna", 200_000, "claude-sonnet-5-5", ferr("Write", file_path=PLANO, content="status: proposto"))
+    conferir("D também acima do primeiro limite: sai o D, não o A",
+             "Plano novo feito no Sonnet" in (sai(dn_alto) or {}).get("systemMessage", ""))
+    plano("proposto")
+    do = rodada("pdo", 100_000, "claude-opus-5-5", ferr("Write", file_path=PLANO, content="status: proposto"))
+    conferir("D: o mesmo Write no Opus: calado", do == (0, ""))
+    plano("proposto", nome="README.md")
+    rd = rodada("prd", 100_000, "claude-sonnet-5-5", ferr("Write", file_path="docs/plans/README.md", content="status: proposto"))
+    conferir("D: README.md de docs/plans não é plano: calado", rd == (0, ""))
+
+    # 4. E: plano concluído acima do primeiro limite, em qualquer modelo; abaixo, calado
+    plano("concluído")
+    ec = rodada("pe", 200_000, "claude-sonnet-5-5", edita("status: concluído"))
+    conferir("E: plano concluído acima do primeiro limite: texto E, e não o A",
+             sai(ec) == {"systemMessage": "Plano concluído, com a conversa grande (200 mil tokens). Antes da próxima"
+                                          " tarefa, /clear: o plano guarda o que importa."})
+    plano("concluído")
+    eo = rodada("peo", 200_000, "claude-opus-5-5", edita("status: concluído"))
+    conferir("E também no Opus acima do primeiro limite", "Plano concluído, com a conversa grande" in (sai(eo) or {}).get("systemMessage", ""))
+    plano("concluído")
+    eb = rodada("peb", 100_000, "claude-sonnet-5-5", edita("status: concluído"))
+    conferir("E abaixo do primeiro limite: calado", eb == (0, ""))
+
+    # 5. retoque em outra seção de plano aprovado não fala
+    plano("aprovado")
+    rt = rodada("prt", 100_000, "claude-opus-5-5", edita("Passo 1, ajustado"))
+    conferir("retocar outra seção de plano aprovado (sem status: aprovado no new_string): calado", rt == (0, ""))
+
+    # 6. segunda resposta, mesmo plano aprovado, mesma conversa: calada
+    plano("aprovado")
+    ap1 = rodada("p2a", 100_000, "claude-opus-5-5", aprova, sessao="mesma-conversa")
+    ap2 = rodada("p2b", 100_000, "claude-opus-5-5", aprova, sessao="mesma-conversa")
+    conferir("segunda resposta com o mesmo plano aprovado, na mesma conversa: calada",
+             "Plano aprovado. Troque" in (sai(ap1) or {}).get("systemMessage", "") and ap2 == (0, ""))
 
 conferir("nenhuma mensagem ao usuário dos casos tem amarelo, vermelho nem regrava",
          not any(p in s for s in saidas for p in ("amarelo", "vermelho", "regrava")))

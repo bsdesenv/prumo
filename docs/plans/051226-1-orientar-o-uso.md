@@ -280,7 +280,7 @@ justificativa: frente A; o dev 2 está na frente B. O aviso de contexto vai em t
 - executor: mecanico
 - decidir: -
 
-### T-802 — O plano aprovado, novo e concluído [pendente]
+### T-802 — O plano aprovado, novo e concluído [concluida]
 - refs: AC-802
 - depende: T-801
 - motivo_depende: usa a memória e a leitura da resposta da T-801, nos mesmos dois arquivos
