@@ -66,12 +66,10 @@ Sai 0 quando nada ficou pendente; 1 quando ha o que aplicar (no diagnostico) ou 
 import argparse
 import datetime as dt
 import fnmatch
-import hashlib
 import json
 import os
 import re
 import shutil
-import stat
 import subprocess
 import sys
 import tarfile
@@ -83,74 +81,17 @@ from instalador import copias as copias_mod  # noqa: E402
 from instalador import problemas as problemas_mod  # noqa: E402
 from instalador import respostas as respostas_mod  # noqa: E402
 from instalador import versao as versao_mod  # noqa: E402
+from instalador.borda import fonte  # noqa: E402
+from instalador.borda.fonte import alteradas, blob, executavel, historico, sujas, texto_do_blob  # noqa: E402,F401
+from instalador.nucleo.caminhos import nome  # noqa: E402
+
+GIT = fonte.usar(KIT)  # o kit desta carga: o fonte guarda o KIT e o GIT, e o instalar lê o GIT daqui
 
 ORDEM = ("migrar", "editada", "sobra", "defasada", "falta", "modo")
 HOOK_ORIGEM = "pecas/hooks/pre-commit"
 VALIDADOR = os.path.join("pecas", "scripts", "verificar-plano.sh")
 # As listas do pre-commit: o bloco inteiro, do nome ao parêntese que fecha.
 LISTAS_HOOK = re.compile(r"^(NAO_VERSIONAR|VERSIONAR_APESAR)=\(\n(.*?)^\)$", re.S | re.M)
-
-
-def blob(caminho):
-    """Hash de blob do git, sem chamar o git: compara o arquivo do projeto com o historico do kit."""
-    with open(caminho, "rb") as f:
-        dados = f.read()
-    return hashlib.sha1(b"blob %d\0" % len(dados) + dados).hexdigest()
-
-
-def modo_git():
-    """O git do kit so vale quando o toplevel e o proprio KIT: a regra e a do instalador/versao.py."""
-    return versao_mod.em_clone(KIT)
-
-
-GIT = modo_git()
-
-
-_PACOTE = []
-
-
-def pacote():
-    """(pecas, versao) do pacote: o historico/pecas.json e o version do package.json, ou None se falta
-    ou nao le. So existe sem git: o manutencao/gerar-historico.py grava isso no prepack. Le uma vez por execucao."""
-    if not _PACOTE:
-        _PACOTE.append(_ler_pacote())
-    return _PACOTE[0]
-
-
-def _ler_pacote():
-    try:
-        with open(os.path.join(KIT, "historico", "pecas.json"), encoding="utf-8") as f:
-            hist = json.load(f)["pecas"]
-        with open(os.path.join(KIT, "package.json"), encoding="utf-8") as f:
-            versao = "v" + json.load(f)["version"]
-    except (OSError, ValueError, KeyError, TypeError):
-        return None
-    return (hist, versao) if isinstance(hist, dict) else None
-
-
-def historico(origem):
-    """Todo blob que a origem ja teve no git do kit, renomeacoes incluidas."""
-    if not GIT:
-        return set((pacote()[0].get(origem) or {}).get("historico") or [])
-    r = subprocess.run(["git", "-C", KIT, "log", "--follow", "--format=", "--raw", "--no-abbrev", "--", origem],
-                       capture_output=True, text=True)
-    hashes = set()
-    for linha in r.stdout.splitlines():
-        if linha.startswith(":"):
-            hashes.update(linha.split()[2:4])
-    hashes.discard("0" * 40)
-    return hashes
-
-
-def nome(proj, caminho):
-    """O caminho como a saida e o kit.json o mostram: relativo ao projeto, ou com ~ na memoria."""
-    if caminho.startswith(proj + os.sep):
-        return os.path.relpath(caminho, proj)
-    return caminho.replace(os.path.expanduser("~"), "~", 1)
-
-
-def executavel(caminho):
-    return bool(os.stat(caminho).st_mode & stat.S_IXUSR)
 
 
 def sinais(proj, respostas):
@@ -243,48 +184,6 @@ def pecas(proj):
                     yield dict(p, origem=os.path.join(p["origem"], rel), destino=os.path.join(destino, rel), pasta=destino)
         else:
             yield dict(p, destino=destino)
-
-
-def alteradas():
-    """O sujas() do pacote: arquivo do manifesto que nao bate com o atual registrado no historico.
-    Sem git nao ha status; o blob registrado no prepack e o que o pacote tinha ao sair."""
-    hist = pacote()[0]
-    with open(os.path.join(KIT, "maquina.json"), encoding="utf-8") as f:
-        origens = [p["origem"] for p in json.load(f)["pecas"]]
-    achadas = set()
-    for o in origens:
-        c = os.path.join(KIT, o)
-        arquivos = []
-        if os.path.isdir(c):
-            for raiz, dirs, arqs in os.walk(c):
-                dirs[:] = sorted(d for d in dirs if d != "__pycache__")
-                arquivos += [os.path.relpath(os.path.join(raiz, a), KIT) for a in sorted(arqs)]
-        elif os.path.isfile(c):
-            arquivos = [o]
-        achadas.update(a for a in arquivos if (hist.get(a) or {}).get("atual") != blob(os.path.join(KIT, a)))
-    return sorted(achadas)
-
-
-def sujas(com_instancias=False):
-    """Origens do manifesto com mudanca nao commitada no kit. Copia suja nao bate com commit
-    nenhum: no projeto ela viraria editada inexplicavel. Aconteceu: o safety-net.sh de
-    um projeto nao casava com blob nenhum do historico, porque veio de um kit sujo.
-
-    O status sai com -z: sem ele, o git poe entre aspas e escapa o nome com espaco ou acento, e a
-    peca suja passaria por limpa. O instalar pede tambem os templates das instancias. Falha fechada:
-    se o git nao responde, levanta OSError, e quem chama recusa em vez de seguir com kit sujo."""
-    r = subprocess.run(["git", "-C", KIT, "status", "--porcelain", "-z", "-uall", "--no-renames"],
-                       capture_output=True)
-    if r.returncode != 0:
-        raise OSError("o git status do kit falhou: "
-                      + (r.stderr.decode("utf-8", "replace").strip() or "saida %d" % r.returncode))
-    with open(os.path.join(KIT, "maquina.json"), encoding="utf-8") as f:
-        manifesto = json.load(f)
-    origens = [p["origem"] for p in manifesto["pecas"]]
-    if com_instancias:
-        origens += [i["origem"] for i in manifesto.get("instancias", [])]
-    caminhos = [os.fsdecode(e[3:]) for e in r.stdout.split(b"\0") if len(e) > 3]
-    return sorted({c for c in caminhos if any(c == o or c.startswith(o + "/") for o in origens)})
 
 
 def ler_settings(caminho):
@@ -630,20 +529,6 @@ def migracao_do_hook(local, do_kit, so_listas=False):
     return {"naoversionar": [x for x in mine if x not in base],
             "liberar": [x for x in base if x not in mine],
             "versionar_apesar": [x for x in apesar if x not in apesar_kit]}
-
-
-def texto_do_blob(h):
-    """Conteúdo de uma versão da peça que o kit já teve: do git do kit, ou do historico/ do pacote."""
-    if not re.fullmatch(r"[0-9a-f]{40}", h):
-        return None
-    if GIT:
-        r = subprocess.run(["git", "-C", KIT, "cat-file", "blob", h], capture_output=True)
-        return r.stdout.decode("utf-8", "replace") if r.returncode == 0 else None
-    try:
-        with open(os.path.join(KIT, "historico", "objetos", h), encoding="utf-8") as f:
-            return f.read()
-    except OSError:
-        return None
 
 
 def base_do_hook(local, origem_rel, so_listas=False):
@@ -1156,7 +1041,7 @@ def main(argv=None, resultado=None):
         print("  roteiro: " + problemas_mod.dica("kit-json-invalido"), file=sys.stderr)
         return 1
     versao = versao_mod.do_kit(KIT)  # a mesma regra do instalar e do remover
-    if not GIT and not pacote():  # sem o historico nao ha defasada: diagnosticar assim enganaria
+    if not GIT and not fonte.pacote():  # sem o historico nao ha defasada: diagnosticar assim enganaria
         resultado["motivo"] = "pacote incompleto: falta historico/pecas.json ou o version do package.json"
         print("atualizar: pacote incompleto: falta historico/pecas.json ou o version do package.json em " + KIT)
         print("           reinstalar pela versao fixada (npx @bsdesenv/prumo@X.Y.Z, como na doc), ou rodar o "

@@ -378,7 +378,7 @@ motivo_serial: a T-700 conserta a suíte, que toda etapa precisa verde
 - verifica: grep -q "chegam antes, pela frente B" docs/plans/031226-o-kit-dono-do-codigo.md && python3 -c "import re,sys;t=re.sub(r'\s+',' ',open('docs/plans/031226-o-kit-dono-do-codigo.md').read());sys.exit(not ('regra 9; - ordem nova (04/12/2026, [041226-5]' in t and 'regra 9. Ordem nova (04/12/2026): a troca de nomes vem depois das frentes A e B' in t))"
 - executor: mecanico
 
-### T-704 — O kit e o git vão para a borda, com o kit da carga [pendente]
+### T-704 — O kit e o git vão para a borda, com o kit da carga [concluida]
 - refs: AC-703, AC-704, AC-705
 - depende: T-701, T-702
 - escreve: atualizar.py, instalador/borda/fonte.py, instalador/nucleo/caminhos.py, tests/fonte.test.py, tests/atualizar.test.py

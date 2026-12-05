@@ -718,13 +718,18 @@ def versao(t):
 # O experimento roda contra um clone do kit em HEAD: o atualizar.py recusa kit sujo em peca do
 # manifesto, e o harness nao pode depender de a working tree de quem desenvolve estar limpa. O
 # atualizar.py, o maquina.json, o pecas/claude/settings.json (a fiacao que ele confere) e os modulos do
-# instalador/ atuais entram no clone, porque sao o que se testa; nenhum deles e peca do manifesto,
-# entao o clone segue limpo.
+# instalador/ atuais entram no clone, porque sao o que se testa (os do topo e os das camadas, que
+# podem nao estar no HEAD ainda); nenhum deles e peca do manifesto, entao o clone segue limpo.
 exp_tmp = tempfile.mkdtemp()
 KITEXP = os.path.join(exp_tmp, "kit")
 subprocess.run(["git", "clone", "-q", AQUI, KITEXP], check=True, capture_output=True)
-for atual in ["atualizar.py", "maquina.json", "pecas/claude/settings.json"] + [
-        os.path.join("instalador", m) for m in os.listdir(os.path.join(AQUI, "instalador")) if m.endswith(".py")]:
+_modulos = [os.path.join("instalador", m) for m in os.listdir(os.path.join(AQUI, "instalador")) if m.endswith(".py")]
+for _camada in ("nucleo", "borda", "tela"):
+    _pasta = os.path.join("instalador", _camada)
+    if os.path.isdir(os.path.join(AQUI, _pasta)):
+        _modulos += [os.path.join(_pasta, m) for m in os.listdir(os.path.join(AQUI, _pasta)) if m.endswith(".py")]
+for atual in ["atualizar.py", "maquina.json", "pecas/claude/settings.json"] + _modulos:
+    os.makedirs(os.path.dirname(os.path.join(KITEXP, atual)), exist_ok=True)
     shutil.copy(os.path.join(AQUI, atual), os.path.join(KITEXP, atual))
 
 tags = sorted((t for t in subprocess.run(["git", "-C", KITEXP, "tag", "--merged", "HEAD", "v*.*.*"],
@@ -1246,6 +1251,34 @@ with _tf.TemporaryDirectory() as _tp:
              any(d == _tpl for _, d in _mod.allows_devidos(_proj, [], {})))
     conferir("allows_devidos: instância de opcional desligado, com o arquivo no disco, não deve o allow",
              not any(d == _tpl for _, d in _mod.allows_devidos(_proj, [], {"opcionais": {"verificar-template": False}})))
+
+# --- onde mora: cada nome movido está em vars() do módulo da tabela, a função tem nele o seu
+# __module__, e o atualizar.py não define o nome no topo (pelo AST), salvo o KIT e o GIT do kit da carga ---
+import ast
+import importlib
+
+ONDE_MORA = {
+    "instalador.borda.fonte": ("KIT", "GIT", "_PACOTE", "usar", "blob", "modo_git", "pacote", "_ler_pacote",
+                               "historico", "executavel", "alteradas", "sujas", "texto_do_blob"),
+    "instalador.nucleo.caminhos": ("nome",),
+}
+COM_KIT_DA_CARGA = ("KIT", "GIT")
+with open(os.path.join(AQUI, "atualizar.py"), encoding="utf-8") as _f:
+    _no_topo = set()
+    for _no in ast.parse(_f.read()).body:
+        if isinstance(_no, (ast.FunctionDef, ast.ClassDef)):
+            _no_topo.add(_no.name)
+        elif isinstance(_no, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
+            for _alvo in (_no.targets if isinstance(_no, ast.Assign) else [_no.target]):
+                _no_topo.update(n.id for n in ast.walk(_alvo) if isinstance(n, ast.Name))
+for _modulo, _nomes in ONDE_MORA.items():
+    _m = importlib.import_module(_modulo)
+    for _n in _nomes:
+        _obj = vars(_m).get(_n)
+        conferir("onde mora: " + _n,
+                 _n in vars(_m)
+                 and (not callable(_obj) or getattr(_obj, "__module__", None) == _modulo)
+                 and (_n in COM_KIT_DA_CARGA or _n not in _no_topo))
 
 print(f"atualizar: {len(falhas)} falha(s)")
 sys.exit(1 if falhas else 0)
