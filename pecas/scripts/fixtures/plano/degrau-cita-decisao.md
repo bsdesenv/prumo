@@ -1,6 +1,7 @@
 # Feature: pleno com decidir que cita decisao do plano
 <!-- espera: FALHA  degrau-cita-decisao.md: T-001: decidir cita decisao do plano (D<n>): a decisao tomada vai em contexto, e a tarefa que so a aplica e do mecanico -->
-<!-- espera: plano vermelho: 1 falha(s) em degrau-cita-decisao.md -->
+<!-- espera: T-002: decidir cita decisao do plano (D<n>) -->
+<!-- espera: plano vermelho: 2 falha(s) em degrau-cita-decisao.md -->
 
 > status: em-implementacao
 
@@ -20,11 +21,11 @@ Verificação:
 ## Grafo de execução
 
 ```plano
-limite: 2
+limite: 4
 devs: 1
 justificativa: uma tarefa cobre o criterio
 parada: parar
-motivo_serial: so existe uma tarefa
+motivo_serial: nao se aplica
 
 ### T-001 — A [pendente]
 - refs: AC-001
@@ -37,4 +38,16 @@ motivo_serial: so existe uma tarefa
 - verifica: npm test -- a
 - executor: pleno
 - decidir: pergunta: aplicar D3 | aplicar D4
+
+### T-002 — T2 [pendente]
+- refs: AC-001
+- depende: -
+- escreve: src/b.ts
+- possui: -
+- le: -
+- contexto: -
+- prova: funciona
+- verifica: npm test -- t2
+- executor: pleno
+- decidir: trava: segue a D4
 ```

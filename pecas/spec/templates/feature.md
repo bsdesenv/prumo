@@ -155,7 +155,7 @@ justificativa: <por que esse limite, com o número de tarefas e o gargalo>
 - prova: o 101º pedido da janela recebe 429
 - verifica: npm test -- limite
 - executor: pleno
-- decidir: a janela do limite e onde guardar o contador
+- decidir: pergunta: janela fixa | janela deslizante, para o limite por conta
 - frente: 1
 
 ### T-003 — Aviso na tela [pendente]
@@ -190,7 +190,7 @@ Campos da tarefa:
 |---|---|
 | `refs` | `US-`/`AC-` que a tarefa entrega. Todo AC do corpo precisa aparecer em alguma tarefa |
 | `depende` | IDs de tarefas que precisam terminar antes. `-` quando não há |
-| `escreve` | Arquivos, ou pasta com `/` no fim, que só esta tarefa edita. Nada de glob |
+| `escreve` | Arquivos, ou pasta com `/` no fim, que só esta tarefa edita. Pasta que já existe, mesmo sem `/`, também conta como diretório. Nada de glob |
 | `possui` | Contrato que esta tarefa define e ninguém mais edita. `-` quando não há |
 | `le` | Contrato consumido, ou `@Nome` para contrato externo ao plano. `-` quando não há |
 | `contexto` | O mínimo que o executor lê para começar. `-` quando a tarefa é autoexplicativa |

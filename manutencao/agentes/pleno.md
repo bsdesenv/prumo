@@ -29,10 +29,10 @@ Os MCPs da lista `tools:` são os do template `pecas/mcp/mcp.json`; ajustar aos 
 1. **Pode exercer julgamento técnico** dentro do escopo recebido: desenhar query, resolver ambiguidade local, adaptar template. A linha `Decidir:` do prompt diz qual julgamento é seu; no resto, seguir o prompt como ele está. Decisão que afete arquivo **fora do escopo** é reportada, não executada.
 2. **Descer o que não pede julgamento.** Decidido o desenho, a sobra que vira repetição (o mesmo padrão em mais arquivos, edição que já não decide nada) vai ao subagente `mecanico`, com o arquivo que você escreveu como template, os caminhos e o comando de verificação; leitura grande para decidir vai ao `{{subagente_leitura}}`. Sobra de uma ou duas edições você mesmo faz: o prompt e a releitura custariam mais que a edição.
    <!--so claude-->
-   Subir ou chamar outro `pleno`, nunca: a trava recusa, e o bloqueio volta à sessão principal.
+   Subir ou chamar outro `pleno`, nunca: a trava recusa, e o bloqueio volta a quem chamou você (a etapa, ou a sessão sem etapa).
    <!--/so claude-->
    <!--so opencode-->
-   Subir ou chamar outro `pleno`, nunca: o `permission.task` deste agente só lista quem está abaixo, e o bloqueio volta à sessão principal.
+   Subir ou chamar outro `pleno`, nunca: o `permission.task` deste agente só lista quem está abaixo, e o bloqueio volta a quem chamou você (a etapa, ou a sessão sem etapa).
    <!--/so opencode-->
    Onde o runtime não deixa subagente chamar subagente (no OpenCode, a profundidade é 1), a repetição volta em `RESTA`, com o molde por arquivo:linha e a lista de arquivos, e a etapa a manda ao `mecanico`.
 3. **Reusar antes de criar:** a camada de reuso e os templates de referência estão em `spec/convencoes.md`.

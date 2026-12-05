@@ -21,8 +21,19 @@ case "$dir" in
   *) raiz=$dir ;;
 esac
 
+# A raiz do projeto do plano, base dos caminhos do `escreve`: a primeira pasta acima dele com `.git`
+# ou `spec/_fontes`. Sai do plano, e nao do cwd nem do script, que no kit nao mora na raiz.
+raiz_do_plano() {
+  b=$(dirname "$1")
+  while [ "$b" != / ] && [ ! -e "$b/.git" ] && [ ! -d "$b/spec/_fontes" ]; do
+    b=$(dirname "$b")
+  done
+  [ "$b" != / ] || b=$raiz
+  printf '%s\n' "$b"
+}
+
 validar() {
-  awk -v arquivo="$1" '
+  awk -v arquivo="$1" -v base="$(raiz_do_plano "$1")" '
 function trim(s) {
   sub(/^[ \t\r]+/, "", s)
   sub(/[ \t\r]+$/, "", s)
@@ -35,6 +46,16 @@ function erro(msg) {
 function degrau(msg) {
   if (anyver) erro(msg)
   else avdegrau = avdegrau (avdegrau == "" ? "" : "; ") msg
+}
+# Diretorio: o caminho com `/` no fim, ou o que ja e pasta no disco. O que ainda nao existe e
+# arquivo a criar. O awk POSIX nao testa pasta, e o caminho vai entre aspas simples para o shell.
+function ehdir(c,   n, q, k, s) {
+  if (c == "") return 0
+  if (substr(c, length(c), 1) == "/") return 1
+  n = split(base "/" c, q, "\047")
+  s = q[1]
+  for (k = 2; k <= n; k++) s = s "\047\\\047\047" q[k]
+  return system("test -d \047" s "\047") == 0
 }
 function par(i, j) {
   return (i < j) ? i SUBSEP j : j SUBSEP i
@@ -492,7 +513,7 @@ END {
   if (antigo != "") aviso = aviso (aviso == "" ? "" : "; ") "formato antigo: " antigo " sem Verificação:"
 
   # O degrau (D3 a D5): a forma do `decidir` e o tamanho do `pleno`, na tarefa aberta. A concluida
-  # fica isenta. O diretorio no `escreve` e o caminho com `/` no fim, como diz o feature.md.
+  # fica isenta.
   for (i = 1; i <= nt; i++) {
     ex = executor[i]
     if (ex ~ /^(sessao|sessão|principal)$/) ex = "sessao"
@@ -527,7 +548,7 @@ END {
     jp = trim(jpleno[i])
     liberada = (jp != "" && jp != "-")
     temdir = ""
-    for (x = 1; x <= nw[i]; x++) if (temdir == "" && substr(w[i, x], length(w[i, x]), 1) == "/") temdir = w[i, x]
+    for (x = 1; x <= nw[i]; x++) if (temdir == "" && ehdir(w[i, x])) temdir = w[i, x]
     if (nw[i] > 5) {
       if (liberada) libera[++nj] = tid[i] ": " jp
       else degrau(tid[i] ": pleno com " nw[i] " caminhos no escreve (limite 5): separe a repeticao numa tarefa do mecanico que dependa desta e cite o molde por arquivo:linha, ou justifique em justificativa_pleno:")

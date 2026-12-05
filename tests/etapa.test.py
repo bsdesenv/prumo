@@ -113,6 +113,27 @@ def pleno_que_falha_bloqueia(t):
 SUBIDAS = "SUBIDAS: tarefa, de onde, para onde e motivo, uma por linha, ou `nenhuma`"
 
 
+def item_9(t):
+    """O item 9 (Falha e subida) do corpo da peça, numa linha só ('' se não existe)."""
+    for l in t.splitlines():
+        if l.startswith("9. **Falha e subida:**"):
+            return l
+    return ""
+
+
+def decidir_no_item_9(t):
+    """O item 9 exige a linha `Decidir:` com o defeito: sem ela, o trava-pleno devolve a tarefa ao mecanico."""
+    i = item_9(t)
+    return ("a linha `Decidir:` nomeando o defeito a resolver" in i
+            and "sem ela, o `trava-pleno` devolve a tarefa ao `mecanico`" in i)
+
+
+def repeticao_no_item_9(t):
+    """No fim do item 9: a repetição que o pleno devolve em RESTA, com o molde e a lista, vai ao mecanico."""
+    return item_9(t).endswith("A repetição que o `pleno` devolver em `RESTA`, com o molde por arquivo:linha "
+                              "e a lista de arquivos, a etapa a manda ao `mecanico`.")
+
+
 def secao_retorno(t):
     """O texto da seção ## Retorno, até o próximo título ('' se não existe)."""
     if "\n## Retorno\n" not in t:
@@ -188,7 +209,9 @@ CONTRATO = (("o retorno traz STATUS: concluído | bloqueado | limite", retorno_c
             ("subida: chama o pleno com o defeito e o diff parcial, e o item 13 só sobe pelo item 9", sobe_ao_pleno),
             ("teto: na segunda falha, ou no teto de turnos, a tarefa sobe", teto_sobe_a_tarefa),
             ("bloqueado: o pleno que falha leva STATUS: bloqueado", pleno_que_falha_bloqueia),
-            ("SUBIDAS no retorno, entre DESVIOS e RESTA", subidas_no_retorno))
+            ("SUBIDAS no retorno, entre DESVIOS e RESTA", subidas_no_retorno),
+            ("subida: o item 9 exige a linha Decidir: com o defeito", decidir_no_item_9),
+            ("subida: a repetição que o pleno devolve em RESTA vai ao mecanico, no fim do item 9", repeticao_no_item_9))
 for rt in ("claude", "opencode"):
     for nome, teste in CONTRATO:
         conferir(f"{rt}: {nome}", teste(PECA[rt]))
@@ -228,6 +251,14 @@ conferir("mutação: sem o bloqueado do pleno, a falha dele não vale",
 conferir("mutação: sem a linha SUBIDAS, o retorno não vale", not subidas_no_retorno(base.replace(SUBIDAS + "\n", "")))
 conferir("mutação: SUBIDAS depois de RESTA, a ordem não vale",
          not subidas_no_retorno(re.sub(r"(RESTA: [^\n]*\n)", r"\1" + SUBIDAS + "\n", base.replace(SUBIDAS + "\n", ""), count=1)))
+conferir("mutação: sem a linha Decidir: na subida, o item 9 não exige o pleno com o defeito",
+         not decidir_no_item_9(base.replace("a linha `Decidir:` nomeando o defeito a resolver", "a linha de contexto")))
+conferir("mutação: sem o motivo do trava-pleno, o item 9 não explica a linha Decidir:",
+         not decidir_no_item_9(base.replace("devolve a tarefa ao `mecanico`", "devolve a tarefa")))
+conferir("mutação: sem a repetição ao mecanico no fim do item 9, a repetição não vale",
+         not repeticao_no_item_9(base.replace("a etapa a manda ao `mecanico`.", "a etapa a reescreve.")))
+conferir("mutação: a repetição fora do fim do item 9 não vale",
+         not repeticao_no_item_9(base.replace("a etapa a manda ao `mecanico`.", "a etapa a manda ao `mecanico`. Fim.")))
 
 # --- o roteiro de atualização: a etapa na lista de pecas, na tabela de executores e nas lacunas
 ROTEIRO = ler("ATUALIZAR.md")

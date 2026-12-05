@@ -35,6 +35,7 @@ conferir() {
   fixture=$2
   espera=${3:-}
   codigo=${4:-}
+  proibido=${5:-}
   nome=$(basename "$fixture")
 
   # O quarto argumento fixa o codigo esperado para a fixture que nao leva o prefixo (`degrau-*`).
@@ -59,6 +60,9 @@ conferir() {
     done <<EOF
 $espera
 EOF
+  fi
+  if [ -n "$proibido" ] && printf '%s\n' "$saida" | grep -qF -- "$proibido"; then
+    faltou="(nao devia sair) $proibido"
   fi
 
   if [ "$obtido" -eq "$esperado" ] && [ -z "$faltou" ]; then
@@ -110,8 +114,9 @@ if [ -f "$DIR/verificar-plano.sh" ]; then
 
   # O degrau (D3 a D5 do plano o-leve-primeiro): a pergunta do `decidir` e o tamanho do `pleno`. Cada
   # fixture `degrau-*` traz o `espera` e, aqui, o codigo de saida dela: `degrau_caso <nome> <codigo>`.
+  # `<!-- sem: ... -->` e o trecho que nao pode sair. O terceiro argumento troca o arquivo conferido.
   degrau_caso() {
-    f="$DIR/fixtures/plano/$1.md"
+    f="${3:-$DIR/fixtures/plano/$1.md}"
     espera=$(sed -n 's/^<!-- espera: \(.*\) -->$/\1/p' "$f")
     if [ -z "$espera" ]; then
       falhou=$((falhou + 1))
@@ -119,7 +124,7 @@ if [ -f "$DIR/verificar-plano.sh" ]; then
 "
       return
     fi
-    conferir "$DIR"/verificar-plano.sh "$f" "$espera" "$2"
+    conferir "$DIR"/verificar-plano.sh "$f" "$espera" "$2" "$(sed -n 's/^<!-- sem: \(.*\) -->$/\1/p' "$f")"
   }
   degrau_caso degrau-sem-alternativa 1
   degrau_caso degrau-ok 0
@@ -129,6 +134,22 @@ if [ -f "$DIR/verificar-plano.sh" ]; then
   degrau_caso degrau-diretorio 1
   degrau_caso degrau-justificado 0
   degrau_caso degrau-antigo 0
+  degrau_caso degrau-bordas 0
+
+  # O diretorio sem `/` so se reconhece no disco, a partir da raiz do projeto do plano (`.git` ou
+  # `spec/_fontes`, o que vier primeiro subindo) e nunca do cwd: cada caso monta o seu projeto.
+  degrau_projeto() {
+    d=$(mktemp -d)
+    mkdir -p "$d/.git" "$d/$1/$2" "$d/$1/pasta" "$d/$1/d'agua"
+    [ "$1" = . ] || mkdir -p "$d/$1/spec/_fontes"
+    : > "$d/$1/arquivo.ts"
+    cp "$DIR/fixtures/plano/degrau-sem-barra.md" "$d/$1/$2/"
+    degrau_caso degrau-sem-barra 1 "$d/$1/$2/degrau-sem-barra.md"
+    rm -r "$d"
+  }
+  degrau_projeto . docs/plans
+  # Subprojeto: o `spec/_fontes` vem antes do `.git` de cima.
+  degrau_projeto app spec/features
 else
   printf 'aviso: verificar-plano.sh ausente; casos de plano pulados\n' >&2
 fi

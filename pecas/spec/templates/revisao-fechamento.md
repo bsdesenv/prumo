@@ -30,5 +30,6 @@ Retorno em formato fixo, até 15 linhas:
 ```
 STATUS: pronto | limite
 <cláusula>: PROVA <arquivo:linha> | BORDA <arquivo:linha> ou nenhuma
+ROTEAMENTO: <T-NNN> → <alternativa ou item que pesou> | achado: <prova>
 RESTA: o que ficou sem prova, ou nada
 ```

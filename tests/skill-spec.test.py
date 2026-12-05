@@ -615,6 +615,79 @@ conferir("mutação: a pergunta da revisão antes da lista de cláusulas, e não
              TEMPLATE.replace(PERGUNTA_REVISAO + "\n\n", "")
              .replace("Para cada cláusula, responda:", PERGUNTA_REVISAO + "\n\nPara cada cláusula, responda:")))
 
+# --- a rodada de correções de fechamento do 041226-6: a etapa, a SKILL, o roteamento, o feature e a revisão
+def falha_leva_decidir(t):
+    """A falha da SKILL: o pedido ao pleno leva a linha Decidir: com o defeito."""
+    f = linha(t, "5. **Falha:**")
+    return f != "" and "O pedido ao `pleno` leva a linha `Decidir:` com o defeito" in f
+
+
+def escada_do_strike(t):
+    """O roteamento: do leve sobe ao pleno com a linha Decidir:; o pleno que falha bloqueia e a sessão decide."""
+    return ("Do leve sobe ao `pleno`, com a linha `Decidir:` nomeando o defeito, nos dois runtimes; o `pleno` que falha "
+            "leva a `STATUS: bloqueado`, e a sessão decide com o usuário." in t
+            and "Anotar em \"Calibração\"." in t
+            and "No runtime cuja sessão é o modelo forte" not in t
+            and "o pleno falhou, decide com o usuário" not in t)
+
+
+def executor_nao_sobe(t):
+    """O roteamento: de dentro de executor nunca se sobe, e o bloqueio volta a quem chamou, sem a frase antiga."""
+    return ("De dentro de executor nunca se sobe nem se chama outro `pleno`" in t
+            and "o bloqueio volta a quem chamou o executor, que sobe pela regra de 1 strike." in t
+            and "volta à sessão" not in t and "sobe para a sessão" not in t)
+
+
+def decidir_do_exemplo_aceito(t):
+    """O decidir do T-002 do exemplo começa por um dos formatos que o validador aceita."""
+    l = linha(t, "- decidir:")
+    v = l.split("decidir:", 1)[1].strip() if "decidir:" in l else ""
+    return v.startswith(("pergunta: ", "depuração:", "portabilidade:", "código não lido:", "trava:"))
+
+
+def retorno_com_roteamento(t):
+    """O retorno da revisão traz a linha ROTEAMENTO antes de RESTA."""
+    return "\nROTEAMENTO: <T-NNN> → <alternativa ou item que pesou> | achado: <prova>\nRESTA: o que ficou sem prova, ou nada\n" in t
+
+
+def fecha_com_roteamento(t):
+    """Ao fechar, o ## Execução traz a linha Roteamento, descrita no feature.md (está no arquivo vivo)."""
+    return ("Ao fechar, o `## Execução` traz a linha `Roteamento: leve N, pleno M; subidas: ...; custo por executor: ...`, "
+            "descrita no `feature.md`." in paragrafo(t, "**Arquivo vivo**"))
+
+
+CASOS_FECHAMENTO = (
+    ("SKILL: a falha da etapa leva a linha Decidir: ao pleno", lambda: falha_leva_decidir(SKILL)),
+    ("roteamento: a escada do 1 strike é do leve ao pleno, com Decidir:, e o pleno bloqueia", lambda: escada_do_strike(ROTEAMENTO)),
+    ("roteamento: de dentro de executor não se sobe, e o bloqueio volta a quem chamou", lambda: executor_nao_sobe(ROTEAMENTO)),
+    ("feature: o decidir do T-002 do exemplo começa por um formato aceito", lambda: decidir_do_exemplo_aceito(FEATURE)),
+    ("revisão: o retorno traz a linha ROTEAMENTO antes de RESTA", lambda: retorno_com_roteamento(TEMPLATE)),
+    ("SKILL: ao fechar, o ## Execução traz a linha Roteamento, descrita no feature.md",
+     lambda: fecha_com_roteamento(EXECUTAR)),
+)
+for nome, teste in CASOS_FECHAMENTO:
+    conferir(f"fechamento: {nome}", teste())
+
+# cada checagem reprova o texto sem a exigência
+conferir("mutação: sem a linha Decidir: na falha da SKILL, reprova",
+         not falha_leva_decidir(SKILL.replace("O pedido ao `pleno` leva a linha `Decidir:`", "O pedido leva a linha")))
+conferir("mutação: a escada antiga de volta, com o médio e a sessão, reprova",
+         not escada_do_strike(ROTEAMENTO + "\nNo runtime cuja sessão é o modelo forte, o leve falhou, sobe para o médio.\n"))
+conferir("mutação: sem a frase nova da escada, reprova",
+         not escada_do_strike(ROTEAMENTO.replace("e a sessão decide com o usuário.", "e decide.")))
+conferir("mutação: \"volta à sessão\" no roteamento reprova",
+         not executor_nao_sobe(ROTEAMENTO + "\no bloqueio volta à sessão, que sobe pela regra de 1 strike.\n"))
+conferir("mutação: \"sobe para a sessão\" no roteamento reprova",
+         not executor_nao_sobe(ROTEAMENTO + "\no leve falhou, sobe para a sessão.\n"))
+conferir("mutação: o decidir do exemplo sem prefixo reprova",
+         not decidir_do_exemplo_aceito(FEATURE.replace("- decidir: pergunta: janela fixa", "- decidir: janela fixa")))
+conferir("mutação: sem a linha ROTEAMENTO na revisão, reprova",
+         not retorno_com_roteamento(TEMPLATE.replace("ROTEAMENTO: <T-NNN>", "ROTA: <T-NNN>")))
+conferir("mutação: a linha ROTEAMENTO depois de RESTA, reprova",
+         not retorno_com_roteamento("\nRESTA: o que ficou sem prova, ou nada\nROTEAMENTO: <T-NNN> → <alternativa ou item que pesou> | achado: <prova>\n"))
+conferir("mutação: sem a frase do Roteamento ao fechar, reprova",
+         not fecha_com_roteamento(EXECUTAR.replace("descrita no `feature.md`.", "")))
+
 if falhas:
     print(f"\n{len(falhas)} falha(s)")
     sys.exit(1)
