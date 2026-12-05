@@ -1125,38 +1125,11 @@ finally:
 sys.path.insert(0, AQUI)
 import atualizar as _mod
 
-# --- escolhas: num worktree, o .git é arquivo, e a escolha nova de versionar sai igual ---
-import tempfile as _tf_wt
-with _tf_wt.TemporaryDirectory() as _tw:
-    _base = os.path.join(_tw, "base")
-    os.makedirs(_base)
-    git(_base, "init", "-q")
-    git(_base, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "i")
-    _wt = os.path.join(_tw, "wt")
-    git(_base, "worktree", "add", "-q", _wt, "-b", "ramo")
-    _perguntas = []
-    _sn = _mod.perguntar_sim_nao
-    _mod.perguntar_sim_nao = lambda texto, padrao: _perguntas.append(texto) or False  # não: nada roda
-    try:
-        _mod.escolhas_na_atualizacao(_wt, {})
-    finally:
-        _mod.perguntar_sim_nao = _sn
-    _chamadas = []
-    _sn, _run = _mod.perguntar_sim_nao, _mod.subprocess.run
-    _mod.perguntar_sim_nao = lambda texto, padrao: True
-    _mod.subprocess.run = lambda cmd, *a, **k: _chamadas.append(cmd) if cmd[0] != "git" else _run(cmd, *a, **k)
-    try:
-        _mod.escolhas_na_atualizacao(_wt, {})
-    finally:
-        _mod.perguntar_sim_nao, _mod.subprocess.run = _sn, _run
-    _ajuda = subprocess.run([sys.executable, os.path.join(AQUI, "atualizar.py"), "--help"],
-                            capture_output=True, text=True).stdout
-    conferir("escolhas: o help não promete deixar as cópias de fora",
-             "sem aplicar as copias" not in _ajuda and "aplica o que a resposta muda" in " ".join(_ajuda.split()))
-    conferir("escolhas: o instalar chamado pelo atualizar recebe --pelo-atualizar, que cala a frase do agente",
-             len(_chamadas) == 2 and all("--pelo-atualizar" in c for c in _chamadas))
-    conferir("escolhas: num worktree, a escolha nova de versionar é oferecida",
-             os.path.isfile(os.path.join(_wt, ".git")) and any(t.startswith("Escolha nova do kit: versionar") for t in _perguntas))
+# --- escolhas: o help do atualizar (as checagens das funções movidas estão no tests/escolhas.test.py) ---
+_ajuda = subprocess.run([sys.executable, os.path.join(AQUI, "atualizar.py"), "--help"],
+                        capture_output=True, text=True).stdout
+conferir("escolhas: o help não promete deixar as cópias de fora",
+         "sem aplicar as copias" not in _ajuda and "aplica o que a resposta muda" in " ".join(_ajuda.split()))
 
 # --- hooks_devidos: peça falta/sobra não ganha fiação; presente ganha ---
 import tempfile as _tf
@@ -1235,6 +1208,8 @@ ONDE_MORA = {
     "instalador.borda.migracao": ("VALIDADOR", "ler_texto", "base_do_hook", "migravel_hook", "migrar_hook", "sem_devs",
                                   "migrar_features"),
     "instalador.borda.diagnostico": ("diagnosticar", "copiar", "fazer_backup"),
+    "instalador.tela.escolhas": ("em_terminal", "perguntar_sim_nao", "escolhas_na_atualizacao", "confirmar_no_fio",
+                                 "linha_escolhas", "perguntar_peca", "decidir", "em_tty"),
 }
 COM_KIT_DA_CARGA = ("KIT", "GIT")
 with open(os.path.join(AQUI, "atualizar.py"), encoding="utf-8") as _f:

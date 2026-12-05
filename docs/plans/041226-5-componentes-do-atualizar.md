@@ -423,7 +423,7 @@ motivo_serial: a T-700 conserta a suíte, que toda etapa precisa verde
 - verifica: python3 tests/atualizar-caracterizacao.test.py && python3 tests/arquitetura.test.py && python3 tests/atualizar.test.py && python3 tests/atualizar-ajustes.test.py
 - executor: mecanico
 
-### T-708 — As perguntas e o terminal vão para a tela [pendente]
+### T-708 — As perguntas e o terminal vão para a tela [concluida]
 - refs: AC-703, AC-705
 - depende: T-707
 - escreve: atualizar.py, instalador/tela/escolhas.py, tests/escolhas.test.py, tests/atualizar.test.py
