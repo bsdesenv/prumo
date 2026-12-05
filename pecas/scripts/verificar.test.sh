@@ -34,13 +34,19 @@ conferir() {
   verificador=$1
   fixture=$2
   espera=${3:-}
+  codigo=${4:-}
   nome=$(basename "$fixture")
 
-  case "$nome" in
-    reprova-*) esperado=1 ;;
-    passa-*)   esperado=0 ;;
-    *) echo "fixture sem prefixo reprova-/passa-: $fixture" >&2; falhou=$((falhou + 1)); return ;;
-  esac
+  # O quarto argumento fixa o codigo esperado para a fixture que nao leva o prefixo (`degrau-*`).
+  if [ -n "$codigo" ]; then
+    esperado=$codigo
+  else
+    case "$nome" in
+      reprova-*) esperado=1 ;;
+      passa-*)   esperado=0 ;;
+      *) echo "fixture sem prefixo reprova-/passa-: $fixture" >&2; falhou=$((falhou + 1)); return ;;
+    esac
+  fi
 
   saida=$(sh "$verificador" "$fixture" 2>&1)
   obtido=$?
@@ -90,6 +96,8 @@ fi
 if [ -f "$DIR/verificar-plano.sh" ]; then
   for f in "$DIR"/fixtures/plano/*.md; do
     [ -f "$f" ] || continue
+    # As `degrau-*` nao levam o prefixo: o codigo esperado de cada uma esta no bloco logo abaixo.
+    case "$(basename "$f")" in degrau-*) continue ;; esac
     espera=$(sed -n 's/^<!-- espera: \(.*\) -->$/\1/p' "$f")
     if [ -z "$espera" ]; then
       falhou=$((falhou + 1))
@@ -99,6 +107,22 @@ if [ -f "$DIR/verificar-plano.sh" ]; then
     fi
     conferir "$DIR"/verificar-plano.sh "$f" "$espera"
   done
+
+  # O degrau (D3 a D5 do plano o-leve-primeiro): a pergunta do `decidir` e o tamanho do `pleno`. Cada
+  # fixture `degrau-*` traz o `espera` e, aqui, o codigo de saida dela: `degrau_caso <nome> <codigo>`.
+  degrau_caso() {
+    f="$DIR/fixtures/plano/$1.md"
+    espera=$(sed -n 's/^<!-- espera: \(.*\) -->$/\1/p' "$f")
+    if [ -z "$espera" ]; then
+      falhou=$((falhou + 1))
+      falhas="${falhas}  $1.md: fixture de plano sem <!-- espera: ... -->
+"
+      return
+    fi
+    conferir "$DIR"/verificar-plano.sh "$f" "$espera" "$2"
+  }
+  degrau_caso degrau-sem-alternativa 1
+  degrau_caso degrau-ok 0
 else
   printf 'aviso: verificar-plano.sh ausente; casos de plano pulados\n' >&2
 fi

@@ -221,7 +221,7 @@ limite: 3
 devs: 1
 justificativa: frente A, depois do 041226-4; o dev 2 está na frente B. Validador, textos, peças e medidor abrem juntos
 
-### T-701 — O validador cobra o degrau [pendente]
+### T-701 — O validador cobra o degrau [concluida]
 - refs: AC-701, AC-702
 - depende: -
 - escreve: pecas/scripts/verificar-plano.sh, pecas/scripts/verificar.test.sh, pecas/scripts/fixtures/plano/degrau-sem-alternativa.md, pecas/scripts/fixtures/plano/degrau-ok.md

@@ -31,6 +31,11 @@ function trim(s) {
 function erro(msg) {
   erros[++nerros] = msg
 }
+# O degrau fala por erro no plano com `Verificação:` e por aviso nos mais antigos (D5).
+function degrau(msg) {
+  if (anyver) erro(msg)
+  else avdegrau = avdegrau (avdegrau == "" ? "" : "; ") msg
+}
 function par(i, j) {
   return (i < j) ? i SUBSEP j : j SUBSEP i
 }
@@ -69,6 +74,8 @@ function flush(   i, n, p, c) {
     erro(tid[atual] ": verifica com placeholder")
   if (contexto[atual] ~ /TODO|similar a tarefa|similar à tarefa|ajustar conforme/)
     erro(tid[atual] ": contexto com placeholder")
+  if (jpleno[atual] ~ /TODO|similar a tarefa|similar à tarefa|ajustar conforme/ || index(jpleno[atual], "<") || index(jpleno[atual], ">"))
+    erro(tid[atual] ": justificativa_pleno com placeholder")
   if (motivo_depende[atual] ~ /TODO|similar a tarefa|similar à tarefa|ajustar conforme/)
     erro(tid[atual] ": motivo_depende com placeholder")
   # O degrau sai do que resta decidir: acima do mecanico, a tarefa nomeia a decisao. Tarefa
@@ -133,7 +140,7 @@ function flush(   i, n, p, c) {
 BEGIN {
   inbloco = 0; viu = 0; atual = 0; nt = 0; nerros = 0; limite = 0
   justificativa = ""; parada = ""; motivo = ""; aviso = ""; cerca = 0
-  curac = ""; emv = 0; nac = 0
+  curac = ""; emv = 0; nac = 0; anyver = 0; avdegrau = ""
   devs_v = ""; hubs_v = ""; nhub = 0; curus = ""
 }
 {
@@ -168,7 +175,7 @@ BEGIN {
       # Corpo do AC. `Verificação:` marca o formato novo; antes dela, cada `Então` e `E` (com ou sem
       # negrito) e uma clausula; depois, o item numerado so conta se traz um comando entre crases.
       chk = line " "
-      if (chk ~ /^[ \t]*(\*\*)?Verificação:(\*\*)?[ \t]/) { temver[curac] = 1; emv = 1 }
+      if (chk ~ /^[ \t]*(\*\*)?Verificação:(\*\*)?[ \t]/) { temver[curac] = 1; emv = 1; anyver = 1 }
       else if (emv) {
         if (chk ~ /^[ \t]*[0-9]+[.)][ \t]/ && chk ~ /`[^`]+`/) nitem[curac]++
       }
@@ -228,7 +235,7 @@ BEGIN {
       }
       else erro("campo de cabecalho desconhecido: " campo)
     } else {
-      if (campo !~ /^(refs|depende|escreve|possui|le|contexto|prova|verifica|executor|decidir|motivo_depende|frente)$/) {
+      if (campo !~ /^(refs|depende|escreve|possui|le|contexto|prova|verifica|executor|decidir|motivo_depende|frente|justificativa_pleno)$/) {
         erro(tid[atual] ": campo desconhecido: " campo)
       } else if (++visto_t[atual, campo] > 1) {
         erro(tid[atual] ": campo duplicado: " campo)
@@ -244,6 +251,7 @@ BEGIN {
       else if (campo == "motivo_depende") motivo_depende[atual] = valor
       else if (campo == "decidir") decidir[atual] = valor
       else if (campo == "frente") frente[atual] = valor
+      else if (campo == "justificativa_pleno") jpleno[atual] = valor
     }
     next
   }
@@ -483,6 +491,56 @@ END {
   }
   if (antigo != "") aviso = aviso (aviso == "" ? "" : "; ") "formato antigo: " antigo " sem Verificação:"
 
+  # O degrau (D3 a D5): a forma do `decidir` e o tamanho do `pleno`, na tarefa aberta. A concluida
+  # fica isenta. O diretorio no `escreve` e o caminho com `/` no fim, como diz o feature.md.
+  for (i = 1; i <= nt; i++) {
+    ex = executor[i]
+    if (ex ~ /^(sessao|sessão|principal)$/) ex = "sessao"
+    if (ex != "mecanico" && ex != "pleno" && ex != "sessao") continue
+    ntot[ex]++
+    if (status[i] == "concluida") continue
+    naberta++; nab[ex]++
+    dv = decidir[i]
+    if (dv ~ /TODO|similar a tarefa|similar à tarefa|ajustar conforme/ || index(dv, "<") || index(dv, ">")) continue
+    vazio = (dv == "" || dv == "-" || tolower(dv) ~ /^(nada|nenhum|nenhuma)([^a-z]|$)/)
+    if (ex == "mecanico" && !vazio)
+      degrau(tid[i] ": mecanico com decidir cheio: se ha decisao, o degrau esta errado; use pleno com a pergunta do degrau, ou deixe decidir -")
+    if (ex != "pleno") continue
+    if (!vazio) {
+      forma = 0
+      na = split("pergunta:|depuração:|portabilidade:|código não lido:|trava:", pref, "|")
+      for (k = 1; k <= na; k++) {
+        if (index(dv, pref[k]) != 1) continue
+        resto = substr(dv, length(pref[k]) + 1)
+        if (k == 1) {
+          nalt = 0
+          nr = split(resto, alt, "|")
+          for (m = 1; m <= nr; m++) if (trim(alt[m]) != "") nalt++
+          if (nalt >= 2) forma = 1
+        } else if (trim(resto) != "") forma = 1
+      }
+      if (!forma)
+        degrau(tid[i] ": decidir do pleno sem pergunta nem prefixo: use `pergunta: A | B` com duas alternativas ou mais, ou comece por depuração:, portabilidade:, código não lido: ou trava:")
+      if (dv ~ /(^|[^A-Za-z0-9_])D[0-9]+/)
+        degrau(tid[i] ": decidir cita decisao do plano (D<n>): a decisao tomada vai em contexto, e a tarefa que so a aplica e do mecanico")
+    }
+    jp = trim(jpleno[i])
+    liberada = (jp != "" && jp != "-")
+    temdir = ""
+    for (x = 1; x <= nw[i]; x++) if (temdir == "" && substr(w[i, x], length(w[i, x]), 1) == "/") temdir = w[i, x]
+    if (nw[i] > 5) {
+      if (liberada) libera[++nj] = tid[i] ": " jp
+      else degrau(tid[i] ": pleno com " nw[i] " caminhos no escreve (limite 5): separe a repeticao numa tarefa do mecanico que dependa desta e cite o molde por arquivo:linha, ou justifique em justificativa_pleno:")
+    }
+    if (temdir != "") {
+      if (liberada) { if (nw[i] <= 5) libera[++nj] = tid[i] ": " jp }
+      else degrau(tid[i] ": pleno com diretorio no escreve (" temdir "): liste os arquivos, ou separe a repeticao numa tarefa do mecanico que dependa desta e cite o molde por arquivo:linha, ou justifique em justificativa_pleno:")
+    }
+  }
+  if (avdegrau != "") aviso = aviso (aviso == "" ? "" : "; ") "degrau em plano sem Verificação: " avdegrau
+  if (naberta > 0 && nab["pleno"] * 2 > naberta)
+    aviso = aviso (aviso == "" ? "" : "; ") "pleno em " nab["pleno"] " de " naberta " tarefas abertas: mais da metade, confira a pergunta do degrau"
+
   nome = arquivo; sub(/^.*\//, "", nome)
   if (nerros > 0) {
     for (e = 1; e <= nerros; e++) print "FALHA  " nome ": " erros[e]
@@ -492,6 +550,12 @@ END {
 
   printf "plano ok: %s: %d tarefas, %d etapas, etapa 1 com %d (limite %d), caminho critico %d\n", nome, nt, maxetapa, largura[1], limite, maxetapa
   if (aviso != "") print "AVISO  " nome ": " aviso
+  linha = ""
+  nl = split("mecanico pleno sessao", exs, " ")
+  for (k = 1; k <= nl; k++)
+    if (ntot[exs[k]] > 0) linha = linha (linha == "" ? "" : ", ") exs[k] " " nab[exs[k]] + 0 "/" ntot[exs[k]]
+  if (linha != "") print "  executores (abertas/total): " linha
+  for (k = 1; k <= nj; k++) print "  justificativa_pleno " libera[k]
   for (etapaAtual = 1; etapaAtual <= maxetapa; etapaAtual++) {
     linha = "  etapa " etapaAtual ":"
     count = 0
