@@ -556,3 +556,10 @@ motivo_serial: a T-700 conserta a suíte, que toda etapa precisa verde
   contrato. Hoje a regra (`pecas/spec/SKILL.md:130`) fala só do que bloqueia ou muda contrato, e o retorno da
   peça `etapa` (`pecas/claude/agents/etapa.md:52-57`: STATUS, FEITO, PROVA, DESVIOS, SUBIDAS e RESTA) não
   tem campo para esse achado. As duas peças são da frente A, e fica com ela escrever a regra.
+- **05/12/2026, T-712: o condutor da sessão pesada é uma `etapa`, e a `etapa` não pode chamar outra.**
+  A regra 4 de "Conduzir a fase" (`pecas/spec/SKILL.md:147`) manda a condução a um subagente do tipo `etapa`,
+  que "manda cada etapa num subagente `etapa` novo". A própria peça proíbe isso: "Chamar outra `etapa`,
+  nunca" (`pecas/claude/agents/etapa.md:45`). Na etapa 11 desta frente, o condutor, aberto como `etapa`,
+  seguiu a peça: rodou a T-712 ele mesmo, delegando ao `mecanico`, sem a `etapa` aninhada. Não bloqueia a
+  frente B. As duas peças são da frente A, e fica com ela decidir entre um tipo próprio de condutor ou a
+  exceção escrita na `etapa`.
