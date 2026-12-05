@@ -1040,33 +1040,6 @@ with tempfile.TemporaryDirectory() as t:
     conferir("sem a trava no disco, o atualizar nao copia instancia nenhuma: so a peca que falta pede",
              "que a trava usa" not in r.stdout and not os.path.exists(os.path.join(pr, INST_RT[0])))
 
-# Quem usa o Claude Code continua detectado: o CLAUDE.md da raiz, ou arquivo sob .claude/ que nao seja de sinal
-# runtime nem artefato da trava, com marca do kit ou sem ela; o settings.json e a trava, de sinal runtime, nao contam
-with tempfile.TemporaryDirectory() as t:
-    sem_marca = os.path.join(t, "a")
-    for d in INST_RT + TRAVA_RT + [".claude/hooks/safety-net.log", ".claude/hooks/__pycache__/x.pyc"]:
-        escrever(os.path.join(sem_marca, d), "x\n")
-    com_peca = os.path.join(t, "b")
-    escrever(os.path.join(com_peca, ".claude/hooks/aviso-plano.py"), "x\n")
-    do_time = os.path.join(t, "c")  # o clone do time: settings.json e commands/ no git, sem peca do kit
-    escrever(os.path.join(do_time, ".claude/settings.json"), "{}\n")
-    escrever(os.path.join(do_time, ".claude/commands/deploy.md"), "x\n")
-    com_md = os.path.join(t, "d")
-    escrever(os.path.join(com_md, "CLAUDE.md"), "x\n")
-    escrever(os.path.join(com_md, INST_RT[0]), "{}\n")
-    sys.path.insert(0, AQUI)
-    import atualizar as _atu
-    sn = {k: _atu.sinais(v, {}) for k, v in (("a", sem_marca), ("b", com_peca), ("c", do_time), ("d", com_md))}
-    conferir("sinais: .claude/ so com o settings.json, a trava e os artefatos dela nao e Claude Code, e o runtime nao vale sem runtime",
-             sn["a"]["claude"] is False and sn["a"]["runtime"] is False)
-    conferir("sinais: o projeto que usa o Claude Code continua detectado, com marca do kit ou sem ela",
-             sn["b"]["claude"] and sn["b"]["runtime"] and sn["c"]["claude"] and sn["c"]["runtime"])
-    conferir("sinais: o CLAUDE.md da raiz marca o Claude", sn["d"]["claude"] and sn["d"]["runtime"])
-    conferir("sinais: a resposta vence a deteccao, e runtime vale com qualquer um dos dois",
-             _atu.sinais(sem_marca, {"runtimes": ["opencode"]}) == dict(sn["a"], opencode=True, runtime=True)
-             and _atu.sinais(com_peca, {"runtimes": ["opencode"]})["claude"] is False
-             and _atu.sinais(com_peca, {"runtimes": []})["runtime"] is False)
-
 shutil.rmtree(exp_tmp, ignore_errors=True)
 # --- a apresentação: cor só em TTY; fora dele, a saída segue como sempre ---
 tmp = tempfile.mkdtemp(prefix="atualizar-tty-")
@@ -1149,15 +1122,8 @@ try:
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 
-# --- requer, direto na funcao ---
 sys.path.insert(0, AQUI)
 import atualizar as _mod
-
-_peça = {"sinal": "claude", "requer": ["custo", "rodape"]}
-conferir("requer: os dois desligados deixam a peca fora",
-         _mod.desligada(_peça, {"opcionais": {"custo": False, "rodape": False}}))
-conferir("requer: um ligado mantem a peca",
-         not _mod.desligada(_peça, {"opcionais": {"custo": True, "rodape": False}}))
 
 # --- escolhas: num worktree, o .git é arquivo, e a escolha nova de versionar sai igual ---
 import tempfile as _tf_wt
@@ -1261,6 +1227,9 @@ ONDE_MORA = {
     "instalador.borda.fonte": ("KIT", "GIT", "_PACOTE", "usar", "blob", "modo_git", "pacote", "_ler_pacote",
                                "historico", "executavel", "alteradas", "sujas", "texto_do_blob"),
     "instalador.nucleo.caminhos": ("nome",),
+    "instalador.borda.projeto": ("OCULTA", "MEDIDOR", "sinais", "atribuicao", "opencode_2", "precos_do_projeto",
+                                 "pecas"),
+    "instalador.nucleo.estado": ("desligada",),
 }
 COM_KIT_DA_CARGA = ("KIT", "GIT")
 with open(os.path.join(AQUI, "atualizar.py"), encoding="utf-8") as _f:

@@ -390,7 +390,7 @@ motivo_serial: a T-700 conserta a suíte, que toda etapa precisa verde
 - executor: pleno
 - decidir: código não lido: como o modo pacote (modo_git, _ler_pacote e o historico/) reconhece um kit, para montar o segundo kit do tests/fonte.test.py
 
-### T-705 — A classificação vai para a borda, e a peça desligada para o núcleo [pendente]
+### T-705 — A classificação vai para a borda, e a peça desligada para o núcleo [concluida]
 - refs: AC-703, AC-705
 - depende: T-704
 - escreve: atualizar.py, instalador/borda/projeto.py, instalador/nucleo/estado.py, tests/projeto.test.py, tests/estado.test.py, tests/atualizar.test.py
