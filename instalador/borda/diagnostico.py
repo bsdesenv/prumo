@@ -1,0 +1,84 @@
+"""Diagnóstico e cópia das peças do kit no projeto: cada peça cai num estado, e a cópia que sai vai antes a
+um backup em ~/backups-ia.
+
+Lê o projeto e o kit. O kit vem de `fonte.KIT` na hora da chamada, nunca por import de nome. A peça
+desligada é regra do núcleo, em `nucleo/estado.py`; a migração do pré-commit, em `borda/migracao.py`.
+"""
+import os
+import re
+import shutil
+import tarfile
+import time
+
+from instalador.borda import fonte
+from instalador.borda.fonte import blob, executavel, historico
+from instalador.borda.migracao import migravel_hook
+from instalador.borda.projeto import pecas, sinais
+from instalador.nucleo.estado import desligada
+
+
+def diagnosticar(proj, respostas):
+    tem = sinais(proj, respostas)
+    itens, pastas = [], {}
+    for p in pecas(proj):
+        origem = os.path.join(fonte.KIT, p["origem"])
+        if p.get("pasta"):
+            pastas.setdefault(p["pasta"], set()).add(p["destino"])
+        if not tem[p["sinal"]] or desligada(p, respostas):
+            estado = "fora"
+        elif not os.path.exists(p["destino"]):
+            estado = "falta"
+        else:
+            b = blob(p["destino"])
+            if b == blob(origem):
+                estado = "modo" if executavel(origem) and not executavel(p["destino"]) else "ok"
+            elif b in historico(p["origem"]):
+                estado = "defasada"
+            else:
+                estado = "editada"
+        itens.append(dict(p, estado=estado))
+    for pasta, esperados in pastas.items():
+        if os.path.isdir(pasta):
+            for raiz, dirs, arqs in os.walk(pasta):
+                dirs[:] = [d for d in dirs if d != "__pycache__"]
+                for a in arqs:
+                    c = os.path.join(raiz, a)
+                    if c not in esperados:
+                        itens.append({"origem": None, "destino": c, "grupo": None, "sinal": None, "estado": "sobra"})
+    for i in itens:  # antes dos grupos parados: a lista migrada não pode travar o grupo do pre-commit
+        if migravel_hook(i):
+            i["estado"] = "migrar"
+    parados = {i["grupo"] for i in itens if i["estado"] == "editada"}
+    tamanho = {}
+    for i in itens:
+        tamanho[i["grupo"]] = tamanho.get(i["grupo"], 0) + 1
+    for i in itens:  # grupo de uma peca so nao precisa de nome na saida
+        i["sozinha"] = tamanho[i["grupo"]] == 1
+    return itens, parados
+
+
+def copiar(i):
+    """A copia do kit no lugar da do projeto, com o bit de execucao da origem."""
+    origem = os.path.join(fonte.KIT, i["origem"])
+    os.makedirs(os.path.dirname(i["destino"]) or ".", exist_ok=True)
+    shutil.copyfile(origem, i["destino"])
+    if executavel(origem):
+        os.chmod(i["destino"], os.stat(i["destino"]).st_mode | 0o111)
+
+
+def fazer_backup(proj, caminhos):
+    """Tar com as copias que saem, antes de escrever. Devolve o caminho, ou None quando nao pôde ser
+    gravado: sem backup, nada se troca."""
+    pasta = os.path.join(os.path.expanduser("~"), "backups-ia")
+    slug = re.sub(r"[^A-Za-z0-9]", "-", os.path.basename(proj.rstrip(os.sep)))
+    destino = os.path.join(pasta, "prumo-atualizacao-%s-%s.tgz" % (slug, time.strftime("%Y%m%d-%H%M%S")))
+    try:
+        os.makedirs(pasta, mode=0o700, exist_ok=True)
+        fd = os.open(destino, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        os.fchmod(fd, 0o600)  # 0600 desde o primeiro byte; o que ja existia mantem o modo no open
+        with os.fdopen(fd, "wb") as bruto, tarfile.open(fileobj=bruto, mode="w:gz") as tar:
+            for c in caminhos:
+                tar.add(c, arcname=os.path.relpath(c, proj), recursive=False)
+    except (OSError, tarfile.TarError):
+        return None
+    return destino

@@ -412,7 +412,7 @@ motivo_serial: a T-700 conserta a suíte, que toda etapa precisa verde
 - verifica: python3 tests/atualizar-caracterizacao.test.py && python3 tests/arquitetura.test.py && python3 tests/atualizar.test.py && python3 tests/atualizar-ajustes.test.py
 - executor: mecanico
 
-### T-707 — O diagnóstico, a cópia e o backup vão para a borda [pendente]
+### T-707 — O diagnóstico, a cópia e o backup vão para a borda [concluida]
 - refs: AC-703
 - depende: T-706
 - escreve: atualizar.py, instalador/borda/diagnostico.py, instalador/nucleo/caminhos.py, tests/atualizar.test.py

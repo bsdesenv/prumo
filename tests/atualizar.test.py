@@ -1226,7 +1226,7 @@ import importlib
 ONDE_MORA = {
     "instalador.borda.fonte": ("KIT", "GIT", "_PACOTE", "usar", "blob", "modo_git", "pacote", "_ler_pacote",
                                "historico", "executavel", "alteradas", "sujas", "texto_do_blob"),
-    "instalador.nucleo.caminhos": ("nome",),
+    "instalador.nucleo.caminhos": ("nome", "citadas"),
     "instalador.borda.projeto": ("OCULTA", "MEDIDOR", "sinais", "atribuicao", "opencode_2", "precos_do_projeto",
                                  "pecas"),
     "instalador.nucleo.estado": ("desligada",),
@@ -1234,6 +1234,7 @@ ONDE_MORA = {
     "instalador.nucleo.features": ("inserir_devs",),
     "instalador.borda.migracao": ("VALIDADOR", "ler_texto", "base_do_hook", "migravel_hook", "migrar_hook", "sem_devs",
                                   "migrar_features"),
+    "instalador.borda.diagnostico": ("diagnosticar", "copiar", "fazer_backup"),
 }
 COM_KIT_DA_CARGA = ("KIT", "GIT")
 with open(os.path.join(AQUI, "atualizar.py"), encoding="utf-8") as _f:

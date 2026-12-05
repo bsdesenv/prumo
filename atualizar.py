@@ -69,22 +69,20 @@ import fnmatch
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
-import tarfile
-import time
 
 KIT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, KIT)  # o instalador/ é do kit, mesmo quando o script é chamado por link
 from instalador import problemas as problemas_mod  # noqa: E402
 from instalador import respostas as respostas_mod  # noqa: E402
 from instalador import versao as versao_mod  # noqa: E402
+from instalador.borda.diagnostico import copiar, diagnosticar, fazer_backup  # noqa: E402,F401
 from instalador.borda import fonte  # noqa: E402
 from instalador.borda.fonte import alteradas, blob, executavel, historico, sujas, texto_do_blob  # noqa: E402,F401
 from instalador.borda.migracao import VALIDADOR, base_do_hook, ler_texto, migravel_hook, migrar_features, migrar_hook, sem_devs  # noqa: E402,F401
-from instalador.borda.projeto import MEDIDOR, OCULTA, atribuicao, opencode_2, precos_do_projeto, pecas, sinais  # noqa: E402,F401
-from instalador.nucleo.caminhos import nome  # noqa: E402
+from instalador.borda.projeto import MEDIDOR, OCULTA, atribuicao, opencode_2, precos_do_projeto, sinais  # noqa: E402,F401
+from instalador.nucleo.caminhos import citadas, nome  # noqa: E402,F401
 from instalador.nucleo.estado import desligada  # noqa: E402,F401
 from instalador.nucleo.features import inserir_devs  # noqa: E402,F401
 from instalador.nucleo.pre_commit import HOOK_ORIGEM, LISTAS_HOOK, listas_do_hook, migracao_do_hook  # noqa: E402,F401
@@ -461,82 +459,6 @@ def linha_escolhas(proj, gravado):
     resumo = " · ".join(partes) or "sem escolhas gravadas"
     return problemas_mod.comando(f"escolhas  {resumo}. Para mudar: {problemas_mod.NPX} instalar "
             f"--projeto {proj} --reconfigurar")
-
-
-def diagnosticar(proj, respostas):
-    tem = sinais(proj, respostas)
-    itens, pastas = [], {}
-    for p in pecas(proj):
-        origem = os.path.join(KIT, p["origem"])
-        if p.get("pasta"):
-            pastas.setdefault(p["pasta"], set()).add(p["destino"])
-        if not tem[p["sinal"]] or desligada(p, respostas):
-            estado = "fora"
-        elif not os.path.exists(p["destino"]):
-            estado = "falta"
-        else:
-            b = blob(p["destino"])
-            if b == blob(origem):
-                estado = "modo" if executavel(origem) and not executavel(p["destino"]) else "ok"
-            elif b in historico(p["origem"]):
-                estado = "defasada"
-            else:
-                estado = "editada"
-        itens.append(dict(p, estado=estado))
-    for pasta, esperados in pastas.items():
-        if os.path.isdir(pasta):
-            for raiz, dirs, arqs in os.walk(pasta):
-                dirs[:] = [d for d in dirs if d != "__pycache__"]
-                for a in arqs:
-                    c = os.path.join(raiz, a)
-                    if c not in esperados:
-                        itens.append({"origem": None, "destino": c, "grupo": None, "sinal": None, "estado": "sobra"})
-    for i in itens:  # antes dos grupos parados: a lista migrada não pode travar o grupo do pre-commit
-        if migravel_hook(i):
-            i["estado"] = "migrar"
-    parados = {i["grupo"] for i in itens if i["estado"] == "editada"}
-    tamanho = {}
-    for i in itens:
-        tamanho[i["grupo"]] = tamanho.get(i["grupo"], 0) + 1
-    for i in itens:  # grupo de uma peca so nao precisa de nome na saida
-        i["sozinha"] = tamanho[i["grupo"]] == 1
-    return itens, parados
-
-
-def copiar(i):
-    """A copia do kit no lugar da do projeto, com o bit de execucao da origem."""
-    origem = os.path.join(KIT, i["origem"])
-    os.makedirs(os.path.dirname(i["destino"]) or ".", exist_ok=True)
-    shutil.copyfile(origem, i["destino"])
-    if executavel(origem):
-        os.chmod(i["destino"], os.stat(i["destino"]).st_mode | 0o111)
-
-
-def fazer_backup(proj, caminhos):
-    """Tar com as copias que saem, antes de escrever. Devolve o caminho, ou None quando nao pôde ser
-    gravado: sem backup, nada se troca."""
-    pasta = os.path.join(os.path.expanduser("~"), "backups-ia")
-    slug = re.sub(r"[^A-Za-z0-9]", "-", os.path.basename(proj.rstrip(os.sep)))
-    destino = os.path.join(pasta, "prumo-atualizacao-%s-%s.tgz" % (slug, time.strftime("%Y%m%d-%H%M%S")))
-    try:
-        os.makedirs(pasta, mode=0o700, exist_ok=True)
-        fd = os.open(destino, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        os.fchmod(fd, 0o600)  # 0600 desde o primeiro byte; o que ja existia mantem o modo no open
-        with os.fdopen(fd, "wb") as bruto, tarfile.open(fileobj=bruto, mode="w:gz") as tar:
-            for c in caminhos:
-                tar.add(c, arcname=os.path.relpath(c, proj), recursive=False)
-    except (OSError, tarfile.TarError):
-        return None
-    return destino
-
-
-def citadas(proj, caminhos):
-    """Os nomes (relativos ao projeto) que o --trocar cita, como o diagnostico os mostra."""
-    saida = set()
-    for dado in caminhos:
-        caminho = os.path.expanduser(dado)
-        saida.add(nome(proj, caminho if os.path.isabs(caminho) else os.path.normpath(os.path.join(proj, caminho))))
-    return saida
 
 
 def perguntar_peca(proj, i, itens):
