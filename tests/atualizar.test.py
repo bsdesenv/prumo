@@ -1131,55 +1131,6 @@ _ajuda = subprocess.run([sys.executable, os.path.join(AQUI, "atualizar.py"), "--
 conferir("escolhas: o help não promete deixar as cópias de fora",
          "sem aplicar as copias" not in _ajuda and "aplica o que a resposta muda" in " ".join(_ajuda.split()))
 
-# --- hooks_devidos: peça falta/sobra não ganha fiação; presente ganha ---
-import tempfile as _tf
-with _tf.TemporaryDirectory() as _tp:
-    _proj = os.path.join(_tp, "p")
-    os.makedirs(os.path.join(_proj, ".claude", "hooks"))
-    escrever(os.path.join(_proj, ".claude", "settings.json"), "{}\n")
-    _faltante = os.path.join(_proj, ".claude", "hooks", "aviso-contexto.py")
-    _presente = os.path.join(_proj, ".claude", "hooks", "aviso-lote.py")
-    _faltante_rel = os.path.relpath(_faltante, _proj)
-    _presente_rel = os.path.relpath(_presente, _proj)
-    _itens = [{"destino": _faltante, "estado": "falta"},
-              {"destino": _presente, "estado": "editada"}]
-    _devidos = _mod.hooks_devidos(_proj, _itens)
-    conferir("hooks_devidos: peça falta não entra na fiação do settings",
-             not any(d[1] == _faltante_rel for d in _devidos))
-    conferir("hooks_devidos: peça presente no grupo parado continua devida",
-             any(d[1] == _presente_rel for d in _devidos))
-    _itens[0]["estado"] = "ok"
-    _devidos = _mod.hooks_devidos(_proj, _itens)
-    conferir("hooks_devidos: a peça que deixou de faltar entra na próxima execução",
-             any(d[1] == _faltante_rel for d in _devidos))
-
-# --- hooks_orfaos: acusa só o comando que barra, o do formato antigo que cita peça fora ---
-with _tf.TemporaryDirectory() as _tp:
-    _proj = os.path.join(_tp, "p")
-    os.makedirs(os.path.join(_proj, ".claude", "hooks"))
-    _ant = 'python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-lote.py"'
-    _novo = '[ -f "$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-lote.py" ] || exit 0; ' + _ant
-    _item = lambda estado: [{"destino": os.path.join(_proj, ".claude", "hooks", "aviso-lote.py"), "estado": estado}]
-    _cfg = lambda cmd, status=None: json.dumps({"hooks": {"PostToolBatch": [{"hooks": [{"type": "command", "command": cmd}]}]},
-                                                **({"statusLine": {"type": "command", "command": status}} if status else {})})
-    escrever(os.path.join(_proj, ".claude", "settings.json"), _cfg(_ant))
-    conferir("hooks_orfaos: o comando antigo que cita peça fora é acusado, com evento e peça",
-             _mod.hooks_orfaos(_proj, _item("fora")) == [("PostToolBatch", _ant, ".claude/hooks/aviso-lote.py")])
-    conferir("hooks_orfaos: o arquivo que falta no disco não conta, nem o que tem edição ou está em dia",
-             all(_mod.hooks_orfaos(_proj, _item(e)) == [] for e in ("falta", "editada", "defasada", "ok", "sobra")))
-    escrever(os.path.join(_proj, ".claude", "settings.json"), _cfg(_novo))
-    conferir("hooks_orfaos: o comando novo, que confere a peça, não é acusado, nem com a peça fora",
-             _mod.hooks_orfaos(_proj, _item("fora")) == [])
-    escrever(os.path.join(_proj, ".claude", "settings.json"), _cfg(_novo, 'python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-lote.py"'))
-    conferir("hooks_orfaos: o statusLine no formato antigo é acusado, com evento None",
-             _mod.hooks_orfaos(_proj, _item("fora")) == [(None, 'python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-lote.py"',
-                                                          ".claude/hooks/aviso-lote.py")])
-    escrever(os.path.join(_proj, ".claude", "settings.json"), _cfg(_ant))
-    conferir("hooks_orfaos: o comando antigo de peça dentro segue reconhecido na fiação, sem trocar",
-             _mod.hooks_orfaos(_proj, _item("ok")) == [] and not any(d[1] == ".claude/hooks/aviso-lote.py"
-                                                                      for d in _mod.hooks_devidos(_proj, _item("ok"))
-                                                                      if d[0] == "PostToolBatch"))
-
 # --- onde mora: cada nome movido está em vars() do módulo da tabela, a função tem nele o seu
 # __module__, e o atualizar.py não define o nome no topo (pelo AST), salvo o KIT e o GIT do kit da carga ---
 import ast
@@ -1202,7 +1153,10 @@ ONDE_MORA = {
     "instalador.tela.relatorio": ("_conta", "imprimir_detalhe", "imprimir_resumo_tty", "imprimir_final_tty",
                                   "frase_de_atualizacao"),
     "instalador.nucleo.allows": ("citados", "partes", "padrao", "cobre"),
-    "instalador.borda.settings": ("ler_settings", "allows_devidos", "acertar_allows"),
+    "instalador.nucleo.hooks": ("entradas", "ganchos", "confere"),
+    "instalador.borda.settings": ("ler_settings", "allows_devidos", "acertar_allows", "hooks_orfaos",
+                                  "instancias_runtime", "copiar_instancias", "trocar_orfaos", "hooks_devidos",
+                                  "ligar_hooks"),
 }
 COM_KIT_DA_CARGA = ("KIT", "GIT")
 with open(os.path.join(AQUI, "atualizar.py"), encoding="utf-8") as _f:

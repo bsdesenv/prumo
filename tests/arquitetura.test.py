@@ -36,8 +36,6 @@ CAMADAS = ("nucleo", "borda", "tela")
 # ou menos, e nada entra com data depois de DATA_LIMITE. Cada entrada: caminho (a partir da raiz do
 # kit, com "/"), data (dd/mm/aaaa) e motivo.
 LISTA = [
-    ("atualizar.py", "04/12/2026",
-     "entrada do atualizar, que ainda guarda os grupos que vão para as camadas"),
     ("instalar.py", "04/12/2026",
      "entrada do instalar, ainda inteira, a dividir depois"),
     ("instalador/problemas.py", "04/12/2026",
@@ -501,10 +499,9 @@ def main():
     faltam = [c for c in CAMADAS if not os.path.isfile(os.path.join(AQUI, "instalador", c, "__init__.py"))]
     conferir("camadas: nucleo, borda e tela existem em instalador/, cada uma com __init__.py",
              not faltam, ["sem __init__.py: %s" % ", ".join(faltam)])
-    conferir("lista datada: nasce com atualizar.py, instalar.py e instalador/problemas.py, datados de "
-             "04/12/2026",
-             [(e[0], e[1]) for e in LISTA] == [("atualizar.py", "04/12/2026"),
-                                              ("instalar.py", "04/12/2026"),
+    conferir("lista datada: tem instalar.py e instalador/problemas.py, datados de 04/12/2026; o atualizar.py saiu "
+             "ao chegar a 600 linhas",
+             [(e[0], e[1]) for e in LISTA] == [("instalar.py", "04/12/2026"),
                                               ("instalador/problemas.py", "04/12/2026")])
     for regra in sorted(REGRAS):
         achados = REGRAS[regra](AQUI, LISTA)
@@ -555,12 +552,12 @@ def main():
     # Regra 4: a lista.
     mutante(4, "arquivo da lista que encolheu a 600 linhas",
             [("cortar", "instalador/problemas.py", TETO)], "instalador/problemas.py")
-    mutante(4, "entrada com data depois de 04/12/2026", [], "atualizar.py",
-            lista_troca=("data", "atualizar.py", "05/12/2026"))
+    mutante(4, "entrada com data depois de 04/12/2026", [], "instalar.py",
+            lista_troca=("data", "instalar.py", "05/12/2026"))
     controle(4, "arquivo da lista com 601 linhas segue na lista",
              [("cortar", "instalador/problemas.py", TETO + 1)])
     controle(4, "entrada datada de 04/12/2026 passa", [],
-             lista_troca=("data", "atualizar.py", "04/12/2026"))
+             lista_troca=("data", "instalar.py", "04/12/2026"))
 
     # Regra 5: a docstring.
     mutante(5, "módulo de camada sem docstring", [("substituir", SEMENTE, DOC_SEMENTE, "")], SEMENTE)
