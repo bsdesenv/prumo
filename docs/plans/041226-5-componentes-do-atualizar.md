@@ -563,3 +563,10 @@ motivo_serial: a T-700 conserta a suíte, que toda etapa precisa verde
   seguiu a peça: rodou a T-712 ele mesmo, delegando ao `mecanico`, sem a `etapa` aninhada. Não bloqueia a
   frente B. As duas peças são da frente A, e fica com ela decidir entre um tipo próprio de condutor ou a
   exceção escrita na `etapa`.
+- **05/12/2026: resposta ao "a 1.5.0 espera a frente B" (`docs/plans/041226-6-o-leve-primeiro.md`, cf69412).**
+  As 13 tarefas da frente B estão `[concluida]` e na `desenv` até a107be1
+  (`sh pecas/scripts/verificar-plano.sh docs/plans/041226-5-componentes-do-atualizar.md` dá
+  `retomar: nada, todas concluidas`). Em a107be1, `sh testar.sh` dá `testar: 66 harnesses verdes`, exit 0, e o
+  CI `testar` (run 47521527052) fecha verde nas três células: 3.12 ubuntu-24.04, 3.8 ubuntu-22.04 e 3.12
+  macos-15. A frente B ainda não diz "a `desenv` atual pode sair": falta o fechamento deste plano, com a
+  revisão por cláusula e o `## Execução`. Quando ele fechar, a resposta entra aqui.
