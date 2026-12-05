@@ -1180,17 +1180,6 @@ with _tf.TemporaryDirectory() as _tp:
                                                                       for d in _mod.hooks_devidos(_proj, _item("ok"))
                                                                       if d[0] == "PostToolBatch"))
 
-# --- allows_devidos: a instância não tem estado; o opcional desligado vem das respostas ---
-with _tf.TemporaryDirectory() as _tp:
-    _proj = os.path.join(_tp, "p")
-    escrever(os.path.join(_proj, ".claude", "settings.json"), json.dumps({"permissions": {"allow": []}}, indent=2) + "\n")
-    escrever(os.path.join(_proj, "spec", "_fontes", "verificar-template.sh"), "instancia\n")
-    _tpl = "spec/_fontes/verificar-template.sh"
-    conferir("allows_devidos: instância presente, com o opcional sem resposta, deve o allow",
-             any(d == _tpl for _, d in _mod.allows_devidos(_proj, [], {})))
-    conferir("allows_devidos: instância de opcional desligado, com o arquivo no disco, não deve o allow",
-             not any(d == _tpl for _, d in _mod.allows_devidos(_proj, [], {"opcionais": {"verificar-template": False}})))
-
 # --- onde mora: cada nome movido está em vars() do módulo da tabela, a função tem nele o seu
 # __module__, e o atualizar.py não define o nome no topo (pelo AST), salvo o KIT e o GIT do kit da carga ---
 import ast
@@ -1212,6 +1201,8 @@ ONDE_MORA = {
                                  "linha_escolhas", "perguntar_peca", "decidir", "em_tty"),
     "instalador.tela.relatorio": ("_conta", "imprimir_detalhe", "imprimir_resumo_tty", "imprimir_final_tty",
                                   "frase_de_atualizacao"),
+    "instalador.nucleo.allows": ("citados", "partes", "padrao", "cobre"),
+    "instalador.borda.settings": ("ler_settings", "allows_devidos", "acertar_allows"),
 }
 COM_KIT_DA_CARGA = ("KIT", "GIT")
 with open(os.path.join(AQUI, "atualizar.py"), encoding="utf-8") as _f:

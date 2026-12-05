@@ -65,10 +65,8 @@ Sai 0 quando nada ficou pendente; 1 quando ha o que aplicar (no diagnostico) ou 
 """
 import argparse
 import datetime as dt
-import fnmatch
 import json
 import os
-import re
 import sys
 
 KIT = os.path.dirname(os.path.abspath(__file__))
@@ -80,6 +78,7 @@ from instalador.borda import fonte  # noqa: E402
 from instalador.borda.fonte import alteradas, blob, executavel, historico, sujas, texto_do_blob  # noqa: E402,F401
 from instalador.borda.migracao import VALIDADOR, base_do_hook, ler_texto, migravel_hook, migrar_features, migrar_hook, sem_devs  # noqa: E402,F401
 from instalador.borda.projeto import MEDIDOR, OCULTA, atribuicao, opencode_2, precos_do_projeto, sinais  # noqa: E402,F401
+from instalador.borda.settings import acertar_allows, allows_devidos, ler_settings  # noqa: E402
 from instalador.nucleo.caminhos import citadas, nome  # noqa: E402,F401
 from instalador.nucleo.estado import desligada, problema_de  # noqa: E402,F401
 from instalador.nucleo.features import inserir_devs  # noqa: E402,F401
@@ -90,16 +89,6 @@ from instalador.tela.relatorio import frase_de_atualizacao, imprimir_detalhe, im
 GIT = fonte.usar(KIT)  # o kit desta carga: o fonte guarda o KIT e o GIT, e o instalar lê o GIT daqui
 
 ORDEM = ("migrar", "editada", "sobra", "defasada", "falta", "modo")
-
-
-def ler_settings(caminho):
-    """O settings.json como dict, ou None se falta, nao e JSON ou nao e objeto."""
-    try:
-        with open(caminho, encoding="utf-8") as f:
-            cfg = json.load(f)
-    except (OSError, ValueError):
-        return None
-    return cfg if isinstance(cfg, dict) else None
 
 
 def entradas(cfg):
@@ -286,111 +275,6 @@ def ligar_hooks(proj, devidos, aplicar):
                     alvo["hooks"].append(dict(hook))
             linhas.append(feito)
     if aplicar and len(pendentes) < len(devidos):
-        with open(caminho, "w", encoding="utf-8") as f:
-            f.write(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
-    return linhas, pendentes
-
-
-def citados(regra, destinos):
-    """Os destinos do manifesto que uma regra de permissao cita: Bash(python3 .claude/x.py:*). O
-    caminho vale com ./, com aspas e com o $CLAUDE_PROJECT_DIR na frente."""
-    achados = []
-    for t in re.split(r"[\s():]+", regra):
-        t = re.sub(r"^\$\{?CLAUDE_PROJECT_DIR\}?/", "", t.strip("\"'"))
-        t = t[2:] if t.startswith("./") else t
-        if t in destinos:
-            achados.append(t)
-    return achados
-
-
-def partes(regra):
-    """(ferramenta, argumento) de uma regra de permissao: ("Bash", "sh x.sh") em Bash(sh x.sh). A
-    regra so com a ferramenta, sem parenteses, vale para todo comando dela: argumento None."""
-    m = re.match(r"^\s*([^()\s]+)\s*\((.*)\)\s*$", regra, re.S)
-    return (m.group(1), m.group(2)) if m else (regra.strip(), None)
-
-
-def padrao(arg, proj):
-    """O argumento da regra como padrao de fnmatch, com o caminho relativo ao projeto: sem aspas,
-    sem ./, sem o $CLAUDE_PROJECT_DIR e sem a raiz absoluta do projeto; o :* final vira *."""
-    arg = re.sub(r"[\"']", "", arg).replace(proj.rstrip("/") + "/", "")
-    arg = re.sub(r"\$\{?CLAUDE_PROJECT_DIR\}?/", "", arg)
-    arg = re.sub(r"(^|\s)\./", r"\1", arg)
-    return arg[:-2] + "*" if arg.endswith(":*") else arg
-
-
-def cobre(local, do_kit, destinos, proj):
-    """A regra do projeto alcanca o script da regra do kit: mesma ferramenta, e cita o mesmo destino
-    (em qualquer forma, ate mais estreita, que e escolha do projeto) ou casa o comando dele como
-    curinga ou prefixo (Bash(python3:*), Bash(sh spec/_fontes/*), Bash sem parenteses)."""
-    (fl, al), (fk, ak) = partes(local), partes(do_kit)
-    if fl != fk:
-        return False
-    if al is None or set(citados(local, destinos)) & set(citados(do_kit, destinos)):
-        return True
-    comando = padrao(ak or "", proj).rstrip("*").rstrip()
-    return fnmatch.fnmatchcase(comando, padrao(al, proj))
-
-
-def allows_devidos(proj, itens, respostas):
-    """O allow que o settings.json do projeto deve ao do kit: lista de (regra do kit, destino). A
-    regra do kit que cita peca ou instancia do manifesto presente no projeto e devida quando nenhuma
-    regra do allow, do ask ou do deny do projeto a alcanca (cobre): sem ela, cada
-    chamada ao script pede permissao, e o diagnostico nao acusava (o settings.json e instancia,
-    copiado uma vez e nunca atualizado). A que o projeto pos em ask ou deny e escolha dele. O
-    settings.local.json nao conta: e de cada dev, e o allow do time mora no settings.json. Peca fora
-    (opcional desligado, runtime ausente) nao deve allow, nem a instancia de opcional desligado; a
-    peca que falta e o --aplicar traz conta na mesma volta, como na fiacao. A regra do kit cuja peca
-    nao existe fica: tirar regravaria o settings.json de toda instalacao nova, e o opcional que o
-    agente decide depois perderia o allow."""
-    kit = ler_settings(os.path.join(KIT, "pecas", "claude", "settings.json"))
-    cfg = ler_settings(os.path.join(proj, ".claude", "settings.json"))
-    if kit is None or cfg is None:
-        return []
-
-    def regras(c, chave):
-        p = c.get("permissions") if isinstance(c.get("permissions"), dict) else {}
-        return [r for r in (p.get(chave) if isinstance(p.get(chave), list) else []) if isinstance(r, str)]
-    estado = {os.path.relpath(i["destino"], proj): i["estado"] for i in itens}
-    with open(os.path.join(KIT, "maquina.json"), encoding="utf-8") as f:
-        instancias = {i["destino"]: i for i in json.load(f).get("instancias", []) if not i["destino"].startswith("$MEM/")}
-    destinos = set(estado) | set(instancias)
-    locais = regras(cfg, "allow") + regras(cfg, "ask") + regras(cfg, "deny")
-    devidos = []
-    for r in regras(kit, "allow"):
-        for d in citados(r, destinos):
-            dentro = estado[d] not in ("fora", "falta", "sobra") if d in estado else not desligada(instancias[d], respostas)
-            if dentro and os.path.exists(os.path.join(proj, d)) and (r, d) not in devidos \
-                    and not any(cobre(x, r, destinos, proj) for x in locais):
-                devidos.append((r, d))
-    return devidos
-
-
-def acertar_allows(proj, devidos, aplicar):
-    """Poe no allow a regra que ele deve ao do kit, pela regra do attribution: regrava so quando o
-    resto fica byte a byte; senao, cada uma sai com o trecho exato a colar. Devolve (linhas,
-    pendentes)."""
-    caminho = os.path.join(proj, ".claude", "settings.json")
-    with open(caminho, encoding="utf-8") as f:
-        texto = f.read()
-    cfg = json.loads(texto)
-    perm = cfg.get("permissions", {})
-    canonico = json.dumps(cfg, indent=2, ensure_ascii=False) + "\n" == texto and isinstance(perm, dict) \
-        and isinstance(perm.get("allow", []), list)
-    linhas, pendentes = [], []
-    for r, d in devidos:
-        regra = json.dumps(r, ensure_ascii=False)
-        if not canonico:
-            linhas.append(f"falta o allow do kit para {d}; a mao, porque o settings.json tem formato proprio: "
-                          f"colar em permissions.allow: {regra}")
-            pendentes.append(r)
-        elif not aplicar:
-            linhas.append(f"falta o allow do kit para {d}; o --aplicar poe {regra}")
-            pendentes.append(r)
-        else:
-            cfg.setdefault("permissions", perm).setdefault("allow", []).append(r)
-            linhas.append(f"allow do kit posto, {regra}")
-    if aplicar and canonico:
         with open(caminho, "w", encoding="utf-8") as f:
             f.write(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
     return linhas, pendentes

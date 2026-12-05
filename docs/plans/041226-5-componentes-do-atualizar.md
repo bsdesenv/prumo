@@ -445,7 +445,7 @@ motivo_serial: a T-700 conserta a suíte, que toda etapa precisa verde
 - verifica: python3 tests/atualizar-caracterizacao.test.py && python3 tests/arquitetura.test.py && python3 tests/atualizar.test.py && python3 tests/atualizar-ajustes.test.py
 - executor: mecanico
 
-### T-710 — Os allows vão para o núcleo e para o settings da borda [pendente]
+### T-710 — Os allows vão para o núcleo e para o settings da borda [concluida]
 - refs: AC-703, AC-705
 - depende: T-709
 - escreve: atualizar.py, instalador/nucleo/allows.py, instalador/borda/settings.py, tests/settings.test.py, tests/atualizar.test.py
