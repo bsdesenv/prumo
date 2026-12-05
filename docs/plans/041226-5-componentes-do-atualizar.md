@@ -340,7 +340,7 @@ motivo_serial: a T-700 conserta a suíte, que toda etapa precisa verde
 - verifica: python3 tests/atualizar.test.py
 - executor: mecanico
 
-### T-701 — A saída de hoje fica presa num teste [pendente]
+### T-701 — A saída de hoje fica presa num teste [concluida]
 - refs: AC-701
 - depende: T-700
 - motivo_depende: a suíte verde, que a T-700 devolveu, é a base de toda etapa
