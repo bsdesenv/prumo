@@ -140,6 +140,8 @@ O leve transcreve. Ache cada trecho pela frase, não pela linha, porque a T-609 
   `pleno` sem a prova do degrau é recusado pelo validador. Para corrigir, separe a repetição numa tarefa do
   `mecanico`, escreva o `decidir` no formato do `feature.md` ou, se não der para separar, use
   `justificativa_pleno:`."
+- **l. `SKILL.md`, arquivo vivo.** "**Arquivo vivo** é o arquivo do plano que a fase lê e atualiza: status,
+  grafo, comunicados e `## Execução`. A sessão de cada fase lê só ele, não os planos inteiros."
 
 Pela regra nova, o 041226-4 teria mandado ao leve a T-605, a T-607 e a T-609, e teria partido a T-606 em
 duas.
@@ -174,11 +176,13 @@ Verificação:
 - Então o `roteamento.md` traz a pergunta da D1 no lugar de "o degrau sai do que resta decidir", e a lista da D2
 - E o `feature.md` descreve o `decidir` da D3, o limite da D4, a `justificativa_pleno:` e a linha `Roteamento:` da D8
 - E a `SKILL.md` dá o leve como padrão, pela pergunta da D1
+- E a `SKILL.md` define arquivo vivo
 
 Verificação:
 1. `python3 tests/skill-spec.test.py` (pergunta e lista, com mutante que tira a lista)
 2. `python3 tests/skill-spec.test.py` (formato do decidir, limite e Roteamento)
 3. `python3 tests/skill-spec.test.py` (padrão leve)
+4. `python3 tests/skill-spec.test.py` (arquivo vivo)
 
 #### AC-704 — A etapa sobe e o pleno desce, nos dois runtimes
 - Então a peça `etapa` dá uma volta no mesmo degrau e, na segunda falha ou no teto, manda a tarefa ao `pleno` com o defeito e o diff
@@ -248,7 +252,7 @@ justificativa: frente A, depois do 041226-4; o dev 2 está na frente B. Validado
 - escreve: pecas/spec/templates/roteamento.md, pecas/spec/templates/feature.md, pecas/spec/SKILL.md, pecas/spec/templates/revisao-fechamento.md, tests/skill-spec.test.py
 - possui: -
 - le: -
-- contexto: o texto é o da seção Texto decidido, itens a a f; D1 a D4, D6 e D8
+- contexto: o texto é o da seção Texto decidido, itens a a f e l; D1 a D4, D6 e D8
 - prova: um caso por regra, que falha sem o texto; o mutante tira a lista da D2
 - verifica: python3 tests/skill-spec.test.py
 - executor: mecanico
