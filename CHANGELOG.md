@@ -4,6 +4,29 @@ Uma seção por versão, e cada versão é uma tag. O `atualizar.py` grava a ver
 (`spec/_fontes/kit.json`) quando todas as cópias diretas ficam em dia, e o `aviso-kit.py` avisa o
 usuário, na abertura da sessão, quando sai tag mais nova.
 
+## Não lançado
+
+- **A pergunta do degrau põe o leve primeiro.** Cada tarefa do plano começa por uma pergunta: o modelo
+  leve faz isso com tranquilidade, mantendo a qualidade? Se sim, é ele. O leve não basta só numa lista
+  fechada, no `roteamento.md`: escolha entre alternativas que o plano não fixou, depuração de causa
+  desconhecida, portabilidade de shell entre GNU e BSD/macOS, código que ninguém leu e trava. O
+  `decidir` do `pleno` prova a pergunta, como `pergunta: A | B` ou com um dos prefixos `depuração:`,
+  `portabilidade:`, `código não lido:` e `trava:`. (T-703, AC-703)
+- **O validador cobra o degrau.** No plano com `Verificação:`, ele recusa a tarefa aberta do `pleno` cujo
+  `decidir` não tem pergunta nem prefixo ou cita decisão do plano, o `mecanico` com `decidir` cheio e o
+  `pleno` com mais de 5 caminhos ou com diretório no `escreve`, salvo com `justificativa_pleno:`. Nos
+  planos antigos, isso sai como aviso. O `ok` imprime a contagem de tarefas por executor e avisa quando
+  o `pleno` passa da metade das abertas. (T-701, T-702, AC-701, AC-702)
+- **A subida é da etapa, e o pleno desce a repetição, nos dois runtimes.** O executor que falha com
+  defeito provado e local ganha uma volta no mesmo degrau; na segunda falha, ou no teto de turnos, a
+  etapa chama o `pleno`, e o `pleno` que falha leva a `STATUS: bloqueado`. O retorno da etapa ganha a
+  linha `SUBIDAS:`. No Claude Code, o `pleno` passa a repetição ao `mecanico`; no OpenCode, onde
+  subagente não chama subagente, ele a devolve em `RESTA`, com o molde, e a etapa a manda ao leve.
+  (T-704, AC-704)
+- **O fechamento mede o roteamento.** O `## Execução` ganha a linha `Roteamento:`, com leve, pleno,
+  subidas e custo por executor, e a revisão de fechamento acusa a tarefa do `pleno` que o leve faria. O
+  medidor dá o custo por agente também no OpenCode. (T-705, AC-705)
+
 ## v1.5.0 (04/12/2026)
 
 - **O executor devolve um formato fixo e fica no critério.** Os executores dos dois runtimes

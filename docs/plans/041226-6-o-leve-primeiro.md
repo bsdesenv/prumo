@@ -282,7 +282,7 @@ justificativa: frente A, depois do 041226-4; o dev 2 está na frente B. Validado
 - executor: mecanico
 - decidir: -
 
-### T-706 — A doc da regra nova [pendente]
+### T-706 — A doc da regra nova [concluida]
 - refs: AC-706
 - depende: T-701, T-703, T-704, T-705
 - motivo_depende: a doc diz o que as tarefas entregaram, com os nomes e as mensagens finais

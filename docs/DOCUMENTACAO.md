@@ -449,7 +449,7 @@ Uma tarefa do bloco, tirada das fixtures do validador:
 | `contexto` | O mínimo que o executor precisa abrir | — |
 | `prova` e `verifica` | O que se observa quando fica pronta, e o comando que confere | Tarefa sem prova |
 | `frente` | Com `devs` 2 ou mais: `0` é a fundação, `1` a `N` é o dev de cada frente | Frente ausente ou fora do intervalo, dependência entre frentes, `possui` ou arquivo de `hubs` fora da frente 0, arquivo em duas frentes, frente sem tarefa |
-| `executor` e `decidir` | O degrau (seção 9) e, acima do `mecanico`, a decisão que fica com ele | `decidir` vazio em tarefa aberta acima do `mecanico` |
+| `executor` e `decidir` | O degrau (seção 9) e, no `pleno`, a prova da pergunta do degrau | `decidir` vazio acima do `mecanico`, sem pergunta nem prefixo ou citando decisão do plano; `mecanico` com `decidir` cheio; `pleno` com mais de 5 caminhos ou com diretório, sem `justificativa_pleno` |
 
 No topo do bloco ficam o `limite` (quantas tarefas a etapa abre de uma vez: a capacidade de
 revisão), a `justificativa` dele e a `parada` (quando a etapa para). A cada gravação da feature, o
@@ -490,9 +490,9 @@ Na execução, a etapa inteira começa no mesmo turno, um subagente por tarefa, 
 `escreve` o subagente não edita, e fora do contrato ele para e reporta. Ele não commita: devolve o
 diff e a evidência (comando, saída e código de saída), e a sessão integra, verifica a etapa uma vez e
 commita tarefa por tarefa, marcando `[concluida]` no bloco. É desse status que a retomada lê, depois
-de compactar ou noutra sessão: a linha `retomar` do validador diz de onde seguir. Na segunda falha
-de uma tarefa, a etapa para, a tarefa sobe de degrau pela regra de 1 strike, e as outras não mexem
-no arquivo dela.
+de compactar ou noutra sessão: a linha `retomar` do validador diz de onde seguir. O executor que
+falha com defeito provado e local ganha uma volta no mesmo degrau; na segunda falha, a etapa sobe a
+tarefa pela regra de 1 strike e a registra em `SUBIDAS:`, e as outras não mexem no arquivo dela.
 
 **A fase sem `/clear`.** A fase aprovada roda até o fim na mesma sessão de condução, sem `/clear`. A
 sessão manda cada etapa à peça `etapa`, num contexto novo, que delega as tarefas, faz a triagem, roda o
@@ -616,31 +616,65 @@ Por isso, na conferência final: `ls .claude/agents/ .opencode/agents/`. Todo no
 tabela precisa estar lá, menos o `explore` do OpenCode, que não tem arquivo e se confere com
 `grep explore opencode.json`.
 
+### A pergunta do degrau: o leve primeiro
+
+O plano avalia cada tarefa com uma pergunta: o modelo leve faz isso com tranquilidade, mantendo a
+qualidade? Se sim, é ele (o `mecanico`, o `levantamento` ou o `navegador`, nos dois runtimes). Quem tem
+de provar é o `pleno`.
+
+O leve não basta só numa lista fechada, escrita no `roteamento.md`, que muda só quando o fechamento
+mede uma subida: escolha entre alternativas que o plano não fixou; depuração de causa desconhecida;
+portabilidade de shell entre GNU e BSD/macOS; código que ninguém leu; trava. Fora disso, é o leve.
+
+No grafo, o `decidir:` do `pleno` prova a pergunta numa linha, de uma de duas formas: `pergunta: A |
+B`, com as alternativas que o plano não fixou, ou um texto que começa por `depuração:`,
+`portabilidade:`, `código não lido:` ou `trava:`. Ele não cita decisão do plano (`D` seguido de
+número): a decisão tomada vai em `contexto`, e a tarefa que só a aplica é do leve. O `pleno` também é
+pequeno: até 5 caminhos no `escreve` e nenhum diretório. Acima disso, a repetição sai numa tarefa do
+`mecanico`, que depende da dele e cita o molde por arquivo:linha. A exceção vem com
+`justificativa_pleno:`, e o juiz do plano a confere.
+
+O `verificar-plano.sh` confere a forma, não o conteúdo. No plano com `Verificação:` (o formato novo),
+ele recusa a tarefa aberta do `pleno` sem a prova, a do `mecanico` com `decidir` cheio e o `pleno`
+grande sem justificativa; nos planos antigos, isso sai como aviso, e a tarefa concluída fica de fora. O
+`ok` imprime quantas tarefas cada executor tem, abertas e no total, e avisa quando o `pleno` passa da
+metade das abertas. O conteúdo fica com o juiz do plano e com a revisão de fechamento, que pergunta
+qual alternativa cada tarefa do `pleno` escolheu e acusa a que o leve faria. O `## Execução` do plano
+fecha com a linha `Roteamento: leve N, pleno M; subidas: ...; custo por executor: ...`, com o custo do
+medidor, que separa o custo por agente nos dois runtimes.
+
 ### A escada: quem chama quem
 
 A sessão principal chama qualquer degrau. De dentro de um subagente só se desce: o `pleno` chama o
 `mecanico`, para a sobra repetitiva do que ele decidiu, com o arquivo que escreveu como modelo, e o
-`levantamento`, para a leitura grande; os outros não chamam ninguém. Subir é decisão da sessão,
-pela regra de 1 strike, e o bloqueio de um subagente volta para ela.
+`levantamento`, para a leitura grande; os outros não chamam ninguém. Subir é de quem chamou o executor
+(a etapa, ou a sessão sem etapa), pela regra de 1 strike, e o bloqueio de um subagente volta para ele.
+No OpenCode, onde subagente não chama subagente, o `pleno` devolve a repetição em `RESTA`, com o molde
+por arquivo:linha e a lista de arquivos, e a etapa a manda ao `mecanico`.
 
 A escada tem trava, e não aviso: `.claude/hooks/trava-pleno.py` dispara em `PreToolUse` do `Agent`
-e desvia para o `mecanico` o `pleno` cujo prompt não traz a linha `Decidir:`, porque o degrau sai
-do que resta decidir, não do tamanho, e tarefa já desenhada é do `mecanico` em qualquer número de
-arquivos; o pedido que pedia mesmo decisão volta dele como BLOQUEIO barato. Dentro de subagente,
-barra a chamada que não desce. Avisar não serviria, porque o aviso chega depois de a execução no
-modelo maior estar paga, e barrar o `pleno` custaria um turno da sessão principal. No OpenCode, o
-plugin leva o `task` ao mesmo script e aplica o desvio nos argumentos, e a descida fica com o
-`permission.task` de cada agente. No grafo, o mesmo critério é o campo `decidir:`, que o
-`verificar-plano.sh` cobra de toda tarefa aberta acima do `mecanico`.
+e desvia para o `mecanico` o `pleno` cujo prompt não traz a linha `Decidir:`, porque, pela pergunta
+do degrau, tarefa já desenhada é do `mecanico` em qualquer número de arquivos; o pedido que pedia
+mesmo decisão volta dele como BLOQUEIO barato. Dentro de subagente, barra a chamada que não desce.
+Avisar não serviria, porque o aviso chega depois de a execução no modelo maior estar paga, e barrar o
+`pleno` custaria um turno da sessão principal. No OpenCode, o plugin leva o `task` ao mesmo script e
+aplica o desvio nos argumentos, e a descida fica com o `permission.task` de cada agente. No grafo, o
+mesmo critério é o campo `decidir:`, que o `verificar-plano.sh` cobra de toda tarefa aberta acima do
+`mecanico`, na forma da pergunta do degrau.
 
 ### Subir de degrau: a regra de 1 strike
 
 Em tarefa sem plano, a sessão abre a execução com uma linha `Executor: <degrau>, motivo: <o que
-decide o degrau>`, para a escolha aparecer antes do gasto. Se o degrau escolhido precisar de mais de
-uma correção ou de mais de um re-prompt, a tarefa sai dele e sobe: no Claude Code, o leve sobe para
-o `pleno`, e o `pleno` volta para a sessão; no OpenCode, o leve sobe para a sessão, a sessão para o
-`pleno`, e o `pleno` decide com o usuário. Fora de um laço de erro óbvio, nunca se troca de modelo
-no meio de uma execução.
+decide o degrau>`, para a escolha aparecer antes do gasto. Quem conduz a subida é quem chamou o
+executor: a etapa, ou a sessão sem etapa. O executor que falha com defeito provado e local (o
+`verifica` aponta o caso, ou o arquivo e a linha, dentro do `escreve`) ganha uma volta no mesmo
+degrau, com o defeito; no leve, a volta custa 1/20 do `pleno`. Na segunda falha, ou no teto de
+turnos, a tarefa sai dele e sobe. Na etapa, nos dois runtimes, ela chama o `pleno` com o defeito e o
+diff parcial, que fica na árvore; o `pleno` que falha leva a etapa a devolver `STATUS: bloqueado`, e
+o retorno dela registra cada subida na linha `SUBIDAS:`, com tarefa, de onde, para onde e motivo. Sem
+etapa: no Claude Code, o leve sobe para o `pleno`, e o `pleno` volta para a sessão; no OpenCode, o
+leve sobe para a sessão, a sessão para o `pleno`, e o `pleno` decide com o usuário. Fora de um laço
+de erro óbvio, nunca se troca de modelo no meio de uma execução.
 
 O freio do laço é o teto de turnos de cada executor, no frontmatter (`maxTurns` no Claude Code,
 `steps` no OpenCode): quem bate no teto devolve o trabalho parcial, e isso conta como a falha da
