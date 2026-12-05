@@ -25,8 +25,7 @@
 - **D3. Retorno.** Até 15 linhas: `STATUS`, `FEITO`, `PROVA`, `DESVIOS`, `RESTA` (`ACHADOS` no
   `levantamento`), nos executores gerados de `manutencao/agentes/` (mecanico, levantamento, navegador e
   pleno), nos dois runtimes. No Claude Code, o `aviso-leitura` acusa o retorno maior. Os 19 relatórios da F0
-  somaram uns 17 mil tokens: ganho pequeno, mas barato. A T-603 mexe no `settings.json` da trava: o diff
-  dela passa pelos dois juízes do nível 3.
+  somaram uns 17 mil tokens: ganho pequeno, mas barato. A T-603 foi cancelada.
 - **D4. Regras.** Das 7 voltas da F0, 3 vieram do prompt da sessão, 2 de cláusula sem verificação, 1 de
   escopo e 1 de `decidir` não cumprido. No executor, nos dois runtimes: nada fora do critério (o que
   faltar vai a `RESTA`); cada restrição do `decidir` vira teste antes do código; teste existente muda o
@@ -67,7 +66,8 @@
   lista o que conferiu. Base: as lentes do BMAD e a calibração da F0 (10 e 9 de 13 sozinhos, 13 juntos).
 - **D10. O combinado entre dois devs.** Cada frente trabalha no seu branch, `frente/<nome>`, saído da
   `desenv`, e faz um commit por tarefa verde. Ao fim de cada etapa: `git fetch`, rebase na
-  `origin/desenv`, suíte verde, `merge --ff-only` na `desenv` e push. A frente 0, quando houver, entra
+  `origin/desenv`, suíte verde e integração com `git push origin HEAD:desenv` (equivalente ao
+  `merge --ff-only`, sem trocar de branch). A frente 0, quando houver, entra
   antes das outras. Cada frente escreve a sua entrada do CHANGELOG no merge. No mesmo computador, cada
   frente tem o seu worktree. Conflito em arquivo da outra frente para a etapa e vai ao dono: o recorte
   errou. O resto do `121126` (a trava `.claude/frente`) fica para depois. A T-609 põe isto na skill; a
