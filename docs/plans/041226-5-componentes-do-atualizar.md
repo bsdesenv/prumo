@@ -1,8 +1,8 @@
 # Frente B: o atualizar.py em módulos
 
-> 04/12/2026 · kit `prumo` · arquivo vivo · status: aprovado em 04/12/2026; grafo desenhado,
+> 04/12/2026 · kit `prumo` · arquivo vivo · status: concluído em 05/12/2026 (aprovado em 04/12/2026); grafo desenhado,
 > conferido pelos dois juízes e com o ok do dono em 04/12/2026, e posto no leve primeiro (D10); a
-> execução segue da T-701 ·
+> execução está na seção Execução ·
 > frente B · branch `frente/componentes`
 > Decisão do dono no [041226-4](041226-4-otimizacao-pela-f0.md), D7 e D10. As regras de código são as
 > da seção 2 do [plano do kit](031226-o-kit-dono-do-codigo.md), linhas 270-400.
@@ -169,7 +169,7 @@ escolhas e `hooks_devidos` (1157-1211); `hooks_orfaos` e `allows_devidos` (1212-
     a troca de nomes vem depois das frentes A e B, e o teste de arquitetura chega antes, com a frente B
     ([041226-5](041226-5-componentes-do-atualizar.md))."
 
-  A T-712 põe no topo do `CHANGELOG.md`, sob `## Em aberto` (que ela abre se não houver), a entrada
+  A T-712 põe no topo do `CHANGELOG.md`, sob `## Não lançado` (que ela abre se não houver), a entrada
   "- **O atualizar em módulos (frente B).** O `atualizar.py` virou entrada fina: o kit e o git, a
   classificação do projeto, a migração, o diagnóstico, as perguntas, o relatório, os allows e o
   settings.json moram em `instalador/nucleo/`, `instalador/borda/` e `instalador/tela/`, com a mesma
@@ -263,7 +263,7 @@ Verificação:
 - Então cada nome mora no módulo da tabela "Onde cada função mora"
 - E o `atualizar.py` guarda o comando e reexporta os nomes do D4
 - E o `atualizar.py` fica com até 600 linhas e sai da lista datada
-- E a caracterização passa em toda tarefa, e o arquivo dela não muda depois da T-701
+- E a caracterização passa em toda tarefa, e a saída presa dela não muda depois da T-701: o teste só muda por commit da T-701 (o 8a38229, de 05/12/2026, trocou só o tempdir, para o macOS)
 - E a suíte inteira passa
 
 Verificação:
@@ -271,7 +271,7 @@ Verificação:
    mora": `vars()` do módulo, `__module__` da função e o AST do `atualizar.py`, um por nome da tabela)
 2. `python3 tests/atualizar-ajustes.test.py && python3 tests/instalar-acoes.test.py && python3 tests/remocao.test.py && python3 tests/remover.test.py`
 3. `python3 tests/arquitetura.test.py && test "$(wc -l < atualizar.py)" -le 600` (sem o `atualizar.py` na lista)
-4. `python3 tests/atualizar-caracterizacao.test.py && test "$(git log --format=%h -- tests/atualizar-caracterizacao.test.py tests/atualizar-caracterizacao | wc -l)" -eq 1`
+4. `python3 tests/atualizar-caracterizacao.test.py && test "$(git log --format=%h -- tests/atualizar-caracterizacao | wc -l)" -eq 1 && test "$(git log --format=%s -- tests/atualizar-caracterizacao.test.py | grep -vc 'T-701')" -eq 0`
 5. `sh testar.sh`
 
 #### AC-704 — O KIT, o GIT e o pacote valem por carga
@@ -312,7 +312,7 @@ Verificação:
 2. `python3 -c "import re,sys;t=re.sub(r'\s+',' ',open('docs/plans/031226-o-kit-dono-do-codigo.md').read());sys.exit(not ('regra 9; - ordem nova (04/12/2026, [041226-5]' in t and 'regra 9. Ordem nova (04/12/2026): a troca de nomes vem depois das frentes A e B' in t))"` (cada texto logo depois da sua âncora, que é única: `031226:388` e `:633`)
 
 #### AC-707 — O CHANGELOG diz a frente B
-- Então o `CHANGELOG.md` tem a entrada da frente B sob `## Em aberto`
+- Então o `CHANGELOG.md` tem a entrada da frente B sob `## Não lançado`
 - E nenhuma doc versionada fora de `docs/plans/` cita linha do `atualizar.py` nem uma das 59 funções
   que mudaram de lugar como código, chamada (`nome(`) ou pelo módulo (`atualizar.nome`) (levantado em
   04/12/2026: nenhuma)
@@ -475,7 +475,7 @@ motivo_serial: a T-700 conserta a suíte, que toda etapa precisa verde
 - possui: -
 - le: caracterizacao
 - contexto: D9, o texto da entrada, e a verificação 2 do AC-707
-- prova: a entrada sob Em aberto; nenhuma doc fora de docs/plans cita o miolo movido
+- prova: a entrada sob Não lançado; nenhuma doc fora de docs/plans cita o miolo movido
 - verifica: grep -q "O atualizar em módulos (frente B)" CHANGELOG.md && python3 -c "import ast,re,subprocess as s,sys;n='|'.join(x.name for x in ast.parse(open('tests/atualizar-caracterizacao/base.py').read()).body if isinstance(x,ast.FunctionDef) and x.name not in ('main','aplicar','com_lacunas','kit_json_invalido'));p=re.compile(r'atualizar\.py:\d|\b(%s)\(|\batualizar\.(%s)\b'%(n,n));h=[(f,m.group(0)) for f in s.run(['git','ls-files','*.md'],capture_output=True,text=True).stdout.splitlines() if not f.startswith('docs/plans/') for m in p.finditer(open(f,encoding='utf-8').read())];print(h);sys.exit(bool(h))"
 - executor: mecanico
 ```
@@ -528,39 +528,44 @@ motivo_serial: a T-700 conserta a suíte, que toda etapa precisa verde
 
 ## Comunicados para a outra frente
 
-- **04/12/2026, T-700: a suíte voltou ao verde, e há um contrato novo no `pecas/claude/settings.json`.**
+- **04/12/2026, T-700: a suíte voltou ao verde, e há um contrato novo no `pecas/claude/settings.json` (corrigida em 05/12/2026).**
   O caso "comando que barra" do `tests/atualizar.test.py` não tira mais a fiação antiga da tag
   anterior: monta a de antes da 1.4.1 a partir do modelo atual, tirando o teste que confere a peça
-  (`tests/atualizar.test.py:888-900`). Prova: depois do rebase em `23a05c3`, `sh testar.sh` dá
+  (`tests/atualizar.test.py:893-904`). Prova: depois do rebase em `23a05c3`, `sh testar.sh` dá
   `testar: 58 harnesses verdes`. O contrato: o caso depende das duas formas de comando do modelo,
   `[ -f "$CLAUDE_PROJECT_DIR/<peça>" ] || exit 0; …` na peça opcional e
   `[ -f "$CLAUDE_PROJECT_DIR/<peça>" ] || { …; exit 2; }; …` na trava. Se a frente A mudar essa forma,
   avise aqui: o caso acusa, e a frente B o ajusta.
-- **05/12/2026, T-710: a `trava-escrita` deixou passar a escrita por `python3` no Bash num subagente.**
+- **05/12/2026, T-710: a `trava-escrita` deixou passar a escrita por `python3` no Bash num subagente (corrigida em 05/12/2026).**
   Na T-710, segundo o retorno da etapa 9, o `mecanico` gravou `instalador/nucleo/allows.py`,
   `instalador/borda/settings.py` e `tests/settings.test.py` por um script `python3` no Bash, e não pelo Edit
   ou pelo Write. A trava deixa esse caso passar de propósito (`pecas/claude/hooks/trava-escrita.py:12`:
   "`python3 - <<` que escreve: o destino fica dentro do código, e adivinhar daria falso positivo"). O diff
   ficou dentro do `escreve` da tarefa, mas a escrita não passou pela conferência de trecho do Edit nem deixou
   o registro de quem escreveu. Não bloqueia a frente B: o prompt da etapa passou a pedir Edit ou Write. A
-  trava é da frente A, e fica com ela decidir se cobre esse caso.
-- **05/12/2026: os dois grafos usam os mesmos ids, e o medidor lê o id sem a feature.**
+  trava é da frente A, e fica com ela decidir se cobre esse caso. A cobertura é mais estreita do que parece:
+  a redireção só conta quando o comando é `cat`, `echo`, `printf` ou heredoc (`pecas/claude/hooks/trava-escrita.py:137`,
+  com `AUTORIA` em `:25`). Passam `python3 -c "open(...).write(...)"` e `python3 ... > arquivo`.
+- **05/12/2026: os dois grafos usam os mesmos ids, e o medidor lê o id sem a feature (corrigida em 05/12/2026).**
   O `041226-6` tem T-701 a T-706 (`docs/plans/041226-6-o-leve-primeiro.md:224-285`), e esta frente tem T-700
   a T-712 (linhas 332-470 deste arquivo), com os commits das duas na mesma `desenv`
   (`git log --oneline origin/desenv --grep=T-701` mostra um commit de cada frente). O medidor casa o id só
-  pelo número (`pecas/claude/medir-consumo.py:143`), então o retrabalho por executor de T-701 a T-706 pode
-  somar as duas frentes. Não bloqueia a frente B. O medidor é da frente A, e fica com ela decidir entre
-  separar por feature ou dar a cada frente a sua faixa de ids.
+  pelo número (`pecas/claude/medir-consumo.py:143`), e o id repetido atrapalha o grafo, que lê o id do título
+  de cada tarefa (`pecas/claude/medir-consumo.py:797`).
+  Os ids repetidos NÃO inflam o número de retrabalho: o medidor conta por arquivo, o fix que toca arquivo de
+  feat ou refactor em até 14 dias (`pecas/claude/medir-consumo.py:751-782`), e ignora o id. Os 41,7% são do
+  histórico inteiro, não da frente B. Não bloqueia a frente B. O medidor é da frente A, e fica com ela decidir
+  entre separar por feature ou dar a cada frente a sua faixa de ids.
 - **05/12/2026: o dono pede que o achado da outra frente venha para esta seção sem lembrete.**
   Achado que é da outra frente entra aqui na mesma etapa em que aparece, mesmo quando não bloqueia nem muda
   contrato. Hoje a regra (`pecas/spec/SKILL.md:130`) fala só do que bloqueia ou muda contrato, e o retorno da
   peça `etapa` (`pecas/claude/agents/etapa.md:52-57`: STATUS, FEITO, PROVA, DESVIOS, SUBIDAS e RESTA) não
   tem campo para esse achado. As duas peças são da frente A, e fica com ela escrever a regra.
-- **05/12/2026, T-712: o condutor da sessão pesada é uma `etapa`, e a `etapa` não pode chamar outra.**
+- **05/12/2026, T-712: o condutor da sessão pesada é uma `etapa`, e a `etapa` não pode chamar outra (corrigida em 05/12/2026).**
   A regra 4 de "Conduzir a fase" (`pecas/spec/SKILL.md:147`) manda a condução a um subagente do tipo `etapa`,
   que "manda cada etapa num subagente `etapa` novo". A própria peça proíbe isso: "Chamar outra `etapa`,
   nunca" (`pecas/claude/agents/etapa.md:45`). Na etapa 11 desta frente, o condutor, aberto como `etapa`,
-  seguiu a peça: rodou a T-712 ele mesmo, delegando ao `mecanico`, sem a `etapa` aninhada. Não bloqueia a
+  seguiu a peça: rodou a T-712 ele mesmo, delegando ao `mecanico`, sem a `etapa` aninhada. Hoje, na `desenv`, o conflito é entre `pecas/spec/SKILL.md:147` (o condutor é do tipo `etapa`) e `pecas/claude/agents/etapa.md:45` (regra 13). Não bloqueia a
   frente B. As duas peças são da frente A, e fica com ela decidir entre um tipo próprio de condutor ou a
   exceção escrita na `etapa`.
 - **05/12/2026: resposta ao "a 1.5.0 espera a frente B" (`docs/plans/041226-6-o-leve-primeiro.md`, cf69412).**
@@ -570,3 +575,110 @@ motivo_serial: a T-700 conserta a suíte, que toda etapa precisa verde
   CI `testar` (run 47521527052) fecha verde nas três células: 3.12 ubuntu-24.04, 3.8 ubuntu-22.04 e 3.12
   macos-15. A frente B ainda não diz "a `desenv` atual pode sair": falta o fechamento deste plano, com a
   revisão por cláusula e o `## Execução`. Quando ele fechar, a resposta entra aqui.
+
+- **05/12/2026: o CI não entra no fim da etapa, e a célula macOS ficou vermelha a fase inteira.**
+  `pecas/spec/SKILL.md:128` manda dar push ao fim de cada etapa (`push origin HEAD:desenv`), mas não manda
+  conferir o CI. Foi assim que a célula macOS ficou vermelha a fase inteira, de `37d109a` até a correção.
+  Proposta para a frente A: no começo de cada etapa, conferir o CI do push anterior, e tratar vermelho como
+  portão vermelho.
+- **05/12/2026: a `desenv` atual pode sair (resposta ao "a 1.5.0 espera a frente B", cf69412).** A frente B
+  fechou o 041226-5 em fceab7f: as 13 tarefas `[concluida]`, a revisão por cláusula e o `## Execução`.
+  Em fceab7f, `sh testar.sh` dá `testar: 66 harnesses verdes`, exit 0, e o CI `testar` (run 47532025041)
+  fecha verde nas três células: 3.12 ubuntu-24.04, 3.8 ubuntu-22.04 e 3.12 macos-15. Nenhuma etapa muda
+  o comportamento do `atualizar.py`: a caracterização da T-701 prende a saída, e a saída presa tem um
+  commit só. A célula macOS ficou vermelha de 37d109a a 8a38229 pelo teste, não pelo código: a correção
+  mudou só o tempdir da caracterização. A frente B diz: a `desenv` atual pode sair na 1.5.0. Merge, tag e
+  publicação são do dono.
+- **05/12/2026: o `ligar-no-kit.py --help` grava o `.claude/` em vez de mostrar a ajuda.**
+  O script só reconhece o `--conferir` (`manutencao/ligar-no-kit.py:167`), e qualquer outro argumento cai no
+  modo que grava. No fechamento desta fase, um `--help` regravou o `.claude/agents/etapa.md` e o `pleno.md`
+  locais, como registra a `## Execução`. Não bloqueia a frente B, porque o `.claude/` é local e fora do git. O
+  script é da frente A, e fica com ela decidir entre tratar o `--help` ou recusar argumento desconhecido.
+
+## Execução
+
+- **Etapa 1:** T-700 → c00b05e.
+- **Etapa 2:** T-701 → 0fe9b47, T-702 → 31ff131, T-703 → 37d109a.
+- **Etapa 3:** T-704 → 53afd54. Cortada pelo limite de uso de 5 h (429) no meio da T-704, com o diff
+  parcial só no `escreve` dela; retomada em 05/12/2026 na mesma etapa, e o diff entrou sem refazer.
+- **Etapas 4 a 10:** T-705 → a8b657c, T-706 → 1e60747, T-707 → 580f872, T-708 → 9288387,
+  T-709 → f83a064, T-710 → af0133e, T-711 → a8b6b6d. Nenhuma subida de degrau.
+- **Etapa 11:** T-712 → 89fae0e.
+- O `atualizar.py` foi de 1.389 linhas a 433 e saiu da lista datada do teto. O `sh testar.sh` foi de
+  61 a 66 testes verdes (novos: fonte, projeto, estado, escolhas e settings).
+- **Fechamento (05/12/2026), pelas decisões do dono:** 7269b89 (T-702, a regra 6: a borda não importa a
+  tela, e a tela importa da borda só o `instalador.borda.fonte`, com mutantes), 93a89c7 (T-711, o import
+  sem uso), 8674f9d (T-709, a docstring do `nucleo/estado` cita o `problema_de`), 2c3329a (o portão no
+  CLAUDE.md), 2ded17e (T-712, o AC-707 e o D9), 8962ec4 (os comunicados corrigidos e o do CI),
+  8608c9f (a DOCUMENTACAO 16B.11, as camadas do instalador) e 75e7457 (T-701, o AC-703, achado da
+  revisão).
+- **Spec:** o kit não tem `spec/`. O que a fase criou (as camadas, os módulos de cada uma, a regra de
+  import, os testes que a seguram e o teto) entrou na DOCUMENTACAO, seção 16B.11, por decisão do dono.
+
+### Desvios
+
+- **Portão.** Rodou `sh testar.sh`, o que o CI roda nas três células, e não o
+  `sh spec/_fontes/verificar-entrega.sh` que a skill e a peça `etapa` fixam: o kit não tem `spec/`, e o
+  `pecas/scripts/verificar-entrega.sh` é o modelo dos projetos (sai 1 sem preencher). Não se preencheu
+  nem se contornou. O dono confirmou, e a linha entrou no CLAUDE.md (2c3329a).
+- **AC-707.** O plano mandava a entrada do CHANGELOG sob `## Em aberto`; a casa usa `## Não lançado`
+  (docs/LEIA-ME.md:115 manda trocá-lo pelo `## vX.Y.Z` no lançamento), e nenhum script espera
+  `## Em aberto`. A entrada ficou sob `## Não lançado`, e a correção do AC-707, do D9 e da prova da T-712
+  foi decisão do dono (2ded17e).
+- **CI macOS vermelho de 37d109a até 8a38229.** Só a célula 3.12/macos-15. O tempdir longo do macOS fazia
+  o terminal abreviar o caminho com "…", e a máscara da caracterização não o pegava. A correção
+  (8a38229, T-701) roda a caracterização num tempdir curto; com um TMPDIR longo, local, foram 18 falhas
+  antes e 0 depois. O vermelho durou porque a etapa dá push e não confere o CI: o comunicado novo
+  propõe a conferência à frente A.
+- **AC-703.** A correção do macOS fez o teste da caracterização ter 2 commits, e a cláusula "o arquivo
+  dela não muda depois da T-701" e a verificação 4 (`-eq 1`) ficaram falsas. A revisão achou; a cláusula
+  passou a prender a saída presa (a pasta, 1 commit) e a exigir que o teste só mude por commit da T-701
+  (75e7457).
+- **Limite de uso na etapa 3**, acima.
+- **O ligar-no-kit depois do rebase.** O rebase da etapa 3 sobre a frente A (041226-6) deixou o
+  `.claude/` local atrás das fontes (`etapa.md` e `pleno.md`); refeito com
+  `python3 manutencao/ligar-no-kit.py`. O mesmo no fechamento, depois do rebase sobre 5ecdf4f.
+- **A etapa 11 rodada pelo condutor.** Com a sessão a 190k, a condução da etapa 11 e do fechamento foi a
+  um subagente condutor do tipo `etapa`, que rodou a T-712 e o fechamento pelos workers, sem chamar
+  outra `etapa` (regra 13 da peça). O conflito com a skill está nos comunicados.
+- **Escrita pelo Bash.** Na etapa 9 o `mecanico` gravou os três arquivos de código por script Python no
+  Bash, e a trava não pegou. O diff foi conferido dentro do `escreve`; dali em diante os prompts pedem
+  Edit ou Write. Está nos comunicados.
+- **Ids repetidos.** O 041226-6 da frente A usa T-701 a T-706, os mesmos ids desta fase, na mesma
+  desenv. Não inflam o retrabalho, mas atrapalham o grafo (comunicados).
+
+### Revisão por cláusula
+
+Um `pleno`, dentro do teto de 20 turnos, sobre os AC-700 a AC-707 e o roteamento.
+
+- **Importante, corrigido:** o AC-703 acima (75e7457).
+- **Menores, registrados sem correção:**
+  - AC-701: o `except OSError` do `maquina.json` (instalador/borda/projeto.py:24-27) não tem cenário
+    na caracterização.
+  - AC-702: a regra 2 só tem mutante de `os.path.isfile`; `from os.path import exists`, `import os as o`,
+    `__import__` e `importlib` não têm, e o `importlib` não está em `IMPORTS_PROIBIDOS`
+    (tests/arquitetura.test.py:44). Na regra 5, os padrões `frente [AB]`, `F\d` e `\d{6}-\d` do
+    `CITA_PLANO` não têm mutante. O `Falta` que conta como falha (:411-423) não tem caso.
+  - AC-703: o `ONDE_MORA` (tests/atualizar.test.py:1170-1175) só olha o topo do módulo, e o reexporte
+    do D4 só tem prova indireta.
+  - AC-704: dois `atualizar.py` de kits diferentes no mesmo processo só aparecem no instalar-acoes; o
+    `fonte.usar(KIT)` (atualizar.py:89) não tem teste próprio; o AST de tests/fonte.test.py:122-130 não
+    pega `def f(k=fonte.KIT)` nem `X = fonte.KIT` no topo, e o ramo `Attribute` (:128) não é exercido.
+  - AC-705: a verificação 3 compara os rótulos em conjunto; uma checagem com a condição trocada e o
+    rótulo mantido, ou um rótulo duplicado que passa a um, passaria.
+  - Sem prova nova na revisão, rodados em 04/12/2026: o "com e sem tag" do AC-700 (manual) e a
+    caracterização completa do AC-701.
+- **Dispensado:** T-704 no `pleno` seria tarefa do leve (a decisão era fato de leitura). Sem prova de
+  que o leve faria: o revisor o deu como fraco, e não conta.
+- **Roteamento:** T-701 e T-704 pelo item "código não lido", T-702 pela portabilidade entre versões do
+  Python. As outras tarefas foram do `mecanico`.
+
+### Medição final (05/12/2026, `python3 pecas/claude/medir-consumo.py`, com o fechamento em curso)
+
+- Histórico inteiro do worktree: 795 chamadas, US$ 39,69, 2 sessões.
+- Esta fase (a sessão da condução, `--sessao f8f6f29c`): 627 chamadas, US$ 19,64. Por executor: `etapa`
+  212 chamadas, US$ 7,75; `pleno` 89, US$ 4,27; `mecanico` 225, US$ 0,43; a principal 101, US$ 7,19.
+  Delegação 83,9% das chamadas (meta 50%).
+- Sinais: LOTE com 79,5% das respostas de uma ferramenta só, meta abaixo de 60% violada (`etapa`
+  91,4%, `pleno` 79,8%, `mecanico` 75,1%); 28 erros, 16 deles negação do ambiente; retrabalho 41,7%
+  (20/48), do histórico inteiro e não da frente B; custo por entrega US$ 0,83.
