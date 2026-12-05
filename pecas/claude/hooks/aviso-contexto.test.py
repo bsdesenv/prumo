@@ -273,9 +273,15 @@ with tempfile.TemporaryDirectory() as tmp:
         return ferr("Edit", file_path=PLANO, old_string="corpo", new_string=novo)
 
     def rodada(nome, tokens, modelo, *itens, sessao=None, pedir=True):
-        """Stop de uma resposta: o pedido do usuário (se pedir), a resposta com as chamadas e o usage (tokens)."""
+        """Stop de uma resposta: o pedido do usuário (se pedir), a resposta com as chamadas, o retorno delas (um
+        tool_result e uma task-notification, que não são pedido: só com chamadas) e o usage (tokens)."""
         pedido = [{"type": "user", "message": {"role": "user", "content": "faça X"}}] if pedir else []
-        linhas = pedido + [{"type": "assistant", "message": {"content": list(itens)}}, uso(1000, modelo=modelo, tokens=tokens)]
+        retorno = [{"type": "user", "message": {"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": "t1", "content": "ok"}]}},
+            {"type": "user", "message": {"role": "user",
+                                         "content": "<task-notification>pronto</task-notification>"}}] if itens else []
+        linhas = pedido + [{"type": "assistant", "message": {"content": list(itens)}}] + retorno + [
+            uso(1000, modelo=modelo, tokens=tokens)]
         return chamada(seq(nome, *linhas), sessao=sessao, cwd=proj)
 
     aprova = edita("status: aprovado")
@@ -418,6 +424,120 @@ with tempfile.TemporaryDirectory() as tmp:
     conferir("sem horário na chamada da resposta: calada, e não vira pausa", sem_horario == (0, ""))
     abaixo = tc("pc-d", uso_em(ANT, 100_005, 1000, SON), PEDIDO_L, uso_em(DEZ, 100_005, 100_000, SON))
     conferir("pausa de 10 min que regravou, abaixo do primeiro limite: calada", abaixo == (0, ""))
+
+    # Revisão de fechamento do 051226-1 (AC-801 a AC-806): um caso por mutação pedida, cada um com o número do item
+    def uso_em_1h(ts, tokens, cc, modelo):
+        """Linha com usage e timestamp: `cc` tokens gravados, todos a 1 h (usage.cache_creation)."""
+        r = uso(cc, cc1h=cc, modelo=modelo, tokens=tokens)
+        r["timestamp"] = ts
+        return r
+
+    def b_txt(p):
+        return (f'Plano aprovado. Troque para o Sonnet agora (custa ~US$ {v_b}, uma vez): /model sonnet e diga'
+                f' "execute o plano {p}".')
+
+    PED_L = {"type": "user", "message": {"role": "user", "content": "faça X"}}
+    ASSIS_TXT = {"type": "assistant", "message": {"content": [{"type": "text", "text": "ok"}]}}
+    UMA_HORA_E_UM = "2026-12-05T11:01:00.000Z"  # 61 min depois de ANT
+    OPUS6 = "claude-opus-5-6"  # fora da tabela de preços
+
+    # (1) ctx:107,112: tool_result e task-notification depois do tool_use não são pedido do usuário
+    plano("aprovado")
+    ret = rodada("ret-1", 100_000, OPU, aprova)
+    conferir("(1) tool_result e task-notification depois do tool_use: o plano aprovado continua detectado",
+             sai(ret) == {"systemMessage": b_txt(PLANO)})
+
+    # (2) ctx:176: file_path absoluto dentro do projeto conta como plano, com a chave relativa ao cwd
+    plano("aprovado")
+    ab = rodada("abs-2", 100_000, OPU, ferr("Edit", file_path=os.path.join(proj, PLANO), old_string="corpo",
+                                            new_string="status: aprovado"))
+    conferir("(2) file_path absoluto: texto B com o plano relativo ao projeto", sai(ab) == {"systemMessage": b_txt(PLANO)})
+
+    # (3) ctx:173,181: aprovação por Write, e por MultiEdit
+    plano("aprovado")
+    wr = rodada("wr-3", 100_000, OPU, ferr("Write", file_path=PLANO, content="status: aprovado"))
+    conferir("(3) aprovação por Write: texto B inteiro", sai(wr) == {"systemMessage": b_txt(PLANO)})
+    plano("aprovado")
+    me = rodada("me-3", 100_000, OPU, ferr("MultiEdit", file_path=PLANO,
+                                           edits=[{"old_string": "corpo", "new_string": "status: aprovado"}]))
+    conferir("(3) aprovação por MultiEdit: texto B inteiro", sai(me) == {"systemMessage": b_txt(PLANO)})
+
+    # (4) ctx:407: aprovação de resposta anterior, seguida de pedido novo, cala: só a resposta que acabou de sair conta
+    plano("aprovado")
+    antes_4 = tc("antes-4", PED_L, {"type": "assistant", "message": {"content": [aprova]}}, uso_em(ANT, 100_005, 1000, OPU),
+                 PED_L, ASSIS_TXT, uso_em(DEZ, 100_005, 1000, OPU))
+    conferir("(4) plano aprovado em resposta anterior, pedido novo depois: calado", antes_4 == (0, ""))
+
+    # (5) ctx:411: planos A, B e A de novo na mesma conversa: o A não repete (a memória soma, não troca)
+    s5 = "tres-planos"
+    plano("aprovado")
+    pa1 = rodada("pa1-5", 100_000, OPU, aprova, sessao=s5)
+    plano("aprovado", nome="y.md")
+    pb1 = rodada("pb1-5", 100_000, OPU, ferr("Edit", file_path="docs/plans/y.md", old_string="corpo",
+                                            new_string="status: aprovado"), sessao=s5)
+    plano("aprovado")
+    pa2 = rodada("pa2-5", 100_000, OPU, aprova, sessao=s5)
+    conferir("(5) planos A, B e A de novo na mesma conversa: A avisa, B avisa, e o A não volta",
+             sai(pa1) == {"systemMessage": b_txt(PLANO)}
+             and sai(pb1) == {"systemMessage": b_txt("docs/plans/y.md")} and pa2 == (0, ""))
+
+    # (6) ctx:357: TTL de 1 h. Pausa de 10 min com cache de 1 h cala; 61 min fala, com F e "1 hora"
+    s6 = "ttl-1h"
+    tc("ttl1h-a", uso_em_1h(ANT, 200_005, 1000, SON), sessao=s6)  # a conversa grande fala antes, uma vez
+    ttl_10 = tc("ttl1h-b", uso_em_1h(ANT, 200_005, 1000, SON), PED_L, uso_em_1h(DEZ, 200_005, 200_000, SON), sessao=s6)
+    conferir("(6) cache de 1 h com pausa de 10 min: calada", ttl_10 == (0, ""))
+    ttl_61 = tc("ttl1h-c", uso_em_1h(ANT, 200_005, 1000, SON), PED_L, uso_em_1h(UMA_HORA_E_UM, 200_005, 200_000, SON))
+    conferir("(6) cache de 1 h com pausa de 61 min: texto F com 1 hora",
+             sai(ttl_61) == {"systemMessage": "A pausa de 61 min fez esta resposta reler 200 mil tokens a preço cheio"
+                                             " (~US$ 0,80). Vai parar mais de 1 hora de novo? /clear antes de sair e,"
+                                             " ao voltar, retome pelo plano."})
+
+    # (7) ctx:345-346: regravado é gravação menos o crescimento, e cai abaixo da metade do contexto anterior
+    cresce = tc("cresce-7", uso_em(ANT, 120_000, 1000, SON), PED_L, uso_em(DEZ, 200_000, 160_000, SON))
+    conferir("(7) contexto que cresce: regravado de 80 mil (160 mil gravados menos 80 mil de crescimento)",
+             sai(cresce) == {"systemMessage": "A pausa de 10 min fez esta resposta reler 80 mil tokens a preço cheio"
+                                             " (~US$ 0,20). Vai parar mais de 5 minutos de novo? /clear antes de sair"
+                                             " e, ao voltar, retome pelo plano."})
+    s7 = "gravacao-pequena"
+    tc("peq-a-7", uso_em(ANT, 200_005, 1000, SON), sessao=s7)  # a conversa grande fala antes, para o teste ser só do limiar
+    peq = tc("peq-b-7", uso_em(ANT, 200_005, 1000, SON), PED_L, uso_em(DEZ, 200_005, 5_000, SON), sessao=s7)
+    conferir("(7) gravação pequena (5 mil) após pausa de 10 min, abaixo da metade do contexto: calada", peq == (0, ""))
+
+    # (8) ctx:315: F com modelo fora da tabela: a frase sai sem valor, sem "(~US$ ?)"
+    sem_f = tc("sem-f-8", uso_em(ANT, 200_005, 1000, OPUS6), PED_L, uso_em(DEZ, 200_005, 200_000, OPUS6))
+    conferir("(8) pausa com modelo fora da tabela: texto F inteiro, sem US$ e sem ?",
+             sai(sem_f) == {"systemMessage": "A pausa de 10 min fez esta resposta reler 200 mil tokens a preço cheio."
+                                             " Vai parar mais de 5 minutos de novo? /clear antes de sair e, ao voltar,"
+                                             " retome pelo plano."})
+
+    # (9) ctx:268: texto A inteiro, com preço e sem preço (a frase "Para não pagar" faz parte dele)
+    a_com = msg_stop(seq("a-com-9", uso(1000)))
+    conferir("(9) texto A inteiro, com preço",
+             a_com == "Conversa grande (200 mil tokens). Tarefa nova? /clear e retome pelo plano em docs/plans/."
+                      " Vai parar mais de 5 minutos? A volta custa ~US$ 0,50 (a conversa inteira é relida a preço"
+                      " cheio). Para não pagar: /clear antes de sair e, ao voltar, retome pelo plano.")
+    a_sem = msg_stop(seq("a-sem-9", uso(1000, modelo=OPUS6)))
+    conferir("(9) texto A inteiro, sem preço",
+             a_sem == "Conversa grande (200 mil tokens). Tarefa nova? /clear e retome pelo plano em docs/plans/."
+                      " Vai parar mais de 5 minutos? A volta relê a conversa inteira a preço cheio. Para não pagar:"
+                      " /clear antes de sair e, ao voltar, retome pelo plano.")
+
+    # (11) ctx:380,385: D exige Write; D vale com rascunho; E não fala com retoque de outra seção
+    plano("proposto")
+    d_edit = rodada("d-edit-11", 100_000, SON, ferr("Edit", file_path=PLANO, old_string="corpo",
+                                                    new_string="status: proposto"))
+    conferir("(11) D exige Write: Edit de plano proposto no Sonnet é calado", d_edit == (0, ""))
+    plano("rascunho")
+    d_rasc = rodada("d-rasc-11", 100_000, SON, ferr("Write", file_path=PLANO, content="status: rascunho"))
+    conferir("(11) D com status rascunho: texto D inteiro",
+             sai(d_rasc) == {"systemMessage": f'Plano novo feito no Sonnet. Para desenhar, use o Opus, de preferência'
+                                             f' após /clear: /clear, /model opus e diga "revise o plano {PLANO}".'})
+    s11 = "retoque-concluido"
+    e_a = rodada("e-a-11", 200_000, SON, sessao=s11)  # a conversa grande fala antes, uma vez
+    plano("concluído")
+    e_ret = rodada("e-b-11", 200_000, SON, edita("Passo 1, ajustado"), sessao=s11)
+    conferir("(11) retoque em outra seção de plano concluído, acima do limite: calado",
+             "Conversa grande" in e_a[1] and e_ret == (0, ""))
 
 conferir("nenhuma mensagem ao usuário dos casos tem amarelo, vermelho nem regrava",
          not any(p in s for s in saidas for p in ("amarelo", "vermelho", "regrava")))

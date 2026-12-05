@@ -83,10 +83,23 @@ with tempfile.TemporaryDirectory() as tmp:
     msg = aviso()
     conferir("hook sem permissao de execucao: avisa com a mensagem inteira", msg == SEM_X)
     os.chmod(os.path.join(proj, "spec", "_fontes", "hooks", "commit-msg"), 0o755)
+    HOOKS = os.path.join(proj, "spec", "_fontes", "hooks")
+    for h in ("pre-commit", "commit-msg"):
+        os.chmod(os.path.join(HOOKS, h), 0o644)
+    SEM_X_DOIS = ("A trava de commit está desligada: o git ignora pre-commit, commit-msg, sem permissão de execução. "
+                  "Para ligar: chmod +x spec/_fontes/hooks/pre-commit spec/_fontes/hooks/commit-msg")
+    conferir("dois hooks sem permissao de execucao: a mensagem inteira, com o chmod dos dois",
+             aviso() == SEM_X_DOIS)
+    for h in ("pre-commit", "commit-msg"):
+        os.chmod(os.path.join(HOOKS, h), 0o755)
     escrever(os.path.join(bin_, "opencode"), "#!/bin/sh\necho 2.3.0\n", exe=True)
     conferir("opencode 2.x sem o opencode no projeto: silencio", rodar("SessionStart") == (0, ""))
     os.makedirs(os.path.join(proj, ".opencode"))
     conferir("opencode 2.x num projeto com opencode: avisa na abertura", aviso("SessionStart") == OPENCODE_2)
+    hooks_path(None)
+    conferir("commit sem trava e opencode 2.x: as duas mensagens, uma por linha, na abertura",
+             aviso("SessionStart") == NAO_USA + "\n" + OPENCODE_2)
+    hooks_path("spec/_fontes/hooks")
     conferir("opencode 2.x: no Stop nao confere, porque o CLI e lento", rodar() == (0, ""))
     escrever(os.path.join(proj, "spec", "_fontes", "kit.json"), json.dumps({"runtimes": ["claude"]}))
     conferir("a resposta runtimes vence a pasta .opencode", rodar("SessionStart") == (0, ""))
