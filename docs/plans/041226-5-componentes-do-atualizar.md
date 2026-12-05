@@ -263,7 +263,7 @@ Verificação:
 - Então cada nome mora no módulo da tabela "Onde cada função mora"
 - E o `atualizar.py` guarda o comando e reexporta os nomes do D4
 - E o `atualizar.py` fica com até 600 linhas e sai da lista datada
-- E a caracterização passa em toda tarefa, e o arquivo dela não muda depois da T-701
+- E a caracterização passa em toda tarefa, e a saída presa dela não muda depois da T-701: o teste só muda por commit da T-701 (o 8a38229, de 05/12/2026, trocou só o tempdir, para o macOS)
 - E a suíte inteira passa
 
 Verificação:
@@ -271,7 +271,7 @@ Verificação:
    mora": `vars()` do módulo, `__module__` da função e o AST do `atualizar.py`, um por nome da tabela)
 2. `python3 tests/atualizar-ajustes.test.py && python3 tests/instalar-acoes.test.py && python3 tests/remocao.test.py && python3 tests/remover.test.py`
 3. `python3 tests/arquitetura.test.py && test "$(wc -l < atualizar.py)" -le 600` (sem o `atualizar.py` na lista)
-4. `python3 tests/atualizar-caracterizacao.test.py && test "$(git log --format=%h -- tests/atualizar-caracterizacao.test.py tests/atualizar-caracterizacao | wc -l)" -eq 1`
+4. `python3 tests/atualizar-caracterizacao.test.py && test "$(git log --format=%h -- tests/atualizar-caracterizacao | wc -l)" -eq 1 && test "$(git log --format=%s -- tests/atualizar-caracterizacao.test.py | grep -vc 'T-701')" -eq 0`
 5. `sh testar.sh`
 
 #### AC-704 — O KIT, o GIT e o pacote valem por carga
