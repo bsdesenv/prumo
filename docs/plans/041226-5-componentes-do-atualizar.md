@@ -1,8 +1,8 @@
 # Frente B: o atualizar.py em módulos
 
-> 04/12/2026 · kit `prumo` · arquivo vivo · status: aprovado em 04/12/2026; grafo desenhado,
+> 04/12/2026 · kit `prumo` · arquivo vivo · status: concluído em 05/12/2026 (aprovado em 04/12/2026); grafo desenhado,
 > conferido pelos dois juízes e com o ok do dono em 04/12/2026, e posto no leve primeiro (D10); a
-> execução segue da T-701 ·
+> execução está na seção Execução ·
 > frente B · branch `frente/componentes`
 > Decisão do dono no [041226-4](041226-4-otimizacao-pela-f0.md), D7 e D10. As regras de código são as
 > da seção 2 do [plano do kit](031226-o-kit-dono-do-codigo.md), linhas 270-400.
@@ -581,3 +581,91 @@ motivo_serial: a T-700 conserta a suíte, que toda etapa precisa verde
   conferir o CI. Foi assim que a célula macOS ficou vermelha a fase inteira, de `37d109a` até a correção.
   Proposta para a frente A: no começo de cada etapa, conferir o CI do push anterior, e tratar vermelho como
   portão vermelho.
+
+## Execução
+
+- **Etapa 1:** T-700 → c00b05e.
+- **Etapa 2:** T-701 → 0fe9b47, T-702 → 31ff131, T-703 → 37d109a.
+- **Etapa 3:** T-704 → 53afd54. Cortada pelo limite de uso de 5 h (429) no meio da T-704, com o diff
+  parcial só no `escreve` dela; retomada em 05/12/2026 na mesma etapa, e o diff entrou sem refazer.
+- **Etapas 4 a 10:** T-705 → a8b657c, T-706 → 1e60747, T-707 → 580f872, T-708 → 9288387,
+  T-709 → f83a064, T-710 → af0133e, T-711 → a8b6b6d. Nenhuma subida de degrau.
+- **Etapa 11:** T-712 → 89fae0e.
+- O `atualizar.py` foi de 1.389 linhas a 433 e saiu da lista datada do teto. O `sh testar.sh` foi de
+  61 a 66 testes verdes (novos: fonte, projeto, estado, escolhas e settings).
+- **Fechamento (05/12/2026), pelas decisões do dono:** 7269b89 (T-702, a regra 6: a borda não importa a
+  tela, e a tela importa da borda só o `instalador.borda.fonte`, com mutantes), 93a89c7 (T-711, o import
+  sem uso), 8674f9d (T-709, a docstring do `nucleo/estado` cita o `problema_de`), 2c3329a (o portão no
+  CLAUDE.md), 2ded17e (T-712, o AC-707 e o D9), 8962ec4 (os comunicados corrigidos e o do CI),
+  8608c9f (a DOCUMENTACAO 16B.11, as camadas do instalador) e 75e7457 (T-701, o AC-703, achado da
+  revisão).
+- **Spec:** o kit não tem `spec/`. O que a fase criou (as camadas, os módulos de cada uma, a regra de
+  import, os testes que a seguram e o teto) entrou na DOCUMENTACAO, seção 16B.11, por decisão do dono.
+
+### Desvios
+
+- **Portão.** Rodou `sh testar.sh`, o que o CI roda nas três células, e não o
+  `sh spec/_fontes/verificar-entrega.sh` que a skill e a peça `etapa` fixam: o kit não tem `spec/`, e o
+  `pecas/scripts/verificar-entrega.sh` é o modelo dos projetos (sai 1 sem preencher). Não se preencheu
+  nem se contornou. O dono confirmou, e a linha entrou no CLAUDE.md (2c3329a).
+- **AC-707.** O plano mandava a entrada do CHANGELOG sob `## Em aberto`; a casa usa `## Não lançado`
+  (docs/LEIA-ME.md:115 manda trocá-lo pelo `## vX.Y.Z` no lançamento), e nenhum script espera
+  `## Em aberto`. A entrada ficou sob `## Não lançado`, e a correção do AC-707, do D9 e da prova da T-712
+  foi decisão do dono (2ded17e).
+- **CI macOS vermelho de 37d109a até 8a38229.** Só a célula 3.12/macos-15. O tempdir longo do macOS fazia
+  o terminal abreviar o caminho com "…", e a máscara da caracterização não o pegava. A correção
+  (8a38229, T-701) roda a caracterização num tempdir curto; com um TMPDIR longo, local, foram 18 falhas
+  antes e 0 depois. O vermelho durou porque a etapa dá push e não confere o CI: o comunicado novo
+  propõe a conferência à frente A.
+- **AC-703.** A correção do macOS fez o teste da caracterização ter 2 commits, e a cláusula "o arquivo
+  dela não muda depois da T-701" e a verificação 4 (`-eq 1`) ficaram falsas. A revisão achou; a cláusula
+  passou a prender a saída presa (a pasta, 1 commit) e a exigir que o teste só mude por commit da T-701
+  (75e7457).
+- **Limite de uso na etapa 3**, acima.
+- **O ligar-no-kit depois do rebase.** O rebase da etapa 3 sobre a frente A (041226-6) deixou o
+  `.claude/` local atrás das fontes (`etapa.md` e `pleno.md`); refeito com
+  `python3 manutencao/ligar-no-kit.py`. O mesmo no fechamento, depois do rebase sobre 5ecdf4f.
+- **A etapa 11 rodada pelo condutor.** Com a sessão a 190k, a condução da etapa 11 e do fechamento foi a
+  um subagente condutor do tipo `etapa`, que rodou a T-712 e o fechamento pelos workers, sem chamar
+  outra `etapa` (regra 13 da peça). O conflito com a skill está nos comunicados.
+- **Escrita pelo Bash.** Na etapa 9 o `mecanico` gravou os três arquivos de código por script Python no
+  Bash, e a trava não pegou. O diff foi conferido dentro do `escreve`; dali em diante os prompts pedem
+  Edit ou Write. Está nos comunicados.
+- **Ids repetidos.** O 041226-6 da frente A usa T-701 a T-706, os mesmos ids desta fase, na mesma
+  desenv. Não inflam o retrabalho, mas atrapalham o grafo (comunicados).
+
+### Revisão por cláusula
+
+Um `pleno`, dentro do teto de 20 turnos, sobre os AC-700 a AC-707 e o roteamento.
+
+- **Importante, corrigido:** o AC-703 acima (75e7457).
+- **Menores, registrados sem correção:**
+  - AC-701: o `except OSError` do `maquina.json` (instalador/borda/projeto.py:24-27) não tem cenário
+    na caracterização.
+  - AC-702: a regra 2 só tem mutante de `os.path.isfile`; `from os.path import exists`, `import os as o`,
+    `__import__` e `importlib` não têm, e o `importlib` não está em `IMPORTS_PROIBIDOS`
+    (tests/arquitetura.test.py:44). Na regra 5, os padrões `frente [AB]`, `F\d` e `\d{6}-\d` do
+    `CITA_PLANO` não têm mutante. O `Falta` que conta como falha (:411-423) não tem caso.
+  - AC-703: o `ONDE_MORA` (tests/atualizar.test.py:1170-1175) só olha o topo do módulo, e o reexporte
+    do D4 só tem prova indireta.
+  - AC-704: dois `atualizar.py` de kits diferentes no mesmo processo só aparecem no instalar-acoes; o
+    `fonte.usar(KIT)` (atualizar.py:89) não tem teste próprio; o AST de tests/fonte.test.py:122-130 não
+    pega `def f(k=fonte.KIT)` nem `X = fonte.KIT` no topo, e o ramo `Attribute` (:128) não é exercido.
+  - AC-705: a verificação 3 compara os rótulos em conjunto; uma checagem com a condição trocada e o
+    rótulo mantido, ou um rótulo duplicado que passa a um, passaria.
+  - Sem prova nova na revisão, rodados em 04/12/2026: o "com e sem tag" do AC-700 (manual) e a
+    caracterização completa do AC-701.
+- **Dispensado:** T-704 no `pleno` seria tarefa do leve (a decisão era fato de leitura). Sem prova de
+  que o leve faria: o revisor o deu como fraco, e não conta.
+- **Roteamento:** T-701 e T-704 pelo item "código não lido", T-702 pela portabilidade entre versões do
+  Python. As outras tarefas foram do `mecanico`.
+
+### Medição final (05/12/2026, `python3 pecas/claude/medir-consumo.py`, com o fechamento em curso)
+
+- Histórico inteiro do worktree: 795 chamadas, US$ 39,69, 2 sessões.
+- Esta fase (a sessão da condução, `--sessao f8f6f29c`): 627 chamadas, US$ 19,64. Por executor: `etapa`
+  212 chamadas, US$ 7,75; `pleno` 89, US$ 4,27; `mecanico` 225, US$ 0,43; a principal 101, US$ 7,19.
+  Delegação 83,9% das chamadas (meta 50%).
+- Sinais: LOTE com 79,5% das respostas de uma ferramenta só, meta abaixo de 60% violada (`etapa`
+  91,4%, `pleno` 79,8%, `mecanico` 75,1%); 28 erros, 16 deles negação do ambiente; retrabalho 41,7%
+  (20/48), do histórico inteiro e não da frente B; custo por entrega US$ 0,83.
