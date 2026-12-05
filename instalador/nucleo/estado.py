@@ -12,3 +12,19 @@ def desligada(p, respostas):
         return True
     req = p.get("requer") or []
     return bool(req) and all(opc.get(k) is False for k in req)
+
+
+def problema_de(item, parados):
+    """O id do roteiro para o estado da peça; None quando não há o que resolver."""
+    estado = item["estado"]
+    if estado in ("defasada", "falta", "modo") and item.get("grupo") in parados:
+        return "grupo-parado"
+    if estado in ("defasada", "falta", "modo"):
+        return "atualizar-aplicar"
+    if estado == "editada":
+        return "editada"
+    if estado == "migrar":
+        return "migrar"
+    if estado == "sobra":
+        return "sobra"
+    return None

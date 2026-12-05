@@ -81,10 +81,11 @@ from instalador.borda.fonte import alteradas, blob, executavel, historico, sujas
 from instalador.borda.migracao import VALIDADOR, base_do_hook, ler_texto, migravel_hook, migrar_features, migrar_hook, sem_devs  # noqa: E402,F401
 from instalador.borda.projeto import MEDIDOR, OCULTA, atribuicao, opencode_2, precos_do_projeto, sinais  # noqa: E402,F401
 from instalador.nucleo.caminhos import citadas, nome  # noqa: E402,F401
-from instalador.nucleo.estado import desligada  # noqa: E402,F401
+from instalador.nucleo.estado import desligada, problema_de  # noqa: E402,F401
 from instalador.nucleo.features import inserir_devs  # noqa: E402,F401
 from instalador.nucleo.pre_commit import HOOK_ORIGEM, LISTAS_HOOK, listas_do_hook, migracao_do_hook  # noqa: E402,F401
 from instalador.tela.escolhas import decidir, em_terminal, em_tty, escolhas_na_atualizacao, linha_escolhas  # noqa: E402
+from instalador.tela.relatorio import frase_de_atualizacao, imprimir_detalhe, imprimir_final_tty, imprimir_resumo_tty  # noqa: E402,F401
 
 GIT = fonte.usar(KIT)  # o kit desta carga: o fonte guarda o KIT e o GIT, e o instalar lê o GIT daqui
 
@@ -453,118 +454,6 @@ def com_lacunas(escritos):
         if any(m in texto for m in lacunas):
             saida.append(i)
     return saida
-
-
-def _conta(itens, estados):
-    return sum(1 for item in itens if item["estado"] in estados)
-
-
-def problema_de(item, parados):
-    """O id do roteiro para o estado da peça; None quando não há o que resolver."""
-    estado = item["estado"]
-    if estado in ("defasada", "falta", "modo") and item.get("grupo") in parados:
-        return "grupo-parado"
-    if estado in ("defasada", "falta", "modo"):
-        return "atualizar-aplicar"
-    if estado == "editada":
-        return "editada"
-    if estado == "migrar":
-        return "migrar"
-    if estado == "sobra":
-        return "sobra"
-    return None
-
-
-def imprimir_detalhe(prefixo, corpo, ui_mod):
-    """Uma linha fora de caixa nos limites da caixa, com a continuação alinhada ao prefixo.
-
-    Sem UI (pipe), a linha sai exatamente como veio: a saída de máquina não depende do terminal.
-    A palavra que não cabe inteira fica inteira, como na caixa: não se corta caminho.
-    """
-    if ui_mod is None or not ui_mod.em_terminal():
-        print(prefixo + corpo)
-        return
-    # No terminal, a linha corre na corda do fio: a margem do prefixo vira "  │  ".
-    frente = prefixo[2:] if prefixo.startswith("  ") else prefixo
-    recuo = len(ui_mod.sem_ansi(frente))
-    quebras = ui_mod.envolver(corpo, recuo=recuo, largura=max(20, ui_mod.largura() - ui_mod.RECUO))
-    print(ui_mod.trilho(frente + quebras[0]))
-    for linha in quebras[1:]:
-        print(ui_mod.trilho(linha))
-
-
-def imprimir_resumo_tty(ui_mod, itens, aplicadas, aplicar):
-    """O diagnóstico no fio, antes do detalhe por arquivo: as peças contadas por estado."""
-    em_dia = _conta(itens, ("ok",))
-    disponiveis = _conta(itens, ("defasada", "falta", "modo"))
-    revisao = _conta(itens, ("editada", "sobra"))
-    fora = _conta(itens, ("fora",))
-    linhas = []
-    if aplicar and aplicadas:
-        linhas.append(ui_mod.ok("✓") + " " + ui_mod.plural(aplicadas, "peça aplicada", "peças aplicadas")
-                      + " nesta execução")
-    if em_dia:
-        linhas.append(ui_mod.ok("✓") + " " + ui_mod.plural(em_dia, "peça em dia", "peças em dia"))
-    if disponiveis:
-        linhas.append(ui_mod.aviso("!") + " " + ui_mod.plural(disponiveis, "atualização disponível",
-                                                              "atualizações disponíveis"))
-    if revisao:
-        acao = ("mantida, fica desatualizada" if revisao == 1 else "mantidas, ficam desatualizadas") if aplicar \
-            else "o --aplicar pergunta se troca pela do kit"
-        linhas.append(ui_mod.aviso("!") + " " + ui_mod.plural(revisao, "peça editada no projeto",
-                                                              "peças editadas no projeto") + "; " + acao)
-    if fora:
-        linhas.append(ui_mod.fraco("· %d fora do escopo dos agentes detectados" % fora))
-    if not linhas:
-        linhas.append(ui_mod.ok("✓") + " nenhuma peça precisa de alteração para os agentes detectados")
-    print(ui_mod.trilho())
-    print(ui_mod.passo_feito("Diagnóstico"))
-    for linha in linhas:
-        print(ui_mod.trilho(linha))
-
-
-def imprimir_final_tty(ui_mod, itens, pendentes, avisos, aplicadas, aplicar, agente=(), trabalho=(), frase=""):
-    """O fim do fio: o peso com o veredito e, embaixo, o que fazer. agente: os arquivos que só a IA
-    escreve e ainda faltam; trabalho e frase: o que colar no agente, quando há."""
-    total_pendencias = len(pendentes) + len(avisos)
-    disponiveis = _conta(itens, ("defasada", "falta", "modo"))
-    revisao = _conta(itens, ("editada", "sobra"))
-    abaixo = []
-    if total_pendencias:
-        titulo = "Revisão necessária"
-        resumo = ui_mod.plural(total_pendencias, "item precisa", "itens precisam") + " de atenção"
-        if not aplicar and disponiveis:
-            abaixo.append("Rode de novo com --aplicar para trazer as mudanças disponíveis.")
-        if revisao and aplicar:
-            abaixo.append("As peças mantidas ficam desatualizadas. Para trocar, rode de novo e escolha trocar.")
-        elif revisao:
-            abaixo.append("O --aplicar pergunta, peça por peça, se troca pela versão do kit.")
-        elif aplicar:
-            abaixo.append("O detalhe acima diz o que restou e como resolver.")
-    else:
-        titulo = "Atualização concluída" if aplicar else "Diagnóstico concluído"
-        if aplicar and aplicadas:
-            resumo = ui_mod.plural(aplicadas, "peça aplicada", "peças aplicadas") + ", " + (
-                "as peças estão em dia" if agente else "nada pendente")
-        else:
-            resumo = "as peças estão em dia" if agente else "nada pendente para os agentes detectados"
-    if trabalho:
-        abaixo.append("Falta o trabalho do agente: %s. Abra o agente nesta pasta e cole:" % " e ".join(trabalho))
-    print(ui_mod.trilho())
-    print(ui_mod.peso(ui_mod.destaque(titulo) + "  " + ui_mod.fraco(resumo)))
-    recuo = " " * ui_mod.RECUO
-    for texto in abaixo:
-        for linha in ui_mod.envolver(texto, largura=max(20, ui_mod.largura() - ui_mod.RECUO)):
-            print(recuo + linha)
-    if trabalho and frase:
-        print(recuo + ui_mod.acento(frase))
-
-
-def frase_de_atualizacao():
-    """A frase para o agente continuar. Pelo clone, com o caminho do kit; pelo npm, com o comando que
-    acha o kit mesmo depois de o npm limpar o cache, como a do instalar."""
-    base = "Continue a atualização do ambiente de IA. "
-    return base + ("O kit está em " + KIT if problemas_mod.CLONE else "O kit: " + problemas_mod.NPX + " caminho")
 
 
 def kit_json_invalido(caminho):

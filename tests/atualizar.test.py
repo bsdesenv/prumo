@@ -1202,7 +1202,7 @@ ONDE_MORA = {
     "instalador.nucleo.caminhos": ("nome", "citadas"),
     "instalador.borda.projeto": ("OCULTA", "MEDIDOR", "sinais", "atribuicao", "opencode_2", "precos_do_projeto",
                                  "pecas"),
-    "instalador.nucleo.estado": ("desligada",),
+    "instalador.nucleo.estado": ("desligada", "problema_de"),
     "instalador.nucleo.pre_commit": ("HOOK_ORIGEM", "LISTAS_HOOK", "listas_do_hook", "migracao_do_hook"),
     "instalador.nucleo.features": ("inserir_devs",),
     "instalador.borda.migracao": ("VALIDADOR", "ler_texto", "base_do_hook", "migravel_hook", "migrar_hook", "sem_devs",
@@ -1210,6 +1210,8 @@ ONDE_MORA = {
     "instalador.borda.diagnostico": ("diagnosticar", "copiar", "fazer_backup"),
     "instalador.tela.escolhas": ("em_terminal", "perguntar_sim_nao", "escolhas_na_atualizacao", "confirmar_no_fio",
                                  "linha_escolhas", "perguntar_peca", "decidir", "em_tty"),
+    "instalador.tela.relatorio": ("_conta", "imprimir_detalhe", "imprimir_resumo_tty", "imprimir_final_tty",
+                                  "frase_de_atualizacao"),
 }
 COM_KIT_DA_CARGA = ("KIT", "GIT")
 with open(os.path.join(AQUI, "atualizar.py"), encoding="utf-8") as _f:
