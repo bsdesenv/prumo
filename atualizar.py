@@ -82,17 +82,16 @@ from instalador import respostas as respostas_mod  # noqa: E402
 from instalador import versao as versao_mod  # noqa: E402
 from instalador.borda import fonte  # noqa: E402
 from instalador.borda.fonte import alteradas, blob, executavel, historico, sujas, texto_do_blob  # noqa: E402,F401
+from instalador.borda.migracao import VALIDADOR, base_do_hook, ler_texto, migravel_hook, migrar_features, migrar_hook, sem_devs  # noqa: E402,F401
 from instalador.borda.projeto import MEDIDOR, OCULTA, atribuicao, opencode_2, precos_do_projeto, pecas, sinais  # noqa: E402,F401
 from instalador.nucleo.caminhos import nome  # noqa: E402
 from instalador.nucleo.estado import desligada  # noqa: E402,F401
+from instalador.nucleo.features import inserir_devs  # noqa: E402,F401
+from instalador.nucleo.pre_commit import HOOK_ORIGEM, LISTAS_HOOK, listas_do_hook, migracao_do_hook  # noqa: E402,F401
 
 GIT = fonte.usar(KIT)  # o kit desta carga: o fonte guarda o KIT e o GIT, e o instalar lê o GIT daqui
 
 ORDEM = ("migrar", "editada", "sobra", "defasada", "falta", "modo")
-HOOK_ORIGEM = "pecas/hooks/pre-commit"
-VALIDADOR = os.path.join("pecas", "scripts", "verificar-plano.sh")
-# As listas do pre-commit: o bloco inteiro, do nome ao parêntese que fecha.
-LISTAS_HOOK = re.compile(r"^(NAO_VERSIONAR|VERSIONAR_APESAR)=\(\n(.*?)^\)$", re.S | re.M)
 
 
 def ler_settings(caminho):
@@ -397,126 +396,6 @@ def acertar_allows(proj, devidos, aplicar):
         with open(caminho, "w", encoding="utf-8") as f:
             f.write(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
     return linhas, pendentes
-
-
-def ler_texto(caminho):
-    with open(caminho, encoding="utf-8") as f:
-        return f.read()
-
-
-def listas_do_hook(texto):
-    """As listas do pre-commit (nome e itens) e o texto com as listas esvaziadas. O resto precisa bater
-    com o kit para a cópia ser só uma cópia com listas próprias: edição fora das listas não se migra."""
-    listas = {}
-
-    def guarda(m):
-        listas[m.group(1)] = [x.strip().strip('"') for x in m.group(2).splitlines()
-                              if x.strip() and not x.strip().startswith("#")]
-        return f"{m.group(1)}=(\n)"
-    return listas, LISTAS_HOOK.sub(guarda, texto)
-
-
-def migracao_do_hook(local, do_kit, so_listas=False):
-    """O que o projeto pôs ou tirou das listas do pre-commit, em forma de ajuste do kit.json. None quando
-    a cópia mexeu em mais que as listas, salvo com so_listas: a troca aceita leva as listas assim mesmo."""
-    la, resto_local = listas_do_hook(local)
-    ka, resto_kit = listas_do_hook(do_kit)
-    if resto_local != resto_kit and not so_listas:
-        return None
-    base, mine = ka.get("NAO_VERSIONAR", []), la.get("NAO_VERSIONAR", [])
-    apesar_kit, apesar = ka.get("VERSIONAR_APESAR", []), la.get("VERSIONAR_APESAR", [])
-    return {"naoversionar": [x for x in mine if x not in base],
-            "liberar": [x for x in base if x not in mine],
-            "versionar_apesar": [x for x in apesar if x not in apesar_kit]}
-
-
-def base_do_hook(local, origem_rel, so_listas=False):
-    """A versão do pre-commit de que a cópia do projeto saiu: a do kit ou uma do histórico, a que bate
-    com o resto do arquivo quando as listas saem. Entre as que batem, a de menos liberação e, em
-    empate, a mais recente: na dúvida, a migração não tira proteção do kit. Devolve (texto, ajuste)."""
-    candidatos = [ler_texto(os.path.join(KIT, origem_rel))]
-    for h in sorted(historico(origem_rel)):
-        texto = texto_do_blob(h)
-        if texto is not None and texto not in candidatos:
-            candidatos.append(texto)
-    achados = []
-    for ordem, base in enumerate(candidatos):
-        ajuste = migracao_do_hook(local, base, so_listas)
-        if ajuste is not None:
-            achados.append(((len(ajuste["liberar"]), len(ajuste["naoversionar"]), ordem), base, ajuste))
-    if not achados:
-        return None
-    _, base, ajuste = min(achados, key=lambda x: x[0])
-    return base, ajuste
-
-
-def migravel_hook(i):
-    """A peça do pre-commit com as listas do projeto: vira ajuste no kit.json e a cópia entra."""
-    if i.get("origem") != HOOK_ORIGEM or i["estado"] != "editada":
-        return False
-    return base_do_hook(ler_texto(i["destino"]), i["origem"]) is not None
-
-
-def migrar_hook(proj, i, gravado, so_listas=False):
-    """Lista do projeto para o kit.json (git.naoversionar, git.liberar, git.versionar_apesar), sem
-    repetir o que já está lá; a cópia do kit entra e a adaptação registrada sai."""
-    origem = os.path.join(KIT, i["origem"])
-    achado = base_do_hook(ler_texto(i["destino"]), i["origem"], so_listas) or (None, {})
-    delta = achado[1]
-    git = gravado.get("git") if isinstance(gravado.get("git"), dict) else {}
-    for chave, valores in delta.items():
-        if valores:
-            atual = list(git.get(chave) or [])
-            git[chave] = atual + [v for v in valores if v not in atual]
-    if git:
-        gravado["git"] = git
-    shutil.copyfile(origem, i["destino"])
-    if executavel(origem):
-        os.chmod(i["destino"], os.stat(i["destino"]).st_mode | 0o111)
-    i["estado"] = "ok"
-
-
-def sem_devs(caminho):
-    """O validador do kit reprova grafo pendente sem `devs:`. Quem roda aqui é o do kit, que é o que
-    o projeto recebe no mesmo --aplicar."""
-    r = subprocess.run(["sh", os.path.join(KIT, VALIDADOR), caminho], capture_output=True, text=True)
-    return "falta devs" in r.stdout
-
-
-def inserir_devs(texto):
-    """`devs: 1` logo depois do `limite:` do primeiro bloco plano (ou depois da abertura, sem limite)."""
-    linhas = texto.split("\n")
-    dentro, ponto = False, None
-    for k, linha in enumerate(linhas):
-        if linha.strip() == "```plano":
-            dentro = True
-            ponto = ponto if ponto is not None else k + 1
-        elif dentro and linha.startswith("limite:"):
-            ponto = k + 1
-            break
-    linhas.insert(ponto, "devs: 1")
-    return "\n".join(linhas)
-
-
-def migrar_features(proj, aplicar):
-    """Feature com grafo pendente e sem `devs:` ganha `devs: 1`: é o que o grafo era até as frentes, um
-    dev sem divisão. Feature concluída não entra: o validador não a reprova. Devolve (caminho, feito)."""
-    pasta = os.path.join(proj, "spec", "features")
-    if not os.path.isdir(pasta) or not os.path.isfile(os.path.join(KIT, VALIDADOR)):
-        return []
-    achados = []
-    for n in sorted(os.listdir(pasta)):
-        c = os.path.join(pasta, n)
-        if not n.endswith(".md") or not os.path.isfile(c):
-            continue
-        texto = ler_texto(c)
-        if "```plano" not in texto or not sem_devs(c):
-            continue
-        if aplicar:
-            with open(c, "w", encoding="utf-8") as f:
-                f.write(inserir_devs(texto))
-        achados.append((os.path.relpath(c, proj), aplicar))
-    return achados
 
 
 def em_terminal():

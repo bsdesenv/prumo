@@ -401,7 +401,7 @@ motivo_serial: a T-700 conserta a suíte, que toda etapa precisa verde
 - verifica: python3 tests/atualizar-caracterizacao.test.py && python3 tests/arquitetura.test.py && python3 tests/projeto.test.py && python3 tests/estado.test.py && python3 tests/atualizar.test.py && python3 tests/atualizar-ajustes.test.py
 - executor: mecanico
 
-### T-706 — A migração do pre-commit e das features vai para o núcleo e a borda [pendente]
+### T-706 — A migração do pre-commit e das features vai para o núcleo e a borda [concluida]
 - refs: AC-703
 - depende: T-705
 - escreve: atualizar.py, instalador/nucleo/pre_commit.py, instalador/nucleo/features.py, instalador/borda/migracao.py, tests/atualizar.test.py
