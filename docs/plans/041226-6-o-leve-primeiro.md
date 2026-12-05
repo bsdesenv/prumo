@@ -1,6 +1,6 @@
 # O degrau pela avaliação: o leve primeiro
 
-> 04/12/2026 · kit `prumo` · arquivo vivo · status: aprovado em 04/12/2026, conferido pelo juiz de nível 2 · frente A ·
+> 04/12/2026 · kit `prumo` · arquivo vivo · status: concluído em 05/12/2026 (aprovado em 04/12/2026), conferido pelo juiz de nível 2 · frente A ·
 > branch `frente/otimizacao` · começa com o [041226-4](041226-4-otimizacao-pela-f0.md) todo `[concluida]`
 
 ## O problema, medido
@@ -326,6 +326,46 @@ conferem.
 - CORRIGE dispensado: a frase da trava-pleno, pelo motivo em "Fora do plano".
 - NOTA, aceitas: a D3 diz que confere só a forma; o aviso no ATUALIZAR; o AC-706 com dois greps.
 
+## Comunicados para a outra frente
+
+- **05/12/2026: a regra "o leve primeiro" está na `desenv`, e o validador ficou mais estrito.** Em tarefa
+  aberta do `pleno`, pasta que já existe conta como diretório no `escreve`, mesmo sem `/`
+  (`pecas/scripts/verificar-plano.sh`, commit 151aaad). O 041226-5 passa
+  (`sh pecas/scripts/verificar-plano.sh docs/plans/041226-5-componentes-do-atualizar.md` dá `plano ok`).
+  Os três comunicados de 05/12/2026 da frente B foram lidos: nenhum entra neste plano, e ficam com o dono.
+
 ## Execução
 
-A preencher.
+- **Antes da etapa 1:** 56f7d14 (o D10 do 041226-4 e a T-603 cancelada) e 65d4ca0 (o item l, arquivo
+  vivo).
+- **Etapa 1:** T-701 → ba36d1c, T-703 → d17e866, T-704 → 6794010, T-705 → 491be3f.
+- **Etapa 2:** T-702 → 82f2ba5, T-706 → 7c94d4d.
+- **Revisão por cláusula** (um `pleno`, no teto de turnos, com as seis cláusulas cobertas): correção em
+  151aaad. Aceitos:
+  - a subida da etapa não levava `Decidir:`, e o `trava-pleno` a devolvia ao leve;
+  - a etapa não recebia a repetição que o `pleno` devolve em `RESTA`;
+  - a escada antiga continuava no `roteamento.md` e no `pleno`;
+  - pasta existente sem `/` passava no limite do `pleno`;
+  - o exemplo T-002 do `feature.md` era recusado pelo validador;
+  - o retorno da revisão não tinha linha para o roteamento, e a linha `Roteamento:` saía junto com o
+    texto do template;
+  - mutantes do validador sobreviviam nas bordas.
+- **Dispensados:**
+  - `d3` e `D-4` não são lidos como decisão: a convenção do plano é `D<n>`;
+  - `justificativa_pleno: nenhuma` libera: o texto é de quem planeja, e o `ok` o imprime;
+  - o AC-702 E4 passa com planos já concluídos: as fixtures cobrem as regras;
+  - a soma por agente no medidor: o mutante não foi rodado, então não há prova;
+  - o AC-706 E1 só tem grep: é a Verificação aprovada, e o texto foi lido no diff.
+- **Desvios:**
+  - a T-705 mudou só o teste, porque o medidor já separava o custo;
+  - os textos da T-706 foram escritos pelo condutor da etapa, porque o plano não os fixava;
+  - o limite de uso cortou a primeira tentativa da etapa 2;
+  - o item 9 da `etapa` ficou maior que o Texto decidido g, pela correção da revisão;
+  - entrou no branch um commit do coordenador sobre os planos antigos, que não é tarefa deste plano.
+- **Ficou para depois:** a prova no BSD/macOS é do CI; o `.claude/` local pede
+  `python3 manutencao/ligar-no-kit.py`; a mensagem do `trava-pleno` (em "Fora do plano"); e, dos
+  comunicados da frente B, a escrita por `python3` que a `trava-escrita` não vê, os ids repetidos entre
+  grafos no medidor e a regra para levar o achado à outra frente.
+- **Roteamento:** leve 5, pleno 1; subidas: nenhuma; custo por executor (sessão 1c783256, desde o
+  fechamento do 041226-4, com a revisão e a correção): pleno US$ 1.39, mecanico US$ 0.24. Sessão inteira:
+  US$ 45.21, US$ 12.60 a mais que no fechamento do 041226-4.
