@@ -18,6 +18,11 @@ caso (branch, commit por tarefa verde, fim de etapa, frente 0, CHANGELOG, worktr
 na `desenv` e traz os comunicados entre frentes (seção, escrita só no próprio arquivo, leitura depois do
 rebase, lista do que não entra); o `roteamento.md` diz o worktree de cada frente e leva os mesmos comunicados.
 O texto vai aos projetos: não cita o verificador do kit e usa "aviso" só como nome de hook.
+
+O degrau pela pergunta (AC-703 a AC-705, T-703 de 041226-6): o roteamento traz a pergunta e a lista "Onde o leve
+não basta"; o feature descreve o `decidir`, a `justificativa_pleno` e a linha `Roteamento:`; a SKILL dá o leve como
+padrão, define arquivo vivo e conduz a falha com a volta de 1 strike, igual ao roteamento; a revisão de fechamento
+pergunta a alternativa de cada tarefa do `pleno`.
 """
 import os
 import re
@@ -240,6 +245,132 @@ def worktree_de_outro_nivel(t):
     return (re.search(r"outro nível", t) is not None and "Worktree não é pré-requisito" in t)
 
 
+# --- o degrau pela pergunta (AC-703, AC-704, AC-705): o roteamento, o feature, a SKILL e a revisão de fechamento
+FEATURE = ler("pecas/spec/templates/feature.md")
+
+
+def linha(texto, inicio):
+    """A linha que começa com `inicio` (sem o recuo), ou vazia."""
+    for l in texto.splitlines():
+        if l.lstrip().startswith(inicio):
+            return l
+    return ""
+
+
+def em_seguida(texto, a, b, sep="\n\n"):
+    """O bloco b vem logo depois do bloco a, separados por `sep`; os dois existem."""
+    if not a or not b:
+        return False
+    blocos = texto.split(sep)
+    return a in blocos and b in blocos and blocos.index(b) == blocos.index(a) + 1
+
+
+PERGUNTA = ("**A pergunta do degrau: o modelo leve faz isso com tranquilidade, mantendo a qualidade? Se sim, é ele.**")
+ITENS_LEVE = ["escolha entre alternativas que o plano não fixou", "depuração de causa desconhecida",
+              "portabilidade de shell entre GNU e BSD/macOS", "código que ninguém leu", "trava"]
+
+
+def pergunta_do_degrau(t):
+    """O roteamento abre o degrau pela pergunta, com a primeira avaliação do plano e quem prova."""
+    return (PERGUNTA in t and "A primeira avaliação é do plano, tarefa por tarefa, e quem prova é o degrau de cima." in t)
+
+
+def frase_antiga_saiu(t):
+    """A frase que decidia o degrau pelo tamanho não existe mais."""
+    return "O degrau sai do que resta decidir" not in t
+
+
+def onde_o_leve_nao_basta(t):
+    """A lista fechada, logo depois da pergunta, tem os 5 itens e diz que o resto é o leve."""
+    m = re.search(r"\*\*Onde o leve não basta\*\*, lista fechada, que muda só com subida medida no fechamento: "
+                  r"(.*?)\. Fora disso, é o leve\.", t, re.S)
+    return (m is not None and [i.strip() for i in m.group(1).split(";")] == ITENS_LEVE
+            and em_seguida(t, paragrafo(t, "**A pergunta do degrau"), paragrafo(t, "**Onde o leve não basta**")))
+
+
+def strike_do_roteamento(t):
+    """O 1 strike é conduzido por quem chamou: defeito provado e local volta ao mesmo degrau; na segunda, sobe."""
+    return ("Subir de degrau é a regra de 1 strike, conduzida por quem chamou o executor (a etapa, ou a sessão sem etapa):"
+            in t and "o executor que falha com defeito provado e local" in t
+            and "o `verifica` aponta o caso, ou o arquivo e a linha, dentro do `escreve`" in t
+            and "ganha uma volta no mesmo degrau, com o defeito" in t
+            and "na segunda falha, ou no teto de turnos, sobe." in t)
+
+
+def falha_da_etapa(t):
+    """A falha da etapa: o worker com defeito volta ao mesmo degrau; na segunda, sobe e registra em SUBIDAS:; o pleno bloqueia."""
+    f = linha(t, "5. **Falha:**")
+    return (f != "" and "o worker que falha com defeito provado e local ganha uma volta no mesmo degrau, com o defeito" in f
+            and "Na segunda falha, ou no teto de turnos, a etapa sobe a tarefa pela regra de 1 strike e a registra em `SUBIDAS:`" in f
+            and "o `pleno` que falha leva a `STATUS: bloqueado`" in f)
+
+
+def sem_e_da_sessao(t):
+    """Nem o roteamento nem a SKILL dizem que o degrau é da sessão."""
+    return re.search(r"é da sessão", t, re.I) is None
+
+
+def decidir_do_feature(t):
+    """A linha de decidir: obrigatória fora do mecanico, duas formas, quatro prefixos, sem decisão do plano,
+    vai ao pleno, e o `|` escapado não corta a célula."""
+    l = linha(t, "| `decidir` |")
+    return (l != "" and len(re.split(r"(?<!\\)\|", l)) == 4
+            and "Obrigatório quando o `executor` não é `mecanico` e a tarefa não está concluída." in l
+            and "Prova a pergunta do degrau (`spec/roteamento.md`) numa linha, de uma de duas formas:" in l
+            and "`pergunta: A \\| B`" in l and "com as alternativas que o plano não fixou" in l
+            and "um texto que começa por `depuração:`, `portabilidade:`, `código não lido:` ou `trava:`" in l
+            and "Não cita decisão do plano: essa vai em `contexto`, e a tarefa que só a aplica é do `mecanico`." in l
+            and "Vai no prompt do `pleno` como `Decidir:`. No `mecanico`, fica `-`." in l)
+
+
+def justificativa_pleno(t):
+    """A justificativa_pleno vem logo depois do decidir, com o limite de mais de 5 caminhos e de diretório."""
+    j = linha(t, "| `justificativa_pleno` |")
+    return (j != "" and em_seguida(t, linha(t, "| `decidir` |"), j, sep="\n")
+            and "Só no `pleno` com mais de 5 caminhos no `escreve`, ou com diretório: por que a repetição não sai "
+            "numa tarefa do `mecanico`. O juiz do plano confere." in j)
+
+
+def linha_de_roteamento(t):
+    """Ao fechar, o `## Execução` traz a linha Roteamento, com o custo do medidor, antes de Status possíveis."""
+    p = paragrafo(t, "Ao fechar, o `## Execução`")
+    return (p != "" and "`Roteamento: leve N, pleno M; subidas: T-NNN (de, para, motivo), ou nenhuma; custo por executor: ...`"
+            in p and "com o custo do medidor" in p and t.find(p) < t.find("Status possíveis"))
+
+
+def executor_do_feature(t):
+    """O executor usa a pergunta do degrau para subir, e não o `quando resta decisão`."""
+    l = linha(t, "| `executor` |")
+    return "quando a pergunta do degrau diz que o leve não basta" in l and "quando resta decisão" not in l
+
+
+def padrao_pela_pergunta(t):
+    """A SKILL dá o mecanico como padrão, pela pergunta do degrau, e o decidir prova a pergunta acima dele."""
+    l = linha(t, "- `executor` é o degrau")
+    return ("O padrão é `mecanico`, pela pergunta do degrau: o leve faz isso com tranquilidade, mantendo a qualidade? "
+            "Se sim, é ele, em quantos arquivos a tarefa tiver. Acima dele, `decidir:` prova a pergunta, no formato do "
+            "`feature.md`, e a repetição sai numa tarefa do `mecanico`." in l)
+
+
+def arquivo_vivo(t):
+    """A SKILL define arquivo vivo, em Executar uma etapa, logo depois da abertura e antes de A frente do dev."""
+    p = paragrafo(t, "**Arquivo vivo**")
+    return (p != "" and "**Arquivo vivo** é o arquivo do plano que a fase lê e atualiza: status, grafo, comunicados e "
+            "`## Execução`. A sessão de cada fase lê só ele, não os planos inteiros." in p
+            and em_seguida(t, paragrafo(t, "Com grafo validado"), p)
+            and em_seguida(t, p, paragrafo(t, "**A frente do dev.**")))
+
+
+def pergunta_do_roteamento_na_revisao(t):
+    """Em cada tarefa do pleno, a alternativa do decidir ou o item de Onde o leve não basta; o que o leve faria é achado."""
+    p = paragrafo(t, "Roteamento:")
+    return (p != "" and "em cada tarefa do `pleno`, qual alternativa do `decidir` foi escolhida, ou qual item de "
+            "'Onde o leve não basta' pesou." in p
+            and "Tarefa que o leve faria é achado, com a prova: o diff não decidiu nada que o plano já não tivesse decidido."
+            in p and em_seguida(t, paragrafo(t, "1. O teste que a prova"), p)
+            and em_seguida(t, p, paragrafo(t, "Achado sem arquivo:linha")))
+
+
 # --- a revisão: o prompt pronto, para o pleno, com teto
 conferir("revisão: o passo existe na skill", REVISAO != "")
 conferir("revisão: aponta o prompt pronto por cláusula, para o `pleno`, com teto de turnos e sem segunda opinião",
@@ -298,6 +429,33 @@ conferir("frentes: a skill e o roteamento não citam o verificador do kit",
          sem_verificador_do_kit(SKILL) and sem_verificador_do_kit(ROTEAMENTO))
 conferir("frentes: a palavra aviso só aparece como nome de hook",
          aviso_so_de_hook(SKILL) and aviso_so_de_hook(ROTEAMENTO))
+
+# --- o degrau pela pergunta (AC-703, AC-704, AC-705): um caso por regra, que falha sem o texto
+conferir("degrau 1: o roteamento abre o degrau pela pergunta, com a primeira avaliação do plano",
+         pergunta_do_degrau(ROTEAMENTO))
+conferir("degrau 1: a frase antiga \"O degrau sai do que resta decidir\" saiu do roteamento",
+         frase_antiga_saiu(ROTEAMENTO))
+conferir("degrau 2: o roteamento traz a lista \"Onde o leve não basta\" com os 5 itens, logo depois da pergunta",
+         onde_o_leve_nao_basta(ROTEAMENTO))
+conferir("degrau 3: o 1 strike do roteamento é conduzido por quem chamou, com a volta no mesmo degrau",
+         strike_do_roteamento(ROTEAMENTO))
+conferir("degrau 4: a SKILL traz a falha da etapa com a volta, a SUBIDAS: e o STATUS: bloqueado do pleno",
+         falha_da_etapa(SKILL))
+conferir("degrau 4: o 1 strike diz o mesmo no roteamento e na SKILL, com a volta no mesmo degrau",
+         "ganha uma volta no mesmo degrau" in ROTEAMENTO and "ganha uma volta no mesmo degrau" in SKILL)
+conferir("degrau 4: nem o roteamento nem a SKILL dizem \"é da sessão\"", sem_e_da_sessao(ROTEAMENTO) and sem_e_da_sessao(SKILL))
+conferir("degrau 5: o feature.md descreve o decidir, em duas formas, quatro prefixos e sem decisão do plano",
+         decidir_do_feature(FEATURE))
+conferir("degrau 6: o feature.md traz a justificativa_pleno logo depois do decidir, com o limite de 5 caminhos e diretório",
+         justificativa_pleno(FEATURE))
+conferir("degrau 7: o feature.md traz a linha Roteamento do `## Execução`, com o custo do medidor",
+         linha_de_roteamento(FEATURE))
+conferir("degrau 8: o executor do feature.md sobe pela pergunta do degrau, sem \"quando resta decisão\"",
+         executor_do_feature(FEATURE))
+conferir("degrau 9: a SKILL dá o leve como padrão, pela pergunta do degrau", padrao_pela_pergunta(SKILL))
+conferir("degrau 10: a SKILL define arquivo vivo, depois da abertura de Executar uma etapa", arquivo_vivo(EXECUTAR))
+conferir("degrau 11: a revisão de fechamento pergunta a alternativa de cada tarefa do pleno, depois do item 3",
+         pergunta_do_roteamento_na_revisao(TEMPLATE))
 
 # --- o caso pode falhar: a mesma checagem sobre o texto sem a exigência reprova
 conferir("mutação: sem o arquivo do prompt, a revisão não aponta nada",
@@ -397,6 +555,65 @@ conferir("mutação: citar o verificador do kit é reprovado",
          not sem_verificador_do_kit(SKILL + "\nsh manutencao/verificar-generico.sh\n"))
 conferir("mutação: a palavra aviso fora de hook é reprovada",
          not aviso_so_de_hook(ROTEAMENTO + "\nUm aviso extra.\n"))
+
+# --- o degrau: cada texto novo, sem ele ou com a versão errada, reprova
+PERGUNTA_REVISAO = paragrafo(TEMPLATE, "Roteamento:")
+conferir("mutação: sem a pergunta do degrau, o roteamento reprova",
+         not pergunta_do_degrau(ROTEAMENTO.replace("A pergunta do degrau", "O degrau")))
+conferir("mutação: com a frase antiga de volta, o roteamento reprova",
+         not frase_antiga_saiu(ROTEAMENTO + "\nO degrau sai do que resta decidir, não do tamanho.\n"))
+conferir("mutação: sem a lista \"Onde o leve não basta\", o roteamento reprova",
+         not onde_o_leve_nao_basta(re.sub(r"\*\*Onde o leve não basta\*\*.*?(?=\n\n|\Z)", "", ROTEAMENTO, flags=re.S)))
+conferir("mutação: com um sexto item na lista \"Onde o leve não basta\", reprova",
+         not onde_o_leve_nao_basta(ROTEAMENTO.replace("; trava. Fora", "; trava; outro. Fora")))
+conferir("mutação: a lista \"Onde o leve não basta\" antes da pergunta, reprova",
+         not onde_o_leve_nao_basta(ROTEAMENTO.replace(paragrafo(ROTEAMENTO, "**Onde o leve não basta**") + "\n\n", "")
+                                   .replace(paragrafo(ROTEAMENTO, "**A pergunta do degrau"),
+                                            paragrafo(ROTEAMENTO, "**Onde o leve não basta**") + "\n\n"
+                                            + paragrafo(ROTEAMENTO, "**A pergunta do degrau"))))
+conferir("mutação: sem a volta no mesmo degrau, o 1 strike do roteamento reprova",
+         not strike_do_roteamento(ROTEAMENTO.replace("ganha uma volta no mesmo degrau", "sobe direto")))
+conferir("mutação: sem quem chamou conduzir, o 1 strike do roteamento reprova",
+         not strike_do_roteamento(ROTEAMENTO.replace("conduzida por quem chamou o executor", "conduzida pelo executor")))
+conferir("mutação: sem a volta na falha da etapa, a SKILL reprova",
+         not falha_da_etapa(SKILL.replace("ganha uma volta no mesmo degrau", "sobe direto")))
+conferir("mutação: sem SUBIDAS: na falha da etapa, a SKILL reprova",
+         not falha_da_etapa(SKILL.replace("a registra em `SUBIDAS:`", "a registra no histórico")))
+conferir("mutação: sem STATUS: bloqueado do pleno, a SKILL reprova",
+         not falha_da_etapa(SKILL.replace("leva a `STATUS: bloqueado`", "para")))
+conferir("mutação: \"é da sessão\" no roteamento reprova",
+         not sem_e_da_sessao(ROTEAMENTO + "\nO 1 strike é da sessão.\n"))
+conferir("mutação: \"é da sessão\" na SKILL reprova",
+         not sem_e_da_sessao(SKILL + "\nIsso é da sessão.\n"))
+conferir("mutação: sem o escape do `|` no decidir, a célula corta e reprova",
+         not decidir_do_feature(FEATURE.replace("`pergunta: A \\| B`", "`pergunta: A | B`")))
+conferir("mutação: sem o prefixo `trava:` no decidir, reprova",
+         not decidir_do_feature(FEATURE.replace("`trava:`", "`trava`")))
+conferir("mutação: com a decisão do plano no decidir, reprova",
+         not decidir_do_feature(FEATURE.replace("Não cita decisão do plano:", "Cita a decisão do plano:")))
+conferir("mutação: sem a linha justificativa_pleno, o feature reprova",
+         not justificativa_pleno(FEATURE.replace("| `justificativa_pleno` |", "| `justificativa` |")))
+conferir("mutação: sem o limite de 5 caminhos na justificativa_pleno, reprova",
+         not justificativa_pleno(FEATURE.replace("mais de 5 caminhos", "muitos caminhos")))
+conferir("mutação: sem a linha Roteamento do `## Execução`, o feature reprova",
+         not linha_de_roteamento(FEATURE.replace("`Roteamento: leve N", "`Rota: leve N")))
+conferir("mutação: sem o custo do medidor na linha Roteamento, reprova",
+         not linha_de_roteamento(FEATURE.replace("com o custo do medidor", "com o custo")))
+conferir("mutação: o executor com \"quando resta decisão\" reprova",
+         not executor_do_feature(FEATURE.replace("quando a pergunta do degrau diz que o leve não basta", "quando resta decisão")))
+conferir("mutação: o padrão da SKILL pelo tamanho reprova",
+         not padrao_pela_pergunta(SKILL.replace("pela pergunta do degrau", "pelo tamanho")))
+conferir("mutação: sem arquivo vivo na SKILL, reprova",
+         not arquivo_vivo(EXECUTAR.replace("**Arquivo vivo**", "**Vivo**")))
+conferir("mutação: sem a definição de arquivo vivo, reprova",
+         not arquivo_vivo(EXECUTAR.replace("é o arquivo do plano que a fase lê e atualiza", "é o arquivo")))
+conferir("mutação: sem a pergunta na revisão de fechamento, reprova",
+         not pergunta_do_roteamento_na_revisao(TEMPLATE.replace("qual alternativa do `decidir` foi escolhida",
+                                                                 "qual opção foi escolhida")))
+conferir("mutação: a pergunta da revisão antes da lista de cláusulas, e não depois do item 3, reprova",
+         not pergunta_do_roteamento_na_revisao(
+             TEMPLATE.replace(PERGUNTA_REVISAO + "\n\n", "")
+             .replace("Para cada cláusula, responda:", PERGUNTA_REVISAO + "\n\nPara cada cláusula, responda:")))
 
 if falhas:
     print(f"\n{len(falhas)} falha(s)")

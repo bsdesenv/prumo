@@ -196,10 +196,13 @@ Campos da tarefa:
 | `contexto` | O mínimo que o executor lê para começar. `-` quando a tarefa é autoexplicativa |
 | `prova` | Evidência observável de que o AC foi cumprido |
 | `verifica` | Comando que sai 0 e prova a tarefa |
-| `decidir` | Obrigatório quando o `executor` não é `mecanico` e a tarefa não está concluída: a decisão que fica com o executor, em uma linha. Vai no prompt do `pleno` como `Decidir:`. Sem decisão para nomear, a tarefa já está desenhada e é do `mecanico`, em quantos arquivos for |
+| `decidir` | Obrigatório quando o `executor` não é `mecanico` e a tarefa não está concluída. Prova a pergunta do degrau (`spec/roteamento.md`) numa linha, de uma de duas formas: `pergunta: A \| B`, com as alternativas que o plano não fixou, ou um texto que começa por `depuração:`, `portabilidade:`, `código não lido:` ou `trava:`. Não cita decisão do plano: essa vai em `contexto`, e a tarefa que só a aplica é do `mecanico`. Vai no prompt do `pleno` como `Decidir:`. No `mecanico`, fica `-`. |
+| `justificativa_pleno` | Só no `pleno` com mais de 5 caminhos no `escreve`, ou com diretório: por que a repetição não sai numa tarefa do `mecanico`. O juiz do plano confere. |
 | `motivo_depende` | Só quando a dependência é de dado ou de ordem, sem contrato nem arquivo em comum. Uma linha com o motivo |
 | `frente` | Com `devs` 2 ou mais, é obrigatório: `0` é a fundação, que entra antes; `1` a `devs` é o dev de cada frente. Com `devs: 1`, não se usa |
-| `executor` | O degrau que escreve: `mecanico` por padrão, `pleno` ou `sessao` (ou `sessão`, `principal`) quando resta decisão. `navegador`, `levantamento` e `explore` só leem e são recusados: roteiro de tela é do gate da etapa, levantamento é do PLAN |
+| `executor` | O degrau que escreve: `mecanico` por padrão, `pleno` ou `sessao` (ou `sessão`, `principal`) quando a pergunta do degrau diz que o leve não basta. `navegador`, `levantamento` e `explore` só leem e são recusados: roteiro de tela é do gate da etapa, levantamento é do PLAN |
+
+Ao fechar, o `## Execução` traz a linha `Roteamento: leve N, pleno M; subidas: T-NNN (de, para, motivo), ou nenhuma; custo por executor: ...`, com o custo do medidor.
 
 Status possíveis: `pendente`, `em-andamento`, `concluida` (sem acento).
 

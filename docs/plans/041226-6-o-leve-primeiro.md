@@ -246,7 +246,7 @@ justificativa: frente A, depois do 041226-4; o dev 2 está na frente B. Validado
 - executor: mecanico
 - decidir: -
 
-### T-703 — A regra escrita onde se planeja [pendente]
+### T-703 — A regra escrita onde se planeja [concluida]
 - refs: AC-703, AC-704, AC-705
 - depende: -
 - escreve: pecas/spec/templates/roteamento.md, pecas/spec/templates/feature.md, pecas/spec/SKILL.md, pecas/spec/templates/revisao-fechamento.md, tests/skill-spec.test.py

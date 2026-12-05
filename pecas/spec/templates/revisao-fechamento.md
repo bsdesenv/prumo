@@ -19,6 +19,8 @@ Para cada cláusula, responda:
    cláusula falsa (entrada vazia, limite, ordem, o ramo do `else`). Sem borda real: "nenhuma".
 3. A mutação que o teste não pegaria, em uma linha, se houver.
 
+Roteamento: em cada tarefa do `pleno`, qual alternativa do `decidir` foi escolhida, ou qual item de 'Onde o leve não basta' pesou. Tarefa que o leve faria é achado, com a prova: o diff não decidiu nada que o plano já não tivesse decidido.
+
 Achado sem arquivo:linha não conta. Não cole o texto do código; cite o lugar.
 
 O teto de 20 turnos vale aqui: ao chegar nele, devolva o que tem e diga `STATUS: limite`.

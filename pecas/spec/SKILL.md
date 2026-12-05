@@ -85,7 +85,7 @@ Depois, quebrar em tarefas onde:
 
 - **1 tarefa = 1 entregável = 1 commit.** Do tamanho de 2 a 5 minutos de execução.
 - O formato, os campos e as regras são os da seção "Grafo de execução" de `spec/_fontes/feature.md`, que é a dona: contrato primeiro, um dono por arquivo e por contrato, `depende` só de dado ou de contrato, `contexto` mínimo, `prova` observável e `verifica` só no que a tarefa escreve.
-- `executor` é o degrau da tabela de `spec/roteamento.md`, não o modelo solto. O padrão é `mecanico`, em quantos arquivos a tarefa tiver: acima dele, `decidir:` nomeia a decisão que fica com o executor.
+- `executor` é o degrau da tabela de `spec/roteamento.md`, não o modelo solto. O padrão é `mecanico`, pela pergunta do degrau: o leve faz isso com tranquilidade, mantendo a qualidade? Se sim, é ele, em quantos arquivos a tarefa tiver. Acima dele, `decidir:` prova a pergunta, no formato do `feature.md`, e a repetição sai numa tarefa do `mecanico`.
 
 **Etapas.** O validador calcula a etapa de cada tarefa a partir de `depende`: a etapa 1 é toda tarefa sem dependência. O grafo começa com o maior número de tarefas independentes que caibam no `limite`; dependência inventada para "organizar" a fila serializa o que rodaria junto.
 
@@ -121,6 +121,8 @@ Apresentar a quebra **como etapas**, não como lista solta: o que começa junto,
 
 Com grafo validado, a etapa roda assim. Retomando, depois de compactar ou noutra sessão, a linha `retomar` do validador diz a etapa e as tarefas de onde seguir; a `em-andamento` se confere antes de relançar.
 
+**Arquivo vivo** é o arquivo do plano que a fase lê e atualiza: status, grafo, comunicados e `## Execução`. A sessão de cada fase lê só ele, não os planos inteiros.
+
 **A frente do dev.** Com 2 ou mais devs, antes de executar leia o nome do dev em `git config user.name` e confira o mapa `dev_<n>`: a pessoa é o dev das frentes em que o nome dela aparece. Execute só as tarefas com `frente: <n>` dessas frentes; a frente 0 entra antes e precisa estar na `desenv`. **Sem certeza da frente, não execute nada.** Se o nome não aparece no mapa, pergunte a frente uma vez, com o nome na própria pergunta: se ele estiver errado, a pessoa corrige ali. Com o `user.name` vazio ou genérico (`root`, `ubuntu`), ou com o mapa divergindo do que a pessoa disse, só siga depois de ter o nome e a frente confirmados. Grave `dev_<n>: <nome>` no cabeçalho e commite a spec junto; se a frente já tem outro nome, não sobrescreva: confirme com a pessoa antes. Nunca escolha uma frente por eliminação, por "a que sobrou" ou pelo tamanho. Com `devs: 1`, não há frente: execute o grafo inteiro.
 
 **O git da frente.** Cada frente trabalha no seu branch, `frente/<nome>`, saído da `desenv`, com um commit por tarefa verde. Ao fim de cada etapa: `git fetch`, rebase na `origin/desenv`, suíte verde e `git push origin HEAD:desenv`, sem trocar de branch. A frente 0, quando houver, entra antes das outras. Cada frente escreve a sua entrada do CHANGELOG nesse push. No mesmo computador, cada frente tem o seu worktree. Conflito no rebase em arquivo da outra frente: a etapa para e o caso vai ao dono, porque o recorte errou.
@@ -131,7 +133,7 @@ Com grafo validado, a etapa roda assim. Retomando, depois de compactar ou noutra
 2. **Worker não commita.** Ele devolve o diff e a evidência: comando, saída e exit code. "Testes passaram" sem saída é alegação.
 3. **Esperar a etapa fechar, integrar e verificar uma vez.** A verificação combinada da etapa é uma só; suíte completa só no gate da etapa e no fim da feature.
 4. **Commitar tarefa por tarefa**, um commit atômico por tarefa, com a spec junto e a tarefa marcada `[concluida]` no bloco: é desse status que a retomada lê. A mensagem cita o id da tarefa (`T-NNN`), no cabeçalho ou no corpo: é por ele que o medidor abre o retrabalho por executor.
-5. **Falha:** o worker tenta uma vez, e bater no teto de turnos do agente conta como falha. Na segunda, a etapa para, a tarefa sobe de tier pela regra de 1 strike, e as outras não mexem no arquivo dela. Não adiantar a etapa seguinte porque a dependência "parece pronta": ela só existe depois de integrada, verificada e commitada.
+5. **Falha:** o worker que falha com defeito provado e local ganha uma volta no mesmo degrau, com o defeito. Na segunda falha, ou no teto de turnos, a etapa sobe a tarefa pela regra de 1 strike e a registra em `SUBIDAS:`; o `pleno` que falha leva a `STATUS: bloqueado`, e as outras não mexem no arquivo dela. Não adiantar a etapa seguinte porque a dependência "parece pronta": ela só existe depois de integrada, verificada e commitada.
 
 Ao terminar, reportar enxuto: arquivos alterados, resultado da verificação, pendências. Sem explicar o código.
 
