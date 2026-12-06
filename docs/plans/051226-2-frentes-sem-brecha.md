@@ -1644,7 +1644,7 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - executor: mecanico
 - frente: 2
 
-### T-922 — A skill: o condutor no lugar da etapa, o CI e o pode sair em "Conduzir a fase" [pendente]
+### T-922 — A skill: o condutor no lugar da etapa, o CI e o pode sair em "Conduzir a fase" [concluida]
 - refs: AC-908, AC-910, AC-911, AC-914, AC-924, AC-929, AC-942, AC-951
 - depende: T-921, T-901
 - motivo_depende: a skill escreve a saída que a T-901 mediu para o runtime que não aninha, que fica na ## Execução deste plano
