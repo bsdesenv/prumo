@@ -164,7 +164,7 @@ quanto contexto ela custa:
 | Conhecimento sob demanda | A `spec/` e as skills (`spec`, `spec-analyze`, `consumo`, inventário, QA) | Quando a tarefa pede | Só o que se lê, e a classificação da tarefa decide quanto |
 | Execução delegada | Os subagentes `levantamento`, `mecanico`, `pleno`, `navegador`, `review` e `etapa` (o condutor de uma etapa da fase) | Quando a sessão principal delega | Contexto próprio, que começa vazio; a sessão recebe só o resultado |
 | Hooks do runtime | `safety-net`, `trava-pleno`, `trava-escrita` e oito avisos | Em eventos da sessão: antes e depois de uma ferramenta, ao receber o pedido, ao fim da resposta, na abertura | Nenhum enquanto calados; o aviso é uma linha |
-| Hooks do git | `pre-commit`, `commit-msg` e `pre-push` | No commit e no push, seja do agente, seja seu | Nenhum: rodam fora da sessão |
+| Hooks do git | `pre-commit` (que chama a peça `frente-commit` das frentes), `commit-msg` e, nos projetos que versionam pelo commit, `pre-push` | No commit e no push, seja do agente, seja seu | Nenhum: rodam fora da sessão |
 | Verificadores | Os `verificar-*.sh` e o portão de entrega | Por comando, na gravação do grafo e no push | Só a saída do que falhou |
 | Medidores | O rodapé, o `medir-consumo.py` e o `medir-mcp.py` | A cada turno, ou por comando | O rodapé fica fora do contexto do modelo |
 
@@ -480,8 +480,9 @@ outro); a pergunta da frente já traz o nome, para o dev corrigir ali se estiver
 diz a sua logo depois da quebra, e os outros, quando abrem a sessão para executar. Com o `user.name`
 vazio ou genérico (`root`, `ubuntu`), a skill pergunta o nome também. Nas próximas sessões, ela lê o
 mapa em vez de perguntar. O validador confere o índice
-(0 a `devs`), nome vazio, lacuna, frente repetida e o mesmo nome em duas frentes (a fundação pode
-repetir), e não exige todos os nomes de uma vez. **Sem o nome no mapa, a skill não executa tarefa
+(0 a `devs`), nome vazio, lacuna e frente repetida (a fundação pode repetir), e não exige todos os
+nomes de uma vez. Um dev pode ter mais de uma frente, cada uma no seu worktree: o mesmo nome em duas
+frentes passa. **Sem o nome no mapa, a skill não executa tarefa
 de frente:** pergunta a frente, grava e segue; nunca escolhe por eliminação, e não
 sobrescreve o nome de uma frente ocupada sem confirmar. Com a spec versionada, o mapa chega aos
 outros clones pelo `git pull`.
@@ -508,12 +509,100 @@ no rebase em arquivo da outra frente para a etapa: a etapa para, e o caso vai ao
 errou. A skill `spec` traz o fluxo na seção "Executar uma etapa", e o `roteamento.md` do projeto, na
 seção do worktree da frente.
 
-**Comunicados entre frentes.** Cada frente escreve só no próprio arquivo vivo, na seção `## Comunicados
-para a outra frente`, com entradas datadas sobre o que bloqueia ou muda contrato para a outra, sempre
-com prova (arquivo:linha, ou comando e saída). Ninguém escreve no arquivo vivo da outra frente. Ao fim
-de cada etapa, depois do rebase, a frente lê essa seção no arquivo vivo da outra e trata o que a afeta
-antes de seguir. O arquivo é público como o repositório: não leva dado pessoal, nome de pessoa,
-instituição, outro projeto, caminho local, chave, token, senha nem dado crítico de infraestrutura.
+**Comunicados entre frentes.** Cada frente escreve só no próprio arquivo vivo, na seção `## Comunicados`
+(com dois devs ou mais, na subseção `### Frente <n>` dela), com entradas datadas e sempre com prova
+(arquivo:linha, ou comando e saída). Ninguém escreve no arquivo vivo da outra frente. Todo achado que
+toca arquivo, contrato ou regra de outra frente, bloqueie ou não, vira comunicado. Ao fim de cada etapa,
+depois do rebase, a frente lê essa seção no arquivo vivo da outra e trata o que a afeta antes de seguir.
+O arquivo é público como o repositório: não leva dado pessoal, nome de pessoa, instituição, outro projeto,
+caminho local, chave, token, senha nem dado crítico de infraestrutura. O comando, o id e o commit citado
+estão na seção seguinte.
+
+### Várias frentes e vários planos ao mesmo tempo
+
+Um dev pode ter mais de uma frente, e o repositório pode ter mais de um plano em execução. O que impede
+dois trabalhos de pisar no mesmo arquivo é o git, e os comandos ficam em `sh spec/_fontes/frentes.sh`.
+
+**Ids.** O `T-NNN` é único no repositório, nos planos abertos e concluídos. Dois planos abertos com o
+mesmo id reprovam o validador. Um plano novo começa na centena seguinte à maior em uso;
+`sh spec/_fontes/verificar-plano.sh --ids` diz qual. A frente se chama pelo nome do plano sem `.md`, quando
+o plano tem `devs: 1` (`<plano>`), e por `<plano>.<n>` quando tem dois devs ou mais. O id de cada comunicado
+segue a frente, com a data e a hora da máquina, por exemplo `C-051226-1432-minha-feature.1`, e quem grava
+é o comando.
+
+**A pasta do plano.** Com dois devs ou mais, o que sai do plano fica numa pasta ao lado de `<plano>.md`,
+com o mesmo nome sem `.md`: o `README.md` da pasta, com a tabela das frentes, o grafo e quem pegou cada
+uma, e o `frente-<n>/prompt.md` de cada frente, de 1 a `devs`. A pasta precisa estar no git, porque é por
+ele que o prompt chega aos outros devs. Todo arquivo gerado começa pela linha do id, que diz a frente, as
+tarefas e o comando que o gerou. Quem edita essa linha à mão faz o `--conferir` acusar o arquivo como velho.
+
+**Prompts.** `sh spec/_fontes/frentes.sh prompts <plano>` gera o prompt de cada frente e o README a partir
+do grafo e da seção `## Orientação por frente` do plano. O modelo não redige o prompt, então ele não diverge
+do plano, e o prompt não traz status nem nome de dev. `prompts --conferir <plano>` não grava nada e acusa
+prompt faltando, velho ou órfão; `prompt <alvo>` imprime o prompt salvo. Antes do push que encerra a frente 0,
+um leitor em contexto novo confere os prompts, e a linha `Prompts conferidos:` de `### Frente 0` leva o
+hash que `prompts --hash <plano>` imprime. Sem ela, ou com o hash de outro conteúdo, o `assumir` recusa.
+
+**Assumir a frente.** O dev diz a frente, e a sessão dele roda `sh spec/_fontes/frentes.sh assumir <frente>`.
+O comando confere o dono em `origin/<integração>`, não na cópia local; grava `dev_<n>: <nome>`, gera o README
+de novo, commita com os hooks do checkout, envia sem `--force`, troca para `frente/<frente>` e grava o registro
+da frente, fora da árvore e fora do git. Quem já é o dono só confere e recebe o prompt de novo. Ele recusa,
+sem gravar nada, quando:
+
+- o nome é vazio ou genérico (`root`, `ubuntu`): pede `--nome`;
+- a frente já tem outro dono (`frente <frente> está com <nome>`): a troca, com `--de`, só depois de a pessoa confirmar;
+- a árvore está suja;
+- o plano não está no git, ou os prompts não estão conferidos com o hash certo;
+- a integração é `main` ou `master`: o nome entra por PR.
+
+Cada frente tem o seu worktree. Quem grava a frente da sessão é a própria sessão do dev: no Claude Code, a
+trava barra `frentes.sh frente <plano>` e `assumir` vindos de subagente. `sh spec/_fontes/frentes.sh frente`,
+sem argumento, mostra a frente que vale.
+
+**Commit que recusa arquivo de outra frente.** O `pre-commit` chama a peça `frente-commit` antes do filtro de
+arquivos, e ela roda `sh spec/_fontes/frentes.sh indice`. O commit cujo índice tem arquivo dono de outra frente
+aberta sai com erro e uma linha por arquivo, com o plano, a tarefa e a frente donos. Sem frente gravada e com
+duas ou mais frentes abertas, o arquivo que tem dono é recusado e a mensagem manda gravar a frente. A garantia
+é o commit, e vale para toda escrita, venha de que ferramenta vier. Nos runtimes, a `trava-frente` barra antes
+ainda as ferramentas de arquivo (`Edit`, `Write`, `MultiEdit`, `NotebookEdit`). Arquivo compartilhado e arquivo
+sem dono passam. Durante merge, rebase ou cherry-pick não há conferência, porque o índice já traz o que a outra
+frente commitou; o `merge --squash` é conferido como commit, e a recusa manda integrar com `git merge`.
+
+**Faixa não enviada.** Antes de cada push, `sh spec/_fontes/frentes.sh faixa` confere os commits que ainda não
+subiram (`HEAD --not origin/<integração>`, depois de `git fetch`) contra o dono das outras frentes, e sai 1 com
+uma linha por arquivo. O kit não instala `pre-push`: a faixa é conferida na condução e no `pode-sair`, não por
+um hook de push.
+
+**Comunicados por comando.** `sh spec/_fontes/frentes.sh dono <arquivo>` diz quem é o dono de um arquivo.
+`sh spec/_fontes/frentes.sh comunicar <frente|todas> "<texto>"` grava a entrada com o id e a hora, e o modelo
+não digita o id. Cada texto começa por `@<sha curto>`, o commit da base (`git merge-base HEAD origin/<integração>`,
+depois de `git fetch`), e todo `arquivo:linha` do texto vale nesse commit (`git show <sha>:<arquivo>`). Sem a
+ref da integração, `comunicar` sai 1 e não grava nada, com a mensagem `escreva integracao: no convencoes.md`.
+Caso que outra frente já comunicou: `comunicar --mesmo <id> "<texto>"`. Quem recebe fecha o próprio caso com
+`comunicar --fechado <id> "<commit ou motivo>"`. `sh spec/_fontes/frentes.sh comunicados` mostra o que chegou
+para a frente desde a última leitura. Ao barrar um arquivo, a `trava-frente` cita o caso aberto que já fala
+dele, para a frente somar a ele em vez de abrir outro.
+
+**CI.** `sh spec/_fontes/frentes.sh ci` diz o resultado do CI do último commit enviado pela frente: `verde`,
+`vermelho`, `pendente`, `sem CI`, `sem run`, `sem gh (pulado)` ou `sem conferência (<erro>)`. Verde e `sem CI`
+passam. `sem gh`, `sem run` e `sem conferência` não passam no `pode-sair`, porque sem leitura não há verde.
+Vermelho no começo de uma etapa vira primeiro uma correção. No fechamento da fase, `ci --fechar` espera o CI
+por até 20 minutos, e vermelho ou pendente no teto bloqueia a fase.
+
+**Fechar a versão.** `sh spec/_fontes/frentes.sh pode-sair` lista, por plano aberto com commit desde a última
+tag, a linha `pode sair: sim|não — motivo`. Sai 1 se um plano diz não, se a linha falta, se o CI não está verde,
+se a faixa traz arquivo de outra frente, se o `CHANGELOG.md` tem título de versão sem tag, ou se um plano com
+dois devs ou mais, com a frente 0 concluída, tem prompt faltando, velho ou órfão. Tag e publicação seguem do dono.
+
+**A ordem entre planos.** O campo `depois: <plano>` no bloco `plano` diz que o plano só começa depois do
+citado: o validador recusa um plano em execução enquanto o citado estiver aberto. Um plano só proposto que
+colide com um em execução é o que reprova; o plano em execução não reprova por causa de proposta nova.
+
+**O rodapé do commit.** O `commit-msg`, pela peça `frente-trailer`, grava `Plano: <plano>` e, com dois devs
+ou mais, `Frente: <frente>`, a partir do `T-NNN` do assunto. O agente não digita esses trailers. Com a frente
+gravada e um `T-NNN` de outra frente, o commit sai com `T-NNN é da frente X; esta pasta está na frente Y`. Com
+um dev só, o commit ganha só o `Plano:`. Para ver os commits de uma frente, use `git log --grep '^Frente: <id>$'`.
+Commits feitos antes de o rodapé chegar ao remoto ficam sem `Frente:`, e nenhum commit antigo se reescreve.
 
 ### A profundidade é escolhida, não fixa
 
@@ -708,7 +797,7 @@ Trava que falha barra: o `safety-net`, a `trava-pleno` e a `trava-escrita` sem `
 | Ao fim de cada resposta | `aviso-contexto` | aviso ao usuário | Uma linha, uma vez por situação: plano aprovado, plano novo, plano concluído, conversa grande, pausa ou troca de modelo que releu a conversa (seção 13) |
 | | `aviso-travas` | aviso ao usuário | Trava de commit desligada |
 | A cada turno | `statusline.py` | rodapé | Contexto, custo e esforço da sessão, fora do contexto do modelo |
-| `git commit` | `pre-commit` e `commit-msg` | **trava** | Material de IA fora do commit, a spec junto e, se o projeto versiona pelo commit, Conventional Commits (10.2 e 10.2B) |
+| `git commit` | `pre-commit` e `commit-msg` | **trava** | Material de IA fora do commit, a spec junto, arquivo de outra frente (com frentes em execução) e, se o projeto versiona pelo commit, Conventional Commits (10.2 e 10.2B) |
 | `git push` | `pre-push` | **trava** | Se o projeto versiona pelo commit: push sem tag na branch de deploy (10.2B) |
 
 O aviso ao modelo entra no contexto e orienta a próxima chamada. O aviso ao usuário aparece só na

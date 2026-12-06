@@ -6,6 +6,13 @@ usuário, na abertura da sessão, quando sai tag mais nova.
 
 ## Não lançado
 
+- **Frentes sem brecha.** Vários planos em execução e um dev com várias frentes deixam de se pisar. O
+  `frentes.sh` diz o dono de cada arquivo; o `pre-commit` chama a peça `frente-commit`, que recusa o commit
+  que toca arquivo de outra frente; a faixa não enviada e o `pode-sair` conferem o que ainda não subiu. O
+  achado que toca outra frente vira comunicado por comando, com o commit da base. Os `T-` são únicos no
+  repositório, o plano declara `depois:` quando espera outro, e o prompt de cada frente sai do plano, com
+  `assumir` para o dev pegar a frente. O CI entra no começo de cada etapa e no fechamento da fase, e o
+  hook do commit grava os rodapés `Plano:` e `Frente:`. (plano 051226-2)
 - **O atualizar em módulos (frente B).** O `atualizar.py` virou entrada fina: o kit e o git, a
   classificação do projeto, a migração, o diagnóstico, as perguntas, o relatório, os allows e o
   settings.json moram em `instalador/nucleo/`, `instalador/borda/` e `instalador/tela/`, com a

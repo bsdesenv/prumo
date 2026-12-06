@@ -57,7 +57,8 @@ Com mais de um dev, o plano se divide em frentes de trabalho. Primeiro vem a bas
 como os contratos e os arquivos centrais. Depois, cada dev pega uma frente, com arquivos que só ela
 altera, e um script barra o plano que põe o mesmo arquivo em duas frentes. O andamento de cada
 tarefa fica registrado na `spec/`: com ela no git, um `git pull` mostra onde cada um está, e
-qualquer conversa nova continua da etapa certa.
+qualquer conversa nova continua da etapa certa. Dois planos ou duas frentes também não mexem no mesmo
+arquivo ao mesmo tempo: o git recusa o commit de quem tenta e diz de quem é o arquivo.
 
 <img src="docs/site/img/frentes.svg" alt="A base vem primeiro; depois a frente de cada dev, com o andamento de cada tarefa, pendente, em andamento ou concluída, registrado no projeto" width="100%">
 
