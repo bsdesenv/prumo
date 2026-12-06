@@ -1472,7 +1472,7 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - justificativa_pleno: são três scripts, cada um com o seu teste (seis arquivos), e a decisão de como provar o "não grava" vale para os três do mesmo jeito; a repetição entre eles é a mesma regra de argumento aplicada a três `main`, sem molde que o mecanico possa seguir antes de a primeira prova existir
 - frente: 0
 
-### T-909 — O miolo do rodapé: o frentes.sh trailer grava Plano e Frente no commit [pendente]
+### T-909 — O miolo do rodapé: o frentes.sh trailer grava Plano e Frente no commit [concluida]
 - refs: AC-912, AC-950
 - depende: T-903, T-904, T-907
 - motivo_depende: lê a frente da sessão pelo registro.sh da T-904 e os planos abertos pelo --dados da T-907 (com `aberto` e `dev <n>`), e a casca da T-903 é quem o chama
