@@ -1527,7 +1527,7 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - decidir: portabilidade: gravar sob a seção ## Comunicados (e sob a subseção da frente) e o id pelo relógio em sh POSIX, no Linux e no macOS (date, sed e mktemp do BSD)
 - frente: 1
 
-### T-913 — O frentes.sh diz o resultado do CI do último commit da frente [pendente]
+### T-913 — O frentes.sh diz o resultado do CI do último commit da frente [concluida]
 - refs: AC-908, AC-929, AC-942, AC-951
 - depende: T-912
 - escreve: pecas/scripts/frentes/ci.sh, pecas/scripts/frentes/frentes.test.sh

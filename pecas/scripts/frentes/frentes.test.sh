@@ -601,6 +601,630 @@ confere dono-do-outro-plano "$P2 T-101 $P2" "$saida"
 saida=$(frentes "$R" dono src/pedidos/criar.ts)
 confere dono-do-primeiro-plano "$P T-002 $P.1" "$saida"
 
+# ==== ci (T-913): o resultado do CI do último commit da frente ====
+# O `gh` e o `sleep` são falsos, num PATH de teste: o `gh` só responde a
+# `run list --commit <40 hexadecimais> --json status,conclusion` (falha com o sha curto, e qualquer
+# outra chamada sai 99 e fica no registro); as respostas vêm de $GH_FALSO/r.<n>.{cod,out,err}, a
+# n-ésima para a n-ésima chamada (a última repete). O `sleep` falso só registra o que lhe pediram: a
+# espera é contada, não vivida. O `ci-sem-gh` roda num PATH sem `gh` (só as ferramentas do ci.sh).
+mkdir -p "$T/bin" "$T/semgh"
+GH_FALSO=$T/gh-falso
+export GH_FALSO
+cat > "$T/bin/gh" << 'EOF'
+#!/bin/sh
+d=${GH_FALSO:?}
+printf '%s\n' "$*" >> "$d/chamadas"
+if [ "${1:-}" != run ] || [ "${2:-}" != list ]; then
+  echo "gh falso: chamada inesperada: $*" >&2
+  exit 99
+fi
+shift 2
+sha=""
+json=""
+while [ $# -gt 0 ]; do
+  case $1 in
+    --commit) sha=${2:-}; shift ;;
+    --json) json=${2:-}; shift ;;
+  esac
+  shift
+done
+[ "$json" = "status,conclusion" ] || { echo "gh falso: --json inesperado ($json)" >&2; exit 98; }
+ruim=nao
+case $sha in
+  "" | *[!0-9a-f]*) ruim=sim ;;
+  *) [ "${#sha}" -eq 40 ] || ruim=sim ;;
+esac
+[ "$ruim" = nao ] || { echo "HTTP 422: o commit deve ter 40 hexadecimais ($sha)" >&2; exit 1; }
+n=0
+[ -f "$d/n" ] && read -r n < "$d/n"
+n=$((n + 1))
+echo "$n" > "$d/n"
+[ "$sha" = "$(git rev-parse HEAD 2> /dev/null)" ] || { echo '[]'; exit 0; }
+m=$n
+while [ ! -f "$d/r.$m.cod" ] && [ "$m" -gt 1 ]; do m=$((m - 1)); done
+[ -f "$d/r.$m.cod" ] || { echo "gh falso: sem resposta preparada" >&2; exit 97; }
+cat "$d/r.$m.out"
+cat "$d/r.$m.err" >&2
+read -r c < "$d/r.$m.cod"
+exit "$c"
+EOF
+cat > "$T/bin/sleep" << 'EOF'
+#!/bin/sh
+printf '%s\n' "${1:-}" >> "${GH_FALSO:?}/dormiu"
+EOF
+chmod +x "$T/bin/gh" "$T/bin/sleep"
+# o PATH sem gh: só o que o ci.sh usa até achar que o gh falta (e o que o comando de teste usa)
+for t in sh git awk dirname basename mktemp rm cat sed tr grep sort mkdir wc; do
+  p=$(command -v "$t") || continue
+  case $p in /*) ln -s "$p" "$T/semgh/$t" ;; esac
+done
+SH=$(command -v sh)
+
+gh_novo() {
+  rm -rf "$GH_FALSO"
+  mkdir -p "$GH_FALSO"
+}
+# gh_resp <n> <código> <saída> [<erro>]
+gh_resp() {
+  printf '%s' "$3" > "$GH_FALSO/r.$1.out"
+  printf '%s' "${4:-}" > "$GH_FALSO/r.$1.err"
+  printf '%s\n' "$2" > "$GH_FALSO/r.$1.cod"
+}
+# contar <arquivo>: as linhas do arquivo (0 se não existe).
+contar() {
+  if [ -f "$1" ]; then awk 'END { print NR + 0 }' "$1"; else echo 0; fi
+}
+leituras() { contar "$GH_FALSO/chamadas"; }
+esperas() { contar "$GH_FALSO/dormiu"; }
+
+CI_INT=1
+CI_TETO=9
+CI_PATH=""
+# rodar_ci <dir> <argumentos do ci>: stdout e stderr juntos; o código é o do ci.
+rodar_ci() {
+  rd=$1
+  shift
+  (cd "$rd" && PATH="${CI_PATH:-$T/bin:$PATH}" PRUMO_CI_INTERVALO=$CI_INT PRUMO_CI_TETO=$CI_TETO \
+    "$SH" spec/_fontes/frentes.sh ci "$@" 2>&1)
+}
+
+# linha_ci <dir> <valor>: a linha `ci:` do convencoes.md (cópia de fixture, no formato do item 11).
+linha_ci() {
+  mkdir -p "$1/spec"
+  printf '# Convenções\n\n## Commit e release\n\nintegracao: desenv\nci: %s\n' "$2" > "$1/spec/convencoes.md"
+}
+# montar_ci <dir> <devs> <workflows: sim|nao> [<valor da linha ci:>]
+montar_ci() {
+  novo_repo "$1" Ana
+  vivo "$2" pendente pendente pendente > "$1/docs/plans/$P.md"
+  if [ "$3" = sim ]; then
+    mkdir -p "$1/.github/workflows"
+    printf 'name: ci\non: push\n' > "$1/.github/workflows/ci.yml"
+    printf 'name: lint\non: push\n' > "$1/.github/workflows/lint.yml"
+  fi
+  if [ -n "${4:-}" ]; then linha_ci "$1" "$4"; fi
+  commitar "$1" "plano"
+  origin_de "$1"
+}
+# nao_enviado <dir>: um commit local que a origin não tem.
+nao_enviado() {
+  git -C "$1" commit -q --allow-empty -m "local, sem push"
+}
+
+VERDE='[{"conclusion":"success","status":"completed"}]'
+PEND='[{"conclusion":"","status":"in_progress"}]'
+VERM='[{"conclusion":"failure","status":"completed"}]'
+REDE='erro de rede: api.github.com não respondeu
+verifique a conexão e tente de novo'
+MSG_REDE='ci: sem conferência (erro de rede: api.github.com não respondeu)'
+
+R0=$T/ci0
+montar_ci "$R0" 1 nao
+R1=$T/ci1
+montar_ci "$R1" 1 sim
+R2=$T/ci2
+montar_ci "$R2" 2 sim
+C1=$(curto "$R1" HEAD)
+C2=$(curto "$R2" HEAD)
+
+# ---- o gh falso: só responde ao sha de 40 hexadecimais ----
+gh_novo
+gh_resp 1 0 "$VERDE"
+(cd "$R1" && PATH="$T/bin:$PATH" gh run list --commit "$C1" --json status,conclusion > /dev/null 2>&1)
+confere gh-falso-sha-curto 1 "$?"
+(cd "$R1" && PATH="$T/bin:$PATH" gh auth status > /dev/null 2>&1)
+confere gh-falso-so-run-list 99 "$?"
+confere gh-falso-semgh "" "$(PATH="$T/semgh" command -v gh)"
+
+# ---- ci-verde, ci-pendente, ci-vermelho e ci-sem-ci (AC-908) ----
+gh_novo
+gh_resp 1 0 "$VERDE"
+saida=$(rodar_ci "$R1")
+cod=$?
+confere ci-verde "ci: verde ($C1)" "$saida"
+confere ci-verde 0 "$cod"
+confere ci-verde 0 "$(esperas)"
+# ci-sha-completo: a chamada leva os 40 hexadecimais do HEAD, nunca o curto, e é a única ao gh
+confere ci-sha-completo "run list --commit $(git -C "$R1" rev-parse HEAD) --json status,conclusion" "$(cat "$GH_FALSO/chamadas")"
+
+gh_novo
+gh_resp 1 0 "$PEND"
+saida=$(rodar_ci "$R1")
+cod=$?
+confere ci-pendente "ci: pendente (sem espera)" "$saida"
+confere ci-pendente 0 "$cod"
+confere ci-pendente 0 "$(esperas)"
+
+gh_novo
+gh_resp 1 0 "$VERM"
+saida=$(rodar_ci "$R1")
+cod=$?
+confere ci-vermelho "ci: vermelho ($C1)" "$saida"
+confere ci-vermelho 1 "$cod"
+
+# ci-sem-ci e ci-sem-workflows-sem-ci: sem a pasta .github/workflows e sem a linha ci:, é sem CI (o gh nem é chamado)
+gh_novo
+saida=$(rodar_ci "$R0")
+cod=$?
+confere ci-sem-ci "ci: sem CI" "$saida"
+confere ci-sem-ci 0 "$cod"
+confere ci-sem-workflows-sem-ci 0 "$(leituras)"
+
+# ci-vermelho-um-dev: com um dev só, o vermelho sai 1 com uma linha só, com e sem --esperar, sem esperar
+for modo in "" --esperar; do
+  gh_novo
+  gh_resp 1 0 "$VERM"
+  saida=$(rodar_ci "$R1" $modo)
+  cod=$?
+  confere "ci-vermelho-um-dev $modo" "ci: vermelho ($C1)" "$saida"
+  confere "ci-vermelho-um-dev $modo" 1 "$cod"
+  confere "ci-vermelho-um-dev $modo" 1 "$(printf '%s\n' "$saida" | awk 'END { print NR }')"
+  confere "ci-vermelho-um-dev $modo" 1 "$(leituras)"
+  confere "ci-vermelho-um-dev $modo" 0 "$(esperas)"
+done
+
+# ci-pendente-uma-frente-nao-espera e ci-esperar-uma-frente: com uma frente, o --esperar não espera,
+# sai 0 de imediato e não confere o envio (o HEAD, aqui, nem foi enviado)
+U1=$T/ci-u1
+montar_ci "$U1" 1 sim
+nao_enviado "$U1"
+CU1=$(curto "$U1" HEAD)
+gh_novo
+gh_resp 1 0 "$PEND"
+saida=$(rodar_ci "$U1" --esperar)
+cod=$?
+confere ci-pendente-uma-frente-nao-espera "ci: pendente (sem espera)" "$saida"
+confere ci-pendente-uma-frente-nao-espera 0 "$cod"
+confere ci-esperar-uma-frente "ci: pendente (sem espera)" "$saida"
+confere ci-esperar-uma-frente 0 "$cod"
+confere ci-esperar-uma-frente 1 "$(leituras)"
+confere ci-esperar-uma-frente 0 "$(esperas)"
+# o ci simples também não confere o envio
+gh_novo
+gh_resp 1 0 "$VERDE"
+confere ci-simples-nao-confere-envio "ci: verde ($CU1)" "$(rodar_ci "$U1")"
+
+# ---- a linha ci: com comando decide antes do gh (AC-908) ----
+RC=$T/ci-cmd
+montar_ci "$RC" 1 sim
+CC=$(curto "$RC" HEAD)
+gh_novo
+gh_resp 1 0 "$VERM"
+linha_ci "$RC" "exit 0"
+saida=$(rodar_ci "$RC")
+cod=$?
+confere ci-comando-verde "ci: verde ($CC)" "$saida"
+confere ci-comando-verde 0 "$cod"
+linha_ci "$RC" "exit 3"
+saida=$(rodar_ci "$RC")
+cod=$?
+confere ci-comando-pendente "ci: pendente (sem espera)" "$saida"
+confere ci-comando-pendente 0 "$cod"
+linha_ci "$RC" "exit 2"
+saida=$(rodar_ci "$RC")
+cod=$?
+confere ci-comando-vermelho "ci: vermelho ($CC)" "$saida"
+confere ci-comando-vermelho 1 "$cod"
+# ci-comando-antes-do-gh: com .github/workflows/ e o gh (vermelho) à mão, o comando decide e o gh não é chamado
+confere ci-comando-antes-do-gh 0 "$(leituras)"
+# ci: - diz sem CI, mesmo com .github/workflows/ e com o gh vermelho
+linha_ci "$RC" "-"
+saida=$(rodar_ci "$RC")
+cod=$?
+confere ci-comando-sem-ci "ci: sem CI" "$saida"
+confere ci-comando-sem-ci 0 "$cod"
+confere ci-comando-antes-do-gh 0 "$(leituras)"
+# o comando, com o gh fora do PATH: vale antes do gh (nada de `sem gh`)
+linha_ci "$RC" "exit 0"
+CI_PATH=$T/semgh
+saida=$(rodar_ci "$RC")
+CI_PATH=""
+confere ci-comando-antes-do-gh "ci: verde ($CC)" "$saida"
+
+# ---- ci-esperar-teto: sempre pendente, sai 4, uma linha, leituras = teto / intervalo (AC-929) ----
+gh_novo
+gh_resp 1 0 "$PEND"
+saida=$(rodar_ci "$R2" --esperar)
+cod=$?
+confere ci-esperar-teto "ci: pendente ($C2)" "$saida"
+confere ci-esperar-teto 4 "$cod"
+confere ci-esperar-teto 9 "$(leituras)"
+confere ci-esperar-teto 8 "$(esperas)"
+confere ci-esperar-teto 1 "$(sort -u "$GH_FALSO/dormiu")"
+# intervalo e teto vêm das variáveis: de 3 em 3 até 12 são 4 leituras
+gh_novo
+gh_resp 1 0 "$PEND"
+CI_INT=3
+CI_TETO=12
+saida=$(rodar_ci "$R2" --esperar)
+cod=$?
+CI_INT=1
+CI_TETO=9
+confere ci-esperar-teto-intervalo "ci: pendente ($C2)" "$saida"
+confere ci-esperar-teto-intervalo 4 "$cod"
+confere ci-esperar-teto-intervalo 4 "$(leituras)"
+confere ci-esperar-teto-intervalo 3 "$(sort -u "$GH_FALSO/dormiu")"
+# o padrão é 60 e 540: 9 leituras e 8 esperas de 60 (o sleep é o falso)
+gh_novo
+gh_resp 1 0 "$PEND"
+saida=$(cd "$R2" && PATH="$T/bin:$PATH" "$SH" spec/_fontes/frentes.sh ci --esperar 2>&1)
+cod=$?
+confere ci-esperar-teto-padrao 4 "$cod"
+confere ci-esperar-teto-padrao 9 "$(leituras)"
+confere ci-esperar-teto-padrao 60 "$(sort -u "$GH_FALSO/dormiu")"
+
+# ci-esperar-verde-cedo: pendente, pendente, verde: sai 0 na terceira leitura
+gh_novo
+gh_resp 1 0 "$PEND"
+gh_resp 2 0 "$PEND"
+gh_resp 3 0 "$VERDE"
+saida=$(rodar_ci "$R2" --esperar)
+cod=$?
+confere ci-esperar-verde-cedo "ci: verde ($C2)" "$saida"
+confere ci-esperar-verde-cedo 0 "$cod"
+confere ci-esperar-verde-cedo 3 "$(leituras)"
+confere ci-esperar-verde-cedo 2 "$(esperas)"
+# vermelho no meio da espera: sai 1 na hora
+gh_novo
+gh_resp 1 0 "$PEND"
+gh_resp 2 0 "$VERM"
+saida=$(rodar_ci "$R2" --esperar)
+cod=$?
+confere ci-esperar-vermelho-cedo "ci: vermelho ($C2)" "$saida"
+confere ci-esperar-vermelho-cedo 1 "$cod"
+confere ci-esperar-vermelho-cedo 2 "$(leituras)"
+
+# ---- ci-todos-os-runs: o JSON do gh se lê em sh, sem jq, run a run (AC-942) ----
+gh_novo
+gh_resp 1 0 '[{"conclusion":"success","status":"completed"},{"conclusion":"skipped","status":"completed"},{"conclusion":"neutral","status":"completed"},{"conclusion":"success","status":"completed"}]'
+saida=$(rodar_ci "$R1")
+cod=$?
+confere ci-todos-os-runs-verde "ci: verde ($C1)" "$saida"
+confere ci-todos-os-runs-verde 0 "$cod"
+# ci-run-falho-vermelho: um falho com outro rodando, vermelho antes de pendente
+gh_novo
+gh_resp 1 0 '[{"conclusion":"success","status":"completed"},{"conclusion":"","status":"in_progress"},{"conclusion":"failure","status":"completed"}]'
+saida=$(rodar_ci "$R1")
+cod=$?
+confere ci-run-falho-vermelho "ci: vermelho ($C1)" "$saida"
+confere ci-run-falho-vermelho 1 "$cod"
+# ci-run-pendente: um sucesso e um que não terminou
+gh_novo
+gh_resp 1 0 '[{"conclusion":"success","status":"completed"},{"conclusion":"","status":"queued"}]'
+saida=$(rodar_ci "$R1")
+cod=$?
+confere ci-run-pendente "ci: pendente (sem espera)" "$saida"
+confere ci-run-pendente 0 "$cod"
+# toda conclusão que não é success, skipped ou neutral é vermelha
+for c in failure cancelled timed_out action_required startup_failure stale; do
+  gh_novo
+  gh_resp 1 0 "[{\"conclusion\":\"$c\",\"status\":\"completed\"}]"
+  saida=$(rodar_ci "$R1")
+  cod=$?
+  confere "ci-run-falho-vermelho $c" "ci: vermelho ($C1)" "$saida"
+  confere "ci-run-falho-vermelho $c" 1 "$cod"
+done
+# a ordem das chaves, o espaço, a quebra de linha e o null não importam
+gh_novo
+gh_resp 1 0 '[
+  {
+    "status": "completed",
+    "conclusion": "success"
+  },
+  {
+    "conclusion": null,
+    "status": "in_progress"
+  }
+]
+'
+saida=$(rodar_ci "$R1")
+confere ci-todos-os-runs-json-formatado "ci: pendente (sem espera)" "$saida"
+gh_resp 1 0 '[
+  {
+    "status": "completed",
+    "conclusion": "neutral"
+  },
+  {
+    "conclusion": "success",
+    "status": "completed"
+  }
+]
+'
+saida=$(rodar_ci "$R1")
+confere ci-todos-os-runs-json-formatado "ci: verde ($C1)" "$saida"
+
+# ---- ci-sem-run: o commit sem run algum (AC-942) ----
+gh_novo
+gh_resp 1 0 '[]'
+saida=$(rodar_ci "$R1")
+cod=$?
+confere ci-sem-run "ci: sem run ($C1)" "$saida"
+confere ci-sem-run 0 "$cod"
+confere ci-sem-run 1 "$(leituras)"
+
+# ---- ci-sem-gh e ci-gh-sem-login: com .github/workflows/, sem gh ou sem login, é sem gh, e não sem CI ----
+gh_novo
+CI_PATH=$T/semgh
+saida=$(rodar_ci "$R1")
+cod=$?
+CI_PATH=""
+confere ci-sem-gh "ci: sem gh (pulado)" "$saida"
+confere ci-sem-gh 0 "$cod"
+confere ci-sem-gh 0 "$(leituras)"
+gh_novo
+gh_resp 1 1 "" "To get started with GitHub CLI, please run:  gh auth login
+Alternatively, populate the GH_TOKEN environment variable with a GitHub API authentication token."
+saida=$(rodar_ci "$R1")
+cod=$?
+confere ci-gh-sem-login "ci: sem gh (pulado)" "$saida"
+confere ci-gh-sem-login 0 "$cod"
+# só o `gh run list`, sem `gh auth status`
+confere ci-gh-sem-login 1 "$(leituras)"
+nao_contem ci-gh-sem-login "auth status" "$(cat "$GH_FALSO/chamadas")"
+# o login que falta no --esperar e no --fechar encerra de imediato, sem esperar
+for modo in --esperar --fechar; do
+  gh_novo
+  gh_resp 1 4 "" "gh: not logged in"
+  saida=$(rodar_ci "$R2" $modo)
+  cod=$?
+  confere "ci-gh-sem-login $modo" "ci: sem gh (pulado)" "$saida"
+  confere "ci-gh-sem-login $modo" 0 "$cod"
+  confere "ci-gh-sem-login $modo" 0 "$(esperas)"
+done
+
+# ---- ci-gh-erro-sem-conferencia: outra falha do gh run list (D22, AC-951) ----
+gh_novo
+gh_resp 1 1 "" "$REDE"
+saida=$(rodar_ci "$R1")
+cod=$?
+confere ci-gh-erro-sem-conferencia "$MSG_REDE" "$saida"
+confere ci-gh-erro-sem-conferencia 0 "$cod"
+confere ci-gh-erro-sem-conferencia 1 "$(printf '%s\n' "$saida" | awk 'END { print NR }')"
+# resposta ilegível e erro sem mensagem
+gh_novo
+gh_resp 1 0 '<html>502 Bad Gateway</html>'
+confere ci-gh-erro-sem-conferencia-ilegivel "ci: sem conferência (resposta do gh run list ilegível)" "$(rodar_ci "$R1")"
+gh_novo
+gh_resp 1 7 ""
+confere ci-gh-erro-sem-conferencia-sem-mensagem "ci: sem conferência (gh run list saiu com código 7)" "$(rodar_ci "$R1")"
+# a primeira linha, sem espaço nas pontas, e uma que começa com t não perde a letra (o sed do macOS)
+gh_novo
+gh_resp 1 1 "" "  timeout ao falar com a API
+segunda linha"
+confere ci-gh-erro-sem-conferencia-aparada "ci: sem conferência (timeout ao falar com a API)" "$(rodar_ci "$R1")"
+
+# ci-esperar-gh-erro: falha duas vezes e depois verde sai 0; sempre falhando sai 0 no teto, e não 4
+gh_novo
+gh_resp 1 1 "" "$REDE"
+gh_resp 2 1 "" "$REDE"
+gh_resp 3 0 "$VERDE"
+saida=$(rodar_ci "$R2" --esperar)
+cod=$?
+confere ci-esperar-gh-erro "ci: verde ($C2)" "$saida"
+confere ci-esperar-gh-erro 0 "$cod"
+confere ci-esperar-gh-erro 3 "$(leituras)"
+gh_novo
+gh_resp 1 1 "" "$REDE"
+saida=$(rodar_ci "$R2" --esperar)
+cod=$?
+confere ci-esperar-gh-erro-teto "$MSG_REDE" "$saida"
+confere ci-esperar-gh-erro-teto 0 "$cod"
+confere ci-esperar-gh-erro-teto 9 "$(leituras)"
+# ci-esperar-uma-frente-gh-erro: com uma frente, sai 0 de imediato
+gh_novo
+gh_resp 1 1 "" "$REDE"
+saida=$(rodar_ci "$R1" --esperar)
+cod=$?
+confere ci-esperar-uma-frente-gh-erro "$MSG_REDE" "$saida"
+confere ci-esperar-uma-frente-gh-erro 0 "$cod"
+confere ci-esperar-uma-frente-gh-erro 1 "$(leituras)"
+confere ci-esperar-uma-frente-gh-erro 0 "$(esperas)"
+# ci-fechar-gh-erro: o mesmo, também com uma frente
+gh_novo
+gh_resp 1 1 "" "$REDE"
+gh_resp 2 1 "" "$REDE"
+gh_resp 3 0 "$VERDE"
+saida=$(rodar_ci "$R1" --fechar)
+cod=$?
+confere ci-fechar-gh-erro "ci: verde ($C1)" "$saida"
+confere ci-fechar-gh-erro 0 "$cod"
+confere ci-fechar-gh-erro 3 "$(leituras)"
+gh_novo
+gh_resp 1 1 "" "$REDE"
+saida=$(rodar_ci "$R1" --fechar)
+cod=$?
+confere ci-fechar-gh-erro-teto "$MSG_REDE" "$saida"
+confere ci-fechar-gh-erro-teto 0 "$cod"
+confere ci-fechar-gh-erro-teto 9 "$(leituras)"
+
+# ---- ci --fechar: espera como o --esperar, também com uma frente (D16, AC-942) ----
+gh_novo
+gh_resp 1 0 "$VERDE"
+saida=$(rodar_ci "$R1" --fechar)
+cod=$?
+confere ci-fechar-verde "ci: verde ($C1)" "$saida"
+confere ci-fechar-verde 0 "$cod"
+# ci-fechar-sem-ci: sem a pasta e sem a linha, ou com `ci: -`, fecha, e vale antes do envio (HEAD não enviado)
+U0=$T/ci-u0
+montar_ci "$U0" 1 nao
+nao_enviado "$U0"
+gh_novo
+saida=$(rodar_ci "$U0" --fechar)
+cod=$?
+confere ci-fechar-sem-ci "ci: sem CI" "$saida"
+confere ci-fechar-sem-ci 0 "$cod"
+confere ci-fechar-sem-ci "ci: sem CI" "$(rodar_ci "$R0" --fechar)"
+mkdir -p "$U0/.github/workflows"
+printf 'name: ci\n' > "$U0/.github/workflows/ci.yml"
+linha_ci "$U0" "-"
+confere ci-fechar-sem-ci "ci: sem CI" "$(rodar_ci "$U0" --fechar)"
+# ci-fechar-vermelho
+gh_novo
+gh_resp 1 0 "$VERM"
+saida=$(rodar_ci "$R1" --fechar)
+cod=$?
+confere ci-fechar-vermelho "ci: vermelho ($C1)" "$saida"
+confere ci-fechar-vermelho 1 "$cod"
+confere ci-fechar-vermelho 1 "$(leituras)"
+# ci-fechar-teto: sempre pendente, sai 4 com uma linha, com uma frente também
+gh_novo
+gh_resp 1 0 "$PEND"
+saida=$(rodar_ci "$R1" --fechar)
+cod=$?
+confere ci-fechar-teto "ci: pendente ($C1)" "$saida"
+confere ci-fechar-teto 4 "$cod"
+confere ci-fechar-teto 9 "$(leituras)"
+confere ci-fechar-teto 8 "$(esperas)"
+# ci-fechar-uma-frente-espera: pendente e depois verde; o --fechar espera, ao contrário do --esperar
+gh_novo
+gh_resp 1 0 "$PEND"
+gh_resp 2 0 "$VERDE"
+saida=$(rodar_ci "$R1" --fechar)
+cod=$?
+confere ci-fechar-uma-frente-espera "ci: verde ($C1)" "$saida"
+confere ci-fechar-uma-frente-espera 0 "$cod"
+confere ci-fechar-uma-frente-espera 2 "$(leituras)"
+confere ci-fechar-uma-frente-espera 1 "$(esperas)"
+gh_novo
+gh_resp 1 0 "$PEND"
+gh_resp 2 0 "$VERDE"
+confere ci-esperar-uma-frente-nao-espera "ci: pendente (sem espera)" "$(rodar_ci "$R1" --esperar)"
+# o comando da linha ci: também espera no --fechar (exit 3 é pendente)
+linha_ci "$RC" 'echo x >> ciclos; n=$(wc -l < ciclos); [ "$n" -ge 3 ] && exit 0; exit 3'
+gh_novo
+saida=$(rodar_ci "$RC" --fechar)
+confere ci-fechar-comando-espera "ci: verde ($CC)" "$saida"
+confere ci-fechar-comando-espera 2 "$(esperas)"
+linha_ci "$RC" "exit 3"
+gh_novo
+saida=$(rodar_ci "$RC" --fechar)
+cod=$?
+confere ci-fechar-comando-teto "ci: pendente ($CC)" "$saida"
+confere ci-fechar-comando-teto 4 "$cod"
+confere ci-fechar-comando-teto 8 "$(esperas)"
+confere ci-fechar-comando-teto 0 "$(leituras)"
+
+# ---- ci-fechar-nao-enviado: o HEAD fora da origin/<integracao> (AC-942) ----
+gh_novo
+gh_resp 1 0 "$VERDE"
+saida=$(rodar_ci "$U1" --fechar)
+cod=$?
+confere ci-fechar-nao-enviado "ci: não enviado ($CU1)" "$saida"
+confere ci-fechar-nao-enviado 1 "$cod"
+confere ci-fechar-nao-enviado 0 "$(leituras)"
+confere ci-fechar-nao-enviado 0 "$(esperas)"
+# o --esperar com duas ou mais frentes também lê o envio
+U2=$T/ci-u2
+montar_ci "$U2" 2 sim
+nao_enviado "$U2"
+CU2=$(curto "$U2" HEAD)
+gh_novo
+gh_resp 1 0 "$VERDE"
+saida=$(rodar_ci "$U2" --esperar)
+cod=$?
+confere ci-esperar-nao-enviado "ci: não enviado ($CU2)" "$saida"
+confere ci-esperar-nao-enviado 1 "$cod"
+confere ci-esperar-nao-enviado 0 "$(leituras)"
+# o HEAD enviado, mas só visto depois do fetch: o ci busca antes de ler
+U3=$T/ci-u3
+montar_ci "$U3" 1 sim
+nao_enviado "$U3"
+CU3=$(curto "$U3" HEAD)
+git -C "$U3" push -q origin HEAD:refs/heads/desenv 2> /dev/null
+git -C "$U3" update-ref -d refs/remotes/origin/desenv
+gh_novo
+gh_resp 1 0 "$VERDE"
+saida=$(rodar_ci "$U3" --fechar)
+cod=$?
+confere ci-fechar-fetch-antes "ci: verde ($CU3)" "$saida"
+confere ci-fechar-fetch-antes 0 "$cod"
+# a branch de integração vem da linha integracao: do convencoes.md (outra branch, outro envio)
+U4=$T/ci-u4
+montar_ci "$U4" 1 sim
+printf '# Convenções\n\n## Commit e release\n\nintegracao: producao\n' > "$U4/spec/convencoes.md"
+nao_enviado "$U4"
+git -C "$U4" push -q origin HEAD:refs/heads/producao 2> /dev/null
+gh_novo
+gh_resp 1 0 "$VERDE"
+saida=$(rodar_ci "$U4" --fechar)
+confere ci-fechar-integracao "ci: verde ($(curto "$U4" HEAD))" "$saida"
+
+# ---- sem run: o HEAD enviado e sem run espera até 3 ciclos e dá sem run, saída 0 (AC-942) ----
+gh_novo
+gh_resp 1 0 '[]'
+saida=$(rodar_ci "$R1" --fechar)
+cod=$?
+confere ci-fechar-sem-run "ci: sem run ($C1)" "$saida"
+confere ci-fechar-sem-run 0 "$cod"
+confere ci-fechar-sem-run 4 "$(leituras)"
+confere ci-fechar-sem-run 3 "$(esperas)"
+# ci-esperar-sem-run: com duas frentes
+gh_novo
+gh_resp 1 0 '[]'
+saida=$(rodar_ci "$R2" --esperar)
+cod=$?
+confere ci-esperar-sem-run "ci: sem run ($C2)" "$saida"
+confere ci-esperar-sem-run 0 "$cod"
+confere ci-esperar-sem-run 4 "$(leituras)"
+confere ci-esperar-sem-run 3 "$(esperas)"
+# o run que aparece no segundo ciclo vale
+gh_novo
+gh_resp 1 0 '[]'
+gh_resp 2 0 "$VERDE"
+saida=$(rodar_ci "$R1" --fechar)
+confere ci-fechar-sem-run-depois-run "ci: verde ($C1)" "$saida"
+confere ci-fechar-sem-run-depois-run 2 "$(leituras)"
+# o teto vem antes dos 3 ciclos: também sem run, saída 0
+gh_novo
+gh_resp 1 0 '[]'
+CI_TETO=2
+saida=$(rodar_ci "$R1" --fechar)
+cod=$?
+CI_TETO=9
+confere ci-fechar-sem-run-teto-curto "ci: sem run ($C1)" "$saida"
+confere ci-fechar-sem-run-teto-curto 0 "$cod"
+# ci-fechar-sem-gh: sem gh, vale antes do envio (HEAD não enviado), sem esperar
+gh_novo
+CI_PATH=$T/semgh
+saida=$(rodar_ci "$U1" --fechar)
+cod=$?
+CI_PATH=""
+confere ci-fechar-sem-gh "ci: sem gh (pulado)" "$saida"
+confere ci-fechar-sem-gh 0 "$cod"
+confere ci-fechar-sem-gh 0 "$(esperas)"
+
+# ---- o uso: argumento desconhecido e intervalo ou teto fora do inteiro saem 2 ----
+saida=$(rodar_ci "$R1" --nada)
+confere ci-uso 2 "$?"
+CI_INT=0
+saida=$(rodar_ci "$R1")
+confere ci-intervalo-invalido 2 "$?"
+CI_INT=1
+CI_TETO=abc
+saida=$(rodar_ci "$R1")
+confere ci-teto-invalido 2 "$?"
+CI_TETO=9
+
 printf '%d caso(s): %d passaram, %d falharam\n' "$((passou + falhou))" "$passou" "$falhou"
 [ "$falhou" -eq 0 ] && exit 0
 printf '%s' "$falhas"
