@@ -4,6 +4,7 @@
 # Uso:
 #   sh spec/_fontes/verificar-plano.sh                      # todas as features com bloco ```plano
 #   sh spec/_fontes/verificar-plano.sh spec/features/x.md   # uma feature
+#   sh spec/_fontes/verificar-plano.sh --dados spec/features/x.md   # so os dados do plano, sem conferir prompt
 #
 # O bloco vive na secao "Grafo de execucao" da feature e e a fonte executavel das tarefas. O
 # formato esta em spec/_fontes/feature.md. O script nao executa nada do plano: so prova que o
@@ -33,7 +34,7 @@ raiz_do_plano() {
 }
 
 validar() {
-  awk -v arquivo="$1" -v base="$(raiz_do_plano "$1")" '
+  awk -v arquivo="$1" -v base="$(raiz_do_plano "$1")" -v dados="${2:-0}" '
 function trim(s) {
   sub(/^[ \t\r]+/, "", s)
   sub(/[ \t\r]+$/, "", s)
@@ -163,9 +164,13 @@ BEGIN {
   justificativa = ""; parada = ""; motivo = ""; aviso = ""; cerca = 0
   curac = ""; emv = 0; nac = 0; anyver = 0; avdegrau = ""
   devs_v = ""; hubs_v = ""; nhub = 0; curus = ""
+  comp_v = ""; statusplano = ""
 }
 {
   line = $0
+  # A linha de status do arquivo vivo (`> ... status: aprovado ...`) diz se o plano esta aberto (D1).
+  if (!inbloco && statusplano == "" && line ~ /^>/ && match(line, /status: [a-z-]+/))
+    statusplano = substr(line, RSTART + 8, RLENGTH - 8)
   if (!inbloco) {
     if (cerca > 0) {
       if (line ~ /^```+[ \t\r]*$/) {
@@ -216,6 +221,12 @@ BEGIN {
     id = rest
     sub(/[ \t].*$/, "", id)
     tid[nt] = id
+    # O titulo sai sem o id, o travessao e o status: e o que o `--dados` imprime.
+    ttl[nt] = rest
+    sub(/^T-[0-9]+/, "", ttl[nt])
+    ttl[nt] = trim(ttl[nt])
+    if (index(ttl[nt], "—") == 1) ttl[nt] = trim(substr(ttl[nt], length("—") + 1))
+    sub(/[ \t]*\[[a-z-]+\][ \t\r]*$/, "", ttl[nt])
     status[nt] = ""
     if (match(rest, /\[[a-z-]+\][ \t\r]*$/)) {
       st = substr(rest, RSTART + 1)
@@ -246,6 +257,10 @@ BEGIN {
         if (++visto_h[campo] > 1) erro("campo duplicado no cabecalho: " campo)
         if (campo == "devs") devs_v = valor
         else hubs_v = valor
+      }
+      else if (campo == "compartilhados") {
+        if (++visto_h[campo] > 1) erro("campo duplicado no cabecalho: " campo)
+        comp_v = valor
       }
       else if (campo ~ /^dev_[0-9]+$/) {
         nd = substr(campo, 5) + 0
@@ -340,7 +355,8 @@ END {
   # Frentes: com devs 2 ou mais, cada tarefa diz de qual dev e. A frente 0 e a fundacao, que entra
   # antes das outras: nela ficam os contratos, os arquivos centrais e a dependencia entre frentes.
   # O mapa opcional `dev_<n>: <nome>` guarda quem pega cada frente; ele e preenchido quando o dev
-  # assume, e o indice, o nome vazio, a frente repetida e o mesmo nome em duas frentes sao conferidos.
+  # assume, e o indice, o nome vazio e a frente repetida sao conferidos. O mesmo nome em duas ou mais
+  # frentes passa: um dev pode ter varias frentes (D15).
   devs_n = 1
   if (devs_v != "") {
     if (devs_v !~ /^[0-9]+$/ || devs_v + 0 < 1) erro("devs nao e inteiro maior que zero: " devs_v)
@@ -352,14 +368,6 @@ END {
   for (nd in nome_dev) {
     if (devs_n < 2) erro("dev_" nd " so com devs 2 ou mais")
     else if (nd + 0 > devs_n) erro("dev_" nd " fora do intervalo: 0 a " devs_n)
-  }
-  # Uma frente por dev: o mesmo nome em duas frentes de 1 a N e erro. A frente 0 pode repetir,
-  # porque quem faz a fundacao tambem pode ter a sua frente.
-  for (nd = 1; nd <= devs_n; nd++) {
-    if (!(nd in nome_dev)) continue
-    for (nd2 = nd + 1; nd2 <= devs_n; nd2++)
-      if ((nd2 in nome_dev) && nome_dev[nd] == nome_dev[nd2])
-        erro("dev repetido nas frentes " nd " e " nd2 ": " nome_dev[nd])
   }
   n = split(hubs_v, p, ",")
   for (i = 1; i <= n; i++) {
@@ -562,6 +570,22 @@ END {
   if (naberta > 0 && nab["pleno"] * 2 > naberta)
     aviso = aviso (aviso == "" ? "" : "; ") "pleno em " nab["pleno"] " de " naberta " tarefas abertas: mais da metade, confira a pergunta do degrau"
 
+  # --dados (AC-941): imprime o que o `prompts` e o `trailer` leem, por tabulacao, sem conferir prompt.
+  # Com ciclo nao ha etapa e sai 1; os demais erros de conferencia nao mudam a saida.
+  if (dados == 1) {
+    if (ciclo) exit 1
+    print "devs\t" devs_n
+    aberto_sn = "nao"
+    if (statusplano ~ /^(proposto|aprovado|pronta|em-implementacao)$/)
+      for (i = 1; i <= nt; i++) if (status[i] != "concluida") aberto_sn = "sim"
+    print "aberto\t" aberto_sn
+    print "compartilhados\t" (comp_v == "" ? "-" : comp_v)
+    for (nd = 1; nd <= devs_n; nd++) print "dev\t" nd "\t" ((nd in nome_dev) ? nome_dev[nd] : "-")
+    for (i = 1; i <= nt; i++)
+      print "tarefa\t" tid[i] "\t" ttl[i] "\t" etapa[i] "\t" (frente[i] == "" ? "-" : frente[i]) "\t" refs[i] "\t" depende[i] "\t" escreve[i]
+    exit 0
+  }
+
   nome = arquivo; sub(/^.*\//, "", nome)
   if (nerros > 0) {
     for (e = 1; e <= nerros; e++) print "FALHA  " nome ": " erros[e]
@@ -625,6 +649,13 @@ END {
 }' "$1"
 }
 
+dados=0
+if [ "${1:-}" = "--dados" ]; then
+  dados=1
+  shift
+  [ "$#" -eq 1 ] || { printf 'uso: verificar-plano.sh --dados <plano>\n' >&2; exit 2; }
+fi
+
 falhas=0
 if [ "$#" -gt 0 ]; then
   for alvo in "$@"; do
@@ -637,7 +668,7 @@ if [ "$#" -gt 0 ]; then
       falhas=$((falhas + 1))
       continue
     fi
-    validar "$alvo" || falhas=$((falhas + 1))
+    validar "$alvo" "$dados" || falhas=$((falhas + 1))
   done
 else
   achou=0

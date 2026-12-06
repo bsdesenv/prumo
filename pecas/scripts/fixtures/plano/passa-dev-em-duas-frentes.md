@@ -1,4 +1,4 @@
-<!-- espera: dev repetido nas frentes 1 e 2: Fulano -->
+<!-- espera: frente 2 (Fulano): T-003 -->
 # Feature: Dev em duas frentes
 
 > status: rascunho

@@ -181,7 +181,7 @@ Campos do cabeçalho:
 |---|---|
 | `limite` | Quantos agentes podem rodar ao mesmo tempo na etapa. Não é meta: é o que a revisão absorve. Acima de 8 o validador avisa |
 | `devs` | Quantos devs trabalham nesta frente de trabalho. Obrigatório, e perguntado no TASKS quando a pessoa não disse. `1` quer dizer sem frentes: as tarefas não levam `frente` |
-| `dev_<n>` | Opcional. Nome do dev da frente `n` (`dev_0` é quem faz a fundação). Gravado quando o dev diz a frente, com o nome do `git config user.name` dele, e lido nas próximas sessões; o validador confere o índice (0 a `devs`), nome vazio, lacuna, frente repetida e o mesmo nome em duas frentes (a fundação pode repetir) |
+| `dev_<n>` | Opcional. Nome do dev da frente `n` (`dev_0` é quem faz a fundação). Gravado quando o dev diz a frente, com o nome do `git config user.name` dele, e lido nas próximas sessões; o validador confere o índice (0 a `devs`), nome vazio, lacuna e frente repetida (a fundação pode repetir). Um dev pode ter várias frentes: o mesmo nome em duas ou mais frentes passa |
 | `hubs` | Opcional. Arquivos centrais (rotas, menu, permissões, dependências) que só a frente 0 edita. Caminho exato ou pasta com `/` no fim, sem glob |
 | `compartilhados` | Opcional. Linha `compartilhados: <caminho>, <caminho>`: arquivos que mais de uma frente escreve. Caminhos exatos, sem glob |
 | `depois` | Opcional. Linha `depois: <plano>`: o id do plano (o nome do arquivo sem `.md`) que este plano espera |

@@ -150,6 +150,53 @@ if [ -f "$DIR/verificar-plano.sh" ]; then
   degrau_projeto . docs/plans
   # Subprojeto: o `spec/_fontes` vem antes do `.git` de cima.
   degrau_projeto app spec/features
+
+  # Um dev em duas frentes passa (a fixture passa-dev-em-duas-frentes.md, ja no laço acima), e o campo
+  # `compartilhados:` no bloco `plano` e aceito, sem reprovar (T-907, AC-941).
+  d=$(mktemp -d)
+  awk '{ print } /^devs: 2$/ { print "compartilhados: src/a.ts, src/b.ts" }' \
+    "$DIR/fixtures/plano/passa-dev-em-duas-frentes.md" > "$d/compartilhados-aceito.md"
+  conferir "$DIR"/verificar-plano.sh "$d/compartilhados-aceito.md" "" 0
+  rm -r "$d"
+
+  # `--dados <plano>` imprime o bloco do contrato, por tabulacao, com `aberto` e `dev <n>` por frente
+  # de 1 a `devs`, e uma linha por tarefa; nao confere prompt. O plano e posto em `aprovado` (D1).
+  d=$(mktemp -d)
+  sed 's/^> status: rascunho$/> status: aprovado/' "$DIR/fixtures/plano/passa-dev-em-duas-frentes.md" \
+    > "$d/dados-do-plano.md"
+  esperado=$(printf 'devs\t2\naberto\tsim\ncompartilhados\t-\ndev\t1\tFulano\ndev\t2\tFulano\ntarefa\tT-001\tTarefa T-001\t1\t0\tAC-001\t-\tsrc/types/pedido.ts\ntarefa\tT-002\tTarefa T-002\t2\t1\tAC-002\tT-001\tsrc/pedidos/criar.ts\ntarefa\tT-003\tTarefa T-003\t2\t2\tAC-003\tT-001\tsrc/relatorio/relatorio.ts')
+  saida=$(sh "$DIR"/verificar-plano.sh --dados "$d/dados-do-plano.md" 2>&1)
+  obtido=$?
+  if [ "$obtido" -eq 0 ] && [ "$saida" = "$esperado" ]; then
+    passou=$((passou + 1))
+  else
+    falhou=$((falhou + 1))
+    falhas="${falhas}  dados-do-plano: --dados saiu $obtido, saida: $saida
+"
+  fi
+  rm -r "$d"
+
+  # A pasta do plano, irma de `<plano>.md`, nao vira plano (D19): o validador sem argumento so le o
+  # `*.md` do primeiro nivel de spec/features. Um README e um prompt com bloco `plano` dentro (que
+  # reprovaria se fosse lido) nao mudam a saida nem o codigo.
+  d=$(mktemp -d)
+  mkdir -p "$d/.git" "$d/spec/_fontes" "$d/spec/features"
+  cp "$DIR/verificar-plano.sh" "$d/spec/_fontes/"
+  cp "$DIR/fixtures/plano/passa-dev-em-duas-frentes.md" "$d/spec/features/pasta-do-plano-nao-e-plano.md"
+  sem_pasta=$(sh "$d/spec/_fontes/verificar-plano.sh" 2>&1)
+  mkdir -p "$d/spec/features/pasta-do-plano-nao-e-plano/frente-1"
+  printf '# Plano\n' > "$d/spec/features/pasta-do-plano-nao-e-plano/README.md"
+  cp "$DIR/fixtures/plano/reprova-dev-repetido.md" "$d/spec/features/pasta-do-plano-nao-e-plano/frente-1/prompt.md"
+  com_pasta=$(sh "$d/spec/_fontes/verificar-plano.sh" 2>&1)
+  obtido=$?
+  if [ "$obtido" -eq 0 ] && [ "$com_pasta" = "$sem_pasta" ]; then
+    passou=$((passou + 1))
+  else
+    falhou=$((falhou + 1))
+    falhas="${falhas}  pasta-do-plano-nao-e-plano: saiu $obtido, com a pasta: $com_pasta
+"
+  fi
+  rm -r "$d"
 else
   printf 'aviso: verificar-plano.sh ausente; casos de plano pulados\n' >&2
 fi
