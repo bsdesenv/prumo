@@ -54,6 +54,72 @@ function trim(s) {
 function erro(msg) {
   erros[++nerros] = msg
 }
+# Id de comunicado (D5): `C-ddmmaa-hhmm-` e a frente, com sufixo `b`, `c`... no fim. Sem `{n}`: o awk
+# da casa e o mawk, e o POSIX basico nao tem intervalo.
+function idok(s) {
+  return s ~ /^C-[0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9]-[a-z0-9][a-z0-9.-]*$/
+}
+# O sha curto logo depois do `:**`: ` @` com 7 a 40 hexadecimais, seguido de espaco ou do fim (AC-944).
+function shaok(t,   s, n, c) {
+  if (substr(t, 1, 2) != " @") return 0
+  s = substr(t, 3)
+  n = 0
+  while (n < length(s) && index("0123456789abcdef", substr(s, n + 1, 1)) > 0) n++
+  if (n < 7 || n > 40) return 0
+  c = substr(s, n + 1, 1)
+  return (c == "" || c == " " || c == "\t" || c == "\r")
+}
+# Uma linha `- ` do `## Comunicados` exato (T-911, D5): a entrada (`- **C-id → destino:**`), o `mesmo caso:`
+# e o `fechado:` (`- **... C-id · dd/mm/aaaa:**`). Fora dessas formas e FALHA, e sem `@<sha>` depois do `:**`
+# tambem. O dono (a subsecao `### Frente <n>`) so vale para a entrada. Id repetido e o dono saem aqui; o
+# destino e a citacao so a conferencia conjunta sabe, e vao ao --registro.
+function comentrada(l,   r, tipo, ck, p, k, cab, tail, sep, j, id, dest, dt, fr) {
+  r = l
+  sub(/^-[ \t]+/, "", r)
+  if (substr(r, 1, 2) != "**") { erro("comunicado fora do formato: " trim(l)); return }
+  r = substr(r, 3)
+  tipo = "entrada"; ck = "e"
+  p = "mesmo caso: "
+  if (substr(r, 1, length(p)) == p) { tipo = "mesmo caso"; ck = "m"; r = substr(r, length(p) + 1) }
+  else {
+    p = "fechado: "
+    if (substr(r, 1, length(p)) == p) { tipo = "fechado"; ck = "f"; r = substr(r, length(p) + 1) }
+  }
+  k = index(r, ":**")
+  if (k == 0) { erro("comunicado fora do formato: " trim(l)); return }
+  cab = substr(r, 1, k - 1)
+  tail = substr(r, k + 3)
+  dest = "-"
+  if (ck == "e") {
+    sep = " → "
+    j = index(cab, sep)
+    if (j == 0) { erro("comunicado fora do formato: " trim(l)); return }
+    id = substr(cab, 1, j - 1)
+    dest = substr(cab, j + length(sep))
+    if (dest !~ /^[a-z0-9][a-z0-9.-]*$/) { erro("comunicado fora do formato: " trim(l)); return }
+  } else {
+    sep = " · "
+    j = index(cab, sep)
+    if (j == 0) { erro("comunicado fora do formato: " trim(l)); return }
+    id = substr(cab, 1, j - 1)
+    dt = substr(cab, j + length(sep))
+    if (dt !~ /^[0-9][0-9]\/[0-9][0-9]\/[0-9][0-9][0-9][0-9]$/) { erro("comunicado fora do formato: " trim(l)); return }
+  }
+  if (!idok(id)) { erro("comunicado fora do formato: " trim(l)); return }
+  if (!shaok(tail)) erro(tipo " sem @<sha curto> depois do :**: " id)
+  if (ck == "e") {
+    if (id in vistos) erro("id repetido: " id)
+    vistos[id] = 1
+    if (comfr != "") {
+      # A frente do id sai depois do `C-ddmmaa-hhmm-` (14 caracteres) e sem o sufixo de mesmo minuto.
+      fr = substr(id, 15)
+      if (fr ~ /\.[0-9]+[a-z]+$/) sub(/[a-z]+$/, "", fr)
+      if (fr != pnc "." comfr) erro("entrada da frente " fr " sob ### Frente " comfr ": " id)
+    }
+  }
+  ncom++
+  ctipo[ncom] = ck; cid[ncom] = id; cdest[ncom] = dest
+}
 # O degrau fala por erro no plano com `Verificação:` e por aviso nos mais antigos (D5).
 function degrau(msg) {
   if (anyver) erro(msg)
@@ -176,6 +242,7 @@ BEGIN {
   curac = ""; emv = 0; nac = 0; anyver = 0; avdegrau = ""
   devs_v = ""; hubs_v = ""; nhub = 0; curus = ""
   comp_v = ""; statusplano = ""; depois_v = ""
+  comsec = 0; comfr = ""; ncom = 0; pnc = arquivo; sub(/^.*\//, "", pnc); sub(/\.md$/, "", pnc)
 }
 {
   line = $0
@@ -197,6 +264,19 @@ BEGIN {
       while (substr(s, 1, 1) == "`") { n++; s = substr(s, 2) }
       if (n >= 3) { cerca = n; next }
     }
+    # Comunicados (T-911, D5): so o `## Comunicados` exato e conferido; o formato antigo, `## Comunicados
+    # para a outra frente`, passa sem conferencia. A subsecao `### Frente <n>` marca o dono da entrada.
+    if (line ~ /^##?[ \t]/) {
+      comsec = (line ~ /^## Comunicados[ \t\r]*$/)
+      comfr = ""
+    } else if (line ~ /^###[ \t]/) {
+      comfr = ""
+      if (comsec && line ~ /^### Frente [0-9]+[ \t\r]*$/) {
+        comfr = line
+        sub(/^### Frente /, "", comfr)
+        sub(/[ \t\r]+$/, "", comfr)
+      }
+    } else if (comsec && line ~ /^-[ \t]/) comentrada(line)
     # So o titulo define US e AC: o ID citado em prosa pode ser de outra feature.
     if (line ~ /^#+[ \t]/) curac = ""
     if (match(line, /^#+[ \t]+(US|AC)-[0-9]+/)) {
@@ -627,6 +707,7 @@ END {
       if (devs_n >= 2 && frente[i] ~ /^[0-9]+$/) fid = pn "." frente[i]
       print "tarefa\t" tid[i] "\t" (status[i] == "" ? "-" : status[i]) "\t" fid "\t" (escreve[i] == "" ? "-" : escreve[i])
     }
+    for (c = 1; c <= ncom; c++) print "comunicado\t" pnc "\t" ctipo[c] "\t" cid[c] "\t" cdest[c]
     exit 0
   }
 
@@ -707,7 +788,7 @@ registros() {
   for p in "$1"/*.md; do
     [ -f "$p" ] || continue
     grep -q '^```plano' "$p" || continue
-    reg="$reg$(validar "$p" 2 | grep -E '^(plano|tarefa)	')
+    reg="$reg$(validar "$p" 2 | grep -E '^(plano|tarefa|comunicado)	')
 "
   done
 }
@@ -909,6 +990,36 @@ END {
 }'
 }
 
+# comunicados_conjunto <plano, sem .md>: o que so a conferencia conjunta sabe do `## Comunicados` (T-911,
+# D5). O destino tem de ser frente aberta (ou `todas`); o id de entrada nao repete em outro plano; e
+# `mesmo caso` e `fechado` citam id de alguma entrada da pasta. Le o `--registro` que `registros` juntou.
+comunicados_conjunto() {
+  printf '%s' "$reg" | awk -F '\t' -v alvo="$1" '
+$1 == "plano" && ($3 == "proposto" || $3 == "execucao") {
+  if ($5 + 0 >= 2) { for (i = 0; i <= $5 + 0; i++) aberta[$2 "." i] = 1 }
+  else aberta[$2] = 1
+}
+$1 == "comunicado" { n++; dono[n] = $2; tipo[n] = $3; cid[n] = $4; dest[n] = $5 }
+END {
+  for (i = 1; i <= n; i++) {
+    if (dono[i] != alvo) continue
+    if (tipo[i] == "e") {
+      for (j = 1; j <= n; j++)
+        if (j != i && tipo[j] == "e" && cid[j] == cid[i] && dono[j] != alvo) {
+          print "FALHA  " alvo ".md: id " cid[i] " repetido no plano " dono[j] ".md"
+          break
+        }
+      if (dest[i] != "todas" && !(dest[i] in aberta))
+        print "FALHA  " alvo ".md: destino " dest[i] " nao e frente aberta: " cid[i]
+    } else {
+      achou = 0
+      for (j = 1; j <= n; j++) if (tipo[j] == "e" && cid[j] == cid[i]) { achou = 1; break }
+      if (!achou) print "FALHA  " alvo ".md: " (tipo[i] == "m" ? "mesmo caso" : "fechado") " cita id inexistente: " cid[i]
+    }
+  }
+}'
+}
+
 # conferir_alvo <plano>: o plano sozinho, como sempre, e depois contra os outros abertos da pasta.
 # So o plano aberto (D1) e conferido em conjunto, e so com dois ou mais abertos: fora disso a saida e a
 # de sempre, byte a byte (AC-912).
@@ -919,7 +1030,7 @@ conferir_alvo() {
   case "$situacao" in
     proposto|execucao)
       registros "$(dirname "$1")"
-      extra=$(conjunto verificar "$(basename "$1")") ;;
+      extra=$(conjunto verificar "$(basename "$1")"; comunicados_conjunto "$(basename "$1" .md)") ;;
   esac
   if [ -z "$extra" ]; then
     printf '%s\n' "$saida"

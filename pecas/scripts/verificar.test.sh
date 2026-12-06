@@ -495,6 +495,27 @@ compartilhados: CHANGELOG.md" "$(ab_tarefa T-001 pendente src/a.ts 0; ab_tarefa 
   ab_igual ids-imprime "maior id em uso: T-201; o plano novo começa em T-300" "$(sh "$DIR"/verificar-plano.sh --ids "$ab_d/docs/plans")"
   ab_fim
 
+  # Os comunicados do `## Comunicados` (T-911, D5, AC-905, AC-921, AC-944). Cada fixture de
+  # fixtures/comunicados/ roda isolada. O `plano vermelho` com a contagem prova que so a regra do nome
+  # disparou: uma falha a mais seria outra regra, e o caso passa a dizer o que nao prova.
+  cm_caso() { # <fixture> <codigo> <proibido, ou vazio> <espera...>
+    cm_nome=$1; cm_cod=$2; cm_proib=$3; shift 3
+    conferir "$DIR"/verificar-plano.sh "$(isolar "$DIR/fixtures/comunicados/$cm_nome.md")" "$(printf '%s\n' "$@")" "$cm_cod" "$cm_proib"
+  }
+  # O formato certo (entrada, mesmo caso e fechado com @<sha>, cada uma na subsecao da sua frente) passa.
+  cm_caso comunicado-certo 0 "FALHA" "plano ok: comunicado-certo.md"
+  # O formato antigo, `## Comunicados para a outra frente`, passa sem conferencia.
+  cm_caso formato-antigo 0 "FALHA" "plano ok: formato-antigo.md"
+  # Uma regra por fixture:
+  cm_caso comunicado-formato 1 "" "comunicado fora do formato" "plano vermelho: 1 falha(s) em comunicado-formato.md"
+  cm_caso comunicado-id-repetido 1 "" "id repetido: C-051226-1432-comunicado-id-repetido.1" "plano vermelho: 1 falha(s) em comunicado-id-repetido.md"
+  cm_caso comunicado-destino 1 "" "destino comunicado-destino.9 nao e frente aberta" "plano vermelho: 1 falha(s) em comunicado-destino.md"
+  cm_caso comunicado-mesmo-caso 1 "" "mesmo caso cita id inexistente: C-051226-0900-comunicado-mesmo-caso.1" "plano vermelho: 1 falha(s) em comunicado-mesmo-caso.md"
+  cm_caso comunicado-fechado 1 "" "fechado cita id inexistente: C-051226-0900-comunicado-fechado.1" "plano vermelho: 1 falha(s) em comunicado-fechado.md"
+  cm_caso comunicado-subsecao 1 "" "entrada da frente comunicado-subsecao.1 sob ### Frente 2: C-051226-1432-comunicado-subsecao.1" "plano vermelho: 1 falha(s) em comunicado-subsecao.md"
+  # A entrada, o mesmo caso e o fechado sem @<sha> depois do `:**` reprovam, cada um na sua forma.
+  cm_caso comunicado-sem-commit-reprova 1 "" "entrada sem @<sha curto> depois do :**: C-051226-1432-comunicado-sem-commit-reprova.1" "mesmo caso sem @<sha curto> depois do :**: C-051226-1432-comunicado-sem-commit-reprova.1" "fechado sem @<sha curto> depois do :**: C-051226-1432-comunicado-sem-commit-reprova.1" "plano vermelho: 3 falha(s) em comunicado-sem-commit-reprova.md"
+
   rm -r "$ISOLADO"
 else
   printf 'aviso: verificar-plano.sh ausente; casos de plano pulados\n' >&2

@@ -1501,7 +1501,7 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - justificativa_pleno: as fixtures de pecas/scripts/fixtures/abertos/ são casos de decisão (cada pasta prova uma regra do D1 ao D3 e do D12 e escolhe o plano que a quebra), não repetição de um molde
 - frente: 0
 
-### T-911 — O validador confere o formato dos comunicados [pendente]
+### T-911 — O validador confere o formato dos comunicados [concluida]
 - refs: AC-905, AC-921, AC-944
 - depende: T-910
 - escreve: pecas/scripts/verificar-plano.sh, pecas/scripts/verificar.test.sh, pecas/scripts/fixtures/comunicados/
