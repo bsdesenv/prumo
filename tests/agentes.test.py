@@ -33,7 +33,7 @@ def ler(rel):
 
 
 mapa = gerar.saidas()
-conferir("a fonte produz 9 cópias: 5 do Claude e 4 do opencode", len(mapa) == 9)
+conferir("a fonte produz 11 cópias: 6 do Claude e 5 do opencode", len(mapa) == 11)
 
 defasadas = [rel for rel, texto in mapa.items() if not os.path.isfile(os.path.join(PECAS, rel)) or ler("pecas/" + rel) != texto]
 conferir("cada cópia bate com a fonte (regenerar não muda nada): " + ", ".join(defasadas), not defasadas)

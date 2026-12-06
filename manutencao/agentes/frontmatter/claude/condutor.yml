@@ -1,0 +1,8 @@
+---
+name: condutor
+description: Condutor da fase numa sessão pesada do <NOME DO PROJETO>, num contexto novo. Use quando a fase aprovada roda com a sessão principal já grande: conduz o laço, manda cada etapa a uma `etapa` nova e devolve um retorno por fase. Não edita código, não decide arquitetura e não delega tarefa a executor.
+model: <MODELO_PLENO>
+effort: high
+maxTurns: 60
+tools: Read, Grep, Glob, Bash, Agent
+---

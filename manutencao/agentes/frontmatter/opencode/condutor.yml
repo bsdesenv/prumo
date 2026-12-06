@@ -1,0 +1,11 @@
+---
+description: Condutor da fase numa sessão pesada, num contexto novo. Roda o laço pelo Bash, uma `opencode run --agent etapa` por etapa, e devolve um retorno por fase. Não edita código nem delega tarefa a executor
+mode: subagent
+model: <MODELO_PLENO>
+steps: 60
+temperature: 0.1
+permission:
+  task:
+    "*": deny
+color: "#3182CE"
+---

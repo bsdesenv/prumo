@@ -132,6 +132,10 @@ try:
     conferir("papéis: a etapa é do papel principal no Claude e no opencode",
              modelos.AGENTES_POR_PAPEL["claude"].get(".claude/agents/etapa.md") == "principal"
              and modelos.AGENTES_POR_PAPEL["opencode"].get(".opencode/agents/etapa.md") == "principal")
+    # O condutor é do degrau pleno nos dois harness: a fase conduzida não gasta o degrau principal.
+    conferir("papéis: o condutor é do pleno no Claude e no opencode",
+             modelos.AGENTES_POR_PAPEL["claude"].get(".claude/agents/condutor.md") == "pleno"
+             and modelos.AGENTES_POR_PAPEL["opencode"].get(".opencode/agents/condutor.md") == "pleno")
     for rel in (".claude/agents/etapa.md", ".opencode/agents/etapa.md"):
         with open(os.path.join(proj, rel), "w", encoding="utf-8") as f:
             f.write("---\nname: etapa\nmodel: <MODELO_PRINCIPAL>\n---\n\ncorpo\n")

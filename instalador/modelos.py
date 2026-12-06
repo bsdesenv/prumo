@@ -46,9 +46,10 @@ ORIGENS_EXPLICITAS = ("flag", "tty")
 AGENTES_POR_PAPEL = {
     "claude": {".claude/agents/mecanico.md": "leve", ".claude/agents/navegador.md": "leve",
                ".claude/agents/levantamento.md": "leve", ".claude/agents/pleno.md": "pleno",
-               ".claude/agents/etapa.md": "principal"},
+               ".claude/agents/etapa.md": "principal", ".claude/agents/condutor.md": "pleno"},
     "opencode": {".opencode/agents/mecanico.md": "leve", ".opencode/agents/navegador.md": "leve",
-                 ".opencode/agents/pleno.md": "pleno", ".opencode/agents/etapa.md": "principal"},
+                 ".opencode/agents/pleno.md": "pleno", ".opencode/agents/etapa.md": "principal",
+                 ".opencode/agents/condutor.md": "pleno"},
 }
 
 

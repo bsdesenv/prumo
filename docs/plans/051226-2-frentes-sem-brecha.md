@@ -1374,7 +1374,7 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - decidir: portabilidade: montar os agentes descartáveis numa pasta temporária e medir a cadeia nos dois runtimes (claude -p e opencode run), com o que cada binário aceita na máquina, sem apoio na documentação
 - frente: 0
 
-### T-902 — O registro, as cascas fixas e o condutor [pendente]
+### T-902 — O registro, as cascas fixas e o condutor [concluida]
 - refs: AC-906, AC-911, AC-916, AC-917, AC-923, AC-942
 - depende: T-900, T-901, T-927
 - motivo_depende: o condutor que esta tarefa escreve só entra com a medida que a T-901 fez nos dois runtimes; e a T-927, concluída, já escreveu o maquina.json (a lista `aposentadas`), que esta tarefa também escreve: as entradas de peça entram no `pecas`, e a lista fica como está

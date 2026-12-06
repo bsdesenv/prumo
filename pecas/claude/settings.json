@@ -149,7 +149,7 @@
     "type": "command",
     "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/statusline.py\" ] || exit 0; python3 \"$CLAUDE_PROJECT_DIR/.claude/statusline.py\""
   },
-  "_comentario_travas": "Trava que falha barra: o onFailure block no safety-net, na trava-pleno e na trava-escrita faz o Claude Code barrar a chamada quando o hook nao inicia, estoura o tempo, sai com codigo diferente de 0 e 2 ou devolve JSON invalido, em vez de deixar passar. Requer Claude Code 2.1.295 ou mais novo. Trava desligada, que nao roda e por isso nao barra, o aviso-travas avisa ao usuario na abertura e no fim de cada resposta.",
+  "_comentario_travas": "Trava que falha barra: o onFailure block no safety-net, na trava-pleno, na trava-frente e na trava-escrita faz o Claude Code barrar a chamada quando o hook nao inicia, estoura o tempo, sai com codigo diferente de 0 e 2 ou devolve JSON invalido, em vez de deixar passar. Requer Claude Code 2.1.295 ou mais novo. Trava desligada, que nao roda e por isso nao barra, o aviso-travas avisa ao usuario na abertura e no fim de cada resposta.",
   "hooks": {
     "PreToolUse": [
       {
@@ -182,6 +182,16 @@
           {
             "type": "command",
             "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/trava-pleno.py\" ] || { echo \"prumo: a trava trava-pleno não está instalada em .claude/hooks/trava-pleno.py. Para usar o Claude Code neste projeto, rode npx @bsdesenv/prumo instalar com o Claude Code entre os runtimes.\" >&2; exit 2; }; python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/trava-pleno.py\"",
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/trava-frente.py\" ] || { echo \"prumo: a trava trava-frente não está instalada em .claude/hooks/trava-frente.py. Para usar o Claude Code neste projeto, rode npx @bsdesenv/prumo instalar com o Claude Code entre os runtimes.\" >&2; exit 2; }; python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/trava-frente.py\"",
             "onFailure": "block"
           }
         ]

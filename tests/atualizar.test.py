@@ -964,7 +964,7 @@ SET_ANT = json.loads(next((d for _, d, _ in da_tag("pecas/claude/settings.json")
 HOOKS_ANT = SET_ANT.get("hooks", {})
 HOOKS_KIT = json.loads(ler(os.path.join(KITEXP, "pecas/claude/settings.json"))).get("hooks", {})
 # O hook que o kit ligou depois da versao anterior: o do aviso-plano some da fiacao do projeto, que e o que
-# o --aplicar liga, e so ele. O kit de hoje liga os mesmos hooks da 1.4.0, entao sem isso o caso seria vazio.
+# o --aplicar liga, alem dos que o kit ligou depois da versao anterior (a trava-frente), e so eles.
 SEM_PLANO = {ev: [dict(r, hooks=[h for h in r["hooks"] if ".claude/hooks/aviso-plano.py" not in h["command"]])
                   for r in regras] for ev, regras in HOOKS_ANT.items()}
 HOOKS_PROJ = {ev: [r for r in regras if r["hooks"]] for ev, regras in SEM_PLANO.items()}
@@ -1029,7 +1029,7 @@ for no_git in (True, False):
                      len(CUSTO) == 3 and allow == ALLOW_ANT + CUSTO
                      and r.stdout.count("allow do kit posto") == len(CUSTO))
             conferir(f"{cenario}: hook que o kit ligou depois da versao anterior entra ligado, e so ele",
-                     len(NOVOS) == 1 and all(f"fiacao ligada, {peca} em {ev}" in r.stdout for ev, peca in NOVOS)
+                     NOVOS and all(f"fiacao ligada, {peca} em {ev}" in r.stdout for ev, peca in NOVOS)
                      and r.stdout.count("fiacao ligada") == len(NOVOS) and "sem fiacao" not in r.stdout)
             # A peca que o projeto ja tinha nao migra: o comando da 1.4.0 segue como estava, que roda
             # porque a peca esta no disco. O hook que o kit liga entra no formato do modelo, que confere.
@@ -1174,7 +1174,7 @@ with tempfile.TemporaryDirectory() as t:
     pr = so_opencode(t)
     r = roda_kit(pr, t, "--aplicar")
     conferir("so OpenCode: instala com saida 0 e a trava, o settings.json e a lista de casos entram",
-             r.returncode == 0 and len(TRAVA_RT) == 2 and all(os.path.isfile(os.path.join(pr, d)) for d in TRAVA_RT + INST_RT))
+             r.returncode == 0 and len(TRAVA_RT) == 3 and all(os.path.isfile(os.path.join(pr, d)) for d in TRAVA_RT + INST_RT))
     conferir("so OpenCode: o resto do Claude Code fica fora",
              not any(os.path.exists(os.path.join(pr, d)) for d in FORA_CLAUDE))
     conferir("so OpenCode: sem hook que barra por peca ausente, e o settings.json do kit vem inteiro",

@@ -30,10 +30,12 @@ import tempfile
 
 KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, KIT)
-from instalador.modelos import trocar_model  # noqa: E402
+from instalador.modelos import AGENTES_POR_PAPEL, trocar_model  # noqa: E402
 from instalador.respostas import RECOMENDADO_MODELO  # noqa: E402
 
-AGENTES = {"mecanico": "leve", "levantamento": "leve", "pleno": "pleno", "etapa": "principal"}
+# O mapa de degraus é o do instalador, uma fonte só. O navegador sai: depende do MCP do Chrome e só existe com o opcional.
+AGENTES = {os.path.basename(c)[:-3]: p for c, p in AGENTES_POR_PAPEL["claude"].items()
+           if os.path.basename(c) != "navegador.md"}
 FORA = ("aviso-kit.py", "aviso-travas.py", "aviso-plano.py", "aviso-delegacao.py")
 DE = '"$CLAUDE_PROJECT_DIR/.claude/'
 PARA = '"$CLAUDE_PROJECT_DIR/pecas/claude/'

@@ -171,6 +171,21 @@
    "core": true
   },
   {
+   "origem": "pecas/claude/hooks/trava-frente.py",
+   "destino": ".claude/hooks/trava-frente.py",
+   "sinal": "runtime",
+   "grupo": "trava-frente",
+   "core": true,
+   "trava": true
+  },
+  {
+   "origem": "pecas/claude/hooks/prumo_frente",
+   "destino": ".claude/hooks/prumo_frente",
+   "sinal": "runtime",
+   "grupo": "trava-frente",
+   "core": true
+  },
+  {
    "origem": "pecas/claude/hooks/trava-escrita.py",
    "destino": ".claude/hooks/trava-escrita.py",
    "sinal": "claude",
@@ -272,6 +287,20 @@
    "destino": "spec/_fontes/fixtures",
    "sinal": "spec",
    "grupo": "verificadores",
+   "core": true
+  },
+  {
+   "origem": "pecas/scripts/frentes.sh",
+   "destino": "spec/_fontes/frentes.sh",
+   "sinal": "spec",
+   "grupo": "frentes",
+   "core": true
+  },
+  {
+   "origem": "pecas/scripts/frentes",
+   "destino": "spec/_fontes/frentes",
+   "sinal": "spec",
+   "grupo": "frentes",
    "core": true
   },
   {
@@ -401,6 +430,13 @@
    "lacunas": ["<NOME DO PROJETO>", "<MODELO_PLENO>"]
   },
   {
+   "origem": "pecas/claude/agents/condutor.md",
+   "destino": ".claude/agents/condutor.md",
+   "sinal": "claude",
+   "executavel": false,
+   "lacunas": ["<NOME DO PROJETO>", "<MODELO_PLENO>"]
+  },
+  {
    "origem": "pecas/claude/agents/etapa.md",
    "destino": ".claude/agents/etapa.md",
    "sinal": "claude",
@@ -440,6 +476,13 @@
   {
    "origem": "pecas/opencode/agents/pleno.md",
    "destino": ".opencode/agents/pleno.md",
+   "sinal": "opencode",
+   "executavel": false,
+   "lacunas": ["<NOME DO PROJETO>", "<MODELO_PLENO>"]
+  },
+  {
+   "origem": "pecas/opencode/agents/condutor.md",
+   "destino": ".opencode/agents/condutor.md",
    "sinal": "opencode",
    "executavel": false,
    "lacunas": ["<NOME DO PROJETO>", "<MODELO_PLENO>"]

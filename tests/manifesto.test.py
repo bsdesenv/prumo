@@ -92,9 +92,10 @@ conferir("toda instancia tem sinal claude, opencode, spec ou runtime",
 # runtime e opcional, porque a trava nunca sai
 RUNTIME = {"pecas/claude/hooks/safety-net.sh", "pecas/claude/hooks/safety-net.test.sh",
            "pecas/claude/hooks/trava-pleno.py", "pecas/claude/hooks/trava-pleno.test.py",
+           "pecas/claude/hooks/trava-frente.py", "pecas/claude/hooks/prumo_frente",
            "pecas/claude/settings.json", "pecas/claude/hooks/safety-net.fixtures.txt"}
 com_runtime = {e["origem"] for e in entradas if e["sinal"] == "runtime"}
-conferir("o sinal runtime marca as seis entradas do plugin, e so elas" + (f" ({sorted(com_runtime ^ RUNTIME)})"
+conferir("o sinal runtime marca as oito entradas do plugin, e so elas" + (f" ({sorted(com_runtime ^ RUNTIME)})"
          if com_runtime != RUNTIME else ""), com_runtime == RUNTIME)
 conferir("a trava-escrita fica no sinal claude: no projeto so com OpenCode ela nao se instala",
          all(e["sinal"] == "claude" for e in entradas if e["origem"].startswith("pecas/claude/hooks/trava-escrita")))
