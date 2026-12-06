@@ -129,7 +129,7 @@ em duas frentes. A divisão:
   todo registro (T-902) e as cascas do commit, a do índice e a do rodapé (T-903): `maquina.json`, `pecas/claude/settings.json`,
   `instalador/modelos.py`, `manutencao/ligar-no-kit.py`, os testes de manifesto e de modelos, o condutor
   inteiro (fontes e geradas), as cascas fixas dos mecanismos (item 8 de ## Contratos) e a
-  chamada nos dois `pre-commit` e nos dois `commit-msg`. Depois da T-903, nenhuma outra tarefa deste plano toca esses arquivos, com uma exceção: a T-908, que depende da T-902 e só mexe no tratamento de argumento do `manutencao/ligar-no-kit.py` e no teste dele. O
+  chamada nos dois `pre-commit` e nos dois `commit-msg`. Depois da T-903, nenhuma outra tarefa deste plano toca esses arquivos, com uma exceção: a T-908, que depende da T-902 e só mexe no tratamento de argumento do `manutencao/ligar-no-kit.py` e no teste dele. A T-927 (a aposentadoria de arquivo que o kit já entregou: a lista `aposentadas` do `maquina.json`, o `atualizar.py`, o `instalador/` e o `tests/atualizar.test.py`) é da frente 0 e vem antes da T-902, que depende dela. O
   validador é da fundação porque o `prompts.sh` lê o plano por ele (T-907), e a T-910 e a T-911 escrevem os
   mesmos arquivos: um arquivo não fica em duas frentes.
 - **Frente 1, os mecanismos:** o resto do miolo do `frentes.sh`
@@ -1323,12 +1323,30 @@ Verificação:
 2. `grep -qF 'frente-<n>/prompt.md' docs/DOCUMENTACAO.md && grep -qF 'git log --grep' docs/DOCUMENTACAO.md && grep -q 'frente-trailer' docs/DOCUMENTACAO.md && grep -q 'sem conferência' docs/DOCUMENTACAO.md && sh pecas/scripts/verificar-documentacao.sh`
 3. `! grep -q 'prompts/<plano>' pecas/spec/SKILL.md docs/DOCUMENTACAO.md`
 
+#### AC-954 — O kit aposenta o arquivo que já entregou: a atualização o apaga se está como o kit o entregou, e nunca apaga o que a pessoa editou (decisão do dono, 06/12/2026)
+- Dado o `maquina.json` com a lista `aposentadas` (`destino`, `entregues`, que são os blobs do git de todo conteúdo que o kit deu àquele caminho, e `motivo`) e um projeto que ainda tem um arquivo aposentado
+- Quando se roda `atualizar.py --aplicar` (a atualização, num clone e num pacote do npm)
+- Então o arquivo cujo blob é um dos `entregues` é apagado sem pergunta e sem backup, o relatório o nomeia como `retirada`, e a versão do kit é gravada, porque o arquivo não fica como sobra
+- E o arquivo que a pessoa editou, com blob fora dos `entregues`, fica como estava e entra no relatório como `sobra` que o kit aposentou, a versão não avança enquanto ela não decidir, e o `--trocar` o apaga, com backup
+- E a segunda atualização não muda nada, com ou sem arquivo editado pendente
+- E o que não é do kit nunca é apagado: caminho que uma peça de hoje entrega (a declaração enganada), link com o conteúdo do kit e entrada malformada da lista
+- E o manifesto real declara só a fixture `reprova-dev-nome-repetido.md`, com blobs que o git do kit conhece e nenhum caminho de peça de hoje, e o experimento da tag anterior de `tests/atualizar.test.py` volta a 0 falhas, sem mudar a lógica dos quatro casos dele
+- E o teste tem quatro mutantes que reprovam (mecanismo desligado, apagar a editada, apagar peça viva e apagar o link), e o núcleo (`instalador/nucleo/aposentadas.py`) só decide sobre dado, como confere `tests/arquitetura.test.py`
+
+Verificação:
+1. `grep -q 'aposentadas: o --aplicar apaga o que esta como o kit entregou' tests/atualizar.test.py && grep -q 'aposentadas: sem arquivo aposentado pendente' tests/atualizar.test.py && python3 tests/atualizar.test.py` (casos de apagar, de relatar como `retirada` e de gravar a versão, no clone e no modo pacote: `0 falha(s)`)
+2. `grep -q 'aposentadas: o relatorio nomeia a editada como sobra' tests/atualizar.test.py && grep -q 'aposentadas: o --trocar apaga a editada' tests/atualizar.test.py && python3 tests/atualizar.test.py` (a editada fica, com o que a pessoa escreveu, a versão não avança e o `--trocar` a apaga)
+3. `grep -q 'aposentadas: a segunda atualizacao nao muda nada' tests/atualizar.test.py && grep -q 'aposentadas: repetir com a editada pendente nao muda nada' tests/atualizar.test.py && python3 tests/atualizar.test.py` (nada muda na segunda rodada)
+4. `grep -q 'aposentadas: a peca viva que a declaracao cita por engano nao e apagada' tests/atualizar.test.py && grep -q 'aposentadas: o link com o conteudo do kit' tests/atualizar.test.py && grep -q 'malformada nunca apaga nada' tests/atualizar.test.py && python3 tests/atualizar.test.py`
+5. `python3 -c "import json; a=json.load(open('maquina.json'))['aposentadas']; assert [e['destino'] for e in a]==['spec/_fontes/fixtures/plano/reprova-dev-nome-repetido.md']" && python3 tests/atualizar.test.py` (só a fixture está declarada, os blobs são do git do kit e nenhum caminho é de peça de hoje: casos `manifesto: todo blob entregue de aposentada` e `manifesto: nenhuma aposentada`; o experimento da tag anterior sai com `0 falha(s)`)
+6. `python3 tests/atualizar.test.py | grep -c 'aposentadas, mutante'` (8: os quatro mutantes, no clone e no modo pacote, todos `ok`) e `python3 tests/arquitetura.test.py` (`0 falha(s)`)
+
 ## Grafo de execução
 
 ```plano
 limite: 4
 devs: 2
-justificativa: 27 tarefas em três frentes; a T-900 abre sozinha; a fundação serializa o validador (T-907, T-910 e T-911 escrevem o verificar-plano.sh e o teste dele), a frente 1 serializa o frentes.test.sh (T-912 a T-914), e a frente 2 serializa a skill; a T-908 espera a T-902, que escreve o mesmo ligar-no-kit.py; o gargalo é a revisão de cinco mecanismos ao mesmo tempo
+justificativa: 28 tarefas em três frentes (a T-927, concluída, escreve o maquina.json antes da T-902); a T-900 abre sozinha; a fundação serializa o validador (T-907, T-910 e T-911 escrevem o verificar-plano.sh e o teste dele), a frente 1 serializa o frentes.test.sh (T-912 a T-914), e a frente 2 serializa a skill; a T-908 espera a T-902, que escreve o mesmo ligar-no-kit.py; o gargalo é a revisão de cinco mecanismos ao mesmo tempo
 motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e escreve o arquivo que a T-901 também escreve
 
 ### T-900 — Os contratos: o formato, a interface do frentes.sh, o registro, os comunicados e as regras estreitas [concluida]
@@ -1358,8 +1376,8 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 
 ### T-902 — O registro, as cascas fixas e o condutor [pendente]
 - refs: AC-906, AC-911, AC-916, AC-917, AC-923, AC-942
-- depende: T-900, T-901
-- motivo_depende: o condutor que esta tarefa escreve só entra com a medida que a T-901 fez nos dois runtimes
+- depende: T-900, T-901, T-927
+- motivo_depende: o condutor que esta tarefa escreve só entra com a medida que a T-901 fez nos dois runtimes; e a T-927, concluída, já escreveu o maquina.json (a lista `aposentadas`), que esta tarefa também escreve: as entradas de peça entram no `pecas`, e a lista fica como está
 - escreve: pecas/scripts/frentes.sh, pecas/scripts/frentes/uso.sh, pecas/claude/hooks/trava-frente.py, pecas/claude/hooks/prumo_frente/__init__.py, pecas/claude/hooks/prumo_frente/lancador.test.py, manutencao/agentes/condutor.md, manutencao/agentes/frontmatter/claude/condutor.yml, manutencao/agentes/frontmatter/opencode/condutor.yml, pecas/claude/agents/condutor.md, pecas/opencode/agents/condutor.md, maquina.json, pecas/claude/settings.json, instalador/modelos.py, manutencao/ligar-no-kit.py, tests/manifesto.test.py, tests/modelos.test.py, tests/ligar-no-kit.test.py, tests/combinacoes.test.py
 - possui: -
 - le: contrato-frentes
@@ -1692,6 +1710,21 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - executor: pleno
 - decidir: portabilidade: montar a tabela, o diagrama Mermaid e o agrupamento por pasta em sh e awk POSIX, com o mesmo byte no Linux e no macOS (sort, awk e sed do BSD) e com nome de dev que tenha `|` ou aspas
 - frente: 0
+
+### T-927 — O kit aposenta o arquivo que já entregou, e a atualização o apaga se está como o kit o entregou [concluida]
+- refs: AC-954
+- depende: T-907
+- motivo_depende: o vermelho nasceu do renome que a T-907 fez da fixture reprova-dev-nome-repetido.md para passa-dev-em-duas-frentes.md: o `tests/atualizar.test.py` atualiza um projeto na tag anterior, o arquivo antigo vira sobra e a versão não é gravada
+- escreve: maquina.json, atualizar.py, instalador/nucleo/aposentadas.py, instalador/borda/projeto.py, instalador/borda/diagnostico.py, instalador/nucleo/estado.py, instalador/tela/relatorio.py, instalador/problemas.py, PROBLEMAS.md, tests/atualizar.test.py
+- possui: -
+- le: -
+- contexto: a lista `aposentadas` do `maquina.json` (destino, entregues e motivo), lida por `instalador/nucleo/aposentadas.py` (declaradas e estado_de, só sobre dado) e aplicada em `instalador/borda/diagnostico.py` (aposentadas_no_projeto, antes do laço das pastas, que antes a tratava como sobra); a lista mora no `maquina.json` porque é o manifesto que o `atualizar.py` já lê (peças, sinais, opcionais, pastas) e que o pacote do npm leva, e porque o hash declarado vale no clone e no pacote sem depender do `historico/` (que só tem os caminhos de hoje); o estado novo `aposentada` entra no `ORDEM` do `atualizar.py`, no relatório e no `problema_de`, e a retirada vira o estado `retirada`; o molde de harness é o kit falso de `tests/atualizar.test.py`, que roda no clone e no pacote
+- prova: com o arquivo aposentado como o kit o entregou, o `--aplicar` o apaga, o relatório diz `retirada` e a versão é gravada; editado, fica, aparece como `sobra` que o kit aposentou e a versão não avança, e o `--trocar` o apaga com backup; a segunda rodada não muda nada; peça viva citada por engano, link com o conteúdo do kit e entrada malformada nunca são apagados; o manifesto real declara só a fixture renomeada pela T-907, com blobs que o git do kit conhece; o experimento da tag anterior sai com 0 falhas, sem editar a lógica dele; quatro mutantes (mecanismo desligado, apagar a editada, apagar peça viva, apagar o link) reprovam algum caso
+- verifica: grep -q 'aposentadas: o --aplicar apaga o que esta como o kit entregou' tests/atualizar.test.py && grep -q 'aposentadas: a peca viva que a declaracao cita por engano nao e apagada' tests/atualizar.test.py && python3 tests/atualizar.test.py && python3 tests/arquitetura.test.py && python3 tests/problemas.test.py && python3 problemas.py --verificar && sh pecas/scripts/verificar-plano.sh docs/plans/051226-2-frentes-sem-brecha.md
+- executor: pleno
+- decidir: onde o kit declara o arquivo aposentado e o que prova que o conteúdo é o do kit: o `maquina.json`, com os blobs de todo conteúdo entregue | um arquivo ao lado dele | o blob lido do histórico do git ou do `historico/` do pacote, sem declarar hash
+- justificativa_pleno: é decisão de mecanismo de atualização que apaga arquivo em projeto, com três lugares possíveis para a declaração e uma prova de conteúdo que tem de valer no clone e no pacote; não há molde que o mecanico possa seguir
+- frente: 0
 ```
 
 ## Conferência da emenda 1
@@ -1733,6 +1766,8 @@ Ao dono: o 11, na decisão abaixo.
 
 Notas: 11. O `DESCE` da `pecas/claude/hooks/trava-pleno.py:29` só tem `pleno`, `mecanico`, `levantamento` e `navegador`, e o `escreve` da T-902 não inclui a trava: o `condutor` não está em `DESCE`, então nada o impede de chamar o executor ele mesmo (o E7 já registra o condutor fazendo a etapa). O "só conduz o laço" do D10 fica no texto da peça, sem trava. Acrescentar o `condutor` ao `DESCE`, com `("etapa",)`, é decisão do dono; o plano não o faz.
 
+**Emenda 4, decisão do dono em 06/12/2026 ("sem remendo, o profissional").** A T-927 (AC-954) nasceu do vermelho da T-907: ao renomear a fixture `reprova-dev-nome-repetido.md` para `passa-dev-em-duas-frentes.md`, o `tests/atualizar.test.py` (projeto na tag anterior) passou a tratar o arquivo antigo como sobra e a não gravar a versão. Em vez de ajustar o teste, o kit ganhou um mecanismo declarativo: a lista `aposentadas` do `maquina.json` (destino e blobs entregues), que a atualização apaga só se o conteúdo é o que o kit entregou; o editado fica e é relatado. A T-927 está concluída. Como ela escreve o `maquina.json` antes da T-902, o validador pôs a T-902 depois dela: o grafo passou a 9 etapas, e o juiz de trava e segurança roda depois da etapa 7 (era a 6) e inclui o diff da T-927, porque ela apaga arquivo em projeto.
+
 ## Orientação por frente
 
 Escrita pela T-906, no fim da frente 0; é a parte de julgamento dos prompts (D14).
@@ -1748,9 +1783,9 @@ Escrita pela T-906, no fim da frente 0; é a parte de julgamento dos prompts (D1
 ## Painel de rodar
 
 Painel de rodar (regra do 051226-7, D5, 06/12/2026): a coerência foi julgada nas conferências acima e não se repete.
-`trava e segurança`: 1 juiz, depois da etapa 6, a última com tarefa de trava, sobre o diff da T-902, T-903, T-907,
-T-910, T-911, T-915, T-916, T-917 e T-925, no Opus (os autores do código são o `pleno` e o `mecanico`), com orçamento
-de 12 respostas. Com um dev só, as etapas 1 a 8 rodam em ordem; as frentes só dividem o trabalho entre devs.
+`trava e segurança`: 1 juiz, depois da etapa 7, a última com tarefa de trava, sobre o diff da T-902, T-903, T-907,
+T-910, T-911, T-915, T-916, T-917, T-925 e T-927 (que apaga arquivo em projeto), no Opus (os autores do código são o `pleno` e o `mecanico`), com orçamento
+de 12 respostas. Com um dev só, as etapas 1 a 9 rodam em ordem; as frentes só dividem o trabalho entre devs.
 
 ## Execução
 

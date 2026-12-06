@@ -13,8 +13,23 @@ import time
 from instalador.borda import fonte
 from instalador.borda.fonte import blob, executavel, historico
 from instalador.borda.migracao import migravel_hook
-from instalador.borda.projeto import pecas, sinais
+from instalador.borda.projeto import aposentadas, pecas, sinais
+from instalador.nucleo.aposentadas import estado_de
 from instalador.nucleo.estado import desligada
+
+
+def aposentadas_no_projeto(proj, vivos):
+    """O que o kit aposentou e o projeto ainda tem. Igual ao que o kit entregou, o estado é aposentada (a
+    atualização apaga); qualquer outra coisa, ou o que não é arquivo comum, é sobra, e quem decide é a
+    pessoa. Caminho que uma peça de hoje entrega nunca entra: apagar peça viva é erro da declaração."""
+    itens = []
+    for destino, entregues in aposentadas(proj):
+        if os.path.normpath(destino) in vivos or not os.path.lexists(destino):
+            continue
+        comum = os.path.isfile(destino) and not os.path.islink(destino)
+        itens.append({"origem": None, "destino": destino, "grupo": None, "sinal": None, "aposentada": True,
+                      "estado": estado_de(blob(destino) if comum else None, entregues)})
+    return itens
 
 
 def diagnosticar(proj, respostas):
@@ -37,13 +52,16 @@ def diagnosticar(proj, respostas):
             else:
                 estado = "editada"
         itens.append(dict(p, estado=estado))
+    aposentados = aposentadas_no_projeto(proj, {os.path.normpath(i["destino"]) for i in itens})
+    itens += aposentados
+    declarados = {os.path.normpath(i["destino"]) for i in aposentados}
     for pasta, esperados in pastas.items():
         if os.path.isdir(pasta):
             for raiz, dirs, arqs in os.walk(pasta):
                 dirs[:] = [d for d in dirs if d != "__pycache__"]
                 for a in arqs:
                     c = os.path.join(raiz, a)
-                    if c not in esperados:
+                    if c not in esperados and os.path.normpath(c) not in declarados:
                         itens.append({"origem": None, "destino": c, "grupo": None, "sinal": None, "estado": "sobra"})
     for i in itens:  # antes dos grupos parados: a lista migrada não pode travar o grupo do pre-commit
         if migravel_hook(i):

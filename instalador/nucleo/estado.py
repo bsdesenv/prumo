@@ -19,9 +19,9 @@ def desligada(p, respostas):
 def problema_de(item, parados):
     """O id do roteiro para o estado da peça; None quando não há o que resolver."""
     estado = item["estado"]
-    if estado in ("defasada", "falta", "modo") and item.get("grupo") in parados:
+    if estado in ("defasada", "falta", "modo", "aposentada") and item.get("grupo") in parados:
         return "grupo-parado"
-    if estado in ("defasada", "falta", "modo"):
+    if estado in ("defasada", "falta", "modo", "aposentada"):
         return "atualizar-aplicar"
     if estado == "editada":
         return "editada"

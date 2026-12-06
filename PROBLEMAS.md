@@ -30,7 +30,7 @@ npx @bsdesenv/prumo@1.4.1 problemas editada-core
 | instalar | `anterior` | O `kit.json` acusa material de IA anterior ao kit. |
 | instalar | `git-init` | O projeto não é a raiz de um repositório git. |
 | instalar, remover | `hooks-path` | O `pre-commit` e o `commit-msg` não bloqueiam nada, ou o remover deixou um `core.hooksPath` alheio. |
-| atualizar | `atualizar-aplicar` | Estados `defasada`, `falta` e `modo`: cópia sem edição, atrás do kit ou sem o bit de execução. |
+| atualizar | `atualizar-aplicar` | Estados `defasada`, `falta`, `modo` e `aposentada`: cópia sem edição, atrás do kit, sem o bit de execução ou de arquivo que o kit tirou. |
 | atualizar | `editada` | Uma peça do kit foi editada no projeto, e a atualização a manteve como está. |
 | atualizar | `migrar` | As listas do `pre-commit` do projeto vão para o `kit.json`. |
 | atualizar | `grupo-parado` | Peça pronta para atualizar espera o grupo inteiro. |
@@ -287,13 +287,13 @@ npx @bsdesenv/prumo@1.4.1 instalar
 
 ### atualizar-aplicar
 
-Estados `defasada`, `falta` e `modo`: cópia sem edição, atrás do kit ou sem o bit de execução.
+Estados `defasada`, `falta`, `modo` e `aposentada`: cópia sem edição, atrás do kit, sem o bit de execução ou de arquivo que o kit tirou.
 
-**Causa:** Instalação anterior, peça nova ou modo perdido em zip/checkout; ninguém editou o conteúdo.
+**Causa:** Instalação anterior, peça nova, modo perdido em zip/checkout ou arquivo que o kit aposentou; ninguém editou o conteúdo.
 
 **Como resolver:**
 
-1. Rode `--aplicar`: ele troca a defasada, cria a que falta e corrige o modo.
+1. Rode `--aplicar`: ele troca a defasada, cria a que falta, corrige o modo e apaga a aposentada, que está como o kit a entregou.
 2. O git do kit guarda a versão que sai; nada do projeto se perde.
 
 **Comandos:**

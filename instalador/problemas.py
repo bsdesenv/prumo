@@ -352,12 +352,12 @@ CATALOGO = [
     },
     {
         "id": "atualizar-aplicar",
-        "aliases": ["defasada", "falta", "modo"],
+        "aliases": ["defasada", "falta", "modo", "aposentada"],
         "etapas": ["atualizar"],
-        "sintoma": "Estados `defasada`, `falta` e `modo`: cópia sem edição, atrás do kit ou sem o bit de execução.",
-        "causa": "Instalação anterior, peça nova ou modo perdido em zip/checkout; ninguém editou o conteúdo.",
+        "sintoma": "Estados `defasada`, `falta`, `modo` e `aposentada`: cópia sem edição, atrás do kit, sem o bit de execução ou de arquivo que o kit tirou.",
+        "causa": "Instalação anterior, peça nova, modo perdido em zip/checkout ou arquivo que o kit aposentou; ninguém editou o conteúdo.",
         "resolver": [
-            "Rode `--aplicar`: ele troca a defasada, cria a que falta e corrige o modo.",
+            "Rode `--aplicar`: ele troca a defasada, cria a que falta, corrige o modo e apaga a aposentada, que está como o kit a entregou.",
             "O git do kit guarda a versão que sai; nada do projeto se perde.",
         ],
         "comandos": [

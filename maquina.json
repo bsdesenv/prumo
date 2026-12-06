@@ -13,7 +13,8 @@
   "instancias: o que o Passo 6 copia uma vez e nunca atualiza; sinal, executavel, opcional e lacunas por entrada. O atualizar.py le so pecas.",
   "opcionais: o catalogo das escolhas. padrao (true, sinal ou null, que e pendente), decide (usuario ou agente) e descricao.",
   "ignorar: os caminhos do Passo 2 (time e escolha). O COMO-REPLICAR.md aponta para ca, sem lista propria.",
-  "pastas: as pastas vazias do Passo 6, com o sinal que as faz valer."
+  "pastas: as pastas vazias do Passo 6, com o sinal que as faz valer.",
+  "aposentadas: o arquivo que o kit entregou e deixou de ter, ou renomeou. destino no projeto; entregues: o blob do git (git hash-object, ou git log --follow --raw --no-abbrev) de todo conteudo que o kit deu a esse caminho; motivo. A atualizacao apaga o arquivo que esta como o kit o entregou; o editado fica, e a pessoa decide. Caminho de peca de hoje nunca vale aqui."
  ],
  "pecas": [
   {
@@ -546,5 +547,15 @@
  "pastas": [
   {"destino": "spec/features", "sinal": "spec"},
   {"destino": "docs/plans", "sinal": "spec"}
+ ],
+ "aposentadas": [
+  {
+   "destino": "spec/_fontes/fixtures/plano/reprova-dev-nome-repetido.md",
+   "entregues": [
+    "9eb909ea365d2e59560506e0e0b51e3814f048a8",
+    "b80b3a30f234c801a3bd25a8d64fe720462f8ad0"
+   ],
+   "motivo": "renomeado para passa-dev-em-duas-frentes.md"
+  }
  ]
 }

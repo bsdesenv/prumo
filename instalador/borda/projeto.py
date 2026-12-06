@@ -12,6 +12,7 @@ import subprocess
 from instalador import copias as copias_mod
 from instalador import respostas as respostas_mod
 from instalador.borda import fonte
+from instalador.nucleo.aposentadas import declaradas
 from instalador.nucleo.estado import desligada
 
 
@@ -105,3 +106,10 @@ def pecas(proj):
                     yield dict(p, origem=os.path.join(p["origem"], rel), destino=os.path.join(destino, rel), pasta=destino)
         else:
             yield dict(p, destino=destino)
+
+
+def aposentadas(proj):
+    """As aposentadas do manifesto com o destino resolvido no projeto: [(caminho, blobs entregues)]."""
+    with open(os.path.join(fonte.KIT, "maquina.json"), encoding="utf-8") as f:
+        manifesto = json.load(f)
+    return [(os.path.join(proj, destino), entregues) for destino, entregues in declaradas(manifesto).items()]
