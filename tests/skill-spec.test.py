@@ -486,7 +486,7 @@ for nome, pads in D10.items():
 conferir("frentes: o push vem depois do rebase", push_depois_do_rebase(GIT_FRENTE))
 conferir("frentes: integra sem trocar de branch, sem checkout nem switch", sem_trocar_de_branch(GIT_FRENTE))
 conferir("frentes: o roteamento diz o worktree de cada frente",
-         todos(WORKTREE_ROT, D10["um worktree por frente no mesmo computador"] + [r"`frente/<nome>`"]))
+         todos(WORKTREE_ROT, D10["um worktree por frente no mesmo computador"] + [r"`frente/<id>`"]))
 conferir("frentes: o worktree da frente é de outro nível e não contradiz o dos workers",
          worktree_de_outro_nivel(WORKTREE_ROT + ROTEAMENTO))
 for rotulo, texto in (("skill", COMUNICADOS), ("roteamento", COMUNICADOS_ROT)):

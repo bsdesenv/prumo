@@ -502,7 +502,7 @@ depois de nova tentativa, em decisão do dono (merge, tag, publicação, cota ou
 uso. No limite, a etapa para entre tarefas, e o condutor retoma pela linha `retomar` quando o runtime
 voltar.
 
-**O git da frente.** Cada frente trabalha no branch `frente/<nome>`, saído da `desenv`, com um commit por
+**O git da frente.** Cada frente trabalha no branch `frente/<id>`, saído da `desenv`, com um commit por
 tarefa verde. Ao fim de cada etapa: `git fetch`, rebase na `origin/desenv`, suíte verde e `git push
 origin HEAD:desenv`, sem trocar de branch. No mesmo computador, cada frente tem o seu worktree. Conflito
 no rebase em arquivo da outra frente para a etapa: a etapa para, e o caso vai ao dono, porque o recorte
