@@ -1424,7 +1424,7 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - decidir: código não lido: o que a fundação (T-900 a T-905, T-907, T-910 e T-911) entregou e o dev de cada frente precisa saber para não ter dúvida sem esta conversa
 - frente: 0
 
-### T-907 — O validador aceita um dev em várias frentes e entrega os dados do plano [pendente]
+### T-907 — O validador aceita um dev em várias frentes e entrega os dados do plano [concluida]
 - refs: AC-941, AC-946
 - depende: T-900
 - escreve: pecas/scripts/verificar-plano.sh, pecas/scripts/verificar.test.sh, pecas/scripts/fixtures/plano/reprova-dev-nome-repetido.md, pecas/scripts/fixtures/plano/passa-dev-em-duas-frentes.md, pecas/spec/templates/feature.md
@@ -1532,7 +1532,7 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - executor: mecanico
 - frente: 1
 
-### T-915 — A trava-escrita vê o interpretador com código na linha, a saída dele e o bash -c [pendente]
+### T-915 — A trava-escrita vê o interpretador com código na linha, a saída dele e o bash -c [concluida]
 - refs: AC-909, AC-912, AC-915, AC-932
 - depende: T-900
 - escreve: pecas/claude/hooks/trava-escrita.py, pecas/claude/hooks/trava-escrita.test.py

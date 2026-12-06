@@ -11,11 +11,19 @@ que vem de `cat`, `echo`, `printf` ou heredoc. Passa a sessão principal, a escr
 (scratchpad, /tmp), a saída de programa gravada em arquivo (`npm test > log`), o `cp` e o `mv`, e o
 `python3 - <<` que escreve: o destino fica dentro do código, e adivinhar daria falso positivo.
 
+Também barra (plano 051226-2, D8): interpretador com código na linha (`python3 -c`, `node -e`, `perl -e`,
+`ruby -e`) que abre arquivo do projeto para escrita, a saída desse interpretador redirecionada para arquivo
+do projeto, e `bash -c`, `sh -c` e `eval`, em que o achador roda de novo na string de dentro. No python o
+arquivo vem do `ast`; nas outras linguagens, de expressão regular sobre o texto do código. Caminho que não é
+literal no código (variável, f-string) não se resolve e não barra. `cd $VAR` com variável que não se resolve
+deixa o cwd desconhecido: caminho relativo depois dele não barra (AC-932).
+
 Barrar é exit 2 com o motivo no stderr, o protocolo do safety-net. Entrada que não se lê, ou erro da
 própria trava, também barra: trava que libera quando falha parece cobertura. Comando que o parser não
 lê (aspas sem fim) passa: é comando que ele não entende, e barrar custaria um turno sem proteger nada.
 """
 
+import ast
 import json
 import os
 import re
@@ -109,13 +117,129 @@ def arquivos_in_place(nome, args):
         livres.append(a)
     return livres if tem_roteiro else livres[1:]
 
+SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
+# interpretador -> (como o nome casa, a flag que traz o código)
+CODIGO_NA_LINHA = (
+    (re.compile(r"^python[\d.]*$"), re.compile(r"^-[A-Za-z]*c$")),
+    (re.compile(r"^(node|nodejs)$"), re.compile(r"^(-e|-p|-pe|--eval|--print)$")),
+    (re.compile(r"^perl$"), re.compile(r"^-\w*[eE]$")),
+    (re.compile(r"^ruby$"), re.compile(r"^-\w*e$")),
+)
+# O último grupo de cada expressão é o caminho aberto para escrita
+ABRE_NODE = (
+    re.compile(r"\b(?:writeFileSync|writeFile|appendFileSync|appendFile|createWriteStream)\s*\(\s*(['\"`])(.+?)\1"),
+    re.compile(r"\bopenSync?\s*\(\s*(['\"`])(.+?)\1\s*,\s*['\"`][wa]"),
+)
+ABRE_RUBY = (
+    re.compile(r"\b(?:File|IO)\.(?:write|binwrite)\s*\(?\s*(['\"])(.+?)\1"),
+    re.compile(r"(?:\bFile\.(?:open|new)|\bopen)\s*\(?\s*(['\"])(.+?)\1\s*,\s*['\"][wa+]"),
+)
+ABRE_PERL = (
+    re.compile(r"\bopen\s*\(?\s*[^,]+,\s*(['\"])\s*\+?>>?\s*\1\s*,\s*(['\"])(.+?)\2"),  # open(F, '>', 'a')
+    re.compile(r"\bopen\s*\(?\s*[^,]+,\s*(['\"])\s*\+?>>?\s*([^'\"]+?)\s*\1"),  # open(F, '>a')
+)
+
+
+def literal(no):
+    """O caminho que o nó do ast escreve por extenso (str, Path('a'), Path('a') / 'b'), ou None."""
+    if isinstance(no, ast.Constant) and isinstance(no.value, str):
+        return no.value
+    if isinstance(no, ast.Call) and getattr(no.func, "id", getattr(no.func, "attr", "")) in ("Path", "PurePath"):
+        partes_ = [literal(a) for a in no.args]
+        return os.path.join(*partes_) if partes_ and None not in partes_ else None
+    if isinstance(no, ast.BinOp) and isinstance(no.op, ast.Div):
+        esq, dir_ = literal(no.left), literal(no.right)
+        return os.path.join(esq, dir_) if esq is not None and dir_ is not None else None
+    return None
+
+
+def abre_python(codigo):
+    """Os caminhos literais que o código python abre para escrita (pelo ast)."""
+    try:
+        arvore = ast.parse(codigo)
+    except (SyntaxError, ValueError):
+        return []
+    alvos = []
+    for no in ast.walk(arvore):
+        if not isinstance(no, ast.Call):
+            continue
+        f = no.func
+        nome = f.id if isinstance(f, ast.Name) else f.attr if isinstance(f, ast.Attribute) else None
+        dono = f.value if isinstance(f, ast.Attribute) else None
+        modo = None
+        if nome == "open" and isinstance(dono, ast.Call):  # Path('a').open('w')
+            caminho, pos = literal(dono), 0
+        elif nome == "open" and isinstance(dono, ast.Name) and dono.id == "os":
+            caminho = literal(no.args[0]) if no.args else None
+            sinais = {x.attr for a in no.args[1:] for x in ast.walk(a) if isinstance(x, ast.Attribute)}
+            if caminho is not None and sinais & {"O_WRONLY", "O_RDWR", "O_CREAT", "O_APPEND", "O_TRUNC"}:
+                alvos.append(caminho)
+            continue
+        elif nome == "open":  # open(...), io.open(...), codecs.open(...)
+            caminho, pos = (literal(no.args[0]) if no.args else None), 1
+        elif nome in ("write_text", "write_bytes") and dono is not None:
+            caminho, pos, modo = literal(dono), 0, "w"
+        else:
+            continue
+        if modo is None:
+            nos = [no.args[pos]] if len(no.args) > pos else []
+            nos += [k.value for k in no.keywords if k.arg == "mode"]
+            modo = next((n.value for n in nos if isinstance(n, ast.Constant) and isinstance(n.value, str)), "")
+        if caminho is not None and set("wax+") & set(modo):
+            alvos.append(caminho)
+    return alvos
+
+
+def abre_por_regex(nome, codigo):
+    """Os caminhos que o código node, perl ou ruby abre para escrita (expressão regular sobre o texto)."""
+    if re.match(r"^(node|nodejs)$", nome):
+        regras = ABRE_NODE
+    elif nome == "perl":
+        regras = ABRE_PERL
+    else:
+        regras = ABRE_RUBY
+    return [m.groups()[-1] for r in regras for m in r.finditer(codigo)]
+
+
+def codigo_na_linha(nome, args):
+    """(flag, código) do interpretador com código na linha (`python3 -c`, `node -e`...), ou None."""
+    for quem, flag in CODIGO_NA_LINHA:
+        if nome and quem.match(nome):
+            for i, a in enumerate(args[:-1]):
+                if flag.match(a):
+                    return a, args[i + 1]
+    return None
+
+
+def comandos_internos(nome, args):
+    """As strings de comando que `bash -c`, `sh -c` e `eval` rodam de novo."""
+    if nome == "eval":
+        return [" ".join(args)] if args else []
+    if nome in SHELLS:
+        for i, a in enumerate(args[:-1]):
+            if re.match(r"^-[A-Za-z]*c$", a):
+                return [args[i + 1]]
+    return []
+
+
+def cwd_depois_do_cd(cwd, destino):
+    """O cwd depois de `cd destino`; None quando a variável não se resolve (cwd desconhecido)."""
+    destino = os.path.expandvars(os.path.expanduser(destino))
+    if "$" in destino:
+        return None
+    if cwd is None and not os.path.isabs(destino):
+        return None
+    return os.path.realpath(os.path.join(cwd or "/", destino))
+
 
 def no_projeto(alvo, cwd, raiz):
     """O destino cai dentro do projeto? Variável que não se resolve, e /dev, não contam."""
     alvo = os.path.expandvars(os.path.expanduser(alvo))
     if not alvo or "$" in alvo or alvo.startswith("/dev/"):
         return False
-    caminho = os.path.realpath(os.path.join(cwd, alvo))
+    if cwd is None and not os.path.isabs(alvo):  # cwd desconhecido (cd com variável): nada a afirmar
+        return False
+    caminho = os.path.realpath(os.path.join(cwd or "/", alvo))
     return caminho == raiz or caminho.startswith(raiz + os.sep)
 
 
@@ -126,7 +250,7 @@ def escrita(comando, cwd, raiz):
         for i, tokens in enumerate(pipeline):
             nome, args, destinos, heredoc = partes(tokens)
             if nome == "cd" and args and len(pipeline) == 1:  # vale para os comandos seguintes
-                cwd = os.path.realpath(os.path.join(cwd, os.path.expandvars(os.path.expanduser(args[0]))))
+                cwd = cwd_depois_do_cd(cwd, args[0])
                 continue
             autoria = nome in AUTORIA or heredoc
             if i == 0:
@@ -134,6 +258,23 @@ def escrita(comando, cwd, raiz):
             for alvo in arquivos_in_place(nome, args):
                 if no_projeto(alvo, cwd, raiz):
                     return f"{nome} -i", alvo
+            na_linha = codigo_na_linha(nome, args)
+            if na_linha:
+                flag, codigo = na_linha
+                abertos = abre_python(codigo) if nome.startswith("python") else abre_por_regex(nome, codigo)
+                for alvo in abertos:
+                    if no_projeto(alvo, cwd, raiz):
+                        return f"{nome} {flag}", alvo
+                for alvo in destinos:
+                    if no_projeto(alvo, cwd, raiz):
+                        return f"redireção da saída de {nome}", alvo
+            for interno in comandos_internos(nome, args):
+                try:
+                    achado = escrita(interno, cwd, raiz)
+                except ValueError:  # a string de dentro com aspas sem fim: passa, como o comando de fora
+                    continue
+                if achado:
+                    return achado
             if autoria:
                 for alvo in destinos:
                     if no_projeto(alvo, cwd, raiz):
