@@ -1,5 +1,5 @@
-// safety-net.js - Trava de comando destrutivo, de leitura e escrita de arquivo intocavel e do
-// pleno sem decisao nomeada no opencode.
+// safety-net.js - Trava de comando destrutivo, de leitura e escrita de arquivo intocavel, do
+// pleno sem decisao nomeada e da escrita em arquivo de outra frente no opencode.
 //
 // Por que existe: ate 11/08/2026 o safety-net rodava so no Claude Code. O opencode
 // executava bash sem rede nenhuma, e a mesma tarefa era barrada num runtime e passava
@@ -17,6 +17,10 @@
 // O task segue o mesmo caminho ate .claude/hooks/trava-pleno.py, que desvia ao mecanico o pleno
 // sem a linha `Decidir:` no prompt. O desvio volta como o updatedInput do Claude Code, no stdout,
 // e aqui vira os args da chamada.
+//
+// Depois do safety-net, edit, write e apply_patch passam pela trava-frente
+// (.claude/hooks/trava-frente.py), com o tool_input cru (filePath, patchText): ela sai 0 ou 2,
+// como o safety-net, e o resto barra. Bash nao passa por ela; a barreira do commit e o pre-commit.
 //
 // Testar as regras e no harness do script, nao aqui:
 //   sh .claude/hooks/safety-net.test.sh
@@ -38,6 +42,10 @@ const ARQUIVO = {
   read: "Read", grep: "Grep", glob: "Glob", list: "LS",
   edit: "Edit", write: "Write", apply_patch: "Edit",
 }
+
+// As que escrevem arquivo: a trava-frente barra a escrita em arquivo de outra frente. O nome
+// vai cru (edit, write, apply_patch), como o tool_input.
+const ESCRITA = new Set(["edit", "write", "apply_patch"])
 
 function rodarHook(programa, script, payload) {
   return new Promise((resolve) => {
@@ -61,57 +69,84 @@ function rodarHook(programa, script, payload) {
 export const SafetyNet = async ({ directory }) => {
   const script = join(directory, ".claude", "hooks", "safety-net.sh")
   const trava = join(directory, ".claude", "hooks", "trava-pleno.py")
+  const frente = join(directory, ".claude", "hooks", "trava-frente.py")
+
+  const passarPelaTravaPrincipal = async (input, output) => {
+    let payload
+    let hook = ["bash", script]
+    if (input.tool === "bash") {
+      const comando = output.args?.command
+      if (!comando) return
+      payload = { tool_name: "Bash", tool_input: { command: comando } }
+    } else if (ARQUIVO[input.tool]) {
+      payload = { tool_name: ARQUIVO[input.tool], tool_input: output.args ?? {} }
+    } else if (input.tool === "task") {
+      payload = { tool_name: "Agent", tool_input: output.args ?? {} }
+      hook = ["python3", trava]
+    } else {
+      return
+    }
+
+    // Sem o script, a trava nao existe e a chamada fica barrada, como com qualquer outra falha dela.
+    // A mensagem chega ao modelo e diz o comando que a reinstala, o mesmo da mensagem do Claude Code.
+    if (!existsSync(hook[1])) {
+      const nome = basename(hook[1], hook[0] === "bash" ? ".sh" : ".py")
+      throw new Error(`prumo: a trava ${nome} nao esta instalada em .claude/hooks/${basename(hook[1])}. `
+        + "Para usar a trava neste projeto, rode npx @bsdesenv/prumo instalar.")
+    }
+
+    // Mesmo formato que o hook PreToolUse do Claude Code entrega, para os dois
+    // runtimes exercitarem exatamente o mesmo caminho de codigo. O cwd resolve
+    // caminho relativo contra a raiz do projeto.
+    const { codigo, stderr, stdout } = await rodarHook(...hook, { ...payload, cwd: directory })
+
+    if (codigo === EXIT_BLOQUEIA) {
+      throw new Error(stderr.trim() || `safety-net: bloqueado: ${input.tool}`)
+    }
+    if (codigo !== 0) {
+      throw new Error(`safety-net: a trava falhou (${codigo === null ? "nao rodou" : `saida ${codigo}`}) e a `
+        + `chamada fica barrada; rodar o harness dela e levar a correcao ao prumo. ${stderr.trim()}`)
+    }
+
+    // Texto solto no stdout nao e decisao; JSON quebrado e trava que falhou.
+    if (!stdout.trim().startsWith("{")) return
+    let novo
+    try {
+      novo = JSON.parse(stdout).hookSpecificOutput?.updatedInput
+    } catch {
+      throw new Error(`safety-net: a trava devolveu JSON quebrado e a chamada fica barrada: ${stdout.trim().slice(0, 200)}`)
+    }
+    if (novo && typeof novo === "object") {
+      for (const campo of Object.keys(output.args)) if (!(campo in novo)) delete output.args[campo]
+      Object.assign(output.args, novo)
+    }
+  }
+
+  // Roda depois da principal, com os args que a ferramenta vai usar. Sai 0 ou 2 (o resto barra), e a
+  // saida 2 vira o erro com a mensagem da trava. Ausente ou que falha barra, como as outras pontes.
+  const passarPelaTravaFrente = async (input, output) => {
+    if (!ESCRITA.has(input.tool)) return
+
+    if (!existsSync(frente)) {
+      throw new Error("prumo: a trava trava-frente nao esta instalada em .claude/hooks/trava-frente.py. "
+        + "Para usar a trava neste projeto, rode npx @bsdesenv/prumo instalar.")
+    }
+
+    const { codigo, stderr } = await rodarHook("python3", frente, { tool_name: input.tool, tool_input: output.args ?? {}, cwd: directory })
+
+    if (codigo === EXIT_BLOQUEIA) {
+      throw new Error(stderr.trim() || `trava-frente: bloqueado: ${input.tool}`)
+    }
+    if (codigo !== 0) {
+      throw new Error(`trava-frente: a trava falhou (${codigo === null ? "nao rodou" : `saida ${codigo}`}) e a `
+        + `chamada fica barrada; rodar o harness dela e levar a correcao ao prumo. ${stderr.trim()}`)
+    }
+  }
 
   return {
     "tool.execute.before": async (input, output) => {
-      let payload
-      let hook = ["bash", script]
-      if (input.tool === "bash") {
-        const comando = output.args?.command
-        if (!comando) return
-        payload = { tool_name: "Bash", tool_input: { command: comando } }
-      } else if (ARQUIVO[input.tool]) {
-        payload = { tool_name: ARQUIVO[input.tool], tool_input: output.args ?? {} }
-      } else if (input.tool === "task") {
-        payload = { tool_name: "Agent", tool_input: output.args ?? {} }
-        hook = ["python3", trava]
-      } else {
-        return
-      }
-
-      // Sem o script, a trava nao existe e a chamada fica barrada, como com qualquer outra falha dela.
-      // A mensagem chega ao modelo e diz o comando que a reinstala, o mesmo da mensagem do Claude Code.
-      if (!existsSync(hook[1])) {
-        const nome = basename(hook[1], hook[0] === "bash" ? ".sh" : ".py")
-        throw new Error(`prumo: a trava ${nome} nao esta instalada em .claude/hooks/${basename(hook[1])}. `
-          + "Para usar a trava neste projeto, rode npx @bsdesenv/prumo instalar.")
-      }
-
-      // Mesmo formato que o hook PreToolUse do Claude Code entrega, para os dois
-      // runtimes exercitarem exatamente o mesmo caminho de codigo. O cwd resolve
-      // caminho relativo contra a raiz do projeto.
-      const { codigo, stderr, stdout } = await rodarHook(...hook, { ...payload, cwd: directory })
-
-      if (codigo === EXIT_BLOQUEIA) {
-        throw new Error(stderr.trim() || `safety-net: bloqueado: ${input.tool}`)
-      }
-      if (codigo !== 0) {
-        throw new Error(`safety-net: a trava falhou (${codigo === null ? "nao rodou" : `saida ${codigo}`}) e a `
-          + `chamada fica barrada; rodar o harness dela e levar a correcao ao prumo. ${stderr.trim()}`)
-      }
-
-      // Texto solto no stdout nao e decisao; JSON quebrado e trava que falhou.
-      if (!stdout.trim().startsWith("{")) return
-      let novo
-      try {
-        novo = JSON.parse(stdout).hookSpecificOutput?.updatedInput
-      } catch {
-        throw new Error(`safety-net: a trava devolveu JSON quebrado e a chamada fica barrada: ${stdout.trim().slice(0, 200)}`)
-      }
-      if (novo && typeof novo === "object") {
-        for (const campo of Object.keys(output.args)) if (!(campo in novo)) delete output.args[campo]
-        Object.assign(output.args, novo)
-      }
+      await passarPelaTravaPrincipal(input, output)
+      await passarPelaTravaFrente(input, output)
     },
   }
 }

@@ -1577,7 +1577,7 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - decidir: pergunta: chamar o frentes.sh dono por subprocesso a cada escrita | ler os planos abertos no próprio hook, em Python
 - frente: 1
 
-### T-917 — O plugin do OpenCode chama a trava-frente [pendente]
+### T-917 — O plugin do OpenCode chama a trava-frente [concluida]
 - refs: AC-906
 - depende: T-902
 - motivo_depende: o lançador que o plugin chama é a casca que a T-902 instala e registra
