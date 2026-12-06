@@ -1417,7 +1417,7 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - decidir: portabilidade: gerar o mesmo byte e o mesmo hash a partir do --dados e da orientação, e ler o nome do dono da frente em origin sem rede, em POSIX sh que rode no Linux e no macOS
 - frente: 0
 
-### T-905 — O assumir: o nome no plano, o push, o branch, o registro e o prompt [pendente]
+### T-905 — O assumir: o nome no plano, o push, o branch, o registro e o prompt [concluida]
 - refs: AC-936, AC-937, AC-938, AC-949, AC-950
 - depende: T-904, T-926
 - motivo_depende: grava o registro pelo registro.sh e imprime o prompt e gera o README pelo prompts.sh, que a T-926 completa
