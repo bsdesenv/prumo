@@ -1666,7 +1666,7 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - executor: mecanico
 - frente: 2
 
-### T-925 — A trava de genérico tira do vizinho o worktree do próprio repositório [pendente]
+### T-925 — A trava de genérico tira do vizinho o worktree do próprio repositório [concluida]
 - refs: AC-934
 - depende: T-900
 - motivo_depende: a T-900 é a fundação da frente 0 e congela o contrato de planos abertos; a trava de genérico não lê arquivo dela, a espera é só de ordem

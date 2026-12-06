@@ -11,7 +11,7 @@
 #    `git config prumo.termos` ou em ${XDG_CONFIG_HOME:-~/.config}/prumo/termos-proibidos. Sem a
 #    lista, a camada de termos não roda, e a saída diz isso;
 #  - os projetos vizinhos, com a lista e o `git config prumo.vizinhos PASTA`: cada pasta de PASTA
-#    (menos o próprio kit), cada grupo e repositório dos remotos dela e o nome do composer.json e do
+#    (menos o próprio kit e os worktrees dele), cada grupo e repositório dos remotos dela e o nome do composer.json e do
 #    package.json tem de casar um termo da lista, ou estar declarado na lista com a linha
 #    `# genérico: nome` (palavra comum, que barraria o texto do kit). Projeto novo ao lado do kit barra o commit
 #    e o push até entrar na lista: a lista não depende de alguém lembrar.
@@ -121,10 +121,16 @@ vizinhos_fora() {
   python3 - "$base" "$raiz" > "$tmp/vizinhos" 2> "$tmp/err" <<'PY' || falhar "os vizinhos não se leram: $(cat "$tmp/err")"
 import json, os, re, subprocess, sys
 base, kit = sys.argv[1], os.path.realpath(sys.argv[2])
+# Os worktrees do mesmo repositório são o kit em outra pasta, não vizinho: saem da lista.
+wt = subprocess.run(["git", "-C", kit, "worktree", "list", "--porcelain"], capture_output=True, text=True)
+if wt.returncode != 0:
+    sys.exit("git worktree list não rodou: " + wt.stderr.strip())
+trabalhos = {os.path.realpath(l[len("worktree "):]) for l in wt.stdout.splitlines() if l.startswith("worktree ")}
 nomes = set()
 for d in sorted(os.listdir(base)):
     p = os.path.join(base, d)
-    if d.startswith(".") or not os.path.isdir(p) or os.path.realpath(p) == kit:
+    rp = os.path.realpath(p)
+    if d.startswith(".") or not os.path.isdir(p) or rp in trabalhos or rp == kit:
         continue
     nomes.add(d)
     if os.path.exists(os.path.join(p, ".git")):
