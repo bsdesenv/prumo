@@ -7,7 +7,10 @@ bloco mal fechado. Esta última checagem existe para o gerador poder falhar.
 """
 import importlib.util
 import os
+import shutil
+import subprocess
 import sys
+import tempfile
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 RAIZ = os.path.dirname(AQUI)
@@ -157,6 +160,58 @@ conferir("mutação: sem a frase de RESTA, a repetição não volta em RESTA",
          not resta_com_o_molde_no_item_2(PLENO["opencode"].replace(SEM_SUBAGENTE_ANINHADO, "")))
 conferir("mutação: a frase de RESTA fora do item 2 não vale",
          not resta_com_o_molde_no_item_2(PLENO["opencode"].replace(SEM_SUBAGENTE_ANINHADO, "") + SEM_SUBAGENTE_ANINHADO + "\n"))
+
+# O --help e o argumento desconhecido não gravam. A prova é por subprocesso numa cópia do kit com as saídas
+# desatualizadas (uma alterada, uma apagada, uma sobrando): se o gerador gravasse, a cópia mudaria.
+def foto(pasta):
+    """{caminho relativo: bytes} de tudo na pasta, para provar que nada mudou."""
+    saida = {}
+    for d, _, fs in os.walk(pasta):
+        for f in fs:
+            with open(os.path.join(d, f), "rb") as g:
+                saida[os.path.relpath(os.path.join(d, f), pasta)] = g.read()
+    return saida
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    kit = os.path.join(tmp, "kit")
+    os.makedirs(os.path.join(kit, "manutencao"))
+    shutil.copy(os.path.join(RAIZ, "manutencao", "gerar-agentes.py"), os.path.join(kit, "manutencao"))
+    shutil.copytree(os.path.join(RAIZ, "manutencao", "agentes"), os.path.join(kit, "manutencao", "agentes"))
+    for runtime in gerar.RUNTIMES:
+        shutil.copytree(os.path.join(PECAS, runtime, "agents"), os.path.join(kit, "pecas", runtime, "agents"))
+    copia = os.path.join(kit, "manutencao", "gerar-agentes.py")
+    agentes_claude = os.path.join(kit, "pecas", "claude", "agents")
+    with open(os.path.join(agentes_claude, "pleno.md"), "a", encoding="utf-8") as f:
+        f.write("desatualizado\n")
+    os.remove(os.path.join(agentes_claude, "mecanico.md"))
+    with open(os.path.join(agentes_claude, "sobra.md"), "w", encoding="utf-8") as f:
+        f.write("sem fonte\n")
+    antes = foto(kit)
+
+    def na_copia(*args):
+        return subprocess.run([sys.executable, copia, *args], capture_output=True, text=True, cwd=tmp)
+
+    def intacto():
+        return foto(kit) == antes
+
+    conferir("controle: a cópia está desatualizada e o --verificar sai 1 sem gravar",
+             na_copia("--verificar").returncode == 1 and intacto())
+
+    ajuda = [na_copia(*a) for a in (("--help",), ("-h",), ("--verificar", "--help"), ("--help", "--zzz"))]
+    conferir("help-nao-grava: --help e -h saem 0, imprimem o uso e não gravam nada",
+             all(p.returncode == 0 and "Uso, da raiz do kit:" in p.stdout and "--verificar" in p.stdout
+                 and not any(l.startswith("gerado ") for l in p.stdout.splitlines()) and p.stderr == "" for p in ajuda) and intacto())
+
+    recusas = [na_copia(*a) for a in (("--zzz",), ("zzz",), ("--verificar", "--zzz"), ("--conferir",))]
+    conferir("argumento-desconhecido-sai-2: sai 2, diz o argumento e o uso, sem traceback e sem gravar",
+             all(p.returncode == 2 and "argumento desconhecido" in p.stderr and "Uso, da raiz do kit:" in p.stderr
+                 and "Traceback" not in p.stderr and p.stdout == "" for p in recusas) and intacto())
+
+    gravou = na_copia().stdout.count("gerado ")
+    os.remove(os.path.join(agentes_claude, "sobra.md"))  # o gerador grava, não apaga: a sobra é de quem edita
+    conferir("as opções de hoje seguem: sem argumento grava as 11 saídas e o --verificar passa a sair 0",
+             gravou == 11 and na_copia("--verificar").returncode == 0)
 
 print(f"agentes: {len(falhas)} falha(s)")
 sys.exit(1 if falhas else 0)

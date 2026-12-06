@@ -18,6 +18,8 @@ Uso, da raiz do kit:
                                                  de preço existe (pecas/claude/precos.json, ou a PRUMO_PRECOS);
                                                  ela é do dono: escreve-se pela seção 0 da skill consumo
   --raiz <pasta>                                 monta em outra pasta (os testes usam isso)
+  --help, -h                                     imprime este uso e sai 0, sem gravar
+Argumento desconhecido e --raiz sem a pasta saem 2, sem gravar.
 """
 import contextlib
 import importlib.util
@@ -163,10 +165,22 @@ def conferir(raiz):
 
 
 def main(argv):
-    raiz = KIT
-    if "--raiz" in argv:
-        raiz = os.path.abspath(argv[argv.index("--raiz") + 1])
-    if "--conferir" in argv:
+    if "--help" in argv or "-h" in argv:
+        print(__doc__.strip())
+        return 0
+    raiz, conferindo, i = KIT, False, 0
+    while i < len(argv):
+        if argv[i] == "--conferir":
+            conferindo = True
+        elif argv[i] == "--raiz":
+            if i + 1 >= len(argv) or argv[i + 1].startswith("-"):
+                return recusar("--raiz pede uma pasta")
+            raiz = os.path.abspath(argv[i + 1])
+            i += 1
+        else:
+            return recusar("argumento desconhecido: " + argv[i])
+        i += 1
+    if conferindo:
         falhas = conferir(raiz)
         for f in falhas:
             print("FALHA  " + f)
@@ -177,6 +191,13 @@ def main(argv):
         print("gravou " + os.path.relpath(c, raiz))
     print("ligar-no-kit: %d arquivo(s) mudaram" % len(mudou))
     return 0
+
+
+def recusar(motivo):
+    """Diz o motivo e o uso no erro e sai 2, antes de gravar qualquer coisa."""
+    print("ligar-no-kit: " + motivo, file=sys.stderr)
+    print(__doc__.strip(), file=sys.stderr)
+    return 2
 
 
 if __name__ == "__main__":

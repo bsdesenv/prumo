@@ -10,6 +10,8 @@ e a saída que mudar no kit muda no site.
 
 Uso: python3 manutencao/gerar-demonstracoes.py             # regrava o site
      python3 manutencao/gerar-demonstracoes.py --conferir  # sai 1 se o site divergir (tests/site.test.sh)
+     python3 manutencao/gerar-demonstracoes.py --help      # imprime este uso e sai 0, sem gravar (também -h)
+Argumento desconhecido sai 2, sem gravar.
 """
 import datetime as dt
 import html
@@ -183,8 +185,16 @@ def em_html(prompt, saida):
     return topo + "\n" + corpo
 
 
-def main():
-    conferir = "--conferir" in sys.argv[1:]
+def main(argv):
+    if "--help" in argv or "-h" in argv:
+        print(__doc__.strip())
+        return 0
+    desconhecidos = [a for a in argv if a != "--conferir"]
+    if desconhecidos:
+        print("gerar-demonstracoes: argumento desconhecido: " + desconhecidos[0], file=sys.stderr)
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    conferir = "--conferir" in argv
     with open(SITE, encoding="utf-8") as f:
         pagina = f.read()
     nova = pagina
@@ -203,12 +213,13 @@ def main():
                   "rode python3 manutencao/gerar-demonstracoes.py")
             sys.exit(1)
         print(f"gerar-demonstracoes: as {len(CENARIOS)} demonstrações do site batem com as peças")
-        return
+        return 0
     if nova != pagina:
         with open(SITE, "w", encoding="utf-8") as f:
             f.write(nova)
     print(f"gerar-demonstracoes: {len(CENARIOS)} demonstrações gravadas em {os.path.relpath(SITE, RAIZ)}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main(sys.argv[1:]))

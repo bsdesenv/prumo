@@ -1454,7 +1454,7 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - executor: mecanico
 - frente: 0
 
-### T-908 — O --help e o argumento desconhecido não gravam nos três scripts de manutenção [pendente]
+### T-908 — O --help e o argumento desconhecido não gravam nos três scripts de manutenção [concluida]
 - refs: AC-945
 - depende: T-902
 - motivo_depende: o manutencao/ligar-no-kit.py e o tests/ligar-no-kit.test.py estão no escreve da T-902, e dois escritores do mesmo arquivo não correm juntos

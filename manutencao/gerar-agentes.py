@@ -12,6 +12,8 @@ A saída, pecas/claude/agents/<nome>.md e pecas/opencode/agents/<nome>.md, é ge
 Uso, da raiz do kit:
   python3 manutencao/gerar-agentes.py              grava as saídas
   python3 manutencao/gerar-agentes.py --verificar  sai com 1 se alguma saída está defasada ou sobrando
+  --help, -h                                       imprime este uso e sai 0, sem gravar
+Argumento desconhecido sai 2, sem gravar.
 """
 import os
 import re
@@ -106,6 +108,14 @@ def verificar(mapa):
 
 
 def main(argv):
+    if "--help" in argv or "-h" in argv:
+        print(__doc__.strip())
+        return 0
+    desconhecidos = [a for a in argv if a != "--verificar"]
+    if desconhecidos:
+        print("gerar-agentes: argumento desconhecido: " + desconhecidos[0], file=sys.stderr)
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
     mapa = saidas()
     if "--verificar" in argv:
         return verificar(mapa)

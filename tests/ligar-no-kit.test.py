@@ -9,6 +9,7 @@ import datetime as dt
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -103,6 +104,75 @@ with tempfile.TemporaryDirectory() as tmp:
         f.write("meu")
     rodar("--raiz", raiz)
     conferir("não apaga o que já existe", os.path.isfile(ja))
+
+# O --help e o argumento desconhecido não gravam. A prova é por subprocesso numa cópia do kit com o .claude/
+# desatualizado: se o script gravasse, a cópia mudaria. Antes de tudo, o controle: sem argumento ele grava.
+def copia_do_kit(destino):
+    """A cópia mínima para o script rodar: ele mesmo, o instalador e as peças (a raiz é a pasta acima dele)."""
+    os.makedirs(os.path.join(destino, "manutencao"))
+    shutil.copy(SCRIPT, os.path.join(destino, "manutencao"))
+    ignora = shutil.ignore_patterns("__pycache__")
+    for pasta in ("instalador", "pecas"):
+        shutil.copytree(os.path.join(KIT, pasta), os.path.join(destino, pasta), ignore=ignora)
+
+
+def foto(pasta):
+    """{caminho relativo: bytes} de tudo na pasta, para provar que nada mudou."""
+    saida = {}
+    for rel in listar(pasta):
+        with open(os.path.join(pasta, rel), "rb") as f:
+            saida[rel] = f.read()
+    return saida
+
+
+def desatualizar(kit):
+    with open(os.path.join(kit, ".claude", "agents", "pleno.md"), "a", encoding="utf-8") as f:
+        f.write("desatualizado\n")
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    kit = os.path.join(tmp, "kit")
+    copia_do_kit(kit)
+    copia = os.path.join(kit, "manutencao", "ligar-no-kit.py")
+    subprocess.run([sys.executable, copia], capture_output=True, text=True, check=True)
+    desatualizar(kit)
+    pasta_vazia = os.path.join(tmp, "pasta-vazia")
+    os.makedirs(pasta_vazia)
+    antes = foto(kit)
+
+    def na_copia(*args):
+        return subprocess.run([sys.executable, copia, *args], capture_output=True, text=True,
+                              cwd=tmp, env={**os.environ})
+
+    def intacto():
+        return foto(kit) == antes and os.listdir(pasta_vazia) == []
+
+    controle = na_copia()
+    conferir("controle: sem argumento o script grava na cópia desatualizada",
+             controle.returncode == 0 and foto(kit) != antes)
+    desatualizar(kit)
+    antes = foto(kit)
+
+    ajuda = [na_copia(*a) for a in (("--help",), ("-h",), ("--raiz", pasta_vazia, "--help"), ("--help", "--zzz"))]
+    conferir("help-nao-grava: --help e -h saem 0, imprimem o uso e não gravam nada",
+             all(p.returncode == 0 and "Uso, da raiz do kit:" in p.stdout and "--conferir" in p.stdout
+                 and "--raiz <pasta>" in p.stdout and p.stderr == "" for p in ajuda) and intacto())
+
+    invalidos = (("--zzz",), ("zzz",), ("--conferir", "--zzz"), ("--raiz", pasta_vazia, "--zzz"), ("--verificar",))
+    recusas = [na_copia(*a) for a in invalidos]
+    conferir("argumento-desconhecido-sai-2: sai 2, diz o argumento e o uso, sem traceback e sem gravar",
+             all(p.returncode == 2 and "argumento desconhecido" in p.stderr and "Uso, da raiz do kit:" in p.stderr
+                 and "Traceback" not in p.stderr and p.stdout == "" for p in recusas) and intacto())
+
+    sem_valor = [na_copia(*a) for a in (("--raiz",), ("--raiz", "--conferir"), ("--conferir", "--raiz"))]
+    conferir("opcao-sem-valor-sai-2: o --raiz sem a pasta sai 2, sem IndexError e sem gravar",
+             all(p.returncode == 2 and "--raiz pede uma pasta" in p.stderr and "Traceback" not in p.stderr
+                 and "IndexError" not in p.stderr for p in sem_valor) and intacto())
+
+    conferir("as opções de hoje seguem: --raiz grava na pasta dada e --conferir confere",
+             na_copia("--raiz", pasta_vazia).returncode == 0
+             and os.path.isfile(os.path.join(pasta_vazia, ".claude", "settings.json"))
+             and na_copia("--raiz", pasta_vazia, "--conferir").returncode == 0)
 
 os.unlink(_tabela.name)
 falhas = [n for n, ok in casos if not ok]
