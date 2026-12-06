@@ -1513,7 +1513,7 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - executor: mecanico
 - frente: 0
 
-### T-912 — O frentes.sh comunica, lê os comunicados e acha o dono [pendente]
+### T-912 — O frentes.sh comunica, lê os comunicados e acha o dono [concluida]
 - refs: AC-905, AC-912, AC-919, AC-921, AC-928, AC-944, AC-952
 - depende: T-904, T-910
 - motivo_depende: o subcomando dono lê o verificar-plano.sh --donos que a T-910 escreve, e o comunicar lê a frente da sessão pelo registro.sh da T-904

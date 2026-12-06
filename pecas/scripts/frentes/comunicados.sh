@@ -1,0 +1,385 @@
+#!/bin/sh
+# Comunicados entre frentes (D5): grava e lê, no arquivo vivo, com id e com o commit da base.
+# Chamado pela casca frentes.sh, que passa o subcomando como primeiro argumento.
+#
+#   comunicar <destino> <texto>        grava a entrada, imprime o id, saída 0
+#   comunicar --mesmo <id> <texto>     grava "mesmo caso" num caso que já existe
+#   comunicar --fechado <id> <texto>   grava "fechado" num caso que já existe
+#   comunicados                        mostra os casos abertos novos para esta frente e atualiza a marca
+#
+# Saídas do comunicar: 1 sem frente gravada e sem a ref origin/<integracao> (então escreva
+# `integracao:` no convencoes.md), 2 para destino que não é frente aberta nem `todas`, id que não
+# existe e uso errado. Nada é gravado em nenhum dos erros.
+#
+# A entrada nasce sob `## Comunicados` do arquivo vivo da frente da sessão (sob a `### Frente <n>`
+# dela, com devs 2 ou mais). O id é `C-<ddmmaa>-<hhmm>-<frente>`, com o relógio da máquina, e o
+# sufixo b, c, ... quando a mesma frente comunica de novo no mesmo minuto. Nas três formas o texto
+# começa por `@<sha curto da base>`: `git merge-base HEAD origin/<integracao>`, depois do
+# `git fetch origin <integracao>`.
+#
+# A marca `lido` do registro guarda o minuto da última leitura (ddmmaa-hhmm); só é novo o caso
+# cujo id é de minuto posterior a ela.
+#
+# `PRUMO_AGORA` (ddmmaa-hhmm) troca o relógio, para o teste fixar o minuto.
+#
+# Portabilidade (Linux e macOS): POSIX sh e awk, LC_ALL=C, `date +%d%m%y-%H%M` (a única chamada ao
+# relógio), sem `sed -i`, sem intervalo `{n}` em expressão regular, `mktemp -d` com molde e a pasta
+# temporária só lida pelo próprio script. A reescrita do plano passa por arquivo temporário.
+set -u
+LC_ALL=C
+export LC_ALL
+
+AQUI=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+SCRIPTS=$(CDPATH= cd -- "$AQUI/.." && pwd -P)
+VALIDADOR="$SCRIPTS/verificar-plano.sh"
+CASCA="$SCRIPTS/frentes.sh"
+TMP=""
+trap '[ -n "$TMP" ] && rm -rf "$TMP"' EXIT
+trap 'exit 1' HUP INT TERM
+
+sub=${1:-}
+[ $# -gt 0 ] && shift
+case $sub in
+  comunicar | comunicados) ;;
+  *)
+    echo "comunicados.sh: só atende os subcomandos comunicar e comunicados." >&2
+    exit 2
+    ;;
+esac
+
+uso() {
+  cat >&2 << 'EOF'
+uso: frentes.sh comunicar <destino> <texto>
+     frentes.sh comunicar --mesmo <id> <texto>
+     frentes.sh comunicar --fechado <id> <texto>
+     frentes.sh comunicados
+EOF
+  exit 2
+}
+
+# ---- argumentos ----
+modo=entrada
+alvo=""
+texto=""
+if [ "$sub" = "comunicar" ]; then
+  case ${1:-} in
+    --mesmo)
+      modo=mesmo
+      shift
+      ;;
+    --fechado)
+      modo=fechado
+      shift
+      ;;
+  esac
+  [ $# -ge 2 ] || uso
+  alvo=$1
+  shift
+  texto=$(printf '%s' "$*" | tr '\n\r\t' '   ' | sed 's/^ *//; s/ *$//')
+  [ -n "$alvo" ] && [ -n "$texto" ] || uso
+else
+  [ $# -eq 0 ] || uso
+fi
+
+RAIZ=$(git rev-parse --show-toplevel 2> /dev/null) && RAIZ=$(CDPATH= cd -- "$RAIZ" && pwd -P) || RAIZ=""
+if [ -z "$RAIZ" ]; then
+  echo "sem frente gravada" >&2
+  exit 1
+fi
+cd "$RAIZ" || exit 1
+TMP=$(mktemp -d "${TMPDIR:-/tmp}/prumo-comunicados.XXXXXX") || exit 1
+
+# O relógio: ddmmaa-hhmm.
+AGORA=${PRUMO_AGORA:-$(date +%d%m%y-%H%M)}
+case $AGORA in
+  [0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9]) ;;
+  *)
+    echo "comunicados: PRUMO_AGORA deve ser ddmmaa-hhmm, e veio $AGORA." >&2
+    exit 2
+    ;;
+esac
+DATA="$(printf '%s' "$AGORA" | cut -c1-2)/$(printf '%s' "$AGORA" | cut -c3-4)/20$(printf '%s' "$AGORA" | cut -c5-6)"
+
+# A branch de integração: `integracao:` do convencoes.md (padrão desenv).
+INTEG=""
+if [ -f "$RAIZ/spec/convencoes.md" ]; then
+  INTEG=$(awk '/^integracao:/ { sub(/^integracao:[ \t]*/, ""); sub(/[ \t\r]+$/, ""); print; exit }' "$RAIZ/spec/convencoes.md")
+fi
+{ [ -n "$INTEG" ] && [ "$INTEG" != "-" ]; } || INTEG=desenv
+
+# ---- a frente da sessão, pelo frentes.sh frente (item 3 de ## Contratos) ----
+R_PLANO=""
+R_FRENTE=""
+R_LIDO=""
+sessao_ler() {
+  saida=$(sh "$CASCA" frente 2> /dev/null) || return 1
+  R_PLANO=$(printf '%s\n' "$saida" | sed -n 's/^plano:[ ]*//p' | head -1)
+  R_FRENTE=$(printf '%s\n' "$saida" | sed -n 's/^frente:[ ]*//p' | head -1)
+  R_LIDO=$(printf '%s\n' "$saida" | sed -n 's/^lido:[ ]*//p' | head -1)
+  { [ -n "$R_PLANO" ] && [ -n "$R_FRENTE" ]; } || return 1
+  [ -n "$R_LIDO" ] || R_LIDO=010100-0000
+  return 0
+}
+
+# Os planos da pasta: docs/plans e spec/features.
+PLANOS=""
+for f in "$RAIZ"/docs/plans/*.md "$RAIZ"/spec/features/*.md; do
+  [ -f "$f" ] && PLANOS="$PLANOS$f
+"
+done
+
+# Status das tarefas de um plano (o status mora no título da tarefa): <T-NNN>\t<status>.
+status_de() {
+  awk '/^### T-[0-9]+ / { id = $2; s = $0; if (match(s, /\[[a-z-]+\][ \t\r]*$/)) { s = substr(s, RSTART + 1); sub(/\].*$/, "", s); print id "\t" s } }' "$1"
+}
+
+# As frentes abertas de um plano (item 3: com tarefa aberta), uma por linha; nada se o plano não
+# está aberto ou não tem bloco plano legível. Com devs 1 a frente é o plano; com 2 ou mais,
+# <plano>.<n> para cada n com tarefa não concluída.
+abertas_de() {
+  sh "$VALIDADOR" --dados "$1" > "$TMP/a.d" 2> /dev/null || return 0
+  [ "$(awk -F'\t' '$1 == "aberto" { print $2 }' "$TMP/a.d")" = "sim" ] || return 0
+  nm=$(basename -- "$1")
+  nm=${nm%.md}
+  dv=$(awk -F'\t' '$1 == "devs" { print $2 }' "$TMP/a.d")
+  case $dv in "" | *[!0-9]*) dv=1 ;; esac
+  if [ "$dv" -ge 2 ]; then
+    status_de "$1" > "$TMP/a.st"
+    awk -F'\t' -v p="$nm" '
+      NR == FNR { st[$1] = $2; next }
+      $1 == "tarefa" && $5 ~ /^[0-9]+$/ && st[$2] != "concluida" { a[$5] = 1 }
+      END { for (n in a) print p "." n }' "$TMP/a.st" "$TMP/a.d"
+  else
+    printf '%s\n' "$nm"
+  fi
+}
+
+# Total de frentes abertas, em todos os planos da pasta. Define NABERTAS e escreve $TMP/abertas.
+contar_abertas() {
+  : > "$TMP/abertas"
+  printf '%s' "$PLANOS" | while IFS= read -r f; do
+    [ -n "$f" ] && abertas_de "$f" >> "$TMP/abertas" < /dev/null
+  done
+  NABERTAS=$(grep -c . "$TMP/abertas" 2> /dev/null)
+  NABERTAS=${NABERTAS:-0}
+}
+
+# Os casos de todos os planos da pasta, em $TMP/casos.tsv (um registro por linha, em tabulação):
+#   E <id> <destino> <arquivo> <texto>     entrada
+#   M <id> <data> <texto>                  mesmo caso
+#   F <id> <data> <texto>                  fechado
+# Só a seção `## Comunicados` exata, fora de bloco de código; o formato antigo não entra.
+ler_casos() {
+  : > "$TMP/casos.tsv"
+  [ -n "$PLANOS" ] || return 0
+  # shellcheck disable=SC2086
+  set -- $(printf '%s' "$PLANOS" | tr '\n' ' ')
+  awk '
+    FNR == 1 { fence = 0; sec = 0 }
+    /^```/ { fence = !fence; next }
+    fence { next }
+    /^##? / { sec = ($0 ~ /^## Comunicados[ \t\r]*$/); next }
+    !sec { next }
+    /^- \*\*/ {
+      l = $0; sub(/\r$/, "", l)
+      i = index(l, ":**"); if (!i) next
+      cab = substr(l, 5, i - 5)
+      corpo = substr(l, i + 3); sub(/^[ \t]+/, "", corpo); gsub(/\t/, " ", corpo)
+      if (cab ~ /^C-/) {
+        j = index(cab, " → "); if (!j) next
+        print "E\t" substr(cab, 1, j - 1) "\t" substr(cab, j + length(" → ")) "\t" FILENAME "\t" corpo
+      } else if (cab ~ /^mesmo caso: /) {
+        r = substr(cab, 13); j = index(r, " · "); if (!j) next
+        print "M\t" substr(r, 1, j - 1) "\t" substr(r, j + length(" · ")) "\t" corpo
+      } else if (cab ~ /^fechado: /) {
+        r = substr(cab, 10); j = index(r, " · "); if (!j) next
+        print "F\t" substr(r, 1, j - 1) "\t" substr(r, j + length(" · ")) "\t" corpo
+      }
+    }' "$@" > "$TMP/casos.tsv"
+}
+
+# ---- comunicados: o que há de novo para esta frente ----
+if [ "$sub" = "comunicados" ]; then
+  if ! sessao_ler; then
+    # Um dev só e um plano aberto: não há outra frente a quem ouvir, e a frente não é exigida (AC-912).
+    contar_abertas
+    if [ "$NABERTAS" -le 1 ]; then
+      echo "sem comunicados novos"
+      exit 0
+    fi
+    echo "sem frente gravada"
+    exit 1
+  fi
+  ler_casos
+  novos=$(awk -F'\t' -v eu="$R_FRENTE" -v lido="$R_LIDO" '
+    function chave(id) {
+      return (substr(id, 7, 2) substr(id, 5, 2) substr(id, 3, 2) substr(id, 10, 4)) + 0
+    }
+    function autor(id,   r, k) {
+      r = substr(id, 15)
+      if (r == eu) return 1
+      k = length(eu)
+      return (length(r) == k + 1 && substr(r, 1, k) == eu && substr(r, k + 1) ~ /^[b-z]$/)
+    }
+    BEGIN { marca = (substr(lido, 5, 2) substr(lido, 3, 2) substr(lido, 1, 2) substr(lido, 8, 4)) + 0 }
+    $1 == "F" { fechado[$2] = 1; next }
+    $1 == "M" { nm[$2]++; rd[$2, nm[$2]] = $3; rt[$2, nm[$2]] = $4; next }
+    $1 == "E" && substr($2, 1, 2) == "C-" && length($2) > 14 { n++; id[n] = $2; dest[n] = $3; txt[n] = $5 }
+    END {
+      for (i = 1; i <= n; i++) {
+        if (id[i] in fechado) continue
+        if (dest[i] != eu && dest[i] != "todas") continue
+        if (autor(id[i])) continue
+        if (chave(id[i]) <= marca) continue
+        print id[i] " → " dest[i] ": " txt[i]
+        for (k = 1; k <= nm[id[i]]; k++) print "  mesmo caso · " rd[id[i], k] ": " rt[id[i], k]
+      }
+    }' "$TMP/casos.tsv")
+  if [ -n "$novos" ]; then
+    printf '%s\n' "$novos"
+  else
+    echo "sem comunicados novos"
+  fi
+  # Atualiza a marca de leitura (só a linha `lido:` do registro).
+  REG=$(git -C "$RAIZ" rev-parse --git-path prumo-frente 2> /dev/null) || REG=""
+  case $REG in "") ;; /*) ;; *) REG="$RAIZ/$REG" ;; esac
+  if [ -n "$REG" ] && [ -f "$REG" ]; then
+    sed "s/^lido:.*/lido: $AGORA/" "$REG" > "$REG.novo.$$" && mv -f "$REG.novo.$$" "$REG"
+  fi
+  exit 0
+fi
+
+# ---- comunicar ----
+sessao_ler || {
+  echo "sem frente gravada. Grave a sua: frentes.sh frente <plano> [<n>]." >&2
+  exit 1
+}
+PLANO_ABS="$RAIZ/$R_PLANO"
+[ -f "$PLANO_ABS" ] || {
+  echo "sem frente gravada" >&2
+  exit 1
+}
+sh "$VALIDADOR" --dados "$PLANO_ABS" > "$TMP/plano.d" 2> /dev/null || {
+  echo "comunicar: $R_PLANO não tem bloco plano legível (rode o validador)." >&2
+  exit 2
+}
+devs=$(awk -F'\t' '$1 == "devs" { print $2 }' "$TMP/plano.d")
+case $devs in "" | *[!0-9]*) devs=1 ;; esac
+N=""
+[ "$devs" -ge 2 ] && N=${R_FRENTE##*.}
+
+ler_casos
+
+# Valida o alvo antes de qualquer gravação (saída 2).
+case $modo in
+  entrada)
+    if [ "$alvo" != "todas" ]; then
+      contar_abertas
+      grep -qxF -- "$alvo" "$TMP/abertas" || {
+        echo "comunicar: o destino $alvo não é frente aberta nem todas." >&2
+        exit 2
+      }
+    fi
+    ;;
+  *)
+    awk -F'\t' -v id="$alvo" '$1 == "E" && $2 == id { f = 1 } END { exit !f }' "$TMP/casos.tsv" || {
+      echo "comunicar: o caso $alvo não existe." >&2
+      exit 2
+    }
+    ;;
+esac
+
+# A base da citação: o merge-base com origin/<integracao>, depois do fetch (D5 e D23).
+GIT_TERMINAL_PROMPT=0 git -C "$RAIZ" fetch -q origin "$INTEG" > /dev/null 2>&1 || true
+git -C "$RAIZ" rev-parse -q --verify "refs/remotes/origin/$INTEG^{commit}" > /dev/null 2>&1 || {
+  echo "escreva integracao: no convencoes.md" >&2
+  exit 1
+}
+base=$(git -C "$RAIZ" merge-base HEAD "origin/$INTEG" 2> /dev/null) || base=""
+[ -n "$base" ] || {
+  echo "comunicar: HEAD e origin/$INTEG não têm base comum." >&2
+  exit 1
+}
+SHA=$(git -C "$RAIZ" rev-parse --short "$base") || exit 1
+
+# A linha a gravar.
+case $modo in
+  entrada)
+    ref="C-$AGORA-$R_FRENTE"
+    suf=$(awk -F'\t' -v base="$ref" '
+      $1 == "E" { usado[$2] = 1 }
+      END {
+        if (!(base in usado)) { print "-"; exit }
+        letras = "bcdefghijklmnopqrstuvwxyz"
+        for (k = 1; k <= 25; k++) { c = substr(letras, k, 1); if (!((base c) in usado)) { print c; exit } }
+        print "!"
+      }' "$TMP/casos.tsv")
+    [ "$suf" != "!" ] || {
+      echo "comunicar: já há 26 comunicados desta frente neste minuto; tente no próximo." >&2
+      exit 1
+    }
+    [ "$suf" = "-" ] && suf=""
+    ID="$ref$suf"
+    LINHA="- **$ID → $alvo:** @$SHA $texto"
+    ;;
+  mesmo)
+    ID=$alvo
+    LINHA="- **mesmo caso: $ID · $DATA:** @$SHA $texto"
+    ;;
+  fechado)
+    ID=$alvo
+    LINHA="- **fechado: $ID · $DATA:** @$SHA $texto"
+    ;;
+esac
+
+# Insere a linha no fim da seção `## Comunicados` (ou da `### Frente <n>` dela), criando o que faltar.
+# O texto vai pelo ambiente: o awk -v tira as barras invertidas.
+LINHA=$LINHA N=$N awk '
+  { L[NR] = $0 }
+  END {
+    nl = NR; linha = ENVIRON["LINHA"]; n = ENVIRON["N"]
+    fence = 0
+    for (i = 1; i <= nl; i++) {
+      if (L[i] ~ /^```/) { fence = !fence; continue }
+      if (!fence && L[i] ~ /^#+[ \t]/) cab[i] = 1
+    }
+    ic = 0
+    for (i = 1; i <= nl; i++)
+      if ((i in cab) && L[i] ~ /^## Comunicados[ \t\r]*$/) { ic = i; break }
+    if (!ic) {
+      for (i = 1; i <= nl; i++) print L[i]
+      print ""; print "## Comunicados"; print ""
+      if (n != "") { print "### Frente " n; print "" }
+      print linha
+      exit
+    }
+    fim = nl
+    for (i = ic + 1; i <= nl; i++)
+      if ((i in cab) && (L[i] ~ /^# / || L[i] ~ /^## /)) { fim = i - 1; break }
+    ancora = ic; limite = fim; criar = 0
+    if (n != "") {
+      is = 0
+      for (i = ic + 1; i <= fim; i++)
+        if ((i in cab) && L[i] ~ ("^### Frente " n "[ \t\r]*$")) { is = i; break }
+      if (is) {
+        ancora = is; limite = fim
+        for (i = is + 1; i <= fim; i++)
+          if (i in cab) { limite = i - 1; break }
+      } else criar = 1
+    }
+    # Última linha com texto entre a âncora e o limite: a entrada vai logo depois.
+    p = ancora
+    if (criar) { p = ic; for (i = ic + 1; i <= fim; i++) if (L[i] !~ /^[ \t\r]*$/) p = i }
+    else for (i = ancora + 1; i <= limite; i++) if (L[i] !~ /^[ \t\r]*$/) p = i
+    for (i = 1; i <= nl; i++) {
+      print L[i]
+      if (i != p) continue
+      if (criar) { print ""; print "### Frente " n; print ""; print linha }
+      else if (p == ancora) { print ""; print linha }
+      else print linha
+      if ((criar || p == ancora) && p < nl && L[p + 1] !~ /^[ \t\r]*$/) print ""
+    }
+  }' "$PLANO_ABS" > "$TMP/novo.md" || exit 1
+cat "$TMP/novo.md" > "$PLANO_ABS" || exit 1
+echo "$ID"
+exit 0
