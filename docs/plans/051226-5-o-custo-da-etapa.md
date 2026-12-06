@@ -563,7 +563,7 @@ motivo_serial: -
 - executor: pleno
 - decidir: depuração: de onde vêm as respostas de uma ferramenta só e as negações do ambiente da sessão, que o aviso de lote não mudou; a causa se acha lendo as transcrições, não se supõe
 
-### T-1201 — O medidor separa o retrabalho pelas tarefas da sessão medida [pendente]
+### T-1201 — O medidor separa o retrabalho pelas tarefas da sessão medida [concluida]
 - refs: AC-1201
 - depende: -
 - escreve: pecas/claude/medir-consumo.py, pecas/claude/medir-consumo.test.py

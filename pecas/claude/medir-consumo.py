@@ -713,6 +713,32 @@ def medir_opencode(desde, so_sessao=None):
     return d
 
 
+def tarefas_da_sessao(so_sessao):
+    """Os T-NNN que a sessao (o prefixo do id) citou nos `git commit` que ela rodou: o Bash do transcript
+    dela e dos subagentes dela (a etapa e quem commita). Sem janela: a tarefa vale pelo commit, nao pela
+    data da linha. Conjunto vazio se a sessao nao commitou tarefa."""
+    achadas = set()
+    for fp in {fp for d in (DIR, DIR_ANTIGO) for fp in glob.glob(os.path.join(d, "**", "*.jsonl"), recursive=True)}:
+        if not id_da_sessao(fp).startswith(so_sessao):
+            continue
+        with open(fp, errors="replace", encoding="utf-8") as f:
+            for line in f:
+                if not line.startswith("{") or "git commit" not in line:
+                    continue
+                try:
+                    o = json.loads(line)
+                except ValueError:
+                    continue
+                if o.get("type") == "api-request-blob":  # repete o historico da requisicao
+                    continue
+                cont = (o.get("message") or {}).get("content")
+                for b in cont if isinstance(cont, list) else ():
+                    cmd = (b.get("input") or {}).get("command") if isinstance(b, dict) and b.get("name") == "Bash" else None
+                    if isinstance(cmd, str) and "git commit" in cmd:
+                        achadas.update(TAREFA.findall(cmd))
+    return achadas
+
+
 def historico(desde, ate="9999-99-99"):
     """Commits feat, fix e refactor do git do cwd, do mais antigo ao mais novo, como (quando, tipo,
     dentro da janela [desde, ate), arquivos, tarefas citadas no cabecalho ou no corpo). Inclui os 14
@@ -748,15 +774,19 @@ def entregas(commits):
     return sum(1 for c in commits if c[2])
 
 
-def retrabalho(desde, commits=False, ate="9999-99-99"):
+def retrabalho(desde, commits=False, ate="9999-99-99", tarefas=None):
     """(pct, a, b) do git do cwd na janela, ou None. b: commits feat, fix e refactor da janela; a: os
     fix que tocam arquivo de um feat ou refactor dos 14 dias anteriores a ele. E o que o custo em
     token nao mostra: o fix que volta ao que acabou de ser feito. Fora de git ou sem commit: None.
-    commits: o historico() ja lido, para o git nao rodar duas vezes; ate: teto exclusivo da janela."""
+    commits: o historico() ja lido, para o git nao rodar duas vezes; ate: teto exclusivo da janela.
+    tarefas: o conjunto de T-NNN de uma sessao; so os commits que citam uma delas entram na conta, e o
+    fix de outra tarefa sobre arquivo de feat da sessao fica de fora."""
     if commits is False:
         commits = historico(desde, ate)
     if commits is None:
         return None
+    if tarefas is not None:
+        commits = [c for c in commits if c[4] & tarefas]
     b = entregas(commits)
     if not b:
         return None
@@ -1205,25 +1235,28 @@ def main():
                       f"{delta(antes, metricas, incomparavel)}")
         print()
     git = {}
-    commits = None if sessao else historico(desde)  # o git e da janela, nao da sessao
-    qualidade = None if sessao else retrabalho(desde, commits)
+    commits = historico(desde)
+    # Com --sessao, o git e o das tarefas que a sessao commitou: o resto do git log nao e dela
+    qualidade = retrabalho(desde, commits, tarefas=tarefas_da_sessao(sessao) if sessao else None)
     claude = resumo.get("claude")
     # Sem commit na janela o custo nao comprou entrega: dito, em vez de calar o bloco
-    sem_entrega = commits is not None and not entregas(commits) and claude
+    sem_entrega = not sessao and commits is not None and not entregas(commits) and claude
     if qualidade or sem_entrega:
         print("== QUALIDADE (git, mesma janela)")
     if qualidade:
         pct, a, b = qualidade
         git = {"pct_retrabalho": pct}
-        print(f"RETRABALHO {pct}% ({a}/{b}): fix que volta a arquivo de feat ou refactor dos 14 dias anteriores")
-        serie = retrabalho_antes_do_kit(dias, kit_de_referencia(sys.argv))
+        print(f"RETRABALHO {pct}% ({a}/{b}): fix que volta a arquivo de feat ou refactor dos 14 dias anteriores"
+              + ("; so os commits das tarefas da sessao" if sessao else ""))
+        # A serie, o executor, o custo por entrega e a base sao da janela: com --sessao, so o retrabalho
+        serie = None if sessao else retrabalho_antes_do_kit(dias, kit_de_referencia(sys.argv))
         if serie:
             pct_a, a_a, b_a, de, ate = serie
             git["pct_retrabalho_antes"] = pct_a
             # So compara quando a janela atual comeca no kit ou depois: antes disso ela mistura os dois lados
             razao = f", janela atual {pct / pct_a:.1f}x" if pct_a and desde >= ate else ""
             print(f"RETRABALHO antes do kit {pct_a}% ({a_a}/{b_a}): {dias} dias, de {de} a {ate} (exclusive){razao}")
-        exe = executores()
+        exe = {} if sessao else executores()
         por_exe = voltas_por_executor(commits, exe) if exe else {}
         if por_exe:
             # Diz se o degrau barato volta mais que os outros: e isto que veta descer trabalho ao mecanico
@@ -1236,7 +1269,7 @@ def main():
                   + " | ".join(f"{k} {100 * por_exe[k][0] / por_exe[k][1]:.0f}% ({por_exe[k][0]}/{por_exe[k][1]})"
                                for k in ordem)
                   + f"; entregas com tarefa citada {100 * com_tarefa / total:.0f}% ({com_tarefa}/{total})")
-        if claude:
+        if claude and not sessao:
             git["custo_entrega"] = round(claude["custo"] / b, 4)
             print(f"CUSTO POR ENTREGA US$ {claude['custo'] / b:.2f} (US$ {claude['custo']:.2f} no Claude Code / {b} commits "
                   f"feat, fix ou refactor) | por chamada US$ {claude['custo_chamada']:.3f}")
@@ -1247,7 +1280,7 @@ def main():
         # Base gravada antes do bloco existir nao tem "git": nao ha o que comparar, e nao e erro. O custo
         # por entrega e o custo do Claude Code: compara so quando o dos runtimes compara.
         base_claude = (base.get("runtimes") or {}).get("claude") or {}
-        diff = delta(base.get("git") or {}, git, custo_incomparavel(base_claude, claude or {}))
+        diff = None if sessao else delta(base.get("git") or {}, git, custo_incomparavel(base_claude, claude or {}))
         if diff:
             print(f"DELTA contra a linha de base de {base.get('data', '?')}: {diff}")
         print()

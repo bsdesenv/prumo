@@ -442,12 +442,12 @@ def repo_git(pasta, commits):
     return os.path.realpath(pasta)
 
 
-def retrabalho_em(pasta, desde="0000-00-00", ate="9999-99-99"):
+def retrabalho_em(pasta, desde="0000-00-00", ate="9999-99-99", tarefas=None, modulo=None):
     """retrabalho() no cwd `pasta`, porque ele le o git de onde o medidor roda."""
     antes = os.getcwd()
     os.chdir(pasta)
     try:
-        return medidor.retrabalho(desde, ate=ate)
+        return (modulo or medidor).retrabalho(desde, ate=ate, tarefas=tarefas)
     finally:
         os.chdir(antes)
 
@@ -464,9 +464,9 @@ def rodar(home, raiz, *args):
 casos = []
 
 
-def carregar():
+def carregar(caminho=MEDIDOR):
     import importlib.util
-    spec = importlib.util.spec_from_file_location("medidor", MEDIDOR)
+    spec = importlib.util.spec_from_file_location("medidor", caminho)
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)
     return m
@@ -774,6 +774,39 @@ with tempfile.TemporaryDirectory() as tmp:
              and "erros 1.0% -> 3.0%" in medidor.delta({"pct_erros": 1.0}, {"pct_erros": 3.0})
              and "retrabalho 10.0% -> 20.0%" in medidor.delta({"pct_retrabalho": 10.0}, {"pct_retrabalho": 20.0})
              and "(" not in medidor.delta({"pct_retrabalho": 10.0}, {"pct_retrabalho": 20.0}))
+
+    # O retrabalho da sessão: só os commits das tarefas que ela commitou. O git log tem um fix de outra
+    # tarefa (T-202) sobre arquivo do feat da sessão (T-101): no log inteiro conta, na sessão não.
+    repo_s = repo_git(os.path.join(tmp, "repo_sessao"), [
+        (30, "feat(a): a, T-101", "a.txt"), (29, "fix(a): volta ao a, T-101", "a.txt"),
+        (28, "fix(a): volta ao a, T-202", "a.txt"), (27, "feat(b): b, T-202", "b.txt")])
+    sessao_t = {"T-101"}
+    conferir("retrabalho da sessão: só as tarefas dela",
+             retrabalho_em(repo_s) == (50.0, 2, 4) and retrabalho_em(repo_s, tarefas=sessao_t) == (50.0, 1, 2)
+             and retrabalho_em(repo_s, tarefas={"T-202"}) == (0.0, 0, 2) and retrabalho_em(repo_s, tarefas=set()) is None)
+    home_s = os.path.join(tmp, "home_sessao")
+    commit_t = lambda mid, msg: linha(mid, "claude-sonnet-5-5", uso(1000, 0, 100, 10),
+                                      {"type": "tool_use", "id": "t" + mid, "name": "Bash",
+                                       "input": {"command": f'git commit -m "{msg}"'}}, ts=agora(1))
+    sessao_em(home_s, repo_s, "7", [commit_t("m1", "feat(a): a, T-101"), commit_t("m2", "fix(a): volta ao a, T-101"),
+                                    linha("m3", "claude-sonnet-5-5", uso(1000, 0, 100, 10),
+                                          {"type": "text", "text": "a T-202 não é desta sessão"}, ts=agora(1))])
+    saida_s = rodar(home_s, repo_s, "--sessao", "77777777")
+    retrabalhos = [l for l in saida_s.splitlines() if l.startswith("RETRABALHO")]
+    conferir("--sessao imprime a linha RETRABALHO só das tarefas da sessão",
+             len(retrabalhos) == 1 and retrabalhos[0].startswith("RETRABALHO 50.0% (1/2):")
+             and "CUSTO POR ENTREGA" not in saida_s and "DELTA" not in saida_s.partition("== QUALIDADE")[2]
+             and not [l for l in rodar(home_s, repo_s, "--sessao", "88888888").splitlines() if l.startswith("RETRABALHO")])
+    # A mutação: o filtro some e o medidor volta a contar o git log inteiro; o caso de cima tem de pegar
+    filtro = "        commits = [c for c in commits if c[4] & tarefas]\n"
+    fonte = open(MEDIDOR, encoding="utf-8").read()
+    mutante = os.path.join(tmp, "medir-consumo-mutante.py")
+    with open(mutante, "w", encoding="utf-8") as f:
+        f.write(fonte.replace(filtro, "        pass\n"))
+    conferir("mutação: o retrabalho da sessão conta o git log inteiro",
+             fonte.count(filtro) == 1
+             and retrabalho_em(repo_s, tarefas=sessao_t, modulo=carregar(mutante)) == (50.0, 2, 4)
+             and retrabalho_em(repo_s, tarefas=sessao_t, modulo=carregar(mutante)) != retrabalho_em(repo_s, tarefas=sessao_t))
 
 
     # O git novo (o 2.56 do CI) escreve o fuso zero do %cI como "Z", que o fromisoformat só aceita do
@@ -1461,6 +1494,9 @@ with tempfile.TemporaryDirectory() as tmp:
 
 
 falhas = [nome for nome, ok in casos if not ok]
+if "-v" in sys.argv[1:]:
+    for nome, ok in casos:
+        print(f"ok     {nome}" if ok else f"falhou {nome}")
 for nome in falhas:
     print(f"  falhou: {nome}")
 print(f"medir-consumo: {len(casos) - len(falhas)} passaram, {len(falhas)} falharam")
