@@ -1343,7 +1343,7 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - executor: mecanico
 - frente: 0
 
-### T-901 — A prova de profundidade: sessão, condutor, etapa, executor, nos dois runtimes [pendente]
+### T-901 — A prova de profundidade: sessão, condutor, etapa, executor, nos dois runtimes [concluida]
 - refs: AC-911
 - depende: T-900
 - escreve: docs/plans/051226-2-frentes-sem-brecha.md
@@ -1755,6 +1755,12 @@ de 12 respostas. Com um dev só, as etapas 1 a 8 rodam em ordem; as frentes só 
 ## Execução
 
 ### Frente 0
+
+Medida da cadeia (claude): 06/12/2026, Claude Code 2.1.322, agentes descartáveis (`condutor`, `etapa`, `executor`, todos haiku) numa pasta temporária; o executor lê com `Read` um nonce aleatório (`N-5152d0f0`) e o devolve. Comando: `claude -p --model haiku --max-budget-usd 1 --setting-sources "" --agents "$(cat agents.json)" --allowedTools Agent Read --permission-mode dontAsk "Chame o subagente condutor ..."`. Saída: `CONDUTOR<-ETAPA<-EXECUTOR: N-5152d0f0`; código de saída 0. O nonce atravessou os três níveis abaixo da sessão (sessão → condutor → etapa → executor), logo não foi inventado. aninha: sim
+
+Medida da cadeia (opencode): 06/12/2026, opencode 1.19.5, os mesmos quatro papéis (`sessao` como `mode: all`, `condutor`, `etapa` e `executor` como `subagent`, `task` liberado), numa pasta temporária. A máquina não tem credencial de modelo (`opencode run -m <modelo>` sai 1 com "requires an API key"), então o modelo foi um provedor local de mentira (servidor OpenAI-compatível que só emite a chamada `task` seguinte da cadeia); a barreira de profundidade é do runtime, não do modelo. Comando: `opencode run --agent sessao -m mock/m "siga"`. Saída: `CONDUTOR<-Subagent depth limit reached (1). Increase "subagent_depth" to allow nested subagents.`; código de saída 0 (a recusa volta como resultado da ferramenta, não como erro do processo). A etapa nem chegou a ser chamada. Com `"subagent_depth": 3` na configuração do projeto a mesma cadeia fecha e o nonce volta da ponta (`EXECUTOR: N-5152d0f0`, código 0); o kit não liga essa chave. aninha: não
+
+Saída para o runtime que não aninha: no OpenCode o condutor não é subagente: é o laço da sessão, que roda `opencode run --agent etapa "<prompt>"` pelo `Bash`, uma sessão nova por etapa (o `mode: all` da `etapa`), e a etapa delega aos executores num nível só; o que `pecas/spec/SKILL.md:148` já manda. Na sessão pesada o condutor-laço é o próprio script de `Bash`, sem peça `condutor` no OpenCode. No Claude Code a peça `condutor` (T-902) é subagente e a cadeia de três níveis funciona.
 
 ### Frente 1
 
