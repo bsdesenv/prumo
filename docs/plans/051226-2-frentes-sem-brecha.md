@@ -1566,7 +1566,7 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - decidir: pergunta: achar o arquivo aberto para escrita no código da linha por expressão regular sobre o texto | pelo ast no python3 -c e por expressão regular nas outras linguagens
 - frente: 1
 
-### T-916 — A trava-frente barra a escrita em arquivo de outra frente e a gravação da frente por subagente [pendente]
+### T-916 — A trava-frente barra a escrita em arquivo de outra frente e a gravação da frente por subagente [concluida]
 - refs: AC-904, AC-906, AC-912, AC-916, AC-922, AC-924, AC-930, AC-931
 - depende: T-912
 - motivo_depende: a regra chama o frentes.sh dono que a T-912 escreve
