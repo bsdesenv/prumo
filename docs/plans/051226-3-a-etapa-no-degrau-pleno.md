@@ -1,6 +1,6 @@
 # A etapa no degrau pleno, se a medida mostrar que a qualidade fica
 
-> **O experimento espera o ok do dono para gastar a cota (05/12/2026). Não rodar a T-1000 sem ele.**
+> **O ok do dono para gastar a cota do experimento veio em 06/12/2026; a T-1000 rodou e o desfecho está na `## Execução`.**
 >
 > 05/12/2026 · kit `prumo` · arquivo vivo · status: aprovado em 05/12/2026 · devs: 1 ·
 > branch `plano/frentes-sem-brecha`
@@ -235,3 +235,5 @@ Observações do medidor (06/12/2026), que não mudam o desfecho:
 - (c) Um primeiro lote de 3 das 4 rodadas saiu inválido, porque a sessão `claude -p` mandou a etapa em segundo plano e encerrou; foi refeito com `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0` e o prompt pedindo o Agent em primeiro plano.
 - (d) A sessão do `opus` na etapa 2 também lançou um subagente `pleno` estranho à etapa (a tabela de preço, pelo hook de início), que entra no total da sessão e não na linha `AGENTE etapa`.
 - (e) As worktrees e as branches das rodadas foram removidas, e a árvore não tem nada delas.
+
+**Medida da fase (06/12/2026, `pecas/claude/medir-consumo.py`):** a sessão que conduziu, no checkout do kit: 134 chamadas, US$ 3.56 (Opus US$ 1.50, Sonnet US$ 2.04, Haiku US$ 0.02); AGENTE etapa US$ 0.45. O experimento rodou em worktrees fora do checkout, e o medidor do checkout não as vê: as 4 rodadas válidas somam US$ 9.17 pelo total das sessões (3.86 + 3.70 + 1.18 + 0.43), e o primeiro lote inválido de 3 rodadas (a sessão `-p` encerrou com a etapa em segundo plano) custou cerca de US$ 3.4 a mais. Desfecho `fica`: nada mudou na árvore do kit.
