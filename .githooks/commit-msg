@@ -1,4 +1,9 @@
 #!/bin/sh
 # Hook do próprio kit, que não vai aos projetos: a mensagem passa pela trava de genérico, que também
 # recusa a marca de ferramenta de IA. Liga-se uma vez por clone: git config core.hooksPath .githooks
+# O rodape Plano e Frente (D21), pela peça do kit, a partir da raiz, antes da trava de genérico.
+# So quando a peça está ao lado: num clone sem ela, o hook segue como era.
+if [ -f "$(git rev-parse --show-toplevel)/pecas/hooks/frente-trailer" ]; then
+  sh "$(git rev-parse --show-toplevel)/pecas/hooks/frente-trailer" "$1" || exit $?
+fi
 exec sh "$(git rev-parse --show-toplevel)/manutencao/verificar-generico.sh" --mensagem "$1"

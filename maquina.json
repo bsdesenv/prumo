@@ -395,6 +395,20 @@
    "lacunas": []
   },
   {
+   "origem": "pecas/hooks/frente-commit",
+   "destino": "spec/_fontes/hooks/frente-commit",
+   "sinal": "spec",
+   "executavel": true,
+   "lacunas": []
+  },
+  {
+   "origem": "pecas/hooks/frente-trailer",
+   "destino": "spec/_fontes/hooks/frente-trailer",
+   "sinal": "spec",
+   "executavel": true,
+   "lacunas": []
+  },
+  {
    "origem": "pecas/claude/settings.json",
    "destino": ".claude/settings.json",
    "sinal": "runtime",

@@ -1,0 +1,17 @@
+#!/usr/bin/env sh
+# frente-commit: a trava de arquivo de outra frente, no commit (D6a). E a casca; o miolo e o
+# `frentes.sh indice`, que recusa o indice com arquivo dono de outra frente aberta.
+#
+# Chamado pelo pecas/hooks/pre-commit antes do filtro de arquivos staged, para que o commit que so
+# apaga arquivo de outra frente tambem passe por aqui (AC-925). O .githooks/pre-commit do kit o chama
+# pela raiz, antes do exec.
+#
+# Acha o frentes.sh ao lado (spec/_fontes/ no projeto) ou em pecas/scripts/ (no kit). Sem o modulo
+# frentes/indice.sh ao lado dele, sai 0 em silencio. Com ele, repassa o codigo do indice: 0 ou 1.
+
+AQUI=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+F="$AQUI/../frentes.sh"
+[ -f "$F" ] || F="$AQUI/../scripts/frentes.sh"
+[ -f "$F" ] || exit 0
+[ -f "$(dirname -- "$F")/frentes/indice.sh" ] || exit 0
+exec sh "$F" indice

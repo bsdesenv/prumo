@@ -96,6 +96,12 @@ escolha_versionar="$(json_git "$KIT_JSON" versionar | head -1)"
 case "$escolha_versionar" in spec|ambos) tira_da_lista "spec/" ;; esac
 case "$escolha_versionar" in docs|ambos) tira_da_lista "docs/" ;; esac
 
+# A trava de arquivo de outra frente (D6a). Antes do filtro de arquivos staged, para que o commit que
+# so apaga arquivo de outra frente passe por ela (AC-925). Sem a peça ao lado, o hook segue como era.
+if [ -f "$(dirname "$0")/frente-commit" ]; then
+  "$(dirname "$0")/frente-commit" || exit $?
+fi
+
 STAGED="$(git diff --cached --name-only --diff-filter=ACMR 2>/dev/null)"
 [ -n "$STAGED" ] || exit 0
 

@@ -1,0 +1,16 @@
+#!/usr/bin/env sh
+# frente-trailer: a casca do rodape Plano e Frente do commit (D21). E a casca; o miolo e o
+# `frentes.sh trailer`, que grava os trailers na mensagem recebida em $1.
+#
+# Chamado pelo pecas/hooks/commit-msg antes do spec-acompanha (so quando esta ao lado), e pelo
+# .githooks/commit-msg do kit pela raiz, antes do exec. Sai com o codigo do miolo: 0 ou 1.
+#
+# Acha o frentes.sh ao lado (spec/_fontes/ no projeto) ou em pecas/scripts/ (no kit). Sem o modulo
+# frentes/trailer.sh ao lado dele, sai 0 em silencio.
+
+AQUI=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+F="$AQUI/../frentes.sh"
+[ -f "$F" ] || F="$AQUI/../scripts/frentes.sh"
+[ -f "$F" ] || exit 0
+[ -f "$(dirname -- "$F")/frentes/trailer.sh" ] || exit 0
+exec sh "$F" trailer "$1"

@@ -1387,7 +1387,7 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - executor: mecanico
 - frente: 0
 
-### T-903 — A casca do commit: o frente-commit, o frente-trailer e a chamada nos hooks [pendente]
+### T-903 — A casca do commit: o frente-commit, o frente-trailer e a chamada nos hooks [concluida]
 - refs: AC-917, AC-918, AC-925, AC-950
 - depende: T-902
 - motivo_depende: escreve o maquina.json que a T-902 também escreve, e registra as peças ao lado dos registros dela

@@ -23,6 +23,11 @@ if grep -qiE '^co-authored-by:.*(claude|anthropic|opencode)' "$1"; then
     exit 1
 fi
 
+# O rodape Plano e Frente (D21), so quando a casca esta ao lado. Sai 0 sem o miolo.
+if [ -f "$(dirname "$0")/frente-trailer" ]; then
+  "$(dirname "$0")/frente-trailer" "$1" || exit $?
+fi
+
 # Antes do tem_config: projeto sem commitlint tambem precisa da spec acompanhando.
 "$(dirname "$0")/spec-acompanha" "$1" || exit 1
 
