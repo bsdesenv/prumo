@@ -1400,7 +1400,7 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - executor: mecanico
 - frente: 0
 
-### T-904 — O registro da frente e o gerador de prompts [pendente]
+### T-904 — O registro da frente e o gerador de prompts [concluida]
 - refs: AC-904, AC-919, AC-935, AC-936, AC-946, AC-947, AC-950
 - depende: T-902, T-907
 - motivo_depende: a casca da T-902 repassa os subcomandos e registra a pasta dos módulos, e o prompts.sh lê o plano pelo --dados que a T-907 escreve
