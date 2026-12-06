@@ -2,13 +2,16 @@
 # O prompt da frente (D14, D19): um arquivo por frente, gerado do plano por script, sempre igual.
 # Chamado pela casca frentes.sh, que passa o subcomando ("prompts" ou "prompt") como primeiro argumento.
 #
-#   prompts <plano>                        grava <pasta do plano>/frente-<n>/prompt.md (n de 1 a devs),
-#                                          apaga o prompt órfão e imprime os caminhos; com devs 1,
+#   prompts <plano>                        grava <pasta do plano>/frente-<n>/prompt.md (n de 1 a devs) e o
+#                                          <pasta do plano>/README.md (frentes/readme.sh), apaga o prompt
+#                                          órfão e imprime os caminhos dos prompts; com devs 1,
 #                                          "um dev só: sem prompt" e saída 0
 #   prompts --conferir [--so-prompts] <plano>
-#                                          não grava: 0 quando os prompts são iguais ao gerado, 1 com
-#                                          uma linha por falha (prompt falta|velho|órfão)
+#                                          não grava: 0 quando os prompts e o README são iguais ao gerado,
+#                                          1 com uma linha por falha (prompt falta|velho|órfão, README
+#                                          falta|velho); --so-prompts não olha o README
 #   prompts --hash <plano>                 git hash-object --stdin dos prompts salvos, na ordem das frentes
+#                                          (só os prompts: o README, que traz o dev_<n>, não entra)
 #   prompt <alvo>                          imprime o prompt salvo; alvo: <plano>.<n>, T-NNN ou <n>
 #
 # Entradas do prompt, e só elas (item 13 de ## Contratos): o `verificar-plano.sh --dados` (devs,
@@ -16,8 +19,8 @@
 # `## Orientação por frente` (objetivo:, da fundação:, cuidado:) e a `integracao:` do convencoes.md.
 # Status, dev_<n>, comunicados e relógio não entram: a mesma entrada dá o mesmo byte.
 #
-# O README da pasta do plano e a opção --so-prompts completa são da T-926: aqui `--so-prompts` é
-# aceito e o README ainda não entra na conferência.
+# O README da pasta do plano (D20) sai do frentes/readme.sh, da mesma pasta, só do `--dados`: traz o
+# dev_<n>, e por isso o `assumir` o gera de novo sem mexer no hash dos prompts.
 #
 # Portabilidade (Linux e macOS): POSIX sh e awk, LC_ALL=C (a ordem do sort e o awk iguais nos dois),
 # valores passados ao awk por ENVIRON e por arquivo (o -v interpreta barras), a substituição do molde
@@ -45,6 +48,7 @@ uso() {
 
 # ---- argumentos ----
 acao=gerar
+so_prompts=0
 alvo=""
 case $sub in
   prompts)
@@ -52,7 +56,7 @@ case $sub in
       case $1 in
         --conferir) acao=conferir ;;
         --hash) acao=hash ;;
-        --so-prompts) ;;
+        --so-prompts) so_prompts=1 ;;
         -*) uso ;;
         *)
           [ -z "$alvo" ] || uso
@@ -337,6 +341,14 @@ gerar_todos() {
   return "$gerro"
 }
 
+# gerar_readme: escreve o README do plano em $TMP/ger/README.md (frentes/readme.sh, só do --dados).
+gerar_readme() {
+  mkdir -p "$TMP/ger"
+  sh "$AQUI/readme.sh" "$planof" > "$TMP/ger/README.md" || return 1
+  [ -s "$TMP/ger/README.md" ] || return 1
+  return 0
+}
+
 # imprimir_prompt <n>: o arquivo salvo, ou "prompt falta" e saída 1.
 imprimir_prompt() {
   pp="$PASTA_REL/frente-$1/prompt.md"
@@ -497,12 +509,24 @@ case $acao in
       echo "prompt órfão: $(rel "$o"). Rode: $FRENTES_REL prompts $PLANO"
       falhas=1
     done < "$TMP/orfaos"
+    if [ "$so_prompts" -eq 0 ]; then
+      gerar_readme || exit 1
+      salvo="$PASTA_REL/README.md"
+      if [ ! -f "$RAIZ/$salvo" ]; then
+        echo "README falta: $salvo. Rode: $FRENTES_REL prompts $PLANO"
+        falhas=1
+      elif ! cmp -s "$TMP/ger/README.md" "$RAIZ/$salvo"; then
+        echo "README velho: $salvo. Rode: $FRENTES_REL prompts $PLANO"
+        falhas=1
+      fi
+    fi
     exit "$falhas"
     ;;
 esac
 
-# gerar: tudo ou nada (se a orientação de uma frente falta, nada se grava)
+# gerar: tudo ou nada (se a orientação de uma frente falta, ou o README não sai, nada se grava)
 gerar_todos || exit 1
+gerar_readme || exit 1
 i=1
 while [ "$i" -le "$DEVS" ]; do
   salvo="$PASTA_REL/frente-$i/prompt.md"
@@ -513,6 +537,10 @@ while [ "$i" -le "$DEVS" ]; do
   echo "$salvo"
   i=$((i + 1))
 done
+salvo="$PASTA_REL/README.md"
+if [ ! -f "$RAIZ/$salvo" ] || ! cmp -s "$TMP/ger/README.md" "$RAIZ/$salvo"; then
+  cat "$TMP/ger/README.md" > "$RAIZ/$salvo" || exit 1
+fi
 listar_orfaos > "$TMP/orfaos"
 while IFS= read -r o; do
   [ -n "$o" ] || continue

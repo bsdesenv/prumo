@@ -1700,7 +1700,7 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - executor: mecanico
 - frente: 0
 
-### T-926 — O README da pasta do plano, gerado junto dos prompts [pendente]
+### T-926 — O README da pasta do plano, gerado junto dos prompts [concluida]
 - refs: AC-946, AC-947, AC-948
 - depende: T-904
 - motivo_depende: o readme.sh é chamado pelo prompts.sh que a T-904 escreve, e esta tarefa acrescenta a ele a chamada, a conferência do README e o --so-prompts

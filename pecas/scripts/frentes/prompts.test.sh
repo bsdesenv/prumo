@@ -3,7 +3,8 @@
 #
 # Cada caso monta um repositório descartável numa pasta mktemp, com os scripts copiados para
 # spec/_fontes/ (como num projeto instalado) e um plano de teste com devs 2. Nomes fictícios, nada
-# de rede. O README da pasta do plano é da T-926: aqui só se confere o prompt.
+# de rede. O README da pasta do plano sai do readme.sh (os casos dele estão no readme.test.sh); aqui
+# se confere o que o prompts.sh faz com ele: gravar junto, conferir, o --so-prompts e o --hash.
 #
 # Uso: sh pecas/scripts/frentes/prompts.test.sh
 
@@ -504,7 +505,7 @@ saida=$(frentes "$R" prompts --conferir "$P")
 cod=$?
 confere conferir-orfao 1 "$cod"
 confere conferir-orfao-na-pasta "prompt órfão: $PASTA/frente-3/prompt.md. Rode: $F prompts $P" "$saida"
-# O --so-prompts é aceito (o README é da T-926).
+# O --so-prompts segue acusando o órfão.
 frentes "$R" prompts --conferir --so-prompts "$P" > /dev/null
 confere conferir-orfao 1 "$?"
 
@@ -526,10 +527,14 @@ confere orfao-apagado-guia-fica 0 "$(frentes "$R" prompts --conferir "$P"; echo 
 # Uma tarefa que muda depois de gerado também faz o prompt ficar velho (AC-936).
 frentes "$R" prompts "$P" > /dev/null
 trocar "$R/docs/plans/$P.md" "- escreve: src/pedidos/criar.ts" "- escreve: src/pedidos/criar.ts, src/pedidos/extra.ts"
-saida=$(frentes "$R" prompts --conferir "$P")
+# O escreve entra no README também: o --so-prompts isola a linha do prompt, e a conferência inteira traz as duas.
+saida=$(frentes "$R" prompts --conferir --so-prompts "$P")
 cod=$?
 confere conferir-velho 1 "$cod"
 confere conferir-velho "prompt velho: $PASTA/frente-1/prompt.md. Rode: $F prompts $P" "$saida"
+saida=$(frentes "$R" prompts --conferir "$P")
+confere conferir-velho "prompt velho: $PASTA/frente-1/prompt.md. Rode: $F prompts $P
+README velho: $PASTA/README.md. Rode: $F prompts $P" "$saida"
 frentes "$R" prompts "$P" > /dev/null
 confere conferir-velho 0 "$(frentes "$R" prompts --conferir "$P"; echo $?)"
 trocar "$R/docs/plans/$P.md" "- escreve: src/pedidos/criar.ts, src/pedidos/extra.ts" "- escreve: src/pedidos/criar.ts"
@@ -543,6 +548,89 @@ saida=$(frentes "$R" prompts --conferir "$P")
 cod=$?
 confere linha-do-id-editada-velha 1 "$cod"
 contem linha-do-id-editada-velha "prompt velho: $PASTA/frente-1/prompt.md" "$saida"
+
+# ---- readme-gravado: o prompts grava o README junto dos prompts, sem listá-lo, e a conferência o olha ----
+R=$T/readme-conf
+repo_com_plano "$R"
+frentes "$R" prompts "$P" > /dev/null
+README_R="$R/$PASTA/README.md"
+[ -f "$README_R" ] && ok || falha readme-gravado "faltou $PASTA/README.md"
+confere readme-gravado "> id $P · plano [$P.md](../$P.md) · tarefas T-001, T-002, T-007, T-008, T-003, T-004 · gerado por \`$F prompts $P\`: não edite" "$(head -1 "$README_R")"
+confere readme-gravado 0 "$(frentes "$R" prompts --conferir "$P"; echo $?)"
+# O README apagado volta com o prompts.
+rm -f "$README_R"
+frentes "$R" prompts "$P" > /dev/null
+[ -f "$README_R" ] && ok || falha readme-gravado "o prompts não gravou o README apagado"
+
+# ---- conferir-readme-falta: sem o README, a conferência sai 1 com a linha; o --so-prompts não olha ----
+rm -f "$README_R"
+saida=$(frentes "$R" prompts --conferir "$P")
+cod=$?
+confere conferir-readme-falta 1 "$cod"
+confere conferir-readme-falta "README falta: $PASTA/README.md. Rode: $F prompts $P" "$saida"
+saida=$(frentes "$R" prompts --conferir --so-prompts "$P")
+cod=$?
+confere conferir-so-prompts 0 "$cod"
+confere conferir-so-prompts "" "$saida"
+frentes "$R" prompts "$P" > /dev/null
+
+# ---- conferir-readme-velho: o README editado, ou o dev_<n> gravado sem gerar de novo, acusa velho ----
+printf 'linha a mais\n' >> "$README_R"
+saida=$(frentes "$R" prompts --conferir "$P")
+cod=$?
+confere conferir-readme-velho 1 "$cod"
+confere conferir-readme-velho "README velho: $PASTA/README.md. Rode: $F prompts $P" "$saida"
+saida=$(frentes "$R" prompts --conferir --so-prompts "$P")
+cod=$?
+confere conferir-so-prompts 0 "$cod"
+confere conferir-so-prompts "" "$saida"
+frentes "$R" prompts "$P" > /dev/null
+confere conferir-readme-velho 0 "$(frentes "$R" prompts --conferir "$P"; echo $?)"
+D1=Beltrano
+plano_md > "$R/docs/plans/$P.md"
+D1=""
+saida=$(frentes "$R" prompts --conferir "$P")
+cod=$?
+confere conferir-readme-velho 1 "$cod"
+confere conferir-readme-velho "README velho: $PASTA/README.md. Rode: $F prompts $P" "$saida"
+saida=$(frentes "$R" prompts --conferir --so-prompts "$P")
+cod=$?
+confere conferir-so-prompts 0 "$cod"
+confere conferir-so-prompts "" "$saida"
+frentes "$R" prompts "$P" > /dev/null
+confere conferir-readme-velho 0 "$(frentes "$R" prompts --conferir "$P"; echo $?)"
+plano_md > "$R/docs/plans/$P.md"
+frentes "$R" prompts "$P" > /dev/null
+
+# ---- linha-do-id-readme-editada-velha: editar a linha do id do README faz o --conferir acusar velho ----
+sed 's/gerado por/gerado à mão por/' "$README_R" > "$T/editado-readme.md"
+cat "$T/editado-readme.md" > "$README_R"
+saida=$(frentes "$R" prompts --conferir "$P")
+cod=$?
+confere linha-do-id-readme-editada-velha 1 "$cod"
+confere linha-do-id-readme-editada-velha "README velho: $PASTA/README.md. Rode: $F prompts $P" "$saida"
+frentes "$R" prompts "$P" > /dev/null
+confere linha-do-id-readme-editada-velha 0 "$(frentes "$R" prompts --conferir "$P"; echo $?)"
+
+# ---- hash-nao-muda-com-dev: o dev_<n> muda o README e não muda o prompts --hash ----
+R=$T/hash-dev
+repo_com_plano "$R"
+frentes "$R" prompts "$P" > /dev/null
+h_antes=$(frentes "$R" prompts --hash "$P")
+readme_antes=$(git -C "$R" hash-object "$R/$PASTA/README.md")
+prompt_antes=$(git -C "$R" hash-object "$R/$PASTA/frente-1/prompt.md")
+D1=Beltrano
+plano_md > "$R/docs/plans/$P.md"
+D1=""
+frentes "$R" prompts "$P" > /dev/null
+[ "$readme_antes" != "$(git -C "$R" hash-object "$R/$PASTA/README.md")" ] && ok || falha hash-nao-muda-com-dev "o README não mudou com o dev_1"
+confere hash-nao-muda-com-dev "$prompt_antes" "$(git -C "$R" hash-object "$R/$PASTA/frente-1/prompt.md")"
+confere hash-nao-muda-com-dev "$h_antes" "$(frentes "$R" prompts --hash "$P")"
+confere hash-nao-muda-com-dev 0 "$(frentes "$R" prompts --conferir "$P"; echo $?)"
+# O README velho não muda o hash e não muda a conferência dos prompts.
+printf 'x\n' >> "$R/$PASTA/README.md"
+confere hash-nao-muda-com-dev "$h_antes" "$(frentes "$R" prompts --hash "$P")"
+confere hash-nao-muda-com-dev 0 "$(frentes "$R" prompts --conferir --so-prompts "$P"; echo $?)"
 
 # ---- validador-ignora-prompt-velho: o validador, o --donos e o --dados dão a mesma saída ----
 V=spec/_fontes/verificar-plano.sh
