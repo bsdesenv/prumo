@@ -128,7 +128,7 @@ em duas frentes. A divisão:
   `feature.md` que a T-907 acerta), a correção do worktree na trava de genérico (T-925), o `--help` que não grava, dos três scripts de manutenção (T-908), os contratos (T-900), a prova de profundidade do condutor (T-901),
   todo registro (T-902) e as cascas do commit, a do índice e a do rodapé (T-903): `maquina.json`, `pecas/claude/settings.json`,
   `instalador/modelos.py`, `manutencao/ligar-no-kit.py`, os testes de manifesto e de modelos, o condutor
-  inteiro (fontes e geradas), as cascas fixas dos mecanismos (item 8 de "O que a T-900 congela") e a
+  inteiro (fontes e geradas), as cascas fixas dos mecanismos (item 8 de ## Contratos) e a
   chamada nos dois `pre-commit` e nos dois `commit-msg`. Depois da T-903, nenhuma outra tarefa deste plano toca esses arquivos, com uma exceção: a T-908, que depende da T-902 e só mexe no tratamento de argumento do `manutencao/ligar-no-kit.py` e no teste dele. O
   validador é da fundação porque o `prompts.sh` lê o plano por ele (T-907), e a T-910 e a T-911 escrevem os
   mesmos arquivos: um arquivo não fica em duas frentes.
@@ -400,10 +400,9 @@ em duas frentes. A divisão:
   integracao: no convencoes.md`, como a `faixa`, sem gravar nada e sem inventar o `@`. A T-912 prova (caso
   `comunicar-sem-ref`).
 
-## O que a T-900 congela
+## Contratos
 
-A T-900 escreve, neste arquivo, a seção `## Contratos`, e no `feature.md` os campos novos. O conteúdo é o
-que as decisões acima fixam, mais o que as tarefas seguintes leem sem reabrir:
+Congelado pela T-900. O conteúdo é o que as decisões acima fixam, mais o que as tarefas seguintes leem sem reabrir; mudar o que esta seção fixa é do dono (K1):
 
 1. **O bloco `plano` e o arquivo vivo.** Os campos opcionais `compartilhados:` (caminhos exatos, sem glob) e
    `depois: <plano>` (o id do plano, D12); a seção `## Comunicados` e a seção `## Execução`, que com `devs`
@@ -1332,13 +1331,13 @@ devs: 2
 justificativa: 27 tarefas em três frentes; a T-900 abre sozinha; a fundação serializa o validador (T-907, T-910 e T-911 escrevem o verificar-plano.sh e o teste dele), a frente 1 serializa o frentes.test.sh (T-912 a T-914), e a frente 2 serializa a skill; a T-908 espera a T-902, que escreve o mesmo ligar-no-kit.py; o gargalo é a revisão de cinco mecanismos ao mesmo tempo
 motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e escreve o arquivo que a T-901 também escreve
 
-### T-900 — Os contratos: o formato, a interface do frentes.sh, o registro, os comunicados e as regras estreitas [pendente]
+### T-900 — Os contratos: o formato, a interface do frentes.sh, o registro, os comunicados e as regras estreitas [concluida]
 - refs: AC-900, AC-933, AC-935, AC-946, AC-947, AC-948, AC-950
 - depende: -
 - escreve: pecas/spec/templates/feature.md, docs/plans/051226-2-frentes-sem-brecha.md
 - possui: contrato-frentes
 - le: -
-- contexto: as decisões D3 a D9, D12, D13 e D19 a D23, a seção "O que a T-900 congela" deste plano (itens 1 a 16), e pecas/spec/templates/feature.md:120 e :181
+- contexto: as decisões D3 a D9, D12, D13 e D19 a D23, a seção ## Contratos deste plano (itens 1 a 16), e pecas/spec/templates/feature.md:120 e :181
 - prova: o feature.md traz compartilhados:, depois:, ## Comunicados e ## Execução com a subseção por frente, pode sair:, mesmo caso: e fechado:; este plano tem a seção ## Contratos com o que está em "O que a T-900 congela", item por item, com o `ci --fechar`, o `sem gh`, o `sem run` e o `@<sha curto da base>` dos itens 2, 4 e 11, o `ci: sem conferência (<primeira linha do erro>)` do D22 e os itens 15 e 16 (a pasta do plano, a linha do id, o README e o rodapé do commit); o feature.md traz também `derivados:`
 - verifica: test -z "$(for t in 'compartilhados:' 'depois:' 'mesmo caso:' 'fechado:' 'pode sair:' '### Frente' '## Orientação por frente' 'derivados:'; do grep -qF -- "$t" pecas/spec/templates/feature.md || echo "$t"; done)" && test "$(awk '/^## /{f=($0 ~ /^## Contratos/)} f' docs/plans/051226-2-frentes-sem-brecha.md | grep -c 'frentes.sh comunicar\|frentes.sh indice\|OUTRA FRENTE:\|prumo-frente\|apply_patch')" -ge 5 && test -z "$(for t in 'ci --fechar' 'sem gh (pulado)' 'sem run' '@<sha curto da base>' 'sem conferência (<primeira linha do erro>)' 'frente-trailer' 'frente-<n>/prompt.md' 'git log --grep'; do awk '/^## /{f=($0 ~ /^## Contratos/)} f' docs/plans/051226-2-frentes-sem-brecha.md | grep -qF -- "$t" || echo "$t"; done)" && sh pecas/scripts/verificar-plano.sh docs/plans/051226-2-frentes-sem-brecha.md
 - executor: mecanico
