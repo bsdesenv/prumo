@@ -1,95 +1,142 @@
 # Os juízes do prumo: a regra que só existia na sessão do dono vira peça, levada a quem instala
 
-> **Decisão do dono, 06/12/2026: a regra dos juízes é o contraditório proporcional ao risco e feito perto da execução, não o painel completo sempre. Na vez deste plano, D5 a D7 se reescrevem por ela, e a conferência dele segue a mesma regra.**
+> **Reescrito em 06/12/2026 pela regra do dono: o contraditório é proporcional ao risco e feito perto da execução, não o
+> painel completo sempre. O validador calcula o painel pelo risco do plano, o juiz tem um orçamento de turnos que
+> enxerga, e a lente de regressão sai, porque a suíte é o portão. Premissa do dono: máxima economia de tokens, mantendo a
+> qualidade.**
 >
 > 05/12/2026 · kit `prumo` · arquivo vivo · status: proposto · devs: 1 ·
-> depois: 051226-2-frentes-sem-brecha (pelo texto: o campo `depois:` só passa a existir na T-910 dele. Este plano escreve a
-> skill, o roteamento, o mapa de modelos, o `maquina.json` e as peças geradas, que tarefas abertas do 051226-2 escrevem:
-> `pecas/spec/SKILL.md`, `pecas/spec/templates/roteamento.md`, `instalador/modelos.py`, `manutencao/ligar-no-kit.py`,
-> `maquina.json`, `tests/agentes.test.py`, `tests/manifesto.test.py`, `tests/modelos.test.py`, `tests/ligar-no-kit.test.py`,
+> depois: 051226-2-frentes-sem-brecha (pelo texto: o campo `depois:` só passa a existir na T-910 dele. Este plano escreve
+> a skill, o roteamento, o mapa de modelos, o `maquina.json`, o validador e as peças geradas, que tarefas abertas do
+> 051226-2 escrevem: `pecas/spec/SKILL.md`, `pecas/spec/templates/roteamento.md`, `instalador/modelos.py`,
+> `manutencao/ligar-no-kit.py`, `maquina.json`, `pecas/scripts/verificar-plano.sh`, `pecas/scripts/verificar.test.sh`,
+> `tests/agentes.test.py`, `tests/manifesto.test.py`, `tests/modelos.test.py`, `tests/ligar-no-kit.test.py`,
 > `manutencao/gerar-agentes.py`, `docs/DOCUMENTACAO.md`, `ATUALIZAR.md`, `CHANGELOG.md` e `CLAUDE.md`) ·
-> o [051226-4](051226-4-o-contrato-depois-da-aprovacao.md) (T-1101 a T-1103) e o [051226-6](051226-6-o-guia-de-quem-executa.md)
-> (T-1405, T-1406 e T-1407) escrevem parte dos mesmos arquivos (`SKILL.md`, `roteamento.md`, `revisao-fechamento.md`,
-> `DOCUMENTACAO.md`, `CHANGELOG.md`): a ordem entre os três é do dono. Recomendação: este plano roda primeiro, porque a
-> conferência dos outros dois já usa o painel que ele instala, e os dois declaram o `depois:` deles ·
-> Pedido do dono em 05/12/2026: os juízes são regra do prumo, levada a quem o instala, e funcionam como nesta sessão
-> ("não economize juízes isentos céticos sem bajulação algorítmica para conferir esses planos").
+> o [051226-4](051226-4-o-contrato-depois-da-aprovacao.md) (T-1100 a T-1103) e o
+> [051226-6](051226-6-o-guia-de-quem-executa.md) (T-1400, T-1401 e T-1405 a T-1407) escrevem parte dos mesmos arquivos
+> (`SKILL.md`, `roteamento.md`, `revisao-fechamento.md`, `verificar-plano.sh`, `verificar.test.sh`, `DOCUMENTACAO.md`,
+> `CHANGELOG.md`): a ordem entre os três é do dono. Recomendação: este plano roda primeiro, porque a conferência dos
+> outros dois já usa o painel que ele instala, e os dois declaram o `depois:` deles ·
+> Pedido do dono em 05/12/2026: os juízes são regra do prumo, levada a quem o instala; em 06/12/2026, proporcionais ao risco.
 
 ## Contexto
 
-**O problema, medido em 05/12/2026.** No que o prumo instala, o juiz é uma frase, e nenhuma peça o faz existir:
+**O problema.** No que o prumo instala, o juiz é uma frase, e nenhuma peça o faz existir:
 
-- `pecas/spec/SKILL.md:160` fecha o passo de revisão com "Sem segunda opinião: o contraditório é dos juízes do nível da
-  tarefa", e `pecas/spec/templates/revisao-fechamento.md:4-5` repete a frase. Nenhum dos dois diz quem são os juízes, que
-  nível é "o da tarefa", o que recebem nem o que devolvem.
-- `manutencao/agentes/` tem `etapa`, `levantamento`, `mecanico`, `navegador` e `pleno`, e mais nada
-  (`ls manutencao/agentes`). `pecas/claude/agents/` e `pecas/opencode/agents/` não têm juiz.
-- `pecas/spec/templates/roteamento.md` não cita o juiz (`grep -n -i 'juiz' pecas/spec/templates/roteamento.md` dá 0; o
-  `juízo` da linha 55 é de outra coisa).
-- A regra mora fora do que o projeto recebe: no `CLAUDE.md:11-12` do próprio kit ("Juiz só para desenho novo ou trava,
-  com escopo e teto de turnos. Achado sem prova ... não conta"), na D9 de
-  [041226-4-otimizacao-pela-f0.md](041226-4-otimizacao-pela-f0.md) (`:54-66`: a escada por nível, "sem bajulação", "sem cota",
-  "achado só com prova"), nas seções `## Conferência` do [051226-1](051226-1-orientar-o-uso.md) (`:369`) e do
-  [051226-2](051226-2-frentes-sem-brecha.md) (`:1475` e `:1495`), e na memória da sessão do dono. Nada disso vai a um
-  projeto instalado, e a memória não vai nem a outra máquina.
-- Houve parecer anterior, [041226-juizes-e-arquitetura.md](041226-juizes-e-arquitetura.md) (aprovado em 04/12/2026), que
-  propôs a peça `juiz` com `model: inherit` (seção 5, `:105-148`) e o `"juiz": ()` no `DESCE` do `trava-pleno`. A peça
-  nunca entrou. Este plano a faz entrar e **muda uma decisão dele**: com `model: inherit` o juiz roda no modelo de quem o
-  chamou, o do autor, e a regra de hoje é o contrário (D3). A decisão do `"juiz": ()` fica.
+- `pecas/spec/SKILL.md:160` ("Sem segunda opinião: o contraditório é dos juízes do nível da tarefa") e
+  `pecas/spec/templates/revisao-fechamento.md:4-5` não dizem quem são os juízes, quando rodam, o que recebem nem o que
+  devolvem.
+- Não há juiz em `manutencao/agentes/`, `pecas/claude/agents/` nem `pecas/opencode/agents/`, e o `roteamento.md` não o cita.
+- A regra mora fora do que o projeto recebe: no `CLAUDE.md` do kit, na D9 do [041226-4](041226-4-otimizacao-pela-f0.md),
+  nas seções `## Conferência` dos planos e na memória da sessão do dono.
+- O parecer [041226-juizes-e-arquitetura.md](041226-juizes-e-arquitetura.md) (aprovado em 04/12/2026) propôs a peça
+  `juiz` com `model: inherit`, que nunca entrou. Este plano a faz entrar e muda essa decisão: com `inherit`, o juiz roda
+  no modelo do autor (D3). O `"juiz": ()` no `DESCE` do `trava-pleno` fica (D14).
 
-**O que esta sessão praticou e este plano fixa** (D1 a D9, pedidos pelo dono): juiz isento, achado com prova, modelo
-diferente do autor, uma lente por juiz, a escada por risco, o juiz cruzado, a triagem, o registro no plano e as peças.
+**O custo, medido em 06/12/2026 nas transcrições do kit** (42 juízes já rodados, subagentes cujo prompt os faz juiz):
+
+| Medida | Valor |
+|---|---|
+| chamadas por juiz | mediana 15 · p75 39 · p90 86 · máximo 133 |
+| até 20 chamadas / de 21 a 30 / acima de 30 | 27 / 2 / 13 |
+| contexto lido pelos 13 acima de 30 | 161M dos 189M (85%) |
+| lente de regressão (roda a suíte) entre os 13 longos | 9 |
+| ferramentas por resposta | 1,13 |
+
+- O teto do Claude Code corta no meio: a transcrição do `mecanico` que bateu `maxTurns: 30` termina numa chamada de
+  ferramenta ("Passo ao AC-505"), sem retorno; um `pleno` com 66 também. O modelo não sabe que chegou ao teto, e o
+  trabalho se perde.
+- Em 06/12/2026, 13 juízes Opus em paralelo esgotaram o limite de 5 h do dono em 20 minutos.
+
+**O rendimento.** As oito rodadas registradas nos planos voltaram com achado aceito, ao menos seis com `BLOQUEIA`: o
+contraditório paga onde não há outro verificador. O segundo juiz rende menos: na calibração do
+[041226-3](041226-3-f0-os-defeitos-que-travam.md), o melhor juiz pegou 10 dos 13 achados aceitos e o outro somou 3, pelo
+dobro do custo. Parte do rendimento é mecânica e cabe no validador, sem token: `escreve` em arquivo gerado (`BLOQUEIA`
+do 041226-4) e `grep` de verificação que casa com o próprio texto (fechamento do 051226-2, no AC-933, e o AC-1508 da
+versão anterior deste plano). O validador confere a forma do `escreve` (`verificar-plano.sh:113-126`), não esses dois.
+
+**A estimativa era o ponto fraco.** Na versão anterior, a sessão que escreveu o plano escolhia o nível entre quatro
+categorias sem definição, com mínimos sem teto ("um ou mais", "três ou mais"), e na aprovação "o painel não se
+economiza". O autor classificava a si mesmo, nada registrava o porquê, e o teste congelava a frase, não a decisão. "Direção
+do produto, três ou mais" brigava com a regra da prova: argumento de direção raramente tem `arquivo:linha`.
 
 ## Fora de escopo
 
 - **Executar o painel nos planos que já existem.** A conferência do 051226-2, do 051226-4, do 051226-5 e do 051226-6 é da
-  sessão do dono, e ela passa a usar a peça que este plano instala.
-- **Barrar `Bash` do juiz que escreve.** `trava-escrita.py` já cobre o que cobre (e o 051226-2 a estende na T-915), mas a
-  garantia de que o juiz "nunca edita nem commita" é o contrato da peça: sem `Edit` e sem `Write` nas ferramentas, a regra
-  no corpo e a triagem da sessão. Quem prova é o teste do `tools`/`permission`, não o comportamento do modelo (D16).
-- **O painel automático.** A sessão decide quando chamar (D5); nenhum hook dispara juiz.
-- **Medidor.** `medir-consumo.py` já separa o custo por tipo de agente (o `agentType` de cada subagente); as linhas
-  `AGENTE juiz-forte` e `AGENTE juiz-medio` aparecem sem mudança. Não se mexe no medidor.
-- **O validador do plano.** Não confere a seção `## Conferência`: o formato dela é regra da skill, congelada por teste (D8).
+  sessão do dono, que passa a usar a peça deste plano.
+- **Barrar `Bash` do juiz que escreve.** O contrato é a peça: sem `Edit` nem `Write` nas ferramentas, a regra no corpo e
+  a triagem da sessão (D16).
+- **Hook que dispara juiz.** O validador calcula e imprime o painel; quem chama é a sessão (D14).
+- **Medidor.** `medir-consumo.py` já separa o custo por tipo de agente; o `juiz-forte` e o `juiz-medio` aparecem sem
+  mudança.
+- **Conferir se a linha citada diz o que o plano diz.** Conteúdo, só um leitor confere; o validador confere arquivo
+  gerado e grep no próprio plano (D17), e o plano na fila não confere linha (D5).
+- **Juiz de regressão.** A suíte é o portão (`sh testar.sh`; nos projetos, `verificar-entrega.sh`); teste que falta vira
+  tarefa do `pleno`.
 - **O parecer de 04/12/2026** não é reescrito: este plano o cita e diz o que muda.
 
 ## Decisões
 
-Decisões fechadas pelo dono em 05/12/2026 (D1 a D9), com o que o plano acrescenta em cada uma; as escolhas do plano que o
-dono precisa conferir vêm depois, de D10 em diante.
+D1 a D9 foram fechadas pelo dono em 05/12/2026 e reescritas em 06/12/2026 pela regra proporcional; de D10 em diante, são
+escolhas do plano que o dono confere.
 
 - **D1. Isenção.** O juiz recebe o plano (ou o diff) e uma lente, nunca a conclusão do autor nem a de outro juiz. É cético
   e sem bajulação. Não tem cota: não precisa achar nada, mas "nada achado" lista o que conferiu (linha `CONFERIDO:`). Só
   lê: pode provar em cópia numa pasta temporária, e nunca edita nem commita.
 - **D2. Prova.** Achado sem prova (`arquivo:linha`, ou comando e saída) não conta e é dispensado com o motivo (linha
-  `DISPENSADO:`). O retorno tem formato fixo: até **6** achados (D11), cada um em até 3 linhas
+  `DISPENSADO:`). O retorno tem formato fixo: até 6 achados (D11), cada um em até 3 linhas
   `BLOQUEIA|CORRIGE|NOTA · prova · problema · correção`, e a última linha é `VEREDITO: fecha|não fecha`. `fecha` só sem
-  `BLOQUEIA` e sem `CORRIGE`. Tem teto de turnos: no teto, devolve o que tem, com `LIMITE: <o que ficou sem conferir>` e
+  `BLOQUEIA` e sem `CORRIGE`. No orçamento (D11), devolve o que tem, com `LIMITE: <o que ficou sem conferir>` e
   `VEREDITO: não fecha`.
 - **D3. Modelo diferente do autor.** Quem escreveu no degrau médio ou abaixo é julgado no forte, e quem escreveu no forte é
-  julgado no médio. Como vale em cada runtime está em D10 (dois agentes por runtime, o modelo é o do frontmatter).
-- **D4. Lentes diferentes, uma por juiz.** `coerência e execução`; `trava, segurança e concorrência`; `o leitor novo ou o
-  humano real`; `a medida e os números`; `regressão` (esta roda a suíte do que mudou numa cópia em pasta temporária, como o
-  "caçador de regressão" da D9 do 041226-4). Os juízes de um painel rodam em paralelo, na mesma resposta.
-- **D5. A escada.** Desenho novo tem um juiz ou mais; trava e segurança, dois ou mais; direção do produto, três ou mais.
-  Na conferência de plano, antes de ele ir ao dono para aprovar, o painel não se economiza: uma lente por risco do plano.
-  Emenda que soma critérios a um plano aprovado fecha de novo com juízes. Mecânica e padrão conhecido: nenhum juiz.
-- **D6. O juiz cruzado.** Depois do painel, um juiz novo recebe só os achados, sem saber quem os trouxe nem se foram
-  aceitos. Reproduz cada um pela prova e o marca `CONFIRMADO` ou `REFUTADO`, com a prova da refutação.
-- **D7. A triagem é da sessão.** O confirmado se corrige (crítico e importante antes de seguir; o menor vira uma linha em
-  `spec/estado.md`); o errado se rebate com argumento; a decisão do dono vira pergunta ao dono. Depois das correções roda
-  um juiz de fechamento, até `fecha`, com teto de **3** rodadas (D11). O que sobrar vai ao dono. `BLOQUEIA` é o crítico,
-  `CORRIGE` o importante e `NOTA` o menor, a mesma tabela de "O passo de revisão" (`SKILL.md:164-171`).
-- **D8. O registro.** Cada rodada grava no plano uma seção `## Conferência` (ou `## Conferência da emenda N`) com os
-  juízes, a lente, o modelo, a contagem por severidade e o que foi aceito, rebatido ou levado ao dono.
-- **D9. As peças.** O agente `juiz` só de leitura (fonte em `manutencao/agentes/`, cabeçalho nos dois runtimes e as
-  geradas), os modelos de prompt `juiz.md` e `juiz-cruzado.md` em `pecas/spec/templates/` (só o `<...>` se preenche, como
-  o `revisao-fechamento.md`), a seção da skill que diz quando o painel roda (antes da aprovação, na emenda, na trava, no
-  fechamento), a escada no `roteamento.md`, o registro no `maquina.json` e nos testes de manifesto e de modelos, e a
-  documentação.
-- **D10. Dois agentes por runtime, e o `model` por disparo fica de fora.** `juiz-forte` e `juiz-medio`, o mesmo corpo, o
-  cabeçalho muda só o nome, a descrição e o modelo. O modelo é o do frontmatter, que o instalador grava pelo papel, nos dois
-  runtimes (`instalador/modelos.py:46-52`):
+  julgado no médio. Como vale em cada runtime está em D10.
+- **D4. Uma lente por risco.** `direção` (o plano resolve o problema certo, no escopo e na ordem certos, sem conferir
+  linha), `coerência e execução` e `trava e segurança`. A sessão pode somar `a medida e os números` (plano cujo objetivo
+  é um número) ou `o leitor novo` (texto para quem chega), com o motivo no registro. Os juízes de um painel rodam em
+  paralelo, na mesma resposta.
+- **D5. A escada é calculada pelo validador, não estimada pelo autor.** O `verificar-plano.sh` lê o grafo e imprime
+  `painel:`, um juiz por lente, não por tarefa:
+  - `coerência e execução` quando alguma tarefa tem `decidir:` ou `possui:` diferente de `-`: há escolha ou contrato sem
+    outro verificador;
+  - mais `trava e segurança` quando algum `escreve:` cai em caminho de trava: uma pasta `hooks/`, `opencode/plugins/` ou
+    `.githooks/`, um `settings.json` ou `settings.local.json`, o `opencode.json` ou um `verificar-*.sh`, e o que casar com
+    um padrão de `spec/trava.txt`, que o projeto escreve (um por linha: migração, autenticação, pagamento); sem o arquivo,
+    só a lista do kit;
+  - `painel: nenhum juiz (mecânica e texto)` sem nenhum dos dois: o verificador é o `verifica:` de cada tarefa, o portão
+    e a mutação.
+
+  Quando roda: **plano na fila**, atrás de outro: o validador e 1 juiz de `direção`, sem conferir linha de código, porque
+  o plano da frente muda o código citado. **Plano que vai rodar**: `coerência e execução` sobre o plano, antes da
+  primeira etapa, e `trava e segurança` sobre o diff das tarefas de trava, depois da etapa delas e antes da seguinte: o
+  risco da trava está no código escrito, e a suíte só cobre o que o plano previu. O juiz de trava muda de hora, não soma. **Emenda
+  que soma critérios a plano aprovado**: o painel das tarefas que ela soma ou muda (o validador diz as tarefas de cada
+  lente). A sessão pode subir, com o motivo no registro, e o dono pode pedir `direção` em qualquer plano; descer, não. Acima de 3 juízes numa rodada, só com o ok do dono,
+  dito o custo (mediana medida: 15 chamadas e 1,1M de contexto lido por juiz).
+- **D6. O cruzado, só no achado contestado.** A sessão aceita o achado ou o rebate com prova. Quando o rebate depende de
+  juízo, e não de prova, um juiz novo recebe só esse achado, sem saber quem o trouxe nem a posição da sessão, e o marca
+  `CONFIRMADO` ou `REFUTADO`, com a prova da refutação. Reproduzir a prova (rodar o comando, ler a linha) é checagem
+  mecânica e vai ao `levantamento`.
+- **D7. A triagem é da sessão; o fechamento é um, e só com `BLOQUEIA`.** O confirmado se corrige (`BLOQUEIA` e `CORRIGE`
+  antes de seguir; `NOTA` vira uma linha em `spec/estado.md`); o errado se rebate com prova; a decisão do dono vira
+  pergunta ao dono. Juiz que volta com `LIMITE:` tem duas saídas, sem terceira: 1 rodada só do que ficou sem conferir,
+  com orçamento de 6, ou o ponto ao dono; o `LIMITE` entra no registro. Se o painel trouxe `BLOQUEIA`, depois das correções roda 1 juiz de fechamento, só sobre a correção e
+  os `BLOQUEIA`, com orçamento de 6; se não fecha, vai ao dono, sem segunda rodada. A severidade é a da tabela de "O
+  passo de revisão" (`SKILL.md:164-171`).
+- **D8. O registro.** Cada rodada grava no plano `## Conferência` (ou `## Conferência da emenda N`): a linha `Painel:`
+  com a saída do validador e, se subiu, `Acima do painel: <lente>, <motivo>`; uma linha por juiz,
+  `<lente> · <modelo> · <n> BLOQUEIA, <n> CORRIGE, <n> NOTA`; as linhas `Aceitos:`, `Rebatidos:` e `Ao dono:`; e, se
+  houve, `Fechamento: <modelo> · fecha|não fecha`. Com o medidor do fim da fase, o registro dá achado aceito por juiz e
+  por lente: a lente que não rende sai da escada por emenda, com o número.
+- **D9. As peças, e o que se lê quando.** O agente `juiz`, só de leitura (corpo em `manutencao/agentes/`, cabeçalhos nos
+  dois runtimes, quatro peças geradas); **um** modelo, `pecas/spec/templates/juiz.md` (vai a `spec/_fontes/juiz.md`),
+  com o procedimento e os dois prompts; na skill, um parágrafo que o aponta; no roteamento, uma frase; no validador, o
+  painel e as duas checagens da D17; o manifesto, os testes e a documentação. A `SKILL.md` (24 KB) se carrega a cada uso
+  da skill, e o procedimento do painel só serve quando ele roda: fica no arquivo lido nessa hora. O prompt não repete o
+  que o corpo do juiz, que é o prompt de sistema dele, já diz. A descrição de cada agente entra no contexto de toda sessão
+  do projeto: a dos juízes fica curta.
+- **D10. Dois agentes por runtime, e o `model` por disparo fica de fora.** `juiz-forte` e `juiz-medio`, o mesmo corpo; o
+  cabeçalho muda só o nome, a descrição e o modelo. O modelo é o do frontmatter, que o instalador grava pelo papel, nos
+  dois runtimes (`instalador/modelos.py:46-52`, `AGENTES_POR_PAPEL`):
 
   | Agente | Claude Code | OpenCode |
   |---|---|---|
@@ -97,40 +144,46 @@ dono precisa conferir vêm depois, de D10 em diante.
   | `juiz-medio` | papel `pleno` (`<MODELO_PLENO>`, o médio) | papel `principal` (`<MODELO_PRINCIPAL>`, o médio) |
 
   A escolha é por agente: autor no degrau médio ou abaixo, `juiz-forte`; autor no forte, `juiz-medio`. No Claude Code o
-  `Agent` aceita `model` por disparo, mas o `roteamento.md:86` manda não usar (o degrau já decide, e um alias fixo
-  `opus`/`sonnet` ignora o modelo que o projeto configurou, inclusive o de gateway); no OpenCode o `task` não tem `model`, o
-  modelo é o do agente. Um mecanismo só nos dois, com o modelo gravado pelo instalador e conferível por `grep model:`.
-  **Muda o `model: inherit` do parecer de 04/12/2026** (ver Contexto).
-- **D11. Números.** Até 6 achados por juiz (o 041226 deixou os BLOQUEIA e CORRIGE sem teto, porque o juiz 2 achou 6
-  bloqueios reais; 6 cabe esse caso e o formato fecha em no máximo 19 linhas). Teto de 30 turnos no frontmatter do juiz
-  (`maxTurns: 30` no Claude Code, `steps: 30` no OpenCode) e de 20 no prompt do cruzado e do fechamento. Até 3 rodadas de
-  fechamento. `effort: high` no Claude Code, o mesmo do `pleno`.
+  `Agent` aceita `model` por disparo, mas o `roteamento.md:86` manda não usar (um alias fixo ignora o modelo que o
+  projeto configurou, inclusive o de gateway); no OpenCode o `task` não tem `model`. Um mecanismo só nos dois, conferível
+  por `grep model:`.
+- **D11. Números.** Até 6 achados por juiz. **Orçamento**, no corpo: 12 respostas, com as leituras e buscas
+  independentes na mesma resposta; o prompt do fechamento e do cruzado dá 6. **Teto duro** de 20 (`maxTurns: 20` no
+  Claude Code, `steps: 20` no OpenCode), só contra a fuga: quem governa é o orçamento, porque o teto corta sem retorno
+  (Contexto). A medida: mediana de 15 chamadas a 1,13 ferramenta por resposta, que em lote cabe em 12; de 21 a 30 caíram
+  só 2 dos 42 juízes. Painel de até 3 juízes sem o ok do dono; fechamento, 1 rodada. `effort: high` no Claude Code, o
+  mesmo do `pleno`.
 - **D12. Um corpo, dois agentes, no gerador.** `manutencao/gerar-agentes.py` deriva o nome da saída do nome do `.md`
-  (`:57-69` e `:72-81`). Para não manter dois corpos que derivam, o gerador ganha uma tabela explícita
-  `CORPO_COMPARTILHADO = {"juiz-forte": "juiz", "juiz-medio": "juiz"}`: o corpo é `juiz.md`, e `juiz.md` sozinho não gera
-  saída (não tem cabeçalho). Os outros agentes não mudam.
+  (`gerar`, `:57-69`; `saidas`, `:72-81`). O gerador ganha a tabela `CORPO_COMPARTILHADO = {"juiz-forte": "juiz",
+  "juiz-medio": "juiz"}`: o corpo é `juiz.md`, que sozinho não gera saída (não tem cabeçalho). Os outros agentes não mudam.
 - **D13. Sem degrau para diferir, o juiz não é isento de modelo.** Se o `principal` e o `pleno` resolvem para o mesmo
-  modelo, `juiz-forte` e `juiz-medio` ficam iguais. O instalador avisa (frase em T-1504), e a sessão registra
-  `modelo: igual ao do autor` na `## Conferência` e leva o ponto ao dono: a lente continua diferente, o modelo não.
-- **D14. Quem chama.** O painel é da sessão principal (e do condutor, no Claude Code). O juiz não chama ninguém: o
-  `trava-pleno` ganha `"juiz-forte": ()` e `"juiz-medio": ()` no `DESCE` (`trava-pleno.py:29`), com o molde do caso
-  `trava-pleno.test.py:92`. O `pleno` não chama o juiz: a regra de subir só pela sessão já barra
-  (`alvo not in DESCE[chamador]`). No OpenCode a `etapa` não tem `juiz` no `permission.task` e fica como está.
-- **D15. A ordem com os outros planos.** O `depois:` é do 051226-2, que é dono da skill, do roteamento, do mapa de modelos
-  e do `maquina.json` até concluir. O 051226-4 e o 051226-6 escrevem parte dos mesmos arquivos de texto; a ordem entre os
-  três é do dono (cabeçalho). Este plano não toca `verificar-plano.sh`, `prompts.sh`, `frentes/` nem `etapa`/`condutor`,
-  que são deles.
+  modelo, os dois juízes ficam iguais. O instalador avisa (frase em T-1504), e a sessão registra
+  `modelo: igual ao do autor` e leva o ponto ao dono: a lente continua diferente, o modelo não.
+- **D14. Quem chama.** O validador calcula o painel; a sessão principal (e o condutor, no Claude Code) chama os juízes.
+  O juiz não chama ninguém: o `trava-pleno` ganha `"juiz-forte": ()` e `"juiz-medio": ()` no `DESCE`
+  (`trava-pleno.py:29`), no molde do caso `trava-pleno.test.py:92`. O `pleno` não chama o juiz: a regra de subir só pela
+  sessão já barra (`alvo not in DESCE[chamador]`). No OpenCode a `etapa` não tem `juiz` no `permission.task`.
+- **D15. A ordem com os outros planos.** O `depois:` é do 051226-2, dono da skill, do roteamento, do mapa de modelos, do
+  `maquina.json` e do validador até concluir. O 051226-4 e o 051226-6 escrevem parte dos mesmos arquivos, o validador
+  inclusive; a ordem entre os três é do dono (cabeçalho). Este plano não toca `prompts.sh`, `frentes/` nem
+  `etapa`/`condutor`.
 - **D16. O limite honesto da leitura.** `Bash` escreve. O `tools:` do Claude Code e o `permission` do OpenCode tiram
-  `Edit` e `Write` (o teste prova); "nunca edita nem commita" no `Bash` é contrato do corpo e triagem da sessão, como o
-  parecer de 04/12/2026 já dizia (seção 5).
+  `Edit` e `Write` (o teste prova); "nunca edita nem commita" no `Bash` é contrato do corpo e triagem da sessão.
+- **D17. O validador tira do juiz o achado mecânico.** Duas checagens, cada uma de um achado real:
+  - `escreve:` em arquivo com a marca `Gerado por ... a partir de <fonte>` nas primeiras 15 linhas é erro, salvo se a
+    mesma tarefa escreve na `<fonte>` (ela regera a cópia). Vem do `BLOQUEIA` do 041226-4. Num projeto, o agente
+    instalado traz a marca e a fonte não existe: a mudança vai ao kit.
+  - Item de verificação (`verifica:` ou `Verificação:`) com `grep` sem `!`, que lê o próprio plano com padrão sem `^` e
+    sem `[`, é erro: o padrão está na própria linha da verificação, que sempre passa. Vem do AC-933 do 051226-2 e do
+    AC-1508 da versão anterior deste plano. `grep` sobre a saída de um comando que recebe o plano não lê o plano: passa.
 
 ## Texto decidido
 
-Os testes congelam **uma frase por regra**, por regex tolerante à redação, e trazem um mutante por regra (a frase trocada
-reprova a regra). Texto que o executor escreve, sem mudar o sentido:
+Os testes congelam uma frase por regra, por regex tolerante à redação, e trazem um mutante por regra (a frase trocada
+reprova a regra). O executor escreve o texto abaixo sem mudar o sentido.
 
-**O corpo do juiz (`manutencao/agentes/juiz.md`), seções `## Fonte de verdade`, `## Regras` e `## Retorno`** (T-1501).
-Começa com a nota do OpenCode dos outros corpos e `# <NOME DO PROJETO> — Juiz`. As regras, uma frase fixa cada:
+**O corpo do juiz** (T-1501), `manutencao/agentes/juiz.md`: a nota do OpenCode dos outros corpos,
+`# <NOME DO PROJETO> — Juiz` e as seções `## Fonte de verdade`, `## Regras` e `## Retorno`. As regras, uma frase fixa cada:
 
 1. **Isenção:** "Você recebe o plano (ou o diff) e uma lente. Nunca a conclusão do autor nem a de outro juiz: se o prompt
    trouxer uma, ignore-a e diga no retorno."
@@ -139,7 +192,8 @@ Começa com a nota do OpenCode dos outros corpos e `# <NOME DO PROJETO> — Juiz
 3. **Só leitura:** "Só leia. Prove em cópia numa pasta temporária; nunca edite nem commite."
 4. **Prova:** "Achado sem prova (`arquivo:linha`, ou comando e saída) não conta: vai em `DISPENSADO:` com o motivo."
 5. **Escopo:** "Leia o que o prompt cita e o que precisar para provar um achado; não varra o repositório."
-6. **Teto:** "No teto de turnos, devolva o que tem, com `LIMITE:` e `VEREDITO: não fecha`."
+6. **Orçamento:** "Seu orçamento é de 12 respostas, ou o que o prompt der. Leituras e buscas independentes vão na mesma
+   resposta. No orçamento, devolva o que tem, com `LIMITE:` e `VEREDITO: não fecha`."
 7. **Nada fora da lente:** "O que fugir da lente vai a `NOTA`, no máximo uma linha."
 
 `## Retorno`, no formato do painel (até 19 linhas):
@@ -148,138 +202,152 @@ Começa com a nota do OpenCode dos outros corpos e `# <NOME DO PROJETO> — Juiz
 CONFERIDO: o que leu e provou, numa linha
 <BLOQUEIA|CORRIGE|NOTA> · <arquivo:linha, ou comando e saída> · <problema> · <correção mínima>   (até 3 linhas por achado, até 6 achados)
 DISPENSADO: <achado sem prova>, <motivo>   (se houver)
-LIMITE: <o que ficou sem conferir>   (só no teto)
+LIMITE: <o que ficou sem conferir>   (só no orçamento)
 VEREDITO: fecha | não fecha
 ```
 
-e, no formato do cruzado (prompt `juiz-cruzado.md`), no lugar do painel:
+e, no formato do cruzado, quando o prompt o pede:
 
 ```
-<CONFIRMADO|REFUTADO> · <id do achado> · <a prova que reproduziu, ou a prova da refutação>   (uma por achado)
-CRUZADO: <n> confirmados, <m> refutados
+<CONFIRMADO|REFUTADO> · <id do achado> · <a prova que reproduziu, ou a prova da refutação>
 ```
 
 **Os cabeçalhos** (T-1502). Claude Code, `manutencao/agentes/frontmatter/claude/juiz-forte.yml`: `name: juiz-forte`, a
-`description` "Juiz isento do <NOME DO PROJETO>, no degrau forte, para julgar o que o degrau médio ou abaixo escreveu. Só
-lê; recebe o plano ou o diff e uma lente e devolve achados com prova e um veredito. Não usar para escrever, corrigir nem
-decidir.", `model: <MODELO_PRINCIPAL>`, `effort: high`, `maxTurns: 30` e `tools: Read, Grep, Glob, Bash`. O `juiz-medio`
-muda o nome, "no degrau médio, para julgar o que o forte escreveu" e `model: <MODELO_PLENO>`. OpenCode: `mode: subagent`,
-`steps: 30`, `temperature: 0.1`, `permission:` com `edit`, `write`, `task` e `webfetch` em `deny`, `color`, e o `model` da
+`description` curta, porque entra no contexto de toda sessão, "Juiz isento do <NOME DO PROJETO>, degrau forte: julga o que
+o médio ou abaixo escreveu, pela lente do prompt. Só lê; devolve achados com prova e veredito.", `model: <MODELO_PRINCIPAL>`, `effort: high`, `maxTurns: 20` e `tools: Read, Grep, Glob, Bash`. O `juiz-medio`
+muda o nome, "degrau médio: julga o que o forte escreveu" e `model: <MODELO_PLENO>`. OpenCode: `mode: subagent`,
+`steps: 20`, `temperature: 0.1`, `permission:` com `edit`, `write`, `task` e `webfetch` em `deny`, `color`, e o `model` da
 tabela da D10. Sem "use proactively" na descrição: o juiz é chamado pela sessão, não por inferência.
 
-**A seção "Os juízes" da skill** (T-1506), `###` depois de "O passo de revisão" (`SKILL.md:154-171`) e antes de
-`## Manter a spec verdadeira` (`:173`), com parágrafos de abertura em negrito, para o teste achar cada um por
-`paragrafo(...)` (molde `tests/skill-spec.test.py:84-90`):
+**O modelo `juiz.md`** (T-1503), lido pela sessão só quando o painel roda, no molde de `revisao-fechamento.md` (nota de
+abertura, partes curtas, só o `<...>` se preenche). Cinco partes:
 
-- **`**Quando o painel roda.**`** Antes de o plano ir ao dono para aprovar (o painel não se economiza: uma lente por risco
-  do plano), na emenda que soma critérios a plano aprovado, na trava e na segurança, e no fechamento da fase.
-- **`**A escada.**`** Aponta a tabela do `roteamento.md` e diz o mínimo por nível (D5).
-- **`**O modelo do juiz.**`** Autor no degrau médio ou abaixo, `juiz-forte`; autor no forte, `juiz-medio`; sem `model` por
-  disparo (D3 e D10); modelos iguais, `modelo: igual ao do autor` e ao dono (D13).
-- **`**O prompt.**`** `spec/_fontes/juiz.md`, preenchido só no `<...>`: o plano ou o diff, a lente, o teto. Nunca a conclusão
-  do autor nem a de outro juiz. Painel em paralelo, na mesma resposta.
-- **`**O cruzado e a triagem.**`** D6 e D7, com a tabela de severidade de "O passo de revisão".
-- **`**O registro.**`** `## Conferência` (ou `## Conferência da emenda N`), com o formato da D8, uma linha por juiz:
-  `<lente> · <modelo> · <n> BLOQUEIA, <n> CORRIGE, <n> NOTA`, e as linhas `Aceitos:`, `Rebatidos:` e `Ao dono:`; o fechamento,
-  `Fechamento: <modelo> · fecha|não fecha · rodada <n>`.
+- **Quando.** "Plano na fila: o validador e 1 juiz de `direção`, sem conferir linha. Plano que vai rodar: o `painel:` que
+  o validador imprime: a coerência sobre o plano, antes da primeira etapa, e a trava sobre o diff das tarefas de trava,
+  depois da etapa delas. Emenda que soma critérios: o painel das tarefas que ela soma ou muda.
+  Mecânica e texto: nenhum juiz." Acima do painel, com o motivo no registro, e `direção` quando o dono pedir; acima de 3 juízes, o ok do dono, com o custo.
+- **Quem.** "Autor no degrau médio ou abaixo, `juiz-forte`; autor no forte, `juiz-medio`; sem `model` por disparo."
+  Modelos iguais: `modelo: igual ao do autor` no registro e o ponto ao dono. Painel em paralelo, na mesma resposta.
+- **O prompt do painel e do fechamento:** "Julgue `<o plano em docs/plans/... ou o diff git diff ...>` pela lente
+  `<lente>`. Fonte: `<os trechos que o plano cita, pelo nome ou arquivo:linha>`. Orçamento: `<12, ou 6 no fechamento>`
+  respostas." Nada mais: o resto está no corpo do juiz.
+- **O prompt do cruzado:** "Reproduza o achado abaixo pela prova dele e marque `CONFIRMADO` ou `REFUTADO`. Você não sabe
+  quem o trouxe nem o que a sessão acha dele; refutar exige a prova da refutação (comando e saída, ou `arquivo:linha`).
+  Achado: `<id · prova · problema>`. Orçamento: 6 respostas. Retorno no formato do cruzado."
+- **A triagem e o registro.** A D6, a D7 (com as duas saídas do `LIMITE`) e a D8, com a tabela de severidade de "O passo de revisão".
 
-A frase de `SKILL.md:160` ("Sem segunda opinião: o contraditório é dos juízes do nível da tarefa") passa a "Sem segunda
-opinião aqui: o contraditório é dos juízes, em "Os juízes"", e o `revisao-fechamento.md:4-5` a mesma troca.
+**A skill** (T-1506): um parágrafo `**Os juízes.**` depois de "O passo de revisão" e antes de
+`## Manter a spec verdadeira`: "O contraditório é proporcional ao risco. O validador imprime o painel (`painel:`); plano
+na fila tem 1 juiz de direção, sem conferir linha; mecânica e texto, nenhum juiz. Quando roda, quem julga, o prompt, a
+triagem e o registro estão em `spec/_fontes/juiz.md`, lido só quando o painel roda." No ponto em que o plano vai ao dono
+para aprovar: "antes de pedir a aprovação, o validador; plano na fila, 1 juiz de direção". Em "Conduzir a fase": "depois
+da etapa com tarefa na lente `trava e segurança` do `painel:`, o juiz de trava sobre o diff dela, antes da próxima". A
+frase de `SKILL.md:160`
+passa a "Sem segunda opinião aqui: o contraditório é dos juízes, em **Os juízes**", e a do `revisao-fechamento.md:4-5`, a
+mesma troca.
 
-**O `roteamento.md`** (T-1506): um parágrafo `**Juízes.**` depois do parágrafo do esforço do executor (`:86`), com a tabela
-da escada e as cinco lentes, e a exceção da linha `:86`: o `model` por disparo segue proibido, e o juiz é o único executor
-em que a sessão escolhe, pelo agente.
+**O roteamento** (T-1506), depois do parágrafo do esforço do executor (`:86`): "O `model` por disparo segue proibido
+também no juiz: a sessão escolhe o agente, `juiz-forte` ou `juiz-medio`, pelo degrau do autor, e o modelo é o do agente
+(`spec/_fontes/juiz.md`)."
 
-**Os dois modelos de prompt** (T-1503), no molde de `revisao-fechamento.md` (nota de abertura, parágrafo preenchível,
-bloco de retorno):
-
-- `juiz.md`: "Julgue `<o plano em docs/plans/... ou o diff git diff ...>` pela lente `<lente>`. Só leia: não edite nem
-  commite. Fonte: `<arquivo:linha dos trechos que o plano cita>`. O teto é de `<N>` turnos. Retorno no formato do painel."
-- `juiz-cruzado.md`: "Reproduza cada achado abaixo pela prova dele e marque `CONFIRMADO` ou `REFUTADO`. Você não sabe quem os
-  trouxe nem se foram aceitos; refutar exige a prova da refutação (comando e saída, ou `arquivo:linha`). Achados: `<lista,
-  um por linha: id · prova · problema>`. O teto é de 20 turnos. Retorno no formato do cruzado."
+**A saída do validador** (T-1508), depois das linhas de etapa:
+`  painel: <n> juiz(es) · coerência e execução (<tarefas>) · trava e segurança (<tarefas>)`, só com as lentes presentes,
+ou `  painel: nenhum juiz (mecânica e texto)`. Os erros: `<tarefa>: escreve em arquivo gerado: <caminho> (edite <fonte>)`
+e `<AC ou tarefa>: verificação lê o próprio plano com padrão sem âncora: sempre casa`.
 
 **O aviso do instalador** (T-1504): `aviso: %s: o mesmo modelo no principal e no pleno (%s): o juiz-forte e o juiz-medio
 ficam iguais, e o juiz roda no modelo do autor; corrigir com --modelo %s:principal=ID ou --modelo %s:pleno=ID`.
 
-**O CHANGELOG** (T-1507), em `## Não lançado` (`CHANGELOG.md:7`): "**Os juízes do prumo.** Dois agentes de leitura, `juiz-forte` e
-`juiz-medio`, o painel por lente, o juiz cruzado, a escada por risco e o registro `## Conferência` no plano: a regra que só
-existia nas sessões do kit agora vem com a instalação. Projeto já instalado: o `atualizar` copia os agentes e os dois modelos de
-prompt, e o modelo de cada juiz se grava com `prumo instalar --etapa modelos`."
+**O CHANGELOG** (T-1507), em `## Não lançado`: "**Os juízes do prumo.** Dois agentes de leitura, `juiz-forte` e
+`juiz-medio`, com orçamento de turnos; o painel que o validador calcula pelo risco do plano (nenhum juiz na mecânica e no
+texto, e o projeto aponta os caminhos de risco dele em `spec/trava.txt`); a trava julgada no diff, depois da etapa; o
+cruzado só no achado contestado; o fechamento só com bloqueio; e o registro `## Conferência`. O validador também
+barra `escreve` em arquivo gerado e verificação que lê o próprio plano. Projeto já instalado: o `atualizar` copia os
+agentes e o modelo `juiz.md`, e o modelo de cada juiz se grava com `prumo instalar --etapa modelos`."
 
 ## Critérios de aceite
 
-#### AC-1500 — O juiz é isento, cético, só lê e prova o que acha
+#### AC-1500 — O juiz é isento, cético, só lê, prova o que acha e cumpre o orçamento
 - Então o corpo diz que o juiz recebe o plano (ou o diff) e uma lente, e nunca a conclusão do autor nem a de outro juiz
 - E diz que é cético, sem bajulação e sem cota, e que "nada achado" lista o que conferiu
 - E diz que só lê, prova em cópia numa pasta temporária e nunca edita nem commita
 - E diz que achado sem prova é dispensado com o motivo
-- E o retorno é de até 6 achados de 3 linhas, termina em `VEREDITO: fecha|não fecha`, e no teto devolve `LIMITE:` e `não fecha`
+- E diz o orçamento de 12 respostas, a leitura em lote e o `LIMITE:` com `não fecha` ao chegar nele
+- E o retorno é de até 6 achados de 3 linhas e termina em `VEREDITO: fecha|não fecha`
 
 Verificação:
 1. `python3 tests/juiz.test.py | grep -q '^ok     isenção: recebe o plano ou o diff e uma lente'`
 2. `python3 tests/juiz.test.py | grep -q '^ok     ceticismo: sem bajulação, sem cota'`
 3. `python3 tests/juiz.test.py | grep -q '^ok     só leitura: prova em cópia temporária'`
 4. `python3 tests/juiz.test.py | grep -q '^ok     prova: achado sem prova é dispensado com o motivo'`
-5. `python3 tests/juiz.test.py | grep -q '^ok     formato: até 6 achados de 3 linhas e o VEREDITO'` e `python3 tests/juiz.test.py | grep -c '^ok     mutação: ' ` dá 7 ou mais
+5. `python3 tests/juiz.test.py | grep -q '^ok     orçamento: 12 respostas, em lote, e o LIMITE'`
+6. `python3 tests/juiz.test.py | grep -q '^ok     formato: até 6 achados de 3 linhas e o VEREDITO'` e `python3 tests/juiz.test.py | grep -c '^ok     mutação: '` dá 8 ou mais
 
 #### AC-1501 — Dois agentes por runtime, só de leitura, com o modelo do frontmatter
 - Então o gerador faz `juiz-forte` e `juiz-medio` de um corpo só, e as quatro peças batem com a fonte
-- E nenhum cabeçalho dá `Edit` nem `Write` ao juiz, e o teto de turnos é 30 nos dois runtimes
+- E nenhum cabeçalho dá `Edit` nem `Write` ao juiz, e o teto duro é 20 nos dois runtimes
 - E o modelo de cada um é o do papel da D10: no Claude Code `principal` e `pleno`, no OpenCode `pleno` e `principal`
 
 Verificação:
 1. `python3 manutencao/gerar-agentes.py --verificar && python3 tests/agentes.test.py | grep -q '^ok     gerador: um corpo compartilhado gera dois agentes'`
-2. `python3 tests/juiz.test.py | grep -q '^ok     cabeçalhos: sem Edit nem Write, teto de 30 turnos, nos dois runtimes'`
+2. `python3 tests/juiz.test.py | grep -q '^ok     cabeçalhos: sem Edit nem Write, teto de 20 turnos, nos dois runtimes'`
 3. `python3 tests/juiz.test.py | grep -q '^ok     cabeçalhos: o modelo de cada juiz é o do papel da D10'`
 
-#### AC-1502 — Os dois modelos de prompt se preenchem só no `<...>`
-- Então `juiz.md` traz o plano ou o diff, a lente e o teto como `<...>`, e nada além disso se preenche
-- E `juiz-cruzado.md` recebe só os achados, sem quem os trouxe nem se foram aceitos, e pede a prova da refutação
-- E os dois dizem o formato de retorno e o teto de turnos
+#### AC-1502 — Um modelo de prompt, lido só quando o painel roda
+- Então o `juiz.md` diz quando o painel roda: na fila, 1 juiz de direção sem conferir linha; antes de rodar, a coerência sobre o plano; depois da etapa com trava, a trava sobre o diff; na emenda, o painel do que ela muda; na mecânica e no texto, nenhum
+- E o prompt do painel tem o alvo, a lente, a fonte e o orçamento como `<...>`, sem repetir o que o corpo do juiz diz
+- E o prompt do cruzado recebe só o achado, sem autoria nem a posição da sessão, e pede a prova da refutação
+- E diz a triagem, as duas saídas do `LIMITE`, o fechamento só com `BLOQUEIA` e de uma rodada, e o registro com a linha `Painel:`
 
 Verificação:
-1. `python3 tests/juiz-prompts.test.py | grep -q '^ok     juiz.md: o plano ou o diff, a lente e o teto são os `<...>`'`
-2. `python3 tests/juiz-prompts.test.py | grep -q '^ok     juiz-cruzado.md: só os achados, sem autoria nem aceite, e a prova da refutação'`
-3. `python3 tests/juiz-prompts.test.py | grep -q '^ok     os dois dizem o formato de retorno e o teto'` e `python3 tests/juiz-prompts.test.py | grep -c '^ok     mutação: '` dá 4 ou mais
+1. `python3 tests/juiz-prompts.test.py | grep -q '^ok     quando: fila, coerência antes de rodar, trava no diff, emenda e nenhum na mecânica'`
+2. `python3 tests/juiz-prompts.test.py | grep -q '^ok     painel: alvo, lente, fonte e orçamento, sem repetir o corpo'`
+3. `python3 tests/juiz-prompts.test.py | grep -q '^ok     cruzado: só o achado, sem autoria nem posição, e a prova da refutação'`
+4. `python3 tests/juiz-prompts.test.py | grep -q '^ok     triagem, LIMITE, fechamento com BLOQUEIA e registro com Painel'` e `python3 tests/juiz-prompts.test.py | grep -c '^ok     mutação: '` dá 7 ou mais
 
 #### AC-1503 — O modelo do juiz difere do autor, nos dois runtimes, e o instalador o grava
 - Então o mapa do instalador dá a cada juiz o papel da D10 nos dois runtimes, e `ligar-no-kit.py` os monta no `.claude/` do kit
 - E o `modelos.aplicar` grava o modelo de cada juiz pelo papel, sem tocar no que o projeto escreveu
 - E o instalador avisa quando o `principal` e o `pleno` são o mesmo modelo
-- E a skill e o roteamento dizem: autor no degrau médio ou abaixo, `juiz-forte`; autor no forte, `juiz-medio`; sem `model` por disparo
+- E o `juiz.md` diz: autor no degrau médio ou abaixo, `juiz-forte`; autor no forte, `juiz-medio`; sem `model` por disparo
 
 Verificação:
 1. `python3 tests/modelos.test.py | grep -q '^ok     papéis: os juízes seguem a tabela da D10 nos dois runtimes'` e `python3 tests/ligar-no-kit.test.py | grep -q '^ok     monta os juízes'`
 2. `python3 tests/modelos.test.py | grep -q '^ok     aplicar: cada juiz recebe o modelo do seu papel'`
 3. `python3 tests/modelos.test.py | grep -q '^ok     aviso: o mesmo modelo no principal e no pleno iguala os juízes'`
-4. `python3 tests/juiz-regra.test.py | grep -q '^ok     o modelo do juiz: forte para o autor médio, médio para o forte, sem model por disparo'`
+4. `python3 tests/juiz-prompts.test.py | grep -q '^ok     quem: forte para o autor médio, médio para o forte, sem model por disparo'`
 
-#### AC-1504 — A escada e as lentes estão no roteamento e na skill
-- Então o roteamento tem a escada: nenhum juiz na mecânica, um ou mais no desenho novo, dois ou mais na trava e segurança, três ou mais na direção do produto
-- E a conferência de plano antes da aprovação não se economiza (uma lente por risco) e a emenda que soma critérios fecha de novo com juízes
-- E as cinco lentes estão nomeadas, e o painel roda em paralelo
-
-Verificação:
-1. `python3 tests/juiz-regra.test.py | grep -q '^ok     escada: nenhum, um ou mais, dois ou mais, três ou mais'`
-2. `python3 tests/juiz-regra.test.py | grep -q '^ok     o painel antes da aprovação e a emenda fecham de novo com juízes'`
-3. `python3 tests/juiz-regra.test.py | grep -q '^ok     as cinco lentes, em paralelo'` e `python3 tests/juiz-regra.test.py | grep -c '^ok     mutação: '` dá 8 ou mais
-
-#### AC-1505 — O cruzado, a triagem e o registro estão na skill
-- Então o juiz cruzado recebe só os achados e marca cada um `CONFIRMADO` ou `REFUTADO`, com a prova da refutação
-- E a triagem é da sessão: o confirmado se corrige, o errado se rebate com argumento e a decisão do dono vira pergunta
-- E o juiz de fechamento roda até `fecha`, com teto de 3 rodadas, e o que sobrar vai ao dono
-- E cada rodada grava `## Conferência` (ou `## Conferência da emenda N`) com juízes, lente, modelo, contagem e o destino de cada achado
+#### AC-1504 — O validador calcula o painel pelo risco do plano
+- Então o validador imprime `painel:` com `coerência e execução` quando alguma tarefa tem `decidir:` ou `possui:` diferente de `-`
+- E soma `trava e segurança` quando algum `escreve:` cai em caminho de trava (`hooks/`, `opencode/plugins/`, `.githooks/`, `settings.json`, `settings.local.json`, `opencode.json` ou `verificar-*.sh`)
+- E imprime `painel: nenhum juiz (mecânica e texto)` sem nenhum dos dois, e conta um juiz por lente, não por tarefa
+- E soma à lista do kit os padrões de `spec/trava.txt` do projeto, um por linha
 
 Verificação:
-1. `python3 tests/juiz-regra.test.py | grep -q '^ok     o cruzado: só os achados, confirmado ou refutado com a prova'`
-2. `python3 tests/juiz-regra.test.py | grep -q '^ok     a triagem: corrige, rebate com argumento ou pergunta ao dono'`
-3. `python3 tests/juiz-regra.test.py | grep -q '^ok     o fechamento: até fecha, no máximo 3 rodadas'`
-4. `python3 tests/juiz-regra.test.py | grep -q '^ok     o registro: ## Conferência com juízes, lente, modelo, contagem e destino'`
+1. `grep -q 'coerência e execução' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh`
+2. `sh pecas/scripts/verificar-plano.sh docs/plans/051226-7-os-juizes-do-prumo.md | grep -q 'painel: 2 juízes · coerência e execução (T-1501, T-1506, T-1508) · trava e segurança (T-1505, T-1508)'`
+3. `grep -q 'painel: nenhum juiz (mecânica e texto)' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh`
+4. `grep -q 'spec/trava.txt' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh`
+
+#### AC-1505 — A skill e o roteamento apontam a peça, sem repetir o procedimento
+- Então a skill tem o parágrafo **Os juízes**: o contraditório proporcional, o painel do validador, o plano na fila com 1 juiz de direção, nenhum juiz na mecânica e no texto, e o procedimento em `spec/_fontes/juiz.md`
+- E a skill pede o validador, e na fila o juiz de direção, antes de levar o plano ao dono para aprovar
+- E a frase "Sem segunda opinião" da skill e do `revisao-fechamento.md` aponta **Os juízes**
+- E o roteamento diz que o `model` por disparo segue proibido no juiz, escolhido pelo agente
+- E a seção "Conduzir a fase" manda o juiz de trava sobre o diff, depois da etapa com tarefa de trava
+- E a skill não traz a triagem, o cruzado nem o registro, que moram no `juiz.md`
+
+Verificação:
+1. `python3 tests/juiz-regra.test.py | grep -q '^ok     skill: o parágrafo Os juízes aponta o painel e o juiz.md'`
+2. `python3 tests/juiz-regra.test.py | grep -q '^ok     skill: o validador e o juiz de direção antes da aprovação'`
+3. `python3 tests/juiz-regra.test.py | grep -q '^ok     a frase Sem segunda opinião aponta Os juízes'`
+4. `python3 tests/juiz-regra.test.py | grep -q '^ok     roteamento: sem model por disparo, o juiz pelo agente'`
+5. `python3 tests/juiz-regra.test.py | grep -q '^ok     conduzir: o juiz de trava sobre o diff, depois da etapa'`
+6. `python3 tests/juiz-regra.test.py | grep -q '^ok     skill: sem triagem, cruzado nem registro'` e `python3 tests/juiz-regra.test.py | grep -c '^ok     mutação: '` dá 6 ou mais
 
 #### AC-1506 — A peça chega ao projeto: manifesto, instalação e atualização
-- Então o `maquina.json` copia os quatro agentes (instância, com as lacunas de cada peça) e os dois modelos de prompt (`spec/_fontes/`)
-- E os testes de manifesto, de cópias e de instalação conferem os seis destinos novos
+- Então o `maquina.json` copia os quatro agentes (instância, com as lacunas de cada peça) e o modelo `juiz.md` (`spec/_fontes/`)
+- E os testes de manifesto, de cópias e de instalação conferem os cinco destinos novos
 - E o roteiro `ATUALIZAR.md` lista os quatro agentes entre as peças que podem faltar
 
 Verificação:
@@ -295,36 +363,43 @@ Verificação:
 1. `python3 pecas/claude/hooks/trava-pleno.test.py | grep -q 'o juiz-forte não chama ninguém'` e `python3 pecas/claude/hooks/trava-pleno.test.py | grep -q 'o juiz-medio não chama ninguém'`
 2. `python3 pecas/claude/hooks/trava-pleno.test.py | grep -q 'o pleno não chama o juiz'`
 
-#### AC-1508 — A regra está escrita onde o projeto lê, e sai da memória da sessão do dono
-- Então `DOCUMENTACAO.md`, `COMO-REPLICAR.md`, `ATUALIZAR.md` e o `CHANGELOG.md` dizem os dois agentes, o painel, o cruzado, a escada e o registro
-- E o `CLAUDE.md` do kit aponta a peça no lugar da regra solta, e diz que o painel de plano não se economiza
-- E depois que a peça entrar na `desenv`, a regra sai da memória da sessão do dono (seção `## Fechamento`)
+#### AC-1508 — A regra está escrita onde o projeto lê
+- Então `DOCUMENTACAO.md`, `COMO-REPLICAR.md`, `ATUALIZAR.md` e o `CHANGELOG.md` dizem os dois agentes, o painel calculado (com o `spec/trava.txt`), o orçamento, o cruzado e o registro
+- E o `CLAUDE.md` do kit aponta o painel do validador e a peça no lugar da regra solta
 
 Verificação:
-1. `python3 tests/juiz-regra.test.py | grep -q '^ok     a documentação: os dois agentes, o painel, o cruzado, a escada e o registro'`
-2. `python3 tests/juiz-regra.test.py | grep -q '^ok     CLAUDE.md: aponta a peça e não economiza o painel de plano'`
-3. `grep -c 'memória' docs/plans/051226-7-os-juizes-do-prumo.md` dá 1 ou mais, e o passo `## Fechamento` é feito pela sessão do dono
+1. `python3 tests/juiz-regra.test.py | grep -q '^ok     a documentação: os dois agentes, o painel, o orçamento, o cruzado e o registro'`
+2. `python3 tests/juiz-regra.test.py | grep -q '^ok     CLAUDE.md: aponta o painel do validador e a peça'`
+
+#### AC-1509 — O validador barra o achado mecânico
+- Então `escreve:` em arquivo com a marca `Gerado por` é erro, salvo se a mesma tarefa escreve na fonte que a marca aponta
+- E item de verificação com `grep` sem `!` que lê o próprio plano, com padrão sem `^` e sem `[`, é erro, e o `grep` sobre a saída de um comando passa
+
+Verificação:
+1. `grep -q 'escreve em arquivo gerado' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh`
+2. `grep -q 'verificação lê o próprio plano' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh`
 
 ## Fechamento
 
 Passos do fim do plano, que a sessão conduz (não são tarefas do grafo, porque tocam fora do repositório):
 
 1. `sh testar.sh` verde, `python3 manutencao/ligar-no-kit.py` para montar os juízes no `.claude/` do kit, e `python3
-   pecas/claude/medir-consumo.py` (as linhas `AGENTE juiz-forte` e `AGENTE juiz-medio` aparecem quando houver painel).
-2. Conferir este plano no painel que ele instala (a sessão do dono, no modelo do degrau diferente do autor do plano), e
-   gravar a `## Conferência` abaixo.
-3. **Depois que a peça entrar na `desenv`, a regra sai da memória da sessão do dono.** A sessão apaga da memória os arquivos
-   que a peça e a skill passaram a guardar (`review-com-agente-juiz.md` e, se for só a regra do juiz,
+   pecas/claude/medir-consumo.py` (o `juiz-forte` e o `juiz-medio` aparecem quando houver painel).
+2. **Depois que a peça entrar na `desenv`, a regra sai da memória da sessão do dono.** A sessão apaga da memória o que a
+   peça e a skill passaram a guardar (`review-com-agente-juiz.md` e, se for só a regra do juiz,
    `proposta-conferida-no-codigo.md`; o dono confere qual é qual) e as linhas deles no `MEMORY.md`, e deixa um ponteiro:
-   "os juízes são regra do prumo: `pecas/spec/SKILL.md`, seção Os juízes". Regra duplicada na memória e na peça deriva em
-   silêncio, como a doc diz.
+   "os juízes são regra do prumo: `spec/_fontes/juiz.md` e o `painel:` do validador". Regra duplicada na memória e na
+   peça deriva em silêncio.
 
 ## Grafo de execução
+
+As linhas citadas nos `contexto` são de 05/12/2026, e o 051226-2 as move: cada `contexto` traz também o nome (função,
+campo ou frase), e o executor acha o trecho pelo nome.
 
 ```plano
 limite: 3
 devs: 1
-justificativa: 8 tarefas em 4 etapas; a etapa 1 abre o gerador, o corpo do juiz e a trava (arquivos disjuntos); a skill e a doc esperam o corpo e os modelos de prompt, e a doc é a última, porque descreve o que as outras escrevem
+justificativa: 9 tarefas; a etapa 1 abre o gerador, o corpo do juiz e o validador, em arquivos disjuntos; o modelo de prompt espera o formato do juiz e o painel do validador; a skill espera o modelo; a doc é a última, porque descreve o que as outras escrevem
 
 ### T-1500 — O gerador faz dois agentes de um corpo só [pendente]
 - refs: AC-1501
@@ -332,20 +407,20 @@ justificativa: 8 tarefas em 4 etapas; a etapa 1 abre o gerador, o corpo do juiz 
 - escreve: manutencao/gerar-agentes.py, tests/agentes.test.py
 - possui: -
 - le: -
-- contexto: D12; manutencao/gerar-agentes.py:57-69 (`gerar` lê `nome + ".md"`) e :72-81 (`saidas` lista os `.md`); o molde do caso é tests/agentes.test.py:36-46, com `gerar.FONTE` trocado por uma fonte temporária com `corpo.md` e dois cabeçalhos de runtime; o count de tests/agentes.test.py:36 ("9 cópias") não muda aqui, é da T-1502
-- prova: `CORPO_COMPARTILHADO` existe e vale só para as chaves dele; com a fonte temporária, o gerador faz as duas saídas do mesmo corpo e não faz saída do corpo sem cabeçalho; os 9 agentes de hoje saem iguais (`--verificar` sai 0); mutante: sem a tabela, o caso do corpo compartilhado falha
+- contexto: D12; manutencao/gerar-agentes.py, `gerar` (:57-69, lê `nome + ".md"`) e `saidas` (:72-81, lista os `.md`); o molde do caso é tests/agentes.test.py:36-46, com `gerar.FONTE` trocado por uma fonte temporária com `corpo.md` e dois cabeçalhos de runtime; o count de tests/agentes.test.py:36 ("9 cópias") não muda aqui, é da T-1502
+- prova: `CORPO_COMPARTILHADO` existe e vale só para as chaves dele; com a fonte temporária, o gerador faz as duas saídas do mesmo corpo e não faz saída do corpo sem cabeçalho; os agentes de hoje saem iguais (`--verificar` sai 0); mutante: sem a tabela, o caso do corpo compartilhado falha
 - verifica: python3 manutencao/gerar-agentes.py --verificar && python3 tests/agentes.test.py
 - executor: mecanico
 - decidir: -
 
-### T-1501 — O corpo do juiz e as regras de isenção, prova e formato congeladas [pendente]
+### T-1501 — O corpo do juiz: isenção, prova, orçamento e formato congelados [pendente]
 - refs: AC-1500
 - depende: -
 - escreve: manutencao/agentes/juiz.md, tests/juiz.test.py
 - possui: formato-do-juiz
 - le: -
 - contexto: D1, D2, D6, D11, D16 e o texto decidido do corpo (as sete regras e os dois formatos de retorno); o molde do corpo é manutencao/agentes/levantamento.md (nota do OpenCode, ## Fonte de verdade, ## Regras de execução, ## Retorno); o molde do teste é tests/etapa.test.py:20-60 (`ler`, `conferir`, mutação por `replace`) e tests/agentes.test.py:111-118 (campos na ordem); o teste lê só `manutencao/agentes/juiz.md` nesta tarefa, as geradas são da T-1502
-- prova: os cinco casos do AC-1500, cada um com a frase da regra e seu mutante (a frase trocada reprova a regra): isenção, ceticismo, só leitura, prova, formato (com o VEREDITO, o LIMITE e o cruzado); sete mutantes ao todo
+- prova: os seis casos do AC-1500, cada regra com a sua frase e o seu mutante (a frase trocada reprova a regra): isenção, ceticismo, só leitura, prova, escopo, orçamento, nada fora da lente e o formato (com o VEREDITO, o LIMITE e o cruzado); oito mutantes ao todo
 - verifica: python3 tests/juiz.test.py
 - executor: pleno
 - decidir: pergunta: cada regra se congela por frase fixa | por regex tolerante à redação, de modo que o teste reprove a regra trocada e não a vírgula
@@ -356,21 +431,21 @@ justificativa: 8 tarefas em 4 etapas; a etapa 1 abre o gerador, o corpo do juiz 
 - escreve: manutencao/agentes/frontmatter/claude/juiz-forte.yml, manutencao/agentes/frontmatter/claude/juiz-medio.yml, manutencao/agentes/frontmatter/opencode/juiz-forte.yml, manutencao/agentes/frontmatter/opencode/juiz-medio.yml, pecas/claude/agents/juiz-forte.md, pecas/claude/agents/juiz-medio.md, pecas/opencode/agents/juiz-forte.md, pecas/opencode/agents/juiz-medio.md, tests/agentes.test.py, tests/juiz.test.py
 - possui: -
 - le: -
-- contexto: D10, D11, D12 e o texto decidido dos cabeçalhos; o corpo `manutencao/agentes/juiz.md` e o formato de retorno são da T-1501, que esta depende (o arquivo `tests/juiz.test.py` é dela); os moldes são manutencao/agentes/frontmatter/claude/levantamento.yml e frontmatter/opencode/navegador.yml (permission com edit, write, task e webfetch em deny); a geração é `python3 manutencao/gerar-agentes.py`, nunca à mão; tests/agentes.test.py:36 ("9 cópias") passa ao número de hoje mais 4 (confira o valor com `grep -n 'len(mapa)' tests/agentes.test.py`: 13 sem o condutor do 051226-2, 15 com ele), e as linhas :111-118 (formato `## Retorno` com 15 linhas e os campos STATUS...) e :121 (regra a, "Nada fora do critério" e "vai a `RESTA`") passam a pular `juiz-forte` e `juiz-medio`, que têm o formato do painel e têm o caso próprio em tests/juiz.test.py
-- prova: o gerador faz as quatro peças e `--verificar` sai 0; os juízes não têm Edit nem Write, têm teto 30, e o modelo de cada um é o da tabela da D10 nos dois runtimes; o manifesto do teste de agentes está no número novo; mutante: `Edit` somado ao `tools` do juiz reprova o caso
+- contexto: D10, D11, D12 e o texto decidido dos cabeçalhos; o corpo `manutencao/agentes/juiz.md` e o `tests/juiz.test.py` são da T-1501; os moldes são manutencao/agentes/frontmatter/claude/levantamento.yml e frontmatter/opencode/navegador.yml (permission com edit, write, task e webfetch em deny); a geração é `python3 manutencao/gerar-agentes.py`, nunca à mão; tests/agentes.test.py:36 ("9 cópias") passa ao número de hoje mais 4 (confira com `grep -n 'len(mapa)' tests/agentes.test.py`: 13 sem o condutor do 051226-2, 15 com ele), e os casos do formato `## Retorno` (:111-118) e da regra a (:121, "Nada fora do critério" e "vai a `RESTA`") passam a pular `juiz-forte` e `juiz-medio`, que têm o formato do painel e o caso próprio em tests/juiz.test.py
+- prova: o gerador faz as quatro peças e `--verificar` sai 0; os juízes não têm Edit nem Write, têm teto 20, e o modelo de cada um é o da tabela da D10 nos dois runtimes; o manifesto do teste de agentes está no número novo; mutante: `Edit` somado ao `tools` do juiz reprova o caso
 - verifica: python3 manutencao/gerar-agentes.py && python3 manutencao/gerar-agentes.py --verificar && python3 tests/agentes.test.py && python3 tests/juiz.test.py
 - executor: mecanico
 - decidir: -
 
-### T-1503 — Os modelos de prompt juiz.md e juiz-cruzado.md [pendente]
-- refs: AC-1502
-- depende: T-1501
-- motivo_depende: os dois prompts citam o formato de retorno do corpo do juiz, que a T-1501 define (contrato formato-do-juiz)
-- escreve: pecas/spec/templates/juiz.md, pecas/spec/templates/juiz-cruzado.md, tests/juiz-prompts.test.py
+### T-1503 — O modelo juiz.md: quando, quem, os dois prompts, a triagem e o registro [pendente]
+- refs: AC-1502, AC-1503
+- depende: T-1501, T-1508
+- motivo_depende: o modelo cita o formato de retorno do corpo (T-1501, contrato formato-do-juiz) e a linha `painel:` do validador (T-1508, contrato painel-do-validador)
+- escreve: pecas/spec/templates/juiz.md, tests/juiz-prompts.test.py
 - possui: -
-- le: formato-do-juiz
-- contexto: D1, D2, D6, D11 e o texto decidido dos dois prompts; o molde dos dois é pecas/spec/templates/revisao-fechamento.md inteiro (nota de abertura, parágrafo com `<...>`, bloco de retorno); o molde do teste é tests/etapa.test.py:192-196 (checa a entrada do manifesto) e tests/skill-spec.test.py:53-60 (lê o template); nesta tarefa o teste lê só os dois modelos, o manifesto é da T-1504
-- prova: os três casos do AC-1502; mutantes: sem a lente entre os `<...>` do `juiz.md`, sem "só os achados" no cruzado, sem a prova da refutação e sem o teto reprovam cada um o seu caso
+- le: formato-do-juiz, painel-do-validador
+- contexto: D3 a D8, D11, D13 e o texto decidido do modelo (as cinco partes); o molde é pecas/spec/templates/revisao-fechamento.md inteiro (nota de abertura, parágrafo com `<...>`, bloco de retorno); o molde do teste é tests/skill-spec.test.py:53-60 (lê o template); o prompt do painel não repete o corpo: sem "edite" e sem o bloco de retorno; nesta tarefa o teste lê só o modelo, o manifesto é da T-1504
+- prova: os quatro casos do AC-1502 e o "quem" do AC-1503; mutantes: sem a fila com 1 juiz de direção, sem a trava sobre o diff, sem a lente entre os `<...>`, com "nunca edite" no prompt do painel, sem "só o achado" no cruzado, sem as duas saídas do `LIMITE` e sem o fechamento só com `BLOQUEIA` reprovam cada um o seu caso
 - verifica: python3 tests/juiz-prompts.test.py
 - executor: mecanico
 - decidir: -
@@ -378,12 +453,12 @@ justificativa: 8 tarefas em 4 etapas; a etapa 1 abre o gerador, o corpo do juiz 
 ### T-1504 — O manifesto, o mapa de modelos, o aviso e os testes de instalação [pendente]
 - refs: AC-1503, AC-1506
 - depende: T-1502, T-1503
-- motivo_depende: o teste de manifesto confere que cada origem existe no kit, e as duas origens `spec/_fontes/` são os modelos de prompt que a T-1503 cria
+- motivo_depende: o teste de manifesto confere que cada origem existe no kit, e a origem `spec/_fontes/juiz.md` é o modelo que a T-1503 cria
 - escreve: maquina.json, instalador/modelos.py, manutencao/ligar-no-kit.py, tests/manifesto.test.py, tests/modelos.test.py, tests/ligar-no-kit.test.py, tests/instalar-copias.test.py, tests/instalacao.test.sh, tests/juiz.test.py
 - possui: -
 - le: -
-- contexto: D10, D13 e o texto do aviso; maquina.json:403 e :447 (as entradas da `etapa`, molde das quatro novas: sinal `claude` ou `opencode`, `executavel: false`, lacunas `<NOME DO PROJETO>` mais o `<MODELO_...>` do papel de cada agente) e :331 (a entrada de `revisao-fechamento.md`, molde das duas de `spec/_fontes/`, `lacunas: []`); instalador/modelos.py:46-52 (`AGENTES_POR_PAPEL`: quatro linhas novas pela tabela da D10) e :128 (`avisos`: soma o aviso, sem trocar os de hoje); manutencao/ligar-no-kit.py:36 (`AGENTES`, só o Claude: `juiz-forte` principal, `juiz-medio` pleno; se o 051226-2 a trocou pelo import do mapa, não há o que editar nela); tests/manifesto.test.py:43-60 (`COPIAS_PASSO_6`: seis linhas novas), tests/instalar-copias.test.py:19-27 (`HARNESS`), tests/instalacao.test.sh:91-97 (a lista de instâncias), tests/ligar-no-kit.test.py:56-65 (a lista montada e o modelo de cada agente), tests/modelos.test.py:111-141 (molde do caso de `aplicar` por papel); os casos novos têm os nomes do AC-1503 e do AC-1506; o caso do manifesto vai em tests/juiz.test.py, que a T-1502 deixou pronto
-- prova: o manifesto copia os quatro agentes e os dois prompts; o mapa dá a cada juiz o papel da D10; `aplicar` grava o modelo pelo papel e preserva o que o projeto escreveu; o aviso sai com `principal` igual a `pleno`; mutante: o `juiz-forte` do Claude no papel `pleno` reprova o caso do mapa
+- contexto: D10, D13 e o texto do aviso; maquina.json, as entradas da `etapa` (:403 e :447, molde das quatro novas: sinal `claude` ou `opencode`, `executavel: false`, lacunas `<NOME DO PROJETO>` mais o `<MODELO_...>` do papel de cada agente) e a de `revisao-fechamento.md` (:331, molde da de `spec/_fontes/juiz.md`, `lacunas: []`); instalador/modelos.py, `AGENTES_POR_PAPEL` (:46-52, quatro linhas novas pela tabela da D10) e `avisos` (:128, soma o aviso sem trocar os de hoje); manutencao/ligar-no-kit.py, `AGENTES` (:36, só o Claude: `juiz-forte` principal, `juiz-medio` pleno; se o 051226-2 a trocou pelo import do mapa, não há o que editar); tests/manifesto.test.py, `COPIAS_PASSO_6` (:43-60, cinco linhas novas), tests/instalar-copias.test.py, `HARNESS` (:19-27), tests/instalacao.test.sh (:91-97, a lista de instâncias), tests/ligar-no-kit.test.py (:56-65, a lista montada e o modelo de cada agente), tests/modelos.test.py (:111-141, molde do caso de `aplicar` por papel); os casos novos têm os nomes do AC-1503 e do AC-1506; o caso do manifesto vai em tests/juiz.test.py
+- prova: o manifesto copia os quatro agentes e o modelo; o mapa dá a cada juiz o papel da D10; `aplicar` grava o modelo pelo papel e preserva o que o projeto escreveu; o aviso sai com `principal` igual a `pleno`; mutante: o `juiz-forte` do Claude no papel `pleno` reprova o caso do mapa
 - verifica: python3 tests/manifesto.test.py && python3 tests/lacunas.test.py && python3 tests/modelos.test.py && python3 tests/ligar-no-kit.test.py && python3 tests/instalar-copias.test.py && python3 tests/juiz.test.py && python3 tests/instalar.test.py
 - executor: mecanico
 - decidir: -
@@ -394,24 +469,24 @@ justificativa: 8 tarefas em 4 etapas; a etapa 1 abre o gerador, o corpo do juiz 
 - escreve: pecas/claude/hooks/trava-pleno.py, pecas/claude/hooks/trava-pleno.test.py
 - possui: -
 - le: -
-- contexto: D14; pecas/claude/hooks/trava-pleno.py:29 (o `DESCE`; a docstring :4-18 diz que agente fora dele não é conferido) e o molde do caso, pecas/claude/hooks/trava-pleno.test.py:92 (`barra(agente="navegador", de="pleno", ...)`) e a função `barra` (:40-42)
+- contexto: D14; pecas/claude/hooks/trava-pleno.py, o `DESCE` (:29; a docstring :4-18 diz que agente fora dele não é conferido), e o molde do caso, pecas/claude/hooks/trava-pleno.test.py:92 (`barra(agente="navegador", de="pleno", ...)`) e a função `barra` (:40-42)
 - prova: o `juiz-forte` e o `juiz-medio` chamando qualquer agente saem 2 com "só se desce"; o `pleno` chamando o juiz sai 2 pelo mesmo motivo; mutante: sem as duas chaves novas no `DESCE`, o caso do juiz passa a sair 0 e reprova
 - verifica: python3 pecas/claude/hooks/trava-pleno.test.py
 - executor: mecanico
 - decidir: -
 
-### T-1506 — A skill, o roteamento e a revisão: quando o painel roda, a escada, o modelo, o cruzado, a triagem e o registro [pendente]
-- refs: AC-1503, AC-1504, AC-1505
-- depende: T-1501, T-1503
-- motivo_depende: a skill cita os dois modelos de prompt (T-1503) e o formato de retorno do corpo (T-1501) pelo nome
+### T-1506 — A skill, o roteamento e a revisão apontam a peça [pendente]
+- refs: AC-1505
+- depende: T-1503, T-1508
+- motivo_depende: a skill aponta o modelo `juiz.md` (T-1503) e a linha `painel:` do validador (T-1508, contrato painel-do-validador)
 - escreve: pecas/spec/SKILL.md, pecas/spec/templates/roteamento.md, pecas/spec/templates/revisao-fechamento.md, tests/juiz-regra.test.py
-- possui: escada-dos-juizes
-- le: formato-do-juiz
-- contexto: D3 a D8, D10, D11, D13 e o texto decidido da seção "Os juízes" e do parágrafo `**Juízes.**`; pecas/spec/SKILL.md:154-171 ("O passo de revisão", a tabela de severidade em :164-171) e :160 (a frase que muda), :173 (onde a seção nova termina); pecas/spec/templates/roteamento.md:86 (o parágrafo do esforço, depois do qual entra o `**Juízes.**`); pecas/spec/templates/revisao-fechamento.md:4-5 (a mesma frase); o molde do teste é tests/skill-spec.test.py:48-90 (`secao`, `paragrafo`) e :513-515 (o caso e a mutação do parágrafo `**A aprovação vira status.**`); o teste novo mora num arquivo próprio, porque o skill-spec.test.py é de outros planos
-- prova: os doze casos dos AC-1503 (o do modelo do juiz), AC-1504 e AC-1505, cada um com mutante: sem "juiz-forte" para o autor médio, sem "sem `model` por disparo", sem a escada de três degraus, sem "uma lente por risco", sem a emenda, sem as lentes, sem "só os achados" no cruzado, sem "REFUTADO", sem "rebate com argumento", sem o teto de 3 rodadas, sem `## Conferência da emenda`, sem a contagem por severidade
+- possui: -
+- le: painel-do-validador
+- contexto: D5, D9, D10 e o texto decidido da skill e do roteamento; pecas/spec/SKILL.md, a seção "Conduzir a fase" (pelo nome; ali entra a frase do juiz de trava), "O passo de revisão" (:154-171), a frase "Sem segunda opinião" (:160) e `## Manter a spec verdadeira` (:173), antes do qual entra o parágrafo; pecas/spec/templates/roteamento.md, o parágrafo do esforço do executor (:86); pecas/spec/templates/revisao-fechamento.md:4-5; o molde do teste é tests/skill-spec.test.py:48-90 (`secao`, `paragrafo`) e :513-515 (caso e mutação de um parágrafo); o teste mora em arquivo próprio, porque o skill-spec.test.py é de outros planos
+- prova: os seis casos do AC-1505, cada um com mutante: sem "proporcional", sem `spec/_fontes/juiz.md`, sem o juiz de direção antes da aprovação, sem "sem `model` por disparo" no roteamento, sem o juiz de trava em "Conduzir a fase", e a palavra "cruzado" posta na skill reprova o caso de não repetir
 - verifica: python3 tests/juiz-regra.test.py && python3 tests/skill-spec.test.py && python3 tests/etapa.test.py
 - executor: pleno
-- decidir: código não lido: em que linha do SPECIFY ou do PLAN a skill pede a aprovação ao dono (a frase `SKILL.md:46`, "Aprovar o plano aprova essa edição", é uma pista, não a regra), para pôr nela a frase que dispara o painel antes do pedido
+- decidir: código não lido: em que linha da skill o plano vai ao dono para aprovar (a frase `SKILL.md:46`, "Aprovar o plano aprova essa edição", é uma pista, não a regra), para pôr ali a frase do validador e do juiz de direção
 
 ### T-1507 — A documentação, o roteiro de atualização, o CLAUDE.md do kit e o CHANGELOG [pendente]
 - refs: AC-1506, AC-1508
@@ -420,16 +495,42 @@ justificativa: 8 tarefas em 4 etapas; a etapa 1 abre o gerador, o corpo do juiz 
 - escreve: docs/DOCUMENTACAO.md, COMO-REPLICAR.md, ATUALIZAR.md, CHANGELOG.md, CLAUDE.md, tests/juiz-regra.test.py
 - possui: -
 - le: -
-- contexto: a escada e o texto da skill são da T-1506 (o arquivo `tests/juiz-regra.test.py` é dela); o texto decidido do CHANGELOG; ache cada trecho pela frase, não pela linha (as linhas de hoje: docs/DOCUMENTACAO.md:165 e :345 (a lista dos subagentes), :578-590 (a tabela dos papéis, linha nova `Juiz`), :1223 e :1238 (as peças copiadas) e :1815; COMO-REPLICAR.md:84-87 e :328-333; ATUALIZAR.md:92-100 (a lista `for alvo in`, uma linha por agente, no molde da `etapa`), :135 (a regex dos executores prometidos ganha `juiz-forte|juiz-medio`), :175 e :247; CHANGELOG.md:7); o `CLAUDE.md:11-12` troca a regra solta por "Juízes: a regra está na peça `juiz` e em `pecas/spec/SKILL.md` (Os juízes); no painel de plano, antes de o dono aprovar, não se economiza juiz, e achado sem prova não conta"; tests/etapa.test.py:278-300 lê a linha de lacunas do ATUALIZAR.md que começa por "| `.claude/agents/mecanico.md`": não mexer nessa linha, acrescentar uma linha nova para os juízes; os casos de doc vão em tests/juiz-regra.test.py, que a T-1506 deixou pronto
-- prova: a documentação diz os dois agentes, o painel, o cruzado, a escada e o registro; o roteiro lista os quatro; o `CLAUDE.md` aponta a peça; o CHANGELOG tem a entrada em `## Não lançado`; `tests/etapa.test.py` segue verde; mutante: sem `juiz-forte` na lista do roteiro o caso reprova
+- contexto: o `tests/juiz-regra.test.py` é da T-1506; o texto decidido do CHANGELOG; ache cada trecho pela frase, não pela linha: docs/DOCUMENTACAO.md, a lista dos subagentes (:165 e :345), a tabela dos papéis (:578-590, linha nova `Juiz`), as peças copiadas (:1223 e :1238) e :1815, mais o `painel:`, o `spec/trava.txt` e as duas checagens da D17 do validador; COMO-REPLICAR.md:84-87 e :328-333; ATUALIZAR.md, a lista `for alvo in` (:92-100, uma linha por agente, no molde da `etapa`), a regex dos executores prometidos (:135, ganha `juiz-forte|juiz-medio`), :175 e :247; CHANGELOG.md, `## Não lançado` (:7); o `CLAUDE.md` do kit troca a regra solta ("Juiz só para desenho novo ou trava...") por "Juízes: o painel é o que `verificar-plano.sh` imprime, e o procedimento está em `pecas/spec/templates/juiz.md`; plano na fila, 1 juiz de direção. Achado sem prova não conta: é dispensado, com o motivo."; tests/etapa.test.py:278-300 lê a linha do ATUALIZAR.md que começa por "| `.claude/agents/mecanico.md`": não mexer nela, acrescentar uma linha nova para os juízes
+- prova: a documentação diz os dois agentes, o painel calculado, o orçamento, o cruzado e o registro; o roteiro lista os quatro; o `CLAUDE.md` aponta o painel e a peça; o CHANGELOG tem a entrada em `## Não lançado`; `tests/etapa.test.py` segue verde; mutante: sem `juiz-forte` na lista do roteiro, o caso reprova
 - verifica: python3 tests/juiz-regra.test.py && python3 tests/etapa.test.py && python3 tests/manifesto.test.py && sh pecas/scripts/verificar-plano.sh docs/plans/051226-7-os-juizes-do-prumo.md
 - executor: mecanico
 - decidir: -
+
+### T-1508 — O validador calcula o painel e barra o achado mecânico [pendente]
+- refs: AC-1504, AC-1509
+- depende: -
+- escreve: pecas/scripts/verificar-plano.sh, pecas/scripts/verificar.test.sh
+- possui: painel-do-validador
+- le: -
+- contexto: D5, D17 e o texto decidido da saída; pecas/scripts/verificar-plano.sh: a raiz do projeto (:24), os campos (`campo == "escreve"`, `"possui"` e `"decidir"`, :259-273), a checagem do `escreve` (:113-126), a `Verificação:` do AC (:196-199 e :501-513) e as linhas de etapa (`linha = "  etapa "`, :581), depois das quais entra o `painel:`; a marca de gerado é a linha `<!-- Gerado por manutencao/gerar-agentes.py a partir de manutencao/agentes/. Editar a fonte, não esta cópia. -->` (pecas/claude/agents/mecanico.md:10); o projeto pode ter `spec/trava.txt` (um padrão ERE por linha, `#` comenta), lido a partir da raiz; sem ele, só a lista do kit; o teste é pecas/scripts/verificar.test.sh (128 casos hoje, resumo na última linha), e os casos novos seguem o molde dos que lá estão
+- prova: casos novos no verificar.test.sh: `decidir:` e `possui:` dão coerência; `escreve:` em `hooks/` e em `verificar-*.sh` dão trava, e um padrão de `spec/trava.txt` numa raiz temporária também; tarefa mecânica dá `painel: nenhum juiz (mecânica e texto)`; três tarefas de trava dão um juiz; `escreve:` em arquivo com a marca dá erro, e com a fonte na mesma tarefa passa; `grep` sem `!` que lê o próprio plano, sem âncora, dá erro, e `! grep`, padrão com `^`, o truque `[o]` e `grep` sobre a saída de um comando que recebe o plano passam; neste plano, a saída é a do AC-1504; mutantes: sem `hooks/` no padrão de trava, o caso da trava falha; sem a exceção da fonte, o caso da regeração falha
+- verifica: sh pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar-plano.sh docs/plans/051226-7-os-juizes-do-prumo.md
+- executor: pleno
+- decidir: pergunta: o alvo e o padrão de cada grep da verificação saem por regex no próprio awk | por um passo em sh antes dele; nos dois, `! grep`, o padrão com âncora ou colchete e o grep sobre a saída de um comando passam, e o grep sem âncora sobre o próprio plano cai
 ```
 
 ## Conferência
 
-(a rodada deste plano entra aqui, pelo painel que ele instala: a sessão do dono confere antes de pedir a aprovação.)
+Na fila, em 06/12/2026, pela D5: o validador e 1 juiz de `direção`, sem conferir linha.
+
+Painel: `plano ok`, 9 tarefas em 4 etapas; na fila, só `direção`.
+`direção` · Sonnet (`general-purpose`, porque os agentes juiz ainda não existem) · 0 BLOQUEIA, 3 CORRIGE, 2 NOTA (3 chamadas, 3 ferramentas, 136k de contexto lido)
+
+- Aceitos: o que a sessão faz com o `LIMITE` (D7: uma rodada só do que ficou sem conferir, ou o dono); a lista de
+  caminhos de trava do kit não enxerga o risco do projeto (D5 e T-1508: `spec/trava.txt`); o dono pode pedir `direção`
+  em qualquer plano (D5); a descrição dos juízes entra em toda sessão e fica curta (D9).
+- Aceito com outra correção: a trava se julgava antes de o código existir. O juiz pediu um juiz a mais sobre o diff; o
+  juiz de trava muda de hora e julga o diff depois da etapa (D5), e o painel fica em 2.
+- Rebatidos: nenhum. Ao dono: nada.
+- Fechamento: não roda, porque não houve `BLOQUEIA` (D7).
+
+Antes da primeira etapa: `coerência e execução` sobre o plano; depois da etapa 1, `trava e segurança` sobre o diff da
+T-1505 e da T-1508; no `general-purpose`, no modelo do degrau diferente do autor.
 
 ## Execução
 
