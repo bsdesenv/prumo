@@ -119,15 +119,409 @@ Verificação:
 
 ## Estudo
 
-A T-1200 preenche esta seção: o comando e a saída de cada contagem, o script (`python3 -I`, só leitura dos
-`.jsonl`, no próprio plano e fora da árvore), a tabela das negações e as linhas no formato do AC-1200:
+Medido em 06/12/2026 sobre as transcrições da sessão f8f6f29c, na máquina da frente B: a conversa e as 11 etapas
+(`agentType` `etapa` no `.meta.json` de `subagents/`). Os 2 scripts abaixo só leem os `.jsonl` (`python3 -I`); para
+rodar, salvar cada um fora da árvore e chamar com `<pasta de projeto da frente B>/<sessão f8f6f29c>` (a pasta da
+sessão, com o `.jsonl` dela ao lado). Rótulos: `f8f6f29c` é a conversa, `f8f6f29c/agent-<id>` cada etapa.
 
-`Respostas (estudo): <transcrição> | com ferramenta <n> | de uma só <n> | dependentes <n> | independentes <n> | comando: <o comando>`
-`Amostra (estudo): <transcrição> | acertos <n>/<m> | divergências: <onde a regra errou>`
-`Erros (estudo): da sessão f8f6f29c | erros <n> | negações do ambiente <N> | comando: <o ERROS do medidor>`
-`Negação (estudo): <k>/<N> | agente: <principal|etapa|pleno|mecanico> | comando: <o comando> | trava: <hook, mensagem, arquivo:linha> | instrução: <arquivo:linha>`
-`Pares repetidos (estudo): <trava e instrução, quantas vezes>, ou nenhum`
-`Causa (estudo): dependentes | independentes | mistas`
+### As respostas de uma ferramenta só
+
+Uma resposta é um `message.id` com ao menos um `tool_use`; "de uma só" é a que tem exatamente um. O script aplica a
+regra da D2 ao pé da letra: a resposta é dependente se o `input` das chamadas da resposta seguinte tem um trecho de 8
+ou mais caracteres (com 6 alfanuméricos) que está no resultado e não estava em nada da conversa antes dele
+(mensagens, anexos, inputs e resultados anteriores); sem resposta seguinte com chamada, é independente. O medidor
+confere a contagem: `LOTE` dá a `etapa` com n=217 e 92.2% de respostas de uma só (200 de 217) e a `principal` com
+n=81 e 63.0% (51 de 81), e o script dá os mesmos números abaixo.
+
+Comando e saída (`--amostra` imprime a amostra de cada transcrição, com o veredito da regra):
+
+```
+python3 -I estudo.py <pasta de projeto da frente B>/<sessão f8f6f29c>
+f8f6f29c | com ferramenta 81 | de uma so 51 | dependentes 12 | independentes 39 | sem chamada seguinte 11
+f8f6f29c/agent-a0dfd789befbb9b3b | com ferramenta 12 | de uma so 10 | dependentes 1 | independentes 9 | sem chamada seguinte 2
+f8f6f29c/agent-a158a5e53c44f91a3 | com ferramenta 16 | de uma so 15 | dependentes 2 | independentes 13 | sem chamada seguinte 2
+f8f6f29c/agent-a2be6e9db47935a6f | com ferramenta 44 | de uma so 39 | dependentes 2 | independentes 37 | sem chamada seguinte 6
+f8f6f29c/agent-a30686af90774d950 | com ferramenta 14 | de uma so 14 | dependentes 3 | independentes 11 | sem chamada seguinte 2
+f8f6f29c/agent-a36be91042f03992b | com ferramenta 18 | de uma so 17 | dependentes 2 | independentes 15 | sem chamada seguinte 1
+f8f6f29c/agent-a5b4dadff88d299dd | com ferramenta 14 | de uma so 13 | dependentes 2 | independentes 11 | sem chamada seguinte 1
+f8f6f29c/agent-a73366dd3f162b16e | com ferramenta 15 | de uma so 13 | dependentes 2 | independentes 11 | sem chamada seguinte 1
+f8f6f29c/agent-a7f4c549d99c64f30 | com ferramenta 17 | de uma so 16 | dependentes 4 | independentes 12 | sem chamada seguinte 2
+f8f6f29c/agent-a8ec71f59689fc160 | com ferramenta 15 | de uma so 13 | dependentes 0 | independentes 13 | sem chamada seguinte 2
+f8f6f29c/agent-aae71092c5b8d075e | com ferramenta 13 | de uma so 13 | dependentes 1 | independentes 12 | sem chamada seguinte 1
+f8f6f29c/agent-aba33a9c080a556b2 | com ferramenta 39 | de uma so 37 | dependentes 11 | independentes 26 | sem chamada seguinte 4
+etapas (soma) | com ferramenta 217 | de uma so 200 | dependentes 30 | independentes 170 | sem chamada seguinte 24
+```
+
+Respostas (estudo): f8f6f29c | com ferramenta 81 | de uma só 51 | dependentes 12 | independentes 39 | comando: python3 -I estudo.py <pasta de projeto da frente B>/<sessão f8f6f29c>
+Respostas (estudo): f8f6f29c/agent-a0dfd789befbb9b3b | com ferramenta 12 | de uma só 10 | dependentes 1 | independentes 9 | comando: python3 -I estudo.py <pasta de projeto da frente B>/<sessão f8f6f29c>
+Respostas (estudo): f8f6f29c/agent-a158a5e53c44f91a3 | com ferramenta 16 | de uma só 15 | dependentes 2 | independentes 13 | comando: python3 -I estudo.py <pasta de projeto da frente B>/<sessão f8f6f29c>
+Respostas (estudo): f8f6f29c/agent-a2be6e9db47935a6f | com ferramenta 44 | de uma só 39 | dependentes 2 | independentes 37 | comando: python3 -I estudo.py <pasta de projeto da frente B>/<sessão f8f6f29c>
+Respostas (estudo): f8f6f29c/agent-a30686af90774d950 | com ferramenta 14 | de uma só 14 | dependentes 3 | independentes 11 | comando: python3 -I estudo.py <pasta de projeto da frente B>/<sessão f8f6f29c>
+Respostas (estudo): f8f6f29c/agent-a36be91042f03992b | com ferramenta 18 | de uma só 17 | dependentes 2 | independentes 15 | comando: python3 -I estudo.py <pasta de projeto da frente B>/<sessão f8f6f29c>
+Respostas (estudo): f8f6f29c/agent-a5b4dadff88d299dd | com ferramenta 14 | de uma só 13 | dependentes 2 | independentes 11 | comando: python3 -I estudo.py <pasta de projeto da frente B>/<sessão f8f6f29c>
+Respostas (estudo): f8f6f29c/agent-a73366dd3f162b16e | com ferramenta 15 | de uma só 13 | dependentes 2 | independentes 11 | comando: python3 -I estudo.py <pasta de projeto da frente B>/<sessão f8f6f29c>
+Respostas (estudo): f8f6f29c/agent-a7f4c549d99c64f30 | com ferramenta 17 | de uma só 16 | dependentes 4 | independentes 12 | comando: python3 -I estudo.py <pasta de projeto da frente B>/<sessão f8f6f29c>
+Respostas (estudo): f8f6f29c/agent-a8ec71f59689fc160 | com ferramenta 15 | de uma só 13 | dependentes 0 | independentes 13 | comando: python3 -I estudo.py <pasta de projeto da frente B>/<sessão f8f6f29c>
+Respostas (estudo): f8f6f29c/agent-aae71092c5b8d075e | com ferramenta 13 | de uma só 13 | dependentes 1 | independentes 12 | comando: python3 -I estudo.py <pasta de projeto da frente B>/<sessão f8f6f29c>
+Respostas (estudo): f8f6f29c/agent-aba33a9c080a556b2 | com ferramenta 39 | de uma só 37 | dependentes 11 | independentes 26 | comando: python3 -I estudo.py <pasta de projeto da frente B>/<sessão f8f6f29c>
+
+Soma das etapas: com ferramenta 217, de uma só 200, dependentes 30, independentes 170 (85%). Das 170, 24 são a última
+resposta com ferramenta, sem chamada seguinte; sem elas são 146 de 176 (83%), e a causa pela regra não muda. Somando a
+conversa (que a `Respostas` também traz), são 251 de uma só, 42 dependentes e 209 independentes (83%).
+
+### A amostra, conferida à mão
+
+A amostra de cada transcrição é de m = min(20, as de uma só dela), espaçada igual na ordem da transcrição (a posição
+`#q` é a do `[q/m]` da saída de `--amostra`). **Acerto** é o veredito da regra coincidir com a leitura à mão: a chamada
+seguinte podia ter saído na mesma resposta que esta, sem ver o resultado? Na leitura à mão, a chamada seguinte é
+dependente quando: **N** usa um número de linha lido do resultado (o `grep -n '^#'` e depois o `sed -n a,bp`); **E**
+age sobre um estado que a anterior deixou (o agente em primeiro plano que terminou, o arquivo escrito, o Read antes do
+Edit, a ferramenta que o ToolSearch carregou); **P** executa o que o resultado manda, só vem se ele deu verde, ou leva
+o hash de 7 caracteres que ele deu (o commit depois do portão, o relatório do commit); **R** repete por causa do
+resultado (nova tentativa depois da negação ou do erro, nova espera porque a anterior não terminou). A regra, que só vê
+trecho copiado de 8 ou mais caracteres, não enxerga N, E, P nem R. **F** é o contrário: o trecho copiado é
+coincidência (formatação, nome que a conversa já sabia) e a regra disse dependente sem ser. As divergências abaixo são
+as posições onde a regra errou, com a letra do que a leitura à mão viu; a regra disse independente em todas, menos nas
+marcadas F.
+
+Amostra (estudo): f8f6f29c | acertos 17/20 | divergências: #6 P, #8 E, #9 F
+Amostra (estudo): f8f6f29c/agent-a0dfd789befbb9b3b | acertos 5/10 | divergências: #2 N, #4 E, #6 R, #8 P, #9 P
+Amostra (estudo): f8f6f29c/agent-a158a5e53c44f91a3 | acertos 9/15 | divergências: #2 N, #3 F, #5 E, #12 P, #13 R, #14 E
+Amostra (estudo): f8f6f29c/agent-a2be6e9db47935a6f | acertos 16/20 | divergências: #2 N, #6 R, #7 R, #10 P
+Amostra (estudo): f8f6f29c/agent-a30686af90774d950 | acertos 11/14 | divergências: #2 N, #5 E, #13 P
+Amostra (estudo): f8f6f29c/agent-a36be91042f03992b | acertos 8/17 | divergências: #2 N, #5 E, #7 P, #9 R, #10 E, #12 R, #13 R, #14 R, #16 P
+Amostra (estudo): f8f6f29c/agent-a5b4dadff88d299dd | acertos 6/13 | divergências: #2 N, #5 E, #8 R, #9 E, #10 R, #11 P, #12 P
+Amostra (estudo): f8f6f29c/agent-a73366dd3f162b16e | acertos 6/13 | divergências: #2 N, #4 N, #8 P, #9 E, #10 P, #11 R, #12 P
+Amostra (estudo): f8f6f29c/agent-a7f4c549d99c64f30 | acertos 10/16 | divergências: #2 N, #5 F, #9 R, #13 P, #14 P, #15 P
+Amostra (estudo): f8f6f29c/agent-a8ec71f59689fc160 | acertos 7/13 | divergências: #3 P, #4 E, #7 R, #8 R, #11 P, #12 P
+Amostra (estudo): f8f6f29c/agent-aae71092c5b8d075e | acertos 7/13 | divergências: #2 N, #4 E, #9 R, #10 R, #11 P, #12 P
+Amostra (estudo): f8f6f29c/agent-aba33a9c080a556b2 | acertos 14/20 | divergências: #7 E, #10 N, #12 E, #14 R, #18 E, #19 E
+
+Soma da amostra das etapas: 99 acertos em 164 (60%). A leitura à mão acha 85 dependentes e 79 independentes (48%) nas
+164, contra os 24 dependentes que a regra viu nelas. As divergências das etapas são 65: P 20, R 17, E 15, N 11, F 2.
+Seis das 11 etapas ficam abaixo de 60%, e 10 das 11 abaixo de 80%, o limite da D2; a conversa passa, com 85%, e o
+condutor da etapa 11 (agent-a2be6e9db47935a6f) empata nos 80%, que não é menor que 80%.
+
+### As negações do ambiente da sessão inteira
+
+O N é o que o medidor dá hoje, na sessão toda (a conversa e as 34 transcrições de subagente: 11 etapa, 4 pleno e 19
+mecanico): o `classe_erro` do medidor, copiado no `negacoes.py`, classifica cada `tool_result`, e a mesma contagem
+sai do script (`classes: {'ambiente': 16, 'falha': 12}`).
+
+```
+cd <raiz do worktree da frente B> && python3 <raiz do kit>/pecas/claude/medir-consumo.py --sessao f8f6f29c | grep ^ERROS
+ERROS 28, ~2M de contexto desperdicado | negacao do ambiente 16 | saida diferente de zero 12 | por ferramenta: Bash 25, Edit 2, Monitor 1 | Bash, negacao do ambiente: sed 6, grep 5, cat 2, echo 1, mkdir 1 | Bash, saida diferente de zero: sleep 2, mkdir 2, sed 2, for 1, pkill 1
+```
+
+Erros (estudo): da sessão f8f6f29c | erros 28 | negações do ambiente 16 | comando: cd <raiz do worktree da frente B> && python3 <raiz do kit>/pecas/claude/medir-consumo.py --sessao f8f6f29c | grep ^ERROS
+
+Por agente: etapa 6, pleno 5, mecanico 4, principal 1. Por trava: trava-escrita 10, safety-net 5, modo automático 1. O
+`grep -rn` com várias pastas e sem `--include` que o 051226-5 deu de exemplo está aqui: é o par C (4 de 16), e o
+safety-net o negou com a mesma mensagem ("arquivo intocavel - busca recursiva em …"). A mesma negação voltou duas vezes,
+hoje, nesta própria tarefa, num checkout da `desenv`, com `grep -r` sem `--include`.
+
+Negação (estudo): 1/16 | agente: principal | comando: echo '- [Comunicado sem lembrete](comunicado-sem-lembrete.md) — …' >> <MEMORY.md da memória do projeto>; grep -nE 'T-…' pecas/claude/medir-consumo.py (com cut e head), numa resposta com 3 chamadas (Agent, Write, Bash) | trava: não é hook do kit: o classificador do modo automático do Claude Code (toolDenialKind automode-unavailable), "another call in this response was changed after auto mode reviewed it ... Issue the Bash call again in a response of its own" | instrução: CLAUDE.md:16 e pecas/spec/templates/operacao-barata.md:23 (lote: chamadas independentes na mesma resposta); f8f6f29c:1392-1394 são as 3 chamadas da resposta, e a negação pede reemitir a Bash sozinha
+Negação (estudo): 2/16 | agente: etapa (etapa 5, T-706) | comando: grep -nw "KIT\|GIT\|__file__" instalador/borda/migracao.py; sed -i 's/^### T-706 \(.*\) \[pendente\]$/### T-706 \1 [concluida]/' docs/plans/041226-5-componentes-do-atualizar.md && grep -n …; sh testar.sh > <scratchpad>/gate.txt … | trava: hook 2 do PreToolUse:Bash (trava-escrita, pecas/claude/hooks/trava-escrita.py:30-32 a mensagem, :160-161 a saída 2, só com agent_type; ligada em pecas/claude/settings.json:165): "dentro de subagente, arquivo do projeto se escreve com Edit ou Write, não pelo Bash (sed -i em docs/plans/041226-5-componentes-do-atualizar.md)" | instrução: manutencao/agentes/etapa.md:34 e pecas/spec/SKILL.md:135 mandam marcar a tarefa [concluida] no bloco, sem dizer o meio; o prompt da etapa (f8f6f29c/agent-a0dfd789befbb9b3b:1) também não o diz, e nenhuma peça do kit que a etapa carrega cita a trava (grep de trava-escrita, "Edit ou Write" e "pelo Bash" em manutencao/agentes/*.md, pecas/spec/SKILL.md, CLAUDE.md e pecas/spec/templates/{operacao-barata,roteamento}.md: 0)
+Negação (estudo): 3/16 | agente: pleno (T-702) | comando: mkdir -p instalador/nucleo instalador/borda instalador/tela; cat > instalador/nucleo/__init__.py <<'EOF' … (e os __init__.py da borda e da tela, em heredoc) | trava: hook 2 do PreToolUse:Bash (trava-escrita, pecas/claude/hooks/trava-escrita.py:30-32 a mensagem, :160-161 a saída 2, só com agent_type; ligada em pecas/claude/settings.json:165): "dentro de subagente, arquivo do projeto se escreve com Edit ou Write, não pelo Bash (redireção em instalador/nucleo/__init__.py)" | instrução: f8f6f29c/agent-a133967ca619e4583:1, o prompt da T-702 manda criar instalador/{nucleo,borda,tela}/__init__.py ("escreve (só estes, nada fora): …"), sem dizer o meio; manutencao/agentes/pleno.md não o diz, e operacao-barata.md:32-33 até aceita o heredoc ("ou pelo Write, ou pelo heredoc") e não estava no contexto do worker (0 ocorrências de heredoc antes da negação)
+Negação (estudo): 4/16 | agente: etapa (etapa 8, T-709) | comando: sed -i 's/^### T-709 — … \[pendente\]$/### T-709 — … [concluida]/' docs/plans/041226-5-componentes-do-atualizar.md && git add … && git commit … | trava: hook 2 do PreToolUse:Bash (trava-escrita, pecas/claude/hooks/trava-escrita.py:30-32 a mensagem, :160-161 a saída 2, só com agent_type; ligada em pecas/claude/settings.json:165): "dentro de subagente, arquivo do projeto se escreve com Edit ou Write, não pelo Bash (sed -i em docs/plans/041226-5-componentes-do-atualizar.md)" | instrução: manutencao/agentes/etapa.md:34 e pecas/spec/SKILL.md:135 mandam marcar a tarefa [concluida] no bloco, sem dizer o meio; o prompt da etapa (f8f6f29c/agent-a158a5e53c44f91a3:1) também não o diz, e nenhuma peça do kit que a etapa carrega cita a trava (grep de trava-escrita, "Edit ou Write" e "pelo Bash" em manutencao/agentes/*.md, pecas/spec/SKILL.md, CLAUDE.md e pecas/spec/templates/{operacao-barata,roteamento}.md: 0)
+Negação (estudo): 5/16 | agente: pleno (T-704) | comando: cat > instalador/nucleo/caminhos.py <<'EOF' … (o módulo novo, em heredoc) | trava: hook 2 do PreToolUse:Bash (trava-escrita, pecas/claude/hooks/trava-escrita.py:30-32 a mensagem, :160-161 a saída 2, só com agent_type; ligada em pecas/claude/settings.json:165): "dentro de subagente, arquivo do projeto se escreve com Edit ou Write, não pelo Bash (redireção em instalador/nucleo/caminhos.py)" | instrução: f8f6f29c/agent-a2a56e3953487259c:1, o prompt da T-704 manda criar os módulos novos de instalador/ ("T-704 — O kit e o git vão para a borda"), sem dizer o meio; manutencao/agentes/pleno.md não o diz, e operacao-barata.md:32-33 até aceita o heredoc ("ou pelo Write, ou pelo heredoc") e não estava no contexto do worker (0 ocorrências de heredoc antes da negação)
+Negação (estudo): 6/16 | agente: pleno (T-704) | comando: grep -n "\bdt\b" atualizar.py; sed -i '/^import hashlib$/d;/^import stat$/d' atualizar.py && sed -n 68,92p atualizar.py && python3 tests/atualizar-caracterizacao.test.py | trava: hook 2 do PreToolUse:Bash (trava-escrita, pecas/claude/hooks/trava-escrita.py:30-32 a mensagem, :160-161 a saída 2, só com agent_type; ligada em pecas/claude/settings.json:165): "dentro de subagente, arquivo do projeto se escreve com Edit ou Write, não pelo Bash (sed -i em atualizar.py)" | instrução: f8f6f29c/agent-a2a56e3953487259c:1, o prompt da T-704 manda tirar de atualizar.py o que foi movido, sem dizer o meio; manutencao/agentes/pleno.md não o diz, e operacao-barata.md:32-33 até aceita o heredoc ("ou pelo Write, ou pelo heredoc") e não estava no contexto do worker (0 ocorrências de heredoc antes da negação)
+Negação (estudo): 7/16 | agente: etapa (etapa 9, T-710) | comando: sed -i 's/^### T-710 — … \[pendente\]$/### T-710 — … [concluida]/' docs/plans/041226-5-componentes-do-atualizar.md && grep -n "^### T-710" docs/plans/041226-5-componentes-do-atualizar.md | trava: hook 2 do PreToolUse:Bash (trava-escrita, pecas/claude/hooks/trava-escrita.py:30-32 a mensagem, :160-161 a saída 2, só com agent_type; ligada em pecas/claude/settings.json:165): "dentro de subagente, arquivo do projeto se escreve com Edit ou Write, não pelo Bash (sed -i em docs/plans/041226-5-componentes-do-atualizar.md)" | instrução: manutencao/agentes/etapa.md:34 e pecas/spec/SKILL.md:135 mandam marcar a tarefa [concluida] no bloco, sem dizer o meio; o prompt da etapa (f8f6f29c/agent-a36be91042f03992b:1) também não o diz, e nenhuma peça do kit que a etapa carrega cita a trava (grep de trava-escrita, "Edit ou Write" e "pelo Bash" em manutencao/agentes/*.md, pecas/spec/SKILL.md, CLAUDE.md e pecas/spec/templates/{operacao-barata,roteamento}.md: 0)
+Negação (estudo): 8/16 | agente: mecanico (tarefa avulsa da sessão, três comunicados e o plano) | comando: grep -n "^CONFERE\|…" tests/atualizar.test.py; …; grep -rln "41,7\|41\.7%" --exclude-dir=.git . 2>/dev/null; … | trava: hook 1 do PreToolUse:Bash (safety-net, pecas/claude/hooks/safety-net.sh:663-665 a mensagem; ligado em pecas/claude/settings.json:160): "arquivo intocavel - busca recursiva em <pasta> le <o log da própria trava, claude/hooks/safety-net.log>, da lista do .claude/settings.json. Estreite o diretorio, use --include, ou exclua: --exclude=safety-net.log" | instrução: f8f6f29c/agent-a457d6861d89e1136:1, o prompt da tarefa manda corrigir o plano e conferir o texto ("Os 41,7% são do histórico inteiro, não da frente B"), sem dizer o meio; nenhuma instrução carregada manda ou proíbe grep -r (grep em manutencao/agentes, pecas/spec e CLAUDE.md: 0), e a mensagem da trava só chega depois da negação
+Negação (estudo): 9/16 | agente: pleno (T-701) | comando: cat >> tests/atualizar-caracterizacao.test.py <<'E' … (o corpo traz código de teste com shutil.rmtree( dentro do heredoc) | trava: hook 1 do PreToolUse:Bash (safety-net, pecas/claude/hooks/safety-net.sh:893 a regra de payload de interpretador; ligado em pecas/claude/settings.json:160): "shutil.rmtree() em payload de interpretador - apaga arvore de diretorio" | instrução: f8f6f29c/agent-a48378598b19c724c:1, o prompt da T-701 manda escrever o teste de caracterização com mutantes, sem dizer o meio; nenhuma peça cita a regra do safety-net sobre payload de interpretador, e o corpo do heredoc é um arquivo de teste, não um payload a executar
+Negação (estudo): 10/16 | agente: pleno (T-701) | comando: python3 tests/atualizar-caracterizacao.test.py; git show 9c3af29:atualizar.py e cmp; …; grep -rln "atualizar-ajustes" --include=* . 2>/dev/null; … | trava: hook 1 do PreToolUse:Bash (safety-net, pecas/claude/hooks/safety-net.sh:663-665 a mensagem; ligado em pecas/claude/settings.json:160): "arquivo intocavel - busca recursiva em <pasta> le <o log da própria trava, claude/hooks/safety-net.log>, da lista do .claude/settings.json. Estreite o diretorio, use --include, ou exclua: --exclude=safety-net.log" | instrução: f8f6f29c/agent-a48378598b19c724c:1, o prompt da T-701 manda o teste de caracterização, sem citar busca em árvore; o --include=* não estreita nada, sem dizer o meio; nenhuma instrução carregada manda ou proíbe grep -r (grep em manutencao/agentes, pecas/spec e CLAUDE.md: 0), e a mensagem da trava só chega depois da negação
+Negação (estudo): 11/16 | agente: etapa (etapa 6, T-707) | comando: sed -i 's/^### T-707 — … \[pendente\]$/### T-707 — … [concluida]/' docs/plans/041226-5-componentes-do-atualizar.md && grep -n '^### T-707' … && (sh testar.sh > <scratchpad>/testar.log …) | trava: hook 2 do PreToolUse:Bash (trava-escrita, pecas/claude/hooks/trava-escrita.py:30-32 a mensagem, :160-161 a saída 2, só com agent_type; ligada em pecas/claude/settings.json:165): "dentro de subagente, arquivo do projeto se escreve com Edit ou Write, não pelo Bash (sed -i em docs/plans/041226-5-componentes-do-atualizar.md)" | instrução: manutencao/agentes/etapa.md:34 e pecas/spec/SKILL.md:135 mandam marcar a tarefa [concluida] no bloco, sem dizer o meio; o prompt da etapa (f8f6f29c/agent-a5b4dadff88d299dd:1) também não o diz, e nenhuma peça do kit que a etapa carrega cita a trava (grep de trava-escrita, "Edit ou Write" e "pelo Bash" em manutencao/agentes/*.md, pecas/spec/SKILL.md, CLAUDE.md e pecas/spec/templates/{operacao-barata,roteamento}.md: 0)
+Negação (estudo): 12/16 | agente: mecanico (T-710) | comando: sed -i '/^import subprocess$/d' tests/settings.test.py && git ls-files -s … && chmod --reference=tests/escolhas.test.py tests/settings.test.py; python3 tests/atualizar-caracterizacao.test.py … | trava: hook 2 do PreToolUse:Bash (trava-escrita, pecas/claude/hooks/trava-escrita.py:30-32 a mensagem, :160-161 a saída 2, só com agent_type; ligada em pecas/claude/settings.json:165): "dentro de subagente, arquivo do projeto se escreve com Edit ou Write, não pelo Bash (sed -i em tests/settings.test.py)" | instrução: f8f6f29c/agent-a5f09479fce07e0b0:1, o prompt da T-710 manda criar tests/settings.test.py no molde de tests/fonte.test.py, sem dizer o meio; manutencao/agentes/mecanico.md não o diz, e operacao-barata.md:32-33 até aceita o heredoc ("ou pelo Write, ou pelo heredoc") e não estava no contexto do worker (0 ocorrências de heredoc antes da negação)
+Negação (estudo): 13/16 | agente: etapa (etapa 7, T-708) | comando: sed -i '426s/\[pendente\]/[concluida]/' docs/plans/041226-5-componentes-do-atualizar.md && git add … && git commit -q -m "refactor(atualizar): T-708 …" && … | trava: hook 2 do PreToolUse:Bash (trava-escrita, pecas/claude/hooks/trava-escrita.py:30-32 a mensagem, :160-161 a saída 2, só com agent_type; ligada em pecas/claude/settings.json:165): "dentro de subagente, arquivo do projeto se escreve com Edit ou Write, não pelo Bash (sed -i em docs/plans/041226-5-componentes-do-atualizar.md)" | instrução: manutencao/agentes/etapa.md:34 e pecas/spec/SKILL.md:135 mandam marcar a tarefa [concluida] no bloco, sem dizer o meio; o prompt da etapa (f8f6f29c/agent-a73366dd3f162b16e:1) também não o diz, e nenhuma peça do kit que a etapa carrega cita a trava (grep de trava-escrita, "Edit ou Write" e "pelo Bash" em manutencao/agentes/*.md, pecas/spec/SKILL.md, CLAUDE.md e pecas/spec/templates/{operacao-barata,roteamento}.md: 0)
+Negação (estudo): 14/16 | agente: mecanico (T-707) | comando: grep -n "desligada\|shutil\|…" atualizar.py; grep -rn "atualizar\.\(desligada\|…\)" tests/ manutencao/ pecas/ instalador/ 2>/dev/null; … | trava: hook 1 do PreToolUse:Bash (safety-net, pecas/claude/hooks/safety-net.sh:663-665 a mensagem; ligado em pecas/claude/settings.json:160): "arquivo intocavel - busca recursiva em <pasta> le <o log da própria trava, claude/hooks/safety-net.log>, da lista do .claude/settings.json. Estreite o diretorio, use --include, ou exclua: --exclude=safety-net.log" | instrução: f8f6f29c/agent-a8cba0900ce824a84:1, o prompt da T-707 manda mover as funções do diagnóstico e conferir os usos ("os usos internos (atualizar.py:175, 577, …) seguem funcionando"); o pecas/ da busca passa pelo log da trava, sem dizer o meio; nenhuma instrução carregada manda ou proíbe grep -r (grep em manutencao/agentes, pecas/spec e CLAUDE.md: 0), e a mensagem da trava só chega depois da negação
+Negação (estudo): 15/16 | agente: etapa (etapa 4, T-705) | comando: sed -i 's/^### T-705 — … \[pendente\]$/### T-705 — … [concluida]/' docs/plans/041226-5-componentes-do-atualizar.md && grep -n "^### T-705" … && git log -3 --format='%s%n%b' | trava: hook 2 do PreToolUse:Bash (trava-escrita, pecas/claude/hooks/trava-escrita.py:30-32 a mensagem, :160-161 a saída 2, só com agent_type; ligada em pecas/claude/settings.json:165): "dentro de subagente, arquivo do projeto se escreve com Edit ou Write, não pelo Bash (sed -i em docs/plans/041226-5-componentes-do-atualizar.md)" | instrução: manutencao/agentes/etapa.md:34 e pecas/spec/SKILL.md:135 mandam marcar a tarefa [concluida] no bloco, sem dizer o meio; o prompt da etapa (f8f6f29c/agent-a8ec71f59689fc160:1) também não o diz, e nenhuma peça do kit que a etapa carrega cita a trava (grep de trava-escrita, "Edit ou Write" e "pelo Bash" em manutencao/agentes/*.md, pecas/spec/SKILL.md, CLAUDE.md e pecas/spec/templates/{operacao-barata,roteamento}.md: 0)
+Negação (estudo): 16/16 | agente: mecanico (T-711) | comando: grep -rn "_mod\.\(entradas\|ganchos\|…\)" --include=*.py . ; grep -rln "entradas(\|ganchos(\|…" . --include=* 2>/dev/null; … | trava: hook 1 do PreToolUse:Bash (safety-net, pecas/claude/hooks/safety-net.sh:663-665 a mensagem; ligado em pecas/claude/settings.json:160): "arquivo intocavel - busca recursiva em <pasta> le <o log da própria trava, claude/hooks/safety-net.log>, da lista do .claude/settings.json. Estreite o diretorio, use --include, ou exclua: --exclude=safety-net.log" | instrução: f8f6f29c/agent-aabd86df8eb602ccd:1, o prompt da T-711 manda mover entradas, ganchos e confere para instalador/nucleo/hooks.py ("repita o mesmo padrão"), e o próprio prompt diz "editar só pelo Edit ou Write", sem dizer o meio; nenhuma instrução carregada manda ou proíbe grep -r (grep em manutencao/agentes, pecas/spec e CLAUDE.md: 0), e a mensagem da trava só chega depois da negação
+
+Pares repetidos (estudo): (A) trava-escrita × a etapa marca [concluida] no plano com sed -i, e a peça só diz marcar, sem o meio: 6 de 16 (#2, #4, #7, #11, #13, #15), todas da etapa, em 6 das 11 etapas, e cada uma custa a negação, o Read do plano e o Edit; (B) trava-escrita × prompt de worker que manda criar ou editar arquivo sem dizer o meio: 4 de 16 (#3, #5, #6 do pleno e #12 do mecanico); (C) safety-net (busca recursiva que passa pelo log da trava) × prompt de worker que manda achar usos sem dizer --include: 4 de 16 (#8, #14, #16 do mecanico e #10 do pleno), com o --include=* ou o --exclude-dir=.git que não estreitam; únicos, sem repetição: #9 (safety-net.sh:893 sobre o corpo de um heredoc de teste) e #1 (o modo automático, numa resposta de 3 chamadas); o par da etapa é o A
+
+### A causa do lote
+
+Pela regra da D2: as independentes são 170 de 200 nas etapas (85%) e 209 de 251 somando a conversa (83%), bem acima
+dos 30% do ramo 2; mas a taxa de acerto da amostra fica abaixo de 80% em 10 das 11 etapas, o que é o ramo 3. A
+regra não decide, e a decisão é do dono.
+
+Causa (estudo): mistas
+
+O que a leitura à mão deixa para o dono ler, sem decidir: nas etapas, a regra vê 15% de dependência e a leitura à mão
+vê 52% nas 164 da amostra, e o que a regra não vê é estado (E), portão e relatório do hash (P), repetição (R) e número
+de linha (N). As 79 que a leitura à mão acha independentes são sobretudo as leituras de abertura da etapa (o
+`verificar-plano` e o `git status`, o `grep` do plano, os `sed -n` das seções, os `grep` do código) e a espera pelo
+portão. É leitura da amostra, não decisão: os ramos de "Se a causa se prova" ficam como estão até o ok do dono.
+
+### Os scripts
+
+`estudo.py` (as respostas e a regra da D2; `--amostra` imprime a amostra):
+
+```python
+#!/usr/bin/env python3
+"""Estudo 051226-5 / T-1200: respostas de uma ferramenta so, dependentes ou independentes (regra da D2).
+
+uso: python3 -I estudo.py <pasta da sessao> [--amostra]
+  <pasta da sessao> = <pasta de projeto>/<id da sessao> (a pasta, sem o .jsonl; o <id>.jsonl fica ao lado)
+So leitura dos .jsonl. Rotulo: <id curto> para a conversa, <id curto>/agent-<id> para cada etapa.
+"""
+import json
+import os
+import re
+import sys
+
+PULA = {"signature", "uuid", "parentUuid", "id", "tool_use_id", "hash", "promptId", "sessionId", "agentId",
+        "timestamp", "requestId", "shapeHash", "caller", "model", "stop_reason", "type", "role"}
+N = 8  # tamanho minimo do trecho (D2)
+
+
+def textos(o, saida):
+    """Todo texto de um valor JSON (menos os campos de identidade da linha), para a conversa e para o input."""
+    if isinstance(o, str):
+        saida.append(o)
+    elif isinstance(o, list):
+        for x in o:
+            textos(x, saida)
+    elif isinstance(o, dict):
+        for k, v in o.items():
+            if k not in PULA:
+                textos(v, saida)
+    return saida
+
+
+def janelas(s):
+    return {s[i:i + N] for i in range(len(s) - N + 1)}
+
+
+def trecho_util(t):
+    """Trecho que serve de caminho, id, hash ou nome: 8 caracteres sem branco e ao menos 6 alfanumericos."""
+    t = t.strip()
+    return len(t) >= N and sum(c.isalnum() for c in t) >= 6
+
+
+def comum_novo(resultado, entrada, antes):
+    """Trechos maximais do resultado com 8+ caracteres que estao no input e nao estavam na conversa antes."""
+    ent = set()
+    for e in entrada:
+        ent |= janelas(e)
+    achados = []
+    for r in resultado:
+        i, n = 0, len(r) - N + 1
+        while i < n:
+            w = r[i:i + N]
+            if w in ent and w not in antes:
+                j = i + 1
+                while j < n and r[j:j + N] in ent and r[j:j + N] not in antes:
+                    j += 1
+                t = r[i:j + N - 1]
+                if trecho_util(t) and t not in achados:
+                    achados.append(t)
+                i = j
+            else:
+                i += 1
+    return achados
+
+
+def respostas(caminho):
+    """As linhas do .jsonl e as respostas (uma por message.id) em ordem, cada uma com seus tool_use."""
+    linhas = []
+    for l in open(caminho, encoding="utf-8"):
+        try:
+            linhas.append(json.loads(l))
+        except ValueError:
+            pass
+    ordem, por_id = [], {}
+    for i, o in enumerate(linhas):
+        m = o.get("message") or {}
+        if o.get("type") != "assistant" or not isinstance(m.get("content"), list):
+            continue
+        mid = m.get("id")
+        if mid not in por_id:
+            por_id[mid] = {"id": mid, "usos": [], "linha": i}
+            ordem.append(mid)
+        for b in m["content"]:
+            if isinstance(b, dict) and b.get("type") == "tool_use":
+                if not any(u["id"] == b.get("id") for u in por_id[mid]["usos"]):
+                    por_id[mid]["usos"].append(b)
+    return linhas, [por_id[k] for k in ordem]
+
+
+def classificar(caminho):
+    linhas, resp = respostas(caminho)
+    com = [r for r in resp if r["usos"]]
+    # linha do resultado de cada tool_use
+    onde = {}
+    for i, o in enumerate(linhas):
+        c = (o.get("message") or {}).get("content")
+        if o.get("type") == "user" and isinstance(c, list):
+            for b in c:
+                if isinstance(b, dict) and b.get("type") == "tool_result":
+                    onde.setdefault(b.get("tool_use_id"), (i, b))
+    # a conversa antes de cada linha, em janelas de 8 caracteres, cumulativa
+    acumulado = set()
+    # percorre as linhas uma vez e responde a pergunta de cada resultado na ordem, com a conversa de antes
+    perguntas = {}
+    uma = [r for r in com if len(r["usos"]) == 1]
+    for r in uma:
+        uso = r["usos"][0]
+        if uso["id"] not in onde:
+            continue
+        li = onde[uso["id"]][0]
+        k = resp.index(r)
+        seguinte = resp[k + 1] if k + 1 < len(resp) else None
+        perguntas.setdefault(li, []).append((r, seguinte))
+    saida = {}
+    for i, o in enumerate(linhas):
+        if i in perguntas:
+            for r, seg in perguntas[i]:
+                uso = r["usos"][0]
+                res = textos(onde[uso["id"]][1].get("content"), [])
+                if seg is None or not seg["usos"]:
+                    saida[r["id"]] = ("independente", [], uso, res, seg)
+                    continue
+                ent = [t for u in seg["usos"] for t in textos(u.get("input"), [])]
+                ach = comum_novo(res, ent, acumulado)
+                saida[r["id"]] = ("dependente" if ach else "independente", ach, uso, res, seg)
+        # esta linha passa a ser conversa para as seguintes (o resultado em si entra depois da pergunta)
+        for t in textos(o, []):
+            acumulado |= janelas(t)
+    return com, uma, saida
+
+
+def main():
+    pasta = sys.argv[1].rstrip("/")
+    amostra = "--amostra" in sys.argv
+    curto = os.path.basename(pasta)[:8]
+    alvos = [(curto, pasta + ".jsonl")]
+    sub = os.path.join(pasta, "subagents")
+    for f in sorted(os.listdir(sub)):
+        if f.endswith(".meta.json"):
+            meta = json.load(open(os.path.join(sub, f), encoding="utf-8"))
+            if meta.get("agentType") == "etapa":
+                a = f[: -len(".meta.json")]
+                alvos.append((f"{curto}/{a}", os.path.join(sub, a + ".jsonl")))
+    tot = [0, 0, 0, 0, 0]
+    for rot, caminho in alvos:
+        com, uma, saida = classificar(caminho)
+        dep = sum(1 for v in saida.values() if v[0] == "dependente")
+        ind = sum(1 for v in saida.values() if v[0] == "independente")
+        seg = sum(1 for v in saida.values() if v[0] == "independente" and (v[4] is None or not v[4]["usos"]))
+        print(f"{rot} | com ferramenta {len(com)} | de uma so {len(uma)} | dependentes {dep} | independentes {ind}"
+              f" | sem chamada seguinte {seg}")
+        if rot != curto:
+            tot = [a + b for a, b in zip(tot, (len(com), len(uma), dep, ind, seg))]
+        if amostra:
+            ids = [r["id"] for r in uma if r["id"] in saida]
+            m = min(20, len(uma))
+            passo = len(ids) / m if m else 1
+            for q in range(m):
+                mid = ids[int(q * passo)]
+                v, ach, uso, res, seg_ = saida[mid]
+                ent = " ".join(textos(seg_["usos"][0].get("input"), [])) if seg_ and seg_["usos"] else "(sem chamada)"
+                cur = " ".join(textos(uso.get("input"), []))
+                print(f"  [{q + 1}/{m}] {mid[-6:]} {v.upper()} {uso.get('name')}: {cur[:90]!r}")
+                print(f"      resultado: {' '.join(res)[:90]!r}")
+                print(f"      seguinte: {ent[:110]!r}")
+                print(f"      trechos novos: {[t[:60] for t in ach][:4]}")
+                if v == "independente" and seg_ and seg_["usos"]:
+                    ja = comum_novo(res, textos(seg_["usos"][0].get("input"), []), set())
+                    print(f"      em comum, mas ja na conversa: {[t[:50] for t in ja][:4]}")
+    print(f"etapas (soma) | com ferramenta {tot[0]} | de uma so {tot[1]} | dependentes {tot[2]} | independentes {tot[3]}"
+          f" | sem chamada seguinte {tot[4]}")
+
+
+main()
+```
+
+`negacoes.py` (as negações do ambiente, com a mesma classificação do medidor):
+
+```python
+#!/usr/bin/env python3
+"""Estudo 051226-5 / T-1200: as negacoes do ambiente da sessao inteira (a mesma classe_erro do medidor).
+
+uso: python3 -I negacoes.py <pasta da sessao>   (a pasta <pasta de projeto>/<id>, com o <id>.jsonl ao lado)
+So leitura dos .jsonl.
+"""
+import json
+import os
+import re
+import sys
+
+NEGACAO_USUARIO = {"user-rejected", "interrupted"}
+TEXTO_USUARIO = re.compile(r"doesn't want to proceed|interrupted by user", re.I)
+
+
+def classe_erro(o, b, texto):  # copia de pecas/claude/medir-consumo.py:473-480
+    kind = o.get("toolDenialKind")
+    if kind:
+        return "usuario" if kind in NEGACAO_USUARIO else "ambiente"
+    inicio = texto[:400]
+    negado = "has been denied" in inicio
+    if not (b.get("is_error") or negado):
+        return None
+    if TEXTO_USUARIO.search(inicio):
+        return "usuario"
+    return "ambiente" if negado else "falha"
+
+
+def texto_de(c):
+    if isinstance(c, list):
+        return "".join(x.get("text", "") for x in c if isinstance(x, dict))
+    return c if isinstance(c, str) else json.dumps(c, ensure_ascii=False)
+
+
+def main():
+    pasta = sys.argv[1].rstrip("/")
+    curto = os.path.basename(pasta)[:8]
+    alvos = [(curto, "principal", pasta + ".jsonl")]
+    sub = os.path.join(pasta, "subagents")
+    for f in sorted(os.listdir(sub)):
+        if f.endswith(".meta.json"):
+            a = f[: -len(".meta.json")]
+            tipo = json.load(open(os.path.join(sub, f), encoding="utf-8")).get("agentType")
+            alvos.append((f"{curto}/{a}", tipo, os.path.join(sub, a + ".jsonl")))
+    achados, contados = [], set()
+    for rot, tipo, caminho in alvos:
+        linhas = []
+        for l in open(caminho, encoding="utf-8"):
+            try:
+                linhas.append(json.loads(l))
+            except ValueError:
+                pass
+        usos = {}
+        for i, o in enumerate(linhas):
+            c = (o.get("message") or {}).get("content")
+            if not isinstance(c, list):
+                continue
+            for b in c:
+                if not isinstance(b, dict):
+                    continue
+                if b.get("type") == "tool_use":
+                    usos[b.get("id")] = (b.get("name"), b.get("input") or {})
+                elif b.get("type") == "tool_result":
+                    texto = texto_de(b.get("content"))
+                    cl = classe_erro(o, b, texto)
+                    tid = b.get("tool_use_id")
+                    if cl and (tid is None or tid not in contados):
+                        contados.add(tid)
+                        achados.append((cl, rot, tipo, i + 1, usos.get(tid, ("?", {})), texto, o.get("toolDenialKind")))
+    por = {}
+    for a in achados:
+        por[a[0]] = por.get(a[0], 0) + 1
+    print("classes:", por)
+    n = 0
+    for cl, rot, tipo, ln, (nome, inp), texto, kind in achados:
+        if cl != "ambiente":
+            continue
+        n += 1
+        cmd = inp.get("command") or inp.get("file_path") or json.dumps(inp, ensure_ascii=False)
+        print(f"--- {n} | {rot} | agente {tipo} | linha {ln} | {nome} | kind {kind}")
+        print("CMD:", cmd[:400].replace("\n", " ⏎ "))
+        print("MSG:", texto[:420].replace("\n", " ⏎ "))
+
+
+main()
+```
 
 ## Se a causa se prova: o que a correção precisa
 
@@ -157,7 +551,7 @@ devs: 1
 justificativa: 2 tarefas em arquivos disjuntos (o estudo escreve só este plano, o medidor escreve só o medidor e o teste dele), as duas de decisão que o plano não fixou; a ordem entre elas não importa
 motivo_serial: -
 
-### T-1200 — O estudo: as respostas de uma ferramenta só e as negações da sessão [pendente]
+### T-1200 — O estudo: as respostas de uma ferramenta só e as negações da sessão [concluida]
 - refs: AC-1200
 - depende: -
 - escreve: docs/plans/051226-5-o-custo-da-etapa.md
