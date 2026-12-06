@@ -205,6 +205,14 @@ Depois, `<PR ou MR>` para `<branch de deploy>`. O check de release do CI fica ve
 que chega lá não tem tag `v*`; o hook `pre-push` recusa o mesmo caso no push direto. Escape dos
 hooks: `--no-verify`, o do próprio git.
 
+**Título pendente.** Enquanto a versão não sai, o `CHANGELOG.md` tem o título `## Não lançado` no topo, com as entradas desde a última tag. O título da versão (`## X.Y.Z`) só nasce no lançamento, nunca antes.
+
+Duas linhas deste arquivo são lidas pelo `frentes.sh`. A `ci:` traz o comando do CI, que sai 0 em verde, 3 em pendente e qualquer outro código em vermelho, ou `-` quando o projeto não tem CI. A `integracao:` traz a branch em que as frentes se integram; sem a linha, vale a branch padrão do kit (`desenv`).
+
+ci: <comando do CI, ou - quando o projeto não tem CI>
+
+integracao: <branch de integração, ex.: desenv>
+
 ---
 
 ## Plano, parecer e destino de arquivo novo

@@ -1658,7 +1658,7 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - decidir: pergunta: no runtime em que a medida mostrar que a cadeia não roda, o condutor é o laço de execuções pelo Bash (opencode run) | a sessão principal conduz sem condutor, com o aviso de contexto
 - frente: 2
 
-### T-923 — O roteamento para N frentes e o convencoes com o título pendente e a linha ci [pendente]
+### T-923 — O roteamento para N frentes e o convencoes com o título pendente e a linha ci [concluida]
 - refs: AC-910, AC-914, AC-940, AC-943
 - depende: T-900, T-901
 - motivo_depende: o roteamento põe o condutor no degrau pleno, pelo que a T-901 mediu
