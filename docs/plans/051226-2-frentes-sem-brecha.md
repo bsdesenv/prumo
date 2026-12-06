@@ -1614,7 +1614,7 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - executor: mecanico
 - frente: 2
 
-### T-921 — A skill: o arquivo vivo, o registro da frente, os comunicados endereçados, os ids e o depois [pendente]
+### T-921 — A skill: o arquivo vivo, o registro da frente, os comunicados endereçados, os ids e o depois [concluida]
 - refs: AC-914, AC-920, AC-922, AC-940, AC-943, AC-944, AC-953
 - depende: T-900
 - escreve: pecas/spec/SKILL.md, tests/skill-spec.test.py
