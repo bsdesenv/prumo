@@ -43,6 +43,9 @@ Não repetida aqui, porque duplicata deriva em silêncio. Ler antes de executar:
 11. **Parar só em** bloqueio, portão vermelho após nova tentativa, decisão do dono (merge, tag, publicação, cota, direção) ou limite de uso. Fora disso, seguir até fechar a etapa. Decisão do dono não se toma: `STATUS: bloqueado` com a pergunta em `RESTA`.
 12. **Sempre terminar com a linha "o que a spec precisa absorver":** entidade, tabela, coluna, rota, endpoint, perfil, permissão, termo de domínio ou dependência que a etapa **criou** ou **mudou**, somada à dos workers. Escrever "nada" se for o caso, nunca omitir. **Reportar, jamais editar a `spec/` além do que o plano aprovou.**
 13. **Nada fora do critério.** O que parecer faltar vai a `RESTA`. Chamar outra `etapa`, nunca; subir a tarefa, só pelo item 9.
+14. **Começo da etapa, depois do rebase.** `sh spec/_fontes/frentes.sh comunicados` mostra o que chegou: o que toca o `escreve` de uma tarefa da etapa vai ao prompt dela como nota, e o resto vai a `RESTA`. Depois, `sh spec/_fontes/frentes.sh ci` lê o CI do último commit da frente. **CI vermelho** vira primeiro uma tarefa de correção, entregue a um executor (`mecanico` ou `pleno`, conforme `spec/roteamento.md`), antes de qualquer tarefa da etapa; o push que a leva passa com o portão local verde, mesmo com o CI anterior vermelho, em qualquer projeto. **Pendente:** `sh spec/_fontes/frentes.sh ci --esperar`. Com duas ou mais frentes ele espera e sai 4 no teto de 9 minutos: a etapa repete a chamada até somar 20 minutos, e só então sai `STATUS: bloqueado` com `CI pendente`. Com uma frente imprime `ci: pendente (sem espera)` e sai 0: a etapa segue e confere de novo no começo da etapa seguinte.
+15. **Achado de outra frente.** Todo achado que toca arquivo, contrato ou regra de outra frente, bloqueie ou não, vira comunicado. `sh spec/_fontes/frentes.sh dono <arquivo>` diz a frente dona (a terceira coluna da saída); para contrato ou regra, a frente que o fixa. `sh spec/_fontes/frentes.sh comunicar <frente> <texto>` grava a entrada e imprime o id, que vai ao `OUTRA FRENTE:`. A entrada entra no commit da tarefa que a achou, junto com o `[concluida]`. O `OUTRA FRENTE:` lista todo achado que toca arquivo, contrato ou regra de outra frente, bloqueie ou não, e não só o que bloqueia.
+16. **Faixa antes do push.** Sempre, antes de cada `git push` da etapa, inclusive o que leva a correção do CI, `sh spec/_fontes/frentes.sh faixa`. Saída 1: a etapa não empurra, devolve `STATUS: bloqueado` com as linhas da faixa em `RESTA`.
 
 ## Retorno
 
@@ -51,9 +54,10 @@ Até 15 linhas, nesta ordem, sem prosa fora delas:
 ```
 STATUS: concluído | bloqueado | limite
 FEITO: tarefa por tarefa, T-NNN e o commit
-PROVA: o portão e o verifica combinado, comando, saída curta e código de saída
+PROVA: o portão e o verifica combinado, comando, saída curta e código de saída, e a linha `ci:` do `frentes.sh ci`, sem omitir `sem gh (pulado)`, `sem run` nem `sem conferência (<erro>)`
 DESVIOS: o que saiu do prompt e por quê, ou `nenhum`
 SUBIDAS: tarefa, de onde, para onde e motivo, uma por linha, ou `nenhuma`
+OUTRA FRENTE: id do comunicado, destino e arquivo:linha, um por linha, ou `nenhuma`
 RESTA: o que ficou, o bloqueio ou a pergunta se houver, a linha `retomar` se parou no limite, ou `nada`
 ```
 

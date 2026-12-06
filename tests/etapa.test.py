@@ -150,6 +150,62 @@ def subidas_no_retorno(t):
     return -1 < d < sb < r
 
 
+OUTRA = "OUTRA FRENTE: id do comunicado, destino e arquivo:linha, um por linha, ou `nenhuma`"
+
+
+def outra_frente_no_retorno(t):
+    """O retorno traz `OUTRA FRENTE:` depois de `SUBIDAS:` e antes de `RESTA:` (D16, item 6)."""
+    s = secao_retorno(t)
+    if OUTRA not in s:
+        return False
+    sb, o, r = s.find(SUBIDAS), s.find(OUTRA), s.find("RESTA:")
+    return -1 < sb < o < r
+
+
+def linha_do_retorno(t, rotulo):
+    """A linha do retorno que começa pelo rótulo ('' se não existe)."""
+    return next((l for l in secao_retorno(t).splitlines() if l.startswith(rotulo)), "")
+
+
+def outra_frente_todo_achado(t):
+    """O OUTRA FRENTE lista todo achado de outra frente, bloqueie ou não, e não só o que bloqueia (D17, AC-943)."""
+    return "lista todo achado que toca arquivo, contrato ou regra de outra frente, bloqueie ou não" in t
+
+
+def comunica_o_achado(t):
+    """O achado vai ao comunicar, com a frente pelo dono (`frentes.sh dono`), no commit da tarefa que o achou (D6b)."""
+    return ("sh spec/_fontes/frentes.sh dono <arquivo>" in t and "frentes.sh comunicar <frente> <texto>" in t
+            and "no commit da tarefa que a achou" in t)
+
+
+def comunicados_no_comeco(t):
+    """A etapa lê `frentes.sh comunicados` no começo, depois do rebase (D6c)."""
+    return "frentes.sh comunicados" in t and "depois do rebase" in t
+
+
+def ci_no_prova(t):
+    """A linha `ci:` do frentes.sh entra no PROVA, sem omitir sem gh (pulado), sem run nem sem conferência (D16, D22)."""
+    p = linha_do_retorno(t, "PROVA:")
+    return ("a linha `ci:`" in p and "sem gh (pulado)" in p and "sem run" in p and "sem conferência (<erro>)" in p)
+
+
+def ci_vermelho_correcao_passa(t):
+    """CI vermelho vira primeiro uma tarefa de correção; o push que a leva passa com o portão local verde, mesmo com o CI anterior vermelho (D7)."""
+    return ("**CI vermelho** vira primeiro uma tarefa de correção" in t
+            and "o push que a leva passa com o portão local verde, mesmo com o CI anterior vermelho, em qualquer projeto" in t)
+
+
+def ci_pendente_espera(t):
+    """Pendente espera por `ci --esperar`: 9 minutos por chamada, 20 no total, `CI pendente`; com uma frente, sem espera (D7, AC-929)."""
+    return ("frentes.sh ci --esperar" in t and "sai 4 no teto de 9 minutos" in t and "somar 20 minutos" in t
+            and "`CI pendente`" in t and "ci: pendente (sem espera)" in t)
+
+
+def faixa_antes_do_push(t):
+    """A faixa roda antes de cada push da etapa (AC-924, D13)."""
+    return "antes de cada `git push` da etapa" in t and "frentes.sh faixa" in t
+
+
 PECA = {rt: ler(f"pecas/{rt}/agents/etapa.md") for rt in ("claude", "opencode")}
 
 # --- a fonte e a geração
@@ -211,7 +267,15 @@ CONTRATO = (("o retorno traz STATUS: concluído | bloqueado | limite", retorno_c
             ("bloqueado: o pleno que falha leva STATUS: bloqueado", pleno_que_falha_bloqueia),
             ("SUBIDAS no retorno, entre DESVIOS e RESTA", subidas_no_retorno),
             ("subida: o item 9 exige a linha Decidir: com o defeito", decidir_no_item_9),
-            ("subida: a repetição que o pleno devolve em RESTA vai ao mecanico, no fim do item 9", repeticao_no_item_9))
+            ("subida: a repetição que o pleno devolve em RESTA vai ao mecanico, no fim do item 9", repeticao_no_item_9),
+            ("OUTRA FRENTE no retorno, entre SUBIDAS e RESTA", outra_frente_no_retorno),
+            ("outra-frente-todo-achado: o OUTRA FRENTE lista todo achado, bloqueie ou não", outra_frente_todo_achado),
+            ("comunica-o-achado: o achado vai ao comunicar pela frente do dono, no commit da tarefa", comunica_o_achado),
+            ("comunicados-no-comeco: a etapa lê o que chegou no começo, depois do rebase", comunicados_no_comeco),
+            ("ci-no-prova: a linha ci: entra no PROVA, sem omitir sem gh, sem run e sem conferência", ci_no_prova),
+            ("ci-vermelho-correcao-passa: CI vermelho vira tarefa de correção, e o push que a leva passa com o portão verde", ci_vermelho_correcao_passa),
+            ("ci-pendente-espera: ci --esperar com teto de 9 minutos, 20 no total, e CI pendente", ci_pendente_espera),
+            ("faixa-antes-do-push: a faixa roda antes de cada push da etapa", faixa_antes_do_push))
 for rt in ("claude", "opencode"):
     for nome, teste in CONTRATO:
         conferir(f"{rt}: {nome}", teste(PECA[rt]))
@@ -259,6 +323,25 @@ conferir("mutação: sem a repetição ao mecanico no fim do item 9, a repetiç�
          not repeticao_no_item_9(base.replace("a etapa a manda ao `mecanico`.", "a etapa a reescreve.")))
 conferir("mutação: a repetição fora do fim do item 9 não vale",
          not repeticao_no_item_9(base.replace("a etapa a manda ao `mecanico`.", "a etapa a manda ao `mecanico`. Fim.")))
+
+# --- as frentes: o OUTRA FRENTE, o comunicar, o CI e a faixa (cada checagem reprova o texto sem a exigência)
+conferir("mutação: sem a linha OUTRA FRENTE, o retorno não vale",
+         not outra_frente_no_retorno(base.replace(OUTRA + "\n", "")))
+conferir("mutação: OUTRA FRENTE depois de RESTA, a ordem não vale",
+         not outra_frente_no_retorno(re.sub(r"(RESTA: [^\n]*\n)", r"\1" + OUTRA + "\n", base.replace(OUTRA + "\n", ""), count=1)))
+conferir("mutação: OUTRA FRENTE só do que bloqueia, o achado de fora não vale",
+         not outra_frente_todo_achado(base.replace("lista todo achado", "lista só o que bloqueia")))
+conferir("mutação: sem o comunicar, o achado não vale",
+         not comunica_o_achado(base.replace("frentes.sh comunicar <frente> <texto>", "comunique")))
+conferir("mutação: sem o comunicados no começo, a leitura não vale",
+         not comunicados_no_comeco(base.replace("frentes.sh comunicados", "frentes.sh lidos")))
+conferir("mutação: sem a linha ci: no PROVA, o CI não vale", not ci_no_prova(base.replace("a linha `ci:`", "a linha")))
+conferir("mutação: sem o push com o CI anterior vermelho, a correção não vale",
+         not ci_vermelho_correcao_passa(base.replace("mesmo com o CI anterior vermelho", "")))
+conferir("mutação: sem o teto de 9 minutos, a espera não vale",
+         not ci_pendente_espera(base.replace("sai 4 no teto de 9 minutos", "")))
+conferir("mutação: sem a faixa antes do push, o push não vale",
+         not faixa_antes_do_push(base.replace("antes de cada `git push` da etapa", "")))
 
 # --- o roteiro de atualização: a etapa na lista de pecas, na tabela de executores e nas lacunas
 ROTEIRO = ler("ATUALIZAR.md")

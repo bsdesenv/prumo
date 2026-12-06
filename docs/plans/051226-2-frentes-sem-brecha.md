@@ -1601,7 +1601,7 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - decidir: portabilidade: ler o índice com renomeação como apagar e criar, o registro por worktree e as marcas de merge, rebase e cherry-pick em sh POSIX, no Linux e no macOS (git diff, mktemp e sed do BSD)
 - frente: 1
 
-### T-920 — A etapa devolve OUTRA FRENTE, grava pelo comunicar, lê o que chegou e confere o CI [pendente]
+### T-920 — A etapa devolve OUTRA FRENTE, grava pelo comunicar, lê o que chegou e confere o CI [concluida]
 - refs: AC-907, AC-908, AC-924, AC-929, AC-942, AC-943
 
 - depende: T-900
