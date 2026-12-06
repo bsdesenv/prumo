@@ -101,6 +101,7 @@ Verificação:
 1. `test "$(grep -c '^Etapa rodada (D1): ' docs/plans/051226-3-a-etapa-no-degrau-pleno.md)" -eq 2`
 2. `python3 -c 'import re,sys;t=open("docs/plans/051226-3-a-etapa-no-degrau-pleno.md").read();r=re.findall(r"^Etapa rodada \(D1\): .*?opus US\$ ([0-9]+\.[0-9]{2}) \(sessão [0-9]+\.[0-9]{2}\) \| sonnet US\$ ([0-9]+\.[0-9]{2}) \(sessão [0-9]+\.[0-9]{2}\) \| portão sonnet (verde|vermelho) \| perdidos pelo sonnet ([0-9]+)",t,re.M);d=re.search(r"^Desfecho \(D2\): (desce|fica)",t,re.M);ok=len(r)==2 and all(p=="verde" and q=="0" and float(s)<float(o) for o,s,p,q in r) and sum(float(s) for o,s,p,q in r)<sum(float(o) for o,s,p,q in r);sys.exit(0 if d and (d.group(1)=="desce")==ok else 1)'` (sai 0 quando o desfecho bate com a regra)
 3. `test "$(git show --name-only --format= $(git log --reverse --format=%h --grep='T-1000' | head -1) | wc -l)" -eq 1`
+4. `test -z "$(git worktree list | grep -F /rodadas/)" && test -z "$(git branch --list 'rodada-*')"` (as rodadas usam worktree destacada em pasta `rodadas/`, sem branch; nada delas sobra)
 
 #### AC-1005 — Desfecho fica: a etapa segue no principal e o plano diz por quê
 - Dado o desfecho `fica`
@@ -195,11 +196,11 @@ motivo_serial: -
 - escreve: docs/plans/051226-3-a-etapa-no-degrau-pleno.md
 - possui: resultado-do-experimento
 - le: -
-- contexto: D1 e D2 deste plano; os resultados que a sessão que conduz traz no prompt, uma linha por etapa (custo do opus e do sonnet pela linha AGENTE etapa e pelo total da sessão, portão e achados perdidos pelo sonnet). As rodadas não se rodam de novo aqui. Para conferir os números: pecas/claude/medir-consumo.py:212-222 (--sessao) e :997-1001 (as linhas AGENTE e MODELO; a MODELO não serve, pelo :324). A sessão que conduz usa docs/plans/041226-5-componentes-do-atualizar.md (o grafo e os commits das etapas já concluídas), pecas/claude/agents/etapa.md:33-45 e pecas/spec/SKILL.md:140 (Conduzir a fase). Só a seção Execução deste plano muda, nada na árvore
+- contexto: D1 e D2 deste plano; os resultados que a sessão que conduz traz no prompt, uma linha por etapa (custo do opus e do sonnet pela linha AGENTE etapa e pelo total da sessão, portão e achados perdidos pelo sonnet). As rodadas não se rodam de novo aqui. Para conferir os números: pecas/claude/medir-consumo.py:212-222 (--sessao) e :997-1001 (as linhas AGENTE e MODELO; a MODELO não serve, pelo :324). A sessão que conduz usa docs/plans/041226-5-componentes-do-atualizar.md (o grafo e os commits das etapas já concluídas), pecas/claude/agents/etapa.md:33-45 e pecas/spec/SKILL.md:140 (Conduzir a fase). Só a seção Execução deste plano muda, nada na árvore. O achado do sonnet com texto diferente conta como o mesmo pela causa (D2); a contagem dos perdidos é da sessão que conduz, e a T-1000 só copia o número. Lançamento, feito pela sessão que conduz e só conferido aqui: uma sessão `claude -p` por rodada, no worktree da rodada, com o `.claude/` montado nele pelo `manutencao/ligar-no-kit.py` e o `model:` da etapa trocado só nesse `.claude/`; a etapa roda como subagente (Agent, `subagent_type: etapa`), porque o medidor só põe a linha AGENTE etapa para subagente (`pecas/claude/medir-consumo.py:511`); o id de cada sessão vai ao `--sessao`
 - prova: a Execução tem duas linhas Etapa rodada (D1) e a linha Desfecho (D2), com o Motivo (D2) se for fica; o script do AC-1000 sai 0; o commit da tarefa tem só este arquivo
-- verifica: grep -qE '^Desfecho \(D2\): (desce|fica)' docs/plans/051226-3-a-etapa-no-degrau-pleno.md && sh pecas/scripts/verificar-plano.sh docs/plans/051226-3-a-etapa-no-degrau-pleno.md
-- executor: pleno
-- decidir: pergunta: um achado do `sonnet` com texto diferente do `opus` conta como o mesmo pela causa, mesmo sem o mesmo arquivo:linha? | copiar cada resultado recebido para a linha `Etapa rodada` do formato, ler o desfecho que a regra dá e gravá-lo, sem rodar nada. Lançamento, feito pela sessão que conduz e só conferido aqui: uma sessão `claude -p` por rodada, no worktree da rodada, com o `.claude/` montado nele pelo `manutencao/ligar-no-kit.py` e o `model:` da etapa trocado só nesse `.claude/`; a etapa roda como subagente (Agent, `subagent_type: etapa`), porque o medidor só põe a linha AGENTE etapa para subagente (`pecas/claude/medir-consumo.py:511`); o id de cada sessão vai ao `--sessao`
+- verifica: python3 -c 'import re,sys;t=open("docs/plans/051226-3-a-etapa-no-degrau-pleno.md").read();r=re.findall(r"^Etapa rodada \(D1\): .*?opus US\$ ([0-9]+\.[0-9]{2}) \(sessão [0-9]+\.[0-9]{2}\) \| sonnet US\$ ([0-9]+\.[0-9]{2}) \(sessão [0-9]+\.[0-9]{2}\) \| portão sonnet (verde|vermelho) \| perdidos pelo sonnet ([0-9]+)",t,re.M);d=re.search(r"^Desfecho \(D2\): (desce|fica)",t,re.M);ok=len(r)==2 and all(p=="verde" and q=="0" and float(s)<float(o) for o,s,p,q in r) and sum(float(s) for o,s,p,q in r)<sum(float(o) for o,s,p,q in r);sys.exit(0 if d and (d.group(1)=="desce")==ok else 1)' && sh pecas/scripts/verificar-plano.sh docs/plans/051226-3-a-etapa-no-degrau-pleno.md
+- executor: mecanico
+- decidir: -
 ```
 
 ## Comunicados
@@ -208,5 +209,14 @@ motivo_serial: -
 
 Painel de rodar: 1 juiz de `coerência e execução` sobre o plano, antes de rodar, no Sonnet, porque a T-1000 tem
 `possui:` e `decidir:`; nenhum caminho de trava. (Regra do 051226-7, D5, 06/12/2026.)
+
+## Conferência
+
+Painel: 1 juiz de `coerência e execução` sobre o plano, antes de rodar, no Sonnet (06/12/2026).
+- coerência e execução · sonnet · 0 BLOQUEIA, 3 CORRIGE, 3 NOTA · fecha com correções
+Aceitos: (1) o AC-1000 ganhou a verificação 4, que prova que nenhuma worktree nem branch das rodadas sobra; (2) o `verifica` da T-1000 agora roda o script do AC-1000 antes do validador; (3) a T-1000 passou a `executor: mecanico` com `decidir: -`, porque a pergunta já estava respondida no D2 (a causa conta) e a contagem dos perdidos é da sessão que conduz; o texto do lançamento foi para o `contexto:`.
+Rebatidos: -
+Ao dono: -
+Notas (o kit não tem `spec/estado.md`; ficam aqui): (a) se o 051226-5 rodar antes, ler `medir-consumo.py` por nome (`--sessao`, linha `AGENTE`), não por número de linha; (b) "Se desce" item 0 cita `instalador/modelos.py:72`, que é outra coisa, e o certo é `:46-52`; (c) o D1 não diz que portão a etapa roda sozinha nas rodadas: é o `verificar-entrega.sh` da regra 7 da etapa, e o `sh testar.sh` do D2 é conferido pela sessão no worktree.
 
 ## Execução
