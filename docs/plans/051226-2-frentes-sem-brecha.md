@@ -1607,7 +1607,7 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - decidir: pergunta: montar o cenário sobre um clone do kit com as peças copiadas pelo instalador | montar à mão só os arquivos que os scripts leem
 - frente: 1
 
-### T-919 — O frentes.sh confere o índice do commit e a faixa não enviada contra a frente da sessão [pendente]
+### T-919 — O frentes.sh confere o índice do commit e a faixa não enviada contra a frente da sessão [concluida]
 - refs: AC-904, AC-912, AC-918, AC-924, AC-926
 
 - depende: T-912
