@@ -3,13 +3,15 @@
 > **Conferência adiada para a vez deste plano: contraditório proporcional ao risco e perto da execução, por decisão do dono em 06/12/2026.**
 >
 > 05/12/2026 · kit `prumo` · arquivo vivo · status: proposto · devs: 1 ·
-> depois: 051226-2-frentes-sem-brecha (pelo texto: o campo `depois:` só passa a existir na T-910 dele. Este plano usa o
+> depois: 051226-4-o-contrato-depois-da-aprovacao (ordem do dono em 06/12/2026: 051226-2, 051226-7, 051226-4 e este;
+> pelo texto: o campo `depois:` só passa a existir na T-910 do 051226-2. Este plano usa o
 > `--dados`, o gerador de prompts (`prompts.sh`) e a pasta do plano que o 051226-2 cria, e escreve arquivos que tarefas
 > abertas dele escrevem: `verificar-plano.sh`, `verificar.test.sh`, `prompts.sh`, `prompts.test.sh`, `SKILL.md`,
 > `feature.md`, `convencoes.md`, as peças da `etapa` e do `condutor`, `DOCUMENTACAO.md` e `CHANGELOG.md`) ·
 > também com o [051226-4](051226-4-o-contrato-depois-da-aprovacao.md) (T-1100 a T-1103) e com o 051226-7 (os juízes do prumo, em escrita
-> em 05/12/2026, ainda sem arquivo na árvore), que escrevem parte dos mesmos arquivos: o que o dono aprovar primeiro roda primeiro,
-> e os outros declaram o `depois:` deles ·
+> em 05/12/2026, ainda sem arquivo na árvore), que escrevem parte dos mesmos arquivos: a ordem é a do `depois:`, fixada pelo dono em
+> 06/12/2026 · Antes de aprovar, este plano precisa de emenda: o 051226-2 já gera o README do plano por `readme.sh`
+> (`051226-2:369-370`) e mudou o caminho do prompt para `frente-<n>/prompt.md` (`051226-2:34`) ·
 > Pedido do dono em 05/12/2026: o dev humano que assume uma frente precisa de um plano para ele, e não só do prompt. Em
 > linguagem simples, com desenhos, dizendo o que vai mexer no código, no banco e nos serviços (um SMTP, por exemplo), e o
 > que depende de ação humana (criar uma coluna no banco de produção, por exemplo). O dono aprovou o formato numa página de

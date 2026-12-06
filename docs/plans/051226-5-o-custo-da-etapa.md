@@ -2,7 +2,7 @@
 
 > **Conferência adiada para a vez deste plano: contraditório proporcional ao risco e perto da execução, por decisão do dono em 06/12/2026.**
 >
-> 05/12/2026 · kit `prumo` · arquivo vivo · status: proposto · devs: 1 ·
+> 05/12/2026 · kit `prumo` · arquivo vivo · status: aprovado em 06/12/2026 · devs: 1 ·
 > Frente B da otimização. O estudo da T-1200 roda na máquina onde está a transcrição f8f6f29c, que é a da
 > fase do [041226-5](041226-5-componentes-do-atualizar.md); a T-1201 roda em qualquer máquina.
 > Objetivo: a etapa é o executor mais caro, e o sinal de lote não muda o comportamento dela. Este plano mede e
@@ -179,5 +179,13 @@ motivo_serial: -
 ```
 
 ## Comunicados
+
+## Conferência
+
+Aprovado pelo dono em 06/12/2026, sem juiz de direção, porque não esperou na fila (051226-7, D5).
+
+Painel de rodar: 1 juiz de `coerência e execução` sobre o plano, antes da primeira etapa, no Sonnet (o autor é Opus),
+porque a T-1200 e a T-1201 têm `decidir:`; nenhum caminho de trava. A T-1200 precisa da transcrição f8f6f29c, que só
+existe na máquina da frente B: sem ela, o plano não roda, e o ponto vai ao dono.
 
 ## Execução

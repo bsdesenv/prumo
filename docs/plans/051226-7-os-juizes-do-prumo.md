@@ -5,7 +5,7 @@
 > enxerga, e a lente de regressão sai, porque a suíte é o portão. Premissa do dono: máxima economia de tokens, mantendo a
 > qualidade.**
 >
-> 05/12/2026 · kit `prumo` · arquivo vivo · status: proposto · devs: 1 ·
+> 05/12/2026 · kit `prumo` · arquivo vivo · status: aprovado em 06/12/2026 · devs: 1 ·
 > depois: 051226-2-frentes-sem-brecha (pelo texto: o campo `depois:` só passa a existir na T-910 dele. Este plano escreve
 > a skill, o roteamento, o mapa de modelos, o `maquina.json`, o validador e as peças geradas, que tarefas abertas do
 > 051226-2 escrevem: `pecas/spec/SKILL.md`, `pecas/spec/templates/roteamento.md`, `instalador/modelos.py`,
@@ -105,10 +105,13 @@ escolhas do plano que o dono confere.
   - `painel: nenhum juiz (mecânica e texto)` sem nenhum dos dois: o verificador é o `verifica:` de cada tarefa, o portão
     e a mutação.
 
-  Quando roda: **plano na fila**, atrás de outro: o validador e 1 juiz de `direção`, sem conferir linha de código, porque
-  o plano da frente muda o código citado. **Plano que vai rodar**: `coerência e execução` sobre o plano, antes da
-  primeira etapa, e `trava e segurança` sobre o diff das tarefas de trava, depois da etapa delas e antes da seguinte: o
-  risco da trava está no código escrito, e a suíte só cobre o que o plano previu. O juiz de trava muda de hora, não soma. **Emenda
+  Quando roda: **plano na fila**, atrás de outro: só o validador; o juiz de `direção` roda quando o plano chega à
+  frente da fila, antes da aprovação, sem conferir linha de código, porque até lá o plano da frente muda o código
+  citado; plano que não esperou na fila não tem juiz de direção, porque o dono o aprova na hora. **Plano que vai rodar**: `coerência e execução` sobre o plano, antes da
+  primeira etapa, e `trava e segurança` sobre o diff das tarefas de trava, depois da última etapa que tem tarefa de trava e antes da
+  seguinte, um juiz sobre o diff de todas elas: o risco da trava está no código escrito, e a suíte só cobre o que o plano
+  previu. O juiz de trava muda de hora, não soma. Plano aprovado antes desta regra, com conferência de juízes, não repete
+  a coerência: só a trava no diff. **Emenda
   que soma critérios a plano aprovado**: o painel das tarefas que ela soma ou muda (o validador diz as tarefas de cada
   lente). A sessão pode subir, com o motivo no registro, e o dono pode pedir `direção` em qualquer plano; descer, não. Acima de 3 juízes numa rodada, só com o ok do dono,
   dito o custo (mediana medida: 15 chamadas e 1,1M de contexto lido por juiz).
@@ -222,9 +225,9 @@ tabela da D10. Sem "use proactively" na descrição: o juiz é chamado pela sess
 **O modelo `juiz.md`** (T-1503), lido pela sessão só quando o painel roda, no molde de `revisao-fechamento.md` (nota de
 abertura, partes curtas, só o `<...>` se preenche). Cinco partes:
 
-- **Quando.** "Plano na fila: o validador e 1 juiz de `direção`, sem conferir linha. Plano que vai rodar: o `painel:` que
+- **Quando.** "Plano na fila: só o validador; na frente da fila, antes da aprovação, 1 juiz de `direção`, sem conferir linha. Plano que vai rodar: o `painel:` que
   o validador imprime: a coerência sobre o plano, antes da primeira etapa, e a trava sobre o diff das tarefas de trava,
-  depois da etapa delas. Emenda que soma critérios: o painel das tarefas que ela soma ou muda.
+  depois da última etapa que as tem. Emenda que soma critérios: o painel das tarefas que ela soma ou muda.
   Mecânica e texto: nenhum juiz." Acima do painel, com o motivo no registro, e `direção` quando o dono pedir; acima de 3 juízes, o ok do dono, com o custo.
 - **Quem.** "Autor no degrau médio ou abaixo, `juiz-forte`; autor no forte, `juiz-medio`; sem `model` por disparo."
   Modelos iguais: `modelo: igual ao do autor` no registro e o ponto ao dono. Painel em paralelo, na mesma resposta.
@@ -238,10 +241,11 @@ abertura, partes curtas, só o `<...>` se preenche). Cinco partes:
 
 **A skill** (T-1506): um parágrafo `**Os juízes.**` depois de "O passo de revisão" e antes de
 `## Manter a spec verdadeira`: "O contraditório é proporcional ao risco. O validador imprime o painel (`painel:`); plano
-na fila tem 1 juiz de direção, sem conferir linha; mecânica e texto, nenhum juiz. Quando roda, quem julga, o prompt, a
+que esperou na fila tem 1 juiz de direção ao chegar à frente, antes da aprovação, sem conferir linha; mecânica e texto, nenhum juiz. Quando roda, quem julga, o prompt, a
 triagem e o registro estão em `spec/_fontes/juiz.md`, lido só quando o painel roda." No ponto em que o plano vai ao dono
-para aprovar: "antes de pedir a aprovação, o validador; plano na fila, 1 juiz de direção". Em "Conduzir a fase": "depois
-da etapa com tarefa na lente `trava e segurança` do `painel:`, o juiz de trava sobre o diff dela, antes da próxima". A
+para aprovar: "antes de pedir a aprovação, o validador, e 1 juiz de direção se o plano esperou na fila". Em "Conduzir a fase": "depois
+da última etapa com tarefa na lente `trava e segurança` do `painel:`, o juiz de trava sobre o diff dessas tarefas, antes
+da próxima". A
 frase de `SKILL.md:160`
 passa a "Sem segunda opinião aqui: o contraditório é dos juízes, em **Os juízes**", e a do `revisao-fechamento.md:4-5`, a
 mesma troca.
@@ -294,7 +298,7 @@ Verificação:
 3. `python3 tests/juiz.test.py | grep -q '^ok     cabeçalhos: o modelo de cada juiz é o do papel da D10'`
 
 #### AC-1502 — Um modelo de prompt, lido só quando o painel roda
-- Então o `juiz.md` diz quando o painel roda: na fila, 1 juiz de direção sem conferir linha; antes de rodar, a coerência sobre o plano; depois da etapa com trava, a trava sobre o diff; na emenda, o painel do que ela muda; na mecânica e no texto, nenhum
+- Então o `juiz.md` diz quando o painel roda: na fila, só o validador, e na frente da fila 1 juiz de direção sem conferir linha; antes de rodar, a coerência sobre o plano; depois da última etapa com trava, a trava sobre o diff; na emenda, o painel do que ela muda; na mecânica e no texto, nenhum
 - E o prompt do painel tem o alvo, a lente, a fonte e o orçamento como `<...>`, sem repetir o que o corpo do juiz diz
 - E o prompt do cruzado recebe só o achado, sem autoria nem a posição da sessão, e pede a prova da refutação
 - E diz a triagem, as duas saídas do `LIMITE`, o fechamento só com `BLOQUEIA` e de uma rodada, e o registro com a linha `Painel:`
@@ -330,11 +334,11 @@ Verificação:
 4. `grep -q 'spec/trava.txt' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh`
 
 #### AC-1505 — A skill e o roteamento apontam a peça, sem repetir o procedimento
-- Então a skill tem o parágrafo **Os juízes**: o contraditório proporcional, o painel do validador, o plano na fila com 1 juiz de direção, nenhum juiz na mecânica e no texto, e o procedimento em `spec/_fontes/juiz.md`
-- E a skill pede o validador, e na fila o juiz de direção, antes de levar o plano ao dono para aprovar
+- Então a skill tem o parágrafo **Os juízes**: o contraditório proporcional, o painel do validador, o juiz de direção na frente da fila, nenhum juiz na mecânica e no texto, e o procedimento em `spec/_fontes/juiz.md`
+- E a skill pede o validador, e o juiz de direção se o plano esperou na fila, antes de levar o plano ao dono para aprovar
 - E a frase "Sem segunda opinião" da skill e do `revisao-fechamento.md` aponta **Os juízes**
 - E o roteamento diz que o `model` por disparo segue proibido no juiz, escolhido pelo agente
-- E a seção "Conduzir a fase" manda o juiz de trava sobre o diff, depois da etapa com tarefa de trava
+- E a seção "Conduzir a fase" manda o juiz de trava sobre o diff, depois da última etapa com tarefa de trava
 - E a skill não traz a triagem, o cruzado nem o registro, que moram no `juiz.md`
 
 Verificação:
@@ -445,7 +449,7 @@ justificativa: 9 tarefas; a etapa 1 abre o gerador, o corpo do juiz e o validado
 - possui: -
 - le: formato-do-juiz, painel-do-validador
 - contexto: D3 a D8, D11, D13 e o texto decidido do modelo (as cinco partes); o molde é pecas/spec/templates/revisao-fechamento.md inteiro (nota de abertura, parágrafo com `<...>`, bloco de retorno); o molde do teste é tests/skill-spec.test.py:53-60 (lê o template); o prompt do painel não repete o corpo: sem "edite" e sem o bloco de retorno; nesta tarefa o teste lê só o modelo, o manifesto é da T-1504
-- prova: os quatro casos do AC-1502 e o "quem" do AC-1503; mutantes: sem a fila com 1 juiz de direção, sem a trava sobre o diff, sem a lente entre os `<...>`, com "nunca edite" no prompt do painel, sem "só o achado" no cruzado, sem as duas saídas do `LIMITE` e sem o fechamento só com `BLOQUEIA` reprovam cada um o seu caso
+- prova: os quatro casos do AC-1502 e o "quem" do AC-1503; mutantes: sem o juiz de direção na frente da fila, sem a trava sobre o diff, sem a lente entre os `<...>`, com "nunca edite" no prompt do painel, sem "só o achado" no cruzado, sem as duas saídas do `LIMITE` e sem o fechamento só com `BLOQUEIA` reprovam cada um o seu caso
 - verifica: python3 tests/juiz-prompts.test.py
 - executor: mecanico
 - decidir: -
@@ -495,7 +499,7 @@ justificativa: 9 tarefas; a etapa 1 abre o gerador, o corpo do juiz e o validado
 - escreve: docs/DOCUMENTACAO.md, COMO-REPLICAR.md, ATUALIZAR.md, CHANGELOG.md, CLAUDE.md, tests/juiz-regra.test.py
 - possui: -
 - le: -
-- contexto: o `tests/juiz-regra.test.py` é da T-1506; o texto decidido do CHANGELOG; ache cada trecho pela frase, não pela linha: docs/DOCUMENTACAO.md, a lista dos subagentes (:165 e :345), a tabela dos papéis (:578-590, linha nova `Juiz`), as peças copiadas (:1223 e :1238) e :1815, mais o `painel:`, o `spec/trava.txt` e as duas checagens da D17 do validador; COMO-REPLICAR.md:84-87 e :328-333; ATUALIZAR.md, a lista `for alvo in` (:92-100, uma linha por agente, no molde da `etapa`), a regex dos executores prometidos (:135, ganha `juiz-forte|juiz-medio`), :175 e :247; CHANGELOG.md, `## Não lançado` (:7); o `CLAUDE.md` do kit troca a regra solta ("Juiz só para desenho novo ou trava...") por "Juízes: o painel é o que `verificar-plano.sh` imprime, e o procedimento está em `pecas/spec/templates/juiz.md`; plano na fila, 1 juiz de direção. Achado sem prova não conta: é dispensado, com o motivo."; tests/etapa.test.py:278-300 lê a linha do ATUALIZAR.md que começa por "| `.claude/agents/mecanico.md`": não mexer nela, acrescentar uma linha nova para os juízes
+- contexto: o `tests/juiz-regra.test.py` é da T-1506; o texto decidido do CHANGELOG; ache cada trecho pela frase, não pela linha: docs/DOCUMENTACAO.md, a lista dos subagentes (:165 e :345), a tabela dos papéis (:578-590, linha nova `Juiz`), as peças copiadas (:1223 e :1238) e :1815, mais o `painel:`, o `spec/trava.txt` e as duas checagens da D17 do validador; COMO-REPLICAR.md:84-87 e :328-333; ATUALIZAR.md, a lista `for alvo in` (:92-100, uma linha por agente, no molde da `etapa`), a regex dos executores prometidos (:135, ganha `juiz-forte|juiz-medio`), :175 e :247; CHANGELOG.md, `## Não lançado` (:7); o `CLAUDE.md` do kit troca a regra solta ("Juiz só para desenho novo ou trava...") por "Juízes: o painel é o que `verificar-plano.sh` imprime, e o procedimento está em `pecas/spec/templates/juiz.md`; plano que esperou na fila, 1 juiz de direção antes da aprovação. Achado sem prova não conta: é dispensado, com o motivo."; tests/etapa.test.py:278-300 lê a linha do ATUALIZAR.md que começa por "| `.claude/agents/mecanico.md`": não mexer nela, acrescentar uma linha nova para os juízes
 - prova: a documentação diz os dois agentes, o painel calculado, o orçamento, o cruzado e o registro; o roteiro lista os quatro; o `CLAUDE.md` aponta o painel e a peça; o CHANGELOG tem a entrada em `## Não lançado`; `tests/etapa.test.py` segue verde; mutante: sem `juiz-forte` na lista do roteiro, o caso reprova
 - verifica: python3 tests/juiz-regra.test.py && python3 tests/etapa.test.py && python3 tests/manifesto.test.py && sh pecas/scripts/verificar-plano.sh docs/plans/051226-7-os-juizes-do-prumo.md
 - executor: mecanico
@@ -516,7 +520,7 @@ justificativa: 9 tarefas; a etapa 1 abre o gerador, o corpo do juiz e o validado
 
 ## Conferência
 
-Na fila, em 06/12/2026, pela D5: o validador e 1 juiz de `direção`, sem conferir linha.
+Na fila, em 06/12/2026, pela regra de então: o validador e 1 juiz de `direção`, sem conferir linha.
 
 Painel: `plano ok`, 9 tarefas em 4 etapas; na fila, só `direção`.
 `direção` · Sonnet (`general-purpose`, porque os agentes juiz ainda não existem) · 0 BLOQUEIA, 3 CORRIGE, 2 NOTA (3 chamadas, 3 ferramentas, 136k de contexto lido)
@@ -529,9 +533,13 @@ Painel: `plano ok`, 9 tarefas em 4 etapas; na fila, só `direção`.
 - Rebatidos: nenhum. Ao dono: nada.
 - Fechamento: não roda, porque não houve `BLOQUEIA` (D7).
 
-Antes da primeira etapa: `coerência e execução` sobre o plano; depois da etapa 1, `trava e segurança` sobre o diff da
-T-1505 e da T-1508; no `general-purpose`, no modelo do degrau diferente do autor.
+Aprovado pelo dono em 06/12/2026, com a regra da fila ajustada (D5). A ordem é a do `depois:`: 051226-2, este, 051226-4
+e 051226-6.
+
+Painel de rodar: `coerência e execução` sobre o plano, antes da primeira etapa, no Sonnet (o autor é Opus); `trava e
+segurança` sobre o diff da T-1505 e da T-1508, depois da etapa 1, no Opus (os autores do código são o `mecanico` e o
+`pleno`); os dois no `general-purpose`, porque os agentes juiz ainda não existem.
 
 ## Execução
 
-(vazia: o plano está `proposto`.)
+(vazia: aprovado em 06/12/2026; roda depois do 051226-2.)

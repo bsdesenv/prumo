@@ -204,4 +204,9 @@ motivo_serial: -
 
 ## Comunicados
 
+## Painel de rodar
+
+Painel de rodar: 1 juiz de `coerência e execução` sobre o plano, antes de rodar, no Sonnet, porque a T-1000 tem
+`possui:` e `decidir:`; nenhum caminho de trava. (Regra do 051226-7, D5, 06/12/2026.)
+
 ## Execução

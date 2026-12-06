@@ -3,7 +3,8 @@
 > **Conferência adiada para a vez deste plano: contraditório proporcional ao risco e perto da execução, por decisão do dono em 06/12/2026.**
 >
 > 05/12/2026 · kit `prumo` · arquivo vivo · status: proposto · devs: 1 ·
-> depois: 051226-2-frentes-sem-brecha (pelo texto: o campo `depois:` só passa a existir na T-910 dele) ·
+> depois: 051226-7-os-juizes-do-prumo (ordem do dono em 06/12/2026: 051226-2, 051226-7, este e o 051226-6; pelo texto: o
+> campo `depois:` só passa a existir na T-910 do 051226-2) ·
 > Nasce do fechamento do [041226-5](041226-5-componentes-do-atualizar.md): a revisão por cláusula achou o
 > AC-703 falso e mudou o AC, não o código (commit 75e7457). A intenção ficou, mas nenhuma peça do kit diz
 > quem pode mudar um AC ou um D já aprovado, nem se isso é parada.
@@ -40,7 +41,8 @@ validador ainda não liga planos: a ordem vale por este texto, como a do própri
 aprovação, o `depois:` vai ao bloco `plano`** (D12 do 051226-2), e o validador passa a cobrá-lo. O 051226-6 (o
 guia de quem executa, em escrita agora) e o 051226-7 (os juízes do prumo, que escreve
 `pecas/spec/templates/revisao-fechamento.md` e a skill) escrevem parte dos mesmos arquivos: o que o dono
-aprovar primeiro roda primeiro, e os outros declaram `depois:` dele.
+aprovar primeiro rodaria primeiro; em 06/12/2026 o dono fixou a ordem pelo `depois:`: 051226-2, 051226-7, este e o
+051226-6.
 
 **Só o hash e a contagem, não a intenção.** O validador prova que o texto aprovado não mudou sem registro, que
 a linha do hash não foi regravada e que um AC mudado por "intenção" não perdeu cláusula nem item de Verificação.

@@ -1726,6 +1726,13 @@ Escrita pela T-906, no fim da frente 0; é a parte de julgamento dos prompts (D1
 
 ### Frente 2
 
+## Painel de rodar
+
+Painel de rodar (regra do 051226-7, D5, 06/12/2026): a coerência foi julgada nas conferências acima e não se repete.
+`trava e segurança`: 1 juiz, depois da etapa 6, a última com tarefa de trava, sobre o diff da T-902, T-903, T-907,
+T-910, T-911, T-915, T-916, T-917 e T-925, no Opus (os autores do código são o `pleno` e o `mecanico`), com orçamento
+de 12 respostas. Com um dev só, as etapas 1 a 8 rodam em ordem; as frentes só dividem o trabalho entre devs.
+
 ## Execução
 
 ### Frente 0
