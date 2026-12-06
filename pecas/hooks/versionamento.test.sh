@@ -175,7 +175,7 @@ if [ -f "$hooks/pre-commit" ]; then
   rm -r "$hooks/pre-commit.d" backend/extensao.txt
 
   for f in $arquivos; do rm "$f"; done
-  rmdir backend pasta-local
+  rmdir pasta-local/liberada pasta-local backend
 else
   echo "pulado: casos do pre-commit (nao ha pre-commit ao lado do harness)"
 fi

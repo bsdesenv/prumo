@@ -403,6 +403,7 @@ campo ou frase), e o executor acha o trecho pelo nome.
 ```plano
 limite: 3
 devs: 1
+depois: 051226-2-frentes-sem-brecha
 justificativa: 9 tarefas; a etapa 1 abre o gerador, o corpo do juiz e o validador, em arquivos disjuntos; o modelo de prompt espera o formato do juiz e o painel do validador; a skill espera o modelo; a doc é a última, porque descreve o que as outras escrevem
 
 ### T-1500 — O gerador faz dois agentes de um corpo só [pendente]

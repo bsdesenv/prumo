@@ -98,6 +98,15 @@ fi
 # A fixture de plano declara em `<!-- espera: ... -->` o que a saida traz: a etapa, o lote, o motivo
 # da falha. So o codigo de saida deixava o calculo das etapas sem teste nenhum.
 if [ -f "$DIR/verificar-plano.sh" ]; then
+  # Cada fixture de plano roda numa pasta so dela, com `.git`: o validador confere o plano contra os
+  # outros planos abertos da pasta (T-910), e as fixtures de fixtures/plano/ escrevem os mesmos arquivos
+  # e repetem os mesmos ids. Muda o ambiente, nao o que cada caso prova.
+  ISOLADO=$(mktemp -d)
+  isolar() {
+    mkdir -p "$ISOLADO/$(basename "$1" .md)/.git"
+    cp "$1" "$ISOLADO/$(basename "$1" .md)/"
+    printf '%s\n' "$ISOLADO/$(basename "$1" .md)/$(basename "$1")"
+  }
   for f in "$DIR"/fixtures/plano/*.md; do
     [ -f "$f" ] || continue
     # As `degrau-*` nao levam o prefixo: o codigo esperado de cada uma esta no bloco logo abaixo.
@@ -109,7 +118,7 @@ if [ -f "$DIR/verificar-plano.sh" ]; then
 "
       continue
     fi
-    conferir "$DIR"/verificar-plano.sh "$f" "$espera"
+    conferir "$DIR"/verificar-plano.sh "$(isolar "$f")" "$espera"
   done
 
   # O degrau (D3 a D5 do plano o-leve-primeiro): a pergunta do `decidir` e o tamanho do `pleno`. Cada
@@ -124,7 +133,9 @@ if [ -f "$DIR/verificar-plano.sh" ]; then
 "
       return
     fi
-    conferir "$DIR"/verificar-plano.sh "$f" "$espera" "$2" "$(sed -n 's/^<!-- sem: \(.*\) -->$/\1/p' "$f")"
+    alvo_do_caso=$f
+    [ -n "${3:-}" ] || alvo_do_caso=$(isolar "$f")
+    conferir "$DIR"/verificar-plano.sh "$alvo_do_caso" "$espera" "$2" "$(sed -n 's/^<!-- sem: \(.*\) -->$/\1/p' "$f")"
   }
   degrau_caso degrau-sem-alternativa 1
   degrau_caso degrau-ok 0
@@ -197,6 +208,294 @@ if [ -f "$DIR/verificar-plano.sh" ]; then
 "
   fi
   rm -r "$d"
+
+  # Os planos abertos juntos (T-910, D1 a D3 e D12). Cada caso monta em mktemp um projeto com a pasta
+  # docs/plans/ e os planos que ele pede, gerados de fixtures/abertos/modelo.md: o status e as tarefas
+  # (id, status, arquivo e frente) estao no proprio caso, que diz a regra que prova. O plano que o
+  # caso confere vai pelo nome; `a` e `b` sao os planos, `c` o concluido.
+  ABERTOS_MODELO="$DIR/fixtures/abertos/modelo.md"
+  ab_tarefa() { # id status escreve [frente]
+    printf '### %s — Tarefa %s [%s]\n- refs: AC-001\n- depende: -\n- escreve: %s\n- possui: -\n- le: -\n- contexto: -\n- prova: ok\n- verifica: sh teste.sh\n- executor: mecanico\n' "$1" "$1" "$2" "$3"
+    [ -z "${4:-}" ] || printf -- '- frente: %s\n' "$4"
+    printf '\n'
+  }
+  ab_novo() { ab_d=$(mktemp -d); mkdir -p "$ab_d/.git" "$ab_d/docs/plans"; }
+  ab_plano() { # nome status cabecalho tarefas (status - tira a linha de status)
+    ab_cab=$3
+    case "$ab_cab" in *devs:*) ;; *) ab_cab=$(printf 'devs: 1\n%s' "$ab_cab") ;; esac
+    CAB=$ab_cab TAR=$4 awk -v nome="$1" -v status="$2" '
+      /^@CABECALHO@$/ { print ENVIRON["CAB"]; next }
+      /^@TAREFAS@$/ { print ENVIRON["TAR"]; next }
+      /^> status: @STATUS@$/ { if (status != "-") print "> status: " status; next }
+      { gsub(/@NOME@/, nome); print }' "$ABERTOS_MODELO" > "$ab_d/docs/plans/$1.md"
+  }
+  # ab_conferir <caso> <plano> <codigo> <espera> [proibido]: cada linha de espera tem de sair.
+  ab_conferir() {
+    saida=$(sh "$DIR"/verificar-plano.sh "$ab_d/docs/plans/$2.md" 2>&1)
+    obtido=$?
+    faltou=""
+    if [ -n "$4" ]; then
+      while IFS= read -r linha; do
+        printf '%s\n' "$saida" | grep -qF -- "$linha" || faltou=$linha
+      done <<EOF
+$4
+EOF
+    fi
+    if [ -n "${5:-}" ] && printf '%s\n' "$saida" | grep -qF -- "$5"; then faltou="(nao devia sair) $5"; fi
+    if [ "$obtido" -eq "$3" ] && [ -z "$faltou" ]; then
+      passou=$((passou + 1))
+    else
+      falhou=$((falhou + 1))
+      falhas="${falhas}  $1/$2: esperava sair $3, saiu $obtido${faltou:+; faltou na saida: $faltou}
+"
+    fi
+  }
+  # ab_igual <caso> <esperado> <obtido>: compara texto inteiro (o --donos e o --ids).
+  ab_igual() {
+    if [ "$2" = "$3" ]; then
+      passou=$((passou + 1))
+    else
+      falhou=$((falhou + 1))
+      falhas="${falhas}  $1: esperava
+$2
+saiu
+$3
+"
+    fi
+  }
+  ab_fim() { rm -r "$ab_d"; }
+
+  # abertos-passa: dois planos abertos sem conflito (o proposto entra no conjunto) passam.
+  ab_novo
+  ab_plano a aprovado "" "$(ab_tarefa T-001 pendente src/a.ts)"
+  ab_plano b proposto "" "$(ab_tarefa T-101 pendente src/b.ts)"
+  ab_conferir abertos-passa a 0 "plano ok: a.md" "FALHA"
+  ab_conferir abertos-passa b 0 "plano ok: b.md" "FALHA"
+  ab_fim
+
+  # concluido-fora e sem-status-fora: plano concluido, ou sem linha de status, nao entra no conjunto,
+  # mesmo com tarefa pendente no mesmo arquivo; proposto-entra: o proposto entra, e dois propostos que
+  # escrevem o mesmo arquivo reprovam, cada um citando o outro.
+  ab_novo
+  ab_plano a aprovado "" "$(ab_tarefa T-001 pendente src/x.ts)"
+  ab_plano b aprovado "" "$(ab_tarefa T-101 pendente src/b.ts)"
+  ab_plano c "concluído em 01/12/2026" "" "$(ab_tarefa T-201 pendente src/x.ts)"
+  ab_conferir concluido-fora a 0 "plano ok: a.md" "FALHA"
+  ab_plano c - "" "$(ab_tarefa T-201 pendente src/x.ts)"
+  ab_conferir sem-status-fora a 0 "plano ok: a.md" "FALHA"
+  ab_fim
+  ab_novo
+  ab_plano a proposto "" "$(ab_tarefa T-001 pendente src/x.ts)"
+  ab_plano b proposto "" "$(ab_tarefa T-101 pendente src/x.ts)"
+  ab_conferir proposto-entra a 1 "src/x.ts, que e do plano b (T-101, frente b)"
+  ab_conferir proposto-entra b 1 "src/x.ts, que e do plano a (T-001, frente a)"
+  ab_plano a aprovado "" "$(ab_tarefa T-001 pendente src/x.ts)"
+  ab_conferir proposto-entra b 1 "src/x.ts, que e do plano a (T-001, frente a)"
+  ab_conferir proposto-entra a 0 "plano ok: a.md" "FALHA"
+  ab_fim
+
+  # proposto-conflito-reprova: o proposto que colide com o em execucao, por id e por arquivo, reprova
+  # sozinho e a mensagem manda declarar `depois:`; o em execucao sai igual. Com `depois: a`, passa.
+  ab_novo
+  ab_plano a aprovado "" "$(ab_tarefa T-001 pendente src/x.ts)"
+  ab_plano p proposto "" "$(ab_tarefa T-001 pendente src/p.ts; ab_tarefa T-002 pendente src/x.ts)"
+  ab_conferir proposto-conflito-reprova p 1 "T-001 tambem e do plano a (em execucao)
+T-002 escreve src/x.ts, que e do plano a (T-001, frente a)
+declare \`depois: a\`
+plano vermelho: 2 falha(s) em p.md"
+  ab_conferir proposto-conflito-reprova a 0 "plano ok: a.md" "FALHA"
+  ab_plano p proposto "depois: a" "$(ab_tarefa T-001 pendente src/p.ts; ab_tarefa T-002 pendente src/x.ts)"
+  ab_conferir proposto-depois-passa p 0 "plano ok: p.md" "FALHA"
+  ab_fim
+
+  # id-repetido-reprova: o mesmo id em dois em execucao reprova os dois, cada um citando o outro; e o
+  # proposto que repete o id do em execucao reprova sozinho.
+  ab_novo
+  ab_plano a aprovado "" "$(ab_tarefa T-001 pendente src/a.ts)"
+  ab_plano b aprovado "" "$(ab_tarefa T-001 pendente src/b.ts)"
+  ab_conferir id-repetido-reprova a 1 "T-001 tambem e do plano b (em execucao)"
+  ab_conferir id-repetido-reprova b 1 "T-001 tambem e do plano a (em execucao)"
+  ab_plano b proposto "" "$(ab_tarefa T-001 pendente src/b.ts)"
+  ab_conferir id-repetido-proposto-reprova b 1 "T-001 tambem e do plano a (em execucao)
+depois: a"
+  ab_conferir id-repetido-proposto-reprova a 0 "plano ok: a.md" "FALHA"
+  ab_fim
+
+  # id-repetido-concluido-aviso: o id repetido com plano concluido e aviso, e so com dois abertos;
+  # o aviso nao muda o codigo, e com um aberto so a saida e a mesma de antes (um-aberto-igual).
+  # Dois concluidos com o mesmo id passam, sem aviso (id-repetido-concluidos-passa).
+  ab_novo
+  ab_plano a aprovado "" "$(ab_tarefa T-001 pendente src/a.ts)"
+  ab_plano b aprovado "" "$(ab_tarefa T-101 pendente src/b.ts)"
+  ab_plano c "concluído em 01/12/2026" "" "$(ab_tarefa T-001 concluida src/c.ts)"
+  ab_conferir id-repetido-concluido-aviso a 0 "plano ok: a.md
+AVISO  a.md: ids repetidos com o plano concluido c: T-001"
+  ab_conferir id-repetido-concluido-aviso b 0 "plano ok: b.md" "AVISO"
+  ab_plano c1 "concluído em 01/12/2026" "" "$(ab_tarefa T-501 concluida src/c.ts)"
+  ab_plano c2 "concluído em 01/12/2026" "" "$(ab_tarefa T-501 concluida src/c.ts)"
+  rm "$ab_d/docs/plans/c.md"
+  ab_conferir id-repetido-concluidos-passa a 0 "plano ok: a.md" "AVISO"
+  ab_fim
+  ab_novo
+  ab_plano a aprovado "" "$(ab_tarefa T-001 pendente src/a.ts)"
+  so_a=$(sh "$DIR"/verificar-plano.sh "$ab_d/docs/plans/a.md" 2>&1)
+  ab_plano c "concluído em 01/12/2026" "" "$(ab_tarefa T-001 concluida src/c.ts)"
+  com_c=$(sh "$DIR"/verificar-plano.sh "$ab_d/docs/plans/a.md" 2>&1)
+  ab_igual um-aberto-igual "$so_a" "$com_c"
+  ab_fim
+
+  # dono-reprova: arquivo em dois em execucao reprova dizendo plano, tarefa e frente (com devs 2 a
+  # frente e `<plano>.<n>`); dono-em-andamento-reprova: em-andamento tambem e dono; dono-concluida-passa:
+  # a concluida solta o arquivo; dono-arquivo-vivo-livre: o arquivo de um plano nunca tem dono.
+  ab_novo
+  ab_plano a aprovado "" "$(ab_tarefa T-001 pendente src/x.ts)"
+  ab_plano b aprovado "" "$(ab_tarefa T-101 pendente src/x.ts)"
+  ab_conferir dono-reprova a 1 "FALHA  a.md: T-001 escreve src/x.ts, que e do plano b (T-101, frente b)"
+  ab_conferir dono-reprova b 1 "FALHA  b.md: T-101 escreve src/x.ts, que e do plano a (T-001, frente a)"
+  ab_plano b aprovado "devs: 2" "$(ab_tarefa T-101 pendente src/x.ts 1; ab_tarefa T-102 pendente src/y.ts 2)"
+  ab_conferir dono-frente-reprova a 1 "src/x.ts, que e do plano b (T-101, frente b.1)"
+  ab_plano b aprovado "" "$(ab_tarefa T-101 em-andamento src/x.ts)"
+  ab_conferir dono-em-andamento-reprova a 1 "src/x.ts, que e do plano b (T-101, frente b)"
+  ab_plano b aprovado "" "$(ab_tarefa T-101 concluida src/x.ts; ab_tarefa T-102 pendente src/b.ts)"
+  ab_conferir dono-concluida-passa a 0 "plano ok: a.md" "FALHA"
+  ab_conferir dono-concluida-passa b 0 "plano ok: b.md" "FALHA"
+  ab_plano a aprovado "" "$(ab_tarefa T-001 pendente docs/plans/a.md,src/a.ts)"
+  ab_plano b aprovado "" "$(ab_tarefa T-101 pendente docs/plans/a.md,src/b.ts)"
+  ab_conferir dono-arquivo-vivo-livre a 0 "plano ok: a.md" "FALHA"
+  ab_conferir dono-arquivo-vivo-livre b 0 "plano ok: b.md" "FALHA"
+  ab_fim
+
+  # compartilhado-passa: o arquivo em `compartilhados:` dos dois lados passa; so de um lado reprova.
+  ab_novo
+  ab_plano a aprovado "compartilhados: CHANGELOG.md" "$(ab_tarefa T-001 pendente CHANGELOG.md)"
+  ab_plano b aprovado "compartilhados: CHANGELOG.md" "$(ab_tarefa T-101 pendente CHANGELOG.md)"
+  ab_conferir compartilhado-passa a 0 "plano ok: a.md" "FALHA"
+  ab_conferir compartilhado-passa b 0 "plano ok: b.md" "FALHA"
+  ab_plano a aprovado "" "$(ab_tarefa T-001 pendente CHANGELOG.md)"
+  ab_conferir compartilhado-um-lado-reprova a 1 "CHANGELOG.md, que e do plano b (T-101, frente b)"
+  ab_conferir compartilhado-um-lado-reprova b 1 "CHANGELOG.md, que e do plano a (T-001, frente a)"
+  ab_fim
+
+  # depois-reprova: o plano que declara `depois: a` com `a` aberto espera (verde, enquanto nenhuma tarefa
+  # dele comecou) e reprova se ja comecou (em-andamento ou concluida), dizendo o plano citado, `a` em
+  # execucao ou proposto; o proposto com `depois:` passa; o citado concluido passa.
+  ab_novo
+  ab_plano a aprovado "" "$(ab_tarefa T-001 pendente src/a.ts)"
+  ab_plano b aprovado "depois: a" "$(ab_tarefa T-101 em-andamento src/b.ts)"
+  ab_conferir depois-reprova b 1 "FALHA  b.md: depois: a esta aberto (em execucao) e este plano ja comecou"
+  ab_conferir depois-reprova a 0 "plano ok: a.md" "FALHA"
+  ab_plano b aprovado "depois: a" "$(ab_tarefa T-101 concluida src/b.ts; ab_tarefa T-102 pendente src/c.ts)"
+  ab_conferir depois-reprova b 1 "depois: a esta aberto (em execucao) e este plano ja comecou"
+  ab_plano b aprovado "depois: a" "$(ab_tarefa T-101 pendente src/b.ts)"
+  ab_conferir depois-espera-passa b 0 "plano ok: b.md" "FALHA"
+  ab_conferir depois-espera-passa a 0 "plano ok: a.md" "FALHA"
+  ab_plano a proposto "" "$(ab_tarefa T-001 pendente src/a.ts)"
+  ab_plano b aprovado "depois: a" "$(ab_tarefa T-101 em-andamento src/b.ts)"
+  ab_conferir depois-reprova b 1 "depois: a esta aberto (proposto) e este plano ja comecou"
+  ab_plano b proposto "depois: a" "$(ab_tarefa T-101 pendente src/b.ts)"
+  ab_conferir depois-proposto-passa b 0 "plano ok: b.md" "FALHA"
+  ab_plano a aprovado "" "$(ab_tarefa T-001 pendente src/a.ts)"
+  ab_plano b aprovado "depois: c" "$(ab_tarefa T-101 em-andamento src/b.ts)"
+  ab_plano c "concluído em 01/12/2026" "" "$(ab_tarefa T-201 concluida src/c.ts)"
+  ab_conferir depois-concluido-passa b 0 "plano ok: b.md" "FALHA"
+  ab_fim
+
+  # depois-no-cabecalho-nao-conta: a prosa `> ... depois: <plano>` no cabecalho nao tira o conflito: so o
+  # campo `depois:` do bloco `plano` conta, e os dois reprovam como no conflito sem ordem.
+  ab_novo
+  ab_plano a aprovado "" "$(ab_tarefa T-001 pendente src/x.ts)"
+  ab_plano b aprovado "" "$(ab_tarefa T-101 pendente src/x.ts)"
+  sed 's/^> status: aprovado$/> status: aprovado · depois: a (a ordem do dono, em prosa)/' "$ab_d/docs/plans/b.md" > "$ab_d/b.novo" && mv "$ab_d/b.novo" "$ab_d/docs/plans/b.md"
+  ab_conferir depois-no-cabecalho-nao-conta b 1 "FALHA  b.md: T-101 escreve src/x.ts, que e do plano a" "AVISO"
+  ab_conferir depois-no-cabecalho-nao-conta a 1 "FALHA  a.md: T-001 escreve src/x.ts, que e do plano b" "AVISO"
+  ab_fim
+
+  # conflito-sem-depois-reprova: dois aprovados no mesmo arquivo, sem ordem, reprovam os dois (FALHA, nunca
+  # AVISO), e a mensagem manda declarar `depois:` nos dois lados; os dois saem do --donos, e a causa vai
+  # ao stderr com os dois planos e o arquivo. O plano de um terceiro, sem conflito, segue no --donos.
+  ab_novo
+  ab_plano a aprovado "" "$(ab_tarefa T-001 pendente src/x.ts)"
+  ab_plano b aprovado "" "$(ab_tarefa T-101 pendente src/x.ts)"
+  ab_plano d aprovado "" "$(ab_tarefa T-301 pendente src/d.ts)"
+  ab_conferir conflito-sem-depois-reprova a 1 "FALHA  a.md: T-001 escreve src/x.ts, que e do plano b (T-101, frente b) (declare \`depois: b\` neste plano, ou \`depois: a\` no outro, ou mude o arquivo)" "AVISO"
+  ab_conferir conflito-sem-depois-reprova b 1 "FALHA  b.md: T-101 escreve src/x.ts, que e do plano a (T-001, frente a) (declare \`depois: a\` neste plano, ou \`depois: b\` no outro, ou mude o arquivo)" "AVISO"
+  ab_conferir conflito-sem-depois-reprova d 0 "plano ok: d.md" "FALHA"
+  ab_igual conflito-sem-depois-donos "$(printf 'src/d.ts\td\tT-301\td')" "$(sh "$DIR"/verificar-plano.sh --donos "$ab_d/docs/plans" 2>/dev/null)"
+  causa=$(sh "$DIR"/verificar-plano.sh --donos "$ab_d/docs/plans" 2>&1 >/dev/null)
+  case "$causa" in
+    *"plano a reprova"*"src/x.ts"*"plano b"*"plano b reprova"*"src/x.ts"*"plano a"*) passou=$((passou + 1)) ;;
+    *) falhou=$((falhou + 1)); falhas="${falhas}  conflito-sem-depois-causa: o stderr do --donos nao diz os dois planos e o arquivo: $causa
+" ;;
+  esac
+  ab_fim
+
+  # conflito-com-depois-passa: o mesmo conflito com `depois:` num lado: os dois saem 0. O que espera (todas
+  # as tarefas pendentes) fica fora do --donos, e o citado fica dentro. Com tarefa comecada no que declara,
+  # reprova pelo depois, e so por ele.
+  ab_novo
+  ab_plano a aprovado "" "$(ab_tarefa T-001 pendente src/x.ts)"
+  ab_plano b aprovado "depois: a" "$(ab_tarefa T-101 pendente src/x.ts)"
+  ab_conferir conflito-com-depois-passa a 0 "plano ok: a.md" "FALHA"
+  ab_conferir conflito-com-depois-passa b 0 "plano ok: b.md" "FALHA"
+  ab_igual conflito-com-depois-donos "$(printf 'src/x.ts\ta\tT-001\ta')" "$(sh "$DIR"/verificar-plano.sh --donos "$ab_d/docs/plans" 2>&1)"
+  ab_plano b aprovado "depois: a" "$(ab_tarefa T-101 em-andamento src/x.ts)"
+  ab_conferir conflito-com-depois-comecou b 1 "depois: a esta aberto (em execucao) e este plano ja comecou" "que e do plano"
+  ab_conferir conflito-com-depois-comecou a 0 "plano ok: a.md" "FALHA"
+  ab_igual conflito-com-depois-comecou-donos "$(printf 'src/x.ts\ta\tT-001\ta')" "$(sh "$DIR"/verificar-plano.sh --donos "$ab_d/docs/plans" 2>/dev/null)"
+  ab_fim
+  # A ordem vale por cadeia: c espera b, que espera a; c e a escrevem o mesmo arquivo e passam.
+  ab_novo
+  ab_plano a aprovado "" "$(ab_tarefa T-001 pendente src/x.ts)"
+  ab_plano b aprovado "depois: a" "$(ab_tarefa T-101 pendente src/b.ts)"
+  ab_plano c aprovado "depois: b" "$(ab_tarefa T-201 pendente src/x.ts)"
+  ab_conferir depois-cadeia-passa c 0 "plano ok: c.md" "FALHA"
+  ab_conferir depois-cadeia-passa a 0 "plano ok: a.md" "FALHA"
+  ab_fim
+
+  # depois-ciclo-reprova: `a depois: b` e `b depois: a` reprovam os dois, dizendo o ciclo; um plano que
+  # cita a si mesmo tambem; os dois saem do --donos.
+  ab_novo
+  ab_plano a aprovado "depois: b" "$(ab_tarefa T-001 pendente src/a.ts)"
+  ab_plano b aprovado "depois: a" "$(ab_tarefa T-101 pendente src/b.ts)"
+  ab_conferir depois-ciclo-reprova a 1 "FALHA  a.md: depois em ciclo: a -> b -> a"
+  ab_conferir depois-ciclo-reprova b 1 "FALHA  b.md: depois em ciclo: b -> a -> b"
+  ab_igual depois-ciclo-donos "" "$(sh "$DIR"/verificar-plano.sh --donos "$ab_d/docs/plans" 2>/dev/null)"
+  ab_fim
+  ab_novo
+  ab_plano a aprovado "depois: a" "$(ab_tarefa T-001 pendente src/a.ts)"
+  ab_conferir depois-ciclo-si-reprova a 1 "FALHA  a.md: depois em ciclo: a -> a"
+  ab_fim
+
+  # pronta-nao-barra: `pronta` e proposto, so `em-implementacao` esta em execucao: nada reprova e o
+  # --donos nao lista a pronta (AC-927). plano-invalido-donos: o plano que o validador reprova nao
+  # entra no --donos nem no conjunto (AC-930), mesmo escrevendo o arquivo de outro.
+  ab_novo
+  ab_plano a em-implementacao "" "$(ab_tarefa T-001 pendente src/a.ts)"
+  ab_plano b pronta "" "$(ab_tarefa T-101 pendente src/b.ts)"
+  ab_conferir pronta-nao-barra a 0 "plano ok: a.md" "FALHA"
+  ab_conferir pronta-nao-barra b 0 "plano ok: b.md" "FALHA"
+  ab_igual pronta-nao-barra "$(printf 'src/a.ts\ta\tT-001\ta')" "$(sh "$DIR"/verificar-plano.sh --donos "$ab_d/docs/plans")"
+  ab_fim
+  ab_novo
+  ab_plano a aprovado "" "$(ab_tarefa T-001 pendente src/a.ts)"
+  ab_plano b aprovado "campo_inventado: x" "$(ab_tarefa T-101 pendente src/a.ts)"
+  ab_conferir plano-invalido-donos b 1 "campo de cabecalho desconhecido: campo_inventado"
+  ab_conferir plano-invalido-donos a 0 "plano ok: a.md" "FALHA"
+  ab_igual plano-invalido-donos "$(printf 'src/a.ts\ta\tT-001\ta')" "$(sh "$DIR"/verificar-plano.sh --donos "$ab_d/docs/plans")"
+  ab_fim
+
+  # donos-imprime e ids-imprime: o contrato do --donos (`<arquivo> <plano> <T-NNN> <frente>`, so tarefa
+  # pendente ou em-andamento de plano em execucao, `compartilhado` no lugar do plano) e do --ids.
+  ab_novo
+  ab_plano a aprovado "devs: 2
+compartilhados: CHANGELOG.md" "$(ab_tarefa T-001 pendente src/a.ts 0; ab_tarefa T-002 em-andamento src/f1.ts 1; ab_tarefa T-003 pendente CHANGELOG.md 2; ab_tarefa T-004 concluida src/feito.ts 1)"
+  ab_plano b aprovado "compartilhados: CHANGELOG.md" "$(ab_tarefa T-101 pendente src/b.ts; ab_tarefa T-102 pendente CHANGELOG.md)"
+  ab_plano p proposto "" "$(ab_tarefa T-201 pendente src/p.ts)"
+  ab_igual donos-imprime "$(printf 'src/a.ts\ta\tT-001\ta.0\nsrc/f1.ts\ta\tT-002\ta.1\nCHANGELOG.md\tcompartilhado\tT-003\ta.2\nsrc/b.ts\tb\tT-101\tb\nCHANGELOG.md\tcompartilhado\tT-102\tb')" "$(sh "$DIR"/verificar-plano.sh --donos "$ab_d/docs/plans/a.md")"
+  ab_igual ids-imprime "maior id em uso: T-201; o plano novo começa em T-300" "$(sh "$DIR"/verificar-plano.sh --ids "$ab_d/docs/plans")"
+  ab_fim
+
+  rm -r "$ISOLADO"
 else
   printf 'aviso: verificar-plano.sh ausente; casos de plano pulados\n' >&2
 fi

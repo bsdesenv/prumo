@@ -164,8 +164,11 @@ em duas frentes. A divisão:
   aprovação. **Conflito com plano proposto:** um conflito de dono ou de id entre um plano proposto e um plano
   em execução reprova só o proposto, e a mensagem manda o proposto declarar `depois: <plano>` ou mudar. O plano
   em execução nunca reprova por causa de proposta nova, e o proposto que declara `depois: <plano em execução>`
-  não reprova pelo conflito com esse plano (D12). O `--donos`, o commit e a trava continuam olhando só os
-  planos **em execução** (`aprovado`; nas features, só `em-implementacao`, porque `pronta` é proposto, AC-927); o plano inválido não entra, porque o validador o reprova por conta própria (AC-930):
+  não reprova pelo conflito com esse plano (D12). **Conflito de dono ou de id entre dois planos em execução é
+  erro de montagem: reprova os dois, como `FALHA` (nunca `AVISO`), e a mensagem de cada lado manda declarar
+  `depois: <o outro plano>` ou mudar o arquivo ou o id.** Os dois só convivem se um declara `depois:` o outro
+  (D12): então o citado sai verde e o que declara também. O `--donos`, o commit e a trava continuam olhando só os
+  planos **em execução** (`aprovado`; nas features, só `em-implementacao`, porque `pronta` é proposto, AC-927); o plano inválido não entra, e inválido é também o plano que a conferência conjunta reprova (conflito sem ordem, ciclo de `depois:`, começou antes da hora): o `--donos` o deixa de fora e diz a causa no stderr, com os dois planos e o arquivo em conflito (AC-930), sem mudar o formato do stdout. O plano que **espera** (D12) também não entra:
   plano só proposto não bloqueia a escrita de ninguém. O validador confere cada plano sozinho, como hoje, e
   depois todos os abertos juntos. A pasta de planos é a de hoje nos projetos (`spec/features/` e
   `docs/plans/`); no kit, `docs/plans/`. Plano sem linha de status, ou sem bloco `plano`, não entra no
@@ -280,8 +283,7 @@ em duas frentes. A divisão:
   `CHANGELOG.md` compartilhado passa; o `pode-sair` recusa enquanto um diz não; duas frentes de um plano só
   escrevem cada uma na sua subseção e o rebase de uma sobre a outra não dá conflito. E um projeto de um dev
   só, com um plano aberto, sai igual ao de hoje.
-- **D12. A ordem entre planos: `depois: <plano>`.** Campo opcional do bloco `plano`. O validador recusa um plano em execução (`aprovado`; nas features, `em-implementacao`, AC-927) enquanto o plano citado estiver aberto; o plano
-  só proposto passa. A condução já para no validador (a skill manda rodá-lo antes de cada etapa), e a skill
+- **D12. A ordem entre planos: `depois: <plano>`.** Campo opcional do bloco `plano`; a prosa `> ... · depois: <plano> (...)` da linha de cabeçalho do arquivo vivo não conta. **Esperar:** o plano em execução (`aprovado`; nas features, `em-implementacao`, AC-927) que declara `depois: X` com X aberto **espera**. Enquanto nenhuma tarefa dele começou (todas `pendente`), é verde, não entra no `--donos` (não é dono de nada enquanto espera) e não conflita com X, nem com quem X espera, em dono ou em id (a ordem vale pela cadeia de `depois:`). Com X aberto e uma tarefa dele `em-andamento` ou `concluida`, reprova dizendo o plano citado (começou antes da hora): é o caso `depois-reprova`. O citado concluído passa (`depois-concluido-passa`), e o plano só proposto passa. **Ciclo:** o `depois:` que volta a si por planos abertos reprova os planos do ciclo, dizendo o ciclo (`a -> b -> a`). **Sem ordem:** dois planos em execução que escrevem o mesmo arquivo, ou repetem um id, reprovam os dois (D1). A condução já para no validador (a skill manda rodá-lo antes de cada etapa), e a skill
   diz a regra. **Este plano declara `depois: 051226-1-orientar-o-uso`:** o 051226-1-orientar-o-uso está aberto e escreve `pecas/spec/SKILL.md`,
   `tests/skill-spec.test.py` e `docs/DOCUMENTACAO.md`, como a T-921, a T-922 e a T-924. Como este plano cria o
   campo, a ordem com o 051226-1-orientar-o-uso vale por este texto até a T-910, e a T-900 não começa com o 051226-1-orientar-o-uso aberto.
@@ -463,11 +465,11 @@ Congelado pela T-900. O conteúdo é o que as decisões acima fixam, mais o que 
    proposto); com um só plano aberto, a saída é a de hoje, byte a byte. `--donos` imprime, por arquivo de
    tarefa não concluída (`pendente` ou `em-andamento`) de plano em execução, `<arquivo>\t<plano>\t<T-NNN>\t<frente>`
    (e `compartilhado` no lugar do plano quando o arquivo está em `compartilhados:` dos dois lados); o arquivo
-   do próprio plano não aparece. Plano inválido não aparece (AC-930), e os planos em execução são `aprovado` e, nas features, `em-implementacao` (AC-927). `--ids` imprime `maior id em uso: T-NNN; o plano novo começa em T-<centena>`,
+   do próprio plano não aparece. Plano inválido não aparece (AC-930), e inválido inclui o que a conferência conjunta reprova (conflito sem ordem, ciclo, começou antes da hora): a causa vai ao stderr, com os dois planos e o arquivo, e o stdout não muda; o plano que espera o citado em `depois:` (D12) também não aparece. Os planos em execução são `aprovado` e, nas features, `em-implementacao` (AC-927). `--ids` imprime `maior id em uso: T-NNN; o plano novo começa em T-<centena>`,
    sobre todos os planos com bloco `plano`. Colisão de id: entre abertos, `FALHA` com os dois planos; com
    concluído, `AVISO`, só na conferência conjunta. Entre um proposto e um em execução (dono ou id), `FALHA` só no
-   proposto, com a mensagem `depois: <plano>` ou mudar; o em execução sai como antes. `depois: <plano>` com o plano citado aberto e este em
-   execução: `FALHA` dizendo o plano citado. A subseção `### Frente <n>` de `## Comunicados` com entrada de
+   proposto, com a mensagem `depois: <plano>` ou mudar; o em execução sai como antes. Entre dois em execução, `FALHA` nos dois, e cada mensagem manda declarar `depois: <o outro>` (neste plano, ou no outro) ou mudar; com `depois:` entre eles, os dois passam. `depois: <plano>` com o plano citado aberto e este em
+   execução: espera (verde, fora do `--donos`, sem conflito com o citado) enquanto nenhuma tarefa dele começou; com tarefa `em-andamento` ou `concluida`, `FALHA` dizendo o plano citado. Ciclo de `depois:` entre planos abertos: `FALHA` nos planos do ciclo, dizendo o ciclo. A subseção `### Frente <n>` de `## Comunicados` com entrada de
    outra frente: `FALHA`. O mesmo nome no `dev_<n>` de duas ou mais frentes passa, e o campo `compartilhados:` é
    aceito no bloco `plano` (T-907). `verificar-plano.sh --dados <plano>` só imprime, separado por tabulação:
    `devs <n>`; `aberto sim|nao` (o aberto do D1: bloco `plano`, status `proposto` ou `aprovado` e ao menos uma tarefa não concluída); `compartilhados <caminhos separados por vírgula, ou ->`; `dev <n> <nome, ou ->`, uma linha por frente de 1 a `devs`; e, por tarefa, na ordem do bloco,
@@ -916,8 +918,8 @@ Verificação:
 #### AC-920 — A ordem entre planos: o depois (D12)
 - Dado um plano em execução com `depois: <plano>` e o plano citado ainda aberto
 - Quando o validador roda
-- Então ele reprova e diz o plano citado; o plano só proposto com `depois:` passa, e o citado concluído passa
-- E a skill diz a regra do `depois:`, e este plano declara `depois: 051226-1-orientar-o-uso` pelo texto até a T-910
+- Então o plano que já começou (tarefa `em-andamento` ou `concluida`) reprova e diz o plano citado; o que ainda não começou espera e passa, o plano só proposto com `depois:` passa, e o citado concluído passa; o ciclo de `depois:` reprova
+- E a skill diz a regra do `depois:`, e este plano declara `depois: 051226-1-orientar-o-uso` no bloco `plano`, a partir da T-910
 
 Verificação:
 1. `grep -q 'depois-reprova' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh` (casos `depois-reprova`: saída 1 com o plano citado na linha `FALHA`; `depois-proposto-passa` e `depois-concluido-passa`: saída 0)
@@ -1009,7 +1011,7 @@ Verificação:
 5. `grep -q 'ci-vermelho-correcao-passa' tests/etapa.test.py && python3 tests/etapa.test.py` (caso `ci-vermelho-correcao-passa`: a correção vai ao executor antes do push, e o push que a leva passa com o CI anterior vermelho; `0 falharam`)
 
 #### AC-930 — O plano inválido não entra no --donos, e a trava sai só com 0 ou 2
-- Então o `--donos` não lista plano que o validador reprova, e a `trava-frente` não barra Edit, Write nem Bash por causa dele
+- Então o `--donos` não lista plano que o validador reprova, inclusive o que a conferência conjunta reprova (caso `conflito-sem-depois-reprova`: os dois planos fora, a causa no stderr com os dois planos e o arquivo), nem o que espera o citado em `depois:`; e a `trava-frente` não barra Edit, Write nem Bash por causa dele
 - E a `trava-frente` sai só com 0 ou 2, mesmo quando falha por dentro
 
 Verificação:
@@ -1346,6 +1348,7 @@ Verificação:
 ```plano
 limite: 4
 devs: 2
+depois: 051226-1-orientar-o-uso
 justificativa: 28 tarefas em três frentes (a T-927, concluída, escreve o maquina.json antes da T-902); a T-900 abre sozinha; a fundação serializa o validador (T-907, T-910 e T-911 escrevem o verificar-plano.sh e o teste dele), a frente 1 serializa o frentes.test.sh (T-912 a T-914), e a frente 2 serializa a skill; a T-908 espera a T-902, que escreve o mesmo ligar-no-kit.py; o gargalo é a revisão de cinco mecanismos ao mesmo tempo
 motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e escreve o arquivo que a T-901 também escreve
 
@@ -1483,7 +1486,7 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - decidir: portabilidade: gravar os trailers por `git interpret-trailers --in-place` num arquivo de mensagem do editor (com comentários e sem rodapé) e achar o plano do `T-NNN` pelos --dados dos planos da pasta, em sh POSIX, no Linux e no macOS
 - frente: 1
 
-### T-910 — O validador confere os planos abertos juntos: obra, id único, dono por arquivo e o depois [pendente]
+### T-910 — O validador confere os planos abertos juntos: obra, id único, dono por arquivo e o depois [concluida]
 - refs: AC-901, AC-902, AC-903, AC-912, AC-920, AC-923, AC-927, AC-930
 - depende: T-901, T-902, T-907
 - motivo_depende: entra depois do texto que a T-901 fecha e das cascas e do registro que a T-902 deixa; escreve o verificar-plano.sh e o teste depois da T-907

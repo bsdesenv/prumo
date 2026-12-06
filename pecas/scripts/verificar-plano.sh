@@ -5,6 +5,17 @@
 #   sh spec/_fontes/verificar-plano.sh                      # todas as features com bloco ```plano
 #   sh spec/_fontes/verificar-plano.sh spec/features/x.md   # uma feature
 #   sh spec/_fontes/verificar-plano.sh --dados spec/features/x.md   # so os dados do plano, sem conferir prompt
+#   sh spec/_fontes/verificar-plano.sh --donos [<plano ou pasta>]   # o dono de cada arquivo, nos planos em execucao
+#   sh spec/_fontes/verificar-plano.sh --ids [<plano ou pasta>]     # o maior id T- em uso e onde o plano novo comeca
+#
+# Com um plano aberto (D1: proposto ou em execucao, com tarefa nao concluida), o plano e conferido
+# sozinho e depois contra os outros planos abertos da pasta dele: id repetido, arquivo em dois donos
+# e `depois:` (D1, D2, D3 e D12). Com um so plano aberto a saida e a de sempre.
+# Conflito de arquivo ou de id entre dois planos em execucao e FALHA nos dois; so convivem se um declara
+# `depois: <o outro>` (so no bloco `plano`; prosa `> ... depois:` no cabecalho nao conta). O que declara
+# espera, verde, enquanto nenhuma tarefa dele comecou, e reprova se ja comecou com o citado aberto. Ciclo
+# de `depois:` reprova. O plano que a conferencia conjunta reprova, e o que espera, ficam fora do `--donos`
+# (a causa vai ao stderr).
 #
 # O bloco vive na secao "Grafo de execucao" da feature e e a fonte executavel das tarefas. O
 # formato esta em spec/_fontes/feature.md. O script nao executa nada do plano: so prova que o
@@ -164,7 +175,7 @@ BEGIN {
   justificativa = ""; parada = ""; motivo = ""; aviso = ""; cerca = 0
   curac = ""; emv = 0; nac = 0; anyver = 0; avdegrau = ""
   devs_v = ""; hubs_v = ""; nhub = 0; curus = ""
-  comp_v = ""; statusplano = ""
+  comp_v = ""; statusplano = ""; depois_v = ""
 }
 {
   line = $0
@@ -261,6 +272,12 @@ BEGIN {
       else if (campo == "compartilhados") {
         if (++visto_h[campo] > 1) erro("campo duplicado no cabecalho: " campo)
         comp_v = valor
+      }
+      else if (campo == "depois") {
+        if (++visto_h[campo] > 1) erro("campo duplicado no cabecalho: " campo)
+        if (valor == "" || valor == "-") erro("depois sem plano")
+        else if (index(valor, "<") || index(valor, ">") || valor ~ /TODO/) erro("depois com lacuna")
+        else depois_v = valor
       }
       else if (campo ~ /^dev_[0-9]+$/) {
         nd = substr(campo, 5) + 0
@@ -586,6 +603,33 @@ END {
     exit 0
   }
 
+  # --registro (T-910, D1 a D3 e D12): o que a conferencia conjunta le de cada plano, por tabulacao,
+  # depois de conferir o plano sozinho: `valido` diz se ele passou. O awk de um plano nao sabe dos
+  # outros; quem junta e o segundo passo em sh. Sempre sai 0.
+  if (dados == 2) {
+    pn = arquivo; sub(/^.*\//, "", pn); sub(/\.md$/, "", pn)
+    propria = arquivo
+    if (index(propria, base "/") == 1) propria = substr(propria, length(base) + 2)
+    # sit: proposto, execucao, concluido (fechou, ou nao tem tarefa aberta), fora (outro status) ou sem.
+    sit = "sem"
+    if (statusplano != "") {
+      sit = "fora"
+      ab = 0
+      for (i = 1; i <= nt; i++) if (status[i] != "concluida") ab = 1
+      if (statusplano ~ /^(conclu|implementada)/ || (!ab && statusplano ~ /^(proposto|aprovado|pronta|em-implementacao)$/)) sit = "concluido"
+      else if (ab && statusplano ~ /^(proposto|pronta)$/) sit = "proposto"
+      else if (ab && statusplano ~ /^(aprovado|em-implementacao)$/) sit = "execucao"
+    }
+    dp = depois_v; sub(/\.md$/, "", dp); if (dp == "") dp = "-"
+    print "plano\t" pn "\t" sit "\t" (nerros == 0 ? "sim" : "nao") "\t" devs_n "\t" dp "\t" (comp_v == "" ? "-" : comp_v) "\t" propria
+    for (i = 1; i <= nt; i++) {
+      fid = pn
+      if (devs_n >= 2 && frente[i] ~ /^[0-9]+$/) fid = pn "." frente[i]
+      print "tarefa\t" tid[i] "\t" (status[i] == "" ? "-" : status[i]) "\t" fid "\t" (escreve[i] == "" ? "-" : escreve[i])
+    }
+    exit 0
+  }
+
   nome = arquivo; sub(/^.*\//, "", nome)
   if (nerros > 0) {
     for (e = 1; e <= nerros; e++) print "FALHA  " nome ": " erros[e]
@@ -649,12 +693,273 @@ END {
 }' "$1"
 }
 
+# A conferencia conjunta (T-910, D1 a D3 e D12): um segundo passo em sh sobre o `--registro` que o awk
+# de cada plano imprime. O awk de um plano segue conferindo um plano so, e a saida dele nao muda.
+reg_pasta=""
+reg=""
+
+# Os registros de todos os planos com bloco da pasta, na ordem do nome. Lidos uma vez por pasta.
+registros() {
+  [ "$1" = "$reg_pasta" ] && return 0
+  reg_pasta=$1
+  reg=""
+  [ -d "$1" ] || return 0
+  for p in "$1"/*.md; do
+    [ -f "$p" ] || continue
+    grep -q '^```plano' "$p" || continue
+    reg="$reg$(validar "$p" 2 | grep -E '^(plano|tarefa)	')
+"
+  done
+}
+
+# conjunto verificar <plano.md>: as linhas FALHA e AVISO do plano contra os outros abertos da pasta.
+# conjunto donos: `<arquivo> <plano> <T-NNN> <frente>` das tarefas nao concluidas dos planos em execucao.
+# conjunto ids: o maior id T- em uso, em todos os planos com bloco.
+conjunto() {
+  printf '%s' "$reg" | awk -F '\t' -v modo="$1" -v arquivo="$2" '
+function trim(s) {
+  sub(/^[ \t\r]+/, "", s)
+  sub(/[ \t\r]+$/, "", s)
+  return s
+}
+function overlap(a, b) {
+  a = trim(a); b = trim(b)
+  sub(/^\.\//, "", a); sub(/^\.\//, "", b)
+  if (a == b) return 1
+  if (substr(a, length(a), 1) == "/" && index(b, a) == 1) return 1
+  if (substr(b, length(b), 1) == "/" && index(a, b) == 1) return 1
+  if (index(b, a "/") == 1) return 1
+  if (index(a, b "/") == 1) return 1
+  return 0
+}
+function abre(p) { return sit[p] == "proposto" || sit[p] == "execucao" }
+function aberta(p, k) { return tst[p, k] == "pendente" || tst[p, k] == "em-andamento" }
+function emcomp(p, c,   n, q, i, x) {
+  n = split(comp[p], q, ",")
+  sub(/^\.\//, "", c)
+  for (i = 1; i <= n; i++) {
+    x = trim(q[i]); sub(/^\.\//, "", x)
+    if (x != "-" && x == c) return 1
+  }
+  return 0
+}
+# O plano a espera o plano b (a `depois: b`, direto ou por uma cadeia de planos abertos)? Quem espera nao
+# conflita com quem esta na frente dele (D12).
+function ordem(a, b,   x, s, d) {
+  x = a
+  for (s = 1; s <= np; s++) {
+    d = depois[x]
+    if (d == "-" || !(d in pidx) || !abre(pidx[d])) return 0
+    if (d == nome[b]) return 1
+    x = pidx[d]
+  }
+  return 0
+}
+# O plano p ja comecou (tarefa em-andamento ou concluida)? E o que espera: em execucao, com o citado em
+# `depois:` aberto e nenhuma tarefa comecada. Quem espera nao e dono de nada (D12).
+function comecou(p,   k) {
+  for (k = 1; k <= nt[p]; k++) if (tst[p, k] == "em-andamento" || tst[p, k] == "concluida") return 1
+  return 0
+}
+function citado_aberto(p) { return depois[p] != "-" && (depois[p] in pidx) && abre(pidx[depois[p]]) }
+function espera(p) { return sit[p] == "execucao" && citado_aberto(p) && !comecou(p) }
+# O plano t reprova pelo conflito com o aberto p? Entre um proposto e um em execucao reprova so o
+# proposto (D1), e a ordem por `depois:`, de um lado ou do outro, tira o conflito (D12).
+function reprova(t, p) {
+  if (ordem(t, p) || ordem(p, t)) return 0
+  if (sit[t] == "execucao" && sit[p] == "proposto") return 0
+  return 1
+}
+function estado(p) { return (sit[p] == "proposto") ? "proposto" : "em execucao" }
+function dica(t, p, sufixo) {
+  if (sit[t] == "proposto") return " (este plano e proposto: declare `depois: " nome[p] "` ou " sufixo ")"
+  return " (declare `depois: " nome[p] "` neste plano, ou `depois: " nome[t] "` no outro, ou " sufixo ")"
+}
+function falha(t, texto) { msg[++nmsg] = "FALHA  " nome[t] ".md: " texto }
+# confere(t): as linhas FALHA e AVISO do plano t contra os outros abertos, em msg[1..nmsg].
+function confere(t,   p, k, m, i, j, a, b, id, d, x, s, caminho, ciclo, comuns, achou) {
+  nmsg = 0
+  # D12: o ciclo de `depois:` entre planos abertos reprova, e diz o ciclo.
+  x = t; caminho = nome[t]; ciclo = 0
+  for (s = 1; s <= np && !ciclo; s++) {
+    d = depois[x]
+    if (d == "-" || !(d in pidx) || !abre(pidx[d])) break
+    caminho = caminho " -> " d
+    if (d == nome[t]) ciclo = 1
+    x = pidx[d]
+  }
+  if (ciclo) falha(t, "depois em ciclo: " caminho ": a ordem entre planos nao pode voltar a si; desfaca um dos `depois:`")
+  nab = 0
+  for (p = 1; p <= np; p++) if (abre(p)) nab++
+  if (nab < 2) return
+
+  # D12: o plano que declara `depois: X` com X aberto espera, e so reprova se ja comecou.
+  d = depois[t]
+  if (sit[t] == "execucao" && citado_aberto(t) && comecou(t))
+    falha(t, "depois: " d " esta aberto (" estado(pidx[d]) ") e este plano ja comecou: so comeca depois que " d " concluir")
+
+  # D2: o id repetido entre abertos reprova; com concluido e so aviso.
+  for (p = 1; p <= np; p++) {
+    if (p == t) continue
+    comuns = ""
+    for (k = 1; k <= nt[t]; k++) {
+      id = tid[t, k]
+      if (!((p SUBSEP id) in ids)) continue
+      if (abre(p)) {
+        if (reprova(t, p))
+          falha(t, id " tambem e do plano " nome[p] " (" estado(p) ")" dica(t, p, "mude o id"))
+      } else if (sit[p] == "concluido") comuns = comuns (comuns == "" ? "" : ", ") id
+    }
+    if (comuns != "") msg[++nmsg] = "AVISO  " nome[t] ".md: ids repetidos com o plano concluido " nome[p] ": " comuns
+  }
+
+  # D3: um dono por arquivo entre as tarefas nao concluidas; o plano e a frente do dono vao na mensagem.
+  if (val[t] == "sim")
+    for (p = 1; p <= np; p++) {
+      if (p == t || !abre(p) || val[p] != "sim" || !reprova(t, p)) continue
+      for (k = 1; k <= nt[t]; k++) {
+        if (!aberta(t, k)) continue
+        for (i = 1; i <= nw[t, k]; i++) {
+          a = w[t, k, i]
+          if (a in viva) continue
+          achou = 0
+          for (m = 1; m <= nt[p] && !achou; m++) {
+            if (!aberta(p, m)) continue
+            for (j = 1; j <= nw[p, m] && !achou; j++) {
+              b = w[p, m, j]
+              if (b in viva || !overlap(a, b)) continue
+              if (a == b && emcomp(t, a) && emcomp(p, b)) continue
+              achou = 1
+              falha(t, tid[t, k] " escreve " a ", que e do plano " nome[p] " (" tid[p, m] ", frente " tfr[p, m] ")" dica(t, p, "mude o arquivo"))
+            }
+          }
+        }
+      }
+    }
+}
+$1 == "plano" {
+  np++; nome[np] = $2; sit[np] = $3; val[np] = $4; depois[np] = $6; comp[np] = $7; propria[np] = $8
+  pidx[$2] = np; viva[$8] = 1; cur = np
+  next
+}
+$1 == "tarefa" {
+  k = ++nt[cur]
+  tid[cur, k] = $2; tst[cur, k] = $3; tfr[cur, k] = $4
+  n = split($5, q, ",")
+  for (i = 1; i <= n; i++) {
+    x = trim(q[i]); sub(/^\.\//, "", x)
+    if (x != "" && x != "-") w[cur, k, ++nw[cur, k]] = x
+  }
+  ids[cur, $2] = 1
+  next
+}
+END {
+  if (modo == "ids") {
+    mx = 0
+    for (p = 1; p <= np; p++)
+      for (k = 1; k <= nt[p]; k++)
+        if (tid[p, k] ~ /^T-[0-9]+$/ && substr(tid[p, k], 3) + 0 > mx) mx = substr(tid[p, k], 3) + 0
+    if (mx == 0) print "maior id em uso: nenhum; o plano novo começa em T-001"
+    else printf "maior id em uso: T-%03d; o plano novo começa em T-%d\n", mx, int(mx / 100) * 100 + 100
+    exit 0
+  }
+  if (modo == "donos") {
+    # Um dono por arquivo e plano e frente: a primeira tarefa aberta que o escreve. O arquivo de um plano
+    # nunca tem dono. Com o arquivo em `compartilhados:` de todos os planos que o escrevem (dois ou mais),
+    # o plano sai como `compartilhado`. Fora dos donos: o plano que espera o citado em `depois:` (D12) e o
+    # plano invalido, tambem o que a conferencia conjunta reprova (AC-930); a causa vai ao stderr.
+    ne = 0
+    for (p = 1; p <= np; p++) {
+      if (sit[p] != "execucao" || val[p] != "sim" || espera(p)) continue
+      confere(p)
+      fora = 0
+      for (e = 1; e <= nmsg; e++) {
+        if (msg[e] !~ /^FALHA/) continue
+        fora = 1
+        x = msg[e]; sub(/^FALHA  [^:]*: /, "", x)
+        print "fora do --donos: o plano " nome[p] " reprova na conferencia conjunta: " x > "/dev/stderr"
+      }
+      if (fora) continue
+      for (k = 1; k <= nt[p]; k++) {
+        if (!aberta(p, k)) continue
+        for (i = 1; i <= nw[p, k]; i++) {
+          a = w[p, k, i]
+          if (a in viva) continue
+          if ((a SUBSEP p SUBSEP tfr[p, k]) in visto) continue
+          visto[a, p, tfr[p, k]] = 1
+          ne++; ea[ne] = a; ep[ne] = p; et[ne] = tid[p, k]; ef[ne] = tfr[p, k]
+          if (!((a SUBSEP p) in vp)) { vp[a, p] = 1; nplanos[a]++; if (emcomp(p, a)) ncomp[a]++ }
+        }
+      }
+    }
+    for (e = 1; e <= ne; e++) {
+      comum = (nplanos[ea[e]] >= 2 && ncomp[ea[e]] == nplanos[ea[e]])
+      print ea[e] "\t" (comum ? "compartilhado" : nome[ep[e]]) "\t" et[e] "\t" ef[e]
+    }
+    exit 0
+  }
+
+  # modo verificar: o plano alvo contra os outros abertos.
+  alvo = arquivo; sub(/^.*\//, "", alvo); sub(/\.md$/, "", alvo)
+  if (!(alvo in pidx)) exit 0
+  t = pidx[alvo]
+  if (!abre(t)) exit 0
+  confere(t)
+  for (e = 1; e <= nmsg; e++) print msg[e]
+}'
+}
+
+# conferir_alvo <plano>: o plano sozinho, como sempre, e depois contra os outros abertos da pasta.
+# So o plano aberto (D1) e conferido em conjunto, e so com dois ou mais abertos: fora disso a saida e a
+# de sempre, byte a byte (AC-912).
+conferir_alvo() {
+  saida=$(validar "$1" 0); rc=$?
+  situacao=$(validar "$1" 2 | awk -F '\t' '$1 == "plano" { print $3; exit }')
+  extra=""
+  case "$situacao" in
+    proposto|execucao)
+      registros "$(dirname "$1")"
+      extra=$(conjunto verificar "$(basename "$1")") ;;
+  esac
+  if [ -z "$extra" ]; then
+    printf '%s\n' "$saida"
+    return "$rc"
+  fi
+  # Com falha conjunta o resultado do plano sozinho fica na tela (a linha `retomar` entre elas), e as
+  # falhas da conferencia conjunta vem depois, com a contagem refeita no `plano vermelho`.
+  nfalha=$(printf '%s\n' "$extra" | grep -c '^FALHA')
+  if [ "$nfalha" -eq 0 ]; then
+    printf '%s\n' "$saida"
+    [ "$rc" -eq 0 ] && printf '%s\n' "$extra"
+    return "$rc"
+  fi
+  proprias=$(printf '%s\n' "$saida" | grep -c '^FALHA  ')
+  printf '%s\n' "$saida" | grep -v '^plano vermelho: '
+  printf '%s\n' "$extra"
+  printf 'plano vermelho: %d falha(s) em %s\n' "$((proprias + nfalha))" "$(basename "$1")"
+  return 1
+}
+
 dados=0
-if [ "${1:-}" = "--dados" ]; then
-  dados=1
-  shift
-  [ "$#" -eq 1 ] || { printf 'uso: verificar-plano.sh --dados <plano>\n' >&2; exit 2; }
-fi
+case "${1:-}" in
+  --dados)
+    dados=1
+    shift
+    [ "$#" -eq 1 ] || { printf 'uso: verificar-plano.sh --dados <plano>\n' >&2; exit 2; }
+    ;;
+  --donos|--ids)
+    modo=${1#--}
+    shift
+    [ "$#" -le 1 ] || { printf 'uso: verificar-plano.sh --%s [<plano ou pasta>]\n' "$modo" >&2; exit 2; }
+    alvo=${1:-$raiz/spec/features}
+    if [ -d "$alvo" ]; then pasta=$(cd "$alvo" && pwd)
+    elif [ -f "$alvo" ]; then pasta=$(cd "$(dirname "$alvo")" && pwd)
+    else pasta=""; fi
+    registros "$pasta"
+    conjunto "$modo" ""
+    exit 0
+    ;;
+esac
 
 falhas=0
 if [ "$#" -gt 0 ]; then
@@ -668,7 +973,11 @@ if [ "$#" -gt 0 ]; then
       falhas=$((falhas + 1))
       continue
     fi
-    validar "$alvo" "$dados" || falhas=$((falhas + 1))
+    if [ "$dados" -eq 1 ]; then
+      validar "$alvo" 1 || falhas=$((falhas + 1))
+    else
+      conferir_alvo "$alvo" || falhas=$((falhas + 1))
+    fi
   done
 else
   achou=0
@@ -676,7 +985,7 @@ else
     [ -f "$alvo" ] || continue
     grep -q '^```plano' "$alvo" || continue
     achou=1
-    validar "$alvo" || falhas=$((falhas + 1))
+    conferir_alvo "$alvo" || falhas=$((falhas + 1))
   done
   [ "$achou" -eq 1 ] || printf 'plano: nenhum grafo em spec/features\n'
 fi
