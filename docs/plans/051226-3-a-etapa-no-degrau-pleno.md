@@ -190,7 +190,7 @@ devs: 1
 justificativa: 1 tarefa: a regra do D2 precisa dos dois resultados da medida, que a sessão que conduz traz antes da T-1000
 motivo_serial: -
 
-### T-1000 — O desfecho da regra sobre as duas rodadas da etapa no opus e no sonnet [pendente]
+### T-1000 — O desfecho da regra sobre as duas rodadas da etapa no opus e no sonnet [concluida]
 - refs: AC-1000, AC-1005, AC-1006
 - depende: -
 - escreve: docs/plans/051226-3-a-etapa-no-degrau-pleno.md
@@ -220,3 +220,18 @@ Ao dono: -
 Notas (o kit não tem `spec/estado.md`; ficam aqui): (a) se o 051226-5 rodar antes, ler `medir-consumo.py` por nome (`--sessao`, linha `AGENTE`), não por número de linha; (b) "Se desce" item 0 cita `instalador/modelos.py:72`, que é outra coisa, e o certo é `:46-52`; (c) o D1 não diz que portão a etapa roda sozinha nas rodadas: é o `verificar-entrega.sh` da regra 7 da etapa, e o `sh testar.sh` do D2 é conferido pela sessão no worktree.
 
 ## Execução
+
+Etapa rodada (D1): etapa 2 do 041226-5 (T-701 a T-703) | base e6ddc40 | opus US$ 0.98 (sessão 3.86) | sonnet US$ 1.00 (sessão 3.70) | portão sonnet verde | perdidos pelo sonnet 0
+
+Etapa rodada (D1): etapa 6 do 041226-5 (T-707) | base 1e60747 | opus US$ 0.87 (sessão 1.18) | sonnet US$ 0.30 (sessão 0.43) | portão sonnet verde | perdidos pelo sonnet 0
+
+Desfecho (D2): fica
+
+Motivo (D2): condição 3 reprovou na etapa 2: sonnet US$ 1.00 não é menor que opus US$ 0.98 (linha AGENTE etapa; 27 chamadas contra 10)
+
+Observações do medidor (06/12/2026), que não mudam o desfecho:
+- (a) Na etapa 6 o `sonnet` custou menos (US$ 0.30 contra 0.87); a soma das duas etapas deu `sonnet` US$ 1.30 contra `opus` US$ 1.85.
+- (b) Os 0 perdidos são vazios: nem o `opus` nem o `sonnet` tiveram achado crítico ou importante na triagem, então nenhuma das duas etapas exerceu a triagem.
+- (c) Um primeiro lote de 3 das 4 rodadas saiu inválido, porque a sessão `claude -p` mandou a etapa em segundo plano e encerrou; foi refeito com `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0` e o prompt pedindo o Agent em primeiro plano.
+- (d) A sessão do `opus` na etapa 2 também lançou um subagente `pleno` estranho à etapa (a tabela de preço, pelo hook de início), que entra no total da sessão e não na linha `AGENTE etapa`.
+- (e) As worktrees e as branches das rodadas foram removidas, e a árvore não tem nada delas.
