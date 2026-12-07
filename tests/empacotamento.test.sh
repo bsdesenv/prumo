@@ -347,13 +347,16 @@ for f in "$KIT"/tests/*.test.* "$KIT"/scripts/*/*.test.*; do
 done
 
 tamanho=$(wc -c < "$TARBALL" | tr -d ' ')
-limite=$((2 * 1024 * 1024))
+# O historico/ guarda os blobs de todo commit, para a base de quem adaptou a partir
+# de um clone fora de tag (gerar-historico.py) e cresce a cada commit de peça; a
+# mudança que o faz parar de crescer é plano próprio.
+limite=$((3 * 1024 * 1024))
 if [ "$tamanho" -lt "$limite" ]; then
   r=0
 else
   r=1
 fi
-conferir "tarball abaixo de 2 MB ($tamanho bytes)" 0 "$r"
+conferir "tarball abaixo de 3 MB ($tamanho bytes)" 0 "$r"
 
 objetos_esperados=$(sed -n '3p' "$T/contagens.txt")
 objetos_tarball=$(grep -c '^historico/objetos/' "$T/lista.txt")

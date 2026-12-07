@@ -535,7 +535,7 @@ justificativa: 11 tarefas; abrem juntas as que escrevem arquivos disjuntos (vali
 - executor: mecanico
 - decidir: -
 
-### T-1613 — O limite do pacote sobe a 3 MiB, com o motivo [pendente]
+### T-1613 — O limite do pacote sobe a 3 MiB, com o motivo [concluida]
 - refs: AC-1612
 - depende: -
 - escreve: tests/empacotamento.test.sh
