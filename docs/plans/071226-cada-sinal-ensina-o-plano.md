@@ -614,6 +614,14 @@ validador, não escrita na docstring nem na D6); o `.claude/` desta máquina só
   `ESCRITA` está no `APROVACAO` (T-1611). A classe nova, `trava-com-porta-aberta`, vai ao catálogo pelo 071226-2 (D10),
   com esse caso como checagem.
 
+Painel: emenda 2, trava e segurança sobre o diff ainda não commitado da T-1611 e da T-1612 (07/12/2026).
+trava e segurança · opus (juiz-forte; autores sonnet e haiku) · 1 BLOQUEIA, 1 CORRIGE, 1 NOTA (VEREDITO: não fecha)
+Aceitos: o BLOQUEIA (patch com `-> status: proposto` / `+> status: aprovado` e uma linha `-` do corpo que cita
+`status: aprovado` sai 0) e o CORRIGE (linha `+` do corpo que cita o status é negada). O código segue o `contexto:`
+da T-1611: o erro é do plano e vai ao dono. Correção que o juiz propõe: olhar só a linha `>` do cabeçalho contra o
+status atual do arquivo, com um caso de texto no corpo. Fechamento: depois da correção.
+Nota: a tarefa `em-andamento` também deixa de avisar o `escreve-sem-o-teste` (a D3 e o AC-1606 dizem "pendente").
+
 ## Comunicados
 
 - **C-071226-1732-071226-cada-sinal-ensina-o-plano → 071226-cada-sinal-ensina-o-plano:** @a6c9349 MONTAGEM nova: o critério da checagem verifica-impossivel-no-kit da D3 (o arquivo executado traz o marcador do nome do projeto) não pega os modelos que o catálogo dá como exemplo, cujos placeholders são outros (pecas/scripts/verificar-template.sh:34), e alcança testes do kit que trazem o marcador como dado e rodam no kit (tests/etapa.test.py); docs/plans/071226-cada-sinal-ensina-o-plano.md:74 e o AC-1605; a T-1604 para até o dono corrigir o critério na origem.
@@ -624,6 +632,7 @@ validador, não escrita na docstring nem na D6); o `.claude/` desta máquina só
 - **fechado: C-071226-1941-071226-cada-sinal-ensina-o-plano · 07/12/2026:** @cb1a313 cb1a313
 - **fechado: C-071226-1944-071226-cada-sinal-ensina-o-plano · 07/12/2026:** @cb1a313 cb1a313
 - **C-071226-2026-071226-cada-sinal-ensina-o-plano → 071226-cada-sinal-ensina-o-plano:** @cb1a313 MONTAGEM escreve-sem-o-teste: tests/empacotamento.test.sh:356 prende o tarball do npm abaixo de 2 MB, e o prepack (manutencao/gerar-historico.py:2) grava no pacote todas as versoes de cada peca, entao todo commit que muda peca soma ao tarball; o teste fica fora de todo escreve do plano, e o validador ja o lista no aviso escreve-sem-o-teste da T-1610, da T-1611 e da T-1612. O teste clona o HEAD (tests/empacotamento.test.sh:50) e so copia por cima package.json, LICENSE, bin, gerar-historico.py e remocao.py, todos limpos: no HEAD, sh testar.sh fecha em '82 verdes, falharam: tests/empacotamento.test.sh', com 'tarball abaixo de 2 MB (2134944 bytes)'. Na parada anterior (89711ca com o diff da T-1608) o mesmo teste passava; de 89711ca ao HEAD as pecas que mudaram sao pecas/scripts/verificar-plano.sh e pecas/scripts/verificar.test.sh (T-1610, 54716f4). A T-1608, a T-1611 e a T-1612 passam no verifica e no resto do portao e ficam sem commit ate o dono corrigir a origem.
+- **C-071226-2030-071226-cada-sinal-ensina-o-plano → todas:** @870da37 MONTAGEM contrato-diverge-do-ac: a regra do apply_patch no contexto da T-1611 (nega a linha + com o status aprovado so quando nenhuma linha - do mesmo arquivo a traz) contradiz os itens novos do AC-1604: uma linha - do corpo que cita o status deixa o cabecalho virar aprovado sem o validador, e uma linha + do corpo que o cita e negada sem mudar o status. Achado BLOQUEIA do juiz de trava.
 
 ## Execução
 Medida da cadeia pelo Bash (opencode): 07/12/2026, opencode 1.19.5, numa pasta temporária, com as peças do kit `condutor` (`mode: subagent`, `task` negado), `etapa` (`mode: all`) e `mecanico` como executor, só o modelo trocado, mais uma `sessao` descartável, sem `subagent_depth`; o modelo foi um provedor local de mentira (servidor OpenAI-compatível que lê o prompt de cada nível, emite a chamada seguinte e só repassa o resultado da ferramenta). Cadeia: sessão → `task` condutor → `Bash` `opencode run --agent etapa "siga"` → `task` mecanico → `Read` de um nonce aleatório (`N-3594aa4c`). Comando: `opencode run --agent sessao -m mock/m "siga"`. Saída: `CONDUTOR<-ETAPA<-N-3594aa4c`; código de saída 0. O condutor não recebeu a ferramenta `task`, a etapa rodou como `etapa` (cabeçalho `> etapa · m`) e o nonce só entrou no modelo pelo resultado do `Read` do executor. aninha pelo Bash: sim
@@ -642,3 +651,7 @@ Parada em 07/12/2026, depois da emenda 2: T-1608, T-1611 e T-1612 verdes no veri
 portão vermelho no HEAD (C-071226-2026): `sh testar.sh` fecha em 82 verdes, falha `tests/empacotamento.test.sh`
 (tarball de 2134944 bytes, teto de 2 MB). O diff das três (19 arquivos e 2 fixtures novas, todos no `escreve` delas)
 fica na árvore local.
+Medida do `sleep 130` pela cadeia do OpenCode (07/12/2026, opencode 1.19.5, provedor de mentira, XDG e HOME
+isolados): o `bash` do condutor, chamado sem `timeout`, mata o `opencode run --agent etapa` aos 120000 ms (`shell tool
+terminated command after exceeding timeout 120000 ms`); saída 0, 123,1 s, o nonce não voltou à sessão. O `bash` da
+etapa tem o mesmo teto. Não medido: se um `timeout` maior no condutor resolve.
