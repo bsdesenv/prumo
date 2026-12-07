@@ -433,7 +433,7 @@ justificativa: 11 tarefas; abrem juntas as que escrevem arquivos disjuntos (vali
 - executor: mecanico
 - decidir: -
 
-### T-1606 — O portão prova a aposentadoria [pendente]
+### T-1606 — O portão prova a aposentadoria [concluida]
 - refs: AC-1607
 - depende: -
 - escreve: tests/aposentadoria.test.py
