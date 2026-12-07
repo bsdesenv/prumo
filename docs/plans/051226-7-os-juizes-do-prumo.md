@@ -480,7 +480,7 @@ justificativa: 9 tarefas; a etapa 1 abre o gerador, o corpo do juiz e o validado
 - executor: mecanico
 - decidir: -
 
-### T-1501 — O corpo do juiz: isenção, prova, orçamento e formato congelados [pendente]
+### T-1501 — O corpo do juiz: isenção, prova, orçamento e formato congelados [concluida]
 - refs: AC-1500
 - depende: -
 - escreve: manutencao/agentes/juiz.md, tests/juiz.test.py
