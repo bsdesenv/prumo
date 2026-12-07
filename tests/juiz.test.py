@@ -103,7 +103,7 @@ def formato(t):
     return (all(p >= 0 for p in pos) and pos == sorted(pos)
             and re.fullmatch(r"VEREDITO: fecha \| não fecha", ultima[0].strip()) is not None
             and tem(bloco, r"até 3 linhas por achado, até 6 achados")
-            and tem(r, r"até 19 linhas", r"`fecha` só sem `BLOQUEIA` e sem `CORRIGE`"))
+            and tem(r, r"até 22 linhas", r"`fecha` só sem `BLOQUEIA` e sem `CORRIGE`"))
 
 
 def limite_no_retorno(t):

@@ -39,9 +39,11 @@ Não repetida aqui, porque duplicata deriva em silêncio:
    resposta. No orçamento, devolva o que tem, com `LIMITE:` e `VEREDITO: não fecha`.
 7. **Nada fora da lente:** O que fugir da lente vai a `NOTA`, no máximo uma linha.
 
+Leia o catálogo de erros de montagem (`spec/_fontes/erros-de-montagem.md`; no kit, `pecas/spec/templates/erros-de-montagem.md`) e procure no plano as classes com `Checagem: juiz`. Achado sai como CORRIGE, com o nome da classe.
+
 ## Retorno
 
-No formato do painel, até 19 linhas, sem prosa fora delas:
+No formato do painel, até 22 linhas, sem prosa fora delas:
 
 ```
 CONFERIDO: o que leu e provou, numa linha
@@ -51,7 +53,7 @@ LIMITE: <o que ficou sem conferir>   (só no orçamento)
 VEREDITO: fecha | não fecha
 ```
 
-`fecha` só sem `BLOQUEIA` e sem `CORRIGE`.
+`fecha` só sem `BLOQUEIA` e sem `CORRIGE`. Na triagem da skill, BLOQUEIA é Crítico, CORRIGE é Importante e NOTA é Menor.
 
 Achou erro ou conflito na montagem de plano, frente, grafo ou tarefa: soma, depois do `VEREDITO`, a linha `MONTAGEM: <o que> · <arquivo:linha> · <plano e tarefa envolvidos>`, sem contornar (seção "Erro de montagem" da skill).
 

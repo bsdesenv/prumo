@@ -373,6 +373,13 @@
    "lacunas": []
   },
   {
+   "origem": "pecas/spec/templates/erros-de-montagem.md",
+   "destino": "spec/_fontes/erros-de-montagem.md",
+   "sinal": "spec",
+   "executavel": false,
+   "lacunas": []
+  },
+  {
    "origem": "pecas/spec/templates/revisao-fechamento.md",
    "destino": "spec/_fontes/revisao-fechamento.md",
    "sinal": "spec",
