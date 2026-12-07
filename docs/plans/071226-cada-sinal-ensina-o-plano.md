@@ -1,0 +1,428 @@
+# Cada sinal ensina o plano: o erro de montagem contado, coberto, levado aos projetos e trazido de volta ao kit
+
+> **Conferência adiada para a vez deste plano: contraditório proporcional ao risco e perto da execução, por decisão do dono em 06/12/2026.**
+>
+> 07/12/2026 · kit `prumo` · arquivo vivo · status: proposto · devs: 1 ·
+> depois: 051226-6-o-guia-de-quem-executa (formal no campo `depois:` do bloco `plano`: o último da fila que o dono fixou em
+> 06/12/2026) ·
+> Nasce do ponto (g) do [051226-5](051226-5-o-custo-da-etapa.md) e do "Ao dono" do fechamento do
+> [051226-2](051226-2-frentes-sem-brecha.md). Pedido do dono em 07/12/2026: cada sinal de problema num plano, venha de uma
+> frente, do kit ou de um projeto com o prumo, ensina o dono, e os planos ficam cada vez mais concisos e prontos para rodar
+> em várias frentes, sem erro nem parte que bloqueie.
+
+## Contexto
+
+**O que já existe (07/12/2026, `desenv` em 82fbd0c).**
+
+- O sinal: o executor devolve `MONTAGEM: <o que> · <arquivo:linha> · <plano e tarefa>` (seção "Erro de montagem",
+  `pecas/spec/SKILL.md:162`), e a etapa registra o caso em `## Comunicados` pelo `frentes.sh comunicar`, sem classe.
+- O catálogo `pecas/spec/templates/erros-de-montagem.md` tem 9 classes: 3 com checagem no validador
+  (`escreve-sem-depois`, `depois-so-na-prosa` e `ciclo-de-depois`, casos em `pecas/scripts/verificar.test.sh:297`, `:403` e
+  `:455`) e 6 sem. O ponto (g) do 051226-5 diz 4 e 5 porque a `dependencia-artificial` entrou depois. O catálogo "é do kit e
+  não vai aos projetos" (`erros-de-montagem.md:3`).
+- O validador tem FALHA, que reprova, e AVISO, que não reprova (`verificar-plano.sh:716` e `:722`; a saída conta só FALHA,
+  `:1041`).
+
+**O que falta, medido.**
+
+- Ninguém conta o sinal: `MONTAGEM` não aparece em `pecas/claude/medir-consumo.py`, `pecas/scripts/verificar-plano.sh` nem
+  `pecas/scripts/frentes/*.sh`. Sem o número, não se sabe se o erro diminui.
+- O validador não lê citação `arquivo:linha`: só confere se o próprio plano existe (`verificar-plano.sh:1082-1083`).
+- O catálogo não está no `maquina.json` (os modelos de `pecas/spec/templates/` entram como o `feature.md`,
+  `maquina.json:354-355`), e nenhum caminho leva um caso do projeto ao kit.
+- A aprovação só tem a regra (`pecas/spec/SKILL.md:169`, presa por `tests/montagem.test.py:151-153`). Nenhum hook olha
+  `status: aprovado` antes de gravar, e o `aviso-plano.py:34` roda o validador depois, só para avisar.
+- O checkout do kit pode rodar sem os hooks dele: o `ligar-no-kit.py` não liga o `core.hooksPath`, e os commits do
+  fechamento do 051226-2 saíram sem o rodapé `Plano:` ("Ao dono" do 051226-2). Sem o hook também não roda a trava de
+  genérico, que o CI não tem como rodar: a lista dela é local.
+- Os sinais de 07/12/2026. O 051226-4 e o 051226-6 reprovavam por ordem só na prosa (corrigido em 9f77af9). A verificação 5
+  do AC-1100 do 051226-4 casava com a própria linha e passava sempre (ancorada em 9f77af9). A skill diz que no OpenCode
+  "não há peça `condutor`" (`pecas/spec/SKILL.md:156`), mas a peça existe, com o `task` negado e o laço pelo `Bash`
+  (`pecas/opencode/agents/condutor.md:1-9`), como pede o AC-911 do 051226-2. E o `DESCE` do `trava-pleno`
+  (`pecas/claude/hooks/trava-pleno.py:29`) não confere quem o `condutor` chama, que pela D14 do 051226-7 são a etapa e os
+  juízes.
+
+**A base da contagem.** O fechamento do 051226-2 registra 5 erros de montagem, contados à mão.
+
+## Fora de escopo
+
+- Contar pelos transcritos (`medir-consumo.py`): eles ficam na máquina e expiram; o plano versionado os dois devs veem (D2).
+- A escrita do plano pelo `Bash` na trava da aprovação: é domínio da `trava-escrita`.
+- Checagem mecânica das classes de sentido (`contrato-diverge-do-ac`, `dependencia-artificial`, `peca-contradiz-ac`): vão
+  ao juiz (D3).
+- Prefixo retroativo nos comunicados antigos: a contagem começa neste plano, sobre a base acima.
+- Os outros itens "Ao dono" do 051226-2 e os pontos (a) a (f) do 051226-5: seguem pendentes ao dono.
+- A ordem da fila, que é do dono.
+
+## Decisões
+
+- **D1. O sinal se grava uma vez, no comunicado, com a classe.** O caso que a etapa já registra em `## Comunicados` passa
+  a começar por `MONTAGEM <classe>:`, com a classe do catálogo ou `nova`. O destino segue a regra do `comunicar` (frente
+  aberta ou `todas`). Comunicado sem o prefixo não muda. O canal fica um só, e o formato já é conferido pelo validador.
+- **D2. A contagem é do validador.** `verificar-plano.sh --montagem` lê os planos de `docs/plans` e `spec/features` e
+  imprime uma linha por plano com caso, `montagem <plano> <total> <classe>=<n>...`, na ordem da data do nome (o formato do `spec/convencoes-processo.md`, `DDMMAA` por padrão); uma linha por
+  classe, `classe <classe> <n>`; e o bloco `para o kit:` com os casos `nova` ainda sem `--fechado`. Sai 0; argumento
+  desconhecido sai 2.
+- **D3. Toda classe tem checagem.** Caso no validador, com FALHA quando a regra é certa e AVISO quando é heurística; teste
+  da suíte, quando o erro só aparece com o tempo; ou `juiz`, quando a classe é de sentido:
+  - as três de hoje ficam como estão;
+  - `verifica-impossivel-no-kit`: FALHA quando a verificação chama arquivo do repositório que traz `<NOME DO PROJETO>` (o
+    modelo de projeto; no projeto instalado o marcador já foi trocado e a checagem não dispara);
+  - `verificacao-casa-consigo` (nova): FALHA quando a verificação procura no próprio plano um trecho que a linha dela mesma
+    contém;
+  - `linha-citada-defasada`: AVISO quando tarefa pendente cita `arquivo:N` de arquivo cujo último commit é mais novo que o
+    último commit do plano, pedindo citar o texto; fora do git, não sai;
+  - `escreve-sem-o-teste`: AVISO quando um teste versionado (`*.test.*` ou sob `tests/`) traz o caminho exato de um arquivo
+    do `escreve` e não está em nenhum `escreve` do plano; uma linha por tarefa, com até 3 testes e o total;
+  - `aposentadoria-faltando`: teste da suíte, em que todo destino do `maquina.json` da última tag que saiu está em
+    `aposentadas`; sem tag no clone, o teste diz que pulou;
+  - `contrato-diverge-do-ac`, `dependencia-artificial` e `peca-contradiz-ac` (nova): juiz; o corpo do juiz lê o catálogo e
+    procura as classes `Checagem: juiz`.
+- **D4. O catálogo vai aos projetos, e classe nova nasce só no kit.** Cópia direta para `spec/_fontes/erros-de-montagem.md`,
+  como o `feature.md`. O validador acha o catálogo ao lado dele (projeto) ou em `pecas/spec/templates/` (kit); sem catálogo,
+  a classe não se confere e sai AVISO.
+- **D5. O caminho de volta é o bloco `para o kit:`.** Caso `nova` leva descrição genérica, sem nome de projeto, caminho,
+  dado ou chave, porque vai a um repositório público. Quem o leva ao kit (issue no repositório do prumo, ou sessão no kit)
+  fecha o caso com `comunicar --fechado <id> "levado ao kit"`. No kit, o dono decide: classe nova, com checagem e teste, ou
+  classe que já existe. A decisão segue humana, porque o volume é baixo e a classe precisa de nome e de exemplo.
+- **D6. A aprovação com FALHA não se grava.** A `trava-aprovacao` olha a escrita em plano de `docs/plans` ou `spec/features`
+  que passa o cabeçalho a `status: aprovado`: PreToolUse no Claude Code, para Edit, Write e MultiEdit; o plugin
+  `safety-net.js` no OpenCode, para edit e write. Monta o conteúdo novo, roda o validador com a conferência conjunta e nega
+  com as linhas FALHA (até 5) e o pedido de levá-las ao dono como `MONTAGEM:`. AVISO não nega, e escrita que não muda o
+  status não chama o validador. Vale no projeto (pelo `maquina.json`) e no kit (o `ligar-no-kit.py` lê o
+  `pecas/claude/settings.json`).
+- **D7. O checkout do kit roda com os hooks dele.** O `ligar-no-kit.py` grava `core.hooksPath=.githooks` quando a chave está
+  vazia; com outro valor, não troca. O `--conferir` sai 1 quando ela não é `.githooks`, dizendo que a trava de genérico e o
+  rodapé não rodam.
+- **D8. O condutor do OpenCode fica, e a skill se corrige depois da medida.** A peça já é o que o runtime pede: `task`
+  negado e cada etapa numa sessão nova por `opencode run --agent etapa` no `Bash`, o que não esbarra no limite de
+  aninhamento. Falta medir essa cadeia (a medida de 06/12/2026 foi a do `task` aninhado), e a frase da skill está errada.
+  Com `aninha pelo Bash: sim`, a skill passa a dizer a peça; com `não`, a T-1607 não roda e a retirada da peça vai ao dono,
+  porque muda o AC-911 já entregue.
+- **D9. O condutor só chama a etapa e os juízes.** O `DESCE` ganha `"condutor": ("etapa", "juiz-forte", "juiz-medio")`:
+  a D14 do 051226-7 vira trava, e o condutor nunca chama executor direto. No OpenCode o `task` dele já é negado.
+- **D10. Quem decidiu.** A sessão do dono, em 07/12/2026, a partir do retorno do executor do 051226-2 e do ponto (g) do
+  051226-5. O juiz de direção roda quando o plano chegar à frente da fila (regra de 06/12/2026).
+
+## Texto decidido
+
+**C. O catálogo** (`pecas/spec/templates/erros-de-montagem.md`).
+
+- No parágrafo de abertura, "Este catálogo é do kit e não vai aos projetos: a decisão de levá-lo é do dono." vira "O
+  catálogo vai aos projetos (`spec/_fontes/erros-de-montagem.md`), e classe nova nasce só no kit: o projeto leva o caso
+  `nova` pelo bloco `para o kit:` do `verificar-plano.sh --montagem`, e o dono decide se ele vira classe." E "com checagem
+  no validador e teste de regressão" vira "com checagem (caso no validador, teste da suíte ou `juiz`, quando a classe é de
+  sentido)".
+- As linhas `Checagem:` e `Caso:` das seis classes sem checagem: `verifica-impossivel-no-kit`, `escreve-sem-o-teste`
+  (aviso) e `linha-citada-defasada` (aviso) com o caso de mesmo nome em `pecas/scripts/verificar.test.sh`;
+  `aposentadoria-faltando` com `aposentadoria-faltando-reprova` em `tests/aposentadoria.test.py`;
+  `contrato-diverge-do-ac` e `dependencia-artificial` com `Checagem: juiz` e `Caso:` o corpo do juiz
+  (`manutencao/agentes/juiz.md`).
+- Duas classes novas, no formato das outras:
+  - `verificacao-casa-consigo`: a verificação procura no próprio plano um trecho que a linha dela mesma contém, e passa
+    sempre. Checagem e caso: `verificacao-casa-consigo` em `pecas/scripts/verificar.test.sh`. Exemplo: a verificação 5 do
+    AC-1100 do 051226-4 (`grep -q` sem âncora), ancorada em 9f77af9.
+  - `peca-contradiz-ac`: o texto que uma tarefa grava numa peça diz o contrário de um AC entregue, do mesmo plano ou de
+    outro. Checagem: juiz. Exemplo: o item "Sessão pesada" da `pecas/spec/SKILL.md` ("não há peça `condutor`" no OpenCode)
+    contra o AC-911 do 051226-2; corrigido pela T-1607 do 071226-cada-sinal-ensina-o-plano.
+
+**S. A skill, seção "Erro de montagem"** (`pecas/spec/SKILL.md`).
+
+- No item "A etapa", depois de "pelo `sh spec/_fontes/frentes.sh comunicar`": ", com o texto começando por
+  `MONTAGEM <classe>:` (a classe do catálogo, ou `nova`)".
+- No item "O laço", "com checagem no validador e teste de regressão" vira "com checagem (caso no validador, teste da suíte
+  ou `juiz`) e teste".
+- No fim do item "A aprovação": "A `trava-aprovacao` nega a escrita de `status: aprovado` quando há FALHA."
+- Dois itens novos, depois de "O laço":
+  - "**A contagem.** `sh spec/_fontes/verificar-plano.sh --montagem` conta os casos por plano e por classe: é o número que
+    diz se o erro diminui. Classe que se repete ganha checagem antes do próximo plano."
+  - "**De volta ao kit.** Caso `nova` é o que o catálogo não tem, e a descrição vai genérica: sem nome de projeto, caminho,
+    dado ou chave. O bloco `para o kit:` do `--montagem` lista os abertos; quem leva o caso ao kit (issue no repositório do
+    prumo, ou sessão no kit) o fecha com `comunicar --fechado <id> \"levado ao kit\"`. No kit, o dono decide se vira
+    classe."
+
+**K. A skill, item "Sessão pesada"** (`pecas/spec/SKILL.md`, seção "Conduzir a fase"). Do trecho "**No runtime que não
+aninha**" ao fim do item, o texto passa a: "**No OpenCode**, que não aninha (medida de 06/12/2026, opencode 1.19.5:
+`Subagent depth limit reached (1)`; o kit não liga o `subagent_depth`), a peça `condutor` existe e não aninha: a sessão
+pesada a chama pelo `task`, um nível só, e ela, com o `task` negado, roda cada etapa numa sessão nova por
+`opencode run --agent etapa \"<prompt>\"` no `Bash`. A etapa delega aos executores num nível só. A cadeia pelo `Bash` foi
+medida na T-1602 do 071226-cada-sinal-ensina-o-plano."
+
+**E. A peça etapa** (`manutencao/agentes/etapa.md`, no passo do erro de montagem): "o texto do comunicado começa por
+`MONTAGEM <classe>:`, com a classe do catálogo `spec/_fontes/erros-de-montagem.md`, ou `nova`".
+
+**J. O corpo do juiz** (`manutencao/agentes/juiz.md`): "Leia o catálogo de erros de montagem
+(`spec/_fontes/erros-de-montagem.md`; no kit, `pecas/spec/templates/erros-de-montagem.md`) e procure no plano as classes
+com `Checagem: juiz`. Achado sai como CORRIGE, com o nome da classe."
+
+**X. A documentação** (`docs/DOCUMENTACAO.md`, na seção do erro de montagem): "O ciclo do sinal: o executor devolve
+`MONTAGEM:`, a etapa grava o caso no comunicado com a classe, `verificar-plano.sh --montagem` conta por plano e por classe,
+e toda classe do catálogo tem checagem no validador, teste da suíte ou juiz. O catálogo vai aos projetos
+(`spec/_fontes/erros-de-montagem.md`), e caso `nova` volta ao kit pelo bloco `para o kit:`. A `trava-aprovacao` nega
+`status: aprovado` com FALHA, e o `ligar-no-kit.py` liga os hooks do kit."
+
+**L. O CHANGELOG**, em `## Não lançado`: "- **Cada sinal ensina o plano.** O erro de montagem leva a classe e se conta
+(`verificar-plano.sh --montagem`); toda classe do catálogo tem checagem, e o catálogo vai aos projetos com o caminho de
+volta. A aprovação com FALHA não se grava (`trava-aprovacao`), e o checkout do kit liga os hooks dele. (071226)"
+
+## Critérios de aceite
+
+#### AC-1600 — O comunicado de montagem leva a classe, e o validador a confere
+- Dado um plano com comunicado cujo texto começa por `MONTAGEM <classe>:`
+- Então o validador aceita a classe do catálogo ou `nova`, e reprova com FALHA a classe fora do catálogo
+- E acha o catálogo ao lado dele (projeto) ou em `pecas/spec/templates/` (kit); sem catálogo sai AVISO e a classe não se confere
+- E comunicado sem o prefixo passa como antes
+
+Verificação:
+1. `sh pecas/scripts/verificar.test.sh`
+2. `for c in montagem-classe-do-catalogo-passa montagem-classe-desconhecida-reprova montagem-sem-catalogo-avisa; do grep -q "$c" pecas/scripts/verificar.test.sh || exit 1; done`
+3. `sh pecas/scripts/verificar-plano.sh docs/plans/051226-2-frentes-sem-brecha.md`
+
+#### AC-1601 — A contagem por plano e por classe, e o bloco para o kit
+- Dado os planos de `docs/plans` e `spec/features`
+- Quando roda `verificar-plano.sh --montagem`
+- Então sai uma linha por plano com caso, `montagem <plano> <total> <classe>=<n>...`, na ordem da data do nome, e uma linha por classe, `classe <classe> <n>`
+- E os casos `nova` sem `--fechado` saem no bloco `para o kit:`, um por linha, com o id e o texto
+- E sai 0; argumento desconhecido sai 2
+
+Verificação:
+1. `for c in montagem-conta-por-plano-e-classe montagem-nova-aberta-vai-ao-kit montagem-nova-fechada-sai; do grep -q "$c" pecas/scripts/verificar.test.sh || exit 1; done`
+2. `sh pecas/scripts/verificar-plano.sh --montagem > /dev/null`
+3. `sh pecas/scripts/verificar-plano.sh --montagem --nao-existe > /dev/null 2>&1; test $? -eq 2`
+
+#### AC-1602 — O checkout do kit roda com os hooks dele
+- Dado um clone do kit com `core.hooksPath` vazio
+- Quando roda `python3 manutencao/ligar-no-kit.py`
+- Então `git config core.hooksPath` dá `.githooks`
+- E com outro valor já gravado o ligar não o troca, e o `--conferir` sai 1 dizendo que a trava de genérico e o rodapé não rodam
+
+Verificação:
+1. `python3 tests/ligar-no-kit.test.py`
+2. `grep -q hooksPath manutencao/ligar-no-kit.py && grep -q hooksPath tests/ligar-no-kit.test.py`
+
+#### AC-1603 — A cadeia do condutor no OpenCode, medida pelo Bash
+- Então o `## Execução` traz a linha `Medida da cadeia pelo Bash (opencode):`, com data, versão, comando, saída e `aninha pelo Bash: sim` ou `não`
+- E a cadeia é sessão → `task` condutor → `Bash` `opencode run --agent etapa` → `task` executor, com o nonce lido pelo executor voltando à sessão
+
+Verificação:
+1. `grep -q '^Medida da cadeia pelo Bash (opencode): .*aninha pelo Bash: [sn]' docs/plans/071226-cada-sinal-ensina-o-plano.md`
+2. `grep -q '^Medida da cadeia pelo Bash (opencode): .*opencode run --agent etapa' docs/plans/071226-cada-sinal-ensina-o-plano.md`
+
+#### AC-1604 — A aprovação com FALHA não se grava
+- Dado um plano `proposto` que reprova no validador conjunto
+- Quando a escrita passa o cabeçalho a `status: aprovado` (Edit, Write ou MultiEdit no Claude Code; edit ou write no OpenCode)
+- Então a escrita é negada, com as linhas FALHA (até 5) e o pedido de levá-las ao dono como `MONTAGEM:`
+- E o plano que passa grava normalmente, e escrita que não muda o status não chama o validador
+- E a trava vale no projeto (pelo `maquina.json`) e no kit (pelo `pecas/claude/settings.json`)
+
+Verificação:
+1. `python3 pecas/claude/hooks/trava-aprovacao.test.py`
+2. `node pecas/opencode/plugins/safety-net.test.mjs`
+3. `grep -q trava-aprovacao pecas/claude/settings.json && grep -q trava-aprovacao maquina.json && grep -q trava-aprovacao pecas/opencode/plugins/safety-net.js`
+
+#### AC-1605 — As classes de referência se checam no validador
+- Dado um plano cuja verificação chama arquivo do repositório com `<NOME DO PROJETO>`
+- Então FALHA `verifica-impossivel-no-kit`
+- Dado uma verificação que procura no próprio plano um trecho que a linha dela mesma contém
+- Então FALHA `verificacao-casa-consigo`
+- Dado uma tarefa pendente que cita `arquivo:N` de arquivo que mudou depois do último commit do plano
+- Então AVISO `linha-citada-defasada`, pedindo citar o texto; fora do git, não sai
+
+Verificação:
+1. `for c in verifica-impossivel-no-kit verificacao-casa-consigo linha-citada-defasada; do grep -q "$c" pecas/scripts/verificar.test.sh || exit 1; done`
+2. `sh pecas/scripts/verificar.test.sh`
+3. `sh pecas/scripts/verificar-plano.sh docs/plans/071226-cada-sinal-ensina-o-plano.md`
+
+#### AC-1606 — O escreve sem o teste avisa
+- Dado uma tarefa cujo `escreve` traz um arquivo cujo caminho exato aparece num teste versionado fora de todo `escreve` do plano
+- Então AVISO `escreve-sem-o-teste`, uma linha por tarefa, com até 3 testes e o total
+
+Verificação:
+1. `grep -q escreve-sem-o-teste pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh`
+
+#### AC-1607 — Destino entregue que sai do maquina.json está nas aposentadas
+- Dado o `maquina.json` da última tag de versão e o de agora
+- Então todo destino que estava na tag e saiu está em `aposentadas`, ou o teste falha nomeando o destino; sem tag no clone (CI raso), o teste diz que pulou e sai 0
+- E o caso de mutação `aposentadoria-faltando-reprova` tira um destino numa cópia e reprova
+
+Verificação:
+1. `python3 tests/aposentadoria.test.py`
+2. `grep -q aposentadoria-faltando-reprova tests/aposentadoria.test.py`
+
+#### AC-1608 — A skill diz a peça condutor do OpenCode, e o condutor só chama a etapa e os juízes
+- Dado `aninha pelo Bash: sim` na medida da T-1602
+- Então o item "Sessão pesada" da `pecas/spec/SKILL.md` traz o texto K, e a frase "não há peça `condutor`" sai
+- E o `DESCE` do `trava-pleno` ganha `"condutor": ("etapa", "juiz-forte", "juiz-medio")`
+- E o teste barra o condutor chamando o `mecanico` e deixa o condutor chamar a `etapa`
+
+Verificação:
+1. `! grep -q 'não há peça .condutor.' pecas/spec/SKILL.md`
+2. `grep -qF '"condutor": ("etapa", "juiz-forte", "juiz-medio")' pecas/claude/hooks/trava-pleno.py`
+3. `python3 pecas/claude/hooks/trava-pleno.test.py && python3 tests/skill-spec.test.py`
+4. `grep -q condutor pecas/claude/hooks/trava-pleno.test.py`
+
+#### AC-1609 — O catálogo cobre toda classe, vai aos projetos e diz o caminho de volta
+- Então toda classe do catálogo tem `Checagem:` com um caso de teste, ou `juiz`; nenhuma diz `sem checagem`
+- E as classes `verificacao-casa-consigo` e `peca-contradiz-ac` estão no catálogo, com os exemplos do texto C
+- E o `maquina.json` leva o catálogo a `spec/_fontes/erros-de-montagem.md`
+- E a skill traz o texto S, a peça etapa o texto E e o corpo do juiz o texto J
+- E o teste de montagem prende: nenhuma classe sem checagem, e cada caso citado em `Checagem:` existe no arquivo do `Caso:`
+
+Verificação:
+1. `! grep -q 'sem checagem' pecas/spec/templates/erros-de-montagem.md`
+2. `grep -q verificacao-casa-consigo pecas/spec/templates/erros-de-montagem.md && grep -q peca-contradiz-ac pecas/spec/templates/erros-de-montagem.md`
+3. `grep -q erros-de-montagem.md maquina.json`
+4. `grep -qF 'MONTAGEM <classe>:' pecas/spec/SKILL.md && grep -qF -- '--montagem' pecas/spec/SKILL.md && grep -qF 'MONTAGEM <classe>:' manutencao/agentes/etapa.md`
+5. `grep -qF 'Checagem: juiz' manutencao/agentes/juiz.md && python3 manutencao/gerar-agentes.py --verificar`
+6. `python3 tests/montagem.test.py && python3 tests/agentes.test.py && python3 tests/manifesto.test.py`
+
+#### AC-1610 — A documentação e o CHANGELOG
+- Então o `docs/DOCUMENTACAO.md` traz o texto X, e o `CHANGELOG.md` uma entrada só, o texto L, em `## Não lançado`
+
+Verificação:
+1. `grep -qF -- '--montagem' docs/DOCUMENTACAO.md && grep -qF trava-aprovacao docs/DOCUMENTACAO.md`
+2. `awk '/^## Não lançado/{p=1;next} /^## v/{p=0} p' CHANGELOG.md | grep -qF -- '--montagem'`
+
+## Grafo de execução
+
+```plano
+limite: 3
+devs: 1
+depois: 051226-6-o-guia-de-quem-executa
+justificativa: 10 tarefas; abrem juntas as que escrevem arquivos disjuntos (validador, ligar-no-kit, medida, aposentadoria); as checagens do validador seguem em série porque escrevem o mesmo par de arquivos; o texto do catálogo, da skill, da etapa e do juiz vem por último porque cita os casos que as outras criam
+
+### T-1600 — O validador confere a classe do comunicado de montagem e conta os casos [pendente]
+- refs: AC-1600, AC-1601
+- depende: -
+- escreve: pecas/scripts/verificar-plano.sh, pecas/scripts/verificar.test.sh, pecas/scripts/fixtures/montagem/
+- possui: comunicado-de-montagem
+- le: -
+- justificativa_pleno: o prefixo, a leitura do catálogo pelo caminho do validador (kit ou projeto) e a ordem pela data do nome são o contrato que a T-1604 e a T-1608 leem
+- contexto: D1, D2 e D4; o formato `- **C-id → destino:**` que o validador já confere e o id `C-<ddmmaa>-<hhmm>-<frente>` do `pecas/scripts/frentes/comunicados.sh`; as pastas `docs/plans` e `spec/features`, como o `pecas/scripts/frentes/prompts.sh` as lê; os prints `FALHA  ` e `AVISO  ` do validador
+- prova: os itens do AC-1600 e do AC-1601; a saída do `--montagem` na árvore do kit
+- verifica: for a in AC-1600 AC-1601; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-cada-sinal-ensina-o-plano.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/071226-cada-sinal-ensina-o-plano.md
+- executor: pleno
+- decidir: pergunta: o validador acha o catálogo ao lado dele e, no kit, em `../spec/templates/` | recebe o caminho por variável de ambiente, com o mesmo recuo
+
+### T-1601 — O ligar-no-kit liga os hooks do kit, e o --conferir acusa o desligado [pendente]
+- refs: AC-1602
+- depende: -
+- escreve: manutencao/ligar-no-kit.py, tests/ligar-no-kit.test.py
+- possui: -
+- le: -
+- contexto: D7; o uso e o `--raiz` no docstring do `manutencao/ligar-no-kit.py` (os testes montam numa pasta temporária); os hooks do kit em `.githooks/`: o pre-commit e o commit-msg rodam o `manutencao/verificar-generico.sh`, e o commit-msg roda antes o `pecas/hooks/frente-trailer`
+- prova: os itens do AC-1602; o caso do valor diferente, que não troca
+- verifica: for a in AC-1602; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-cada-sinal-ensina-o-plano.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/071226-cada-sinal-ensina-o-plano.md
+- executor: mecanico
+- decidir: -
+
+### T-1602 — A cadeia do condutor no OpenCode, medida pelo Bash [pendente]
+- refs: AC-1603
+- depende: -
+- escreve: docs/plans/071226-cada-sinal-ensina-o-plano.md
+- possui: medida-do-condutor-bash
+- le: -
+- justificativa_pleno: a medida monta um provedor local de mentira, como a de 06/12/2026, e julga se o nonce atravessou a cadeia
+- contexto: D8; a medida de 06/12/2026 no `## Execução` do 051226-2 (as duas linhas da cadeia, com o comando e o provedor de mentira); a peça `pecas/opencode/agents/condutor.md` (`mode: subagent`, `task` negado); a cadeia: sessão (`opencode run --agent sessao`) → `task` condutor → `Bash` `opencode run --agent etapa` → `task` executor, que lê com `Read` um nonce aleatório
+- prova: a linha da medida no `## Execução`, com data, versão do opencode, comando, saída e o resultado
+- verifica: for a in AC-1603; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-cada-sinal-ensina-o-plano.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/071226-cada-sinal-ensina-o-plano.md
+- executor: pleno
+- decidir: pergunta: o provedor de mentira emite uma sequência fixa de chamadas (`bash` do condutor, `task` da etapa) | lê o prompt de cada nível e responde a chamada seguinte
+
+### T-1603 — A trava da aprovação nos dois runtimes [pendente]
+- refs: AC-1604
+- depende: T-1601
+- motivo_depende: as duas escrevem o `tests/ligar-no-kit.test.py`, que confere os hooks que o `.claude/` do kit recebe
+- escreve: pecas/claude/hooks/trava-aprovacao.py, pecas/claude/hooks/trava-aprovacao.test.py, pecas/claude/settings.json, pecas/opencode/plugins/safety-net.js, pecas/opencode/plugins/safety-net.test.mjs, maquina.json, tests/ligar-no-kit.test.py, tests/manifesto.test.py, tests/settings.test.py, tests/instalacao.test.sh, tests/atualizar.test.py
+- possui: -
+- le: -
+- justificativa_pleno: o conteúdo novo se monta de três formas (Edit, Write, MultiEdit), e a conferência conjunta lê os outros planos da pasta: onde o validador roda a cópia é decisão
+- contexto: D6; o `aviso-plano.py`, que já roda o validador depois da escrita (o molde da chamada); o par trava e plugin da `trava-frente` (T-917 do 051226-2: o `safety-net.js` chama a trava em Python); as entradas de hook do `pecas/claude/settings.json` e do `maquina.json`; os testes do `escreve` enumeram hooks e entradas do manifesto
+- prova: os itens do AC-1604; a negação com as linhas FALHA e o plano que passa gravando
+- verifica: for a in AC-1604; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-cada-sinal-ensina-o-plano.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/071226-cada-sinal-ensina-o-plano.md
+- executor: pleno
+- decidir: trava: onde o validador roda o conteúdo novo (cópia temporária na pasta do plano, para a conferência conjunta, ou outro caminho que o validador aceite)
+
+### T-1604 — O validador checa as classes de referência [pendente]
+- refs: AC-1605
+- depende: T-1600
+- motivo_depende: o mesmo par de arquivos do validador e do teste
+- escreve: pecas/scripts/verificar-plano.sh, pecas/scripts/verificar.test.sh, pecas/scripts/fixtures/montagem/
+- possui: -
+- le: -
+- justificativa_pleno: achar o alvo, o padrão e a linha da própria verificação é desenho, e o critério de "mudou depois" pelo git (D3) precisa de caso com commit
+- contexto: D3; o exemplo da verificação 5 do AC-1100 do 051226-4 antes da âncora (`git show 9f77af9 -- docs/plans/051226-4-o-contrato-depois-da-aprovacao.md`); os modelos de projeto (`grep -rl '<NOME DO PROJETO>' pecas`); a leitura das linhas de verificação e do `contexto:` no awk do validador
+- prova: os itens do AC-1605; os planos abertos passam sem FALHA nova
+- verifica: for a in AC-1605; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-cada-sinal-ensina-o-plano.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/071226-cada-sinal-ensina-o-plano.md
+- executor: pleno
+- decidir: pergunta: a verificação acha o próprio plano pelo `$P` atribuído na linha | pelo caminho do plano escrito na linha | pelos dois
+
+### T-1605 — O validador avisa o escreve sem o teste [pendente]
+- refs: AC-1606
+- depende: T-1604
+- motivo_depende: o mesmo par de arquivos; repete o molde de AVISO e de fixture da T-1604
+- escreve: pecas/scripts/verificar-plano.sh, pecas/scripts/verificar.test.sh, pecas/scripts/fixtures/montagem/
+- possui: -
+- le: -
+- contexto: D3, a linha `escreve-sem-o-teste`; o molde de AVISO e de fixture que a T-1604 escreveu; os testes são os do `git ls-files` com `*.test.*` ou sob `tests/`; casa o caminho exato do arquivo do `escreve`; uma linha por tarefa, com até 3 testes e o total
+- prova: o item do AC-1606; a saída do validador nos planos abertos, com os avisos que saírem
+- verifica: for a in AC-1606; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-cada-sinal-ensina-o-plano.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/071226-cada-sinal-ensina-o-plano.md
+- executor: mecanico
+- decidir: -
+
+### T-1606 — O portão prova a aposentadoria [pendente]
+- refs: AC-1607
+- depende: -
+- escreve: tests/aposentadoria.test.py
+- possui: -
+- le: -
+- justificativa_pleno: achar a última tag de versão e o `maquina.json` dela num clone que pode ser raso é decisão
+- contexto: D3, a linha `aposentadoria-faltando`; a chave `aposentadas` do `maquina.json` e a T-927 do 051226-2, que a criou; o `testar.sh` roda todo `*.test.py` versionado ou novo; o CI clona raso
+- prova: os itens do AC-1607; o caso de mutação reprova e a árvore de hoje passa
+- verifica: for a in AC-1607; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-cada-sinal-ensina-o-plano.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/071226-cada-sinal-ensina-o-plano.md
+- executor: pleno
+- decidir: pergunta: a última tag sai do `git describe --tags --abbrev=0 --match 'v*'` | da maior versão do `git tag -l 'v*'`, em ordem de versão
+
+### T-1607 — A skill diz a peça condutor do OpenCode, e o condutor entra no DESCE [pendente]
+- refs: AC-1608
+- depende: T-1602
+- motivo_depende: o texto K só entra com `aninha pelo Bash: sim` na medida da T-1602
+- escreve: pecas/spec/SKILL.md, tests/skill-spec.test.py, pecas/claude/hooks/trava-pleno.py, pecas/claude/hooks/trava-pleno.test.py
+- possui: -
+- le: medida-do-condutor-bash
+- contexto: D8, D9 e o texto K; ache o trecho pela frase "No runtime que não aninha", no item "Sessão pesada" da seção "Conduzir a fase"; o `tests/skill-spec.test.py` prende a frase de hoje; o `DESCE` do `trava-pleno.py` e as chaves `juiz-forte` e `juiz-medio` que a T-1505 do 051226-7 gravou; o caso novo no molde dos casos do juiz no `trava-pleno.test.py`. Com `aninha pelo Bash: não`, pare antes de editar e devolva BLOQUEIO: a retirada da peça é do dono (D8)
+- prova: os itens do AC-1608
+- verifica: for a in AC-1608; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-cada-sinal-ensina-o-plano.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/071226-cada-sinal-ensina-o-plano.md
+- executor: mecanico
+- decidir: -
+
+### T-1608 — O catálogo cobre toda classe, vai aos projetos e diz o caminho de volta [pendente]
+- refs: AC-1609
+- depende: T-1603, T-1605, T-1606, T-1607
+- motivo_depende: o catálogo cita os casos que a T-1604, a T-1605 e a T-1606 criam; o `maquina.json` passa antes pela T-1603, e a `SKILL.md` e o `tests/skill-spec.test.py` pela T-1607
+- escreve: pecas/spec/templates/erros-de-montagem.md, pecas/spec/SKILL.md, tests/skill-spec.test.py, manutencao/agentes/etapa.md, pecas/claude/agents/etapa.md, pecas/opencode/agents/etapa.md, manutencao/agentes/juiz.md, pecas/claude/agents/juiz-forte.md, pecas/claude/agents/juiz-medio.md, pecas/opencode/agents/juiz-forte.md, pecas/opencode/agents/juiz-medio.md, maquina.json, tests/montagem.test.py, tests/agentes.test.py, tests/manifesto.test.py
+- possui: -
+- le: comunicado-de-montagem
+- contexto: os textos C, S, E e J de `## Texto decidido`; a entrada do `maquina.json` no molde da do `pecas/spec/templates/feature.md` (destino `spec/_fontes/feature.md`); as peças geradas saem do `python3 manutencao/gerar-agentes.py`; o `tests/montagem.test.py` passa a prender que nenhuma classe diz `sem checagem` e que cada caso citado em `Checagem:` existe no arquivo do `Caso:`
+- prova: os itens do AC-1609
+- verifica: for a in AC-1609; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-cada-sinal-ensina-o-plano.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/071226-cada-sinal-ensina-o-plano.md
+- executor: mecanico
+- decidir: -
+
+### T-1609 — A documentação e o CHANGELOG [pendente]
+- refs: AC-1610
+- depende: T-1608
+- motivo_depende: o texto X descreve o catálogo, a skill e a trava como a T-1608 os deixa; escrito antes, descreveria o que ainda não existe
+- escreve: docs/DOCUMENTACAO.md, CHANGELOG.md
+- possui: -
+- le: -
+- contexto: os textos X e L de `## Texto decidido`; ache o lugar pela palavra `MONTAGEM` no `docs/DOCUMENTACAO.md` e pelo `## Não lançado` do CHANGELOG
+- prova: os itens do AC-1610; uma entrada só no CHANGELOG
+- verifica: for a in AC-1610; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-cada-sinal-ensina-o-plano.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/071226-cada-sinal-ensina-o-plano.md
+- executor: mecanico
+- decidir: -
+```
+
+## Comunicados
+
+## Execução
