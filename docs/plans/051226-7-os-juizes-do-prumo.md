@@ -568,7 +568,7 @@ justificativa: 9 tarefas; a etapa 1 abre o gerador, o corpo do juiz e o validado
 - executor: mecanico
 - decidir: -
 
-### T-1508 — O validador calcula o painel e barra o achado mecânico [pendente]
+### T-1508 — O validador calcula o painel e barra o achado mecânico [concluida]
 - refs: AC-1504, AC-1509
 - depende: -
 - escreve: pecas/scripts/verificar-plano.sh, pecas/scripts/verificar.test.sh

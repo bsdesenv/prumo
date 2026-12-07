@@ -162,6 +162,169 @@ if [ -f "$DIR/verificar-plano.sh" ]; then
   # Subprojeto: o `spec/_fontes` vem antes do `.git` de cima.
   degrau_projeto app spec/features
 
+  # O painel de juizes e o achado mecanico (T-1508, AC-1504 e AC-1509). Cada caso monta em mktemp um
+  # projeto com `.git`, e o plano `docs/plans/caso.md` nasce de um `printf`, porque o caso e a tarefa e o
+  # arquivo que ela escreve, nao uma fixture: `gp_t` faz uma tarefa, `gp_plano` o plano em torno delas e
+  # `gp_conf` confere codigo e saida.
+  GP_MARCA='<!-- Gerado por manutencao/gerar-agentes.py a partir de manutencao/agentes/. Editar a fonte, não esta cópia. -->'
+  gp_novo() { gp_d=$(mktemp -d); mkdir -p "$gp_d/.git" "$gp_d/docs/plans"; }
+  gp_fim() { rm -r "$gp_d"; }
+  gp_arq() { mkdir -p "$(dirname "$gp_d/$1")"; cat > "$gp_d/$1"; }
+  gp_t() { # id escreve [possui] [decidir] [verifica] [status]: com decidir, a tarefa e do pleno
+    gp_ex=mecanico
+    [ "${4:--}" = - ] || gp_ex=pleno
+    printf '\n### %s — Tarefa %s [%s]\n- refs: AC-001\n- depende: -\n- escreve: %s\n- possui: %s\n- le: -\n- contexto: -\n- prova: ok\n- verifica: %s\n- executor: %s\n- decidir: %s\n' \
+      "$1" "$1" "${6:-pendente}" "$2" "${3:--}" "${5:-sh teste.sh}" "$gp_ex" "${4:--}"
+  }
+  gp_plano() { # tarefas [item de verificacao do AC, com as crases]
+    gp_item=${2:-}
+    [ -n "$gp_item" ] || gp_item='`sh teste.sh`'
+    printf '# Feature: caso\n\n> status: aprovado\n\n## Histórias\n\n#### AC-001 — Critério\n\n- **Então** o resultado aparece\n\nVerificação:\n1. %s\n\n## Grafo de execução\n\n```plano\nlimite: 3\ndevs: 1\njustificativa: caso\nparada: parar\n\n%s\n```\n' \
+      "$gp_item" "$1" > "$gp_d/docs/plans/caso.md"
+  }
+  gp_conf() { # nome codigo espera [proibido]: a saida do caso.md traz a linha `espera`, e nao traz `proibido`
+    saida=$(sh "$DIR"/verificar-plano.sh "$gp_d/docs/plans/caso.md" 2>&1)
+    obtido=$?
+    faltou=""
+    printf '%s\n' "$saida" | grep -qF -- "$3" || faltou=$3
+    if [ -n "${4:-}" ] && printf '%s\n' "$saida" | grep -qF -- "$4"; then faltou="(nao devia sair) $4"; fi
+    if [ "$obtido" -eq "$2" ] && [ -z "$faltou" ]; then
+      passou=$((passou + 1))
+    else
+      falhou=$((falhou + 1))
+      falhas="${falhas}  $1: esperava sair $2, saiu $obtido; faltou: $faltou
+$saida
+"
+    fi
+  }
+  gp_copia() { printf -- '---\nname: x\n---\n%s\n\n# Corpo\n\n## Seção\n' "$GP_MARCA" | gp_arq "$1"; }
+
+  # O painel: um juiz por lente, calculado do `decidir:`, do `possui:` e do `escreve:`.
+  gp_novo
+  gp_plano "$(gp_t T-001 src/a.ts - 'pergunta: A | B')"
+  gp_conf "painel: decidir dá coerência e execução" 0 'painel: 1 juiz · coerência e execução (T-001)' 'trava e segurança'
+  gp_plano "$(gp_t T-001 src/a.ts contrato-a)"
+  gp_conf "painel: possui dá coerência e execução" 0 'painel: 1 juiz · coerência e execução (T-001)' 'trava e segurança'
+  gp_plano "$(gp_t T-001 pecas/claude/hooks/trava-x.py)"
+  gp_conf "painel: escreve em hooks/ dá trava e segurança" 0 'painel: 1 juiz · trava e segurança (T-001)' 'coerência e execução'
+  gp_plano "$(gp_t T-001 pecas/scripts/verificar-x.sh)"
+  gp_conf "painel: escreve em verificar-*.sh dá trava e segurança" 0 'painel: 1 juiz · trava e segurança (T-001)' 'coerência e execução'
+  gp_plano "$(gp_t T-001 .githooks/pre-commit)$(gp_t T-002 pecas/opencode/plugins/x.js)$(gp_t T-003 .claude/settings.local.json)$(gp_t T-004 opencode.json)$(gp_t T-005 .claude/settings.json)"
+  gp_conf "painel: .githooks/, opencode/plugins/, settings.json, settings.local.json e opencode.json são trava" 0 'painel: 1 juiz · trava e segurança (T-001, T-002, T-003, T-004, T-005)'
+  gp_plano "$(gp_t T-001 pecas/scripts/verificar.test.sh)$(gp_t T-002 src/hooks-x/a.ts)$(gp_t T-003 src/settings.json.md)"
+  gp_conf "painel: nenhum juiz (mecânica e texto) sem o cabeçalho de trava" 0 'painel: nenhum juiz (mecânica e texto)'
+  gp_plano "$(gp_t T-001 src/a.ts)$(gp_t T-002 docs/b.md)"
+  gp_conf "painel: nenhum juiz (mecânica e texto) na tarefa mecânica" 0 'painel: nenhum juiz (mecânica e texto)'
+  gp_plano "$(gp_t T-001 .githooks/a)$(gp_t T-002 .githooks/b)$(gp_t T-003 pecas/claude/hooks/c.py)"
+  gp_conf "painel: três tarefas de trava dão um juiz" 0 'painel: 1 juiz · trava e segurança (T-001, T-002, T-003)'
+  gp_plano "$(gp_t T-001 src/a.ts - 'pergunta: A | B')$(gp_t T-002 .claude/settings.json c-b)$(gp_t T-003 src/c.ts)"
+  gp_conf "painel: as duas lentes dão dois juízes" 0 'painel: 2 juízes · coerência e execução (T-001, T-002) · trava e segurança (T-002)'
+  gp_fim
+
+  # `spec/trava.txt` do projeto soma padroes ERE a lista do kit: um por linha, `#` comenta. Sem o arquivo,
+  # so a lista do kit.
+  gp_novo
+  printf '# padroes de trava deste projeto\n\n^db/migrations/   # migracao\nautenticacao\n' | gp_arq spec/trava.txt
+  gp_plano "$(gp_t T-001 db/migrations/001.sql)$(gp_t T-002 src/autenticacao/login.ts)$(gp_t T-003 src/ok.ts)$(gp_t T-004 src/db/migrations/x.sql)"
+  gp_conf "painel: padrão de spec/trava.txt soma à lista do kit" 0 'painel: 1 juiz · trava e segurança (T-001, T-002)'
+  gp_plano "$(gp_t T-001 pecas/claude/hooks/a.py)"
+  gp_conf "painel: spec/trava.txt não tira a lista do kit" 0 'painel: 1 juiz · trava e segurança (T-001)'
+  gp_fim
+  gp_novo
+  gp_plano "$(gp_t T-001 db/migrations/001.sql)$(gp_t T-002 src/autenticacao/login.ts)"
+  gp_conf "painel: sem spec/trava.txt só a lista do kit" 0 'painel: nenhum juiz (mecânica e texto)'
+  gp_fim
+
+  # D17, a marca de gerado: `escreve:` em arquivo com a marca e erro, salvo se a mesma tarefa escreve na
+  # fonte. A fonte da marca e o diretorio `manutencao/agentes/`.
+  gp_novo
+  printf 'corpo do juiz\n' | gp_arq manutencao/agentes/etapa.md
+  printf 'name: etapa\n' | gp_arq manutencao/agentes/frontmatter/claude/etapa.yml
+  printf 'name: etapa\n' | gp_arq manutencao/agentes-x/etapa.md
+  gp_copia pecas/claude/agents/etapa.md
+  gp_copia pecas/opencode/agents/etapa.md
+  gp_plano "$(gp_t T-001 pecas/claude/agents/etapa.md)"
+  gp_conf "escreve em arquivo gerado: a cópia sem a fonte" 1 'T-001: escreve em arquivo gerado: pecas/claude/agents/etapa.md (edite manutencao/agentes/)'
+  gp_plano "$(gp_t T-001 manutencao/agentes/etapa.md,pecas/claude/agents/etapa.md,pecas/opencode/agents/etapa.md)"
+  gp_conf "escreve na fonte e na cópia: a regeração passa" 0 'plano ok' 'escreve em arquivo gerado'
+  gp_plano "$(gp_t T-001 manutencao/agentes/frontmatter/claude/etapa.yml,pecas/claude/agents/etapa.md,pecas/opencode/agents/etapa.md)"
+  gp_conf "escreve sob o diretório da marca conta como escrever na fonte" 0 'plano ok' 'escreve em arquivo gerado'
+  gp_plano "$(gp_t T-001 manutencao/agentes-x/etapa.md,pecas/claude/agents/etapa.md)"
+  gp_conf "manutencao/agentes-x/ não é a fonte" 1 'escreve em arquivo gerado: pecas/claude/agents/etapa.md (edite manutencao/agentes/)'
+  gp_plano "$(gp_t T-001 manutencao/agentes/etapa.md)$(gp_t T-002 pecas/claude/agents/etapa.md)"
+  gp_conf "a fonte em outra tarefa não vale" 1 'T-002: escreve em arquivo gerado: pecas/claude/agents/etapa.md'
+  gp_plano "$(gp_t T-001 pecas/claude/agents/etapa.md - - sh\ teste.sh concluida)"
+  gp_conf "tarefa concluída fica de fora da marca" 0 'plano ok' 'escreve em arquivo gerado'
+  gp_plano "$(gp_t T-001 manutencao/agentes)"
+  gp_conf "escreve em pasta sem a barra não quebra a leitura da marca" 0 'plano ok'
+  gp_fim
+
+  # A marca e a linha que COMECA por `<!-- Gerado por`, em qualquer ponto antes do primeiro `## `: nao
+  # ha janela fixa. A linha que so a cita, e a marca depois do primeiro `## `, nao contam.
+  gp_novo
+  { gp_i=1; while [ "$gp_i" -le 30 ]; do printf 'linha %s do cabecalho\n' "$gp_i"; gp_i=$((gp_i + 1)); done; printf '%s\n\n## Seção\n' "$GP_MARCA"; } | gp_arq pecas/claude/agents/longo.md
+  gp_plano "$(gp_t T-001 pecas/claude/agents/longo.md)"
+  gp_conf "marca depois da linha 25, antes do primeiro ##, dá erro" 1 'T-001: escreve em arquivo gerado: pecas/claude/agents/longo.md (edite manutencao/agentes/)'
+  gp_fim
+  gp_novo
+  printf '# NOTA: as copias levam a marca "%s" e nao se editam\nx = 1\n' "$GP_MARCA" | gp_arq manutencao/gerar-agentes.py
+  printf '# Doc\n\n## Seção\n\n%s\n' "$GP_MARCA" | gp_arq docs/depois-do-titulo.md
+  printf '# Doc\n\n  %s\n' "$GP_MARCA" | gp_arq docs/recuada.md
+  gp_plano "$(gp_t T-001 manutencao/gerar-agentes.py,docs/depois-do-titulo.md,docs/recuada.md)"
+  gp_conf "marca só citada não conta" 0 'plano ok' 'escreve em arquivo gerado'
+  gp_fim
+
+  # D17, o item de verificacao: `grep` sem `!` que le o proprio plano com padrao sem `^` e sem `[` passa
+  # sempre. Nao le o plano o `! grep`, o padrao com `^` ou `[o]`, o `grep` de outro arquivo e o `grep` sobre
+  # a saida de um comando que recebe o plano.
+  gp_novo
+  CASO_ERRO='AC-001: verificação lê o próprio plano com padrão sem âncora: sempre casa'
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep -q "Então" docs/plans/caso.md`'
+  gp_conf "verificação lê o próprio plano: o grep sem ! e sem âncora" 1 "$CASO_ERRO"
+  gp_plano "$(gp_t T-001 src/a.ts)" '`! grep -q "Então" docs/plans/caso.md`'
+  gp_conf "verificação lê o próprio plano: o ! grep passa" 0 'plano ok'
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep -q "^Verificação" docs/plans/caso.md`'
+  gp_conf "verificação lê o próprio plano: o padrão com ^ passa" 0 'plano ok'
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep -q "Verificaçã[o]:" docs/plans/caso.md`'
+  gp_conf "verificação lê o próprio plano: o truque [o] passa" 0 'plano ok'
+  gp_plano "$(gp_t T-001 src/a.ts)" '`sh pecas/scripts/verificar-plano.sh docs/plans/caso.md | grep -q "plano ok"`'
+  gp_conf "verificação lê o próprio plano: o grep sobre a saída de um comando que recebe o plano passa" 0 'plano ok'
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep -q "Então" pecas/scripts/verificar.test.sh`'
+  gp_conf "verificação lê o próprio plano: o grep de outro arquivo passa" 0 'plano ok'
+  gp_plano "$(gp_t T-001 src/a.ts)" '`sh teste.sh && grep -q "Então" docs/plans/caso.md`'
+  gp_conf "verificação lê o próprio plano: o grep depois de && cai" 1 "$CASO_ERRO"
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep -q "a && b" pecas/scripts/verificar.test.sh` e `awk "/x/" docs/plans/caso.md | grep -c "Então"`'
+  gp_conf "verificação lê o próprio plano: dois comandos entre crases e && dentro das aspas passam" 0 'plano ok'
+  gp_plano "$(gp_t T-001 src/a.ts)" '`P=docs/plans/caso.md; grep -q "Então" $P`'
+  gp_conf "plano nomeado por variável do item: P=<plano>; grep sem âncora cai" 1 "$CASO_ERRO"
+  gp_plano "$(gp_t T-001 src/a.ts)" '`P=docs/plans/caso.md; grep -q "Então" "${P}"`'
+  gp_conf "plano nomeado por variável do item: com chaves e aspas" 1 "$CASO_ERRO"
+  gp_plano "$(gp_t T-001 src/a.ts)" '`P=docs/plans/caso.md; ! grep -q "Então" $P && grep -q "^Verificação" $P`'
+  gp_conf "plano nomeado por variável do item: ! grep e padrão com ^ passam" 0 'plano ok'
+  gp_plano "$(gp_t T-001 src/a.ts)" '`P=docs/plans/outro.md; grep -q "Então" $P`'
+  gp_conf "plano nomeado por variável do item: a variável de outro arquivo passa" 0 'plano ok'
+  gp_plano "$(gp_t T-001 src/a.ts - - 'grep -q Então docs/plans/caso.md')"
+  gp_conf "verificação lê o próprio plano: o verifica: da tarefa" 1 'T-001: verificação lê o próprio plano com padrão sem âncora: sempre casa'
+  gp_plano "$(gp_t T-001 src/a.ts - - 'P=docs/plans/caso.md; grep -q Então $P')"
+  gp_conf "plano nomeado por variável do item: o verifica: da tarefa" 1 'T-001: verificação lê o próprio plano com padrão sem âncora: sempre casa'
+  gp_plano "$(gp_t T-001 src/a.ts - - 'sh teste.sh | grep -q Então')"
+  gp_conf "verificação lê o próprio plano: o verifica: com grep sobre a saída passa" 0 'plano ok'
+  gp_plano "$(gp_t T-001 src/a.ts - - 'grep -q Então docs/plans/caso.md' concluida)"
+  gp_conf "verificação lê o próprio plano: tarefa concluída fica de fora" 0 'plano ok'
+  gp_fim
+
+  # Neste repositorio, o painel do plano dos juizes e o do AC-1504 (so onde o plano existe).
+  if [ -f "$raiz/docs/plans/051226-7-os-juizes-do-prumo.md" ]; then
+    saida=$(sh "$DIR"/verificar-plano.sh "$raiz/docs/plans/051226-7-os-juizes-do-prumo.md" 2>&1)
+    if printf '%s\n' "$saida" | grep -qF -- 'painel: 2 juízes · coerência e execução (T-1501, T-1506, T-1508) · trava e segurança (T-1505, T-1508)'; then
+      passou=$((passou + 1))
+    else
+      falhou=$((falhou + 1))
+      falhas="${falhas}  painel do plano dos juízes: saiu $saida
+"
+    fi
+  fi
+
   # Um dev em duas frentes passa (a fixture passa-dev-em-duas-frentes.md, ja no laço acima), e o campo
   # `compartilhados:` no bloco `plano` e aceito, sem reprovar (T-907, AC-941).
   d=$(mktemp -d)

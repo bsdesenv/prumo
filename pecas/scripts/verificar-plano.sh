@@ -138,6 +138,141 @@ function ehdir(c,   n, q, k, s) {
 function par(i, j) {
   return (i < j) ? i SUBSEP j : j SUBSEP i
 }
+# A marca de gerado (D17): a linha que COMECA por `<!-- Gerado por`, em qualquer ponto antes do primeiro
+# `## ` do arquivo (ou no arquivo todo, se ele nao tem `## `). A linha que so cita a marca, ou a marca
+# depois do primeiro `## `, nao conta. Devolve 1 com marca, e deixa em marca_fonte o que vem depois de
+# `a partir de `, sem o ponto final: o diretorio ou o arquivo que gera a copia.
+function marca_de(caminho,   f, l, k, t, achou) {
+  marca_fonte = ""
+  # O mawk aborta ao ler pasta, e o `escreve` aceita pasta sem a barra no fim.
+  if (caminho == "" || ehdir(caminho)) return 0
+  f = base "/" caminho
+  achou = 0
+  while ((getline l < f) > 0) {
+    if (l ~ /^## /) break
+    if (index(l, "<!-- Gerado por") == 1) { achou = 1; break }
+  }
+  close(f)
+  if (!achou) return 0
+  k = index(l, " a partir de ")
+  if (k > 0) {
+    t = substr(l, k + 13)
+    sub(/[ \t].*$/, "", t)
+    sub(/\.$/, "", t)
+    marca_fonte = t
+  }
+  return 1
+}
+# Escrever na fonte da marca: o caminho exato, ou qualquer caminho sob o diretorio dela (o prefixo vale
+# com a barra: `manutencao/agentes-x/` nao e `manutencao/agentes/`).
+function sob_a_fonte(q, fonte) {
+  sub(/^\.\//, "", q); sub(/^\.\//, "", fonte)
+  if (fonte == "") return 0
+  if (q == fonte) return 1
+  if (substr(fonte, length(fonte), 1) == "/") return index(q, fonte) == 1
+  return index(q, fonte "/") == 1
+}
+# Caminho de trava (D5): a lista do kit e os padroes ERE de `spec/trava.txt` do projeto.
+function trava_de(c,   b, k) {
+  sub(/^\.\//, "", c)
+  b = c; sub(/^.*\//, "", b)
+  if (index("/" c "/", "/hooks/")) return 1
+  if (index("/" c "/", "/opencode/plugins/")) return 1
+  if (index("/" c "/", "/.githooks/")) return 1
+  if (b == "settings.json" || b == "settings.local.json" || b == "opencode.json") return 1
+  if (b ~ /^verificar-.*\.sh$/) return 1
+  for (k = 1; k <= ntrava; k++) if (c ~ trava[k]) return 1
+  return 0
+}
+# Um item de verificacao em palavras e separadores (`&&`, `||`, `;`, `|`, quebra de linha), respeitando
+# as aspas: o resultado fica em tkw (a palavra ou o separador) e tko (1 no separador), de 1 a ntk.
+function palavras_do_item(s,   n, i, c, q, tok, tem) {
+  split("", tkw); split("", tko); ntk = 0
+  n = length(s); q = ""; tok = ""; tem = 0
+  for (i = 1; i <= n; i++) {
+    c = substr(s, i, 1)
+    if (q != "") {
+      if (q == "\"" && c == "\\" && i < n) { tok = tok substr(s, ++i, 1); continue }
+      if (c == q) q = ""; else tok = tok c
+      continue
+    }
+    if (c == "\047" || c == "\"") { q = c; tem = 1; continue }
+    if (c == "\\" && i < n) { tok = tok substr(s, ++i, 1); tem = 1; continue }
+    if (c == " " || c == "\t" || c == "\r") {
+      if (tem) { tkw[++ntk] = tok; tko[ntk] = 0 }
+      tok = ""; tem = 0
+      continue
+    }
+    if (c == ";" || c == "&" || c == "|" || c == "\n") {
+      if (tem) { tkw[++ntk] = tok; tko[ntk] = 0 }
+      tok = ""; tem = 0
+      if ((c == "&" || c == "|") && substr(s, i + 1, 1) == c) i++
+      tkw[++ntk] = c; tko[ntk] = 1
+      continue
+    }
+    tok = tok c; tem = 1
+  }
+  if (tem) { tkw[++ntk] = tok; tko[ntk] = 0 }
+}
+# O `grep` das palavras a..b le o proprio plano com padrao que sempre casa? Le o plano o `grep` cujo
+# arquivo e o caminho do plano ou a variavel que o item atribui a ele; sem arquivo ele le a saida de um
+# comando e passa. O padrao sem `^` e sem `[` esta na propria linha da verificacao.
+function grep_le_plano(a, b,   k, x, pat, tempat, fim, f, v, le) {
+  pat = ""; tempat = 0; fim = 0; le = 0
+  for (k = a; k <= b; k++) {
+    x = tkw[k]
+    if (!fim && x == "--") { fim = 1; continue }
+    if (!fim && x ~ /^-./) {
+      if (x ~ /^-[A-Za-z]*e$/) { k++; pat = pat " " tkw[k]; tempat = 1 }
+      else if (x ~ /^--regexp=/) { pat = pat " " substr(x, 10); tempat = 1 }
+      else if (x == "-f" || x == "--file") { k++; pat = pat " ^"; tempat = 1 }
+      else if (x == "-m" || x == "-A" || x == "-B" || x == "-C") k++
+      continue
+    }
+    if (!tempat) { pat = x; tempat = 1; continue }
+    f = x
+    if (index(f, "$") == 1) {
+      v = substr(f, 2)
+      sub(/^[{]/, "", v); sub(/[}]$/, "", v)
+      if (v in vars) f = vars[v]
+    }
+    sub(/^.*\//, "", f)
+    if (f == pnc ".md") le = 1
+  }
+  return le && !(index(pat, "^") || index(pat, "["))
+}
+function verifica_item(quem, s,   i, j, m, ini, cmd, v, nome) {
+  palavras_do_item(s)
+  split("", vars)
+  ini = 1
+  for (i = 1; i <= ntk; i++) {
+    if (tko[i]) { ini = 1; continue }
+    if (ini && tkw[i] ~ /^[A-Za-z_][A-Za-z0-9_]*=/) {
+      v = tkw[i]
+      nome = substr(v, 1, index(v, "=") - 1)
+      vars[nome] = substr(v, index(v, "=") + 1)
+      continue
+    }
+    ini = 0
+  }
+  i = 1
+  while (i <= ntk) {
+    j = i
+    while (j <= ntk && !tko[j]) j++
+    m = i
+    while (m < j && tkw[m] ~ /^[A-Za-z_][A-Za-z0-9_]*=/) m++
+    if (m < j) {
+      cmd = tkw[m]
+      sub(/^.*\//, "", cmd)
+      if (tkw[m] != "!" && (cmd == "grep" || cmd == "egrep" || cmd == "fgrep"))
+        if (grep_le_plano(m + 1, j - 1)) {
+          erro(quem ": verificação lê o próprio plano com padrão sem âncora: sempre casa")
+          return
+        }
+    }
+    i = j + 1
+  }
+}
 function overlap(a, b) {
   a = trim(a); b = trim(b)
   sub(/^\.\//, "", a); sub(/^\.\//, "", b)
@@ -148,7 +283,7 @@ function overlap(a, b) {
   if (index(a, b "/") == 1) return 1
   return 0
 }
-function flush(   i, n, p, c) {
+function flush(   i, n, p, c, x, fonte, achou) {
   if (atual == 0) return
   if (refs[atual] == "") erro(tid[atual] ": falta refs")
   if (depende[atual] == "") erro(tid[atual] ": falta depende")
@@ -167,6 +302,8 @@ function flush(   i, n, p, c) {
     erro(tid[atual] ": executor invalido: " executor[atual])
   if (verifica[atual] == "-")
     erro(tid[atual] ": verifica nao pode ser -")
+  else if (verifica[atual] != "" && status[atual] != "concluida")
+    verifica_item(tid[atual], verifica[atual])
   if (prova[atual] ~ /TODO|similar a tarefa|similar à tarefa|ajustar conforme/)
     erro(tid[atual] ": prova com placeholder")
   if (verifica[atual] ~ /TODO|similar a tarefa|similar à tarefa|ajustar conforme/)
@@ -202,6 +339,16 @@ function flush(   i, n, p, c) {
       erro(tid[atual] ": escreve com espaco: " p[i])
     if (index(p[i], "<") || index(p[i], ">"))
       erro(tid[atual] ": escreve com lacuna: " p[i])
+    # D17: o arquivo com a marca de gerado so se escreve junto com a fonte dela (a tarefa concluida
+    # fica de fora: o arquivo passou a ser gerado depois dela).
+    if (status[atual] != "concluida" && marca_de(p[i])) {
+      fonte = marca_fonte
+      achou = 0
+      for (x = 1; x <= n; x++)
+        if (x != i && sob_a_fonte(trim(p[x]), fonte)) achou = 1
+      if (!achou)
+        erro(tid[atual] ": escreve em arquivo gerado: " p[i] " (edite " (fonte == "" ? "a fonte" : fonte) ")")
+    }
     w[atual, ++nw[atual]] = p[i]
   }
 
@@ -243,6 +390,15 @@ BEGIN {
   devs_v = ""; hubs_v = ""; nhub = 0; curus = ""
   comp_v = ""; statusplano = ""; depois_v = ""
   comsec = 0; comfr = ""; ncom = 0; pnc = arquivo; sub(/^.*\//, "", pnc); sub(/\.md$/, "", pnc)
+  # Os padroes de trava do projeto (D5): `spec/trava.txt` na raiz, um ERE por linha, `#` comenta. Sem o
+  # arquivo, so a lista do kit.
+  ntrava = 0
+  while ((getline tl < (base "/spec/trava.txt")) > 0) {
+    sub(/[ \t]*#.*$/, "", tl)
+    tl = trim(tl)
+    if (tl != "") trava[++ntrava] = tl
+  }
+  close(base "/spec/trava.txt")
 }
 {
   line = $0
@@ -294,7 +450,12 @@ BEGIN {
       chk = line " "
       if (chk ~ /^[ \t]*(\*\*)?Verificação:(\*\*)?[ \t]/) { temver[curac] = 1; emv = 1; anyver = 1 }
       else if (emv) {
-        if (chk ~ /^[ \t]*[0-9]+[.)][ \t]/ && chk ~ /`[^`]+`/) nitem[curac]++
+        if (chk ~ /^[ \t]*[0-9]+[.)][ \t]/ && chk ~ /`[^`]+`/) {
+          nitem[curac]++
+          # Cada trecho entre crases e um comando: o item com dois comandos (`a` e `b`) se confere por trecho.
+          ncm = split(chk, cmdi, "`")
+          for (cm = 2; cm <= ncm; cm += 2) { itac[++nitm] = curac; ittx[nitm] = cmdi[cm] }
+        }
       }
       else if (chk ~ /^[ \t]*[-*][ \t]+(\*\*)?Então(\*\*)?[ \t,:]/) { nentao[curac]++; nclaus[curac]++ }
       else if (chk ~ /^[ \t]*[-*][ \t]+(\*\*)?E(\*\*)?[ \t,:]/) nclaus[curac]++
@@ -615,6 +776,9 @@ END {
     if (nitem[c] < nclaus[c])
       erro(c ": Verificação com " nitem[c] + 0 " item(ns) para " nclaus[c] + 0 " cláusula(s)")
   }
+  # D17: o item de verificacao do AC aberto que le o proprio plano com padrao sem ancora (o AC concluido
+  # passa, como nas outras conferencias).
+  for (i = 1; i <= nitm; i++) if (itac[i] in aberto) verifica_item(itac[i], ittx[i])
   if (antigo != "") aviso = aviso (aviso == "" ? "" : "; ") "formato antigo: " antigo " sem Verificação:"
 
   # O degrau (D3 a D5): a forma do `decidir` e o tamanho do `pleno`, na tarefa aberta. A concluida
@@ -735,6 +899,25 @@ END {
       linha = linha " " tid[i]
       count++
     }
+    print linha
+  }
+
+  # O painel (D5, AC-1504): um juiz por lente, nao por tarefa. A coerencia e a execucao entram com
+  # `decidir:` ou `possui:` diferente de `-`; a trava e a seguranca, com `escreve:` em caminho de trava.
+  pn_coer = ""; pn_trava = ""
+  for (i = 1; i <= nt; i++) {
+    dv = trim(decidir[i]); ps = trim(possui[i])
+    if ((dv != "" && dv != "-") || (ps != "" && ps != "-")) pn_coer = pn_coer (pn_coer == "" ? "" : ", ") tid[i]
+    tv = 0
+    for (x = 1; x <= nw[i]; x++) if (trava_de(w[i, x])) tv = 1
+    if (tv) pn_trava = pn_trava (pn_trava == "" ? "" : ", ") tid[i]
+  }
+  njz = (pn_coer != "") + (pn_trava != "")
+  if (njz == 0) print "  painel: nenhum juiz (mecânica e texto)"
+  else {
+    linha = "  painel: " njz (njz == 1 ? " juiz" : " juízes")
+    if (pn_coer != "") linha = linha " · coerência e execução (" pn_coer ")"
+    if (pn_trava != "") linha = linha " · trava e segurança (" pn_trava ")"
     print linha
   }
 
