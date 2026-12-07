@@ -83,7 +83,8 @@ Validação de 07/12/2026, sobre eeb38f3, rodando os hooks:
   (comunicado C-071226-1732) vira a classe `criterio-sem-inventario` do catálogo, de sentido (`juiz`): o plano que define
   um critério para separar arquivos cita o que ele pega e o que ele poupa, com o comando que os lista; sem isso, o juiz de
   direção aponta. Exemplo: a D3 do 071226 marcava o modelo de projeto pelo `<NOME DO PROJETO>`, que nenhum modelo traz e
-  seis testes do kit trazem como dado (emenda 1 do 071226).
+  seis testes do kit trazem como dado (emenda 1 do 071226). O MONTAGEM nova C-071226-1944, da T-1603, vira a classe
+  `trava-com-porta-aberta`, com o caso da T-1611 do 071226 como checagem: a trava nova cobre toda ferramenta de escrita.
 
 ## Texto decidido
 
@@ -111,6 +112,11 @@ alcança) sem o comando que lista o que ele pega e o que ele poupa, e o critéri
 (de sentido: o juiz de direção confere a lista dos dois lados). Exemplo: a D3 do 071226, que marcava o modelo de projeto
 pelo `<NOME DO PROJETO>`: nenhum dos cinco modelos o traz, e seis testes do kit o trazem como dado (emenda 1 do 071226).
 
+`trava-com-porta-aberta`: a decisão de uma trava lista menos ferramentas de escrita do que as que existem, e a escrita
+passa pela que ficou de fora. Checagem: o caso `toda ferramenta de ESCRITA passa pela trava-aprovacao`; Caso:
+`pecas/opencode/plugins/safety-net.test.mjs`. Exemplo: a D6 do 071226 cobria o edit e o write no OpenCode, e o apply_patch
+passava o plano a `status: aprovado` sem o validador (emenda 2 do 071226).
+
 **X. A documentação** (`docs/DOCUMENTACAO.md`): no parágrafo do `medir-consumo.py`, "O relatório traz `descidas do
 pleno: N em M subagente(s) pleno`: quantas vezes o pleno passou a repetição ao mecanico ou ao levantamento."; e na
 seção do erro de montagem, "O pleno que escreve 4 caminhos ou mais avisa (`pleno-com-repeticao`): a decisão fica no pleno
@@ -137,7 +143,7 @@ para aplicá-la."
 
 **L2. O CHANGELOG**, em `## Não lançado`: "- **O atrito da execução.** A etapa marca a tarefa com o Edit, os executores
 buscam numa pasta ou com pathspec, e o lote aceita a chamada que o runtime pede sozinha; o medidor conta as descidas do
-pleno, e o validador avisa o pleno que escreve 4 caminhos ou mais (`pleno-com-repeticao`); o catálogo ganha `criterio-sem-inventario`, de sentido; a parada por erro no plano termina num prompt
+pleno, e o validador avisa o pleno que escreve 4 caminhos ou mais (`pleno-com-repeticao`); o catálogo ganha `criterio-sem-inventario`, de sentido, e `trava-com-porta-aberta`; a parada por erro no plano termina num prompt
 ao dono, com a prova e sem proposta de quem executa; e a remoção com o plugin do OpenCode editado guarda as travas que
 ele chama. (plano 071226-2)"
 
@@ -181,12 +187,14 @@ Verificação:
 - Então sai AVISO `pleno escreve N arquivos: a decisão no pleno e a repetição no mecanico, em duas tarefas`
 - E o catálogo traz a classe `pleno-com-repeticao`, com a checagem e o caso do texto C
 - E o catálogo traz a classe `criterio-sem-inventario`, com `Checagem: juiz` e o exemplo do texto C
+- E o catálogo traz a classe `trava-com-porta-aberta`, com a checagem e o caso do texto C
 
 Verificação:
 1. `grep -q pleno-com-repeticao-avisa pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh`
 2. `grep -q pleno-com-repeticao pecas/spec/templates/erros-de-montagem.md && python3 tests/montagem.test.py`
 3. `grep -q '^### criterio-sem-inventario' pecas/spec/templates/erros-de-montagem.md`
-4. `sh pecas/scripts/verificar-plano.sh docs/plans/071226-2-o-atrito-da-execucao.md`
+4. `grep -q '^### trava-com-porta-aberta' pecas/spec/templates/erros-de-montagem.md && python3 tests/montagem.test.py`
+5. `sh pecas/scripts/verificar-plano.sh docs/plans/071226-2-o-atrito-da-execucao.md`
 
 #### AC-1705 — A documentação e o CHANGELOG
 - Então o `docs/DOCUMENTACAO.md` traz o texto X, e o `CHANGELOG.md` uma entrada só, o texto L2, em `## Não lançado`
@@ -285,7 +293,7 @@ justificativa: 8 tarefas; abrem juntas as que escrevem arquivos disjuntos (a eta
 - escreve: pecas/scripts/verificar-plano.sh, pecas/scripts/verificar.test.sh, pecas/spec/templates/erros-de-montagem.md
 - possui: -
 - le: -
-- contexto: D6, D10 e o texto C, com as duas classes; o aviso sai por tarefa pendente com `executor: pleno` e 4 caminhos ou mais no `escreve` (pasta conta como um), com o texto do AC-1704, perto do aviso "pleno em N de M tarefas abertas" do `verificar-plano.sh`; o caso `pleno-com-repeticao-avisa` no `verificar.test.sh`, com uma tarefa de 4 caminhos que avisa e uma de 3 que não avisa
+- contexto: D6, D10 e o texto C, com as três classes; o aviso sai por tarefa pendente com `executor: pleno` e 4 caminhos ou mais no `escreve` (pasta conta como um), com o texto do AC-1704, perto do aviso "pleno em N de M tarefas abertas" do `verificar-plano.sh`; o caso `pleno-com-repeticao-avisa` no `verificar.test.sh`, com uma tarefa de 4 caminhos que avisa e uma de 3 que não avisa
 - prova: os itens do AC-1704; os planos abertos passam sem FALHA nova
 - verifica: for a in AC-1704; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-2-o-atrito-da-execucao.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/071226-2-o-atrito-da-execucao.md
 - executor: mecanico

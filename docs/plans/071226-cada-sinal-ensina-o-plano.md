@@ -2,6 +2,8 @@
 
 > **Conferência de direção em 07/12/2026, na vez deste plano: ver `## Conferência`.**
 > **Emenda 1 em 07/12/2026, MONTAGEM da T-1604: o critério da `verifica-impossivel-no-kit` (D3 e AC-1605); ver `## Conferência`.**
+> **Emenda 2 em 07/12/2026, parada na T-1608: o teste do juiz no `escreve` dela, o apply_patch na trava da aprovação (T-1611)
+> e o aviso `escreve-sem-o-teste` mais estreito (T-1612); ver `## Conferência`.**
 >
 > 07/12/2026 · kit `prumo` · arquivo vivo · status: aprovado · devs: 1 ·
 > depois: 051226-7-os-juizes-do-prumo (formal no campo `depois:` do bloco `plano`. Decisões do dono em 07/12/2026: este plano
@@ -11,7 +13,7 @@
 > frente, do kit ou de um projeto com o prumo, ensina o dono, e os planos ficam cada vez mais concisos e prontos para rodar
 > em várias frentes, sem erro nem parte que bloqueie.
 
-pode sair: não — em execução, 6 das 11 tarefas feitas
+pode sair: não — em execução, 9 das 13 tarefas feitas
 
 ## Contexto
 
@@ -81,7 +83,9 @@ pode sair: não — em execução, 6 das 11 tarefas feitas
   - `linha-citada-defasada`: AVISO quando tarefa pendente cita `arquivo:N` de arquivo cujo último commit é mais novo que o
     último commit do plano, pedindo citar o texto; fora do git, não sai;
   - `escreve-sem-o-teste`: AVISO quando um teste versionado (`*.test.*` ou sob `tests/`) traz o caminho exato de um arquivo
-    do `escreve` e não está em nenhum `escreve` do plano; uma linha por tarefa, com até 3 testes e o total;
+    do `escreve` de uma tarefa pendente e não está em nenhum `escreve` do plano; uma linha por tarefa, com até 3 testes, os
+    que citam menos arquivos do repositório primeiro, e o total (emenda 2: o teste de inventário, que cita quase todo
+    arquivo, ia na frente e escondia o estreito);
   - `aposentadoria-faltando`: teste da suíte, em que todo destino do `maquina.json` da última tag que saiu está em
     `aposentadas`; sem tag no clone, o teste diz que pulou;
   - `contrato-diverge-do-ac`, `dependencia-artificial` e `peca-contradiz-ac` (nova): juiz; o corpo do juiz lê o catálogo e
@@ -95,9 +99,11 @@ pode sair: não — em execução, 6 das 11 tarefas feitas
   classe que já existe. A decisão segue humana, porque o volume é baixo e a classe precisa de nome e de exemplo.
 - **D6. A aprovação com FALHA não se grava.** A `trava-aprovacao` olha a escrita em plano de `docs/plans` ou `spec/features`
   que passa o cabeçalho a `status: aprovado`: PreToolUse no Claude Code, para Edit, Write e MultiEdit; o plugin
-  `safety-net.js` no OpenCode, para edit e write. Monta o conteúdo novo, roda o validador com a conferência conjunta e nega
-  com as linhas FALHA (até 5) e o pedido de levá-las ao dono como `MONTAGEM:`. AVISO não nega, e escrita que não muda o
-  status não chama o validador. Vale no projeto (pelo `maquina.json`) e no kit (o `ligar-no-kit.py` lê o
+  `safety-net.js` no OpenCode, para edit, write e apply_patch. Monta o conteúdo novo, roda o validador com a conferência
+  conjunta e nega com as linhas FALHA (até 5) e o pedido de levá-las ao dono como `MONTAGEM:`. AVISO não nega, e escrita que não muda o
+  status não chama o validador. O apply_patch que passa um plano a `status: aprovado` é negado sem montar o
+  conteúdo, com o pedido de aprovar pelo edit ou pelo write, e todo nome de escrita do plugin passa pela trava (emenda 2).
+  Vale no projeto (pelo `maquina.json`) e no kit (o `ligar-no-kit.py` lê o
   `pecas/claude/settings.json`).
 - **D7. O checkout do kit roda com os hooks dele.** O `ligar-no-kit.py` grava `core.hooksPath=.githooks` quando a chave está
   vazia; com outro valor, não troca. O `--conferir` sai 1 quando ela não é `.githooks`, dizendo que a trava de genérico e o
@@ -255,11 +261,16 @@ Verificação:
 - Então a escrita é negada, com as linhas FALHA (até 5) e o pedido de levá-las ao dono como `MONTAGEM:`
 - E o plano que passa grava normalmente, e escrita que não muda o status não chama o validador
 - E a trava vale no projeto (pelo `maquina.json`) e no kit (pelo `pecas/claude/settings.json`)
+- E o apply_patch no OpenCode que passa o cabeçalho de um plano a `status: aprovado` é negado, com o pedido de aprovar
+  pelo edit ou pelo write; o apply_patch que não muda o status passa
+- E todo nome do `ESCRITA` do plugin está no `APROVACAO`, e o caso reprova se faltar um
 
 Verificação:
 1. `python3 pecas/claude/hooks/trava-aprovacao.test.py`
 2. `node pecas/opencode/plugins/safety-net.test.mjs`
 3. `grep -q trava-aprovacao pecas/claude/settings.json && grep -q trava-aprovacao maquina.json && grep -q trava-aprovacao pecas/opencode/plugins/safety-net.js`
+4. `grep -qF 'apply_patch que aprova é negado' pecas/claude/hooks/trava-aprovacao.test.py && grep -qF 'apply_patch que não muda o status passa' pecas/claude/hooks/trava-aprovacao.test.py`
+5. `grep -qF 'toda ferramenta de ESCRITA passa pela trava-aprovacao' pecas/opencode/plugins/safety-net.test.mjs && node pecas/opencode/plugins/safety-net.test.mjs`
 
 #### AC-1605 — As classes de referência se checam no validador
 - Dado um plano cuja verificação executa um modelo de projeto, arquivo sob `pecas/` com `# TEMPLATE` nas cinco primeiras
@@ -281,11 +292,15 @@ Verificação:
 4. `test "$(grep -c 'lê o próprio plano' pecas/scripts/verificar.test.sh)" -ge 15`
 
 #### AC-1606 — O escreve sem o teste avisa
-- Dado uma tarefa cujo `escreve` traz um arquivo cujo caminho exato aparece num teste versionado fora de todo `escreve` do plano
-- Então AVISO `escreve-sem-o-teste`, uma linha por tarefa, com até 3 testes e o total
+- Dado uma tarefa pendente cujo `escreve` traz um arquivo cujo caminho exato aparece num teste versionado fora de todo
+  `escreve` do plano
+- Então AVISO `escreve-sem-o-teste`, uma linha por tarefa, com até 3 testes, os que citam menos arquivos do repositório
+  primeiro, e o total
+- E o teste estreito vem antes do de inventário, que cita quase todo arquivo, e a tarefa concluída não avisa (emenda 2)
 
 Verificação:
 1. `grep -q escreve-sem-o-teste pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh`
+2. `for c in escreve-sem-o-teste-estreito-primeiro escreve-sem-o-teste-concluida-cala; do grep -q -- "$c" pecas/scripts/verificar.test.sh || exit 1; done`
 
 #### AC-1607 — Destino entregue que sai do maquina.json está nas aposentadas
 - Dado o `maquina.json` da última tag de versão e o de agora
@@ -465,19 +480,45 @@ justificativa: 11 tarefas; abrem juntas as que escrevem arquivos disjuntos (vali
 - refs: AC-1609
 - depende: T-1603, T-1605, T-1606, T-1607
 - motivo_depende: o catálogo cita os casos que a T-1604, a T-1605 e a T-1606 criam; o `maquina.json` passa antes pela T-1603, e a `SKILL.md` e o `tests/skill-spec.test.py` pela T-1607
-- escreve: pecas/spec/templates/erros-de-montagem.md, pecas/spec/SKILL.md, tests/skill-spec.test.py, manutencao/agentes/etapa.md, pecas/claude/agents/etapa.md, pecas/opencode/agents/etapa.md, manutencao/agentes/juiz.md, pecas/claude/agents/juiz-forte.md, pecas/claude/agents/juiz-medio.md, pecas/opencode/agents/juiz-forte.md, pecas/opencode/agents/juiz-medio.md, maquina.json, tests/montagem.test.py, tests/agentes.test.py, tests/manifesto.test.py
+- escreve: pecas/spec/templates/erros-de-montagem.md, pecas/spec/SKILL.md, tests/skill-spec.test.py, manutencao/agentes/etapa.md, pecas/claude/agents/etapa.md, pecas/opencode/agents/etapa.md, manutencao/agentes/juiz.md, pecas/claude/agents/juiz-forte.md, pecas/claude/agents/juiz-medio.md, pecas/opencode/agents/juiz-forte.md, pecas/opencode/agents/juiz-medio.md, maquina.json, tests/montagem.test.py, tests/agentes.test.py, tests/manifesto.test.py, tests/juiz.test.py
 - possui: -
 - le: comunicado-de-montagem
-- contexto: os textos C, S, E e J de `## Texto decidido`; a entrada do `maquina.json` no molde da do `pecas/spec/templates/feature.md` (destino `spec/_fontes/feature.md`); as peças geradas saem do `python3 manutencao/gerar-agentes.py`; o `tests/montagem.test.py` passa a prender que nenhuma classe diz `sem checagem` e que cada caso citado em `Checagem:` existe no arquivo do `Caso:`
+- contexto: os textos C, S, E e J de `## Texto decidido`; a entrada do `maquina.json` no molde da do `pecas/spec/templates/feature.md` (destino `spec/_fontes/feature.md`); as peças geradas saem do `python3 manutencao/gerar-agentes.py`; o `tests/montagem.test.py` passa a prender que nenhuma classe diz `sem checagem` e que cada caso citado em `Checagem:` existe no arquivo do `Caso:`; o pino `até 19 linhas` de `tests/juiz.test.py` passa a `até 22 linhas`, com o texto J (emenda 2)
 - prova: os itens do AC-1609
 - verifica: for a in AC-1609; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-cada-sinal-ensina-o-plano.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/071226-cada-sinal-ensina-o-plano.md
 - executor: mecanico
 - decidir: -
 
+### T-1611 — O apply_patch passa pela trava da aprovação [pendente]
+- refs: AC-1604
+- depende: T-1603
+- motivo_depende: a trava e o plugin que a T-1603 escreveu, no mesmo par de arquivos
+- escreve: pecas/claude/hooks/trava-aprovacao.py, pecas/claude/hooks/trava-aprovacao.test.py, pecas/opencode/plugins/safety-net.js, pecas/opencode/plugins/safety-net.test.mjs
+- possui: -
+- le: -
+- contexto: D6 (emenda 2) e os dois itens novos do AC-1604; o `ESCRITA` e o `APROVACAO` do `safety-net.js` e o comentário "Por ultimo, edit e write passam pela trava-aprovacao"; a leitura do `patchText` no `pecas/claude/hooks/safety-net.sh` (o trecho "O apply_patch do opencode traz no texto cada arquivo que cria, edita, apaga ou renomeia"), que dá o caminho de cada arquivo do patch; no apply_patch a trava não monta o conteúdo: nega quando uma linha `+` de um plano de `docs/plans` ou `spec/features` traz `status: aprovado` e nenhuma linha `-` do mesmo arquivo a traz; o caso de `trava-aprovacao.test.py` que manda um apply_patch vazio; os casos novos se chamam "apply_patch que aprova é negado" e "apply_patch que não muda o status passa" e, no `safety-net.test.mjs`, "toda ferramenta de ESCRITA passa pela trava-aprovacao"
+- prova: os itens do AC-1604; cada caso novo reprova sem a mudança (mutação: o apply_patch fora do `APROVACAO`)
+- verifica: for a in AC-1604; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-cada-sinal-ensina-o-plano.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done
+- executor: mecanico
+- decidir: -
+
+### T-1612 — O aviso escreve-sem-o-teste mostra primeiro o teste estreito [pendente]
+- refs: AC-1606
+- depende: T-1605, T-1610
+- motivo_depende: o aviso que a T-1605 escreveu, no validador que a T-1610 também mexeu
+- escreve: pecas/scripts/verificar-plano.sh, pecas/scripts/verificar.test.sh, pecas/scripts/fixtures/montagem/
+- possui: -
+- le: -
+- contexto: D3 (emenda 2), a linha `escreve-sem-o-teste`; o `aviso_classe("escreve-sem-o-teste", ...)` do `verificar-plano.sh` e a leitura dos testes do `git ls-files` que a T-1605 escreveu; a conta de cada teste é a de caminhos do `git ls-files` que ele traz, em ordem crescente; só a tarefa pendente avisa; o caso real: na T-1608 de antes da emenda 2, o aviso mostrava `bin/prumo.test.mjs`, `tests/atualizar-caracterizacao.test.py` e `tests/atualizar-caracterizacao/base.py` (24 no total) e escondia o `tests/juiz.test.py`, o que quebrava; os casos novos são `escreve-sem-o-teste-estreito-primeiro` e `escreve-sem-o-teste-concluida-cala`
+- prova: os itens do AC-1606; cada caso novo reprova sem a mudança (mutação); o aviso sai em menos tarefas dos planos abertos que as 23 de antes
+- verifica: for a in AC-1606; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-cada-sinal-ensina-o-plano.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done
+- executor: mecanico
+- decidir: -
+
 ### T-1609 — A documentação e o CHANGELOG [pendente]
 - refs: AC-1610
-- depende: T-1608, T-1610
-- motivo_depende: o texto X descreve o catálogo, a skill e a trava como a T-1608 os deixa, e o `--donos` como a T-1610 o deixa; escrito antes, descreveria o que ainda não existe
+- depende: T-1608, T-1610, T-1611, T-1612
+- motivo_depende: o texto X descreve o catálogo, a skill e a trava como a T-1608 os deixa, e o `--donos` como a T-1610 o deixa; escrito antes, descreveria o que ainda não existe; e a trava e o aviso como a T-1611 e a T-1612 os deixam
 - escreve: docs/DOCUMENTACAO.md, CHANGELOG.md
 - possui: -
 - le: -
@@ -555,6 +596,23 @@ propõe: somar o `apply_patch` (patchText) à D6 e ao AC-1604 e montar o conteú
 Notas: Write de plano sem bloco `plano` com `status: aprovado` passa pela trava (segue a definição de plano do
 validador, não escrita na docstring nem na D6); o `.claude/` desta máquina só ganha a trava ao rodar de novo o
 `manutencao/ligar-no-kit.py`.
+
+**Emenda 2, decisão do dono em 07/12/2026 (parada na T-1608: comunicados C-071226-1941 e C-071226-1944).**
+- **O teste do juiz (C-071226-1941, `escreve-sem-o-teste`).** O texto J e o item 7 do AC-1609 levam o teto do
+  `manutencao/agentes/juiz.md` a "até 22 linhas", e o `tests/juiz.test.py:106` prende "até 19 linhas"; o `escreve` da
+  T-1608 não o tinha, e o `sh testar.sh` com o diff dela deu 82 verdes e só esse vermelho. O teste entra no `escreve` da
+  T-1608.
+- **O aviso que devia ter pegado.** O `escreve-sem-o-teste` da T-1605 disparou na T-1608, mas mostrou 3 de 24 testes, os de
+  inventário (`bin/prumo.test.mjs`, `tests/atualizar-caracterizacao.test.py` e `base.py`), e escondeu o `tests/juiz.test.py`;
+  disparou também em tarefa concluída (T-1600, T-1603) e em 23 tarefas dos planos abertos. Ruído assim ensina a ignorar o
+  aviso. A T-1612 o estreita: só a tarefa pendente avisa, e o teste que cita menos arquivos do repositório vem primeiro.
+- **O apply_patch (C-071226-1944, juiz de trava, CORRIGE).** O `ESCRITA` do `safety-net.js:53` tem o apply_patch, e o
+  `APROVACAO` da `:56`, só o edit e o write: pelo apply_patch, o plano passa a `status: aprovado` sem o validador. O erro é
+  da D6, que listou as portas pela metade. Aceito, com outra correção: o juiz propôs montar o conteúdo novo a partir do
+  patch; o dono escolhe negar a aprovação pelo apply_patch, com o pedido de aprovar pelo edit ou pelo write. Aprovar é ato
+  raro e deliberado, o edit e o write seguem, e a trava não ganha um aplicador de patch. Um caso prende que todo nome do
+  `ESCRITA` está no `APROVACAO` (T-1611). A classe nova, `trava-com-porta-aberta`, vai ao catálogo pelo 071226-2 (D10),
+  com esse caso como checagem.
 
 ## Comunicados
 
