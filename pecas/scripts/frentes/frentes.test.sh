@@ -1308,6 +1308,38 @@ cod=$?
 confere pode-sair-titulo-sem-tag 1 "$cod"
 contem pode-sair-titulo-sem-tag "CHANGELOG.md: título v1.2.0 sem tag" "$saida"
 
+# montar_tag <dir> <título>...: repositório com um título de CHANGELOG por argumento, a tag v1.4.1 no commit
+# do CHANGELOG e o plano sim depois dela (o intervalo da tag ao HEAD tem o plano).
+montar_tag() {
+  d=$1
+  shift
+  novo_repo "$d" Ana
+  { printf '# Changelog\n\n'; for v in "$@"; do printf '## %s (04/12/2026)\n\n- teste\n\n' "$v"; done; } > "$d/CHANGELOG.md"
+  commitar "$d" "changelog"
+  git -C "$d" tag v1.4.1
+  plano_pode "$d" 1 "sim — pronto"
+  commitar "$d" "plano"
+  origin_de "$d"
+}
+
+# ---- pode-sair-titulo-abaixo-da-tag: título sem tag abaixo da maior tag passa (é história) ----
+R=$T/ps-titulo-abaixo
+montar_tag "$R" v1.1.0
+saida=$(pode_sair "$R")
+cod=$?
+confere pode-sair-titulo-abaixo-da-tag 0 "$cod"
+nao_contem pode-sair-titulo-abaixo-da-tag "sem tag" "$saida"
+
+# ---- pode-sair-titulo-acima-da-tag: título novo sem tag acima da maior recusa; v1.10.0 é maior que v1.4.1 ----
+R=$T/ps-titulo-acima
+montar_tag "$R" v1.5.0 v1.10.0 v1.1.0
+saida=$(pode_sair "$R")
+cod=$?
+confere pode-sair-titulo-acima-da-tag 1 "$cod"
+contem pode-sair-titulo-acima-da-tag "CHANGELOG.md: título v1.5.0 sem tag" "$saida"
+contem pode-sair-titulo-acima-da-tag "CHANGELOG.md: título v1.10.0 sem tag" "$saida"
+nao_contem pode-sair-titulo-acima-da-tag "título v1.1.0" "$saida"
+
 # ---- pode-sair-ci-vermelho e pode-sair-ci-pendente: o ci que não é verde recusa, com a linha ci: ----
 R=$T/ps-vermelho
 montar_pode "$R" 1 sim

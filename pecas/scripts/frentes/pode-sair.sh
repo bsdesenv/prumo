@@ -5,8 +5,9 @@
 #   pode-sair   uma linha por plano aberto com commit desde a última tag (`git describe --tags`; sem
 #               tag, desde o início): `<plano>: sim — <motivo>`, `<plano>: não — <motivo>` ou
 #               `<plano>: falta a linha pode sair`. Depois: `CHANGELOG.md: título <versão> sem tag` para
-#               cada título de versão sem a tag; `ci: <resultado>` quando o ci não é verde nem `sem CI`
-#               (vermelho, pendente, sem gh, sem run e sem conferência recusam); `faixa: <arquivo>` por
+#               cada título de versão MAIOR que a maior tag `v*` e sem a tag (título igual ou abaixo dela é
+#               história e não se confere; sem tag `v*`, confere todos); `ci: <resultado>` quando o ci não é
+#               verde nem `sem CI` (vermelho, pendente, sem gh, sem run e sem conferência recusam); `faixa: <arquivo>` por
 #               arquivo de outra frente na faixa não enviada; e a saída do `prompts --conferir
 #               --so-prompts` de cada plano aberto com devs 2 ou mais e a frente 0 concluída.
 #               Sai 0 se nada recusa; 1 nos demais casos.
@@ -113,9 +114,26 @@ for f in "$RAIZ"/docs/plans/*.md "$RAIZ"/spec/features/*.md; do
   fi
 done
 
-# Os títulos de versão do CHANGELOG (`## v1.2.0 (...)`) que não têm a tag.
+# Os títulos de versão do CHANGELOG (`## v1.2.0 (...)`) que não têm a tag. Só os MAIORES que a maior tag `v*`:
+# a ordem é de versão, campo a campo com número (v1.10.0 > v1.4.1), feita no awk, sem `sort -V`, para ficar no
+# POSIX sh e awk do cabeçalho. Título igual ou abaixo da maior tag é história e não se confere. Sem tag `v*`,
+# confere todos.
 if [ -f "$RAIZ/CHANGELOG.md" ]; then
-  awk '/^## / { if ($2 ~ /^v?[0-9]+(\.[0-9]+)+$/) print $2 }' "$RAIZ/CHANGELOG.md" > "$TMP/versoes"
+  git -C "$RAIZ" tag -l 'v*' > "$TMP/tags"
+  awk -v tags="$TMP/tags" '
+    # acima(a, b): a é versão maior que b (o v inicial não conta).
+    function acima(a, b,   A, B, n, m, i, x, y) {
+      sub(/^v/, "", a); sub(/^v/, "", b)
+      n = split(a, A, "."); m = split(b, B, ".")
+      for (i = 1; i <= (n > m ? n : m); i++) {
+        x = (i <= n ? A[i] + 0 : 0); y = (i <= m ? B[i] + 0 : 0)
+        if (x != y) return x > y
+      }
+      return 0
+    }
+    FILENAME == tags { if ($0 ~ /^v[0-9]+(\.[0-9]+)+$/ && (maior == "" || acima($0, maior))) maior = $0; next }
+    /^## / { if ($2 ~ /^v?[0-9]+(\.[0-9]+)+$/ && (maior == "" || acima($2, maior))) print $2 }' \
+    "$TMP/tags" "$RAIZ/CHANGELOG.md" > "$TMP/versoes"
   while read -r v; do
     git -C "$RAIZ" rev-parse -q --verify "refs/tags/$v" > /dev/null 2>&1 \
       || recusa "CHANGELOG.md: título $v sem tag"
