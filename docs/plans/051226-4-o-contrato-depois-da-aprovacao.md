@@ -3,8 +3,8 @@
 > **Conferência adiada para a vez deste plano: contraditório proporcional ao risco e perto da execução, por decisão do dono em 06/12/2026.**
 >
 > 05/12/2026 · kit `prumo` · arquivo vivo · status: proposto · devs: 1 ·
-> depois: 071226-cada-sinal-ensina-o-plano (ordem do dono em 06/12/2026: 051226-2, 051226-7, este e o 051226-6; em 07/12/2026
-> o 071226 entrou logo depois do 051226-7; formal no campo `depois:` do bloco `plano`) ·
+> depois: 071226-2-o-atrito-da-execucao (ordem do dono em 06/12/2026: 051226-2, 051226-7, este e o 051226-6; em 07/12/2026
+> o 071226 entrou logo depois do 051226-7, e o 071226-2 logo depois do 071226; formal no campo `depois:` do bloco `plano`) ·
 > Nasce do fechamento do [041226-5](041226-5-componentes-do-atualizar.md): a revisão por cláusula achou o
 > AC-703 falso e mudou o AC, não o código (commit 75e7457). A intenção ficou, mas nenhuma peça do kit diz
 > quem pode mudar um AC ou um D já aprovado, nem se isso é parada.
@@ -306,7 +306,7 @@ Verificação:
 ```plano
 limite: 3
 devs: 1
-depois: 071226-cada-sinal-ensina-o-plano
+depois: 071226-2-o-atrito-da-execucao
 justificativa: 4 tarefas: o validador e o teste dele vêm antes porque a skill, a etapa e a doc citam o comando e o formato dele; depois as três peças de texto abrem juntas, em arquivos disjuntos
 motivo_serial: a etapa 1 é o validador, que define o hash e o registro (o contrato-do-plano) que as três tarefas de texto citam
 
