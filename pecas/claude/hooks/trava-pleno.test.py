@@ -96,6 +96,8 @@ conferir("o juiz-forte não chama ninguém",
          all(barra(agente=a, de="juiz-forte", motivo="só se desce") for a in ("mecanico", "levantamento", "pleno", "navegador")))
 conferir("o juiz-medio não chama ninguém",
          all(barra(agente=a, de="juiz-medio", motivo="só se desce") for a in ("mecanico", "levantamento", "pleno", "navegador")))
+conferir("o condutor não chama o mecanico", barra(agente="mecanico", de="condutor", motivo="só se desce"))
+conferir("o condutor chama a etapa", passa(agente="etapa", de="condutor"))
 conferir("o pleno não chama agente sem tipo", barra(agente=None, de="pleno", motivo="só se desce"))
 conferir("o mecanico não chama ninguém", barra(agente="levantamento", de="mecanico", motivo="último degrau"))
 conferir("o levantamento não chama ninguém", barra(agente="mecanico", de="levantamento", motivo="último degrau"))

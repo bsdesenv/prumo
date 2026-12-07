@@ -196,10 +196,11 @@ def condutor_e_a_peca_condutor(t):
 
 
 def condutor_laco_no_opencode(t):
-    """A saída que a T-901 mediu para o runtime que não aninha: sem peça `condutor`, o laço de `opencode run` pelo `Bash`."""
-    return (re.search(r"No runtime que não aninha", t) is not None and "aninha: não" in t
-            and "não há peça `condutor`" in t and re.search(r"laço da sessão, que roda `opencode run --agent etapa", t) is not None
-            and "pelo `Bash`" in t)
+    """O texto K (T-1607 do 071226, ramo `aninha pelo Bash: sim` da T-1602): no OpenCode a peça `condutor` existe e é
+    chamada pelo `task`, e a etapa roda pelo `opencode run --agent etapa` no `Bash`; "não há peça `condutor`" saiu."""
+    return ("**No OpenCode**" in t and "a peça `condutor` existe e não aninha" in t
+            and "a sessão pesada a chama pelo `task`" in t and "opencode run --agent etapa" in t and "no `Bash`" in t
+            and "T-1602 do 071226-cada-sinal-ensina-o-plano" in t and "não há peça `condutor`" not in t)
 
 
 def ci_no_prova(t, git):
@@ -593,12 +594,12 @@ conferir("mutação: citar general-purpose como condutor é reprovado",
          not condutor_e_a_peca_condutor(CONDUTOR + "\nO condutor é um `general-purpose`.\n"))
 conferir("mutação: o condutor do tipo `etapa` de volta é reprovado",
          not condutor_e_a_peca_condutor(CONDUTOR + "\nUm subagente condutor, do tipo `etapa`.\n"))
-conferir("mutação: sem o `aninha: não`, o laço do OpenCode não vale",
-         not condutor_laco_no_opencode(CONDUTOR.replace("aninha: não", "aninha: sim")))
+conferir("mutação: sem o `**No OpenCode**`, o texto K não vale",
+         not condutor_laco_no_opencode(CONDUTOR.replace("**No OpenCode**", "**No runtime**")))
 conferir("mutação: sem o laço pelo `Bash`, o runtime que não aninha reprova",
-         not condutor_laco_no_opencode(CONDUTOR.replace("pelo `Bash`", "por subagente")))
-conferir("mutação: com a peça `condutor` no OpenCode, o laço reprova",
-         not condutor_laco_no_opencode(CONDUTOR.replace("não há peça `condutor`", "há a peça `condutor`")))
+         not condutor_laco_no_opencode(CONDUTOR.replace("no `Bash`", "por subagente")))
+conferir("mutação: com a frase \"não há peça `condutor`\" de volta, o texto K reprova",
+         not condutor_laco_no_opencode(CONDUTOR + "\nno OpenCode, não há peça `condutor`.\n"))
 for sub, rotulo in (("tarefa de correção", "a correção do CI vermelho"), ("passa com o portão local verde", "o push com o portão local"),
                     ("duas ou mais frentes abertas", "a espera só com duas ou mais frentes"), ("9 minutos", "a chamada de 9 minutos"),
                     ("somar 20 minutos", "os 20 minutos"), ("Nunca `gh run watch`", "a proibição do `gh run watch`"),

@@ -27,7 +27,7 @@ AGENTE = "pleno"
 DESTINO = "mecanico"
 # Quem cada degrau chama de dentro dele. Agente fora daqui nao e do kit e nao e conferido.
 DESCE = {"pleno": ("mecanico", "levantamento"), "mecanico": (), "levantamento": (), "navegador": (),
-         "juiz-forte": (), "juiz-medio": ()}
+         "juiz-forte": (), "juiz-medio": (), "condutor": ("etapa", "juiz-forte", "juiz-medio")}
 LINHA = re.compile(r"^[ \t>*_-]*decidir[*_]*[ \t]*:[*_]*[ \t]*(.*)$", re.I | re.M)
 VAZIA = re.compile(r"(nada|nenhum|nenhuma)\b", re.I)
 NOTA = ("[trava-pleno] Este pedido veio ao `mecanico` porque não nomeava, numa linha `Decidir:`, a"

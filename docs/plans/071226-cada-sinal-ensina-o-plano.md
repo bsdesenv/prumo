@@ -446,7 +446,7 @@ justificativa: 11 tarefas; abrem juntas as que escrevem arquivos disjuntos (vali
 - executor: pleno
 - decidir: pergunta: a última tag sai do `git describe --tags --abbrev=0 --match 'v*'` | da maior versão do `git tag -l 'v*'`, em ordem de versão
 
-### T-1607 — A skill diz a peça condutor do OpenCode, e o condutor entra no DESCE [pendente]
+### T-1607 — A skill diz a peça condutor do OpenCode, e o condutor entra no DESCE [concluida]
 - refs: AC-1608
 - depende: T-1602
 - motivo_depende: o texto da skill depende da medida da T-1602: o K com `aninha pelo Bash: sim`, o K2 com `não`
