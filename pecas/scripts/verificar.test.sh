@@ -708,6 +708,17 @@ AVISO  a.md: ids repetidos com o plano concluido c: T-001"
   ab_igual plano-invalido-donos "$(printf 'src/a.ts\ta\tT-001\ta')" "$(sh "$DIR"/verificar-plano.sh --donos "$ab_d/docs/plans")"
   ab_fim
 
+  # donos-reprova-sozinho-avisa: o plano em execucao que o validador reprova sai do --donos e a causa vai ao
+  # stderr (AC-1611), e o stdout segue o de hoje. O plano proposto que reprova nao ganha linha no stderr.
+  ab_novo
+  ab_plano a aprovado "" "$(ab_tarefa T-001 pendente src/a.ts)"
+  ab_plano b aprovado "campo_inventado: x" "$(ab_tarefa T-101 pendente src/b.ts)"
+  ab_plano c proposto "campo_inventado: x" "$(ab_tarefa T-201 pendente src/c.ts)"
+  ab_conferir donos-reprova-sozinho-avisa b 1 "campo de cabecalho desconhecido: campo_inventado"
+  ab_igual donos-reprova-sozinho-avisa "fora do --donos: o plano b reprova sozinho; rode o verificar-plano.sh nele para ver a causa" "$(sh "$DIR"/verificar-plano.sh --donos "$ab_d/docs/plans" 2>&1 >/dev/null)"
+  ab_igual donos-reprova-sozinho-avisa "$(printf 'src/a.ts\ta\tT-001\ta')" "$(sh "$DIR"/verificar-plano.sh --donos "$ab_d/docs/plans" 2>/dev/null)"
+  ab_fim
+
   # donos-imprime e ids-imprime: o contrato do --donos (`<arquivo> <plano> <T-NNN> <frente>`, so tarefa
   # pendente ou em-andamento de plano em execucao, `compartilhado` no lugar do plano) e do --ids.
   ab_novo

@@ -1483,6 +1483,8 @@ END {
     # plano invalido, tambem o que a conferencia conjunta reprova (AC-930); a causa vai ao stderr.
     ne = 0
     for (p = 1; p <= np; p++) {
+      if (sit[p] == "execucao" && val[p] != "sim")
+        print "fora do --donos: o plano " nome[p] " reprova sozinho; rode o verificar-plano.sh nele para ver a causa" > "/dev/stderr"
       if (sit[p] != "execucao" || val[p] != "sim" || espera(p)) continue
       confere(p)
       fora = 0

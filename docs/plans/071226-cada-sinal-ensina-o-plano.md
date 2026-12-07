@@ -486,7 +486,7 @@ justificativa: 11 tarefas; abrem juntas as que escrevem arquivos disjuntos (vali
 - verifica: for a in AC-1610; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-cada-sinal-ensina-o-plano.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/071226-cada-sinal-ensina-o-plano.md
 - executor: mecanico
 - decidir: -
-### T-1610 — O plano que reprova sozinho sai do --donos dizendo a causa [pendente]
+### T-1610 — O plano que reprova sozinho sai do --donos dizendo a causa [concluida]
 - refs: AC-1611
 - depende: T-1605
 - motivo_depende: o mesmo par de arquivos do validador e do teste
