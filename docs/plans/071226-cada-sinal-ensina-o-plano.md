@@ -392,7 +392,7 @@ justificativa: 11 tarefas; abrem juntas as que escrevem arquivos disjuntos (vali
 - executor: pleno
 - decidir: pergunta: o provedor de mentira emite uma sequência fixa de chamadas (`bash` do condutor, `task` da etapa) | lê o prompt de cada nível e responde a chamada seguinte
 
-### T-1603 — A trava da aprovação nos dois runtimes [pendente]
+### T-1603 — A trava da aprovação nos dois runtimes [concluida]
 - refs: AC-1604
 - depende: T-1601
 - motivo_depende: as duas escrevem o `tests/ligar-no-kit.test.py`, que confere os hooks que o `.claude/` do kit recebe

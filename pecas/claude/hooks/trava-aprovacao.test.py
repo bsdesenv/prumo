@@ -1,0 +1,229 @@
+#!/usr/bin/env python3
+"""Harness da trava-aprovacao.py: alimenta o hook como o PreToolUse alimenta e confere o 0 ou o 2.
+
+Uso:  python3 .claude/hooks/trava-aprovacao.test.py   (de qualquer diretório)
+
+Cada projeto é descartável, com o hook e o validador copiados para o layout do projeto (.claude/hooks e
+spec/_fontes) ou do kit (pecas/claude/hooks e pecas/scripts), então os dois são provados onde quer que o
+harness rode. O validador é o de verdade, menos nos casos que provam que ele não é chamado.
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+HOOK = os.path.join(AQUI, "trava-aprovacao.py")
+VALIDADOR = next((c for c in (os.path.join(AQUI, "..", "..", "spec", "_fontes", "verificar-plano.sh"),
+                              os.path.join(AQUI, "..", "..", "scripts", "verificar-plano.sh")) if os.path.isfile(c)), None)
+LAYOUTS = {"projeto": (".claude/hooks", "spec/_fontes"), "kit": ("pecas/claude/hooks", "pecas/scripts")}
+casos = []
+
+
+def conferir(nome, condicao, detalhe=""):
+    casos.append((nome, bool(condicao), detalhe))
+
+
+def escrever(caminho, texto):
+    os.makedirs(os.path.dirname(caminho), exist_ok=True)
+    with open(caminho, "w", encoding="utf-8", newline="") as f:
+        f.write(texto)
+
+
+def ler(caminho):
+    with open(caminho, encoding="utf-8", newline="") as f:
+        return f.read()
+
+
+def tarefa(tid, escreve, prova="- prova: aparece\n"):
+    return (f"\n### {tid} — {tid} [pendente]\n- refs: AC-001\n- depende: -\n- escreve: {escreve}\n- possui: -\n"
+            f"- le: -\n- contexto: -\n{prova}- verifica: npm test -- {tid}\n- executor: mecanico\n")
+
+
+def plano(*tarefas, st="proposto"):
+    return (f"# Feature: x\n\n> status: {st}\n\n#### AC-001 — A\n\n## Grafo de execução\n\n```plano\nlimite: 2\n"
+            "devs: 1\njustificativa: tarefas independentes\n" + "".join(tarefas) + "```\n")
+
+
+def aprovado(texto):
+    return texto.replace("> status: proposto", "> status: aprovado")
+
+
+VERDE = plano(tarefa("T-001", "src/a.ts"), tarefa("T-002", "src/b.ts"))
+VERMELHO = plano(tarefa("T-001", "src/a.ts", prova=""))
+MUITAS = plano(*(tarefa(f"T-{n:03}", f"src/{n}.ts", prova="") for n in range(1, 9)))
+TROCA = {"old_string": "> status: proposto", "new_string": "> status: aprovado"}
+
+
+def projeto(tmp, layout="projeto", validador=None):
+    """(raiz, hook): um projeto descartável com a trava e o validador no layout pedido."""
+    raiz = tempfile.mkdtemp(dir=tmp)
+    hooks, scripts = LAYOUTS[layout]
+    os.makedirs(os.path.join(raiz, ".git"))
+    os.makedirs(os.path.join(raiz, hooks))
+    shutil.copy(HOOK, os.path.join(raiz, hooks, "trava-aprovacao.py"))
+    destino = os.path.join(raiz, scripts, "verificar-plano.sh")
+    if validador is None:
+        os.makedirs(os.path.dirname(destino))
+        shutil.copy(VALIDADOR, destino)
+    elif validador:
+        escrever(destino, validador)
+    return raiz, os.path.join(raiz, hooks, "trava-aprovacao.py")
+
+
+def chamar(hook, raiz, ferramenta, dados, bruto=None):
+    e = {"session_id": "s1", "hook_event_name": "PreToolUse", "tool_name": ferramenta, "tool_input": dados, "cwd": raiz}
+    p = subprocess.run([sys.executable, hook], input=bruto if bruto is not None else json.dumps(e),
+                       capture_output=True, text=True, env={**os.environ, "CLAUDE_PROJECT_DIR": raiz})
+    return p.returncode, p.stderr
+
+
+def fotografia(raiz):
+    return sorted((os.path.join(d, n), ler(os.path.join(d, n)))
+                  for d, _, nomes in os.walk(raiz) for n in nomes if n.endswith(".md"))
+
+
+def negou(saida, *trechos):
+    codigo, erro = saida
+    return codigo == 2 and all(t in erro for t in trechos)
+
+
+if not VALIDADOR:
+    print("trava-aprovacao: verificar-plano.sh não encontrado em spec/_fontes/ nem em pecas/scripts/")
+    sys.exit(1)
+
+with tempfile.TemporaryDirectory() as tmp:
+    for layout in LAYOUTS:
+        for pasta in ("docs/plans", "spec/features"):
+            raiz, hook = projeto(tmp, layout)
+            alvo = os.path.join(raiz, pasta, "p.md")
+            escrever(alvo, VERMELHO)
+            onde = f"{layout}, {pasta}"
+            antes = fotografia(raiz)
+            for ferramenta, dados in (("Edit", {"file_path": alvo, **TROCA}),
+                                      ("Write", {"file_path": alvo, "content": aprovado(VERMELHO)}),
+                                      ("MultiEdit", {"file_path": alvo, "edits": [
+                                          {"old_string": "> status: proposto", "new_string": "> status: x"},
+                                          {"old_string": "> status: x", "new_string": "> status: aprovado"}]}),
+                                      ("edit", {"filePath": alvo, "oldString": TROCA["old_string"],
+                                                "newString": TROCA["new_string"]}),
+                                      ("write", {"filePath": os.path.relpath(alvo, raiz), "content": aprovado(VERMELHO)})):
+                saida = chamar(hook, raiz, ferramenta, dados)
+                conferir(f"{onde}: {ferramenta} que aprova o plano vermelho é negado",
+                         negou(saida, "FALHA  p.md: T-001", "prova", "MONTAGEM:", f"{pasta}/p.md"), saida)
+            conferir(f"{onde}: a trava não grava nem deixa sobra", fotografia(raiz) == antes)
+
+            escrever(alvo, VERDE)
+            saida = chamar(hook, raiz, "Edit", {"file_path": alvo, **TROCA})
+            conferir(f"{onde}: o plano que passa grava", saida == (0, ""), saida)
+            saida = chamar(hook, raiz, "Write", {"file_path": alvo, "content": aprovado(VERDE)})
+            conferir(f"{onde}: o plano que passa grava também por Write", saida == (0, ""), saida)
+
+    raiz, hook = projeto(tmp)
+    alvo = os.path.join(raiz, "docs/plans/p.md")
+    escrever(alvo, MUITAS)
+    codigo, erro = chamar(hook, raiz, "Edit", {"file_path": alvo, **TROCA})
+    conferir("a negação leva 5 linhas FALHA e conta o resto",
+             codigo == 2 and sum(x.startswith("FALHA") for x in erro.splitlines()) == 5 and "(mais " in erro, erro)
+
+    # A conferência conjunta: o plano é verde sozinho e vermelho contra o que já está em execução.
+    raiz, hook = projeto(tmp)
+    alvo = os.path.join(raiz, "docs/plans/p.md")
+    escrever(alvo, VERDE)
+    escrever(os.path.join(raiz, "docs/plans/outro.md"), aprovado(plano(tarefa("T-900", "src/a.ts"))))
+    saida = chamar(hook, raiz, "Edit", {"file_path": alvo, **TROCA})
+    conferir("o conflito com outro plano em execução nega", negou(saida, "FALHA  p.md:", "outro"), saida)
+
+    # Plano novo, em pasta que ainda não existe, já nascendo aprovado.
+    raiz, hook = projeto(tmp)
+    novo = os.path.join(raiz, "docs/plans/novo.md")
+    saida = chamar(hook, raiz, "Write", {"file_path": novo, "content": aprovado(VERMELHO)})
+    conferir("o Write que cria o plano já aprovado e vermelho é negado", negou(saida, "FALHA  novo.md"), saida)
+    conferir("e o arquivo não nasce", not os.path.exists(novo))
+
+    # CRLF no disco: a ferramenta troca pelo texto em LF.
+    escrever(novo, VERMELHO.replace("\n", "\r\n"))
+    saida = chamar(hook, raiz, "Edit", {"file_path": novo, "old_string": "> status: proposto\n",
+                                         "new_string": "> status: aprovado\n"})
+    conferir("o arquivo em CRLF também é conferido", negou(saida, "FALHA  novo.md"), saida)
+
+    # replace_all: a primeira ocorrência está fora do cabeçalho, e só a troca de todas o aprova.
+    citado = "status: proposto é o começo\n\n" + VERMELHO
+    dados = {"file_path": novo, "old_string": "status: proposto", "new_string": "status: aprovado"}
+    escrever(novo, citado)
+    saida = chamar(hook, raiz, "Edit", dados)
+    conferir("sem replace_all a troca fora do cabeçalho não muda o status", saida == (0, ""), saida)
+    for ferramenta, extra in (("Edit", {**dados, "replace_all": True}),
+                              ("edit", {"filePath": novo, "oldString": "status: proposto",
+                                        "newString": "status: aprovado", "replaceAll": True})):
+        saida = chamar(hook, raiz, ferramenta, extra)
+        conferir(f"{ferramenta} com replace_all monta todas as trocas", negou(saida, "FALHA  novo.md"), saida)
+
+    escrever(novo, VERMELHO)
+    saida = chamar(hook, raiz, "edit", {"filePath": novo, "oldString": ">  status:  proposto",
+                                         "newString": "> status: aprovado"})
+    conferir("a aprovação por trecho que não está exato é negada", negou(saida, "não está exato"), saida)
+    saida = chamar(hook, raiz, "Edit", {"file_path": novo, "old_string": "não existe", "new_string": "outro"})
+    conferir("trecho ausente sem aprovação passa, e a ferramenta é que reclama", saida == (0, ""), saida)
+
+    # AVISO não nega.
+    raiz, hook = projeto(tmp, validador="echo 'AVISO  p.md: nada'\nexit 0\n")
+    alvo = os.path.join(raiz, "docs/plans/p.md")
+    escrever(alvo, VERMELHO)
+    saida = chamar(hook, raiz, "Edit", {"file_path": alvo, **TROCA})
+    conferir("validador verde com AVISO não nega", saida == (0, ""), saida)
+
+    # Escrita que não muda o status para aprovado não chama o validador: este deixa marca e reprova.
+    raiz, hook = projeto(tmp, validador='echo x >> "$(dirname "$0")/chamado"\necho "FALHA  x"\nexit 1\n')
+    alvo = os.path.join(raiz, "docs/plans/p.md")
+    marca = os.path.join(raiz, "spec/_fontes/chamado")
+    escrever(alvo, VERMELHO)
+    fora = os.path.join(raiz, "docs/p.md")
+    escrever(fora, VERMELHO)
+    sub = os.path.join(raiz, "docs/plans/p/frente-1/prompt.md")
+    sem_bloco = os.path.join(raiz, "spec/features/solta.md")
+    escrever(sem_bloco, "# x\n\n> status: proposto\n")
+    calados = [
+        ("edição que não toca o status", "Edit", {"file_path": alvo, "old_string": "npm test", "new_string": "npm t"}),
+        ("troca para outro status", "Edit", {"file_path": alvo, "old_string": "status: proposto",
+                                             "new_string": "status: em-implementacao"}),
+        ("Write que segue proposto", "Write", {"file_path": alvo, "content": VERMELHO + "mais\n"}),
+        ("arquivo fora das duas pastas", "Edit", {"file_path": fora, **TROCA}),
+        ("subpasta do plano", "Write", {"file_path": sub, "content": aprovado(VERMELHO)}),
+        ("feature sem bloco plano", "Edit", {"file_path": sem_bloco, **TROCA}),
+        ("outra ferramenta", "Read", {"file_path": alvo}),
+        ("apply_patch", "apply_patch", {"patchText": "*** Begin Patch\n*** End Patch"}),
+        ("chamada sem caminho", "Agent", {"prompt": "x"}),
+    ]
+    for nome, ferramenta, dados in calados:
+        saida = chamar(hook, raiz, ferramenta, dados)
+        conferir(f"{nome}: passa sem chamar o validador", saida == (0, "") and not os.path.exists(marca), saida)
+    escrever(alvo, aprovado(VERMELHO))
+    saida = chamar(hook, raiz, "Edit", {"file_path": alvo, "old_string": "npm test", "new_string": "npm t"})
+    conferir("plano já aprovado: passa sem chamar o validador", saida == (0, "") and not os.path.exists(marca), saida)
+    escrever(alvo, VERMELHO)
+    saida = chamar(hook, raiz, "Edit", {"file_path": alvo, **TROCA})
+    conferir("e a aprovação chama o validador (a marca funciona)", negou(saida, "FALHA  x") and os.path.exists(marca), saida)
+
+    # Trava que falha barra.
+    raiz, hook = projeto(tmp, validador="")
+    alvo = os.path.join(raiz, "docs/plans/p.md")
+    escrever(alvo, VERDE)
+    saida = chamar(hook, raiz, "Edit", {"file_path": alvo, **TROCA})
+    conferir("sem o validador a aprovação é negada", negou(saida, "npx @bsdesenv/prumo instalar"), saida)
+    saida = chamar(hook, raiz, "Edit", {}, bruto="{x")
+    conferir("entrada quebrada barra", negou(saida, "a trava falhou"), saida)
+    raiz, hook = projeto(tmp, validador="echo quebrou >&2\nexit 3\n")
+    alvo = os.path.join(raiz, "docs/plans/p.md")
+    escrever(alvo, VERDE)
+    saida = chamar(hook, raiz, "Edit", {"file_path": alvo, **TROCA})
+    conferir("validador que quebra sem linha FALHA nega e diz por quê", negou(saida, "saiu com 3", "quebrou"), saida)
+
+falhas = [(n, d) for n, ok, d in casos if not ok]
+for nome, detalhe in falhas:
+    print(f"FALHA  {nome}: {detalhe}")
+print(f"trava-aprovacao: {len(casos) - len(falhas)} passaram, {len(falhas)} falharam")
+sys.exit(1 if falhas else 0)

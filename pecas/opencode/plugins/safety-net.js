@@ -1,5 +1,6 @@
 // safety-net.js - Trava de comando destrutivo, de leitura e escrita de arquivo intocavel, do
-// pleno sem decisao nomeada e da escrita em arquivo de outra frente no opencode.
+// pleno sem decisao nomeada, da escrita em arquivo de outra frente e da aprovacao de plano vermelho
+// no opencode.
 //
 // Por que existe: ate 11/08/2026 o safety-net rodava so no Claude Code. O opencode
 // executava bash sem rede nenhuma, e a mesma tarefa era barrada num runtime e passava
@@ -22,9 +23,13 @@
 // (.claude/hooks/trava-frente.py), com o tool_input cru (filePath, patchText): ela sai 0 ou 2,
 // como o safety-net, e o resto barra. Bash nao passa por ela; a barreira do commit e o pre-commit.
 //
+// Por ultimo, edit e write passam pela trava-aprovacao (.claude/hooks/trava-aprovacao.py), do mesmo
+// jeito: ela nega o plano que vai a `status: aprovado` com FALHA no validador.
+//
 // Testar as regras e no harness do script, nao aqui:
 //   sh .claude/hooks/safety-net.test.sh
 //   python3 .claude/hooks/trava-pleno.test.py
+//   python3 .claude/hooks/trava-aprovacao.test.py
 
 import { spawn } from "node:child_process"
 import { existsSync } from "node:fs"
@@ -46,6 +51,9 @@ const ARQUIVO = {
 // As que escrevem arquivo: a trava-frente barra a escrita em arquivo de outra frente. O nome
 // vai cru (edit, write, apply_patch), como o tool_input.
 const ESCRITA = new Set(["edit", "write", "apply_patch"])
+
+// As que a trava-aprovacao confere: o conteudo novo se monta dos args delas.
+const APROVACAO = new Set(["edit", "write"])
 
 function rodarHook(programa, script, payload) {
   return new Promise((resolve) => {
@@ -69,7 +77,6 @@ function rodarHook(programa, script, payload) {
 export const SafetyNet = async ({ directory }) => {
   const script = join(directory, ".claude", "hooks", "safety-net.sh")
   const trava = join(directory, ".claude", "hooks", "trava-pleno.py")
-  const frente = join(directory, ".claude", "hooks", "trava-frente.py")
 
   const passarPelaTravaPrincipal = async (input, output) => {
     let payload
@@ -122,23 +129,24 @@ export const SafetyNet = async ({ directory }) => {
     }
   }
 
-  // Roda depois da principal, com os args que a ferramenta vai usar. Sai 0 ou 2 (o resto barra), e a
-  // saida 2 vira o erro com a mensagem da trava. Ausente ou que falha barra, como as outras pontes.
-  const passarPelaTravaFrente = async (input, output) => {
-    if (!ESCRITA.has(input.tool)) return
+  // Rodam depois da principal, com os args que a ferramenta vai usar. Saem 0 ou 2 (o resto barra), e
+  // a saida 2 vira o erro com a mensagem da trava. Ausente ou que falha barra, como as outras pontes.
+  const passarPelaTravaDeEscrita = async (nome, ferramentas, input, output) => {
+    if (!ferramentas.has(input.tool)) return
 
-    if (!existsSync(frente)) {
-      throw new Error("prumo: a trava trava-frente nao esta instalada em .claude/hooks/trava-frente.py. "
+    const arquivo = join(directory, ".claude", "hooks", `${nome}.py`)
+    if (!existsSync(arquivo)) {
+      throw new Error(`prumo: a trava ${nome} nao esta instalada em .claude/hooks/${nome}.py. `
         + "Para usar a trava neste projeto, rode npx @bsdesenv/prumo instalar.")
     }
 
-    const { codigo, stderr } = await rodarHook("python3", frente, { tool_name: input.tool, tool_input: output.args ?? {}, cwd: directory })
+    const { codigo, stderr } = await rodarHook("python3", arquivo, { tool_name: input.tool, tool_input: output.args ?? {}, cwd: directory })
 
     if (codigo === EXIT_BLOQUEIA) {
-      throw new Error(stderr.trim() || `trava-frente: bloqueado: ${input.tool}`)
+      throw new Error(stderr.trim() || `${nome}: bloqueado: ${input.tool}`)
     }
     if (codigo !== 0) {
-      throw new Error(`trava-frente: a trava falhou (${codigo === null ? "nao rodou" : `saida ${codigo}`}) e a `
+      throw new Error(`${nome}: a trava falhou (${codigo === null ? "nao rodou" : `saida ${codigo}`}) e a `
         + `chamada fica barrada; rodar o harness dela e levar a correcao ao prumo. ${stderr.trim()}`)
     }
   }
@@ -146,7 +154,8 @@ export const SafetyNet = async ({ directory }) => {
   return {
     "tool.execute.before": async (input, output) => {
       await passarPelaTravaPrincipal(input, output)
-      await passarPelaTravaFrente(input, output)
+      await passarPelaTravaDeEscrita("trava-frente", ESCRITA, input, output)
+      await passarPelaTravaDeEscrita("trava-aprovacao", APROVACAO, input, output)
     },
   }
 }

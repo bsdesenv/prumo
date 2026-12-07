@@ -102,7 +102,7 @@ with tempfile.TemporaryDirectory() as tmp:
     conferir("os hooks de projeto ficam fora",
              not any(x in c for c in comandos for x in ("aviso-kit", "aviso-travas", "aviso-plano", "aviso-delegacao")))
     conferir("as travas entram", all(any(t in c for c in comandos)
-                                     for t in ("safety-net", "trava-escrita", "trava-pleno")))
+                                     for t in ("safety-net", "trava-escrita", "trava-pleno", "trava-aprovacao")))
     p2 = rodar("--raiz", raiz)
     conferir("a segunda rodada não muda nada", p2.returncode == 0 and "0 arquivo(s)" in p2.stdout
              and conteudo(raiz) == feito)

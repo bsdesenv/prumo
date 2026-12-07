@@ -844,7 +844,7 @@ conferir("manifesto: opcional conhecido, e a trava de comando destrutivo nunca e
          and all(not p.get("opcional") for p in reais if p["grupo"] == "safety-net"))
 conferir("manifesto: trava, validador e receita sao core",
          all(p.get("core") for p in reais
-             if p["grupo"] in ("safety-net", "verificadores", "trava-pleno", "pecas/hooks/commit-msg")
+             if p["grupo"] in ("safety-net", "verificadores", "trava-pleno", "trava-aprovacao", "pecas/hooks/commit-msg")
              or p["origem"] in ("pecas/spec/SKILL.md", "pecas/spec/consumo/SKILL.md")))
 pin = json.load(open(os.path.join(AQUI, "pecas", "opencode", "package.json")))["dependencies"]["@opencode-ai/plugin"]
 conferir("opencode: o plugin fica numa versao exata da linha 1.x", re.fullmatch(r"1\.\d+\.\d+", pin) is not None)
@@ -1208,7 +1208,7 @@ with tempfile.TemporaryDirectory() as t:
     pr = so_opencode(t)
     r = roda_kit(pr, t, "--aplicar")
     conferir("so OpenCode: instala com saida 0 e a trava, o settings.json e a lista de casos entram",
-             r.returncode == 0 and len(TRAVA_RT) == 3 and all(os.path.isfile(os.path.join(pr, d)) for d in TRAVA_RT + INST_RT))
+             r.returncode == 0 and len(TRAVA_RT) == 4 and all(os.path.isfile(os.path.join(pr, d)) for d in TRAVA_RT + INST_RT))
     conferir("so OpenCode: o resto do Claude Code fica fora",
              not any(os.path.exists(os.path.join(pr, d)) for d in FORA_CLAUDE))
     conferir("so OpenCode: sem hook que barra por peca ausente, e o settings.json do kit vem inteiro",

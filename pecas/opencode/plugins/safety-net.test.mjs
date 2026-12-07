@@ -223,6 +223,7 @@ process.on("exit", () => rmSync(PONTE, { recursive: true, force: true }))
 mkdirSync(join(PONTE, ".claude", "hooks"), { recursive: true })
 writeFileSync(join(PONTE, ".claude", "hooks", "safety-net.sh"), "exit 0\n")
 writeFileSync(join(PONTE, ".claude", "hooks", "trava-frente.py"), STUB_TRAVA_FRENTE)
+writeFileSync(join(PONTE, ".claude", "hooks", "trava-aprovacao.py"), "")
 const ponte = await SafetyNet({ directory: PONTE })
 
 // Passa sem erro e com o numero de chamadas esperado na trava-frente (0 para o que nao e escrita).
@@ -297,6 +298,12 @@ stub("zero", "safety-net.sh", "exit 0\n")
 stub("zero", "trava-pleno.py", "print('nada a desviar')\n")
 stub("frente-zero", "safety-net.sh", "exit 0\n")
 stub("frente-zero", "trava-frente.py", "import sys; sys.exit(0)\n")
+stub("frente-zero", "trava-aprovacao.py", "import sys; sys.exit(0)\n")
+stub("sem-aprovacao", "safety-net.sh", "exit 0\n")
+stub("sem-aprovacao", "trava-frente.py", "import sys; sys.exit(0)\n")
+stub("aprovacao-um", "safety-net.sh", "exit 0\n")
+stub("aprovacao-um", "trava-frente.py", "import sys; sys.exit(0)\n")
+stub("aprovacao-um", "trava-aprovacao.py", "import sys; sys.exit(1)\n")
 stub("frente-um", "safety-net.sh", "exit 0\n")
 stub("frente-um", "trava-frente.py", "import sys; sys.exit(1)\n")
 mkdirSync(join(FALSO, "vazio"))
@@ -367,6 +374,45 @@ if (CASCA) {
   await falhando("BLOQUEIA", join(FALSO, "casca-real"), EDIT, "o miolo da trava-frente", "casca real sem o miolo barra com a mensagem dela")
 } else {
   console.log("casca real: caso pulado, nem pecas/claude/hooks nem .claude/hooks tem o trava-frente.py (projeto so com o opencode)")
+}
+
+// A trava-aprovacao, depois da trava-frente, so em edit e write: ausente, saindo 1 e a de verdade num
+// projeto descartavel, que nega o plano vermelho com as linhas FALHA e deixa gravar o que passa.
+await falhando("BLOQUEIA", join(FALSO, "sem-aprovacao"), EDIT, "trava-aprovacao.py", "trava-aprovacao ausente diz qual peca")
+await falhando("BLOQUEIA", join(FALSO, "aprovacao-um"), EDIT, "saida 1", "trava-aprovacao sai 1")
+await falhando("PASSA", join(FALSO, "sem-aprovacao"), [{ tool: "apply_patch" }, { args: { patchText: patch("*** Add File: src/a.js\n+x") } }], "", "apply_patch nao passa pela trava-aprovacao")
+
+// No kit a trava mora em pecas/claude/hooks e o validador em pecas/scripts; no projeto, em .claude/hooks
+// e spec/_fontes.
+const primeiro = (...caminhos) => caminhos.find((c) => existsSync(c))
+const TRAVA_APROVACAO = primeiro(join(KIT_HOOKS, "trava-aprovacao.py"), join(RAIZ, ".claude", "hooks", "trava-aprovacao.py"))
+const VALIDADOR = primeiro(join(RAIZ, "pecas", "scripts", "verificar-plano.sh"), join(RAIZ, "spec", "_fontes", "verificar-plano.sh"))
+if (TRAVA_APROVACAO && VALIDADOR) {
+  stub("aprovar", "safety-net.sh", "exit 0\n")
+  stub("aprovar", "trava-frente.py", "import sys; sys.exit(0)\n")
+  const APROVAR = join(FALSO, "aprovar")
+  copyFileSync(TRAVA_APROVACAO, join(APROVAR, ".claude", "hooks", "trava-aprovacao.py"))
+  mkdirSync(join(APROVAR, "spec", "_fontes"), { recursive: true })
+  copyFileSync(VALIDADOR, join(APROVAR, "spec", "_fontes", "verificar-plano.sh"))
+  mkdirSync(join(APROVAR, "docs", "plans"), { recursive: true })
+  const tarefa = (prova) => "### T-001 — a [pendente]\n- refs: AC-001\n- depende: -\n- escreve: src/a.js\n- possui: -\n"
+    + `- le: -\n- contexto: -\n${prova}- verifica: npm test\n- executor: mecanico\n`
+  const plano = (prova) => "# x\n\n> status: proposto\n\n#### AC-001 — A\n\n## Grafo de execução\n\n```plano\nlimite: 2\n"
+    + `devs: 1\njustificativa: uma tarefa\n\n${tarefa(prova)}\`\`\`\n`
+  const alvo = join(APROVAR, "docs", "plans", "p.md")
+  const aprovar = () => [
+    [{ tool: "edit" }, { args: { filePath: alvo, oldString: "status: proposto", newString: "status: aprovado" } }],
+    [{ tool: "write" }, { args: { filePath: alvo, content: readFileSync(alvo, "utf8").replace("status: proposto", "status: aprovado") } }],
+  ]
+  writeFileSync(alvo, plano(""))
+  for (const args of aprovar()) {
+    await falhando("BLOQUEIA", APROVAR, args, "FALHA  p.md", `${args[0].tool} que aprova o plano vermelho traz a FALHA`)
+    await falhando("BLOQUEIA", APROVAR, args, "MONTAGEM:", `${args[0].tool} que aprova o plano vermelho pede o MONTAGEM`)
+  }
+  writeFileSync(alvo, plano("- prova: aparece\n"))
+  for (const args of aprovar()) await falhando("PASSA", APROVAR, args, "", `${args[0].tool} que aprova o plano verde grava`)
+} else {
+  console.log("trava-aprovacao real: caso pulado, sem a trava ou sem o verificar-plano.sh")
 }
 
 console.log(`plugin opencode: ${passou} passaram, ${falhou} falharam`)

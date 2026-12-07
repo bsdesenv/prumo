@@ -186,6 +186,21 @@
    "core": true
   },
   {
+   "origem": "pecas/claude/hooks/trava-aprovacao.py",
+   "destino": ".claude/hooks/trava-aprovacao.py",
+   "sinal": "runtime",
+   "grupo": "trava-aprovacao",
+   "core": true,
+   "trava": true
+  },
+  {
+   "origem": "pecas/claude/hooks/trava-aprovacao.test.py",
+   "destino": ".claude/hooks/trava-aprovacao.test.py",
+   "sinal": "runtime",
+   "grupo": "trava-aprovacao",
+   "core": true
+  },
+  {
    "origem": "pecas/claude/hooks/trava-escrita.py",
    "destino": ".claude/hooks/trava-escrita.py",
    "sinal": "claude",

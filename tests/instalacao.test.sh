@@ -40,7 +40,7 @@ git clone -q "$KIT" "$P/prumo"
 for f in instalar.py atualizar.py maquina.json pecas/claude/settings.json; do cp "$KIT/$f" "$P/prumo/$f"; done
 rm -rf "$P/prumo/instalador"
 cp -R "$KIT/instalador" "$P/prumo/instalador"
-rm -rf "$P/prumo/pecas/scripts" && cp -R "$KIT/pecas/scripts" "$P/prumo/pecas/scripts"
+for d in pecas/scripts pecas/claude/hooks pecas/opencode/plugins; do rm -rf "$P/prumo/$d" && cp -R "$KIT/$d" "$P/prumo/$d"; done
 rm -rf "$P/prumo/instalador/__pycache__"
 # O clone passa a ter o working tree do kit como commit: a instalação recusa kit sujo em peça do
 # manifesto, e o que este harness copia é a versão que ele quer testar.
@@ -99,7 +99,7 @@ for i in .claude/skills/spec-analyze/SKILL.md spec/_fontes/feature.md spec/_font
   .claude/agents/juiz-forte.md .claude/agents/juiz-medio.md .opencode/agents/juiz-forte.md \
   .opencode/agents/juiz-medio.md spec/_fontes/juiz.md \
   opencode.json spec/_fontes/verificar-entrega.sh .claude/medir-mcp.py \
-  .claude/hooks/trava-frente.py .claude/hooks/prumo_frente/regra.py .claude/hooks/prumo_frente/__init__.py \
+  .claude/hooks/trava-aprovacao.py .claude/hooks/trava-frente.py .claude/hooks/prumo_frente/regra.py .claude/hooks/prumo_frente/__init__.py \
   .claude/hooks/prumo_frente/descascar.py spec/_fontes/frentes.sh spec/_fontes/frentes/indice.sh \
   spec/_fontes/frentes/trailer.sh spec/_fontes/frentes/readme.sh spec/_fontes/frentes/prompts.sh \
   spec/_fontes/frentes/assumir.sh spec/_fontes/hooks/frente-commit spec/_fontes/hooks/frente-trailer; do
