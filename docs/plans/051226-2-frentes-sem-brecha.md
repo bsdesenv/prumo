@@ -1557,7 +1557,7 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - decidir: portabilidade: ler o JSON do `gh run list` em sh POSIX, sem `jq`, no Linux e no macOS, e provar a espera do `--esperar` e do `--fechar` (intervalo, teto e os 3 ciclos do sem run) de forma determinística no teste; o commit lido já está fixado em ## Contratos (itens 4 e 11) e no AC-942, o `git rev-parse HEAD` depois do `git fetch`, e não se decide aqui
 - frente: 1
 
-### T-914 — O frentes.sh diz se a versão pode sair [pendente]
+### T-914 — O frentes.sh diz se a versão pode sair [concluida]
 - refs: AC-910, AC-924, AC-936, AC-942, AC-949, AC-951
 - depende: T-913, T-919, T-926
 - motivo_depende: o pode-sair chama o faixa.sh que a T-919 escreve e o `prompts --conferir --so-prompts` que a T-926 escreve

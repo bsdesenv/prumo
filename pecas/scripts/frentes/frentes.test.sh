@@ -654,7 +654,7 @@ printf '%s\n' "${1:-}" >> "${GH_FALSO:?}/dormiu"
 EOF
 chmod +x "$T/bin/gh" "$T/bin/sleep"
 # o PATH sem gh: só o que o ci.sh usa até achar que o gh falta (e o que o comando de teste usa)
-for t in sh git awk dirname basename mktemp rm cat sed tr grep sort mkdir wc; do
+for t in sh git awk dirname basename mktemp rm cat sed tr grep sort mkdir wc head; do
   p=$(command -v "$t") || continue
   case $p in /*) ln -s "$p" "$T/semgh/$t" ;; esac
 done
@@ -1224,6 +1224,224 @@ CI_TETO=abc
 saida=$(rodar_ci "$R1")
 confere ci-teto-invalido 2 "$?"
 CI_TETO=9
+
+# ==== pode-sair (T-914): a versão pode sair? (D9, D13, D14, D16, D22; AC-910, AC-924, AC-936, AC-942, AC-949, AC-951) ====
+# O plano de teste leva a linha `pode sair:` logo depois do status (PS_LINHA; `-` é sem linha) e a seção
+# ## Orientação por frente (o prompt a pede). O CHANGELOG é `## Não lançado` e o repositório não tem tag,
+# então o intervalo é o histórico todo. Com CI, o gh falso responde pelo PATH (PS_PATH troca o PATH).
+PS_PATH=""
+PS_LINHA=""
+# orientacao_md: a seção das frentes 1 e 2, com a orientação que o prompt pede.
+orientacao_md() {
+  cat <<'EOF'
+## Orientação por frente
+
+### Frente 1
+objetivo: Criar o pedido.
+da fundação: O contrato do pedido, em src/types/pedido.ts.
+cuidado: -
+
+### Frente 2
+objetivo: O relatório do pedido.
+da fundação: O mesmo contrato.
+cuidado: Não mexa em src/pedidos.
+
+EOF
+}
+# plano_pode <dir> <devs> <linha pode sair|-> [<status T-001> <T-002> <T-003>]: o arquivo vivo do plano,
+# com a linha `pode sair:` depois do status e a ## Orientação por frente antes dos comunicados.
+plano_pode() {
+  vivo "$2" "${4:-pendente}" "${5:-pendente}" "${6:-pendente}" > "$T/pp.base"
+  orientacao_md > "$T/pp.ori"
+  PS_LINHA=$3 PS_ORI="$T/pp.ori" awk '
+    /^## Comunicados$/ && !o { while ((getline l < ENVIRON["PS_ORI"]) > 0) print l; o = 1 }
+    { print }
+    /^> status: / && !s && ENVIRON["PS_LINHA"] != "-" { print "pode sair: " ENVIRON["PS_LINHA"]; s = 1 }' "$T/pp.base" > "$1/docs/plans/$P.md"
+}
+# montar_pode <dir> <devs> <linha pode sair|-> [<status T-001> <T-002> <T-003>]: repositório de Ana com o
+# plano (plano_pode) e o CHANGELOG em ## Não lançado, commitado e enviado a origin/desenv.
+montar_pode() {
+  novo_repo "$1" Ana
+  plano_pode "$@"
+  printf '# Changelog\n\n## Não lançado\n\n- teste\n' > "$1/CHANGELOG.md"
+  commitar "$1" "plano"
+  origin_de "$1"
+}
+# com_workflows <dir>: a pasta de workflows, sem commit (o ci lê a pasta e o HEAD).
+com_workflows() {
+  mkdir -p "$1/.github/workflows"
+  printf 'name: ci\non: push\n' > "$1/.github/workflows/ci.yml"
+}
+# montar_frente0 <dir>: devs 2, T-001 concluída (frente 0), os prompts e o README gerados e commitados.
+montar_frente0() {
+  montar_pode "$1" 2 sim concluida pendente pendente
+  frentes "$1" prompts "$P" > /dev/null
+  commitar "$1" "prompts"
+}
+# pode_sair <dir>: o pode-sair do repositório, stdout e stderr juntos; o código é o do pode-sair.
+pode_sair() {
+  (cd "$1" && PATH="${PS_PATH:-$T/bin:$PATH}" "$SH" spec/_fontes/frentes.sh pode-sair 2>&1)
+}
+
+# ---- pode-sair-nao e pode-sair-sem-linha: um plano que diz não, ou sem a linha, recusa e aparece ----
+R=$T/ps-nao
+montar_pode "$R" 1 "não — falta o teste de fumaça"
+saida=$(pode_sair "$R")
+cod=$?
+confere pode-sair-nao 1 "$cod"
+contem pode-sair-nao "$P: não — falta o teste de fumaça" "$saida"
+
+R=$T/ps-sem-linha
+montar_pode "$R" 1 -
+saida=$(pode_sair "$R")
+cod=$?
+confere pode-sair-sem-linha 1 "$cod"
+contem pode-sair-sem-linha "$P: falta a linha pode sair" "$saida"
+
+# ---- pode-sair-titulo-sem-tag: um título de versão sem a tag recusa ----
+R=$T/ps-titulo
+montar_pode "$R" 1 sim
+printf '# Changelog\n\n## v1.2.0 (02/12/2026)\n\n- teste\n' > "$R/CHANGELOG.md"
+commitar "$R" "versao sem tag"
+saida=$(pode_sair "$R")
+cod=$?
+confere pode-sair-titulo-sem-tag 1 "$cod"
+contem pode-sair-titulo-sem-tag "CHANGELOG.md: título v1.2.0 sem tag" "$saida"
+
+# ---- pode-sair-ci-vermelho e pode-sair-ci-pendente: o ci que não é verde recusa, com a linha ci: ----
+R=$T/ps-vermelho
+montar_pode "$R" 1 sim
+com_workflows "$R"
+gh_novo
+gh_resp 1 0 "$VERM"
+saida=$(pode_sair "$R")
+cod=$?
+confere pode-sair-ci-vermelho 1 "$cod"
+contem pode-sair-ci-vermelho "ci: vermelho (" "$saida"
+
+R=$T/ps-pendente
+montar_pode "$R" 1 sim
+com_workflows "$R"
+gh_novo
+gh_resp 1 0 "$PEND"
+saida=$(pode_sair "$R")
+cod=$?
+confere pode-sair-ci-pendente 1 "$cod"
+contem pode-sair-ci-pendente "ci: pendente (sem espera)" "$saida"
+
+# ---- pode-sair-sim e pode-sair-sem-ci: todos sim, com ## Não lançado, e o CI verde ou sem CI passam ----
+R=$T/ps-sim
+montar_pode "$R" 1 "sim — pronto para a versão"
+com_workflows "$R"
+gh_novo
+gh_resp 1 0 "$VERDE"
+saida=$(pode_sair "$R")
+cod=$?
+confere pode-sair-sim 0 "$cod"
+contem pode-sair-sim "$P: sim — pronto para a versão" "$saida"
+
+R=$T/ps-sem-ci
+montar_pode "$R" 1 "sim — pronto para a versão"
+saida=$(pode_sair "$R")
+cod=$?
+confere pode-sair-sem-ci 0 "$cod"
+contem pode-sair-sem-ci "$P: sim — pronto para a versão" "$saida"
+nao_contem pode-sair-sem-ci "ci:" "$saida"
+
+# ---- pode-sair-sem-gh, pode-sair-sem-run e pode-sair-sem-conferencia: sem leitura não há verde ----
+R=$T/ps-sem-gh
+montar_pode "$R" 1 sim
+com_workflows "$R"
+PS_PATH=$T/semgh
+saida=$(pode_sair "$R")
+cod=$?
+PS_PATH=""
+confere pode-sair-sem-gh 1 "$cod"
+contem pode-sair-sem-gh "ci: sem gh (pulado)" "$saida"
+
+R=$T/ps-sem-run
+montar_pode "$R" 1 sim
+com_workflows "$R"
+gh_novo
+gh_resp 1 0 "[]"
+saida=$(pode_sair "$R")
+cod=$?
+confere pode-sair-sem-run 1 "$cod"
+contem pode-sair-sem-run "ci: sem run (" "$saida"
+
+R=$T/ps-sem-conferencia
+montar_pode "$R" 1 sim
+com_workflows "$R"
+gh_novo
+gh_resp 1 1 "" "$REDE"
+saida=$(pode_sair "$R")
+cod=$?
+confere pode-sair-sem-conferencia 1 "$cod"
+contem pode-sair-sem-conferencia "$MSG_REDE" "$saida"
+
+# ---- pode-sair-faixa-barra: a faixa não enviada com arquivo de outra frente recusa, com a linha faixa: ----
+R=$T/ps-faixa
+montar_pode "$R" 2 sim pendente pendente pendente
+frentes "$R" frente "$P" 1 > /dev/null
+mkdir -p "$R/src/relatorio"
+printf 'x\n' > "$R/src/relatorio/relatorio.ts"
+commitar "$R" "T-003 fora da frente"
+saida=$(pode_sair "$R")
+cod=$?
+confere pode-sair-faixa-barra 1 "$cod"
+contem pode-sair-faixa-barra "faixa: src/relatorio/relatorio.ts" "$saida"
+
+# ---- prompt-velho-nao-sai: frente 0 concluída e um prompt velho recusa, com a linha do conferir ----
+R=$T/ps-velho
+montar_frente0 "$R"
+awk '{ sub(/objetivo: Criar o pedido\./, "objetivo: Criar e gravar o pedido."); print }' "$R/docs/plans/$P.md" > "$T/ps-velho.md"
+mv "$T/ps-velho.md" "$R/docs/plans/$P.md"
+commitar "$R" "prova do T-002"
+saida=$(pode_sair "$R")
+cod=$?
+confere prompt-velho-nao-sai 1 "$cod"
+contem prompt-velho-nao-sai "prompt velho: " "$saida"
+
+# ---- prompt-velho-proposto-nao-sai: o plano proposto também confere (a frente 0 concluída), e o prompt velho recusa ----
+R=$T/ps-velho-proposto
+montar_frente0 "$R"
+awk '{ sub(/objetivo: Criar o pedido\./, "objetivo: Criar e gravar o pedido."); if ($0 == "> status: aprovado") $0 = "> status: proposto"; print }' "$R/docs/plans/$P.md" > "$T/ps-velho-proposto.md"
+mv "$T/ps-velho-proposto.md" "$R/docs/plans/$P.md"
+commitar "$R" "proposto com prompt velho"
+saida=$(pode_sair "$R")
+cod=$?
+confere prompt-velho-proposto-nao-sai 1 "$cod"
+contem prompt-velho-proposto-nao-sai "prompt velho: " "$saida"
+
+# ---- pode-sair-plano-ignorado: o plano que o git ignora não recusa (o prompts --conferir sai 0) ----
+R=$T/ps-ignorado
+novo_repo "$R" Ana
+printf 'docs/plans/%s.md\n' "$P" > "$R/.gitignore"
+plano_pode "$R" 2 sim concluida pendente pendente
+commitar "$R" "so o gitignore"
+origin_de "$R"
+saida=$(pode_sair "$R")
+cod=$?
+confere pode-sair-plano-ignorado 0 "$cod"
+nao_contem pode-sair-plano-ignorado "falta" "$saida"
+
+# ---- pode-sair-readme-velho-passa: o README velho não recusa, o --so-prompts não o confere (D20) ----
+R=$T/ps-readme
+montar_frente0 "$R"
+printf 'README velho, sem o dev_1 de agora\n' > "$R/docs/plans/$P/README.md"
+commitar "$R" "README velho"
+saida=$(pode_sair "$R")
+cod=$?
+confere pode-sair-readme-velho-passa 0 "$cod"
+nao_contem pode-sair-readme-velho-passa "README" "$saida"
+
+# ---- pode-sair-frente0-aberta: com a frente 0 aberta o prompt não é conferido, e o caso passa ----
+R=$T/ps-frente0
+montar_pode "$R" 2 sim pendente pendente pendente
+saida=$(pode_sair "$R")
+cod=$?
+confere pode-sair-frente0-aberta 0 "$cod"
+nao_contem pode-sair-frente0-aberta "falta" "$saida"
 
 printf '%d caso(s): %d passaram, %d falharam\n' "$((passou + falhou))" "$passou" "$falhou"
 [ "$falhou" -eq 0 ] && exit 0
