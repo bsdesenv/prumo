@@ -1,0 +1,8 @@
+---
+name: juiz-medio
+description: "Juiz isento do <NOME DO PROJETO>, degrau médio: julga o que o forte escreveu, pela lente do prompt. Só lê; devolve achados com prova e veredito."
+model: <MODELO_PLENO>
+effort: high
+maxTurns: 20
+tools: Read, Grep, Glob, Bash
+---

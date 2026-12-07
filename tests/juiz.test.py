@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """O corpo do juiz é isento, cético, só lê, prova o que acha e cumpre o orçamento (AC-1500, D1, D2, D6, D11 e D16 de 051226-7).
 
-Lê só manutencao/agentes/juiz.md. Cada regra é conferida por expressão tolerante à redação, ancorada nos
+Lê manutencao/agentes/juiz.md e, nos cabeçalhos, as quatro peças geradas em pecas/. Cada regra é conferida por expressão tolerante à redação, ancorada nos
 termos-chave (o plano manda o sentido, não a vírgula), e cada checagem roda também sobre um texto sem a
 exigência, e tem de reprovar: é o que faz o caso poder falhar.
 """
@@ -153,6 +153,65 @@ conferir("mutação: sem o LIMITE só no orçamento, o formato não vale",
          not limite_no_retorno(troca(CORPO, r"\(só no orçamento\)", "(sempre)")))
 conferir("mutação: sem o cruzado, o formato não vale",
          not cruzado(troca(CORPO, r"<CONFIRMADO\|REFUTADO>", "<VALE>")))
+
+# --- os cabeçalhos das quatro peças geradas (AC-1501, D10 e o texto decidido "Os cabeçalhos")
+RUNTIMOS = ("claude", "opencode")
+NOMES = ("juiz-forte", "juiz-medio")
+MODELO_D10 = {  # o mesmo corpo; o modelo é o do papel do frontmatter, que muda por runtime (D10)
+    "claude": {"juiz-forte": "<MODELO_PRINCIPAL>", "juiz-medio": "<MODELO_PLENO>"},
+    "opencode": {"juiz-forte": "<MODELO_PLENO>", "juiz-medio": "<MODELO_PRINCIPAL>"},
+}
+
+
+def cabecalho(texto):
+    """O cabeçalho da peça, entre os dois --- iniciais ('' se não tem)."""
+    if not texto.startswith("---\n") or "\n---\n" not in texto[4:]:
+        return ""
+    return texto[4:].split("\n---\n", 1)[0]
+
+
+def sem_edit_nem_write(rt, h):
+    """No Claude, Edit e Write fora de tools; no OpenCode, edit e write em deny."""
+    if rt == "claude":
+        m = re.search(r"^tools: (.*)$", h, re.M)
+        return m is not None and not {"Edit", "Write"} & {t.strip() for t in m.group(1).split(",")}
+    return all(re.search(rf"^  {c}: deny$", h, re.M) for c in ("edit", "write"))
+
+
+def teto_de_20(rt, h):
+    """maxTurns no Claude e steps no OpenCode, com 20."""
+    chave = "maxTurns" if rt == "claude" else "steps"
+    return re.search(rf"^{chave}: 20$", h, re.M) is not None
+
+
+def modelo_da_d10(rt, nome, h):
+    m = re.search(r"^model: (.*)$", h, re.M)
+    return m is not None and m.group(1) == MODELO_D10[rt][nome]
+
+
+CABECALHOS = {(rt, n): cabecalho(ler(f"pecas/{rt}/agents/{n}.md")) for rt in RUNTIMOS for n in NOMES}
+
+
+def cabecalhos_ok(H):
+    return all(sem_edit_nem_write(rt, H[rt, n]) and teto_de_20(rt, H[rt, n]) for rt in RUNTIMOS for n in NOMES)
+
+
+def modelos_ok(H):
+    return all(modelo_da_d10(rt, n, H[rt, n]) for rt in RUNTIMOS for n in NOMES)
+
+
+conferir("cabeçalhos: sem Edit nem Write, teto de 20 turnos, nos dois runtimes", cabecalhos_ok(CABECALHOS))
+conferir("cabeçalhos: o modelo de cada juiz é o do papel da D10", modelos_ok(CABECALHOS))
+
+# --- cada checagem reprova o cabeçalho sem a exigência
+conferir("mutação: Edit somado ao tools do juiz, o cabeçalho não vale",
+         not cabecalhos_ok({**CABECALHOS, ("claude", "juiz-forte"): troca(CABECALHOS[("claude", "juiz-forte")], r"tools: Read", "tools: Edit, Read")}))
+conferir("mutação: edit liberado no OpenCode, o cabeçalho não vale",
+         not cabecalhos_ok({**CABECALHOS, ("opencode", "juiz-medio"): troca(CABECALHOS[("opencode", "juiz-medio")], r"  edit: deny", "  edit: allow")}))
+conferir("mutação: teto de 40 turnos, o cabeçalho não vale",
+         not cabecalhos_ok({**CABECALHOS, ("opencode", "juiz-medio"): troca(CABECALHOS[("opencode", "juiz-medio")], r"steps: 20", "steps: 40")}))
+conferir("mutação: modelo trocado entre os papéis, o modelo não vale",
+         not modelos_ok({**CABECALHOS, ("claude", "juiz-forte"): troca(CABECALHOS[("claude", "juiz-forte")], r"model: <MODELO_PRINCIPAL>", "model: <MODELO_PLENO>")}))
 
 if falhas:
     print(f"\n{len(falhas)} falha(s)")

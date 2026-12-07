@@ -36,7 +36,7 @@ def ler(rel):
 
 
 mapa = gerar.saidas()
-conferir("a fonte produz 11 cópias: 6 do Claude e 5 do opencode", len(mapa) == 11)
+conferir("a fonte produz 15 cópias: 8 do Claude e 7 do opencode", len(mapa) == 15)
 
 defasadas = [rel for rel, texto in mapa.items() if not os.path.isfile(os.path.join(PECAS, rel)) or ler("pecas/" + rel) != texto]
 conferir("cada cópia bate com a fonte (regenerar não muda nada): " + ", ".join(defasadas), not defasadas)
@@ -111,8 +111,12 @@ def campos_na_ordem(texto, campos):
     return all(p >= 0 for p in pos) and pos == sorted(pos)
 
 
+# Os juízes têm o formato do painel e o caso próprio em tests/juiz.test.py: as duas checagens abaixo pulam os dois.
+JUIZES = ("juiz-forte", "juiz-medio")
+EXECUTORES = [rel for rel in mapa if rel.split("/")[-1][:-3] not in JUIZES]
+
 formato_ruim = []
-for rel in mapa:
+for rel in EXECUTORES:
     nome = rel.split("/")[-1][:-3]
     campos = ("STATUS", "ACHADOS", "PROVA", "DESVIOS", "RESTA") if nome == "levantamento" else ("STATUS", "FEITO", "PROVA", "DESVIOS", "RESTA")
     secao = secao_retorno(ler("pecas/" + rel))
@@ -121,7 +125,7 @@ for rel in mapa:
 conferir("formato: a seção ## Retorno tem 15 linhas e os campos na ordem (ACHADOS no levantamento): " + ", ".join(formato_ruim), not formato_ruim)
 
 # Regras de execução (D4). a) nos 4 executores; b) só o pleno; c) o mecanico e o pleno.
-sem_a = [rel for rel in mapa if "Nada fora do critério" not in ler("pecas/" + rel) or "vai a `RESTA`" not in ler("pecas/" + rel)]
+sem_a = [rel for rel in EXECUTORES if "Nada fora do critério"not in ler("pecas/" + rel) or "vai a `RESTA`" not in ler("pecas/" + rel)]
 conferir("regra a: as cópias trazem 'Nada fora do critério' e 'vai a `RESTA`': " + ", ".join(sem_a), not sem_a)
 
 sem_b = [f"{r}/pleno" for r in gerar.RUNTIMES if "vira teste antes do código" not in ler(f"pecas/{r}/agents/pleno.md")]
@@ -210,8 +214,8 @@ with tempfile.TemporaryDirectory() as tmp:
 
     gravou = na_copia().stdout.count("gerado ")
     os.remove(os.path.join(agentes_claude, "sobra.md"))  # o gerador grava, não apaga: a sobra é de quem edita
-    conferir("as opções de hoje seguem: sem argumento grava as 11 saídas e o --verificar passa a sair 0",
-             gravou == 11 and na_copia("--verificar").returncode == 0)
+    conferir("as opções de hoje seguem: sem argumento grava as 15 saídas e o --verificar passa a sair 0",
+             gravou == 15 and na_copia("--verificar").returncode == 0)
 
 # D12: um corpo, dois agentes. Numa fonte temporária: o corpo juiz.md, sem cabeçalho, não gera saída, e juiz-forte e
 # juiz-medio saem dele, cada um com o próprio cabeçalho por runtime. A fonte real não é tocada.

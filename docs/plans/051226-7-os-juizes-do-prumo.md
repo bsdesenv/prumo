@@ -492,7 +492,7 @@ justificativa: 9 tarefas; a etapa 1 abre o gerador, o corpo do juiz e o validado
 - executor: pleno
 - decidir: pergunta: cada regra se congela por frase fixa | por regex tolerante à redação, de modo que o teste reprove a regra trocada e não a vírgula
 
-### T-1502 — Os cabeçalhos, as quatro peças geradas e o que o teste de agentes espera [pendente]
+### T-1502 — Os cabeçalhos, as quatro peças geradas e o que o teste de agentes espera [concluida]
 - refs: AC-1501, AC-1506
 - depende: T-1500, T-1501
 - escreve: manutencao/agentes/frontmatter/claude/juiz-forte.yml, manutencao/agentes/frontmatter/claude/juiz-medio.yml, manutencao/agentes/frontmatter/opencode/juiz-forte.yml, manutencao/agentes/frontmatter/opencode/juiz-medio.yml, pecas/claude/agents/juiz-forte.md, pecas/claude/agents/juiz-medio.md, pecas/opencode/agents/juiz-forte.md, pecas/opencode/agents/juiz-medio.md, tests/agentes.test.py, tests/juiz.test.py
