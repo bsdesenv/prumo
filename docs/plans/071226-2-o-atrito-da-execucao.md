@@ -68,8 +68,9 @@ Validação de 07/12/2026, sobre eeb38f3, rodando os hooks:
   dono, mas não quando outro dev executa. Fica assim: quem executa manda a prova (num critério, o que ele deixa passar e o
   que pega sem dever), sem propor a correção nem pedir para aplicá-la; o juiz segue mandando a correção proposta, que é o
   papel dele (`pecas/spec/templates/juiz.md:41`); quem corrige a origem é o dono do plano; e a parada termina num prompt
-  endereçado ao dono do plano, pronto para colar, com a linha `MONTAGEM:`, a prova, as tarefas paradas e o commit do
-  comunicado. Num projeto de uma sessão só, o dono é o humano, e o prompt é a resposta a ele.
+  endereçado ao dono do plano, num bloco de código, pronto para colar, com a linha `MONTAGEM:`, a prova, as tarefas paradas e o commit do
+  comunicado. Num projeto de uma sessão só, o dono é o humano, e o prompt é a resposta a ele. O bloco de
+  código é pedido do dono em 07/12/2026: fora dele, a cópia do chat perde os números, os marcadores e as crases.
 - **D9. A remoção com o plugin do OpenCode editado guarda as travas que ele chama.** Ponto da execução do 071226, com
   prova no levantamento de 07/12/2026: o plugin chama a `trava-frente.py` e a `trava-aprovacao.py`
   (`pecas/opencode/plugins/safety-net.js:157-158`) e lança erro quando a trava falta (`:138-139`). Com o plugin editado,
@@ -129,7 +130,7 @@ plano. Se o achado bloqueia, a tarefa afetada para e o humano é avisado;" por "
 que corrige o plano: o juiz manda junto a correção proposta, em texto, e quem executa manda a prova (arquivo:linha, ou
 comando e saída; num critério, o que ele deixa passar e o que pega sem dever), sem propor a correção nem pedir para
 aplicá-la; quem executa não edita Contratos, AC, `escreve`, `depende` nem decisões do plano. Se o achado bloqueia, a
-tarefa afetada para, e a resposta ao humano termina num prompt endereçado ao dono do plano, pronto para colar, com a
+tarefa afetada para, e a resposta ao humano termina num prompt endereçado ao dono do plano, num bloco de código, pronto para colar, com a
 linha `MONTAGEM:`, a prova, as tarefas paradas e o commit do comunicado;"
 
 **P2. A peça etapa** (`manutencao/agentes/etapa.md`, item "Erro de montagem"): trocar "Quem corrige a origem é a sessão,
@@ -137,7 +138,7 @@ e a tarefa só segue depois disso;" por "Quem corrige a origem é o dono do plan
 e sem proposta de correção; a tarefa só segue depois disso;"
 
 **P3. A peça condutor** (`manutencao/agentes/condutor.md`, item "Paradas"): depois de "Fora disso, seguir até fechar a
-fase.", somar " Na parada por erro no plano, a resposta termina num prompt endereçado ao dono do plano, pronto para
+fase.", somar " Na parada por erro no plano, a resposta termina num prompt endereçado ao dono do plano, num bloco de código, pronto para
 colar, com a linha `MONTAGEM:`, a prova, as tarefas paradas e o commit do comunicado, sem propor a correção nem pedir
 para aplicá-la."
 
@@ -209,12 +210,12 @@ Verificação:
   que o juiz segue mandando a correção proposta (texto P1)
 - E a peça `etapa` diz que quem corrige a origem é o dono do plano (texto P2)
 - E a skill e a peça `condutor` dizem que a parada por erro no plano termina num prompt endereçado ao dono do plano,
-  pronto para colar (textos P1 e P3)
+  num bloco de código, pronto para colar (textos P1 e P3)
 
 Verificação:
 1. `for f in pecas/spec/SKILL.md pecas/spec/templates/roteamento.md; do grep -qF 'sem propor a correção nem pedir para aplicá-la' "$f" && grep -qF 'o juiz manda junto a correção proposta' "$f" || exit 1; done && python3 tests/juiz-regra.test.py`
 2. `for f in manutencao/agentes/etapa.md pecas/claude/agents/etapa.md pecas/opencode/agents/etapa.md; do grep -qF 'Quem corrige a origem é o dono do plano' "$f" || exit 1; done && python3 tests/etapa.test.py`
-3. `for f in pecas/spec/SKILL.md manutencao/agentes/condutor.md pecas/claude/agents/condutor.md pecas/opencode/agents/condutor.md; do grep -qF 'prompt endereçado ao dono do plano' "$f" || exit 1; done`
+3. `for f in pecas/spec/SKILL.md manutencao/agentes/condutor.md pecas/claude/agents/condutor.md pecas/opencode/agents/condutor.md; do grep -qF 'prompt endereçado ao dono do plano' "$f" && grep -qF 'num bloco de código' "$f" || exit 1; done`
 
 #### AC-1707 — A remoção com o plugin do OpenCode editado guarda as travas que ele chama
 - Dado um projeto com o kit no OpenCode e o `.opencode/plugins/safety-net.js` editado
