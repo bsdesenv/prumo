@@ -159,7 +159,7 @@ com `Checagem: juiz`. Achado sai como CORRIGE, com o nome da classe."
 `MONTAGEM:`, a etapa grava o caso no comunicado com a classe, `verificar-plano.sh --montagem` conta por plano e por classe,
 e toda classe do catálogo tem checagem no validador, teste da suíte ou juiz. O catálogo vai aos projetos
 (`spec/_fontes/erros-de-montagem.md`), e caso `nova` volta ao kit pelo bloco `para o kit:`. A `trava-aprovacao` nega
-`status: aprovado` com FALHA, e o `ligar-no-kit.py` liga os hooks do kit."
+`status: aprovado` com FALHA, e o `ligar-no-kit.py` liga os hooks do kit." E, na lista do que o `pode-sair` recusa, "título de versão sem tag" passa a "título de versão acima da maior tag, sem tag" (a regra mudou em 07/12/2026, fora deste plano).
 
 **L. O CHANGELOG**, em `## Não lançado`: "- **Cada sinal ensina o plano.** O erro de montagem leva a classe e se conta
 (`verificar-plano.sh --montagem`); toda classe do catálogo tem checagem, e o catálogo vai aos projetos com o caminho de
