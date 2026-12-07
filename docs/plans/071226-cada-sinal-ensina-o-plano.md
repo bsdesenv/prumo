@@ -3,8 +3,8 @@
 > **Conferência adiada para a vez deste plano: contraditório proporcional ao risco e perto da execução, por decisão do dono em 06/12/2026.**
 >
 > 07/12/2026 · kit `prumo` · arquivo vivo · status: proposto · devs: 1 ·
-> depois: 051226-6-o-guia-de-quem-executa (formal no campo `depois:` do bloco `plano`: o último da fila que o dono fixou em
-> 06/12/2026) ·
+> depois: 051226-7-os-juizes-do-prumo (formal no campo `depois:` do bloco `plano`. Decisões do dono em 07/12/2026: este plano
+> roda logo depois do 051226-7, antes do 051226-4 e do 051226-6; e a v1.5.0 sai no fechamento do 051226-7) ·
 > Nasce do ponto (g) do [051226-5](051226-5-o-custo-da-etapa.md) e do "Ao dono" do fechamento do
 > [051226-2](051226-2-frentes-sem-brecha.md). Pedido do dono em 07/12/2026: cada sinal de problema num plano, venha de uma
 > frente, do kit ou de um projeto com o prumo, ensina o dono, e os planos ficam cada vez mais concisos e prontos para rodar
@@ -52,7 +52,7 @@
   ao juiz (D3).
 - Prefixo retroativo nos comunicados antigos: a contagem começa neste plano, sobre a base acima.
 - Os outros itens "Ao dono" do 051226-2 e os pontos (a) a (f) do 051226-5: seguem pendentes ao dono.
-- A ordem da fila, que é do dono.
+- A ordem da fila, que é do dono: em 07/12/2026, -7, este, -4 e -6.
 
 ## Decisões
 
@@ -288,7 +288,7 @@ Verificação:
 ```plano
 limite: 3
 devs: 1
-depois: 051226-6-o-guia-de-quem-executa
+depois: 051226-7-os-juizes-do-prumo
 justificativa: 10 tarefas; abrem juntas as que escrevem arquivos disjuntos (validador, ligar-no-kit, medida, aposentadoria); as checagens do validador seguem em série porque escrevem o mesmo par de arquivos; o texto do catálogo, da skill, da etapa e do juiz vem por último porque cita os casos que as outras criam
 
 ### T-1600 — O validador confere a classe do comunicado de montagem e conta os casos [pendente]
