@@ -376,11 +376,11 @@ if (CASCA) {
   console.log("casca real: caso pulado, nem pecas/claude/hooks nem .claude/hooks tem o trava-frente.py (projeto so com o opencode)")
 }
 
-// A trava-aprovacao, depois da trava-frente, so em edit e write: ausente, saindo 1 e a de verdade num
+// A trava-aprovacao, depois da trava-frente, em toda ferramenta de escrita: ausente, saindo 1 e a de verdade num
 // projeto descartavel, que nega o plano vermelho com as linhas FALHA e deixa gravar o que passa.
 await falhando("BLOQUEIA", join(FALSO, "sem-aprovacao"), EDIT, "trava-aprovacao.py", "trava-aprovacao ausente diz qual peca")
 await falhando("BLOQUEIA", join(FALSO, "aprovacao-um"), EDIT, "saida 1", "trava-aprovacao sai 1")
-await falhando("PASSA", join(FALSO, "sem-aprovacao"), [{ tool: "apply_patch" }, { args: { patchText: patch("*** Add File: src/a.js\n+x") } }], "", "apply_patch nao passa pela trava-aprovacao")
+await falhando("BLOQUEIA", join(FALSO, "sem-aprovacao"), [{ tool: "apply_patch" }, { args: { patchText: patch("*** Add File: src/a.js\n+x") } }], "trava-aprovacao.py", "apply_patch sem a trava-aprovacao diz qual peca")
 
 // No kit a trava mora em pecas/claude/hooks e o validador em pecas/scripts; no projeto, em .claude/hooks
 // e spec/_fontes.
@@ -411,8 +411,31 @@ if (TRAVA_APROVACAO && VALIDADOR) {
   }
   writeFileSync(alvo, plano("- prova: aparece\n"))
   for (const args of aprovar()) await falhando("PASSA", APROVAR, args, "", `${args[0].tool} que aprova o plano verde grava`)
+  // O apply_patch que aprova nao monta conteudo: nega com o pedido de aprovar pelo edit ou pelo write.
+  await falhando("BLOQUEIA", APROVAR, [{ tool: "apply_patch" }, { args: { patchText: patch("*** Update File: docs/plans/p.md\n@@\n-> status: proposto\n+> status: aprovado") } }],
+    "pelo edit ou pelo write", "apply_patch que aprova é negado")
+  await falhando("PASSA", APROVAR, [{ tool: "apply_patch" }, { args: { patchText: patch("*** Update File: docs/plans/p.md\n@@\n-x\n+y") } }],
+    "", "apply_patch que não muda o status passa")
 } else {
   console.log("trava-aprovacao real: caso pulado, sem a trava ou sem o verificar-plano.sh")
+}
+
+// Caso: toda ferramenta de ESCRITA passa pela trava-aprovacao. Os dois conjuntos saem do texto do plugin,
+// porque o opencode carrega cada export como plugin e um Set exportado quebraria a carga. Um nome do
+// ESCRITA que falte no APROVACAO reprova.
+const FONTE_PLUGIN = readFileSync(join(AQUI, "safety-net.js"), "utf8")
+const conjuntoDoPlugin = (nome) => {
+  const m = FONTE_PLUGIN.match(new RegExp(`const ${nome} = new Set\\(\\[([^\\]]*)\\]\\)`))
+  return m ? [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]) : []
+}
+const ESCRITA_PLUGIN = conjuntoDoPlugin("ESCRITA")
+const APROVACAO_PLUGIN = conjuntoDoPlugin("APROVACAO")
+const fora_da_aprovacao = ESCRITA_PLUGIN.filter((n) => !APROVACAO_PLUGIN.includes(n))
+if (ESCRITA_PLUGIN.length > 0 && fora_da_aprovacao.length === 0) {
+  passou++
+} else {
+  falhou++
+  falhas.push(`  toda ferramenta de ESCRITA passa pela trava-aprovacao: fora do APROVACAO: ${fora_da_aprovacao.join(", ") || "conjunto nao achado"}`)
 }
 
 console.log(`plugin opencode: ${passou} passaram, ${falhou} falharam`)

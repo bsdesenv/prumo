@@ -509,7 +509,7 @@ justificativa: 11 tarefas; abrem juntas as que escrevem arquivos disjuntos (vali
 - executor: mecanico
 - decidir: -
 
-### T-1611 — O apply_patch passa pela trava da aprovação [pendente]
+### T-1611 — O apply_patch passa pela trava da aprovação [concluida]
 - refs: AC-1604
 - depende: T-1603
 - motivo_depende: a trava e o plugin que a T-1603 escreveu, no mesmo par de arquivos
@@ -682,6 +682,7 @@ Nota: a tarefa `em-andamento` também deixa de avisar o `escreve-sem-o-teste` (a
 - **C-071226-2026-071226-cada-sinal-ensina-o-plano → 071226-cada-sinal-ensina-o-plano:** @cb1a313 MONTAGEM escreve-sem-o-teste: tests/empacotamento.test.sh:356 prende o tarball do npm abaixo de 2 MB, e o prepack (manutencao/gerar-historico.py:2) grava no pacote todas as versoes de cada peca, entao todo commit que muda peca soma ao tarball; o teste fica fora de todo escreve do plano, e o validador ja o lista no aviso escreve-sem-o-teste da T-1610, da T-1611 e da T-1612. O teste clona o HEAD (tests/empacotamento.test.sh:50) e so copia por cima package.json, LICENSE, bin, gerar-historico.py e remocao.py, todos limpos: no HEAD, sh testar.sh fecha em '82 verdes, falharam: tests/empacotamento.test.sh', com 'tarball abaixo de 2 MB (2134944 bytes)'. Na parada anterior (89711ca com o diff da T-1608) o mesmo teste passava; de 89711ca ao HEAD as pecas que mudaram sao pecas/scripts/verificar-plano.sh e pecas/scripts/verificar.test.sh (T-1610, 54716f4). A T-1608, a T-1611 e a T-1612 passam no verifica e no resto do portao e ficam sem commit ate o dono corrigir a origem.
 - **C-071226-2030-071226-cada-sinal-ensina-o-plano → todas:** @870da37 MONTAGEM contrato-diverge-do-ac: a regra do apply_patch no contexto da T-1611 (nega a linha + com o status aprovado so quando nenhuma linha - do mesmo arquivo a traz) contradiz os itens novos do AC-1604: uma linha - do corpo que cita o status deixa o cabecalho virar aprovado sem o validador, e uma linha + do corpo que o cita e negada sem mudar o status. Achado BLOQUEIA do juiz de trava.
 - **fechado: C-071226-2026-071226-cada-sinal-ensina-o-plano · 07/12/2026:** @609d781 06a3123
+- **fechado: C-071226-2030-071226-cada-sinal-ensina-o-plano · 07/12/2026:** @609d781 06a3123
 
 ## Execução
 Medida da cadeia pelo Bash (opencode): 07/12/2026, opencode 1.19.5, numa pasta temporária, com as peças do kit `condutor` (`mode: subagent`, `task` negado), `etapa` (`mode: all`) e `mecanico` como executor, só o modelo trocado, mais uma `sessao` descartável, sem `subagent_depth`; o modelo foi um provedor local de mentira (servidor OpenAI-compatível que lê o prompt de cada nível, emite a chamada seguinte e só repassa o resultado da ferramenta). Cadeia: sessão → `task` condutor → `Bash` `opencode run --agent etapa "siga"` → `task` mecanico → `Read` de um nonce aleatório (`N-3594aa4c`). Comando: `opencode run --agent sessao -m mock/m "siga"`. Saída: `CONDUTOR<-ETAPA<-N-3594aa4c`; código de saída 0. O condutor não recebeu a ferramenta `task`, a etapa rodou como `etapa` (cabeçalho `> etapa · m`) e o nonce só entrou no modelo pelo resultado do `Read` do executor. aninha pelo Bash: sim

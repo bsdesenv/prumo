@@ -52,6 +52,10 @@ def aprovado(texto):
     return texto.replace("> status: proposto", "> status: aprovado")
 
 
+def patch(corpo):
+    return f"*** Begin Patch\n{corpo}\n*** End Patch"
+
+
 VERDE = plano(tarefa("T-001", "src/a.ts"), tarefa("T-002", "src/b.ts"))
 VERMELHO = plano(tarefa("T-001", "src/a.ts", prova=""))
 MUITAS = plano(*(tarefa(f"T-{n:03}", f"src/{n}.ts", prova="") for n in range(1, 9)))
@@ -207,6 +211,36 @@ with tempfile.TemporaryDirectory() as tmp:
     escrever(alvo, VERMELHO)
     saida = chamar(hook, raiz, "Edit", {"file_path": alvo, **TROCA})
     conferir("e a aprovação chama o validador (a marca funciona)", negou(saida, "FALHA  x") and os.path.exists(marca), saida)
+
+    # O apply_patch não monta o conteúdo: nega o que põe status: aprovado num plano, e passa o resto.
+    raiz, hook = projeto(tmp)
+    alvo = os.path.join(raiz, "docs/plans/p.md")
+    escrever(alvo, VERMELHO)
+    aprova = patch("*** Update File: docs/plans/p.md\n@@\n-> status: proposto\n+> status: aprovado")
+    saida = chamar(hook, raiz, "apply_patch", {"patchText": aprova})
+    conferir("apply_patch que aprova é negado", negou(saida, "docs/plans/p.md", "pelo edit ou pelo write"), saida)
+    conferir("e o plano segue como estava", ler(alvo) == VERMELHO)
+    cita_no_menos = patch("*** Update File: docs/plans/p.md\n@@\n-> status: proposto\n+> status: aprovado\n-cita status: aprovado no corpo")
+    saida = chamar(hook, raiz, "apply_patch", {"patchText": cita_no_menos})
+    conferir("apply_patch que aprova com o corpo citando o status na linha - é negado", negou(saida, "docs/plans/p.md"), saida)
+    novo = patch("*** Add File: docs/plans/novo.md\n+> status: aprovado")
+    saida = chamar(hook, raiz, "apply_patch", {"patchText": novo})
+    conferir("apply_patch que cria o plano já aprovado é negado", negou(saida, "docs/plans/novo.md"), saida)
+    movido = patch("*** Update File: docs/p.md\n*** Move to: docs/plans/p.md\n@@\n-> status: proposto\n+> status: aprovado")
+    saida = chamar(hook, raiz, "apply_patch", {"patchText": movido})
+    conferir("apply_patch que move para docs/plans já aprovado é negado", negou(saida, "docs/plans/p.md"), saida)
+    saida = chamar(hook, raiz, "apply_patch", {"patchText": patch("*** Update File: docs/plans/p.md\n@@\n-npm test\n+npm t")})
+    conferir("apply_patch que não muda o status passa", saida == (0, ""), saida)
+    so_no_corpo = patch("*** Update File: docs/plans/p.md\n@@\n-npm test\n+npm t\n+Cita status: aprovado no corpo do plano.")
+    saida = chamar(hook, raiz, "apply_patch", {"patchText": so_no_corpo})
+    conferir("apply_patch que só cita o status no corpo passa", saida == (0, ""), saida)
+    ja = patch("*** Update File: docs/plans/p.md\n@@\n-> status: aprovado\n+> status: aprovado\n-npm test\n+npm t")
+    escrever(alvo, aprovado(VERMELHO))
+    saida = chamar(hook, raiz, "apply_patch", {"patchText": ja})
+    conferir("apply_patch em plano que já está aprovado passa", saida == (0, ""), saida)
+    fora = patch("*** Update File: docs/p.md\n@@\n-> status: proposto\n+> status: aprovado")
+    saida = chamar(hook, raiz, "apply_patch", {"patchText": fora})
+    conferir("apply_patch de arquivo fora das duas pastas passa", saida == (0, ""), saida)
 
     # Trava que falha barra.
     raiz, hook = projeto(tmp, validador="")

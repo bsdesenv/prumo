@@ -23,8 +23,9 @@
 // (.claude/hooks/trava-frente.py), com o tool_input cru (filePath, patchText): ela sai 0 ou 2,
 // como o safety-net, e o resto barra. Bash nao passa por ela; a barreira do commit e o pre-commit.
 //
-// Por ultimo, edit e write passam pela trava-aprovacao (.claude/hooks/trava-aprovacao.py), do mesmo
-// jeito: ela nega o plano que vai a `status: aprovado` com FALHA no validador.
+// Por ultimo, toda ferramenta de escrita passa pela trava-aprovacao (.claude/hooks/trava-aprovacao.py),
+// o apply_patch inclusive: ela nega o plano que vai a `status: aprovado` com FALHA no validador, e nega
+// o apply_patch que aprova um plano, porque nao monta o conteudo dele.
 //
 // Testar as regras e no harness do script, nao aqui:
 //   sh .claude/hooks/safety-net.test.sh
@@ -52,8 +53,9 @@ const ARQUIVO = {
 // vai cru (edit, write, apply_patch), como o tool_input.
 const ESCRITA = new Set(["edit", "write", "apply_patch"])
 
-// As que a trava-aprovacao confere: o conteudo novo se monta dos args delas.
-const APROVACAO = new Set(["edit", "write"])
+// As que a trava-aprovacao confere. Edit e write montam o conteudo novo dos args; o apply_patch nao
+// monta, e a trava nega o patch que aprova um plano.
+const APROVACAO = new Set(["edit", "write", "apply_patch"])
 
 function rodarHook(programa, script, payload) {
   return new Promise((resolve) => {

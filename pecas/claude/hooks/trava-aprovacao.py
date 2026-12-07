@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Trava da aprovação: hook PreToolUse de Edit, Write e MultiEdit no Claude Code; no OpenCode, o plugin
-safety-net.js a chama para edit e write.
+safety-net.js a chama para edit, write e apply_patch.
 
 Olha a escrita em plano de docs/plans ou spec/features que passa o cabeçalho a `status: aprovado`: monta o
 conteúdo novo, roda o verificar-plano.sh com a conferência conjunta e, vermelho, sai 2 com as linhas FALHA.
 AVISO não barra, e escrita que não muda o status para aprovado não chama o validador.
+
+O apply_patch não monta conteúdo: nega o patch que põe `status: aprovado` numa linha `+>` (citação) de plano
+que o disco não tem aprovado, e manda aprovar pelo edit ou pelo write, que conferem. Linha `-` e corpo não contam.
 
 O validador lê os outros planos da pasta do alvo, então o conteúdo novo roda num espelho temporário da raiz
 do projeto, feito de ligações, com o plano trocado e o mesmo nome. Uma cópia na pasta de verdade conviveria
@@ -28,6 +31,7 @@ FERRAMENTAS = ("Edit", "Write", "MultiEdit", "edit", "write")  # as do Claude Co
 PASTAS = (("docs", "plans"), ("spec", "features"))  # só o primeiro nível, como o validador
 LINHAS = 5  # teto de linhas FALHA na mensagem
 BLOCO = re.compile(r"^```plano[ \t\r]*$", re.M)
+PATCH_ARQUIVO = re.compile(r"^\*\*\* (Add File|Update File|Delete File|Move to): (.+?)\s*$")
 
 
 def status(texto):
@@ -101,14 +105,57 @@ def barrar(*linhas):
     return 2
 
 
+def secoes_do_patch(texto):
+    """(origem, destino, linhas `+` e `-`) de cada arquivo do apply_patch; o destino é o Move to, quando há."""
+    secoes = []
+    for linha in lf(texto).split("\n"):
+        m = PATCH_ARQUIVO.match(linha)
+        if m and m.group(1) == "Move to":
+            if secoes:
+                secoes[-1][1] = m.group(2)
+        elif m:
+            secoes.append([m.group(2), m.group(2), []])
+        elif secoes and linha[:1] in ("+", "-"):
+            secoes[-1][2].append(linha)
+    return secoes
+
+
+def ja_aprovado_no_disco(caminhos):
+    """Sim se algum dos caminhos existe e todos os que existem trazem `status: aprovado`; arquivo novo não conta."""
+    existentes = [c for c in caminhos if os.path.isfile(c)]
+    if not existentes:
+        return False
+    for c in existentes:
+        with open(c, encoding="utf-8", errors="replace") as f:
+            if status(f.read()) != "aprovado":
+                return False
+    return True
+
+
+def conferir_patch(texto, base):
+    """Nega o patch que põe `status: aprovado` numa citação `+>` de plano que o disco não tem aprovado."""
+    for origem, destino, linhas in secoes_do_patch(texto):
+        caminho = os.path.realpath(os.path.join(base, destino))
+        if not destino.endswith(".md") or tuple(os.path.dirname(caminho).split(os.sep)[-2:]) not in PASTAS:
+            continue
+        ganha = any(l.startswith("+>") and "status: aprovado" in l for l in linhas)
+        if ganha and not ja_aprovado_no_disco([os.path.realpath(os.path.join(base, origem)), caminho]):
+            return barrar(f"trava-aprovacao: o apply_patch aprova {destino} (`status: aprovado` numa linha +>)"
+                          " e não se confere pelo validador.",
+                          "Aprove pelo edit ou pelo write, que rodam o verificar-plano.sh antes de gravar.")
+    return 0
+
+
 def main():
     e = json.load(sys.stdin)
     ferramenta = e.get("tool_name")
     dados = e.get("tool_input") or {}
+    base = e.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
+    if ferramenta == "apply_patch":
+        return conferir_patch(dados.get("patchText") or "", base)
     caminho = dados.get("file_path") or dados.get("filePath") or ""
     if ferramenta not in FERRAMENTAS or not caminho.endswith(".md"):
         return 0
-    base = e.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
     caminho = os.path.realpath(os.path.join(base, caminho))
     pasta = os.path.dirname(caminho)
     if tuple(pasta.split(os.sep)[-2:]) not in PASTAS:
