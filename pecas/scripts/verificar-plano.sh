@@ -12,6 +12,11 @@
 # Comunicado de montagem: o texto, logo depois do `@<sha>`, comeca por `MONTAGEM <classe>:`. A classe e um
 # `### <classe>` do catalogo erros-de-montagem.md, ou `nova`; fora disso e FALHA. O catalogo fica ao lado
 # deste script (projeto) ou em ../spec/templates/ (kit); sem ele a classe nao se confere e sai AVISO.
+# Checagens por classe de montagem, com a classe no fim da mensagem, `(<classe>)`: FALHA
+# verifica-impossivel-no-kit (a verificacao executa modelo de projeto: arquivo sob pecas/, fora de
+# `*.test.*`, com linha que comeca por `# TEMPLATE` nas cinco primeiras) e verificacao-casa-consigo
+# (procura no proprio plano o que sempre acha); AVISO linha-citada-defasada (tarefa pendente cita
+# `arquivo:N` de arquivo que mudou no git depois do plano).
 # O `--montagem` le o `## Comunicados` dos planos de docs/plans e spec/features, pela data do nome (o
 # formato de `docs/plans/<...>-` no spec/convencoes-processo.md, DDMMAA sem ele), e imprime:
 #   montagem <plano> <total> <classe>=<n>...      uma por plano com caso
@@ -73,6 +78,18 @@ function trim(s) {
 }
 function erro(msg) {
   erros[++nerros] = msg
+}
+# O molde do AVISO por classe de montagem: uma linha `AVISO  <plano>: <msg> (<classe>)` por chamada, so no
+# plano verde. A FALHA por classe e o `erro` com ` (<classe>)` no fim.
+function aviso_classe(classe, msg) {
+  avisos[++navisos] = msg " (" classe ")"
+}
+# O texto entre aspas simples, para o shell: nada dele se expande nem executa.
+function aspas(t,   n, q, k, r) {
+  n = split(t, q, "\047")
+  r = q[1]
+  for (k = 2; k <= n; k++) r = r "\047\\\047\047" q[k]
+  return "\047" r "\047"
 }
 # Id de comunicado (D5): `C-ddmmaa-hhmm-` e a frente, com sufixo `b`, `c`... no fim. Sem `{n}`: o awk
 # da casa e o mawk, e o POSIX basico nao tem intervalo.
@@ -158,11 +175,8 @@ function degrau(msg) {
   else avdegrau = avdegrau (avdegrau == "" ? "" : "; ") msg
 }
 # O caminho do projeto entre aspas simples, para o shell (o `\047` dentro do caminho vira `\047\\\047\047`).
-function entre_aspas(c,   n, q, k, s) {
-  n = split(base "/" c, q, "\047")
-  s = q[1]
-  for (k = 2; k <= n; k++) s = s "\047\\\047\047" q[k]
-  return "\047" s "\047"
+function entre_aspas(c) {
+  return aspas(base "/" c)
 }
 # Diretorio: o caminho com `/` no fim, ou o que ja e pasta no disco. O que ainda nao existe e
 # arquivo a criar. O awk POSIX nao testa pasta, e o caminho vai entre aspas simples para o shell.
@@ -243,34 +257,38 @@ function trava_de(c,   b, k) {
   return 0
 }
 # Um item de verificacao em palavras e separadores (`&&`, `||`, `;`, `|`, quebra de linha), respeitando
-# as aspas: o resultado fica em tkw (a palavra ou o separador) e tko (1 no separador), de 1 a ntk.
-function palavras_do_item(s,   n, i, c, q, tok, tem) {
-  split("", tkw); split("", tko); ntk = 0
+# as aspas: o resultado fica em tkw (a palavra ou o separador), tko (1 no separador) e tkq (1 na palavra
+# que comeca por aspas ou `\`, e por isso nao e redirecionamento), de 1 a ntk.
+function palavras_do_item(s,   n, i, c, q, tok, tem, lit) {
+  split("", tkw); split("", tko); split("", tkq); ntk = 0; lit = 0
   n = length(s); q = ""; tok = ""; tem = 0
   for (i = 1; i <= n; i++) {
     c = substr(s, i, 1)
     if (q != "") {
-      if (q == "\"" && c == "\\" && i < n) { tok = tok substr(s, ++i, 1); continue }
+      # Entre aspas duplas o `\` so escapa `$`, crase, `"` e `\`; nos outros ele fica, como no shell.
+      if (q == "\"" && c == "\\" && i < n && index("$`\"\\", substr(s, i + 1, 1))) { tok = tok substr(s, ++i, 1); continue }
       if (c == q) q = ""; else tok = tok c
       continue
     }
-    if (c == "\047" || c == "\"") { q = c; tem = 1; continue }
-    if (c == "\\" && i < n) { tok = tok substr(s, ++i, 1); tem = 1; continue }
+    if (c == "\047" || c == "\"") { q = c; if (!tem) lit = 1; tem = 1; continue }
+    if (c == "\\" && i < n) { tok = tok substr(s, ++i, 1); if (!tem) lit = 1; tem = 1; continue }
+    # O `&` de `2>&1` e do redirecionamento, nao separa.
+    if (c == "&" && tok ~ /[<>]$/) { tok = tok c; continue }
     if (c == " " || c == "\t" || c == "\r") {
-      if (tem) { tkw[++ntk] = tok; tko[ntk] = 0 }
+      if (tem) { tkw[++ntk] = tok; tko[ntk] = 0; tkq[ntk] = lit; lit = 0 }
       tok = ""; tem = 0
       continue
     }
     if (c == ";" || c == "&" || c == "|" || c == "\n") {
-      if (tem) { tkw[++ntk] = tok; tko[ntk] = 0 }
+      if (tem) { tkw[++ntk] = tok; tko[ntk] = 0; tkq[ntk] = lit; lit = 0 }
       tok = ""; tem = 0
-      if ((c == "&" || c == "|") && substr(s, i + 1, 1) == c) i++
+      if ((c == "&" || c == "|") && substr(s, i + 1, 1) == c) { i++; c = c c }
       tkw[++ntk] = c; tko[ntk] = 1
       continue
     }
     tok = tok c; tem = 1
   }
-  if (tem) { tkw[++ntk] = tok; tko[ntk] = 0 }
+  if (tem) { tkw[++ntk] = tok; tko[ntk] = 0; tkq[ntk] = lit }
 }
 # A pasta que contem o plano (caminho do projeto), no `grep -r`: a que e ancestral do caminho do plano.
 function ancestral_do_plano(f) {
@@ -281,15 +299,43 @@ function ancestral_do_plano(f) {
   if (f == "") return 0
   return index(plano_rel "/", f "/") == 1
 }
-# O `grep` das palavras a..b le o proprio plano com padrao que sempre casa? Le o plano o `grep` cujo
-# arquivo e o caminho do plano ou a variavel que o item atribui a ele, e com `-r` tambem a pasta que o
-# contem; sem arquivo ele le a saida de um comando e passa. O padrao esta na propria linha da
-# verificacao, e so uma ancora (`^` ou `[`) o tira dela: cada padrao (`-e` a `-e`) vale sozinho, e com
-# `-F` o `^` e o `[` sao literais e nao ancoram.
-function grep_le_plano(a, b,   k, x, n, c, ch, resto, fixo, rec, np, tempat, fim, f, v, le, pn) {
-  split("", gpat); np = 0
-  tempat = 0; fim = 0; le = 0; rec = 0
+# O arquivo que a palavra nomeia: sem o `<` do redirecionamento e com a variavel do item resolvida.
+function arquivo_da_palavra(x,   v) {
+  sub(/^[0-9]*</, "", x)
+  if (index(x, "$") == 1) {
+    v = substr(x, 2)
+    sub(/^[{]/, "", v); sub(/[}]$/, "", v)
+    if (v in vars) x = vars[v]
+  }
+  return x
+}
+function eh_o_plano(f) {
+  sub(/^.*\//, "", f)
+  return f == pnc ".md"
+}
+# O `cat` das palavras a..b le o plano? E o que o poe na entrada do `grep` do outro lado do `|`.
+function cat_le_plano(a, b,   k, cmd) {
+  cmd = tkw[a]
+  sub(/^.*\//, "", cmd)
+  if (cmd != "cat") return 0
+  for (k = a + 1; k <= b; k++) if (eh_o_plano(arquivo_da_palavra(tkw[k]))) return 1
+  return 0
+}
+# O padrao, aplicado pelo `grep` do sistema a linha, com as flags do item, casa com ela?
+function casa_na_linha(pat, flags, linha) {
+  return system("printf \047%s\\n\047 " aspas(linha) " | grep -q" flags " -e " aspas(pat) " > /dev/null 2>&1") == 0
+}
+# O `grep` das palavras a..b le o proprio plano e sempre acha? Le o plano o `grep` cujo arquivo e o caminho
+# do plano ou a variavel que o item atribui a ele, com `-r` tambem a pasta que o contem, e o sem arquivo que
+# recebe o `cat <plano> |` (cano); sem nada disso ele le a saida de um comando e passa. Devolve 1 no padrao
+# sem ancora (`^` ou `[`; cada padrao, de `-e` a `-e`, vale sozinho, e com `-F` os dois sao literais) e 2
+# no padrao que casa com a propria linha do item. O `-v` e o `-L` invertem a selecao: sao filtro, e a
+# propria linha nao se confere neles.
+function grep_le_plano(a, b, cano, linha,   k, x, n, c, ch, resto, fixo, rec, np, tempat, fim, f, le, flags, inv, nf, pula, deArquivo) {
+  split("", gpat); split("", deArquivo); np = 0
+  tempat = 0; fim = 0; le = 0; rec = 0; inv = 0; nf = 0; pula = 0
   fixo = (tkw[a - 1] ~ /(^|\/)fgrep$/)
+  flags = (tkw[a - 1] ~ /(^|\/)egrep$/) ? " -E" : ""
   for (k = a; k <= b; k++) {
     x = tkw[k]
     if (!fim && x == "--") { fim = 1; continue }
@@ -297,9 +343,15 @@ function grep_le_plano(a, b,   k, x, n, c, ch, resto, fixo, rec, np, tempat, fim
       if (x ~ /^--/) {
         if (x == "--fixed-strings") fixo = 1
         else if (x == "--recursive" || x == "--dereference-recursive") rec = 1
+        else if (x == "--ignore-case") flags = flags " -i"
+        else if (x == "--word-regexp") flags = flags " -w"
+        else if (x == "--line-regexp") flags = flags " -x"
+        else if (x == "--extended-regexp") flags = flags " -E"
+        else if (x == "--perl-regexp") flags = flags " -P"
+        else if (x == "--invert-match" || x == "--files-without-match") inv = 1
         else if (x ~ /^--regexp=/) { gpat[++np] = substr(x, 10); tempat = 1 }
         else if (x == "--regexp") { k++; gpat[++np] = tkw[k]; tempat = 1 }
-        else if (x ~ /^--file(=|$)/) { if (x == "--file") k++; gpat[++np] = "^"; tempat = 1 }
+        else if (x ~ /^--file(=|$)/) { if (x == "--file") k++; gpat[++np] = "^"; deArquivo[np] = 1; tempat = 1 }
         else if (x ~ /^--(max-count|after-context|before-context|include|exclude|exclude-dir)$/) k++
         continue
       }
@@ -308,32 +360,115 @@ function grep_le_plano(a, b,   k, x, n, c, ch, resto, fixo, rec, np, tempat, fim
         ch = substr(x, c, 1)
         if (ch == "F") fixo = 1
         else if (ch == "r" || ch == "R") rec = 1
+        else if (ch == "i" || ch == "y") flags = flags " -i"
+        else if (ch ~ /[wxEP]/) flags = flags " -" ch
+        else if (ch == "v" || ch == "L") inv = 1
         else if (ch ~ /[efmABCdD]/) {
           resto = substr(x, c + 1)
           if (resto == "") { k++; resto = tkw[k] }
           if (ch == "e") { gpat[++np] = resto; tempat = 1 }
-          else if (ch == "f") { gpat[++np] = "^"; tempat = 1 }
+          else if (ch == "f") { gpat[++np] = "^"; deArquivo[np] = 1; tempat = 1 }
           break
         }
       }
       continue
     }
     if (!tempat) { gpat[++np] = x; tempat = 1; continue }
-    f = x
-    if (index(f, "$") == 1) {
-      v = substr(f, 2)
-      sub(/^[{]/, "", v); sub(/[}]$/, "", v)
-      if (v in vars) f = vars[v]
-    }
-    pn = f; sub(/^.*\//, "", pn)
-    if (pn == pnc ".md" || (rec && ancestral_do_plano(f))) le = 1
+    # So o arquivo de entrada tira o `grep` do cano: o `-`, o destino do `>` e o proprio `>` nao sao.
+    if (pula) pula = 0
+    else if (!tkq[k] && x ~ /^[0-9]*>/) pula = (x ~ /^[0-9]*>+$/)
+    else if (x != "-" && x != "/dev/stdin") nf++
+    f = arquivo_da_palavra(x)
+    if (eh_o_plano(f) || (rec && ancestral_do_plano(f))) le = 1
   }
+  if (cano && !rec && nf == 0) le = 1
   if (!le) return 0
   for (k = 1; k <= np; k++)
     if (fixo || !(index(gpat[k], "^") || index(gpat[k], "["))) return 1
+  if (!inv)
+    for (k = 1; k <= np; k++)
+      if (!(k in deArquivo) && casa_na_linha(gpat[k], flags, linha)) return 2
   return 0
 }
-function verifica_item(quem, s,   i, j, m, ini, cmd, v, nome) {
+# Modelo de projeto: arquivo sob pecas/, de nome fora de `*.test.*`, com uma linha que comeca por
+# `# TEMPLATE` nas cinco primeiras. No projeto instalado nao ha pecas/, e nada ali conta.
+function eh_modelo(f,   nome, cam, l, n, achou) {
+  if (index(f, base "/") == 1) f = substr(f, length(base) + 2)
+  sub(/^(\.\/)+/, "", f)
+  nome = f; sub(/^.*\//, "", nome)
+  if (index(f, "pecas/") != 1 || nome ~ /[.]test[.]/ || ehdir(f)) return 0
+  cam = base "/" f
+  achou = 0
+  for (n = 1; n <= 5 && !achou && (getline l < cam) > 0; n++) achou = (index(l, "# TEMPLATE") == 1)
+  close(cam)
+  return achou
+}
+# O trecho de cada `$(...)` fora de aspas simples, em v[1..n]: o que esta ali tambem se executa.
+function substituicoes(s, v,   n, i, k, c, q, qq, d, prof, nv) {
+  n = length(s); q = ""; nv = 0
+  for (i = 1; i <= n; i++) {
+    c = substr(s, i, 1)
+    if (q == "\047") { if (c == q) q = ""; continue }
+    if (c == "\\") { i++; continue }
+    if (c == "\047" && q == "") { q = c; continue }
+    if (c == "\"") { q = (q == "") ? c : ""; continue }
+    if (c != "$" || substr(s, i + 1, 1) != "(") continue
+    prof = 1; qq = ""
+    for (k = i + 2; k <= n; k++) {
+      d = substr(s, k, 1)
+      if (qq != "") { if (d == qq) qq = ""; continue }
+      if (d == "\047" || d == "\"") qq = d
+      else if (d == "(") prof++
+      else if (d == ")" && --prof == 0) break
+    }
+    v[++nv] = substr(s, i + 2, k - i - 2)
+    i = k
+  }
+  return nv
+}
+# O primeiro modelo de projeto que o item executa, ou "": o arquivo depois de `sh`, `bash`, `python3` ou
+# `node`, ou chamado por `./`. Ler com `grep`, `cat` ou `sed` nao conta, nem o `-n` que so confere a
+# sintaxe. Depois de um `cd` o caminho relativo ja nao se sabe de onde e, e a conferencia para.
+function modelo_executado(s,   i, j, m, k, w, x, cmd, f, nv, v, r) {
+  nv = substituicoes(s, v)
+  palavras_do_item(s)
+  for (i = 1; i <= ntk; i = j + 1) {
+    for (j = i; j <= ntk && !tko[j]; j++) ;
+    w = ""
+    for (m = i; m < j; m++) {
+      w = tkw[m]
+      sub(/^[(]+/, "", w)
+      if (w != "" && w !~ /^(!|[{]|if|then|else|elif|while|until|do|time|exec|command|export|readonly)$/ && w !~ /^[A-Za-z_][A-Za-z0-9_]*=/) break
+    }
+    if (m >= j) continue
+    if (w == "cd" || w == "pushd") return ""
+    cmd = w
+    sub(/^.*\//, "", cmd)
+    f = ""
+    if (cmd ~ /^(sh|bash|python3|node)$/) {
+      for (k = m + 1; k < j; k++) {
+        x = tkw[k]
+        if (!tkq[k] && x ~ /^[0-9]*>/) { if (x ~ /^[0-9]*>+$/) k++; continue }
+        if (x == "<") continue
+        if (x !~ /^-/) { f = x; break }
+        if ((cmd == "sh" || cmd == "bash") && x ~ /^-[A-Za-z]*[cns]/) break
+        if (cmd == "python3" && x ~ /^-[cm]/) break
+        if (cmd == "node" && x ~ /^(-e|-p|-c|--eval|--print|--check)(=|$)/) break
+        if (x ~ /^(-o|-W|-X|-r|--require)$/) k++
+      }
+    } else if (index(w, "./") == 1) f = w
+    sub(/[)]+$/, "", f)
+    f = arquivo_da_palavra(f)
+    if (f != "" && eh_modelo(f)) return f
+  }
+  for (k = 1; k <= nv; k++) {
+    r = modelo_executado(v[k])
+    if (r != "") return r
+  }
+  return ""
+}
+# O item de verificacao (da tarefa ou do AC): s e o comando e linha, a linha do plano onde ele esta.
+function verifica_item(quem, s, linha,   i, j, m, ini, cmd, v, nome, r, cano, nega, comeco) {
   palavras_do_item(s)
   split("", vars)
   ini = 1
@@ -349,23 +484,68 @@ function verifica_item(quem, s,   i, j, m, ini, cmd, v, nome) {
     }
     ini = 0
   }
-  i = 1
+  i = 1; cano = 0; nega = 0; comeco = 1
   while (i <= ntk) {
     j = i
     while (j <= ntk && !tko[j]) j++
     m = i
     while (m < j && tkw[m] ~ /^[A-Za-z_][A-Za-z0-9_]*=/) m++
+    # O `!` no comeco nega o pipeline inteiro: o `! cat <plano> | grep` prova ausencia.
+    if (comeco) nega = (m < j && tkw[m] == "!")
+    r = 0
     if (m < j) {
       cmd = tkw[m]
       sub(/^.*\//, "", cmd)
       if (tkw[m] != "!" && (cmd == "grep" || cmd == "egrep" || cmd == "fgrep"))
-        if (grep_le_plano(m + 1, j - 1)) {
-          erro(quem ": verificação lê o próprio plano com padrão sem âncora: sempre casa")
-          return
-        }
+        r = grep_le_plano(m + 1, j - 1, cano && !nega, linha)
     }
+    if (r) {
+      erro(quem ": verificação lê o próprio plano com padrão " (r == 1 ? "sem âncora" : "que casa com a própria linha") ": sempre casa (verificacao-casa-consigo)")
+      break
+    }
+    comeco = !(j <= ntk && tkw[j] == "|")
+    cano = (!comeco && m < j && cat_le_plano(m, j - 1))
     i = j + 1
   }
+  r = modelo_executado(s)
+  if (r != "")
+    erro(quem ": verificação executa modelo de projeto: " r " tem o cabeçalho `# TEMPLATE` e não roda no kit; leia-o com grep, cat ou sed (verifica-impossivel-no-kit)")
+}
+# O arquivo f mudou em commit posterior ao ultimo do plano? Sem git, ou com o plano sem commit, nao.
+function mudou_depois_do_plano(f,   git, cmd, l) {
+  if (f in mudou) return mudou[f]
+  git = "unset GIT_DIR GIT_WORK_TREE; git -C " aspas(base) " log -1 --format=%H "
+  if (!viu_commit) {
+    viu_commit = 1
+    cmd = git "-- " aspas(arquivo) " 2>/dev/null"
+    if ((cmd | getline l) > 0) commit_plano = l
+    close(cmd)
+  }
+  mudou[f] = 0
+  if (commit_plano != "") {
+    cmd = git commit_plano "..HEAD -- " aspas(f) " 2>/dev/null"
+    if ((cmd | getline l) > 0) mudou[f] = 1
+    close(cmd)
+  }
+  return mudou[f]
+}
+# linha-citada-defasada: a tarefa pendente que cita `arquivo:N` de arquivo mudado depois do plano. Uma
+# linha por tarefa, com ate 3 citacoes e o total.
+function confere_linhas_citadas(i,   resto, s, f, n, lista, ja) {
+  resto = textotarefa[i]
+  n = 0; lista = ""
+  while (match(resto, /[A-Za-z0-9_.\/-]+:[0-9]+/)) {
+    s = substr(resto, RSTART, RLENGTH)
+    resto = substr(resto, RSTART + RLENGTH)
+    f = s
+    sub(/:[0-9]+$/, "", f)
+    sub(/^(\.\/)+/, "", f)
+    if (s in ja || f !~ /[.\/]/ || f ~ /^\// || !mudou_depois_do_plano(f)) continue
+    ja[s] = 1
+    if (++n <= 3) lista = lista (lista == "" ? "" : ", ") s
+  }
+  if (n > 0)
+    aviso_classe("linha-citada-defasada", tid[i] ": cita linha de arquivo que mudou depois do último commit do plano: " lista (n > 3 ? " (" n " no total)" : "") "; cite o texto, não o número")
 }
 function overlap(a, b) {
   a = trim(a); b = trim(b)
@@ -397,7 +577,7 @@ function flush(   i, n, p, c, x, fonte, achou) {
   if (verifica[atual] == "-")
     erro(tid[atual] ": verifica nao pode ser -")
   else if (verifica[atual] != "" && status[atual] != "concluida")
-    verifica_item(tid[atual], verifica[atual])
+    verifica_item(tid[atual], verifica[atual], linhaverifica[atual])
   if (prova[atual] ~ /TODO|similar a tarefa|similar à tarefa|ajustar conforme/)
     erro(tid[atual] ": prova com placeholder")
   if (verifica[atual] ~ /TODO|similar a tarefa|similar à tarefa|ajustar conforme/)
@@ -494,6 +674,7 @@ BEGIN {
   }
   close(base "/spec/trava.txt")
   semcat = 0
+  navisos = 0; viu_commit = 0; commit_plano = ""
   if (catalogo != "") {
     while ((getline tl < catalogo) > 0)
       if (tl ~ /^### /) classes[trim(substr(tl, 5))] = 1
@@ -554,7 +735,7 @@ BEGIN {
           nitem[curac]++
           # Cada trecho entre crases e um comando: o item com dois comandos (`a` e `b`) se confere por trecho.
           ncm = split(chk, cmdi, "`")
-          for (cm = 2; cm <= ncm; cm += 2) { itac[++nitm] = curac; ittx[nitm] = cmdi[cm] }
+          for (cm = 2; cm <= ncm; cm += 2) { itac[++nitm] = curac; ittx[nitm] = cmdi[cm]; itlinha[nitm] = line }
         }
       }
       else if (chk ~ /^[ \t]*[-*][ \t]+(\*\*)?Então(\*\*)?[ \t,:]/) { nentao[curac]++; nclaus[curac]++ }
@@ -629,6 +810,7 @@ BEGIN {
       }
       else erro("campo de cabecalho desconhecido: " campo)
     } else {
+      textotarefa[atual] = textotarefa[atual] " " valor
       if (campo !~ /^(refs|depende|escreve|possui|le|contexto|prova|verifica|executor|decidir|motivo_depende|frente|justificativa_pleno)$/) {
         erro(tid[atual] ": campo desconhecido: " campo)
       } else if (++visto_t[atual, campo] > 1) {
@@ -640,7 +822,7 @@ BEGIN {
       else if (campo == "le") le[atual] = valor
       else if (campo == "contexto") contexto[atual] = valor
       else if (campo == "prova") prova[atual] = valor
-      else if (campo == "verifica") verifica[atual] = valor
+      else if (campo == "verifica") { verifica[atual] = valor; linhaverifica[atual] = line }
       else if (campo == "executor") executor[atual] = valor
       else if (campo == "motivo_depende") motivo_depende[atual] = valor
       else if (campo == "decidir") decidir[atual] = valor
@@ -886,7 +1068,7 @@ END {
   }
   # D17: o item de verificacao do AC aberto que le o proprio plano com padrao sem ancora (o AC concluido
   # passa, como nas outras conferencias).
-  for (i = 1; i <= nitm; i++) if (itac[i] in aberto) verifica_item(itac[i], ittx[i])
+  for (i = 1; i <= nitm; i++) if (itac[i] in aberto) verifica_item(itac[i], ittx[i], itlinha[i])
   if (antigo != "") aviso = aviso (aviso == "" ? "" : "; ") "formato antigo: " antigo " sem Verificação:"
 
   # O degrau (D3 a D5): a forma do `decidir` e o tamanho do `pleno`, na tarefa aberta. A concluida
@@ -984,6 +1166,8 @@ END {
   }
 
   nome = arquivo; sub(/^.*\//, "", nome)
+  if (nerros == 0)
+    for (i = 1; i <= nt; i++) if (status[i] == "pendente") confere_linhas_citadas(i)
   if (nerros > 0) {
     for (e = 1; e <= nerros; e++) print "FALHA  " nome ": " erros[e]
     print "plano vermelho: " nerros " falha(s) em " nome
@@ -992,6 +1176,7 @@ END {
 
   printf "plano ok: %s: %d tarefas, %d etapas, etapa 1 com %d (limite %d), caminho critico %d\n", nome, nt, maxetapa, largura[1], limite, maxetapa
   if (aviso != "") print "AVISO  " nome ": " aviso
+  for (k = 1; k <= navisos; k++) print "AVISO  " nome ": " avisos[k]
   if (semcat) print "AVISO  " nome ": sem catalogo de erros de montagem; classe nao conferida em " semcat " comunicado(s)"
   linha = ""
   nl = split("mecanico pleno sessao", exs, " ")

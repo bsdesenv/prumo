@@ -341,7 +341,7 @@ $saida
   gp_conf "dois --regexp: o sem âncora cai" 1 "$CASO_ERRO"
   gp_plano "$(gp_t T-001 src/a.ts)" '`grep -q -e "^Verificação" -e "Verificaçã[o]:" docs/plans/caso.md`'
   gp_conf "dois -e, os dois com âncora, passam" 0 'plano ok'
-  gp_plano "$(gp_t T-001 src/a.ts)" '`grep -q -E "^Verificação|Então" docs/plans/caso.md`'
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep -q -E "^Verificação|Ent(ã)o" docs/plans/caso.md`'
   gp_conf "um padrão só com ^ e | passa (a alternância dentro de um padrão fica fora da regra)" 0 'plano ok'
   # `export` e `readonly` atribuem o caminho do plano, e `grep -r` sobre a pasta que o contem le o plano.
   gp_plano "$(gp_t T-001 src/a.ts)" '`export P=docs/plans/caso.md; grep -q "Então" $P`'
@@ -805,6 +805,119 @@ $mt_saida"
   done
   ab_igual montagem-ordem-cronologica "261030-antes 261205-depois " "$(mt_ordem)"
   rm -r "$mt_d"
+
+  # verificacao-casa-consigo, o que se soma a D17: a classe no fim da mensagem, o padrao que casa com a
+  # propria linha e o plano que chega pelo cano. Os casos nomeados tem fixture, no molde de mg_novo.
+  gp_novo
+  VC_ANCORA='AC-001: verificação lê o próprio plano com padrão sem âncora: sempre casa (verificacao-casa-consigo)'
+  VC_LINHA='AC-001: verificação lê o próprio plano com padrão que casa com a própria linha: sempre casa (verificacao-casa-consigo)'
+  vc() { gp_plano "$(gp_t T-001 src/a.ts)" "\`$2\`"; gp_conf "verificacao-casa-consigo: $1" "$3" "$4"; }
+  vc "a mensagem da D17 leva a classe" 'grep -q Então docs/plans/caso.md' 1 "$VC_ANCORA"
+  vc "a alternância que casa com a linha" 'grep -q -E "^Verificação|Então" docs/plans/caso.md' 1 "$VC_LINHA"
+  vc "o egrep vale como -E" 'egrep -q "^Verificação|Então" docs/plans/caso.md' 1 "$VC_LINHA"
+  vc "o \\. entre aspas duplas segue literal" 'grep -q "plans\.caso.*[m]" docs/plans/caso.md' 0 'plano ok'
+  vc "! grep com curinga passa" '! grep -q "Verificação.*[:]" docs/plans/caso.md' 0 'plano ok'
+  vc "o -v é filtro e não se aplica à linha" 'grep -v "^#" docs/plans/caso.md | wc -l' 0 'plano ok'
+  vc "o padrão de -f não se conhece" 'grep -q -f padroes.txt docs/plans/caso.md' 0 'plano ok'
+  vc "o 2>/dev/null não solta o cano" 'cat docs/plans/caso.md | grep -q Então 2>/dev/null' 1 "$VC_ANCORA"
+  vc "o - lê o cano" 'cat docs/plans/caso.md | grep -q Então -' 1 "$VC_ANCORA"
+  vc "! cat | grep prova ausência e passa" '! cat docs/plans/caso.md | grep -q Então' 0 'plano ok'
+  vc "o grep com arquivo próprio não lê o cano" 'cat docs/plans/caso.md | grep -q Então src/a.ts' 0 'plano ok'
+  vc "o cat de outro arquivo passa" 'cat docs/plans/outro.md | grep -q Então' 0 'plano ok'
+  vc "|| não é cano" 'cat docs/plans/caso.md || grep -q Então' 0 'plano ok'
+  vc "o filtro no meio do cano tira a linha" 'cat docs/plans/caso.md | grep -v "^[0-9]" | grep -q Então' 0 'plano ok'
+  vc "o cat com padrão ancorado fora da linha passa" 'cat docs/plans/caso.md | grep -q "^Verificação"' 0 'plano ok'
+  gp_fim
+
+  # Molde dos casos de checagem por classe de montagem (D3): o plano e a fixture
+  # fixtures/montagem/<caso>.md, copiada para um projeto em mktemp, e o que a checagem le (arquivos, git)
+  # monta-se em volta dela. Depois, `conferir` com o codigo, o que sai e o que nao pode sair.
+  mg_novo() {
+    mg_d=$(mktemp -d); mkdir -p "$mg_d/.git" "$mg_d/docs/plans"
+    cp "$DIR/fixtures/montagem/$1.md" "$mg_d/docs/plans/"
+    mg_f="$mg_d/docs/plans/$1.md"
+  }
+  mg_conf() { conferir "$DIR"/verificar-plano.sh "$mg_f" "$@"; }
+  mg_fim() { rm -rf "$mg_d"; }
+
+  # verifica-impossivel-no-kit: o modelo e o arquivo sob pecas/, fora de `*.test.*`, com `# TEMPLATE`
+  # nas cinco primeiras linhas. vk_arq grava o arquivo com o cabecalho na linha pedida.
+  vk_arq() {
+    mkdir -p "$(dirname "$mg_d/$1")"
+    { vk_n=1; while [ "$vk_n" -lt "$2" ]; do echo '#'; vk_n=$((vk_n + 1)); done; echo '# TEMPLATE. Copiar.'; } > "$mg_d/$1"
+  }
+  vk_modelos() {
+    vk_arq pecas/modelos/porta.sh 4
+    vk_arq pecas/modelos/porta.py 2
+    vk_arq pecas/modelos/porta.js 5
+    vk_arq pecas/modelos/tarde.sh 6
+    vk_arq spec/_fontes/porta.sh 4
+    printf '# pronto, sem o # TEMPLATE no comeco da linha\n' > "$mg_d/pecas/modelos/pronto.sh"
+  }
+  vk_erro() { printf '%s: verificação executa modelo de projeto: %s tem o cabeçalho `# TEMPLATE`' "$1" "$2"; }
+  mg_novo verifica-impossivel-no-kit; vk_modelos
+  mg_conf "$(vk_erro T-001 pecas/modelos/porta.sh)
+$(vk_erro T-002 ./pecas/modelos/porta.sh)
+$(vk_erro T-003 pecas/modelos/porta.py)
+$(vk_erro T-004 pecas/modelos/porta.js)
+$(vk_erro AC-001 pecas/modelos/porta.sh)
+(verifica-impossivel-no-kit)
+plano vermelho: 5 falha(s)" 1
+  mg_fim
+  mg_novo verifica-impossivel-no-kit-leitura-passa; vk_modelos
+  mg_conf "plano ok: verifica-impossivel-no-kit-leitura-passa.md" 0 "verifica-impossivel-no-kit)"
+  mg_fim
+  # O teste com o cabecalho roda no kit, e o que traz o marcador do nome como dado tambem. O marcador vai
+  # partido para o instalador nao o contar como lacuna deste harness.
+  mg_novo verifica-impossivel-no-kit-teste-passa
+  vk_arq pecas/scripts/verificar.test.sh 4
+  vk_arq pecas/hooks/versionamento.test.sh 5
+  mkdir -p "$mg_d/tests"; printf '# <NOME DO %s>\n' PROJETO > "$mg_d/tests/etapa.test.py"
+  mg_conf "plano ok: verifica-impossivel-no-kit-teste-passa.md" 0 "verifica-impossivel-no-kit)"
+  mg_fim
+  gp_novo
+  mkdir -p "$gp_d/pecas/modelos"
+  printf '#!/bin/sh\n# TEMPLATE. Copiar.\n' > "$gp_d/pecas/modelos/porta.sh"
+  vk() { gp_plano "$(gp_t T-001 src/a.ts - - "$2" "${5:-pendente}")"; gp_conf "verifica-impossivel-no-kit: $1" "$3" "$4"; }
+  vk "o comando depois de if" 'if sh pecas/modelos/porta.sh; then true; fi' 1 '(verifica-impossivel-no-kit)'
+  vk "o caminho absoluto na raiz" "sh $gp_d/pecas/modelos/porta.sh" 1 '(verifica-impossivel-no-kit)'
+  vk "depois de cd o caminho não se resolve" 'cd /tmp && sh pecas/modelos/porta.sh' 0 'plano ok'
+  vk "o nome do arquivo como texto passa" "echo 'sh pecas/modelos/porta.sh'" 0 'plano ok'
+  vk "a tarefa concluída fica de fora" 'sh pecas/modelos/porta.sh' 0 'plano ok' concluida
+  gp_fim
+
+  mg_novo verificacao-casa-consigo-curinga
+  mg_conf "AC-001: verificação lê o próprio plano com padrão que casa com a própria linha: sempre casa (verificacao-casa-consigo)
+T-001: verificação lê o próprio plano com padrão que casa com a própria linha: sempre casa (verificacao-casa-consigo)
+plano vermelho: 2 falha(s)" 1
+  mg_fim
+  mg_novo verificacao-casa-consigo-cat
+  mg_conf "AC-001: verificação lê o próprio plano com padrão sem âncora: sempre casa (verificacao-casa-consigo)
+T-001: verificação lê o próprio plano com padrão sem âncora: sempre casa (verificacao-casa-consigo)
+T-002: verificação lê o próprio plano com padrão que casa com a própria linha: sempre casa (verificacao-casa-consigo)
+plano vermelho: 3 falha(s)" 1
+  mg_fim
+
+  # linha-citada-defasada: responde ao estado do git. Fora dele nao sai.
+  lc_git() {
+    (unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+      git -C "$mg_d" -c user.email=harness@local -c user.name=harness -c core.hooksPath=/dev/null \
+        -c commit.gpgsign=false "$@") > /dev/null 2>&1
+  }
+  mg_novo linha-citada-defasada
+  mkdir -p "$mg_d/src"; echo um > "$mg_d/src/a.sh"; echo um > "$mg_d/src/b.sh"
+  mg_conf "plano ok: linha-citada-defasada.md" 0 "(linha-citada-defasada)"
+  rmdir "$mg_d/.git"; lc_git init -q; lc_git add -A; lc_git commit -qm plano
+  mg_conf "plano ok: linha-citada-defasada.md" 0 "(linha-citada-defasada)"
+  echo dois >> "$mg_d/src/a.sh"
+  mg_conf "plano ok: linha-citada-defasada.md" 0 "(linha-citada-defasada)"
+  lc_git commit -qam muda
+  mg_conf "AVISO  linha-citada-defasada.md: T-001: cita linha de arquivo que mudou depois do último commit do plano: src/a.sh:3, ./src/a.sh:1; cite o texto, não o número (linha-citada-defasada)" 0 "T-002: cita"
+  mg_conf "plano ok: linha-citada-defasada.md" 0 "T-003: cita"
+  # O plano commitado depois da mudanca volta a calar.
+  echo >> "$mg_f"; lc_git commit -qam revisa
+  mg_conf "plano ok: linha-citada-defasada.md" 0 "(linha-citada-defasada)"
+  mg_fim
 
   rm -r "$ISOLADO"
 else

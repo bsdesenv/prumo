@@ -408,7 +408,7 @@ justificativa: 11 tarefas; abrem juntas as que escrevem arquivos disjuntos (vali
 - executor: pleno
 - decidir: trava: onde o validador roda o conteúdo novo (cópia temporária na pasta do plano, para a conferência conjunta, ou outro caminho que o validador aceite)
 
-### T-1604 — O validador checa as classes de referência [pendente]
+### T-1604 — O validador checa as classes de referência [concluida]
 - refs: AC-1605
 - depende: T-1600
 - motivo_depende: o mesmo par de arquivos do validador e do teste
@@ -549,6 +549,8 @@ nova vira a classe `criterio-sem-inventario` do catálogo, de sentido (`juiz`), 
 ## Comunicados
 
 - **C-071226-1732-071226-cada-sinal-ensina-o-plano → 071226-cada-sinal-ensina-o-plano:** @a6c9349 MONTAGEM nova: o critério da checagem verifica-impossivel-no-kit da D3 (o arquivo executado traz o marcador do nome do projeto) não pega os modelos que o catálogo dá como exemplo, cujos placeholders são outros (pecas/scripts/verificar-template.sh:34), e alcança testes do kit que trazem o marcador como dado e rodam no kit (tests/etapa.test.py); docs/plans/071226-cada-sinal-ensina-o-plano.md:74 e o AC-1605; a T-1604 para até o dono corrigir o critério na origem.
+- **fechado: C-071226-1732-071226-cada-sinal-ensina-o-plano · 07/12/2026:** @562903f 1a8fb10
+- **C-071226-1831-071226-cada-sinal-ensina-o-plano → 071226-cada-sinal-ensina-o-plano:** @562903f MONTAGEM nova: o inventário da emenda 1 (## Conferência, parágrafo Emenda 1, e o contexto: da T-1604) dá os cinco verificar-*.sh como os modelos que o critério pega, mas o `git grep -n '^# TEMPLATE' -- pecas` traz também pecas/ci/release-github.yml:4 e pecas/ci/release-gitlab.yml:4, sob pecas/, fora de *.test.*, com o cabeçalho na linha 4: o critério da D3 também os pega (num plano que executa todo arquivo da lista saem 7 FALHA, não 5); a T-1604 segue o critério tal qual, e nenhum plano aberto muda de resultado.
 
 ## Execução
 Medida da cadeia pelo Bash (opencode): 07/12/2026, opencode 1.19.5, numa pasta temporária, com as peças do kit `condutor` (`mode: subagent`, `task` negado), `etapa` (`mode: all`) e `mecanico` como executor, só o modelo trocado, mais uma `sessao` descartável, sem `subagent_depth`; o modelo foi um provedor local de mentira (servidor OpenAI-compatível que lê o prompt de cada nível, emite a chamada seguinte e só repassa o resultado da ferramenta). Cadeia: sessão → `task` condutor → `Bash` `opencode run --agent etapa "siga"` → `task` mecanico → `Read` de um nonce aleatório (`N-3594aa4c`). Comando: `opencode run --agent sessao -m mock/m "siga"`. Saída: `CONDUTOR<-ETAPA<-N-3594aa4c`; código de saída 0. O condutor não recebeu a ferramenta `task`, a etapa rodou como `etapa` (cabeçalho `> etapa · m`) e o nonce só entrou no modelo pelo resultado do `Read` do executor. aninha pelo Bash: sim
