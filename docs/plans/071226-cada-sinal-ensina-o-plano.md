@@ -379,7 +379,7 @@ justificativa: 11 tarefas; abrem juntas as que escrevem arquivos disjuntos (vali
 - executor: mecanico
 - decidir: -
 
-### T-1602 — A cadeia do condutor no OpenCode, medida pelo Bash [pendente]
+### T-1602 — A cadeia do condutor no OpenCode, medida pelo Bash [concluida]
 - refs: AC-1603
 - depende: -
 - escreve: docs/plans/071226-cada-sinal-ensina-o-plano.md
@@ -531,3 +531,4 @@ Ao dono: somar ao `contexto:` da T-1600 e da T-1603 o que os dois CORRIGE dizem,
 ## Comunicados
 
 ## Execução
+Medida da cadeia pelo Bash (opencode): 07/12/2026, opencode 1.19.5, numa pasta temporária, com as peças do kit `condutor` (`mode: subagent`, `task` negado), `etapa` (`mode: all`) e `mecanico` como executor, só o modelo trocado, mais uma `sessao` descartável, sem `subagent_depth`; o modelo foi um provedor local de mentira (servidor OpenAI-compatível que lê o prompt de cada nível, emite a chamada seguinte e só repassa o resultado da ferramenta). Cadeia: sessão → `task` condutor → `Bash` `opencode run --agent etapa "siga"` → `task` mecanico → `Read` de um nonce aleatório (`N-3594aa4c`). Comando: `opencode run --agent sessao -m mock/m "siga"`. Saída: `CONDUTOR<-ETAPA<-N-3594aa4c`; código de saída 0. O condutor não recebeu a ferramenta `task`, a etapa rodou como `etapa` (cabeçalho `> etapa · m`) e o nonce só entrou no modelo pelo resultado do `Read` do executor. aninha pelo Bash: sim
