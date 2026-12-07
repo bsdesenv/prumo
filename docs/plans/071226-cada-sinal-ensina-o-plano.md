@@ -522,7 +522,7 @@ justificativa: 11 tarefas; abrem juntas as que escrevem arquivos disjuntos (vali
 - executor: mecanico
 - decidir: -
 
-### T-1612 — O aviso escreve-sem-o-teste mostra primeiro o teste estreito [pendente]
+### T-1612 — O aviso escreve-sem-o-teste mostra primeiro o teste estreito [concluida]
 - refs: AC-1606
 - depende: T-1605, T-1610
 - motivo_depende: o aviso que a T-1605 escreveu, no validador que a T-1610 também mexeu
