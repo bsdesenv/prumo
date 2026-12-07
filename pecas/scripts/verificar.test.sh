@@ -919,6 +919,22 @@ plano vermelho: 3 falha(s)" 1
   mg_conf "plano ok: linha-citada-defasada.md" 0 "(linha-citada-defasada)"
   mg_fim
 
+  # escreve-sem-o-teste: o teste versionado que traz o caminho exato de um arquivo do escreve, fora de todo escreve
+  # do plano. Fora do git nao sai; com o git, uma linha por tarefa, com ate 3 testes e o total. Pasta nao casa.
+  mg_novo escreve-sem-o-teste
+  mkdir -p "$mg_d/src/dir" "$mg_d/tests"
+  echo um > "$mg_d/src/a.sh"; echo um > "$mg_d/src/b.sh"; echo um > "$mg_d/src/c.sh"
+  echo 'sh src/a.sh' > "$mg_d/tests/a.test.sh"
+  echo 'sh src/b.sh' > "$mg_d/tests/b.test.sh"
+  for ec in 1 2 3 4; do echo 'sh src/c.sh' > "$mg_d/tests/c$ec.test.sh"; done
+  echo 'sh src/dir/x.sh' > "$mg_d/tests/d.test.sh"
+  mg_conf "plano ok: escreve-sem-o-teste.md" 0 "(escreve-sem-o-teste)"
+  rmdir "$mg_d/.git"; lc_git init -q; lc_git add -A; lc_git commit -qm plano
+  mg_conf "AVISO  escreve-sem-o-teste.md: T-001: teste fora de todo escreve do plano cita arquivo do escreve: tests/a.test.sh; inclua o teste no escreve da tarefa ou confira que ele segue valendo (escreve-sem-o-teste)
+AVISO  escreve-sem-o-teste.md: T-003: teste fora de todo escreve do plano cita arquivo do escreve: tests/c1.test.sh, tests/c2.test.sh, tests/c3.test.sh (4 no total); inclua o teste no escreve da tarefa ou confira que ele segue valendo (escreve-sem-o-teste)" 0 "T-002: teste fora"
+  mg_conf "plano ok: escreve-sem-o-teste.md" 0 "T-004: teste fora"
+  mg_fim
+
   rm -r "$ISOLADO"
 else
   printf 'aviso: verificar-plano.sh ausente; casos de plano pulados\n' >&2

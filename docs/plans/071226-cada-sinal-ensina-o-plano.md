@@ -422,7 +422,7 @@ justificativa: 11 tarefas; abrem juntas as que escrevem arquivos disjuntos (vali
 - executor: pleno
 - decidir: pergunta: o padrão se aplica à própria linha pelo `grep` do sistema, com as flags do item | pelo `match()` do awk, com o `-F` e o `-i` convertidos
 
-### T-1605 — O validador avisa o escreve sem o teste [pendente]
+### T-1605 — O validador avisa o escreve sem o teste [concluida]
 - refs: AC-1606
 - depende: T-1604
 - motivo_depende: o mesmo par de arquivos; repete o molde de AVISO e de fixture da T-1604

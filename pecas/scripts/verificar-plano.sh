@@ -16,7 +16,8 @@
 # verifica-impossivel-no-kit (a verificacao executa modelo de projeto: arquivo sob pecas/, fora de
 # `*.test.*`, com linha que comeca por `# TEMPLATE` nas cinco primeiras) e verificacao-casa-consigo
 # (procura no proprio plano o que sempre acha); AVISO linha-citada-defasada (tarefa pendente cita
-# `arquivo:N` de arquivo que mudou no git depois do plano).
+# `arquivo:N` de arquivo que mudou no git depois do plano); AVISO escreve-sem-o-teste (teste versionado que
+# cita o caminho exato de um arquivo do `escreve`, fora de todo `escreve` do plano).
 # O `--montagem` le o `## Comunicados` dos planos de docs/plans e spec/features, pela data do nome (o
 # formato de `docs/plans/<...>-` no spec/convencoes-processo.md, DDMMAA sem ele), e imprime:
 #   montagem <plano> <total> <classe>=<n>...      uma por plano com caso
@@ -546,6 +547,59 @@ function confere_linhas_citadas(i,   resto, s, f, n, lista, ja) {
   }
   if (n > 0)
     aviso_classe("linha-citada-defasada", tid[i] ": cita linha de arquivo que mudou depois do último commit do plano: " lista (n > 3 ? " (" n " no total)" : "") "; cite o texto, não o número")
+}
+# escreve-sem-o-teste: o teste versionado (`*.test.*` ou sob `tests/`, do git) que traz o caminho exato de um
+# arquivo do `escreve` de uma tarefa, e que nao esta em nenhum `escreve` do plano. Uma linha por tarefa, com ate
+# 3 testes e o total. Pasta no `escreve` nao casa: so o arquivo. Fora do git, o `ls-files` sai vazio.
+# ache_caminho: o caminho p aparece em s inteiro, nao como pedaco de outro nome; `./` na frente conta.
+function ache_caminho(s, p,   off, pos, antes, c, lb, r, rb) {
+  off = 0
+  while ((pos = index(substr(s, off + 1), p)) > 0) {
+    pos += off
+    off = pos
+    antes = (pos > 1) ? substr(s, pos - 1, 1) : ""
+    lb = (antes == "" || antes !~ /[A-Za-z0-9_.\/-]/)
+    if (!lb && antes == "/" && pos > 2 && substr(s, pos - 2, 1) == ".") {
+      c = (pos > 3) ? substr(s, pos - 3, 1) : ""
+      lb = (c == "" || c !~ /[A-Za-z0-9_.\/-]/)
+    }
+    r = substr(s, pos + length(p))
+    rb = (r == "" || r ~ /^[^A-Za-z0-9_.\/-]/ || r ~ /^\.([^A-Za-z0-9_.\/-]|$)/)
+    if (lb && rb) return 1
+  }
+  return 0
+}
+function confere_escreve_sem_teste(   cmd, t, b, i, x, k, p, s, l, dentro, key, narq, arqp, arqt, ja, tl, ntl) {
+  narq = 0
+  for (i = 1; i <= nt; i++) for (x = 1; x <= nw[i]; x++) {
+    p = w[i, x]
+    if (p == "" || p == "-" || ehdir(p)) continue
+    arqp[++narq] = p; arqt[narq] = i
+  }
+  if (narq == 0) return
+  cmd = "unset GIT_DIR GIT_WORK_TREE; git -C " aspas(base) " ls-files 2>/dev/null"
+  while ((cmd | getline t) > 0) {
+    b = t; sub(/^.*\//, "", b)
+    if (b !~ /\.test\./ && t !~ /(^|\/)tests\//) continue
+    dentro = 0
+    for (i = 1; i <= nt && !dentro; i++)
+      for (x = 1; x <= nw[i] && !dentro; x++)
+        if (w[i, x] != "" && overlap(w[i, x], t)) dentro = 1
+    if (dentro) continue
+    s = ""
+    while ((getline l < (base "/" t)) > 0) s = s "\n" l
+    close(base "/" t)
+    for (k = 1; k <= narq; k++) {
+      key = arqt[k] SUBSEP t
+      if ((key in ja) || !ache_caminho(s, arqp[k])) continue
+      ja[key] = 1
+      if (++ntl[arqt[k]] <= 3) tl[arqt[k]] = tl[arqt[k]] (tl[arqt[k]] == "" ? "" : ", ") t
+    }
+  }
+  close(cmd)
+  for (i = 1; i <= nt; i++)
+    if (ntl[i] > 0)
+      aviso_classe("escreve-sem-o-teste", tid[i] ": teste fora de todo escreve do plano cita arquivo do escreve: " tl[i] (ntl[i] > 3 ? " (" ntl[i] " no total)" : "") "; inclua o teste no escreve da tarefa ou confira que ele segue valendo")
 }
 function overlap(a, b) {
   a = trim(a); b = trim(b)
@@ -1168,6 +1222,7 @@ END {
   nome = arquivo; sub(/^.*\//, "", nome)
   if (nerros == 0)
     for (i = 1; i <= nt; i++) if (status[i] == "pendente") confere_linhas_citadas(i)
+  if (nerros == 0) confere_escreve_sem_teste()
   if (nerros > 0) {
     for (e = 1; e <= nerros; e++) print "FALHA  " nome ": " erros[e]
     print "plano vermelho: " nerros " falha(s) em " nome
