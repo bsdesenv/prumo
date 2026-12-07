@@ -2,10 +2,10 @@
 
 > **Antes da T-900: um juiz Opus só sobre a emenda 3 (`git diff e084a47 -- docs/plans/051226-2-frentes-sem-brecha.md`), com as lentes de trava e coerência, teto de 12 turnos e até 6 achados. A triagem é da sessão, e as correções vão a um pleno. Sem cruzado e sem fechamento, salvo bloqueio. É o contraditório proporcional, decisão do dono em 06/12/2026; os 13 juízes da rodada de 05/12 caíram no limite sem veredito.**
 >
-> 05/12/2026 · kit `prumo` · arquivo vivo · status: aprovado em 05/12/2026 · devs: 2 · frentes 0, 1 e 2 ·
+> 05/12/2026 · kit `prumo` · arquivo vivo · status: concluído em 07/12/2026 · devs: 2 · frentes 0, 1 e 2 ·
 > depois: 051226-1-orientar-o-uso (D12) ·
 > derivados: 051226-2-frentes-sem-brecha/ (D19) ·
-> pode sair: não — proposto, nada executado ·
+> pode sair: sim — concluído em 07/12/2026 ·
 > Pedido do dono: dividir o trabalho entre N devs e N frentes, em um ou vários planos ao mesmo tempo,
 > sem brecha, por mecanismo do kit testado, valendo para todo projeto que instala o prumo. Nasce das
 > provas da fase do [041226-5](041226-5-componentes-do-atualizar.md), em que duas frentes rodaram em

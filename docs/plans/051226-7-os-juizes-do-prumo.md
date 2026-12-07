@@ -5,7 +5,7 @@
 > enxerga, e a lente de regressão sai, porque a suíte é o portão. Premissa do dono: máxima economia de tokens, mantendo a
 > qualidade.**
 >
-> 05/12/2026 · kit `prumo` · arquivo vivo · status: aprovado em 06/12/2026 · devs: 1 ·
+> 05/12/2026 · kit `prumo` · arquivo vivo · status: concluído em 07/12/2026 · devs: 1 ·
 > depois: 051226-2-frentes-sem-brecha (fechado em 07/12/2026, HEAD 7014a80: as 30 tarefas concluídas, e o campo `depois:`
 > e a conferência conjunta dos planos abertos já estão no validador. Este plano escreve arquivos que o 051226-2 escreveu
 > e deixou na `desenv`: `pecas/spec/SKILL.md`, `pecas/spec/templates/roteamento.md`, `instalador/modelos.py`,

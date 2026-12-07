@@ -2,7 +2,7 @@
 
 > **Conferência adiada para a vez deste plano: contraditório proporcional ao risco e perto da execução, por decisão do dono em 06/12/2026.**
 >
-> 05/12/2026 · kit `prumo` · arquivo vivo · status: aprovado em 06/12/2026 · devs: 1 ·
+> 05/12/2026 · kit `prumo` · arquivo vivo · status: concluído em 06/12/2026; os pontos (a) a (f) ao dono seguem no 071226-2-o-atrito-da-execucao · devs: 1 ·
 > Frente B da otimização. O estudo da T-1200 roda na máquina onde está a transcrição f8f6f29c, que é a da
 > fase do [041226-5](041226-5-componentes-do-atualizar.md); a T-1201 roda em qualquer máquina.
 > Objetivo: a etapa é o executor mais caro, e o sinal de lote não muda o comportamento dela. Este plano mede e

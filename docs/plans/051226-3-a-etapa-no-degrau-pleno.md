@@ -2,7 +2,7 @@
 
 > **O ok do dono para gastar a cota do experimento veio em 06/12/2026; a T-1000 rodou e o desfecho está na `## Execução`.**
 >
-> 05/12/2026 · kit `prumo` · arquivo vivo · status: aprovado em 05/12/2026 · devs: 1 ·
+> 05/12/2026 · kit `prumo` · arquivo vivo · status: concluído em 06/12/2026 · devs: 1 ·
 > branch `plano/frentes-sem-brecha`
 > Deixado como plano próprio pelo docs/plans/041226-6-o-leve-primeiro.md:307: "Experimento da etapa
 > no Sonnet: fica para um plano próprio, com a mesma tarefa rodada nos dois modelos." Objetivo: a máxima
