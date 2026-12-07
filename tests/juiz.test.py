@@ -5,11 +5,12 @@ Lê manutencao/agentes/juiz.md e, nos cabeçalhos, as quatro peças geradas em p
 termos-chave (o plano manda o sentido, não a vírgula), e cada checagem roda também sobre um texto sem a
 exigência, e tem de reprovar: é o que faz o caso poder falhar.
 """
+import json
 import os
 import re
 import sys
 
-AQUI = os.path.dirname(os.path.abspath(__file__))
+AQUI =os.path.dirname(os.path.abspath(__file__))
 RAIZ = os.path.dirname(AQUI)
 
 falhas = []
@@ -212,6 +213,40 @@ conferir("mutação: teto de 40 turnos, o cabeçalho não vale",
          not cabecalhos_ok({**CABECALHOS, ("opencode", "juiz-medio"): troca(CABECALHOS[("opencode", "juiz-medio")], r"steps: 20", "steps: 40")}))
 conferir("mutação: modelo trocado entre os papéis, o modelo não vale",
          not modelos_ok({**CABECALHOS, ("claude", "juiz-forte"): troca(CABECALHOS[("claude", "juiz-forte")], r"model: <MODELO_PRINCIPAL>", "model: <MODELO_PLENO>")}))
+
+# --- o manifesto copia os quatro juízes e o modelo, cada um com a origem, o sinal e as lacunas da D10 (AC-1506)
+ESPERADO_JUIZ = {
+    ".claude/agents/juiz-forte.md": ("pecas/claude/agents/juiz-forte.md", "claude", ["<NOME DO PROJETO>", "<MODELO_PRINCIPAL>"]),
+    ".claude/agents/juiz-medio.md": ("pecas/claude/agents/juiz-medio.md", "claude", ["<NOME DO PROJETO>", "<MODELO_PLENO>"]),
+    ".opencode/agents/juiz-forte.md": ("pecas/opencode/agents/juiz-forte.md", "opencode", ["<NOME DO PROJETO>", "<MODELO_PLENO>"]),
+    ".opencode/agents/juiz-medio.md": ("pecas/opencode/agents/juiz-medio.md", "opencode", ["<NOME DO PROJETO>", "<MODELO_PRINCIPAL>"]),
+    "spec/_fontes/juiz.md": ("pecas/spec/templates/juiz.md", "spec", []),
+}
+
+
+def manifesto_juizes(m):
+    """True se cada destino dos juízes e do modelo tem uma entrada, com a origem, o sinal e as lacunas esperadas."""
+    por_destino = {}
+    for chave in ("pecas", "instancias"):
+        for e in m[chave]:
+            por_destino.setdefault(e["destino"], []).append(e)
+    for destino, (origem, sinal, lacunas) in ESPERADO_JUIZ.items():
+        achados = por_destino.get(destino, [])
+        if len(achados) != 1 or achados[0]["origem"] != origem or achados[0]["sinal"] != sinal \
+                or achados[0].get("lacunas") != lacunas or achados[0]["executavel"] is not False:
+            return False
+    return True
+
+
+with open(os.path.join(RAIZ, "maquina.json"), encoding="utf-8") as f:
+    MANIFESTO = json.load(f)
+conferir("manifesto: os quatro agentes e as lacunas de cada um", manifesto_juizes(MANIFESTO))
+# o mutante troca a lacuna do modelo do juiz-forte do Claude, e a checagem tem de reprovar
+mutante = json.loads(json.dumps(MANIFESTO))
+for e in mutante["instancias"]:
+    if e["destino"] == ".claude/agents/juiz-forte.md":
+        e["lacunas"] = ["<NOME DO PROJETO>", "<MODELO_PLENO>"]
+conferir("mutação: o juiz-forte do Claude com a lacuna do médio, o manifesto não vale", not manifesto_juizes(mutante))
 
 if falhas:
     print(f"\n{len(falhas)} falha(s)")

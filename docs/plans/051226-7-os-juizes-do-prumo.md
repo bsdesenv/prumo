@@ -517,7 +517,7 @@ justificativa: 9 tarefas; a etapa 1 abre o gerador, o corpo do juiz e o validado
 - executor: mecanico
 - decidir: -
 
-### T-1504 — O manifesto, o mapa de modelos, o aviso e os testes de instalação [pendente]
+### T-1504 — O manifesto, o mapa de modelos, o aviso e os testes de instalação [concluida]
 - refs: AC-1503, AC-1506
 - depende: T-1502, T-1503
 - motivo_depende: o teste de manifesto confere que cada origem existe no kit, e a origem `spec/_fontes/juiz.md` é o modelo que a T-1503 cria

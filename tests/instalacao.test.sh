@@ -24,6 +24,7 @@ falhas=0
 conferir() {
   if [ "$2" = "$3" ]; then
     ok=$((ok + 1))
+    printf 'ok     %s\n' "$1"
   else
     falhas=$((falhas + 1))
     printf 'FALHA  %s (esperado %s, veio %s)\n' "$1" "$2" "$3"
@@ -95,6 +96,8 @@ for i in .claude/skills/spec-analyze/SKILL.md spec/_fontes/feature.md spec/_font
   .claude/agents/pleno.md .claude/agents/levantamento.md .claude/agents/navegador.md \
   .opencode/agents/mecanico.md .opencode/agents/navegador.md .opencode/agents/pleno.md \
   .claude/agents/etapa.md .opencode/agents/etapa.md .mcp.json \
+  .claude/agents/juiz-forte.md .claude/agents/juiz-medio.md .opencode/agents/juiz-forte.md \
+  .opencode/agents/juiz-medio.md spec/_fontes/juiz.md \
   opencode.json spec/_fontes/verificar-entrega.sh .claude/medir-mcp.py \
   .claude/hooks/trava-frente.py .claude/hooks/prumo_frente/regra.py .claude/hooks/prumo_frente/__init__.py \
   .claude/hooks/prumo_frente/descascar.py spec/_fontes/frentes.sh spec/_fontes/frentes/indice.sh \

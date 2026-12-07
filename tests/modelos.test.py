@@ -136,6 +136,41 @@ try:
     conferir("papéis: o condutor é do pleno no Claude e no opencode",
              modelos.AGENTES_POR_PAPEL["claude"].get(".claude/agents/condutor.md") == "pleno"
              and modelos.AGENTES_POR_PAPEL["opencode"].get(".opencode/agents/condutor.md") == "pleno")
+    # Os juízes seguem a tabela da D10 nos dois runtimes: o forte no papel do modelo forte, o médio no outro.
+    D10 = {"claude": {".claude/agents/juiz-forte.md": "principal", ".claude/agents/juiz-medio.md": "pleno"},
+           "opencode": {".opencode/agents/juiz-forte.md": "pleno", ".opencode/agents/juiz-medio.md": "principal"}}
+    conferir("papéis: os juízes seguem a tabela da D10 nos dois runtimes",
+             all(modelos.AGENTES_POR_PAPEL[rt].get(rel) == papel for rt, juizes in D10.items()
+                 for rel, papel in juizes.items()))
+    # aplicar: o modelo de cada juiz vem do papel; o model que o projeto escreveu num juiz não é trocado
+    lacuna_juiz = {".claude/agents/juiz-forte.md": "<MODELO_PRINCIPAL>",
+                   ".claude/agents/juiz-medio.md": "<MODELO_PLENO>",
+                   ".opencode/agents/juiz-forte.md": "<MODELO_PLENO>",
+                   ".opencode/agents/juiz-medio.md": "<MODELO_PRINCIPAL>"}
+
+    def juizes_em(pasta, proprio=None):
+        for rel, lacuna in lacuna_juiz.items():
+            caminho = os.path.join(pasta, rel)
+            os.makedirs(os.path.dirname(caminho), exist_ok=True)
+            with open(caminho, "w", encoding="utf-8") as f:
+                f.write("---\nname: juiz\nmodel: %s\n---\n\ncorpo\n" % (proprio or {}).get(rel, lacuna))
+        return pasta
+
+    def modelo_em(pasta, rel):
+        with open(os.path.join(pasta, rel), encoding="utf-8") as f:
+            return modelos.modelo_do_cabecalho(f.read())
+
+    base = juizes_em(os.path.join(tmp, "juizes"))
+    modelos.aplicar(base, {"claude": {"principal": "opus", "pleno": "sonnet"},
+                           "opencode": {"principal": "google/gemini-x", "pleno": "google/gemini-y"}})
+    conferir("aplicar: cada juiz recebe o modelo do seu papel",
+             [modelo_em(base, rel) for rel in lacuna_juiz] == ["opus", "sonnet", "google/gemini-y", "google/gemini-x"])
+    proprio = juizes_em(os.path.join(tmp, "juizes-proprio"), {".claude/agents/juiz-medio.md": "meu-juiz"})
+    modelos.aplicar(proprio, {"claude": {"principal": "opus", "pleno": "sonnet"}},
+                    {"claude": {"principal": "padrao", "pleno": "padrao"}})
+    conferir("aplicar: o juiz com model próprio do projeto fica como está, e o placeholder recebe o papel",
+             modelo_em(proprio, ".claude/agents/juiz-medio.md") == "meu-juiz"
+             and modelo_em(proprio, ".claude/agents/juiz-forte.md") == "opus")
     for rel in (".claude/agents/etapa.md", ".opencode/agents/etapa.md"):
         with open(os.path.join(proj, rel), "w", encoding="utf-8") as f:
             f.write("---\nname: etapa\nmodel: <MODELO_PRINCIPAL>\n---\n\ncorpo\n")
@@ -230,6 +265,17 @@ try:
              modelos.avisos({"claude": {"leve": "claude-3-7", "pleno": "claude-4-1"}}) == [])
     conferir("avisos: papel sem resposta não avisa",
              modelos.avisos({"claude": {"leve": "sonnet"}, "opencode": {"pleno": "google/gemini-x"}}) == [])
+    # principal igual a pleno avisa (D13) e iguala os dois juízes no aplicar; principal diferente não avisa
+    igual = juizes_em(os.path.join(tmp, "juizes-iguais"))
+    modelos.aplicar(igual, {"claude": {"principal": "opus", "pleno": "opus"}})
+    conferir("aviso: o mesmo modelo no principal e no pleno iguala os juízes",
+             modelos.avisos({"claude": {"principal": "opus", "pleno": "opus"}}) == [
+                 "aviso: claude: o mesmo modelo no principal e no pleno (opus): o juiz-forte e o juiz-medio "
+                 "ficam iguais, e o juiz roda no modelo do autor; corrigir com --modelo "
+                 "claude:principal=ID ou --modelo claude:pleno=ID"]
+             and modelos.avisos({"claude": {"principal": "opus", "pleno": "sonnet"}}) == []
+             and modelo_em(igual, ".claude/agents/juiz-forte.md") == modelo_em(igual, ".claude/agents/juiz-medio.md")
+             == "opus")
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 

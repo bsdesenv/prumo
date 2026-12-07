@@ -55,10 +55,14 @@ with tempfile.TemporaryDirectory() as tmp:
     feito = conteudo(raiz)
     conferir("a primeira rodada sai com 0", p1.returncode == 0)
     conferir("só escreve dentro de .claude/", feito and all(r.startswith(".claude" + os.sep) for r in feito))
-    conferir("monta os cinco agentes e o settings",
+    conferir("monta os sete agentes e o settings",
              sorted(feito) == sorted([".claude/agents/mecanico.md", ".claude/agents/levantamento.md",
                                       ".claude/agents/pleno.md", ".claude/agents/etapa.md",
-                                      ".claude/agents/condutor.md", ".claude/settings.json"]))
+                                      ".claude/agents/condutor.md", ".claude/agents/juiz-forte.md",
+                                      ".claude/agents/juiz-medio.md", ".claude/settings.json"]))
+    conferir("monta os juízes",
+             "model: opus" in feito[".claude/agents/juiz-forte.md"]
+             and "model: sonnet" in feito[".claude/agents/juiz-medio.md"])
     conferir("nenhum <MODELO_ sobra", all("<MODELO_" not in t for t in feito.values()))
     conferir("o pleno no sonnet, o leve no haiku e a etapa no modelo principal do recomendado",
              "model: sonnet" in feito[".claude/agents/pleno.md"]

@@ -23,6 +23,8 @@ HARNESS = [
     ".claude/agents/pleno.md", ".claude/agents/levantamento.md", ".claude/agents/navegador.md",
     ".opencode/agents/mecanico.md", ".opencode/agents/navegador.md", ".opencode/agents/pleno.md",
     ".claude/agents/etapa.md", ".opencode/agents/etapa.md", ".mcp.json", "opencode.json", "spec/_fontes/verificar-entrega.sh",
+    ".claude/agents/juiz-forte.md", ".claude/agents/juiz-medio.md", ".opencode/agents/juiz-forte.md",
+    ".opencode/agents/juiz-medio.md", "spec/_fontes/juiz.md",
 ]
 AGENTE = ["verificar-comentarios", "verificar-documentacao", "verificar-template", "verificar-entrega", "navegador"]
 ORDEM = {"pasta": 0, "copia": 1, "atualizar": 2}

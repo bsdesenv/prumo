@@ -365,6 +365,13 @@
    "lacunas": []
   },
   {
+   "origem": "pecas/spec/templates/juiz.md",
+   "destino": "spec/_fontes/juiz.md",
+   "sinal": "spec",
+   "executavel": false,
+   "lacunas": []
+  },
+  {
    "origem": "backup.sh",
    "destino": "spec/_fontes/backup.sh",
    "sinal": "spec",
@@ -458,6 +465,20 @@
    "lacunas": ["<NOME DO PROJETO>", "<MODELO_PRINCIPAL>"]
   },
   {
+   "origem": "pecas/claude/agents/juiz-forte.md",
+   "destino": ".claude/agents/juiz-forte.md",
+   "sinal": "claude",
+   "executavel": false,
+   "lacunas": ["<NOME DO PROJETO>", "<MODELO_PRINCIPAL>"]
+  },
+  {
+   "origem": "pecas/claude/agents/juiz-medio.md",
+   "destino": ".claude/agents/juiz-medio.md",
+   "sinal": "claude",
+   "executavel": false,
+   "lacunas": ["<NOME DO PROJETO>", "<MODELO_PLENO>"]
+  },
+  {
    "origem": "pecas/claude/agents/levantamento.md",
    "destino": ".claude/agents/levantamento.md",
    "sinal": "claude",
@@ -504,6 +525,20 @@
   {
    "origem": "pecas/opencode/agents/etapa.md",
    "destino": ".opencode/agents/etapa.md",
+   "sinal": "opencode",
+   "executavel": false,
+   "lacunas": ["<NOME DO PROJETO>", "<MODELO_PRINCIPAL>"]
+  },
+  {
+   "origem": "pecas/opencode/agents/juiz-forte.md",
+   "destino": ".opencode/agents/juiz-forte.md",
+   "sinal": "opencode",
+   "executavel": false,
+   "lacunas": ["<NOME DO PROJETO>", "<MODELO_PLENO>"]
+  },
+  {
+   "origem": "pecas/opencode/agents/juiz-medio.md",
+   "destino": ".opencode/agents/juiz-medio.md",
    "sinal": "opencode",
    "executavel": false,
    "lacunas": ["<NOME DO PROJETO>", "<MODELO_PRINCIPAL>"]
