@@ -9,6 +9,8 @@
 > AC-703 falso e mudou o AC, não o código (commit 75e7457). A intenção ficou, mas nenhuma peça do kit diz
 > quem pode mudar um AC ou um D já aprovado, nem se isso é parada.
 
+pode sair: sim — proposto, nada executado
+
 ## Contexto
 
 **O problema, medido em 05/12/2026.**

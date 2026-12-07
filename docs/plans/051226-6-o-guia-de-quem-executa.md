@@ -17,6 +17,8 @@
 > que depende de ação humana (criar uma coluna no banco de produção, por exemplo). O dono aprovou o formato numa página de
 > exemplo, privada: https://claude.ai/artifact/W1fCVKWTQeNgjyxJw1YVD4 (referência do formato; este plano não a abre).
 
+pode sair: sim — proposto, nada executado
+
 ## Contexto
 
 **O problema.** O prompt da frente (D14 do 051226-2) é do agente: diz o que escrever, em que ordem, com que regras. O
