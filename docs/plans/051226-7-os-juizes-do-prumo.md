@@ -683,3 +683,7 @@ pela linha 214 do -4.
   CHANGELOG do 051226-7 saiu sem o sufixo `(plano 051226-7)` que as outras têm.
 
 Roteamento: leve 6, pleno 3; subidas: nenhuma; custo por executor: mecanico US$ 1.71, levantamento US$ 0.06, pleno US$ 33.57, general-purpose US$ 6.45 (medidor, histórico inteiro da sessão, não só a fase; o custo só desta fase não foi separado).
+
+ci: 07/12/2026 · e60c000 · run 47836777602 · ubuntu-22.04 (3.8) verde, ubuntu-24.04 (3.12) verde, macos-15 (3.12) verde na repetição (a primeira tentativa não teve runner macOS por falta de capacidade do GitHub; 22 min, abaixo do teto de 40)
+
+O CI das três células confirma a correção do assumir.test.sh no macOS (c54d2de); as rodadas 47813641942 (teto de 20 min) e 47822449442 (awk do macOS) ficam para trás.
