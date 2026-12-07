@@ -87,6 +87,8 @@ reavalia quando o catálogo do provedor muda.
 
 **O esforço do executor é fixo, no `effort:` do frontmatter**, porque sem ele o subagente herda o da sessão, e o `xhigh` do plano vaza para quem só executa. `mecanico` e `pleno` em `high`: o modelo leve segue instrução estrita melhor nele, e a falha do `mecanico` sobe ao `pleno`, que no par Haiku 5.5 e Sonnet 5.5 custa cerca de 20 vezes mais por token; o `pleno` decide o local, sem o `xhigh` da arquitetura. `levantamento` e `navegador` em `medium`, o padrão recomendado do modelo leve para busca e roteiro curto. A ferramenta `Agent` aceita `effort` e `model` por disparo, e eles vencem o frontmatter: não usar, porque o degrau já decide, e o desvio do `trava-pleno` os descarta.
 
+O `model` por disparo segue proibido também no juiz: a sessão escolhe o agente, `juiz-forte` ou `juiz-medio`, pelo degrau do autor, e o modelo é o do agente (`spec/_fontes/juiz.md`).
+
 ---
 
 ## As quatro fases
@@ -138,7 +140,7 @@ O gatilho largo ("revisar qualquer tarefa de subagente") é caro duas vezes: o r
 
 ## Erro de montagem
 
-Erro ou conflito na montagem de plano, frente, grafo ou tarefa se sinaliza e se corrige na origem, nunca se contorna. O executor que achar um devolve, depois de `RESTA`, a linha `MONTAGEM: <o que> · <arquivo:linha> · <plano e tarefa envolvidos>`. A `etapa` para a tarefa afetada, registra em `## Comunicados` e devolve em `RESTA`; a sessão corrige a origem. Todo `MONTAGEM:` vira entrada do catálogo com checagem e teste, ou pendência ao dono. Antes de gravar `status: aprovado`, o validador conjunto (`verificar-plano.sh`) sai 0 e sem FALHA. A regra inteira está na seção "Erro de montagem" da skill de spec.
+Erro ou conflito na montagem de plano, frente, grafo ou tarefa se sinaliza e se corrige na origem, nunca se contorna. O executor que achar um devolve, depois de `RESTA`, a linha `MONTAGEM: <o que> · <arquivo:linha> · <plano e tarefa envolvidos>`. A `etapa` para a tarefa afetada, registra em `## Comunicados` e devolve em `RESTA`; a sessão leva ao dono, que corrige a origem. Achado no **plano**, de juiz, `etapa` ou sessão, se sinaliza, não se corrige: a linha `MONTAGEM:` e a correção proposta, em texto, vão ao dono, que corrige o plano; quem executa não edita Contratos, AC, `escreve`, `depende` nem decisões do plano. Se o achado bloqueia, a tarefa afetada para e o humano é avisado; em projeto instalado, o bloqueante vai também à spec (`## Comunicados` do arquivo vivo e `spec/estado.md`). "Corrija antes de seguir" vale para o achado no **código** da tarefa, dentro do escopo dela; achado no plano vai ao dono. Registrar `## Conferência` e `## Execução` é escrita de registro e segue permitida. Todo `MONTAGEM:` vira entrada do catálogo com checagem e teste, ou pendência ao dono. Antes de gravar `status: aprovado`, o validador conjunto (`verificar-plano.sh`) sai 0 e sem FALHA. A regra inteira está na seção "Erro de montagem" da skill de spec.
 
 ---
 

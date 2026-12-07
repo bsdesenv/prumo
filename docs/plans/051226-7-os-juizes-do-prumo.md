@@ -542,7 +542,7 @@ justificativa: 9 tarefas; a etapa 1 abre o gerador, o corpo do juiz e o validado
 - executor: mecanico
 - decidir: -
 
-### T-1506 — A skill, o roteamento e a revisão apontam a peça, e o executor só sinaliza o plano [pendente]
+### T-1506 — A skill, o roteamento e a revisão apontam a peça, e o executor só sinaliza o plano [concluida]
 - refs: AC-1505, AC-1510
 - depende: T-1503, T-1508
 - motivo_depende: a skill aponta o modelo `juiz.md` (T-1503) e a linha `painel:` do validador (T-1508, contrato painel-do-validador)

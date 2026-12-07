@@ -47,7 +47,7 @@ Produzir:
 
 **Onde grava.** São dois artefatos, e a fronteira entre eles é definida em `spec/convencoes-processo.md`, que é a dona do critério. Em resumo:
 
-- **Sempre**, e antes de perguntar se pode executar: o plano datado em `docs/plans/<data>-<nome>.md` — o formato da data é o que `spec/convencoes-processo.md` fixa (`DDMMAA` por padrão) —, mais a linha no índice `docs/plans/README.md`. Vale para parecer, análise e diagnóstico também, que nunca viram feature. A linha do índice tem até ~150 caracteres, com o detalhe no plano, e entra no fim da tabela com `printf >>`, sem ler o índice; mudar o status depois é substituição por script, também sem ler.
+- **Sempre**, e antes de perguntar se pode executar: o plano datado em `docs/plans/<data>-<nome>.md` — o formato da data é o que `spec/convencoes-processo.md` fixa (`DDMMAA` por padrão) —, mais a linha no índice `docs/plans/README.md`. Vale para parecer, análise e diagnóstico também, que nunca viram feature. A linha do índice tem até ~150 caracteres, com o detalhe no plano, e entra no fim da tabela com `printf >>`, sem ler o índice; mudar o status depois é substituição por script, também sem ler. A ordem até o dono: antes de pedir a aprovação, o validador, e 1 juiz de direção se o plano esperou na fila (ver **Os juízes**, em "O passo de revisão").
 - **Em tarefa de 3 ou 4 fases**, adicionalmente: `spec/features/<nome-em-kebab>.md`, a partir de `spec/_fontes/feature.md`, com US, AC em Dado/Quando/Então, suposições, perguntas em aberto e o grafo de execução quando houver TASKS. IDs (`US-`, `AC-`, `ASM-`, `Q-`, `T-`) são globais e únicos no projeto.
 
 Os dois se apontam: o plano cita a feature no cabeçalho, a feature cita o plano que a originou. O plano é histórico e não se reescreve; a feature é estado vivo e se atualiza até virar `implementada`. Em execução, o arquivo vivo é o plano em execução (`aprovado`, ou a feature `em-implementacao`): a fase só mexe no status, no grafo, nos comunicados e no `## Execução` dele, ver "Executar uma etapa".
@@ -158,13 +158,15 @@ A fase aprovada roda até o fim **sem `/clear`**: a sessão conduz e manda **cad
 7. **Para só em** bloqueio, portão vermelho após nova tentativa, decisão do dono (merge, tag, publicação, cota, direção) ou limite de uso. Fora disso segue até fechar a fase, e o que a spec precisa absorver, somado das etapas, se pergunta uma vez, no fim da fase.
 8. **Limite sem adivinhar.** No limite a etapa para entre tarefas e devolve `STATUS: limite`. Como cada tarefa é um commit, a retomada é a linha `retomar`: o condutor a relê e manda de novo a mesma etapa quando o runtime voltar. O paralelismo é o `limite:` do grafo, igual nos dois runtimes.
 9. **Retomar com a árvore suja.** O que a árvore tem de sujo na retomada é de uma tarefa cortada antes do commit, ou de outra sessão. Arquivo dentro do `escreve` de tarefa aberta da etapa: o diff parcial fica, e o worker o completa em vez de refazer. Arquivo fora de todo `escreve` da etapa: não se toca nem se commita, e a etapa devolve `STATUS: bloqueado` nomeando-o. Nunca `git checkout`, `git restore`, `git stash` nem `git reset` para limpar a árvore.
+10. **O juiz de trava.** O `painel:` do validador diz as tarefas de cada lente: depois da última etapa com tarefa na lente `trava e segurança` do `painel:`, o juiz de trava sobre o diff dessas tarefas, antes da próxima. O procedimento é o de `spec/_fontes/juiz.md`.
 
 ### Erro de montagem
 
 Erro ou conflito na montagem de plano, frente, grafo ou tarefa se sinaliza e se corrige na origem: nunca se contorna nem se aceita como está. O catálogo das classes já vistas é `pecas/spec/templates/erros-de-montagem.md`, no kit.
 
 - **A linha.** O executor (`etapa`, `pleno`, `mecanico`, `levantamento`, e o juiz) que achar um devolve, logo depois de `RESTA`, junto da linha do "o que a spec precisa absorver": `MONTAGEM: <o que> · <arquivo:linha> · <plano e tarefa envolvidos>`. Sem erro, a linha não aparece.
-- **A etapa.** Para a tarefa afetada, não contorna, registra o caso em `## Comunicados` pelo `sh spec/_fontes/frentes.sh comunicar` (no formato que o validador confere) e o devolve em `RESTA` como caso de correção. Quem corrige a origem é a sessão; a tarefa só segue depois disso. O procedimento está na peça `etapa`.
+- **A etapa.** Para a tarefa afetada, não contorna, registra o caso em `## Comunicados` pelo `sh spec/_fontes/frentes.sh comunicar` (no formato que o validador confere) e o devolve em `RESTA` como caso de correção: a sessão leva ao dono, que corrige a origem, e a tarefa só segue depois disso. O procedimento está na peça `etapa`.
+- **Quem corrige.** Achado no **plano**, de juiz, `etapa` ou sessão, se sinaliza, não se corrige: a linha `MONTAGEM:` e a correção proposta, em texto, vão ao dono, que corrige o plano; quem executa não edita Contratos, AC, `escreve`, `depende` nem decisões do plano. Se o achado bloqueia, a tarefa afetada para e o humano é avisado; em projeto instalado, o bloqueante vai também à spec (`## Comunicados` do arquivo vivo e `spec/estado.md`). "Corrija antes de seguir" vale para o achado no **código** da tarefa, dentro do escopo dela; achado no plano vai ao dono. Registrar `## Conferência` e `## Execução` é escrita de registro e segue permitida.
 - **O laço.** Todo `MONTAGEM:` vira, antes de o plano seguir, uma entrada do catálogo com checagem no validador e teste de regressão, ou fica como pendência explícita ao dono. Nunca "já sei, contornei".
 - **A aprovação.** A regra é: antes de gravar `status: aprovado`, rode `sh spec/_fontes/verificar-plano.sh <plano>`: sai 0 e a conferência conjunta com os planos abertos não traz FALHA; com FALHA a aprovação não se grava e a falha vai ao dono como `MONTAGEM:`.
 
@@ -174,7 +176,7 @@ Erro ou conflito na montagem de plano, frente, grafo ou tarefa se sinaliza e se 
 
 **Escopo:** `git diff` contra `HEAD`, **antes** do commit. `HEAD~1..HEAD` só quando o que se revisa já foi commitado. A profundidade sai da seção de delegação de `spec/roteamento.md`.
 
-**Por cláusula, não só pelo que está sem teste.** Revisar só o que está sem teste perde o teste que prova pouco. No fechamento, cada `Então` e `E` do AC ganha uma revisão: o teste que a prova e a borda que ele não exercita, com arquivo:linha. O prompt está pronto em `spec/_fontes/revisao-fechamento.md`: preencher e enviar ao `pleno`, com teto de 20 turnos e retorno de formato fixo, até 15 linhas. Quem revisa a cláusula é o `pleno`. Sem segunda opinião: o contraditório é dos juízes do nível da tarefa.
+**Por cláusula, não só pelo que está sem teste.** Revisar só o que está sem teste perde o teste que prova pouco. No fechamento, cada `Então` e `E` do AC ganha uma revisão: o teste que a prova e a borda que ele não exercita, com arquivo:linha. O prompt está pronto em `spec/_fontes/revisao-fechamento.md`: preencher e enviar ao `pleno`, com teto de 20 turnos e retorno de formato fixo, até 15 linhas. Quem revisa a cláusula é o `pleno`. Sem segunda opinião aqui: o contraditório é dos juízes, em **Os juízes**.
 
 **Triagem do que voltar:**
 
@@ -184,6 +186,8 @@ Erro ou conflito na montagem de plano, frente, grafo ou tarefa se sinaliza e se 
 | Importante | Corrigir antes de seguir para a próxima tarefa |
 | Menor | Vira uma linha em `spec/estado.md` |
 | Errado | **Rebater com argumento.** Revisor engana, e acatar por educação introduz o bug que ele inventou |
+
+**Os juízes.** O contraditório é proporcional ao risco. O validador imprime o painel (`painel:`); plano que esperou na fila tem 1 juiz de direção ao chegar à frente, antes da aprovação, sem conferir linha; mecânica e texto, nenhum juiz. Quando roda, quem julga, o prompt, a triagem e o registro estão em `spec/_fontes/juiz.md`, lido só quando o painel roda.
 
 ---
 
