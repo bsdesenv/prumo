@@ -56,4 +56,4 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
 | 05/12/2026 | [O guia de quem executa: o plano em linguagem de gente, com desenhos, e a ação humana no grafo](051226-6-o-guia-de-quem-executa.md) | proposto |
 | 05/12/2026 | [Os juízes do prumo: a regra que só existia na sessão do dono vira peça, levada a quem instala](051226-7-os-juizes-do-prumo.md) | concluído em 07/12/2026 |
 | 07/12/2026 | [Cada sinal ensina o plano: o erro de montagem contado, coberto, levado aos projetos e trazido de volta ao kit](071226-cada-sinal-ensina-o-plano.md) | aprovado em 07/12/2026 |
-| 07/12/2026 | [O atrito da execução: a negação que se evita, a busca que passa e a descida do pleno medida](071226-2-o-atrito-da-execucao.md) | proposto em 07/12/2026, depois do 071226 |
+| 07/12/2026 | [O atrito da execução: a negação que se evita, a busca que passa, a descida do pleno medida, a parada que vai ao dono e a remoção que não quebra o plugin](071226-2-o-atrito-da-execucao.md) | proposto em 07/12/2026, depois do 071226 |

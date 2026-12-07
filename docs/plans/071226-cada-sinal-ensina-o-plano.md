@@ -543,7 +543,8 @@ na linha 10, sem lacuna) e o projeto instalado, que não tem `pecas/`. O único 
 Dispensado, com o motivo: o levantamento disse que o critério novo reprovaria o `verificar-plano.sh`, mas ele não tem o
 cabeçalho, e o critério exige as três condições. Sem juiz à parte: a troca é de critério, com prova nos dois sentidos, e o
 juiz de trava julga o diff da T-1604 pelo painel. O executor perguntou se podia aplicar a emenda como decisão do dono:
-a emenda é do dono, e a regra da parada (prova ao dono, num prompt pronto, sem proposta) vai ao 071226-2.
+a emenda é do dono, e a regra da parada (prova ao dono, num prompt pronto, sem proposta) vai ao 071226-2. O MONTAGEM
+nova vira a classe `criterio-sem-inventario` do catálogo, de sentido (`juiz`), pelo 071226-2 (D10).
 
 ## Comunicados
 
