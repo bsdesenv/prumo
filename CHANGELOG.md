@@ -19,6 +19,9 @@ usuário, na abertura da sessão, quando sai tag mais nova.
   repositório, o plano declara `depois:` quando espera outro, e o prompt de cada frente sai do plano, com
   `assumir` para o dev pegar a frente. O CI entra no começo de cada etapa e no fechamento da fase, e o
   hook do commit grava os rodapés `Plano:` e `Frente:`. (plano 051226-2)
+- **O `pode-sair` só confere título de versão acima da maior tag.** O título do CHANGELOG igual ou abaixo da
+  maior tag `v*` é história e não se confere (o v1.1.0, sem tag e abaixo da v1.4.1, deixa de recusar); a ordem
+  é de versão, campo a campo (v1.10.0 acima de v1.4.1). Sem tag `v*`, confere todos.
 - **O atualizar em módulos (frente B).** O `atualizar.py` virou entrada fina: o kit e o git, a
   classificação do projeto, a migração, o diagnóstico, as perguntas, o relatório, os allows e o
   settings.json moram em `instalador/nucleo/`, `instalador/borda/` e `instalador/tela/`, com a
