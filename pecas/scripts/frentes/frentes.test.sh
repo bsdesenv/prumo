@@ -1475,6 +1475,32 @@ cod=$?
 confere pode-sair-frente0-aberta 0 "$cod"
 nao_contem pode-sair-frente0-aberta "falta" "$saida"
 
+# ---- pode-sair-exemplo-em-cerca: o bloco plano só dentro de uma cerca ```` (exemplo) não é plano; o de exemplo não recusa ----
+R=$T/ps-exemplo
+novo_repo "$R" Ana
+plano_pode "$R" 1 "sim — pronto para a versão"
+EX=051226-8-exemplo-em-cerca
+printf '# Feature: Exemplo\n\n> status: aprovado\n\n## Grafo de execução\n\n````markdown\n```plano\nlimite: 1\ndevs: 1\n\n### T-001 — Exemplo [pendente]\n- executor: mecanico\n```\n````\n' > "$R/docs/plans/$EX.md"
+printf '# Changelog\n\n## Não lançado\n\n- teste\n' > "$R/CHANGELOG.md"
+commitar "$R" "plano e exemplo em cerca"
+origin_de "$R"
+saida=$(pode_sair "$R")
+cod=$?
+confere pode-sair-exemplo-em-cerca 0 "$cod"
+contem pode-sair-exemplo-em-cerca "$P: sim — pronto para a versão" "$saida"
+nao_contem pode-sair-exemplo-em-cerca "$EX" "$saida"
+
+# ---- pode-sair-cabecalho-citacao: a linha `> pode sair:` no cabeçalho (o modelo feature.md) vale como a sem `>` ----
+R=$T/ps-citacao
+montar_pode "$R" 1 "sim — pronto para a versão"
+awk '{ if ($0 ~ /^pode sair:/) $0 = "> " $0; print }' "$R/docs/plans/$P.md" > "$T/ps-citacao.md"
+mv "$T/ps-citacao.md" "$R/docs/plans/$P.md"
+commitar "$R" "linha em citacao"
+saida=$(pode_sair "$R")
+cod=$?
+confere pode-sair-cabecalho-citacao 0 "$cod"
+contem pode-sair-cabecalho-citacao "$P: sim — pronto para a versão" "$saida"
+
 printf '%d caso(s): %d passaram, %d falharam\n' "$((passou + falhou))" "$passou" "$falhou"
 [ "$falhou" -eq 0 ] && exit 0
 printf '%s' "$falhas"

@@ -66,7 +66,16 @@ fi
 # Os planos (docs/plans e spec/features, os que têm bloco plano), na ordem do glob.
 for f in "$RAIZ"/docs/plans/*.md "$RAIZ"/spec/features/*.md; do
   [ -f "$f" ] || continue
-  grep -q '^```plano' "$f" || continue
+  # O bloco `plano` conta só fora de outra cerca, como no validador (verificar-plano.sh, o laço das cercas).
+  awk '
+    cerca == 0 && /^```plano[ \t\r]*$/ { achou = 1; exit }
+    /^```+/ {
+      s = $0; n = 0
+      while (substr(s, 1, 1) == "`") { n++; s = substr(s, 2) }
+      if (cerca == 0) { if (n >= 3) cerca = n }
+      else if ($0 ~ /^```+[ \t\r]*$/ && n >= cerca) cerca = 0
+    }
+    END { exit (achou ? 0 : 1) }' "$f" || continue
   nome=$(basename "$f" .md)
   rel=${f#"$RAIZ"/}
   pasta=$(dirname "$rel")/$nome
@@ -80,7 +89,7 @@ for f in "$RAIZ"/docs/plans/*.md "$RAIZ"/spec/features/*.md; do
   # A linha de decisão, só se o plano tem commit no intervalo (o plano e a pasta dele).
   com=$(git -C "$RAIZ" log -1 --format=%H "$intervalo" -- "$rel" "$pasta" 2> /dev/null)
   if [ -n "$com" ]; then
-    linha=$(awk '/^pode sair:/ { sub(/^pode sair:[ \t]*/, ""); sub(/[ \t\r]+$/, ""); print; exit }' "$f")
+    linha=$(awk '/^(> *)?pode sair:/ { sub(/^(> *)?pode sair:[ \t]*/, ""); sub(/[ \t\r]+$/, ""); print; exit }' "$f")
     if [ -z "$linha" ]; then
       recusa "$nome: falta a linha pode sair"
     else

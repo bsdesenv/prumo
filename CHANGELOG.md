@@ -11,7 +11,7 @@ usuário, na abertura da sessão, quando sai tag mais nova.
   risco dele em `spec/trava.txt`); a trava julgada no diff, depois da etapa; o cruzado só no achado contestado; o
   fechamento só com bloqueio; e o registro `## Conferência`. O validador também barra `escreve` em arquivo gerado e
   verificação que lê o próprio plano. Projeto já instalado: o `atualizar` copia os agentes e o modelo `juiz.md`, e o
-  modelo de cada juiz se grava com `prumo instalar --etapa modelos`.
+  modelo de cada juiz se grava com `prumo instalar --etapa modelos`. (plano 051226-7)
 - **Frentes sem brecha.** Vários planos em execução e um dev com várias frentes deixam de se pisar. O
   `frentes.sh` diz o dono de cada arquivo; o `pre-commit` chama a peça `frente-commit`, que recusa o commit
   que toca arquivo de outra frente; a faixa não enviada e o `pode-sair` conferem o que ainda não subiu. O
@@ -21,7 +21,7 @@ usuário, na abertura da sessão, quando sai tag mais nova.
   hook do commit grava os rodapés `Plano:` e `Frente:`. (plano 051226-2)
 - **O `pode-sair` só confere título de versão acima da maior tag.** O título do CHANGELOG igual ou abaixo da
   maior tag `v*` é história e não se confere (o v1.1.0, sem tag e abaixo da v1.4.1, deixa de recusar); a ordem
-  é de versão, campo a campo (v1.10.0 acima de v1.4.1). Sem tag `v*`, confere todos.
+  é de versão, campo a campo (v1.10.0 acima de v1.4.1). Sem tag `v*`, confere todos. Conta como plano só o arquivo com o bloco `plano` fora de outra cerca, como o validador, e a linha `pode sair:` vale com ou sem o `> ` do cabeçalho.
 - **O atualizar em módulos (frente B).** O `atualizar.py` virou entrada fina: o kit e o git, a
   classificação do projeto, a migração, o diagnóstico, as perguntas, o relatório, os allows e o
   settings.json moram em `instalador/nucleo/`, `instalador/borda/` e `instalador/tela/`, com a
@@ -49,8 +49,6 @@ usuário, na abertura da sessão, quando sai tag mais nova.
 - **O fechamento mede o roteamento.** O `## Execução` ganha a linha `Roteamento:`, com leve, pleno,
   subidas e custo por executor, e a revisão de fechamento acusa a tarefa do `pleno` que o leve faria. O
   medidor dá o custo por agente também no OpenCode. (T-705, AC-705)
-
-## v1.5.0 (04/12/2026)
 
 - **O executor devolve um formato fixo e fica no critério.** Os executores dos dois runtimes
   respondem em até 15 linhas, em `STATUS`, `FEITO`, `PROVA`, `DESVIOS` e `RESTA` (`ACHADOS` no

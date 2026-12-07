@@ -590,8 +590,8 @@ Vermelho no começo de uma etapa vira primeiro uma correção. No fechamento da 
 por até 20 minutos, e vermelho ou pendente no teto bloqueia a fase.
 
 **Fechar a versão.** `sh spec/_fontes/frentes.sh pode-sair` lista, por plano aberto com commit desde a última
-tag, a linha `pode sair: sim|não — motivo`. Sai 1 se um plano diz não, se a linha falta, se o CI não está verde,
-se a faixa traz arquivo de outra frente, se o `CHANGELOG.md` tem título de versão sem tag, ou se um plano com
+tag, a linha `pode sair: sim|não — motivo` (com ou sem o `> ` do cabeçalho). Sai 1 se um plano diz não, se a linha falta, se o CI não está verde,
+se a faixa traz arquivo de outra frente, se o `CHANGELOG.md` tem título de versão acima da maior tag, sem tag, ou se um plano com
 dois devs ou mais, com a frente 0 concluída, tem prompt faltando, velho ou órfão. Tag e publicação seguem do dono.
 
 **A ordem entre planos.** O campo `depois: <plano>` no bloco `plano` diz que o plano só começa depois do
