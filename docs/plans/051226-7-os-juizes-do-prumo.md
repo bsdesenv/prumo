@@ -656,4 +656,28 @@ pela linha 214 do -4.
 
 ## Execução
 
-(vazia: aprovado em 06/12/2026; o 051226-2, que ele esperava, fechou em 07/12/2026.)
+- **Fechamento em 07/12/2026:** 9 tarefas em 4 etapas, todas `[concluida]`; HEAD e664d19; `sh testar.sh` com 81
+  harnesses verdes (depois do `git pull --rebase` de origin/desenv, que trocou os hashes dos commits locais: os daqui
+  são os de depois).
+- **Juízes:** `coerência e execução` (Sonnet) antes da etapa 1: 0 BLOQUEIA, 3 CORRIGE, 2 NOTA; as correções no plano
+  foram aprovadas pelo dono (b5360f6). `trava e segurança` (Opus) depois da etapa 1: 0 BLOQUEIA, 3 CORRIGE, 3 NOTA; os
+  CORRIGE e a NOTA I corrigidos no validador (60fe482, antes 29a65b5); Conferência em 4ad0dad (antes f384d1e).
+- **SUBIDAS:** nenhuma; T-1501 e T-1505 tiveram uma volta extra no mesmo degrau.
+- **Correções dentro do escopo das tarefas:** a nota de par do juiz.md (e9d22f7); os harnesses do trava-pleno e da
+  instalação passaram a imprimir os casos que passam (os `grep` dos AC dependiam disso). A troca da regra do juiz no
+  CLAUDE.md, com o ok do dono (e0d3921).
+- **Fora do plano, na mesma sessão:** o assumir.test.sh do 051226-2 portável no awk do macOS (c54d2de, a confirmar no
+  CI).
+- **Medida da fase (`python3 pecas/claude/medir-consumo.py`; é o histórico inteiro da sessão, inclui as fases
+  anteriores):** 2542 chamadas de API, contexto lido 193M, custo equivalente US$ 100.40; por agente: etapa US$ 46.79,
+  pleno US$ 33.57, general-purpose US$ 6.45, mecanico US$ 1.71, levantamento US$ 0.06; por modelo: opus US$ 52.76,
+  sonnet US$ 45.87, haiku US$ 1.77; delegação 89.7% das chamadas (meta 50%); lote 78.1% das respostas com uma
+  ferramenta (meta abaixo de 60% violada); 146 erros, cerca de 11M de contexto desperdiçado; a sessão principal
+  responde por 99% do custo.
+- **Ao dono (o que fica aberto):** os 6 pontos da `## Conferência`: a D17 deixa passar `.*` antes de `[` e
+  `cat <plano> | grep`; o `--donos` fail-open; o parágrafo `MONTAGEM:` do juiz.md fora do texto decidido; o AC-1507
+  item 2 impreciso; o teto "até 19 linhas"; o -4 e o -6, que ganharam o `depois:` do dono em 9f77af9 e agora dão
+  `plano ok` no validador. E as notas do condutor: o AC-1505 aceita o ponteiro "a triagem e o registro estão em
+  spec/_fontes/juiz.md" sem o conteúdo; o juiz.md não diz qual nível da triagem (Crítico, Importante, Menor) é
+  BLOQUEIA, CORRIGE e NOTA; `spec/_fontes/juiz.md` não tem linha nas cópias diretas do ATUALIZAR.md; a entrada do
+  CHANGELOG do 051226-7 saiu sem o sufixo `(plano 051226-7)` que as outras têm.
