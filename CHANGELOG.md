@@ -4,7 +4,7 @@ Uma seção por versão, e cada versão é uma tag. O `atualizar.py` grava a ver
 (`spec/_fontes/kit.json`) quando todas as cópias diretas ficam em dia, e o `aviso-kit.py` avisa o
 usuário, na abertura da sessão, quando sai tag mais nova.
 
-## Não lançado
+## v1.5.0 (07/12/2026)
 
 - **Os juízes do prumo.** Dois agentes de leitura, `juiz-forte` e `juiz-medio`, com orçamento de turnos; o painel
   que o validador calcula pelo risco do plano (nenhum juiz na mecânica e no texto, e o projeto aponta os caminhos de
