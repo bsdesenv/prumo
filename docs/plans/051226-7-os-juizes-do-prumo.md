@@ -635,11 +635,11 @@ Sem BLOQUEIA, não há juiz de fechamento (regra de triagem).
 
 Depois da etapa 1, em 07/12/2026:
 
-Painel: `trava e segurança` depois da etapa 1, 1 juiz no Opus (orçamento 12), sobre o diff da T-1505 (8291d72) e da
-T-1508 (1a49c9f).
+Painel: `trava e segurança` depois da etapa 1, 1 juiz no Opus (orçamento 12), sobre o diff da T-1505 (eb3a453) e da
+T-1508 (bed23a9).
 - trava e segurança · opus · 0 BLOQUEIA, 3 CORRIGE, 3 NOTA (VEREDITO: não fecha, por CORRIGE)
 
-Aceitos: CORRIGE 1, 2 e 3 e a NOTA I do validador, corrigidos no 29a65b5; resto do que conferiu: trava-pleno 34/34 e o
+Aceitos: CORRIGE 1, 2 e 3 e a NOTA I do validador, corrigidos no 60fe482; resto do que conferiu: trava-pleno 34/34 e o
 hook sai 2 em pleno→juiz, juiz→juiz e juiz-medio→general-purpose; verificar.test.sh 244 ok; `..` e `agentes-x/`
 reprovam; tarefa concluída fica fora da checagem por desenho.
 Rebatidos: DISPENSADO: juiz sem trava no OpenCode (o `permission.task: deny` é da T-1502, pendente); lançar agente por
@@ -681,3 +681,5 @@ pela linha 214 do -4.
   spec/_fontes/juiz.md" sem o conteúdo; o juiz.md não diz qual nível da triagem (Crítico, Importante, Menor) é
   BLOQUEIA, CORRIGE e NOTA; `spec/_fontes/juiz.md` não tem linha nas cópias diretas do ATUALIZAR.md; a entrada do
   CHANGELOG do 051226-7 saiu sem o sufixo `(plano 051226-7)` que as outras têm.
+
+Roteamento: leve 6, pleno 3; subidas: nenhuma; custo por executor: mecanico US$ 1.71, levantamento US$ 0.06, pleno US$ 33.57, general-purpose US$ 6.45 (medidor, histórico inteiro da sessão, não só a fase; o custo só desta fase não foi separado).
