@@ -257,6 +257,19 @@ $saida
   gp_conf "tarefa concluída fica de fora da marca" 0 'plano ok' 'escreve em arquivo gerado'
   gp_plano "$(gp_t T-001 manutencao/agentes)"
   gp_conf "escreve em pasta sem a barra não quebra a leitura da marca" 0 'plano ok'
+  # A pasta no `escreve` escreve cada arquivo dela: o que traz a marca pede a fonte, como o arquivo.
+  gp_plano "$(gp_t T-001 pecas/claude/agents)"
+  gp_conf "pasta com cópia gerada no escreve, sem a fonte, dá erro" 1 'T-001: escreve em arquivo gerado: pecas/claude/agents/etapa.md (edite manutencao/agentes/)'
+  gp_plano "$(gp_t T-001 pecas/claude/agents/)"
+  gp_conf "pasta com barra e com cópia gerada no escreve, sem a fonte, dá erro" 1 'T-001: escreve em arquivo gerado: pecas/claude/agents/etapa.md (edite manutencao/agentes/)'
+  gp_plano "$(gp_t T-001 pecas/claude/agents/,manutencao/agentes/)"
+  gp_conf "pasta com cópia gerada e a fonte na mesma tarefa passa" 0 'plano ok' 'escreve em arquivo gerado'
+  gp_plano "$(gp_t T-001 pecas/claude/agents)$(gp_t T-002 manutencao/agentes/etapa.md)"
+  gp_conf "pasta com cópia gerada e a fonte em outra tarefa dá erro" 1 'T-001: escreve em arquivo gerado: pecas/claude/agents/etapa.md'
+  gp_plano "$(gp_t T-001 pecas/claude/agents - - sh\ teste.sh concluida)"
+  gp_conf "pasta com cópia gerada, tarefa concluída, fica de fora" 0 'plano ok' 'escreve em arquivo gerado'
+  gp_plano "$(gp_t T-001 pecas/claude/agents/etapa.md,manutencao/agentes)"
+  gp_conf "a fonte escrita como pasta sem a barra conta como escrever na fonte" 0 'plano ok' 'escreve em arquivo gerado'
   gp_fim
 
   # A marca e a linha que COMECA por `<!-- Gerado por`, em qualquer ponto antes do primeiro `## `: nao
@@ -311,6 +324,54 @@ $saida
   gp_conf "verificação lê o próprio plano: o verifica: com grep sobre a saída passa" 0 'plano ok'
   gp_plano "$(gp_t T-001 src/a.ts - - 'grep -q Então docs/plans/caso.md' concluida)"
   gp_conf "verificação lê o próprio plano: tarefa concluída fica de fora" 0 'plano ok'
+  # Com -F o `^` e o `[` sao literais e nao ancoram; com varios -e cada padrao vale sozinho.
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep -qF "[Então]" docs/plans/caso.md`'
+  gp_conf "grep -F com [ não ancora" 1 "$CASO_ERRO"
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep -Fq "^Verificação" docs/plans/caso.md`'
+  gp_conf "grep -F com ^ não ancora, em qualquer ordem das letras" 1 "$CASO_ERRO"
+  gp_plano "$(gp_t T-001 src/a.ts)" '`fgrep -q "[Então]" docs/plans/caso.md`'
+  gp_conf "fgrep com [ não ancora" 1 "$CASO_ERRO"
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep -q --fixed-strings "^Verificação" docs/plans/caso.md`'
+  gp_conf "grep --fixed-strings com ^ não ancora" 1 "$CASO_ERRO"
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep -q -e "^Verificação" -e "Então" docs/plans/caso.md`'
+  gp_conf "dois -e: o padrão com ^ não isenta o outro" 1 "$CASO_ERRO"
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep -q -e "Então" -e "Verificaçã[o]:" docs/plans/caso.md`'
+  gp_conf "dois -e: o padrão com [ depois do sem âncora também cai" 1 "$CASO_ERRO"
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep -q --regexp="^Verificação" --regexp=Então docs/plans/caso.md`'
+  gp_conf "dois --regexp: o sem âncora cai" 1 "$CASO_ERRO"
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep -q -e "^Verificação" -e "Verificaçã[o]:" docs/plans/caso.md`'
+  gp_conf "dois -e, os dois com âncora, passam" 0 'plano ok'
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep -q -E "^Verificação|Então" docs/plans/caso.md`'
+  gp_conf "um padrão só com ^ e | passa (a alternância dentro de um padrão fica fora da regra)" 0 'plano ok'
+  # `export` e `readonly` atribuem o caminho do plano, e `grep -r` sobre a pasta que o contem le o plano.
+  gp_plano "$(gp_t T-001 src/a.ts)" '`export P=docs/plans/caso.md; grep -q "Então" $P`'
+  gp_conf "plano nomeado por export do item: grep sem âncora cai" 1 "$CASO_ERRO"
+  gp_plano "$(gp_t T-001 src/a.ts)" '`readonly P=docs/plans/caso.md; grep -q "Então" "${P}"`'
+  gp_conf "plano nomeado por readonly do item: grep sem âncora cai" 1 "$CASO_ERRO"
+  gp_plano "$(gp_t T-001 src/a.ts)" '`export P=docs/plans/caso.md; grep -q "^Verificação" $P`'
+  gp_conf "plano nomeado por export do item: padrão com ^ passa" 0 'plano ok'
+  gp_plano "$(gp_t T-001 src/a.ts)" '`export P=docs/plans/outro.md; grep -q "Então" $P`'
+  gp_conf "plano nomeado por export do item: a variável de outro arquivo passa" 0 'plano ok'
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep -rq "Então" docs/plans`'
+  gp_conf "grep -r sobre a pasta do plano lê o plano" 1 "$CASO_ERRO"
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep -R "Então" docs/plans/`'
+  gp_conf "grep -R sobre a pasta do plano, com barra, lê o plano" 1 "$CASO_ERRO"
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep -q --recursive "Então" docs`'
+  gp_conf "grep --recursive sobre a pasta acima da do plano lê o plano" 1 "$CASO_ERRO"
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep -rq "Então" .`'
+  gp_conf "grep -r sobre a raiz lê o plano" 1 "$CASO_ERRO"
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep -rq "Então" docs/outra docs/plan src`'
+  gp_conf "grep -r sobre pasta que não contém o plano passa (docs/plan não é docs/plans)" 0 'plano ok'
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep -rq "^Verificação" docs/plans`'
+  gp_conf "grep -r sobre a pasta do plano com padrão com ^ passa" 0 'plano ok'
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep "Então" docs/plans`'
+  gp_conf "grep sem -r sobre pasta não lê o plano" 0 'plano ok'
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep --include "*.md" -r "^Verificação" docs/plans`'
+  gp_conf "grep -r com --include separado: o glob não vira o padrão" 0 'plano ok'
+  gp_plano "$(gp_t T-001 src/a.ts - - 'grep -rq Então docs/plans')"
+  gp_conf "grep -r sobre a pasta do plano: o verifica: da tarefa" 1 'T-001: verificação lê o próprio plano com padrão sem âncora: sempre casa'
+  gp_plano "$(gp_t T-001 src/a.ts - - 'export P=docs/plans/caso.md; grep -q Então $P')"
+  gp_conf "plano nomeado por export: o verifica: da tarefa" 1 'T-001: verificação lê o próprio plano com padrão sem âncora: sempre casa'
   gp_fim
 
   # Neste repositorio, o painel do plano dos juizes e o do AC-1504 (so onde o plano existe).

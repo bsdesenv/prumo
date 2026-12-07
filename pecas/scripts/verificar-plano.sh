@@ -125,15 +125,30 @@ function degrau(msg) {
   if (anyver) erro(msg)
   else avdegrau = avdegrau (avdegrau == "" ? "" : "; ") msg
 }
-# Diretorio: o caminho com `/` no fim, ou o que ja e pasta no disco. O que ainda nao existe e
-# arquivo a criar. O awk POSIX nao testa pasta, e o caminho vai entre aspas simples para o shell.
-function ehdir(c,   n, q, k, s) {
-  if (c == "") return 0
-  if (substr(c, length(c), 1) == "/") return 1
+# O caminho do projeto entre aspas simples, para o shell (o `\047` dentro do caminho vira `\047\\\047\047`).
+function entre_aspas(c,   n, q, k, s) {
   n = split(base "/" c, q, "\047")
   s = q[1]
   for (k = 2; k <= n; k++) s = s "\047\\\047\047" q[k]
-  return system("test -d \047" s "\047") == 0
+  return "\047" s "\047"
+}
+# Diretorio: o caminho com `/` no fim, ou o que ja e pasta no disco. O que ainda nao existe e
+# arquivo a criar. O awk POSIX nao testa pasta, e o caminho vai entre aspas simples para o shell.
+function ehdir(c) {
+  if (c == "") return 0
+  if (substr(c, length(c), 1) == "/") return 1
+  return system("test -d " entre_aspas(c)) == 0
+}
+# Os arquivos sob a pasta c com uma linha `<!-- Gerado por` (o achador da marca, que marca_de confere):
+# ficam em gerados, de 1 a ngerados, como caminho do projeto.
+function gerados_sob(c,   cmd, l) {
+  split("", gerados); ngerados = 0
+  sub(/\/+$/, "", c)
+  if (c == "") return
+  cmd = "grep -rIl --exclude-dir=.git -e \047^<!-- Gerado por\047 -- " entre_aspas(c) " 2>/dev/null"
+  while ((cmd | getline l) > 0)
+    if (index(l, base "/") == 1) gerados[++ngerados] = substr(l, length(base) + 2)
+  close(cmd)
 }
 function par(i, j) {
   return (i < j) ? i SUBSEP j : j SUBSEP i
@@ -164,13 +179,24 @@ function marca_de(caminho,   f, l, k, t, achou) {
   return 1
 }
 # Escrever na fonte da marca: o caminho exato, ou qualquer caminho sob o diretorio dela (o prefixo vale
-# com a barra: `manutencao/agentes-x/` nao e `manutencao/agentes/`).
+# com a barra: `manutencao/agentes-x/` nao e `manutencao/agentes/`). A barra final, de um lado ou do
+# outro, nao conta: o `escreve` aceita a pasta com e sem ela.
 function sob_a_fonte(q, fonte) {
   sub(/^\.\//, "", q); sub(/^\.\//, "", fonte)
+  sub(/\/+$/, "", q); sub(/\/+$/, "", fonte)
   if (fonte == "") return 0
   if (q == fonte) return 1
-  if (substr(fonte, length(fonte), 1) == "/") return index(q, fonte) == 1
   return index(q, fonte "/") == 1
+}
+# D17: o arquivo gerado arq, escrito pelo item i dos n do `escreve` (ps), pede a fonte da marca no mesmo `escreve`.
+function confere_gerado(arq, i, n, ps,   x, achou, fonte) {
+  if (!marca_de(arq)) return
+  fonte = marca_fonte
+  achou = 0
+  for (x = 1; x <= n; x++)
+    if (x != i && sob_a_fonte(trim(ps[x]), fonte)) achou = 1
+  if (!achou)
+    erro(tid[atual] ": escreve em arquivo gerado: " arq " (edite " (fonte == "" ? "a fonte" : fonte) ")")
 }
 # Caminho de trava (D5): a lista do kit e os padroes ERE de `spec/trava.txt` do projeto.
 function trava_de(c,   b, k) {
@@ -214,32 +240,66 @@ function palavras_do_item(s,   n, i, c, q, tok, tem) {
   }
   if (tem) { tkw[++ntk] = tok; tko[ntk] = 0 }
 }
+# A pasta que contem o plano (caminho do projeto), no `grep -r`: a que e ancestral do caminho do plano.
+function ancestral_do_plano(f) {
+  if (index(f, base "/") == 1) f = substr(f, length(base) + 2)
+  sub(/\/+$/, "", f)
+  if (f == ".") return 1
+  sub(/^(\.\/)+/, "", f)
+  if (f == "") return 0
+  return index(plano_rel "/", f "/") == 1
+}
 # O `grep` das palavras a..b le o proprio plano com padrao que sempre casa? Le o plano o `grep` cujo
-# arquivo e o caminho do plano ou a variavel que o item atribui a ele; sem arquivo ele le a saida de um
-# comando e passa. O padrao sem `^` e sem `[` esta na propria linha da verificacao.
-function grep_le_plano(a, b,   k, x, pat, tempat, fim, f, v, le) {
-  pat = ""; tempat = 0; fim = 0; le = 0
+# arquivo e o caminho do plano ou a variavel que o item atribui a ele, e com `-r` tambem a pasta que o
+# contem; sem arquivo ele le a saida de um comando e passa. O padrao esta na propria linha da
+# verificacao, e so uma ancora (`^` ou `[`) o tira dela: cada padrao (`-e` a `-e`) vale sozinho, e com
+# `-F` o `^` e o `[` sao literais e nao ancoram.
+function grep_le_plano(a, b,   k, x, n, c, ch, resto, fixo, rec, np, tempat, fim, f, v, le, pn) {
+  split("", gpat); np = 0
+  tempat = 0; fim = 0; le = 0; rec = 0
+  fixo = (tkw[a - 1] ~ /(^|\/)fgrep$/)
   for (k = a; k <= b; k++) {
     x = tkw[k]
     if (!fim && x == "--") { fim = 1; continue }
     if (!fim && x ~ /^-./) {
-      if (x ~ /^-[A-Za-z]*e$/) { k++; pat = pat " " tkw[k]; tempat = 1 }
-      else if (x ~ /^--regexp=/) { pat = pat " " substr(x, 10); tempat = 1 }
-      else if (x == "-f" || x == "--file") { k++; pat = pat " ^"; tempat = 1 }
-      else if (x == "-m" || x == "-A" || x == "-B" || x == "-C") k++
+      if (x ~ /^--/) {
+        if (x == "--fixed-strings") fixo = 1
+        else if (x == "--recursive" || x == "--dereference-recursive") rec = 1
+        else if (x ~ /^--regexp=/) { gpat[++np] = substr(x, 10); tempat = 1 }
+        else if (x == "--regexp") { k++; gpat[++np] = tkw[k]; tempat = 1 }
+        else if (x ~ /^--file(=|$)/) { if (x == "--file") k++; gpat[++np] = "^"; tempat = 1 }
+        else if (x ~ /^--(max-count|after-context|before-context|include|exclude|exclude-dir)$/) k++
+        continue
+      }
+      n = length(x)
+      for (c = 2; c <= n; c++) {
+        ch = substr(x, c, 1)
+        if (ch == "F") fixo = 1
+        else if (ch == "r" || ch == "R") rec = 1
+        else if (ch ~ /[efmABCdD]/) {
+          resto = substr(x, c + 1)
+          if (resto == "") { k++; resto = tkw[k] }
+          if (ch == "e") { gpat[++np] = resto; tempat = 1 }
+          else if (ch == "f") { gpat[++np] = "^"; tempat = 1 }
+          break
+        }
+      }
       continue
     }
-    if (!tempat) { pat = x; tempat = 1; continue }
+    if (!tempat) { gpat[++np] = x; tempat = 1; continue }
     f = x
     if (index(f, "$") == 1) {
       v = substr(f, 2)
       sub(/^[{]/, "", v); sub(/[}]$/, "", v)
       if (v in vars) f = vars[v]
     }
-    sub(/^.*\//, "", f)
-    if (f == pnc ".md") le = 1
+    pn = f; sub(/^.*\//, "", pn)
+    if (pn == pnc ".md" || (rec && ancestral_do_plano(f))) le = 1
   }
-  return le && !(index(pat, "^") || index(pat, "["))
+  if (!le) return 0
+  for (k = 1; k <= np; k++)
+    if (fixo || !(index(gpat[k], "^") || index(gpat[k], "["))) return 1
+  return 0
 }
 function verifica_item(quem, s,   i, j, m, ini, cmd, v, nome) {
   palavras_do_item(s)
@@ -247,6 +307,8 @@ function verifica_item(quem, s,   i, j, m, ini, cmd, v, nome) {
   ini = 1
   for (i = 1; i <= ntk; i++) {
     if (tko[i]) { ini = 1; continue }
+    # `export` e `readonly` no comeco do comando so atribuem: `export P=<plano>; grep ... $P`.
+    if (ini && (tkw[i] == "export" || tkw[i] == "readonly")) continue
     if (ini && tkw[i] ~ /^[A-Za-z_][A-Za-z0-9_]*=/) {
       v = tkw[i]
       nome = substr(v, 1, index(v, "=") - 1)
@@ -341,13 +403,12 @@ function flush(   i, n, p, c, x, fonte, achou) {
       erro(tid[atual] ": escreve com lacuna: " p[i])
     # D17: o arquivo com a marca de gerado so se escreve junto com a fonte dela (a tarefa concluida
     # fica de fora: o arquivo passou a ser gerado depois dela).
-    if (status[atual] != "concluida" && marca_de(p[i])) {
-      fonte = marca_fonte
-      achou = 0
-      for (x = 1; x <= n; x++)
-        if (x != i && sob_a_fonte(trim(p[x]), fonte)) achou = 1
-      if (!achou)
-        erro(tid[atual] ": escreve em arquivo gerado: " p[i] " (edite " (fonte == "" ? "a fonte" : fonte) ")")
+    # A pasta no `escreve` escreve cada arquivo dela: os que trazem a marca pedem a fonte do mesmo jeito.
+    if (status[atual] != "concluida") {
+      if (ehdir(p[i])) {
+        gerados_sob(p[i])
+        for (x = 1; x <= ngerados; x++) confere_gerado(gerados[x], i, n, p)
+      } else confere_gerado(p[i], i, n, p)
     }
     w[atual, ++nw[atual]] = p[i]
   }
@@ -390,6 +451,7 @@ BEGIN {
   devs_v = ""; hubs_v = ""; nhub = 0; curus = ""
   comp_v = ""; statusplano = ""; depois_v = ""
   comsec = 0; comfr = ""; ncom = 0; pnc = arquivo; sub(/^.*\//, "", pnc); sub(/\.md$/, "", pnc)
+  plano_rel = arquivo; if (index(plano_rel, base "/") == 1) plano_rel = substr(plano_rel, length(base) + 2); sub(/^(\.\/)+/, "", plano_rel)
   # Os padroes de trava do projeto (D5): `spec/trava.txt` na raiz, um ERE por linha, `#` comenta. Sem o
   # arquivo, so a lista do kit.
   ntrava = 0
