@@ -2,7 +2,7 @@
 
 > **Conferência de direção em 07/12/2026, na vez deste plano: ver `## Conferência`.**
 >
-> 07/12/2026 · kit `prumo` · arquivo vivo · status: proposto · devs: 1 ·
+> 07/12/2026 · kit `prumo` · arquivo vivo · status: aprovado · devs: 1 ·
 > depois: 051226-7-os-juizes-do-prumo (formal no campo `depois:` do bloco `plano`. Decisões do dono em 07/12/2026: este plano
 > roda logo depois do 051226-7, antes do 051226-4 e do 051226-6; e a v1.5.0 sai no fechamento do 051226-7) ·
 > Nasce do ponto (g) do [051226-5](051226-5-o-custo-da-etapa.md) e do "Ao dono" do fechamento do
@@ -10,7 +10,7 @@
 > frente, do kit ou de um projeto com o prumo, ensina o dono, e os planos ficam cada vez mais concisos e prontos para rodar
 > em várias frentes, sem erro nem parte que bloqueie.
 
-pode sair: sim — proposto, nada executado
+pode sair: sim — aprovado, nada executado
 
 ## Contexto
 
@@ -57,7 +57,7 @@ pode sair: sim — proposto, nada executado
 - A ordem da fila, que é do dono: em 07/12/2026, -7, este, -4 e -6.
 - A concisão do plano: a `verifica:` que repete o laço dos AC em cada tarefa (umas 600 colunas) e o tamanho do grafo.
   Mudar o formato da tarefa mexe no validador, na etapa e no modelo, e pede plano próprio; o `--montagem` deste plano dá a
-  base para medir o ganho. Vai ao dono como proposta (conferência de 07/12/2026).
+  base para medir o ganho. Decisão do dono em 07/12/2026: plano próprio, no fim da fila, depois do 051226-6.
 
 ## Decisões
 
@@ -509,7 +509,8 @@ vai ao `mecanico`); o CORRIGE do ramo `não` da T-1607 (texto K2; a T-1608 não 
 NOTA da ordem `DDMMAA` (caso cronológico no AC-1601).
 Rebatidos: a NOTA do `-ge 15`, que é a guarda da cláusula "segue reprovando" do AC-1605; os casos novos se provam nos
 itens 1 e 2. Dispensado pelo juiz: "etapa 1 com 4 (limite 3)".
-Ao dono: a concisão do plano, em plano próprio; a aprovação.
+Ao dono: a concisão do plano, em plano próprio (decidido em 07/12/2026: depois do 051226-6); a aprovação (aprovado em
+07/12/2026).
 Fechamento: sonnet (juiz-medio) · fecha, com 2 NOTA aceitas (o ramo fora de execução no contexto da T-1610; a frase do
 `--donos` no texto X com o antecedente dela).
 
