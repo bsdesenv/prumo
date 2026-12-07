@@ -4,7 +4,7 @@
 >
 > 05/12/2026 · kit `prumo` · arquivo vivo · status: proposto · devs: 1 ·
 > depois: 051226-4-o-contrato-depois-da-aprovacao (ordem do dono em 06/12/2026: 051226-2, 051226-7, 051226-4 e este;
-> pelo texto: o campo `depois:` só passa a existir na T-910 do 051226-2. Este plano usa o
+> formal no campo `depois:` do bloco `plano` desde 07/12/2026. Este plano usa o
 > `--dados`, o gerador de prompts (`prompts.sh`) e a pasta do plano que o 051226-2 cria, e escreve arquivos que tarefas
 > abertas dele escrevem: `verificar-plano.sh`, `verificar.test.sh`, `prompts.sh`, `prompts.test.sh`, `SKILL.md`,
 > `feature.md`, `convencoes.md`, as peças da `etapa` e do `condutor`, `DOCUMENTACAO.md` e `CHANGELOG.md`) ·
@@ -308,6 +308,7 @@ Verificação:
 ```plano
 limite: 3
 devs: 1
+depois: 051226-4-o-contrato-depois-da-aprovacao
 justificativa: 8 tarefas; a T-1400 abre sozinha porque o formato do humano e dos campos é o contrato que as outras leem; a etapa 2 tem 3 tarefas em arquivos disjuntos; o gargalo é o validador, que a T-1400 e a T-1401 escrevem em série
 motivo_serial: a T-1400 congela a forma do executor humano, dos campos de camada e da linha retomar, que todas as outras leem, e escreve o verificar-plano.sh que a T-1401 também escreve
 

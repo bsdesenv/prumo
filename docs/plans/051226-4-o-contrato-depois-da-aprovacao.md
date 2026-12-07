@@ -3,8 +3,8 @@
 > **Conferência adiada para a vez deste plano: contraditório proporcional ao risco e perto da execução, por decisão do dono em 06/12/2026.**
 >
 > 05/12/2026 · kit `prumo` · arquivo vivo · status: proposto · devs: 1 ·
-> depois: 051226-7-os-juizes-do-prumo (ordem do dono em 06/12/2026: 051226-2, 051226-7, este e o 051226-6; pelo texto: o
-> campo `depois:` só passa a existir na T-910 do 051226-2) ·
+> depois: 051226-7-os-juizes-do-prumo (ordem do dono em 06/12/2026: 051226-2, 051226-7, este e o 051226-6; formal no
+> campo `depois:` do bloco `plano` desde 07/12/2026) ·
 > Nasce do fechamento do [041226-5](041226-5-componentes-do-atualizar.md): a revisão por cláusula achou o
 > AC-703 falso e mudou o AC, não o código (commit 75e7457). A intenção ficou, mas nenhuma peça do kit diz
 > quem pode mudar um AC ou um D já aprovado, nem se isso é parada.
@@ -211,7 +211,7 @@ Verificação:
 2. `P=docs/plans/051226-4-o-contrato-depois-da-aprovacao.md; T=$(mktemp); sed 's/$/  /' $P > $T; test "$(sh pecas/scripts/verificar-plano.sh --contrato $T)" = "$(sh pecas/scripts/verificar-plano.sh --contrato $P)"; s=$?; rm -f $T; test $s -eq 0`
 3. `P=docs/plans/051226-4-o-contrato-depois-da-aprovacao.md; T=$(mktemp); { cat $P; echo 'linha nova na Execução'; } > $T; test "$(sh pecas/scripts/verificar-plano.sh --contrato $T)" = "$(sh pecas/scripts/verificar-plano.sh --contrato $P)"; s=$?; rm -f $T; test $s -eq 0`
 4. `P=docs/plans/051226-4-o-contrato-depois-da-aprovacao.md; T=$(mktemp); awk '/^#### AC-1100/ && !f {sub(/AC-1100/,"AC-1199"); f=1} {print}' $P > $T; test "$(sh pecas/scripts/verificar-plano.sh --contrato $T)" != "$(sh pecas/scripts/verificar-plano.sh --contrato $P)"; a=$?; awk '/^- \*\*D1\./ && !f {sub(/D1/,"D9"); f=1} {print}' $P > $T; test "$(sh pecas/scripts/verificar-plano.sh --contrato $T)" != "$(sh pecas/scripts/verificar-plano.sh --contrato $P)"; d=$?; rm -f $T; test $a -eq 0 -a $d -eq 0`
-5. `P=docs/plans/051226-4-o-contrato-depois-da-aprovacao.md; grep -q 'feature.md:21' $P; g=$?; T=$(mktemp); sed 's/feature.md:21/feature.md:22/' $P > $T; test "$(sh pecas/scripts/verificar-plano.sh --contrato $T)" = "$(sh pecas/scripts/verificar-plano.sh --contrato $P)"; s=$?; rm -f $T; test $g -eq 0 -a $s -eq 0`
+5. `P=docs/plans/051226-4-o-contrato-depois-da-aprovacao.md; grep -q '[f]eature.md:21' $P; g=$?; T=$(mktemp); sed 's/[f]eature.md:21/feature.md:22/' $P > $T; test "$(sh pecas/scripts/verificar-plano.sh --contrato $T)" = "$(sh pecas/scripts/verificar-plano.sh --contrato $P)"; s=$?; rm -f $T; test $g -eq 0 -a $s -eq 0`
 6. `T=$(mktemp); printf '# x\n\n## Contexto\n\nnada\n' > $T; sh pecas/scripts/verificar-plano.sh --contrato $T > /dev/null 2>&1; r=$?; rm -f $T; test $r -eq 1`
 7. `P=docs/plans/051226-4-o-contrato-depois-da-aprovacao.md; T=$(mktemp); sed 's/^## Decisões/## 3. Decisões/' $P > $T; sh pecas/scripts/verificar-plano.sh --contrato $T | grep -Eq '^[0-9a-f]{40}$'; r=$?; rm -f $T; test $r -eq 0`
 8. `T=$(mktemp); printf '## Critérios de aceite  \n- a\n\n### Decisões x\n- b\n' > $T; test "$(sh pecas/scripts/verificar-plano.sh --contrato $T)" = "$(printf '## Critérios de aceite\n- a\n\n### Decisões x\n- b\n' | git hash-object --stdin)"; r=$?; rm -f $T; test $r -eq 0`
@@ -304,6 +304,7 @@ Verificação:
 ```plano
 limite: 3
 devs: 1
+depois: 051226-7-os-juizes-do-prumo
 justificativa: 4 tarefas: o validador e o teste dele vêm antes porque a skill, a etapa e a doc citam o comando e o formato dele; depois as três peças de texto abrem juntas, em arquivos disjuntos
 motivo_serial: a etapa 1 é o validador, que define o hash e o registro (o contrato-do-plano) que as três tarefas de texto citam
 
