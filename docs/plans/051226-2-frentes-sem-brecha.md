@@ -1761,7 +1761,7 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - justificativa_pleno: é redação de regra que vale para cinco peças em dois runtimes e para a skill, com a linha de retorno que o teste da T-929 prende; a repetição por peça (a linha e o ponteiro nas três cópias de cada uma) o pleno desce ao mecanico depois de escrever a fonte da `etapa`
 - frente: 2
 
-### T-929 — O catálogo de erros de montagem e o teste que prende a regra, as peças e a conferência [pendente]
+### T-929 — O catálogo de erros de montagem e o teste que prende a regra, as peças e a conferência [concluida]
 - refs: AC-955
 - depende: T-928
 - motivo_depende: o teste confere as peças e a seção que a T-928 escreve, e o catálogo cita a regra do laço que ela define
