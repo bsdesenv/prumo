@@ -1830,6 +1830,33 @@ Notas: 11. O `DESCE` da `pecas/claude/hooks/trava-pleno.py:29` só tem `pleno`, 
 
 A emenda entra como T-928 (a regra nas peças) e T-929 (o catálogo e o teste), na frente 2, nas etapas 9 e 10 (a T-928 depende da T-906, a única tarefa aberta da frente 0, porque só a frente 0 pode ser dependência e a etapa 8 já é a retomada; o grafo passa de 9 a 10 etapas), sem reabrir etapa concluída, e como AC-955. Decisões que ficam com o dono: o catálogo ir ou não aos projetos (hoje só no kit; para ir, entra no `maquina.json` e no passo de cópia do `COMO-REPLICAR.md`), a trava mecânica da aprovação, e a linha `MONTAGEM:` do juiz, que só o 051226-7 pode escrever.
 
+Painel: `trava e segurança`, depois da etapa 7 (HEAD 87a399d), 1 juiz no Opus com orçamento 12, e uma rodada do LIMITE com orçamento 6, sobre o diff de T-902, T-903, T-907, T-910, T-911, T-915, T-916, T-917, T-925 e T-927.
+
+- trava e segurança · opus · 0 BLOQUEIA, 2 CORRIGE, 4 NOTA (VEREDITO: não fecha, por LIMITE)
+- trava e segurança, o que ficou sem conferir · opus · 0 BLOQUEIA, 0 CORRIGE, 2 NOTA (VEREDITO: fecha: o frente-commit sai 1 no commit que só apaga; `compartilhados:` de um lado só reprova nos dois planos; o teste de node do plugin passa com 309 casos)
+
+Aceitos:
+
+- CORRIGE 1, o envoltório (`env`, `timeout`, `nice`, `nohup`, `command`, `exec`, `stdbuf`) escapava do achador de interpretador da trava-escrita: corrigido no 858f872, com o descascador num módulo comum (`pecas/claude/hooks/prumo_frente/descascar.py`) que a trava-escrita e a trava-frente importam; a mesma brecha existia na trava-frente com `nice -n 5`.
+- CORRIGE 2, `git commit --no-veri` (abreviação que o git aceita) e `-c alias.*="commit --no-verify"` escapavam do AC-924: corrigido no 858f872; o item de Contratos e o AC-924 passam a citar as abreviações.
+- NOTA do `atualizar` que apagava arquivo fora do projeto quando a pasta-mãe é link (provado: `retirada` com o arquivo de fora apagado): promovida a correção por tocar o que apaga, no 5cee6a6 (`dentro_do_projeto` no diagnóstico e no `aplicar`; AC-954 cita o caminho todo).
+- NOTA `python3 -c "open(file=..., mode='w')"` e `node --eval=`/`--print=`: corrigidas no 5cee6a6.
+- NOTA do caso `commit-so-apaga` do AC-925: já é da T-918 (tests/frentes-cenario.test.sh), nada a fazer agora.
+
+Rebatidos:
+
+- DISPENSADO: `multiedit`/`patch` do OpenCode escapariam da trava-frente: sem prova de que o runtime tenha essas ferramentas; a tabela do plugin (pecas/opencode/plugins/safety-net.js:41) traz só edit, write e apply_patch.
+- NOTA `echo p | xargs sh spec/_fontes/frentes.sh frente` (o plano chega por stdin): fica dentro do melhor esforço do contrato; a faixa antes do push (D13) é a garantia.
+- NOTA `git config alias.ci "commit --no-verify"` seguido de `git ci` (o alias nasce em outro comando): mesmo limite do melhor esforço, coberto pela faixa (D13).
+
+Ao dono:
+
+- A trava-frente barra sem dever em `grep -rn prumo-frente pecas/ > /tmp/out.txt` e em `cat .git/prumo-frente; touch novo.txt` (menção e escrita somadas na linha inteira, regra.py:635-682; redireção para /tmp conta como escrita). Decidir se vale amarrar menção e escrita ao mesmo comando simples (mais código, menos falso positivo) ou manter assim (barra a mais, nunca a menos).
+- Com dois planos em conflito, nenhum arquivo deles tem dono (`--donos` sai vazio, AC-930): a trava fica cega enquanto o conflito durar. É o contrato, e a conferência conjunta agora reprova o conflito na aprovação (Emenda 6); registrado para o desenho saber.
+- Este kit não tem spec/estado.md; as NOTAs ficaram nesta Conferência.
+
+Portão depois das correções: `sh testar.sh` com 76 harnesses verdes (858f872 e 5cee6a6).
+
 ## Orientação por frente
 
 Escrita pela T-906, no fim da frente 0; é a parte de julgamento dos prompts (D14).
