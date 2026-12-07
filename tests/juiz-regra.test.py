@@ -280,6 +280,22 @@ conferir("mutação: sem `juiz-forte` na lista do roteiro, o caso reprova",
 conferir("mutação: sem o spec/trava.txt na documentação, o caso reprova",
          not docs_dizem_a_regra([d.replace("spec/trava.txt", "trava") for d in DOCS]))
 
+CLAUDE_MD = ler("CLAUDE.md")
+PAINEL_NO_CLAUDE = ("- Juízes: o painel é o que `verificar-plano.sh` imprime, e o procedimento está em "
+                    "`pecas/spec/templates/juiz.md`; plano que esperou na fila, 1 juiz de direção antes da aprovação. "
+                    "Achado sem prova não conta: é dispensado, com o motivo.")
+
+
+def claude_aponta_painel_e_peca(t):
+    """O CLAUDE.md do kit aponta o painel do validador e a peça do juiz, no lugar da regra solta."""
+    return PAINEL_NO_CLAUDE in t and "Juiz só para desenho novo ou trava" not in t
+
+
+conferir("CLAUDE.md: aponta o painel do validador e a peça", claude_aponta_painel_e_peca(CLAUDE_MD))
+conferir("mutação: sem o painel do validador no CLAUDE.md, o caso reprova",
+         not claude_aponta_painel_e_peca(CLAUDE_MD.replace("o painel é o que `verificar-plano.sh` imprime",
+                                                           "o painel é o da cabeça")))
+
 if falhas:
     print(f"\n{len(falhas)} falha(s)")
     sys.exit(1)

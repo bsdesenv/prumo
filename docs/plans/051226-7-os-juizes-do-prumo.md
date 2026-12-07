@@ -555,7 +555,7 @@ justificativa: 9 tarefas; a etapa 1 abre o gerador, o corpo do juiz e o validado
 - executor: pleno
 - decidir: código não lido: em que linha da skill o plano vai ao dono para aprovar (a frase `SKILL.md:46`, "Aprovar o plano aprova essa edição", é uma pista, não a regra), para pôr ali a frase do validador e do juiz de direção
 
-### T-1507 — A documentação, o roteiro de atualização, o CLAUDE.md do kit e o CHANGELOG [pendente]
+### T-1507 — A documentação, o roteiro de atualização, o CLAUDE.md do kit e o CHANGELOG [concluida]
 - refs: AC-1506, AC-1508
 - depende: T-1504, T-1506
 - motivo_depende: a doc descreve o que a T-1504 registra e o que a T-1506 escreve na skill
