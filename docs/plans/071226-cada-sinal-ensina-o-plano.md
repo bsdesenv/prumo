@@ -514,6 +514,20 @@ Ao dono: a concisão do plano, em plano próprio (decidido em 07/12/2026: depois
 Fechamento: sonnet (juiz-medio) · fecha, com 2 NOTA aceitas (o ramo fora de execução no contexto da T-1610; a frase do
 `--donos` no texto X com o antecedente dela).
 
+Painel: execução, antes da etapa 1 (07/12/2026): `painel: 2 juízes · coerência e execução (T-1600, T-1602, T-1603,
+T-1604, T-1606) · trava e segurança (T-1600, T-1603, T-1604, T-1605, T-1607, T-1610)`. O juiz rodou por
+`claude -p --agent juiz-medio`: a sessão abriu antes do `ligar-no-kit.py` e o `Agent` não conhecia a peça.
+coerência e execução · sonnet (juiz-medio; autor opus) · 0 BLOQUEIA, 2 CORRIGE, 3 NOTA (VEREDITO: não fecha)
+Aceitos, como nota de execução, sem editar tarefa nem critério: o CORRIGE do validador nos dois layouts (a D6 já diz
+as duas pastas; a trava acha o validador no kit e no projeto, e o teste cobre o kit).
+Rebatidos: o CORRIGE do `@<sha>` (o "texto" da D1 é o argumento do `comunicar`, que grava `@$SHA $texto` em
+`pecas/scripts/frentes/comunicados.sh`, e o validador reprova a entrada sem `@<sha>`: fixture escrita sem ele não
+passa; o `mesmo caso:` não abre caso novo pela seção "Comunicados entre frentes" da skill); a NOTA da D2 (o caminho é
+o do projeto instalado). Notas sem ação: as verificações do AC-1603 conferem a forma da linha; quem prova a T-1606 é o
+caso de mutação.
+LIMITE do juiz: não rodou o validador; a sessão o rodou antes da etapa 1 (saiu 0, `plano ok`).
+Ao dono: somar ao `contexto:` da T-1600 e da T-1603 o que os dois CORRIGE dizem, se quiser o plano completo.
+
 ## Comunicados
 
 ## Execução
