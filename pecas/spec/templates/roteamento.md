@@ -136,6 +136,12 @@ O gatilho largo ("revisar qualquer tarefa de subagente") é caro duas vezes: o r
 
 ---
 
+## Erro de montagem
+
+Erro ou conflito na montagem de plano, frente, grafo ou tarefa se sinaliza e se corrige na origem, nunca se contorna. O executor que achar um devolve, depois de `RESTA`, a linha `MONTAGEM: <o que> · <arquivo:linha> · <plano e tarefa envolvidos>`. A `etapa` para a tarefa afetada, registra em `## Comunicados` e devolve em `RESTA`; a sessão corrige a origem. Todo `MONTAGEM:` vira entrada do catálogo com checagem e teste, ou pendência ao dono. Antes de gravar `status: aprovado`, o validador conjunto (`verificar-plano.sh`) sai 0 e sem FALHA. A regra inteira está na seção "Erro de montagem" da skill de spec.
+
+---
+
 ## Paralelismo seguro
 
 O grafo da feature é a fonte, e `sh spec/_fontes/verificar-plano.sh` prova antes de gastar token: sem ciclo, sem arquivo com dois donos, sem consumidor antes do contrato, sem AC órfão. O validador calcula as etapas; a sessão não improvisa a ordem.

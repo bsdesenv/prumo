@@ -145,7 +145,7 @@ Ao terminar, reportar enxuto: arquivos alterados, resultado da verificação, pe
 
 ### Conduzir a fase
 
-**A aprovação vira status.** Com o sim do dono, a primeira edição é o cabeçalho do plano: `status: aprovado`. No modelo forte, a resposta termina aí, sem executar: o `aviso-contexto`, no fim da resposta, diz ao usuário a troca de modelo e o comando (`/model sonnet`, ou `/clear` antes, com a conversa grande). A execução começa no pedido seguinte, `execute o plano <caminho>`. No modelo médio, segue.
+**A aprovação vira status.** Com o sim do dono, a primeira edição é o cabeçalho do plano: `status: aprovado`. No modelo forte, a resposta termina aí, sem executar: o `aviso-contexto`, no fim da resposta, diz ao usuário a troca de modelo e o comando (`/model sonnet`, ou `/clear` antes, com a conversa grande). A execução começa no pedido seguinte, `execute o plano <caminho>`. No modelo médio, segue. Antes de gravar o status, vale a regra de "Erro de montagem".
 
 A fase aprovada roda até o fim **sem `/clear`**: a sessão conduz e manda **cada etapa** à peça `etapa`, num contexto novo, que delega as tarefas, faz a triagem, roda o portão e commita. O prompt da etapa leva só o caminho da feature, o número da etapa e a linha `retomar`, sem colar o diff das anteriores. O ritual de "Executar uma etapa" é o da `etapa`; a sessão não o repete.
 
@@ -158,6 +158,15 @@ A fase aprovada roda até o fim **sem `/clear`**: a sessão conduz e manda **cad
 7. **Para só em** bloqueio, portão vermelho após nova tentativa, decisão do dono (merge, tag, publicação, cota, direção) ou limite de uso. Fora disso segue até fechar a fase, e o que a spec precisa absorver, somado das etapas, se pergunta uma vez, no fim da fase.
 8. **Limite sem adivinhar.** No limite a etapa para entre tarefas e devolve `STATUS: limite`. Como cada tarefa é um commit, a retomada é a linha `retomar`: o condutor a relê e manda de novo a mesma etapa quando o runtime voltar. O paralelismo é o `limite:` do grafo, igual nos dois runtimes.
 9. **Retomar com a árvore suja.** O que a árvore tem de sujo na retomada é de uma tarefa cortada antes do commit, ou de outra sessão. Arquivo dentro do `escreve` de tarefa aberta da etapa: o diff parcial fica, e o worker o completa em vez de refazer. Arquivo fora de todo `escreve` da etapa: não se toca nem se commita, e a etapa devolve `STATUS: bloqueado` nomeando-o. Nunca `git checkout`, `git restore`, `git stash` nem `git reset` para limpar a árvore.
+
+### Erro de montagem
+
+Erro ou conflito na montagem de plano, frente, grafo ou tarefa se sinaliza e se corrige na origem: nunca se contorna nem se aceita como está. O catálogo das classes já vistas é `pecas/spec/templates/erros-de-montagem.md`, no kit.
+
+- **A linha.** O executor (`etapa`, `pleno`, `mecanico`, `levantamento`, e o juiz) que achar um devolve, logo depois de `RESTA`, junto da linha do "o que a spec precisa absorver": `MONTAGEM: <o que> · <arquivo:linha> · <plano e tarefa envolvidos>`. Sem erro, a linha não aparece.
+- **A etapa.** Para a tarefa afetada, não contorna, registra o caso em `## Comunicados` pelo `sh spec/_fontes/frentes.sh comunicar` (no formato que o validador confere) e o devolve em `RESTA` como caso de correção. Quem corrige a origem é a sessão; a tarefa só segue depois disso. O procedimento está na peça `etapa`.
+- **O laço.** Todo `MONTAGEM:` vira, antes de o plano seguir, uma entrada do catálogo com checagem no validador e teste de regressão, ou fica como pendência explícita ao dono. Nunca "já sei, contornei".
+- **A aprovação.** A regra é: antes de gravar `status: aprovado`, rode `sh spec/_fontes/verificar-plano.sh <plano>`: sai 0 e a conferência conjunta com os planos abertos não traz FALHA; com FALHA a aprovação não se grava e a falha vai ao dono como `MONTAGEM:`.
 
 ### O passo de revisão
 
