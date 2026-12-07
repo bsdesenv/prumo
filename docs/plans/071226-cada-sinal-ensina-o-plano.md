@@ -354,7 +354,7 @@ devs: 1
 depois: 051226-7-os-juizes-do-prumo
 justificativa: 11 tarefas; abrem juntas as que escrevem arquivos disjuntos (validador, ligar-no-kit, medida, aposentadoria); as checagens do validador seguem em série porque escrevem o mesmo par de arquivos; o texto do catálogo, da skill, da etapa e do juiz vem por último porque cita os casos que as outras criam
 
-### T-1600 — O validador confere a classe do comunicado de montagem e conta os casos [pendente]
+### T-1600 — O validador confere a classe do comunicado de montagem e conta os casos [concluida]
 - refs: AC-1600, AC-1601
 - depende: -
 - escreve: pecas/scripts/verificar-plano.sh, pecas/scripts/verificar.test.sh, pecas/scripts/fixtures/montagem/

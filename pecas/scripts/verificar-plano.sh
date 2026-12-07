@@ -7,6 +7,18 @@
 #   sh spec/_fontes/verificar-plano.sh --dados spec/features/x.md   # so os dados do plano, sem conferir prompt
 #   sh spec/_fontes/verificar-plano.sh --donos [<plano ou pasta>]   # o dono de cada arquivo, nos planos em execucao
 #   sh spec/_fontes/verificar-plano.sh --ids [<plano ou pasta>]     # o maior id T- em uso e onde o plano novo comeca
+#   sh spec/_fontes/verificar-plano.sh --montagem                   # os casos de montagem, por plano e por classe
+#
+# Comunicado de montagem: o texto, logo depois do `@<sha>`, comeca por `MONTAGEM <classe>:`. A classe e um
+# `### <classe>` do catalogo erros-de-montagem.md, ou `nova`; fora disso e FALHA. O catalogo fica ao lado
+# deste script (projeto) ou em ../spec/templates/ (kit); sem ele a classe nao se confere e sai AVISO.
+# O `--montagem` le o `## Comunicados` dos planos de docs/plans e spec/features, pela data do nome (o
+# formato de `docs/plans/<...>-` no spec/convencoes-processo.md, DDMMAA sem ele), e imprime:
+#   montagem <plano> <total> <classe>=<n>...      uma por plano com caso
+#   classe <classe> <n>                           uma por classe
+#   para o kit:                                   so com caso `nova` sem `fechado:`, e abaixo um por
+#     <id> <texto>                                linha, com dois espacos de recuo
+# `mesmo caso:` nao conta como caso. Sai 0; qualquer argumento depois dele sai 2.
 #
 # Com um plano aberto (D1: proposto ou em execucao, com tarefa nao concluida), o plano e conferido
 # sozinho e depois contra os outros planos abertos da pasta dele: id repetido, arquivo em dois donos
@@ -33,6 +45,14 @@ case "$dir" in
   *) raiz=$dir ;;
 esac
 
+# O catalogo das classes de montagem (D4): ao lado do script (projeto) ou nos templates (kit).
+catalogo=""
+for c in "$dir/erros-de-montagem.md" "$dir/../spec/templates/erros-de-montagem.md"; do
+  [ -f "$c" ] || continue
+  catalogo=$c
+  break
+done
+
 # A raiz do projeto do plano, base dos caminhos do `escreve`: a primeira pasta acima dele com `.git`
 # ou `spec/_fontes`. Sai do plano, e nao do cwd nem do script, que no kit nao mora na raiz.
 raiz_do_plano() {
@@ -45,7 +65,7 @@ raiz_do_plano() {
 }
 
 validar() {
-  awk -v arquivo="$1" -v base="$(raiz_do_plano "$1")" -v dados="${2:-0}" '
+  awk -v arquivo="$1" -v base="$(raiz_do_plano "$1")" -v dados="${2:-0}" -v catalogo="$catalogo" '
 function trim(s) {
   sub(/^[ \t\r]+/, "", s)
   sub(/[ \t\r]+$/, "", s)
@@ -73,7 +93,7 @@ function shaok(t,   s, n, c) {
 # e o `fechado:` (`- **... C-id · dd/mm/aaaa:**`). Fora dessas formas e FALHA, e sem `@<sha>` depois do `:**`
 # tambem. O dono (a subsecao `### Frente <n>`) so vale para a entrada. Id repetido e o dono saem aqui; o
 # destino e a citacao so a conferencia conjunta sabe, e vao ao --registro.
-function comentrada(l,   r, tipo, ck, p, k, cab, tail, sep, j, id, dest, dt, fr) {
+function comentrada(l,   r, tipo, ck, p, k, cab, tail, sep, j, id, dest, dt, fr, txt, cl) {
   r = l
   sub(/^-[ \t]+/, "", r)
   if (substr(r, 1, 2) != "**") { erro("comunicado fora do formato: " trim(l)); return }
@@ -119,6 +139,18 @@ function comentrada(l,   r, tipo, ck, p, k, cab, tail, sep, j, id, dest, dt, fr)
   }
   ncom++
   ctipo[ncom] = ck; cid[ncom] = id; cdest[ncom] = dest
+  # O prefixo `MONTAGEM <classe>:` e o comeco do texto, depois do `@<sha> ` (D1).
+  if (!shaok(tail)) return
+  txt = tail
+  sub(/^ @[0-9a-f]+/, "", txt)
+  txt = trim(txt)
+  if (!match(txt, /^MONTAGEM [^ \t:]+:/)) return
+  cl = substr(txt, 10, RLENGTH - 10)
+  gsub(/\t/, " ", txt)
+  cclasse[ncom] = cl; ctexto[ncom] = txt
+  if (cl == "nova") return
+  if (catalogo == "") semcat++
+  else if (!(cl in classes)) erro("classe de montagem fora do catalogo: " cl " em " id)
 }
 # O degrau fala por erro no plano com `Verificação:` e por aviso nos mais antigos (D5).
 function degrau(msg) {
@@ -461,6 +493,12 @@ BEGIN {
     if (tl != "") trava[++ntrava] = tl
   }
   close(base "/spec/trava.txt")
+  semcat = 0
+  if (catalogo != "") {
+    while ((getline tl < catalogo) > 0)
+      if (tl ~ /^### /) classes[trim(substr(tl, 5))] = 1
+    close(catalogo)
+  }
 }
 {
   line = $0
@@ -615,6 +653,14 @@ BEGIN {
 }
 END {
   flush()
+  # --montagem: so os comunicados, mesmo de arquivo sem bloco plano.
+  if (dados == 3) {
+    for (c = 1; c <= ncom; c++) {
+      if (ctipo[c] == "f") print "fechado\t" cid[c]
+      else if (ctipo[c] == "e" && (c in cclasse)) print "caso\t" pnc "\t" cid[c] "\t" cclasse[c] "\t" ctexto[c]
+    }
+    exit 0
+  }
   if (!viu) {
     nome = arquivo; sub(/^.*\//, "", nome)
     print "FALHA  " nome ": nenhum bloco plano"
@@ -946,6 +992,7 @@ END {
 
   printf "plano ok: %s: %d tarefas, %d etapas, etapa 1 com %d (limite %d), caminho critico %d\n", nome, nt, maxetapa, largura[1], limite, maxetapa
   if (aviso != "") print "AVISO  " nome ": " aviso
+  if (semcat) print "AVISO  " nome ": sem catalogo de erros de montagem; classe nao conferida em " semcat " comunicado(s)"
   linha = ""
   nl = split("mecanico pleno sessao", exs, " ")
   for (k = 1; k <= nl; k++)
@@ -1296,8 +1343,74 @@ conferir_alvo() {
   return 1
 }
 
+# A contagem dos casos de montagem (D2). A ordem sai da data do nome: ano, mes, dia e o numero do plano no
+# dia; nome sem data (a feature) vai ao fim, por nome. O `fechado:` vale de qualquer plano.
+montagem() {
+  base=$(raiz_do_plano "$dir/verificar-plano.sh")
+  formato=""
+  [ ! -f "$base/spec/convencoes-processo.md" ] ||
+    formato=$(sed -n 's/.*docs\/plans\/<\([DMA][DMA._-]*\)>-.*/\1/p' "$base/spec/convencoes-processo.md" | head -n 1)
+  for p in "$base"/docs/plans/*.md "$base"/spec/features/*.md; do
+    [ -f "$p" ] || continue
+    grep -q '^## Comunicados' "$p" || continue
+    validar "$p" 3
+  done | LC_ALL=C awk -F '\t' -v formato="${formato:-DDMMAA}" '
+function chave(nome,   i, f, c, d, m, a, la, resto, seq) {
+  d = index(formato, "DD"); m = index(formato, "MM"); a = index(formato, "AAAA"); la = 4
+  if (!a) { a = index(formato, "AA"); la = 2 }
+  if (!d || !m || !a || length(nome) < length(formato)) return "~" nome
+  for (i = 1; i <= length(formato); i++) {
+    f = substr(formato, i, 1); c = substr(nome, i, 1)
+    if (f ~ /[DMA]/) { if (c !~ /[0-9]/) return "~" nome }
+    else if (c != f) return "~" nome
+  }
+  resto = substr(nome, length(formato) + 1)
+  seq = 0
+  if (match(resto, /^-[0-9]+/)) seq = substr(resto, 2, RLENGTH - 1) + 0
+  return (la == 2 ? "20" : "") substr(nome, a, la) substr(nome, m, 2) substr(nome, d, 2) sprintf("%06d", seq) nome
+}
+function ordenar(v, n,   i, j, x) {
+  for (i = 2; i <= n; i++) {
+    x = v[i]
+    for (j = i - 1; j >= 1 && (v[j] "") > (x ""); j--) v[j + 1] = v[j]
+    v[j + 1] = x
+  }
+}
+$1 == "fechado" { fechado[$2] = 1; next }
+$1 == "caso" {
+  k = chave($2)
+  if (!(k in nome)) { ord[++np] = k; nome[k] = $2 }
+  if (!($4 in soma)) cls[++nc] = $4
+  soma[$4]++; total[k]++; n[k, $4]++
+  if ($4 == "nova") { q = ++nn[k]; nid[k, q] = $3; ntx[k, q] = $5 }
+}
+END {
+  ordenar(ord, np); ordenar(cls, nc)
+  for (i = 1; i <= np; i++) {
+    k = ord[i]
+    linha = "montagem " nome[k] " " total[k]
+    for (j = 1; j <= nc; j++) if ((k, cls[j]) in n) linha = linha " " cls[j] "=" n[k, cls[j]]
+    print linha
+  }
+  for (j = 1; j <= nc; j++) print "classe " cls[j] " " soma[cls[j]]
+  for (i = 1; i <= np; i++) {
+    k = ord[i]
+    for (q = 1; q <= nn[k]; q++) {
+      if (nid[k, q] in fechado) continue
+      if (!titulo) { print "para o kit:"; titulo = 1 }
+      print "  " nid[k, q] " " ntx[k, q]
+    }
+  }
+}'
+}
+
 dados=0
 case "${1:-}" in
+  --montagem)
+    [ "$#" -eq 1 ] || { printf 'uso: verificar-plano.sh --montagem\n' >&2; exit 2; }
+    montagem
+    exit 0
+    ;;
   --dados)
     dados=1
     shift

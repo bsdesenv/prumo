@@ -740,6 +740,72 @@ compartilhados: CHANGELOG.md" "$(ab_tarefa T-001 pendente src/a.ts 0; ab_tarefa 
   # A entrada, o mesmo caso e o fechado sem @<sha> depois do `:**` reprovam, cada um na sua forma.
   cm_caso comunicado-sem-commit-reprova 1 "" "entrada sem @<sha curto> depois do :**: C-051226-1432-comunicado-sem-commit-reprova.1" "mesmo caso sem @<sha curto> depois do :**: C-051226-1432-comunicado-sem-commit-reprova.1" "fechado sem @<sha curto> depois do :**: C-051226-1432-comunicado-sem-commit-reprova.1" "plano vermelho: 3 falha(s) em comunicado-sem-commit-reprova.md"
 
+  # O comunicado de montagem (T-1600, AC-1600 e AC-1601). O validador roda copiado para uma arvore
+  # temporaria: o catalogo se acha pela posicao do script, e o --montagem le a raiz onde ele esta.
+  mt_d=$(mktemp -d)
+  mt_projeto="$mt_d/projeto/spec/_fontes"; mt_kit="$mt_d/kit/pecas/scripts"; mt_sem="$mt_d/sem/spec/_fontes"
+  mkdir -p "$mt_projeto" "$mt_kit" "$mt_sem" "$mt_d/kit/pecas/spec/templates" "$mt_d/kit/.git" \
+    "$mt_d/projeto/docs/plans" "$mt_d/projeto/spec/features"
+  for mt_p in "$mt_projeto" "$mt_kit" "$mt_sem"; do cp "$DIR/verificar-plano.sh" "$mt_p/"; done
+  cp "$DIR/fixtures/montagem/catalogo.md" "$mt_projeto/erros-de-montagem.md"
+  cp "$DIR/fixtures/montagem/catalogo.md" "$mt_d/kit/pecas/spec/templates/erros-de-montagem.md"
+
+  # montagem-classe-do-catalogo-passa: classe do catalogo, `nova` e comunicado sem o prefixo, com o
+  # catalogo ao lado do validador (projeto) e em ../spec/templates/ (kit).
+  mt_f=$(isolar "$DIR/fixtures/montagem/montagem-classe-do-catalogo-passa.md")
+  for mt_p in "$mt_projeto" "$mt_kit"; do
+    conferir "$mt_p/verificar-plano.sh" "$mt_f" "plano ok: montagem-classe-do-catalogo-passa.md" 0 "sem catalogo de erros de montagem"
+  done
+  # montagem-classe-desconhecida-reprova: nos dois lugares do catalogo.
+  mt_f=$(isolar "$DIR/fixtures/montagem/montagem-classe-desconhecida-reprova.md")
+  for mt_p in "$mt_projeto" "$mt_kit"; do
+    conferir "$mt_p/verificar-plano.sh" "$mt_f" "classe de montagem fora do catalogo: classe-inventada
+plano vermelho: 1 falha(s) em montagem-classe-desconhecida-reprova.md" 1
+  done
+  # montagem-sem-catalogo-avisa: o mesmo plano, sem catalogo, passa com AVISO.
+  conferir "$mt_sem/verificar-plano.sh" "$mt_f" "AVISO  montagem-classe-desconhecida-reprova.md: sem catalogo de erros de montagem" 0 "FALHA"
+
+  # --montagem: dois planos e uma feature com caso, e um plano com comunicado sem o prefixo.
+  mt_v="$mt_projeto/verificar-plano.sh"
+  cp "$DIR/fixtures/montagem/301026-mais-antigo.md" "$DIR/fixtures/montagem/051226-mais-novo.md" \
+    "$DIR/fixtures/comunicados/comunicado-certo.md" "$mt_d/projeto/docs/plans/"
+  cp "$DIR/fixtures/montagem/fatura.md" "$mt_d/projeto/spec/features/"
+  mt_saida=$(sh "$mt_v" --montagem 2>&1); mt_rc=$?
+  ab_igual montagem-conta-por-plano-e-classe "0
+montagem 301026-mais-antigo 3 escreve-sem-depois=2 nova=1
+montagem 051226-mais-novo 2 ciclo-de-depois=1 nova=1
+montagem fatura 1 escreve-sem-depois=1
+classe ciclo-de-depois 1
+classe escreve-sem-depois 3
+classe nova 2
+para o kit:
+  C-301026-0902-301026-mais-antigo MONTAGEM nova: o verifica depende de rede." "$mt_rc
+$mt_saida"
+  ab_igual montagem-nova-aberta-vai-ao-kit "  C-301026-0902-301026-mais-antigo MONTAGEM nova: o verifica depende de rede." \
+    "$(printf '%s\n' "$mt_saida" | sed -n '/^para o kit:$/,$p' | sed 1d)"
+  # montagem-nova-fechada-sai: a fechada (o `fechado:` esta noutro plano) nao sai; fechada a ultima, o
+  # bloco some e a contagem fica.
+  ab_igual montagem-nova-fechada-sai "0" "$(printf '%s\n' "$mt_saida" | grep -c 'C-051226-1000-')"
+  printf -- '- **fechado: C-301026-0902-301026-mais-antigo · 07/12/2026:** @1a2b3c4 virou classe.\n' >> "$mt_d/projeto/spec/features/fatura.md"
+  mt_saida=$(sh "$mt_v" --montagem 2>&1)
+  ab_igual montagem-nova-fechada-sai "0 classe nova 2" \
+    "$(printf '%s\n' "$mt_saida" | grep -c '^para o kit:') $(printf '%s\n' "$mt_saida" | grep '^classe nova ')"
+  # Argumento desconhecido sai 2.
+  sh "$mt_v" --montagem --nao-existe > /dev/null 2>&1
+  ab_igual montagem-argumento-desconhecido 2 "$?"
+
+  # montagem-ordem-cronologica: a data do nome, e nao o nome (301026 antes de 051226), no DDMMAA padrao
+  # e no formato que o spec/convencoes-processo.md declarar.
+  mt_ordem() { sh "$mt_v" --montagem | awk '$1 == "montagem" { printf "%s ", $2 }'; }
+  ab_igual montagem-ordem-cronologica "301026-mais-antigo 051226-mais-novo fatura " "$(mt_ordem)"
+  rm "$mt_d"/projeto/docs/plans/*.md "$mt_d"/projeto/spec/features/*.md
+  printf '| | `docs/plans/<AAMMDD>-<nome>.md` |\n' > "$mt_d/projeto/spec/convencoes-processo.md"
+  for mt_n in 261205-depois 261030-antes; do
+    cp "$DIR/fixtures/montagem/fatura.md" "$mt_d/projeto/docs/plans/$mt_n.md"
+  done
+  ab_igual montagem-ordem-cronologica "261030-antes 261205-depois " "$(mt_ordem)"
+  rm -r "$mt_d"
+
   rm -r "$ISOLADO"
 else
   printf 'aviso: verificar-plano.sh ausente; casos de plano pulados\n' >&2
