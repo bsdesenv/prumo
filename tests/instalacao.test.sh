@@ -95,7 +95,11 @@ for i in .claude/skills/spec-analyze/SKILL.md spec/_fontes/feature.md spec/_font
   .claude/agents/pleno.md .claude/agents/levantamento.md .claude/agents/navegador.md \
   .opencode/agents/mecanico.md .opencode/agents/navegador.md .opencode/agents/pleno.md \
   .claude/agents/etapa.md .opencode/agents/etapa.md .mcp.json \
-  opencode.json spec/_fontes/verificar-entrega.sh .claude/medir-mcp.py; do
+  opencode.json spec/_fontes/verificar-entrega.sh .claude/medir-mcp.py \
+  .claude/hooks/trava-frente.py .claude/hooks/prumo_frente/regra.py .claude/hooks/prumo_frente/__init__.py \
+  .claude/hooks/prumo_frente/descascar.py spec/_fontes/frentes.sh spec/_fontes/frentes/indice.sh \
+  spec/_fontes/frentes/trailer.sh spec/_fontes/frentes/readme.sh spec/_fontes/frentes/prompts.sh \
+  spec/_fontes/frentes/assumir.sh spec/_fontes/hooks/frente-commit spec/_fontes/hooks/frente-trailer; do
   [ -f "$A/$i" ]
   conferir "instância no lugar: $i" 0 $?
 done
@@ -120,6 +124,152 @@ for h in $(find .claude .opencode spec/_fontes -name '*.test.py' -o -name '*.tes
   conferir "harness instalado verde: $h" 0 "$r"
   [ "$r" -eq 0 ] || tail -5 "$T/h.out" | sed 's/^/       /'
 done
+
+# 4. O miolo das frentes no projeto instalado: a trava-frente com o regra.py no lugar, o frentes.sh prompts
+# num plano de dois devs e o rodapé Plano e Frente que o commit-msg grava. O projeto de dois devs versiona o
+# spec/ e o docs/ (kit.json, git.versionar), e o core.hooksPath é o que o `--trava sim` ligaria.
+rm -f .gitignore
+printf '.claude\n.opencode\nCLAUDE.md\nAGENTS.md\n.mcp.json\nopencode.json\n' > .git/info/exclude
+python3 - <<'PY'
+import json
+caminho = "spec/_fontes/kit.json"
+dados = json.load(open(caminho, encoding="utf-8"))
+dados["git"] = {"versionar": "ambos"}
+json.dump(dados, open(caminho, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+PY
+PI=051226-3-pedido-instalado
+mkdir -p docs/plans
+cat > "docs/plans/$PI.md" <<EOF
+# Feature: Pedido instalado
+
+> status: aprovado
+
+## Histórias
+
+#### AC-001 — Contrato do pedido
+#### AC-002 — Criar pedido
+#### AC-003 — Relatório
+
+## Grafo de execução
+
+\`\`\`plano
+limite: 2
+devs: 2
+justificativa: teste de instalação
+parada: etapa vermelha para a fila
+motivo_serial: a fundação congela o contrato antes das frentes
+
+### T-001 — Contrato [pendente]
+- refs: AC-001
+- depende: -
+- escreve: app/Models/Base.php
+- possui: ContratoPedido
+- le: -
+- contexto: -
+- prova: o contrato existe
+- verifica: php artisan test --filter t001
+- executor: mecanico
+- frente: 0
+
+### T-002 — Criar [pendente]
+- refs: AC-002
+- depende: T-001
+- escreve: app/Models/Pedido.php
+- possui: -
+- le: ContratoPedido
+- contexto: -
+- prova: o pedido é criado
+- verifica: php artisan test --filter t002
+- executor: mecanico
+- frente: 1
+
+### T-003 — Relatório [pendente]
+- refs: AC-003
+- depende: T-001
+- escreve: routes/web.php
+- possui: -
+- le: ContratoPedido
+- contexto: -
+- prova: o relatório lista o pedido
+- verifica: php artisan test --filter t003
+- executor: mecanico
+- frente: 2
+\`\`\`
+
+## Orientação por frente
+
+### Frente 1
+objetivo: Criar o pedido.
+da fundação: O contrato do pedido, em app/Models/Base.php.
+cuidado: -
+
+### Frente 2
+objetivo: O relatório do pedido.
+da fundação: O mesmo contrato.
+cuidado: Não mexa em app/Models/Pedido.php.
+
+## Comunicados
+
+### Frente 0
+
+### Frente 1
+
+### Frente 2
+
+## Execução
+
+### Frente 0
+
+### Frente 1
+
+### Frente 2
+EOF
+git add -A && git commit -q -m "base"
+conferir "instalado: o commit base" 0 $?
+
+# O miolo da trava-frente: o lançador instalado barra com o regra.py no lugar (saída 2, a mensagem do contrato)
+# e deixa passar o que é da frente gravada.
+sh spec/_fontes/frentes.sh frente "$PI" 1 > "$T/frente.out" 2>&1
+conferir "instalado: a frente 1 grava" 0 $?
+evento() { printf '{"tool_name":"Edit","tool_input":{"file_path":"%s/%s"},"cwd":"%s"}' "$A" "$1" "$A"; }
+evento routes/web.php | CLAUDE_PROJECT_DIR=$A python3 .claude/hooks/trava-frente.py > "$T/trava.out" 2>&1
+conferir "instalado: a trava-frente barra o arquivo de outra frente (saída 2)" 2 $?
+conferir "instalado: a trava-frente diz de quem é" \
+  "routes/web.php é da frente $PI.2 (plano $PI, T-003). Não edite: registre em ## Comunicados → $PI.2, no seu arquivo vivo." "$(cat "$T/trava.out")"
+evento app/Models/Pedido.php | CLAUDE_PROJECT_DIR=$A python3 .claude/hooks/trava-frente.py > "$T/trava.out" 2>&1
+conferir "instalado: a trava-frente deixa passar o arquivo da própria frente" "0|" "$?|$(cat "$T/trava.out")"
+
+# O frentes.sh prompts num plano de dois devs: um prompt por frente e o README, e o --conferir confere.
+sh spec/_fontes/frentes.sh prompts "$PI" > "$T/prompts.out" 2>&1
+conferir "instalado: o frentes.sh prompts sai 0 num plano de dois devs" 0 $?
+[ -s "$T/prompts.out" ] || tail -3 "$T/prompts.out"
+for f in "docs/plans/$PI/frente-1/prompt.md" "docs/plans/$PI/frente-2/prompt.md" "docs/plans/$PI/README.md"; do
+  [ -f "$f" ]
+  conferir "instalado: o prompts grava $f" 0 $?
+done
+sh spec/_fontes/frentes.sh prompts --conferir "$PI" > "$T/conferir.out" 2>&1
+conferir "instalado: o prompts --conferir passa" 0 $?
+git add -A && git commit -q -m "prompts"
+conferir "instalado: o commit dos prompts passa" 0 $?
+
+# O rodapé: o hook do commit-msg do projeto instalado grava Plano e Frente pelo T-NNN do assunto, e a
+# frente errada é recusada, sem commit novo (caso instalado-grava-rodape).
+git config core.hooksPath spec/_fontes/hooks
+printf '<?php // criar\n' > app/Models/Pedido.php
+git add app/Models/Pedido.php
+git commit -q -m "feat: T-002 cria o pedido" > "$T/commit.out" 2>&1
+conferir "instalado-grava-rodape: o commit da própria frente passa" 0 $?
+[ "$(git log -1 --format=%B | grep -c "^Plano: $PI\$")" -eq 1 ]
+conferir "instalado-grava-rodape: o rodapé tem Plano" 0 $?
+[ "$(git log -1 --format=%B | grep -c "^Frente: $PI.1\$")" -eq 1 ]
+conferir "instalado-grava-rodape: o rodapé tem Frente" 0 $?
+antes=$(git rev-parse HEAD)
+printf '<?php // criar de novo\n' > app/Models/Pedido.php
+git add app/Models/Pedido.php
+git commit -q -m "feat: T-003 faz o relatório" > "$T/commit.out" 2>&1
+conferir "instalado-grava-rodape: o commit com o T-NNN de outra frente é recusado" 1 $?
+conferir "instalado-grava-rodape: a mensagem da recusa" "T-003 é da frente $PI.2; esta pasta está na frente $PI.1" "$(cat "$T/commit.out")"
+conferir "instalado-grava-rodape: a recusa não criou commit" "$antes" "$(git rev-parse HEAD)"
 
 printf 'instalacao: %s ok, %s falha(s)\n' "$ok" "$falhas"
 [ "$falhas" -eq 0 ]

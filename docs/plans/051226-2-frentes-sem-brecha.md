@@ -1610,7 +1610,7 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - executor: mecanico
 - frente: 1
 
-### T-918 — O teste de cenário e a instalação: dois worktrees, dois planos abertos e o miolo no projeto [pendente]
+### T-918 — O teste de cenário e a instalação: dois worktrees, dois planos abertos e o miolo no projeto [concluida]
 - refs: AC-912, AC-913, AC-917, AC-918, AC-925, AC-950
 - depende: T-903, T-909, T-911, T-914, T-916, T-919
 - motivo_depende: o cenário roda o validador com o formato dos comunicados, o frentes.sh inteiro, o commit pelo pre-commit com o frente-commit e a trava-frente de verdade
