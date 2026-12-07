@@ -76,7 +76,7 @@ KIT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, KIT)  # o instalador/ é do kit, mesmo quando o script é chamado por link
 from instalador import problemas as problemas_mod  # noqa: E402
 from instalador import versao as versao_mod  # noqa: E402
-from instalador.borda.diagnostico import copiar, diagnosticar, fazer_backup  # noqa: E402,F401
+from instalador.borda.diagnostico import copiar, dentro_do_projeto, diagnosticar, fazer_backup  # noqa: E402,F401
 from instalador.borda import fonte  # noqa: E402
 from instalador.borda.fonte import alteradas, blob, executavel, historico, sujas, texto_do_blob  # noqa: E402,F401
 from instalador.borda.migracao import VALIDADOR, base_do_hook, ler_texto, migravel_hook, migrar_features, migrar_hook, sem_devs  # noqa: E402,F401
@@ -113,6 +113,8 @@ def aplicar(proj, itens, gravado, ui_mod=None):
     feitos, escritos = 0, []
     for i in trocar:
         if i["estado"] == "sobra":
+            if i.get("aposentada") and not dentro_do_projeto(proj, i["destino"]):
+                continue  # o caminho sai do projeto por um link: o kit não apaga fora dele, nem a pedido
             os.remove(i["destino"])
             i["estado"] = "apagada"
         elif i.get("origem") == HOOK_ORIGEM:
@@ -125,6 +127,9 @@ def aplicar(proj, itens, gravado, ui_mod=None):
         feitos += 1
     for i in itens:
         if i["estado"] == "aposentada":  # cópia intacta do que o kit tirou: sem grupo, sem backup, sem pergunta
+            if not dentro_do_projeto(proj, i["destino"]):  # defesa: o diagnóstico já manda o de fora para sobra
+                i["estado"] = "sobra"
+                continue
             os.remove(i["destino"])
             i["estado"] = "retirada"
             feitos += 1
@@ -318,7 +323,10 @@ def main(argv=None, resultado=None):
                         nota = f"  (o --aplicar pergunta se {verbo}{grupo})"
                     else:
                         nota = f"  (mantida: fica desatualizada{grupo}; --trocar {n} troca)"
-                    if i.get("aposentada"):
+                    if i.get("aposentada") and not dentro_do_projeto(proj, i["destino"]):
+                        nota = "  (o kit aposentou este arquivo, mas o caminho passa por um link que sai do projeto: " \
+                               "o kit não apaga fora dele)"
+                    elif i.get("aposentada"):
                         nota += "  (o kit aposentou este arquivo, mas o conteúdo daqui não é o que ele entregou)"
                 elif estado == "aposentada":
                     nota = "  (o kit aposentou este arquivo, que está como ele entregou; o --aplicar apaga)"

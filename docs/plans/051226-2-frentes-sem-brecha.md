@@ -1331,7 +1331,7 @@ Verificação:
 - Então o arquivo cujo blob é um dos `entregues` é apagado sem pergunta e sem backup, o relatório o nomeia como `retirada`, e a versão do kit é gravada, porque o arquivo não fica como sobra
 - E o arquivo que a pessoa editou, com blob fora dos `entregues`, fica como estava e entra no relatório como `sobra` que o kit aposentou, a versão não avança enquanto ela não decidir, e o `--trocar` o apaga, com backup
 - E a segunda atualização não muda nada, com ou sem arquivo editado pendente
-- E o que não é do kit nunca é apagado: caminho que uma peça de hoje entrega (a declaração enganada), link com o conteúdo do kit e entrada malformada da lista
+- E o que não é do kit nunca é apagado: caminho que uma peça de hoje entrega (a declaração enganada), link com o conteúdo do kit, no último componente do caminho ou em qualquer pasta dele quando o caminho real sai do projeto (o link que fica dentro do projeto não impede a retirada), e entrada malformada da lista
 - E o manifesto real declara só a fixture `reprova-dev-nome-repetido.md`, com blobs que o git do kit conhece e nenhum caminho de peça de hoje, e o experimento da tag anterior de `tests/atualizar.test.py` volta a 0 falhas, sem mudar a lógica dos quatro casos dele
 - E o teste tem quatro mutantes que reprovam (mecanismo desligado, apagar a editada, apagar peça viva e apagar o link), e o núcleo (`instalador/nucleo/aposentadas.py`) só decide sobre dado, como confere `tests/arquitetura.test.py`
 

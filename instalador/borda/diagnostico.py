@@ -18,15 +18,25 @@ from instalador.nucleo.aposentadas import estado_de
 from instalador.nucleo.estado import desligada
 
 
+def dentro_do_projeto(proj, destino):
+    """A pasta-mãe do destino, com os links resolvidos, fica dentro do projeto? Link em qualquer pasta do
+    caminho que leve para fora tira o arquivo do projeto; o link no último componente é outra checagem
+    (`islink`: o arquivo não é comum)."""
+    raiz = os.path.realpath(proj)
+    pai = os.path.realpath(os.path.dirname(destino))
+    return pai == raiz or pai.startswith(raiz + os.sep)
+
+
 def aposentadas_no_projeto(proj, vivos):
     """O que o kit aposentou e o projeto ainda tem. Igual ao que o kit entregou, o estado é aposentada (a
-    atualização apaga); qualquer outra coisa, ou o que não é arquivo comum, é sobra, e quem decide é a
-    pessoa. Caminho que uma peça de hoje entrega nunca entra: apagar peça viva é erro da declaração."""
+    atualização apaga); qualquer outra coisa, o que não é arquivo comum e o que o caminho tira do projeto
+    (link numa pasta do caminho) é sobra, e quem decide é a pessoa. Caminho que uma peça de hoje entrega
+    nunca entra: apagar peça viva é erro da declaração."""
     itens = []
     for destino, entregues in aposentadas(proj):
         if os.path.normpath(destino) in vivos or not os.path.lexists(destino):
             continue
-        comum = os.path.isfile(destino) and not os.path.islink(destino)
+        comum = os.path.isfile(destino) and not os.path.islink(destino) and dentro_do_projeto(proj, destino)
         itens.append({"origem": None, "destino": destino, "grupo": None, "sinal": None, "aposentada": True,
                       "estado": estado_de(blob(destino) if comum else None, entregues)})
     return itens

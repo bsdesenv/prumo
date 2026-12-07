@@ -134,6 +134,8 @@ CODIGO_NA_LINHA = (
     (re.compile(r"^perl$"), re.compile(r"^-\w*[eE]$")),
     (re.compile(r"^ruby$"), re.compile(r"^-\w*e$")),
 )
+# A flag longa do node que traz o código no mesmo argumento (`--eval=código`): o código é o grupo 2
+FLAG_COM_IGUAL = re.compile(r"^(--eval|--print)=(.*)$", re.S)
 # O último grupo de cada expressão é o caminho aberto para escrita
 ABRE_NODE = (
     re.compile(r"\b(?:writeFileSync|writeFile|appendFileSync|appendFile|createWriteStream)\s*\(\s*(['\"`])(.+?)\1"),
@@ -184,8 +186,9 @@ def abre_python(codigo):
             if caminho is not None and sinais & {"O_WRONLY", "O_RDWR", "O_CREAT", "O_APPEND", "O_TRUNC"}:
                 alvos.append(caminho)
             continue
-        elif nome == "open":  # open(...), io.open(...), codecs.open(...)
-            caminho, pos = (literal(no.args[0]) if no.args else None), 1
+        elif nome == "open":  # open(...), io.open(...), codecs.open(...); o caminho vem como 1º argumento ou file=
+            achado = no.args[0] if no.args else next((k.value for k in no.keywords if k.arg in ("file", "filename")), None)
+            caminho, pos = (literal(achado) if achado is not None else None), 1
         elif nome in ("write_text", "write_bytes") and dono is not None:
             caminho, pos, modo = literal(dono), 0, "w"
         else:
@@ -214,9 +217,12 @@ def codigo_na_linha(nome, args):
     """(flag, código) do interpretador com código na linha (`python3 -c`, `node -e`...), ou None."""
     for quem, flag in CODIGO_NA_LINHA:
         if nome and quem.match(nome):
-            for i, a in enumerate(args[:-1]):
-                if flag.match(a):
+            for i, a in enumerate(args):
+                if flag.match(a) and i + 1 < len(args):
                     return a, args[i + 1]
+                igual = FLAG_COM_IGUAL.match(a) if re.match(r"^(node|nodejs)$", nome) else None
+                if igual:
+                    return igual.group(1), igual.group(2)
     return None
 
 

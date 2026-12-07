@@ -726,6 +726,39 @@ with tempfile.TemporaryDirectory() as tmp:
         caso("o link com o conteudo do kit nao e arquivo dele: fica, e e sobra",
              os.path.islink(f"{com_link}/spec/_fontes/solo.txt")
              and "sobra     spec/_fontes/solo.txt" in r.stdout and r.returncode == 1)
+
+        def virar_link(trecho, para_dentro=False):
+            """Um projeto novo em que `trecho` (uma pasta) vira link: para uma pasta fora do projeto, ou para
+            uma dentro dele. Devolve (projeto, onde a pasta passou a morar)."""
+            alvo = projeto_de(P_NOVO)
+            mora = f"{alvo}/_interno" if para_dentro else f"{alvo}-fora"
+            os.makedirs(mora)
+            os.rename(f"{alvo}/{trecho}", f"{mora}/x")
+            os.symlink(f"{mora}/x", f"{alvo}/{trecho}")
+            return alvo, f"{mora}/x"
+
+        for onde, trecho, de_fora in (("na pasta-mae", "spec/_fontes/ap", {"antigo.txt": "antigo v1\n", "editado.txt": "editado v1\n"}),
+                                      ("no meio do caminho", "spec/_fontes", {"ap/antigo.txt": "antigo v1\n", "ap/editado.txt": "editado v1\n",
+                                                                           "solo.txt": "solo\n"})):
+            com_pasta_link, fora = virar_link(trecho)
+
+            def fora_intacto():
+                return all(ler(f"{fora}/{c}") == v for c, v in de_fora.items())
+
+            r = atualizar_em(com_pasta_link)
+            caso(f"o link {onde} que leva para fora do projeto: o diagnostico diz sobra, nao aposentada",
+                 "sobra     spec/_fontes/ap/antigo.txt" in r.stdout and "aposentada spec/_fontes/ap/antigo.txt" not in r.stdout)
+            r = atualizar_em(com_pasta_link, "--aplicar")
+            caso(f"o link {onde} que leva para fora do projeto: o --aplicar nao apaga fora dele e sai 1",
+                 fora_intacto() and "retirada  spec/_fontes/ap/antigo.txt" not in r.stdout and r.returncode == 1)
+            atualizar_em(com_pasta_link, "--trocar", "spec/_fontes/ap/antigo.txt")
+            caso(f"o link {onde} que leva para fora do projeto: nem o --trocar apaga fora dele",
+                 fora_intacto())
+
+        dentro, mora = virar_link("spec/_fontes/ap", para_dentro=True)
+        atualizar_em(dentro, "--aplicar")
+        caso("o link numa pasta do caminho que fica dentro do projeto continua apagando",
+             not os.path.lexists(f"{mora}/antigo.txt") and not os.path.lexists(f"{mora}/editado.txt"))
         return achados
 
     for nome, ok in casos_das_aposentadas(kit):
@@ -751,7 +784,8 @@ with tempfile.TemporaryDirectory() as tmp:
             ("apaga a peca viva", "instalador/borda/diagnostico.py",
              'os.path.normpath(destino) in vivos or not os.path.lexists(destino)', "not os.path.lexists(destino)"),
             ("apaga o link", "instalador/borda/diagnostico.py",
-             "comum = os.path.isfile(destino) and not os.path.islink(destino)", "comum = os.path.isfile(destino)")):
+             "comum = os.path.isfile(destino) and not os.path.islink(destino) and dentro_do_projeto(proj, destino)",
+             "comum = os.path.isfile(destino)")):
         copia = mutante(arquivo, de, para)
         conferir(f"aposentadas, mutante ({nome}): o trecho se acha, e algum caso reprova",
                  copia is not None and not all(ok for _, ok in casos_das_aposentadas(copia)))
@@ -1318,7 +1352,8 @@ ONDE_MORA = {
     "instalador.nucleo.features": ("inserir_devs",),
     "instalador.borda.migracao": ("VALIDADOR", "ler_texto", "base_do_hook", "migravel_hook", "migrar_hook", "sem_devs",
                                   "migrar_features"),
-    "instalador.borda.diagnostico": ("diagnosticar", "copiar", "fazer_backup", "aposentadas_no_projeto"),
+    "instalador.borda.diagnostico": ("diagnosticar", "copiar", "fazer_backup", "aposentadas_no_projeto",
+                                      "dentro_do_projeto"),
     "instalador.nucleo.aposentadas": ("declaradas", "estado_de"),
     "instalador.tela.escolhas": ("em_terminal", "perguntar_sim_nao", "escolhas_na_atualizacao", "confirmar_no_fio",
                                  "linha_escolhas", "perguntar_peca", "decidir", "em_tty"),
