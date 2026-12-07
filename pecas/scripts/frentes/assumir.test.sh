@@ -153,9 +153,11 @@ assumir() {
   (cd "$fd" && sh spec/_fontes/frentes.sh assumir "$@" 2>&1)
 }
 
-# trocar_linha <arquivo> <de> <para>: troca a linha inteira que é igual a <de>, sem sed -i.
+# trocar_linha <arquivo> <de> <para>: troca a linha inteira que é igual a <de>, sem sed -i. O <para>
+# pode ter várias linhas e vai pelo ambiente: o awk do macOS recusa quebra de linha em `-v`
+# ("newline in string") e o `mv` nunca roda, então o arquivo ficava como estava.
 trocar_linha() {
-  awk -v de="$2" -v para="$3" '$0 == de { print para; next } { print }' "$1" > "$1.novo" && mv "$1.novo" "$1"
+  DE=$2 PARA=$3 awk '$0 == ENVIRON["DE"] { print ENVIRON["PARA"]; next } { print }' "$1" > "$1.novo" && mv "$1.novo" "$1"
 }
 # tirar_prefixo <arquivo> <prefixo>: tira a linha que começa por <prefixo>.
 tirar_linha() {
@@ -198,6 +200,13 @@ SEM=$T/semente
 BASE=$T/base.git
 semear "$SEM" "$BASE" 0
 HASH0=$(frentes "$SEM" prompts --hash "$P")
+
+# ---- trocar-linha-multilinha: o auxiliar do teste troca uma linha por duas, com o awk de qualquer SO ----
+printf 'a\ndevs: 2\nb\n' > "$T/tl.txt"
+trocar_linha "$T/tl.txt" "devs: 2" "devs: 2
+dev_1: Ana"
+confere trocar-linha-multilinha "a|devs: 2|dev_1: Ana|b" "$(paste -s -d '|' "$T/tl.txt")"
+rm -f "$T/tl.txt"
 
 # caso <nome> <user.name> <user.email>: um origin próprio (cópia do base) e um clone. Define O e C.
 caso() {
@@ -314,6 +323,7 @@ caso readme Ana ana@exemplo.test
 pr_do_dev() { trocar_linha "$1/$PLANO" "devs: 2" "devs: 2
 dev_1: Ana"; }
 mudar_origin "$O" "grava dev_1 por PR" pr_do_dev
+contem readme-preparo "dev_1: Ana" "$(git -C "$O" show "refs/heads/desenv:$PLANO")"
 antes=$(sha_de "$O")
 saida=$(assumir "$C" "$P.1")
 cod=$?
@@ -599,6 +609,8 @@ ana_pega() {
   trocar_linha "$T/corrida-ana/$PLANO" "devs: 2" "devs: 2
 dev_$1: Ana"
   git -C "$T/corrida-ana" commit -q -a -m "docs(plans): Ana assume a frente $P.$1"
+  # O preparo tem de ter valido: sem a linha no commit da Ana, ninguém disputa e a Bia leva a frente.
+  contem corrida-preparo "dev_$1: Ana" "$(git -C "$T/corrida-ana" show "HEAD:$PLANO")"
 }
 mkdir -p "$T/hk-corrida"
 cat > "$T/hk-corrida/pre-commit" <<EOF
@@ -736,6 +748,21 @@ confere scripts-fora-do-git 0 "$?"
 contem scripts-fora-do-git "# Prompt da frente $P.1" "$saida"
 contem scripts-fora-do-git "dev_1: Ana" "$(git -C "$T/base2.git" show "refs/heads/desenv:$PLANO")"
 confere scripts-fora-do-git "" "$(vazio_tmp)"
+
+# ---- tmpdir-por-link: o TMPDIR é um link (no macOS /var é /private/var): os caminhos físicos batem ----
+caso tmplink Ana ana@exemplo.test
+ln -s "$T/tmp" "$T/tmp-link"
+saida=$(
+  TMPDIR=$T/tmp-link
+  export TMPDIR
+  assumir "$C" "$P.1"
+)
+confere tmpdir-por-link 0 "$?"
+contem tmpdir-por-link "# Prompt da frente $P.1" "$saida"
+contem tmpdir-por-link "dev_1: Ana" "$(git -C "$O" show "refs/heads/desenv:$PLANO")"
+confere tmpdir-por-link "frente/$P.1" "$(branch_de "$C")"
+confere tmpdir-por-link "" "$(vazio_tmp)"
+rm -f "$T/tmp-link"
 
 printf '%d caso(s): %d passaram, %d falharam\n' "$((passou + falhou))" "$passou" "$falhou"
 [ "$falhou" -eq 0 ] && exit 0
