@@ -71,6 +71,9 @@ Validação de 07/12/2026, sobre eeb38f3, rodando os hooks:
   endereçado ao dono do plano, num bloco de código, pronto para colar, com a linha `MONTAGEM:`, a prova, as tarefas paradas e o commit do
   comunicado. Num projeto de uma sessão só, o dono é o humano, e o prompt é a resposta a ele. O bloco de
   código é pedido do dono em 07/12/2026: fora dele, a cópia do chat perde os números, os marcadores e as crases.
+  Toda mensagem que o humano leva a outra sessão segue a mesma forma, a que o executor do 071226 usou nas paradas: a
+  linha de quem lê, o resumo curto ao humano e o texto inteiro num bloco de código no fim (texto P4). Pedido do dono no
+  mesmo dia: "isso deveria ser padrão do prumo, não memória de cada um".
 - **D9. A remoção com o plugin do OpenCode editado guarda as travas que ele chama.** Ponto da execução do 071226, com
   prova no levantamento de 07/12/2026: o plugin chama a `trava-frente.py` e a `trava-aprovacao.py`
   (`pecas/opencode/plugins/safety-net.js:157-158`) e lança erro quando a trava falta (`:138-139`). Com o plugin editado,
@@ -142,10 +145,19 @@ fase.", somar " Na parada por erro no plano, a resposta termina num prompt ender
 colar, com a linha `MONTAGEM:`, a prova, as tarefas paradas e o commit do comunicado, sem propor a correção nem pedir
 para aplicá-la."
 
+**P4. A mensagem para outra sessão** (`pecas/spec/SKILL.md`, parágrafo novo depois de "Comunicados entre frentes", com o
+título em negrito como os vizinhos): "**Mensagem para outra sessão.** O que o humano leva a outra sessão (o prompt da
+parada ao dono, a resposta do dono a quem executa, o recado a outra frente) fecha a resposta num bloco de código, pronto
+para colar. A resposta abre com a linha de quem lê (`Escrito para: o dono do plano`, por exemplo) e um resumo curto ao
+humano, fora do bloco; dentro, o texto inteiro: o plano, o commit da `desenv`, os itens numerados, cada um com a prova
+(arquivo:linha, ou comando e saída), e o próximo passo. Fora do bloco, a cópia do chat perde os números, os marcadores e
+as crases."
+
 **L2. O CHANGELOG**, em `## Não lançado`: "- **O atrito da execução.** A etapa marca a tarefa com o Edit, os executores
 buscam numa pasta ou com pathspec, e o lote aceita a chamada que o runtime pede sozinha; o medidor conta as descidas do
 pleno, e o validador avisa o pleno que escreve 4 caminhos ou mais (`pleno-com-repeticao`); o catálogo ganha `criterio-sem-inventario`, de sentido, e `trava-com-porta-aberta`; a parada por erro no plano termina num prompt
-ao dono, com a prova e sem proposta de quem executa; e a remoção com o plugin do OpenCode editado guarda as travas que
+ao dono, com a prova e sem proposta de quem executa, e toda mensagem para outra sessão vai num bloco de código, com a
+linha de quem lê e o resumo fora dele; e a remoção com o plugin do OpenCode editado guarda as travas que
 ele chama. (plano 071226-2)"
 
 ## Critérios de aceite
@@ -211,11 +223,14 @@ Verificação:
 - E a peça `etapa` diz que quem corrige a origem é o dono do plano (texto P2)
 - E a skill e a peça `condutor` dizem que a parada por erro no plano termina num prompt endereçado ao dono do plano,
   num bloco de código, pronto para colar (textos P1 e P3)
+- E a skill diz a forma de toda mensagem para outra sessão: a linha de quem lê, o resumo fora do bloco e o texto inteiro
+  num bloco de código no fim (texto P4)
 
 Verificação:
 1. `for f in pecas/spec/SKILL.md pecas/spec/templates/roteamento.md; do grep -qF 'sem propor a correção nem pedir para aplicá-la' "$f" && grep -qF 'o juiz manda junto a correção proposta' "$f" || exit 1; done && python3 tests/juiz-regra.test.py`
 2. `for f in manutencao/agentes/etapa.md pecas/claude/agents/etapa.md pecas/opencode/agents/etapa.md; do grep -qF 'Quem corrige a origem é o dono do plano' "$f" || exit 1; done && python3 tests/etapa.test.py`
 3. `for f in pecas/spec/SKILL.md manutencao/agentes/condutor.md pecas/claude/agents/condutor.md pecas/opencode/agents/condutor.md; do grep -qF 'prompt endereçado ao dono do plano' "$f" && grep -qF 'num bloco de código' "$f" || exit 1; done`
+4. `grep -qF '**Mensagem para outra sessão.**' pecas/spec/SKILL.md && grep -qF 'Escrito para:' pecas/spec/SKILL.md && python3 tests/skill-spec.test.py`
 
 #### AC-1707 — A remoção com o plugin do OpenCode editado guarda as travas que ele chama
 - Dado um projeto com o kit no OpenCode e o `.opencode/plugins/safety-net.js` editado
@@ -300,14 +315,14 @@ justificativa: 8 tarefas; abrem juntas as que escrevem arquivos disjuntos (a eta
 - executor: mecanico
 - decidir: -
 
-### T-1706 — A parada por erro no plano vai ao dono num prompt pronto [pendente]
+### T-1706 — A parada por erro no plano vai ao dono num prompt pronto, e a mensagem para outra sessão tem forma [pendente]
 - refs: AC-1706
 - depende: T-1701
 - motivo_depende: a `SKILL.md` e a peça `etapa` passam antes pela T-1700, e o `gerar-agentes.py` refaz todas as peças geradas na T-1700 e na T-1701
-- escreve: pecas/spec/SKILL.md, pecas/spec/templates/roteamento.md, manutencao/agentes/etapa.md, manutencao/agentes/condutor.md, pecas/claude/agents/etapa.md, pecas/opencode/agents/etapa.md, pecas/claude/agents/condutor.md, pecas/opencode/agents/condutor.md, tests/juiz-regra.test.py, tests/etapa.test.py
+- escreve: pecas/spec/SKILL.md, pecas/spec/templates/roteamento.md, manutencao/agentes/etapa.md, manutencao/agentes/condutor.md, pecas/claude/agents/etapa.md, pecas/opencode/agents/etapa.md, pecas/claude/agents/condutor.md, pecas/opencode/agents/condutor.md, tests/juiz-regra.test.py, tests/etapa.test.py, tests/skill-spec.test.py
 - possui: -
 - le: -
-- contexto: D8 e os textos P1, P2 e P3 de `## Texto decidido`; a frase de P1 está no item "Quem corrige" da `SKILL.md` e na seção do erro de montagem do `roteamento.md`; a de P2, no item "Erro de montagem" da `etapa`; a de P3, no item "Paradas" do `condutor`; a `regra_sinaliza` de `tests/juiz-regra.test.py` prende a frase velha e passa a prender as novas; o `pecas/spec/templates/juiz.md` segue como está; as peças geradas saem do `python3 manutencao/gerar-agentes.py`, e o `tests/etapa.test.py` ganha o pino de P2 e de P3
+- contexto: D8 e os textos P1, P2, P3 e P4 de `## Texto decidido`; a frase de P1 está no item "Quem corrige" da `SKILL.md` e na seção do erro de montagem do `roteamento.md`; a de P2, no item "Erro de montagem" da `etapa`; a de P3, no item "Paradas" do `condutor`; a `regra_sinaliza` de `tests/juiz-regra.test.py` prende a frase velha e passa a prender as novas; o `pecas/spec/templates/juiz.md` segue como está; as peças geradas saem do `python3 manutencao/gerar-agentes.py`, e o `tests/etapa.test.py` ganha o pino de P2 e de P3; o P4 vai em parágrafo novo depois de "Comunicados entre frentes" na `SKILL.md`, e o `tests/skill-spec.test.py` ganha o pino dele
 - prova: os itens do AC-1706; a `regra_sinaliza` reprova a frase velha (mutação); as peças geradas batem com as fontes
 - verifica: for a in AC-1706; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-2-o-atrito-da-execucao.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/071226-2-o-atrito-da-execucao.md
 - executor: mecanico
