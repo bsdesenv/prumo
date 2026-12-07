@@ -367,7 +367,7 @@ justificativa: 11 tarefas; abrem juntas as que escrevem arquivos disjuntos (vali
 - executor: pleno
 - decidir: pergunta: o validador acha o catálogo ao lado dele e, no kit, em `../spec/templates/` | recebe o caminho por variável de ambiente, com o mesmo recuo
 
-### T-1601 — O ligar-no-kit liga os hooks do kit, e o --conferir acusa o desligado [pendente]
+### T-1601 — O ligar-no-kit liga os hooks do kit, e o --conferir acusa o desligado [concluida]
 - refs: AC-1602
 - depende: -
 - escreve: manutencao/ligar-no-kit.py, tests/ligar-no-kit.test.py
