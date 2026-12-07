@@ -546,12 +546,34 @@ juiz de trava julga o diff da T-1604 pelo painel. O executor perguntou se podia 
 a emenda é do dono, e a regra da parada (prova ao dono, num prompt pronto, sem proposta) vai ao 071226-2. O MONTAGEM
 nova vira a classe `criterio-sem-inventario` do catálogo, de sentido (`juiz`), pelo 071226-2 (D10).
 
+Painel: trava e segurança, depois da última tarefa de trava (07/12/2026), sobre `git show 0e61e8f d5f2e30 9151c4a
+f489737 89711ca 54716f4` (T-1600, T-1603, T-1607, T-1604, T-1605, T-1610).
+trava e segurança · opus (juiz-forte; autores sonnet e haiku) · 0 BLOQUEIA, 1 CORRIGE, 2 NOTA (VEREDITO: não fecha)
+Ao dono: o CORRIGE do `apply_patch` no OpenCode, lacuna da D6 e não do diff (C-071226-1944). A correção que o juiz
+propõe: somar o `apply_patch` (patchText) à D6 e ao AC-1604 e montar o conteúdo novo a partir do patch, como a
+`trava-frente` já lê.
+Notas: Write de plano sem bloco `plano` com `status: aprovado` passa pela trava (segue a definição de plano do
+validador, não escrita na docstring nem na D6); o `.claude/` desta máquina só ganha a trava ao rodar de novo o
+`manutencao/ligar-no-kit.py`.
+
 ## Comunicados
 
 - **C-071226-1732-071226-cada-sinal-ensina-o-plano → 071226-cada-sinal-ensina-o-plano:** @a6c9349 MONTAGEM nova: o critério da checagem verifica-impossivel-no-kit da D3 (o arquivo executado traz o marcador do nome do projeto) não pega os modelos que o catálogo dá como exemplo, cujos placeholders são outros (pecas/scripts/verificar-template.sh:34), e alcança testes do kit que trazem o marcador como dado e rodam no kit (tests/etapa.test.py); docs/plans/071226-cada-sinal-ensina-o-plano.md:74 e o AC-1605; a T-1604 para até o dono corrigir o critério na origem.
 - **fechado: C-071226-1732-071226-cada-sinal-ensina-o-plano · 07/12/2026:** @562903f 1a8fb10
 - **C-071226-1831-071226-cada-sinal-ensina-o-plano → 071226-cada-sinal-ensina-o-plano:** @562903f MONTAGEM nova: o inventário da emenda 1 (## Conferência, parágrafo Emenda 1, e o contexto: da T-1604) dá os cinco verificar-*.sh como os modelos que o critério pega, mas o `git grep -n '^# TEMPLATE' -- pecas` traz também pecas/ci/release-github.yml:4 e pecas/ci/release-gitlab.yml:4, sob pecas/, fora de *.test.*, com o cabeçalho na linha 4: o critério da D3 também os pega (num plano que executa todo arquivo da lista saem 7 FALHA, não 5); a T-1604 segue o critério tal qual, e nenhum plano aberto muda de resultado.
 - **C-071226-1941-071226-cada-sinal-ensina-o-plano → 071226-cada-sinal-ensina-o-plano:** @89711ca MONTAGEM escreve-sem-o-teste: o texto J (docs/plans/071226-cada-sinal-ensina-o-plano.md:188) e o item 7 do AC-1609 (:329) trocam `até 19 linhas` por `até 22 linhas` em manutencao/agentes/juiz.md, e tests/juiz.test.py:106 exige `até 19 linhas` nesse arquivo; tests/juiz.test.py fica fora do escreve da T-1608 (:468). Com o diff da T-1608, `python3 tests/juiz.test.py` sai 1 (FALHA formato: até 6 achados de 3 linhas e o VEREDITO) e o `sh testar.sh` fecha em `82 verdes, falharam: tests/juiz.test.py`; a T-1608 para, sem commit, até o dono corrigir a origem.
+- **C-071226-1944-071226-cada-sinal-ensina-o-plano → todas:** @8242d85 MONTAGEM nova: a D6 e o AC-1604 cobrem edit e write no OpenCode e deixam fora o apply_patch, que o safety-net.js ja trata como escrita (pecas/opencode/plugins/safety-net.js, listas ESCRITA e APROVACAO): por ele o plano passa a status: aprovado sem o validador. Achado do juiz de trava; o diff segue a D6 ao pe da letra.
 
 ## Execução
 Medida da cadeia pelo Bash (opencode): 07/12/2026, opencode 1.19.5, numa pasta temporária, com as peças do kit `condutor` (`mode: subagent`, `task` negado), `etapa` (`mode: all`) e `mecanico` como executor, só o modelo trocado, mais uma `sessao` descartável, sem `subagent_depth`; o modelo foi um provedor local de mentira (servidor OpenAI-compatível que lê o prompt de cada nível, emite a chamada seguinte e só repassa o resultado da ferramenta). Cadeia: sessão → `task` condutor → `Bash` `opencode run --agent etapa "siga"` → `task` mecanico → `Read` de um nonce aleatório (`N-3594aa4c`). Comando: `opencode run --agent sessao -m mock/m "siga"`. Saída: `CONDUTOR<-ETAPA<-N-3594aa4c`; código de saída 0. O condutor não recebeu a ferramenta `task`, a etapa rodou como `etapa` (cabeçalho `> etapa · m`) e o nonce só entrou no modelo pelo resultado do `Read` do executor. aninha pelo Bash: sim
+Parada em 07/12/2026: T-1608 sem commit, por montagem (C-071226-1941); a T-1609 depende dela. O diff da T-1608 (12
+arquivos, todos no `escreve` dela) fica na árvore local. `sh testar.sh` com ele: 82 verdes, falha `tests/juiz.test.py`.
+Pontos ao dono até aqui, além da `## Conferência`:
+- o `escreve-sem-o-teste` sai em 23 tarefas dos planos abertos, e na T-1608 mostra 3 de 24 testes;
+- a emenda 1 conta cinco modelos, e o critério pega também `pecas/ci/release-github.yml` e `release-gitlab.yml`
+  (C-071226-1831);
+- a skill manda o texto do comunicado começar por `@<sha>`, e o `comunicar` já o grava: saiu em dobro uma vez;
+- `pecas/spec/templates/juiz.md` manda o retorno de `.claude/agents/juiz.md`, que não existe (as peças são
+  `juiz-forte.md` e `juiz-medio.md`);
+- o `bash` do OpenCode teria limite padrão de 2 minutos, e o `condutor` não passa `timeout` (lido na descrição da
+  ferramenta na T-1602, não medido).
