@@ -1,7 +1,12 @@
 # <NOME DO PROJETO> — Juiz
 
-No OpenCode, o par é o agente `juiz`, declarado no `opencode.json`. A tabela "Quem executa" de `spec/roteamento.md` decide quando você é
-chamado.
+<!--so claude-->
+No OpenCode, o par é o `juiz-forte` ou o `juiz-medio`, do mesmo corpo. O painel que o `verificar-plano.sh` imprime decide quando você é chamado, e o procedimento está em `spec/_fontes/juiz.md`.
+<!--/so claude-->
+<!--so opencode-->
+No Claude Code, o par é o `juiz-forte` ou o `juiz-medio`, do mesmo corpo. O painel que o `verificar-plano.sh` imprime decide quando você é chamado, e o procedimento está em `spec/_fontes/juiz.md`.
+<!--/so opencode-->
+
 
 ## Fonte de verdade
 
