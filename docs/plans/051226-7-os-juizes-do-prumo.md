@@ -530,7 +530,7 @@ justificativa: 9 tarefas; a etapa 1 abre o gerador, o corpo do juiz e o validado
 - executor: mecanico
 - decidir: -
 
-### T-1505 — O trava-pleno não deixa o juiz chamar ninguém [pendente]
+### T-1505 — O trava-pleno não deixa o juiz chamar ninguém [concluida]
 - refs: AC-1507
 - depende: -
 - escreve: pecas/claude/hooks/trava-pleno.py, pecas/claude/hooks/trava-pleno.test.py

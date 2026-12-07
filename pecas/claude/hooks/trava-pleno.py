@@ -9,8 +9,8 @@ leve resolveria. Duas regras:
    com uma nota para devolver BLOQUEIO se faltar decisao. Desvia em vez de barrar porque a recusa
    custava um turno da sessao principal, com o contexto inteiro relido, e a reescrita do prompt;
    desviando, o engano sai de graca e o pedido que pedia mesmo decisao volta como BLOQUEIO barato.
-2. De dentro de um degrau do kit so se desce: o pleno chama mecanico e levantamento, e o resto nao
-   chama ninguem. O `tools:` do agente nao restringe o tipo (o Claude Code ignora a lista entre
+2. De dentro de um degrau do kit so se desce: o pleno chama mecanico e levantamento; o juiz (forte e
+   medio) e o resto nao chamam ninguem. O `tools:` do agente nao restringe o tipo (o Claude Code ignora a lista entre
    parenteses), entao a regra mora aqui, pelo `agent_type` que o hook recebe dentro de subagente.
    No opencode o plugin nao sabe quem chama; ali quem segura e o `permission.task` de cada agente.
 
@@ -26,7 +26,8 @@ import sys
 AGENTE = "pleno"
 DESTINO = "mecanico"
 # Quem cada degrau chama de dentro dele. Agente fora daqui nao e do kit e nao e conferido.
-DESCE = {"pleno": ("mecanico", "levantamento"), "mecanico": (), "levantamento": (), "navegador": ()}
+DESCE = {"pleno": ("mecanico", "levantamento"), "mecanico": (), "levantamento": (), "navegador": (),
+         "juiz-forte": (), "juiz-medio": ()}
 LINHA = re.compile(r"^[ \t>*_-]*decidir[*_]*[ \t]*:[*_]*[ \t]*(.*)$", re.I | re.M)
 VAZIA = re.compile(r"(nada|nenhum|nenhuma)\b", re.I)
 NOTA = ("[trava-pleno] Este pedido veio ao `mecanico` porque não nomeava, numa linha `Decidir:`, a"
