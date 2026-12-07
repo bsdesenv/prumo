@@ -162,7 +162,7 @@ quanto contexto ela custa:
 |---|---|---|---|
 | Instrução permanente | O `CLAUDE.md`, e o `AGENTS.md` que aponta para ele | Em toda chamada, de todo agente | Pago em toda chamada; por isso curto |
 | Conhecimento sob demanda | A `spec/` e as skills (`spec`, `spec-analyze`, `consumo`, inventário, QA) | Quando a tarefa pede | Só o que se lê, e a classificação da tarefa decide quanto |
-| Execução delegada | Os subagentes `levantamento`, `mecanico`, `pleno`, `navegador`, `review` e `etapa` (o condutor de uma etapa da fase) | Quando a sessão principal delega | Contexto próprio, que começa vazio; a sessão recebe só o resultado |
+| Execução delegada | Os subagentes `levantamento`, `mecanico`, `pleno`, `navegador`, `review`, `etapa` (o condutor de uma etapa da fase) e os juízes `juiz-forte` e `juiz-medio` (o painel do validador) | Quando a sessão principal delega | Contexto próprio, que começa vazio; a sessão recebe só o resultado |
 | Hooks do runtime | `safety-net`, `trava-pleno`, `trava-escrita` e oito avisos | Em eventos da sessão: antes e depois de uma ferramenta, ao receber o pedido, ao fim da resposta, na abertura | Nenhum enquanto calados; o aviso é uma linha |
 | Hooks do git | `pre-commit` (que chama a peça `frente-commit` das frentes), `commit-msg` e, nos projetos que versionam pelo commit, `pre-push` | No commit e no push, seja do agente, seja seu | Nenhum: rodam fora da sessão |
 | Verificadores | Os `verificar-*.sh` e o portão de entrega | Por comando, na gravação do grafo e no push | Só a saída do que falhou |
@@ -342,7 +342,7 @@ meu-projeto/
 ├── .claude/                   # tudo do runtime Claude Code. NÃO vai para o git
 │   ├── settings.json          # permissões (com os embutidos caros negados), rodapé de custo, hook de segurança
 │   ├── skills/                # spec, spec-analyze, consumo, inventário, QA
-│   ├── agents/                # mecanico, pleno, navegador, levantamento, review, etapa
+│   ├── agents/                # mecanico, pleno, navegador, levantamento, review, etapa, juiz-forte, juiz-medio
 │   ├── hooks/safety-net.sh    # trava de comando perigoso e de arquivo intocável
 │   ├── hooks/aviso-lote.py    # aviso de respostas seguidas com uma ferramenta só
 │   ├── hooks/aviso-delegacao.py  # aviso de sessão principal dirigindo Chrome
@@ -664,7 +664,7 @@ absorver o que passou a existir — o módulo novo entra no `produto.md`.
 
 Modelos de IA têm tamanhos e preços diferentes. Um modelo leve resolve uma edição mecânica tão
 bem quanto o pleno; o pleno é para decisão de arquitetura. O kit declara três degraus — leve,
-médio e pleno — e cinco papéis de executor, mais o condutor da fase (`etapa`) e a sessão:
+médio e pleno — e cinco papéis de executor, mais o condutor da fase (`etapa`), os dois juízes e a sessão:
 
 | Papel | Claude Code, degrau | OpenCode, degrau | Para quê |
 |---|---|---|---|
@@ -674,12 +674,15 @@ médio e pleno — e cinco papéis de executor, mais o condutor da fase (`etapa`
 | Executor pleno | `pleno`, médio | `pleno`, forte | 1 a 3 arquivos, padrão conhecido, pode exercer julgamento local |
 | Condutor da fase | `etapa`, principal | `etapa`, principal | Conduz a fase aprovada etapa por etapa, num contexto novo: delega as tarefas, faz a triagem, roda o portão e commita. Tarefa solta não vai a ele: vai ao `mecanico` ou ao `pleno` |
 | Revisor | `review` | `review` | Confere o diff antes do commit, em tarefa grande |
+| Juiz | `juiz-forte`, forte, ou `juiz-medio`, médio | `juiz-forte`, forte, ou `juiz-medio`, médio | Lê o plano ou o diff e devolve achados com prova e veredito. Não executa e não edita: o painel do `verificar-plano.sh` decide quando roda |
 | Sessão | principal, forte | `opencode.json`, médio | Trabalho padrão, decisão e conversa com o usuário |
 
 Três deles pedem ressalva. O `explore` do OpenCode não tem arquivo em `.opencode/agents/`: é
 declarado no `opencode.json`. O `review` não vem da pasta `agents/` do kit: o `instalar-review.sh`
 o gera nos dois runtimes, a partir de um corpo só. E o `navegador` só entra onde há MCP de
 navegador, nos dois runtimes.
+
+**Os juízes.** São dois agentes de leitura, `juiz-forte` e `juiz-medio`, nos dois runtimes, com orçamento de turnos: 12 respostas no painel e 6 no cruzado e no fechamento. Autor no médio ou abaixo chama o `juiz-forte`; autor no forte chama o `juiz-medio`; modelos iguais saem no registro como `modelo: igual ao do autor`. O painel não se escolhe na hora: o `verificar-plano.sh` imprime a linha `painel:` pelo risco do plano, e o projeto aponta os caminhos de risco dele em `spec/trava.txt`. Mecânica e texto não têm juiz. A coerência do plano roda antes da primeira etapa; a trava roda sobre o diff das tarefas de trava, depois da última etapa que as tem. Plano que esperou na fila tem 1 juiz de direção antes da aprovação. O cruzado só entra no achado contestado, o fechamento só com `BLOQUEIA`, e cada rodada grava `## Conferência` no plano, com a linha `Painel:`, uma linha por juiz e as linhas de aceitos, rebatidos e ao dono. O validador também barra `escreve` em arquivo gerado e verificação que lê o próprio plano. O procedimento está em `spec/_fontes/juiz.md`.
 
 Cada subagente tem **contexto próprio, que começa vazio**. É por isso que delegar economiza: não é
 só usar um modelo mais barato, é tirar as idas ao servidor de um contexto grande e pôr num contexto
@@ -1310,6 +1313,7 @@ A fronteira do kit não é *genérico contra específico*. É **template contra 
 | `pecas/spec/templates/convencoes-processo.md` | `spec/convencoes-processo.md` |
 | `pecas/spec/templates/inventario.md` | `.claude/skills/<projeto>/SKILL.md` mais `references/backend.md` e `references/frontend.md` |
 | `pecas/claude/agents/mecanico.md` `pleno.md` `levantamento.md` e `navegador.md` (condicional: só com MCP de navegador e skill de QA) | `.claude/agents/`, com o modelo do runtime preenchido |
+| `pecas/claude/agents/juiz-forte.md` `juiz-medio.md` | `.claude/agents/`, com o nome do projeto e o modelo de cada juiz preenchidos (o `instalar` grava o do passo de modelos) |
 | `verificar-inventario.sh` | `spec/_fontes/verificar-inventario.sh`, com os caminhos do stack |
 | `verificar-documentacao.sh` `verificar-comentarios.sh` `verificar-template.sh` | `spec/_fontes/`, com os caminhos, as extensões e os arquivos de menu e de rota do stack |
 | `verificar-entrega.sh` | `spec/_fontes/verificar-entrega.sh`, com o lint, as pastas e extensões do front e o formatador do back no bloco do topo |
@@ -1324,7 +1328,7 @@ Cópia direta, sem instanciação: `pecas/spec/SKILL.md`, `pecas/spec/consumo/SK
 
 **Duas instalam condicionalmente.** `qa.md` só entra se houver MCP de navegador: skill de QA num projeto sem navegador descreve um procedimento impossível, e não instalar é a resposta certa. `inventario.md` entra quase sempre, porque a checagem 3 do `spec-analyze` audita exatamente esse arquivo e sem ele nasce sem alvo; junto dele entra o `verificar-inventario.sh`, que é o que impede o inventário de mentir.
 
-**Os executores não são opcionais.** `pecas/claude/agents/mecanico.md` e `pleno.md` (mais `levantamento.md` e, condicional, `navegador.md`) são os pares do `mecanico`, do `navegador` e do `pleno` do OpenCode; no OpenCode, `navegador.md` também é condicional ao MCP de navegador. Existem porque a tabela de `roteamento.md` nomeia quem executa cada tier (leve, médio e pleno). Sem eles a tabela promete um executor que não existe, e **toda tarefa trivial roda no modelo principal com a pré-leitura inteira carregada**. Isso passou despercebido por semanas em dois projetos: é o defeito mais caro que este kit já produziu, e o mais invisível.
+**Os executores não são opcionais.** `pecas/claude/agents/mecanico.md` e `pleno.md` (mais `levantamento.md` e, condicional, `navegador.md`) são os pares do `mecanico`, do `navegador` e do `pleno` do OpenCode; no OpenCode, `navegador.md` também é condicional ao MCP de navegador. Existem porque a tabela de `roteamento.md` nomeia quem executa cada tier (leve, médio e pleno). Sem eles a tabela promete um executor que não existe, e **toda tarefa trivial roda no modelo principal com a pré-leitura inteira carregada**. Isso passou despercebido por semanas em dois projetos: é o defeito mais caro que este kit já produziu, e o mais invisível. Os juízes seguem a mesma regra: `juiz-forte` e `juiz-medio` existem nos dois runtimes, e sem eles o painel que o validador imprime não tem quem julgue.
 
 **Instância nunca se sobrescreve.** É por isso que existem dois roteiros, e é o erro que o
 `ATUALIZAR.md` existe para evitar.
@@ -1901,7 +1905,7 @@ usa pelo OpenCode, que fala com vários provedores.
 | | Claude Code | OpenCode 1.x | Gemini CLI, Codex |
 |---|---|---|---|
 | A `spec/`, o processo e as skills | Sim | Sim | Só como texto, se o agente ler o arquivo de instrução |
-| Subagentes por degrau | `mecanico`, `pleno`, `levantamento` e, condicional, `navegador` | `mecanico`, `pleno` e, condicional, `navegador`; a leitura fica com o `explore`, declarado no `opencode.json` | Não |
+| Subagentes por degrau | `mecanico`, `pleno`, `levantamento`, `juiz-forte` e `juiz-medio` e, condicional, `navegador` | `mecanico`, `pleno`, `juiz-forte` e `juiz-medio` e, condicional, `navegador`; a leitura fica com o `explore`, declarado no `opencode.json` | Não |
 | A sessão principal | O degrau forte, que delega a execução | O degrau médio, com o `small_model` no leve e a compactação pelo bloco `compaction` | — |
 | Trava de comando destrutivo | Hook `safety-net` | Plugin, que também barra ler e gravar arquivo intocável (`read`, `edit`, `write`, `apply_patch`) | Não |
 | `pleno` sem decisão desviado ao `mecanico` | Hook `trava-pleno` | O plugin chama a mesma `trava-pleno`, e o `permission.task` barra subir de degrau | Não |

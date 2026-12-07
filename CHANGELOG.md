@@ -6,6 +6,12 @@ usuário, na abertura da sessão, quando sai tag mais nova.
 
 ## Não lançado
 
+- **Os juízes do prumo.** Dois agentes de leitura, `juiz-forte` e `juiz-medio`, com orçamento de turnos; o painel
+  que o validador calcula pelo risco do plano (nenhum juiz na mecânica e no texto, e o projeto aponta os caminhos de
+  risco dele em `spec/trava.txt`); a trava julgada no diff, depois da etapa; o cruzado só no achado contestado; o
+  fechamento só com bloqueio; e o registro `## Conferência`. O validador também barra `escreve` em arquivo gerado e
+  verificação que lê o próprio plano. Projeto já instalado: o `atualizar` copia os agentes e o modelo `juiz.md`, e o
+  modelo de cada juiz se grava com `prumo instalar --etapa modelos`.
 - **Frentes sem brecha.** Vários planos em execução e um dev com várias frentes deixam de se pisar. O
   `frentes.sh` diz o dono de cada arquivo; o `pre-commit` chama a peça `frente-commit`, que recusa o commit
   que toca arquivo de outra frente; a faixa não enviada e o `pode-sair` conferem o que ainda não subiu. O

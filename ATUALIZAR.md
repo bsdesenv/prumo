@@ -98,6 +98,10 @@ for alvo in \
   ".claude/agents/levantamento.md|executor de leitura e contagem do Claude Code" \
   ".claude/agents/etapa.md|condutor de etapa do Claude Code: conduz a fase aprovada, etapa por etapa" \
   ".opencode/agents/etapa.md|condutor de etapa do OpenCode: conduz a fase aprovada, etapa por etapa" \
+  ".claude/agents/juiz-forte.md|juiz do painel do Claude Code, degrau forte: julga o autor do medio ou abaixo" \
+  ".claude/agents/juiz-medio.md|juiz do painel do Claude Code, degrau medio: julga o autor do forte" \
+  ".opencode/agents/juiz-forte.md|juiz do painel do OpenCode, degrau forte: julga o autor do medio ou abaixo" \
+  ".opencode/agents/juiz-medio.md|juiz do painel do OpenCode, degrau medio: julga o autor do forte" \
   "spec/_fontes/verificar-inventario.sh|trava que impede o inventario de mentir" \
   "spec/convencoes-processo.md|estilo de plano, separado de convencoes.md" \
   "spec/_fontes/verificar-documentacao.sh|trava que impede a doc de mentir sobre o codigo" \
@@ -132,7 +136,7 @@ grep -qsi "a cada cinco respostas" CLAUDE.md AGENTS.md \
 
 
 echo "=== a tabela de roteamento promete executor que existe? ==="
-grep -oE '\`(mecanico|pleno|navegador|levantamento|explore)\`' spec/roteamento.md 2>/dev/null | tr -d '\`' | sort -u \
+grep -oE '\`(mecanico|pleno|navegador|levantamento|explore|juiz-forte|juiz-medio)\`' spec/roteamento.md 2>/dev/null | tr -d '\`' | sort -u \
   | while read a; do
       [ -f ".claude/agents/$a.md" ] || [ -f ".opencode/agents/$a.md" ] || { [ "$a" = explore ] && grep -q '"explore"' opencode.json 2>/dev/null; } \
         && printf "  ok     %s\n" "$a" || printf "  PROMETIDO E INEXISTENTE  %s\n" "$a"
@@ -173,6 +177,7 @@ E as que **não** se compara assim, porque foram escritas para este projeto:
 | `.claude/skills/<projeto>/SKILL.md` e as `references/` | O inventário |
 | `.claude/skills/<projeto>-qa/SKILL.md` | O procedimento de QA |
 | `.claude/agents/mecanico.md` `pleno.md` `navegador.md` `levantamento.md` `etapa.md` e `.opencode/agents/mecanico.md` `navegador.md` `pleno.md` `etapa.md` | O nome do projeto. O modelo é do instalador: placeholder (`<MODELO_LEVE>`, `<MODELO_PLENO>`, `<MODELO_PRINCIPAL>`) vira pendência, e `prumo instalar --etapa modelos --modelo HARNESS:PAPEL=ID` grava o valor. |
+| `.claude/agents/juiz-forte.md` `juiz-medio.md` e `.opencode/agents/juiz-forte.md` `juiz-medio.md` | O nome do projeto. O modelo de cada juiz é do instalador: `<MODELO_PRINCIPAL>` no `juiz-forte` do Claude Code e no `juiz-medio` do OpenCode, `<MODELO_PLENO>` no `juiz-medio` do Claude Code e no `juiz-forte` do OpenCode. `prumo instalar --etapa modelos --modelo HARNESS:PAPEL=ID` grava o valor, e o placeholder vira pendência. |
 | `spec/_fontes/verificar-inventario.sh` | Os caminhos e as categorias de nome deste stack |
 | `spec/_fontes/verificar-documentacao.sh` `verificar-comentarios.sh` `verificar-template.sh` | Os caminhos, as extensões e os arquivos de menu e de rota deste stack |
 | `spec/_fontes/verificar-entrega.sh` | O bloco de variáveis do topo: o lint, as pastas e extensões do front, o formatador do back e as pastas e extensões dele |
@@ -244,7 +249,7 @@ Para cada item abaixo, **conferir se já existe antes de acrescentar**. Projeto 
 
 | Onde | O que procurar, e acrescentar se faltar |
 |---|---|
-| `.claude/agents/` e `.opencode/agents/` | Os executores **`mecanico`** e **`pleno`**, os mesmos papéis no OpenCode, mais o **`levantamento`**, o **`navegador`** (este só com MCP de navegador e skill de QA instalada) e o condutor **`etapa`**, que conduz a fase aprovada etapa por etapa, nos dois runtimes (o `explore` do OpenCode não tem arquivo, é declarado no `opencode.json`). No OpenCode, os arquivos são `mecanico.md`, `navegador.md` e `pleno.md`; o `navegador.md` também é condicional ao MCP de navegador. Copiar do kit, preencher o nome do projeto e deixar o modelo para o instalador. **É a correção de maior retorno deste roteiro**: sem eles a tabela de `roteamento.md` promete executor barato que não existe |
+| `.claude/agents/` e `.opencode/agents/` | Os executores **`mecanico`** e **`pleno`**, os mesmos papéis no OpenCode, mais o **`levantamento`**, o **`navegador`** (este só com MCP de navegador e skill de QA instalada) e o condutor **`etapa`**, que conduz a fase aprovada etapa por etapa, nos dois runtimes (o `explore` do OpenCode não tem arquivo, é declarado no `opencode.json`). Os juízes **`juiz-forte`** e **`juiz-medio`**, nos dois runtimes, são o painel que o `verificar-plano.sh` imprime: o procedimento, com orçamento de turnos, cruzado e registro `## Conferência`, está em `spec/_fontes/juiz.md`. No OpenCode, os arquivos são `mecanico.md`, `navegador.md` e `pleno.md`; o `navegador.md` também é condicional ao MCP de navegador. Copiar do kit, preencher o nome do projeto e deixar o modelo para o instalador. **É a correção de maior retorno deste roteiro**: sem eles a tabela de `roteamento.md` promete executor barato que não existe |
 | `spec/roteamento.md` | A tabela de decisão nomeando **subagente**, não modelo solto, mais a segunda tabela dizendo onde cada nome é declarado nos dois runtimes. Modelo em `pecas/spec/templates/roteamento.md` |
 | `spec/roteamento.md` | Na delegação: o gatilho do `review` restrito a **3 ou 4 fases ou antes de fechar feature**. Se estiver escrito "qualquer tarefa de subagente", trocar: o revisor relê a spec inteira a cada chamada |
 | `spec/_fontes/review.md` | A seção **"Quando você roda"** e a **tabela de leitura proporcional ao diff** no lugar da lista de quatro arquivos. Conferir também o `model:` dos dois `review-frontmatter-*.txt`: o modelo do degrau de revisão de cada runtime (leve no Claude Code, médio no OpenCode), porque `inherit` faz o review rodar no tamanho do principal. Corpo em `pecas/spec/templates/review.md`. Reinstalar com `./spec/_fontes/instalar-review.sh` |

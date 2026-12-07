@@ -243,6 +243,43 @@ mutante_regra("sem a ressalva do código", SEM_RESSALVA, "\"Corrija antes de seg
 mutante_regra("sem a escrita de registro", SEM_REGISTRO, "Registrar `## Conferência` e `## Execução` é proibido")
 mutante_regra("com \"a sessão corrige a origem\" de volta", LEVA, "a sessão corrige a origem")
 
+# ---------------------------------------------------------------- AC-1506 e AC-1508 (T-1507)
+
+DOCUMENTACAO = ler("docs/DOCUMENTACAO.md")
+COMO_REPLICAR = ler("COMO-REPLICAR.md")
+ATUALIZAR = ler("ATUALIZAR.md")
+CHANGELOG = ler("CHANGELOG.md")
+DOCS = (DOCUMENTACAO, COMO_REPLICAR, ATUALIZAR, CHANGELOG)
+TERMOS_DA_REGRA = ("painel", "spec/trava.txt", "orçamento", "cruzado", "## Conferência")
+JUIZES_NO_ROTEIRO = (".claude/agents/juiz-forte.md", ".claude/agents/juiz-medio.md",
+                     ".opencode/agents/juiz-forte.md", ".opencode/agents/juiz-medio.md")
+
+
+def docs_dizem_a_regra(docs):
+    """Cada doc nomeia os dois agentes, e o conjunto diz o painel (com o spec/trava.txt), o orçamento, o cruzado e o
+    registro."""
+    juntos = "\n".join(docs)
+    return all("juiz-forte" in d and "juiz-medio" in d for d in docs) \
+        and all(t in juntos for t in TERMOS_DA_REGRA)
+
+
+def linha_do_roteiro(t, destino):
+    """A linha da lista de peças que podem faltar, ex.: `".claude/agents/juiz-forte.md|...`."""
+    return re.search(rf'^\s*"{re.escape(destino)}\|', t, re.M) is not None
+
+
+def quatro_juizes_no_roteiro(t):
+    return all(linha_do_roteiro(t, d) for d in JUIZES_NO_ROTEIRO)
+
+
+conferir("a documentação: os dois agentes, o painel, o orçamento, o cruzado e o registro", docs_dizem_a_regra(DOCS))
+conferir("ATUALIZAR.md: os quatro juízes na lista de peças que podem faltar", quatro_juizes_no_roteiro(ATUALIZAR))
+conferir("mutação: sem `juiz-forte` na lista do roteiro, o caso reprova",
+         not quatro_juizes_no_roteiro(
+             re.sub(r'^\s*"\.(claude|opencode)/agents/juiz-forte\.md\|.*\n', "", ATUALIZAR, flags=re.M)))
+conferir("mutação: sem o spec/trava.txt na documentação, o caso reprova",
+         not docs_dizem_a_regra([d.replace("spec/trava.txt", "trava") for d in DOCS]))
+
 if falhas:
     print(f"\n{len(falhas)} falha(s)")
     sys.exit(1)
