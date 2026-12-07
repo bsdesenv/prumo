@@ -504,7 +504,7 @@ justificativa: 9 tarefas; a etapa 1 abre o gerador, o corpo do juiz e o validado
 - executor: mecanico
 - decidir: -
 
-### T-1503 — O modelo juiz.md: quando, quem, os dois prompts, a triagem e o registro [pendente]
+### T-1503 — O modelo juiz.md: quando, quem, os dois prompts, a triagem e o registro [concluida]
 - refs: AC-1502, AC-1503
 - depende: T-1501, T-1508
 - motivo_depende: o modelo cita o formato de retorno do corpo (T-1501, contrato formato-do-juiz) e a linha `painel:` do validador (T-1508, contrato painel-do-validador)
