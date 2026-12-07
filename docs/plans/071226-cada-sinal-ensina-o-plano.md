@@ -1,6 +1,7 @@
 # Cada sinal ensina o plano: o erro de montagem contado, coberto, levado aos projetos e trazido de volta ao kit
 
 > **Conferência de direção em 07/12/2026, na vez deste plano: ver `## Conferência`.**
+> **Emenda 1 em 07/12/2026, MONTAGEM da T-1604: o critério da `verifica-impossivel-no-kit` (D3 e AC-1605); ver `## Conferência`.**
 >
 > 07/12/2026 · kit `prumo` · arquivo vivo · status: aprovado · devs: 1 ·
 > depois: 051226-7-os-juizes-do-prumo (formal no campo `depois:` do bloco `plano`. Decisões do dono em 07/12/2026: este plano
@@ -10,7 +11,7 @@
 > frente, do kit ou de um projeto com o prumo, ensina o dono, e os planos ficam cada vez mais concisos e prontos para rodar
 > em várias frentes, sem erro nem parte que bloqueie.
 
-pode sair: sim — aprovado, nada executado
+pode sair: não — em execução, 6 das 11 tarefas feitas
 
 ## Contexto
 
@@ -71,10 +72,10 @@ pode sair: sim — aprovado, nada executado
 - **D3. Toda classe tem checagem.** Caso no validador, com FALHA quando a regra é certa e AVISO quando é heurística; teste
   da suíte, quando o erro só aparece com o tempo; ou `juiz`, quando a classe é de sentido:
   - as três de hoje ficam como estão;
-  - `verifica-impossivel-no-kit`: FALHA quando a verificação executa arquivo do repositório que traz `<NOME DO PROJETO>`
-    (o modelo de projeto; no projeto instalado o marcador já foi trocado e a checagem não dispara). Executar é o arquivo
-    em posição de comando, depois de `sh`, `bash`, `python3` ou `node`, ou como `./arquivo`; ler com `grep`, `cat` ou
-    `sed` não conta;
+  - `verifica-impossivel-no-kit`: FALHA quando a verificação executa um modelo de projeto: arquivo sob `pecas/`, com
+    uma linha que começa com `# TEMPLATE` nas cinco primeiras e nome fora de `*.test.*` (emenda 1; no projeto instalado
+    não há `pecas/`, e a checagem não dispara). Executar é o arquivo em posição de comando, depois de `sh`, `bash`,
+    `python3` ou `node`, ou como `./arquivo`; ler com `grep`, `cat` ou `sed` não conta;
   - `verificacao-casa-consigo` (nova no catálogo; a checagem é a da D17 do 051226-7, somada pela D11): FALHA quando a
     verificação procura no próprio plano um trecho que a linha dela mesma contém;
   - `linha-citada-defasada`: AVISO quando tarefa pendente cita `arquivo:N` de arquivo cujo último commit é mais novo que o
@@ -261,10 +262,11 @@ Verificação:
 3. `grep -q trava-aprovacao pecas/claude/settings.json && grep -q trava-aprovacao maquina.json && grep -q trava-aprovacao pecas/opencode/plugins/safety-net.js`
 
 #### AC-1605 — As classes de referência se checam no validador
-- Dado um plano cuja verificação executa arquivo do repositório com `<NOME DO PROJETO>` (depois de `sh`, `bash`, `python3`
-  ou `node`, ou como `./arquivo`)
+- Dado um plano cuja verificação executa um modelo de projeto, arquivo sob `pecas/` com `# TEMPLATE` nas cinco primeiras
+  linhas e nome fora de `*.test.*` (depois de `sh`, `bash`, `python3` ou `node`, ou como `./arquivo`)
 - Então FALHA `verifica-impossivel-no-kit`
-- Dado uma verificação que só lê esse arquivo, com `grep`, `cat` ou `sed`
+- Dado uma verificação que só lê esse arquivo, com `grep`, `cat` ou `sed`, ou que executa um teste com o cabeçalho
+  (`pecas/scripts/verificar.test.sh`) ou um teste que traz `<NOME DO PROJETO>` como dado (`tests/etapa.test.py`)
 - Então não sai FALHA `verifica-impossivel-no-kit`
 - Dado uma verificação que procura no próprio plano um trecho que a linha dela mesma contém, também com `.*` antes do `[`
   ou pelo `cat <plano> |`
@@ -273,7 +275,7 @@ Verificação:
 - Então AVISO `linha-citada-defasada`, pedindo citar o texto; fora do git, não sai
 
 Verificação:
-1. `for c in verifica-impossivel-no-kit verifica-impossivel-no-kit-leitura-passa verificacao-casa-consigo-curinga verificacao-casa-consigo-cat linha-citada-defasada; do grep -q -- "$c" pecas/scripts/verificar.test.sh || exit 1; done`
+1. `for c in verifica-impossivel-no-kit verifica-impossivel-no-kit-leitura-passa verifica-impossivel-no-kit-teste-passa verificacao-casa-consigo-curinga verificacao-casa-consigo-cat linha-citada-defasada; do grep -q -- "$c" pecas/scripts/verificar.test.sh || exit 1; done`
 2. `sh pecas/scripts/verificar.test.sh`
 3. `sh pecas/scripts/verificar-plano.sh docs/plans/071226-cada-sinal-ensina-o-plano.md`
 4. `test "$(grep -c 'lê o próprio plano' pecas/scripts/verificar.test.sh)" -ge 15`
@@ -414,7 +416,7 @@ justificativa: 11 tarefas; abrem juntas as que escrevem arquivos disjuntos (vali
 - possui: -
 - le: -
 - justificativa_pleno: somar à checagem da D17 o padrão aplicado à própria linha e o plano lido pelo `cat` num pipe é desenho no awk do validador, e o critério de "mudou depois" pelo git (D3) precisa de caso com commit
-- contexto: D3 e D11; a checagem da D17 no `verificar-plano.sh` (a `grep_le_plano` e o erro "lê o próprio plano") e os casos dela no `verificar.test.sh` (os `gp_conf` de "lê o próprio plano"), que seguem reprovando; o exemplo da verificação 5 do AC-1100 do 051226-4 antes da âncora (`git show 9f77af9 -- docs/plans/051226-4-o-contrato-depois-da-aprovacao.md`); os modelos de projeto (`grep -rl '<NOME DO PROJETO>' pecas`); a leitura das linhas de verificação e do `contexto:` no awk do validador
+- contexto: D3 e D11; a checagem da D17 no `verificar-plano.sh` (a `grep_le_plano` e o erro "lê o próprio plano") e os casos dela no `verificar.test.sh` (os `gp_conf` de "lê o próprio plano"), que seguem reprovando; o exemplo da verificação 5 do AC-1100 do 051226-4 antes da âncora (`git show 9f77af9 -- docs/plans/051226-4-o-contrato-depois-da-aprovacao.md`); os modelos de projeto pelo cabeçalho (`git grep -n '^# TEMPLATE' -- pecas`: os cinco `verificar-*.sh` de `pecas/scripts/`; os três `*.test.*` com o cabeçalho rodam no kit; o `pecas/hooks/commit-msg` tem o cabeçalho na linha 10) e os testes que trazem o marcador como dado (`git grep -l '<NOME DO PROJETO>' -- tests`), pela emenda 1; a leitura das linhas de verificação e do `contexto:` no awk do validador
 - prova: os itens do AC-1605; os planos abertos passam sem FALHA nova; cada caso novo reprova com a checagem e passa sem ela (mutação)
 - verifica: for a in AC-1605; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-cada-sinal-ensina-o-plano.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/071226-cada-sinal-ensina-o-plano.md
 - executor: pleno
@@ -527,6 +529,21 @@ o do projeto instalado). Notas sem ação: as verificações do AC-1603 conferem
 caso de mutação.
 LIMITE do juiz: não rodou o validador; a sessão o rodou antes da etapa 1 (saiu 0, `plano ok`).
 Ao dono: somar ao `contexto:` da T-1600 e da T-1603 o que os dois CORRIGE dizem, se quiser o plano completo.
+
+**Emenda 1, decisão do dono em 07/12/2026 (MONTAGEM da T-1604, comunicado C-071226-1732).** O critério da
+`verifica-impossivel-no-kit` errava nos dois sentidos, e o levantamento no `acb543b` confirmou. Nenhum dos cinco modelos
+(`verificar-comentarios`, `-documentacao`, `-entrega`, `-inventario` e `-template`, em `pecas/scripts/`) traz
+`<NOME DO PROJETO>`: as lacunas deles são outras (`pecas/scripts/verificar-template.sh:34`). Seis testes e o
+`manutencao/avaliacao/sintetico/montar.sh` trazem o marcador como dado e rodam no kit (`tests/etapa.test.py:244`, que o
+051226-4, o 051226-6 e o 071226-2 executam). O critério passa a ser o cabeçalho: arquivo sob `pecas/`, com `# TEMPLATE`
+nas cinco primeiras linhas e nome fora de `*.test.*`. Ele pega os cinco modelos (cabeçalho na linha 2 ou 4) e poupa os três
+`*.test.*` com o cabeçalho, que rodam no kit (`pecas/scripts/verificar.test.sh:4`), o `pecas/hooks/commit-msg` (cabeçalho
+na linha 10, sem lacuna) e o projeto instalado, que não tem `pecas/`. O único plano aberto que executa um modelo é o
+051226-6 (`sh pecas/scripts/verificar-documentacao.sh`, que sai 1 no kit), e a verificação dele saiu na mesma emenda.
+Dispensado, com o motivo: o levantamento disse que o critério novo reprovaria o `verificar-plano.sh`, mas ele não tem o
+cabeçalho, e o critério exige as três condições. Sem juiz à parte: a troca é de critério, com prova nos dois sentidos, e o
+juiz de trava julga o diff da T-1604 pelo painel. O executor perguntou se podia aplicar a emenda como decisão do dono:
+a emenda é do dono, e a regra da parada (prova ao dono, num prompt pronto, sem proposta) vai ao 071226-2.
 
 ## Comunicados
 

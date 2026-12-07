@@ -302,7 +302,7 @@ Verificação:
 
 Verificação:
 1. `grep -q 'bierner.markdown-mermaid' docs/DOCUMENTACAO.md && grep -q 'executor: humano' docs/DOCUMENTACAO.md`
-2. `sh pecas/scripts/verificar-documentacao.sh`
+2. `grep -q 'duas camadas' docs/DOCUMENTACAO.md && grep -q 'cinco campos' docs/DOCUMENTACAO.md`
 3. `awk '/^## Não lançado/{f=1;next} /^## /{f=0} f' CHANGELOG.md | grep -q 'guia'`
 
 ## Grafo de execução
@@ -403,9 +403,9 @@ motivo_serial: a T-1400 congela a forma do executor humano, dos campos de camada
 - escreve: docs/DOCUMENTACAO.md, CHANGELOG.md
 - possui: -
 - le: -
-- contexto: D1 a D10 deste plano; docs/DOCUMENTACAO.md (a seção de várias frentes e planos que a T-924 do 051226-2 escreveu; a regra é achar por `frentes.sh`); CHANGELOG.md:7 (`## Não lançado`); a linha de Mermaid do D7, com a extensão `bierner.markdown-mermaid` para o VS Code e a nota de que o GitHub e o GitLab desenham sozinhos
-- prova: a documentação explica o guia em duas camadas, a tarefa humana, os cinco campos, as linhas de `convencoes.md`, a espera no Stop e o Mermaid; o `CHANGELOG.md` tem a entrada sob `## Não lançado`; o verificador de documentação sai 0
-- verifica: grep -q 'bierner.markdown-mermaid' docs/DOCUMENTACAO.md && sh pecas/scripts/verificar-documentacao.sh
+- contexto: D1 a D10 deste plano; docs/DOCUMENTACAO.md (a seção de várias frentes e planos que a T-924 do 051226-2 escreveu; a regra é achar por `frentes.sh`); CHANGELOG.md:7 (`## Não lançado`); a linha de Mermaid do D7, com a extensão `bierner.markdown-mermaid` para o VS Code e a nota de que o GitHub e o GitLab desenham sozinhos; o `pecas/scripts/verificar-documentacao.sh` é modelo de projeto (`# TEMPLATE`) e sai 1 no kit, e a verificação dele saiu em 07/12/2026 (emenda 1 do 071226)
+- prova: a documentação explica o guia em duas camadas, a tarefa humana, os cinco campos, as linhas de `convencoes.md`, a espera no Stop e o Mermaid, com as palavras "duas camadas" e "cinco campos"; o `CHANGELOG.md` tem a entrada sob `## Não lançado`
+- verifica: grep -q 'bierner.markdown-mermaid' docs/DOCUMENTACAO.md && grep -q 'duas camadas' docs/DOCUMENTACAO.md && grep -q 'cinco campos' docs/DOCUMENTACAO.md
 - executor: mecanico
 ```
 
