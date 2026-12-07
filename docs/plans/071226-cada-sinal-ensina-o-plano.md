@@ -4,6 +4,8 @@
 > **Emenda 1 em 07/12/2026, MONTAGEM da T-1604: o critério da `verifica-impossivel-no-kit` (D3 e AC-1605); ver `## Conferência`.**
 > **Emenda 2 em 07/12/2026, parada na T-1608: o teste do juiz no `escreve` dela, o apply_patch na trava da aprovação (T-1611)
 > e o aviso `escreve-sem-o-teste` mais estreito (T-1612); ver `## Conferência`.**
+> **Emenda 3 em 07/12/2026, parada com T-1608, T-1611 e T-1612 prontas: o limite do pacote (T-1613, primeiro), a linha do
+> cabeçalho no apply_patch (T-1611) e a tarefa em andamento no aviso (T-1612); ver `## Conferência`.**
 >
 > 07/12/2026 · kit `prumo` · arquivo vivo · status: aprovado · devs: 1 ·
 > depois: 051226-7-os-juizes-do-prumo (formal no campo `depois:` do bloco `plano`. Decisões do dono em 07/12/2026: este plano
@@ -13,7 +15,7 @@
 > frente, do kit ou de um projeto com o prumo, ensina o dono, e os planos ficam cada vez mais concisos e prontos para rodar
 > em várias frentes, sem erro nem parte que bloqueie.
 
-pode sair: não — em execução, 9 das 13 tarefas feitas
+pode sair: não — em execução, 9 das 14 tarefas feitas
 
 ## Contexto
 
@@ -51,6 +53,8 @@ pode sair: não — em execução, 9 das 13 tarefas feitas
 
 ## Fora de escopo
 
+- O histórico do pacote, que cresce a cada commit (emenda 3): plano próprio, depois do 051226-6, medido antes e depois,
+  sem perder a base de quem adaptou fora de tag.
 - Contar pelos transcritos (`medir-consumo.py`): eles ficam na máquina e expiram; o plano versionado os dois devs veem (D2).
 - A escrita do plano pelo `Bash` na trava da aprovação: é domínio da `trava-escrita`.
 - Checagem mecânica das classes de sentido (`contrato-diverge-do-ac`, `dependencia-artificial`, `peca-contradiz-ac`): vão
@@ -83,9 +87,9 @@ pode sair: não — em execução, 9 das 13 tarefas feitas
   - `linha-citada-defasada`: AVISO quando tarefa pendente cita `arquivo:N` de arquivo cujo último commit é mais novo que o
     último commit do plano, pedindo citar o texto; fora do git, não sai;
   - `escreve-sem-o-teste`: AVISO quando um teste versionado (`*.test.*` ou sob `tests/`) traz o caminho exato de um arquivo
-    do `escreve` de uma tarefa pendente e não está em nenhum `escreve` do plano; uma linha por tarefa, com até 3 testes, os
+    do `escreve` de uma tarefa não concluída e não está em nenhum `escreve` do plano; uma linha por tarefa, com até 3 testes, os
     que citam menos arquivos do repositório primeiro, e o total (emenda 2: o teste de inventário, que cita quase todo
-    arquivo, ia na frente e escondia o estreito);
+    arquivo, ia na frente e escondia o estreito; emenda 3: a tarefa em andamento também avisa);
   - `aposentadoria-faltando`: teste da suíte, em que todo destino do `maquina.json` da última tag que saiu está em
     `aposentadas`; sem tag no clone, o teste diz que pulou;
   - `contrato-diverge-do-ac`, `dependencia-artificial` e `peca-contradiz-ac` (nova): juiz; o corpo do juiz lê o catálogo e
@@ -102,7 +106,9 @@ pode sair: não — em execução, 9 das 13 tarefas feitas
   `safety-net.js` no OpenCode, para edit, write e apply_patch. Monta o conteúdo novo, roda o validador com a conferência
   conjunta e nega com as linhas FALHA (até 5) e o pedido de levá-las ao dono como `MONTAGEM:`. AVISO não nega, e escrita que não muda o
   status não chama o validador. O apply_patch que passa um plano a `status: aprovado` é negado sem montar o
-  conteúdo, com o pedido de aprovar pelo edit ou pelo write, e todo nome de escrita do plugin passa pela trava (emenda 2).
+  conteúdo, com o pedido de aprovar pelo edit ou pelo write, e todo nome de escrita do plugin passa pela trava (emenda 2). A trava
+  olha só as linhas `+` de citação (`>`) com `status:`, a forma da linha do cabeçalho, contra o status atual do arquivo,
+  lido como o validador lê; a linha `-` e a do corpo não contam (emenda 3).
   Vale no projeto (pelo `maquina.json`) e no kit (o `ligar-no-kit.py` lê o
   `pecas/claude/settings.json`).
 - **D7. O checkout do kit roda com os hooks dele.** O `ligar-no-kit.py` grava `core.hooksPath=.githooks` quando a chave está
@@ -263,6 +269,8 @@ Verificação:
 - E a trava vale no projeto (pelo `maquina.json`) e no kit (pelo `pecas/claude/settings.json`)
 - E o apply_patch no OpenCode que passa o cabeçalho de um plano a `status: aprovado` é negado, com o pedido de aprovar
   pelo edit ou pelo write; o apply_patch que não muda o status passa
+- E a linha `-` e a linha do corpo que citam o status não contam: o patch que aprova com uma linha `-` do corpo citando
+  `status: aprovado` é negado, e o que só cita o status no corpo passa (emenda 3)
 - E todo nome do `ESCRITA` do plugin está no `APROVACAO`, e o caso reprova se faltar um
 
 Verificação:
@@ -271,6 +279,7 @@ Verificação:
 3. `grep -q trava-aprovacao pecas/claude/settings.json && grep -q trava-aprovacao maquina.json && grep -q trava-aprovacao pecas/opencode/plugins/safety-net.js`
 4. `grep -qF 'apply_patch que aprova é negado' pecas/claude/hooks/trava-aprovacao.test.py && grep -qF 'apply_patch que não muda o status passa' pecas/claude/hooks/trava-aprovacao.test.py`
 5. `grep -qF 'toda ferramenta de ESCRITA passa pela trava-aprovacao' pecas/opencode/plugins/safety-net.test.mjs && node pecas/opencode/plugins/safety-net.test.mjs`
+6. `grep -qF 'apply_patch que aprova com o corpo citando o status na linha - é negado' pecas/claude/hooks/trava-aprovacao.test.py && grep -qF 'apply_patch que só cita o status no corpo passa' pecas/claude/hooks/trava-aprovacao.test.py && python3 pecas/claude/hooks/trava-aprovacao.test.py`
 
 #### AC-1605 — As classes de referência se checam no validador
 - Dado um plano cuja verificação executa um modelo de projeto, arquivo sob `pecas/` com `# TEMPLATE` nas cinco primeiras
@@ -292,15 +301,16 @@ Verificação:
 4. `test "$(grep -c 'lê o próprio plano' pecas/scripts/verificar.test.sh)" -ge 15`
 
 #### AC-1606 — O escreve sem o teste avisa
-- Dado uma tarefa pendente cujo `escreve` traz um arquivo cujo caminho exato aparece num teste versionado fora de todo
+- Dado uma tarefa não concluída cujo `escreve` traz um arquivo cujo caminho exato aparece num teste versionado fora de todo
   `escreve` do plano
 - Então AVISO `escreve-sem-o-teste`, uma linha por tarefa, com até 3 testes, os que citam menos arquivos do repositório
   primeiro, e o total
-- E o teste estreito vem antes do de inventário, que cita quase todo arquivo, e a tarefa concluída não avisa (emenda 2)
+- E o teste estreito vem antes do de inventário, que cita quase todo arquivo; a tarefa concluída não avisa, e a em andamento
+  avisa (emendas 2 e 3)
 
 Verificação:
 1. `grep -q escreve-sem-o-teste pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh`
-2. `for c in escreve-sem-o-teste-estreito-primeiro escreve-sem-o-teste-concluida-cala; do grep -q -- "$c" pecas/scripts/verificar.test.sh || exit 1; done`
+2. `for c in escreve-sem-o-teste-estreito-primeiro escreve-sem-o-teste-concluida-cala escreve-sem-o-teste-em-andamento-avisa; do grep -q -- "$c" pecas/scripts/verificar.test.sh || exit 1; done`
 
 #### AC-1607 — Destino entregue que sai do maquina.json está nas aposentadas
 - Dado o `maquina.json` da última tag de versão e o de agora
@@ -362,6 +372,16 @@ Verificação:
 1. `grep -q donos-reprova-sozinho-avisa pecas/scripts/verificar.test.sh`
 2. `sh pecas/scripts/verificar.test.sh`
 3. `grep -q 'reprova sozinho' pecas/scripts/verificar-plano.sh`
+
+#### AC-1612 — O pacote cabe no limite novo, com o motivo
+- Dado o tarball do `npm pack` do kit
+- Então ele cabe em 3 MiB
+- E o `tests/empacotamento.test.sh` diz o motivo do limite: o `historico/` guarda os blobs de todo commit, para a base de
+  quem adaptou a partir de um clone fora de tag (`manutencao/gerar-historico.py`)
+
+Verificação:
+1. `sh tests/empacotamento.test.sh`
+2. `grep -qF 'limite=$((3 * 1024 * 1024))' tests/empacotamento.test.sh && grep -qF gerar-historico tests/empacotamento.test.sh`
 
 ## Grafo de execução
 
@@ -496,7 +516,7 @@ justificativa: 11 tarefas; abrem juntas as que escrevem arquivos disjuntos (vali
 - escreve: pecas/claude/hooks/trava-aprovacao.py, pecas/claude/hooks/trava-aprovacao.test.py, pecas/opencode/plugins/safety-net.js, pecas/opencode/plugins/safety-net.test.mjs
 - possui: -
 - le: -
-- contexto: D6 (emenda 2) e os dois itens novos do AC-1604; o `ESCRITA` e o `APROVACAO` do `safety-net.js` e o comentário "Por ultimo, edit e write passam pela trava-aprovacao"; a leitura do `patchText` no `pecas/claude/hooks/safety-net.sh` (o trecho "O apply_patch do opencode traz no texto cada arquivo que cria, edita, apaga ou renomeia"), que dá o caminho de cada arquivo do patch; no apply_patch a trava não monta o conteúdo: nega quando uma linha `+` de um plano de `docs/plans` ou `spec/features` traz `status: aprovado` e nenhuma linha `-` do mesmo arquivo a traz; o caso de `trava-aprovacao.test.py` que manda um apply_patch vazio; os casos novos se chamam "apply_patch que aprova é negado" e "apply_patch que não muda o status passa" e, no `safety-net.test.mjs`, "toda ferramenta de ESCRITA passa pela trava-aprovacao"
+- contexto: D6 (emenda 2) e os dois itens novos do AC-1604; o `ESCRITA` e o `APROVACAO` do `safety-net.js` e o comentário "Por ultimo, edit e write passam pela trava-aprovacao"; a leitura do `patchText` no `pecas/claude/hooks/safety-net.sh` (o trecho "O apply_patch do opencode traz no texto cada arquivo que cria, edita, apaga ou renomeia"), que dá o caminho de cada arquivo do patch; no apply_patch a trava não monta o conteúdo: lê o status atual do arquivo no disco pela `status()` da própria trava (a primeira linha `>` com `status:`, fora do bloco plano; arquivo novo conta como não aprovado) e olha só as linhas `+` de citação (`>`) com `status:`; nega quando uma delas traz `status: aprovado` e o status atual não é `aprovado`; a linha `-` e a do corpo não contam (emenda 3: a regra das linhas `-` deixava passar o patch com uma linha `-` do corpo citando o status e negava a linha `+` do corpo); o caso de `trava-aprovacao.test.py` que manda um apply_patch vazio; os casos novos se chamam "apply_patch que aprova é negado", "apply_patch que não muda o status passa", "apply_patch que aprova com o corpo citando o status na linha - é negado" e "apply_patch que só cita o status no corpo passa" e, no `safety-net.test.mjs`, "toda ferramenta de ESCRITA passa pela trava-aprovacao"
 - prova: os itens do AC-1604; cada caso novo reprova sem a mudança (mutação: o apply_patch fora do `APROVACAO`)
 - verifica: for a in AC-1604; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-cada-sinal-ensina-o-plano.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done
 - executor: mecanico
@@ -509,9 +529,21 @@ justificativa: 11 tarefas; abrem juntas as que escrevem arquivos disjuntos (vali
 - escreve: pecas/scripts/verificar-plano.sh, pecas/scripts/verificar.test.sh, pecas/scripts/fixtures/montagem/
 - possui: -
 - le: -
-- contexto: D3 (emenda 2), a linha `escreve-sem-o-teste`; o `aviso_classe("escreve-sem-o-teste", ...)` do `verificar-plano.sh` e a leitura dos testes do `git ls-files` que a T-1605 escreveu; a conta de cada teste é a de caminhos do `git ls-files` que ele traz, em ordem crescente; só a tarefa pendente avisa; o caso real: na T-1608 de antes da emenda 2, o aviso mostrava `bin/prumo.test.mjs`, `tests/atualizar-caracterizacao.test.py` e `tests/atualizar-caracterizacao/base.py` (24 no total) e escondia o `tests/juiz.test.py`, o que quebrava; os casos novos são `escreve-sem-o-teste-estreito-primeiro` e `escreve-sem-o-teste-concluida-cala`
+- contexto: D3 (emenda 2), a linha `escreve-sem-o-teste`; o `aviso_classe("escreve-sem-o-teste", ...)` do `verificar-plano.sh` e a leitura dos testes do `git ls-files` que a T-1605 escreveu; a conta de cada teste é a de caminhos do `git ls-files` que ele traz, em ordem crescente; só a tarefa não concluída avisa, a em andamento também (emenda 3); o caso real: na T-1608 de antes da emenda 2, o aviso mostrava `bin/prumo.test.mjs`, `tests/atualizar-caracterizacao.test.py` e `tests/atualizar-caracterizacao/base.py` (24 no total) e escondia o `tests/juiz.test.py`, o que quebrava; os casos novos são `escreve-sem-o-teste-estreito-primeiro`, `escreve-sem-o-teste-concluida-cala` e `escreve-sem-o-teste-em-andamento-avisa`
 - prova: os itens do AC-1606; cada caso novo reprova sem a mudança (mutação); o aviso sai em menos tarefas dos planos abertos que as 23 de antes
 - verifica: for a in AC-1606; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-cada-sinal-ensina-o-plano.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done
+- executor: mecanico
+- decidir: -
+
+### T-1613 — O limite do pacote sobe a 3 MiB, com o motivo [pendente]
+- refs: AC-1612
+- depende: -
+- escreve: tests/empacotamento.test.sh
+- possui: -
+- le: -
+- contexto: emenda 3; o `limite=$((2 * 1024 * 1024))` e a mensagem "tarball abaixo de 2 MB" de `tests/empacotamento.test.sh` passam a 3 MiB e "3 MB", com um comentário: o `historico/` guarda os blobs de todo commit, para a base de quem adaptou a partir de um clone fora de tag (`manutencao/gerar-historico.py`), e cresce a cada commit de peça; a mudança que o faz parar de crescer é plano próprio; vai primeiro: sem ela o portão segue vermelho e nenhuma tarefa commita
+- prova: os itens do AC-1612, com o tamanho medido do tarball no PROVA
+- verifica: for a in AC-1612; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-cada-sinal-ensina-o-plano.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done
 - executor: mecanico
 - decidir: -
 
@@ -621,6 +653,22 @@ Aceitos: o BLOQUEIA (patch com `-> status: proposto` / `+> status: aprovado` e u
 da T-1611: o erro é do plano e vai ao dono. Correção que o juiz propõe: olhar só a linha `>` do cabeçalho contra o
 status atual do arquivo, com um caso de texto no corpo. Fechamento: depois da correção.
 Nota: a tarefa `em-andamento` também deixa de avisar o `escreve-sem-o-teste` (a D3 e o AC-1606 dizem "pendente").
+
+**Emenda 3, decisão do dono em 07/12/2026 (parada com T-1608, T-1611 e T-1612 prontas: C-071226-2026 e C-071226-2030).**
+- **O pacote (C-071226-2026).** O `tests/empacotamento.test.sh` reprova o tarball de 2134944 bytes contra o limite de
+  2 MiB, nas 3 células desde o 8242d85. O `historico/` guarda os blobs de todo commit, por desenho: quem adaptou a partir
+  de um clone fora de tag precisa da base dele no pacote (`manutencao/gerar-historico.py:7-9`), e o clone é porta
+  documentada (`docs/DOCUMENTACAO.md:202`). Só as tags dariam 1942451 bytes, mas cortariam essa base, e o dono não aceita
+  a perda. Nenhuma decisão fixa os 2 MiB, que nasceram no teste (b8087bd). O limite sobe a 3 MiB, com o motivo no teste
+  (T-1613, primeiro, porque sem ela nenhuma tarefa commita). Fazer o histórico parar de crescer a cada commit, sem perder
+  base, vira plano próprio, medido antes e depois, na fila depois do 051226-6.
+- **A linha do cabeçalho (C-071226-2030, juiz de trava, BLOQUEIA).** A regra das linhas `-` da emenda 2 era do dono e
+  tinha furo: o patch que troca `> status: proposto` por `> status: aprovado` e apaga uma linha do corpo que cita
+  `status: aprovado` saía 0; e negava a linha `+` do corpo que só cita o status. Aceito como o juiz propôs: a trava olha só
+  as linhas `+` de citação com `status:`, contra o status atual do arquivo, lido pela `status()` dela. O juiz de
+  fechamento confere a correção.
+- **A tarefa em andamento (NOTA do juiz).** A T-1612 calou o aviso da tarefa em andamento junto da concluída. Avisa toda
+  tarefa não concluída.
 
 ## Comunicados
 
