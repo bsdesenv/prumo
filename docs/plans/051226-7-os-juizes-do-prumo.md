@@ -633,6 +633,27 @@ plano; o 051226-4 não foi tocado. A `etapa` (item 17), os agentes e o catálogo
 "a sessão corrige a origem"; alinhar a palavra é de quem escreve `manutencao/agentes/etapa.md` (051226-4 e 051226-6).
 Sem BLOQUEIA, não há juiz de fechamento (regra de triagem).
 
+Depois da etapa 1, em 07/12/2026:
+
+Painel: `trava e segurança` depois da etapa 1, 1 juiz no Opus (orçamento 12), sobre o diff da T-1505 (8291d72) e da
+T-1508 (1a49c9f).
+- trava e segurança · opus · 0 BLOQUEIA, 3 CORRIGE, 3 NOTA (VEREDITO: não fecha, por CORRIGE)
+
+Aceitos: CORRIGE 1, 2 e 3 e a NOTA I do validador, corrigidos no 29a65b5; resto do que conferiu: trava-pleno 34/34 e o
+hook sai 2 em pleno→juiz, juiz→juiz e juiz-medio→general-purpose; verificar.test.sh 244 ok; `..` e `agentes-x/`
+reprovam; tarefa concluída fica fora da checagem por desenho.
+Rebatidos: DISPENSADO: juiz sem trava no OpenCode (o `permission.task: deny` é da T-1502, pendente); lançar agente por
+Skill ou SendMessage (sem prova de rota assim no kit).
+Ao dono: (1) a D17 escrita assim deixa passar `.*` antes de `[` e `cat <plano> | grep` (a D17:197 diz que passa):
+decidir a redação da D17 e do AC-1509 (MONTAGEM, D18); (2) o plano inválido some do `--donos` sem aviso e a
+trava-frente perde o dono (fail-open): decidir entre escrever o plano descartado no stderr ou mantê-lo como dono
+(fail-closed); (3) o texto decidido do corpo do juiz (T-1501, plano:218-247) não traz a linha `MONTAGEM:`, que
+tests/montagem.test.py:134-140 exige; o condutor pôs um parágrafo em `## Retorno` do juiz.md: decidir se o parágrafo
+entra no texto decidido; (4) o AC-1507 item 2 diz "passa antes da T-1505", o que não era literalmente verdade (o caso
+não existia e o harness não imprimia os que passam); (5) o "até 19 linhas" do retorno do juiz soma 20 a 22 no formato
+cheio (o pleno propôs "até 22"): decidir o teto; (6) 051226-4 e 051226-6 continuam reprovando por falta de `depois:` e
+pela linha 214 do -4.
+
 ## Execução
 
 (vazia: aprovado em 06/12/2026; o 051226-2, que ele esperava, fechou em 07/12/2026.)
