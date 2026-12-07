@@ -468,7 +468,7 @@ devs: 1
 depois: 051226-2-frentes-sem-brecha
 justificativa: 9 tarefas; a etapa 1 abre o gerador, o corpo do juiz e o validador, em arquivos disjuntos; o modelo de prompt espera o formato do juiz e o painel do validador; a skill espera o modelo; a doc é a última, porque descreve o que as outras escrevem
 
-### T-1500 — O gerador faz dois agentes de um corpo só [pendente]
+### T-1500 — O gerador faz dois agentes de um corpo só [concluida]
 - refs: AC-1501
 - depende: -
 - escreve: manutencao/gerar-agentes.py, tests/agentes.test.py

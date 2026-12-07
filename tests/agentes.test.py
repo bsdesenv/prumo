@@ -213,5 +213,51 @@ with tempfile.TemporaryDirectory() as tmp:
     conferir("as opções de hoje seguem: sem argumento grava as 11 saídas e o --verificar passa a sair 0",
              gravou == 11 and na_copia("--verificar").returncode == 0)
 
+# D12: um corpo, dois agentes. Numa fonte temporária: o corpo juiz.md, sem cabeçalho, não gera saída, e juiz-forte e
+# juiz-medio saem dele, cada um com o próprio cabeçalho por runtime. A fonte real não é tocada.
+CORPO_JUIZ = (
+    "# Juiz\n"
+    "Corpo único.\n"
+    "<!--so claude-->\nSó no Claude.\n<!--/so claude-->\n"
+    "<!--so opencode-->\nSó no OpenCode.\n<!--/so opencode-->\n"
+)
+fonte_real = gerar.FONTE
+with tempfile.TemporaryDirectory() as tmp:
+    try:
+        gerar.FONTE = tmp
+        for runtime in gerar.RUNTIMES:
+            pasta = os.path.join(tmp, "frontmatter", runtime)
+            os.makedirs(pasta)
+            for nome, modelo in (("juiz-forte", "forte"), ("juiz-medio", "medio")):
+                with open(os.path.join(pasta, nome + ".yml"), "w", encoding="utf-8") as f:
+                    f.write(f"---\nname: {nome}\nmodel: {modelo}\n---\n")
+        with open(os.path.join(tmp, "juiz.md"), "w", encoding="utf-8") as f:
+            f.write(CORPO_JUIZ)
+        mapa_juiz = gerar.saidas()
+        sem_cabecalho = gerar.gerar("claude", "juiz") is None and gerar.gerar("opencode", "juiz") is None
+    finally:
+        gerar.FONTE = fonte_real
+
+esperado = {f"{rt}/agents/{n}.md" for rt in gerar.RUNTIMES for n in ("juiz-forte", "juiz-medio")}
+conferir("gerador: o corpo sem cabeçalho não gera saída", sem_cabecalho and set(mapa_juiz) == esperado)
+
+
+def corpo_de(rt, nome):
+    return mapa_juiz[f"{rt}/agents/{nome}.md"].split(gerar.NOTA)[1]
+
+
+saiu_dois = set(mapa_juiz) == esperado
+um_corpo = saiu_dois and all(
+    corpo_de(rt, "juiz-forte") == corpo_de(rt, "juiz-medio") and "Corpo único." in corpo_de(rt, "juiz-forte")
+    and ("Só no Claude." in corpo_de(rt, "juiz-forte")) == (rt == "claude")
+    and ("Só no OpenCode." in corpo_de(rt, "juiz-forte")) == (rt == "opencode")
+    and mapa_juiz[f"{rt}/agents/juiz-forte.md"].startswith("---\nname: juiz-forte\nmodel: forte\n---\n")
+    and mapa_juiz[f"{rt}/agents/juiz-medio.md"].startswith("---\nname: juiz-medio\nmodel: medio\n---\n")
+    for rt in gerar.RUNTIMES
+)
+conferir("gerador: um corpo compartilhado gera dois agentes", um_corpo)
+conferir("gerador: a tabela CORPO_COMPARTILHADO é a da D12",
+         gerar.CORPO_COMPARTILHADO == {"juiz-forte": "juiz", "juiz-medio": "juiz"})
+
 print(f"agentes: {len(falhas)} falha(s)")
 sys.exit(1 if falhas else 0)
