@@ -110,7 +110,7 @@ def novo_projeto(tmp, nome, planos, frente=None, dono="Ana"):
     hooks = os.path.join(raiz, ".claude", "hooks")
     os.makedirs(os.path.join(hooks, "prumo_frente"))
     shutil.copy(LANCADOR, os.path.join(hooks, "trava-frente.py"))
-    for arq in ("__init__.py", "regra.py"):
+    for arq in ("__init__.py", "regra.py", "descascar.py"):
         shutil.copy(os.path.join(AQUI, arq), os.path.join(hooks, "prumo_frente", arq))
     for nome_plano, texto in planos.items():
         with open(os.path.join(raiz, "docs", "plans", nome_plano + ".md"), "w", encoding="utf-8") as f:
@@ -385,6 +385,13 @@ with tempfile.TemporaryDirectory() as tmp:
         "subagente-no-verify-barra-no-meio": "git commit -m x --no-verify",
         "subagente-no-verify-barra-em-sh-c": "sh -c 'git commit --no-verify -m x'",
         "subagente-no-verify-barra-em-merge": "git merge --no-verify outra",
+        "subagente-no-verify-abreviado-barra": "git commit --no-veri -m x",
+        "subagente-no-verify-abreviado-barra-verif": "git commit --allow-empty --no-verif -m x",
+        "subagente-no-verify-abreviado-barra-em-push": "git push --no-veri origin desenv",
+        "subagente-no-verify-por-alias-barra": 'git -c alias.ci="commit --no-verify" ci',
+        "subagente-no-verify-por-alias-abreviado-barra": "git -c alias.ci='commit --no-veri' ci",
+        "subagente-no-verify-por-envoltorio-barra": "timeout 5 git commit --no-veri -m x",
+        "subagente-no-verify-por-nice-n-barra": "nice -n 5 git commit --no-verify -m x",
         "subagente-hookspath-vazio-barra": "git -c core.hooksPath= commit -m x",
         "subagente-hookspath-sem-caixa-barra": "git -c core.hookspath=/dev/null commit -m x",
         "subagente-hookspath-em-maiusculas-barra": "git -c CORE.HOOKSPATH=/x commit -m x",
@@ -432,6 +439,11 @@ with tempfile.TemporaryDirectory() as tmp:
         "log-passa": "git log --oneline -n 3",
         "grep-do-texto-da-brecha-passa": "grep -rn 'GIT_CONFIG_COUNT' pecas/ && grep -n 'commit-tree' x",
         "rev-parse-passa": "git rev-parse --git-path hooks",
+        "commit-no-verbose-passa": "git commit --no-verbose -m x",
+        "commit-no-edit-passa": "git commit --amend --no-edit",
+        "alias-sem-no-verify-passa": 'git -c alias.ci="commit -m x" ci',
+        "alias-com-o-texto-colado-passa": 'git -c alias.ci="commit -m semno-verify" ci',
+        "nice-n-sem-brecha-passa": "nice -n 5 git status -sb",
     }.items():
         conferir(f"mutante-{nome}", passa(a, "Bash", bash(comando), agente="pleno"))
 

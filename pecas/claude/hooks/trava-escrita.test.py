@@ -128,6 +128,38 @@ passa("cd-var-vazia-heredoc-passa", "cd $VAR_VAZIA\ncat > n.txt <<EOF\nx\nEOF")
 passa("cd-var-vazia-python-passa", """cd $VAR_VAZIA\npython3 -c "open('n.txt', 'w').write('x')" """)
 barra("cd com variável que não se resolve não afrouxa o caminho absoluto", f"cd $VAR_VAZIA\ncat > {PROJ}/src/y.php <<EOF\nx\nEOF")
 
+# Achado do juiz de trava: o envoltório antes do interpretador não esconde a escrita (descascar.py, o mesmo da trava-frente)
+barra("env python3 -c que escreve", """env python3 -c "open('src/n.txt', 'w')" """)
+barra("env com atribuição e python3 -c que escreve", """env FOO=1 python3 -c "open('src/n.txt', 'w')" """)
+barra("timeout 5 python3 -c que escreve", """timeout 5 python3 -c "open('src/n.txt', 'w')" """)
+barra("timeout -s KILL 5 python3 -c que escreve", """timeout -s KILL 5 python3 -c "open('src/n.txt', 'w')" """)
+barra("nice -n 5 perl -e que escreve", """nice -n 5 perl -e 'open(F, ">", "src/n.txt")'""")
+barra("nohup node -e que escreve", """nohup node -e "require('fs').writeFileSync('src/n.txt', 'x')" """)
+barra("command ruby -e que escreve", """command ruby -e "File.write('src/n.txt', 'x')" """)
+barra("exec python3 -c que escreve", """exec python3 -c "open('src/n.txt', 'w')" """)
+barra("stdbuf -oL python3 -c que escreve", """stdbuf -oL python3 -c "open('src/n.txt', 'w')" """)
+barra("VAR=valor python3 -c que escreve", """FOO=1 python3 -c "open('src/n.txt', 'w')" """)
+barra("envoltórios empilhados", """env FOO=1 nice -n 5 timeout 5 python3 -c "open('src/n.txt', 'w')" """)
+barra("env sed -i", "env LC_ALL=C sed -i 's/a/b/' src/x.php")
+barra("saída de env python3 -c redirecionada para o projeto", "env python3 -c 'print(1)' > saida.txt")
+barra("env bash -c com escrita dentro", """env bash -c 'echo x > src/n.txt'""")
+barra("caminho completo do interpretador", """/usr/bin/python3 -c "open('src/n.txt', 'w')" """)
+passa("env com atribuição e comando sem escrita", "env FOO=1 ls")
+passa("timeout e nice sem escrita", "timeout 5 nice -n 5 ls src")
+passa("env python3 -c que só lê", """env python3 -c "print(open('src/x.php').read())" """)
+passa("env python3 -c que escreve fora do projeto", f"""env python3 -c "open('{FORA}/n.txt', 'w')" """)
+passa("env sozinho", "env")
+
+# Sem o descascar.py instalado a trava barra com 2 e diz o que instalar: erro nosso não libera
+with tempfile.TemporaryDirectory() as solto:
+    copia = os.path.join(solto, "trava-escrita.py")
+    with open(HOOK, encoding="utf-8") as f_in, open(copia, "w", encoding="utf-8") as f_out:
+        f_out.write(f_in.read())
+    p = subprocess.run([sys.executable, copia], input=json.dumps({"tool_name": "Bash", "agent_type": "pleno",
+                       "tool_input": {"command": "ls"}}), capture_output=True, text=True)
+    conferir("sem o descascar.py a trava barra com 2 e diz o que instalar",
+             p.returncode == 2 and "descascar.py" in p.stderr and "instalar" in p.stderr)
+
 codigo, erro = bash("", entrada="{quebrado")
 conferir("entrada quebrada barra com o motivo", codigo == 2 and "trava-escrita" in erro)
 codigo, erro = bash("sed -i 's/a/b/' src/x.php")

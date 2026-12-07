@@ -18,7 +18,8 @@ Duas regras:
 2. O Bash só é lido quando há `agent_type` (subagente, só no Claude Code), e não para achar arquivo:
    barra a execução de `frentes.sh frente <plano>`, `frentes.sh assumir`, `assumir.sh` e `registro.sh`
    (a frente é da sessão do dev, D4), a escrita do registro pelo caminho de `prumo-frente` (AC-931) e,
-   com duas ou mais frentes abertas, o que contorna o commit: `--no-verify`, `-n` em flag curta junta
+   com duas ou mais frentes abertas, o que contorna o commit: `--no-verify` (e as abreviações que o
+   git aceita, `--no-veri`, `--no-verif`, também no valor de `-c alias.*`), `-n` em flag curta junta
    de `git commit`, `-c core.hooksPath=` (sem distinguir caixa), as variáveis GIT_CONFIG_*, `git config`
    de hookspath, `commit-tree` e `update-ref` (AC-924). É melhor esforço: a garantia é a faixa (D13).
    Só se barra a execução em posição de comando (também por `sh -c`, `eval` e heredoc de shell); o
@@ -32,6 +33,16 @@ import os
 import re
 import subprocess
 import sys
+
+# O descascador de envoltórios é de prumo_frente/descascar.py, que a trava-escrita também usa; a pasta
+# dos hooks entra no caminho para o import de pacote valer com o regra.py rodado por caminho.
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+try:
+    from prumo_frente.descascar import base, nucleo  # noqa: E402
+except ImportError as erro:
+    sys.stderr.write(f"trava-frente: o descascar.py não está instalado em .claude/hooks/prumo_frente ({erro})"
+                     " e a chamada fica barrada; rode npx @bsdesenv/prumo instalar.\n")
+    sys.exit(2)
 
 FERRAMENTAS_DE_ARQUIVO = ("Edit", "Write", "MultiEdit", "NotebookEdit", "edit", "write", "apply_patch")
 PASTAS_DE_PLANO = ("docs/plans", "spec/features")
@@ -431,48 +442,17 @@ def varrer(texto, saida, nivel=0):
     fecha_comando()
 
 
-RESERVADAS = {"{", "}", "!", "if", "then", "else", "elif", "fi", "do", "done", "while", "until", "for",
-              "case", "esac", "time", "coproc"}
-ENVOLTORIOS = {"env", "sudo", "command", "exec", "nohup", "nice", "builtin", "stdbuf", "setsid", "ionice",
-               "xargs", "timeout"}
 CONCHAS = {"sh", "bash", "dash", "zsh", "ksh"}
 INTERPRETES = {"python", "python3", "node", "perl", "ruby"}
 ESCRITORES = {"tee", "cp", "mv", "dd", "install", "ln", "truncate", "touch", "rm"} | INTERPRETES
 SCRIPTS_DA_FRENTE = {"assumir.sh", "registro.sh", "frentes.sh"}
-ATRIBUICAO = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+# O git aceita a abreviação única da opção longa: --no-veri e --no-verif valem --no-verify (--no-ver é
+# ambígua com --no-verbose, e o git recusa)
+NO_VERIFY = re.compile(r"^--no-veri(?:fy?)?$")
 REDIRECAO = re.compile(r"^[0-9&]*(>>?|>\||<<?|<)")
 SO_OPERADOR = re.compile(r"^[0-9&]*(>>?|>\||<)$")
 ENV_DO_GIT = re.compile(r"^GIT_CONFIG_(COUNT|KEY_\w*|VALUE_\w*|PARAMETERS)=")
 MENCAO_AO_REGISTRO = re.compile(r"prumo-frente(?![\w-]|\.md)")
-
-
-def base(palavra):
-    return os.path.basename(palavra)
-
-
-def nucleo(tokens):
-    """(atribuições de ambiente, argv) do comando, sem as palavras reservadas nem os envoltórios."""
-    atribuicoes = []
-    i = 0
-    n = len(tokens)
-    while i < n:
-        if tokens[i] in RESERVADAS:
-            i += 1
-        elif ATRIBUICAO.match(tokens[i]):
-            atribuicoes.append(tokens[i])
-            i += 1
-        elif base(tokens[i]) in ENVOLTORIOS:
-            enviado = base(tokens[i])
-            i += 1
-            while i < n and (tokens[i].startswith("-") or ATRIBUICAO.match(tokens[i])):
-                if ATRIBUICAO.match(tokens[i]):
-                    atribuicoes.append(tokens[i])
-                i += 1
-            if enviado == "timeout" and i < n:
-                i += 1  # a duração
-        else:
-            break
-    return atribuicoes, tokens[i:]
 
 
 def sem_redirecoes(argv):
@@ -556,7 +536,7 @@ def opcoes_do_commit(args):
         a = args[i]
         if a == "--":
             break
-        if a == "--no-verify":
+        if NO_VERIFY.match(a):
             return "--no-verify"
         if a.startswith("--"):
             if a in com_valor:
@@ -596,11 +576,13 @@ def desvio_do_git(argv):
     for k in chaves:
         if k.lower().startswith("core.hookspath"):
             return "-c core.hooksPath="
+        if k.lower().startswith("alias.") and any(NO_VERIFY.match(p) for p in k.split("=", 1)[-1].split()):
+            return "--no-verify"  # git -c alias.ci="commit --no-verify" ci
     sub = argv[i] if i < n else ""
     resto = argv[i + 1:]
     if sub in ("commit-tree", "update-ref"):
         return "git " + sub
-    if "--no-verify" in resto:
+    if any(NO_VERIFY.match(a) for a in resto):
         return "--no-verify"
     if sub == "commit":
         achado = opcoes_do_commit(resto)

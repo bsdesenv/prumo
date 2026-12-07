@@ -30,6 +30,16 @@ import re
 import shlex
 import sys
 
+# O descascador de envoltórios é o da trava-frente (prumo_frente/descascar.py, instalado junto): um só.
+# Sem ele a trava não segue: erro nosso barra, como no fim do arquivo.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+try:
+    from prumo_frente.descascar import nucleo
+except ImportError as erro:
+    sys.stderr.write(f"trava-escrita: o descascar.py não está instalado em .claude/hooks/prumo_frente ({erro})"
+                     " e a chamada fica barrada; rode npx @bsdesenv/prumo instalar.\n")
+    sys.exit(2)
+
 AUTORIA = {"cat", "echo", "printf"}  # o texto que eles gravam é escrito pelo agente
 REDIRECAO = {">", ">>", ">|", "&>", "&>>"}
 ENTRADA = {"<", "<<", "<<<", "<&", ">&"}  # a palavra seguinte não é arquivo de saída
@@ -86,8 +96,7 @@ def partes(tokens):
             continue
         args.append(t)
         i += 1
-    while args and re.match(r"^[A-Za-z_]\w*=", args[0]):  # VAR=valor antes do comando
-        args.pop(0)
+    args = nucleo(args)[1]  # sem VAR=valor nem envoltório (env, timeout, nice, nohup...) antes do comando
     nome = os.path.basename(args[0]) if args else None
     return nome, args[1:], destinos, heredoc
 
