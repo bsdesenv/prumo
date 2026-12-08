@@ -9,6 +9,8 @@ limite, com o preço do Sonnet; C acima), plano novo no Sonnet (D), plano conclu
 (E) e a conversa grande (A, com o /clear e quanto custa voltar de uma pausa), uma vez por faixa, grande e
 muito grande. Os planos são os docs/plans/<nome>.md que a resposta escreveu e que existem no cwd do evento. A pausa
 que regravou (F) e a troca de modelo que regravou (G), acima do primeiro limite, vêm antes de tudo (D2, D5 e D6).
+Toda resposta com horário no transcript termina com a linha do cache (até que horas vale e o que custa reler), depois
+da situação ou sozinha; o fuso do teste é fixo (TZ=BRT3). Os casos da situação comparam sem essa linha (sem_cache).
 UserPromptSubmit: nunca fala com o usuário, porque a tarefa já está rodando; fora do verde, só o additionalContext
 ao modelo, sem memória. Cala com transcript ausente ou quebrado e com evento desconhecido. Nunca: código diferente
 de zero, decision ou permissionDecision.
@@ -84,6 +86,7 @@ def chamada(caminho=None, entrada=None, janela=None, evento="Stop", sessao=None,
         e["transcript_path"] = caminho
     ambiente = {k: v for k, v in os.environ.items() if k not in (VAR, "TMPDIR")}  # ambiente controlado
     ambiente["TMPDIR"] = temp or TEMP
+    ambiente["TZ"] = "BRT3"  # fuso fixo, UTC-3 sem horário de verão (POSIX, sem tzdata): o HH:MM da linha do cache
     if janela is not None:
         ambiente[VAR] = janela
     p = subprocess.run([sys.executable, HOOK], input=entrada if entrada is not None else json.dumps(e),
@@ -98,6 +101,16 @@ def sai(r):
         return json.loads(r[1])
     except ValueError:
         return None
+
+
+def sem_cache(r):
+    """A saída de `chamada` sem a linha do cache, que termina toda resposta com horário no transcript: o que sobra é
+    a situação (ou nada). Os casos da situação comparam por aqui, e o que provam não muda; a linha tem os casos dela."""
+    j = sai(r)
+    if not isinstance(j, dict) or "systemMessage" not in j:
+        return r
+    resto = [x for x in j["systemMessage"].split("\n") if not x.startswith("Cache ativo até ")]
+    return (r[0], json.dumps({"systemMessage": "\n".join(resto)}) if resto else "")
 
 
 def sem_decisao(j):
@@ -370,7 +383,8 @@ with tempfile.TemporaryDirectory() as tmp:
         return r
 
     def tc(nome, *linhas, sessao=None):
-        return chamada(seq(nome, *linhas), sessao=sessao, cwd=proj)
+        """Os casos da situação (F, G e as pausas): sem a linha do cache, que tem os casos dela abaixo."""
+        return sem_cache(chamada(seq(nome, *linhas), sessao=sessao, cwd=proj))
 
     # F: pausa de 10 min, com a conversa de 200 mil que regravou tudo (gravação de 5 min, Sonnet: US$ 0,50)
     pausa = tc("pau", uso_em(ANT, 200_005, 1000, SON), PEDIDO_L, uso_em(DEZ, 200_005, 200_000, SON))
@@ -538,6 +552,81 @@ with tempfile.TemporaryDirectory() as tmp:
     e_ret = rodada("e-b-11", 200_000, SON, edita("Passo 1, ajustado"), sessao=s11)
     conferir("(11) retoque em outra seção de plano concluído, acima do limite: calado",
              "Conversa grande" in e_a[1] and e_ret == (0, ""))
+
+    # A linha do cache termina toda resposta com horário no transcript: o fuso do teste é BRT3 (UTC-3), então o
+    # vencimento de 11:00Z sai como 08:00. Início = a linha principal anterior à chamada, não a gravação da resposta.
+    def uso_id(ts, tokens, cc, modelo, mid, h1=False, sidechain=False):
+        """Linha com usage, timestamp e message.id: `cc` tokens gravados (a 1 h, se h1)."""
+        r = uso(cc, cc1h=cc if h1 else 0, modelo=modelo, tokens=tokens, sidechain=sidechain)
+        r["timestamp"], r["message"]["id"] = ts, mid
+        return r
+
+    def ped_t(ts):
+        return {"type": "user", "timestamp": ts, "message": {"role": "user", "content": "faça X"}}
+
+    def ret_t(ts):
+        return {"type": "user", "timestamp": ts, "message": {"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": "t1", "content": "ok"}]}}
+
+    def linha_c(hhmm, resto):
+        return (f"Cache ativo até {hhmm}. Depois desse horário, use /clear: outra mensagem faria o agente reler todo"
+                f" o contexto ({resto}).")
+
+    def so_linha(nome, *linhas):
+        return sai(chamada(seq(nome, *linhas), cwd=proj))
+
+    T0, T5, T30 = "2026-12-05T10:00:00.000Z", "2026-12-05T10:00:05.000Z", "2026-12-05T10:30:00.000Z"
+    # (a) 1 h: início 10:00Z + 60 min = 11:00Z = 08:00; 100 mil tokens, 100005/1e6 x 2 x 2,0 = 0,40
+    conferir("linha do cache (a): 1 h, o horário, os tokens e o custo, e só ela",
+             so_linha("lc-a", ped_t(T0), uso_em_1h(T5, 100_005, 1000, SON))
+             == {"systemMessage": linha_c("08:00", "100 mil tokens, ~US$ 0,40")})
+    # (b) 5m: 10:05Z = 07:05; 100005/1e6 x 2 x 1,25 = 0,25
+    conferir("linha do cache (b): 5 minutos, 07:05 e US$ 0,25",
+             so_linha("lc-b", ped_t(T0), uso_em(T5, 100_005, 1000, SON))
+             == {"systemMessage": linha_c("07:05", "100 mil tokens, ~US$ 0,25")})
+    # (c) modelo fora da tabela: sem custo
+    conferir("linha do cache (c): modelo fora da tabela, sem custo",
+             so_linha("lc-c", ped_t(T0), uso_em(T5, 100_005, 1000, OPUS6))
+             == {"systemMessage": linha_c("07:05", "100 mil tokens")})
+    # (d) pausa de 10 min + linha do cache, nessa ordem; o pedido saiu 10:09:58, 5m: 10:14:58Z = 07:14
+    texto_f = ("A pausa de 10 min fez esta resposta reler 200 mil tokens a preço cheio (~US$ 0,50). Vai parar mais de"
+               " 5 minutos de novo? /clear antes de sair e, ao voltar, retome pelo plano.")
+    conferir("linha do cache (d): a pausa e depois a linha, em duas linhas, nessa ordem",
+             so_linha("lc-d", uso_em(ANT, 200_005, 1000, SON), ped_t("2026-12-05T10:09:58.000Z"),
+                      uso_em(DEZ, 200_005, 200_000, SON))
+             == {"systemMessage": texto_f + "\n" + linha_c("07:14", "200 mil tokens, ~US$ 0,50")})
+    # (e) sem timestamp, sem linha
+    conferir("linha do cache (e): sem timestamp na chamada, sem linha", chamada(seq("lc-e", uso(1000, tokens=100_005)),
+                                                                              cwd=proj) == (0, ""))
+    # (f) sidechain não muda a linha: nem como linha anterior, nem como última chamada, nem no TTL
+    conferir("linha do cache (f): entradas sidechain não mudam a linha",
+             so_linha("lc-f", ped_t(T0), uso_id("2026-12-05T10:00:03.000Z", 300_000, 1000, OPU, "s1", h1=True,
+                                                sidechain=True),
+                      uso_em(T5, 100_005, 1000, SON), uso_id(T30, 300_000, 1000, OPU, "s2", h1=True, sidechain=True))
+             == {"systemMessage": linha_c("07:05", "100 mil tokens, ~US$ 0,25")})
+    # (g) geração longa: pedido 10:00, resposta gravada 10:03 (duas linhas do mesmo id), 1 h: 11:00Z = 08:00, não 08:03
+    conferir("linha do cache (g): geração longa, o horário parte do pedido e não da gravação da resposta",
+             so_linha("lc-g", ped_t(T0), uso_id("2026-12-05T10:02:00.000Z", 100_005, 1000, SON, "m1", h1=True),
+                      uso_id("2026-12-05T10:03:00.000Z", 100_005, 1000, SON, "m1", h1=True))
+             == {"systemMessage": linha_c("08:00", "100 mil tokens, ~US$ 0,40")})
+    # (h) nenhuma leitura nem gravação de cache na conversa: sem linha
+    sem_cache_nenhum = {"timestamp": T5, "message": {"model": SON, "id": "m1", "usage": {"input_tokens": 50_000}}}
+    conferir("linha do cache (h): nenhum cache na conversa, sem linha",
+             chamada(seq("lc-h", ped_t(T0), sem_cache_nenhum), cwd=proj) == (0, ""))
+    # (j) com ferramenta: a segunda chamada parte do retorno da ferramenta (10:00:20), 5m: 10:05:20Z = 07:05
+    conferir("linha do cache (j): a chamada depois da ferramenta parte do retorno dela",
+             so_linha("lc-j", ped_t(T0), uso_id(T5, 100_005, 1000, SON, "m1"), ret_t("2026-12-05T10:00:20.000Z"),
+                      uso_id("2026-12-05T10:00:30.000Z", 100_005, 1000, SON, "m2"))
+             == {"systemMessage": linha_c("07:05", "100 mil tokens, ~US$ 0,25")})
+    # (k) a conversa grande já falou: na resposta seguinte sai só a linha; na primeira, a situação e depois a linha
+    k_a = chamada(seq("lc-k2", ped_t(T0), uso_em(T5, 200_005, 1000, SON)), sessao="lc-k", cwd=proj)
+    k_b = chamada(seq("lc-k3", ped_t(T0), uso_em(T5, 200_005, 1000, SON), ped_t(T30),
+                      uso_em("2026-12-05T10:30:05.000Z", 200_005, 1000, SON)), sessao="lc-k", cwd=proj)
+    msg_ka = (sai(k_a) or {}).get("systemMessage", "").split("\n")
+    conferir("linha do cache (k): a conversa grande e depois a linha; na resposta seguinte, só a linha",
+             len(msg_ka) == 2 and msg_ka[0].startswith("Conversa grande (200 mil tokens)")
+             and msg_ka[1] == linha_c("07:05", "200 mil tokens, ~US$ 0,50")
+             and sai(k_b) == {"systemMessage": linha_c("07:35", "200 mil tokens, ~US$ 0,50")})
 
 conferir("nenhuma mensagem ao usuário dos casos tem amarelo, vermelho nem regrava",
          not any(p in s for s in saidas for p in ("amarelo", "vermelho", "regrava")))

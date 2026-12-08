@@ -23,7 +23,7 @@ que sustenta cada regra está no `AMBIENTE-IA.md`, seção 3.10.
 1. **Lote.** Chamadas independentes vão na **mesma resposta**, nunca uma por vez: três `grep`, dois
    `cat` e um `git diff` que não se esperam são **uma** ida ao servidor, não seis.
 2. **Uma tarefa, uma sessão.** Terminou a tarefa, `/clear`. O rodapé mostra o contexto: verde até
-   120k, amarelo até 160k, vermelho acima (60% e 80% da janela de compactação), e vermelho quer
+   150k, amarelo até 300k, vermelho acima (com a janela de compactação definida, 60% e 80% dela), e vermelho quer
    dizer limpar antes da próxima tarefa.
 3. **Só o que vai ser lido**, de arquivo e de comando. `sed -n '120,190p'` e `grep -n` antes de
    `cat`; `--stat` antes do diff inteiro; `| head`, `-q` ou `grep -c` quando a pergunta é sim ou

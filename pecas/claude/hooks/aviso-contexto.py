@@ -14,6 +14,8 @@ Cada evento fala com quem pode agir nele:
                     limite (E). Conversa grande (A) acima do primeiro limite, uma vez por faixa: "grande" ao
                     passar do primeiro limite e "muito grande" ao passar do segundo. Sem preco, a frase sai sem
                     valor.
+                    Toda resposta termina com a linha do cache (linha_cache()): ate que horas ele vale, o que
+                    custa reler o contexto depois disso e o /clear. Vem depois da situacao, ou sozinha.
   UserPromptSubmit  so ao modelo (additionalContext): delegar a leitura. Sem memoria: a tarefa ja esta rodando.
 
 Memoria (D1): um JSON por conversa em tempfile.gettempdir()/claude-aviso-contexto/<session_id>.json, com a
@@ -31,7 +33,7 @@ import os
 import re
 import sys
 import tempfile
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 TEMPO = {"5m": "5 minutos", "1h": "1 hora"}
@@ -112,21 +114,27 @@ def pedido_do_usuario(d):
     return not texto.startswith("<task-notification>")
 
 
-def partir(caminho):
-    """D3: (antes, depois). Depois, as linhas que vieram depois do ultimo pedido do usuario: a resposta que acabou
-    de sair. Antes, tudo o que veio antes desse pedido. Sem pedido, o transcript inteiro e a resposta."""
-    linhas, pedido = [], None
+def carregar(caminho):
+    """As linhas do transcript que sao objetos JSON, na ordem. Linha quebrada fica de fora."""
+    linhas = []
     with open(caminho, errors="replace", encoding="utf-8") as f:
         for linha in f:
             try:
                 d = json.loads(linha)
             except ValueError:
                 continue
-            if not isinstance(d, dict):
-                continue
-            if pedido_do_usuario(d):
-                pedido = len(linhas)
-            linhas.append(d)
+            if isinstance(d, dict):
+                linhas.append(d)
+    return linhas
+
+
+def partir(linhas):
+    """D3: (antes, depois). Depois, as linhas que vieram depois do ultimo pedido do usuario: a resposta que acabou
+    de sair. Antes, tudo o que veio antes desse pedido. Sem pedido, o transcript inteiro e a resposta."""
+    pedido = None
+    for i, d in enumerate(linhas):
+        if pedido_do_usuario(d):
+            pedido = i
     if pedido is None:
         return [], linhas
     return linhas[:pedido], linhas[pedido + 1:]
@@ -285,9 +293,10 @@ def texto_aprovado(plano, ctx, modelo, ttl, acima):
 
 def chamadas_principais(linhas):
     """D3: as chamadas da conversa principal com usage e contexto acima de zero, na ordem. Cada uma traz o contexto,
-    o modelo, o timestamp, a gravacao e o TTL da propria gravacao (None sem gravacao), como ler()."""
+    o modelo, o timestamp, a leitura, a gravacao e o TTL da propria gravacao (None sem gravacao), como ler(), mais o
+    message.id (as linhas de uma resposta repetem o id) e a posicao da linha em `linhas`."""
     chamadas = []
-    for d in linhas:
+    for i, d in enumerate(linhas):
         m = d.get("message")
         u = m.get("usage") if isinstance(m, dict) else None
         if d.get("isSidechain") or not isinstance(u, dict):
@@ -297,7 +306,8 @@ def chamadas_principais(linhas):
         cc1h = (det.get("ephemeral_1h_input_tokens") or 0) if isinstance(det, dict) else 0
         total = (u.get("cache_read_input_tokens") or 0) + cc + (u.get("input_tokens") or 0)
         if total:
-            chamadas.append({"ctx": total, "cc": cc, "modelo": m.get("model"), "ts": d.get("timestamp"),
+            chamadas.append({"ctx": total, "cc": cc, "cr": u.get("cache_read_input_tokens") or 0,
+                             "modelo": m.get("model"), "ts": d.get("timestamp"), "id": m.get("id"), "i": i,
                              "ttl": ("1h" if cc1h and 2 * cc1h >= cc else "5m") if cc > 0 else None})
     return chamadas
 
@@ -308,6 +318,55 @@ def ttl_ate(chamadas):
     for c in chamadas:
         ttl = c["ttl"] or ttl
     return ttl
+
+
+def instante(ts):
+    """datetime com fuso do timestamp ISO 8601 do transcript, ou None se ausente ou invalido."""
+    try:
+        d = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+    except (AttributeError, TypeError, ValueError):
+        return None
+    return d if d.tzinfo else None
+
+
+def inicio_da_chamada(linhas, c):
+    """Quando o pedido da chamada `c` saiu: o timestamp da ultima linha principal anterior a primeira linha da
+    chamada (as linhas de uma chamada repetem o message.id). A linha da chamada e gravada depois da geracao, e o
+    cache conta do inicio do pedido; a linha anterior e o que sobrou do que o pedido recebeu. Sem linha anterior
+    com horario, o da propria chamada. None sem horario na chamada."""
+    proprio = instante(c["ts"])
+    if proprio is None:
+        return None
+    primeira = c["i"]
+    if c["id"]:
+        for i, d in enumerate(linhas[:c["i"]]):
+            m = d.get("message")
+            if not d.get("isSidechain") and isinstance(m, dict) and m.get("id") == c["id"]:
+                primeira = i
+                break
+    for d in reversed(linhas[:primeira]):
+        anterior = None if d.get("isSidechain") else instante(d.get("timestamp"))
+        if anterior is not None:
+            return min(anterior, proprio)
+    return proprio
+
+
+def linha_cache(linhas, chamadas):
+    """A linha que termina toda resposta: ate que horas o cache vale (inicio da ultima chamada principal + TTL, no
+    fuso da maquina, minutos truncados) e quanto custaria reler o contexto depois disso. None sem chamada principal
+    com horario ou sem nenhuma leitura ou gravacao de cache na conversa."""
+    if not chamadas or not any(c["cc"] or c["cr"] for c in chamadas):
+        return None
+    c = chamadas[-1]
+    inicio = inicio_da_chamada(linhas, c)
+    if inicio is None:
+        return None
+    ttl = ttl_ate(chamadas)
+    ate = (inicio + timedelta(minutes=TTL_MINUTOS[ttl])).astimezone().strftime("%H:%M")
+    valor = custo(c["ctx"], c["modelo"], ttl, c["ctx"])
+    sem = "" if valor is None else f", ~US$ {dinheiro(valor)}"
+    return (f"Cache ativo até {ate}. Depois desse horário, use /clear: outra mensagem faria o agente reler todo o"
+            f" contexto ({c['ctx'] // 1000} mil tokens{sem}).")
 
 
 def texto_pausa(minutos, r, tempo, valor):
@@ -402,15 +461,25 @@ def main():
         sessao = e.get("session_id")
         cwd = e.get("cwd") if isinstance(e.get("cwd"), str) and e.get("cwd") else os.getcwd()
         ja = mostrado(sessao)
-        antes, depois = partir(tp)
+        linhas = carregar(tp)
+        antes, depois = partir(linhas)
         regrava = regravacao(antes, depois, amarelo)
         planos = planos_escritos(depois, cwd)
+        partes = []
         for grupo in situacoes(regrava, planos, ctx, modelo, ttl, amarelo, vermelho):
-            for chave, texto in grupo:
-                if chave not in ja:
-                    gravar_mostrado(sessao, ja + [chave])
-                    print(json.dumps({"systemMessage": texto}))
-                    return
+            achou = next(((chave, texto) for chave, texto in grupo if chave not in ja), None)
+            if achou:
+                gravar_mostrado(sessao, ja + [achou[0]])
+                partes.append(achou[1])
+                break
+        try:
+            cache = linha_cache(linhas, chamadas_principais(linhas))
+        except Exception:  # a linha do cache nunca derruba a situacao que ja saiu da memoria
+            cache = None
+        if cache:
+            partes.append(cache)
+        if partes:
+            print(json.dumps({"systemMessage": "\n".join(partes)}))
         return
     if ctx <= amarelo:
         return

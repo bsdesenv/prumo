@@ -346,7 +346,7 @@ meu-projeto/
 │   ├── hooks/safety-net.sh    # trava de comando perigoso e de arquivo intocável
 │   ├── hooks/aviso-lote.py    # aviso de respostas seguidas com uma ferramenta só
 │   ├── hooks/aviso-delegacao.py  # aviso de sessão principal dirigindo Chrome
-│   ├── hooks/aviso-contexto.py   # aviso de contexto acima de 120k, no fim da resposta
+│   ├── hooks/aviso-contexto.py   # aviso de contexto acima de 150k e a linha do cache, no fim da resposta
 │   ├── hooks/aviso-leitura.py    # aviso de resultado de leitura acima de 8 KB
 │   ├── hooks/aviso-plano.py      # aviso do grafo da feature a cada gravação
 │   ├── hooks/aviso-consumo.py    # mede o consumo uma vez por dia e lança o parecer
@@ -686,7 +686,7 @@ regra.
 
 Documento não impede nada. Por isso o prumo instala onze hooks no Claude Code (`safety-net`, `aviso-lote`, `aviso-delegacao`, `aviso-contexto`, `aviso-leitura`, `aviso-plano`, `aviso-consumo`, `aviso-kit`, `aviso-travas`, `trava-pleno`, `trava-escrita`) — scripts que rodam automaticamente.
 
-**Aviso ao usuário fala a língua de quem usa.** Toda linha que um hook mostra ao usuário (`systemMessage`) diz, em frase simples, a situação, o custo quando há, e o comando exato do que fazer. Só aparece quando há algo a fazer, e não repete o que o usuário já viu, salvo trava desligada, que avisa até ser ligada. Cor de faixa, `regrava`, TTL e nome de peça só entram entre parênteses, como explicação. O teste do hook congela o texto inteiro.
+**Aviso ao usuário fala a língua de quem usa.** Toda linha que um hook mostra ao usuário (`systemMessage`) diz, em frase simples, a situação, o custo quando há, e o comando exato do que fazer. Só aparece quando há algo a fazer, e não repete o que o usuário já viu, salvo trava desligada, que avisa até ser ligada, e a linha do cache do `aviso-contexto`, que termina toda resposta (seção 13). Cor de faixa, `regrava`, TTL e nome de peça só entram entre parênteses, como explicação. O teste do hook congela o texto inteiro.
 
 Trava que falha barra: o `safety-net`, a `trava-pleno` e a `trava-escrita` sem `python3`, com script que não roda, código de saída inesperado ou tempo estourado barram a chamada com o motivo, no Claude Code pelo `"onFailure": "block"` do hook (Claude Code 2.1.295 ou mais novo) e no OpenCode pelo plugin. Aviso é o contrário: em falha, cala, porque não é trava. E trava desligada, que não roda e por isso não barra, vira aviso ao usuário: o `aviso-travas` confere, na abertura da sessão e no fim de cada resposta, se a trava de commit está ligada (`core.hooksPath` e o bit de execução dos hooks) e, na abertura, se o OpenCode do projeto segue na linha 1.x.
 
@@ -697,7 +697,7 @@ Trava que falha barra: o `safety-net`, a `trava-pleno` e a `trava-escrita` sem `
 | Abertura da sessão, e depois de `/clear` | `aviso-consumo` | medição | Mede o consumo uma vez por dia e, quando piora, lança o parecer em segundo plano; quando a tabela de preço falta, venceu ou não tem um modelo em uso, lança a conferência dela na página do provedor (seção 13) |
 | | `aviso-kit` | aviso ao usuário | Versão nova do kit (seção 16) |
 | | `aviso-travas` | aviso ao usuário | Trava de commit desligada, ou OpenCode fora da linha 1.x |
-| Ao receber o pedido | `aviso-contexto` | aviso ao modelo | Contexto acima de 120k: delegar a leitura (seção 13) |
+| Ao receber o pedido | `aviso-contexto` | aviso ao modelo | Contexto acima de 150k: delegar a leitura (seção 13) |
 | Antes de um comando de terminal | `safety-net` | **trava** | Barra comando destrutivo e leitura de arquivo intocável (10.1) |
 | Antes de chamar um subagente | `trava-pleno` | **trava** | Desvia o `pleno` sem decisão e barra a chamada que sobe (seção 9) |
 | Antes de um comando `Bash`, dentro de subagente | `trava-escrita` | **trava** | Barra a escrita de conteúdo em arquivo do projeto pelo `Bash` (`sed -i`, `perl -i`, redireção ou `tee` de `cat`, `echo`, `printf` ou heredoc) e manda usar `Edit` ou `Write`, que conferem o trecho exato e deixam o registro de quem escreveu. Fora do projeto (scratchpad, `/tmp`), a saída de programa gravada em arquivo, o `cp`, o `mv` e o `python3 - <<` passam. Comando que o parser não lê também passa |
@@ -705,7 +705,7 @@ Trava que falha barra: o `safety-net`, a `trava-pleno` e a `trava-escrita` sem `
 | Depois de `Bash` ou `Read` | `aviso-leitura` | aviso ao modelo | Resultado acima de 8 KB na sessão principal: delegar ao `levantamento` (seção 13) |
 | Depois de gravar um arquivo | `aviso-plano` | aviso ao modelo | Feature com grafo: roda o `verificar-plano.sh` e põe as etapas ou as falhas no contexto (seção 8) |
 | Depois de cada lote de ferramentas | `aviso-lote` | aviso ao modelo | A cada três respostas seguidas com uma ferramenta só, lembra do lote (seção 13) |
-| Ao fim de cada resposta | `aviso-contexto` | aviso ao usuário | Uma linha, uma vez por situação: plano aprovado, plano novo, plano concluído, conversa grande, pausa ou troca de modelo que releu a conversa (seção 13) |
+| Ao fim de cada resposta | `aviso-contexto` | aviso ao usuário | Uma linha por situação, uma vez cada: plano aprovado, plano novo, plano concluído, conversa grande, pausa ou troca de modelo que releu a conversa. Depois dela, ou sozinha, a linha do cache: até que horas ele vale e o que custa reler o contexto depois (seção 13) |
 | | `aviso-travas` | aviso ao usuário | Trava de commit desligada |
 | A cada turno | `statusline.py` | rodapé | Contexto, custo e esforço da sessão, fora do contexto do modelo |
 | `git commit` | `pre-commit` e `commit-msg` | **trava** | Material de IA fora do commit, a spec junto e, se o projeto versiona pelo commit, Conventional Commits (10.2 e 10.2B) |
@@ -1004,7 +1004,7 @@ regra que decide **como** cada chamada é feita precisa estar carregada antes da
 
 | Medidor | Comando | Responde |
 |---|---|---|
-| Rodapé de sessão | automático, a cada turno | Quanto contexto esta sessão já tem, quanto custou e até quando o cache vale. Verde até 120k, amarelo até 160k, **vermelho acima** (60% e 80% da janela de compactação) — vermelho quer dizer limpar antes da próxima tarefa. Os segmentos de custo e de cache estão em [O cache de contexto](#o-cache-de-contexto) |
+| Rodapé de sessão | automático, a cada turno | Quanto contexto esta sessão já tem, quanto custou e até quando o cache vale. Verde até 150k, amarelo até 300k, **vermelho acima** (com a janela de compactação definida, 60% e 80% dela) — vermelho quer dizer limpar antes da próxima tarefa. Os segmentos de custo e de cache estão em [O cache de contexto](#o-cache-de-contexto) |
 | Consumo | `python3 .claude/medir-consumo.py --dias 14` | Quanto foi gasto de verdade, lendo os transcripts das sessões, comparado com a linha de base. As linhas que ele imprime estão logo abaixo |
 | Preâmbulo de MCP | `python3 .claude/medir-mcp.py` | Quanto cada servidor MCP cobra em **toda** chamada, faça ele algo ou não |
 
@@ -1058,7 +1058,7 @@ cada cinco, põe uma linha no contexto. Avisa e nunca bloqueia, porque resposta 
 legítima quando a próxima depende do resultado. No OpenCode não existe: o plugin não recebe o id
 da resposta, e agrupar chamada por tempo erraria.
 
-Três outros avisos completam o controle de contexto: `.claude/hooks/aviso-contexto.py` fala com o usuário no `Stop`, ao fim da resposta, em uma linha e uma vez por situação: plano aprovado, plano novo, plano concluído, conversa grande, pausa ou troca de modelo que releu a conversa (a conta está em [O cache de contexto](#o-cache-de-contexto)), porque é ali que ele escolhe o próximo pedido; no `UserPromptSubmit`, só manda o modelo delegar a leitura,
+Três outros avisos completam o controle de contexto: `.claude/hooks/aviso-contexto.py` fala com o usuário no `Stop`, ao fim da resposta, em uma linha e uma vez por situação: plano aprovado, plano novo, plano concluído, conversa grande, pausa ou troca de modelo que releu a conversa (a conta está em [O cache de contexto](#o-cache-de-contexto)), porque é ali que ele escolhe o próximo pedido. Logo depois, em toda resposta, vem a linha do cache: até que horas ele vale e quanto custa reler o contexto depois disso. O rodapé mostra o vencimento que o Claude Code informa; a linha do aviso o estima pelo transcript e pode diferir dele em segundos. No `UserPromptSubmit`, só manda o modelo delegar a leitura,
 porque o aviso ao usuário com a tarefa já rodando chegava tarde demais para mudar algo. E
 `.claude/hooks/aviso-delegacao.py` dispara em `PreToolUse` quando a sessão principal usa o Chrome
 — padrão é o subagente `navegador` com roteiro fechado. O terceiro,
@@ -1099,7 +1099,7 @@ costuma sair com 5 min. O kit **não** grava `promptCacheTtl` nem `subagentPromp
 gravação de 1 h custa mais que a de 5 min (os multiplicadores estão no topo do `.claude/precos.json`).
 Com C tokens de contexto e n tokens novos gravados por turno, 1 h compensa quando há uma pausa de 5 a
 60 min a cada 1,6 × C ÷ n turnos, ou menos. A linha `TTL recomendado` do medidor faz essa conta por
-balde e é conta, não ordem: mudar o TTL é decisão sua, no seu `settings.json`.
+balde e é conta, não ordem: mudar o TTL é decisão sua, no seu `settings.json`. O TTL que a linha do cache do `aviso-contexto` usa é o da última gravação da conversa principal.
 
 **O que quebra o cache**
 
@@ -1124,7 +1124,7 @@ MCP mínimo)
 |---|---|
 | `.claude/precos.json` (opcional `custo`) | Tabela única de preço por modelo, com `fonte` e `conferido_em`. Preço muda aqui e em mais nenhum lugar. Busca por ID exato, sem o sufixo de data nem o `[1m]`. Modelo fora da tabela fica sem preço (`SEM PRECO` no medidor, `US$ ?` no rodapé; o aviso de fim de resposta sai sem valor): nunca recebe o preço de um vizinho. O Haiku 5.5 tem uma faixa de preço acima de 100k tokens de prompt. Formato, em US$ por milhão de tokens: `{"fonte": "<url>", "conferido_em": "AAAA-MM-DD", "gravacao": {"5m": 1.25, "1h": 2.0}, "modelos": {"<id>": {"entrada": 0, "saida": 0, "leitura": 0}}}`, e a faixa é `"acima_de": <tokens>` com um bloco `"acima"` de mesmo formato. Arquivo que falta, não se lê ou não tem modelo vira a pendência `precos-ausente`. Escrever e manter a tabela é do agente (skill `consumo`, seção 0), e o `aviso-consumo` lança a conferência quando ela vence (30 dias) |
 | `aviso-consumo` (`SessionStart`) | Lê `~/.claude/settings.json`, `.claude/settings.json`, `.claude/settings.local.json` e o ambiente. Com cache desligado, tool search desligado ou `opusplan`, põe uma linha para o humano, só em `systemMessage`. Configuração limpa: nada |
-| `aviso-contexto` (`Stop`) | Diz quanto custa voltar de uma pausa maior que o tempo do cache (5 minutos ou 1 hora, pela última chamada que gravou cache), pelo `precos.json`; sem preço, diz só o que fazer |
+| `aviso-contexto` (`Stop`) | Diz quanto custa voltar de uma pausa maior que o tempo do cache (5 minutos ou 1 hora, pela última chamada que gravou cache), pelo `precos.json`; sem preço, diz só o que fazer. Toda resposta termina com a linha do cache, em linguagem simples: `Cache ativo até 14:32. Depois desse horário, use /clear: outra mensagem faria o agente reler todo o contexto (150 mil tokens, ~US$ 1,48).` (sem preço, `(150 mil tokens).`). O horário é o início do último pedido ao modelo mais o tempo do cache, no fuso da máquina: conta do início, e não da gravação da resposta, porque o tempo de geração já gasta o cache. O `Stop` não traz o vencimento que o Claude Code sabe (só o rodapé o recebe, no campo `prompt_cache`), então o horário é estimado pelo transcript e pode diferir em segundos do rodapé. Sem horário no transcript ou sem nenhum cache na conversa, a linha não sai |
 | `statusline` | Custo de `cost.total_cost_usd`, contexto de `context_window.current_usage` e o segmento `cache 91% até 14:32`, ou `cache frio` em amarelo quando venceu. O campo `prompt_cache` exige Claude Code 2.1.251 ou mais novo; sem ele, cai no cálculo pelo `precos.json`. Depois de `/compact`, o contexto fica zerado até a próxima chamada |
 | `medir-consumo` | Taxa de acerto da principal e dos subagentes, por dia; as dez regravações mais caras com causa e prova; `TTL recomendado` por balde (abaixo) |
 | `verificar-preambulo.sh` (etapa `PREAMBULO` do portão) | Orçamento da camada 1: `CLAUDE.md` mais `@imports` (fora de crase e de bloco cercado), `AGENTS.md` quando não é link, `description` de agente, skill e comando, corpo de agente; `model:` em skill ou comando reprova. Os orçamentos são variáveis de ambiente no topo do script |
