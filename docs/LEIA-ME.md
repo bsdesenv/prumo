@@ -74,7 +74,9 @@ dia.
 
 **Prove aqui.** `sh testar.sh` roda todo `*.test.py`, `*.test.sh` e `*.test.mjs` do kit, o mesmo
 que o CI roda a cada push, também no `python3` 3.8. Entre eles, o `instalacao.test.sh` prova a porta
-de instalação sem o agente, num projeto de fixture, e o `verificar-links.test.py` confere que a doc
+de instalação sem o agente, num projeto de fixture; o `atualizacao-pacote.test.sh` instala pelo tarball
+da tag anterior e prova o `atualizar --aplicar` pelo tarball de agora (no CI, pede `fetch-depth: 0`); e
+o `verificar-links.test.py` confere que a doc
 não aponta para arquivo ou seção que não existe. Harness novo entra sozinho no `testar.sh`, pelo
 nome.
 
