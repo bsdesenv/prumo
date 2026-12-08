@@ -24,7 +24,7 @@
 > frente, do kit ou de um projeto com o prumo, ensina o dono, e os planos ficam cada vez mais concisos e prontos para rodar
 > em várias frentes, sem erro nem parte que bloqueie.
 
-pode sair: não — em execução, 14 das 17 tarefas feitas
+pode sair: sim — concluído em 08/12/2026
 
 ## Contexto
 
