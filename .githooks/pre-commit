@@ -1,4 +1,9 @@
 #!/bin/sh
 # Hook do próprio kit, que não vai aos projetos: a árvore que vai ao commit passa pela trava de
 # genérico. Liga-se uma vez por clone: git config core.hooksPath .githooks
+# A trava de arquivo de outra frente (D6a), pela peça do kit, a partir da raiz, antes da trava de genérico.
+# So quando a peça está ao lado: num clone sem ela, o hook segue como era.
+if [ -f "$(git rev-parse --show-toplevel)/pecas/hooks/frente-commit" ]; then
+  sh "$(git rev-parse --show-toplevel)/pecas/hooks/frente-commit" || exit $?
+fi
 exec sh "$(git rev-parse --show-toplevel)/manutencao/verificar-generico.sh"

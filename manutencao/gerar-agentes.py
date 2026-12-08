@@ -12,6 +12,8 @@ A saída, pecas/claude/agents/<nome>.md e pecas/opencode/agents/<nome>.md, é ge
 Uso, da raiz do kit:
   python3 manutencao/gerar-agentes.py              grava as saídas
   python3 manutencao/gerar-agentes.py --verificar  sai com 1 se alguma saída está defasada ou sobrando
+  --help, -h                                       imprime este uso e sai 0, sem gravar
+Argumento desconhecido sai 2, sem gravar.
 """
 import os
 import re
@@ -25,6 +27,9 @@ RUNTIMES = ("claude", "opencode")
 SUBAGENTE_DE_LEITURA = {"claude": "levantamento", "opencode": "explore"}
 MARCA = re.compile(r"^\s*<!--(/?)so (claude|opencode)-->\s*$")
 NOTA = "<!-- Gerado por manutencao/gerar-agentes.py a partir de manutencao/agentes/. Editar a fonte, não esta cópia. -->"
+# Um corpo, mais de um agente (D12): a chave é o nome do agente; o valor, o corpo <valor>.md. Só as chaves daqui
+# leem outro corpo, e cada uma continua precisando do próprio cabeçalho por runtime. O corpo sem cabeçalho não gera saída.
+CORPO_COMPARTILHADO = {"juiz-forte": "juiz", "juiz-medio": "juiz"}
 
 
 def corpo_do_runtime(texto, runtime, origem):
@@ -63,15 +68,16 @@ def gerar(runtime, nome):
         fm = f.read()
     if not fm.startswith("---\n") or "\n---\n" not in fm[4:]:
         raise ValueError(f"{cabecalho}: cabeçalho sem delimitadores ---")
-    with open(os.path.join(FONTE, nome + ".md"), encoding="utf-8") as f:
+    corpo_nome = CORPO_COMPARTILHADO.get(nome, nome)
+    with open(os.path.join(FONTE, corpo_nome + ".md"), encoding="utf-8") as f:
         texto = f.read()
-    corpo = corpo_do_runtime(texto, runtime, nome + ".md")
+    corpo = corpo_do_runtime(texto, runtime, corpo_nome + ".md")
     return fm.rstrip("\n") + "\n\n" + NOTA + "\n\n" + corpo.strip("\n") + "\n"
 
 
 def saidas():
     """{caminho relativo à raiz: texto} de tudo que a fonte produz."""
-    nomes = sorted(f[:-3] for f in os.listdir(FONTE) if f.endswith(".md"))
+    nomes = sorted(set(f[:-3] for f in os.listdir(FONTE) if f.endswith(".md")) | set(CORPO_COMPARTILHADO))
     mapa = {}
     for runtime in RUNTIMES:
         for nome in nomes:
@@ -106,6 +112,14 @@ def verificar(mapa):
 
 
 def main(argv):
+    if "--help" in argv or "-h" in argv:
+        print(__doc__.strip())
+        return 0
+    desconhecidos = [a for a in argv if a != "--verificar"]
+    if desconhecidos:
+        print("gerar-agentes: argumento desconhecido: " + desconhecidos[0], file=sys.stderr)
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
     mapa = saidas()
     if "--verificar" in argv:
         return verificar(mapa)

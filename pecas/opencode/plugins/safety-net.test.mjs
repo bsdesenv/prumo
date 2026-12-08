@@ -11,7 +11,7 @@
 // A cobertura das regras em si e do harness de shell, que roda o script direto.
 
 import { execFileSync } from "node:child_process"
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { basename, dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -31,6 +31,9 @@ try {
 // real de bloqueios (nem cria um no kit).
 const LOG = mkdtempSync(join(tmpdir(), "safety-net-log."))
 process.env.SAFETY_NET_LOG = join(LOG, "safety-net.log")
+// O stub da trava-frente (abaixo) anota aqui cada chamada, com o JSON que recebeu.
+const REGISTRO = join(LOG, "trava-frente.jsonl")
+process.env.TRAVA_FRENTE_REGISTRO = REGISTRO
 process.on("exit", () => rmSync(LOG, { recursive: true, force: true }))
 
 const AQUI = dirname(fileURLToPath(import.meta.url))
@@ -39,16 +42,45 @@ const ACIMA = resolve(AQUI, "..", "..")
 const RAIZ = basename(ACIMA) === "pecas" && existsSync(join(ACIMA, "..", "maquina.json")) ? resolve(ACIMA, "..") : ACIMA
 
 // O plugin acha os hooks em <directory>/.claude/hooks. No kit eles moram em pecas/claude/hooks: ai o
-// harness liga .claude/hooks a pecas/claude/hooks enquanto roda (o .claude/ do kit e ignorado no git) e
-// desfaz ao sair. A raiz continua a mesma, e o que e "dentro do projeto" tambem.
+// harness monta .claude/hooks enquanto roda (o .claude/ do kit e ignorado no git) e desfaz ao sair. A
+// raiz continua a mesma, e o que e "dentro do projeto" tambem.
+//
+// A trava-frente do kit nao entra por link: o lancador so cala quando roda do caminho do kit, e por
+// .claude/hooks ele se acha instalado sem o regra.py (T-916), e barraria toda escrita. Por isso ela e
+// um stub que anota a chamada em REGISTRO e sai 2 quando o caminho (ou o patch) e de "da-frente-2".
+// O miolo real e provado no trava-frente.test.py, da T-916.
+const STUB_TRAVA_FRENTE = `import json, os, sys
+entrada = json.load(sys.stdin)
+with open(os.environ["TRAVA_FRENTE_REGISTRO"], "a") as registro:
+    registro.write(json.dumps(entrada) + "\\n")
+ferramenta = entrada.get("tool_input", {})
+alvo = ferramenta.get("filePath", "") + ferramenta.get("patchText", "")
+if "da-frente-2" in alvo:
+    sys.stderr.write("arquivo e da frente 2 (plano P, T-NNN). Nao edite: registre em ## Comunicados.\\n")
+    sys.exit(2)
+sys.exit(0)
+`
+// O juiz do safety-net le as regras em <hooks>/../settings.json, e o ".." de um link cai na pasta de
+// destino, nao na do link. Por isso .claude/hooks liga a uma pasta descartavel, cujo settings.json liga
+// ao do kit: o ".." cai nas regras do kit, como caia quando o link apontava a pasta do kit.
+const KIT_HOOKS = join(RAIZ, "pecas", "claude", "hooks")
 const HOOKS = join(RAIZ, ".claude", "hooks")
-if (!existsSync(HOOKS) && existsSync(join(RAIZ, "pecas", "claude", "hooks", "safety-net.sh"))) {
+const STUB_NO_KIT = !existsSync(HOOKS) && existsSync(join(KIT_HOOKS, "safety-net.sh"))
+if (STUB_NO_KIT) {
   const criouPasta = !existsSync(join(RAIZ, ".claude"))
   rmSync(HOOKS, { force: true }) // link quebrado de rodada interrompida
+  const DESCARTAVEL = mkdtempSync(join(tmpdir(), "safety-net-hooks."))
+  mkdirSync(join(DESCARTAVEL, "hooks"))
+  symlinkSync(join(RAIZ, "pecas", "claude", "settings.json"), join(DESCARTAVEL, "settings.json"))
+  for (const nome of readdirSync(KIT_HOOKS)) {
+    if (nome !== "trava-frente.py") symlinkSync(join(KIT_HOOKS, nome), join(DESCARTAVEL, "hooks", nome))
+  }
+  writeFileSync(join(DESCARTAVEL, "hooks", "trava-frente.py"), STUB_TRAVA_FRENTE)
   mkdirSync(join(RAIZ, ".claude"), { recursive: true })
-  symlinkSync(join(RAIZ, "pecas", "claude", "hooks"), HOOKS)
+  symlinkSync(join(DESCARTAVEL, "hooks"), HOOKS)
   process.on("exit", () => {
     rmSync(HOOKS, { force: true })
+    rmSync(DESCARTAVEL, { recursive: true, force: true })
     if (criouPasta) rmSync(join(RAIZ, ".claude"), { recursive: true, force: true })
   })
 }
@@ -118,12 +150,26 @@ function chamada(linha) {
   return [{ tool: m[1] }, { args }]
 }
 
+// Projeto instalado (.claude/hooks de verdade) em que a casca da trava-frente ja esta, mas o miolo
+// (prumo_frente/regra.py, da T-916) ainda nao: a casca barra toda escrita, como a T-902 desenhou. Os
+// casos das regras do safety-net (as linhas do fixtures) esperam PASSA em edit e write, e la o que
+// barra e a trava-frente, que roda depois do safety-net. Nesse caso, e so com essa mensagem, a
+// escrita que o safety-net deixou passar vale como PASSA. Com o miolo instalado, ou no kit (onde a
+// trava-frente e o stub), nada disso se aplica e o PASSA e o do plugin inteiro. A ponte em si nao
+// depende disto: ela roda num projeto descartavel com o stub (ponteFrente, mais abaixo).
+const SEM_MIOLO_INSTALADO = !STUB_NO_KIT
+  && existsSync(join(HOOKS, "trava-frente.py")) && !existsSync(join(HOOKS, "prumo_frente", "regra.py"))
+const ESCRITA = new Set(["edit", "write", "apply_patch"])
+const MENSAGEM_SEM_MIOLO = "o miolo da trava-frente nao esta instalado"
+const MENSAGEM_SEM_MIOLO_ACENTO = "o miolo da trava-frente não está instalado"
+
 async function conferir(esperado, args, rotulo) {
   let bloqueou = false
   try {
     await hooks["tool.execute.before"](...args)
-  } catch {
-    bloqueou = true
+  } catch (e) {
+    bloqueou = !(esperado === "PASSA" && SEM_MIOLO_INSTALADO && ESCRITA.has(args[0].tool)
+      && (e.message.includes(MENSAGEM_SEM_MIOLO) || e.message.includes(MENSAGEM_SEM_MIOLO_ACENTO)))
   }
 
   const real = bloqueou ? "BLOQUEIA" : "PASSA"
@@ -160,6 +206,80 @@ for (const [agente, prompt, depois] of [
   }
 }
 
+// A ponte da trava-frente: edit, write e apply_patch chegam a ela com o tool_input cru (filePath e
+// patchText, com Add, Update, Delete e Move), e a saida 2 vira o erro com a mensagem dela. Bash e
+// leitura nao chegam. O stub anota o que recebeu no REGISTRO, e o teste confere o que chegou.
+const DA_FRENTE_2 = "src/da-frente-2.js"
+const registros = () => existsSync(REGISTRO)
+  ? readFileSync(REGISTRO, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l))
+  : []
+const patch = (cabecalho) => `*** Begin Patch\n${cabecalho}\n*** End Patch`
+
+// A ponte roda num projeto descartavel com o stub no lugar da trava-frente, no kit e no projeto
+// instalado: la a casca de verdade ja esta em .claude/hooks e, sem o miolo (T-916), barraria tudo.
+// O safety-net dele sai 0: as regras dele sao dos casos de cima.
+const PONTE = mkdtempSync(join(tmpdir(), "safety-net-ponte."))
+process.on("exit", () => rmSync(PONTE, { recursive: true, force: true }))
+mkdirSync(join(PONTE, ".claude", "hooks"), { recursive: true })
+writeFileSync(join(PONTE, ".claude", "hooks", "safety-net.sh"), "exit 0\n")
+writeFileSync(join(PONTE, ".claude", "hooks", "trava-frente.py"), STUB_TRAVA_FRENTE)
+writeFileSync(join(PONTE, ".claude", "hooks", "trava-aprovacao.py"), "")
+const ponte = await SafetyNet({ directory: PONTE })
+
+// Passa sem erro e com o numero de chamadas esperado na trava-frente (0 para o que nao e escrita).
+async function ponteSemBarrar(ferramenta, args, chamadas, rotulo) {
+  const antes = registros().length
+  let erro = null
+  try {
+    await ponte["tool.execute.before"]({ tool: ferramenta }, { args })
+  } catch (e) {
+    erro = e
+  }
+  const novos = registros().length - antes
+  if (erro === null && novos === chamadas) {
+    passou++
+  } else {
+    falhou++
+    falhas.push(`  esperado PASSA com ${chamadas} chamada(s) na trava-frente, veio ${erro ? erro.message : `${novos} chamada(s)`}: ${rotulo}`)
+  }
+}
+
+async function ponteFrente(ferramenta, args, rotulo) {
+  const antes = registros().length
+  let erro = null
+  try {
+    await ponte["tool.execute.before"]({ tool: ferramenta }, { args })
+  } catch (e) {
+    erro = e
+  }
+  const novos = registros().slice(antes)
+  const certo = erro !== null && erro.message.includes("e da frente 2") && novos.length === 1
+    && novos[0].tool_name === ferramenta && JSON.stringify(novos[0].tool_input) === JSON.stringify(args)
+    && novos[0].cwd === PONTE
+  if (certo) {
+    passou++
+  } else {
+    falhou++
+    falhas.push(`  esperado BLOQUEIA com o tool_input cru na trava-frente, veio ${erro ? erro.message : "PASSA"}: ${rotulo}`)
+  }
+}
+
+await ponteFrente("edit", { filePath: DA_FRENTE_2, oldString: "x", newString: "y" }, "edit em arquivo de outra frente")
+await ponteFrente("write", { filePath: DA_FRENTE_2, content: "x" }, "write em arquivo de outra frente")
+await ponteFrente("apply_patch", { patchText: patch(`*** Update File: ${DA_FRENTE_2}\n@@\n-x\n+y`) }, "apply_patch Update")
+await ponteFrente("apply_patch", { patchText: patch(`*** Add File: ${DA_FRENTE_2}\n+x`) }, "apply_patch Add")
+await ponteFrente("apply_patch", { patchText: patch(`*** Delete File: ${DA_FRENTE_2}`) }, "apply_patch Delete")
+await ponteFrente("apply_patch", { patchText: patch(`*** Update File: src/app.js\n*** Move to: ${DA_FRENTE_2}\n@@\n-x\n+y`) }, "apply_patch Move para outra frente")
+
+// Arquivo que nao e da frente passa, e a trava so recebe a escrita: leitura e bash nao chegam a ela.
+await ponteSemBarrar("edit", { filePath: "src/app.js", oldString: "x", newString: "y" }, 1, "edit em arquivo sem a marca passa")
+await ponteSemBarrar("read", { filePath: DA_FRENTE_2 }, 0, "read em arquivo de outra frente passa")
+// Bash nao passa pela trava-frente: o commit com --no-verify, com duas frentes abertas, chega ao
+// plugin e passa; a barreira contra ele e o pre-commit (frente-commit), que roda no git, e a do
+// subagente e so do Claude Code. Sem chamada na trava-frente, e tambem no safety-net de verdade.
+await ponteSemBarrar("bash", { command: "git commit --no-verify -m fixture" }, 0, "opencode-no-verify-passa")
+await conferir("PASSA", [{ tool: "bash" }, { args: { command: "git commit --no-verify -m fixture" } }], "opencode-no-verify-passa no safety-net de verdade")
+
 // Trava que falha barra, nos dois caminhos (safety-net e trava-pleno): script que nao existe, saida
 // diferente de 0 e 2, JSON quebrado e programa ausente lancam, com o motivo; saida 0 e texto solto
 // passam. Os stubs moram em projetos descartaveis; o caso do python3 ausente no safety-net usa o
@@ -176,6 +296,16 @@ stub("um", "trava-pleno.py", "import sys; sys.exit(1)\n")
 stub("json", "trava-pleno.py", "print('{x')\n")
 stub("zero", "safety-net.sh", "exit 0\n")
 stub("zero", "trava-pleno.py", "print('nada a desviar')\n")
+stub("frente-zero", "safety-net.sh", "exit 0\n")
+stub("frente-zero", "trava-frente.py", "import sys; sys.exit(0)\n")
+stub("frente-zero", "trava-aprovacao.py", "import sys; sys.exit(0)\n")
+stub("sem-aprovacao", "safety-net.sh", "exit 0\n")
+stub("sem-aprovacao", "trava-frente.py", "import sys; sys.exit(0)\n")
+stub("aprovacao-um", "safety-net.sh", "exit 0\n")
+stub("aprovacao-um", "trava-frente.py", "import sys; sys.exit(0)\n")
+stub("aprovacao-um", "trava-aprovacao.py", "import sys; sys.exit(1)\n")
+stub("frente-um", "safety-net.sh", "exit 0\n")
+stub("frente-um", "trava-frente.py", "import sys; sys.exit(1)\n")
 mkdirSync(join(FALSO, "vazio"))
 const SEM_PY = join(FALSO, "bin")
 mkdirSync(SEM_PY)
@@ -225,6 +355,92 @@ await falhando("BLOQUEIA", join(FALSO, "zero"), BASH, "nao rodou", "safety-net s
 await falhando("BLOQUEIA", RAIZ, BASH, "falta o python3", "safety-net de verdade sem python3 no PATH", SEM_PY)
 await falhando("PASSA", join(FALSO, "zero"), BASH, "", "safety-net.sh sai 0")
 await falhando("PASSA", join(FALSO, "zero"), TASK(), "", "trava-pleno.py sai 0 com texto solto")
+
+// A trava-frente, depois do safety-net, nas escritas: ausente, saindo 1, sem python3 e saindo 0.
+const EDIT = [{ tool: "edit" }, { args: { filePath: "src/a.js", oldString: "x", newString: "y" } }]
+await falhando("BLOQUEIA", join(FALSO, "zero"), EDIT, COMANDO, "trava-frente ausente diz o comando")
+await falhando("BLOQUEIA", join(FALSO, "zero"), EDIT, "trava-frente.py", "trava-frente ausente diz qual peca")
+await falhando("BLOQUEIA", join(FALSO, "frente-um"), EDIT, "saida 1", "trava-frente sai 1")
+await falhando("BLOQUEIA", join(FALSO, "frente-zero"), EDIT, "nao rodou", "trava-frente sem python3 no PATH", SEM_PY)
+await falhando("PASSA", join(FALSO, "frente-zero"), EDIT, "", "trava-frente sai 0")
+// A casca de verdade num projeto sem o miolo: sai 2 com a mensagem que manda reinstalar, e o plugin
+// barra com ela. Ela mora em pecas/claude/hooks no kit e em .claude/hooks no projeto instalado. No kit
+// o .claude/hooks e o link para o descartavel, e la o trava-frente.py e o stub: por isso o kit vem antes.
+// Sem casca nenhuma (projeto so com o opencode), o caso e pulado, dizendo por que.
+const CASCA = [join(KIT_HOOKS, "trava-frente.py"), join(RAIZ, ".claude", "hooks", "trava-frente.py")].find((c) => existsSync(c))
+if (CASCA) {
+  stub("casca-real", "safety-net.sh", "exit 0\n")
+  copyFileSync(CASCA, join(FALSO, "casca-real", ".claude", "hooks", "trava-frente.py"))
+  await falhando("BLOQUEIA", join(FALSO, "casca-real"), EDIT, "o miolo da trava-frente", "casca real sem o miolo barra com a mensagem dela")
+} else {
+  console.log("casca real: caso pulado, nem pecas/claude/hooks nem .claude/hooks tem o trava-frente.py (projeto so com o opencode)")
+}
+
+// A trava-aprovacao, depois da trava-frente, em toda ferramenta de escrita: ausente, saindo 1 e a de verdade num
+// projeto descartavel, que nega o plano vermelho com as linhas FALHA e deixa gravar o que passa.
+await falhando("BLOQUEIA", join(FALSO, "sem-aprovacao"), EDIT, "trava-aprovacao.py", "trava-aprovacao ausente diz qual peca")
+await falhando("BLOQUEIA", join(FALSO, "aprovacao-um"), EDIT, "saida 1", "trava-aprovacao sai 1")
+await falhando("BLOQUEIA", join(FALSO, "sem-aprovacao"), [{ tool: "apply_patch" }, { args: { patchText: patch("*** Add File: src/a.js\n+x") } }], "trava-aprovacao.py", "apply_patch sem a trava-aprovacao diz qual peca")
+
+// No kit a trava mora em pecas/claude/hooks e o validador em pecas/scripts; no projeto, em .claude/hooks
+// e spec/_fontes.
+const primeiro = (...caminhos) => caminhos.find((c) => existsSync(c))
+const TRAVA_APROVACAO = primeiro(join(KIT_HOOKS, "trava-aprovacao.py"), join(RAIZ, ".claude", "hooks", "trava-aprovacao.py"))
+const VALIDADOR = primeiro(join(RAIZ, "pecas", "scripts", "verificar-plano.sh"), join(RAIZ, "spec", "_fontes", "verificar-plano.sh"))
+if (TRAVA_APROVACAO && VALIDADOR) {
+  stub("aprovar", "safety-net.sh", "exit 0\n")
+  stub("aprovar", "trava-frente.py", "import sys; sys.exit(0)\n")
+  const APROVAR = join(FALSO, "aprovar")
+  copyFileSync(TRAVA_APROVACAO, join(APROVAR, ".claude", "hooks", "trava-aprovacao.py"))
+  mkdirSync(join(APROVAR, "spec", "_fontes"), { recursive: true })
+  copyFileSync(VALIDADOR, join(APROVAR, "spec", "_fontes", "verificar-plano.sh"))
+  mkdirSync(join(APROVAR, "docs", "plans"), { recursive: true })
+  const tarefa = (prova) => "### T-001 — a [pendente]\n- refs: AC-001\n- depende: -\n- escreve: src/a.js\n- possui: -\n"
+    + `- le: -\n- contexto: -\n${prova}- verifica: npm test\n- executor: mecanico\n`
+  const plano = (prova) => "# x\n\n> status: proposto\n\n#### AC-001 — A\n\n## Grafo de execução\n\n```plano\nlimite: 2\n"
+    + `devs: 1\njustificativa: uma tarefa\n\n${tarefa(prova)}\`\`\`\n`
+  const alvo = join(APROVAR, "docs", "plans", "p.md")
+  const aprovar = () => [
+    [{ tool: "edit" }, { args: { filePath: alvo, oldString: "status: proposto", newString: "status: aprovado" } }],
+    [{ tool: "write" }, { args: { filePath: alvo, content: readFileSync(alvo, "utf8").replace("status: proposto", "status: aprovado") } }],
+  ]
+  writeFileSync(alvo, plano(""))
+  for (const args of aprovar()) {
+    await falhando("BLOQUEIA", APROVAR, args, "FALHA  p.md", `${args[0].tool} que aprova o plano vermelho traz a FALHA`)
+    await falhando("BLOQUEIA", APROVAR, args, "MONTAGEM:", `${args[0].tool} que aprova o plano vermelho pede o MONTAGEM`)
+  }
+  writeFileSync(alvo, plano("- prova: aparece\n"))
+  for (const args of aprovar()) await falhando("PASSA", APROVAR, args, "", `${args[0].tool} que aprova o plano verde grava`)
+  // O apply_patch monta o plano que o patch deixa, como o edit: no disco, o plano vermelho e o patch que aprova.
+  const aprovaPatch = [{ tool: "apply_patch" }, { args: { patchText: patch("*** Update File: docs/plans/p.md\n@@\n-> status: proposto\n+> status: aprovado") } }]
+  writeFileSync(alvo, plano(""))
+  await falhando("BLOQUEIA", APROVAR, aprovaPatch, "FALHA  p.md", "apply_patch que aprova é negado")
+  await falhando("BLOQUEIA", APROVAR, aprovaPatch, "MONTAGEM:", "apply_patch que aprova é negado")
+  // O que não muda o status passa: o plano verde no disco, e o patch mexe no bloco plano sem aprovar.
+  writeFileSync(alvo, plano("- prova: aparece\n"))
+  await falhando("PASSA", APROVAR, [{ tool: "apply_patch" }, { args: { patchText: patch("*** Update File: docs/plans/p.md\n@@\n-- verifica: npm test\n+- verifica: npm t") } }],
+    "", "apply_patch que não muda o status passa")
+} else {
+  console.log("trava-aprovacao real: caso pulado, sem a trava ou sem o verificar-plano.sh")
+}
+
+// Caso: toda ferramenta de ESCRITA passa pela trava-aprovacao. Os dois conjuntos saem do texto do plugin,
+// porque o opencode carrega cada export como plugin e um Set exportado quebraria a carga. Um nome do
+// ESCRITA que falte no APROVACAO reprova.
+const FONTE_PLUGIN = readFileSync(join(AQUI, "safety-net.js"), "utf8")
+const conjuntoDoPlugin = (nome) => {
+  const m = FONTE_PLUGIN.match(new RegExp(`const ${nome} = new Set\\(\\[([^\\]]*)\\]\\)`))
+  return m ? [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]) : []
+}
+const ESCRITA_PLUGIN = conjuntoDoPlugin("ESCRITA")
+const APROVACAO_PLUGIN = conjuntoDoPlugin("APROVACAO")
+const fora_da_aprovacao = ESCRITA_PLUGIN.filter((n) => !APROVACAO_PLUGIN.includes(n))
+if (ESCRITA_PLUGIN.length > 0 && fora_da_aprovacao.length === 0) {
+  passou++
+} else {
+  falhou++
+  falhas.push(`  toda ferramenta de ESCRITA passa pela trava-aprovacao: fora do APROVACAO: ${fora_da_aprovacao.join(", ") || "conjunto nao achado"}`)
+}
 
 console.log(`plugin opencode: ${passou} passaram, ${falhou} falharam`)
 if (falhou) {

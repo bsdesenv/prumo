@@ -7,6 +7,9 @@
 > `US-`, `AC-`, `ASM-` e `T-` são globais e únicos no projeto inteiro, não por arquivo.
 > Pergunta é a exceção: `Q-` mora em `spec/estado.md` e a feature só a **cita**; pergunta que
 > só existe dentro desta entrega é `QF-`, numerada de `QF-001` neste arquivo.
+>
+> pode sair: sim|não — motivo. O arquivo vivo diz se a fase pode sair na integração; o `frentes.sh pode-sair` lê esta linha.
+> derivados: <plano>/. A pasta irmã, ao lado de `<plano>.md`, com o que sai do plano (README e prompts das frentes). Só com `devs` 2 ou mais.
 
 ## Contexto
 
@@ -178,8 +181,10 @@ Campos do cabeçalho:
 |---|---|
 | `limite` | Quantos agentes podem rodar ao mesmo tempo na etapa. Não é meta: é o que a revisão absorve. Acima de 8 o validador avisa |
 | `devs` | Quantos devs trabalham nesta frente de trabalho. Obrigatório, e perguntado no TASKS quando a pessoa não disse. `1` quer dizer sem frentes: as tarefas não levam `frente` |
-| `dev_<n>` | Opcional. Nome do dev da frente `n` (`dev_0` é quem faz a fundação). Gravado quando o dev diz a frente, com o nome do `git config user.name` dele, e lido nas próximas sessões; o validador confere o índice (0 a `devs`), nome vazio, lacuna, frente repetida e o mesmo nome em duas frentes (a fundação pode repetir) |
+| `dev_<n>` | Opcional. Nome do dev da frente `n` (`dev_0` é quem faz a fundação). Gravado quando o dev diz a frente, com o nome do `git config user.name` dele, e lido nas próximas sessões; o validador confere o índice (0 a `devs`), nome vazio, lacuna e frente repetida (a fundação pode repetir). Um dev pode ter várias frentes: o mesmo nome em duas ou mais frentes passa |
 | `hubs` | Opcional. Arquivos centrais (rotas, menu, permissões, dependências) que só a frente 0 edita. Caminho exato ou pasta com `/` no fim, sem glob |
+| `compartilhados` | Opcional. Linha `compartilhados: <caminho>, <caminho>`: arquivos que mais de uma frente escreve. Caminhos exatos, sem glob |
+| `depois` | Opcional. Linha `depois: <plano>`: o id do plano (o nome do arquivo sem `.md`) que este plano espera |
 | `justificativa` | Por que esse limite, e não outro. Uma linha, com o número de tarefas e o gargalo |
 | `parada` | Opcional. Só quando a feature para por algo além da regra geral, que já está na skill `spec` (etapa vermelha, segunda falha, contrato alterado) e no teto de turnos do agente |
 | `motivo_serial` | Obrigatório só quando a etapa 1 tem uma tarefa e o grafo tem mais de uma. Diz o que impede as outras de começarem juntas |
@@ -203,6 +208,17 @@ Campos da tarefa:
 | `executor` | O degrau que escreve: `mecanico` por padrão, `pleno` ou `sessao` (ou `sessão`, `principal`) quando a pergunta do degrau diz que o leve não basta. `navegador`, `levantamento` e `explore` só leem e são recusados: roteiro de tela é do gate da etapa, levantamento é do PLAN |
 
 Ao fechar, o `## Execução` traz a linha `Roteamento: leve N, pleno M; subidas: T-NNN (de, para, motivo), ou nenhuma; custo por executor: ...`, com o custo do medidor.
+
+O arquivo vivo tem sempre as seções `## Comunicados` e `## Execução`; com `devs` 2 ou mais, cada uma ganha uma subseção `### Frente <n>` por frente, e entra também a `## Orientação por frente`.
+
+- `## Orientação por frente`, só com `devs` 2 ou mais: uma subseção `### Frente <n>` por frente de 1 a `devs`, com as linhas `objetivo:`, `da fundação:` e `cuidado:`. As duas primeiras levam texto; `cuidado: -` vale. O prompt da frente sai dela e do bloco `plano`.
+- `## Comunicados`: o heading exato; `## Comunicados para a outra frente` é o formato antigo, que o validador não confere. Com `devs` 2 ou mais, uma subseção `### Frente <n>` por frente, de 0 a `devs`; cada frente escreve só na sua. `<frente>` é `<plano>` com `devs: 1` e `<plano>.<n>` com 2 ou mais. Cada entrada começa por `- **C-<ddmmaa>-<hhmm>-<frente> → <frente ou todas>:**`; o id é gerado por `frentes.sh comunicar`, ninguém o digita, e a mesma frente no mesmo minuto ganha o sufixo `b`, `c`, ... As três formas:
+  - entrada: `- **C-... → <frente>:** @<sha curto da base> <texto>`;
+  - mesmo caso, quando outra frente já comunicou o caso: `- **mesmo caso: C-... · dd/mm/aaaa:** @<sha curto da base> <o que acrescenta>`;
+  - fechado, quem recebe fecha no próprio arquivo vivo: `- **fechado: C-... · dd/mm/aaaa:** @<sha curto da base> <commit ou motivo>`.
+
+  O `@<sha curto da base>` (de 7 a 40 hexadecimais) é o `git merge-base HEAD origin/<integracao>`, depois de `git fetch origin <integracao>`: todo `arquivo:linha` do texto vale nesse commit.
+- `## Execução`: com `devs` 2 ou mais, uma subseção `### Frente <n>` por frente, de 0 a `devs`, com o que a frente fez e o que ficou.
 
 Status possíveis: `pendente`, `em-andamento`, `concluida` (sem acento).
 

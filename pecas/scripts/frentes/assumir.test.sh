@@ -1,0 +1,770 @@
+#!/bin/sh
+# Harness do assumir (assumir.sh, pelo frentes.sh assumir).
+#
+# Tudo numa pasta mktemp, com limpeza por trap: um repositório bare como origin, uma semente que o
+# alimenta e clones por caso, com os scripts em spec/_fontes/ (como num projeto instalado) e um plano de
+# teste com devs 2. Nomes fictícios, nada de rede, nenhum push, fetch ou commit fora da pasta temporária.
+# O TMPDIR do assumir é uma pasta só dele, para provar que nada sobra (worktree temporário e pasta de
+# trabalho). A corrida e o SIGTERM são provocados por um hook de pre-commit do clone, que é o ponto em
+# que o assumir já leu o remoto e ainda não enviou: o hook faz o push do outro dev, ou espera o teste
+# soltar o sinal.
+#
+# Uso: sh pecas/scripts/frentes/assumir.test.sh
+
+set -u
+DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+SCRIPTS=$(CDPATH= cd -- "$DIR/.." && pwd -P)
+
+T=$(mktemp -d "${TMPDIR:-/tmp}/prumo-assumir-test.XXXXXX") || exit 1
+T=$(CDPATH= cd -- "$T" && pwd -P)
+trap 'rm -rf "$T"' EXIT
+trap 'exit 1' HUP INT TERM
+
+# Isola do git do usuário: nada de config global, nada de hook global.
+mkdir -p "$T/home" "$T/tmp"
+HOME=$T/home
+export HOME
+GIT_CONFIG_NOSYSTEM=1
+export GIT_CONFIG_NOSYSTEM
+GIT_CONFIG_GLOBAL=/dev/null
+export GIT_CONFIG_GLOBAL
+# O relógio do comunicado da troca de dono.
+PRUMO_AGORA=061226-1000
+export PRUMO_AGORA
+# A pasta temporária dos scripts testados: tem de voltar vazia depois de cada saída.
+TMPDIR=$T/tmp
+export TMPDIR
+
+passou=0
+falhou=0
+falhas=""
+
+ok() { passou=$((passou + 1)); }
+falha() {
+  falhou=$((falhou + 1))
+  falhas="${falhas}  FALHA $1: $2
+"
+}
+confere() {
+  if [ "$2" = "$3" ]; then ok; else falha "$1" "esperado [$2], obtido [$3]"; fi
+}
+contem() {
+  case $3 in *"$2"*) ok ;; *) falha "$1" "faltou [$2] em [$3]" ;; esac
+}
+nao_contem() {
+  case $3 in *"$2"*) falha "$1" "não devia ter [$2] em [$3]" ;; *) ok ;; esac
+}
+
+P=051226-9-pedido-de-teste
+PLANO=docs/plans/$P.md
+PASTA=docs/plans/$P
+
+# O plano de teste, devs 2: T-001 (fundação, concluída), T-002 (frente 1) e T-003 (frente 2).
+plano_md() {
+  cat <<EOF
+# Feature: Pedido de teste
+
+> status: aprovado
+
+## Histórias
+
+#### AC-001 — Contrato do pedido
+#### AC-002 — Criar pedido
+#### AC-003 — Relatório
+
+## Grafo de execução
+
+\`\`\`plano
+limite: 2
+devs: 2
+justificativa: teste de frentes
+parada: etapa vermelha para a fila
+motivo_serial: a fundação congela o contrato antes das frentes
+
+### T-001 — Contrato [concluida]
+- refs: AC-001
+- depende: -
+- escreve: src/types/pedido.ts
+- possui: ContratoPedido
+- le: -
+- contexto: -
+- prova: o contrato existe
+- verifica: npm test -- t-001
+- executor: mecanico
+- frente: 0
+
+### T-002 — Criar [pendente]
+- refs: AC-002
+- depende: T-001
+- escreve: src/pedidos/criar.ts
+- possui: -
+- le: ContratoPedido
+- contexto: -
+- prova: o pedido é criado
+- verifica: npm test -- t-002
+- executor: mecanico
+- frente: 1
+
+### T-003 — Relatório [pendente]
+- refs: AC-003
+- depende: T-001
+- escreve: src/relatorio/relatorio.ts
+- possui: -
+- le: ContratoPedido
+- contexto: -
+- prova: o relatório lista o pedido
+- verifica: npm test -- t-003
+- executor: mecanico
+- frente: 2
+\`\`\`
+
+## Orientação por frente
+
+### Frente 1
+objetivo: Criar o pedido.
+da fundação: O contrato do pedido, em src/types/pedido.ts.
+cuidado: -
+
+### Frente 2
+objetivo: O relatório do pedido.
+da fundação: O mesmo contrato.
+cuidado: Não mexa em src/pedidos.
+
+## Comunicados
+
+### Frente 0
+
+## Execução
+
+### Frente 0
+EOF
+}
+
+# frentes <dir> <argumentos>: roda o frentes.sh do repositório a partir de <dir>.
+frentes() {
+  fd=$1
+  shift
+  (cd "$fd" && sh spec/_fontes/frentes.sh "$@" 2>&1)
+}
+# assumir <dir> <argumentos>
+assumir() {
+  fd=$1
+  shift
+  (cd "$fd" && sh spec/_fontes/frentes.sh assumir "$@" 2>&1)
+}
+
+# trocar_linha <arquivo> <de> <para>: troca a linha inteira que é igual a <de>, sem sed -i. O <para>
+# pode ter várias linhas e vai pelo ambiente: o awk do macOS recusa quebra de linha em `-v`
+# ("newline in string") e o `mv` nunca roda, então o arquivo ficava como estava.
+trocar_linha() {
+  DE=$2 PARA=$3 awk '$0 == ENVIRON["DE"] { print ENVIRON["PARA"]; next } { print }' "$1" > "$1.novo" && mv "$1.novo" "$1"
+}
+# tirar_prefixo <arquivo> <prefixo>: tira a linha que começa por <prefixo>.
+tirar_linha() {
+  awk -v p="$2" 'index($0, p) == 1 { next } { print }' "$1" > "$1.novo" && mv "$1.novo" "$1"
+}
+
+# configurar <dir> <nome> <email>
+configurar() {
+  git -C "$1" config user.name "$2"
+  git -C "$1" config user.email "$3"
+  git -C "$1" config commit.gpgsign false
+}
+
+# semear <dir> <bare> <ignorar>: repositório com os scripts em spec/_fontes/, o plano com a fundação
+# concluída, os prompts, o README e a linha `Prompts conferidos:`, enviado ao bare (branch desenv).
+# Com <ignorar> 1, spec/_fontes/ fica fora do git (o .gitignore o lista).
+semear() {
+  rm -rf "$1" "$2"
+  mkdir -p "$1/spec/_fontes" "$1/docs/plans"
+  cp "$SCRIPTS/frentes.sh" "$SCRIPTS/verificar-plano.sh" "$1/spec/_fontes/"
+  cp -R "$SCRIPTS/frentes" "$1/spec/_fontes/frentes"
+  rm -f "$1"/spec/_fontes/frentes/*.test.sh
+  git init -q "$1"
+  git -C "$1" symbolic-ref HEAD refs/heads/desenv
+  configurar "$1" Semente semente@exemplo.test
+  [ "$3" = 1 ] && printf 'spec/_fontes/\n' > "$1/.gitignore"
+  printf 'leia-me\n' > "$1/LEIA.txt"
+  plano_md > "$1/$PLANO"
+  frentes "$1" prompts "$P" > /dev/null
+  h=$(frentes "$1" prompts --hash "$P")
+  printf 'Prompts conferidos: 06/12/2026 · %s · sem dúvida aberta\n' "$h" >> "$1/$PLANO"
+  git -C "$1" add -A
+  git -C "$1" commit -q -m "plano com prompts"
+  git init -q --bare "$2"
+  git -C "$2" symbolic-ref HEAD refs/heads/desenv
+  git -C "$1" push -q "$2" HEAD:refs/heads/desenv
+}
+
+SEM=$T/semente
+BASE=$T/base.git
+semear "$SEM" "$BASE" 0
+HASH0=$(frentes "$SEM" prompts --hash "$P")
+
+# ---- trocar-linha-multilinha: o auxiliar do teste troca uma linha por duas, com o awk de qualquer SO ----
+printf 'a\ndevs: 2\nb\n' > "$T/tl.txt"
+trocar_linha "$T/tl.txt" "devs: 2" "devs: 2
+dev_1: Ana"
+confere trocar-linha-multilinha "a|devs: 2|dev_1: Ana|b" "$(paste -s -d '|' "$T/tl.txt")"
+rm -f "$T/tl.txt"
+
+# caso <nome> <user.name> <user.email>: um origin próprio (cópia do base) e um clone. Define O e C.
+caso() {
+  O=$T/$1-origin.git
+  C=$T/$1
+  rm -rf "$O" "$C"
+  cp -R "$BASE" "$O"
+  git clone -q "$O" "$C" 2> /dev/null
+  configurar "$C" "$2" "$3"
+}
+# clone_de <origin> <dir> <user.name> <user.email>
+clone_de() {
+  rm -rf "$2"
+  git clone -q "$1" "$2" 2> /dev/null
+  configurar "$2" "$3" "$4"
+}
+# mudar_origin <origin> <mensagem> <função de edição, que recebe a pasta do plano.md>: um clone à parte
+# edita, commita e envia ao origin.
+mudar_origin() {
+  rm -rf "$T/mao"
+  clone_de "$1" "$T/mao" Mao mao@exemplo.test
+  "$3" "$T/mao"
+  git -C "$T/mao" add -A
+  git -C "$T/mao" commit -q -m "$2"
+  git -C "$T/mao" push -q origin HEAD:refs/heads/desenv
+}
+
+sha_de() { git -C "$1" rev-parse refs/heads/desenv; }
+wts_de() { git -C "$1" worktree list; }
+branch_de() { git -C "$1" rev-parse --abbrev-ref HEAD; }
+vazio_tmp() { ls -A "$T/tmp"; }
+
+# sem_rastro <caso> <clone> <origin> <sha antes> <worktrees antes>: nada no remoto, nenhum registro,
+# nenhum worktree a mais, o branch de antes e a pasta temporária vazia.
+sem_rastro() {
+  confere "$1" "$4" "$(sha_de "$3")"
+  [ -f "$2/.git/prumo-frente" ] && falha "$1" "gravou o registro" || ok
+  confere "$1" "$5" "$(wts_de "$2")"
+  confere "$1" "desenv" "$(branch_de "$2")"
+  confere "$1" "" "$(vazio_tmp)"
+}
+
+# ---- assume: o commit soma a linha dev_1, regera o README e o prompt sai na tela ----
+caso assume Ana ana@exemplo.test
+antes=$(sha_de "$O")
+saida=$(assumir "$C" "$P.1")
+cod=$?
+depois=$(sha_de "$O")
+confere assume 0 "$cod"
+contem assume "# Prompt da frente $P.1" "$saida"
+confere assume 1 "$(git -C "$O" rev-list --count "$antes..$depois")"
+confere assume "$PLANO
+$PASTA/README.md" "$(git -C "$O" diff --name-only "$antes" "$depois")"
+confere assume "+dev_1: Ana" "$(git -C "$O" diff -U0 "$antes" "$depois" -- "$PLANO" | grep '^[+-][^+-]')"
+confere assume "frente/$P.1" "$(branch_de "$C")"
+reg=$(frentes "$C" frente)
+contem assume "frente: $P.1" "$reg"
+contem assume "dev: Ana" "$reg"
+confere assume "" "$(vazio_tmp)"
+confere assume "$(wts_de "$C" | wc -l | tr -d ' ')" 1
+# ---- assume-gera-readme: o plano e o README no mesmo commit, e o README traz o nome ----
+confere assume-gera-readme "$PLANO
+$PASTA/README.md" "$(git -C "$O" show --name-only --format= "$depois")"
+contem assume-gera-readme "Ana" "$(git -C "$O" show "$depois:$PASTA/README.md")"
+nao_contem assume-gera-readme "Ana" "$(git -C "$O" show "$antes:$PASTA/README.md")"
+# ---- assume-hash-igual: o hash dos prompts não muda, e a conferência segue valendo ----
+confere assume-hash-igual "$HASH0" "$(frentes "$C" prompts --hash "$P")"
+# ---- assume-trailers: o commit leva o Plano: e o Frente:, e o git log --grep acha ----
+msg=$(git -C "$O" log -1 --format=%B "$depois")
+contem assume-trailers "docs(plans): Ana assume a frente $P.1" "$msg"
+contem assume-trailers "
+Plano: $P
+Frente: $P.1" "$msg"
+confere assume-trailers "$depois" "$(git -C "$O" log --grep "^Frente: $P.1\$" --format=%H)"
+confere assume-trailers "ana@exemplo.test" "$(git -C "$O" log -1 --format=%ae "$depois")"
+# A conferência dos prompts segue verde depois do assumir.
+confere assume-hash-igual 0 "$(
+  frentes "$C" prompts --conferir "$P" > /dev/null
+  echo $?
+)"
+
+# ---- assume-de-novo: sem commit novo, o prompt na tela ----
+saida=$(assumir "$C" "$P.1")
+cod=$?
+confere assume-de-novo 0 "$cod"
+contem assume-de-novo "# Prompt da frente $P.1" "$saida"
+confere assume-de-novo "$depois" "$(sha_de "$O")"
+confere assume-de-novo "" "$(vazio_tmp)"
+confere assume-hash-igual "$HASH0" "$(frentes "$C" prompts --hash "$P")"
+# ---- assume-de-novo-arvore-suja: a árvore suja não impede a conferência ----
+printf 'sujo\n' >> "$C/LEIA.txt"
+saida=$(assumir "$C" "$P.1")
+cod=$?
+confere assume-de-novo-arvore-suja 0 "$cod"
+contem assume-de-novo-arvore-suja "# Prompt da frente $P.1" "$saida"
+confere assume-de-novo-arvore-suja "$depois" "$(sha_de "$O")"
+# ---- assume-de-novo-conferencia-velha: prompt regerado sem nova avaliação é recusado ----
+titulo_novo() {
+  trocar_linha "$1/$PLANO" "### T-002 — Criar [pendente]" "### T-002 — Criar o pedido [pendente]"
+  frentes "$1" prompts "$P" > /dev/null
+}
+mudar_origin "$O" "muda o título da T-002 e regera os prompts" titulo_novo
+mudado=$(sha_de "$O")
+saida=$(assumir "$C" "$P.1")
+cod=$?
+confere assume-de-novo-conferencia-velha 1 "$cod"
+contem assume-de-novo-conferencia-velha "hash de outro conteúdo" "$saida"
+nao_contem assume-de-novo-conferencia-velha "# Prompt da frente" "$saida"
+confere assume-de-novo-conferencia-velha "$mudado" "$(sha_de "$O")"
+confere assume-de-novo-conferencia-velha "" "$(vazio_tmp)"
+
+# ---- assume-readme-velho-passa: o dev_1 gravado por PR (sem regerar o README) não impede ----
+caso readme Ana ana@exemplo.test
+pr_do_dev() { trocar_linha "$1/$PLANO" "devs: 2" "devs: 2
+dev_1: Ana"; }
+mudar_origin "$O" "grava dev_1 por PR" pr_do_dev
+contem readme-preparo "dev_1: Ana" "$(git -C "$O" show "refs/heads/desenv:$PLANO")"
+antes=$(sha_de "$O")
+saida=$(assumir "$C" "$P.1")
+cod=$?
+confere assume-readme-velho-passa 0 "$cod"
+contem assume-readme-velho-passa "# Prompt da frente $P.1" "$saida"
+confere assume-readme-velho-passa "$antes" "$(sha_de "$O")"
+contem assume-readme-velho-passa "README velho" "$(frentes "$C" prompts --conferir "$P")"
+confere assume-readme-velho-passa "frente/$P.1" "$(branch_de "$C")"
+# Quem assume a outra frente regera o README, com os dois nomes, no mesmo commit.
+clone_de "$O" "$T/readme-bia" Bia bia@exemplo.test
+saida=$(assumir "$T/readme-bia" "$P.2")
+confere assume-readme-velho-passa 0 "$?"
+readme=$(git -C "$O" show "refs/heads/desenv:$PASTA/README.md")
+contem assume-readme-velho-passa "Ana" "$readme"
+contem assume-readme-velho-passa "Bia" "$readme"
+confere assume-readme-velho-passa "" "$(vazio_tmp)"
+
+# ---- frente-ocupada e troca-com-de ----
+caso troca Ana ana@exemplo.test
+assumir "$C" "$P.1" > /dev/null
+dono=$(sha_de "$O")
+clone_de "$O" "$T/troca-bia" Bia bia@exemplo.test
+wts=$(wts_de "$T/troca-bia")
+saida=$(assumir "$T/troca-bia" "$P.1")
+cod=$?
+confere frente-ocupada 1 "$cod"
+contem frente-ocupada "frente $P.1 está com Ana" "$saida"
+sem_rastro frente-ocupada "$T/troca-bia" "$O" "$dono" "$wts"
+saida=$(assumir "$T/troca-bia" "$P.1" --de Carlos)
+confere frente-ocupada 1 "$?"
+contem frente-ocupada "está com Ana" "$saida"
+sem_rastro frente-ocupada "$T/troca-bia" "$O" "$dono" "$wts"
+saida=$(assumir "$T/troca-bia" "$P.1" --de Ana)
+cod=$?
+confere troca-com-de 0 "$cod"
+contem troca-com-de "# Prompt da frente $P.1" "$saida"
+novo=$(sha_de "$O")
+confere troca-com-de 1 "$(git -C "$O" rev-list --count "$dono..$novo")"
+confere troca-com-de "-dev_1: Ana
++dev_1: Bia" "$(git -C "$O" diff -U0 "$dono" "$novo" -- "$PLANO" | grep '^[+-]dev_')"
+contem troca-com-de "a frente $P.1 passou de Ana para Bia." "$(git -C "$O" show "$novo:$PLANO")"
+contem troca-com-de "- **C-061226-1000-$P.1 → $P.1:** @" "$(git -C "$O" show "$novo:$PLANO")"
+# O comunicado fica sob a ### Frente 1 de ## Comunicados.
+confere troca-com-de "### Frente 1" "$(git -C "$O" show "$novo:$PLANO" | awk '/^## Comunicados/ { c = 1 } c && /^### Frente/ { f = $0 } c && /passou de Ana para Bia/ { print f; exit }')"
+mkdir -p "$T/troca-val/docs/plans"
+git -C "$O" show "$novo:$PLANO" > "$T/troca-val/$PLANO"
+saida=$(cd "$T/troca-val" && sh "$SCRIPTS/verificar-plano.sh" "$PLANO" 2>&1)
+confere troca-com-de 0 "$?"
+contem troca-com-de "Bia assume a frente $P.1" "$(git -C "$O" log -1 --format=%B "$novo")"
+contem troca-com-de "Frente: $P.1" "$(git -C "$O" log -1 --format=%B "$novo")"
+confere troca-com-de "" "$(vazio_tmp)"
+
+# ---- mesmo-nome-outro-email: o mesmo nome com outro e-mail é outra pessoa ----
+caso mesmonome Ana ana@exemplo.test
+assumir "$C" "$P.1" > /dev/null
+dono=$(sha_de "$O")
+clone_de "$O" "$T/mesmonome-outra" Ana outra@exemplo.test
+wts=$(wts_de "$T/mesmonome-outra")
+saida=$(assumir "$T/mesmonome-outra" "$P.1")
+cod=$?
+confere mesmo-nome-outro-email 1 "$cod"
+contem mesmo-nome-outro-email "frente $P.1 está com Ana" "$saida"
+sem_rastro mesmo-nome-outro-email "$T/mesmonome-outra" "$O" "$dono" "$wts"
+saida=$(assumir "$T/mesmonome-outra" "$P.1" --de Ana)
+confere mesmo-nome-outro-email 1 "$?"
+sem_rastro mesmo-nome-outro-email "$T/mesmonome-outra" "$O" "$dono" "$wts"
+
+# ---- nome-generico: vazio, root e ubuntu pedem --nome e não deixam rastro ----
+caso generico Ana ana@exemplo.test
+antes=$(sha_de "$O")
+wts=$(wts_de "$C")
+saida=$(assumir "$C" "$P.1" --nome root)
+confere nome-generico 2 "$?"
+contem nome-generico "--nome" "$saida"
+sem_rastro nome-generico "$C" "$O" "$antes" "$wts"
+saida=$(assumir "$C" "$P.1" --nome ubuntu)
+confere nome-generico 2 "$?"
+sem_rastro nome-generico "$C" "$O" "$antes" "$wts"
+git -C "$C" config user.name ""
+saida=$(assumir "$C" "$P.1")
+confere nome-generico 2 "$?"
+contem nome-generico "--nome" "$saida"
+sem_rastro nome-generico "$C" "$O" "$antes" "$wts"
+saida=$(assumir "$C" "$P.1" --nome "Cris")
+confere nome-generico 0 "$?"
+contem nome-generico "dev_1" "$(git -C "$O" show "refs/heads/desenv:$PLANO")"
+contem nome-generico "dev_1: Cris" "$(git -C "$O" show "refs/heads/desenv:$PLANO")"
+
+# ---- arvore-suja ----
+caso suja Ana ana@exemplo.test
+antes=$(sha_de "$O")
+wts=$(wts_de "$C")
+printf 'sujo\n' >> "$C/LEIA.txt"
+saida=$(assumir "$C" "$P.1")
+confere arvore-suja 1 "$?"
+contem arvore-suja "mudança não commitada" "$saida"
+sem_rastro arvore-suja "$C" "$O" "$antes" "$wts"
+
+# ---- outra-frente: a pasta registrada em outra frente com tarefa aberta ----
+caso outra Ana ana@exemplo.test
+frentes "$C" frente "$P" 2 --nome Ana > /dev/null
+antes=$(sha_de "$O")
+wts=$(wts_de "$C")
+saida=$(assumir "$C" "$P.1")
+confere outra-frente 1 "$?"
+contem outra-frente "git worktree add" "$saida"
+contem outra-frente "$P.2" "$saida"
+confere outra-frente "$antes" "$(sha_de "$O")"
+confere outra-frente "$wts" "$(wts_de "$C")"
+confere outra-frente "frente: $P.2" "$(frentes "$C" frente | grep '^frente:')"
+confere outra-frente "desenv" "$(branch_de "$C")"
+confere outra-frente "" "$(vazio_tmp)"
+
+# ---- fundacao-aberta ----
+caso fundacao Ana ana@exemplo.test
+abre_fundacao() { trocar_linha "$1/$PLANO" "### T-001 — Contrato [concluida]" "### T-001 — Contrato [pendente]"; }
+mudar_origin "$O" "reabre a fundação" abre_fundacao
+antes=$(sha_de "$O")
+wts=$(wts_de "$C")
+saida=$(assumir "$C" "$P.1")
+confere fundacao-aberta 1 "$?"
+contem fundacao-aberta "frente 0" "$saida"
+sem_rastro fundacao-aberta "$C" "$O" "$antes" "$wts"
+
+# ---- plano-ignorado: o plano só existe na pasta de trabalho, ignorado pelo git ----
+caso ignorado Ana ana@exemplo.test
+P2=051226-8-so-local
+sed "s/pedido-de-teste/so-local/" "$C/$PLANO" > "$C/docs/plans/$P2.md"
+printf 'docs/plans/%s.md\n' "$P2" >> "$C/.git/info/exclude"
+antes=$(sha_de "$O")
+wts=$(wts_de "$C")
+saida=$(assumir "$C" "$P2.1")
+confere plano-ignorado 1 "$?"
+contem plano-ignorado "versionada" "$saida"
+sem_rastro plano-ignorado "$C" "$O" "$antes" "$wts"
+# A pasta do plano ignorada: o plano está em origin, os prompts não.
+caso ignorado2 Ana ana@exemplo.test
+apaga_prompts() {
+  git -C "$1" rm -q -r "$PASTA"
+  printf '%s/\n' "$PASTA" >> "$1/.gitignore"
+}
+mudar_origin "$O" "tira os prompts do git" apaga_prompts
+git -C "$C" pull -q origin desenv 2> /dev/null
+antes=$(sha_de "$O")
+wts=$(wts_de "$C")
+saida=$(assumir "$C" "$P.1")
+confere plano-ignorado 1 "$?"
+contem plano-ignorado "versionada" "$saida"
+sem_rastro plano-ignorado "$C" "$O" "$antes" "$wts"
+
+# ---- prompt-velho: o plano mudou depois de gerado ----
+caso velho Ana ana@exemplo.test
+envelhece() { trocar_linha "$1/$PLANO" "### T-002 — Criar [pendente]" "### T-002 — Criar o pedido [pendente]"; }
+mudar_origin "$O" "muda o título sem regerar" envelhece
+antes=$(sha_de "$O")
+wts=$(wts_de "$C")
+saida=$(assumir "$C" "$P.1")
+confere prompt-velho 1 "$?"
+contem prompt-velho "prompt velho" "$saida"
+sem_rastro prompt-velho "$C" "$O" "$antes" "$wts"
+
+# ---- sem-conferencia: sem a linha Prompts conferidos ----
+caso semconf Ana ana@exemplo.test
+sem_linha() { tirar_linha "$1/$PLANO" "Prompts conferidos:"; }
+mudar_origin "$O" "tira a linha da conferência" sem_linha
+antes=$(sha_de "$O")
+wts=$(wts_de "$C")
+saida=$(assumir "$C" "$P.1")
+confere sem-conferencia 1 "$?"
+contem sem-conferencia "Prompts conferidos" "$saida"
+sem_rastro sem-conferencia "$C" "$O" "$antes" "$wts"
+
+# ---- conferencia-velha: o hash da linha é de outro conteúdo ----
+caso confvelha Ana ana@exemplo.test
+hash_velho() {
+  awk -v h=0000000000000000000000000000000000000000 '/^Prompts conferidos: / { print "Prompts conferidos: 01/12/2026 · " h " · velha"; next } { print }' "$1/$PLANO" > "$1/$PLANO.novo" && mv "$1/$PLANO.novo" "$1/$PLANO"
+}
+mudar_origin "$O" "hash de outro conteúdo" hash_velho
+antes=$(sha_de "$O")
+wts=$(wts_de "$C")
+saida=$(assumir "$C" "$P.1")
+confere conferencia-velha 1 "$?"
+contem conferencia-velha "hash de outro conteúdo" "$saida"
+sem_rastro conferencia-velha "$C" "$O" "$antes" "$wts"
+
+# ---- sem-remoto ----
+rm -rf "$T/sem-remoto"
+mkdir -p "$T/sem-remoto/spec/_fontes" "$T/sem-remoto/docs/plans"
+cp "$SCRIPTS/frentes.sh" "$SCRIPTS/verificar-plano.sh" "$T/sem-remoto/spec/_fontes/"
+cp -R "$SCRIPTS/frentes" "$T/sem-remoto/spec/_fontes/frentes"
+git init -q "$T/sem-remoto"
+git -C "$T/sem-remoto" symbolic-ref HEAD refs/heads/desenv
+configurar "$T/sem-remoto" Ana ana@exemplo.test
+plano_md > "$T/sem-remoto/$PLANO"
+git -C "$T/sem-remoto" add -A
+git -C "$T/sem-remoto" commit -q -m "plano"
+wts=$(wts_de "$T/sem-remoto")
+saida=$(assumir "$T/sem-remoto" "$P.1")
+confere sem-remoto 1 "$?"
+contem sem-remoto "remoto origin" "$saida"
+[ -f "$T/sem-remoto/.git/prumo-frente" ] && falha sem-remoto "gravou o registro" || ok
+confere sem-remoto "$wts" "$(wts_de "$T/sem-remoto")"
+confere sem-remoto "desenv" "$(branch_de "$T/sem-remoto")"
+confere sem-remoto "" "$(vazio_tmp)"
+
+# ---- hook-recusa: o hook do checkout principal recusa o commit do assumir ----
+caso hookno Ana ana@exemplo.test
+mkdir -p "$T/hk-no"
+cat > "$T/hk-no/pre-commit" <<'EOF'
+#!/bin/sh
+echo "hook-do-teste: commit recusado" >&2
+exit 1
+EOF
+chmod +x "$T/hk-no/pre-commit"
+git -C "$C" config core.hooksPath "$T/hk-no"
+antes=$(sha_de "$O")
+wts=$(wts_de "$C")
+saida=$(assumir "$C" "$P.1")
+confere hook-recusa 1 "$?"
+contem hook-recusa "commit recusado" "$saida"
+sem_rastro hook-recusa "$C" "$O" "$antes" "$wts"
+
+# ---- branch-frente-ocupado: o branch frente, e o frente/<frente> noutro worktree ----
+caso ocupado Ana ana@exemplo.test
+git -C "$C" branch frente
+antes=$(sha_de "$O")
+wts=$(wts_de "$C")
+saida=$(assumir "$C" "$P.1")
+confere branch-frente-ocupado 1 "$?"
+contem branch-frente-ocupado "branch chamado frente" "$saida"
+sem_rastro branch-frente-ocupado "$C" "$O" "$antes" "$wts"
+caso ocupado2 Ana ana@exemplo.test
+git -C "$C" worktree add -q "$T/ocupado2-outro" -b "frente/$P.1" origin/desenv 2> /dev/null
+antes=$(sha_de "$O")
+wts=$(wts_de "$C")
+saida=$(assumir "$C" "$P.1")
+confere branch-frente-ocupado 1 "$?"
+contem branch-frente-ocupado "ocupado2-outro" "$saida"
+sem_rastro branch-frente-ocupado "$C" "$O" "$antes" "$wts"
+
+# ---- integracao-main: não envia, manda gravar o nome por PR ----
+caso main Ana ana@exemplo.test
+git -C "$O" branch main desenv
+mkdir -p "$C/spec"
+printf '## Commit e release\n\nintegracao: main\n' > "$C/spec/convencoes.md"
+antes=$(git -C "$O" rev-parse refs/heads/main)
+wts=$(wts_de "$C")
+saida=$(assumir "$C" "$P.1")
+confere integracao-main 1 "$?"
+contem integracao-main "PR" "$saida"
+confere integracao-main "$antes" "$(git -C "$O" rev-parse refs/heads/main)"
+confere integracao-main "$(git -C "$O" rev-parse refs/heads/desenv)" "$antes"
+[ -f "$C/.git/prumo-frente" ] && falha integracao-main "gravou o registro" || ok
+confere integracao-main "$wts" "$(wts_de "$C")"
+confere integracao-main "" "$(vazio_tmp)"
+
+# ---- hook-em-pasta-ignorada: os hooks do checkout principal valem no worktree temporário ----
+caso hookpasta Ana ana@exemplo.test
+mkdir -p "$C/hooks-locais"
+printf 'hooks-locais/\n' >> "$C/.git/info/exclude"
+cat > "$C/hooks-locais/pre-commit" <<EOF
+#!/bin/sh
+pwd -P > "$T/marca-hook"
+exit 0
+EOF
+chmod +x "$C/hooks-locais/pre-commit"
+git -C "$C" config core.hooksPath hooks-locais
+saida=$(assumir "$C" "$P.1")
+confere hook-em-pasta-ignorada 0 "$?"
+[ -f "$T/marca-hook" ] && ok || falha hook-em-pasta-ignorada "o hook não deixou a marca"
+marca=$(cat "$T/marca-hook" 2> /dev/null)
+case $marca in
+  "$T/tmp/"*) ok ;;
+  *) falha hook-em-pasta-ignorada "o hook devia rodar no worktree temporário, rodou em [$marca]" ;;
+esac
+contem hook-em-pasta-ignorada "dev_1: Ana" "$(git -C "$O" show "refs/heads/desenv:$PLANO")"
+confere hook-em-pasta-ignorada "" "$(vazio_tmp)"
+
+# ---- corrida: o push do outro entra entre a leitura e o push; só um nome fica ----
+caso corrida Bia bia@exemplo.test
+clone_de "$O" "$T/corrida-ana" Ana ana@exemplo.test
+ana_pega() {
+  trocar_linha "$T/corrida-ana/$PLANO" "devs: 2" "devs: 2
+dev_$1: Ana"
+  git -C "$T/corrida-ana" commit -q -a -m "docs(plans): Ana assume a frente $P.$1"
+  # O preparo tem de ter valido: sem a linha no commit da Ana, ninguém disputa e a Bia leva a frente.
+  contem corrida-preparo "dev_$1: Ana" "$(git -C "$T/corrida-ana" show "HEAD:$PLANO")"
+}
+mkdir -p "$T/hk-corrida"
+cat > "$T/hk-corrida/pre-commit" <<EOF
+#!/bin/sh
+# O assumir já leu o remoto: o outro dev envia agora, uma vez só.
+if [ ! -f "$T/corrida-feito" ]; then
+  : > "$T/corrida-feito"
+  unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR
+  git -C "$T/corrida-ana" push -q origin HEAD:refs/heads/desenv
+fi
+echo x >> "$T/corrida-passou"
+exit 0
+EOF
+chmod +x "$T/hk-corrida/pre-commit"
+git -C "$C" config core.hooksPath "$T/hk-corrida"
+ana_pega 1
+wts=$(wts_de "$C")
+saida=$(assumir "$C" "$P.1")
+cod=$?
+confere corrida 1 "$cod"
+contem corrida "está com Ana" "$saida"
+confere corrida 1 "$(git -C "$O" show "refs/heads/desenv:$PLANO" | grep -c '^dev_1:')"
+confere corrida "dev_1: Ana" "$(git -C "$O" show "refs/heads/desenv:$PLANO" | grep '^dev_1:')"
+confere corrida 1 "$(wc -l < "$T/corrida-passou" | tr -d ' ')"
+[ -f "$C/.git/prumo-frente" ] && falha corrida "gravou o registro" || ok
+confere corrida "$wts" "$(wts_de "$C")"
+confere corrida "desenv" "$(branch_de "$C")"
+confere corrida "" "$(vazio_tmp)"
+
+# ---- corrida-outra-frente: o push do outro é de outra frente; o assumir tenta de novo e passa ----
+caso corrida2 Bia bia@exemplo.test
+clone_de "$O" "$T/corrida-ana" Ana ana@exemplo.test
+rm -f "$T/corrida-feito" "$T/corrida-passou"
+git -C "$C" config core.hooksPath "$T/hk-corrida"
+ana_pega 2
+saida=$(assumir "$C" "$P.1")
+cod=$?
+confere corrida-outra-frente 0 "$cod"
+plano_final=$(git -C "$O" show "refs/heads/desenv:$PLANO")
+contem corrida-outra-frente "dev_1: Bia" "$plano_final"
+contem corrida-outra-frente "dev_2: Ana" "$plano_final"
+confere corrida-outra-frente 2 "$(wc -l < "$T/corrida-passou" | tr -d ' ')"
+confere corrida-outra-frente "frente/$P.1" "$(branch_de "$C")"
+confere corrida-outra-frente "" "$(vazio_tmp)"
+
+# ---- sigterm-sem-worktree: o SIGTERM no meio do commit não deixa worktree nem envia ----
+caso sigterm Ana ana@exemplo.test
+mkdir -p "$T/hk-sinal"
+cat > "$T/hk-sinal/pre-commit" <<EOF
+#!/bin/sh
+: > "$T/sinal-pronto"
+i=0
+while [ ! -f "$T/sinal-libera" ] && [ "\$i" -lt 300 ]; do
+  sleep 0.1
+  i=\$((i + 1))
+done
+exit 0
+EOF
+chmod +x "$T/hk-sinal/pre-commit"
+git -C "$C" config core.hooksPath "$T/hk-sinal"
+antes=$(sha_de "$O")
+wts=$(wts_de "$C")
+(cd "$C" && exec sh spec/_fontes/frentes.sh assumir "$P.1" > "$T/sinal.out" 2>&1) &
+pid=$!
+i=0
+while [ ! -f "$T/sinal-pronto" ] && [ "$i" -lt 300 ]; do
+  sleep 0.1
+  i=$((i + 1))
+done
+[ -f "$T/sinal-pronto" ] && ok || falha sigterm-sem-worktree "o assumir não chegou ao commit"
+# No meio do commit existe o worktree temporário: é aqui que o sinal tem de pegar.
+confere sigterm-sem-worktree 2 "$(wts_de "$C" | wc -l | tr -d ' ')"
+kill -TERM "$pid" 2> /dev/null
+: > "$T/sinal-libera"
+wait "$pid" 2> /dev/null
+cod=$?
+confere sigterm-sem-worktree 1 "$cod"
+sem_rastro sigterm-sem-worktree "$C" "$O" "$antes" "$wts"
+confere sigterm-sem-worktree "$wts" "$(wts_de "$C")"
+
+# ---- duas-frentes: a mesma pessoa, dois worktrees, dois registros ----
+caso duas Ana ana@exemplo.test
+assumir "$C" "$P.1" > /dev/null
+git -C "$C" worktree add -q --detach "$T/duas-wt2" origin/desenv 2> /dev/null
+saida=$(assumir "$T/duas-wt2" "$P.2")
+confere duas-frentes 0 "$?"
+contem duas-frentes "# Prompt da frente $P.2" "$saida"
+contem duas-frentes "frente: $P.1" "$(frentes "$C" frente)"
+contem duas-frentes "frente: $P.2" "$(frentes "$T/duas-wt2" frente)"
+nao_contem duas-frentes "frente: $P.2" "$(frentes "$C" frente)"
+nao_contem duas-frentes "frente: $P.1" "$(frentes "$T/duas-wt2" frente)"
+confere duas-frentes "frente/$P.1" "$(branch_de "$C")"
+confere duas-frentes "frente/$P.2" "$(branch_de "$T/duas-wt2")"
+plano_final=$(git -C "$O" show "refs/heads/desenv:$PLANO")
+contem duas-frentes "dev_1: Ana" "$plano_final"
+contem duas-frentes "dev_2: Ana" "$plano_final"
+confere duas-frentes "" "$(vazio_tmp)"
+# ---- duas-frentes-passa-no-validador ----
+mkdir -p "$T/duas-val/docs/plans"
+printf '%s\n' "$plano_final" > "$T/duas-val/$PLANO"
+saida=$(cd "$T/duas-val" && sh "$SCRIPTS/verificar-plano.sh" "$PLANO" 2>&1)
+confere duas-frentes-passa-no-validador 0 "$?"
+
+# ---- alvo-numero e alvo-ambiguo ----
+caso numero Ana ana@exemplo.test
+saida=$(assumir "$C" 1)
+confere alvo-numero 0 "$?"
+contem alvo-numero "# Prompt da frente $P.1" "$saida"
+confere alvo-numero "frente/$P.1" "$(branch_de "$C")"
+caso ambiguo Ana ana@exemplo.test
+segundo_plano() {
+  sed -e 's/T-00/T-10/g' -e 's/pedido-de-teste/outro-pedido/' -e 's#src/#lib/#' "$1/$PLANO" > "$1/docs/plans/051226-8-outro-pedido.md"
+}
+mudar_origin "$O" "um segundo plano aberto" segundo_plano
+antes=$(sha_de "$O")
+saida=$(assumir "$C" 1)
+confere alvo-ambiguo 2 "$?"
+contem alvo-ambiguo "$P.1" "$saida"
+contem alvo-ambiguo "051226-8-outro-pedido.1" "$saida"
+confere alvo-ambiguo "$antes" "$(sha_de "$O")"
+saida=$(assumir "$C" 7)
+confere alvo-ambiguo 2 "$?"
+
+# ---- scripts-fora-do-git: origin não tem os scripts; o worktree recebe os do checkout ----
+semear "$T/semente2" "$T/base2.git" 1
+rm -rf "$T/foradogit"
+git clone -q "$T/base2.git" "$T/foradogit" 2> /dev/null
+configurar "$T/foradogit" Ana ana@exemplo.test
+mkdir -p "$T/foradogit/spec/_fontes"
+cp "$SCRIPTS/frentes.sh" "$SCRIPTS/verificar-plano.sh" "$T/foradogit/spec/_fontes/"
+cp -R "$SCRIPTS/frentes" "$T/foradogit/spec/_fontes/frentes"
+rm -f "$T/foradogit"/spec/_fontes/frentes/*.test.sh
+saida=$(assumir "$T/foradogit" "$P.1")
+confere scripts-fora-do-git 0 "$?"
+contem scripts-fora-do-git "# Prompt da frente $P.1" "$saida"
+contem scripts-fora-do-git "dev_1: Ana" "$(git -C "$T/base2.git" show "refs/heads/desenv:$PLANO")"
+confere scripts-fora-do-git "" "$(vazio_tmp)"
+
+# ---- tmpdir-por-link: o TMPDIR é um link (no macOS /var é /private/var): os caminhos físicos batem ----
+caso tmplink Ana ana@exemplo.test
+ln -s "$T/tmp" "$T/tmp-link"
+saida=$(
+  TMPDIR=$T/tmp-link
+  export TMPDIR
+  assumir "$C" "$P.1"
+)
+confere tmpdir-por-link 0 "$?"
+contem tmpdir-por-link "# Prompt da frente $P.1" "$saida"
+contem tmpdir-por-link "dev_1: Ana" "$(git -C "$O" show "refs/heads/desenv:$PLANO")"
+confere tmpdir-por-link "frente/$P.1" "$(branch_de "$C")"
+confere tmpdir-por-link "" "$(vazio_tmp)"
+rm -f "$T/tmp-link"
+
+printf '%d caso(s): %d passaram, %d falharam\n' "$((passou + falhou))" "$passou" "$falhou"
+[ "$falhou" -eq 0 ] && exit 0
+printf '%s' "$falhas"
+exit 1

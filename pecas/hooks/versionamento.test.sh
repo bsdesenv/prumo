@@ -29,7 +29,7 @@ trap 'chmod -R u+w "$tmp"; rm -r "$tmp"' EXIT
 # dirname, entao os dois precisam morar juntos na copia.
 hooks="$tmp/hooks"
 mkdir "$hooks"
-for h in pre-commit commit-msg spec-acompanha pre-push; do
+for h in pre-commit commit-msg spec-acompanha pre-push frente-commit frente-trailer; do
   [ -f "$orig/$h" ] && cp "$orig/$h" "$hooks/$h"
 done
 if [ -f "$hooks/pre-commit" ]; then
@@ -175,9 +175,44 @@ if [ -f "$hooks/pre-commit" ]; then
   rm -r "$hooks/pre-commit.d" backend/extensao.txt
 
   for f in $arquivos; do rm "$f"; done
-  rmdir backend pasta-local
+  rmdir pasta-local/liberada pasta-local backend
 else
   echo "pulado: casos do pre-commit (nao ha pre-commit ao lado do harness)"
+fi
+
+# --- frente-commit, chamada pelo pre-commit antes do filtro de staged (D6a, AC-925) ---
+# Um repo com um arquivo commitado, so apagado no stage: o caso que o filtro de staged deixaria passar.
+# Com o frente-commit ao lado, a saida dele decide antes do filtro; sem frentes.sh ao lado, sai 0.
+if [ -f "$hooks/pre-commit" ] && [ -f "$hooks/frente-commit" ]; then
+  fc="$tmp/fc"
+  mkdir "$fc"
+  (
+    cd "$fc" || exit 1
+    git init -q .
+    git config user.email harness@exemplo.invalid
+    git config user.name harness
+    git config commit.gpgsign false
+    echo base >apagar.txt
+    git add apagar.txt
+    git commit -q --no-verify -m base
+  ) >/dev/null 2>&1
+  # $1 = o pre-commit a rodar. Stage so de apagar: o arquivo sai do indice e nada entra.
+  so_apaga() {
+    (cd "$fc" && git rm -q --cached apagar.txt && sh "$1" >/dev/null 2>"$tmp/err"; r=$?; git reset -q -- apagar.txt; exit $r)
+  }
+  sf="$tmp/sf"
+  mkdir "$sf"
+  cp "$hooks/pre-commit" "$sf/pre-commit"
+  printf '#!/bin/sh\necho "frente-commit de teste" >&2\nexit 1\n' >"$sf/frente-commit"
+  chmod +x "$sf/frente-commit"
+  so_apaga "$hooks/pre-commit"
+  conferir "pre-commit com o frente-commit ao lado e sem frentes.sh segue como era (so apaga)" 0 $?
+  so_apaga "$sf/pre-commit"
+  conferir "pre-commit chama a frente-commit ao lado e obedece a saida dela, antes do filtro (so apaga)" 1 $?
+  grep -q 'frente-commit de teste' "$tmp/err"
+  conferir "pre-commit mostra o que a frente-commit recusou" 0 $?
+else
+  echo "pulado: casos do frente-commit (nao ha pre-commit e frente-commit ao lado do harness)"
 fi
 
 # --- pre-commit com a escolha de versionar (spec/_fontes/kit.json, git.versionar) ---
@@ -290,6 +325,36 @@ if [ -n "$raiz" ] && [ -x "$raiz/node_modules/.bin/commitlint" ]; then
   conferir "commit-msg aceita cabecalho no formato" 0 $?
 else
   pulou=2
+fi
+
+# --- frente-trailer, chamada pelo commit-msg antes do spec-acompanha (D21) ---
+# Cada caso roda numa copia do commit-msg com stubs ao lado: a saida deles mostra a ordem das chamadas.
+if [ -f "$hooks/commit-msg" ] && [ -f "$hooks/frente-trailer" ]; then
+  ct="$tmp/ct"
+  cs="$tmp/cs"
+  mkdir "$ct" "$cs"
+  cp "$hooks/commit-msg" "$ct/commit-msg"
+  cp "$hooks/commit-msg" "$cs/commit-msg"
+  printf '#!/bin/sh\necho "frente-trailer de teste" >&2\nexit 1\n' >"$ct/frente-trailer"
+  printf '#!/bin/sh\nexit 0\n' >"$ct/spec-acompanha"
+  printf '#!/bin/sh\nexit 0\n' >"$cs/frente-trailer"
+  printf '#!/bin/sh\necho "spec-acompanha de teste" >&2\nexit 1\n' >"$cs/spec-acompanha"
+  chmod +x "$ct/frente-trailer" "$ct/spec-acompanha" "$cs/frente-trailer" "$cs/spec-acompanha"
+
+  (cd "$tmp" && sh "$ct/commit-msg" "$tmp/msg-boa") >/dev/null 2>"$tmp/err"
+  conferir "commit-msg chama a frente-trailer ao lado e obedece a saida dela" 1 $?
+  grep -q 'frente-trailer de teste' "$tmp/err"
+  conferir "commit-msg mostra o que a frente-trailer recusou" 0 $?
+
+  (cd "$tmp" && sh "$hooks/commit-msg" "$tmp/msg-boa") >/dev/null 2>&1
+  conferir "frente-trailer-sem-miolo-passa: sem frentes.sh ao lado, o commit-msg segue e passa" 0 $?
+
+  (cd "$tmp" && sh "$cs/commit-msg" "$tmp/msg-boa") >/dev/null 2>"$tmp/err"
+  conferir "commit-msg-segue-chamando-spec-acompanha: com a frente-trailer passando, o spec-acompanha ainda roda" 1 $?
+  grep -q 'spec-acompanha de teste' "$tmp/err"
+  conferir "commit-msg-segue-chamando-spec-acompanha: a recusa vem do spec-acompanha" 0 $?
+else
+  echo "pulado: casos do frente-trailer (nao ha commit-msg e frente-trailer ao lado do harness)"
 fi
 
 # --- spec-acompanha, spec versionada (modo stage) ---

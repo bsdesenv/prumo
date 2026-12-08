@@ -2,10 +2,10 @@
 
 > **Antes da T-900: um juiz Opus só sobre a emenda 3 (`git diff e084a47 -- docs/plans/051226-2-frentes-sem-brecha.md`), com as lentes de trava e coerência, teto de 12 turnos e até 6 achados. A triagem é da sessão, e as correções vão a um pleno. Sem cruzado e sem fechamento, salvo bloqueio. É o contraditório proporcional, decisão do dono em 06/12/2026; os 13 juízes da rodada de 05/12 caíram no limite sem veredito.**
 >
-> 05/12/2026 · kit `prumo` · arquivo vivo · status: aprovado em 05/12/2026 · devs: 2 · frentes 0, 1 e 2 ·
+> 05/12/2026 · kit `prumo` · arquivo vivo · status: concluído em 07/12/2026 · devs: 2 · frentes 0, 1 e 2 ·
 > depois: 051226-1-orientar-o-uso (D12) ·
 > derivados: 051226-2-frentes-sem-brecha/ (D19) ·
-> pode sair: não — proposto, nada executado ·
+> pode sair: sim — concluído em 07/12/2026 ·
 > Pedido do dono: dividir o trabalho entre N devs e N frentes, em um ou vários planos ao mesmo tempo,
 > sem brecha, por mecanismo do kit testado, valendo para todo projeto que instala o prumo. Nasce das
 > provas da fase do [041226-5](041226-5-componentes-do-atualizar.md), em que duas frentes rodaram em
@@ -46,7 +46,7 @@ o CI de todos os runs e o `ci --fechar` (D16), quando se comunica (D17), a cita�
   toda escrita por Bash; o índice do git pega.
 - O Bash na `trava-frente` cedo: só as ferramentas de arquivo dão o caminho exato (D6a). O Bash fica com o
   commit. A leitura de Bash da `trava-frente` é só a da regra de quem grava a frente (D4), a do registro pelo subagente (AC-931) e a das brechas do commit pelo subagente (AC-924), que não olham arquivo.
-- A barreira no subagente contra as brechas do commit (`--no-verify`, `-c core.hooksPath=`, `-qnm`, `commit-tree`, `update-ref`, `GIT_CONFIG_*` e `git config ... hookspath`, AC-924) é melhor esforço: a garantia é a faixa antes do push (D13), que confere o que a barreira deixar passar.
+- A barreira no subagente contra as brechas do commit (`--no-verify` e as abreviações que o git aceita, como `--no-veri`, também no valor de `-c alias.*`; `-c core.hooksPath=`, `-qnm`, `commit-tree`, `update-ref`, `GIT_CONFIG_*` e `git config ... hookspath`, AC-924) é melhor esforço: a garantia é a faixa antes do push (D13), que confere o que a barreira deixar passar.
 - O `git commit --no-verify` e o projeto sem `core.hooksPath`: o instalador pergunta e guarda a resposta
   (`instalador/git.py:224-247`), e o escape é decisão explícita do dev. Sem o hook do git, sobram a camada cedo (ferramentas de arquivo) e a faixa não enviada, na condução e no `pode-sair` (D13).
 - As barreiras no subagente valem só no Claude Code: a regra de quem grava a frente (D4), o `git commit
@@ -85,9 +85,9 @@ Cada linha foi conferida com `grep -n` nesta árvore.
   `pecas/spec/templates/convencoes.md:170-205` não fala do título pendente nem de quando nasce o título
   da versão.
 - **E7. O condutor da sessão pesada é do tipo `etapa`, e a `etapa` não chama outra.**
-  `pecas/spec/SKILL.md:147` manda a condução a um subagente `etapa`; a regra 13 da peça proíbe
+  `pecas/spec/SKILL.md:149` (a sessão pesada) manda a condução a um subagente `etapa`; a regra 13 da peça proíbe
   (`pecas/claude/agents/etapa.md:45`, `manutencao/agentes/etapa.md:39`, `pecas/opencode/agents/etapa.md:51`).
-  Na fase, o condutor rodou a etapa 11 ele mesmo. E o `pecas/spec/SKILL.md:146` já diz que o OpenCode tem
+  Na fase, o condutor rodou a etapa 11 ele mesmo. E o `pecas/spec/SKILL.md:148` já diz que o OpenCode tem
   profundidade 1 (medido no opencode 1.19.5).
 - **E8. A skill diz duas coisas do arquivo do plano.** `pecas/spec/SKILL.md:53`: o plano é histórico e a
   feature é o estado vivo; `:124`: o arquivo vivo é o plano que a fase lê e atualiza.
@@ -128,8 +128,8 @@ em duas frentes. A divisão:
   `feature.md` que a T-907 acerta), a correção do worktree na trava de genérico (T-925), o `--help` que não grava, dos três scripts de manutenção (T-908), os contratos (T-900), a prova de profundidade do condutor (T-901),
   todo registro (T-902) e as cascas do commit, a do índice e a do rodapé (T-903): `maquina.json`, `pecas/claude/settings.json`,
   `instalador/modelos.py`, `manutencao/ligar-no-kit.py`, os testes de manifesto e de modelos, o condutor
-  inteiro (fontes e geradas), as cascas fixas dos mecanismos (item 8 de "O que a T-900 congela") e a
-  chamada nos dois `pre-commit` e nos dois `commit-msg`. Depois da T-903, nenhuma outra tarefa deste plano toca esses arquivos, com uma exceção: a T-908, que depende da T-902 e só mexe no tratamento de argumento do `manutencao/ligar-no-kit.py` e no teste dele. O
+  inteiro (fontes e geradas), as cascas fixas dos mecanismos (item 8 de ## Contratos) e a
+  chamada nos dois `pre-commit` e nos dois `commit-msg`. Depois da T-903, nenhuma outra tarefa deste plano toca esses arquivos, com uma exceção: a T-908, que depende da T-902 e só mexe no tratamento de argumento do `manutencao/ligar-no-kit.py` e no teste dele. A T-927 (a aposentadoria de arquivo que o kit já entregou: a lista `aposentadas` do `maquina.json`, o `atualizar.py`, o `instalador/` e o `tests/atualizar.test.py`) é da frente 0 e vem antes da T-902, que depende dela. O
   validador é da fundação porque o `prompts.sh` lê o plano por ele (T-907), e a T-910 e a T-911 escrevem os
   mesmos arquivos: um arquivo não fica em duas frentes.
 - **Frente 1, os mecanismos:** o resto do miolo do `frentes.sh`
@@ -164,8 +164,11 @@ em duas frentes. A divisão:
   aprovação. **Conflito com plano proposto:** um conflito de dono ou de id entre um plano proposto e um plano
   em execução reprova só o proposto, e a mensagem manda o proposto declarar `depois: <plano>` ou mudar. O plano
   em execução nunca reprova por causa de proposta nova, e o proposto que declara `depois: <plano em execução>`
-  não reprova pelo conflito com esse plano (D12). O `--donos`, o commit e a trava continuam olhando só os
-  planos **em execução** (`aprovado`; nas features, só `em-implementacao`, porque `pronta` é proposto, AC-927); o plano inválido não entra, porque o validador o reprova por conta própria (AC-930):
+  não reprova pelo conflito com esse plano (D12). **Conflito de dono ou de id entre dois planos em execução é
+  erro de montagem: reprova os dois, como `FALHA` (nunca `AVISO`), e a mensagem de cada lado manda declarar
+  `depois: <o outro plano>` ou mudar o arquivo ou o id.** Os dois só convivem se um declara `depois:` o outro
+  (D12): então o citado sai verde e o que declara também. O `--donos`, o commit e a trava continuam olhando só os
+  planos **em execução** (`aprovado`; nas features, só `em-implementacao`, porque `pronta` é proposto, AC-927); o plano inválido não entra, e inválido é também o plano que a conferência conjunta reprova (conflito sem ordem, ciclo de `depois:`, começou antes da hora): o `--donos` o deixa de fora e diz a causa no stderr, com os dois planos e o arquivo em conflito (AC-930), sem mudar o formato do stdout. O plano que **espera** (D12) também não entra:
   plano só proposto não bloqueia a escrita de ninguém. O validador confere cada plano sozinho, como hoje, e
   depois todos os abertos juntos. A pasta de planos é a de hoje nos projetos (`spec/features/` e
   `docs/plans/`); no kit, `docs/plans/`. Plano sem linha de status, ou sem bloco `plano`, não entra no
@@ -270,7 +273,7 @@ em duas frentes. A divisão:
 - **D10. O condutor da sessão pesada deixa de ser do tipo `etapa`:** peça nova `condutor`, no degrau pleno,
   que só conduz o laço (retomar do validador, uma `etapa` nova por etapa, retorno curto, as paradas de
   sempre). **Antes, a T-901 mede de fato** se sessão → condutor → etapa → executor funciona, nos dois runtimes,
-  com agentes descartáveis (o `pecas/spec/SKILL.md:146` já diz que o OpenCode tem profundidade 1; a T-901 mede
+  com agentes descartáveis (o `pecas/spec/SKILL.md:148` já diz que o OpenCode tem profundidade 1; a T-901 mede
   mesmo assim, e escreve uma linha de medida por runtime). A T-902, que escreve o condutor, depende da T-901.
   Runtime que não permite fica com a saída que a medida mostrar, escrita na skill. O mapa de degraus passa a
   ter uma fonte só: o `ligar-no-kit.py` importa o de `instalador/modelos.py` (E11).
@@ -280,8 +283,7 @@ em duas frentes. A divisão:
   `CHANGELOG.md` compartilhado passa; o `pode-sair` recusa enquanto um diz não; duas frentes de um plano só
   escrevem cada uma na sua subseção e o rebase de uma sobre a outra não dá conflito. E um projeto de um dev
   só, com um plano aberto, sai igual ao de hoje.
-- **D12. A ordem entre planos: `depois: <plano>`.** Campo opcional do bloco `plano`. O validador recusa um plano em execução (`aprovado`; nas features, `em-implementacao`, AC-927) enquanto o plano citado estiver aberto; o plano
-  só proposto passa. A condução já para no validador (a skill manda rodá-lo antes de cada etapa), e a skill
+- **D12. A ordem entre planos: `depois: <plano>`.** Campo opcional do bloco `plano`; a prosa `> ... · depois: <plano> (...)` da linha de cabeçalho do arquivo vivo não conta. **Esperar:** o plano em execução (`aprovado`; nas features, `em-implementacao`, AC-927) que declara `depois: X` com X aberto **espera**. Enquanto nenhuma tarefa dele começou (todas `pendente`), é verde, não entra no `--donos` (não é dono de nada enquanto espera) e não conflita com X, nem com quem X espera, em dono ou em id (a ordem vale pela cadeia de `depois:`). Com X aberto e uma tarefa dele `em-andamento` ou `concluida`, reprova dizendo o plano citado (começou antes da hora): é o caso `depois-reprova`. O citado concluído passa (`depois-concluido-passa`), e o plano só proposto passa. **Ciclo:** o `depois:` que volta a si por planos abertos reprova os planos do ciclo, dizendo o ciclo (`a -> b -> a`). **Sem ordem:** dois planos em execução que escrevem o mesmo arquivo, ou repetem um id, reprovam os dois (D1). A condução já para no validador (a skill manda rodá-lo antes de cada etapa), e a skill
   diz a regra. **Este plano declara `depois: 051226-1-orientar-o-uso`:** o 051226-1-orientar-o-uso está aberto e escreve `pecas/spec/SKILL.md`,
   `tests/skill-spec.test.py` e `docs/DOCUMENTACAO.md`, como a T-921, a T-922 e a T-924. Como este plano cria o
   campo, a ordem com o 051226-1-orientar-o-uso vale por este texto até a T-910, e a T-900 não começa com o 051226-1-orientar-o-uso aberto.
@@ -373,13 +375,15 @@ em duas frentes. A divisão:
   frente, `git log --grep '^Frente: <id>$'`. Como traz o `dev_<n>`, o `assumir` gera o README de novo e o põe no mesmo
   commit da linha `dev_<n>`. O hash da conferência (`prompts --hash`, D15) cobre só os prompts, então o `assumir` não
   invalida a conferência; e o `assumir` e o `pode-sair` conferem só os prompts (`--so-prompts`): README velho acusa o
-  `--conferir`, mas não bloqueia frente nem versão.
+  `--conferir`, mas não bloqueia frente nem versão. O rodapé `Frente:` só nasce com a T-909, que corre junto das primeiras
+  tarefas das frentes 1 e 2: os commits feitos antes de ela chegar à `origin` ficam sem `Frente:`, e o `git log --grep` do README
+  sai incompleto até lá; vale como lista completa depois da T-909, e nenhum commit antigo se reescreve.
 - **D21. O rodapé do commit** (emenda 3). Todo commit cujo assunto tem um `T-NNN` de plano aberto (D1) ganha os trailers
   `Plano: <plano>` e, com `devs` 2 ou mais, `Frente: <frente>` (item 2). Quem grava é o hook do commit-msg, por `git
   interpret-trailers --in-place`; o agente nunca os digita. A fonte é o `verificar-plano.sh --dados` pelo `T-NNN`, e não o
   registro da sessão, que só serve de conferência: com frente gravada (o registro que vale, item 3) e o `T-NNN` de outra
   frente, o hook recusa com saída 1 e `T-NNN é da frente X; esta pasta está na frente Y`. Assunto sem `T-NNN`, ou com um
-  `T-NNN` que nenhum plano aberto tem: nada muda. Mais de um `T-NNN` de frentes diferentes no mesmo assunto: recusa (um
+  `T-NNN` que nenhum plano aberto tem: nada muda. O `T-NNN` do assunto se acha com fronteira à esquerda (item 16), e a chave de ticket de outro sistema, como `CHAT-905`, não conta: o commit passa sem mudar. Mais de um `T-NNN` de frentes diferentes no mesmo assunto: recusa (um
   commit por tarefa). O commit do `assumir` leva o `Frente:` e o `Plano:`, gravados por ele (D15). O merge por squash já é
   recusado (AC-926), então os trailers sobrevivem. A casca (`pecas/hooks/frente-trailer`, T-903) fica na frente 0 e o
   miolo (`frentes/trailer.sh`, T-909) na frente 1. **Com um dev só e um plano aberto o commit com `T-NNN` ganha só o
@@ -387,18 +391,20 @@ em duas frentes. A divisão:
 - **D22. Outra falha do `gh run list`** (emenda 3). A falha que não é de login (D16 b: rede, limite da API, repositório
   sem acesso, saída diferente de 0 sem mensagem de login) dá `ci: sem conferência (<primeira linha do erro>)`, e não `sem
   gh`. No `ci` simples sai 0 e imprime a linha (a etapa a põe no PROVA e o fechamento, na `## Execução`). No `ci
-  --esperar` (duas ou mais frentes) e no `ci --fechar` conta como pendente e tenta de novo no ciclo seguinte; no teto sai 4
-  com a linha. O `ci --esperar` com uma frente age como o `ci` simples. O `pode-sair` recusa, como recusa pendente. A T-913
+  --esperar` (duas ou mais frentes) e no `ci --fechar` conta como pendente e tenta de novo no ciclo seguinte (a falha de rede e de limite costuma passar); no
+  teto da chamada sai 0 com a linha `ci: sem conferência (<erro>)`, como o `sem gh`, e não 4: o `sem conferência` não é
+  pendente de run, e a falha persistente (403 de token sem `actions:read`, 404) não rende os 20 minutos de espera, só um
+  teto. Quem recusa é o `pode-sair`, como recusa pendente; o 4 fica para o `pendente` de run. O `ci --esperar` com uma
+  frente age como o `ci` simples. A T-913
   implementa, com um caso de teste por comando.
 - **D23. O `comunicar` sem a ref da integração** (emenda 3). As três formas (`comunicar`, `--mesmo` e `--fechado`) leem a
   base por `git merge-base HEAD origin/<integracao>` (D5). Sem a ref depois do `git fetch`, saem 1 com `escreva
   integracao: no convencoes.md`, como a `faixa`, sem gravar nada e sem inventar o `@`. A T-912 prova (caso
   `comunicar-sem-ref`).
 
-## O que a T-900 congela
+## Contratos
 
-A T-900 escreve, neste arquivo, a seção `## Contratos`, e no `feature.md` os campos novos. O conteúdo é o
-que as decisões acima fixam, mais o que as tarefas seguintes leem sem reabrir:
+Congelado pela T-900. O conteúdo é o que as decisões acima fixam, mais o que as tarefas seguintes leem sem reabrir; mudar o que esta seção fixa é do dono (K1):
 
 1. **O bloco `plano` e o arquivo vivo.** Os campos opcionais `compartilhados:` (caminhos exatos, sem glob) e
    `depois: <plano>` (o id do plano, D12); a seção `## Comunicados` e a seção `## Execução`, que com `devs`
@@ -438,7 +444,7 @@ que as decisões acima fixam, mais o que as tarefas seguintes leem sem reabrir:
      marca `lido`, uma linha `<id> → <destino>: <texto>` seguida das referências `mesmo caso`; atualiza a
      marca. Sem novidade, `sem comunicados novos`. Saída 0; sem frente gravada, saída 1.
    - `ci`: imprime uma linha `ci: verde|vermelho|pendente|sem CI|sem run (<sha curto>)`, `ci: sem gh (pulado)` (D16) ou `ci: sem conferência (<primeira linha do erro>)` (D22). Saída 0 em `verde`,
-     `sem CI`, `sem run`, `sem gh` e `sem conferência`, 1 em `vermelho` e 0 em `pendente` sem espera, com `ci: pendente (sem espera)`. A fonte é o item 11. `ci --esperar`: com duas ou mais frentes abertas, consulta a cada 60 segundos até o teto da chamada, sem imprimir leitura intermediária, e imprime só a linha final: `ci: verde|vermelho|pendente (<sha>)`; sai 4 no teto da chamada (`PRUMO_CI_TETO`, padrão 540 segundos, 9 minutos, abaixo dos 10 do Bash do Claude Code), e a etapa repete a chamada até somar 20 minutos, e só então sai com STATUS bloqueado e o motivo `CI pendente`. Com uma frente, `ci --esperar` não espera: imprime `ci: pendente (sem espera)` e sai 0 de imediato (AC-929). O intervalo e o teto da chamada vêm de `PRUMO_CI_INTERVALO` e `PRUMO_CI_TETO` (padrão 60 e 540 segundos), e o teste os troca. `ci --fechar` (D16): espera como o `--esperar`, com o mesmo `PRUMO_CI_INTERVALO` e o mesmo teto da chamada (`PRUMO_CI_TETO`, saída 4), **também com uma frente**; a condução repete a chamada até somar 20 minutos. Lê `git rev-parse HEAD` (o `--esperar` com duas ou mais frentes também; com uma frente ele segue como está, sem esperar, AC-929): depois de `git fetch origin <integracao>`, o HEAD fora da `origin/<integracao>` imprime `ci: não enviado (<sha curto>)` e sai 1 (a condução envia como a skill manda, `pecas/spec/SKILL.md:128`, e repete; sem permissão de push, STATUS bloqueado); o HEAD enviado e sem run espera até 3 ciclos do intervalo e então imprime `ci: sem run (<sha>)`, saída 0. Imprime só a linha final e sai 0 em `verde`, `sem CI`, `sem run` e `sem gh` (o fechamento grava a linha tal qual na `## Execução`, e o `pode-sair` é quem recusa `sem run`, `sem gh` e pendente), 1 em `vermelho` e `não enviado`, e 4 em `pendente` no teto. Com `sem conferência` (D22), o `--esperar` (duas ou mais frentes) e o `--fechar` contam a leitura como pendente e tentam de novo no ciclo seguinte, e no teto imprimem `ci: sem conferência (<erro>)` e saem 4; o `--esperar` de uma frente age como o `ci` simples.
+     `sem CI`, `sem run`, `sem gh` e `sem conferência`, 1 em `vermelho` e 0 em `pendente` sem espera, com `ci: pendente (sem espera)`. A fonte é o item 11. `ci --esperar`: com duas ou mais frentes abertas, consulta a cada 60 segundos até o teto da chamada, sem imprimir leitura intermediária, e imprime só a linha final: `ci: verde|vermelho|pendente (<sha>)`; sai 4 no teto da chamada (`PRUMO_CI_TETO`, padrão 540 segundos, 9 minutos, abaixo dos 10 do Bash do Claude Code), e a etapa repete a chamada até somar 20 minutos, e só então sai com STATUS bloqueado e o motivo `CI pendente`. Com uma frente, `ci --esperar` não espera: imprime `ci: pendente (sem espera)` e sai 0 de imediato (AC-929). O intervalo e o teto da chamada vêm de `PRUMO_CI_INTERVALO` e `PRUMO_CI_TETO` (padrão 60 e 540 segundos), e o teste os troca. `ci --fechar` (D16): espera como o `--esperar`, com o mesmo `PRUMO_CI_INTERVALO` e o mesmo teto da chamada (`PRUMO_CI_TETO`, saída 4), **também com uma frente**; a condução repete a chamada até somar 20 minutos. Lê `git rev-parse HEAD` (o `--esperar` com duas ou mais frentes também; com uma frente ele segue como está, sem esperar, AC-929): depois de `git fetch origin <integracao>`, o HEAD fora da `origin/<integracao>` imprime `ci: não enviado (<sha curto>)` e sai 1 (a condução envia como a skill manda, `pecas/spec/SKILL.md:128`, e repete; sem permissão de push, STATUS bloqueado); o HEAD enviado e sem run espera até 3 ciclos do intervalo e então imprime `ci: sem run (<sha>)`, saída 0. Imprime só a linha final e sai 0 em `verde`, `sem CI`, `sem run` e `sem gh` (o fechamento grava a linha tal qual na `## Execução`, e o `pode-sair` é quem recusa `sem run`, `sem gh` e pendente), 1 em `vermelho` e `não enviado`, e 4 em `pendente` no teto. Com `sem conferência` (D22), o `--esperar` (duas ou mais frentes) e o `--fechar` contam a leitura como pendente e tentam de novo no ciclo seguinte, e no teto da chamada imprimem `ci: sem conferência (<erro>)` e saem 0, como o `sem gh` (não 4: a condução não repete a chamada por 20 minutos uma falha persistente, e o `pode-sair` é quem recusa); o 4 fica para o `pendente` de run; o `--esperar` de uma frente age como o `ci` simples.
    - `faixa`: faz `git fetch` da branch de integração e confere os commits de `HEAD --not origin/<integracao>` (a branch da linha `integracao:` do `convencoes.md`, ou `desenv` quando a linha falta; nunca `@{u}` nem a branch local) contra o `--donos`, com a regra e a mensagem do `indice` (item 7). Saída 0 em silêncio quando nenhum arquivo é de outra frente aberta; 1 com uma linha por arquivo. Sem frente gravada e com duas ou mais em execução, se a ref `origin/<integracao>` não existe depois do fetch, sai 1 com `escreva integracao: no convencoes.md`, com duas ou mais frentes em execução. Sem frente gravada e com duas ou mais em execução, vale a regra do `indice`; com um dev só, 0 em silêncio (AC-924).
    - `pode-sair`: uma linha `<plano>: sim|não — <motivo>` por plano aberto com commit desde a última tag,
      `<plano>: falta a linha pode sair` quando falta, `CHANGELOG.md: título <versão> sem tag` quando for o
@@ -459,11 +465,11 @@ que as decisões acima fixam, mais o que as tarefas seguintes leem sem reabrir:
    proposto); com um só plano aberto, a saída é a de hoje, byte a byte. `--donos` imprime, por arquivo de
    tarefa não concluída (`pendente` ou `em-andamento`) de plano em execução, `<arquivo>\t<plano>\t<T-NNN>\t<frente>`
    (e `compartilhado` no lugar do plano quando o arquivo está em `compartilhados:` dos dois lados); o arquivo
-   do próprio plano não aparece. Plano inválido não aparece (AC-930), e os planos em execução são `aprovado` e, nas features, `em-implementacao` (AC-927). `--ids` imprime `maior id em uso: T-NNN; o plano novo começa em T-<centena>`,
+   do próprio plano não aparece. Plano inválido não aparece (AC-930), e inválido inclui o que a conferência conjunta reprova (conflito sem ordem, ciclo, começou antes da hora): a causa vai ao stderr, com os dois planos e o arquivo, e o stdout não muda; o plano que espera o citado em `depois:` (D12) também não aparece. Os planos em execução são `aprovado` e, nas features, `em-implementacao` (AC-927). `--ids` imprime `maior id em uso: T-NNN; o plano novo começa em T-<centena>`,
    sobre todos os planos com bloco `plano`. Colisão de id: entre abertos, `FALHA` com os dois planos; com
    concluído, `AVISO`, só na conferência conjunta. Entre um proposto e um em execução (dono ou id), `FALHA` só no
-   proposto, com a mensagem `depois: <plano>` ou mudar; o em execução sai como antes. `depois: <plano>` com o plano citado aberto e este em
-   execução: `FALHA` dizendo o plano citado. A subseção `### Frente <n>` de `## Comunicados` com entrada de
+   proposto, com a mensagem `depois: <plano>` ou mudar; o em execução sai como antes. Entre dois em execução, `FALHA` nos dois, e cada mensagem manda declarar `depois: <o outro>` (neste plano, ou no outro) ou mudar; com `depois:` entre eles, os dois passam. `depois: <plano>` com o plano citado aberto e este em
+   execução: espera (verde, fora do `--donos`, sem conflito com o citado) enquanto nenhuma tarefa dele começou; com tarefa `em-andamento` ou `concluida`, `FALHA` dizendo o plano citado. Ciclo de `depois:` entre planos abertos: `FALHA` nos planos do ciclo, dizendo o ciclo. A subseção `### Frente <n>` de `## Comunicados` com entrada de
    outra frente: `FALHA`. O mesmo nome no `dev_<n>` de duas ou mais frentes passa, e o campo `compartilhados:` é
    aceito no bloco `plano` (T-907). `verificar-plano.sh --dados <plano>` só imprime, separado por tabulação:
    `devs <n>`; `aberto sim|nao` (o aberto do D1: bloco `plano`, status `proposto` ou `aprovado` e ao menos uma tarefa não concluída); `compartilhados <caminhos separados por vírgula, ou ->`; `dev <n> <nome, ou ->`, uma linha por frente de 1 a `devs`; e, por tarefa, na ordem do bloco,
@@ -643,7 +649,7 @@ que as decisões acima fixam, mais o que as tarefas seguintes leem sem reabrir:
     (d) `## Commits de uma frente`, o `git log --grep '^Frente: <id>$'` de cada frente de 1 a `devs` (o rodapé é o item 16).
 16. **O rodapé do commit (D21).** A cadeia é `pecas/hooks/commit-msg` e `.githooks/commit-msg` → `pecas/hooks/frente-trailer
     "$1"` (casca, frente 0) → `frentes.sh trailer "$1"` → `frentes/trailer.sh` (miolo, frente 1). O miolo: (1) lê o assunto
-    (a primeira linha) e acha os `T-[0-9]+`; sem nenhum, sai 0 sem mexer; (2) para cada um, roda `verificar-plano.sh --dados`
+    (a primeira linha) e acha os `T-NNN` com fronteira à esquerda, `grep -oE '(^|[^[:alnum:]_-])T-[0-9]+' | grep -oE 'T-[0-9]+'` (`CHAT-905`, chave de ticket, não é `T-905`; a fronteira só olha para trás, porque uma à direita consumiria o separador e perderia o `T-906` de `T-905 T-906`); sem nenhum, sai 0 sem mexer; (2) para cada um, roda `verificar-plano.sh --dados`
     nos planos da pasta dos planos com `aberto sim` e acha o plano, o `devs` e a frente (`<plano>` com `devs: 1`,
     `<plano>.<n>` com 2 ou mais, item 2); `T-NNN` sem plano aberto, sai 0 sem mexer; `T-NNN` em mais de um plano aberto, ou
     de frentes diferentes no mesmo assunto, sai 1 e diz quais; (3) com frente gravada que vale (`frentes.sh frente`, item 3)
@@ -663,7 +669,7 @@ que as decisões acima fixam, mais o que as tarefas seguintes leem sem reabrir:
 Verificação:
 1. `test -z "$(for t in 'compartilhados:' 'depois:' 'mesmo caso:' 'fechado:' 'pode sair:' '### Frente'; do grep -qF -- "$t" pecas/spec/templates/feature.md || echo "$t"; done)"` (sem saída e código 0; antes da T-900 imprime os seis termos que faltam e sai 1)
 2. `awk '/^## /{f=($0 ~ /^## Contratos/)} f' docs/plans/051226-2-frentes-sem-brecha.md | grep -c "frentes.sh comunicar\|frentes.sh indice\|OUTRA FRENTE:\|prumo-frente\|apply_patch"` (5 ou mais; só a seção conta, e antes da T-900 a seção não existe e o número é 0)
-3. `test -z "$(for t in 'ci --fechar' 'sem gh (pulado)' 'sem run' '@<sha curto da base>' 'sem conferência (<primeira linha do erro>)' 'frente-trailer' 'frente-<n>/prompt.md' 'git log --grep'; do awk '/^## /{f=($0 ~ /^## Contratos/)} f' docs/plans/051226-2-frentes-sem-brecha.md | grep -qF -- "$t" || echo "$t"; done)"` (sem saída e código 0; antes da T-900 a seção não existe e imprime os quatro termos)
+3. `test -z "$(for t in 'ci --fechar' 'sem gh (pulado)' 'sem run' '@<sha curto da base>' 'sem conferência (<primeira linha do erro>)' 'frente-trailer' 'frente-<n>/prompt.md' 'git log --grep'; do awk '/^## /{f=($0 ~ /^## Contratos/)} f' docs/plans/051226-2-frentes-sem-brecha.md | grep -qF -- "$t" || echo "$t"; done)"` (sem saída e código 0; antes da T-900 a seção não existe e imprime os oito termos)
 
 #### AC-901 — A obra: o validador confere os planos abertos juntos (D1)
 - Dado dois planos abertos na mesma pasta, com tarefas que não se conflitam
@@ -799,12 +805,12 @@ Verificação:
 #### AC-911 — O condutor tem peça própria, e a cadeia foi medida (D10)
 - Então existe a peça `condutor` no degrau pleno, gerada para os dois runtimes, que só conduz o laço e manda cada etapa a uma `etapa` nova
 - E o `## Execução` traz as duas linhas de medida da cadeia sessão → condutor → etapa → executor, uma por runtime, e a skill diz a saída para o runtime que não a permite
-- E o mapa de degraus tem uma fonte só: o `ligar-no-kit.py` importa o de `instalador/modelos.py`
+- E o mapa de degraus tem uma fonte só: o `ligar-no-kit.py` importa o de `instalador/modelos.py` (o `AGENTES_POR_PAPEL`), monta o do Claude sem o `navegador.md`, que depende do MCP do Chrome e só existe com o opcional, e o conjunto montado passa de quatro agentes a cinco, com o condutor, no degrau pleno
 
 Verificação:
 1. `test -f pecas/claude/agents/condutor.md && test -f pecas/opencode/agents/condutor.md && python3 manutencao/gerar-agentes.py --verificar && python3 tests/agentes.test.py && python3 tests/modelos.test.py` (código 0; os dois `test -f` só passam depois da T-902)
 2. `grep -c '^Medida da cadeia (' docs/plans/051226-2-frentes-sem-brecha.md` (2, escritas só pela T-901) e `grep -c 'subagent_type: condutor' pecas/spec/SKILL.md` (1 ou mais, depois da T-922) e `python3 tests/skill-spec.test.py` (o condutor no lugar do subagente `etapa`, com a saída do runtime que não aninha)
-3. `python3 tests/ligar-no-kit.test.py && ! grep -n '^AGENTES = {' manutencao/ligar-no-kit.py`
+3. `python3 tests/ligar-no-kit.test.py && grep -q AGENTES_POR_PAPEL manutencao/ligar-no-kit.py && ! grep -qE '"(mecanico|levantamento|etapa)": *"(leve|principal)"' manutencao/ligar-no-kit.py` (a segunda parte pega a cópia do mapa em qualquer forma, `AGENTES = dict(...)` inclusive; o caso do `ligar-no-kit.test.py` confere os cinco agentes, sem o navegador)
 
 #### AC-912 — Guarda de regressão: um dev só, um plano aberto, não vê diferença (D11)
 - Dado um projeto com `devs: 1` e um só plano aberto
@@ -849,7 +855,7 @@ Verificação:
 
 Verificação:
 1. `grep -c 'frentes.sh frente' pecas/spec/SKILL.md` (1 ou mais; hoje 0) e `python3 tests/skill-spec.test.py` (casos do arquivo vivo, do registro, dos comunicados, do CI, do `pode sair`, dos ids e do `depois:`)
-2. `grep -c "frentes.sh" pecas/spec/templates/roteamento.md docs/DOCUMENTACAO.md README.md` (cada arquivo com 1 ou mais) e `sh pecas/scripts/verificar-documentacao.sh` e `sh pecas/scripts/verificar-template.sh`
+2. `grep -c "frentes.sh" pecas/spec/templates/roteamento.md docs/DOCUMENTACAO.md README.md` (cada arquivo com 1 ou mais) e `python3 manutencao/verificar-links.py && test -z "$(for c in $(grep -ohE '(pecas|manutencao|tests|instalador)/[A-Za-z0-9_./-]+\.(sh|py|md|json|yml|mjs)' docs/DOCUMENTACAO.md README.md CHANGELOG.md ATUALIZAR.md | sort -u); do [ -e "$c" ] || echo "$c"; done)"` e `sh pecas/scripts/verificar.test.sh` (no kit os dois `verificar-*.sh` de `pecas/scripts/` são modelo de projeto e saem 1; o que o kit prova é o link e a citação de caminho da doc e a régua do modelo nas fixtures, Emenda 5)
 3. `grep -n "Frentes sem brecha" CHANGELOG.md`
 
 #### AC-915 — A trava de escrita só soma casos: o teste não perde nenhum (D8)
@@ -912,8 +918,8 @@ Verificação:
 #### AC-920 — A ordem entre planos: o depois (D12)
 - Dado um plano em execução com `depois: <plano>` e o plano citado ainda aberto
 - Quando o validador roda
-- Então ele reprova e diz o plano citado; o plano só proposto com `depois:` passa, e o citado concluído passa
-- E a skill diz a regra do `depois:`, e este plano declara `depois: 051226-1-orientar-o-uso` pelo texto até a T-910
+- Então o plano que já começou (tarefa `em-andamento` ou `concluida`) reprova e diz o plano citado; o que ainda não começou espera e passa, o plano só proposto com `depois:` passa, e o citado concluído passa; o ciclo de `depois:` reprova
+- E a skill diz a regra do `depois:`, e este plano declara `depois: 051226-1-orientar-o-uso` no bloco `plano`, a partir da T-910
 
 Verificação:
 1. `grep -q 'depois-reprova' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh` (casos `depois-reprova`: saída 1 com o plano citado na linha `FALHA`; `depois-proposto-passa` e `depois-concluido-passa`: saída 0)
@@ -952,14 +958,14 @@ Verificação:
 - Dado dois planos abertos, a frente 1 gravada e um commit ainda não enviado que traz arquivo só da frente 2
 - Quando se roda `sh pecas/scripts/frentes.sh faixa` e depois `sh pecas/scripts/frentes.sh pode-sair`
 - Então a faixa sai 1 com a mensagem do item 7, uma linha por arquivo, e o `pode-sair` sai 1 com a linha `faixa:`
-- E com duas ou mais frentes abertas, no Claude Code, o subagente que roda `git commit --no-verify`, `git -c core.hooksPath= commit`, `git commit-tree` ou `git update-ref` é barrado com saída 2, e também `git commit -qnm`, a chave `core.hooksPath` sem caixa, as variáveis `GIT_CONFIG_*` e `git config ... hookspath` (melhor esforço: a garantia é a faixa); com uma frente, passa
+- E com duas ou mais frentes abertas, no Claude Code, o subagente que roda `git commit --no-verify` (ou a abreviação que o git aceita, `git commit --no-veri`, ou `git -c alias.ci="commit --no-verify" ci`), `git -c core.hooksPath= commit`, `git commit-tree` ou `git update-ref` é barrado com saída 2, e também `git commit -qnm`, a chave `core.hooksPath` sem caixa, as variáveis `GIT_CONFIG_*` e `git config ... hookspath` (melhor esforço: a garantia é a faixa); com uma frente, passa
 - A faixa confere `HEAD --not origin/<integracao>`, depois de um `git fetch`, nunca `@{u}` nem a branch local: com a branch sem upstream e a `desenv` local atrasada, commit já integrado não é pego (caso `faixa-desenv-atrasada`); a branch é a da linha `integracao:` do `convencoes.md`, e sem a linha, `desenv`; se a ref não existe, sai 1 com `escreva integracao: no convencoes.md` (caso `faixa-sem-ref`)
 - E no OpenCode, onde não há a barreira do subagente, um commit com `--no-verify` que traz arquivo de outra frente passa no commit, e a `faixa` antes do push sai 1 com a linha `faixa: <arquivo>`
 
 Verificação:
 1. `grep -q 'faixa-barra' pecas/scripts/frentes/indice.test.sh && sh pecas/scripts/frentes/indice.test.sh` (casos `faixa-barra` e `faixa-um-dev-passa`; a linha final traz `0 falharam`)
 2. `grep -q 'pode-sair-faixa-barra' pecas/scripts/frentes/frentes.test.sh && sh pecas/scripts/frentes/frentes.test.sh` (caso `pode-sair-faixa-barra`: saída 1 com a linha `faixa:`; `0 falharam`)
-3. `python3 pecas/claude/hooks/prumo_frente/trava-frente.test.py` (casos `subagente-no-verify-barra`, `subagente-commit-tree-barra`, `subagente-qnm-barra`, `subagente-hookspath-sem-caixa-barra`, `subagente-git-config-env-barra`, `subagente-git-config-hookspath-barra` e `uma-frente-no-verify-passa`: `0 falharam`)
+3. `python3 pecas/claude/hooks/prumo_frente/trava-frente.test.py` (casos `subagente-no-verify-barra`, `subagente-no-verify-abreviado-barra`, `subagente-no-verify-por-alias-barra`, `subagente-commit-tree-barra`, `subagente-qnm-barra`, `subagente-hookspath-sem-caixa-barra`, `subagente-git-config-env-barra`, `subagente-git-config-hookspath-barra` e `uma-frente-no-verify-passa`: `0 falharam`)
 4. `test "$(grep -c 'pre-push' maquina.json)" = 0 && grep -c 'frentes.sh faixa' pecas/spec/SKILL.md pecas/claude/agents/etapa.md` (o teste dá 0 menções a `pre-push` no manifesto; o `grep -c` dá 1 ou mais em cada arquivo)
 5. `grep -q 'faixa-integracao' pecas/scripts/frentes/indice.test.sh && sh pecas/scripts/frentes/indice.test.sh` (casos `faixa-integracao-linha`, com `integracao: <branch>` na fixture, `faixa-integracao-padrao`, sem a linha, com `desenv`, `faixa-desenv-atrasada` e `faixa-sem-ref`: `0 falharam`)
 6. `grep -q 'faixa-no-verify-pega' pecas/scripts/frentes/indice.test.sh && sh pecas/scripts/frentes/indice.test.sh` (caso `faixa-no-verify-pega`: commit com `--no-verify` que traz arquivo da frente 2 passa no commit e a `faixa` sai 1; `0 falharam`)
@@ -1005,7 +1011,7 @@ Verificação:
 5. `grep -q 'ci-vermelho-correcao-passa' tests/etapa.test.py && python3 tests/etapa.test.py` (caso `ci-vermelho-correcao-passa`: a correção vai ao executor antes do push, e o push que a leva passa com o CI anterior vermelho; `0 falharam`)
 
 #### AC-930 — O plano inválido não entra no --donos, e a trava sai só com 0 ou 2
-- Então o `--donos` não lista plano que o validador reprova, e a `trava-frente` não barra Edit, Write nem Bash por causa dele
+- Então o `--donos` não lista plano que o validador reprova, inclusive o que a conferência conjunta reprova (caso `conflito-sem-depois-reprova`: os dois planos fora, a causa no stderr com os dois planos e o arquivo), nem o que espera o citado em `depois:`; e a `trava-frente` não barra Edit, Write nem Bash por causa dele
 - E a `trava-frente` sai só com 0 ou 2, mesmo quando falha por dentro
 
 Verificação:
@@ -1129,7 +1135,7 @@ Verificação:
 Verificação:
 1. `grep -q 'frentes.sh assumir' pecas/spec/SKILL.md && grep -q 'frentes.sh prompts' pecas/spec/SKILL.md && python3 tests/skill-spec.test.py`
 2. `grep -q 'frentes.sh assumir' pecas/spec/templates/roteamento.md`
-3. `grep -q 'frentes.sh assumir' docs/DOCUMENTACAO.md && sh pecas/scripts/verificar-documentacao.sh`
+3. `grep -q 'frentes.sh assumir' docs/DOCUMENTACAO.md && python3 manutencao/verificar-links.py && test -z "$(for c in $(grep -ohE '(pecas|manutencao|tests|instalador)/[A-Za-z0-9_./-]+\.(sh|py|md|json|yml|mjs)' docs/DOCUMENTACAO.md README.md CHANGELOG.md ATUALIZAR.md | sort -u); do [ -e "$c" ] || echo "$c"; done)"`
 4. `! grep -qF 'frente repetida e o mesmo nome em duas frentes' docs/DOCUMENTACAO.md && ! grep -qF 'campo repetido e o mesmo nome em duas frentes' ATUALIZAR.md`
 
 #### AC-941 — Um dev pode ter várias frentes, e o validador entrega os dados do plano (D15)
@@ -1215,7 +1221,7 @@ Verificação:
 - E o cabeçalho do plano traz `derivados: <plano>/`, e o `feature.md` e este plano também
 
 Verificação:
-1. `grep -q 'prompt-na-pasta-do-plano' pecas/scripts/frentes/prompts.test.sh && sh pecas/scripts/frentes/prompts.test.sh` (caso `prompt-na-pasta-do-plano`: os três arquivos nos caminhos novos e nada em `prompts/`; `0 falharam`)
+1. `grep -q 'prompt-na-pasta-do-plano' pecas/scripts/frentes/prompts.test.sh && sh pecas/scripts/frentes/prompts.test.sh` (caso `prompt-na-pasta-do-plano`: os dois prompts, `frente-1/prompt.md` e `frente-2/prompt.md`, nos caminhos novos e nada em `prompts/`; o README, que o `readme.sh` da T-926 gera, é conferido nos casos `linha-do-id-readme` e `readme-gera-igual` dela; `0 falharam`)
 2. `grep -q 'conferir-orfao-na-pasta' pecas/scripts/frentes/prompts.test.sh && grep -q 'orfao-apagado-guia-fica' pecas/scripts/frentes/prompts.test.sh && sh pecas/scripts/frentes/prompts.test.sh` (casos `conferir-falta`, `conferir-velho` e `conferir-orfao-na-pasta`: a linha traz o caminho novo; `orfao-apagado-guia-fica`: `prompts` apaga `frente-3/prompt.md` e o `guia.md` continua)
 3. `grep -q 'pasta-do-plano-nao-e-plano' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh` (caso `pasta-do-plano-nao-e-plano`: a saída do validador é a mesma com e sem a pasta; `0 falha(s).`)
 4. `grep -q '^> derivados: 051226-2-frentes-sem-brecha/' docs/plans/051226-2-frentes-sem-brecha.md && grep -qF 'derivados:' pecas/spec/templates/feature.md`
@@ -1267,6 +1273,7 @@ Verificação:
 - E a frente vem do `--dados` pelo `T-NNN`, e não do registro: sem frente gravada o rodapé sai igual
 - E com frente gravada e o `T-NNN` de outra frente o commit é recusado, saída 1, com `T-NNN é da frente X; esta pasta está na frente Y`
 - E assunto sem `T-NNN`, ou com `T-NNN` de plano que não está aberto, não muda, e `--amend` não duplica o rodapé
+- E a chave de ticket de outro sistema no assunto (`fix: CHAT-905 corrige o login`) não é `T-NNN`: o commit passa sem mudar, sem recusa e sem `Plano:` nem `Frente:`, e `T-905 T-906` no mesmo assunto acham os dois
 - E o commit do `assumir` leva o `Frente:` e o `Plano:`
 - E a casca `frente-trailer` sai 0 em silêncio sem o miolo, é chamada pelo `commit-msg` do projeto e pelo `.githooks/commit-msg` do kit sem mudar o que eles já faziam, e está no `maquina.json`
 - E o projeto instalado recebe a casca e o miolo e grava o rodapé
@@ -1283,17 +1290,18 @@ Verificação:
 7. `grep -q 'instalado-grava-rodape' tests/instalacao.test.sh && sh tests/instalacao.test.sh` (caso `instalado-grava-rodape`: o projeto instalado grava o rodapé e recusa a frente errada)
 8. `grep -q 'indice-squash-barra' pecas/scripts/frentes/indice.test.sh && sh pecas/scripts/frentes/indice.test.sh` (o caso `indice-squash-barra` do AC-926 segue passando)
 9. `grep -q 'molde-rodape' pecas/scripts/frentes/prompts.test.sh && sh pecas/scripts/frentes/prompts.test.sh` (caso `molde-rodape`: o prompt traz `o hook do commit-msg grava` e não manda digitar `Plano:` nem `Frente:`)
+10. `grep -q 'trailer-chave-de-ticket-nada-muda' pecas/scripts/frentes/trailer.test.sh && sh pecas/scripts/frentes/trailer.test.sh` (caso `trailer-chave-de-ticket-nada-muda`: `fix: CHAT-905 corrige o login` sai 0 e a mensagem fica igual, sem `Plano:` nem `Frente:`, e `T-905 T-906` no assunto acham os dois)
 
 #### AC-951 — Outra falha do gh run list é sem conferência (D22)
 - Dado `.github/workflows/`, sem a linha `ci:`, e um `gh run list` que falha por outro motivo que não o login
 - Então `frentes.sh ci` imprime `ci: sem conferência (<primeira linha do erro>)` e sai 0
-- E `ci --esperar` (duas ou mais frentes) e `ci --fechar` contam como pendente e tentam de novo no ciclo seguinte, e no teto saem 4 com a linha; o `--esperar` de uma frente age como o `ci` simples
+- E `ci --esperar` (duas ou mais frentes) e `ci --fechar` contam como pendente e tentam de novo no ciclo seguinte, e no teto da chamada saem 0 com a linha (não 4: o `pode-sair` é quem recusa); o `--esperar` de uma frente age como o `ci` simples
 - E o `pode-sair` recusa, e a falha de login segue dando `sem gh (pulado)`
 - E a skill põe a linha tal qual na `## Execução`
 
 Verificação:
 1. `grep -q 'ci-gh-erro-sem-conferencia' pecas/scripts/frentes/frentes.test.sh && sh pecas/scripts/frentes/frentes.test.sh` (caso `ci-gh-erro-sem-conferencia`: o `gh` falso sai 1 com uma mensagem de rede de duas linhas; a saída é `ci: sem conferência (` com a primeira linha só, código 0)
-2. `grep -q 'ci-esperar-gh-erro' pecas/scripts/frentes/frentes.test.sh && grep -q 'ci-fechar-gh-erro' pecas/scripts/frentes/frentes.test.sh && sh pecas/scripts/frentes/frentes.test.sh` (casos `ci-esperar-gh-erro` e `ci-fechar-gh-erro`: falha duas vezes e depois verde sai 0; sempre falhando sai 4 com a linha; `ci-esperar-uma-frente-gh-erro`: sai 0 de imediato)
+2. `grep -q 'ci-esperar-gh-erro' pecas/scripts/frentes/frentes.test.sh && grep -q 'ci-fechar-gh-erro' pecas/scripts/frentes/frentes.test.sh && sh pecas/scripts/frentes/frentes.test.sh` (casos `ci-esperar-gh-erro` e `ci-fechar-gh-erro`: falha duas vezes e depois verde sai 0; sempre falhando sai 0 com a linha `ci: sem conferência (` no teto, e não 4; `ci-esperar-uma-frente-gh-erro`: sai 0 de imediato)
 3. `grep -q 'pode-sair-sem-conferencia' pecas/scripts/frentes/frentes.test.sh && grep -q 'ci-gh-sem-login' pecas/scripts/frentes/frentes.test.sh && sh pecas/scripts/frentes/frentes.test.sh` (caso `pode-sair-sem-conferencia`: saída 1 com a linha `ci:`; `ci-gh-sem-login` segue dando `sem gh (pulado)`)
 4. `grep -q 'ci-sem-conferencia-na-skill' tests/skill-spec.test.py && python3 tests/skill-spec.test.py` (caso `ci-sem-conferencia-na-skill`: a linha vai tal qual à `## Execução`, e no `--fechar` conta como pendente)
 
@@ -1314,56 +1322,92 @@ Verificação:
 
 Verificação:
 1. `grep -qF 'frente-<n>/prompt.md' pecas/spec/SKILL.md && grep -qF 'git log --grep' pecas/spec/SKILL.md && grep -q 'o hook grava' pecas/spec/SKILL.md && grep -q 'pasta-do-plano-na-skill' tests/skill-spec.test.py && grep -q 'rodape-do-hook-na-skill' tests/skill-spec.test.py && python3 tests/skill-spec.test.py` (casos `pasta-do-plano-na-skill` e `rodape-do-hook-na-skill`)
-2. `grep -qF 'frente-<n>/prompt.md' docs/DOCUMENTACAO.md && grep -qF 'git log --grep' docs/DOCUMENTACAO.md && grep -q 'frente-trailer' docs/DOCUMENTACAO.md && grep -q 'sem conferência' docs/DOCUMENTACAO.md && sh pecas/scripts/verificar-documentacao.sh`
+2. `grep -qF 'frente-<n>/prompt.md' docs/DOCUMENTACAO.md && grep -qF 'git log --grep' docs/DOCUMENTACAO.md && grep -q 'frente-trailer' docs/DOCUMENTACAO.md && grep -q 'sem conferência' docs/DOCUMENTACAO.md && python3 manutencao/verificar-links.py && test -z "$(for c in $(grep -ohE '(pecas|manutencao|tests|instalador)/[A-Za-z0-9_./-]+\.(sh|py|md|json|yml|mjs)' docs/DOCUMENTACAO.md README.md CHANGELOG.md ATUALIZAR.md | sort -u); do [ -e "$c" ] || echo "$c"; done)"`
 3. `! grep -q 'prompts/<plano>' pecas/spec/SKILL.md docs/DOCUMENTACAO.md`
+
+#### AC-954 — O kit aposenta o arquivo que já entregou: a atualização o apaga se está como o kit o entregou, e nunca apaga o que a pessoa editou (decisão do dono, 06/12/2026)
+- Dado o `maquina.json` com a lista `aposentadas` (`destino`, `entregues`, que são os blobs do git de todo conteúdo que o kit deu àquele caminho, e `motivo`) e um projeto que ainda tem um arquivo aposentado
+- Quando se roda `atualizar.py --aplicar` (a atualização, num clone e num pacote do npm)
+- Então o arquivo cujo blob é um dos `entregues` é apagado sem pergunta e sem backup, o relatório o nomeia como `retirada`, e a versão do kit é gravada, porque o arquivo não fica como sobra
+- E o arquivo que a pessoa editou, com blob fora dos `entregues`, fica como estava e entra no relatório como `sobra` que o kit aposentou, a versão não avança enquanto ela não decidir, e o `--trocar` o apaga, com backup
+- E a segunda atualização não muda nada, com ou sem arquivo editado pendente
+- E o que não é do kit nunca é apagado: caminho que uma peça de hoje entrega (a declaração enganada), link com o conteúdo do kit, no último componente do caminho ou em qualquer pasta dele quando o caminho real sai do projeto (o link que fica dentro do projeto não impede a retirada), e entrada malformada da lista
+- E o manifesto real declara só a fixture `reprova-dev-nome-repetido.md`, com blobs que o git do kit conhece e nenhum caminho de peça de hoje, e o experimento da tag anterior de `tests/atualizar.test.py` volta a 0 falhas, sem mudar a lógica dos quatro casos dele
+- E o teste tem quatro mutantes que reprovam (mecanismo desligado, apagar a editada, apagar peça viva e apagar o link), e o núcleo (`instalador/nucleo/aposentadas.py`) só decide sobre dado, como confere `tests/arquitetura.test.py`
+
+Verificação:
+1. `grep -q 'aposentadas: o --aplicar apaga o que esta como o kit entregou' tests/atualizar.test.py && grep -q 'aposentadas: sem arquivo aposentado pendente' tests/atualizar.test.py && python3 tests/atualizar.test.py` (casos de apagar, de relatar como `retirada` e de gravar a versão, no clone e no modo pacote: `0 falha(s)`)
+2. `grep -q 'aposentadas: o relatorio nomeia a editada como sobra' tests/atualizar.test.py && grep -q 'aposentadas: o --trocar apaga a editada' tests/atualizar.test.py && python3 tests/atualizar.test.py` (a editada fica, com o que a pessoa escreveu, a versão não avança e o `--trocar` a apaga)
+3. `grep -q 'aposentadas: a segunda atualizacao nao muda nada' tests/atualizar.test.py && grep -q 'aposentadas: repetir com a editada pendente nao muda nada' tests/atualizar.test.py && python3 tests/atualizar.test.py` (nada muda na segunda rodada)
+4. `grep -q 'aposentadas: a peca viva que a declaracao cita por engano nao e apagada' tests/atualizar.test.py && grep -q 'aposentadas: o link com o conteudo do kit' tests/atualizar.test.py && grep -q 'malformada nunca apaga nada' tests/atualizar.test.py && python3 tests/atualizar.test.py`
+5. `python3 -c "import json; a=json.load(open('maquina.json'))['aposentadas']; assert [e['destino'] for e in a]==['spec/_fontes/fixtures/plano/reprova-dev-nome-repetido.md']" && python3 tests/atualizar.test.py` (só a fixture está declarada, os blobs são do git do kit e nenhum caminho é de peça de hoje: casos `manifesto: todo blob entregue de aposentada` e `manifesto: nenhuma aposentada`; o experimento da tag anterior sai com `0 falha(s)`)
+6. `python3 tests/atualizar.test.py | grep -c 'aposentadas, mutante'` (8: os quatro mutantes, no clone e no modo pacote, todos `ok`) e `python3 tests/arquitetura.test.py` (`0 falha(s)`)
+
+#### AC-955 — O erro de montagem é peça do kit: a regra nos executores, o catálogo e a conferência na aprovação (decisão do dono, 06/12/2026, Emenda 6)
+- Dado um executor (`etapa`, `pleno`, `mecanico` ou `levantamento`) que acha erro ou conflito na montagem de um plano, frente, grafo ou tarefa
+- Quando devolve o retorno da tarefa
+- Então devolve a linha `MONTAGEM:` com o que, onde (`arquivo:linha`) e os planos e tarefas envolvidos; a `etapa` para a tarefa afetada, não contorna, registra o caso em `## Comunicados` e o devolve em `RESTA`
+- E a regra está na skill e no `roteamento.md` (seção "Erro de montagem"), nas quatro peças-fonte e nas cópias dos dois runtimes (o `levantamento` só no Claude), e as peças que o manifesto entrega ao projeto a trazem
+- E o catálogo `pecas/spec/templates/erros-de-montagem.md` tem as oito classes desta fase, e cada uma nomeia uma checagem que existe no validador ou diz `sem checagem: pendência ao dono`; a regra do laço (todo `MONTAGEM:` vira checagem e teste antes de o plano seguir, ou pendência ao dono) está no catálogo e na skill
+- E a skill manda rodar a conferência conjunta do validador antes de gravar `status: aprovado`, e a conferência conjunta que já existe (T-910) reprova o que o catálogo diz que ela pega
+- E o modelo do juiz e a peça `juiz` do 051226-7, quando existirem, também citam `MONTAGEM:`
+
+Verificação:
+1. `grep -qF 'MONTAGEM:' pecas/spec/SKILL.md && grep -qF 'MONTAGEM:' pecas/spec/templates/roteamento.md && grep -q 'montagem-na-skill-e-no-roteamento' tests/montagem.test.py && python3 tests/montagem.test.py` (casos `montagem-na-skill-e-no-roteamento` e `montagem-aprovacao-na-skill`: a seção "Erro de montagem" nos dois, e a frase "antes de gravar `status: aprovado`" com o `verificar-plano.sh`)
+2. `for f in manutencao/agentes/etapa.md manutencao/agentes/pleno.md manutencao/agentes/mecanico.md manutencao/agentes/levantamento.md pecas/claude/agents/etapa.md pecas/claude/agents/pleno.md pecas/claude/agents/mecanico.md pecas/claude/agents/levantamento.md pecas/opencode/agents/etapa.md pecas/opencode/agents/pleno.md pecas/opencode/agents/mecanico.md; do grep -qF 'MONTAGEM:' "$f" || exit 1; done && python3 manutencao/gerar-agentes.py --verificar && python3 tests/agentes.test.py && python3 tests/montagem.test.py` (casos `montagem-nas-pecas-dos-executores` e `montagem-na-fonte`; o `--verificar` sai 0, sem cópia defasada)
+3. `python3 tests/montagem.test.py` (caso `montagem-no-manifesto`: toda peça de executor do `maquina.json` traz a linha; caso `montagem-no-juiz`: o `manutencao/agentes/juiz.md` e o `pecas/spec/templates/juiz.md`, se existem, a trazem; hoje não existem e o caso diz `juiz ainda não existe`)
+4. `grep -q 'catalogo-oito-classes' tests/montagem.test.py && grep -q 'catalogo-checagem-existe' tests/montagem.test.py && test -f pecas/spec/templates/erros-de-montagem.md && python3 tests/montagem.test.py` (as oito classes pelo nome: `escreve-sem-depois`, `depois-so-na-prosa`, `ciclo-de-depois`, `verifica-impossivel-no-kit`, `contrato-diverge-do-ac`, `escreve-sem-o-teste`, `aposentadoria-faltando` e `linha-citada-defasada`; cada checagem nomeada existe em `pecas/scripts/verificar-plano.sh` ou `pecas/scripts/verificar.test.sh`)
+5. `python3 tests/montagem.test.py | grep -c 'montagem, mutante'` (4 ou mais, todos `ok`: peça sem a linha, catálogo com checagem inventada, classe sem checagem nem pendência e skill sem a frase da aprovação, cada um reprova algum caso)
+6. `sh pecas/scripts/verificar.test.sh | tail -1` (`0 falha(s)`, com os casos `proposto-conflito-reprova`, `depois-no-cabecalho-nao-conta` e `depois-ciclo-reprova` que o catálogo cita) e `sh testar.sh | tail -1` (`harnesses verdes`)
 
 ## Grafo de execução
 
 ```plano
 limite: 4
 devs: 2
-justificativa: 27 tarefas em três frentes; a T-900 abre sozinha; a fundação serializa o validador (T-907, T-910 e T-911 escrevem o verificar-plano.sh e o teste dele), a frente 1 serializa o frentes.test.sh (T-912 a T-914), e a frente 2 serializa a skill; a T-908 espera a T-902, que escreve o mesmo ligar-no-kit.py; o gargalo é a revisão de cinco mecanismos ao mesmo tempo
+depois: 051226-1-orientar-o-uso
+justificativa: 30 tarefas em três frentes (a T-927, concluída, escreve o maquina.json antes da T-902; a T-928 e a T-929, da Emenda 6, da frente 2, entram depois da T-906 e das tarefas da skill e do roteamento e fecham o plano nas etapas 9 e 10, sem reabrir etapa concluída nem tocar arquivo das tarefas abertas); a T-900 abre sozinha; a fundação serializa o validador (T-907, T-910 e T-911 escrevem o verificar-plano.sh e o teste dele), a frente 1 serializa o frentes.test.sh (T-912 a T-914), e a frente 2 serializa a skill; a T-908 espera a T-902, que escreve o mesmo ligar-no-kit.py; o gargalo é a revisão de cinco mecanismos ao mesmo tempo
 motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e escreve o arquivo que a T-901 também escreve
 
-### T-900 — Os contratos: o formato, a interface do frentes.sh, o registro, os comunicados e as regras estreitas [pendente]
+### T-900 — Os contratos: o formato, a interface do frentes.sh, o registro, os comunicados e as regras estreitas [concluida]
 - refs: AC-900, AC-933, AC-935, AC-946, AC-947, AC-948, AC-950
 - depende: -
 - escreve: pecas/spec/templates/feature.md, docs/plans/051226-2-frentes-sem-brecha.md
 - possui: contrato-frentes
 - le: -
-- contexto: as decisões D3 a D9, D12, D13 e D19 a D23, a seção "O que a T-900 congela" deste plano (itens 1 a 16), e pecas/spec/templates/feature.md:120 e :181
+- contexto: as decisões D3 a D9, D12, D13 e D19 a D23, a seção ## Contratos deste plano (itens 1 a 16), e pecas/spec/templates/feature.md:120 e :181
 - prova: o feature.md traz compartilhados:, depois:, ## Comunicados e ## Execução com a subseção por frente, pode sair:, mesmo caso: e fechado:; este plano tem a seção ## Contratos com o que está em "O que a T-900 congela", item por item, com o `ci --fechar`, o `sem gh`, o `sem run` e o `@<sha curto da base>` dos itens 2, 4 e 11, o `ci: sem conferência (<primeira linha do erro>)` do D22 e os itens 15 e 16 (a pasta do plano, a linha do id, o README e o rodapé do commit); o feature.md traz também `derivados:`
 - verifica: test -z "$(for t in 'compartilhados:' 'depois:' 'mesmo caso:' 'fechado:' 'pode sair:' '### Frente' '## Orientação por frente' 'derivados:'; do grep -qF -- "$t" pecas/spec/templates/feature.md || echo "$t"; done)" && test "$(awk '/^## /{f=($0 ~ /^## Contratos/)} f' docs/plans/051226-2-frentes-sem-brecha.md | grep -c 'frentes.sh comunicar\|frentes.sh indice\|OUTRA FRENTE:\|prumo-frente\|apply_patch')" -ge 5 && test -z "$(for t in 'ci --fechar' 'sem gh (pulado)' 'sem run' '@<sha curto da base>' 'sem conferência (<primeira linha do erro>)' 'frente-trailer' 'frente-<n>/prompt.md' 'git log --grep'; do awk '/^## /{f=($0 ~ /^## Contratos/)} f' docs/plans/051226-2-frentes-sem-brecha.md | grep -qF -- "$t" || echo "$t"; done)" && sh pecas/scripts/verificar-plano.sh docs/plans/051226-2-frentes-sem-brecha.md
 - executor: mecanico
 - frente: 0
 
-### T-901 — A prova de profundidade: sessão, condutor, etapa, executor, nos dois runtimes [pendente]
+### T-901 — A prova de profundidade: sessão, condutor, etapa, executor, nos dois runtimes [concluida]
 - refs: AC-911
 - depende: T-900
 - escreve: docs/plans/051226-2-frentes-sem-brecha.md
 - possui: -
 - le: -
-- contexto: D10 e o item 12 de ## Contratos, pecas/spec/SKILL.md:144-147 (o :146 já diz que o OpenCode tem profundidade 1; a medida vale mesmo assim), pecas/claude/agents/etapa.md:45 e pecas/opencode/agents/etapa.md:51; escreve só sob ### Frente 0 da seção ## Execução
+- contexto: D10 e o item 12 de ## Contratos, pecas/spec/SKILL.md:144-152 (o :148 já diz que o OpenCode tem profundidade 1; a medida vale mesmo assim), pecas/claude/agents/etapa.md:45 e pecas/opencode/agents/etapa.md:51; escreve só sob ### Frente 0 da seção ## Execução
 - prova: a ## Execução, sob ### Frente 0, tem a linha Medida da cadeia (claude): e a linha Medida da cadeia (opencode): com o comando e a saída curta de cada runtime, e a linha Saída para o runtime que não aninha: quando algum não aninhar; a medida vem de agentes descartáveis numa pasta temporária, não da documentação
 - verifica: grep -q '^Medida da cadeia (claude):' docs/plans/051226-2-frentes-sem-brecha.md && grep -q '^Medida da cadeia (opencode):' docs/plans/051226-2-frentes-sem-brecha.md && sh pecas/scripts/verificar-plano.sh docs/plans/051226-2-frentes-sem-brecha.md
 - executor: pleno
 - decidir: portabilidade: montar os agentes descartáveis numa pasta temporária e medir a cadeia nos dois runtimes (claude -p e opencode run), com o que cada binário aceita na máquina, sem apoio na documentação
 - frente: 0
 
-### T-902 — O registro, as cascas fixas e o condutor [pendente]
+### T-902 — O registro, as cascas fixas e o condutor [concluida]
 - refs: AC-906, AC-911, AC-916, AC-917, AC-923, AC-942
-- depende: T-900, T-901
-- motivo_depende: o condutor que esta tarefa escreve só entra com a medida que a T-901 fez nos dois runtimes
+- depende: T-900, T-901, T-927
+- motivo_depende: o condutor que esta tarefa escreve só entra com a medida que a T-901 fez nos dois runtimes; e a T-927, concluída, já escreveu o maquina.json (a lista `aposentadas`), que esta tarefa também escreve: as entradas de peça entram no `pecas`, e a lista fica como está
 - escreve: pecas/scripts/frentes.sh, pecas/scripts/frentes/uso.sh, pecas/claude/hooks/trava-frente.py, pecas/claude/hooks/prumo_frente/__init__.py, pecas/claude/hooks/prumo_frente/lancador.test.py, manutencao/agentes/condutor.md, manutencao/agentes/frontmatter/claude/condutor.yml, manutencao/agentes/frontmatter/opencode/condutor.yml, pecas/claude/agents/condutor.md, pecas/opencode/agents/condutor.md, maquina.json, pecas/claude/settings.json, instalador/modelos.py, manutencao/ligar-no-kit.py, tests/manifesto.test.py, tests/modelos.test.py, tests/ligar-no-kit.test.py, tests/combinacoes.test.py
 - possui: -
 - le: contrato-frentes
-- contexto: os itens 8, 9 e 12 de ## Contratos e a D10 (o condutor só conduz o laço de pecas/spec/SKILL.md:144-147, com as paradas do item 5 dele, e a saída que a T-901 mediu); o lançador do item 8, com os dois ramos (sem o regra.py, cala dentro do kit e sai 2 com o comando que reinstala num projeto), provado em prumo_frente/lancador.test.py, que esta tarefa cria (o trava-frente.test.py é da T-916, outra frente); o repasse do frentes.sh inclui o indice, o faixa (AC-924) e o trailer (D21), e o lançador repassa só 0 ou 2 (AC-930); os moldes pecas/claude/hooks/trava-pleno.py, as entradas de trava-pleno em maquina.json e em pecas/claude/settings.json (o matcher da trava-frente é o do item 9) e o agente pleno em manutencao/agentes/pleno.md; instalador/modelos.py:46-51, manutencao/ligar-no-kit.py:36 e tests/manifesto.test.py:90-100 (o conjunto RUNTIME de :93-95 passa de seis a oito entradas, e a mensagem do teste de seis para oito); a entrada da pasta pecas/scripts/fixtures em maquina.json, como molde de entrada de pasta; no fechamento da fase o condutor chama o que a skill manda (`frentes.sh ci --fechar`, D16) e, se o subcomando sair com o uso, registra `ci: sem conferência (ci.sh ausente)`
-- prova: as cascas existem na forma final (frentes.sh repassando, com o indice, o faixa, o trailer, o dono, o prompts, o prompt e o assumir, uso.sh, que também responde pelo subcomando cujo módulo ainda não existe, trava-frente.py com os dois ramos provados pelos casos sem-miolo-no-kit-passa-em-silencio e sem-miolo-no-projeto-barra de lancador.test.py), o condutor está nas fontes e nas duas gerações e só conduz o laço, e o registro está em dia (as duas pastas como pasta no maquina.json, o hook novo no settings.json com o matcher do item 9, o sinal runtime em trava-frente.py e em prumo_frente com o conjunto do teste em oito, o condutor no degrau pleno do modelos.py e o ligar-no-kit.py importando o mapa); o condutor, nas fontes e nas duas gerações, diz que registra `ci: sem conferência (ci.sh ausente)` quando o subcomando do CI sai com o uso (AC-942)
-- verifica: python3 manutencao/gerar-agentes.py --verificar && python3 tests/manifesto.test.py && python3 tests/modelos.test.py && python3 tests/ligar-no-kit.test.py && python3 tests/combinacoes.test.py && python3 pecas/claude/hooks/prumo_frente/lancador.test.py && grep -q '"origem": "pecas/claude/hooks/prumo_frente"' maquina.json && python3 tests/manifesto.test.py | grep -q 'marca as oito entradas do plugin' && test -f pecas/claude/agents/condutor.md && test -f pecas/opencode/agents/condutor.md && grep -q 'faixa.sh' pecas/scripts/frentes.sh && grep -q 'assumir.sh' pecas/scripts/frentes.sh && grep -q 'prompts.sh' pecas/scripts/frentes.sh && grep -q 'trailer.sh' pecas/scripts/frentes.sh && test -z "$(for f in manutencao/agentes/condutor.md pecas/claude/agents/condutor.md pecas/opencode/agents/condutor.md; do grep -qF -- 'ci: sem conferência (ci.sh ausente)' "$f" || echo "$f"; done)"
+- contexto: os itens 8, 9 e 12 de ## Contratos e a D10 (o condutor só conduz o laço de pecas/spec/SKILL.md:144-152, com as paradas do item 5 dele (:150), e a saída que a T-901 mediu); o lançador do item 8, com os dois ramos (sem o regra.py, cala dentro do kit e sai 2 com o comando que reinstala num projeto), provado em prumo_frente/lancador.test.py, que esta tarefa cria (o trava-frente.test.py é da T-916, outra frente); o repasse do frentes.sh inclui o indice, o faixa (AC-924) e o trailer (D21), e o lançador repassa só 0 ou 2 (AC-930); os moldes pecas/claude/hooks/trava-pleno.py, as entradas de trava-pleno em maquina.json e em pecas/claude/settings.json (o matcher da trava-frente é o do item 9) e o agente pleno em manutencao/agentes/pleno.md; instalador/modelos.py:46-51, manutencao/ligar-no-kit.py:36 e tests/manifesto.test.py:90-100 (o conjunto RUNTIME de :93-95 passa de seis a oito entradas, e a mensagem do teste de seis para oito); a entrada da pasta pecas/scripts/fixtures em maquina.json, como molde de entrada de pasta; no fechamento da fase o condutor chama o que a skill manda (`frentes.sh ci --fechar`, D16) e, se o subcomando sair com o uso, registra `ci: sem conferência (ci.sh ausente)`
+- prova: as cascas existem na forma final (frentes.sh repassando, com o indice, o faixa, o trailer, o dono, o prompts, o prompt e o assumir, uso.sh, que também responde pelo subcomando cujo módulo ainda não existe, trava-frente.py com os dois ramos provados pelos casos sem-miolo-no-kit-passa-em-silencio e sem-miolo-no-projeto-barra de lancador.test.py), o condutor está nas fontes e nas duas gerações e só conduz o laço, e o registro está em dia (as duas pastas como pasta no maquina.json, o hook novo no settings.json com o matcher do item 9, o sinal runtime em trava-frente.py e em prumo_frente com o conjunto do teste em oito, o condutor no degrau pleno do `AGENTES_POR_PAPEL` de modelos.py, nos dois runtimes, com o caso novo em tests/modelos.test.py que confere `".claude/agents/condutor.md"` e `".opencode/agents/condutor.md"` como `pleno`: sem a entrada, o `model: <MODELO_PLENO>` do frontmatter do condutor ficaria como pendência no `instalar` e o agente do `.claude/` local sem modelo; e o ligar-no-kit.py importando o mapa do Claude, sem o `navegador.md` (o `ligar-no-kit.py` fixa hoje os quatro agentes sem o navegador, que depende do MCP do Chrome; ao importar o mapa, que traz o navegador, o filtro o mantém fora), com o caso de tests/ligar-no-kit.test.py:57-60 passando de quatro a cinco agentes (mecanico, levantamento, pleno, etapa e condutor) e o condutor no sonnet do recomendado); o condutor, nas fontes e nas duas gerações, diz que registra `ci: sem conferência (ci.sh ausente)` quando o subcomando do CI sai com o uso (AC-942)
+- verifica: python3 manutencao/gerar-agentes.py --verificar && python3 tests/manifesto.test.py && python3 tests/modelos.test.py && python3 tests/ligar-no-kit.test.py && python3 tests/combinacoes.test.py && python3 pecas/claude/hooks/prumo_frente/lancador.test.py && grep -q '"origem": "pecas/claude/hooks/prumo_frente"' maquina.json && python3 tests/manifesto.test.py | grep -q 'marca as oito entradas do plugin' && python3 -c 'from instalador.modelos import AGENTES_POR_PAPEL as A; assert A["claude"][".claude/agents/condutor.md"]=="pleno" and A["opencode"][".opencode/agents/condutor.md"]=="pleno"' && grep -q AGENTES_POR_PAPEL manutencao/ligar-no-kit.py && ! grep -qE '"(mecanico|levantamento|etapa)": *"(leve|principal)"' manutencao/ligar-no-kit.py && test -f pecas/claude/agents/condutor.md && test -f pecas/opencode/agents/condutor.md && grep -q 'faixa.sh' pecas/scripts/frentes.sh && grep -q 'assumir.sh' pecas/scripts/frentes.sh && grep -q 'prompts.sh' pecas/scripts/frentes.sh && grep -q 'trailer.sh' pecas/scripts/frentes.sh && test -z "$(for f in manutencao/agentes/condutor.md pecas/claude/agents/condutor.md pecas/opencode/agents/condutor.md; do grep -qF -- 'ci: sem conferência (ci.sh ausente)' "$f" || echo "$f"; done)"
 - executor: mecanico
 - frente: 0
 
-### T-903 — A casca do commit: o frente-commit, o frente-trailer e a chamada nos hooks [pendente]
+### T-903 — A casca do commit: o frente-commit, o frente-trailer e a chamada nos hooks [concluida]
 - refs: AC-917, AC-918, AC-925, AC-950
 - depende: T-902
 - motivo_depende: escreve o maquina.json que a T-902 também escreve, e registra as peças ao lado dos registros dela
@@ -1376,7 +1420,7 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - executor: mecanico
 - frente: 0
 
-### T-904 — O registro da frente e o gerador de prompts [pendente]
+### T-904 — O registro da frente e o gerador de prompts [concluida]
 - refs: AC-904, AC-919, AC-935, AC-936, AC-946, AC-947, AC-950
 - depende: T-902, T-907
 - motivo_depende: a casca da T-902 repassa os subcomandos e registra a pasta dos módulos, e o prompts.sh lê o plano pelo --dados que a T-907 escreve
@@ -1390,7 +1434,7 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - decidir: portabilidade: gerar o mesmo byte e o mesmo hash a partir do --dados e da orientação, e ler o nome do dono da frente em origin sem rede, em POSIX sh que rode no Linux e no macOS
 - frente: 0
 
-### T-905 — O assumir: o nome no plano, o push, o branch, o registro e o prompt [pendente]
+### T-905 — O assumir: o nome no plano, o push, o branch, o registro e o prompt [concluida]
 - refs: AC-936, AC-937, AC-938, AC-949, AC-950
 - depende: T-904, T-926
 - motivo_depende: grava o registro pelo registro.sh e imprime o prompt e gera o README pelo prompts.sh, que a T-926 completa
@@ -1404,7 +1448,7 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - decidir: trava: o push que arbitra a frente, a corrida e o SIGTERM provocados de forma determinística no teste, os hooks do checkout principal valendo no worktree temporário e a limpeza dele em toda saída
 - frente: 0
 
-### T-906 — Os prompts deste plano e a regra no contexto do kit [pendente]
+### T-906 — Os prompts deste plano e a regra no contexto do kit [concluida]
 - refs: AC-939, AC-943
 - depende: T-903, T-905, T-911, T-925
 - motivo_depende: o commit passa pelo pre-commit da T-903, o assumir da T-905 é o que a regra manda rodar, os prompts fecham a fundação, que vai até o validador da T-911, e sem a T-925 o commit de um worktree é barrado
@@ -1418,7 +1462,7 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - decidir: código não lido: o que a fundação (T-900 a T-905, T-907, T-910 e T-911) entregou e o dev de cada frente precisa saber para não ter dúvida sem esta conversa
 - frente: 0
 
-### T-907 — O validador aceita um dev em várias frentes e entrega os dados do plano [pendente]
+### T-907 — O validador aceita um dev em várias frentes e entrega os dados do plano [concluida]
 - refs: AC-941, AC-946
 - depende: T-900
 - escreve: pecas/scripts/verificar-plano.sh, pecas/scripts/verificar.test.sh, pecas/scripts/fixtures/plano/reprova-dev-nome-repetido.md, pecas/scripts/fixtures/plano/passa-dev-em-duas-frentes.md, pecas/spec/templates/feature.md
@@ -1430,7 +1474,7 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - executor: mecanico
 - frente: 0
 
-### T-908 — O --help e o argumento desconhecido não gravam nos três scripts de manutenção [pendente]
+### T-908 — O --help e o argumento desconhecido não gravam nos três scripts de manutenção [concluida]
 - refs: AC-945
 - depende: T-902
 - motivo_depende: o manutencao/ligar-no-kit.py e o tests/ligar-no-kit.test.py estão no escreve da T-902, e dois escritores do mesmo arquivo não correm juntos
@@ -1445,7 +1489,7 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - justificativa_pleno: são três scripts, cada um com o seu teste (seis arquivos), e a decisão de como provar o "não grava" vale para os três do mesmo jeito; a repetição entre eles é a mesma regra de argumento aplicada a três `main`, sem molde que o mecanico possa seguir antes de a primeira prova existir
 - frente: 0
 
-### T-909 — O miolo do rodapé: o frentes.sh trailer grava Plano e Frente no commit [pendente]
+### T-909 — O miolo do rodapé: o frentes.sh trailer grava Plano e Frente no commit [concluida]
 - refs: AC-912, AC-950
 - depende: T-903, T-904, T-907
 - motivo_depende: lê a frente da sessão pelo registro.sh da T-904 e os planos abertos pelo --dados da T-907 (com `aberto` e `dev <n>`), e a casca da T-903 é quem o chama
@@ -1453,13 +1497,13 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - possui: -
 - le: contrato-frentes
 - contexto: D21 e os itens 2, 3, 4, 5, 8 e 16 de ## Contratos; a casca pecas/hooks/frente-trailer e a chamada em pecas/hooks/commit-msg que a T-903 deixou, e o repasse `trailer` do frentes.sh que a T-902 deixou; a frente é `<plano>` com devs 1 e `<plano>.<n>` com 2 ou mais; a frente da sessão se lê por `frentes.sh frente` (item 3), e o registro de ex-dono vale como sem frente gravada; o molde de harness é o de pecas/scripts/frentes/registro.test.sh que a T-904 escreveu; o teste faz commits de verdade, com o commit-msg do kit num core.hooksPath de teste
-- prova: o commit com `T-NNN` de plano aberto ganha `Plano:` e, com devs 2 ou mais, `Frente:` (casos `trailer-plano-e-frente` e `trailer-um-dev-so-plano`), pelo --dados e sem frente gravada (caso `trailer-sem-registro-grava`); frente gravada diferente da do `T-NNN` sai 1 com `T-NNN é da frente X; esta pasta está na frente Y` e nenhum commit novo (caso `trailer-frente-errada-recusa`), e dois `T-NNN` de frentes diferentes no assunto saem 1 (caso `trailer-duas-frentes-recusa`); assunto sem `T-NNN` e `T-NNN` de plano fechado ou sem plano não mudam a mensagem (casos `trailer-sem-tarefa-nada-muda` e `trailer-plano-fechado-nada-muda`); a mensagem do editor, com comentários, passa (caso `trailer-mensagem-do-editor`); `--amend` não duplica (caso `trailer-amend-nao-duplica`), e o mutante sem `--if-exists replace` o derruba, feito pela tarefa e revertido; o miolo sai só 0 ou 1
-- verifica: test -z "$(for c in trailer-plano-e-frente trailer-um-dev-so-plano trailer-sem-registro-grava trailer-frente-errada-recusa trailer-duas-frentes-recusa trailer-sem-tarefa-nada-muda trailer-plano-fechado-nada-muda trailer-mensagem-do-editor trailer-amend-nao-duplica; do grep -qF -- $c pecas/scripts/frentes/trailer.test.sh || echo $c; done)" && grep -q 'interpret-trailers' pecas/scripts/frentes/trailer.sh && sh pecas/scripts/frentes/trailer.test.sh
+- prova: o commit com `T-NNN` de plano aberto ganha `Plano:` e, com devs 2 ou mais, `Frente:` (casos `trailer-plano-e-frente` e `trailer-um-dev-so-plano`), pelo --dados e sem frente gravada (caso `trailer-sem-registro-grava`); frente gravada diferente da do `T-NNN` sai 1 com `T-NNN é da frente X; esta pasta está na frente Y` e nenhum commit novo (caso `trailer-frente-errada-recusa`), e dois `T-NNN` de frentes diferentes no assunto saem 1 (caso `trailer-duas-frentes-recusa`); assunto sem `T-NNN` e `T-NNN` de plano fechado ou sem plano não mudam a mensagem (casos `trailer-sem-tarefa-nada-muda` e `trailer-plano-fechado-nada-muda`); a chave de ticket `CHAT-905` no assunto não é `T-905` e o commit passa sem mudar, enquanto `T-905 T-906` acham os dois (caso `trailer-chave-de-ticket-nada-muda`); a mensagem do editor, com comentários, passa (caso `trailer-mensagem-do-editor`); `--amend` não duplica (caso `trailer-amend-nao-duplica`), e o mutante sem `--if-exists replace` o derruba, feito pela tarefa e revertido; o miolo sai só 0 ou 1
+- verifica: test -z "$(for c in trailer-plano-e-frente trailer-um-dev-so-plano trailer-sem-registro-grava trailer-frente-errada-recusa trailer-duas-frentes-recusa trailer-sem-tarefa-nada-muda trailer-plano-fechado-nada-muda trailer-chave-de-ticket-nada-muda trailer-mensagem-do-editor trailer-amend-nao-duplica; do grep -qF -- $c pecas/scripts/frentes/trailer.test.sh || echo $c; done)" && grep -q 'interpret-trailers' pecas/scripts/frentes/trailer.sh && sh pecas/scripts/frentes/trailer.test.sh
 - executor: pleno
 - decidir: portabilidade: gravar os trailers por `git interpret-trailers --in-place` num arquivo de mensagem do editor (com comentários e sem rodapé) e achar o plano do `T-NNN` pelos --dados dos planos da pasta, em sh POSIX, no Linux e no macOS
 - frente: 1
 
-### T-910 — O validador confere os planos abertos juntos: obra, id único, dono por arquivo e o depois [pendente]
+### T-910 — O validador confere os planos abertos juntos: obra, id único, dono por arquivo e o depois [concluida]
 - refs: AC-901, AC-902, AC-903, AC-912, AC-920, AC-923, AC-927, AC-930
 - depende: T-901, T-902, T-907
 - motivo_depende: entra depois do texto que a T-901 fecha e das cascas e do registro que a T-902 deixa; escreve o verificar-plano.sh e o teste depois da T-907
@@ -1474,7 +1518,7 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - justificativa_pleno: as fixtures de pecas/scripts/fixtures/abertos/ são casos de decisão (cada pasta prova uma regra do D1 ao D3 e do D12 e escolhe o plano que a quebra), não repetição de um molde
 - frente: 0
 
-### T-911 — O validador confere o formato dos comunicados [pendente]
+### T-911 — O validador confere o formato dos comunicados [concluida]
 - refs: AC-905, AC-921, AC-944
 - depende: T-910
 - escreve: pecas/scripts/verificar-plano.sh, pecas/scripts/verificar.test.sh, pecas/scripts/fixtures/comunicados/
@@ -1486,7 +1530,7 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - executor: mecanico
 - frente: 0
 
-### T-912 — O frentes.sh comunica, lê os comunicados e acha o dono [pendente]
+### T-912 — O frentes.sh comunica, lê os comunicados e acha o dono [concluida]
 - refs: AC-905, AC-912, AC-919, AC-921, AC-928, AC-944, AC-952
 - depende: T-904, T-910
 - motivo_depende: o subcomando dono lê o verificar-plano.sh --donos que a T-910 escreve, e o comunicar lê a frente da sessão pelo registro.sh da T-904
@@ -1500,20 +1544,20 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - decidir: portabilidade: gravar sob a seção ## Comunicados (e sob a subseção da frente) e o id pelo relógio em sh POSIX, no Linux e no macOS (date, sed e mktemp do BSD)
 - frente: 1
 
-### T-913 — O frentes.sh diz o resultado do CI do último commit da frente [pendente]
+### T-913 — O frentes.sh diz o resultado do CI do último commit da frente [concluida]
 - refs: AC-908, AC-929, AC-942, AC-951
 - depende: T-912
 - escreve: pecas/scripts/frentes/ci.sh, pecas/scripts/frentes/frentes.test.sh
 - possui: -
 - le: contrato-frentes
 - contexto: D7 e os itens 4 e 11 de ## Contratos; a linha ci: do convencoes.md no formato do item 11 (a T-923, de outra frente, a escreve no template; aqui o teste usa uma cópia de fixture), o gh run list e a pasta .github/workflows; o molde: os módulos que a T-912 escreveu em pecas/scripts/frentes/; D16 (todas as células: sem a linha `ci:`, lê todos os runs do commit por `gh run list --commit "$(git rev-parse HEAD)" --json status,conclusion`, com `success`, `skipped` e `neutral` como sucesso, vermelho antes de pendente, `sem run` e `sem gh (pulado)` com saída 0, e o `--fechar`); o JSON do `gh` se lê em POSIX sh, sem `jq`, e o `gh` falso do teste responde só a essa chamada com o sha de 40 hexadecimais (e falha com o curto) e simula a falha de login no próprio `gh run list`, saída diferente de 0 com mensagem de login (sem `gh auth status`); o `--fechar` e o `--esperar` leem `git rev-parse HEAD`, depois de `git fetch origin <integracao>`: HEAD fora da `origin/<integracao>` é `ci: não enviado (<sha curto>)` com saída 1, e HEAD enviado sem run espera até 3 ciclos do intervalo e dá `ci: sem run (<sha>)`, saída 0; D22: outra falha do `gh run list`, que não seja de login, dá `ci: sem conferência (<primeira linha do erro>)`, e o `gh` falso também falha sem mensagem de login, com erro de duas linhas
-- prova: com gh falso, verde sai 0, vermelho sai 1, pendente sai 0 com `ci: pendente (sem espera)` e projeto sem CI diz sem CI e sai 0; a linha ci: com comando decide antes do gh (0 verde, 3 pendente do comando, outro código vermelho) e ci: - diz sem CI; com um dev só, vermelho sai 1 e a saída é uma linha (caso `ci-vermelho-um-dev`); com duas ou mais frentes, `ci --esperar` consulta a cada `PRUMO_CI_INTERVALO` até o teto da chamada `PRUMO_CI_TETO` (padrão 60 e 540 s, 9 min) e sai 4 com uma linha no teto, e a etapa repete até somar 20 minutos; com uma frente sai 0 de imediato com `ci: pendente (sem espera)` (casos `ci-esperar-teto`, `ci-esperar-verde-cedo` e `ci-esperar-uma-frente`); sem a linha `ci:`, lê todos os runs do commit (casos `ci-todos-os-runs-verde`, `ci-run-falho-vermelho` e `ci-run-pendente`), `ci: sem run (<sha>)` com saída 0 (caso `ci-sem-run`), `ci: sem gh (pulado)` com saída 0 quando há `.github/workflows/` e o `gh` falta, ou o `gh run list` sai com código diferente de 0 e mensagem de login (casos `ci-sem-gh` e `ci-gh-sem-login`) e `sem CI` sem a pasta (caso `ci-sem-workflows-sem-ci`); `ci --fechar` espera como o `--esperar`, também com uma frente, e sai 0 em verde e `sem CI`, 1 em vermelho e 4 no teto (casos `ci-fechar-verde`, `ci-fechar-sem-ci`, `ci-fechar-vermelho`, `ci-fechar-teto` e `ci-fechar-uma-frente-espera`); com o HEAD fora da `origin/<integracao>`, `ci: não enviado (<sha curto>)` e saída 1 (caso `ci-fechar-nao-enviado`); com o HEAD enviado e sem run, espera até 3 ciclos do intervalo e dá `ci: sem run (<sha>)`, saída 0 (casos `ci-fechar-sem-run` e `ci-esperar-sem-run`, este com duas frentes); `ci: sem gh (pulado)` e saída 0 (caso `ci-fechar-sem-gh`); outra falha do `gh run list` dá `ci: sem conferência (<primeira linha do erro>)` e saída 0 no `ci` (caso `ci-gh-erro-sem-conferencia`), conta como pendente no `--esperar` e no `--fechar` e sai 4 no teto (casos `ci-esperar-gh-erro` e `ci-fechar-gh-erro`), e o `--esperar` de uma frente sai 0 de imediato (caso `ci-esperar-uma-frente-gh-erro`)
+- prova: com gh falso, verde sai 0, vermelho sai 1, pendente sai 0 com `ci: pendente (sem espera)` e projeto sem CI diz sem CI e sai 0; a linha ci: com comando decide antes do gh (0 verde, 3 pendente do comando, outro código vermelho) e ci: - diz sem CI; com um dev só, vermelho sai 1 e a saída é uma linha (caso `ci-vermelho-um-dev`); com duas ou mais frentes, `ci --esperar` consulta a cada `PRUMO_CI_INTERVALO` até o teto da chamada `PRUMO_CI_TETO` (padrão 60 e 540 s, 9 min) e sai 4 com uma linha no teto, e a etapa repete até somar 20 minutos; com uma frente sai 0 de imediato com `ci: pendente (sem espera)` (casos `ci-esperar-teto`, `ci-esperar-verde-cedo` e `ci-esperar-uma-frente`); sem a linha `ci:`, lê todos os runs do commit (casos `ci-todos-os-runs-verde`, `ci-run-falho-vermelho` e `ci-run-pendente`), `ci: sem run (<sha>)` com saída 0 (caso `ci-sem-run`), `ci: sem gh (pulado)` com saída 0 quando há `.github/workflows/` e o `gh` falta, ou o `gh run list` sai com código diferente de 0 e mensagem de login (casos `ci-sem-gh` e `ci-gh-sem-login`) e `sem CI` sem a pasta (caso `ci-sem-workflows-sem-ci`); `ci --fechar` espera como o `--esperar`, também com uma frente, e sai 0 em verde e `sem CI`, 1 em vermelho e 4 no teto (casos `ci-fechar-verde`, `ci-fechar-sem-ci`, `ci-fechar-vermelho`, `ci-fechar-teto` e `ci-fechar-uma-frente-espera`); com o HEAD fora da `origin/<integracao>`, `ci: não enviado (<sha curto>)` e saída 1 (caso `ci-fechar-nao-enviado`); com o HEAD enviado e sem run, espera até 3 ciclos do intervalo e dá `ci: sem run (<sha>)`, saída 0 (casos `ci-fechar-sem-run` e `ci-esperar-sem-run`, este com duas frentes); `ci: sem gh (pulado)` e saída 0 (caso `ci-fechar-sem-gh`); outra falha do `gh run list` dá `ci: sem conferência (<primeira linha do erro>)` e saída 0 no `ci` (caso `ci-gh-erro-sem-conferencia`), conta como pendente no `--esperar` e no `--fechar` e sai 0 com a linha no teto, e não 4 (casos `ci-esperar-gh-erro` e `ci-fechar-gh-erro`), e o `--esperar` de uma frente sai 0 de imediato (caso `ci-esperar-uma-frente-gh-erro`)
 - verifica: grep -q 'ci-vermelho' pecas/scripts/frentes/frentes.test.sh && grep -q 'ci-comando-antes-do-gh' pecas/scripts/frentes/frentes.test.sh && grep -q 'ci-vermelho-um-dev' pecas/scripts/frentes/frentes.test.sh && grep -q 'ci-esperar-teto' pecas/scripts/frentes/frentes.test.sh && grep -q 'ci-todos-os-runs' pecas/scripts/frentes/frentes.test.sh && grep -q 'ci-sem-run' pecas/scripts/frentes/frentes.test.sh && grep -q 'ci-sem-gh' pecas/scripts/frentes/frentes.test.sh && grep -q 'ci-fechar-teto' pecas/scripts/frentes/frentes.test.sh && grep -q 'ci-fechar-nao-enviado' pecas/scripts/frentes/frentes.test.sh && grep -q 'ci-fechar-sem-run' pecas/scripts/frentes/frentes.test.sh && grep -q 'ci-fechar-sem-gh' pecas/scripts/frentes/frentes.test.sh && grep -q 'ci-esperar-sem-run' pecas/scripts/frentes/frentes.test.sh && grep -q 'ci-gh-erro-sem-conferencia' pecas/scripts/frentes/frentes.test.sh && grep -q 'ci-esperar-gh-erro' pecas/scripts/frentes/frentes.test.sh && grep -q 'ci-fechar-gh-erro' pecas/scripts/frentes/frentes.test.sh && grep -q 'ci-esperar-uma-frente-gh-erro' pecas/scripts/frentes/frentes.test.sh && sh pecas/scripts/frentes/frentes.test.sh
 - executor: pleno
-- decidir: pergunta: achar o último commit que esta frente empurrou para `origin/` da branch da linha `integracao:` do `convencoes.md` | pelo último commit do branch que o git log mostra como empurrado
+- decidir: portabilidade: ler o JSON do `gh run list` em sh POSIX, sem `jq`, no Linux e no macOS, e provar a espera do `--esperar` e do `--fechar` (intervalo, teto e os 3 ciclos do sem run) de forma determinística no teste; o commit lido já está fixado em ## Contratos (itens 4 e 11) e no AC-942, o `git rev-parse HEAD` depois do `git fetch`, e não se decide aqui
 - frente: 1
 
-### T-914 — O frentes.sh diz se a versão pode sair [pendente]
+### T-914 — O frentes.sh diz se a versão pode sair [concluida]
 - refs: AC-910, AC-924, AC-936, AC-942, AC-949, AC-951
 - depende: T-913, T-919, T-926
 - motivo_depende: o pode-sair chama o faixa.sh que a T-919 escreve e o `prompts --conferir --so-prompts` que a T-926 escreve
@@ -1526,7 +1570,7 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - executor: mecanico
 - frente: 1
 
-### T-915 — A trava-escrita vê o interpretador com código na linha, a saída dele e o bash -c [pendente]
+### T-915 — A trava-escrita vê o interpretador com código na linha, a saída dele e o bash -c [concluida]
 - refs: AC-909, AC-912, AC-915, AC-932
 - depende: T-900
 - escreve: pecas/claude/hooks/trava-escrita.py, pecas/claude/hooks/trava-escrita.test.py
@@ -1539,7 +1583,7 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - decidir: pergunta: achar o arquivo aberto para escrita no código da linha por expressão regular sobre o texto | pelo ast no python3 -c e por expressão regular nas outras linguagens
 - frente: 1
 
-### T-916 — A trava-frente barra a escrita em arquivo de outra frente e a gravação da frente por subagente [pendente]
+### T-916 — A trava-frente barra a escrita em arquivo de outra frente e a gravação da frente por subagente [concluida]
 - refs: AC-904, AC-906, AC-912, AC-916, AC-922, AC-924, AC-930, AC-931
 - depende: T-912
 - motivo_depende: a regra chama o frentes.sh dono que a T-912 escreve
@@ -1553,7 +1597,7 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - decidir: pergunta: chamar o frentes.sh dono por subprocesso a cada escrita | ler os planos abertos no próprio hook, em Python
 - frente: 1
 
-### T-917 — O plugin do OpenCode chama a trava-frente [pendente]
+### T-917 — O plugin do OpenCode chama a trava-frente [concluida]
 - refs: AC-906
 - depende: T-902
 - motivo_depende: o lançador que o plugin chama é a casca que a T-902 instala e registra
@@ -1566,7 +1610,7 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - executor: mecanico
 - frente: 1
 
-### T-918 — O teste de cenário e a instalação: dois worktrees, dois planos abertos e o miolo no projeto [pendente]
+### T-918 — O teste de cenário e a instalação: dois worktrees, dois planos abertos e o miolo no projeto [concluida]
 - refs: AC-912, AC-913, AC-917, AC-918, AC-925, AC-950
 - depende: T-903, T-909, T-911, T-914, T-916, T-919
 - motivo_depende: o cenário roda o validador com o formato dos comunicados, o frentes.sh inteiro, o commit pelo pre-commit com o frente-commit e a trava-frente de verdade
@@ -1580,7 +1624,7 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - decidir: pergunta: montar o cenário sobre um clone do kit com as peças copiadas pelo instalador | montar à mão só os arquivos que os scripts leem
 - frente: 1
 
-### T-919 — O frentes.sh confere o índice do commit e a faixa não enviada contra a frente da sessão [pendente]
+### T-919 — O frentes.sh confere o índice do commit e a faixa não enviada contra a frente da sessão [concluida]
 - refs: AC-904, AC-912, AC-918, AC-924, AC-926
 
 - depende: T-912
@@ -1595,7 +1639,7 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - decidir: portabilidade: ler o índice com renomeação como apagar e criar, o registro por worktree e as marcas de merge, rebase e cherry-pick em sh POSIX, no Linux e no macOS (git diff, mktemp e sed do BSD)
 - frente: 1
 
-### T-920 — A etapa devolve OUTRA FRENTE, grava pelo comunicar, lê o que chegou e confere o CI [pendente]
+### T-920 — A etapa devolve OUTRA FRENTE, grava pelo comunicar, lê o que chegou e confere o CI [concluida]
 - refs: AC-907, AC-908, AC-924, AC-929, AC-942, AC-943
 
 - depende: T-900
@@ -1608,7 +1652,7 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - executor: mecanico
 - frente: 2
 
-### T-921 — A skill: o arquivo vivo, o registro da frente, os comunicados endereçados, os ids e o depois [pendente]
+### T-921 — A skill: o arquivo vivo, o registro da frente, os comunicados endereçados, os ids e o depois [concluida]
 - refs: AC-914, AC-920, AC-922, AC-940, AC-943, AC-944, AC-953
 - depende: T-900
 - escreve: pecas/spec/SKILL.md, tests/skill-spec.test.py
@@ -1620,21 +1664,21 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - executor: mecanico
 - frente: 2
 
-### T-922 — A skill: o condutor no lugar da etapa, o CI e o pode sair em "Conduzir a fase" [pendente]
+### T-922 — A skill: o condutor no lugar da etapa, o CI e o pode sair em "Conduzir a fase" [concluida]
 - refs: AC-908, AC-910, AC-911, AC-914, AC-924, AC-929, AC-942, AC-951
 - depende: T-921, T-901
 - motivo_depende: a skill escreve a saída que a T-901 mediu para o runtime que não aninha, que fica na ## Execução deste plano
 - escreve: pecas/spec/SKILL.md, tests/skill-spec.test.py
 - possui: -
 - le: contrato-frentes
-- contexto: D7, D9, D10, D13 e o item 12 de ## Contratos, a ## Execução deste plano (as linhas Medida da cadeia que a T-901 escreveu) e o condutor que a T-902 escreveu; pecas/spec/SKILL.md:144-147 (o laço e o item da sessão pesada) e tests/skill-spec.test.py:174, o caso condutor_e_subagente_etapa, que prova o que o D10 troca e passa a provar o condutor; D16 (o fechamento da fase e a linha `ci:` na `## Execução`)
-- prova: a skill chama o condutor no lugar do subagente etapa (SKILL.md:147), manda rodar o ci no começo da etapa, com o CI vermelho virando tarefa de correção (o push que a leva passa com o portão local verde), o pode-sair no lançamento, e escreve a saída que a T-901 mediu para o runtime que não aninha; manda rodar `frentes.sh faixa` antes de cada push (AC-924) e roda `frentes.sh ci --esperar` só com duas ou mais frentes, repetindo a chamada de 9 minutos até somar 20, sem `gh run watch` (AC-929); em "Conduzir a fase", manda rodar `frentes.sh ci --fechar` no fechamento, repetindo a chamada de 9 minutos até somar 20, também com uma frente: verde ou `sem CI` fecha e a linha `ci:` vai à `## Execução`, vermelho é portão vermelho (uma correção entregue a um executor e, vermelho de novo, STATUS bloqueado), pendente no teto é STATUS bloqueado `CI pendente`, `ci: não enviado (<sha curto>)` faz a condução enviar como a SKILL.md:128 manda e repetir, e sem permissão de push é STATUS bloqueado; `ci: sem run` e `ci: sem gh (pulado)` vão tal qual à `## Execução`; e subcomando que sai com o uso fica registrado como `ci: sem conferência (ci.sh ausente)` (casos `fechar-confere-o-ci` e `ci-no-prova`); `ci: sem conferência (<erro>)` (D22) vai tal qual à `## Execução` e, no `--fechar`, conta como pendente: tenta de novo e, no teto, é STATUS bloqueado `CI pendente` (caso `ci-sem-conferencia-na-skill`); o AC-929 fica como está (a etapa com uma frente não espera)
+- contexto: D7, D9, D10, D13 e o item 12 de ## Contratos, a ## Execução deste plano (as linhas Medida da cadeia que a T-901 escreveu) e o condutor que a T-902 escreveu; pecas/spec/SKILL.md:144-152 (o laço, o item da sessão pesada em :149 e o do OpenCode em :148) e tests/skill-spec.test.py:174, o caso condutor_e_subagente_etapa, que prova o que o D10 troca e passa a provar o condutor; D16 (o fechamento da fase e a linha `ci:` na `## Execução`)
+- prova: a skill chama o condutor no lugar do subagente etapa (SKILL.md:149), manda rodar o ci no começo da etapa, com o CI vermelho virando tarefa de correção (o push que a leva passa com o portão local verde), o pode-sair no lançamento, e escreve a saída que a T-901 mediu para o runtime que não aninha; manda rodar `frentes.sh faixa` antes de cada push (AC-924) e roda `frentes.sh ci --esperar` só com duas ou mais frentes, repetindo a chamada de 9 minutos até somar 20, sem `gh run watch` (AC-929); em "Conduzir a fase", manda rodar `frentes.sh ci --fechar` no fechamento, repetindo a chamada de 9 minutos até somar 20, também com uma frente: verde ou `sem CI` fecha e a linha `ci:` vai à `## Execução`, vermelho é portão vermelho (uma correção entregue a um executor e, vermelho de novo, STATUS bloqueado), pendente no teto é STATUS bloqueado `CI pendente`, `ci: não enviado (<sha curto>)` faz a condução enviar como a SKILL.md:128 manda e repetir, e sem permissão de push é STATUS bloqueado; `ci: sem run` e `ci: sem gh (pulado)` vão tal qual à `## Execução`; e subcomando que sai com o uso fica registrado como `ci: sem conferência (ci.sh ausente)` (casos `fechar-confere-o-ci` e `ci-no-prova`); `ci: sem conferência (<erro>)` (D22) vai tal qual à `## Execução` e, no `--fechar`, conta como pendente: tenta de novo e, no teto, é STATUS bloqueado `CI pendente` (caso `ci-sem-conferencia-na-skill`); o AC-929 fica como está (a etapa com uma frente não espera)
 - verifica: grep -q 'subagent_type: condutor' pecas/spec/SKILL.md && grep -q 'frentes.sh ci' pecas/spec/SKILL.md && grep -q 'frentes.sh faixa' pecas/spec/SKILL.md && grep -q 'tarefa de correção' pecas/spec/SKILL.md && grep -q 'frentes.sh ci --fechar' pecas/spec/SKILL.md && grep -q 'fechar-confere-o-ci' tests/skill-spec.test.py && grep -q 'ci-no-prova' tests/skill-spec.test.py && grep -q 'ci-sem-conferencia-na-skill' tests/skill-spec.test.py && python3 tests/skill-spec.test.py && python3 manutencao/gerar-agentes.py --verificar
 - executor: pleno
 - decidir: pergunta: no runtime em que a medida mostrar que a cadeia não roda, o condutor é o laço de execuções pelo Bash (opencode run) | a sessão principal conduz sem condutor, com o aviso de contexto
 - frente: 2
 
-### T-923 — O roteamento para N frentes e o convencoes com o título pendente e a linha ci [pendente]
+### T-923 — O roteamento para N frentes e o convencoes com o título pendente e a linha ci [concluida]
 - refs: AC-910, AC-914, AC-940, AC-943
 - depende: T-900, T-901
 - motivo_depende: o roteamento põe o condutor no degrau pleno, pelo que a T-901 mediu
@@ -1643,11 +1687,11 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - le: contrato-frentes
 - contexto: D5, D7, D9 e D10 e o item 11 de ## Contratos; pecas/spec/templates/roteamento.md:145-149 (frentes entre devs, worktree e comunicados) e a tabela de degraus do mesmo arquivo; pecas/spec/templates/convencoes.md:170-205 (Commit e release); D17: o :149 do roteamento troca "o que bloqueia ou muda contrato" por todo achado que toca arquivo (o dono vem do `frentes.sh dono`), contrato ou regra de outra frente, bloqueie ou não
 - prova: o roteamento fala de N frentes e dos comunicados endereçados, e põe o condutor no degrau pleno; o convencoes define o título pendente ## Não lançado, diz que o título da versão só nasce no lançamento e traz, na seção Commit e release, as linhas ci: e integracao: no formato do item 11; o roteamento tem a regra de uma linha: o dev disse a frente, rode frentes.sh assumir; o roteamento manda comunicar o achado que toca arquivo, contrato ou regra de outra frente, bloqueie ou não, e não traz mais "bloqueia ou muda contrato"
-- verifica: grep -q 'Não lançado' pecas/spec/templates/convencoes.md && grep -q '^ci: ' pecas/spec/templates/convencoes.md && grep -q '^integracao: ' pecas/spec/templates/convencoes.md && grep -q 'frentes.sh' pecas/spec/templates/roteamento.md && sh pecas/scripts/verificar-template.sh && grep -q 'frentes.sh assumir' pecas/spec/templates/roteamento.md && grep -q 'bloqueie ou não' pecas/spec/templates/roteamento.md && ! grep -q 'bloqueia ou muda contrato' pecas/spec/templates/roteamento.md
+- verifica: grep -q 'Não lançado' pecas/spec/templates/convencoes.md && grep -q '^ci: ' pecas/spec/templates/convencoes.md && grep -q '^integracao: ' pecas/spec/templates/convencoes.md && grep -q 'frentes.sh' pecas/spec/templates/roteamento.md && sh pecas/scripts/verificar.test.sh && grep -q 'frentes.sh assumir' pecas/spec/templates/roteamento.md && grep -q 'bloqueie ou não' pecas/spec/templates/roteamento.md && ! grep -q 'bloqueia ou muda contrato' pecas/spec/templates/roteamento.md
 - executor: mecanico
 - frente: 2
 
-### T-924 — A documentação, o README e o CHANGELOG [pendente]
+### T-924 — A documentação, o README e o CHANGELOG [concluida]
 - refs: AC-914, AC-940, AC-943, AC-953
 - depende: T-922, T-923
 - motivo_depende: a documentação descreve o que a skill, o condutor e o roteamento passaram a dizer, e entra depois da última mudança de texto
@@ -1656,11 +1700,11 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - le: contrato-frentes
 - contexto: D1 a D15 e a seção ## Contratos; docs/DOCUMENTACAO.md:458 (Frentes: uma feature, um ou mais devs), docs/DOCUMENTACAO.md:483 (a recusa do mesmo nome em duas frentes, que saiu na T-907), ATUALIZAR.md:283 (a nota de porte que diz o mesmo), as linhas de docs/DOCUMENTACAO.md:167 e :709 que falam do pre-commit e a seção "Times em paralelo, sem pisar no pé" do README.md; o CHANGELOG.md:7 (## Não lançado), onde a entrada nasce; D17: o docs/DOCUMENTACAO.md:512 (os comunicados) diz "o que bloqueia ou muda contrato" e passa a dizer todo achado que toca arquivo, contrato ou regra de outra frente, bloqueie ou não; D19 a D23 e os itens 15 e 16: a pasta do plano, a linha do id, o README, o rodapé do commit e o `frente-trailer`, o `sem conferência` do CI e a recusa do `comunicar` sem a ref
 - prova: a DOCUMENTACAO tem a seção de várias frentes e planos, com o frentes.sh, os comunicados, o commit que recusa arquivo de outra frente, o depois: e o pode-sair, e a faixa não enviada (sem pre-push, que o kit não instala); o README ganha uma linha em linguagem simples; o CHANGELOG tem a entrada "Frentes sem brecha" sob ## Não lançado, sem título de versão novo; a DOCUMENTACAO diz os ids, o caminho dos prompts, prompts, prompt, assumir e as recusas, e deixa de dizer que o mesmo nome em duas frentes é recusado (um dev pode ter várias), e o ATUALIZAR.md:283 também deixa de dizer; a DOCUMENTACAO não traz mais "bloqueia ou muda contrato" (AC-943); e diz a pasta do plano (`README.md` e `frente-<n>/prompt.md`, sem `prompts/<plano>`), a linha do id, o README, o rodapé `Plano:` e `Frente:` do hook, o `git log --grep`, o `sem conferência` do CI e a recusa do `comunicar` sem a ref (AC-953)
-- verifica: grep -q 'Frentes sem brecha' CHANGELOG.md && grep -q 'frentes.sh' docs/DOCUMENTACAO.md && grep -q 'frente-commit' docs/DOCUMENTACAO.md && grep -q 'frentes.sh assumir' docs/DOCUMENTACAO.md && ! grep -qF 'frente repetida e o mesmo nome em duas frentes' docs/DOCUMENTACAO.md && ! grep -qF 'campo repetido e o mesmo nome em duas frentes' ATUALIZAR.md && ! grep -q 'bloqueia ou muda contrato' docs/DOCUMENTACAO.md && grep -qF 'frente-<n>/prompt.md' docs/DOCUMENTACAO.md && grep -qF 'git log --grep' docs/DOCUMENTACAO.md && grep -q 'frente-trailer' docs/DOCUMENTACAO.md && grep -q 'sem conferência' docs/DOCUMENTACAO.md && ! grep -q 'prompts/<plano>' docs/DOCUMENTACAO.md && python3 tests/atualizar-ajustes.test.py && sh pecas/scripts/verificar-documentacao.sh
+- verifica: grep -q 'Frentes sem brecha' CHANGELOG.md && grep -q 'frentes.sh' docs/DOCUMENTACAO.md && grep -q 'frente-commit' docs/DOCUMENTACAO.md && grep -q 'frentes.sh assumir' docs/DOCUMENTACAO.md && ! grep -qF 'frente repetida e o mesmo nome em duas frentes' docs/DOCUMENTACAO.md && ! grep -qF 'campo repetido e o mesmo nome em duas frentes' ATUALIZAR.md && ! grep -q 'bloqueia ou muda contrato' docs/DOCUMENTACAO.md && grep -qF 'frente-<n>/prompt.md' docs/DOCUMENTACAO.md && grep -qF 'git log --grep' docs/DOCUMENTACAO.md && grep -q 'frente-trailer' docs/DOCUMENTACAO.md && grep -q 'sem conferência' docs/DOCUMENTACAO.md && ! grep -q 'prompts/<plano>' docs/DOCUMENTACAO.md && python3 tests/atualizar-ajustes.test.py && python3 manutencao/verificar-links.py && test -z "$(for c in $(grep -ohE '(pecas|manutencao|tests|instalador)/[A-Za-z0-9_./-]+\.(sh|py|md|json|yml|mjs)' docs/DOCUMENTACAO.md README.md CHANGELOG.md ATUALIZAR.md | sort -u); do [ -e "$c" ] || echo "$c"; done)"
 - executor: mecanico
 - frente: 2
 
-### T-925 — A trava de genérico tira do vizinho o worktree do próprio repositório [pendente]
+### T-925 — A trava de genérico tira do vizinho o worktree do próprio repositório [concluida]
 - refs: AC-934
 - depende: T-900
 - motivo_depende: a T-900 é a fundação da frente 0 e congela o contrato de planos abertos; a trava de genérico não lê arquivo dela, a espera é só de ordem
@@ -1673,7 +1717,7 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - executor: mecanico
 - frente: 0
 
-### T-926 — O README da pasta do plano, gerado junto dos prompts [pendente]
+### T-926 — O README da pasta do plano, gerado junto dos prompts [concluida]
 - refs: AC-946, AC-947, AC-948
 - depende: T-904
 - motivo_depende: o readme.sh é chamado pelo prompts.sh que a T-904 escreve, e esta tarefa acrescenta a ele a chamada, a conferência do README e o --so-prompts
@@ -1686,6 +1730,49 @@ motivo_serial: a T-900 congela o contrato que todas as outras tarefas leem, e es
 - executor: pleno
 - decidir: portabilidade: montar a tabela, o diagrama Mermaid e o agrupamento por pasta em sh e awk POSIX, com o mesmo byte no Linux e no macOS (sort, awk e sed do BSD) e com nome de dev que tenha `|` ou aspas
 - frente: 0
+
+### T-927 — O kit aposenta o arquivo que já entregou, e a atualização o apaga se está como o kit o entregou [concluida]
+- refs: AC-954
+- depende: T-907
+- motivo_depende: o vermelho nasceu do renome que a T-907 fez da fixture reprova-dev-nome-repetido.md para passa-dev-em-duas-frentes.md: o `tests/atualizar.test.py` atualiza um projeto na tag anterior, o arquivo antigo vira sobra e a versão não é gravada
+- escreve: maquina.json, atualizar.py, instalador/nucleo/aposentadas.py, instalador/borda/projeto.py, instalador/borda/diagnostico.py, instalador/nucleo/estado.py, instalador/tela/relatorio.py, instalador/problemas.py, PROBLEMAS.md, tests/atualizar.test.py
+- possui: -
+- le: -
+- contexto: a lista `aposentadas` do `maquina.json` (destino, entregues e motivo), lida por `instalador/nucleo/aposentadas.py` (declaradas e estado_de, só sobre dado) e aplicada em `instalador/borda/diagnostico.py` (aposentadas_no_projeto, antes do laço das pastas, que antes a tratava como sobra); a lista mora no `maquina.json` porque é o manifesto que o `atualizar.py` já lê (peças, sinais, opcionais, pastas) e que o pacote do npm leva, e porque o hash declarado vale no clone e no pacote sem depender do `historico/` (que só tem os caminhos de hoje); o estado novo `aposentada` entra no `ORDEM` do `atualizar.py`, no relatório e no `problema_de`, e a retirada vira o estado `retirada`; o molde de harness é o kit falso de `tests/atualizar.test.py`, que roda no clone e no pacote
+- prova: com o arquivo aposentado como o kit o entregou, o `--aplicar` o apaga, o relatório diz `retirada` e a versão é gravada; editado, fica, aparece como `sobra` que o kit aposentou e a versão não avança, e o `--trocar` o apaga com backup; a segunda rodada não muda nada; peça viva citada por engano, link com o conteúdo do kit e entrada malformada nunca são apagados; o manifesto real declara só a fixture renomeada pela T-907, com blobs que o git do kit conhece; o experimento da tag anterior sai com 0 falhas, sem editar a lógica dele; quatro mutantes (mecanismo desligado, apagar a editada, apagar peça viva, apagar o link) reprovam algum caso
+- verifica: grep -q 'aposentadas: o --aplicar apaga o que esta como o kit entregou' tests/atualizar.test.py && grep -q 'aposentadas: a peca viva que a declaracao cita por engano nao e apagada' tests/atualizar.test.py && python3 tests/atualizar.test.py && python3 tests/arquitetura.test.py && python3 tests/problemas.test.py && python3 problemas.py --verificar && sh pecas/scripts/verificar-plano.sh docs/plans/051226-2-frentes-sem-brecha.md
+- executor: pleno
+- decidir: onde o kit declara o arquivo aposentado e o que prova que o conteúdo é o do kit: o `maquina.json`, com os blobs de todo conteúdo entregue | um arquivo ao lado dele | o blob lido do histórico do git ou do `historico/` do pacote, sem declarar hash
+- justificativa_pleno: é decisão de mecanismo de atualização que apaga arquivo em projeto, com três lugares possíveis para a declaração e uma prova de conteúdo que tem de valer no clone e no pacote; não há molde que o mecanico possa seguir
+- frente: 0
+
+### T-928 — O erro de montagem vira regra: a seção na skill e no roteamento e a linha MONTAGEM: nas peças dos executores [concluida]
+- refs: AC-955
+- depende: T-906, T-920, T-921, T-922, T-923
+- motivo_depende: a T-920 escreve a fonte da `etapa`, a T-921 e a T-922 a skill e a T-923 o roteamento, que esta tarefa também escreve; a T-906 fecha a fundação (a frente 0, que a regra de entrada das frentes põe antes da 2) e gera os prompts e o README a partir do plano, que já traz esta tarefa; a regra manda registrar em `## Comunicados` no formato que a T-911, dentro da fundação, confere
+- escreve: pecas/spec/SKILL.md, pecas/spec/templates/roteamento.md, manutencao/agentes/etapa.md, manutencao/agentes/pleno.md, manutencao/agentes/mecanico.md, manutencao/agentes/levantamento.md, pecas/claude/agents/etapa.md, pecas/claude/agents/pleno.md, pecas/claude/agents/mecanico.md, pecas/claude/agents/levantamento.md, pecas/opencode/agents/etapa.md, pecas/opencode/agents/pleno.md, pecas/opencode/agents/mecanico.md
+- possui: -
+- le: -
+- contexto: a Emenda 6 (pontos 1 e 3) e o AC-955; as saídas de `pecas/claude/agents/` e `pecas/opencode/agents/` saem do `manutencao/gerar-agentes.py` a partir das fontes de `manutencao/agentes/`, nunca à mão (o `levantamento` só existe no Claude, e o `juiz` é do 051226-7); a seção entra na skill como `###`, depois de "Conduzir a fase" e antes de "O passo de revisão", sem editar as linhas de "Conduzir a fase" (a `pecas/spec/SKILL.md:156` é da Emenda 5 e está com o dono, e a peça `condutor` fica como está); o parágrafo "A aprovação vira status" pode ganhar uma frase que aponta a seção; a frase da aprovação é, literal, "antes de gravar `status: aprovado`, rode `sh spec/_fontes/verificar-plano.sh <plano>`: sai 0 e a conferência conjunta com os planos abertos não traz FALHA; com FALHA a aprovação não se grava e a falha vai ao dono como `MONTAGEM:`"; o formato da linha é `MONTAGEM: <o que> · <arquivo:linha> · <plano e tarefa envolvidos>`, e entra nos retornos das quatro peças logo depois de `RESTA`, junto da linha do item 7; o caso da `etapa` é o do item 17 dela, novo (parar a tarefa, não contornar, comunicar, devolver em `RESTA`); a regra do laço é a da Emenda 6 (2): todo `MONTAGEM:` vira entrada do catálogo (T-929) com checagem e teste, ou pendência ao dono; o modelo de roteamento ganha a mesma seção em poucas linhas, com ponteiro para a skill; `tests/portabilidade.test.sh` varre `pecas/` atrás de caminho local, e as peças não podem ter um
+- prova: a skill e o `roteamento.md` têm a seção "Erro de montagem" com a linha `MONTAGEM:`, o laço do catálogo e a regra de rodar a conferência conjunta antes de gravar `status: aprovado`; as quatro peças-fonte trazem a linha no retorno e a `etapa` traz o procedimento (parar, não contornar, `## Comunicados`, `RESTA`); as onze cópias de runtime batem com a fonte (o `--verificar` sai 0) e nenhuma foi editada à mão; a skill, o roteamento e os testes de agentes, de manifesto e de skill-spec seguem verdes, sem editar o que eles provam
+- verifica: for f in manutencao/agentes/etapa.md manutencao/agentes/pleno.md manutencao/agentes/mecanico.md manutencao/agentes/levantamento.md pecas/claude/agents/etapa.md pecas/claude/agents/pleno.md pecas/claude/agents/mecanico.md pecas/claude/agents/levantamento.md pecas/opencode/agents/etapa.md pecas/opencode/agents/pleno.md pecas/opencode/agents/mecanico.md; do grep -qF 'MONTAGEM:' "$f" || exit 1; done && grep -qF 'MONTAGEM:' pecas/spec/SKILL.md && grep -qF 'MONTAGEM:' pecas/spec/templates/roteamento.md && grep -q 'antes de gravar .status: aprovado.' pecas/spec/SKILL.md && grep -c 'Erro de montagem' pecas/spec/SKILL.md pecas/spec/templates/roteamento.md && python3 manutencao/gerar-agentes.py --verificar && python3 tests/agentes.test.py && python3 tests/skill-spec.test.py && python3 tests/manifesto.test.py && sh tests/portabilidade.test.sh && sh pecas/scripts/verificar-plano.sh docs/plans/051226-2-frentes-sem-brecha.md
+- executor: pleno
+- decidir: pergunta: o texto da regra, a seção da skill como fonte e cada peça só com a linha e o ponteiro | a regra inteira repetida em cada peça
+- justificativa_pleno: é redação de regra que vale para cinco peças em dois runtimes e para a skill, com a linha de retorno que o teste da T-929 prende; a repetição por peça (a linha e o ponteiro nas três cópias de cada uma) o pleno desce ao mecanico depois de escrever a fonte da `etapa`
+- frente: 2
+
+### T-929 — O catálogo de erros de montagem e o teste que prende a regra, as peças e a conferência [concluida]
+- refs: AC-955
+- depende: T-928
+- motivo_depende: o teste confere as peças e a seção que a T-928 escreve, e o catálogo cita a regra do laço que ela define
+- escreve: pecas/spec/templates/erros-de-montagem.md, tests/montagem.test.py
+- possui: -
+- le: -
+- contexto: a Emenda 6 (pontos 2 e 4) e o AC-955; as oito classes e a checagem de cada uma estão no texto da emenda, com o nome (`escreve-sem-depois`, `depois-so-na-prosa`, `ciclo-de-depois`, `verifica-impossivel-no-kit`, `contrato-diverge-do-ac`, `escreve-sem-o-teste`, `aposentadoria-faltando`, `linha-citada-defasada`); as três com checagem apontam para casos de `pecas/scripts/verificar.test.sh` (`proposto-conflito-reprova`, `depois-no-cabecalho-nao-conta`, `depois-ciclo-reprova`, modelo em `pecas/scripts/fixtures/abertos/modelo.md`) e as cinco sem checagem trazem `sem checagem: pendência ao dono`; cada classe do catálogo tem o campo do que é, da checagem e do caso, e um exemplo com plano e tarefa; o catálogo é do kit e não entra no `maquina.json` (a decisão de levá-lo aos projetos é do dono); o desenho do teste está decidido: a checagem de cada classe é prendida ao validador pelo nome do caso ou da mensagem, que tem de existir como texto em `pecas/scripts/verificar-plano.sh` ou `pecas/scripts/verificar.test.sh`, e o catálogo traz um campo `Checagem:` por classe, que o teste lê; o molde de harness é `tests/agentes.test.py` (função `conferir`, falhas no fim, saída `ok` e `FALHA`) e o dos mutantes é o de `tests/atualizar.test.py`; o caso `montagem-no-juiz` só olha `manutencao/agentes/juiz.md` e `pecas/spec/templates/juiz.md` se existirem (051226-7) e diz `juiz ainda não existe` quando não; `tests/portabilidade.test.sh` varre os modelos de `pecas/spec/templates`, e o catálogo não pode ter caminho local nem nome de pessoa
+- prova: o catálogo tem as oito classes, e cada uma nomeia uma checagem que existe em `pecas/scripts/verificar-plano.sh` ou `pecas/scripts/verificar.test.sh` ou diz `sem checagem: pendência ao dono`; o teste acusa peça de executor sem `MONTAGEM:` (fonte, cópia dos dois runtimes e manifesto), seção ausente na skill e no roteamento, a frase da aprovação ausente, classe sem checagem nem pendência e checagem que não existe; quatro mutantes (peça sem a linha, catálogo com checagem inventada, classe sem checagem nem pendência, skill sem a frase da aprovação) reprovam algum caso; o validador segue com 0 falhas
+- verifica: grep -q 'montagem-nas-pecas-dos-executores' tests/montagem.test.py && grep -q 'montagem-na-fonte' tests/montagem.test.py && grep -q 'montagem-no-manifesto' tests/montagem.test.py && grep -q 'montagem-no-juiz' tests/montagem.test.py && grep -q 'montagem-na-skill-e-no-roteamento' tests/montagem.test.py && grep -q 'montagem-aprovacao-na-skill' tests/montagem.test.py && grep -q 'catalogo-oito-classes' tests/montagem.test.py && grep -q 'catalogo-checagem-existe' tests/montagem.test.py && python3 tests/montagem.test.py && test "$(python3 tests/montagem.test.py | grep -c 'montagem, mutante')" -ge 4 && sh pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar-plano.sh docs/plans/051226-2-frentes-sem-brecha.md
+- executor: mecanico
+- frente: 2
 ```
 
 ## Conferência da emenda 1
@@ -1714,9 +1801,108 @@ Juiz Opus em 05/12/2026: 1 BLOQUEIA e 7 CORRIGE, todos aceitos (o `@` da citaç�
 
 ## Conferência da emenda 3
 
+Painel: 1 juiz Opus sobre a emenda 3 (lentes trava e coerência, teto de 12) e 1 juiz Opus sobre o que o primeiro não alcançou (modelos.py, ligar-no-kit.py, Conduzir a fase; orçamento 6), 06/12/2026
+
+- trava e coerência · opus · 0 BLOQUEIA, 3 CORRIGE, 2 NOTA
+- trava e coerência, resto · opus · 0 BLOQUEIA, 5 CORRIGE, 1 NOTA
+
+Aceitos: 1 a 10. O 1 com um ajuste: a fronteira só olha para trás, `grep -oE '(^|[^[:alnum:]_-])T-[0-9]+' | grep -oE 'T-[0-9]+'`, porque a da direita (`([^0-9]|$)`) consome o separador e perde o `T-906` de `T-905 T-906` (item 16, D21, AC-950, T-909). O 2 pela primeira saída: `sem conferência` no teto sai 0 com a linha, como o `sem gh`, e o `pode-sair` recusa (D22, item 4, AC-951, T-913). O 6 e o 7 também acertaram o E7 (:147 virou :149) e a faixa da T-902 e da T-922 (:144-152). O 9 e o 10 entram na prova e no `verifica` da T-902.
+
+Rebatidos: nenhum.
+
+Ao dono: o 11, na decisão abaixo.
+
+Notas: 11. O `DESCE` da `pecas/claude/hooks/trava-pleno.py:29` só tem `pleno`, `mecanico`, `levantamento` e `navegador`, e o `escreve` da T-902 não inclui a trava: o `condutor` não está em `DESCE`, então nada o impede de chamar o executor ele mesmo (o E7 já registra o condutor fazendo a etapa). O "só conduz o laço" do D10 fica no texto da peça, sem trava. Acrescentar o `condutor` ao `DESCE`, com `("etapa",)`, é decisão do dono; o plano não o faz.
+
+**Emenda 4, decisão do dono em 06/12/2026 ("sem remendo, o profissional").** A T-927 (AC-954) nasceu do vermelho da T-907: ao renomear a fixture `reprova-dev-nome-repetido.md` para `passa-dev-em-duas-frentes.md`, o `tests/atualizar.test.py` (projeto na tag anterior) passou a tratar o arquivo antigo como sobra e a não gravar a versão. Em vez de ajustar o teste, o kit ganhou um mecanismo declarativo: a lista `aposentadas` do `maquina.json` (destino e blobs entregues), que a atualização apaga só se o conteúdo é o que o kit entregou; o editado fica e é relatado. A T-927 está concluída. Como ela escreve o `maquina.json` antes da T-902, o validador pôs a T-902 depois dela: o grafo passou a 9 etapas, e o juiz de trava e segurança roda depois da etapa 7 (era a 6) e inclui o diff da T-927, porque ela apaga arquivo em projeto.
+
+**Emenda 5, decisão do dono em 06/12/2026 (condução da fase, sem remendo e sem enfraquecer a prova).** Quatro pontos. (1) e (2) O `sh pecas/scripts/verificar-documentacao.sh` e o `sh pecas/scripts/verificar-template.sh` são modelos de projeto, com placeholders por preencher, e saem 1 no kit já antes de qualquer edição (medido no commit a8f6853, numa worktree descartável). Saem das cláusulas da T-923 (verifica), da T-924 (verifica) e do AC-914 (2), AC-940 (3) e AC-953 (2). No lugar, o que o kit prova da mesma coisa: da documentação, `python3 manutencao/verificar-links.py` (o link interno resolve) e a citação de caminho (todo `pecas/`, `manutencao/`, `tests/` e `instalador/` citado na DOCUMENTACAO, no README, no CHANGELOG e no ATUALIZAR existe), um `test -z` com o laço de `[ -e ]`; da régua do modelo, `sh pecas/scripts/verificar.test.sh`, que roda as duas réguas contra as fixtures `reprova-*` e `passa-*`. Não há no kit equivalente da doc vencida (`cobre:` e `atualizado:`), dos números declarados e do menu com rota: o kit não tem `docs/dev/`, `docs/uso/` nem front, e a checagem sem alvo não reprova nada. A T-924, que o commit 09ab40b já cumpria, passou a `[concluida]`. (3) A peça `condutor` do OpenCode: o plano se contradiz e a decisão ficou com o dono (o `AC-911` e a T-902 pedem a peça gerada para os dois runtimes; a medida da T-901 e a `pecas/spec/SKILL.md:156` dizem que não há peça no OpenCode), então a skill, o teste e a peça não mudaram. (4) A tabela de papéis de `pecas/spec/templates/roteamento.md` ganha a linha do `condutor` (degrau pleno, só conduz o laço), com a célula do OpenCode como a do `roteamento.md:39`, e a seção "O worktree da frente" passa de `frente/<nome>` a `frente/<id>`, como a skill e a D15. O `tests/skill-spec.test.py:489`, que ainda exige `frente/<nome>` no roteamento, e o `docs/DOCUMENTACAO.md:505`, que ainda diz `frente/<nome>`, ficam para a sessão: são arquivos fora do escopo desta emenda.
+
+**Emenda 6, decisão do dono em 06/12/2026 (o erro de montagem é peça do Prumo).** Esta fase achou, na prática, oito classes de erro na montagem de planos, frentes, grafos e tarefas, e cada uma foi sinalizada e corrigida à mão, uma vez, por quem esbarrou (o caso mais recente é o `decidir` da T-913, que reabria o commit que o CI lê, corrigido na origem em 3cca3aa e registrado no Comunicado `C-061226-1903-051226-2-frentes-sem-brecha.1`). A regra "erro de montagem se sinaliza e se corrige na origem, nunca se contorna nem se aceita como está" só existia na sessão. A decisão: ela é peça do Prumo, e o Prumo se refina até não haver mais erro na construção de planos, frentes, grafos e tarefas. Escopo, em quatro pontos:
+
+(1) **A regra na spec e nos executores.** Seção "Erro de montagem" em `pecas/spec/SKILL.md` (como `###`, depois de "Conduzir a fase" e antes de "O passo de revisão"; as linhas de "Conduzir a fase" ficam como estão, em especial a que a Emenda 5 deixou com o dono) e em `pecas/spec/templates/roteamento.md`. Todo executor (`etapa`, `pleno`, `mecanico`, `levantamento` e o juiz) que achar erro ou conflito na montagem devolve a linha `MONTAGEM:` com o que, onde (`arquivo:linha`) e os planos e tarefas envolvidos. A `etapa` para a tarefa afetada, não contorna, registra o caso em `## Comunicados` (pelo `frentes.sh comunicar`, no formato que o validador da T-911 confere) e o devolve em `RESTA` como caso de correção; quem corrige a origem é a sessão, e a tarefa só segue depois disso. A linha entra na fonte `manutencao/agentes/` das quatro peças (as saídas `pecas/claude/agents/*.md` e `pecas/opencode/agents/*.md` saem do `manutencao/gerar-agentes.py`, nunca à mão), e chega ao projeto pelo manifesto, que já lista essas peças. O juiz (051226-7, ainda não escrito: `manutencao/agentes/juiz.md` e `pecas/spec/templates/juiz.md`) herda a linha: o teste a exige dele assim que o arquivo existir, e quem a escreve são a T-1501 e a T-1503 daquele plano.
+
+(2) **O catálogo e o laço de refinamento.** `pecas/spec/templates/erros-de-montagem.md` guarda cada classe já vista com três campos: o que é, a checagem do validador que a pega (ou `sem checagem: pendência ao dono`) e o caso de teste. A regra do laço: todo `MONTAGEM:` achado na execução vira, antes de o plano seguir, uma entrada do catálogo com checagem no validador e teste de regressão, ou fica como pendência explícita ao dono, nunca como "já sei, contornei". As oito classes desta fase, com a checagem esperada: (a) conflito de `escreve` entre dois planos aprovados sem `depois:` formal (T-910, plano 051226-7): conferência conjunta do validador, caso `proposto-conflito-reprova` de `pecas/scripts/verificar.test.sh`, com o modelo em `pecas/scripts/fixtures/abertos/`; (b) ordem só em prosa no cabeçalho, sem o campo no bloco `plano` (051226-7 e, ainda propostos, 051226-4 e 051226-6, que reprovam com 23 e 29 FALHA): caso `depois-no-cabecalho-nao-conta`; (c) ciclo de `depois:`: caso `depois-ciclo-reprova`; (d) `verifica` que não tem como passar no kit, o script-modelo de projeto com placeholders (`verificar-template.sh` e `verificar-documentacao.sh`, Emenda 5) e o runner que não imprime linhas `ok` contáveis: sem checagem, pendência ao dono; (e) contrato que diverge do AC (o item 4 de ## Contratos contra o AC-912 sobre `comunicados` sem frente gravada, e o `decidir` que reabria o commit que o CI lê, corrigido em 3cca3aa nos itens 4 e 11 e no AC-942): sem checagem, pendência ao dono; (f) tarefa cujo `escreve` não inclui o teste que a mudança dela quebra ou que ela mesma vira (a T-902 mexeu em `tests/agentes.test.py` da T-908 e em `tests/atualizar.test.py` da T-927, e o caso provisório da T-922 foi virado pela T-923): sem checagem, pendência ao dono; (g) arquivo já entregue aos projetos que é renomeado sem rota de aposentadoria (a fixture da T-907, que derrubou `tests/atualizar.test.py`; corrigido pela T-927, que aposenta pelo `maquina.json`, mas nada exige a declaração no renome seguinte): sem checagem, pendência ao dono; (h) linha citada do plano que defasou (o plano cita `pecas/spec/SKILL.md:128`, `:130`, `:144-152`, `:148` e `:149`, que viraram outras): entra, porque a citação por linha de arquivo vivo é a classe que mais se repete, e fica sem checagem, pendência ao dono (o validador não resolve linha; a saída do desenho é citar o texto e não o número).
+
+(3) **A conferência conjunta na aprovação.** O kit não tem ponto de aprovação por script: aprovar é a primeira edição da sessão, `status: aprovado` ("A aprovação vira status" da skill), e o `aviso-contexto` só avisa a troca de modelo, sem conferir nada. O validador já faz o que se pede (T-910: o plano proposto entra no conjunto, conflito de `escreve` e de id reprova, `depois:` só vale no bloco `plano`, ciclo reprova, o reprovado conjunto sai do `--donos`): o que faltava é mandar rodá-lo antes de gravar. O encaixe, sem invenção: regra na skill, "antes de gravar `status: aprovado`, `sh spec/_fontes/verificar-plano.sh <plano>` sai 0, e a conferência conjunta com todos os planos abertos não traz FALHA; com FALHA a aprovação não se grava e a falha vai ao dono como `MONTAGEM:`", com o teste que prende a frase. A trava mecânica (um PreToolUse que barra a edição que grava `status: aprovado` enquanto o conjunto reprova) fica proposta ao dono e não entra aqui: toca hook e settings, e o `aviso-contexto` é de outros planos.
+
+(4) **O teste.** `tests/montagem.test.py` (novo, fora de `tests/agentes.test.py` e `tests/skill-spec.test.py` para não disputar o arquivo com as tarefas do 051226-7) confere que as peças dos executores, a seção da skill e a do roteamento citam `MONTAGEM:`, que o catálogo tem as oito classes e que cada uma ou nomeia uma checagem que existe em `pecas/scripts/verificar-plano.sh` ou `pecas/scripts/verificar.test.sh`, ou declara `sem checagem: pendência ao dono`; com mutantes (peça sem a linha, checagem inventada) que reprovam.
+
+A emenda entra como T-928 (a regra nas peças) e T-929 (o catálogo e o teste), na frente 2, nas etapas 9 e 10 (a T-928 depende da T-906, a única tarefa aberta da frente 0, porque só a frente 0 pode ser dependência e a etapa 8 já é a retomada; o grafo passa de 9 a 10 etapas), sem reabrir etapa concluída, e como AC-955. Decisões que ficam com o dono: o catálogo ir ou não aos projetos (hoje só no kit; para ir, entra no `maquina.json` e no passo de cópia do `COMO-REPLICAR.md`), a trava mecânica da aprovação, e a linha `MONTAGEM:` do juiz, que só o 051226-7 pode escrever.
+
+Painel: `trava e segurança`, depois da etapa 7 (HEAD 87a399d), 1 juiz no Opus com orçamento 12, e uma rodada do LIMITE com orçamento 6, sobre o diff de T-902, T-903, T-907, T-910, T-911, T-915, T-916, T-917, T-925 e T-927.
+
+- trava e segurança · opus · 0 BLOQUEIA, 2 CORRIGE, 4 NOTA (VEREDITO: não fecha, por LIMITE)
+- trava e segurança, o que ficou sem conferir · opus · 0 BLOQUEIA, 0 CORRIGE, 2 NOTA (VEREDITO: fecha: o frente-commit sai 1 no commit que só apaga; `compartilhados:` de um lado só reprova nos dois planos; o teste de node do plugin passa com 309 casos)
+
+Aceitos:
+
+- CORRIGE 1, o envoltório (`env`, `timeout`, `nice`, `nohup`, `command`, `exec`, `stdbuf`) escapava do achador de interpretador da trava-escrita: corrigido no 858f872, com o descascador num módulo comum (`pecas/claude/hooks/prumo_frente/descascar.py`) que a trava-escrita e a trava-frente importam; a mesma brecha existia na trava-frente com `nice -n 5`.
+- CORRIGE 2, `git commit --no-veri` (abreviação que o git aceita) e `-c alias.*="commit --no-verify"` escapavam do AC-924: corrigido no 858f872; o item de Contratos e o AC-924 passam a citar as abreviações.
+- NOTA do `atualizar` que apagava arquivo fora do projeto quando a pasta-mãe é link (provado: `retirada` com o arquivo de fora apagado): promovida a correção por tocar o que apaga, no 5cee6a6 (`dentro_do_projeto` no diagnóstico e no `aplicar`; AC-954 cita o caminho todo).
+- NOTA `python3 -c "open(file=..., mode='w')"` e `node --eval=`/`--print=`: corrigidas no 5cee6a6.
+- NOTA do caso `commit-so-apaga` do AC-925: já é da T-918 (tests/frentes-cenario.test.sh), nada a fazer agora.
+
+Rebatidos:
+
+- DISPENSADO: `multiedit`/`patch` do OpenCode escapariam da trava-frente: sem prova de que o runtime tenha essas ferramentas; a tabela do plugin (pecas/opencode/plugins/safety-net.js:41) traz só edit, write e apply_patch.
+- NOTA `echo p | xargs sh spec/_fontes/frentes.sh frente` (o plano chega por stdin): fica dentro do melhor esforço do contrato; a faixa antes do push (D13) é a garantia.
+- NOTA `git config alias.ci "commit --no-verify"` seguido de `git ci` (o alias nasce em outro comando): mesmo limite do melhor esforço, coberto pela faixa (D13).
+
+Ao dono:
+
+- A trava-frente barra sem dever em `grep -rn prumo-frente pecas/ > /tmp/out.txt` e em `cat .git/prumo-frente; touch novo.txt` (menção e escrita somadas na linha inteira, regra.py:635-682; redireção para /tmp conta como escrita). Decidir se vale amarrar menção e escrita ao mesmo comando simples (mais código, menos falso positivo) ou manter assim (barra a mais, nunca a menos).
+- Com dois planos em conflito, nenhum arquivo deles tem dono (`--donos` sai vazio, AC-930): a trava fica cega enquanto o conflito durar. É o contrato, e a conferência conjunta agora reprova o conflito na aprovação (Emenda 6); registrado para o desenho saber.
+- Este kit não tem spec/estado.md; as NOTAs ficaram nesta Conferência.
+
+Portão depois das correções: `sh testar.sh` com 76 harnesses verdes (858f872 e 5cee6a6).
+
 ## Orientação por frente
 
 Escrita pela T-906, no fim da frente 0; é a parte de julgamento dos prompts (D14).
+
+### Frente 1
+
+objetivo: Fechar a brecha por onde uma frente escreve no que é de outra, com os mecanismos: o miolo do `frentes.sh` (`pecas/scripts/frentes/`: `indice`, `trailer`, `comunicar`, `ci`, `faixa` e o `pode-sair`), a regra estreita da `trava-escrita`, o miolo da `trava-frente`, o lado do plugin do OpenCode e os testes de cenário e de instalação. Em 06/12/2026 a T-909, T-912, T-913, T-915, T-916, T-917 e T-919 estão `[concluida]` em `desenv`; abertas, a T-914 (o `pode-sair`) e a T-918 (o cenário e a instalação, que depende da T-914). O status que vale é o do plano em `origin/desenv`.
+
+da fundação: O que a frente 0 deixou pronto, para você usar sem reler o código:
+- A casca: `sh pecas/scripts/frentes.sh <subcomando>` repassa a `pecas/scripts/frentes/<módulo>.sh`, com o subcomando como `$1` (`pecas/scripts/frentes.sh:10-22`). O `pode-sair` já está na tabela e cai em `uso.sh`, saída 2, enquanto `frentes/pode-sair.sh` não existe (`frentes.sh:24`). A casca é da frente 0: não a edite.
+- O registro da frente: `sh pecas/scripts/frentes.sh frente` mostra as quatro chaves do arquivo `prumo-frente` (o de `git rev-parse --git-path prumo-frente`: por checkout e por worktree, fora do git) ou `sem frente gravada` e saída 1. Quem grava é a sessão do dev, pelo `assumir`; a `trava-frente` barra a gravação por subagente.
+- O dono do arquivo: `sh pecas/scripts/frentes.sh dono <arquivo>` imprime `<plano> <T-NNN> <frente>` (saída 0), `compartilhado` (3) ou `sem dono` (1). A fonte é `verificar-plano.sh --donos`, que deixa de fora o plano que reprova na conferência conjunta e o que espera por `depois:`.
+- O commit: `pecas/hooks/pre-commit:101-103` chama `pecas/hooks/frente-commit`, que roda `frentes.sh indice` (índice do git contra a frente gravada; uma linha por arquivo de outra frente, saída 1; o commit que só apaga arquivo passa por aqui, AC-925); no kit, `.githooks/pre-commit` chama o mesmo. O rodapé: `pecas/hooks/commit-msg:26-29` chama `frente-trailer`, que roda `frentes.sh trailer`, grava `Plano:` e `Frente:` e recusa o `T-NNN` de outra frente (`trailer.sh:1-27`).
+- A faixa: `sh pecas/scripts/frentes.sh faixa` faz `git fetch` e confere os arquivos de `HEAD --not origin/<integracao>` com a regra do `indice` (o `faixa.sh` carrega o `indice.sh`); sai 0 em silêncio, ou 1 com uma linha por arquivo no stderr; com um dev só sai 0 antes do fetch (`faixa.sh:1-18`). É ela que pega o commit feito com `--no-verify`.
+- O CI: `sh pecas/scripts/frentes.sh ci [--esperar | --fechar]` imprime uma linha `ci: verde|vermelho|pendente|sem run|sem CI|sem gh (pulado)|sem conferência (...)|não enviado` e o código de saída da tabela de `ci.sh:18-23` (0, 1 vermelho e não enviado, 4 pendente no teto).
+- Os comunicados: `comunicar <frente|todas> "<texto>"`, `comunicar --mesmo <id> "<texto>"`, `comunicar --fechado <id> "<texto>"` e `comunicados` (`comunicados.sh:1-27`); o texto sai com o `@<sha curto da base>` do `git merge-base HEAD origin/<integracao>`, e sem a ref o comando sai 1 com `escreva integracao: no convencoes.md`.
+- Os prompts: `frentes.sh prompts --conferir [--so-prompts] <plano>` (o que o `pode-sair` vai chamar: `prompts.sh:7-11`; 0 igual ao gerado, 1 com uma linha `prompt falta|velho|órfão: <caminho>`), `prompts --hash` e `assumir` (`assumir.sh:1-35`).
+- O validador: `sh pecas/scripts/verificar-plano.sh --dados <plano>` imprime por tabulação `devs`, `aberto`, `compartilhados`, `dev <n>` e `tarefa` (id, título, etapa, frente, refs, depende, escreve; `verificar-plano.sh:670-684`), sem conferir prompt; a conferência conjunta com os outros planos abertos e o formato dos comunicados (`verificar-plano.sh:73-110` e `:993-1021`) saem no `sh pecas/scripts/verificar-plano.sh <plano>`.
+- A `trava-frente`: o lançador `pecas/claude/hooks/trava-frente.py` chama o miolo `prumo_frente/regra.py` e só repassa 0 ou 2; o miolo lê o JSON do PreToolUse no stdin e sai 2 com o motivo no stderr (`regra.py:682-704`). Nas ferramentas de arquivo barra o arquivo de outra frente; no Bash só lê quando há `agent_type` (subagente), e então barra a gravação da frente e o contorno do commit.
+- O lado do OpenCode: `pecas/opencode/plugins/safety-net.js` chama a mesma `trava-frente` (T-917).
+
+cuidado: O que não está no código e pesa em cada tarefa que resta:
+- T-914: escreva só `pecas/scripts/frentes/pode-sair.sh` e acrescente os casos em `pecas/scripts/frentes/frentes.test.sh`, que já existe com os casos do `comunicar`, do `dono` e do `ci`: não o recrie. O `pode-sair` chama o `ci`, a `faixa` e o `prompts --conferir --so-prompts` como subcomandos da casca, sem refazer a regra; a `faixa` já diz uma linha por arquivo, e a prova pede que o `pode-sair` a repita com o prefixo `faixa:`.
+- T-918, a `trava-frente` de verdade: o cenário a roda por `python3 <instalado>/hooks/trava-frente.py` com o JSON do evento no stdin (`tool_name`, `tool_input.file_path` e `cwd`; a raiz é `CLAUDE_PROJECT_DIR` ou o `cwd`, `regra.py:77`), e confere saída 0 ou 2. O Bash por si não acha arquivo: o arquivo que um dos onze jeitos escreve é barrado pelo commit (`frente-commit` → `indice`) e pela `faixa`, não pela trava; a trava, no Bash de subagente, barra o contorno (`--no-verify`, `-c core.hooksPath=`, `commit-tree`, `update-ref`).
+- T-918, o que mudou no HEAD desde a etapa 7 (858f872 e 5cee6a6): o módulo comum `pecas/claude/hooks/prumo_frente/descascar.py` descasca os envoltórios (`ENVOLTORIOS`: `env`, `timeout`, `nice`, `nohup`, `command`, `exec`, `stdbuf` e outros) e é importado pela `trava-escrita` (`pecas/claude/hooks/trava-escrita.py:33-39`) e pela `trava-frente` (`regra.py:36-45`); sem ele as duas saem 2 no import. Copie a pasta `prumo_frente/` inteira para o projeto de teste, e a lista de instâncias de `tests/instalacao.test.sh:92-98` precisa trazer `.claude/hooks/prumo_frente/descascar.py` junto de `regra.py` e `__init__.py`. A `trava-escrita` passou a pegar `open(file=..., mode='w')` e `node --eval=`/`--print=`; a `trava-frente` passou a barrar `git commit --no-veri` e `-c alias.*="commit --no-verify"`, e `env`, `timeout` e `nice` na frente do comando contam como o comando de dentro. O `atualizar.py` e o `instalador/borda/diagnostico.py` só apagam a aposentada dentro do projeto (`dentro_do_projeto`): instale sempre num diretório temporário.
+- A entrada manual de comunicado, para quando o `comunicar` recusar ou o seu branch for anterior à T-912 (o `comunicar` e o `comunicados` existem desde a T-912, e a `trava-frente` desde a T-916): `- **C-<ddmmaa>-<hhmm>-<frente> → <frente ou todas>:** @<sha> <texto>`, sob a `### Frente 1` de `## Comunicados` do arquivo vivo, e só nela. O `<ddmmaa>-<hhmm>` é `date +%d%m%y-%H%M` (o modelo não sabe a hora), a `<frente>` é a sua completa, `051226-2-frentes-sem-brecha.1`, e o destino é uma frente aberta completa ou `todas`; a mesma frente no mesmo minuto ganha o sufixo `b`. O `@<sha>` é `git rev-parse --short "$(git merge-base HEAD origin/desenv)"`, depois de `git fetch origin desenv` (D5): a base, e nunca o HEAD, que some no rebase. O validador reprova a entrada sem o `@<sha>`, o id repetido e o destino que não é frente aberta.
+- O portão deste kit é `sh testar.sh` (roda todo `*.test.py`, `*.test.sh` e `*.test.mjs` versionado ou novo, e sai 1 se algum falhar); além do `verifica` da tarefa, ele tem de estar verde antes do push de cada etapa.
+- A recusa no commit só existe depois da T-912 (o `dono` que o `indice` lê) e da T-919 (o índice contra a frente da sessão e a faixa), e o rodapé `Plano:` e `Frente:` do hook do commit-msg só depois da T-909. As três já estão em `desenv`; um branch que não rebaseou na `origin/desenv` desde então não tem a recusa nem o rodapé, e o commit dele passa sem eles. Rebaseie antes da primeira edição: a T-909 não reescreve commit antigo, então o `git log --grep '^Frente: <id>$'` do README é incompleto para o que veio antes dela.
+
+### Frente 2
+
+objetivo: A condução e o texto: a `etapa` (fonte e geradas), a skill `spec`, o `roteamento.md`, o `convencoes.md`, a `DOCUMENTACAO.md`, o `README.md`, o `ATUALIZAR.md` e o `CHANGELOG.md`. Em 06/12/2026 a T-920 a T-924 estão `[concluida]` em `desenv`; abertas, a T-928 (a regra do erro de montagem na skill, no roteamento e nas quatro peças dos executores) e a T-929 (o catálogo das oito classes e o teste que prende a regra, que depende da T-928). O status que vale é o do plano em `origin/desenv`.
+
+da fundação: O que a frente 0 e a frente 1 deixaram pronto, para você usar sem reler o código:
+- O `comunicar`: `sh pecas/scripts/frentes.sh comunicar <frente|todas> "<texto>"` grava a entrada sob a `### Frente <n>` de `## Comunicados`, com o id `C-<ddmmaa>-<hhmm>-<frente>` e o `@<sha curto da base>` antes do texto; `--mesmo <id>` e `--fechado <id>` fecham o caso; `comunicados` mostra os casos novos endereçados a esta frente (`pecas/scripts/frentes/comunicados.sh:1-24`). É por ele que a `MONTAGEM:` da T-928 se registra.
+- O formato conferido: `sh pecas/scripts/verificar-plano.sh <plano>` reprova a entrada fora do formato, sem `@<sha>`, com id repetido, com destino que não é frente aberta e o `mesmo caso` ou `fechado` que cita id inexistente (`verificar-plano.sh:73-110` e `comunicados_conjunto`, `:993-1021`).
+- A conferência conjunta (T-910): com dois ou mais planos abertos, `verificar-plano.sh <plano>` confere id repetido, arquivo em dois donos e `depois:` (`conjunto`, `verificar-plano.sh:796-799`); o plano reprovado fica fora do `--donos`. Os casos que o catálogo da T-929 cita existem em `pecas/scripts/verificar.test.sh`: `proposto-conflito-reprova` (`:297-306`), `depois-no-cabecalho-nao-conta` (`:403-409`) e `depois-ciclo-reprova` (`:455-461`), com o modelo em `pecas/scripts/fixtures/abertos/modelo.md`.
+- A skill já traz a condução por etapa e por frente: `pecas/spec/SKILL.md:146-161` ("Conduzir a fase": o condutor, o CI, a faixa, o `ci --fechar` e o `pode-sair`); a `etapa` devolve `OUTRA FRENTE:` e lê o `comunicados` (`manutencao/agentes/etapa.md:39-42` e `:54`).
+- As peças dos executores saem da fonte: `manutencao/agentes/<nome>.md` e `manutencao/agentes/frontmatter/<runtime>/<nome>.yml`, por `python3 manutencao/gerar-agentes.py` (`--verificar` sai 1 com cópia defasada ou sobrando); `pecas/claude/agents/` e `pecas/opencode/agents/` não se editam, e o `levantamento` só existe no Claude.
+- O dono do arquivo e o CI: `sh pecas/scripts/frentes.sh dono <arquivo>` (plano, tarefa e frente) e `sh pecas/scripts/frentes.sh ci` (uma linha `ci:`, `frentes/ci.sh:1-45`); a trava de arquivo no commit é `pecas/hooks/frente-commit` e a do rodapé, `pecas/hooks/frente-trailer`.
+
+cuidado: O que não está no código e pesa em cada tarefa que resta:
+- T-928 e T-929 escrevem arquivos que a frente 1 não toca, mas o `comunicar` e a `trava-frente` valem para você: arquivo de outra frente você não edita, e o achado sobre ele vai ao comunicado. A `pecas/spec/SKILL.md:156` é da Emenda 5 e está com o dono: não a edite, nem as linhas de "Conduzir a fase"; a seção "Erro de montagem" entra como `###` depois dela e antes de "O passo de revisão". A peça `condutor` fica como está. Os textos de `pecas/` e do catálogo não levam caminho local nem nome de pessoa (`sh tests/portabilidade.test.sh`).
+- A entrada manual de comunicado, para quando o `comunicar` recusar ou o seu branch for anterior à T-912 (o `comunicar` e o `comunicados` existem desde a T-912, e a `trava-frente` desde a T-916): `- **C-<ddmmaa>-<hhmm>-<frente> → <frente ou todas>:** @<sha> <texto>`, sob a `### Frente 2` de `## Comunicados` do arquivo vivo, e só nela. O `<ddmmaa>-<hhmm>` é `date +%d%m%y-%H%M` (o modelo não sabe a hora), a `<frente>` é a sua completa, `051226-2-frentes-sem-brecha.2`, e o destino é uma frente aberta completa ou `todas`; a mesma frente no mesmo minuto ganha o sufixo `b`. O `@<sha>` é `git rev-parse --short "$(git merge-base HEAD origin/desenv)"`, depois de `git fetch origin desenv` (D5): a base, e nunca o HEAD, que some no rebase. O validador reprova a entrada sem o `@<sha>`, o id repetido e o destino que não é frente aberta.
+- O portão deste kit é `sh testar.sh` (roda todo `*.test.py`, `*.test.sh` e `*.test.mjs` versionado ou novo, e sai 1 se algum falhar); além do `verifica` da tarefa, ele tem de estar verde antes do push de cada etapa. A T-929 só fecha com o validador seguindo em 0 falha e `sh pecas/scripts/verificar.test.sh` verde.
+- A recusa no commit só existe depois da T-912 (o `dono` que o `indice` lê) e da T-919 (o índice contra a frente da sessão e a faixa), e o rodapé `Plano:` e `Frente:` do hook do commit-msg só depois da T-909. As três já estão em `desenv`; um branch que não rebaseou na `origin/desenv` desde então não tem a recusa nem o rodapé, e o commit dele passa sem eles. Rebaseie antes da primeira edição.
 
 ## Comunicados
 
@@ -1724,18 +1910,38 @@ Escrita pela T-906, no fim da frente 0; é a parte de julgamento dos prompts (D1
 
 ### Frente 1
 
+- **C-061226-1903-051226-2-frentes-sem-brecha.1 → todas:** @a029e61 erro de montagem na T-913 (bloco `plano`, linha `decidir`): a pergunta "o último commit que esta frente empurrou | o último do branch que o git log mostra como empurrado" reabria o que a D16a, os itens 4 e 11 de ## Contratos e o AC-942 já fixam, o `git rev-parse HEAD` depois do `git fetch`; com o último empurrado, o caso `ci-fechar-nao-enviado` da prova fica inalcançável (o empurrado é sempre ancestral de `origin/<integracao>`). O worker parou sem escrever. Corrigido na origem: a linha `decidir` passa a nomear só a decisão local (ler o JSON sem `jq` e a espera determinística no teste). A D7 e o AC-908 ("último commit empurrado") seguem como estão: a D16 soma à D7, e depois do push o HEAD é o commit empurrado. Plano 051226-2, T-913; nenhuma outra tarefa toca o `ci.sh`.
+
 ### Frente 2
+
+- **C-061226-2113-051226-2-frentes-sem-brecha.2 → todas:** @a029e61 a Emenda 6 entrou: o erro de montagem é peça do kit. Quem achar erro ou conflito na montagem (plano, frente, grafo ou tarefa) devolve a linha `MONTAGEM:` com o que, onde (`arquivo:linha`) e os planos e tarefas envolvidos, para a tarefa afetada e registra em `## Comunicados`; ninguém contorna. Tarefas novas na frente 2: T-928 (a regra nas peças e na skill, etapa 9) e T-929 (o catálogo e o teste, etapa 10). Plano 051226-2, AC-955.
+- **C-061226-2303-051226-2-frentes-sem-brecha.2 → todas:** @a029e61 erro de montagem na T-928 (bloco `plano`, linha `contexto`): "o caso da `etapa` é o do item 13 dela" não bate com a fonte, porque o item 13 de `manutencao/agentes/etapa.md:39` é "Nada fora do critério". O procedimento entrou como item 17, novo, da peça `etapa`, sem mexer no 13. Corrigido na origem: o `contexto` da T-928 passa a dizer item 17. Classe `linha-citada-defasada` (Emenda 6, h), que a T-929 cataloga. Plano 051226-2, T-928.
 
 ## Painel de rodar
 
 Painel de rodar (regra do 051226-7, D5, 06/12/2026): a coerência foi julgada nas conferências acima e não se repete.
-`trava e segurança`: 1 juiz, depois da etapa 6, a última com tarefa de trava, sobre o diff da T-902, T-903, T-907,
-T-910, T-911, T-915, T-916, T-917 e T-925, no Opus (os autores do código são o `pleno` e o `mecanico`), com orçamento
-de 12 respostas. Com um dev só, as etapas 1 a 8 rodam em ordem; as frentes só dividem o trabalho entre devs.
+`trava e segurança`: 1 juiz, depois da etapa 7, a última com tarefa de trava, sobre o diff da T-902, T-903, T-907,
+T-910, T-911, T-915, T-916, T-917, T-925 e T-927 (que apaga arquivo em projeto), no Opus (os autores do código são o `pleno` e o `mecanico`), com orçamento
+de 12 respostas. Com um dev só, as etapas 1 a 9 rodam em ordem; as frentes só dividem o trabalho entre devs.
 
 ## Execução
 
 ### Frente 0
+
+Medida da cadeia (claude): 06/12/2026, Claude Code 2.1.322, agentes descartáveis (`condutor`, `etapa`, `executor`, todos haiku) numa pasta temporária; o executor lê com `Read` um nonce aleatório (`N-5152d0f0`) e o devolve. Comando: `claude -p --model haiku --max-budget-usd 1 --setting-sources "" --agents "$(cat agents.json)" --allowedTools Agent Read --permission-mode dontAsk "Chame o subagente condutor ..."`. Saída: `CONDUTOR<-ETAPA<-EXECUTOR: N-5152d0f0`; código de saída 0. O nonce atravessou os três níveis abaixo da sessão (sessão → condutor → etapa → executor), logo não foi inventado. aninha: sim
+
+Medida da cadeia (opencode): 06/12/2026, opencode 1.19.5, os mesmos quatro papéis (`sessao` como `mode: all`, `condutor`, `etapa` e `executor` como `subagent`, `task` liberado), numa pasta temporária. A máquina não tem credencial de modelo (`opencode run -m <modelo>` sai 1 com "requires an API key"), então o modelo foi um provedor local de mentira (servidor OpenAI-compatível que só emite a chamada `task` seguinte da cadeia); a barreira de profundidade é do runtime, não do modelo. Comando: `opencode run --agent sessao -m mock/m "siga"`. Saída: `CONDUTOR<-Subagent depth limit reached (1). Increase "subagent_depth" to allow nested subagents.`; código de saída 0 (a recusa volta como resultado da ferramenta, não como erro do processo). A etapa nem chegou a ser chamada. Com `"subagent_depth": 3` na configuração do projeto a mesma cadeia fecha e o nonce volta da ponta (`EXECUTOR: N-5152d0f0`, código 0); o kit não liga essa chave. aninha: não
+
+Saída para o runtime que não aninha: no OpenCode o condutor não é subagente: é o laço da sessão, que roda `opencode run --agent etapa "<prompt>"` pelo `Bash`, uma sessão nova por etapa (o `mode: all` da `etapa`), e a etapa delega aos executores num nível só; o que `pecas/spec/SKILL.md:148` já manda. Na sessão pesada o condutor-laço é o próprio script de `Bash`, sem peça `condutor` no OpenCode. No Claude Code a peça `condutor` (T-902) é subagente e a cadeia de três níveis funciona.
+
+Prompts conferidos: 07/12/2026 · 73c8d5350fab56cc4cafde1c434a77db1cb9f758 · conferidos por leitor em contexto novo: executáveis sem o plano e sem contradição entre as frentes; status das tarefas e fallback do pode-sair desatualizados nos dois prompts, dispensados porque o prompt manda valer o status de origin/desenv
+
+- **Fechamento em 07/12/2026:** 30 tarefas em 10 etapas, todas `[concluida]` (a Emenda 6 acrescentou a etapa 10), HEAD 7c1b673, `sh testar.sh` com 78 harnesses verdes, os dois planos aprovados (051226-2 e 051226-7) dando `plano ok`.
+- **Juízes:** a coerência foi julgada nas conferências das emendas 3 a 5. `trava e segurança`: 1 juiz Opus depois da etapa 7 (orçamento 12): 0 BLOQUEIA, 2 CORRIGE, 4 NOTA; corrigidos em 858f872 (envoltório na trava-escrita, abreviação do --no-verify) e 5cee6a6 (o apagar da aposentada fica dentro do projeto, formas file= e --eval=); uma rodada do LIMITE (orçamento 6) fechou; registro em c42a095.
+- **SUBIDAS:** T-917 do mecanico ao pleno na segunda falha; T-916 voltou uma vez ao pleno. As demais, nenhuma.
+- **Erros de montagem achados e corrigidos na origem:** o 051226-7 aprovado sem `depois:` formal (regra D12, T-910); o `decidir` da T-913 reabria o commit que o CI lê; o item 4 de Contratos contra o AC-912 (comunicados sem frente); a T-928 citava o item 13 da peça `etapa`, que é o 17; a dependência artificial T-928 → T-906 (só a frente 0 pode ser dependência), registrada no catálogo como classe `dependencia-artificial`, sem checagem.
+- **Medida da fase (`python3 pecas/claude/medir-consumo.py`, saída em /tmp/claude-1000/s/700596672569/scratchpad/medida-051226-2.txt; é o histórico inteiro da sessão, inclui as rodadas do experimento do 051226-3):** 2056 chamadas de API, contexto lido 152M, custo equivalente US$ 83.18; por agente: etapa US$ 40.93, pleno US$ 27.77, general-purpose US$ 4.79, mecanico US$ 1.50, levantamento US$ 0.06; por modelo: opus US$ 45.93, sonnet US$ 35.69, haiku US$ 1.56; delegação 90.3% das chamadas (meta 50%); lote 77.6% das respostas com uma ferramenta (meta abaixo de 60% violada); 122 erros, cerca de 9M de contexto desperdiçado; a sessão principal responde por 98% do custo.
+- **Ao dono (o que fica aberto):** a peça `condutor` do OpenCode e a SKILL.md:156 (Emenda 5); levar o catálogo de erros de montagem aos projetos (maquina.json); a trava mecânica da aprovação (um PreToolUse; hoje só a regra na skill e o teste); checagem do validador para as classes sem checagem do catálogo; o 051226-4 e o 051226-6 reprovam no validador conjunto (23 e 29 FALHA) porque a ordem deles só existe em prosa: pedem a linha `depois:` formal, como o 051226-7; a tag do CHANGELOG v1.5.0 (o `pode-sair` recusa por `CHANGELOG.md:44`); o `.claude/` local defasado (`python3 manutencao/ligar-no-kit.py`) e o `core.hooksPath` não ligado (os commits saíram sem os rodapés `Plano:` e `Frente:`); o CI das três células só se confere depois de um push, que não houve; o ATUALIZAR.md e instalador/remocao.py não conhecem `aposentadas`; a trava-frente barra a mais em `grep -rn prumo-frente ... > /tmp/out.txt` (decisão registrada na Conferência); os prompts das frentes ainda dizem T-914, T-918, T-928 e T-929 abertas e o pode-sair inexistente, e mudar o texto muda o hash.
 
 ### Frente 1
 

@@ -4,7 +4,7 @@
 >
 > 05/12/2026 · kit `prumo` · arquivo vivo · status: proposto · devs: 1 ·
 > depois: 051226-4-o-contrato-depois-da-aprovacao (ordem do dono em 06/12/2026: 051226-2, 051226-7, 051226-4 e este;
-> pelo texto: o campo `depois:` só passa a existir na T-910 do 051226-2. Este plano usa o
+> formal no campo `depois:` do bloco `plano` desde 07/12/2026. Este plano usa o
 > `--dados`, o gerador de prompts (`prompts.sh`) e a pasta do plano que o 051226-2 cria, e escreve arquivos que tarefas
 > abertas dele escrevem: `verificar-plano.sh`, `verificar.test.sh`, `prompts.sh`, `prompts.test.sh`, `SKILL.md`,
 > `feature.md`, `convencoes.md`, as peças da `etapa` e do `condutor`, `DOCUMENTACAO.md` e `CHANGELOG.md`) ·
@@ -16,6 +16,8 @@
 > linguagem simples, com desenhos, dizendo o que vai mexer no código, no banco e nos serviços (um SMTP, por exemplo), e o
 > que depende de ação humana (criar uma coluna no banco de produção, por exemplo). O dono aprovou o formato numa página de
 > exemplo, privada: https://claude.ai/artifact/W1fCVKWTQeNgjyxJw1YVD4 (referência do formato; este plano não a abre).
+
+pode sair: sim — proposto, nada executado
 
 ## Contexto
 
@@ -300,7 +302,7 @@ Verificação:
 
 Verificação:
 1. `grep -q 'bierner.markdown-mermaid' docs/DOCUMENTACAO.md && grep -q 'executor: humano' docs/DOCUMENTACAO.md`
-2. `sh pecas/scripts/verificar-documentacao.sh`
+2. `grep -q 'duas camadas' docs/DOCUMENTACAO.md && grep -q 'cinco campos' docs/DOCUMENTACAO.md`
 3. `awk '/^## Não lançado/{f=1;next} /^## /{f=0} f' CHANGELOG.md | grep -q 'guia'`
 
 ## Grafo de execução
@@ -308,6 +310,7 @@ Verificação:
 ```plano
 limite: 3
 devs: 1
+depois: 051226-4-o-contrato-depois-da-aprovacao
 justificativa: 8 tarefas; a T-1400 abre sozinha porque o formato do humano e dos campos é o contrato que as outras leem; a etapa 2 tem 3 tarefas em arquivos disjuntos; o gargalo é o validador, que a T-1400 e a T-1401 escrevem em série
 motivo_serial: a T-1400 congela a forma do executor humano, dos campos de camada e da linha retomar, que todas as outras leem, e escreve o verificar-plano.sh que a T-1401 também escreve
 
@@ -400,9 +403,9 @@ motivo_serial: a T-1400 congela a forma do executor humano, dos campos de camada
 - escreve: docs/DOCUMENTACAO.md, CHANGELOG.md
 - possui: -
 - le: -
-- contexto: D1 a D10 deste plano; docs/DOCUMENTACAO.md (a seção de várias frentes e planos que a T-924 do 051226-2 escreveu; a regra é achar por `frentes.sh`); CHANGELOG.md:7 (`## Não lançado`); a linha de Mermaid do D7, com a extensão `bierner.markdown-mermaid` para o VS Code e a nota de que o GitHub e o GitLab desenham sozinhos
-- prova: a documentação explica o guia em duas camadas, a tarefa humana, os cinco campos, as linhas de `convencoes.md`, a espera no Stop e o Mermaid; o `CHANGELOG.md` tem a entrada sob `## Não lançado`; o verificador de documentação sai 0
-- verifica: grep -q 'bierner.markdown-mermaid' docs/DOCUMENTACAO.md && sh pecas/scripts/verificar-documentacao.sh
+- contexto: D1 a D10 deste plano; docs/DOCUMENTACAO.md (a seção de várias frentes e planos que a T-924 do 051226-2 escreveu; a regra é achar por `frentes.sh`); CHANGELOG.md:7 (`## Não lançado`); a linha de Mermaid do D7, com a extensão `bierner.markdown-mermaid` para o VS Code e a nota de que o GitHub e o GitLab desenham sozinhos; o `pecas/scripts/verificar-documentacao.sh` é modelo de projeto (`# TEMPLATE`) e sai 1 no kit, e a verificação dele saiu em 07/12/2026 (emenda 1 do 071226)
+- prova: a documentação explica o guia em duas camadas, a tarefa humana, os cinco campos, as linhas de `convencoes.md`, a espera no Stop e o Mermaid, com as palavras "duas camadas" e "cinco campos"; o `CHANGELOG.md` tem a entrada sob `## Não lançado`
+- verifica: grep -q 'bierner.markdown-mermaid' docs/DOCUMENTACAO.md && grep -q 'duas camadas' docs/DOCUMENTACAO.md && grep -q 'cinco campos' docs/DOCUMENTACAO.md
 - executor: mecanico
 ```
 

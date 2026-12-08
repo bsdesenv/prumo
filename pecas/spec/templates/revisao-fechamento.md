@@ -1,8 +1,8 @@
 # Revisão por cláusula — prompt pronto para o `pleno`
 
 > Modelo do prompt do passo de revisão da skill `spec`. Preencher só o que está entre `<...>` e enviar ao
-> agente `pleno`. Quem revisa é o `pleno`, com teto e formato fixo; não há segunda opinião, porque o
-> contraditório é dos juízes do nível da tarefa.
+> agente `pleno`. Quem revisa é o `pleno`, com teto e formato fixo; não há segunda opinião aqui, porque o
+> contraditório é dos juízes, em **Os juízes** da skill `spec`.
 
 Revise o AC `<AC-NNN>` da feature `<spec/features/nome.md>`, uma cláusula por vez. Não edite nada.
 

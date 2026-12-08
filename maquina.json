@@ -13,7 +13,8 @@
   "instancias: o que o Passo 6 copia uma vez e nunca atualiza; sinal, executavel, opcional e lacunas por entrada. O atualizar.py le so pecas.",
   "opcionais: o catalogo das escolhas. padrao (true, sinal ou null, que e pendente), decide (usuario ou agente) e descricao.",
   "ignorar: os caminhos do Passo 2 (time e escolha). O COMO-REPLICAR.md aponta para ca, sem lista propria.",
-  "pastas: as pastas vazias do Passo 6, com o sinal que as faz valer."
+  "pastas: as pastas vazias do Passo 6, com o sinal que as faz valer.",
+  "aposentadas: o arquivo que o kit entregou e deixou de ter, ou renomeou. destino no projeto; entregues: o blob do git (git hash-object, ou git log --follow --raw --no-abbrev) de todo conteudo que o kit deu a esse caminho; motivo. A atualizacao apaga o arquivo que esta como o kit o entregou; o editado fica, e a pessoa decide. Caminho de peca de hoje nunca vale aqui."
  ],
  "pecas": [
   {
@@ -184,6 +185,36 @@
    "core": true
   },
   {
+   "origem": "pecas/claude/hooks/trava-frente.py",
+   "destino": ".claude/hooks/trava-frente.py",
+   "sinal": "runtime",
+   "grupo": "trava-frente",
+   "core": true,
+   "trava": true
+  },
+  {
+   "origem": "pecas/claude/hooks/prumo_frente",
+   "destino": ".claude/hooks/prumo_frente",
+   "sinal": "runtime",
+   "grupo": "trava-frente",
+   "core": true
+  },
+  {
+   "origem": "pecas/claude/hooks/trava-aprovacao.py",
+   "destino": ".claude/hooks/trava-aprovacao.py",
+   "sinal": "runtime",
+   "grupo": "trava-aprovacao",
+   "core": true,
+   "trava": true
+  },
+  {
+   "origem": "pecas/claude/hooks/trava-aprovacao.test.py",
+   "destino": ".claude/hooks/trava-aprovacao.test.py",
+   "sinal": "runtime",
+   "grupo": "trava-aprovacao",
+   "core": true
+  },
+  {
    "origem": "pecas/claude/hooks/trava-escrita.py",
    "destino": ".claude/hooks/trava-escrita.py",
    "sinal": "claude",
@@ -288,6 +319,20 @@
    "core": true
   },
   {
+   "origem": "pecas/scripts/frentes.sh",
+   "destino": "spec/_fontes/frentes.sh",
+   "sinal": "spec",
+   "grupo": "frentes",
+   "core": true
+  },
+  {
+   "origem": "pecas/scripts/frentes",
+   "destino": "spec/_fontes/frentes",
+   "sinal": "spec",
+   "grupo": "frentes",
+   "core": true
+  },
+  {
    "origem": "pecas/scripts/verificar-entrega.test.sh",
    "destino": "spec/_fontes/verificar-entrega.test.sh",
    "sinal": "spec",
@@ -342,8 +387,22 @@
    "lacunas": []
   },
   {
+   "origem": "pecas/spec/templates/erros-de-montagem.md",
+   "destino": "spec/_fontes/erros-de-montagem.md",
+   "sinal": "spec",
+   "executavel": false,
+   "lacunas": []
+  },
+  {
    "origem": "pecas/spec/templates/revisao-fechamento.md",
    "destino": "spec/_fontes/revisao-fechamento.md",
+   "sinal": "spec",
+   "executavel": false,
+   "lacunas": []
+  },
+  {
+   "origem": "pecas/spec/templates/juiz.md",
+   "destino": "spec/_fontes/juiz.md",
    "sinal": "spec",
    "executavel": false,
    "lacunas": []
@@ -374,6 +433,20 @@
   {
    "origem": "pecas/hooks/spec-acompanha",
    "destino": "spec/_fontes/hooks/spec-acompanha",
+   "sinal": "spec",
+   "executavel": true,
+   "lacunas": []
+  },
+  {
+   "origem": "pecas/hooks/frente-commit",
+   "destino": "spec/_fontes/hooks/frente-commit",
+   "sinal": "spec",
+   "executavel": true,
+   "lacunas": []
+  },
+  {
+   "origem": "pecas/hooks/frente-trailer",
+   "destino": "spec/_fontes/hooks/frente-trailer",
    "sinal": "spec",
    "executavel": true,
    "lacunas": []
@@ -414,11 +487,32 @@
    "lacunas": ["<NOME DO PROJETO>", "<MODELO_PLENO>"]
   },
   {
+   "origem": "pecas/claude/agents/condutor.md",
+   "destino": ".claude/agents/condutor.md",
+   "sinal": "claude",
+   "executavel": false,
+   "lacunas": ["<NOME DO PROJETO>", "<MODELO_PLENO>"]
+  },
+  {
    "origem": "pecas/claude/agents/etapa.md",
    "destino": ".claude/agents/etapa.md",
    "sinal": "claude",
    "executavel": false,
    "lacunas": ["<NOME DO PROJETO>", "<MODELO_PRINCIPAL>"]
+  },
+  {
+   "origem": "pecas/claude/agents/juiz-forte.md",
+   "destino": ".claude/agents/juiz-forte.md",
+   "sinal": "claude",
+   "executavel": false,
+   "lacunas": ["<NOME DO PROJETO>", "<MODELO_PRINCIPAL>"]
+  },
+  {
+   "origem": "pecas/claude/agents/juiz-medio.md",
+   "destino": ".claude/agents/juiz-medio.md",
+   "sinal": "claude",
+   "executavel": false,
+   "lacunas": ["<NOME DO PROJETO>", "<MODELO_PLENO>"]
   },
   {
    "origem": "pecas/claude/agents/levantamento.md",
@@ -458,8 +552,29 @@
    "lacunas": ["<NOME DO PROJETO>", "<MODELO_PLENO>"]
   },
   {
+   "origem": "pecas/opencode/agents/condutor.md",
+   "destino": ".opencode/agents/condutor.md",
+   "sinal": "opencode",
+   "executavel": false,
+   "lacunas": ["<NOME DO PROJETO>", "<MODELO_PLENO>"]
+  },
+  {
    "origem": "pecas/opencode/agents/etapa.md",
    "destino": ".opencode/agents/etapa.md",
+   "sinal": "opencode",
+   "executavel": false,
+   "lacunas": ["<NOME DO PROJETO>", "<MODELO_PRINCIPAL>"]
+  },
+  {
+   "origem": "pecas/opencode/agents/juiz-forte.md",
+   "destino": ".opencode/agents/juiz-forte.md",
+   "sinal": "opencode",
+   "executavel": false,
+   "lacunas": ["<NOME DO PROJETO>", "<MODELO_PLENO>"]
+  },
+  {
+   "origem": "pecas/opencode/agents/juiz-medio.md",
+   "destino": ".opencode/agents/juiz-medio.md",
    "sinal": "opencode",
    "executavel": false,
    "lacunas": ["<NOME DO PROJETO>", "<MODELO_PRINCIPAL>"]
@@ -560,5 +675,15 @@
  "pastas": [
   {"destino": "spec/features", "sinal": "spec"},
   {"destino": "docs/plans", "sinal": "spec"}
+ ],
+ "aposentadas": [
+  {
+   "destino": "spec/_fontes/fixtures/plano/reprova-dev-nome-repetido.md",
+   "entregues": [
+    "9eb909ea365d2e59560506e0e0b51e3814f048a8",
+    "b80b3a30f234c801a3bd25a8d64fe720462f8ad0"
+   ],
+   "motivo": "renomeado para passa-dev-em-duas-frentes.md"
+  }
  ]
 }

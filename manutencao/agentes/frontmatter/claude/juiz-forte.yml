@@ -1,0 +1,8 @@
+---
+name: juiz-forte
+description: "Juiz isento do <NOME DO PROJETO>, degrau forte: julga o que o médio ou abaixo escreveu, pela lente do prompt. Só lê; devolve achados com prova e veredito."
+model: <MODELO_PRINCIPAL>
+effort: high
+maxTurns: 20
+tools: Read, Grep, Glob, Bash
+---

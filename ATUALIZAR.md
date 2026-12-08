@@ -6,7 +6,7 @@
 > *"Instale o ambiente de IA a partir do projeto prumo."* A mesma frase serve aqui: o teste abaixo decide.
 >
 > A atualização roda pelo npx, com a versão fixada, ou pelo clone. O npx dispensa o kit clonado:
-> `npx @bsdesenv/prumo@1.4.1 atualizar` só diagnostica, e `--aplicar` escreve. Pelo clone, os
+> `npx @bsdesenv/prumo@1.5.1 atualizar` só diagnostica, e `--aplicar` escreve. Pelo clone, os
 > mesmos comandos são `python3 "$K/atualizar.py"` e `python3 "$K/atualizar.py" --aplicar`. O `git` e
 > o `python3` continuam requisitos nos dois caminhos.
 
@@ -32,7 +32,7 @@
 
 ```bash
 K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do [ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}
-if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.4.1 caminho 2>/dev/null) || K=; fi
+if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.5.1 caminho 2>/dev/null) || K=; fi
 [ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos (ou export PRUMO=<caminho do kit>), ou instale o Node para usar o npx"; exit 1; }
 if [ -d "$K/.git" ]; then
   if [ -z "$(git -C "$K" status --porcelain --untracked-files=no)" ]; then GIT_TERMINAL_PROMPT=0 git -C "$K" pull --ff-only --quiet || echo "kit: o pull não avançou; segue com o kit como está"; else echo "kit: há mudança local no kit; segue sem pull"; fi
@@ -52,7 +52,7 @@ Inegociável, e é o primeiro passo porque, onde a camada de IA não é versiona
 
 ```bash
 K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do [ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}
-if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.4.1 caminho 2>/dev/null) || K=; fi
+if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.5.1 caminho 2>/dev/null) || K=; fi
 [ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos (ou export PRUMO=<caminho do kit>), ou instale o Node para usar o npx"; exit 1; }
 bash "$K/backup.sh"
 ```
@@ -69,7 +69,7 @@ As **cópias diretas** estão no `maquina.json` do kit, e o `atualizar.py` diz o
 
 ```bash
 K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do [ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}
-if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.4.1 caminho 2>/dev/null) || K=; fi
+if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.5.1 caminho 2>/dev/null) || K=; fi
 [ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos (ou export PRUMO=<caminho do kit>), ou instale o Node para usar o npx"; exit 1; }
 MEM=~/.claude/projects/$(pwd | sed 's/[^A-Za-z0-9]/-/g')/memory
 python3 "$K/atualizar.py"   # so diagnostica: ok, modo, defasada, falta, editada, migrar, fora e sobra
@@ -78,13 +78,13 @@ python3 "$K/atualizar.py"   # so diagnostica: ok, modo, defasada, falta, editada
 Sem o kit clonado, o mesmo diagnóstico sai pelo npx — e ele também não escreve nada:
 
 ```bash
-npx @bsdesenv/prumo@1.4.1 atualizar
+npx @bsdesenv/prumo@1.5.1 atualizar
 ```
 
 A cópia sem edição se reconhece pelo histórico do git do kit: `defasada` é igual a uma versão antiga
 da origem, e `editada` é diferente de todas — pode ser edição local ou cópia de instalação antiga
 que o histórico não conhece. O kit é soberano nas peças dele: o Passo 3 troca a primeira sozinho, e a
-segunda só com o sim de quem atualiza. Cada estado tem roteiro em `npx @bsdesenv/prumo@1.4.1 problemas` (a lista inteira está em
+segunda só com o sim de quem atualiza. Cada estado tem roteiro em `npx @bsdesenv/prumo@1.5.1 problemas` (a lista inteira está em
 `PROBLEMAS.md`).
 
 E as **instâncias** que podem não existir neste projeto, porque entraram no kit depois que ele foi instalado (as cópias diretas que faltam o `atualizar.py` já mostrou). Estas são as que mais custam quando faltam:
@@ -98,6 +98,10 @@ for alvo in \
   ".claude/agents/levantamento.md|executor de leitura e contagem do Claude Code" \
   ".claude/agents/etapa.md|condutor de etapa do Claude Code: conduz a fase aprovada, etapa por etapa" \
   ".opencode/agents/etapa.md|condutor de etapa do OpenCode: conduz a fase aprovada, etapa por etapa" \
+  ".claude/agents/juiz-forte.md|juiz do painel do Claude Code, degrau forte: julga o autor do medio ou abaixo" \
+  ".claude/agents/juiz-medio.md|juiz do painel do Claude Code, degrau medio: julga o autor do forte" \
+  ".opencode/agents/juiz-forte.md|juiz do painel do OpenCode, degrau forte: julga o autor do medio ou abaixo" \
+  ".opencode/agents/juiz-medio.md|juiz do painel do OpenCode, degrau medio: julga o autor do forte" \
   "spec/_fontes/verificar-inventario.sh|trava que impede o inventario de mentir" \
   "spec/convencoes-processo.md|estilo de plano, separado de convencoes.md" \
   "spec/_fontes/verificar-documentacao.sh|trava que impede a doc de mentir sobre o codigo" \
@@ -132,7 +136,7 @@ grep -qsi "a cada cinco respostas" CLAUDE.md AGENTS.md \
 
 
 echo "=== a tabela de roteamento promete executor que existe? ==="
-grep -oE '\`(mecanico|pleno|navegador|levantamento|explore)\`' spec/roteamento.md 2>/dev/null | tr -d '\`' | sort -u \
+grep -oE '\`(mecanico|pleno|navegador|levantamento|explore|juiz-forte|juiz-medio)\`' spec/roteamento.md 2>/dev/null | tr -d '\`' | sort -u \
   | while read a; do
       [ -f ".claude/agents/$a.md" ] || [ -f ".opencode/agents/$a.md" ] || { [ "$a" = explore ] && grep -q '"explore"' opencode.json 2>/dev/null; } \
         && printf "  ok     %s\n" "$a" || printf "  PROMETIDO E INEXISTENTE  %s\n" "$a"
@@ -173,6 +177,7 @@ E as que **não** se compara assim, porque foram escritas para este projeto:
 | `.claude/skills/<projeto>/SKILL.md` e as `references/` | O inventário |
 | `.claude/skills/<projeto>-qa/SKILL.md` | O procedimento de QA |
 | `.claude/agents/mecanico.md` `pleno.md` `navegador.md` `levantamento.md` `etapa.md` e `.opencode/agents/mecanico.md` `navegador.md` `pleno.md` `etapa.md` | O nome do projeto. O modelo é do instalador: placeholder (`<MODELO_LEVE>`, `<MODELO_PLENO>`, `<MODELO_PRINCIPAL>`) vira pendência, e `prumo instalar --etapa modelos --modelo HARNESS:PAPEL=ID` grava o valor. |
+| `.claude/agents/juiz-forte.md` `juiz-medio.md` e `.opencode/agents/juiz-forte.md` `juiz-medio.md` | O nome do projeto. O modelo de cada juiz é do instalador: `<MODELO_PRINCIPAL>` no `juiz-forte` do Claude Code e no `juiz-medio` do OpenCode, `<MODELO_PLENO>` no `juiz-medio` do Claude Code e no `juiz-forte` do OpenCode. `prumo instalar --etapa modelos --modelo HARNESS:PAPEL=ID` grava o valor, e o placeholder vira pendência. |
 | `spec/_fontes/verificar-inventario.sh` | Os caminhos e as categorias de nome deste stack |
 | `spec/_fontes/verificar-documentacao.sh` `verificar-comentarios.sh` `verificar-template.sh` | Os caminhos, as extensões e os arquivos de menu e de rota deste stack |
 | `spec/_fontes/verificar-entrega.sh` | O bloco de variáveis do topo: o lint, as pastas e extensões do front, o formatador do back e as pastas e extensões dele |
@@ -196,7 +201,7 @@ python3 "$K/atualizar.py" --aplicar
 Sem o kit clonado, o mesmo `--aplicar` pelo npx:
 
 ```bash
-npx @bsdesenv/prumo@1.4.1 atualizar --aplicar
+npx @bsdesenv/prumo@1.5.1 atualizar --aplicar
 ```
 
 O diagnóstico do Passo 2 não escreve; é o `--aplicar` que escreve. Ele copia o que está `defasada`,
@@ -244,7 +249,7 @@ Para cada item abaixo, **conferir se já existe antes de acrescentar**. Projeto 
 
 | Onde | O que procurar, e acrescentar se faltar |
 |---|---|
-| `.claude/agents/` e `.opencode/agents/` | Os executores **`mecanico`** e **`pleno`**, os mesmos papéis no OpenCode, mais o **`levantamento`**, o **`navegador`** (este só com MCP de navegador e skill de QA instalada) e o condutor **`etapa`**, que conduz a fase aprovada etapa por etapa, nos dois runtimes (o `explore` do OpenCode não tem arquivo, é declarado no `opencode.json`). No OpenCode, os arquivos são `mecanico.md`, `navegador.md` e `pleno.md`; o `navegador.md` também é condicional ao MCP de navegador. Copiar do kit, preencher o nome do projeto e deixar o modelo para o instalador. **É a correção de maior retorno deste roteiro**: sem eles a tabela de `roteamento.md` promete executor barato que não existe |
+| `.claude/agents/` e `.opencode/agents/` | Os executores **`mecanico`** e **`pleno`**, os mesmos papéis no OpenCode, mais o **`levantamento`**, o **`navegador`** (este só com MCP de navegador e skill de QA instalada) e o condutor **`etapa`**, que conduz a fase aprovada etapa por etapa, nos dois runtimes (o `explore` do OpenCode não tem arquivo, é declarado no `opencode.json`). Os juízes **`juiz-forte`** e **`juiz-medio`**, nos dois runtimes, são o painel que o `verificar-plano.sh` imprime: o procedimento, com orçamento de turnos, cruzado e registro `## Conferência`, está em `spec/_fontes/juiz.md`. No OpenCode, os arquivos são `mecanico.md`, `navegador.md` e `pleno.md`; o `navegador.md` também é condicional ao MCP de navegador. Copiar do kit, preencher o nome do projeto e deixar o modelo para o instalador. **É a correção de maior retorno deste roteiro**: sem eles a tabela de `roteamento.md` promete executor barato que não existe |
 | `spec/roteamento.md` | A tabela de decisão nomeando **subagente**, não modelo solto, mais a segunda tabela dizendo onde cada nome é declarado nos dois runtimes. Modelo em `pecas/spec/templates/roteamento.md` |
 | `spec/roteamento.md` | Na delegação: o gatilho do `review` restrito a **3 ou 4 fases ou antes de fechar feature**. Se estiver escrito "qualquer tarefa de subagente", trocar: o revisor relê a spec inteira a cada chamada |
 | `spec/_fontes/review.md` | A seção **"Quando você roda"** e a **tabela de leitura proporcional ao diff** no lugar da lista de quatro arquivos. Conferir também o `model:` dos dois `review-frontmatter-*.txt`: o modelo do degrau de revisão de cada runtime (leve no Claude Code, médio no OpenCode), porque `inherit` faz o review rodar no tamanho do principal. Corpo em `pecas/spec/templates/review.md`. Reinstalar com `./spec/_fontes/instalar-review.sh` |
@@ -280,7 +285,7 @@ Para cada item abaixo, **conferir se já existe antes de acrescentar**. Projeto 
 | `spec/_fontes/feature.md` | `Q-` mora no `estado.md` e a feature só cita; pergunta que só existe na entrega é `QF-`. Sem essa separação as duas numerações colidem e a lacuna real some do `estado.md`. E a seção **`## Grafo de execução`** com o bloco `plano`, no lugar de `## Tarefas`: é dela que saem as etapas, os donos de arquivo e os contratos. Modelo em `pecas/spec/templates/feature.md` |
 | `spec/roteamento.md` | A seção **`## Paralelismo seguro`**: validador antes de gastar token, etapa 1 inteira até o `limite`, worker não commita, orquestrador integra e verifica uma vez, falha sobe tier. E a delegação lendo o campo `executor:` do grafo, com a linha `Executor:` do plano como fallback. Modelo em `pecas/spec/templates/roteamento.md` |
 | `spec/_fontes/feature.md` e `spec/roteamento.md` | **Porte das frentes entre devs, no template.** Em `spec/_fontes/feature.md`, acrescentar `devs: <n>` no exemplo do bloco `plano`, o campo `frente:` em cada tarefa (a frente 0 é a fundação; de 1 a `devs`, cada dev) e `hubs:` quando houver arquivo central; a tabela de campos acompanha. Em `spec/roteamento.md`, o parágrafo **"Frentes entre devs"**. Modelos em `pecas/spec/templates/feature.md` e `pecas/spec/templates/roteamento.md`. Sem esse porte, feature nova criada pelo template antigo nasce sem `devs:` e o `verificar-plano.sh` novo a reprova; a instância não se atualiza sozinha, então é edição sua |
-| `spec/_fontes/feature.md` | **O mapa opcional de devs por frente.** Acrescentar `dev_<n>: <nome>` no cabeçalho do exemplo (`dev_0` é a fundação), a linha na tabela de campos e, em `spec/roteamento.md`, a frase do mapa. O `verificar-plano.sh` novo já aceita o campo e confere índice, nome vazio, lacuna, campo repetido e o mesmo nome em duas frentes; sem o porte, a feature antiga continua válida, mas o template não mostra o mapa. O mapa se preenche quando cada dev diz a frente, com o nome do `git config user.name`; não é obrigatório no planejamento. Quem já portou o texto antigo ("confirma o nome e a frente") troca por "pergunta a frente"; a skill, cópia direta, já age assim |
+| `spec/_fontes/feature.md` | **O mapa opcional de devs por frente.** Acrescentar `dev_<n>: <nome>` no cabeçalho do exemplo (`dev_0` é a fundação), a linha na tabela de campos e, em `spec/roteamento.md`, a frase do mapa. O `verificar-plano.sh` novo já aceita o campo e confere índice, nome vazio, lacuna e campo repetido, e um dev pode ter mais de uma frente; sem o porte, a feature antiga continua válida, mas o template não mostra o mapa. O mapa se preenche quando cada dev diz a frente, com o nome do `git config user.name`; não é obrigatório no planejamento. Quem já portou o texto antigo ("confirma o nome e a frente") troca por "pergunta a frente"; a skill, cópia direta, já age assim |
 | `.claude/agents/` e `.opencode/agents/` | O teto de turnos no frontmatter de cada executor, logo abaixo do `model:`: `maxTurns:` no Claude Code (`mecanico` 30, `pleno` 60, `levantamento` 40; o `navegador` já tinha 40), `steps:` no OpenCode (`mecanico` 30, `pleno` 60, `navegador` 40; o `maxSteps` antigo está obsoleto). Sem teto, worker que não converge queima token até alguém interromper. São instâncias: acrescentar a linha, sem copiar o arquivo. Modelo nos agentes do kit |
 | `.claude/agents/` e `.opencode/agents/` | O degrau pelo que resta decidir, não pelo tamanho: a `description` do `mecanico` e do `pleno` dos dois runtimes como a do kit (tarefa já desenhada é do `mecanico` em qualquer número de arquivos; o `pleno` pede a linha `Decidir:`), as regras 1, 2 e 7 do `pleno`, `Agent` no `tools:` do `pleno` do Claude Code, `effort:` logo abaixo do `model:` em cada executor do Claude Code (`mecanico` e `pleno` em `high`, `levantamento` e `navegador` em `medium`; sem ele, o `xhigh` da sessão de plano vaza para quem executa), e no OpenCode o `permission.task` do `pleno` (`"*": deny`, `mecanico` e `explore` em `allow`) e `task: deny` no `mecanico`, que sem ele chama qualquer agente, inclusive o de cima. Conferir no OpenCode com `opencode debug agent pleno`. São instâncias: editar os trechos, sem copiar o arquivo. Modelo nos agentes do kit |
 | `spec/roteamento.md` e `spec/_fontes/feature.md` | Na tabela "Quem executa", a linha do `mecanico` por "já desenhado, em qualquer número de arquivos" e a do `pleno` por "resta decisão, nomeada em `Decidir:`"; os parágrafos "O degrau sai do que resta decidir", "O `pleno` também desce" e "O prompt decide sem escrever o código", a "Falsa segurança" e o parágrafo do esforço reescritos. No template da feature, o campo `decidir` na tabela e no exemplo. Modelo nos templates do kit |

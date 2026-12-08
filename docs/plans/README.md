@@ -49,3 +49,11 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
 | 04/12/2026 | [F0 — v1.4.1: os defeitos que travam hoje (arquivo vivo da fase)](041226-3-f0-os-defeitos-que-travam.md) | concluído, na v1.4.1 |
 | 04/12/2026 | [A otimização pela F0: medidor, laço, regras e revisão](041226-4-otimizacao-pela-f0.md) | aprovado |
 | 04/12/2026 | [Frente B: o atualizar.py em módulos](041226-5-componentes-do-atualizar.md) | aprovado |
+| 05/12/2026 | [Frentes sem brecha: N devs, N frentes, um ou vários planos](051226-2-frentes-sem-brecha.md) | concluído em 07/12/2026 |
+| 05/12/2026 | [A etapa no degrau pleno, se a medida mostrar que a qualidade fica](051226-3-a-etapa-no-degrau-pleno.md) | concluído em 06/12/2026 |
+| 05/12/2026 | [O contrato depois da aprovação: quem muda um AC ou um D, e com que registro](051226-4-o-contrato-depois-da-aprovacao.md) | proposto |
+| 05/12/2026 | [O custo da etapa: medir a causa das respostas de uma ferramenta só e das negações, e só depois corrigir](051226-5-o-custo-da-etapa.md) | concluído em 06/12/2026; os pontos (a) a (f) ao dono seguem no 071226-2 (a criar) |
+| 05/12/2026 | [O guia de quem executa: o plano em linguagem de gente, com desenhos, e a ação humana no grafo](051226-6-o-guia-de-quem-executa.md) | proposto |
+| 05/12/2026 | [Os juízes do prumo: a regra que só existia na sessão do dono vira peça, levada a quem instala](051226-7-os-juizes-do-prumo.md) | concluído em 07/12/2026 |
+| 07/12/2026 | [Cada sinal ensina o plano: o erro de montagem contado, coberto, levado aos projetos e trazido de volta ao kit](071226-cada-sinal-ensina-o-plano.md) | aprovado em 07/12/2026 |
+| 07/12/2026 | [O atrito da execução: a negação que se evita, a busca que passa, a descida do pleno medida, a parada que vai ao dono e a remoção que não quebra o plugin](071226-2-o-atrito-da-execucao.md) | proposto em 07/12/2026, depois do 071226 |

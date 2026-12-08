@@ -23,6 +23,15 @@ O degrau pela pergunta (AC-703 a AC-705, T-703 de 041226-6): o roteamento traz a
 não basta"; o feature descreve o `decidir`, a `justificativa_pleno` e a linha `Roteamento:`; a SKILL dá o leve como
 padrão, define arquivo vivo e conduz a falha com a volta de 1 strike, igual ao roteamento; a revisão de fechamento
 pergunta a alternativa de cada tarefa do `pleno`.
+
+A T-921 (AC-914, AC-940, AC-943, AC-944 e AC-953 de 051226-2): o arquivo vivo é o plano em execução, a sessão do dev
+grava a frente, os comunicados são endereçados e trazem o commit, os ids e o `depois:` são regra da skill, e a pasta do
+plano, a linha do id e o rodapé do hook estão descritos.
+
+A T-922 (AC-908, AC-910, AC-911, AC-914, AC-924, AC-929, AC-942 e AC-951 de 051226-2): a sessão pesada chama a peça
+`condutor` (D10) no lugar do subagente `etapa`, e o runtime que não aninha (a medida da T-901) fica com o laço de
+`opencode run` pelo `Bash`; a etapa roda o `ci` no começo, com a correção do CI vermelho e a espera só com duas ou mais
+frentes; a faixa vem antes de cada push; o `pode-sair` está no lançamento; e a fase fecha com o `ci --fechar`.
 """
 import os
 import re
@@ -178,11 +187,56 @@ def aprovacao_vira_status(t):
             and "modelo forte, a resposta termina aí" in p)
 
 
-def condutor_e_subagente_etapa(t):
-    """O condutor da sessão pesada é um subagente do tipo `etapa`, e `general-purpose` (negado nos projetos) não é citado."""
-    return (re.search(r"subagente condutor, do tipo `etapa`", t) is not None
+def condutor_e_a_peca_condutor(t):
+    """D10: o condutor da sessão pesada é a peça `condutor` (`Agent` com `subagent_type: condutor`); a `etapa` é um subagente
+    novo por etapa; `general-purpose` (negado nos projetos) não é citado e o antigo "condutor do tipo `etapa`" saiu."""
+    return (re.search(r"subagent_type: condutor", t) is not None and "peça `condutor`" in t
             and re.search(r"cada etapa (?:num|em um) subagente `etapa` novo", t) is not None
-            and "general-purpose" not in t)
+            and "general-purpose" not in t and "subagente condutor, do tipo `etapa`" not in t)
+
+
+def condutor_laco_no_opencode(t):
+    """O texto K (T-1607 do 071226, ramo `aninha pelo Bash: sim` da T-1602): no OpenCode a peça `condutor` existe e é
+    chamada pelo `task`, e a etapa roda pelo `opencode run --agent etapa` no `Bash`; "não há peça `condutor`" saiu."""
+    return ("**No OpenCode**" in t and "a peça `condutor` existe e não aninha" in t
+            and "a sessão pesada a chama pelo `task`" in t and "opencode run --agent etapa" in t and "no `Bash`" in t
+            and "T-1602 do 071226-cada-sinal-ensina-o-plano" in t and "não há peça `condutor`" not in t)
+
+
+def ci_no_prova(t, git):
+    """Caso ci-no-prova: o `ci` no começo da etapa, a correção do vermelho, a espera só com duas ou mais frentes (sem
+    `gh run watch`, AC-929), a faixa antes do push (AC-924) e o `pode-sair` no lançamento."""
+    return ("sh spec/_fontes/frentes.sh ci`" in t and "tarefa de correção" in t
+            and "passa com o portão local verde" in t
+            and "sh spec/_fontes/frentes.sh ci --esperar`" in t and "duas ou mais frentes abertas" in t
+            and "9 minutos" in t and "somar 20 minutos" in t
+            and re.search(r"Nunca `gh run watch`", t) is not None
+            and "Com uma frente a etapa não espera" in t and "ci: pendente (sem espera)" in t
+            and "sh spec/_fontes/frentes.sh pode-sair`" in t and "No lançamento" in t
+            and "sh spec/_fontes/frentes.sh faixa" in t and "sh spec/_fontes/frentes.sh faixa" in git)
+
+
+def fechar_confere_o_ci(t):
+    """Caso fechar-confere-o-ci: a fase fecha com o `ci --fechar`, também com uma frente, e cada resultado tem a sua saída."""
+    p = linha(t, "6. **Fechar a fase com o CI conferido.**")
+    return (p != "" and "sh spec/_fontes/frentes.sh ci --fechar`" in p
+            and "com uma frente ou com várias" in p and "9 minutos" in p and "somar 20 minutos" in p
+            and "Verde ou `sem CI` fecha a fase" in p and "a linha `ci:` vai à `## Execução`" in p
+            and "Vermelho é portão vermelho: uma correção, entregue a um executor e, vermelho de novo, `STATUS: bloqueado`" in p
+            and "Pendente no teto é `STATUS: bloqueado` com o motivo `CI pendente`" in p
+            and "`ci: não enviado (<sha curto>)` faz a condução enviar como \"O git da frente\" manda e repetir" in p
+            and "sem permissão de push é `STATUS: bloqueado`" in p
+            and "`ci: sem run` e `ci: sem gh (pulado)` vão tal qual à `## Execução`" in p
+            and "`ci: sem conferência (ci.sh ausente)`" in p)
+
+
+def ci_sem_conferencia_na_skill(t):
+    """Caso ci-sem-conferencia-na-skill (D22): `sem conferência (<erro>)` vai tal qual à `## Execução` e, no `--fechar`,
+    conta como pendente: tenta de novo e, no teto, é `STATUS: bloqueado` com `CI pendente`."""
+    p = linha(t, "6. **Fechar a fase com o CI conferido.**")
+    return ("`ci: sem conferência (<erro>)` também vai tal qual e, no `--fechar`, conta como pendente: tenta de novo e, "
+            "no teto, é `STATUS: bloqueado` com o motivo `CI pendente`" in p
+            and "`ci: sem conferência (<erro>)` vão tal qual ao PROVA" in t)
 
 
 # --- as frentes entre devs: uma regra de D10 por caso, e os comunicados entre frentes
@@ -192,7 +246,7 @@ def todos(texto, padroes):
 
 
 D10 = {
-    "branch da frente, saído da `desenv`": [r"`frente/<nome>`, saído da `desenv`"],
+    "branch da frente, saído da `desenv`": [r"`frente/<id>`, saído da `desenv`"],
     "um commit por tarefa verde": [r"um commit por tarefa verde"],
     "fim de etapa: fetch, rebase na origin/desenv, suíte verde e o push": [
         r"`git fetch`", r"rebase na `origin/desenv`", r"suíte verde", r"`git push origin HEAD:desenv`"],
@@ -207,7 +261,6 @@ LISTA_PROIBIDA = ["dado pessoal", "nome de pessoa", "instituição", "outro proj
                   "chave", "token", "senha", "infraestrutura"]
 
 COMUNICADO = {
-    "o nome da seção": [r"`## Comunicados para a outra frente`"],
     "escreve só no próprio arquivo vivo e ninguém no da outra": [
         r"escreve só no próprio arquivo vivo", r"Ninguém escreve no arquivo vivo da outra frente"],
     "entradas datadas, com prova": [
@@ -414,8 +467,16 @@ conferir("condutor: com a sessão pesada, um subagente condutor devolve um retor
          condutor_com_sessao_pesada(CONDUTOR))
 conferir("condutor: a aprovação vira `status: aprovado`, e no modelo forte a resposta termina aí",
          aprovacao_vira_status(CONDUTOR))
-conferir("condutor: na sessão pesada o condutor é um subagente `etapa`, que manda cada etapa a um `etapa` novo, sem general-purpose",
-         condutor_e_subagente_etapa(CONDUTOR))
+conferir("condutor: na sessão pesada o condutor é a peça `condutor`, que manda cada etapa a um `etapa` novo, sem general-purpose",
+         condutor_e_a_peca_condutor(CONDUTOR))
+conferir("condutor: no runtime que não aninha (a medida da T-901), o condutor é o laço de `opencode run` pelo `Bash`",
+         condutor_laco_no_opencode(CONDUTOR))
+conferir("condutor: caso ci-no-prova, o `ci` no começo, a correção do vermelho, a espera, a faixa e o pode-sair",
+         ci_no_prova(CONDUTOR, GIT_FRENTE))
+conferir("condutor: caso fechar-confere-o-ci, a fase fecha com o `ci --fechar` e cada resultado tem a sua saída",
+         fechar_confere_o_ci(CONDUTOR))
+conferir("condutor: caso ci-sem-conferencia-na-skill, o `sem conferência (<erro>)` vai à `## Execução` e conta como pendente",
+         ci_sem_conferencia_na_skill(CONDUTOR))
 conferir("condutor: o CLAUDE.md do kit troca a sessão nova por fase pelo laço",
          "Cada fase numa sessão nova" not in ler("CLAUDE.md") and "peça `etapa`" in ler("CLAUDE.md"))
 
@@ -426,7 +487,7 @@ for nome, pads in D10.items():
 conferir("frentes: o push vem depois do rebase", push_depois_do_rebase(GIT_FRENTE))
 conferir("frentes: integra sem trocar de branch, sem checkout nem switch", sem_trocar_de_branch(GIT_FRENTE))
 conferir("frentes: o roteamento diz o worktree de cada frente",
-         todos(WORKTREE_ROT, D10["um worktree por frente no mesmo computador"] + [r"`frente/<nome>`"]))
+         todos(WORKTREE_ROT, D10["um worktree por frente no mesmo computador"] + [r"`frente/<id>`"]))
 conferir("frentes: o worktree da frente é de outro nível e não contradiz o dos workers",
          worktree_de_outro_nivel(WORKTREE_ROT + ROTEAMENTO))
 for rotulo, texto in (("skill", COMUNICADOS), ("roteamento", COMUNICADOS_ROT)):
@@ -525,12 +586,44 @@ conferir("mutação: sem o `aviso-contexto`, a sessão pesada não vale",
 conferir("mutação: sem o `status: aprovado` do parágrafo, a aprovação não vira status",
          not aprovacao_vira_status(CONDUTOR.replace("`status: aprovado`", "`status: pronto`")))
 
-conferir("mutação: sem o tipo `etapa`, o condutor não é o subagente `etapa`",
-         not condutor_e_subagente_etapa(CONDUTOR.replace("do tipo `etapa`", "do tipo geral")))
+conferir("mutação: sem o `subagent_type: condutor`, o condutor não é a peça `condutor`",
+         not condutor_e_a_peca_condutor(CONDUTOR.replace("subagent_type: condutor", "subagent_type: etapa")))
 conferir("mutação: sem a etapa nova por subagente, o condutor não manda cada etapa a um `etapa`",
-         not condutor_e_subagente_etapa(CONDUTOR.replace("subagente `etapa` novo", "subagente")))
+         not condutor_e_a_peca_condutor(CONDUTOR.replace("subagente `etapa` novo", "subagente")))
 conferir("mutação: citar general-purpose como condutor é reprovado",
-         not condutor_e_subagente_etapa(CONDUTOR + "\nO condutor é um `general-purpose`.\n"))
+         not condutor_e_a_peca_condutor(CONDUTOR + "\nO condutor é um `general-purpose`.\n"))
+conferir("mutação: o condutor do tipo `etapa` de volta é reprovado",
+         not condutor_e_a_peca_condutor(CONDUTOR + "\nUm subagente condutor, do tipo `etapa`.\n"))
+conferir("mutação: sem o `**No OpenCode**`, o texto K não vale",
+         not condutor_laco_no_opencode(CONDUTOR.replace("**No OpenCode**", "**No runtime**")))
+conferir("mutação: sem o laço pelo `Bash`, o runtime que não aninha reprova",
+         not condutor_laco_no_opencode(CONDUTOR.replace("no `Bash`", "por subagente")))
+conferir("mutação: com a frase \"não há peça `condutor`\" de volta, o texto K reprova",
+         not condutor_laco_no_opencode(CONDUTOR + "\nno OpenCode, não há peça `condutor`.\n"))
+for sub, rotulo in (("tarefa de correção", "a correção do CI vermelho"), ("passa com o portão local verde", "o push com o portão local"),
+                    ("duas ou mais frentes abertas", "a espera só com duas ou mais frentes"), ("9 minutos", "a chamada de 9 minutos"),
+                    ("somar 20 minutos", "os 20 minutos"), ("Nunca `gh run watch`", "a proibição do `gh run watch`"),
+                    ("ci: pendente (sem espera)", "a etapa com uma frente não espera"), ("No lançamento", "o pode-sair no lançamento"),
+                    ("sh spec/_fontes/frentes.sh pode-sair`", "o comando do pode-sair")):
+    conferir("mutação ci-no-prova: sem " + rotulo + ", reprova", not ci_no_prova(CONDUTOR.replace(sub, "x"), GIT_FRENTE))
+conferir("mutação ci-no-prova: sem a faixa antes do push, reprova",
+         not ci_no_prova(CONDUTOR, GIT_FRENTE.replace("frentes.sh faixa", "frentes.sh x")))
+for sub, rotulo in (("sh spec/_fontes/frentes.sh ci --fechar`", "o comando do fechamento"),
+                    ("com uma frente ou com várias", "o fechamento também com uma frente"), ("somar 20 minutos", "os 20 minutos"),
+                    ("Verde ou `sem CI` fecha a fase", "o verde que fecha"), ("a linha `ci:` vai à `## Execução`", "a linha na Execução"),
+                    ("Vermelho é portão vermelho", "o vermelho como portão vermelho"),
+                    ("Pendente no teto é `STATUS: bloqueado` com o motivo `CI pendente`", "o pendente no teto"),
+                    ("faz a condução enviar como \"O git da frente\" manda e repetir", "o não enviado que envia"),
+                    ("sem permissão de push é `STATUS: bloqueado`", "o bloqueio sem permissão de push"),
+                    ("`ci: sem run` e `ci: sem gh (pulado)` vão tal qual à `## Execução`", "o sem run e o sem gh tal qual"),
+                    ("`ci: sem conferência (ci.sh ausente)`", "o registro do ci.sh ausente")):
+    conferir("mutação fechar-confere-o-ci: sem " + rotulo + ", reprova", not fechar_confere_o_ci(CONDUTOR.replace(sub, "x")))
+conferir("mutação ci-sem-conferencia-na-skill: sem contar como pendente, reprova",
+         not ci_sem_conferencia_na_skill(CONDUTOR.replace("conta como pendente", "conta como verde")))
+conferir("mutação ci-sem-conferencia-na-skill: sem o `CI pendente` no teto, reprova",
+         not ci_sem_conferencia_na_skill(CONDUTOR.replace("tenta de novo e, no teto, é", "segue e, no teto, é")))
+conferir("mutação ci-sem-conferencia-na-skill: sem ir tal qual ao PROVA, reprova",
+         not ci_sem_conferencia_na_skill(CONDUTOR.replace("`ci: sem conferência (<erro>)` vão tal qual ao PROVA", "x")))
 
 # --- as frentes: cada regra de D10 e cada regra dos comunicados reprova sem o texto
 for nome, pads in D10.items():
@@ -698,6 +791,129 @@ conferir("mutação: a linha ROTEAMENTO depois de RESTA, reprova",
          not retorno_com_roteamento("\nRESTA: o que ficou sem prova, ou nada\nROTEAMENTO: <T-NNN> → <alternativa ou item que pesou> | achado: <prova>\n"))
 conferir("mutação: sem a frase do Roteamento ao fechar, reprova",
          not fecha_com_roteamento(EXECUTAR.replace("descrita no `feature.md`.", "")))
+
+# --- T-921: o arquivo vivo, a frente da sessão do dev, os comunicados endereçados, os ids, o depois e a pasta do plano
+PASTA = paragrafo(SKILL, "**Pasta do plano e prompts.**")
+IDS = paragrafo(SKILL, "**Ids.**")
+DEPOIS = paragrafo(SKILL, "**Ordem entre planos.**")
+
+
+def cabecalho_novo(p):
+    """A seção de comunicados tem o cabeçalho `## Comunicados`, sem o nome antigo."""
+    return "`## Comunicados`" in p and "para a outra frente" not in p
+
+
+def arquivo_vivo_em_execucao(t):
+    """O arquivo vivo é o plano em execução nos dois lugares: no cabeçalho da feature e em Executar uma etapa."""
+    return ("o arquivo vivo é o plano em execução" in paragrafo(t, "Os dois se apontam")
+            and "O arquivo vivo é o plano em execução, e nenhum outro." in paragrafo(t, "**Arquivo vivo**"))
+
+
+def frente_gravada_pela_sessao(p):
+    """Quem grava a frente é a sessão do dev, com frentes.sh frente ou assumir, nunca um subagente; o limite do OpenCode."""
+    return ("sh spec/_fontes/frentes.sh frente <plano>" in p and "sh spec/_fontes/frentes.sh assumir <frente>" in p
+            and "o dev diz a frente" in p and "sessão do dev" in p and "nunca um subagente" in p and "OpenCode" in p)
+
+
+def comunicados_enderecados(p):
+    """Os comunicados são endereçados, gravados com comunicar, com `mesmo caso:` e `fechado:`, por subseção de frente."""
+    return ("`### Frente <n>`" in p and "frentes.sh comunicar" in p and "mesmo caso:" in p and "fechado:" in p
+            and cabecalho_novo(p))
+
+
+def ids_na_skill(p):
+    """Os T-NNN são únicos no repositório, e o --ids do validador diz o próximo."""
+    return "verificar-plano.sh --ids" in p and "únicos no repositório" in p
+
+
+def depois_na_skill(p):
+    """O plano em execução com `depois: <plano>` é recusado enquanto o citado estiver aberto."""
+    return "`depois: <plano>`" in p and "recusa um plano em execução" in p and "estiver aberto" in p
+
+
+def ciclo_dos_prompts(p):
+    """A frente 0 gera e confere os prompts, commita e envia; a linha de conferência leva o hash; plano mudado pede de novo."""
+    return ("sh spec/_fontes/frentes.sh prompts <plano>" in p and "gerados, conferidos, commitados e enviados" in p
+            and "leitor em contexto novo" in p and "Prompts conferidos: <dd/mm/aaaa> · <hash> · <resultado>" in p
+            and "frentes.sh prompts --hash <plano>" in p
+            and "Plano mudado depois disso pede gerar e conferir de novo" in p and "o `assumir` recusa" in p)
+
+
+def comunica_bloqueie_ou_nao(p, t):
+    """Todo achado que toca arquivo, contrato ou regra de outra frente vira comunicado, bloqueie ou não."""
+    return ("toca arquivo, contrato ou regra de outra frente, bloqueie ou não" in p
+            and "bloqueia ou muda contrato" not in t)
+
+
+def comunicado_leva_o_commit(p):
+    """O comunicado leva o commit (@<sha>), o `git show` do arquivo:linha e a seção pelo nome."""
+    return ("`@<sha curto da base>`" in p and "`git show <sha>:<arquivo>`" in p and "pelo nome" in p
+            and "ainda não enviada" in p)
+
+
+def pasta_do_plano_na_skill(p, t):
+    """A pasta do plano: README.md e frente-<n>/prompt.md, a linha do id, o git log --grep, e nunca prompts/<plano>."""
+    return ("`README.md`" in p and "`frente-<n>/prompt.md`" in p and "linha do id" in p
+            and "git log --grep '^Frente: <id>$'" in p and "prompts/<plano>" not in t)
+
+
+def rodape_do_hook_na_skill(p):
+    """O rodapé Plano: e Frente: é o que o hook grava; o agente nunca os digita."""
+    return "`Plano:`" in p and "`Frente:`" in p and "o hook grava" in p and "o agente nunca os digita" in p
+
+
+conferir("T-921 vivo: o arquivo vivo é o plano em execução, na feature e em Executar uma etapa",
+         arquivo_vivo_em_execucao(SKILL))
+conferir("T-921 frente: a sessão do dev grava a frente com frentes.sh frente ou assumir, e o limite do OpenCode",
+         frente_gravada_pela_sessao(DEV_FRENTE))
+conferir("T-921 comunicados: endereçados, com comunicar, mesmo caso, fechado e a subseção por frente",
+         comunicados_enderecados(COMUNICADOS))
+conferir("T-921 cabeçalho: a seção é `## Comunicados`, sem o nome antigo", cabecalho_novo(COMUNICADOS))
+conferir("T-923 cabeçalho: o roteamento usa `## Comunicados`, sem o nome antigo",
+         cabecalho_novo(COMUNICADOS_ROT))
+conferir("T-921 ids: a regra dos ids, com verificar-plano.sh --ids, no TASKS", ids_na_skill(IDS))
+conferir("T-921 depois: o plano em execução com depois: <plano> é recusado enquanto o citado estiver aberto",
+         depois_na_skill(DEPOIS))
+conferir("T-921 ciclo: a frente 0 gera, confere com leitor em contexto novo, commita e envia; a linha leva o hash",
+         ciclo_dos_prompts(PASTA))
+conferir("T-921 comunica-bloqueie-ou-nao: todo achado que toca arquivo, contrato ou regra de outra frente",
+         comunica_bloqueie_ou_nao(COMUNICADOS, SKILL))
+conferir("T-921 comunicado-leva-o-commit: o comunicado leva @<sha>, git show e a seção pelo nome",
+         comunicado_leva_o_commit(COMUNICADOS))
+conferir("T-921 pasta-do-plano-na-skill: README.md, frente-<n>/prompt.md, a linha do id e o git log --grep",
+         pasta_do_plano_na_skill(PASTA, SKILL))
+conferir("T-921 rodape-do-hook-na-skill: o hook grava Plano: e Frente:, o agente nunca digita",
+         rodape_do_hook_na_skill(PASTA))
+
+# cada caso novo reprova o texto sem a exigência
+conferir("mutação T-921: sem o plano em execução na feature, o arquivo vivo reprova",
+         not arquivo_vivo_em_execucao(SKILL.replace("o arquivo vivo é o plano em execução (", "o arquivo vivo é o plano (")))
+conferir("mutação T-921: sem o \"nenhum outro\" em Executar uma etapa, o arquivo vivo reprova",
+         not arquivo_vivo_em_execucao(SKILL.replace("O arquivo vivo é o plano em execução, e nenhum outro.", "")))
+conferir("mutação T-921: a sessão sem \"sessão do dev\" reprova",
+         not frente_gravada_pela_sessao(DEV_FRENTE.replace("sessão do dev", "sessão")))
+conferir("mutação T-921: sem a subseção por frente, os comunicados reprovam",
+         not comunicados_enderecados(COMUNICADOS.replace("`### Frente <n>`", "a subseção")))
+conferir("mutação T-921: o cabeçalho antigo na skill reprova",
+         not cabecalho_novo(COMUNICADOS.replace("`## Comunicados`", "`## Comunicados para a outra frente`")))
+conferir("mutação T-921: sem o --ids, a regra dos ids reprova",
+         not ids_na_skill(IDS.replace("verificar-plano.sh --ids", "verificar-plano.sh")))
+conferir("mutação T-921: sem o `depois: <plano>`, a ordem entre planos reprova",
+         not depois_na_skill(DEPOIS.replace("`depois: <plano>`", "o campo depois")))
+conferir("mutação T-921: sem o leitor em contexto novo, o ciclo dos prompts reprova",
+         not ciclo_dos_prompts(PASTA.replace("leitor em contexto novo", "revisor")))
+conferir("mutação comunica-bloqueie-ou-nao: sem \"bloqueie ou não\", reprova",
+         not comunica_bloqueie_ou_nao(COMUNICADOS.replace("bloqueie ou não", "se bloqueia"), SKILL))
+conferir("mutação comunica-bloqueie-ou-nao: o critério antigo de volta, reprova",
+         not comunica_bloqueie_ou_nao(COMUNICADOS, SKILL + "\nVire comunicado o que bloqueia ou muda contrato.\n"))
+conferir("mutação comunicado-leva-o-commit: sem o git show, reprova",
+         not comunicado_leva_o_commit(COMUNICADOS.replace("`git show <sha>:<arquivo>`", "o commit")))
+conferir("mutação pasta-do-plano-na-skill: sem frente-<n>/prompt.md, reprova",
+         not pasta_do_plano_na_skill(PASTA.replace("`frente-<n>/prompt.md`", "`prompts/<plano>`"), SKILL))
+conferir("mutação pasta-do-plano-na-skill: prompts/<plano> de volta na skill, reprova",
+         not pasta_do_plano_na_skill(PASTA, SKILL + "\nO prompt fica em prompts/<plano>.\n"))
+conferir("mutação rodape-do-hook-na-skill: quem grava é o agente, reprova",
+         not rodape_do_hook_na_skill(PASTA.replace("o hook grava", "o agente grava")))
 
 if falhas:
     print(f"\n{len(falhas)} falha(s)")

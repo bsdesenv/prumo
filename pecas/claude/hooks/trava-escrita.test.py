@@ -5,7 +5,9 @@ Uso:  python3 .claude/hooks/trava-escrita.test.py   (de qualquer diretório)
 
 Dois sentidos. Dentro de subagente, barra a autoria de conteúdo em arquivo do projeto pelo Bash:
 `sed -i`, `perl -i`, redireção ou `tee` de `cat`, `echo`, `printf` ou heredoc, e o `python3 - <<` ou
-`python3 -c` que grava texto do agente num caminho do projeto dado por literais. Deixa passar a
+`python3 -c` que grava texto do agente num caminho do projeto dado por literais, e o interpretador com
+código na linha (`python3 -c`, `node -e`, `perl -e`, `ruby -e`, `--eval=`), a saída dele e o `bash -c`,
+`sh -c` e `eval`: a união só soma, e o que uma das duas travas barra a união barra. Deixa passar a
 sessão principal, a escrita fora do projeto (scratchpad, /tmp), a leitura, a saída de programa
 gravada em arquivo e o comando que o parser não lê. Entrada quebrada barra, como na trava-pleno, e o
 hook no settings.json vizinho tem o onFailure "block".
@@ -136,11 +138,11 @@ passa("python só citado no echo não rouba o corpo do python que lê o stdin",
       "echo run python3 now && cat <<'A' > /tmp/s.txt\nopen('src/a','w').write('conteudo')\nA\npython3 - <<'B'\nprint(1)\nB")
 barra("python -c com heredoc de outro lado ainda lê o -c",
       "python3 -c \"open('src/a.php','w').write('conteudo')\" <<'A'\nhi\nA")
-passa("-c depois do script é argumento do script, não código",
+barra("-c depois do script: a desenv lê o -c em qualquer posição (D8), e a união só soma",
       "python3 gen.py -c \"open('src/a.php','w').write('conteudo')\"")
-passa("python -W ignore com script", "python3 -W ignore gen.py -c \"open('src/a.php','w').write('conteudo')\"")
+barra("python -W ignore com script e -c depois: a desenv barra em qualquer posição", "python3 -W ignore gen.py -c \"open('src/a.php','w').write('conteudo')\"")
 barra("python -W ignore -c lê o código", "python3 -W ignore -c \"open('src/a.php','w').write('conteudo')\"")
-barra("cd para pasta calculada e python -c com relativo",
+passa("cd para pasta calculada e python -c com relativo: cwd desconhecido não afirma (AC-932)",
       "cd \"$(mktemp -d)\" && python3 -c \"open('src/a.php','w').write('conteudo')\"")
 
 # Segunda conferência do juiz: o conteúdo é o texto do agente, não o que um programa produz
@@ -158,6 +160,16 @@ passa("variável de ambiente com padrão", py("import os\nopen('.env','w').write
 passa("data de hoje", py("import time\nopen('build.stamp','w').write(time.strftime('%Y-%m-%d'))"))
 passa("hash de um binário", py("import hashlib\nopen('sha.txt','w').write(hashlib.sha256(open('a.bin','rb').read()).hexdigest())"))
 passa("concatenação de leituras numa variável", py("d = open('/tmp/in.txt').read() + open('/tmp/x.txt').read()\nopen('src/b.php','w').write(d)"))
+passa("argumento de decode não é texto do agente",
+      py("import subprocess\nopen('log.txt','w').write(subprocess.check_output(['git','log']).decode('utf-8'))"))
+passa("argumento de encode e strip não é texto do agente",
+      py("import subprocess\nopen('log.bin','wb').write(subprocess.check_output(['git','log']).strip(' \\n-x').decode('utf-8', 'replace_x'))"))
+passa("separador de join só de pontuação e espaço não é texto do agente",
+      py("import os\nopen('idx.txt','w').write('\\n---\\n'.join(os.listdir('src')))"))
+barra("receptor de encode é texto do agente", py("open('src/a.php','wb').write('<?php echo 1;'.encode('utf-8'))"))
+barra("receptor de join com letras é texto do agente", py("import os\nopen('src/a.txt','w').write('separador longo'.join(os.listdir('src')))"))
+barra("argumento de replace é texto do agente", py("import os\nopen('src/a.txt','w').write(os.environ.get('K','').replace('a', 'texto longo'))"))
+barra("argumento de join é texto do agente", py("import os\nopen('src/a.txt','w').write(os.sep.join(['texto longo', os.getcwd()]))"))
 barra("json.dumps de dicionário com texto", py("import json\nopen('src/a.json','w').write(json.dumps({'chave':'valor longo'}))"))
 barra("format sobre texto do agente", py("x = 1\nopen('src/a.php','w').write('<?php {}'.format(x))"))
 barra("textwrap.dedent de texto do agente", py("import textwrap\nopen('src/a.php','w').write(textwrap.dedent('''\n  <?php echo 1;\n'''))"))
@@ -165,6 +177,8 @@ passa("handle reusado: o texto vai para o /tmp e o dado para o projeto",
       py("import json\nd = json.load(open('/tmp/in.json'))\nf = open('/tmp/log','w')\nf.write('texto longo')\nf = open('build.json','w')\njson.dump(d,f)"))
 passa("handle reusado na ordem inversa",
       py("import json\nd = json.load(open('/tmp/in.json'))\nf = open('build.json','w')\njson.dump(d,f)\nf = open('/tmp/log','w')\nf.write('texto longo')"))
+passa("handle reusado: o dado vai para o projeto e o texto para dois arquivos do /tmp, em seguida",
+      py("d = open('/tmp/in.txt').read()\nf = open('src/a.php','w')\nf.write(d)\nf = open('/tmp/x','w')\nf.write('texto longo')\nf = open('/tmp/y','w')"))
 barra("handle reusado: o texto vai para o projeto depois do /tmp",
       py("f = open('/tmp/log','w')\nf.write('ok')\nf = open('src/a.php','w')\nf.write('texto longo')"))
 barra("handle que escapa por atribuição", py("f = open('src/a.php','w')\ng = f\ng.write('texto longo')"))
@@ -180,9 +194,98 @@ passa("o código do outro fd não é o stdin",
 barra("print com file= no handle", py("f = open('src/a.php','w')\nprint('texto longo', file=f)"))
 passa("print na saída de erro ao lado de gravação calculada",
       py("import sys\nopen('build.json','w').write(str(1 + 1))\nprint('terminei tudo', file=sys.stderr)"))
-barra("cd para variável e python -c com relativo", "cd $VAR && python3 -c \"open('src/a.php','w').write('texto longo')\"")
+passa("cd para variável e python -c com relativo: cwd desconhecido não afirma (AC-932)", "cd $VAR && python3 -c \"open('src/a.php','w').write('texto longo')\"")
 barra("pushd para pasta calculada e python -c com relativo",
       "pushd \"$(mktemp -d)\" && python3 -c \"open('src/a.php','w').write('texto longo')\"")
+
+passa("python com literal de 1 caractere não é texto do agente (limite registrado)", "python3 - <<'EOF'\nopen('a','w').write('x')\nEOF")
+
+# Plano 051226-2, D8: o interpretador com código na linha, a saída dele e o bash -c, sh -c e eval. Só soma.
+barra("python3 -c que abre arquivo do projeto para escrita", """python3 -c "open('src/n.txt', 'w').write('x')" """)
+barra("python3 -c com mode= por palavra-chave e acrescentando", """python3 -c "open('src/n.txt', mode='a').write('x')" """)
+barra("python3 -c com Path.write_text", """python3 -c "import pathlib; pathlib.Path('src/p.txt').write_text('x')" """)
+barra("python3 -c com caminho absoluto no projeto", f"""python3 -c "open('{PROJ}/src/a.txt', 'w')" """)
+barra("node -e com fs.writeFileSync", """node -e "require('fs').writeFileSync('src/n.txt', 'x')" """)
+barra("node -e com fs.appendFileSync", """node -e "require('fs').appendFileSync('src/n.txt', 'x')" """)
+barra("perl -e com open de escrita em três argumentos", """perl -e 'open(my $f, ">", "src/n.txt"); print $f "x"'""")
+barra("perl -e com open de escrita em dois argumentos", """perl -e 'open(F, ">src/n.txt"); print F "x"'""")
+barra("ruby -e com File.write", """ruby -e "File.write('src/n.txt', 'x')" """)
+barra("ruby -e com File.open de escrita", """ruby -e "File.open('src/n.txt', 'w') { |f| f.write('x') }" """)
+barra("python3 -c depois de cd para dentro do projeto", """cd src && python3 -c "open('w.py', 'w').write('x')" """)
+barra("saída de python3 -c redirecionada para o projeto", "python3 -c 'print(1)' > saida.txt")
+barra("saída de node -e redirecionada para o projeto", "node -e 'console.log(1)' >> saida.txt")
+barra("saída de perl -e redirecionada para o projeto", "perl -e 'print 1' > saida.txt")
+barra("saída de ruby -e redirecionada para o projeto", "ruby -e 'puts 1' > saida.txt")
+barra("python3 -c com o caminho por file=", """python3 -c "open(file='src/n.txt', mode='w')" """)
+barra("python3 -c com file= e o modo em segundo lugar", """python3 -c "open(file='src/n.txt', mode='a').write('x')" """)
+barra("node --eval= com fs.writeFileSync", """node --eval="require('fs').writeFileSync('src/n.txt','x')" """)
+barra("node --print= com fs.writeFileSync", """node --print="require('fs').writeFileSync('src/n.txt','x')" """)
+barra("saída de node --eval= redirecionada para o projeto", """node --eval="console.log(1)" > saida.txt""")
+barra("bash -c com sed -i dentro", """bash -c "sed -i 's/a/b/' src/x.php" """)
+barra("sh -c com redireção de echo dentro", """sh -c 'echo x > src/n.txt'""")
+barra("bash -lc com python3 -c que escreve dentro", """bash -lc "python3 -c \\"open('src/n.txt', 'w')\\"" """)
+barra("eval com redireção de echo dentro", """eval "echo x > src/n.txt" """)
+barra("eval com sed -i dentro, sem aspas", "eval sed -i 's/a/b/' src/x.php")
+
+passa("python3 -c que só lê arquivo do projeto", """python3 -c "print(open('src/x.php').read())" """)
+passa("python3 -c que escreve fora do projeto", f"""python3 -c "open('{FORA}/n.txt', 'w').write('x')" """)
+passa("python3 -c com o caminho numa variável (não se resolve)", """python3 -c "import sys; open(sys.argv[1], 'w')" src/n.txt""")
+passa("python3 -c sem escrita", """python3 -c "print(1)" """)
+passa("python3 -c que lê por file=", """python3 -c "print(open(file='src/x.php').read())" """)
+passa("python3 -c com file= que escreve fora do projeto", f"""python3 -c "open(file='{FORA}/n.txt', mode='w')" """)
+passa("node --eval= sem escrita", """node --eval="console.log(1)" """)
+passa("node --eval= que escreve fora do projeto", f"""node --eval="require('fs').writeFileSync('{FORA}/n.txt','x')" """)
+passa("node --version", "node --version")
+passa("python3 -c com sintaxe que o ast não lê", """python3 -c "open('src/n.txt', 'w'" """)
+passa("node -e sem escrita", """node -e "console.log(require('fs').readFileSync('src/x.php', 'utf8'))" """)
+passa("perl -e que só lê", """perl -e 'open(F, "<src/x.php"); print <F>'""")
+passa("ruby -e que só lê", """ruby -e "puts File.read('src/x.php')" """)
+passa("node -e que escreve fora do projeto", f"""node -e "require('fs').writeFileSync('{FORA}/n.txt', 'x')" """)
+passa("saída de python3 -c para o scratchpad", f"python3 -c 'print(1)' > {FORA}/saida.txt")
+passa("python3 -c sem redireção e com 2>&1 para o /tmp", "python3 -c 'print(1)' > /tmp/saida.txt 2>&1")
+passa("bash -c sem escrita", """bash -c "ls src && git log --oneline" """)
+passa("sh -c que escreve fora do projeto", f"""sh -c 'echo x > {FORA}/n.txt'""")
+passa("eval sem escrita", 'eval "ls src"')
+passa("bash -c com aspas sem fim dentro", """bash -c "echo 'x > src/n.txt" """)
+passa("pip freeze > requirements.txt", "pip freeze > requirements.txt")
+passa("git show HEAD:f > f", "git show HEAD:src/x.php > src/x.php")
+passa("jq . a.json > f", "jq . a.json > saida.json")
+passa("cd $VAR && make > out", "cd $VAR && make > out")
+passa("cd-var-vazia-heredoc-passa", "cd $VAR_VAZIA\ncat > n.txt <<EOF\nx\nEOF")
+passa("cd-var-vazia-python-passa", """cd $VAR_VAZIA\npython3 -c "open('n.txt', 'w').write('x')" """)
+barra("cd com variável que não se resolve não afrouxa o caminho absoluto", f"cd $VAR_VAZIA\ncat > {PROJ}/src/y.php <<EOF\nx\nEOF")
+
+# Achado do juiz de trava: o envoltório antes do interpretador não esconde a escrita (descascar.py, o mesmo da trava-frente)
+barra("env python3 -c que escreve", """env python3 -c "open('src/n.txt', 'w')" """)
+barra("env com atribuição e python3 -c que escreve", """env FOO=1 python3 -c "open('src/n.txt', 'w')" """)
+barra("timeout 5 python3 -c que escreve", """timeout 5 python3 -c "open('src/n.txt', 'w')" """)
+barra("timeout -s KILL 5 python3 -c que escreve", """timeout -s KILL 5 python3 -c "open('src/n.txt', 'w')" """)
+barra("nice -n 5 perl -e que escreve", """nice -n 5 perl -e 'open(F, ">", "src/n.txt")'""")
+barra("nohup node -e que escreve", """nohup node -e "require('fs').writeFileSync('src/n.txt', 'x')" """)
+barra("command ruby -e que escreve", """command ruby -e "File.write('src/n.txt', 'x')" """)
+barra("exec python3 -c que escreve", """exec python3 -c "open('src/n.txt', 'w')" """)
+barra("stdbuf -oL python3 -c que escreve", """stdbuf -oL python3 -c "open('src/n.txt', 'w')" """)
+barra("VAR=valor python3 -c que escreve", """FOO=1 python3 -c "open('src/n.txt', 'w')" """)
+barra("envoltórios empilhados", """env FOO=1 nice -n 5 timeout 5 python3 -c "open('src/n.txt', 'w')" """)
+barra("env sed -i", "env LC_ALL=C sed -i 's/a/b/' src/x.php")
+barra("saída de env python3 -c redirecionada para o projeto", "env python3 -c 'print(1)' > saida.txt")
+barra("env bash -c com escrita dentro", """env bash -c 'echo x > src/n.txt'""")
+barra("caminho completo do interpretador", """/usr/bin/python3 -c "open('src/n.txt', 'w')" """)
+passa("env com atribuição e comando sem escrita", "env FOO=1 ls")
+passa("timeout e nice sem escrita", "timeout 5 nice -n 5 ls src")
+passa("env python3 -c que só lê", """env python3 -c "print(open('src/x.php').read())" """)
+passa("env python3 -c que escreve fora do projeto", f"""env python3 -c "open('{FORA}/n.txt', 'w')" """)
+passa("env sozinho", "env")
+
+# Sem o descascar.py instalado a trava barra com 2 e diz o que instalar: erro nosso não libera
+with tempfile.TemporaryDirectory() as solto:
+    copia = os.path.join(solto, "trava-escrita.py")
+    with open(HOOK, encoding="utf-8") as f_in, open(copia, "w", encoding="utf-8") as f_out:
+        f_out.write(f_in.read())
+    p = subprocess.run([sys.executable, copia], input=json.dumps({"tool_name": "Bash", "agent_type": "pleno",
+                       "tool_input": {"command": "ls"}}), capture_output=True, text=True)
+    conferir("sem o descascar.py a trava barra com 2 e diz o que instalar",
+             p.returncode == 2 and "descascar.py" in p.stderr and "instalar" in p.stderr)
 
 codigo, erro = bash("", entrada="{quebrado")
 conferir("entrada quebrada barra com o motivo", codigo == 2 and "trava-escrita" in erro)

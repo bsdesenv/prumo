@@ -1,0 +1,551 @@
+#!/bin/sh
+# O prompt da frente (D14, D19): um arquivo por frente, gerado do plano por script, sempre igual.
+# Chamado pela casca frentes.sh, que passa o subcomando ("prompts" ou "prompt") como primeiro argumento.
+#
+#   prompts <plano>                        grava <pasta do plano>/frente-<n>/prompt.md (n de 1 a devs) e o
+#                                          <pasta do plano>/README.md (frentes/readme.sh), apaga o prompt
+#                                          órfão e imprime os caminhos dos prompts; com devs 1,
+#                                          "um dev só: sem prompt" e saída 0
+#   prompts --conferir [--so-prompts] <plano>
+#                                          não grava: 0 quando os prompts e o README são iguais ao gerado,
+#                                          1 com uma linha por falha (prompt falta|velho|órfão, README
+#                                          falta|velho); --so-prompts não olha o README
+#   prompts --hash <plano>                 git hash-object --stdin dos prompts salvos, na ordem das frentes
+#                                          (só os prompts: o README, que traz o dev_<n>, não entra)
+#   prompt <alvo>                          imprime o prompt salvo; alvo: <plano>.<n>, T-NNN ou <n>
+#
+# Entradas do prompt, e só elas (item 13 de ## Contratos): o `verificar-plano.sh --dados` (devs,
+# compartilhados e as tarefas com etapa, frente, refs, depende e escreve), a seção
+# `## Orientação por frente` (objetivo:, da fundação:, cuidado:) e a `integracao:` do convencoes.md.
+# Status, dev_<n>, comunicados e relógio não entram: a mesma entrada dá o mesmo byte.
+#
+# O README da pasta do plano (D20) sai do frentes/readme.sh, da mesma pasta, só do `--dados`: traz o
+# dev_<n>, e por isso o `assumir` o gera de novo sem mexer no hash dos prompts.
+#
+# Portabilidade (Linux e macOS): POSIX sh e awk, LC_ALL=C (a ordem do sort e o awk iguais nos dois),
+# valores passados ao awk por ENVIRON e por arquivo (o -v interpreta barras), a substituição do molde
+# é literal (sem gsub, que trata & e \), sem `sed -i`, sem `readlink -f`, `mktemp` com molde, caminhos
+# físicos (`pwd -P`) e o hash pelo `git hash-object`.
+set -u
+LC_ALL=C
+export LC_ALL
+
+AQUI=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+SCRIPTS=$(CDPATH= cd -- "$AQUI/.." && pwd -P)
+VALIDADOR="$SCRIPTS/verificar-plano.sh"
+TMP=""
+trap '[ -n "$TMP" ] && rm -rf "$TMP"' EXIT
+trap 'exit 1' HUP INT TERM
+
+sub=${1:-}
+[ $# -gt 0 ] && shift
+
+uso() {
+  echo "uso: frentes.sh prompts [--conferir [--so-prompts] | --hash] <plano>" >&2
+  echo "     frentes.sh prompt <alvo>   (alvo: <plano>.<n>, T-NNN ou <n>)" >&2
+  exit 2
+}
+
+# ---- argumentos ----
+acao=gerar
+so_prompts=0
+alvo=""
+case $sub in
+  prompts)
+    while [ $# -gt 0 ]; do
+      case $1 in
+        --conferir) acao=conferir ;;
+        --hash) acao=hash ;;
+        --so-prompts) so_prompts=1 ;;
+        -*) uso ;;
+        *)
+          [ -z "$alvo" ] || uso
+          alvo=$1
+          ;;
+      esac
+      shift
+    done
+    [ -n "$alvo" ] || uso
+    ;;
+  prompt)
+    acao=mostrar
+    [ $# -eq 1 ] || uso
+    case $1 in -*) uso ;; esac
+    alvo=$1
+    ;;
+  *) uso ;;
+esac
+
+TMP=$(mktemp -d "${TMPDIR:-/tmp}/prumo-prompts.XXXXXX") || exit 1
+
+RAIZ=$(git rev-parse --show-toplevel 2>/dev/null) && RAIZ=$(CDPATH= cd -- "$RAIZ" && pwd -P) || RAIZ=""
+if [ -z "$RAIZ" ]; then
+  echo "prompts: fora de um repositório git." >&2
+  exit 2
+fi
+
+# O que o alvo diz de caminho, resolvido contra o diretório de quem chamou (antes do cd).
+arg_plano=""
+case $alvo in
+  *.md)
+    if [ -f "$alvo" ]; then
+      arg_plano="$(CDPATH= cd -- "$(dirname -- "$alvo")" && pwd -P)/$(basename -- "$alvo")"
+    fi
+    ;;
+esac
+cd "$RAIZ" || exit 1
+
+# Caminho a partir da raiz, quando o arquivo está sob ela.
+rel() {
+  case $1 in
+    "$RAIZ"/*) printf '%s' "${1#"$RAIZ"/}" ;;
+    *) printf '%s' "$1" ;;
+  esac
+}
+FRENTES_REL=$(rel "$SCRIPTS/frentes.sh")
+VALIDADOR_REL=$(rel "$VALIDADOR")
+
+# `integracao:` do convencoes.md (padrão desenv).
+INTEG=""
+if [ -f "$RAIZ/spec/convencoes.md" ]; then
+  INTEG=$(awk '/^integracao:/ { sub(/^integracao:[ \t]*/, ""); sub(/[ \t\r]+$/, ""); print; exit }' "$RAIZ/spec/convencoes.md")
+fi
+{ [ -n "$INTEG" ] && [ "$INTEG" != "-" ]; } || INTEG=desenv
+
+# Acha o plano pelo nome (docs/plans/<nome>.md ou spec/features/<nome>.md); vazio se não existe.
+achar_plano() {
+  nm=${1%.md}
+  for d in docs/plans spec/features; do
+    if [ -f "$RAIZ/$d/$nm.md" ]; then
+      printf '%s' "$RAIZ/$d/$nm.md"
+      return 0
+    fi
+  done
+  return 1
+}
+
+# Lê o plano pelo --dados do validador (o validador não se copia aqui). Define PLANO, PLANO_REL,
+# PASTA_REL (a pasta do plano, irmã do .md), DEVS, COMPART e o arquivo $TMP/ord com as tarefas na
+# ordem do grafo (etapa, depois id): id, título, etapa, frente, refs, depende, escreve, por tabulação.
+carregar() {
+  PLANO_ABS=$1
+  PLANO_REL=$(rel "$PLANO_ABS")
+  PLANO=$(basename -- "$PLANO_ABS")
+  PLANO=${PLANO%.md}
+  PASTA_REL=${PLANO_REL%.md}
+  sh "$VALIDADOR" --dados "$PLANO_ABS" > "$TMP/dados" 2> /dev/null || return 1
+  DEVS=$(awk -F'\t' '$1 == "devs" { print $2 }' "$TMP/dados")
+  case $DEVS in "" | *[!0-9]*) DEVS=1 ;; esac
+  ABERTO=$(awk -F'\t' '$1 == "aberto" { print $2 }' "$TMP/dados")
+  COMPART=$(awk -F'\t' '$1 == "compartilhados" { print $2 }' "$TMP/dados")
+  [ -n "$COMPART" ] || COMPART="-"
+  awk -F'\t' '$1 == "tarefa" {
+      printf "%08d\t%08d\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", $4, substr($2, 3), $2, $3, $4, $5, $6, $7, $8
+    }' "$TMP/dados" | sort | cut -f3- > "$TMP/ord"
+  return 0
+}
+
+# ---- o molde (item 13). Linhas "@push@ " e "@pr@ " são as duas que a integração main ou master
+# troca; o gerador fica com uma de cada par. A linha do id vem primeiro (item 15, AC-947).
+molde() {
+  cat <<'EOF'
+> id {frente} · plano [{plano}.md](../../{plano}.md) · tarefas {tarefas-ids} · gerado por `{frentes} prompts {plano}`: não edite
+
+# Prompt da frente {frente}
+
+Você executa só a frente {n} de {devs} do plano `{caminho}`. O plano é a fonte; isto é o recorte dele.
+
+## Objetivo
+{objetivo}
+
+## O que a fundação entregou
+{fundacao}
+
+## Cuidado
+{cuidado}
+
+## Antes da primeira edição
+1. Rode sempre `sh {frentes} assumir {frente}` (pode repetir: ele confere o dono em origin). Recusado, pare e diga ao dev o motivo.
+2. Trabalhe no branch `frente/{frente}`.
+3. Do plano, leia só `## Contratos`, os blocos das suas tarefas com o `contexto` de cada uma, os `#### AC-` listados nos `refs` delas e as decisões `D` que o `contexto` citar. Nunca o plano inteiro.
+4. Depois do `git fetch`, a próxima é a primeira de "Suas tarefas" que não está `[concluida]` e cujas dependências estão concluídas na `origin/{integracao}` ou no seu branch.
+
+## Suas tarefas, na ordem
+{tarefas}
+
+## Regras
+- Escreva só no que suas tarefas listam em `escreve`, nos compartilhados ({compartilhados}) na sua própria entrada, e, no plano, no status das suas tarefas e na sua subseção `### Frente {n}`. O commit recusa arquivo de outra frente.
+- Um commit por tarefa, com o `T-NNN` na mensagem, só com a `prova` e o `verifica` dela verdes. O rodapé `Plano:` e `Frente:` o hook do commit-msg grava: não o digite.
+- Achou algo que toca arquivo, contrato ou regra de outra frente, bloqueie ou não: comunicar, com `sh {frentes} comunicar <frente|todas> "<achado com arquivo:linha, ou comando e saída>"` (o comando grava o `@<commit-base>` antes do texto, e o `arquivo:linha` vale nesse commit). Se o subcomando sair com o uso (ainda não existe), grave à mão no formato que o `Cuidado` traz, com o `@` da base, `git rev-parse --short "$(git merge-base HEAD origin/{integracao})"` depois de `git fetch origin {integracao}`. Não conserte o arquivo dela.
+- No começo de cada etapa: `git fetch`, rebase na `origin/{integracao}` e `sh {frentes} comunicados`. Se o subcomando sair com o uso (ainda não existe), leia só a seção `## Comunicados` do plano, como está em `origin/{integracao}`.
+@push@ - No fim de cada etapa e logo depois de cada comunicado: `git fetch`, rebase na `origin/{integracao}`, portão do projeto verde e `git push origin HEAD:{integracao}`, nunca `--force`. Conflito em arquivo que não é seu: pare e pergunte.
+@pr@ - No fim de cada etapa e logo depois de cada comunicado: `git fetch`, rebase na `origin/{integracao}` e portão do projeto verde. Não envie para `{integracao}`: envie o seu branch e abra um PR; o merge é do dono. Conflito em arquivo que não é seu: pare e pergunte.
+- Dependência da fundação que ainda não está em `origin/{integracao}`: não faça a tarefa, siga nas que não dependem dela e diga ao dev o que espera.
+- Merge na `main`, tag, publicação e mudança no que `## Contratos`, um `AC-` ou uma decisão `D` fixam são do dono: pare e pergunte.
+- Dúvida que o plano não responde: pergunte ao dev, não escolha por conta própria.
+
+## Pronto quando
+@push@ Suas tarefas estão `[concluida]`, `sh {validador} {caminho}` sai 0, o portão do projeto está verde, o trabalho está em `origin/{integracao}` e a sua subseção de `## Execução` diz o que foi feito e o que ficou.
+@pr@ Suas tarefas estão `[concluida]`, `sh {validador} {caminho}` sai 0, o portão do projeto está verde, o trabalho está num PR para `{integracao}` e a sua subseção de `## Execução` diz o que foi feito e o que ficou.
+EOF
+}
+
+# orientacao <n>: extrai de `## Orientação por frente` → `### Frente <n>` os campos objetivo:,
+# da fundação: e cuidado: para $TMP/o/<n>.objetivo|fundacao|cuidado (só os que existem e têm texto).
+# O valor é o resto da linha e as linhas seguintes, até o próximo campo ou título.
+orientacao() {
+  mkdir -p "$TMP/o"
+  P_DIR="$TMP/o" awk -v n="$1" '
+    function trim(s) { sub(/^[ \t\n]+/, "", s); sub(/[ \t\n]+$/, "", s); return s }
+    BEGIN { sec = 0; fr = 0; campo = "" }
+    { sub(/\r$/, "") }
+    /^## / { sec = (index($0, "## Orientação por frente") == 1); fr = 0; campo = ""; next }
+    /^### / { fr = (sec && ($0 ~ ("^### Frente[ \t]+" n "[ \t]*$"))); campo = ""; next }
+    sec && fr {
+      t = $0
+      if (sub(/^objetivo:[ \t]*/, "", t)) { campo = "objetivo"; v[campo] = t; tem[campo] = 1; next }
+      t = $0
+      if (sub(/^da fundação:[ \t]*/, "", t)) { campo = "fundacao"; v[campo] = t; tem[campo] = 1; next }
+      t = $0
+      if (sub(/^cuidado:[ \t]*/, "", t)) { campo = "cuidado"; v[campo] = t; tem[campo] = 1; next }
+      if (campo != "") v[campo] = v[campo] "\n" $0
+    }
+    END {
+      nc = split("objetivo fundacao cuidado", cs, " ")
+      for (i = 1; i <= nc; i++) {
+        c = cs[i]
+        if (c in tem) {
+          x = trim(v[c])
+          if (x != "") print x > (ENVIRON["P_DIR"] "/" n "." c)
+        }
+      }
+    }' "$PLANO_ABS"
+}
+
+# gerar_frente <n>: escreve o prompt da frente em $TMP/ger/<n>.md. Falta de orientação: mensagem
+# no stderr e retorno 1.
+gerar_frente() {
+  gn=$1
+  gf="$PLANO.$gn"
+  mkdir -p "$TMP/ger"
+  rm -f "$TMP/o/$gn.objetivo" "$TMP/o/$gn.fundacao" "$TMP/o/$gn.cuidado"
+  orientacao "$gn"
+  gfalta=0
+  for par in "objetivo:objetivo" "fundacao:da fundação" "cuidado:cuidado"; do
+    parq=${par%%:*}
+    parc=${par#*:}
+    if [ ! -s "$TMP/o/$gn.$parq" ]; then
+      echo "frente $gf: falta $parc: em ## Orientação por frente, ### Frente $gn" >&2
+      gfalta=1
+    fi
+  done
+  [ "$gfalta" -eq 0 ] || return 1
+
+  # As tarefas da frente: a lista da linha do id e os blocos de "Suas tarefas".
+  ids=$(awk -F'\t' -v n="$gn" '$4 == n { printf "%s%s", (c++ ? ", " : ""), $1 }' "$TMP/ord")
+  awk -F'\t' -v n="$gn" '
+    { id[NR] = $1; ti[NR] = $2; et[NR] = $3; fr[NR] = $4; rf[NR] = $5; dp[NR] = $6; es[NR] = $7; fid[$1] = $4; N = NR }
+    END {
+      primeiro = 1
+      for (i = 1; i <= N; i++) if (fr[i] == n) {
+        if (!primeiro) print ""
+        primeiro = 0
+        print "### " id[i] " · etapa " et[i] " · " ti[i]
+        print "- critérios: " rf[i]
+        out = "-"
+        if (dp[i] != "-" && dp[i] != "") {
+          m = split(dp[i], ds, /,[ \t]*/)
+          out = ""
+          for (k = 1; k <= m; k++) {
+            x = ds[k]
+            if (!(x in fid)) lab = x
+            else if (fid[x] == "0") lab = x " (fundação)"
+            else if (fid[x] == n) lab = x " (sua)"
+            else lab = x " (frente " fid[x] ")"
+            out = out (k > 1 ? ", " : "") lab
+          }
+        }
+        print "- depende de: " out
+        print "- escreve: " es[i]
+      }
+    }' "$TMP/ord" > "$TMP/tarefas.$gn"
+
+  molde > "$TMP/molde"
+  case $INTEG in main | master) modo=pr ;; *) modo=push ;; esac
+  P_FRENTE=$gf P_PLANO=$PLANO P_N=$gn P_DEVS=$DEVS P_CAMINHO=$PLANO_REL P_FRENTES=$FRENTES_REL \
+    P_VALIDADOR=$VALIDADOR_REL P_INTEG=$INTEG P_COMP=$COMPART P_IDS=$ids P_MODO=$modo \
+    F_OBJ="$TMP/o/$gn.objetivo" F_FUN="$TMP/o/$gn.fundacao" F_CUI="$TMP/o/$gn.cuidado" F_TAR="$TMP/tarefas.$gn" \
+    awk '
+      function troca(s, de, para,   r, i) {
+        r = ""
+        while ((i = index(s, de)) > 0) { r = r substr(s, 1, i - 1) para; s = substr(s, i + length(de)) }
+        return r s
+      }
+      function arq(f,   l) { while ((getline l < f) > 0) print l; close(f) }
+      {
+        l = $0
+        if (sub(/^@push@ /, "", l)) { if (ENVIRON["P_MODO"] != "push") next }
+        else if (sub(/^@pr@ /, "", l)) { if (ENVIRON["P_MODO"] != "pr") next }
+        if (l == "{objetivo}") { arq(ENVIRON["F_OBJ"]); next }
+        if (l == "{fundacao}") { arq(ENVIRON["F_FUN"]); next }
+        if (l == "{cuidado}") { arq(ENVIRON["F_CUI"]); next }
+        if (l == "{tarefas}") { arq(ENVIRON["F_TAR"]); next }
+        l = troca(l, "{tarefas-ids}", ENVIRON["P_IDS"])
+        l = troca(l, "{compartilhados}", ENVIRON["P_COMP"])
+        l = troca(l, "{validador}", ENVIRON["P_VALIDADOR"])
+        l = troca(l, "{integracao}", ENVIRON["P_INTEG"])
+        l = troca(l, "{frentes}", ENVIRON["P_FRENTES"])
+        l = troca(l, "{caminho}", ENVIRON["P_CAMINHO"])
+        l = troca(l, "{frente}", ENVIRON["P_FRENTE"])
+        l = troca(l, "{plano}", ENVIRON["P_PLANO"])
+        l = troca(l, "{devs}", ENVIRON["P_DEVS"])
+        l = troca(l, "{n}", ENVIRON["P_N"])
+        print l
+      }' "$TMP/molde" > "$TMP/ger/$gn.md"
+  return 0
+}
+
+# O plano (ou a pasta dele) está ignorado pelo git? 0 quando sim.
+plano_ignorado() {
+  git -C "$RAIZ" check-ignore -q -- "$PLANO_REL" && return 0
+  git -C "$RAIZ" check-ignore -q -- "$PASTA_REL/README.md" && return 0
+  git -C "$RAIZ" check-ignore -q -- "$PASTA_REL/frente-1/prompt.md" && return 0
+  return 1
+}
+
+# Os prompts órfãos: frente-<n>/prompt.md com <n> numérico fora de 1 a devs, dentro da pasta do plano.
+listar_orfaos() {
+  for of in "$RAIZ/$PASTA_REL"/frente-*/prompt.md; do
+    [ -f "$of" ] || continue
+    od=$(basename -- "$(dirname -- "$of")")
+    on=${od#frente-}
+    case $on in "" | *[!0-9]*) continue ;; esac
+    oi=1
+    oesperado=0
+    while [ "$oi" -le "$DEVS" ]; do
+      [ "$on" = "$oi" ] && oesperado=1
+      oi=$((oi + 1))
+    done
+    [ "$oesperado" -eq 1 ] || printf '%s\n' "$of"
+  done
+}
+
+# gerar_todos: gera os prompts de 1 a devs; se algum falta orientação, diz todos e retorna 1.
+gerar_todos() {
+  gi=1
+  gerro=0
+  while [ "$gi" -le "$DEVS" ]; do
+    gerar_frente "$gi" || gerro=1
+    gi=$((gi + 1))
+  done
+  return "$gerro"
+}
+
+# gerar_readme: escreve o README do plano em $TMP/ger/README.md (frentes/readme.sh, só do --dados).
+gerar_readme() {
+  mkdir -p "$TMP/ger"
+  sh "$AQUI/readme.sh" "$planof" > "$TMP/ger/README.md" || return 1
+  [ -s "$TMP/ger/README.md" ] || return 1
+  return 0
+}
+
+# imprimir_prompt <n>: o arquivo salvo, ou "prompt falta" e saída 1.
+imprimir_prompt() {
+  pp="$PASTA_REL/frente-$1/prompt.md"
+  if [ ! -f "$RAIZ/$pp" ]; then
+    echo "prompt falta: $pp. Rode: $FRENTES_REL prompts $PLANO" >&2
+    exit 1
+  fi
+  cat "$RAIZ/$pp"
+  exit 0
+}
+
+# ---- prompt <alvo> ----
+if [ "$acao" = "mostrar" ]; then
+  # Os planos abertos com devs 2 ou mais, da pasta dos planos (só o primeiro nível).
+  : > "$TMP/abertos"
+  for d in docs/plans spec/features; do
+    for f in "$RAIZ/$d"/*.md; do
+      [ -f "$f" ] || continue
+      carregar "$f" || continue
+      [ "$ABERTO" = "sim" ] && [ "$DEVS" -ge 2 ] && printf '%s\n' "$f" >> "$TMP/abertos"
+    done
+  done
+  case $alvo in
+    *[!0-9]* | "") ;;
+    *)
+      n=$((alvo + 0))
+      : > "$TMP/cands"
+      while IFS= read -r f; do
+        carregar "$f" || continue
+        [ "$n" -ge 1 ] && [ "$n" -le "$DEVS" ] && printf '%s\t%s\n' "$f" "$PLANO.$n" >> "$TMP/cands"
+      done < "$TMP/abertos"
+      nc=$(wc -l < "$TMP/cands" | tr -d ' ')
+      if [ "$nc" -eq 0 ]; then
+        echo "prompt: nenhum plano aberto tem a frente $alvo." >&2
+        exit 2
+      fi
+      if [ "$nc" -gt 1 ]; then
+        echo "prompt: a frente $alvo existe em mais de um plano aberto; diga <plano>.<n>:" >&2
+        cut -f2 "$TMP/cands" >&2
+        exit 2
+      fi
+      f=$(cut -f1 "$TMP/cands")
+      carregar "$f"
+      imprimir_prompt "$n"
+      ;;
+  esac
+  case $alvo in
+    T-[0-9]*)
+      achou=""
+      while IFS= read -r f; do
+        carregar "$f" || continue
+        fr=$(awk -F'\t' -v id="$alvo" '$1 == id { print $4; exit }' "$TMP/ord")
+        if [ -n "$fr" ]; then
+          achou=$f
+          break
+        fi
+      done < "$TMP/abertos"
+      if [ -z "$achou" ]; then
+        echo "prompt: $alvo não é tarefa de plano aberto com devs 2 ou mais." >&2
+        exit 2
+      fi
+      case $fr in
+        "" | - | 0)
+          echo "prompt: $alvo é da fundação (frente 0), que não tem prompt." >&2
+          exit 2
+          ;;
+      esac
+      imprimir_prompt "$fr"
+      ;;
+    *.[0-9]*)
+      pn=${alvo%.*}
+      fn=${alvo##*.}
+      case $fn in "" | *[!0-9]*) uso ;; esac
+      f=$(achar_plano "$pn") || {
+        echo "prompt: plano não encontrado: $pn" >&2
+        exit 2
+      }
+      carregar "$f" || {
+        echo "prompt: $pn não tem bloco plano legível." >&2
+        exit 2
+      }
+      if [ "$DEVS" -lt 2 ]; then
+        echo "prompt: $pn tem um dev só: sem prompt." >&2
+        exit 2
+      fi
+      if [ "$fn" -lt 1 ] || [ "$fn" -gt "$DEVS" ]; then
+        echo "prompt: $alvo fora do intervalo: 1 a $DEVS." >&2
+        exit 2
+      fi
+      imprimir_prompt "$((fn + 0))"
+      ;;
+  esac
+  echo "prompt: alvo não entendido: $alvo (use <plano>.<n>, T-NNN ou <n>)." >&2
+  exit 2
+fi
+
+# ---- prompts <plano> [--conferir | --hash] ----
+if [ -n "$arg_plano" ]; then
+  planof=$arg_plano
+else
+  planof=$(achar_plano "$alvo") || {
+    echo "prompts: plano não encontrado: $alvo" >&2
+    exit 2
+  }
+fi
+carregar "$planof" || {
+  echo "prompts: $PLANO_REL não tem bloco plano legível nem ordem de etapas: rode sh $VALIDADOR_REL $PLANO_REL." >&2
+  exit 1
+}
+
+if [ "$DEVS" -lt 2 ]; then
+  echo "um dev só: sem prompt"
+  exit 0
+fi
+
+if plano_ignorado; then
+  if [ "$acao" = "conferir" ]; then
+    echo "plano fora do git: sem conferência de prompt"
+    exit 0
+  fi
+  echo "prompts: a pasta do plano precisa ser versionada: $PLANO_REL (ou $PASTA_REL/) está ignorado pelo git." >&2
+  exit 1
+fi
+
+case $acao in
+  hash)
+    i=1
+    : > "$TMP/todos"
+    while [ "$i" -le "$DEVS" ]; do
+      if [ ! -f "$RAIZ/$PASTA_REL/frente-$i/prompt.md" ]; then
+        echo "prompt falta: $PASTA_REL/frente-$i/prompt.md. Rode: $FRENTES_REL prompts $PLANO" >&2
+        exit 1
+      fi
+      cat "$RAIZ/$PASTA_REL/frente-$i/prompt.md" >> "$TMP/todos"
+      i=$((i + 1))
+    done
+    git -C "$RAIZ" hash-object --stdin < "$TMP/todos"
+    exit $?
+    ;;
+  conferir)
+    gerar_todos || exit 1
+    falhas=0
+    i=1
+    while [ "$i" -le "$DEVS" ]; do
+      salvo="$PASTA_REL/frente-$i/prompt.md"
+      if [ ! -f "$RAIZ/$salvo" ]; then
+        echo "prompt falta: $salvo. Rode: $FRENTES_REL prompts $PLANO"
+        falhas=1
+      elif ! cmp -s "$TMP/ger/$i.md" "$RAIZ/$salvo"; then
+        echo "prompt velho: $salvo. Rode: $FRENTES_REL prompts $PLANO"
+        falhas=1
+      fi
+      i=$((i + 1))
+    done
+    listar_orfaos > "$TMP/orfaos"
+    while IFS= read -r o; do
+      [ -n "$o" ] || continue
+      echo "prompt órfão: $(rel "$o"). Rode: $FRENTES_REL prompts $PLANO"
+      falhas=1
+    done < "$TMP/orfaos"
+    if [ "$so_prompts" -eq 0 ]; then
+      gerar_readme || exit 1
+      salvo="$PASTA_REL/README.md"
+      if [ ! -f "$RAIZ/$salvo" ]; then
+        echo "README falta: $salvo. Rode: $FRENTES_REL prompts $PLANO"
+        falhas=1
+      elif ! cmp -s "$TMP/ger/README.md" "$RAIZ/$salvo"; then
+        echo "README velho: $salvo. Rode: $FRENTES_REL prompts $PLANO"
+        falhas=1
+      fi
+    fi
+    exit "$falhas"
+    ;;
+esac
+
+# gerar: tudo ou nada (se a orientação de uma frente falta, ou o README não sai, nada se grava)
+gerar_todos || exit 1
+gerar_readme || exit 1
+i=1
+while [ "$i" -le "$DEVS" ]; do
+  salvo="$PASTA_REL/frente-$i/prompt.md"
+  if [ ! -f "$RAIZ/$salvo" ] || ! cmp -s "$TMP/ger/$i.md" "$RAIZ/$salvo"; then
+    mkdir -p "$RAIZ/$PASTA_REL/frente-$i" || exit 1
+    cat "$TMP/ger/$i.md" > "$RAIZ/$salvo" || exit 1
+  fi
+  echo "$salvo"
+  i=$((i + 1))
+done
+salvo="$PASTA_REL/README.md"
+if [ ! -f "$RAIZ/$salvo" ] || ! cmp -s "$TMP/ger/README.md" "$RAIZ/$salvo"; then
+  cat "$TMP/ger/README.md" > "$RAIZ/$salvo" || exit 1
+fi
+listar_orfaos > "$TMP/orfaos"
+while IFS= read -r o; do
+  [ -n "$o" ] || continue
+  rm -f "$o"
+  rmdir "$(dirname -- "$o")" 2> /dev/null || true
+  echo "prompts: prompt órfão apagado: $(rel "$o")" >&2
+done < "$TMP/orfaos"
+exit 0

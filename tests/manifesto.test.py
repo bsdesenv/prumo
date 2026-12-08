@@ -44,6 +44,7 @@ COPIAS_PASSO_6 = [
     ("pecas/spec/analyze/SKILL.md", ".claude/skills/spec-analyze/SKILL.md"),
     ("pecas/spec/templates/feature.md", "spec/_fontes/feature.md"),
     ("pecas/spec/templates/revisao-fechamento.md", "spec/_fontes/revisao-fechamento.md"),
+    ("pecas/spec/templates/juiz.md", "spec/_fontes/juiz.md"),
     ("backup.sh", "spec/_fontes/backup.sh"),
     ("pecas/scripts/verificar-inventario.sh", "spec/_fontes/verificar-inventario.sh"),
     ("pecas/hooks/spec-acompanha", "spec/_fontes/hooks/spec-acompanha"),
@@ -55,10 +56,14 @@ COPIAS_PASSO_6 = [
     ("pecas/claude/agents/levantamento.md", ".claude/agents/levantamento.md"),
     ("pecas/claude/agents/navegador.md", ".claude/agents/navegador.md"),
     ("pecas/claude/agents/etapa.md", ".claude/agents/etapa.md"),
+    ("pecas/claude/agents/juiz-forte.md", ".claude/agents/juiz-forte.md"),
+    ("pecas/claude/agents/juiz-medio.md", ".claude/agents/juiz-medio.md"),
     ("pecas/opencode/agents/mecanico.md", ".opencode/agents/mecanico.md"),
     ("pecas/opencode/agents/navegador.md", ".opencode/agents/navegador.md"),
     ("pecas/opencode/agents/pleno.md", ".opencode/agents/pleno.md"),
     ("pecas/opencode/agents/etapa.md", ".opencode/agents/etapa.md"),
+    ("pecas/opencode/agents/juiz-forte.md", ".opencode/agents/juiz-forte.md"),
+    ("pecas/opencode/agents/juiz-medio.md", ".opencode/agents/juiz-medio.md"),
     ("pecas/mcp/mcp.json", ".mcp.json"),
     ("pecas/mcp/opencode.json", "opencode.json"),
     ("pecas/scripts/verificar-comentarios.sh", "spec/_fontes/verificar-comentarios.sh"),
@@ -87,14 +92,16 @@ conferir("toda origem existe no kit" + (f" (faltam {faltam})" if faltam else "")
 conferir("toda instancia tem sinal claude, opencode, spec ou runtime",
          all(i["sinal"] in ("claude", "opencode", "spec", "runtime") for i in instancias))
 
-# O sinal runtime marca o que o plugin do OpenCode usa: a trava e o harness, o trava-pleno e o teste, o
-# settings.json e a lista de casos. A trava-escrita e do Claude Code e nao tem o sinal; nenhuma entrada de
+# O sinal runtime marca o que o plugin do OpenCode usa: a trava e o harness, o trava-pleno, a trava-frente
+# e a trava-aprovacao, o settings.json e a lista de casos. A trava-escrita e do Claude Code e nao tem o sinal; nenhuma entrada de
 # runtime e opcional, porque a trava nunca sai
 RUNTIME = {"pecas/claude/hooks/safety-net.sh", "pecas/claude/hooks/safety-net.test.sh",
            "pecas/claude/hooks/trava-pleno.py", "pecas/claude/hooks/trava-pleno.test.py",
+           "pecas/claude/hooks/trava-frente.py", "pecas/claude/hooks/prumo_frente",
+           "pecas/claude/hooks/trava-aprovacao.py", "pecas/claude/hooks/trava-aprovacao.test.py",
            "pecas/claude/settings.json", "pecas/claude/hooks/safety-net.fixtures.txt"}
 com_runtime = {e["origem"] for e in entradas if e["sinal"] == "runtime"}
-conferir("o sinal runtime marca as seis entradas do plugin, e so elas" + (f" ({sorted(com_runtime ^ RUNTIME)})"
+conferir("o sinal runtime marca as dez entradas do plugin, e so elas" + (f" ({sorted(com_runtime ^ RUNTIME)})"
          if com_runtime != RUNTIME else ""), com_runtime == RUNTIME)
 conferir("a trava-escrita fica no sinal claude: no projeto so com OpenCode ela nao se instala",
          all(e["sinal"] == "claude" for e in entradas if e["origem"].startswith("pecas/claude/hooks/trava-escrita")))

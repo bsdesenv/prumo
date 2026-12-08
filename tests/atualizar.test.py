@@ -614,6 +614,182 @@ with tempfile.TemporaryDirectory() as tmp:
     conferir("kit.json ausente continua sendo projeto novo, sem erro de leitura",
              "corrija ou apague" not in r.stderr)
 
+    # --- aposentadas: o arquivo que o kit entregou e deixou de ter, ou renomeou ---
+    # O kit entrega ap/antigo.txt, ap/editado.txt (numa pasta) e solo.txt (peca solta), e um projeto novo os
+    # recebe do proprio kit. Depois o kit os aposenta (antigo vira novo.txt) e declara os tres no maquina.json,
+    # mais o o.txt, que e peca viva: a declaracao enganada nao pode apagar peca de hoje.
+    def blob_de(texto):
+        dados = texto.encode()
+        return hashlib.sha1(b"blob %d\0" % len(dados) + dados).hexdigest()
+
+    def manifesto_do_kit(**mudancas):
+        dados = json.loads(ler(f"{fonte}/maquina.json"))
+        dados.update(mudancas)
+        escrever(f"{fonte}/maquina.json", json.dumps(dados))
+        return dados
+
+    escrever(f"{fonte}/ap/antigo.txt", "antigo v1\n")
+    escrever(f"{fonte}/ap/editado.txt", "editado v1\n")
+    escrever(f"{fonte}/solo.txt", "solo\n")
+    entrega = [{"origem": "ap", "destino": "spec/_fontes/ap", "sinal": "spec", "grupo": "ap"},
+               {"origem": "solo.txt", "destino": "spec/_fontes/solo.txt", "sinal": "spec", "grupo": "solo"}]
+    pecas_v4 = manifesto_do_kit()["pecas"] + entrega
+    manifesto_do_kit(pecas=pecas_v4)
+    commitar("v4: entrega as que serao aposentadas")
+    P_NOVO = os.path.join(tmp, "ap-base-ok")
+    os.makedirs(f"{P_NOVO}/spec/_fontes")
+    r = subprocess.run([sys.executable, os.path.join(kit, "atualizar.py"), "--aplicar"], cwd=P_NOVO, env=env,
+                       capture_output=True, text=True)
+    conferir("aposentadas: o projeto novo recebe do kit os tres arquivos e fica em dia",
+             r.returncode == 0 and ler(f"{P_NOVO}/spec/_fontes/ap/antigo.txt") == "antigo v1\n"
+             and ler(f"{P_NOVO}/spec/_fontes/solo.txt") == "solo\n")
+    VERSAO_ANTES = json.loads(ler(f"{P_NOVO}/spec/_fontes/kit.json")).get("versao")  # no clone, o describe do v4
+    P_EDITADO = os.path.join(tmp, "ap-base-editado")
+    shutil.copytree(P_NOVO, P_EDITADO, symlinks=True)
+    escrever(f"{P_EDITADO}/spec/_fontes/ap/editado.txt", "editado v1\nlocal\n")
+    P_LINK = os.path.join(tmp, "ap-base-link")
+    shutil.copytree(P_NOVO, P_LINK, symlinks=True)
+    escrever(f"{P_LINK}/fora.txt", "solo\n")  # o mesmo conteudo que o kit entregou, mas por um link
+    os.remove(f"{P_LINK}/spec/_fontes/solo.txt")
+    os.symlink(f"{P_LINK}/fora.txt", f"{P_LINK}/spec/_fontes/solo.txt")
+
+    git(fonte, "mv", "ap/antigo.txt", "ap/novo.txt")
+    git(fonte, "rm", "-q", "ap/editado.txt", "solo.txt")
+    manifesto_do_kit(pecas=pecas_v4[:-1], aposentadas=[
+        {"destino": "spec/_fontes/ap/antigo.txt", "entregues": [blob_de("antigo v1\n")], "motivo": "virou novo.txt"},
+        {"destino": "spec/_fontes/ap/editado.txt", "entregues": [blob_de("editado v1\n")], "motivo": "saiu"},
+        {"destino": "spec/_fontes/solo.txt", "entregues": [blob_de("solo\n")], "motivo": "saiu"},
+        {"destino": "spec/_fontes/o.txt", "entregues": [blob_de("o\n")], "motivo": "declaracao enganada"}])
+    commitar("v5: aposenta", "v0.4.0")
+    APOSENTADAS = ("spec/_fontes/ap/antigo.txt", "spec/_fontes/ap/editado.txt", "spec/_fontes/solo.txt")
+    contador = []
+
+    def projeto_de(base):
+        alvo = os.path.join(tmp, "ap-%d" % len(contador))
+        contador.append(alvo)
+        shutil.copytree(base, alvo, symlinks=True)
+        return alvo
+
+    def casos_das_aposentadas(kit_a_rodar):
+        """Os casos contra o kit dado: [(nome, ok)]. O mesmo roteiro roda no kit real e em cada mutante dele."""
+        achados = []
+
+        def caso(nome, ok):
+            achados.append(("aposentadas: " + nome, bool(ok)))
+
+        def atualizar_em(alvo, *args):
+            return subprocess.run([sys.executable, os.path.join(kit_a_rodar, "atualizar.py"), *args], cwd=alvo,
+                                  env=env, capture_output=True, text=True)
+
+        def versao_de(alvo):
+            return json.loads(ler(f"{alvo}/spec/_fontes/kit.json") or "{}").get("versao")
+
+        intacto = projeto_de(P_NOVO)
+        antes_do_diagnostico = foto(intacto)
+        r = atualizar_em(intacto)
+        caso("o diagnostico nomeia o que o kit tirou, sai 1 e nao escreve nada",
+             r.returncode == 1 and foto(intacto) == antes_do_diagnostico
+             and all(f"aposentada {c}" in r.stdout for c in APOSENTADAS) and "aposentada spec/_fontes/o.txt" not in r.stdout)
+        r = atualizar_em(intacto, "--aplicar")
+        caso("o --aplicar apaga o que esta como o kit entregou, e o relatorio o nomeia como retirada",
+             not any(os.path.lexists(f"{intacto}/{c}") for c in APOSENTADAS)
+             and all(f"retirada  {c}" in r.stdout for c in APOSENTADAS))
+        caso("a que o kit renomeou chega com o nome novo", ler(f"{intacto}/spec/_fontes/ap/novo.txt") == "antigo v1\n")
+        caso("a peca viva que a declaracao cita por engano nao e apagada", ler(f"{intacto}/spec/_fontes/o.txt") == "o\n")
+        caso("sem arquivo aposentado pendente, o projeto fica em dia e a versao e gravada",
+             r.returncode == 0 and versao_de(intacto) == "v0.4.0" and "versao gravada: v0.4.0" in r.stdout)
+        em_dia = foto(intacto)
+        r = atualizar_em(intacto, "--aplicar")
+        caso("a segunda atualizacao nao muda nada", foto(intacto) == em_dia and r.returncode == 0
+             and "retirada" not in r.stdout and "aposentada" not in r.stdout)
+
+        editado = projeto_de(P_EDITADO)
+        r = atualizar_em(editado, "--aplicar")
+        caso("a editada pela pessoa fica, com o que ela escreveu, e o resto sai",
+             ler(f"{editado}/spec/_fontes/ap/editado.txt") == "editado v1\nlocal\n"
+             and not os.path.lexists(f"{editado}/spec/_fontes/ap/antigo.txt")
+             and not os.path.lexists(f"{editado}/spec/_fontes/solo.txt"))
+        caso("o relatorio nomeia a editada como sobra que o kit aposentou, e o --trocar a apaga",
+             "sobra     spec/_fontes/ap/editado.txt" in r.stdout and "o kit aposentou este arquivo, mas" in r.stdout
+             and "--trocar spec/_fontes/ap/editado.txt troca" in r.stdout)
+        caso("com a editada pendente, sai 1 e a versao nao avanca", r.returncode == 1 and versao_de(editado) == VERSAO_ANTES != "v0.4.0")
+        parado = foto(editado)
+        atualizar_em(editado, "--aplicar")
+        caso("repetir com a editada pendente nao muda nada", foto(editado) == parado)
+        r = atualizar_em(editado, "--trocar", "spec/_fontes/ap/editado.txt")
+        caso("o --trocar apaga a editada, com backup, e a versao avanca",
+             not os.path.lexists(f"{editado}/spec/_fontes/ap/editado.txt") and "backup" in r.stdout
+             and r.returncode == 0 and versao_de(editado) == "v0.4.0")
+
+        com_link = projeto_de(P_LINK)
+        r = atualizar_em(com_link, "--aplicar")
+        caso("o link com o conteudo do kit nao e arquivo dele: fica, e e sobra",
+             os.path.islink(f"{com_link}/spec/_fontes/solo.txt")
+             and "sobra     spec/_fontes/solo.txt" in r.stdout and r.returncode == 1)
+
+        def virar_link(trecho, para_dentro=False):
+            """Um projeto novo em que `trecho` (uma pasta) vira link: para uma pasta fora do projeto, ou para
+            uma dentro dele. Devolve (projeto, onde a pasta passou a morar)."""
+            alvo = projeto_de(P_NOVO)
+            mora = f"{alvo}/_interno" if para_dentro else f"{alvo}-fora"
+            os.makedirs(mora)
+            os.rename(f"{alvo}/{trecho}", f"{mora}/x")
+            os.symlink(f"{mora}/x", f"{alvo}/{trecho}")
+            return alvo, f"{mora}/x"
+
+        for onde, trecho, de_fora in (("na pasta-mae", "spec/_fontes/ap", {"antigo.txt": "antigo v1\n", "editado.txt": "editado v1\n"}),
+                                      ("no meio do caminho", "spec/_fontes", {"ap/antigo.txt": "antigo v1\n", "ap/editado.txt": "editado v1\n",
+                                                                           "solo.txt": "solo\n"})):
+            com_pasta_link, fora = virar_link(trecho)
+
+            def fora_intacto():
+                return all(ler(f"{fora}/{c}") == v for c, v in de_fora.items())
+
+            r = atualizar_em(com_pasta_link)
+            caso(f"o link {onde} que leva para fora do projeto: o diagnostico diz sobra, nao aposentada",
+                 "sobra     spec/_fontes/ap/antigo.txt" in r.stdout and "aposentada spec/_fontes/ap/antigo.txt" not in r.stdout)
+            r = atualizar_em(com_pasta_link, "--aplicar")
+            caso(f"o link {onde} que leva para fora do projeto: o --aplicar nao apaga fora dele e sai 1",
+                 fora_intacto() and "retirada  spec/_fontes/ap/antigo.txt" not in r.stdout and r.returncode == 1)
+            atualizar_em(com_pasta_link, "--trocar", "spec/_fontes/ap/antigo.txt")
+            caso(f"o link {onde} que leva para fora do projeto: nem o --trocar apaga fora dele",
+                 fora_intacto())
+
+        dentro, mora = virar_link("spec/_fontes/ap", para_dentro=True)
+        atualizar_em(dentro, "--aplicar")
+        caso("o link numa pasta do caminho que fica dentro do projeto continua apagando",
+             not os.path.lexists(f"{mora}/antigo.txt") and not os.path.lexists(f"{mora}/editado.txt"))
+        return achados
+
+    for nome, ok in casos_das_aposentadas(kit):
+        conferir(nome, ok)
+
+    # Mutantes: cada defeito do mecanismo, numa copia do kit, reprova ao menos um caso
+    def mutante(arquivo, de, para):
+        copia = os.path.join(tmp, "kit-mutante-%d" % len(contador))
+        contador.append(copia)
+        shutil.copytree(kit, copia, symlinks=True)
+        texto = ler(f"{copia}/{arquivo}")
+        if de not in texto:
+            return None
+        escrever(f"{copia}/{arquivo}", texto.replace(de, para, 1))
+        return copia
+
+    for nome, arquivo, de, para in (
+            ("mecanismo desligado", "instalador/borda/diagnostico.py",
+             'aposentados = aposentadas_no_projeto(proj, {os.path.normpath(i["destino"]) for i in itens})',
+             "aposentados = []"),
+            ("apaga tambem a editada", "instalador/nucleo/aposentadas.py",
+             'return "aposentada" if blob_do_arquivo in entregues else "sobra"', 'return "aposentada"'),
+            ("apaga a peca viva", "instalador/borda/diagnostico.py",
+             'os.path.normpath(destino) in vivos or not os.path.lexists(destino)', "not os.path.lexists(destino)"),
+            ("apaga o link", "instalador/borda/diagnostico.py",
+             "comum = os.path.isfile(destino) and not os.path.islink(destino) and dentro_do_projeto(proj, destino)",
+             "comum = os.path.isfile(destino)")):
+        copia = mutante(arquivo, de, para)
+        conferir(f"aposentadas, mutante ({nome}): o trecho se acha, e algum caso reprova",
+                 copia is not None and not all(ok for _, ok in casos_das_aposentadas(copia)))
+
 
 # O manifesto real: toda origem existe e esta no git do kit, destino nao se repete, sinal conhecido
 if PACOTE:
@@ -632,13 +808,43 @@ sem_origem = [p["origem"] for p in reais
 conferir("manifesto: toda origem versionada no kit" + (f" (faltam {sem_origem})" if sem_origem else ""), not sem_origem)
 destinos = [p["destino"] for p in reais]
 conferir("manifesto: destino unico", len(destinos) == len(set(destinos)))
+sys.path.insert(0, AQUI)
+from instalador.nucleo.aposentadas import declaradas as declaradas_do_kit  # noqa: E402
+with open(os.path.join(AQUI, "maquina.json")) as f:
+    aposentadas_reais = json.load(f).get("aposentadas", [])
+validas = declaradas_do_kit({"aposentadas": aposentadas_reais})
+conferir("manifesto: toda aposentada tem destino relativo, blobs validos e nao se repete",
+         len(validas) == len(aposentadas_reais))
+sem_blob = [h for blobs in validas.values() for h in blobs
+            if subprocess.run(["git", "-C", AQUI, "cat-file", "-t", h], capture_output=True,
+                              text=True).stdout.strip() != "blob"]
+conferir("manifesto: todo blob entregue de aposentada e conteudo que o git do kit conhece"
+         + (f" (desconhecidos: {sem_blob})" if sem_blob else ""), not sem_blob)
+vivas = [d for d in validas
+         if any(d == p["destino"] or (d.startswith(p["destino"] + "/")
+                                      and os.path.exists(os.path.join(AQUI, p["origem"], d[len(p["destino"]) + 1:])))
+                for p in reais)]
+conferir("manifesto: nenhuma aposentada e caminho de peca de hoje" + (f" ({vivas})" if vivas else ""), not vivas)
+_B = "a" * 40
+_ruins = [None, "texto", {"entregues": [_B]}, {"destino": "x"}, {"destino": "x", "entregues": []},
+          {"destino": "/abs/x", "entregues": [_B]}, {"destino": "../x", "entregues": [_B]},
+          {"destino": "a/../../x", "entregues": [_B]}, {"destino": "x", "entregues": ["curto"]},
+          {"destino": "x", "entregues": [_B.upper()]}, {"destino": "x", "entregues": [_B, 7]}]
+conferir("aposentadas: so a declaracao inteira entra, e a malformada nunca apaga nada",
+         declaradas_do_kit({"aposentadas": _ruins + [{"destino": "d/./x", "entregues": [_B, "b" * 40]}]})
+         == {"d/x": frozenset({_B, "b" * 40})}
+         and declaradas_do_kit({}) == {} and declaradas_do_kit({"aposentadas": "x"}) == {} and declaradas_do_kit(None) == {})
+from instalador.nucleo.aposentadas import estado_de as estado_da_aposentada  # noqa: E402
+conferir("aposentadas: so o blob que o kit entregou e aposentada; outro conteudo, ou o que nao e arquivo comum, e sobra",
+         estado_da_aposentada(_B, frozenset({_B})) == "aposentada"
+         and estado_da_aposentada("b" * 40, frozenset({_B})) == "sobra" and estado_da_aposentada(None, frozenset({_B})) == "sobra")
 conferir("manifesto: sinal conhecido", all(p["sinal"] in ("claude", "opencode", "spec", "hooks", "runtime") for p in reais))
 conferir("manifesto: opcional conhecido, e a trava de comando destrutivo nunca e opcional",
          all(p.get("opcional") in (None, "custo", "rodape", "release") for p in reais)
          and all(not p.get("opcional") for p in reais if p["grupo"] == "safety-net"))
 conferir("manifesto: trava, validador e receita sao core",
          all(p.get("core") for p in reais
-             if p["grupo"] in ("safety-net", "verificadores", "trava-pleno", "pecas/hooks/commit-msg")
+             if p["grupo"] in ("safety-net", "verificadores", "trava-pleno", "trava-aprovacao", "pecas/hooks/commit-msg")
              or p["origem"] in ("pecas/spec/SKILL.md", "pecas/spec/consumo/SKILL.md")))
 pin = json.load(open(os.path.join(AQUI, "pecas", "opencode", "package.json")))["dependencies"]["@opencode-ai/plugin"]
 conferir("opencode: o plugin fica numa versao exata da linha 1.x", re.fullmatch(r"1\.\d+\.\d+", pin) is not None)
@@ -792,7 +998,7 @@ SET_ANT = json.loads(next((d for _, d, _ in da_tag("pecas/claude/settings.json")
 HOOKS_ANT = SET_ANT.get("hooks", {})
 HOOKS_KIT = json.loads(ler(os.path.join(KITEXP, "pecas/claude/settings.json"))).get("hooks", {})
 # O hook que o kit ligou depois da versao anterior: o do aviso-plano some da fiacao do projeto, que e o que
-# o --aplicar liga, e so ele. O kit de hoje liga os mesmos hooks da 1.4.0, entao sem isso o caso seria vazio.
+# o --aplicar liga, alem dos que o kit ligou depois da versao anterior (a trava-frente), e so eles.
 SEM_PLANO = {ev: [dict(r, hooks=[h for h in r["hooks"] if ".claude/hooks/aviso-plano.py" not in h["command"]])
                   for r in regras] for ev, regras in HOOKS_ANT.items()}
 HOOKS_PROJ = {ev: [r for r in regras if r["hooks"]] for ev, regras in SEM_PLANO.items()}
@@ -866,7 +1072,7 @@ for no_git in (True, False):
                      and r.stdout.count("allow do kit posto") == len(CUSTO) + len(depois)
                      and all(r.stdout.count(f'allow do kit posto, "{x}"') == 1 for x in CUSTO + depois))
             conferir(f"{cenario}: hook que o kit ligou depois da versao anterior entra ligado, e so ele",
-                     len(NOVOS) == 1 and all(f"fiacao ligada, {peca} em {ev}" in r.stdout for ev, peca in NOVOS)
+                     NOVOS and all(f"fiacao ligada, {peca} em {ev}" in r.stdout for ev, peca in NOVOS)
                      and r.stdout.count("fiacao ligada") == len(NOVOS) and "sem fiacao" not in r.stdout)
             # A peca que o projeto ja tinha nao migra: o comando da 1.4.0 segue como estava, que roda
             # porque a peca esta no disco. O hook que o kit liga entra no formato do modelo, que confere.
@@ -1011,7 +1217,7 @@ with tempfile.TemporaryDirectory() as t:
     pr = so_opencode(t)
     r = roda_kit(pr, t, "--aplicar")
     conferir("so OpenCode: instala com saida 0 e a trava, o settings.json e a lista de casos entram",
-             r.returncode == 0 and len(TRAVA_RT) == 2 and all(os.path.isfile(os.path.join(pr, d)) for d in TRAVA_RT + INST_RT))
+             r.returncode == 0 and len(TRAVA_RT) == 4 and all(os.path.isfile(os.path.join(pr, d)) for d in TRAVA_RT + INST_RT))
     conferir("so OpenCode: o resto do Claude Code fica fora",
              not any(os.path.exists(os.path.join(pr, d)) for d in FORA_CLAUDE))
     conferir("so OpenCode: sem hook que barra por peca ausente, e o settings.json do kit vem inteiro",
@@ -1149,13 +1355,15 @@ ONDE_MORA = {
                                "historico", "executavel", "alteradas", "sujas", "texto_do_blob"),
     "instalador.nucleo.caminhos": ("nome", "citadas"),
     "instalador.borda.projeto": ("OCULTA", "MEDIDOR", "sinais", "atribuicao", "opencode_2", "precos_do_projeto",
-                                 "pecas"),
+                                 "pecas", "aposentadas"),
     "instalador.nucleo.estado": ("desligada", "problema_de"),
     "instalador.nucleo.pre_commit": ("HOOK_ORIGEM", "LISTAS_HOOK", "listas_do_hook", "migracao_do_hook"),
     "instalador.nucleo.features": ("inserir_devs",),
     "instalador.borda.migracao": ("VALIDADOR", "ler_texto", "base_do_hook", "migravel_hook", "migrar_hook", "sem_devs",
                                   "migrar_features"),
-    "instalador.borda.diagnostico": ("diagnosticar", "copiar", "fazer_backup"),
+    "instalador.borda.diagnostico": ("diagnosticar", "copiar", "fazer_backup", "aposentadas_no_projeto",
+                                      "dentro_do_projeto"),
+    "instalador.nucleo.aposentadas": ("declaradas", "estado_de"),
     "instalador.tela.escolhas": ("em_terminal", "perguntar_sim_nao", "escolhas_na_atualizacao", "confirmar_no_fio",
                                  "linha_escolhas", "perguntar_peca", "decidir", "em_tty"),
     "instalador.tela.relatorio": ("_conta", "imprimir_detalhe", "imprimir_resumo_tty", "imprimir_final_tty",

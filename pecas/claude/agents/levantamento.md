@@ -31,7 +31,7 @@ Não repetida aqui, porque duplicata deriva em silêncio:
 4. **Fato sem `arquivo:linha` não entra no retorno.** Não achou: dizer "não encontrado" e onde procurou.
 5. **Lacuna que exige julgamento:** PARAR e devolver a pergunta, sem chutar.
 6. **Nada fora do critério (aqui, a pergunta do prompt).** O que parecer faltar vai a `RESTA`.
-7. **Depois de `RESTA`, a linha "o que a spec precisa absorver", ou "nada".**
+7. **Depois de `RESTA`, a linha "o que a spec precisa absorver", ou "nada".** Achou erro ou conflito na montagem de plano, frente, grafo ou tarefa: soma a linha `MONTAGEM: <o que> · <arquivo:linha> · <plano e tarefa envolvidos>`, sem contornar (seção "Erro de montagem" da skill).
 
 ## Retorno
 

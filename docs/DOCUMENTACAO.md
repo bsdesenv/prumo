@@ -162,9 +162,9 @@ quanto contexto ela custa:
 |---|---|---|---|
 | Instrução permanente | O `CLAUDE.md`, e o `AGENTS.md` que aponta para ele | Em toda chamada, de todo agente | Pago em toda chamada; por isso curto |
 | Conhecimento sob demanda | A `spec/` e as skills (`spec`, `spec-analyze`, `consumo`, inventário, QA) | Quando a tarefa pede | Só o que se lê, e a classificação da tarefa decide quanto |
-| Execução delegada | Os subagentes `levantamento`, `mecanico`, `pleno`, `navegador`, `review` e `etapa` (o condutor de uma etapa da fase) | Quando a sessão principal delega | Contexto próprio, que começa vazio; a sessão recebe só o resultado |
+| Execução delegada | Os subagentes `levantamento`, `mecanico`, `pleno`, `navegador`, `review`, `etapa` (o condutor de uma etapa da fase) e os juízes `juiz-forte` e `juiz-medio` (o painel do validador) | Quando a sessão principal delega | Contexto próprio, que começa vazio; a sessão recebe só o resultado |
 | Hooks do runtime | `safety-net`, `trava-pleno`, `trava-escrita` e oito avisos | Em eventos da sessão: antes e depois de uma ferramenta, ao receber o pedido, ao fim da resposta, na abertura | Nenhum enquanto calados; o aviso é uma linha |
-| Hooks do git | `pre-commit`, `commit-msg` e `pre-push` | No commit e no push, seja do agente, seja seu | Nenhum: rodam fora da sessão |
+| Hooks do git | `pre-commit` (que chama a peça `frente-commit` das frentes), `commit-msg` e, nos projetos que versionam pelo commit, `pre-push` | No commit e no push, seja do agente, seja seu | Nenhum: rodam fora da sessão |
 | Verificadores | Os `verificar-*.sh` e o portão de entrega | Por comando, na gravação do grafo e no push | Só a saída do que falhou |
 | Medidores | O rodapé, o `medir-consumo.py` e o `medir-mcp.py` | A cada turno, ou por comando | O rodapé fica fora do contexto do modelo |
 
@@ -199,7 +199,7 @@ Tarefa pequena pula as fases do meio: a profundidade é escolhida, não fixa (se
 | Requisito | Como conferir | Se faltar |
 |---|---|---|
 | Linux, macOS ou WSL2 | — | É onde o kit é provado: o CI roda cada mudança no Linux e no macOS, com o bash 3.2 e as ferramentas BSD que vêm no Mac. O Windows fora do WSL não é suportado: os hooks e os scripts são de shell |
-| O kit na raiz da pasta dos projetos, ou o `npx` | `ls ../prumo/COMO-REPLICAR.md`, da raiz do projeto | `git clone https://github.com/bsdesenv/prumo.git` na pasta dos projetos. Clonado em outro lugar, `export PRUMO=<caminho>` no perfil do shell, ou o caminho dito no pedido. O `npx @bsdesenv/prumo@1.4.1 instalar` dispensa o clone (seção 16B.1) |
+| O kit na raiz da pasta dos projetos, ou o `npx` | `ls ../prumo/COMO-REPLICAR.md`, da raiz do projeto | `git clone https://github.com/bsdesenv/prumo.git` na pasta dos projetos. Clonado em outro lugar, `export PRUMO=<caminho>` no perfil do shell, ou o caminho dito no pedido. O `npx @bsdesenv/prumo@1.5.1 instalar` dispensa o clone (seção 16B.1) |
 | git e bash | `git --version`, `bash --version` | O roteiro para: os hooks de commit e os verificadores rodam neles |
 | `python3` 3.8 ou mais novo | `python3 -V` | O roteiro para. Num projeto já instalado, as travas barram, com o motivo, toda chamada que conferem (o Bash, as ferramentas de arquivo do OpenCode e o `Agent`) até ele ser instalado; o rodapé de custo e os medidores somem calados |
 | Claude Code 2.1.295 ou mais novo | `claude --version` | Trava que falha sem decidir (script que não roda, tempo estourado) deixa a chamada passar, em vez de barrar |
@@ -254,7 +254,7 @@ A mesma frase serve para atualizar: o agente roda o teste da seção 5.2 e segue
 indica, seja qual for a palavra do pedido. Com o kit fora da convenção, diga no pedido onde ele está.
 
 Além da frase, o `instalar` roda por linha de comando: pelo clone,
-`python3 "$K/instalar.py" --projeto .`, ou pelo `npx @bsdesenv/prumo@1.4.1 instalar`. O contrato,
+`python3 "$K/instalar.py" --projeto .`, ou pelo `npx @bsdesenv/prumo@1.5.1 instalar`. O contrato,
 as perguntas e as etapas estão na [seção 16B](#16b-o-instalador-por-linha-de-comando).
 
 ### 5.4. O que vai acontecer (instalação nova)
@@ -343,7 +343,7 @@ meu-projeto/
 ├── .claude/                   # tudo do runtime Claude Code. NÃO vai para o git
 │   ├── settings.json          # permissões (com os embutidos caros negados), rodapé de custo, hook de segurança
 │   ├── skills/                # spec, spec-analyze, consumo, inventário, QA
-│   ├── agents/                # mecanico, pleno, navegador, levantamento, review, etapa
+│   ├── agents/                # mecanico, pleno, navegador, levantamento, review, etapa, juiz-forte, juiz-medio
 │   ├── hooks/safety-net.sh    # trava de comando perigoso e de arquivo intocável
 │   ├── hooks/aviso-lote.py    # aviso de respostas seguidas com uma ferramenta só
 │   ├── hooks/aviso-delegacao.py  # aviso de sessão principal dirigindo Chrome
@@ -481,8 +481,9 @@ outro); a pergunta da frente já traz o nome, para o dev corrigir ali se estiver
 diz a sua logo depois da quebra, e os outros, quando abrem a sessão para executar. Com o `user.name`
 vazio ou genérico (`root`, `ubuntu`), a skill pergunta o nome também. Nas próximas sessões, ela lê o
 mapa em vez de perguntar. O validador confere o índice
-(0 a `devs`), nome vazio, lacuna, frente repetida e o mesmo nome em duas frentes (a fundação pode
-repetir), e não exige todos os nomes de uma vez. **Sem o nome no mapa, a skill não executa tarefa
+(0 a `devs`), nome vazio, lacuna e frente repetida (a fundação pode repetir), e não exige todos os
+nomes de uma vez. Um dev pode ter mais de uma frente, cada uma no seu worktree: o mesmo nome em duas
+frentes passa. **Sem o nome no mapa, a skill não executa tarefa
 de frente:** pergunta a frente, grava e segue; nunca escolhe por eliminação, e não
 sobrescreve o nome de uma frente ocupada sem confirmar. Com a spec versionada, o mapa chega aos
 outros clones pelo `git pull`.
@@ -502,19 +503,108 @@ depois de nova tentativa, em decisão do dono (merge, tag, publicação, cota ou
 uso. No limite, a etapa para entre tarefas, e o condutor retoma pela linha `retomar` quando o runtime
 voltar.
 
-**O git da frente.** Cada frente trabalha no branch `frente/<nome>`, saído da `desenv`, com um commit por
+**O git da frente.** Cada frente trabalha no branch `frente/<id>`, saído da `desenv`, com um commit por
 tarefa verde. Ao fim de cada etapa: `git fetch`, rebase na `origin/desenv`, suíte verde e `git push
 origin HEAD:desenv`, sem trocar de branch. No mesmo computador, cada frente tem o seu worktree. Conflito
 no rebase em arquivo da outra frente para a etapa: a etapa para, e o caso vai ao dono, porque o recorte
 errou. A skill `spec` traz o fluxo na seção "Executar uma etapa", e o `roteamento.md` do projeto, na
 seção do worktree da frente.
 
-**Comunicados entre frentes.** Cada frente escreve só no próprio arquivo vivo, na seção `## Comunicados
-para a outra frente`, com entradas datadas sobre o que bloqueia ou muda contrato para a outra, sempre
-com prova (arquivo:linha, ou comando e saída). Ninguém escreve no arquivo vivo da outra frente. Ao fim
-de cada etapa, depois do rebase, a frente lê essa seção no arquivo vivo da outra e trata o que a afeta
-antes de seguir. O arquivo é público como o repositório: não leva dado pessoal, nome de pessoa,
-instituição, outro projeto, caminho local, chave, token, senha nem dado crítico de infraestrutura.
+**Comunicados entre frentes.** Cada frente escreve só no próprio arquivo vivo, na seção `## Comunicados`
+(com dois devs ou mais, na subseção `### Frente <n>` dela), com entradas datadas e sempre com prova
+(arquivo:linha, ou comando e saída). Ninguém escreve no arquivo vivo da outra frente. Todo achado que
+toca arquivo, contrato ou regra de outra frente, bloqueie ou não, vira comunicado. Ao fim de cada etapa,
+depois do rebase, a frente lê essa seção no arquivo vivo da outra e trata o que a afeta antes de seguir.
+O arquivo é público como o repositório: não leva dado pessoal, nome de pessoa, instituição, outro projeto,
+caminho local, chave, token, senha nem dado crítico de infraestrutura. O comando, o id e o commit citado
+estão na seção seguinte.
+
+### Várias frentes e vários planos ao mesmo tempo
+
+Um dev pode ter mais de uma frente, e o repositório pode ter mais de um plano em execução. O que impede
+dois trabalhos de pisar no mesmo arquivo é o git, e os comandos ficam em `sh spec/_fontes/frentes.sh`.
+
+**Ids.** O `T-NNN` é único no repositório, nos planos abertos e concluídos. Dois planos abertos com o
+mesmo id reprovam o validador. Um plano novo começa na centena seguinte à maior em uso;
+`sh spec/_fontes/verificar-plano.sh --ids` diz qual. A frente se chama pelo nome do plano sem `.md`, quando
+o plano tem `devs: 1` (`<plano>`), e por `<plano>.<n>` quando tem dois devs ou mais. O id de cada comunicado
+segue a frente, com a data e a hora da máquina, por exemplo `C-051226-1432-minha-feature.1`, e quem grava
+é o comando.
+
+**A pasta do plano.** Com dois devs ou mais, o que sai do plano fica numa pasta ao lado de `<plano>.md`,
+com o mesmo nome sem `.md`: o `README.md` da pasta, com a tabela das frentes, o grafo e quem pegou cada
+uma, e o `frente-<n>/prompt.md` de cada frente, de 1 a `devs`. A pasta precisa estar no git, porque é por
+ele que o prompt chega aos outros devs. Todo arquivo gerado começa pela linha do id, que diz a frente, as
+tarefas e o comando que o gerou. Quem edita essa linha à mão faz o `--conferir` acusar o arquivo como velho.
+
+**Prompts.** `sh spec/_fontes/frentes.sh prompts <plano>` gera o prompt de cada frente e o README a partir
+do grafo e da seção `## Orientação por frente` do plano. O modelo não redige o prompt, então ele não diverge
+do plano, e o prompt não traz status nem nome de dev. `prompts --conferir <plano>` não grava nada e acusa
+prompt faltando, velho ou órfão; `prompt <alvo>` imprime o prompt salvo. Antes do push que encerra a frente 0,
+um leitor em contexto novo confere os prompts, e a linha `Prompts conferidos:` de `### Frente 0` leva o
+hash que `prompts --hash <plano>` imprime. Sem ela, ou com o hash de outro conteúdo, o `assumir` recusa.
+
+**Assumir a frente.** O dev diz a frente, e a sessão dele roda `sh spec/_fontes/frentes.sh assumir <frente>`.
+O comando confere o dono em `origin/<integração>`, não na cópia local; grava `dev_<n>: <nome>`, gera o README
+de novo, commita com os hooks do checkout, envia sem `--force`, troca para `frente/<frente>` e grava o registro
+da frente, fora da árvore e fora do git. Quem já é o dono só confere e recebe o prompt de novo. Ele recusa,
+sem gravar nada, quando:
+
+- o nome é vazio ou genérico (`root`, `ubuntu`): pede `--nome`;
+- a frente já tem outro dono (`frente <frente> está com <nome>`): a troca, com `--de`, só depois de a pessoa confirmar;
+- a árvore está suja;
+- o plano não está no git, ou os prompts não estão conferidos com o hash certo;
+- a integração é `main` ou `master`: o nome entra por PR.
+
+Cada frente tem o seu worktree. Quem grava a frente da sessão é a própria sessão do dev: no Claude Code, a
+trava barra `frentes.sh frente <plano>` e `assumir` vindos de subagente. `sh spec/_fontes/frentes.sh frente`,
+sem argumento, mostra a frente que vale.
+
+**Commit que recusa arquivo de outra frente.** O `pre-commit` chama a peça `frente-commit` antes do filtro de
+arquivos, e ela roda `sh spec/_fontes/frentes.sh indice`. O commit cujo índice tem arquivo dono de outra frente
+aberta sai com erro e uma linha por arquivo, com o plano, a tarefa e a frente donos. Sem frente gravada e com
+duas ou mais frentes abertas, o arquivo que tem dono é recusado e a mensagem manda gravar a frente. A garantia
+é o commit, e vale para toda escrita, venha de que ferramenta vier. Nos runtimes, a `trava-frente` barra antes
+ainda as ferramentas de arquivo (`Edit`, `Write`, `MultiEdit`, `NotebookEdit`). Arquivo compartilhado e arquivo
+sem dono passam. Durante merge, rebase ou cherry-pick não há conferência, porque o índice já traz o que a outra
+frente commitou; o `merge --squash` é conferido como commit, e a recusa manda integrar com `git merge`. A lista dos donos (`verificar-plano.sh --donos`) deixa de fora o plano
+que reprova sozinho, como o que a conferência conjunta reprova, e os dois dizem a causa no stderr.
+
+**Faixa não enviada.** Antes de cada push, `sh spec/_fontes/frentes.sh faixa` confere os commits que ainda não
+subiram (`HEAD --not origin/<integração>`, depois de `git fetch`) contra o dono das outras frentes, e sai 1 com
+uma linha por arquivo. O kit não instala `pre-push`: a faixa é conferida na condução e no `pode-sair`, não por
+um hook de push.
+
+**Comunicados por comando.** `sh spec/_fontes/frentes.sh dono <arquivo>` diz quem é o dono de um arquivo.
+`sh spec/_fontes/frentes.sh comunicar <frente|todas> "<texto>"` grava a entrada com o id e a hora, e o modelo
+não digita o id. Cada texto começa por `@<sha curto>`, o commit da base (`git merge-base HEAD origin/<integração>`,
+depois de `git fetch`), e todo `arquivo:linha` do texto vale nesse commit (`git show <sha>:<arquivo>`). Sem a
+ref da integração, `comunicar` sai 1 e não grava nada, com a mensagem `escreva integracao: no convencoes.md`.
+Caso que outra frente já comunicou: `comunicar --mesmo <id> "<texto>"`. Quem recebe fecha o próprio caso com
+`comunicar --fechado <id> "<commit ou motivo>"`. `sh spec/_fontes/frentes.sh comunicados` mostra o que chegou
+para a frente desde a última leitura. Ao barrar um arquivo, a `trava-frente` cita o caso aberto que já fala
+dele, para a frente somar a ele em vez de abrir outro.
+
+**CI.** `sh spec/_fontes/frentes.sh ci` diz o resultado do CI do último commit enviado pela frente: `verde`,
+`vermelho`, `pendente`, `sem CI`, `sem run`, `sem gh (pulado)` ou `sem conferência (<erro>)`. Verde e `sem CI`
+passam. `sem gh`, `sem run` e `sem conferência` não passam no `pode-sair`, porque sem leitura não há verde.
+Vermelho no começo de uma etapa vira primeiro uma correção. No fechamento da fase, `ci --fechar` espera o CI
+por até 20 minutos, e vermelho ou pendente no teto bloqueia a fase.
+
+**Fechar a versão.** `sh spec/_fontes/frentes.sh pode-sair` lista, por plano aberto com commit desde a última
+tag, a linha `pode sair: sim|não — motivo` (com ou sem o `> ` do cabeçalho). Sai 1 se um plano diz não, se a linha falta, se o CI não está verde,
+se a faixa traz arquivo de outra frente, se o `CHANGELOG.md` tem título de versão acima da maior tag, sem tag, ou se um plano com
+dois devs ou mais, com a frente 0 concluída, tem prompt faltando, velho ou órfão. Tag e publicação seguem do dono.
+
+**A ordem entre planos.** O campo `depois: <plano>` no bloco `plano` diz que o plano só começa depois do
+citado: o validador recusa um plano em execução enquanto o citado estiver aberto. Um plano só proposto que
+colide com um em execução é o que reprova; o plano em execução não reprova por causa de proposta nova.
+
+**O rodapé do commit.** O `commit-msg`, pela peça `frente-trailer`, grava `Plano: <plano>` e, com dois devs
+ou mais, `Frente: <frente>`, a partir do `T-NNN` do assunto. O agente não digita esses trailers. Com a frente
+gravada e um `T-NNN` de outra frente, o commit sai com `T-NNN é da frente X; esta pasta está na frente Y`. Com
+um dev só, o commit ganha só o `Plano:`. Para ver os commits de uma frente, use `git log --grep '^Frente: <id>$'`.
+Commits feitos antes de o rodapé chegar ao remoto ficam sem `Frente:`, e nenhum commit antigo se reescreve.
 
 ### A profundidade é escolhida, não fixa
 
@@ -576,7 +666,7 @@ absorver o que passou a existir — o módulo novo entra no `produto.md`.
 
 Modelos de IA têm tamanhos e preços diferentes. Um modelo leve resolve uma edição mecânica tão
 bem quanto o pleno; o pleno é para decisão de arquitetura. O kit declara três degraus — leve,
-médio e pleno — e cinco papéis de executor, mais o condutor da fase (`etapa`) e a sessão:
+médio e pleno — e cinco papéis de executor, mais o condutor da fase (`etapa`), os dois juízes e a sessão:
 
 | Papel | Claude Code, degrau | OpenCode, degrau | Para quê |
 |---|---|---|---|
@@ -586,12 +676,15 @@ médio e pleno — e cinco papéis de executor, mais o condutor da fase (`etapa`
 | Executor pleno | `pleno`, médio | `pleno`, forte | 1 a 3 arquivos, padrão conhecido, pode exercer julgamento local |
 | Condutor da fase | `etapa`, principal | `etapa`, principal | Conduz a fase aprovada etapa por etapa, num contexto novo: delega as tarefas, faz a triagem, roda o portão e commita. Tarefa solta não vai a ele: vai ao `mecanico` ou ao `pleno` |
 | Revisor | `review` | `review` | Confere o diff antes do commit, em tarefa grande |
+| Juiz | `juiz-forte`, forte, ou `juiz-medio`, médio | `juiz-forte`, forte, ou `juiz-medio`, médio | Lê o plano ou o diff e devolve achados com prova e veredito. Não executa e não edita: o painel do `verificar-plano.sh` decide quando roda |
 | Sessão | principal, forte | `opencode.json`, médio | Trabalho padrão, decisão e conversa com o usuário |
 
 Três deles pedem ressalva. O `explore` do OpenCode não tem arquivo em `.opencode/agents/`: é
 declarado no `opencode.json`. O `review` não vem da pasta `agents/` do kit: o `instalar-review.sh`
 o gera nos dois runtimes, a partir de um corpo só. E o `navegador` só entra onde há MCP de
 navegador, nos dois runtimes.
+
+**Os juízes.** São dois agentes de leitura, `juiz-forte` e `juiz-medio`, nos dois runtimes, com orçamento de turnos: 12 respostas no painel e 6 no cruzado e no fechamento. Autor no médio ou abaixo chama o `juiz-forte`; autor no forte chama o `juiz-medio`; modelos iguais saem no registro como `modelo: igual ao do autor`. O painel não se escolhe na hora: o `verificar-plano.sh` imprime a linha `painel:` pelo risco do plano, e o projeto aponta os caminhos de risco dele em `spec/trava.txt`. Mecânica e texto não têm juiz. A coerência do plano roda antes da primeira etapa; a trava roda sobre o diff das tarefas de trava, depois da última etapa que as tem. Plano que esperou na fila tem 1 juiz de direção antes da aprovação. O cruzado só entra no achado contestado, o fechamento só com `BLOQUEIA`, e cada rodada grava `## Conferência` no plano, com a linha `Painel:`, uma linha por juiz e as linhas de aceitos, rebatidos e ao dono. O validador também barra `escreve` em arquivo gerado e verificação que lê o próprio plano. O procedimento está em `spec/_fontes/juiz.md`.
 
 Cada subagente tem **contexto próprio, que começa vazio**. É por isso que delegar economiza: não é
 só usar um modelo mais barato, é tirar as idas ao servidor de um contexto grande e pôr num contexto
@@ -643,6 +736,12 @@ metade das abertas. O conteúdo fica com o juiz do plano e com a revisão de fec
 qual alternativa cada tarefa do `pleno` escolheu e acusa a que o leve faria. O `## Execução` do plano
 fecha com a linha `Roteamento: leve N, pleno M; subidas: ...; custo por executor: ...`, com o custo do
 medidor, que separa o custo por agente nos dois runtimes.
+
+O ciclo do sinal: o executor devolve `MONTAGEM:`, a etapa grava o caso no comunicado com a classe,
+`verificar-plano.sh --montagem` conta por plano e por classe, e toda classe do catálogo tem checagem no
+validador, teste da suíte ou juiz. O catálogo vai aos projetos (`spec/_fontes/erros-de-montagem.md`), e caso
+`nova` volta ao kit pelo bloco `para o kit:`. A `trava-aprovacao` nega `status: aprovado` com FALHA, e o
+`ligar-no-kit.py` liga os hooks do kit.
 
 ### A escada: quem chama quem
 
@@ -701,7 +800,7 @@ Trava que falha barra: o `safety-net`, a `trava-pleno` e a `trava-escrita` sem `
 | Ao receber o pedido | `aviso-contexto` | aviso ao modelo | Contexto acima de 150k: delegar a leitura (seção 13) |
 | Antes de um comando de terminal | `safety-net` | **trava** | Barra comando destrutivo e leitura de arquivo intocável (10.1) |
 | Antes de chamar um subagente | `trava-pleno` | **trava** | Desvia o `pleno` sem decisão e barra a chamada que sobe (seção 9) |
-| Antes de um comando `Bash`, dentro de subagente | `trava-escrita` | **trava** | Barra a escrita de conteúdo em arquivo do projeto pelo `Bash` (`sed -i`, `perl -i`, redireção ou `tee` de `cat`, `echo`, `printf` ou heredoc, e o `python3 - <<` ou `python3 -c` que grava texto do agente, com `open(..., 'w')` ou `write_text`, num caminho do projeto dado por literais no código) e manda usar `Edit` ou `Write`, que conferem o trecho exato e deixam o registro de quem escreveu. Fora do projeto (scratchpad, `/tmp`), a saída de programa gravada em arquivo, o `cp`, o `mv` e o python de destino calculado (`mkdtemp`, argumento) ou só de leitura passam. Comando que o parser não lê também passa |
+| Antes de um comando `Bash`, dentro de subagente | `trava-escrita` | **trava** | Barra a escrita de conteúdo em arquivo do projeto pelo `Bash` (`sed -i`, `perl -i`, redireção ou `tee` de `cat`, `echo`, `printf` ou heredoc, e o `python3 - <<` ou `python3 -c` que grava texto do agente, com `open(..., 'w')` ou `write_text`, num caminho do projeto dado por literais no código, e o interpretador com código na linha, `node -e`, `perl -e`, `ruby -e` e `--eval=`, que abre arquivo do projeto para escrita, com a saída dele redirecionada para o projeto, e o `bash -c`, `sh -c` e `eval`, lidos de novo por dentro) e manda usar `Edit` ou `Write`, que conferem o trecho exato e deixam o registro de quem escreveu. Fora do projeto (scratchpad, `/tmp`), a saída de programa gravada em arquivo, o `cp`, o `mv` e o python de destino calculado (`mkdtemp`, argumento), de conteúdo que é saída de programa, ou só de leitura passam. Comando que o parser não lê também passa |
 | Antes de usar o Chrome | `aviso-delegacao` | aviso ao modelo | Tela é do `navegador` (seção 13) |
 | Depois de `Bash` ou `Read` | `aviso-leitura` | aviso ao modelo | Resultado acima de 8 KB na sessão principal: delegar ao `levantamento` (seção 13) |
 | Depois de gravar um arquivo | `aviso-plano` | aviso ao modelo | Feature com grafo: roda o `verificar-plano.sh` e põe as etapas ou as falhas no contexto (seção 8) |
@@ -710,7 +809,7 @@ Trava que falha barra: o `safety-net`, a `trava-pleno` e a `trava-escrita` sem `
 | | `aviso-cache` (só OpenCode) | aviso ao usuário | Toast de 15 s com o estado do cache do modelo, no fim da resposta (seção 10) |
 | | `aviso-travas` | aviso ao usuário | Trava de commit desligada |
 | A cada turno | `statusline.py` | rodapé | Contexto, custo e esforço da sessão, fora do contexto do modelo |
-| `git commit` | `pre-commit` e `commit-msg` | **trava** | Material de IA fora do commit, a spec junto e, se o projeto versiona pelo commit, Conventional Commits (10.2 e 10.2B) |
+| `git commit` | `pre-commit` e `commit-msg` | **trava** | Material de IA fora do commit, a spec junto, arquivo de outra frente (com frentes em execução) e, se o projeto versiona pelo commit, Conventional Commits (10.2 e 10.2B) |
 | `git push` | `pre-push` | **trava** | Se o projeto versiona pelo commit: push sem tag na branch de deploy (10.2B) |
 
 O aviso ao modelo entra no contexto e orienta a próxima chamada. O aviso ao usuário aparece só na
@@ -1234,6 +1333,7 @@ A fronteira do kit não é *genérico contra específico*. É **template contra 
 | `pecas/spec/templates/convencoes-processo.md` | `spec/convencoes-processo.md` |
 | `pecas/spec/templates/inventario.md` | `.claude/skills/<projeto>/SKILL.md` mais `references/backend.md` e `references/frontend.md` |
 | `pecas/claude/agents/mecanico.md` `pleno.md` `levantamento.md` e `navegador.md` (condicional: só com MCP de navegador e skill de QA) | `.claude/agents/`, com o modelo do runtime preenchido |
+| `pecas/claude/agents/juiz-forte.md` `juiz-medio.md` | `.claude/agents/`, com o nome do projeto e o modelo de cada juiz preenchidos (o `instalar` grava o do passo de modelos) |
 | `verificar-inventario.sh` | `spec/_fontes/verificar-inventario.sh`, com os caminhos do stack |
 | `verificar-documentacao.sh` `verificar-comentarios.sh` `verificar-template.sh` | `spec/_fontes/`, com os caminhos, as extensões e os arquivos de menu e de rota do stack |
 | `verificar-entrega.sh` | `spec/_fontes/verificar-entrega.sh`, com o lint, as pastas e extensões do front e o formatador do back no bloco do topo |
@@ -1248,7 +1348,7 @@ Cópia direta, sem instanciação: `pecas/spec/SKILL.md`, `pecas/spec/consumo/SK
 
 **Duas instalam condicionalmente.** `qa.md` só entra se houver MCP de navegador: skill de QA num projeto sem navegador descreve um procedimento impossível, e não instalar é a resposta certa. `inventario.md` entra quase sempre, porque a checagem 3 do `spec-analyze` audita exatamente esse arquivo e sem ele nasce sem alvo; junto dele entra o `verificar-inventario.sh`, que é o que impede o inventário de mentir.
 
-**Os executores não são opcionais.** `pecas/claude/agents/mecanico.md` e `pleno.md` (mais `levantamento.md` e, condicional, `navegador.md`) são os pares do `mecanico`, do `navegador` e do `pleno` do OpenCode; no OpenCode, `navegador.md` também é condicional ao MCP de navegador. Existem porque a tabela de `roteamento.md` nomeia quem executa cada tier (leve, médio e pleno). Sem eles a tabela promete um executor que não existe, e **toda tarefa trivial roda no modelo principal com a pré-leitura inteira carregada**. Isso passou despercebido por semanas em dois projetos: é o defeito mais caro que este kit já produziu, e o mais invisível.
+**Os executores não são opcionais.** `pecas/claude/agents/mecanico.md` e `pleno.md` (mais `levantamento.md` e, condicional, `navegador.md`) são os pares do `mecanico`, do `navegador` e do `pleno` do OpenCode; no OpenCode, `navegador.md` também é condicional ao MCP de navegador. Existem porque a tabela de `roteamento.md` nomeia quem executa cada tier (leve, médio e pleno). Sem eles a tabela promete um executor que não existe, e **toda tarefa trivial roda no modelo principal com a pré-leitura inteira carregada**. Isso passou despercebido por semanas em dois projetos: é o defeito mais caro que este kit já produziu, e o mais invisível. Os juízes seguem a mesma regra: `juiz-forte` e `juiz-medio` existem nos dois runtimes, e sem eles o painel que o validador imprime não tem quem julgue.
 
 **Instância nunca se sobrescreve.** É por isso que existem dois roteiros, e é o erro que o
 `ATUALIZAR.md` existe para evitar.
@@ -1375,7 +1475,7 @@ kit, como nos roteiros.
 | Porta | Como se chama | O que muda |
 |---|---|---|
 | Clone | `python3 "$K/instalar.py"` e `python3 "$K/atualizar.py"` | O motor roda do kit clonado, e o git do kit guarda o histórico das peças |
-| npm | `npx @bsdesenv/prumo@1.4.1 instalar` e `npx @bsdesenv/prumo@1.4.1 atualizar` | O `npx` baixa o pacote e o shim [`bin/prumo.mjs`](../bin/prumo.mjs) repassa ao Python; não há kit clonado |
+| npm | `npx @bsdesenv/prumo@1.5.1 instalar` e `npx @bsdesenv/prumo@1.5.1 atualizar` | O `npx` baixa o pacote e o shim [`bin/prumo.mjs`](../bin/prumo.mjs) repassa ao Python; não há kit clonado |
 | Agente | A frase da [seção 5.3](#53-o-comando) | O agente lê o roteiro e chama o `instalar` nos Passos 2, 6 e 7; o passo a passo é do [`COMO-REPLICAR.md`](../COMO-REPLICAR.md) |
 
 A versão é sempre fixa, nunca `@latest`: a mesma do [`package.json`](../package.json), da tag e do
@@ -1528,11 +1628,11 @@ arquivos vão ser escritos no projeto e na memória do agente; "Instalar agora?"
 os arquivos agrupados por pasta, voltar e corrigir, ou cancelar. O fim conta as tarefas do agente por
 tipo (os documentos que ele escreve, os arquivos que preenche, os módulos que decide, a memória e os
 preços) e lista só o que é do usuário, com o comando: decidir o que ficou para depois
-(`npx @bsdesenv/prumo@1.4.1 instalar`, que pergunta só isso) e o commit do `.gitignore` que ganhou as
+(`npx @bsdesenv/prumo@1.5.1 instalar`, que pergunta só isso) e o commit do `.gitignore` que ganhou as
 linhas do kit. A lista inteira fica para o agente, no `--simular`. O erro conhecido mostra, no próprio
 erro, o caso do catálogo de problemas (a causa e os passos, com os comandos no amarelo); em pipe, a
 mensagem e a linha `roteiro:`. Pelo clone, a frase de passagem traz o caminho do kit; pelo npm, traz
-`O kit: npx @bsdesenv/prumo@1.4.1 caminho`, que acha o kit mesmo depois de o npm limpar o cache onde o
+`O kit: npx @bsdesenv/prumo@1.5.1 caminho`, que acha o kit mesmo depois de o npm limpar o cache onde o
 npx o pôs.
 
 O `instalar` faz o que é determinístico ou o que o usuário consentiu de forma explícita. O
@@ -1569,7 +1669,7 @@ nao` e `--trava nao` ficam gravados, para não voltarem como pendência.
 O `instalar` não guarda progresso: olha o projeto e deduz o que falta. Cada pendência diz o passo,
 o lugar e o que fazer. O `--simular` as lista junto com a frase pronta para colar no agente:
 "Continue a instalação do ambiente de IA. O kit está em ..." (pelo npm, "O kit: npx
-@bsdesenv/prumo@1.4.1 caminho"). A retomada, com o que cada pendência
+@bsdesenv/prumo@1.5.1 caminho"). A retomada, com o que cada pendência
 aponta, está na seção "Retomar" do [`COMO-REPLICAR.md`](../COMO-REPLICAR.md). Na primeira rodada sem
 `kit.json`, se o projeto já tem `CLAUDE.md`, `AGENTS.md`, `.claude/`, `.opencode/`, `opencode.json`
 ou `.mcp.json`, o `instalar` grava a lista em `anterior`; a pendência do Passo 1B fica até o agente
@@ -1689,7 +1789,7 @@ atual com achado para o prepack; versão antiga com achado também para, até o 
 `manutencao/historico-retido`. O hash retido fica no `pecas.json`, e a cópia igual a ele continua
 `defasada`; só o conteúdo daquela versão fica fora. Falha em clone raso,
 e a pasta fica fora do git; ela entra no pacote porque o `files` do `package.json` vence o
-`.gitignore` da raiz. O pacote fica perto de 1,4 MB, abaixo do orçamento de 2 MB.
+`.gitignore` da raiz. O pacote cabe no orçamento de 3 MB, que o `tests/empacotamento.test.sh` confere; ele cresce a cada versão nova de peça, porque o `historico/` guarda todas.
 
 No pacote, o `--aplicar`, o `--trocar` e o `--aceitar` recusam se algum arquivo de peça do
 manifesto não bate com o `atual` registrado: o arquivo foi alterado depois do prepack, e a cópia não
@@ -1729,7 +1829,7 @@ pelo GitHub.
 - Nenhum segredo. O mantenedor aprova cada versão com 2FA, pela aba Staged Packages do npmjs.com ou
   por `npm stage approve`.
 - Tag feita em branch não publica. O `verificar-versao.sh` barra antes do publish se a tag, o
-  `package.json`, o título do CHANGELOG, uma referência `@bsdesenv/prumo@1.4.1` nas docs ou os
+  `package.json`, o título do CHANGELOG, uma referência `@bsdesenv/prumo@1.5.1` nas docs ou os
   exemplos do `bin/prumo.mjs` não disserem a mesma coisa.
 
 A publicação usa OIDC (`id-token: write`), sem token guardado; o `NPM_TOKEN` não existe. Ela exige
@@ -1825,7 +1925,7 @@ usa pelo OpenCode, que fala com vários provedores.
 | | Claude Code | OpenCode 1.x | Gemini CLI, Codex |
 |---|---|---|---|
 | A `spec/`, o processo e as skills | Sim | Sim | Só como texto, se o agente ler o arquivo de instrução |
-| Subagentes por degrau | `mecanico`, `pleno`, `levantamento` e, condicional, `navegador` | `mecanico`, `pleno` e, condicional, `navegador`; a leitura fica com o `explore`, declarado no `opencode.json` | Não |
+| Subagentes por degrau | `mecanico`, `pleno`, `levantamento`, `juiz-forte` e `juiz-medio` e, condicional, `navegador` | `mecanico`, `pleno`, `juiz-forte` e `juiz-medio` e, condicional, `navegador`; a leitura fica com o `explore`, declarado no `opencode.json` | Não |
 | A sessão principal | O degrau forte, que delega a execução | O degrau médio, com o `small_model` no leve e a compactação pelo bloco `compaction` | — |
 | Trava de comando destrutivo | Hook `safety-net` | Plugin, que também barra ler e gravar arquivo intocável (`read`, `edit`, `write`, `apply_patch`) | Não |
 | `pleno` sem decisão desviado ao `mecanico` | Hook `trava-pleno` | O plugin chama a mesma `trava-pleno`, e o `permission.task` barra subir de degrau | Não |
@@ -1935,7 +2035,7 @@ mexe no kit.
 
 Esta seção cobre os sintomas do dia a dia do ambiente já instalado. Os problemas de **instalar,
 atualizar e remover** têm lista própria, gerada de `instalador/problemas.py`, e o mesmo conteúdo sai
-por `npx @bsdesenv/prumo@1.4.1 problemas` ou em [PROBLEMAS.md](../PROBLEMAS.md).
+por `npx @bsdesenv/prumo@1.5.1 problemas` ou em [PROBLEMAS.md](../PROBLEMAS.md).
 
 | Sintoma | Causa provável | Como resolver |
 |---|---|---|

@@ -47,4 +47,4 @@ DESVIOS: o que saiu do prompt e por quê, ou `nenhum`
 RESTA: o que ficou, o bloqueio se houver e o que parece faltar, ou `nada`
 ```
 
-Depois de `RESTA`, a linha do item 7.
+Depois de `RESTA`, a linha do item 7 e, se achou erro ou conflito na montagem de plano, frente, grafo ou tarefa, a linha `MONTAGEM: <o que> · <arquivo:linha> · <plano e tarefa envolvidos>`, sem contornar (seção "Erro de montagem" da skill).

@@ -213,6 +213,17 @@ conferir "vizinhos: o --commits, que o pre-push roda, também barra" 1 $st
 conferir "vizinhos: e acusa cada nome uma vez" 1 "$(grep -c 'fora da lista local: loja-zorbax$' "$T/out")"
 git config prumo.vizinhos "$T/nao-existe"
 conferir "vizinhos: prumo.vizinhos que não é pasta barra com 2" 2 "$(arvore)"
+# O worktree do próprio kit, ao lado dele, não é vizinho; outro repositório git, que não é worktree, continua barrado.
+W="$T/wt"
+mkdir -p "$W" && git init -q "$W/kit" && cd "$W/kit" && cp "$KIT/manutencao/verificar-generico.sh" . && echo nada > doc.md && git add -A && git commit -qm base
+git worktree add -q "$W/kit-trabalho" -b trabalho
+git config prumo.vizinhos "$W"; lista 'termo-qualquer'
+conferir "vizinhos: worktree do mesmo repositório passa" 0 "$(arvore)"
+git init -q "$W/outro"
+conferir "vizinhos: pasta que não é worktree continua barrada" 1 "$(arvore)"
+grep -qxF '(vizinhos): projeto vizinho fora da lista local: outro' "$T/out" && ! grep -q 'kit-trabalho' "$T/out"
+conferir "vizinhos: e a acusação sai só para ela, não para o worktree" 0 $?
+sem_lista
 
 # --- trava que falha barra
 repo quebrada; lista '('

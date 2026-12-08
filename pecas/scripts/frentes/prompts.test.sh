@@ -1,0 +1,721 @@
+#!/bin/sh
+# Harness do gerador de prompts (prompts.sh, pelo frentes.sh prompts e prompt).
+#
+# Cada caso monta um repositório descartável numa pasta mktemp, com os scripts copiados para
+# spec/_fontes/ (como num projeto instalado) e um plano de teste com devs 2. Nomes fictícios, nada
+# de rede. O README da pasta do plano sai do readme.sh (os casos dele estão no readme.test.sh); aqui
+# se confere o que o prompts.sh faz com ele: gravar junto, conferir, o --so-prompts e o --hash.
+#
+# Uso: sh pecas/scripts/frentes/prompts.test.sh
+
+set -u
+DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+SCRIPTS=$(CDPATH= cd -- "$DIR/.." && pwd -P)
+
+T=$(mktemp -d "${TMPDIR:-/tmp}/prumo-prompts-test.XXXXXX") || exit 1
+T=$(CDPATH= cd -- "$T" && pwd -P)
+trap 'rm -rf "$T"' EXIT
+trap 'exit 1' HUP INT TERM
+
+mkdir -p "$T/home"
+HOME=$T/home
+export HOME
+GIT_CONFIG_NOSYSTEM=1
+export GIT_CONFIG_NOSYSTEM
+GIT_CONFIG_GLOBAL=/dev/null
+export GIT_CONFIG_GLOBAL
+
+passou=0
+falhou=0
+falhas=""
+
+ok() { passou=$((passou + 1)); }
+falha() {
+  falhou=$((falhou + 1))
+  falhas="${falhas}  FALHA $1: $2
+"
+}
+confere() {
+  if [ "$2" = "$3" ]; then ok; else falha "$1" "esperado [$2], obtido [$3]"; fi
+}
+contem() {
+  case $3 in *"$2"*) ok ;; *) falha "$1" "faltou [$2] em [$3]" ;; esac
+}
+nao_contem() {
+  case $3 in *"$2"*) falha "$1" "não devia ter [$2] em [$3]" ;; *) ok ;; esac
+}
+
+# Plano de teste, com devs 2. Variáveis de quem chama: ST2 (status da T-002), D1 (dev_1),
+# ORI2 (1 = a frente 2 tem a orientação completa, 0 = falta o objetivo:), OBJ1 (objetivo da frente 1).
+# As tarefas estão no bloco fora da ordem do grafo, para provar que a ordem é a do grafo:
+#   T-001 f0 etapa 1; T-002 f1 etapa 2; T-004 f1 etapa 3 (depende da T-002);
+#   T-008 e T-007 f2 etapa 2; T-003 f2 etapa 3 (depende da T-001 e da T-002).
+ST2=pendente
+D1=""
+ORI2=1
+OBJ1='Criar pedidos, com & e \ e {frente} que ficam como estão.'
+plano_md() {
+  cat <<EOF
+# Feature: Pedido de teste
+
+> status: aprovado
+
+## Histórias
+
+#### AC-001 — Contrato do pedido
+#### AC-002 — Criar pedido
+#### AC-003 — Relatório
+
+## Grafo de execução
+
+\`\`\`plano
+limite: 4
+devs: 2
+EOF
+  [ -n "$D1" ] && printf 'dev_1: %s\n' "$D1"
+  cat <<EOF
+justificativa: teste de frentes
+parada: etapa vermelha para a fila
+motivo_serial: a fundação congela o contrato antes das frentes
+
+### T-001 — Contrato [pendente]
+- refs: AC-001
+- depende: -
+- escreve: src/types/pedido.ts
+- possui: ContratoPedido
+- le: -
+- contexto: -
+- prova: o contrato existe
+- verifica: npm test -- t-001
+- executor: mecanico
+- frente: 0
+
+### T-004 — Quarta [pendente]
+- refs: AC-002
+- depende: T-002
+- escreve: src/pedidos/quarta.ts
+- possui: -
+- le: ContratoPedido
+- contexto: -
+- prova: a quarta existe
+- verifica: npm test -- t-004
+- executor: mecanico
+- frente: 1
+
+### T-002 — Criar [$ST2]
+- refs: AC-002
+- depende: T-001
+- escreve: src/pedidos/criar.ts
+- possui: -
+- le: ContratoPedido
+- contexto: -
+- prova: o pedido é criado
+- verifica: npm test -- t-002
+- executor: mecanico
+- frente: 1
+
+### T-008 — Oitava [pendente]
+- refs: AC-003
+- depende: T-001
+- escreve: src/relatorio/oitava.ts
+- possui: -
+- le: ContratoPedido
+- contexto: -
+- prova: a oitava existe
+- verifica: npm test -- t-008
+- executor: mecanico
+- frente: 2
+
+### T-007 — Sétima [pendente]
+- refs: AC-003
+- depende: T-001
+- escreve: src/relatorio/setima.ts
+- possui: -
+- le: ContratoPedido
+- contexto: -
+- prova: a sétima existe
+- verifica: npm test -- t-007
+- executor: mecanico
+- frente: 2
+
+### T-003 — Relatório [pendente]
+- refs: AC-003
+- depende: T-001, T-002
+- escreve: src/relatorio/relatorio.ts
+- possui: -
+- le: ContratoPedido
+- contexto: -
+- prova: o relatório lista o pedido
+- verifica: npm test -- t-003
+- executor: mecanico
+- frente: 2
+\`\`\`
+
+## Orientação por frente
+
+### Frente 1
+objetivo: $OBJ1
+da fundação: O contrato do pedido, em src/types/pedido.ts.
+cuidado: -
+
+### Frente 2
+EOF
+  [ "$ORI2" -eq 1 ] && printf 'objetivo: O relatório do pedido.\n'
+  cat <<'EOF'
+da fundação: O mesmo contrato.
+cuidado: Não mexa em src/pedidos.
+  Segunda linha do cuidado.
+
+## Comunicados
+
+### Frente 0
+
+## Execução
+
+### Frente 0
+EOF
+}
+
+plano_um_dev_md() {
+  cat <<'EOF'
+# Feature: Um dev só
+
+> status: aprovado
+
+## Histórias
+
+#### AC-001 — Coisa
+
+## Grafo de execução
+
+```plano
+limite: 2
+devs: 1
+justificativa: teste
+parada: etapa vermelha para a fila
+motivo_serial: uma tarefa só
+
+### T-001 — Coisa [pendente]
+- refs: AC-001
+- depende: -
+- escreve: src/coisa.ts
+- possui: -
+- le: -
+- contexto: -
+- prova: a coisa existe
+- verifica: npm test
+- executor: mecanico
+```
+EOF
+}
+
+novo_repo() {
+  rm -rf "$1"
+  mkdir -p "$1/spec/_fontes" "$1/docs/plans"
+  cp "$SCRIPTS/frentes.sh" "$SCRIPTS/verificar-plano.sh" "$1/spec/_fontes/"
+  cp -R "$SCRIPTS/frentes" "$1/spec/_fontes/frentes"
+  rm -f "$1"/spec/_fontes/frentes/*.test.sh
+  git init -q "$1"
+  git -C "$1" config user.name "Ana"
+  git -C "$1" config user.email "dev@exemplo.test"
+  git -C "$1" config commit.gpgsign false
+}
+commitar() {
+  git -C "$1" add -A
+  git -C "$1" commit -q -m "$2"
+}
+frentes() {
+  fd=$1
+  shift
+  (cd "$fd" && sh spec/_fontes/frentes.sh "$@" 2>&1)
+}
+# repo_com_plano <dir>: repositório novo com o plano P commitado.
+repo_com_plano() {
+  novo_repo "$1"
+  plano_md > "$1/docs/plans/$P.md"
+  commitar "$1" "plano"
+}
+# trocar <arquivo> <de> <para>: troca a primeira ocorrência literal de uma linha inteira, sem sed -i.
+trocar() {
+  awk -v de="$2" -v para="$3" '$0 == de { print para; next } { print }' "$1" > "$1.novo" && mv "$1.novo" "$1"
+}
+
+P=051226-9-pedido-de-teste
+F=spec/_fontes/frentes.sh
+PASTA=docs/plans/$P
+
+# Plano base e os dois prompts gerados.
+R=$T/base
+repo_com_plano "$R"
+saida=$(frentes "$R" prompts "$P")
+cod=$?
+
+# ---- prompt-na-pasta-do-plano: os dois prompts nos caminhos novos e nada em prompts/ ----
+confere prompt-na-pasta-do-plano 0 "$cod"
+confere prompt-na-pasta-do-plano "$PASTA/frente-1/prompt.md
+$PASTA/frente-2/prompt.md" "$saida"
+[ -f "$R/$PASTA/frente-1/prompt.md" ] && ok || falha prompt-na-pasta-do-plano "falta frente-1/prompt.md"
+[ -f "$R/$PASTA/frente-2/prompt.md" ] && ok || falha prompt-na-pasta-do-plano "falta frente-2/prompt.md"
+[ -e "$R/prompts" ] && falha prompt-na-pasta-do-plano "nasceu prompts/" || ok
+[ -e "$R/$PASTA/frente-0" ] && falha prompt-na-pasta-do-plano "nasceu frente-0" || ok
+confere prompt-na-pasta-do-plano "" "$(frentes "$R" prompts --conferir "$P")"
+
+P1="$R/$PASTA/frente-1/prompt.md"
+P2="$R/$PASTA/frente-2/prompt.md"
+
+# ---- molde-byte-a-byte: a frente 1, o molde do item 13 com a linha do id primeiro ----
+cat > "$T/esperado-1.md" <<'EOF'
+> id 051226-9-pedido-de-teste.1 · plano [051226-9-pedido-de-teste.md](../../051226-9-pedido-de-teste.md) · tarefas T-002, T-004 · gerado por `spec/_fontes/frentes.sh prompts 051226-9-pedido-de-teste`: não edite
+
+# Prompt da frente 051226-9-pedido-de-teste.1
+
+Você executa só a frente 1 de 2 do plano `docs/plans/051226-9-pedido-de-teste.md`. O plano é a fonte; isto é o recorte dele.
+
+## Objetivo
+Criar pedidos, com & e \ e {frente} que ficam como estão.
+
+## O que a fundação entregou
+O contrato do pedido, em src/types/pedido.ts.
+
+## Cuidado
+-
+
+## Antes da primeira edição
+1. Rode sempre `sh spec/_fontes/frentes.sh assumir 051226-9-pedido-de-teste.1` (pode repetir: ele confere o dono em origin). Recusado, pare e diga ao dev o motivo.
+2. Trabalhe no branch `frente/051226-9-pedido-de-teste.1`.
+3. Do plano, leia só `## Contratos`, os blocos das suas tarefas com o `contexto` de cada uma, os `#### AC-` listados nos `refs` delas e as decisões `D` que o `contexto` citar. Nunca o plano inteiro.
+4. Depois do `git fetch`, a próxima é a primeira de "Suas tarefas" que não está `[concluida]` e cujas dependências estão concluídas na `origin/desenv` ou no seu branch.
+
+## Suas tarefas, na ordem
+### T-002 · etapa 2 · Criar
+- critérios: AC-002
+- depende de: T-001 (fundação)
+- escreve: src/pedidos/criar.ts
+
+### T-004 · etapa 3 · Quarta
+- critérios: AC-002
+- depende de: T-002 (sua)
+- escreve: src/pedidos/quarta.ts
+
+## Regras
+- Escreva só no que suas tarefas listam em `escreve`, nos compartilhados (-) na sua própria entrada, e, no plano, no status das suas tarefas e na sua subseção `### Frente 1`. O commit recusa arquivo de outra frente.
+- Um commit por tarefa, com o `T-NNN` na mensagem, só com a `prova` e o `verifica` dela verdes. O rodapé `Plano:` e `Frente:` o hook do commit-msg grava: não o digite.
+- Achou algo que toca arquivo, contrato ou regra de outra frente, bloqueie ou não: comunicar, com `sh spec/_fontes/frentes.sh comunicar <frente|todas> "<achado com arquivo:linha, ou comando e saída>"` (o comando grava o `@<commit-base>` antes do texto, e o `arquivo:linha` vale nesse commit). Se o subcomando sair com o uso (ainda não existe), grave à mão no formato que o `Cuidado` traz, com o `@` da base, `git rev-parse --short "$(git merge-base HEAD origin/desenv)"` depois de `git fetch origin desenv`. Não conserte o arquivo dela.
+- No começo de cada etapa: `git fetch`, rebase na `origin/desenv` e `sh spec/_fontes/frentes.sh comunicados`. Se o subcomando sair com o uso (ainda não existe), leia só a seção `## Comunicados` do plano, como está em `origin/desenv`.
+- No fim de cada etapa e logo depois de cada comunicado: `git fetch`, rebase na `origin/desenv`, portão do projeto verde e `git push origin HEAD:desenv`, nunca `--force`. Conflito em arquivo que não é seu: pare e pergunte.
+- Dependência da fundação que ainda não está em `origin/desenv`: não faça a tarefa, siga nas que não dependem dela e diga ao dev o que espera.
+- Merge na `main`, tag, publicação e mudança no que `## Contratos`, um `AC-` ou uma decisão `D` fixam são do dono: pare e pergunte.
+- Dúvida que o plano não responde: pergunte ao dev, não escolha por conta própria.
+
+## Pronto quando
+Suas tarefas estão `[concluida]`, `sh spec/_fontes/verificar-plano.sh docs/plans/051226-9-pedido-de-teste.md` sai 0, o portão do projeto está verde, o trabalho está em `origin/desenv` e a sua subseção de `## Execução` diz o que foi feito e o que ficou.
+EOF
+if cmp -s "$T/esperado-1.md" "$P1"; then
+  ok
+else
+  falha molde-byte-a-byte "o prompt da frente 1 difere do molde: $(diff "$T/esperado-1.md" "$P1" | head -6)"
+fi
+
+# ---- linha-do-id-prompt: a primeira linha é a do item 15, uma só ----
+confere linha-do-id-prompt "> id $P.1 · plano [$P.md](../../$P.md) · tarefas T-002, T-004 · gerado por \`$F prompts $P\`: não edite" "$(head -1 "$P1")"
+# A frente 2: as tarefas na ordem do grafo (etapa, depois id), e não a do bloco (T-008, T-007, T-003).
+confere linha-do-id-prompt "> id $P.2 · plano [$P.md](../../$P.md) · tarefas T-007, T-008, T-003 · gerado por \`$F prompts $P\`: não edite" "$(head -1 "$P2")"
+
+# ---- linha-do-id-link-resolve: o link, aplicado à pasta do arquivo, dá um arquivo que existe ----
+link=$(head -1 "$P1" | sed 's/^.*\](\([^)]*\)).*$/\1/')
+confere linha-do-id-link-resolve "../../$P.md" "$link"
+[ -f "$R/$PASTA/frente-1/$link" ] && ok || falha linha-do-id-link-resolve "o link $link não resolve a partir de frente-1/"
+
+# ---- linha-do-id-tarefas: a lista na ordem do grafo, igual depois de mudar status e dev_<n> ----
+antes1=$(head -1 "$P1")
+antes2=$(head -1 "$P2")
+ST2=concluida
+D1=Beltrano
+plano_md > "$R/docs/plans/$P.md"
+frentes "$R" prompts "$P" > /dev/null
+confere linha-do-id-tarefas "$antes1" "$(head -1 "$P1")"
+confere linha-do-id-tarefas "$antes2" "$(head -1 "$P2")"
+
+# ---- gera-igual: os dois arquivos iguais nas duas rodadas, mesmo com status e dev_<n> mudados ----
+H1=$(git -C "$R" hash-object "$P1")
+H2=$(git -C "$R" hash-object "$P2")
+# Rodada 1 (plano original, em outro repositório) contra a rodada 2 (status e dev_1 mudados).
+R2=$T/base2
+repo_com_plano "$R2"
+frentes "$R2" prompts "$P" > /dev/null
+confere gera-igual "$H1" "$(git -C "$R2" hash-object "$R2/$PASTA/frente-1/prompt.md")"
+confere gera-igual "$H2" "$(git -C "$R2" hash-object "$R2/$PASTA/frente-2/prompt.md")"
+# E rodar de novo sobre o mesmo plano não muda um byte.
+frentes "$R2" prompts "$P" > /dev/null
+confere gera-igual "$H1" "$(git -C "$R2" hash-object "$R2/$PASTA/frente-1/prompt.md")"
+ST2=pendente
+D1=""
+
+# ---- tarefa-em-um-so: cada T- das frentes 1 e 2 em um prompt só, com os quatro campos ----
+c1=$(cat "$P1")
+c2=$(cat "$P2")
+for t in T-002 T-004; do
+  contem tarefa-em-um-so "### $t · etapa" "$c1"
+  nao_contem tarefa-em-um-so "### $t · etapa" "$c2"
+done
+for t in T-007 T-008 T-003; do
+  contem tarefa-em-um-so "### $t · etapa" "$c2"
+  nao_contem tarefa-em-um-so "### $t · etapa" "$c1"
+done
+nao_contem tarefa-em-um-so "### T-001" "$c1"
+nao_contem tarefa-em-um-so "### T-001" "$c2"
+contem tarefa-em-um-so "### T-003 · etapa 3 · Relatório
+- critérios: AC-003
+- depende de: T-001 (fundação), T-002 (frente 1)
+- escreve: src/relatorio/relatorio.ts" "$c2"
+contem tarefa-em-um-so "### T-004 · etapa 3 · Quarta
+- critérios: AC-002
+- depende de: T-002 (sua)
+- escreve: src/pedidos/quarta.ts" "$c1"
+# Os prompts não trazem status nem nome de dev.
+nao_contem tarefa-em-um-so "[pendente]" "$c1"
+nao_contem tarefa-em-um-so "Criar [" "$c1"
+nao_contem tarefa-em-um-so "Beltrano" "$c1"
+
+# O campo de várias linhas (o cuidado da frente 2) entra inteiro, com o recuo da segunda linha.
+contem molde-multilinha "## Cuidado
+Não mexa em src/pedidos.
+  Segunda linha do cuidado.
+
+## Antes" "$c2"
+
+# ---- molde-rodape: o hook grava o rodapé, e o prompt não manda digitá-lo ----
+contem molde-rodape 'O rodapé `Plano:` e `Frente:` o hook do commit-msg grava: não o digite.' "$c1"
+confere molde-rodape 0 "$(printf '%s\n' "$c1" | grep -c '^Plano:\|^Frente:')"
+
+# ---- sem-orientacao: sai 1 com a frente e o campo, e nada se grava ----
+R=$T/sem-ori
+novo_repo "$R"
+ORI2=0
+plano_md > "$R/docs/plans/$P.md"
+ORI2=1
+commitar "$R" "plano"
+saida=$(frentes "$R" prompts "$P")
+cod=$?
+confere sem-orientacao 1 "$cod"
+contem sem-orientacao "frente $P.2" "$saida"
+contem sem-orientacao "objetivo:" "$saida"
+[ -e "$R/$PASTA" ] && falha sem-orientacao "gravou a pasta do plano com a orientação faltando" || ok
+
+# Falta de da fundação: ou de cuidado: (vazio) também sai 1 com a frente e o campo, e nada se grava.
+for campo in "da fundação" cuidado; do
+  R=$T/sem-ori-$$-campo
+  repo_com_plano "$R"
+  trocar "$R/docs/plans/$P.md" "$campo: O mesmo contrato." "$campo:"
+  trocar "$R/docs/plans/$P.md" "$campo: Não mexa em src/pedidos." "$campo:"
+  trocar "$R/docs/plans/$P.md" "  Segunda linha do cuidado." ""
+  saida=$(frentes "$R" prompts "$P")
+  cod=$?
+  confere sem-orientacao 1 "$cod"
+  contem sem-orientacao "frente $P.2: falta $campo:" "$saida"
+  [ -e "$R/$PASTA" ] && falha sem-orientacao "gravou a pasta com $campo faltando" || ok
+done
+
+# ---- um-dev: devs 1 não grava nada ----
+R=$T/um-dev
+novo_repo "$R"
+plano_um_dev_md > "$R/docs/plans/051226-8-um-dev-so.md"
+commitar "$R" "plano"
+saida=$(frentes "$R" prompts 051226-8-um-dev-so)
+cod=$?
+confere um-dev 0 "$cod"
+confere um-dev "um dev só: sem prompt" "$saida"
+confere um-dev "051226-8-um-dev-so.md" "$(ls "$R/docs/plans")"
+
+# ---- prompt-por-id, prompt-por-tarefa ----
+R=$T/base
+confere prompt-por-id "$(cat "$R/$PASTA/frente-1/prompt.md")" "$(frentes "$R" prompt "$P.1")"
+confere prompt-por-id "$(cat "$R/$PASTA/frente-2/prompt.md")" "$(frentes "$R" prompt 2)"
+confere prompt-por-id "$(cat "$R/$PASTA/frente-1/prompt.md")" "$(frentes "$R" prompt 1)"
+confere prompt-por-tarefa "$(cat "$R/$PASTA/frente-2/prompt.md")" "$(frentes "$R" prompt T-003)"
+confere prompt-por-tarefa "$(cat "$R/$PASTA/frente-1/prompt.md")" "$(frentes "$R" prompt T-004)"
+frentes "$R" prompt T-001 > /dev/null
+confere prompt-por-tarefa 2 "$?"
+frentes "$R" prompt T-999 > /dev/null
+confere prompt-por-tarefa 2 "$?"
+frentes "$R" prompt "$P.9" > /dev/null
+confere prompt-por-id 2 "$?"
+frentes "$R" prompt "$P.0" > /dev/null
+confere prompt-por-id 2 "$?"
+frentes "$R" prompt 051226-0-nao-existe.1 > /dev/null
+confere prompt-por-id 2 "$?"
+frentes "$R" prompt 7 > /dev/null
+confere prompt-por-id 2 "$?"
+frentes "$R" prompt > /dev/null
+confere prompt-por-id 2 "$?"
+
+# ---- prompt-ambiguo: <n> em mais de um plano aberto lista os ids e sai 2 ----
+R=$T/ambiguo
+novo_repo "$R"
+plano_md > "$R/docs/plans/$P.md"
+plano_md > "$R/docs/plans/051226-9-outro-pedido.md"
+commitar "$R" "dois planos"
+saida=$(frentes "$R" prompt 1)
+cod=$?
+confere prompt-ambiguo 2 "$cod"
+contem prompt-ambiguo "$P.1" "$saida"
+contem prompt-ambiguo "051226-9-outro-pedido.1" "$saida"
+# Com o id completo, não há ambiguidade (o arquivo só falta).
+saida=$(frentes "$R" prompt "$P.1")
+cod=$?
+confere prompt-ambiguo 1 "$cod"
+contem prompt-ambiguo "prompt falta: $PASTA/frente-1/prompt.md" "$saida"
+
+# ---- hash-dos-prompts ----
+R=$T/base
+esperado=$(cat "$R/$PASTA/frente-1/prompt.md" "$R/$PASTA/frente-2/prompt.md" | git -C "$R" hash-object --stdin)
+saida=$(frentes "$R" prompts --hash "$P")
+confere hash-dos-prompts "$esperado" "$saida"
+cp "$R/$PASTA/frente-2/prompt.md" "$T/guarda-2.md"
+printf 'linha a mais\n' >> "$R/$PASTA/frente-2/prompt.md"
+saida2=$(frentes "$R" prompts --hash "$P")
+[ "$saida2" != "$esperado" ] && ok || falha hash-dos-prompts "o hash não mudou com o prompt mudado"
+rm -f "$R/$PASTA/frente-2/prompt.md"
+frentes "$R" prompts --hash "$P" > /dev/null
+confere hash-dos-prompts 1 "$?"
+cp "$T/guarda-2.md" "$R/$PASTA/frente-2/prompt.md"
+confere hash-dos-prompts "$esperado" "$(frentes "$R" prompts --hash "$P")"
+
+# ---- conferir-falta, conferir-velho, conferir-orfao, conferir-orfao-na-pasta ----
+R=$T/conferir
+repo_com_plano "$R"
+frentes "$R" prompts "$P" > /dev/null
+frentes "$R" prompts --conferir "$P" > /dev/null
+confere conferir-em-dia 0 "$?"
+rm -f "$R/$PASTA/frente-2/prompt.md"
+saida=$(frentes "$R" prompts --conferir "$P")
+cod=$?
+confere conferir-falta 1 "$cod"
+confere conferir-falta "prompt falta: $PASTA/frente-2/prompt.md. Rode: $F prompts $P" "$saida"
+frentes "$R" prompts "$P" > /dev/null
+trocar "$R/docs/plans/$P.md" "da fundação: O mesmo contrato." "da fundação: Outro contrato."
+saida=$(frentes "$R" prompts --conferir "$P")
+cod=$?
+confere conferir-velho 1 "$cod"
+confere conferir-velho "prompt velho: $PASTA/frente-2/prompt.md. Rode: $F prompts $P" "$saida"
+frentes "$R" prompts "$P" > /dev/null
+mkdir -p "$R/$PASTA/frente-3"
+printf 'sobrou\n' > "$R/$PASTA/frente-3/prompt.md"
+saida=$(frentes "$R" prompts --conferir "$P")
+cod=$?
+confere conferir-orfao 1 "$cod"
+confere conferir-orfao-na-pasta "prompt órfão: $PASTA/frente-3/prompt.md. Rode: $F prompts $P" "$saida"
+# O --so-prompts segue acusando o órfão.
+frentes "$R" prompts --conferir --so-prompts "$P" > /dev/null
+confere conferir-orfao 1 "$?"
+
+# ---- orfao-apagado-guia-fica: prompts apaga o órfão e deixa o guia.md e o resto da pasta ----
+printf 'guia humano\n' > "$R/$PASTA/frente-3/guia.md"
+mkdir -p "$R/$PASTA/frente-4"
+printf 'sobrou\n' > "$R/$PASTA/frente-4/prompt.md"
+printf 'resto\n' > "$R/$PASTA/anotacao.md"
+saida=$(frentes "$R" prompts "$P")
+cod=$?
+confere orfao-apagado-guia-fica 0 "$cod"
+[ -e "$R/$PASTA/frente-3/prompt.md" ] && falha orfao-apagado-guia-fica "o órfão frente-3/prompt.md ficou" || ok
+[ -f "$R/$PASTA/frente-3/guia.md" ] && ok || falha orfao-apagado-guia-fica "o guia.md saiu"
+[ -e "$R/$PASTA/frente-4" ] && falha orfao-apagado-guia-fica "a pasta frente-4 vazia ficou" || ok
+[ -f "$R/$PASTA/anotacao.md" ] && ok || falha orfao-apagado-guia-fica "o resto da pasta saiu"
+[ -f "$R/$PASTA/frente-1/prompt.md" ] && [ -f "$R/$PASTA/frente-2/prompt.md" ] && ok || falha orfao-apagado-guia-fica "os prompts válidos saíram"
+confere orfao-apagado-guia-fica 0 "$(frentes "$R" prompts --conferir "$P"; echo $?)"
+
+# Uma tarefa que muda depois de gerado também faz o prompt ficar velho (AC-936).
+frentes "$R" prompts "$P" > /dev/null
+trocar "$R/docs/plans/$P.md" "- escreve: src/pedidos/criar.ts" "- escreve: src/pedidos/criar.ts, src/pedidos/extra.ts"
+# O escreve entra no README também: o --so-prompts isola a linha do prompt, e a conferência inteira traz as duas.
+saida=$(frentes "$R" prompts --conferir --so-prompts "$P")
+cod=$?
+confere conferir-velho 1 "$cod"
+confere conferir-velho "prompt velho: $PASTA/frente-1/prompt.md. Rode: $F prompts $P" "$saida"
+saida=$(frentes "$R" prompts --conferir "$P")
+confere conferir-velho "prompt velho: $PASTA/frente-1/prompt.md. Rode: $F prompts $P
+README velho: $PASTA/README.md. Rode: $F prompts $P" "$saida"
+frentes "$R" prompts "$P" > /dev/null
+confere conferir-velho 0 "$(frentes "$R" prompts --conferir "$P"; echo $?)"
+trocar "$R/docs/plans/$P.md" "- escreve: src/pedidos/criar.ts, src/pedidos/extra.ts" "- escreve: src/pedidos/criar.ts"
+frentes "$R" prompts "$P" > /dev/null
+
+# ---- linha-do-id-editada-velha: editar a linha do id faz o --conferir acusar velho ----
+R=$T/conferir
+sed 's/gerado por/gerado à mão por/' "$R/$PASTA/frente-1/prompt.md" > "$T/editado.md"
+cat "$T/editado.md" > "$R/$PASTA/frente-1/prompt.md"
+saida=$(frentes "$R" prompts --conferir "$P")
+cod=$?
+confere linha-do-id-editada-velha 1 "$cod"
+contem linha-do-id-editada-velha "prompt velho: $PASTA/frente-1/prompt.md" "$saida"
+
+# ---- readme-gravado: o prompts grava o README junto dos prompts, sem listá-lo, e a conferência o olha ----
+R=$T/readme-conf
+repo_com_plano "$R"
+frentes "$R" prompts "$P" > /dev/null
+README_R="$R/$PASTA/README.md"
+[ -f "$README_R" ] && ok || falha readme-gravado "faltou $PASTA/README.md"
+confere readme-gravado "> id $P · plano [$P.md](../$P.md) · tarefas T-001, T-002, T-007, T-008, T-003, T-004 · gerado por \`$F prompts $P\`: não edite" "$(head -1 "$README_R")"
+confere readme-gravado 0 "$(frentes "$R" prompts --conferir "$P"; echo $?)"
+# O README apagado volta com o prompts.
+rm -f "$README_R"
+frentes "$R" prompts "$P" > /dev/null
+[ -f "$README_R" ] && ok || falha readme-gravado "o prompts não gravou o README apagado"
+
+# ---- conferir-readme-falta: sem o README, a conferência sai 1 com a linha; o --so-prompts não olha ----
+rm -f "$README_R"
+saida=$(frentes "$R" prompts --conferir "$P")
+cod=$?
+confere conferir-readme-falta 1 "$cod"
+confere conferir-readme-falta "README falta: $PASTA/README.md. Rode: $F prompts $P" "$saida"
+saida=$(frentes "$R" prompts --conferir --so-prompts "$P")
+cod=$?
+confere conferir-so-prompts 0 "$cod"
+confere conferir-so-prompts "" "$saida"
+frentes "$R" prompts "$P" > /dev/null
+
+# ---- conferir-readme-velho: o README editado, ou o dev_<n> gravado sem gerar de novo, acusa velho ----
+printf 'linha a mais\n' >> "$README_R"
+saida=$(frentes "$R" prompts --conferir "$P")
+cod=$?
+confere conferir-readme-velho 1 "$cod"
+confere conferir-readme-velho "README velho: $PASTA/README.md. Rode: $F prompts $P" "$saida"
+saida=$(frentes "$R" prompts --conferir --so-prompts "$P")
+cod=$?
+confere conferir-so-prompts 0 "$cod"
+confere conferir-so-prompts "" "$saida"
+frentes "$R" prompts "$P" > /dev/null
+confere conferir-readme-velho 0 "$(frentes "$R" prompts --conferir "$P"; echo $?)"
+D1=Beltrano
+plano_md > "$R/docs/plans/$P.md"
+D1=""
+saida=$(frentes "$R" prompts --conferir "$P")
+cod=$?
+confere conferir-readme-velho 1 "$cod"
+confere conferir-readme-velho "README velho: $PASTA/README.md. Rode: $F prompts $P" "$saida"
+saida=$(frentes "$R" prompts --conferir --so-prompts "$P")
+cod=$?
+confere conferir-so-prompts 0 "$cod"
+confere conferir-so-prompts "" "$saida"
+frentes "$R" prompts "$P" > /dev/null
+confere conferir-readme-velho 0 "$(frentes "$R" prompts --conferir "$P"; echo $?)"
+plano_md > "$R/docs/plans/$P.md"
+frentes "$R" prompts "$P" > /dev/null
+
+# ---- linha-do-id-readme-editada-velha: editar a linha do id do README faz o --conferir acusar velho ----
+sed 's/gerado por/gerado à mão por/' "$README_R" > "$T/editado-readme.md"
+cat "$T/editado-readme.md" > "$README_R"
+saida=$(frentes "$R" prompts --conferir "$P")
+cod=$?
+confere linha-do-id-readme-editada-velha 1 "$cod"
+confere linha-do-id-readme-editada-velha "README velho: $PASTA/README.md. Rode: $F prompts $P" "$saida"
+frentes "$R" prompts "$P" > /dev/null
+confere linha-do-id-readme-editada-velha 0 "$(frentes "$R" prompts --conferir "$P"; echo $?)"
+
+# ---- hash-nao-muda-com-dev: o dev_<n> muda o README e não muda o prompts --hash ----
+R=$T/hash-dev
+repo_com_plano "$R"
+frentes "$R" prompts "$P" > /dev/null
+h_antes=$(frentes "$R" prompts --hash "$P")
+readme_antes=$(git -C "$R" hash-object "$R/$PASTA/README.md")
+prompt_antes=$(git -C "$R" hash-object "$R/$PASTA/frente-1/prompt.md")
+D1=Beltrano
+plano_md > "$R/docs/plans/$P.md"
+D1=""
+frentes "$R" prompts "$P" > /dev/null
+[ "$readme_antes" != "$(git -C "$R" hash-object "$R/$PASTA/README.md")" ] && ok || falha hash-nao-muda-com-dev "o README não mudou com o dev_1"
+confere hash-nao-muda-com-dev "$prompt_antes" "$(git -C "$R" hash-object "$R/$PASTA/frente-1/prompt.md")"
+confere hash-nao-muda-com-dev "$h_antes" "$(frentes "$R" prompts --hash "$P")"
+confere hash-nao-muda-com-dev 0 "$(frentes "$R" prompts --conferir "$P"; echo $?)"
+# O README velho não muda o hash e não muda a conferência dos prompts.
+printf 'x\n' >> "$R/$PASTA/README.md"
+confere hash-nao-muda-com-dev "$h_antes" "$(frentes "$R" prompts --hash "$P")"
+confere hash-nao-muda-com-dev 0 "$(frentes "$R" prompts --conferir --so-prompts "$P"; echo $?)"
+
+# ---- validador-ignora-prompt-velho: o validador, o --donos e o --dados dão a mesma saída ----
+V=spec/_fontes/verificar-plano.sh
+saida_val() {
+  (cd "$1" && sh "$V" "docs/plans/$P.md" 2>&1; echo "exit $?"; sh "$V" --donos "docs/plans/$P.md" 2>&1; echo "exit $?"; sh "$V" --dados "docs/plans/$P.md" 2>&1; echo "exit $?")
+}
+R=$T/valida
+repo_com_plano "$R"
+frentes "$R" prompts "$P" > /dev/null
+em_dia=$(saida_val "$R")
+trocar "$R/$PASTA/frente-1/prompt.md" "## Objetivo" "## Objetivo velho"
+rm -f "$R/$PASTA/frente-2/prompt.md"
+mkdir -p "$R/$PASTA/frente-3"
+printf 'sobrou\n' > "$R/$PASTA/frente-3/prompt.md"
+velho=$(saida_val "$R")
+confere validador-ignora-prompt-velho "$em_dia" "$velho"
+case $em_dia in *"exit "*) ok ;; *) falha validador-ignora-prompt-velho "a saída do validador veio vazia" ;; esac
+# Sem prompt nenhum também é igual.
+rm -rf "$R/$PASTA"
+confere validador-ignora-prompt-velho "$em_dia" "$(saida_val "$R")"
+
+# ---- molde-integracao-main: main e master mandam abrir PR; só duas linhas mudam ----
+gera_com_integ() {
+  rm -rf "$T/integ"
+  repo_com_plano "$T/integ"
+  mkdir -p "$T/integ/spec"
+  printf '## Commit e release\n\nintegracao: %s\n' "$1" > "$T/integ/spec/convencoes.md"
+  frentes "$T/integ" prompts "$P" > /dev/null
+}
+gera_com_integ desenv
+cp "$T/integ/$PASTA/frente-1/prompt.md" "$T/prompt-desenv.md"
+for b in main master; do
+  gera_com_integ "$b"
+  pb=$(cat "$T/integ/$PASTA/frente-1/prompt.md")
+  contem molde-integracao-main "abra um PR" "$pb"
+  contem molde-integracao-main "Não envie para \`$b\`: envie o seu branch e abra um PR; o merge é do dono." "$pb"
+  contem molde-integracao-main "o trabalho está num PR para \`$b\`" "$pb"
+  nao_contem molde-integracao-main "git push origin HEAD:" "$pb"
+  nao_contem molde-integracao-main "o trabalho está em \`origin/$b\`" "$pb"
+  contem molde-integracao-main "rebase na \`origin/$b\`" "$pb"
+done
+# Só duas linhas do molde mudam entre desenv e main (o nome da branch normalizado).
+gera_com_integ main
+cp "$T/integ/$PASTA/frente-1/prompt.md" "$T/prompt-main.md"
+sed 's/desenv/main/g' "$T/prompt-desenv.md" > "$T/prompt-desenv-main.md"
+dif=$(diff "$T/prompt-desenv-main.md" "$T/integ/$PASTA/frente-1/prompt.md")
+confere molde-integracao-main 2 "$(printf '%s\n' "$dif" | grep -c '^<')"
+confere molde-integracao-main 2 "$(printf '%s\n' "$dif" | grep -c '^>')"
+# E o desenv traz o push.
+contem molde-integracao-main 'git push origin HEAD:desenv' "$(cat "$T/prompt-desenv.md")"
+# A mesma entrada dá o mesmo byte: master normalizado é o main.
+gera_com_integ master
+sed 's/master/main/g' "$T/integ/$PASTA/frente-1/prompt.md" > "$T/prompt-master-main.md"
+if cmp -s "$T/prompt-master-main.md" "$T/prompt-main.md"; then ok; else falha molde-integracao-main "o master normalizado não dá o byte do main"; fi
+
+# ---- plano-ignorado e conferir-plano-ignorado: o plano, ou só a pasta, fora do git ----
+for ign in "docs/plans/$P.md" "docs/plans/$P/"; do
+  R=$T/ignorado
+  novo_repo "$R"
+  printf '%s\n' "$ign" > "$R/.gitignore"
+  plano_md > "$R/docs/plans/$P.md"
+  git -C "$R" add -A
+  git -C "$R" commit -q -m "ignora" --allow-empty
+  saida=$(frentes "$R" prompts "$P")
+  cod=$?
+  confere plano-ignorado 1 "$cod"
+  contem plano-ignorado "versionada" "$saida"
+  [ -e "$R/$PASTA" ] && falha plano-ignorado "gravou a pasta com o plano ignorado ($ign)" || ok
+  frentes "$R" prompts --hash "$P" > /dev/null
+  confere plano-ignorado 1 "$?"
+  saida=$(frentes "$R" prompts --conferir "$P")
+  cod=$?
+  confere conferir-plano-ignorado 0 "$cod"
+  contem conferir-plano-ignorado "plano fora do git" "$saida"
+done
+
+# ---- raiz com espaço no caminho e plano por caminho ----
+R="$T/com espaco"
+repo_com_plano "$R"
+saida=$(frentes "$R" prompts "docs/plans/$P.md")
+confere raiz-com-espaco "$PASTA/frente-1/prompt.md
+$PASTA/frente-2/prompt.md" "$saida"
+confere raiz-com-espaco "" "$(frentes "$R" prompts --conferir "$P")"
+
+printf '%d caso(s): %d passaram, %d falharam\n' "$((passou + falhou))" "$passou" "$falhou"
+[ "$falhou" -eq 0 ] && exit 0
+printf '%s' "$falhas"
+exit 1

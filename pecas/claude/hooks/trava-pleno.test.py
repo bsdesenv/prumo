@@ -111,6 +111,14 @@ conferir("o pleno desce ao levantamento", passa(agente="levantamento", de="pleno
 conferir("o pleno não chama outro pleno, nem com Decidir",
          barra("Decidir: a janela do limite e o contador", de="pleno", motivo="só se desce"))
 conferir("o pleno não chama o navegador", barra(agente="navegador", de="pleno", motivo="só se desce"))
+conferir("o pleno não chama o juiz",
+         all(barra(agente=j, de="pleno", motivo="só se desce") for j in ("juiz-forte", "juiz-medio")))
+conferir("o juiz-forte não chama ninguém",
+         all(barra(agente=a, de="juiz-forte", motivo="só se desce") for a in ("mecanico", "levantamento", "pleno", "navegador")))
+conferir("o juiz-medio não chama ninguém",
+         all(barra(agente=a, de="juiz-medio", motivo="só se desce") for a in ("mecanico", "levantamento", "pleno", "navegador")))
+conferir("o condutor não chama o mecanico", barra(agente="mecanico", de="condutor", motivo="só se desce"))
+conferir("o condutor chama a etapa", passa(agente="etapa", de="condutor"))
 conferir("o pleno não chama agente sem tipo", barra(agente=None, de="pleno", motivo="só se desce"))
 conferir("o mecanico não chama ninguém", barra(agente="levantamento", de="mecanico", motivo="último degrau"))
 conferir("o levantamento não chama ninguém", barra(agente="mecanico", de="levantamento", motivo="último degrau"))
@@ -130,7 +138,7 @@ if os.path.exists(VIZINHO):
              travas and all(h.get("onFailure") == "block" for h in travas))
 
 falhas = [nome for nome, ok in casos if not ok]
-for nome in falhas:
-    print(f"  falhou: {nome}")
+for nome, ok in casos:
+    print(f"  ok     {nome}" if ok else f"  falhou: {nome}")
 print(f"trava-pleno: {len(casos) - len(falhas)} passaram, {len(falhas)} falharam")
 sys.exit(1 if falhas else 0)

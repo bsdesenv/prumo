@@ -1,0 +1,266 @@
+#!/bin/sh
+# Registro da frente da sessão (D4): grava e mostra a frente deste checkout.
+# Chamado pela casca frentes.sh, que passa o subcomando ("frente") como primeiro argumento.
+#
+#   frente <plano> [<n>] [--nome <nome>]   grava e imprime "frente <frente> (plano <plano>)", saída 0
+#   frente                                 mostra o registro que vale (4 chaves), saída 0, ou
+#                                          "sem frente gravada" e saída 1
+#
+# O registro é o arquivo `prumo-frente` no caminho de `git rev-parse --git-path prumo-frente`:
+# por checkout e por worktree, fora da árvore e fora do git. Quatro chaves, uma por linha:
+# `plano:` (caminho a partir da raiz), `frente:`, `lido:` (ddmmaa-hhmm, a marca do `comunicados`)
+# e `dev:`. Vale como sem frente gravada o registro de plano que já não está aberto, de frente
+# sem tarefa aberta, ou de ex-dono (o `dev:` difere do `dev_<n>` preenchido em `origin/<integracao>`).
+#
+# Portabilidade (Linux e macOS): POSIX sh e awk, LC_ALL=C, sem `sed -i`, sem `readlink -f`,
+# sem `mktemp` sem molde, caminhos físicos (`pwd -P`: no macOS /var é /private/var), e o dono em
+# origin lido pela ref local já buscada (`git show`), nunca pela rede.
+set -u
+LC_ALL=C
+export LC_ALL
+
+AQUI=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+SCRIPTS=$(CDPATH= cd -- "$AQUI/.." && pwd -P)
+VALIDADOR="$SCRIPTS/verificar-plano.sh"
+TMP=""
+trap '[ -n "$TMP" ] && rm -rf "$TMP"' EXIT
+trap 'exit 1' HUP INT TERM
+
+sub=${1:-}
+[ $# -gt 0 ] && shift
+[ "$sub" = "frente" ] || {
+  echo "registro.sh: só atende o subcomando frente." >&2
+  exit 2
+}
+
+uso() {
+  echo "uso: frentes.sh frente [<plano> [<n>]] [--nome <nome>]" >&2
+  exit 2
+}
+
+TMP=$(mktemp -d "${TMPDIR:-/tmp}/prumo-registro.XXXXXX") || exit 1
+
+# ---- argumentos ----
+nome=""
+np=0
+p1=""
+p2=""
+while [ $# -gt 0 ]; do
+  case $1 in
+    --nome)
+      [ $# -ge 2 ] || uso
+      nome=$2
+      shift 2
+      ;;
+    -*) uso ;;
+    *)
+      np=$((np + 1))
+      case $np in
+        1) p1=$1 ;;
+        2) p2=$1 ;;
+        *) uso ;;
+      esac
+      shift
+      ;;
+  esac
+done
+[ "$np" -eq 0 ] && [ -n "$nome" ] && uso
+
+# A planta do chão: raiz do checkout, caminho do registro e branch de integração.
+RAIZ=$(git rev-parse --show-toplevel 2>/dev/null) && RAIZ=$(CDPATH= cd -- "$RAIZ" && pwd -P) || RAIZ=""
+if [ -z "$RAIZ" ]; then
+  if [ "$np" -eq 0 ]; then
+    echo "sem frente gravada"
+    exit 1
+  fi
+  echo "frente: fora de um repositório git." >&2
+  exit 2
+fi
+REG=$(git -C "$RAIZ" rev-parse --git-path prumo-frente 2>/dev/null) || REG=""
+case $REG in
+  "") echo "frente: não achei o caminho do registro." >&2; exit 2 ;;
+  /*) ;;
+  *) REG="$RAIZ/$REG" ;;
+esac
+
+# `integracao:` do convencoes.md (padrão desenv).
+INTEG=""
+if [ -f "$RAIZ/spec/convencoes.md" ]; then
+  INTEG=$(awk '/^integracao:/ { sub(/^integracao:[ \t]*/, ""); sub(/[ \t\r]+$/, ""); print; exit }' "$RAIZ/spec/convencoes.md")
+fi
+{ [ -n "$INTEG" ] && [ "$INTEG" != "-" ]; } || INTEG=desenv
+
+# Argumento do plano, já resolvido contra o diretório de quem chamou (antes do cd).
+arg_plano=""
+if [ -n "$p1" ]; then
+  case $p1 in
+    *.md)
+      if [ -f "$p1" ]; then
+        arg_plano="$(CDPATH= cd -- "$(dirname -- "$p1")" && pwd -P)/$(basename -- "$p1")"
+      fi
+      ;;
+  esac
+fi
+cd "$RAIZ" || exit 1
+
+# Acha o plano por nome (docs/plans/<nome>.md ou spec/features/<nome>.md) ou por caminho.
+# Define PLANO_ABS, PLANO_REL (a partir da raiz) e PLANO (o nome sem .md).
+achar_plano() {
+  PLANO_ABS=""
+  if [ -n "$arg_plano" ]; then
+    PLANO_ABS=$arg_plano
+  else
+    nm=${1%.md}
+    for d in docs/plans spec/features; do
+      if [ -f "$RAIZ/$d/$nm.md" ]; then
+        PLANO_ABS="$RAIZ/$d/$nm.md"
+        break
+      fi
+    done
+  fi
+  [ -n "$PLANO_ABS" ] || return 1
+  case $PLANO_ABS in
+    "$RAIZ"/*) PLANO_REL=${PLANO_ABS#"$RAIZ"/} ;;
+    *) PLANO_REL=$PLANO_ABS ;;
+  esac
+  PLANO=$(basename -- "$PLANO_ABS")
+  PLANO=${PLANO%.md}
+  return 0
+}
+
+# O que o validador entrega (item 5): devs, aberto e as tarefas. Escreve no arquivo dado.
+dados_de() {
+  sh "$VALIDADOR" --dados "$1" > "$2" 2>/dev/null
+}
+
+# O dono da frente n em origin/<integracao>, pela ref local já buscada (sem fetch). Vazio quando
+# não há origin, plano lá, ou dev_<n> preenchido.
+dono_em_origem() {
+  rel=$1
+  n=$2
+  git -C "$RAIZ" rev-parse -q --verify "refs/remotes/origin/$INTEG^{commit}" > /dev/null 2>&1 || return 0
+  git -C "$RAIZ" show "refs/remotes/origin/$INTEG:$rel" > "$TMP/origem.md" 2> /dev/null || return 0
+  dados_de "$TMP/origem.md" "$TMP/origem.d" || return 0
+  d=$(awk -F'\t' -v n="$n" '$1 == "dev" && $2 == n { print $3; exit }' "$TMP/origem.d")
+  [ "$d" = "-" ] && d=""
+  printf '%s' "$d"
+}
+
+# Lê as quatro chaves do registro nas variáveis R_*.
+ler_registro() {
+  R_PLANO=""
+  R_FRENTE=""
+  R_LIDO=""
+  R_DEV=""
+  [ -f "$REG" ] || return 1
+  R_PLANO=$(sed -n 's/^plano:[ ]*//p' "$REG" | head -1)
+  R_FRENTE=$(sed -n 's/^frente:[ ]*//p' "$REG" | head -1)
+  R_LIDO=$(sed -n 's/^lido:[ ]*//p' "$REG" | head -1)
+  R_DEV=$(sed -n 's/^dev:[ ]*//p' "$REG" | head -1)
+  { [ -n "$R_PLANO" ] && [ -n "$R_FRENTE" ]; } || return 1
+  return 0
+}
+
+# O registro lido vale (item 3 de ## Contratos)? 0 quando sim.
+registro_vale() {
+  [ -f "$RAIZ/$R_PLANO" ] || return 1
+  dados_de "$RAIZ/$R_PLANO" "$TMP/reg.d" || return 1
+  [ "$(awk -F'\t' '$1 == "aberto" { print $2 }' "$TMP/reg.d")" = "sim" ] || return 1
+  rp=$(basename -- "$R_PLANO")
+  rp=${rp%.md}
+  rdevs=$(awk -F'\t' '$1 == "devs" { print $2 }' "$TMP/reg.d")
+  if [ "${rdevs:-1}" -ge 2 ] 2> /dev/null; then
+    [ "${R_FRENTE%.*}" = "$rp" ] && [ "$R_FRENTE" != "${R_FRENTE%.*}" ] || return 1
+    rn=${R_FRENTE##*.}
+    case $rn in "" | *[!0-9]*) return 1 ;; esac
+  else
+    [ "$R_FRENTE" = "$rp" ] || return 1
+    rn=""
+  fi
+  # Tarefa aberta da frente: o status mora no título da tarefa no plano, não no --dados.
+  awk '/^### T-[0-9]+ / { id = $2; s = $0; if (match(s, /\[[a-z-]+\][ \t\r]*$/)) { s = substr(s, RSTART + 1); sub(/\].*$/, "", s); print id "\t" s } }' \
+    "$RAIZ/$R_PLANO" > "$TMP/status.tsv"
+  abertas=$(awk -F'\t' -v n="$rn" '
+    NR == FNR { st[$1] = $2; next }
+    $1 == "tarefa" && (n == "" || $5 == n) && st[$2] != "concluida" { c++ }
+    END { print c + 0 }' "$TMP/status.tsv" "$TMP/reg.d")
+  [ "$abertas" -gt 0 ] || return 1
+  # Ex-dono: o dev: gravado difere do dev_<n> de origin/<integracao>.
+  if [ -n "$rn" ] && [ "$rn" -ge 1 ]; then
+    od=$(dono_em_origem "$R_PLANO" "$rn")
+    if [ -n "$od" ] && [ "$od" != "$R_DEV" ]; then
+      return 1
+    fi
+  fi
+  return 0
+}
+
+# ---- frente sem argumento: mostra o registro que vale ----
+if [ "$np" -eq 0 ]; then
+  if ler_registro && registro_vale; then
+    printf 'plano: %s\nfrente: %s\nlido: %s\ndev: %s\n' "$R_PLANO" "$R_FRENTE" "$R_LIDO" "$R_DEV"
+    exit 0
+  fi
+  echo "sem frente gravada"
+  exit 1
+fi
+
+# ---- frente <plano> [<n>]: grava ----
+achar_plano "$p1" || {
+  echo "frente: plano não encontrado: $p1" >&2
+  exit 2
+}
+dados_de "$PLANO_ABS" "$TMP/plano.d" || {
+  echo "frente: $PLANO_REL não tem bloco plano legível (rode o validador)." >&2
+  exit 2
+}
+devs=$(awk -F'\t' '$1 == "devs" { print $2 }' "$TMP/plano.d")
+case $devs in "" | *[!0-9]*) devs=1 ;; esac
+
+if [ "$devs" -ge 2 ]; then
+  if [ -z "$p2" ]; then
+    echo "frente: o plano $PLANO tem devs $devs: diga a frente, de 0 a $devs." >&2
+    exit 2
+  fi
+  case $p2 in "" | *[!0-9]*)
+    echo "frente: <n> deve ser um número de 0 a $devs, e veio $p2." >&2
+    exit 2
+    ;;
+  esac
+  if [ "$p2" -gt "$devs" ]; then
+    echo "frente: <n> fora do intervalo: 0 a $devs, e veio $p2." >&2
+    exit 2
+  fi
+  n=$((p2 + 0))
+  FRENTE="$PLANO.$n"
+else
+  if [ -n "$p2" ]; then
+    echo "frente: o plano $PLANO tem devs 1: a frente é o próprio plano, sem número." >&2
+    exit 2
+  fi
+  n=""
+  FRENTE=$PLANO
+fi
+
+[ -n "$nome" ] || nome=$(git -C "$RAIZ" config user.name 2> /dev/null || true)
+
+# Frente ocupada em origin: outro nome no dev_<n> de origin/<integracao>.
+if [ -n "$n" ] && [ "$n" -ge 1 ]; then
+  od=$(dono_em_origem "$PLANO_REL" "$n")
+  if [ -n "$od" ] && [ "$od" != "$nome" ]; then
+    echo "frente $FRENTE está com $od"
+    exit 1
+  fi
+fi
+
+# A marca de leitura sobrevive a regravar a mesma frente; frente nova começa na marca mais antiga
+# (010100-0000), para o primeiro `comunicados` mostrar tudo o que está aberto para ela.
+lido=010100-0000
+if ler_registro && [ "$R_PLANO" = "$PLANO_REL" ] && [ "$R_FRENTE" = "$FRENTE" ] && [ -n "$R_LIDO" ]; then
+  lido=$R_LIDO
+fi
+
+printf 'plano: %s\nfrente: %s\nlido: %s\ndev: %s\n' "$PLANO_REL" "$FRENTE" "$lido" "$nome" > "$REG.novo.$$" || exit 1
+mv -f "$REG.novo.$$" "$REG" || exit 1
+echo "frente $FRENTE (plano $PLANO)"
+exit 0

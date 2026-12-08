@@ -7,7 +7,10 @@ bloco mal fechado. Esta última checagem existe para o gerador poder falhar.
 """
 import importlib.util
 import os
+import shutil
+import subprocess
 import sys
+import tempfile
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 RAIZ = os.path.dirname(AQUI)
@@ -33,7 +36,7 @@ def ler(rel):
 
 
 mapa = gerar.saidas()
-conferir("a fonte produz 9 cópias: 5 do Claude e 4 do opencode", len(mapa) == 9)
+conferir("a fonte produz 15 cópias: 8 do Claude e 7 do opencode", len(mapa) == 15)
 
 defasadas = [rel for rel, texto in mapa.items() if not os.path.isfile(os.path.join(PECAS, rel)) or ler("pecas/" + rel) != texto]
 conferir("cada cópia bate com a fonte (regenerar não muda nada): " + ", ".join(defasadas), not defasadas)
@@ -108,8 +111,12 @@ def campos_na_ordem(texto, campos):
     return all(p >= 0 for p in pos) and pos == sorted(pos)
 
 
+# Os juízes têm o formato do painel e o caso próprio em tests/juiz.test.py: as duas checagens abaixo pulam os dois.
+JUIZES = ("juiz-forte", "juiz-medio")
+EXECUTORES = [rel for rel in mapa if rel.split("/")[-1][:-3] not in JUIZES]
+
 formato_ruim = []
-for rel in mapa:
+for rel in EXECUTORES:
     nome = rel.split("/")[-1][:-3]
     campos = ("STATUS", "ACHADOS", "PROVA", "DESVIOS", "RESTA") if nome == "levantamento" else ("STATUS", "FEITO", "PROVA", "DESVIOS", "RESTA")
     secao = secao_retorno(ler("pecas/" + rel))
@@ -118,7 +125,7 @@ for rel in mapa:
 conferir("formato: a seção ## Retorno tem 15 linhas e os campos na ordem (ACHADOS no levantamento): " + ", ".join(formato_ruim), not formato_ruim)
 
 # Regras de execução (D4). a) nos 4 executores; b) só o pleno; c) o mecanico e o pleno.
-sem_a = [rel for rel in mapa if "Nada fora do critério" not in ler("pecas/" + rel) or "vai a `RESTA`" not in ler("pecas/" + rel)]
+sem_a = [rel for rel in EXECUTORES if "Nada fora do critério"not in ler("pecas/" + rel) or "vai a `RESTA`" not in ler("pecas/" + rel)]
 conferir("regra a: as cópias trazem 'Nada fora do critério' e 'vai a `RESTA`': " + ", ".join(sem_a), not sem_a)
 
 sem_b = [f"{r}/pleno" for r in gerar.RUNTIMES if "vira teste antes do código" not in ler(f"pecas/{r}/agents/pleno.md")]
@@ -157,6 +164,104 @@ conferir("mutação: sem a frase de RESTA, a repetição não volta em RESTA",
          not resta_com_o_molde_no_item_2(PLENO["opencode"].replace(SEM_SUBAGENTE_ANINHADO, "")))
 conferir("mutação: a frase de RESTA fora do item 2 não vale",
          not resta_com_o_molde_no_item_2(PLENO["opencode"].replace(SEM_SUBAGENTE_ANINHADO, "") + SEM_SUBAGENTE_ANINHADO + "\n"))
+
+# O --help e o argumento desconhecido não gravam. A prova é por subprocesso numa cópia do kit com as saídas
+# desatualizadas (uma alterada, uma apagada, uma sobrando): se o gerador gravasse, a cópia mudaria.
+def foto(pasta):
+    """{caminho relativo: bytes} de tudo na pasta, para provar que nada mudou."""
+    saida = {}
+    for d, _, fs in os.walk(pasta):
+        for f in fs:
+            with open(os.path.join(d, f), "rb") as g:
+                saida[os.path.relpath(os.path.join(d, f), pasta)] = g.read()
+    return saida
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    kit = os.path.join(tmp, "kit")
+    os.makedirs(os.path.join(kit, "manutencao"))
+    shutil.copy(os.path.join(RAIZ, "manutencao", "gerar-agentes.py"), os.path.join(kit, "manutencao"))
+    shutil.copytree(os.path.join(RAIZ, "manutencao", "agentes"), os.path.join(kit, "manutencao", "agentes"))
+    for runtime in gerar.RUNTIMES:
+        shutil.copytree(os.path.join(PECAS, runtime, "agents"), os.path.join(kit, "pecas", runtime, "agents"))
+    copia = os.path.join(kit, "manutencao", "gerar-agentes.py")
+    agentes_claude = os.path.join(kit, "pecas", "claude", "agents")
+    with open(os.path.join(agentes_claude, "pleno.md"), "a", encoding="utf-8") as f:
+        f.write("desatualizado\n")
+    os.remove(os.path.join(agentes_claude, "mecanico.md"))
+    with open(os.path.join(agentes_claude, "sobra.md"), "w", encoding="utf-8") as f:
+        f.write("sem fonte\n")
+    antes = foto(kit)
+
+    def na_copia(*args):
+        return subprocess.run([sys.executable, copia, *args], capture_output=True, text=True, cwd=tmp)
+
+    def intacto():
+        return foto(kit) == antes
+
+    conferir("controle: a cópia está desatualizada e o --verificar sai 1 sem gravar",
+             na_copia("--verificar").returncode == 1 and intacto())
+
+    ajuda = [na_copia(*a) for a in (("--help",), ("-h",), ("--verificar", "--help"), ("--help", "--zzz"))]
+    conferir("help-nao-grava: --help e -h saem 0, imprimem o uso e não gravam nada",
+             all(p.returncode == 0 and "Uso, da raiz do kit:" in p.stdout and "--verificar" in p.stdout
+                 and not any(l.startswith("gerado ") for l in p.stdout.splitlines()) and p.stderr == "" for p in ajuda) and intacto())
+
+    recusas = [na_copia(*a) for a in (("--zzz",), ("zzz",), ("--verificar", "--zzz"), ("--conferir",))]
+    conferir("argumento-desconhecido-sai-2: sai 2, diz o argumento e o uso, sem traceback e sem gravar",
+             all(p.returncode == 2 and "argumento desconhecido" in p.stderr and "Uso, da raiz do kit:" in p.stderr
+                 and "Traceback" not in p.stderr and p.stdout == "" for p in recusas) and intacto())
+
+    gravou = na_copia().stdout.count("gerado ")
+    os.remove(os.path.join(agentes_claude, "sobra.md"))  # o gerador grava, não apaga: a sobra é de quem edita
+    conferir("as opções de hoje seguem: sem argumento grava as 15 saídas e o --verificar passa a sair 0",
+             gravou == 15 and na_copia("--verificar").returncode == 0)
+
+# D12: um corpo, dois agentes. Numa fonte temporária: o corpo juiz.md, sem cabeçalho, não gera saída, e juiz-forte e
+# juiz-medio saem dele, cada um com o próprio cabeçalho por runtime. A fonte real não é tocada.
+CORPO_JUIZ = (
+    "# Juiz\n"
+    "Corpo único.\n"
+    "<!--so claude-->\nSó no Claude.\n<!--/so claude-->\n"
+    "<!--so opencode-->\nSó no OpenCode.\n<!--/so opencode-->\n"
+)
+fonte_real = gerar.FONTE
+with tempfile.TemporaryDirectory() as tmp:
+    try:
+        gerar.FONTE = tmp
+        for runtime in gerar.RUNTIMES:
+            pasta = os.path.join(tmp, "frontmatter", runtime)
+            os.makedirs(pasta)
+            for nome, modelo in (("juiz-forte", "forte"), ("juiz-medio", "medio")):
+                with open(os.path.join(pasta, nome + ".yml"), "w", encoding="utf-8") as f:
+                    f.write(f"---\nname: {nome}\nmodel: {modelo}\n---\n")
+        with open(os.path.join(tmp, "juiz.md"), "w", encoding="utf-8") as f:
+            f.write(CORPO_JUIZ)
+        mapa_juiz = gerar.saidas()
+        sem_cabecalho = gerar.gerar("claude", "juiz") is None and gerar.gerar("opencode", "juiz") is None
+    finally:
+        gerar.FONTE = fonte_real
+
+esperado = {f"{rt}/agents/{n}.md" for rt in gerar.RUNTIMES for n in ("juiz-forte", "juiz-medio")}
+conferir("gerador: o corpo sem cabeçalho não gera saída", sem_cabecalho and set(mapa_juiz) == esperado)
+
+
+def corpo_de(rt, nome):
+    return mapa_juiz[f"{rt}/agents/{nome}.md"].split(gerar.NOTA)[1]
+
+
+saiu_dois = set(mapa_juiz) == esperado
+um_corpo = saiu_dois and all(
+    corpo_de(rt, "juiz-forte") == corpo_de(rt, "juiz-medio") and "Corpo único." in corpo_de(rt, "juiz-forte")
+    and ("Só no Claude." in corpo_de(rt, "juiz-forte")) == (rt == "claude")
+    and ("Só no OpenCode." in corpo_de(rt, "juiz-forte")) == (rt == "opencode")
+    and mapa_juiz[f"{rt}/agents/juiz-forte.md"].startswith("---\nname: juiz-forte\nmodel: forte\n---\n")
+    and mapa_juiz[f"{rt}/agents/juiz-medio.md"].startswith("---\nname: juiz-medio\nmodel: medio\n---\n")
+    for rt in gerar.RUNTIMES
+)
+conferir("gerador: um corpo compartilhado gera dois agentes", um_corpo)
+conferir("gerador: a tabela CORPO_COMPARTILHADO é a da D12",
+         gerar.CORPO_COMPARTILHADO == {"juiz-forte": "juiz", "juiz-medio": "juiz"})
 
 print(f"agentes: {len(falhas)} falha(s)")
 sys.exit(1 if falhas else 0)

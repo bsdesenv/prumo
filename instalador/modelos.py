@@ -46,10 +46,15 @@ ORIGENS_EXPLICITAS = ("flag", "tty")
 AGENTES_POR_PAPEL = {
     "claude": {".claude/agents/mecanico.md": "leve", ".claude/agents/navegador.md": "leve",
                ".claude/agents/levantamento.md": "leve", ".claude/agents/pleno.md": "pleno",
-               ".claude/agents/etapa.md": "principal"},
+               ".claude/agents/etapa.md": "principal", ".claude/agents/condutor.md": "pleno",
+               ".claude/agents/juiz-forte.md": "principal", ".claude/agents/juiz-medio.md": "pleno"},
     "opencode": {".opencode/agents/mecanico.md": "leve", ".opencode/agents/navegador.md": "leve",
-                 ".opencode/agents/pleno.md": "pleno", ".opencode/agents/etapa.md": "principal"},
+                 ".opencode/agents/pleno.md": "pleno", ".opencode/agents/etapa.md": "principal",
+                 ".opencode/agents/condutor.md": "pleno", ".opencode/agents/juiz-forte.md": "pleno",
+                 ".opencode/agents/juiz-medio.md": "principal"},
 }
+# Os juízes seguem a D10 de 051226-7: o juiz-forte fica no papel do modelo forte de cada harness (o
+# principal no Claude, o pleno no opencode); o juiz-medio, no outro papel.
 
 
 def binario_opencode():
@@ -128,9 +133,10 @@ def _degrau_claude(valor):
 def avisos(por_runtime):
     """Os avisos dos modelos resolvidos, sem bloquear, uma frase por achado, com o comando de
     correção: degrau invertido no Claude (o tier do leve acima do do pleno, legível no próprio
-    nome) e degraus fundidos (o mesmo id no leve e no pleno). Entre provedores o kit não tem
-    tabela de força e não avisa o que não sabe: as respostas ficam lado a lado no resumo, e
-    quem decide é o dev. Frases sem prefixo; quem imprime colore."""
+    nome), degraus fundidos (o mesmo id no leve e no pleno) e juízes fundidos (o mesmo id no
+    principal e no pleno: o juiz-forte e o juiz-medio ficam iguais, D13). Entre provedores o kit
+    não tem tabela de força e não avisa o que não sabe: as respostas ficam lado a lado no resumo,
+    e quem decide é o dev. Frases sem prefixo; quem imprime colore."""
     avisos = []
     for papel, valor in sorted((por_runtime.get("claude") or {}).items()):
         if isinstance(valor, str) and valor and not conhecido_claude(valor, papel):
@@ -138,7 +144,12 @@ def avisos(por_runtime):
                           "modelo no seu provedor ou gateway (ARN do Bedrock, implantação do Foundry); "
                           "confira, porque o Claude Code só acusa na primeira chamada" % (papel, valor))
     for runtime, escolhas in por_runtime.items():
-        leve, pleno = escolhas.get("leve"), escolhas.get("pleno")
+        principal, pleno = escolhas.get("principal"), escolhas.get("pleno")
+        if principal and principal == pleno:
+            avisos.append("aviso: %s: o mesmo modelo no principal e no pleno (%s): o juiz-forte e o juiz-medio "
+                          "ficam iguais, e o juiz roda no modelo do autor; corrigir com --modelo "
+                          "%s:principal=ID ou --modelo %s:pleno=ID" % (runtime, principal, runtime, runtime))
+        leve = escolhas.get("leve")
         if not (leve and pleno):
             continue
         if leve == pleno:

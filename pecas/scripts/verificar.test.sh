@@ -98,6 +98,15 @@ fi
 # A fixture de plano declara em `<!-- espera: ... -->` o que a saida traz: a etapa, o lote, o motivo
 # da falha. So o codigo de saida deixava o calculo das etapas sem teste nenhum.
 if [ -f "$DIR/verificar-plano.sh" ]; then
+  # Cada fixture de plano roda numa pasta so dela, com `.git`: o validador confere o plano contra os
+  # outros planos abertos da pasta (T-910), e as fixtures de fixtures/plano/ escrevem os mesmos arquivos
+  # e repetem os mesmos ids. Muda o ambiente, nao o que cada caso prova.
+  ISOLADO=$(mktemp -d)
+  isolar() {
+    mkdir -p "$ISOLADO/$(basename "$1" .md)/.git"
+    cp "$1" "$ISOLADO/$(basename "$1" .md)/"
+    printf '%s\n' "$ISOLADO/$(basename "$1" .md)/$(basename "$1")"
+  }
   for f in "$DIR"/fixtures/plano/*.md; do
     [ -f "$f" ] || continue
     # As `degrau-*` nao levam o prefixo: o codigo esperado de cada uma esta no bloco logo abaixo.
@@ -109,7 +118,7 @@ if [ -f "$DIR/verificar-plano.sh" ]; then
 "
       continue
     fi
-    conferir "$DIR"/verificar-plano.sh "$f" "$espera"
+    conferir "$DIR"/verificar-plano.sh "$(isolar "$f")" "$espera"
   done
 
   # O degrau (D3 a D5 do plano o-leve-primeiro): a pergunta do `decidir` e o tamanho do `pleno`. Cada
@@ -124,7 +133,9 @@ if [ -f "$DIR/verificar-plano.sh" ]; then
 "
       return
     fi
-    conferir "$DIR"/verificar-plano.sh "$f" "$espera" "$2" "$(sed -n 's/^<!-- sem: \(.*\) -->$/\1/p' "$f")"
+    alvo_do_caso=$f
+    [ -n "${3:-}" ] || alvo_do_caso=$(isolar "$f")
+    conferir "$DIR"/verificar-plano.sh "$alvo_do_caso" "$espera" "$2" "$(sed -n 's/^<!-- sem: \(.*\) -->$/\1/p' "$f")"
   }
   degrau_caso degrau-sem-alternativa 1
   degrau_caso degrau-ok 0
@@ -150,6 +161,837 @@ if [ -f "$DIR/verificar-plano.sh" ]; then
   degrau_projeto . docs/plans
   # Subprojeto: o `spec/_fontes` vem antes do `.git` de cima.
   degrau_projeto app spec/features
+
+  # O painel de juizes e o achado mecanico (T-1508, AC-1504 e AC-1509). Cada caso monta em mktemp um
+  # projeto com `.git`, e o plano `docs/plans/caso.md` nasce de um `printf`, porque o caso e a tarefa e o
+  # arquivo que ela escreve, nao uma fixture: `gp_t` faz uma tarefa, `gp_plano` o plano em torno delas e
+  # `gp_conf` confere codigo e saida.
+  GP_MARCA='<!-- Gerado por manutencao/gerar-agentes.py a partir de manutencao/agentes/. Editar a fonte, não esta cópia. -->'
+  gp_novo() { gp_d=$(mktemp -d); mkdir -p "$gp_d/.git" "$gp_d/docs/plans"; }
+  gp_fim() { rm -r "$gp_d"; }
+  gp_arq() { mkdir -p "$(dirname "$gp_d/$1")"; cat > "$gp_d/$1"; }
+  gp_t() { # id escreve [possui] [decidir] [verifica] [status]: com decidir, a tarefa e do pleno
+    gp_ex=mecanico
+    [ "${4:--}" = - ] || gp_ex=pleno
+    printf '\n### %s — Tarefa %s [%s]\n- refs: AC-001\n- depende: -\n- escreve: %s\n- possui: %s\n- le: -\n- contexto: -\n- prova: ok\n- verifica: %s\n- executor: %s\n- decidir: %s\n' \
+      "$1" "$1" "${6:-pendente}" "$2" "${3:--}" "${5:-sh teste.sh}" "$gp_ex" "${4:--}"
+  }
+  gp_plano() { # tarefas [item de verificacao do AC, com as crases]
+    gp_item=${2:-}
+    [ -n "$gp_item" ] || gp_item='`sh teste.sh`'
+    printf '# Feature: caso\n\n> status: aprovado\n\n## Histórias\n\n#### AC-001 — Critério\n\n- **Então** o resultado aparece\n\nVerificação:\n1. %s\n\n## Grafo de execução\n\n```plano\nlimite: 3\ndevs: 1\njustificativa: caso\nparada: parar\n\n%s\n```\n' \
+      "$gp_item" "$1" > "$gp_d/docs/plans/caso.md"
+  }
+  gp_conf() { # nome codigo espera [proibido]: a saida do caso.md traz a linha `espera`, e nao traz `proibido`
+    saida=$(sh "$DIR"/verificar-plano.sh "$gp_d/docs/plans/caso.md" 2>&1)
+    obtido=$?
+    faltou=""
+    printf '%s\n' "$saida" | grep -qF -- "$3" || faltou=$3
+    if [ -n "${4:-}" ] && printf '%s\n' "$saida" | grep -qF -- "$4"; then faltou="(nao devia sair) $4"; fi
+    if [ "$obtido" -eq "$2" ] && [ -z "$faltou" ]; then
+      passou=$((passou + 1))
+    else
+      falhou=$((falhou + 1))
+      falhas="${falhas}  $1: esperava sair $2, saiu $obtido; faltou: $faltou
+$saida
+"
+    fi
+  }
+  gp_copia() { printf -- '---\nname: x\n---\n%s\n\n# Corpo\n\n## Seção\n' "$GP_MARCA" | gp_arq "$1"; }
+
+  # O painel: um juiz por lente, calculado do `decidir:`, do `possui:` e do `escreve:`.
+  gp_novo
+  gp_plano "$(gp_t T-001 src/a.ts - 'pergunta: A | B')"
+  gp_conf "painel: decidir dá coerência e execução" 0 'painel: 1 juiz · coerência e execução (T-001)' 'trava e segurança'
+  gp_plano "$(gp_t T-001 src/a.ts contrato-a)"
+  gp_conf "painel: possui dá coerência e execução" 0 'painel: 1 juiz · coerência e execução (T-001)' 'trava e segurança'
+  gp_plano "$(gp_t T-001 pecas/claude/hooks/trava-x.py)"
+  gp_conf "painel: escreve em hooks/ dá trava e segurança" 0 'painel: 1 juiz · trava e segurança (T-001)' 'coerência e execução'
+  gp_plano "$(gp_t T-001 pecas/scripts/verificar-x.sh)"
+  gp_conf "painel: escreve em verificar-*.sh dá trava e segurança" 0 'painel: 1 juiz · trava e segurança (T-001)' 'coerência e execução'
+  gp_plano "$(gp_t T-001 .githooks/pre-commit)$(gp_t T-002 pecas/opencode/plugins/x.js)$(gp_t T-003 .claude/settings.local.json)$(gp_t T-004 opencode.json)$(gp_t T-005 .claude/settings.json)"
+  gp_conf "painel: .githooks/, opencode/plugins/, settings.json, settings.local.json e opencode.json são trava" 0 'painel: 1 juiz · trava e segurança (T-001, T-002, T-003, T-004, T-005)'
+  gp_plano "$(gp_t T-001 pecas/scripts/verificar.test.sh)$(gp_t T-002 src/hooks-x/a.ts)$(gp_t T-003 src/settings.json.md)"
+  gp_conf "painel: nenhum juiz (mecânica e texto) sem o cabeçalho de trava" 0 'painel: nenhum juiz (mecânica e texto)'
+  gp_plano "$(gp_t T-001 src/a.ts)$(gp_t T-002 docs/b.md)"
+  gp_conf "painel: nenhum juiz (mecânica e texto) na tarefa mecânica" 0 'painel: nenhum juiz (mecânica e texto)'
+  gp_plano "$(gp_t T-001 .githooks/a)$(gp_t T-002 .githooks/b)$(gp_t T-003 pecas/claude/hooks/c.py)"
+  gp_conf "painel: três tarefas de trava dão um juiz" 0 'painel: 1 juiz · trava e segurança (T-001, T-002, T-003)'
+  gp_plano "$(gp_t T-001 src/a.ts - 'pergunta: A | B')$(gp_t T-002 .claude/settings.json c-b)$(gp_t T-003 src/c.ts)"
+  gp_conf "painel: as duas lentes dão dois juízes" 0 'painel: 2 juízes · coerência e execução (T-001, T-002) · trava e segurança (T-002)'
+  gp_fim
+
+  # `spec/trava.txt` do projeto soma padroes ERE a lista do kit: um por linha, `#` comenta. Sem o arquivo,
+  # so a lista do kit.
+  gp_novo
+  printf '# padroes de trava deste projeto\n\n^db/migrations/   # migracao\nautenticacao\n' | gp_arq spec/trava.txt
+  gp_plano "$(gp_t T-001 db/migrations/001.sql)$(gp_t T-002 src/autenticacao/login.ts)$(gp_t T-003 src/ok.ts)$(gp_t T-004 src/db/migrations/x.sql)"
+  gp_conf "painel: padrão de spec/trava.txt soma à lista do kit" 0 'painel: 1 juiz · trava e segurança (T-001, T-002)'
+  gp_plano "$(gp_t T-001 pecas/claude/hooks/a.py)"
+  gp_conf "painel: spec/trava.txt não tira a lista do kit" 0 'painel: 1 juiz · trava e segurança (T-001)'
+  gp_fim
+  gp_novo
+  gp_plano "$(gp_t T-001 db/migrations/001.sql)$(gp_t T-002 src/autenticacao/login.ts)"
+  gp_conf "painel: sem spec/trava.txt só a lista do kit" 0 'painel: nenhum juiz (mecânica e texto)'
+  gp_fim
+
+  # D17, a marca de gerado: `escreve:` em arquivo com a marca e erro, salvo se a mesma tarefa escreve na
+  # fonte. A fonte da marca e o diretorio `manutencao/agentes/`.
+  gp_novo
+  printf 'corpo do juiz\n' | gp_arq manutencao/agentes/etapa.md
+  printf 'name: etapa\n' | gp_arq manutencao/agentes/frontmatter/claude/etapa.yml
+  printf 'name: etapa\n' | gp_arq manutencao/agentes-x/etapa.md
+  gp_copia pecas/claude/agents/etapa.md
+  gp_copia pecas/opencode/agents/etapa.md
+  gp_plano "$(gp_t T-001 pecas/claude/agents/etapa.md)"
+  gp_conf "escreve em arquivo gerado: a cópia sem a fonte" 1 'T-001: escreve em arquivo gerado: pecas/claude/agents/etapa.md (edite manutencao/agentes/)'
+  gp_plano "$(gp_t T-001 manutencao/agentes/etapa.md,pecas/claude/agents/etapa.md,pecas/opencode/agents/etapa.md)"
+  gp_conf "escreve na fonte e na cópia: a regeração passa" 0 'plano ok' 'escreve em arquivo gerado'
+  gp_plano "$(gp_t T-001 manutencao/agentes/frontmatter/claude/etapa.yml,pecas/claude/agents/etapa.md,pecas/opencode/agents/etapa.md)"
+  gp_conf "escreve sob o diretório da marca conta como escrever na fonte" 0 'plano ok' 'escreve em arquivo gerado'
+  gp_plano "$(gp_t T-001 manutencao/agentes-x/etapa.md,pecas/claude/agents/etapa.md)"
+  gp_conf "manutencao/agentes-x/ não é a fonte" 1 'escreve em arquivo gerado: pecas/claude/agents/etapa.md (edite manutencao/agentes/)'
+  gp_plano "$(gp_t T-001 manutencao/agentes/etapa.md)$(gp_t T-002 pecas/claude/agents/etapa.md)"
+  gp_conf "a fonte em outra tarefa não vale" 1 'T-002: escreve em arquivo gerado: pecas/claude/agents/etapa.md'
+  gp_plano "$(gp_t T-001 pecas/claude/agents/etapa.md - - sh\ teste.sh concluida)"
+  gp_conf "tarefa concluída fica de fora da marca" 0 'plano ok' 'escreve em arquivo gerado'
+  gp_plano "$(gp_t T-001 manutencao/agentes)"
+  gp_conf "escreve em pasta sem a barra não quebra a leitura da marca" 0 'plano ok'
+  # A pasta no `escreve` escreve cada arquivo dela: o que traz a marca pede a fonte, como o arquivo.
+  gp_plano "$(gp_t T-001 pecas/claude/agents)"
+  gp_conf "pasta com cópia gerada no escreve, sem a fonte, dá erro" 1 'T-001: escreve em arquivo gerado: pecas/claude/agents/etapa.md (edite manutencao/agentes/)'
+  gp_plano "$(gp_t T-001 pecas/claude/agents/)"
+  gp_conf "pasta com barra e com cópia gerada no escreve, sem a fonte, dá erro" 1 'T-001: escreve em arquivo gerado: pecas/claude/agents/etapa.md (edite manutencao/agentes/)'
+  gp_plano "$(gp_t T-001 pecas/claude/agents/,manutencao/agentes/)"
+  gp_conf "pasta com cópia gerada e a fonte na mesma tarefa passa" 0 'plano ok' 'escreve em arquivo gerado'
+  gp_plano "$(gp_t T-001 pecas/claude/agents)$(gp_t T-002 manutencao/agentes/etapa.md)"
+  gp_conf "pasta com cópia gerada e a fonte em outra tarefa dá erro" 1 'T-001: escreve em arquivo gerado: pecas/claude/agents/etapa.md'
+  gp_plano "$(gp_t T-001 pecas/claude/agents - - sh\ teste.sh concluida)"
+  gp_conf "pasta com cópia gerada, tarefa concluída, fica de fora" 0 'plano ok' 'escreve em arquivo gerado'
+  gp_plano "$(gp_t T-001 pecas/claude/agents/etapa.md,manutencao/agentes)"
+  gp_conf "a fonte escrita como pasta sem a barra conta como escrever na fonte" 0 'plano ok' 'escreve em arquivo gerado'
+  gp_fim
+
+  # A marca e a linha que COMECA por `<!-- Gerado por`, em qualquer ponto antes do primeiro `## `: nao
+  # ha janela fixa. A linha que so a cita, e a marca depois do primeiro `## `, nao contam.
+  gp_novo
+  { gp_i=1; while [ "$gp_i" -le 30 ]; do printf 'linha %s do cabecalho\n' "$gp_i"; gp_i=$((gp_i + 1)); done; printf '%s\n\n## Seção\n' "$GP_MARCA"; } | gp_arq pecas/claude/agents/longo.md
+  gp_plano "$(gp_t T-001 pecas/claude/agents/longo.md)"
+  gp_conf "marca depois da linha 25, antes do primeiro ##, dá erro" 1 'T-001: escreve em arquivo gerado: pecas/claude/agents/longo.md (edite manutencao/agentes/)'
+  gp_fim
+  gp_novo
+  printf '# NOTA: as copias levam a marca "%s" e nao se editam\nx = 1\n' "$GP_MARCA" | gp_arq manutencao/gerar-agentes.py
+  printf '# Doc\n\n## Seção\n\n%s\n' "$GP_MARCA" | gp_arq docs/depois-do-titulo.md
+  printf '# Doc\n\n  %s\n' "$GP_MARCA" | gp_arq docs/recuada.md
+  gp_plano "$(gp_t T-001 manutencao/gerar-agentes.py,docs/depois-do-titulo.md,docs/recuada.md)"
+  gp_conf "marca só citada não conta" 0 'plano ok' 'escreve em arquivo gerado'
+  gp_fim
+
+  # D17, o item de verificacao: `grep` sem `!` que le o proprio plano com padrao sem `^` e sem `[` passa
+  # sempre. Nao le o plano o `! grep`, o padrao com `^` ou `[o]`, o `grep` de outro arquivo e o `grep` sobre
+  # a saida de um comando que recebe o plano.
+  gp_novo
+  CASO_ERRO='AC-001: verificação lê o próprio plano com padrão sem âncora: sempre casa'
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep -q "Então" docs/plans/caso.md`'
+  gp_conf "verificação lê o próprio plano: o grep sem ! e sem âncora" 1 "$CASO_ERRO"
+  gp_plano "$(gp_t T-001 src/a.ts)" '`! grep -q "Então" docs/plans/caso.md`'
+  gp_conf "verificação lê o próprio plano: o ! grep passa" 0 'plano ok'
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep -q "^Verificação" docs/plans/caso.md`'
+  gp_conf "verificação lê o próprio plano: o padrão com ^ passa" 0 'plano ok'
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep -q "Verificaçã[o]:" docs/plans/caso.md`'
+  gp_conf "verificação lê o próprio plano: o truque [o] passa" 0 'plano ok'
+  gp_plano "$(gp_t T-001 src/a.ts)" '`sh pecas/scripts/verificar-plano.sh docs/plans/caso.md | grep -q "plano ok"`'
+  gp_conf "verificação lê o próprio plano: o grep sobre a saída de um comando que recebe o plano passa" 0 'plano ok'
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep -q "Então" pecas/scripts/verificar.test.sh`'
+  gp_conf "verificação lê o próprio plano: o grep de outro arquivo passa" 0 'plano ok'
+  gp_plano "$(gp_t T-001 src/a.ts)" '`sh teste.sh && grep -q "Então" docs/plans/caso.md`'
+  gp_conf "verificação lê o próprio plano: o grep depois de && cai" 1 "$CASO_ERRO"
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep -q "a && b" pecas/scripts/verificar.test.sh` e `awk "/x/" docs/plans/caso.md | grep -c "Então"`'
+  gp_conf "verificação lê o próprio plano: dois comandos entre crases e && dentro das aspas passam" 0 'plano ok'
+  gp_plano "$(gp_t T-001 src/a.ts)" '`P=docs/plans/caso.md; grep -q "Então" $P`'
+  gp_conf "plano nomeado por variável do item: P=<plano>; grep sem âncora cai" 1 "$CASO_ERRO"
+  gp_plano "$(gp_t T-001 src/a.ts)" '`P=docs/plans/caso.md; grep -q "Então" "${P}"`'
+  gp_conf "plano nomeado por variável do item: com chaves e aspas" 1 "$CASO_ERRO"
+  gp_plano "$(gp_t T-001 src/a.ts)" '`P=docs/plans/caso.md; ! grep -q "Então" $P && grep -q "^Verificação" $P`'
+  gp_conf "plano nomeado por variável do item: ! grep e padrão com ^ passam" 0 'plano ok'
+  gp_plano "$(gp_t T-001 src/a.ts)" '`P=docs/plans/outro.md; grep -q "Então" $P`'
+  gp_conf "plano nomeado por variável do item: a variável de outro arquivo passa" 0 'plano ok'
+  gp_plano "$(gp_t T-001 src/a.ts - - 'grep -q Então docs/plans/caso.md')"
+  gp_conf "verificação lê o próprio plano: o verifica: da tarefa" 1 'T-001: verificação lê o próprio plano com padrão sem âncora: sempre casa'
+  gp_plano "$(gp_t T-001 src/a.ts - - 'P=docs/plans/caso.md; grep -q Então $P')"
+  gp_conf "plano nomeado por variável do item: o verifica: da tarefa" 1 'T-001: verificação lê o próprio plano com padrão sem âncora: sempre casa'
+  gp_plano "$(gp_t T-001 src/a.ts - - 'sh teste.sh | grep -q Então')"
+  gp_conf "verificação lê o próprio plano: o verifica: com grep sobre a saída passa" 0 'plano ok'
+  gp_plano "$(gp_t T-001 src/a.ts - - 'grep -q Então docs/plans/caso.md' concluida)"
+  gp_conf "verificação lê o próprio plano: tarefa concluída fica de fora" 0 'plano ok'
+  # Com -F o `^` e o `[` sao literais e nao ancoram; com varios -e cada padrao vale sozinho.
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep -qF "[Então]" docs/plans/caso.md`'
+  gp_conf "grep -F com [ não ancora" 1 "$CASO_ERRO"
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep -Fq "^Verificação" docs/plans/caso.md`'
+  gp_conf "grep -F com ^ não ancora, em qualquer ordem das letras" 1 "$CASO_ERRO"
+  gp_plano "$(gp_t T-001 src/a.ts)" '`fgrep -q "[Então]" docs/plans/caso.md`'
+  gp_conf "fgrep com [ não ancora" 1 "$CASO_ERRO"
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep -q --fixed-strings "^Verificação" docs/plans/caso.md`'
+  gp_conf "grep --fixed-strings com ^ não ancora" 1 "$CASO_ERRO"
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep -q -e "^Verificação" -e "Então" docs/plans/caso.md`'
+  gp_conf "dois -e: o padrão com ^ não isenta o outro" 1 "$CASO_ERRO"
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep -q -e "Então" -e "Verificaçã[o]:" docs/plans/caso.md`'
+  gp_conf "dois -e: o padrão com [ depois do sem âncora também cai" 1 "$CASO_ERRO"
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep -q --regexp="^Verificação" --regexp=Então docs/plans/caso.md`'
+  gp_conf "dois --regexp: o sem âncora cai" 1 "$CASO_ERRO"
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep -q -e "^Verificação" -e "Verificaçã[o]:" docs/plans/caso.md`'
+  gp_conf "dois -e, os dois com âncora, passam" 0 'plano ok'
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep -q -E "^Verificação|Ent(ã)o" docs/plans/caso.md`'
+  gp_conf "um padrão só com ^ e | passa (a alternância dentro de um padrão fica fora da regra)" 0 'plano ok'
+  # `export` e `readonly` atribuem o caminho do plano, e `grep -r` sobre a pasta que o contem le o plano.
+  gp_plano "$(gp_t T-001 src/a.ts)" '`export P=docs/plans/caso.md; grep -q "Então" $P`'
+  gp_conf "plano nomeado por export do item: grep sem âncora cai" 1 "$CASO_ERRO"
+  gp_plano "$(gp_t T-001 src/a.ts)" '`readonly P=docs/plans/caso.md; grep -q "Então" "${P}"`'
+  gp_conf "plano nomeado por readonly do item: grep sem âncora cai" 1 "$CASO_ERRO"
+  gp_plano "$(gp_t T-001 src/a.ts)" '`export P=docs/plans/caso.md; grep -q "^Verificação" $P`'
+  gp_conf "plano nomeado por export do item: padrão com ^ passa" 0 'plano ok'
+  gp_plano "$(gp_t T-001 src/a.ts)" '`export P=docs/plans/outro.md; grep -q "Então" $P`'
+  gp_conf "plano nomeado por export do item: a variável de outro arquivo passa" 0 'plano ok'
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep -rq "Então" docs/plans`'
+  gp_conf "grep -r sobre a pasta do plano lê o plano" 1 "$CASO_ERRO"
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep -R "Então" docs/plans/`'
+  gp_conf "grep -R sobre a pasta do plano, com barra, lê o plano" 1 "$CASO_ERRO"
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep -q --recursive "Então" docs`'
+  gp_conf "grep --recursive sobre a pasta acima da do plano lê o plano" 1 "$CASO_ERRO"
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep -rq "Então" .`'
+  gp_conf "grep -r sobre a raiz lê o plano" 1 "$CASO_ERRO"
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep -rq "Então" docs/outra docs/plan src`'
+  gp_conf "grep -r sobre pasta que não contém o plano passa (docs/plan não é docs/plans)" 0 'plano ok'
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep -rq "^Verificação" docs/plans`'
+  gp_conf "grep -r sobre a pasta do plano com padrão com ^ passa" 0 'plano ok'
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep "Então" docs/plans`'
+  gp_conf "grep sem -r sobre pasta não lê o plano" 0 'plano ok'
+  gp_plano "$(gp_t T-001 src/a.ts)" '`grep --include "*.md" -r "^Verificação" docs/plans`'
+  gp_conf "grep -r com --include separado: o glob não vira o padrão" 0 'plano ok'
+  gp_plano "$(gp_t T-001 src/a.ts - - 'grep -rq Então docs/plans')"
+  gp_conf "grep -r sobre a pasta do plano: o verifica: da tarefa" 1 'T-001: verificação lê o próprio plano com padrão sem âncora: sempre casa'
+  gp_plano "$(gp_t T-001 src/a.ts - - 'export P=docs/plans/caso.md; grep -q Então $P')"
+  gp_conf "plano nomeado por export: o verifica: da tarefa" 1 'T-001: verificação lê o próprio plano com padrão sem âncora: sempre casa'
+  gp_fim
+
+  # Neste repositorio, o painel do plano dos juizes e o do AC-1504 (so onde o plano existe).
+  if [ -f "$raiz/docs/plans/051226-7-os-juizes-do-prumo.md" ]; then
+    saida=$(sh "$DIR"/verificar-plano.sh "$raiz/docs/plans/051226-7-os-juizes-do-prumo.md" 2>&1)
+    if printf '%s\n' "$saida" | grep -qF -- 'painel: 2 juízes · coerência e execução (T-1501, T-1506, T-1508) · trava e segurança (T-1505, T-1508)'; then
+      passou=$((passou + 1))
+    else
+      falhou=$((falhou + 1))
+      falhas="${falhas}  painel do plano dos juízes: saiu $saida
+"
+    fi
+  fi
+
+  # Um dev em duas frentes passa (a fixture passa-dev-em-duas-frentes.md, ja no laço acima), e o campo
+  # `compartilhados:` no bloco `plano` e aceito, sem reprovar (T-907, AC-941).
+  d=$(mktemp -d)
+  awk '{ print } /^devs: 2$/ { print "compartilhados: src/a.ts, src/b.ts" }' \
+    "$DIR/fixtures/plano/passa-dev-em-duas-frentes.md" > "$d/compartilhados-aceito.md"
+  conferir "$DIR"/verificar-plano.sh "$d/compartilhados-aceito.md" "" 0
+  rm -r "$d"
+
+  # `--dados <plano>` imprime o bloco do contrato, por tabulacao, com `aberto` e `dev <n>` por frente
+  # de 1 a `devs`, e uma linha por tarefa; nao confere prompt. O plano e posto em `aprovado` (D1).
+  d=$(mktemp -d)
+  sed 's/^> status: rascunho$/> status: aprovado/' "$DIR/fixtures/plano/passa-dev-em-duas-frentes.md" \
+    > "$d/dados-do-plano.md"
+  esperado=$(printf 'devs\t2\naberto\tsim\ncompartilhados\t-\ndev\t1\tFulano\ndev\t2\tFulano\ntarefa\tT-001\tTarefa T-001\t1\t0\tAC-001\t-\tsrc/types/pedido.ts\ntarefa\tT-002\tTarefa T-002\t2\t1\tAC-002\tT-001\tsrc/pedidos/criar.ts\ntarefa\tT-003\tTarefa T-003\t2\t2\tAC-003\tT-001\tsrc/relatorio/relatorio.ts')
+  saida=$(sh "$DIR"/verificar-plano.sh --dados "$d/dados-do-plano.md" 2>&1)
+  obtido=$?
+  if [ "$obtido" -eq 0 ] && [ "$saida" = "$esperado" ]; then
+    passou=$((passou + 1))
+  else
+    falhou=$((falhou + 1))
+    falhas="${falhas}  dados-do-plano: --dados saiu $obtido, saida: $saida
+"
+  fi
+  rm -r "$d"
+
+  # A pasta do plano, irma de `<plano>.md`, nao vira plano (D19): o validador sem argumento so le o
+  # `*.md` do primeiro nivel de spec/features. Um README e um prompt com bloco `plano` dentro (que
+  # reprovaria se fosse lido) nao mudam a saida nem o codigo.
+  d=$(mktemp -d)
+  mkdir -p "$d/.git" "$d/spec/_fontes" "$d/spec/features"
+  cp "$DIR/verificar-plano.sh" "$d/spec/_fontes/"
+  cp "$DIR/fixtures/plano/passa-dev-em-duas-frentes.md" "$d/spec/features/pasta-do-plano-nao-e-plano.md"
+  sem_pasta=$(sh "$d/spec/_fontes/verificar-plano.sh" 2>&1)
+  mkdir -p "$d/spec/features/pasta-do-plano-nao-e-plano/frente-1"
+  printf '# Plano\n' > "$d/spec/features/pasta-do-plano-nao-e-plano/README.md"
+  cp "$DIR/fixtures/plano/reprova-dev-repetido.md" "$d/spec/features/pasta-do-plano-nao-e-plano/frente-1/prompt.md"
+  com_pasta=$(sh "$d/spec/_fontes/verificar-plano.sh" 2>&1)
+  obtido=$?
+  if [ "$obtido" -eq 0 ] && [ "$com_pasta" = "$sem_pasta" ]; then
+    passou=$((passou + 1))
+  else
+    falhou=$((falhou + 1))
+    falhas="${falhas}  pasta-do-plano-nao-e-plano: saiu $obtido, com a pasta: $com_pasta
+"
+  fi
+  rm -r "$d"
+
+  # Os planos abertos juntos (T-910, D1 a D3 e D12). Cada caso monta em mktemp um projeto com a pasta
+  # docs/plans/ e os planos que ele pede, gerados de fixtures/abertos/modelo.md: o status e as tarefas
+  # (id, status, arquivo e frente) estao no proprio caso, que diz a regra que prova. O plano que o
+  # caso confere vai pelo nome; `a` e `b` sao os planos, `c` o concluido.
+  ABERTOS_MODELO="$DIR/fixtures/abertos/modelo.md"
+  ab_tarefa() { # id status escreve [frente]
+    printf '### %s — Tarefa %s [%s]\n- refs: AC-001\n- depende: -\n- escreve: %s\n- possui: -\n- le: -\n- contexto: -\n- prova: ok\n- verifica: sh teste.sh\n- executor: mecanico\n' "$1" "$1" "$2" "$3"
+    [ -z "${4:-}" ] || printf -- '- frente: %s\n' "$4"
+    printf '\n'
+  }
+  ab_novo() { ab_d=$(mktemp -d); mkdir -p "$ab_d/.git" "$ab_d/docs/plans"; }
+  ab_plano() { # nome status cabecalho tarefas (status - tira a linha de status)
+    ab_cab=$3
+    case "$ab_cab" in *devs:*) ;; *) ab_cab=$(printf 'devs: 1\n%s' "$ab_cab") ;; esac
+    CAB=$ab_cab TAR=$4 awk -v nome="$1" -v status="$2" '
+      /^@CABECALHO@$/ { print ENVIRON["CAB"]; next }
+      /^@TAREFAS@$/ { print ENVIRON["TAR"]; next }
+      /^> status: @STATUS@$/ { if (status != "-") print "> status: " status; next }
+      { gsub(/@NOME@/, nome); print }' "$ABERTOS_MODELO" > "$ab_d/docs/plans/$1.md"
+  }
+  # ab_conferir <caso> <plano> <codigo> <espera> [proibido]: cada linha de espera tem de sair.
+  ab_conferir() {
+    saida=$(sh "$DIR"/verificar-plano.sh "$ab_d/docs/plans/$2.md" 2>&1)
+    obtido=$?
+    faltou=""
+    if [ -n "$4" ]; then
+      while IFS= read -r linha; do
+        printf '%s\n' "$saida" | grep -qF -- "$linha" || faltou=$linha
+      done <<EOF
+$4
+EOF
+    fi
+    if [ -n "${5:-}" ] && printf '%s\n' "$saida" | grep -qF -- "$5"; then faltou="(nao devia sair) $5"; fi
+    if [ "$obtido" -eq "$3" ] && [ -z "$faltou" ]; then
+      passou=$((passou + 1))
+    else
+      falhou=$((falhou + 1))
+      falhas="${falhas}  $1/$2: esperava sair $3, saiu $obtido${faltou:+; faltou na saida: $faltou}
+"
+    fi
+  }
+  # ab_igual <caso> <esperado> <obtido>: compara texto inteiro (o --donos e o --ids).
+  ab_igual() {
+    if [ "$2" = "$3" ]; then
+      passou=$((passou + 1))
+    else
+      falhou=$((falhou + 1))
+      falhas="${falhas}  $1: esperava
+$2
+saiu
+$3
+"
+    fi
+  }
+  ab_fim() { rm -r "$ab_d"; }
+
+  # abertos-passa: dois planos abertos sem conflito (o proposto entra no conjunto) passam.
+  ab_novo
+  ab_plano a aprovado "" "$(ab_tarefa T-001 pendente src/a.ts)"
+  ab_plano b proposto "" "$(ab_tarefa T-101 pendente src/b.ts)"
+  ab_conferir abertos-passa a 0 "plano ok: a.md" "FALHA"
+  ab_conferir abertos-passa b 0 "plano ok: b.md" "FALHA"
+  ab_fim
+
+  # concluido-fora e sem-status-fora: plano concluido, ou sem linha de status, nao entra no conjunto,
+  # mesmo com tarefa pendente no mesmo arquivo; proposto-entra: o proposto entra, e dois propostos que
+  # escrevem o mesmo arquivo reprovam, cada um citando o outro.
+  ab_novo
+  ab_plano a aprovado "" "$(ab_tarefa T-001 pendente src/x.ts)"
+  ab_plano b aprovado "" "$(ab_tarefa T-101 pendente src/b.ts)"
+  ab_plano c "concluído em 01/12/2026" "" "$(ab_tarefa T-201 pendente src/x.ts)"
+  ab_conferir concluido-fora a 0 "plano ok: a.md" "FALHA"
+  ab_plano c - "" "$(ab_tarefa T-201 pendente src/x.ts)"
+  ab_conferir sem-status-fora a 0 "plano ok: a.md" "FALHA"
+  ab_fim
+  ab_novo
+  ab_plano a proposto "" "$(ab_tarefa T-001 pendente src/x.ts)"
+  ab_plano b proposto "" "$(ab_tarefa T-101 pendente src/x.ts)"
+  ab_conferir proposto-entra a 1 "src/x.ts, que e do plano b (T-101, frente b)"
+  ab_conferir proposto-entra b 1 "src/x.ts, que e do plano a (T-001, frente a)"
+  ab_plano a aprovado "" "$(ab_tarefa T-001 pendente src/x.ts)"
+  ab_conferir proposto-entra b 1 "src/x.ts, que e do plano a (T-001, frente a)"
+  ab_conferir proposto-entra a 0 "plano ok: a.md" "FALHA"
+  ab_fim
+
+  # proposto-conflito-reprova: o proposto que colide com o em execucao, por id e por arquivo, reprova
+  # sozinho e a mensagem manda declarar `depois:`; o em execucao sai igual. Com `depois: a`, passa.
+  ab_novo
+  ab_plano a aprovado "" "$(ab_tarefa T-001 pendente src/x.ts)"
+  ab_plano p proposto "" "$(ab_tarefa T-001 pendente src/p.ts; ab_tarefa T-002 pendente src/x.ts)"
+  ab_conferir proposto-conflito-reprova p 1 "T-001 tambem e do plano a (em execucao)
+T-002 escreve src/x.ts, que e do plano a (T-001, frente a)
+declare \`depois: a\`
+plano vermelho: 2 falha(s) em p.md"
+  ab_conferir proposto-conflito-reprova a 0 "plano ok: a.md" "FALHA"
+  ab_plano p proposto "depois: a" "$(ab_tarefa T-001 pendente src/p.ts; ab_tarefa T-002 pendente src/x.ts)"
+  ab_conferir proposto-depois-passa p 0 "plano ok: p.md" "FALHA"
+  ab_fim
+
+  # id-repetido-reprova: o mesmo id em dois em execucao reprova os dois, cada um citando o outro; e o
+  # proposto que repete o id do em execucao reprova sozinho.
+  ab_novo
+  ab_plano a aprovado "" "$(ab_tarefa T-001 pendente src/a.ts)"
+  ab_plano b aprovado "" "$(ab_tarefa T-001 pendente src/b.ts)"
+  ab_conferir id-repetido-reprova a 1 "T-001 tambem e do plano b (em execucao)"
+  ab_conferir id-repetido-reprova b 1 "T-001 tambem e do plano a (em execucao)"
+  ab_plano b proposto "" "$(ab_tarefa T-001 pendente src/b.ts)"
+  ab_conferir id-repetido-proposto-reprova b 1 "T-001 tambem e do plano a (em execucao)
+depois: a"
+  ab_conferir id-repetido-proposto-reprova a 0 "plano ok: a.md" "FALHA"
+  ab_fim
+
+  # id-repetido-concluido-aviso: o id repetido com plano concluido e aviso, e so com dois abertos;
+  # o aviso nao muda o codigo, e com um aberto so a saida e a mesma de antes (um-aberto-igual).
+  # Dois concluidos com o mesmo id passam, sem aviso (id-repetido-concluidos-passa).
+  ab_novo
+  ab_plano a aprovado "" "$(ab_tarefa T-001 pendente src/a.ts)"
+  ab_plano b aprovado "" "$(ab_tarefa T-101 pendente src/b.ts)"
+  ab_plano c "concluído em 01/12/2026" "" "$(ab_tarefa T-001 concluida src/c.ts)"
+  ab_conferir id-repetido-concluido-aviso a 0 "plano ok: a.md
+AVISO  a.md: ids repetidos com o plano concluido c: T-001"
+  ab_conferir id-repetido-concluido-aviso b 0 "plano ok: b.md" "AVISO"
+  ab_plano c1 "concluído em 01/12/2026" "" "$(ab_tarefa T-501 concluida src/c.ts)"
+  ab_plano c2 "concluído em 01/12/2026" "" "$(ab_tarefa T-501 concluida src/c.ts)"
+  rm "$ab_d/docs/plans/c.md"
+  ab_conferir id-repetido-concluidos-passa a 0 "plano ok: a.md" "AVISO"
+  ab_fim
+  ab_novo
+  ab_plano a aprovado "" "$(ab_tarefa T-001 pendente src/a.ts)"
+  so_a=$(sh "$DIR"/verificar-plano.sh "$ab_d/docs/plans/a.md" 2>&1)
+  ab_plano c "concluído em 01/12/2026" "" "$(ab_tarefa T-001 concluida src/c.ts)"
+  com_c=$(sh "$DIR"/verificar-plano.sh "$ab_d/docs/plans/a.md" 2>&1)
+  ab_igual um-aberto-igual "$so_a" "$com_c"
+  ab_fim
+
+  # dono-reprova: arquivo em dois em execucao reprova dizendo plano, tarefa e frente (com devs 2 a
+  # frente e `<plano>.<n>`); dono-em-andamento-reprova: em-andamento tambem e dono; dono-concluida-passa:
+  # a concluida solta o arquivo; dono-arquivo-vivo-livre: o arquivo de um plano nunca tem dono.
+  ab_novo
+  ab_plano a aprovado "" "$(ab_tarefa T-001 pendente src/x.ts)"
+  ab_plano b aprovado "" "$(ab_tarefa T-101 pendente src/x.ts)"
+  ab_conferir dono-reprova a 1 "FALHA  a.md: T-001 escreve src/x.ts, que e do plano b (T-101, frente b)"
+  ab_conferir dono-reprova b 1 "FALHA  b.md: T-101 escreve src/x.ts, que e do plano a (T-001, frente a)"
+  ab_plano b aprovado "devs: 2" "$(ab_tarefa T-101 pendente src/x.ts 1; ab_tarefa T-102 pendente src/y.ts 2)"
+  ab_conferir dono-frente-reprova a 1 "src/x.ts, que e do plano b (T-101, frente b.1)"
+  ab_plano b aprovado "" "$(ab_tarefa T-101 em-andamento src/x.ts)"
+  ab_conferir dono-em-andamento-reprova a 1 "src/x.ts, que e do plano b (T-101, frente b)"
+  ab_plano b aprovado "" "$(ab_tarefa T-101 concluida src/x.ts; ab_tarefa T-102 pendente src/b.ts)"
+  ab_conferir dono-concluida-passa a 0 "plano ok: a.md" "FALHA"
+  ab_conferir dono-concluida-passa b 0 "plano ok: b.md" "FALHA"
+  ab_plano a aprovado "" "$(ab_tarefa T-001 pendente docs/plans/a.md,src/a.ts)"
+  ab_plano b aprovado "" "$(ab_tarefa T-101 pendente docs/plans/a.md,src/b.ts)"
+  ab_conferir dono-arquivo-vivo-livre a 0 "plano ok: a.md" "FALHA"
+  ab_conferir dono-arquivo-vivo-livre b 0 "plano ok: b.md" "FALHA"
+  ab_fim
+
+  # compartilhado-passa: o arquivo em `compartilhados:` dos dois lados passa; so de um lado reprova.
+  ab_novo
+  ab_plano a aprovado "compartilhados: CHANGELOG.md" "$(ab_tarefa T-001 pendente CHANGELOG.md)"
+  ab_plano b aprovado "compartilhados: CHANGELOG.md" "$(ab_tarefa T-101 pendente CHANGELOG.md)"
+  ab_conferir compartilhado-passa a 0 "plano ok: a.md" "FALHA"
+  ab_conferir compartilhado-passa b 0 "plano ok: b.md" "FALHA"
+  ab_plano a aprovado "" "$(ab_tarefa T-001 pendente CHANGELOG.md)"
+  ab_conferir compartilhado-um-lado-reprova a 1 "CHANGELOG.md, que e do plano b (T-101, frente b)"
+  ab_conferir compartilhado-um-lado-reprova b 1 "CHANGELOG.md, que e do plano a (T-001, frente a)"
+  ab_fim
+
+  # depois-reprova: o plano que declara `depois: a` com `a` aberto espera (verde, enquanto nenhuma tarefa
+  # dele comecou) e reprova se ja comecou (em-andamento ou concluida), dizendo o plano citado, `a` em
+  # execucao ou proposto; o proposto com `depois:` passa; o citado concluido passa.
+  ab_novo
+  ab_plano a aprovado "" "$(ab_tarefa T-001 pendente src/a.ts)"
+  ab_plano b aprovado "depois: a" "$(ab_tarefa T-101 em-andamento src/b.ts)"
+  ab_conferir depois-reprova b 1 "FALHA  b.md: depois: a esta aberto (em execucao) e este plano ja comecou"
+  ab_conferir depois-reprova a 0 "plano ok: a.md" "FALHA"
+  ab_plano b aprovado "depois: a" "$(ab_tarefa T-101 concluida src/b.ts; ab_tarefa T-102 pendente src/c.ts)"
+  ab_conferir depois-reprova b 1 "depois: a esta aberto (em execucao) e este plano ja comecou"
+  ab_plano b aprovado "depois: a" "$(ab_tarefa T-101 pendente src/b.ts)"
+  ab_conferir depois-espera-passa b 0 "plano ok: b.md" "FALHA"
+  ab_conferir depois-espera-passa a 0 "plano ok: a.md" "FALHA"
+  ab_plano a proposto "" "$(ab_tarefa T-001 pendente src/a.ts)"
+  ab_plano b aprovado "depois: a" "$(ab_tarefa T-101 em-andamento src/b.ts)"
+  ab_conferir depois-reprova b 1 "depois: a esta aberto (proposto) e este plano ja comecou"
+  ab_plano b proposto "depois: a" "$(ab_tarefa T-101 pendente src/b.ts)"
+  ab_conferir depois-proposto-passa b 0 "plano ok: b.md" "FALHA"
+  ab_plano a aprovado "" "$(ab_tarefa T-001 pendente src/a.ts)"
+  ab_plano b aprovado "depois: c" "$(ab_tarefa T-101 em-andamento src/b.ts)"
+  ab_plano c "concluído em 01/12/2026" "" "$(ab_tarefa T-201 concluida src/c.ts)"
+  ab_conferir depois-concluido-passa b 0 "plano ok: b.md" "FALHA"
+  ab_fim
+
+  # depois-no-cabecalho-nao-conta: a prosa `> ... depois: <plano>` no cabecalho nao tira o conflito: so o
+  # campo `depois:` do bloco `plano` conta, e os dois reprovam como no conflito sem ordem.
+  ab_novo
+  ab_plano a aprovado "" "$(ab_tarefa T-001 pendente src/x.ts)"
+  ab_plano b aprovado "" "$(ab_tarefa T-101 pendente src/x.ts)"
+  sed 's/^> status: aprovado$/> status: aprovado · depois: a (a ordem do dono, em prosa)/' "$ab_d/docs/plans/b.md" > "$ab_d/b.novo" && mv "$ab_d/b.novo" "$ab_d/docs/plans/b.md"
+  ab_conferir depois-no-cabecalho-nao-conta b 1 "FALHA  b.md: T-101 escreve src/x.ts, que e do plano a" "AVISO"
+  ab_conferir depois-no-cabecalho-nao-conta a 1 "FALHA  a.md: T-001 escreve src/x.ts, que e do plano b" "AVISO"
+  ab_fim
+
+  # conflito-sem-depois-reprova: dois aprovados no mesmo arquivo, sem ordem, reprovam os dois (FALHA, nunca
+  # AVISO), e a mensagem manda declarar `depois:` nos dois lados; os dois saem do --donos, e a causa vai
+  # ao stderr com os dois planos e o arquivo. O plano de um terceiro, sem conflito, segue no --donos.
+  ab_novo
+  ab_plano a aprovado "" "$(ab_tarefa T-001 pendente src/x.ts)"
+  ab_plano b aprovado "" "$(ab_tarefa T-101 pendente src/x.ts)"
+  ab_plano d aprovado "" "$(ab_tarefa T-301 pendente src/d.ts)"
+  ab_conferir conflito-sem-depois-reprova a 1 "FALHA  a.md: T-001 escreve src/x.ts, que e do plano b (T-101, frente b) (declare \`depois: b\` neste plano, ou \`depois: a\` no outro, ou mude o arquivo)" "AVISO"
+  ab_conferir conflito-sem-depois-reprova b 1 "FALHA  b.md: T-101 escreve src/x.ts, que e do plano a (T-001, frente a) (declare \`depois: a\` neste plano, ou \`depois: b\` no outro, ou mude o arquivo)" "AVISO"
+  ab_conferir conflito-sem-depois-reprova d 0 "plano ok: d.md" "FALHA"
+  ab_igual conflito-sem-depois-donos "$(printf 'src/d.ts\td\tT-301\td')" "$(sh "$DIR"/verificar-plano.sh --donos "$ab_d/docs/plans" 2>/dev/null)"
+  causa=$(sh "$DIR"/verificar-plano.sh --donos "$ab_d/docs/plans" 2>&1 >/dev/null)
+  case "$causa" in
+    *"plano a reprova"*"src/x.ts"*"plano b"*"plano b reprova"*"src/x.ts"*"plano a"*) passou=$((passou + 1)) ;;
+    *) falhou=$((falhou + 1)); falhas="${falhas}  conflito-sem-depois-causa: o stderr do --donos nao diz os dois planos e o arquivo: $causa
+" ;;
+  esac
+  ab_fim
+
+  # conflito-com-depois-passa: o mesmo conflito com `depois:` num lado: os dois saem 0. O que espera (todas
+  # as tarefas pendentes) fica fora do --donos, e o citado fica dentro. Com tarefa comecada no que declara,
+  # reprova pelo depois, e so por ele.
+  ab_novo
+  ab_plano a aprovado "" "$(ab_tarefa T-001 pendente src/x.ts)"
+  ab_plano b aprovado "depois: a" "$(ab_tarefa T-101 pendente src/x.ts)"
+  ab_conferir conflito-com-depois-passa a 0 "plano ok: a.md" "FALHA"
+  ab_conferir conflito-com-depois-passa b 0 "plano ok: b.md" "FALHA"
+  ab_igual conflito-com-depois-donos "$(printf 'src/x.ts\ta\tT-001\ta')" "$(sh "$DIR"/verificar-plano.sh --donos "$ab_d/docs/plans" 2>&1)"
+  ab_plano b aprovado "depois: a" "$(ab_tarefa T-101 em-andamento src/x.ts)"
+  ab_conferir conflito-com-depois-comecou b 1 "depois: a esta aberto (em execucao) e este plano ja comecou" "que e do plano"
+  ab_conferir conflito-com-depois-comecou a 0 "plano ok: a.md" "FALHA"
+  ab_igual conflito-com-depois-comecou-donos "$(printf 'src/x.ts\ta\tT-001\ta')" "$(sh "$DIR"/verificar-plano.sh --donos "$ab_d/docs/plans" 2>/dev/null)"
+  ab_fim
+  # A ordem vale por cadeia: c espera b, que espera a; c e a escrevem o mesmo arquivo e passam.
+  ab_novo
+  ab_plano a aprovado "" "$(ab_tarefa T-001 pendente src/x.ts)"
+  ab_plano b aprovado "depois: a" "$(ab_tarefa T-101 pendente src/b.ts)"
+  ab_plano c aprovado "depois: b" "$(ab_tarefa T-201 pendente src/x.ts)"
+  ab_conferir depois-cadeia-passa c 0 "plano ok: c.md" "FALHA"
+  ab_conferir depois-cadeia-passa a 0 "plano ok: a.md" "FALHA"
+  ab_fim
+
+  # depois-ciclo-reprova: `a depois: b` e `b depois: a` reprovam os dois, dizendo o ciclo; um plano que
+  # cita a si mesmo tambem; os dois saem do --donos.
+  ab_novo
+  ab_plano a aprovado "depois: b" "$(ab_tarefa T-001 pendente src/a.ts)"
+  ab_plano b aprovado "depois: a" "$(ab_tarefa T-101 pendente src/b.ts)"
+  ab_conferir depois-ciclo-reprova a 1 "FALHA  a.md: depois em ciclo: a -> b -> a"
+  ab_conferir depois-ciclo-reprova b 1 "FALHA  b.md: depois em ciclo: b -> a -> b"
+  ab_igual depois-ciclo-donos "" "$(sh "$DIR"/verificar-plano.sh --donos "$ab_d/docs/plans" 2>/dev/null)"
+  ab_fim
+  ab_novo
+  ab_plano a aprovado "depois: a" "$(ab_tarefa T-001 pendente src/a.ts)"
+  ab_conferir depois-ciclo-si-reprova a 1 "FALHA  a.md: depois em ciclo: a -> a"
+  ab_fim
+
+  # pronta-nao-barra: `pronta` e proposto, so `em-implementacao` esta em execucao: nada reprova e o
+  # --donos nao lista a pronta (AC-927). plano-invalido-donos: o plano que o validador reprova nao
+  # entra no --donos nem no conjunto (AC-930), mesmo escrevendo o arquivo de outro.
+  ab_novo
+  ab_plano a em-implementacao "" "$(ab_tarefa T-001 pendente src/a.ts)"
+  ab_plano b pronta "" "$(ab_tarefa T-101 pendente src/b.ts)"
+  ab_conferir pronta-nao-barra a 0 "plano ok: a.md" "FALHA"
+  ab_conferir pronta-nao-barra b 0 "plano ok: b.md" "FALHA"
+  ab_igual pronta-nao-barra "$(printf 'src/a.ts\ta\tT-001\ta')" "$(sh "$DIR"/verificar-plano.sh --donos "$ab_d/docs/plans")"
+  ab_fim
+  ab_novo
+  ab_plano a aprovado "" "$(ab_tarefa T-001 pendente src/a.ts)"
+  ab_plano b aprovado "campo_inventado: x" "$(ab_tarefa T-101 pendente src/a.ts)"
+  ab_conferir plano-invalido-donos b 1 "campo de cabecalho desconhecido: campo_inventado"
+  ab_conferir plano-invalido-donos a 0 "plano ok: a.md" "FALHA"
+  ab_igual plano-invalido-donos "$(printf 'src/a.ts\ta\tT-001\ta')" "$(sh "$DIR"/verificar-plano.sh --donos "$ab_d/docs/plans")"
+  ab_fim
+
+  # donos-reprova-sozinho-avisa: o plano em execucao que o validador reprova sai do --donos e a causa vai ao
+  # stderr (AC-1611), e o stdout segue o de hoje. O plano proposto que reprova nao ganha linha no stderr.
+  ab_novo
+  ab_plano a aprovado "" "$(ab_tarefa T-001 pendente src/a.ts)"
+  ab_plano b aprovado "campo_inventado: x" "$(ab_tarefa T-101 pendente src/b.ts)"
+  ab_plano c proposto "campo_inventado: x" "$(ab_tarefa T-201 pendente src/c.ts)"
+  ab_conferir donos-reprova-sozinho-avisa b 1 "campo de cabecalho desconhecido: campo_inventado"
+  ab_igual donos-reprova-sozinho-avisa "fora do --donos: o plano b reprova sozinho; rode o verificar-plano.sh nele para ver a causa" "$(sh "$DIR"/verificar-plano.sh --donos "$ab_d/docs/plans" 2>&1 >/dev/null)"
+  ab_igual donos-reprova-sozinho-avisa "$(printf 'src/a.ts\ta\tT-001\ta')" "$(sh "$DIR"/verificar-plano.sh --donos "$ab_d/docs/plans" 2>/dev/null)"
+  ab_fim
+
+  # donos-imprime e ids-imprime: o contrato do --donos (`<arquivo> <plano> <T-NNN> <frente>`, so tarefa
+  # pendente ou em-andamento de plano em execucao, `compartilhado` no lugar do plano) e do --ids.
+  ab_novo
+  ab_plano a aprovado "devs: 2
+compartilhados: CHANGELOG.md" "$(ab_tarefa T-001 pendente src/a.ts 0; ab_tarefa T-002 em-andamento src/f1.ts 1; ab_tarefa T-003 pendente CHANGELOG.md 2; ab_tarefa T-004 concluida src/feito.ts 1)"
+  ab_plano b aprovado "compartilhados: CHANGELOG.md" "$(ab_tarefa T-101 pendente src/b.ts; ab_tarefa T-102 pendente CHANGELOG.md)"
+  ab_plano p proposto "" "$(ab_tarefa T-201 pendente src/p.ts)"
+  ab_igual donos-imprime "$(printf 'src/a.ts\ta\tT-001\ta.0\nsrc/f1.ts\ta\tT-002\ta.1\nCHANGELOG.md\tcompartilhado\tT-003\ta.2\nsrc/b.ts\tb\tT-101\tb\nCHANGELOG.md\tcompartilhado\tT-102\tb')" "$(sh "$DIR"/verificar-plano.sh --donos "$ab_d/docs/plans/a.md")"
+  ab_igual ids-imprime "maior id em uso: T-201; o plano novo começa em T-300" "$(sh "$DIR"/verificar-plano.sh --ids "$ab_d/docs/plans")"
+  ab_fim
+
+  # Os comunicados do `## Comunicados` (T-911, D5, AC-905, AC-921, AC-944). Cada fixture de
+  # fixtures/comunicados/ roda isolada. O `plano vermelho` com a contagem prova que so a regra do nome
+  # disparou: uma falha a mais seria outra regra, e o caso passa a dizer o que nao prova.
+  cm_caso() { # <fixture> <codigo> <proibido, ou vazio> <espera...>
+    cm_nome=$1; cm_cod=$2; cm_proib=$3; shift 3
+    conferir "$DIR"/verificar-plano.sh "$(isolar "$DIR/fixtures/comunicados/$cm_nome.md")" "$(printf '%s\n' "$@")" "$cm_cod" "$cm_proib"
+  }
+  # O formato certo (entrada, mesmo caso e fechado com @<sha>, cada uma na subsecao da sua frente) passa.
+  cm_caso comunicado-certo 0 "FALHA" "plano ok: comunicado-certo.md"
+  # O formato antigo, `## Comunicados para a outra frente`, passa sem conferencia.
+  cm_caso formato-antigo 0 "FALHA" "plano ok: formato-antigo.md"
+  # Uma regra por fixture:
+  cm_caso comunicado-formato 1 "" "comunicado fora do formato" "plano vermelho: 1 falha(s) em comunicado-formato.md"
+  cm_caso comunicado-id-repetido 1 "" "id repetido: C-051226-1432-comunicado-id-repetido.1" "plano vermelho: 1 falha(s) em comunicado-id-repetido.md"
+  cm_caso comunicado-destino 1 "" "destino comunicado-destino.9 nao e frente aberta" "plano vermelho: 1 falha(s) em comunicado-destino.md"
+  cm_caso comunicado-mesmo-caso 1 "" "mesmo caso cita id inexistente: C-051226-0900-comunicado-mesmo-caso.1" "plano vermelho: 1 falha(s) em comunicado-mesmo-caso.md"
+  cm_caso comunicado-fechado 1 "" "fechado cita id inexistente: C-051226-0900-comunicado-fechado.1" "plano vermelho: 1 falha(s) em comunicado-fechado.md"
+  cm_caso comunicado-subsecao 1 "" "entrada da frente comunicado-subsecao.1 sob ### Frente 2: C-051226-1432-comunicado-subsecao.1" "plano vermelho: 1 falha(s) em comunicado-subsecao.md"
+  # A entrada, o mesmo caso e o fechado sem @<sha> depois do `:**` reprovam, cada um na sua forma.
+  cm_caso comunicado-sem-commit-reprova 1 "" "entrada sem @<sha curto> depois do :**: C-051226-1432-comunicado-sem-commit-reprova.1" "mesmo caso sem @<sha curto> depois do :**: C-051226-1432-comunicado-sem-commit-reprova.1" "fechado sem @<sha curto> depois do :**: C-051226-1432-comunicado-sem-commit-reprova.1" "plano vermelho: 3 falha(s) em comunicado-sem-commit-reprova.md"
+
+  # O comunicado de montagem (T-1600, AC-1600 e AC-1601). O validador roda copiado para uma arvore
+  # temporaria: o catalogo se acha pela posicao do script, e o --montagem le a raiz onde ele esta.
+  mt_d=$(mktemp -d)
+  mt_projeto="$mt_d/projeto/spec/_fontes"; mt_kit="$mt_d/kit/pecas/scripts"; mt_sem="$mt_d/sem/spec/_fontes"
+  mkdir -p "$mt_projeto" "$mt_kit" "$mt_sem" "$mt_d/kit/pecas/spec/templates" "$mt_d/kit/.git" \
+    "$mt_d/projeto/docs/plans" "$mt_d/projeto/spec/features"
+  for mt_p in "$mt_projeto" "$mt_kit" "$mt_sem"; do cp "$DIR/verificar-plano.sh" "$mt_p/"; done
+  cp "$DIR/fixtures/montagem/catalogo.md" "$mt_projeto/erros-de-montagem.md"
+  cp "$DIR/fixtures/montagem/catalogo.md" "$mt_d/kit/pecas/spec/templates/erros-de-montagem.md"
+
+  # montagem-classe-do-catalogo-passa: classe do catalogo, `nova` e comunicado sem o prefixo, com o
+  # catalogo ao lado do validador (projeto) e em ../spec/templates/ (kit).
+  mt_f=$(isolar "$DIR/fixtures/montagem/montagem-classe-do-catalogo-passa.md")
+  for mt_p in "$mt_projeto" "$mt_kit"; do
+    conferir "$mt_p/verificar-plano.sh" "$mt_f" "plano ok: montagem-classe-do-catalogo-passa.md" 0 "sem catalogo de erros de montagem"
+  done
+  # montagem-classe-desconhecida-reprova: nos dois lugares do catalogo.
+  mt_f=$(isolar "$DIR/fixtures/montagem/montagem-classe-desconhecida-reprova.md")
+  for mt_p in "$mt_projeto" "$mt_kit"; do
+    conferir "$mt_p/verificar-plano.sh" "$mt_f" "classe de montagem fora do catalogo: classe-inventada
+plano vermelho: 1 falha(s) em montagem-classe-desconhecida-reprova.md" 1
+  done
+  # montagem-sem-catalogo-avisa: o mesmo plano, sem catalogo, passa com AVISO.
+  conferir "$mt_sem/verificar-plano.sh" "$mt_f" "AVISO  montagem-classe-desconhecida-reprova.md: sem catalogo de erros de montagem" 0 "FALHA"
+
+  # --montagem: dois planos e uma feature com caso, e um plano com comunicado sem o prefixo.
+  mt_v="$mt_projeto/verificar-plano.sh"
+  cp "$DIR/fixtures/montagem/301026-mais-antigo.md" "$DIR/fixtures/montagem/051226-mais-novo.md" \
+    "$DIR/fixtures/comunicados/comunicado-certo.md" "$mt_d/projeto/docs/plans/"
+  cp "$DIR/fixtures/montagem/fatura.md" "$mt_d/projeto/spec/features/"
+  mt_saida=$(sh "$mt_v" --montagem 2>&1); mt_rc=$?
+  ab_igual montagem-conta-por-plano-e-classe "0
+montagem 301026-mais-antigo 3 escreve-sem-depois=2 nova=1
+montagem 051226-mais-novo 2 ciclo-de-depois=1 nova=1
+montagem fatura 1 escreve-sem-depois=1
+classe ciclo-de-depois 1
+classe escreve-sem-depois 3
+classe nova 2
+para o kit:
+  C-301026-0902-301026-mais-antigo MONTAGEM nova: o verifica depende de rede." "$mt_rc
+$mt_saida"
+  ab_igual montagem-nova-aberta-vai-ao-kit "  C-301026-0902-301026-mais-antigo MONTAGEM nova: o verifica depende de rede." \
+    "$(printf '%s\n' "$mt_saida" | sed -n '/^para o kit:$/,$p' | sed 1d)"
+  # montagem-nova-fechada-sai: a fechada (o `fechado:` esta noutro plano) nao sai; fechada a ultima, o
+  # bloco some e a contagem fica.
+  ab_igual montagem-nova-fechada-sai "0" "$(printf '%s\n' "$mt_saida" | grep -c 'C-051226-1000-')"
+  printf -- '- **fechado: C-301026-0902-301026-mais-antigo · 07/12/2026:** @1a2b3c4 virou classe.\n' >> "$mt_d/projeto/spec/features/fatura.md"
+  mt_saida=$(sh "$mt_v" --montagem 2>&1)
+  ab_igual montagem-nova-fechada-sai "0 classe nova 2" \
+    "$(printf '%s\n' "$mt_saida" | grep -c '^para o kit:') $(printf '%s\n' "$mt_saida" | grep '^classe nova ')"
+  # Argumento desconhecido sai 2.
+  sh "$mt_v" --montagem --nao-existe > /dev/null 2>&1
+  ab_igual montagem-argumento-desconhecido 2 "$?"
+
+  # montagem-ordem-cronologica: a data do nome, e nao o nome (301026 antes de 051226), no DDMMAA padrao
+  # e no formato que o spec/convencoes-processo.md declarar.
+  mt_ordem() { sh "$mt_v" --montagem | awk '$1 == "montagem" { printf "%s ", $2 }'; }
+  ab_igual montagem-ordem-cronologica "301026-mais-antigo 051226-mais-novo fatura " "$(mt_ordem)"
+  rm "$mt_d"/projeto/docs/plans/*.md "$mt_d"/projeto/spec/features/*.md
+  printf '| | `docs/plans/<AAMMDD>-<nome>.md` |\n' > "$mt_d/projeto/spec/convencoes-processo.md"
+  for mt_n in 261205-depois 261030-antes; do
+    cp "$DIR/fixtures/montagem/fatura.md" "$mt_d/projeto/docs/plans/$mt_n.md"
+  done
+  ab_igual montagem-ordem-cronologica "261030-antes 261205-depois " "$(mt_ordem)"
+  rm -r "$mt_d"
+
+  # verificacao-casa-consigo, o que se soma a D17: a classe no fim da mensagem, o padrao que casa com a
+  # propria linha e o plano que chega pelo cano. Os casos nomeados tem fixture, no molde de mg_novo.
+  gp_novo
+  VC_ANCORA='AC-001: verificação lê o próprio plano com padrão sem âncora: sempre casa (verificacao-casa-consigo)'
+  VC_LINHA='AC-001: verificação lê o próprio plano com padrão que casa com a própria linha: sempre casa (verificacao-casa-consigo)'
+  vc() { gp_plano "$(gp_t T-001 src/a.ts)" "\`$2\`"; gp_conf "verificacao-casa-consigo: $1" "$3" "$4"; }
+  vc "a mensagem da D17 leva a classe" 'grep -q Então docs/plans/caso.md' 1 "$VC_ANCORA"
+  vc "a alternância que casa com a linha" 'grep -q -E "^Verificação|Então" docs/plans/caso.md' 1 "$VC_LINHA"
+  vc "o egrep vale como -E" 'egrep -q "^Verificação|Então" docs/plans/caso.md' 1 "$VC_LINHA"
+  vc "o \\. entre aspas duplas segue literal" 'grep -q "plans\.caso.*[m]" docs/plans/caso.md' 0 'plano ok'
+  vc "! grep com curinga passa" '! grep -q "Verificação.*[:]" docs/plans/caso.md' 0 'plano ok'
+  vc "o -v é filtro e não se aplica à linha" 'grep -v "^#" docs/plans/caso.md | wc -l' 0 'plano ok'
+  vc "o padrão de -f não se conhece" 'grep -q -f padroes.txt docs/plans/caso.md' 0 'plano ok'
+  vc "o 2>/dev/null não solta o cano" 'cat docs/plans/caso.md | grep -q Então 2>/dev/null' 1 "$VC_ANCORA"
+  vc "o - lê o cano" 'cat docs/plans/caso.md | grep -q Então -' 1 "$VC_ANCORA"
+  vc "! cat | grep prova ausência e passa" '! cat docs/plans/caso.md | grep -q Então' 0 'plano ok'
+  vc "o grep com arquivo próprio não lê o cano" 'cat docs/plans/caso.md | grep -q Então src/a.ts' 0 'plano ok'
+  vc "o cat de outro arquivo passa" 'cat docs/plans/outro.md | grep -q Então' 0 'plano ok'
+  vc "|| não é cano" 'cat docs/plans/caso.md || grep -q Então' 0 'plano ok'
+  vc "o filtro no meio do cano tira a linha" 'cat docs/plans/caso.md | grep -v "^[0-9]" | grep -q Então' 0 'plano ok'
+  vc "o cat com padrão ancorado fora da linha passa" 'cat docs/plans/caso.md | grep -q "^Verificação"' 0 'plano ok'
+  gp_fim
+
+  # Molde dos casos de checagem por classe de montagem (D3): o plano e a fixture
+  # fixtures/montagem/<caso>.md, copiada para um projeto em mktemp, e o que a checagem le (arquivos, git)
+  # monta-se em volta dela. Depois, `conferir` com o codigo, o que sai e o que nao pode sair.
+  mg_novo() {
+    mg_d=$(mktemp -d); mkdir -p "$mg_d/.git" "$mg_d/docs/plans"
+    cp "$DIR/fixtures/montagem/$1.md" "$mg_d/docs/plans/"
+    mg_f="$mg_d/docs/plans/$1.md"
+  }
+  mg_conf() { conferir "$DIR"/verificar-plano.sh "$mg_f" "$@"; }
+  mg_fim() { rm -rf "$mg_d"; }
+
+  # verifica-impossivel-no-kit: o modelo e o arquivo sob pecas/, fora de `*.test.*`, com `# TEMPLATE`
+  # nas cinco primeiras linhas. vk_arq grava o arquivo com o cabecalho na linha pedida.
+  vk_arq() {
+    mkdir -p "$(dirname "$mg_d/$1")"
+    { vk_n=1; while [ "$vk_n" -lt "$2" ]; do echo '#'; vk_n=$((vk_n + 1)); done; echo '# TEMPLATE. Copiar.'; } > "$mg_d/$1"
+  }
+  vk_modelos() {
+    vk_arq pecas/modelos/porta.sh 4
+    vk_arq pecas/modelos/porta.py 2
+    vk_arq pecas/modelos/porta.js 5
+    vk_arq pecas/modelos/tarde.sh 6
+    vk_arq spec/_fontes/porta.sh 4
+    printf '# pronto, sem o # TEMPLATE no comeco da linha\n' > "$mg_d/pecas/modelos/pronto.sh"
+  }
+  vk_erro() { printf '%s: verificação executa modelo de projeto: %s tem o cabeçalho `# TEMPLATE`' "$1" "$2"; }
+  mg_novo verifica-impossivel-no-kit; vk_modelos
+  mg_conf "$(vk_erro T-001 pecas/modelos/porta.sh)
+$(vk_erro T-002 ./pecas/modelos/porta.sh)
+$(vk_erro T-003 pecas/modelos/porta.py)
+$(vk_erro T-004 pecas/modelos/porta.js)
+$(vk_erro AC-001 pecas/modelos/porta.sh)
+(verifica-impossivel-no-kit)
+plano vermelho: 5 falha(s)" 1
+  mg_fim
+  mg_novo verifica-impossivel-no-kit-leitura-passa; vk_modelos
+  mg_conf "plano ok: verifica-impossivel-no-kit-leitura-passa.md" 0 "verifica-impossivel-no-kit)"
+  mg_fim
+  # O teste com o cabecalho roda no kit, e o que traz o marcador do nome como dado tambem. O marcador vai
+  # partido para o instalador nao o contar como lacuna deste harness.
+  mg_novo verifica-impossivel-no-kit-teste-passa
+  vk_arq pecas/scripts/verificar.test.sh 4
+  vk_arq pecas/hooks/versionamento.test.sh 5
+  mkdir -p "$mg_d/tests"; printf '# <NOME DO %s>\n' PROJETO > "$mg_d/tests/etapa.test.py"
+  mg_conf "plano ok: verifica-impossivel-no-kit-teste-passa.md" 0 "verifica-impossivel-no-kit)"
+  mg_fim
+  gp_novo
+  mkdir -p "$gp_d/pecas/modelos"
+  printf '#!/bin/sh\n# TEMPLATE. Copiar.\n' > "$gp_d/pecas/modelos/porta.sh"
+  vk() { gp_plano "$(gp_t T-001 src/a.ts - - "$2" "${5:-pendente}")"; gp_conf "verifica-impossivel-no-kit: $1" "$3" "$4"; }
+  vk "o comando depois de if" 'if sh pecas/modelos/porta.sh; then true; fi' 1 '(verifica-impossivel-no-kit)'
+  vk "o caminho absoluto na raiz" "sh $gp_d/pecas/modelos/porta.sh" 1 '(verifica-impossivel-no-kit)'
+  vk "depois de cd o caminho não se resolve" 'cd /tmp && sh pecas/modelos/porta.sh' 0 'plano ok'
+  vk "o nome do arquivo como texto passa" "echo 'sh pecas/modelos/porta.sh'" 0 'plano ok'
+  vk "a tarefa concluída fica de fora" 'sh pecas/modelos/porta.sh' 0 'plano ok' concluida
+  gp_fim
+
+  mg_novo verificacao-casa-consigo-curinga
+  mg_conf "AC-001: verificação lê o próprio plano com padrão que casa com a própria linha: sempre casa (verificacao-casa-consigo)
+T-001: verificação lê o próprio plano com padrão que casa com a própria linha: sempre casa (verificacao-casa-consigo)
+plano vermelho: 2 falha(s)" 1
+  mg_fim
+  mg_novo verificacao-casa-consigo-cat
+  mg_conf "AC-001: verificação lê o próprio plano com padrão sem âncora: sempre casa (verificacao-casa-consigo)
+T-001: verificação lê o próprio plano com padrão sem âncora: sempre casa (verificacao-casa-consigo)
+T-002: verificação lê o próprio plano com padrão que casa com a própria linha: sempre casa (verificacao-casa-consigo)
+plano vermelho: 3 falha(s)" 1
+  mg_fim
+
+  # linha-citada-defasada: responde ao estado do git. Fora dele nao sai.
+  lc_git() {
+    (unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+      git -C "$mg_d" -c user.email=harness@local -c user.name=harness -c core.hooksPath=/dev/null \
+        -c commit.gpgsign=false "$@") > /dev/null 2>&1
+  }
+  mg_novo linha-citada-defasada
+  mkdir -p "$mg_d/src"; echo um > "$mg_d/src/a.sh"; echo um > "$mg_d/src/b.sh"
+  mg_conf "plano ok: linha-citada-defasada.md" 0 "(linha-citada-defasada)"
+  rmdir "$mg_d/.git"; lc_git init -q; lc_git add -A; lc_git commit -qm plano
+  mg_conf "plano ok: linha-citada-defasada.md" 0 "(linha-citada-defasada)"
+  echo dois >> "$mg_d/src/a.sh"
+  mg_conf "plano ok: linha-citada-defasada.md" 0 "(linha-citada-defasada)"
+  lc_git commit -qam muda
+  mg_conf "AVISO  linha-citada-defasada.md: T-001: cita linha de arquivo que mudou depois do último commit do plano: src/a.sh:3, ./src/a.sh:1; cite o texto, não o número (linha-citada-defasada)" 0 "T-002: cita"
+  mg_conf "plano ok: linha-citada-defasada.md" 0 "T-003: cita"
+  # O plano commitado depois da mudanca volta a calar.
+  echo >> "$mg_f"; lc_git commit -qam revisa
+  mg_conf "plano ok: linha-citada-defasada.md" 0 "(linha-citada-defasada)"
+  mg_fim
+
+  # escreve-sem-o-teste: o teste versionado que traz o caminho exato de um arquivo do escreve, fora do escreve das
+  # tarefas abertas. Fora do git nao sai; com o git, uma linha por tarefa, com ate 3 testes e o total. Pasta nao casa.
+  mg_novo escreve-sem-o-teste
+  mkdir -p "$mg_d/src/dir" "$mg_d/tests"
+  echo um > "$mg_d/src/a.sh"; echo um > "$mg_d/src/b.sh"; echo um > "$mg_d/src/c.sh"
+  echo 'sh src/a.sh' > "$mg_d/tests/a.test.sh"
+  echo 'sh src/b.sh' > "$mg_d/tests/b.test.sh"
+  for ec in 1 2 3 4; do echo 'sh src/c.sh' > "$mg_d/tests/c$ec.test.sh"; done
+  echo 'sh src/dir/x.sh' > "$mg_d/tests/d.test.sh"
+  mg_conf "plano ok: escreve-sem-o-teste.md" 0 "(escreve-sem-o-teste)"
+  rmdir "$mg_d/.git"; lc_git init -q; lc_git add -A; lc_git commit -qm plano
+  mg_conf "AVISO  escreve-sem-o-teste.md: T-001: teste fora do escreve das tarefas abertas cita arquivo do escreve: tests/a.test.sh; inclua o teste no escreve da tarefa ou confira que ele segue valendo (escreve-sem-o-teste)
+AVISO  escreve-sem-o-teste.md: T-003: teste fora do escreve das tarefas abertas cita arquivo do escreve: tests/c1.test.sh, tests/c2.test.sh, tests/c3.test.sh (4 no total); inclua o teste no escreve da tarefa ou confira que ele segue valendo (escreve-sem-o-teste)" 0 "T-002: teste fora"
+  mg_conf "plano ok: escreve-sem-o-teste.md" 0 "T-004: teste fora"
+  mg_fim
+
+  # escreve-sem-o-teste-estreito-primeiro: o teste que cita menos arquivos do git vem primeiro, mesmo que o
+  # alfabeto o ponha depois. Os tres de inventario citam os tres src; o estreito cita so src/a.sh. Sem a ordem,
+  # os tres de inventario enchem as 3 vagas e o estreito some.
+  mg_novo escreve-sem-o-teste-estreito-primeiro
+  mkdir -p "$mg_d/src" "$mg_d/tests"
+  echo um > "$mg_d/src/a.sh"; echo um > "$mg_d/src/b.sh"; echo um > "$mg_d/src/c.sh"
+  for ia in 1 2 3; do echo 'sh src/a.sh; sh src/b.sh; sh src/c.sh' > "$mg_d/tests/a-inventario-$ia.test.sh"; done
+  echo 'sh src/a.sh' > "$mg_d/tests/z-estreito.test.sh"
+  mg_conf "plano ok: escreve-sem-o-teste-estreito-primeiro.md" 0 "(escreve-sem-o-teste)"
+  rmdir "$mg_d/.git"; lc_git init -q; lc_git add -A; lc_git commit -qm plano
+  mg_conf "AVISO  escreve-sem-o-teste-estreito-primeiro.md: T-001: teste fora do escreve das tarefas abertas cita arquivo do escreve: tests/z-estreito.test.sh, tests/a-inventario-1.test.sh, tests/a-inventario-2.test.sh (4 no total); inclua o teste no escreve da tarefa ou confira que ele segue valendo (escreve-sem-o-teste)" 0 "a-inventario-3"
+  mg_fim
+
+  # escreve-sem-o-teste-concluida-cala: so a tarefa pendente avisa. T-001 esta concluida e tem teste que cita o
+  # seu escreve: cala. T-002 esta pendente e tem teste assim: avisa.
+  mg_novo escreve-sem-o-teste-concluida-cala
+  mkdir -p "$mg_d/src" "$mg_d/tests"
+  echo um > "$mg_d/src/a.sh"; echo um > "$mg_d/src/b.sh"
+  echo 'sh src/a.sh' > "$mg_d/tests/a-cita.test.sh"
+  echo 'sh src/b.sh' > "$mg_d/tests/b-cita.test.sh"
+  rmdir "$mg_d/.git"; lc_git init -q; lc_git add -A; lc_git commit -qm plano
+  mg_conf "AVISO  escreve-sem-o-teste-concluida-cala.md: T-002: teste fora do escreve das tarefas abertas cita arquivo do escreve: tests/b-cita.test.sh; inclua o teste no escreve da tarefa ou confira que ele segue valendo (escreve-sem-o-teste)" 0 "T-001: teste fora"
+  mg_fim
+
+  # escreve-sem-o-teste-em-andamento-avisa: a tarefa em-andamento avisa, como a pendente; a concluida cala. T-001
+  # esta em-andamento e tem teste que cita o seu escreve: avisa. T-002 esta concluida e tem teste assim: cala.
+  mg_novo escreve-sem-o-teste-em-andamento-avisa
+  mkdir -p "$mg_d/src" "$mg_d/tests"
+  echo um > "$mg_d/src/a.sh"; echo um > "$mg_d/src/b.sh"
+  echo 'sh src/a.sh' > "$mg_d/tests/a-cita.test.sh"
+  echo 'sh src/b.sh' > "$mg_d/tests/b-cita.test.sh"
+  rmdir "$mg_d/.git"; lc_git init -q; lc_git add -A; lc_git commit -qm plano
+  mg_conf "AVISO  escreve-sem-o-teste-em-andamento-avisa.md: T-001: teste fora do escreve das tarefas abertas cita arquivo do escreve: tests/a-cita.test.sh; inclua o teste no escreve da tarefa ou confira que ele segue valendo (escreve-sem-o-teste)" 0 "T-002: teste fora"
+  mg_fim
+
+  # escreve-sem-o-teste-teste-de-concluida-avisa: o teste que so uma tarefa concluida escreve nao cobre a tarefa
+  # aberta. T-001 esta concluida e escreve o teste que cita o escreve de T-002, pendente: T-002 avisa.
+  mg_novo escreve-sem-o-teste-teste-de-concluida-avisa
+  mkdir -p "$mg_d/src" "$mg_d/tests"
+  echo um > "$mg_d/src/a.sh"
+  echo 'sh src/a.sh' > "$mg_d/tests/a.test.sh"
+  rmdir "$mg_d/.git"; lc_git init -q; lc_git add -A; lc_git commit -qm plano
+  mg_conf "AVISO  escreve-sem-o-teste-teste-de-concluida-avisa.md: T-002: teste fora do escreve das tarefas abertas cita arquivo do escreve: tests/a.test.sh; inclua o teste no escreve da tarefa ou confira que ele segue valendo (escreve-sem-o-teste)" 0 "T-001: teste fora"
+  mg_fim
+
+  rm -r "$ISOLADO"
 else
   printf 'aviso: verificar-plano.sh ausente; casos de plano pulados\n' >&2
 fi

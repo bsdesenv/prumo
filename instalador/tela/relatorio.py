@@ -32,7 +32,7 @@ def imprimir_detalhe(prefixo, corpo, ui_mod):
 def imprimir_resumo_tty(ui_mod, itens, aplicadas, aplicar):
     """O diagnóstico no fio, antes do detalhe por arquivo: as peças contadas por estado."""
     em_dia = _conta(itens, ("ok",))
-    disponiveis = _conta(itens, ("defasada", "falta", "modo"))
+    disponiveis = _conta(itens, ("defasada", "falta", "modo", "aposentada"))
     revisao = _conta(itens, ("editada", "sobra"))
     fora = _conta(itens, ("fora",))
     linhas = []
@@ -62,7 +62,7 @@ def imprimir_final_tty(ui_mod, itens, pendentes, avisos, aplicadas, aplicar, age
     """O fim do fio: o peso com o veredito e, embaixo, o que fazer. agente: os arquivos que só a IA
     escreve e ainda faltam; trabalho e frase: o que colar no agente, quando há."""
     total_pendencias = len(pendentes) + len(avisos)
-    disponiveis = _conta(itens, ("defasada", "falta", "modo"))
+    disponiveis = _conta(itens, ("defasada", "falta", "modo", "aposentada"))
     revisao = _conta(itens, ("editada", "sobra"))
     abaixo = []
     if total_pendencias:

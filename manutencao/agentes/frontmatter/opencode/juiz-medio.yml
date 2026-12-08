@@ -1,0 +1,13 @@
+---
+description: "Juiz isento do <NOME DO PROJETO>, degrau médio: julga o que o forte escreveu, pela lente do prompt. Só lê; devolve achados com prova e veredito."
+mode: subagent
+model: <MODELO_PRINCIPAL>
+steps: 20
+temperature: 0.1
+permission:
+  edit: deny
+  write: deny
+  task: deny
+  webfetch: deny
+color: "#805AD5"
+---
