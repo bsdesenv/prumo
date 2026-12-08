@@ -2,7 +2,7 @@
 
 > **Conferência adiada para a vez deste plano: na frente da fila, 1 juiz de direção antes da aprovação (regra de 06/12/2026).**
 >
-> 07/12/2026 · kit `prumo` · arquivo vivo · status: proposto · devs: 1 ·
+> 07/12/2026 · kit `prumo` · arquivo vivo · status: arquivado em 08/12/2026, a T-1703 (o medidor conta a descida do pleno ao mecanico) é candidata a um plano próprio depois do 081226 · devs: 1 ·
 > depois: 081226-nenhum-termo-chega-ao-github (formal no campo `depois:` do bloco `plano`. Ordem do dono em 08/12/2026: o 081226
 > entra na frente; este plano segue o 071226 e roda antes do 051226-4 e do 051226-6) ·
 > Nasce dos pontos (a) a (f) ao dono do [051226-5](051226-5-o-custo-da-etapa.md), validados em 07/12/2026 sobre eeb38f3.

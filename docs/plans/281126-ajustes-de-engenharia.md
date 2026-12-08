@@ -1,6 +1,6 @@
 # Ajustes de engenharia: o que um sênior faria no kit, em ordem
 
-> 28/11/2026 · kit `prumo` · status: pendente em 04/12/2026, o B3 (agentes de uma fonte, `manutencao/agentes` e `manutencao/gerar-agentes.py`) está feito; o C2 (`testar.sh --rapido`) não existe e o E1 é a T-610
+> 28/11/2026 · kit `prumo` · status: arquivado em 08/12/2026, o B3 foi feito em 797d34c
 > Relacionado: [organização do repositório](281126-organizacao-do-repositorio.md) (concluído, com desvios). Este plano parte do que a execução dela mostrou. Não repete o [Plano 2](191126-2-kit-generico-e-independente.md) nem o [Plano 3](191126-3-doc-para-qualquer-dev.md): aponta onde cada ajuste se encaixa.
 > Pronto quando: cada ajuste tem a prova dele, e os indicadores da seção 6 estão no alvo.
 

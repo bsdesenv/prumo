@@ -1,6 +1,6 @@
 # O kit dono do código, o projeto dono dos dados
 
-> 03/12/2026 · kit `prumo` · status: aprovado pelo dono em 04/12/2026 (v5) · branch `desenv`
+> 03/12/2026 · kit `prumo` · status: arquivado em 08/12/2026, F0 entregue na v1.4.1; F1 em parte pelo 041226-5; F2 a F7 arquivadas pelo dono · branch `desenv`
 > Conferido no código, com experimentos, por sete juízes independentes:
 > - três na v1: desenho e situações; migração e regressão; completude e números;
 > - dois cruzados na v2: F0 a F2; F3 a F7 e rastreabilidade;

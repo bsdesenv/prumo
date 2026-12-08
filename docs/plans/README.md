@@ -1,6 +1,6 @@
 # Planos
 
-Todo plano abre com a linha de status, como `status: concluído`, e a data. O vocabulário é concluído, absorvido (a decisão vive em outro plano), pendente, proposto ou aprovado. O que ainda falta se lista com `grep -lE 'status: (pendente|proposto|aprovado)' docs/plans/*.md`.
+Todo plano abre com a linha de status, como `status: concluído`, e a data. O vocabulário é concluído, absorvido (a decisão vive em outro plano), arquivado (o dono encerrou sem concluir), pendente, proposto ou aprovado. O que ainda falta se lista com `grep -lE 'status: (pendente|proposto|aprovado)' docs/plans/*.md`.
 
 | Data | Plano | Status |
 |---|---|---|
@@ -15,15 +15,15 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
 | 12/11/2026 | [F0 Medida: CI do kit, linha de base por sessão e avaliação v0](121126-f0-medida.md) | concluído |
 | 13/11/2026 | [F1 Custo: as alavancas, medidas em produção](131126-f1-custo.md) | pendente |
 | 13/11/2026 | [F2 Plataforma: a atualização mecânica, a versão e as respostas da instalação](131126-f2-plataforma.md) | pendente |
-| 19/11/2026 | [Programa: kit pronto para compartilhar](191126-programa-kit-compartilhavel.md) | pendente |
+| 19/11/2026 | [Programa: kit pronto para compartilhar](191126-programa-kit-compartilhavel.md) | arquivado: plano 1 entregue na v1.4.0; planos 2 e 3 em parte; 4 e 5 arquivados |
 | 19/11/2026 | [Plano 1: travas que barram em qualquer falha](191126-1-travas-que-barram.md) | concluído |
 | 19/11/2026 | [Plano 2: kit genérico e independente](191126-2-kit-generico-e-independente.md) | pendente: a entrega 9 em parte |
 | 19/11/2026 | [Plano 3: doc para qualquer dev](191126-3-doc-para-qualquer-dev.md) | pendente: a entrega 5 adiada e a 7 em parte |
-| 19/11/2026 | [Plano 4: AGENTS.md como arquivo de instrução](191126-4-agents-md.md) | proposto |
-| 19/11/2026 | [Plano 5: spec no git, a porta de entrada e o segundo dev](191126-5-spec-no-git-e-segundo-dev.md) | proposto |
-| 22/11/2026 | [Contexto de time: enxuto, curado e verificado](221126-contexto-de-time.md) | proposto |
-| 22/11/2026 | [Escala organizacional: o que é do kit, o que é da plataforma e onde entra o GraphRAG](221126-escala-organizacional.md) | proposto |
-| 23/11/2026 | [Arquitetura de contexto da equipe: papéis, escolhas e caminho de escala](231126-arquitetura-de-contexto-da-equipe.md) | proposto |
+| 19/11/2026 | [Plano 4: AGENTS.md como arquivo de instrução](191126-4-agents-md.md) | arquivado, fora do crítico, pelo dono em 08/12/2026 |
+| 19/11/2026 | [Plano 5: spec no git, a porta de entrada e o segundo dev](191126-5-spec-no-git-e-segundo-dev.md) | arquivado, fora do crítico, pelo dono em 08/12/2026 |
+| 22/11/2026 | [Contexto de time: enxuto, curado e verificado](221126-contexto-de-time.md) | arquivado, fora do crítico, pelo dono em 08/12/2026 |
+| 22/11/2026 | [Escala organizacional: o que é do kit, o que é da plataforma e onde entra o GraphRAG](221126-escala-organizacional.md) | arquivado, fora do crítico, pelo dono em 08/12/2026 |
+| 23/11/2026 | [Arquitetura de contexto da equipe: papéis, escolhas e caminho de escala](231126-arquitetura-de-contexto-da-equipe.md) | arquivado, fora do crítico, pelo dono em 08/12/2026 |
 | 26/11/2026 | [Cache de contexto: o que a instalação do kit organiza, mede e avisa](261126-cache-de-contexto.md) | concluído |
 | 27/11/2026 | [Instalador por linha de comando: npx com a mesma qualidade da instalação por agente](271126-instalador-npx.md) | concluído |
 | 27/11/2026 | [Instalador com cara de produto: apresentação de terminal e remover](271126-instalador-ux-remocao.md) | concluído |
@@ -31,7 +31,7 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
 | 28/11/2026 | [Uma experiência profissional e coerente para instalar, atualizar e remover](281126-trio-cli-experiencia.md) | concluído |
 | 28/11/2026 | [Cabeçalho de produto para instalar, atualizar e remover](281126-cabecalho-cli.md) | concluído |
 | 28/11/2026 | [Organização do repositório: raiz limpa, o que é do projeto separado do que é do kit](281126-organizacao-do-repositorio.md) | concluído, com desvios |
-| 28/11/2026 | [Ajustes de engenharia: o que um sênior faria no kit, em ordem](281126-ajustes-de-engenharia.md) | pendente |
+| 28/11/2026 | [Ajustes de engenharia: o que um sênior faria no kit, em ordem](281126-ajustes-de-engenharia.md) | arquivado: o B3 foi feito em 797d34c |
 | 28/11/2026 | [Escolha de modelos por harness: o instalador pergunta, e cada runtime aceita o que sabe](281126-escolha-de-modelos-por-harness.md) | concluído |
 | 29/11/2026 | [Revisão sênior para o merge da desenv na main: correções, provas e portão de saída](291126-revisao-para-merge.md) | concluído |
 | 30/11/2026 | [Segunda revisão da desenv antes do merge: achados julgados e plano de correção](301126-revisao-2-para-merge.md) | concluído |
@@ -43,17 +43,39 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
 | 01/12/2026 | [O escalonamento na prática: por que o médio leva quase todo o trabalho delegado](011226-5-escalonamento-na-pratica.md) | concluído |
 | 02/12/2026 | [A medida do escalonamento: retrabalho por executor, escrita pelo Edit e roteamento por tarefa](021226-medida-do-escalonamento.md) | concluído, na v1.1.0 |
 | 02/12/2026 | [O instalador no prumo: o fio como trilho, uma pergunta de entrada e o fim que mostra o que é seu](021226-2-instalador-no-prumo.md) | concluído, na v1.3.0 |
-| 03/12/2026 | [O kit dono do código, o projeto dono dos dados: o fim das instâncias mistas](031226-o-kit-dono-do-codigo.md) | aprovado; a F0 concluída na v1.4.1 |
-| 04/12/2026 | [O juiz independente no prumo: o portão antes do código](041226-juizes-e-arquitetura.md) | aprovado |
+| 03/12/2026 | [O kit dono do código, o projeto dono dos dados: o fim das instâncias mistas](031226-o-kit-dono-do-codigo.md) | arquivado: F0 entregue na v1.4.1; F1 em parte pelo 041226-5; F2 a F7 arquivadas pelo dono |
+| 04/12/2026 | [O juiz independente no prumo: o portão antes do código](041226-juizes-e-arquitetura.md) | concluído em 08/12/2026: entregue pelo 051226-7; o lembrete no aviso-plano não entrou |
 | 04/12/2026 | [A economia do prumo no próprio kit](041226-2-economia-no-proprio-kit.md) | absorvido pelo 041226-4 |
 | 04/12/2026 | [F0 — v1.4.1: os defeitos que travam hoje (arquivo vivo da fase)](041226-3-f0-os-defeitos-que-travam.md) | concluído, na v1.4.1 |
 | 04/12/2026 | [A otimização pela F0: medidor, laço, regras e revisão](041226-4-otimizacao-pela-f0.md) | aprovado |
 | 04/12/2026 | [Frente B: o atualizar.py em módulos](041226-5-componentes-do-atualizar.md) | aprovado |
 | 05/12/2026 | [Frentes sem brecha: N devs, N frentes, um ou vários planos](051226-2-frentes-sem-brecha.md) | concluído em 07/12/2026 |
 | 05/12/2026 | [A etapa no degrau pleno, se a medida mostrar que a qualidade fica](051226-3-a-etapa-no-degrau-pleno.md) | concluído em 06/12/2026 |
-| 05/12/2026 | [O contrato depois da aprovação: quem muda um AC ou um D, e com que registro](051226-4-o-contrato-depois-da-aprovacao.md) | proposto |
+| 05/12/2026 | [O contrato depois da aprovação: quem muda um AC ou um D, e com que registro](051226-4-o-contrato-depois-da-aprovacao.md) | arquivado: a regra já vale pela skill |
 | 05/12/2026 | [O custo da etapa: medir a causa das respostas de uma ferramenta só e das negações, e só depois corrigir](051226-5-o-custo-da-etapa.md) | concluído em 06/12/2026; os pontos (a) a (f) ao dono seguem no 071226-2 (a criar) |
-| 05/12/2026 | [O guia de quem executa: o plano em linguagem de gente, com desenhos, e a ação humana no grafo](051226-6-o-guia-de-quem-executa.md) | proposto |
+| 05/12/2026 | [O guia de quem executa: o plano em linguagem de gente, com desenhos, e a ação humana no grafo](051226-6-o-guia-de-quem-executa.md) | arquivado, fora do crítico, pelo dono em 08/12/2026 |
 | 05/12/2026 | [Os juízes do prumo: a regra que só existia na sessão do dono vira peça, levada a quem instala](051226-7-os-juizes-do-prumo.md) | concluído em 07/12/2026 |
 | 07/12/2026 | [Cada sinal ensina o plano: o erro de montagem contado, coberto, levado aos projetos e trazido de volta ao kit](071226-cada-sinal-ensina-o-plano.md) | aprovado em 07/12/2026 |
-| 07/12/2026 | [O atrito da execução: a negação que se evita, a busca que passa, a descida do pleno medida, a parada que vai ao dono e a remoção que não quebra o plugin](071226-2-o-atrito-da-execucao.md) | proposto em 07/12/2026, depois do 071226 |
+| 07/12/2026 | [O atrito da execução: a negação que se evita, a busca que passa, a descida do pleno medida, a parada que vai ao dono e a remoção que não quebra o plugin](071226-2-o-atrito-da-execucao.md) | arquivado: a T-1703 é candidata a um plano próprio |
+
+## Em andamento
+
+| Data | Plano | Status |
+|---|---|---|
+| 08/12/2026 | [Nenhum termo chega ao GitHub](081226-nenhum-termo-chega-ao-github.md) | aprovado |
+
+Candidato depois do 081226:
+
+1. a T-1703 do [071226-2](071226-2-o-atrito-da-execucao.md), o medidor que conta a descida do pleno ao mecânico, como plano próprio;
+2. um plano ativo por vez: regra do dono. O plano aprovado só sai da fila como concluído, ou encerrado com o resto arquivado, e a ideia nova fica numa linha deste índice até chegar a vez dela. O validador recusa aprovar plano que escreve o mesmo arquivo ou repete id de outro plano aberto, sem `depois:` entre os dois.
+
+## Arquivados
+
+Encerrados pelo dono em 08/12/2026, sem concluir. O arquivo de cada um fica, com a nota no cabeçalho.
+
+- [031226-o-kit-dono-do-codigo](031226-o-kit-dono-do-codigo.md): F0 entregue na v1.4.1; F1 em parte pelo 041226-5; F2 a F7 arquivadas.
+- [191126-programa-kit-compartilhavel](191126-programa-kit-compartilhavel.md): plano 1 entregue na v1.4.0; planos 2 e 3 em parte; 4 e 5 arquivados.
+- [051226-4-o-contrato-depois-da-aprovacao](051226-4-o-contrato-depois-da-aprovacao.md): a regra de quem muda o plano já vale pela skill, na seção "Erro de montagem", item "Quem corrige".
+- [071226-2-o-atrito-da-execucao](071226-2-o-atrito-da-execucao.md): a T-1703 fica como candidata a plano próprio.
+- [281126-ajustes-de-engenharia](281126-ajustes-de-engenharia.md): o B3 foi feito em 797d34c.
+- [191126-4-agents-md](191126-4-agents-md.md), [191126-5-spec-no-git-e-segundo-dev](191126-5-spec-no-git-e-segundo-dev.md), [221126-contexto-de-time](221126-contexto-de-time.md), [221126-escala-organizacional](221126-escala-organizacional.md), [231126-arquitetura-de-contexto-da-equipe](231126-arquitetura-de-contexto-da-equipe.md) e [051226-6-o-guia-de-quem-executa](051226-6-o-guia-de-quem-executa.md): fora do crítico.

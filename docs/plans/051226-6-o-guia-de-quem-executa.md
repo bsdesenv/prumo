@@ -2,7 +2,7 @@
 
 > **Conferência adiada para a vez deste plano: contraditório proporcional ao risco e perto da execução, por decisão do dono em 06/12/2026.**
 >
-> 05/12/2026 · kit `prumo` · arquivo vivo · status: proposto · devs: 1 ·
+> 05/12/2026 · kit `prumo` · arquivo vivo · status: arquivado, fora do crítico, pelo dono em 08/12/2026 · devs: 1 ·
 > depois: 051226-4-o-contrato-depois-da-aprovacao (ordem do dono em 06/12/2026: 051226-2, 051226-7, 051226-4 e este;
 > formal no campo `depois:` do bloco `plano` desde 07/12/2026. Este plano usa o
 > `--dados`, o gerador de prompts (`prompts.sh`) e a pasta do plano que o 051226-2 cria, e escreve arquivos que tarefas

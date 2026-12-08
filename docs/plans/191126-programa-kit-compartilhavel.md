@@ -1,6 +1,6 @@
 # Programa: kit pronto para compartilhar
 
-> 19/11/2026 · kit `prumo` · status: pendente em 04/12/2026, só o plano 1 está concluído; os planos 2 e 3 estão pendentes, com a entrega 9 e as entregas 5 e 7 em aberto, e os planos 4 e 5 seguem propostos
+> 19/11/2026 · kit `prumo` · status: arquivado em 08/12/2026, plano 1 entregue na v1.4.0; planos 2 e 3 em parte; 4 e 5 arquivados
 > Cinco planos sequenciais que preparam o kit para devs que nunca o viram. Pronto quando: os cinco
 > fecharam, cada um com a sua prova.
 

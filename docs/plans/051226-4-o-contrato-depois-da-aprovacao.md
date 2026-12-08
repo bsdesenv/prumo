@@ -2,7 +2,7 @@
 
 > **Conferência adiada para a vez deste plano: contraditório proporcional ao risco e perto da execução, por decisão do dono em 06/12/2026.**
 >
-> 05/12/2026 · kit `prumo` · arquivo vivo · status: proposto · devs: 1 ·
+> 05/12/2026 · kit `prumo` · arquivo vivo · status: arquivado em 08/12/2026, a regra de quem muda o plano já vale pela skill, na seção "Erro de montagem", item "Quem corrige" · devs: 1 ·
 > depois: 071226-2-o-atrito-da-execucao (ordem do dono em 06/12/2026: 051226-2, 051226-7, este e o 051226-6; em 07/12/2026
 > o 071226 entrou logo depois do 051226-7, e o 071226-2 logo depois do 071226; formal no campo `depois:` do bloco `plano`) ·
 > Nasce do fechamento do [041226-5](041226-5-componentes-do-atualizar.md): a revisão por cláusula achou o

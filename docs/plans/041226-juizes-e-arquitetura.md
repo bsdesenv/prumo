@@ -1,6 +1,6 @@
 # O juiz independente no prumo: o portão antes do código
 
-> 04/12/2026 · kit `prumo` · parecer · status: aprovado pelo dono em 04/12/2026 · branch `desenv`
+> 04/12/2026 · kit `prumo` · parecer · status: concluído em 08/12/2026, entregue pelo 051226-7 (o par de juízes); o lembrete no aviso-plano não entrou e fica arquivado · branch `desenv`
 > Relacionado: [o kit dono do código](031226-o-kit-dono-do-codigo.md), que recebeu a arquitetura e os nomes.
 > Conferido pelo juiz 7 e, na seção 6 nova, pelo juiz 8. A seção 8 diz o que eles mudaram e o que ficou
 > sem julgar.
