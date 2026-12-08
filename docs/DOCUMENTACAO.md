@@ -20,6 +20,7 @@ cada peça.
 7. [A pasta `spec/`, arquivo por arquivo](#7-a-pasta-spec-arquivo-por-arquivo)
 8. [O fluxo de trabalho: SPECIFY, PLAN, TASKS, IMPLEMENT](#8-o-fluxo-de-trabalho-specify-plan-tasks-implement)
 9. [Quem executa cada tarefa (e por que isso é dinheiro)](#9-quem-executa-cada-tarefa-e-por-que-isso-é-dinheiro)
+- [Se um termo chegar ao GitHub](#se-um-termo-chegar-ao-github)
 10. [As travas: o que o kit bloqueia sozinho](#10-as-travas-o-que-o-kit-bloqueia-sozinho)
 11. [Os verificadores estáticos](#11-os-verificadores-estáticos)
 12. [A auditoria `spec-analyze`](#12-a-auditoria-spec-analyze)
@@ -779,6 +780,21 @@ de erro óbvio, nunca se troca de modelo no meio de uma execução.
 O freio do laço é o teto de turnos de cada executor, no frontmatter (`maxTurns` no Claude Code,
 `steps` no OpenCode): quem bate no teto devolve o trabalho parcial, e isso conta como a falha da
 regra.
+
+---
+
+## Se um termo chegar ao GitHub
+
+Use este roteiro se um termo da lista chegar ao GitHub. Ele vem do incidente de 06-07/12/2026. A história foi reescrita em 08/12/2026, e o procedimento serve para uma repetição. Siga os oito passos na ordem.
+
+1. parar lançamentos;
+2. corrigir a ponta;
+3. apagar as execuções do Actions que acusaram, porque o log guarda o achado;
+4. reescrever a história com `git filter-repo` e conferir árvores e contagens antes e depois;
+5. desligar o `publicar.yml` durante o push com `--force-with-lease` e religar depois;
+6. sincronizar cada cópia: `git fetch origin --force --tags` (o fetch comum não troca tag que já existe, e a tag antiga segura a história velha), depois `reset`, `reflog expire`, `gc` e a conferência com `cat-file`;
+7. pedir ao suporte do GitHub a purga, com os dados que o suporte pede (repositório, número de PRs afetados, primeiro commit mudado, LFS, tipo do dado);
+8. lançar versão nova e despublicar a afetada dentro de 72 h. A despublicação só fica provada com `npm unpublish PACOTE@VERSÃO --loglevel=http` mostrando `PUT 200`, com `npm login` antes e `npm logout` depois: sem login, o npm responde 404, e o comando imprime sucesso mesmo assim.
 
 ---
 

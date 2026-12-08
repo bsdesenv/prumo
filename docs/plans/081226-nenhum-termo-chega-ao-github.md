@@ -514,7 +514,7 @@ parada: antes da T-1708, o dono decide sobre os termos do arquivo público, porq
 - executor: mecanico
 - decidir: -
 
-### T-1713 — A documentação ganha a seção "Se um termo chegar ao GitHub", com oito passos e sem hash [pendente]
+### T-1713 — A documentação ganha a seção "Se um termo chegar ao GitHub", com oito passos e sem hash [concluida]
 - refs: AC-1715
 - depende: -
 - escreve: docs/DOCUMENTACAO.md
