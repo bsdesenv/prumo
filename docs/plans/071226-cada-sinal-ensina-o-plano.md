@@ -578,7 +578,7 @@ justificativa: 11 tarefas; abrem juntas as que escrevem arquivos disjuntos (vali
 - executor: mecanico
 - decidir: -
 
-### T-1609 — A documentação e o CHANGELOG [pendente]
+### T-1609 — A documentação e o CHANGELOG [concluida]
 - refs: AC-1610
 - depende: T-1608, T-1610, T-1611, T-1612
 - motivo_depende: o texto X descreve o catálogo, a skill e a trava como a T-1608 os deixa, e o `--donos` como a T-1610 o deixa; escrito antes, descreveria o que ainda não existe; e a trava e o aviso como a T-1611 e a T-1612 os deixam

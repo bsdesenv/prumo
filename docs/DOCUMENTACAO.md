@@ -566,7 +566,8 @@ duas ou mais frentes abertas, o arquivo que tem dono é recusado e a mensagem ma
 é o commit, e vale para toda escrita, venha de que ferramenta vier. Nos runtimes, a `trava-frente` barra antes
 ainda as ferramentas de arquivo (`Edit`, `Write`, `MultiEdit`, `NotebookEdit`). Arquivo compartilhado e arquivo
 sem dono passam. Durante merge, rebase ou cherry-pick não há conferência, porque o índice já traz o que a outra
-frente commitou; o `merge --squash` é conferido como commit, e a recusa manda integrar com `git merge`.
+frente commitou; o `merge --squash` é conferido como commit, e a recusa manda integrar com `git merge`. A lista dos donos (`verificar-plano.sh --donos`) deixa de fora o plano
+que reprova sozinho, como o que a conferência conjunta reprova, e os dois dizem a causa no stderr.
 
 **Faixa não enviada.** Antes de cada push, `sh spec/_fontes/frentes.sh faixa` confere os commits que ainda não
 subiram (`HEAD --not origin/<integração>`, depois de `git fetch`) contra o dono das outras frentes, e sai 1 com
@@ -734,6 +735,12 @@ metade das abertas. O conteúdo fica com o juiz do plano e com a revisão de fec
 qual alternativa cada tarefa do `pleno` escolheu e acusa a que o leve faria. O `## Execução` do plano
 fecha com a linha `Roteamento: leve N, pleno M; subidas: ...; custo por executor: ...`, com o custo do
 medidor, que separa o custo por agente nos dois runtimes.
+
+O ciclo do sinal: o executor devolve `MONTAGEM:`, a etapa grava o caso no comunicado com a classe,
+`verificar-plano.sh --montagem` conta por plano e por classe, e toda classe do catálogo tem checagem no
+validador, teste da suíte ou juiz. O catálogo vai aos projetos (`spec/_fontes/erros-de-montagem.md`), e caso
+`nova` volta ao kit pelo bloco `para o kit:`. A `trava-aprovacao` nega `status: aprovado` com FALHA, e o
+`ligar-no-kit.py` liga os hooks do kit.
 
 ### A escada: quem chama quem
 
@@ -1769,7 +1776,7 @@ atual com achado para o prepack; versão antiga com achado também para, até o 
 `manutencao/historico-retido`. O hash retido fica no `pecas.json`, e a cópia igual a ele continua
 `defasada`; só o conteúdo daquela versão fica fora. Falha em clone raso,
 e a pasta fica fora do git; ela entra no pacote porque o `files` do `package.json` vence o
-`.gitignore` da raiz. O pacote fica perto de 1,4 MB, abaixo do orçamento de 2 MB.
+`.gitignore` da raiz. O pacote cabe no orçamento de 3 MB, que o `tests/empacotamento.test.sh` confere; ele cresce a cada versão nova de peça, porque o `historico/` guarda todas.
 
 No pacote, o `--aplicar`, o `--trocar` e o `--aceitar` recusam se algum arquivo de peça do
 manifesto não bate com o `atual` registrado: o arquivo foi alterado depois do prepack, e a cópia não

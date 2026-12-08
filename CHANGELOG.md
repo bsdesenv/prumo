@@ -4,6 +4,13 @@ Uma seção por versão, e cada versão é uma tag. O `atualizar.py` grava a ver
 (`spec/_fontes/kit.json`) quando todas as cópias diretas ficam em dia, e o `aviso-kit.py` avisa o
 usuário, na abertura da sessão, quando sai tag mais nova.
 
+## Não lançado
+
+- **Cada sinal ensina o plano.** O erro de montagem leva a classe e se conta (`verificar-plano.sh --montagem`);
+  toda classe do catálogo tem checagem, e o catálogo vai aos projetos com o caminho de volta. A aprovação com
+  FALHA não se grava (`trava-aprovacao`), o checkout do kit liga os hooks dele, e o `--donos` diz no stderr o
+  plano que reprova sozinho. (plano 071226)
+
 ## v1.5.0 (07/12/2026)
 
 - **Os juízes do prumo.** Dois agentes de leitura, `juiz-forte` e `juiz-medio`, com orçamento de turnos; o painel
