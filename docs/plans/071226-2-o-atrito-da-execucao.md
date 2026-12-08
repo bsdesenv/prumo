@@ -3,8 +3,8 @@
 > **Conferência adiada para a vez deste plano: na frente da fila, 1 juiz de direção antes da aprovação (regra de 06/12/2026).**
 >
 > 07/12/2026 · kit `prumo` · arquivo vivo · status: proposto · devs: 1 ·
-> depois: 071226-cada-sinal-ensina-o-plano (formal no campo `depois:` do bloco `plano`. Ordem do dono em 07/12/2026: este
-> plano roda logo depois do 071226, antes do 051226-4 e do 051226-6) ·
+> depois: 081226-nenhum-termo-chega-ao-github (formal no campo `depois:` do bloco `plano`. Ordem do dono em 08/12/2026: o 081226
+> entra na frente; este plano segue o 071226 e roda antes do 051226-4 e do 051226-6) ·
 > Nasce dos pontos (a) a (f) ao dono do [051226-5](051226-5-o-custo-da-etapa.md), validados em 07/12/2026 sobre eeb38f3.
 > Ganha em 07/12/2026 a D8, pedido do dono depois da parada da T-1604 do 071226, e a D9, ponto da execução do 071226,
 > com prova.
@@ -250,7 +250,7 @@ Verificação:
 ```plano
 limite: 3
 devs: 1
-depois: 071226-cada-sinal-ensina-o-plano
+depois: 081226-nenhum-termo-chega-ao-github
 justificativa: 8 tarefas; abrem juntas as que escrevem arquivos disjuntos (a etapa e a skill, o lote, o medidor, o validador, a remoção); os executores esperam a etapa, e a regra da parada espera os executores, porque o gerar-agentes.py refaz todas as peças geradas; a documentação vem por último porque descreve o que as outras deixam
 
 ### T-1700 — A etapa e a skill dizem o meio da marca [pendente]
