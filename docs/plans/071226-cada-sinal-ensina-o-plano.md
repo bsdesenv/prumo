@@ -813,6 +813,20 @@ correções:
 E duas notas, acolhidas: a mensagem do aviso depois da T-1615 ("fora do escreve das tarefas abertas"); e o
 `tests/juiz-regra.test.py`, que lê o CHANGELOG e a DOCUMENTACAO reais, entra no AC-1610 (verificação nova).
 
+### Juiz de trava da T-1614 em 08/12/2026
+
+Painel: 2 juízes · coerência e execução (T-1600, T-1602, T-1603, T-1604, T-1606) · trava e segurança (T-1600, T-1603,
+T-1604, T-1605, T-1607, T-1611, T-1612, T-1610, T-1614, T-1615).
+trava e segurança · opus · 2 BLOQUEIA, 0 CORRIGE, 0 NOTA · diff 4676321..0bbe8d7 em pecas/ · não fecha
+Aceitos: os 2 BLOQUEIA. As duas passadas deixam o patch aprovar plano vermelho (C-081226-0922-071226-cada-sinal-ensina-o-plano);
+a origem não .md de dentro da pasta passa como antigo aprovado (C-081226-0922-071226-cada-sinal-ensina-o-planob). Sem
+correção no código: o plano manda o comportamento.
+Rebatidos: nenhum. Dispensado: dois `Update File` do mesmo plano no mesmo patch, cada um julgado sobre o disco, sem
+prova de como o OpenCode aplica as seções.
+LIMITE: o código do apply_patch do OpenCode não está na máquina (a ordem das passadas vem do ee6036e e da emenda 5,
+:784), e o juiz não rodou a reprova de cada caso novo com o `conferir_patch` da T-1611 de volta.
+Ao dono: os 2 BLOQUEIA e o LIMITE; a etapa 6 não começa antes.
+
 ## Comunicados
 
 - **C-071226-1732-071226-cada-sinal-ensina-o-plano → 071226-cada-sinal-ensina-o-plano:** @a6c9349 MONTAGEM nova: o critério da checagem verifica-impossivel-no-kit da D3 (o arquivo executado traz o marcador do nome do projeto) não pega os modelos que o catálogo dá como exemplo, cujos placeholders são outros (pecas/scripts/verificar-template.sh:34), e alcança testes do kit que trazem o marcador como dado e rodam no kit (tests/etapa.test.py); docs/plans/071226-cada-sinal-ensina-o-plano.md:74 e o AC-1605; a T-1604 para até o dono corrigir o critério na origem.
@@ -834,6 +848,8 @@ E duas notas, acolhidas: a mensagem do aviso depois da T-1615 ("fora do escreve 
 - **C-071226-2254-071226-cada-sinal-ensina-o-planob → 071226-cada-sinal-ensina-o-plano:** @dddbe86 MONTAGEM nova: a prova da T-1614 (docs/plans/071226-cada-sinal-ensina-o-plano.md:596) pede que 'apply_patch que renomeia e aprova um plano que passa grava' reprove com o espelho levando a origem; com a origem proposta, a cópia da origem no espelho não reprova o destino aprovado, porque entre proposto e em execução o validador reprova só o proposto (pecas/scripts/verificar-plano.sh:1398-1402, D1). Mutação medida pelo executor (espelho sem tirar a origem): python3 pecas/claude/hooks/trava-aprovacao.test.py fecha em 74 passaram, 0 falharam. Com a origem em execução na mesma pasta, o espelho com a origem dá FALHA ('T-001 tambem e do plano p'), mas aí a origem já é aprovada e a escrita passa sem o validador. As outras mutações da prova reprovam como o plano diz.
 - **fechado: C-071226-2254-071226-cada-sinal-ensina-o-plano · 08/12/2026:** @dc41beb dc41beb
 - **fechado: C-071226-2254-071226-cada-sinal-ensina-o-planob · 08/12/2026:** @dc41beb dc41beb
+- **C-081226-0922-071226-cada-sinal-ensina-o-plano → 071226-cada-sinal-ensina-o-plano:** @0bbe8d7 MONTAGEM contrato-diverge-do-ac: a T-1614 (docs/plans/071226-cada-sinal-ensina-o-plano.md:606) e a emenda 5b (:809) mandam duas passadas, a exata e a normalizada; o AC-1604 (:284) pede que o apply_patch decida sobre o arquivo que o patch deixa; o código segue o plano (pecas/claude/hooks/trava-aprovacao.py:210, PASSADAS). Prova do juiz de trava da T-1614: plano que reprova, com a linha `  > status: proposto` (recuada) antes do cabeçalho e `> o modelo diz status: aprovado` no corpo; patch com `@@` e `-> status: proposto ` (espaço no fim): a trava sai 0 sem chamar o validador, porque a passada normalizada casa a linha recuada; com as quatro passadas do ee6036e (exata, rstrip, strip, normalizada) o casamento cai no cabeçalho, o status fica aprovado e o validador sai 1 com `FALHA  p.md: T-001: falta prova`.
+- **C-081226-0922-071226-cada-sinal-ensina-o-planob → 071226-cada-sinal-ensina-o-plano:** @0bbe8d7 MONTAGEM nova: o contexto da T-1614 (docs/plans/071226-cada-sinal-ensina-o-plano.md:606, "no Update, o da origem quando ela está nas `PASTAS`") não exige que a origem seja .md, e o AC-1604 (:286) conta como plano novo só a origem fora das pastas; o código segue o contexto (pecas/claude/hooks/trava-aprovacao.py:263 com :107-110). Classe criterio-sem-inventario, ainda fora do catálogo. Prova do juiz de trava da T-1614: o Add de `docs/plans/q.txt` aprovado e vermelho sai 0 (o destino não é .md); depois, `Update File: docs/plans/q.txt` com `Move to: docs/plans/q.md` e `+Nota.` sai 0; o q.md fica aprovado e o validador sai 1 nele (`FALHA  q.md: T-001: falta prova`).
 
 ## Execução
 Medida da cadeia pelo Bash (opencode): 07/12/2026, opencode 1.19.5, numa pasta temporária, com as peças do kit `condutor` (`mode: subagent`, `task` negado), `etapa` (`mode: all`) e `mecanico` como executor, só o modelo trocado, mais uma `sessao` descartável, sem `subagent_depth`; o modelo foi um provedor local de mentira (servidor OpenAI-compatível que lê o prompt de cada nível, emite a chamada seguinte e só repassa o resultado da ferramenta). Cadeia: sessão → `task` condutor → `Bash` `opencode run --agent etapa "siga"` → `task` mecanico → `Read` de um nonce aleatório (`N-3594aa4c`). Comando: `opencode run --agent sessao -m mock/m "siga"`. Saída: `CONDUTOR<-ETAPA<-N-3594aa4c`; código de saída 0. O condutor não recebeu a ferramenta `task`, a etapa rodou como `etapa` (cabeçalho `> etapa · m`) e o nonce só entrou no modelo pelo resultado do `Read` do executor. aninha pelo Bash: sim
@@ -884,3 +900,8 @@ fora da trava, a tarefa em andamento calada e o pacote):
 - somar ao `contexto:` da T-1600 e da T-1603 os dois CORRIGE de coerência, se quiser o plano completo;
 - a prova da T-1612 cita 23 tarefas com o aviso, e o HEAD media 24: a etapa rebateu sem comunicado (hoje são 18);
 - o plano próprio para o histórico parar de crescer a cada commit (emenda 3), na fila depois do 051226-6.
+Parada em 08/12/2026: etapa 4 concluída, com a T-1614 em 2 commits (ee6036e, pela emenda 5; 0bbe8d7, pela emenda 5b,
+9aab9dc, que chegou no rebase); portão local `testar: 83 harnesses verdes`. O juiz de trava da T-1614 trouxe 2
+BLOQUEIA (C-081226-0922-071226-cada-sinal-ensina-o-plano e C-081226-0922-071226-cada-sinal-ensina-o-planob, na
+`## Conferência`). A fase parou antes da etapa 6 (T-1609, T-1615), à espera do dono.
+ci: pendente (sem espera)
