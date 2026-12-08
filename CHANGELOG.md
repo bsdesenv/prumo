@@ -11,6 +11,10 @@ usuário, na abertura da sessão, quando sai tag mais nova.
   FALHA não se grava (`trava-aprovacao`), o checkout do kit liga os hooks dele, e o `--donos` diz no stderr o
   plano que reprova sozinho. (plano 071226)
 
+## v1.5.1 (08/12/2026)
+
+- Republica a 1.5.0 sem a versão antiga de um arquivo de teste que não devia ir no pacote. Nada muda no uso: quem tem a 1.5.0 atualiza para a 1.5.1.
+
 ## v1.5.0 (07/12/2026)
 
 - **Os juízes do prumo.** Dois agentes de leitura, `juiz-forte` e `juiz-medio`, com orçamento de turnos; o painel

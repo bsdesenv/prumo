@@ -199,7 +199,7 @@ Tarefa pequena pula as fases do meio: a profundidade é escolhida, não fixa (se
 | Requisito | Como conferir | Se faltar |
 |---|---|---|
 | Linux, macOS ou WSL2 | — | É onde o kit é provado: o CI roda cada mudança no Linux e no macOS, com o bash 3.2 e as ferramentas BSD que vêm no Mac. O Windows fora do WSL não é suportado: os hooks e os scripts são de shell |
-| O kit na raiz da pasta dos projetos, ou o `npx` | `ls ../prumo/COMO-REPLICAR.md`, da raiz do projeto | `git clone https://github.com/bsdesenv/prumo.git` na pasta dos projetos. Clonado em outro lugar, `export PRUMO=<caminho>` no perfil do shell, ou o caminho dito no pedido. O `npx @bsdesenv/prumo@1.5.0 instalar` dispensa o clone (seção 16B.1) |
+| O kit na raiz da pasta dos projetos, ou o `npx` | `ls ../prumo/COMO-REPLICAR.md`, da raiz do projeto | `git clone https://github.com/bsdesenv/prumo.git` na pasta dos projetos. Clonado em outro lugar, `export PRUMO=<caminho>` no perfil do shell, ou o caminho dito no pedido. O `npx @bsdesenv/prumo@1.5.1 instalar` dispensa o clone (seção 16B.1) |
 | git e bash | `git --version`, `bash --version` | O roteiro para: os hooks de commit e os verificadores rodam neles |
 | `python3` 3.8 ou mais novo | `python3 -V` | O roteiro para. Num projeto já instalado, as travas barram, com o motivo, toda chamada que conferem (o Bash, as ferramentas de arquivo do OpenCode e o `Agent`) até ele ser instalado; o rodapé de custo e os medidores somem calados |
 | Claude Code 2.1.295 ou mais novo | `claude --version` | Trava que falha sem decidir (script que não roda, tempo estourado) deixa a chamada passar, em vez de barrar |
@@ -254,7 +254,7 @@ A mesma frase serve para atualizar: o agente roda o teste da seção 5.2 e segue
 indica, seja qual for a palavra do pedido. Com o kit fora da convenção, diga no pedido onde ele está.
 
 Além da frase, o `instalar` roda por linha de comando: pelo clone,
-`python3 "$K/instalar.py" --projeto .`, ou pelo `npx @bsdesenv/prumo@1.5.0 instalar`. O contrato,
+`python3 "$K/instalar.py" --projeto .`, ou pelo `npx @bsdesenv/prumo@1.5.1 instalar`. O contrato,
 as perguntas e as etapas estão na [seção 16B](#16b-o-instalador-por-linha-de-comando).
 
 ### 5.4. O que vai acontecer (instalação nova)
@@ -1462,7 +1462,7 @@ kit, como nos roteiros.
 | Porta | Como se chama | O que muda |
 |---|---|---|
 | Clone | `python3 "$K/instalar.py"` e `python3 "$K/atualizar.py"` | O motor roda do kit clonado, e o git do kit guarda o histórico das peças |
-| npm | `npx @bsdesenv/prumo@1.5.0 instalar` e `npx @bsdesenv/prumo@1.5.0 atualizar` | O `npx` baixa o pacote e o shim [`bin/prumo.mjs`](../bin/prumo.mjs) repassa ao Python; não há kit clonado |
+| npm | `npx @bsdesenv/prumo@1.5.1 instalar` e `npx @bsdesenv/prumo@1.5.1 atualizar` | O `npx` baixa o pacote e o shim [`bin/prumo.mjs`](../bin/prumo.mjs) repassa ao Python; não há kit clonado |
 | Agente | A frase da [seção 5.3](#53-o-comando) | O agente lê o roteiro e chama o `instalar` nos Passos 2, 6 e 7; o passo a passo é do [`COMO-REPLICAR.md`](../COMO-REPLICAR.md) |
 
 A versão é sempre fixa, nunca `@latest`: a mesma do [`package.json`](../package.json), da tag e do
@@ -1615,11 +1615,11 @@ arquivos vão ser escritos no projeto e na memória do agente; "Instalar agora?"
 os arquivos agrupados por pasta, voltar e corrigir, ou cancelar. O fim conta as tarefas do agente por
 tipo (os documentos que ele escreve, os arquivos que preenche, os módulos que decide, a memória e os
 preços) e lista só o que é do usuário, com o comando: decidir o que ficou para depois
-(`npx @bsdesenv/prumo@1.5.0 instalar`, que pergunta só isso) e o commit do `.gitignore` que ganhou as
+(`npx @bsdesenv/prumo@1.5.1 instalar`, que pergunta só isso) e o commit do `.gitignore` que ganhou as
 linhas do kit. A lista inteira fica para o agente, no `--simular`. O erro conhecido mostra, no próprio
 erro, o caso do catálogo de problemas (a causa e os passos, com os comandos no amarelo); em pipe, a
 mensagem e a linha `roteiro:`. Pelo clone, a frase de passagem traz o caminho do kit; pelo npm, traz
-`O kit: npx @bsdesenv/prumo@1.5.0 caminho`, que acha o kit mesmo depois de o npm limpar o cache onde o
+`O kit: npx @bsdesenv/prumo@1.5.1 caminho`, que acha o kit mesmo depois de o npm limpar o cache onde o
 npx o pôs.
 
 O `instalar` faz o que é determinístico ou o que o usuário consentiu de forma explícita. O
@@ -1656,7 +1656,7 @@ nao` e `--trava nao` ficam gravados, para não voltarem como pendência.
 O `instalar` não guarda progresso: olha o projeto e deduz o que falta. Cada pendência diz o passo,
 o lugar e o que fazer. O `--simular` as lista junto com a frase pronta para colar no agente:
 "Continue a instalação do ambiente de IA. O kit está em ..." (pelo npm, "O kit: npx
-@bsdesenv/prumo@1.5.0 caminho"). A retomada, com o que cada pendência
+@bsdesenv/prumo@1.5.1 caminho"). A retomada, com o que cada pendência
 aponta, está na seção "Retomar" do [`COMO-REPLICAR.md`](../COMO-REPLICAR.md). Na primeira rodada sem
 `kit.json`, se o projeto já tem `CLAUDE.md`, `AGENTS.md`, `.claude/`, `.opencode/`, `opencode.json`
 ou `.mcp.json`, o `instalar` grava a lista em `anterior`; a pendência do Passo 1B fica até o agente
@@ -1816,7 +1816,7 @@ pelo GitHub.
 - Nenhum segredo. O mantenedor aprova cada versão com 2FA, pela aba Staged Packages do npmjs.com ou
   por `npm stage approve`.
 - Tag feita em branch não publica. O `verificar-versao.sh` barra antes do publish se a tag, o
-  `package.json`, o título do CHANGELOG, uma referência `@bsdesenv/prumo@1.5.0` nas docs ou os
+  `package.json`, o título do CHANGELOG, uma referência `@bsdesenv/prumo@1.5.1` nas docs ou os
   exemplos do `bin/prumo.mjs` não disserem a mesma coisa.
 
 A publicação usa OIDC (`id-token: write`), sem token guardado; o `NPM_TOKEN` não existe. Ela exige
@@ -2022,7 +2022,7 @@ mexe no kit.
 
 Esta seção cobre os sintomas do dia a dia do ambiente já instalado. Os problemas de **instalar,
 atualizar e remover** têm lista própria, gerada de `instalador/problemas.py`, e o mesmo conteúdo sai
-por `npx @bsdesenv/prumo@1.5.0 problemas` ou em [PROBLEMAS.md](../PROBLEMAS.md).
+por `npx @bsdesenv/prumo@1.5.1 problemas` ou em [PROBLEMAS.md](../PROBLEMAS.md).
 
 | Sintoma | Causa provável | Como resolver |
 |---|---|---|
