@@ -11,6 +11,8 @@
 > **Emenda 5 em 08/12/2026, parada na T-1614: o teste do plugin no `escreve` dela, a exigência do espelho que não
 > reprova, o que ela decidiu sem o plano e o aviso `escreve-sem-o-teste` que conta só o `escreve` aberto (T-1615); ver
 > `## Conferência`.**
+> **Emenda 5b em 08/12/2026, o segundo juiz da emenda 5: a base do `Move to` de fora das pastas e um caso para cada
+> regra da T-1614; ver `## Conferência`.**
 >
 > 07/12/2026 · kit `prumo` · arquivo vivo · status: aprovado · devs: 1 ·
 > depois: 051226-7-os-juizes-do-prumo (formal no campo `depois:` do bloco `plano`. Decisões do dono em 07/12/2026: este plano
@@ -113,10 +115,11 @@ pode sair: não — em execução, 13 das 16 tarefas feitas
   nega, e escrita que não muda o status não chama o validador. Todo nome de escrita do plugin passa pela trava (emenda
   2). No apply_patch, o conteúdo novo é o arquivo que o patch deixa, com cada trecho aplicado como a ferramenta aplica;
   no `Move to`, o status de antes é o da origem só quando ela está numa pasta de plano, e de fora o arquivo conta como
-  plano novo; e o patch que não casa com o plano é negado, porque sem o arquivo montado não há status. A emenda 4 tira a
-  negação sem montar o conteúdo e a regra das linhas `+` da emenda 3, que deixavam três portas: a linha do cabeçalho
-  apagada, a levada para baixo de uma citação do corpo com `status: aprovado` e o `Move to` de origem aprovada fora das
-  pastas. Vale no projeto (pelo `maquina.json`) e no kit (o `ligar-no-kit.py` lê o `pecas/claude/settings.json`).
+  plano novo, com o texto que traz; e o patch que não casa com o plano é negado, porque sem o arquivo montado não há
+  status. A emenda 4 tira a negação sem montar o conteúdo e a regra das linhas `+` da emenda 3, que deixavam três
+  portas: a linha do cabeçalho apagada, a levada para baixo de uma citação do corpo com `status: aprovado` e o `Move to`
+  de origem aprovada fora das pastas. Vale no projeto (pelo `maquina.json`) e no kit (o `ligar-no-kit.py` lê o
+  `pecas/claude/settings.json`).
 - **D7. O checkout do kit roda com os hooks dele.** O `ligar-no-kit.py` grava `core.hooksPath=.githooks` quando a chave está
   vazia; com outro valor, não troca. O `--conferir` sai 1 quando ela não é `.githooks`, dizendo que a trava de genérico e o
   rodapé não rodam.
@@ -280,8 +283,9 @@ Verificação:
 - E a trava vale no projeto (pelo `maquina.json`) e no kit (pelo `pecas/claude/settings.json`)
 - E o apply_patch decide sobre o arquivo que o patch deixa, com o status lido como o validador lê: o patch que apaga a
   linha do cabeçalho, ou a leva para baixo de uma citação do corpo com `status: aprovado`, é negado, e o que só cita o
-  status no corpo passa; no `Move to`, a origem fora das pastas de plano conta como plano novo, e o plano aprovado que
-  muda de nome entre as pastas passa; e o patch que não casa com o plano é negado (emenda 4)
+  status no corpo passa; no `Move to`, a origem fora das pastas de plano conta como plano novo, com o texto que ela
+  traz, e o plano aprovado que muda de nome entre as pastas passa; e o patch que não casa com o plano é negado (emenda
+  4)
 - E todo nome do `ESCRITA` do plugin está no `APROVACAO`, e o caso reprova se faltar um
 
 Verificação:
@@ -291,7 +295,7 @@ Verificação:
 4. `grep -qF 'apply_patch que aprova é negado' pecas/claude/hooks/trava-aprovacao.test.py && grep -qF 'apply_patch que não muda o status passa' pecas/claude/hooks/trava-aprovacao.test.py`
 5. `grep -qF 'toda ferramenta de ESCRITA passa pela trava-aprovacao' pecas/opencode/plugins/safety-net.test.mjs && node pecas/opencode/plugins/safety-net.test.mjs`
 6. `grep -qF 'apply_patch que aprova com o corpo citando o status na linha - é negado' pecas/claude/hooks/trava-aprovacao.test.py && grep -qF 'apply_patch que só cita o status no corpo passa' pecas/claude/hooks/trava-aprovacao.test.py && python3 pecas/claude/hooks/trava-aprovacao.test.py`
-7. `for c in 'apply_patch que aprova plano que passa grava' 'apply_patch que apaga a linha do cabeçalho e promove a citação do corpo é negado' 'apply_patch que leva a linha do cabeçalho para baixo da citação do corpo é negado' 'apply_patch que move de fora das pastas um arquivo já aprovado é negado' 'apply_patch que renomeia um plano aprovado entre as pastas passa' 'apply_patch que renomeia e aprova um plano que passa grava' 'apply_patch que não casa com o plano é negado' 'apply_patch com o travessão trocado por hífen casa'; do grep -qF "$c" pecas/claude/hooks/trava-aprovacao.test.py || exit 1; done && python3 pecas/claude/hooks/trava-aprovacao.test.py`
+7. `for c in 'apply_patch que aprova plano que passa grava' 'apply_patch que apaga a linha do cabeçalho e promove a citação do corpo é negado' 'apply_patch que leva a linha do cabeçalho para baixo da citação do corpo é negado' 'apply_patch que move de fora das pastas um arquivo já aprovado é negado' 'apply_patch que renomeia um plano aprovado entre as pastas passa' 'apply_patch que renomeia e aprova um plano que passa grava' 'apply_patch que não casa com o plano é negado' 'apply_patch com o travessão trocado por hífen casa' 'apply_patch em plano sem bloco plano passa sem chamar o validador' 'apply_patch com @@ texto muda a linha depois do texto' 'apply_patch casa primeiro a linha exata' 'apply_patch com *** End of File muda a linha do fim' 'apply_patch com trecho só de linhas + soma no fim' 'apply_patch com linha fora de trecho é negado' 'apply_patch que recria por Add um plano aprovado passa'; do grep -qF "$c" pecas/claude/hooks/trava-aprovacao.test.py || exit 1; done && python3 pecas/claude/hooks/trava-aprovacao.test.py`
 
 #### AC-1605 — As classes de referência se checam no validador
 - Dado um plano cuja verificação executa um modelo de projeto, arquivo sob `pecas/` com `# TEMPLATE` nas cinco primeiras
@@ -371,6 +375,7 @@ Verificação:
 - Então o `docs/DOCUMENTACAO.md` traz o texto X, e o `CHANGELOG.md` uma entrada só, o texto L, em `## Não lançado`
 - E o `## Não lançado` é o primeiro título `##` do CHANGELOG, acima do `## v1.5.0` (emenda 4)
 - E a frase do orçamento do pacote no `docs/DOCUMENTACAO.md` é o texto M (emenda 4)
+- E o `tests/juiz-regra.test.py`, que lê os dois arquivos reais, segue verde (emenda 5b)
 
 Verificação:
 1. `grep -qF -- '--montagem' docs/DOCUMENTACAO.md && grep -qF trava-aprovacao docs/DOCUMENTACAO.md`
@@ -378,6 +383,7 @@ Verificação:
 3. `grep -qF 'reprova sozinho' docs/DOCUMENTACAO.md`
 4. `awk '/^## /{print; exit}' CHANGELOG.md | grep -qx '## Não lançado'`
 5. `grep -qF 'orçamento de 3 MB' docs/DOCUMENTACAO.md && ! grep -qF 'orçamento de 2 MB' docs/DOCUMENTACAO.md`
+6. `python3 tests/juiz-regra.test.py`
 
 #### AC-1611 — O plano que reprova sozinho sai do --donos dizendo a causa
 - Dado um plano em execução que reprova sozinho
@@ -572,7 +578,7 @@ justificativa: 11 tarefas; abrem juntas as que escrevem arquivos disjuntos (vali
 - escreve: docs/DOCUMENTACAO.md, CHANGELOG.md
 - possui: -
 - le: -
-- contexto: os textos X, L e M de `## Texto decidido` (emenda 4); o lugar do X é parágrafo novo logo depois do que começa por "O `verificar-plano.sh` confere a forma, não o conteúdo." (seção 9), o da frase do `--donos` pelo trecho "com o plano, a tarefa e a frente donos", e o do M é a frase "O pacote fica perto de 1,4 MB, abaixo do orçamento de 2 MB." (seção 16B.7); no CHANGELOG, a v1.5.0 já saiu (ef6cab4) e levou o `## Não lançado`: crie o título no topo, acima de `## v1.5.0 (07/12/2026)`, como manda o "Título pendente" de `pecas/spec/templates/convencoes.md`, e ponha nele a entrada L
+- contexto: os textos X, L e M de `## Texto decidido` (emenda 4); o lugar do X é parágrafo novo logo depois do que começa por "O `verificar-plano.sh` confere a forma, não o conteúdo." (seção 9), o da frase do `--donos` pelo trecho "com o plano, a tarefa e a frente donos", e o do M é a frase "O pacote fica perto de 1,4 MB, abaixo do orçamento de 2 MB." (seção 16B.7); no CHANGELOG, a v1.5.0 já saiu (ef6cab4) e levou o `## Não lançado`: crie o título no topo, acima de `## v1.5.0 (07/12/2026)`, como manda o "Título pendente" de `pecas/spec/templates/convencoes.md`, e ponha nele a entrada L; o `tests/juiz-regra.test.py` lê o CHANGELOG e a DOCUMENTACAO reais, exige neles `juiz-forte`, `juiz-medio`, painel, orçamento e cruzado: a T-1609 só soma, sem mexer na v1.5.0 nem nesses termos
 - prova: os itens do AC-1610; uma entrada só no CHANGELOG
 - verifica: for a in AC-1610; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-cada-sinal-ensina-o-plano.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/071226-cada-sinal-ensina-o-plano.md
 - executor: mecanico
@@ -597,8 +603,8 @@ justificativa: 11 tarefas; abrem juntas as que escrevem arquivos disjuntos (vali
 - escreve: pecas/claude/hooks/trava-aprovacao.py, pecas/claude/hooks/trava-aprovacao.test.py, pecas/opencode/plugins/safety-net.test.mjs, pecas/opencode/plugins/safety-net.js
 - possui: -
 - le: -
-- contexto: D6 e AC-1604 (emenda 4). No `trava-aprovacao.py`, o `conferir_patch` deixa a regra das linhas `+>` e monta, para cada arquivo do patch com destino nas `PASTAS`, o texto antigo e o novo, e cai na mesma decisão que o `main` dá ao Edit: antigo `aprovado` passa; novo sem `aprovado` passa; sem bloco plano passa; senão, o validador no espelho do `espelhar`, com o destino como caminho, e a negação com as linhas FALHA. O antigo é o texto da origem no disco quando ela está nas `PASTAS` (no Add, o do destino, se existe), e vazio quando ela está fora; o novo é o das linhas `+` no Add, e o antigo com cada trecho aplicado no Update; Delete passa. Cada trecho se aplica como no apply_patch do OpenCode: `@@ texto` leva o cursor à linha seguinte à primeira que casa com o texto, pelas quatro passadas abaixo; as linhas velhas (prefixo espaço ou `-`) se procuram em bloco a partir do cursor, em quatro passadas (exata; sem espaço no fim; sem espaço nas pontas; e sem espaço nas pontas com travessões, aspas curvas e espaços unicode trocados pelos ASCII), e dão lugar às novas (espaço ou `+`); `*** End of File` procura o bloco no fim primeiro; trecho sem linha velha soma no fim; bloco velho que termina em linha vazia se procura de novo sem ela. Trecho que não casa, em arquivo das `PASTAS`, nega: "trava-aprovacao: o apply_patch não casa com <arquivo>, e a trava não calcula o status. Refaça o patch sobre o texto atual." Linha fora de trecho, em arquivo das `PASTAS`, também nega. Os casos que existem ficam com o nome e o sentido, com o patch refeito para casar com o plano do caso, e o "apply_patch que aprova é negado" passa a conferir as linhas FALHA. No `safety-net.test.mjs`, os dois casos da T-1611 (o que aprova e o que não muda o status) montam no disco o plano, com bloco plano e o texto que o patch traz de contexto: o que aprova, num plano que reprova (`plano("")` gravado antes do patch), espera BLOQUEIA com `FALHA  p.md` e `MONTAGEM:`, como os casos de edit e write, no lugar de "pelo edit ou pelo write", e o que não muda o status espera PASSA. Casos novos: "apply_patch que aprova plano que passa grava"; "apply_patch que apaga a linha do cabeçalho e promove a citação do corpo é negado" e "apply_patch que leva a linha do cabeçalho para baixo da citação do corpo é negado", os dois num plano que reprova, com a linha `> o modelo diz status: aprovado` no corpo, fora do bloco; "apply_patch que move de fora das pastas um arquivo já aprovado é negado" (de `docs/q.md` para `docs/plans/q.md`); "apply_patch que renomeia um plano aprovado entre as pastas passa"; "apply_patch que renomeia e aprova um plano que passa grava"; "apply_patch que não casa com o plano é negado", com um patch que não aprova; e "apply_patch com o travessão trocado por hífen casa": um plano que passa, com travessão numa linha que o patch traz de contexto com hífen, aprovado pelo patch, grava. A docstring do `trava-aprovacao.py` e o comentário do `safety-net.js` que dizem que a trava nega o apply_patch que aprova sem montar o conteúdo passam a dizer que ela monta o arquivo que o patch deixa e decide como no edit
-- prova: os itens do AC-1604; cada caso novo, menos o da renomeação de plano aprovado, reprova sem a mudança (mutação: o `conferir_patch` da T-1611 de volta); o do travessão reprova também sem a quarta passada; o caso do plugin que aprova reprova com o `conferir_patch` da T-1611 de volta
+- contexto: D6 e AC-1604 (emenda 4). No `trava-aprovacao.py`, o `conferir_patch` deixa a regra das linhas `+>` e monta, para cada arquivo do patch com destino nas `PASTAS`, o texto antigo e o novo, e cai na mesma decisão que o `main` dá ao Edit: antigo `aprovado` passa; novo sem `aprovado` passa; sem bloco plano passa; senão, o validador no espelho do `espelhar`, com o destino como caminho, e a negação com as linhas FALHA. Para a decisão, o antigo é o texto do disco que conta como antes: no Update, o da origem quando ela está nas `PASTAS`, e vazio quando ela está fora, porque o plano chega como novo; no Add, o do destino, se existe. O novo é, no Add, o das linhas `+`; no Update, com ou sem `Move to`, o texto da origem no disco com cada trecho aplicado. Delete passa. Cada trecho se aplica como no apply_patch do OpenCode: `@@ texto` leva o cursor à linha seguinte à primeira que casa com o texto, pelas duas passadas abaixo; as linhas velhas (prefixo espaço ou `-`) se procuram em bloco a partir do cursor, em duas passadas (exata; e, se nenhuma posição casa exata, sem espaço nas pontas e com travessões, aspas curvas e espaços unicode trocados pelos ASCII), e dão lugar às novas (espaço ou `+`); `*** End of File` procura o bloco no fim primeiro; trecho sem linha velha soma no fim. Trecho que não casa, em arquivo das `PASTAS`, nega: "trava-aprovacao: o apply_patch não casa com <arquivo>, e a trava não calcula o status. Refaça o patch sobre o texto atual." Linha fora de trecho, em arquivo das `PASTAS`, também nega. Os casos que existem ficam com o nome e o sentido, com o patch refeito para casar com o plano do caso, e o "apply_patch que aprova é negado" passa a conferir as linhas FALHA. No `safety-net.test.mjs`, os dois casos da T-1611 (o que aprova e o que não muda o status) montam no disco o plano, com bloco plano e o texto que o patch traz de contexto: o que aprova, num plano que reprova (`plano("")` gravado antes do patch), espera BLOQUEIA com `FALHA  p.md` e `MONTAGEM:`, como os casos de edit e write, no lugar de "pelo edit ou pelo write", e o que não muda o status espera PASSA. Cada regra deste contexto tem um caso que reprova sem ela. Casos novos: "apply_patch que aprova plano que passa grava"; "apply_patch que apaga a linha do cabeçalho e promove a citação do corpo é negado" e "apply_patch que leva a linha do cabeçalho para baixo da citação do corpo é negado", os dois num plano que reprova, com a linha `> o modelo diz status: aprovado` no corpo, fora do bloco; "apply_patch que move de fora das pastas um arquivo já aprovado é negado" (de `docs/q.md` para `docs/plans/q.md`), com um patch só de linhas `+`, para chegar ao validador e não ao "não casa"; "apply_patch que renomeia um plano aprovado entre as pastas passa"; "apply_patch que renomeia e aprova um plano que passa grava"; "apply_patch que não casa com o plano é negado", com um patch que não aprova; e "apply_patch com o travessão trocado por hífen casa": um plano que passa, com travessão numa linha que o patch traz de contexto com hífen, aprovado pelo patch, grava; e mais sete, cada um num plano que reprova, menos o do Add: "apply_patch em plano sem bloco plano passa sem chamar o validador"; "apply_patch com @@ texto muda a linha depois do texto", com a linha do cabeçalho repetida no corpo, fora do bloco, depois da linha que o `@@` cita, e o patch passando a repetida a `aprovado`: passa; "apply_patch casa primeiro a linha exata", com travessão na linha do cabeçalho e a mesma linha com hífen no corpo, e o patch, com hífen, passando a do corpo a `aprovado`: passa; "apply_patch com *** End of File muda a linha do fim", com a linha do cabeçalho repetida como última linha do arquivo e o patch com `*** End of File` passando-a a `aprovado`: passa; "apply_patch com trecho só de linhas + soma no fim", com `+> status: aprovado` sozinho no trecho: passa, porque a linha do cabeçalho segue primeiro; "apply_patch com linha fora de trecho é negado"; e "apply_patch que recria por Add um plano aprovado passa", num plano aprovado no disco. A docstring do `trava-aprovacao.py` e o comentário do `safety-net.js` que dizem que a trava nega o apply_patch que aprova sem montar o conteúdo passam a dizer que ela monta o arquivo que o patch deixa e decide como no edit
+- prova: os itens do AC-1604; cada caso novo, menos o da renomeação de plano aprovado e o do Add sobre plano aprovado, reprova com o `conferir_patch` da T-1611 de volta; e cada regra do contexto reprova o seu caso quando sai: o do travessão sem a segunda passada; o da linha exata com a segunda passada primeiro; o do `@@` sem o cursor; o do `*** End of File` sem a busca no fim; o do trecho só de `+` com a soma no começo; o da linha fora de trecho sem a negação; o do Add sobre plano aprovado com o antigo vazio; o do plano sem bloco com o validador chamado; e o do `Move to` de fora com o texto vazio como base
 - verifica: for a in AC-1604; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-cada-sinal-ensina-o-plano.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done
 - executor: mecanico
 - decidir: -
@@ -610,7 +616,7 @@ justificativa: 11 tarefas; abrem juntas as que escrevem arquivos disjuntos (vali
 - escreve: pecas/scripts/verificar-plano.sh, pecas/scripts/verificar.test.sh, pecas/scripts/fixtures/montagem/
 - possui: -
 - le: -
-- contexto: emenda 5 e o item novo do AC-1606. No aviso `escreve-sem-o-teste` do `verificar-plano.sh`, o teste conta como coberto só quando está no `escreve` de uma tarefa aberta (não `[concluida]`) do plano; o teste que só uma tarefa concluída escreve deixa a tarefa aberta avisada (C-071226-2254: a T-1614 não teve aviso do `pecas/opencode/plugins/safety-net.test.mjs`, que só a T-1611, concluída, escreve). Caso novo `escreve-sem-o-teste-teste-de-concluida-avisa`. Se algum caso que existe espera silêncio com o teste no `escreve` de tarefa concluída, ele passa a esperar o aviso; o juiz da emenda 5 não achou nenhum em `verificar.test.sh` nem nos fixtures de `montagem/`, e então nenhum caso muda; diga no retorno o que achou
+- contexto: emenda 5 e o item novo do AC-1606. No aviso `escreve-sem-o-teste` do `verificar-plano.sh`, o teste conta como coberto só quando está no `escreve` de uma tarefa aberta (não `[concluida]`) do plano; o teste que só uma tarefa concluída escreve deixa a tarefa aberta avisada (C-071226-2254: a T-1614 não teve aviso do `pecas/opencode/plugins/safety-net.test.mjs`, que só a T-1611, concluída, escreve). Caso novo `escreve-sem-o-teste-teste-de-concluida-avisa`. Se algum caso que existe espera silêncio com o teste no `escreve` de tarefa concluída, ele passa a esperar o aviso; o juiz da emenda 5 não achou nenhum em `verificar.test.sh` nem nos fixtures de `montagem/`, e então nenhum caso muda; diga no retorno o que achou; a mensagem do aviso, que diz teste fora de todo escreve do plano, passa a dizer fora do escreve das tarefas abertas
 - prova: os itens do AC-1606; o caso novo reprova sem a mudança
 - verifica: for a in AC-1606; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-cada-sinal-ensina-o-plano.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done
 - executor: mecanico
@@ -788,6 +794,24 @@ Ao dono: os dois CORRIGE.
    da T-1614. A T-1615 admite que nenhum caso espere o silêncio. Os AVISO `escreve-sem-o-teste` da T-1609 e da T-1615
    vêm de testes que só listam o caminho do arquivo (`tests/atualizar-caracterizacao.test.py:163`, por exemplo): ruído
    do aviso, que vai ao fechamento. A regra do juiz na emenda vai ao 071226-2 no fechamento, com as classes.
+
+### Emenda 5b em 08/12/2026: o segundo juiz da emenda 5
+
+Dois juízes leram a emenda 5. O primeiro aprovou com três notas, acolhidas no item 6 dela. O segundo pediu duas
+correções:
+
+1. **A base do `Move to` de fora das pastas.** Os trechos se aplicavam sobre o texto vazio, e não sobre o arquivo que o
+   patch move. Com `docs/q.md` aprovado e vermelho e um patch só de linhas `+` para `docs/plans/q.md`, o novo saía sem
+   status e passava, e o arquivo gravado era aprovado e vermelho. A base passa a ser sempre o texto da origem no disco;
+   só o status de antes fica vazio. O caso do `Move to` de fora traz um patch só de linhas `+`, para chegar ao validador.
+2. **Regras sem caso** (a `mutacao-que-nao-reprova` da emenda 5). Não tinham caso que reprovasse sem elas: o `@@ texto`,
+   a linha fora de trecho, as passadas, o `*** End of File`, o trecho só de `+`, o Add sobre plano aprovado e o plano sem
+   bloco. Cada uma ganha o seu caso. As passadas viram duas, a exata e a normalizada: as do meio só mudavam onde o bloco
+   casa, e nenhum caso as distinguia. O bloco velho que termina em linha vazia sai do contexto: sem a nova busca, ele
+   não casa e é negado.
+
+E duas notas, acolhidas: a mensagem do aviso depois da T-1615 ("fora do escreve das tarefas abertas"); e o
+`tests/juiz-regra.test.py`, que lê o CHANGELOG e a DOCUMENTACAO reais, entra no AC-1610 (verificação nova).
 
 ## Comunicados
 
