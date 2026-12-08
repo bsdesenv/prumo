@@ -6,7 +6,7 @@
 > **Quarta emenda em 08/12/2026, três ajustes do dono: nada entre o script e a T-1708, todo `gh api graphql` recusado e a versão espera a lista; ver `## Conferência`.**
 > **Terceira emenda em 08/12/2026, pelo juízo da terceira rodada, decidida pelo dono: a parada antes da T-1708 exige a decisão do dono sobre os termos do arquivo público e a origin em dia, o `gh api graphql`, só a chave `prumo.termos` vale, as cópias da lista, mutações como itens normais e a numeração do AC-1708; ver `## Conferência`.**
 >
-> 08/12/2026 · kit `prumo` · arquivo vivo · status: proposto · devs: 1 ·
+> 08/12/2026 · kit `prumo` · arquivo vivo · status: aprovado · devs: 1 ·
 > depois: 071226-cada-sinal-ensina-o-plano (formal no campo `depois:` do bloco `plano`; este plano vem depois do 071226, que está fechado) ·
 > Nasce do incidente de 06-07/12/2026: um termo entrou num arquivo de teste e chegou ao GitHub. Este arquivo é público: não traz termo, hash de blob, hash de commit nem nome de máquina ligados ao incidente.
 
