@@ -728,3 +728,31 @@ Medida do `sleep 130` pela cadeia do OpenCode (07/12/2026, opencode 1.19.5, prov
 isolados): o `bash` do condutor, chamado sem `timeout`, mata o `opencode run --agent etapa` aos 120000 ms (`shell tool
 terminated command after exceeding timeout 120000 ms`); saída 0, 123,1 s, o nonce não voltou à sessão. O `bash` da
 etapa tem o mesmo teto. Não medido: se um `timeout` maior no condutor resolve.
+Parada em 07/12/2026, depois do juiz de fechamento: 13 de 14 commitadas (T-1613 8050bdc, T-1608 3a187b3, T-1611
+9b4350d, T-1612 370554f); a T-1609 não rodou, por montagem (C-071226-2113). A fase não fechou. Portão local com o
+código do 370554f: `testar: 83 harnesses verdes`.
+ci: verde (691be93), nas 3 células; o 370554f também. O 06a3123 e o 609d781 saíram vermelhos nas 3 células, pela mesma
+causa (tarball acima de 2 MB), que a T-1613 corrigiu.
+Medida (`python3 pecas/claude/medir-consumo.py`, histórico inteiro, não só a fase): 3251 chamadas, 239M de contexto lido,
+US$ 122.73; contexto por chamada, média 73k e p90 142k; retrabalho 30.3% (30/99).
+Roteamento: leve 9 (8 feitas), pleno 5; subidas: nenhuma relatada; custo por executor: mecanico US$ 2.12, pleno US$ 38.40,
+levantamento US$ 0.09, general-purpose US$ 6.45, e a peça etapa US$ 57.68 (medidor, histórico inteiro; o custo só desta
+fase não foi separado).
+Pontos ao dono, lista em vigor (saíram os que as emendas resolveram: o ruído do `escreve-sem-o-teste`, o apply_patch
+fora da trava, a tarefa em andamento calada e o pacote):
+- a T-1609 (C-071226-2113): o texto X vai a uma seção do erro de montagem que o `docs/DOCUMENTACAO.md` não tem
+  (`grep -ci montagem` dá 0), e o `## Não lançado` do CHANGELOG saiu na v1.5.0 (ef6cab4);
+- o `docs/DOCUMENTACAO.md:1772` ainda diz "orçamento de 2 MB", e os textos X e L não tocam nessa frase;
+- trava, CORRIGE 1 do juiz de fechamento (C-071226-2102): o apply_patch que só apaga a linha do cabeçalho;
+- trava, CORRIGE 2: o `Move to` de uma origem aprovada fora das pastas de plano (`## Conferência`);
+- a emenda 1 conta cinco modelos, e o critério pega também `pecas/ci/release-github.yml` e `release-gitlab.yml`
+  (C-071226-1831);
+- a skill manda o texto do comunicado começar por `@<sha>`, e o `comunicar` já o grava;
+- `pecas/spec/templates/juiz.md` manda o retorno de `.claude/agents/juiz.md`, que não existe;
+- OpenCode: o `bash` do condutor e o da etapa matam o comando aos 120 s (medido); não medido se um `timeout` maior
+  resolve;
+- Write de plano sem bloco `plano` com `status: aprovado` passa pela trava (nota do primeiro juiz de trava);
+- o `.claude/` desta máquina só ganha a trava ao rodar de novo o `manutencao/ligar-no-kit.py`;
+- somar ao `contexto:` da T-1600 e da T-1603 os dois CORRIGE de coerência, se quiser o plano completo;
+- a prova da T-1612 cita 23 tarefas com o aviso, e o HEAD media 24: a etapa rebateu sem comunicado (hoje são 18);
+- o plano próprio para o histórico parar de crescer a cada commit (emenda 3), na fila depois do 051226-6.
