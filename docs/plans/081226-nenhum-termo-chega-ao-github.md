@@ -526,7 +526,7 @@ parada: antes da T-1708, o dono decide sobre os termos do arquivo público, porq
 - executor: mecanico
 - decidir: -
 
-### T-1714 — O script versionado move as exceções de termo do arquivo público para a lista privada e imprime só contagens [pendente]
+### T-1714 — O script versionado move as exceções de termo do arquivo público para a lista privada e imprime só contagens [concluida]
 - refs: AC-1719
 - depende: -
 - escreve: manutencao/mover-excecoes-de-termo.sh, tests/mover-excecoes-de-termo.test.sh
