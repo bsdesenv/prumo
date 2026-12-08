@@ -342,6 +342,7 @@ Nenhuma atualização conta como pronta sem isto:
 sh .claude/hooks/safety-net.test.sh            # tem que sair com zero falhas; pode passar de um minuto
 sh spec/_fontes/hooks/versionamento.test.sh    # idem, depois do --aplicar: o pre-commit já é o do kit, e as listas do projeto estão no kit.json
 node .opencode/plugins/safety-net.test.mjs     # idem, se o projeto usa opencode
+node .opencode/plugins/aviso-cache.test.mjs    # idem, o aviso de cache do opencode
 sh spec/_fontes/verificar-inventario.sh        # sem nenhuma FALHA, se o projeto tem inventário
 sh spec/_fontes/verificar-plano.sh             # zero falhas em spec/features; sem grafo, diz que nao ha o que validar
 sh spec/_fontes/verificar.test.sh              # zero falhas: inclui o bloco fixtures/plano

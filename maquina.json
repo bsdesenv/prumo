@@ -67,6 +67,20 @@
    "core": true
   },
   {
+   "origem": "pecas/opencode/plugins/aviso-cache.js",
+   "destino": ".opencode/plugins/aviso-cache.js",
+   "sinal": "opencode",
+   "grupo": "aviso-cache",
+   "opcional": "custo"
+  },
+  {
+   "origem": "pecas/opencode/plugins/aviso-cache.test.mjs",
+   "destino": ".opencode/plugins/aviso-cache.test.mjs",
+   "sinal": "opencode",
+   "grupo": "aviso-cache",
+   "opcional": "custo"
+  },
+  {
    "origem": "pecas/opencode/package.json",
    "destino": ".opencode/package.json",
    "sinal": "opencode",

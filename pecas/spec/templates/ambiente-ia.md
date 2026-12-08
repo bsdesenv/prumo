@@ -238,7 +238,7 @@ Limites mecânicos no `.claude/settings.json`: `env` com `CLAUDE_CODE_AUTO_COMPA
 
 ### A trava do comando
 
-Uma implementação, todos os runtimes. O Claude Code chama o script por hook `PreToolUse`; o OpenCode chama **o mesmo script** pelo plugin `.opencode/plugins/safety-net.js`, que só entrega a chamada e obedece o exit code (2 bloqueia, 0 passa). O plugin não tem regra nenhuma dentro dele, de propósito: duas cópias divergem, e a desatualizada é sempre a que está rodando na hora que importa.
+Uma implementação, todos os runtimes. O Claude Code chama o script por hook `PreToolUse`; o OpenCode chama **o mesmo script** pelo plugin `.opencode/plugins/safety-net.js`, que só entrega a chamada e obedece o exit code (2 bloqueia, 0 passa). O plugin não tem regra nenhuma dentro dele, de propósito: duas cópias divergem, e a desatualizada é sempre a que está rodando na hora que importa. Outro plugin, `.opencode/plugins/aviso-cache.js`, só avisa: um toast com o estado do cache no fim de cada resposta.
 
 Trava que vale num runtime e não no outro não é trava: é sorte, dependendo de qual programa você abriu.
 

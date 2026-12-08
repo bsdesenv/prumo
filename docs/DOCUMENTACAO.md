@@ -169,7 +169,7 @@ quanto contexto ela custa:
 | Medidores | O rodapé, o `medir-consumo.py` e o `medir-mcp.py` | A cada turno, ou por comando | O rodapé fica fora do contexto do modelo |
 
 No OpenCode, um plugin faz o papel das duas travas, e o medidor por comando lê as sessões dele
-também; os avisos, o rodapé e a medição diária são só do Claude Code (a tabela da seção 17.1).
+também; o `aviso-cache` é o único aviso que também vale no OpenCode (toast com o estado do cache no fim da resposta); os demais avisos, o rodapé e a medição diária são só do Claude Code (a tabela da seção 17.1).
 
 ### O caminho de uma tarefa
 
@@ -294,6 +294,7 @@ grep -rn "<[A-Z_]\{4,\}>\|__FRONT_BUILD_DIRS__" .claude/ .opencode/ spec/ .mcp.j
 # 2. As travas funcionam (o harness de shell do safety-net pode passar de um minuto)
 sh .claude/hooks/safety-net.test.sh
 node .opencode/plugins/safety-net.test.mjs
+node .opencode/plugins/aviso-cache.test.mjs
 python3 .claude/hooks/aviso-lote.test.py
 python3 .claude/hooks/aviso-delegacao.test.py
 python3 .claude/hooks/aviso-contexto.test.py
@@ -706,6 +707,7 @@ Trava que falha barra: o `safety-net`, a `trava-pleno` e a `trava-escrita` sem `
 | Depois de gravar um arquivo | `aviso-plano` | aviso ao modelo | Feature com grafo: roda o `verificar-plano.sh` e põe as etapas ou as falhas no contexto (seção 8) |
 | Depois de cada lote de ferramentas | `aviso-lote` | aviso ao modelo | A cada três respostas seguidas com uma ferramenta só, lembra do lote (seção 13) |
 | Ao fim de cada resposta | `aviso-contexto` | aviso ao usuário | Uma linha por situação, uma vez cada: plano aprovado, plano novo, plano concluído, conversa grande, pausa ou troca de modelo que releu a conversa. Depois dela, ou sozinha, a linha do cache: até que horas ele vale e o que custa reler o contexto depois (seção 13) |
+| | `aviso-cache` (só OpenCode) | aviso ao usuário | Toast de 15 s com o estado do cache do modelo, no fim da resposta (seção 10) |
 | | `aviso-travas` | aviso ao usuário | Trava de commit desligada |
 | A cada turno | `statusline.py` | rodapé | Contexto, custo e esforço da sessão, fora do contexto do modelo |
 | `git commit` | `pre-commit` e `commit-msg` | **trava** | Material de IA fora do commit, a spec junto e, se o projeto versiona pelo commit, Conventional Commits (10.2 e 10.2B) |
@@ -714,12 +716,21 @@ Trava que falha barra: o `safety-net`, a `trava-pleno` e a `trava-escrita` sem `
 O aviso ao modelo entra no contexto e orienta a próxima chamada. O aviso ao usuário aparece só na
 tela, e chega quando ele pode agir: na abertura e no fim da resposta, nunca com a tarefa rodando.
 
-No OpenCode, só as travas existem. O plugin faz o papel do `safety-net`, e também nas ferramentas
+No OpenCode, as travas existem, e há um aviso só dele, o `aviso-cache` (abaixo). O plugin faz o papel do `safety-net`, e também nas ferramentas
 de arquivo (`read`, `edit`, `write` e `apply_patch`), e chama a mesma `trava-pleno` na chamada de
 subagente; o `permission.task` de cada agente barra, além disso, subir de degrau. Os avisos, o
-rodapé e a medição diária são só do Claude Code (o medidor por comando lê os dois runtimes); o
+rodapé e a medição diária são só do Claude Code, salvo o `aviso-cache` (o medidor por comando lê os dois runtimes); o
 `aviso-lote`, por exemplo, não tem como existir lá, porque o plugin não recebe o id da resposta para
 agrupar as chamadas.
+
+**O `aviso-cache` (OpenCode).** O `.opencode/plugins/aviso-cache.js` faz, no OpenCode, o papel da linha do cache do Claude Code, para qualquer modelo. Ao fim de cada resposta aparece um toast de 15 s com o estado do cache do modelo:
+
+- o horário em que o cache vence sai só nos modelos Claude, com o prazo de 5 min que o OpenCode usa;
+- nos outros provedores, sai quanto do contexto veio do cache e quanto custa a próxima mensagem se ele cair, sem horário, porque esses provedores não garantem prazo;
+- quando uma pausa faz o cache cair, aparece o aviso de cache perdido, com quantos tokens a resposta releu sem desconto;
+- quando nenhum pedido da conversa lê do cache, aparece o aviso "sem cache nesta conversa".
+
+Teste: `node .opencode/plugins/aviso-cache.test.mjs`.
 
 ### 10.1. `safety-net`: comando perigoso
 
@@ -1128,6 +1139,8 @@ MCP mínimo)
 | `statusline` | Custo de `cost.total_cost_usd`, contexto de `context_window.current_usage` e o segmento `cache 91% até 14:32`, ou `cache frio` em amarelo quando venceu. O campo `prompt_cache` exige Claude Code 2.1.251 ou mais novo; sem ele, cai no cálculo pelo `precos.json`. Depois de `/compact`, o contexto fica zerado até a próxima chamada |
 | `medir-consumo` | Taxa de acerto da principal e dos subagentes, por dia; as dez regravações mais caras com causa e prova; `TTL recomendado` por balde (abaixo) |
 | `verificar-preambulo.sh` (etapa `PREAMBULO` do portão) | Orçamento da camada 1: `CLAUDE.md` mais `@imports` (fora de crase e de bloco cercado), `AGENTS.md` quando não é link, `description` de agente, skill e comando, corpo de agente; `model:` em skill ou comando reprova. Os orçamentos são variáveis de ambiente no topo do script |
+
+Fora do Claude Code, quem faz esse papel é o `aviso-cache` do OpenCode: um toast de 15 s no fim de cada resposta, com o horário de vencimento só nos modelos Claude e, nos outros provedores, quanto do contexto veio do cache e o que custa se ele cair (seção 10).
 
 **O que o medidor diz do cache**
 

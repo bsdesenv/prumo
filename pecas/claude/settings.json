@@ -133,6 +133,7 @@
       "Bash(sh .claude/hooks/safety-net.test.sh)",
       "Bash(python3 .claude/hooks/aviso-lote.test.py)",
       "Bash(node .opencode/plugins/safety-net.test.mjs)",
+      "Bash(node .opencode/plugins/aviso-cache.test.mjs)",
       "Bash(bash spec/_fontes/verificar-inventario.sh)",
       "Bash(sh spec/_fontes/verificar-inventario.sh)",
       "Bash(sh spec/_fontes/verificar-documentacao.sh)",

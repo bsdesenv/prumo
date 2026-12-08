@@ -44,6 +44,7 @@ for a in mecanico pleno; do
     "$K/pecas/opencode/agents/$a.md" > ".opencode/agents/$a.md"
 done
 cp "$K/pecas/opencode/plugins/safety-net.js" .opencode/plugins/
+cp "$K/pecas/opencode/plugins/aviso-cache.js" .opencode/plugins/
 cp "$K/pecas/opencode/package.json" .opencode/package.json
 python3 - "$K/pecas/mcp/opencode.json" "$OC_MEDIO" "$OC_LEVE" > opencode.json <<'PY'
 import json, sys

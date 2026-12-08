@@ -317,7 +317,7 @@ conferir "o pacote leva o histórico e o texto das instâncias, e o remover dele
 sed 's/^/       /' "$T/instancias.out"
 
 for f in pecas/claude/hooks/safety-net.test.sh pecas/claude/hooks/trava-pleno.test.py \
-  pecas/opencode/plugins/safety-net.test.mjs pecas/scripts/verificar.test.sh pecas/scripts/fixtures/plano/passa-fila.md; do
+  pecas/opencode/plugins/safety-net.test.mjs pecas/opencode/plugins/aviso-cache.test.mjs pecas/scripts/verificar.test.sh pecas/scripts/fixtures/plano/passa-fila.md; do
   grep -qxF "$f" "$T/lista.txt"
   conferir "teste ou fixture de peça no tarball: $f" 0 "$?"
 done

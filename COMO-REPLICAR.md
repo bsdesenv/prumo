@@ -68,6 +68,7 @@ Se o pull trouxe commit, releia este arquivo do começo: o roteiro pode ter muda
 | `.claude/hooks/safety-net.test.sh` e `safety-net.fixtures.txt` | `pecas/claude/hooks/` | Cópia. As fixtures ganham os nomes reais de tabela e de branch do projeto, menos o bloco `{REPO}` (o `git grep`), que se copia como veio |
 | `.claude/hooks/safety-net.conf` | — | Instância **opcional**: `BANCO_NASCE_DE_MIGRATION=1` libera `migrate` e `db:seed` onde a base é greenfield, nasce de migration e não tem dado real. A decisão se registra em `spec/regras.md`; sem o conf vale a política estrita |
 | `.opencode/plugins/safety-net.js` e `safety-net.test.mjs` | `pecas/opencode/plugins/` | Cópia direta |
+| `.opencode/plugins/aviso-cache.js` e `aviso-cache.test.mjs` | `pecas/opencode/plugins/` | Cópia direta |
 | `spec/_fontes/hooks/pre-commit` | `pecas/hooks/pre-commit` | Cópia direta, salvo se o projeto versiona material de IA (então `NAO_VERSIONAR` vira instância, e `VERSIONAR_APESAR`, a lista de exceção a ele, que vem vazia no kit, abre caminho exato que o prefixo barraria) |
 | `spec/_fontes/hooks/commit-msg` e `spec-acompanha` | `pecas/hooks/` | Cópia; o `spec-acompanha` com o mapa de gatilhos preenchido |
 | `spec/_fontes/hooks/versionamento.test.sh` | `pecas/hooks/versionamento.test.sh` | Cópia direta. Testa o mecanismo e o `pre-commit` com gatilhos e listas de fixture, então roda igual em qualquer projeto |
@@ -305,11 +306,12 @@ cd .opencode && npm install && cd ..
 
 Sem nome de pacote, o `npm install` instala a versão que o `package.json` do kit fixa: a última da linha 1.x do OpenCode. O kit fica na 1.x porque o `safety-net.js` é da API de plugin da 1.x, e na 2.x a trava some sem erro; o `atualizar.py` acusa o CLI na 2.x. Com o nome do pacote, o npm buscaria a mais nova.
 
-**Rodar os dois harness antes de seguir**, porque trava que ninguém testou não é trava:
+**Rodar os três harness antes de seguir**, porque trava que ninguém testou não é trava:
 
 ```bash
 sh .claude/hooks/safety-net.test.sh            # as regras
 node .opencode/plugins/safety-net.test.mjs     # a ponte do OpenCode
+node .opencode/plugins/aviso-cache.test.mjs    # o aviso de cache do OpenCode
 ```
 
 Os dois têm que sair com zero falhas. Se o projeto não usa opencode, apagar o plugin e o teste dele em vez de deixá-los quebrados.
@@ -523,7 +525,7 @@ Rodar os quinze, e não declarar pronto sem eles:
 4. **Review instalado:** rodar o script e conferir com `diff` que o corpo é idêntico nos dois runtimes.
 5. **Nada versionado:** `git status --porcelain` sem linha de `spec/`, `.claude/`, `.opencode/`, `CLAUDE.md`, `.mcp.json` ou `opencode.json`.
 6. **Doc do ambiente honesta:** ler `spec/_IAdoc/AMBIENTE-IA.md` do começo ao fim procurando o que ela afirma e não existe. Todo link relativo resolve, toda contagem confere, a seção 5 usa nomes de arquivo reais deste repositório. Um marcador `<...>` esquecido reprova.
-7. **Travas testadas:** `sh .claude/hooks/safety-net.test.sh`, `node .opencode/plugins/safety-net.test.mjs`, `python3 .claude/hooks/aviso-lote.test.py`, `python3 .claude/hooks/aviso-delegacao.test.py`, `python3 .claude/hooks/aviso-contexto.test.py`, `python3 .claude/hooks/aviso-leitura.test.py`, `python3 .claude/hooks/aviso-plano.test.py`, `python3 .claude/hooks/aviso-consumo.test.py`, `python3 .claude/hooks/aviso-kit.test.py`, `python3 .claude/hooks/aviso-travas.test.py` e `python3 .claude/hooks/trava-pleno.test.py` e `python3 .claude/hooks/trava-escrita.test.py`, todos com zero falhas (o do `aviso-contexto` cobre também a linha do cache, com o fuso fixado), o de shell do `safety-net` com timeout longo (pode passar de um minuto). Trava que ninguém rodou não conta como instalada.
+7. **Travas testadas:** `sh .claude/hooks/safety-net.test.sh`, `node .opencode/plugins/safety-net.test.mjs`, `node .opencode/plugins/aviso-cache.test.mjs`, `python3 .claude/hooks/aviso-lote.test.py`, `python3 .claude/hooks/aviso-delegacao.test.py`, `python3 .claude/hooks/aviso-contexto.test.py`, `python3 .claude/hooks/aviso-leitura.test.py`, `python3 .claude/hooks/aviso-plano.test.py`, `python3 .claude/hooks/aviso-consumo.test.py`, `python3 .claude/hooks/aviso-kit.test.py`, `python3 .claude/hooks/aviso-travas.test.py` e `python3 .claude/hooks/trava-pleno.test.py` e `python3 .claude/hooks/trava-escrita.test.py`, todos com zero falhas (o do `aviso-contexto` cobre também a linha do cache, com o fuso fixado), o de shell do `safety-net` com timeout longo (pode passar de um minuto). Trava que ninguém rodou não conta como instalada.
 8. **Backup de pé:** `./spec/_fontes/backup.sh` gera o tar, `tar -tzf` mostra a `spec/`, o arquivo de instrução e a pasta de memória, e a data entra em `estado.md`. Só se aplica onde a camada de IA não é versionada, que é o caso padrão deste kit.
 9. **Executor existe de verdade:** para cada tier nomeado na tabela de `spec/roteamento.md`, conferir que o arquivo do agente está no disco (`ls .claude/agents/ .opencode/agents/`). O `explore` do OpenCode não tem arquivo: é declarado no `opencode.json`, e se confere com `grep explore opencode.json`. Tabela que promete executor barato inexistente faz toda tarefa trivial rodar no modelo principal, e isso não gera erro nenhum: só fatura. Foi o defeito mais caro e mais invisível que este kit já produziu.
 10. **Inventário não mente:** `sh spec/_fontes/verificar-inventario.sh` sem nenhuma `FALHA`. Se o projeto não tem inventário, esta e a anterior sobre inventário não se aplicam, e o `spec-analyze` reporta `N/A` na checagem 3.
