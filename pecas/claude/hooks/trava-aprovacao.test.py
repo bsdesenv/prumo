@@ -278,7 +278,7 @@ with tempfile.TemporaryDirectory() as tmp:
     raiz, hook = projeto(tmp)
     de_fora = os.path.join(raiz, "docs/q.md")
     escrever(de_fora, aprovado(VERMELHO))
-    move = patch("*** Update File: docs/q.md\n*** Move to: docs/plans/q.md\n@@\n" + mais(aprovado(VERMELHO)))
+    move = patch("*** Update File: docs/q.md\n*** Move to: docs/plans/q.md\n" + mais("Nota: o plano veio de fora."))
     saida = chamar(hook, raiz, "apply_patch", {"patchText": move})
     conferir("apply_patch que move de fora das pastas um arquivo já aprovado é negado",
              negou(saida, "FALHA  q.md: T-001", "docs/plans/q.md"), saida)
@@ -310,6 +310,58 @@ with tempfile.TemporaryDirectory() as tmp:
     travessao = patch("*** Update File: docs/plans/p.md\n@@\n-> status: proposto\n+> status: aprovado\n \n Nota - a regra do topo.")
     saida = chamar(hook, raiz, "apply_patch", {"patchText": travessao})
     conferir("apply_patch com o travessão trocado por hífen casa", saida == (0, ""), saida)
+
+    # Regras da T-1614 (emenda 5b), um caso para cada uma; o plano de cada um reprova, menos o do Add.
+    raiz, hook = projeto(tmp, validador='echo x >> "$(dirname "$0")/chamado"\necho "FALHA  x"\nexit 1\n')
+    alvo = os.path.join(raiz, "docs/plans/p.md")
+    marca = os.path.join(raiz, "spec/_fontes/chamado")
+    escrever(alvo, "# x\n\n> status: proposto\n\nsem bloco plano\n")
+    saida = chamar(hook, raiz, "apply_patch", {"patchText": patch("*** Update File: docs/plans/p.md\n@@\n-> status: proposto\n+> status: aprovado")})
+    conferir("apply_patch em plano sem bloco plano passa sem chamar o validador",
+             saida == (0, "") and not os.path.exists(marca), saida)
+
+    raiz, hook = projeto(tmp)
+    alvo = os.path.join(raiz, "docs/plans/p.md")
+    escrever(alvo, VERMELHO.replace("#### AC-001 — A\n", "#### AC-001 — A\n\n> status: proposto\n", 1))
+    cabeca = patch("*** Update File: docs/plans/p.md\n@@ #### AC-001 — A\n-> status: proposto\n+> status: aprovado")
+    saida = chamar(hook, raiz, "apply_patch", {"patchText": cabeca})
+    conferir("apply_patch com @@ texto muda a linha depois do texto", saida == (0, ""), saida)
+
+    raiz, hook = projeto(tmp)
+    alvo = os.path.join(raiz, "docs/plans/p.md")
+    escrever(alvo, VERMELHO.replace("> status: proposto\n", "> status: proposto — rascunho\n", 1)
+             .replace("#### AC-001 — A\n", "#### AC-001 — A\n\n> status: proposto - rascunho\n", 1))
+    exata = patch("*** Update File: docs/plans/p.md\n@@\n-> status: proposto - rascunho\n+> status: aprovado - rascunho")
+    saida = chamar(hook, raiz, "apply_patch", {"patchText": exata})
+    conferir("apply_patch casa primeiro a linha exata", saida == (0, ""), saida)
+
+    raiz, hook = projeto(tmp)
+    alvo = os.path.join(raiz, "docs/plans/p.md")
+    escrever(alvo, VERMELHO + "> status: proposto\n")
+    fim = patch("*** Update File: docs/plans/p.md\n-> status: proposto\n+> status: aprovado\n*** End of File")
+    saida = chamar(hook, raiz, "apply_patch", {"patchText": fim})
+    conferir("apply_patch com *** End of File muda a linha do fim", saida == (0, ""), saida)
+
+    raiz, hook = projeto(tmp)
+    alvo = os.path.join(raiz, "docs/plans/p.md")
+    escrever(alvo, VERMELHO)
+    soma = patch("*** Update File: docs/plans/p.md\n+> status: aprovado")
+    saida = chamar(hook, raiz, "apply_patch", {"patchText": soma})
+    conferir("apply_patch com trecho só de linhas + soma no fim", saida == (0, ""), saida)
+
+    raiz, hook = projeto(tmp)
+    alvo = os.path.join(raiz, "docs/plans/p.md")
+    escrever(alvo, VERMELHO)
+    solta = patch("*** Update File: docs/plans/p.md\n@@\n-#### AC-001 — A\n+#### AC-001 — B\nlinha sem prefixo de trecho")
+    saida = chamar(hook, raiz, "apply_patch", {"patchText": solta})
+    conferir("apply_patch com linha fora de trecho é negado", negou(saida, "não casa com docs/plans/p.md"), saida)
+
+    raiz, hook = projeto(tmp)
+    alvo = os.path.join(raiz, "docs/plans/p.md")
+    escrever(alvo, aprovado(VERMELHO))
+    recria = patch("*** Add File: docs/plans/p.md\n" + mais(aprovado(VERMELHO)))
+    saida = chamar(hook, raiz, "apply_patch", {"patchText": recria})
+    conferir("apply_patch que recria por Add um plano aprovado passa", saida == (0, ""), saida)
 
     # Trava que falha barra.
     raiz, hook = projeto(tmp, validador="")

@@ -34,7 +34,7 @@ PASTAS = (("docs", "plans"), ("spec", "features"))  # só o primeiro nível, com
 LINHAS = 5  # teto de linhas FALHA na mensagem
 BLOCO = re.compile(r"^```plano[ \t\r]*$", re.M)
 PATCH_ARQUIVO = re.compile(r"^\*\*\* (Add File|Update File|Delete File|Move to): (.+?)\s*$")
-# Travessões, aspas curvas e espaços unicode viram ASCII na quarta passada de casamento do apply_patch.
+# Travessões, aspas curvas e espaços unicode viram ASCII na segunda passada de casamento do apply_patch.
 TROCAS_ASCII = {**dict.fromkeys(map(ord, "‐‑‒–—―−"), "-"),
                 **{ord(c): "'" for c in "‘’‚‛"},
                 **{ord(c): '"' for c in "“”„‟"},
@@ -96,12 +96,19 @@ def em_pasta_de_plano(caminho):
     return tuple(os.path.dirname(caminho).split(os.sep)[-2:]) in PASTAS
 
 
-def texto_do_plano(caminho):
-    """O texto do plano no disco; vazio se o arquivo não existe ou está fora das pastas de plano (é plano novo)."""
-    if not em_pasta_de_plano(caminho) or not os.path.isfile(caminho):
+def texto_no_disco(caminho):
+    """O texto do arquivo no disco, de qualquer pasta; vazio se ele não existe."""
+    if not os.path.isfile(caminho):
         return ""
     with open(caminho, encoding="utf-8", errors="replace") as f:
         return f.read()
+
+
+def texto_do_plano(caminho):
+    """O status de antes do plano: o texto no disco, ou vazio se está fora das pastas de plano (é plano novo)."""
+    if not em_pasta_de_plano(caminho):
+        return ""
+    return texto_no_disco(caminho)
 
 
 def espelhar(raiz, rel, destino, texto, sair=()):
@@ -200,7 +207,7 @@ def trechos_do_update(corpo):
     return trechos
 
 
-PASSADAS = (lambda t: t, lambda t: t.rstrip(), lambda t: t.strip(), lambda t: t.translate(TROCAS_ASCII).strip())
+PASSADAS = (lambda t: t, lambda t: t.translate(TROCAS_ASCII).strip())
 
 
 def casa_em(linhas, bloco, i, norm):
@@ -209,7 +216,8 @@ def casa_em(linhas, bloco, i, norm):
 
 
 def achar(linhas, bloco, inicio, no_fim):
-    """Índice onde o bloco casa, em quatro passadas; com `*** End of File`, procura no fim primeiro."""
+    """Índice onde o bloco casa, em duas passadas, a exata antes da normalizada; com `*** End of File`, procura no fim
+    primeiro."""
     if no_fim:
         i = len(linhas) - len(bloco)
         if any(casa_em(linhas, bloco, i, norm) for norm in PASSADAS):
@@ -237,11 +245,6 @@ def aplicar_trechos(texto, trechos):
             cursor = len(linhas)
             continue
         i = achar(linhas, velho, cursor, t["fim"])
-        if i is None and velho[-1] == "":  # bloco que termina em linha vazia se procura sem ela
-            velho = velho[:-1]
-            if novo[-1:] == [""]:
-                novo = novo[:-1]
-            i = achar(linhas, velho, cursor, t["fim"]) if velho else None
         if i is None:
             return None
         linhas[i:i + len(velho)] = novo
@@ -257,12 +260,13 @@ def conferir_patch(texto, base):
         if secao["acao"] == "Delete File" or not destino.endswith(".md") or not em_pasta_de_plano(caminho):
             continue
         origem = os.path.realpath(os.path.join(base, secao["origem"]))
-        antigo = texto_do_plano(origem)
+        antigo = texto_do_plano(origem)  # o status de antes: vazio se a origem está fora das pastas
         if secao["acao"] == "Add File":
             novo = "".join(linha[1:] + "\n" for linha in secao["corpo"] if linha[:1] == "+")
         else:
+            # A base é o texto da origem no disco, dentro das pastas ou não: sem ele, o Move to de fora não monta.
             trechos = trechos_do_update(secao["corpo"])
-            novo = aplicar_trechos(antigo, trechos) if trechos is not None else None
+            novo = aplicar_trechos(texto_no_disco(origem), trechos) if trechos is not None else None
             if novo is None:
                 return barrar(f"trava-aprovacao: o apply_patch não casa com {destino}, e a trava não calcula o status."
                               " Refaça o patch sobre o texto atual.")
