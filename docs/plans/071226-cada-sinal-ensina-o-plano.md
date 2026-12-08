@@ -16,7 +16,7 @@
 > **Emenda 6 em 08/12/2026, o juiz de trava da T-1614: a trava deixa de reproduzir a busca frouxa da ferramenta, monta só
 > pela busca exata o que toca o status, e a origem conta como plano só nas pastas e em `.md` (T-1616); ver `## Conferência`.**
 >
-> 07/12/2026 · kit `prumo` · arquivo vivo · status: aprovado · devs: 1 ·
+> 07/12/2026 · kit `prumo` · arquivo vivo · status: concluído em 08/12/2026 · devs: 1 ·
 > depois: 051226-7-os-juizes-do-prumo (formal no campo `depois:` do bloco `plano`. Decisões do dono em 07/12/2026: este plano
 > roda logo depois do 051226-7, antes do 051226-4 e do 051226-6; e a v1.5.0 sai no fechamento do 051226-7) ·
 > Nasce do ponto (g) do [051226-5](051226-5-o-custo-da-etapa.md) e do "Ao dono" do fechamento do
