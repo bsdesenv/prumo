@@ -6,6 +6,8 @@
 > e o aviso `escreve-sem-o-teste` mais estreito (T-1612); ver `## Conferência`.**
 > **Emenda 3 em 07/12/2026, parada com T-1608, T-1611 e T-1612 prontas: o limite do pacote (T-1613, primeiro), a linha do
 > cabeçalho no apply_patch (T-1611) e a tarefa em andamento no aviso (T-1612); ver `## Conferência`.**
+> **Emenda 4 em 07/12/2026, parada na T-1609: o lugar do texto X, o `## Não lançado` depois da v1.5.0, o orçamento do
+> pacote (texto M) e o apply_patch que monta o arquivo e decide como o edit (T-1614); ver `## Conferência`.**
 >
 > 07/12/2026 · kit `prumo` · arquivo vivo · status: aprovado · devs: 1 ·
 > depois: 051226-7-os-juizes-do-prumo (formal no campo `depois:` do bloco `plano`. Decisões do dono em 07/12/2026: este plano
@@ -15,7 +17,7 @@
 > frente, do kit ou de um projeto com o prumo, ensina o dono, e os planos ficam cada vez mais concisos e prontos para rodar
 > em várias frentes, sem erro nem parte que bloqueie.
 
-pode sair: não — em execução, 9 das 14 tarefas feitas
+pode sair: não — em execução, 13 das 15 tarefas feitas
 
 ## Contexto
 
@@ -101,16 +103,17 @@ pode sair: não — em execução, 9 das 14 tarefas feitas
   dado ou chave, porque vai a um repositório público. Quem o leva ao kit (issue no repositório do prumo, ou sessão no kit)
   fecha o caso com `comunicar --fechado <id> "levado ao kit"`. No kit, o dono decide: classe nova, com checagem e teste, ou
   classe que já existe. A decisão segue humana, porque o volume é baixo e a classe precisa de nome e de exemplo.
-- **D6. A aprovação com FALHA não se grava.** A `trava-aprovacao` olha a escrita em plano de `docs/plans` ou `spec/features`
-  que passa o cabeçalho a `status: aprovado`: PreToolUse no Claude Code, para Edit, Write e MultiEdit; o plugin
-  `safety-net.js` no OpenCode, para edit, write e apply_patch. Monta o conteúdo novo, roda o validador com a conferência
-  conjunta e nega com as linhas FALHA (até 5) e o pedido de levá-las ao dono como `MONTAGEM:`. AVISO não nega, e escrita que não muda o
-  status não chama o validador. O apply_patch que passa um plano a `status: aprovado` é negado sem montar o
-  conteúdo, com o pedido de aprovar pelo edit ou pelo write, e todo nome de escrita do plugin passa pela trava (emenda 2). A trava
-  olha só as linhas `+` de citação (`>`) com `status:`, a forma da linha do cabeçalho, contra o status atual do arquivo,
-  lido como o validador lê; a linha `-` e a do corpo não contam (emenda 3).
-  Vale no projeto (pelo `maquina.json`) e no kit (o `ligar-no-kit.py` lê o
-  `pecas/claude/settings.json`).
+- **D6. A aprovação com FALHA não se grava.** A `trava-aprovacao` olha a escrita em plano de `docs/plans` ou
+  `spec/features` que passa o cabeçalho a `status: aprovado`: PreToolUse no Claude Code, para Edit, Write e MultiEdit; o
+  plugin `safety-net.js` no OpenCode, para edit, write e apply_patch. Monta o conteúdo novo, roda o validador com a
+  conferência conjunta e nega com as linhas FALHA (até 5) e o pedido de levá-las ao dono como `MONTAGEM:`. AVISO não
+  nega, e escrita que não muda o status não chama o validador. Todo nome de escrita do plugin passa pela trava (emenda
+  2). No apply_patch, o conteúdo novo é o arquivo que o patch deixa, com cada trecho aplicado como a ferramenta aplica;
+  no `Move to`, o status de antes é o da origem só quando ela está numa pasta de plano, e de fora o arquivo conta como
+  plano novo; e o patch que não casa com o plano é negado, porque sem o arquivo montado não há status. A emenda 4 tira a
+  negação sem montar o conteúdo e a regra das linhas `+` da emenda 3, que deixavam três portas: a linha do cabeçalho
+  apagada, a levada para baixo de uma citação do corpo com `status: aprovado` e o `Move to` de origem aprovada fora das
+  pastas. Vale no projeto (pelo `maquina.json`) e no kit (o `ligar-no-kit.py` lê o `pecas/claude/settings.json`).
 - **D7. O checkout do kit roda com os hooks dele.** O `ligar-no-kit.py` grava `core.hooksPath=.githooks` quando a chave está
   vazia; com outro valor, não troca. O `--conferir` sai 1 quando ela não é `.githooks`, dizendo que a trava de genérico e o
   rodapé não rodam.
@@ -205,18 +208,23 @@ só, e a sessão pesada, ali, é o próprio laço de `Bash`, que devolve um reto
   `MONTAGEM: <o que> · <arquivo:linha> · <plano e tarefa envolvidos>`, sem contornar (seção "Erro de montagem" da
   skill)." O `tests/montagem.test.py` já o exige.
 
-**X. A documentação** (`docs/DOCUMENTACAO.md`, na seção do erro de montagem): "O ciclo do sinal: o executor devolve
-`MONTAGEM:`, a etapa grava o caso no comunicado com a classe, `verificar-plano.sh --montagem` conta por plano e por classe,
-e toda classe do catálogo tem checagem no validador, teste da suíte ou juiz. O catálogo vai aos projetos
+**X. A documentação** (`docs/DOCUMENTACAO.md`, parágrafo novo na seção 9, logo depois do que começa por "O
+`verificar-plano.sh` confere a forma, não o conteúdo."; emenda 4): "O ciclo do sinal: o executor devolve `MONTAGEM:`, a
+etapa grava o caso no comunicado com a classe, `verificar-plano.sh --montagem` conta por plano e por classe, e toda
+classe do catálogo tem checagem no validador, teste da suíte ou juiz. O catálogo vai aos projetos
 (`spec/_fontes/erros-de-montagem.md`), e caso `nova` volta ao kit pelo bloco `para o kit:`. A `trava-aprovacao` nega
-`status: aprovado` com FALHA, e o `ligar-no-kit.py` liga os hooks do kit." E, ao fim do parágrafo que traz o trecho
-"com o plano, a tarefa e a frente donos": "A lista dos donos (`verificar-plano.sh --donos`) deixa de fora o plano que
-reprova sozinho, como o que a conferência conjunta reprova, e os dois dizem a causa no stderr."
+`status: aprovado` com FALHA, e o `ligar-no-kit.py` liga os hooks do kit." E, ao fim do parágrafo que traz o trecho "com
+o plano, a tarefa e a frente donos": "A lista dos donos (`verificar-plano.sh --donos`) deixa de fora o plano que reprova
+sozinho, como o que a conferência conjunta reprova, e os dois dizem a causa no stderr."
 
 **L. O CHANGELOG**, em `## Não lançado`: "- **Cada sinal ensina o plano.** O erro de montagem leva a classe e se conta
 (`verificar-plano.sh --montagem`); toda classe do catálogo tem checagem, e o catálogo vai aos projetos com o caminho de
 volta. A aprovação com FALHA não se grava (`trava-aprovacao`), o checkout do kit liga os hooks dele, e o `--donos`
 diz no stderr o plano que reprova sozinho. (plano 071226)"
+
+**M. O orçamento do pacote** (`docs/DOCUMENTACAO.md`, seção 16B.7, no lugar da frase "O pacote fica perto de 1,4 MB,
+abaixo do orçamento de 2 MB."; emenda 4): "O pacote cabe no orçamento de 3 MB, que o `tests/empacotamento.test.sh`
+confere; ele cresce a cada versão nova de peça, porque o `historico/` guarda todas."
 
 ## Critérios de aceite
 
@@ -263,14 +271,14 @@ Verificação:
 
 #### AC-1604 — A aprovação com FALHA não se grava
 - Dado um plano `proposto` que reprova no validador conjunto
-- Quando a escrita passa o cabeçalho a `status: aprovado` (Edit, Write ou MultiEdit no Claude Code; edit ou write no OpenCode)
+- Quando a escrita passa o cabeçalho a `status: aprovado` (Edit, Write ou MultiEdit no Claude Code; edit, write ou apply_patch no OpenCode)
 - Então a escrita é negada, com as linhas FALHA (até 5) e o pedido de levá-las ao dono como `MONTAGEM:`
 - E o plano que passa grava normalmente, e escrita que não muda o status não chama o validador
 - E a trava vale no projeto (pelo `maquina.json`) e no kit (pelo `pecas/claude/settings.json`)
-- E o apply_patch no OpenCode que passa o cabeçalho de um plano a `status: aprovado` é negado, com o pedido de aprovar
-  pelo edit ou pelo write; o apply_patch que não muda o status passa
-- E a linha `-` e a linha do corpo que citam o status não contam: o patch que aprova com uma linha `-` do corpo citando
-  `status: aprovado` é negado, e o que só cita o status no corpo passa (emenda 3)
+- E o apply_patch decide sobre o arquivo que o patch deixa, com o status lido como o validador lê: o patch que apaga a
+  linha do cabeçalho, ou a leva para baixo de uma citação do corpo com `status: aprovado`, é negado, e o que só cita o
+  status no corpo passa; no `Move to`, a origem fora das pastas de plano conta como plano novo, e o plano aprovado que
+  muda de nome entre as pastas passa; e o patch que não casa com o plano é negado (emenda 4)
 - E todo nome do `ESCRITA` do plugin está no `APROVACAO`, e o caso reprova se faltar um
 
 Verificação:
@@ -280,6 +288,7 @@ Verificação:
 4. `grep -qF 'apply_patch que aprova é negado' pecas/claude/hooks/trava-aprovacao.test.py && grep -qF 'apply_patch que não muda o status passa' pecas/claude/hooks/trava-aprovacao.test.py`
 5. `grep -qF 'toda ferramenta de ESCRITA passa pela trava-aprovacao' pecas/opencode/plugins/safety-net.test.mjs && node pecas/opencode/plugins/safety-net.test.mjs`
 6. `grep -qF 'apply_patch que aprova com o corpo citando o status na linha - é negado' pecas/claude/hooks/trava-aprovacao.test.py && grep -qF 'apply_patch que só cita o status no corpo passa' pecas/claude/hooks/trava-aprovacao.test.py && python3 pecas/claude/hooks/trava-aprovacao.test.py`
+7. `for c in 'apply_patch que aprova plano que passa grava' 'apply_patch que apaga a linha do cabeçalho e promove a citação do corpo é negado' 'apply_patch que leva a linha do cabeçalho para baixo da citação do corpo é negado' 'apply_patch que move de fora das pastas um arquivo já aprovado é negado' 'apply_patch que renomeia um plano aprovado entre as pastas passa' 'apply_patch que renomeia e aprova um plano que passa grava' 'apply_patch que não casa com o plano é negado' 'apply_patch com o travessão trocado por hífen casa'; do grep -qF "$c" pecas/claude/hooks/trava-aprovacao.test.py || exit 1; done && python3 pecas/claude/hooks/trava-aprovacao.test.py`
 
 #### AC-1605 — As classes de referência se checam no validador
 - Dado um plano cuja verificação executa um modelo de projeto, arquivo sob `pecas/` com `# TEMPLATE` nas cinco primeiras
@@ -355,11 +364,15 @@ Verificação:
 
 #### AC-1610 — A documentação e o CHANGELOG
 - Então o `docs/DOCUMENTACAO.md` traz o texto X, e o `CHANGELOG.md` uma entrada só, o texto L, em `## Não lançado`
+- E o `## Não lançado` é o primeiro título `##` do CHANGELOG, acima do `## v1.5.0` (emenda 4)
+- E a frase do orçamento do pacote no `docs/DOCUMENTACAO.md` é o texto M (emenda 4)
 
 Verificação:
 1. `grep -qF -- '--montagem' docs/DOCUMENTACAO.md && grep -qF trava-aprovacao docs/DOCUMENTACAO.md`
 2. `awk '/^## Não lançado/{p=1;next} /^## v/{p=0} p' CHANGELOG.md | grep -qF -- '--montagem'`
 3. `grep -qF 'reprova sozinho' docs/DOCUMENTACAO.md`
+4. `awk '/^## /{print; exit}' CHANGELOG.md | grep -qx '## Não lançado'`
+5. `grep -qF 'orçamento de 3 MB' docs/DOCUMENTACAO.md && ! grep -qF 'orçamento de 2 MB' docs/DOCUMENTACAO.md`
 
 #### AC-1611 — O plano que reprova sozinho sai do --donos dizendo a causa
 - Dado um plano em execução que reprova sozinho
@@ -554,7 +567,7 @@ justificativa: 11 tarefas; abrem juntas as que escrevem arquivos disjuntos (vali
 - escreve: docs/DOCUMENTACAO.md, CHANGELOG.md
 - possui: -
 - le: -
-- contexto: os textos X e L de `## Texto decidido`; ache o lugar pela palavra `MONTAGEM` no `docs/DOCUMENTACAO.md`, o da frase do `--donos` pelo trecho "com o plano, a tarefa e a frente donos", e o do CHANGELOG pelo `## Não lançado`
+- contexto: os textos X, L e M de `## Texto decidido` (emenda 4); o lugar do X é parágrafo novo logo depois do que começa por "O `verificar-plano.sh` confere a forma, não o conteúdo." (seção 9), o da frase do `--donos` pelo trecho "com o plano, a tarefa e a frente donos", e o do M é a frase "O pacote fica perto de 1,4 MB, abaixo do orçamento de 2 MB." (seção 16B.7); no CHANGELOG, a v1.5.0 já saiu (ef6cab4) e levou o `## Não lançado`: crie o título no topo, acima de `## v1.5.0 (07/12/2026)`, como manda o "Título pendente" de `pecas/spec/templates/convencoes.md`, e ponha nele a entrada L
 - prova: os itens do AC-1610; uma entrada só no CHANGELOG
 - verifica: for a in AC-1610; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-cada-sinal-ensina-o-plano.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/071226-cada-sinal-ensina-o-plano.md
 - executor: mecanico
@@ -569,6 +582,19 @@ justificativa: 11 tarefas; abrem juntas as que escrevem arquivos disjuntos (vali
 - contexto: D12; no laço `modo == "donos"` do `conjunto()` do `verificar-plano.sh`, o plano com `sit[p] == "execucao"` e `val[p] != "sim"` imprime no stderr `fora do --donos: o plano <nome> reprova sozinho; rode o verificar-plano.sh nele para ver a causa`, no molde do `print ... > "/dev/stderr"` da conferência conjunta logo abaixo, e segue fora como hoje; o caso `plano-invalido-donos` do `verificar.test.sh` (AC-930) é o molde do caso novo `donos-reprova-sozinho-avisa`, que confere o stderr e o stdout, e traz também um plano proposto que reprova sozinho, sem linha no stderr
 - prova: os itens do AC-1611; o caso `plano-invalido-donos` passa sem mudança; o caso novo falha sem a linha (mutação)
 - verifica: for a in AC-1611; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-cada-sinal-ensina-o-plano.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/071226-cada-sinal-ensina-o-plano.md
+- executor: mecanico
+- decidir: -
+
+### T-1614 — O apply_patch monta o arquivo e decide como o edit [pendente]
+- refs: AC-1604
+- depende: T-1611
+- motivo_depende: o caminho do apply_patch e os casos que a T-1611 escreveu, no mesmo par de arquivos
+- escreve: pecas/claude/hooks/trava-aprovacao.py, pecas/claude/hooks/trava-aprovacao.test.py
+- possui: -
+- le: -
+- contexto: D6 e AC-1604 (emenda 4). No `trava-aprovacao.py`, o `conferir_patch` deixa a regra das linhas `+>` e monta, para cada arquivo do patch com destino nas `PASTAS`, o texto antigo e o novo, e cai na mesma decisão que o `main` dá ao Edit: antigo `aprovado` passa; novo sem `aprovado` passa; sem bloco plano passa; senão, o validador no espelho do `espelhar`, com o destino como caminho, e a negação com as linhas FALHA. O antigo é o texto da origem no disco quando ela está nas `PASTAS` (no Add, o do destino, se existe), e vazio quando ela está fora; o novo é o das linhas `+` no Add, e o antigo com cada trecho aplicado no Update; Delete passa. Cada trecho se aplica como no apply_patch do OpenCode: `@@ texto` leva o cursor à linha seguinte à primeira que casa com o texto; as linhas velhas (prefixo espaço ou `-`) se procuram em bloco a partir do cursor, em quatro passadas (exata; sem espaço no fim; sem espaço nas pontas; e sem espaço nas pontas com travessões, aspas curvas e espaços unicode trocados pelos ASCII), e dão lugar às novas (espaço ou `+`); `*** End of File` procura o bloco no fim primeiro; trecho sem linha velha soma no fim; bloco velho que termina em linha vazia se procura de novo sem ela. Trecho que não casa, em arquivo das `PASTAS`, nega: "trava-aprovacao: o apply_patch não casa com <arquivo>, e a trava não calcula o status. Refaça o patch sobre o texto atual." No `Move to`, o espelho deixa a origem de fora, senão a conferência conjunta vê o plano duas vezes. Os casos que existem ficam com o nome, e o "apply_patch que aprova é negado" passa a conferir as linhas FALHA. Casos novos: "apply_patch que aprova plano que passa grava"; "apply_patch que apaga a linha do cabeçalho e promove a citação do corpo é negado" e "apply_patch que leva a linha do cabeçalho para baixo da citação do corpo é negado", os dois num plano que reprova, com a linha `> o modelo diz status: aprovado` no corpo, fora do bloco; "apply_patch que move de fora das pastas um arquivo já aprovado é negado" (de `docs/q.md` para `docs/plans/q.md`); "apply_patch que renomeia um plano aprovado entre as pastas passa"; "apply_patch que renomeia e aprova um plano que passa grava"; "apply_patch que não casa com o plano é negado", com um patch que não aprova; e "apply_patch com o travessão trocado por hífen casa": um plano que passa, com travessão numa linha que o patch traz de contexto com hífen, aprovado pelo patch, grava
+- prova: os itens do AC-1604; cada caso novo, menos o da renomeação de plano aprovado, reprova sem a mudança (mutação: o `conferir_patch` da T-1611 de volta); o da renomeação que aprova reprova também com o espelho levando a origem, e o do travessão sem a quarta passada
+- verifica: for a in AC-1604; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-cada-sinal-ensina-o-plano.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done
 - executor: mecanico
 - decidir: -
 ```
@@ -690,6 +716,34 @@ rodada:
 Rebatidos: nenhum. Nota: o `Move to` sem linha `+>` sai 0, como um `mv` no Bash, fora do alcance declarado da trava.
 Fechamento: opus (juiz-forte) · não fecha
 Ao dono: os dois CORRIGE.
+
+### Emenda 4 em 07/12/2026: a parada na T-1609 (C-071226-2113) e o juiz de fechamento da trava (C-071226-2102)
+
+1. **O lugar do texto X.** A seção que o X citava não existe: `grep -ci montagem docs/DOCUMENTACAO.md` dá 0, erro de
+  redação do dono. O X vai como parágrafo novo depois do que começa por "O `verificar-plano.sh` confere a forma, não o
+  conteúdo." (seção 9), onde o documento diz o que o validador não pega.
+2. **O `## Não lançado`.** A v1.5.0 saiu no ef6cab4 e levou o título. O "Título pendente" de
+  `pecas/spec/templates/convencoes.md` o põe no topo enquanto a versão não sai: a T-1609 o cria acima de `## v1.5.0`, e
+  o AC-1610 ganha a verificação 4.
+3. **O orçamento do pacote.** A T-1613 subiu o limite a 3 MiB, e a seção 16B.7 do `docs/DOCUMENTACAO.md` segue em "perto
+  de 1,4 MB, abaixo do orçamento de 2 MB": a emenda 3 trocou o valor sem procurar quem o cita. Texto M e verificação 5
+  do AC-1610.
+4. **A trava do apply_patch.** O juiz de fechamento achou duas portas na regra das linhas `+>` da emenda 3: o patch que
+  apaga a linha do cabeçalho e deixa em primeiro uma citação do corpo com `status: aprovado` (CORRIGE 1), e o `Move to`
+  de origem aprovada fora das pastas, em que a linha do cabeçalho nem está no patch (CORRIGE 2). As propostas dele
+  remendam a regra por linha, e uma terceira porta fica: o patch que leva a linha do cabeçalho para baixo da citação do
+  corpo traz uma `+>` de outro valor e passa, porque a `status()` lê a primeira linha `>` com `status:` do arquivo e a
+  condição do `conferir_patch` só vê as linhas do patch. Decisão: o apply_patch monta o arquivo que o patch deixa e
+  decide como o edit, com o validador (T-1614). Sai a negação de toda aprovação pelo apply_patch, que só se justificava
+  sem o arquivo montado e barrava a aprovação de um plano que passa.
+5. **O `Move to` na D6 e no AC-1604** (ponto 3 da parada). A T-1611 decidiu conferir origem e destino sem o plano
+  prever, e o CORRIGE 2 nasce daí. Agora o status de antes é o da origem só quando ela está numa pasta de plano.
+6. **As classes.** O ponto 4 é do `criterio-sem-inventario` e do `trava-com-porta-aberta` (D10 do 071226-2). Os pontos 1
+  a 3 pedem as classes `ancora-ausente` (o contexto manda achar o lugar por palavra, trecho ou título que o arquivo não
+  tem na vez da tarefa) e `valor-sem-as-citacoes` (o plano troca um valor sem pôr no `escreve` quem o cita), e a frase
+  "depois do lançamento, a primeira entrada recria o título no topo" no "Título pendente". Vão ao 071226-2 no fechamento
+  deste plano, com os outros pontos ao dono da `## Execução`.
+7. A emenda 1 contava cinco modelos; são sete, com `pecas/ci/release-github.yml` e `release-gitlab.yml` (C-071226-1831).
 
 ## Comunicados
 
