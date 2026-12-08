@@ -15,8 +15,8 @@
 // tambem, como o onFailure "block" do Claude Code: trava que libera quando falha parece cobertura.
 //
 // O task segue o mesmo caminho ate .claude/hooks/trava-pleno.py, que desvia ao mecanico o pleno
-// sem a linha `Decidir:` no prompt. O desvio volta como o updatedInput do Claude Code, no stdout,
-// e aqui vira os args da chamada.
+// sem a linha `Decidir:` no prompt (na mesma linha ou em lista logo abaixo). O desvio volta
+// como o updatedInput do Claude Code, no stdout, e aqui vira os args da chamada.
 //
 // Testar as regras e no harness do script, nao aqui:
 //   sh .claude/hooks/safety-net.test.sh

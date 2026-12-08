@@ -78,6 +78,27 @@ conferir("Decidir com placeholder desvia", desvia("Decidir: <o que fica para ele
 conferir("decidir no meio da frase não conta", desvia("O pleno vai decidir: tudo o que precisar."))
 conferir("a primeira linha vazia não esconde a segunda boa",
          passa("Decidir: nada\nDecidir: o desenho da janela deslizante"))
+conferir("(a) Decidir com lista de duas decisões passa",
+         passa("Decidir:\n- a janela do limite e o contador\n- o formato do índice da busca\nEditar src/a.ts."))
+conferir("(a) lista numerada e com asterisco passa",
+         passa("**Decidir:**\n1. a janela do limite e o contador\n2) o formato do índice") and
+         passa("Decidir:\n* a janela do limite e o contador"))
+conferir("(a) basta um item bom na lista", passa("Decidir:\n- <placeholder>\n- a janela do limite"))
+conferir("(b) Decidir com lista só de placeholders desvia",
+         desvia("Decidir:\n- <a decisão um>\n- <a decisão dois>\nEditar src/a.ts."))
+conferir("(b) lista de itens vazios, curtos ou nada desvia",
+         desvia("Decidir:\n-\n- \n- curto\n- nada, tudo no diff\nEditar src/a.ts."))
+conferir("(c) linha vazia entre Decidir e a lista desvia",
+         desvia("Decidir:\n\n- a janela do limite e o contador\nEditar src/a.ts."))
+conferir("(d) Decidir com parágrafo comum embaixo desvia",
+         desvia("Decidir:\nA janela do limite e o contador ficam com o pleno.\nEditar src/a.ts."))
+conferir("a lista só vale até o primeiro item que não é lista",
+         desvia("Decidir:\n- <a decisão>\nEditar src/a.ts.\n- a janela do limite e o contador"))
+conferir("decisão na mesma linha não olha a lista, que não a anula",
+         passa("Decidir: o formato do índice da busca\n- <x>"))
+conferir("CRLF: Decidir vazio com lista passa",
+         passa("Decidir:\r\n- a janela do limite e o contador\r\nEditar"))
+conferir("CRLF: lista só de placeholder desvia", desvia("Decidir:\r\n- <decisao>\r\n"))
 conferir("nome antigo Task também desvia", desvia(ferramenta="Task"))
 conferir("o desvio tira modelo e esforço por disparo e guarda o resto",
          (desviada(extra={"model": "opus", "effort": "xhigh", "run_in_background": True}) or {}).keys()

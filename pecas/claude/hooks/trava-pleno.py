@@ -29,19 +29,38 @@ DESTINO = "mecanico"
 DESCE = {"pleno": ("mecanico", "levantamento"), "mecanico": (), "levantamento": (), "navegador": ()}
 LINHA = re.compile(r"^[ \t>*_-]*decidir[*_]*[ \t]*:[*_]*[ \t]*(.*)$", re.I | re.M)
 VAZIA = re.compile(r"(nada|nenhum|nenhuma)\b", re.I)
-NOTA = ("[trava-pleno] Este pedido veio ao `mecanico` porque não nomeava, numa linha `Decidir:`, a"
-        " decisão que ficaria com o `pleno`. Se ele exigir julgamento que o prompt não fixa, PARAR"
+ITEM = re.compile(r"^[ \t]*(?:[-*]|\d+[.)])(?:[ \t]+(.*))?$")
+NOTA = ("[trava-pleno] Este pedido veio ao `mecanico` porque não nomeava, numa linha `Decidir:` (ou na lista logo"
+        " abaixo dela), a decisão que ficaria com o `pleno`. Se ele exigir julgamento que o prompt não fixa, PARAR"
         " antes de editar e devolver BLOQUEIO dizendo qual decisão falta.\n\n")
-DESVIO = ("trava-pleno: o `pleno` sem a linha `Decidir:` rodou no `mecanico`, o degrau da tarefa já"
+DESVIO = ("trava-pleno: o `pleno` sem decisão nomeada em `Decidir:` rodou no `mecanico`, o degrau da tarefa já"
           " desenhada. BLOQUEIO por decisão no retorno: relançar no `pleno` nomeando a decisão.")
 SUBIDA = ("trava-pleno: de dentro do `{}` só se desce de degrau, e `{}` não está abaixo dele ({})."
           " Subir é da sessão principal, pela regra de 1 strike: devolva o bloqueio no retorno.")
 
 
+def nomeia(valor):
+    valor = valor.strip(" \t*_")
+    return len(valor) >= 8 and "<" not in valor and not VAZIA.match(valor)
+
+
+def itens(resto):
+    """Os itens de lista logo abaixo da linha `Decidir:`, até a primeira linha vazia ou que não é item."""
+    for linha in resto.split("\n")[1:]:
+        item = ITEM.match(linha.rstrip("\r"))
+        if not item:
+            return
+        yield item.group(1) or ""
+
+
 def decisao(prompt):
-    for valor in LINHA.findall(prompt):
-        valor = valor.strip(" \t*_")
-        if len(valor) >= 8 and "<" not in valor and not VAZIA.match(valor):
+    # A decisão na mesma linha vem primeiro e não mudou; a lista só vale com a linha `Decidir:` vazia.
+    for achado in LINHA.finditer(prompt):
+        valor = achado.group(1)
+        if valor.strip(" \t*_\r") == "":
+            if any(nomeia(i) for i in itens(prompt[achado.end():])):
+                return True
+        elif nomeia(valor):
             return True
     return False
 
