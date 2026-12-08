@@ -411,10 +411,14 @@ if (TRAVA_APROVACAO && VALIDADOR) {
   }
   writeFileSync(alvo, plano("- prova: aparece\n"))
   for (const args of aprovar()) await falhando("PASSA", APROVAR, args, "", `${args[0].tool} que aprova o plano verde grava`)
-  // O apply_patch que aprova nao monta conteudo: nega com o pedido de aprovar pelo edit ou pelo write.
-  await falhando("BLOQUEIA", APROVAR, [{ tool: "apply_patch" }, { args: { patchText: patch("*** Update File: docs/plans/p.md\n@@\n-> status: proposto\n+> status: aprovado") } }],
-    "pelo edit ou pelo write", "apply_patch que aprova é negado")
-  await falhando("PASSA", APROVAR, [{ tool: "apply_patch" }, { args: { patchText: patch("*** Update File: docs/plans/p.md\n@@\n-x\n+y") } }],
+  // O apply_patch monta o plano que o patch deixa, como o edit: no disco, o plano vermelho e o patch que aprova.
+  const aprovaPatch = [{ tool: "apply_patch" }, { args: { patchText: patch("*** Update File: docs/plans/p.md\n@@\n-> status: proposto\n+> status: aprovado") } }]
+  writeFileSync(alvo, plano(""))
+  await falhando("BLOQUEIA", APROVAR, aprovaPatch, "FALHA  p.md", "apply_patch que aprova é negado")
+  await falhando("BLOQUEIA", APROVAR, aprovaPatch, "MONTAGEM:", "apply_patch que aprova é negado")
+  // O que não muda o status passa: o plano verde no disco, e o patch mexe no bloco plano sem aprovar.
+  writeFileSync(alvo, plano("- prova: aparece\n"))
+  await falhando("PASSA", APROVAR, [{ tool: "apply_patch" }, { args: { patchText: patch("*** Update File: docs/plans/p.md\n@@\n-- verifica: npm test\n+- verifica: npm t") } }],
     "", "apply_patch que não muda o status passa")
 } else {
   console.log("trava-aprovacao real: caso pulado, sem a trava ou sem o verificar-plano.sh")

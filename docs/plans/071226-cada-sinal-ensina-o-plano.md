@@ -596,7 +596,7 @@ justificativa: 11 tarefas; abrem juntas as que escrevem arquivos disjuntos (vali
 - executor: mecanico
 - decidir: -
 
-### T-1614 — O apply_patch monta o arquivo e decide como o edit [pendente]
+### T-1614 — O apply_patch monta o arquivo e decide como o edit [concluida]
 - refs: AC-1604
 - depende: T-1611
 - motivo_depende: o caminho do apply_patch e os casos que a T-1611 escreveu, nos mesmos arquivos
@@ -832,6 +832,8 @@ E duas notas, acolhidas: a mensagem do aviso depois da T-1615 ("fora do escreve 
 - **fechado: C-071226-2102-071226-cada-sinal-ensina-o-plano · 07/12/2026:** @2142e6c 2142e6c
 - **C-071226-2254-071226-cada-sinal-ensina-o-plano → 071226-cada-sinal-ensina-o-plano:** @dddbe86 MONTAGEM escreve-sem-o-teste: pecas/opencode/plugins/safety-net.test.mjs:414-418 prende o apply_patch da T-1611 (espera 'pelo edit ou pelo write' no 'apply_patch que aprova é negado', e o hunk '-x' que não casa com o plano no 'apply_patch que não muda o status passa'); o plugin chama a trava em Python, e o arquivo fica fora do escreve da T-1614 (docs/plans/071226-cada-sinal-ensina-o-plano.md:592). Com o diff da T-1614 na árvore, python3 pecas/claude/hooks/trava-aprovacao.test.py sai 0 (74 passaram) e node pecas/opencode/plugins/safety-net.test.mjs sai 1 (319 passaram, 2 falharam: esses dois casos); o verifica do AC-1604 para no item 2 (FALHOU: node pecas/opencode/plugins/safety-net.test.mjs). A T-1614 para, sem commit, com o diff na árvore, até o dono corrigir a origem.
 - **C-071226-2254-071226-cada-sinal-ensina-o-planob → 071226-cada-sinal-ensina-o-plano:** @dddbe86 MONTAGEM nova: a prova da T-1614 (docs/plans/071226-cada-sinal-ensina-o-plano.md:596) pede que 'apply_patch que renomeia e aprova um plano que passa grava' reprove com o espelho levando a origem; com a origem proposta, a cópia da origem no espelho não reprova o destino aprovado, porque entre proposto e em execução o validador reprova só o proposto (pecas/scripts/verificar-plano.sh:1398-1402, D1). Mutação medida pelo executor (espelho sem tirar a origem): python3 pecas/claude/hooks/trava-aprovacao.test.py fecha em 74 passaram, 0 falharam. Com a origem em execução na mesma pasta, o espelho com a origem dá FALHA ('T-001 tambem e do plano p'), mas aí a origem já é aprovada e a escrita passa sem o validador. As outras mutações da prova reprovam como o plano diz.
+- **fechado: C-071226-2254-071226-cada-sinal-ensina-o-plano · 08/12/2026:** @dc41beb dc41beb
+- **fechado: C-071226-2254-071226-cada-sinal-ensina-o-planob · 08/12/2026:** @dc41beb dc41beb
 
 ## Execução
 Medida da cadeia pelo Bash (opencode): 07/12/2026, opencode 1.19.5, numa pasta temporária, com as peças do kit `condutor` (`mode: subagent`, `task` negado), `etapa` (`mode: all`) e `mecanico` como executor, só o modelo trocado, mais uma `sessao` descartável, sem `subagent_depth`; o modelo foi um provedor local de mentira (servidor OpenAI-compatível que lê o prompt de cada nível, emite a chamada seguinte e só repassa o resultado da ferramenta). Cadeia: sessão → `task` condutor → `Bash` `opencode run --agent etapa "siga"` → `task` mecanico → `Read` de um nonce aleatório (`N-3594aa4c`). Comando: `opencode run --agent sessao -m mock/m "siga"`. Saída: `CONDUTOR<-ETAPA<-N-3594aa4c`; código de saída 0. O condutor não recebeu a ferramenta `task`, a etapa rodou como `etapa` (cabeçalho `> etapa · m`) e o nonce só entrou no modelo pelo resultado do `Read` do executor. aninha pelo Bash: sim
