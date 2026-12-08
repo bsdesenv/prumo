@@ -277,6 +277,25 @@ passa("env python3 -c que só lê", """env python3 -c "print(open('src/x.php').r
 passa("env python3 -c que escreve fora do projeto", f"""env python3 -c "open('{FORA}/n.txt', 'w')" """)
 passa("env sozinho", "env")
 
+# Correção do juiz de trava: caminho que não se resolve (surrogate) só deixa de contar aquele destino
+barra("python -c com surrogate no caminho, quebra de linha e sed -i depois",
+      "python3 -c \"open('\\ud800','w').write('conteudo')\"\nsed -i 's/a/b/' src/x.php")
+barra("python -c com surrogate num caminho e outro caminho do projeto no mesmo código",
+      "python3 -c \"open('\\udc00','w'); open('src/a.php','w').write('conteudo')\"")
+
+# O heredoc reconhece as formas que o -c já reconhece: open(file=), codecs.open, os.open com os.write, re.sub
+barra("heredoc com open(file=..., mode='w')", py("open(file='src/a.php', mode='w').write('<?php echo 1;')"))
+barra("heredoc com codecs.open", py("import codecs\ncodecs.open('src/a.php','w','utf-8').write('<?php echo 1;')"))
+barra("heredoc com os.open e os.write", py("import os\nfd = os.open('src/a.php', os.O_WRONLY | os.O_CREAT)\nos.write(fd, b'<?php echo 1;')"))
+barra("heredoc com re.sub sobre o conteúdo lido",
+      py("import re\nfrom pathlib import Path\np = Path('src/x.php')\np.write_text(re.sub('php', 'html', p.read_text()))"))
+
+# Mutantes que sobreviviam: o -W com valor em palavra separada no heredoc, e o -c de várias linhas com bloco with
+barra("python -W ignore - com heredoc gravando no projeto",
+      "python3 -W ignore - <<'EOF'\nopen('src/a.php','w').write('<?php echo 1;')\nEOF")
+barra("python -c de várias linhas com bloco with gravando no projeto",
+      "python3 -c \"with open('src/a.php','w') as f:\n    f.write('<?php echo 1;')\"")
+
 # Sem o descascar.py instalado a trava barra com 2 e diz o que instalar: erro nosso não libera
 with tempfile.TemporaryDirectory() as solto:
     copia = os.path.join(solto, "trava-escrita.py")

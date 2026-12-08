@@ -25,6 +25,9 @@ o resto do comando segue conferido. Limites que restam: here-string `<<<`, `subp
 calculada não muda o cwd do parser, e o relativo depois dele barra; `cd $VAR` e `cd "$(mktemp -d)"`
 deixam o cwd desconhecido, e o relativo depois deles passa (AC-932, abaixo). Passa a sessão principal, a escrita fora do projeto
 (scratchpad, /tmp), a saída de programa gravada em arquivo (`npm test > log`), o `cp` e o `mv`.
+Limites que restam (falsos negativos): `python3 /dev/stdin <<EOF`; texto montado com `.append` e `join` ou com `+=`; `Path.cwd()` e `.joinpath()`; `print()` depois de `sys.stdout = open(...)`; a palavra chdir num comentário; o terminador `<<\\EOF`; `-c"..."` colado; heredoc dentro de `bash -c`; script escrito em /tmp e rodado depois com `python3 /tmp/g.py`.
+Falsos positivos: o handle que escapa soma as escritas de outros handles; `open(...).close()` sem nome cai nesse recurso.
+Custo: quadrático com milhares de handles.
 
 Também barra (plano 051226-2, D8): interpretador com código na linha (`python3 -c`, `node -e`, `perl -e`,
 `ruby -e`) que abre arquivo do projeto para escrita, a saída desse interpretador redirecionada para arquivo
@@ -165,6 +168,8 @@ ABRE_PERL = (
     re.compile(r"\bopen\s*\(?\s*[^,]+,\s*(['\"])\s*\+?>>?\s*\1\s*,\s*(['\"])(.+?)\2"),  # open(F, '>', 'a')
     re.compile(r"\bopen\s*\(?\s*[^,]+,\s*(['\"])\s*\+?>>?\s*([^'\"]+?)\s*\1"),  # open(F, '>a')
 )
+# os.open com um destes flags abre para escrita
+FLAGS_DE_ESCRITA = {"O_WRONLY", "O_RDWR", "O_CREAT", "O_APPEND", "O_TRUNC"}
 
 
 def literal(no):
@@ -199,7 +204,7 @@ def abre_python(codigo):
         elif nome == "open" and isinstance(dono, ast.Name) and dono.id == "os":
             caminho = literal(no.args[0]) if no.args else None
             sinais = {x.attr for a in no.args[1:] for x in ast.walk(a) if isinstance(x, ast.Attribute)}
-            if caminho is not None and sinais & {"O_WRONLY", "O_RDWR", "O_CREAT", "O_APPEND", "O_TRUNC"}:
+            if caminho is not None and sinais & FLAGS_DE_ESCRITA:
                 alvos.append(caminho)
             continue
         elif nome == "open":  # open(...), io.open(...), codecs.open(...); o caminho vem como 1º argumento ou file=
@@ -377,6 +382,10 @@ def destinos_python(codigo):
             return textos(nomes[n.id], d) if n.id in nomes else []
         if isinstance(n, ast.Call):
             f = n.func
+            if isinstance(f, ast.Attribute) and f.attr in ("sub", "subn") and isinstance(f.value, ast.Name) \
+                    and f.value.id == "re" and len(n.args) > 2:
+                # re.sub(padrão, troca, texto): o texto e a troca entram no resultado; o padrão é parâmetro
+                return textos(n.args[2], d) + textos(n.args[1], d)
             if isinstance(f, ast.Attribute) and f.attr in METODOS_DE_STR:
                 receptor = textos(f.value, d)
                 if f.attr == "join":  # o separador feito só de pontuação e espaço não é texto (`'\n---\n'`)
@@ -406,7 +415,9 @@ def destinos_python(codigo):
         for n in ast.walk(arvore):
             if not (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)):
                 continue
-            if n.args and n.func.attr in ("write", "writelines") and not tela(n.func.value):
+            if n.func.attr == "write" and isinstance(n.func.value, ast.Name) and n.func.value.id == "os":
+                saida.extend(n.args[1:2])  # os.write(descritor, dados)
+            elif n.args and n.func.attr in ("write", "writelines") and not tela(n.func.value):
                 saida.append(n.args[0])
             elif n.args and n.func.attr == "dump" and len(n.args) > 1 and not tela(n.args[1]):
                 saida.append(n.args[0])
@@ -437,6 +448,10 @@ def destinos_python(codigo):
             elif isinstance(p, ast.Call) and isinstance(p.func, ast.Attribute) and p.func.attr == "dump" \
                     and len(p.args) > 1 and p.args[1] is x:
                 conteudo.append(p.args[0])
+                continue
+            elif isinstance(p, ast.Call) and p.args and p.args[0] is x and isinstance(p.func, ast.Attribute) \
+                    and p.func.attr == "write" and isinstance(p.func.value, ast.Name) and p.func.value.id == "os":
+                conteudo.extend(p.args[1:2])  # os.write(descritor, dados)
                 continue
             elif isinstance(p, ast.keyword) and p.arg == "file":
                 c = pais.get(p)
@@ -479,11 +494,16 @@ def destinos_python(codigo):
         else:
             io = isinstance(f, ast.Name) and f.id == "open" or (
                 isinstance(f, ast.Attribute) and f.attr == "open" and isinstance(f.value, ast.Name)
-                and f.value.id == "io")
+                and f.value.id in ("io", "codecs"))
             modo = None
-            if io and n.args:
+            if io and (n.args or "file" in kw or "filename" in kw):  # open(file=...) e codecs.open(filename=...)
                 modo = n.args[1] if len(n.args) > 1 else kw.get("mode")
-                alvo = n.args[0]
+                alvo = n.args[0] if n.args else kw.get("file", kw.get("filename"))
+            elif isinstance(f, ast.Attribute) and f.attr == "open" and isinstance(f.value, ast.Name) \
+                    and f.value.id == "os":  # os.open(caminho, O_WRONLY | ...): o texto vem do os.write no descritor
+                if n.args and any(isinstance(x, ast.Attribute) and x.attr in FLAGS_DE_ESCRITA
+                                  for a in n.args[1:] for x in ast.walk(a)):
+                    modo, alvo = ast.Constant(value="w"), n.args[0]
             elif isinstance(f, ast.Attribute) and f.attr == "open":  # Path(...).open('w')
                 modo = n.args[0] if n.args else kw.get("mode")
                 alvo = f.value
@@ -504,11 +524,14 @@ def destinos_python(codigo):
 def no_projeto(alvo, cwd, raiz):
     """O destino cai dentro do projeto? Variável que não se resolve, e /dev, não contam."""
     alvo = os.path.expandvars(os.path.expanduser(alvo))
-    if not alvo or "$" in alvo or "\0" in alvo or alvo.startswith("/dev/"):  # NUL: o realpath levantaria ValueError
+    if not alvo or "$" in alvo or alvo.startswith("/dev/"):
         return False
     if cwd is None and not os.path.isabs(alvo):  # cwd desconhecido (cd com variável): nada a afirmar
         return False
-    caminho = os.path.realpath(os.path.join(cwd or "/", alvo))
+    try:
+        caminho = os.path.realpath(os.path.join(cwd or "/", alvo))
+    except ValueError:  # NUL ou surrogate no caminho: só este destino fica de fora; os outros seguem conferidos
+        return False
     return caminho == raiz or caminho.startswith(raiz + os.sep)
 
 
