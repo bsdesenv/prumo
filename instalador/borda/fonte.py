@@ -58,10 +58,12 @@ def _ler_pacote():
 
 
 def historico(origem):
-    """Todo blob que a origem ja teve no git do kit, renomeacoes incluidas."""
+    """Todo blob que a origem ja teve no git do kit, renomeacoes e resolucoes de merge incluidas. O -m
+    mostra o diff do merge contra cada pai: sem ele o blob que so existe no merge (resolvido ou unido a
+    mao) nao aparece, e a copia intacta dele no projeto passaria por editada."""
     if not GIT:
         return set((pacote()[0].get(origem) or {}).get("historico") or [])
-    r = subprocess.run(["git", "-C", KIT, "log", "--follow", "--format=", "--raw", "--no-abbrev", "--", origem],
+    r = subprocess.run(["git", "-C", KIT, "log", "--follow", "-m", "--format=", "--raw", "--no-abbrev", "--", origem],
                        capture_output=True, text=True)
     hashes = set()
     for linha in r.stdout.splitlines():

@@ -58,8 +58,8 @@ def rodar(pasta, env):
 
 
 def esperado(kit, env, origem):
-    """O historico como o git o conta: todo blob da origem no git log --follow, renomeacoes incluidas."""
-    saida = git(kit, env, "log", "--follow", "--format=", "--raw", "--no-abbrev", "--", origem).decode()
+    """O historico como o git o conta: todo blob da origem no git log --follow -m, renomeacoes e merges incluidos."""
+    saida = git(kit, env, "log", "--follow", "-m", "--format=", "--raw", "--no-abbrev", "--", origem).decode()
     hashes = set()
     for linha in saida.splitlines():
         if linha.startswith(":"):
@@ -83,7 +83,7 @@ with tempfile.TemporaryDirectory() as tmp:
     escrever(os.path.join(kit, "arq.txt"), "v1\n")
     escrever(os.path.join(kit, "antigo.md"), "linha 1\nlinha 2\nlinha 3\nlinha 4\n")
     escrever(os.path.join(kit, "pasta", "a.txt"), "a\n")
-    escrever(os.path.join(kit, "pasta", "b.txt"), "b\n")
+    escrever(os.path.join(kit, "pasta", "b.txt"), "".join("b%d\n" % i for i in range(1, 9)))
     escrever(os.path.join(kit, "pasta", "__pycache__", "a.cpython-312.pyc"), "lixo\n")
     escrever(os.path.join(kit, "maquina.json"), json.dumps({"pecas": [
         {"origem": "arq.txt", "destino": "arq.txt"},
@@ -114,6 +114,21 @@ with tempfile.TemporaryDirectory() as tmp:
     conferir("o kit falso tem a renomeacao que o --follow precisa achar",
              antigo_v1 in esperado(kit, env, "novo.md"))
 
+    # Um merge sem conflito que une duas edicoes de b.txt em regioes distintas: o blob resultante nao
+    # existe em nenhum dos pais, so no merge. Sem o -m do git log ele some do historico.
+    arq_b = os.path.join(kit, "pasta", "b.txt")
+    git(kit, env, "switch", "-q", "-c", "lado")
+    escrever(arq_b, "".join(("b1 lado\n" if i == 1 else "b%d\n" % i) for i in range(1, 9)))
+    commit(kit, env, "b.txt no lado")
+    git(kit, env, "switch", "-q", "-")
+    escrever(arq_b, "".join(("b8 main\n" if i == 8 else "b%d\n" % i) for i in range(1, 9)))
+    commit(kit, env, "b.txt no main")
+    git(kit, env, "merge", "-q", "--no-ff", "-m", "merge do lado", "lado")
+    blob_merge = git(kit, env, "rev-parse", "HEAD:pasta/b.txt").decode().strip()
+    conferir("o kit falso tem um blob que so existe no merge (nenhum pai o tem)",
+             blob_merge not in (git(kit, env, "rev-parse", "HEAD^1:pasta/b.txt").decode().strip(),
+                                git(kit, env, "rev-parse", "HEAD^2:pasta/b.txt").decode().strip()))
+
     r = rodar(kit, env)
     conferir("o script roda na raiz do kit falso", r.returncode == 0)
     with open(os.path.join(kit, "historico", "pecas.json"), encoding="utf-8") as f:
@@ -126,6 +141,7 @@ with tempfile.TemporaryDirectory() as tmp:
                  p["atual"] == git(kit, env, "rev-parse", "HEAD:" + origem).decode().strip())
         conferir(f"{origem}: historico igual ao git log --follow", p["historico"] == esperado(kit, env, origem))
     conferir("novo.md: a versao antes da renomeacao entra no historico", antigo_v1 in pecas["novo.md"]["historico"])
+    conferir("pasta/b.txt: o blob que so existe no merge entra no historico", blob_merge in pecas["pasta/b.txt"]["historico"])
 
     objetos = os.path.join(kit, "historico", "objetos")
     hashes = {h for p in pecas.values() for h in p["historico"]}

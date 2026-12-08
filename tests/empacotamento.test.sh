@@ -260,7 +260,7 @@ def git(*args):
 
 def versoes(origem):
     hashes = set()
-    for linha in git("log", "--follow", "--format=", "--raw", "--no-abbrev", "--", origem).decode().splitlines():
+    for linha in git("log", "--follow", "-m", "--format=", "--raw", "--no-abbrev", "--", origem).decode().splitlines():
         if linha.startswith(":"):
             hashes.update(linha.split()[2:4])
     hashes.discard("0" * 40)

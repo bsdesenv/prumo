@@ -57,8 +57,9 @@ def blob(caminho):
 
 
 def historico(kit, origem):
-    """Todo blob que a origem teve no git do kit. Sem --follow a renomeacao corta a historia."""
-    r = git(kit, "log", "--follow", "--format=", "--raw", "--no-abbrev", "--", origem)
+    """Todo blob que a origem teve no git do kit. Sem --follow a renomeacao corta a historia; sem -m o
+    blob que so existe no merge (resolvido ou unido a mao) nao entra, e a copia dele viraria editada."""
+    r = git(kit, "log", "--follow", "-m", "--format=", "--raw", "--no-abbrev", "--", origem)
     if r.returncode:
         sair("git log falhou em " + origem)
     hashes = set()
