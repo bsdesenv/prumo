@@ -880,6 +880,21 @@ Ao dono: os 2 BLOQUEIA e o LIMITE; a etapa 6 não começa antes.
    regra. Das notas: a mensagem da T-1614 fica, e as asserções que a usam também; o caso da soma no fim sai; o
    `TROCAS_ASCII` e o `PASSADAS` saem com a docstring nova.
 
+### Juiz de fechamento da T-1616 em 08/12/2026
+
+Painel: 2 juízes · coerência e execução (T-1600, T-1602, T-1603, T-1604, T-1606) · trava e segurança (T-1600, T-1603,
+T-1604, T-1605, T-1607, T-1611, T-1612, T-1610, T-1614, T-1615, T-1616). Fechamento do juiz de trava da T-1614, orçamento 6.
+trava e segurança · opus (juiz-forte) · 0 BLOQUEIA, 0 CORRIGE, 1 NOTA · diff d7c42ca..e60e57d em pecas/ · não fecha
+O que fecha: os 2 BLOQUEIA (C-081226-0922 e o de sufixo b), cada um corrigido no código e com o seu caso
+(`trava-aprovacao.test.py`: 87 passaram).
+Aceitos: nenhum a corrigir. Rebatidos: nenhum. Dispensado: a NOTA (duas seções `Update File` do mesmo plano no mesmo
+patch, cada uma montada sobre o disco), sem prova: o experimento do juiz travou em 500 s sem saída, e o código do
+apply_patch do OpenCode não está na máquina.
+LIMITE: o juiz não rodou as mutações da prova da T-1616 (o executor as rodou numa cópia, na etapa 5) nem o experimento
+das duas seções.
+Fechamento: opus (juiz-forte) · não fecha (pelo LIMITE; sem BLOQUEIA e sem CORRIGE)
+Ao dono: o LIMITE e a hipótese das duas seções. Sem segunda rodada.
+
 ## Comunicados
 
 - **C-071226-1732-071226-cada-sinal-ensina-o-plano → 071226-cada-sinal-ensina-o-plano:** @a6c9349 MONTAGEM nova: o critério da checagem verifica-impossivel-no-kit da D3 (o arquivo executado traz o marcador do nome do projeto) não pega os modelos que o catálogo dá como exemplo, cujos placeholders são outros (pecas/scripts/verificar-template.sh:34), e alcança testes do kit que trazem o marcador como dado e rodam no kit (tests/etapa.test.py); docs/plans/071226-cada-sinal-ensina-o-plano.md:74 e o AC-1605; a T-1604 para até o dono corrigir o critério na origem.
