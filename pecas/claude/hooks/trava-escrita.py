@@ -7,15 +7,31 @@ heredoc, redireção). A escrita pelo Bash não passa pela conferência de trech
 o registro de quem escreveu o quê.
 
 Barra a autoria de conteúdo em arquivo do projeto: `sed -i`, `perl -i`, e redireção ou `tee` de texto
-que vem de `cat`, `echo`, `printf` ou heredoc. Passa a sessão principal, a escrita fora do projeto
-(scratchpad, /tmp), a saída de programa gravada em arquivo (`npm test > log`), o `cp` e o `mv`, e o
-`python3 - <<` que escreve: o destino fica dentro do código, e adivinhar daria falso positivo.
+que vem de `cat`, `echo`, `printf` ou heredoc. Barra também o `python3 - <<` e o `python3 -c` que
+escrevem (`open(..., 'w')`, `write_text`, `write_bytes`) texto do agente num caminho do projeto que o
+código traz por escrito: o código é lido como árvore, sem rodar, e só conta o destino que se resolve
+por literais (`Path('a') / 'b'`, `os.path.join`, variável de atribuição única). O conteúdo é o do
+próprio handle (`open(...).write(x)`, `with open(...) as f` e `f.write(x)`, `json.dump(x, open(...))`),
+e só conta se traz texto do agente: literais que passam como texto (método de str, `json.dumps`,
+`dedent`, f-string, variável), de mais de 2 caracteres somados no handle. O argumento de outra chamada
+(`open(a).read()`, `subprocess`, `time.strftime`, `os.environ.get`) é entrada, não texto: copiar,
+serializar dado carregado e gravar saída de programa passam. O handle que escapa (outro nome,
+argumento de função) volta a valer pelo conteúdo gravado em qualquer ponto do código. Destino
+calculado (`mkdtemp`, argumento, laço), `chdir` antes de caminho relativo e conteúdo que é saída de
+programa passam: adivinhar daria falso positivo. Código que não se lê (NUL, enorme) pula só o python;
+o resto do comando segue conferido. Limites que restam: here-string `<<<`, `subprocess` e `os.system`,
+`exec` e `getattr`, modo em variável, wrapper (`env`, `sudo`, `bash -c`), caminho por f-string, `%` ou
+`+`, alias (`Path as P`) e conteúdo gerado por repetição ou `chr()` (`'x' * 5000`). `cd "$(mktemp -d)"
+&& python3 -c ...`, `cd $VAR` e `pushd` barram, como já barravam com `echo >`: a pasta calculada não
+se resolve, e o relativo cai no projeto. Passa a sessão principal, a escrita fora do projeto
+(scratchpad, /tmp), a saída de programa gravada em arquivo (`npm test > log`), o `cp` e o `mv`.
 
 Barrar é exit 2 com o motivo no stderr, o protocolo do safety-net. Entrada que não se lê, ou erro da
 própria trava, também barra: trava que libera quando falha parece cobertura. Comando que o parser não
 lê (aspas sem fim) passa: é comando que ele não entende, e barrar custaria um turno sem proteger nada.
 """
 
+import ast
 import json
 import os
 import re
@@ -27,6 +43,7 @@ REDIRECAO = {">", ">>", ">|", "&>", "&>>"}
 ENTRADA = {"<", "<<", "<<<", "<&", ">&"}  # a palavra seguinte não é arquivo de saída
 # Início de heredoc, sem confundir com o here-string (<<<): o terminador é a palavra depois do <<
 HEREDOC = re.compile(r"(?<!<)<<(?!<)-?\s*(['\"]?)([A-Za-z_]\w*)\1")
+PYTHON = re.compile(r"^python[\d.]*$")
 MOTIVO = ("trava-escrita: dentro de subagente, arquivo do projeto se escreve com Edit ou Write, não pelo"
           " Bash ({como} em {alvo}). O Edit confere o trecho exato e deixa o registro de quem escreveu."
           " Fora do projeto, como o scratchpad e o /tmp, o Bash escreve.")
@@ -110,6 +127,237 @@ def arquivos_in_place(nome, args):
     return livres if tem_roteiro else livres[1:]
 
 
+def corpos_de_heredoc(comando):
+    """Os corpos de todos os heredocs do comando, na ordem em que eles abrem."""
+    corpos, fim, corpo = [], [], []
+    for linha in comando.split("\n"):
+        if fim:
+            if linha.strip() == fim[0]:
+                fim.pop(0)
+                corpos.append("\n".join(corpo))
+                corpo = []
+            else:
+                corpo.append(linha)
+            continue
+        fim.extend(m.group(2) for m in HEREDOC.finditer(linha))
+    return corpos
+
+
+def codigo_python(args, proprios, anterior):
+    """O código que um `python` roda: o do `-c`, ou o heredoc que ele lê no stdin; senão, None.
+
+    `proprios` são os heredocs do próprio comando; `anterior`, os do comando que o alimenta pelo pipe.
+    Só vale o `-c` antes do primeiro argumento posicional: depois dele é argumento do script."""
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a in ("-W", "-X"):  # opção com valor em palavra separada
+            i += 2
+            continue
+        if a == "-m":
+            return None
+        if re.match(r"^-[A-Za-z]*c$", a):
+            return args[i + 1].replace(" ; ", "\n") if i + 1 < len(args) else None  # pipelines() trocou a quebra
+        if not a.startswith("-") or a == "-":
+            break
+        i += 1
+    if i < len(args) and args[i] != "-":
+        return None  # script posicional
+    corpos = proprios or anterior
+    return corpos[-1] if corpos else None
+
+
+def pos(n):
+    return (n.lineno, n.col_offset)
+
+
+METODOS_DE_STR = {"replace", "format", "join", "encode", "decode", "strip", "lstrip", "rstrip", "upper", "lower",
+                  "title", "capitalize", "center", "ljust", "rjust", "zfill", "expandtabs", "translate",
+                  "swapcase", "casefold", "removeprefix", "removesuffix", "format_map"}
+SERIALIZADORES = {"dumps", "dump", "safe_dump", "dedent", "indent", "str", "repr"}
+
+
+def destinos_python(codigo):
+    """Os caminhos que o código python grava com texto do agente, quando o próprio código os dá por literais."""
+    try:
+        arvore = ast.parse(codigo)
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return []
+    pais, atribuicoes, ligacoes = {}, {}, {}  # ligacoes: nome -> posições onde ele recebe um valor
+    trocadas = set()  # sys.stdout e sys.stderr atribuídos: deixam de ser só a tela
+    for n in ast.walk(arvore):
+        for filho in ast.iter_child_nodes(n):
+            pais[filho] = n
+        if isinstance(n, ast.Assign):
+            for alvo in n.targets:
+                if isinstance(alvo, ast.Name):
+                    ligacoes.setdefault(alvo.id, []).append(pos(n))
+                elif isinstance(alvo, ast.Attribute) and alvo.attr in ("stdout", "stderr"):
+                    trocadas.add(alvo.attr)
+            if len(n.targets) == 1 and isinstance(n.targets[0], ast.Name):
+                atribuicoes.setdefault(n.targets[0].id, []).append(n.value)
+        elif isinstance(n, ast.withitem) and isinstance(n.optional_vars, ast.Name):
+            ligacoes.setdefault(n.optional_vars.id, []).append(pos(n.context_expr))
+    nomes = {k: v[0] for k, v in atribuicoes.items() if len(v) == 1}  # reatribuída não se resolve
+
+    def literal(n, fundo=0):
+        if fundo > 5:
+            return None
+        if isinstance(n, ast.Constant) and isinstance(n.value, str):
+            return n.value
+        if isinstance(n, ast.Name) and n.id in nomes:
+            return literal(nomes[n.id], fundo + 1)
+        if isinstance(n, ast.BinOp) and isinstance(n.op, ast.Div):
+            a, b = literal(n.left, fundo + 1), literal(n.right, fundo + 1)
+            return None if a is None or b is None else os.path.join(a, b)
+        if isinstance(n, ast.Call) and n.args and not n.keywords:
+            f = n.func
+            if (f.id if isinstance(f, ast.Name) else getattr(f, "attr", None)) in ("Path", "PurePath", "join"):
+                partes_ = [literal(a, fundo + 1) for a in n.args]
+                return None if None in partes_ else os.path.join(*partes_)
+        return None
+
+    def textos(n, fundo=0):
+        """Os textos que o agente escreveu na expressão: literais, direto ou por variável, e só por onde o
+        valor passa como texto (método de str, serializador). O argumento de outra chamada é entrada, não texto."""
+        if fundo > 200:
+            return []
+        d = fundo + 1
+        if isinstance(n, ast.Constant):
+            return [n.value.strip()] if isinstance(n.value, (str, bytes)) else []
+        if isinstance(n, ast.JoinedStr):
+            return [t for v in n.values for t in textos(v, d)]
+        if isinstance(n, ast.FormattedValue):
+            return textos(n.value, d)
+        if isinstance(n, ast.BinOp):
+            return textos(n.left, d) + textos(n.right, d)
+        if isinstance(n, ast.IfExp):
+            return textos(n.body, d) + textos(n.orelse, d)
+        if isinstance(n, (ast.Dict, ast.List, ast.Tuple, ast.Set)):
+            return [t for e in (n.keys + n.values if isinstance(n, ast.Dict) else n.elts) if e is not None
+                    for t in textos(e, d)]
+        if isinstance(n, ast.Name):
+            return textos(nomes[n.id], d) if n.id in nomes else []
+        if isinstance(n, ast.Call):
+            f = n.func
+            if isinstance(f, ast.Attribute) and f.attr in METODOS_DE_STR:
+                return textos(f.value, d) + [t for a in n.args for t in textos(a, d)]
+            if (f.id if isinstance(f, ast.Name) else getattr(f, "attr", None)) in SERIALIZADORES:
+                return [t for a in n.args for t in textos(a, d)]
+        return []
+
+    def autoral(conteudos):
+        """Os conteúdos juntos trazem texto do agente: mais de 2 caracteres, somando os pedaços."""
+        return sum(len(t) for c in conteudos for t in textos(c)) > 2
+
+    def modo_de_escrita(n):
+        return isinstance(n, ast.Constant) and isinstance(n.value, str) and any(c in n.value for c in "wax+")
+
+    def tela(n):  # sys.stdout e sys.stderr, enquanto o código não os troca por arquivo
+        return isinstance(n, ast.Attribute) and n.attr in ("stdout", "stderr") and n.attr not in trocadas
+
+    def gravacoes_globais():
+        """Todo conteúdo gravado no código, sem saber em que handle: `.write(x)`, `.writelines(x)`,
+        `.dump(x, f)` e `print(x, file=f)`."""
+        saida = []
+        for n in ast.walk(arvore):
+            if not (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)):
+                continue
+            if n.args and n.func.attr in ("write", "writelines") and not tela(n.func.value):
+                saida.append(n.args[0])
+            elif n.args and n.func.attr == "dump" and len(n.args) > 1 and not tela(n.args[1]):
+                saida.append(n.args[0])
+        for n in ast.walk(arvore):
+            if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "print":
+                arq = {k.arg: k.value for k in n.keywords}.get("file")
+                if arq is not None and not tela(arq):
+                    saida.extend(n.args)
+        return saida
+
+    def conteudo_do_handle(nome, inicio, fim, escopo):
+        """O conteúdo que o handle `nome` recebe entre a ligação e a próxima; se ele escapa (outro nome,
+        argumento de função), todo conteúdo gravado no código e os argumentos da chamada que o recebeu."""
+        conteudo, irmaos, escapa = [], [], False
+        for x in ast.walk(escopo):
+            if not (isinstance(x, ast.Name) and x.id == nome and isinstance(x.ctx, ast.Load)):
+                continue
+            if pos(x) < inicio or (fim is not None and pos(x) >= fim):
+                continue
+            p = pais.get(x)
+            if isinstance(p, ast.Attribute) and p.value is x and p.attr in ("write", "writelines"):
+                c = pais.get(p)
+                if isinstance(c, ast.Call) and c.func is p and c.args:
+                    conteudo.append(c.args[0])
+                    continue
+            elif isinstance(p, ast.Attribute) and p.value is x and p.attr in ("close", "flush"):
+                continue
+            elif isinstance(p, ast.Call) and isinstance(p.func, ast.Attribute) and p.func.attr == "dump" \
+                    and len(p.args) > 1 and p.args[1] is x:
+                conteudo.append(p.args[0])
+                continue
+            elif isinstance(p, ast.keyword) and p.arg == "file":
+                c = pais.get(p)
+                if isinstance(c, ast.Call) and isinstance(c.func, ast.Name) and c.func.id == "print":
+                    conteudo.extend(c.args)
+                    continue
+            escapa = True
+            if isinstance(p, ast.Call) and x in p.args:
+                irmaos.extend(a for a in p.args if a is not x)
+        return gravacoes_globais() + irmaos + conteudo if escapa else conteudo
+
+    def conteudo_do_open(n):
+        """O conteúdo gravado pelo handle que este open() cria."""
+        pai = pais.get(n)
+        if isinstance(pai, ast.Attribute) and pai.value is n and pai.attr in ("write", "writelines"):
+            avo = pais.get(pai)
+            if isinstance(avo, ast.Call) and avo.args:
+                return [avo.args[0]]  # open(...).write(x)
+        if isinstance(pai, ast.Call) and isinstance(pai.func, ast.Attribute) and pai.func.attr == "dump" \
+                and len(pai.args) > 1 and pai.args[1] is n:
+            return [pai.args[0]]  # json.dump(x, open(...))
+        if isinstance(pai, ast.withitem) and isinstance(pai.optional_vars, ast.Name):  # with open(...) as f
+            nome, corpo = pai.optional_vars.id, pais[pai]
+            return conteudo_do_handle(nome, pos(pai.context_expr), None, corpo)
+        if isinstance(pai, ast.Assign) and len(pai.targets) == 1 and isinstance(pai.targets[0], ast.Name):
+            nome = pai.targets[0].id  # f = open(...): vale até a próxima ligação de f
+            depois = [p for p in ligacoes.get(nome, []) if p > pos(pai)]
+            return conteudo_do_handle(nome, pos(pai), min(depois) if depois else None, arvore)
+        irmaos = [a for a in pai.args if a is not n] if isinstance(pai, ast.Call) and n in pai.args else []
+        return gravacoes_globais() + irmaos
+
+    achados = []
+    for n in ast.walk(arvore):
+        if not isinstance(n, ast.Call):
+            continue
+        f, kw = n.func, {k.arg: k.value for k in n.keywords}
+        alvo = conteudo = None
+        if isinstance(f, ast.Attribute) and f.attr in ("write_text", "write_bytes") and n.args:
+            alvo, conteudo = f.value, [n.args[0]]
+        else:
+            io = isinstance(f, ast.Name) and f.id == "open" or (
+                isinstance(f, ast.Attribute) and f.attr == "open" and isinstance(f.value, ast.Name)
+                and f.value.id == "io")
+            modo = None
+            if io and n.args:
+                modo = n.args[1] if len(n.args) > 1 else kw.get("mode")
+                alvo = n.args[0]
+            elif isinstance(f, ast.Attribute) and f.attr == "open":  # Path(...).open('w')
+                modo = n.args[0] if n.args else kw.get("mode")
+                alvo = f.value
+            if alvo is not None and modo is not None and modo_de_escrita(modo):
+                conteudo = conteudo_do_open(n)
+            else:
+                alvo = None
+        caminho = literal(alvo) if alvo is not None else None
+        if caminho is None or "\0" in caminho or not autoral(conteudo):
+            continue
+        if "chdir" in codigo and not os.path.isabs(os.path.expanduser(caminho)):
+            continue  # o diretório mudou antes: o relativo não é do projeto
+        achados.append(caminho)
+    return achados
+
+
+
 def no_projeto(alvo, cwd, raiz):
     """O destino cai dentro do projeto? Variável que não se resolve, e /dev, não contam."""
     alvo = os.path.expandvars(os.path.expanduser(alvo))
@@ -121,13 +369,29 @@ def no_projeto(alvo, cwd, raiz):
 
 def escrita(comando, cwd, raiz):
     """(como, alvo) da primeira autoria de conteúdo em arquivo do projeto, ou None."""
+    corpos, lidos = corpos_de_heredoc(comando), 0  # os heredocs abrem na ordem dos `<<` dos comandos
     for pipeline in pipelines(sem_corpo_de_heredoc(comando)):
-        fonte = False
+        fonte, anterior = False, []
         for i, tokens in enumerate(pipeline):
             nome, args, destinos, heredoc = partes(tokens)
+            proprios = corpos[lidos:lidos + tokens.count("<<")]
+            lidos += tokens.count("<<")
+            fds = [tokens[j - 1] if j and tokens[j - 1].isdigit() else "0" for j, t in enumerate(tokens) if t == "<<"]
             if nome == "cd" and args and len(pipeline) == 1:  # vale para os comandos seguintes
                 cwd = os.path.realpath(os.path.join(cwd, os.path.expandvars(os.path.expanduser(args[0]))))
                 continue
+            if nome and PYTHON.match(nome):
+                try:  # o que o python traz que não se lê (NUL, código enorme) só pula o python
+                    for fd in fds:  # `3<<'B'`: o número do fd é do heredoc, não argumento do python
+                        if fd != "0" and fd in args:
+                            args.remove(fd)
+                    codigo = codigo_python(args, [c for c, fd in zip(proprios, fds) if fd == "0"], anterior)
+                    for alvo in destinos_python(codigo) if codigo else []:
+                        if no_projeto(alvo, cwd, raiz):
+                            return "python", alvo
+                except (ValueError, RecursionError, MemoryError):
+                    pass
+            anterior = proprios
             autoria = nome in AUTORIA or heredoc
             if i == 0:
                 fonte = autoria
