@@ -801,6 +801,11 @@ NOVOS = fiacao({"hooks": HOOKS_KIT}) - fiacao({"hooks": HOOKS_PROJ})
 # O allow da versao anterior sem os do modulo de custo, o caso relatado: as pecas estao, os allows nao
 CUSTO = [r for r in SET_ANT.get("permissions", {}).get("allow", []) if ".claude/medir-" in r or "aviso-lote.test" in r]
 ALLOW_ANT = [r for r in SET_ANT.get("permissions", {}).get("allow", []) if r not in CUSTO]
+# O allow que o kit ganhou depois da versao anterior (o do teste de uma peca nova, por exemplo): a peca nova
+# chega no --aplicar e o allow dela entra junto, no fim, so onde o runtime dela esta. Sem isso a lista fica
+# presa a tag, e cada peca nova com allow quebra o caso.
+ALLOW_KIT = json.loads(ler(os.path.join(KITEXP, "pecas/claude/settings.json"))).get("permissions", {}).get("allow", [])
+ALLOW_DEPOIS = [r for r in ALLOW_KIT if r not in ALLOW_ANT + CUSTO]
 SETTINGS = {"x": 1, "hooks": HOOKS_PROJ, "permissions": {"allow": ALLOW_ANT}}
 CONTEUDO = {"spec/produto.md": "# Produto calibrado\n", "CLAUDE.md": "# Projeto\n",
             ".claude/settings.json": json.dumps(SETTINGS, indent=2, ensure_ascii=False) + "\n",
@@ -853,9 +858,13 @@ for no_git in (True, False):
             allow = final.get("permissions", {}).get("allow", [])
             # O projeto tem as pecas do medidor sem o allow delas: o --aplicar poe os tres, no fim, e
             # nenhuma regra sai, nem a da instancia que a simulacao nao copia
+            # e os que o kit ganhou depois da tag entram atras deles, so com o runtime da peca presente
+            depois = [r for r in ALLOW_DEPOIS
+                      if dois or not any(p["sinal"] == "opencode" and p["destino"] in r for p in reais)]
             conferir(f"{cenario}: os allows do medidor, que faltavam com as pecas no projeto, entram, e nada sai",
-                     len(CUSTO) == 3 and allow == ALLOW_ANT + CUSTO
-                     and r.stdout.count("allow do kit posto") == len(CUSTO))
+                     len(CUSTO) == 3 and allow == ALLOW_ANT + CUSTO + depois
+                     and r.stdout.count("allow do kit posto") == len(CUSTO) + len(depois)
+                     and all(r.stdout.count(f'allow do kit posto, "{x}"') == 1 for x in CUSTO + depois))
             conferir(f"{cenario}: hook que o kit ligou depois da versao anterior entra ligado, e so ele",
                      len(NOVOS) == 1 and all(f"fiacao ligada, {peca} em {ev}" in r.stdout for ev, peca in NOVOS)
                      and r.stdout.count("fiacao ligada") == len(NOVOS) and "sem fiacao" not in r.stdout)
