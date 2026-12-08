@@ -8,6 +8,9 @@
 > cabeçalho no apply_patch (T-1611) e a tarefa em andamento no aviso (T-1612); ver `## Conferência`.**
 > **Emenda 4 em 07/12/2026, parada na T-1609: o lugar do texto X, o `## Não lançado` depois da v1.5.0, o orçamento do
 > pacote (texto M) e o apply_patch que monta o arquivo e decide como o edit (T-1614); ver `## Conferência`.**
+> **Emenda 5 em 08/12/2026, parada na T-1614: o teste do plugin no `escreve` dela, a exigência do espelho que não
+> reprova, o que ela decidiu sem o plano e o aviso `escreve-sem-o-teste` que conta só o `escreve` aberto (T-1615); ver
+> `## Conferência`.**
 >
 > 07/12/2026 · kit `prumo` · arquivo vivo · status: aprovado · devs: 1 ·
 > depois: 051226-7-os-juizes-do-prumo (formal no campo `depois:` do bloco `plano`. Decisões do dono em 07/12/2026: este plano
@@ -17,7 +20,7 @@
 > frente, do kit ou de um projeto com o prumo, ensina o dono, e os planos ficam cada vez mais concisos e prontos para rodar
 > em várias frentes, sem erro nem parte que bloqueie.
 
-pode sair: não — em execução, 13 das 15 tarefas feitas
+pode sair: não — em execução, 13 das 16 tarefas feitas
 
 ## Contexto
 
@@ -316,10 +319,12 @@ Verificação:
   primeiro, e o total
 - E o teste estreito vem antes do de inventário, que cita quase todo arquivo; a tarefa concluída não avisa, e a em andamento
   avisa (emendas 2 e 3)
+- E o teste que só uma tarefa concluída escreve não cobre a tarefa aberta, que sai avisada (emenda 5)
 
 Verificação:
 1. `grep -q escreve-sem-o-teste pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh`
 2. `for c in escreve-sem-o-teste-estreito-primeiro escreve-sem-o-teste-concluida-cala escreve-sem-o-teste-em-andamento-avisa; do grep -q -- "$c" pecas/scripts/verificar.test.sh || exit 1; done`
+3. `grep -qF 'escreve-sem-o-teste-teste-de-concluida-avisa' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh`
 
 #### AC-1607 — Destino entregue que sai do maquina.json está nas aposentadas
 - Dado o `maquina.json` da última tag de versão e o de agora
@@ -588,13 +593,26 @@ justificativa: 11 tarefas; abrem juntas as que escrevem arquivos disjuntos (vali
 ### T-1614 — O apply_patch monta o arquivo e decide como o edit [pendente]
 - refs: AC-1604
 - depende: T-1611
-- motivo_depende: o caminho do apply_patch e os casos que a T-1611 escreveu, no mesmo par de arquivos
-- escreve: pecas/claude/hooks/trava-aprovacao.py, pecas/claude/hooks/trava-aprovacao.test.py
+- motivo_depende: o caminho do apply_patch e os casos que a T-1611 escreveu, nos mesmos arquivos
+- escreve: pecas/claude/hooks/trava-aprovacao.py, pecas/claude/hooks/trava-aprovacao.test.py, pecas/opencode/plugins/safety-net.test.mjs
 - possui: -
 - le: -
-- contexto: D6 e AC-1604 (emenda 4). No `trava-aprovacao.py`, o `conferir_patch` deixa a regra das linhas `+>` e monta, para cada arquivo do patch com destino nas `PASTAS`, o texto antigo e o novo, e cai na mesma decisão que o `main` dá ao Edit: antigo `aprovado` passa; novo sem `aprovado` passa; sem bloco plano passa; senão, o validador no espelho do `espelhar`, com o destino como caminho, e a negação com as linhas FALHA. O antigo é o texto da origem no disco quando ela está nas `PASTAS` (no Add, o do destino, se existe), e vazio quando ela está fora; o novo é o das linhas `+` no Add, e o antigo com cada trecho aplicado no Update; Delete passa. Cada trecho se aplica como no apply_patch do OpenCode: `@@ texto` leva o cursor à linha seguinte à primeira que casa com o texto; as linhas velhas (prefixo espaço ou `-`) se procuram em bloco a partir do cursor, em quatro passadas (exata; sem espaço no fim; sem espaço nas pontas; e sem espaço nas pontas com travessões, aspas curvas e espaços unicode trocados pelos ASCII), e dão lugar às novas (espaço ou `+`); `*** End of File` procura o bloco no fim primeiro; trecho sem linha velha soma no fim; bloco velho que termina em linha vazia se procura de novo sem ela. Trecho que não casa, em arquivo das `PASTAS`, nega: "trava-aprovacao: o apply_patch não casa com <arquivo>, e a trava não calcula o status. Refaça o patch sobre o texto atual." No `Move to`, o espelho deixa a origem de fora, senão a conferência conjunta vê o plano duas vezes. Os casos que existem ficam com o nome, e o "apply_patch que aprova é negado" passa a conferir as linhas FALHA. Casos novos: "apply_patch que aprova plano que passa grava"; "apply_patch que apaga a linha do cabeçalho e promove a citação do corpo é negado" e "apply_patch que leva a linha do cabeçalho para baixo da citação do corpo é negado", os dois num plano que reprova, com a linha `> o modelo diz status: aprovado` no corpo, fora do bloco; "apply_patch que move de fora das pastas um arquivo já aprovado é negado" (de `docs/q.md` para `docs/plans/q.md`); "apply_patch que renomeia um plano aprovado entre as pastas passa"; "apply_patch que renomeia e aprova um plano que passa grava"; "apply_patch que não casa com o plano é negado", com um patch que não aprova; e "apply_patch com o travessão trocado por hífen casa": um plano que passa, com travessão numa linha que o patch traz de contexto com hífen, aprovado pelo patch, grava
-- prova: os itens do AC-1604; cada caso novo, menos o da renomeação de plano aprovado, reprova sem a mudança (mutação: o `conferir_patch` da T-1611 de volta); o da renomeação que aprova reprova também com o espelho levando a origem, e o do travessão sem a quarta passada
+- contexto: D6 e AC-1604 (emenda 4). No `trava-aprovacao.py`, o `conferir_patch` deixa a regra das linhas `+>` e monta, para cada arquivo do patch com destino nas `PASTAS`, o texto antigo e o novo, e cai na mesma decisão que o `main` dá ao Edit: antigo `aprovado` passa; novo sem `aprovado` passa; sem bloco plano passa; senão, o validador no espelho do `espelhar`, com o destino como caminho, e a negação com as linhas FALHA. O antigo é o texto da origem no disco quando ela está nas `PASTAS` (no Add, o do destino, se existe), e vazio quando ela está fora; o novo é o das linhas `+` no Add, e o antigo com cada trecho aplicado no Update; Delete passa. Cada trecho se aplica como no apply_patch do OpenCode: `@@ texto` leva o cursor à linha seguinte à primeira que casa com o texto, pelas quatro passadas abaixo; as linhas velhas (prefixo espaço ou `-`) se procuram em bloco a partir do cursor, em quatro passadas (exata; sem espaço no fim; sem espaço nas pontas; e sem espaço nas pontas com travessões, aspas curvas e espaços unicode trocados pelos ASCII), e dão lugar às novas (espaço ou `+`); `*** End of File` procura o bloco no fim primeiro; trecho sem linha velha soma no fim; bloco velho que termina em linha vazia se procura de novo sem ela. Trecho que não casa, em arquivo das `PASTAS`, nega: "trava-aprovacao: o apply_patch não casa com <arquivo>, e a trava não calcula o status. Refaça o patch sobre o texto atual." Linha fora de trecho, em arquivo das `PASTAS`, também nega. Os casos que existem ficam com o nome e o sentido, com o patch refeito para casar com o plano do caso, e o "apply_patch que aprova é negado" passa a conferir as linhas FALHA. No `safety-net.test.mjs`, os dois casos da T-1611 (o que aprova e o que não muda o status) montam no disco o plano, com bloco plano e o texto que o patch traz de contexto: o que aprova, num plano que reprova, espera BLOQUEIA com `trava-aprovacao` na mensagem, no lugar de "pelo edit ou pelo write", e o que não muda o status espera PASSA. Casos novos: "apply_patch que aprova plano que passa grava"; "apply_patch que apaga a linha do cabeçalho e promove a citação do corpo é negado" e "apply_patch que leva a linha do cabeçalho para baixo da citação do corpo é negado", os dois num plano que reprova, com a linha `> o modelo diz status: aprovado` no corpo, fora do bloco; "apply_patch que move de fora das pastas um arquivo já aprovado é negado" (de `docs/q.md` para `docs/plans/q.md`); "apply_patch que renomeia um plano aprovado entre as pastas passa"; "apply_patch que renomeia e aprova um plano que passa grava"; "apply_patch que não casa com o plano é negado", com um patch que não aprova; e "apply_patch com o travessão trocado por hífen casa": um plano que passa, com travessão numa linha que o patch traz de contexto com hífen, aprovado pelo patch, grava
+- prova: os itens do AC-1604; cada caso novo, menos o da renomeação de plano aprovado, reprova sem a mudança (mutação: o `conferir_patch` da T-1611 de volta); o do travessão reprova também sem a quarta passada
 - verifica: for a in AC-1604; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-cada-sinal-ensina-o-plano.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done
+- executor: mecanico
+- decidir: -
+
+### T-1615 — O aviso escreve-sem-o-teste conta só o escreve das tarefas abertas [pendente]
+- refs: AC-1606
+- depende: T-1612
+- motivo_depende: o aviso que a T-1612 deixou, nos mesmos arquivos do validador
+- escreve: pecas/scripts/verificar-plano.sh, pecas/scripts/verificar.test.sh, pecas/scripts/fixtures/montagem/
+- possui: -
+- le: -
+- contexto: emenda 5 e o item novo do AC-1606. No aviso `escreve-sem-o-teste` do `verificar-plano.sh`, o teste conta como coberto só quando está no `escreve` de uma tarefa aberta (não `[concluida]`) do plano; o teste que só uma tarefa concluída escreve deixa a tarefa aberta avisada (C-071226-2254: a T-1614 não teve aviso do `pecas/opencode/plugins/safety-net.test.mjs`, que só a T-1611, concluída, escreve). Caso novo `escreve-sem-o-teste-teste-de-concluida-avisa`. O caso que existe e espera silêncio com o teste no `escreve` de tarefa concluída passa a esperar o aviso; diga qual no retorno
+- prova: os itens do AC-1606; o caso novo reprova sem a mudança
+- verifica: for a in AC-1606; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-cada-sinal-ensina-o-plano.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done
 - executor: mecanico
 - decidir: -
 ```
@@ -744,6 +762,25 @@ Ao dono: os dois CORRIGE.
   "depois do lançamento, a primeira entrada recria o título no topo" no "Título pendente". Vão ao 071226-2 no fechamento
   deste plano, com os outros pontos ao dono da `## Execução`.
 7. A emenda 1 contava cinco modelos; são sete, com `pecas/ci/release-github.yml` e `release-gitlab.yml` (C-071226-1831).
+
+### Emenda 5 em 08/12/2026: a parada na T-1614 (C-071226-2254 e C-071226-2254b)
+
+1. **O teste do plugin.** Os casos da T-1611 em `pecas/opencode/plugins/safety-net.test.mjs` esperam a negação sem
+   montar o conteúdo, e a emenda 4 deixou o arquivo fora do `escreve` da T-1614: erro do dono. Com o diff da T-1614, o
+   teste sai 1, com 2 falhas. O arquivo entra no `escreve` da T-1614, com os dois casos refeitos.
+2. **O aviso que não saiu.** O `escreve-sem-o-teste` conta como coberto o teste que está no `escreve` de uma tarefa
+   concluída, e por isso não avisou a T-1614. A T-1615 faz o aviso contar só o `escreve` das tarefas abertas.
+3. **A mutação que não reprova.** A T-1614 mandava o espelho deixar de fora a origem do `Move to`, e o caso da
+   renomeação que aprova passa com a origem dentro: a conferência conjunta reprova só o plano proposto (a D1 no
+   `verificar-plano.sh`; prova no C-071226-2254b), e a origem aprovada já passa sem o validador. Pela medida do
+   executor, os 74 casos passam com a mutação. A exigência sai do contexto e do prova. O caso fica, porque reprova com o
+   `conferir_patch` da T-1611.
+4. **O que a T-1614 decidiu sem o plano.** O `@@ texto` casa pelas quatro passadas, como as linhas velhas; a linha fora
+   de trecho nega; e os patches de quatro casos que já existiam passam a casar com o plano do caso, com o mesmo nome e
+   sentido. As três decisões ficam e entram no contexto.
+5. **As classes.** O ponto 1 é do `escreve-sem-o-teste`, com a checagem corrigida pelo ponto 2. O ponto 3 pede uma
+   classe nova, `mutacao-que-nao-reprova` (o prova pede uma mutação cuja regra nenhum caso exige), que vai ao 071226-2
+   no fechamento, com as do ponto 6 da emenda 4.
 
 ## Comunicados
 
