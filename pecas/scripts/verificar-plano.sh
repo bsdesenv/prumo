@@ -17,7 +17,7 @@
 # `*.test.*`, com linha que comeca por `# TEMPLATE` nas cinco primeiras) e verificacao-casa-consigo
 # (procura no proprio plano o que sempre acha); AVISO linha-citada-defasada (tarefa pendente cita
 # `arquivo:N` de arquivo que mudou no git depois do plano); AVISO escreve-sem-o-teste (teste versionado que
-# cita o caminho exato de um arquivo do `escreve` de tarefa nao concluida, fora de todo `escreve` do plano).
+# cita o caminho exato de um arquivo do `escreve` de tarefa nao concluida, fora do `escreve` das tarefas nao concluidas).
 # O `--montagem` le o `## Comunicados` dos planos de docs/plans e spec/features, pela data do nome (o
 # formato de `docs/plans/<...>-` no spec/convencoes-processo.md, DDMMAA sem ele), e imprime:
 #   montagem <plano> <total> <classe>=<n>...      uma por plano com caso
@@ -549,8 +549,8 @@ function confere_linhas_citadas(i,   resto, s, f, n, lista, ja) {
     aviso_classe("linha-citada-defasada", tid[i] ": cita linha de arquivo que mudou depois do último commit do plano: " lista (n > 3 ? " (" n " no total)" : "") "; cite o texto, não o número")
 }
 # escreve-sem-o-teste: o teste versionado (`*.test.*` ou sob `tests/`, do git) que traz o caminho exato de um
-# arquivo do `escreve` de uma tarefa NAO CONCLUIDA (pendente ou em-andamento), e que nao esta em nenhum `escreve`
-# do plano. Uma linha por tarefa,
+# arquivo do `escreve` de uma tarefa NAO CONCLUIDA (pendente ou em-andamento), e que nao esta no `escreve` de
+# nenhuma tarefa nao concluida. Uma linha por tarefa,
 # com ate 3 testes, os que citam menos arquivos do git primeiro (empate: ordem do git), e o total. Pasta no
 # `escreve` nao casa: so o arquivo. Fora do git, o `ls-files` sai vazio.
 # ache_caminho: o caminho p aparece em s inteiro, nao como pedaco de outro nome; `./` na frente conta.
@@ -590,7 +590,7 @@ function confere_escreve_sem_teste(   cmd, t, b, i, x, j, m, q, k, p, s, l, c, d
     dentro = 0
     for (i = 1; i <= nt && !dentro; i++)
       for (x = 1; x <= nw[i] && !dentro; x++)
-        if (w[i, x] != "" && overlap(w[i, x], t)) dentro = 1
+        if (status[i] != "concluida" && w[i, x] != "" && overlap(w[i, x], t)) dentro = 1
     if (dentro) continue
     s = ""
     while ((getline l < (base "/" t)) > 0) s = s "\n" l
@@ -616,7 +616,7 @@ function confere_escreve_sem_teste(   cmd, t, b, i, x, j, m, q, k, p, s, l, c, d
     }
     lista = ""
     for (q = 1; q <= ntl[i] && q <= 3; q++) lista = lista (q == 1 ? "" : ", ") tn[i, ord[q]]
-    aviso_classe("escreve-sem-o-teste", tid[i] ": teste fora de todo escreve do plano cita arquivo do escreve: " lista (ntl[i] > 3 ? " (" ntl[i] " no total)" : "") "; inclua o teste no escreve da tarefa ou confira que ele segue valendo")
+    aviso_classe("escreve-sem-o-teste", tid[i] ": teste fora do escreve das tarefas abertas cita arquivo do escreve: " lista (ntl[i] > 3 ? " (" ntl[i] " no total)" : "") "; inclua o teste no escreve da tarefa ou confira que ele segue valendo")
   }
 }
 function overlap(a, b) {

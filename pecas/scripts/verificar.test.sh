@@ -930,8 +930,8 @@ plano vermelho: 3 falha(s)" 1
   mg_conf "plano ok: linha-citada-defasada.md" 0 "(linha-citada-defasada)"
   mg_fim
 
-  # escreve-sem-o-teste: o teste versionado que traz o caminho exato de um arquivo do escreve, fora de todo escreve
-  # do plano. Fora do git nao sai; com o git, uma linha por tarefa, com ate 3 testes e o total. Pasta nao casa.
+  # escreve-sem-o-teste: o teste versionado que traz o caminho exato de um arquivo do escreve, fora do escreve das
+  # tarefas abertas. Fora do git nao sai; com o git, uma linha por tarefa, com ate 3 testes e o total. Pasta nao casa.
   mg_novo escreve-sem-o-teste
   mkdir -p "$mg_d/src/dir" "$mg_d/tests"
   echo um > "$mg_d/src/a.sh"; echo um > "$mg_d/src/b.sh"; echo um > "$mg_d/src/c.sh"
@@ -941,8 +941,8 @@ plano vermelho: 3 falha(s)" 1
   echo 'sh src/dir/x.sh' > "$mg_d/tests/d.test.sh"
   mg_conf "plano ok: escreve-sem-o-teste.md" 0 "(escreve-sem-o-teste)"
   rmdir "$mg_d/.git"; lc_git init -q; lc_git add -A; lc_git commit -qm plano
-  mg_conf "AVISO  escreve-sem-o-teste.md: T-001: teste fora de todo escreve do plano cita arquivo do escreve: tests/a.test.sh; inclua o teste no escreve da tarefa ou confira que ele segue valendo (escreve-sem-o-teste)
-AVISO  escreve-sem-o-teste.md: T-003: teste fora de todo escreve do plano cita arquivo do escreve: tests/c1.test.sh, tests/c2.test.sh, tests/c3.test.sh (4 no total); inclua o teste no escreve da tarefa ou confira que ele segue valendo (escreve-sem-o-teste)" 0 "T-002: teste fora"
+  mg_conf "AVISO  escreve-sem-o-teste.md: T-001: teste fora do escreve das tarefas abertas cita arquivo do escreve: tests/a.test.sh; inclua o teste no escreve da tarefa ou confira que ele segue valendo (escreve-sem-o-teste)
+AVISO  escreve-sem-o-teste.md: T-003: teste fora do escreve das tarefas abertas cita arquivo do escreve: tests/c1.test.sh, tests/c2.test.sh, tests/c3.test.sh (4 no total); inclua o teste no escreve da tarefa ou confira que ele segue valendo (escreve-sem-o-teste)" 0 "T-002: teste fora"
   mg_conf "plano ok: escreve-sem-o-teste.md" 0 "T-004: teste fora"
   mg_fim
 
@@ -956,7 +956,7 @@ AVISO  escreve-sem-o-teste.md: T-003: teste fora de todo escreve do plano cita a
   echo 'sh src/a.sh' > "$mg_d/tests/z-estreito.test.sh"
   mg_conf "plano ok: escreve-sem-o-teste-estreito-primeiro.md" 0 "(escreve-sem-o-teste)"
   rmdir "$mg_d/.git"; lc_git init -q; lc_git add -A; lc_git commit -qm plano
-  mg_conf "AVISO  escreve-sem-o-teste-estreito-primeiro.md: T-001: teste fora de todo escreve do plano cita arquivo do escreve: tests/z-estreito.test.sh, tests/a-inventario-1.test.sh, tests/a-inventario-2.test.sh (4 no total); inclua o teste no escreve da tarefa ou confira que ele segue valendo (escreve-sem-o-teste)" 0 "a-inventario-3"
+  mg_conf "AVISO  escreve-sem-o-teste-estreito-primeiro.md: T-001: teste fora do escreve das tarefas abertas cita arquivo do escreve: tests/z-estreito.test.sh, tests/a-inventario-1.test.sh, tests/a-inventario-2.test.sh (4 no total); inclua o teste no escreve da tarefa ou confira que ele segue valendo (escreve-sem-o-teste)" 0 "a-inventario-3"
   mg_fim
 
   # escreve-sem-o-teste-concluida-cala: so a tarefa pendente avisa. T-001 esta concluida e tem teste que cita o
@@ -967,7 +967,7 @@ AVISO  escreve-sem-o-teste.md: T-003: teste fora de todo escreve do plano cita a
   echo 'sh src/a.sh' > "$mg_d/tests/a-cita.test.sh"
   echo 'sh src/b.sh' > "$mg_d/tests/b-cita.test.sh"
   rmdir "$mg_d/.git"; lc_git init -q; lc_git add -A; lc_git commit -qm plano
-  mg_conf "AVISO  escreve-sem-o-teste-concluida-cala.md: T-002: teste fora de todo escreve do plano cita arquivo do escreve: tests/b-cita.test.sh; inclua o teste no escreve da tarefa ou confira que ele segue valendo (escreve-sem-o-teste)" 0 "T-001: teste fora"
+  mg_conf "AVISO  escreve-sem-o-teste-concluida-cala.md: T-002: teste fora do escreve das tarefas abertas cita arquivo do escreve: tests/b-cita.test.sh; inclua o teste no escreve da tarefa ou confira que ele segue valendo (escreve-sem-o-teste)" 0 "T-001: teste fora"
   mg_fim
 
   # escreve-sem-o-teste-em-andamento-avisa: a tarefa em-andamento avisa, como a pendente; a concluida cala. T-001
@@ -978,7 +978,17 @@ AVISO  escreve-sem-o-teste.md: T-003: teste fora de todo escreve do plano cita a
   echo 'sh src/a.sh' > "$mg_d/tests/a-cita.test.sh"
   echo 'sh src/b.sh' > "$mg_d/tests/b-cita.test.sh"
   rmdir "$mg_d/.git"; lc_git init -q; lc_git add -A; lc_git commit -qm plano
-  mg_conf "AVISO  escreve-sem-o-teste-em-andamento-avisa.md: T-001: teste fora de todo escreve do plano cita arquivo do escreve: tests/a-cita.test.sh; inclua o teste no escreve da tarefa ou confira que ele segue valendo (escreve-sem-o-teste)" 0 "T-002: teste fora"
+  mg_conf "AVISO  escreve-sem-o-teste-em-andamento-avisa.md: T-001: teste fora do escreve das tarefas abertas cita arquivo do escreve: tests/a-cita.test.sh; inclua o teste no escreve da tarefa ou confira que ele segue valendo (escreve-sem-o-teste)" 0 "T-002: teste fora"
+  mg_fim
+
+  # escreve-sem-o-teste-teste-de-concluida-avisa: o teste que so uma tarefa concluida escreve nao cobre a tarefa
+  # aberta. T-001 esta concluida e escreve o teste que cita o escreve de T-002, pendente: T-002 avisa.
+  mg_novo escreve-sem-o-teste-teste-de-concluida-avisa
+  mkdir -p "$mg_d/src" "$mg_d/tests"
+  echo um > "$mg_d/src/a.sh"
+  echo 'sh src/a.sh' > "$mg_d/tests/a.test.sh"
+  rmdir "$mg_d/.git"; lc_git init -q; lc_git add -A; lc_git commit -qm plano
+  mg_conf "AVISO  escreve-sem-o-teste-teste-de-concluida-avisa.md: T-002: teste fora do escreve das tarefas abertas cita arquivo do escreve: tests/a.test.sh; inclua o teste no escreve da tarefa ou confira que ele segue valendo (escreve-sem-o-teste)" 0 "T-001: teste fora"
   mg_fim
 
   rm -r "$ISOLADO"

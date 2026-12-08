@@ -616,7 +616,7 @@ justificativa: 11 tarefas; abrem juntas as que escrevem arquivos disjuntos (vali
 - executor: mecanico
 - decidir: -
 
-### T-1615 — O aviso escreve-sem-o-teste conta só o escreve das tarefas abertas [pendente]
+### T-1615 — O aviso escreve-sem-o-teste conta só o escreve das tarefas abertas [concluida]
 - refs: AC-1606
 - depende: T-1612
 - motivo_depende: o aviso que a T-1612 deixou, nos mesmos arquivos do validador
