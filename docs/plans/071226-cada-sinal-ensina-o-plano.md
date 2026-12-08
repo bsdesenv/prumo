@@ -895,6 +895,16 @@ das duas seções.
 Fechamento: opus (juiz-forte) · não fecha (pelo LIMITE; sem BLOQUEIA e sem CORRIGE)
 Ao dono: o LIMITE e a hipótese das duas seções. Sem segunda rodada.
 
+### Juiz de trava da T-1615 em 08/12/2026
+
+Painel: 2 juízes · coerência e execução (T-1600, T-1602, T-1603, T-1604, T-1606) · trava e segurança (T-1600, T-1603,
+T-1604, T-1605, T-1607, T-1611, T-1612, T-1610, T-1614, T-1615, T-1616).
+trava e segurança · opus (juiz-forte) · 0 BLOQUEIA, 0 CORRIGE, 1 NOTA · diff efca834 em pecas/ · fecha
+Aceitos: a NOTA (o "Dado" do AC-1606 ainda diz "fora de todo `escreve` do plano", e a emenda 5 e o código dizem das
+tarefas abertas); é achado no plano.
+Rebatidos: nenhum.
+Ao dono: a NOTA.
+
 ## Comunicados
 
 - **C-071226-1732-071226-cada-sinal-ensina-o-plano → 071226-cada-sinal-ensina-o-plano:** @a6c9349 MONTAGEM nova: o critério da checagem verifica-impossivel-no-kit da D3 (o arquivo executado traz o marcador do nome do projeto) não pega os modelos que o catálogo dá como exemplo, cujos placeholders são outros (pecas/scripts/verificar-template.sh:34), e alcança testes do kit que trazem o marcador como dado e rodam no kit (tests/etapa.test.py); docs/plans/071226-cada-sinal-ensina-o-plano.md:74 e o AC-1605; a T-1604 para até o dono corrigir o critério na origem.
@@ -976,3 +986,34 @@ Parada em 08/12/2026: etapa 4 concluída, com a T-1614 em 2 commits (ee6036e, pe
 BLOQUEIA (C-081226-0922-071226-cada-sinal-ensina-o-plano e C-081226-0922-071226-cada-sinal-ensina-o-planob, na
 `## Conferência`). A fase parou antes da etapa 6 (T-1609, T-1615), à espera do dono.
 ci: pendente (sem espera)
+Fase fechada em 08/12/2026: 17 de 17 tarefas concluídas (etapa 5: T-1616 e60e57d; etapa 6: T-1615 efca834, T-1609
+54edced); portão local no 54edced: `testar: 83 harnesses verdes`.
+ci: verde (54edced)
+Medida (`python3 pecas/claude/medir-consumo.py`, histórico inteiro, não só a fase): 3594 chamadas, 262M de contexto lido,
+US$ 135.14; contexto por chamada, média 72k e p90 141k; retrabalho 29.1% (30/103).
+Roteamento: leve 12 (12 feitas), pleno 5 (5 feitas); subidas: nenhuma relatada; custo por executor (histórico inteiro):
+mecanico US$ 2.77, pleno US$ 38.40, general-purpose US$ 6.45, e as peças etapa US$ 63.37 e condutor US$ 2.75.
+Pontos ao dono, lista em vigor no fechamento (substitui a anterior; saíram os que as emendas resolveram: o lugar do
+texto X e o título do CHANGELOG, a frase dos 2 MB, as duas portas do apply_patch, os 2 BLOQUEIA do juiz da T-1614 e a
+conta dos modelos):
+- C-081226-1043: o comentário do `safety-net.js` (:26-28 e :56-58) descreve a trava de antes da T-1616;
+- juiz de fechamento da T-1616: não fecha só pelo LIMITE; fica sem prova a hipótese de duas seções `Update File` do
+  mesmo plano no mesmo patch;
+- T-1616, o que o plano não define: no `@@texto`, sem espaço, o código toma o que vem depois de `@@`;
+- juiz da T-1615: o "Dado" do AC-1606 ainda diz "fora de todo `escreve` do plano";
+- `pecas/spec/templates/erros-de-montagem.md` (:35-38) não diz o critério novo do `escreve-sem-o-teste`;
+- o `escreve-sem-o-teste` segue com ruído de teste que só lista o caminho (emenda 5, item 6);
+- ao 071226-2, que não foi tocado: as classes `ancora-ausente`, `valor-sem-as-citacoes` e `mutacao-que-nao-reprova`, os
+  casos de `criterio-sem-inventario` e `trava-com-porta-aberta`, a frase do "Título pendente" e a regra do juiz na
+  emenda (emendas 4, 5 e 6);
+- a revisão por cláusula do fechamento ("O passo de revisão" da skill) não rodou: não entrou no pedido desta condução;
+- o C-071226-1831 segue sem linha `fechado`, embora a emenda 4 (item 7) o responda;
+- a skill manda o texto do comunicado começar por `@<sha>`, e o `comunicar` já o grava;
+- `pecas/spec/templates/juiz.md` manda o retorno de `.claude/agents/juiz.md`, que não existe;
+- OpenCode: o `bash` do condutor e o da etapa matam o comando aos 120 s (medido); não medido se um `timeout` maior
+  resolve;
+- Write de plano sem bloco `plano` com `status: aprovado` passa pela trava (nota do primeiro juiz de trava);
+- o `.claude/` desta máquina só ganha a trava ao rodar de novo o `manutencao/ligar-no-kit.py`;
+- somar ao `contexto:` da T-1600 e da T-1603 os dois CORRIGE de coerência, se quiser o plano completo;
+- a prova da T-1612 cita 23 tarefas com o aviso, e o HEAD media 24 à época: a etapa rebateu sem comunicado;
+- o plano próprio para o histórico parar de crescer a cada commit (emenda 3), na fila depois do 051226-6.
