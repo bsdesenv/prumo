@@ -670,6 +670,27 @@ Nota: a tarefa `em-andamento` também deixa de avisar o `escreve-sem-o-teste` (a
 - **A tarefa em andamento (NOTA do juiz).** A T-1612 calou o aviso da tarefa em andamento junto da concluída. Avisa toda
   tarefa não concluída.
 
+Painel: fechamento da emenda 3, sobre `git show 9b4350d 370554f` (07/12/2026): só a correção da trava no
+apply_patch, o BLOQUEIA da emenda 2 e o item da NOTA, orçamento 6.
+trava e segurança · opus (juiz-forte; autores sonnet e haiku) · 0 BLOQUEIA, 2 CORRIGE, 1 NOTA (VEREDITO: não fecha)
+O que fecha: o BLOQUEIA da emenda 2 (o patch que troca a linha do cabeçalho com uma linha `-` do corpo é negado), o
+CORRIGE dela (a linha `+` do corpo passa) e o item da NOTA (só a tarefa concluída cala o `escreve-sem-o-teste`, com
+caso para a em andamento).
+Aceitos, os dois conferidos no código (`conferir_patch` e `ja_aprovado_no_disco`, em
+`pecas/claude/hooks/trava-aprovacao.py`) e sem correção, porque o fechamento que não fecha vai ao dono, sem segunda
+rodada:
+- CORRIGE 1, lacuna do contrato (comunicado `MONTAGEM contrato-diverge-do-ac` abaixo): o apply_patch que só apaga a
+  linha do cabeçalho promove a primeira citação `>` do corpo com `status: aprovado` e sai 0. Caso latente: nenhum plano
+  de `docs/plans` tem essa citação hoje. O juiz propõe negar também a linha `->` com `status:` que fica sem uma `+>` de
+  outro valor, salvo disco já aprovado, com caso no `trava-aprovacao.test.py`.
+- CORRIGE 2, no código da T-1611 (o `*** Move to:`, que o plano não cobre): a origem fora de `docs/plans` e de
+  `spec/features` com `status: aprovado` conta como já aprovada, e o plano movido para a pasta sai 0 sem o validador. O
+  juiz propõe contar a origem só quando ela está numa das PASTAS, com o caso "move de fora das pastas já aprovado é
+  negado".
+Rebatidos: nenhum. Nota: o `Move to` sem linha `+>` sai 0, como um `mv` no Bash, fora do alcance declarado da trava.
+Fechamento: opus (juiz-forte) · não fecha
+Ao dono: os dois CORRIGE.
+
 ## Comunicados
 
 - **C-071226-1732-071226-cada-sinal-ensina-o-plano → 071226-cada-sinal-ensina-o-plano:** @a6c9349 MONTAGEM nova: o critério da checagem verifica-impossivel-no-kit da D3 (o arquivo executado traz o marcador do nome do projeto) não pega os modelos que o catálogo dá como exemplo, cujos placeholders são outros (pecas/scripts/verificar-template.sh:34), e alcança testes do kit que trazem o marcador como dado e rodam no kit (tests/etapa.test.py); docs/plans/071226-cada-sinal-ensina-o-plano.md:74 e o AC-1605; a T-1604 para até o dono corrigir o critério na origem.
@@ -683,6 +704,7 @@ Nota: a tarefa `em-andamento` também deixa de avisar o `escreve-sem-o-teste` (a
 - **C-071226-2030-071226-cada-sinal-ensina-o-plano → todas:** @870da37 MONTAGEM contrato-diverge-do-ac: a regra do apply_patch no contexto da T-1611 (nega a linha + com o status aprovado so quando nenhuma linha - do mesmo arquivo a traz) contradiz os itens novos do AC-1604: uma linha - do corpo que cita o status deixa o cabecalho virar aprovado sem o validador, e uma linha + do corpo que o cita e negada sem mudar o status. Achado BLOQUEIA do juiz de trava.
 - **fechado: C-071226-2026-071226-cada-sinal-ensina-o-plano · 07/12/2026:** @609d781 06a3123
 - **fechado: C-071226-2030-071226-cada-sinal-ensina-o-plano · 07/12/2026:** @609d781 06a3123
+- **C-071226-2102-071226-cada-sinal-ensina-o-plano → todas:** @370554f MONTAGEM contrato-diverge-do-ac: o AC-1604 (docs/plans/071226-cada-sinal-ensina-o-plano.md, "o apply_patch no OpenCode que passa o cabeçalho de um plano a status: aprovado é negado") e o contexto da T-1611 (a trava olha só as linhas + de citação com status:) divergem no patch que não tem linha +: com `> status: proposto` no cabeçalho e uma citação `> o template diz status: aprovado` no corpo, o apply_patch que só traz `-> status: proposto` sai 0, e a status() da própria trava lê `aprovado` no resultado, sem o validador. Achado CORRIGE do juiz de fechamento; hoje nenhum plano de docs/plans tem essa segunda citação.
 
 ## Execução
 Medida da cadeia pelo Bash (opencode): 07/12/2026, opencode 1.19.5, numa pasta temporária, com as peças do kit `condutor` (`mode: subagent`, `task` negado), `etapa` (`mode: all`) e `mecanico` como executor, só o modelo trocado, mais uma `sessao` descartável, sem `subagent_depth`; o modelo foi um provedor local de mentira (servidor OpenAI-compatível que lê o prompt de cada nível, emite a chamada seguinte e só repassa o resultado da ferramenta). Cadeia: sessão → `task` condutor → `Bash` `opencode run --agent etapa "siga"` → `task` mecanico → `Read` de um nonce aleatório (`N-3594aa4c`). Comando: `opencode run --agent sessao -m mock/m "siga"`. Saída: `CONDUTOR<-ETAPA<-N-3594aa4c`; código de saída 0. O condutor não recebeu a ferramenta `task`, a etapa rodou como `etapa` (cabeçalho `> etapa · m`) e o nonce só entrou no modelo pelo resultado do `Read` do executor. aninha pelo Bash: sim
