@@ -178,8 +178,15 @@ with tempfile.TemporaryDirectory() as tmp:
     saida = chamar(hook, raiz, "edit", {"filePath": novo, "oldString": ">  status:  proposto",
                                          "newString": "> status: aprovado"})
     conferir("a aprovação por trecho que não está exato é negada", negou(saida, "não está exato"), saida)
+    saida = chamar(hook, raiz, "Edit", {"file_path": novo, "old_string": "> status:  proposto\n", "new_string": ""})
+    conferir("edit com trecho fora do exato que toca o status é negado", negou(saida, "não está exato"), saida)
     saida = chamar(hook, raiz, "Edit", {"file_path": novo, "old_string": "não existe", "new_string": "outro"})
-    conferir("trecho ausente sem aprovação passa, e a ferramenta é que reclama", saida == (0, ""), saida)
+    conferir("trecho ausente em plano não aprovado é negado", negou(saida, "não está exato"), saida)
+    raiz, hook = projeto(tmp)
+    corta = os.path.join(raiz, "docs/plans/p.md")
+    escrever(corta, VERMELHO)
+    saida = chamar(hook, raiz, "Edit", {"file_path": corta, "old_string": "atus: proposto", "new_string": "atus: aprovado"})
+    conferir("edit exato que corta o status no meio é negado", negou(saida, "FALHA  p.md: T-001"), saida)
 
     # AVISO não nega.
     raiz, hook = projeto(tmp, validador="echo 'AVISO  p.md: nada'\nexit 0\n")
@@ -278,7 +285,7 @@ with tempfile.TemporaryDirectory() as tmp:
     raiz, hook = projeto(tmp)
     de_fora = os.path.join(raiz, "docs/q.md")
     escrever(de_fora, aprovado(VERMELHO))
-    move = patch("*** Update File: docs/q.md\n*** Move to: docs/plans/q.md\n" + mais("Nota: o plano veio de fora."))
+    move = patch("*** Update File: docs/q.md\n*** Move to: docs/plans/q.md\n@@\n-#### AC-001 — A\n+#### AC-001 — B")
     saida = chamar(hook, raiz, "apply_patch", {"patchText": move})
     conferir("apply_patch que move de fora das pastas um arquivo já aprovado é negado",
              negou(saida, "FALHA  q.md: T-001", "docs/plans/q.md"), saida)
@@ -300,7 +307,7 @@ with tempfile.TemporaryDirectory() as tmp:
     raiz, hook = projeto(tmp)
     alvo = os.path.join(raiz, "docs/plans/p.md")
     escrever(alvo, VERMELHO)
-    sem_casar = patch("*** Update File: docs/plans/p.md\n@@\n-npm inexistente\n+npm t")
+    sem_casar = patch("*** Update File: docs/plans/p.md\n@@\n-npm inexistente\n+npm t\n-> status: proposto\n+> status: aprovado")
     saida = chamar(hook, raiz, "apply_patch", {"patchText": sem_casar})
     conferir("apply_patch que não casa com o plano é negado", negou(saida, "não casa com docs/plans/p.md"), saida)
 
@@ -309,7 +316,7 @@ with tempfile.TemporaryDirectory() as tmp:
     escrever(alvo, VERDE_NOTA)
     travessao = patch("*** Update File: docs/plans/p.md\n@@\n-> status: proposto\n+> status: aprovado\n \n Nota - a regra do topo.")
     saida = chamar(hook, raiz, "apply_patch", {"patchText": travessao})
-    conferir("apply_patch com o travessão trocado por hífen casa", saida == (0, ""), saida)
+    conferir("apply_patch que aprova com o travessão trocado por hífen é negado", negou(saida, "não casa com docs/plans/p.md"), saida)
 
     # Regras da T-1614 (emenda 5b), um caso para cada uma; o plano de cada um reprova, menos o do Add.
     raiz, hook = projeto(tmp, validador='echo x >> "$(dirname "$0")/chamado"\necho "FALHA  x"\nexit 1\n')
@@ -347,7 +354,31 @@ with tempfile.TemporaryDirectory() as tmp:
     escrever(alvo, VERMELHO)
     soma = patch("*** Update File: docs/plans/p.md\n+> status: aprovado")
     saida = chamar(hook, raiz, "apply_patch", {"patchText": soma})
-    conferir("apply_patch com trecho só de linhas + soma no fim", saida == (0, ""), saida)
+    conferir("apply_patch que mexe no status com trecho só de + é negado", negou(saida, "não casa com docs/plans/p.md"), saida)
+    neutro = patch("*** Update File: docs/plans/p.md\n@@\n-npm inexistente\n+npm t")
+    saida = chamar(hook, raiz, "apply_patch", {"patchText": neutro})
+    conferir("apply_patch que não toca o status e não casa passa", saida == (0, ""), saida)
+
+    raiz, hook = projeto(tmp)
+    alvo = os.path.join(raiz, "docs/plans/p.md")
+    escrever(alvo, CITA.replace("> status: proposto\n", "  > status: proposto\n\n> status: proposto\n", 1))
+    espaco = patch("*** Update File: docs/plans/p.md\n@@\n-> status: proposto \n+> status: aprovado")
+    saida = chamar(hook, raiz, "apply_patch", {"patchText": espaco})
+    conferir("apply_patch que mexe no status com espaço a mais não casa e é negado", negou(saida, "não casa com docs/plans/p.md"), saida)
+
+    raiz, hook = projeto(tmp)
+    alvo = os.path.join(raiz, "docs/plans/p.md")
+    escrever(alvo, VERMELHO.replace("# Feature: x\n\n", "# Feature: x\n\n  marcador\n\n", 1)
+             .replace("#### AC-001 — A\n", "#### AC-001 — A\n\nmarcador\n\n> status: proposto\n", 1))
+    arroba = patch("*** Update File: docs/plans/p.md\n@@   marcador\n-> status: proposto\n+> status: aprovado")
+    saida = chamar(hook, raiz, "apply_patch", {"patchText": arroba})
+    conferir("apply_patch que aprova pelo @@ com espaço no começo é negado", negou(saida, "FALHA  p.md: T-001"), saida)
+
+    raiz, hook = projeto(tmp)
+    escrever(os.path.join(raiz, "docs/plans/p.txt"), aprovado(VERMELHO))
+    txt = patch("*** Update File: docs/plans/p.txt\n*** Move to: docs/plans/p.md\n@@\n-#### AC-001 — A\n+#### AC-001 — B")
+    saida = chamar(hook, raiz, "apply_patch", {"patchText": txt})
+    conferir("apply_patch que move um .txt aprovado das pastas para .md é negado", negou(saida, "FALHA  p.md: T-001", "docs/plans/p.md"), saida)
 
     raiz, hook = projeto(tmp)
     alvo = os.path.join(raiz, "docs/plans/p.md")

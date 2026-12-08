@@ -6,9 +6,19 @@ Olha a escrita em plano de docs/plans ou spec/features que passa o cabeçalho a 
 conteúdo novo, roda o verificar-plano.sh com a conferência conjunta e, vermelho, sai 2 com as linhas FALHA.
 AVISO não barra, e escrita que não muda o status para aprovado não chama o validador.
 
-O apply_patch monta o arquivo que o patch deixa, com cada trecho aplicado como o apply_patch do OpenCode, e
-decide com o mesmo critério do edit. Trecho que não casa, em arquivo de plano, nega: sem o arquivo montado
-não há status para conferir.
+O Edit e o MultiEdit montam sempre. Trecho que não está exato num plano que não está aprovado nega, qualquer que
+seja o trecho: ele é parte de linha e pode cortar o `status:` (`atus: proposto` vira `atus: aprovado`).
+
+O apply_patch toca o status quando algum trecho (linhas de espaço, `-`, `+` e o texto do `@@`) traz `status:` ou
+cerca, quando traz linha fora de trecho, ou quando a origem que não é plano traz `status: aprovado`. O que não
+toca passa sem ser montado, mesmo sem casar. O que toca se monta só pela busca exata: o texto do `@@` casa a
+linha inteira; cada bloco velho casa exato a partir do cursor (com `*** End of File`, no fim primeiro). Trecho que
+não casa exato, trecho sem linha velha e linha fora de trecho negam. A trava não reproduz a busca frouxa de
+nenhuma ferramenta: ela se apoia só na premissa de a ferramenta tentar o exato primeiro, não na ordem das passadas
+dela.
+
+A origem de um Move to conta como plano de antes só quando é plano: nas pastas e terminada em `.md`, o mesmo
+teste do destino. A base da montagem é o texto da origem no disco, esteja ela nas pastas ou não.
 
 O validador lê os outros planos da pasta do alvo, então o conteúdo novo roda num espelho temporário da raiz
 do projeto, feito de ligações, com o plano trocado e o mesmo nome. Uma cópia na pasta de verdade conviveria
@@ -34,12 +44,6 @@ PASTAS = (("docs", "plans"), ("spec", "features"))  # só o primeiro nível, com
 LINHAS = 5  # teto de linhas FALHA na mensagem
 BLOCO = re.compile(r"^```plano[ \t\r]*$", re.M)
 PATCH_ARQUIVO = re.compile(r"^\*\*\* (Add File|Update File|Delete File|Move to): (.+?)\s*$")
-# Travessões, aspas curvas e espaços unicode viram ASCII na segunda passada de casamento do apply_patch.
-TROCAS_ASCII = {**dict.fromkeys(map(ord, "‐‑‒–—―−"), "-"),
-                **{ord(c): "'" for c in "‘’‚‛"},
-                **{ord(c): '"' for c in "“”„‟"},
-                **dict.fromkeys(map(ord, "   　" + "".join(chr(c) for c in range(0x2000, 0x200b))),
-                                " ")}
 
 
 def status(texto):
@@ -96,6 +100,11 @@ def em_pasta_de_plano(caminho):
     return tuple(os.path.dirname(caminho).split(os.sep)[-2:]) in PASTAS
 
 
+def e_plano(caminho):
+    """Plano é .md nas pastas de plano: o mesmo teste para o destino e para a origem de um Move to."""
+    return caminho.endswith(".md") and em_pasta_de_plano(caminho)
+
+
 def texto_no_disco(caminho):
     """O texto do arquivo no disco, de qualquer pasta; vazio se ele não existe."""
     if not os.path.isfile(caminho):
@@ -105,8 +114,8 @@ def texto_no_disco(caminho):
 
 
 def texto_do_plano(caminho):
-    """O status de antes do plano: o texto no disco, ou vazio se está fora das pastas de plano (é plano novo)."""
-    if not em_pasta_de_plano(caminho):
+    """O status de antes do plano: o texto no disco se é plano; vazio se não é (plano novo)."""
+    if not e_plano(caminho):
         return ""
     return texto_no_disco(caminho)
 
@@ -183,12 +192,22 @@ def partes_do_patch(texto):
     return secoes
 
 
+def marca_status(linha):
+    """A linha do patch traz `status:`, ou cerca (sem espaço nas pontas, começa por ```), no trecho ou no `@@`."""
+    texto = linha[2:] if linha.startswith("@@") else linha[1:]
+    return "status:" in linha or texto.strip().startswith("```")
+
+
 def trechos_do_update(corpo):
-    """[{ctx, velho, novo, fim}] de cada trecho do Update; None se uma linha do corpo não é de trecho."""
+    """[{ctx, velho, novo, fim}] de cada trecho do Update; None se uma linha do corpo não é de trecho. O texto do
+    `@@` é o que vem depois de `@@ `, sem tirar espaço; `@@` sozinho é sem texto."""
     trechos = []
     for linha in corpo:
         if linha.startswith("@@"):
-            trechos.append({"ctx": linha[2:].strip() or None, "velho": [], "novo": [], "fim": False})
+            texto = linha[2:]
+            if texto.startswith(" "):  # o separador `@@ `; o resto do texto fica como está
+                texto = texto[1:]
+            trechos.append({"ctx": texto or None, "velho": [], "novo": [], "fim": False})
             continue
         if not trechos:
             trechos.append({"ctx": None, "velho": [], "novo": [], "fim": False})
@@ -207,30 +226,22 @@ def trechos_do_update(corpo):
     return trechos
 
 
-PASSADAS = (lambda t: t, lambda t: t.translate(TROCAS_ASCII).strip())
-
-
-def casa_em(linhas, bloco, i, norm):
-    return 0 <= i <= len(linhas) - len(bloco) and all(
-        norm(linhas[i + k]) == norm(bloco[k]) for k in range(len(bloco)))
+def casa_em(linhas, bloco, i):
+    return 0 <= i <= len(linhas) - len(bloco) and linhas[i:i + len(bloco)] == bloco
 
 
 def achar(linhas, bloco, inicio, no_fim):
-    """Índice onde o bloco casa, em duas passadas, a exata antes da normalizada; com `*** End of File`, procura no fim
-    primeiro."""
-    if no_fim:
-        i = len(linhas) - len(bloco)
-        if any(casa_em(linhas, bloco, i, norm) for norm in PASSADAS):
+    """Índice onde o bloco casa exato a partir do cursor; com `*** End of File`, procura no fim primeiro."""
+    if no_fim and casa_em(linhas, bloco, len(linhas) - len(bloco)):
+        return len(linhas) - len(bloco)
+    for i in range(inicio, len(linhas) - len(bloco) + 1):
+        if casa_em(linhas, bloco, i):
             return i
-    for norm in PASSADAS:
-        for i in range(inicio, len(linhas) - len(bloco) + 1):
-            if casa_em(linhas, bloco, i, norm):
-                return i
     return None
 
 
 def aplicar_trechos(texto, trechos):
-    """O texto com cada trecho aplicado como o apply_patch do OpenCode; None se um trecho não casa."""
+    """O texto com cada trecho aplicado em busca exata; None se um trecho não casa ou não tem linha velha."""
     linhas = texto.split("\n")[:-1] if texto.endswith("\n") else (texto.split("\n") if texto else [])
     cursor = 0
     for t in trechos:
@@ -240,10 +251,8 @@ def aplicar_trechos(texto, trechos):
                 return None
             cursor = i + 1
         velho, novo = t["velho"], t["novo"]
-        if not velho:  # trecho sem linha velha soma no fim
-            linhas += novo
-            cursor = len(linhas)
-            continue
+        if not velho:  # trecho sem linha velha não tem onde casar
+            return None
         i = achar(linhas, velho, cursor, t["fim"])
         if i is None:
             return None
@@ -253,23 +262,32 @@ def aplicar_trechos(texto, trechos):
 
 
 def conferir_patch(texto, base):
-    """Monta o arquivo que o patch deixa em cada plano que ele escreve, e confere como o edit confere."""
+    """Monta o arquivo que o patch deixa em cada plano que toca o status, e confere como o edit confere. O que não
+    toca o status passa sem ser montado."""
     for secao in partes_do_patch(texto):
         destino = secao["destino"]
         caminho = os.path.realpath(os.path.join(base, destino))
-        if secao["acao"] == "Delete File" or not destino.endswith(".md") or not em_pasta_de_plano(caminho):
+        if secao["acao"] == "Delete File" or not e_plano(caminho):
             continue
         origem = os.path.realpath(os.path.join(base, secao["origem"]))
-        antigo = texto_do_plano(origem)  # o status de antes: vazio se a origem está fora das pastas
+        antigo = texto_do_plano(origem)  # o status de antes: vazio se a origem não é plano
+        corpo = secao["corpo"]
         if secao["acao"] == "Add File":
-            novo = "".join(linha[1:] + "\n" for linha in secao["corpo"] if linha[:1] == "+")
+            novo = "".join(linha[1:] + "\n" for linha in corpo if linha[:1] == "+")
+            toca = any(marca_status(linha) for linha in corpo)
         else:
-            # A base é o texto da origem no disco, dentro das pastas ou não: sem ele, o Move to de fora não monta.
-            trechos = trechos_do_update(secao["corpo"])
-            novo = aplicar_trechos(texto_no_disco(origem), trechos) if trechos is not None else None
-            if novo is None:
-                return barrar(f"trava-aprovacao: o apply_patch não casa com {destino}, e a trava não calcula o status."
-                              " Refaça o patch sobre o texto atual.")
+            trechos = trechos_do_update(corpo)
+            toca = (trechos is None or any(marca_status(linha) for linha in corpo)
+                    or (not e_plano(origem) and "status: aprovado" in texto_no_disco(origem)))
+            novo = None
+            if toca and trechos is not None:
+                # A base é o texto da origem no disco, dentro das pastas ou não: sem ele, o Move to de fora não monta.
+                novo = aplicar_trechos(texto_no_disco(origem), trechos)
+        if not toca:
+            continue
+        if novo is None:
+            return barrar(f"trava-aprovacao: o apply_patch não casa com {destino}, e a trava não calcula o status."
+                          " Refaça o patch sobre o texto atual.")
         codigo = validar(antigo, novo, caminho, [origem] if origem != caminho else [])
         if codigo:
             return codigo
@@ -287,16 +305,14 @@ def main():
     if ferramenta not in FERRAMENTAS or not caminho.endswith(".md"):
         return 0
     caminho = os.path.realpath(os.path.join(base, caminho))
-    if not em_pasta_de_plano(caminho):
+    if not e_plano(caminho):
         return 0
     antigo = texto_do_plano(caminho)
     if status(antigo) == "aprovado":
         return 0
     novo = montar(ferramenta, dados, antigo)
     if novo is None:
-        # O OpenCode casa trecho aproximado: sem o texto exato não há o que validar.
-        if not any("aprovado" in n for _, n, _ in trocas(ferramenta, dados)):
-            return 0
+        # Trecho que não está exato nega, qualquer que seja: ele é parte de linha e pode cortar o `status:`.
         rel = os.path.relpath(caminho, raiz_do_plano(os.path.dirname(caminho)))
         return barrar(f"trava-aprovacao: o trecho a trocar não está exato em {rel}, e a aprovação não se confere.",
                       "Releia o arquivo e repita a edição com o texto exato.")
