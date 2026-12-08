@@ -654,7 +654,7 @@ No OpenCode, onde subagente não chama subagente, o `pleno` devolve a repetiçã
 por arquivo:linha e a lista de arquivos, e a etapa a manda ao `mecanico`.
 
 A escada tem trava, e não aviso: `.claude/hooks/trava-pleno.py` dispara em `PreToolUse` do `Agent`
-e desvia para o `mecanico` o `pleno` cujo prompt não traz a linha `Decidir:`, porque, pela pergunta
+e desvia para o `mecanico` o `pleno` cujo prompt não traz a linha `Decidir:` (a decisão na mesma linha, ou em itens de lista logo abaixo de um `Decidir:` vazio, até a primeira linha vazia), porque, pela pergunta
 do degrau, tarefa já desenhada é do `mecanico` em qualquer número de arquivos; o pedido que pedia
 mesmo decisão volta dele como BLOQUEIO barato. Dentro de subagente, barra a chamada que não desce.
 Avisar não serviria, porque o aviso chega depois de a execução no modelo maior estar paga, e barrar o
