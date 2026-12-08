@@ -476,7 +476,7 @@ parada: antes da T-1708, o dono decide sobre os termos do arquivo público, porq
 - executor: mecanico
 - decidir: -
 
-### T-1710 — Os safety-nets recusam, numa cópia do kit, as formas de escape listadas no D2 [pendente]
+### T-1710 — Os safety-nets recusam, numa cópia do kit, as formas de escape listadas no D2 [concluida]
 - refs: AC-1712
 - depende: -
 - escreve: pecas/claude/hooks/safety-net.sh, pecas/claude/hooks/safety-net.test.sh, pecas/opencode/plugins/safety-net.test.mjs

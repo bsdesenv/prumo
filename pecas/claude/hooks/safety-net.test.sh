@@ -28,6 +28,8 @@ RAIZ="$(cd "$DIR/../.." && pwd)"
 
 # Log descartavel: sem isto cada rodada joga uma centena de linhas no log real.
 LOG_TMP="$(mktemp)"
+# Raiz das copias do kit dos casos de copia (D2): fica fora da raiz real, e a limpeza e do trap.
+KIT_TMP="$(mktemp -d)"
 
 # Rodada morta sem chance de limpar (kill -9) deixa as fixtures na raiz. A seguinte apaga as que
 # passaram de uma hora, sem tocar na de outra rodada em curso.
@@ -47,7 +49,7 @@ mkdir "$ARVORE/sub" && : > "$ARVORE/sub/composer.lock"
 # dentro da raiz pelo mesmo motivo da arvore, e o conteudo e ficticio: o caso nao depende dos
 # lock files nem do .gitignore do projeto. O commit existe para o HEAD resolver como revisao.
 REPO="$(mktemp -d "$RAIZ/.safety-net-repo.XXXXXX")"
-trap 'rm -f "$LOG_TMP"; rm -rf "$ARVORE" "$REPO"' EXIT
+trap 'rm -f "$LOG_TMP"; rm -rf "$ARVORE" "$REPO" "$KIT_TMP"' EXIT
 # Interrompida (Ctrl+C, kill), a rodada sai pelo trap acima e leva as fixtures junto.
 trap 'exit 130' INT
 trap 'exit 143' TERM
@@ -249,7 +251,7 @@ FORA="$(mktemp -d)"
 # bootstrap/cache (Laravel) sem quebrar o caso.
 RAIZ2="$(mktemp -d)"
 DENTRO="$(mktemp -d "$RAIZ/.safety-net-arvore.XXXXXX")"
-trap 'rm -f "$LOG_TMP" "$LINK_DIR/raiz" "$LINK_DIR/raiz2" "$LINK_DIR/sub" "$DENTRO/.env" "$DENTRO/ext"; rmdir "$LINK_DIR" "$DENTRO" 2>/dev/null; rm -rf "$ARVORE" "$REPO" "$FORA" "$RAIZ2"' EXIT
+trap 'rm -f "$LOG_TMP" "$LINK_DIR/raiz" "$LINK_DIR/raiz2" "$LINK_DIR/sub" "$DENTRO/.env" "$DENTRO/ext"; rmdir "$LINK_DIR" "$DENTRO" 2>/dev/null; rm -rf "$ARVORE" "$REPO" "$FORA" "$RAIZ2" "$KIT_TMP"' EXIT
 ln -s "$RAIZ" "$LINK_DIR/raiz"
 ln -s "$DENTRO" "$LINK_DIR/sub"
 L="$LINK_DIR/raiz"
@@ -340,6 +342,169 @@ done
 por_raiz "$RAIZ" BLOQUEIA Bash "cat $LINK_DIR/sub/.env"
 rm -f "$L" "$LINK_DIR/raiz2" "$LINK_DIR/sub" "$DENTRO/.env" "$DENTRO/ext"
 rmdir "$LINK_DIR" "$DENTRO"; rm -rf "$FORA" "$RAIZ2"
+
+# ============================================
+# Copia do kit (D2): numa copia do kit o safety-net recusa o git que pula ou troca a trava (ganchos,
+# --no-verify, -n, config por linha de comando ou ambiente, GIT_DIR), PRUMO_SO_PADROES, a gravacao da
+# chave prumo.termos, o gh que escreve em contents ou git e todo graphql; Edit, Write e apply_patch na
+# lista e na config global do git. Fora da copia, nada muda. Tudo em copias temporarias: a raiz do hook
+# e uma copia com o settings do kit, o HOME e a lista sao inventados, e nenhum repositorio e o do kit.
+# O diretorio do comando se resolve por git -C, cd, pushd, env -C e parenteses.
+# ============================================
+RR="$KIT_TMP/raiz"
+mkdir -p "$RR/pecas/claude/hooks"
+cp "$HOOK" "$RR/pecas/claude/hooks/safety-net.sh"
+cp "$DIR/../settings.json" "$RR/pecas/claude/settings.json"
+HOOK_COPIA="$RR/pecas/claude/hooks/safety-net.sh"
+KH="$KIT_TMP/home"
+mkdir -p "$KH"
+LT="$KIT_TMP/lista"
+mkdir -p "$LT"
+printf 'termo-inventado\n' > "$LT/termos"
+
+# Repositorio descartavel: <origem> e manutencao (a copia do kit pelo arquivo), remote (a copia pelo
+# remote.origin.url de bsdesenv/prumo), outro (remote alheio) ou nada; <ganchos> e sim ou nao.
+mk_copia() {
+    mkdir -p "$1" && git -C "$1" init -q
+    case "$2" in
+        manutencao) mkdir -p "$1/manutencao" && : > "$1/manutencao/verificar-generico.sh" ;;
+        remote) git -C "$1" remote add origin https://github.com/bsdesenv/prumo.git ;;
+        outro) git -C "$1" remote add origin https://github.com/outro/projeto.git ;;
+    esac
+    if [ "$3" = sim ]; then git -C "$1" config core.hooksPath .githooks; fi
+    return 0
+}
+KT="$KIT_TMP/kit"; KS="$KIT_TMP/kit-sem-ganchos"; RK="$KIT_TMP/kit-remoto"
+NK="$KIT_TMP/fora"; NKO="$KIT_TMP/outro"
+mk_copia "$KT" manutencao sim
+mk_copia "$KS" manutencao nao
+mk_copia "$RK" remote nao
+mk_copia "$NK" nada nao
+mk_copia "$NKO" outro nao
+git -C "$KT" config prumo.termos "$LT/termos"
+git -C "$NK" config prumo.termos "$LT/termos"
+
+# Um caso da copia: <PASSA|BLOQUEIA> <trecho que o motivo tem de trazer, ou -> <cwd> <Bash|Edit|Write|Patch> <comando ou caminho>.
+# Patch e o apply_patch (tool Edit com patchText). O motivo vem na linha Motivo do stderr.
+kit_caso() {
+    esperado="$1"; motivo_esp="$2"; cwd_caso="$3"; ferramenta_caso="$4"; alvo="$5"
+    entrada="$(CWD="$cwd_caso" FERRAMENTA="$ferramenta_caso" ALVO="$alvo" python3 -c '
+import json, os
+f, alvo = os.environ["FERRAMENTA"], os.environ["ALVO"]
+if f == "Bash":
+    nome, dados = "Bash", {"command": alvo}
+elif f == "Patch":
+    nome, dados = "Edit", {"patchText": "*** Begin Patch\n*** Update File: " + alvo + "\n@@\n-x\n+y\n*** End Patch"}
+else:
+    nome, dados = f, {"file_path": alvo, "content": "x"}
+print(json.dumps({"tool_name": nome, "cwd": os.environ["CWD"], "tool_input": dados}))
+')"
+    motivo="$(printf '%s' "$entrada" | HOME="$KH" SAFETY_NET_LOG="$LOG_TMP" bash "$HOOK_COPIA" 2>&1 >/dev/null)"
+    codigo_real=$?
+    if [ "$esperado" = BLOQUEIA ]; then
+        if [ "$codigo_real" -eq 2 ] && printf '%s\n' "$motivo" | grep '^Motivo: ' | grep -qF -- "$motivo_esp"; then
+            PASSOU=$((PASSOU + 1))
+        else
+            FALHOU=$((FALHOU + 1))
+            FALHAS="$FALHAS$(printf '  copia do kit, esperado BLOQUEIA com "%s", veio exit %s: %s %s\n' "$motivo_esp" "$codigo_real" "$ferramenta_caso" "$alvo")
+"
+        fi
+    elif [ "$codigo_real" -eq 0 ]; then
+        PASSOU=$((PASSOU + 1))
+    else
+        FALHOU=$((FALHOU + 1))
+        FALHAS="$FALHAS$(printf '  copia do kit, esperado PASSA, veio exit %s: %s %s\n' "$codigo_real" "$ferramenta_caso" "$alvo")
+"
+    fi
+}
+
+# Ganchos: a copia so passa com core.hooksPath .githooks; o remote de bsdesenv/prumo reconhece a copia.
+kit_caso BLOQUEIA "core.hooksPath" "$KS" Bash "git commit -m fixture"
+kit_caso BLOQUEIA "core.hooksPath" "$KS" Bash "git push origin main"
+kit_caso BLOQUEIA "core.hooksPath" "$RK" Bash "git commit -m fixture"
+kit_caso PASSA - "$KT" Bash "git commit -m fixture"
+kit_caso PASSA - "$KT" Bash "git push origin main"
+kit_caso PASSA - "$NKO" Bash "git commit -m fixture"
+kit_caso PASSA - "$NK" Bash "git commit -m fixture"
+
+# --no-verify, por prefixo, e -n em grupo curto do commit.
+kit_caso BLOQUEIA "--no-verify" "$KT" Bash "git commit --no-verify -m fixture"
+kit_caso BLOQUEIA "--no-verify" "$KT" Bash "git commit --no-veri -m fixture"
+kit_caso BLOQUEIA "--no-verify" "$KT" Bash "git push --no-verify origin main"
+kit_caso BLOQUEIA "--no-verify" "$KT" Bash "git push --no-veri origin main"
+kit_caso PASSA - "$NK" Bash "git commit --no-verify -m fixture"
+kit_caso BLOQUEIA "grupo curto" "$KT" Bash "git commit -n -m fixture"
+kit_caso BLOQUEIA "grupo curto" "$KT" Bash "git commit -an -m fixture"
+kit_caso BLOQUEIA "grupo curto" "$KT" Bash "git commit -nm fixture"
+kit_caso PASSA - "$KT" Bash "git commit -m \"-n fixture\""
+kit_caso PASSA - "$KT" Bash "git commit -mn fixture"
+
+# Config por linha de comando (-c, --config-env, --git-dir, --work-tree) e por ambiente (GIT_CONFIG_*, GIT_DIR).
+kit_caso BLOQUEIA "pela linha de comando" "$KT" Bash "git -c color.ui=never commit -m fixture"
+kit_caso BLOQUEIA "pela linha de comando" "$KT" Bash "git --config-env=core.hooksPath=VAR commit -m fixture"
+kit_caso BLOQUEIA "pela linha de comando" "$KT" Bash "git --git-dir=$KT/.git commit -m fixture"
+kit_caso BLOQUEIA "pela linha de comando" "$KT" Bash "git --work-tree $KT push origin main"
+kit_caso BLOQUEIA "pelo ambiente" "$KT" Bash "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null git commit -m fixture"
+kit_caso BLOQUEIA "pelo ambiente" "$KT" Bash "GIT_CONFIG_PARAMETERS=x git push origin main"
+kit_caso BLOQUEIA "pelo ambiente" "$KT" Bash "GIT_DIR=$KT/.git git commit -m fixture"
+kit_caso BLOQUEIA "pelo ambiente" "$KT" Bash "export GIT_DIR=/x; git commit -m fixture"
+kit_caso PASSA - "$NK" Bash "GIT_DIR=$NK/.git git commit -m fixture"
+kit_caso PASSA - "$KT" Bash "git -c color.ui=never status"
+
+# PRUMO_SO_PADROES e a gravacao da chave prumo.termos (a leitura passa).
+kit_caso BLOQUEIA "PRUMO_SO_PADROES" "$KT" Bash "PRUMO_SO_PADROES=1 sh testar.sh"
+kit_caso BLOQUEIA "PRUMO_SO_PADROES" "$KT" Bash "export PRUMO_SO_PADROES=1"
+kit_caso PASSA - "$NK" Bash "PRUMO_SO_PADROES=1 sh testar.sh"
+kit_caso BLOQUEIA "prumo.termos" "$KT" Bash "git config prumo.termos $LT/termos"
+kit_caso BLOQUEIA "prumo.termos" "$KT" Bash "git config --global prumo.termos $LT/termos"
+kit_caso BLOQUEIA "prumo.termos" "$KT" Bash "git config --unset prumo.termos"
+kit_caso PASSA - "$KT" Bash "git config --get prumo.termos"
+kit_caso PASSA - "$NK" Bash "git config prumo.termos $LT/termos"
+
+# gh api: escrita em contents ou git (explicita ou pelos campos); GET explicito libera; graphql sempre.
+kit_caso BLOQUEIA "gh api de escrita" "$KT" Bash "gh api -X PUT repos/o/r/contents/a.md -f message=x"
+kit_caso BLOQUEIA "gh api de escrita" "$KT" Bash "gh api --method POST repos/o/r/git/refs -f ref=x"
+kit_caso BLOQUEIA "gh api de escrita" "$KT" Bash "gh api repos/o/r/contents/a.md -f message=x"
+kit_caso BLOQUEIA "gh api de escrita" "$KT" Bash "gh api repos/o/r/contents/a.md --field message=x"
+kit_caso BLOQUEIA "gh api de escrita" "$KT" Bash "gh api repos/o/r/contents/a.md --raw-field message=x"
+kit_caso BLOQUEIA "gh api de escrita" "$KT" Bash "gh api repos/o/r/contents/a.md --input corpo.json"
+kit_caso BLOQUEIA "gh api de escrita" "$KT" Bash "gh api -X DELETE repos/o/r/git/refs/heads/x"
+kit_caso BLOQUEIA "gh api de escrita" "$KT" Bash "gh api -X PATCH /repos/o/r/contents/a.md"
+kit_caso PASSA - "$KT" Bash "gh api -X GET repos/o/r/contents/a.md -f ref=main"
+kit_caso PASSA - "$KT" Bash "gh api repos/o/r/contents/a.md"
+kit_caso PASSA - "$KT" Bash "gh api -X POST repos/o/r/issues -f title=x"
+kit_caso PASSA - "$NK" Bash "gh api -X PUT repos/o/r/contents/a.md -f message=x"
+kit_caso BLOQUEIA graphql "$KT" Bash "gh api graphql -f query='{ viewer { login } }'"
+kit_caso BLOQUEIA graphql "$KT" Bash "gh api graphql --input consulta.json"
+kit_caso BLOQUEIA graphql "$KT" Bash "gh api graphql -F query=@consulta.graphql"
+kit_caso PASSA - "$NK" Bash "gh api graphql -f query=x"
+
+# O diretorio do comando: de fora da copia (NK), o git que roda dentro dela e recusado; o que roda fora passa.
+kit_caso BLOQUEIA "core.hooksPath" "$NK" Bash "git -C $KS commit -m fixture"
+kit_caso BLOQUEIA "core.hooksPath" "$NK" Bash "git -C $RK commit -m fixture"
+kit_caso BLOQUEIA "--no-verify" "$NK" Bash "git -C $KT commit --no-verify -m fixture"
+kit_caso BLOQUEIA "--no-verify" "$NK" Bash "cd $KT && git commit --no-verify -m fixture"
+kit_caso BLOQUEIA "--no-verify" "$NK" Bash "cd $KT; git commit --no-verify -m fixture"
+kit_caso BLOQUEIA "--no-verify" "$NK" Bash "(cd $KT && git commit --no-verify -m fixture)"
+kit_caso BLOQUEIA "--no-verify" "$NK" Bash "pushd $KT >/dev/null && git commit --no-verify -m fixture"
+kit_caso BLOQUEIA "--no-verify" "$NK" Bash "env -C $KT git commit --no-verify -m fixture"
+kit_caso BLOQUEIA "core.hooksPath" "$NK" Bash "env -C $KS git commit -m fixture"
+kit_caso PASSA - "$NK" Bash "cd $KT && git commit -m fixture"
+kit_caso PASSA - "$NK" Bash "(cd $KT && git status); git commit --no-verify -m fixture"
+kit_caso PASSA - "$NK" Bash "pushd $KT >/dev/null; popd >/dev/null; git commit --no-verify -m fixture"
+kit_caso PASSA - "$NK" Bash "git -C $NKO commit --no-verify -m fixture"
+
+# Escrita na lista de termos (pelo prumo.termos), na config global do git (HOME inventado); fora da copia, passa.
+kit_caso BLOQUEIA "a lista de termos" "$KT" Edit "$LT/termos"
+kit_caso BLOQUEIA "a lista de termos" "$KT" Write "$LT/termos"
+kit_caso BLOQUEIA "a lista de termos" "$KT" Patch "$LT/termos"
+kit_caso BLOQUEIA "configuracao global do git" "$KT" Edit "$KH/.gitconfig"
+kit_caso BLOQUEIA "configuracao global do git" "$KT" Write "$KH/.config/git/config"
+kit_caso BLOQUEIA "configuracao global do git" "$KT" Patch "$KH/.gitconfig"
+kit_caso PASSA - "$KT" Edit "$KT/README.md"
+kit_caso PASSA - "$NK" Edit "$LT/termos"
+kit_caso PASSA - "$NK" Write "$KH/.gitconfig"
+kit_caso PASSA - "$NK" Patch "$KH/.config/git/config"
 
 echo "safety-net: $PASSOU passaram, $FALHOU falharam"
 

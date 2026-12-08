@@ -275,10 +275,12 @@ await ponteFrente("apply_patch", { patchText: patch(`*** Update File: src/app.js
 await ponteSemBarrar("edit", { filePath: "src/app.js", oldString: "x", newString: "y" }, 1, "edit em arquivo sem a marca passa")
 await ponteSemBarrar("read", { filePath: DA_FRENTE_2 }, 0, "read em arquivo de outra frente passa")
 // Bash nao passa pela trava-frente: o commit com --no-verify, com duas frentes abertas, chega ao
-// plugin e passa; a barreira contra ele e o pre-commit (frente-commit), que roda no git, e a do
-// subagente e so do Claude Code. Sem chamada na trava-frente, e tambem no safety-net de verdade.
+// plugin e passa fora da copia do kit (PONTE); a barreira contra ele ali e o pre-commit
+// (frente-commit), que roda no git, e a do subagente e so do Claude Code. Na raiz do kit (RAIZ e copia
+// do kit) o safety-net de verdade o recusa (D2); num projeto instalado, fora da copia, passa.
 await ponteSemBarrar("bash", { command: "git commit --no-verify -m fixture" }, 0, "opencode-no-verify-passa")
-await conferir("PASSA", [{ tool: "bash" }, { args: { command: "git commit --no-verify -m fixture" } }], "opencode-no-verify-passa no safety-net de verdade")
+if (existsSync(join(RAIZ, "manutencao", "verificar-generico.sh"))) await conferir("BLOQUEIA", [{ tool: "bash" }, { args: { command: "git commit --no-verify -m fixture" } }], "opencode-no-verify recusado na raiz do kit pelo safety-net de verdade")
+else await conferir("PASSA", [{ tool: "bash" }, { args: { command: "git commit --no-verify -m fixture" } }], "opencode-no-verify-passa no safety-net de verdade, fora da copia do kit")
 
 // Trava que falha barra, nos dois caminhos (safety-net e trava-pleno): script que nao existe, saida
 // diferente de 0 e 2, JSON quebrado e programa ausente lancam, com o motivo; saida 0 e texto solto

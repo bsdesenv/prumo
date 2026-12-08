@@ -692,9 +692,369 @@ conferir_intocavel() {
     block "${saida#*$'\n'}"
 }
 
+# ============================================
+# 0b. COPIA DO KIT (D2 do plano 081226)
+# ============================================
+# Numa copia do kit (manutencao/verificar-generico.sh na raiz do repositorio, ou remote.origin.url de
+# bsdesenv/prumo) a trava de termos depende de quem roda o git: commit e push sem os ganchos
+# (core.hooksPath .githooks), --no-verify, -n, config trocada pela linha de comando ou pelo ambiente,
+# PRUMO_SO_PADROES, a gravacao da chave prumo.termos, gh api de escrita em contents ou git e todo gh
+# api graphql. Escrita (Edit, Write) recusada na lista de termos e na config global do git. O diretorio
+# do comando sai de cd, pushd, popd, env -C, git -C e dos parenteses; fora da copia do kit, sai 0.
+JUIZ_KIT='
+import json, os, re, shlex, subprocess, sys
+
+RAIZ = os.environ["RAIZ"]
+dados = json.load(sys.stdin)
+ferramenta = dados.get("tool_name", "")
+entrada = dados.get("tool_input") or {}
+sessao = os.path.normpath(dados.get("cwd") or RAIZ)
+
+# Leitura do git sem as GIT_* do ambiente: um GIT_DIR herdado trocaria o repositorio conferido.
+AMBIENTE = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+AMBIENTE["GIT_OPTIONAL_LOCKS"] = "0"
+
+def git(diretorio, args):
+    try:
+        r = subprocess.run(["git", "-c", "core.fsmonitor=false"] + args, cwd=diretorio,
+                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                           stderr=subprocess.DEVNULL, timeout=10, env=AMBIENTE)
+    except Exception:
+        return None
+    return r.stdout.decode("utf-8", "replace").strip() if r.returncode == 0 else None
+
+def caminho(base, p):
+    return os.path.normpath(os.path.join(base, os.path.expanduser(p)))
+
+KITS = {}
+
+def copia_do_kit(diretorio):
+    if diretorio not in KITS:
+        topo = git(diretorio, ["rev-parse", "--show-toplevel"])
+        kit = bool(topo) and os.path.isfile(os.path.join(topo, "manutencao", "verificar-generico.sh"))
+        if not kit:
+            url = git(diretorio, ["config", "--get", "remote.origin.url"]) or ""
+            kit = re.search(r"[:/]bsdesenv/prumo(\.git)?/?$", url, re.I) is not None
+        KITS[diretorio] = kit
+    return KITS[diretorio]
+
+SEPARADORES = set("();|&")
+PREFIXOS = {"sudo", "command", "builtin", "exec", "nice", "nohup", "time", "do", "then",
+            "else", "elif", "if", "while", "until", "{", "!"}
+ATRIBUICAO = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
+AMBIENTE_GIT = re.compile(r"GIT_(CONFIG_[A-Z0-9_]*|DIR|WORK_TREE)=")
+PRUMO_DEFINE = "PRUMO_SO_PADROES="
+CHAVE_TERMOS = "prumo.termos"
+GIT_LINHA = {"--config-env", "--git-dir", "--work-tree"}
+GIT_VALOR_GLOBAL = {"--namespace", "--super-prefix"}
+COMMIT_VALOR_LONGA = {"--message", "--file", "--author", "--date", "--reuse-message",
+                      "--reedit-message", "--template", "--fixup", "--squash", "--cleanup",
+                      "--trailer", "--pathspec-from-file"}
+PUSH_VALOR_LONGA = {"--push-option", "--repo", "--receive-pack", "--exec"}
+ESCRITA_CONFIG = {"--add", "--replace-all", "--unset", "--unset-all", "--rename-section",
+                  "--remove-section", "--edit", "-e"}
+GH_VALOR_LONGA = {"--method", "--field", "--raw-field", "--header", "--input", "--jq",
+                  "--template", "--hostname", "--preview", "--cache"}
+GH_VALOR_CURTA = "XFfHqtp"
+GH_ESCRITA = ("POST", "PUT", "PATCH", "DELETE")
+GH_IMPLICITO = ("-f", "-F", "--raw-field", "--field", "--input")
+RE_GRAPHQL = re.compile(r"^(https?://[^/]+)?/?graphql(\?.*)?$")
+RE_CONTEUDO = re.compile(r"^(https?://[^/]+/)?(api/v3/)?/?repos/[^/]+/[^/]+/(contents|git)(/|\?|$)")
+
+MSG_GANCHOS = ("git {} numa copia do kit sem os ganchos da trava: core.hooksPath nao aponta para .githooks. "
+               "Ligar com: git config core.hooksPath .githooks")
+MSG_LINHA = ("git {} numa copia do kit com config ou repositorio trocado pela linha de comando "
+             "(-c, --config-env, --git-dir, --work-tree): recusado")
+MSG_NO_VERIFY = "git {} com --no-verify (ou prefixo) pula os ganchos da trava: recusado numa copia do kit"
+MSG_N = "git commit com -n (ou -n em grupo curto) pula o pre-commit da trava: recusado numa copia do kit"
+MSG_AMBIENTE = ("git commit ou push com config ou repositorio trocado pelo ambiente "
+                "(GIT_CONFIG_*, GIT_DIR, GIT_WORK_TREE): recusado numa copia do kit")
+MSG_PRUMO = "PRUMO_SO_PADROES desliga a lista de termos fora do CI: recusado numa copia do kit"
+MSG_TERMOS = "grava prumo.termos, a chave da lista de termos: a lista e do dono, e o comando do agente nao a grava"
+MSG_GH = ("gh api de escrita em contents ou git: o conteudo que chega ao GitHub por aqui nao passa "
+          "pela trava de termos: recusado numa copia do kit")
+MSG_GRAPHQL = "gh api graphql: o kit nao usa graphql e a trava nao confere o corpo dele: recusado"
+MSG_LISTA = "arquivo intocavel - a lista de termos (prumo.termos) numa copia do kit: so o dono a edita"
+MSG_GITCONFIG = "arquivo intocavel - configuracao global do git numa copia do kit: so o dono a edita"
+
+def tokens(comando):
+    texto = comando.replace("`", " ; ").replace("$(", " ; ").replace("\n", " ; ")
+    texto = re.sub(r"(^|[\s;|&(])\d+(?=[<>])", r"\1", texto)
+    try:
+        lex = shlex.shlex(texto, posix=True, punctuation_chars=True)
+        lex.whitespace_split = True
+        return list(lex)
+    except ValueError:
+        return texto.split()
+
+def processa(seg, est):
+    est["palavras"].extend(seg)
+    i, local = 0, None
+    while i < len(seg):
+        p = seg[i]
+        if p in PREFIXOS or ATRIBUICAO.match(p):
+            i += 1
+        elif p == "env":
+            i += 1
+            while i < len(seg) and (seg[i].startswith("-") or ATRIBUICAO.match(seg[i])):
+                if seg[i] == "-C" and i + 1 < len(seg):
+                    local = caminho(local or est["cwd"], seg[i + 1])
+                    i += 2
+                elif seg[i] in ("-u", "-S"):
+                    i += 2
+                else:
+                    i += 1
+        else:
+            break
+    if i >= len(seg):
+        return
+    nome, args = os.path.basename(seg[i]), seg[i + 1:]
+    onde = local or est["cwd"]
+    est["dirs"].append(onde)
+    if nome == "cd":
+        alvo = [a for a in args if not a.startswith("-") or a == "-"]
+        if alvo and alvo[0] != "-":
+            est["cwd"] = caminho(est["cwd"], alvo[0])
+        elif not alvo:
+            est["cwd"] = os.path.expanduser("~")
+    elif nome == "pushd":
+        alvo = [a for a in args if not a.startswith("-")]
+        if alvo:
+            est["pilha"].append(est["cwd"])
+            est["cwd"] = caminho(est["cwd"], alvo[0])
+    elif nome == "popd":
+        if est["pilha"]:
+            est["cwd"] = est["pilha"].pop()
+    elif nome == "git":
+        g = git_analisa(args, onde)
+        est["git"].append(g)
+        est["dirs"].append(g["dir"])
+    elif nome == "gh":
+        est["gh"].append(gh_analisa(args, onde))
+
+def analisa(comando, sessao):
+    est = {"cwd": sessao, "pilha": [], "dirs": [], "palavras": [], "git": [], "gh": []}
+    dentro, seg, it = [], [], iter(tokens(comando))
+    for t in it:
+        if t == "<(":
+            processa(seg, est)
+            seg = []
+            dentro.append(est["cwd"])
+        elif t and set(t) <= SEPARADORES:
+            # O shlex junta a pontuacao: ");" vem num token so, e cada parentese dele conta.
+            processa(seg, est)
+            seg = []
+            for c in t:
+                if c == "(":
+                    dentro.append(est["cwd"])
+                elif c == ")" and dentro:
+                    est["cwd"] = dentro.pop()
+        elif t[:1] in ("<", ">") or t.startswith("&>"):
+            next(it, None)
+        elif t:
+            seg.append(t)
+    processa(seg, est)
+    return est
+
+def git_analisa(args, onde):
+    globais, i = set(), 0
+    while i < len(args) and args[i].startswith("-"):
+        a = args[i]
+        i += 1
+        nome, igual, _ = a.partition("=")
+        if a == "-C":
+            if i < len(args):
+                onde = caminho(onde, args[i])
+            i += 1
+        elif a.startswith("-C"):
+            onde = caminho(onde, a[2:])
+        elif a == "-c":
+            globais.add("-c")
+            i += 1
+        elif a.startswith("-c"):
+            globais.add("-c")
+        elif nome in GIT_LINHA or nome in GIT_VALOR_GLOBAL:
+            if nome in GIT_LINHA:
+                globais.add(nome)
+            if not igual:
+                i += 1
+    sub = args[i] if i < len(args) else ""
+    return {"sub": sub, "dir": onde, "globais": globais, "args": args[i + 1:]}
+
+def gh_opcoes(args):
+    pares, pos, i = [], [], 0
+    while i < len(args):
+        a = args[i]
+        i += 1
+        if a == "--":
+            pos.extend(args[i:])
+            break
+        if a.startswith("--"):
+            nome, igual, val = a.partition("=")
+            if not igual and nome in GH_VALOR_LONGA:
+                val = args[i] if i < len(args) else ""
+                i += 1
+            pares.append((nome, val if (igual or nome in GH_VALOR_LONGA) else None))
+        elif a.startswith("-") and len(a) > 1:
+            for k, letra in enumerate(a[1:], 1):
+                if letra in GH_VALOR_CURTA:
+                    val = a[k + 1:]
+                    if not val:
+                        val = args[i] if i < len(args) else ""
+                        i += 1
+                    pares.append(("-" + letra, val))
+                    break
+                pares.append(("-" + letra, None))
+        else:
+            pos.append(a)
+    return pares, pos
+
+def gh_analisa(args, onde):
+    if not args or args[0] != "api":
+        return None
+    pares, pos = gh_opcoes(args[1:])
+    metodo, implicito = None, False
+    for nome, val in pares:
+        if nome in ("-X", "--method"):
+            metodo = (val or "").upper()
+        elif nome in GH_IMPLICITO:
+            implicito = True
+    return {"endpoint": pos[0] if pos else "", "metodo": metodo, "implicito": implicito}
+
+def motivo_gh(g):
+    e = g["endpoint"]
+    if RE_GRAPHQL.match(e):
+        return MSG_GRAPHQL
+    escreve = g["metodo"] in GH_ESCRITA if g["metodo"] is not None else g["implicito"]
+    return MSG_GH if escreve and RE_CONTEUDO.match(e) else None
+
+def curtas_e_longas(args, valor_curta, opcional_curta, valor_longa):
+    longas, curtas, i = [], [], 0
+    while i < len(args):
+        a = args[i]
+        i += 1
+        if a == "--":
+            break
+        if a.startswith("--"):
+            nome, igual, _ = a.partition("=")
+            longas.append(nome)
+            if not igual and nome in valor_longa:
+                i += 1
+        elif a.startswith("-") and len(a) > 1:
+            for k, letra in enumerate(a[1:], 1):
+                curtas.append(letra)
+                if letra in valor_curta:
+                    if k == len(a) - 1:
+                        i += 1
+                    break
+                if letra in opcional_curta:
+                    break
+    return longas, curtas
+
+def tem_no_verify(longas):
+    return any(len(n) >= 6 and "--no-verify".startswith(n) for n in longas)
+
+def grava_termos(args):
+    if not any(a.lower() == CHAVE_TERMOS for a in args):
+        return False
+    if any(a in ESCRITA_CONFIG for a in args):
+        return True
+    pos = [a for a in args if not a.startswith("-")]
+    chave = [k for k, a in enumerate(pos) if a.lower() == CHAVE_TERMOS]
+    return bool(chave) and len(pos) > chave[0] + 1
+
+def motivo_git(g, contexto):
+    sub, args = g["sub"], g["args"]
+    if sub == "config":
+        return MSG_TERMOS if grava_termos(args) and contexto() else None
+    if sub not in ("commit", "push") or not copia_do_kit(g["dir"]):
+        return None
+    if git(g["dir"], ["config", "--get", "core.hooksPath"]) != ".githooks":
+        return MSG_GANCHOS.format(sub)
+    if g["globais"]:
+        return MSG_LINHA.format(sub)
+    if sub == "commit":
+        longas, curtas = curtas_e_longas(args, "mFcCt", "Su", COMMIT_VALOR_LONGA)
+    else:
+        longas, curtas = curtas_e_longas(args, "o", "", PUSH_VALOR_LONGA)
+    if tem_no_verify(longas):
+        return MSG_NO_VERIFY.format(sub)
+    if sub == "commit" and "n" in curtas:
+        return MSG_N
+    return None
+
+def conferir_bash(comando, sessao):
+    if not re.search(r"git|gh|prumo", comando, re.I):
+        return None
+    est = analisa(comando, sessao)
+    cache = {}
+    def contexto():
+        if "v" not in cache:
+            cache["v"] = copia_do_kit(sessao) or any(copia_do_kit(d) for d in set(est["dirs"]))
+        return cache["v"]
+    for g in est["git"]:
+        m = motivo_git(g, contexto)
+        if m:
+            return m
+    palavras = est["palavras"]
+    if any(p.startswith(PRUMO_DEFINE) for p in palavras) and contexto():
+        return MSG_PRUMO
+    commit_ou_push = any(g["sub"] in ("commit", "push") for g in est["git"])
+    if commit_ou_push and any(AMBIENTE_GIT.match(p) for p in palavras) and contexto():
+        return MSG_AMBIENTE
+    for h in est["gh"]:
+        if h and contexto():
+            m = motivo_gh(h)
+            if m:
+                return m
+    return None
+
+def conferir_escrita(ferramenta, entrada, sessao):
+    if not copia_do_kit(sessao):
+        return None
+    alvos = [entrada[k] for k in ("file_path", "filePath", "path")
+             if isinstance(entrada.get(k), str) and entrada[k]]
+    texto = entrada.get("patchText")
+    if isinstance(texto, str):
+        alvos += re.findall(r"^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+?)\s*$", texto, re.M)
+    lista = git(sessao, ["config", "--type=path", "--get", CHAVE_TERMOS])
+    lista_real = os.path.realpath(caminho(sessao, lista)) if lista else None
+    globais = [os.path.realpath(os.path.expanduser(p)) for p in ("~/.gitconfig", "~/.config/git/config")]
+    for alvo in alvos:
+        real = os.path.realpath(caminho(sessao, alvo))
+        if real == lista_real:
+            return ferramenta + " " + CHAVE_TERMOS, MSG_LISTA
+        if real in globais:
+            return ferramenta + " " + alvo, MSG_GITCONFIG
+    return None
+
+achado = None
+if ferramenta == "Bash":
+    motivo = conferir_bash(os.environ.get("ANALISADO", ""), sessao)
+    achado = ("Bash", motivo) if motivo else None
+elif ferramenta in ("Edit", "Write"):
+    achado = conferir_escrita(ferramenta, entrada, sessao)
+if achado:
+    print(achado[0])
+    print(achado[1])
+'
+
+# Saida do juiz do kit: vazia libera; senao, linha 1 e o alvo e as seguintes o motivo.
+conferir_kit() {
+    local saida cmd_caso motivo_caso
+    saida="$(printf '%s' "$INPUT" | RAIZ="$RAIZ" ANALISADO="${ANALISADO:-}" python3 -c "$JUIZ_KIT" 2>/dev/null)" \
+        || block "erro interno do juiz de copia do kit: rodar o harness do safety-net e levar a correcao ao prumo"
+    [ -n "$saida" ] || return 0
+    cmd_caso="$(printf '%s\n' "$saida" | head -n 1)"
+    motivo_caso="$(printf '%s\n' "$saida" | tail -n +2)"
+    [ "$TOOL_NAME" = "Bash" ] || CMD="$cmd_caso"
+    block "$motivo_caso"
+}
+
 case "$TOOL_NAME" in
     Bash) ;;
-    Read|Grep|Glob|LS|Edit|Write) conferir_intocavel; exit "$ALLOWED_EXIT_CODE" ;;
+    Read|Grep|Glob|LS) conferir_intocavel; exit "$ALLOWED_EXIT_CODE" ;;
+    Edit|Write) conferir_intocavel; conferir_kit; exit "$ALLOWED_EXIT_CODE" ;;
     *) exit "$ALLOWED_EXIT_CODE" ;;
 esac
 
@@ -743,6 +1103,8 @@ ANALISADO_LOWER="$(printf '%s' "$ANALISADO" | tr '[:upper:]' '[:lower:]')"
 # (o juiz le o disco inteiro), e os parenteses de --and \( \), que o shell parte em dois
 # comandos e escondem o pathspec que vem depois.
 conferir_intocavel
+# Copia do kit antes da whitelist: o git que pula ou troca a trava nao pode sair pelo prefixo liberado.
+conferir_kit
 
 # Comando encadeado (&&, ||, ;, |, `, $()) nao pode ser liberado so pelo prefixo da whitelist —
 # senao "cd /tmp && rm -rf *" passaria batido no match de "^cd ".
