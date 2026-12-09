@@ -11,6 +11,21 @@
 set -u
 cd "$(dirname "$0")" || exit 1
 
+# Fora do CI, o portão local só roda com os ganchos ligados e a lista de termos apontada (D3). Sem eles,
+# o commit e o push não passam pela trava, e a conferência para antes dos harnesses com a instrução.
+# A lista não é impressa: a trava responde só pelo código de saída (2 = sem lista).
+if [ "${GITHUB_ACTIONS:-}" != true ]; then
+  if [ "$(git config --get core.hooksPath 2>/dev/null)" != .githooks ]; then
+    echo "testar: os ganchos do kit não estão ligados. Ligue uma vez por clone: git config core.hooksPath .githooks" >&2
+    exit 1
+  fi
+  sh manutencao/verificar-generico.sh --tem-lista > /dev/null 2>&1
+  if [ $? -eq 2 ]; then
+    echo "testar: a trava de genérico não tem lista de termos. Aponte a lista uma vez por máquina: git config --global prumo.termos <arquivo>" >&2
+    exit 1
+  fi
+fi
+
 ok=0
 falhas=""
 for t in $(git ls-files --cached --others --exclude-standard '*.test.py' '*.test.sh' '*.test.mjs'); do

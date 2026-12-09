@@ -488,7 +488,7 @@ parada: antes da T-1708, o dono decide sobre os termos do arquivo público, porq
 - executor: mecanico
 - decidir: -
 
-### T-1711 — O testar.sh fora do CI exige ganchos e lista, com a instrução, e pergunta à trava se há lista [pendente]
+### T-1711 — O testar.sh fora do CI exige ganchos e lista, com a instrução, e pergunta à trava se há lista [concluida]
 - refs: AC-1713
 - depende: T-1708
 - motivo_depende: o testar.sh chama `sh manutencao/verificar-generico.sh --tem-lista`, modo que a T-1708 cria
