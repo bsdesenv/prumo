@@ -739,14 +739,27 @@ def copia_do_kit(diretorio):
     return KITS[diretorio]
 
 SEPARADORES = set("();|&")
-PREFIXOS = {"sudo", "command", "builtin", "exec", "nice", "nohup", "time", "do", "then",
+PREFIXOS = {"sudo", "command", "builtin", "exec", "nohup", "do", "then",
             "else", "elif", "if", "while", "until", "{", "!"}
+# Prefixo que roda o comando seguinte com argumentos proprios: o git que vem depois dele continua sendo o
+# git. Por prefixo: as opcoes (curta e longa) que levam valor, e quantos argumentos soltos ele consome
+# antes do comando (o timeout leva a duracao).
+ENVOLTORIOS = {
+    "timeout": ({"-s", "-k"}, {"--signal", "--kill-after"}, 1),
+    "stdbuf": ({"-i", "-o", "-e"}, {"--input", "--output", "--error"}, 0),
+    "ionice": ({"-c", "-n", "-p", "-P", "-u", "-t"}, {"--class", "--classdata", "--pid", "--pgid", "--uid"}, 0),
+    "nice": ({"-n"}, {"--adjustment"}, 0),
+    "time": ({"-f", "-o"}, {"--format", "--output"}, 0),
+}
 ATRIBUICAO = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 AMBIENTE_GIT = re.compile(r"GIT_(CONFIG_[A-Z0-9_]*|DIR|WORK_TREE)=")
 PRUMO_DEFINE = "PRUMO_SO_PADROES="
 CHAVE_TERMOS = "prumo.termos"
 GIT_LINHA = {"--config-env", "--git-dir", "--work-tree"}
 GIT_VALOR_GLOBAL = {"--namespace", "--super-prefix"}
+MERGE_VALOR_LONGA = {"--message", "--file", "--strategy", "--strategy-option", "--cleanup", "--into-name",
+                     "--gpg-sign", "--depth", "--deepen", "--shallow-since", "--shallow-exclude", "--jobs",
+                     "--upload-pack", "--server-option", "--negotiation-tip", "--refmap", "--verbosity"}
 COMMIT_VALOR_LONGA = {"--message", "--file", "--author", "--date", "--reuse-message",
                       "--reedit-message", "--template", "--fixup", "--squash", "--cleanup",
                       "--trailer", "--pathspec-from-file"}
@@ -787,6 +800,25 @@ def tokens(comando):
     except ValueError:
         return texto.split()
 
+def pula_envoltorio(seg, i):
+    """Indice do que vem depois do prefixo em seg[i] e dos argumentos dele."""
+    curtas, longas, soltos = ENVOLTORIOS[seg[i]]
+    i += 1
+    while i < len(seg):
+        a = seg[i]
+        if a == "--":
+            i += 1
+            break
+        if a.startswith("--"):
+            # O valor vai junto (--signal=KILL) ou no argumento seguinte.
+            i += 1 if "=" in a or a not in longas else 2
+        elif a.startswith("-") and len(a) > 1:
+            # Valor no argumento seguinte (-n 5); grudado (-n5, -oL) ou sem valor, so a opcao.
+            i += 2 if a in curtas else 1
+        else:
+            break
+    return min(i + soltos, len(seg))
+
 def processa(seg, est):
     est["palavras"].extend(seg)
     i, local = 0, None
@@ -794,6 +826,8 @@ def processa(seg, est):
         p = seg[i]
         if p in PREFIXOS or ATRIBUICAO.match(p):
             i += 1
+        elif p in ENVOLTORIOS:
+            i = pula_envoltorio(seg, i)
         elif p == "env":
             i += 1
             while i < len(seg) and (seg[i].startswith("-") or ATRIBUICAO.match(seg[i])):
@@ -967,7 +1001,7 @@ def motivo_git(g, contexto):
     sub, args = g["sub"], g["args"]
     if sub == "config":
         return MSG_TERMOS if grava_termos(args) and contexto() else None
-    if sub not in ("commit", "push") or not copia_do_kit(g["dir"]):
+    if sub not in ("commit", "push", "merge", "pull") or not copia_do_kit(g["dir"]):
         return None
     if git(g["dir"], ["config", "--get", "core.hooksPath"]) != ".githooks":
         return MSG_GANCHOS.format(sub)
@@ -975,8 +1009,11 @@ def motivo_git(g, contexto):
         return MSG_LINHA.format(sub)
     if sub == "commit":
         longas, curtas = curtas_e_longas(args, "mFcCt", "Su", COMMIT_VALOR_LONGA)
-    else:
+    elif sub == "push":
         longas, curtas = curtas_e_longas(args, "o", "", PUSH_VALOR_LONGA)
+    else:
+        # No merge e no pull o -n e --no-stat, nao --no-verify: so a forma longa vale.
+        longas, curtas = curtas_e_longas(args, "mFsXjo", "S", MERGE_VALOR_LONGA | PUSH_VALOR_LONGA)
     if tem_no_verify(longas):
         return MSG_NO_VERIFY.format(sub)
     if sub == "commit" and "n" in curtas:
@@ -999,7 +1036,7 @@ def conferir_bash(comando, sessao):
     palavras = est["palavras"]
     if any(p.startswith(PRUMO_DEFINE) for p in palavras) and contexto():
         return MSG_PRUMO
-    commit_ou_push = any(g["sub"] in ("commit", "push") for g in est["git"])
+    commit_ou_push = any(g["sub"] in ("commit", "push", "merge", "pull") for g in est["git"])
     if commit_ou_push and any(AMBIENTE_GIT.match(p) for p in palavras) and contexto():
         return MSG_AMBIENTE
     for h in est["gh"]:
