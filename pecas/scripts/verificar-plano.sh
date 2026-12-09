@@ -1577,15 +1577,19 @@ status_do_cabecalho() {
   awk '/^>/ && match($0, /status: [a-z-]+/) { print substr($0, RSTART + 8, RLENGTH - 8); exit }' "$1"
 }
 
-# Um plano ativo por vez: com o plano `aprovado`, outro `aprovado` na mesma pasta reprova, nomeando-o. Fechar
-# (`concluido`) ou arquivar (`arquivado`) o atual vem antes de aprovar o seguinte; os outros status nao contam.
-outro_aprovado() {
-  [ "$(status_do_cabecalho "$1")" = aprovado ] || return 0
+# Um plano ativo por vez: ativo e o `aprovado` ou o `em-implementacao` (os dois estao em execucao). Com um plano
+# ativo, outro ativo na mesma pasta reprova, nomeando-o. Fechar (`concluido`) ou arquivar (`arquivado`) o atual
+# vem antes de aprovar o seguinte; os outros status (pendente, proposto) nao contam.
+outro_ativo() {
+  case "$(status_do_cabecalho "$1")" in aprovado|em-implementacao) ;; *) return 0 ;; esac
   for o in "$(dirname "$1")"/*.md; do
     [ -f "$o" ] || continue
     [ "$o" = "$1" ] && continue
-    [ "$(status_do_cabecalho "$o")" = aprovado ] &&
-      printf 'FALHA  %s: o plano %s tambem esta aprovado na mesma pasta; feche (concluido) ou arquive (arquivado) um dos dois antes de aprovar o outro (um plano ativo por vez)\n' "$(basename "$1")" "$(basename "$o")"
+    st=$(status_do_cabecalho "$o")
+    case "$st" in
+      aprovado|em-implementacao)
+        printf 'FALHA  %s: o plano %s tambem esta ativo (%s) na mesma pasta; feche (concluido) ou arquive (arquivado) um dos dois antes de aprovar o outro (um plano ativo por vez)\n' "$(basename "$1")" "$(basename "$o")" "$st" ;;
+    esac
   done
   return 0
 }
@@ -1602,7 +1606,7 @@ conferir_alvo() {
       registros "$(dirname "$1")"
       extra=$(conjunto verificar "$(basename "$1")"; comunicados_conjunto "$(basename "$1" .md)") ;;
   esac
-  aprovados=$(outro_aprovado "$1")
+  aprovados=$(outro_ativo "$1")
   if [ -n "$aprovados" ]; then
     extra=$(printf '%s\n%s' "$extra" "$aprovados" | grep .)
   fi

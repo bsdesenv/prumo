@@ -457,6 +457,16 @@ $saida
   ab_conferir() {
     saida=$(sh "$DIR"/verificar-plano.sh "$ab_d/docs/plans/$2.md" 2>&1)
     obtido=$?
+    # Os casos da conferencia conjunta (id, dono, `depois:`) montam dois planos em execucao, o que a regra
+    # `um plano ativo por vez` recusa. Para eles provarem so a conjunta, a linha dessa regra sai da saida e,
+    # sem outra FALHA, o codigo vira 0. Quem prova a regra liga `ab_cru=1` e ve a saida inteira.
+    if [ -z "${ab_cru:-}" ] && printf '%s\n' "$saida" | grep -q 'tambem esta ativo'; then
+      saida=$(printf '%s\n' "$saida" | grep -v 'tambem esta ativo')
+      if ! printf '%s\n' "$saida" | grep -q '^FALHA  '; then
+        obtido=0
+        saida=$(printf '%s\n' "$saida" | grep -v '^plano vermelho: ')
+      fi
+    fi
     faltou=""
     if [ -n "$4" ]; then
       while IFS= read -r linha; do
@@ -624,28 +634,36 @@ AVISO  a.md: ids repetidos com o plano concluido c: T-001"
   ab_conferir depois-concluido-passa b 0 "plano ok: b.md" "FALHA"
   ab_fim
 
-  # um-aprovado-por-pasta: um plano ativo por vez. Dois `aprovado` na mesma pasta reprovam, cada um nomeando o
-  # outro e mandando fechar ou arquivar; o outro `concluido`, `arquivado`, `pendente` ou `proposto`, ou
-  # nenhum outro, nao conta e passa. Os casos acima usam `em-implementacao` (a mesma execucao) para conviver.
+  # um-ativo-por-pasta: um plano ativo por vez. Ativo e `aprovado` ou `em-implementacao`; dois ativos na mesma
+  # pasta, em qualquer combinacao, reprovam, cada um nomeando o outro e mandando fechar ou arquivar. O outro
+  # `concluido`, `arquivado`, `pendente` ou `proposto`, ou nenhum outro, nao conta e passa. Estes casos usam
+  # `ab_cru=1` para ver a saida inteira; os demais isolam a conferencia conjunta (ver o `ab_conferir`).
+  ab_cru=1
   ab_novo
-  ab_plano a aprovado "" "$(ab_tarefa T-001 pendente src/a.ts)"
-  ab_plano b aprovado "" "$(ab_tarefa T-101 pendente src/b.ts)"
-  ab_conferir dois-aprovados a 1 "FALHA  a.md: o plano b.md tambem esta aprovado na mesma pasta; feche (concluido) ou arquive (arquivado)"
-  ab_conferir dois-aprovados b 1 "FALHA  b.md: o plano a.md tambem esta aprovado na mesma pasta; feche (concluido) ou arquive (arquivado)"
-  ab_plano b "concluído em 01/12/2026" "" "$(ab_tarefa T-101 concluida src/b.ts)"
-  ab_conferir aprovado-e-concluido a 0 "plano ok: a.md" "FALHA"
-  ab_plano b arquivado "" "$(ab_tarefa T-101 pendente src/b.ts)"
-  ab_conferir aprovado-e-arquivado a 0 "plano ok: a.md" "FALHA"
-  ab_plano b pendente "" "$(ab_tarefa T-101 pendente src/b.ts)"
-  ab_conferir aprovado-e-pendente a 0 "plano ok: a.md" "FALHA"
-  ab_plano b proposto "" "$(ab_tarefa T-101 pendente src/b.ts)"
-  ab_conferir aprovado-e-proposto a 0 "plano ok: a.md" "FALHA"
+  for dupla in "aprovado aprovado" "aprovado em-implementacao" "em-implementacao aprovado" "em-implementacao em-implementacao"; do
+    set -- $dupla
+    ab_plano a "$1" "" "$(ab_tarefa T-001 pendente src/a.ts)"
+    ab_plano b "$2" "" "$(ab_tarefa T-101 pendente src/b.ts)"
+    ab_conferir "dois-ativos-$1-$2" a 1 "FALHA  a.md: o plano b.md tambem esta ativo ($2) na mesma pasta; feche (concluido) ou arquive (arquivado)"
+    ab_conferir "dois-ativos-$1-$2" b 1 "FALHA  b.md: o plano a.md tambem esta ativo ($1) na mesma pasta; feche (concluido) ou arquive (arquivado)"
+  done
+  for ativo in aprovado em-implementacao; do
+    ab_plano a "$ativo" "" "$(ab_tarefa T-001 pendente src/a.ts)"
+    ab_plano b "concluído em 01/12/2026" "" "$(ab_tarefa T-101 concluida src/b.ts)"
+    ab_conferir "$ativo-e-concluido" a 0 "plano ok: a.md" "FALHA"
+    ab_plano b arquivado "" "$(ab_tarefa T-101 pendente src/b.ts)"
+    ab_conferir "$ativo-e-arquivado" a 0 "plano ok: a.md" "FALHA"
+    ab_plano b pendente "" "$(ab_tarefa T-101 pendente src/b.ts)"
+    ab_conferir "$ativo-e-pendente" a 0 "plano ok: a.md" "FALHA"
+    ab_plano b proposto "" "$(ab_tarefa T-101 pendente src/b.ts)"
+    ab_conferir "$ativo-e-proposto" a 0 "plano ok: a.md" "FALHA"
+    ab_plano b - "" "$(ab_tarefa T-101 pendente src/b.ts)"
+    ab_conferir "$ativo-e-sem-status" a 0 "plano ok: a.md" "FALHA"
+    rm "$ab_d/docs/plans/b.md"
+    ab_conferir "$ativo-sozinho" a 0 "plano ok: a.md" "FALHA"
+  done
   ab_fim
-  ab_novo
-  ab_plano a aprovado "" "$(ab_tarefa T-001 pendente src/a.ts)"
-  ab_conferir aprovado-sozinho a 0 "plano ok: a.md" "FALHA"
-  ab_fim
-
+  ab_cru=
   # depois-no-cabecalho-nao-conta: a prosa `> ... depois: <plano>` no cabecalho nao tira o conflito: so o
   # campo `depois:` do bloco `plano` conta, e os dois reprovam como no conflito sem ordem.
   ab_novo

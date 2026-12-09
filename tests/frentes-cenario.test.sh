@@ -521,7 +521,8 @@ limpar "$A"
 D=$T/ids/docs/plans
 mkdir -p "$D"
 plano_p - > "$D/$P.md"
-plano_2 - T-101 > "$D/$P2.md"
+# Um plano ativo por vez: o segundo, que passa, e proposto; o proposto entra na conferencia conjunta.
+plano_2 - T-101 | sed 's/^> status: em-implementacao$/> status: proposto/' > "$D/$P2.md"
 saida=$(sh "$SCRIPTS/verificar-plano.sh" "$D/$P2.md" 2>&1)
 conferir "id-repetido: ids distintos passam" 0 "$?"
 plano_2 - T-002 > "$D/$P2.md"
@@ -540,7 +541,7 @@ contem "id-repetido: do outro lado, a falha cita o segundo plano" "$P2" "$saida"
 D=$T/changelog/docs/plans
 mkdir -p "$D"
 plano_p - > "$D/$P.md"
-plano_2 - T-101 > "$D/$P2.md"
+plano_2 - T-101 | sed 's/^> status: em-implementacao$/> status: proposto/' > "$D/$P2.md"
 saida=$(sh "$SCRIPTS/verificar-plano.sh" "$D/$P2.md" 2>&1)
 conferir "changelog-compartilhado: o validador passa" 0 "$?"
 sed 's/^compartilhados: src\/comum.ts, CHANGELOG.md$/compartilhados: src\/comum.ts/' "$D/$P.md" > "$D/$P.md.novo"

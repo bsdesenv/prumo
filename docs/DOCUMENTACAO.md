@@ -601,8 +601,9 @@ dois devs ou mais, com a frente 0 concluída, tem prompt faltando, velho ou órf
 citado: o validador recusa um plano em execução enquanto o citado estiver aberto. Um plano só proposto que
 colide com um em execução é o que reprova; o plano em execução não reprova por causa de proposta nova.
 
-**Um plano ativo por vez.** Numa pasta de planos, só um plano tem `status: aprovado`. Ao validar um plano aprovado, o
-`verificar-plano.sh` lê o cabeçalho dos outros `.md` da pasta e, se algum também estiver `aprovado`, sai 1 e nomeia o outro:
+**Um plano ativo por vez.** Numa pasta de planos, só um plano está ativo, e ativo é `status: aprovado` ou
+`em-implementacao`, porque os dois estão em execução. Ao validar um plano ativo, o `verificar-plano.sh` lê o cabeçalho dos
+outros `.md` da pasta e, se algum também estiver ativo, em qualquer combinação dos dois status, sai 1 e nomeia o outro:
 feche (`concluido`) ou arquive (`arquivado`) o atual antes de aprovar o seguinte. Os planos `concluido`, `arquivado`,
 `pendente` e `proposto` não contam.
 
