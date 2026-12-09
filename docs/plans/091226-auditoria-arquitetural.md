@@ -1,10 +1,10 @@
 # Auditoria arquitetural: as travas que deixam passar, o executor que morre no teto e a doc que diverge
 
-> 09/12/2026 · kit `prumo` · arquivo vivo · status: proposto · devs: 1 ·
+> 09/12/2026 · kit `prumo` · arquivo vivo · status: aprovado · devs: 1 ·
 > Nasce da auditoria arquitetural pedida pelo dono em 09/12/2026: 11 dimensões e o princípio "máxima economia de tokens mantendo a qualidade". As provas práticas já rodaram (ver `## Prova prática`); a revisão, a rodada combinada, os juízes e o diferencial final do safety-net terminaram; falta a aprovação do dono.
 > Linha de base: `sh testar.sh`, 88 harnesses verdes.
 
-pode sair: não — plano proposto; nenhuma tarefa iniciada, e a aprovação do dono vem antes.
+pode sair: sim — plano aprovado em 09/12/2026; nenhuma tarefa iniciada; a execução começa com `execute o plano docs/plans/091226-auditoria-arquitetural.md`.
 
 ## Contexto
 
@@ -16,10 +16,10 @@ Este plano reúne os achados julgados, as decisões do dono e as tarefas. Nada d
 
 ## Fora de escopo
 
-- `rm -r` sem `-f` fica fora (D11, recomendação; o dono confirma, QF-003).
-- Mudar código de saída: só documentar (D8, QF-004). Os códigos são contrato público.
+- `rm -r` sem `-f` fica fora (D11; confirmado pelo dono em 09/12/2026, QF-003).
+- Mudar código de saída: só documentar (D8; confirmado pelo dono em 09/12/2026, QF-004). Os códigos são contrato público.
 - O degrau do fable: decidido pelo dono em 09/12/2026 (D13; QF-005 respondida); a T-1814 o implementa.
-- Pipe para shell estreito (D10): só com a decisão do dono (QF-002); a T-1821 não começa antes.
+- Pipe para shell estreito (D10): o dono manteve o desenho principal em 09/12/2026 (QF-002); a T-1821 soma só os casos de substituição.
 - Responsabilidades misturadas (`medir-consumo.py` resumindo, `atualizar.py` com `main` de 271 linhas, `instalar.py` com 50 funções) e o padrão `aplicar=False`: dívida das F2 a F7 do 031226, arquivada pelo dono. Não entra aqui.
 - Próxima rodada, a provar: um mecanismo estrutural para o achado 15, um hook que conta as chamadas do subagente e manda entregar a 90% do teto. A regra em texto reduz o problema, mas não basta, porque o agente não conta as próprias respostas; o hook entra só depois de provado.
 - Achados sem tarefa neste plano, por decisão de escopo ou por nota: 10 (nota, melhor esforço), 20 (`analyze/SKILL.md` sem checagem determinística), 25 (`status:` lido por três regras, só com entrada que nenhum plano real tem) e 27 (tempo do safety-net, não token). O achado 21 (divisão da IMPLEMENT do `pecas/spec/SKILL.md`) está refutado (ver `### Refutados`); não há divisão neste plano.
@@ -30,16 +30,16 @@ Este plano reúne os achados julgados, as decisões do dono e as tarefas. Nada d
 
 - **D1. Na trava só se soma.** Nenhum bloqueio de hoje se perde. A suíte de fixtures fica igual, e cada caso novo fica vermelho no código antigo (mutação). Duas rodadas de juízes sobre o diff das tarefas de trava (T-1816 a T-1821), com o procedimento de `pecas/spec/templates/juiz.md`.
 - **D2. O rm reaproveita o localizador do shred.** O localizador de início de comando da regra do shred (`safety-net.sh:1318-1330`) vira o da regra do rm, e soma `busybox`. Os dois PREFIXOS (`:110` e `:742`) viram um superconjunto.
-- **D3. Conf com erro barra (fecha).** Conf que não carrega barra o comando, com mensagem que cita o arquivo. Igual nos dois runtimes (hook e plugin do OpenCode). O conf só define variáveis, e é lido duas vezes (num subshell para conferir, e de verdade); isso fica escrito na tarefa. Mudança de comportamento: conf com erro passa a barrar todo comando no Claude Code; QF-006.
+- **D3. Conf com erro barra (fecha).** Conf que não carrega barra o comando, com mensagem que cita o arquivo. Igual nos dois runtimes (hook e plugin do OpenCode). O conf só define variáveis, e é lido duas vezes (num subshell para conferir, e de verdade); isso fica escrito na tarefa. Mudança de comportamento: conf com erro passa a barrar todo comando no Claude Code; confirmada pelo dono em 09/12/2026 (QF-006).
 - **D4. Executor com regra de orçamento.** O executor ganha a regra no corpo: perto do teto, para e entrega com `NÃO CONFERIDO`. O modelo de prompt ganha a linha `Orçamento`. O `roteamento.md:125` passa a dizer o que o runtime faz (o teto encerra sem relatório).
 - **D5. A busca que passa se ensina.** A busca que passa se ensina (`git grep`, ou `grep -rn --exclude-dir=.claude`). A trava e o log não mudam.
 - **D6. Um gravador atômico único** no `instalador/borda` para o `settings.json` e os JSON do projeto. O do remover passa a usá-lo.
 - **D7. Modelos por degrau com teste de coerência.** Os hooks não importam `instalador/`, então o teste lê as listas. Para o fable, vale a decisão D13: ele ganha degrau (T-1814), com a queda para o opus, e `tests/modelos-coerencia.test.py` amarra as listas.
 - **D8. Códigos de saída só documentados.** Contrato público: a documentação diz o que cada código quer dizer, sem mudar nenhum.
 - **D9. SKILL.md: medir antes.** O medidor passa a mostrar a linha SKILLS, que conta cargas pela ferramenta Skill (T-1815). Os prompts e a divisão da skill não são tarefa deste plano (achado 21 refutado).
-- **D10. Pipe para shell estreito é decisão do dono.** Vai contra o só somar. A prova roda os dois desenhos (T-1821). Recomenda-se manter o principal (0 perdas); pendente, QF-002.
+- **D10. Pipe para shell estreito é decisão do dono.** Vai contra o só somar. A prova roda os dois desenhos (T-1821). O dono manteve o principal (0 perdas) em 09/12/2026 (QF-002).
 - **D13. Fable: degrau com queda para o opus (QF-005, respondida pelo dono em 09/12/2026).** O Prumo é público, e o fable vale para quem tem; nunca é padrão; quando chamado e indisponível, cai para o opus, em último caso; a queda parte da escolha feita no instalador. O desenho e as provas estão na T-1814.
-- **D11. `rm -r` sem `-f` fica fora.** Recomendação; o dono confirma (QF-003).
+- **D11. `rm -r` sem `-f` fica fora.** Confirmado pelo dono em 09/12/2026 (QF-003).
 - **D12. Ordem do menor risco ao maior.** Reformatação nunca no mesmo diff de lógica. Mudança que toca `spec/` leva a doc ou `Spec-OK:` no commit.
 
 ---
@@ -339,7 +339,7 @@ Verificação:
 
 - **Dado** que `safety-net.sh:1395` barra `grep -nE 'curl|wget' backup.sh` como pipe para shell (falso positivo), e que o pipe real segue barrado
 - **Quando** o hook roda o desenho principal e o estreito (D10), e os casos de substituição do item 5 do incremento
-- **Então** `bash <(curl …)`, `sh -c "$(curl …)"` e `eval "$(curl …)"` barram nos dois desenhos; no principal, o falso positivo segue barrado e o pipe real também; no estreito, o falso positivo passa e 15 bloqueios reais se perdem. O dono decide (QF-002)
+- **Então** `bash <(curl …)`, `sh -c "$(curl …)"` e `eval "$(curl …)"` barram nos dois desenhos; no principal, o falso positivo segue barrado e o pipe real também; no estreito, o falso positivo passa e 15 bloqueios reais se perdem. O dono decidiu pelo principal em 09/12/2026 (QF-002)
 
 Verificação:
 1. `sh pecas/claude/hooks/safety-net.test.sh`
@@ -374,14 +374,14 @@ Verificação:
 
 | ID | Pergunta | Status | Resposta |
 |---|---|---|---|
-| QF-001 | Aprovar este plano, com as etapas e a ordem do D12 | aberta | |
-| QF-002 | A T-1821 (pipe para shell estreito, D10) entra? Seis classes, quinze perdas; recomendado manter o principal (0 perdas; o falso positivo fica barrado, com desvio por `git grep`) | aberta | |
-| QF-003 | `rm -r` sem `-f` fica fora (D11)? | aberta | |
-| QF-004 | Códigos de saída só documentados, sem mudar (D8)? | aberta | |
-| QF-006 | A conf com erro passa a barrar todo comando no Claude Code (T-1818; hoje passa, e o OpenCode já barra)? Mudança de comportamento do dia a dia | aberta | |
-| QF-007 | O aviso-contexto deixa de injetar em turno de notificação de tarefa (T-1822)? A repetição por prompt é decisão do 051226-1 | aberta | |
-| QF-008 | Os três juízes desta rodada (travas, coerência e fable) rodaram no mesmo modelo do autor: aceitar, ou repetir com outro modelo? | aberta | |
-| QF-009 | Apagar as pastas `.safety-net-arvore.*` e `.safety-net-repo.*` deixadas na raiz do kit em 04/12/2026 (sobra de rodada interrompida, ignorada pelo git)? O achado 28 propõe criá-las sob o TMPDIR | aberta | |
+| QF-001 | Aprovar este plano, com as etapas e a ordem do D12 | respondida | sim, em 09/12/2026: aprovado, com as etapas e a ordem do D12 |
+| QF-002 | A T-1821 (pipe para shell estreito, D10) entra? Seis classes, quinze perdas; recomendado manter o principal (0 perdas; o falso positivo fica barrado, com desvio por `git grep`) | respondida | não entra: fica o desenho principal (0 perdas); a T-1821 soma só os casos de substituição |
+| QF-003 | `rm -r` sem `-f` fica fora (D11)? | respondida | sim, fica fora (D11) |
+| QF-004 | Códigos de saída só documentados, sem mudar (D8)? | respondida | sim, só documentar (D8) |
+| QF-006 | A conf com erro passa a barrar todo comando no Claude Code (T-1818; hoje passa, e o OpenCode já barra)? Mudança de comportamento do dia a dia | respondida | sim: barra nos dois runtimes (D3); o CHANGELOG a marca como mudança de comportamento |
+| QF-007 | O aviso-contexto deixa de injetar em turno de notificação de tarefa (T-1822)? A repetição por prompt é decisão do 051226-1 | respondida | sim: deixa de injetar (T-1822) |
+| QF-008 | Os três juízes desta rodada (travas, coerência e fable) rodaram no mesmo modelo do autor: aceitar, ou repetir com outro modelo? | respondida | aceitos: as lentes diferem e as provas rodaram; o juízo de trava da execução segue o painel (D1) |
+| QF-009 | Apagar as pastas `.safety-net-arvore.*` e `.safety-net-repo.*` deixadas na raiz do kit em 04/12/2026 (sobra de rodada interrompida, ignorada pelo git)? O achado 28 propõe criá-las sob o TMPDIR | respondida | sim: apagadas em 09/12/2026; criá-las sob o TMPDIR (achado 28) fica sem tarefa neste plano |
 
 ---
 
@@ -391,7 +391,7 @@ Verificação:
 limite: 3
 devs: 1
 justificativa: 24 tarefas em 14 níveis, na ordem do menor risco ao maior (D12), porque as travas (T-1816 a T-1821) escrevem o mesmo safety-net.sh e saem em série de propósito; a etapa 1 tem 6 tarefas e roda em duas levas de 3 pelo limite; o gargalo é o juízo de duas rodadas por diff de trava (D1), não o número de agentes
-parada: a etapa seguinte não começa antes da prova da anterior; a T-1821 só muda o pipe com a decisão do dono (QF-002); os casos de substituição entram em qualquer desenho; o fable ganha degrau por decisão do dono (D13, T-1814), com a queda para o opus; e o fecho, com a tag, só depois do CI nas três rodadas conferido pelo gh
+parada: a etapa seguinte não começa antes da prova da anterior; a T-1821 não muda o pipe (o dono manteve o principal, QF-002) e soma os casos de substituição; o fable ganha degrau por decisão do dono (D13, T-1814), com a queda para o opus; e o fecho, com a tag, só depois do CI nas três rodadas conferido pelo gh
 
 ### T-1800 — A doc manda rodar o comando que existe [pendente]
 - refs: AC-1800
@@ -664,7 +664,7 @@ parada: a etapa seguinte não começa antes da prova da anterior; a T-1821 só m
 - prova: principal (o hook atual): o falso positivo `grep -nE 'curl|wget' backup.sh` segue barrado, e o pipe real também; estreito: o falso positivo passa, mas perde 15 bloqueios reais em seis classes (juiz-travas.txt, 8), entre eles `ssh host 'curl … | sh'`, `su -c`, `docker exec c bash -lc 'curl … | sh'` e pipe dentro de then, do e while; e soma `| zsh` e `| dash`; recomendação: o principal, com 0 perdas e o desvio por `git grep` (AC-1811)
 - verifica: sh pecas/claude/hooks/safety-net.test.sh
 - executor: pleno
-- decidir: pergunta: manter o desenho principal (0 perdas; falso positivo barrado, com desvio por `git grep`) | o desenho estreito (perde 15 bloqueios reais, passa o falso positivo, soma `| zsh` e `| dash`), escolhido pelo dono (QF-002)
+- decidir: trava: como somar ao desenho principal os casos de substituição do item 5 do incremento (o curl por substituição de processo, por `sh -c` e por `eval`), sem mexer no pipe; o dono manteve o principal em 09/12/2026 (QF-002)
 
 ### T-1822 — O aviso de contexto ignora a notificação de tarefa [pendente]
 - refs: AC-1822
@@ -765,7 +765,7 @@ Juízes:
 - Coerência: aceita com ressalva. T-1813 aceita; T-1811, T-1815 e T-1821 aceitam com ressalva. As ressalvas estão absorvidas nesta revisão.
 - Travas, rodada 1: perda de bloqueio, falso positivo, OpenCode e mutação aceitos; conf, portabilidade e latência aceitos com ressalva; pipe estreito recusado como descrito. As ressalvas de conf e as lacunas foram fechadas pelo incremento.
 - Travas, rodada 2: item 1 aceito com ressalva, itens 2 a 6 aceitos pelas fixtures e pelo node; o diferencial completo veio depois (`provas/diferencial-final.txt`): 0 perdas reais em 14.922 casos por versão, e a prova das travas está fechada. O juízo de trava sobre o diff da execução segue o painel (D1).
-- Juízes desta rodada: 3 (travas, coerência e fable), todos no mesmo modelo do autor; QF-008 segue. A conferência dos 2 CORRIGE do fable foi feita pela prova do autor sobre os casos do juiz, não por um quarto juiz, porque o limite é 3 sem OK do dono.
+- Juízes desta rodada: 3 (travas, coerência e fable), todos no mesmo modelo do autor; QF-008: o dono os aceitou em 09/12/2026. A conferência dos 2 CORRIGE do fable foi feita pela prova do autor sobre os casos do juiz, não por um quarto juiz, porque o limite é 3 sem OK do dono.
 
 ## Fecho
 
