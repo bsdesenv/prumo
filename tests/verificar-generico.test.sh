@@ -366,6 +366,90 @@ conferir "commits: a exceção de outro arquivo não isenta" 1 $?
 git rm -q outro.md verificar-generico.permitidos; git commit -q -m "docs: limpo"
 sem_lista
 
+# --- a mensagem crua: o --commits e a tag conferem o texto como ele foi guardado. Só o commit-msg filtra
+# as linhas de comentário e o que vem depois da tesoura, porque só ele recebe o modelo do editor.
+repo crua
+lista 'zorbax'
+echo a > a.md; git add -A; git commit -q -m "docs: a"
+base=$(git rev-parse HEAD)
+echo b > b.md; git add -A; git commit -q -m 'docs: b' -m '# Zorbax'
+sh verificar-generico.sh --commits "$base..HEAD" > "$T/out" 2> "$T/err"
+conferir "crua: o termo numa linha # da mensagem guardada reprova na faixa" 1 $?
+! grep -qi 'zorbax' "$T/out" "$T/err"
+conferir "crua: o achado não traz o termo" 0 $?
+base=$(git rev-parse HEAD)
+echo c > c.md; git add -A; git commit -q -m 'docs: c' -m '# ------------------------ >8 ------------------------' -m 'Zorbax'
+sh verificar-generico.sh --commits "$base..HEAD" > "$T/out" 2> "$T/err"
+conferir "crua: o termo depois da tesoura, na mensagem guardada, reprova na faixa" 1 $?
+conferir "crua: o commit-msg segue filtrando a linha # do modelo do editor" 0 "$(mensagem 'docs: x\n\n# Zorbax\n')"
+sh verificar-generico.sh --mensagem-crua "$T/msg" > "$T/out" 2> "$T/err"
+conferir "crua: o --mensagem-crua confere a linha # (a tag)" 1 $?
+sh verificar-generico.sh --mensagem-crua > "$T/out" 2> "$T/err"
+conferir "crua: o --mensagem-crua sem arquivo barra com 2" 2 $?
+sem_lista
+
+# --- commit de merge: a mensagem e a árvore dele contam, e o arquivo que ele soma sozinho também
+repo merge
+lista 'zorbax'
+echo a > a.md; git add -A; git commit -q -m "docs: a"
+base=$(git rev-parse HEAD)
+git checkout -q -b lado; echo l > l.md; git add -A; git commit -q -m "docs: l"
+git checkout -q main; echo m > m.md; git add -A; git commit -q -m "docs: m"
+git merge -q --no-ff -m 'merge: Zorbax' lado > /dev/null 2>&1
+sh verificar-generico.sh --commits "$base..HEAD" > "$T/out" 2> "$T/err"
+conferir "merge: o termo na mensagem do commit de merge reprova" 1 $?
+! grep -qi 'zorbax' "$T/out" "$T/err"
+conferir "merge: o achado não traz o termo" 0 $?
+git reset -q --hard HEAD~1
+git merge -q --no-commit --no-ff lado > /dev/null 2>&1
+echo "Projeto Zorbax" > soma.md; git add -A; git commit -q -m 'merge: lado'
+sh verificar-generico.sh --commits "$base..HEAD" > "$T/out" 2> "$T/err"
+conferir "merge: o arquivo com termo somado no merge reprova" 1 $?
+grep -q ':soma.md:1: termo da lista local' "$T/out"
+conferir "merge: o achado diz o arquivo do merge" 0 $?
+git reset -q --hard HEAD~1
+git merge -q --no-ff -m 'merge: lado' lado > /dev/null 2>&1
+sh verificar-generico.sh --commits "$base..HEAD" > "$T/out" 2> "$T/err"
+conferir "merge: o merge limpo passa" 0 $?
+sem_lista
+
+# --- a exceção do arquivo público não cala o termo: a exceção de termo mora só na lista local
+repo termo-publico
+lista 'zorbax'
+echo "Projeto Zorbax" > doc.md; git add -A
+printf '%s\n' '*.md:[[:alnum:]]+' > verificar-generico.permitidos
+conferir "público: a exceção do arquivo não cala o termo de um .md" 1 "$(arvore)"
+grep -q '^doc.md:1: termo da lista local: linha 1 da lista' "$T/out"
+conferir "público: o achado de termo segue dizendo a linha da lista" 0 $?
+echo "contato: $real" > doc.md; git add -A
+conferir "público: o arquivo público segue valendo para os padrões genéricos" 0 "$(arvore)"
+echo "Projeto Zorbax" > doc.md; git add -A
+printf 'permitido:*.md:Zorbax\n' >> "$LISTA"
+conferir "público: a exceção da lista local segue calando o termo" 0 "$(arvore)"
+sem_lista
+
+# --- arquivo binário: o NUL não esconde o termo, na árvore, no commit e no histórico
+repo binario
+lista 'zorbax'
+printf 'cabecalho\000Projeto Zorbax\n' > dado.bin; git add -A
+conferir "binário: o termo num arquivo com NUL reprova na árvore" 1 "$(arvore)"
+grep -q '^dado.bin:1: termo da lista local: linha 1 da lista' "$T/out"
+conferir "binário: o achado diz o arquivo e a linha da lista" 0 $?
+! grep -qi 'zorbax' "$T/out" "$T/err"
+conferir "binário: o achado não traz o termo" 0 $?
+git commit -q -m "docs: bin"
+sh verificar-generico.sh --commit HEAD > "$T/out" 2> "$T/err"
+conferir "binário: o termo num arquivo com NUL reprova no commit" 1 $?
+mkdir -p "$T/hb/objetos"
+hb=$(printf 'f%.0s' $(seq 40))
+printf 'cabecalho\000Projeto Zorbax\n' > "$T/hb/objetos/$hb"
+printf '{"formato": 1, "pecas": {"x.bin": {"atual": "%s", "historico": ["%s"]}}}\n' "$hb" "$hb" > "$T/hb/pecas.json"
+sh verificar-generico.sh --historico "$T/hb" > "$T/out" 2> "$T/err"
+conferir "binário: o termo num objeto com NUL reprova no histórico" 1 $?
+git rm -q dado.bin; printf 'cabecalho\000limpo\n' > limpo.bin; git add -A
+conferir "binário: o arquivo com NUL sem achado passa" 0 "$(arvore)"
+sem_lista
+
 # --- histórico do pacote: cada versão no caminho de origem, só o objeto que o pacote leva
 repo historico
 a=$(printf 'a%.0s' $(seq 40)); b=$(printf 'b%.0s' $(seq 40)); c=$(printf 'c%.0s' $(seq 40))

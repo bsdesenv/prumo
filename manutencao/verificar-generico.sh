@@ -24,7 +24,10 @@
 #
 # Uso, de dentro do repositório:
 #   sh manutencao/verificar-generico.sh                      a árvore que vai ao commit (o índice)
-#   sh manutencao/verificar-generico.sh --mensagem ARQUIVO   uma mensagem de commit
+#   sh manutencao/verificar-generico.sh --mensagem ARQUIVO   uma mensagem de commit, como o git a entrega
+#                                         ao commit-msg: sem as linhas # e sem o que vem depois da tesoura
+#   sh manutencao/verificar-generico.sh --mensagem-crua ARQUIVO  uma mensagem como foi guardada (a de cada
+#                                         commit da faixa e o corpo da tag): nenhuma linha fica de fora
 #   sh manutencao/verificar-generico.sh --commits FAIXA...   a mensagem e a árvore de cada commit da faixa
 #                                         (argumentos do git rev-list; o CI, a cada push, e o pre-push)
 #   sh manutencao/verificar-generico.sh --commit REV         a árvore de um commit
@@ -63,8 +66,10 @@ ORGAO='[A-Za-z0-9-]+\.(gov|edu|jus|leg|mil|mp|def)\.br'
 EXEMPLO='(^|\.)(example\.(com|org|net)|example|test|invalid|localhost)$'
 
 modo=arvore
+crua=0  # 1 na mensagem guardada: o filtro de comentário e de tesoura é só da que o git entrega ao commit-msg
 case "${1:-}" in
   --mensagem) [ -r "${2:-}" ] || falhar "uso: sh manutencao/verificar-generico.sh --mensagem ARQUIVO"; modo=mensagem ;;
+  --mensagem-crua) [ -r "${2:-}" ] || falhar "uso: sh manutencao/verificar-generico.sh --mensagem-crua ARQUIVO"; modo=mensagem; crua=1 ;;
   --commits) [ -n "${2:-}" ] || falhar "uso: sh manutencao/verificar-generico.sh --commits FAIXA..."; modo=commits ;;
   --commit)
     [ -n "${2:-}" ] || falhar "uso: sh manutencao/verificar-generico.sh --commit REV"
@@ -77,7 +82,7 @@ case "${1:-}" in
     [ -f "$pasta/pecas.json" ] || falhar "sem $pasta/pecas.json: rode python3 manutencao/gerar-historico.py antes" ;;
   --tem-lista) modo=tem-lista ;;
   '') ;;
-  *) falhar "uso: sh manutencao/verificar-generico.sh [--mensagem ARQUIVO | --commits FAIXA... | --commit REV | --historico [PASTA] | --tem-lista]" ;;
+  *) falhar "uso: sh manutencao/verificar-generico.sh [--mensagem ARQUIVO | --mensagem-crua ARQUIVO | --commits FAIXA... | --commit REV | --historico [PASTA] | --tem-lista]" ;;
 esac
 # O --tem-lista responde só pelo código de saída: o que a trava diria a seguir não aparece.
 [ "$modo" = tem-lista ] && exec 2> /dev/null
@@ -218,17 +223,18 @@ fora_da_lista() {
   return 0
 }
 
-# Cada commit da faixa passa pelo modo --mensagem e pelo --commit; o achado sai com o commit na frente.
+# Cada commit da faixa passa pelo modo --mensagem-crua e pelo --commit; o achado sai com o commit na frente.
+# A faixa inclui os commits de merge: a mensagem e a árvore deles contam como as dos outros.
 if [ "$modo" = commits ]; then
   shift
-  shas=$(git rev-list --no-merges "$@" 2>&1) || falhar "a faixa de commits não se lê: $shas"
+  shas=$(git rev-list "$@" 2>&1) || falhar "a faixa de commits não se lê: $shas"
   pior=0
   fora_da_lista && pior=1
   : > "$tmp/err"
   for c in $shas; do
     curto=$(git rev-parse --short "$c")
     git log -1 --format=%B "$c" > "$tmp/msg" || falhar "a mensagem de $c não se lê"
-    sh "$eu" --mensagem "$tmp/msg" > "$tmp/out" 2>> "$tmp/err"
+    sh "$eu" --mensagem-crua "$tmp/msg" > "$tmp/out" 2>> "$tmp/err"
     st=$?
     sed "s/^(mensagem)/$curto/" "$tmp/out"
     [ $st -gt $pior ] && pior=$st
@@ -259,9 +265,14 @@ PY
 fi
 
 # A mensagem que o git entrega ao commit-msg traz comentários e, com `commit -v`, o diff depois da
-# tesoura; nada disso vai para o commit.
+# tesoura; nada disso vai para o commit. A mensagem já guardada (cada commit da faixa, o corpo da tag) não
+# passa por este filtro: a linha # que ela traz é texto publicado.
 if [ "$modo" = mensagem ]; then
-  awk '/^# -+ >8 -+$/ { exit } /^#/ { next } { print }' "$2" > "$tmp/mensagem"
+  if [ "$crua" = 1 ]; then
+    cp "$2" "$tmp/mensagem"
+  else
+    awk '/^# -+ >8 -+$/ { exit } /^#/ { next } { print }' "$2" > "$tmp/mensagem"
+  fi
 fi
 
 # O arquivo de exceções fica fora da busca de padrões. Só a camada de termos o lê: nenhum termo pode estar nele.
@@ -270,17 +281,18 @@ excl=":(exclude)$PERMITIDOS"
 # Imprime "arquivo:linha:conteúdo" de cada linha que bate; o código de saída é o do grep.
 buscar() {
   case $modo in
-    arvore) git grep --cached -I -n -E "$@" -- . $excl ;;
+    arvore) git grep --cached -a -n -E "$@" -- . $excl ;;
     commit)
-      git grep -I -n -E "$@" "$rev" -- . $excl > "$tmp/linhas"
+      git grep -a -n -E "$@" "$rev" -- . $excl > "$tmp/linhas"
       st=$?
-      cut -c$((${#rev} + 2))- "$tmp/linhas"  # o git grep de um commit põe "rev:" na frente do arquivo
+      tr -d '\000' < "$tmp/linhas" | cut -c$((${#rev} + 2))-  # o git grep de um commit põe "rev:" na frente do arquivo
       return $st ;;
     historico)
       st=1
       while IFS='	' read -r origem h; do
-        grep -I -n -E "$@" -- "$pasta/objetos/$h" > "$tmp/linhas"
+        grep -a -n -E "$@" -- "$pasta/objetos/$h" > "$tmp/bruto_h"
         s=$?
+        tr -d '\000' < "$tmp/bruto_h" > "$tmp/linhas"  # o NUL não é texto: sai antes de a linha passar pelo shell
         [ $s -le 1 ] || return $s
         [ $s -eq 0 ] || continue
         st=0
@@ -298,8 +310,9 @@ buscar() {
 coletar() {
   motivo=$1
   shift
-  saida=$(buscar "$@" 2>&1)
+  buscar "$@" > "$tmp/bruto" 2>&1
   st=$?
+  saida=$(tr -d '\000' < "$tmp/bruto")
   [ $st -le 1 ] || falhar "a busca de $motivo não rodou: $saida"
   [ $st -eq 0 ] && printf '%s\n' "$saida" | awk -v m="$motivo" '{ print m "\t" $0 }' >> "$tmp/achados"
   return 0
@@ -382,9 +395,10 @@ while IFS='	' read -r motivo resto; do
   txt=${r#*:}
   caminho=$arq
   [ "$modo" = historico ] && caminho=${arq%@*}  # a exceção vale pelo caminho de origem da versão
-  # O termo que está no próprio arquivo de exceções não é calado por ele: só as exceções de termo da lista valem.
+  # O achado de termo não é calado pelo arquivo público de exceções, em arquivo nenhum: só as exceções de
+  # termo da lista local valem. O arquivo público segue valendo para os padrões genéricos.
   fonte=$tmp/todas
-  [ "$arq" = "$PERMITIDOS" ] && [ "$motivo" = "termo da lista local" ] && fonte=$tmp/regras_lista
+  [ "$motivo" = "termo da lista local" ] && fonte=$tmp/regras_lista
   sobra=$(sem_permitidos "$caminho" "$txt" "$fonte") || falhar "a exceção de $PERMITIDOS não se aplicou em $arq:$lin"
   acusa "$motivo" "$sobra" || continue
   nlista=
