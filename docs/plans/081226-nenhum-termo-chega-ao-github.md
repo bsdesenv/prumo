@@ -450,7 +450,7 @@ depois: 071226-cada-sinal-ensina-o-plano
 justificativa: 7 tarefas; o script de conversão (T-1714) vem primeiro, porque o dono o roda na lista real antes da trava (T-1708), que depende dele e leva o arquivo público limpo no commit; o pre-push, a conferência do testar.sh e o preparo e a publicação dependem da trava; o safety-net e a documentação escrevem arquivos disjuntos e saem na primeira etapa
 parada: antes da T-1708, o dono decide sobre os termos do arquivo público, porque o commit dela tira essas linhas e o diff mostraria no GitHub quais eram termo (a se forem sensíveis, o D6 roda antes e a T-1708 só sobe depois dele; b se não forem, o dono registra no plano, sem citar os termos, por que não são sensíveis); com a etapa 1 já enviada e a origin/desenv em dia, o dono roda o script de conversão na lista real; do script ao commit da T-1708 não entra commit nenhum (comunicado, emenda, nota da parada e o registro do (b) sobem antes do script ou entram num commit depois do da T-1708), porque um commit nesse intervalo leva o arquivo antigo na árvore e o pre-push com a trava nova recusa o envio; sem uma das duas decisões a T-1708 não sobe, e a etapa 2 é só ela
 
-### T-1708 — Sem lista, a trava recusa, o modo só padrões vale no CI de PR, a exceção de termo vem da lista privada, e a trava nunca imprime o texto casado [pendente]
+### T-1708 — Sem lista, a trava recusa, o modo só padrões vale no CI de PR, a exceção de termo vem da lista privada, e a trava nunca imprime o texto casado [concluida]
 - refs: AC-1708, AC-1709, AC-1716, AC-1717, AC-1718
 - depende: T-1714
 - motivo_depende: o teste da trava usa o script de conversão, e o dono o roda na lista real antes desta tarefa, que leva o arquivo público limpo no commit

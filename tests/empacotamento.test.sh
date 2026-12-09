@@ -21,6 +21,9 @@ mkdir -p "$HOME" "$T/cache" "$T/pack"
 git config --global user.name Teste
 git config --global user.email teste@example.com
 git config --global init.defaultBranch main
+# A lista de termos é inventada e vem só da chave prumo.termos, na configuração isolada (D1).
+printf 'termo-de-teste\n' > "$T/termos-proibidos"
+git config --global prumo.termos "$T/termos-proibidos"
 PKG=${EMPACOTAMENTO_PACKAGE_JSON:-$KIT/package.json}
 GERADOR=${EMPACOTAMENTO_GERADOR:-$KIT/manutencao/gerar-historico.py}
 REMOCAO=${EMPACOTAMENTO_REMOCAO:-$KIT/instalador/remocao.py}
@@ -63,6 +66,8 @@ conferir "package.json, LICENSE e bin do working tree por cima" 0 0
 # O gerador do histórico e o remover, também do working tree: são o que o pacote leva e o que roda nele.
 # Depois do commit o HEAD já é isto; antes, o clone ainda teria a versão anterior.
 cp "$GERADOR" "$T/kit/manutencao/gerar-historico.py"
+# A trava de genérico, também do working tree: o prepack do gerador a roda sobre o histórico.
+cp "$KIT/manutencao/verificar-generico.sh" "$T/kit/manutencao/verificar-generico.sh"
 cp "$REMOCAO" "$T/kit/instalador/remocao.py"
 
 # Uma versão antiga de peça com e-mail real, retida: o hash fica no histórico, o conteúdo não vai ao

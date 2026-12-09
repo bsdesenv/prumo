@@ -25,12 +25,16 @@ export HOME="$T/home" GIT_CONFIG_GLOBAL="$T/gitconfig" GIT_CONFIG_NOSYSTEM=1
 export npm_config_cache="$T/cache" npm_config_userconfig="$T/npmrc"
 export npm_config_update_notifier=false npm_config_audit=false npm_config_fund=false
 export npm_config_loglevel=error
-unset PRUMO
+# O só-padrões e o CI do ambiente de quem roda não entram: a trava lê a lista da configuração isolada.
+unset PRUMO PRUMO_SO_PADROES GITHUB_ACTIONS GITHUB_EVENT_NAME
 mkdir -p "$HOME" "$T/cache" "$T/pack-antigo" "$T/pack-novo"
 : > "$T/npmrc"
 git config --global user.name Teste
 git config --global user.email teste@example.com
 git config --global init.defaultBranch main
+# A lista de termos é inventada e vem só da chave prumo.termos, na configuração isolada (D1).
+printf 'termo-de-teste\n' > "$T/termos-proibidos"
+git config --global prumo.termos "$T/termos-proibidos"
 ATUALIZAR=${ATUALIZACAO_ATUALIZAR:-$KIT/atualizar.py}
 MAQUINA=${ATUALIZACAO_MAQUINA:-$KIT/maquina.json}
 

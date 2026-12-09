@@ -19,6 +19,7 @@ sem um hook no settings.json escrito. Os tres reprovam.
 """
 import concurrent.futures
 import copy
+import atexit
 import difflib
 import fcntl
 import hashlib
@@ -44,7 +45,20 @@ AQUI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TEMP_CURTA = os.path.realpath("/tmp") if os.path.isdir("/tmp") else os.path.realpath(tempfile.gettempdir())
 tempfile.tempdir = TEMP_CURTA
 os.environ["TMPDIR"] = TEMP_CURTA
-BASE = os.path.join(AQUI, "tests", "atualizar-caracterizacao", "base.py")
+# O gerador do historico roda a trava de generico: a lista de termos vem so da chave prumo.termos, inventada,
+# na configuracao isolada (D1). A config global da maquina, com a lista real, nao entra no teste.
+CFG_TESTE = tempfile.mkdtemp(prefix="prumo-cfg-")
+atexit.register(shutil.rmtree, CFG_TESTE, True)
+with open(os.path.join(CFG_TESTE, "gitconfig"), "w"):
+    pass
+with open(os.path.join(CFG_TESTE, "termos-proibidos"), "w") as f:
+    f.write("termo-de-teste\n")
+os.environ.update(GIT_CONFIG_GLOBAL=os.path.join(CFG_TESTE, "gitconfig"), GIT_CONFIG_NOSYSTEM="1",
+                  GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="prumo.termos",
+                  GIT_CONFIG_VALUE_0=os.path.join(CFG_TESTE, "termos-proibidos"))
+for var in ("PRUMO_SO_PADROES", "GITHUB_ACTIONS", "GITHUB_EVENT_NAME"):
+    os.environ.pop(var, None)
+BASE =os.path.join(AQUI, "tests", "atualizar-caracterizacao", "base.py")
 ATUAL = os.path.join(AQUI, "atualizar.py")
 BLOB_DA_BASE = "e4a93c60cf7456a5ae5ea69a7dbff8dfac9afac9"  # git rev-parse 9c3af29:atualizar.py
 falhas = []

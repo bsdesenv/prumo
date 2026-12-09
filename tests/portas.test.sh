@@ -21,6 +21,9 @@ mkdir -p "$HOME" "$T/cache"
 git config --global user.name Teste
 git config --global user.email teste@example.com
 git config --global init.defaultBranch main
+# A lista de termos é inventada e vem só da chave prumo.termos, na configuração isolada (D1).
+printf 'termo-de-teste\n' > "$T/termos-proibidos"
+git config --global prumo.termos "$T/termos-proibidos"
 ok=0
 falhas=0
 conferir() {
@@ -46,7 +49,7 @@ if [ "$r" -ne 0 ] || [ ! -d "$T/kit/.git" ]; then
   sed 's/^/       /' "$T/clone.err"
   resumir
 fi
-for f in instalar.py atualizar.py maquina.json manutencao/gerar-historico.py; do
+for f in instalar.py atualizar.py maquina.json manutencao/gerar-historico.py manutencao/verificar-generico.sh; do
   cp "$KIT/$f" "$T/kit/$f"
 done
 rm -rf "$T/kit/instalador" "$T/kit/bin"

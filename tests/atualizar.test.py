@@ -7,6 +7,7 @@ pasta lista o que sobrou, e que o diagnostico nao escreve nada. E que a adaptaca
 --portada nao e escudo: a mudanca do kit entra por merge, o conflito para o grupo, e a edicao
 posterior reabre a editada.
 """
+import atexit
 import hashlib
 import json
 import os
@@ -21,6 +22,19 @@ import tempfile
 AQUI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # O produto resolve o caminho do projeto (realpath); no macOS o TMPDIR passa pelo link /var.
 tempfile.tempdir = os.path.realpath(tempfile.gettempdir())
+# O gerador do historico roda a trava de generico: a lista de termos vem so da chave prumo.termos, inventada,
+# na configuracao isolada (D1). A config global da maquina, com a lista real, nao entra no teste.
+CFG_TESTE = tempfile.mkdtemp(prefix="prumo-cfg-")
+atexit.register(shutil.rmtree, CFG_TESTE, True)
+with open(os.path.join(CFG_TESTE, "gitconfig"), "w"):
+    pass
+with open(os.path.join(CFG_TESTE, "termos-proibidos"), "w") as f:
+    f.write("termo-de-teste\n")
+os.environ.update(GIT_CONFIG_GLOBAL=os.path.join(CFG_TESTE, "gitconfig"), GIT_CONFIG_NOSYSTEM="1",
+                  GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="prumo.termos",
+                  GIT_CONFIG_VALUE_0=os.path.join(CFG_TESTE, "termos-proibidos"))
+for var in ("PRUMO_SO_PADROES", "GITHUB_ACTIONS", "GITHUB_EVENT_NAME"):
+    os.environ.pop(var, None)
 falhas = []
 # O mesmo roteiro roda duas vezes: no kit com git (o clone) e, num processo filho, no kit sem .git e com
 # historico/ (o pacote do npm). Os cenarios sao os mesmos, so o kit falso muda de forma.

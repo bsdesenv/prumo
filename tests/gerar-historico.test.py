@@ -10,6 +10,7 @@ E prova a trava de generico no historico: versao atual com achado sai 1; versao 
 listando o hash, sem repetir o trecho, ate o hash entrar no historico-retido, que tira o conteudo e
 deixa o hash; a lista local acha o termo que a camada de padroes nao ve; sem a trava, sai 1.
 """
+import importlib.util
 import json
 import os
 import shutil
@@ -76,6 +77,16 @@ with tempfile.TemporaryDirectory() as tmp:
     # Sem GIT_* herdado (um hook pode trazer GIT_INDEX_FILE) e sem a config do usuario.
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_") and k != "XDG_CONFIG_HOME"}
     env.update(HOME=home, GIT_CONFIG_GLOBAL=cfg, GIT_CONFIG_NOSYSTEM="1")
+    # O modo do CI de pull request nao entra: a trava confere com a lista, como no prepack da maquina.
+    for var in ("PRUMO_SO_PADROES", "GITHUB_ACTIONS", "GITHUB_EVENT_NAME"):
+        env.pop(var, None)
+    # A lista de termos vem so da chave prumo.termos, na configuracao isolada, com um termo inventado.
+    # O caso sem a chave usa env_sem_chave.
+    lista = os.path.join(tmp, "termos-proibidos")
+    escrever(lista, "termo-de-teste\n")
+    env.update(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="prumo.termos", GIT_CONFIG_VALUE_0=lista)
+    env_sem_chave = {k: v for k, v in env.items()
+                     if k not in ("GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_0", "GIT_CONFIG_VALUE_0")}
 
     kit = os.path.join(tmp, "kit")
     os.makedirs(kit)
@@ -196,14 +207,33 @@ with tempfile.TemporaryDirectory() as tmp:
     escrever(os.path.join(kit, "novo.md"), "linha 1\nlinha 2\nlinha 3\nlinha 4\nlinha 5\n")
     commit(kit, env, "novo.md sem termo")
     termo = git(kit, env, "rev-parse", "HEAD~1:novo.md").decode().strip()
+    r = rodar(kit, env_sem_chave)
+    conferir("sem a chave prumo.termos, o gerador sai 1 e repassa a recusa da trava",
+             r.returncode == 1 and "sem a lista de termos" in r.stderr)
+    escrever(lista, "zorbax\n")
     r = rodar(kit, env)
-    conferir("sem a lista local, o termo passa e a saida diz que so os padroes rodaram",
-             r.returncode == 0 and "sem lista local" in r.stderr)
-    escrever(os.path.join(home, ".config", "prumo", "termos-proibidos"), "zorbax\n")
-    r = rodar(kit, env)
-    conferir("com a lista local, o termo numa versao antiga sai 1 e lista o hash",
-             r.returncode == 1 and termo in r.stderr and "termo da lista local" in r.stderr)
-    os.remove(os.path.join(home, ".config", "prumo", "termos-proibidos"))
+    conferir("com a lista, o termo numa versao antiga sai 1 e lista o hash, com o motivo da lista local",
+             r.returncode == 1 and termo in r.stderr and "# novo.md (termo da lista local)" in r.stderr)
+    # O gerador so repassa o motivo: a linha com a linha da lista sai da trava. Roda a trava como o gerador
+    # a chama (--historico, na mesma configuracao), e a linha tem de casar o ACHADO do gerador.
+    pasta_hist = os.path.join(tmp, "achado-de-termo")
+    os.makedirs(os.path.join(pasta_hist, "objetos"))
+    with open(os.path.join(pasta_hist, "objetos", termo), "wb") as f:
+        f.write(git(kit, env, "cat-file", "blob", termo))
+    atual_novo = git(kit, env, "rev-parse", "HEAD:novo.md").decode().strip()
+    with open(os.path.join(pasta_hist, "pecas.json"), "w", encoding="utf-8") as f:
+        json.dump({"formato": 1, "pecas": {"novo.md": {"atual": atual_novo, "historico": [termo]}}}, f)
+    t = subprocess.run(["sh", trava, "--historico", pasta_hist], cwd=kit, env=env, capture_output=True, text=True)
+    spec = importlib.util.spec_from_file_location("gerar_historico", os.path.join(AQUI, "manutencao", "gerar-historico.py"))
+    gerador = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gerador)
+    linhas = t.stdout.splitlines()
+    achado = gerador.ACHADO.match(linhas[0]) if len(linhas) == 1 else None
+    conferir("a trava, rodada como o gerador a chama, acusa o termo com a linha da lista, e a linha casa o ACHADO do gerador",
+             t.returncode == 1 and linhas == [f"novo.md@{termo}:2: termo da lista local: linha 1 da lista"]
+             and achado is not None and achado["motivo"] == "termo da lista local")
+    conferir("a trava nao imprime o termo casado", "zorbax" not in (t.stdout + t.stderr).lower())
+    escrever(lista, "termo-de-teste\n")
 
     atual = git(kit, env, "rev-parse", "HEAD:arq.txt").decode().strip()
     escrever(retido, plantado + "\n" + atual + "\n")

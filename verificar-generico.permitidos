@@ -12,22 +12,13 @@ pecas/hooks/versionamento.test.sh:fulana@exemplo\.com
 pecas/claude/medir-consumo.test.py:/home/x/
 
 # O endereço do repositório do próprio kit.
-*:bsdesenv/prumo
 
 # O domínio do site do kit, publicado pelo GitHub Pages: é o endereço público dele, como o do pacote.
-*:prumo\.bsdesenv\.com\.br
 
 # O titular do copyright do LICENSE, exigido pela licença MIT, não é nome de projeto.
-LICENSE:^Copyright \(c\) 2026 Bruno Santos$
 
 # O autor do kit aparece no mockup do plano e na abertura do instalador; e credito, nao nome de projeto.
-docs/plans/271126-2-instalador-experiencia.md:Bruno Santos
 # A saída real do instalador no site traz a mesma abertura, com o crédito lido do LICENSE.
-docs/site/index.html:MIT · Bruno Santos
 # O crédito do autor no rodapé do site, o mesmo do LICENSE e da abertura do instalador.
-docs/site/index.html:por Bruno Santos
 
 # O GitHub Spec Kit, outro projeto, citado como fonte nos planos: o nome é o dele, não um resquício do kit.
-docs/plans/*:github\.com/github/spec-kit
-docs/plans/*:github\.github\.io/spec-kit
-docs/plans/*:github-spec-kit

@@ -10,8 +10,10 @@ KIT=$(cd "$(dirname "$0")/.." && pwd)
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 
-# Nada da máquina de quem roda entra: nem a lista local, nem o git config do usuário.
-export XDG_CONFIG_HOME="$T/config" GIT_CONFIG_GLOBAL="$T/gitconfig" GIT_CONFIG_NOSYSTEM=1
+# Nada da máquina de quem roda entra: nem a lista local, nem o git config do usuário, nem o modo do CI.
+export HOME="$T/home" XDG_CONFIG_HOME="$T/config" GIT_CONFIG_GLOBAL="$T/gitconfig" GIT_CONFIG_NOSYSTEM=1
+unset PRUMO_SO_PADROES GITHUB_ACTIONS GITHUB_EVENT_NAME
+mkdir -p "$HOME"
 git config --global user.name Teste
 git config --global user.email teste@example.com
 git config --global init.defaultBranch main
@@ -19,6 +21,7 @@ git config --global init.defaultBranch main
 arroba=@
 home=/ho
 real="ana.souza${arroba}empresa-real.com.br"
+FALTA='verificar-generico: sem a lista de termos; pare e peça ao dono para configurar (git config --global prumo.termos <arquivo>)'
 ok=0
 falhas=0
 
@@ -32,9 +35,18 @@ conferir() {
   fi
 }
 
+# A lista de termos vem só da chave prumo.termos (D1): lista() escreve a lista de teste e aponta a chave.
+LISTA="$T/lista-de-termos"
+lista() { printf '%s\n' "$@" > "$LISTA"; git config --global prumo.termos "$LISTA"; }
+# Lista usável, sem termo que os testes usem: a camada de padrões roda como antes.
+sem_lista() { lista 'termo-de-teste'; }
+# Sem a chave: a trava recusa com a mensagem de falta.
+sem_chave() { git config --global --unset prumo.termos 2> /dev/null; rm -f "$LISTA"; true; }
+
 repo() {
   R="$T/r-$1"
   mkdir -p "$R" && cd "$R" && git init -q && cp "$KIT/manutencao/verificar-generico.sh" .
+  sem_lista
 }
 arvore() { sh verificar-generico.sh > "$T/out" 2> "$T/err"; echo $?; }
 mensagem() {
@@ -42,11 +54,9 @@ mensagem() {
   sh verificar-generico.sh --mensagem "$T/msg" > "$T/out" 2> "$T/err"
   echo $?
 }
-lista() { mkdir -p "$XDG_CONFIG_HOME/prumo" && printf '%s\n' "$@" > "$XDG_CONFIG_HOME/prumo/termos-proibidos"; }
-sem_lista() { rm -f "$XDG_CONFIG_HOME/prumo/termos-proibidos"; }
 
 # --- árvore: o que reprova
-repo email; sem_lista
+repo email
 echo "contato: $real" > doc.md; git add -A
 conferir "árvore: e-mail de aparência real reprova" 1 "$(arvore)"
 grep -q '^doc.md:1: e-mail: contato' "$T/out"
@@ -64,7 +74,7 @@ repo termo; lista 'zorbax' '# comentário não vira termo' ''
 echo "Projeto ZORBAX, módulo de vendas" > doc.md; git add -A
 conferir "árvore: termo da lista local reprova, sem diferença de caixa" 1 "$(arvore)"
 
-repo misto; sem_lista
+repo misto
 echo "ana${arroba}example.com e $real" > doc.md; git add -A
 conferir "árvore: e-mail real ao lado de um de exemplo reprova" 1 "$(arvore)"
 
@@ -74,15 +84,19 @@ echo "ana${arroba}example.com, b${arroba}loja.test, c${arroba}x.example, d${arro
 echo "sem nada aqui" > outro.md; git add -A
 conferir "árvore: domínios de exemplo passam" 0 "$(arvore)"
 
+# Lista sem nenhuma linha útil: a trava recusa, porque não há o que conferir.
 repo comentario; lista '# só comentário'
 echo "Projeto Zorbax" > doc.md; git add -A
-conferir "árvore: lista só com comentário não acusa nada" 0 "$(arvore)"
+conferir "árvore: lista só com comentário recusa, sem linha útil" 2 "$(arvore)"
+grep -qF "$FALTA" "$T/err"
+conferir "árvore: e a saída diz que falta a lista" 0 $?
 
-repo semlista; sem_lista
+# Sem a chave, a trava recusa, mesmo com o arquivo de termos no caminho padrão (só a chave vale).
+repo semlista; sem_chave
 echo "Projeto Zorbax" > doc.md; git add -A
-conferir "árvore: sem lista local, a camada de termos não roda" 0 "$(arvore)"
-grep -q 'sem lista local' "$T/err"
-conferir "árvore: e a saída diz que a lista falta" 0 $?
+conferir "árvore: sem a chave prumo.termos, a trava recusa" 2 "$(arvore)"
+grep -qF "$FALTA" "$T/err"
+conferir "árvore: e a saída diz o que configurar" 0 $?
 
 repo permitido
 echo "teste em ${home}me/x/projeto" > a.test.py
@@ -96,11 +110,11 @@ git rm -q --cached b.md
 conferir "árvore: só com o arquivo permitido, passa" 0 "$(arvore)"
 
 # A exceção cala o trecho que ela casa, não a linha: o que estiver ao lado continua acusado.
-repo trecho; lista 'zorbax'
+# As exceções de termo vêm da lista (permitido:<glob>:<ERE>), não do arquivo público.
+repo trecho; lista 'zorbax' 'permitido:*:zorbax/kit' 'permitido:*:fulana@exemplo\.com'
 echo "o kit mora em github.com/zorbax/kit" > so.md
 echo "Projeto Zorbax, ao lado de github.com/zorbax/kit" > junto.md
 echo "fulana${arroba}exemplo.com e $real" > emails.md
-printf '*:zorbax/kit\n*:fulana@exemplo\\.com\n' > verificar-generico.permitidos
 git add -A
 conferir "árvore: termo ao lado do trecho permitido reprova" 1 "$(arvore)"
 grep -q '^junto.md:' "$T/out" && grep -q '^emails.md:' "$T/out" && ! grep -q '^so.md:' "$T/out"
@@ -116,68 +130,120 @@ conferir "árvore: exceção com .* na ponta barra com 2" 2 "$(arvore)"
 printf 'a.md:Zorbax\n' > verificar-generico.permitidos; git add -A
 conferir "árvore: exceção que descreve só o trecho passa" 0 "$(arvore)"
 
-repo indice
-echo "limpo" > doc.md; git add -A
-echo "$real" >> doc.md
-conferir "árvore: o que não está no índice não conta" 0 "$(arvore)"
-git add -A
-conferir "árvore: o que está no índice conta" 1 "$(arvore)"
+# A exceção de termo na lista: as três ERE inválidas saem 2 com a linha da lista, sem a linha.
+repo isenta-lista
+echo "Projeto Zorbax" > a.md; git add -A
+lista 'zorbax' 'permitido:a.md:x*'
+conferir "lista: exceção que casa a linha vazia barra com 2" 2 "$(arvore)"
+grep -qF 'exceção que casa a linha vazia isentaria tudo, na linha 2 da lista' "$T/err"
+conferir "lista: a saída diz só a linha da lista" 0 $?
+! grep -qF 'x*' "$T/err"
+conferir "lista: a saída não repete a exceção" 0 $?
+lista 'zorbax' 'permitido:a.md:.*Zorbax.*'
+conferir "lista: exceção com .* na ponta barra com 2" 2 "$(arvore)"
+grep -qF 'na linha 2 da lista' "$T/err"
+conferir "lista: e diz a linha, sem a exceção" 0 $?
+lista 'zorbax' 'permitido:a.md:('
+conferir "lista: exceção que não compila barra com 2" 2 "$(arvore)"
+grep -qF 'exceção que não compila, na linha 2 da lista' "$T/err"
+conferir "lista: e diz a linha, sem a exceção" 0 $?
+lista 'zorbax' 'permitido:a.md:Zorbax'
+conferir "lista: exceção que descreve só o trecho passa" 0 "$(arvore)"
+sem_lista
 
-repo gitconfig; sem_lista
-printf 'zorbax\n' > "$T/lista-pelo-git"
-git config --global prumo.termos "$T/lista-pelo-git"
-echo "Zorbax" > doc.md; git add -A
-conferir "árvore: a lista apontada pelo git config vale" 1 "$(arvore)"
-git config --global --unset prumo.termos
+# A exceção da lista vale no arquivo dela; o mesmo trecho em outro arquivo reprova; o arquivo público
+# de exceções passa pela camada de termos.
+repo excecao-lista; lista 'zorbax' 'permitido:so.md:zorbax/kit'
+echo "o kit mora em github.com/zorbax/kit" > so.md; git add -A
+conferir "exceção da lista: o trecho permitido no arquivo dela passa" 0 "$(arvore)"
+cp so.md junto.md; git add -A
+conferir "exceção da lista: o mesmo trecho em outro arquivo reprova" 1 "$(arvore)"
+grep -qF 'junto.md:1: termo da lista local: linha 1 da lista' "$T/out" && ! grep -q '^so.md:' "$T/out"
+conferir "exceção da lista: o achado diz a linha da lista, e o arquivo permitido não aparece" 0 $?
+git rm -q --cached junto.md; rm -f junto.md
+lista 'zorbax'
+conferir "exceção da lista: sem a linha permitido, o trecho reprova" 1 "$(arvore)"
+grep -qF 'so.md:1: termo da lista local: linha 1 da lista' "$T/out"
+conferir "exceção da lista: e o achado diz a linha 1 da lista" 0 $?
+lista 'zorbax'; echo '*:zorbax/kit' > verificar-generico.permitidos; git add -A
+conferir "exceção no arquivo público com termo reprova" 1 "$(arvore)"
+grep -qF 'verificar-generico.permitidos:1: termo da lista local: linha 1 da lista' "$T/out"
+conferir "arquivo público com termo: o achado diz o arquivo e a linha da lista" 0 $?
+! grep -qi 'zorbax' "$T/out"
+conferir "arquivo público com termo: a saída não repete o termo" 0 $?
+
+# A conversão: o script move as exceções de termo do arquivo público para a lista, e a trava as honra.
+repo conversao; lista 'zorbax'
+printf '*:zorbax/kit\n# comentário\n*:fulana@exemplo\\.com\n' > verificar-generico.permitidos
+echo "o kit mora em github.com/zorbax/kit" > so.md; git add -A
+sh "$KIT/manutencao/mover-excecoes-de-termo.sh" verificar-generico.permitidos > "$T/out" 2> "$T/err"
+conferir "conversão: sai 0 e imprime só as contagens" 0 $?
+grep -qxF 'mover-excecoes-de-termo: movidas 1, mantidas 1' "$T/out"
+conferir "conversão: a contagem diz uma movida e uma mantida" 0 $?
+grep -qxF 'permitido:*:zorbax/kit' "$LISTA"
+conferir "conversão: a exceção de termo foi para a lista" 0 $?
+! grep -qi 'zorbax' verificar-generico.permitidos
+conferir "conversão: o arquivo público ficou sem termo" 0 $?
+git add -A
+conferir "conversão: a trava honra a exceção que veio da lista" 0 "$(arvore)"
+
+# --- árvore: o que reprova pela camada de termos mostra a linha da lista, nunca o texto casado.
+repo saida-sem-texto; lista 'zor(b|c)ax'
+echo "Projeto ZORBAX, módulo de vendas" > doc.md; git add -A
+conferir "saída: o termo por ERE reprova" 1 "$(arvore)"
+grep -qF 'doc.md:1: termo da lista local: linha 1 da lista' "$T/out"
+conferir "saída: o achado diz a linha da lista, com o : depois do motivo" 0 $?
+! grep -qi 'zorbax' "$T/out" "$T/err"
+conferir "saída: o texto casado não sai, nem em caixa trocada" 0 $?
 
 # --- padrões sem lista, que valem também no CI: segredo, dado pessoal, domínio de órgão e pasta de
 # projeto no servidor. Cada valor se monta na hora, para este arquivo não carregar o que a trava acusa.
 um36=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-repo segredo; sem_lista
+repo segredo
 printf 'token: gh%s_%s\n' p "$um36" > doc.md; git add -A
-conferir "árvore: token do GitHub reprova, sem lista" 1 "$(arvore)"
+conferir "árvore: token do GitHub reprova" 1 "$(arvore)"
 grep -q '^doc.md:1: segredo: token' "$T/out"
 conferir "árvore: o achado diz segredo" 0 $?
 
-repo chave; sem_lista
+repo chave
 printf -- '-----BEG%s RSA PRIVATE KEY-----\n' IN > id.pem; git add -A
 conferir "árvore: chave privada reprova" 1 "$(arvore)"
 
-repo url-senha; sem_lista
+repo url-senha
 printf 'DATABASE_URL=mysql:/%sapp:s3nh4%sdb.example/app\n' / "$arroba" > config.ini; git add -A
 conferir "árvore: senha dentro de URL reprova" 1 "$(arvore)"
 grep -q 'segredo: DATABASE_URL' "$T/out"
 conferir "árvore: a senha na URL sai como segredo" 0 $?
 
-repo cpf; sem_lista
+repo cpf
 printf 'cliente: %s.%s.%s-%s\n' 123 456 789 09 > doc.md; git add -A
 conferir "árvore: CPF reprova" 1 "$(arvore)"
 grep -q 'dado pessoal' "$T/out"
 conferir "árvore: o CPF sai como dado pessoal" 0 $?
 
-repo cnpj; sem_lista
+repo cnpj
 printf 'cnpj %s.%s.%s/%s-%s\n' 12 345 678 0001 90 > doc.md; git add -A
 conferir "árvore: CNPJ reprova" 1 "$(arvore)"
 
-repo celular; sem_lista
+repo celular
 printf 'ligue (00) 9%s-%s\n' 1234 5678 > doc.md; git add -A
 conferir "árvore: celular reprova" 1 "$(arvore)"
 
-repo orgao; sem_lista
+repo orgao
 printf 'portal em https://servicos.exemplo.%s.br/consulta\n' gov > doc.md; git add -A
 conferir "árvore: domínio de órgão público reprova" 1 "$(arvore)"
 
-repo servidor; sem_lista
+repo servidor
 printf 'rode em /var/www/%s/app\n' loja > doc.md; git add -A
 conferir "árvore: pasta de projeto no servidor reprova" 1 "$(arvore)"
 
-repo padroes-limpos; sem_lista
+repo padroes-limpos
 printf '%s\n' 'versão 1.6.0 de 01/12/2026, commit 3d3c42e5aac5ba805825da76410c181273ba90b1' \
   'o servidor serve /var/www' 'https://example.com/a:b e id-token: write' 'pedido 12345-6789' > doc.md
 git add -A
 conferir "árvore: versão, data, hash, a raiz do servidor sem pasta, URL sem senha e número comum passam" 0 "$(arvore)"
 
-repo segredo-permitido; sem_lista
+repo segredo-permitido
 printf 'exemplo: gh%s_%s\n' p "$um36" > doc.md
 printf 'doc.md:gh%s_a{36}\n' p > verificar-generico.permitidos; git add -A
 conferir "árvore: a exceção cala o segredo de mentira no arquivo dela" 0 "$(arvore)"
@@ -204,8 +270,8 @@ lista 'zorbax' 'qux' 'wex' 'app-remoto'
 conferir "vizinhos: sem a declaração, a palavra comum reprova" 1 "$(arvore)"
 git config --unset prumo.vizinhos
 conferir "vizinhos: sem o prumo.vizinhos, não confere" 0 "$(arvore)"
-git config prumo.vizinhos "$V"; sem_lista
-conferir "vizinhos: sem a lista, não confere" 0 "$(arvore)"
+git config prumo.vizinhos "$V"; sem_chave
+conferir "vizinhos: sem a lista, recusa com 2" 2 "$(arvore)"
 lista 'termo-qualquer' '# genérico: framework'
 git commit -qm limpo
 sh verificar-generico.sh --commits HEAD > "$T/out" 2> "$T/err"; st=$?
@@ -235,7 +301,7 @@ cd "$T" && sh "$KIT/manutencao/verificar-generico.sh" > "$T/out" 2> "$T/err"
 conferir "fora de um repositório git barra com 2" 2 $?
 
 # --- mensagem
-repo msg; sem_lista
+repo msg
 conferir "mensagem: limpa passa" 0 "$(mensagem 'fix(frete): o cálculo arredonda depois da soma\n\nAntes arredondava cada item.\n')"
 conferir "mensagem: a marca Co-Authored-By reprova" 1 "$(mensagem "fix: x\n\nCo-Authored-By: Claude Opus <noreply${arroba}anthropic.com>\n")"
 conferir "mensagem: a marca Generated with reprova" 1 "$(mensagem 'feat: y\n\nGenerated with [Claude Code](https://claude.com/claude-code)\n')"
@@ -249,7 +315,7 @@ conferir "mensagem: termo da lista local reprova" 1 "$(mensagem 'feat: tela do Z
 sem_lista
 
 # --- commits de uma faixa, como o CI confere cada push
-repo commits; sem_lista
+repo commits
 echo a > a.md; git add -A; git commit -q -m "docs: a"
 base=$(git rev-parse HEAD)
 echo b > b.md; git add -A; git commit -q -m "fix: b" -m "Co-Authored-By: Claude <noreply${arroba}anthropic.com>"
@@ -282,14 +348,15 @@ lista 'zorbax'
 echo "Projeto Zorbax" > z.md; git add -A; git commit -q -m "docs: z"
 git rm -q z.md; git commit -q -m "docs: sem z"
 sh verificar-generico.sh --commits HEAD~2..HEAD > "$T/out" 2> "$T/err"
-grep -q "^$(git rev-parse --short HEAD~1):z.md:1: termo da lista local" "$T/out"
+grep -q "^$(git rev-parse --short HEAD~1):z.md:1: termo da lista local: linha 1 da lista" "$T/out"
 conferir "commits: com a lista local, o termo na árvore de um commit reprova" 0 $?
 # Cada commit vale pelas exceções que ele trazia: depois de renomear o arquivo e a exceção, o commit
 # antigo segue coberto pela dele, e a exceção de hoje não isenta o commit que não a tinha.
+# A exceção é de padrão (o endereço de pasta pessoal de mentira): a de termo vem da lista, para todos.
 lista 'zorbax'
 base=$(git rev-parse HEAD)
-echo "Projeto Zorbax" > velho.md; echo "velho.md:Zorbax" > verificar-generico.permitidos; git add -A; git commit -q -m "docs: velho"
-git mv velho.md novo.md; echo "novo.md:Zorbax" > verificar-generico.permitidos; git add -A; git commit -q -m "docs: novo"
+echo "teste em ${home}me/x/projeto" > velho.md; echo "velho.md:${home}me/x/" > verificar-generico.permitidos; git add -A; git commit -q -m "docs: velho"
+git mv velho.md novo.md; echo "novo.md:${home}me/x/" > verificar-generico.permitidos; git add -A; git commit -q -m "docs: novo"
 sh verificar-generico.sh --commits "$base..HEAD" > "$T/out" 2> "$T/err"
 conferir "commits: o commit de antes da renomeação vale pela exceção que ele trazia" 0 $?
 git rm -q novo.md; git commit -q -m "docs: sem novo"
@@ -300,7 +367,7 @@ git rm -q outro.md verificar-generico.permitidos; git commit -q -m "docs: limpo"
 sem_lista
 
 # --- histórico do pacote: cada versão no caminho de origem, só o objeto que o pacote leva
-repo historico; sem_lista
+repo historico
 a=$(printf 'a%.0s' $(seq 40)); b=$(printf 'b%.0s' $(seq 40)); c=$(printf 'c%.0s' $(seq 40))
 d=$(printf 'd%.0s' $(seq 40)); e=$(printf 'e%.0s' $(seq 40))
 mkdir -p h/objetos sub
@@ -319,8 +386,8 @@ grep -q 'historico-retido' "$T/err"
 conferir "histórico: a saída manda o hash para o historico-retido" 0 $?
 lista 'zorbax'
 sh verificar-generico.sh --historico h > "$T/out" 2> "$T/err"
-grep -q "^a.test.py@$e:1: termo da lista local" "$T/out"
-conferir "histórico: com a lista local, o termo numa versão antiga reprova" 0 $?
+grep -q "^a.test.py@$e:1: termo da lista local: linha 1 da lista" "$T/out"
+conferir "histórico: com a lista local, o termo numa versão antiga reprova, com a linha da lista" 0 $?
 sem_lista
 rm "h/objetos/$b"
 conferir "histórico: sem o objeto acusado, passa" 0 "$(sh verificar-generico.sh --historico h > "$T/out" 2> "$T/err"; echo $?)"
@@ -375,6 +442,68 @@ git push -q origin v2.0.0 > "$T/out" 2> "$T/err"
 conferir "hook: tag de versão que bate sobe" 0 $?
 git tag marco && git push -q origin marco > "$T/out" 2> "$T/err"
 conferir "hook: tag que não é de versão não passa pelo portão de versão" 0 $?
+
+# --- sem a chave, a trava recusa em todos os modos (D1); o modo só padrões vale só no CI de pull request;
+# --tem-lista diz se há lista, sem imprimir nada; --commit resolve a tag anotada até o commit.
+repo semchave; sem_chave
+echo nada > doc.md; git add -A; git commit -q -m base
+conferir "sem chave: a árvore recusa" 2 "$(arvore)"
+conferir "sem chave: --commit recusa" 2 "$(sh verificar-generico.sh --commit HEAD > "$T/out" 2> "$T/err"; echo $?)"
+conferir "sem chave: --commits (envio) recusa" 2 "$(sh verificar-generico.sh --commits HEAD --not --remotes=origin > "$T/out" 2> "$T/err"; echo $?)"
+printf 'fix: x\n' > "$T/msg"
+conferir "sem chave: --mensagem recusa" 2 "$(sh verificar-generico.sh --mensagem "$T/msg" > "$T/out" 2> "$T/err"; echo $?)"
+mkdir -p "$T/hist" && echo '{"formato": 1, "pecas": {}}' > "$T/hist/pecas.json"
+conferir "sem chave: --historico recusa" 2 "$(sh verificar-generico.sh --historico "$T/hist" > "$T/out" 2> "$T/err"; echo $?)"
+grep -qF "$FALTA" "$T/err"
+conferir "sem chave: a saída diz o que configurar" 0 $?
+git config --global prumo.termos "$T/nao-existe"
+conferir "caminho inexistente recusa" 2 "$(arvore)"
+grep -qF "$FALTA" "$T/err"
+conferir "caminho inexistente: a saída diz a falta" 0 $?
+lista 'permitido:*:xyz'
+conferir "lista só com permitido: não conta como termo, recusa" 2 "$(arvore)"
+grep -qF "$FALTA" "$T/err"
+conferir "lista só com permitido: a saída diz a falta" 0 $?
+sem_chave
+mkdir -p "$XDG_CONFIG_HOME/prumo" "$HOME/.config/prumo"
+printf 'zorbax\n' > "$XDG_CONFIG_HOME/prumo/termos-proibidos"; printf 'zorbax\n' > "$HOME/.config/prumo/termos-proibidos"
+echo "Projeto Zorbax" > doc.md; git add -A
+conferir "caminho padrão sem a chave, por XDG e por HOME, recusa" 2 "$(arvore)"
+grep -qF "$FALTA" "$T/err"
+conferir "caminho padrão sem a chave: a saída diz a falta" 0 $?
+rm -f "$XDG_CONFIG_HOME/prumo/termos-proibidos" "$HOME/.config/prumo/termos-proibidos"
+if [ "$(id -u)" -ne 0 ]; then
+  printf 'x\n' > "$T/ilegivel"; chmod 000 "$T/ilegivel"; lista_ilegivel="$T/ilegivel"
+  git config --global prumo.termos "$lista_ilegivel"
+  conferir "lista ilegível recusa" 2 "$(arvore)"
+  chmod u+rw "$T/ilegivel"
+fi
+sem_lista
+
+repo so-padroes; lista 'zorbax'
+echo "Projeto Zorbax" > doc.md; git add -A
+conferir "PRUMO_SO_PADROES fora do CI recusa" 2 "$(PRUMO_SO_PADROES=1 sh verificar-generico.sh > "$T/out" 2> "$T/err"; echo $?)"
+grep -qF 'verificar-generico: PRUMO_SO_PADROES só vale no CI de pull request' "$T/err"
+conferir "PRUMO_SO_PADROES fora do CI: a saída diz onde vale" 0 $?
+conferir "PRUMO_SO_PADROES no CI de push recusa" 2 "$(GITHUB_ACTIONS=true GITHUB_EVENT_NAME=push PRUMO_SO_PADROES=1 sh verificar-generico.sh > "$T/out" 2> "$T/err"; echo $?)"
+conferir "modo só padrões no CI de pull request não usa a lista: o termo passa" 0 "$(GITHUB_ACTIONS=true GITHUB_EVENT_NAME=pull_request PRUMO_SO_PADROES=1 sh verificar-generico.sh > "$T/out" 2> "$T/err"; echo $?)"
+grep -qF 'verificar-generico: modo só padrões (PRUMO_SO_PADROES=1); a lista não foi usada' "$T/err"
+conferir "modo só padrões: a saída diz que a lista não foi usada" 0 $?
+echo "contato: $real" > doc.md; git add -A
+conferir "modo só padrões ainda acusa o padrão" 1 "$(GITHUB_ACTIONS=true GITHUB_EVENT_NAME=pull_request PRUMO_SO_PADROES=1 sh verificar-generico.sh > "$T/out" 2> "$T/err"; echo $?)"
+sem_lista
+
+repo tem-lista
+lista 'termo-de-teste'
+conferir "--tem-lista: com lista usável sai 0" 0 "$(sh verificar-generico.sh --tem-lista > "$T/out" 2>&1; echo $?)"
+conferir "--tem-lista: com lista usável não imprime nada" "" "$(cat "$T/out")"
+sem_chave
+conferir "--tem-lista: sem a chave sai 2" 2 "$(sh verificar-generico.sh --tem-lista > "$T/out" 2>&1; echo $?)"
+conferir "--tem-lista: sem a chave não imprime nada" "" "$(cat "$T/out")"
+sem_lista
+echo nada > doc.md; git add -A; git commit -q -m base
+git tag -a anotada -m anotada
+conferir "--commit: resolve a tag anotada até o commit, e a árvore limpa passa" 0 "$(sh verificar-generico.sh --commit anotada > "$T/out" 2> "$T/err"; echo $?)"
 
 printf 'verificar-generico: %s ok, %s falha(s)\n' "$ok" "$falhas"
 [ "$falhas" -eq 0 ]
