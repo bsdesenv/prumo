@@ -1,5 +1,6 @@
-# Publicação do kit no npm: roda no push de tag v*, num runner do GitHub. Sem segredo guardado: o npm
-# recebe a versão em stage e o mantenedor a aprova com 2FA. Nada de NPM_TOKEN, que vaza.
+# Publicação do kit no npm: roda no push de tag v*, num runner do GitHub. O único segredo é a lista de
+# termos (PRUMO_TERMOS), e entra só no passo do preparo. O npm recebe a versão em stage e o mantenedor a
+# aprova com 2FA. Nada de NPM_TOKEN, que vaza.
 name: publicar
 on:
   push:
@@ -41,6 +42,11 @@ jobs:
           if [ "$(printf '%s\n' 11.15.0 "$atual" | sort -V | head -n 1)" != "11.15.0" ]; then
             npm install -g npm@11.15.0
           fi
+      - name: lista de termos (preparo)
+        env:
+          PRUMO_TERMOS: ${{ secrets.PRUMO_TERMOS }}
+        run: sh manutencao/preparar-lista-ci.sh
+      - run: sh manutencao/verificar-generico.sh --commit "$GITHUB_SHA"
       - run: sh testar.sh
       - run: sh manutencao/verificar-versao.sh "$GITHUB_REF_NAME"
       - run: npm stage publish

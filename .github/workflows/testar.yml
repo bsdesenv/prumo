@@ -48,12 +48,23 @@ jobs:
           export PATH="$RUNNER_TEMP/bash-do-sistema:$PATH"
           bash --version | head -1
           for c in sh sed grep date touch find stat awk; do printf '%s -> %s\n' "$c" "$(command -v "$c")"; done
+      # A lista de termos vem do segredo PRUMO_TERMOS, mascarada no log, e a trava de genérico do fim
+      # do job a usa. O fork não recebe o segredo: no lugar do preparo, o passo seguinte liga o modo
+      # só de padrões, que vale até o fim do job.
+      - name: lista de termos (preparo)
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          PRUMO_TERMOS: ${{ secrets.PRUMO_TERMOS }}
+        run: sh manutencao/preparar-lista-ci.sh
+      - name: fork sem o segredo
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+        run: echo "PRUMO_SO_PADROES=1" >> "$GITHUB_ENV"
       - run: sh testar.sh
       - name: trava de genérico
         if: matrix.os == 'ubuntu-24.04'
         # A árvore inteira, e a mensagem e a árvore de cada commit deste push ou PR: o repositório é
-        # público, e o commit publica o que o seguinte tira. A lista local nunca vem ao repositório,
-        # então aqui roda só a camada de padrões; com ela, roda o pre-push do kit. Push de branch nova
+        # público, e o commit publica o que o seguinte tira. A lista vem do passo de preparo, nunca do
+        # repositório; no fork, o passo de fork deixa a trava só com os padrões. Push de branch nova
         # não tem base: confere o commit do topo.
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}

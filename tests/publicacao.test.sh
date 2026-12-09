@@ -127,7 +127,12 @@ usos=$(grep -c 'uses:' "$P")
 fixados=$(grep -cE 'uses: actions/[a-z-]+@[0-9a-f]{40} # v7\.[0-9]+\.[0-9]+$' "$P")
 conferir "publicar.yml tem os 3 uses" 3 "$usos"
 conferir "todo uses: tem SHA de 40 caracteres" "$usos" "$fixados"
-conferir "não há secrets." 0 "$(grep -c 'secrets\.' "$P")"
+conferir "publicar.yml tem um só secrets., o PRUMO_TERMOS" 1 "$(grep -c 'secrets\.' "$P")"
+# e ele está no env do passo que roda o preparo da lista
+conferir "o PRUMO_TERMOS está no env do passo do preparo" 1 \
+  "$(awk '/^      - / { b++ } { blk[b] = blk[b] "\n" $0 } END { for (i in blk) if (index(blk[i], "PRUMO_TERMOS: ${{ secrets.PRUMO_TERMOS }}") && index(blk[i], "preparar-lista-ci.sh")) n++; print n + 0 }' "$P")"
+conferir "nenhum workflow usa pull_request_target" 0 \
+  "$(grep -l 'pull_request_target' "$KIT"/.github/workflows/*.yml 2>/dev/null | wc -l | tr -d ' ')"
 conferir "permissions do topo é {}" 1 "$(sed -n '1,/^jobs:/p' "$P" | grep -c '^permissions: {}$')"
 conferir "job tem id-token: write" 1 "$(sed -n '/^jobs:/,$p' "$P" | grep -c '^      id-token: write$')"
 co=$(linha 'uses: actions/checkout@')

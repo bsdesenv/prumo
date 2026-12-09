@@ -501,7 +501,7 @@ parada: antes da T-1708, o dono decide sobre os termos do arquivo público, porq
 - executor: mecanico
 - decidir: -
 
-### T-1712 — O preparo lê a lista do segredo com máscara, o publicar confere o --commit antes do publish, e o testar.yml tem o preparo em cada perna [pendente]
+### T-1712 — O preparo lê a lista do segredo com máscara, o publicar confere o --commit antes do publish, e o testar.yml tem o preparo em cada perna [concluida]
 - refs: AC-1714
 - depende: T-1708
 - motivo_depende: o `--commit "$GITHUB_SHA"` do publicar.yml e o `PRUMO_SO_PADROES=1` do fork são os modos que a T-1708 cria
