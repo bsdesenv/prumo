@@ -63,10 +63,11 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
 
 - nenhum
 
-Candidato depois do 081226:
+Candidato, sem plano aberto:
 
-1. a T-1703 do [071226-2](071226-2-o-atrito-da-execucao.md), o medidor que conta a descida do pleno ao mecânico, como plano próprio;
-2. um plano ativo por vez: regra do dono. O plano aprovado só sai da fila como concluído, ou encerrado com o resto arquivado, e a ideia nova fica numa linha deste índice até chegar a vez dela. O validador recusa aprovar plano que escreve o mesmo arquivo ou repete id de outro plano aberto, sem `depois:` entre os dois.
+- a T-1703 do [071226-2](071226-2-o-atrito-da-execucao.md), o medidor que conta a descida do pleno ao mecânico, como plano próprio.
+
+Um plano ativo por vez: o validador recusa um segundo plano `aprovado` ou `em-implementacao` na mesma pasta (b90797b, e9bbd46). A ideia nova fica numa linha deste índice até chegar a vez dela.
 
 ## Arquivados
 
