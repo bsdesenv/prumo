@@ -463,7 +463,7 @@ parada: antes da T-1708, o dono decide sobre os termos do arquivo público, porq
 - executor: mecanico
 - decidir: -
 
-### T-1709 — O pre-push recusa o envio com termo na história, e a tag com termo na árvore ou na mensagem [pendente]
+### T-1709 — O pre-push recusa o envio com termo na história, e a tag com termo na árvore ou na mensagem [concluida]
 - refs: AC-1710, AC-1711
 - depende: T-1708
 - motivo_depende: o pre-push chama a trava com `--commit` e com `--mensagem`, e a trava com esses modos e com o hash de exceção é a da T-1708
