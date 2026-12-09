@@ -5,32 +5,42 @@
 # Liga-se uma vez por clone: git config core.hooksPath .githooks
 #
 # O git passa o remoto em $1 e, na entrada, uma linha por ref: local, sha local, remota, sha remoto.
-# Sobe o que o remoto ainda não tem: os commits do sha local fora das branches que se conhecem dele.
-# Tag de versão (v*) também confere a árvore do commit dela e o corpo da mensagem, que é o que a trava lê.
+# Sobe o que o remoto ainda não tem: os commits do sha local fora das branches que se conhecem dele, com a
+# mensagem como foi guardada (a linha # é texto publicado) e a árvore de cada um, os de merge incluídos.
+# A ref REMOTA decide o resto, não a local: o nome local de uma tag não diz o que ela vira no remoto.
+#  - toda tag anotada que sobe como refs/tags/* tem o corpo conferido: é o que o remoto publica;
+#  - tag de versão (refs/tags/v*, pela ref remota) confere também a árvore do commit e o portão de versão.
 zero=0000000000000000000000000000000000000000
 trava="$(git rev-parse --show-toplevel)/manutencao/verificar-generico.sh"
 versao="$(git rev-parse --show-toplevel)/manutencao/verificar-versao.sh"
 st=0
-while read -r ref local _ _; do
+while read -r ref local remota _; do
   [ "$local" = "$zero" ] && continue  # apagar uma ref não sobe conteúdo
   sh "$trava" --commits "$local" --not --remotes="$1" || st=1
-  case $ref in
-    refs/tags/v[0-9]*)
-      # A árvore do commit da tag, e só o corpo da mensagem: o cabeçalho da tag traz o e-mail de quem a
-      # criou, e o corpo é o que a tag publica.
-      sh "$trava" --commit "$local" || st=1
-      msg=$(mktemp)
-      if git for-each-ref --format='%(contents)' "$ref" > "$msg"; then
-        sh "$trava" --mensagem "$msg" || st=1
-      else
-        st=1
+  case $remota in
+    refs/tags/*)
+      # Só o corpo da mensagem: o cabeçalho da tag traz o e-mail de quem a criou, e o corpo é o que a tag
+      # publica. O objeto vem do sha local, e não do nome da ref local, que pode ser qualquer um.
+      if [ "$(git cat-file -t "$local")" = tag ]; then
+        msg=$(mktemp)
+        case $ref in
+          refs/tags/*) git for-each-ref --format='%(contents)' "$ref" > "$msg" || st=1 ;;
+          *) git cat-file -p "$local" | sed '1,/^$/d' > "$msg" || st=1 ;;
+        esac
+        sh "$trava" --mensagem-crua "$msg" || st=1
+        rm -f "$msg"
       fi
-      rm -f "$msg"
+      ;;
+  esac
+  case $remota in
+    refs/tags/v[0-9]*)
+      # A árvore do commit da tag.
+      sh "$trava" --commit "$local" || st=1
       # Tag de versão só sobe com tudo na versão dela: o mesmo portão do publicar.yml, sobre a árvore do
       # commit da tag. Doc, site ou imagem esquecidos barram aqui, antes de a tag existir no remoto.
       arvore=$(mktemp -d)
       if git archive "$local" | tar -x -C "$arvore"; then
-        sh "$versao" "${ref#refs/tags/}" "$arvore" || st=1
+        sh "$versao" "${remota#refs/tags/}" "$arvore" || st=1
       else
         st=1
       fi

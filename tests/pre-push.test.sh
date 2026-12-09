@@ -118,5 +118,66 @@ conferir "tagger: o e-mail está no cabeçalho da tag" sim "$(git cat-file -p re
 conferir "tagger: aceita" aceito "$(envio refs/tags/v1.0.0)"
 conferir "tagger: o remoto recebe a tag" presente "$(no_remoto refs/tags/v1.0.0)"
 
+# 6. Tag anotada que não é de versão: o corpo dela chega ao remoto do mesmo jeito, e a decisão é pela ref
+# remota. Termo no corpo: recusada. Controle: a mesma tag limpa sobe.
+repo marco-mensagem
+git tag -a marco -m "marco com $termo"
+conferir "marco com termo no corpo: recusada" recusado "$(envio refs/tags/marco)"
+conferir "marco com termo no corpo: o remoto fica sem a tag" ausente "$(no_remoto refs/tags/marco)"
+conferir "marco com termo no corpo: a saída não traz o termo" nao "$(vazou)"
+repo marco-limpo
+git tag -a marco -m "marco limpo"
+conferir "marco limpo: aceita" aceito "$(envio refs/tags/marco)"
+conferir "marco limpo: o remoto recebe a tag" presente "$(no_remoto refs/tags/marco)"
+
+# 7. A linha # do corpo da tag é texto publicado: a tag a leva, e a trava a confere.
+repo tag-comentario
+printf 'Versão 1.0.0\n\n# %s\n' "$termo" > "$T/msg"
+git tag -a v1.0.0 -F "$T/msg" --cleanup=verbatim
+conferir "tag com termo numa linha #: o corpo guardado tem a linha" sim "$(git for-each-ref --format='%(contents)' refs/tags/v1.0.0 | grep -qF "# $termo" && echo sim || echo nao)"
+conferir "tag com termo numa linha #: recusada" recusado "$(envio refs/tags/v1.0.0)"
+conferir "tag com termo numa linha #: o remoto fica sem a tag" ausente "$(no_remoto refs/tags/v1.0.0)"
+
+# 8. A ref remota decide, não a local: a tag local com outro nome sobe como versão e passa pelo portão
+# inteiro (corpo, árvore e versão); sem o termo e com a versão errada, o portão de versão recusa.
+repo remota-versao-mensagem
+git tag -a marco -m "marco com $termo"
+conferir "marco:v9.9.9 com termo no corpo: recusada" recusado "$(envio refs/tags/marco:refs/tags/v9.9.9)"
+conferir "marco:v9.9.9 com termo no corpo: o remoto fica sem a tag" ausente "$(no_remoto refs/tags/v9.9.9)"
+repo remota-versao-arvore
+printf 'nota: %s\n' "$termo" > nota.md && git add -A && git commit -q -m "nota com o termo"
+git push -q --no-verify origin main
+git tag -a marco -m "marco limpo"
+conferir "marco:v1.0.0 com termo na árvore: recusada" recusado "$(envio refs/tags/marco:refs/tags/v1.0.0)"
+conferir "marco:v1.0.0 com termo na árvore: o remoto fica sem a tag" ausente "$(no_remoto refs/tags/v1.0.0)"
+repo remota-versao-portao
+git tag -a marco -m "marco limpo"
+conferir "marco:v9.9.9 limpa, versão que não bate: recusada pelo portão de versão" recusado "$(envio refs/tags/marco:refs/tags/v9.9.9)"
+conferir "marco:v9.9.9 limpa, versão que não bate: o remoto fica sem a tag" ausente "$(no_remoto refs/tags/v9.9.9)"
+repo remota-versao-limpa
+git tag -a marco -m "marco limpo"
+conferir "marco:v1.0.0 limpa, versão que bate: aceita" aceito "$(envio refs/tags/marco:refs/tags/v1.0.0)"
+conferir "marco:v1.0.0 limpa, versão que bate: o remoto recebe a tag" presente "$(no_remoto refs/tags/v1.0.0)"
+# A tag de versão que sobe com outro nome na ref remota deixa de ser de versão: só o corpo é conferido.
+repo versao-como-marco
+git tag -a v1.0.0 -m "Versão 1.0.0"
+conferir "v1.0.0:marco limpa: aceita" aceito "$(envio refs/tags/v1.0.0:refs/tags/marco)"
+
+# 9. Commit de merge: a mensagem e a árvore dele contam, mesmo que as pontas estejam limpas.
+repo merge-mensagem
+git checkout -q -b lado && printf 'lado\n' > lado.md && git add -A && git commit -q -m "lado"
+git checkout -q main && printf 'main\n' > main.md && git add -A && git commit -q -m "main"
+git push -q origin main
+git merge -q --no-ff -m "merge com $termo" lado > /dev/null 2>&1
+conferir "merge com termo na mensagem: recusado" recusado "$(envio main)"
+repo merge-arvore
+git checkout -q -b lado && printf 'lado\n' > lado.md && git add -A && git commit -q -m "lado"
+git checkout -q main && printf 'main\n' > main.md && git add -A && git commit -q -m "main"
+git push -q origin main
+git merge -q --no-commit --no-ff lado > /dev/null 2>&1
+printf 'soma: %s\n' "$termo" > soma.md && git add -A && git commit -q --no-verify -m "merge lado"
+conferir "merge com termo somado na árvore: recusado" recusado "$(envio main)"
+conferir "merge com termo somado na árvore: o remoto fica onde estava" ausente "$(git -C "$B" log -1 --format=%H -- soma.md > "$T/h"; [ -s "$T/h" ] && echo presente || echo ausente)"
+
 printf 'pre-push: %s ok, %s falha(s)\n' "$ok" "$falhas"
 [ "$falhas" -eq 0 ]
