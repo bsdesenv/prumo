@@ -67,6 +67,7 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
 Candidato, sem plano aberto:
 
 - a T-1703 do [071226-2](071226-2-o-atrito-da-execucao.md), o medidor que conta a descida do pleno ao mecânico, como plano próprio.
+- a qualidade estrutural do kit, como plano próprio, desenhado quando o [091226](091226-auditoria-arquitetural.md) fechar, pela lista de revisão do dono de 09/12/2026: arquitetura e acoplamento, responsabilidade única, DRY e componentização (arquivos acima de ~200 linhas, funções de shell repetidas), clean code, código morto, consistência, testes e portabilidade, e eficiência de tokens. O mesmo caminho do 091226: estudo no código, achados com juiz e propostas provadas antes do plano. O comportamento se congela primeiro (o diferencial do safety-net vira teste do kit; as saídas do instalar, do atualizar e do medidor viram referência), e cada troca sai igual byte a byte; `shellcheck` no CI barra só aviso novo; instalar, atualizar a partir das versões publicadas e remover pela porta npm, em projetos simulados e nas três rodadas do CI. Nada que quebre o ambiente de quem usa, nenhuma dependência nova, e refatoração nunca no mesmo diff que lógica.
 
 Um plano ativo por vez: o validador recusa um segundo plano `aprovado` ou `em-implementacao` na mesma pasta (b90797b, e9bbd46). A ideia nova fica numa linha deste índice até chegar a vez dela.
 
