@@ -57,12 +57,11 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
 | 05/12/2026 | [Os juízes do prumo: a regra que só existia na sessão do dono vira peça, levada a quem instala](051226-7-os-juizes-do-prumo.md) | concluído em 07/12/2026 |
 | 07/12/2026 | [Cada sinal ensina o plano: o erro de montagem contado, coberto, levado aos projetos e trazido de volta ao kit](071226-cada-sinal-ensina-o-plano.md) | concluído em 08/12/2026 |
 | 07/12/2026 | [O atrito da execução: a negação que se evita, a busca que passa, a descida do pleno medida, a parada que vai ao dono e a remoção que não quebra o plugin](071226-2-o-atrito-da-execucao.md) | arquivado: a T-1703 é candidata a um plano próprio |
+| 08/12/2026 | [Nenhum termo chega ao GitHub](081226-nenhum-termo-chega-ao-github.md) | concluído em 09/12/2026 |
 
 ## Em andamento
 
-| Data | Plano | Status |
-|---|---|---|
-| 08/12/2026 | [Nenhum termo chega ao GitHub](081226-nenhum-termo-chega-ao-github.md) | aprovado |
+- nenhum
 
 Candidato depois do 081226:
 

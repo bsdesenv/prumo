@@ -6,11 +6,11 @@
 > **Quarta emenda em 08/12/2026, três ajustes do dono: nada entre o script e a T-1708, todo `gh api graphql` recusado e a versão espera a lista; ver `## Conferência`.**
 > **Terceira emenda em 08/12/2026, pelo juízo da terceira rodada, decidida pelo dono: a parada antes da T-1708 exige a decisão do dono sobre os termos do arquivo público e a origin em dia, o `gh api graphql`, só a chave `prumo.termos` vale, as cópias da lista, mutações como itens normais e a numeração do AC-1708; ver `## Conferência`.**
 >
-> 08/12/2026 · kit `prumo` · arquivo vivo · status: aprovado · devs: 1 ·
+> 08/12/2026 · kit `prumo` · arquivo vivo · status: concluido · devs: 1 ·
 > depois: 071226-cada-sinal-ensina-o-plano (formal no campo `depois:` do bloco `plano`; este plano vem depois do 071226, que está fechado) ·
 > Nasce do incidente de 06-07/12/2026: um termo entrou num arquivo de teste e chegou ao GitHub. Este arquivo é público: não traz termo, hash de blob, hash de commit nem nome de máquina ligados ao incidente.
 
-pode sair: não — a tag e a publicação só conferem com a lista depois da T-1709 e da T-1712
+pode sair: sim — fase fechada em 09/12/2026, CI verde nas três pernas.
 
 ## Contexto
 
@@ -542,3 +542,23 @@ parada: antes da T-1708, o dono decide sobre os termos do arquivo público, porq
 ## Comunicados
 
 ## Execução
+
+## Juízo da trava (09/12/2026)
+
+O juiz da lente trava e segurança achou, com prova, quatro falhas e dois furos do mesmo mecanismo:
+- a linha `#` na mensagem guardada;
+- o commit de merge fora da faixa;
+- o prefixo (`timeout`, `nice`, `stdbuf`) que escondia o git do safety-net;
+- a tag conferida pela ref local;
+- a exceção do arquivo público que calava achado de termo;
+- o arquivo binário pulado pelo `grep -I`.
+
+Tudo foi corrigido com teste antes do código, em 60b0660, 063dd5e e a12b389. O CI ficou verde nas três pernas.
+
+Também em 09/12/2026, foram feitos os passos do dono: o segredo `PRUMO_TERMOS` foi gravado antes do envio da T-1712, e a varredura e o bloqueio de segredos (D7) foram ligados no repositório.
+
+Ficam para a revisão completa, registrados aqui:
+- Autor, committer e tagger não passam pela camada de termos. A medição de 09/12/2026 deu zero casamento em nomes de caminho, de branch e de tag.
+- Depois de um filter-repo (D6), o push sem refs remotas é recusado pelos commits antigos do arquivo público. A recusa é para o lado seguro, mas o D6 precisa de um passo para isso.
+- Toda branch viva recebe o desenv antes do próximo push, senão roda a trava antiga.
+- `git rebase`, `cherry-pick`, `revert` e `am`, e o `gh pr create`/`gh release`, não passam pelo safety-net nem pela trava.
