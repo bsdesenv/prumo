@@ -52,7 +52,7 @@ def projeto_novo(base, nome="p"):
     proj = os.path.join(base, nome)
     os.makedirs(proj)
     subprocess.run(["git", "init", "-q", proj], check=True)
-    with open(os.path.join(proj, "README.md"), "w") as f:
+    with open(os.path.join(proj, "README.md"), "w", encoding="utf-8") as f:
         f.write("# simulado\n")
     git(proj, "add", ".")
     git(proj, "commit", "-qm", "inicio")
@@ -350,7 +350,7 @@ def grupo_b(kit, outro):
 def carregar(caminho, nome):
     spec = importlib.util.spec_from_file_location(nome, caminho)
     mod = importlib.util.module_from_spec(spec)
-    sys.stdin = open(os.devnull)
+    sys.stdin = open(os.devnull, encoding="utf-8")
     try:
         spec.loader.exec_module(mod)
     except SystemExit:  # o hook sai 0 ao carregar sem entrada; as funções já estão definidas

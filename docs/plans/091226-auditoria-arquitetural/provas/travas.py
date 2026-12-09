@@ -148,7 +148,7 @@ def main():
                     if os.path.exists(conf):
                         os.remove(conf)
                 else:
-                    with open(conf, "w") as f:
+                    with open(conf, "w", encoding="utf-8") as f:
                         f.write(conteudo)
                 r = rodar(hook, cmd, log)
                 ok = r.returncode == esp and (trecho is None or trecho in r.stderr)
@@ -164,7 +164,7 @@ def main():
                 os.remove(log)
             rodar(hook, "comando-inexistente-x --y", log)
             rodar(hook, "git stash drop", log)
-            linhas = open(log).read().splitlines()
+            linhas = open(log, encoding="utf-8").read().splitlines()
             import re
             padrao = re.compile(r"^\[\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:[+-]\d\d:?\d\d|Z)\] (BLOQUEADO|NAO_RECONHECIDO): REASON=.* CMD=.*$")
             ok = len(linhas) == 2 and all(padrao.match(x) for x in linhas)

@@ -61,7 +61,7 @@ ins = sh([PY, os.path.join(kit, "instalar.py"), "--projeto", proj, "--runtimes",
 hook = os.path.join(proj, ".claude", "hooks", "safety-net.sh")
 print("instalar.py: rc", ins.returncode, "| hook instalado:", os.path.isfile(hook))
 if os.path.isfile(hook):
-    open(os.path.join(proj, ".claude", "hooks", "safety-net.log"), "w").close()
+    open(os.path.join(proj, ".claude", "hooks", "safety-net.log"), "w", encoding="utf-8").close()
     for c in ("grep -rn x .", "git grep -n x", "grep -rn --exclude-dir=.claude x .", "grep -rn x src"):
         ev = json.dumps({"tool_name": "Bash", "tool_input": {"command": c}, "cwd": proj})
         r = sh(["sh", hook], input=ev, env={**os.environ, "CLAUDE_PROJECT_DIR": proj, "SAFETY_NET_LOG": os.path.join(tmp, "sn.log")})
@@ -80,7 +80,7 @@ for fp in glob.glob(os.path.join(TRANSCR, "**", "*.jsonl"), recursive=True):
     meta = fp[:-6] + ".meta.json"
     if os.sep + "subagents" + os.sep in fp:
         try:
-            tipo = json.load(open(meta)).get("agentType") or "outros"
+            tipo = json.load(open(meta, encoding="utf-8")).get("agentType") or "outros"
         except (OSError, ValueError):
             tipo = "outros"
         quem = tipo if tipo in ("etapa", "condutor") else "outros"
