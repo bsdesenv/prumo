@@ -164,7 +164,7 @@ plano_2() {
   cat <<EOF
 # Feature: Segundo plano
 
-> status: aprovado
+> status: em-implementacao
 EOF
   [ "${1:--}" = "-" ] || printf 'pode sair: %s\n' "$1"
   cat <<EOF

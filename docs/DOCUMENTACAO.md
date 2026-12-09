@@ -601,6 +601,11 @@ dois devs ou mais, com a frente 0 concluída, tem prompt faltando, velho ou órf
 citado: o validador recusa um plano em execução enquanto o citado estiver aberto. Um plano só proposto que
 colide com um em execução é o que reprova; o plano em execução não reprova por causa de proposta nova.
 
+**Um plano ativo por vez.** Numa pasta de planos, só um plano tem `status: aprovado`. Ao validar um plano aprovado, o
+`verificar-plano.sh` lê o cabeçalho dos outros `.md` da pasta e, se algum também estiver `aprovado`, sai 1 e nomeia o outro:
+feche (`concluido`) ou arquive (`arquivado`) o atual antes de aprovar o seguinte. Os planos `concluido`, `arquivado`,
+`pendente` e `proposto` não contam.
+
 **O rodapé do commit.** O `commit-msg`, pela peça `frente-trailer`, grava `Plano: <plano>` e, com dois devs
 ou mais, `Frente: <frente>`, a partir do `T-NNN` do assunto. O agente não digita esses trailers. Com a frente
 gravada e um `T-NNN` de outra frente, o commit sai com `T-NNN é da frente X; esta pasta está na frente Y`. Com

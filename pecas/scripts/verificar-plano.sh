@@ -1572,6 +1572,24 @@ END {
 }'
 }
 
+# O status do cabecalho de um plano (`> ... status: aprovado ...`), como o awk de cada plano o le.
+status_do_cabecalho() {
+  awk '/^>/ && match($0, /status: [a-z-]+/) { print substr($0, RSTART + 8, RLENGTH - 8); exit }' "$1"
+}
+
+# Um plano ativo por vez: com o plano `aprovado`, outro `aprovado` na mesma pasta reprova, nomeando-o. Fechar
+# (`concluido`) ou arquivar (`arquivado`) o atual vem antes de aprovar o seguinte; os outros status nao contam.
+outro_aprovado() {
+  [ "$(status_do_cabecalho "$1")" = aprovado ] || return 0
+  for o in "$(dirname "$1")"/*.md; do
+    [ -f "$o" ] || continue
+    [ "$o" = "$1" ] && continue
+    [ "$(status_do_cabecalho "$o")" = aprovado ] &&
+      printf 'FALHA  %s: o plano %s tambem esta aprovado na mesma pasta; feche (concluido) ou arquive (arquivado) um dos dois antes de aprovar o outro (um plano ativo por vez)\n' "$(basename "$1")" "$(basename "$o")"
+  done
+  return 0
+}
+
 # conferir_alvo <plano>: o plano sozinho, como sempre, e depois contra os outros abertos da pasta.
 # So o plano aberto (D1) e conferido em conjunto, e so com dois ou mais abertos: fora disso a saida e a
 # de sempre, byte a byte (AC-912).
@@ -1584,6 +1602,10 @@ conferir_alvo() {
       registros "$(dirname "$1")"
       extra=$(conjunto verificar "$(basename "$1")"; comunicados_conjunto "$(basename "$1" .md)") ;;
   esac
+  aprovados=$(outro_aprovado "$1")
+  if [ -n "$aprovados" ]; then
+    extra=$(printf '%s\n%s' "$extra" "$aprovados" | grep .)
+  fi
   if [ -z "$extra" ]; then
     printf '%s\n' "$saida"
     return "$rc"
