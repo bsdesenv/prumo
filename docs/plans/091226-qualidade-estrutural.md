@@ -19,12 +19,11 @@ Este plano reúne os achados julgados, as decisões e as tarefas. Nada dele foi 
 ## Fora de escopo
 
 - O que o 091226 cobre (doc e índice, regras sem caso, faixas, orçamento dos executores, gravador atômico, duplicatas do instalar e do remover, fable, linha SKILLS, travas do safety-net e avisos) não se repete aqui. As tarefas que escrevem arquivos que o 091226 muda dizem isso no contexto (D3).
-- Código de saída: só documentado (QF-004 do 091226). O `trailer.sh` vai à QF-005, para a versão maior.
-- O `safety-net.sh` não muda neste plano: a extração do Python embutido e o leitor único de linha de shell vão à QF-006.
+- Código de saída: só documentado (QF-004 do 091226). O `trailer.sh` sai 2 só na próxima versão maior (QF-005, respondida); a linha de candidato está no índice (`docs/plans/README.md`).
+- O `safety-net.sh` não muda neste plano: a extração do Python embutido e o leitor único de linha de shell ficam para um plano próprio (QF-006, respondida), com as condições na linha de candidato do índice.
 - Funções longas fora da lista do dono (`respostas.resolver` 274 linhas, `remocao.planejar` 269, `trava-escrita.destinos_python` 199, `medir_claude` 181, `regra.varrer` 133, `git._ignorar` 101): dívida registrada (B1), sem tarefa.
 - A saída do `verificar-plano.sh` que repete os avisos já triados (C5): medida, sem desenho provado; mudar essa saída mexe com quem a lê (frentes, aviso-plano, trava-aprovacao).
 - O `\>` dentro de `[` em `pecas/scripts/verificar-documentacao.sh:246` e `:267` (SC3012): fora do POSIX, aceito por dash, bash, ash e o sh do macOS; nota, sem tarefa.
-- A causa da intermitência do `frentes-cenario` (C2): a T-1904 dá o diagnóstico; a causa fica para quando ele aparecer.
 - O achado C1 (o portão vermelho pelas provas do 091226): é do 091226; a sessão principal corrige antes do push.
 
 ---
@@ -39,14 +38,17 @@ Este plano reúne os achados julgados, as decisões e as tarefas. Nada dele foi 
 - **D6. A biblioteca de frentes só define funções.** Sem o `comum.sh`, o `sh` para (fecha) e cita o arquivo; nenhuma guarda a mais em cada script.
 - **D7. Uma leitura da tabela de preços.** A tabela com defeito vira tabela vazia nos três consumidores (hoje, só a statusline segue; o aviso-contexto e o medidor caem com traceback). A leitura vira a peça `pecas/claude/tabela_precos.py`, com `requer: ["custo", "rodape"]`, a primeira do manifesto a usar o `requer` em lista, que o instalador já lê.
 - **D8. O safety-net fica como está neste plano.** As travas mudam pelo 091226 (T-1816 a T-1821). A extração do Python embutido espera o diferencial do 091226 virar teste do kit (QF-006).
+- **D9. A instância core volta sempre (QF-002, respondida em 09/12/2026).** O dono: "o core do prumo deve ser mantido para que funcione perfeitamente." Core é a instância sem a qual o prumo não funciona: trava, validador ou receita, pela definição que o kit já tem (`maquina.json`, `_comentario` :11-12), e os agentes que a tabela de roteamento chama; o campo `core` passa a valer também nas instâncias, explícito em cada uma. O conteúdo é do projeto e a existência é do kit: a core que falta é acusada no diagnóstico (hoje 2 das 34, E1) e volta no `--aplicar`, com o aviso do que voltou e por quê; a de lacuna volta listada para a IA preencher. A de opcional do instalador vale só com o opcional ligado. A prova da pergunta do dono, instância por instância, está em `provas/instancias-apagadas.txt`: 30 das 34 são core; as quatro outras seguem a QF-007, e a classe delas é a QF-008.
+- **D10. Entregue só com tudo confirmado.** O dono, sobre o NÃO CONFERIDO: "em algum momento deve ser conferido e só se considera entregue com tudo confirmado." Cada item da seção NÃO CONFERIDO tem destino (tarefa ou AC) e prova nomeada, e este plano não fecha com item aberto. Hoje nenhuma peça do kit garante isso em plano nenhum (E7); a T-1918 faz do validador o guarda, para todo plano.
+- **D11. No `depois:`, o texto segue o código.** O `pecas/spec/SKILL.md:110` diz que o validador recusa o plano aprovado enquanto o plano citado está aberto; o código (`verificar-plano.sh:1389-1396` e `:1427-1430`), o modelo (`feature.md:187`) e o teste (`pecas/scripts/verificar.test.sh:613-625`) dizem que ele espera enquanto nada começou e recusa só depois (juiz: CONFIRMADO). O comportamento testado e prometido pelo modelo fica; muda a frase do SKILL.md, e com ela o `tests/skill-spec.test.py:830-831`, que guarda a frase de hoje (T-1918).
 
 ---
 
 ## Achados julgados
 
-Cada achado: o id do juiz que o julgou (A, B e C; ver `provas/juizes.txt`), severidade, dimensão da lista do dono, arquivo:linha, o que é, a prova e a tarefa que o cobre.
+Cada achado: o id do juiz que o julgou (A, B e C; E, os dois juízes cruzados da rodada 2; ver `provas/juizes.txt`), severidade, dimensão da lista do dono, arquivo:linha, o que é, a prova e a tarefa que o cobre.
 
-Contagem: Alta 1, Média 7, Baixa 10; 1 refutado; nenhum Crítico. Por dimensão: 1 arquitetura 2 (B5, B6); 2 responsabilidade única 2 (B1, B8); 3 DRY 3 (B2, B3, B4); 4 clean code 1 (C3); 5 código morto 0; 6 consistência 5 (A1, A2, A4, A5, A6); 7 testes 3 (A3, C1, C2); 8 tokens 2 (C4, C5).
+Contagem: Alta 1, Média 11, Baixa 13; 1 refutado; nenhum Crítico. Por dimensão: 1 arquitetura 5 (B5, B6, E2, E3, E7); 2 responsabilidade única 2 (B1, B8); 3 DRY 3 (B2, B3, B4); 4 clean code 1 (C3); 5 código morto 0; 6 consistência 8 (A1, A2, A4, A5, A6, E4, E6, E8); 7 testes 3 (A3, C1, C2); 8 tokens 3 (C4, C5, E5). O E1 soma-se ao A1.
 
 ### Crítica
 
@@ -54,7 +56,7 @@ Nenhum.
 
 ### Alta
 
-- **A1** · 6 · `instalador/copias.py:3` ("as instancias (copiadas uma vez e nunca atualizadas)") e `instalador/borda/settings.py:114-126` (`instancias_runtime` só traz a instância de sinal `runtime`) · quem atualiza não recebe a instância que o kit ganhou depois da instalação, e o diagnóstico seguinte sai 0. Prova (pacote e juiz A): de 1.4.1, faltam `.claude/agents/{condutor,etapa,juiz-forte,juiz-medio}.md`, `spec/_fontes/{erros-de-montagem,juiz,revisao-fechamento}.md` e `spec/_fontes/hooks/{frente-commit,frente-trailer}` (com OpenCode, também os quatro de `.opencode/agents/`); de 1.5.1, `spec/_fontes/erros-de-montagem.md`. Peças que o atualizar troca citam esses arquivos. O Passo 4 do `ATUALIZAR.md`, que a IA roda, lista três das nove (etapa, juiz-forte e juiz-medio); as outras seis não chegam por nenhum caminho. Cobre: T-1914.
+- **A1** · 6 · `instalador/copias.py:3` ("as instancias (copiadas uma vez e nunca atualizadas)") e `instalador/borda/settings.py:114-126` (`instancias_runtime` só traz a instância de sinal `runtime`) · quem atualiza não recebe a instância que o kit ganhou depois da instalação, e o diagnóstico seguinte sai 0. Prova (pacote e juiz A): de 1.4.1, faltam `.claude/agents/{condutor,etapa,juiz-forte,juiz-medio}.md`, `spec/_fontes/{erros-de-montagem,juiz,revisao-fechamento}.md` e `spec/_fontes/hooks/{frente-commit,frente-trailer}` (com OpenCode, também os quatro de `.opencode/agents/`); de 1.5.1, `spec/_fontes/erros-de-montagem.md`. Peças que o atualizar troca citam esses arquivos. O Passo 4 do `ATUALIZAR.md`, que a IA roda, lista três das nove (etapa, juiz-forte e juiz-medio); as outras seis não chegam por nenhum caminho. E1 (rodada 2, `provas/instancias-apagadas.txt`): a instância apagada também passa calada; das 34, o diagnóstico só acusa a falta das 2 de sinal `runtime`, e só com a trava instalada (`atualizar.py:372-377`). Cobre: T-1914.
 
 ### Média
 
@@ -64,7 +66,11 @@ Nenhum.
 - **B1** · 2 · `atualizar.py:182-453` (`main`, 272 linhas), `pecas/claude/medir-consumo.py:910-1115` (`resumir`, 206: calcula e imprime) e `instalar.py:932-1058` (`main`, 127; das 50 funções do arquivo, 29 montam ou imprimem texto) · funções com mais de uma razão para mudar, as da lista do dono. Prova: AST (juiz B) e levantamento do `instalar.py`. Cobre: T-1905, T-1909, T-1911 e T-1912; as outras seis acima de 100 linhas ficam como dívida (`## Fora de escopo`).
 - **B5** · 1 e 3 · `pecas/claude/hooks/safety-net.sh:84-682` e `:704-1077` · dois programas Python (perto de 970 linhas) em variáveis de shell, rodados por `python3 -c` (688 e 1082), sem teste de unidade nem análise de Python; e três leitores de linha de shell no kit (o `shlex` dos dois programas, em 234 e 797, e o tokenizador de `pecas/claude/hooks/prumo_frente/regra.py:310`). Prova: juiz B. Cobre: QF-006, sem tarefa (D8).
 - **C1** · 7 · `docs/plans/091226-auditoria-arquitetural/provas/` (`agentes-medicao.py:64` e `:83`, `instalador.py:55` e `:353`, `travas.py:151` e `:167`) · seis `open()` de texto sem encoding deixam o `tests/codificacao.test.py` vermelho em 5999cbd; os commits ainda não estão no origin (Alta se subirem assim: o CI barra). Prova: juiz C. Cobre: fora deste plano, antes do push.
-- **C2** · 7 · `testar.sh:45-47` · a falha do harness mostra as linhas com FALHA, falhou ou Traceback e as 15 últimas linhas, mas não o código de saída: o `frentes-cenario` falhou na rodada inteira com a saída vazia, e passa sozinho (133 ok em 11 s); o bloco não diz se o harness saiu com erro ou morreu por sinal. Prova: juiz C. Cobre: T-1904 (o diagnóstico; a causa fica em aberto).
+- **C2** · 7 · `testar.sh:45-47` · a falha do harness mostra as linhas com FALHA, falhou ou Traceback e as 15 últimas linhas, mas não o código de saída: o `frentes-cenario` falhou na rodada inteira com a saída vazia, e passa sozinho (133 ok em 11 s); o bloco não diz se o harness saiu com erro ou morreu por sinal. Prova: juiz C. Na rodada 2, 24 rodadas com 3 clones ao mesmo tempo ficaram verdes (`provas/rodada2.txt`): a falha não se repetiu. Cobre: T-1904 (o diagnóstico) e T-1919 (a causa).
+- **E2** · 1 · `pecas/scripts/verificar-entrega.sh:192-208` · o verificador cujo arquivo falta é pulado e a função volta 0: sem o `spec/_fontes/verificar-inventario.sh` (ou o `-documentacao`), o portão de entrega sai verde onde saía vermelho ("inventario pulado (sem ...)"). O pulo é de propósito para o opcional (`:188-191`), e vale também para o inventário. Prova: `provas/instancias-apagadas.txt` (S5, 1→0) e juiz E. Cobre: T-1920.
+- **E3** · 1 · `pecas/hooks/commit-msg:32` · chama o `spec-acompanha` sem conferir se existe (o `frente-trailer`, em `:27-29`, é conferido); sem ele, todo commit do projeto sai 1, e a pessoa vê só "spec/_fontes/hooks/commit-msg: 32: spec/_fontes/hooks/spec-acompanha: not found". Prova: `provas/instancias-apagadas.txt` (S3, 0→1) e juiz E. Cobre: T-1920.
+- **E5** · 8 · `pecas/claude/agents/etapa.md` e `pecas/opencode/agents/etapa.md` · o corpo (8855 e 8995 bytes) passa do orçamento padrão do `pecas/scripts/verificar-preambulo.sh` (5120, `:27`), que o `verificar-entrega` chama (`:83` e `:270`): com o opcional verificar-entrega ligado, o portão do projeto sai vermelho pelo agente do próprio kit. Prova: o verificar-preambulo sobre os agentes de `pecas/` dá as duas FALHA (`provas/instancias-apagadas.txt`) e juiz E. Cobre: T-1921.
+- **E7** · 1 · nenhuma peça · nenhuma peça do kit lê a lista NÃO CONFERIDO de um plano nem barra o fechamento com prova pendente: o `pode-sair.sh` olha o CI, os arquivos de outra frente e o CHANGELOG; o `verificar-plano.sh` calcula "concluido" pelo status (`:1225`); o `trava-aprovacao.py` só age no status aprovado (`:156`). A regra do dono (D10) fica sem guarda. Prova: `provas/rodada2.txt` e juiz E. Cobre: T-1918.
 
 ### Baixa
 
@@ -78,6 +84,9 @@ Nenhum.
 - **C3** · 4 e 7 · shellcheck 0.11.0 em 92 arquivos: 0 error, 100 warning, 180 info, 2 style. Reais: `backup.sh:64` (SC2046: `$HOME` sem aspas nos argumentos do tar; quebra com espaço no HOME), `pecas/scripts/verificar-entrega.sh:105` (SC2164: `cd` sem checagem) e `pecas/scripts/frentes/comunicados.sh:175-176` (a diretiva desliga SC2086, e o aviso é SC2046); mais os dois SC3012 de `## Fora de escopo`; os outros 95 são intencionais, de teste ou falso positivo. Sem mecanismo, o aviso novo entra sem ninguém ver. Prova: `provas/shellcheck.txt` e juiz C. Cobre: T-1900 e T-1901.
 - **C4** · 8 · `testar.sh:40` · uma linha `ok` por harness verde: 86 linhas e 6184 bytes por rodada verde, no contexto de quem roda o portão; o resumo final já diz quantos passaram. Prova: juiz C. Cobre: T-1903.
 - **C5** · 8 · `pecas/scripts/verificar-plano.sh` · repete a cada rodada os avisos que o plano já triou: no 091226, 35 linhas e 5821 bytes, 17 dos 18 avisos cobertos pela nota de triagem. Prova: juiz C. Cobre: sem tarefa (`## Fora de escopo`).
+- **E4** · 6 · `ATUALIZAR.md:141` · a conferência "PROMETIDO E INEXISTENTE" aceita o agente em qualquer dos dois runtimes (num projeto com Claude e OpenCode, a falta em um deles não aparece) e acusa o `explore`, que é nativo, quando falta o `opencode.json`. Prova: `provas/instancias-apagadas.txt` (S2 e S10) e juiz E. Cobre: T-1915.
+- **E6** · 6 · `ATUALIZAR.md:193` · dá o reconfigurar como `python3 <kit>/instalar.py --projeto . --reconfigurar`, e a linha `escolhas` do atualizar imprime a forma npx (`instalador/tela/escolhas.py:79-80`; `problemas.py:25-40` só reescreve para o clone); o efeito é o mesmo. Prova: `provas/rodada2.txt` e juiz E. Cobre: T-1915.
+- **E8** · 6 · `pecas/spec/SKILL.md:110` · diz que o validador recusa o plano aprovado com `depois:` enquanto o citado está aberto; o código, o modelo e o teste do validador dizem que ele espera até uma tarefa começar (D11), e o `tests/skill-spec.test.py:830-831` guarda a frase errada. Prova: `provas/rodada2.txt` e juiz E. Cobre: T-1918.
 
 ### Refutados (não entram)
 
@@ -131,6 +140,15 @@ Verificação:
 
 Verificação:
 1. `sh tests/testar-saida.test.sh`
+
+#### AC-1919 — O frentes-cenario não falha às vezes
+
+- **Dado** que o `frentes-cenario` falhou numa rodada inteira do portão com a saída vazia e passa sozinho, e que 24 rodadas com 3 clones ao mesmo tempo não repetiram a falha (`provas/rodada2.txt`)
+- **Quando** a causa é achada e reproduzida de forma determinística (um caso que falha sempre com a causa injetada)
+- **Então** a correção deixa esse caso verde, e 50 rodadas do teste, com 3 ao mesmo tempo, ficam verdes; se 100 rodadas não reproduzirem a falha, a tarefa para e leva ao dono, como QF, as rodadas e a pista, e o item segue aberto até a resposta (D10)
+
+Verificação:
+1. `sh tests/frentes-cenario.test.sh`
 
 ### US-007 — Uma fonte só por regra, com o comportamento igual
 
@@ -189,11 +207,11 @@ Verificação:
 
 Como `quem usa o kit`, quero que o atualizar me entregue os arquivos que o kit ganhou desde a minha versão, para que as peças novas não citem agente ou catálogo que não existe no meu projeto.
 
-#### AC-1914 — O atualizar traz a instância que o kit ganhou
+#### AC-1914 — O atualizar traz de volta a instância core e nunca cala a opcional que falta
 
-- **Dado** que um projeto instalado pela 1.4.1 e atualizado fica sem nove arquivos que a instalação nova traz, com o diagnóstico em 0, e que o teste do pacote não confere instância
-- **Quando** o atualizar diagnostica e aplica, no desenho que a QF-002 escolher
-- **Então** o diagnóstico diz cada instância que o desenho manda trazer e falta; nos desenhos (a) e (b), o `--aplicar` copia a sem lacuna, e no (c) só a lista; a com lacuna é listada para a IA copiar e preencher; e o teste do pacote compara as instâncias da instalação nova com as do projeto atualizado, pelo desenho escolhido
+- **Dado** que o diagnóstico só acusa 2 das 34 instâncias que faltam (E1), que um projeto instalado pela 1.4.1 e atualizado fica sem nove arquivos que a instalação nova traz, com o diagnóstico em 0, que o teste do pacote não confere instância, e que a opcional apagada não tem volta (o dono: "se a pessoa apagou e não gostou do resultado, se arrependeu... não consegue trazer novamente")
+- **Quando** o atualizar diagnostica e aplica, pela D9 e pelo desenho das QF-007 e QF-008 (proposto: (b) e (a), provados em `provas/instancias2.txt`)
+- **Então**, no desenho proposto: a core que falta é acusada no diagnóstico, que sai 1, e volta no `--aplicar`, sem escolha, com a saída dizendo o que voltou e por quê (a de lacuna volta listada para a IA preencher); a opcional que o kit ganhou depois da versão gravada no projeto é acusada no diagnóstico, que sai 1, e vem no `--aplicar`, listada; a opcional que existia e falta nunca fica calada nem muda o código de saída: sem terminal, nada pergunta nem trava, e a saída lista cada uma com o comando que a traz e o do recomendado; com terminal, o `--aplicar` mostra a escolha com os rótulos e a fonte da tela do instalar ("Recomendado" e "Personalizar"); o `--trazer` a traz a qualquer hora, sem versão nova; o recomendado nunca liga o opcional que a pessoa desligou, e o kit.json não muda; e o teste do pacote compara as instâncias da instalação nova com as do projeto atualizado, com uma core e uma opcional apagadas
 
 Verificação:
 1. `python3 tests/atualizar-instancias.test.py`
@@ -203,7 +221,7 @@ Verificação:
 
 - **Dado** que `ATUALIZAR.md:90-160` lista à mão 18 das 34 instâncias e diz que o `atualizar.py` "já mostrou" as cópias que faltam
 - **Quando** o Passo 4 deixa de depender de uma lista incompleta, no desenho que a tarefa escolher (a lista sai e o roteiro manda ler a saída do atualizar da T-1914, ou fica completa e conferida contra o `maquina.json`)
-- **Então** nenhuma instância do manifesto fica sem quem a traga, a frase "já mostrou" diz a verdade, e os testes que guardavam a lista conferem o desenho novo
+- **Então** nenhuma instância do manifesto fica sem quem a traga, a frase "já mostrou" diz a verdade, e os testes que guardavam a lista conferem o desenho novo; a conferência "PROMETIDO E INEXISTENTE" confere cada runtime do projeto e não acusa o `explore` nativo (E4); o reconfigurar aparece na forma que a linha `escolhas` imprime (E6); e, quando a saída do atualizar lista opcional que falta, o roteiro manda a IA mostrar a lista à pessoa e perguntar no chat, com as opções da QF-007, sem nada que trave sem terminal
 
 Verificação:
 1. `python3 tests/atualizar-instancias.test.py`
@@ -272,6 +290,7 @@ Verificação:
 Verificação:
 1. `python3 tests/arquitetura.test.py`
 2. `python3 tests/instalar-pendencias.test.py`
+3. `python3 tests/instalar-saida.test.py`
 
 #### AC-1913 — O diagnóstico detecta sem gravar, e o --aplicar grava
 
@@ -283,19 +302,56 @@ Verificação:
 1. `python3 tests/atualizar-sem-escrita.test.py`
 2. `python3 tests/atualizar.test.py`
 
+### US-011 — O plano só fecha com tudo confirmado, e a skill diz o que o validador faz
+
+Como `dono de um projeto com o kit`, quero que um plano não feche com prova pendente e que a skill descreva o validador como ele é, para que "entregue" queira dizer conferido.
+
+#### AC-1918 — O validador barra o fechamento com item NÃO CONFERIDO aberto
+
+- **Dado** que nenhuma peça lê a lista NÃO CONFERIDO de um plano (E7) e que o `pecas/spec/SKILL.md:110` descreve o `depois:` ao contrário do código (E8)
+- **Quando** o validador confere um plano com todas as tarefas concluídas
+- **Então** um item aberto na seção NÃO CONFERIDO faz o validador falhar, com o item e o destino na mensagem; o item fechado diz a prova que o fechou; o modelo `feature.md` traz a seção nesse formato; o SKILL.md diz a regra e descreve o `depois:` como o código (espera até uma tarefa começar); a mudança de comportamento entra no CHANGELOG
+
+Verificação:
+1. `sh pecas/scripts/verificar.test.sh`
+2. `python3 tests/skill-spec.test.py`
+
+### US-012 — O portão do projeto diz a verdade
+
+Como `quem usa o kit`, quero que o portão de entrega e os hooks do git não passem calados nem fiquem vermelhos por causa do próprio kit, para que verde e vermelho queiram dizer o que dizem.
+
+#### AC-1920 — Sem uma peça do prumo, o portão e o commit dizem o que falta
+
+- **Dado** que o `verificar-entrega` pula o verificador cujo arquivo falta e sai verde (E2) e que o `commit-msg` trava todo commit com "not found" quando falta o `spec-acompanha` (E3)
+- **Quando** falta o arquivo de um verificador que o projeto liga, ou o `spec-acompanha`
+- **Então** o portão sai vermelho dizendo o arquivo e o comando que o traz de volta (o `atualizar --aplicar`, pela T-1914); o verificador desligado na configuração segue pulado; o commit diz o que falta e como trazer, no desenho que a tarefa escolher
+
+Verificação:
+1. `sh pecas/scripts/verificar-entrega.test.sh`
+2. `sh pecas/hooks/versionamento.test.sh`
+
+#### AC-1921 — Os agentes do kit cabem no orçamento do preâmbulo
+
+- **Dado** que o corpo do `etapa.md` do kit (8855 e 8995 bytes) passa do orçamento padrão do `verificar-preambulo` (5120), que o `verificar-entrega` chama (E5)
+- **Quando** o verificador roda sobre os agentes que o kit instala
+- **Então** sai 0 numa instalação nova, com um caso no teste do preâmbulo que roda sobre os agentes de `pecas/` e fica vermelho com o `etapa.md` de hoje; e o que acontece com quem já tem o `etapa.md` antigo (instância, que o atualizar não troca) fica escrito na tarefa e no CHANGELOG
+
+Verificação:
+1. `sh tests/verificar-preambulo.test.sh`
+
 ---
 
 ## Notas técnicas
 
 - **Ids.** `sh pecas/scripts/verificar-plano.sh --ids docs/plans` diz que o plano novo começa em T-1900 (maior em uso: T-1823). Cada AC leva o número da sua tarefa. As histórias seguem de US-006 e as suposições de ASM-1900 (o 091226 vai até US-005 e ASM-1803). As QF são deste arquivo, de QF-001.
 - **Ordem.** Os 8 níveis do grafo seguem a D1: nível 1 e 2, o portão, o CI, o validador e o `main` do atualizar; 3 e 4, as fontes únicas de frentes e de preços; 5 e 6, as correções provadas que mudam o que o usuário recebe, uma por nível; 7 e 8, as refatorações a provar e a correção a provar. A ordem entra no grafo como dependência, com `motivo_depende` onde não há arquivo em comum.
-- **Executor.** `mecanico` onde a prova já fixou o desenho (o patch está nas provas); `pleno` onde resta decisão local (T-1909, T-1911, T-1912, T-1913, T-1914, T-1915 e T-1917), com a linha `decidir`.
-- **Mudanças de comportamento (CHANGELOG).** T-1907 e T-1908 (a tabela de preços com defeito vira tabela vazia); T-1914 (o atualizar traz instância e sai 1 enquanto falta a de lacuna); T-1916 e T-1917 (o remover apaga o que só o kit deixou). T-1903 e T-1904 mudam só a saída do portão do kit.
+- **Executor.** `mecanico` onde a prova já fixou o desenho (o patch está nas provas); `pleno` onde resta decisão local (T-1909, T-1911, T-1912, T-1913, T-1914, T-1915, T-1917 e as quatro da rodada 2, T-1918 a T-1921), com a linha `decidir`.
+- **Mudanças de comportamento (CHANGELOG).** T-1907 e T-1908 (a tabela de preços com defeito vira tabela vazia); T-1914 (o diagnóstico acusa a instância core que falta e sai 1; o `--aplicar` a traz de volta, com aviso, e sai 1 enquanto falta preencher a de lacuna; a opcional que falta aparece listada com o comando que a traz, sem mudar o código de saída; com terminal, o `--aplicar` pergunta quais opcionais trazer; a opção nova `--trazer`); T-1916 e T-1917 (o remover apaga o que só o kit deixou); T-1918 (o validador barra o fechamento com item NÃO CONFERIDO aberto); T-1920 (sem o arquivo de um verificador ligado, o portão sai vermelho, e o commit diz o que falta); T-1921 (o etapa.md encolhe ou o orçamento do agente sobe, conforme a decisão). T-1903 e T-1904 mudam só a saída do portão do kit.
 - **Instância não se troca.** A correção do `backup.sh` (T-1901) chega a quem instala depois; quem já tem o `spec/_fontes/backup.sh` fica com o dele, porque a instância é do projeto. A T-1914 traz só a que falta.
 - **Custo de prova.** O `provas/pacote.py` leva 142 a 143 s sem as suítes instaladas e 607 a 683 s com elas (`--fixtures`); o shellcheck, 13 a 14 s, só no CI.
-- **Nomes novos.** `manutencao/verificar-shellcheck.py`, `manutencao/shellcheck.base`, `pecas/claude/tabela_precos.py`, `pecas/scripts/frentes/comum.sh`, `instalador/tela/instalacao.py` e os testes novos (`tests/verificar-shellcheck.test.py`, `tests/backup.test.sh`, `tests/testar-saida.test.sh`, `tests/precos.test.py`, `pecas/scripts/frentes/comum.test.sh`, `tests/atualizar-instancias.test.py`, `tests/remocao-sobras.test.py`, `tests/atualizar-sem-escrita.test.py`) são propostas (ASM-1901).
+- **Nomes novos.** `manutencao/verificar-shellcheck.py`, `manutencao/shellcheck.base`, `pecas/claude/tabela_precos.py`, `pecas/scripts/frentes/comum.sh`, `instalador/tela/instalacao.py`, `instalador/borda/instancias.py`, a opção `--trazer` do atualizar, os campos `core` e `desde` das instâncias do `maquina.json` e os testes novos (`tests/verificar-shellcheck.test.py`, `tests/backup.test.sh`, `tests/testar-saida.test.sh`, `tests/precos.test.py`, `pecas/scripts/frentes/comum.test.sh`, `tests/atualizar-instancias.test.py`, `tests/remocao-sobras.test.py`, `tests/atualizar-sem-escrita.test.py`, `tests/instalar-saida.test.py`) são propostas (ASM-1901).
 - **Mutação.** Cada teste novo fica vermelho no código de antes ou num mutante; o de caracterização passa antes e depois, e fica vermelho num mutante.
-- **Avisos escreve-sem-o-teste (razão por grupo, no lugar de uma linha por tarefa).** O validador aponta, em 13 tarefas, testes que citam um arquivo do escreve sem estar nele. Com protótipo e portão inteiro no clone (T-1905, T-1908, T-1914 e T-1916), esses testes ficaram verdes com o escreve da tarefa. As refatorações (T-1902, T-1911, T-1912 e T-1913) não mudam comportamento (D2), e a T-1913 mantém as funções de hoje com a mesma assinatura. T-1903 e T-1904: os testes citados chamam o `testar.sh` pelo nome ou pelo código de saída (`pecas/claude/hooks/safety-net.test.sh:514-516`, `tests/publicacao.test.sh:140-141`), e só o CI o roda, pelo código de saída; ninguém lê as linhas `ok`. T-1900 e T-1901 (diretiva de comentário, aspas e checagem do `cd`): os testes citados chamam o arquivo pelo nome. T-1915: os testes que guardam a lista entram no escreve; os outros que citam o `ATUALIZAR.md` conferem trechos que ficam. Em todas, o portão inteiro no fim da etapa confere.
+- **Avisos escreve-sem-o-teste (razão por grupo, no lugar de uma linha por tarefa).** O validador aponta, em 15 tarefas, testes que citam um arquivo do escreve sem estar nele. Com protótipo e portão inteiro no clone (T-1905, T-1908, T-1914 e T-1916), esses testes ficaram verdes com o escreve da tarefa. As refatorações (T-1902, T-1911, T-1912 e T-1913) não mudam comportamento (D2), e a T-1913 mantém as funções de hoje com a mesma assinatura. T-1903 e T-1904: os testes citados chamam o `testar.sh` pelo nome ou pelo código de saída (`pecas/claude/hooks/safety-net.test.sh:514-516`, `tests/publicacao.test.sh:140-141`), e só o CI o roda, pelo código de saída; ninguém lê as linhas `ok`. T-1900 e T-1901 (diretiva de comentário, aspas e checagem do `cd`): os testes citados chamam o arquivo pelo nome. T-1915: os testes que guardam a lista entram no escreve; os outros que citam o `ATUALIZAR.md` conferem trechos que ficam. T-1918 e T-1920: os testes citados (manifesto, lacunas, instalar, montagem e empacotamento) chamam o arquivo pelo nome ou conferem trechos que ficam; o `tests/skill-spec.test.py`, que guarda a frase do SKILL.md que muda, entrou no escreve da T-1918. Em todas, o portão inteiro no fim da etapa confere.
 - **Juízes.** Os três juízes dos achados (A, B e C) rodaram no modelo médio, com o autor no forte (`provas/juizes.txt`).
 
 ## Suposições
@@ -310,12 +366,14 @@ Verificação:
 
 | ID | Pergunta | Status | Resposta |
 |---|---|---|---|
-| QF-001 | Aprovar este plano, com as etapas e a ordem da D1 | aberta | |
-| QF-002 | Instâncias no atualizar (T-1914): (a) trazer toda instância que falta, como o protótipo (a apagada de propósito volta, e a de lacuna que o projeto não quer, como `.mcp.json`, `opencode.json` ou `settings.local.json`, segura a saída 1); (b) trazer só a que o kit ganhou depois da versão gravada no kit.json do projeto, com o campo `desde` na instância (não conferido); (c) só listar, sem copiar. Recomendado: (b) | aberta | |
-| QF-003 | O remover passa a apagar o que só o kit deixou: o `settings.json` antigo sem edição do projeto e o `__pycache__` das pastas do kit (T-1916), e o `.gitignore` vazio que o git não rastreia e a pasta vazia que o kit criou (T-1917)? Mudança de comportamento. Recomendado: sim | aberta | |
-| QF-004 | A versão do shellcheck no CI (T-1900): a do runner ubuntu-24.04, que muda com a imagem, ou a 0.11.0 fixada (binário da release com sha256 conferido no workflow)? A linha de base foi gravada com a 0.11.0, e outra versão dá aviso diferente sem mudança de código. Recomendado: fixar | aberta | |
-| QF-005 | `pecas/scripts/frentes/trailer.sh:44` sai 1 na guarda de subcomando; os outros oito scripts de frentes saem 2. Alinhar em 2 na próxima versão maior? Recomendado: sim, só na versão maior | aberta | |
-| QF-006 | Extrair os dois programas Python do `safety-net.sh` (perto de 970 linhas) para arquivos `.py`, com um leitor de linha de shell só (B5)? Recomendado: não neste plano; num plano próprio, depois que o 091226 fechar as T-1816 a T-1821 e o diferencial virar teste do kit, com o diferencial igual e juiz | aberta | |
+| QF-001 | Aprovar este plano, com as etapas e a ordem da D1 | respondida | Sim, com as etapas e a ordem da D1 (09/12/2026: "faça como recomendado"). O status segue `proposto`: um plano ativo por vez (`verificar-plano.sh:1591`), e a aprovação formal é na frente da fila, depois que o 091226 fechar, com 1 juiz de direção (`pecas/spec/templates/juiz.md:9-11`) e o validador; o índice diz o mesmo |
+| QF-002 | Instâncias no atualizar (T-1914): (a) trazer toda instância que falta, como o protótipo (a apagada de propósito volta, e a de lacuna que o projeto não quer, como `.mcp.json`, `opencode.json` ou `settings.local.json`, segura a saída 1); (b) trazer só a que o kit ganhou depois da versão gravada no kit.json do projeto, com o campo `desde` na instância (não conferido); (c) só listar, sem copiar. Recomendado: (b) | respondida | O dono (09/12/2026): "isso aqui depende muito, o arquivo apagado de propósito causa mal funcionamento do prumo? o core do prumo deve ser mantido para que funcione perfeitamente." A resposta com prova, instância por instância, está em `provas/instancias-apagadas.txt` (sem 25 delas, um fluxo do prumo quebra; sem 8, piora; sem 1, nada muda). Decisão: D9, a core volta sempre; a volta da opcional é a QF-007 e a classe das quatro opcionais, a QF-008 |
+| QF-003 | O remover passa a apagar o que só o kit deixou: o `settings.json` antigo sem edição do projeto e o `__pycache__` das pastas do kit (T-1916), e o `.gitignore` vazio que o git não rastreia e a pasta vazia que o kit criou (T-1917)? Mudança de comportamento. Recomendado: sim | respondida | Sim, com a mudança de comportamento marcada no CHANGELOG ("faça como recomendado") |
+| QF-004 | A versão do shellcheck no CI (T-1900): a do runner ubuntu-24.04, que muda com a imagem, ou a 0.11.0 fixada (binário da release com sha256 conferido no workflow)? A linha de base foi gravada com a 0.11.0, e outra versão dá aviso diferente sem mudança de código. Recomendado: fixar | respondida | Fixar a 0.11.0, com o sha256 do binário conferido no workflow ("faça como recomendado"); só no ubuntu-24.04 (D4) |
+| QF-005 | `pecas/scripts/frentes/trailer.sh:44` sai 1 na guarda de subcomando; os outros oito scripts de frentes saem 2. Alinhar em 2 na próxima versão maior? Recomendado: sim, só na versão maior | respondida | Sim, só na próxima versão maior ("faça como recomendado"); a linha de candidato fica no índice (`docs/plans/README.md`), para não se perder |
+| QF-006 | Extrair os dois programas Python do `safety-net.sh` (perto de 970 linhas) para arquivos `.py`, com um leitor de linha de shell só (B5)? Recomendado: não neste plano; num plano próprio, depois que o 091226 fechar as T-1816 a T-1821 e o diferencial virar teste do kit, com o diferencial igual e juiz | respondida | Não neste plano ("faça como recomendado"); a linha de candidato no índice leva as condições: plano próprio, depois das T-1816 a T-1821 do 091226, com o diferencial virado teste do kit, igual antes e depois, e juiz |
+| QF-007 | A volta da opcional apagada (T-1914). O dono: "o ruim disso é que se a pessoa apagou e não gostou do resultado, se arrependeu... não consegue trazer novamente; o ideal é dar sinalizar, dar opção de seleção, escolhas, ou que acha?" e "lembrando que o instalador tem a opção recomendado, nesse caso o kit instala o que deve". Hoje o `--escolhas` do atualizar serve em parte: só roda com terminal (`atualizar.py:245`) e, por "Mudar alguma escolha anterior", chama o `instalar --reconfigurar`, que já recopia tudo o que falta, sem dizer o quê e sem item a item; sem terminal, nada (`provas/rodada2.txt`, item 6). O kit.json grava cada opcional ligado ou desligado, mas não se a instalação foi pelo recomendado. Opções: (a) só sinalizar: a saída lista a opcional que falta, com o comando que traz tudo (o `instalar --reconfigurar` de hoje); (b) sinalizar e escolher, pelo recomendado do instalador: a saída lista cada opcional que falta, nunca calada e sem mudar o código de saída, com o comando de cada uma (`atualizar --aplicar --trazer <caminho>`) e o do recomendado (`--trazer recomendado`), que rodam a qualquer hora; com terminal, o `--aplicar` mostra a tela do instalar, com os mesmos rótulos e da mesma fonte ("Recomendado": o kit traz o que instala para as escolhas do projeto; "Personalizar": item a item); sem terminal, nada pergunta nem trava, e o ATUALIZAR.md manda a IA mostrar a lista e perguntar no chat, com as mesmas duas opções; o recomendado nunca liga o que a pessoa desligou na instalação; (c) o (b) mais a recusa gravada no kit.json: quem diz não no Personalizar deixa de ser perguntado, e o `--reconfigurar` respeita a recusa; custa um campo novo no kit.json (a lista das recusadas), escrito pela tela e lido pelo diagnóstico e pelo `--reconfigurar`, com o `--trazer` tirando da lista: uns três arquivos e um caso por ramo, e o risco de a falta ficar escondida depois que a pessoa esquece que recusou. Gravar se a instalação foi pelo recomendado custaria um campo no `respostas.py` e não mudaria nada: o valor de cada opcional, que o kit.json já grava, é a escolha, e é ele que o recomendado do atualizar respeita. Recomendado: (b), provado no protótipo (`provas/instancias2.txt`: sem terminal nada trava, com terminal aparece a tela do instalar, a opcional apagada volta pelo comando e pelo recomendado e o fluxo dela funciona, e o projeto instalado com escolhas não ganha o que desligou); o (c) só se a lista repetida incomodar | aberta | |
+| QF-008 | A classe das quatro instâncias que não são trava, validador nem receita (D9): `spec/_fontes/backup.sh` (sem ela, nada muda), `.claude/settings.local.json` (a permissão do navegador pedida a cada vez), `.mcp.json` (os servidores MCP fora; o próprio modelo do arquivo manda tirar o servidor que o projeto não usa) e `opencode.json` (o modelo principal, o leve e os servidores do OpenCode; a quebra medida vem da conferência do ATUALIZAR.md, E4, não do arquivo). Opções: (a) as quatro são opcionais: o projeto pode tirar, e a falta segue a QF-007; (b) as quatro são core, como as outras 30, e voltam sempre; (c) só o `opencode.json` é core, porque leva os modelos do OpenCode. Recomendado: (a); a prova de cada uma está em `provas/instancias-apagadas.txt`, e o protótipo usa (a): o `backup.sh` e o `.mcp.json` apagados voltam iguais à origem pelas duas vias, e o `backup.sh` volta a rodar (`provas/instancias2.txt`, P5) | aberta | |
 
 ---
 
@@ -325,8 +383,8 @@ Verificação:
 limite: 3
 devs: 1
 depois: 091226-auditoria-arquitetural
-justificativa: 18 tarefas em 8 níveis, do menor risco ao maior (D1); os níveis 1, 2, 7 e 8 têm 3 tarefas, o limite; o gargalo é a prova do pacote ao fim de cada nível que muda o que o usuário recebe, não o número de agentes
-parada: a T-1900 espera a QF-004, a T-1914 a QF-002, e a T-1916 e a T-1917 a QF-003; a tarefa que muda o que o usuário recebe termina com o provas/pacote.py sem diferença fora da esperada; o fecho, com a tag, só depois do CI nas três rodadas conferido pelo gh
+justificativa: 22 tarefas em 8 níveis, do menor risco ao maior (D1); fora o nível 5 (a T-1914, sozinha), todos têm 3 tarefas, o limite; o gargalo é a prova do pacote ao fim de cada nível que muda o que o usuário recebe, não o número de agentes
+parada: a T-1914 espera a QF-007 e a QF-008, e com ela a T-1915 e a T-1920, que citam a saída dela; a tarefa que muda o que o usuário recebe termina com o provas/pacote.py sem diferença fora da esperada; o fecho só com a seção NÃO CONFERIDO sem item aberto (D10) e, com a tag, depois do CI nas duas rodadas (push e pull request), cada uma com os três jobs, conferido pelo gh
 
 ### T-1900 — O shellcheck no CI barra só o aviso novo [pendente]
 - refs: AC-1900
@@ -334,8 +392,8 @@ parada: a T-1900 espera a QF-004, a T-1914 a QF-002, e a T-1916 e a T-1917 a QF-
 - escreve: pecas/hooks/pre-commit, pecas/hooks/spec-acompanha, manutencao/avaliacao/sintetico/comum.sh, manutencao/verificar-shellcheck.py, manutencao/shellcheck.base, tests/verificar-shellcheck.test.py, .github/workflows/testar.yml
 - possui: -
 - le: -
-- contexto: provas/shellcheck.txt (dialetos, linha de base, mutantes e tempo); o protótipo é provas/verificar-shellcheck.py, provas/shellcheck.base e provas/shellcheck-diretivas.patch; os dois hooks abrem com sh e fazem `exec bash` na linha 9, e o comum.sh não tem shebang; o passo do CI fica só no ubuntu-24.04, como a trava de genérico (.github/workflows/testar.yml:63-64); a versão segue a QF-004; o teste usa um shellcheck falso que imprime json1 (D4)
-- prova: no teste, o aviso novo sai 1 com arquivo:linha e código, a linha que só anda e o aviso que some saem 0, e sem shellcheck sai 2; no CI, a base de hoje sai 0
+- contexto: provas/shellcheck.txt (dialetos, linha de base, mutantes e tempo); o protótipo é provas/verificar-shellcheck.py, provas/shellcheck.base e provas/shellcheck-diretivas.patch; os dois hooks abrem com sh e fazem `exec bash` na linha 9, e o comum.sh não tem shebang; o passo do CI fica só no ubuntu-24.04, como a trava de genérico (.github/workflows/testar.yml:63-64); a versão é a 0.11.0 fixada (QF-004, respondida); o macos-15 não roda o passo (D4); o teste usa um shellcheck falso que imprime json1 (D4)
+- prova: no teste, o aviso novo sai 1 com arquivo:linha e código, a linha que só anda e o aviso que some saem 0, e sem shellcheck sai 2; no CI, o binário 0.11.0 fixado, com o sha256 conferido no workflow (QF-004), e a base de hoje sai 0; o `gh` mostra as duas rodadas do CI (push e pull request) verdes com o passo
 - verifica: python3 tests/verificar-shellcheck.test.py && sh pecas/hooks/versionamento.test.sh
 - executor: mecanico
 - decidir: -
@@ -371,7 +429,7 @@ parada: a T-1900 espera a QF-004, a T-1914 a QF-002, e a T-1916 e a T-1917 a QF-
 - possui: -
 - le: -
 - contexto: testar.sh:40 (a linha ok por harness); provas/testar-compacto.patch; o 091226 muda o testar.sh na T-1806 (o portão de versão): reancorar (D3)
-- prova: o teste novo roda uma cópia do testar.sh num repositório temporário com harnesses falsos, um verde e um vermelho: sem -v, a rodada verde imprime só o resumo e a vermelha mostra a falha como hoje; com -v, a saída é a de hoje
+- prova: o teste novo roda uma cópia do testar.sh num repositório temporário com harnesses falsos, um verde e um vermelho: sem -v, a rodada verde imprime só o resumo e a vermelha mostra a falha como hoje; com -v, a saída é a de hoje; ANTES, o caso da rodada verde fica vermelho no testar.sh de hoje (uma linha `ok` por harness) e, DEPOIS, verde; mutante: a linha `ok` de volta sem -v deixa o caso vermelho
 - verifica: sh tests/testar-saida.test.sh
 - executor: mecanico
 - decidir: -
@@ -426,6 +484,19 @@ parada: a T-1900 espera a QF-004, a T-1914 a QF-002, e a T-1916 e a T-1917 a QF-
 - executor: mecanico
 - decidir: -
 
+### T-1918 — O plano só fecha com tudo confirmado, e o SKILL.md descreve o depois: como o validador [pendente]
+- refs: AC-1918
+- depende: T-1902, T-1904
+- motivo_depende: o verificar-plano.sh é da T-1902; ordem D1: a regra nova do validador depois do portão que diz o código de saída (nível 3)
+- escreve: pecas/scripts/verificar-plano.sh, pecas/spec/SKILL.md, pecas/spec/templates/feature.md, pecas/scripts/verificar.test.sh, tests/skill-spec.test.py
+- possui: -
+- le: -
+- contexto: D10 e D11; provas/rodada2.txt (itens 4 e 5); pecas/spec/SKILL.md:110, cuja frase o tests/skill-spec.test.py:798 e :830-831 guarda como está (muda junto); pecas/scripts/verificar-plano.sh:1225, :1389-1396 e :1427-1430; pecas/spec/templates/feature.md:187; pecas/scripts/verificar.test.sh:613-625 (depois-espera-passa); a seção NÃO CONFERIDO deste plano é o primeiro caso real, e o formato é o dela: o item aberto fica na tabela (item, destino, prova que fecha), e o conferido sai da tabela para a linha "Conferido", com a prova; o plano que fechou antes da regra fica como a tarefa escolher, escrito no CHANGELOG; o 091226 muda o SKILL.md: reancorar (D3)
+- prova: o caso novo (plano com todas as tarefas concluídas e um item aberto no NÃO CONFERIDO) fica vermelho no validador de antes e verde depois; mutante: sem a checagem nova, o caso fica vermelho; o depois-espera-passa segue verde, e o SKILL.md diz o que ele guarda; provas/vp_diff.sh sem diferença nos planos de docs/plans fora dos que a regra nova alcança, listados; mudança de comportamento marcada no CHANGELOG
+- verifica: sh pecas/scripts/verificar.test.sh && python3 tests/skill-spec.test.py
+- executor: pleno
+- decidir: pergunta: a regra vale só para o plano que fechar depois dela | os planos já fechados ganham destino nos itens abertos
+
 ### T-1908 — Uma leitura só do precos.json, a tabela_precos.py [pendente]
 - refs: AC-1908
 - depende: T-1907
@@ -438,27 +509,54 @@ parada: a T-1900 espera a QF-004, a T-1914 a QF-002, e a T-1916 e a T-1917 a QF-
 - executor: mecanico
 - decidir: -
 
-### T-1914 — O atualizar traz a instância que o kit ganhou [pendente]
-- refs: AC-1914
-- depende: T-1905, T-1908
-- escreve: atualizar.py, instalador/borda/settings.py, instalador/copias.py, maquina.json, tests/atualizar-instancias.test.py, tests/atualizar.test.py, tests/atualizar-caracterizacao.test.py, tests/atualizacao-pacote.test.sh
+### T-1919 — A causa da falha às vezes do frentes-cenario, achada e corrigida [pendente]
+- refs: AC-1919
+- depende: T-1904, T-1906
+- motivo_depende: com a T-1904, a falha do portão diz o código de saída, o que ajuda a achar a causa; o assumir.sh é da T-1906
+- escreve: tests/frentes-cenario.test.sh, pecas/scripts/frentes/assumir.sh
 - possui: -
 - le: -
-- contexto: provas/instancias.patch e provas/correcoes.txt (o protótipo traz toda instância que falta; os dois riscos medidos); o desenho segue a QF-002; instalador/copias.py:3 e instalador/borda/settings.py:114-126; tests/atualizacao-pacote.test.sh:137-155 (a comparação só das peças); o 091226 muda o atualizar.py e o settings.py (T-1812) e o maquina.json (T-1814): reancorar (D3)
-- prova: o teste novo e o teste do pacote, que passa a comparar as instâncias, ficam vermelhos no código de antes; provas/pacote.py dá, em cada cenário, o que o desenho escolhido manda (no protótipo, desenho (a): de 1.4.1, o projeto ganha as cinco sem lacuna e lista as quatro com lacuna; de 1.5.1, ganha o erros-de-montagem); os cenários de instalação nova ficam iguais
-- verifica: python3 tests/atualizar-instancias.test.py && python3 tests/atualizar.test.py && sh tests/atualizacao-pacote.test.sh
+- contexto: provas/rodada2.txt (item 3: 24 rodadas verdes com 3 clones ao mesmo tempo); C2 (a falha da rodada inteira com a saída vazia); pista não provada: pecas/scripts/frentes/assumir.sh:408 usa o relógio quando falta o PRUMO_AGORA, e o teste o tira (tests/frentes-cenario.test.sh:40); sem reproduzir em 100 rodadas, para e leva ao dono como QF (AC-1919); causa fora do escreve para a tarefa e vira correção do plano (Erro de montagem)
+- prova: ANTES, um caso que injeta a causa falha sempre; DEPOIS, verde; 50 rodadas do teste, com 3 ao mesmo tempo, verdes; mutante: a correção desfeita deixa o caso vermelho
+- verifica: sh tests/frentes-cenario.test.sh
 - executor: pleno
-- decidir: código não lido: onde o atualizar lê a versão gravada no projeto, para o desenho que a QF-002 escolher, e o que a saída diz da instância de lacuna que falta
+- decidir: depuração: a causa da falha intermitente do frentes-cenario, que não se repetiu em 24 rodadas; a pista do relógio do assumir.sh não está provada
+
+### T-1921 — Os agentes do kit cabem no orçamento do preâmbulo [pendente]
+- refs: AC-1921
+- depende: T-1906
+- motivo_depende: ordem D1: a correção que muda o que o usuário recebe vem depois das fontes únicas (nível 4)
+- escreve: manutencao/agentes/etapa.md, pecas/claude/agents/etapa.md, pecas/opencode/agents/etapa.md, pecas/scripts/verificar-preambulo.sh, tests/verificar-preambulo.test.sh, tests/etapa.test.py
+- possui: -
+- le: -
+- contexto: E5 e provas/instancias-apagadas.txt (o verificar-preambulo sobre os agentes de pecas/: as duas FALHA do etapa.md; os outros 12 passam); pecas/scripts/verificar-preambulo.sh:14 e :27 (o orçamento por variável de ambiente); pecas/scripts/verificar-entrega.sh:83 e :270; os agentes saem de uma fonte só (manutencao/agentes/), com teste; o etapa.md é instância: a mudança no agente chega a quem instala depois, e a do orçamento, que é peça, chega a todos; o 091226 muda os agentes: reancorar (D3)
+- prova: ANTES, o caso novo do teste do preâmbulo (o verificador sobre os agentes de pecas/) fica vermelho; DEPOIS, verde; mutante: o etapa.md ou o orçamento de hoje deixa o caso vermelho; um projeto da 1.5.1 atualizado, com o verificar-entrega ligado, dá o resultado que a tarefa escreve no CHANGELOG
+- verifica: sh tests/verificar-preambulo.test.sh && python3 tests/etapa.test.py
+- executor: pleno
+- decidir: pergunta: o etapa.md encolhe, e o que é consulta vai a um arquivo que ele lê quando precisa | o orçamento do agente sobe, com a medida do custo de cache, e chega também a quem já tem o etapa.md
+- justificativa_pleno: as duas saídas da decisão escrevem arquivos diferentes (os três etapa.md, ou o verificador), e o teste do preâmbulo e o do etapa conferem as duas
+
+### T-1914 — O atualizar traz de volta a instância core e nunca cala a opcional que falta [pendente]
+- refs: AC-1914
+- depende: T-1905, T-1908
+- escreve: atualizar.py, ATUALIZAR.md, maquina.json, instalador/borda/instancias.py, instalador/borda/settings.py, instalador/copias.py, instalador/perguntas.py, instalador/respostas.py, instalador/tela/escolhas.py, instalador/versao.py, tests/atualizar-instancias.test.py, tests/atualizar.test.py, tests/atualizar-caracterizacao.test.py, tests/manifesto.test.py, tests/atualizacao-pacote.test.sh
+- possui: -
+- le: -
+- contexto: desenho proposto (D9, QF-007 (b) e QF-008 (a); muda se o dono escolher outro): provas/instancias2.patch e provas/instancias2.txt (o protótipo, o teste com mutantes, as provas de uso P3 a P8 e os 18 cenários); provas/instancias-apagadas.txt (o efeito de cada instância que falta); o maquina.json ganha `core` em cada instância e `desde` nas quatro opcionais; a tela nova reusa os rótulos do instalar (instalador/perguntas.py:343-345) e o recomendado lê a mesma fonte (o kit.json e o padrão do catálogo), sem lista nova; o `--escolhas` de hoje fica como está; tests/atualizacao-pacote.test.sh:137-155 (a comparação só das peças); o 091226 muda o atualizar.py e o settings.py (T-1812) e o maquina.json (T-1814): reancorar (D3)
+- prova: o teste novo fica vermelho no código de antes (no protótipo, 24 falhas) e em cada mutante de ramo (a core que não volta, a opcional calada, só a linha final calada, o recomendado que traz o recusado, a tela que não aparece com terminal, a pergunta sem terminal, o desde invertido); o teste do pacote passa a comparar as instâncias e a apagar uma core e uma opcional; com terminal simulado (pty), o `--aplicar` mostra Recomendado e Personalizar, e Esc e Ctrl-C cancelam com o código de hoje, sem trazer nada; uma rodada à mão num terminal de verdade, no relato da etapa; sem terminal, com a entrada num pipe que não fecha, nada trava (timeout); provas/pacote.py --fixtures: os 6 cenários de instalação nova iguais byte a byte, e nos 12 atualizados só as instâncias core que faltavam (de 1.5.1, o erros-de-montagem; de 1.4.1, mais juiz, revisao-fechamento, frente-commit, frente-trailer e os agentes condutor, etapa, juiz-forte e juiz-medio)
+- verifica: python3 tests/atualizar-instancias.test.py && python3 tests/atualizar.test.py && python3 tests/manifesto.test.py && sh tests/atualizacao-pacote.test.sh
+- executor: pleno
+- decidir: código não lido: o que o 091226 mudou no atualizar.py, no settings.py e no maquina.json, para reancorar o protótipo, e como o caso de Esc na tela nova entra no teste com pty
 - justificativa_pleno: o teste novo, o teste do pacote e as fixtures do atualizar mudam com a mesma saída nova; separados, o vermelho de um teste não teria o código que o deixa verde
 
 ### T-1915 — O ATUALIZAR.md manda ler a saída do atualizar [pendente]
 - refs: AC-1915
-- depende: T-1914
+- depende: T-1914, T-1921
 - escreve: ATUALIZAR.md, tests/atualizar-instancias.test.py, tests/etapa.test.py, tests/juiz-regra.test.py
 - possui: -
 - le: -
-- contexto: ATUALIZAR.md:90 (a frase "já mostrou") e a lista de 90 a 160; as conferências de conteúdo do roteiro (o bloco de escrita das fixtures, o -printf, o stat) ficam; tests/etapa.test.py:366-380 e tests/juiz-regra.test.py:254-272 exigem os agentes etapa e juiz na lista; a lista custa contexto a cada atualização, e a saída do atualizar a cobre depois da T-1914
-- prova: o caso novo falha se uma instância do manifesto ficar sem quem a traga (nem a saída do atualizar, nem o roteiro); os testes de etapa e de juiz conferem o desenho escolhido
+- contexto: ATUALIZAR.md:90 (a frase "já mostrou") e a lista de 90 a 160; as conferências de conteúdo do roteiro (o bloco de escrita das fixtures, o -printf, o stat) ficam; tests/etapa.test.py:366-380 e tests/juiz-regra.test.py:254-272 exigem os agentes etapa e juiz na lista; a lista custa contexto a cada atualização, e a saída do atualizar a cobre depois da T-1914; ATUALIZAR.md:141 (a conferência "PROMETIDO E INEXISTENTE" aceita o agente em qualquer runtime e acusa o `explore` nativo, E4; nenhum teste a guarda) e :193 (o reconfigurar como `python3 <kit>/instalar.py`, e a linha escolhas imprime a forma npx, E6); o parágrafo da pergunta no chat (QF-007) entra com a T-1914 e fica
+- prova: o caso novo falha se uma instância do manifesto ficar sem quem a traga (nem a saída do atualizar, nem o roteiro); um caso novo roda a conferência do :141 num projeto com os dois runtimes: o agente que falta num deles aparece, e o `explore` nativo não; outro confere que o reconfigurar do roteiro é a forma que a linha escolhas imprime; os testes de etapa e de juiz conferem o desenho escolhido
 - verifica: python3 tests/atualizar-instancias.test.py && python3 tests/etapa.test.py && python3 tests/juiz-regra.test.py
 - executor: pleno
 - decidir: pergunta: a lista à mão sai e o roteiro manda ler a saída do atualizar | a lista fica completa, conferida contra o maquina.json
@@ -471,10 +569,23 @@ parada: a T-1900 espera a QF-004, a T-1914 a QF-002, e a T-1916 e a T-1917 a QF-
 - possui: -
 - le: -
 - contexto: provas/remover-sobras.patch e provas/correcoes.txt (o settings.json é só do kit quando o resto, tirado o que é do kit, é o que a versão do kit no histórico deixa); instalador/remocao.py:86 e remover.py:76 (o __pycache__ pulado); a trava-escrita e a trava-frente só deixam de gravar bytecode: nenhuma regra de bloqueio muda; segue a QF-003; o 091226 muda o remocao.py (T-1813) e o acoes.py (T-1812): reancorar (D3)
-- prova: o teste novo fica vermelho no código de antes, com os dois mutantes no próprio teste; provas/pacote.py: a sobra de settings.json some nos 12 cenários atualizados e nenhum __pycache__ sobra; as suítes da trava-escrita e da trava-frente dão o resultado de antes
+- prova: o teste novo fica vermelho no código de antes, com os dois mutantes no próprio teste; provas/pacote.py, com --fixtures: a sobra de settings.json some nos 12 cenários atualizados, nenhum __pycache__ sobra e a suíte instalada do plugin do OpenCode passa; as suítes da trava-escrita e da trava-frente dão o resultado de antes
 - verifica: python3 tests/remocao-sobras.test.py && python3 tests/remocao.test.py && python3 pecas/claude/hooks/trava-escrita.test.py && python3 pecas/claude/hooks/prumo_frente/trava-frente.test.py
 - executor: mecanico
 - decidir: -
+
+### T-1920 — Sem uma peça do prumo, o portão e o commit dizem o que falta [pendente]
+- refs: AC-1920
+- depende: T-1901, T-1914
+- motivo_depende: a mensagem aponta o atualizar --aplicar, que traz a instância core de volta a partir da T-1914; o verificar-entrega.sh também é da T-1901
+- escreve: pecas/scripts/verificar-entrega.sh, pecas/scripts/verificar-entrega.test.sh, pecas/hooks/commit-msg, pecas/hooks/versionamento.test.sh
+- possui: -
+- le: -
+- contexto: E2 e E3; provas/instancias-apagadas.txt (S5: sem o verificar-inventario.sh o portão sai verde; S3: sem o spec-acompanha todo commit sai 1 com "not found"); pecas/scripts/verificar-entrega.sh:188-208 (o pulo é de propósito para o verificador desligado, de comando vazio) e :83; pecas/hooks/commit-msg:27-32 (o frente-trailer é conferido, o spec-acompanha não); a T-1901 também muda o verificar-entrega.sh; o 091226 pode mudar os hooks: reancorar (D3)
+- prova: ANTES, os casos novos ficam vermelhos (o portão verde sem o arquivo do verificador ligado; o commit com "not found"); DEPOIS, o portão sai 1 com o arquivo e o comando que o traz, o verificador de comando vazio segue pulado, e o commit diz o que falta e como trazer; um mutante por caso
+- verifica: sh pecas/scripts/verificar-entrega.test.sh && sh pecas/hooks/versionamento.test.sh
+- executor: pleno
+- decidir: pergunta: o commit sem o spec-acompanha para, com a mensagem e o comando | passa com aviso, e o atualizar o traz de volta
 
 ### T-1909 — O medidor calcula numa função e imprime noutra [pendente]
 - refs: AC-1909
@@ -484,7 +595,7 @@ parada: a T-1900 espera a QF-004, a T-1914 a QF-002, e a T-1916 e a T-1917 a QF-
 - possui: ResumoDoMedidor
 - le: -
 - contexto: pecas/claude/medir-consumo.py:910-1115 (resumir); os chamadores são o main do medidor e o pecas/claude/hooks/aviso-consumo.py:242, que pede meta_delegacao verdadeiro; o caso falso não tem teste; o 091226 muda o medidor na T-1815 (a linha SKILLS): reancorar (D3)
-- prova: a caracterização entra antes (a saída do medidor sobre uma transcrição fixa, com meta_delegacao verdadeiro e falso) e passa antes e depois, byte a byte; o resumir segue com a mesma assinatura e o mesmo retorno
+- prova: a caracterização entra antes (a saída do medidor sobre uma transcrição fixa, com meta_delegacao verdadeiro e falso) e passa antes e depois, byte a byte; o resumir segue com a mesma assinatura e o mesmo retorno; mutante: um campo trocado no cálculo deixa a caracterização vermelha
 - verifica: python3 pecas/claude/medir-consumo.test.py
 - executor: pleno
 - decidir: código não lido: onde o cálculo e a impressão do resumir se separam sem mudar a ordem do que se imprime
@@ -497,7 +608,7 @@ parada: a T-1900 espera a QF-004, a T-1914 a QF-002, e a T-1916 e a T-1917 a QF-
 - possui: -
 - le: -
 - contexto: instalar.py:932-1058 (main: argumentos, conferência, perguntas, plano e execução; flags reconfigurar, simular, sem_perguntas, recomendado e pelo_atualizar); o padrão é o da T-1905; provas/pacote.py; o 091226 muda o instalar.py (T-1813) e o tests/instalar-cli.test.py (T-1814): reancorar (D3)
-- prova: cada flag do main tem caso antes da mudança, verde antes e depois; provas/pacote.py dá os 18 cenários iguais
+- prova: cada flag do main tem caso antes da mudança, verde antes e depois; mutante: uma flag ignorada no main deixa o caso dela vermelho; provas/pacote.py dá os 18 cenários iguais
 - verifica: python3 tests/instalar.test.py && python3 tests/instalar-cli.test.py && sh tests/instalacao.test.sh
 - executor: pleno
 - decidir: código não lido: as fronteiras das fases do main do instalar, que mistura conferência, perguntas e execução com o modo simular
@@ -510,7 +621,7 @@ parada: a T-1900 espera a QF-004, a T-1914 a QF-002, e a T-1916 e a T-1917 a QF-
 - possui: -
 - le: -
 - contexto: instalador/borda/settings.py:63 (acertar_allows), :129 (copiar_instancias), :146 (trocar_orfaos) e :217 (ligar_hooks); instalador/borda/projeto.py:40 (atribuicao); instalador/borda/migracao.py:78 (migrar_features); cada uma ramifica no aplicar; a função de hoje fica, com a mesma assinatura, como a composição da detecção e da aplicação, então os chamadores, o tests/settings.test.py e o tests/projeto.test.py não mudam; a T-1914 muda o copiar_instancias; o 091226 muda os três arquivos (T-1812, T-1813): reancorar (D3)
-- prova: o teste novo (o diagnóstico não muda nenhum byte de projetos da 1.4.1, da 1.5.1 e novos) entra antes e passa antes e depois; provas/pacote.py dá os 18 cenários iguais
+- prova: o teste novo (o diagnóstico não muda nenhum byte de projetos da 1.4.1, da 1.5.1 e novos) entra antes e passa antes e depois; mutante: uma gravação no diagnóstico deixa o teste novo vermelho; provas/pacote.py dá os 18 cenários iguais
 - verifica: python3 tests/atualizar-sem-escrita.test.py && python3 tests/atualizar.test.py && python3 tests/atualizar-ajustes.test.py
 - executor: pleno
 - decidir: código não lido: o que cada uma das seis funções grava, para a detecção devolver a lista de mudanças sem gravar nada
@@ -522,7 +633,7 @@ parada: a T-1900 espera a QF-004, a T-1914 a QF-002, e a T-1916 e a T-1917 a QF-
 - possui: -
 - le: ResumoDoMedidor
 - contexto: pecas/claude/hooks/aviso-consumo.py:50-63 (o medidor por importlib) e :238-243 (BASELINE, medir_claude, resumir com a saída desviada, retrabalho); a função de cálculo vem da T-1909
-- prova: o hook dá o mesmo aviso de hoje sobre a mesma transcrição; o teste do contrato fica vermelho num medidor sem um dos nomes que o hook usa
+- prova: o hook dá o mesmo aviso sobre a mesma transcrição, gravado ANTES da mudança e conferido DEPOIS; o teste do contrato fica vermelho num medidor sem um dos nomes que o hook usa
 - verifica: python3 pecas/claude/hooks/aviso-consumo.test.py
 - executor: mecanico
 - decidir: -
@@ -530,12 +641,12 @@ parada: a T-1900 espera a QF-004, a T-1914 a QF-002, e a T-1916 e a T-1917 a QF-
 ### T-1912 — O texto da tela do instalar mora no instalador/tela [pendente]
 - refs: AC-1912
 - depende: T-1911
-- escreve: instalar.py, instalador/tela/instalacao.py
+- escreve: instalar.py, instalador/tela/instalacao.py, tests/instalar-saida.test.py
 - possui: -
 - le: -
 - contexto: das 50 funções do instalar.py, 29 montam ou imprimem texto; só duas são chamadas de fora, por teste (imprimir_execucao em tests/instalar-acoes.test.py e dica_pendencias em tests/instalar-pendencias.test.py); instalador/tela/__init__.py:1-3 (o que aparece no terminal mora na tela); as funções que também executam ficam no instalar.py, que importa as que saem; a regra de camadas é a do tests/arquitetura.test.py; o 091226 muda o instalar.py na T-1813: reancorar (D3)
-- prova: provas/pacote.py dá os 18 cenários iguais; a regra de camadas e as suítes do instalar seguem verdes
-- verifica: python3 tests/arquitetura.test.py && python3 tests/instalar-acoes.test.py && python3 tests/instalar-pendencias.test.py && python3 tests/instalar.test.py
+- prova: a caracterização entra antes (`tests/instalar-saida.test.py`: a saída do instalar numa instalação nova, nos perfis mínimo e recomendado, com e sem terminal simulado) e passa ANTES e DEPOIS, byte a byte; mutante: um texto trocado numa função movida deixa a caracterização vermelha; provas/pacote.py dá os 18 cenários iguais; a regra de camadas e as suítes do instalar seguem verdes
+- verifica: python3 tests/arquitetura.test.py && python3 tests/instalar-acoes.test.py && python3 tests/instalar-pendencias.test.py && python3 tests/instalar.test.py && python3 tests/instalar-saida.test.py
 - executor: pleno
 - decidir: código não lido: quais funções de texto dependem do estado do instalar.py, e como saem sem import circular
 
@@ -547,7 +658,7 @@ parada: a T-1900 espera a QF-004, a T-1914 a QF-002, e a T-1916 e a T-1917 a QF-
 - possui: -
 - le: -
 - contexto: provas/pacote.txt (A6: o .gitignore de 0 bytes e a docs/ vazia no perfil recomendado); instalador/remocao.py (planejar: as pastas vazias e as linhas do ignore); segue a QF-003; o 091226 muda o remocao.py na T-1813: reancorar (D3)
-- prova: os casos novos ficam vermelhos antes: o .gitignore que o kit criou e o git não rastreia sai; o rastreado e o com texto do projeto ficam; a pasta vazia que o kit criou sai; provas/pacote.py: a sobra some no perfil recomendado
+- prova: os casos novos ficam vermelhos antes: o .gitignore que o kit criou e o git não rastreia sai; o rastreado e o com texto do projeto ficam; a pasta vazia que o kit criou sai; mutante: apagar o .gitignore rastreado deixa o caso dele vermelho; provas/pacote.py, com --fixtures: a sobra some no perfil recomendado e a suíte instalada do plugin do OpenCode passa
 - verifica: python3 tests/remocao-sobras.test.py && python3 tests/remocao.test.py
 - executor: pleno
 - decidir: depuração: por que a pasta docs/ vazia fica depois do remover, e como saber que o .gitignore vazio é do kit sem apagar o do projeto
@@ -569,6 +680,10 @@ Os harnesses, patches e relatos estão em `docs/plans/091226-qualidade-estrutura
 
 `instancias.patch` (25 falhas antes, 4 mutantes; de 1.4.1, cinco instâncias trazidas e quatro de lacuna listadas) e `remover-sobras.patch` (20 casos, 2 mutantes; a sobra de `settings.json` some nos 12 cenários atualizados). Os riscos do desenho das instâncias estão na QF-002.
 
+### Rodada 2: a instância que falta (`provas/instancias-apagadas.txt`, `provas/instancias2.txt`, `provas/instancias2.patch`)
+
+A pergunta do dono, "o arquivo apagado de propósito causa mal funcionamento do prumo?", respondida instância por instância: cada uma das 34 apagada num projeto instalado pela 1.5.1, com as sondas dos fluxos antes e depois (quebra 25, das quais 7 com sonda, 15 por leitura estática e 3 por juízo; degrada 8; nada 1). O protótipo do desenho proposto (D9, QF-007 (b) e QF-008 (a)), num clone de b4d9d32: o teste novo com 31 casos, 24 vermelhos no código de antes e sete mutantes de ramo vermelhos, verde também em Python 3.8; as suítes do clone verdes; pelo pacote, as provas de uso P3 a P7 (sem terminal nada trava, nem com a entrada num pipe que não fecha; com pty aparece a tela do instalar; o arrependimento volta pelo comando e pelo recomendado, e o `backup.sh` roda; o projeto instalado com escolhas não ganha o que desligou, e o kit.json fica igual; sem o `spec-acompanha` o commit sai 1, e depois do `--aplicar` volta a passar); os 18 cenários com `--fixtures`: os 6 de instalação nova iguais byte a byte, e nos 12 atualizados só as instâncias core que faltavam, sem diferença em código de saída, hook, testes instalados ou remover; o mesmo nas versões 1.0.0 a 1.4.0; o portão inteiro do clone, 89 verdes.
+
 ### shellcheck (`provas/shellcheck.txt`)
 
 Linha de base por dialeto, a conferência de cada warning, e o mecanismo: a base de hoje sai 0; um aviso novo sai 1; três linhas a mais no topo de um arquivo saem 0; um aviso corrigido sai 0 com nota; 13 a 14 s por rodada.
@@ -579,30 +694,41 @@ Três juízes, 21 alegações: 20 confirmadas, 1 refutada (B7), nenhuma dispensa
 
 ### NÃO CONFERIDO
 
-- macOS e Python 3.8 pelo caminho do pacote (a máquina de prova é Linux com Python 3.12; o CI tem os dois).
-- Versões publicadas anteriores à 1.4.1.
-- O desenho (b) da QF-002 (o campo `desde`): o protótipo traz toda instância que falta.
-- As tarefas sem protótipo: T-1909, T-1910, T-1911, T-1912, T-1913 e T-1917; e os testes novos `tests/backup.test.sh`, `tests/testar-saida.test.sh` e `tests/atualizar-sem-escrita.test.py`.
-- A causa da intermitência do `frentes-cenario`.
-- O shellcheck no runner macos-15 e a versão do ubuntu-24.04 (sem rede nesta rodada); pela D4, o passo roda só no ubuntu-24.04.
-- A suíte instalada do plugin do OpenCode no DEPOIS (rodada só no ANTES).
+Pela D10, nenhum item fica sem destino, e o plano só fecha com todos conferidos. Cada item diz a tarefa que o fecha e a prova que conta; o item conferido sai da tabela para a linha "Conferido", com a prova.
+
+| Item | Destino | Prova que fecha |
+|---|---|---|
+| macOS e Python 3.8 pelo caminho do pacote (a máquina de prova é Linux com Python 3.12; no protótipo da T-1914, só o `py_compile` e o teste novo rodaram em Python 3.8, verdes) | T-1914: a comparação das instâncias e os cenários de apagar (uma core, uma opcional) entram no `tests/atualizacao-pacote.test.sh`, que o CI roda nos três jobs | o `gh` com os três jobs verdes nas duas rodadas, com os casos novos (Fecho) |
+| O desenho da T-1914 depende das respostas às QF-007 e QF-008 (o protótipo provou o recomendado, `provas/instancias2.txt`) | a aprovação, na frente da fila | a resposta gravada na tabela das QF; outro desenho refaz as provas do `provas/instancias2.txt` antes da T-1914 |
+| A tela nova do atualizar num terminal de verdade, com Esc e Ctrl-C (o protótipo usou pty e não exercitou o cancelar) | T-1914 | o caso com pty e Esc no teste novo, e uma rodada à mão num terminal, no relato da etapa |
+| O perfil com opcionais da 1.0.0 e da 1.2.0 atualizado com a T-1914 (essas versões não têm o `--recomendado`, que o harness usa) | T-1914 | o pacote nessas duas versões com os opcionais ligados um a um, com as instâncias core trazidas e nenhum código novo |
+| As tarefas sem protótipo (T-1909 a T-1913 e T-1917) e os testes novos `tests/backup.test.sh` (T-1901), `tests/testar-saida.test.sh` (T-1903 e T-1904) e `tests/atualizar-sem-escrita.test.py` (T-1913) | a prova de cada uma, com ANTES, DEPOIS e o mutante que o teste pega | o relato da etapa, com os três |
+| A causa da intermitência do `frentes-cenario` | T-1919 | o caso que injeta a causa, e 50 rodadas verdes |
+| O shellcheck no CI (a versão fixada; o macos-15 fica sem o passo, pela D4) | T-1900 | o `gh` com as duas rodadas do CI verdes, com o passo |
+| A suíte instalada do plugin do OpenCode no DEPOIS (no protótipo da T-1914, verde: `provas/instancias2.txt`, item 4) | T-1914, T-1916 e T-1917: o `provas/pacote.py --fixtures` no fim de cada uma | a saída do pacote com as suítes verdes |
+
+Conferido na rodada 2: as versões publicadas antes da 1.4.1 (`provas/rodada2.txt`, item 2). O mínimo da 1.0.0, 1.2.0, 1.3.0 e 1.4.0 e o recomendado da 1.3.0 e 1.4.0 dão, pelo pacote de hoje, os códigos de sempre (só a sobra do A4 e do A6); o recomendado da 1.0.0 e da 1.2.0 não se monta pelo harness, porque essas versões não têm a opção `--recomendado`, e foi para a linha do perfil com opcionais, na tabela acima; a 1.5.0 foi despublicada. Conferido também, com o protótipo da T-1914: as mesmas versões atualizadas pelo pacote do clone dão os mesmos códigos, hook e sobra, e só ganham as instâncias core que faltavam (`provas/instancias2.txt`, item 4).
 
 ## Fecho
 
+- Só se considera entregue com tudo confirmado (D10): nenhuma linha aberta na tabela do NÃO CONFERIDO; o status não passa a concluído antes disso, e, depois da T-1918, o validador barra. As linhas que dependem do `gh` só fecham depois do último push; a última tarefa passa a concluída só depois delas.
 - `sh testar.sh` verde ao fim de cada etapa e no fim do plano.
 - `provas/pacote.py` ao fim de cada nível que muda o que o usuário recebe, contra o ANTES gravado no começo do plano (depois do 091226): só as diferenças esperadas.
-- O CI nas três rodadas (ubuntu-24.04 com Python 3.12, ubuntu-22.04 com Python 3.8, macos-15), com o passo do shellcheck verde no ubuntu-24.04, conferido pelo `gh` antes de qualquer tag.
+- O CI nas duas rodadas (push e pull request), cada uma com os três jobs (ubuntu-24.04 com Python 3.12, ubuntu-22.04 com Python 3.8, macos-15), com o passo do shellcheck verde no ubuntu-24.04, conferido pelo `gh` antes de qualquer tag.
 - `CHANGELOG.md` com a entrada em "Não lançado", e as mudanças de comportamento marcadas.
 - `python3 pecas/claude/medir-consumo.py` no fim, para a linha da medição do plano.
 
 ## Conferência
 
-Painel: plano na fila (espera o 091226): só o validador; `plano ok: 091226-qualidade-estrutural.md: 18 tarefas, 8 etapas, etapa 1 com 3 (limite 3), caminho critico 8`. Na frente da fila, antes da aprovação, 1 juiz de direção (`pecas/spec/templates/juiz.md`).
+Painel: plano na fila (espera o 091226): só o validador; `plano ok: 091226-qualidade-estrutural.md: 22 tarefas, 8 etapas, etapa 1 com 3 (limite 3), caminho critico 8`. Na frente da fila, antes da aprovação, 1 juiz de direção (`pecas/spec/templates/juiz.md`).
 Acima do painel: coerência e execução, pedida pelo dono para fechar esta auditoria.
 coerência e execução · sonnet (autor no forte) · 0 BLOQUEIA, 2 CORRIGE, 5 NOTA
 Aceitos: os dois CORRIGE (quatro contextos sem a reancoragem do 091226: T-1904, T-1908, T-1912 e T-1917; o AC-1914 e a prova da T-1914 davam o desenho (a) como decidido) e as cinco NOTA (as linhas do testar.sh, que também mostraram que o bloco de falha já traz as 15 últimas linhas e mudaram a T-1904; o tempo sem as suítes, agora em `provas/pacote.txt`; o teste da statusline na prova da T-1908; a precedência da T-1907 sobre a T-1908; a base do shellcheck conferida no CI).
 Rebatidos: nenhum.
-Ao dono: as QF-001 a QF-006.
+Rodada 2 (as respostas do dono, a T-1914 provada e as tarefas T-1918 a T-1921), só nas partes mudadas:
+coerência e execução · sonnet (autor no forte) · 0 BLOQUEIA, 10 CORRIGE, 3 NOTA
+Aceitos: todos (`provas/juizes.txt`, rodada 2). Rebatidos: nenhum.
+Ao dono: as QF-007 e QF-008 (as QF-001 a QF-006 estão respondidas).
 
 ## Comunicados
 

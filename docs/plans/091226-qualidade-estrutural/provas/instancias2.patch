@@ -1,0 +1,1367 @@
+diff --git a/ATUALIZAR.md b/ATUALIZAR.md
+index 192ed29..4f26db0 100644
+--- a/ATUALIZAR.md
++++ b/ATUALIZAR.md
+@@ -210,6 +210,13 @@ perde que o git do kit não guarde. Pelo mesmo motivo, **com o kit sujo em peça
+ recusa** (`--aplicar`, `--trocar` e `--aceitar`): cópia suja não bate com commit nenhum e viraria
+ `editada` inexplicável no projeto — commitar ou descartar no kit antes.
+ 
++Se a saída trouxer linhas `opcional`, são arquivos que o kit instala e que não estão no projeto (podem ter sido
++apagados de propósito, e isso não muda o código de saída). O agente mostra a lista à pessoa e pergunta no chat, com
++as mesmas duas opções da instalação: **Recomendado** (trazer todos os que o kit instala para as escolhas do projeto)
++ou **Personalizar** (escolher um a um). Depois roda o comando da escolhida, que a própria saída já traz:
++`--aplicar --trazer <caminho>` ou `--aplicar --trazer recomendado`. O que a pessoa recusou antes (um opcional
++desligado) nunca volta.
++
+ - **`editada`** e **`sobra`**: o kit é soberano nas peças dele, e a escolha é de quem atualiza, não do
+   agente. Num terminal, o `--aplicar` pergunta peça por peça se troca pela versão do kit (ou apaga a
+   sobra) ou mantém a cópia do projeto. **O agente não porta, não mescla e não decide**: ele mostra ao
+diff --git a/atualizar.py b/atualizar.py
+index ff0ef9b..cdad680 100755
+--- a/atualizar.py
++++ b/atualizar.py
+@@ -33,6 +33,16 @@ A copia intacta se reconhece pelo historico, nao por versao gravada: assim atual
+ projeto que nunca gravou versao. Com o kit sujo em peca do manifesto, o --aplicar recusa: copia suja
+ nao bate com commit nenhum e viraria editada no projeto. So o diagnostico roda.
+ 
++Instancia (arquivo que o kit copia uma vez e nunca troca, porque o conteudo e do projeto) que falta:
++  core       o prumo nao funciona sem ela (maquina.json, "core"): aparece como falta, o --aplicar a traz de
++             volta e a saida diz o que voltou e por que. A de lacunas volta e sai na lista da IA
++  nova       opcional que o kit ganhou depois da versao gravada do projeto ("desde"): vem no --aplicar
++  opcional   a que existia e sumiu (pode ser de proposito): nunca some calada e nao muda o codigo de saida.
++             A saida lista cada uma com o comando que a traz. Num terminal, o --aplicar abre a tela do instalar
++             (Recomendado ou Personalizar); --trazer CAMINHO traz uma, --trazer recomendado traz todas as que o
++             kit instala para as escolhas do projeto, e nunca liga o que a pessoa recusou
++O filtro e o da instalacao (copias.instancias_que_valem): sinal e opcional ligado.
++
+ Peca com "lacunas" no manifesto (marcadores que a IA preenche com o que e do projeto) que o --aplicar
+ escreve e ainda tem marcador: o fim diz a frase para colar no agente.
+ 
+@@ -74,19 +84,22 @@ import sys
+ 
+ KIT = os.path.dirname(os.path.abspath(__file__))
+ sys.path.insert(0, KIT)  # o instalador/ é do kit, mesmo quando o script é chamado por link
++from instalador import acoes as acoes_mod  # noqa: E402
++from instalador import copias as copias_mod  # noqa: E402
+ from instalador import problemas as problemas_mod  # noqa: E402
+ from instalador import versao as versao_mod  # noqa: E402
+ from instalador.borda.diagnostico import copiar, dentro_do_projeto, diagnosticar, fazer_backup  # noqa: E402,F401
++from instalador.borda.instancias import faltantes  # noqa: E402
+ from instalador.borda import fonte  # noqa: E402
+ from instalador.borda.fonte import alteradas, blob, executavel, historico, sujas, texto_do_blob  # noqa: E402,F401
+ from instalador.borda.migracao import VALIDADOR, base_do_hook, ler_texto, migravel_hook, migrar_features, migrar_hook, sem_devs  # noqa: E402,F401
+ from instalador.borda.projeto import MEDIDOR, OCULTA, atribuicao, opencode_2, precos_do_projeto, sinais  # noqa: E402,F401
+-from instalador.borda.settings import acertar_allows, allows_devidos, copiar_instancias, hooks_devidos, hooks_orfaos, instancias_runtime, ligar_hooks, trocar_orfaos  # noqa: E402
++from instalador.borda.settings import acertar_allows, allows_devidos, hooks_devidos, hooks_orfaos, ligar_hooks, trocar_orfaos  # noqa: E402
+ from instalador.nucleo.caminhos import citadas, nome  # noqa: E402,F401
+ from instalador.nucleo.estado import desligada, problema_de  # noqa: E402,F401
+ from instalador.nucleo.features import inserir_devs  # noqa: E402,F401
+ from instalador.nucleo.pre_commit import HOOK_ORIGEM, LISTAS_HOOK, listas_do_hook, migracao_do_hook  # noqa: E402,F401
+-from instalador.tela.escolhas import decidir, em_terminal, em_tty, escolhas_na_atualizacao, linha_escolhas  # noqa: E402
++from instalador.tela.escolhas import decidir, em_terminal, em_tty, escolhas_na_atualizacao, escolher_opcionais, linha_escolhas  # noqa: E402
+ from instalador.tela.relatorio import frase_de_atualizacao, imprimir_detalhe, imprimir_final_tty, imprimir_resumo_tty  # noqa: E402,F401
+ 
+ GIT = fonte.usar(KIT)  # o kit desta carga: o fonte guarda o KIT e o GIT, e o instalar lê o GIT daqui
+@@ -141,7 +154,11 @@ def aplicar(proj, itens, gravado, ui_mod=None):
+     for i in itens:
+         if i["estado"] not in ("defasada", "falta", "modo") or i["grupo"] in parados:
+             continue
+-        if i["estado"] != "modo":
++        if i.get("instancia"):  # a instancia volta pela acao de copia do instalar, que nao toca no que existe
++            if acoes_mod.executar([copias_mod.acao_de_copia(KIT, i)], proj)["falhou"]:
++                continue
++            escritos.append(i)
++        elif i["estado"] != "modo":
+             copiar(i)
+             escritos.append(i)
+         else:
+@@ -164,6 +181,33 @@ def com_lacunas(escritos):
+     return saida
+ 
+ 
++def comando_trazer(alvo):
++    """O comando que traz de volta o arquivo opcional (ou `recomendado`), na forma que roda aqui."""
++    return problemas_mod.comando(f"{problemas_mod.NPX} atualizar --aplicar --trazer {alvo}")
++
++
++def escolher_trazer(proj, apagadas, a, avisos, ui_mod):
++    """Quais arquivos opcionais que sumiram voltam neste --aplicar. --trazer recomendado traz todos os que o
++    kit instala para as escolhas do projeto (a lista ja vem filtrada por elas: o que a pessoa recusou nunca
++    esta nela); --trazer CAMINHO traz o que cita. Sem --trazer, num terminal, a tela do instalar pergunta;
++    sem terminal, ou com --aceitar, nada se pergunta e nada volta: a saida lista cada um, com o comando."""
++    if a.trazer:
++        pedidas = citadas(proj, [x for x in a.trazer if x != "recomendado"])
++        escolhidas = list(apagadas) if "recomendado" in a.trazer else \
++            [i for i in apagadas if nome(proj, i["destino"]) in pedidas]
++        for dado in a.trazer:
++            if dado != "recomendado" and next(iter(citadas(proj, [dado]))) not in {nome(proj, i["destino"]) for i in apagadas}:
++                avisos.append(f"--trazer {dado}: não é arquivo opcional do kit que falte neste projeto")
++                imprimir_detalhe("  erro      ", avisos[-1], ui_mod)
++    elif apagadas and em_terminal() and not a.aceitar:
++        escolhidas = escolher_opcionais(proj, apagadas)
++    else:
++        escolhidas = []
++    for i in escolhidas:
++        i["porque"] = "você pediu que voltasse"
++    return escolhidas
++
++
+ def kit_json_invalido(caminho):
+     """None se o kit.json falta ou e um objeto lido; senao o motivo, para nao regravar o que nao
+     se conseguiu ler. O arquivo ausente e projeto novo, e vale."""
+@@ -197,11 +241,14 @@ def main(argv=None, resultado=None):
+                     help="troca esta peça editada pela do kit (ou apaga esta sobra), sem perguntar; já aplica")
+     ap.add_argument("--aceitar", action="store_true",
+                     help="troca toda peça editada pela do kit e apaga as sobras, sem perguntar; já aplica")
++    ap.add_argument("--trazer", action="append", default=[], metavar="CAMINHO",
++                    help="traz de volta este arquivo opcional do kit que sumiu daqui, ou, com `recomendado`, "
++                         "todos os que o kit instala para as suas escolhas; já aplica")
+     ap.add_argument("--escolhas", action="store_true",
+                     help="num terminal, pergunta a escolha nova e reabre as anteriores pelo instalar, que "
+                          "aplica o que a resposta muda (agentes e módulos trazem as cópias deles)")
+     a = ap.parse_args(argv)
+-    if a.trocar or a.aceitar:  # escolher trocar ja e escolher escrever
++    if a.trocar or a.aceitar or a.trazer:  # escolher trocar ou trazer ja e escolher escrever
+         a.aplicar = True
+     proj = os.path.realpath(a.projeto)
+     arq_versao = os.path.join(proj, "spec", "_fontes", "kit.json")
+@@ -247,6 +294,8 @@ def main(argv=None, resultado=None):
+         gravado = carregar()
+     antes = json.dumps(gravado, sort_keys=True)
+     itens, parados = diagnosticar(proj, gravado)
++    core, novas, apagadas = faltantes(proj, itens, parados, gravado, a.aplicar)
++    itens += core + novas  # o que o prumo precisa e o que o kit ganhou depois: falta como outra peca qualquer
+     if not (enfeita and ui_mod is not None):
+         print(f"atualizar: kit {versao}, projeto {proj} em {gravado.get('versao') or 'versao nao gravada'}")
+     if os.path.isdir(os.path.dirname(arq_versao)):
+@@ -293,10 +342,12 @@ def main(argv=None, resultado=None):
+                 and next(iter(citadas(proj, [dado]))) not in escolhiveis:
+             avisos.append(f"--trocar {dado}: não é peça editada nem sobra do kit neste projeto")
+             imprimir_detalhe("  erro      ", avisos[-1], ui_mod)
+-    lacunas = []
++    lacunas, trazidas = [], []
+     if a.aplicar:
+         try:
+             decidir(proj, itens, a.aceitar, a.trocar)
++            trazidas = escolher_trazer(proj, apagadas, a, avisos, ui_mod)
++            itens += trazidas
+         except KeyboardInterrupt:
+             if enfeita and ui_mod is not None:
+                 print(ui_mod.MARGEM + ui_mod.fraco("■", sys.stderr, sys.stderr)
+@@ -333,6 +384,8 @@ def main(argv=None, resultado=None):
+                 elif estado == "migrar":
+                     nota = "  (as listas do projeto viram git.naoversionar, git.liberar e git.versionar_apesar " \
+                            "no kit.json; a cópia do kit entra)"
++                elif i.get("instancia"):
++                    nota = f"  ({i['porque']}; o --aplicar o traz de volta)"
+                 elif i["grupo"] in parados:
+                     nota = f"  (espera o grupo {i['grupo']})"
+                 if enfeita and ui_mod is not None:
+@@ -344,6 +397,17 @@ def main(argv=None, resultado=None):
+                 else:
+                     palavra = "%-9s" % estado
+                 imprimir_detalhe(f"  {palavra} ", f"{n}{nota}", ui_mod)
++    for i in itens:  # a instância que voltou: o relatório diz o que e por quê
++        if i.get("instancia") and i["estado"] == "ok":
++            imprimir_detalhe("  voltou    ", f"{nome(proj, i['destino'])}  ({i['porque']})", ui_mod)
++    for i in apagadas:  # a opcional que sumiu nunca some calada: fica a lista, com o comando que a traz
++        if i not in trazidas:
++            imprimir_detalhe("  opcional  ", f"{nome(proj, i['destino'])}  (o kit instala este arquivo, e ele não "
++                             f"está aqui; se você o apagou de propósito, não há o que fazer. Para trazer: "
++                             f"{comando_trazer(nome(proj, i['destino']))})", ui_mod)
++    if any(i not in trazidas for i in apagadas):
++        imprimir_detalhe("  opcional  ", "para trazer todos os que o kit instala para as suas escolhas: "
++                         + comando_trazer("recomendado"), ui_mod)
+     for i in itens:  # ninguém escolheu apagar a aposentada: o relatório diz o que o kit tirou
+         if i["estado"] == "retirada":
+             imprimir_detalhe("  retirada  ", f"{nome(proj, i['destino'])}  (o kit a aposentou, e estava como ele "
+@@ -370,12 +434,6 @@ def main(argv=None, resultado=None):
+                              ui_mod)
+             avisos.append(f"{rel}: falta devs")
+     pendente += [i for i in itens if i["estado"] in ORDEM]
+-    faltam = instancias_runtime(proj, itens, gravado)
+-    if faltam:
+-        linhas, pendentes = copiar_instancias(proj, faltam, a.aplicar)
+-        for linha in linhas:
+-            imprimir_detalhe("  instancia ", linha, ui_mod)
+-        avisos += pendentes
+     orfaos = hooks_orfaos(proj, itens)
+     if orfaos:
+         linhas, pendentes = trocar_orfaos(proj, orfaos, a.aplicar)
+@@ -435,12 +493,17 @@ def main(argv=None, resultado=None):
+             json.dump(gravado, f, indent=1, ensure_ascii=False)
+             f.write("\n")
+     # O que so a IA faz (a lacuna da peca trocada, a tabela de preco): o fim diz o que colar
+-    trabalho = (["%d peça(s) trocada(s) têm lacunas para a IA preencher" % len(lacunas)] if lacunas else []) + (
++    de_peca = [i for i in lacunas if not i.get("instancia")]
++    de_volta = [i for i in lacunas if i.get("instancia")]
++    trabalho = (["%d peça(s) trocada(s) têm lacunas para a IA preencher" % len(de_peca)] if de_peca else []) + (
++        ["%d arquivo(s) que voltaram têm lacunas para a IA preencher" % len(de_volta)] if de_volta else []) + (
+         ["o preço dos modelos falta em " + precos["onde"]] if precos else [])
+     frase = frase_de_atualizacao()
+     if enfeita and ui_mod is not None:
+-        trabalho_tty = ([ui_mod.plural(len(lacunas), "peça trocada tem", "peças trocadas têm")
+-                         + " lacunas para a IA preencher"] if lacunas else []) + (
++        trabalho_tty = ([ui_mod.plural(len(de_peca), "peça trocada tem", "peças trocadas têm")
++                         + " lacunas para a IA preencher"] if de_peca else []) + (
++            [ui_mod.plural(len(de_volta), "arquivo que voltou tem", "arquivos que voltaram têm")
++             + " lacunas para a IA preencher"] if de_volta else []) + (
+             ["o preço dos modelos em " + precos["onde"]] if precos else [])
+         imprimir_final_tty(ui_mod, itens, pendente, avisos, feitos if a.aplicar else 0, a.aplicar,
+                            agente=[precos["onde"]] if precos else [], trabalho=trabalho_tty, frase=frase)
+diff --git a/instalador/borda/instancias.py b/instalador/borda/instancias.py
+new file mode 100644
+index 0000000..8c668f4
+--- /dev/null
++++ b/instalador/borda/instancias.py
+@@ -0,0 +1,59 @@
++"""Instâncias do kit que o projeto não tem: o filtro é o da instalação, e o que muda é o que se faz com
++a que falta.
++
++Instância é arquivo que o kit copia uma vez e nunca troca, porque o conteúdo é do projeto. Quando ela some,
++o que se faz depende do campo `core` do manifesto: a core é o que o prumo precisa para funcionar, e volta;
++a que não é core pode ter sido apagada de propósito, e só vem sozinha quando o kit a ganhou depois da versão
++gravada do projeto (campo `desde`). A apagada de propósito se lista, com o comando que a traz.
++
++Lê o projeto e o kit. O kit vem de `fonte.KIT` na hora da chamada, nunca por import de nome.
++"""
++import json
++import os
++
++from instalador import copias as copias_mod
++from instalador import respostas as respostas_mod
++from instalador import versao as versao_mod
++from instalador.borda import fonte
++from instalador.borda.projeto import sinais
++
++
++def _trava_instalada(itens, parados, aplicando):
++    """A trava está instalada quando uma peça com `trava` que o sinal deixa entrar existe no disco: só então
++    o settings.json e a lista de casos, que ela e o plugin do OpenCode leem, fazem falta. Aplicando, a peça
++    que falta e o --aplicar traz agora (o grupo dela não está parado) já conta: ela chega na mesma volta."""
++    return any(i.get("trava") and i["estado"] != "fora"
++               and (os.path.exists(i["destino"])
++                    or (aplicando and i["estado"] == "falta" and i["grupo"] not in parados)) for i in itens)
++
++
++def _chegou_depois(i, gravada):
++    """O kit passou a instalar a instância depois da versão gravada no projeto. Sem versão gravada, ou sem
++    `desde`, ela já existia: não se sabe quando entrou, e o que falta se lista."""
++    desde, no_projeto = versao_mod.numero(i.get("desde")), versao_mod.numero(gravada)
++    return desde is not None and no_projeto is not None and desde > no_projeto
++
++
++def faltantes(proj, itens, parados, kit_json, aplicando):
++    """As instâncias que a instalação traria para as escolhas do projeto e que não estão nele. Devolve
++    (core, novas, apagadas), cada uma lista de itens como os da diagnosticar, com o destino absoluto:
++    core volta sempre; nova é a que o kit ganhou depois da versão do projeto; apagada é a que existia e
++    sumiu. A de sinal runtime só conta com a trava instalada (ou a chegar, aplicando)."""
++    tem = sinais(proj, kit_json)
++    with open(os.path.join(fonte.KIT, "maquina.json"), encoding="utf-8") as f:
++        manifesto = json.load(f)
++    opcionais = respostas_mod.opcionais_do_projeto(proj, kit_json, manifesto.get("opcionais", {}))
++    trava = _trava_instalada(itens, parados, aplicando)
++    core, novas, apagadas = [], [], []
++    for i in copias_mod.instancias_que_valem(manifesto, lambda s: tem[s], opcionais):
++        destino = os.path.join(proj, i["destino"])
++        if i["destino"].startswith("$MEM/") or os.path.lexists(destino) or (i["sinal"] == "runtime" and not trava):
++            continue
++        item = dict(i, destino=destino, grupo=None, sozinha=True, instancia=True, estado="falta")
++        if i.get("core") is True:
++            core.append(dict(item, porque="o prumo precisa dele para funcionar"))
++        elif _chegou_depois(i, kit_json.get("versao")):
++            novas.append(dict(item, porque="o kit passou a instalar este arquivo na versão %s" % i["desde"]))
++        else:
++            apagadas.append(item)
++    return core, novas, apagadas
+diff --git a/instalador/borda/settings.py b/instalador/borda/settings.py
+index 592e1ab..edf63c7 100644
+--- a/instalador/borda/settings.py
++++ b/instalador/borda/settings.py
+@@ -8,10 +8,7 @@ import json
+ import os
+ 
+ from instalador.borda import fonte
+-from instalador.borda.diagnostico import copiar
+-from instalador.borda.projeto import sinais
+ from instalador.nucleo.allows import citados, cobre
+-from instalador.nucleo.caminhos import nome
+ from instalador.nucleo.estado import desligada
+ from instalador.nucleo.hooks import confere, entradas
+ 
+@@ -111,38 +108,6 @@ def hooks_orfaos(proj, itens):
+     return achados
+ 
+ 
+-def instancias_runtime(proj, itens, respostas):
+-    """As instancias de sinal runtime que faltam no projeto, quando a trava esta instalada (o settings.json
+-    e a lista de casos do safety-net, que o plugin do OpenCode e os harnesses da trava leem). Lista de
+-    (origem, destino absoluto). A trava esta instalada quando uma peca com `trava` que o sinal deixa
+-    entrar existe no disco; a instancia que existe fica como esta, e o que falta so se copia."""
+-    if not sinais(proj, respostas)["runtime"]:
+-        return []
+-    if not any(i.get("trava") and i["estado"] != "fora" and os.path.exists(i["destino"]) for i in itens):
+-        return []
+-    with open(os.path.join(fonte.KIT, "maquina.json"), encoding="utf-8") as f:
+-        instancias = json.load(f).get("instancias", [])
+-    return [(i["origem"], os.path.join(proj, i["destino"])) for i in instancias
+-            if i["sinal"] == "runtime" and not os.path.lexists(os.path.join(proj, i["destino"]))]
+-
+-
+-def copiar_instancias(proj, faltam, aplicar):
+-    """Copia o que falta, sem sobrescrever: a instancia que apareceu entre o diagnostico e a copia fica
+-    como esta. Devolve (linhas, pendentes): sem --aplicar, o que falta segura a saida em 1."""
+-    linhas, pendentes = [], []
+-    for origem, destino in faltam:
+-        n = nome(proj, destino)
+-        if not aplicar:
+-            linhas.append(f"falta {n}, que a trava usa; o --aplicar copia")
+-            pendentes.append(n)
+-        elif os.path.lexists(destino):
+-            continue
+-        else:
+-            copiar({"origem": origem, "destino": destino})
+-            linhas.append(f"copiado {n}, que a trava usa")
+-    return linhas, pendentes
+-
+-
+ def trocar_orfaos(proj, orfaos, aplicar):
+     """Troca o comando do formato antigo (so a execucao: `python3 "$CLAUDE_PROJECT_DIR/<peca>"` ou
+     `"$CLAUDE_PROJECT_DIR/<peca>"`) pelo comando que o modelo do kit tem para a peca, que confere. Regrava
+diff --git a/instalador/copias.py b/instalador/copias.py
+index 5c4965b..e5ce90b 100644
+--- a/instalador/copias.py
++++ b/instalador/copias.py
+@@ -1,7 +1,8 @@
+ """Etapa maquina: planeja as acoes das copias diretas do kit, sem escrever nada.
+ 
+-Ordem das acoes: as pastas vazias do Passo 6, as instancias (copiadas uma vez e nunca atualizadas),
+-e por ultimo o atualizar, que cuida das pecas do manifesto. Quem aplica e o acoes.executar.
++Ordem das acoes: as pastas vazias do Passo 6, as instancias (copiadas uma vez e nunca trocadas; o
++atualizar so traz a que falta, pelo mesmo filtro e pela mesma acao daqui), e por ultimo o atualizar, que
++cuida das pecas do manifesto. Quem aplica e o acoes.executar.
+ """
+ import os
+ 
+@@ -18,6 +19,26 @@ def _vale(sinal, runtimes):
+     return sinal in ("spec", "hooks") or sinal in runtimes
+ 
+ 
++def instancia_vale(i, sinal_vale, opcionais):
++    """O filtro das instancias, um so para a instalacao e para o atualizar: o sinal vale (sinal_vale e uma
++    funcao de sinal em bool: a instalacao decide pelos runtimes, o atualizar pelo que o projeto tem) e,
++    se ela e de um opcional, so com ele ligado: False e pendente (None) nao copiam."""
++    if not sinal_vale(i["sinal"]):
++        return False
++    return not i.get("opcional") or opcionais.get(i["opcional"]) is True
++
++
++def instancias_que_valem(manifesto, sinal_vale, opcionais):
++    """As instancias do manifesto que passam pelo filtro, na ordem dele."""
++    return [i for i in manifesto.get("instancias", []) if instancia_vale(i, sinal_vale, opcionais)]
++
++
++def acao_de_copia(kit, i):
++    """A acao do instalador que copia a instancia do kit, sem tocar no destino que ja existe."""
++    return {"tipo": "copia", "origem": os.path.join(kit, i["origem"]), "destino": i["destino"],
++            "executavel": i["executavel"]}
++
++
+ def _requer_vale(p, valor):
+     """Peça com requer entra quando qualquer chave exigida não está explicitamente desligada."""
+     req = p.get("requer") or []
+@@ -45,14 +66,9 @@ def planejar(ctx):
+         if _vale(p["sinal"], runtimes):
+             acoes.append({"tipo": "pasta", "destino": p["destino"]})
+ 
+-    for i in manifesto["instancias"]:
+-        if not _vale(i["sinal"], runtimes):
+-            continue
+-        # a instancia so entra com o opcional ligado: False e pendente (None) nao copiam
+-        if i.get("opcional") and valor.get("opcionais." + i["opcional"]) is not True:
+-            continue
+-        acoes.append({"tipo": "copia", "origem": os.path.join(ctx["kit"], i["origem"]),
+-                      "destino": i["destino"], "executavel": i["executavel"]})
++    opcionais = {k[len("opcionais."):]: v for k, v in valor.items() if k.startswith("opcionais.")}
++    for i in instancias_que_valem(manifesto, lambda s: _vale(s, runtimes), opcionais):
++        acoes.append(acao_de_copia(ctx["kit"], i))
+ 
+     # a peca so sai com o opcional False: None e True entram, como no atualizar.py
+     previstas, arquivos, contagens = [], 0, {}
+diff --git a/instalador/perguntas.py b/instalador/perguntas.py
+index d2a976c..b36334e 100644
+--- a/instalador/perguntas.py
++++ b/instalador/perguntas.py
+@@ -194,7 +194,7 @@ def _indice_padrao(item, opcoes):
+ 
+ 
+ # A linha de histórico da pergunta respondida, curta: "◇  Agentes  Claude Code".
+-CURTOS = {"runtimes": "Agentes", "modulos": "Extras", "versionar": "spec/ e docs/ no git",
++CURTOS = {"runtimes": "Agentes", "modulos": "Extras", "trazer": "Arquivos opcionais", "versionar": "spec/ e docs/ no git",
+           "ignorar": "Configuração da IA", "trava": "Trava de commit",
+           "modelo.opencode.principal": "OpenCode, sessão", "modelo.opencode.leve": "OpenCode, leve",
+           "modelo.opencode.pleno": "OpenCode, pleno",
+@@ -339,18 +339,31 @@ def _previa_recomendado(mods, claude, opencode, git, rec, saida):
+     return linhas
+ 
+ 
+-def _entrada(mods, claude, opencode, git, rec, entrada, saida, pode, atual):
++TITULO_ENTRADA = "Como você quer instalar?"
++ROTULO_RECOMENDADO, DICA_RECOMENDADO = "Recomendado", "pronto num Enter"
++ROTULO_PERSONALIZAR = "Personalizar"
++DICA_TELA_PERSONALIZADA = "Cada tela já vem com o recomendado marcado: troque o que quiser."
++
++
++def seletor_entrada(titulo, dica_personalizar, previa_recomendado, entrada, saida, pode, atual, rotulo_feito):
++    """As duas portas, Recomendado e Personalizar, que a instalação e a atualização oferecem: o Enter vale
++    o recomendado, e a prévia diz o que cada porta faz. Devolve "recomendado" ou "personalizar"."""
++    opcoes = [{"valor": "recomendado", "rotulo": ROTULO_RECOMENDADO, "dica": DICA_RECOMENDADO},
++              {"valor": "personalizar", "rotulo": ROTULO_PERSONALIZAR, "dica": dica_personalizar}]
++    previa = {"recomendado": previa_recomendado,
++              "personalizar": [ui.fraco(DICA_TELA_PERSONALIZADA, saida, saida)]}
++    return terminal.selecionar(titulo, opcoes, 1 if atual == "personalizar" else 0, entrada, saida,
++                               pode_voltar=pode, previa=previa, rotulo_feito=rotulo_feito)
++
++
++def _entrada(mods, claude, opencode, git, rec, entrada, saida, pode, atual, titulo=TITULO_ENTRADA):
+     """"Como você quer instalar?": Recomendado, num Enter, ou Personalizar. A prévia diz linha por linha
+     o que o recomendado faz, git incluído: escolher Recomendado vale como resposta a cada linha."""
+     assuntos = [nome for nome, tem in (("extras", mods is not None), ("modelos", bool(claude or opencode)),
+                                        ("git", bool(git))) if tem]
+-    opcoes = [{"valor": "recomendado", "rotulo": "Recomendado", "dica": "pronto num Enter"},
+-              {"valor": "personalizar", "rotulo": "Personalizar", "dica": "escolher " + _lista(assuntos)}]
+-    previa = {"recomendado": _previa_recomendado(mods, claude, opencode, git, rec, saida),
+-              "personalizar": [ui.fraco("Cada tela já vem com o recomendado marcado: troque o que quiser.",
+-                                        saida, saida)]}
+-    return terminal.selecionar("Como você quer instalar?", opcoes, 1 if atual == "personalizar" else 0,
+-                               entrada, saida, pode_voltar=pode, previa=previa, rotulo_feito="Instalação")
++    return seletor_entrada(titulo, "escolher " + _lista(assuntos),
++                           _previa_recomendado(mods, claude, opencode, git, rec, saida),
++                           entrada, saida, pode, atual, "Instalação")
+ 
+ 
+ def _form_claude(claude, atual, entrada, saida, pode):
+diff --git a/instalador/respostas.py b/instalador/respostas.py
+index 00210d9..cbc6acf 100644
+--- a/instalador/respostas.py
++++ b/instalador/respostas.py
+@@ -223,6 +223,19 @@ def padrao_do_catalogo(cfg, sinal):
+     return None, "pendente"
+ 
+ 
++def opcionais_do_projeto(proj, kit_json, catalogo):
++    """O valor de cada opcional do catálogo para um projeto que já existe: o que o kit.json guarda (sim ou
++    não) e, no que não foi gravado, o padrão do catálogo, como a instalação resolve."""
++    gravados = kit_json.get("opcionais") if isinstance(kit_json.get("opcionais"), dict) else {}
++    valores = {k: v for k, v in gravados.items() if isinstance(v, bool)}
++    sinal = None
++    for chave, cfg in catalogo.items():
++        if chave not in valores:
++            sinal = sinal_release(proj) if sinal is None else sinal
++            valores[chave] = padrao_do_catalogo(cfg, sinal)[0]
++    return valores
++
++
+ def item(chave, tipo, padrao, consentimento=False, opcoes=None, passo=None,
+          rotulos=None, dicas=None):
+     """Um item do perguntar, na forma da docstring do módulo. Módulos aceitam rótulo e dica por chave."""
+diff --git a/instalador/tela/escolhas.py b/instalador/tela/escolhas.py
+index 8953f30..15834c4 100644
+--- a/instalador/tela/escolhas.py
++++ b/instalador/tela/escolhas.py
+@@ -1,5 +1,5 @@
+ """Tela das escolhas da atualização: a pergunta de sim ou não, a escolha nova do kit, a linha com o que
+-está gravado e a decisão peça por peça (editada e sobra).
++está gravado, a decisão peça por peça (editada e sobra) e a dos arquivos opcionais que sumiram.
+ 
+ A pergunta vai ao seletor do fio quando há terminal, e à linha [S/n] quando não há. O kit vem de
+ `fonte.KIT` na hora da chamada, nunca por import de nome. Aqui se pergunta e se devolve o que a pessoa
+@@ -9,8 +9,10 @@ import os
+ import subprocess
+ import sys
+ 
++from instalador import perguntas
+ from instalador import problemas as problemas_mod
+ from instalador import respostas as respostas_mod
++from instalador import ui
+ from instalador.borda import fonte
+ from instalador.nucleo.caminhos import citadas, nome
+ from instalador.nucleo.pre_commit import HOOK_ORIGEM
+@@ -129,6 +131,27 @@ def decidir(proj, itens, aceitar, trocar):
+             i["decisao"] = "manter"
+ 
+ 
++def escolher_opcionais(proj, apagadas):
++    """Os arquivos opcionais que sumiram, na tela do instalar: Recomendado traz todos os que o kit instala
++    para as escolhas do projeto (a lista já vem filtrada por elas, e o que a pessoa recusou nunca está
++    nela); Personalizar abre arquivo por arquivo, cada um já marcado. Devolve os itens que a pessoa quer
++    de volta. Esc ou Ctrl-C cancela a atualização, como nas outras perguntas. Só se chama num terminal."""
++    nomes = [nome(proj, i["destino"]) for i in apagadas]
++    saida = sys.stderr
++    previa = [ui.fraco("O recomendado traz de volta:", saida, saida)] + nomes
++    escolha = perguntas.seletor_entrada(
++        "O kit instala estes arquivos opcionais, e eles não estão no projeto. Trazer de volta?",
++        "escolher arquivo por arquivo", previa, sys.stdin, saida, False, None, "Arquivos opcionais")
++    if escolha == "recomendado":
++        return list(apagadas)
++    if escolha != "personalizar":
++        return []
++    item = {"chave": "trazer", "titulo": "Quais arquivos trazer de volta?", "tipo": "modulos", "consentimento": False,
++            "ajuda": ["Espaço marca, Enter confirma."], "opcoes": nomes, "padrao": list(nomes), "dicas": {}}
++    marcados = perguntas.perguntar([item]).get("trazer") or []
++    return [i for i, n in zip(apagadas, nomes) if n in marcados]
++
++
+ def em_tty():
+     """A saída é um terminal para apresentar; a UI decide cor ou ASCII. Pipe segue como antes."""
+     import sys
+diff --git a/instalador/versao.py b/instalador/versao.py
+index a7c93d2..78de943 100644
+--- a/instalador/versao.py
++++ b/instalador/versao.py
+@@ -7,12 +7,21 @@ package.json, o mesmo que o prepack gravou no histórico. Sem nenhum dos dois, s
+ - em_clone(kit): o toplevel do git é o próprio kit? Uma pasta dentro de outro repositório faria o
+   git responder pelo outro, com o histórico errado.
+ - do_kit(kit): a versão, pela regra acima.
++- numero(versao): (maior, menor, ajuste) do começo da versão, ou None; `v1.5.1-87-gabc` vale (1, 5, 1).
+ """
+ import json
+ import os
++import re
+ import subprocess
+ 
+ 
++def numero(versao):
++    """Os três números do começo da versão (com ou sem o v), ou None quando ela não tem forma de versão.
++    O que vem depois do ajuste (commits depois da tag, hash, dirty) não conta."""
++    m = re.match(r"v?(\d+)\.(\d+)\.(\d+)", versao) if isinstance(versao, str) else None
++    return tuple(int(x) for x in m.groups()) if m else None
++
++
+ def em_clone(kit):
+     try:
+         r = subprocess.run(["git", "-C", kit, "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+diff --git a/maquina.json b/maquina.json
+index 237491a..54c8150 100644
+--- a/maquina.json
++++ b/maquina.json
+@@ -10,7 +10,9 @@
+   "trava: o hook do modelo com onFailure block. Com a peca ausente o comando sai com 2 e diz o que instalar; o aviso sai com 0.",
+   "core: trava, validador ou receita. Nao tem adaptacao local (--portada recusa, registro antigo vira fork):",
+   "peculiaridade de projeto entra pela instancia que o core le, e mecanismo novo se muda no prumo.",
+-  "instancias: o que o Passo 6 copia uma vez e nunca atualiza; sinal, executavel, opcional e lacunas por entrada. O atualizar.py le so pecas.",
++  "instancias: o que o Passo 6 copia e o atualizar nunca troca (o conteudo e do projeto); sinal, executavel, opcional, lacunas, core e desde por entrada. O atualizar.py le o conteudo so das pecas; da instancia, so se ela existe.",
++  "core, numa instancia: o prumo nao funciona sem ela; o conteudo e do projeto, a existencia e do kit: o atualizar a traz de volta quando falta. A de opcional so conta com o opcional ligado, e a de sinal runtime so com a trava instalada.",
++  "core false, numa instancia: a pessoa pode ter apagado de proposito. O atualizar nao a traz calado: lista, com o comando que a traz. desde: a versao do kit em que ela passou a ser instalada; a que o kit ganhou depois da versao do projeto vem no atualizar --aplicar.",
+   "opcionais: o catalogo das escolhas. padrao (true, sinal ou null, que e pendente), decide (usuario ou agente) e descricao.",
+   "ignorar: os caminhos do Passo 2 (time e escolha). O COMO-REPLICAR.md aponta para ca, sem lista propria.",
+   "pastas: as pastas vazias do Passo 6, com o sinal que as faz valer.",
+@@ -376,6 +378,7 @@
+    "origem": "pecas/spec/analyze/SKILL.md",
+    "destino": ".claude/skills/spec-analyze/SKILL.md",
+    "sinal": "claude",
++   "core": true,
+    "executavel": false,
+    "lacunas": ["<CAMINHO_DOS_MODELS>", "<DECLARACAO_SEM_TABELA>", "<EXTENSAO>", "<COMO_EXTRAIR_O_NOME_DA_TABELA_DO_ARQUIVO>", "<FALLBACK_QUANDO_O_NOME_E_IMPLICITO>", "<PADRAO_DE_LINHA_COMENTADA>", "<ARQUIVO_DE_ROTAS>", "<PADRAO_DE_NOME_DE_ROTA>", "<LIMPEZA>", "<REFERENCIA_DE_FRONT_DO_INVENTARIO>", "<caminho do front>", "<ext>", "<SKILL.md do inventário>", "<referências do inventário>", "<PADRAO_DE_PERFIL_NA_ROTA>"]
+   },
+@@ -383,6 +386,7 @@
+    "origem": "pecas/spec/templates/feature.md",
+    "destino": "spec/_fontes/feature.md",
+    "sinal": "spec",
++   "core": true,
+    "executavel": false,
+    "lacunas": []
+   },
+@@ -390,6 +394,7 @@
+    "origem": "pecas/spec/templates/erros-de-montagem.md",
+    "destino": "spec/_fontes/erros-de-montagem.md",
+    "sinal": "spec",
++   "core": true,
+    "executavel": false,
+    "lacunas": []
+   },
+@@ -397,6 +402,7 @@
+    "origem": "pecas/spec/templates/revisao-fechamento.md",
+    "destino": "spec/_fontes/revisao-fechamento.md",
+    "sinal": "spec",
++   "core": true,
+    "executavel": false,
+    "lacunas": []
+   },
+@@ -404,6 +410,7 @@
+    "origem": "pecas/spec/templates/juiz.md",
+    "destino": "spec/_fontes/juiz.md",
+    "sinal": "spec",
++   "core": true,
+    "executavel": false,
+    "lacunas": []
+   },
+@@ -411,6 +418,8 @@
+    "origem": "backup.sh",
+    "destino": "spec/_fontes/backup.sh",
+    "sinal": "spec",
++   "core": false,
++   "desde": "1.0.0",
+    "executavel": true,
+    "lacunas": []
+   },
+@@ -418,6 +427,7 @@
+    "origem": "pecas/scripts/verificar-inventario.sh",
+    "destino": "spec/_fontes/verificar-inventario.sh",
+    "sinal": "spec",
++   "core": true,
+    "executavel": true,
+    "lacunas": [
+     "<caminho da skill de inventário, ex.: .claude/skills/meu-projeto>",
+@@ -434,6 +444,7 @@
+    "origem": "pecas/hooks/spec-acompanha",
+    "destino": "spec/_fontes/hooks/spec-acompanha",
+    "sinal": "spec",
++   "core": true,
+    "executavel": true,
+    "lacunas": []
+   },
+@@ -441,6 +452,7 @@
+    "origem": "pecas/hooks/frente-commit",
+    "destino": "spec/_fontes/hooks/frente-commit",
+    "sinal": "spec",
++   "core": true,
+    "executavel": true,
+    "lacunas": []
+   },
+@@ -448,6 +460,7 @@
+    "origem": "pecas/hooks/frente-trailer",
+    "destino": "spec/_fontes/hooks/frente-trailer",
+    "sinal": "spec",
++   "core": true,
+    "executavel": true,
+    "lacunas": []
+   },
+@@ -455,6 +468,7 @@
+    "origem": "pecas/claude/settings.json",
+    "destino": ".claude/settings.json",
+    "sinal": "runtime",
++   "core": true,
+    "executavel": false,
+    "lacunas": ["__FRONT_BUILD_DIRS__", "__COMANDOS_DE_VERIFICACAO__"]
+   },
+@@ -462,6 +476,8 @@
+    "origem": "pecas/claude/settings.local.json",
+    "destino": ".claude/settings.local.json",
+    "sinal": "claude",
++   "core": false,
++   "desde": "1.0.0",
+    "executavel": false,
+    "lacunas": []
+   },
+@@ -469,6 +485,7 @@
+    "origem": "pecas/claude/hooks/safety-net.fixtures.txt",
+    "destino": ".claude/hooks/safety-net.fixtures.txt",
+    "sinal": "runtime",
++   "core": true,
+    "executavel": false,
+    "lacunas": []
+   },
+@@ -476,6 +493,7 @@
+    "origem": "pecas/claude/agents/mecanico.md",
+    "destino": ".claude/agents/mecanico.md",
+    "sinal": "claude",
++   "core": true,
+    "executavel": false,
+    "lacunas": ["<NOME DO PROJETO>", "<MODELO_LEVE>"]
+   },
+@@ -483,6 +501,7 @@
+    "origem": "pecas/claude/agents/pleno.md",
+    "destino": ".claude/agents/pleno.md",
+    "sinal": "claude",
++   "core": true,
+    "executavel": false,
+    "lacunas": ["<NOME DO PROJETO>", "<MODELO_PLENO>"]
+   },
+@@ -490,6 +509,7 @@
+    "origem": "pecas/claude/agents/condutor.md",
+    "destino": ".claude/agents/condutor.md",
+    "sinal": "claude",
++   "core": true,
+    "executavel": false,
+    "lacunas": ["<NOME DO PROJETO>", "<MODELO_PLENO>"]
+   },
+@@ -497,6 +517,7 @@
+    "origem": "pecas/claude/agents/etapa.md",
+    "destino": ".claude/agents/etapa.md",
+    "sinal": "claude",
++   "core": true,
+    "executavel": false,
+    "lacunas": ["<NOME DO PROJETO>", "<MODELO_PRINCIPAL>"]
+   },
+@@ -504,6 +525,7 @@
+    "origem": "pecas/claude/agents/juiz-forte.md",
+    "destino": ".claude/agents/juiz-forte.md",
+    "sinal": "claude",
++   "core": true,
+    "executavel": false,
+    "lacunas": ["<NOME DO PROJETO>", "<MODELO_PRINCIPAL>"]
+   },
+@@ -511,6 +533,7 @@
+    "origem": "pecas/claude/agents/juiz-medio.md",
+    "destino": ".claude/agents/juiz-medio.md",
+    "sinal": "claude",
++   "core": true,
+    "executavel": false,
+    "lacunas": ["<NOME DO PROJETO>", "<MODELO_PLENO>"]
+   },
+@@ -518,6 +541,7 @@
+    "origem": "pecas/claude/agents/levantamento.md",
+    "destino": ".claude/agents/levantamento.md",
+    "sinal": "claude",
++   "core": true,
+    "executavel": false,
+    "lacunas": ["<NOME DO PROJETO>", "<projeto>", "<MODELO_LEVE>"]
+   },
+@@ -525,6 +549,7 @@
+    "origem": "pecas/claude/agents/navegador.md",
+    "destino": ".claude/agents/navegador.md",
+    "sinal": "claude",
++   "core": true,
+    "executavel": false,
+    "opcional": "navegador",
+    "lacunas": ["<NOME DO PROJETO>", "<projeto>", "<MODELO_LEVE>"]
+@@ -533,6 +558,7 @@
+    "origem": "pecas/opencode/agents/mecanico.md",
+    "destino": ".opencode/agents/mecanico.md",
+    "sinal": "opencode",
++   "core": true,
+    "executavel": false,
+    "lacunas": ["<NOME DO PROJETO>", "<MODELO_LEVE>"]
+   },
+@@ -540,6 +566,7 @@
+    "origem": "pecas/opencode/agents/navegador.md",
+    "destino": ".opencode/agents/navegador.md",
+    "sinal": "opencode",
++   "core": true,
+    "executavel": false,
+    "opcional": "navegador",
+    "lacunas": ["<NOME DO PROJETO>", "<MODELO_LEVE>", "<projeto>"]
+@@ -548,6 +575,7 @@
+    "origem": "pecas/opencode/agents/pleno.md",
+    "destino": ".opencode/agents/pleno.md",
+    "sinal": "opencode",
++   "core": true,
+    "executavel": false,
+    "lacunas": ["<NOME DO PROJETO>", "<MODELO_PLENO>"]
+   },
+@@ -555,6 +583,7 @@
+    "origem": "pecas/opencode/agents/condutor.md",
+    "destino": ".opencode/agents/condutor.md",
+    "sinal": "opencode",
++   "core": true,
+    "executavel": false,
+    "lacunas": ["<NOME DO PROJETO>", "<MODELO_PLENO>"]
+   },
+@@ -562,6 +591,7 @@
+    "origem": "pecas/opencode/agents/etapa.md",
+    "destino": ".opencode/agents/etapa.md",
+    "sinal": "opencode",
++   "core": true,
+    "executavel": false,
+    "lacunas": ["<NOME DO PROJETO>", "<MODELO_PRINCIPAL>"]
+   },
+@@ -569,6 +599,7 @@
+    "origem": "pecas/opencode/agents/juiz-forte.md",
+    "destino": ".opencode/agents/juiz-forte.md",
+    "sinal": "opencode",
++   "core": true,
+    "executavel": false,
+    "lacunas": ["<NOME DO PROJETO>", "<MODELO_PLENO>"]
+   },
+@@ -576,6 +607,7 @@
+    "origem": "pecas/opencode/agents/juiz-medio.md",
+    "destino": ".opencode/agents/juiz-medio.md",
+    "sinal": "opencode",
++   "core": true,
+    "executavel": false,
+    "lacunas": ["<NOME DO PROJETO>", "<MODELO_PRINCIPAL>"]
+   },
+@@ -583,6 +615,8 @@
+    "origem": "pecas/mcp/mcp.json",
+    "destino": ".mcp.json",
+    "sinal": "claude",
++   "core": false,
++   "desde": "1.0.0",
+    "executavel": false,
+    "lacunas": ["<CAMINHO_ABSOLUTO_ARTISAN>"]
+   },
+@@ -590,6 +624,8 @@
+    "origem": "pecas/mcp/opencode.json",
+    "destino": "opencode.json",
+    "sinal": "opencode",
++   "core": false,
++   "desde": "1.0.0",
+    "executavel": false,
+    "lacunas": ["<CAMINHO_ABSOLUTO_ARTISAN>", "<MODELO_PRINCIPAL>", "<MODELO_LEVE>"]
+   },
+@@ -597,6 +633,7 @@
+    "origem": "pecas/scripts/verificar-comentarios.sh",
+    "destino": "spec/_fontes/verificar-comentarios.sh",
+    "sinal": "spec",
++   "core": true,
+    "executavel": true,
+    "opcional": "verificar-comentarios",
+    "lacunas": ["<caminhos de código, separados por espaço, ex.: backend/app src>", "<ext1>", "<ext2>"]
+@@ -605,6 +642,7 @@
+    "origem": "pecas/scripts/verificar-documentacao.sh",
+    "destino": "spec/_fontes/verificar-documentacao.sh",
+    "sinal": "spec",
++   "core": true,
+    "executavel": true,
+    "opcional": "verificar-documentacao",
+    "lacunas": ["<regex de caminho de código deste stack, ex.: (app|src|routes|config|tests)/[A-Za-z0-9_/.-]+\\.(ext1|ext2)>", "<arquivo que declara as seções da navegação>", "<padrão que extrai a chave de seção, ex.: chave: '[^']+'>", "<limpeza, ex.: s/chave: //;s/'//g>", "<caminhos de código onde o rótulo apareceria, ex.: src>", "<arquivo que declara o menu>", "<arquivo que declara as rotas do front>", "<padrão que extrai o nome da rota do menu>", "<limpeza>", "<padrão que acha a rota, ex.: name: '$rota'>", "<padrão do caminho do módulo>", "<READMEs que são só navegação, ex.: README.md docs/README.md>"]
+@@ -613,6 +651,7 @@
+    "origem": "pecas/scripts/verificar-template.sh",
+    "destino": "spec/_fontes/verificar-template.sh",
+    "sinal": "spec",
++   "core": true,
+    "executavel": true,
+    "opcional": "verificar-template",
+    "lacunas": ["<caminho do front, ex.: src>", "<extensao do arquivo de componente, ex.: *.vue, *.svelte, *.blade.php>"]
+@@ -621,6 +660,7 @@
+    "origem": "pecas/scripts/verificar-entrega.sh",
+    "destino": "spec/_fontes/verificar-entrega.sh",
+    "sinal": "spec",
++   "core": true,
+    "executavel": true,
+    "opcional": "verificar-entrega",
+    "lacunas": ["<comando de lint do front>", "<pastas do front>", "<extensoes do front>", "<formatador do back>", "<pastas do back>", "<extensoes do back>"]
+diff --git a/tests/atualizar-caracterizacao.test.py b/tests/atualizar-caracterizacao.test.py
+index 7e62c54..bc2bf0f 100644
+--- a/tests/atualizar-caracterizacao.test.py
++++ b/tests/atualizar-caracterizacao.test.py
+@@ -8,7 +8,8 @@ do projeto e do HOME depois de cada passo, com o conteudo de cada arquivo. Nao h
+ muda pecas, manifesto ou modulos do instalador/ nao quebra o teste, porque os dois lados andam juntos.
+ 
+ So diferem os itens da MASCARA, uma lista fechada: o caminho do kit, do projeto e do HOME de cada lado, o
+-valor do `versao` e do `atualizado_em` no kit.json, e a hora no nome do backup. Nada alem dela.
++valor do `versao` e do `atualizado_em` no kit.json, a hora no nome do backup e a opcao --trazer na ajuda
++e no uso (a base nao a tem). Nada alem dela.
+ 
+ Cobre cada estado do ORDEM, cada sinal que o `sinais` le, kit clone e pacote, projeto Claude, so OpenCode e os
+ dois, peca opcional desligada, hook orfao, hook diferente do modelo, allow devido, settings do usuario, pre-commit
+@@ -165,11 +166,11 @@ PECAS = [
+     dict(origem="pecas/claude/hooks/safety-net.test.sh", destino=".claude/hooks/safety-net.test.sh", sinal="runtime",
+          grupo="safety-net", core=True, textos=v("teste da trava\n")),
+ ]
++# O atualizar passou a trazer a instancia que falta (core, nova, opcional), e a base de 9c3af29 so trazia a de
++# sinal runtime, com outro texto: as de runtime sairam do kit falso (sao provadas em tests/atualizar.test.py e em
++# tests/atualizar-instancias.test.py), e a de opcional fica, so para o allow que o settings.json lhe deve.
+ INSTANCIAS = [
+-    dict(origem="pecas/claude/settings.json", destino=".claude/settings.json", sinal="runtime"),
+-    dict(origem="pecas/claude/hooks/safety-net.fixtures.txt", destino=".claude/hooks/safety-net.fixtures.txt",
+-         sinal="runtime"),
+-    dict(origem="ic.sh", destino=".claude/ic.sh", sinal="claude", opcional="custo"),
++    dict(origem="ic.sh", destino=".claude/ic.sh", sinal="claude", opcional="custo", core=True),
+ ]
+ FX = {"fx/1.txt": v("fx1 v1\n", "fx1 v2\n"), "fx/2.txt": v(None, "fx2\n")}
+ EXTRAS = {"pecas/claude/settings.json": json.dumps(KIT_SETTINGS, indent=2, ensure_ascii=False) + "\n",
+@@ -248,7 +249,10 @@ def copiar_kit(modelo, destino, atualizar):
+ # ---------------------------------------------------------------------------------------------------------
+ # A lista fechada do que pode diferir entre a base e o atual. O resto da saida e da arvore tem de ser igual.
+ MASCARA = ("o caminho do kit, do projeto e do HOME de cada lado", "o valor de versao no kit.json",
+-           "o valor de atualizado_em no kit.json", "a hora no nome do backup")
++           "o valor de atualizado_em no kit.json", "a hora no nome do backup",
++           "a opcao --trazer, que a base nao tem, na ajuda e no uso")
++TRAZER_NO_USO = re.compile(r" \[--trazer CAMINHO\]")
++TRAZER_NA_AJUDA = re.compile(r"  --trazer CAMINHO.*\n(?: {20}.*\n)+")
+ HORA_DO_BACKUP = re.compile(r"(prumo-atualizacao-[A-Za-z0-9-]+-)\d{8}-\d{6}(\.tgz)")
+ CAMPO_DO_KIT_JSON = re.compile(r'("(?:versao|atualizado_em)":\s*)"[^"]*"')
+ 
+@@ -260,6 +264,7 @@ def mascarar(texto, lado, arquivo=None):
+                            ("<HOME>", lado["home"])):
+         texto = texto.replace(caminho, marca)
+     texto = HORA_DO_BACKUP.sub(r"\1<HORA>\2", texto)
++    texto = TRAZER_NA_AJUDA.sub("", TRAZER_NO_USO.sub("", texto))
+     if arquivo == "kit.json":
+         texto = CAMPO_DO_KIT_JSON.sub(r'\1"<MASCARADO>"', texto)
+     return texto
+@@ -639,9 +644,9 @@ c("runtimes na resposta: o que nao e lista nao vale, e a deteccao fica", lambda
+ c("projeto Claude e OpenCode, sem resposta: os dois pelas marcas", lambda pr, h: (claude(pr),
+   os.makedirs(os.path.join(pr, ".opencode"))), ve=("falta",))
+ c("so OpenCode: a trava no disco traz o settings.json e a lista de casos", so_opencode([".claude/hooks/safety-net.sh"]),
+-  ve=("que a trava usa",))
++  ve=("falta",))
+ c("so OpenCode: a instancia que existe nao se sobrescreve", so_opencode([".claude/hooks/safety-net.sh",
+-  (".claude/settings.json", '{"meu": 1}\n')]), ve=("que a trava usa",))
++  (".claude/settings.json", '{"meu": 1}\n')]), ve=("falta",))
+ c("so OpenCode: sem a trava no disco, nenhuma instancia", so_opencode(), ve=("falta",))
+ c("opencode 2.x onde o opencode vale", lambda pr, h: (claude(pr), kj(pr, {"runtimes": ["claude", "opencode"]})),
+   opencode="2.3.0", ve=("ambiente  OpenCode 2.3.0",))
+@@ -653,7 +658,8 @@ c("opcional desligado, com a peca no disco: fica", lambda pr, h: (dia_completo(p
+   ve=("fora",))
+ c("opcional desligado, sem a peca no disco: nao volta", lambda pr, h: (claude(pr), desligar(custo=False, rodape=False)(pr, h)),
+   ve=("fora",))
+-c("opcional ligado e sem resposta: a peca entra", lambda pr, h: (claude(pr), kj(pr, {"opcionais": {"custo": True}})),
++c("opcional ligado e sem resposta: a peca entra", lambda pr, h: (claude(pr), esc(pr, ".claude/ic.sh", "instancia\n"),
++  kj(pr, {"opcionais": {"custo": True}})),
+   ve=("falta",))
+ c("requer: um dos requisitos desligado, a peca entra", lambda pr, h: (claude(pr), desligar(custo=False)(pr, h)),
+   ve=("falta",))
+@@ -1088,7 +1094,7 @@ def mascara():
+     texto_a = modelo % (a["kit"], a["proj"], a["home"], "20261204-101500", "-x-v-proj")
+     texto_b = modelo % (b["kit"], b["proj"], b["home"], "20261204-102233", "-x-a-proj")
+     kit_json = '{"versao": "%s", "atualizado_em": "%s", "porta": "clone"}'
+-    conferir("mascara: so tem os quatro itens da lista fechada do D3", len(MASCARA) == 4)
++    conferir("mascara: so tem os cinco itens da lista fechada (o quinto, a opcao --trazer na ajuda, entrou com a instancia)", len(MASCARA) == 5)
+     conferir("mascara: o caminho do kit, do projeto e do HOME, a memoria em slug e a hora do backup nao contam",
+              mascarar(texto_a, a) == mascarar(texto_b, b))
+     conferir("mascara: o versao e o atualizado_em do kit.json nao contam",
+diff --git a/tests/atualizar-instancias.test.py b/tests/atualizar-instancias.test.py
+new file mode 100644
+index 0000000..6a59d82
+--- /dev/null
++++ b/tests/atualizar-instancias.test.py
+@@ -0,0 +1,368 @@
++#!/usr/bin/env python3
++"""O atualizar traz de volta a instancia que o prumo precisa, e a opcional apagada nunca some calada.
++
++Instancia e o arquivo que o kit copia uma vez e nunca troca (o conteudo e do projeto). O campo `core` do
++maquina.json diz o que o atualizar faz quando ela falta:
++- core: o prumo nao funciona sem ela. Aparece como `falta` (sai 1), e o --aplicar a traz de volta pelo caminho de
++  copia do instalar; a de lacunas volta e sai na lista da IA;
++- nao core (backup.sh, settings.local.json, .mcp.json, opencode.json): pode ter sido apagada de proposito.
++  Nunca some calada e nao muda o codigo de saida: a saida lista cada uma com o comando que a traz.
++  So a que o kit ganhou depois da versao do projeto (`desde`) vem sozinha. Num terminal, o --aplicar abre a
++  tela do instalar (Recomendado ou Personalizar); `--trazer CAMINHO` traz uma e `--trazer recomendado` traz
++  todas as que o kit instala para as escolhas do projeto, nunca a que a pessoa recusou.
++
++Os projetos sao instalados de verdade, com HOME e git isolados, e depois se apaga o que o caso pede. O que
++precisa de outro manifesto (versao do `desde`, opcional na que nao e core) usa uma copia do kit.
++Uso: INSTANCIAS_KIT=<raiz de um kit> python3 tests/atualizar-instancias.test.py (o padrao e este kit; a prova
++de mutacao aponta para uma copia mutada).
++"""
++import fcntl
++import json
++import os
++import re
++import select
++import shutil
++import struct
++import subprocess
++import sys
++import tempfile
++import termios
++import time
++
++AQUI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++KIT = os.environ.get("INSTANCIAS_KIT") or AQUI
++tempfile.tempdir = os.path.realpath("/tmp") if os.path.isdir("/tmp") else os.path.realpath(tempfile.gettempdir())
++falhas = []
++
++
++def conferir(nome, ok, detalhe=""):
++    print(("ok     " if ok else "FALHA  ") + nome + ("" if ok else (" :: " + detalhe if detalhe else "")))
++    if not ok:
++        falhas.append(nome)
++
++
++def ler(caminho):
++    try:
++        with open(caminho, "rb") as f:
++            return f.read()
++    except OSError:
++        return None
++
++
++def existe(proj, rel):
++    return os.path.exists(os.path.join(proj, rel))
++
++
++def apagar(proj, *rels):
++    for rel in rels:
++        os.remove(os.path.join(proj, rel))
++
++
++def kit_json(proj, **mudar):
++    caminho = os.path.join(proj, "spec", "_fontes", "kit.json")
++    with open(caminho, encoding="utf-8") as f:
++        dados = json.load(f)
++    if mudar:
++        for k, v in mudar.items():
++            if v is None:
++                dados.pop(k, None)
++            else:
++                dados[k] = v
++        with open(caminho, "w", encoding="utf-8") as f:
++            json.dump(dados, f, indent=1)
++    return dados
++
++
++def ambiente(base):
++    """A configuracao isolada: nem o HOME, nem o git global, nem a lista de termos da maquina entram."""
++    home = os.path.join(base, "home")
++    os.makedirs(home, exist_ok=True)
++    cfg = os.path.join(base, "gitconfig")
++    with open(cfg, "w"):
++        pass
++    env = {**os.environ, "HOME": home, "GIT_CONFIG_GLOBAL": cfg, "GIT_CONFIG_NOSYSTEM": "1", "PRUMO_SEM_DETECCAO": "1"}
++    for var in ("PRUMO_SO_PADROES", "GITHUB_ACTIONS", "GITHUB_EVENT_NAME", "NO_COLOR"):
++        env.pop(var, None)
++    return env
++
++
++def rodar(env, proj, *args, kit=None, stdin=subprocess.DEVNULL):
++    r = subprocess.run([sys.executable, os.path.join(kit or KIT, "atualizar.py"), "--projeto", proj, *args], env=env,
++                       capture_output=True, text=True, cwd=env["HOME"], stdin=stdin)
++    return r.returncode, r.stdout + r.stderr
++
++
++def pty_rodar(env, proj, passos, *args, kit=None, prazo=30):
++    """Roda o atualizar num pseudo-terminal, seguindo o roteiro [(texto esperado, teclas)]. Devolve
++    (codigo, saida, o texto que nao apareceu)."""
++    import pty
++    cmd = [sys.executable, os.path.join(kit or KIT, "atualizar.py"), "--projeto", proj, *args]
++    pid, fd = pty.fork()
++    if pid == 0:
++        os.chdir(env["HOME"])
++        os.execve(cmd[0], cmd, env)
++    fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", 50, 200, 0, 0))  # larga: a pergunta nao quebra
++    lido, visto, faltou = bytearray(), 0, None
++
++    def ler_mais(limite):
++        prontos, _, _ = select.select([fd], [], [], max(0.05, limite))
++        if not prontos:
++            return True
++        try:
++            bloco = os.read(fd, 4096)
++        except OSError:
++            return False
++        lido.extend(bloco)
++        return bool(bloco)
++
++    try:
++        for texto, teclas in passos:
++            alvo, fim = texto.encode("utf-8"), time.time() + prazo
++            while lido.find(alvo, visto) < 0 and time.time() < fim:
++                if not ler_mais(fim - time.time()):
++                    break
++            achado = lido.find(alvo, visto)
++            if achado < 0:
++                faltou = texto
++                break
++            visto = achado + len(alvo)
++            time.sleep(0.2)
++            os.write(fd, teclas)
++        while ler_mais(2):
++            pass
++    finally:
++        try:
++            os.close(fd)
++        except OSError:
++            pass
++        _, status = os.waitpid(pid, 0)
++    return (os.WEXITSTATUS(status) if os.WIFEXITED(status) else -1), bytes(lido).decode("utf-8", "replace"), faltou
++
++
++def instalar(env, kit, projeto, runtimes, extra=()):
++    os.makedirs(projeto, exist_ok=True)
++    subprocess.run(["git", "init", "-q", projeto], env=env, check=True, capture_output=True)
++    r = subprocess.run([sys.executable, os.path.join(kit, "instalar.py"), "--projeto", projeto, "--runtimes", runtimes,
++                        "--ignorar", "nao", "--versionar", "nenhum", "--trava", "nao", "--sem-perguntas", *extra],
++                       env=env, capture_output=True, text=True, cwd=env["HOME"], stdin=subprocess.DEVNULL)
++    if r.returncode != 0:
++        raise SystemExit("a instalacao de preparo falhou (%d):\n%s" % (r.returncode, (r.stdout + r.stderr)[-1500:]))
++
++
++def copia_do_kit(env, base, mudar_manifesto):
++    """Uma copia do kit (com o git dele, que o atualizar usa) com o manifesto mudado por mudar_manifesto(dict)."""
++    destino = os.path.join(base, "kit-" + str(len(os.listdir(base))))
++    shutil.copytree(KIT, destino, ignore=shutil.ignore_patterns("__pycache__"), symlinks=True)
++    caminho = os.path.join(destino, "maquina.json")
++    with open(caminho, encoding="utf-8") as f:
++        m = json.load(f)
++    mudar_manifesto(m)
++    with open(caminho, "w", encoding="utf-8") as f:
++        json.dump(m, f, indent=1, ensure_ascii=False)
++        f.write("\n")
++    subprocess.run(["git", "-C", destino, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-aqm",
++                    "manifesto de prova"], env=env, capture_output=True)
++    return destino
++
++
++with open(os.path.join(KIT, "maquina.json"), encoding="utf-8") as f:
++    MANIFESTO = json.load(f)
++INSTANCIAS = {i["destino"]: i for i in MANIFESTO["instancias"]}
++AGENTE = ".claude/agents/etapa.md"          # core, com lacunas
++FONTE = "spec/_fontes/juiz.md"              # core, sem lacunas
++BACKUP = "spec/_fontes/backup.sh"           # nao core, executavel
++OPENCODE = "opencode.json"                  # nao core, com lacunas
++NAVEGADOR = ".claude/agents/navegador.md"   # core, de opcional
++COMANDO = r"(?:npx @bsdesenv/prumo@\S+ atualizar|python3 \S+atualizar\.py) --aplicar --trazer "
++
++
++def linha(saida, rotulo, destino):
++    """A linha `rotulo  destino  (...)` da saida em texto, ou None."""
++    m = re.search(r"^  %s +%s  \((.*)\)$" % (rotulo, re.escape(destino)), saida, re.M)
++    return m.group(1) if m else None
++
++
++# --- o manifesto: core explicito, e so quatro nao sao core -------------------------------------------------
++conferir("toda instancia tem core booleano explicito", all(isinstance(i.get("core"), bool) for i in INSTANCIAS.values()))
++conferir("so backup.sh, settings.local.json, .mcp.json e opencode.json nao sao core",
++         {d for d, i in INSTANCIAS.items() if i.get("core") is False}
++         == {BACKUP, ".claude/settings.local.json", ".mcp.json", OPENCODE})
++
++with tempfile.TemporaryDirectory() as t:
++    env = ambiente(t)
++    modelo = os.path.join(t, "modelo")
++    instalar(env, KIT, modelo, "claude,opencode", ("--opcional", "navegador=sim"))
++    conferir("a instalacao grava a versao do kit no kit.json", bool(kit_json(modelo).get("versao")))
++    rc, saida = rodar(env, modelo)
++    conferir("projeto em dia: sai 0 e sem linha de instancia", rc == 0 and not re.search(
++        r"^  (falta|voltou|opcional) ", saida, re.M), "rc=%d\n%s" % (rc, saida))
++
++    def projeto(nome, *sem):
++        destino = os.path.join(t, nome)
++        shutil.copytree(modelo, destino, symlinks=True)
++        rodar(env, destino, "--aplicar")  # a memoria do agente mora por pasta de projeto: nasce na primeira volta
++        apagar(destino, *sem)
++        return destino
++
++    # --- core: falta no diagnostico, volta no --aplicar --------------------------------------------------
++    proj = projeto("core", AGENTE, FONTE)
++    antes = (ler(os.path.join(proj, "spec/_fontes/kit.json")),)
++    rc, saida = rodar(env, proj)
++    porque = r"o prumo precisa dele para funcionar; o --aplicar o traz de volta"
++    conferir("core que falta: o diagnostico a lista como falta, diz que o prumo precisa dela e sai 1",
++             rc == 1 and all(linha(saida, "falta", d) == porque for d in (AGENTE, FONTE)), "rc=%d\n%s" % (rc, saida))
++    conferir("core que falta: o diagnostico nao escreve", not existe(proj, AGENTE) and not existe(proj, FONTE)
++             and (ler(os.path.join(proj, "spec/_fontes/kit.json")),) == antes)
++    rc, saida = rodar(env, proj, "--aplicar")
++    conferir("core que falta: o --aplicar a traz de volta, igual a origem, e a saida diz o que voltou e por que",
++             all(ler(os.path.join(proj, d)) == ler(os.path.join(modelo, d)) and ler(os.path.join(proj, d))
++                 for d in (AGENTE, FONTE))
++             and all(linha(saida, "voltou", d) == "o prumo precisa dele para funcionar" for d in (AGENTE, FONTE)),
++             "rc=%d\n%s" % (rc, saida))
++    conferir("core de lacuna: volta e e listada para a IA preencher; a sem lacuna, nao",
++             "1 arquivo(s) que voltaram têm lacunas para a IA preencher" in saida and "Continue a atualização" in saida,
++             saida)
++    conferir("core que voltou: a saida fecha em 0 e o diagnostico seguinte nao acha falta",
++             rc == 0 and rodar(env, proj)[0] == 0, "rc=%d" % rc)
++
++    # --- core de runtime: so com a trava instalada; o que o atualizar ja fazia por ela continua ----------------
++    SETTINGS, TRAVA = ".claude/settings.json", ".claude/hooks/safety-net.sh"
++    proj = projeto("runtime", SETTINGS)
++    rc, saida = rodar(env, proj)
++    conferir("settings.json de runtime que falta, com a trava instalada: o diagnostico a lista e sai 1",
++             rc == 1 and linha(saida, "falta", SETTINGS) == porque, "rc=%d\n%s" % (rc, saida))
++    rc, saida = rodar(env, proj, "--aplicar")
++    conferir("settings.json de runtime: o --aplicar o traz de volta, igual a origem",
++             ler(os.path.join(proj, SETTINGS)) == ler(os.path.join(modelo, SETTINGS))
++             and linha(saida, "voltou", SETTINGS) is not None, "rc=%d\n%s" % (rc, saida))
++    escrito = ler(os.path.join(proj, SETTINGS))
++    with open(os.path.join(proj, SETTINGS), "w") as f:
++        f.write('{"meu": 1}\n')
++    rc, saida = rodar(env, proj, "--aplicar")
++    conferir("settings.json que existe, mesmo diferente, nao e sobrescrito nem cobrado",
++             ler(os.path.join(proj, SETTINGS)) == b'{"meu": 1}\n' and "voltou" not in saida
++             and linha(saida, "falta", SETTINGS) is None and escrito is not None, saida)
++    travas = [p["destino"] for p in MANIFESTO["pecas"] if p.get("trava") and p["sinal"] in ("runtime", "claude")]
++    proj = projeto("sem-trava", SETTINGS, *travas)
++    rc, saida = rodar(env, proj)
++    conferir("sem a trava instalada, o settings.json de runtime nao e cobrado (so a peca da trava falta)",
++             linha(saida, "falta", SETTINGS) is None and re.search(r"^  falta +%s" % re.escape(TRAVA), saida, re.M) is not None,
++             saida)
++
++    # --- nao core: nunca calada, sem mudar o codigo de saida ------------------------------------------------
++    proj = projeto("opcional", BACKUP, OPENCODE)
++    rc, saida = rodar(env, proj)
++    conferir("opcional que existia e falta: o diagnostico sai 0 e lista cada uma com o comando que a traz",
++             rc == 0 and all(re.search(r"^  opcional +%s  \(.*Para trazer: %s%s\)$" % (re.escape(d), COMANDO, re.escape(d)),
++                                       saida, re.M) for d in (BACKUP, OPENCODE))
++             and re.search(r"^  opcional +para trazer todos .*: %srecomendado$" % COMANDO, saida, re.M),
++             "rc=%d\n%s" % (rc, saida))
++    with open(os.path.join(t, "entrada.txt"), "w") as f:
++        f.write("1\n2\n3\n")
++    with open(os.path.join(t, "entrada.txt")) as entrada:
++        rc, saida = rodar(env, proj, "--aplicar", stdin=entrada)
++        lido = entrada.tell()
++    conferir("opcional, sem terminal: o --aplicar nao pergunta, nao le a entrada, nao traz e sai 0",
++             rc == 0 and lido == 0 and not existe(proj, BACKUP) and not existe(proj, OPENCODE)
++             and "Trazer de volta" not in saida and linha(saida, "opcional", BACKUP) is not None,
++             "rc=%d lido=%d\n%s" % (rc, lido, saida))
++    rc, saida = rodar(env, proj, "--aplicar", "--trazer", BACKUP)
++    conferir("--trazer CAMINHO: traz so o que cita, com o bit de execucao, e a outra segue listada",
++             ler(os.path.join(proj, BACKUP)) == ler(os.path.join(modelo, BACKUP))
++             and os.access(os.path.join(proj, BACKUP), os.X_OK) and not existe(proj, OPENCODE)
++             and linha(saida, "voltou", BACKUP) == "você pediu que voltasse"
++             and linha(saida, "opcional", OPENCODE) is not None and linha(saida, "opcional", BACKUP) is None and rc == 0,
++             "rc=%d\n%s" % (rc, saida))
++    rc, saida = rodar(env, proj, "--trazer", "recomendado")
++    conferir("--trazer recomendado (sem versao nova): traz o resto e a saida nao lista mais nada",
++             ler(os.path.join(proj, OPENCODE)) == ler(os.path.join(modelo, OPENCODE)) and rc == 0
++             and "  opcional " not in saida, "rc=%d\n%s" % (rc, saida))
++    rc, saida = rodar(env, proj, "--aplicar", "--trazer", "spec/_fontes/nao-existe.sh")
++    conferir("--trazer de arquivo que o kit nao tem para falta: avisa e sai 1",
++             rc == 1 and "--trazer spec/_fontes/nao-existe.sh: não é arquivo opcional do kit" in saida, saida)
++
++    # --- o recusado nunca volta ---------------------------------------------------------------------------
++    proj = projeto("recusado", NAVEGADOR, BACKUP)
++    kit_json(proj, opcionais={"navegador": False})
++    rc, saida = rodar(env, proj, "--aplicar", "--trazer", "recomendado")
++    conferir("opcional desligado no kit.json: o agente dele nao volta nem e cobrado, e o resto vem",
++             not existe(proj, NAVEGADOR) and NAVEGADOR not in saida and existe(proj, BACKUP) and rc == 0,
++             "rc=%d\n%s" % (rc, saida))
++    proj = projeto("pendente", NAVEGADOR)
++    kit_json(proj, opcionais={})
++    rc, saida = rodar(env, proj, "--aplicar")
++    conferir("opcional sem resposta (pendente): o agente dele nao volta nem e cobrado",
++             not existe(proj, NAVEGADOR) and NAVEGADOR not in saida and rc == 0, "rc=%d\n%s" % (rc, saida))
++    proj = projeto("ligado", NAVEGADOR)
++    rc, saida = rodar(env, proj, "--aplicar")
++    conferir("opcional ligado: o agente dele e core e volta",
++             existe(proj, NAVEGADOR) and linha(saida, "voltou", NAVEGADOR) is not None, "rc=%d\n%s" % (rc, saida))
++
++    # --- manifesto de prova: a nao-core presa a um opcional, e o `desde` --------------------------------
++    def prender(m):  # o opencode.json passa a depender do opcional navegador
++        for i in m["instancias"]:
++            if i["destino"] == OPENCODE:
++                i["opcional"] = "navegador"
++    kit_preso = copia_do_kit(env, t, prender)
++    proj = projeto("recomendado-recusado", OPENCODE)
++    kit_json(proj, opcionais={"navegador": False})
++    rc, saida = rodar(env, proj, "--aplicar", "--trazer", "recomendado", kit=kit_preso)
++    conferir("recomendado nunca liga o que a pessoa recusou: o opcional desligado fica fora, calado ou nao",
++             not existe(proj, OPENCODE) and OPENCODE not in saida and rc == 0, "rc=%d\n%s" % (rc, saida))
++    proj = projeto("recomendado-ligado", OPENCODE)
++    rc, saida = rodar(env, proj, "--aplicar", "--trazer", "recomendado", kit=kit_preso)
++    conferir("recomendado traz o que o kit instala para as escolhas do projeto (opcional ligado)",
++             existe(proj, OPENCODE) and rc == 0, "rc=%d\n%s" % (rc, saida))
++
++    def novo(m):  # o kit ganhou o backup.sh na 9.9.9
++        for i in m["instancias"]:
++            if i["destino"] == BACKUP:
++                i["desde"] = "9.9.9"
++    kit_novo = copia_do_kit(env, t, novo)
++    proj = projeto("nova", BACKUP)
++    kit_json(proj, versao="v1.5.1")
++    rc, saida = rodar(env, proj, kit=kit_novo)
++    conferir("opcional que o kit ganhou depois da versao do projeto: o diagnostico a lista como falta e sai 1",
++             rc == 1 and linha(saida, "falta", BACKUP) is not None and "versão 9.9.9" in saida, "rc=%d\n%s" % (rc, saida))
++    rc, saida = rodar(env, proj, "--aplicar", kit=kit_novo)
++    conferir("opcional nova: o --aplicar a traz, sem tela, e a saida diz a versao",
++             existe(proj, BACKUP) and "o kit passou a instalar este arquivo na versão 9.9.9" in (linha(saida, "voltou", BACKUP) or ""),
++             "rc=%d\n%s" % (rc, saida))
++    proj = projeto("existia", BACKUP)
++    kit_json(proj, versao="v9.9.9")
++    rc, saida = rodar(env, proj, "--aplicar", kit=kit_novo)
++    conferir("versao do projeto igual ao desde: ela ja existia, e fica listada, sem voltar e sem mudar o codigo",
++             not existe(proj, BACKUP) and linha(saida, "opcional", BACKUP) is not None and rc == 0, "rc=%d\n%s" % (rc, saida))
++    proj = projeto("sem-versao", BACKUP)
++    kit_json(proj, versao=None)
++    rc, saida = rodar(env, proj, "--aplicar", kit=kit_novo)
++    conferir("sem versao gravada: ela ja existia, e fica listada, sem voltar e sem mudar o codigo",
++             not existe(proj, BACKUP) and linha(saida, "opcional", BACKUP) is not None and rc == 0, "rc=%d\n%s" % (rc, saida))
++
++    # --- a tela do instalar: so com terminal e so no --aplicar ---------------------------------------------
++    mudar = (r"Mudar alguma escolha anterior", b"\r")
++    pergunta = ("Trazer de volta?", b"\r")
++    proj = projeto("tela-recomendado", BACKUP, OPENCODE)
++    rc, saida, faltou = pty_rodar(env, proj, [mudar, pergunta], "--aplicar")
++    conferir("com terminal, o --aplicar abre a tela; Recomendado traz todos", faltou is None and rc == 0
++             and existe(proj, BACKUP) and existe(proj, OPENCODE) and "Recomendado" in saida and "Personalizar" in saida,
++             "faltou=%r rc=%d\n%s" % (faltou, rc, saida[-800:]))
++    proj = projeto("tela-personalizar", BACKUP, OPENCODE)
++    rc, saida, faltou = pty_rodar(env, proj, [mudar, ("Trazer de volta?", b"\x1b[B\r"),
++                                              ("Quais arquivos trazer de volta?", b" \r")], "--aplicar")
++    conferir("com terminal, Personalizar abre arquivo por arquivo, todos marcados; o desmarcado fica listada",
++             faltou is None and rc == 0 and not existe(proj, BACKUP) and existe(proj, OPENCODE)
++             and re.search(r"opcional +%s +\(" % re.escape(BACKUP), re.sub(r"\x1b\[[0-9;?]*[A-Za-z]|\r", "", saida)),
++             "faltou=%r rc=%d\n%s" % (faltou, rc, saida[-800:]))
++    proj = projeto("tela-diagnostico", BACKUP)
++    rc, saida, faltou = pty_rodar(env, proj, [])
++    conferir("com terminal, o diagnostico (sem --aplicar) nao abre a tela, lista e sai 0",
++             rc == 0 and "Trazer de volta?" not in saida and "--trazer" in saida and not existe(proj, BACKUP),
++             "rc=%d\n%s" % (rc, saida[-800:]))
++    proj = projeto("tela-trazer", BACKUP, OPENCODE)
++    rc, saida, faltou = pty_rodar(env, proj, [mudar], "--aplicar", "--trazer", BACKUP)
++    conferir("com terminal, o --trazer vale pela escolha: a tela nao abre", rc == 0 and existe(proj, BACKUP)
++             and not existe(proj, OPENCODE) and "Trazer de volta?" not in saida, "rc=%d\n%s" % (rc, saida[-800:]))
++
++print("atualizar-instancias: %d falha(s)" % len(falhas))
++sys.exit(1 if falhas else 0)
+diff --git a/tests/atualizar.test.py b/tests/atualizar.test.py
+index f6512d5..248b27c 100755
+--- a/tests/atualizar.test.py
++++ b/tests/atualizar.test.py
+@@ -1237,9 +1237,12 @@ with tempfile.TemporaryDirectory() as t:
+     conferir("so OpenCode: sem hook que barra por peca ausente, e o settings.json do kit vem inteiro",
+              "hook que barra" not in r.stdout and "hook aponta" not in r.stdout
+              and ler(os.path.join(pr, ".claude/settings.json")) == ler(os.path.join(KITEXP, "pecas/claude/settings.json")))
++    # o projeto da fixture nasce sem as instancias; a pasta de hooks delas liga o sinal das pecas dos hooks, que
++    # chegam na volta seguinte (num projeto instalado a pasta ja existe, e uma volta basta)
++    roda_kit(pr, t, "--aplicar")
+     r2 = roda_kit(pr, t, "--aplicar")
+     conferir("so OpenCode: atualizar de novo sai 0 sem copiar nada",
+-             r2.returncode == 0 and "que a trava usa" not in r2.stdout and "aplicado: 0" in r2.stdout)
++             r2.returncode == 0 and "voltou" not in r2.stdout and "aplicado: 0" in r2.stdout)
+     conferir("so OpenCode: o diagnostico sem --aplicar tambem sai 0", roda_kit(pr, t).returncode == 0)
+ 
+ with tempfile.TemporaryDirectory() as t:
+@@ -1251,23 +1254,23 @@ with tempfile.TemporaryDirectory() as t:
+         shutil.copy(os.path.join(KITEXP, origem), os.path.join(pr, d))
+     r = roda_kit(pr, t)
+     conferir("trava instalada, sem aplicar: diz o que falta, sai 1 e nao escreve",
+-             r.returncode == 1 and "falta .claude/settings.json, que a trava usa" in r.stdout
+-             and not os.path.exists(os.path.join(pr, INST_RT[0])) and "safety-net.fixtures.txt, que a trava" not in r.stdout)
++             r.returncode == 1 and re.search(r"^  falta +\.claude/settings\.json  \(o prumo precisa dele", r.stdout, re.M)
++             and not os.path.exists(os.path.join(pr, INST_RT[0])) and "safety-net.fixtures.txt" not in r.stdout)
+     r = roda_kit(pr, t, "--aplicar")
+     conferir("trava instalada: o --aplicar copia o settings.json que falta e nao sobrescreve a lista de casos",
+-             "copiado .claude/settings.json, que a trava usa" in r.stdout
++             re.search(r"^  voltou +\.claude/settings\.json  \(o prumo precisa dele", r.stdout, re.M)
+              and ler(os.path.join(pr, INST_RT[0])) == ler(os.path.join(KITEXP, "pecas/claude/settings.json"))
+              and ler(os.path.join(pr, INST_RT[1])) == custom)
+     escrever(os.path.join(pr, INST_RT[0]), '{"meu": 1}\n')
+     r = roda_kit(pr, t, "--aplicar")
+     conferir("trava instalada: o settings.json que existe nao e sobrescrito",
+-             ler(os.path.join(pr, INST_RT[0])) == '{"meu": 1}\n' and "copiado" not in r.stdout)
++             ler(os.path.join(pr, INST_RT[0])) == '{"meu": 1}\n' and "voltou" not in r.stdout)
+ 
+ with tempfile.TemporaryDirectory() as t:
+     pr = so_opencode(t)
+     r = roda_kit(pr, t)
+     conferir("sem a trava no disco, o atualizar nao copia instancia nenhuma: so a peca que falta pede",
+-             "que a trava usa" not in r.stdout and not os.path.exists(os.path.join(pr, INST_RT[0])))
++             "settings.json" not in r.stdout and not os.path.exists(os.path.join(pr, INST_RT[0])))
+ 
+ shutil.rmtree(exp_tmp, ignore_errors=True)
+ # --- a apresentação: cor só em TTY; fora dele, a saída segue como sempre ---
+@@ -1385,7 +1388,7 @@ ONDE_MORA = {
+     "instalador.nucleo.allows": ("citados", "partes", "padrao", "cobre"),
+     "instalador.nucleo.hooks": ("entradas", "ganchos", "confere"),
+     "instalador.borda.settings": ("ler_settings", "allows_devidos", "acertar_allows", "hooks_orfaos",
+-                                  "instancias_runtime", "copiar_instancias", "trocar_orfaos", "hooks_devidos",
++                                  "trocar_orfaos", "hooks_devidos",
+                                   "ligar_hooks"),
+ }
+ COM_KIT_DA_CARGA = ("KIT", "GIT")
+diff --git a/tests/manifesto.test.py b/tests/manifesto.test.py
+index 92e1c01..daf1126 100755
+--- a/tests/manifesto.test.py
++++ b/tests/manifesto.test.py
+@@ -92,6 +92,17 @@ conferir("toda origem existe no kit" + (f" (faltam {faltam})" if faltam else "")
+ conferir("toda instancia tem sinal claude, opencode, spec ou runtime",
+          all(i["sinal"] in ("claude", "opencode", "spec", "runtime") for i in instancias))
+ 
++# core, numa instancia: o prumo nao funciona sem ela, e o atualizar a traz de volta quando falta. Explicito em
++# toda entrada (nunca por omissao). So quatro nao sao core, porque a pessoa pode ter apagado de proposito; e so
++# elas levam `desde`, a versao do kit em que passaram a ser instaladas (X.Y.Z)
++NAO_CORE = {"spec/_fontes/backup.sh", ".claude/settings.local.json", ".mcp.json", "opencode.json"}
++conferir("toda instancia tem core booleano explicito", all(isinstance(i.get("core"), bool) for i in instancias))
++conferir("core false so em backup.sh, settings.local.json, .mcp.json e opencode.json",
++         {i["destino"] for i in instancias if i.get("core") is False} == NAO_CORE)
++conferir("desde so nas que nao sao core, e no formato X.Y.Z",
++         all(("desde" in i) == (i.get("core") is False) for i in instancias)
++         and all(re.fullmatch(r"\d+\.\d+\.\d+", i["desde"]) for i in instancias if "desde" in i))
++
+ # O sinal runtime marca o que o plugin do OpenCode usa: a trava e o harness, o trava-pleno, a trava-frente
+ # e a trava-aprovacao, o settings.json e a lista de casos. A trava-escrita e do Claude Code e nao tem o sinal; nenhuma entrada de
+ # runtime e opcional, porque a trava nunca sai

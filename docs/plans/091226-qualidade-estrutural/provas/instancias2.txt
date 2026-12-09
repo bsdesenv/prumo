@@ -1,0 +1,77 @@
+Rodada 2 da T-1914 (09/12/2026): o protótipo do desenho proposto (D9, QF-007 (b) e QF-008 (a)), num clone de b4d9d32
+
+Patch: provas/instancias2.patch (o diff b4d9d32..bac5a36 do clone: 14 arquivos; o tests/atualizacao-pacote.test.sh fica para a tarefa). Roteiros das provas de uso:
+provas/instancias2-uso/*.py (PROVA_S aponta a pasta de trabalho, com o pacote.py das provas em provas-final/, os tarballs
+publicados em pub/ e o clone em k-inst2/). "Apagar", nas provas, é mover o arquivo para fora do projeto (a trava do
+ambiente de prova barra o rm); para o kit, o arquivo some do mesmo jeito. Tudo offline, sobre tarballs locais.
+
+1. O desenho provado
+- maquina.json: cada instância ganha `core` (booleano, explícito em todas) e as não core ganham `desde` (a versão do kit
+  em que passaram a ser instaladas). 30 core; não core: spec/_fontes/backup.sh, .claude/settings.local.json, .mcp.json e
+  opencode.json (desde 1.0.0). A de opcional do instalador só conta com o opcional ligado; a de sinal runtime, só com a
+  trava instalada.
+- Core que falta: o diagnóstico a lista, diz que o prumo precisa dela, não escreve e sai 1 (o código de "há o que
+  aplicar", atualizar.py:77); o --aplicar a traz igual à origem, com o bit de execução, e diz o que voltou e por quê; a de
+  lacuna volta listada para a IA preencher.
+- Opcional que o kit ganhou depois da versão gravada no kit.json: o diagnóstico a lista e sai 1; o --aplicar a traz, sem
+  tela, e diz a versão.
+- Opcional que existia e falta (ou projeto sem versão gravada): nunca calada e sem mudar o código de saída
+  (atualizar.py:40). Sem terminal, nada pergunta nem lê a entrada; a saída lista cada uma com o comando que a traz
+  (`npx @bsdesenv/prumo atualizar --aplicar --trazer <caminho>`) e o do recomendado (`--trazer recomendado`). Com
+  terminal, o --aplicar mostra a tela do instalar: "Recomendado" (pronto num Enter) e "Personalizar" (arquivo por arquivo,
+  todos marcados), pelas mesmas constantes (instalador/perguntas.py:343-345, seletor_entrada); o título e a dica são da
+  atualização (instalador/tela/escolhas.py:143-144). O diagnóstico, mesmo com terminal, não abre a tela.
+- O recomendado lê a fonte do instalar: o valor de cada opcional gravado no kit.json e, no que não foi gravado, o padrão
+  do catálogo (instalador/respostas.py, opcionais_do_projeto). Nada liga o que a pessoa desligou; o kit.json não muda.
+- --trazer roda a qualquer hora, sem versão nova; --trazer de um arquivo que o kit não tem para trazer avisa e sai 1.
+- ATUALIZAR.md: com linhas `opcional` na saída, o agente mostra a lista à pessoa e pergunta no chat, com as duas opções,
+  e roda o comando da escolhida.
+- Códigos de saída: só 0, 1 e 130 (o cancelar, que já existia em atualizar.py:358). Lacuna de doc: o 1 do --trazer com
+  erro não está na docstring (atualizar.py:75 cita só o do --trocar); vai à T-1914.
+
+2. Teste e mutação (tests/atualizar-instancias.test.py, 31 casos)
+- Código de antes: 24 falhas. Depois: 0, também com python3.8; python3.8 -m py_compile nos 12 .py mudados: rc 0.
+- Mutantes de ramo, todos vermelhos (falhas): a core não volta (14); a opcional apagada calada (6); só a linha final
+  calada (1); o recomendado traz o recusado (3); a tela não aparece com terminal (2); sem terminal pergunta (3); o desde
+  invertido (9).
+- Suítes do clone: 42 em Python e 5 em shell (atualizacao-pacote 29 ok, empacotamento 106, fluxo-opcionais 363 com o
+  mutante dela, instalacao, conferir-maquina 23), todas verdes. O portão inteiro: item 5.
+
+3. Provas de uso, pelo pacote (npm pack do clone; projetos da 1.5.1 publicada, recomendado, claude e opencode)
+- P3 sem terminal não trava: entrada em /dev/null e num pipe que não fecha, 60 s cada, diagnóstico e --aplicar: nenhum
+  estourou. Diagnóstico 1; --aplicar 0; o juiz.md (core) volta ("voltou ... o prumo precisa dele para funcionar"); o
+  backup.sh (opcional) fica listado com o comando que o traz; o diagnóstico seguinte sai 0.
+- P4 com terminal (pty): depois da pergunta que já existia ("Mudar alguma escolha anterior?", Enter é não), a tela das
+  opcionais. Recomendado trouxe backup.sh, settings.local.json e .mcp.json. Personalizar: os três marcados; desmarcado o
+  backup.sh, voltaram os outros dois e ele seguiu listado.
+- P5 arrependimento: o backup.sh apagado volta pelo --trazer do caminho e, apagado de novo, pelo --trazer recomendado,
+  executável e igual à origem; o ./backup.sh roda e gera o tar.gz. O .mcp.json volta igual à origem pelas duas vias, e a
+  árvore do projeto fica igual à de antes de apagar. --trazer README.md: erro, sai 1.
+- P6 instalado com escolhas: A (navegador não, verificar-comentarios sim): o verificar-comentarios.sh apagado volta (core
+  do opcional ligado); nada do navegador volta. B (navegador sim, os verificar-* não): o agente navegador.md apagado volta;
+  os verificar-* desligados seguem ausentes; a tela e o --trazer recomendado listam só o backup.sh. O kit.json igual byte a
+  byte antes e depois, nos dois.
+- P7 core apagada, o fluxo volta: sem o spec-acompanha, o commit sai 1 ("spec-acompanha: not found"); o diagnóstico acusa
+  ele e o .claude/settings.json e sai 1; o --aplicar traz os dois com aviso, iguais à origem; o commit comum volta a passar,
+  e o hook do safety-net, chamado como o settings.json manda, volta a barrar `rm -rf ~/x`.
+
+4. Os 18 cenários (provas/pacote.py --fixtures, contra o ANTES de b4d9d32)
+- Os 6 de instalação nova: iguais byte a byte. Os 12 atualizados (1.4.1 e 1.5.1): sem diferença em código de saída, config
+  local do git, hook, testes instalados ou sobra do remover; mudam só arquivos e contagens:
+  - da 1.5.1: entra o spec/_fontes/erros-de-montagem.md (ok 194 para 195; mudanças 276 para 277);
+  - da 1.4.1: o mesmo, mais juiz.md, revisao-fechamento.md, os hooks frente-commit e frente-trailer e os agentes condutor,
+    etapa, juiz-forte e juiz-medio de cada runtime (com os dois: peças aplicadas 101 para 114, ok 194 para 207); a linha
+    final dos arquivos que voltaram com lacunas aparece.
+- Todas as diferenças são instâncias core que faltavam e agora voltam.
+- Versões antigas (o mesmo harness com PACOTE_VERSOES=1.0.0,1.2.0,1.3.0,1.4.0, sem --fixtures, 233 s, contra a medição
+  de b4d9d32 do provas/rodada2.txt, item 2): os 30 cenários com os mesmos códigos de saída, hook e sobra; nos 18 de
+  versão antiga, só arquivos novos, nenhum mudado nem tirado: erros-de-montagem, juiz, revisao-fechamento, frente-commit
+  e frente-trailer em todos, e os agentes condutor, etapa, juiz-forte e juiz-medio de cada runtime. Os de instalação
+  nova mudam só no nome da pasta temporária dentro da saída (artefato do harness). O recomendado da 1.0.0 e da 1.2.0 não
+  se monta (sem a opção --recomendado nessas versões).
+
+5. Portão inteiro no clone (GITHUB_ACTIONS=true sh testar.sh, com core.hooksPath .githooks): "testar: 89 harnesses
+   verdes", rc 0, 1207 s (o ANTES de 5999cbd tinha 86 verdes, com o codificacao e o frentes-cenario vermelhos).
+
+6. Não provado (vai ao NÃO CONFERIDO): terminal de verdade, com Esc e Ctrl-C na tela nova (só pty, sem o cancelar);
+   macOS; Python 3.8 pelo caminho do pacote.

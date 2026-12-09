@@ -51,3 +51,31 @@ C7 CONFIRMADO: nada de bash 4, flag só GNU ou API acima do 3.8; o juiz não rod
   achados (A1 e A2 com o OpenCode, A5 com o medidor, A6 com docs/, B5 com os três leitores, C5 com 17 de 18).
 - Severidade final: a do juiz, salvo C1, que fica Média com a nota de Alta se subir.
 - Custo dos três juízes: perto de 194 mil tokens.
+
+== Rodada 2 (09/12/2026), dois juízes cruzados no modelo médio (sonnet), com o autor no forte
+- Divergência do `depois:` (pecas/spec/SKILL.md:110 contra pecas/scripts/verificar-plano.sh:1389-1396 e :1427-1430):
+  CONFIRMADO. O código, o modelo (feature.md:187) e o teste (pecas/scripts/verificar.test.sh:613-625) concordam
+  entre si: o plano espera enquanto nada começou e a recusa vem depois; o SKILL.md diz outra coisa, e o
+  tests/skill-spec.test.py:830-831 guarda a frase dele (conferido pelo autor depois do juiz). Direção: D11.
+- Achados do experimento de apagar instâncias e do levantamento (E1 a E7): 7 CONFIRMADO, 0 REFUTADO.
+  Severidade do juiz: Média E1, E2, E3, E5 e E7; Baixa E4 e E6. Provas: provas/instancias-apagadas.txt e
+  provas/rodada2.txt. O juiz notou, no E2, que o pulo do verificador ausente é de propósito para o opcional
+  (verificar-entrega.sh:188-191) e vale também para o inventário; no E3, que a pessoa vê só o "not found".
+- Triagem do autor: nenhum dispensado; E1 entra no A1; E2, E3 e E5 viram tarefas (T-1920 e T-1921); E4 e E6 vão à
+  T-1915; E7 vira a T-1918, com a D10.
+- Custo: perto de 109 mil tokens (46 mil e 63 mil).
+
+== Rodada 2, juiz de coerência e execução (sonnet, autor no forte), só nas partes mudadas desde b4d9d32
+- 0 BLOQUEIA, 10 CORRIGE, 3 NOTA, 0 dispensado. Conferiu as contagens (34 instâncias, 30 core; 25+8+1; 31 casos, 24
+  falhas antes, 7 mutantes; 42+5 suítes) e as linhas citadas, todas certas; validador 0; sem conflito escreve/depende.
+- CORRIGE aceitos (todos): o número de tarefas da nota escreve-sem-o-teste (13 para 15, sem a T-1921); o item 5 do
+  instancias2.txt sem o portão; as mudanças de comportamento da T-1918, T-1920 e T-1921; o tests/instalar-saida.test.py
+  nos nomes novos; a T-1915 sem o E4, o E6 e a pergunta no chat; o decidir da T-1918 contra o formato do NÃO CONFERIDO
+  (o formato fica fixado e a pergunta passa a ser o alcance da regra); o recomendado da 1.0.0 e da 1.2.0 sem destino; a
+  prova da T-1914 sem Ctrl-C, sem a rodada à mão e com 6 dos 7 mutantes; o "Então" do AC-1914 dado como decidido (agora
+  "no desenho proposto", e a parada diz que a T-1915 e a T-1920 esperam as QF); a citação do AC-1919 sem prova (saiu) e
+  a T-1919 sem saída quando a falha não volta (100 rodadas, e depois QF ao dono).
+- NOTA aceitas (todas): o diagnóstico sai 1 também para a opcional que o kit ganhou depois; "duas rodadas" e "três
+  rodadas" do CI numa redação só (duas rodadas, push e pull request, cada uma com três jobs); a última tarefa só passa a
+  concluída depois das linhas que dependem do gh.
+- Custo: perto de 129 mil tokens.

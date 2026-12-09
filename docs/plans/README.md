@@ -59,7 +59,7 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
 | 07/12/2026 | [O atrito da execução: a negação que se evita, a busca que passa, a descida do pleno medida, a parada que vai ao dono e a remoção que não quebra o plugin](071226-2-o-atrito-da-execucao.md) | arquivado: a T-1703 é candidata a um plano próprio |
 | 08/12/2026 | [Nenhum termo chega ao GitHub](081226-nenhum-termo-chega-ao-github.md) | concluído em 09/12/2026 |
 | 09/12/2026 | [Auditoria arquitetural: as travas que deixam passar, o executor que morre no teto e a doc que diverge](091226-auditoria-arquitetural.md) | aprovado em 09/12/2026 |
-| 09/12/2026 | [Qualidade estrutural: a instância que o atualizar não traz, a sobra do remover e uma fonte só por regra](091226-qualidade-estrutural.md) | proposto; roda depois do 091226 |
+| 09/12/2026 | [Qualidade estrutural: a instância que o atualizar não traz, a sobra do remover e uma fonte só por regra](091226-qualidade-estrutural.md) | proposto; o dono respondeu às QF-001 a QF-006 em 09/12/2026 (a QF-007 e a QF-008 abertas); a aprovação formal vem na frente da fila, depois do 091226, com o juiz de direção |
 
 ## Em andamento
 
@@ -68,6 +68,8 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
 Candidato, sem plano aberto:
 
 - a T-1703 do [071226-2](071226-2-o-atrito-da-execucao.md), o medidor que conta a descida do pleno ao mecânico, como plano próprio.
+- na próxima versão maior: o `pecas/scripts/frentes/trailer.sh` sai 2 na guarda de subcomando, como os outros oito scripts de frentes (hoje sai 1, `:44`); QF-005 do [091226-qualidade-estrutural](091226-qualidade-estrutural.md), respondida pelo dono em 09/12/2026.
+- a extração dos dois programas Python do `pecas/claude/hooks/safety-net.sh` (perto de 970 linhas) para arquivos `.py`, com um leitor de linha de shell só (achado B5 e QF-006 do [091226-qualidade-estrutural](091226-qualidade-estrutural.md)), como plano próprio, quando: o 091226 fechar as T-1816 a T-1821; o diferencial do safety-net virar teste do kit; e o plano provar o diferencial igual antes e depois, com juiz.
 
 Um plano ativo por vez: o validador recusa um segundo plano `aprovado` ou `em-implementacao` na mesma pasta (b90797b, e9bbd46). A ideia nova fica numa linha deste índice até chegar a vez dela.
 

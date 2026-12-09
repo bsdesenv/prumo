@@ -1,0 +1,52 @@
+Rodada 2 (09/12/2026): as respostas do dono às QF, o NÃO CONFERIDO com destino, a regra de entrega e a divergência
+
+1. As palavras do dono
+- QF-002: "isso aqui depende muito, o arquivo apagado de propósito causa mal funcionamento do prumo? o core do prumo
+  deve ser mantido para que funcione perfeitamente."
+- NÃO CONFERIDO: "em algum momento deve ser conferido e só se considera entregue com tudo confirmado."
+- A volta do opcional: "o ruim disso é que se a pessoa apagou e não gostou do resultado, se arrependeu... não consegue
+  trazer novamente; o ideal é dar sinalizar, dar opção de seleção, escolhas, ou que acha?"
+- O recomendado: "lembrando que o instalador tem a opção recomendado, nesse caso o kit instala o que deve"
+- O resto: "faça como recomendado".
+
+2. Versões publicadas antes da 1.4.1 (o kit de b4d9d32 pelo pacote: <S>/pacote2.py, PACOTE_VERSOES=1.0.0,1.2.0,1.3.0,1.4.0)
+- mínimo, nos três runtimes e nas quatro versões: instalar 0, diagnóstico 1, aplicar 0, diagnóstico depois 0,
+  remover 0; sobra 1 com Claude (o settings.json, A4) e 0 só com OpenCode.
+- recomendado da 1.3.0 e da 1.4.0: os mesmos códigos; sobra 2 com Claude e 1 só com OpenCode (A4 e A6).
+- recomendado da 1.0.0 e da 1.2.0: o instalar da versão antiga sai 2, porque o instalar.py dessas versões não tem a
+  opção --recomendado (0 ocorrências no tarball; 3 na 1.3.0). O perfil não se monta nelas: limite do harness.
+- 1.5.0 despublicada (sem tarball); 0.0.1 é a reserva do nome no npm (336 bytes), não é kit.
+
+3. Intermitência do tests/frentes-cenario.test.sh
+- 24 rodadas (8 vezes, 3 clones ao mesmo tempo; <S>/frentes-loop.sh): 24 verdes; a falha não se repetiu.
+- Pista não provada: pecas/scripts/frentes/assumir.sh:408 usa o relógio quando falta o PRUMO_AGORA, e o teste o
+  tira (tests/frentes-cenario.test.sh:40). Destino: T-1919 (depuração).
+
+4. A divergência do `depois:` (juiz cruzado, sonnet: CONFIRMADO)
+- pecas/spec/SKILL.md:110: "O validador recusa um plano em execução (`aprovado`) com ele enquanto o plano citado
+  estiver aberto".
+- O código espera enquanto nenhuma tarefa começou e recusa só depois: pecas/scripts/verificar-plano.sh:1389-1396
+  (D12 e a função espera) e :1427-1430; o modelo diz o mesmo (pecas/spec/templates/feature.md:187) e o teste guarda
+  (pecas/scripts/verificar.test.sh:613-625, depois-espera-passa; e o tests/skill-spec.test.py:830-831 guarda a
+  frase errada do SKILL.md). Direção: o texto segue o código testado (D11, T-1918).
+
+5. A regra "entregue só com tudo confirmado" (E7, juiz cruzado: CONFIRMADO)
+- `git grep -n "CONFERIDO" -- pecas instalador` só acha o formato de retorno dos juízes; nenhuma peça lê a lista
+  NÃO CONFERIDO de um plano. O pode-sair (pecas/scripts/frentes/pode-sair.sh) olha o CI, os arquivos de outra frente
+  e o CHANGELOG; o verificar-plano.sh calcula "concluido" pelo status (:1225) sem olhar prova; o trava-aprovacao.py
+  só age quando o status novo é aprovado (:156). Destino: T-1918 (peça testada, com mutante; mudança de comportamento).
+
+6. O que já existe para a volta do opcional (levantamento, para a QF-007)
+- atualizar --escolhas (atualizar.py:200-203, :245-246): só com terminal (stdin e stdout; instalador/tela/escolhas.py:
+  19-20); pergunta "Mudar alguma escolha anterior" e roda o instalar --reconfigurar --pelo-atualizar (escolhas.py:
+  42-43), que recopia toda instância que falta (instalar.py:939 e :190-193; instalador/copias.py:48-53;
+  instalador/acoes.py:114-118), sem dizer o que falta e sem item a item. Sem terminal, só a linha escolhas com o
+  comando do reconfigurar (escolhas.py:64-81).
+- Recomendado: a tela instalador/perguntas.py:342-353 ("Recomendado", "Personalizar", "Cada tela já vem com o
+  recomendado marcado: troque o que quiser."); os valores em instalador/respostas.py:50-51, :216-223 e :465-466, e o
+  padrao dos opcionais no maquina.json (custo e rodape true, release sinal, os outros cinco pendentes).
+- kit.json do projeto (spec/_fontes/kit.json): grava runtimes, cada opcional ligado ou desligado, modelos, git e
+  anterior (respostas.py:550-576); não grava se a instalação foi pelo recomendado; a versao, só o atualizar --aplicar
+  (atualizar.py:427).
+- ATUALIZAR.md: o agente roda o atualizar (:75 e :198) e lê os rótulos da saída; nenhum código de saída é citado.
+  O :193 dá o reconfigurar como python3 <kit>/instalar.py, e a linha escolhas imprime a forma npx (E6).
