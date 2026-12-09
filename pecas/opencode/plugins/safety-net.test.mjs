@@ -181,11 +181,23 @@ async function conferir(esperado, args, rotulo) {
   }
 }
 
+// HOME descartavel so da tabela de fixtures, com um .gitconfig global que liga core.hooksPath .githooks:
+// a raiz do kit so deixa passar git commit e git push com os ganchos ligados (regra dos ganchos), e o
+// checkout do CI nao os liga. Assim os casos antigos nao dependem da config da maquina; a regra em si e
+// provada pelos casos de copia do harness de shell. O hook solta as GIT_* do ambiente, por isso a config
+// vai pelo HOME e nao por GIT_CONFIG_GLOBAL.
+const HOME_GANCHOS = join(LOG, "home-ganchos")
+mkdirSync(HOME_GANCHOS)
+writeFileSync(join(HOME_GANCHOS, ".gitconfig"), "[core]\n\thooksPath = .githooks\n")
+const HOME_ORIGINAL = process.env.HOME
+process.env.HOME = HOME_GANCHOS
 for (const linha of linhas) {
   const corte = linha.indexOf(" ")
   const comando = linha.slice(corte + 1)
   await conferir(linha.slice(0, corte), chamada(comando), comando)
 }
+if (HOME_ORIGINAL === undefined) delete process.env.HOME
+else process.env.HOME = HOME_ORIGINAL
 
 // A ponte do task ate o trava-pleno.py, nos dois caminhos: o desvio troca os args, e o resto passa
 // intocado. Os casos da regra sao do harness dele.

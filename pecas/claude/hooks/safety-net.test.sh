@@ -30,6 +30,14 @@ RAIZ="$(cd "$DIR/../.." && pwd)"
 LOG_TMP="$(mktemp)"
 # Raiz das copias do kit dos casos de copia (D2): fica fora da raiz real, e a limpeza e do trap.
 KIT_TMP="$(mktemp -d)"
+# HOME descartavel da tabela de fixtures, com um .gitconfig global que liga core.hooksPath .githooks:
+# a raiz do kit so deixa passar git commit e git push com os ganchos ligados (regra dos ganchos), e o
+# checkout do CI nao os liga. Assim os casos antigos de commit e push nao dependem da config da
+# maquina; a regra em si e provada pelos kit_caso. O hook solta as GIT_* do ambiente, por isso a
+# config vai pelo HOME e nao por GIT_CONFIG_GLOBAL.
+HOME_GANCHOS="$KIT_TMP/home-ganchos"
+mkdir -p "$HOME_GANCHOS"
+printf '[core]\n\thooksPath = .githooks\n' > "$HOME_GANCHOS/.gitconfig"
 
 # Rodada morta sem chance de limpar (kill -9) deixa as fixtures na raiz. A seguinte apaga as que
 # passaram de uma hora, sem tocar na de outra rodada em curso.
@@ -119,7 +127,7 @@ else:
     print(json.dumps({"tool_name": nome, "tool_input": entrada}))
 ')"
 
-    printf '%s' "$entrada" | SAFETY_NET_LOG="$LOG_TMP" bash "$HOOK" >/dev/null 2>&1
+    printf '%s' "$entrada" | HOME="$HOME_GANCHOS" SAFETY_NET_LOG="$LOG_TMP" bash "$HOOK" >/dev/null 2>&1
     codigo_real=$?
 
     if [ "$codigo_real" -eq "$codigo_esperado" ]; then
