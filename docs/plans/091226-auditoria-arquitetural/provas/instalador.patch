@@ -1,0 +1,746 @@
+diff --git a/atualizar.py b/atualizar.py
+index ff0ef9b..142cbfd 100755
+--- a/atualizar.py
++++ b/atualizar.py
+@@ -76,6 +76,7 @@ KIT = os.path.dirname(os.path.abspath(__file__))
+ sys.path.insert(0, KIT)  # o instalador/ é do kit, mesmo quando o script é chamado por link
+ from instalador import problemas as problemas_mod  # noqa: E402
+ from instalador import versao as versao_mod  # noqa: E402
++from instalador.borda.gravacao import gravar  # noqa: E402
+ from instalador.borda.diagnostico import copiar, dentro_do_projeto, diagnosticar, fazer_backup  # noqa: E402,F401
+ from instalador.borda import fonte  # noqa: E402
+ from instalador.borda.fonte import alteradas, blob, executavel, historico, sujas, texto_do_blob  # noqa: E402,F401
+@@ -431,9 +432,8 @@ def main(argv=None, resultado=None):
+             else:
+                 imprimir_detalhe("  ", f"versao gravada: {versao}", ui_mod)
+     if json.dumps(gravado, sort_keys=True) != antes and os.path.isdir(os.path.dirname(arq_versao)):
+-        with open(arq_versao, "w", encoding="utf-8") as f:  # so quando algo mudou: listas, versao ou porta
+-            json.dump(gravado, f, indent=1, ensure_ascii=False)
+-            f.write("\n")
++        # so quando algo mudou: listas, versao ou porta
++        gravar(arq_versao, json.dumps(gravado, indent=1, ensure_ascii=False) + "\n")
+     # O que so a IA faz (a lacuna da peca trocada, a tabela de preco): o fim diz o que colar
+     trabalho = (["%d peça(s) trocada(s) têm lacunas para a IA preencher" % len(lacunas)] if lacunas else []) + (
+         ["o preço dos modelos falta em " + precos["onde"]] if precos else [])
+diff --git a/instalador/acoes.py b/instalador/acoes.py
+index 65f1858..b125c9c 100644
+--- a/instalador/acoes.py
++++ b/instalador/acoes.py
+@@ -53,9 +53,9 @@ import re
+ import shutil
+ import subprocess
+ import sys
+-import tempfile
+ 
+ from instalador import modelos
++from instalador.borda.gravacao import gravar
+ 
+ # As negacoes que o kit poe no deny so para rotear aos agentes dele; sem os agentes, so atrapalham.
+ NEGACOES_DO_KIT = ("Agent(Explore)", "Agent(Plan)", "Agent(general-purpose)", "Agent(claude)")
+@@ -164,9 +164,7 @@ def _kitjson(a, proj):
+     if novo == antigo:
+         return False
+     os.makedirs(os.path.dirname(caminho), exist_ok=True)
+-    with open(caminho, "w", encoding="utf-8") as f:  # mesmo formato do atualizar.py
+-        json.dump(novo, f, indent=1, ensure_ascii=False)
+-        f.write("\n")
++    gravar(caminho, json.dumps(novo, indent=1, ensure_ascii=False) + "\n")  # mesmo formato do atualizar.py
+     return True
+ 
+ 
+@@ -203,8 +201,7 @@ def _linha_fora(a, proj):
+     restam = [p for p in pedacos if p.rstrip("\r\n") != a["texto"]]
+     if len(restam) == len(pedacos):
+         return False
+-    with open(caminho, "w", encoding="utf-8", newline="") as f:
+-        f.write("".join(restam))
++    gravar(caminho, "".join(restam), newline="")
+     return True
+ 
+ 
+@@ -293,20 +290,7 @@ def _reescreve(a, proj):
+     novo = settings_sem_kit(cfg, set(a["ausentes"]))
+     if novo == cfg:
+         return False
+-    # grava num vizinho e troca: a reescrita nunca deixa o settings.json pela metade
+-    temporario = None
+-    try:
+-        with tempfile.NamedTemporaryFile("w", delete=False, encoding="utf-8", dir=os.path.dirname(caminho),
+-                                         prefix=".prumo-", suffix=".tmp") as f:
+-            temporario = f.name
+-            json.dump(novo, f, indent=2, ensure_ascii=False)
+-            f.write("\n")
+-        os.chmod(temporario, os.stat(caminho).st_mode & 0o7777)
+-        os.replace(temporario, caminho)
+-    except BaseException:
+-        if temporario and os.path.lexists(temporario):
+-            os.remove(temporario)
+-        raise
++    gravar(caminho, json.dumps(novo, indent=2, ensure_ascii=False) + "\n")  # inteiro ou nada
+     return True
+ 
+ 
+diff --git a/instalador/borda/fonte.py b/instalador/borda/fonte.py
+index e1851b8..8401f3d 100644
+--- a/instalador/borda/fonte.py
++++ b/instalador/borda/fonte.py
+@@ -26,6 +26,16 @@ def usar(kit):
+     return GIT
+ 
+ 
++def ler_manifesto(kit):
++    """O maquina.json do kit, como dict. None se não dá para ler."""
++    try:
++        with open(os.path.join(kit, "maquina.json"), encoding="utf-8") as f:
++            dados = json.load(f)
++    except (OSError, ValueError):
++        return None
++    return dados if isinstance(dados, dict) else None
++
++
+ def blob(caminho):
+     """Hash de blob do git, sem chamar o git: compara o arquivo do projeto com o historico do kit."""
+     with open(caminho, "rb") as f:
+diff --git a/instalador/borda/gravacao.py b/instalador/borda/gravacao.py
+new file mode 100644
+index 0000000..342ca63
+--- /dev/null
++++ b/instalador/borda/gravacao.py
+@@ -0,0 +1,36 @@
++"""Gravação: o arquivo entra inteiro ou não entra.
++
++Grava o texto num temporário da mesma pasta e troca pelo destino com os.replace, que no mesmo volume é
++uma operação só: quem lê vê o arquivo antigo ou o novo, e a falha no meio (disco cheio, processo
++morto) deixa o antigo como estava. O modo do arquivo que existe se mantém, o link continua link (a
++troca vale para o alvo) e o temporário não fica para trás.
++"""
++import os
++import tempfile
++
++
++def _modo_novo():
++    """O modo que um arquivo novo teria com open(): 0o666 menos a umask."""
++    mascara = os.umask(0)
++    os.umask(mascara)
++    return 0o666 & ~mascara
++
++
++def gravar(caminho, texto, newline=None):
++    """Grava `texto` em `caminho` por inteiro ou nada. `newline` é o do open(): None traduz o \\n pela
++    plataforma, "" grava o texto como veio."""
++    alvo = os.path.realpath(caminho)
++    try:
++        modo = os.stat(alvo).st_mode & 0o7777
++    except FileNotFoundError:
++        modo = _modo_novo()
++    descritor, temporario = tempfile.mkstemp(dir=os.path.dirname(alvo), prefix=".prumo-", suffix=".tmp")
++    try:
++        with os.fdopen(descritor, "w", encoding="utf-8", newline=newline) as f:
++            f.write(texto)
++        os.chmod(temporario, modo)
++        os.replace(temporario, alvo)
++    except BaseException:
++        if os.path.lexists(temporario):
++            os.remove(temporario)
++        raise
+diff --git a/instalador/borda/migracao.py b/instalador/borda/migracao.py
+index 689446c..ccbcb3d 100644
+--- a/instalador/borda/migracao.py
++++ b/instalador/borda/migracao.py
+@@ -10,6 +10,7 @@ import subprocess
+ 
+ from instalador.borda import fonte
+ from instalador.borda.fonte import executavel, historico, texto_do_blob
++from instalador.borda.gravacao import gravar
+ from instalador.nucleo.features import inserir_devs
+ from instalador.nucleo.pre_commit import HOOK_ORIGEM, migracao_do_hook
+ 
+@@ -90,7 +91,6 @@ def migrar_features(proj, aplicar):
+         if "```plano" not in texto or not sem_devs(c):
+             continue
+         if aplicar:
+-            with open(c, "w", encoding="utf-8") as f:
+-                f.write(inserir_devs(texto))
++            gravar(c, inserir_devs(texto))
+         achados.append((os.path.relpath(c, proj), aplicar))
+     return achados
+diff --git a/instalador/borda/projeto.py b/instalador/borda/projeto.py
+index a450569..7d72c87 100644
+--- a/instalador/borda/projeto.py
++++ b/instalador/borda/projeto.py
+@@ -12,7 +12,9 @@ import subprocess
+ from instalador import copias as copias_mod
+ from instalador import respostas as respostas_mod
+ from instalador.borda import fonte
++from instalador.borda.gravacao import gravar
+ from instalador.nucleo.aposentadas import declaradas
++from instalador.nucleo.caminhos import caminho_mem
+ from instalador.nucleo.estado import desligada
+ 
+ 
+@@ -58,8 +60,7 @@ def atribuicao(proj, aplicar):
+     if not aplicar:
+         return "pendente"
+     cfg["attribution"] = dict(OCULTA)
+-    with open(caminho, "w", encoding="utf-8") as f:
+-        f.write(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
++    gravar(caminho, json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
+     return "aplicada"
+ 
+ 
+@@ -91,7 +92,7 @@ def precos_do_projeto(proj, gravado):
+ 
+ def pecas(proj):
+     """As pecas do manifesto, com pasta aberta em arquivos e o $MEM resolvido."""
+-    mem = os.path.expanduser("~/.claude/projects/" + re.sub(r"[^A-Za-z0-9]", "-", proj) + "/memory")
++    mem = caminho_mem(proj)
+     with open(os.path.join(fonte.KIT, "maquina.json"), encoding="utf-8") as f:
+         manifesto = json.load(f)["pecas"]
+     for p in manifesto:
+diff --git a/instalador/borda/settings.py b/instalador/borda/settings.py
+index 592e1ab..2691490 100644
+--- a/instalador/borda/settings.py
++++ b/instalador/borda/settings.py
+@@ -9,6 +9,7 @@ import os
+ 
+ from instalador.borda import fonte
+ from instalador.borda.diagnostico import copiar
++from instalador.borda.gravacao import gravar
+ from instalador.borda.projeto import sinais
+ from instalador.nucleo.allows import citados, cobre
+ from instalador.nucleo.caminhos import nome
+@@ -85,8 +86,7 @@ def acertar_allows(proj, devidos, aplicar):
+             cfg.setdefault("permissions", perm).setdefault("allow", []).append(r)
+             linhas.append(f"allow do kit posto, {regra}")
+     if aplicar and canonico:
+-        with open(caminho, "w", encoding="utf-8") as f:
+-            f.write(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
++        gravar(caminho, json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
+     return linhas, pendentes
+ 
+ 
+@@ -184,8 +184,7 @@ def trocar_orfaos(proj, orfaos, aplicar):
+         for ev, h in alvos:
+             if (ev, h.get("command")) in trocas:
+                 h["command"] = trocas[(ev, h["command"])]
+-        with open(caminho, "w", encoding="utf-8") as f:
+-            f.write(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
++        gravar(caminho, json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
+     return linhas, pendentes
+ 
+ 
+@@ -254,6 +253,5 @@ def ligar_hooks(proj, devidos, aplicar):
+                     alvo["hooks"].append(dict(hook))
+             linhas.append(feito)
+     if aplicar and len(pendentes) < len(devidos):
+-        with open(caminho, "w", encoding="utf-8") as f:
+-            f.write(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
++        gravar(caminho, json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
+     return linhas, pendentes
+diff --git a/instalador/git.py b/instalador/git.py
+index 6420923..e4d1a74 100644
+--- a/instalador/git.py
++++ b/instalador/git.py
+@@ -12,9 +12,9 @@ Pendência: {"categoria", "onde", "texto"}; categoria "git" no ignorar e "trava"
+ Sem resposta não há ação: a pendência mostra o que seria escrito e o comando para responder.
+ """
+ import os
+-import subprocess
+ 
+ from instalador.respostas import IGNORAR, VERSIONAR, hooks_proprios, ler_kit_json
++from instalador.respostas import git as _git
+ 
+ HOOKS_PATH = "spec/_fontes/hooks"
+ GITIGNORE = ".gitignore"
+@@ -22,14 +22,6 @@ GITIGNORE = ".gitignore"
+ VERSIONADOS = {"spec": {"spec"}, "docs": {"docs"}, "ambos": {"spec", "docs"}}
+ 
+ 
+-def _git(proj, *args):
+-    try:
+-        r = subprocess.run(["git", "-C", proj, *args], capture_output=True, text=True)
+-    except OSError:
+-        return 1, ""
+-    return r.returncode, r.stdout.strip()
+-
+-
+ def _forma(linha):
+     """A forma única de um caminho: docs, docs/, /docs/ e **/docs/* viram "docs".
+     Comentário e negação não cobrem nada (None)."""
+diff --git a/instalador/modelos.py b/instalador/modelos.py
+index add5438..8e88924 100644
+--- a/instalador/modelos.py
++++ b/instalador/modelos.py
+@@ -26,6 +26,8 @@ import re
+ import shutil
+ import subprocess
+ 
++from instalador.borda.gravacao import gravar
++
+ RUNTIMES = ("claude", "opencode")
+ PAPEIS = ("principal", "leve", "pleno")
+ ALIAS_CLAUDE = ("haiku", "sonnet", "opus", "fable")  # o que o seletor oferece, nos três papéis
+@@ -205,8 +207,7 @@ def _ler(caminho):
+ 
+ 
+ def _gravar(caminho, texto):
+-    with open(caminho, "w", encoding="utf-8") as f:
+-        f.write(texto)
++    gravar(caminho, texto)
+ 
+ 
+ def com_modelos_opencode(dados, escolhas):
+diff --git a/instalador/nucleo/caminhos.py b/instalador/nucleo/caminhos.py
+index 0e4f45f..b99cb8a 100644
+--- a/instalador/nucleo/caminhos.py
++++ b/instalador/nucleo/caminhos.py
+@@ -3,6 +3,13 @@
+ Só calcula sobre texto, sem ler o disco.
+ """
+ import os
++import re
++
++
++def caminho_mem(proj):
++    """A pasta da memória do Claude Code do projeto: o caminho do projeto com todo caractere fora de
++    A-Z, a-z e 0-9 trocado por "-", sob ~/.claude/projects."""
++    return os.path.expanduser("~/.claude/projects/" + re.sub(r"[^A-Za-z0-9]", "-", proj) + "/memory")
+ 
+ 
+ def nome(proj, caminho):
+diff --git a/instalador/remocao.py b/instalador/remocao.py
+index 97790fe..e809c22 100644
+--- a/instalador/remocao.py
++++ b/instalador/remocao.py
+@@ -39,11 +39,11 @@ palavra de quem usa (memória, editado, git, spec) e o id do roteiro.
+ import importlib.util
+ import json
+ import os
+-import subprocess
+ 
+ from instalador import acoes as acoes_mod
+ from instalador import modelos as modelos_mod
+ from instalador.respostas import HOOKS_PATH, PADRAO_MODELO, kit_json_path, ler_kit_json
++from instalador.respostas import git as _git
+ 
+ 
+ SETTINGS = ".claude/settings.json"
+@@ -69,14 +69,6 @@ def _json_dict(texto):
+         return False
+ 
+ 
+-def _git(proj, *args):
+-    try:
+-        r = subprocess.run(["git", "-C", proj, *args], capture_output=True, text=True)
+-    except OSError:
+-        return 1, ""
+-    return r.returncode, r.stdout.strip()
+-
+-
+ def _arquivos_da_peca(kit, origem):
+     """A peça que é pasta abre em arquivos, como o atualizar faz; devolve caminhos relativos ao kit."""
+     base = os.path.join(kit, origem)
+diff --git a/instalador/respostas.py b/instalador/respostas.py
+index 00210d9..38a21b9 100644
+--- a/instalador/respostas.py
++++ b/instalador/respostas.py
+@@ -112,16 +112,22 @@ def git(proj, *args):
+     return r.returncode, r.stdout.strip()
+ 
+ 
++def raiz_git(proj):
++    """A raiz do repositório do projeto (caminho real), ou None. O git decide; não se supõe a pasta."""
++    code, topo = git(proj, "rev-parse", "--show-toplevel")
++    return os.path.realpath(topo) if code == 0 and topo else None
++
++
+ def git_do_projeto(proj):
+     """(raiz, comum) do repositório do projeto, pelo próprio git: a raiz pelo --show-toplevel e a
+     pasta comum, onde moram os hooks, pelo --git-common-dir. Num worktree o .git é arquivo, e só o git
+     sabe onde está a pasta. Fora de um repositório, (None, None). É a regra única do instalar, do
+     remover e do atualizar para o mesmo fato."""
+-    code, topo = git(proj, "rev-parse", "--show-toplevel")
+-    if code != 0 or not topo:
++    raiz = raiz_git(proj)
++    if raiz is None:
+         return None, None
+     code, comum = git(proj, "rev-parse", "--git-common-dir")
+-    return os.path.realpath(topo), (os.path.realpath(os.path.join(proj, comum)) if code == 0 and comum else None)
++    return raiz, (os.path.realpath(os.path.join(proj, comum)) if code == 0 and comum else None)
+ 
+ 
+ def na_raiz_git(proj):
+diff --git a/instalar.py b/instalar.py
+index 23985ba..413a9dc 100644
+--- a/instalar.py
++++ b/instalar.py
+@@ -19,6 +19,8 @@ import time
+ KIT = os.path.dirname(os.path.realpath(__file__))
+ sys.path.insert(0, KIT)  # o instalador/ é do kit, mesmo quando o script é chamado por link
+ from instalador import modelos, perguntas, problemas, respostas, terminal, ui, versao  # noqa: E402
++from instalador.borda.fonte import ler_manifesto  # noqa: E402
++from instalador.nucleo.caminhos import caminho_mem  # noqa: E402
+ 
+ SIM_NAO = {"sim": True, "nao": False}
+ EXEMPLOS = f"""exemplos:
+@@ -31,16 +33,6 @@ EXEMPLOS = f"""exemplos:
+ """
+ 
+ 
+-def ler_manifesto():
+-    """O maquina.json do kit. None se não dá para ler."""
+-    try:
+-        with open(os.path.join(KIT, "maquina.json"), encoding="utf-8") as f:
+-            dados = json.load(f)
+-    except (OSError, ValueError):
+-        return None
+-    return dados if isinstance(dados, dict) else None
+-
+-
+ def montar_parser(catalogo):
+     chaves = "\n".join(f"  {chave:<24}{info.get('descricao', '')}" for chave, info in catalogo.items())
+     p = argparse.ArgumentParser(
+@@ -103,23 +95,6 @@ def modulos_do_motor():
+     return acoes, copias, git, pendencias, perguntas
+ 
+ 
+-def raiz_git(proj):
+-    """A raiz do repositório do projeto, ou None. O git decide; não se supõe a pasta."""
+-    try:
+-        r = subprocess.run(["git", "-C", proj, "rev-parse", "--show-toplevel"],
+-                           capture_output=True, text=True)
+-    except OSError:
+-        return None
+-    topo = r.stdout.strip()
+-    return os.path.realpath(topo) if r.returncode == 0 and topo else None
+-
+-
+-def caminho_mem(proj):
+-    """A memória do Claude Code do projeto, como o atualizar.py a calcula."""
+-    nome = re.sub(r"[^A-Za-z0-9]", "-", proj)
+-    return os.path.expanduser("~/.claude/projects/" + nome + "/memory")
+-
+-
+ def kit_modificado():
+     """As peças do manifesto e os templates das instâncias alterados no kit, como o atualizar.py
+     recusa antes de aplicar. O instalar copia instâncias antes; sem esta checagem, a cópia suja
+@@ -147,7 +122,7 @@ def kit_json_ilegivel(proj):
+ 
+ def montar_ctx(kit, proj, manifesto, respostas_resolvidas):
+     return {"kit": kit, "proj": proj, "manifesto": manifesto,
+-            "respostas": respostas_resolvidas, "git": raiz_git(proj), "mem": caminho_mem(proj)}
++            "respostas": respostas_resolvidas, "git": respostas.raiz_git(proj), "mem": caminho_mem(proj)}
+ 
+ 
+ def modelos_resolvidos(valor):
+@@ -246,7 +221,7 @@ def verificar_projeto(proj, simular, reconfigurar=False):
+     if node:
+         versoes.append("Node " + node.split(".")[0])
+     versoes.append("Python %d.%d" % sys.version_info[:2])
+-    raiz = raiz_git(proj)
++    raiz = respostas.raiz_git(proj)
+     if raiz == proj:
+         linhas.append(ui.trilho(ui.ok("✓") + " git na raiz, " + ", ".join(versoes)))
+     else:
+@@ -702,7 +677,7 @@ def resumo_tela(r, acoes, proj):
+             partes.append("%s %s %s" % (v, perguntas.ARTIGO_PAPEL[papel], perguntas.NOME_PAPEL[papel]) if v
+                           else "%s: decidir depois" % perguntas.NOME_PAPEL[papel])
+         campo("modelos" if n == 0 else "", NOMES_AGENTE[runtime] + ": " + " · ".join(partes))
+-    if raiz_git(proj) == proj:
++    if respostas.raiz_git(proj) == proj:
+         campo("git", perguntas._texto_git(valor.get("ignorar") or "pendente", valor.get("versionar") or "pendente",
+                                           valor.get("trava") if valor.get("trava") is not None else "pendente"))
+     else:
+@@ -930,7 +905,7 @@ def simular_tela(acoes, motor, ctx, proj, kit):
+ 
+ 
+ def main(argv=None):
+-    manifesto = ler_manifesto()
++    manifesto = ler_manifesto(KIT)
+     catalogo = (manifesto or {}).get("opcionais") or {}
+     a = montar_parser(catalogo).parse_args(argv)
+     if manifesto is None:
+diff --git a/remover.py b/remover.py
+index 7421456..cc4014c 100644
+--- a/remover.py
++++ b/remover.py
+@@ -13,11 +13,9 @@ Saídas: 0 deu certo, com ou sem pendência; 1 falhou; 2 uso errado (sem TTY e s
+ por exemplo); 130 interrompido na confirmação, sem nada apagado.
+ """
+ import argparse
+-import json
+ import os
+ import re
+ import shutil
+-import subprocess
+ import sys
+ import tarfile
+ import tempfile
+@@ -25,34 +23,9 @@ import time
+ 
+ KIT = os.path.dirname(os.path.realpath(__file__))
+ sys.path.insert(0, KIT)  # o instalador/ é do kit, mesmo quando o script é chamado por link
+-from instalador import acoes, problemas, remocao, terminal, ui, versao  # noqa: E402
+-
+-
+-def ler_manifesto():
+-    """O maquina.json do kit. None se não dá para ler."""
+-    try:
+-        with open(os.path.join(KIT, "maquina.json"), encoding="utf-8") as f:
+-            dados = json.load(f)
+-    except (OSError, ValueError):
+-        return None
+-    return dados if isinstance(dados, dict) else None
+-
+-
+-def raiz_git(proj):
+-    """A raiz do repositório do projeto, ou None. O git decide; não se supõe a pasta."""
+-    try:
+-        r = subprocess.run(["git", "-C", proj, "rev-parse", "--show-toplevel"],
+-                           capture_output=True, text=True)
+-    except OSError:
+-        return None
+-    topo = r.stdout.strip()
+-    return os.path.realpath(topo) if r.returncode == 0 and topo else None
+-
+-
+-def caminho_mem(proj):
+-    """A memória do Claude Code do projeto, como o atualizar.py a calcula."""
+-    nome = re.sub(r"[^A-Za-z0-9]", "-", proj)
+-    return os.path.expanduser("~/.claude/projects/" + nome + "/memory")
++from instalador import acoes, problemas, remocao, respostas, terminal, ui, versao  # noqa: E402
++from instalador.borda.fonte import ler_manifesto  # noqa: E402
++from instalador.nucleo.caminhos import caminho_mem  # noqa: E402
+ 
+ 
+ def caminhos_que_saiem(proj, acoes, spec):
+@@ -346,7 +319,7 @@ def main(argv=None):
+                     help="leva junto a memória do runtime (~/.claude/projects/...)")
+     a = ap.parse_args(argv)
+ 
+-    manifesto = ler_manifesto()
++    manifesto = ler_manifesto(KIT)
+     if manifesto is None:
+         return falha("maquina.json do kit não lido em %s: confira se o kit está inteiro" % KIT, 1,
+                      "kit-incompleto")
+@@ -361,7 +334,7 @@ def main(argv=None):
+                      "projeto-invalido")
+ 
+     ctx = {"kit": kit, "proj": proj, "manifesto": manifesto,
+-           "respostas": {"valor": {"runtimes": None}}, "git": raiz_git(proj), "mem": caminho_mem(proj)}
++           "respostas": {"valor": {"runtimes": None}}, "git": respostas.raiz_git(proj), "mem": caminho_mem(proj)}
+     opcoes = {"spec": a.spec, "memoria": a.memoria}
+     acoes_l, pend, contagem = remocao.planejar(ctx, opcoes)
+     n_arquivos, n_pastas = contagem
+diff --git a/tests/gravacao.test.py b/tests/gravacao.test.py
+new file mode 100644
+index 0000000..21fbe6a
+--- /dev/null
++++ b/tests/gravacao.test.py
+@@ -0,0 +1,90 @@
++#!/usr/bin/env python3
++"""Harness de instalador/borda/gravacao.py: o arquivo entra inteiro ou não entra.
++
++A falha no meio da escrita vem do kernel: o limite de tamanho de arquivo (RLIMIT_FSIZE) faz o write
++gravar parte e levantar OSError. A cada caso, o mutante (gravar com open("w") direto) deixa o arquivo
++truncado, e a gravação atômica deixa o original.
++"""
++import os
++import resource
++import shutil
++import stat
++import sys
++import tempfile
++
++AQUI = os.path.dirname(os.path.abspath(__file__))
++sys.path.insert(0, os.path.dirname(AQUI))
++from instalador.borda.gravacao import gravar  # noqa: E402
++
++falhas = []
++
++
++def conferir(nome, ok):
++    print(("ok     " if ok else "FALHA  ") + nome)
++    if not ok:
++        falhas.append(nome)
++
++
++def direto(caminho, texto, newline=None):
++    with open(caminho, "w", encoding="utf-8", newline=newline) as f:
++        f.write(texto)
++
++
++def com_limite(limite, funcao, *args, **kw):
++    duro = resource.getrlimit(resource.RLIMIT_FSIZE)[1]
++    resource.setrlimit(resource.RLIMIT_FSIZE, (limite, duro))
++    try:
++        funcao(*args, **kw)
++    except OSError:
++        return True
++    finally:
++        resource.setrlimit(resource.RLIMIT_FSIZE, (resource.RLIM_INFINITY, duro))
++    return False
++
++
++def ler(c):
++    with open(c, encoding="utf-8", newline="") as f:
++        return f.read()
++
++
++pasta = tempfile.mkdtemp(prefix="gravacao-")
++try:
++    alvo = os.path.join(pasta, "a.json")
++    original = '{"a": 1}\n' * 50
++    novo = '{"b": 2}\n' * 100
++    direto(alvo, original)
++    conferir("mutante: o open('w') direto, falhando no meio, deixa o arquivo truncado",
++             com_limite(len(original) // 2, direto, alvo, novo) and ler(alvo) != original)
++
++    direto(alvo, original)
++    conferir("a falha no meio levanta e deixa o original",
++             com_limite(len(original) // 2, gravar, alvo, novo) and ler(alvo) == original)
++    conferir("a falha no meio não deixa temporário", sorted(os.listdir(pasta)) == ["a.json"])
++    gravar(alvo, novo)
++    conferir("sem falha, grava o texto inteiro", ler(alvo) == novo)
++
++    os.chmod(alvo, 0o640)
++    gravar(alvo, original)
++    conferir("o modo do arquivo que existe se mantém", stat.S_IMODE(os.stat(alvo).st_mode) == 0o640)
++
++    novo_arq = os.path.join(pasta, "novo.txt")
++    gravar(novo_arq, "x\n")
++    mascara = os.umask(0)
++    os.umask(mascara)
++    conferir("arquivo novo nasce com o modo do open(), não o 0600 do temporário",
++             stat.S_IMODE(os.stat(novo_arq).st_mode) == 0o666 & ~mascara)
++
++    link = os.path.join(pasta, "link.json")
++    os.symlink("a.json", link)
++    gravar(link, novo)
++    conferir("o link continua link, e a troca vale para o alvo", os.path.islink(link) and ler(alvo) == novo)
++
++    gravar(alvo, "a\r\nb\n", newline="")
++    conferir("newline='' grava o texto como veio", ler(alvo) == "a\r\nb\n")
++    gravar(alvo, "çã\n")
++    conferir("grava em UTF-8", open(alvo, "rb").read() == "çã\n".encode("utf-8"))
++finally:
++    shutil.rmtree(pasta, ignore_errors=True)
++
++print("gravacao: %d falha(s)" % len(falhas))
++sys.exit(1 if falhas else 0)
+diff --git a/tests/modelos-coerencia.test.py b/tests/modelos-coerencia.test.py
+new file mode 100644
+index 0000000..3f8c2a7
+--- /dev/null
++++ b/tests/modelos-coerencia.test.py
+@@ -0,0 +1,110 @@
++#!/usr/bin/env python3
++"""Coerência entre as listas de modelo do kit: cada alias que o seletor oferece vale em todo lugar que lista modelo.
++
++O kit repete os nomes dos modelos em seis lugares: instalador/modelos.py (ALIAS_CLAUDE, DEGRAU,
++AGENTES_POR_PAPEL), instalador/respostas.py (o padrão, o recomendado, a dica e o texto do seletor),
++instalador/problemas.py e instalar.py (os exemplos da linha de comando) e o hook aviso-contexto.py (a
++família do modelo da sessão). O hook é uma peça que o projeto recebe por cópia, e não importa o
++instalador: só este teste o amarra às listas. Cada prova diz o que quebra quando a lista sai do passo.
++"""
++import importlib.util
++import os
++import re
++import sys
++
++AQUI = os.path.dirname(os.path.abspath(__file__))
++KIT = os.path.dirname(AQUI)
++sys.path.insert(0, KIT)
++from instalador import modelos, problemas, respostas  # noqa: E402
++
++falhas = []
++
++
++def conferir(nome, ok, detalhe=None):
++    print(("ok     " if ok else "FALHA  ") + nome)
++    if not ok:
++        falhas.append(nome)
++        if detalhe:
++            print("         " + detalhe)
++
++
++def carregar_hook(nome):
++    """O hook como módulo, sem rodar a entrada dele: sem stdin e sem o exit do carregamento."""
++    spec = importlib.util.spec_from_file_location("hook_" + nome.replace("-", "_"),
++                                                  os.path.join(KIT, "pecas", "claude", "hooks", nome + ".py"))
++    modulo = importlib.util.module_from_spec(spec)
++    stdin = sys.stdin
++    sys.stdin = open(os.devnull)
++    try:
++        spec.loader.exec_module(modulo)
++    except SystemExit:
++        pass
++    finally:
++        sys.stdin.close()
++        sys.stdin = stdin
++    return modulo
++
++
++def ler(*caminho):
++    with open(os.path.join(KIT, *caminho), encoding="utf-8") as f:
++        return f.read()
++
++
++ALIAS = modelos.ALIAS_CLAUDE
++aviso = carregar_hook("aviso-contexto")
++
++# 1. O degrau: o aviso de degrau invertido só enxerga o modelo que tem degrau
++sem_degrau = [a for a in ALIAS if a not in modelos.DEGRAU]
++conferir("todo alias do seletor tem degrau em modelos.DEGRAU (sem ele o aviso de degrau invertido não vê o modelo)",
++         not sem_degrau, "sem degrau: " + ", ".join(sem_degrau))
++conferir("todo degrau de modelos.DEGRAU é alias do seletor", all(d in ALIAS for d in modelos.DEGRAU))
++conferir("os degraus vão de 0 a n-1, sem buraco e sem repetição",
++         sorted(modelos.DEGRAU.values()) == list(range(len(modelos.DEGRAU))))
++
++# 2. A família do modelo da sessão, no hook
++sem_familia = [a for a in ALIAS if aviso.familia("claude-%s-5" % a) is None]
++conferir("o aviso-contexto reconhece a família de todo alias do seletor (sem ela, o aviso de plano aprovado, "
++         "o preço do Sonnet e o de plano novo não saem na sessão desse modelo)",
++         not sem_familia, "sem família: " + ", ".join(sem_familia))
++
++# 3. O seletor e os textos dele
++item = respostas.item_modelo("claude", "leve", None)
++conferir("as opções do seletor do Claude são o ALIAS_CLAUDE", item["opcoes"] == list(ALIAS))
++conferir("a dica do seletor lista o ALIAS_CLAUDE", respostas.DICA_MODELO["claude"] == "/".join(ALIAS))
++conferir("o texto das opções válidas cita todo alias", all(a in item["validas"] for a in ALIAS))
++conferir("a legenda do seletor cobre todo alias, e só eles", sorted(item["dicas"]) == sorted(ALIAS))
++
++# 4. Padrão, recomendado e agentes
++valores = [v for tabela in (respostas.PADRAO_MODELO, respostas.RECOMENDADO_MODELO)
++           for escolhas in tabela.values() for v in escolhas.values()]
++conferir("o padrão e o recomendado só usam alias do seletor", all(v in ALIAS for v in valores))
++papeis = [p for tabela in (respostas.PADRAO_MODELO, respostas.RECOMENDADO_MODELO)
++          for escolhas in tabela.values() for p in escolhas]
++conferir("o padrão e o recomendado só nomeiam papéis de modelos.PAPEIS", all(p in modelos.PAPEIS for p in papeis))
++conferir("o recomendado do Claude cobre os três papéis",
++         sorted(respostas.RECOMENDADO_MODELO["claude"]) == sorted(modelos.PAPEIS))
++rec = respostas.RECOMENDADO_MODELO["claude"]
++graus = [modelos.DEGRAU.get(rec[p]) for p in ("leve", "pleno", "principal")]
++conferir("o recomendado sobe de degrau do leve ao pleno e ao principal", None not in graus and graus == sorted(set(graus)))
++conferir("os agentes por papel usam só harness de modelos.RUNTIMES e papel de modelos.PAPEIS",
++         all(h in modelos.RUNTIMES and p in modelos.PAPEIS
++             for h, agentes in modelos.AGENTES_POR_PAPEL.items() for p in agentes.values()))
++conferir("os agentes do Claude e do opencode são os mesmos nomes, salvo os do Claude que o opencode não tem",
++         {os.path.basename(c) for c in modelos.AGENTES_POR_PAPEL["opencode"]}
++         <= {os.path.basename(c) for c in modelos.AGENTES_POR_PAPEL["claude"]})
++
++# 5. Os exemplos de linha de comando
++fontes = {"instalador/problemas.py": ler("instalador", "problemas.py"), "instalar.py": ler("instalar.py")}
++exemplos = [(arq, h, p, v) for arq, texto in fontes.items()
++            for h, p, v in re.findall(r"--modelo ([a-z]+):([a-z]+)=([^\s\"'<]+)", texto)]
++ruins = ["%s: --modelo %s:%s=%s" % (arq, h, p, v) for arq, h, p, v in exemplos
++         if h not in modelos.RUNTIMES or p not in modelos.PAPEIS or (h == "claude" and v not in ALIAS)
++         and v not in modelos.SO_AGENTE and not v.startswith("claude-")]
++conferir("todo exemplo de --modelo usa harness, papel e (no Claude) alias que existem",
++         exemplos and not ruins, "; ".join(ruins))
++ajuda = re.search(r"os modelos do Claude \"\n\s+\"\(([^)]*)\)", ler("instalar.py"))
++conferir("a ajuda do --recomendado lista os modelos do RECOMENDADO_MODELO",
++         ajuda is not None and sorted(x.strip() for x in ajuda.group(1).split(",")) == sorted(rec.values()))
++
++print("modelos-coerencia: %d falha(s)" % len(falhas))
++sys.exit(1 if falhas else 0)

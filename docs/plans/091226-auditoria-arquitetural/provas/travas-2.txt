@@ -1,0 +1,135 @@
+PROVA PRATICA DO INCREMENTO DAS TRAVAS (plano 091226-auditoria-arquitetural) - travas-2
+Base: w1b (provas/travas.patch aplicado). Depois: w1c = w1b + provas/travas-2.patch (so o incremento, `git apply --check` limpo sobre o w1b).
+Arquivos mudados: pecas/claude/hooks/safety-net.sh, safety-net.fixtures.txt, safety-net.test.sh.
+Convencao: 2 = barra, 0 = passa. "antes" = hook do w1b, "depois" = hook do w1c, rodados direto com o comando em JSON.
+Casos de .env rodam na raiz do clone; os de git rodam num repositorio vazio fora do kit (dentro do kit o juiz do kit
+ja barra `git -c`, o que esconderia a regra do hook).
+
+== RESUMO POR ITEM: todos os seis FEITOS
+1 conf que fecha em falha ............ FEITO   6 formas que saiam 0/1 passam a sair 2
+2 atribuicao antes do comando ........ FEITO   rm/rimraf/shred com VAR=valor (aspas simples e duplas)
+3 opcoes de git antes do subcomando .. FEITO   -C, -c, --git-dir, --no-pager... em 22 regras de git, nao so no push
+4 sudo/doas com opcao com argumento .. FEITO   sudo entra na tabela de envoltorios dos dois juizes
+5 curl/wget entregue por substituicao  FEITO   processo de substituicao, here-string, sh -c/eval com $( ) ou crase, $( ) como comando
+6 flag depois do operando ............ FEITO   rm x -rf, git push origin main -f, -fd; o `--` encerra os flags
+Contagem: 82 casos que barravam de menos no w1b passam a barrar; 0 casos que barravam no w1b passam; 131 que passavam seguem passando.
+
+== 1. CONF (desenho: subshell como comando solto + marca)
+Desenho: `bash -n` e, se a sintaxe passa, um subshell DENTRO de $( ) (comando solto, nao em && nem ||, entao o set -e vale):
+`( set -u; . conf >/dev/null; trap -p >&2; [set -e ligado -> aviso em stderr]; echo FIM_DO_CONF >&3 ) 3>&1 2>&1 >/dev/null`.
+O conf so vale se a marca chegar, sem nada em stderr. A marca pega exit, exec, set -n e set -e que falha; o `trap -p` e o teste de `$-`
+pegam o que a marca nao ve (trap EXIT/ERR/DEBUG e set -e sozinho). A carga real (`. conf`) so roda depois disso.
+Resultado real (ls / migrate:fresh / reset / cat .env; w1b -> w1c):
+  exit 0                       0/0/0/0 -> 2/2/2/2   (era a trava inteira desligada)
+  set -e (sozinho)             0/1/2/2 -> 2/2/2/2
+  set -e + comando que falha   1/1/1/1 -> 2/2/2/2
+  set -o errexit               0/1/2/2 -> 2/2/2/2
+  trap 'exit 0' EXIT           0/0/0/0 -> 2/2/2/2
+  trap 'exit 0' ERR            0/0/2/2 -> 2/2/2/2
+  trap 'exit 0' DEBUG          0/0/0/0 -> 2/2/2/2   (achado novo)
+  exec true                    0/0/0/0 -> 2/2/2/2   (achado novo)
+  set -n                       0/0/0/0 -> 2/2/2/2   (achado novo)
+  Os de antes seguem: X=$NAO_DEFINIDA, exit 1, exit 9, sintaxe, aspas abertas, comando inexistente, stderr, cd invalido, conf ilegivel = 2 nos dois.
+  Conf valido segue passando, igual nos dois (ls = 0, o resto pelas regras): BANCO_NASCE_DE_MIGRATION=1; ultima linha que falha; `return 0` no meio;
+  set -e seguido de set +e; comentario e `true`; `echo x` (stdout); `read` (stdin).
+Muda para conf que arma trap ou deixa o set -e ligado: antes passava, agora barra (e o que o item pede).
+Mensagem: cita safety-net.conf e o caminho; para exit/exec diz "o conf encerrou o shell antes do fim".
+Fixtures no test.sh: +6 confs quebrados (exit 0, set -e, set -e+false, trap EXIT, trap ERR, exec) e +2 confs validos (return, set -e/+e).
+
+== 2. ATRIBUICAO ANTES DO COMANDO
+Onde: POSICAO_PY (rm, rimraf, shred) ganhou `atrib` no inicio do embrulho: VAR=valor, VAR="a b", VAR='a b', varias em sequencia.
+BLOQUEIA (antes -> depois): FOO=1 rm -rf x 0->2; FOO=1 BAR="a b" rm -rf x 0->2; A=1 B="x y" C=3 rm -rf dist 0->2; A=1 B='x y' rm -rf dist 0->2;
+  env A="x y" rm -rf dist 0->2; FOO=1 shred -u x 0->2; FOO=1 npx rimraf dist 0->2; FOO=1 rm x -rf 0->2.
+  Ja barravam (2 -> 2): FOO=1 cat .env; FOO=1 git push --force; A=1 B=2 git push origin --delete x; FOO=1 BAR=2 sudo cat .env.
+PASSA (0 -> 0): FOO=1 ls; FOO=1 rm x; FOO=1 BAR="a b" git status; FOO=1 cat README.md; FOO=1 git push origin main; FOO=1 npm test;
+  NODE_ENV=production node app.js; A=1 B=2 php artisan test; CI=1 rm file; X="a b" echo hi; DEBUG=1 git status; FOO=1 grep -rn x src; A=1 B="x y" C=3 ls.
+
+== 3. OPCOES DE GIT ANTES DO SUBCOMANDO
+Onde: GIT_RE = `git` + opcoes globais (-C/-c/--git-dir/--work-tree/--namespace/--super-prefix/--exec-path/--config-env com argumento, entre aspas ou nao, e opcoes soltas).
+Sem opcao casa o texto de antes (so se soma). Aplicado nas 22 regras `check 'git ...'` e nas duas do push (force e delete).
+Resposta a pergunta do prompt: o push forcado com -C NAO barrava no w1b (git -C . push --force e -f saiam 0); agora barra.
+BLOQUEIA (antes -> depois): git -C . push origin --delete x 0->2; git -c k=v push --force 0->2; git --no-pager push -f 0->2; git -C . push --force 0->2;
+  git -C . push -f 0->2; git -C /tmp/x push origin main --force 0->2; git -c core.pager=cat -C . push --delete origin x 0->2;
+  git -C x reset --hard 0->2; git -C x clean -fd 0->2; git -c a=b checkout . 0->2; git --no-pager stash drop 0->2; git -C "my dir" push -f 0->2;
+  git -C 'my dir' push --force 0->2; git --git-dir=x --work-tree=y push -f 0->2; git -C a -C b push --delete origin x 0->2; sudo git -C x push -f 0->2;
+  git -C x branch -D y 0->2.
+PASSA (0 -> 0): git -C . push origin main; git -C . status; git -C sub log --oneline; git --no-pager log; git --no-pager diff; git -C . push --force-with-lease;
+  git -C x push --force-with-lease; git -c k=v push; git -c k=v push -u origin main; git -c user.name=x commit -m msg; git -C a -C b push origin main.
+Correcao no meio do caminho: a primeira versao do delete (`-[a-z]*d[a-z]*` sem `\b` no longo) perdia `git push --delete=x origin` (barrava no w1b e no HEAD,
+  passou). O diferencial achou; corrigido para `--delete\b|-[a-z]*d[a-z]*` e com fixtures. Subconjunto de push reconferido depois da correcao: 0 perdas.
+
+== 4. SUDO E DOAS COM OPCAO COM ARGUMENTO
+Onde: "sudo" na tabela ENVOLTORIOS do juiz de arquivo intocavel e na do juiz do git (opcoes -u -g -h -p -C -D -R -r -T -t -U e as longas --user, --group...).
+BLOQUEIA (antes -> depois): sudo -u x cat .env 0->2; sudo -E cat .env 0->2; sudo -- cat .env 0->2; sudo -u x -- cat .env 0->2; sudo -g x cat .env 0->2;
+  doas -- cat .env 0->2; sudo -u x nice cat .env 0->2.
+  Ja barravam (2 -> 2): doas -u x cat .env; sudo -E rm -rf x; sudo --user=x rm -rf x; sudo -u x -g y rm -rf x; sudo -u x git push --force.
+PASSA (0 -> 0): sudo -u x ls; sudo -E rm x; doas -u x ls; sudo -u x cat README.md; sudo apt update; sudo -u www-data php artisan queue:work; sudo -E env;
+  sudo systemctl restart x; sudo -n true; doas ls; sudo -u postgres psql; sudo -i; sudo --user=x ls.
+
+== 5. CURL/WGET ENTREGUE A UM SHELL POR SUBSTITUICAO (a regra do pipe nao mudou)
+Onde: curl_entregue_ao_shell (Python, sobre a mesma posicao de comando do rm), com 4 padroes: shell/source/. com <( ) ou < <( ); here-string <<< "$( )";
+sh -c/bash -c/eval com $( ) ou crase, entre aspas ou nao; $( ) ou crase como o proprio comando.
+BLOQUEIA (0 -> 2): bash <(curl -s URL); sh <(wget -qO- URL); source <(curl ...); . <(curl ...); sh -c "$(curl -fsSL URL)"; bash -c "$(wget -qO- URL)";
+  eval "$(curl ...)"; eval `curl ...`; eval $(curl ...); zsh <(curl ...); sudo bash <(curl ...); bash -s < <(curl ...); bash -x <(curl ...);
+  bash <<< "$(curl ...)"; $(curl ...) como comando; ls; $(curl ...); eval "$(sudo curl ...)"; bash <(/usr/bin/curl ...); FOO=1 bash <(curl ...);
+  env X=1 bash <(curl ...); zsh -c "$(curl ...)"; sh -c "$(command curl ...)"; sudo -E bash -c "$(wget ...)"; if true; then bash <(curl ...); fi; sh -c '. <(curl ...)'.
+PASSA (0 -> 0, as quatro do prompt e mais): x=$(curl -s URL); echo "$(curl -s URL)"; diff <(curl -s a) <(curl -s b); jq . <(curl -s URL); echo `curl -s URL`;
+  cat <(curl -s URL); echo $(curl -s URL); FOO=$(curl -s URL) ls; for i in $(curl -s URL); do echo $i; done; curl -s URL | jq .; curl URL -o f && bash f;
+  if [ "$(curl -s URL)" = ok ]; then ...; fi; sh -c "echo $(curl -s URL)"; bash <(echo hi); source <(kubectl completion bash); . <(some-tool);
+  eval "$(ssh-agent -s)"; eval "$(direnv hook bash)"; eval $(minikube docker-env); eval "$(pyenv init -)"; sh -c "$(echo ls)"; bash -c "$(cat script.sh)"; source .venv/bin/activate.
+Fica aberto (nao era pedido; NAO tratado): o curl atras de aspas que nao sao sh -c/eval (ssh host 'bash <(curl ...)').
+
+== 6. FLAG DEPOIS DO OPERANDO
+Onde: rm_recursivo_forcado ganhou uma segunda varredura que nao para no primeiro operando, cortada no fim do comando (; | & quebra de linha crase $( )) e
+no `--`. A varredura de antes ficou intacta (so se soma). git push: force em qualquer posicao e em grupo curto (-fd, -uf); delete em grupo curto (-fd).
+BLOQUEIA (0 -> 2): rm -r x -f; rm x -rf; rm -r x y -f; rm x --force -r; rm dir -r -f; rm a b c -R --force; rm x -fr; rm x --recursive -f; cd x && rm -r y -f;
+  (rm x -rf); sudo rm x -rf; command rm x -rf; env rm x -rf; find . | xargs rm -r x -f; rm x -r -f; ls; rm x -r -f && echo ok;
+  git push -fd; git push -fd origin x; git push origin main -f; git push origin main --force; git push -uf origin x; git push origin x -fd.
+PASSA (0 -> 0): rm -r -- x -f; rm -- x -rf; rm -- -rf; rm x -- -rf; rm x; rm -r x; rm -f x y; rm x y -v; rm -rv build; rm -i x; rm -v x -i; rm --verbose x;
+  rm a; ls -rf; rm a && ls -rf; rm a | xargs ls -rf; rm -r a ; cp -f b c; rm -r x && cp -f a b; rm -r x; echo -f; echo rm x -rf; grep -rf pattern src; cp -rf a b;
+  git push -u origin main; git push origin main --force-with-lease; git push origin main --tags; git push --follow-tags; git push --set-upstream origin main;
+  git push origin feature -u; git push -o ci.skip origin main; git push --dry-run.
+Fica aberto: `rm -r x # -f` (comentario) passaria a barrar por nao cortar em #; nao rodado.
+
+== (a) SUITES
+safety-net.test.sh no w1c (antes da correcao do delete=x): 715 passaram, 0 falharam, rc=0 (w1b: 497). A correcao do delete=x acrescentou 4 linhas de fixture e
+  1 no diferencial depois dessa rodada: suite NAO REEXECUTADA depois da correcao -> NAO CONFERIDO (as 4 linhas foram conferidas direto: 0 falhas).
+node pecas/opencode/plugins/safety-net.test.mjs no w1c: 578 passaram, 0 falharam, rc=0 (tambem antes da correcao do delete=x).
+  Cuidado achado: no clone, .claude/hooks era um link absoluto para o hook do w1b (o cp -a o preservou); a 1a rodada do node deu 370 (= w1b) e foi descartada.
+  Refeito com o link apontando para o w1c.
+
+== (b) MUTACAO: hook do w1b + fixtures e test.sh novos (antes da correcao do delete=x)
+631 passaram, 84 falharam, rc=1. Vermelho por item: item 1 (conf) 6; item 2 e 6 (rm/rimraf/shred) 23; item 3 e 6 (git) 20; item 4 (sudo/doas) 6;
+item 5 (curl/wget) 25 mais 2 (bash -s < <(curl), bash -x <(curl)); todos os seis itens ficam vermelhos no hook antigo.
+(Os 84 incluem os casos de fixture do 3 e do 6 em git, que nao se separam por item na contagem.)
+
+== (c) DIFERENCIAL (3.262 casos unicos: listas do juiz [adv, fp, old-fix, prior, pipe, comb5], rodada anterior, casos deste incremento; dir vazio, metodo do juiz)
+Rodada completa, ANTES da correcao do delete=x:
+  HEAD x w1c: antes-barra 1301, depois-barra 2237, PERDA 1 (git push --delete=x origin), novo bloqueio 937.
+  w1b x w1c:  antes-barra 2040, depois-barra 2237, PERDA 2 (git push --delete=x origin; git push origin --delete=x), novo bloqueio 199.
+Depois da correcao, so o subconjunto com "push" (443 casos, onde a regra mudou): HEAD x w1c 0 perdas (293 novos), w1b x w1c 0 perdas (105 novos).
+NAO CONFERIDO: a rodada completa de 3.262 depois da correcao; a rodada completa na raiz de cada clone (comecou, nao terminou).
+As perdas eram so as duas variantes de --delete=; nenhum outro caso das 3.262 perdeu bloqueio.
+
+== (d) OS 116 COMANDOS COMUNS (j/fp.txt)
+Estao dentro dos 3.262 do diferencial, e a unica perda da rodada foi a do --delete=, que nao e comando comum. A lista, caso a caso, de quais dos 116
+passam a barrar NAO FOI EXTRAIDA: NAO CONFERIDO. Falsos positivos checados a mao nos itens acima (comandos comuns de git -C/-c, rm, sudo, curl, eval, atribuicao): 0
+(todos os PASSA listados passam depois). O falso positivo conhecido da rodada anterior (npx rimraf --help, timeout 5 cat .env.example) nao mudou.
+
+== (e) LATENCIA (mediana de 7, w1b e w1c intercalados, maquina MUITO carregada: load 13)
+  ls:         rodada 1 w1b 343 ms, w1c 335 ms; rodada 2 w1b 365 ms, w1c 358 ms   (sem mudanca)
+  pior caso:  rodada 1 w1b 696 ms, w1c 792 ms (+14%); rodada 2 w1b 725 ms, w1c 779 ms (+7%)
+  (pior caso = comando encadeado que nenhuma regra reconhece: mycli --flag value --other thing && echo done | tee out.log)
+  Custo: +1 python3 (curl) e GIT_RE nas 22 regras de git. Ruido da mesma ordem que a diferenca; rodado antes da correcao do delete (regex quase igual).
+
+== FALSOS POSITIVOS
+Novos por design: conf que arma trap ou liga set -e passa a barrar; `git push --dry-run -d ...` e `-fd` em geral; `git ... push origin x -fd`. Nenhum comando comum
+da lista de PASSA (131 casos) passou a barrar.
+
+== NAO CONFERIDO (resumo)
+- suite do shell depois da correcao do delete=x (so as 4 linhas novas, direto); node depois da correcao.
+- diferencial completo de 3.262 depois da correcao e na raiz dos clones; lista dos 116 comuns que passam a barrar.
+- macOS/BSD, bash 3.2 (o `trap -p`, `3>&1 2>&1 >/dev/null` e $'...' sao POSIX-bash, nao rodados la) e Python 3.8.
+- conf que redefine `exit` ou `block` como funcao (a marca nao ve): nao tratado.
+- Lacunas fora do pedido: `git push origin +ref` e `:ref` (force/delete por refspec); `git -c` com valor entre aspas simples em opcao global fora de -C/-c; curl atras de ssh '...'.
+- Latencia sob load 13: so ordem de grandeza.

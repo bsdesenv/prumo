@@ -1,0 +1,105 @@
+JUIZ DE TRAVA E SEGURANCA - plano 091226-auditoria-arquitetural (diff provas/travas.patch e travas-pipe-estreito.patch)
+modelo: igual ao do autor
+Metodo: harness diferencial do juiz (hook antigo = HEAD c189943 contra hook do clone com o patch), cada comando em JSON no hook, 2 = barra, 0 = passa.
+Ambiente igualado antes de comparar: o clone precisou de um safety-net.log vazio ao lado do hook, como o kit tem (sem ele, `grep -rn rimraf .`
+aparecia como perda; era artefato do ambiente, refutado).
+
+1. PERDA DE BLOQUEIO - ACEITA (0 perdas em ~2.300 casos)
+   Prova: 281 casos escritos pelo juiz (rm com \rm, command, aspas, xargs -0/-I/-P, find -exec/-execdir/-ok, envoltorios com argumento, .env com timeout/nice/ionice/
+   stdbuf/setsid/doas/busybox/env -u/-i/-C, Schema::*, push --delete/-d, conf) + 621 de rodadas anteriores (cruzado-*, cases) + 274 das fixtures antigas
+   + 116 de comandos comuns + 1.703 de uma combinacao (28 prefixos x 16 contextos x 19 cargas; amostra de 8.512): "PERDA (barrava, passa): 0" nos quatro;
+   novos bloqueios 125 + 29 + 0 + 592, todos de cargas destrutivas. Suite antiga no HEAD: 443 passaram; no clone: 497, 0 falharam.
+   Lacunas que JA existiam e seguem (nao sao regressao; o plano deve te-las em limites, hoje so duas estao): `FOO=1 rm -rf x` e `FOO=1 BAR=2 rm -rf x`,
+   `rm -r x -f`, `rm x -rf`, `case x in x) rm -rf x;; esac`, `parallel rm -rf ::: a b`, `r\m -rf x`, `git -C . push origin --delete x`, `git push -fd origin x`,
+   `git push origin :x`, `sudo -u x cat .env`, `sudo -E cat .env`, `sudo -- cat .env`, `setsid -w cat .env`, `command -p cat .env`, `cp .env /tmp/x`,
+   `cat $(echo .env)`, `for f in .env; do cat $f; done`, `Schema :: drop(...)`.
+
+2. FALSO POSITIVO NOVO - ACEITA (2 novos em 116 comandos comuns, nenhum de projeto corrente)
+   Prova: passam como antes (0 -> 0): git rm -rf --cached x, docker rm -f x, docker compose rm -sf x, npm i -D rimraf, pnpm add rimraf, yarn add -D del-cli,
+   grep -n rimraf package.json, git log --grep=rm, git log -S rimraf, echo "rm -rf x", cat README.md, rm file.txt, rm -f, git push origin main, git push -u.
+   Passam a barrar: `npx rimraf --help` (inevitavel: rimraf em posicao de comando) e `timeout 5 cat .env.example` (correto: `cat .env.example` ja era
+   barrado por Read(**/.env*) do settings; o envoltorio escondia o bloqueio). Fora da lista do pedido: `git push --dry-run -d origin x` passa a barrar (inofensivo).
+
+3. CONF - ACEITA COM RESSALVA: a afirmacao "fecha em falha em todos os casos" e FALSA para tres formas, que ja passavam antes
+   Prova (conf.sh/conf2.sh do juiz, antigo -> novo, comando `ls` ou o perigoso): variavel indefinida 1 -> 2; erro de sintaxe 0 -> 2; aspas abertas 0 -> 2; exit 1 1 -> 2;
+   exit 9 9 -> 2; comando inexistente 0 -> 2; aviso em stderr 0 -> 2; cd /inexistente 0 -> 2; conf ilegivel (chmod 000) 0 -> 2; conf valido com ultima linha falhando 0 -> 0.
+   Segue aberto, igual antes: (a) conf com `set -e` (mesmo sozinho): `rm -rf x`, `git push --force origin x`, `php artisan migrate:fresh` saem 1 (o Claude Code deixa
+   passar); o subshell roda dentro de `bash -n ... && { ... }`, onde o set -e e ignorado, e a carga real o herda; (b) `exit 0` no conf: `git reset --hard`, `rm -rf x`,
+   `cat .env` saem 0 (a trava inteira desligada); (c) `trap 'exit 0' EXIT` idem. No OpenCode (a) barra (saida 1 e bloqueio, safety-net.js:115) e (b)/(c) passam.
+   Dupla leitura: para conf so de variaveis e inofensiva; medido: conf com `echo x >> arq` roda 2 vezes (antes 1). Conf que le stdin deixou de derrubar o hook (melhora).
+   Mensagem: cita `safety-net.conf` e o caminho, mais a 1a linha do erro. Confirmado nos 4 casos do test.sh e nos meus.
+   O plano precisa dizer (T-1818/AC-1818): barra conf com sintaxe quebrada, variavel indefinida, exit != 0, stderr, cd invalido e arquivo ilegivel; NAO barra `set -e`,
+   `exit 0` e `trap ... EXIT` no conf (limite registrado ou tarefa). Correcao barata a provar: rodar o subshell como comando solto (fora de && e ||), acrescentar
+   `echo FIM` apos o `.` e exigir a marca; pega set -e e exit 0, nao o trap.
+
+4. PORTABILIDADE (bash 3.2/BSD, Python 3.8+) - ACEITA COM RESSALVA (nao rodado no macOS nem no bash 3.2 nem no Python 3.8: nao ha nenhum na maquina)
+   Prova: `agora="${agora%??}:${agora#"${agora%??}"}"` sobre a saida de `date '+%Y-%m-%dT%H:%M:%S%z'`: dash, bash 5.2 e bash --posix dao -03:00; TZ=Asia/Kolkata +05:30; UTC +00:00.
+   `grep -nE '\[\[|,,|\^\^|declare -A|grep -P|sed -i|mapfile|readarray|<<<|removeprefix|removesuffix|:=' travas.patch` so acha regex dentro de aspas de `check`.
+   O Python embutido usa re, sets e lookbehind `(?<!\S)`: nada acima do 3.8. `\b` em grep -E ja e usado por regras antigas.
+
+5. OPENCODE - ACEITA
+   Prova: `node pecas/opencode/plugins/safety-net.test.mjs` no clone: 370 passaram, 0 falharam; o teste percorre as fixtures (as 48 novas inclusas) pelo plugin.
+   safety-net.js:111-117 barra a saida 2 e qualquer saida diferente de 0; test.mjs:363 prova "saida 1" = BLOQUEIA. Ressalva: o test.mjs nao tem caso de conf quebrado;
+   "nos dois runtimes" (T-1818) esta so provado por leitura do plugin e pelo caso de saida 1; o plano pode somar um caso de conf quebrado no .mjs.
+
+6. MUTACAO E CONTAGEM - ACEITA, reproduzida
+   Prova: HEAD: `sh safety-net.test.sh` = 443 passaram, 0 falharam. Clone: 497 passaram, 0 falharam, rc=0 (443 + 48 casos de fixture + 6 do test.sh = 54 casos).
+   Hook antigo (identico ao HEAD, conferido com diff) + fixtures/test novos: 461 passaram, 36 falharam, rc=1; 36 listadas, 4 delas de conf. Contagem de T-1807
+   ("54 linhas novas de fixture") esta imprecisa: sao 48 casos nas fixtures (51 linhas com comentarios) e 6 no test.sh.
+
+7. LATENCIA - ACEITA COM RESSALVA
+   Prova (lat.py, mediana de 7, antigo e novo intercalados, 2 rodadas, maquina carregada, load 8 a 13): `ls` 303 -> 310 e 299 -> 315 ms (+2 a +5%);
+   comando que atravessa as regras 550 -> 630 e 592 -> 687 ms (+14 a +16%). Mesma proporcao do relatorio (125->139, 244->280). Causa: +1 python3 (rimraf) por chamada.
+   Aceitavel: o caminho comum (whitelist) quase nao muda, e o custo extra e de um spawn. Sugestao, nao bloqueio: fundir rm, rimraf e shred numa chamada python so.
+
+8. PIPE ESTREITO (travas-pipe-estreito.patch) - RECUSA COMO DESCRITO: a perda declarada nao e a unica
+   Prova (101 casos, antigo -> estreito): 22 barravam e passam. Sete sao falsos positivos corrigidos de proposito (echo "curl x | sh", grep -nE 'curl|wget', tee, grep sh,
+   `echo curl | sh`, `echo "curl x" | sh`, `curl x && echo ok | sh`). Quinze sao perdas reais: `curl x |& sh` e `|& bash`; crases (`echo \`curl x | sh\``,
+   `\`curl x | sh\``); `echo $(curl x | sh)`, `echo "$(curl x | sh)"`, `x="$(curl x | bash)"`; `ssh host '...| sh'` e `ssh host "...| bash"` (a declarada);
+   `su -c '...| sh'`, `curl x | su -c sh`, `curl x | su root -c sh`; `curl x | while read l; do sh -c "$l"; done`; `if true; then curl x | sh; fi`;
+   `for i in a; do curl x | sh; done`. Ganha 3 (dash, ksh, zsh). O principal (travas.patch) nao toca a regra: mesmo conjunto, 0 perdas.
+   O plano precisa dizer (T-1821/QF-002): o estreito perde seis classes, nao uma (|&, crases e $(), ssh/su -c com pipe dentro de aspas, then/do antes do curl,
+   curl no while); so entra corrigido e com caso de cada uma, ou fica o principal. Contra a regra "so se soma", o estreito so vale com decisao do dono.
+
+OUTRAS NOTAS
+   - Schema::drop[a-z]* passa tambem a barrar dropForeign/dropIndex/dropPrimary/dropUnique/dropAllViews/dropAllTypes (nao citados no relatorio); hasColumn/hasTable/create passam.
+   - Lacunas ja registradas pelo autor e confirmadas: `->dropColumn(` em closure, `Schema::connection('x')->drop`, `git push origin :ref`, `bash <(curl ...)`.
+
+STATUS: item 1 e 6 aceitos; 2, 5 aceitos; 3, 4, 7 aceitos com ressalva; 8 recusado como descrito. Nenhum bloqueio de hoje deixou de barrar no desenho principal.
+
+RODADA 2 (incremento travas-2.patch sobre travas.patch; estado integrado = copia do comb: aplicar travas.patch e travas-2.patch ao HEAD reproduz byte a byte os tres arquivos safety-net.* do comb)
+modelo: igual ao do autor
+Orcamento estourado (passei de 45 respostas, em parte pela interrupcao): o que nao rodei esta marcado NAO CONFERIDO.
+
+SUITES (copia do comb, com safety-net.log vazio ao lado do hook) - ACEITA
+   bash pecas/claude/hooks/safety-net.test.sh: "safety-net: 719 passaram, 0 falharam", rc=0 (w1b: 497; o autor tinha 715 antes da correcao do --delete=x, +4 linhas de fixture).
+   node pecas/opencode/plugins/safety-net.test.mjs: "plugin opencode: 582 passaram, 0 falharam", rc=0 (o autor tinha 578 antes da correcao). Os dois foram reexecutados depois da correcao tardia.
+
+DIFERENCIAL (HEAD x comb e w1b x comb, criterio 0 perdas) - NAO CONFERIDO
+   Nao rodei o diferencial das ~2.300 + 3.262 listas nesta rodada (maquina a load 16, orcamento esgotado). Evidencia indireta: as 274 fixtures antigas seguem verdes (719) e a tabela do
+   autor (0 perdas depois da correcao, so no subconjunto push). Os 116 comuns que passam a barrar: NAO CONFERIDO por mim. O plano nao deve fechar T-1816 a T-1819 sem esse diferencial
+   completo, de HEAD e de w1b para o comb, depois da correcao do --delete=x.
+
+ITENS 1 a 6
+   1 conf: ACEITO COM RESSALVA. Provado no comb: `set -e` e `exit 0` no conf agora saem 2 com a mensagem citando safety-net.conf, ate com `ls` (antes 0/1); conf valido
+      BANCO_NASCE_DE_MIGRATION=1 segue igual (ls 0, comandos destrutivos 2 pelas regras). trap/exec/set -n: so pela tabela do autor. Ressalva: lacuna (a) abaixo.
+   2 VAR= antes do comando; 3 opcoes de git; 4 sudo/doas com argumento; 5 curl por substituicao; 6 flag depois do operando: ACEITOS SO PELAS FIXTURES (719 verdes) e pelo node (582);
+      nao os reexecutei um a um nem fiz o diferencial, entao sem veredito independente de perda. Confirmado por mim: `bash <(curl ...)` barra (0 -> 2) com a mensagem propria.
+
+LACUNAS QUE O AUTOR DEIXOU
+   a) conf que redefine `exit` ou `block` como funcao: REAL, desliga a trava inteira. Prova (comb, conf em arquivo): conf `exit() { return 0; }` com um reset destrutivo do git e com
+      `rm -rf x` sai rc=0 (a mensagem de bloqueio ainda e impressa, mas a saida e 0 e o Claude Code deixa passar); `block() { :; }` rc=0 e sem mensagem; `exit() { :; }` seguido de
+      `exit 0` idem; `command() { :; }` nao desliga (rc 2). O hook antigo tambem cedia ao conf (nao e regressao). O conf e codigo do dono do projeto, mesma confianca do hook:
+      ACEITA COMO LIMITE, a registrar na T-1818 ("o conf e confiado; funcao que redefine exit ou block o desliga"). Correcao barata, a provar: `declare -F exit block` depois da carga e barrar se existirem.
+   b) `git push origin +ref` e `git push origin :ref`: passam no HEAD e no comb (rc 0 nos dois, medido). Nao e regressao; limite a registrar.
+   c) `ssh host 'bash <(curl ...)'`: passa no HEAD e no comb (0 e 0, medido); `bash <(curl ...)` sem ssh agora barra. Nao e regressao; limite a registrar.
+   d) `rm -r x # -f` passa a barrar: CONFIRMADO, falso positivo novo (HEAD 0 -> comb 2; idem `rm -r x # remove -f later` e `rm x # -rf`; `rm -r x  # clean` segue passando). Raro e para o
+      lado seguro: ACEITA COM RESSALVA; o plano registra o comportamento ou corta a varredura em ` #` (a provar com caso positivo e negativo).
+
+T-1814 (fable sem degrau) - LIDO, NAO EXECUTADO: o trecho de modelos.py, aviso-contexto.py e modelos-coerencia.test.py e coerente com combinado.txt (11 cenarios byte a byte); a saida para fable
+   (None antes da comparacao de modelo) e a de sempre. Ponto a conferir: o combinado.patch traz em modelos.py tambem `from instalador.borda.gravacao import gravar`, que vem do patch do
+   instalador e nao da T-1814; a T-1814 nao pode depender dele.
+T-1822 e T-1823 - LIDOS, NAO EXECUTADOS: aviso-contexto.py calla quando o prompt nao e pedido do usuario (prompt vazio: pedido_do_usuario devolve True, aviso mantido); aviso-lote.py ignora
+   so a resposta com UMA chamada neutra e nao zera a sequencia; coerente com a parte D do agentes-medicao.txt (principal 10 -> 8 disparos). Sem achado, sem prova propria alem da leitura.
+
+STATUS RODADA 2: suite e node verdes e reproduzidos; diferencial completo e os 116 comuns NAO CONFERIDOS (pendencia que impede fechar as travas); item 1 aceito com ressalva (exit/block como funcao = limite); itens 2 a 6 aceitos so pelas fixtures; lacunas b e c nao sao regressao; d e falso positivo novo aceito com ressalva.

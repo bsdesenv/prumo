@@ -1,0 +1,2070 @@
+diff --git a/PROBLEMAS.md b/PROBLEMAS.md
+index 4cdb684..dab8715 100644
+--- a/PROBLEMAS.md
++++ b/PROBLEMAS.md
+@@ -4,7 +4,7 @@ Lista gerada de `instalador/problemas.py`. No terminal, o mesmo conteúdo sai po
+ 
+ ```sh
+ npx @bsdesenv/prumo@1.5.1 problemas
+-npx @bsdesenv/prumo@1.5.1 problemas editada-core
++npx @bsdesenv/prumo@1.5.1 problemas editada
+ ```
+ 
+ | Etapa | Problema | O que aparece |
+diff --git a/README.md b/README.md
+index 2e0aaa9..36096c4 100644
+--- a/README.md
++++ b/README.md
+@@ -196,7 +196,9 @@ commit, o prumo não mexe nelas e avisa. Quem altera o código é o agente, quan
+ Pelo prumo, não. Ele não tem servidor nem telemetria, e seu código continua indo só para onde o
+ agente já manda, o provedor do modelo. O prumo usa a internet para três coisas: ver se há versão
+ nova, uma vez por dia; consultar documentação de bibliotecas pelo context7, que vem configurado; e,
+-com a medição de custo ligada, conferir a tabela de preços do provedor.
++nas frentes de dev, falar com o remoto do seu repositório (git fetch e push) e ler o CI pelo gh.
++A medição de custo não busca nada: ela só compara a data da tabela de preços, e, quando a data vence,
++é o agente que confere a tabela na página do provedor.
+ </details>
+ 
+ <details>
+diff --git a/atualizar.py b/atualizar.py
+index ff0ef9b..142cbfd 100755
+--- a/atualizar.py
++++ b/atualizar.py
+@@ -76,6 +76,7 @@ KIT = os.path.dirname(os.path.abspath(__file__))
+ sys.path.insert(0, KIT)  # o instalador/ é do kit, mesmo quando o script é chamado por link
+ from instalador import problemas as problemas_mod  # noqa: E402
+ from instalador import versao as versao_mod  # noqa: E402
++from instalador.borda.gravacao import gravar  # noqa: E402
+ from instalador.borda.diagnostico import copiar, dentro_do_projeto, diagnosticar, fazer_backup  # noqa: E402,F401
+ from instalador.borda import fonte  # noqa: E402
+ from instalador.borda.fonte import alteradas, blob, executavel, historico, sujas, texto_do_blob  # noqa: E402,F401
+@@ -431,9 +432,8 @@ def main(argv=None, resultado=None):
+             else:
+                 imprimir_detalhe("  ", f"versao gravada: {versao}", ui_mod)
+     if json.dumps(gravado, sort_keys=True) != antes and os.path.isdir(os.path.dirname(arq_versao)):
+-        with open(arq_versao, "w", encoding="utf-8") as f:  # so quando algo mudou: listas, versao ou porta
+-            json.dump(gravado, f, indent=1, ensure_ascii=False)
+-            f.write("\n")
++        # so quando algo mudou: listas, versao ou porta
++        gravar(arq_versao, json.dumps(gravado, indent=1, ensure_ascii=False) + "\n")
+     # O que so a IA faz (a lacuna da peca trocada, a tabela de preco): o fim diz o que colar
+     trabalho = (["%d peça(s) trocada(s) têm lacunas para a IA preencher" % len(lacunas)] if lacunas else []) + (
+         ["o preço dos modelos falta em " + precos["onde"]] if precos else [])
+diff --git a/bin/prumo.mjs b/bin/prumo.mjs
+index 2460fc0..02da518 100644
+--- a/bin/prumo.mjs
++++ b/bin/prumo.mjs
+@@ -102,7 +102,7 @@ export function uso(stream = process.stdout) {
+     npx @bsdesenv/prumo@1.5.1 instalar --recomendado    ${fraco("o recomendado, sem perguntas")}
+     npx @bsdesenv/prumo@1.5.1 instalar --simular        ${fraco("mostra o plano sem escrever nada")}
+     npx @bsdesenv/prumo@1.5.1 atualizar --aplicar       ${fraco("traz a versão nova")}
+-    npx @bsdesenv/prumo@1.5.1 problemas editada-core    ${fraco("um problema, com a saída")}
++    npx @bsdesenv/prumo@1.5.1 problemas editada    ${fraco("um problema, com a saída")}
+ 
+   ${fraco("Ajuda de um comando:")} npx @bsdesenv/prumo@1.5.1 instalar --help
+   ${fraco("--opcional CHAVE=sim|nao" + lista)}
+diff --git a/docs/DOCUMENTACAO.md b/docs/DOCUMENTACAO.md
+index a248a0b..efd5318 100644
+--- a/docs/DOCUMENTACAO.md
++++ b/docs/DOCUMENTACAO.md
+@@ -164,7 +164,7 @@ quanto contexto ela custa:
+ | Instrução permanente | O `CLAUDE.md`, e o `AGENTS.md` que aponta para ele | Em toda chamada, de todo agente | Pago em toda chamada; por isso curto |
+ | Conhecimento sob demanda | A `spec/` e as skills (`spec`, `spec-analyze`, `consumo`, inventário, QA) | Quando a tarefa pede | Só o que se lê, e a classificação da tarefa decide quanto |
+ | Execução delegada | Os subagentes `levantamento`, `mecanico`, `pleno`, `navegador`, `review`, `etapa` (o condutor de uma etapa da fase) e os juízes `juiz-forte` e `juiz-medio` (o painel do validador) | Quando a sessão principal delega | Contexto próprio, que começa vazio; a sessão recebe só o resultado |
+-| Hooks do runtime | `safety-net`, `trava-pleno`, `trava-escrita` e oito avisos | Em eventos da sessão: antes e depois de uma ferramenta, ao receber o pedido, ao fim da resposta, na abertura | Nenhum enquanto calados; o aviso é uma linha |
++| Hooks do runtime | `safety-net`, `trava-pleno`, `trava-escrita`, `trava-frente`, `trava-aprovacao` e oito avisos | Em eventos da sessão: antes e depois de uma ferramenta, ao receber o pedido, ao fim da resposta, na abertura | Nenhum enquanto calados; o aviso é uma linha |
+ | Hooks do git | `pre-commit` (que chama a peça `frente-commit` das frentes), `commit-msg` e, nos projetos que versionam pelo commit, `pre-push` | No commit e no push, seja do agente, seja seu | Nenhum: rodam fora da sessão |
+ | Verificadores | Os `verificar-*.sh` e o portão de entrega | Por comando, na gravação do grafo e no push | Só a saída do que falhou |
+ | Medidores | O rodapé, o `medir-consumo.py` e o `medir-mcp.py` | A cada turno, ou por comando | O rodapé fica fora do contexto do modelo |
+@@ -356,6 +356,8 @@ meu-projeto/
+ │   ├── hooks/aviso-travas.py     # aviso de trava desligada, na abertura e no fim da resposta
+ │   ├── hooks/trava-pleno.py      # trava do pleno sem decisão e do subagente que sobe
+ │   ├── hooks/trava-escrita.py    # trava do subagente que escreve arquivo do projeto pelo Bash
++│   ├── hooks/trava-frente.py     # trava da frente: arquivo de outra frente aberta não se escreve
++│   ├── hooks/trava-aprovacao.py  # trava da aprovação: plano só vira `status: aprovado` se o verificar-plano.sh passa
+ │   ├── statusline.py          # rodapé com contexto, custo e esforço da sessão
+ │   ├── statusline.test.py     # confere as faixas do rodapé
+ │   └── medir-consumo.py       # medidor de gasto por sessão: composição do custo, saída, preâmbulo e contexto por agente
+@@ -806,7 +808,7 @@ Use este roteiro se um termo da lista chegar ao GitHub. Ele vem do incidente de
+ 
+ ## 10. As travas: o que o kit bloqueia sozinho
+ 
+-Documento não impede nada. Por isso o prumo instala onze hooks no Claude Code (`safety-net`, `aviso-lote`, `aviso-delegacao`, `aviso-contexto`, `aviso-leitura`, `aviso-plano`, `aviso-consumo`, `aviso-kit`, `aviso-travas`, `trava-pleno`, `trava-escrita`) — scripts que rodam automaticamente.
++Documento não impede nada. Por isso o prumo instala treze hooks no Claude Code (cinco travas: `safety-net`, `trava-pleno`, `trava-escrita`, `trava-frente` e `trava-aprovacao`; oito avisos: `aviso-lote`, `aviso-delegacao`, `aviso-contexto`, `aviso-leitura`, `aviso-plano`, `aviso-consumo`, `aviso-kit` e `aviso-travas`) — scripts que rodam automaticamente. O `statusline` é a linha de status, não um hook, e vem no mesmo `settings.json`.
+ 
+ **Aviso ao usuário fala a língua de quem usa.** Toda linha que um hook mostra ao usuário (`systemMessage`) diz, em frase simples, a situação, o custo quando há, e o comando exato do que fazer. Só aparece quando há algo a fazer, e não repete o que o usuário já viu, salvo trava desligada, que avisa até ser ligada, e a linha do cache do `aviso-contexto`, que termina toda resposta (seção 13). Cor de faixa, `regrava`, TTL e nome de peça só entram entre parênteses, como explicação. O teste do hook congela o texto inteiro.
+ 
+@@ -1594,6 +1596,16 @@ prumo --help | --version
+ - `caminho` imprime a pasta do kit. `--help` traz exemplos e as chaves de `--opcional`, lidas do
+   catálogo.
+ 
++Códigos de saída: o que cada comando devolve ao shell e ao script que o chama.
++
++| Comando | 0 | 1 | 2 | 130 |
++|---|---|---|---|---|
++| `instalar` | deu certo, com ou sem pendência no resumo | falha de ação, de kit ou de projeto | opção ou valor recusado (`uso-invalido`) e uso errado | interrompido (Ctrl-C), com o que foi aplicado |
++| `atualizar` | nada pendente | o que aplicar, o que resolver à mão, ou falha | uso errado | cancelado nas perguntas |
++| `remover` | deu certo, com ou sem pendência | falhou | uso errado (também sem terminal e sem `--sem-perguntas`) | interrompido na confirmação, sem nada apagado |
++| `problemas` | deu certo | id desconhecido, ou PROBLEMAS.md desatualizado | uso errado | — |
++| `prumo` (a linha de comando) | ajuda, versão, caminho ou comando que deu certo | Python ou plataforma ausente, ou falha ao rodar o motor | comando desconhecido | o do motor |
++
+ ### 16B.3. A abertura, as perguntas e a divisão com o agente
+ 
+ Num terminal, o `instalar` corre num fio só, o fio de prumo da marca. Abre com uma linha
+@@ -1944,6 +1956,8 @@ O teto é de 600 linhas por arquivo. A lista de exceções é datada, só encolh
+ O kit suporta dois runtimes, o Claude Code e o OpenCode. Quem quer usar GPT, Gemini ou outro modelo
+ usa pelo OpenCode, que fala com vários provedores.
+ 
++O `pecas/opencode/package.json` não tem import porque só fixa o `@opencode-ai/plugin` na linha 1.x (hoje 1.19.5): o `safety-net.js` usa a API da 1.x, e na 2.x ele some sem erro ([plano 131126-f2](plans/131126-f2-plataforma.md)).
++
+ | | Claude Code | OpenCode 1.x | Gemini CLI, Codex |
+ |---|---|---|---|
+ | A `spec/`, o processo e as skills | Sim | Sim | Só como texto, se o agente ler o arquivo de instrução |
+diff --git a/docs/plans/README.md b/docs/plans/README.md
+index 8e823e8..00fb193 100644
+--- a/docs/plans/README.md
++++ b/docs/plans/README.md
+@@ -11,14 +11,14 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
+ | 12/11/2026 | [Avaliação macro: padrão de mercado, responsabilidades e loop engineering](121126-avaliacao-macro.md) | absorvido pelo programa revisado |
+ | 12/11/2026 | [Programa kit profissional: versão, módulos, processo enxuto e loop](121126-kit-profissional.md) | absorvido pelo programa revisado |
+ | 12/11/2026 | [Frentes: dividir um plano entre devs sem um atrapalhar o outro](121126-frentes-entre-devs.md) | absorvido em parte pela D10 do 041226-4; a trava `.claude/frente` fica para depois |
+-| 12/11/2026 | [Programa do kit, revisado: síntese da sessão e revisão de engenharia de IA](121126-programa-revisado.md) | aprovado; só a F0 concluída |
++| 12/11/2026 | [Programa do kit, revisado: síntese da sessão e revisão de engenharia de IA](121126-programa-revisado.md) | concluído em 04/12/2026, substituído pelo 031226 |
+ | 12/11/2026 | [F0 Medida: CI do kit, linha de base por sessão e avaliação v0](121126-f0-medida.md) | concluído |
+-| 13/11/2026 | [F1 Custo: as alavancas, medidas em produção](131126-f1-custo.md) | pendente |
+-| 13/11/2026 | [F2 Plataforma: a atualização mecânica, a versão e as respostas da instalação](131126-f2-plataforma.md) | pendente |
++| 13/11/2026 | [F1 Custo: as alavancas, medidas em produção](131126-f1-custo.md) | concluído em 04/12/2026; a alavanca 5 foi para Herdado dos planos antigos |
++| 13/11/2026 | [F2 Plataforma: a atualização mecânica, a versão e as respostas da instalação](131126-f2-plataforma.md) | concluído em 04/12/2026; o vídeo ficou fora do kit |
+ | 19/11/2026 | [Programa: kit pronto para compartilhar](191126-programa-kit-compartilhavel.md) | arquivado: plano 1 entregue na v1.4.0; planos 2 e 3 em parte; 4 e 5 arquivados |
+ | 19/11/2026 | [Plano 1: travas que barram em qualquer falha](191126-1-travas-que-barram.md) | concluído |
+-| 19/11/2026 | [Plano 2: kit genérico e independente](191126-2-kit-generico-e-independente.md) | pendente: a entrega 9 em parte |
+-| 19/11/2026 | [Plano 3: doc para qualquer dev](191126-3-doc-para-qualquer-dev.md) | pendente: a entrega 5 adiada e a 7 em parte |
++| 19/11/2026 | [Plano 2: kit genérico e independente](191126-2-kit-generico-e-independente.md) | concluído em 04/12/2026; a entrega 9 foi para Herdado dos planos antigos |
++| 19/11/2026 | [Plano 3: doc para qualquer dev](191126-3-doc-para-qualquer-dev.md) | concluído em 04/12/2026; a entrega 5 foi para o 191126-4 e a 7 para Herdado dos planos antigos |
+ | 19/11/2026 | [Plano 4: AGENTS.md como arquivo de instrução](191126-4-agents-md.md) | arquivado, fora do crítico, pelo dono em 08/12/2026 |
+ | 19/11/2026 | [Plano 5: spec no git, a porta de entrada e o segundo dev](191126-5-spec-no-git-e-segundo-dev.md) | arquivado, fora do crítico, pelo dono em 08/12/2026 |
+ | 22/11/2026 | [Contexto de time: enxuto, curado e verificado](221126-contexto-de-time.md) | arquivado, fora do crítico, pelo dono em 08/12/2026 |
+@@ -47,8 +47,10 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
+ | 04/12/2026 | [O juiz independente no prumo: o portão antes do código](041226-juizes-e-arquitetura.md) | concluído em 08/12/2026: entregue pelo 051226-7; o lembrete no aviso-plano não entrou |
+ | 04/12/2026 | [A economia do prumo no próprio kit](041226-2-economia-no-proprio-kit.md) | absorvido pelo 041226-4 |
+ | 04/12/2026 | [F0 — v1.4.1: os defeitos que travam hoje (arquivo vivo da fase)](041226-3-f0-os-defeitos-que-travam.md) | concluído, na v1.4.1 |
+-| 04/12/2026 | [A otimização pela F0: medidor, laço, regras e revisão](041226-4-otimizacao-pela-f0.md) | aprovado |
+-| 04/12/2026 | [Frente B: o atualizar.py em módulos](041226-5-componentes-do-atualizar.md) | aprovado |
++| 04/12/2026 | [A otimização pela F0: medidor, laço, regras e revisão](041226-4-otimizacao-pela-f0.md) | concluído em 04/12/2026, conferido pelo juiz de nível 2 |
++| 04/12/2026 | [Frente B: o atualizar.py em módulos](041226-5-componentes-do-atualizar.md) | concluído em 05/12/2026 (aprovado em 04/12/2026) |
++| 04/12/2026 | [O degrau pela avaliação: o leve primeiro](041226-6-o-leve-primeiro.md) | concluído em 05/12/2026 (aprovado em 04/12/2026), conferido pelo juiz de nível 2 |
++| 05/12/2026 | [A sessão orienta o uso, na língua de quem usa](051226-1-orientar-o-uso.md) | concluído em 05/12/2026 (D9 e D10 aceitas) |
+ | 05/12/2026 | [Frentes sem brecha: N devs, N frentes, um ou vários planos](051226-2-frentes-sem-brecha.md) | concluído em 07/12/2026 |
+ | 05/12/2026 | [A etapa no degrau pleno, se a medida mostrar que a qualidade fica](051226-3-a-etapa-no-degrau-pleno.md) | concluído em 06/12/2026 |
+ | 05/12/2026 | [O contrato depois da aprovação: quem muda um AC ou um D, e com que registro](051226-4-o-contrato-depois-da-aprovacao.md) | arquivado: a regra já vale pela skill |
+@@ -58,6 +60,7 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
+ | 07/12/2026 | [Cada sinal ensina o plano: o erro de montagem contado, coberto, levado aos projetos e trazido de volta ao kit](071226-cada-sinal-ensina-o-plano.md) | concluído em 08/12/2026 |
+ | 07/12/2026 | [O atrito da execução: a negação que se evita, a busca que passa, a descida do pleno medida, a parada que vai ao dono e a remoção que não quebra o plugin](071226-2-o-atrito-da-execucao.md) | arquivado: a T-1703 é candidata a um plano próprio |
+ | 08/12/2026 | [Nenhum termo chega ao GitHub](081226-nenhum-termo-chega-ao-github.md) | concluído em 09/12/2026 |
++| 09/12/2026 | [Auditoria arquitetural: as travas que deixam passar, o executor que morre no teto e a doc que diverge](091226-auditoria-arquitetural.md) | proposto |
+ 
+ ## Em andamento
+ 
+diff --git a/instalador/acoes.py b/instalador/acoes.py
+index 65f1858..b125c9c 100644
+--- a/instalador/acoes.py
++++ b/instalador/acoes.py
+@@ -53,9 +53,9 @@ import re
+ import shutil
+ import subprocess
+ import sys
+-import tempfile
+ 
+ from instalador import modelos
++from instalador.borda.gravacao import gravar
+ 
+ # As negacoes que o kit poe no deny so para rotear aos agentes dele; sem os agentes, so atrapalham.
+ NEGACOES_DO_KIT = ("Agent(Explore)", "Agent(Plan)", "Agent(general-purpose)", "Agent(claude)")
+@@ -164,9 +164,7 @@ def _kitjson(a, proj):
+     if novo == antigo:
+         return False
+     os.makedirs(os.path.dirname(caminho), exist_ok=True)
+-    with open(caminho, "w", encoding="utf-8") as f:  # mesmo formato do atualizar.py
+-        json.dump(novo, f, indent=1, ensure_ascii=False)
+-        f.write("\n")
++    gravar(caminho, json.dumps(novo, indent=1, ensure_ascii=False) + "\n")  # mesmo formato do atualizar.py
+     return True
+ 
+ 
+@@ -203,8 +201,7 @@ def _linha_fora(a, proj):
+     restam = [p for p in pedacos if p.rstrip("\r\n") != a["texto"]]
+     if len(restam) == len(pedacos):
+         return False
+-    with open(caminho, "w", encoding="utf-8", newline="") as f:
+-        f.write("".join(restam))
++    gravar(caminho, "".join(restam), newline="")
+     return True
+ 
+ 
+@@ -293,20 +290,7 @@ def _reescreve(a, proj):
+     novo = settings_sem_kit(cfg, set(a["ausentes"]))
+     if novo == cfg:
+         return False
+-    # grava num vizinho e troca: a reescrita nunca deixa o settings.json pela metade
+-    temporario = None
+-    try:
+-        with tempfile.NamedTemporaryFile("w", delete=False, encoding="utf-8", dir=os.path.dirname(caminho),
+-                                         prefix=".prumo-", suffix=".tmp") as f:
+-            temporario = f.name
+-            json.dump(novo, f, indent=2, ensure_ascii=False)
+-            f.write("\n")
+-        os.chmod(temporario, os.stat(caminho).st_mode & 0o7777)
+-        os.replace(temporario, caminho)
+-    except BaseException:
+-        if temporario and os.path.lexists(temporario):
+-            os.remove(temporario)
+-        raise
++    gravar(caminho, json.dumps(novo, indent=2, ensure_ascii=False) + "\n")  # inteiro ou nada
+     return True
+ 
+ 
+diff --git a/instalador/borda/fonte.py b/instalador/borda/fonte.py
+index e1851b8..8401f3d 100644
+--- a/instalador/borda/fonte.py
++++ b/instalador/borda/fonte.py
+@@ -26,6 +26,16 @@ def usar(kit):
+     return GIT
+ 
+ 
++def ler_manifesto(kit):
++    """O maquina.json do kit, como dict. None se não dá para ler."""
++    try:
++        with open(os.path.join(kit, "maquina.json"), encoding="utf-8") as f:
++            dados = json.load(f)
++    except (OSError, ValueError):
++        return None
++    return dados if isinstance(dados, dict) else None
++
++
+ def blob(caminho):
+     """Hash de blob do git, sem chamar o git: compara o arquivo do projeto com o historico do kit."""
+     with open(caminho, "rb") as f:
+diff --git a/instalador/borda/gravacao.py b/instalador/borda/gravacao.py
+new file mode 100644
+index 0000000..342ca63
+--- /dev/null
++++ b/instalador/borda/gravacao.py
+@@ -0,0 +1,36 @@
++"""Gravação: o arquivo entra inteiro ou não entra.
++
++Grava o texto num temporário da mesma pasta e troca pelo destino com os.replace, que no mesmo volume é
++uma operação só: quem lê vê o arquivo antigo ou o novo, e a falha no meio (disco cheio, processo
++morto) deixa o antigo como estava. O modo do arquivo que existe se mantém, o link continua link (a
++troca vale para o alvo) e o temporário não fica para trás.
++"""
++import os
++import tempfile
++
++
++def _modo_novo():
++    """O modo que um arquivo novo teria com open(): 0o666 menos a umask."""
++    mascara = os.umask(0)
++    os.umask(mascara)
++    return 0o666 & ~mascara
++
++
++def gravar(caminho, texto, newline=None):
++    """Grava `texto` em `caminho` por inteiro ou nada. `newline` é o do open(): None traduz o \\n pela
++    plataforma, "" grava o texto como veio."""
++    alvo = os.path.realpath(caminho)
++    try:
++        modo = os.stat(alvo).st_mode & 0o7777
++    except FileNotFoundError:
++        modo = _modo_novo()
++    descritor, temporario = tempfile.mkstemp(dir=os.path.dirname(alvo), prefix=".prumo-", suffix=".tmp")
++    try:
++        with os.fdopen(descritor, "w", encoding="utf-8", newline=newline) as f:
++            f.write(texto)
++        os.chmod(temporario, modo)
++        os.replace(temporario, alvo)
++    except BaseException:
++        if os.path.lexists(temporario):
++            os.remove(temporario)
++        raise
+diff --git a/instalador/borda/migracao.py b/instalador/borda/migracao.py
+index 689446c..ccbcb3d 100644
+--- a/instalador/borda/migracao.py
++++ b/instalador/borda/migracao.py
+@@ -10,6 +10,7 @@ import subprocess
+ 
+ from instalador.borda import fonte
+ from instalador.borda.fonte import executavel, historico, texto_do_blob
++from instalador.borda.gravacao import gravar
+ from instalador.nucleo.features import inserir_devs
+ from instalador.nucleo.pre_commit import HOOK_ORIGEM, migracao_do_hook
+ 
+@@ -90,7 +91,6 @@ def migrar_features(proj, aplicar):
+         if "```plano" not in texto or not sem_devs(c):
+             continue
+         if aplicar:
+-            with open(c, "w", encoding="utf-8") as f:
+-                f.write(inserir_devs(texto))
++            gravar(c, inserir_devs(texto))
+         achados.append((os.path.relpath(c, proj), aplicar))
+     return achados
+diff --git a/instalador/borda/projeto.py b/instalador/borda/projeto.py
+index a450569..7d72c87 100644
+--- a/instalador/borda/projeto.py
++++ b/instalador/borda/projeto.py
+@@ -12,7 +12,9 @@ import subprocess
+ from instalador import copias as copias_mod
+ from instalador import respostas as respostas_mod
+ from instalador.borda import fonte
++from instalador.borda.gravacao import gravar
+ from instalador.nucleo.aposentadas import declaradas
++from instalador.nucleo.caminhos import caminho_mem
+ from instalador.nucleo.estado import desligada
+ 
+ 
+@@ -58,8 +60,7 @@ def atribuicao(proj, aplicar):
+     if not aplicar:
+         return "pendente"
+     cfg["attribution"] = dict(OCULTA)
+-    with open(caminho, "w", encoding="utf-8") as f:
+-        f.write(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
++    gravar(caminho, json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
+     return "aplicada"
+ 
+ 
+@@ -91,7 +92,7 @@ def precos_do_projeto(proj, gravado):
+ 
+ def pecas(proj):
+     """As pecas do manifesto, com pasta aberta em arquivos e o $MEM resolvido."""
+-    mem = os.path.expanduser("~/.claude/projects/" + re.sub(r"[^A-Za-z0-9]", "-", proj) + "/memory")
++    mem = caminho_mem(proj)
+     with open(os.path.join(fonte.KIT, "maquina.json"), encoding="utf-8") as f:
+         manifesto = json.load(f)["pecas"]
+     for p in manifesto:
+diff --git a/instalador/borda/settings.py b/instalador/borda/settings.py
+index 592e1ab..2691490 100644
+--- a/instalador/borda/settings.py
++++ b/instalador/borda/settings.py
+@@ -9,6 +9,7 @@ import os
+ 
+ from instalador.borda import fonte
+ from instalador.borda.diagnostico import copiar
++from instalador.borda.gravacao import gravar
+ from instalador.borda.projeto import sinais
+ from instalador.nucleo.allows import citados, cobre
+ from instalador.nucleo.caminhos import nome
+@@ -85,8 +86,7 @@ def acertar_allows(proj, devidos, aplicar):
+             cfg.setdefault("permissions", perm).setdefault("allow", []).append(r)
+             linhas.append(f"allow do kit posto, {regra}")
+     if aplicar and canonico:
+-        with open(caminho, "w", encoding="utf-8") as f:
+-            f.write(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
++        gravar(caminho, json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
+     return linhas, pendentes
+ 
+ 
+@@ -184,8 +184,7 @@ def trocar_orfaos(proj, orfaos, aplicar):
+         for ev, h in alvos:
+             if (ev, h.get("command")) in trocas:
+                 h["command"] = trocas[(ev, h["command"])]
+-        with open(caminho, "w", encoding="utf-8") as f:
+-            f.write(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
++        gravar(caminho, json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
+     return linhas, pendentes
+ 
+ 
+@@ -254,6 +253,5 @@ def ligar_hooks(proj, devidos, aplicar):
+                     alvo["hooks"].append(dict(hook))
+             linhas.append(feito)
+     if aplicar and len(pendentes) < len(devidos):
+-        with open(caminho, "w", encoding="utf-8") as f:
+-            f.write(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
++        gravar(caminho, json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
+     return linhas, pendentes
+diff --git a/instalador/git.py b/instalador/git.py
+index 6420923..e4d1a74 100644
+--- a/instalador/git.py
++++ b/instalador/git.py
+@@ -12,9 +12,9 @@ Pendência: {"categoria", "onde", "texto"}; categoria "git" no ignorar e "trava"
+ Sem resposta não há ação: a pendência mostra o que seria escrito e o comando para responder.
+ """
+ import os
+-import subprocess
+ 
+ from instalador.respostas import IGNORAR, VERSIONAR, hooks_proprios, ler_kit_json
++from instalador.respostas import git as _git
+ 
+ HOOKS_PATH = "spec/_fontes/hooks"
+ GITIGNORE = ".gitignore"
+@@ -22,14 +22,6 @@ GITIGNORE = ".gitignore"
+ VERSIONADOS = {"spec": {"spec"}, "docs": {"docs"}, "ambos": {"spec", "docs"}}
+ 
+ 
+-def _git(proj, *args):
+-    try:
+-        r = subprocess.run(["git", "-C", proj, *args], capture_output=True, text=True)
+-    except OSError:
+-        return 1, ""
+-    return r.returncode, r.stdout.strip()
+-
+-
+ def _forma(linha):
+     """A forma única de um caminho: docs, docs/, /docs/ e **/docs/* viram "docs".
+     Comentário e negação não cobrem nada (None)."""
+diff --git a/instalador/modelos.py b/instalador/modelos.py
+index add5438..dc24280 100644
+--- a/instalador/modelos.py
++++ b/instalador/modelos.py
+@@ -26,6 +26,8 @@ import re
+ import shutil
+ import subprocess
+ 
++from instalador.borda.gravacao import gravar
++
+ RUNTIMES = ("claude", "opencode")
+ PAPEIS = ("principal", "leve", "pleno")
+ ALIAS_CLAUDE = ("haiku", "sonnet", "opus", "fable")  # o que o seletor oferece, nos três papéis
+@@ -34,6 +36,10 @@ SO_SESSAO = ("best", "opusplan", "default")  # /model e settings; o agente não
+ # Nome de modelo de provedor ou gateway: sem espaço nem aspas, o que o cabeçalho YAML aceita cru.
+ RE_NOME_CLAUDE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/@-]*(\[1m\])?")
+ DEGRAU = {"haiku": 0, "sonnet": 1, "opus": 2}
++# Alias do seletor sem degrau, de propósito: o kit não sabe onde o fable fica entre o sonnet e o opus, e não
++# inventa força que não sabe. Sem degrau, o aviso de degrau invertido não o enxerga (comportamento de sempre).
++# tests/modelos-coerencia.test.py exige que todo alias esteja em DEGRAU ou aqui, nunca nos dois.
++SEM_DEGRAU = ("fable",)
+ RE_CLAUDE_ID = re.compile(r"claude-[a-z0-9][a-z0-9.-]*")
+ RE_OPENCODE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._:/-]*")
+ TIMEOUT_LISTA = 30
+@@ -205,8 +211,7 @@ def _ler(caminho):
+ 
+ 
+ def _gravar(caminho, texto):
+-    with open(caminho, "w", encoding="utf-8") as f:
+-        f.write(texto)
++    gravar(caminho, texto)
+ 
+ 
+ def com_modelos_opencode(dados, escolhas):
+diff --git a/instalador/nucleo/caminhos.py b/instalador/nucleo/caminhos.py
+index 0e4f45f..b99cb8a 100644
+--- a/instalador/nucleo/caminhos.py
++++ b/instalador/nucleo/caminhos.py
+@@ -3,6 +3,13 @@
+ Só calcula sobre texto, sem ler o disco.
+ """
+ import os
++import re
++
++
++def caminho_mem(proj):
++    """A pasta da memória do Claude Code do projeto: o caminho do projeto com todo caractere fora de
++    A-Z, a-z e 0-9 trocado por "-", sob ~/.claude/projects."""
++    return os.path.expanduser("~/.claude/projects/" + re.sub(r"[^A-Za-z0-9]", "-", proj) + "/memory")
+ 
+ 
+ def nome(proj, caminho):
+diff --git a/instalador/problemas.py b/instalador/problemas.py
+index 20fee30..e5dd75d 100644
+--- a/instalador/problemas.py
++++ b/instalador/problemas.py
+@@ -617,7 +617,7 @@ def markdown():
+         "",
+         "```sh",
+         NPX + " problemas",
+-        NPX + " problemas editada-core",
++        NPX + " problemas editada",
+         "```",
+         "",
+         "| Etapa | Problema | O que aparece |",
+diff --git a/instalador/remocao.py b/instalador/remocao.py
+index 97790fe..e809c22 100644
+--- a/instalador/remocao.py
++++ b/instalador/remocao.py
+@@ -39,11 +39,11 @@ palavra de quem usa (memória, editado, git, spec) e o id do roteiro.
+ import importlib.util
+ import json
+ import os
+-import subprocess
+ 
+ from instalador import acoes as acoes_mod
+ from instalador import modelos as modelos_mod
+ from instalador.respostas import HOOKS_PATH, PADRAO_MODELO, kit_json_path, ler_kit_json
++from instalador.respostas import git as _git
+ 
+ 
+ SETTINGS = ".claude/settings.json"
+@@ -69,14 +69,6 @@ def _json_dict(texto):
+         return False
+ 
+ 
+-def _git(proj, *args):
+-    try:
+-        r = subprocess.run(["git", "-C", proj, *args], capture_output=True, text=True)
+-    except OSError:
+-        return 1, ""
+-    return r.returncode, r.stdout.strip()
+-
+-
+ def _arquivos_da_peca(kit, origem):
+     """A peça que é pasta abre em arquivos, como o atualizar faz; devolve caminhos relativos ao kit."""
+     base = os.path.join(kit, origem)
+diff --git a/instalador/respostas.py b/instalador/respostas.py
+index 00210d9..38a21b9 100644
+--- a/instalador/respostas.py
++++ b/instalador/respostas.py
+@@ -112,16 +112,22 @@ def git(proj, *args):
+     return r.returncode, r.stdout.strip()
+ 
+ 
++def raiz_git(proj):
++    """A raiz do repositório do projeto (caminho real), ou None. O git decide; não se supõe a pasta."""
++    code, topo = git(proj, "rev-parse", "--show-toplevel")
++    return os.path.realpath(topo) if code == 0 and topo else None
++
++
+ def git_do_projeto(proj):
+     """(raiz, comum) do repositório do projeto, pelo próprio git: a raiz pelo --show-toplevel e a
+     pasta comum, onde moram os hooks, pelo --git-common-dir. Num worktree o .git é arquivo, e só o git
+     sabe onde está a pasta. Fora de um repositório, (None, None). É a regra única do instalar, do
+     remover e do atualizar para o mesmo fato."""
+-    code, topo = git(proj, "rev-parse", "--show-toplevel")
+-    if code != 0 or not topo:
++    raiz = raiz_git(proj)
++    if raiz is None:
+         return None, None
+     code, comum = git(proj, "rev-parse", "--git-common-dir")
+-    return os.path.realpath(topo), (os.path.realpath(os.path.join(proj, comum)) if code == 0 and comum else None)
++    return raiz, (os.path.realpath(os.path.join(proj, comum)) if code == 0 and comum else None)
+ 
+ 
+ def na_raiz_git(proj):
+diff --git a/instalar.py b/instalar.py
+index 23985ba..413a9dc 100644
+--- a/instalar.py
++++ b/instalar.py
+@@ -19,6 +19,8 @@ import time
+ KIT = os.path.dirname(os.path.realpath(__file__))
+ sys.path.insert(0, KIT)  # o instalador/ é do kit, mesmo quando o script é chamado por link
+ from instalador import modelos, perguntas, problemas, respostas, terminal, ui, versao  # noqa: E402
++from instalador.borda.fonte import ler_manifesto  # noqa: E402
++from instalador.nucleo.caminhos import caminho_mem  # noqa: E402
+ 
+ SIM_NAO = {"sim": True, "nao": False}
+ EXEMPLOS = f"""exemplos:
+@@ -31,16 +33,6 @@ EXEMPLOS = f"""exemplos:
+ """
+ 
+ 
+-def ler_manifesto():
+-    """O maquina.json do kit. None se não dá para ler."""
+-    try:
+-        with open(os.path.join(KIT, "maquina.json"), encoding="utf-8") as f:
+-            dados = json.load(f)
+-    except (OSError, ValueError):
+-        return None
+-    return dados if isinstance(dados, dict) else None
+-
+-
+ def montar_parser(catalogo):
+     chaves = "\n".join(f"  {chave:<24}{info.get('descricao', '')}" for chave, info in catalogo.items())
+     p = argparse.ArgumentParser(
+@@ -103,23 +95,6 @@ def modulos_do_motor():
+     return acoes, copias, git, pendencias, perguntas
+ 
+ 
+-def raiz_git(proj):
+-    """A raiz do repositório do projeto, ou None. O git decide; não se supõe a pasta."""
+-    try:
+-        r = subprocess.run(["git", "-C", proj, "rev-parse", "--show-toplevel"],
+-                           capture_output=True, text=True)
+-    except OSError:
+-        return None
+-    topo = r.stdout.strip()
+-    return os.path.realpath(topo) if r.returncode == 0 and topo else None
+-
+-
+-def caminho_mem(proj):
+-    """A memória do Claude Code do projeto, como o atualizar.py a calcula."""
+-    nome = re.sub(r"[^A-Za-z0-9]", "-", proj)
+-    return os.path.expanduser("~/.claude/projects/" + nome + "/memory")
+-
+-
+ def kit_modificado():
+     """As peças do manifesto e os templates das instâncias alterados no kit, como o atualizar.py
+     recusa antes de aplicar. O instalar copia instâncias antes; sem esta checagem, a cópia suja
+@@ -147,7 +122,7 @@ def kit_json_ilegivel(proj):
+ 
+ def montar_ctx(kit, proj, manifesto, respostas_resolvidas):
+     return {"kit": kit, "proj": proj, "manifesto": manifesto,
+-            "respostas": respostas_resolvidas, "git": raiz_git(proj), "mem": caminho_mem(proj)}
++            "respostas": respostas_resolvidas, "git": respostas.raiz_git(proj), "mem": caminho_mem(proj)}
+ 
+ 
+ def modelos_resolvidos(valor):
+@@ -246,7 +221,7 @@ def verificar_projeto(proj, simular, reconfigurar=False):
+     if node:
+         versoes.append("Node " + node.split(".")[0])
+     versoes.append("Python %d.%d" % sys.version_info[:2])
+-    raiz = raiz_git(proj)
++    raiz = respostas.raiz_git(proj)
+     if raiz == proj:
+         linhas.append(ui.trilho(ui.ok("✓") + " git na raiz, " + ", ".join(versoes)))
+     else:
+@@ -702,7 +677,7 @@ def resumo_tela(r, acoes, proj):
+             partes.append("%s %s %s" % (v, perguntas.ARTIGO_PAPEL[papel], perguntas.NOME_PAPEL[papel]) if v
+                           else "%s: decidir depois" % perguntas.NOME_PAPEL[papel])
+         campo("modelos" if n == 0 else "", NOMES_AGENTE[runtime] + ": " + " · ".join(partes))
+-    if raiz_git(proj) == proj:
++    if respostas.raiz_git(proj) == proj:
+         campo("git", perguntas._texto_git(valor.get("ignorar") or "pendente", valor.get("versionar") or "pendente",
+                                           valor.get("trava") if valor.get("trava") is not None else "pendente"))
+     else:
+@@ -930,7 +905,7 @@ def simular_tela(acoes, motor, ctx, proj, kit):
+ 
+ 
+ def main(argv=None):
+-    manifesto = ler_manifesto()
++    manifesto = ler_manifesto(KIT)
+     catalogo = (manifesto or {}).get("opcionais") or {}
+     a = montar_parser(catalogo).parse_args(argv)
+     if manifesto is None:
+diff --git a/manutencao/agentes/condutor.md b/manutencao/agentes/condutor.md
+index f5a0655..5130eef 100644
+--- a/manutencao/agentes/condutor.md
++++ b/manutencao/agentes/condutor.md
+@@ -22,6 +22,8 @@ Ler só o que o laço usa:
+ 2. **Para só no que a condução manda parar** (ver "Paradas" abaixo). Fora disso, segue até fechar a fase.
+ 3. **Nada fora do critério.** O que parecer faltar vai a `RESTA`.
+ 4. **Reportar, jamais editar a `spec/`:** quem pergunta ao usuário e atualiza é o agente principal.
++5. **Orçamento:** seu teto é de 60 respostas, ou o que o prompt der na linha `Orçamento:`, o que for menor. O teto encerra o agente sem relatório, e o que ele fez some do retorno. Conte as respostas; ao chegar a 54 (90%), pare e entregue o que tem, no formato de `## Retorno`, com `STATUS: limite`, `orçamento` e a linha `retomar` em `RESTA`: cada tarefa já é commit, e a sessão me manda de novo, com a linha `retomar`. Leituras e buscas independentes vão na mesma resposta.
++6. **Busca que passa:** `grep -rn` na raiz do projeto é barrado, porque o log da trava em `.claude/hooks/` cai na regra de ler `*.log`. Busque com `git grep -n`, ou com `grep -rn --exclude-dir=.claude`.
+ 
+ ## O laço
+ 
+diff --git a/manutencao/agentes/etapa.md b/manutencao/agentes/etapa.md
+index befacad..5f5b01e 100644
+--- a/manutencao/agentes/etapa.md
++++ b/manutencao/agentes/etapa.md
+@@ -41,6 +41,8 @@ Não repetida aqui, porque duplicata deriva em silêncio. Ler antes de executar:
+ 15. **Achado de outra frente.** Todo achado que toca arquivo, contrato ou regra de outra frente, bloqueie ou não, vira comunicado. `sh spec/_fontes/frentes.sh dono <arquivo>` diz a frente dona (a terceira coluna da saída); para contrato ou regra, a frente que o fixa. `sh spec/_fontes/frentes.sh comunicar <frente> <texto>` grava a entrada e imprime o id, que vai ao `OUTRA FRENTE:`. A entrada entra no commit da tarefa que a achou, junto com o `[concluida]`. O `OUTRA FRENTE:` lista todo achado que toca arquivo, contrato ou regra de outra frente, bloqueie ou não, e não só o que bloqueia.
+ 16. **Faixa antes do push.** Sempre, antes de cada `git push` da etapa, inclusive o que leva a correção do CI, `sh spec/_fontes/frentes.sh faixa`. Saída 1: a etapa não empurra, devolve `STATUS: bloqueado` com as linhas da faixa em `RESTA`.
+ 17. **Erro de montagem.** Erro ou conflito na montagem de plano, frente, grafo ou tarefa, achado por você ou devolvido por um worker: parar a tarefa afetada e **não contornar**. Registrar o caso em `## Comunicados` com `sh spec/_fontes/frentes.sh comunicar <frente> <texto>`, no formato que o validador confere; o texto do comunicado começa por `MONTAGEM <classe>:`, com a classe do catálogo `spec/_fontes/erros-de-montagem.md`, ou `nova`, e devolvê-lo em `RESTA` como caso de correção, junto da linha `MONTAGEM: <o que> · <arquivo:linha> · <plano e tarefa envolvidos>` (soma as dos workers). Quem corrige a origem é a sessão, e a tarefa só segue depois disso; as outras tarefas da etapa, que não dependem dela, seguem. O laço (catálogo, checagem, teste) é da sessão: seção "Erro de montagem" da skill.
++18. **Orçamento:** seu teto é de 120 respostas, ou o que o prompt der na linha `Orçamento:`, o que for menor. O teto encerra o agente sem relatório, e o que ele fez some do retorno. Conte as respostas; ao chegar a 108 (90%), pare e entregue o que tem, no formato de `## Retorno`, com `STATUS: limite`, `orçamento` e a linha `retomar` em `RESTA`: cada tarefa já é commit, e a sessão manda de novo a mesma etapa. Leituras e buscas independentes vão na mesma resposta.
++19. **Busca que passa:** `grep -rn` na raiz do projeto é barrado, porque o log da trava em `.claude/hooks/` cai na regra de ler `*.log`. Busque com `git grep -n`, ou com `grep -rn --exclude-dir=.claude`.
+ 
+ ## Retorno
+ 
+diff --git a/manutencao/agentes/levantamento.md b/manutencao/agentes/levantamento.md
+index a65d280..835decf 100644
+--- a/manutencao/agentes/levantamento.md
++++ b/manutencao/agentes/levantamento.md
+@@ -21,6 +21,8 @@ Não repetida aqui, porque duplicata deriva em silêncio:
+ 5. **Lacuna que exige julgamento:** PARAR e devolver a pergunta, sem chutar.
+ 6. **Nada fora do critério (aqui, a pergunta do prompt).** O que parecer faltar vai a `RESTA`.
+ 7. **Depois de `RESTA`, a linha "o que a spec precisa absorver", ou "nada".** Achou erro ou conflito na montagem de plano, frente, grafo ou tarefa: soma a linha `MONTAGEM: <o que> · <arquivo:linha> · <plano e tarefa envolvidos>`, sem contornar (seção "Erro de montagem" da skill).
++8. **Orçamento:** seu teto é de 40 respostas, ou o que o prompt der na linha `Orçamento:`, o que for menor. O teto encerra o agente sem relatório, e o que ele fez some do retorno. Conte as respostas; ao chegar a 36 (90%), pare e entregue o que tem, no formato de `## Retorno`, com `STATUS: bloqueado` e `orçamento` na primeira linha de `RESTA`, seguido do que falta. Leituras e buscas independentes vão na mesma resposta.
++9. **Busca que passa:** `grep -rn` na raiz do projeto é barrado, porque o log da trava em `.claude/hooks/` cai na regra de ler `*.log`. Busque com `git grep -n`, ou com `grep -rn --exclude-dir=.claude`.
+ 
+ ## Retorno
+ 
+diff --git a/manutencao/agentes/mecanico.md b/manutencao/agentes/mecanico.md
+index 8927188..4e10dd4 100644
+--- a/manutencao/agentes/mecanico.md
++++ b/manutencao/agentes/mecanico.md
+@@ -28,6 +28,8 @@ Não ler `produto.md`, `estado.md`, `glossario.md` nem a skill de inventário: t
+ 7. **Sempre terminar com a linha "o que a spec precisa absorver":** entidade, tabela, coluna, rota, endpoint, perfil, permissão, termo de domínio ou dependência que a tarefa **criou** ou **mudou**. Escrever "nada" se for o caso, nunca omitir a linha. **Reportar, jamais editar a `spec/`:** quem pergunta ao usuário e atualiza é o agente principal.
+ 8. **Nada fora do critério.** O que parecer faltar vai a `RESTA`.
+ 9. **Teste existente muda o ambiente, nunca o que prova.**
++10. **Orçamento:** seu teto é de 30 respostas, ou o que o prompt der na linha `Orçamento:`, o que for menor. O teto encerra o agente sem relatório, e o que ele fez some do retorno. Conte as respostas; ao chegar a 27 (90%), pare e entregue o que tem, no formato de `## Retorno`, com `STATUS: bloqueado` e `orçamento` na primeira linha de `RESTA`, seguido do que falta. Leituras e buscas independentes vão na mesma resposta.
++11. **Busca que passa:** `grep -rn` na raiz do projeto é barrado, porque o log da trava em `.claude/hooks/` cai na regra de ler `*.log`. Busque com `git grep -n`, ou com `grep -rn --exclude-dir=.claude`.
+ 
+ ## Retorno
+ 
+diff --git a/manutencao/agentes/pleno.md b/manutencao/agentes/pleno.md
+index 0f97159..62391ab 100644
+--- a/manutencao/agentes/pleno.md
++++ b/manutencao/agentes/pleno.md
+@@ -43,6 +43,8 @@ Os MCPs da lista `tools:` são os do template `pecas/mcp/mcp.json`; ajustar aos
+ 8. **Nada fora do critério.** O que parecer faltar vai a `RESTA`.
+ 9. **Cada restrição do `Decidir:` vira teste antes do código.**
+ 10. **Teste existente muda o ambiente, nunca o que prova.**
++11. **Orçamento:** seu teto é de 60 respostas, ou o que o prompt der na linha `Orçamento:`, o que for menor. O teto encerra o agente sem relatório, e o que ele fez some do retorno. Conte as respostas; ao chegar a 54 (90%), pare e entregue o que tem, no formato de `## Retorno`, com `STATUS: bloqueado` e `orçamento` na primeira linha de `RESTA`, seguido do que falta. Leituras e buscas independentes vão na mesma resposta.
++12. **Busca que passa:** `grep -rn` na raiz do projeto é barrado, porque o log da trava em `.claude/hooks/` cai na regra de ler `*.log`. Busque com `git grep -n`, ou com `grep -rn --exclude-dir=.claude`.
+ 
+ ## Retorno
+ 
+diff --git a/pecas/claude/agents/condutor.md b/pecas/claude/agents/condutor.md
+index c31301c..17ae006 100644
+--- a/pecas/claude/agents/condutor.md
++++ b/pecas/claude/agents/condutor.md
+@@ -28,6 +28,8 @@ Ler só o que o laço usa:
+ 2. **Para só no que a condução manda parar** (ver "Paradas" abaixo). Fora disso, segue até fechar a fase.
+ 3. **Nada fora do critério.** O que parecer faltar vai a `RESTA`.
+ 4. **Reportar, jamais editar a `spec/`:** quem pergunta ao usuário e atualiza é o agente principal.
++5. **Orçamento:** seu teto é de 60 respostas, ou o que o prompt der na linha `Orçamento:`, o que for menor. O teto encerra o agente sem relatório, e o que ele fez some do retorno. Conte as respostas; ao chegar a 54 (90%), pare e entregue o que tem, no formato de `## Retorno`, com `STATUS: limite`, `orçamento` e a linha `retomar` em `RESTA`: cada tarefa já é commit, e a sessão me manda de novo, com a linha `retomar`. Leituras e buscas independentes vão na mesma resposta.
++6. **Busca que passa:** `grep -rn` na raiz do projeto é barrado, porque o log da trava em `.claude/hooks/` cai na regra de ler `*.log`. Busque com `git grep -n`, ou com `grep -rn --exclude-dir=.claude`.
+ 
+ ## O laço
+ 
+diff --git a/pecas/claude/agents/etapa.md b/pecas/claude/agents/etapa.md
+index 01e9ea0..afdd443 100644
+--- a/pecas/claude/agents/etapa.md
++++ b/pecas/claude/agents/etapa.md
+@@ -47,6 +47,8 @@ Não repetida aqui, porque duplicata deriva em silêncio. Ler antes de executar:
+ 15. **Achado de outra frente.** Todo achado que toca arquivo, contrato ou regra de outra frente, bloqueie ou não, vira comunicado. `sh spec/_fontes/frentes.sh dono <arquivo>` diz a frente dona (a terceira coluna da saída); para contrato ou regra, a frente que o fixa. `sh spec/_fontes/frentes.sh comunicar <frente> <texto>` grava a entrada e imprime o id, que vai ao `OUTRA FRENTE:`. A entrada entra no commit da tarefa que a achou, junto com o `[concluida]`. O `OUTRA FRENTE:` lista todo achado que toca arquivo, contrato ou regra de outra frente, bloqueie ou não, e não só o que bloqueia.
+ 16. **Faixa antes do push.** Sempre, antes de cada `git push` da etapa, inclusive o que leva a correção do CI, `sh spec/_fontes/frentes.sh faixa`. Saída 1: a etapa não empurra, devolve `STATUS: bloqueado` com as linhas da faixa em `RESTA`.
+ 17. **Erro de montagem.** Erro ou conflito na montagem de plano, frente, grafo ou tarefa, achado por você ou devolvido por um worker: parar a tarefa afetada e **não contornar**. Registrar o caso em `## Comunicados` com `sh spec/_fontes/frentes.sh comunicar <frente> <texto>`, no formato que o validador confere; o texto do comunicado começa por `MONTAGEM <classe>:`, com a classe do catálogo `spec/_fontes/erros-de-montagem.md`, ou `nova`, e devolvê-lo em `RESTA` como caso de correção, junto da linha `MONTAGEM: <o que> · <arquivo:linha> · <plano e tarefa envolvidos>` (soma as dos workers). Quem corrige a origem é a sessão, e a tarefa só segue depois disso; as outras tarefas da etapa, que não dependem dela, seguem. O laço (catálogo, checagem, teste) é da sessão: seção "Erro de montagem" da skill.
++18. **Orçamento:** seu teto é de 120 respostas, ou o que o prompt der na linha `Orçamento:`, o que for menor. O teto encerra o agente sem relatório, e o que ele fez some do retorno. Conte as respostas; ao chegar a 108 (90%), pare e entregue o que tem, no formato de `## Retorno`, com `STATUS: limite`, `orçamento` e a linha `retomar` em `RESTA`: cada tarefa já é commit, e a sessão manda de novo a mesma etapa. Leituras e buscas independentes vão na mesma resposta.
++19. **Busca que passa:** `grep -rn` na raiz do projeto é barrado, porque o log da trava em `.claude/hooks/` cai na regra de ler `*.log`. Busque com `git grep -n`, ou com `grep -rn --exclude-dir=.claude`.
+ 
+ ## Retorno
+ 
+diff --git a/pecas/claude/agents/levantamento.md b/pecas/claude/agents/levantamento.md
+index 4721c8f..588605d 100644
+--- a/pecas/claude/agents/levantamento.md
++++ b/pecas/claude/agents/levantamento.md
+@@ -32,6 +32,8 @@ Não repetida aqui, porque duplicata deriva em silêncio:
+ 5. **Lacuna que exige julgamento:** PARAR e devolver a pergunta, sem chutar.
+ 6. **Nada fora do critério (aqui, a pergunta do prompt).** O que parecer faltar vai a `RESTA`.
+ 7. **Depois de `RESTA`, a linha "o que a spec precisa absorver", ou "nada".** Achou erro ou conflito na montagem de plano, frente, grafo ou tarefa: soma a linha `MONTAGEM: <o que> · <arquivo:linha> · <plano e tarefa envolvidos>`, sem contornar (seção "Erro de montagem" da skill).
++8. **Orçamento:** seu teto é de 40 respostas, ou o que o prompt der na linha `Orçamento:`, o que for menor. O teto encerra o agente sem relatório, e o que ele fez some do retorno. Conte as respostas; ao chegar a 36 (90%), pare e entregue o que tem, no formato de `## Retorno`, com `STATUS: bloqueado` e `orçamento` na primeira linha de `RESTA`, seguido do que falta. Leituras e buscas independentes vão na mesma resposta.
++9. **Busca que passa:** `grep -rn` na raiz do projeto é barrado, porque o log da trava em `.claude/hooks/` cai na regra de ler `*.log`. Busque com `git grep -n`, ou com `grep -rn --exclude-dir=.claude`.
+ 
+ ## Retorno
+ 
+diff --git a/pecas/claude/agents/mecanico.md b/pecas/claude/agents/mecanico.md
+index 68ef09f..a6f08d0 100644
+--- a/pecas/claude/agents/mecanico.md
++++ b/pecas/claude/agents/mecanico.md
+@@ -34,6 +34,8 @@ Não ler `produto.md`, `estado.md`, `glossario.md` nem a skill de inventário: t
+ 7. **Sempre terminar com a linha "o que a spec precisa absorver":** entidade, tabela, coluna, rota, endpoint, perfil, permissão, termo de domínio ou dependência que a tarefa **criou** ou **mudou**. Escrever "nada" se for o caso, nunca omitir a linha. **Reportar, jamais editar a `spec/`:** quem pergunta ao usuário e atualiza é o agente principal.
+ 8. **Nada fora do critério.** O que parecer faltar vai a `RESTA`.
+ 9. **Teste existente muda o ambiente, nunca o que prova.**
++10. **Orçamento:** seu teto é de 30 respostas, ou o que o prompt der na linha `Orçamento:`, o que for menor. O teto encerra o agente sem relatório, e o que ele fez some do retorno. Conte as respostas; ao chegar a 27 (90%), pare e entregue o que tem, no formato de `## Retorno`, com `STATUS: bloqueado` e `orçamento` na primeira linha de `RESTA`, seguido do que falta. Leituras e buscas independentes vão na mesma resposta.
++11. **Busca que passa:** `grep -rn` na raiz do projeto é barrado, porque o log da trava em `.claude/hooks/` cai na regra de ler `*.log`. Busque com `git grep -n`, ou com `grep -rn --exclude-dir=.claude`.
+ 
+ ## Retorno
+ 
+diff --git a/pecas/claude/agents/pleno.md b/pecas/claude/agents/pleno.md
+index c5c3f2d..855c8c5 100644
+--- a/pecas/claude/agents/pleno.md
++++ b/pecas/claude/agents/pleno.md
+@@ -42,6 +42,8 @@ Os MCPs da lista `tools:` são os do template `pecas/mcp/mcp.json`; ajustar aos
+ 8. **Nada fora do critério.** O que parecer faltar vai a `RESTA`.
+ 9. **Cada restrição do `Decidir:` vira teste antes do código.**
+ 10. **Teste existente muda o ambiente, nunca o que prova.**
++11. **Orçamento:** seu teto é de 60 respostas, ou o que o prompt der na linha `Orçamento:`, o que for menor. O teto encerra o agente sem relatório, e o que ele fez some do retorno. Conte as respostas; ao chegar a 54 (90%), pare e entregue o que tem, no formato de `## Retorno`, com `STATUS: bloqueado` e `orçamento` na primeira linha de `RESTA`, seguido do que falta. Leituras e buscas independentes vão na mesma resposta.
++12. **Busca que passa:** `grep -rn` na raiz do projeto é barrado, porque o log da trava em `.claude/hooks/` cai na regra de ler `*.log`. Busque com `git grep -n`, ou com `grep -rn --exclude-dir=.claude`.
+ 
+ ## Retorno
+ 
+diff --git a/pecas/claude/hooks/aviso-contexto.py b/pecas/claude/hooks/aviso-contexto.py
+index 7166377..93583c6 100755
+--- a/pecas/claude/hooks/aviso-contexto.py
++++ b/pecas/claude/hooks/aviso-contexto.py
+@@ -199,10 +199,15 @@ def planos_escritos(linhas, cwd):
+     return planos
+ 
+ 
++# Familias que o hook reconhece mas para as quais nao emite o aviso de troca de modelo: nao ha degrau nem preco
++# conhecidos (instalador/modelos.py, SEM_DEGRAU). Tratadas como a familia desconhecida, que sempre calou.
++FAMILIAS_SEM_AVISO = ("fable",)
++
++
+ def familia(modelo):
+-    """Opus, Sonnet ou Haiku, pelo que o id do modelo contem; outro id, None."""
++    """Opus, Sonnet, Haiku ou Fable, pelo que o id do modelo contem; outro id, None."""
+     m = str(modelo or "").lower()
+-    for nome in ("opus", "sonnet", "haiku"):
++    for nome in ("opus", "sonnet", "haiku", "fable"):
+         if nome in m:
+             return nome
+     return None
+@@ -416,7 +421,9 @@ def regravacao(antes, depois, amarelo):
+     if intervalo > TTL_MINUTOS[ttl] * 60:
+         return f"pausa:{b['ts']}", texto_pausa(int(intervalo) // 60, rew // 1000, TEMPO[ttl], valor)
+     novo = familia(b["modelo"])
+-    if a["modelo"] == b["modelo"] or novo is None:
++    if novo is None or novo in FAMILIAS_SEM_AVISO:  # familia desconhecida ou sem aviso: a saida de sempre, nenhuma
++        return None
++    if a["modelo"] == b["modelo"]:
+         return None
+     return (f"troca:{b['ts']}",
+             texto_troca(novo.capitalize(), rew // 1000, valor, b["ctx"], a["modelo"], b["modelo"]))
+@@ -481,6 +488,10 @@ def main():
+         if partes:
+             print(json.dumps({"systemMessage": "\n".join(partes)}))
+         return
++    # Notificacao de tarefa em segundo plano nao e pedido do usuario: o additionalContext dela so repete o
++    # aviso, sem ninguem a quem delegar. Sem o campo prompt no evento, vale o comportamento de sempre.
++    if not pedido_do_usuario({"type": "user", "message": {"content": e.get("prompt") or ""}}):
++        return
+     if ctx <= amarelo:
+         return
+     n = ctx // 1000
+diff --git a/pecas/claude/hooks/aviso-contexto.test.py b/pecas/claude/hooks/aviso-contexto.test.py
+index 80ea2d7..e3045b2 100755
+--- a/pecas/claude/hooks/aviso-contexto.test.py
++++ b/pecas/claude/hooks/aviso-contexto.test.py
+@@ -73,13 +73,13 @@ def ha(minutos):
+     return (datetime.now(timezone.utc) - timedelta(minutes=minutos)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+ 
+ 
+-def chamada(caminho=None, entrada=None, janela=None, evento="Stop", sessao=None, temp=None, cwd=None):
++def chamada(caminho=None, entrada=None, janela=None, evento="Stop", sessao=None, temp=None, cwd=None, prompt="x"):
+     """Uma chamada do hook. Cada caso ganha a sua conversa (session_id único), salvo quando passa `sessao`
+     para repetir a mesma. O TMPDIR é um diretório do teste: a memória do hook não toca o /tmp real. O cwd do
+     evento é o diretório do teste (sem docs/plans), salvo quando passa `cwd`."""
+     e = {"session_id": sessao or uuid.uuid4().hex, "hook_event_name": evento, "cwd": cwd or TEMP}
+     if evento == "UserPromptSubmit":
+-        e["prompt"] = "x"
++        e["prompt"] = prompt
+     if evento is None:
+         del e["hook_event_name"]
+     if caminho is not None:
+@@ -227,6 +227,13 @@ with tempfile.TemporaryDirectory() as tmp:
+     conferir("UserPromptSubmit: additionalContext no evento certo, com a delegação",
+              h.get("hookEventName") == "UserPromptSubmit" and "Contexto em 200k" in h.get("additionalContext", "")
+              and "subagente" in h["additionalContext"])
++    notif = chamada(transcript(tmp, "a", 200_000), evento="UserPromptSubmit",
++                    prompt="<task-notification>\n<task-id>t1</task-id>\n<status>completed</status>\n</task-notification>")
++    conferir("UserPromptSubmit: notificação de tarefa em segundo plano não injeta o aviso (saída vazia)",
++             notif == (0, ""))
++    conferir("UserPromptSubmit: o pedido de verdade, depois do cabeçalho da notificação, segue avisando",
++             "Contexto em 200k" in chamada(transcript(tmp, "a", 200_000), evento="UserPromptSubmit",
++                                           prompt="veja o <task-notification> acima e continue")[1])
+     conferir("UserPromptSubmit: o texto ao modelo é o de antes, letra por letra",
+              h.get("additionalContext") == "Contexto em 200k. Delegue toda leitura e execução a subagente "
+              "(spec/roteamento.md, Quem executa) e não leia arquivo inteiro na sessão principal. Não peça /clear "
+diff --git a/pecas/claude/hooks/aviso-lote.py b/pecas/claude/hooks/aviso-lote.py
+index 9deb3cb..2627ec9 100755
+--- a/pecas/claude/hooks/aviso-lote.py
++++ b/pecas/claude/hooks/aviso-lote.py
+@@ -22,6 +22,10 @@ import re
+ import sys
+ import tempfile
+ 
++# Ferramentas de uma chamada so que nao sao o desperdicio que o aviso cobra: buscar a definicao de outra
++# ferramenta, ler notificacao e mandar mensagem a outro agente nao tem outra chamada para ir junto.
++# A resposta cuja unica chamada e uma delas nao conta, e nao zera a sequencia.
++NEUTRAS = {"ToolSearch", "ReadNotifications", "SendMessage"}
+ SEQUENCIA = 3  # respostas seguidas com uma chamada so que disparam o aviso, e depois a cada tantas
+ ESTADO = os.path.join(tempfile.gettempdir(), "claude-aviso-lote")
+ 
+@@ -31,6 +35,8 @@ def main():
+     chamadas = e.get("tool_calls") or []
+     if not chamadas:
+         return
++    if len(chamadas) == 1 and chamadas[0].get("tool_name") in NEUTRAS:
++        return
+     chave = re.sub(r"[^\w-]", "_", f"{e.get('session_id', '')}-{e.get('agent_id') or 'principal'}")
+     arquivo = os.path.join(ESTADO, chave)
+     try:
+diff --git a/pecas/claude/hooks/aviso-lote.test.py b/pecas/claude/hooks/aviso-lote.test.py
+index 260b695..ec28667 100755
+--- a/pecas/claude/hooks/aviso-lote.test.py
++++ b/pecas/claude/hooks/aviso-lote.test.py
+@@ -47,6 +47,18 @@ with tempfile.TemporaryDirectory() as tmp:
+     conferir("a sessão principal segue a dela", "3 respostas" in resposta(tmp, 1)[1])
+     conferir("a sequência avisa de novo a cada três",
+              "6 respostas" in [resposta(tmp, 1) for _ in range(3)][-1][1])
++    # ferramentas neutras: uma chamada só, mas sem outra que possa ir junto
++    def unica(nome, sessao):
++        e = {"session_id": sessao, "hook_event_name": "PostToolBatch", "tool_calls": [{"tool_name": nome, "tool_input": {}, "tool_use_id": "1"}]}
++        p = subprocess.run([sys.executable, HOOK], input=json.dumps(e), capture_output=True, text=True, env={**os.environ, "TMPDIR": tmp})
++        return p.returncode, p.stdout
++    conferir("seis respostas só de ToolSearch, ReadNotifications ou SendMessage não avisam",
++             all(unica(n, "neutras") == (0, "") for n in ("ToolSearch", "ReadNotifications", "SendMessage") * 2))
++    conferir("a neutra não zera a sequência: Bash, neutra, Bash, Bash avisa na terceira de Bash",
++             resposta(tmp, 1, sessao="seq")[1] == "" and unica("ToolSearch", "seq") == (0, "")
++             and resposta(tmp, 1, sessao="seq")[1] == "" and "3 respostas seguidas" in resposta(tmp, 1, sessao="seq")[1])
++    conferir("a ferramenta comum de uma chamada só (Write) segue contando", 
++             [unica("Write", "comum")[1] for _ in range(2)] == ["", ""] and "3 respostas seguidas" in unica("Write", "comum")[1])
+     conferir("entrada quebrada sai com zero e calada", resposta(tmp, 1, entrada="{") == (0, ""))
+ 
+ falhas = [nome for nome, ok in casos if not ok]
+diff --git a/pecas/claude/hooks/safety-net.fixtures.txt b/pecas/claude/hooks/safety-net.fixtures.txt
+index 8bc817a..05abbf7 100644
+--- a/pecas/claude/hooks/safety-net.fixtures.txt
++++ b/pecas/claude/hooks/safety-net.fixtures.txt
+@@ -355,3 +355,54 @@ PASSA php artisan route:list
+ PASSA ls -R src
+ PASSA find src -name '*.vue'
+ PASSA tree -L 2 src
++
++# --- 09/12/2026 (auditoria arquitetural): rm fora das ancoras antigas, rimraf e del-cli, Schema::drop*, push --delete com remoto,
++# --- e os envoltorios com argumento na leitura de arquivo intocavel ---
++BLOQUEIA for d in a b; do rm -rf $d; done
++BLOQUEIA if true; then rm -rf x; fi
++BLOQUEIA (rm -rf x)
++BLOQUEIA { rm -rf x; }
++BLOQUEIA \rm -rf x
++BLOQUEIA command rm -rf x
++BLOQUEIA env rm -rf x
++BLOQUEIA time rm -rf x
++BLOQUEIA nice rm -rf x
++BLOQUEIA timeout 5 rm -rf x
++BLOQUEIA /bin/rm -rf x
++BLOQUEIA busybox rm -rf x
++BLOQUEIA npx rimraf dist
++BLOQUEIA npx -y rimraf dist
++BLOQUEIA pnpm dlx rimraf dist
++BLOQUEIA bunx rimraf dist
++BLOQUEIA yarn rimraf dist
++BLOQUEIA npx del-cli dist
++BLOQUEIA rimraf dist
++BLOQUEIA ./node_modules/.bin/rimraf dist
++PASSA echo "rm -rf x"
++PASSA grep -n 'rm -rf' a.sh
++PASSA git log --grep=rm
++PASSA npm i -D rimraf
++PASSA grep rimraf package.json
++BLOQUEIA php artisan tinker --execute="Schema::dropColumns('t',['a'])"
++BLOQUEIA php artisan tinker --execute="Schema::dropAllTables()"
++BLOQUEIA php artisan tinker --execute="Schema::dropIfExists('t')"
++BLOQUEIA php artisan tinker --execute="Schema::drop('t')"
++PASSA php artisan tinker --execute="Schema::hasColumn('t','a')"
++BLOQUEIA git push origin --delete x
++BLOQUEIA git push origin -d x
++BLOQUEIA git stash drop
++BLOQUEIA git reflog expire --expire=now --all
++BLOQUEIA chmod a+rwx x
++BLOQUEIA history -c
++BLOQUEIA kubectl delete pods --all
++BLOQUEIA php artisan migrate:reset
++PASSA git push origin main
++PASSA git push --dry-run origin main
++BLOQUEIA timeout 5 cat .env
++BLOQUEIA stdbuf -oL cat .env
++BLOQUEIA ionice cat .env
++BLOQUEIA nice -n 5 cat .env
++BLOQUEIA setsid cat .env
++BLOQUEIA doas cat .env
++BLOQUEIA busybox cat .env
++BLOQUEIA env -u X cat .env
+diff --git a/pecas/claude/hooks/safety-net.sh b/pecas/claude/hooks/safety-net.sh
+index 27879d5..2651594 100755
+--- a/pecas/claude/hooks/safety-net.sh
++++ b/pecas/claude/hooks/safety-net.sh
+@@ -21,7 +21,6 @@ BLOCKED_EXIT_CODE=2   # exit 2 = bloqueia a tool call no Claude Code (exit 1 so
+ # registra em spec/regras.md. O resto da politica nao e calibravel: mecanismo ou regra nova se
+ # muda no prumo, nunca nesta copia.
+ CONF="$(dirname "$0")/safety-net.conf"
+-[ -f "$CONF" ] && . "$CONF"
+ 
+ # ============================================
+ # EXTRAIR COMANDO DO JSON DE ENTRADA (parser real, nao regex/sed)
+@@ -43,7 +42,10 @@ rotacionar_log() {
+ log_action() {
+     local action="$1" reason="$2"
+     rotacionar_log
+-    printf '[%s] %s: REASON=%s CMD=%s\n' "$(date -Iseconds)" "$action" "$reason" "$CMD" >> "$LOG_FILE" 2>/dev/null
++    local agora
++    agora="$(date '+%Y-%m-%dT%H:%M:%S%z' 2>/dev/null)"
++    agora="${agora%??}:${agora#"${agora%??}"}"   # -0300 vira -03:00, como o date -Iseconds do GNU
++    printf '[%s] %s: REASON=%s CMD=%s\n' "$agora" "$action" "$reason" "$CMD" >> "$LOG_FILE" 2>/dev/null
+ }
+ 
+ block() {
+@@ -53,6 +55,16 @@ block() {
+     exit "$BLOCKED_EXIT_CODE"
+ }
+ 
++# O conf e carregado aqui, depois do block(), porque conf que quebra barra com mensagem. Um subshell
++# o confere antes: sob `set -u` uma variavel que nao existe, ou um `exit`, derrubava o hook com saida 1,
++# que o Claude Code trata como erro e deixa a chamada passar; erro de sintaxe so fazia o `.` falhar e
++# o hook seguia sem o conf. O `bash -n` pega a sintaxe, o subshell pega o resto. Quem barra e a trava, nunca o conf.
++if [ -f "$CONF" ]; then
++    ERRO_CONF="$(bash -n "$CONF" 2>&1 && { ( set -u; . "$CONF"; exit 0 ) 2>&1 >/dev/null; })" || ERRO_CONF="${ERRO_CONF:-saida diferente de 0}"
++    [ -n "$ERRO_CONF" ] && block "safety-net.conf com erro, a trava nao sabe o que calibrar: corrigir ou apagar $CONF (${ERRO_CONF%%$'\n'*})"
++    . "$CONF"
++fi
++
+ # Trava que libera quando falha parece cobertura. Sem python3, ou com entrada que nao e um JSON com
+ # tool_name, a trava nao sabe o que conferir: barra, e o motivo diz o que fazer.
+ command -v python3 >/dev/null 2>&1 \
+@@ -107,8 +119,48 @@ LONGAS_COM_ARG = {
+ }
+ # Palavra de controle do shell que antecede o comando ("do git grep", "then cat", "{ cat"):
+ # sem tira-la, o comando de dentro de um loop, de um if ou de um grupo nao seria visto.
+-PREFIXOS = {"sudo", "command", "builtin", "exec", "nice", "nohup", "time", "env",
++PREFIXOS = {"sudo", "command", "builtin", "exec", "nice", "nohup", "time", "env", "setsid", "busybox",
+             "do", "then", "else", "elif", "if", "while", "until", "{", "!"}
++# Os que levam opcao ou argumento antes do comando (a mesma tabela do juiz do git, mais abaixo): sem
++# consumi-los, "timeout 5 cat .env" e "nice -n 5 cat .env" liam o .env sem o juiz ver o cat.
++ENVOLTORIOS = {
++    "timeout": ({"-s", "-k"}, {"--signal", "--kill-after"}, 1),
++    "stdbuf": ({"-i", "-o", "-e"}, {"--input", "--output", "--error"}, 0),
++    "ionice": ({"-c", "-n", "-p", "-P", "-u", "-t"}, {"--class", "--classdata", "--pid", "--pgid", "--uid"}, 0),
++    "nice": ({"-n"}, {"--adjustment"}, 0),
++    "time": ({"-f", "-o"}, {"--format", "--output"}, 0),
++    "doas": ({"-u", "-C"}, set(), 0),
++}
++
++def sem_prefixos(palavras):
++    while palavras:
++        p = palavras[0]
++        if p in ENVOLTORIOS:
++            curtas, longas, soltos = ENVOLTORIOS[p]
++            i = 1
++            while i < len(palavras):
++                a = palavras[i]
++                if a == "--":
++                    i += 1
++                    break
++                if a.startswith("--"):
++                    i += 1 if "=" in a or a not in longas else 2
++                elif a.startswith("-") and len(a) > 1:
++                    i += 2 if a in curtas else 1
++                else:
++                    break
++            palavras = palavras[min(i + soltos, len(palavras)):]
++        elif p == "env":
++            i = 1
++            while i < len(palavras) and (palavras[i].startswith("-") or re.fullmatch(r"\w+=.*", palavras[i])):
++                i += 2 if palavras[i] in ("-u", "-C", "-S") else 1
++            palavras = palavras[i:]
++        elif p in PREFIXOS or re.fullmatch(r"\w+=.*", p):
++            palavras = palavras[1:]
++        else:
++            break
++    return palavras
++
+ GREPS = {"grep", "egrep", "fgrep"}
+ # O git grep le pelo pathspec, sem operando de caminho. Do git, as opcoes globais que
+ # consomem o argumento seguinte (o -C e diretorio e tem tratamento a parte) e as que mudam
+@@ -252,8 +304,7 @@ def lidos_pelo_bash(comando, cwd):
+     lidos, buscas, greps = [], [], []
+     for palavras, entradas in segmentos:
+         lidos += [(e, cwd) for e in entradas if e]
+-        while palavras and (palavras[0] in PREFIXOS or re.fullmatch(r"\w+=.*", palavras[0])):
+-            palavras = palavras[1:]
++        palavras = sem_prefixos(palavras)
+         if not palavras:
+             continue
+         nome, args = os.path.basename(palavras[0]), palavras[1:]
+@@ -739,8 +790,8 @@ def copia_do_kit(diretorio):
+     return KITS[diretorio]
+ 
+ SEPARADORES = set("();|&")
+-PREFIXOS = {"sudo", "command", "builtin", "exec", "nohup", "do", "then",
+-            "else", "elif", "if", "while", "until", "{", "!"}
++PREFIXOS = {"sudo", "command", "builtin", "exec", "nice", "nohup", "time", "env", "setsid", "busybox",
++            "do", "then", "else", "elif", "if", "while", "until", "{", "!"}
+ # Prefixo que roda o comando seguinte com argumentos proprios: o git que vem depois dele continua sendo o
+ # git. Por prefixo: as opcoes (curta e longa) que levam valor, e quantos argumentos soltos ele consome
+ # antes do comando (o timeout leva a duracao).
+@@ -750,6 +801,7 @@ ENVOLTORIOS = {
+     "ionice": ({"-c", "-n", "-p", "-P", "-u", "-t"}, {"--class", "--classdata", "--pid", "--pgid", "--uid"}, 0),
+     "nice": ({"-n"}, {"--adjustment"}, 0),
+     "time": ({"-f", "-o"}, {"--format", "--output"}, 0),
++    "doas": ({"-u", "-C"}, set(), 0),
+ }
+ ATRIBUICAO = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
+ AMBIENTE_GIT = re.compile(r"GIT_(CONFIG_[A-Z0-9_]*|DIR|WORK_TREE)=")
+@@ -824,10 +876,10 @@ def processa(seg, est):
+     i, local = 0, None
+     while i < len(seg):
+         p = seg[i]
+-        if p in PREFIXOS or ATRIBUICAO.match(p):
+-            i += 1
+-        elif p in ENVOLTORIOS:
++        if p in ENVOLTORIOS:
+             i = pula_envoltorio(seg, i)
++        elif p in PREFIXOS and p != "env" or ATRIBUICAO.match(p):
++            i += 1
+         elif p == "env":
+             i += 1
+             while i < len(seg) and (seg[i].startswith("-") or ATRIBUICAO.match(seg[i])):
+@@ -1219,7 +1271,7 @@ check 'git[[:space:]]+checkout[[:space:]]+\.' "git checkout . - descarta todas a
+ check 'git[[:space:]]+restore([[:space:]]+--staged)?[[:space:]]+\.' "git restore . - descarta/remove alteracoes locais em massa"
+ check 'git[[:space:]]+restore[[:space:]]+--source=' "git restore --source - restaura de outro commit, pode sobrescrever"
+ check 'git[[:space:]]+clean[[:space:]]+-[a-z]*[fd]' "git clean -f/-fd/-fdx - remove arquivos nao rastreados em massa"
+-check 'git[[:space:]]+push[[:space:]]+--delete' "git push --delete - deleta ref remota"
++check 'git[[:space:]]+push[[:space:]]+([^;|&]*[[:space:]])?(--delete|-d)\b' "git push --delete - deleta ref remota"
+ check 'git[[:space:]]+branch[[:space:]]+-d\b' "git branch -D - deleta branch com commits nao mergeados"
+ check 'git[[:space:]]+stash[[:space:]]+drop' "git stash drop - deleta stash com trabalho em progresso"
+ check 'git[[:space:]]+stash[[:space:]]+clear' "git stash clear - deleta todas as stashes"
+@@ -1243,20 +1295,36 @@ fi
+ # mesmo argumento (-[a-z]*r[a-z]*f), entao "rm -r -f x" e "xargs rm -f" passavam batido.
+ # Aqui os flags sao coletados por invocacao de rm, com as formas longas expandidas,
+ # e bloqueia quando r e f aparecem juntos, nao importa como foram escritos.
+-rm_recursivo_forcado() {
+-    printf '%s' "$ANALISADO_LOWER" | python3 -c '
++# Posicao de comando, uma definicao para o rm, o rimraf e o shred (o rm usava so ^ ; | & ` $( e xargs -exec, e
++# perdia o for/if/(/{, o \rm, o command/env/time/nice/timeout e o /bin/rm). A regra, herdada do shred:
++# inicio de linha, depois de ; | & ( { ` $( ou then/do/else/!, depois de -exec, dentro de sh -c "...",
++# e atras de wrapper (xargs, sudo, env, command, busybox, timeout...) com opcoes e VAR=valor no meio.
++POSICAO_PY='
+ import re, sys
+ texto = sys.stdin.read()
+-# Cada invocacao de rm: inicio de linha, ou depois de separador de comando, ou via xargs/exec.
+-for m in re.finditer(r"(?:^|[\n;|&`]|\$\(|\bxargs\s+(?:-[^\s]+\s+)*|-exec\s+)\s*rm\b", texto):
++sep = (r"(?:^|[\n;|&`({]|\$\(|(?<!\S)!|\b(?:then|do|else|elif|if|while|until)\s"
++       r"|-(?:exec|execdir|ok|okdir)\s|\b(?:ba|z|da|k)?sh\s+(?:-\S+\s+)*-[a-z]*c\s+[\"\x27])")
++embrulho = (r"(?:\b(?:xargs|sudo|doas|env|command|builtin|exec|nohup|time|nice|ionice|timeout|stdbuf|setsid|busybox)\s+"
++            r"(?:-\S+\s+(?:[^-\s]\S*\s+)?|\S+=\S*\s+|[0-9][0-9a-z.]*\s+)*)*")
++def nome(n):
++    return r"[\"\x27\\]?(?:[^\s;|&\"\x27`()]*/)?[\"\x27]?" + n + r"[\"\x27]?(?=[\s;|&)\"\x27`<>]|$)"
++def em_comando(n, via_pacote=""):
++    return re.search(sep + r"\s*" + embrulho + via_pacote + nome(n), texto) is not None
++'
++rm_recursivo_forcado() {
++    printf '%s' "$ANALISADO_LOWER" | python3 -c "$POSICAO_PY"'
++fins = {m.end() for m in re.finditer(sep + r"\s*" + embrulho + nome("rm"), texto)}
++# O que ja barrava, intacto: so se soma (o rm.sh/rm-x de antes continua visto).
++fins |= {m.end() for m in re.finditer(r"(?:^|[\n;|&`]|\$\(|\bxargs\s+(?:-[^\s]+\s+)*|-exec\s+)\s*rm\b", texto)}
++for fim in sorted(fins):
+     flags = set()
+-    for tok in texto[m.end():].split():
++    for tok in texto[fim:].split():
+         if tok.startswith("--"):
+-            nome = tok[2:]
+-            if "recursive".startswith(nome) and nome: flags.add("r")
+-            elif "force".startswith(nome) and nome: flags.add("f")
+-            elif nome == "no-preserve-root": flags.add("r"); flags.add("f")
+-            elif nome == "": break          # "--" encerra os flags
++            nome_longo = tok[2:]
++            if "recursive".startswith(nome_longo) and nome_longo: flags.add("r")
++            elif "force".startswith(nome_longo) and nome_longo: flags.add("f")
++            elif nome_longo == "no-preserve-root": flags.add("r"); flags.add("f")
++            elif nome_longo == "": break          # "--" encerra os flags
+             else: continue
+         elif tok.startswith("-") and len(tok) > 1:
+             flags.update(c for c in tok[1:] if c.isalpha())
+@@ -1267,9 +1335,20 @@ for m in re.finditer(r"(?:^|[\n;|&`]|\$\(|\bxargs\s+(?:-[^\s]+\s+)*|-exec\s+)\s*
+ sys.exit(1)
+ ' 2>/dev/null
+ }
++# rimraf e del-cli sao rm -rf com outro nome: em posicao de comando, direto ou por npx, bunx, pnpm dlx,
++# yarn. "npm i -D rimraf" e "grep rimraf package.json" nao sao posicao de comando e passam.
++rimraf_em_comando() {
++    printf '%s' "$ANALISADO_LOWER" | python3 -c "$POSICAO_PY"'
++pacote = r"(?:\b(?:npx|bunx|pnpx)\s+|\b(?:pnpm|yarn|npm|bun)\s+(?:(?:dlx|exec|x)\s+)?)?(?:-\S+\s+)*"
++sys.exit(0 if em_comando("(?:rimraf|del-cli)", pacote) else 1)
++' 2>/dev/null
++}
+ if rm_recursivo_forcado; then
+     block "rm recursivo e forcado - remove diretorio inteiro sem confirmacao"
+ fi
++if rimraf_em_comando; then
++    block "rimraf/del-cli - rm -rf com outro nome, remove diretorio inteiro sem confirmacao"
++fi
+ # --- PAYLOAD DE INTERPRETADOR ---
+ # O hook le o TEXTO do comando. Ate 02/09/2026 nenhuma regra olhava dentro do payload
+ # de um interpretador, entao um heredoc de python que apagasse arquivo passava inteiro
+@@ -1316,15 +1395,8 @@ check '\bdd[[:space:]].*if=' "dd - escrita em baixo nivel no disco"
+ # Sobra falso positivo se o separador estiver dentro de aspas ("a; shred"): o erro e para
+ # o lado seguro. O que apaga de verdade continua barrado.
+ shred_em_comando() {
+-    printf '%s' "$ANALISADO_LOWER" | python3 -c '
+-import re, sys
+-texto = sys.stdin.read()
+-sep = (r"(?:^|[\n;|&`({]|\$\(|(?<!\S)!|\b(?:then|do|else|elif|if|while|until)\s"
+-       r"|-(?:exec|execdir|ok|okdir)\s|\b(?:ba|z|da|k)?sh\s+(?:-\S+\s+)*-[a-z]*c\s+[\"\x27])")
+-embrulho = (r"(?:\b(?:xargs|sudo|doas|env|command|builtin|exec|nohup|time|nice|ionice|timeout|stdbuf|setsid)\s+"
+-            r"(?:-\S+\s+(?:[^-\s]\S*\s+)?|\S+=\S*\s+|[0-9][0-9a-z.]*\s+)*)*")
+-nome = r"[\"\x27\\]?(?:[^\s;|&\"\x27`()]*/)?[\"\x27]?shred[\"\x27]?(?=[\s;|&)\"\x27`<>]|$)"
+-sys.exit(0 if re.search(sep + r"\s*" + embrulho + nome, texto) else 1)
++    printf '%s' "$ANALISADO_LOWER" | python3 -c "$POSICAO_PY"'
++sys.exit(0 if em_comando("shred") else 1)
+ ' 2>/dev/null
+ }
+ if shred_em_comando; then
+@@ -1367,7 +1439,7 @@ check '\balter[[:space:]]+(table|index|view|sequence)\b.*\brename\b' "ALTER ...
+ # Mesmas acoes pela camada do ORM, que o regex de SQL nao alcanca.
+ check '->[[:space:]]*(force)?delete\(' "->delete() / ->forceDelete() - remove registro pelo ORM"
+ check '->[[:space:]]*truncate\(' "->truncate() - esvazia a tabela pelo ORM"
+-check '\bschema::[[:space:]]*(drop|dropifexists|dropcolumn)\b' "Schema::drop - remove estrutura pelo ORM"
++check '\bschema::[[:space:]]*drop[a-z]*\b' "Schema::drop* - remove estrutura pelo ORM (drop, dropIfExists, dropColumns, dropAllTables...)"
+ check '\bdb::[[:space:]]*unprepared\(' "DB::unprepared - executa SQL cru sem bind, caminho comum de DDL"
+ 
+ # --- LARAVEL/PHP DESTRUTIVO ---
+diff --git a/pecas/claude/hooks/safety-net.test.sh b/pecas/claude/hooks/safety-net.test.sh
+index d340190..2a4376b 100755
+--- a/pecas/claude/hooks/safety-net.test.sh
++++ b/pecas/claude/hooks/safety-net.test.sh
+@@ -174,6 +174,26 @@ conf_caso BLOQUEIA "php artisan migrate:fresh"
+ conf_caso BLOQUEIA "php artisan migrate:rollback"
+ conf_caso BLOQUEIA "php artisan db:wipe"
+ conf_caso BLOQUEIA "php artisan tinker --execute 'App\Models\MeuModel::factory()->make();'"
++# Conf que quebra barra com mensagem que cita o safety-net.conf (sob set -u, variavel que nao existe e `exit`
++# derrubavam o hook com saida 1, que o Claude Code deixa passar; erro de sintaxe era engolido): em todo caso,
++# ate o `ls`, que a whitelist libera, sai 2.
++for conf_ruim in 'X=$NAO_DEFINIDA' 'exit 1' 'if then fi (' 'exit 9'; do
++    printf '%s\n' "$conf_ruim" > "$CONF_DIR/safety-net.conf"
++    msg="$(printf '%s' '{"tool_name":"Bash","tool_input":{"command":"ls"}}' | SAFETY_NET_LOG="$LOG_TMP" bash "$CONF_DIR/safety-net.sh" 2>&1 >/dev/null)"
++    codigo_real=$?
++    case "$msg" in *safety-net.conf*) cita=1 ;; *) cita=0 ;; esac
++    if [ "$codigo_real" -eq 2 ] && [ "$cita" -eq 1 ]; then
++        PASSOU=$((PASSOU + 1))
++    else
++        FALHOU=$((FALHOU + 1))
++        FALHAS="$FALHAS$(printf '  conf quebrado (%s): esperado saida 2 com o safety-net.conf na mensagem, veio %s\n' "$conf_ruim" "$codigo_real")
++"
++    fi
++done
++# O que o conf valido pode fazer continua: comando que falha no fim nao e erro de conf.
++printf '[ -n "${NAO_EXISTE:-}" ] && BANCO_NASCE_DE_MIGRATION=1\n' > "$CONF_DIR/safety-net.conf"
++conf_caso PASSA "ls"
++conf_caso BLOQUEIA "php artisan migrate"
+ rm -rf "$CONF_DIR"
+ 
+ # ============================================
+diff --git a/pecas/claude/medir-consumo.py b/pecas/claude/medir-consumo.py
+index 6b1c8b2..fbb8ba4 100755
+--- a/pecas/claude/medir-consumo.py
++++ b/pecas/claude/medir-consumo.py
+@@ -20,7 +20,7 @@ pesa o preambulo de cada agente e quanto do trabalho desceu para subagente. Com
+ substitui, para a referencia nao andar sozinha a cada medicao.
+ 
+ Abre o custo pelo que decide: RACIOCINIO da sessao principal por esforco, GRAVACAO (inicio,
+-incremento, regravacao e a causa dela, e a fatia gravada com TTL de 1 h), TAXA DE ACERTO do cache (principal e subagentes, com alerta abaixo do piso), as REGRAVACOES inteiras com a causa e o TTL recomendado, ERROS por classe, LOTE e SAIDA por agente. Campo que uma
++incremento, regravacao e a causa dela, e a fatia gravada com TTL de 1 h), TAXA DE ACERTO do cache (principal e subagentes, com alerta abaixo do piso), as REGRAVACOES inteiras com a causa e o TTL recomendado, ERROS por classe, LOTE e SAIDA por agente, SKILLS (quantas vezes cada skill foi carregada e por quem). Campo que uma
+ versao do Claude Code nao grava cai numa heuristica, nunca numa excecao.
+ 
+ Fora dos runtimes, mede pelo git da mesma janela (bloco QUALIDADE): o retrabalho, que e o fix que
+@@ -264,6 +264,7 @@ def novo(rotulo_ocupacao):
+         "erros_falha_agente": collections.Counter(),  # falha real por agente, a principal incluida
+         "agentes": collections.defaultdict(collections.Counter),  # chamadas e saida por agente, a principal incluida
+         "ferr_agente": collections.defaultdict(collections.Counter),  # ferramentas por resposta, por agente
++        "skills": collections.defaultdict(collections.Counter),  # invocacoes da ferramenta Skill: skill -> agente -> vezes (so o Claude Code)
+         "grav": collections.Counter(),  # US$ de gravacao por (principal|subagentes, inicio|incremento|regravacao)
+         "grav_tok": collections.Counter(),  # tokens gravados por (grupo, total|1h): o TTL que o Claude Code escolheu
+         "regrav": collections.Counter(),  # US$ de regravacao por causa
+@@ -500,6 +501,7 @@ def medir_claude(desde, so_sessao=None):
+     so_sessao: prefixo do id; so a sessao dele e os subagentes dela entram."""
+     d = novo("tokens estimados x chamadas seguintes")
+     contados = set()  # tool_use_id de erro ja somado: o transcript repete o bloco, e o id e unico no mundo
++    skills_vistas = set()  # tool_use_id de Skill ja somado, pelo mesmo motivo
+     for fp in sorted({fp for d in (DIR, DIR_ANTIGO) for fp in glob.glob(os.path.join(d, "**", "*.jsonl"), recursive=True)}):
+         sub = f"{os.sep}subagents{os.sep}" in fp
+         # O subagente soma na sessao que o chamou: <sessao>/subagents/agent-*.jsonl
+@@ -622,6 +624,9 @@ def medir_claude(desde, so_sessao=None):
+                     por_id[m.get("id")] += 1
+                     nomes[b.get("id")] = b.get("name")
+                     comandos[b.get("id")] = (b.get("input") or {}).get("command")
++                    if b.get("name") == "Skill" and b.get("id") not in skills_vistas:
++                        skills_vistas.add(b.get("id"))
++                        d["skills"][(b.get("input") or {}).get("skill") or "?"][quem_agente] += 1
+                     tok = escrita(b) / CHARS_POR_TOKEN
+                     d["ocupacao"][f"comando:{b.get('name')}"] += tok * restantes
+                     d["ocup_agente"][quem_agente] += tok * restantes
+@@ -1018,6 +1023,12 @@ def resumir(titulo, d, dias, meta_delegacao=True):
+                       ) if len(por_ag) > 1 else ""
+     print(f"LOTE {lote:.1f}% das respostas com 1 ferramenta, meta abaixo de {META_LOTE}%"
+           f"{' VIOLADA: chamadas independentes vao na mesma resposta' if lote >= META_LOTE else ''} ({dist}){ag_lote}")
++    if d["skills"]:  # linha nova: so aparece com invocacao de skill, e nao mexe nas de hoje
++        total = sum(sum(c.values()) for c in d["skills"].values())
++        itens = sorted(d["skills"].items(), key=lambda kv: (-sum(kv[1].values()), kv[0]))
++        print(f"SKILLS {total} carregadas: " + " | ".join(
++            f"{nome} {sum(c.values())} (" + ", ".join(f"{ag} {v}" for ag, v in sorted(c.items(), key=lambda kv: (-kv[1], kv[0]))) + ")"
++            for nome, c in itens[:6]) + (f" | mais {len(itens) - 6}" if len(itens) > 6 else ""))
+     if meta_delegacao:
+         print(f"DELEGACAO {delegacao:.1f}% das chamadas em subagente ({d['sub']}/{n}), meta {META_DELEGACAO}%"
+               + (" VIOLADA: tarefa fechada vai para o executor barato do roteamento.md"
+diff --git a/pecas/claude/medir-consumo.test.py b/pecas/claude/medir-consumo.test.py
+index 16f959d..087bfb7 100755
+--- a/pecas/claude/medir-consumo.test.py
++++ b/pecas/claude/medir-consumo.test.py
+@@ -969,6 +969,38 @@ with tempfile.TemporaryDirectory() as tmp:
+              and "regravacao por pausa 35.0% -> 35.0%" in medidor.delta(m8, m8)
+              and "gravacao a 1 h na principal 58.5% -> 58.5%" in medidor.delta(m8, m8))
+ 
++    # SKILLS: as invocações da ferramenta Skill, por skill e por agente, numa linha nova
++    home10 = os.path.join(tmp, "home10")
++    raiz10 = os.path.realpath(os.path.join(tmp, "skills"))
++    os.makedirs(os.path.join(raiz10, ".claude"))
++    pasta10 = os.path.join(home10, ".claude", "projects", re.sub(r"[^A-Za-z0-9]", "-", raiz10))
++    sess10 = "cccccccc-0000-0000-0000-000000000000"
++    os.makedirs(os.path.join(pasta10, sess10, "subagents"))
++    u10 = uso(100_000, 0, 1_000, 500)
++    principal10 = [
++        linha("s1", "claude-opus-5-5", u10, {"type": "tool_use", "id": "sk1", "name": "Skill", "input": {"skill": "spec"}}, ts=agora(1)),
++        # o mesmo bloco repetido no transcript conta uma vez
++        linha("s1", "claude-opus-5-5", u10, {"type": "tool_use", "id": "sk1", "name": "Skill", "input": {"skill": "spec"}}, ts=agora(1)),
++        linha("s2", "claude-opus-5-5", u10, {"type": "tool_use", "id": "sk2", "name": "Skill", "input": {"skill": "spec"}}, ts=agora(1)),
++        linha("s3", "claude-opus-5-5", u10, {"type": "tool_use", "id": "sk3", "name": "Skill", "input": {"skill": "inventario"}}, ts=agora(1)),
++        # outra ferramenta, e Skill sem o nome no input: so a segunda conta, como `?`
++        linha("s4", "claude-opus-5-5", u10, {"type": "tool_use", "id": "sk4", "name": "Bash", "input": {"skill": "spec"}}, ts=agora(1)),
++        linha("s5", "claude-opus-5-5", u10, {"type": "tool_use", "id": "sk5", "name": "Skill", "input": {}}, ts=agora(1)),
++    ]
++    etapa10 = [linha("e1", "claude-sonnet-5-5", u10, {"type": "tool_use", "id": "ske", "name": "Skill", "input": {"skill": "spec"}}, True, ts=agora(1))]
++    with open(os.path.join(pasta10, sess10 + ".jsonl"), "w") as f:
++        f.write("\n".join(principal10) + "\n")
++    with open(os.path.join(pasta10, sess10, "subagents", "agent-e.jsonl"), "w") as f:
++        f.write("\n".join(etapa10) + "\n")
++    with open(os.path.join(pasta10, sess10, "subagents", "agent-e.meta.json"), "w") as f:
++        json.dump({"agentType": "etapa"}, f)
++    r10 = rodar(home10, raiz10, "--dias", "7")
++    l_sk = next((l for l in r10.splitlines() if l.startswith("SKILLS")), "")
++    conferir("SKILLS: conta cada invocação da ferramenta Skill uma vez, por skill e por agente",
++             l_sk == "SKILLS 5 carregadas: spec 3 (principal 2, etapa 1) | ? 1 (principal 1) | inventario 1 (principal 1)")
++    conferir("SKILLS: sem invocação de skill, a linha não aparece e a saída de hoje não muda",
++             not any(l.startswith("SKILLS") for l in claude.splitlines()) and not any(l.startswith("SKILLS") for l in opencode.splitlines()))
++
+     # Campo ausente numa versão do Claude Code: a heurística responde, e nada quebra
+     home9 = os.path.join(tmp, "home9")
+     raiz9 = os.path.realpath(os.path.join(tmp, "sem_campos"))
+diff --git a/pecas/opencode/agents/condutor.md b/pecas/opencode/agents/condutor.md
+index 8058064..7759c41 100644
+--- a/pecas/opencode/agents/condutor.md
++++ b/pecas/opencode/agents/condutor.md
+@@ -31,6 +31,8 @@ Ler só o que o laço usa:
+ 2. **Para só no que a condução manda parar** (ver "Paradas" abaixo). Fora disso, segue até fechar a fase.
+ 3. **Nada fora do critério.** O que parecer faltar vai a `RESTA`.
+ 4. **Reportar, jamais editar a `spec/`:** quem pergunta ao usuário e atualiza é o agente principal.
++5. **Orçamento:** seu teto é de 60 respostas, ou o que o prompt der na linha `Orçamento:`, o que for menor. O teto encerra o agente sem relatório, e o que ele fez some do retorno. Conte as respostas; ao chegar a 54 (90%), pare e entregue o que tem, no formato de `## Retorno`, com `STATUS: limite`, `orçamento` e a linha `retomar` em `RESTA`: cada tarefa já é commit, e a sessão me manda de novo, com a linha `retomar`. Leituras e buscas independentes vão na mesma resposta.
++6. **Busca que passa:** `grep -rn` na raiz do projeto é barrado, porque o log da trava em `.claude/hooks/` cai na regra de ler `*.log`. Busque com `git grep -n`, ou com `grep -rn --exclude-dir=.claude`.
+ 
+ ## O laço
+ 
+diff --git a/pecas/opencode/agents/etapa.md b/pecas/opencode/agents/etapa.md
+index a309822..594b86b 100644
+--- a/pecas/opencode/agents/etapa.md
++++ b/pecas/opencode/agents/etapa.md
+@@ -53,6 +53,8 @@ Não repetida aqui, porque duplicata deriva em silêncio. Ler antes de executar:
+ 15. **Achado de outra frente.** Todo achado que toca arquivo, contrato ou regra de outra frente, bloqueie ou não, vira comunicado. `sh spec/_fontes/frentes.sh dono <arquivo>` diz a frente dona (a terceira coluna da saída); para contrato ou regra, a frente que o fixa. `sh spec/_fontes/frentes.sh comunicar <frente> <texto>` grava a entrada e imprime o id, que vai ao `OUTRA FRENTE:`. A entrada entra no commit da tarefa que a achou, junto com o `[concluida]`. O `OUTRA FRENTE:` lista todo achado que toca arquivo, contrato ou regra de outra frente, bloqueie ou não, e não só o que bloqueia.
+ 16. **Faixa antes do push.** Sempre, antes de cada `git push` da etapa, inclusive o que leva a correção do CI, `sh spec/_fontes/frentes.sh faixa`. Saída 1: a etapa não empurra, devolve `STATUS: bloqueado` com as linhas da faixa em `RESTA`.
+ 17. **Erro de montagem.** Erro ou conflito na montagem de plano, frente, grafo ou tarefa, achado por você ou devolvido por um worker: parar a tarefa afetada e **não contornar**. Registrar o caso em `## Comunicados` com `sh spec/_fontes/frentes.sh comunicar <frente> <texto>`, no formato que o validador confere; o texto do comunicado começa por `MONTAGEM <classe>:`, com a classe do catálogo `spec/_fontes/erros-de-montagem.md`, ou `nova`, e devolvê-lo em `RESTA` como caso de correção, junto da linha `MONTAGEM: <o que> · <arquivo:linha> · <plano e tarefa envolvidos>` (soma as dos workers). Quem corrige a origem é a sessão, e a tarefa só segue depois disso; as outras tarefas da etapa, que não dependem dela, seguem. O laço (catálogo, checagem, teste) é da sessão: seção "Erro de montagem" da skill.
++18. **Orçamento:** seu teto é de 120 respostas, ou o que o prompt der na linha `Orçamento:`, o que for menor. O teto encerra o agente sem relatório, e o que ele fez some do retorno. Conte as respostas; ao chegar a 108 (90%), pare e entregue o que tem, no formato de `## Retorno`, com `STATUS: limite`, `orçamento` e a linha `retomar` em `RESTA`: cada tarefa já é commit, e a sessão manda de novo a mesma etapa. Leituras e buscas independentes vão na mesma resposta.
++19. **Busca que passa:** `grep -rn` na raiz do projeto é barrado, porque o log da trava em `.claude/hooks/` cai na regra de ler `*.log`. Busque com `git grep -n`, ou com `grep -rn --exclude-dir=.claude`.
+ 
+ ## Retorno
+ 
+diff --git a/pecas/opencode/agents/mecanico.md b/pecas/opencode/agents/mecanico.md
+index 2671167..9e314c7 100644
+--- a/pecas/opencode/agents/mecanico.md
++++ b/pecas/opencode/agents/mecanico.md
+@@ -36,6 +36,8 @@ Não ler `produto.md`, `estado.md`, `glossario.md` nem a skill de inventário: t
+ 7. **Sempre terminar com a linha "o que a spec precisa absorver":** entidade, tabela, coluna, rota, endpoint, perfil, permissão, termo de domínio ou dependência que a tarefa **criou** ou **mudou**. Escrever "nada" se for o caso, nunca omitir a linha. **Reportar, jamais editar a `spec/`:** quem pergunta ao usuário e atualiza é o agente principal.
+ 8. **Nada fora do critério.** O que parecer faltar vai a `RESTA`.
+ 9. **Teste existente muda o ambiente, nunca o que prova.**
++10. **Orçamento:** seu teto é de 30 respostas, ou o que o prompt der na linha `Orçamento:`, o que for menor. O teto encerra o agente sem relatório, e o que ele fez some do retorno. Conte as respostas; ao chegar a 27 (90%), pare e entregue o que tem, no formato de `## Retorno`, com `STATUS: bloqueado` e `orçamento` na primeira linha de `RESTA`, seguido do que falta. Leituras e buscas independentes vão na mesma resposta.
++11. **Busca que passa:** `grep -rn` na raiz do projeto é barrado, porque o log da trava em `.claude/hooks/` cai na regra de ler `*.log`. Busque com `git grep -n`, ou com `grep -rn --exclude-dir=.claude`.
+ 
+ ## Retorno
+ 
+diff --git a/pecas/opencode/agents/pleno.md b/pecas/opencode/agents/pleno.md
+index eef578e..6439de3 100644
+--- a/pecas/opencode/agents/pleno.md
++++ b/pecas/opencode/agents/pleno.md
+@@ -45,6 +45,8 @@ Nome exato de classe, componente ou rota: derivar do código primeiro (a tabela
+ 8. **Nada fora do critério.** O que parecer faltar vai a `RESTA`.
+ 9. **Cada restrição do `Decidir:` vira teste antes do código.**
+ 10. **Teste existente muda o ambiente, nunca o que prova.**
++11. **Orçamento:** seu teto é de 60 respostas, ou o que o prompt der na linha `Orçamento:`, o que for menor. O teto encerra o agente sem relatório, e o que ele fez some do retorno. Conte as respostas; ao chegar a 54 (90%), pare e entregue o que tem, no formato de `## Retorno`, com `STATUS: bloqueado` e `orçamento` na primeira linha de `RESTA`, seguido do que falta. Leituras e buscas independentes vão na mesma resposta.
++12. **Busca que passa:** `grep -rn` na raiz do projeto é barrado, porque o log da trava em `.claude/hooks/` cai na regra de ler `*.log`. Busque com `git grep -n`, ou com `grep -rn --exclude-dir=.claude`.
+ 
+ ## Retorno
+ 
+diff --git a/pecas/spec/SKILL.md b/pecas/spec/SKILL.md
+index 26a055a..302a2fa 100644
+--- a/pecas/spec/SKILL.md
++++ b/pecas/spec/SKILL.md
+@@ -137,7 +137,7 @@ Com grafo validado, a etapa roda assim. Retomando, depois de compactar ou noutra
+ 
+ **Comunicados entre frentes.** Cada frente escreve só no próprio arquivo vivo, na seção `## Comunicados`, na subseção `### Frente <n>` dela (num plano de um dev só, sem subseção): entradas datadas, sempre com prova (arquivo:linha, ou comando e saída). Ninguém escreve no arquivo vivo da outra frente. Todo achado que toca arquivo, contrato ou regra de outra frente, bloqueie ou não, vira comunicado; o dono do arquivo sai de `sh spec/_fontes/frentes.sh dono <arquivo>`. A entrada é gravada com `sh spec/_fontes/frentes.sh comunicar <frente|todas> "<texto>"`, que põe o id e a hora: o modelo não digita o id. Cada texto começa por `@<sha curto da base>`, a base sendo `git merge-base HEAD origin/desenv` depois de `git fetch`: todo `arquivo:linha` do texto vale nesse commit (`git show <sha>:<arquivo>`), e citar a seção pelo nome também vale. A mudança própria ainda não enviada cita a seção pelo nome. Se o caso já foi comunicado por outra frente, a entrada é `mesmo caso:` (`comunicar --mesmo <id> "<texto>"`), e não abre caso novo; quem recebe fecha no próprio arquivo vivo com `fechado:` (`comunicar --fechado <id> "<commit ou motivo>"`). Ao fim de cada etapa, depois do rebase, a frente lê essa seção no arquivo vivo da outra e trata o que a afeta antes de seguir; `sh spec/_fontes/frentes.sh comunicados` mostra o que é novo para ela. O arquivo é público como o repositório: não leva dado pessoal, nome de pessoa, instituição, outro projeto, caminho local (pasta pessoal ou do servidor), chave, token, senha nem dado crítico de infraestrutura; se o projeto tem checagem de segredo ou de dado pessoal, ela roda antes do commit. Mensagem direta entre sessões é só complemento, quando houver.
+ 
+-1. **Começar a etapa inteira no mesmo turno**, até o `limite`, um worker por tarefa. O prompt leva `contexto`, `escreve`, `possui`/`le`, `prova`, `verifica` e o ponteiro para `regras.md`/`convencoes.md`; o do `pleno` leva também a linha `Decidir:`, com o `decidir` da tarefa. Fora de `escreve`, o worker não edita; fora do contrato, ele para e reporta. O prompt da sessão cita a fonte por arquivo:linha, sem colar o texto, e confere com `grep` o nome citado (função, classe, rota, arquivo) antes de enviar.
++1. **Começar a etapa inteira no mesmo turno**, até o `limite`, um worker por tarefa. O prompt leva `contexto`, `escreve`, `possui`/`le`, `prova`, `verifica`, a linha `Orçamento:` (respostas até parar e entregar o parcial; o teto encerra o agente sem relatório) e o ponteiro para `regras.md`/`convencoes.md`; o do `pleno` leva também a linha `Decidir:`, com o `decidir` da tarefa. Fora de `escreve`, o worker não edita; fora do contrato, ele para e reporta. O prompt da sessão cita a fonte por arquivo:linha, sem colar o texto, e confere com `grep` o nome citado (função, classe, rota, arquivo) antes de enviar.
+ 2. **Worker não commita.** Ele devolve o diff e a evidência: comando, saída e exit code. "Testes passaram" sem saída é alegação.
+ 3. **Esperar a etapa fechar, integrar e verificar uma vez.** A verificação combinada da etapa é uma só; suíte completa só no gate da etapa e no fim da feature.
+ 4. **Commitar tarefa por tarefa**, um commit atômico por tarefa, com a spec junto e a tarefa marcada `[concluida]` no bloco: é desse status que a retomada lê. A mensagem cita o id da tarefa (`T-NNN`), no cabeçalho ou no corpo: é por ele que o medidor abre o retrabalho por executor.
+diff --git a/pecas/spec/templates/convencoes.md b/pecas/spec/templates/convencoes.md
+index 8654c32..e5687ad 100644
+--- a/pecas/spec/templates/convencoes.md
++++ b/pecas/spec/templates/convencoes.md
+@@ -203,7 +203,8 @@ mesmo push, roda os verificadores da documentação e avisa se divergem, sem bar
+ 
+ Depois, `<PR ou MR>` para `<branch de deploy>`. O check de release do CI fica vermelho se o commit
+ que chega lá não tem tag `v*`; o hook `pre-push` recusa o mesmo caso no push direto. Escape dos
+-hooks: `--no-verify`, o do próprio git.
++hooks: `--no-verify`, o do próprio git. É o escape humano dos hooks: numa cópia do kit, o safety-net
++(`safety-net.sh`) o recusa ao agente, e o comando não roda.
+ 
+ **Título pendente.** Enquanto a versão não sai, o `CHANGELOG.md` tem o título `## Não lançado` no topo, com as entradas desde a última tag. O título da versão (`## X.Y.Z`) só nasce no lançamento, nunca antes.
+ 
+diff --git a/pecas/spec/templates/operacao-barata.md b/pecas/spec/templates/operacao-barata.md
+index 4299144..d44c85b 100644
+--- a/pecas/spec/templates/operacao-barata.md
++++ b/pecas/spec/templates/operacao-barata.md
+@@ -27,7 +27,7 @@ que sustenta cada regra está no `AMBIENTE-IA.md`, seção 3.10.
+    dizer limpar antes da próxima tarefa.
+ 3. **Só o que vai ser lido**, de arquivo e de comando. `sed -n '120,190p'` e `grep -n` antes de
+    `cat`; `--stat` antes do diff inteiro; `| head`, `-q` ou `grep -c` quando a pergunta é sim ou
+-   não; `Read` com `offset`/`limit` em arquivo grande. Leitura de mais de 8 KB na sessão principal
++   não; `Read` com `offset`/`limit` em arquivo grande. Busca na raiz: `git grep -n` (o `grep -rn` na raiz é barrado pelo log da trava). Leitura de mais de 8 KB na sessão principal
+    é do `levantamento`.
+ 4. **Um blob por vez.** O corpo de um arquivo entra no contexto uma vez só: ou pelo `Write`, ou
+    pelo heredoc — nunca os dois. Nada de reler o arquivo depois de editar: se o `Edit` não falhou,
+diff --git a/pecas/spec/templates/roteamento.md b/pecas/spec/templates/roteamento.md
+index 00b5cb3..0a40414 100644
+--- a/pecas/spec/templates/roteamento.md
++++ b/pecas/spec/templates/roteamento.md
+@@ -122,9 +122,9 @@ Decisão por custo; a fonte é o campo `executor:` da tarefa no grafo (formato n
+ 
+ **Subir de degrau é a regra de 1 strike, conduzida por quem chamou o executor (a etapa, ou a sessão sem etapa):** o executor que falha com defeito provado e local (o `verifica` aponta o caso, ou o arquivo e a linha, dentro do `escreve`) ganha uma volta no mesmo degrau, com o defeito; na segunda falha, ou no teto de turnos, sobe. Do leve sobe ao `pleno`, com a linha `Decidir:` nomeando o defeito, nos dois runtimes; o `pleno` que falha leva a `STATUS: bloqueado`, e a sessão decide com o usuário. Anotar em "Calibração".
+ 
+-**Todo executor tem teto de turnos**, no frontmatter do agente: `maxTurns` no Claude Code, `steps` no OpenCode. Worker que bate no teto devolve trabalho parcial, e isso conta como a falha da regra de 1 strike. É o freio do loop: sem ele, quem não converge queima token até alguém interromper. Teto que bate sempre está baixo para o degrau; ajustar e registrar em "Calibração".
++**Todo executor tem teto de turnos**, no frontmatter do agente: `maxTurns` no Claude Code, `steps` no OpenCode. O teto encerra o agente sem relatório: o que ele fez some do retorno, e o runtime não o faz devolver trabalho parcial. Por isso o corpo de cada executor manda parar a 90% do teto e entregar o que tem (`STATUS: bloqueado` e `orçamento` em `RESTA`), e o prompt pode dar um orçamento menor na linha `Orçamento:`. Worker que para pelo orçamento ou bate no teto conta como a falha da regra de 1 strike. É o freio do loop: sem ele, quem não converge queima token até alguém interromper. Teto que bate sempre está baixo para o degrau; ajustar e registrar em "Calibração".
+ 
+-**O prompt do subagente é autossuficiente:** caminhos completos, template de referência, o comando de verificação, e o que está **fora** de escopo. E o ponteiro para `spec/regras.md` e `spec/convencoes.md`. Nunca copiar regra para dentro do prompt: duplicata deriva.
++**O prompt do subagente é autossuficiente:** caminhos completos, template de referência, o comando de verificação, o `Orçamento:` (respostas até parar e entregar o parcial) e o que está **fora** de escopo. E o ponteiro para `spec/regras.md` e `spec/convencoes.md`. Nunca copiar regra para dentro do prompt: duplicata deriva.
+ 
+ **O prompt decide sem escrever o código:** aponta o template (`arquivo:linha`), a assinatura e os passos, e o executor gera o código no modelo barato. Código pronto no prompt é saída do modelo mais caro, paga para o executor só copiar; quando o prompt já teria o código inteiro, a sessão aplica direto, que é a exceção de "Quem executa". Vale para o `pleno` quando ele desce ao `mecanico`.
+ 
+diff --git a/remover.py b/remover.py
+index 7421456..cc4014c 100644
+--- a/remover.py
++++ b/remover.py
+@@ -13,11 +13,9 @@ Saídas: 0 deu certo, com ou sem pendência; 1 falhou; 2 uso errado (sem TTY e s
+ por exemplo); 130 interrompido na confirmação, sem nada apagado.
+ """
+ import argparse
+-import json
+ import os
+ import re
+ import shutil
+-import subprocess
+ import sys
+ import tarfile
+ import tempfile
+@@ -25,34 +23,9 @@ import time
+ 
+ KIT = os.path.dirname(os.path.realpath(__file__))
+ sys.path.insert(0, KIT)  # o instalador/ é do kit, mesmo quando o script é chamado por link
+-from instalador import acoes, problemas, remocao, terminal, ui, versao  # noqa: E402
+-
+-
+-def ler_manifesto():
+-    """O maquina.json do kit. None se não dá para ler."""
+-    try:
+-        with open(os.path.join(KIT, "maquina.json"), encoding="utf-8") as f:
+-            dados = json.load(f)
+-    except (OSError, ValueError):
+-        return None
+-    return dados if isinstance(dados, dict) else None
+-
+-
+-def raiz_git(proj):
+-    """A raiz do repositório do projeto, ou None. O git decide; não se supõe a pasta."""
+-    try:
+-        r = subprocess.run(["git", "-C", proj, "rev-parse", "--show-toplevel"],
+-                           capture_output=True, text=True)
+-    except OSError:
+-        return None
+-    topo = r.stdout.strip()
+-    return os.path.realpath(topo) if r.returncode == 0 and topo else None
+-
+-
+-def caminho_mem(proj):
+-    """A memória do Claude Code do projeto, como o atualizar.py a calcula."""
+-    nome = re.sub(r"[^A-Za-z0-9]", "-", proj)
+-    return os.path.expanduser("~/.claude/projects/" + nome + "/memory")
++from instalador import acoes, problemas, remocao, respostas, terminal, ui, versao  # noqa: E402
++from instalador.borda.fonte import ler_manifesto  # noqa: E402
++from instalador.nucleo.caminhos import caminho_mem  # noqa: E402
+ 
+ 
+ def caminhos_que_saiem(proj, acoes, spec):
+@@ -346,7 +319,7 @@ def main(argv=None):
+                     help="leva junto a memória do runtime (~/.claude/projects/...)")
+     a = ap.parse_args(argv)
+ 
+-    manifesto = ler_manifesto()
++    manifesto = ler_manifesto(KIT)
+     if manifesto is None:
+         return falha("maquina.json do kit não lido em %s: confira se o kit está inteiro" % KIT, 1,
+                      "kit-incompleto")
+@@ -361,7 +334,7 @@ def main(argv=None):
+                      "projeto-invalido")
+ 
+     ctx = {"kit": kit, "proj": proj, "manifesto": manifesto,
+-           "respostas": {"valor": {"runtimes": None}}, "git": raiz_git(proj), "mem": caminho_mem(proj)}
++           "respostas": {"valor": {"runtimes": None}}, "git": respostas.raiz_git(proj), "mem": caminho_mem(proj)}
+     opcoes = {"spec": a.spec, "memoria": a.memoria}
+     acoes_l, pend, contagem = remocao.planejar(ctx, opcoes)
+     n_arquivos, n_pastas = contagem
+diff --git a/testar.sh b/testar.sh
+index dee1921..db81f30 100644
+--- a/testar.sh
++++ b/testar.sh
+@@ -48,6 +48,20 @@ for t in $(git ls-files --cached --others --exclude-standard '*.test.py' '*.test
+   fi
+ done
+ 
++# O portão da versão confere o package.json com as docs que citam prumo@X, o CHANGELOG e a imagem do site.
++# Entre lançamentos, a tag é a própria versão do package.json: pega só divergência de verdade; o publicar
++# roda o mesmo verificador com a tag real.
++VERSAO=$(python3 -I -c 'import json; print(json.load(open("package.json", encoding="utf-8"))["version"])' 2>/dev/null)
++saida=$(sh manutencao/verificar-versao.sh "v$VERSAO" 2>&1)
++if [ $? -eq 0 ]; then
++  ok=$((ok + 1))
++  printf 'ok     manutencao/verificar-versao.sh: %s\n' "$saida"
++else
++  falhas="$falhas manutencao/verificar-versao.sh"
++  printf 'FALHA  manutencao/verificar-versao.sh\n'
++  printf '%s\n' "$saida" | sed 's/^/     ! /'
++fi
++
+ if [ -n "$falhas" ]; then
+   echo "testar: $ok verdes, falharam:$falhas"
+   exit 1
+diff --git a/tests/agentes.test.py b/tests/agentes.test.py
+index 3f2947c..18eff4a 100644
+--- a/tests/agentes.test.py
++++ b/tests/agentes.test.py
+@@ -7,6 +7,7 @@ bloco mal fechado. Esta última checagem existe para o gerador poder falhar.
+ """
+ import importlib.util
+ import os
++import re
+ import shutil
+ import subprocess
+ import sys
+@@ -134,6 +135,48 @@ conferir("regra b: o pleno, nos 2 runtimes, traz 'vira teste antes do código':
+ sem_c = [f"{r}/{n}" for r in gerar.RUNTIMES for n in ("mecanico", "pleno") if "nunca o que prova" not in ler(f"pecas/{r}/agents/{n}.md")]
+ conferir("regra c: o mecanico e o pleno, nos 2 runtimes, trazem 'nunca o que prova': " + ", ".join(sem_c), not sem_c)
+ 
++# Orçamento e busca (auditoria 091226): o teto de turnos encerra o agente sem relatório, então os 5 executores
++# longos mandam parar a 90% do teto e entregar o parcial, com o teto do próprio cabeçalho; e ensinam a busca que passa.
++TETO_CHAVE = {"claude": "maxTurns", "opencode": "steps"}
++
++
++def teto_do_cabecalho(runtime, nome):
++    m = re.search(rf"^{TETO_CHAVE[runtime]}: (\d+)$", ler(f"manutencao/agentes/frontmatter/{runtime}/{nome}.yml"), re.M)
++    return int(m.group(1)) if m else None
++
++
++def orcamento_ok(texto, teto):
++    return (f"**Orçamento:** seu teto é de {teto} respostas" in texto and f"ao chegar a {int(teto * 0.9)} (90%)" in texto
++            and "linha `Orçamento:`" in texto and "sem relatório" in texto and "`orçamento`" in texto)
++
++
++def busca_ok(texto):
++    return "**Busca que passa:**" in texto and "`git grep -n`" in texto and "`grep -rn --exclude-dir=.claude`" in texto
++
++
++COM_ORCAMENTO = ("levantamento", "mecanico", "pleno", "etapa", "condutor")
++sem_orc, sem_busca = [], []
++for rt in gerar.RUNTIMES:
++    for n in COM_ORCAMENTO:
++        caminho = f"pecas/{rt}/agents/{n}.md"
++        if not os.path.isfile(os.path.join(RAIZ, caminho)):
++            continue
++        texto = ler(caminho)
++        teto = teto_do_cabecalho(rt, n)
++        if teto is None or not orcamento_ok(texto, teto):
++            sem_orc.append(f"{rt}/{n}")
++        if not busca_ok(texto):
++            sem_busca.append(f"{rt}/{n}")
++conferir("orçamento: levantamento, mecanico, pleno, etapa e condutor mandam parar a 90% do teto do cabeçalho: " + ", ".join(sem_orc), not sem_orc)
++conferir("busca: os mesmos cinco ensinam `git grep -n` e `grep -rn --exclude-dir=.claude`: " + ", ".join(sem_busca), not sem_busca)
++conferir("mutação: o teto errado no corpo reprova o orçamento",
++         not orcamento_ok(ler("pecas/claude/agents/mecanico.md").replace("teto é de 30 respostas", "teto é de 99 respostas"), 30))
++conferir("mutação: sem a busca que passa, a checagem reprova", not busca_ok(ler("pecas/claude/agents/pleno.md").replace("`git grep -n`", "`grep`")))
++conferir("o modelo de prompt da skill e o roteamento pedem a linha `Orçamento:`",
++         "`Orçamento:`" in ler("pecas/spec/SKILL.md") and "`Orçamento:`" in ler("pecas/spec/templates/roteamento.md")
++         and "devolve trabalho parcial" not in ler("pecas/spec/templates/roteamento.md"))
++conferir("a operação barata ensina a busca na raiz por `git grep -n`", "Busca na raiz: `git grep -n`" in ler("pecas/spec/templates/operacao-barata.md"))
++
+ # A descida do pleno e a repetição que volta em RESTA sem subagente aninhado, nos dois runtimes (AC-704, itens 2 e j).
+ DESCIDA = "vai ao subagente `mecanico`, com o arquivo que você escreveu como template"
+ SEM_SUBAGENTE_ANINHADO = ("Onde o runtime não deixa subagente chamar subagente (no OpenCode, a profundidade é 1), "
+diff --git a/tests/doc-comandos.test.py b/tests/doc-comandos.test.py
+new file mode 100644
+index 0000000..5e63ef1
+--- /dev/null
++++ b/tests/doc-comandos.test.py
+@@ -0,0 +1,57 @@
++#!/usr/bin/env python3
++"""Prova que todo `problemas <nome>` citado no CLI e na documentação existe no catálogo.
++
++O nome vale quando o próprio CLI o aceita (problemas.por_id: id ou alias de estado). Cada citação
++que não existe sai como FALHA, com o arquivo e a linha. Uso: python3 tests/doc-comandos.test.py [RAIZ];
++sem RAIZ, testa o kit em que o teste está.
++"""
++import os
++import re
++import sys
++
++AQUI = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
++RAIZ = os.path.realpath(sys.argv[1]) if len(sys.argv) > 1 else AQUI
++sys.path.insert(0, RAIZ)
++
++from instalador import problemas  # noqa: E402
++
++ARQUIVOS = ["bin/prumo.mjs", "PROBLEMAS.md", "README.md", "ATUALIZAR.md", "COMO-REPLICAR.md",
++            "docs/DOCUMENTACAO.md"]
++# A forma do pacote (npx @bsdesenv/prumo[@versão] problemas X), a do comando local (prumo problemas X)
++# e a do motor (problemas.py X).
++CITACOES = [
++    re.compile(r"@bsdesenv/prumo(?:@[\d.]+)?[ \t]+problemas[ \t]+([a-z][a-z0-9-]*)"),
++    re.compile(r"(?<![\w@/-])prumo[ \t]+problemas[ \t]+([a-z][a-z0-9-]*)"),
++    re.compile(r"problemas\.py[ \t]+([a-z][a-z0-9-]*)"),
++]
++
++FALHAS = []
++TOTAL = 0
++
++
++def conferir(nome, ok):
++    global TOTAL
++    TOTAL += 1
++    if not ok:
++        FALHAS.append(nome)
++        print("FALHA  " + nome)
++
++
++achados = set()
++for rel in ARQUIVOS:
++    caminho = os.path.join(RAIZ, rel)
++    if not os.path.isfile(caminho):
++        conferir(f"{rel} existe", False)
++        continue
++    with open(caminho, encoding="utf-8") as f:
++        for n, linha in enumerate(f, 1):
++            for padrao in CITACOES:
++                for m in padrao.finditer(linha):
++                    achados.add((rel, n, m.group(1)))
++
++conferir(f"há citações de `problemas <nome>` (o teste não é vazio): {len(achados)}", len(achados) >= 3)
++for rel, n, nome in sorted(achados):
++    conferir(f"{rel}:{n} `problemas {nome}` existe no catálogo", problemas.por_id(nome) is not None)
++
++print(f"doc-comandos: {TOTAL - len(FALHAS)} passaram, {len(FALHAS)} falharam")
++sys.exit(1 if FALHAS else 0)
+diff --git a/tests/doc-hooks.test.py b/tests/doc-hooks.test.py
+new file mode 100644
+index 0000000..26f5894
+--- /dev/null
++++ b/tests/doc-hooks.test.py
+@@ -0,0 +1,76 @@
++#!/usr/bin/env python3
++"""Prova que a documentação das travas e dos avisos bate com os hooks que o prumo liga.
++
++A fonte é pecas/claude/settings.json: os scripts são os de `.claude/hooks/` nos comandos de hook; o
++statusline fica de fora da conta. Confere, no docs/DOCUMENTACAO.md: a contagem escrita em "instala N
++hooks" (seção 10); o nome de cada script na seção 10; a linha "Hooks do runtime" com as travas pelo nome
++e os avisos pela contagem; e cada script na árvore de `.claude/`. Uso: python3 tests/doc-hooks.test.py [RAIZ].
++"""
++import json
++import os
++import re
++import sys
++
++AQUI = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
++RAIZ = os.path.realpath(sys.argv[1]) if len(sys.argv) > 1 else AQUI
++
++NUMEROS = {w: n for n, w in enumerate(
++    "zero um dois três quatro cinco seis sete oito nove dez onze doze treze catorze quinze".split())}
++NUMEROS["tres"] = 3
++
++FALHAS = []
++TOTAL = 0
++
++
++def conferir(nome, ok):
++    global TOTAL
++    TOTAL += 1
++    if not ok:
++        FALHAS.append(nome)
++        print("FALHA  " + nome)
++
++
++with open(os.path.join(RAIZ, "pecas/claude/settings.json"), encoding="utf-8") as f:
++    cfg = json.load(f)
++comandos = [h.get("command", "") for grupos in cfg.get("hooks", {}).values()
++            for g in grupos for h in g.get("hooks", [])]
++ligados = set(re.findall(r"\.claude/hooks/([\w-]+\.(?:py|sh))", " ".join(comandos)))
++conferir("o settings.json liga hooks", len(ligados) > 0)
++avisos = sorted(n for n in ligados if n.startswith("aviso-"))
++travas = sorted(n for n in ligados if not n.startswith("aviso-"))
++print(f"settings: {len(ligados)} scripts ({len(travas)} travas, {len(avisos)} avisos)")
++
++with open(os.path.join(RAIZ, "docs/DOCUMENTACAO.md"), encoding="utf-8") as f:
++    doc = f.read()
++linhas = doc.splitlines()
++
++partes = doc.split("\n## 10. ", 1)
++conferir("a seção 10 (as travas) existe", len(partes) == 2)
++secao10 = partes[1].split("\n## 11. ", 1)[0] if len(partes) == 2 else ""
++
++m = re.search(r"instala (\w+) hooks no Claude Code", secao10)
++conferir("a seção 10 diz quantos hooks o prumo instala", m is not None)
++if m:
++    conferir(f"a seção 10 diz {len(ligados)} hooks, como o settings.json (diz {m.group(1)})",
++             NUMEROS.get(m.group(1)) == len(ligados))
++
++for nome in sorted(ligados):
++    stem = nome.rsplit(".", 1)[0]
++    conferir(f"{nome} aparece na seção 10", re.search(r"(?<![\w-])" + re.escape(stem) + r"(?![\w-])", secao10) is not None)
++    conferir(f"{nome} aparece na árvore de .claude/", f"hooks/{nome}" in doc)
++
++linha_runtime = next((l for l in linhas if l.startswith("| Hooks do runtime |")), "")
++conferir("a tabela de camadas tem a linha 'Hooks do runtime'", linha_runtime != "")
++for nome in travas:
++    stem = nome.rsplit(".", 1)[0]
++    conferir(f"a linha 'Hooks do runtime' nomeia a trava {stem}", stem in linha_runtime)
++m = re.search(r"(\w+) avisos", linha_runtime)
++conferir("a linha 'Hooks do runtime' diz quantos avisos", m is not None)
++if m:
++    conferir(f"a linha 'Hooks do runtime' diz {len(avisos)} avisos, como o settings.json (diz {m.group(1)})",
++             NUMEROS.get(m.group(1)) == len(avisos))
++
++conferir("o statusline é citado no docs/DOCUMENTACAO.md", "statusline" in doc)
++
++print(f"doc-hooks: {TOTAL - len(FALHAS)} passaram, {len(FALHAS)} falharam")
++sys.exit(1 if FALHAS else 0)
+diff --git a/tests/faixas.test.py b/tests/faixas.test.py
+new file mode 100644
+index 0000000..d0bb1f7
+--- /dev/null
++++ b/tests/faixas.test.py
+@@ -0,0 +1,49 @@
++#!/usr/bin/env python3
++"""Prova que faixas() do aviso-contexto e a do statusline são a mesma função.
++
++As duas dizem onde o contexto fica amarelo e vermelho; se descasarem, o aviso e a barra mostram
++faixas diferentes. A comparação é pela árvore do AST: comentário e espaço não contam, o código conta.
++Uso: python3 tests/faixas.test.py [RAIZ]; sem RAIZ, testa o kit em que o teste está.
++"""
++import ast
++import os
++import sys
++
++AQUI = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
++RAIZ = os.path.realpath(sys.argv[1]) if len(sys.argv) > 1 else AQUI
++ARQUIVOS = ["pecas/claude/hooks/aviso-contexto.py", "pecas/claude/statusline.py"]
++
++FALHAS = []
++TOTAL = 0
++
++
++def conferir(nome, ok):
++    global TOTAL
++    TOTAL += 1
++    if not ok:
++        FALHAS.append(nome)
++        print("FALHA  " + nome)
++
++
++def faixas_de(rel):
++    caminho = os.path.join(RAIZ, rel)
++    if not os.path.isfile(caminho):
++        return None
++    with open(caminho, encoding="utf-8") as f:
++        arvore = ast.parse(f.read(), rel)
++    funcs = [n for n in arvore.body if isinstance(n, ast.FunctionDef) and n.name == "faixas"]
++    return funcs[0] if len(funcs) == 1 else None
++
++
++nos = {}
++for rel in ARQUIVOS:
++    nos[rel] = faixas_de(rel)
++    conferir(f"{rel} tem uma função faixas() de nível de módulo", nos[rel] is not None)
++
++if all(nos.values()):
++    a, b = (ast.dump(nos[r]) for r in ARQUIVOS)
++    conferir("faixas() do aviso-contexto e do statusline são iguais pelo AST", a == b)
++    conferir("faixas() tem corpo (não é uma função vazia)", len(nos[ARQUIVOS[0]].body) > 1)
++
++print(f"faixas: {TOTAL - len(FALHAS)} passaram, {len(FALHAS)} falharam")
++sys.exit(1 if FALHAS else 0)
+diff --git a/tests/gravacao.test.py b/tests/gravacao.test.py
+new file mode 100644
+index 0000000..21fbe6a
+--- /dev/null
++++ b/tests/gravacao.test.py
+@@ -0,0 +1,90 @@
++#!/usr/bin/env python3
++"""Harness de instalador/borda/gravacao.py: o arquivo entra inteiro ou não entra.
++
++A falha no meio da escrita vem do kernel: o limite de tamanho de arquivo (RLIMIT_FSIZE) faz o write
++gravar parte e levantar OSError. A cada caso, o mutante (gravar com open("w") direto) deixa o arquivo
++truncado, e a gravação atômica deixa o original.
++"""
++import os
++import resource
++import shutil
++import stat
++import sys
++import tempfile
++
++AQUI = os.path.dirname(os.path.abspath(__file__))
++sys.path.insert(0, os.path.dirname(AQUI))
++from instalador.borda.gravacao import gravar  # noqa: E402
++
++falhas = []
++
++
++def conferir(nome, ok):
++    print(("ok     " if ok else "FALHA  ") + nome)
++    if not ok:
++        falhas.append(nome)
++
++
++def direto(caminho, texto, newline=None):
++    with open(caminho, "w", encoding="utf-8", newline=newline) as f:
++        f.write(texto)
++
++
++def com_limite(limite, funcao, *args, **kw):
++    duro = resource.getrlimit(resource.RLIMIT_FSIZE)[1]
++    resource.setrlimit(resource.RLIMIT_FSIZE, (limite, duro))
++    try:
++        funcao(*args, **kw)
++    except OSError:
++        return True
++    finally:
++        resource.setrlimit(resource.RLIMIT_FSIZE, (resource.RLIM_INFINITY, duro))
++    return False
++
++
++def ler(c):
++    with open(c, encoding="utf-8", newline="") as f:
++        return f.read()
++
++
++pasta = tempfile.mkdtemp(prefix="gravacao-")
++try:
++    alvo = os.path.join(pasta, "a.json")
++    original = '{"a": 1}\n' * 50
++    novo = '{"b": 2}\n' * 100
++    direto(alvo, original)
++    conferir("mutante: o open('w') direto, falhando no meio, deixa o arquivo truncado",
++             com_limite(len(original) // 2, direto, alvo, novo) and ler(alvo) != original)
++
++    direto(alvo, original)
++    conferir("a falha no meio levanta e deixa o original",
++             com_limite(len(original) // 2, gravar, alvo, novo) and ler(alvo) == original)
++    conferir("a falha no meio não deixa temporário", sorted(os.listdir(pasta)) == ["a.json"])
++    gravar(alvo, novo)
++    conferir("sem falha, grava o texto inteiro", ler(alvo) == novo)
++
++    os.chmod(alvo, 0o640)
++    gravar(alvo, original)
++    conferir("o modo do arquivo que existe se mantém", stat.S_IMODE(os.stat(alvo).st_mode) == 0o640)
++
++    novo_arq = os.path.join(pasta, "novo.txt")
++    gravar(novo_arq, "x\n")
++    mascara = os.umask(0)
++    os.umask(mascara)
++    conferir("arquivo novo nasce com o modo do open(), não o 0600 do temporário",
++             stat.S_IMODE(os.stat(novo_arq).st_mode) == 0o666 & ~mascara)
++
++    link = os.path.join(pasta, "link.json")
++    os.symlink("a.json", link)
++    gravar(link, novo)
++    conferir("o link continua link, e a troca vale para o alvo", os.path.islink(link) and ler(alvo) == novo)
++
++    gravar(alvo, "a\r\nb\n", newline="")
++    conferir("newline='' grava o texto como veio", ler(alvo) == "a\r\nb\n")
++    gravar(alvo, "çã\n")
++    conferir("grava em UTF-8", open(alvo, "rb").read() == "çã\n".encode("utf-8"))
++finally:
++    shutil.rmtree(pasta, ignore_errors=True)
++
++print("gravacao: %d falha(s)" % len(falhas))
++sys.exit(1 if falhas else 0)
+diff --git a/tests/indice-planos.test.py b/tests/indice-planos.test.py
+new file mode 100644
+index 0000000..f019c3a
+--- /dev/null
++++ b/tests/indice-planos.test.py
+@@ -0,0 +1,75 @@
++#!/usr/bin/env python3
++"""Prova o índice de planos (docs/plans/README.md) contra o topo de cada plano.
++
++Confere: todo plano em docs/plans tem uma linha na tabela; o link de cada linha aponta para um plano
++que existe; e o status da linha bate com o status do topo do plano (a linha "· status: X" nas primeiras
++25 linhas). Bate pela palavra inicial, sem acento nem gênero: "concluído" e "concluida" são o mesmo;
++o resto do texto da linha (datas, notas) não conta. Um plano novo entra junto com a sua linha.
++Uso: python3 tests/indice-planos.test.py [RAIZ]; sem RAIZ, testa o kit em que o teste está.
++"""
++import os
++import re
++import sys
++import unicodedata
++
++AQUI = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
++RAIZ = os.path.realpath(sys.argv[1]) if len(sys.argv) > 1 else AQUI
++PLANOS = os.path.join(RAIZ, "docs", "plans")
++INDICE = os.path.join(PLANOS, "README.md")
++
++LINHA = re.compile(r"^\| (\d{2}/\d{2}/\d{4}) \| \[[^\]]*\]\(([^)]+\.md)\) \| (.+?) \|$")
++STATUS = re.compile(r"(?:^|·)\s*status:\s*(.+)")
++
++FALHAS = []
++TOTAL = 0
++
++
++def conferir(nome, ok):
++    global TOTAL
++    TOTAL += 1
++    if not ok:
++        FALHAS.append(nome)
++        print("FALHA  " + nome)
++
++
++def palavra(texto):
++    """A palavra que diz o estado: sem acento, minúscula, e concluida vale como concluido."""
++    t = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode().lower().strip()
++    m = re.match(r"[a-z-]+", t)
++    p = m.group(0) if m else ""
++    return "concluido" if p == "concluida" else p
++
++
++def status_do_topo(caminho):
++    with open(caminho, encoding="utf-8") as f:
++        for linha in list(f)[:25]:
++            m = STATUS.search(linha)
++            if m:
++                return palavra(m.group(1))
++    return None
++
++
++planos = sorted(f for f in os.listdir(PLANOS) if f.endswith(".md") and f != "README.md")
++conferir(f"há planos em docs/plans (o teste não é vazio): {len(planos)}", len(planos) > 0)
++
++linhas = {}
++with open(INDICE, encoding="utf-8") as f:
++    for n, texto in enumerate(f, 1):
++        m = LINHA.match(texto.rstrip("\n"))
++        if m:
++            linhas.setdefault(m.group(2), []).append((n, m.group(3)))
++
++for arq, rows in sorted(linhas.items()):
++    for n, _ in rows:
++        conferir(f"índice:{n} aponta para um plano que existe ({arq})", arq in planos)
++
++for arq in planos:
++    topo = status_do_topo(os.path.join(PLANOS, arq))
++    conferir(f"{arq} tem status no topo", topo is not None)
++    conferir(f"{arq} tem linha no índice", arq in linhas)
++    for n, status in linhas.get(arq, []):
++        conferir(f"índice:{n} {arq}: status '{palavra(status)}' bate com o topo '{topo}'",
++                 topo is not None and palavra(status) == topo)
++
++print(f"indice-planos: {TOTAL - len(FALHAS)} passaram, {len(FALHAS)} falharam")
++sys.exit(1 if FALHAS else 0)
+diff --git a/tests/modelos-coerencia.test.py b/tests/modelos-coerencia.test.py
+new file mode 100644
+index 0000000..c418e62
+--- /dev/null
++++ b/tests/modelos-coerencia.test.py
+@@ -0,0 +1,114 @@
++#!/usr/bin/env python3
++"""Coerência entre as listas de modelo do kit: cada alias que o seletor oferece vale em todo lugar que lista modelo.
++
++O kit repete os nomes dos modelos em seis lugares: instalador/modelos.py (ALIAS_CLAUDE, DEGRAU,
++AGENTES_POR_PAPEL), instalador/respostas.py (o padrão, o recomendado, a dica e o texto do seletor),
++instalador/problemas.py e instalar.py (os exemplos da linha de comando) e o hook aviso-contexto.py (a
++família do modelo da sessão). O hook é uma peça que o projeto recebe por cópia, e não importa o
++instalador: só este teste o amarra às listas. Cada prova diz o que quebra quando a lista sai do passo.
++"""
++import importlib.util
++import os
++import re
++import sys
++
++AQUI = os.path.dirname(os.path.abspath(__file__))
++KIT = os.path.dirname(AQUI)
++sys.path.insert(0, KIT)
++from instalador import modelos, problemas, respostas  # noqa: E402
++
++falhas = []
++
++
++def conferir(nome, ok, detalhe=None):
++    print(("ok     " if ok else "FALHA  ") + nome)
++    if not ok:
++        falhas.append(nome)
++        if detalhe:
++            print("         " + detalhe)
++
++
++def carregar_hook(nome):
++    """O hook como módulo, sem rodar a entrada dele: sem stdin e sem o exit do carregamento."""
++    spec = importlib.util.spec_from_file_location("hook_" + nome.replace("-", "_"),
++                                                  os.path.join(KIT, "pecas", "claude", "hooks", nome + ".py"))
++    modulo = importlib.util.module_from_spec(spec)
++    stdin = sys.stdin
++    sys.stdin = open(os.devnull)
++    try:
++        spec.loader.exec_module(modulo)
++    except SystemExit:
++        pass
++    finally:
++        sys.stdin.close()
++        sys.stdin = stdin
++    return modulo
++
++
++def ler(*caminho):
++    with open(os.path.join(KIT, *caminho), encoding="utf-8") as f:
++        return f.read()
++
++
++ALIAS = modelos.ALIAS_CLAUDE
++aviso = carregar_hook("aviso-contexto")
++
++# 1. O degrau: o aviso de degrau invertido só enxerga o modelo que tem degrau; quem não tem o declara em SEM_DEGRAU
++sem_degrau = [a for a in ALIAS if a not in modelos.DEGRAU and a not in modelos.SEM_DEGRAU]
++conferir("todo alias do seletor está em modelos.DEGRAU ou em modelos.SEM_DEGRAU (a ausência é uma declaração, não um "
++         "esquecimento)", not sem_degrau, "sem declaração: " + ", ".join(sem_degrau))
++conferir("todo degrau de modelos.DEGRAU é alias do seletor", all(d in ALIAS for d in modelos.DEGRAU))
++conferir("todo item de modelos.SEM_DEGRAU é alias do seletor e não está em DEGRAU",
++         all(a in ALIAS and a not in modelos.DEGRAU for a in modelos.SEM_DEGRAU))
++conferir("os degraus vão de 0 a n-1, sem buraco e sem repetição",
++         sorted(modelos.DEGRAU.values()) == list(range(len(modelos.DEGRAU))))
++
++# 2. A família do modelo da sessão, no hook
++sem_familia = [a for a in ALIAS if aviso.familia("claude-%s-5" % a) is None]
++conferir("o aviso-contexto reconhece a família de todo alias do seletor (sem ela, a sessão desse modelo cai no "
++         "ramo da família desconhecida sem que alguém tenha decidido)",
++         not sem_familia, "sem família: " + ", ".join(sem_familia))
++conferir("o aviso-contexto só cala a família que o kit declara sem degrau (FAMILIAS_SEM_AVISO = SEM_DEGRAU)",
++         tuple(aviso.FAMILIAS_SEM_AVISO) == tuple(modelos.SEM_DEGRAU))
++
++# 3. O seletor e os textos dele
++item = respostas.item_modelo("claude", "leve", None)
++conferir("as opções do seletor do Claude são o ALIAS_CLAUDE", item["opcoes"] == list(ALIAS))
++conferir("a dica do seletor lista o ALIAS_CLAUDE", respostas.DICA_MODELO["claude"] == "/".join(ALIAS))
++conferir("o texto das opções válidas cita todo alias", all(a in item["validas"] for a in ALIAS))
++conferir("a legenda do seletor cobre todo alias, e só eles", sorted(item["dicas"]) == sorted(ALIAS))
++
++# 4. Padrão, recomendado e agentes
++valores = [v for tabela in (respostas.PADRAO_MODELO, respostas.RECOMENDADO_MODELO)
++           for escolhas in tabela.values() for v in escolhas.values()]
++conferir("o padrão e o recomendado só usam alias do seletor", all(v in ALIAS for v in valores))
++papeis = [p for tabela in (respostas.PADRAO_MODELO, respostas.RECOMENDADO_MODELO)
++          for escolhas in tabela.values() for p in escolhas]
++conferir("o padrão e o recomendado só nomeiam papéis de modelos.PAPEIS", all(p in modelos.PAPEIS for p in papeis))
++conferir("o recomendado do Claude cobre os três papéis",
++         sorted(respostas.RECOMENDADO_MODELO["claude"]) == sorted(modelos.PAPEIS))
++rec = respostas.RECOMENDADO_MODELO["claude"]
++graus = [modelos.DEGRAU.get(rec[p]) for p in ("leve", "pleno", "principal")]
++conferir("o recomendado sobe de degrau do leve ao pleno e ao principal", None not in graus and graus == sorted(set(graus)))
++conferir("os agentes por papel usam só harness de modelos.RUNTIMES e papel de modelos.PAPEIS",
++         all(h in modelos.RUNTIMES and p in modelos.PAPEIS
++             for h, agentes in modelos.AGENTES_POR_PAPEL.items() for p in agentes.values()))
++conferir("os agentes do Claude e do opencode são os mesmos nomes, salvo os do Claude que o opencode não tem",
++         {os.path.basename(c) for c in modelos.AGENTES_POR_PAPEL["opencode"]}
++         <= {os.path.basename(c) for c in modelos.AGENTES_POR_PAPEL["claude"]})
++
++# 5. Os exemplos de linha de comando
++fontes = {"instalador/problemas.py": ler("instalador", "problemas.py"), "instalar.py": ler("instalar.py")}
++exemplos = [(arq, h, p, v) for arq, texto in fontes.items()
++            for h, p, v in re.findall(r"--modelo ([a-z]+):([a-z]+)=([^\s\"'<]+)", texto)]
++ruins = ["%s: --modelo %s:%s=%s" % (arq, h, p, v) for arq, h, p, v in exemplos
++         if h not in modelos.RUNTIMES or p not in modelos.PAPEIS or (h == "claude" and v not in ALIAS)
++         and v not in modelos.SO_AGENTE and not v.startswith("claude-")]
++conferir("todo exemplo de --modelo usa harness, papel e (no Claude) alias que existem",
++         exemplos and not ruins, "; ".join(ruins))
++ajuda = re.search(r"os modelos do Claude \"\n\s+\"\(([^)]*)\)", ler("instalar.py"))
++conferir("a ajuda do --recomendado lista os modelos do RECOMENDADO_MODELO",
++         ajuda is not None and sorted(x.strip() for x in ajuda.group(1).split(",")) == sorted(rec.values()))
++
++print("modelos-coerencia: %d falha(s)" % len(falhas))
++sys.exit(1 if falhas else 0)

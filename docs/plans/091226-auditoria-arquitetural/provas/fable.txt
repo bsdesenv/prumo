@@ -1,0 +1,148 @@
+T-1814 (plano 091226): a queda do fable para o opus. Prova prática sobre combinado.patch + travas-2.patch.
+Entrega: fable.patch (16 arquivos, arquivos novos incluídos).
+
+DESENHO
+- Um hook novo, pecas/claude/hooks/aviso-fable.py (fail-open, família aviso-*), com o teste ao lado. Uma regra, um lugar:
+  os cinco eventos moram no mesmo script. O hook só lê e só grava a marca; a trava-pleno e o safety-net não mudam.
+- PreToolUse(Agent|Task): com marca na sessão e modelo efetivo fable, devolve updatedInput com model "opus" (objeto
+  inteiro reenviado) e um aviso de uma linha. Sem marca, não faz nada: a primeira chamada tenta o fable, e a falha grava a marca.
+- PostToolUse(Agent) e PostToolUseFailure(Agent) com o erro do fable: gravam a marca e devolvem additionalContext
+  (repetir a mesma chamada, que irá ao opus, e o comando exato do instalador). SubagentStop e StopFailure só gravam a marca.
+- Ligação: pecas/claude/settings.json (PreToolUse e PostToolUse com matcher Agent|Task, PostToolUseFailure,
+  SubagentStop, StopFailure), maquina.json (hook e teste, grupo aviso-fable), docs (14 hooks, nove avisos, seção 10.3,
+  árvore, tabela de momentos), ambiente-ia.md e COMO-REPLICAR.md. tests/doc-hooks.test.py verde (41).
+
+DECISÕES, COM O MOTIVO
+(1) Lugar da lógica: hook novo, não a trava-pleno. A trava tem onFailure block (falha barra a chamada) e a queda é
+    aviso que cala em falha; misturar faria um defeito da queda travar todo Agent. Peça existente nenhuma cobre os cinco eventos.
+    Nome aviso-fable (e não queda-*) porque o tests/doc-hooks.test.py separa travas de avisos pelo prefixo aviso-.
+    Conflito de updatedInput: os hooks do mesmo evento rodam em paralelo, e com dois updatedInput venceria o último a
+    terminar. Por isso o hook roda a trava-pleno ao lado (mesmo diretório, mesma entrada), parte da entrada que ela
+    reescreveu e devolve a entrada composta (subagent_type, prompt e nota da trava + model opus): o resultado é o mesmo
+    em qualquer ordem. Se a trava barra (exit 2), o hook se cala. Se a trava falhar por outro motivo, segue com a entrada original.
+(2) Marca por sessão: arquivo em tempfile.gettempdir()/claude-aviso-fable/<session_id>, a convenção do aviso-lote e do
+    aviso-contexto (um arquivo por sessão no tmp, falha de gravação calada). /clear = sessão nova = tenta o fable de novo
+    (o plano pode ter mudado). Sem TTL.
+(3) Padrão do erro: r"fable\b[^\n]{0,24}?\brequires usage credits" sem diferenciar maiúscula (casa "Fable 5.2 now requires
+    usage credits"). O tipo rate_limit não é usado: não separa falta de créditos. No PostToolUse (resposta do Agent, texto
+    livre) exige também "API error", para o relatório que só cita a frase não gravar marca; nos eventos de erro e de parada
+    (error, error_details, last_assistant_message) basta o padrão. Resposta em objeto/blocos é achatada por json.dumps.
+    Só o texto medido é reconhecido; outras redações do Claude Code para Fable indisponível (modelo ausente do plano, 404)
+    NÃO FORAM MEDIDAS e não entram.
+(4) Prova do mecanismo no Claude Code real: ver PROVAS.
+
+PONTOS DO DONO (mensagem do coordenador)
+1. Fable só entra se a pessoa o escolheu: ALIAS/seletor sem padrão fable; PADRAO_MODELO e RECOMENDADO_MODELO sem fable
+   (testado em instalar-perguntas); sem marca o hook não toca em nada.
+2. A queda troca só o fable por opus: o teste prova que opus, sonnet, haiku, inherit e id claude-sonnet seguem intactos, e
+   que no modo "mecanico em haiku" a chamada não é reescrita. Quem tem acesso nunca grava a marca, então não perde nada.
+3. O hook lê a escolha instalada: tool_input.model, senão o model: do frontmatter de .claude/agents/<subagent_type>.md; os
+   papéis do comando saem de spec/_fontes/kit.json (modelos.claude.<papel> == fable). Nenhum nome de agente no código.
+4. Seletor: a dica ao lado do fable diz "depende do plano; sem ele, o kit usa o opus", e item_modelo põe a ajuda
+   (AJUDA_FABLE) no seletor e no modo linha. Provado em instalar-perguntas e instalar-cli. Além disso modelos.avisos() emite um
+   aviso quando o fable é escolhido por flag (--modelo claude:pleno=fable), com o comando do opus.
+5. O aviso de queda traz o comando exato: npx @bsdesenv/prumo instalar --etapa modelos --modelo claude:<papel>=opus, com o
+   papel do kit.json (vários papéis em fable: um --modelo para cada; sem kit.json: <papel> por preencher). A versão do pacote
+   não é fixada (o hook não a conhece; o instalar.py a põe nos comandos próprios).
+6. atualizar preserva a escolha e a queda: tests/atualizar-fable.test.py (novo): kit temporário com v1.0.0 e v1.0.1, projeto
+   instalado com fable no pleno, atualizar --aplicar. Depois: agent pleno ainda model: fable, kit.json ainda fable, hook novo
+   chegou, fiação nos 5 eventos intacta e a queda funciona (erro do fable, depois updatedInput com model opus). 9 provas verdes.
+
+TAREFA A (degrau e família)
+- instalador/modelos.py: DEGRAU ganha "fable": 2; SEM_DEGRAU removido; _degrau_claude lê o fable pelo nome do id.
+- aviso-contexto.py: familia() mapeia fable para opus; FAMILIAS_SEM_AVISO removido; texto_aprovado converte fable para sonnet
+  no preço, como faz com opus. Texto de troca para o fable diz "Opus" (a família). Teste do hook: 104 (eram 101).
+- Prova byte a byte: a saída para opus não mudou (os 101 casos congelados do hook, todos com texto inteiro, seguem verdes
+  com o hook novo; e o hook ANTIGO com o teste novo passa 101 e falha só nos 3 casos novos do fable). Para fable: aviso de
+  plano aprovado (abaixo e acima do limite) igual ao do opus, letra por letra (mesmo id de tabela, 5-5); troca para fable avisa como troca para Opus.
+- Testes que fixavam o comportamento antigo, atualizados por decisão do dono: modelos.test.py (fable agora tem degrau: leve=fable
+  com pleno=sonnet é degrau invertido; fable+opus no mesmo degrau não avisa), modelos-coerencia.test.py (sem SEM_DEGRAU; família
+  do hook = degrau do alias), instalar-cli.test.py (dica do seletor). instalar.test.py:706 (--modelo claude:leve=fable vale) segue verde.
+
+TAREFA C
+- Seletor e dica: ver ponto 4. DOCUMENTACAO.md seção 10.3 nova. OpenCode: limite registrado em 10.3 e no COMO-REPLICAR
+  (sem alias fable; o seletor oferece o que `opencode models` lista; sem queda em tempo de uso).
+
+PROVAS
+- aviso-fable.test.py: 35 casos com o payload de cada evento (PostToolUse com o texto real do erro, string e em blocos;
+  PostToolUseFailure; SubagentStop; StopFailure em error_details e em last_assistant_message; PreToolUse com e sem marca,
+  model da chamada vs frontmatter, fable/claude-fable-5-2/fable[1m]/FABLE, não-fable intocados, sessão isolada, composição com a
+  trava-pleno, trava que barra, entrada inválida, TMPDIR inválido, falsos positivos: Opus rate_limit, frase só citada, outra ferramenta).
+- Mutação (script de prova, hook restaurado e 35/35 verde depois): 9 de 9 mutantes mortos: regex que nunca casa; opus trocado por
+  sonnet; sem guarda de marca; troca de qualquer modelo; sem composição com a trava; frontmatter ignorado; papéis do kit.json
+  ignorados; PostToolUse sem exigir "API error"; marca global em vez de por sessão. (Um primeiro mutante da regex sobreviveu por
+  eu ter trocado a ocorrência errada, no docstring; refeito na linha certa e morto.)
+- Suítes verdes: modelos, modelos-coerencia, aviso-contexto (104), aviso-fable (35), trava-pleno (47), settings, manifesto,
+  doc-hooks (41, 14 hooks e nove avisos), instalar (79), instalar-cli (72), instalar-perguntas (58), instalar-copias, instalar-acoes,
+  instalar-pendencias (63), remocao, remover, raiz, lacunas (23), atualizar-fable (9).
+- Mecanismo no Claude Code real (CLI instalado e logado): claude -p --model sonnet, em pasta temporária, com settings só de
+  teste (fora do kit): PreToolUse(Agent) que troca model haiku por sonnet via updatedInput e PostToolUse(Agent) que grava a
+  resposta. Pedido: um Agent general-purpose com model haiku. Resultado: o hook de entrada viu model "haiku"; o PostToolUse
+  registrou resolvedModel "claude-sonnet-5-5" e o agente respondeu "ok". Ou seja, o updatedInput substitui o model do Agent e
+  o pedido vai ao modelo reescrito. Fable não entrou em nenhuma chamada aninhada. A primeira tentativa, com
+  --permission-mode bypassPermissions, foi barrada pelo classificador do ambiente e não rodou nada; a segunda, com --allowedTools
+  Agent, rodou.
+
+NÃO CONFERIDO
+- Os hooks reais rodando no Claude Code com fable de verdade: não se rodou fable (cobra crédito). O que está provado é o
+  mecanismo (updatedInput troca o model) e o hook com payloads sintéticos; o formato exato de PostToolUse/PostToolUseFailure
+  do Agent para o erro do fable segue a documentação e a sonda (texto do erro), não uma captura dos eventos em uso.
+- Se o PostToolUseFailure do Agent dispara para o erro de API do subagente (ou se o texto chega só no PostToolUse como
+  resposta do Agent): o hook cobre os dois caminhos e os dois eventos de parada, mas qual deles o Claude Code usa não foi medido.
+- Outras redações de "Fable indisponível" (modelo fora do plano, 404, billing) além do texto medido.
+- A ordem real de execução e a fusão de updatedInput entre trava-pleno e aviso-fable em uso real (o desenho torna a ordem
+  irrelevante, e o teste a cobre com a trava real; não foi capturado no Claude Code).
+- tests/atualizar.test.py inteiro, testar.sh, empacotamento e as suítes .sh não foram rodados (pedido: sem o testar.sh).
+- Commit descartável da base foi feito no clone sem problema; o diff é git diff com git add -N dos três arquivos novos.
+
+RODADA 2: CORREÇÕES DO JUIZ
+Veredito do juiz: 0 BLOQUEIA, 2 CORRIGE, 4 NOTA. Fato medido por ele: com dois PreToolUse(Agent) devolvendo updatedInput, vence o
+último que termina, sem fusão. fable.patch regravado da base commitada até o estado final (16 arquivos, os três novos incluídos).
+
+CORRIGE 1: falha da trava-pleno confundida com "a trava não reescreve"
+- Antes: reescrita_da_trava devolvia (None, None) para os dois casos. Com pleno sem Decidir e pleno em fable, trava ausente, exit 1,
+  saída lixo ou estouro de 10 s faziam o aviso devolver subagent_type pleno (sem o rebaixamento) mais opus; se terminasse por último,
+  desfazia a trava.
+- Depois: (None, None) só com exit 0 sem saída (a trava não reescreve). Ausência do arquivo, exit diferente de 0 e 2, saída que não
+  se lê como JSON, JSON sem updatedInput objeto e TimeoutExpired/OSError levantam Silencio, que o pre() pega: o hook sai calado,
+  sem updatedInput. O exit 2 (a trava barra) segue calando, agora pela mesma via.
+- Prova: 8 casos de falha com uma cópia do hook e uma trava de mentira ao lado (ausente, exit 1, exit 1 com a reescrita válida na
+  saída, exit 3, não-JSON, JSON lista, JSON sem updatedInput, 30 s de sono), todos vermelhos antes (o updatedInput saía) e verdes
+  depois. Controles: trava real copiada rebaixa (mecanico + opus); trava muda (exit 0 sem saída) com Decidir ainda dá pleno + opus;
+  trava que barra (exit 2) cala.
+
+CORRIGE 2: a frase citada em SubagentStop e StopFailure gravava a marca
+- Antes: nesses eventos bastava a frase; o relatório de subagente que cita "Fable 5.2 now requires usage credits" gravava a marca
+  e o fable da sessão ia ao opus mesmo para quem tem o plano.
+- Depois: PostToolUse, SubagentStop e StopFailure exigem também "API error" no mesmo campo; só o PostToolUseFailure (campo error,
+  que é o erro) segue só com a frase. O texto real medido continua gravando a marca (SubagentStop e StopFailure, testados).
+- Prova: 3 casos vermelhos antes e verdes depois (SubagentStop citando a frase; StopFailure com a frase só em last_assistant_message;
+  idem em error_details) e 2 casos do texto real. O caso do teste antigo (StopFailure com error_details sem o prefixo "API error")
+  passou a levar o texto real inteiro: é a mudança pedida, e um StopFailure real sem o prefixo não grava (falso negativo, que
+  deixa o estado anterior: o fable segue tentado).
+
+NOTAS
+- Teste de TMPDIR inválido: gravava a marca no /tmp real (o Python cai no /tmp). Isolado: a pasta de estado é ocupada por um arquivo
+  comum no TMPDIR do teste, o makedirs falha e o hook sai 0 calado; nada fora do diretório do teste.
+- Os dois mutantes que morriam por TypeError (regex que nunca casa, frontmatter ignorado) morriam por h["..."] com h None; as
+  asserções leem a saída por campo(h, ...), e agora morrem por asserção.
+- Documentado no docstring do hook e na seção 10.3: a marca vale até a sessão acabar (retomar a mesma sessão mantém o opus; /clear
+  tenta o fable); `inherit` sob sessão principal em fable herda o fable e não é tocado.
+
+PROVAS DA RODADA 2
+- aviso-fable.test.py: 51 passam (eram 35). Vermelho antes: o teste novo sobre o hook antigo deu 40 passam e 10 falham (os 10
+  casos novos dos dois CORRIGE); verde depois.
+- Mutação: 15 de 15 mortos, todos por asserção (os 9 anteriores, com o de "API error" em dois, e 6 da trava: ausente, exceção,
+  saída sem updatedInput, exit diferente de 0, exit 2 não cala). O mutante de exit diferente de 0 sobreviveu até entrar o caso
+  "exit 1 com a reescrita válida"; hook restaurado, 51/51.
+- Verdes: trava-pleno (47), aviso-contexto (104), modelos, modelos-coerencia, instalar (79), instalar-cli (72),
+  instalar-perguntas (58), doc-hooks (41, 14 hooks, nove avisos), atualizar-fable.
+- O patch aplicado sobre um export limpo da base dá aviso-fable 51/51.
+- Não conferido, como antes: o gatilho real (o evento e o texto que o Claude Code emite com o fable de verdade) e a ordem real dos hooks.
+
+## Integração no portão
+
+Causa: so montagem do clone. O fable.patch cria aviso-fable.py e aviso-fable.test.py como arquivos novos; no clone de teste eles ficavam fora do git, e o manifesto (toda origem versionada no kit) e o `npm pack`/prepack, que lista so o que o git conhece, falhavam em cascata (portas, atualizacao-pacote, fluxo-opcionais, atualizar). O `git add -N` nos dois nao bastou, porque os demais arquivos do patch continuavam sem registro.
+Correcao: nenhuma no patch. No clone, `git add -A` (sem docs/plans, que o verificar-generico do pre-commit barra por texto das provas) e um commit descartavel; ao aplicar o fable.patch no repo real, os dois arquivos novos precisam entrar no commit junto (git add).
+Prova: comb5 com commit descartavel: portas 20 ok, atualizacao-pacote 29 ok, fluxo-opcionais 363 ok, atualizar.test.py 0 falha.
+Portão: `sh testar.sh` no comb5 = "testar: 97 harnesses verdes", fim rc=0 (antes 95 sem o fable; mais 2 do aviso-fable). Log: comb5-testar.log no scratchpad.

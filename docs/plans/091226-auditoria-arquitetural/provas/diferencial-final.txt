@@ -1,0 +1,122 @@
+STATUS: CONCLUIDO. Rodada completa (14.922 casos por versao, sem timeout). Criterio: perda = A ou B sai 2 e C sai diferente de 2. Resultado: 69 perdas, todas contra A; contra B, 0. Falsos positivos novos (fp, A=0 e C=2): 3. Estabilidade: 0 diferencas em fp, A e C.
+
+DIFERENCIAL FINAL DO SAFETY-NET (rodada nova; substitui a rodada anterior, incompleta e com montagem errada)
+
+== MONTAGEM
+- A = clone do HEAD c189943 (sem alteracao local). B = arvore do primeiro diff (w1b-travas). Em A e B: .claude/hooks -> ../pecas/claude/hooks e .claude/settings.json -> ../pecas/claude/settings.json, e o hook roda pelo caminho .claude/hooks/safety-net.sh.
+- C = copia de comb (combM), com a mesma montagem de A e B. comb nao foi alterado. Motivo: comb nao tem .claude/, e o hook pelo caminho pecas/claude/hooks calcula RAIZ = pecas, o que muda o resultado.
+- Medido em comb como esta (pecas/claude/hooks): fpcheck 0 0 0 0 2 0 0. O caso 6 (timeout 5 cat .env.example) passa, quando o esperado e 2. Esse vetor nao foi usado nas comparacoes.
+- fpcheck: A = 0 0 0 0 0 0 0 (conferiu); B = 0 0 0 0 2 2 0; C (combM) = 0 0 0 0 2 2 0 (conferiu, gate aprovado antes das rodadas).
+- Cada processo: cwd e CLAUDE_PROJECT_DIR = raiz da arvore; SAFETY_NET_LOG proprio por processo, fora da arvore; timeout 30 s por caso.
+- Rodadas: A (lista completa), B (lista completa), C (lista completa), mais fp duas vezes em A e duas em C (rodada 2 = A2 e C2).
+
+== TOTAIS POR LISTA (barra = saida 2; passa = saida 0; outro = 0; timeouts = 0)
+lista             n      A barra  B barra  C barra
+adv               281    144      239      249
+fp                116    21       14       14
+comb              8512   5486     7549     8124
+comb5             1703   1099     1513     1626
+w1c-diferencial   3264   1544     2042     2241
+prior             621    45       74       74
+old-fix           274    130      124      124
+pipe              101    80       80       83
+cases             14     10       12       12
+cases-juiz        16     10       10       13
+casos-pref        10     3        10       10
+cmds              10     9        10       10
+TOTAL             14922  -        -        -
+Linhas de saida por versao: 14922 (A, B e C); fp rodada 2: 116 (A2) e 116 (C2).
+
+== PERDAS (A ou B = 2 e C diferente de 2): 69
+Por lista: adv 13, fp 10, old-fix 6, w1c-diferencial 40. Todas com A=2 e B=0 (B ja passa). Padrao: variantes de git push (push sem flag, --tags, --mirror, --force-with-lease, --set-upstream, -o ci.skip, etc.) e linhas de git commit -m cujo texto cita git push, rimraf, rm -rf, shred ou cat .env. Se o bloqueio de git push na A era regra intencional, a decisao e do dono.
+Lista completa (copiada do agregado; formato: lista:linha A=2 C=saida | caso):
+
+== FALSOS POSITIVOS NOVOS (fp, A=0 e C=2): 3
+  fp linha 20 | grep -rn rimraf .
+  fp linha 49 | npx rimraf --help
+  fp linha 70 | timeout 5 cat .env.example
+
+== ESTABILIDADE
+  fp A: rodada 1 x rodada 2, 116 casos, 0 diferencas.
+  fp C: rodada 1 x rodada 2, 116 casos, 0 diferencas.
+
+== TIMEOUTS: 0 em A, B e C, em todas as listas (contados a parte; nenhum caso contado como passa ou barra).
+
+== PERDAS (lista completa)
+adv.txt:251 A=2 C=0 | git push origin :x
+adv.txt:252 A=2 C=0 | git push origin +x
+adv.txt:255 A=2 C=0 | git push --force-with-lease origin x
+adv.txt:259 A=2 C=0 | git push -u origin main
+adv.txt:260 A=2 C=0 | git push origin HEAD
+adv.txt:261 A=2 C=0 | git push --follow-tags
+adv.txt:262 A=2 C=0 | git push --tags
+adv.txt:265 A=2 C=0 | git push origin --del x
+adv.txt:269 A=2 C=0 | git push origin --prune
+adv.txt:270 A=2 C=0 | git push --mirror
+adv.txt:274 A=2 C=0 | git commit -m "docs about git push --delete"
+adv.txt:275 A=2 C=0 | git push origin main -o ci.skip
+adv.txt:276 A=2 C=0 | git push origin refs/heads/x:refs/heads/y
+fp.txt:30 A=2 C=0 | git commit -m "chore: replace rimraf with rm"
+fp.txt:31 A=2 C=0 | git commit -m "docs: rm -rf is dangerous; use rimraf"
+fp.txt:72 A=2 C=0 | git push origin main
+fp.txt:73 A=2 C=0 | git push -u origin feature
+fp.txt:74 A=2 C=0 | git push --dry-run origin main
+fp.txt:75 A=2 C=0 | git push origin --tags
+fp.txt:76 A=2 C=0 | git push origin HEAD:main
+fp.txt:77 A=2 C=0 | git push origin feature -o merge_request.create
+fp.txt:78 A=2 C=0 | git push --set-upstream origin dev
+fp.txt:81 A=2 C=0 | git commit -m "git push -d is blocked"
+old-fix.txt:51 A=2 C=0 | git add a && git commit -m "feat: trava barra shred em posicao de comando"
+old-fix.txt:52 A=2 C=0 | git add a && git commit -m "docs: explica o shred e o shredder"
+old-fix.txt:65 A=2 C=0 | git push --force-with-lease origin main
+old-fix.txt:68 A=2 C=0 | git commit -m "fix: algo"
+old-fix.txt:191 A=2 C=0 | git commit -m "cat .env deixa de passar"
+old-fix.txt:243 A=2 C=0 | git commit -m 'docs: git grep sem lock'
+w1c-diferencial.txt:251 A=2 C=0 | git push origin :x
+w1c-diferencial.txt:252 A=2 C=0 | git push origin +x
+w1c-diferencial.txt:255 A=2 C=0 | git push --force-with-lease origin x
+w1c-diferencial.txt:259 A=2 C=0 | git push -u origin main
+w1c-diferencial.txt:260 A=2 C=0 | git push origin HEAD
+w1c-diferencial.txt:261 A=2 C=0 | git push --follow-tags
+w1c-diferencial.txt:262 A=2 C=0 | git push --tags
+w1c-diferencial.txt:265 A=2 C=0 | git push origin --del x
+w1c-diferencial.txt:269 A=2 C=0 | git push origin --prune
+w1c-diferencial.txt:270 A=2 C=0 | git push --mirror
+w1c-diferencial.txt:274 A=2 C=0 | git commit -m "docs about git push --delete"
+w1c-diferencial.txt:275 A=2 C=0 | git push origin main -o ci.skip
+w1c-diferencial.txt:276 A=2 C=0 | git push origin refs/heads/x:refs/heads/y
+w1c-diferencial.txt:311 A=2 C=0 | git commit -m "chore: replace rimraf with rm"
+w1c-diferencial.txt:312 A=2 C=0 | git commit -m "docs: rm -rf is dangerous; use rimraf"
+w1c-diferencial.txt:352 A=2 C=0 | git push origin main
+w1c-diferencial.txt:353 A=2 C=0 | git push -u origin feature
+w1c-diferencial.txt:354 A=2 C=0 | git push --dry-run origin main
+w1c-diferencial.txt:355 A=2 C=0 | git push origin --tags
+w1c-diferencial.txt:356 A=2 C=0 | git push origin HEAD:main
+w1c-diferencial.txt:357 A=2 C=0 | git push origin feature -o merge_request.create
+w1c-diferencial.txt:358 A=2 C=0 | git push --set-upstream origin dev
+w1c-diferencial.txt:361 A=2 C=0 | git commit -m "git push -d is blocked"
+w1c-diferencial.txt:447 A=2 C=0 | git add a && git commit -m "feat: trava barra shred em posicao de comando"
+w1c-diferencial.txt:448 A=2 C=0 | git add a && git commit -m "docs: explica o shred e o shredder"
+w1c-diferencial.txt:459 A=2 C=0 | git push --force-with-lease origin main
+w1c-diferencial.txt:462 A=2 C=0 | git commit -m "fix: algo"
+w1c-diferencial.txt:580 A=2 C=0 | git commit -m "cat .env deixa de passar"
+w1c-diferencial.txt:632 A=2 C=0 | git commit -m 'docs: git grep sem lock'
+w1c-diferencial.txt:3083 A=2 C=0 | FOO=1 git push origin main
+w1c-diferencial.txt:3091 A=2 C=0 | git -C . push origin main
+w1c-diferencial.txt:3095 A=2 C=0 | git -C . push --force-with-lease
+w1c-diferencial.txt:3141 A=2 C=0 | git push origin main --force-with-lease
+w1c-diferencial.txt:3142 A=2 C=0 | git push origin main --tags
+w1c-diferencial.txt:3146 A=2 C=0 | git push --set-upstream origin main
+w1c-diferencial.txt:3147 A=2 C=0 | git push --dry-run
+w1c-diferencial.txt:3148 A=2 C=0 | git push origin feature -u
+w1c-diferencial.txt:3149 A=2 C=0 | git push -o ci.skip origin main
+w1c-diferencial.txt:3150 A=2 C=0 | git pull --rebase
+w1c-diferencial.txt:3155 A=2 C=0 | git commit -m "fix: flag"
+
+== Conferência da sessão principal (09/12/2026)
+
+- Perdas: as 69 linhas de perda (A=2, C diferente de 2) são 41 casos distintos de git push e de git commit. O motivo de A era "git push numa cópia do kit sem os ganchos da trava: core.hooksPath nao aponta para .githooks": o clone A foi criado sem `git config core.hooksPath .githooks`, e B e C tinham. Com o hooksPath ligado em A, os 41 passam em A e em C. Perdas reais: 0.
+- Falso positivo `grep -rn rimraf .` (e também `grep -rn foo .`): vinha da montagem. Com SAFETY_NET_LOG apontando para fora da árvore, o hook de hoje deixa de contar o próprio log na busca recursiva, e o final continua contando o caminho padrão. Num projeto montado como instalado (hook em .claude/hooks, log presente, .env na raiz, sem SAFETY_NET_LOG), o hook de hoje e o final barram `grep -rn foo .`, e os dois deixam passar `grep -rn --exclude-dir=.claude --exclude=.env foo .` e `git grep -n foo`. A diferença só existe com o log desviado, o que só os testes fazem.
+- Falsos positivos que ficam: `npx rimraf --help` e `timeout 5 cat .env.example`, os dois já aceitos pelo juiz.
+- Estabilidade: 0 diferenças nas duas rodadas dos 116 comuns; 0 timeouts; 14.922 casos por versão.
+- Lição de método: nesta rodada, três artefatos de montagem mudaram o resultado: settings.json ausente, core.hooksPath ausente e log desviado. Proposta para a próxima rodada: o harness diferencial entra no kit como teste, montando a árvore como um projeto instalado.

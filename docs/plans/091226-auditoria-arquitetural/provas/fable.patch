@@ -1,0 +1,1049 @@
+diff --git a/COMO-REPLICAR.md b/COMO-REPLICAR.md
+index 56bf061..b456220 100644
+--- a/COMO-REPLICAR.md
++++ b/COMO-REPLICAR.md
+@@ -290,7 +290,7 @@ python3 "$K/instalar.py" --projeto . --etapa maquina --etapa modelos --runtimes
+ 
+ **Os juízes** são `juiz-forte` e `juiz-medio`, nos dois runtimes, e são o painel do validador: o `painel:` que o `verificar-plano.sh` imprime, pelos caminhos de risco do projeto em `spec/trava.txt`, diz quando rodam. Têm orçamento de turnos, o cruzado só entra no achado contestado e o registro é `## Conferência` no plano (ver `docs/DOCUMENTACAO.md`). Sem o juiz instalado, o painel não tem quem julgue.
+ 
+-**O `instalar` também pergunta o modelo de cada papel em cada runtime** — a sessão principal, o leve (`mecanico`, `navegador` e a leitura) e o pleno. O modelo é resposta do usuário, não decisão do agente: ele sabe o que tem assinado e configurado. No terminal a pergunta é um seletor com os aliases do Claude (haiku, sonnet, opus, fable) ou a lista de `opencode models`; no pipe/CI, passe `--modelo HARNESS:PAPEL=ID` por resposta. Sem resposta, o padrão do Claude entra (`haiku` no leve, `sonnet` no pleno) e o resto fica pendente, listado no fim com o comando. No Claude Code o `model` da sessão não se impõe (quem escolhe é o dev no `/model`): o kit só registra. No OpenCode, o id tem de constar em `opencode models` desta máquina — id fora da lista o `instalar` recusa, porque fora da lista não é API configurada — e é gravado no `model` e no `small_model` do `opencode.json`, com o `explore` seguindo o principal. As respostas vão para o bloco `modelos` do `spec/_fontes/kit.json`, e quem grava nos arquivos é o `instalar`, nunca a IA.
++**O `instalar` também pergunta o modelo de cada papel em cada runtime** — a sessão principal, o leve (`mecanico`, `navegador` e a leitura) e o pleno. O modelo é resposta do usuário, não decisão do agente: ele sabe o que tem assinado e configurado. No terminal a pergunta é um seletor com os aliases do Claude (haiku, sonnet, opus, fable) ou a lista de `opencode models`. O fable depende do plano e nunca é padrão: quem o escolhe sem tê-lo cai para o opus em tempo de uso (o hook `aviso-fable`, só no Claude Code; no OpenCode não há queda, e o seletor oferece o que a máquina lista); no pipe/CI, passe `--modelo HARNESS:PAPEL=ID` por resposta. Sem resposta, o padrão do Claude entra (`haiku` no leve, `sonnet` no pleno) e o resto fica pendente, listado no fim com o comando. No Claude Code o `model` da sessão não se impõe (quem escolhe é o dev no `/model`): o kit só registra. No OpenCode, o id tem de constar em `opencode models` desta máquina — id fora da lista o `instalar` recusa, porque fora da lista não é API configurada — e é gravado no `model` e no `small_model` do `opencode.json`, com o `explore` seguindo o principal. As respostas vão para o bloco `modelos` do `spec/_fontes/kit.json`, e quem grava nos arquivos é o `instalar`, nunca a IA.
+ 
+ O `instalar` cria as pastas vazias, copia as instâncias, dá permissão de execução, grava as respostas no `spec/_fontes/kit.json` e chama o `atualizar.py --aplicar` para as peças do manifesto, a memória do runtime inclusive. **Não chame o `atualizar.py` à mão.** O que já existe não é sobrescrito; entra na lista do que foi pulado. A memória do projeto é `$MEM`; a tabela abaixo instancia nela só o que é do projeto.
+ 
+diff --git a/docs/DOCUMENTACAO.md b/docs/DOCUMENTACAO.md
+index efd5318..3ef183d 100644
+--- a/docs/DOCUMENTACAO.md
++++ b/docs/DOCUMENTACAO.md
+@@ -164,7 +164,7 @@ quanto contexto ela custa:
+ | Instrução permanente | O `CLAUDE.md`, e o `AGENTS.md` que aponta para ele | Em toda chamada, de todo agente | Pago em toda chamada; por isso curto |
+ | Conhecimento sob demanda | A `spec/` e as skills (`spec`, `spec-analyze`, `consumo`, inventário, QA) | Quando a tarefa pede | Só o que se lê, e a classificação da tarefa decide quanto |
+ | Execução delegada | Os subagentes `levantamento`, `mecanico`, `pleno`, `navegador`, `review`, `etapa` (o condutor de uma etapa da fase) e os juízes `juiz-forte` e `juiz-medio` (o painel do validador) | Quando a sessão principal delega | Contexto próprio, que começa vazio; a sessão recebe só o resultado |
+-| Hooks do runtime | `safety-net`, `trava-pleno`, `trava-escrita`, `trava-frente`, `trava-aprovacao` e oito avisos | Em eventos da sessão: antes e depois de uma ferramenta, ao receber o pedido, ao fim da resposta, na abertura | Nenhum enquanto calados; o aviso é uma linha |
++| Hooks do runtime | `safety-net`, `trava-pleno`, `trava-escrita`, `trava-frente`, `trava-aprovacao` e nove avisos | Em eventos da sessão: antes e depois de uma ferramenta, ao receber o pedido, ao fim da resposta, na abertura | Nenhum enquanto calados; o aviso é uma linha |
+ | Hooks do git | `pre-commit` (que chama a peça `frente-commit` das frentes), `commit-msg` e, nos projetos que versionam pelo commit, `pre-push` | No commit e no push, seja do agente, seja seu | Nenhum: rodam fora da sessão |
+ | Verificadores | Os `verificar-*.sh` e o portão de entrega | Por comando, na gravação do grafo e no push | Só a saída do que falhou |
+ | Medidores | O rodapé, o `medir-consumo.py` e o `medir-mcp.py` | A cada turno, ou por comando | O rodapé fica fora do contexto do modelo |
+@@ -347,6 +347,7 @@ meu-projeto/
+ │   ├── agents/                # mecanico, pleno, navegador, levantamento, review, etapa, juiz-forte, juiz-medio
+ │   ├── hooks/safety-net.sh    # trava de comando perigoso e de arquivo intocável
+ │   ├── hooks/aviso-lote.py    # aviso de respostas seguidas com uma ferramenta só
++│   ├── hooks/aviso-fable.py   # a queda do fable para o opus, quando o plano não oferece o fable
+ │   ├── hooks/aviso-delegacao.py  # aviso de sessão principal dirigindo Chrome
+ │   ├── hooks/aviso-contexto.py   # aviso de contexto acima de 150k e a linha do cache, no fim da resposta
+ │   ├── hooks/aviso-leitura.py    # aviso de resultado de leitura acima de 8 KB
+@@ -808,7 +809,7 @@ Use este roteiro se um termo da lista chegar ao GitHub. Ele vem do incidente de
+ 
+ ## 10. As travas: o que o kit bloqueia sozinho
+ 
+-Documento não impede nada. Por isso o prumo instala treze hooks no Claude Code (cinco travas: `safety-net`, `trava-pleno`, `trava-escrita`, `trava-frente` e `trava-aprovacao`; oito avisos: `aviso-lote`, `aviso-delegacao`, `aviso-contexto`, `aviso-leitura`, `aviso-plano`, `aviso-consumo`, `aviso-kit` e `aviso-travas`) — scripts que rodam automaticamente. O `statusline` é a linha de status, não um hook, e vem no mesmo `settings.json`.
++Documento não impede nada. Por isso o prumo instala catorze hooks no Claude Code (cinco travas: `safety-net`, `trava-pleno`, `trava-escrita`, `trava-frente` e `trava-aprovacao`; nove avisos: `aviso-lote`, `aviso-delegacao`, `aviso-contexto`, `aviso-leitura`, `aviso-plano`, `aviso-consumo`, `aviso-kit`, `aviso-travas` e `aviso-fable`) — scripts que rodam automaticamente. O `statusline` é a linha de status, não um hook, e vem no mesmo `settings.json`.
+ 
+ **Aviso ao usuário fala a língua de quem usa.** Toda linha que um hook mostra ao usuário (`systemMessage`) diz, em frase simples, a situação, o custo quando há, e o comando exato do que fazer. Só aparece quando há algo a fazer, e não repete o que o usuário já viu, salvo trava desligada, que avisa até ser ligada, e a linha do cache do `aviso-contexto`, que termina toda resposta (seção 13). Cor de faixa, `regrava`, TTL e nome de peça só entram entre parênteses, como explicação. O teste do hook congela o texto inteiro.
+ 
+@@ -825,6 +826,7 @@ Trava que falha barra: o `safety-net`, a `trava-pleno` e a `trava-escrita` sem `
+ | Antes de um comando de terminal | `safety-net` | **trava** | Barra comando destrutivo e leitura de arquivo intocável (10.1) |
+ | Antes de chamar um subagente | `trava-pleno` | **trava** | Desvia o `pleno` sem decisão e barra a chamada que sobe (seção 9) |
+ | Antes de um comando `Bash`, dentro de subagente | `trava-escrita` | **trava** | Barra a escrita de conteúdo em arquivo do projeto pelo `Bash` (`sed -i`, `perl -i`, redireção ou `tee` de `cat`, `echo`, `printf` ou heredoc, e o `python3 - <<` ou `python3 -c` que grava texto do agente, com `open(..., 'w')` ou `write_text`, num caminho do projeto dado por literais no código, e o interpretador com código na linha, `node -e`, `perl -e`, `ruby -e` e `--eval=`, que abre arquivo do projeto para escrita, com a saída dele redirecionada para o projeto, e o `bash -c`, `sh -c` e `eval`, lidos de novo por dentro) e manda usar `Edit` ou `Write`, que conferem o trecho exato e deixam o registro de quem escreveu. Fora do projeto (scratchpad, `/tmp`), a saída de programa gravada em arquivo, o `cp`, o `mv` e o python de destino calculado (`mkdtemp`, argumento), de conteúdo que é saída de programa, ou só de leitura passam. Comando que o parser não lê também passa |
++| Antes de chamar um subagente, e depois dele | `aviso-fable` | aviso ao modelo | Fable indisponível: troca o fable pelo opus na chamada e diz como fixar o opus (10.3) |
+ | Antes de usar o Chrome | `aviso-delegacao` | aviso ao modelo | Tela é do `navegador` (seção 13) |
+ | Depois de `Bash` ou `Read` | `aviso-leitura` | aviso ao modelo | Resultado acima de 8 KB na sessão principal: delegar ao `levantamento` (seção 13) |
+ | Depois de gravar um arquivo | `aviso-plano` | aviso ao modelo | Feature com grafo: roda o `verificar-plano.sh` e põe as etapas ou as falhas no contexto (seção 8) |
+@@ -939,6 +941,30 @@ obrigatório, que é configuração da plataforma.
+ 
+ ---
+ 
++### 10.3. `aviso-fable`: o fable que cai para o opus
++
++O Fable é uma opção do seletor de modelo (`--modelo claude:pleno=fable`), nunca o padrão nem o `--recomendado`: o kit é
++público, e quem tem o plano que o oferece o usa. Quem o escolhe sem esse plano vê o subagente parar com `Claude stopped
++here because Fable ... now requires usage credits` (erro do tipo `rate_limit`), e o Claude Code não troca de modelo
++sozinho. O `aviso-fable` faz a troca, e só ela: o fable vira opus; nenhuma outra escolha do instalador é reescrita.
++
++| Evento | O que o hook faz |
++|---|---|
++| `PostToolUse` e `PostToolUseFailure` do `Agent`, com o erro do fable | Grava a marca "fable indisponível" desta sessão e põe no contexto: repetir a mesma chamada, que irá ao opus, e o comando que fixa o opus (`npx @bsdesenv/prumo instalar --etapa modelos --modelo claude:<papel>=opus`, com o papel lido do `kit.json`) |
++| `SubagentStop` e `StopFailure`, com o erro do fable | Só gravam a marca (o agente em segundo plano falha por notificação, sem o retorno do `Agent`), e só com o texto do erro de API, `API error` incluído: o relatório do subagente que apenas cita a frase não grava |
++| `PreToolUse` do `Agent`, com a marca | Se o modelo do subagente é fable, devolve `updatedInput` com `model: opus` e todos os outros campos intactos, mais um aviso de uma linha |
++
++O modelo do subagente é o `model` da chamada, que vence, ou o `model:` do cabeçalho do agente em `.claude/agents/`: o hook
++lê a escolha instalada e não conhece nome de agente. Sem a marca, a chamada vai ao fable como a pessoa escolheu: a primeira
++falha é que grava a marca. A marca é um arquivo por sessão em `$TMPDIR/claude-aviso-fable/`; `/clear` abre uma sessão nova e
++tenta o fable de novo; retomar a mesma sessão depois de contratar o plano mantém o opus até ela acabar. O erro é reconhecido pelo texto (`Fable ... requires usage credits`), porque o tipo `rate_limit` não
++separa falta de créditos de limite de uso. O hook roda a `trava-pleno` ao lado e devolve a entrada já composta com a dela,
++porque dois hooks do `Agent` rodam em paralelo e, com dois `updatedInput`, vence o que terminar por último, sem fusão. Se a `trava-pleno` barra ou falha (ausente, saída que não lê, mais de 10 s), o hook se cala e não devolve `updatedInput`: devolver a entrada sem o rebaixamento dela a desfaria.
++
++Limites: no OpenCode não há queda em tempo de uso. O seletor oferece o que o `opencode models` lista nesta máquina, e o que
++estiver ali é o que a máquina atende. E a sessão principal é do dev (`/model`): a queda cobre os subagentes, e o subagente com `model: inherit` sob uma sessão principal em fable herda o fable sem que o hook o veja. Atualizar o kit
++(`atualizar`) preserva a escolha do fable no `kit.json` e nos agentes, e a queda segue valendo.
++
+ ## 11. Os verificadores estáticos
+ 
+ Sete scripts que não bloqueiam nada. Rodam por comando, seu ou do agente, na checklist e na
+diff --git a/instalador/modelos.py b/instalador/modelos.py
+index dc24280..7257364 100644
+--- a/instalador/modelos.py
++++ b/instalador/modelos.py
+@@ -35,11 +35,9 @@ SO_AGENTE = ("inherit",)  # o modelo de quem chamou: não existe na sessão
+ SO_SESSAO = ("best", "opusplan", "default")  # /model e settings; o agente não os documenta
+ # Nome de modelo de provedor ou gateway: sem espaço nem aspas, o que o cabeçalho YAML aceita cru.
+ RE_NOME_CLAUDE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/@-]*(\[1m\])?")
+-DEGRAU = {"haiku": 0, "sonnet": 1, "opus": 2}
+-# Alias do seletor sem degrau, de propósito: o kit não sabe onde o fable fica entre o sonnet e o opus, e não
+-# inventa força que não sabe. Sem degrau, o aviso de degrau invertido não o enxerga (comportamento de sempre).
+-# tests/modelos-coerencia.test.py exige que todo alias esteja em DEGRAU ou aqui, nunca nos dois.
+-SEM_DEGRAU = ("fable",)
++# O fable fica no degrau do opus (decisão do dono, 09/12/2026): é o mesmo patamar de força e de custo para o
++# aviso de degrau invertido, e quando o plano não o oferece o kit cai para o opus (pecas/claude/hooks/aviso-fable.py).
++DEGRAU = {"haiku": 0, "sonnet": 1, "opus": 2, "fable": 2}
+ RE_CLAUDE_ID = re.compile(r"claude-[a-z0-9][a-z0-9.-]*")
+ RE_OPENCODE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._:/-]*")
+ TIMEOUT_LISTA = 30
+@@ -130,7 +128,7 @@ def _degrau_claude(valor):
+     claude-<tier>-... Sem tier no nome, None: o kit não inventa força que não sabe."""
+     if valor in DEGRAU:
+         return DEGRAU[valor]
+-    for tier in ("opus", "sonnet", "haiku"):
++    for tier in ("opus", "fable", "sonnet", "haiku"):
+         if tier in valor:
+             return DEGRAU[tier]
+     return None
+@@ -149,6 +147,10 @@ def avisos(por_runtime):
+             avisos.append("aviso: claude:%s: %s não é alias nem id claude-...: vale se for o nome do "
+                           "modelo no seu provedor ou gateway (ARN do Bedrock, implantação do Foundry); "
+                           "confira, porque o Claude Code só acusa na primeira chamada" % (papel, valor))
++    for papel, valor in sorted((por_runtime.get("claude") or {}).items()):
++        if valor == "fable":
++            avisos.append("aviso: claude:%s: o fable depende do plano; sem ele o kit usa o opus nesse papel em "
++                          "tempo de uso. Para fixar o opus: --modelo claude:%s=opus" % (papel, papel))
+     for runtime, escolhas in por_runtime.items():
+         principal, pleno = escolhas.get("principal"), escolhas.get("pleno")
+         if principal and principal == pleno:
+diff --git a/instalador/respostas.py b/instalador/respostas.py
+index 38a21b9..386545e 100644
+--- a/instalador/respostas.py
++++ b/instalador/respostas.py
+@@ -51,6 +51,9 @@ RECOMENDADO_MODELO = {"claude": {"principal": "opus", "pleno": "sonnet", "leve":
+ RECOMENDADO_GIT = {"ignorar": "maquina", "versionar": "spec", "trava": True}
+ DICA_MODELO = {"claude": "haiku/sonnet/opus/fable",
+                "opencode": "um id de `opencode models`"}
++# O fable é opção do seletor, nunca o padrão nem o recomendado: quem o escolhe sem ter o plano que o oferece cai
++# para o opus em tempo de uso (pecas/claude/hooks/aviso-fable.py).
++AJUDA_FABLE = "O fable depende do seu plano: sem ele, o kit usa o opus no lugar, na hora de rodar."
+ TEXTOS = {
+     "runtimes": {"titulo": "Quais assistentes de IA você usa neste projeto?",
+                  "ajuda": ["Pode ser um ou os dois."]},
+@@ -273,7 +276,8 @@ def item_modelo(runtime, papel, lista_opencode, padrao=None, consentimento=True,
+     it["dica"] = DICA_MODELO[runtime]
+     it["papel"] = papel
+     if runtime == "claude":
+-        it["dicas"] = {"haiku": "leve", "sonnet": "equilibrado", "opus": "forte", "fable": "o mais forte"}
++        it["ajuda"] = it["ajuda"] + [AJUDA_FABLE]
++        it["dicas"] = {"haiku": "leve", "sonnet": "equilibrado", "opus": "forte", "fable": "depende do plano; sem ele, o kit usa o opus"}
+     return it
+ 
+ 
+diff --git a/maquina.json b/maquina.json
+index 237491a..ecf2cf5 100644
+--- a/maquina.json
++++ b/maquina.json
+@@ -241,6 +241,18 @@
+    "sinal": "claude",
+    "grupo": "aviso-kit"
+   },
++  {
++   "origem": "pecas/claude/hooks/aviso-fable.py",
++   "destino": ".claude/hooks/aviso-fable.py",
++   "sinal": "claude",
++   "grupo": "aviso-fable"
++  },
++  {
++   "origem": "pecas/claude/hooks/aviso-fable.test.py",
++   "destino": ".claude/hooks/aviso-fable.test.py",
++   "sinal": "claude",
++   "grupo": "aviso-fable"
++  },
+   {
+    "origem": "pecas/claude/hooks/aviso-travas.py",
+    "destino": ".claude/hooks/aviso-travas.py",
+diff --git a/pecas/claude/hooks/aviso-contexto.py b/pecas/claude/hooks/aviso-contexto.py
+index 93583c6..fe94e9a 100755
+--- a/pecas/claude/hooks/aviso-contexto.py
++++ b/pecas/claude/hooks/aviso-contexto.py
+@@ -199,17 +199,13 @@ def planos_escritos(linhas, cwd):
+     return planos
+ 
+ 
+-# Familias que o hook reconhece mas para as quais nao emite o aviso de troca de modelo: nao ha degrau nem preco
+-# conhecidos (instalador/modelos.py, SEM_DEGRAU). Tratadas como a familia desconhecida, que sempre calou.
+-FAMILIAS_SEM_AVISO = ("fable",)
+-
+-
+ def familia(modelo):
+-    """Opus, Sonnet, Haiku ou Fable, pelo que o id do modelo contem; outro id, None."""
++    """Opus, Sonnet ou Haiku, pelo que o id do modelo contem; outro id, None. O Fable conta como Opus: mesmo
++    degrau (instalador/modelos.py, DEGRAU), e os avisos de plano e de troca tratam os dois do mesmo jeito."""
+     m = str(modelo or "").lower()
+-    for nome in ("opus", "sonnet", "haiku", "fable"):
++    for nome, fam in (("opus", "opus"), ("sonnet", "sonnet"), ("haiku", "haiku"), ("fable", "opus")):
+         if nome in m:
+-            return nome
++            return fam
+     return None
+ 
+ 
+@@ -288,7 +284,7 @@ def texto_aprovado(plano, ctx, modelo, ttl, acima):
+     if acima:
+         return (f'Plano aprovado, com a conversa grande ({n} mil tokens). Para executar mais barato:'
+                 f' /clear, /model sonnet e diga "execute o plano {plano}".')
+-    valor = custo(ctx, base_do_modelo(modelo).replace("opus", "sonnet"), ttl)
++    valor = custo(ctx, base_do_modelo(modelo).replace("opus", "sonnet").replace("fable", "sonnet"), ttl)
+     if valor is None:
+         return f'Plano aprovado. Troque para o Sonnet agora: /model sonnet e diga "execute o plano {plano}".'
+     v = f"{valor:.2f}".replace(".", ",")
+@@ -421,9 +417,7 @@ def regravacao(antes, depois, amarelo):
+     if intervalo > TTL_MINUTOS[ttl] * 60:
+         return f"pausa:{b['ts']}", texto_pausa(int(intervalo) // 60, rew // 1000, TEMPO[ttl], valor)
+     novo = familia(b["modelo"])
+-    if novo is None or novo in FAMILIAS_SEM_AVISO:  # familia desconhecida ou sem aviso: a saida de sempre, nenhuma
+-        return None
+-    if a["modelo"] == b["modelo"]:
++    if a["modelo"] == b["modelo"] or novo is None:
+         return None
+     return (f"troca:{b['ts']}",
+             texto_troca(novo.capitalize(), rew // 1000, valor, b["ctx"], a["modelo"], b["modelo"]))
+diff --git a/pecas/claude/hooks/aviso-contexto.test.py b/pecas/claude/hooks/aviso-contexto.test.py
+index e3045b2..f676b6a 100755
+--- a/pecas/claude/hooks/aviso-contexto.test.py
++++ b/pecas/claude/hooks/aviso-contexto.test.py
+@@ -418,6 +418,20 @@ with tempfile.TemporaryDirectory() as tmp:
+              sai(troca_o) == {"systemMessage": "A troca para o Opus releu 200 mil tokens a preço cheio (~US$ 1,00)."
+                                              " Com a conversa grande, troque depois de um /clear e retome pelo plano."})
+ 
++    # O Fable conta como Opus (decisão do dono, 09/12/2026): a saída do aviso para o Fable é a do Opus
++    FAB = "claude-fable-5-5"
++    ap_o = rodada("pfo", 100_000, OPU, aprova)
++    ap_f = rodada("pff", 100_000, FAB, aprova)
++    conferir("fable: o aviso de plano aprovado é o do opus, letra por letra",
++             sai(ap_o) is not None and sai(ap_o) == sai(ap_f))
++    apa_o = rodada("pfoa", 200_000, OPU, aprova)
++    apa_f = rodada("pffa", 200_000, FAB, aprova)
++    conferir("fable: o aviso de plano aprovado com a conversa grande é o do opus, letra por letra",
++             sai(apa_o) is not None and sai(apa_o) == sai(apa_f))
++    tro_f = tc("tro-f", uso_em(ANT, 200_005, 1000, SON), PEDIDO_L, uso_em(UM, 200_005, 200_000, FAB))
++    conferir("fable: a troca para o fable que regravou avisa como a troca para o opus (o texto diz Opus)",
++             "A troca para o Opus releu 200 mil tokens a preço cheio" in (sai(tro_f) or {}).get("systemMessage", ""))
++
+     # ordem: troca e plano aprovado na mesma resposta, no Opus: sai só a linha G
+     plano("aprovado")
+     ordem = tc("ordem", uso_em(ANT, 200_005, 1000, SON), PEDIDO_L,
+diff --git a/pecas/claude/hooks/aviso-fable.py b/pecas/claude/hooks/aviso-fable.py
+new file mode 100755
+index 0000000..f85af24
+--- /dev/null
++++ b/pecas/claude/hooks/aviso-fable.py
+@@ -0,0 +1,205 @@
++#!/usr/bin/env python3
++"""Aviso do fable: a queda do fable para o opus em tempo de uso, no Claude Code. Uma regra, um lugar.
++
++Por que existe: o Prumo e publico e generico. Quem tem o Fable pode escolhe-lo para um papel no instalador
++(o padrao e o --recomendado nunca o escolhem); quem escolheu sem ter o plano que o oferece ve o subagente parar
++com "Claude stopped here because Fable ... now requires usage credits" (erro de API do tipo rate_limit, que o
++Claude Code nao troca sozinho de modelo; o fallbackModel nao cobre cobranca nem limite). O hook faz a troca:
++
++1. PreToolUse(Agent): com a marca "fable indisponivel" nesta sessao, e o modelo do subagente sendo fable, devolve
++   updatedInput com model "opus" (os outros campos intactos) e um aviso de uma linha. Sem marca, nada: o fable
++   so entra em uso quando a pessoa o escolheu, e a primeira chamada o tenta. So o fable e trocado: nenhum outro
++   modelo escolhido no instalador e reescrito.
++2. PostToolUse(Agent) e PostToolUseFailure(Agent), com o erro do fable: gravam a marca e dizem ao modelo para
++   repetir a mesma chamada (ela vai ao opus) e como fixar o opus pelo instalador.
++3. SubagentStop e StopFailure: so gravam a marca, e so com o texto do erro de API, "API error" incluido (o agente
++   em segundo plano falha por notificacao, sem o retorno do Agent; a saida desses eventos e ignorada).
++
++O modelo efetivo e o que o Claude Code usa: tool_input.model, que vale mais que o frontmatter, ou o `model:` do
++frontmatter do agente instalado em .claude/agents/. Nenhum nome de agente vive aqui. Os papeis do comando de
++correcao saem do bloco "modelos" do spec/_fontes/kit.json (os que a pessoa deixou em fable).
++
++A marca e um arquivo por sessao em tempfile.gettempdir()/claude-aviso-fable/<session_id>, como o estado dos outros
++avisos. Nova sessao (/clear), nova tentativa do fable: o plano pode ter mudado.
++
++Convivencia com a trava-pleno: os dois hooks do Agent rodam em paralelo e, se ambos devolvessem updatedInput, o
++ultimo a terminar venceria. Por isso este hook roda a trava-pleno ao lado (mesmo diretorio, mesma entrada), parte
++da entrada que ela reescreveu e devolve a entrada ja composta: qualquer que seja a ordem, o resultado e o mesmo.
++
++Falha da trava-pleno (ausente, exit diferente de 0 e 2, saida que nao le, mais de 10 s) ou bloqueio dela: este hook
++sai calado, sem updatedInput. Devolver a entrada sem o rebaixamento dela e terminar por ultimo a desfaria.
++
++A marca vale ate a sessao acabar: retomar a mesma sessao (resume) depois de comprar creditos mantem o opus;
++/clear abre uma sessao nova e tenta o fable. Subagente com `model: inherit` sob uma sessao principal em fable
++herda o fable sem que o hook o veja, e nao e tocado.
++
++Aviso, nunca trava: toda falha sai com 0 e em silencio (a chamada segue como estava).
++"""
++
++import json
++import os
++import re
++import subprocess
++import sys
++import tempfile
++
++ESTADO = os.path.join(tempfile.gettempdir(), "claude-aviso-fable")
++# O texto real do erro (sonda de 09/12/2026): "Agent terminated early due to an API error: Claude stopped here
++# because Fable 5.2 now requires usage credits. To keep this agent going, switch models or continue with usage
++# credits. (error type rate_limit)". O tipo rate_limit nao separa falta de creditos: so o texto separa.
++CREDITOS = re.compile(r"fable\b[^\n]{0,24}?\brequires usage credits", re.I)
++COMANDO = "npx @bsdesenv/prumo instalar --etapa modelos"
++QUEDA = "[aviso-fable] Fable indisponível nesta sessão: este subagente vai ao opus."
++
++
++class Silencio(Exception):
++    """A trava barrou ou falhou: este hook nao diz nada (nem updatedInput) por cima dela."""
++
++
++def sessao_do(e):
++    return re.sub(r"[^\w-]", "_", str(e.get("session_id") or "sem-sessao"))
++
++
++def texto_de(valor):
++    """Todo o texto de uma resposta do Claude Code, seja string, lista de blocos ou objeto."""
++    if isinstance(valor, str):
++        return valor
++    try:
++        return json.dumps(valor, ensure_ascii=False)
++    except (TypeError, ValueError):
++        return str(valor)
++
++
++def fable_indisponivel(e):
++    """O evento traz o erro de fable sem creditos? No PostToolUse (resposta do Agent), no SubagentStop (a ultima
++    fala do subagente, texto conversacional) e no StopFailure, o texto tambem tem de trazer 'API error': o
++    relatorio que apenas cita a frase nao grava a marca. So o PostToolUseFailure, cujo campo `error` e o erro,
++    basta a frase."""
++    exige = e.get("hook_event_name") in ("PostToolUse", "SubagentStop", "StopFailure")
++    campos = ("error", "error_details", "last_assistant_message", "tool_response")
++    for c in campos:
++        texto = texto_de(e.get(c)) if e.get(c) else ""
++        if CREDITOS.search(texto) and (not exige or "api error" in texto.lower()):
++            return True
++    return False
++
++
++def marcar(e):
++    os.makedirs(ESTADO, exist_ok=True)
++    with open(os.path.join(ESTADO, sessao_do(e)), "w", encoding="utf-8") as f:
++        f.write("fable indisponivel\n")
++
++
++def marcado(e):
++    return os.path.exists(os.path.join(ESTADO, sessao_do(e)))
++
++
++def projeto(e):
++    return os.environ.get("CLAUDE_PROJECT_DIR") or e.get("cwd") or os.getcwd()
++
++
++def modelo_do_agente(raiz, nome):
++    """O `model:` do cabecalho do agente instalado, ou None."""
++    if not isinstance(nome, str) or not re.fullmatch(r"[\w.-]+", nome):
++        return None
++    try:
++        with open(os.path.join(raiz, ".claude", "agents", nome + ".md"), encoding="utf-8") as f:
++            texto = f.read()
++    except OSError:
++        return None
++    if not texto.startswith("---\n") or texto.find("\n---\n", 4) < 0:
++        return None
++    achado = re.search(r"(?m)^model:[ \t]*(.*)$", texto[:texto.find("\n---\n", 4) + 1])
++    return achado.group(1).strip().strip("\"'") if achado else None
++
++
++def papeis_em_fable(raiz):
++    """Os papeis do Claude que o kit.json deixa em fable, na ordem do arquivo."""
++    try:
++        with open(os.path.join(raiz, "spec", "_fontes", "kit.json"), encoding="utf-8") as f:
++            por_papel = json.load(f)["modelos"]["claude"]
++        return [p for p, v in por_papel.items() if v == "fable" and re.fullmatch(r"\w+", p)]
++    except (OSError, ValueError, KeyError, TypeError, AttributeError):
++        return []
++
++
++def comando_do_opus(raiz):
++    papeis = papeis_em_fable(raiz)
++    pares = " ".join("--modelo claude:%s=opus" % p for p in papeis) or "--modelo claude:<papel>=opus"
++    return COMANDO + " " + pares
++
++
++def reescrita_da_trava(e):
++    """A entrada que a trava-pleno devolve para este evento, e o resto da saida dela. (None, None) so quando ela
++    nao reescreve (exit 0 sem saida). Trava que barra (exit 2) ou que falha (ausente, outro exit, saida que nao
++    le, tempo esgotado) levanta Silencio: o hook sai calado, sem updatedInput, porque devolver a entrada sem o
++    rebaixamento dela, e terminando por ultimo, desfaria a trava (com dois updatedInput vence o ultimo)."""
++    trava = os.path.join(os.path.dirname(os.path.abspath(__file__)), "trava-pleno.py")
++    if not os.path.isfile(trava):
++        raise Silencio()
++    try:
++        r = subprocess.run([sys.executable, trava], input=json.dumps(e), capture_output=True, text=True, timeout=10)
++        if r.returncode == 0 and not r.stdout.strip():
++            return None, None
++        saida = json.loads(r.stdout)["hookSpecificOutput"] if r.returncode == 0 else None
++    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
++        raise Silencio()
++    if not isinstance(saida, dict) or not isinstance(saida.get("updatedInput"), dict):
++        raise Silencio()
++    return saida["updatedInput"], saida
++
++
++def pre(e):
++    if not marcado(e):
++        return
++    entrada = e.get("tool_input")
++    if not isinstance(entrada, dict):
++        return
++    try:
++        nova, da_trava = reescrita_da_trava(e)
++    except Silencio:
++        return
++    base = nova if nova is not None else entrada
++    modelo = base.get("model")
++    if not modelo:
++        modelo = modelo_do_agente(projeto(e), base.get("subagent_type"))
++    if "fable" not in str(modelo or "").lower():
++        return  # outro modelo, ou inherit: nada a trocar; a saida da trava, se houve, e a dela
++    base = dict(base, model="opus")
++    contexto = QUEDA if da_trava is None else da_trava.get("additionalContext", "") + "\n" + QUEDA
++    saida = {"hookEventName": "PreToolUse", "permissionDecision": "allow",
++             "permissionDecisionReason": "aviso-fable: fable indisponível, subagente desviado ao opus",
++             "updatedInput": base, "additionalContext": contexto.strip()}
++    print(json.dumps({"hookSpecificOutput": saida}, ensure_ascii=False))
++
++
++def depois(e):
++    if not fable_indisponivel(e):
++        return
++    marcar(e)
++    if e.get("hook_event_name") not in ("PostToolUse", "PostToolUseFailure"):
++        return
++    aviso = ("Fable indisponível neste plano: o subagente parou por falta de créditos. Repita a mesma chamada do "
++             "Agent, sem mudar nada: o kit a envia ao opus. Para deixar o opus fixo, rode: " + comando_do_opus(projeto(e)))
++    print(json.dumps({"hookSpecificOutput": {"hookEventName": e["hook_event_name"], "additionalContext": aviso}},
++                     ensure_ascii=False))
++
++
++def main():
++    e = json.load(sys.stdin)
++    evento = e.get("hook_event_name")
++    if evento == "PreToolUse":
++        if e.get("tool_name") in ("Agent", "Task"):
++            pre(e)
++    elif evento in ("PostToolUse", "PostToolUseFailure"):
++        if e.get("tool_name") in ("Agent", "Task"):
++            depois(e)
++    elif evento in ("SubagentStop", "StopFailure"):
++        depois(e)
++
++
++try:
++    main()
++except Exception:  # inclui o Silencio: aviso nunca trava
++    pass
++sys.exit(0)
+diff --git a/pecas/claude/hooks/aviso-fable.test.py b/pecas/claude/hooks/aviso-fable.test.py
+new file mode 100755
+index 0000000..5d1e46d
+--- /dev/null
++++ b/pecas/claude/hooks/aviso-fable.test.py
+@@ -0,0 +1,265 @@
++#!/usr/bin/env python3
++"""Teste do aviso-fable: a queda do fable para o opus, com o payload de cada evento e o texto real do erro.
++
++Cada caso roda o hook como o Claude Code o roda (JSON no stdin) com TMPDIR e CLAUDE_PROJECT_DIR de um diretório
++do teste: a marca da sessão e os agentes não tocam o /tmp nem o projeto reais. Uso: python3 aviso-fable.test.py
++"""
++import json
++import os
++import shutil
++import subprocess
++import sys
++import tempfile
++
++HOOK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "aviso-fable.py")
++# O texto que o Claude Code devolveu na sonda de 09/12/2026 (conta Pro, subagente com model fable)
++ERRO = ("Agent terminated early due to an API error: Claude stopped here because Fable 5.2 now requires usage "
++        "credits. To keep this agent going, switch models or continue with usage credits. (error type rate_limit)")
++casos = []
++
++
++def conferir(nome, ok):
++    casos.append((nome, bool(ok)))
++
++
++def agente(raiz, nome, modelo):
++    os.makedirs(os.path.join(raiz, ".claude", "agents"), exist_ok=True)
++    with open(os.path.join(raiz, ".claude", "agents", nome + ".md"), "w", encoding="utf-8") as f:
++        f.write("---\nname: %s\nmodel: %s\n---\n\ncorpo\n" % (nome, modelo))
++
++
++def campo(h, nome):
++    """O campo da saída do hook, ou vazio: a asserção falha por valor, não por TypeError, quando não há saída."""
++    return (h or {}).get(nome, "")
++
++
++def kit(raiz, modelos):
++    os.makedirs(os.path.join(raiz, "spec", "_fontes"), exist_ok=True)
++    with open(os.path.join(raiz, "spec", "_fontes", "kit.json"), "w", encoding="utf-8") as f:
++        json.dump({"modelos": modelos}, f)
++
++
++with tempfile.TemporaryDirectory() as tmp:
++    raiz = os.path.join(tmp, "projeto")
++    sem_kit = os.path.join(tmp, "projeto-sem-kit")
++    os.makedirs(raiz)
++    os.makedirs(sem_kit)
++    estado = os.path.join(tmp, "tmp")
++    os.makedirs(estado)
++    env = dict(os.environ, TMPDIR=estado, CLAUDE_PROJECT_DIR=raiz)
++
++    def rodar(entrada, ambiente=None, hook=HOOK):
++        bruto = entrada if isinstance(entrada, str) else json.dumps(entrada)
++        r = subprocess.run([sys.executable, hook], input=bruto, capture_output=True, text=True, env=ambiente or env)
++        saida = json.loads(r.stdout)["hookSpecificOutput"] if r.stdout.strip() else None
++        return r.returncode, saida, r.stderr
++
++    def marca(sessao):
++        return os.path.exists(os.path.join(estado, "claude-aviso-fable", sessao))
++
++    def pre(sessao, **entrada):
++        return rodar({"session_id": sessao, "hook_event_name": "PreToolUse", "tool_name": "Agent",
++                      "tool_input": entrada})
++
++    agente(raiz, "pleno", "fable")
++    agente(raiz, "mecanico", "haiku")
++    agente(raiz, "juiz-forte", "opus")
++    agente(raiz, "levantamento", "inherit")
++    kit(raiz, {"claude": {"principal": "opus", "leve": "haiku", "pleno": "fable"}})
++    ENTRADA = {"subagent_type": "pleno", "description": "d", "prompt": "Decidir: onde fica a query\nfaça",
++               "model": "fable", "run_in_background": True}
++
++    # 1. Sem marca, o fable segue como a pessoa escolheu: nada é reescrito
++    conferir("sem marca: PreToolUse com fable não muda nada", pre("s1", **ENTRADA) == (0, None, ""))
++
++    # 2. PostToolUse(Agent) com o erro real: grava a marca e orienta a repetir; o comando sai do kit.json
++    c, h, _ = rodar({"session_id": "s1", "hook_event_name": "PostToolUse", "tool_name": "Agent", "tool_input": ENTRADA,
++                     "tool_response": ERRO})
++    conferir("PostToolUse com o texto real: grava a marca da sessão", c == 0 and marca("s1"))
++    conferir("PostToolUse: additionalContext manda repetir a mesma chamada, que irá ao opus, no evento certo",
++             h and h["hookEventName"] == "PostToolUse" and "Repita a mesma chamada" in h["additionalContext"]
++             and "opus" in h["additionalContext"])
++    conferir("PostToolUse: o comando exato fixa o opus no papel que está em fable (do kit.json), pelo instalador",
++             h and "npx @bsdesenv/prumo instalar --etapa modelos --modelo claude:pleno=opus" in h["additionalContext"]
++             and "--modelo claude:leve" not in h["additionalContext"])
++
++    # 3. Com a marca: o PreToolUse troca só o fable, e o objeto sai inteiro
++    c, h, _ = pre("s1", **ENTRADA)
++    nova = (h or {}).get("updatedInput", {})
++    conferir("com marca: model fable vira opus, com todos os outros campos intactos",
++             c == 0 and nova == dict(ENTRADA, model="opus"))
++    conferir("com marca: allow, motivo e aviso de uma linha",
++             campo(h, "permissionDecision") == "allow" and campo(h, "additionalContext").count("\n") == 0
++             and "Fable indisponível" in campo(h, "additionalContext") and "opus" in campo(h, "additionalContext"))
++    sem_modelo = {k: v for k, v in ENTRADA.items() if k != "model"}
++    conferir("com marca: sem model na chamada, vale o frontmatter do agente (pleno em fable): vira opus",
++             (pre("s1", **sem_modelo)[1] or {}).get("updatedInput") == dict(sem_modelo, model="opus"))
++    conferir("com marca: o model da chamada vence o frontmatter (sonnet na chamada, fable no agente): nada",
++             pre("s1", **dict(ENTRADA, model="sonnet")) == (0, None, ""))
++    conferir("com marca: id claude-fable e variante [1m] também caem",
++             all((pre("s1", **dict(ENTRADA, model=m))[1] or {}).get("updatedInput", {}).get("model") == "opus"
++                 for m in ("claude-fable-5-2", "fable[1m]", "FABLE")))
++    conferir("com marca: só o fable cai: opus, sonnet, haiku, inherit e id de outro modelo ficam como estão",
++             all(pre("s1", **dict(ENTRADA, model=m)) == (0, None, "")
++                 for m in ("opus", "sonnet", "haiku", "inherit", "claude-sonnet-5-5")))
++    conferir("com marca: agente cujo frontmatter não é fable (mecanico em haiku, juiz-forte em opus, inherit): nada",
++             all(pre("s1", subagent_type=a, prompt="x") == (0, None, "")
++                 for a in ("mecanico", "juiz-forte", "levantamento")))
++    conferir("com marca: agente sem arquivo ou com nome estranho: nada, sem erro",
++             pre("s1", subagent_type="nao-existe", prompt="x") == (0, None, "")
++             and pre("s1", subagent_type="../x", prompt="x") == (0, None, ""))
++    conferir("a marca é por sessão: outra sessão segue sem queda", pre("s2", **ENTRADA) == (0, None, ""))
++
++    # 4. A trava-pleno ao lado: a entrada devolvida já tem a reescrita dela, qualquer que seja a ordem dos dois hooks
++    sem_decidir = dict(ENTRADA, prompt="faça tudo")
++    agente(raiz, "mecanico", "fable")
++    c, h, _ = pre("s1", **sem_decidir)
++    nova = (h or {}).get("updatedInput", {})
++    conferir("trava-pleno + queda: pleno sem Decidir vai ao mecanico (trava), no opus (queda), com a nota da trava",
++             c == 0 and nova.get("subagent_type") == "mecanico" and nova.get("model") == "opus"
++             and nova.get("prompt", "").startswith("[trava-pleno]") and nova.get("prompt", "").endswith("faça tudo")
++             and nova.get("run_in_background") is True)
++    conferir("trava-pleno + queda: o contexto leva o desvio da trava e o aviso da queda",
++             "trava-pleno" in campo(h, "additionalContext") and "Fable indisponível" in campo(h, "additionalContext"))
++    agente(raiz, "mecanico", "haiku")
++    conferir("trava-pleno sem fable no destino: a queda cala e deixa a saída da trava (mecanico em haiku)",
++             pre("s1", **sem_decidir) == (0, None, ""))
++    c, h, err = rodar({"session_id": "s1", "hook_event_name": "PreToolUse", "tool_name": "Agent",
++                       "agent_type": "juiz-forte", "tool_input": ENTRADA})
++    conferir("a trava barra (juiz chamando agente): a queda não diz nada por cima do bloqueio", (c, h) == (0, None))
++
++    # 5. PostToolUseFailure, SubagentStop e StopFailure
++    c, h, _ = rodar({"session_id": "f1", "hook_event_name": "PostToolUseFailure", "tool_name": "Agent",
++                     "tool_input": ENTRADA, "error": ERRO})
++    conferir("PostToolUseFailure com o erro: grava a marca e orienta, no evento certo",
++             c == 0 and marca("f1") and campo(h, "hookEventName") == "PostToolUseFailure"
++             and "Repita a mesma chamada" in campo(h, "additionalContext"))
++    c, h, _ = rodar({"session_id": "f2", "hook_event_name": "SubagentStop", "agent_type": "pleno",
++                     "last_assistant_message": ERRO})
++    conferir("SubagentStop com o erro: só grava a marca, sem saída", (c, h) == (0, None) and marca("f2"))
++    c, h, _ = rodar({"session_id": "f3", "hook_event_name": "StopFailure", "error": "rate_limit",
++                     "error_details": ERRO, "last_assistant_message": ""})
++    conferir("StopFailure com o erro em error_details: só grava a marca, sem saída",
++             (c, h) == (0, None) and marca("f3"))
++    c, h, _ = rodar({"session_id": "f4", "hook_event_name": "StopFailure", "error": "rate_limit", "error_details": "",
++                     "last_assistant_message": ERRO})
++    conferir("StopFailure com o erro em last_assistant_message: grava a marca", c == 0 and marca("f4"))
++
++    # 6. O que não é o erro do fable não grava nada
++    for nome, ev in (
++        ("rate_limit de outro modelo", {"hook_event_name": "PostToolUseFailure", "error": "Claude stopped here "
++                                        "because Opus 4.6 now requires usage credits (error type rate_limit)"}),
++        ("erro de rede", {"hook_event_name": "PostToolUseFailure", "error": "API error: connection reset"}),
++        ("o fable sem o erro de créditos", {"hook_event_name": "PostToolUseFailure", "error": "Fable ok, done"}),
++        ("a frase só citada no relatório (PostToolUse sem 'API error')",
++         {"hook_event_name": "PostToolUse", "tool_response": "O relatório cita: Fable 5.2 now requires usage credits."}),
++        ("resposta normal do Agent", {"hook_event_name": "PostToolUse", "tool_response": "feito, 3 arquivos"}),
++        ("SubagentStop normal", {"hook_event_name": "SubagentStop", "last_assistant_message": "pronto"}),
++    ):
++        sessao = "n-" + str(len(casos))
++        c, h, _ = rodar(dict(ev, session_id=sessao, tool_name="Agent", tool_input={}))
++        conferir("não grava marca: " + nome, (c, h) == (0, None) and not marca(sessao))
++    c, h, _ = rodar({"session_id": "o1", "hook_event_name": "PostToolUse", "tool_name": "Bash", "tool_response": ERRO})
++    conferir("não grava marca: PostToolUse de outra ferramenta com a frase", (c, h) == (0, None) and not marca("o1"))
++    c, h, _ = rodar({"session_id": "o2", "hook_event_name": "PostToolUse", "tool_name": "Agent",
++                     "tool_response": {"content": [{"type": "text", "text": ERRO}]}})
++    conferir("PostToolUse com a resposta em bloco de texto (objeto): também reconhece", c == 0 and marca("o2"))
++
++    # 7. Sem kit.json ou sem fable nele, o comando leva o papel por preencher; com dois papéis, os dois
++    c, h, _ = rodar({"session_id": "k1", "hook_event_name": "PostToolUseFailure", "tool_name": "Agent", "error": ERRO},
++                    dict(env, CLAUDE_PROJECT_DIR=sem_kit))
++    conferir("sem kit.json: o comando traz o papel por preencher, com o --modelo claude:<papel>=opus",
++             "--modelo claude:<papel>=opus" in campo(h, "additionalContext"))
++    kit(raiz, {"claude": {"leve": "fable", "pleno": "fable", "principal": "opus"}})
++    c, h, _ = rodar({"session_id": "k2", "hook_event_name": "PostToolUseFailure", "tool_name": "Agent", "error": ERRO})
++    conferir("dois papéis em fable no kit.json: o comando cobre os dois",
++             "--modelo claude:leve=opus --modelo claude:pleno=opus" in campo(h, "additionalContext"))
++
++    # 8. Entrada ruim ou evento de outra coisa: sempre exit 0 e silêncio (aviso nunca trava)
++    conferir("entrada que não é JSON: exit 0, em silêncio", rodar("{quebrado")[::2] == (0, ""))
++    conferir("evento de outra ferramenta ou sem nome: silêncio",
++             rodar({"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "ls"}})
++             == (0, None, "") and rodar({}) == (0, None, ""))
++    conferir("tool_input que não é objeto, com marca: silêncio",
++             rodar({"session_id": "s1", "hook_event_name": "PreToolUse", "tool_name": "Agent", "tool_input": "x"})
++             == (0, None, ""))
++    # A marca que não grava, isolada no TMPDIR do teste: o lugar da pasta de estado é um arquivo comum, então o
++    # makedirs falha. (Com TMPDIR inválido o Python cairia no /tmp real e gravaria a marca lá.)
++    sem_gravar = os.path.join(tmp, "tmp-sem-gravar")
++    os.makedirs(sem_gravar)
++    open(os.path.join(sem_gravar, "claude-aviso-fable"), "w").close()
++    c, h, _ = rodar({"session_id": "z", "hook_event_name": "PostToolUse", "tool_name": "Agent", "tool_response": ERRO},
++                    dict(env, TMPDIR=sem_gravar))
++    conferir("a marca que não grava (pasta de estado ocupada por um arquivo): exit 0, em silêncio, sem barrar",
++             (c, h) == (0, None) and os.path.isfile(os.path.join(sem_gravar, "claude-aviso-fable")))
++
++    # 9. A trava-pleno que falha não é a trava que não reescreve: com falha, o aviso cala (sem updatedInput), para não
++    #    devolver o pleno sem o rebaixamento dela (com dois updatedInput, vence o último a terminar). Cópia do hook
++    #    com uma trava de mentira ao lado, por caso.
++    agente(raiz, "mecanico", "fable")
++    real = os.path.join(os.path.dirname(HOOK), "trava-pleno.py")
++    pre_pleno = {"session_id": "s1", "hook_event_name": "PreToolUse", "tool_name": "Agent",
++                 "tool_input": sem_decidir}
++    com_decidir = dict(pre_pleno, tool_input=ENTRADA)
++
++    def com_trava(nome, codigo=None):
++        pasta = os.path.join(tmp, "hook-" + nome)
++        os.makedirs(pasta)
++        shutil.copy(HOOK, os.path.join(pasta, "aviso-fable.py"))
++        if codigo is not None:
++            with open(os.path.join(pasta, "trava-pleno.py"), "w", encoding="utf-8") as f:
++                f.write(codigo)
++        return os.path.join(pasta, "aviso-fable.py")
++
++    ok_real = com_trava("real", open(real, encoding="utf-8").read())
++    nova = campo(rodar(pre_pleno, hook=ok_real)[1], "updatedInput") or {}
++    conferir("controle: a cópia com a trava real rebaixa (pleno sem Decidir vai ao mecanico, no opus)",
++             nova.get("subagent_type") == "mecanico" and nova.get("model") == "opus")
++    muda = com_trava("muda", "import sys\nsys.exit(0)\n")
++    c, h, _ = rodar(com_decidir, hook=muda)
++    conferir("a trava que não reescreve (exit 0 sem saída) não é falha: o aviso segue e põe o opus no pleno",
++             c == 0 and campo(h, "updatedInput") == dict(ENTRADA, model="opus"))
++    falhas_da_trava = (
++        ("trava ausente", None),
++        ("trava com exit 1", "import sys\nsys.exit(1)\n"),
++        ("trava com exit 3", "import sys\nsys.exit(3)\n"),
++        ("trava com exit 1 e a reescrita válida na saída",
++         "import json, sys\ne = json.load(sys.stdin)['tool_input']\n"
++         "print(json.dumps({'hookSpecificOutput': {'updatedInput': dict(e, subagent_type='mecanico')}}))\nsys.exit(1)\n"),
++        ("trava com saída que não é JSON", "print('lixo')\n"),
++        ("trava com JSON que não é objeto", "print('[]')\n"),
++        ("trava com JSON sem updatedInput", "print('{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\"}}')\n"),
++        ("trava que estoura os 10 s", "import time\ntime.sleep(30)\n"),
++    )
++    for nome, codigo in falhas_da_trava:
++        c, h, _ = rodar(pre_pleno, hook=com_trava(nome.replace(" ", "-"), codigo))
++        conferir("falha da trava (%s): o aviso cala, sem updatedInput" % nome, (c, h) == (0, None))
++    c, h, _ = rodar(com_decidir, hook=com_trava("barra", "import sys\nsys.stderr.write('barrado')\nsys.exit(2)\n"))
++    conferir("a trava que barra (exit 2): o aviso cala", (c, h) == (0, None))
++    agente(raiz, "mecanico", "haiku")
++
++    # 10. A frase só citada em SubagentStop e StopFailure não grava a marca: também exigem "API error"
++    CITA = "Revisei o hook: ele reconhece 'Fable 5.2 now requires usage credits' e grava a marca."
++    for nome, ev in (
++        ("SubagentStop com o relatório que cita a frase",
++         {"hook_event_name": "SubagentStop", "last_assistant_message": CITA}),
++        ("StopFailure com a frase em last_assistant_message, sem 'API error'",
++         {"hook_event_name": "StopFailure", "error": "rate_limit", "last_assistant_message": CITA}),
++        ("StopFailure com a frase em error_details, sem 'API error'",
++         {"hook_event_name": "StopFailure", "error": "rate_limit",
++          "error_details": "Claude stopped here because Fable 5.2 now requires usage credits."}),
++    ):
++        sessao = "c-" + str(len(casos))
++        c, h, _ = rodar(dict(ev, session_id=sessao))
++        conferir("não grava marca: " + nome, (c, h) == (0, None) and not marca(sessao))
++    c, h, _ = rodar({"session_id": "c-real", "hook_event_name": "SubagentStop", "last_assistant_message": ERRO})
++    conferir("SubagentStop com o texto real medido: grava a marca", (c, h) == (0, None) and marca("c-real"))
++    c, h, _ = rodar({"session_id": "c-real2", "hook_event_name": "StopFailure", "error": "rate_limit",
++                     "error_details": ERRO})
++    conferir("StopFailure com o texto real medido: grava a marca", (c, h) == (0, None) and marca("c-real2"))
++
++falhas = [n for n, ok in casos if not ok]
++for n in falhas:
++    print("  falhou: " + n)
++print("aviso-fable: %d passaram, %d falharam" % (len(casos) - len(falhas), len(falhas)))
++sys.exit(1 if falhas else 0)
+diff --git a/pecas/claude/settings.json b/pecas/claude/settings.json
+index c6ed712..568140d 100644
+--- a/pecas/claude/settings.json
++++ b/pecas/claude/settings.json
+@@ -187,6 +187,15 @@
+           }
+         ]
+       },
++      {
++        "matcher": "Agent|Task",
++        "hooks": [
++          {
++            "type": "command",
++            "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-fable.py\" ] || exit 0; python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-fable.py\""
++          }
++        ]
++      },
+       {
+         "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash",
+         "hooks": [
+@@ -260,6 +269,15 @@
+             "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-plano.py\" ] || exit 0; python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-plano.py\""
+           }
+         ]
++      },
++      {
++        "matcher": "Agent|Task",
++        "hooks": [
++          {
++            "type": "command",
++            "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-fable.py\" ] || exit 0; python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-fable.py\""
++          }
++        ]
+       }
+     ],
+     "SessionStart": [
+@@ -283,6 +301,37 @@
+           }
+         ]
+       }
++    ],
++    "PostToolUseFailure": [
++      {
++        "matcher": "Agent|Task",
++        "hooks": [
++          {
++            "type": "command",
++            "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-fable.py\" ] || exit 0; python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-fable.py\""
++          }
++        ]
++      }
++    ],
++    "SubagentStop": [
++      {
++        "hooks": [
++          {
++            "type": "command",
++            "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-fable.py\" ] || exit 0; python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-fable.py\""
++          }
++        ]
++      }
++    ],
++    "StopFailure": [
++      {
++        "hooks": [
++          {
++            "type": "command",
++            "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-fable.py\" ] || exit 0; python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-fable.py\""
++          }
++        ]
++      }
+     ]
+   },
+   "env": {
+diff --git a/pecas/spec/templates/ambiente-ia.md b/pecas/spec/templates/ambiente-ia.md
+index 6a8c5fa..91ca207 100644
+--- a/pecas/spec/templates/ambiente-ia.md
++++ b/pecas/spec/templates/ambiente-ia.md
+@@ -211,6 +211,7 @@ Aqui está a diferença entre instrução e garantia. Instrução depende do mod
+ | `.claude/hooks/aviso-plano.py` | Depois de `Write`, `Edit` e `MultiEdit` em `spec/features/*.md` com bloco `plano`, só no Claude Code | **Não barra.** Roda o `verificar-plano.sh` e põe no contexto as etapas e a linha `retomar`, ou as falhas do grafo. No OpenCode, o validador roda à mão |
+ | `.claude/hooks/aviso-consumo.py` | Ao abrir a sessão (`startup` ou `clear`), uma vez por dia, só no Claude Code | **Não barra.** Mede pelo `medir-consumo.py` e compara com a linha de base. Com 7 dias desde a última análise, ou com piora de custo ou de qualidade acima dos limiares do topo do script, lança o `pleno` em segundo plano pela skill `consumo` e avisa o usuário em uma linha. Quando a tabela de preço (`.claude/precos.json`) falta, passa de 30 dias do `conferido_em` ou não tem um modelo em uso, lança o `pleno` só para conferi-la na página do provedor (seção 0 da skill), sem esperar as 100 chamadas; a que não se resolve volta depois de 7 dias. Avisa também, só em `systemMessage`, quando algo desliga ou quebra o cache (variáveis `DISABLE_PROMPT_CACHING`, tool search desligado, modelo `opusplan`), lendo os três `settings`. Toda falha sai com 0 e calada |
+ | `.claude/hooks/aviso-kit.py` | Ao abrir a sessão (`startup` ou `clear`), só no Claude Code | **Não barra.** Compara a versão do kit gravada em `spec/_fontes/kit.json` com a maior tag do kit, que busca do remoto uma vez por dia; se há tag mais nova, avisa o usuário em uma linha, e o modelo não recebe nada. Sem `kit.json`, sem kit na máquina ou sem tag, fica calado |
++| `.claude/hooks/aviso-fable.py` | Antes e depois de todo disparo de subagente, e nas paradas de subagente, só no Claude Code | **Não barra.** O fable é opção do instalador, nunca padrão: com o erro `Fable ... requires usage credits`, grava a marca da sessão e manda repetir a chamada; com a marca, troca o fable pelo opus no disparo (`updatedInput`) e diz o comando que fixa o opus (`--modelo claude:<papel>=opus`). Só o fable é trocado; falha do hook cala. |
+ | `.claude/hooks/aviso-travas.py` | Ao abrir a sessão e no fim de cada resposta, só no Claude Code | **Não barra.** Trava desligada não roda, então não barra: avisa o usuário quando a trava de commit está desligada (`core.hooksPath` fora de `spec/_fontes/hooks`, ou hook sem permissão de execução, que o git ignora) e, na abertura, quando o OpenCode de um projeto que o usa está na 2.x, onde o plugin não carrega |
+ | `.claude/hooks/trava-pleno.py` | Antes de todo disparo de subagente; no OpenCode, pelo plugin, no `task` | **Desvia** ao `mecanico` o `pleno` sem a linha `Decidir:` no prompt (tarefa já desenhada é dele, em qualquer número de arquivos) e **barra**, dentro de subagente, a chamada que não desce de degrau. No OpenCode, a descida fica com o `permission.task` de cada agente |
+ | `.claude/hooks/trava-escrita.py` | Antes de todo comando `Bash` de subagente, só no Claude Code | **Barra** a escrita de conteúdo em arquivo do projeto pelo `Bash` (`sed -i`, `perl -i`, redireção ou `tee` de `cat`, `echo`, `printf` ou heredoc, e o `python3 - <<` ou `python3 -c` que grava texto do agente num caminho literal do projeto, e o interpretador com código na linha, `node -e`, `perl -e`, `ruby -e` e `--eval=`, que abre arquivo do projeto para escrita, com a saída dele redirecionada, e o `bash -c`, `sh -c` e `eval`) e manda usar `Edit` ou `Write`. Fora do projeto, a saída de programa gravada em arquivo, o `cp`, o `mv` e o python de destino calculado, de conteúdo que é saída de programa, ou só de leitura passam |
+@@ -489,6 +490,7 @@ python3 .claude/hooks/aviso-leitura.test.py
+ python3 .claude/hooks/aviso-plano.test.py
+ python3 .claude/hooks/aviso-consumo.test.py
+ python3 .claude/hooks/aviso-kit.test.py
++python3 .claude/hooks/aviso-fable.test.py
+ python3 .claude/hooks/aviso-travas.test.py
+ python3 .claude/hooks/trava-pleno.test.py
+ python3 .claude/hooks/trava-escrita.test.py
+diff --git a/tests/atualizar-fable.test.py b/tests/atualizar-fable.test.py
+new file mode 100644
+index 0000000..85dc596
+--- /dev/null
++++ b/tests/atualizar-fable.test.py
+@@ -0,0 +1,117 @@
++#!/usr/bin/env python3
++"""Atualizar o kit preserva a escolha do fable e a queda (aviso-fable).
++
++O kit do teste é uma cópia da árvore de trabalho num repositório temporário, com duas versões (v1.0.0 e v1.0.1, a
++segunda com o aviso-fable.py mudado). O projeto instala a v1.0.0 com o fable no pleno, e o atualizar leva à v1.0.1.
++Prova: o `model: fable` do agente e o `fable` do kit.json seguem como a pessoa escolheu (o atualizar não toca
++instância nem resposta), o hook novo chega, a fiação dele nos cinco eventos segue no settings.json, e a queda
++funciona depois da atualização com o hook que o projeto passou a ter.
++"""
++import json
++import os
++import shutil
++import subprocess
++import sys
++import tempfile
++
++AQUI = os.path.dirname(os.path.abspath(__file__))
++RAIZ = os.path.dirname(AQUI)
++casos = []
++ERRO = ("Agent terminated early due to an API error: Claude stopped here because Fable 5.2 now requires usage "
++        "credits. To keep this agent going, switch models or continue with usage credits. (error type rate_limit)")
++
++
++def conferir(nome, ok):
++    casos.append((nome, bool(ok)))
++    print(("ok     " if ok else "FALHA  ") + nome)
++
++
++with tempfile.TemporaryDirectory() as tmp:
++    casa = os.path.join(tmp, "casa")
++    os.makedirs(casa)
++    env = dict(os.environ, HOME=casa, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
++               GIT_COMMITTER_EMAIL="t@t", TMPDIR=os.path.join(tmp, "tmp"), PRUMO_SEM_REDE="1")
++    os.makedirs(env["TMPDIR"])
++
++    def git(cwd, *a):
++        return subprocess.run(["git", "-C", cwd, *a], capture_output=True, text=True, env=env, check=True)
++
++    kit = os.path.join(tmp, "kit")
++    arquivos = subprocess.run(["git", "-C", RAIZ, "ls-files", "--cached", "--others", "--exclude-standard", "-z"],
++                              capture_output=True, text=True, env=env, check=True).stdout.split("\0")
++    for rel in filter(None, arquivos):
++        origem = os.path.join(RAIZ, rel)
++        if os.path.isfile(origem):
++            os.makedirs(os.path.dirname(os.path.join(kit, rel)) or kit, exist_ok=True)
++            shutil.copy2(origem, os.path.join(kit, rel))
++    git(kit, "init", "-q")
++    git(kit, "config", "core.hooksPath", "/dev/null")
++    git(kit, "add", "-A")
++    git(kit, "commit", "-qm", "v1.0.0")
++    git(kit, "tag", "v1.0.0")
++
++    proj = os.path.join(tmp, "proj")
++    os.makedirs(proj)
++    git(proj, "init", "-q")
++    inst = subprocess.run([sys.executable, os.path.join(kit, "instalar.py"), "--projeto", proj, "--runtimes", "claude",
++                           "--sem-perguntas", "--modelo", "claude:pleno=fable", "--modelo", "claude:leve=haiku",
++                           "--modelo", "claude:principal=opus"],
++                          stdin=subprocess.DEVNULL, capture_output=True, text=True, env=env)
++    hook = os.path.join(proj, ".claude", "hooks", "aviso-fable.py")
++    pleno = os.path.join(proj, ".claude", "agents", "pleno.md")
++    kj = os.path.join(proj, "spec", "_fontes", "kit.json")
++
++    def modelo_do_agente(caminho):
++        with open(caminho, encoding="utf-8") as f:
++            return [l.split(":", 1)[1].strip() for l in f if l.startswith("model:")][0]
++
++    def fiado():
++        with open(os.path.join(proj, ".claude", "settings.json"), encoding="utf-8") as f:
++            h = json.load(f)["hooks"]
++        return sorted(ev for ev, grupos in h.items()
++                      if any("aviso-fable.py" in x.get("command", "") for g in grupos for x in g.get("hooks", [])))
++
++    conferir("a instalação com o fable no pleno funciona e traz o hook",
++             inst.returncode == 0 and os.path.isfile(hook))
++    conferir("o fable foi o que a pessoa escolheu (agente e kit.json) e o padrão não o escolheu para os outros",
++             modelo_do_agente(pleno) == "fable" and modelo_do_agente(os.path.join(proj, ".claude", "agents", "mecanico.md")) == "haiku"
++             and json.load(open(kj, encoding="utf-8"))["modelos"]["claude"]["pleno"] == "fable")
++    eventos = ["PostToolUse", "PostToolUseFailure", "PreToolUse", "StopFailure", "SubagentStop"]
++    conferir("o settings.json liga o aviso-fable nos cinco eventos", fiado() == eventos)
++
++    # a v1.0.1: o hook muda no kit, o projeto atualiza
++    with open(os.path.join(kit, "pecas", "claude", "hooks", "aviso-fable.py"), "a", encoding="utf-8") as f:
++        f.write("# v1.0.1\n")
++    git(kit, "commit", "-qam", "v1.0.1")
++    git(kit, "tag", "v1.0.1")
++    antes = open(hook, encoding="utf-8").read()
++    r = subprocess.run([sys.executable, os.path.join(kit, "atualizar.py"), "--projeto", proj, "--aplicar"],
++                       stdin=subprocess.DEVNULL, capture_output=True, text=True, env=env, cwd=proj)
++    depois = open(hook, encoding="utf-8").read()
++    conferir("o atualizar leva o aviso-fable novo ao projeto",
++             depois != antes and depois.endswith("# v1.0.1\n"))
++    conferir("depois de atualizar, o agente segue em fable e o kit.json também",
++             modelo_do_agente(pleno) == "fable"
++             and json.load(open(kj, encoding="utf-8"))["modelos"]["claude"] == {"principal": "opus", "leve": "haiku", "pleno": "fable"})
++    conferir("depois de atualizar, a fiação do aviso-fable segue nos cinco eventos", fiado() == eventos)
++
++    # a queda, com o hook atualizado, no projeto atualizado: erro do fable, depois a chamada vai ao opus
++    envh = dict(env, CLAUDE_PROJECT_DIR=proj)
++
++    def hook_roda(evento):
++        s = subprocess.run([sys.executable, hook], input=json.dumps(evento), capture_output=True, text=True, env=envh)
++        return s.returncode, (json.loads(s.stdout)["hookSpecificOutput"] if s.stdout.strip() else None)
++
++    chamada = {"subagent_type": "pleno", "prompt": "Decidir: onde fica a query\nfaça", "description": "d"}
++    pre = {"session_id": "a1", "hook_event_name": "PreToolUse", "tool_name": "Agent", "tool_input": chamada}
++    conferir("projeto atualizado: sem marca, o pleno em fable vai ao fable", hook_roda(pre) == (0, None))
++    c, h = hook_roda({"session_id": "a1", "hook_event_name": "PostToolUseFailure", "tool_name": "Agent", "error": ERRO})
++    conferir("projeto atualizado: o erro do fable orienta e fixa o opus pelo papel do kit.json",
++             c == 0 and "--modelo claude:pleno=opus" in h["additionalContext"])
++    c, h = hook_roda(pre)
++    conferir("projeto atualizado: com a marca, a chamada do pleno (fable no frontmatter) sai com model opus",
++             c == 0 and h["updatedInput"] == dict(chamada, model="opus"))
++
++falhas = [n for n, ok in casos if not ok]
++print("atualizar-fable: %d falha(s)" % len(falhas))
++sys.exit(1 if falhas else 0)
+diff --git a/tests/instalar-cli.test.py b/tests/instalar-cli.test.py
+index c849fa8..c62738e 100644
+--- a/tests/instalar-cli.test.py
++++ b/tests/instalar-cli.test.py
+@@ -382,7 +382,7 @@ def provas(base):
+              and it["validas"] == "haiku, sonnet, opus, fable, um id claude-... ou o nome no seu provedor"
+              and it["consentimento"] is True and it["papel"] == "principal"
+              and it["opcoes"] == ["haiku", "sonnet", "opus", "fable"]
+-             and it["dicas"] == {"haiku": "leve", "sonnet": "equilibrado", "opus": "forte", "fable": "o mais forte"})
++             and it["dicas"] == {"haiku": "leve", "sonnet": "equilibrado", "opus": "forte", "fable": "depende do plano; sem ele, o kit usa o opus"})
+ 
+     pi = projeto(base, "modelo-invalido")
+     perg_i = Pergunta({"modelo.claude.leve": "opusplan"})  # só vale na sessão principal
+diff --git a/tests/instalar-perguntas.test.py b/tests/instalar-perguntas.test.py
+index 861f47d..efd0f07 100644
+--- a/tests/instalar-perguntas.test.py
++++ b/tests/instalar-perguntas.test.py
+@@ -188,6 +188,8 @@ def main():
+     conferir("modelo: a dica do runtime vem no prompt",
+              any("› [haiku/sonnet/opus/fable, Enter aceita: haiku]" in l
+                  for l in linhas))
++    conferir("modelo: no modo linha, a ajuda diz que o fable depende do plano e que o kit usa o opus",
++             any("depende do seu plano" in l for l in linhas) and any("usa o opus" in l for l in linhas))
+     conferir("modelo: nenhuma linha passa de 80", all(len(l) <= 80 for l in linhas))
+ 
+     r, linhas = rodar([MODELO_CLAUDE, MODELO_PRINCIPAL], "opus\n<\nsonnet\nclaude-sonnet-5-5\n")
+@@ -360,6 +362,13 @@ def main():
+              [o["valor"] for o in ops_mod] == ["pendente", "haiku", "sonnet", "opus", "fable"]
+              and perguntas._indice_padrao(it_mod, ops_mod) == 1
+              and ops_mod[1]["dica"] == "leve")
++    conferir("modelo: o seletor diz, ao lado do fable, que depende do plano e que o kit usa o opus; a ajuda também",
++             ops_mod[-1]["valor"] == "fable" and "depende do plano" in ops_mod[-1]["dica"]
++             and "opus" in ops_mod[-1]["dica"] and respostas.AJUDA_FABLE in it_mod["ajuda"]
++             and not any("fable" in str(v) for v in respostas.PADRAO_MODELO["claude"].values())
++             and "fable" not in respostas.RECOMENDADO_MODELO["claude"].values())
++    conferir("modelo do opencode: sem a ajuda do fable",
++             respostas.AJUDA_FABLE not in respostas.item_modelo("opencode", "leve", ["a/b"])["ajuda"])
+     it_mod_sem = respostas.item_modelo("claude", "principal", None)
+     ops_sem = perguntas._opcoes_terminal(it_mod_sem)
+     conferir("modelo sem padrão: o seletor começa em deixar pendente",
+diff --git a/tests/modelos-coerencia.test.py b/tests/modelos-coerencia.test.py
+index c418e62..c2ff99c 100644
+--- a/tests/modelos-coerencia.test.py
++++ b/tests/modelos-coerencia.test.py
+@@ -53,23 +53,24 @@ def ler(*caminho):
+ ALIAS = modelos.ALIAS_CLAUDE
+ aviso = carregar_hook("aviso-contexto")
+ 
+-# 1. O degrau: o aviso de degrau invertido só enxerga o modelo que tem degrau; quem não tem o declara em SEM_DEGRAU
+-sem_degrau = [a for a in ALIAS if a not in modelos.DEGRAU and a not in modelos.SEM_DEGRAU]
+-conferir("todo alias do seletor está em modelos.DEGRAU ou em modelos.SEM_DEGRAU (a ausência é uma declaração, não um "
+-         "esquecimento)", not sem_degrau, "sem declaração: " + ", ".join(sem_degrau))
++# 1. O degrau: o aviso de degrau invertido enxerga todo alias do seletor (o fable no degrau do opus)
++sem_degrau = [a for a in ALIAS if a not in modelos.DEGRAU]
++conferir("todo alias do seletor está em modelos.DEGRAU", not sem_degrau, "sem degrau: " + ", ".join(sem_degrau))
+ conferir("todo degrau de modelos.DEGRAU é alias do seletor", all(d in ALIAS for d in modelos.DEGRAU))
+-conferir("todo item de modelos.SEM_DEGRAU é alias do seletor e não está em DEGRAU",
+-         all(a in ALIAS and a not in modelos.DEGRAU for a in modelos.SEM_DEGRAU))
+-conferir("os degraus vão de 0 a n-1, sem buraco e sem repetição",
+-         sorted(modelos.DEGRAU.values()) == list(range(len(modelos.DEGRAU))))
++conferir("o fable está no mesmo degrau do opus", modelos.DEGRAU["fable"] == modelos.DEGRAU["opus"])
++conferir("os degraus vão de 0 a n-1, sem buraco (o fable divide o do opus)",
++         sorted(set(modelos.DEGRAU.values())) == list(range(len(set(modelos.DEGRAU.values())))))
++conferir("não sobrou a opção sem degrau no instalador nem no hook",
++         not hasattr(modelos, "SEM_DEGRAU") and not hasattr(aviso, "FAMILIAS_SEM_AVISO"))
+ 
+-# 2. A família do modelo da sessão, no hook
++# 2. A família do modelo da sessão, no hook: a mesma que o degrau do instalador
+ sem_familia = [a for a in ALIAS if aviso.familia("claude-%s-5" % a) is None]
+-conferir("o aviso-contexto reconhece a família de todo alias do seletor (sem ela, a sessão desse modelo cai no "
+-         "ramo da família desconhecida sem que alguém tenha decidido)",
++conferir("o aviso-contexto reconhece a família de todo alias do seletor",
+          not sem_familia, "sem família: " + ", ".join(sem_familia))
+-conferir("o aviso-contexto só cala a família que o kit declara sem degrau (FAMILIAS_SEM_AVISO = SEM_DEGRAU)",
+-         tuple(aviso.FAMILIAS_SEM_AVISO) == tuple(modelos.SEM_DEGRAU))
++divergem = [a for a in ALIAS if aviso.familia("claude-%s-5" % a) is not None
++            and modelos.DEGRAU[aviso.familia("claude-%s-5" % a)] != modelos.DEGRAU[a]]
++conferir("a família que o aviso-contexto dá a cada alias tem o degrau do alias (o fable conta como opus)",
++         not divergem, "divergem: " + ", ".join(divergem))
+ 
+ # 3. O seletor e os textos dele
+ item = respostas.item_modelo("claude", "leve", None)
+diff --git a/tests/modelos.test.py b/tests/modelos.test.py
+index e6168f6..5ba8acf 100644
+--- a/tests/modelos.test.py
++++ b/tests/modelos.test.py
+@@ -75,9 +75,22 @@ try:
+     conferir("claude: o que o Claude Code documenta não gera aviso de nome",
+              not any("não é alias" in a for a in modelos.avisos(
+                  {"claude": {"principal": "opusplan", "leve": "haiku", "pleno": "fable"}})))
+-    conferir("claude: fable e inherit não têm degrau conhecido, e não há aviso de degrau",
+-             not any("degrau acima" in a for a in modelos.avisos({"claude": {"leve": "fable", "pleno": "sonnet"}}))
++    # O fable está no degrau do opus (decisão do dono, 09/12/2026); inherit não tem degrau
++    conferir("claude: o fable fica no degrau do opus, no alias e no id",
++             modelos.DEGRAU["fable"] == modelos.DEGRAU["opus"]
++             and modelos._degrau_claude("claude-fable-5-2") == modelos.DEGRAU["opus"])
++    conferir("claude: leve=fable com pleno=sonnet é degrau invertido, como leve=opus",
++             any("degrau acima" in a for a in modelos.avisos({"claude": {"leve": "fable", "pleno": "sonnet"}}))
++             and any("degrau acima" in a for a in modelos.avisos({"claude": {"leve": "opus", "pleno": "sonnet"}})))
++    conferir("claude: fable e opus no mesmo degrau não geram aviso de degrau, e inherit não tem degrau",
++             not any("degrau acima" in a for a in modelos.avisos({"claude": {"leve": "opus", "pleno": "fable"}}))
+              and not any("degrau acima" in a for a in modelos.avisos({"claude": {"leve": "opus", "pleno": "inherit"}})))
++    av_fable = modelos.avisos({"claude": {"pleno": "fable"}})
++    conferir("claude: escolher o fable avisa que depende do plano, que o kit usa o opus e como fixar o opus",
++             len(av_fable) == 1 and "depende do plano" in av_fable[0] and "opus" in av_fable[0]
++             and "--modelo claude:pleno=opus" in av_fable[0])
++    conferir("claude: sem fable escolhido, nenhum aviso de fable",
++             not any("fable" in a for a in modelos.avisos({"claude": {"leve": "haiku", "pleno": "sonnet", "principal": "opus"}})))
+     conferir("claude: o seletor oferece fable", "fable" in modelos.opcoes("claude", None))
+     conferir("claude recusa id vazio ou com espaço", not modelos.aceita("claude", "") and not modelos.aceita("claude", "claude- x"))
+     conferir("claude recusa injeção no valor", not modelos.aceita("claude", "sonnet; rm -rf ~"))

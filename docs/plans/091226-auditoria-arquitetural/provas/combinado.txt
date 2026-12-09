@@ -1,0 +1,39 @@
+RODADA COMBINADA (plano 091226-auditoria-arquitetural): clone novo do HEAD c189943, plano e README levados, 4 patches aplicados.
+combinado.patch = diff do clone contra o HEAD (55 arquivos, +942 -175), sem o arquivo e a pasta do plano, novos com git add -N.
+O trecho de docs/plans/README.md soma o diff pendente do principal com o D do doc.patch; para aplicar no principal, ele conflita com o README ja alterado la.
+
+1. APLICACAO (ordem agentes-medicao, instalador, doc, travas; travas-pipe-estreito NAO aplicado)
+Todos: git apply --check rc 0 e git apply rc 0, LIMPOS, sem conflito de arquivo nem de trecho; nada precisou de --3way ou de mao.
+Unico aviso: agentes-medicao.patch linha 222, espaco no fim de linha (warning, nao erro).
+
+2. FABLE, OPCAO 3 (sem mudar comportamento)
+- instalador/modelos.py: SEM_DEGRAU = ("fable",) ao lado do DEGRAU, com comentario (o kit nao sabe o degrau do fable e nao o inventa).
+- pecas/claude/hooks/aviso-contexto.py: familia() passa a reconhecer fable; FAMILIAS_SEM_AVISO = ("fable",); ramo explicito em troca de modelo: familia None ou em FAMILIAS_SEM_AVISO devolve None, a saida de sempre. situacoes() ja nao tinha ramo para fable (so opus e sonnet), igual antes.
+- tests/modelos-coerencia.test.py: item 1 exige alias em DEGRAU ou SEM_DEGRAU, SEM_DEGRAU subconjunto de ALIAS e fora de DEGRAU; item novo exige FAMILIAS_SEM_AVISO == SEM_DEGRAU (o hook nao importa o instalador, o teste os amarra).
+PROVA
+- tests/modelos-coerencia.test.py: antes 2 FALHAs (fable sem degrau, fable sem familia); depois 0 falha. Mutante SEM_DEGRAU = () : 2 FALHAs (a de declaracao e a do amarre).
+- tests/modelos.test.py: 0 falha, inclusive "fable e inherit nao tem degrau conhecido, e nao ha aviso de degrau" (linha 78). aviso-contexto.test.py: 101 passaram, 0 falharam.
+- Byte a byte, antes e depois (cmp, igual), hook real pelo evento Stop com transcricao sintetica, conversa de 150 mil tokens: sessao opus com plano aprovado, sonnet aprovado, fable aprovado, alias fable, sonnet proposto, fable proposto, haiku, id de outro provedor, fable a 400 mil, troca opus->fable e fable->opus. Nenhuma saida mudou.
+- Grupo C do instalador.py depois: situacoes opus ['aprovado:p','faixa:grande'], fable ['faixa:grande'] (igual ao .txt); a unica linha que muda e a de impressao aviso-contexto.familia(claude-fable-5)=fable (antes None), esperada: o reconhecimento da familia e a opcao 3, e a saida do aviso nao muda.
+
+3. sh testar.sh (sem GITHUB_ACTIONS, portao local com lista de termos da maquina via config global, ganchos ligados no clone)
+RESULTADO: rc=0, "testar: 95 harnesses verdes" (95 linhas ok, 94 harnesses por teste mais o portao da versao v1.5.1, que passou), nenhuma linha FALHA.
+
+4. HARNESSES contra o clone, comparados ao "depois" dos .txt
+- doc: doc-comandos 4 ok, doc-hooks 39 ok, indice-planos 229 ok (o .txt dizia 225; o indice agora tem a linha do proprio 091226 e mais itens), faixas 4 ok, verificar-versao v1.5.1 rc 0. Tudo rc 0. Sem caso fora do esperado.
+- travas: TUDO BATE, 0 falhas, 63 casos (esperado/obtido iguais ao "depois" do .txt, inclusive F2 com "| zsh" passando e conf quebrado barrando). Tempos 328 ms (ls) e 661 ms (todas as regras), o dobro do .txt porque o testar.sh rodava em paralelo; nao e prova de tempo.
+- agentes-medicao: A 13 de 13 com a regra, SKILL pede Orcamento True, roteamento False, gerar-agentes --verificar rc 0, agentes.test rc 0; B 9 de 9, operacao-barata 8212 bytes, instalar rc 0, hook instalado True, e as 4 saidas do hook (barra, passa, passa, passa); C medir-consumo rc 3 com linha SKILLS (SEM_PRECO_SAIDA, esperado no clone), 34534 bytes; D 8 disparos no principal, 93 nos subagentes, injecao 0/2. Tudo igual ao "depois". Desvio: contra o clone com o plano dentro, o B deu instalar rc 1 (a trava de generico do pre-commit barrou o commit-fixture, ver desvio 1); contra a copia sem o plano, igual ao esperado.
+- instalador: A 8 de 8 ORIGINAL INTACTO, byte a byte IDENTICO (00e1e14ad0c9 e fbbd25fd24ac); D 10 codigos de saida iguais ao .txt; C acima. B: ARVORES IGUAIS = False, esperado True, e explicado: os 213 arquivos existem nos dois, e diferem 16, todos copias instaladas de pecas alteradas pelos outros patches (5 agents, aviso-contexto e seu teste, aviso-lote e seu teste, safety-net .sh/.fixtures/.test, medir-consumo e seu teste, skills/spec/SKILL.md) mais spec/_fontes/kit.json; remover: arvores iguais, so a primeira linha da saida difere (versao v1.5.1-82-...-dirty contra v1.5.1-83-...). Nenhuma diferenca fora das pecas dos outros patches.
+Como rodar o instalador.py: o instalar recusa kit sujo, entao A, B, C e D rodaram numa copia do clone, sem o plano, com um commit de fixture local (sem ganchos), conteudo igual ao clone.
+
+5. MUTACAO DO TESTE DE FAIXAS
+Feita na copia commitada (nao no clone, porque o testar.sh ainda lia o clone): em pecas/claude/statusline.py, faixas() retorno 150_000 -> 150_001. tests/faixas.test.py: FALHA "faixas() do aviso-contexto e do statusline sao iguais pelo AST", 3 passaram, 1 falhou. Desfeito (git checkout), 4 passaram, 0 falharam, arvore limpa. A outra copia que o teste compara e a de pecas/claude/hooks/aviso-contexto.py.
+
+DESVIOS
+1. ACHADO: provas/instalador.txt, linhas 34 e 69, contem termo da lista local de termos (a trava de generico, linha 25 da lista, nao impressa aqui). O pre-commit barra o commit do plano com essa pasta enquanto isso estiver la. Substituir por descricao generica antes de commitar a pasta de provas.
+2. Mutacao feita na copia, nao no clone (o testar.sh ainda lia o clone).
+3. Um rm -rf do primeiro comando foi barrado pela trava deste ambiente; o clone foi feito sem ele (a pasta nao existia).
+
+NAO CONFERIDO
+- Remover: stdout identico (so a linha de versao difere, explicada).
+- macOS/BSD, opencode real, falha injetada em atualizar.py (herdados dos .txt).

@@ -1,0 +1,46 @@
+travas-2b: GIT_ARG do safety-net.sh sem a aspa $'...' e guarda de portabilidade
+
+COMO CADA RUNTIME CHAMA O HOOK
+- Claude Code: execucao direta, pelo shebang (#!/usr/bin/env bash, safety-net.sh:1).
+  pecas/claude/settings.json:161 roda "$CLAUDE_PROJECT_DIR/.claude/hooks/safety-net.sh", sem sh nem bash na frente.
+- OpenCode: bash explicito. pecas/opencode/plugins/safety-net.js:85 (`let hook = ["bash", script]`),
+  executado por rodarHook em :60-62 (spawn(programa, [script])) e chamado em :110.
+- So manutencao/gerar-demonstracoes.py:64 roda com `sh` (dash no Linux, bash em modo POSIX no macOS).
+  Nenhum runtime do produto o le pelo sh; o erro aparecia so na geracao do site.
+
+ANTES -> DEPOIS (pecas/claude/hooks/safety-net.sh:1290)
+- antes:  GIT_ARG=$'("[^"]*"|\'[^\']*\'|[^[:space:]]+)'
+- depois: GIT_ARG='("[^"]*"|'"'"'[^'"'"']*'"'"'|[^[:space:]]+)'
+- valor sob bash: ("[^"]*"|'[^']*'|[^[:space:]]+)
+  antes e depois byte a byte iguais (cmp; sha256 05184c7c...a918d6 nos dois); o depois tambem e igual lido pelo dash.
+- GIT_RE e as regras que o usam ficam intactos; a regex nao mudou.
+
+TESTE DE GUARDA (pecas/claude/hooks/safety-net.test.sh, bloco "Guarda de portabilidade", antes do resumo)
+- `sh -n` no hook inteiro (5 casos no total: este mais 4 execucoes).
+- 4 execucoes com `sh safety-net.sh`: git -c k=v <destrutivo>, com argumento entre aspas duplas e entre aspas simples
+  (bloqueiam e o motivo tem de citar a regra do git, sem "Syntax error"), e git -c k=v status (passa, saida 0).
+- O `sh -n` pega o erro de hoje (Syntax error: ")" unexpected, linha 1290). As execucoes ficam como segunda rede.
+
+MUTACAO
+- Com a linha 1290 antiga: 719 passaram, 5 falharam (o `sh -n` e as 4 execucoes), todas com a sintaxe do dash na saida.
+- Com a linha nova: 724 passaram, 0 falharam. O hook foi restaurado e conferido por cmp.
+
+DEMONSTRACOES
+- gerar-demonstracoes.py regravou as 5 demonstracoes; a "trava" mostra de novo o bloqueio de
+  `rm -rf src/relatorios` ("rm recursivo e forcado - remove diretorio inteiro sem confirmacao").
+- git diff HEAD -- docs/site/index.html: 0 linhas (nenhum diff). tests/site.test.sh verde dentro do portao.
+- O `git checkout -- docs/site/index.html` pedido foi barrado pela trava viva do ambiente; nao foi contornado.
+  Bastou regerar: o gerador reescreve a secao, e o diff contra o HEAD ficou vazio.
+
+SUITES
+- bash pecas/claude/hooks/safety-net.test.sh: 724 passaram, 0 falharam.
+- node pecas/opencode/plugins/safety-net.test.mjs: 582 passaram, 0 falharam (linha do portao).
+- sh testar.sh: 95 harnesses verdes, `fim rc=0` (log no scratchpad: comb3-testar.log).
+
+NAO CONFERIDO
+- macOS: o `sh` la e o bash em modo POSIX, que aceita $'...'; so o dash foi exercitado, e nao havia a falha no macOS.
+- O resto do hook sob dash: os usos de $'\n' (linhas 691, 692, 1117 do HEAD) leem sem erro de sintaxe, mas valem
+  como texto literal sob dash; a semantica deles sob `sh` nao foi auditada. Os runtimes usam bash, entao nao afeta o produto.
+- Alternativa nao aplicada: gerar-demonstracoes.py rodar o hook com `bash` em vez de `sh` (fora do escopo pedido).
+- O patch travas-2b.patch e diff entre o estado antes e depois desta correcao (sem arquivo novo, logo sem `git add -N`),
+  verificado com git apply --check -R no clone; nao foi aplicado no principal.

@@ -1,0 +1,70 @@
+# agentes-medicao: so contagens. ANTES = kit principal; DEPOIS = clone com as correcoes (mesma transcricao congelada)
+
+######## ANTES
+== A. orcamento dos executores
+agentes gerados com a regra de orçamento: 4 de 13 | sem a regra: claude/levantamento,claude/mecanico,claude/pleno,claude/etapa,claude/condutor,opencode/mecanico,opencode/pleno,opencode/etapa,opencode/condutor
+modelo de prompt da SKILL pede `Orçamento:`: False
+roteamento diz que o teto devolve trabalho parcial: True
+gerar-agentes --verificar: rc 0
+tests/agentes.test.py: rc 0 | agentes: 0 falha(s)
+== B. a busca que passa
+corpos com `git grep -n` e --exclude-dir=.claude: 0 de 9
+bytes de pecas/spec/templates/operacao-barata.md: 8130
+instalar.py: rc 0 | hook instalado: True
+  hook com `grep -rn x .`: barra (rc 2)
+  hook com `git grep -n x`: passa (rc 0)
+  hook com `grep -rn --exclude-dir=.claude x .`: passa (rc 0)
+  hook com `grep -rn x src`: passa (rc 0)
+== C. medicao de skill (14 dias)
+medir-consumo: rc 0 | linha SKILLS: ausente
+medir-consumo: linhas LOTE e DELEGACAO presentes: True True
+contagem independente (Skill, historico inteiro das transcricoes): {'claude-api': {'sessao': 1}, 'anthropic-skills:docs': {'sessao': 1}} | total: 2
+Read de arquivo SKILL.md por quem (outra via de carregar skill): {'sessao': 1, 'outros': 13}
+peso estimado da skill do kit (spec): 34427 bytes x 0 cargas pelo Skill = 0 bytes (estimativa, sem Read)
+== D. avisos, sobre a transcricao mais recente da sessao
+aviso-contexto UserPromptSubmit: notificacoes de segundo plano: eventos 11 com injecao 5 | pedidos reais: eventos 3 com injecao 2
+aviso-lote [principal]: fluxos 1, respostas com ferramenta 45 | disparos do hook instalado no kit: 10
+  replica regra 'atual': 10 disparos | por composicao da sequencia: {'so Bash': 3, 'com neutra': 3, 'com Write/Edit': 4}
+  replica regra 'neutras': 8 disparos | por composicao da sequencia: {'so Bash': 3, 'outras': 1, 'com Write/Edit': 4}
+  replica regra 'neutras+escrita': 7 disparos | por composicao da sequencia: {'so Bash': 3, 'outras': 1, 'com Write/Edit': 3}
+aviso-lote [subagentes]: fluxos 28, respostas com ferramenta 474 | disparos do hook instalado no kit: 93
+  replica regra 'atual': 93 disparos | por composicao da sequencia: {'so Bash': 84, 'com Write/Edit': 5, 'outras': 4}
+  replica regra 'neutras': 93 disparos | por composicao da sequencia: {'so Bash': 84, 'com Write/Edit': 5, 'outras': 4}
+  replica regra 'neutras+escrita': 91 disparos | por composicao da sequencia: {'so Bash': 82, 'com Write/Edit': 5, 'outras': 4}
+
+######## DEPOIS
+== A. orcamento dos executores
+agentes gerados com a regra de orçamento: 13 de 13 | sem a regra: nenhum
+modelo de prompt da SKILL pede `Orçamento:`: True
+roteamento diz que o teto devolve trabalho parcial: False
+gerar-agentes --verificar: rc 0
+tests/agentes.test.py: rc 0 | agentes: 0 falha(s)
+== B. a busca que passa
+corpos com `git grep -n` e --exclude-dir=.claude: 9 de 9
+bytes de pecas/spec/templates/operacao-barata.md: 8212
+instalar.py: rc 0 | hook instalado: True
+  hook com `grep -rn x .`: barra (rc 2)
+  hook com `git grep -n x`: passa (rc 0)
+  hook com `grep -rn --exclude-dir=.claude x .`: passa (rc 0)
+  hook com `grep -rn x src`: passa (rc 0)
+== C. medicao de skill (14 dias)
+medir-consumo: rc 3 | linha SKILLS: SKILLS 2 carregadas: anthropic-skills:docs 1 (principal 1) | claude-api 1 (principal 1)
+medir-consumo: linhas LOTE e DELEGACAO presentes: True True
+contagem independente (Skill, historico inteiro das transcricoes): {'claude-api': {'sessao': 1}, 'anthropic-skills:docs': {'sessao': 1}} | total: 2
+Read de arquivo SKILL.md por quem (outra via de carregar skill): {'sessao': 1, 'outros': 13}
+peso estimado da skill do kit (spec): 34534 bytes x 0 cargas pelo Skill = 0 bytes (estimativa, sem Read)
+== D. avisos, sobre a transcricao mais recente da sessao
+aviso-contexto UserPromptSubmit: notificacoes de segundo plano: eventos 11 com injecao 0 | pedidos reais: eventos 3 com injecao 2
+aviso-lote [principal]: fluxos 1, respostas com ferramenta 45 | disparos do hook instalado no kit: 8
+  replica regra 'atual': 10 disparos | por composicao da sequencia: {'so Bash': 3, 'com neutra': 3, 'com Write/Edit': 4}
+  replica regra 'neutras': 8 disparos | por composicao da sequencia: {'so Bash': 3, 'outras': 1, 'com Write/Edit': 4}
+  replica regra 'neutras+escrita': 7 disparos | por composicao da sequencia: {'so Bash': 3, 'outras': 1, 'com Write/Edit': 3}
+aviso-lote [subagentes]: fluxos 28, respostas com ferramenta 474 | disparos do hook instalado no kit: 93
+  replica regra 'atual': 93 disparos | por composicao da sequencia: {'so Bash': 84, 'com Write/Edit': 5, 'outras': 4}
+  replica regra 'neutras': 93 disparos | por composicao da sequencia: {'so Bash': 84, 'com Write/Edit': 5, 'outras': 4}
+  replica regra 'neutras+escrita': 91 disparos | por composicao da sequencia: {'so Bash': 82, 'com Write/Edit': 5, 'outras': 4}
+
+######## SUITES DO CLONE
+gerar-agentes --verificar, tests/agentes.test.py, aviso-lote.test.py, aviso-contexto.test.py, medir-consumo.test.py: rc 0 (ver DEPOIS e testar.sh)
+testar.sh inteiro: NAO CONFERIDO (ainda rodando; 36 linhas ok e 0 nao-ok ate a ultima gravada, sem linha de fim)
+medir-consumo.py no clone sai 3 (SEM_PRECO_SAIDA) por falta do arquivo local de precos, nao pela mudanca; no principal sai 0.

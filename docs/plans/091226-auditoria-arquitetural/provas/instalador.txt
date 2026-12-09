@@ -1,0 +1,90 @@
+instalador.txt: prova das correções de integridade e do instalador (harness instalador.py, patch instalador.patch)
+Comando: python3 instalador.py RAIZ_DO_KIT --grupo X [--comparar OUTRA_RAIZ]; <KIT> = kit principal, <CLONE> = clone corrigido
+
+######## ANTES (kit principal, sem as correções)
+== A. Gravação: falha no meio de cada escrita (limite de tamanho de arquivo, metade do original)
+kit: raiz dada (0 arquivo(s) alterado(s) no git)
+  settings.acertar_allows            ARQUIVO TRUNCADO/ALTERADO  erro=OSError bytes 11596->5798 json_valido=False residuos=[]
+  settings.trocar_orfaos             ARQUIVO TRUNCADO/ALTERADO  erro=OSError bytes 11326->5663 json_valido=False residuos=[]
+  settings.ligar_hooks               ARQUIVO TRUNCADO/ALTERADO  erro=OSError bytes 11562->5781 json_valido=False residuos=[]
+  projeto.atribuicao                 ARQUIVO TRUNCADO/ALTERADO  erro=OSError bytes 11541->5770 json_valido=False residuos=[]
+  modelos.opencode.json              ARQUIVO TRUNCADO/ALTERADO  erro=OSError bytes 183->91 json_valido=False residuos=[]
+  acoes.kit.json                     ARQUIVO TRUNCADO/ALTERADO  erro=OSError bytes 117->58 json_valido=False residuos=[]
+  acoes._reescreve (remover)         ORIGINAL INTACTO           erro=OSError bytes 11596->11596 json_valido=True residuos=[]
+  acoes._linha_fora (.gitignore)     ARQUIVO TRUNCADO/ALTERADO  erro=OSError bytes 360->180 json_valido=None residuos=[]
+  (atualizar.py:434, o kit.json do atualizar: NÃO CONFERIDO por falha injetada, o ponto fica dentro do main)
+== C. Modelos por degrau: fable pelas flags do instalar
+kit: <KIT> (sem alteração; o C é igual antes e depois, a correção do fable ainda não foi aplicada)
+  leve=fable pleno=haiku (leve acima do pleno): saída 0; avisos de degrau: NENHUM
+  leve=opus pleno=haiku (o mesmo erro com opus): saída 0; avisos de degrau: ['aviso: claude: o leve (opus) é degrau acima do pleno (haiku): corrigir trocando os dois com --modelo claude:leve=haiku --modelo claude:pleno=opus']
+  pleno=fable leve=fable (fundidos): saída 0; avisos de degrau: ['aviso: claude: o mesmo modelo no leve e no pleno (fable): os degraus se fundiram, e o mecanico paga preço de pleno; corrigir com --modelo claude:leve=ID ou --modelo claude:pleno=ID']
+  modelos._degrau_claude: haiku=0, sonnet=1, opus=2, fable=None, claude-fable-5=None
+  aviso-contexto.familia: claude-opus-5=opus, claude-sonnet-5=sonnet, claude-fable-5=None, fable=None
+  situações de plano aprovado (conversa de 150 mil tokens): sessão opus ['aprovado:p', 'faixa:grande']; sessão fable ['faixa:grande']
+== D. Códigos de saída
+kit: raiz dada (0 arquivo(s) alterado(s) no git)
+  atualizar sem mudança: saída 0
+  atualizar com peça editada no projeto (pendência): saída 1; Continue a atualização do ambiente de IA. O kit está em <KIT>
+  atualizar --aplicar com o KIT sujo (erro real): saída 1; roteiro: python3 <TMP> kit-sujo
+  instalar com o KIT sujo: saída 1; roteiro: python3 <TMP> kit-sujo
+  atualizar --aplicar com pacote incompleto (sem .git nem historico/): saída 1; roteiro: npx @bsdesenv/prumo@1.5.1 problemas pacote-incompleto
+  instalar sobre projeto com peça editada (o atualizar interno sai com pendência): saída 0; ['aviso: o atualizar.py --aplicar saiu 1; a instalação segue com a pendência.']
+  python3 problemas.py nao-existe: saída 1; problemas: 'nao-existe' não existe; veja a lista com python3 <KIT>/problemas.py
+  python3 problemas.py --verificar: saída 0
+  node bin/prumo.mjs comando-que-nao-existe: saída 2; MIT · <autor do pacote> · <repositório do pacote>
+  python3 pecas/claude/medir-mcp.py --json arquivo-que-nao-existe: saída 0; <TMP> nao existe: nenhum MCP declarado neste projeto
+
+######## DEPOIS (clone com o patch)
+== A. Gravação: falha no meio de cada escrita (limite de tamanho de arquivo, metade do original)
+kit: raiz dada (15 arquivo(s) alterado(s) no git)
+  settings.acertar_allows            ORIGINAL INTACTO           erro=OSError bytes 11596->11596 json_valido=True residuos=[]
+  settings.trocar_orfaos             ORIGINAL INTACTO           erro=OSError bytes 11326->11326 json_valido=True residuos=[]
+  settings.ligar_hooks               ORIGINAL INTACTO           erro=OSError bytes 11562->11562 json_valido=True residuos=[]
+  projeto.atribuicao                 ORIGINAL INTACTO           erro=OSError bytes 11541->11541 json_valido=True residuos=[]
+  modelos.opencode.json              ORIGINAL INTACTO           erro=OSError bytes 183->183 json_valido=True residuos=[]
+  acoes.kit.json                     ORIGINAL INTACTO           erro=OSError bytes 117->117 json_valido=True residuos=[]
+  acoes._reescreve (remover)         ORIGINAL INTACTO           erro=OSError bytes 11596->11596 json_valido=True residuos=[]
+  acoes._linha_fora (.gitignore)     ORIGINAL INTACTO           erro=OSError bytes 360->360 json_valido=None residuos=[]
+  (atualizar.py:434, o kit.json do atualizar: NÃO CONFERIDO por falha injetada, o ponto fica dentro do main)
+-- byte a byte: o settings.json depois do atualizar --aplicar sobre um settings.json desalinhado
+  mudou pelo atualizar: True; sha principal=clone=00e1e14ad0c9; saidas 0/0; IDENTICO byte a byte: True
+  instalação normal, .claude/settings.json: principal=clone=fbbd25fd24ac IDENTICO: True
+(nesta rodada o A recebeu o clone como RAIZ e o principal como --comparar; os rótulos kit/clone acima valem na ordem clone/principal)
+== B. Duplicadas: as árvores com o kit principal e com o clone, mesmas respostas
+  instalar: 213 arquivos x 213; só no kit: []; só no clone: []; conteúdo/modo diferente: []; saída (stdout normalizada) igual: True
+  atualizar --aplicar: 213 arquivos x 213; só no kit: []; só no clone: []; conteúdo/modo diferente: []; saída (stdout normalizada) igual: True
+  remover: 6 arquivos x 6; só no kit: []; só no clone: []; conteúdo/modo diferente: []; saída (stdout normalizada) igual: True
+  códigos de saída (kit/clone): instalar 0/0, atualizar 1/1, remover 0/0
+  ÁRVORES IGUAIS: True
+== D. Códigos de saída
+kit: raiz dada (15 arquivo(s) alterado(s) no git)
+  atualizar sem mudança: saída 0
+  atualizar com peça editada no projeto (pendência): saída 1; Continue a atualização do ambiente de IA. O kit está em <TMP>
+  atualizar --aplicar com o KIT sujo (erro real): saída 1; roteiro: python3 <TMP> kit-sujo
+  instalar com o KIT sujo: saída 1; roteiro: python3 <TMP> kit-sujo
+  atualizar --aplicar com pacote incompleto (sem .git nem historico/): saída 1; roteiro: npx @bsdesenv/prumo@1.5.1 problemas pacote-incompleto
+  instalar sobre projeto com peça editada (o atualizar interno sai com pendência): saída 0; ['aviso: o atualizar.py --aplicar saiu 1; a instalação segue com a pendência.']
+  python3 problemas.py nao-existe: saída 1; problemas: 'nao-existe' não existe; veja a lista com python3 <TMP>
+  python3 problemas.py --verificar: saída 0
+  node bin/prumo.mjs comando-que-nao-existe: saída 2; MIT · <autor do pacote> · <repositório do pacote>
+  python3 pecas/claude/medir-mcp.py --json arquivo-que-nao-existe: saída 0; <TMP> nao existe: nenhum MCP declarado neste projeto
+
+######## SUÍTES NO CLONE (sh testar.sh inteiro)
+ok     tests/frentes-cenario.test.sh: frentes-cenario: 133 ok, 0 falha(s)
+ok     tests/gerar-demonstracoes.test.py: gerar-demonstracoes: 0 falha(s)
+ok     tests/gerar-historico.test.py: gerar-historico: 0 falha(s)
+ok: 49
+FALHA  tests/modelos-coerencia.test.py
+ok     tests/arquitetura.test.py: arquitetura: 0 falha(s)   (52 ok)
+ok     tests/atualizar-ajustes.test.py: tudo ok
+ok     tests/atualizar-caracterizacao.test.py: atualizar-caracterizacao: 0 falha(s) em 36s
+ok     tests/atualizar.test.py: atualizar: 0 falha(s)
+ok     tests/estado.test.py: estado: 0 falha(s)
+ok     tests/fonte.test.py: fonte: 0 falha(s)
+
+tests/gravacao.test.py (novo, rodado à parte porque entrou depois do início do testar.sh): 9 ok, 0 falha(s)
+tests/modelos-coerencia.test.py (novo): 2 FALHAs hoje (fable sem degrau; fable sem família no aviso-contexto), 3 mutantes das listas pegos; 15 outras provas verdes
+NÃO CONFERIDO: falha injetada em atualizar.py (gravação do kit.json, dentro do main); atualizar sobre kit.json real com --aplicar de pendência de atribuição só pela comparação byte a byte
+
+ATENÇÃO (fecho do orçamento): o `sh testar.sh` inteiro no clone ainda rodava ao fim da prova (parado em tests/gerar-historico, 49 ok e 1 FALHA, a tests/modelos-coerencia.test.py, vermelha de propósito). NÃO CONFERIDO: o resultado final do testar.sh (as suítes de tests/instalar*.test.py, modelos, remover e o resto depois de "gerar-historico" na ordem).
+Rodadas à parte no clone, depois do patch completo, todas verdes: tests/arquitetura.test.py (0 falha, 52 ok), instalar-acoes, instalar-git, instalar-cli (72 provas), remocao (58 ok), remover (61 ok), modelos (0 falha); no testar.sh, já verdes: atualizar, atualizar-ajustes, atualizar-caracterizacao, estado, fonte, escolhas, empacotamento, fluxo-opcionais.

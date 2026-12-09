@@ -1,0 +1,476 @@
+diff --git a/manutencao/agentes/condutor.md b/manutencao/agentes/condutor.md
+index f5a0655..5130eef 100644
+--- a/manutencao/agentes/condutor.md
++++ b/manutencao/agentes/condutor.md
+@@ -22,6 +22,8 @@ Ler só o que o laço usa:
+ 2. **Para só no que a condução manda parar** (ver "Paradas" abaixo). Fora disso, segue até fechar a fase.
+ 3. **Nada fora do critério.** O que parecer faltar vai a `RESTA`.
+ 4. **Reportar, jamais editar a `spec/`:** quem pergunta ao usuário e atualiza é o agente principal.
++5. **Orçamento:** seu teto é de 60 respostas, ou o que o prompt der na linha `Orçamento:`, o que for menor. O teto encerra o agente sem relatório, e o que ele fez some do retorno. Conte as respostas; ao chegar a 54 (90%), pare e entregue o que tem, no formato de `## Retorno`, com `STATUS: limite`, `orçamento` e a linha `retomar` em `RESTA`: cada tarefa já é commit, e a sessão me manda de novo, com a linha `retomar`. Leituras e buscas independentes vão na mesma resposta.
++6. **Busca que passa:** `grep -rn` na raiz do projeto é barrado, porque o log da trava em `.claude/hooks/` cai na regra de ler `*.log`. Busque com `git grep -n`, ou com `grep -rn --exclude-dir=.claude`.
+ 
+ ## O laço
+ 
+diff --git a/manutencao/agentes/etapa.md b/manutencao/agentes/etapa.md
+index befacad..5f5b01e 100644
+--- a/manutencao/agentes/etapa.md
++++ b/manutencao/agentes/etapa.md
+@@ -41,6 +41,8 @@ Não repetida aqui, porque duplicata deriva em silêncio. Ler antes de executar:
+ 15. **Achado de outra frente.** Todo achado que toca arquivo, contrato ou regra de outra frente, bloqueie ou não, vira comunicado. `sh spec/_fontes/frentes.sh dono <arquivo>` diz a frente dona (a terceira coluna da saída); para contrato ou regra, a frente que o fixa. `sh spec/_fontes/frentes.sh comunicar <frente> <texto>` grava a entrada e imprime o id, que vai ao `OUTRA FRENTE:`. A entrada entra no commit da tarefa que a achou, junto com o `[concluida]`. O `OUTRA FRENTE:` lista todo achado que toca arquivo, contrato ou regra de outra frente, bloqueie ou não, e não só o que bloqueia.
+ 16. **Faixa antes do push.** Sempre, antes de cada `git push` da etapa, inclusive o que leva a correção do CI, `sh spec/_fontes/frentes.sh faixa`. Saída 1: a etapa não empurra, devolve `STATUS: bloqueado` com as linhas da faixa em `RESTA`.
+ 17. **Erro de montagem.** Erro ou conflito na montagem de plano, frente, grafo ou tarefa, achado por você ou devolvido por um worker: parar a tarefa afetada e **não contornar**. Registrar o caso em `## Comunicados` com `sh spec/_fontes/frentes.sh comunicar <frente> <texto>`, no formato que o validador confere; o texto do comunicado começa por `MONTAGEM <classe>:`, com a classe do catálogo `spec/_fontes/erros-de-montagem.md`, ou `nova`, e devolvê-lo em `RESTA` como caso de correção, junto da linha `MONTAGEM: <o que> · <arquivo:linha> · <plano e tarefa envolvidos>` (soma as dos workers). Quem corrige a origem é a sessão, e a tarefa só segue depois disso; as outras tarefas da etapa, que não dependem dela, seguem. O laço (catálogo, checagem, teste) é da sessão: seção "Erro de montagem" da skill.
++18. **Orçamento:** seu teto é de 120 respostas, ou o que o prompt der na linha `Orçamento:`, o que for menor. O teto encerra o agente sem relatório, e o que ele fez some do retorno. Conte as respostas; ao chegar a 108 (90%), pare e entregue o que tem, no formato de `## Retorno`, com `STATUS: limite`, `orçamento` e a linha `retomar` em `RESTA`: cada tarefa já é commit, e a sessão manda de novo a mesma etapa. Leituras e buscas independentes vão na mesma resposta.
++19. **Busca que passa:** `grep -rn` na raiz do projeto é barrado, porque o log da trava em `.claude/hooks/` cai na regra de ler `*.log`. Busque com `git grep -n`, ou com `grep -rn --exclude-dir=.claude`.
+ 
+ ## Retorno
+ 
+diff --git a/manutencao/agentes/levantamento.md b/manutencao/agentes/levantamento.md
+index a65d280..835decf 100644
+--- a/manutencao/agentes/levantamento.md
++++ b/manutencao/agentes/levantamento.md
+@@ -21,6 +21,8 @@ Não repetida aqui, porque duplicata deriva em silêncio:
+ 5. **Lacuna que exige julgamento:** PARAR e devolver a pergunta, sem chutar.
+ 6. **Nada fora do critério (aqui, a pergunta do prompt).** O que parecer faltar vai a `RESTA`.
+ 7. **Depois de `RESTA`, a linha "o que a spec precisa absorver", ou "nada".** Achou erro ou conflito na montagem de plano, frente, grafo ou tarefa: soma a linha `MONTAGEM: <o que> · <arquivo:linha> · <plano e tarefa envolvidos>`, sem contornar (seção "Erro de montagem" da skill).
++8. **Orçamento:** seu teto é de 40 respostas, ou o que o prompt der na linha `Orçamento:`, o que for menor. O teto encerra o agente sem relatório, e o que ele fez some do retorno. Conte as respostas; ao chegar a 36 (90%), pare e entregue o que tem, no formato de `## Retorno`, com `STATUS: bloqueado` e `orçamento` na primeira linha de `RESTA`, seguido do que falta. Leituras e buscas independentes vão na mesma resposta.
++9. **Busca que passa:** `grep -rn` na raiz do projeto é barrado, porque o log da trava em `.claude/hooks/` cai na regra de ler `*.log`. Busque com `git grep -n`, ou com `grep -rn --exclude-dir=.claude`.
+ 
+ ## Retorno
+ 
+diff --git a/manutencao/agentes/mecanico.md b/manutencao/agentes/mecanico.md
+index 8927188..4e10dd4 100644
+--- a/manutencao/agentes/mecanico.md
++++ b/manutencao/agentes/mecanico.md
+@@ -28,6 +28,8 @@ Não ler `produto.md`, `estado.md`, `glossario.md` nem a skill de inventário: t
+ 7. **Sempre terminar com a linha "o que a spec precisa absorver":** entidade, tabela, coluna, rota, endpoint, perfil, permissão, termo de domínio ou dependência que a tarefa **criou** ou **mudou**. Escrever "nada" se for o caso, nunca omitir a linha. **Reportar, jamais editar a `spec/`:** quem pergunta ao usuário e atualiza é o agente principal.
+ 8. **Nada fora do critério.** O que parecer faltar vai a `RESTA`.
+ 9. **Teste existente muda o ambiente, nunca o que prova.**
++10. **Orçamento:** seu teto é de 30 respostas, ou o que o prompt der na linha `Orçamento:`, o que for menor. O teto encerra o agente sem relatório, e o que ele fez some do retorno. Conte as respostas; ao chegar a 27 (90%), pare e entregue o que tem, no formato de `## Retorno`, com `STATUS: bloqueado` e `orçamento` na primeira linha de `RESTA`, seguido do que falta. Leituras e buscas independentes vão na mesma resposta.
++11. **Busca que passa:** `grep -rn` na raiz do projeto é barrado, porque o log da trava em `.claude/hooks/` cai na regra de ler `*.log`. Busque com `git grep -n`, ou com `grep -rn --exclude-dir=.claude`.
+ 
+ ## Retorno
+ 
+diff --git a/manutencao/agentes/pleno.md b/manutencao/agentes/pleno.md
+index 0f97159..62391ab 100644
+--- a/manutencao/agentes/pleno.md
++++ b/manutencao/agentes/pleno.md
+@@ -43,6 +43,8 @@ Os MCPs da lista `tools:` são os do template `pecas/mcp/mcp.json`; ajustar aos
+ 8. **Nada fora do critério.** O que parecer faltar vai a `RESTA`.
+ 9. **Cada restrição do `Decidir:` vira teste antes do código.**
+ 10. **Teste existente muda o ambiente, nunca o que prova.**
++11. **Orçamento:** seu teto é de 60 respostas, ou o que o prompt der na linha `Orçamento:`, o que for menor. O teto encerra o agente sem relatório, e o que ele fez some do retorno. Conte as respostas; ao chegar a 54 (90%), pare e entregue o que tem, no formato de `## Retorno`, com `STATUS: bloqueado` e `orçamento` na primeira linha de `RESTA`, seguido do que falta. Leituras e buscas independentes vão na mesma resposta.
++12. **Busca que passa:** `grep -rn` na raiz do projeto é barrado, porque o log da trava em `.claude/hooks/` cai na regra de ler `*.log`. Busque com `git grep -n`, ou com `grep -rn --exclude-dir=.claude`.
+ 
+ ## Retorno
+ 
+diff --git a/pecas/claude/agents/condutor.md b/pecas/claude/agents/condutor.md
+index c31301c..17ae006 100644
+--- a/pecas/claude/agents/condutor.md
++++ b/pecas/claude/agents/condutor.md
+@@ -28,6 +28,8 @@ Ler só o que o laço usa:
+ 2. **Para só no que a condução manda parar** (ver "Paradas" abaixo). Fora disso, segue até fechar a fase.
+ 3. **Nada fora do critério.** O que parecer faltar vai a `RESTA`.
+ 4. **Reportar, jamais editar a `spec/`:** quem pergunta ao usuário e atualiza é o agente principal.
++5. **Orçamento:** seu teto é de 60 respostas, ou o que o prompt der na linha `Orçamento:`, o que for menor. O teto encerra o agente sem relatório, e o que ele fez some do retorno. Conte as respostas; ao chegar a 54 (90%), pare e entregue o que tem, no formato de `## Retorno`, com `STATUS: limite`, `orçamento` e a linha `retomar` em `RESTA`: cada tarefa já é commit, e a sessão me manda de novo, com a linha `retomar`. Leituras e buscas independentes vão na mesma resposta.
++6. **Busca que passa:** `grep -rn` na raiz do projeto é barrado, porque o log da trava em `.claude/hooks/` cai na regra de ler `*.log`. Busque com `git grep -n`, ou com `grep -rn --exclude-dir=.claude`.
+ 
+ ## O laço
+ 
+diff --git a/pecas/claude/agents/etapa.md b/pecas/claude/agents/etapa.md
+index 01e9ea0..afdd443 100644
+--- a/pecas/claude/agents/etapa.md
++++ b/pecas/claude/agents/etapa.md
+@@ -47,6 +47,8 @@ Não repetida aqui, porque duplicata deriva em silêncio. Ler antes de executar:
+ 15. **Achado de outra frente.** Todo achado que toca arquivo, contrato ou regra de outra frente, bloqueie ou não, vira comunicado. `sh spec/_fontes/frentes.sh dono <arquivo>` diz a frente dona (a terceira coluna da saída); para contrato ou regra, a frente que o fixa. `sh spec/_fontes/frentes.sh comunicar <frente> <texto>` grava a entrada e imprime o id, que vai ao `OUTRA FRENTE:`. A entrada entra no commit da tarefa que a achou, junto com o `[concluida]`. O `OUTRA FRENTE:` lista todo achado que toca arquivo, contrato ou regra de outra frente, bloqueie ou não, e não só o que bloqueia.
+ 16. **Faixa antes do push.** Sempre, antes de cada `git push` da etapa, inclusive o que leva a correção do CI, `sh spec/_fontes/frentes.sh faixa`. Saída 1: a etapa não empurra, devolve `STATUS: bloqueado` com as linhas da faixa em `RESTA`.
+ 17. **Erro de montagem.** Erro ou conflito na montagem de plano, frente, grafo ou tarefa, achado por você ou devolvido por um worker: parar a tarefa afetada e **não contornar**. Registrar o caso em `## Comunicados` com `sh spec/_fontes/frentes.sh comunicar <frente> <texto>`, no formato que o validador confere; o texto do comunicado começa por `MONTAGEM <classe>:`, com a classe do catálogo `spec/_fontes/erros-de-montagem.md`, ou `nova`, e devolvê-lo em `RESTA` como caso de correção, junto da linha `MONTAGEM: <o que> · <arquivo:linha> · <plano e tarefa envolvidos>` (soma as dos workers). Quem corrige a origem é a sessão, e a tarefa só segue depois disso; as outras tarefas da etapa, que não dependem dela, seguem. O laço (catálogo, checagem, teste) é da sessão: seção "Erro de montagem" da skill.
++18. **Orçamento:** seu teto é de 120 respostas, ou o que o prompt der na linha `Orçamento:`, o que for menor. O teto encerra o agente sem relatório, e o que ele fez some do retorno. Conte as respostas; ao chegar a 108 (90%), pare e entregue o que tem, no formato de `## Retorno`, com `STATUS: limite`, `orçamento` e a linha `retomar` em `RESTA`: cada tarefa já é commit, e a sessão manda de novo a mesma etapa. Leituras e buscas independentes vão na mesma resposta.
++19. **Busca que passa:** `grep -rn` na raiz do projeto é barrado, porque o log da trava em `.claude/hooks/` cai na regra de ler `*.log`. Busque com `git grep -n`, ou com `grep -rn --exclude-dir=.claude`.
+ 
+ ## Retorno
+ 
+diff --git a/pecas/claude/agents/levantamento.md b/pecas/claude/agents/levantamento.md
+index 4721c8f..588605d 100644
+--- a/pecas/claude/agents/levantamento.md
++++ b/pecas/claude/agents/levantamento.md
+@@ -32,6 +32,8 @@ Não repetida aqui, porque duplicata deriva em silêncio:
+ 5. **Lacuna que exige julgamento:** PARAR e devolver a pergunta, sem chutar.
+ 6. **Nada fora do critério (aqui, a pergunta do prompt).** O que parecer faltar vai a `RESTA`.
+ 7. **Depois de `RESTA`, a linha "o que a spec precisa absorver", ou "nada".** Achou erro ou conflito na montagem de plano, frente, grafo ou tarefa: soma a linha `MONTAGEM: <o que> · <arquivo:linha> · <plano e tarefa envolvidos>`, sem contornar (seção "Erro de montagem" da skill).
++8. **Orçamento:** seu teto é de 40 respostas, ou o que o prompt der na linha `Orçamento:`, o que for menor. O teto encerra o agente sem relatório, e o que ele fez some do retorno. Conte as respostas; ao chegar a 36 (90%), pare e entregue o que tem, no formato de `## Retorno`, com `STATUS: bloqueado` e `orçamento` na primeira linha de `RESTA`, seguido do que falta. Leituras e buscas independentes vão na mesma resposta.
++9. **Busca que passa:** `grep -rn` na raiz do projeto é barrado, porque o log da trava em `.claude/hooks/` cai na regra de ler `*.log`. Busque com `git grep -n`, ou com `grep -rn --exclude-dir=.claude`.
+ 
+ ## Retorno
+ 
+diff --git a/pecas/claude/agents/mecanico.md b/pecas/claude/agents/mecanico.md
+index 68ef09f..a6f08d0 100644
+--- a/pecas/claude/agents/mecanico.md
++++ b/pecas/claude/agents/mecanico.md
+@@ -34,6 +34,8 @@ Não ler `produto.md`, `estado.md`, `glossario.md` nem a skill de inventário: t
+ 7. **Sempre terminar com a linha "o que a spec precisa absorver":** entidade, tabela, coluna, rota, endpoint, perfil, permissão, termo de domínio ou dependência que a tarefa **criou** ou **mudou**. Escrever "nada" se for o caso, nunca omitir a linha. **Reportar, jamais editar a `spec/`:** quem pergunta ao usuário e atualiza é o agente principal.
+ 8. **Nada fora do critério.** O que parecer faltar vai a `RESTA`.
+ 9. **Teste existente muda o ambiente, nunca o que prova.**
++10. **Orçamento:** seu teto é de 30 respostas, ou o que o prompt der na linha `Orçamento:`, o que for menor. O teto encerra o agente sem relatório, e o que ele fez some do retorno. Conte as respostas; ao chegar a 27 (90%), pare e entregue o que tem, no formato de `## Retorno`, com `STATUS: bloqueado` e `orçamento` na primeira linha de `RESTA`, seguido do que falta. Leituras e buscas independentes vão na mesma resposta.
++11. **Busca que passa:** `grep -rn` na raiz do projeto é barrado, porque o log da trava em `.claude/hooks/` cai na regra de ler `*.log`. Busque com `git grep -n`, ou com `grep -rn --exclude-dir=.claude`.
+ 
+ ## Retorno
+ 
+diff --git a/pecas/claude/agents/pleno.md b/pecas/claude/agents/pleno.md
+index c5c3f2d..855c8c5 100644
+--- a/pecas/claude/agents/pleno.md
++++ b/pecas/claude/agents/pleno.md
+@@ -42,6 +42,8 @@ Os MCPs da lista `tools:` são os do template `pecas/mcp/mcp.json`; ajustar aos
+ 8. **Nada fora do critério.** O que parecer faltar vai a `RESTA`.
+ 9. **Cada restrição do `Decidir:` vira teste antes do código.**
+ 10. **Teste existente muda o ambiente, nunca o que prova.**
++11. **Orçamento:** seu teto é de 60 respostas, ou o que o prompt der na linha `Orçamento:`, o que for menor. O teto encerra o agente sem relatório, e o que ele fez some do retorno. Conte as respostas; ao chegar a 54 (90%), pare e entregue o que tem, no formato de `## Retorno`, com `STATUS: bloqueado` e `orçamento` na primeira linha de `RESTA`, seguido do que falta. Leituras e buscas independentes vão na mesma resposta.
++12. **Busca que passa:** `grep -rn` na raiz do projeto é barrado, porque o log da trava em `.claude/hooks/` cai na regra de ler `*.log`. Busque com `git grep -n`, ou com `grep -rn --exclude-dir=.claude`.
+ 
+ ## Retorno
+ 
+diff --git a/pecas/claude/hooks/aviso-contexto.py b/pecas/claude/hooks/aviso-contexto.py
+index 7166377..d0fc011 100755
+--- a/pecas/claude/hooks/aviso-contexto.py
++++ b/pecas/claude/hooks/aviso-contexto.py
+@@ -481,6 +481,10 @@ def main():
+         if partes:
+             print(json.dumps({"systemMessage": "\n".join(partes)}))
+         return
++    # Notificacao de tarefa em segundo plano nao e pedido do usuario: o additionalContext dela so repete o
++    # aviso, sem ninguem a quem delegar. Sem o campo prompt no evento, vale o comportamento de sempre.
++    if not pedido_do_usuario({"type": "user", "message": {"content": e.get("prompt") or ""}}):
++        return
+     if ctx <= amarelo:
+         return
+     n = ctx // 1000
+diff --git a/pecas/claude/hooks/aviso-contexto.test.py b/pecas/claude/hooks/aviso-contexto.test.py
+index 80ea2d7..e3045b2 100755
+--- a/pecas/claude/hooks/aviso-contexto.test.py
++++ b/pecas/claude/hooks/aviso-contexto.test.py
+@@ -73,13 +73,13 @@ def ha(minutos):
+     return (datetime.now(timezone.utc) - timedelta(minutes=minutos)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+ 
+ 
+-def chamada(caminho=None, entrada=None, janela=None, evento="Stop", sessao=None, temp=None, cwd=None):
++def chamada(caminho=None, entrada=None, janela=None, evento="Stop", sessao=None, temp=None, cwd=None, prompt="x"):
+     """Uma chamada do hook. Cada caso ganha a sua conversa (session_id único), salvo quando passa `sessao`
+     para repetir a mesma. O TMPDIR é um diretório do teste: a memória do hook não toca o /tmp real. O cwd do
+     evento é o diretório do teste (sem docs/plans), salvo quando passa `cwd`."""
+     e = {"session_id": sessao or uuid.uuid4().hex, "hook_event_name": evento, "cwd": cwd or TEMP}
+     if evento == "UserPromptSubmit":
+-        e["prompt"] = "x"
++        e["prompt"] = prompt
+     if evento is None:
+         del e["hook_event_name"]
+     if caminho is not None:
+@@ -227,6 +227,13 @@ with tempfile.TemporaryDirectory() as tmp:
+     conferir("UserPromptSubmit: additionalContext no evento certo, com a delegação",
+              h.get("hookEventName") == "UserPromptSubmit" and "Contexto em 200k" in h.get("additionalContext", "")
+              and "subagente" in h["additionalContext"])
++    notif = chamada(transcript(tmp, "a", 200_000), evento="UserPromptSubmit",
++                    prompt="<task-notification>\n<task-id>t1</task-id>\n<status>completed</status>\n</task-notification>")
++    conferir("UserPromptSubmit: notificação de tarefa em segundo plano não injeta o aviso (saída vazia)",
++             notif == (0, ""))
++    conferir("UserPromptSubmit: o pedido de verdade, depois do cabeçalho da notificação, segue avisando",
++             "Contexto em 200k" in chamada(transcript(tmp, "a", 200_000), evento="UserPromptSubmit",
++                                           prompt="veja o <task-notification> acima e continue")[1])
+     conferir("UserPromptSubmit: o texto ao modelo é o de antes, letra por letra",
+              h.get("additionalContext") == "Contexto em 200k. Delegue toda leitura e execução a subagente "
+              "(spec/roteamento.md, Quem executa) e não leia arquivo inteiro na sessão principal. Não peça /clear "
+diff --git a/pecas/claude/hooks/aviso-lote.py b/pecas/claude/hooks/aviso-lote.py
+index 9deb3cb..2627ec9 100755
+--- a/pecas/claude/hooks/aviso-lote.py
++++ b/pecas/claude/hooks/aviso-lote.py
+@@ -22,6 +22,10 @@ import re
+ import sys
+ import tempfile
+ 
++# Ferramentas de uma chamada so que nao sao o desperdicio que o aviso cobra: buscar a definicao de outra
++# ferramenta, ler notificacao e mandar mensagem a outro agente nao tem outra chamada para ir junto.
++# A resposta cuja unica chamada e uma delas nao conta, e nao zera a sequencia.
++NEUTRAS = {"ToolSearch", "ReadNotifications", "SendMessage"}
+ SEQUENCIA = 3  # respostas seguidas com uma chamada so que disparam o aviso, e depois a cada tantas
+ ESTADO = os.path.join(tempfile.gettempdir(), "claude-aviso-lote")
+ 
+@@ -31,6 +35,8 @@ def main():
+     chamadas = e.get("tool_calls") or []
+     if not chamadas:
+         return
++    if len(chamadas) == 1 and chamadas[0].get("tool_name") in NEUTRAS:
++        return
+     chave = re.sub(r"[^\w-]", "_", f"{e.get('session_id', '')}-{e.get('agent_id') or 'principal'}")
+     arquivo = os.path.join(ESTADO, chave)
+     try:
+diff --git a/pecas/claude/hooks/aviso-lote.test.py b/pecas/claude/hooks/aviso-lote.test.py
+index 260b695..ec28667 100755
+--- a/pecas/claude/hooks/aviso-lote.test.py
++++ b/pecas/claude/hooks/aviso-lote.test.py
+@@ -47,6 +47,18 @@ with tempfile.TemporaryDirectory() as tmp:
+     conferir("a sessão principal segue a dela", "3 respostas" in resposta(tmp, 1)[1])
+     conferir("a sequência avisa de novo a cada três",
+              "6 respostas" in [resposta(tmp, 1) for _ in range(3)][-1][1])
++    # ferramentas neutras: uma chamada só, mas sem outra que possa ir junto
++    def unica(nome, sessao):
++        e = {"session_id": sessao, "hook_event_name": "PostToolBatch", "tool_calls": [{"tool_name": nome, "tool_input": {}, "tool_use_id": "1"}]}
++        p = subprocess.run([sys.executable, HOOK], input=json.dumps(e), capture_output=True, text=True, env={**os.environ, "TMPDIR": tmp})
++        return p.returncode, p.stdout
++    conferir("seis respostas só de ToolSearch, ReadNotifications ou SendMessage não avisam",
++             all(unica(n, "neutras") == (0, "") for n in ("ToolSearch", "ReadNotifications", "SendMessage") * 2))
++    conferir("a neutra não zera a sequência: Bash, neutra, Bash, Bash avisa na terceira de Bash",
++             resposta(tmp, 1, sessao="seq")[1] == "" and unica("ToolSearch", "seq") == (0, "")
++             and resposta(tmp, 1, sessao="seq")[1] == "" and "3 respostas seguidas" in resposta(tmp, 1, sessao="seq")[1])
++    conferir("a ferramenta comum de uma chamada só (Write) segue contando", 
++             [unica("Write", "comum")[1] for _ in range(2)] == ["", ""] and "3 respostas seguidas" in unica("Write", "comum")[1])
+     conferir("entrada quebrada sai com zero e calada", resposta(tmp, 1, entrada="{") == (0, ""))
+ 
+ falhas = [nome for nome, ok in casos if not ok]
+diff --git a/pecas/claude/medir-consumo.py b/pecas/claude/medir-consumo.py
+index 6b1c8b2..fbb8ba4 100755
+--- a/pecas/claude/medir-consumo.py
++++ b/pecas/claude/medir-consumo.py
+@@ -20,7 +20,7 @@ pesa o preambulo de cada agente e quanto do trabalho desceu para subagente. Com
+ substitui, para a referencia nao andar sozinha a cada medicao.
+ 
+ Abre o custo pelo que decide: RACIOCINIO da sessao principal por esforco, GRAVACAO (inicio,
+-incremento, regravacao e a causa dela, e a fatia gravada com TTL de 1 h), TAXA DE ACERTO do cache (principal e subagentes, com alerta abaixo do piso), as REGRAVACOES inteiras com a causa e o TTL recomendado, ERROS por classe, LOTE e SAIDA por agente. Campo que uma
++incremento, regravacao e a causa dela, e a fatia gravada com TTL de 1 h), TAXA DE ACERTO do cache (principal e subagentes, com alerta abaixo do piso), as REGRAVACOES inteiras com a causa e o TTL recomendado, ERROS por classe, LOTE e SAIDA por agente, SKILLS (quantas vezes cada skill foi carregada e por quem). Campo que uma
+ versao do Claude Code nao grava cai numa heuristica, nunca numa excecao.
+ 
+ Fora dos runtimes, mede pelo git da mesma janela (bloco QUALIDADE): o retrabalho, que e o fix que
+@@ -264,6 +264,7 @@ def novo(rotulo_ocupacao):
+         "erros_falha_agente": collections.Counter(),  # falha real por agente, a principal incluida
+         "agentes": collections.defaultdict(collections.Counter),  # chamadas e saida por agente, a principal incluida
+         "ferr_agente": collections.defaultdict(collections.Counter),  # ferramentas por resposta, por agente
++        "skills": collections.defaultdict(collections.Counter),  # invocacoes da ferramenta Skill: skill -> agente -> vezes (so o Claude Code)
+         "grav": collections.Counter(),  # US$ de gravacao por (principal|subagentes, inicio|incremento|regravacao)
+         "grav_tok": collections.Counter(),  # tokens gravados por (grupo, total|1h): o TTL que o Claude Code escolheu
+         "regrav": collections.Counter(),  # US$ de regravacao por causa
+@@ -500,6 +501,7 @@ def medir_claude(desde, so_sessao=None):
+     so_sessao: prefixo do id; so a sessao dele e os subagentes dela entram."""
+     d = novo("tokens estimados x chamadas seguintes")
+     contados = set()  # tool_use_id de erro ja somado: o transcript repete o bloco, e o id e unico no mundo
++    skills_vistas = set()  # tool_use_id de Skill ja somado, pelo mesmo motivo
+     for fp in sorted({fp for d in (DIR, DIR_ANTIGO) for fp in glob.glob(os.path.join(d, "**", "*.jsonl"), recursive=True)}):
+         sub = f"{os.sep}subagents{os.sep}" in fp
+         # O subagente soma na sessao que o chamou: <sessao>/subagents/agent-*.jsonl
+@@ -622,6 +624,9 @@ def medir_claude(desde, so_sessao=None):
+                     por_id[m.get("id")] += 1
+                     nomes[b.get("id")] = b.get("name")
+                     comandos[b.get("id")] = (b.get("input") or {}).get("command")
++                    if b.get("name") == "Skill" and b.get("id") not in skills_vistas:
++                        skills_vistas.add(b.get("id"))
++                        d["skills"][(b.get("input") or {}).get("skill") or "?"][quem_agente] += 1
+                     tok = escrita(b) / CHARS_POR_TOKEN
+                     d["ocupacao"][f"comando:{b.get('name')}"] += tok * restantes
+                     d["ocup_agente"][quem_agente] += tok * restantes
+@@ -1018,6 +1023,12 @@ def resumir(titulo, d, dias, meta_delegacao=True):
+                       ) if len(por_ag) > 1 else ""
+     print(f"LOTE {lote:.1f}% das respostas com 1 ferramenta, meta abaixo de {META_LOTE}%"
+           f"{' VIOLADA: chamadas independentes vao na mesma resposta' if lote >= META_LOTE else ''} ({dist}){ag_lote}")
++    if d["skills"]:  # linha nova: so aparece com invocacao de skill, e nao mexe nas de hoje
++        total = sum(sum(c.values()) for c in d["skills"].values())
++        itens = sorted(d["skills"].items(), key=lambda kv: (-sum(kv[1].values()), kv[0]))
++        print(f"SKILLS {total} carregadas: " + " | ".join(
++            f"{nome} {sum(c.values())} (" + ", ".join(f"{ag} {v}" for ag, v in sorted(c.items(), key=lambda kv: (-kv[1], kv[0]))) + ")"
++            for nome, c in itens[:6]) + (f" | mais {len(itens) - 6}" if len(itens) > 6 else ""))
+     if meta_delegacao:
+         print(f"DELEGACAO {delegacao:.1f}% das chamadas em subagente ({d['sub']}/{n}), meta {META_DELEGACAO}%"
+               + (" VIOLADA: tarefa fechada vai para o executor barato do roteamento.md"
+diff --git a/pecas/claude/medir-consumo.test.py b/pecas/claude/medir-consumo.test.py
+index 16f959d..087bfb7 100755
+--- a/pecas/claude/medir-consumo.test.py
++++ b/pecas/claude/medir-consumo.test.py
+@@ -969,6 +969,38 @@ with tempfile.TemporaryDirectory() as tmp:
+              and "regravacao por pausa 35.0% -> 35.0%" in medidor.delta(m8, m8)
+              and "gravacao a 1 h na principal 58.5% -> 58.5%" in medidor.delta(m8, m8))
+ 
++    # SKILLS: as invocações da ferramenta Skill, por skill e por agente, numa linha nova
++    home10 = os.path.join(tmp, "home10")
++    raiz10 = os.path.realpath(os.path.join(tmp, "skills"))
++    os.makedirs(os.path.join(raiz10, ".claude"))
++    pasta10 = os.path.join(home10, ".claude", "projects", re.sub(r"[^A-Za-z0-9]", "-", raiz10))
++    sess10 = "cccccccc-0000-0000-0000-000000000000"
++    os.makedirs(os.path.join(pasta10, sess10, "subagents"))
++    u10 = uso(100_000, 0, 1_000, 500)
++    principal10 = [
++        linha("s1", "claude-opus-5-5", u10, {"type": "tool_use", "id": "sk1", "name": "Skill", "input": {"skill": "spec"}}, ts=agora(1)),
++        # o mesmo bloco repetido no transcript conta uma vez
++        linha("s1", "claude-opus-5-5", u10, {"type": "tool_use", "id": "sk1", "name": "Skill", "input": {"skill": "spec"}}, ts=agora(1)),
++        linha("s2", "claude-opus-5-5", u10, {"type": "tool_use", "id": "sk2", "name": "Skill", "input": {"skill": "spec"}}, ts=agora(1)),
++        linha("s3", "claude-opus-5-5", u10, {"type": "tool_use", "id": "sk3", "name": "Skill", "input": {"skill": "inventario"}}, ts=agora(1)),
++        # outra ferramenta, e Skill sem o nome no input: so a segunda conta, como `?`
++        linha("s4", "claude-opus-5-5", u10, {"type": "tool_use", "id": "sk4", "name": "Bash", "input": {"skill": "spec"}}, ts=agora(1)),
++        linha("s5", "claude-opus-5-5", u10, {"type": "tool_use", "id": "sk5", "name": "Skill", "input": {}}, ts=agora(1)),
++    ]
++    etapa10 = [linha("e1", "claude-sonnet-5-5", u10, {"type": "tool_use", "id": "ske", "name": "Skill", "input": {"skill": "spec"}}, True, ts=agora(1))]
++    with open(os.path.join(pasta10, sess10 + ".jsonl"), "w") as f:
++        f.write("\n".join(principal10) + "\n")
++    with open(os.path.join(pasta10, sess10, "subagents", "agent-e.jsonl"), "w") as f:
++        f.write("\n".join(etapa10) + "\n")
++    with open(os.path.join(pasta10, sess10, "subagents", "agent-e.meta.json"), "w") as f:
++        json.dump({"agentType": "etapa"}, f)
++    r10 = rodar(home10, raiz10, "--dias", "7")
++    l_sk = next((l for l in r10.splitlines() if l.startswith("SKILLS")), "")
++    conferir("SKILLS: conta cada invocação da ferramenta Skill uma vez, por skill e por agente",
++             l_sk == "SKILLS 5 carregadas: spec 3 (principal 2, etapa 1) | ? 1 (principal 1) | inventario 1 (principal 1)")
++    conferir("SKILLS: sem invocação de skill, a linha não aparece e a saída de hoje não muda",
++             not any(l.startswith("SKILLS") for l in claude.splitlines()) and not any(l.startswith("SKILLS") for l in opencode.splitlines()))
++
+     # Campo ausente numa versão do Claude Code: a heurística responde, e nada quebra
+     home9 = os.path.join(tmp, "home9")
+     raiz9 = os.path.realpath(os.path.join(tmp, "sem_campos"))
+diff --git a/pecas/opencode/agents/condutor.md b/pecas/opencode/agents/condutor.md
+index 8058064..7759c41 100644
+--- a/pecas/opencode/agents/condutor.md
++++ b/pecas/opencode/agents/condutor.md
+@@ -31,6 +31,8 @@ Ler só o que o laço usa:
+ 2. **Para só no que a condução manda parar** (ver "Paradas" abaixo). Fora disso, segue até fechar a fase.
+ 3. **Nada fora do critério.** O que parecer faltar vai a `RESTA`.
+ 4. **Reportar, jamais editar a `spec/`:** quem pergunta ao usuário e atualiza é o agente principal.
++5. **Orçamento:** seu teto é de 60 respostas, ou o que o prompt der na linha `Orçamento:`, o que for menor. O teto encerra o agente sem relatório, e o que ele fez some do retorno. Conte as respostas; ao chegar a 54 (90%), pare e entregue o que tem, no formato de `## Retorno`, com `STATUS: limite`, `orçamento` e a linha `retomar` em `RESTA`: cada tarefa já é commit, e a sessão me manda de novo, com a linha `retomar`. Leituras e buscas independentes vão na mesma resposta.
++6. **Busca que passa:** `grep -rn` na raiz do projeto é barrado, porque o log da trava em `.claude/hooks/` cai na regra de ler `*.log`. Busque com `git grep -n`, ou com `grep -rn --exclude-dir=.claude`.
+ 
+ ## O laço
+ 
+diff --git a/pecas/opencode/agents/etapa.md b/pecas/opencode/agents/etapa.md
+index a309822..594b86b 100644
+--- a/pecas/opencode/agents/etapa.md
++++ b/pecas/opencode/agents/etapa.md
+@@ -53,6 +53,8 @@ Não repetida aqui, porque duplicata deriva em silêncio. Ler antes de executar:
+ 15. **Achado de outra frente.** Todo achado que toca arquivo, contrato ou regra de outra frente, bloqueie ou não, vira comunicado. `sh spec/_fontes/frentes.sh dono <arquivo>` diz a frente dona (a terceira coluna da saída); para contrato ou regra, a frente que o fixa. `sh spec/_fontes/frentes.sh comunicar <frente> <texto>` grava a entrada e imprime o id, que vai ao `OUTRA FRENTE:`. A entrada entra no commit da tarefa que a achou, junto com o `[concluida]`. O `OUTRA FRENTE:` lista todo achado que toca arquivo, contrato ou regra de outra frente, bloqueie ou não, e não só o que bloqueia.
+ 16. **Faixa antes do push.** Sempre, antes de cada `git push` da etapa, inclusive o que leva a correção do CI, `sh spec/_fontes/frentes.sh faixa`. Saída 1: a etapa não empurra, devolve `STATUS: bloqueado` com as linhas da faixa em `RESTA`.
+ 17. **Erro de montagem.** Erro ou conflito na montagem de plano, frente, grafo ou tarefa, achado por você ou devolvido por um worker: parar a tarefa afetada e **não contornar**. Registrar o caso em `## Comunicados` com `sh spec/_fontes/frentes.sh comunicar <frente> <texto>`, no formato que o validador confere; o texto do comunicado começa por `MONTAGEM <classe>:`, com a classe do catálogo `spec/_fontes/erros-de-montagem.md`, ou `nova`, e devolvê-lo em `RESTA` como caso de correção, junto da linha `MONTAGEM: <o que> · <arquivo:linha> · <plano e tarefa envolvidos>` (soma as dos workers). Quem corrige a origem é a sessão, e a tarefa só segue depois disso; as outras tarefas da etapa, que não dependem dela, seguem. O laço (catálogo, checagem, teste) é da sessão: seção "Erro de montagem" da skill.
++18. **Orçamento:** seu teto é de 120 respostas, ou o que o prompt der na linha `Orçamento:`, o que for menor. O teto encerra o agente sem relatório, e o que ele fez some do retorno. Conte as respostas; ao chegar a 108 (90%), pare e entregue o que tem, no formato de `## Retorno`, com `STATUS: limite`, `orçamento` e a linha `retomar` em `RESTA`: cada tarefa já é commit, e a sessão manda de novo a mesma etapa. Leituras e buscas independentes vão na mesma resposta.
++19. **Busca que passa:** `grep -rn` na raiz do projeto é barrado, porque o log da trava em `.claude/hooks/` cai na regra de ler `*.log`. Busque com `git grep -n`, ou com `grep -rn --exclude-dir=.claude`.
+ 
+ ## Retorno
+ 
+diff --git a/pecas/opencode/agents/mecanico.md b/pecas/opencode/agents/mecanico.md
+index 2671167..9e314c7 100644
+--- a/pecas/opencode/agents/mecanico.md
++++ b/pecas/opencode/agents/mecanico.md
+@@ -36,6 +36,8 @@ Não ler `produto.md`, `estado.md`, `glossario.md` nem a skill de inventário: t
+ 7. **Sempre terminar com a linha "o que a spec precisa absorver":** entidade, tabela, coluna, rota, endpoint, perfil, permissão, termo de domínio ou dependência que a tarefa **criou** ou **mudou**. Escrever "nada" se for o caso, nunca omitir a linha. **Reportar, jamais editar a `spec/`:** quem pergunta ao usuário e atualiza é o agente principal.
+ 8. **Nada fora do critério.** O que parecer faltar vai a `RESTA`.
+ 9. **Teste existente muda o ambiente, nunca o que prova.**
++10. **Orçamento:** seu teto é de 30 respostas, ou o que o prompt der na linha `Orçamento:`, o que for menor. O teto encerra o agente sem relatório, e o que ele fez some do retorno. Conte as respostas; ao chegar a 27 (90%), pare e entregue o que tem, no formato de `## Retorno`, com `STATUS: bloqueado` e `orçamento` na primeira linha de `RESTA`, seguido do que falta. Leituras e buscas independentes vão na mesma resposta.
++11. **Busca que passa:** `grep -rn` na raiz do projeto é barrado, porque o log da trava em `.claude/hooks/` cai na regra de ler `*.log`. Busque com `git grep -n`, ou com `grep -rn --exclude-dir=.claude`.
+ 
+ ## Retorno
+ 
+diff --git a/pecas/opencode/agents/pleno.md b/pecas/opencode/agents/pleno.md
+index eef578e..6439de3 100644
+--- a/pecas/opencode/agents/pleno.md
++++ b/pecas/opencode/agents/pleno.md
+@@ -45,6 +45,8 @@ Nome exato de classe, componente ou rota: derivar do código primeiro (a tabela
+ 8. **Nada fora do critério.** O que parecer faltar vai a `RESTA`.
+ 9. **Cada restrição do `Decidir:` vira teste antes do código.**
+ 10. **Teste existente muda o ambiente, nunca o que prova.**
++11. **Orçamento:** seu teto é de 60 respostas, ou o que o prompt der na linha `Orçamento:`, o que for menor. O teto encerra o agente sem relatório, e o que ele fez some do retorno. Conte as respostas; ao chegar a 54 (90%), pare e entregue o que tem, no formato de `## Retorno`, com `STATUS: bloqueado` e `orçamento` na primeira linha de `RESTA`, seguido do que falta. Leituras e buscas independentes vão na mesma resposta.
++12. **Busca que passa:** `grep -rn` na raiz do projeto é barrado, porque o log da trava em `.claude/hooks/` cai na regra de ler `*.log`. Busque com `git grep -n`, ou com `grep -rn --exclude-dir=.claude`.
+ 
+ ## Retorno
+ 
+diff --git a/pecas/spec/SKILL.md b/pecas/spec/SKILL.md
+index 26a055a..302a2fa 100644
+--- a/pecas/spec/SKILL.md
++++ b/pecas/spec/SKILL.md
+@@ -137,7 +137,7 @@ Com grafo validado, a etapa roda assim. Retomando, depois de compactar ou noutra
+ 
+ **Comunicados entre frentes.** Cada frente escreve só no próprio arquivo vivo, na seção `## Comunicados`, na subseção `### Frente <n>` dela (num plano de um dev só, sem subseção): entradas datadas, sempre com prova (arquivo:linha, ou comando e saída). Ninguém escreve no arquivo vivo da outra frente. Todo achado que toca arquivo, contrato ou regra de outra frente, bloqueie ou não, vira comunicado; o dono do arquivo sai de `sh spec/_fontes/frentes.sh dono <arquivo>`. A entrada é gravada com `sh spec/_fontes/frentes.sh comunicar <frente|todas> "<texto>"`, que põe o id e a hora: o modelo não digita o id. Cada texto começa por `@<sha curto da base>`, a base sendo `git merge-base HEAD origin/desenv` depois de `git fetch`: todo `arquivo:linha` do texto vale nesse commit (`git show <sha>:<arquivo>`), e citar a seção pelo nome também vale. A mudança própria ainda não enviada cita a seção pelo nome. Se o caso já foi comunicado por outra frente, a entrada é `mesmo caso:` (`comunicar --mesmo <id> "<texto>"`), e não abre caso novo; quem recebe fecha no próprio arquivo vivo com `fechado:` (`comunicar --fechado <id> "<commit ou motivo>"`). Ao fim de cada etapa, depois do rebase, a frente lê essa seção no arquivo vivo da outra e trata o que a afeta antes de seguir; `sh spec/_fontes/frentes.sh comunicados` mostra o que é novo para ela. O arquivo é público como o repositório: não leva dado pessoal, nome de pessoa, instituição, outro projeto, caminho local (pasta pessoal ou do servidor), chave, token, senha nem dado crítico de infraestrutura; se o projeto tem checagem de segredo ou de dado pessoal, ela roda antes do commit. Mensagem direta entre sessões é só complemento, quando houver.
+ 
+-1. **Começar a etapa inteira no mesmo turno**, até o `limite`, um worker por tarefa. O prompt leva `contexto`, `escreve`, `possui`/`le`, `prova`, `verifica` e o ponteiro para `regras.md`/`convencoes.md`; o do `pleno` leva também a linha `Decidir:`, com o `decidir` da tarefa. Fora de `escreve`, o worker não edita; fora do contrato, ele para e reporta. O prompt da sessão cita a fonte por arquivo:linha, sem colar o texto, e confere com `grep` o nome citado (função, classe, rota, arquivo) antes de enviar.
++1. **Começar a etapa inteira no mesmo turno**, até o `limite`, um worker por tarefa. O prompt leva `contexto`, `escreve`, `possui`/`le`, `prova`, `verifica`, a linha `Orçamento:` (respostas até parar e entregar o parcial; o teto encerra o agente sem relatório) e o ponteiro para `regras.md`/`convencoes.md`; o do `pleno` leva também a linha `Decidir:`, com o `decidir` da tarefa. Fora de `escreve`, o worker não edita; fora do contrato, ele para e reporta. O prompt da sessão cita a fonte por arquivo:linha, sem colar o texto, e confere com `grep` o nome citado (função, classe, rota, arquivo) antes de enviar.
+ 2. **Worker não commita.** Ele devolve o diff e a evidência: comando, saída e exit code. "Testes passaram" sem saída é alegação.
+ 3. **Esperar a etapa fechar, integrar e verificar uma vez.** A verificação combinada da etapa é uma só; suíte completa só no gate da etapa e no fim da feature.
+ 4. **Commitar tarefa por tarefa**, um commit atômico por tarefa, com a spec junto e a tarefa marcada `[concluida]` no bloco: é desse status que a retomada lê. A mensagem cita o id da tarefa (`T-NNN`), no cabeçalho ou no corpo: é por ele que o medidor abre o retrabalho por executor.
+diff --git a/pecas/spec/templates/operacao-barata.md b/pecas/spec/templates/operacao-barata.md
+index 4299144..d44c85b 100644
+--- a/pecas/spec/templates/operacao-barata.md
++++ b/pecas/spec/templates/operacao-barata.md
+@@ -27,7 +27,7 @@ que sustenta cada regra está no `AMBIENTE-IA.md`, seção 3.10.
+    dizer limpar antes da próxima tarefa.
+ 3. **Só o que vai ser lido**, de arquivo e de comando. `sed -n '120,190p'` e `grep -n` antes de
+    `cat`; `--stat` antes do diff inteiro; `| head`, `-q` ou `grep -c` quando a pergunta é sim ou
+-   não; `Read` com `offset`/`limit` em arquivo grande. Leitura de mais de 8 KB na sessão principal
++   não; `Read` com `offset`/`limit` em arquivo grande. Busca na raiz: `git grep -n` (o `grep -rn` na raiz é barrado pelo log da trava). Leitura de mais de 8 KB na sessão principal
+    é do `levantamento`.
+ 4. **Um blob por vez.** O corpo de um arquivo entra no contexto uma vez só: ou pelo `Write`, ou
+    pelo heredoc — nunca os dois. Nada de reler o arquivo depois de editar: se o `Edit` não falhou,
+diff --git a/pecas/spec/templates/roteamento.md b/pecas/spec/templates/roteamento.md
+index 00b5cb3..0a40414 100644
+--- a/pecas/spec/templates/roteamento.md
++++ b/pecas/spec/templates/roteamento.md
+@@ -122,9 +122,9 @@ Decisão por custo; a fonte é o campo `executor:` da tarefa no grafo (formato n
+ 
+ **Subir de degrau é a regra de 1 strike, conduzida por quem chamou o executor (a etapa, ou a sessão sem etapa):** o executor que falha com defeito provado e local (o `verifica` aponta o caso, ou o arquivo e a linha, dentro do `escreve`) ganha uma volta no mesmo degrau, com o defeito; na segunda falha, ou no teto de turnos, sobe. Do leve sobe ao `pleno`, com a linha `Decidir:` nomeando o defeito, nos dois runtimes; o `pleno` que falha leva a `STATUS: bloqueado`, e a sessão decide com o usuário. Anotar em "Calibração".
+ 
+-**Todo executor tem teto de turnos**, no frontmatter do agente: `maxTurns` no Claude Code, `steps` no OpenCode. Worker que bate no teto devolve trabalho parcial, e isso conta como a falha da regra de 1 strike. É o freio do loop: sem ele, quem não converge queima token até alguém interromper. Teto que bate sempre está baixo para o degrau; ajustar e registrar em "Calibração".
++**Todo executor tem teto de turnos**, no frontmatter do agente: `maxTurns` no Claude Code, `steps` no OpenCode. O teto encerra o agente sem relatório: o que ele fez some do retorno, e o runtime não o faz devolver trabalho parcial. Por isso o corpo de cada executor manda parar a 90% do teto e entregar o que tem (`STATUS: bloqueado` e `orçamento` em `RESTA`), e o prompt pode dar um orçamento menor na linha `Orçamento:`. Worker que para pelo orçamento ou bate no teto conta como a falha da regra de 1 strike. É o freio do loop: sem ele, quem não converge queima token até alguém interromper. Teto que bate sempre está baixo para o degrau; ajustar e registrar em "Calibração".
+ 
+-**O prompt do subagente é autossuficiente:** caminhos completos, template de referência, o comando de verificação, e o que está **fora** de escopo. E o ponteiro para `spec/regras.md` e `spec/convencoes.md`. Nunca copiar regra para dentro do prompt: duplicata deriva.
++**O prompt do subagente é autossuficiente:** caminhos completos, template de referência, o comando de verificação, o `Orçamento:` (respostas até parar e entregar o parcial) e o que está **fora** de escopo. E o ponteiro para `spec/regras.md` e `spec/convencoes.md`. Nunca copiar regra para dentro do prompt: duplicata deriva.
+ 
+ **O prompt decide sem escrever o código:** aponta o template (`arquivo:linha`), a assinatura e os passos, e o executor gera o código no modelo barato. Código pronto no prompt é saída do modelo mais caro, paga para o executor só copiar; quando o prompt já teria o código inteiro, a sessão aplica direto, que é a exceção de "Quem executa". Vale para o `pleno` quando ele desce ao `mecanico`.
+ 
+diff --git a/tests/agentes.test.py b/tests/agentes.test.py
+index 3f2947c..18eff4a 100644
+--- a/tests/agentes.test.py
++++ b/tests/agentes.test.py
+@@ -7,6 +7,7 @@ bloco mal fechado. Esta última checagem existe para o gerador poder falhar.
+ """
+ import importlib.util
+ import os
++import re
+ import shutil
+ import subprocess
+ import sys
+@@ -134,6 +135,48 @@ conferir("regra b: o pleno, nos 2 runtimes, traz 'vira teste antes do código':
+ sem_c = [f"{r}/{n}" for r in gerar.RUNTIMES for n in ("mecanico", "pleno") if "nunca o que prova" not in ler(f"pecas/{r}/agents/{n}.md")]
+ conferir("regra c: o mecanico e o pleno, nos 2 runtimes, trazem 'nunca o que prova': " + ", ".join(sem_c), not sem_c)
+ 
++# Orçamento e busca (auditoria 091226): o teto de turnos encerra o agente sem relatório, então os 5 executores
++# longos mandam parar a 90% do teto e entregar o parcial, com o teto do próprio cabeçalho; e ensinam a busca que passa.
++TETO_CHAVE = {"claude": "maxTurns", "opencode": "steps"}
++
++
++def teto_do_cabecalho(runtime, nome):
++    m = re.search(rf"^{TETO_CHAVE[runtime]}: (\d+)$", ler(f"manutencao/agentes/frontmatter/{runtime}/{nome}.yml"), re.M)
++    return int(m.group(1)) if m else None
++
++
++def orcamento_ok(texto, teto):
++    return (f"**Orçamento:** seu teto é de {teto} respostas" in texto and f"ao chegar a {int(teto * 0.9)} (90%)" in texto
++            and "linha `Orçamento:`" in texto and "sem relatório" in texto and "`orçamento`" in texto)
++
++
++def busca_ok(texto):
++    return "**Busca que passa:**" in texto and "`git grep -n`" in texto and "`grep -rn --exclude-dir=.claude`" in texto
++
++
++COM_ORCAMENTO = ("levantamento", "mecanico", "pleno", "etapa", "condutor")
++sem_orc, sem_busca = [], []
++for rt in gerar.RUNTIMES:
++    for n in COM_ORCAMENTO:
++        caminho = f"pecas/{rt}/agents/{n}.md"
++        if not os.path.isfile(os.path.join(RAIZ, caminho)):
++            continue
++        texto = ler(caminho)
++        teto = teto_do_cabecalho(rt, n)
++        if teto is None or not orcamento_ok(texto, teto):
++            sem_orc.append(f"{rt}/{n}")
++        if not busca_ok(texto):
++            sem_busca.append(f"{rt}/{n}")
++conferir("orçamento: levantamento, mecanico, pleno, etapa e condutor mandam parar a 90% do teto do cabeçalho: " + ", ".join(sem_orc), not sem_orc)
++conferir("busca: os mesmos cinco ensinam `git grep -n` e `grep -rn --exclude-dir=.claude`: " + ", ".join(sem_busca), not sem_busca)
++conferir("mutação: o teto errado no corpo reprova o orçamento",
++         not orcamento_ok(ler("pecas/claude/agents/mecanico.md").replace("teto é de 30 respostas", "teto é de 99 respostas"), 30))
++conferir("mutação: sem a busca que passa, a checagem reprova", not busca_ok(ler("pecas/claude/agents/pleno.md").replace("`git grep -n`", "`grep`")))
++conferir("o modelo de prompt da skill e o roteamento pedem a linha `Orçamento:`",
++         "`Orçamento:`" in ler("pecas/spec/SKILL.md") and "`Orçamento:`" in ler("pecas/spec/templates/roteamento.md")
++         and "devolve trabalho parcial" not in ler("pecas/spec/templates/roteamento.md"))
++conferir("a operação barata ensina a busca na raiz por `git grep -n`", "Busca na raiz: `git grep -n`" in ler("pecas/spec/templates/operacao-barata.md"))
++
+ # A descida do pleno e a repetição que volta em RESTA sem subagente aninhado, nos dois runtimes (AC-704, itens 2 e j).
+ DESCIDA = "vai ao subagente `mecanico`, com o arquivo que você escreveu como template"
+ SEM_SUBAGENTE_ANINHADO = ("Onde o runtime não deixa subagente chamar subagente (no OpenCode, a profundidade é 1), "

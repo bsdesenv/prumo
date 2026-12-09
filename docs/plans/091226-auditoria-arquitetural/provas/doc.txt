@@ -1,0 +1,54 @@
+PROVA DE DOCUMENTAÇÃO (plano 091226-auditoria-arquitetural, itens A a H)
+Clone de trabalho: HEAD c189943 (fora do repositório). Patch: doc.patch (inclui os 4 testes novos via git add -N).
+
+MUDANÇAS (arquivo:linha, antes -> depois)
+A  instalador/problemas.py:620  "problemas editada-core" -> "problemas editada"
+A  bin/prumo.mjs:105            "problemas editada-core" -> "problemas editada"
+A  PROBLEMAS.md:7               regenerado com `python3 problemas.py --markdown`; só essa linha muda
+B  docs/DOCUMENTACAO.md:167     "safety-net, trava-pleno, trava-escrita e oito avisos" -> inclui trava-frente e trava-aprovacao
+B  docs/DOCUMENTACAO.md:809     "instala onze hooks" -> "instala treze hooks", com 5 travas e 8 avisos nomeados; statusline citado como não-hook
+B  docs/DOCUMENTACAO.md:~357    árvore .claude/: 2 linhas novas (trava-frente.py, trava-aprovacao.py)
+C  README.md:195-200           lista de acesso à rede: frentes (git fetch/push e gh) entram; medidor só compara datas; quem confere preços é o agente na página do provedor
+D  docs/plans/README.md         status das linhas 14, 16, 17, 20, 21, 50, 51 alinhado ao topo do plano; linha nova 041226-6 e linha nova 051226-1
+E  docs/DOCUMENTACAO.md         frase sobre pecas/opencode/package.json (seção 17.1); tabela de códigos de saída (seção 16B.2)
+F  pecas/spec/templates/convencoes.md: frase sobre --no-verify como escape humano e recusa do safety-net numa cópia do kit
+G  testar.sh                    bloco novo: roda manutencao/verificar-versao.sh com v + versão do package.json, antes do veredito
+H  tests/faixas.test.py         novo; sem mudança de código (é guarda)
+
+TESTES NOVOS (rodados com doc.py; rc real, sem pipe)
+doc-comandos   principal rc=1: 2 FALHA (PROBLEMAS.md:7 e bin/prumo.mjs:105, "editada-core")  | clone rc=0: 4 ok
+doc-hooks      principal rc=1: 7 FALHA (contagem "onze"; trava-frente e trava-aprovacao ausentes na seção 10, na árvore e na linha "Hooks do runtime") | clone rc=0: 39 ok
+indice-planos  principal rc=1: 9 FALHA (216 ok) | clone rc=0: 225 ok
+faixas         principal rc=0: 4 ok (guarda: iguais desde antes) | clone rc=0: 4 ok
+verificar-versao v1.5.1: rc=0 nos dois. Com TAG errada (v1.5.2): rc=1, 2 divergências detectadas.
+
+AS 9 FALHAS CONHECIDAS DO ÍNDICE (principal, antes da correção)
+Causa: o índice ficou com status antigo; o topo do plano é a fonte.
+- linha 14 121126-programa-revisado: índice "aprovado" vs topo "concluído"
+- linha 16 131126-f1-custo: "pendente" vs "concluído"
+- linha 17 131126-f2-plataforma: "pendente" vs "concluído"
+- linha 20 191126-2-kit-generico-e-independente: "pendente" vs "concluído"
+- linha 21 191126-3-doc-para-qualquer-dev: "pendente" vs "concluído"
+- linha 50 041226-4-otimizacao-pela-f0: "aprovado" vs "concluído"
+- linha 51 041226-5-componentes-do-atualizar: "aprovado" vs "concluído"
+- 041226-6-o-leve-primeiro: sem linha (o plano estava de fora; não estava na lista do prompt)
+- 051226-1-orientar-o-uso: sem linha (também fora da lista do prompt)
+O teste novo pega cada uma: as 9 aparecem como FALHA com linha e arquivo. Depois da correção, 0 FALHA no clone.
+Na principal, outra sessão acrescentou a linha do 091226 (proposto), que bate com o topo e passa.
+
+SUÍTE (clone, `GITHUB_ACTIONS=true sh testar.sh`)
+NÃO CONFERIDO (final). O log está em andamento na hora deste relatório: 26 linhas ok, nenhuma FALHA, última linha tests/etapa.test.py. Sem `rc=` ainda.
+O GITHUB_ACTIONS=true foi usado porque o portão local exige lista de termos (prumo.termos), que não existe nesta máquina de prova.
+
+H, MUTAÇÃO DA GUARDA
+NÃO CONFERIDO: a mutação (150_000 -> 150_001 numa cópia) foi programada e não teve saída registrada.
+
+DESVIOS
+- git diff sozinho não traria os 4 testes novos (não rastreados); usei git add -N antes do diff.
+- O índice da principal mudou durante a prova (linha 091226 nova, de outra sessão); não foi tocado.
+
+O QUE O PLANO PRECISA MUDAR
+- Item A: a fonte do texto é instalador/problemas.py (markdown() e o epílogo); PROBLEMAS.md é gerado e bin/prumo.mjs é manual.
+- Item B: a contagem é 13 scripts (5 travas, 8 avisos), e a árvore também omitia trava-frente e trava-aprovacao.
+- Item D: são 9 problemas, não 7: faltam as linhas de 041226-6 e 051226-1.
+- Item G: o portão roda com a versão do package.json, não com a tag; o testar local não tem tag. Sem essa troca, daria vermelho falso entre lançamentos.

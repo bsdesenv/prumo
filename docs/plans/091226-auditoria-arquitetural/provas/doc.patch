@@ -1,0 +1,468 @@
+diff --git a/PROBLEMAS.md b/PROBLEMAS.md
+index 4cdb684..dab8715 100644
+--- a/PROBLEMAS.md
++++ b/PROBLEMAS.md
+@@ -4,7 +4,7 @@ Lista gerada de `instalador/problemas.py`. No terminal, o mesmo conteúdo sai po
+ 
+ ```sh
+ npx @bsdesenv/prumo@1.5.1 problemas
+-npx @bsdesenv/prumo@1.5.1 problemas editada-core
++npx @bsdesenv/prumo@1.5.1 problemas editada
+ ```
+ 
+ | Etapa | Problema | O que aparece |
+diff --git a/README.md b/README.md
+index 2e0aaa9..36096c4 100644
+--- a/README.md
++++ b/README.md
+@@ -196,7 +196,9 @@ commit, o prumo não mexe nelas e avisa. Quem altera o código é o agente, quan
+ Pelo prumo, não. Ele não tem servidor nem telemetria, e seu código continua indo só para onde o
+ agente já manda, o provedor do modelo. O prumo usa a internet para três coisas: ver se há versão
+ nova, uma vez por dia; consultar documentação de bibliotecas pelo context7, que vem configurado; e,
+-com a medição de custo ligada, conferir a tabela de preços do provedor.
++nas frentes de dev, falar com o remoto do seu repositório (git fetch e push) e ler o CI pelo gh.
++A medição de custo não busca nada: ela só compara a data da tabela de preços, e, quando a data vence,
++é o agente que confere a tabela na página do provedor.
+ </details>
+ 
+ <details>
+diff --git a/bin/prumo.mjs b/bin/prumo.mjs
+index 2460fc0..02da518 100644
+--- a/bin/prumo.mjs
++++ b/bin/prumo.mjs
+@@ -102,7 +102,7 @@ export function uso(stream = process.stdout) {
+     npx @bsdesenv/prumo@1.5.1 instalar --recomendado    ${fraco("o recomendado, sem perguntas")}
+     npx @bsdesenv/prumo@1.5.1 instalar --simular        ${fraco("mostra o plano sem escrever nada")}
+     npx @bsdesenv/prumo@1.5.1 atualizar --aplicar       ${fraco("traz a versão nova")}
+-    npx @bsdesenv/prumo@1.5.1 problemas editada-core    ${fraco("um problema, com a saída")}
++    npx @bsdesenv/prumo@1.5.1 problemas editada    ${fraco("um problema, com a saída")}
+ 
+   ${fraco("Ajuda de um comando:")} npx @bsdesenv/prumo@1.5.1 instalar --help
+   ${fraco("--opcional CHAVE=sim|nao" + lista)}
+diff --git a/docs/DOCUMENTACAO.md b/docs/DOCUMENTACAO.md
+index a248a0b..efd5318 100644
+--- a/docs/DOCUMENTACAO.md
++++ b/docs/DOCUMENTACAO.md
+@@ -164,7 +164,7 @@ quanto contexto ela custa:
+ | Instrução permanente | O `CLAUDE.md`, e o `AGENTS.md` que aponta para ele | Em toda chamada, de todo agente | Pago em toda chamada; por isso curto |
+ | Conhecimento sob demanda | A `spec/` e as skills (`spec`, `spec-analyze`, `consumo`, inventário, QA) | Quando a tarefa pede | Só o que se lê, e a classificação da tarefa decide quanto |
+ | Execução delegada | Os subagentes `levantamento`, `mecanico`, `pleno`, `navegador`, `review`, `etapa` (o condutor de uma etapa da fase) e os juízes `juiz-forte` e `juiz-medio` (o painel do validador) | Quando a sessão principal delega | Contexto próprio, que começa vazio; a sessão recebe só o resultado |
+-| Hooks do runtime | `safety-net`, `trava-pleno`, `trava-escrita` e oito avisos | Em eventos da sessão: antes e depois de uma ferramenta, ao receber o pedido, ao fim da resposta, na abertura | Nenhum enquanto calados; o aviso é uma linha |
++| Hooks do runtime | `safety-net`, `trava-pleno`, `trava-escrita`, `trava-frente`, `trava-aprovacao` e oito avisos | Em eventos da sessão: antes e depois de uma ferramenta, ao receber o pedido, ao fim da resposta, na abertura | Nenhum enquanto calados; o aviso é uma linha |
+ | Hooks do git | `pre-commit` (que chama a peça `frente-commit` das frentes), `commit-msg` e, nos projetos que versionam pelo commit, `pre-push` | No commit e no push, seja do agente, seja seu | Nenhum: rodam fora da sessão |
+ | Verificadores | Os `verificar-*.sh` e o portão de entrega | Por comando, na gravação do grafo e no push | Só a saída do que falhou |
+ | Medidores | O rodapé, o `medir-consumo.py` e o `medir-mcp.py` | A cada turno, ou por comando | O rodapé fica fora do contexto do modelo |
+@@ -356,6 +356,8 @@ meu-projeto/
+ │   ├── hooks/aviso-travas.py     # aviso de trava desligada, na abertura e no fim da resposta
+ │   ├── hooks/trava-pleno.py      # trava do pleno sem decisão e do subagente que sobe
+ │   ├── hooks/trava-escrita.py    # trava do subagente que escreve arquivo do projeto pelo Bash
++│   ├── hooks/trava-frente.py     # trava da frente: arquivo de outra frente aberta não se escreve
++│   ├── hooks/trava-aprovacao.py  # trava da aprovação: plano só vira `status: aprovado` se o verificar-plano.sh passa
+ │   ├── statusline.py          # rodapé com contexto, custo e esforço da sessão
+ │   ├── statusline.test.py     # confere as faixas do rodapé
+ │   └── medir-consumo.py       # medidor de gasto por sessão: composição do custo, saída, preâmbulo e contexto por agente
+@@ -806,7 +808,7 @@ Use este roteiro se um termo da lista chegar ao GitHub. Ele vem do incidente de
+ 
+ ## 10. As travas: o que o kit bloqueia sozinho
+ 
+-Documento não impede nada. Por isso o prumo instala onze hooks no Claude Code (`safety-net`, `aviso-lote`, `aviso-delegacao`, `aviso-contexto`, `aviso-leitura`, `aviso-plano`, `aviso-consumo`, `aviso-kit`, `aviso-travas`, `trava-pleno`, `trava-escrita`) — scripts que rodam automaticamente.
++Documento não impede nada. Por isso o prumo instala treze hooks no Claude Code (cinco travas: `safety-net`, `trava-pleno`, `trava-escrita`, `trava-frente` e `trava-aprovacao`; oito avisos: `aviso-lote`, `aviso-delegacao`, `aviso-contexto`, `aviso-leitura`, `aviso-plano`, `aviso-consumo`, `aviso-kit` e `aviso-travas`) — scripts que rodam automaticamente. O `statusline` é a linha de status, não um hook, e vem no mesmo `settings.json`.
+ 
+ **Aviso ao usuário fala a língua de quem usa.** Toda linha que um hook mostra ao usuário (`systemMessage`) diz, em frase simples, a situação, o custo quando há, e o comando exato do que fazer. Só aparece quando há algo a fazer, e não repete o que o usuário já viu, salvo trava desligada, que avisa até ser ligada, e a linha do cache do `aviso-contexto`, que termina toda resposta (seção 13). Cor de faixa, `regrava`, TTL e nome de peça só entram entre parênteses, como explicação. O teste do hook congela o texto inteiro.
+ 
+@@ -1594,6 +1596,16 @@ prumo --help | --version
+ - `caminho` imprime a pasta do kit. `--help` traz exemplos e as chaves de `--opcional`, lidas do
+   catálogo.
+ 
++Códigos de saída: o que cada comando devolve ao shell e ao script que o chama.
++
++| Comando | 0 | 1 | 2 | 130 |
++|---|---|---|---|---|
++| `instalar` | deu certo, com ou sem pendência no resumo | falha de ação, de kit ou de projeto | opção ou valor recusado (`uso-invalido`) e uso errado | interrompido (Ctrl-C), com o que foi aplicado |
++| `atualizar` | nada pendente | o que aplicar, o que resolver à mão, ou falha | uso errado | cancelado nas perguntas |
++| `remover` | deu certo, com ou sem pendência | falhou | uso errado (também sem terminal e sem `--sem-perguntas`) | interrompido na confirmação, sem nada apagado |
++| `problemas` | deu certo | id desconhecido, ou PROBLEMAS.md desatualizado | uso errado | — |
++| `prumo` (a linha de comando) | ajuda, versão, caminho ou comando que deu certo | Python ou plataforma ausente, ou falha ao rodar o motor | comando desconhecido | o do motor |
++
+ ### 16B.3. A abertura, as perguntas e a divisão com o agente
+ 
+ Num terminal, o `instalar` corre num fio só, o fio de prumo da marca. Abre com uma linha
+@@ -1944,6 +1956,8 @@ O teto é de 600 linhas por arquivo. A lista de exceções é datada, só encolh
+ O kit suporta dois runtimes, o Claude Code e o OpenCode. Quem quer usar GPT, Gemini ou outro modelo
+ usa pelo OpenCode, que fala com vários provedores.
+ 
++O `pecas/opencode/package.json` não tem import porque só fixa o `@opencode-ai/plugin` na linha 1.x (hoje 1.19.5): o `safety-net.js` usa a API da 1.x, e na 2.x ele some sem erro ([plano 131126-f2](plans/131126-f2-plataforma.md)).
++
+ | | Claude Code | OpenCode 1.x | Gemini CLI, Codex |
+ |---|---|---|---|
+ | A `spec/`, o processo e as skills | Sim | Sim | Só como texto, se o agente ler o arquivo de instrução |
+diff --git a/docs/plans/README.md b/docs/plans/README.md
+index 8e823e8..9ec3f4a 100644
+--- a/docs/plans/README.md
++++ b/docs/plans/README.md
+@@ -11,14 +11,14 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
+ | 12/11/2026 | [Avaliação macro: padrão de mercado, responsabilidades e loop engineering](121126-avaliacao-macro.md) | absorvido pelo programa revisado |
+ | 12/11/2026 | [Programa kit profissional: versão, módulos, processo enxuto e loop](121126-kit-profissional.md) | absorvido pelo programa revisado |
+ | 12/11/2026 | [Frentes: dividir um plano entre devs sem um atrapalhar o outro](121126-frentes-entre-devs.md) | absorvido em parte pela D10 do 041226-4; a trava `.claude/frente` fica para depois |
+-| 12/11/2026 | [Programa do kit, revisado: síntese da sessão e revisão de engenharia de IA](121126-programa-revisado.md) | aprovado; só a F0 concluída |
++| 12/11/2026 | [Programa do kit, revisado: síntese da sessão e revisão de engenharia de IA](121126-programa-revisado.md) | concluído em 04/12/2026, substituído pelo 031226 |
+ | 12/11/2026 | [F0 Medida: CI do kit, linha de base por sessão e avaliação v0](121126-f0-medida.md) | concluído |
+-| 13/11/2026 | [F1 Custo: as alavancas, medidas em produção](131126-f1-custo.md) | pendente |
+-| 13/11/2026 | [F2 Plataforma: a atualização mecânica, a versão e as respostas da instalação](131126-f2-plataforma.md) | pendente |
++| 13/11/2026 | [F1 Custo: as alavancas, medidas em produção](131126-f1-custo.md) | concluído em 04/12/2026; a alavanca 5 foi para Herdado dos planos antigos |
++| 13/11/2026 | [F2 Plataforma: a atualização mecânica, a versão e as respostas da instalação](131126-f2-plataforma.md) | concluído em 04/12/2026; o vídeo ficou fora do kit |
+ | 19/11/2026 | [Programa: kit pronto para compartilhar](191126-programa-kit-compartilhavel.md) | arquivado: plano 1 entregue na v1.4.0; planos 2 e 3 em parte; 4 e 5 arquivados |
+ | 19/11/2026 | [Plano 1: travas que barram em qualquer falha](191126-1-travas-que-barram.md) | concluído |
+-| 19/11/2026 | [Plano 2: kit genérico e independente](191126-2-kit-generico-e-independente.md) | pendente: a entrega 9 em parte |
+-| 19/11/2026 | [Plano 3: doc para qualquer dev](191126-3-doc-para-qualquer-dev.md) | pendente: a entrega 5 adiada e a 7 em parte |
++| 19/11/2026 | [Plano 2: kit genérico e independente](191126-2-kit-generico-e-independente.md) | concluído em 04/12/2026; a entrega 9 foi para Herdado dos planos antigos |
++| 19/11/2026 | [Plano 3: doc para qualquer dev](191126-3-doc-para-qualquer-dev.md) | concluído em 04/12/2026; a entrega 5 foi para o 191126-4 e a 7 para Herdado dos planos antigos |
+ | 19/11/2026 | [Plano 4: AGENTS.md como arquivo de instrução](191126-4-agents-md.md) | arquivado, fora do crítico, pelo dono em 08/12/2026 |
+ | 19/11/2026 | [Plano 5: spec no git, a porta de entrada e o segundo dev](191126-5-spec-no-git-e-segundo-dev.md) | arquivado, fora do crítico, pelo dono em 08/12/2026 |
+ | 22/11/2026 | [Contexto de time: enxuto, curado e verificado](221126-contexto-de-time.md) | arquivado, fora do crítico, pelo dono em 08/12/2026 |
+@@ -47,8 +47,10 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
+ | 04/12/2026 | [O juiz independente no prumo: o portão antes do código](041226-juizes-e-arquitetura.md) | concluído em 08/12/2026: entregue pelo 051226-7; o lembrete no aviso-plano não entrou |
+ | 04/12/2026 | [A economia do prumo no próprio kit](041226-2-economia-no-proprio-kit.md) | absorvido pelo 041226-4 |
+ | 04/12/2026 | [F0 — v1.4.1: os defeitos que travam hoje (arquivo vivo da fase)](041226-3-f0-os-defeitos-que-travam.md) | concluído, na v1.4.1 |
+-| 04/12/2026 | [A otimização pela F0: medidor, laço, regras e revisão](041226-4-otimizacao-pela-f0.md) | aprovado |
+-| 04/12/2026 | [Frente B: o atualizar.py em módulos](041226-5-componentes-do-atualizar.md) | aprovado |
++| 04/12/2026 | [A otimização pela F0: medidor, laço, regras e revisão](041226-4-otimizacao-pela-f0.md) | concluído em 04/12/2026, conferido pelo juiz de nível 2 |
++| 04/12/2026 | [Frente B: o atualizar.py em módulos](041226-5-componentes-do-atualizar.md) | concluído em 05/12/2026 (aprovado em 04/12/2026) |
++| 04/12/2026 | [O degrau pela avaliação: o leve primeiro](041226-6-o-leve-primeiro.md) | concluído em 05/12/2026 (aprovado em 04/12/2026), conferido pelo juiz de nível 2 |
++| 05/12/2026 | [A sessão orienta o uso, na língua de quem usa](051226-1-orientar-o-uso.md) | concluído em 05/12/2026 (D9 e D10 aceitas) |
+ | 05/12/2026 | [Frentes sem brecha: N devs, N frentes, um ou vários planos](051226-2-frentes-sem-brecha.md) | concluído em 07/12/2026 |
+ | 05/12/2026 | [A etapa no degrau pleno, se a medida mostrar que a qualidade fica](051226-3-a-etapa-no-degrau-pleno.md) | concluído em 06/12/2026 |
+ | 05/12/2026 | [O contrato depois da aprovação: quem muda um AC ou um D, e com que registro](051226-4-o-contrato-depois-da-aprovacao.md) | arquivado: a regra já vale pela skill |
+diff --git a/instalador/problemas.py b/instalador/problemas.py
+index 20fee30..e5dd75d 100644
+--- a/instalador/problemas.py
++++ b/instalador/problemas.py
+@@ -617,7 +617,7 @@ def markdown():
+         "",
+         "```sh",
+         NPX + " problemas",
+-        NPX + " problemas editada-core",
++        NPX + " problemas editada",
+         "```",
+         "",
+         "| Etapa | Problema | O que aparece |",
+diff --git a/pecas/spec/templates/convencoes.md b/pecas/spec/templates/convencoes.md
+index 8654c32..e5687ad 100644
+--- a/pecas/spec/templates/convencoes.md
++++ b/pecas/spec/templates/convencoes.md
+@@ -203,7 +203,8 @@ mesmo push, roda os verificadores da documentação e avisa se divergem, sem bar
+ 
+ Depois, `<PR ou MR>` para `<branch de deploy>`. O check de release do CI fica vermelho se o commit
+ que chega lá não tem tag `v*`; o hook `pre-push` recusa o mesmo caso no push direto. Escape dos
+-hooks: `--no-verify`, o do próprio git.
++hooks: `--no-verify`, o do próprio git. É o escape humano dos hooks: numa cópia do kit, o safety-net
++(`safety-net.sh`) o recusa ao agente, e o comando não roda.
+ 
+ **Título pendente.** Enquanto a versão não sai, o `CHANGELOG.md` tem o título `## Não lançado` no topo, com as entradas desde a última tag. O título da versão (`## X.Y.Z`) só nasce no lançamento, nunca antes.
+ 
+diff --git a/testar.sh b/testar.sh
+index dee1921..db81f30 100644
+--- a/testar.sh
++++ b/testar.sh
+@@ -48,6 +48,20 @@ for t in $(git ls-files --cached --others --exclude-standard '*.test.py' '*.test
+   fi
+ done
+ 
++# O portão da versão confere o package.json com as docs que citam prumo@X, o CHANGELOG e a imagem do site.
++# Entre lançamentos, a tag é a própria versão do package.json: pega só divergência de verdade; o publicar
++# roda o mesmo verificador com a tag real.
++VERSAO=$(python3 -I -c 'import json; print(json.load(open("package.json", encoding="utf-8"))["version"])' 2>/dev/null)
++saida=$(sh manutencao/verificar-versao.sh "v$VERSAO" 2>&1)
++if [ $? -eq 0 ]; then
++  ok=$((ok + 1))
++  printf 'ok     manutencao/verificar-versao.sh: %s\n' "$saida"
++else
++  falhas="$falhas manutencao/verificar-versao.sh"
++  printf 'FALHA  manutencao/verificar-versao.sh\n'
++  printf '%s\n' "$saida" | sed 's/^/     ! /'
++fi
++
+ if [ -n "$falhas" ]; then
+   echo "testar: $ok verdes, falharam:$falhas"
+   exit 1
+diff --git a/tests/doc-comandos.test.py b/tests/doc-comandos.test.py
+new file mode 100644
+index 0000000..5e63ef1
+--- /dev/null
++++ b/tests/doc-comandos.test.py
+@@ -0,0 +1,57 @@
++#!/usr/bin/env python3
++"""Prova que todo `problemas <nome>` citado no CLI e na documentação existe no catálogo.
++
++O nome vale quando o próprio CLI o aceita (problemas.por_id: id ou alias de estado). Cada citação
++que não existe sai como FALHA, com o arquivo e a linha. Uso: python3 tests/doc-comandos.test.py [RAIZ];
++sem RAIZ, testa o kit em que o teste está.
++"""
++import os
++import re
++import sys
++
++AQUI = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
++RAIZ = os.path.realpath(sys.argv[1]) if len(sys.argv) > 1 else AQUI
++sys.path.insert(0, RAIZ)
++
++from instalador import problemas  # noqa: E402
++
++ARQUIVOS = ["bin/prumo.mjs", "PROBLEMAS.md", "README.md", "ATUALIZAR.md", "COMO-REPLICAR.md",
++            "docs/DOCUMENTACAO.md"]
++# A forma do pacote (npx @bsdesenv/prumo[@versão] problemas X), a do comando local (prumo problemas X)
++# e a do motor (problemas.py X).
++CITACOES = [
++    re.compile(r"@bsdesenv/prumo(?:@[\d.]+)?[ \t]+problemas[ \t]+([a-z][a-z0-9-]*)"),
++    re.compile(r"(?<![\w@/-])prumo[ \t]+problemas[ \t]+([a-z][a-z0-9-]*)"),
++    re.compile(r"problemas\.py[ \t]+([a-z][a-z0-9-]*)"),
++]
++
++FALHAS = []
++TOTAL = 0
++
++
++def conferir(nome, ok):
++    global TOTAL
++    TOTAL += 1
++    if not ok:
++        FALHAS.append(nome)
++        print("FALHA  " + nome)
++
++
++achados = set()
++for rel in ARQUIVOS:
++    caminho = os.path.join(RAIZ, rel)
++    if not os.path.isfile(caminho):
++        conferir(f"{rel} existe", False)
++        continue
++    with open(caminho, encoding="utf-8") as f:
++        for n, linha in enumerate(f, 1):
++            for padrao in CITACOES:
++                for m in padrao.finditer(linha):
++                    achados.add((rel, n, m.group(1)))
++
++conferir(f"há citações de `problemas <nome>` (o teste não é vazio): {len(achados)}", len(achados) >= 3)
++for rel, n, nome in sorted(achados):
++    conferir(f"{rel}:{n} `problemas {nome}` existe no catálogo", problemas.por_id(nome) is not None)
++
++print(f"doc-comandos: {TOTAL - len(FALHAS)} passaram, {len(FALHAS)} falharam")
++sys.exit(1 if FALHAS else 0)
+diff --git a/tests/doc-hooks.test.py b/tests/doc-hooks.test.py
+new file mode 100644
+index 0000000..26f5894
+--- /dev/null
++++ b/tests/doc-hooks.test.py
+@@ -0,0 +1,76 @@
++#!/usr/bin/env python3
++"""Prova que a documentação das travas e dos avisos bate com os hooks que o prumo liga.
++
++A fonte é pecas/claude/settings.json: os scripts são os de `.claude/hooks/` nos comandos de hook; o
++statusline fica de fora da conta. Confere, no docs/DOCUMENTACAO.md: a contagem escrita em "instala N
++hooks" (seção 10); o nome de cada script na seção 10; a linha "Hooks do runtime" com as travas pelo nome
++e os avisos pela contagem; e cada script na árvore de `.claude/`. Uso: python3 tests/doc-hooks.test.py [RAIZ].
++"""
++import json
++import os
++import re
++import sys
++
++AQUI = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
++RAIZ = os.path.realpath(sys.argv[1]) if len(sys.argv) > 1 else AQUI
++
++NUMEROS = {w: n for n, w in enumerate(
++    "zero um dois três quatro cinco seis sete oito nove dez onze doze treze catorze quinze".split())}
++NUMEROS["tres"] = 3
++
++FALHAS = []
++TOTAL = 0
++
++
++def conferir(nome, ok):
++    global TOTAL
++    TOTAL += 1
++    if not ok:
++        FALHAS.append(nome)
++        print("FALHA  " + nome)
++
++
++with open(os.path.join(RAIZ, "pecas/claude/settings.json"), encoding="utf-8") as f:
++    cfg = json.load(f)
++comandos = [h.get("command", "") for grupos in cfg.get("hooks", {}).values()
++            for g in grupos for h in g.get("hooks", [])]
++ligados = set(re.findall(r"\.claude/hooks/([\w-]+\.(?:py|sh))", " ".join(comandos)))
++conferir("o settings.json liga hooks", len(ligados) > 0)
++avisos = sorted(n for n in ligados if n.startswith("aviso-"))
++travas = sorted(n for n in ligados if not n.startswith("aviso-"))
++print(f"settings: {len(ligados)} scripts ({len(travas)} travas, {len(avisos)} avisos)")
++
++with open(os.path.join(RAIZ, "docs/DOCUMENTACAO.md"), encoding="utf-8") as f:
++    doc = f.read()
++linhas = doc.splitlines()
++
++partes = doc.split("\n## 10. ", 1)
++conferir("a seção 10 (as travas) existe", len(partes) == 2)
++secao10 = partes[1].split("\n## 11. ", 1)[0] if len(partes) == 2 else ""
++
++m = re.search(r"instala (\w+) hooks no Claude Code", secao10)
++conferir("a seção 10 diz quantos hooks o prumo instala", m is not None)
++if m:
++    conferir(f"a seção 10 diz {len(ligados)} hooks, como o settings.json (diz {m.group(1)})",
++             NUMEROS.get(m.group(1)) == len(ligados))
++
++for nome in sorted(ligados):
++    stem = nome.rsplit(".", 1)[0]
++    conferir(f"{nome} aparece na seção 10", re.search(r"(?<![\w-])" + re.escape(stem) + r"(?![\w-])", secao10) is not None)
++    conferir(f"{nome} aparece na árvore de .claude/", f"hooks/{nome}" in doc)
++
++linha_runtime = next((l for l in linhas if l.startswith("| Hooks do runtime |")), "")
++conferir("a tabela de camadas tem a linha 'Hooks do runtime'", linha_runtime != "")
++for nome in travas:
++    stem = nome.rsplit(".", 1)[0]
++    conferir(f"a linha 'Hooks do runtime' nomeia a trava {stem}", stem in linha_runtime)
++m = re.search(r"(\w+) avisos", linha_runtime)
++conferir("a linha 'Hooks do runtime' diz quantos avisos", m is not None)
++if m:
++    conferir(f"a linha 'Hooks do runtime' diz {len(avisos)} avisos, como o settings.json (diz {m.group(1)})",
++             NUMEROS.get(m.group(1)) == len(avisos))
++
++conferir("o statusline é citado no docs/DOCUMENTACAO.md", "statusline" in doc)
++
++print(f"doc-hooks: {TOTAL - len(FALHAS)} passaram, {len(FALHAS)} falharam")
++sys.exit(1 if FALHAS else 0)
+diff --git a/tests/faixas.test.py b/tests/faixas.test.py
+new file mode 100644
+index 0000000..d0bb1f7
+--- /dev/null
++++ b/tests/faixas.test.py
+@@ -0,0 +1,49 @@
++#!/usr/bin/env python3
++"""Prova que faixas() do aviso-contexto e a do statusline são a mesma função.
++
++As duas dizem onde o contexto fica amarelo e vermelho; se descasarem, o aviso e a barra mostram
++faixas diferentes. A comparação é pela árvore do AST: comentário e espaço não contam, o código conta.
++Uso: python3 tests/faixas.test.py [RAIZ]; sem RAIZ, testa o kit em que o teste está.
++"""
++import ast
++import os
++import sys
++
++AQUI = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
++RAIZ = os.path.realpath(sys.argv[1]) if len(sys.argv) > 1 else AQUI
++ARQUIVOS = ["pecas/claude/hooks/aviso-contexto.py", "pecas/claude/statusline.py"]
++
++FALHAS = []
++TOTAL = 0
++
++
++def conferir(nome, ok):
++    global TOTAL
++    TOTAL += 1
++    if not ok:
++        FALHAS.append(nome)
++        print("FALHA  " + nome)
++
++
++def faixas_de(rel):
++    caminho = os.path.join(RAIZ, rel)
++    if not os.path.isfile(caminho):
++        return None
++    with open(caminho, encoding="utf-8") as f:
++        arvore = ast.parse(f.read(), rel)
++    funcs = [n for n in arvore.body if isinstance(n, ast.FunctionDef) and n.name == "faixas"]
++    return funcs[0] if len(funcs) == 1 else None
++
++
++nos = {}
++for rel in ARQUIVOS:
++    nos[rel] = faixas_de(rel)
++    conferir(f"{rel} tem uma função faixas() de nível de módulo", nos[rel] is not None)
++
++if all(nos.values()):
++    a, b = (ast.dump(nos[r]) for r in ARQUIVOS)
++    conferir("faixas() do aviso-contexto e do statusline são iguais pelo AST", a == b)
++    conferir("faixas() tem corpo (não é uma função vazia)", len(nos[ARQUIVOS[0]].body) > 1)
++
++print(f"faixas: {TOTAL - len(FALHAS)} passaram, {len(FALHAS)} falharam")
++sys.exit(1 if FALHAS else 0)
+diff --git a/tests/indice-planos.test.py b/tests/indice-planos.test.py
+new file mode 100644
+index 0000000..f019c3a
+--- /dev/null
++++ b/tests/indice-planos.test.py
+@@ -0,0 +1,75 @@
++#!/usr/bin/env python3
++"""Prova o índice de planos (docs/plans/README.md) contra o topo de cada plano.
++
++Confere: todo plano em docs/plans tem uma linha na tabela; o link de cada linha aponta para um plano
++que existe; e o status da linha bate com o status do topo do plano (a linha "· status: X" nas primeiras
++25 linhas). Bate pela palavra inicial, sem acento nem gênero: "concluído" e "concluida" são o mesmo;
++o resto do texto da linha (datas, notas) não conta. Um plano novo entra junto com a sua linha.
++Uso: python3 tests/indice-planos.test.py [RAIZ]; sem RAIZ, testa o kit em que o teste está.
++"""
++import os
++import re
++import sys
++import unicodedata
++
++AQUI = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
++RAIZ = os.path.realpath(sys.argv[1]) if len(sys.argv) > 1 else AQUI
++PLANOS = os.path.join(RAIZ, "docs", "plans")
++INDICE = os.path.join(PLANOS, "README.md")
++
++LINHA = re.compile(r"^\| (\d{2}/\d{2}/\d{4}) \| \[[^\]]*\]\(([^)]+\.md)\) \| (.+?) \|$")
++STATUS = re.compile(r"(?:^|·)\s*status:\s*(.+)")
++
++FALHAS = []
++TOTAL = 0
++
++
++def conferir(nome, ok):
++    global TOTAL
++    TOTAL += 1
++    if not ok:
++        FALHAS.append(nome)
++        print("FALHA  " + nome)
++
++
++def palavra(texto):
++    """A palavra que diz o estado: sem acento, minúscula, e concluida vale como concluido."""
++    t = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode().lower().strip()
++    m = re.match(r"[a-z-]+", t)
++    p = m.group(0) if m else ""
++    return "concluido" if p == "concluida" else p
++
++
++def status_do_topo(caminho):
++    with open(caminho, encoding="utf-8") as f:
++        for linha in list(f)[:25]:
++            m = STATUS.search(linha)
++            if m:
++                return palavra(m.group(1))
++    return None
++
++
++planos = sorted(f for f in os.listdir(PLANOS) if f.endswith(".md") and f != "README.md")
++conferir(f"há planos em docs/plans (o teste não é vazio): {len(planos)}", len(planos) > 0)
++
++linhas = {}
++with open(INDICE, encoding="utf-8") as f:
++    for n, texto in enumerate(f, 1):
++        m = LINHA.match(texto.rstrip("\n"))
++        if m:
++            linhas.setdefault(m.group(2), []).append((n, m.group(3)))
++
++for arq, rows in sorted(linhas.items()):
++    for n, _ in rows:
++        conferir(f"índice:{n} aponta para um plano que existe ({arq})", arq in planos)
++
++for arq in planos:
++    topo = status_do_topo(os.path.join(PLANOS, arq))
++    conferir(f"{arq} tem status no topo", topo is not None)
++    conferir(f"{arq} tem linha no índice", arq in linhas)
++    for n, status in linhas.get(arq, []):
++        conferir(f"índice:{n} {arq}: status '{palavra(status)}' bate com o topo '{topo}'",
++                 topo is not None and palavra(status) == topo)
++
++print(f"indice-planos: {TOTAL - len(FALHAS)} passaram, {len(FALHAS)} falharam")
++sys.exit(1 if FALHAS else 0)

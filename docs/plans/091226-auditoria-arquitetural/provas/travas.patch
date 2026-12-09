@@ -1,0 +1,328 @@
+diff --git a/pecas/claude/hooks/safety-net.fixtures.txt b/pecas/claude/hooks/safety-net.fixtures.txt
+index 8bc817a..05abbf7 100644
+--- a/pecas/claude/hooks/safety-net.fixtures.txt
++++ b/pecas/claude/hooks/safety-net.fixtures.txt
+@@ -355,3 +355,54 @@ PASSA php artisan route:list
+ PASSA ls -R src
+ PASSA find src -name '*.vue'
+ PASSA tree -L 2 src
++
++# --- 09/12/2026 (auditoria arquitetural): rm fora das ancoras antigas, rimraf e del-cli, Schema::drop*, push --delete com remoto,
++# --- e os envoltorios com argumento na leitura de arquivo intocavel ---
++BLOQUEIA for d in a b; do rm -rf $d; done
++BLOQUEIA if true; then rm -rf x; fi
++BLOQUEIA (rm -rf x)
++BLOQUEIA { rm -rf x; }
++BLOQUEIA \rm -rf x
++BLOQUEIA command rm -rf x
++BLOQUEIA env rm -rf x
++BLOQUEIA time rm -rf x
++BLOQUEIA nice rm -rf x
++BLOQUEIA timeout 5 rm -rf x
++BLOQUEIA /bin/rm -rf x
++BLOQUEIA busybox rm -rf x
++BLOQUEIA npx rimraf dist
++BLOQUEIA npx -y rimraf dist
++BLOQUEIA pnpm dlx rimraf dist
++BLOQUEIA bunx rimraf dist
++BLOQUEIA yarn rimraf dist
++BLOQUEIA npx del-cli dist
++BLOQUEIA rimraf dist
++BLOQUEIA ./node_modules/.bin/rimraf dist
++PASSA echo "rm -rf x"
++PASSA grep -n 'rm -rf' a.sh
++PASSA git log --grep=rm
++PASSA npm i -D rimraf
++PASSA grep rimraf package.json
++BLOQUEIA php artisan tinker --execute="Schema::dropColumns('t',['a'])"
++BLOQUEIA php artisan tinker --execute="Schema::dropAllTables()"
++BLOQUEIA php artisan tinker --execute="Schema::dropIfExists('t')"
++BLOQUEIA php artisan tinker --execute="Schema::drop('t')"
++PASSA php artisan tinker --execute="Schema::hasColumn('t','a')"
++BLOQUEIA git push origin --delete x
++BLOQUEIA git push origin -d x
++BLOQUEIA git stash drop
++BLOQUEIA git reflog expire --expire=now --all
++BLOQUEIA chmod a+rwx x
++BLOQUEIA history -c
++BLOQUEIA kubectl delete pods --all
++BLOQUEIA php artisan migrate:reset
++PASSA git push origin main
++PASSA git push --dry-run origin main
++BLOQUEIA timeout 5 cat .env
++BLOQUEIA stdbuf -oL cat .env
++BLOQUEIA ionice cat .env
++BLOQUEIA nice -n 5 cat .env
++BLOQUEIA setsid cat .env
++BLOQUEIA doas cat .env
++BLOQUEIA busybox cat .env
++BLOQUEIA env -u X cat .env
+diff --git a/pecas/claude/hooks/safety-net.sh b/pecas/claude/hooks/safety-net.sh
+index 27879d5..2651594 100755
+--- a/pecas/claude/hooks/safety-net.sh
++++ b/pecas/claude/hooks/safety-net.sh
+@@ -21,7 +21,6 @@ BLOCKED_EXIT_CODE=2   # exit 2 = bloqueia a tool call no Claude Code (exit 1 so
+ # registra em spec/regras.md. O resto da politica nao e calibravel: mecanismo ou regra nova se
+ # muda no prumo, nunca nesta copia.
+ CONF="$(dirname "$0")/safety-net.conf"
+-[ -f "$CONF" ] && . "$CONF"
+ 
+ # ============================================
+ # EXTRAIR COMANDO DO JSON DE ENTRADA (parser real, nao regex/sed)
+@@ -43,7 +42,10 @@ rotacionar_log() {
+ log_action() {
+     local action="$1" reason="$2"
+     rotacionar_log
+-    printf '[%s] %s: REASON=%s CMD=%s\n' "$(date -Iseconds)" "$action" "$reason" "$CMD" >> "$LOG_FILE" 2>/dev/null
++    local agora
++    agora="$(date '+%Y-%m-%dT%H:%M:%S%z' 2>/dev/null)"
++    agora="${agora%??}:${agora#"${agora%??}"}"   # -0300 vira -03:00, como o date -Iseconds do GNU
++    printf '[%s] %s: REASON=%s CMD=%s\n' "$agora" "$action" "$reason" "$CMD" >> "$LOG_FILE" 2>/dev/null
+ }
+ 
+ block() {
+@@ -53,6 +55,16 @@ block() {
+     exit "$BLOCKED_EXIT_CODE"
+ }
+ 
++# O conf e carregado aqui, depois do block(), porque conf que quebra barra com mensagem. Um subshell
++# o confere antes: sob `set -u` uma variavel que nao existe, ou um `exit`, derrubava o hook com saida 1,
++# que o Claude Code trata como erro e deixa a chamada passar; erro de sintaxe so fazia o `.` falhar e
++# o hook seguia sem o conf. O `bash -n` pega a sintaxe, o subshell pega o resto. Quem barra e a trava, nunca o conf.
++if [ -f "$CONF" ]; then
++    ERRO_CONF="$(bash -n "$CONF" 2>&1 && { ( set -u; . "$CONF"; exit 0 ) 2>&1 >/dev/null; })" || ERRO_CONF="${ERRO_CONF:-saida diferente de 0}"
++    [ -n "$ERRO_CONF" ] && block "safety-net.conf com erro, a trava nao sabe o que calibrar: corrigir ou apagar $CONF (${ERRO_CONF%%$'\n'*})"
++    . "$CONF"
++fi
++
+ # Trava que libera quando falha parece cobertura. Sem python3, ou com entrada que nao e um JSON com
+ # tool_name, a trava nao sabe o que conferir: barra, e o motivo diz o que fazer.
+ command -v python3 >/dev/null 2>&1 \
+@@ -107,8 +119,48 @@ LONGAS_COM_ARG = {
+ }
+ # Palavra de controle do shell que antecede o comando ("do git grep", "then cat", "{ cat"):
+ # sem tira-la, o comando de dentro de um loop, de um if ou de um grupo nao seria visto.
+-PREFIXOS = {"sudo", "command", "builtin", "exec", "nice", "nohup", "time", "env",
++PREFIXOS = {"sudo", "command", "builtin", "exec", "nice", "nohup", "time", "env", "setsid", "busybox",
+             "do", "then", "else", "elif", "if", "while", "until", "{", "!"}
++# Os que levam opcao ou argumento antes do comando (a mesma tabela do juiz do git, mais abaixo): sem
++# consumi-los, "timeout 5 cat .env" e "nice -n 5 cat .env" liam o .env sem o juiz ver o cat.
++ENVOLTORIOS = {
++    "timeout": ({"-s", "-k"}, {"--signal", "--kill-after"}, 1),
++    "stdbuf": ({"-i", "-o", "-e"}, {"--input", "--output", "--error"}, 0),
++    "ionice": ({"-c", "-n", "-p", "-P", "-u", "-t"}, {"--class", "--classdata", "--pid", "--pgid", "--uid"}, 0),
++    "nice": ({"-n"}, {"--adjustment"}, 0),
++    "time": ({"-f", "-o"}, {"--format", "--output"}, 0),
++    "doas": ({"-u", "-C"}, set(), 0),
++}
++
++def sem_prefixos(palavras):
++    while palavras:
++        p = palavras[0]
++        if p in ENVOLTORIOS:
++            curtas, longas, soltos = ENVOLTORIOS[p]
++            i = 1
++            while i < len(palavras):
++                a = palavras[i]
++                if a == "--":
++                    i += 1
++                    break
++                if a.startswith("--"):
++                    i += 1 if "=" in a or a not in longas else 2
++                elif a.startswith("-") and len(a) > 1:
++                    i += 2 if a in curtas else 1
++                else:
++                    break
++            palavras = palavras[min(i + soltos, len(palavras)):]
++        elif p == "env":
++            i = 1
++            while i < len(palavras) and (palavras[i].startswith("-") or re.fullmatch(r"\w+=.*", palavras[i])):
++                i += 2 if palavras[i] in ("-u", "-C", "-S") else 1
++            palavras = palavras[i:]
++        elif p in PREFIXOS or re.fullmatch(r"\w+=.*", p):
++            palavras = palavras[1:]
++        else:
++            break
++    return palavras
++
+ GREPS = {"grep", "egrep", "fgrep"}
+ # O git grep le pelo pathspec, sem operando de caminho. Do git, as opcoes globais que
+ # consomem o argumento seguinte (o -C e diretorio e tem tratamento a parte) e as que mudam
+@@ -252,8 +304,7 @@ def lidos_pelo_bash(comando, cwd):
+     lidos, buscas, greps = [], [], []
+     for palavras, entradas in segmentos:
+         lidos += [(e, cwd) for e in entradas if e]
+-        while palavras and (palavras[0] in PREFIXOS or re.fullmatch(r"\w+=.*", palavras[0])):
+-            palavras = palavras[1:]
++        palavras = sem_prefixos(palavras)
+         if not palavras:
+             continue
+         nome, args = os.path.basename(palavras[0]), palavras[1:]
+@@ -739,8 +790,8 @@ def copia_do_kit(diretorio):
+     return KITS[diretorio]
+ 
+ SEPARADORES = set("();|&")
+-PREFIXOS = {"sudo", "command", "builtin", "exec", "nohup", "do", "then",
+-            "else", "elif", "if", "while", "until", "{", "!"}
++PREFIXOS = {"sudo", "command", "builtin", "exec", "nice", "nohup", "time", "env", "setsid", "busybox",
++            "do", "then", "else", "elif", "if", "while", "until", "{", "!"}
+ # Prefixo que roda o comando seguinte com argumentos proprios: o git que vem depois dele continua sendo o
+ # git. Por prefixo: as opcoes (curta e longa) que levam valor, e quantos argumentos soltos ele consome
+ # antes do comando (o timeout leva a duracao).
+@@ -750,6 +801,7 @@ ENVOLTORIOS = {
+     "ionice": ({"-c", "-n", "-p", "-P", "-u", "-t"}, {"--class", "--classdata", "--pid", "--pgid", "--uid"}, 0),
+     "nice": ({"-n"}, {"--adjustment"}, 0),
+     "time": ({"-f", "-o"}, {"--format", "--output"}, 0),
++    "doas": ({"-u", "-C"}, set(), 0),
+ }
+ ATRIBUICAO = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
+ AMBIENTE_GIT = re.compile(r"GIT_(CONFIG_[A-Z0-9_]*|DIR|WORK_TREE)=")
+@@ -824,10 +876,10 @@ def processa(seg, est):
+     i, local = 0, None
+     while i < len(seg):
+         p = seg[i]
+-        if p in PREFIXOS or ATRIBUICAO.match(p):
+-            i += 1
+-        elif p in ENVOLTORIOS:
++        if p in ENVOLTORIOS:
+             i = pula_envoltorio(seg, i)
++        elif p in PREFIXOS and p != "env" or ATRIBUICAO.match(p):
++            i += 1
+         elif p == "env":
+             i += 1
+             while i < len(seg) and (seg[i].startswith("-") or ATRIBUICAO.match(seg[i])):
+@@ -1219,7 +1271,7 @@ check 'git[[:space:]]+checkout[[:space:]]+\.' "git checkout . - descarta todas a
+ check 'git[[:space:]]+restore([[:space:]]+--staged)?[[:space:]]+\.' "git restore . - descarta/remove alteracoes locais em massa"
+ check 'git[[:space:]]+restore[[:space:]]+--source=' "git restore --source - restaura de outro commit, pode sobrescrever"
+ check 'git[[:space:]]+clean[[:space:]]+-[a-z]*[fd]' "git clean -f/-fd/-fdx - remove arquivos nao rastreados em massa"
+-check 'git[[:space:]]+push[[:space:]]+--delete' "git push --delete - deleta ref remota"
++check 'git[[:space:]]+push[[:space:]]+([^;|&]*[[:space:]])?(--delete|-d)\b' "git push --delete - deleta ref remota"
+ check 'git[[:space:]]+branch[[:space:]]+-d\b' "git branch -D - deleta branch com commits nao mergeados"
+ check 'git[[:space:]]+stash[[:space:]]+drop' "git stash drop - deleta stash com trabalho em progresso"
+ check 'git[[:space:]]+stash[[:space:]]+clear' "git stash clear - deleta todas as stashes"
+@@ -1243,20 +1295,36 @@ fi
+ # mesmo argumento (-[a-z]*r[a-z]*f), entao "rm -r -f x" e "xargs rm -f" passavam batido.
+ # Aqui os flags sao coletados por invocacao de rm, com as formas longas expandidas,
+ # e bloqueia quando r e f aparecem juntos, nao importa como foram escritos.
+-rm_recursivo_forcado() {
+-    printf '%s' "$ANALISADO_LOWER" | python3 -c '
++# Posicao de comando, uma definicao para o rm, o rimraf e o shred (o rm usava so ^ ; | & ` $( e xargs -exec, e
++# perdia o for/if/(/{, o \rm, o command/env/time/nice/timeout e o /bin/rm). A regra, herdada do shred:
++# inicio de linha, depois de ; | & ( { ` $( ou then/do/else/!, depois de -exec, dentro de sh -c "...",
++# e atras de wrapper (xargs, sudo, env, command, busybox, timeout...) com opcoes e VAR=valor no meio.
++POSICAO_PY='
+ import re, sys
+ texto = sys.stdin.read()
+-# Cada invocacao de rm: inicio de linha, ou depois de separador de comando, ou via xargs/exec.
+-for m in re.finditer(r"(?:^|[\n;|&`]|\$\(|\bxargs\s+(?:-[^\s]+\s+)*|-exec\s+)\s*rm\b", texto):
++sep = (r"(?:^|[\n;|&`({]|\$\(|(?<!\S)!|\b(?:then|do|else|elif|if|while|until)\s"
++       r"|-(?:exec|execdir|ok|okdir)\s|\b(?:ba|z|da|k)?sh\s+(?:-\S+\s+)*-[a-z]*c\s+[\"\x27])")
++embrulho = (r"(?:\b(?:xargs|sudo|doas|env|command|builtin|exec|nohup|time|nice|ionice|timeout|stdbuf|setsid|busybox)\s+"
++            r"(?:-\S+\s+(?:[^-\s]\S*\s+)?|\S+=\S*\s+|[0-9][0-9a-z.]*\s+)*)*")
++def nome(n):
++    return r"[\"\x27\\]?(?:[^\s;|&\"\x27`()]*/)?[\"\x27]?" + n + r"[\"\x27]?(?=[\s;|&)\"\x27`<>]|$)"
++def em_comando(n, via_pacote=""):
++    return re.search(sep + r"\s*" + embrulho + via_pacote + nome(n), texto) is not None
++'
++rm_recursivo_forcado() {
++    printf '%s' "$ANALISADO_LOWER" | python3 -c "$POSICAO_PY"'
++fins = {m.end() for m in re.finditer(sep + r"\s*" + embrulho + nome("rm"), texto)}
++# O que ja barrava, intacto: so se soma (o rm.sh/rm-x de antes continua visto).
++fins |= {m.end() for m in re.finditer(r"(?:^|[\n;|&`]|\$\(|\bxargs\s+(?:-[^\s]+\s+)*|-exec\s+)\s*rm\b", texto)}
++for fim in sorted(fins):
+     flags = set()
+-    for tok in texto[m.end():].split():
++    for tok in texto[fim:].split():
+         if tok.startswith("--"):
+-            nome = tok[2:]
+-            if "recursive".startswith(nome) and nome: flags.add("r")
+-            elif "force".startswith(nome) and nome: flags.add("f")
+-            elif nome == "no-preserve-root": flags.add("r"); flags.add("f")
+-            elif nome == "": break          # "--" encerra os flags
++            nome_longo = tok[2:]
++            if "recursive".startswith(nome_longo) and nome_longo: flags.add("r")
++            elif "force".startswith(nome_longo) and nome_longo: flags.add("f")
++            elif nome_longo == "no-preserve-root": flags.add("r"); flags.add("f")
++            elif nome_longo == "": break          # "--" encerra os flags
+             else: continue
+         elif tok.startswith("-") and len(tok) > 1:
+             flags.update(c for c in tok[1:] if c.isalpha())
+@@ -1267,9 +1335,20 @@ for m in re.finditer(r"(?:^|[\n;|&`]|\$\(|\bxargs\s+(?:-[^\s]+\s+)*|-exec\s+)\s*
+ sys.exit(1)
+ ' 2>/dev/null
+ }
++# rimraf e del-cli sao rm -rf com outro nome: em posicao de comando, direto ou por npx, bunx, pnpm dlx,
++# yarn. "npm i -D rimraf" e "grep rimraf package.json" nao sao posicao de comando e passam.
++rimraf_em_comando() {
++    printf '%s' "$ANALISADO_LOWER" | python3 -c "$POSICAO_PY"'
++pacote = r"(?:\b(?:npx|bunx|pnpx)\s+|\b(?:pnpm|yarn|npm|bun)\s+(?:(?:dlx|exec|x)\s+)?)?(?:-\S+\s+)*"
++sys.exit(0 if em_comando("(?:rimraf|del-cli)", pacote) else 1)
++' 2>/dev/null
++}
+ if rm_recursivo_forcado; then
+     block "rm recursivo e forcado - remove diretorio inteiro sem confirmacao"
+ fi
++if rimraf_em_comando; then
++    block "rimraf/del-cli - rm -rf com outro nome, remove diretorio inteiro sem confirmacao"
++fi
+ # --- PAYLOAD DE INTERPRETADOR ---
+ # O hook le o TEXTO do comando. Ate 02/09/2026 nenhuma regra olhava dentro do payload
+ # de um interpretador, entao um heredoc de python que apagasse arquivo passava inteiro
+@@ -1316,15 +1395,8 @@ check '\bdd[[:space:]].*if=' "dd - escrita em baixo nivel no disco"
+ # Sobra falso positivo se o separador estiver dentro de aspas ("a; shred"): o erro e para
+ # o lado seguro. O que apaga de verdade continua barrado.
+ shred_em_comando() {
+-    printf '%s' "$ANALISADO_LOWER" | python3 -c '
+-import re, sys
+-texto = sys.stdin.read()
+-sep = (r"(?:^|[\n;|&`({]|\$\(|(?<!\S)!|\b(?:then|do|else|elif|if|while|until)\s"
+-       r"|-(?:exec|execdir|ok|okdir)\s|\b(?:ba|z|da|k)?sh\s+(?:-\S+\s+)*-[a-z]*c\s+[\"\x27])")
+-embrulho = (r"(?:\b(?:xargs|sudo|doas|env|command|builtin|exec|nohup|time|nice|ionice|timeout|stdbuf|setsid)\s+"
+-            r"(?:-\S+\s+(?:[^-\s]\S*\s+)?|\S+=\S*\s+|[0-9][0-9a-z.]*\s+)*)*")
+-nome = r"[\"\x27\\]?(?:[^\s;|&\"\x27`()]*/)?[\"\x27]?shred[\"\x27]?(?=[\s;|&)\"\x27`<>]|$)"
+-sys.exit(0 if re.search(sep + r"\s*" + embrulho + nome, texto) else 1)
++    printf '%s' "$ANALISADO_LOWER" | python3 -c "$POSICAO_PY"'
++sys.exit(0 if em_comando("shred") else 1)
+ ' 2>/dev/null
+ }
+ if shred_em_comando; then
+@@ -1367,7 +1439,7 @@ check '\balter[[:space:]]+(table|index|view|sequence)\b.*\brename\b' "ALTER ...
+ # Mesmas acoes pela camada do ORM, que o regex de SQL nao alcanca.
+ check '->[[:space:]]*(force)?delete\(' "->delete() / ->forceDelete() - remove registro pelo ORM"
+ check '->[[:space:]]*truncate\(' "->truncate() - esvazia a tabela pelo ORM"
+-check '\bschema::[[:space:]]*(drop|dropifexists|dropcolumn)\b' "Schema::drop - remove estrutura pelo ORM"
++check '\bschema::[[:space:]]*drop[a-z]*\b' "Schema::drop* - remove estrutura pelo ORM (drop, dropIfExists, dropColumns, dropAllTables...)"
+ check '\bdb::[[:space:]]*unprepared\(' "DB::unprepared - executa SQL cru sem bind, caminho comum de DDL"
+ 
+ # --- LARAVEL/PHP DESTRUTIVO ---
+diff --git a/pecas/claude/hooks/safety-net.test.sh b/pecas/claude/hooks/safety-net.test.sh
+index d340190..2a4376b 100755
+--- a/pecas/claude/hooks/safety-net.test.sh
++++ b/pecas/claude/hooks/safety-net.test.sh
+@@ -174,6 +174,26 @@ conf_caso BLOQUEIA "php artisan migrate:fresh"
+ conf_caso BLOQUEIA "php artisan migrate:rollback"
+ conf_caso BLOQUEIA "php artisan db:wipe"
+ conf_caso BLOQUEIA "php artisan tinker --execute 'App\Models\MeuModel::factory()->make();'"
++# Conf que quebra barra com mensagem que cita o safety-net.conf (sob set -u, variavel que nao existe e `exit`
++# derrubavam o hook com saida 1, que o Claude Code deixa passar; erro de sintaxe era engolido): em todo caso,
++# ate o `ls`, que a whitelist libera, sai 2.
++for conf_ruim in 'X=$NAO_DEFINIDA' 'exit 1' 'if then fi (' 'exit 9'; do
++    printf '%s\n' "$conf_ruim" > "$CONF_DIR/safety-net.conf"
++    msg="$(printf '%s' '{"tool_name":"Bash","tool_input":{"command":"ls"}}' | SAFETY_NET_LOG="$LOG_TMP" bash "$CONF_DIR/safety-net.sh" 2>&1 >/dev/null)"
++    codigo_real=$?
++    case "$msg" in *safety-net.conf*) cita=1 ;; *) cita=0 ;; esac
++    if [ "$codigo_real" -eq 2 ] && [ "$cita" -eq 1 ]; then
++        PASSOU=$((PASSOU + 1))
++    else
++        FALHOU=$((FALHOU + 1))
++        FALHAS="$FALHAS$(printf '  conf quebrado (%s): esperado saida 2 com o safety-net.conf na mensagem, veio %s\n' "$conf_ruim" "$codigo_real")
++"
++    fi
++done
++# O que o conf valido pode fazer continua: comando que falha no fim nao e erro de conf.
++printf '[ -n "${NAO_EXISTE:-}" ] && BANCO_NASCE_DE_MIGRATION=1\n' > "$CONF_DIR/safety-net.conf"
++conf_caso PASSA "ls"
++conf_caso BLOQUEIA "php artisan migrate"
+ rm -rf "$CONF_DIR"
+ 
+ # ============================================
