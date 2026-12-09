@@ -1,0 +1,397 @@
+diff --git a/manutencao/avaliacao/sintetico/montar.sh b/manutencao/avaliacao/sintetico/montar.sh
+index eb370b6..7113202 100644
+--- a/manutencao/avaliacao/sintetico/montar.sh
++++ b/manutencao/avaliacao/sintetico/montar.sh
+@@ -31,7 +31,7 @@ for f in "$K"/pecas/claude/hooks/*; do
+   [ -f "$f" ] || continue
+   case $f in *.test.*|*.log) ;; *) cp "$f" .claude/hooks/ ;; esac
+ done
+-cp "$K/pecas/claude/statusline.py" "$K/pecas/claude/medir-consumo.py" "$K/pecas/claude/settings.local.json" .claude/
++cp "$K/pecas/claude/statusline.py" "$K/pecas/claude/medir-consumo.py" "$K/pecas/claude/tabela_precos.py" "$K/pecas/claude/settings.local.json" .claude/
+ grep -v '"__FRONT_BUILD_DIRS__"' "$K/pecas/claude/settings.json" \
+   | sed 's/"__COMANDOS_DE_VERIFICACAO__"/"Bash(python3 -m unittest:*)"/' > .claude/settings.json
+ 
+diff --git a/maquina.json b/maquina.json
+index 237491a..abfa9d2 100644
+--- a/maquina.json
++++ b/maquina.json
+@@ -8,6 +8,7 @@
+   "runtime: vale com qualquer runtime escolhido, e marca o que o plugin do OpenCode usa (a trava e a lista de casos). O Claude Code se detecta pelo CLAUDE.md da raiz ou por arquivo sob .claude/ que nao seja deste sinal.",
+   "opcional: o modulo da instalacao (custo, release); com a resposta false no kit.json, a peca fica fora.",
+   "trava: o hook do modelo com onFailure block. Com a peca ausente o comando sai com 2 e diz o que instalar; o aviso sai com 0.",
++  "requer: a peca de uso comum de modulos (lista de opcionais): entra enquanto um deles nao estiver desligado, e sai so quando todos estiverem. A tabela_precos.py serve o custo e o rodape.",
+   "core: trava, validador ou receita. Nao tem adaptacao local (--portada recusa, registro antigo vira fork):",
+   "peculiaridade de projeto entra pela instancia que o core le, e mecanismo novo se muda no prumo.",
+   "instancias: o que o Passo 6 copia uma vez e nunca atualiza; sinal, executavel, opcional e lacunas por entrada. O atualizar.py le so pecas.",
+@@ -283,6 +284,14 @@
+    "grupo": "medidor",
+    "opcional": "custo"
+   },
++  {
++   "origem": "pecas/claude/tabela_precos.py",
++   "destino": ".claude/tabela_precos.py",
++   "sinal": "claude",
++   "grupo": "tabela-precos",
++   "requer": ["custo", "rodape"],
++   "core": true
++  },
+   {
+    "origem": "pecas/claude/medir-mcp.py",
+    "destino": ".claude/medir-mcp.py",
+diff --git a/pecas/claude/hooks/aviso-contexto.py b/pecas/claude/hooks/aviso-contexto.py
+index 7166377..b0641c1 100755
+--- a/pecas/claude/hooks/aviso-contexto.py
++++ b/pecas/claude/hooks/aviso-contexto.py
+@@ -40,20 +40,16 @@ TEMPO = {"5m": "5 minutos", "1h": "1 hora"}
+ TTL_MINUTOS = {"5m": 5, "1h": 60}  # o TTL do cache em minutos: a pausa é maior que isto (D5)
+ 
+ 
++PASTA_CLAUDE = str(Path(__file__).resolve().parent.parent)  # a peca comum e o precos.json ficam em .claude/
++sys.dont_write_bytecode = True  # a peca comum nao deixa __pycache__ em .claude/: o remover do kit o deixaria
++sys.path.insert(0, PASTA_CLAUDE)
++from tabela_precos import caminho_precos, carregar_precos as _carregar_precos  # noqa: E402
++
++
+ def carregar_precos():
+     """(modelos, gravacao) do precos.json, ao lado de pecas/claude/. Ausente ou invalido: sem modelos (todo
+     modelo fica sem custo) e a gravacao padrao, em silencio, porque hook que falha sai calado."""
+-    try:
+-        caminho = os.environ.get("PRUMO_PRECOS") or Path(__file__).resolve().parent.parent / "precos.json"
+-        with open(caminho, encoding="utf-8") as f:
+-            dados = json.load(f)
+-        modelos = dados["modelos"]
+-        if not isinstance(modelos, dict):
+-            raise ValueError("modelos")
+-        gravacao = {"5m": float(dados["gravacao"]["5m"]), "1h": float(dados["gravacao"]["1h"])}
+-        return modelos, gravacao
+-    except (OSError, ValueError, KeyError, TypeError):
+-        return {}, {"5m": 1.25, "1h": 2.0}
++    return _carregar_precos(caminho_precos(PASTA_CLAUDE))
+ 
+ 
+ MODELOS, GRAVACAO = carregar_precos()
+diff --git a/pecas/claude/medir-consumo.py b/pecas/claude/medir-consumo.py
+index 6b1c8b2..ae931ab 100755
+--- a/pecas/claude/medir-consumo.py
++++ b/pecas/claude/medir-consumo.py
+@@ -61,23 +61,17 @@ USO_ERRADO = 2
+ 
+ # Os precos moram em precos.json, ao lado deste script: uma tabela so, lida por medidor e hooks.
+ # PRUMO_PRECOS aponta outra tabela (só o harness usa; em projeto vale o precos.json ao lado).
+-CAMINHO_PRECOS = os.environ.get("PRUMO_PRECOS") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "precos.json")
++sys.dont_write_bytecode = True  # a peca comum nao deixa __pycache__ em .claude/: o remover do kit o deixaria
++sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # a peca comum fica ao lado, qualquer que seja quem importa
++from tabela_precos import caminho_precos, carregar_precos as _carregar_precos  # noqa: E402
++
++CAMINHO_PRECOS = caminho_precos(os.path.dirname(os.path.abspath(__file__)))
+ 
+ 
+ def carregar_precos(caminho=CAMINHO_PRECOS):
+     """(modelos, gravacao) do precos.json. Ausente ou invalido: sem modelos (todo modelo sai em
+     SEM PRECO) e a gravacao padrao, com uma linha no stderr."""
+-    try:
+-        with open(caminho, encoding="utf-8") as f:
+-            dados = json.load(f)
+-        modelos = dados["modelos"]
+-        if not isinstance(modelos, dict):
+-            raise ValueError("modelos")
+-        gravacao = {"5m": float(dados["gravacao"]["5m"]), "1h": float(dados["gravacao"]["1h"])}
+-        return modelos, gravacao
+-    except (OSError, ValueError, KeyError, TypeError):
+-        print(f"precos.json ausente ou invalido: {caminho}", file=sys.stderr)
+-        return {}, {"5m": 1.25, "1h": 2.0}
++    return _carregar_precos(caminho, avisar=True)
+ 
+ 
+ MODELOS, GRAVACAO = carregar_precos(CAMINHO_PRECOS)
+diff --git a/pecas/claude/statusline.py b/pecas/claude/statusline.py
+index 0878a39..1c6a5b4 100755
+--- a/pecas/claude/statusline.py
++++ b/pecas/claude/statusline.py
+@@ -10,7 +10,7 @@ proxima tarefa.
+ Os numeros vem do Claude Code quando ele os manda: cost.total_cost_usd (custo), context_window.
+ current_usage (contexto) e prompt_cache (chamadas, taxa de acerto e vencimento do cache). Campo
+ ausente (versao antiga) cai no calculo pelo transcript e pelo precos.json, ao lado deste script,
+-copia da busca de medir-consumo.py para o statusline ficar autonomo. Modelo fora da tabela mostra
++lido pela tabela_precos.py, a mesma do medir-consumo.py e do aviso-contexto. Modelo fora da tabela mostra
+ "US$ ?": nunca o preco de um vizinho. O cache vigente aparece como "cache 91% ate 14:32" (hora, nao
+ minutos restantes: a linha so redesenha a cada evento, e a hora nao envelhece) e, vencido, "cache
+ frio". Sem prompt_cache, nada.
+@@ -30,21 +30,17 @@ import time
+ from pathlib import Path
+ 
+ # PRUMO_PRECOS aponta outra tabela (só o harness usa; em projeto vale o precos.json ao lado).
+-CAMINHO_PRECOS = Path(os.environ["PRUMO_PRECOS"]) if os.environ.get("PRUMO_PRECOS") else Path(__file__).resolve().parent / "precos.json"
++sys.dont_write_bytecode = True  # a peca comum nao deixa __pycache__ em .claude/: o remover do kit o deixaria
++sys.path.insert(0, str(Path(__file__).resolve().parent))  # a peca comum fica ao lado, qualquer que seja quem importa
++from tabela_precos import caminho_precos, carregar_precos as _carregar_precos  # noqa: E402
++
++CAMINHO_PRECOS = Path(caminho_precos(str(Path(__file__).resolve().parent)))
+ V, A, R, Z, C = "\033[32m", "\033[33m", "\033[31m", "\033[0m", "\033[2m"
+ 
+ 
+ def carregar_precos(caminho=CAMINHO_PRECOS):
+     """(modelos, gravacao) do precos.json. Ausente ou invalido: sem modelos, e o custo sai "?"."""
+-    try:
+-        dados = json.loads(Path(caminho).read_text(encoding="utf-8"))
+-        modelos = dados["modelos"]
+-        gravacao = {"5m": float(dados["gravacao"]["5m"]), "1h": float(dados["gravacao"]["1h"])}
+-        if not isinstance(modelos, dict):
+-            raise ValueError
+-        return modelos, gravacao
+-    except Exception:
+-        return {}, {"5m": 1.25, "1h": 2.0}
++    return _carregar_precos(caminho)
+ 
+ 
+ def preco(modelos, modelo, prompt=0):
+diff --git a/pecas/claude/statusline.test.py b/pecas/claude/statusline.test.py
+index b0802f9..320eb9b 100755
+--- a/pecas/claude/statusline.test.py
++++ b/pecas/claude/statusline.test.py
+@@ -131,6 +131,7 @@ with tempfile.TemporaryDirectory() as tmp:
+     sem_tabela = os.path.join(tmp, "sem-tabela")
+     os.mkdir(sem_tabela)
+     shutil.copy(STATUSLINE, sem_tabela)
++    shutil.copy(os.path.join(os.path.dirname(STATUSLINE), "tabela_precos.py"), sem_tabela)  # a peça comum vai junto: o ambiente muda, não o que se prova
+     copia = os.path.join(sem_tabela, "statusline.py")
+     codigo, s = rodape(conhecido, script=copia, tabela=False)
+     conferir("precos.json ausente: linha sai, custo ?", codigo == 0 and "US$ ?" in s and lido(s) is not None)
+diff --git a/pecas/claude/tabela_precos.py b/pecas/claude/tabela_precos.py
+new file mode 100644
+index 0000000..304b225
+--- /dev/null
++++ b/pecas/claude/tabela_precos.py
+@@ -0,0 +1,32 @@
++"""Leitura do precos.json: uma so, usada pelo aviso-contexto, o medir-consumo e o statusline.
++
++Fica ao lado do precos.json (.claude/ no projeto, pecas/claude/ no kit) e quem a usa a acha pelo proprio
++caminho. Nao tem preco: a tabela e do projeto, escrita pelo agente no fim da instalacao.
++"""
++import json
++import os
++import sys
++
++GRAVACAO_PADRAO = {"5m": 1.25, "1h": 2.0}
++
++
++def caminho_precos(pasta):
++    """A tabela: PRUMO_PRECOS (so o harness usa) ou o precos.json em `pasta`."""
++    return os.environ.get("PRUMO_PRECOS") or os.path.join(pasta, "precos.json")
++
++
++def carregar_precos(caminho, avisar=False):
++    """(modelos, gravacao) do precos.json. Ausente ou invalido, de qualquer jeito: sem modelos (todo modelo
++    fica sem custo) e a gravacao padrao. Quem tem onde falar (`avisar`) diz o caminho no stderr."""
++    try:
++        with open(caminho, encoding="utf-8") as f:
++            dados = json.load(f)
++        modelos = dados["modelos"]
++        if not isinstance(modelos, dict):
++            raise ValueError("modelos")
++        gravacao = {"5m": float(dados["gravacao"]["5m"]), "1h": float(dados["gravacao"]["1h"])}
++        return modelos, gravacao
++    except Exception:  # hook e rodape que falham saem calados: qualquer defeito da tabela e tabela sem preco
++        if avisar:
++            print(f"precos.json ausente ou invalido: {caminho}", file=sys.stderr)
++        return {}, dict(GRAVACAO_PADRAO)
+diff --git a/tests/precos.test.py b/tests/precos.test.py
+new file mode 100644
+index 0000000..7484357
+--- /dev/null
++++ b/tests/precos.test.py
+@@ -0,0 +1,194 @@
++#!/usr/bin/env python3
++"""Harness da leitura do precos.json: aviso-contexto, medir-consumo e statusline leem a tabela do mesmo jeito.
++
++Cada consumidor roda num processo novo, no layout instalado (.claude/, .claude/hooks/), e diz o que leu do
++precos.json: arquivo valido, ausente, JSON quebrado, tipos errados, PRUMO_PRECOS com e sem. A saida de
++cada caso e (modelos, gravacao), mais o stderr: so o medir-consumo avisa. Prova as duas pontas: a tabela
++boa e lida, a ruim cai na tabela vazia com a gravacao padrao.
++"""
++import json
++import os
++import shutil
++import subprocess
++import sys
++import tempfile
++
++KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++falhas = []
++
++
++def conferir(nome, ok):
++    print(("ok     " if ok else "FALHA  ") + nome)
++    if not ok:
++        falhas.append(nome)
++
++
++PADRAO = [{}, {"5m": 1.25, "1h": 2.0}]
++BOA = {"fonte": "t", "gravacao": {"5m": 1.5, "1h": 2.5}, "modelos": {"m": {"entrada": 1, "saida": 5, "leitura": 0.1}}}
++LIDA = [BOA["modelos"], {"5m": 1.5, "1h": 2.5}]
++
++TMP = tempfile.TemporaryDirectory()
++RAIZ = os.path.join(TMP.name, ".claude")
++os.makedirs(os.path.join(RAIZ, "hooks"))
++for nome in os.listdir(os.path.join(KIT, "pecas", "claude")):
++    if nome.endswith(".py") and not nome.endswith(".test.py"):
++        shutil.copy(os.path.join(KIT, "pecas", "claude", nome), RAIZ)
++shutil.copy(os.path.join(KIT, "pecas", "claude", "hooks", "aviso-contexto.py"), os.path.join(RAIZ, "hooks"))
++AO_LADO = os.path.join(RAIZ, "precos.json")
++FORA = os.path.join(TMP.name, "fora.json")
++
++# O que cada consumidor expoe de uma leitura: pelo ambiente (no import) e pelo caminho (so quem recebe).
++CARGA = ("import importlib.util, json, sys\n"
++         "s = importlib.util.spec_from_file_location('m', sys.argv[1])\n"
++         "m = importlib.util.module_from_spec(s)\n"
++         "try:\n"
++         "    try:\n"
++         "        s.loader.exec_module(m)\n"
++         "    except SystemExit:\n"
++         "        pass\n"  # o hook roda o main() no import e sai com 0: sem stdin, o main cai calado
++         "    r = %s\n"
++         "    print(json.dumps([r[0], r[1]]))\n"
++         "except BaseException as e:\n"
++         "    print('EXC ' + type(e).__name__)\n")
++CONSUMIDORES = {
++    "aviso-contexto": (os.path.join(RAIZ, "hooks", "aviso-contexto.py"),
++                       {"ambiente": "(m.MODELOS, m.GRAVACAO)", "ambiente-funcao": "m.carregar_precos()"}),
++    "medir-consumo": (os.path.join(RAIZ, "medir-consumo.py"),
++                      {"ambiente": "(m.MODELOS, m.GRAVACAO)", "caminho": "m.carregar_precos(sys.argv[2])"}),
++    "statusline": (os.path.join(RAIZ, "statusline.py"),
++                   {"ambiente": "m.carregar_precos()", "caminho": "m.carregar_precos(sys.argv[2])"}),
++}
++
++
++def ler(consumidor, modo, caminho=None, env_extra=None):
++    """(resultado, stderr): resultado e [modelos, gravacao] ou 'EXC <Classe>'."""
++    arquivo, modos = CONSUMIDORES[consumidor]
++    env = {k: v for k, v in os.environ.items() if k not in ("PRUMO_PRECOS", "PYTHONDONTWRITEBYTECODE")}
++    env.update(env_extra or {})
++    args = [sys.executable, "-c", CARGA % modos[modo], arquivo] + ([caminho] if modo == "caminho" else [])
++    p = subprocess.run(args, capture_output=True, text=True, env=env, timeout=60, stdin=subprocess.DEVNULL)
++    saida = p.stdout.strip()
++    return (json.loads(saida) if saida.startswith("[") else saida), p.stderr.strip()
++
++
++def escrever(caminho, texto):
++    with open(caminho, "w", encoding="utf-8") as f:
++        f.write(texto if isinstance(texto, str) else json.dumps(texto))
++    return caminho
++
++
++def todas(nome, texto, esperado, avisa=True):
++    """O mesmo precos.json, por todos os caminhos de leitura de todos os consumidores."""
++    escrever(FORA, texto)
++    for c, (_, modos) in CONSUMIDORES.items():
++        for modo in modos:
++            r, err = ler(c, modo, FORA, {"PRUMO_PRECOS": FORA})
++            conferir(f"{nome} | {c} ({modo})", r == esperado(c, modo))
++        if "caminho" in modos:
++            _, err = ler(c, "caminho", FORA, {"PRUMO_PRECOS": FORA})
++            quer_aviso = avisa and c == "medir-consumo"
++            conferir(f"{nome} | {c}: stderr " + ("avisa o caminho" if quer_aviso else "calado"),
++                     (FORA in err and "precos.json" in err) if quer_aviso else err == "")
++
++
++def igual(valor):
++    return lambda c, modo: valor
++
++
++# arquivo valido; valores que a conta aceita como estao
++todas("arquivo valido", BOA, igual(LIDA), avisa=False)
++todas("gravacao inteira vira float", {"gravacao": {"5m": 2, "1h": 3}, "modelos": {}}, igual([{}, {"5m": 2.0, "1h": 3.0}]), avisa=False)
++todas("gravacao em texto numerico", {"gravacao": {"5m": "1.5", "1h": "2"}, "modelos": {}}, igual([{}, {"5m": 1.5, "1h": 2.0}]), avisa=False)
++todas("modelos vazio e valido", {"gravacao": {"5m": 1.5, "1h": 2.5}, "modelos": {}}, igual([{}, {"5m": 1.5, "1h": 2.5}]), avisa=False)
++
++# invalido: tabela vazia e gravacao padrao
++for nome, texto in (
++        ("JSON quebrado", "{nao e json"),
++        ("arquivo vazio", ""),
++        ("raiz lista", "[1, 2]"),
++        ("raiz numero", "7"),
++        ("raiz null", "null"),
++        ("raiz texto", '"abc"'),
++        ("sem modelos", {"gravacao": {"5m": 1.5, "1h": 2.5}}),
++        ("modelos lista", {"gravacao": {"5m": 1.5, "1h": 2.5}, "modelos": []}),
++        ("modelos texto", {"gravacao": {"5m": 1.5, "1h": 2.5}, "modelos": "x"}),
++        ("modelos null", {"gravacao": {"5m": 1.5, "1h": 2.5}, "modelos": None}),
++        ("sem gravacao", {"modelos": {}}),
++        ("gravacao null", {"modelos": {}, "gravacao": None}),
++        ("gravacao lista", {"modelos": {}, "gravacao": [1, 2]}),
++        ("gravacao texto", {"modelos": {}, "gravacao": "x"}),
++        ("gravacao sem 1h", {"modelos": {}, "gravacao": {"5m": 1.5}}),
++        ("gravacao 5m texto", {"modelos": {}, "gravacao": {"5m": "x", "1h": 2}}),
++        ("gravacao 5m null", {"modelos": {}, "gravacao": {"5m": None, "1h": 2}}),
++        ("gravacao 5m lista", {"modelos": {}, "gravacao": {"5m": [1], "1h": 2}})):
++    todas(nome, texto, igual(PADRAO))
++
++# bytes que nao sao UTF-8
++with open(FORA, "wb") as f:
++    f.write(b"\xff\xfe{")
++for c, (_, modos) in CONSUMIDORES.items():
++    for modo in modos:
++        conferir(f"bytes invalidos | {c} ({modo})", ler(c, modo, FORA, {"PRUMO_PRECOS": FORA})[0] == PADRAO)
++
++# O que as tres liam diferente: antes da unificacao so o statusline (except Exception) caia no padrao; o
++# aviso-contexto e o medir-consumo (so OSError, ValueError, KeyError e TypeError) levantavam OverflowError e
++# RecursionError. Hoje a falha que nao e das quatro esperadas tambem cai no padrao nos tres.
++DIVERGENTES = (
++    ("gravacao inteira fora do float", '{"modelos": {}, "gravacao": {"5m": ' + "9" * 400 + ', "1h": 2}}'),
++    ("JSON fundo demais", "[" * 200000 + "]" * 200000),
++)
++for nome, texto in DIVERGENTES:
++    todas(nome, texto, igual(PADRAO))
++
++# arquivo ausente: padrao, e o medir-consumo diz qual caminho faltou
++inexistente = os.path.join(TMP.name, "nao-existe.json")
++for c, (_, modos) in CONSUMIDORES.items():
++    for modo in modos:
++        conferir(f"arquivo ausente | {c} ({modo})", ler(c, modo, inexistente, {"PRUMO_PRECOS": inexistente})[0] == PADRAO)
++    if "caminho" in modos:
++        err = ler(c, "caminho", inexistente)[1]
++        conferir(f"arquivo ausente | {c}: stderr " + ("avisa o caminho" if c == "medir-consumo" else "calado"),
++                 (inexistente in err) if c == "medir-consumo" else err == "")
++
++# PRUMO_PRECOS: sem a variavel, vale o precos.json ao lado; com ela, a tabela apontada; vazia, o ao lado
++escrever(AO_LADO, BOA)
++outra = {"gravacao": {"5m": 7.0, "1h": 8.0}, "modelos": {"outro": {"entrada": 9, "saida": 9, "leitura": 9}}}
++escrever(FORA, outra)
++LIDA_OUTRA = [outra["modelos"], {"5m": 7.0, "1h": 8.0}]
++for c, (_, modos) in CONSUMIDORES.items():
++    r, err = ler(c, "ambiente")
++    conferir(f"sem PRUMO_PRECOS | {c}: le o precos.json ao lado", r == LIDA)
++    conferir(f"com PRUMO_PRECOS | {c}: le a tabela apontada", ler(c, "ambiente", env_extra={"PRUMO_PRECOS": FORA})[0] == LIDA_OUTRA)
++    conferir(f"PRUMO_PRECOS vazia | {c}: le o precos.json ao lado", ler(c, "ambiente", env_extra={"PRUMO_PRECOS": ""})[0] == LIDA)
++    conferir(f"PRUMO_PRECOS ausente do disco | {c}: tabela vazia, nao a do lado",
++             ler(c, "ambiente", env_extra={"PRUMO_PRECOS": os.path.join(TMP.name, "nao-existe.json")})[0] == PADRAO)
++    if "ambiente-funcao" in modos:
++        conferir(f"com PRUMO_PRECOS | {c}: carregar_precos() sem argumento le a apontada",
++                 ler(c, "ambiente-funcao", env_extra={"PRUMO_PRECOS": FORA})[0] == LIDA_OUTRA)
++os.remove(AO_LADO)
++for c in CONSUMIDORES:
++    conferir(f"sem PRUMO_PRECOS e sem precos.json ao lado | {c}: tabela vazia", ler(c, "ambiente")[0] == PADRAO)
++
++# O aviso-consumo carrega o medir-consumo pelo caminho do hook (.claude/hooks/..): a leitura da tabela
++# tem de funcionar nesse caminho tambem.
++escrever(AO_LADO, BOA)
++carga = ("import importlib.util, json, os, sys\n"
++         "caminho = os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])), '..', 'medir-consumo.py')\n"
++         "s = importlib.util.spec_from_file_location('medir_consumo', caminho)\n"
++         "m = importlib.util.module_from_spec(s)\n"
++         "s.loader.exec_module(m)\n"
++         "print(json.dumps([m.MODELOS, m.GRAVACAO]))\n")
++shutil.copy(os.path.join(KIT, "pecas", "claude", "hooks", "aviso-consumo.py"), os.path.join(RAIZ, "hooks"))
++p = subprocess.run([sys.executable, "-c", carga, os.path.join(RAIZ, "hooks", "aviso-consumo.py")],
++                   capture_output=True, text=True, cwd=TMP.name,
++                   env={k: v for k, v in os.environ.items() if k != "PRUMO_PRECOS"})
++conferir("medir-consumo carregado pela pasta dos hooks le a tabela", p.stdout.strip() != "" and json.loads(p.stdout) == LIDA)
++
++pyc = [n for d in ("", "hooks") if os.path.isdir(os.path.join(RAIZ, d, "__pycache__"))
++       for n in os.listdir(os.path.join(RAIZ, d, "__pycache__")) if n.startswith("tabela_precos")]
++conferir("a peca comum nao deixa bytecode em .claude/__pycache__ (o remover do kit nao o conhece)" + (f": {pyc}" if pyc else ""),
++         not pyc)
++
++print(f"precos: {len(falhas)} falha(s)")
++TMP.cleanup()
++sys.exit(1 if falhas else 0)

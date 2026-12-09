@@ -1,0 +1,69 @@
+PROVA PELO CAMINHO DO USUÁRIO: o pacote do npm instala, atualiza e remove, ANTES e DEPOIS (09/12/2026)
+
+== MÉTODO
+- Harness: pacote.py (nesta pasta). `rodar <kit> <saida> <pub> [--fixtures]` faz o `npm pack` do kit (com o prepack),
+  e, para cada runtime (claude, opencode, claude,opencode) e perfil (minimo: --ignorar nao --trava nao --sem-perguntas,
+  o do tests/atualizacao-pacote.test.sh; recomendado: --recomendado --sem-perguntas), monta três projetos (git init e um
+  commit): um nasce pelo pacote novo; dois nascem pelas versões publicadas 1.4.1 e 1.5.1 (tarballs baixados do npm com
+  `npm pack @bsdesenv/prumo@<v>`) e sobem pelo `atualizar` do pacote novo (diagnóstico, --aplicar, diagnóstico).
+  Em cada um: os códigos, a árvore (caminho e sha256, fora o .git e o __pycache__), a config local do git, o hook de Bash
+  chamado como o settings.json manda (comando do settings, JSON no stdin: `rm -rf ~/x` e `cat .env` barram, `ls -la`
+  passa), as suítes instaladas (com --fixtures) e o `remover --sem-perguntas`, com a sobra comparada ao projeto de antes.
+- HOME, config de git, cache e config do npm isolados numa pasta temporária; lista de termos inventada, gravada pelo
+  harness na config isolada (como o tests/atualizacao-pacote.test.sh:35-37). Rede: só o download dos dois tarballs.
+- `comparar <antes> <depois>`: códigos, árvore, saída normalizada (pasta temporária, data, tempo e o slug da pasta na
+  memória do runtime), hook e sobra, cenário por cenário.
+- ANTES = clone limpo do desenv em 5999cbd. DEPOIS = os clones com cada patch desta pasta, commitados.
+- Tempo por rodada (18 cenários): 607 a 683 s com --fixtures; 142 a 143 s sem (as rodadas DEPOIS do instancias e do
+  remover-sobras).
+
+== ANTES (18 cenários, 683 s com --fixtures)
+minimo|claude|novo                   instalar 0, remover 0; 210 arquivos; hook ok; sobra nenhuma
+minimo|claude|1.4.1                  instalar 0, diag 1, aplicar 0, diag 0, remover 0; 201 arquivos; sobra .claude/settings.json
+minimo|claude|1.5.1                  idem; 209 arquivos; sobra .claude/settings.json
+minimo|opencode|novo|1.4.1|1.5.1     187 / 178 / 186 arquivos; sobra nos dois atualizados: .claude/settings.json
+minimo|claude,opencode|...           222 / 209 / 221 arquivos; sobra nos dois atualizados: .claude/settings.json
+recomendado|*|novo                   sobra .gitignore vazio (sha256 e3b0c442...)
+recomendado|*|1.4.1 e 1.5.1          sobra .claude/settings.json e .gitignore vazio
+Hook: barra rm e .env e passa ls nos 12 cenários com claude. Só opencode: o settings.json liga a trava-escrita, que não
+está instalada, e o comando fecha com saída 2 e a mensagem "rode npx @bsdesenv/prumo instalar com o Claude Code entre
+os runtimes": de propósito (conferido no comando), não é achado.
+Suítes instaladas (recomendado|claude,opencode, novo e 1.4.1 atualizado): safety-net.test.sh 443 passaram;
+safety-net.test.mjs 322 passaram. A suíte instalada do safety-net leva 91 s num projeto simulado.
+
+== ACHADOS DESTA PROVA (reproduzidos pelo juiz A, ver juizes.txt)
+A1. De 1.4.1 para o kit de agora, o projeto atualizado tem 9 arquivos a menos que a instalação nova, e o diagnóstico
+    seguinte sai 0: .claude/agents/{condutor,etapa,juiz-forte,juiz-medio}.md, spec/_fontes/{erros-de-montagem,juiz,
+    revisao-fechamento}.md, spec/_fontes/hooks/{frente-commit,frente-trailer} (com opencode, também os 4 agentes de
+    .opencode/agents/). De 1.5.1: spec/_fontes/erros-de-montagem.md. Causa: instalador/copias.py:3 (instância copiada
+    uma vez) e instalador/borda/settings.py:114-126 (só traz instância de sinal runtime).
+A4. O remover deixa .claude/settings.json nos 12 cenários atualizados: "editado .claude/settings.json: preenchido pelo
+    projeto; o remover tirou dele o que era do kit ... apague à mão o resto", sem edição do projeto.
+A5. Depois que os hooks rodam, sobram .claude/hooks/prumo_frente/__pycache__/*.pyc (e, com o medidor carregado,
+    .claude/__pycache__/medir-consumo.*.pyc); a árvore do harness pula __pycache__, então a sobra foi vista por find.
+A6. recomendado: sobra .gitignore vazio, e uma pasta docs/ vazia (o git não a vê).
+
+== DEPOIS (comparar contra o ANTES)
+srp-atualizar (main do atualizar em fases):        18 de 18 cenários iguais byte a byte (códigos, árvore, saída, hook,
+                                                     remover); 607 s.
+dry-precos (tabela_precos.py com requer):           códigos, hook e sobra iguais nos 18; a árvore muda só nos 5 arquivos
+                                                     esperados (.claude/tabela_precos.py novo; statusline.py,
+                                                     statusline.test.py, medir-consumo.py, hooks/aviso-contexto.py), nos
+                                                     12 cenários com claude; a saída muda só nas contagens (ok 189 -> 190,
+                                                     fora 27 -> 28 no opencode) e nas linhas falta/defasada do diagnóstico.
+dry-frentes (frentes/comum.sh):                     idem, com os 13 arquivos de spec/_fontes/frentes/ esperados e as
+                                                     contagens (+2); códigos, hook e sobra iguais.
+instancias (atualizar traz a instância nova):       de 1.4.1, o projeto ganha erros-de-montagem, juiz, revisao-fechamento,
+                                                     frente-commit e frente-trailer; o --aplicar e o diagnóstico seguinte
+                                                     passam a sair 1 enquanto faltam os 4 agentes com lacuna (listados
+                                                     para a IA); de 1.5.1, ganha erros-de-montagem e sai 0. MUDANÇA DE
+                                                     COMPORTAMENTO.
+remover-sobras (settings.json e __pycache__):       a sobra de .claude/settings.json some nos 12 cenários atualizados; o
+                                                     __pycache__ some (find); fica só o .gitignore vazio do recomendado e a
+                                                     pasta docs/ vazia. MUDANÇA DE COMPORTAMENTO.
+
+== NÃO CONFERIDO
+- macOS e Python 3.8 por este caminho (a máquina é Linux com Python 3.12; o CI tem macos-15 e o 3.8).
+- Versões publicadas anteriores à 1.4.1 (0.0.1, 1.0.0, 1.2.0, 1.3.0).
+- O .gitignore vazio e a pasta docs/ vazia (sem patch).
+- A suíte instalada do plugin do OpenCode no DEPOIS (rodada só no ANTES).

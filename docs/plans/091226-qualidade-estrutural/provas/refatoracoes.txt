@@ -1,0 +1,60 @@
+REFATORAÇÕES PROVADAS EM CLONE (09/12/2026): o comportamento igual, medido antes e depois
+
+Cada protótipo roda num clone do desenv em 5999cbd dentro do scratchpad, commitado no clone (o instalar recusa kit
+sujo). O patch de cada um está nesta pasta. Portão: `GITHUB_ACTIONS=true sh testar.sh` no clone, com
+`core.hooksPath .githooks`. Nos clones, o portão inteiro fica verde fora do `codificacao`, vermelho no próprio
+5999cbd pelas provas do 091226 (achado C1 do plano), e do `frentes-cenario`, intermitente sob carga (C2).
+Caminho do usuário: pacote.py e pacote.txt desta pasta.
+
+== srp-atualizar.patch: o main do atualizar em funções por fase (atualizar.py, 2 arquivos, +106/-23)
+- O main sai de 272 linhas (182-453) para perto de 30, que chamam 10 funções, uma por fase: ler_argumentos,
+  validar_entrada, abrir_fio, diagnosticar_projeto, barrar_kit_sujo, decidir_e_aplicar, relatar_estados, ajustar_pecas,
+  conferir_ambiente e o kit_json_lido. Nenhuma linha de lógica muda; os nomes e a ordem das chamadas ficam.
+- Caracterização antes: o --escolhas não tinha caso. Um caso novo em tests/atualizar-caracterizacao.test.py (o
+  instalar falso grava o kit.json e o atualizar relê a linha de escolhas) passa no código de antes e no de depois, e
+  fica vermelho num mutante.
+- Suítes: atualizar.test.py, atualizar-caracterizacao.test.py e atualizar-ajustes.test.py verdes; portão 87 verdes
+  fora o codificacao.
+- Pacote: 18 de 18 cenários iguais byte a byte ao ANTES (códigos, árvore, saída, hook e remover), 607 s.
+
+== dry-precos.patch: uma leitura só do precos.json (8 arquivos, +257/-35)
+- pecas/claude/tabela_precos.py novo (32 linhas): caminho_precos e carregar_precos, que devolve tabela vazia com
+  qualquer erro. statusline.py, medir-consumo.py e hooks/aviso-contexto.py passam a usá-lo
+  (18 linhas trocadas em cada). Quem o carrega liga sys.dont_write_bytecode, para não deixar __pycache__ no projeto.
+- Manifesto: uma peça nova com `requer: ["custo", "rodape"]`, a primeira do maquina.json a usar o requer em lista,
+  que o instalador já entende (instalador/copias.py:21, instalador/nucleo/estado.py:15, instalador/pendencias.py:84):
+  entra enquanto um dos dois opcionais está ligado e sai quando os dois estão desligados.
+- tests/precos.test.py: 224 casos (os três consumidores com a mesma tabela, inclusive a que falta, a quebrada e a
+  patológica); 3 mutantes vermelhos.
+- MUDANÇA DE COMPORTAMENTO: uma tabela patológica (inteiro de 400 dígitos na gravação, ou JSON aninhado fundo) derruba
+  hoje o aviso-contexto e o medidor com traceback; depois, os três leem tabela vazia, como a statusline já fazia.
+- Pacote: códigos, hook e sobra iguais nos 18; a árvore muda só nos 5 arquivos esperados, nos 12 cenários com claude;
+  a saída muda só nas contagens e nas linhas falta/defasada do diagnóstico.
+
+== dry-frentes.patch: a branch de integração e o rel numa biblioteca só (13 arquivos, +276/-41)
+- pecas/scripts/frentes/comum.sh novo: integracao_de (o `integracao:` do spec/convencoes.md, `desenv` por padrão,
+  `-` como sem a linha) e rel. assumir.sh, comunicados.sh, prompts.sh, registro.sh, readme.sh e indice.sh o leem; a
+  cópia do bloco some dos quatro e da função do indice.sh, e o rel some do prompts.sh e do readme.sh.
+- O indice.sh não serve de biblioteca aos quatro porque roda código no topo (variáveis e trap); por isso o comum.sh
+  só define funções.
+- comum.test.sh com 42 casos e casos novos em assumir, frentes, indice, prompts e registro; mutantes vermelhos;
+  shellcheck: nenhum aviso novo contra a linha de base.
+- Sem o comum.sh, os scripts param com a mensagem do sh (fecha). O plano pede mensagem acionável (D6).
+- Pacote: como no dry-precos, só os 13 arquivos esperados de spec/_fontes/frentes/ e as contagens (+2).
+
+== awk-comum.patch: trim e overlap uma vez só no verificar-plano.sh (+17/-28)
+- As funções iguais dos dois programas awk (validar e conjunto) vão para uma variável AWK_COMUM, somada ao início dos
+  dois programas.
+- Primeira tentativa, com a faixa do levantamento (622-630): o overlap vai até a 631, e as 59 saídas comparadas
+  mudaram (prova de que a comparação pega a quebra). Refeita com 622-631 e 1356-1365, com assert de cada faixa.
+- vp_diff.sh (nesta pasta): o verificar-plano de antes e o de depois sobre os 58 planos de docs/plans, no modo
+  padrão e no --dados, e o --ids: tudo igual byte a byte.
+- Suítes que usam o validador, verdes: verificar.test.sh 347 ok, montagem.test.py, frentes.test.sh 344,
+  aviso-plano.test.py 18, trava-aprovacao.test.py 87, trava-frente.test.py 164, frentes-cenario.test.sh.
+- Mutante (o overlap devolvendo 1): verificar.test.sh sai 1 e 18 saídas do vp_diff mudam.
+
+== testar-compacto.patch: o portão verde numa linha (testar.sh, +6/-2)
+- Hoje: uma linha `ok` por harness verde, 86 linhas e 6184 bytes por rodada, que entram no contexto de quem roda.
+- Depois: sem -v, só as falhas e o resumo (verde = 1 linha); com -v, a saída é byte a byte a de antes.
+- Conferido nos dois sentidos: rodada verde (1 linha) e rodada com um harness vermelho de propósito (a falha e o
+  resumo aparecem iguais aos de antes).

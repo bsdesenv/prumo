@@ -1,0 +1,35 @@
+CÓDIGO MORTO, PORTABILIDADE, CONTEXTO PERMANENTE E MENSAGENS (09/12/2026)
+
+== Código morto a fundo (morto.py, nesta pasta; rodado com `python3 -I morto.py <kit>`)
+- Manifesto: as 85 entradas com origem (51 peças e 34 instâncias) têm arquivo; as 8 de opcionais e as 2 de pastas não
+  têm origem, por desenho.
+- Nenhum arquivo de pecas/ ou de skills/ fica fora do manifesto sem citação.
+- Nenhuma flag de argparse sem leitura (cada `add_argument` com o destino lido no mesmo arquivo).
+- package.json sem dependências declaradas.
+- Resultado: nenhum candidato. O que a busca simples apontou (mutantes de manutencao/avaliacao/sintetico, __enter__ e
+  __exit__) é dado ou protocolo.
+
+== Portabilidade (o mesmo morto.py, mais leitura)
+- Shell fora de teste: nenhum bash 4+ nem flag só GNU; o `stat -c` de pecas/hooks/spec-acompanha:103 tem a volta BSD
+  (`stat -f %m`).
+- Python: nenhuma API acima do 3.8; os fromisoformat leem data pura ou trocam o Z antes. Os 139 .py compilam no 3.8.
+- Os hooks pre-commit e spec-acompanha abrem com sh e fazem `exec bash` na linha 9, de propósito (o `sh -n` do dash
+  reclama da sintaxe bash que vem depois; falso alarme). O shellcheck os lê como bash pela diretiva proposta.
+
+== Contexto permanente dos agentes (8A)
+- Corpos dos agentes de 2,5 a 9,4 KB. A repetição entre corpos é o par de juízes (mesmo corpo, de propósito) e o
+  cabeçalho gerado (perto de 110 bytes). Os agentes saem de uma fonte só (manutencao/gerar-agentes.py, com
+  `--verificar` e tests/agentes.test.py): a suspeita de lógica duplicada entre os modelos do Claude Code e do OpenCode
+  não se confirma; a diferença entre runtimes fica onde o mecanismo difere.
+- Sem achado.
+
+== Mensagens de erro e códigos de saída
+- 159 saídas com falha em pecas/, instalador/ e na CLI; 73 dizem a ação; o resto diz a causa (plano não encontrado,
+  fora do intervalo) ou é guarda interna.
+- NOTA: pecas/scripts/frentes/trailer.sh:44 sai 1 na guarda de subcomando; os outros 8 scripts de frentes saem 2 na
+  mesma guarda. Código de saída é contrato público (QF-004 do 091226): só a versão maior o muda (QF-005 do plano).
+
+== verificar-plano.sh repetindo os avisos já triados (8D)
+- No 091226: rc 0, 35 linhas e 5821 bytes por rodada; 18 AVISOs, 17 cobertos pela nota de triagem do plano.
+- Sem tarefa neste plano: mudar a saída do validador mexe com quem a lê (frentes, aviso-plano, trava-aprovacao), e o
+  desenho ainda não foi provado.

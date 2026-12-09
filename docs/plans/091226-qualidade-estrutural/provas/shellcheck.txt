@@ -1,0 +1,51 @@
+SHELLCHECK: LINHA DE BASE E O MECANISMO QUE SÓ BARRA AVISO NOVO (09/12/2026)
+
+== FERRAMENTA
+shellcheck 0.11.0 (pacote shellcheck-py numa venv só do scratchpad, liberado pelo dono; não é dependência do kit).
+
+== LINHA DE BASE DE HOJE (desenv em 5999cbd)
+- 92 arquivos de shell versionados (fora de docs/plans/*/provas): 86 sh, 6 bash. pecas/hooks/pre-commit e
+  pecas/hooks/spec-acompanha abrem em sh e fazem `exec bash` na linha 9: o corpo é lido por bash, então valem como bash.
+  manutencao/avaliacao/sintetico/comum.sh não tem shebang e é lido por conferir.sh de shebang sh: vale como sh (sem o
+  dialeto, o shellcheck dá SC2148, error).
+- Severidade: 0 error, 100 warning, 180 info, 2 style. Tempo: 11 a 14 s.
+- warning por código: SC1007 62, SC2319 18, SC2034 5, SC2209 4, SC3012 2, SC2164 2, SC2088 2, SC2046 2, SC2115 1,
+  SC2010 1, SC1090 1. info mais comuns: SC2016 75, SC2015 44, SC2329 14, SC1091 13, SC2012 9, SC2086 8.
+
+== CONFERÊNCIA DE CADA warning (só error e warning viram achado)
+Reais:
+- backup.sh:64 SC2046: `-C $HOME/.claude/projects/...` sem aspas dentro de $(...): com HOME="/x/a b" os argumentos do tar
+  viram "-C" "/x/a" "b/.claude/..." (reproduzido pelo juiz C).
+- pecas/scripts/verificar-entrega.sh:105 SC2164: `cd "$raiz"` sem checagem, depois de `raiz=$(cd ... && pwd)`.
+- pecas/scripts/frentes/comunicados.sh:175-176: a diretiva diz SC2086, o aviso da linha é SC2046 (a divisão é de
+  propósito; a diretiva cita o código errado).
+- pecas/scripts/verificar-documentacao.sh:246 e :267 SC3012: `\>` dentro de `[` não é POSIX; dash, bash, ash e o sh do
+  macOS aceitam. NOTA, sem tarefa.
+Intencionais, falso positivo ou de teste (95): SC1007 (`CDPATH= cd`, idioma), SC2319 (testes usam o $? da condição de
+propósito), SC2164 de teste (pecas/scripts/verificar.test.sh:27, o mesmo `cd "$raiz"`), SC2209 (`acao=hash`, texto), SC2088 (padrão de case com "~/" literal: verificar-preambulo.sh:79, assumir.sh:155),
+SC2034 (variável lida por awk via ENVIRON ou pelo script que lê a biblioteca: indice.sh:63 INTEG é lido por faixa.sh,
+ci.sh e pode-sair.sh), SC1090 (o conf do safety-net, caminho variável), SC2115 (teste, pasta de mktemp), SC2010 (teste).
+SC2329 em código entregue: conferir_numero de verificar-documentacao.sh é gancho do modelo para o projeto; limpa de
+assumir.sh roda pelo trap.
+
+== MECANISMO (verificar-shellcheck.py nesta pasta; diretivas em shellcheck-diretivas.patch)
+- O dialeto vem do arquivo: o shebang, ou `# shellcheck shell=bash|sh` antes do primeiro comando (somado aos três
+  arquivos acima). Com as diretivas, o resultado é o mesmo da lista de dialetos à mão: 100 warning, mesma distribuição.
+- `-S warning`: só error e warning entram. Cada aviso vira a digital arquivo, código e sha1 do texto da linha
+  (espaços normalizados), com multiplicidade. Linha de base: shellcheck.base, com a versão no cabeçalho.
+- Sai 0 sem aviso novo; 1 com aviso novo (arquivo:linha, código, mensagem e o que fazer); 2 sem o shellcheck ou com
+  relatório vazio. --gravar reescreve a linha de base. Aviso que some vira nota para enxugar a base, sem barrar.
+
+== MUTAÇÃO (num clone, com a base de hoje)
+M0 base de hoje                                       rc 0, "nenhum aviso novo (92 arquivo(s), 100 na linha de base)"
+M1 função nova com `cd "$1"` sem checagem (ci.sh)     rc 1, "pecas/scripts/frentes/ci.sh:275: SC2164 ..."
+M2 3 linhas novas no topo de portas.test.sh           rc 0 (4 avisos andaram de linha; a digital não muda)
+M3 aviso corrigido (verificar-entrega.sh:105)         rc 0, com a nota "1 aviso(s) da linha de base sumiram"
+M4 linha repetida em backup.sh                        rc 1, aviso novo (SC2091)
+Tempo: 13 a 14 s por rodada, 92 arquivos.
+
+== CI
+O passo entra no testar.yml só no ubuntu-24.04 (como a trava de genérico), não no testar.sh: o shellcheck não é
+dependência do kit, e versão diferente na máquina de cada um daria vermelho sem mudança de código.
+NÃO CONFERIDO: se o runner macos-15 traz o shellcheck, e qual versão o ubuntu-24.04 traz (sem rede nesta rodada).
+Por isso a versão é pergunta ao dono (QF-004 do plano): a do runner, ou uma fixada por versão e hash.

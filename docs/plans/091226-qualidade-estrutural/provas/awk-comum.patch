@@ -1,0 +1,75 @@
+diff --git a/pecas/scripts/verificar-plano.sh b/pecas/scripts/verificar-plano.sh
+index a94b185..58327b5 100755
+--- a/pecas/scripts/verificar-plano.sh
++++ b/pecas/scripts/verificar-plano.sh
+@@ -70,13 +70,27 @@ raiz_do_plano() {
+   printf '%s\n' "$b"
+ }
+ 
+-validar() {
+-  awk -v arquivo="$1" -v base="$(raiz_do_plano "$1")" -v dados="${2:-0}" -v catalogo="$catalogo" '
++# As funções awk que o validar e o conjunto usam iguais: uma fonte só, somada ao início dos dois programas.
++AWK_COMUM='
+ function trim(s) {
+   sub(/^[ \t\r]+/, "", s)
+   sub(/[ \t\r]+$/, "", s)
+   return s
+ }
++function overlap(a, b) {
++  a = trim(a); b = trim(b)
++  sub(/^\.\//, "", a); sub(/^\.\//, "", b)
++  if (a == b) return 1
++  if (substr(a, length(a), 1) == "/" && index(b, a) == 1) return 1
++  if (substr(b, length(b), 1) == "/" && index(a, b) == 1) return 1
++  if (index(b, a "/") == 1) return 1
++  if (index(a, b "/") == 1) return 1
++  return 0
++}
++'
++
++validar() {
++  awk -v arquivo="$1" -v base="$(raiz_do_plano "$1")" -v dados="${2:-0}" -v catalogo="$catalogo" "$AWK_COMUM"'
+ function erro(msg) {
+   erros[++nerros] = msg
+ }
+@@ -619,16 +633,6 @@ function confere_escreve_sem_teste(   cmd, t, b, i, x, j, m, q, k, p, s, l, c, d
+     aviso_classe("escreve-sem-o-teste", tid[i] ": teste fora do escreve das tarefas abertas cita arquivo do escreve: " lista (ntl[i] > 3 ? " (" ntl[i] " no total)" : "") "; inclua o teste no escreve da tarefa ou confira que ele segue valendo")
+   }
+ }
+-function overlap(a, b) {
+-  a = trim(a); b = trim(b)
+-  sub(/^\.\//, "", a); sub(/^\.\//, "", b)
+-  if (a == b) return 1
+-  if (substr(a, length(a), 1) == "/" && index(b, a) == 1) return 1
+-  if (substr(b, length(b), 1) == "/" && index(a, b) == 1) return 1
+-  if (index(b, a "/") == 1) return 1
+-  if (index(a, b "/") == 1) return 1
+-  return 0
+-}
+ function flush(   i, n, p, c, x, fonte, achou) {
+   if (atual == 0) return
+   if (refs[atual] == "") erro(tid[atual] ": falta refs")
+@@ -1347,22 +1351,7 @@ registros() {
+ # conjunto donos: `<arquivo> <plano> <T-NNN> <frente>` das tarefas nao concluidas dos planos em execucao.
+ # conjunto ids: o maior id T- em uso, em todos os planos com bloco.
+ conjunto() {
+-  printf '%s' "$reg" | awk -F '\t' -v modo="$1" -v arquivo="$2" '
+-function trim(s) {
+-  sub(/^[ \t\r]+/, "", s)
+-  sub(/[ \t\r]+$/, "", s)
+-  return s
+-}
+-function overlap(a, b) {
+-  a = trim(a); b = trim(b)
+-  sub(/^\.\//, "", a); sub(/^\.\//, "", b)
+-  if (a == b) return 1
+-  if (substr(a, length(a), 1) == "/" && index(b, a) == 1) return 1
+-  if (substr(b, length(b), 1) == "/" && index(a, b) == 1) return 1
+-  if (index(b, a "/") == 1) return 1
+-  if (index(a, b "/") == 1) return 1
+-  return 0
+-}
++  printf '%s' "$reg" | awk -F '\t' -v modo="$1" -v arquivo="$2" "$AWK_COMUM"'
+ function abre(p) { return sit[p] == "proposto" || sit[p] == "execucao" }
+ function aberta(p, k) { return tst[p, k] == "pendente" || tst[p, k] == "em-andamento" }
+ function emcomp(p, c,   n, q, i, x) {

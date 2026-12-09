@@ -1,0 +1,53 @@
+JUÍZES DOS ACHADOS (09/12/2026)
+
+Três juízes independentes (general-purpose, modelo sonnet; o autor roda no modelo forte), um por lente, cada um com
+só as alegações e as fontes (dados de medição, nunca as conclusões do autor), as regras do corpo do juiz do kit
+(manutencao/agentes/juiz.md) e 15 respostas de orçamento. Provas em cópias dentro do scratchpad, sem rede.
+Retorno: uma linha por alegação, CONFIRMADO, REFUTADO ou DISPENSADO, com a prova e a severidade que o juiz daria.
+
+== Juiz A: caminho de quem atualiza e remove (6 alegações; 73 mil tokens)
+A1 CONFIRMADO, Alta: de 1.4.1, --aplicar 0 e diagnóstico seguinte 0, e os 9 arquivos não existem; de 1.5.1, falta o
+   erros-de-montagem; o juiz soma os 4 agentes de .opencode/agents/ com opencode.
+A2 CONFIRMADO, Média: 18 das 34 instâncias aparecem no ATUALIZAR.md:90-160; das 16 de fora, os seis de A1 e mais o
+   .opencode/agents/condutor.md.
+A3 CONFIRMADO, Média: o teste do pacote lê só a lista `pecas` e pula o arquivo que falta; `git grep instancia` no
+   teste não acha nada.
+A4 CONFIRMADO, Média: o remover lista o settings.json como "editado" sem edição do projeto (git status antes: só
+   `?? .claude/` e `?? .mcp.json`); ressalva: o juiz não isolou qual passo (instalação ou ajuste) o torna "editado".
+A5 CONFIRMADO, Baixa: sobram prumo_frente/__pycache__ e .claude/__pycache__/medir-consumo.*.pyc; matiz: quem grava o
+   pyc é o import de prumo_frente.descascar (regra.py:41, trava-escrita.py:55) e o carregamento do medidor.
+A6 CONFIRMADO, Baixa: .gitignore de 0 bytes e a pasta docs/ vazia.
+
+== Juiz B: responsabilidade única, fonte única e acoplamento (8 alegações; 64 mil tokens)
+B1 CONFIRMADO, Média: as nove faixas e contagens batem pelo AST; "mais de uma razão para mudar" é juízo de projeto.
+B2 CONFIRMADO, Baixa: reproduzido com gravação de 400 dígitos e JSON aninhado fundo: traceback no aviso-contexto e no
+   medidor, a statusline segue.
+B3 CONFIRMADO, Baixa: as faixas conferem (o bloco do indice.sh é 57-63); o "não serve de biblioteca" vale no sentido
+   de rodar código no topo.
+B4 CONFIRMADO, Baixa: trim 75-79 e overlap 622-631 iguais a 1351-1355 e 1356-1365.
+B5 CONFIRMADO, Média: 84-682 e 704-1077, `python3 -c` em 688 e 1082, perto de 970 linhas; soma: o safety-net tem
+   shlex nos dois programas (234 e 797), então são três leitores de linha de shell, não dois.
+B6 CONFIRMADO, Baixa: aviso-consumo.py:50-63 carrega o medidor e usa BASELINE, medir_claude, resumir e retrabalho
+   (238-242), sem contrato escrito; o teste do hook cobre o comparar, não a importação.
+B7 REFUTADO: base.py é o atualizar.py de 9c3af29 guardado como oráculo congelado da caracterização (docstring do
+   teste, linhas 4-9); a cópia é a referência, por desenho. Fica fora do plano.
+B8 CONFIRMADO, Baixa: as seis funções recebem `aplicar` e ramificam; padrão de desenho (diagnóstico e --aplicar na
+   mesma passada) que acopla detectar e gravar.
+
+== Juiz C: portão, CI, verificadores e custo (7 alegações; 57 mil tokens)
+C1 CONFIRMADO, Média (Alta se subir assim): os 6 open() sem encoding nas provas do 091226 deixam o codificacao
+   vermelho; os commits não estão no origin.
+C2 CONFIRMADO, Média: o bloco FALHA do frentes-cenario saiu vazio; sozinho, 133 ok em 11 s; o testar.sh não distingue
+   saída vazia de morte por sinal; causa em aberto.
+C3 CONFIRMADO, Baixa: 100 warning, os cinco pontos conferidos; o backup.sh quebra com HOME="/x/a b"; ressalva: o
+   comum.sh sem shebang dá SC2148 (error) sem o dialeto (a diretiva do plano resolve).
+C4 CONFIRMADO, Baixa: 86 linhas ok e 6184 bytes; o resumo final já diz "86 verdes".
+C5 CONFIRMADO, Baixa: 35 linhas e 5821 bytes; a nota do plano cobre 17 dos 18 AVISOs (o de T-1803 não é citado).
+C6 CONFIRMADO: nada de código morto (85 entradas com arquivo; as de opcionais e pastas não têm origem).
+C7 CONFIRMADO: nada de bash 4, flag só GNU ou API acima do 3.8; o juiz não rodou os .py no 3.8 (só buscou padrões).
+
+== Triagem do autor
+- Nenhuma alegação ficou sem prova; nenhum DISPENSADO. B7 sai do plano (refutado). As somas dos juízes entram nos
+  achados (A1 e A2 com o OpenCode, A5 com o medidor, A6 com docs/, B5 com os três leitores, C5 com 17 de 18).
+- Severidade final: a do juiz, salvo C1, que fica Média com a nota de Alta se subir.
+- Custo dos três juízes: perto de 194 mil tokens.

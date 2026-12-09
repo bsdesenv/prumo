@@ -1,0 +1,29 @@
+diff --git a/manutencao/avaliacao/sintetico/comum.sh b/manutencao/avaliacao/sintetico/comum.sh
+index e698f2c..3eec904 100644
+--- a/manutencao/avaliacao/sintetico/comum.sh
++++ b/manutencao/avaliacao/sintetico/comum.sh
+@@ -1,3 +1,4 @@
++# shellcheck shell=sh
+ # Funções dos juízes da suíte sintética. O juiz roda na raiz do projeto montado, com CASO apontando
+ # para a pasta do caso e BASE para o commit do estado inicial. Sai 0 quando o caso passa.
+ 
+diff --git a/pecas/hooks/pre-commit b/pecas/hooks/pre-commit
+index 7125560..0a9ae8a 100755
+--- a/pecas/hooks/pre-commit
++++ b/pecas/hooks/pre-commit
+@@ -1,4 +1,5 @@
+ #!/usr/bin/env sh
++# shellcheck shell=bash
+ # Comeca em sh e reentra em bash com um locale que existe. Editor que roda o git com um LC_ALL
+ # ausente do container (o VS Code manda en_US.UTF-8) faz o bash avisar no stderr ao iniciar, e o
+ # aviso vira a caixa de erro do commit — escondendo o motivo real da recusa. O corpo continua em
+diff --git a/pecas/hooks/spec-acompanha b/pecas/hooks/spec-acompanha
+index 470c532..9c668e8 100755
+--- a/pecas/hooks/spec-acompanha
++++ b/pecas/hooks/spec-acompanha
+@@ -1,4 +1,5 @@
+ #!/usr/bin/env sh
++# shellcheck shell=bash
+ # Comeca em sh e reentra em bash com um locale que existe. O VS Code roda o git com
+ # LC_ALL=en_US.UTF-8, que o container pode nao ter: o bash avisa no stderr ao iniciar, e o editor
+ # transforma esse aviso na caixa de erro do commit — escondendo o motivo real da recusa, que fica

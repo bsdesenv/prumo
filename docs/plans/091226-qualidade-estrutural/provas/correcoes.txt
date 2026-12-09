@@ -1,0 +1,36 @@
+CORREÇÕES PROVADAS EM CLONE (09/12/2026): o que muda para quem atualiza e remove
+
+Mesmo método das refatoracoes.txt: clone do desenv em 5999cbd, teste novo antes da mudança (vermelho no código de
+antes), mutantes, portão inteiro no clone e o caminho do pacote (pacote.txt).
+
+== instancias.patch: o atualizar traz a instância que o kit ganhou (6 arquivos, +301/-7)
+- instalador/borda/settings.py: instancias_do_kit (as instâncias do manifesto que valem pelo sinal e faltam no projeto),
+  listar_com_lacuna e o copiar_instancias com o motivo; atualizar.py as chama no diagnóstico e no --aplicar;
+  instalador/copias.py:3 deixa de dizer "nunca atualizadas".
+- tests/atualizar-instancias.test.py (220 linhas): 25 falhas no código de antes; 4 mutantes vermelhos.
+- Saída nova: "instancia falta X, instancia do kit que a instalacao nova traz; o --aplicar copia" e, para a de
+  lacuna, "...com lacunas; a IA copia ... e preenche". O diagnóstico e o --aplicar saem 1 enquanto falta a de lacuna.
+- Pacote: de 1.4.1, o projeto ganha erros-de-montagem, juiz, revisao-fechamento, frente-commit e frente-trailer, e o
+  --aplicar e o diagnóstico seguinte saem 1 enquanto faltam os 4 agentes com lacuna (condutor, etapa, juiz-forte e
+  juiz-medio); de 1.5.1, ganha erros-de-montagem e sai 0.
+- MUDANÇA DE COMPORTAMENTO, com dois riscos medidos no desenho:
+  (a) a instância apagada de propósito volta a cada atualização;
+  (b) a instância de lacuna que o projeto não quer (.mcp.json, opencode.json, settings.local.json) segura a saída 1
+      sem escape.
+  Por isso o plano pergunta o desenho ao dono (QF-002): trazer só o que o kit ganhou depois da versão gravada no
+  kit.json do projeto, com o campo `desde` na instância. Esse refinamento está NÃO CONFERIDO: o protótipo traz toda
+  instância que falta.
+- Fixtures do atualizar.test.py e da caracterização ajustados à saída nova; portão 88 verdes fora o codificacao.
+
+== remover-sobras.patch: o remover leva o settings.json só do kit e o __pycache__ (5 arquivos, +349/-7)
+- instalador/remocao.py: _bytecode (o __pycache__ de uma pasta do kit que esvazia) e so_do_kit (o settings.json cujo
+  resto, tirado o que é do kit, é o que a versão do kit no histórico deixa); instalador/acoes.py ganha 13 linhas.
+  Decisão do executor: comparar com o histórico do kit, com o settings sem o kit dos dois lados.
+- Hooks: trava-escrita.py liga sys.dont_write_bytecode; trava-frente.py roda o miolo com `python3 -B`.
+- tests/remocao-sobras.test.py: 20 casos, vermelhos no código de antes, com os 2 mutantes no próprio teste.
+- Pacote: a sobra de .claude/settings.json some nos 12 cenários atualizados (minimo: sobra 1 para 0; recomendado: 2
+  para 1); o __pycache__ some (conferido com find, porque a árvore do harness pula o __pycache__).
+- MUDANÇA DE COMPORTAMENTO: o remover passa a apagar o settings.json antigo que só tem texto do kit, e o __pycache__
+  das pastas do kit. O settings.json com edição do projeto fica, como hoje.
+- NÃO tratado: o .gitignore vazio do perfil recomendado e a pasta docs/ vazia (achado A6, sem patch).
+- Portão 88 verdes fora o codificacao.

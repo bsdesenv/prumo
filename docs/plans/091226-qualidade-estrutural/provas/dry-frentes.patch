@@ -1,0 +1,496 @@
+diff --git a/pecas/scripts/frentes/assumir.sh b/pecas/scripts/frentes/assumir.sh
+index 2ae14db..ea6205f 100644
+--- a/pecas/scripts/frentes/assumir.sh
++++ b/pecas/scripts/frentes/assumir.sh
+@@ -41,6 +41,12 @@ export GIT_TERMINAL_PROMPT
+ 
+ AQUI=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+ SCRIPTS=$(CDPATH= cd -- "$AQUI/.." && pwd -P)
++[ -f "$AQUI/comum.sh" ] || {
++  echo "assumir.sh: falta o comum.sh ao lado dele; atualize o prumo por inteiro." >&2
++  exit 2
++}
++# shellcheck source=comum.sh
++. "$AQUI/comum.sh"
+ VALIDADOR="$SCRIPTS/verificar-plano.sh"
+ CASCA="$SCRIPTS/frentes.sh"
+ TMP=""
+@@ -125,11 +131,7 @@ TMP=$(mktemp -d "${TMPDIR:-/tmp}/prumo-assumir.XXXXXX") || exit 1
+ TMP=$(CDPATH= cd -- "$TMP" && pwd -P)
+ 
+ # A branch de integração: `integracao:` do convencoes.md (padrão desenv).
+-INTEG=""
+-if [ -f "$RAIZ/spec/convencoes.md" ]; then
+-  INTEG=$(awk '/^integracao:/ { sub(/^integracao:[ \t]*/, ""); sub(/[ \t\r]+$/, ""); print; exit }' "$RAIZ/spec/convencoes.md")
+-fi
+-{ [ -n "$INTEG" ] && [ "$INTEG" != "-" ]; } || INTEG=desenv
++INTEG=$(integracao_de "$RAIZ")
+ 
+ # Onde os scripts moram a partir da raiz (spec/_fontes, ou pecas/scripts no kit). Vazio quando estão
+ # fora do repositório: então o gerador usa os de fora, e o caminho sai absoluto.
+diff --git a/pecas/scripts/frentes/assumir.test.sh b/pecas/scripts/frentes/assumir.test.sh
+index d0667aa..628d232 100644
+--- a/pecas/scripts/frentes/assumir.test.sh
++++ b/pecas/scripts/frentes/assumir.test.sh
+@@ -580,6 +580,25 @@ confere integracao-main "$(git -C "$O" rev-parse refs/heads/desenv)" "$antes"
+ confere integracao-main "$wts" "$(wts_de "$C")"
+ confere integracao-main "" "$(vazio_tmp)"
+ 
++# ---- integracao-neutra: `-`, linha sem valor e outra linha valem desenv (a main existe e não é usada) ----
++for v in traco vazio outra; do
++  caso "integ-$v" Ana ana@exemplo.test
++  git -C "$O" branch main desenv
++  mkdir -p "$C/spec"
++  case $v in
++    traco) printf '## Commit e release\n\nintegracao: -\n' ;;
++    vazio) printf '## Commit e release\n\nintegracao:\n' ;;
++    outra) printf '## Commit e release\n\nci: verde\n' ;;
++  esac > "$C/spec/convencoes.md"
++  antes=$(sha_de "$O")
++  antes_main=$(git -C "$O" rev-parse refs/heads/main)
++  saida=$(assumir "$C" "$P.1")
++  confere "integracao-neutra-$v" 0 "$?"
++  contem "integracao-neutra-$v" "# Prompt da frente $P.1" "$saida"
++  confere "integracao-neutra-$v" 1 "$(git -C "$O" rev-list --count "$antes..$(sha_de "$O")")"
++  confere "integracao-neutra-$v" "$antes_main" "$(git -C "$O" rev-parse refs/heads/main)"
++done
++
+ # ---- hook-em-pasta-ignorada: os hooks do checkout principal valem no worktree temporário ----
+ caso hookpasta Ana ana@exemplo.test
+ mkdir -p "$C/hooks-locais"
+diff --git a/pecas/scripts/frentes/comum.sh b/pecas/scripts/frentes/comum.sh
+new file mode 100644
+index 0000000..b9e5463
+--- /dev/null
++++ b/pecas/scripts/frentes/comum.sh
+@@ -0,0 +1,29 @@
++#!/bin/sh
++# As regras que mais de um módulo do frentes.sh usa, numa fonte só. É biblioteca: quem a carrega (`.`)
++# recebe as funções e nada mais. O arquivo só define funções: não muda o ambiente, não arma trap, não
++# grava variável de quem o carrega (só o `rel` lê $RAIZ), e por isso pode ser lido de qualquer módulo, sem a guarda
++# que o indice.sh pede. Ele vai ao projeto junto com a pasta frentes/ (uma entrada só no maquina.json).
++#
++#   integracao_de <raiz>   imprime a branch de integração: a linha `integracao:` do
++#                          <raiz>/spec/convencoes.md (a primeira vale, sem espaço nas pontas nem CR);
++#                          `-`, linha sem valor, linha ausente e arquivo ausente valem `desenv`.
++#   rel <caminho>          o caminho a partir de $RAIZ, quando o arquivo está sob ela; senão, o próprio.
++#
++# POSIX sh (dash e o bash 3.2 do macOS). As funções usam só variáveis com prefixo `_c_`, que o módulo
++# que carrega não usa.
++
++integracao_de() {
++  _c_v=""
++  if [ -f "$1/spec/convencoes.md" ]; then
++    _c_v=$(awk '/^integracao:/ { sub(/^integracao:[ \t]*/, ""); sub(/[ \t\r]+$/, ""); print; exit }' "$1/spec/convencoes.md")
++  fi
++  { [ -n "$_c_v" ] && [ "$_c_v" != "-" ]; } || _c_v=desenv
++  printf '%s\n' "$_c_v"
++}
++
++rel() {
++  case $1 in
++    "$RAIZ"/*) printf '%s' "${1#"$RAIZ"/}" ;;
++    *) printf '%s' "$1" ;;
++  esac
++}
+diff --git a/pecas/scripts/frentes/comum.test.sh b/pecas/scripts/frentes/comum.test.sh
+new file mode 100644
+index 0000000..71b7a76
+--- /dev/null
++++ b/pecas/scripts/frentes/comum.test.sh
+@@ -0,0 +1,105 @@
++#!/bin/sh
++# Harness da biblioteca comum.sh do frentes.sh: a branch de integração e o caminho a partir da raiz.
++#
++# Parte 1: integracao_de nos quatro casos (com valor, com `-`, sem a linha, sem o arquivo) e nas bordas
++# (linha sem valor, espaço e CR nas pontas, a primeira linha vale). Parte 2: carregar o comum.sh não
++# muda o ambiente de quem o carrega (variáveis, traps, opções). Parte 3: todo módulo que usa a regra
++# a carrega e não guarda cópia dela, e a falta do comum.sh sai 2 com a ordem de atualizar. Nomes
++# fictícios, nada de rede, pasta mktemp.
++#
++# Uso: sh pecas/scripts/frentes/comum.test.sh
++
++set -u
++DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
++COMUM=$DIR/comum.sh
++
++T=$(mktemp -d "${TMPDIR:-/tmp}/prumo-comum-test.XXXXXX") || exit 1
++T=$(CDPATH= cd -- "$T" && pwd -P)
++trap 'rm -rf "$T"' EXIT
++trap 'exit 1' HUP INT TERM
++
++passou=0
++falhou=0
++falhas=""
++ok() { passou=$((passou + 1)); }
++falha() {
++  falhou=$((falhou + 1))
++  falhas="${falhas}  FALHA $1: $2
++"
++}
++confere() {
++  if [ "$2" = "$3" ]; then ok; else falha "$1" "esperado [$2], obtido [$3]"; fi
++}
++
++# integ <raiz>: o que o integracao_de imprime, lido num sh novo.
++integ() {
++  sh -c '. "$1"; integracao_de "$2"' sh "$COMUM" "$1"
++}
++# com_linha <caso> <conteúdo do convencoes.md> <esperado>
++com_conteudo() {
++  d=$T/$1
++  mkdir -p "$d/spec"
++  printf '%b' "$2" > "$d/spec/convencoes.md"
++  confere "integracao-$1" "$3" "$(integ "$d")"
++}
++
++# ---- os quatro casos ----
++com_conteudo valor '## Commit e release\n\nintegracao: main\n' main
++com_conteudo traco '## Commit e release\n\nintegracao: -\n' desenv
++com_conteudo sem-linha '## Commit e release\n\nci: verde\n' desenv
++mkdir -p "$T/sem-arquivo"
++confere integracao-sem-arquivo desenv "$(integ "$T/sem-arquivo")"
++mkdir -p "$T/sem-spec"
++confere integracao-sem-spec desenv "$(integ "$T/sem-spec")"
++
++# ---- as bordas ----
++com_conteudo sem-valor 'integracao:\n' desenv
++com_conteudo so-espaco 'integracao:   \n' desenv
++com_conteudo pontas 'integracao:   producao \t \n' producao
++com_conteudo cr 'integracao: main\r\n' main
++com_conteudo primeira 'integracao: main\nintegracao: producao\n' main
++com_conteudo traco-e-depois 'integracao: -\nintegracao: main\n' desenv
++com_conteudo recuada '  integracao: main\n' desenv
++com_conteudo com-barra 'integracao: release/1.0\n' release/1.0
++
++# ---- rel ----
++r=$(sh -c '. "$1"; RAIZ=/a/b; rel /a/b/c/d; printf "|"; rel /a/bc/d; printf "|"; rel /a/b' sh "$COMUM")
++confere rel-sob-a-raiz-e-fora "c/d|/a/bc/d|/a/b" "$r"
++
++# ---- carregar não muda o ambiente ----
++amb=$(sh -c '
++  RAIZ=/x; INTEG=abc; TMP=/t; AQUI=/q; v=vv; p=pp; sub=ss
++  trap "echo saiu" EXIT
++  set -u
++  . "$1"
++  integracao_de "$2" > /dev/null
++  [ "$RAIZ$INTEG$TMP$AQUI$v$p$sub" = "/xabc/t/qvvppss" ] && echo variaveis-iguais
++' sh "$COMUM" "$T/valor")
++visto=$(printf '%s\n' "$amb" | tr '\n' ' ')
++confere carregar-nao-muda-variaveis-nem-trap "variaveis-iguais saiu " "$visto"
++# o corpo só tem definições: nada executável fora das duas funções
++fora=$(awk '/^[a-z_]+\(\) \{$/ { dentro = 1; next } dentro && /^}$/ { dentro = 0; next } !dentro && !/^#/ && !/^$/ { print }' "$COMUM")
++confere comum-so-define-funcoes "" "$fora"
++
++# ---- cada módulo carrega a biblioteca e não guarda cópia da regra ----
++for m in assumir comunicados prompts readme registro indice; do
++  grep -q '^\. "\$AQUI/comum.sh"$' "$DIR/$m.sh" && ok || falha "usa-comum-$m" "não carrega o comum.sh"
++  if grep -q '\^integracao:' "$DIR/$m.sh"; then falha "sem-copia-$m" "ainda lê a linha integracao: por conta própria"; else ok; fi
++done
++for m in prompts readme; do
++  if grep -q '^rel() {' "$DIR/$m.sh"; then falha "sem-rel-$m" "ainda define o rel"; else ok; fi
++done
++
++# ---- sem o comum.sh ao lado: sai 2, com a ordem de atualizar ----
++mkdir -p "$T/sem-comum"
++for m in assumir comunicados prompts readme registro indice; do
++  cp "$DIR/$m.sh" "$T/sem-comum/$m.sh"
++  saida=$(cd "$T" && sh "$T/sem-comum/$m.sh" x 2>&1)
++  confere "sem-comum-$m" 2 "$?"
++  case $saida in *"falta o comum.sh ao lado dele; atualize o prumo por inteiro."*) ok ;; *) falha "sem-comum-$m" "sem a ordem: [$saida]" ;; esac
++done
++
++printf '%d caso(s): %d passaram, %d falharam\n' "$((passou + falhou))" "$passou" "$falhou"
++[ "$falhou" -eq 0 ] && exit 0
++printf '%s' "$falhas"
++exit 1
+diff --git a/pecas/scripts/frentes/comunicados.sh b/pecas/scripts/frentes/comunicados.sh
+index 16e861c..77203b7 100644
+--- a/pecas/scripts/frentes/comunicados.sh
++++ b/pecas/scripts/frentes/comunicados.sh
+@@ -31,6 +31,12 @@ export LC_ALL
+ 
+ AQUI=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+ SCRIPTS=$(CDPATH= cd -- "$AQUI/.." && pwd -P)
++[ -f "$AQUI/comum.sh" ] || {
++  echo "comunicados.sh: falta o comum.sh ao lado dele; atualize o prumo por inteiro." >&2
++  exit 2
++}
++# shellcheck source=comum.sh
++. "$AQUI/comum.sh"
+ VALIDADOR="$SCRIPTS/verificar-plano.sh"
+ CASCA="$SCRIPTS/frentes.sh"
+ TMP=""
+@@ -101,11 +107,7 @@ esac
+ DATA="$(printf '%s' "$AGORA" | cut -c1-2)/$(printf '%s' "$AGORA" | cut -c3-4)/20$(printf '%s' "$AGORA" | cut -c5-6)"
+ 
+ # A branch de integração: `integracao:` do convencoes.md (padrão desenv).
+-INTEG=""
+-if [ -f "$RAIZ/spec/convencoes.md" ]; then
+-  INTEG=$(awk '/^integracao:/ { sub(/^integracao:[ \t]*/, ""); sub(/[ \t\r]+$/, ""); print; exit }' "$RAIZ/spec/convencoes.md")
+-fi
+-{ [ -n "$INTEG" ] && [ "$INTEG" != "-" ]; } || INTEG=desenv
++INTEG=$(integracao_de "$RAIZ")
+ 
+ # ---- a frente da sessão, pelo frentes.sh frente (item 3 de ## Contratos) ----
+ R_PLANO=""
+diff --git a/pecas/scripts/frentes/frentes.test.sh b/pecas/scripts/frentes/frentes.test.sh
+index 01f9ba2..6c46130 100644
+--- a/pecas/scripts/frentes/frentes.test.sh
++++ b/pecas/scripts/frentes/frentes.test.sh
+@@ -510,6 +510,29 @@ confere comunicar-com-ref-main 0 "$?"
+ frentes "$R" comunicar --fechado "C-051226-1000-$P.2" "com a main" > /dev/null
+ confere comunicar-com-ref-main 0 "$?"
+ 
++# ---- comunicar-integracao-neutra: `-`, linha sem valor, outra linha e sem o arquivo valem desenv ----
++for v in traco vazio outra sem; do
++  R=$T/c11-$v
++  novo_repo "$R" Ana
++  SEMENTE="- **C-051226-1000-$P.2 → $P.1:** @abc1234 semente"
++  vivo 2 pendente pendente pendente > "$R/docs/plans/$P.md"
++  SEMENTE=""
++  mkdir -p "$R/spec"
++  case $v in
++    traco) printf '## Commit e release\n\nintegracao: -\n' > "$R/spec/convencoes.md" ;;
++    vazio) printf '## Commit e release\n\nintegracao:\n' > "$R/spec/convencoes.md" ;;
++    outra) printf '## Commit e release\n\nci: verde\n' > "$R/spec/convencoes.md" ;;
++  esac
++  commitar "$R" "plano"
++  frentes "$R" frente "$P" 1 > /dev/null
++  PRUMO_AGORA=$AG
++  origin_de "$R"
++  frentes "$R" comunicar "$P.2" "com a desenv" > /dev/null
++  confere "comunicar-integracao-neutra-$v" 0 "$?"
++  frentes "$R" comunicar --mesmo "C-051226-1000-$P.2" "com a desenv" > /dev/null
++  confere "comunicar-integracao-neutra-$v" 0 "$?"
++done
++
+ # ---- comunicar-relogio: sem PRUMO_AGORA o id vem do relógio da máquina ----
+ R=$T/c12
+ montar "$R" 2
+diff --git a/pecas/scripts/frentes/indice.sh b/pecas/scripts/frentes/indice.sh
+index ae3c237..5e076c9 100644
+--- a/pecas/scripts/frentes/indice.sh
++++ b/pecas/scripts/frentes/indice.sh
+@@ -37,6 +37,12 @@ export LC_ALL
+ 
+ AQUI=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+ SCRIPTS=$(CDPATH= cd -- "$AQUI/.." && pwd -P)
++[ -f "$AQUI/comum.sh" ] || {
++  echo "indice.sh: falta o comum.sh ao lado dele; atualize o prumo por inteiro." >&2
++  exit 2
++}
++# shellcheck source=comum.sh
++. "$AQUI/comum.sh"
+ VALIDADOR="$SCRIPTS/verificar-plano.sh"
+ CASCA="$SCRIPTS/frentes.sh"
+ TMP=""
+@@ -54,13 +60,9 @@ preparar() {
+   RAIZ=$(git rev-parse --show-toplevel 2> /dev/null) && RAIZ=$(CDPATH= cd -- "$RAIZ" && pwd -P) || exit 0
+   cd "$RAIZ" || exit 0
+   TMP=$(mktemp -d "${TMPDIR:-/tmp}/prumo-indice.XXXXXX") || exit 1
+-  # `integracao:` do convencoes.md (padrão desenv; `-` vale como sem a linha).
+-  v=""
+-  if [ -f "$RAIZ/spec/convencoes.md" ]; then
+-    v=$(awk '/^integracao:/ { sub(/^integracao:[ \t]*/, ""); sub(/[ \t\r]+$/, ""); print; exit }' "$RAIZ/spec/convencoes.md")
+-  fi
+-  { [ -n "$v" ] && [ "$v" != "-" ]; } || v=desenv
+-  INTEG=$v
++  # INTEG é lido por quem carrega este arquivo (faixa.sh, ci.sh, pode-sair.sh).
++  # shellcheck disable=SC2034
++  INTEG=$(integracao_de "$RAIZ")
+ }
+ 
+ # O caminho de uma entrada do git deste checkout (por worktree), sempre absoluto.
+diff --git a/pecas/scripts/frentes/indice.test.sh b/pecas/scripts/frentes/indice.test.sh
+index 23a2bed..92b3cef 100644
+--- a/pecas/scripts/frentes/indice.test.sh
++++ b/pecas/scripts/frentes/indice.test.sh
+@@ -793,6 +793,29 @@ saida=$(frentes "$R" faixa)
+ confere faixa-integracao-padrao 1 "$?"
+ confere faixa-integracao-padrao "$(m_da src/relatorio/extra.ts "$P.2" "$P" T-003)" "$saida"
+ 
++# ---- faixa-integracao-neutra: `-` e linha sem valor valem desenv, como sem a linha ----
++for v in traco vazio; do
++  R=$T/g3-$v
++  montar "$R"
++  git -C "$R" push -q origin HEAD:refs/heads/main 2> /dev/null
++  case $v in
++    traco) printf '## Commit e release\n\nintegracao: -\n' > "$R/spec/convencoes.md" ;;
++    vazio) printf '## Commit e release\n\nintegracao:\n' > "$R/spec/convencoes.md" ;;
++  esac
++  frentes "$R" frente "$P" 1 > /dev/null
++  commit_de "$R" "T-003 relatório" src/relatorio/relatorio.ts
++  git -C "$R" push -q origin HEAD:refs/heads/desenv 2> /dev/null
++  git -C "$R" fetch -q origin 2> /dev/null
++  git -C "$R" branch -q --set-upstream-to=origin/main > /dev/null 2>&1
++  saida=$(frentes "$R" faixa)
++  confere "faixa-integracao-neutra-$v" 0 "$?"
++  confere "faixa-integracao-neutra-$v" "" "$saida"
++  commit_de "$R" "T-003 de novo" src/relatorio/extra.ts
++  saida=$(frentes "$R" faixa)
++  confere "faixa-integracao-neutra-$v" 1 "$?"
++  confere "faixa-integracao-neutra-$v" "$(m_da src/relatorio/extra.ts "$P.2" "$P" T-003)" "$saida"
++done
++
+ # ---- faixa-desenv-atrasada: a branch sem upstream, com a desenv local atrasada, não pega o integrado ----
+ R=$T/h1
+ montar "$R"
+diff --git a/pecas/scripts/frentes/prompts.sh b/pecas/scripts/frentes/prompts.sh
+index 5e17be8..81643de 100644
+--- a/pecas/scripts/frentes/prompts.sh
++++ b/pecas/scripts/frentes/prompts.sh
+@@ -32,6 +32,12 @@ export LC_ALL
+ 
+ AQUI=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+ SCRIPTS=$(CDPATH= cd -- "$AQUI/.." && pwd -P)
++[ -f "$AQUI/comum.sh" ] || {
++  echo "prompts.sh: falta o comum.sh ao lado dele; atualize o prumo por inteiro." >&2
++  exit 2
++}
++# shellcheck source=comum.sh
++. "$AQUI/comum.sh"
+ VALIDADOR="$SCRIPTS/verificar-plano.sh"
+ TMP=""
+ trap '[ -n "$TMP" ] && rm -rf "$TMP"' EXIT
+@@ -95,22 +101,11 @@ case $alvo in
+ esac
+ cd "$RAIZ" || exit 1
+ 
+-# Caminho a partir da raiz, quando o arquivo está sob ela.
+-rel() {
+-  case $1 in
+-    "$RAIZ"/*) printf '%s' "${1#"$RAIZ"/}" ;;
+-    *) printf '%s' "$1" ;;
+-  esac
+-}
+ FRENTES_REL=$(rel "$SCRIPTS/frentes.sh")
+ VALIDADOR_REL=$(rel "$VALIDADOR")
+ 
+ # `integracao:` do convencoes.md (padrão desenv).
+-INTEG=""
+-if [ -f "$RAIZ/spec/convencoes.md" ]; then
+-  INTEG=$(awk '/^integracao:/ { sub(/^integracao:[ \t]*/, ""); sub(/[ \t\r]+$/, ""); print; exit }' "$RAIZ/spec/convencoes.md")
+-fi
+-{ [ -n "$INTEG" ] && [ "$INTEG" != "-" ]; } || INTEG=desenv
++INTEG=$(integracao_de "$RAIZ")
+ 
+ # Acha o plano pelo nome (docs/plans/<nome>.md ou spec/features/<nome>.md); vazio se não existe.
+ achar_plano() {
+diff --git a/pecas/scripts/frentes/prompts.test.sh b/pecas/scripts/frentes/prompts.test.sh
+index e6c9fcd..1f1caf4 100644
+--- a/pecas/scripts/frentes/prompts.test.sh
++++ b/pecas/scripts/frentes/prompts.test.sh
+@@ -686,6 +686,20 @@ gera_com_integ master
+ sed 's/master/main/g' "$T/integ/$PASTA/frente-1/prompt.md" > "$T/prompt-master-main.md"
+ if cmp -s "$T/prompt-master-main.md" "$T/prompt-main.md"; then ok; else falha molde-integracao-main "o master normalizado não dá o byte do main"; fi
+ 
++# `-`, linha sem valor, outra linha e sem o arquivo valem desenv: o mesmo byte do prompt de desenv.
++for v in "-" ""; do
++  gera_com_integ "$v"
++  if cmp -s "$T/prompt-desenv.md" "$T/integ/$PASTA/frente-1/prompt.md"; then ok; else falha integracao-neutra "integracao: '$v' não deu o byte do desenv"; fi
++done
++gera_com_integ desenv
++printf '## Commit e release\n\nci: verde\n' > "$T/integ/spec/convencoes.md"
++frentes "$T/integ" prompts "$P" > /dev/null
++if cmp -s "$T/prompt-desenv.md" "$T/integ/$PASTA/frente-1/prompt.md"; then ok; else falha integracao-neutra "a outra linha não deu o byte do desenv"; fi
++gera_com_integ desenv
++rm -f "$T/integ/spec/convencoes.md"
++frentes "$T/integ" prompts "$P" > /dev/null
++if cmp -s "$T/prompt-desenv.md" "$T/integ/$PASTA/frente-1/prompt.md"; then ok; else falha integracao-neutra "sem o arquivo não deu o byte do desenv"; fi
++
+ # ---- plano-ignorado e conferir-plano-ignorado: o plano, ou só a pasta, fora do git ----
+ for ign in "docs/plans/$P.md" "docs/plans/$P/"; do
+   R=$T/ignorado
+diff --git a/pecas/scripts/frentes/readme.sh b/pecas/scripts/frentes/readme.sh
+index 54645ff..e664438 100644
+--- a/pecas/scripts/frentes/readme.sh
++++ b/pecas/scripts/frentes/readme.sh
+@@ -22,6 +22,12 @@ export LC_ALL
+ 
+ AQUI=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+ SCRIPTS=$(CDPATH= cd -- "$AQUI/.." && pwd -P)
++[ -f "$AQUI/comum.sh" ] || {
++  echo "readme.sh: falta o comum.sh ao lado dele; atualize o prumo por inteiro." >&2
++  exit 2
++}
++# shellcheck source=comum.sh
++. "$AQUI/comum.sh"
+ VALIDADOR="$SCRIPTS/verificar-plano.sh"
+ TMP=""
+ trap '[ -n "$TMP" ] && rm -rf "$TMP"' EXIT
+@@ -47,13 +53,6 @@ fi
+ 
+ TMP=$(mktemp -d "${TMPDIR:-/tmp}/prumo-readme.XXXXXX") || exit 1
+ 
+-# Caminho a partir da raiz, quando o arquivo está sob ela.
+-rel() {
+-  case $1 in
+-    "$RAIZ"/*) printf '%s' "${1#"$RAIZ"/}" ;;
+-    *) printf '%s' "$1" ;;
+-  esac
+-}
+ FRENTES_REL=$(rel "$SCRIPTS/frentes.sh")
+ PLANO_REL=$(rel "$PLANO_ABS")
+ PLANO=$(basename -- "$PLANO_ABS")
+diff --git a/pecas/scripts/frentes/registro.sh b/pecas/scripts/frentes/registro.sh
+index c40495b..61b0c14 100644
+--- a/pecas/scripts/frentes/registro.sh
++++ b/pecas/scripts/frentes/registro.sh
+@@ -21,6 +21,12 @@ export LC_ALL
+ 
+ AQUI=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+ SCRIPTS=$(CDPATH= cd -- "$AQUI/.." && pwd -P)
++[ -f "$AQUI/comum.sh" ] || {
++  echo "registro.sh: falta o comum.sh ao lado dele; atualize o prumo por inteiro." >&2
++  exit 2
++}
++# shellcheck source=comum.sh
++. "$AQUI/comum.sh"
+ VALIDADOR="$SCRIPTS/verificar-plano.sh"
+ TMP=""
+ trap '[ -n "$TMP" ] && rm -rf "$TMP"' EXIT
+@@ -84,11 +90,7 @@ case $REG in
+ esac
+ 
+ # `integracao:` do convencoes.md (padrão desenv).
+-INTEG=""
+-if [ -f "$RAIZ/spec/convencoes.md" ]; then
+-  INTEG=$(awk '/^integracao:/ { sub(/^integracao:[ \t]*/, ""); sub(/[ \t\r]+$/, ""); print; exit }' "$RAIZ/spec/convencoes.md")
+-fi
+-{ [ -n "$INTEG" ] && [ "$INTEG" != "-" ]; } || INTEG=desenv
++INTEG=$(integracao_de "$RAIZ")
+ 
+ # Argumento do plano, já resolvido contra o diretório de quem chamou (antes do cd).
+ arg_plano=""
+diff --git a/pecas/scripts/frentes/registro.test.sh b/pecas/scripts/frentes/registro.test.sh
+index c1932b7..efa2027 100644
+--- a/pecas/scripts/frentes/registro.test.sh
++++ b/pecas/scripts/frentes/registro.test.sh
+@@ -340,6 +340,26 @@ confere registro-de-ex-dono-main "frente $P.1 está com Ana" "$saida"
+ frentes "$R" frente > /dev/null
+ confere registro-de-ex-dono-main 1 "$?"
+ 
++# ---- registro-de-ex-dono-neutra: `-`, linha sem valor, outra linha e sem o arquivo valem desenv ----
++for v in traco vazio outra sem; do
++  R=$T/r10-$v
++  novo_repo "$R" Caio
++  mkdir -p "$R/spec"
++  case $v in
++    traco) printf '## Commit e release\n\nintegracao: -\n' > "$R/spec/convencoes.md" ;;
++    vazio) printf '## Commit e release\n\nintegracao:\n' > "$R/spec/convencoes.md" ;;
++    outra) printf '## Commit e release\n\nci: verde\n' > "$R/spec/convencoes.md" ;;
++  esac
++  plano_md 2 pendente pendente pendente Ana > "$R/docs/plans/$P.md"
++  commitar "$R" "plano com Ana"
++  git init -q --bare "$T/origin-r10-$v.git"
++  git -C "$R" remote add origin "$T/origin-r10-$v.git"
++  git -C "$R" push -q origin HEAD:refs/heads/desenv 2> /dev/null
++  git -C "$R" fetch -q origin 2> /dev/null
++  saida=$(frentes "$R" frente "$P" 1)
++  confere "registro-de-ex-dono-neutra-$v" "frente $P.1 está com Ana" "$saida"
++done
++
+ # ---- a marca lido sobrevive a regravar a mesma frente ----
+ R=$T/r8
+ novo_repo "$R" Ana

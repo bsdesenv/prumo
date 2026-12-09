@@ -1,0 +1,247 @@
+diff --git a/atualizar.py b/atualizar.py
+index ff0ef9b..c07f811 100755
+--- a/atualizar.py
++++ b/atualizar.py
+@@ -179,13 +179,8 @@ def kit_json_invalido(caminho):
+     return None
+ 
+ 
+-def main(argv=None, resultado=None):
+-    """argv como o da linha de comando (None: sys.argv). Quem chama no mesmo processo, como o
+-    instalar, passa um dict em resultado, e o main o preenche com o que a saida diz em texto:
+-    {"codigo", "aplicadas", "pendentes": [{"estado", "caminho"}], "avisos": [str], "motivo"}."""
+-    if resultado is None:
+-        resultado = {}
+-    resultado.update(codigo=1, aplicadas=0, pendentes=[], avisos=[], motivo=None)
++def ler_argumentos(argv):
++    """Os argumentos da linha de comando; --trocar e --aceitar ligam o --aplicar."""
+     ap = argparse.ArgumentParser(
+         prog="prumo atualizar",
+         description="Compara as peças do kit no projeto com as do kit e, com --aplicar, traz as novas. "
+@@ -203,15 +198,29 @@ def main(argv=None, resultado=None):
+     a = ap.parse_args(argv)
+     if a.trocar or a.aceitar:  # escolher trocar ja e escolher escrever
+         a.aplicar = True
+-    proj = os.path.realpath(a.projeto)
+-    arq_versao = os.path.join(proj, "spec", "_fontes", "kit.json")
++    return a
++
++
++def kit_json_lido(arq_versao):
++    """O kit.json do projeto como dict; vazio se falta ou nao se le."""
++    try:
++        with open(arq_versao, encoding="utf-8") as f:
++            dados = json.load(f)
++    except (OSError, ValueError):
++        dados = {}
++    return dados
++
++
++
++def validar_entrada(arq_versao, resultado):
++    """(codigo, versao): 1 e o motivo no resultado se o kit.json ou o pacote barra; senao (None, versao)."""
+     invalido = kit_json_invalido(arq_versao)
+     if invalido:  # antes de carregar e de qualquer acao: o arquivo ilegivel nao se regrava
+         resultado["motivo"] = "o kit.json " + invalido
+         print(f"atualizar: o {arq_versao} {invalido}: corrija ou apague o arquivo e rode de novo",
+               file=sys.stderr)
+         print("  roteiro: " + problemas_mod.dica("kit-json-invalido"), file=sys.stderr)
+-        return 1
++        return 1, None
+     versao = versao_mod.do_kit(KIT)  # a mesma regra do instalar e do remover
+     if not GIT and not fonte.pacote():  # sem o historico nao ha defasada: diagnosticar assim enganaria
+         resultado["motivo"] = "pacote incompleto: falta historico/pecas.json ou o version do package.json"
+@@ -219,18 +228,12 @@ def main(argv=None, resultado=None):
+         print("           reinstalar pela versao fixada (npx @bsdesenv/prumo@X.Y.Z, como na doc), ou rodar o "
+               "atualizar.py de um clone do prumo")
+         print("  roteiro: " + problemas_mod.dica("pacote-incompleto"))
+-        return 1
++        return 1, None
++    return None, versao
+ 
+-    def carregar():
+-        try:
+-            with open(arq_versao, encoding="utf-8") as f:
+-                dados = json.load(f)
+-        except (OSError, ValueError):
+-            dados = {}
+-        return dados
+ 
+-    gravado = carregar()
+-    enfeita, ui_mod = em_tty()
++def abrir_fio(a, proj, arq_versao, versao, gravado, enfeita, ui_mod):
++    """O topo do fio e a pergunta das escolhas; devolve o kit.json relido, que o instalar pode ter gravado."""
+     if enfeita and ui_mod is not None:  # o topo do fio e o projeto conferido, antes de qualquer pergunta
+         print(ui_mod.linha_de_abertura(versao, "atualização"))
+         print(ui_mod.trilho())
+@@ -244,7 +247,12 @@ def main(argv=None, resultado=None):
+         sys.stdout.flush()
+     if (a.aplicar or a.escolhas) and em_terminal() and os.path.isdir(os.path.dirname(arq_versao)):
+         escolhas_na_atualizacao(proj, gravado)  # o instalar grava o kit.json: relê-se abaixo
+-        gravado = carregar()
++        gravado = kit_json_lido(arq_versao)
++    return gravado
++
++
++def diagnosticar_projeto(a, proj, arq_versao, versao, gravado, enfeita, ui_mod):
++    """(antes, itens, parados): o kit.json como estava, o diagnostico das pecas e a linha do projeto e das escolhas."""
+     antes = json.dumps(gravado, sort_keys=True)
+     itens, parados = diagnosticar(proj, gravado)
+     if not (enfeita and ui_mod is not None):
+@@ -253,6 +261,11 @@ def main(argv=None, resultado=None):
+         rotulo = "escolhas  "
+         texto = linha_escolhas(proj, gravado)
+         imprimir_detalhe("  " + rotulo, texto[len(rotulo):], ui_mod)
++    return antes, itens, parados
++
++
++def barrar_kit_sujo(a, resultado, ui_mod):
++    """1 se o --aplicar nao pode correr (kit sujo ou nao conferido), dizendo o motivo; senao None."""
+     try:
+         suja = (sujas() if GIT else alteradas()) if a.aplicar else []
+     except (OSError, ValueError, KeyError) as e:  # sem saber se o kit esta limpo, nao aplica
+@@ -286,7 +299,11 @@ def main(argv=None, resultado=None):
+         imprimir_detalhe("                ", "roteiro: " + problemas_mod.dica("kit-sujo"), ui_mod)
+         resultado["motivo"] = "kit alterado: " + ", ".join(suja)
+         return 1
+-    pendente, avisos = [], []
++    return None
++
++
++def decidir_e_aplicar(a, proj, itens, parados, gravado, avisos, enfeita, ui_mod, resultado):
++    """(codigo, feitos, parados, lacunas): a escolha de cada editada e sobra e, com --aplicar, a troca; 130 se cancelado."""
+     escolhiveis = {nome(proj, i["destino"]) for i in itens if i["estado"] in ("editada", "sobra")}
+     for dado in a.trocar:
+         if nome(proj, os.path.normpath(os.path.join(proj, os.path.expanduser(dado)))) not in escolhiveis \
+@@ -294,6 +311,7 @@ def main(argv=None, resultado=None):
+             avisos.append(f"--trocar {dado}: não é peça editada nem sobra do kit neste projeto")
+             imprimir_detalhe("  erro      ", avisos[-1], ui_mod)
+     lacunas = []
++    feitos = 0
+     if a.aplicar:
+         try:
+             decidir(proj, itens, a.aceitar, a.trocar)
+@@ -304,12 +322,17 @@ def main(argv=None, resultado=None):
+             else:
+                 print("\natualizar: cancelado nas perguntas; nada foi trocado", file=sys.stderr)
+             resultado.update(codigo=130, motivo="cancelado nas perguntas")
+-            return 130
++            return 130, feitos, parados, lacunas
+         feitos, parados, _, escritos = aplicar(proj, itens, gravado, ui_mod)
+         lacunas = com_lacunas(escritos)
+         resultado["aplicadas"] = feitos
+         if not (enfeita and ui_mod is not None):  # no fio, o diagnóstico já conta as aplicadas
+             imprimir_detalhe("  aplicado: ", f"{feitos} peca(s)", ui_mod)
++    return None, feitos, parados, lacunas
++
++
++def relatar_estados(a, proj, itens, parados, feitos, enfeita, ui_mod):
++    """O resumo do fio e uma linha por peca fora de dia, as retiradas, a contagem e o roteiro."""
+     if enfeita and ui_mod is not None:
+         imprimir_resumo_tty(ui_mod, itens, feitos if a.aplicar else 0, a.aplicar)
+     for estado in ORDEM:
+@@ -361,6 +384,10 @@ def main(argv=None, resultado=None):
+                          problemas_mod.dica(ids[0] if len(ids) == 1 else None), ui_mod)
+         if len(ids) > 1:
+             imprimir_detalhe("            ", "ids: " + ", ".join(ids), ui_mod)
++
++
++def ajustar_pecas(a, proj, itens, gravado, pendente, avisos, ui_mod):
++    """Features, instancias, hooks e allows; acrescenta em pendente e avisos, no lugar (+= de lista)."""
+     for rel, feito in migrar_features(proj, a.aplicar):
+         if feito:
+             imprimir_detalhe("  migrar    ", f"{rel}: devs: 1 (grafo sem a pergunta de devs: um dev, "
+@@ -395,6 +422,10 @@ def main(argv=None, resultado=None):
+         for linha in linhas:
+             imprimir_detalhe("  ajuste    ", f".claude/settings.json: {linha}", ui_mod)
+         avisos += pendentes
++
++
++def conferir_ambiente(a, proj, gravado, avisos, ui_mod):
++    """OpenCode 2.x, atribuicao e preco dos modelos; devolve o preco que falta, ou None."""
+     v2 = opencode_2(sinais(proj, gravado))
+     if v2:
+         imprimir_detalhe("  ambiente  ", f"OpenCode {v2}: o kit e da linha 1.x (o safety-net.js e da API "
+@@ -411,6 +442,11 @@ def main(argv=None, resultado=None):
+     if precos:
+         imprimir_detalhe("  agente    ", f"{precos['onde']}: {precos['texto']}", ui_mod)
+         imprimir_detalhe("  roteiro   ", problemas_mod.dica("precos-ausente"), ui_mod)
++    return precos
++
++
++def gravar_kit_json(a, arq_versao, versao, gravado, antes, pendente, enfeita, ui_mod):
++    """A porta e a versao gravadas, e o kit.json regravado so se algo mudou."""
+     if a.aplicar and os.path.isdir(os.path.dirname(arq_versao)):
+         # A porta diz onde o aviso de versao nova procura: vale com pendencia ou sem, senao o projeto
+         # com uma editada nunca teria o aviso.
+@@ -434,6 +470,10 @@ def main(argv=None, resultado=None):
+         with open(arq_versao, "w", encoding="utf-8") as f:  # so quando algo mudou: listas, versao ou porta
+             json.dump(gravado, f, indent=1, ensure_ascii=False)
+             f.write("\n")
++
++
++def fechar_relatorio(a, proj, itens, pendente, avisos, lacunas, precos, feitos, enfeita, ui_mod, resultado):
++    """O que so a IA faz, o fim do fio e o resultado para quem chama no mesmo processo; devolve o codigo."""
+     # O que so a IA faz (a lacuna da peca trocada, a tabela de preco): o fim diz o que colar
+     trabalho = (["%d peça(s) trocada(s) têm lacunas para a IA preencher" % len(lacunas)] if lacunas else []) + (
+         ["o preço dos modelos falta em " + precos["onde"]] if precos else [])
+@@ -453,5 +493,37 @@ def main(argv=None, resultado=None):
+     return resultado["codigo"]
+ 
+ 
++def main(argv=None, resultado=None):
++    """argv como o da linha de comando (None: sys.argv). Quem chama no mesmo processo, como o
++    instalar, passa um dict em resultado, e o main o preenche com o que a saida diz em texto:
++    {"codigo", "aplicadas", "pendentes": [{"estado", "caminho"}], "avisos": [str], "motivo"}."""
++    if resultado is None:
++        resultado = {}
++    resultado.update(codigo=1, aplicadas=0, pendentes=[], avisos=[], motivo=None)
++    a = ler_argumentos(argv)
++    proj = os.path.realpath(a.projeto)
++    arq_versao = os.path.join(proj, "spec", "_fontes", "kit.json")
++    codigo, versao = validar_entrada(arq_versao, resultado)
++    if codigo:
++        return codigo
++    gravado = kit_json_lido(arq_versao)
++    enfeita, ui_mod = em_tty()
++    gravado = abrir_fio(a, proj, arq_versao, versao, gravado, enfeita, ui_mod)
++    antes, itens, parados = diagnosticar_projeto(a, proj, arq_versao, versao, gravado, enfeita, ui_mod)
++    codigo = barrar_kit_sujo(a, resultado, ui_mod)
++    if codigo:
++        return codigo
++    pendente, avisos = [], []
++    codigo, feitos, parados, lacunas = decidir_e_aplicar(a, proj, itens, parados, gravado, avisos, enfeita, ui_mod,
++                                                         resultado)
++    if codigo:
++        return codigo
++    relatar_estados(a, proj, itens, parados, feitos, enfeita, ui_mod)
++    ajustar_pecas(a, proj, itens, gravado, pendente, avisos, ui_mod)
++    precos = conferir_ambiente(a, proj, gravado, avisos, ui_mod)
++    gravar_kit_json(a, arq_versao, versao, gravado, antes, pendente, enfeita, ui_mod)
++    return fechar_relatorio(a, proj, itens, pendente, avisos, lacunas, precos, feitos, enfeita, ui_mod, resultado)
++
++
+ if __name__ == "__main__":
+     sys.exit(main())
+diff --git a/tests/atualizar-caracterizacao.test.py b/tests/atualizar-caracterizacao.test.py
+index 7e62c54..6f7a41f 100644
+--- a/tests/atualizar-caracterizacao.test.py
++++ b/tests/atualizar-caracterizacao.test.py
+@@ -851,6 +851,17 @@ c("terminal: o --trocar de uma peca, as outras perguntam", para_o_terminal,
+                                            ("Apagar spec/_fontes/fx/velho.txt", b"\x1b[B\r")])])
+ c("terminal: o --escolhas, sem mudar nada, e o diagnostico depois", estados, [p("--escolhas", roteiro=[ESCOLHAS])],
+   ve=("Mudar alguma escolha anterior",))
++INSTALAR_FALSO = ("import json, os, sys\n"
++                  "p = sys.argv[sys.argv.index('--projeto') + 1]\n"
++                  "f = os.path.join(p, 'spec', '_fontes', 'kit.json')\n"
++                  "d = json.load(open(f))\n"
++                  "d['git'] = {'ignorar': True}\n"
++                  "open(f, 'w').write(json.dumps(d))\n"
++                  "print('instalar falso:', ' '.join(a for a in sys.argv[1:] if a.startswith('--')))\n")
++c("terminal: o --escolhas respondido sim reabre pelo instalar, e a linha de escolhas le o kit.json novo",
++  para_o_terminal, [p("--escolhas", roteiro=[("Mudar alguma escolha anterior", b"\x1b[B\r")])],
++  kit=lambda k, f: escrever(os.path.join(k, "instalar.py"), INSTALAR_FALSO),
++  ve=("instalar falso: --projeto --reconfigurar --pelo-atualizar", "ignorar sim"))
+ c("terminal: o projeto em dia e o fim do fio", dia_completo, [p("--aplicar", roteiro=[ESCOLHAS]), p(roteiro=[])],
+   ve=("Projeto conferido",))
+ c("terminal: o kit sujo recusa no fio", dia_completo, [p("--aplicar", roteiro=[ESCOLHAS])],
