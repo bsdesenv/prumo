@@ -1,0 +1,68 @@
+Rodada 3 da T-1914 (09/12/2026): o protótipo depois das respostas do dono, QF-007 (b), QF-008 (b) e QF-009 (a)
+
+Patch: provas/instancias3.patch (o diff b4d9d32..core-todas do clone: 11 arquivos, +437 -76; commits 26d7ab9 e bac5a36
+da rodada 2, 38eb4de e 7ba5ffa desta). Roteiros: provas/instancias3-uso/*.py (PROVA_S aponta a pasta de trabalho, com o
+pacote.py das provas em provas-final/, os tarballs publicados em pub/ e o clone em k-inst3/). "Apagar", nas provas, é
+mover o arquivo para fora do projeto (a trava do ambiente de prova barra o rm). Tudo offline, sobre tarballs locais.
+
+1. O que as respostas querem dizer no código (levantamento)
+- As quatro (spec/_fontes/backup.sh, .claude/settings.local.json, .mcp.json, opencode.json) não têm chave de opcional; a
+  instalação as copia só pelo sinal (instalador/copias.py:12-18 e :48-55): o backup.sh sempre, as duas do Claude com o
+  Claude, o opencode.json com o OpenCode. Só seis instâncias têm opcional (o agente navegador nos dois runtimes e os
+  quatro verificar-*), todos de `decide: agente` e padrão null; o desligado ou pendente não é instalado.
+- O kit.json grava cada opcional (true ou false; o pendente não grava) e nada de instância (instalador/respostas.py:550-576).
+- Logo a QF-008 (b) não obriga a instalar o desligado: "core" segue a regra da instalação.
+- Hoje a linha escolhas do atualizar só cita os ligados (instalador/tela/escolhas.py:64-81); o --escolhas, com terminal,
+  abre o reconfigurar com custo, rodapé e release marcados pelo kit.json; navegador e verificar-* só por --opcional X=sim.
+- O `instalar --reconfigurar --recomendado` liga de novo custo e rodapé, mas também refaz modelos e git (Q2b: o modelo
+  do pleno escolhido volta ao padrão, e a trava desligada volta a ligar). Por isso a QF-009 (a).
+
+2. O desenho provado
+- Toda instância que a instalação traria (o sinal, o opcional ligado no kit.json e, a de sinal runtime, com a trava
+  instalada) e falta: o diagnóstico a acusa e sai 1; o --aplicar a traz igual à origem, com o bit de execução, e diz o que
+  voltou e por quê; a de lacuna volta listada para a IA preencher. Um filtro só para instalar e atualizar (copias.py).
+- Saiu da rodada 2 o que ficaria sem caso: os campos core e desde, versao.numero, a opção --trazer, a tela nova dos
+  arquivos opcionais, as mudanças do perguntas.py e o respostas.opcionais_do_projeto. O maquina.json muda só o comentário.
+- A linha escolhas cita os desligados pelo nome, um comando modelo (`instalar --projeto P --reconfigurar --opcional
+  NOME=sim`) e, quando há desligado que o kit liga por padrão (padrao true: custo e rodapé; o release só com o sinal
+  dele), um comando só com as flags juntas para voltar ao recomendado. Navegador e verificar-* nunca entram no
+  recomendado. O ATUALIZAR.md manda o agente mostrar a linha e perguntar no chat (o recomendado ou um a um).
+
+3. Teste e mutação (tests/atualizar-instancias.test.py)
+- Código de b4d9d32: 22 falhas. Depois: 0, também com python3.8; python3.8 -m py_compile nos .py mudados: rc 0.
+- 21 mutantes, todos vermelhos: sinal, pendente, desligado, trava, existente, diagnóstico, executável, lacunas, voltou,
+  opcionais fora de forma no kit.json, linha dos desligados, comando de ligar um, linha sem desligado, recomendado sem o
+  filtro de padrão, release sem sinal, recomendado sem desligado de padrão, flags juntas, opcional desconhecido, e três
+  no tests/atualizar-ajustes.test.py (linha dos desligados, filtro do recomendado, frase do recomendado).
+- A caracterização ganhou um item na máscara (o que a linha escolhas acrescenta com desligado).
+
+4. Provas pelo pacote (projetos da 1.5.1 publicada, recomendado, claude e opencode)
+- Q1: as quatro apagadas, juntas e uma a uma: diagnóstico 1 acusando; --aplicar traz igual à origem (sha), com o bit de
+  execução do backup.sh; o diagnóstico seguinte sai 0; o backup.sh roda.
+- Q2: custo, rodapé e navegador desligados: o agente do navegador não volta nem é cobrado; a linha cita os desligados e os
+  comandos; o comando de ligar o navegador traz os dois agentes; ligado e apagado, volta. O comando do recomendado
+  (custo e rodapé) muda só os opcionais no kit.json: modelos e git iguais, o navegador segue desligado, sem agente nem
+  verificar-*. O release: sem o sinal, fora do recomendado; com o commitlint, entra. Com a entrada num pipe que não fecha,
+  60 s cada, os quatro comandos saem 0 e nada trava.
+- Q2b: o `--reconfigurar --recomendado` refaz modelos e git (por isso não é o comando da linha).
+- Q3 (pty): `atualizar --aplicar --escolhas` abre o reconfigurar de hoje com o custo desmarcado; espaço e Enter o ligam;
+  o kit.json fica com custo true e o resto igual; rc 0.
+- Q4, os 18 cenários com --fixtures, contra o ANTES: os 6 de instalação nova iguais byte a byte; os 12 atualizados
+  diferem só nas instâncias que faltavam e voltam (da 1.5.1, o erros-de-montagem; da 1.4.1, mais juiz, revisao-
+  fechamento, frente-commit, frente-trailer e os agentes condutor, etapa, juiz-forte e juiz-medio), nas linhas e
+  contagens do que voltou, na frase das lacunas e, nos 6 do perfil recomendado, na linha escolhas, que ganha
+  "desligados release" (o kit.json do projeto sem sinal de release grava false; conferido nos logs dos cenários).
+  Remover, códigos (o --aplicar segue 0, com e sem lacuna), hook e testes instalados: iguais.
+- Versões antigas (o mesmo harness com PACOTE_VERSOES=1.0.0,1.2.0,1.3.0,1.4.0, sem --fixtures, 229 s, contra a medição
+  de b4d9d32 do provas/rodada2.txt, item 2): os 30 cenários com os mesmos códigos de saída, hook e sobra; os 6 de
+  instalação nova iguais; nos 18 de versão antiga, só arquivos novos, nenhum mudado nem tirado (erros-de-montagem, juiz,
+  revisao-fechamento, frente-commit, frente-trailer e os agentes condutor, etapa, juiz-forte e juiz-medio) e, no perfil
+  recomendado, a linha escolhas com "desligados release". O recomendado da 1.0.0 e da 1.2.0 não se monta (sem --recomendado nessas versões).
+- Portão inteiro: no clone de 38eb4de, "testar: 89 harnesses verdes", rc 0; no de 7ba5ffa, "testar: 89 harnesses verdes", rc 0
+
+5. Não provado e atenção
+- Terminal de verdade (só pty); macOS; Python 3.8 pelo caminho do pacote.
+- O release desligado pela instalação (sem sinal) aparece como desligado em todo atualizar: é o que o kit.json grava; a
+  T-1914 decide se a linha o omite quando o sinal não vale.
+- O filtro de opcional lê o kit.json (true); nenhum opcional com instância tem padrão true hoje, então equivale à
+  instalação; muda se o catálogo ganhar um.

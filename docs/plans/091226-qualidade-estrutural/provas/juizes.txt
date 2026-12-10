@@ -79,3 +79,14 @@ C7 CONFIRMADO: nada de bash 4, flag só GNU ou API acima do 3.8; o juiz não rod
   rodadas" do CI numa redação só (duas rodadas, push e pull request, cada uma com três jobs); a última tarefa só passa a
   concluída depois das linhas que dependem do gh.
 - Custo: perto de 129 mil tokens.
+
+== Rodada 3, juiz de coerência e execução (sonnet, autor no forte), só nas partes mudadas desde 779d27c
+- 0 BLOQUEIA, 3 CORRIGE, 3 NOTA, 0 dispensado. Conferiu o patch (11 arquivos, +437 -76, aplica limpo), 22 falhas antes,
+  21 mutantes vermelhos, os dois portões com 89 verdes, os 18 cenários e as versões antigas, e as linhas citadas.
+- CORRIGE aceitos (todos): o filtro do atualizar lê só o true do kit.json, e a instalação usa também o padrão do
+  catálogo, que o kit.json não grava (vira linha do NÃO CONFERIDO, destino T-1914, e a D12 diz o que o kit.json grava);
+  a QF-007 (b) entregue pelo reconfigurar, sem o --trazer e sem a tela nova do texto da opção (agora dito ao dono na
+  Conferência); sobras do desenho "core" na T-1920, no NÃO CONFERIDO, na resposta da QF-002 e na D9.
+- NOTA aceitas (todas): "desligados release" só nos 6 cenários do perfil recomendado (conferido nos logs); o código de
+  saída do --aplicar não muda (dito na nota de mudança); o release desligado pela instalação, na nota de mudança.
+- Custo: perto de 115 mil tokens.
