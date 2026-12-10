@@ -241,6 +241,32 @@ for conf_ruim in "trap 'exit 0' EXIT" "trap '' TERM" 'exit() { :; }'; do
     fi
 done
 trap - PIPE QUIT
+# A trava sai com 0 ou 2, nunca com 1: no bash 3.2 do macOS o case dentro do $( ) da checagem fechava a
+# substituicao no meio, o `set -u` derrubava o hook com saida 1 e o Claude Code deixava passar ate o
+# git reset --hard (CI do 091226 no macos-15). A falha da propria trava barra com 2 e o motivo, antes e
+# depois da carga do conf; e o padrao de case dentro de $( ) abre com "(", que o bash 3.2 le.
+for ponto in '^trap falha_da_trava EXIT$' '^    trap falha_da_trava EXIT$'; do
+    printf 'BANCO_NASCE_DE_MIGRATION=1\n' > "$CONF_DIR/safety-net.conf"
+    awk -v p="$ponto" '{ print } $0 ~ p && !f { print "X=$NAO_DEFINIDA_NA_MUTACAO"; f = 1 }' "$HOOK" > "$CONF_DIR/safety-net.sh"
+    msg="$(printf '%s' '{"tool_name":"Bash","tool_input":{"command":"ls"}}' | SAFETY_NET_LOG="$LOG_TMP" bash "$CONF_DIR/safety-net.sh" 2>&1 >/dev/null)"
+    codigo_real=$?
+    case "$msg" in *"a trava falhou (saida 1)"*) cita=1 ;; *) cita=0 ;; esac
+    if grep -q NAO_DEFINIDA_NA_MUTACAO "$CONF_DIR/safety-net.sh" && [ "$codigo_real" -eq 2 ] && [ "$cita" -eq 1 ]; then
+        PASSOU=$((PASSOU + 1))
+    else
+        FALHOU=$((FALHOU + 1))
+        FALHAS="$FALHAS$(printf '  falha da trava depois de %s: esperado saida 2 com "a trava falhou", veio %s: %s\n' "$ponto" "$codigo_real" "$msg")
+"
+    fi
+done
+case_solto="$(grep -nE '\$\(.*case [^;]+ in +[^( ]' "$HOOK" | grep -v '^[0-9]*:[[:space:]]*#')"
+if [ -z "$case_solto" ]; then
+    PASSOU=$((PASSOU + 1))
+else
+    FALHOU=$((FALHOU + 1))
+    FALHAS="$FALHAS$(printf '  case dentro de $( ) com padrao sem "(" (o bash 3.2 fecha a substituicao no ")"): %s\n' "$case_solto")
+"
+fi
 rm -rf "$CONF_DIR"
 
 # ============================================

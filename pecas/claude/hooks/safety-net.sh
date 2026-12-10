@@ -4,6 +4,18 @@
 # Equivalente simplificado do plugin opencode cc-safety-net.
 set -u
 
+# A trava sai com 0 (passa) ou 2 (barra), e com nada mais: o Claude Code trata outra saida como
+# erro e deixa a chamada passar. Qualquer falha dela mesma (variavel que falta sob `set -u`, comando
+# que o shell nao tem, um bash que le o script de outro jeito) vira 2, com o motivo. O trap se rearma
+# depois do conf, caso ele o desarme num bash que a checagem nao ve.
+falha_da_trava() {
+    local saida=$?
+    case $saida in 0|2) return ;; esac
+    printf 'safety-net: a trava falhou (saida %s) e a chamada fica barrada; rodar o harness dela e levar a correcao ao prumo.\n' "$saida" >&2
+    exit 2
+}
+trap falha_da_trava EXIT
+
 # ============================================
 # CONFIGURACAO
 # ============================================
@@ -70,10 +82,13 @@ block() {
 # (`exec 2>/dev/null`) as engolia, e o trap que ele armou passava. A marca vem em duas partes, uma
 # pelo fd 2 e outra pelo fd 3: conf que desvia qualquer dos dois perde uma delas e e barrado.
 # O conf e lido duas vezes, no subshell e de verdade. Quem barra e a trava.
+# Os padroes do case dentro do $( ) abrem com "(": o bash 3.2 do macOS conta os parenteses do $( )
+# sem ver o case, e o ")" solto do padrao fechava a substituicao no meio; o resto rodava fora do
+# subshell e o `set -u` derrubava o hook com saida 1 (a trava aberta no Mac sempre que havia conf).
 if [ -f "$CONF" ]; then
     ERRO_CONF=""
     if ERRO_CONF="$(bash -n "$CONF" 2>&1)"; then
-        SAIDA_CONF="$( ( set -u; FUNCOES_ANTES="$(declare -f)"; TRAPS_ANTES="$(trap -p)"; . "$CONF" >/dev/null; case "$(declare -f)" in "$FUNCOES_ANTES") ;; *) echo "o conf define funcao" >&3 ;; esac; case "$(trap -p)" in "$TRAPS_ANTES") ;; *) echo "o conf arma trap" >&3; trap -p >&3 ;; esac; case $- in *e*) echo "o conf liga set -e" >&3 ;; esac; echo FIM_DO_CONF_FD2 >&2; echo FIM_DO_CONF >&3 ) 3>&1 2>&1 >/dev/null )"
+        SAIDA_CONF="$( ( set -u; FUNCOES_ANTES="$(declare -f)"; TRAPS_ANTES="$(trap -p)"; . "$CONF" >/dev/null; case "$(declare -f)" in ("$FUNCOES_ANTES") ;; (*) echo "o conf define funcao" >&3 ;; esac; case "$(trap -p)" in ("$TRAPS_ANTES") ;; (*) echo "o conf arma trap" >&3; trap -p >&3 ;; esac; case $- in (*e*) echo "o conf liga set -e" >&3 ;; esac; echo FIM_DO_CONF_FD2 >&2; echo FIM_DO_CONF >&3 ) 3>&1 2>&1 >/dev/null )"
         case "$SAIDA_CONF" in
             *FIM_DO_CONF_FD2$'\n'FIM_DO_CONF) ERRO_CONF="${SAIDA_CONF%FIM_DO_CONF_FD2$'\n'FIM_DO_CONF}" ;;
             *) RESTO_CONF="${SAIDA_CONF%FIM_DO_CONF}"; RESTO_CONF="${RESTO_CONF%FIM_DO_CONF_FD2}"; RESTO_CONF="${RESTO_CONF%$'\n'}"
@@ -84,6 +99,7 @@ if [ -f "$CONF" ]; then
     fi
     [ -n "$ERRO_CONF" ] && block "safety-net.conf com erro, a trava nao sabe o que calibrar: corrigir ou apagar $CONF (${ERRO_CONF%%$'\n'*})"
     . "$CONF"
+    trap falha_da_trava EXIT
 fi
 
 # Trava que libera quando falha parece cobertura. Sem python3, ou com entrada que nao e um JSON com
