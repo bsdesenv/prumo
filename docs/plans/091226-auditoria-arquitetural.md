@@ -453,7 +453,7 @@ parada: a etapa seguinte não começa antes da prova da anterior; a T-1821 não 
 - executor: mecanico
 - decidir: -
 
-### T-1805 — A convenção diz o escape humano do --no-verify [pendente]
+### T-1805 — A convenção diz o escape humano do --no-verify [concluida]
 - refs: AC-1805
 - depende: -
 - escreve: pecas/spec/templates/convencoes.md

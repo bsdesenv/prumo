@@ -203,7 +203,8 @@ mesmo push, roda os verificadores da documentação e avisa se divergem, sem bar
 
 Depois, `<PR ou MR>` para `<branch de deploy>`. O check de release do CI fica vermelho se o commit
 que chega lá não tem tag `v*`; o hook `pre-push` recusa o mesmo caso no push direto. Escape dos
-hooks: `--no-verify`, o do próprio git.
+hooks: `--no-verify`, o do próprio git. É o escape humano dos hooks: numa cópia do kit, o safety-net
+(`safety-net.sh`) recusa ao agente o `--no-verify` em commit, push, merge e pull, e o comando não roda.
 
 **Título pendente.** Enquanto a versão não sai, o `CHANGELOG.md` tem o título `## Não lançado` no topo, com as entradas desde a última tag. O título da versão (`## X.Y.Z`) só nasce no lançamento, nunca antes.
 
