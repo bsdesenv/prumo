@@ -1297,7 +1297,7 @@ check "$GIT_RE"'[[:space:]]+checkout[[:space:]]+\.' "git checkout . - descarta t
 check "$GIT_RE"'[[:space:]]+restore([[:space:]]+--staged)?[[:space:]]+\.' "git restore . - descarta/remove alteracoes locais em massa"
 check "$GIT_RE"'[[:space:]]+restore[[:space:]]+--source=' "git restore --source - restaura de outro commit, pode sobrescrever"
 check "$GIT_RE"'[[:space:]]+clean[[:space:]]+-[a-z]*[fd]' "git clean -f/-fd/-fdx - remove arquivos nao rastreados em massa"
-check "$GIT_RE"'[[:space:]]+push[[:space:]]+([^;|&]*[[:space:]])?(--delete\b|-[a-z]*d[a-z]*([[:space:]]|$))' "git push --delete/-d - deleta ref remota"
+check "$GIT_RE"'[[:space:]]+push[[:space:]]+([^;|&]*[[:space:]])?(--delete\b|-[a-z]*d[a-z]*\b)' "git push --delete/-d - deleta ref remota"
 check "$GIT_RE"'[[:space:]]+branch[[:space:]]+-d\b' "git branch -D - deleta branch com commits nao mergeados"
 check "$GIT_RE"'[[:space:]]+stash[[:space:]]+drop' "git stash drop - deleta stash com trabalho em progresso"
 check "$GIT_RE"'[[:space:]]+stash[[:space:]]+clear' "git stash clear - deleta todas as stashes"
@@ -1313,8 +1313,9 @@ check "$GIT_RE"'[[:space:]]+remote[[:space:]]+remove' "git remote remove - remov
 check "$GIT_RE"'[[:space:]]+remote[[:space:]]+set-url' "git remote set-url - altera URL do remote"
 check "$GIT_RE"'[[:space:]]+worktree[[:space:]]+remove[[:space:]]+-f' "git worktree remove -f - remove worktree forcado"
 # O force vale em qualquer posicao depois do push (git push origin main -f) e em grupo curto (-fd, -uf); o
-# --force-with-lease continua liberado.
-if printf '%s' "$ANALISADO_LOWER" | grep -qE "${GIT_RE}[[:space:]]+push[[:space:]]+([^;|&]*[[:space:]])?(--force\b|-[a-z]*f[a-z]*([[:space:]]|\$))" && ! printf '%s' "$ANALISADO_LOWER" | grep -qE 'force-with-lease'; then
+# --force-with-lease continua liberado. A ancora depois do -f e do -d e \b, como no hook antigo: colado num
+# separador (git push -f;ls, (git push -f), git push -f&&ls) ainda e force; so o espaco ou o fim deixava passar.
+if printf '%s' "$ANALISADO_LOWER" | grep -qE "${GIT_RE}[[:space:]]+push[[:space:]]+([^;|&]*[[:space:]])?(--force\b|-[a-z]*f[a-z]*\b)" && ! printf '%s' "$ANALISADO_LOWER" | grep -qE 'force-with-lease'; then
     block "git push --force/-f - sobrescreve historico remoto"
 fi
 
@@ -1328,13 +1329,30 @@ fi
 # inicio de linha, depois de ; | & ( { ` $( ou then/do/else/!, depois de -exec, dentro de sh -c "...",
 # e atras de wrapper (xargs, sudo, env, command, busybox, timeout...) com opcoes e VAR=valor no meio.
 POSICAO_PY='
-import re, sys
+import os, re, signal, sys
+# Cinto, alem das alternativas disjuntas abaixo: leitura que passa de 3 s sai com 0, que para todo chamador e
+# "achou" e barra. O timeout do hook deixaria passar; aqui a falha fecha. Sobra so para o valor entre aspas com
+# espaco cujo miolo tambem se le como itens (A="a b=c" repetido): o \S* que para no espaco segue valendo, para
+# nao perder o que ja barrava, e as duas leituras chegam ao mesmo ponto.
+signal.signal(signal.SIGALRM, lambda *_: os._exit(0))
+signal.setitimer(signal.ITIMER_REAL, 3)
 texto = sys.stdin.read()
 sep = (r"(?:^|[\n;|&`({]|\$\(|(?<!\S)!|\b(?:then|do|else|elif|if|while|until)\s"
        r"|-(?:exec|execdir|ok|okdir)\s|\b(?:ba|z|da|k)?sh\s+(?:-\S+\s+)*-[a-z]*c\s+[\"\x27])")
-atrib = r"\w+=(?:\"[^\"]*\"|\x27[^\x27]*\x27|\S*)\s+"
-embrulho = (r"(?:" + atrib + r")*(?:\b(?:xargs|sudo|doas|env|command|builtin|exec|nohup|time|nice|ionice|timeout|stdbuf|setsid|busybox)\s+"
-            r"(?:-\S+\s+(?:[^-\s]\S*\s+)?|\S+=\S*\s+|" + atrib + r"|[0-9][0-9a-z.]*\s+)*)*")
+# As alternativas de cada laco sao disjuntas: um token so tem um jeito de ser lido. Com duas leituras do mesmo
+# token (A=1 era atrib e \S+=\S* ao mesmo tempo), o re volta atras 2^n vezes quando nao acha o nome, e um env
+# com 40 A=1 estourava o timeout do hook, que deixa passar. A leitura cobre o que a antiga cobria:
+# - opcao: comeca por -; o argumento opcional dela nao e wrapper, numero nem atribuicao, que tem item proprio;
+# - atribuicao: tem = depois do primeiro caractere; o valor entre aspas so e alternativa quando tem espaco, e
+#   sem espaco o \S* le o mesmo texto;
+# - numero: so [0-9][0-9a-z.]*, sem =.
+wrapper = r"(?:xargs|sudo|doas|env|command|builtin|exec|nohup|time|nice|ionice|timeout|stdbuf|setsid|busybox)"
+valor = r"(?:\"[^\"\s]*\s[^\"]*\"\s+|\x27[^\x27\s]*\s[^\x27]*\x27\s+|\S*\s+)"
+atrib = r"\w+=" + valor
+numero = r"[0-9][0-9a-z.]*\s+"
+arg_opcao = r"(?!" + wrapper + r"\s)(?![0-9][0-9a-z.]*\s)(?![^\s=]+=)[^-\s]\S*\s+"
+item = r"(?:-\S+\s+(?:" + arg_opcao + r")?|[^\s=-][^\s=]*=" + valor + r"|" + numero + r")"
+embrulho = r"(?:" + atrib + r")*(?:\b" + wrapper + r"\s+" + item + r"*)*"
 def nome(n):
     return r"[\"\x27\\]?(?:[^\s;|&\"\x27`()]*/)?[\"\x27]?" + n + r"[\"\x27]?(?=[\s;|&)\"\x27`<>]|$)"
 def em_comando(n, via_pacote=""):

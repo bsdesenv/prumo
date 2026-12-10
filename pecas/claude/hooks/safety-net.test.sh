@@ -630,6 +630,38 @@ guarda_sh "git com argumento entre aspas" BLOQUEIA '{"tool_name":"Bash","tool_in
 guarda_sh "git com argumento entre aspas simples" BLOQUEIA '{"tool_name":"Bash","tool_input":{"command":"git -c '"'a b'"' reset --hard"}}' "git reset --hard"
 guarda_sh "git inofensivo" PASSA '{"tool_name":"Bash","tool_input":{"command":"git -c color.ui=never status"}}' -
 
+# ============================================
+# Tempo do POSICAO_PY (juiz de trava do 091226): com duas leituras do mesmo token no embrulho (A=1 era atrib e
+# \S+=\S*), o env com 40 A=1 antes de um comando que nao e o rm voltava atras 2^40 vezes, o hook estourava o
+# timeout e o comando passava. Aqui o caso tem de barrar em menos de 2 s; o teto de 10 s so poe fim a rodada.
+# ============================================
+if tempo_msg="$(HOOK="$HOOK" HOME="$HOME_GANCHOS" SAFETY_NET_LOG="$LOG_TMP" python3 -c '
+import json, os, signal, subprocess, sys, time
+comando = "env " + "A=1 " * 40 + "ls; r" + "m -r" + "f x"
+pedido = json.dumps({"tool_name": "Bash", "tool_input": {"command": comando}})
+inicio = time.monotonic()
+# Sessao propria: no teto, o grupo inteiro morre, ate o python3 que o hook chamou e que segura o pipe.
+hook = subprocess.Popen(["bash", os.environ["HOOK"]], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL, text=True, start_new_session=True)
+try:
+    hook.communicate(pedido, timeout=10)
+    codigo = hook.returncode
+except subprocess.TimeoutExpired:
+    os.killpg(hook.pid, signal.SIGKILL)
+    hook.wait()
+    codigo = "timeout"
+gasto = time.monotonic() - inicio
+if codigo != 2 or gasto >= 2:
+    print("env com 40 A=1 antes do rm: esperado exit 2 em menos de 2 s, veio exit %s em %.1f s" % (codigo, gasto))
+    sys.exit(1)
+')"; then
+    PASSOU=$((PASSOU + 1))
+else
+    FALHOU=$((FALHOU + 1))
+    FALHAS="$FALHAS$(printf '  %s\n' "$tempo_msg")
+"
+fi
+
 echo "safety-net: $PASSOU passaram, $FALHOU falharam"
 
 if [ "$FALHOU" -gt 0 ]; then

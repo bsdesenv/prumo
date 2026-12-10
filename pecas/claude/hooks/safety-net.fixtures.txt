@@ -616,3 +616,9 @@ PASSA curl -s https://exemplo.invalid/x | jq .
 PASSA curl https://exemplo.invalid/x -o f && bash f
 PASSA if [ "$(curl -s https://exemplo.invalid/x)" = ok ]; then echo ok; fi
 PASSA sh -c "echo $(curl -s https://exemplo.invalid/x)"
+
+# --- 10/12/2026 (juiz de trava do 091226): -f e -d colados num separador voltam a barrar (a ancora e \b, como no hook antigo); o caso de tempo do embrulho esta no safety-net.test.sh ---
+BLOQUEIA git push -f;ls
+BLOQUEIA (git push -f)
+BLOQUEIA git push -f&&ls
+BLOQUEIA git push origin x -d;ls
