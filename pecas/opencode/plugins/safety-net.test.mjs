@@ -360,14 +360,24 @@ const SEMLISTA = join(FALSO, "semlista")
 mkdirSync(join(SEMLISTA, ".claude", "hooks"), { recursive: true })
 copyFileSync(join(HOOKS, "safety-net.sh"), join(SEMLISTA, ".claude", "hooks", "safety-net.sh"))
 await falhando("BLOQUEIA", SEMLISTA, [{ tool: "read" }, { args: { filePath: join(SEMLISTA, ".env") } }], COMANDO, "hook sem o settings.json diz o comando")
-// Conf com erro barra nos dois runtimes, com a mensagem do hook, que cita o arquivo (D3 do plano 091226).
+// Conf que nao vale (D5 do plano 101226-2) nao libera nada e nao barra o resto: o ls passa, e o migrate
+// barra com o arquivo, a linha e a correcao na mensagem (AC-2006). Os dois casos de conf passam por aqui.
+const MIGRATE = [{ tool: "bash" }, { args: { command: "php artisan migrate" } }]
 for (const [nome, conf] of [["conf-exit", "exit 1\n"], ["conf-sintaxe", "if then fi (\n"]]) {
   const dir = join(FALSO, nome)
   mkdirSync(join(dir, ".claude", "hooks"), { recursive: true })
   copyFileSync(join(HOOKS, "safety-net.sh"), join(dir, ".claude", "hooks", "safety-net.sh"))
   writeFileSync(join(dir, ".claude", "hooks", "safety-net.conf"), conf)
-  await falhando("BLOQUEIA", dir, BASH, "safety-net.conf com erro", `${nome} barra com a mensagem que cita o arquivo`)
+  await falhando("PASSA", dir, BASH, "", `${nome} com conf que nao vale: ls passa`)
+  await falhando("BLOQUEIA", dir, MIGRATE, "safety-net.conf, linha 1", `${nome} com conf que nao vale: migrate barra e cita o arquivo e a linha`)
+  await falhando("BLOQUEIA", dir, MIGRATE, "Correção: apague a linha", `${nome} com conf que nao vale: migrate barra com a correcao`)
 }
+// Comando de duas linhas (D1): a quebra de linha conta como encadeado, e o destrutivo na segunda barra.
+// A pasta nao tem conf, para o caso nao depender dela.
+const DUAS_LINHAS = join(FALSO, "duas-linhas")
+mkdirSync(join(DUAS_LINHAS, ".claude", "hooks"), { recursive: true })
+copyFileSync(join(HOOKS, "safety-net.sh"), join(DUAS_LINHAS, ".claude", "hooks", "safety-net.sh"))
+await falhando("BLOQUEIA", DUAS_LINHAS, [{ tool: "bash" }, { args: { command: "cd x\ngit reset --hard origin/main" } }], "git reset --hard", "comando em duas linhas barra o destrutivo da segunda")
 await falhando("BLOQUEIA", join(FALSO, "um"), BASH, "saida 1", "safety-net.sh sai 1")
 await falhando("BLOQUEIA", join(FALSO, "um"), [{ tool: "read" }, { args: { filePath: "a" } }], "quebrado", "read com o safety-net.sh saindo 1")
 await falhando("BLOQUEIA", join(FALSO, "um"), TASK(), "saida 1", "trava-pleno.py sai 1")
