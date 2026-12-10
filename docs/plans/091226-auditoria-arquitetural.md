@@ -393,7 +393,7 @@ devs: 1
 justificativa: 24 tarefas em 14 níveis, na ordem do menor risco ao maior (D12), porque as travas (T-1816 a T-1821) escrevem o mesmo safety-net.sh e saem em série de propósito; a etapa 1 tem 6 tarefas e roda em duas levas de 3 pelo limite; o gargalo é o juízo de duas rodadas por diff de trava (D1), não o número de agentes
 parada: a etapa seguinte não começa antes da prova da anterior; a T-1821 não muda o pipe (o dono manteve o principal, QF-002) e soma os casos de substituição; o fable ganha degrau por decisão do dono (D13, T-1814), com a queda para o opus; e o fecho, com a tag, só depois do CI nas três rodadas conferido pelo gh
 
-### T-1800 — A doc manda rodar o comando que existe [pendente]
+### T-1800 — A doc manda rodar o comando que existe [concluida]
 - refs: AC-1800
 - depende: -
 - escreve: bin/prumo.mjs, instalador/problemas.py, PROBLEMAS.md, tests/doc-comandos.test.py

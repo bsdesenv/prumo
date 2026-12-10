@@ -102,7 +102,7 @@ export function uso(stream = process.stdout) {
     npx @bsdesenv/prumo@1.5.1 instalar --recomendado    ${fraco("o recomendado, sem perguntas")}
     npx @bsdesenv/prumo@1.5.1 instalar --simular        ${fraco("mostra o plano sem escrever nada")}
     npx @bsdesenv/prumo@1.5.1 atualizar --aplicar       ${fraco("traz a versão nova")}
-    npx @bsdesenv/prumo@1.5.1 problemas editada-core    ${fraco("um problema, com a saída")}
+    npx @bsdesenv/prumo@1.5.1 problemas editada         ${fraco("um problema, com a saída")}
 
   ${fraco("Ajuda de um comando:")} npx @bsdesenv/prumo@1.5.1 instalar --help
   ${fraco("--opcional CHAVE=sim|nao" + lista)}

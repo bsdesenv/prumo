@@ -617,7 +617,7 @@ def markdown():
         "",
         "```sh",
         NPX + " problemas",
-        NPX + " problemas editada-core",
+        NPX + " problemas editada",
         "```",
         "",
         "| Etapa | Problema | O que aparece |",

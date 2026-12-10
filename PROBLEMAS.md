@@ -4,7 +4,7 @@ Lista gerada de `instalador/problemas.py`. No terminal, o mesmo conteúdo sai po
 
 ```sh
 npx @bsdesenv/prumo@1.5.1 problemas
-npx @bsdesenv/prumo@1.5.1 problemas editada-core
+npx @bsdesenv/prumo@1.5.1 problemas editada
 ```
 
 | Etapa | Problema | O que aparece |
