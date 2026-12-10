@@ -503,7 +503,7 @@ parada: a etapa seguinte não começa antes da prova da anterior; a T-1821 não 
 - executor: mecanico
 - decidir: -
 
-### T-1809 — O executor para no teto e entrega com NÃO CONFERIDO [pendente]
+### T-1809 — O executor para no teto e entrega com NÃO CONFERIDO [concluida]
 - refs: AC-1809
 - depende: T-1807, T-1808
 - motivo_depende: ordem D12: nível 4 do grafo, depois do nível 3 (T-1807 e T-1808)

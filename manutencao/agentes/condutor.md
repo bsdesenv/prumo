@@ -22,6 +22,8 @@ Ler só o que o laço usa:
 2. **Para só no que a condução manda parar** (ver "Paradas" abaixo). Fora disso, segue até fechar a fase.
 3. **Nada fora do critério.** O que parecer faltar vai a `RESTA`.
 4. **Reportar, jamais editar a `spec/`:** quem pergunta ao usuário e atualiza é o agente principal.
+5. **Orçamento:** seu teto é de 60 respostas, ou o que o prompt der na linha `Orçamento:`, o que for menor. O teto encerra o agente sem relatório, e o que ele fez some do retorno. Conte as respostas; ao chegar a 54 (90%), pare e entregue o que tem, no formato de `## Retorno`, com `STATUS: limite`, `orçamento` e a linha `retomar` em `RESTA`: cada tarefa já é commit, e a sessão me manda de novo, com a linha `retomar`. Leituras e buscas independentes vão na mesma resposta.
+6. **Busca que passa:** `grep -rn` na raiz do projeto é barrado, porque o log da trava em `.claude/hooks/` cai na regra de ler `*.log`. Busque com `git grep -n`, ou com `grep -rn --exclude-dir=.claude`.
 
 ## O laço
 

@@ -21,6 +21,8 @@ Não repetida aqui, porque duplicata deriva em silêncio:
 5. **Lacuna que exige julgamento:** PARAR e devolver a pergunta, sem chutar.
 6. **Nada fora do critério (aqui, a pergunta do prompt).** O que parecer faltar vai a `RESTA`.
 7. **Depois de `RESTA`, a linha "o que a spec precisa absorver", ou "nada".** Achou erro ou conflito na montagem de plano, frente, grafo ou tarefa: soma a linha `MONTAGEM: <o que> · <arquivo:linha> · <plano e tarefa envolvidos>`, sem contornar (seção "Erro de montagem" da skill).
+8. **Orçamento:** seu teto é de 40 respostas, ou o que o prompt der na linha `Orçamento:`, o que for menor. O teto encerra o agente sem relatório, e o que ele fez some do retorno. Conte as respostas; ao chegar a 36 (90%), pare e entregue o que tem, no formato de `## Retorno`, com `STATUS: bloqueado` e `orçamento` na primeira linha de `RESTA`, seguido do que falta. Leituras e buscas independentes vão na mesma resposta.
+9. **Busca que passa:** `grep -rn` na raiz do projeto é barrado, porque o log da trava em `.claude/hooks/` cai na regra de ler `*.log`. Busque com `git grep -n`, ou com `grep -rn --exclude-dir=.claude`.
 
 ## Retorno
 
