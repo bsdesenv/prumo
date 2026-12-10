@@ -26,14 +26,15 @@ def conferir(nome, ok):
 
 
 def faixas_de(caminho):
-    """O corpo de faixas() como código normalizado (ast.unparse): comentário e formatação não entram.
+    """O corpo de faixas() como árvore normalizada (ast.dump, sem linha nem coluna; o ast.unparse não
+    existe no Python 3.8, que o kit suporta): comentário e formatação não entram.
     None quando o arquivo não define exatamente uma faixas() no nível do módulo."""
     with open(caminho, encoding="utf-8") as f:
         arvore = ast.parse(f.read(), filename=caminho)
     definicoes = [no for no in arvore.body if isinstance(no, ast.FunctionDef) and no.name == "faixas"]
     if len(definicoes) != 1:
         return None
-    return "\n".join(ast.unparse(no) for no in definicoes[0].body)
+    return "\n".join(ast.dump(no) for no in definicoes[0].body)
 
 
 def comparar(caminho_a, caminho_b):
