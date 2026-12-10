@@ -66,14 +66,18 @@ block() {
 # no primeiro comando que falha) e funcao (o conf so define variaveis; um `exit` ou `block` redefinido
 # desligaria o bloqueio). Trap e funcao se comparam antes e depois do `.`: o `trap -p` ja lista o sinal
 # ignorado que o shell herdou (o runner do CI entrega o SIGPIPE ignorado), e esse nao e do conf.
+# As mensagens da checagem saem pelo fd 3, o da marca, e nao pelo fd 2: um conf que cala o stderr
+# (`exec 2>/dev/null`) as engolia, e o trap que ele armou passava. A marca vem em duas partes, uma
+# pelo fd 2 e outra pelo fd 3: conf que desvia qualquer dos dois perde uma delas e e barrado.
 # O conf e lido duas vezes, no subshell e de verdade. Quem barra e a trava.
 if [ -f "$CONF" ]; then
     ERRO_CONF=""
     if ERRO_CONF="$(bash -n "$CONF" 2>&1)"; then
-        SAIDA_CONF="$( ( set -u; FUNCOES_ANTES="$(declare -f)"; TRAPS_ANTES="$(trap -p)"; . "$CONF" >/dev/null; case "$(declare -f)" in "$FUNCOES_ANTES") ;; *) echo "o conf define funcao" >&2 ;; esac; case "$(trap -p)" in "$TRAPS_ANTES") ;; *) echo "o conf arma trap" >&2; trap -p >&2 ;; esac; case $- in *e*) echo "o conf liga set -e" >&2 ;; esac; echo FIM_DO_CONF >&3 ) 3>&1 2>&1 >/dev/null )"
+        SAIDA_CONF="$( ( set -u; FUNCOES_ANTES="$(declare -f)"; TRAPS_ANTES="$(trap -p)"; . "$CONF" >/dev/null; case "$(declare -f)" in "$FUNCOES_ANTES") ;; *) echo "o conf define funcao" >&3 ;; esac; case "$(trap -p)" in "$TRAPS_ANTES") ;; *) echo "o conf arma trap" >&3; trap -p >&3 ;; esac; case $- in *e*) echo "o conf liga set -e" >&3 ;; esac; echo FIM_DO_CONF_FD2 >&2; echo FIM_DO_CONF >&3 ) 3>&1 2>&1 >/dev/null )"
         case "$SAIDA_CONF" in
-            *FIM_DO_CONF) ERRO_CONF="${SAIDA_CONF%FIM_DO_CONF}" ;;
-            *) ERRO_CONF="${SAIDA_CONF:+$SAIDA_CONF }o conf encerrou o shell antes do fim (exit, set -e que falha, exec ou set -n)" ;;
+            *FIM_DO_CONF_FD2$'\n'FIM_DO_CONF) ERRO_CONF="${SAIDA_CONF%FIM_DO_CONF_FD2$'\n'FIM_DO_CONF}" ;;
+            *) RESTO_CONF="${SAIDA_CONF%FIM_DO_CONF}"; RESTO_CONF="${RESTO_CONF%FIM_DO_CONF_FD2}"; RESTO_CONF="${RESTO_CONF%$'\n'}"
+               ERRO_CONF="${RESTO_CONF:+$RESTO_CONF }o conf encerrou o shell antes do fim (exit, set -e que falha, exec ou set -n) ou desviou o fd 2 ou 3" ;;
         esac
     else
         ERRO_CONF="${ERRO_CONF:-saida diferente de 0}"

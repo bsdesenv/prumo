@@ -202,6 +202,22 @@ conf_caso BLOQUEIA "git reset --hard"
 printf 'set -e\nset +e\nBANCO_NASCE_DE_MIGRATION=1\n' > "$CONF_DIR/safety-net.conf"
 conf_caso PASSA "php artisan migrate"
 conf_caso BLOQUEIA "git reset --hard"
+# Conf que cala o stderr nao esconde o erro da checagem: as mensagens dela saiam pelo fd 2, um
+# `exec 2>/dev/null` as engolia, o trap armado passava e o comando destrutivo saia 0 (achado do juiz de
+# trava do 091226). Conf que desvia o fd 3, o da marca, ou so o fd 2, tambem barra, com o motivo do conf.
+for conf_ruim in "trap 'exit 0' EXIT; exec 2>/dev/null" "trap 'exit 0' EXIT; exec 3>/dev/null" 'exec 2>/dev/null'; do
+    printf '%s\n' "$conf_ruim" > "$CONF_DIR/safety-net.conf"
+    msg="$(printf '%s' '{"tool_name":"Bash","tool_input":{"command":"git reset --hard"}}' | SAFETY_NET_LOG="$LOG_TMP" bash "$CONF_DIR/safety-net.sh" 2>&1 >/dev/null)"
+    codigo_real=$?
+    case "$msg" in *safety-net.conf*) cita=1 ;; *) cita=0 ;; esac
+    if [ "$codigo_real" -eq 2 ] && [ "$cita" -eq 1 ]; then
+        PASSOU=$((PASSOU + 1))
+    else
+        FALHOU=$((FALHOU + 1))
+        FALHAS="$FALHAS$(printf '  conf que desvia fd (%s): esperado saida 2 com o safety-net.conf na mensagem, veio %s\n' "$conf_ruim" "$codigo_real")
+"
+    fi
+done
 # Sinal ignorado herdado nao e trap do conf. O runner do CI entrega o shell com o SIGPIPE ignorado, e o
 # job em segundo plano de um shell nao interativo ignora o SIGQUIT; o `trap -p` do bash lista esse
 # sinal, e a conferencia que tratava qualquer linha do `trap -p` como trap do conf barrava o conf
