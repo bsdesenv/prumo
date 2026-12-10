@@ -602,7 +602,7 @@ parada: a etapa seguinte não começa antes da prova da anterior; a T-1821 não 
 - executor: pleno
 - decidir: pergunta: a linha SKILLS sai separada das LOTE e DELEGACAO | sai dentro delas, como colunas
 
-### T-1816 — O rm é barrado em qualquer posição de comando, e o envoltório não lê o .env [pendente]
+### T-1816 — O rm é barrado em qualquer posição de comando, e o envoltório não lê o .env [concluida]
 - refs: AC-1816
 - depende: T-1807, T-1815
 - motivo_depende: ordem D12: nível 9 do grafo, depois do nível 8 (T-1815)

@@ -107,8 +107,51 @@ LONGAS_COM_ARG = {
 }
 # Palavra de controle do shell que antecede o comando ("do git grep", "then cat", "{ cat"):
 # sem tira-la, o comando de dentro de um loop, de um if ou de um grupo nao seria visto.
-PREFIXOS = {"sudo", "command", "builtin", "exec", "nice", "nohup", "time", "env",
+PREFIXOS = {"sudo", "command", "builtin", "exec", "nice", "nohup", "time", "env", "setsid", "busybox",
             "do", "then", "else", "elif", "if", "while", "until", "{", "!"}
+# Os que levam opcao ou argumento antes do comando (a mesma tabela do juiz do git, mais abaixo): sem
+# consumi-los, "timeout 5 cat .env" e "nice -n 5 cat .env" liam o .env sem o juiz ver o cat.
+ENVOLTORIOS = {
+    "timeout": ({"-s", "-k"}, {"--signal", "--kill-after"}, 1),
+    "stdbuf": ({"-i", "-o", "-e"}, {"--input", "--output", "--error"}, 0),
+    "ionice": ({"-c", "-n", "-p", "-P", "-u", "-t"}, {"--class", "--classdata", "--pid", "--pgid", "--uid"}, 0),
+    "nice": ({"-n"}, {"--adjustment"}, 0),
+    "time": ({"-f", "-o"}, {"--format", "--output"}, 0),
+    "doas": ({"-u", "-C"}, set(), 0),
+    "sudo": ({"-u", "-g", "-h", "-p", "-C", "-D", "-R", "-r", "-T", "-t", "-U"},
+             {"--user", "--group", "--host", "--prompt", "--close-from", "--chdir", "--chroot", "--role",
+              "--type", "--command-timeout", "--other-user"}, 0),
+}
+
+def sem_prefixos(palavras):
+    while palavras:
+        p = palavras[0]
+        if p in ENVOLTORIOS:
+            curtas, longas, soltos = ENVOLTORIOS[p]
+            i = 1
+            while i < len(palavras):
+                a = palavras[i]
+                if a == "--":
+                    i += 1
+                    break
+                if a.startswith("--"):
+                    i += 1 if "=" in a or a not in longas else 2
+                elif a.startswith("-") and len(a) > 1:
+                    i += 2 if a in curtas else 1
+                else:
+                    break
+            palavras = palavras[min(i + soltos, len(palavras)):]
+        elif p == "env":
+            i = 1
+            while i < len(palavras) and (palavras[i].startswith("-") or re.fullmatch(r"\w+=.*", palavras[i])):
+                i += 2 if palavras[i] in ("-u", "-C", "-S") else 1
+            palavras = palavras[i:]
+        elif p in PREFIXOS or re.fullmatch(r"\w+=.*", p):
+            palavras = palavras[1:]
+        else:
+            break
+    return palavras
+
 GREPS = {"grep", "egrep", "fgrep"}
 # O git grep le pelo pathspec, sem operando de caminho. Do git, as opcoes globais que
 # consomem o argumento seguinte (o -C e diretorio e tem tratamento a parte) e as que mudam
@@ -252,8 +295,7 @@ def lidos_pelo_bash(comando, cwd):
     lidos, buscas, greps = [], [], []
     for palavras, entradas in segmentos:
         lidos += [(e, cwd) for e in entradas if e]
-        while palavras and (palavras[0] in PREFIXOS or re.fullmatch(r"\w+=.*", palavras[0])):
-            palavras = palavras[1:]
+        palavras = sem_prefixos(palavras)
         if not palavras:
             continue
         nome, args = os.path.basename(palavras[0]), palavras[1:]
@@ -739,8 +781,8 @@ def copia_do_kit(diretorio):
     return KITS[diretorio]
 
 SEPARADORES = set("();|&")
-PREFIXOS = {"sudo", "command", "builtin", "exec", "nohup", "do", "then",
-            "else", "elif", "if", "while", "until", "{", "!"}
+PREFIXOS = {"sudo", "command", "builtin", "exec", "nice", "nohup", "time", "env", "setsid", "busybox",
+            "do", "then", "else", "elif", "if", "while", "until", "{", "!"}
 # Prefixo que roda o comando seguinte com argumentos proprios: o git que vem depois dele continua sendo o
 # git. Por prefixo: as opcoes (curta e longa) que levam valor, e quantos argumentos soltos ele consome
 # antes do comando (o timeout leva a duracao).
@@ -750,6 +792,10 @@ ENVOLTORIOS = {
     "ionice": ({"-c", "-n", "-p", "-P", "-u", "-t"}, {"--class", "--classdata", "--pid", "--pgid", "--uid"}, 0),
     "nice": ({"-n"}, {"--adjustment"}, 0),
     "time": ({"-f", "-o"}, {"--format", "--output"}, 0),
+    "doas": ({"-u", "-C"}, set(), 0),
+    "sudo": ({"-u", "-g", "-h", "-p", "-C", "-D", "-R", "-r", "-T", "-t", "-U"},
+             {"--user", "--group", "--host", "--prompt", "--close-from", "--chdir", "--chroot", "--role",
+              "--type", "--command-timeout", "--other-user"}, 0),
 }
 ATRIBUICAO = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 AMBIENTE_GIT = re.compile(r"GIT_(CONFIG_[A-Z0-9_]*|DIR|WORK_TREE)=")
@@ -824,10 +870,10 @@ def processa(seg, est):
     i, local = 0, None
     while i < len(seg):
         p = seg[i]
-        if p in PREFIXOS or ATRIBUICAO.match(p):
-            i += 1
-        elif p in ENVOLTORIOS:
+        if p in ENVOLTORIOS:
             i = pula_envoltorio(seg, i)
+        elif p in PREFIXOS and p != "env" or ATRIBUICAO.match(p):
+            i += 1
         elif p == "env":
             i += 1
             while i < len(seg) and (seg[i].startswith("-") or ATRIBUICAO.match(seg[i])):
@@ -1243,27 +1289,54 @@ fi
 # mesmo argumento (-[a-z]*r[a-z]*f), entao "rm -r -f x" e "xargs rm -f" passavam batido.
 # Aqui os flags sao coletados por invocacao de rm, com as formas longas expandidas,
 # e bloqueia quando r e f aparecem juntos, nao importa como foram escritos.
-rm_recursivo_forcado() {
-    printf '%s' "$ANALISADO_LOWER" | python3 -c '
+# Posicao de comando, uma definicao para o rm e o shred (o rm usava so ^ ; | & ` $( e xargs -exec, e
+# perdia o for/if/(/{, o \rm, o command/env/time/nice/timeout e o /bin/rm). A regra, herdada do shred:
+# inicio de linha, depois de ; | & ( { ` $( ou then/do/else/!, depois de -exec, dentro de sh -c "...",
+# e atras de wrapper (xargs, sudo, env, command, busybox, timeout...) com opcoes e VAR=valor no meio.
+POSICAO_PY='
 import re, sys
 texto = sys.stdin.read()
-# Cada invocacao de rm: inicio de linha, ou depois de separador de comando, ou via xargs/exec.
-for m in re.finditer(r"(?:^|[\n;|&`]|\$\(|\bxargs\s+(?:-[^\s]+\s+)*|-exec\s+)\s*rm\b", texto):
+sep = (r"(?:^|[\n;|&`({]|\$\(|(?<!\S)!|\b(?:then|do|else|elif|if|while|until)\s"
+       r"|-(?:exec|execdir|ok|okdir)\s|\b(?:ba|z|da|k)?sh\s+(?:-\S+\s+)*-[a-z]*c\s+[\"\x27])")
+atrib = r"\w+=(?:\"[^\"]*\"|\x27[^\x27]*\x27|\S*)\s+"
+embrulho = (r"(?:" + atrib + r")*(?:\b(?:xargs|sudo|doas|env|command|builtin|exec|nohup|time|nice|ionice|timeout|stdbuf|setsid|busybox)\s+"
+            r"(?:-\S+\s+(?:[^-\s]\S*\s+)?|\S+=\S*\s+|" + atrib + r"|[0-9][0-9a-z.]*\s+)*)*")
+def nome(n):
+    return r"[\"\x27\\]?(?:[^\s;|&\"\x27`()]*/)?[\"\x27]?" + n + r"[\"\x27]?(?=[\s;|&)\"\x27`<>]|$)"
+def em_comando(n, via_pacote=""):
+    return re.search(sep + r"\s*" + embrulho + via_pacote + nome(n), texto) is not None
+'
+rm_recursivo_forcado() {
+    printf '%s' "$ANALISADO_LOWER" | python3 -c "$POSICAO_PY"'
+fins = {m.end() for m in re.finditer(sep + r"\s*" + embrulho + nome("rm"), texto)}
+# O que ja barrava, intacto: so se soma (o rm.sh/rm-x de antes continua visto).
+fins |= {m.end() for m in re.finditer(r"(?:^|[\n;|&`]|\$\(|\bxargs\s+(?:-[^\s]+\s+)*|-exec\s+)\s*rm\b", texto)}
+def varre(tokens, permuta):
     flags = set()
-    for tok in texto[m.end():].split():
+    for tok in tokens:
         if tok.startswith("--"):
-            nome = tok[2:]
-            if "recursive".startswith(nome) and nome: flags.add("r")
-            elif "force".startswith(nome) and nome: flags.add("f")
-            elif nome == "no-preserve-root": flags.add("r"); flags.add("f")
-            elif nome == "": break          # "--" encerra os flags
+            nome_longo = tok[2:]
+            if "recursive".startswith(nome_longo) and nome_longo: flags.add("r")
+            elif "force".startswith(nome_longo) and nome_longo: flags.add("f")
+            elif nome_longo == "no-preserve-root": flags.add("r"); flags.add("f")
+            elif nome_longo == "": break          # "--" encerra os flags
             else: continue
         elif tok.startswith("-") and len(tok) > 1:
             flags.update(c for c in tok[1:] if c.isalpha())
+        elif permuta:
+            continue                         # o rm GNU aceita flag depois do operando (rm x -rf)
         else:
             break                            # primeiro operando: acabaram os flags
         if {"r", "f"} <= flags:
-            sys.exit(0)
+            return True
+    return False
+for fim in sorted(fins):
+    resto = texto[fim:]
+    if varre(resto.split(), False):          # o que ja barrava, intacto
+        sys.exit(0)
+    # Flag depois do operando: so ate o fim do comando; o "--" (ja tratado em varre) encerra os flags.
+    if varre(re.split(r"[;|&\n`]|\$\(|\)", resto, 1)[0].split(), True):
+        sys.exit(0)
 sys.exit(1)
 ' 2>/dev/null
 }
@@ -1316,15 +1389,8 @@ check '\bdd[[:space:]].*if=' "dd - escrita em baixo nivel no disco"
 # Sobra falso positivo se o separador estiver dentro de aspas ("a; shred"): o erro e para
 # o lado seguro. O que apaga de verdade continua barrado.
 shred_em_comando() {
-    printf '%s' "$ANALISADO_LOWER" | python3 -c '
-import re, sys
-texto = sys.stdin.read()
-sep = (r"(?:^|[\n;|&`({]|\$\(|(?<!\S)!|\b(?:then|do|else|elif|if|while|until)\s"
-       r"|-(?:exec|execdir|ok|okdir)\s|\b(?:ba|z|da|k)?sh\s+(?:-\S+\s+)*-[a-z]*c\s+[\"\x27])")
-embrulho = (r"(?:\b(?:xargs|sudo|doas|env|command|builtin|exec|nohup|time|nice|ionice|timeout|stdbuf|setsid)\s+"
-            r"(?:-\S+\s+(?:[^-\s]\S*\s+)?|\S+=\S*\s+|[0-9][0-9a-z.]*\s+)*)*")
-nome = r"[\"\x27\\]?(?:[^\s;|&\"\x27`()]*/)?[\"\x27]?shred[\"\x27]?(?=[\s;|&)\"\x27`<>]|$)"
-sys.exit(0 if re.search(sep + r"\s*" + embrulho + nome, texto) else 1)
+    printf '%s' "$ANALISADO_LOWER" | python3 -c "$POSICAO_PY"'
+sys.exit(0 if em_comando("shred") else 1)
 ' 2>/dev/null
 }
 if shred_em_comando; then

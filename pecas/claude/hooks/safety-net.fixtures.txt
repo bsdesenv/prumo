@@ -361,3 +361,113 @@ PASSA php artisan route:list
 PASSA ls -R src
 PASSA find src -name '*.vue'
 PASSA tree -L 2 src
+
+# --- 09/12/2026 (auditoria arquitetural, T-1816): rm em qualquer posicao de comando, atribuicao antes, sudo/doas com opcao, flag depois do operando e envoltorio com argumento na leitura do .env ---
+BLOQUEIA for d in a b; do rm -rf $d; done
+BLOQUEIA if true; then rm -rf x; fi
+BLOQUEIA (rm -rf x)
+BLOQUEIA { rm -rf x; }
+BLOQUEIA \rm -rf x
+BLOQUEIA command rm -rf x
+BLOQUEIA env rm -rf x
+BLOQUEIA time rm -rf x
+BLOQUEIA nice rm -rf x
+BLOQUEIA timeout 5 rm -rf x
+BLOQUEIA /bin/rm -rf x
+BLOQUEIA busybox rm -rf x
+PASSA echo "rm -rf x"
+PASSA grep -n 'rm -rf' a.sh
+BLOQUEIA timeout 5 cat .env
+BLOQUEIA stdbuf -oL cat .env
+BLOQUEIA ionice cat .env
+BLOQUEIA nice -n 5 cat .env
+BLOQUEIA setsid cat .env
+BLOQUEIA doas cat .env
+BLOQUEIA busybox cat .env
+BLOQUEIA env -u X cat .env
+BLOQUEIA FOO=1 rm -rf x
+BLOQUEIA FOO=1 BAR="a b" rm -rf x
+BLOQUEIA FOO=1 cat .env
+BLOQUEIA FOO=1 BAR=2 sudo cat .env
+PASSA FOO=1 ls
+PASSA FOO=1 rm x
+PASSA FOO=1 cat README.md
+BLOQUEIA sudo -u x cat .env
+BLOQUEIA sudo -E rm -rf x
+BLOQUEIA sudo --user=x rm -rf x
+BLOQUEIA doas -u x cat .env
+BLOQUEIA sudo -u x -g y rm -rf x
+BLOQUEIA sudo -- cat .env
+BLOQUEIA sudo -E cat .env
+PASSA sudo -u x ls
+PASSA sudo -E rm x
+PASSA doas -u x ls
+PASSA sudo -u x cat README.md
+BLOQUEIA rm -r x -f
+BLOQUEIA rm x -rf
+BLOQUEIA rm -r x y -f
+BLOQUEIA rm x --force -r
+BLOQUEIA rm -rf x -v
+BLOQUEIA cd x && rm -r y -f
+PASSA rm -r -- x -f
+PASSA rm -- x -rf
+PASSA rm x
+PASSA rm -r x
+PASSA rm -f x y
+PASSA rm x y -v
+PASSA rm -rv build
+PASSA rm -r build
+PASSA rm file1 file2
+PASSA rm -i x
+PASSA rm -v x -i
+PASSA rm --verbose x
+PASSA ls -rf
+PASSA echo rm x -rf
+PASSA grep -rf pattern src
+PASSA cp -rf a b
+PASSA mv -f a b
+PASSA tar -xzf a.tgz
+PASSA rm a; ls -rf
+PASSA rm a && ls -rf
+PASSA rm a | xargs ls -rf
+PASSA rm -r a ; cp -f b c
+PASSA rm -r x && cp -f a b
+PASSA rm -r x; echo -f
+PASSA rm x -- -rf
+PASSA rm -- -rf
+PASSA sudo apt update
+PASSA sudo -u www-data php artisan queue:work
+PASSA sudo -E env
+PASSA sudo systemctl restart x
+PASSA sudo -n true
+PASSA doas ls
+PASSA sudo -u postgres psql
+PASSA sudo -i
+PASSA sudo --user=x ls
+PASSA FOO=1 npm test
+PASSA NODE_ENV=production node app.js
+PASSA A=1 B=2 php artisan test
+PASSA CI=1 rm file
+PASSA X="a b" echo hi
+PASSA FOO=1 grep -rn x src
+PASSA A=1 B="x y" C=3 ls
+BLOQUEIA FOO=1 shred -u x
+BLOQUEIA A=1 B="x y" C=3 rm -rf dist
+BLOQUEIA A=1 B='x y' rm -rf dist
+BLOQUEIA env A="x y" rm -rf dist
+BLOQUEIA rm dir -r -f
+BLOQUEIA rm a b c -R --force
+BLOQUEIA sudo rm x -rf
+BLOQUEIA find . | xargs rm -r x -f
+BLOQUEIA FOO=1 rm x -rf
+BLOQUEIA (rm x -rf)
+BLOQUEIA rm x -r -f; ls
+BLOQUEIA rm x -r -f && echo ok
+BLOQUEIA rm x -fr
+BLOQUEIA command rm x -rf
+BLOQUEIA env rm x -rf
+BLOQUEIA rm x --recursive -f
+BLOQUEIA sudo -u x -- cat .env
+BLOQUEIA sudo -g x cat .env
+BLOQUEIA doas -- cat .env
+BLOQUEIA sudo -u x nice cat .env
