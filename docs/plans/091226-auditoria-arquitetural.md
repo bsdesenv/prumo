@@ -627,7 +627,7 @@ parada: a etapa seguinte não começa antes da prova da anterior; a T-1821 não 
 - executor: mecanico
 - decidir: -
 
-### T-1818 — A conf com erro barra, nos dois runtimes [pendente]
+### T-1818 — A conf com erro barra, nos dois runtimes [concluida]
 - refs: AC-1818
 - depende: T-1817
 - escreve: pecas/claude/hooks/safety-net.sh, pecas/claude/hooks/safety-net.fixtures.txt, pecas/opencode/plugins/safety-net.js, pecas/opencode/plugins/safety-net.test.mjs

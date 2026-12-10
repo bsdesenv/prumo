@@ -21,7 +21,6 @@ BLOCKED_EXIT_CODE=2   # exit 2 = bloqueia a tool call no Claude Code (exit 1 so 
 # registra em spec/regras.md. O resto da politica nao e calibravel: mecanismo ou regra nova se
 # muda no prumo, nunca nesta copia.
 CONF="$(dirname "$0")/safety-net.conf"
-[ -f "$CONF" ] && . "$CONF"
 
 # ============================================
 # EXTRAIR COMANDO DO JSON DE ENTRADA (parser real, nao regex/sed)
@@ -52,6 +51,31 @@ block() {
     printf 'safety-net: comando bloqueado\nMotivo: %s\nComando: %s\nSe a acao e intencional, peca ao usuario para rodar manualmente.\n' "$reason" "$CMD" >&2
     exit "$BLOCKED_EXIT_CODE"
 }
+
+# O conf e carregado aqui, depois do block(), porque conf que quebra barra com mensagem. Um subshell
+# o confere antes: sob `set -u` uma variavel que nao existe, ou um `exit`, derrubava o hook com saida 1,
+# que o Claude Code trata como erro e deixa a chamada passar; erro de sintaxe so fazia o `.` falhar e
+# o hook seguia sem o conf. O `bash -n` pega a sintaxe; o subshell, rodado como comando solto (fora de
+# && e ||, onde o `set -e` seria ignorado e a carga real o herdaria), pega o resto: o conf so vale se a
+# marca FIM_DO_CONF, impressa depois do `.`, chegar pelo fd 3 (o `exit 0`, o `set -e` que falha, o
+# `exec` e o `set -n` cortam o subshell antes dela). O que o conf deixa armado e que a marca nao veria
+# vira erro: trap (um `trap exit 0 EXIT` desligaria a trava inteira no fim), `set -e` (o hook sairia 1
+# no primeiro comando que falha) e funcao (o conf so define variaveis; um `exit` ou `block` redefinido
+# desligaria o bloqueio). O conf e lido duas vezes, no subshell e de verdade. Quem barra e a trava.
+if [ -f "$CONF" ]; then
+    ERRO_CONF=""
+    if ERRO_CONF="$(bash -n "$CONF" 2>&1)"; then
+        SAIDA_CONF="$( ( set -u; FUNCOES_ANTES="$(declare -f)"; . "$CONF" >/dev/null; case "$(declare -f)" in "$FUNCOES_ANTES") ;; *) echo "o conf define funcao" >&2 ;; esac; trap -p >&2; case $- in *e*) echo "o conf liga set -e" >&2 ;; esac; echo FIM_DO_CONF >&3 ) 3>&1 2>&1 >/dev/null )"
+        case "$SAIDA_CONF" in
+            *FIM_DO_CONF) ERRO_CONF="${SAIDA_CONF%FIM_DO_CONF}" ;;
+            *) ERRO_CONF="${SAIDA_CONF:+$SAIDA_CONF }o conf encerrou o shell antes do fim (exit, set -e que falha, exec ou set -n)" ;;
+        esac
+    else
+        ERRO_CONF="${ERRO_CONF:-saida diferente de 0}"
+    fi
+    [ -n "$ERRO_CONF" ] && block "safety-net.conf com erro, a trava nao sabe o que calibrar: corrigir ou apagar $CONF (${ERRO_CONF%%$'\n'*})"
+    . "$CONF"
+fi
 
 # Trava que libera quando falha parece cobertura. Sem python3, ou com entrada que nao e um JSON com
 # tool_name, a trava nao sabe o que conferir: barra, e o motivo diz o que fazer.

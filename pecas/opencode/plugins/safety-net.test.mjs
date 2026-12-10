@@ -360,6 +360,14 @@ const SEMLISTA = join(FALSO, "semlista")
 mkdirSync(join(SEMLISTA, ".claude", "hooks"), { recursive: true })
 copyFileSync(join(HOOKS, "safety-net.sh"), join(SEMLISTA, ".claude", "hooks", "safety-net.sh"))
 await falhando("BLOQUEIA", SEMLISTA, [{ tool: "read" }, { args: { filePath: join(SEMLISTA, ".env") } }], COMANDO, "hook sem o settings.json diz o comando")
+// Conf com erro barra nos dois runtimes, com a mensagem do hook, que cita o arquivo (D3 do plano 091226).
+for (const [nome, conf] of [["conf-exit", "exit 1\n"], ["conf-sintaxe", "if then fi (\n"]]) {
+  const dir = join(FALSO, nome)
+  mkdirSync(join(dir, ".claude", "hooks"), { recursive: true })
+  copyFileSync(join(HOOKS, "safety-net.sh"), join(dir, ".claude", "hooks", "safety-net.sh"))
+  writeFileSync(join(dir, ".claude", "hooks", "safety-net.conf"), conf)
+  await falhando("BLOQUEIA", dir, BASH, "safety-net.conf com erro", `${nome} barra com a mensagem que cita o arquivo`)
+}
 await falhando("BLOQUEIA", join(FALSO, "um"), BASH, "saida 1", "safety-net.sh sai 1")
 await falhando("BLOQUEIA", join(FALSO, "um"), [{ tool: "read" }, { args: { filePath: "a" } }], "quebrado", "read com o safety-net.sh saindo 1")
 await falhando("BLOQUEIA", join(FALSO, "um"), TASK(), "saida 1", "trava-pleno.py sai 1")

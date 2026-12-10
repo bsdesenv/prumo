@@ -174,6 +174,34 @@ conf_caso BLOQUEIA "php artisan migrate:fresh"
 conf_caso BLOQUEIA "php artisan migrate:rollback"
 conf_caso BLOQUEIA "php artisan db:wipe"
 conf_caso BLOQUEIA "php artisan tinker --execute 'App\Models\MeuModel::factory()->make();'"
+# Conf que quebra barra com mensagem que cita o safety-net.conf (sob set -u, variavel que nao existe e `exit`
+# derrubavam o hook com saida 1, que o Claude Code deixa passar; erro de sintaxe era engolido; `exit 0`, `set -e`,
+# `trap` de EXIT, ERR e DEBUG, `exec` e `set -n` desligavam a trava inteira, com saida 0 ou 1; e funcao que
+# redefine `exit` ou `block` desligava o bloqueio): em todo caso, ate o `ls`, que a whitelist libera, sai 2.
+for conf_ruim in 'X=$NAO_DEFINIDA' 'exit 1' 'if then fi (' 'exit 9' 'exit 0' 'set -e' "$(printf 'set -e\nfalse')" "trap 'exit 0' EXIT" "trap 'exit 0' ERR" "trap 'exit 0' DEBUG" 'exec true' 'set -n' 'exit() { :; }' 'block() { :; }'; do
+    printf '%s\n' "$conf_ruim" > "$CONF_DIR/safety-net.conf"
+    msg="$(printf '%s' '{"tool_name":"Bash","tool_input":{"command":"ls"}}' | SAFETY_NET_LOG="$LOG_TMP" bash "$CONF_DIR/safety-net.sh" 2>&1 >/dev/null)"
+    codigo_real=$?
+    case "$msg" in *safety-net.conf*) cita=1 ;; *) cita=0 ;; esac
+    if [ "$codigo_real" -eq 2 ] && [ "$cita" -eq 1 ]; then
+        PASSOU=$((PASSOU + 1))
+    else
+        FALHOU=$((FALHOU + 1))
+        FALHAS="$FALHAS$(printf '  conf quebrado (%s): esperado saida 2 com o safety-net.conf na mensagem, veio %s\n' "$conf_ruim" "$codigo_real")
+"
+    fi
+done
+# O que o conf valido pode fazer continua: comando que falha no fim nao e erro de conf.
+printf '[ -n "${NAO_EXISTE:-}" ] && BANCO_NASCE_DE_MIGRATION=1\n' > "$CONF_DIR/safety-net.conf"
+conf_caso PASSA "ls"
+conf_caso BLOQUEIA "php artisan migrate"
+# E o que o conf valido ainda pode: `return` no meio, e ligar e desligar o set -e.
+printf 'X=1\nreturn 0\nY=2\n' > "$CONF_DIR/safety-net.conf"
+conf_caso PASSA "ls"
+conf_caso BLOQUEIA "git reset --hard"
+printf 'set -e\nset +e\nBANCO_NASCE_DE_MIGRATION=1\n' > "$CONF_DIR/safety-net.conf"
+conf_caso PASSA "php artisan migrate"
+conf_caso BLOQUEIA "git reset --hard"
 rm -rf "$CONF_DIR"
 
 # ============================================
