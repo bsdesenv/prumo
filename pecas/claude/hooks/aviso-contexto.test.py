@@ -411,6 +411,20 @@ with tempfile.TemporaryDirectory() as tmp:
              sai(troca_o) == {"systemMessage": "A troca para o Opus releu 200 mil tokens a preço cheio (~US$ 1,00)."
                                              " Com a conversa grande, troque depois de um /clear e retome pelo plano."})
 
+    # O Fable conta como Opus (decisão do dono, 09/12/2026): a saída do aviso para o Fable é a do Opus
+    FAB = "claude-fable-5-5"
+    ap_o = rodada("pfo", 100_000, OPU, aprova)
+    ap_f = rodada("pff", 100_000, FAB, aprova)
+    conferir("fable: o aviso de plano aprovado é o do opus, letra por letra",
+             sai(ap_o) is not None and sai(ap_o) == sai(ap_f))
+    apa_o = rodada("pfoa", 200_000, OPU, aprova)
+    apa_f = rodada("pffa", 200_000, FAB, aprova)
+    conferir("fable: o aviso de plano aprovado com a conversa grande é o do opus, letra por letra",
+             sai(apa_o) is not None and sai(apa_o) == sai(apa_f))
+    tro_f = tc("tro-f", uso_em(ANT, 200_005, 1000, SON), PEDIDO_L, uso_em(UM, 200_005, 200_000, FAB))
+    conferir("fable: a troca para o fable que regravou avisa como a troca para o opus (o texto diz Opus)",
+             "A troca para o Opus releu 200 mil tokens a preço cheio" in (sai(tro_f) or {}).get("systemMessage", ""))
+
     # ordem: troca e plano aprovado na mesma resposta, no Opus: sai só a linha G
     plano("aprovado")
     ordem = tc("ordem", uso_em(ANT, 200_005, 1000, SON), PEDIDO_L,

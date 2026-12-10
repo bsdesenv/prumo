@@ -188,6 +188,8 @@ def main():
     conferir("modelo: a dica do runtime vem no prompt",
              any("› [haiku/sonnet/opus/fable, Enter aceita: haiku]" in l
                  for l in linhas))
+    conferir("modelo: no modo linha, a ajuda diz que o fable depende do plano e que o kit usa o opus",
+             any("depende do seu plano" in l for l in linhas) and any("usa o opus" in l for l in linhas))
     conferir("modelo: nenhuma linha passa de 80", all(len(l) <= 80 for l in linhas))
 
     r, linhas = rodar([MODELO_CLAUDE, MODELO_PRINCIPAL], "opus\n<\nsonnet\nclaude-sonnet-5-5\n")
@@ -360,6 +362,13 @@ def main():
              [o["valor"] for o in ops_mod] == ["pendente", "haiku", "sonnet", "opus", "fable"]
              and perguntas._indice_padrao(it_mod, ops_mod) == 1
              and ops_mod[1]["dica"] == "leve")
+    conferir("modelo: o seletor diz, ao lado do fable, que depende do plano e que o kit usa o opus; a ajuda também",
+             ops_mod[-1]["valor"] == "fable" and "depende do plano" in ops_mod[-1]["dica"]
+             and "opus" in ops_mod[-1]["dica"] and respostas.AJUDA_FABLE in it_mod["ajuda"]
+             and not any("fable" in str(v) for v in respostas.PADRAO_MODELO["claude"].values())
+             and "fable" not in respostas.RECOMENDADO_MODELO["claude"].values())
+    conferir("modelo do opencode: sem a ajuda do fable",
+             respostas.AJUDA_FABLE not in respostas.item_modelo("opencode", "leve", ["a/b"])["ajuda"])
     it_mod_sem = respostas.item_modelo("claude", "principal", None)
     ops_sem = perguntas._opcoes_terminal(it_mod_sem)
     conferir("modelo sem padrão: o seletor começa em deixar pendente",

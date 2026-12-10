@@ -576,7 +576,7 @@ parada: a etapa seguinte não começa antes da prova da anterior; a T-1821 não 
 - executor: mecanico
 - decidir: -
 
-### T-1814 — A queda do fable para o opus, com teste de coerência dos modelos [pendente]
+### T-1814 — A queda do fable para o opus, com teste de coerência dos modelos [concluida]
 - refs: AC-1814
 - depende: T-1801, T-1812, T-1813
 - motivo_depende: o teste lê as listas já com a fonte única da T-1813; `instalador/modelos.py` importa o gravador da T-1812; T-1801 e esta tarefa mudam `docs/DOCUMENTACAO.md`

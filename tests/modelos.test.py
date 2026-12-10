@@ -75,9 +75,22 @@ try:
     conferir("claude: o que o Claude Code documenta não gera aviso de nome",
              not any("não é alias" in a for a in modelos.avisos(
                  {"claude": {"principal": "opusplan", "leve": "haiku", "pleno": "fable"}})))
-    conferir("claude: fable e inherit não têm degrau conhecido, e não há aviso de degrau",
-             not any("degrau acima" in a for a in modelos.avisos({"claude": {"leve": "fable", "pleno": "sonnet"}}))
+    # O fable está no degrau do opus (decisão do dono, 09/12/2026); inherit não tem degrau
+    conferir("claude: o fable fica no degrau do opus, no alias e no id",
+             modelos.DEGRAU["fable"] == modelos.DEGRAU["opus"]
+             and modelos._degrau_claude("claude-fable-5-2") == modelos.DEGRAU["opus"])
+    conferir("claude: leve=fable com pleno=sonnet é degrau invertido, como leve=opus",
+             any("degrau acima" in a for a in modelos.avisos({"claude": {"leve": "fable", "pleno": "sonnet"}}))
+             and any("degrau acima" in a for a in modelos.avisos({"claude": {"leve": "opus", "pleno": "sonnet"}})))
+    conferir("claude: fable e opus no mesmo degrau não geram aviso de degrau, e inherit não tem degrau",
+             not any("degrau acima" in a for a in modelos.avisos({"claude": {"leve": "opus", "pleno": "fable"}}))
              and not any("degrau acima" in a for a in modelos.avisos({"claude": {"leve": "opus", "pleno": "inherit"}})))
+    av_fable = modelos.avisos({"claude": {"pleno": "fable"}})
+    conferir("claude: escolher o fable avisa que depende do plano, que o kit usa o opus e como fixar o opus",
+             len(av_fable) == 1 and "depende do plano" in av_fable[0] and "opus" in av_fable[0]
+             and "--modelo claude:pleno=opus" in av_fable[0])
+    conferir("claude: sem fable escolhido, nenhum aviso de fable",
+             not any("fable" in a for a in modelos.avisos({"claude": {"leve": "haiku", "pleno": "sonnet", "principal": "opus"}})))
     conferir("claude: o seletor oferece fable", "fable" in modelos.opcoes("claude", None))
     conferir("claude recusa id vazio ou com espaço", not modelos.aceita("claude", "") and not modelos.aceita("claude", "claude- x"))
     conferir("claude recusa injeção no valor", not modelos.aceita("claude", "sonnet; rm -rf ~"))

@@ -200,11 +200,12 @@ def planos_escritos(linhas, cwd):
 
 
 def familia(modelo):
-    """Opus, Sonnet ou Haiku, pelo que o id do modelo contem; outro id, None."""
+    """Opus, Sonnet ou Haiku, pelo que o id do modelo contem; outro id, None. O Fable conta como Opus: mesmo
+    degrau (instalador/modelos.py, DEGRAU), e os avisos de plano e de troca tratam os dois do mesmo jeito."""
     m = str(modelo or "").lower()
-    for nome in ("opus", "sonnet", "haiku"):
+    for nome, fam in (("opus", "opus"), ("sonnet", "sonnet"), ("haiku", "haiku"), ("fable", "opus")):
         if nome in m:
-            return nome
+            return fam
     return None
 
 
@@ -283,7 +284,7 @@ def texto_aprovado(plano, ctx, modelo, ttl, acima):
     if acima:
         return (f'Plano aprovado, com a conversa grande ({n} mil tokens). Para executar mais barato:'
                 f' /clear, /model sonnet e diga "execute o plano {plano}".')
-    valor = custo(ctx, base_do_modelo(modelo).replace("opus", "sonnet"), ttl)
+    valor = custo(ctx, base_do_modelo(modelo).replace("opus", "sonnet").replace("fable", "sonnet"), ttl)
     if valor is None:
         return f'Plano aprovado. Troque para o Sonnet agora: /model sonnet e diga "execute o plano {plano}".'
     v = f"{valor:.2f}".replace(".", ",")

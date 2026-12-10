@@ -242,6 +242,18 @@
    "grupo": "aviso-kit"
   },
   {
+   "origem": "pecas/claude/hooks/aviso-fable.py",
+   "destino": ".claude/hooks/aviso-fable.py",
+   "sinal": "claude",
+   "grupo": "aviso-fable"
+  },
+  {
+   "origem": "pecas/claude/hooks/aviso-fable.test.py",
+   "destino": ".claude/hooks/aviso-fable.test.py",
+   "sinal": "claude",
+   "grupo": "aviso-fable"
+  },
+  {
    "origem": "pecas/claude/hooks/aviso-travas.py",
    "destino": ".claude/hooks/aviso-travas.py",
    "sinal": "claude",

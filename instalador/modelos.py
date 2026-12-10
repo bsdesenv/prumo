@@ -33,7 +33,9 @@ SO_AGENTE = ("inherit",)  # o modelo de quem chamou: não existe na sessão
 SO_SESSAO = ("best", "opusplan", "default")  # /model e settings; o agente não os documenta
 # Nome de modelo de provedor ou gateway: sem espaço nem aspas, o que o cabeçalho YAML aceita cru.
 RE_NOME_CLAUDE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/@-]*(\[1m\])?")
-DEGRAU = {"haiku": 0, "sonnet": 1, "opus": 2}
+# O fable fica no degrau do opus (decisão do dono, 09/12/2026): é o mesmo patamar de força e de custo para o
+# aviso de degrau invertido, e quando o plano não o oferece o kit cai para o opus (pecas/claude/hooks/aviso-fable.py).
+DEGRAU = {"haiku": 0, "sonnet": 1, "opus": 2, "fable": 2}
 RE_CLAUDE_ID = re.compile(r"claude-[a-z0-9][a-z0-9.-]*")
 RE_OPENCODE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._:/-]*")
 TIMEOUT_LISTA = 30
@@ -124,7 +126,7 @@ def _degrau_claude(valor):
     claude-<tier>-... Sem tier no nome, None: o kit não inventa força que não sabe."""
     if valor in DEGRAU:
         return DEGRAU[valor]
-    for tier in ("opus", "sonnet", "haiku"):
+    for tier in ("opus", "fable", "sonnet", "haiku"):
         if tier in valor:
             return DEGRAU[tier]
     return None
@@ -143,6 +145,10 @@ def avisos(por_runtime):
             avisos.append("aviso: claude:%s: %s não é alias nem id claude-...: vale se for o nome do "
                           "modelo no seu provedor ou gateway (ARN do Bedrock, implantação do Foundry); "
                           "confira, porque o Claude Code só acusa na primeira chamada" % (papel, valor))
+    for papel, valor in sorted((por_runtime.get("claude") or {}).items()):
+        if valor == "fable":
+            avisos.append("aviso: claude:%s: o fable depende do plano; sem ele o kit usa o opus nesse papel em "
+                          "tempo de uso. Para fixar o opus: --modelo claude:%s=opus" % (papel, papel))
     for runtime, escolhas in por_runtime.items():
         principal, pleno = escolhas.get("principal"), escolhas.get("pleno")
         if principal and principal == pleno:

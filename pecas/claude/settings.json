@@ -188,6 +188,15 @@
         ]
       },
       {
+        "matcher": "Agent|Task",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-fable.py\" ] || exit 0; python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-fable.py\""
+          }
+        ]
+      },
+      {
         "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash",
         "hooks": [
           {
@@ -260,6 +269,15 @@
             "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-plano.py\" ] || exit 0; python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-plano.py\""
           }
         ]
+      },
+      {
+        "matcher": "Agent|Task",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-fable.py\" ] || exit 0; python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-fable.py\""
+          }
+        ]
       }
     ],
     "SessionStart": [
@@ -280,6 +298,37 @@
             "type": "command",
             "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-travas.py\" ] || exit 0; python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-travas.py\"",
             "timeout": 20
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "Agent|Task",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-fable.py\" ] || exit 0; python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-fable.py\""
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-fable.py\" ] || exit 0; python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-fable.py\""
+          }
+        ]
+      }
+    ],
+    "StopFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-fable.py\" ] || exit 0; python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-fable.py\""
           }
         ]
       }

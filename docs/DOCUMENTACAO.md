@@ -164,7 +164,7 @@ quanto contexto ela custa:
 | Instrução permanente | O `CLAUDE.md`, e o `AGENTS.md` que aponta para ele | Em toda chamada, de todo agente | Pago em toda chamada; por isso curto |
 | Conhecimento sob demanda | A `spec/` e as skills (`spec`, `spec-analyze`, `consumo`, inventário, QA) | Quando a tarefa pede | Só o que se lê, e a classificação da tarefa decide quanto |
 | Execução delegada | Os subagentes `levantamento`, `mecanico`, `pleno`, `navegador`, `review`, `etapa` (o condutor de uma etapa da fase) e os juízes `juiz-forte` e `juiz-medio` (o painel do validador) | Quando a sessão principal delega | Contexto próprio, que começa vazio; a sessão recebe só o resultado |
-| Hooks do runtime | `safety-net`, `trava-pleno`, `trava-escrita`, `trava-frente`, `trava-aprovacao` e oito avisos | Em eventos da sessão: antes e depois de uma ferramenta, ao receber o pedido, ao fim da resposta, na abertura | Nenhum enquanto calados; o aviso é uma linha |
+| Hooks do runtime | `safety-net`, `trava-pleno`, `trava-escrita`, `trava-frente`, `trava-aprovacao` e nove avisos | Em eventos da sessão: antes e depois de uma ferramenta, ao receber o pedido, ao fim da resposta, na abertura | Nenhum enquanto calados; o aviso é uma linha |
 | Hooks do git | `pre-commit` (que chama a peça `frente-commit` das frentes), `commit-msg` e, nos projetos que versionam pelo commit, `pre-push` | No commit e no push, seja do agente, seja seu | Nenhum: rodam fora da sessão |
 | Verificadores | Os `verificar-*.sh` e o portão de entrega | Por comando, na gravação do grafo e no push | Só a saída do que falhou |
 | Medidores | O rodapé, o `medir-consumo.py` e o `medir-mcp.py` | A cada turno, ou por comando | O rodapé fica fora do contexto do modelo |
@@ -347,6 +347,7 @@ meu-projeto/
 │   ├── agents/                # mecanico, pleno, navegador, levantamento, review, etapa, juiz-forte, juiz-medio
 │   ├── hooks/safety-net.sh    # trava de comando perigoso e de arquivo intocável
 │   ├── hooks/aviso-lote.py    # aviso de respostas seguidas com uma ferramenta só
+│   ├── hooks/aviso-fable.py   # a queda do fable para o opus, quando o plano não oferece o fable
 │   ├── hooks/aviso-delegacao.py  # aviso de sessão principal dirigindo Chrome
 │   ├── hooks/aviso-contexto.py   # aviso de contexto acima de 150k e a linha do cache, no fim da resposta
 │   ├── hooks/aviso-leitura.py    # aviso de resultado de leitura acima de 8 KB
@@ -808,7 +809,7 @@ Use este roteiro se um termo da lista chegar ao GitHub. Ele vem do incidente de 
 
 ## 10. As travas: o que o kit bloqueia sozinho
 
-Documento não impede nada. Por isso o prumo instala treze hooks no Claude Code (cinco travas: `safety-net`, `trava-pleno`, `trava-escrita`, `trava-frente` e `trava-aprovacao`; oito avisos: `aviso-lote`, `aviso-delegacao`, `aviso-contexto`, `aviso-leitura`, `aviso-plano`, `aviso-consumo`, `aviso-kit` e `aviso-travas`) — scripts que rodam automaticamente. O `statusline` é a linha de status, não um hook, e vem no mesmo `settings.json`.
+Documento não impede nada. Por isso o prumo instala catorze hooks no Claude Code (cinco travas: `safety-net`, `trava-pleno`, `trava-escrita`, `trava-frente` e `trava-aprovacao`; nove avisos: `aviso-lote`, `aviso-delegacao`, `aviso-contexto`, `aviso-leitura`, `aviso-plano`, `aviso-consumo`, `aviso-kit`, `aviso-travas` e `aviso-fable`) — scripts que rodam automaticamente. O `statusline` é a linha de status, não um hook, e vem no mesmo `settings.json`.
 
 **Aviso ao usuário fala a língua de quem usa.** Toda linha que um hook mostra ao usuário (`systemMessage`) diz, em frase simples, a situação, o custo quando há, e o comando exato do que fazer. Só aparece quando há algo a fazer, e não repete o que o usuário já viu, salvo trava desligada, que avisa até ser ligada, e a linha do cache do `aviso-contexto`, que termina toda resposta (seção 13). Cor de faixa, `regrava`, TTL e nome de peça só entram entre parênteses, como explicação. O teste do hook congela o texto inteiro.
 
@@ -825,6 +826,7 @@ Trava que falha barra: o `safety-net`, a `trava-pleno` e a `trava-escrita` sem `
 | Antes de um comando de terminal | `safety-net` | **trava** | Barra comando destrutivo e leitura de arquivo intocável (10.1) |
 | Antes de chamar um subagente | `trava-pleno` | **trava** | Desvia o `pleno` sem decisão e barra a chamada que sobe (seção 9) |
 | Antes de um comando `Bash`, dentro de subagente | `trava-escrita` | **trava** | Barra a escrita de conteúdo em arquivo do projeto pelo `Bash` (`sed -i`, `perl -i`, redireção ou `tee` de `cat`, `echo`, `printf` ou heredoc, e o `python3 - <<` ou `python3 -c` que grava texto do agente, com `open(..., 'w')` ou `write_text`, num caminho do projeto dado por literais no código, e o interpretador com código na linha, `node -e`, `perl -e`, `ruby -e` e `--eval=`, que abre arquivo do projeto para escrita, com a saída dele redirecionada para o projeto, e o `bash -c`, `sh -c` e `eval`, lidos de novo por dentro) e manda usar `Edit` ou `Write`, que conferem o trecho exato e deixam o registro de quem escreveu. Fora do projeto (scratchpad, `/tmp`), a saída de programa gravada em arquivo, o `cp`, o `mv` e o python de destino calculado (`mkdtemp`, argumento), de conteúdo que é saída de programa, ou só de leitura passam. Comando que o parser não lê também passa |
+| Antes de chamar um subagente, e depois dele | `aviso-fable` | aviso ao modelo | Fable indisponível: troca o fable pelo opus na chamada e diz como fixar o opus (10.3) |
 | Antes de usar o Chrome | `aviso-delegacao` | aviso ao modelo | Tela é do `navegador` (seção 13) |
 | Depois de `Bash` ou `Read` | `aviso-leitura` | aviso ao modelo | Resultado acima de 8 KB na sessão principal: delegar ao `levantamento` (seção 13) |
 | Depois de gravar um arquivo | `aviso-plano` | aviso ao modelo | Feature com grafo: roda o `verificar-plano.sh` e põe as etapas ou as falhas no contexto (seção 8) |
@@ -938,6 +940,30 @@ só enxerga o que é. Os dois sinalizam; bloquear o merge pede regra de branch c
 obrigatório, que é configuração da plataforma.
 
 ---
+
+### 10.3. `aviso-fable`: o fable que cai para o opus
+
+O Fable é uma opção do seletor de modelo (`--modelo claude:pleno=fable`), nunca o padrão nem o `--recomendado`: o kit é
+público, e quem tem o plano que o oferece o usa. Quem o escolhe sem esse plano vê o subagente parar com `Claude stopped
+here because Fable ... now requires usage credits` (erro do tipo `rate_limit`), e o Claude Code não troca de modelo
+sozinho. O `aviso-fable` faz a troca, e só ela: o fable vira opus; nenhuma outra escolha do instalador é reescrita.
+
+| Evento | O que o hook faz |
+|---|---|
+| `PostToolUse` e `PostToolUseFailure` do `Agent`, com o erro do fable | Grava a marca "fable indisponível" desta sessão e põe no contexto: repetir a mesma chamada, que irá ao opus, e o comando que fixa o opus (`npx @bsdesenv/prumo instalar --etapa modelos --modelo claude:<papel>=opus`, com o papel lido do `kit.json`) |
+| `SubagentStop` e `StopFailure`, com o erro do fable | Só gravam a marca (o agente em segundo plano falha por notificação, sem o retorno do `Agent`), e só com o texto do erro de API, `API error` incluído: o relatório do subagente que apenas cita a frase não grava |
+| `PreToolUse` do `Agent`, com a marca | Se o modelo do subagente é fable, devolve `updatedInput` com `model: opus` e todos os outros campos intactos, mais um aviso de uma linha |
+
+O modelo do subagente é o `model` da chamada, que vence, ou o `model:` do cabeçalho do agente em `.claude/agents/`: o hook
+lê a escolha instalada e não conhece nome de agente. Sem a marca, a chamada vai ao fable como a pessoa escolheu: a primeira
+falha é que grava a marca. A marca é um arquivo por sessão em `$TMPDIR/claude-aviso-fable/`; `/clear` abre uma sessão nova e
+tenta o fable de novo; retomar a mesma sessão depois de contratar o plano mantém o opus até ela acabar. O erro é reconhecido pelo texto (`Fable ... requires usage credits`), porque o tipo `rate_limit` não
+separa falta de créditos de limite de uso. O hook roda a `trava-pleno` ao lado e devolve a entrada já composta com a dela,
+porque dois hooks do `Agent` rodam em paralelo e, com dois `updatedInput`, vence o que terminar por último, sem fusão. Se a `trava-pleno` barra ou falha (ausente, saída que não lê, mais de 10 s), o hook se cala e não devolve `updatedInput`: devolver a entrada sem o rebaixamento dela a desfaria.
+
+Limites: no OpenCode não há queda em tempo de uso. O seletor oferece o que o `opencode models` lista nesta máquina, e o que
+estiver ali é o que a máquina atende. E a sessão principal é do dev (`/model`): a queda cobre os subagentes, e o subagente com `model: inherit` sob uma sessão principal em fable herda o fable sem que o hook o veja. Atualizar o kit
+(`atualizar`) preserva a escolha do fable no `kit.json` e nos agentes, e a queda segue valendo.
 
 ## 11. Os verificadores estáticos
 

@@ -51,6 +51,9 @@ RECOMENDADO_MODELO = {"claude": {"principal": "opus", "pleno": "sonnet", "leve":
 RECOMENDADO_GIT = {"ignorar": "maquina", "versionar": "spec", "trava": True}
 DICA_MODELO = {"claude": "haiku/sonnet/opus/fable",
                "opencode": "um id de `opencode models`"}
+# O fable é opção do seletor, nunca o padrão nem o recomendado: quem o escolhe sem ter o plano que o oferece cai
+# para o opus em tempo de uso (pecas/claude/hooks/aviso-fable.py).
+AJUDA_FABLE = "O fable depende do seu plano: sem ele, o kit usa o opus no lugar, na hora de rodar."
 TEXTOS = {
     "runtimes": {"titulo": "Quais assistentes de IA você usa neste projeto?",
                  "ajuda": ["Pode ser um ou os dois."]},
@@ -273,7 +276,8 @@ def item_modelo(runtime, papel, lista_opencode, padrao=None, consentimento=True,
     it["dica"] = DICA_MODELO[runtime]
     it["papel"] = papel
     if runtime == "claude":
-        it["dicas"] = {"haiku": "leve", "sonnet": "equilibrado", "opus": "forte", "fable": "o mais forte"}
+        it["ajuda"] = it["ajuda"] + [AJUDA_FABLE]
+        it["dicas"] = {"haiku": "leve", "sonnet": "equilibrado", "opus": "forte", "fable": "depende do plano; sem ele, o kit usa o opus"}
     return it
 
 

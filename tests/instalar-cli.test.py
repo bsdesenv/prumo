@@ -382,7 +382,7 @@ def provas(base):
              and it["validas"] == "haiku, sonnet, opus, fable, um id claude-... ou o nome no seu provedor"
              and it["consentimento"] is True and it["papel"] == "principal"
              and it["opcoes"] == ["haiku", "sonnet", "opus", "fable"]
-             and it["dicas"] == {"haiku": "leve", "sonnet": "equilibrado", "opus": "forte", "fable": "o mais forte"})
+             and it["dicas"] == {"haiku": "leve", "sonnet": "equilibrado", "opus": "forte", "fable": "depende do plano; sem ele, o kit usa o opus"})
 
     pi = projeto(base, "modelo-invalido")
     perg_i = Pergunta({"modelo.claude.leve": "opusplan"})  # só vale na sessão principal
