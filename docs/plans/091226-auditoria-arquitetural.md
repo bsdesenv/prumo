@@ -31,7 +31,7 @@ Este plano reúne os achados julgados, as decisões do dono e as tarefas. Nada d
 - **D1. Na trava só se soma.** Nenhum bloqueio de hoje se perde. A suíte de fixtures fica igual, e cada caso novo fica vermelho no código antigo (mutação). Duas rodadas de juízes sobre o diff das tarefas de trava (T-1816 a T-1821), com o procedimento de `pecas/spec/templates/juiz.md`.
 - **D2. O rm reaproveita o localizador do shred.** O localizador de início de comando da regra do shred (`safety-net.sh:1318-1330`) vira o da regra do rm, e soma `busybox`. Os dois PREFIXOS (`:110` e `:742`) viram um superconjunto.
 - **D3. Conf com erro barra (fecha).** Conf que não carrega barra o comando, com mensagem que cita o arquivo. Igual nos dois runtimes (hook e plugin do OpenCode). O conf só define variáveis, e é lido duas vezes (num subshell para conferir, e de verdade); isso fica escrito na tarefa. Mudança de comportamento: conf com erro passa a barrar todo comando no Claude Code; confirmada pelo dono em 09/12/2026 (QF-006).
-- **D4. Executor com regra de orçamento.** O executor ganha a regra no corpo: perto do teto, para e entrega com `NÃO CONFERIDO`. O modelo de prompt ganha a linha `Orçamento`. O `roteamento.md:125` passa a dizer o que o runtime faz (o teto encerra sem relatório).
+- **D4. Executor com regra de orçamento.** O executor ganha a regra no corpo: perto do teto (90%), para e entrega o que tem: o executor com `STATUS: bloqueado` e `orçamento` em RESTA, a etapa e o condutor com `STATUS: limite` (ajustado ao patch de prova por decisão do dono em 10/12/2026). O modelo de prompt ganha a linha `Orçamento`. O `roteamento.md:125` passa a dizer o que o runtime faz (o teto encerra sem relatório).
 - **D5. A busca que passa se ensina.** A busca que passa se ensina (`git grep`, ou `grep -rn --exclude-dir=.claude`). A trava e o log não mudam.
 - **D6. Um gravador atômico único** no `instalador/borda` para o `settings.json` e os JSON do projeto. O do remover passa a usá-lo.
 - **D7. Modelos por degrau com teste de coerência.** Os hooks não importam `instalador/`, então o teste lê as listas. Para o fable, vale a decisão D13: ele ganha degrau (T-1814), com a queda para o opus, e `tests/modelos-coerencia.test.py` amarra as listas.
@@ -176,11 +176,11 @@ Verificação:
 
 Como `mantenedor do kit`, quero que o executor pare perto do teto e entregue o que tem, para que uma tarefa que não converge não some sem relatório.
 
-#### AC-1809 — O executor para no teto e entrega com NÃO CONFERIDO
+#### AC-1809 — O executor para no teto e entrega o relatório parcial
 
 - **Dado** que `pecas/spec/templates/roteamento.md:125` diz que o worker no teto devolve trabalho parcial, mas o `maxTurns` encerra sem relatório, e que só `juiz-forte` e `juiz-medio` têm regra de orçamento
 - **Quando** o gerador produz as fontes e o teste confere
-- **Então** os cinco agentes do Claude e os quatro do OpenCode têm a regra de orçamento no corpo, com o limiar de 90% do teto (levantamento 36 voltas, mecanico 27, pleno 54, etapa 108, condutor 54) e o formato de STATUS (concluído | bloqueado | NÃO CONFERIDO), e a regra 12 (busca que passa) nos mesmos nove corpos; `python3 manutencao/gerar-agentes.py --verificar` sai 0
+- **Então** os cinco agentes do Claude e os quatro do OpenCode têm a regra de orçamento no corpo, com o limiar de 90% do teto (levantamento 36 voltas, mecanico 27, pleno 54, etapa 108, condutor 54) e o formato de STATUS no teto (o executor devolve `bloqueado` com `orçamento` em RESTA; a etapa e o condutor devolvem `limite`), e a regra 12 (busca que passa) nos mesmos nove corpos; `python3 manutencao/gerar-agentes.py --verificar` sai 0
 
 Verificação:
 1. `python3 manutencao/gerar-agentes.py --verificar && python3 tests/agentes.test.py`
@@ -274,6 +274,15 @@ Verificação:
 
 Verificação:
 1. `python3 pecas/claude/hooks/aviso-lote.test.py`
+
+#### AC-1824 — O teste dos agentes barra a regressão das regras de orçamento e de busca
+
+- **Dado** que a T-1809 pôs a regra de orçamento e a regra 12 (busca que passa) nos corpos dos agentes, e que os testes do patch de prova (`provas/agentes-medicao.patch`, parte de `tests/agentes.test.py`) ficaram fora do `escreve` dela
+- **Quando** `tests/agentes.test.py` roda
+- **Então** ele confere, nos cinco agentes do Claude e nos quatro do OpenCode, a regra de orçamento com o limiar de 90% do teto (levantamento 36, mecanico 27, pleno 54, etapa 108, condutor 54) e a regra 12; tirar a regra de um corpo gerado faz o teste reprovar
+
+Verificação:
+1. `python3 tests/agentes.test.py`
 
 ### US-005 — Travas que barram o que devem, sem barrar o que não devem
 
@@ -503,7 +512,7 @@ parada: a etapa seguinte não começa antes da prova da anterior; a T-1821 não 
 - executor: mecanico
 - decidir: -
 
-### T-1809 — O executor para no teto e entrega com NÃO CONFERIDO [concluida]
+### T-1809 — O executor para no teto e entrega o relatório parcial [concluida]
 - refs: AC-1809
 - depende: T-1807, T-1808
 - motivo_depende: ordem D12: nível 4 do grafo, depois do nível 3 (T-1807 e T-1808)
@@ -563,7 +572,7 @@ parada: a etapa seguinte não começa antes da prova da anterior; a T-1821 não 
 - le: -
 - contexto: instalar.py:34,106,117; remover.py:31,41,52,53; instalador/git.py:25; instalador/remocao.py:72; instalador/borda/projeto.py:94; o `_git` é tripla (`respostas.git` é a terceira cópia); `caminho_mem` vai para `instalador/nucleo/caminhos.py`; `ler_manifesto` vai para `instalador/borda/fonte.py`
 - prova: árvores iguais antes e depois (instalar e atualizar --aplicar com 213 arquivos, remover com 6; saída igual; ÁRVORES IGUAIS: True, em instalador.txt, B), e cada duplicada tem uma só fonte
-- verifica: python3 tests/instalar.test.py && sh tests/instalacao.test.sh && ! git grep -q 'def _git' -- instalar.py remover.py instalador ':!instalador/respostas.py'
+- verifica: python3 tests/instalar.test.py && sh tests/instalacao.test.sh && ! git grep -q 'def _git(' -- instalar.py remover.py instalador ':!instalador/respostas.py'
 - executor: mecanico
 - decidir: -
 
@@ -691,6 +700,19 @@ parada: a etapa seguinte não começa antes da prova da anterior; a T-1821 não 
 - verifica: python3 pecas/claude/hooks/aviso-lote.test.py
 - executor: mecanico
 - decidir: -
+
+### T-1824 — O teste dos agentes barra a regressão das regras de orçamento e de busca [pendente]
+- refs: AC-1824
+- depende: T-1820
+- motivo_depende: ordem D12: nível 14 do grafo, depois do nível 13 (T-1820); acrescentada por decisão do dono em 10/12/2026, porque os testes do patch de prova da T-1809 ficaram fora do escreve dela
+- escreve: tests/agentes.test.py
+- possui: -
+- le: -
+- contexto: docs/plans/091226-auditoria-arquitetural/provas/agentes-medicao.patch (a parte de tests/agentes.test.py); manutencao/agentes/
+- prova: o teste passa com as regras nos corpos e reprova com a regra de orçamento ou a regra 12 tirada de um agente gerado (mutação em cópia)
+- verifica: python3 tests/agentes.test.py
+- executor: mecanico
+- decidir: -
 ```
 
 ## Prova prática
@@ -775,5 +797,7 @@ Juízes:
 - `python3 pecas/claude/medir-consumo.py` no fim, para a linha da medição do plano.
 
 ## Comunicados
+
+- **C-101226-0000-091226-auditoria-arquitetural → 091226-auditoria-arquitetural:** @e7521e0 MONTAGEM verifica-impossivel-no-kit: o verifica da T-1813 (`! git grep -q 'def _git'`) casava `def _git_config` (instalador/acoes.py:139), que fica, e não passava com a tarefa feita: padrão sem âncora que casa um nome mais longo. Corrigido pelo dono em 10/12/2026 para `'def _git('`. Pendente: a checagem no validador para padrão de `! git grep` sem âncora (gravado à mão: o `frentes.sh comunicar` recusa sem frente gravada, com um dev só).
 
 ## Execução
