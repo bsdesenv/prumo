@@ -12,22 +12,14 @@ Pendência: {"categoria", "onde", "texto"}; categoria "git" no ignorar e "trava"
 Sem resposta não há ação: a pendência mostra o que seria escrito e o comando para responder.
 """
 import os
-import subprocess
 
 from instalador.respostas import IGNORAR, VERSIONAR, hooks_proprios, ler_kit_json
+from instalador.respostas import git as _git
 
 HOOKS_PATH = "spec/_fontes/hooks"
 GITIGNORE = ".gitignore"
 # Formas (ver _forma) que a escolha de versionar tira do ignore.
 VERSIONADOS = {"spec": {"spec"}, "docs": {"docs"}, "ambos": {"spec", "docs"}}
-
-
-def _git(proj, *args):
-    try:
-        r = subprocess.run(["git", "-C", proj, *args], capture_output=True, text=True)
-    except OSError:
-        return 1, ""
-    return r.returncode, r.stdout.strip()
 
 
 def _forma(linha):

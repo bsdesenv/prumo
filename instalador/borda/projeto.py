@@ -14,6 +14,7 @@ from instalador import respostas as respostas_mod
 from instalador.borda import fonte
 from instalador.borda import gravacao
 from instalador.nucleo.aposentadas import declaradas
+from instalador.nucleo.caminhos import caminho_mem
 from instalador.nucleo.estado import desligada
 
 
@@ -91,7 +92,7 @@ def precos_do_projeto(proj, gravado):
 
 def pecas(proj):
     """As pecas do manifesto, com pasta aberta em arquivos e o $MEM resolvido."""
-    mem = os.path.expanduser("~/.claude/projects/" + re.sub(r"[^A-Za-z0-9]", "-", proj) + "/memory")
+    mem = caminho_mem(proj)
     with open(os.path.join(fonte.KIT, "maquina.json"), encoding="utf-8") as f:
         manifesto = json.load(f)["pecas"]
     for p in manifesto:

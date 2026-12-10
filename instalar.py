@@ -19,6 +19,8 @@ import time
 KIT = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, KIT)  # o instalador/ é do kit, mesmo quando o script é chamado por link
 from instalador import modelos, perguntas, problemas, respostas, terminal, ui, versao  # noqa: E402
+from instalador.borda.fonte import ler_manifesto  # noqa: E402
+from instalador.nucleo.caminhos import caminho_mem  # noqa: E402
 
 SIM_NAO = {"sim": True, "nao": False}
 EXEMPLOS = f"""exemplos:
@@ -29,16 +31,6 @@ EXEMPLOS = f"""exemplos:
   {problemas.NPX} instalar --recomendado
   {problemas.NPX} instalar --simular --sem-perguntas --runtimes claude
 """
-
-
-def ler_manifesto():
-    """O maquina.json do kit. None se não dá para ler."""
-    try:
-        with open(os.path.join(KIT, "maquina.json"), encoding="utf-8") as f:
-            dados = json.load(f)
-    except (OSError, ValueError):
-        return None
-    return dados if isinstance(dados, dict) else None
 
 
 def montar_parser(catalogo):
@@ -103,23 +95,6 @@ def modulos_do_motor():
     return acoes, copias, git, pendencias, perguntas
 
 
-def raiz_git(proj):
-    """A raiz do repositório do projeto, ou None. O git decide; não se supõe a pasta."""
-    try:
-        r = subprocess.run(["git", "-C", proj, "rev-parse", "--show-toplevel"],
-                           capture_output=True, text=True)
-    except OSError:
-        return None
-    topo = r.stdout.strip()
-    return os.path.realpath(topo) if r.returncode == 0 and topo else None
-
-
-def caminho_mem(proj):
-    """A memória do Claude Code do projeto, como o atualizar.py a calcula."""
-    nome = re.sub(r"[^A-Za-z0-9]", "-", proj)
-    return os.path.expanduser("~/.claude/projects/" + nome + "/memory")
-
-
 def kit_modificado():
     """As peças do manifesto e os templates das instâncias alterados no kit, como o atualizar.py
     recusa antes de aplicar. O instalar copia instâncias antes; sem esta checagem, a cópia suja
@@ -147,7 +122,7 @@ def kit_json_ilegivel(proj):
 
 def montar_ctx(kit, proj, manifesto, respostas_resolvidas):
     return {"kit": kit, "proj": proj, "manifesto": manifesto,
-            "respostas": respostas_resolvidas, "git": raiz_git(proj), "mem": caminho_mem(proj)}
+            "respostas": respostas_resolvidas, "git": respostas.raiz_git(proj), "mem": caminho_mem(proj)}
 
 
 def modelos_resolvidos(valor):
@@ -246,7 +221,7 @@ def verificar_projeto(proj, simular, reconfigurar=False):
     if node:
         versoes.append("Node " + node.split(".")[0])
     versoes.append("Python %d.%d" % sys.version_info[:2])
-    raiz = raiz_git(proj)
+    raiz = respostas.raiz_git(proj)
     if raiz == proj:
         linhas.append(ui.trilho(ui.ok("✓") + " git na raiz, " + ", ".join(versoes)))
     else:
@@ -702,7 +677,7 @@ def resumo_tela(r, acoes, proj):
             partes.append("%s %s %s" % (v, perguntas.ARTIGO_PAPEL[papel], perguntas.NOME_PAPEL[papel]) if v
                           else "%s: decidir depois" % perguntas.NOME_PAPEL[papel])
         campo("modelos" if n == 0 else "", NOMES_AGENTE[runtime] + ": " + " · ".join(partes))
-    if raiz_git(proj) == proj:
+    if respostas.raiz_git(proj) == proj:
         campo("git", perguntas._texto_git(valor.get("ignorar") or "pendente", valor.get("versionar") or "pendente",
                                           valor.get("trava") if valor.get("trava") is not None else "pendente"))
     else:
@@ -930,7 +905,7 @@ def simular_tela(acoes, motor, ctx, proj, kit):
 
 
 def main(argv=None):
-    manifesto = ler_manifesto()
+    manifesto = ler_manifesto(KIT)
     catalogo = (manifesto or {}).get("opcionais") or {}
     a = montar_parser(catalogo).parse_args(argv)
     if manifesto is None:

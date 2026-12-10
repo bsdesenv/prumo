@@ -13,11 +13,9 @@ Saídas: 0 deu certo, com ou sem pendência; 1 falhou; 2 uso errado (sem TTY e s
 por exemplo); 130 interrompido na confirmação, sem nada apagado.
 """
 import argparse
-import json
 import os
 import re
 import shutil
-import subprocess
 import sys
 import tarfile
 import tempfile
@@ -25,34 +23,9 @@ import time
 
 KIT = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, KIT)  # o instalador/ é do kit, mesmo quando o script é chamado por link
-from instalador import acoes, problemas, remocao, terminal, ui, versao  # noqa: E402
-
-
-def ler_manifesto():
-    """O maquina.json do kit. None se não dá para ler."""
-    try:
-        with open(os.path.join(KIT, "maquina.json"), encoding="utf-8") as f:
-            dados = json.load(f)
-    except (OSError, ValueError):
-        return None
-    return dados if isinstance(dados, dict) else None
-
-
-def raiz_git(proj):
-    """A raiz do repositório do projeto, ou None. O git decide; não se supõe a pasta."""
-    try:
-        r = subprocess.run(["git", "-C", proj, "rev-parse", "--show-toplevel"],
-                           capture_output=True, text=True)
-    except OSError:
-        return None
-    topo = r.stdout.strip()
-    return os.path.realpath(topo) if r.returncode == 0 and topo else None
-
-
-def caminho_mem(proj):
-    """A memória do Claude Code do projeto, como o atualizar.py a calcula."""
-    nome = re.sub(r"[^A-Za-z0-9]", "-", proj)
-    return os.path.expanduser("~/.claude/projects/" + nome + "/memory")
+from instalador import acoes, problemas, remocao, respostas, terminal, ui, versao  # noqa: E402
+from instalador.borda.fonte import ler_manifesto  # noqa: E402
+from instalador.nucleo.caminhos import caminho_mem  # noqa: E402
 
 
 def caminhos_que_saiem(proj, acoes, spec):
@@ -346,7 +319,7 @@ def main(argv=None):
                     help="leva junto a memória do runtime (~/.claude/projects/...)")
     a = ap.parse_args(argv)
 
-    manifesto = ler_manifesto()
+    manifesto = ler_manifesto(KIT)
     if manifesto is None:
         return falha("maquina.json do kit não lido em %s: confira se o kit está inteiro" % KIT, 1,
                      "kit-incompleto")
@@ -361,7 +334,7 @@ def main(argv=None):
                      "projeto-invalido")
 
     ctx = {"kit": kit, "proj": proj, "manifesto": manifesto,
-           "respostas": {"valor": {"runtimes": None}}, "git": raiz_git(proj), "mem": caminho_mem(proj)}
+           "respostas": {"valor": {"runtimes": None}}, "git": respostas.raiz_git(proj), "mem": caminho_mem(proj)}
     opcoes = {"spec": a.spec, "memoria": a.memoria}
     acoes_l, pend, contagem = remocao.planejar(ctx, opcoes)
     n_arquivos, n_pastas = contagem

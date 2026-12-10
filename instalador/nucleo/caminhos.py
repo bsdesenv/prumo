@@ -3,6 +3,13 @@
 Só calcula sobre texto, sem ler o disco.
 """
 import os
+import re
+
+
+def caminho_mem(proj):
+    """A pasta da memória do Claude Code do projeto: o caminho do projeto com todo caractere fora de
+    A-Z, a-z e 0-9 trocado por "-", sob ~/.claude/projects."""
+    return os.path.expanduser("~/.claude/projects/" + re.sub(r"[^A-Za-z0-9]", "-", proj) + "/memory")
 
 
 def nome(proj, caminho):

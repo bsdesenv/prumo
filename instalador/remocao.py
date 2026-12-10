@@ -39,11 +39,11 @@ palavra de quem usa (memória, editado, git, spec) e o id do roteiro.
 import importlib.util
 import json
 import os
-import subprocess
 
 from instalador import acoes as acoes_mod
 from instalador import modelos as modelos_mod
 from instalador.respostas import HOOKS_PATH, PADRAO_MODELO, kit_json_path, ler_kit_json
+from instalador.respostas import git as _git
 
 
 SETTINGS = ".claude/settings.json"
@@ -67,14 +67,6 @@ def _json_dict(texto):
         return isinstance(json.loads(texto), dict)
     except ValueError:
         return False
-
-
-def _git(proj, *args):
-    try:
-        r = subprocess.run(["git", "-C", proj, *args], capture_output=True, text=True)
-    except OSError:
-        return 1, ""
-    return r.returncode, r.stdout.strip()
 
 
 def _arquivos_da_peca(kit, origem):

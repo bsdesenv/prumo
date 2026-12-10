@@ -564,7 +564,7 @@ parada: a etapa seguinte não começa antes da prova da anterior; a T-1821 não 
 - executor: mecanico
 - decidir: -
 
-### T-1813 — As duplicadas do instalador viram uma só fonte, com a árvore igual [pendente]
+### T-1813 — As duplicadas do instalador viram uma só fonte, com a árvore igual [concluida]
 - refs: AC-1813
 - depende: T-1812
 - escreve: instalar.py, remover.py, instalador/git.py, instalador/remocao.py, instalador/borda/projeto.py, instalador/respostas.py, instalador/nucleo/caminhos.py, instalador/borda/fonte.py

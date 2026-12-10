@@ -112,16 +112,22 @@ def git(proj, *args):
     return r.returncode, r.stdout.strip()
 
 
+def raiz_git(proj):
+    """A raiz do repositório do projeto (caminho real), ou None. O git decide; não se supõe a pasta."""
+    code, topo = git(proj, "rev-parse", "--show-toplevel")
+    return os.path.realpath(topo) if code == 0 and topo else None
+
+
 def git_do_projeto(proj):
     """(raiz, comum) do repositório do projeto, pelo próprio git: a raiz pelo --show-toplevel e a
     pasta comum, onde moram os hooks, pelo --git-common-dir. Num worktree o .git é arquivo, e só o git
     sabe onde está a pasta. Fora de um repositório, (None, None). É a regra única do instalar, do
     remover e do atualizar para o mesmo fato."""
-    code, topo = git(proj, "rev-parse", "--show-toplevel")
-    if code != 0 or not topo:
+    raiz = raiz_git(proj)
+    if raiz is None:
         return None, None
     code, comum = git(proj, "rev-parse", "--git-common-dir")
-    return os.path.realpath(topo), (os.path.realpath(os.path.join(proj, comum)) if code == 0 and comum else None)
+    return raiz, (os.path.realpath(os.path.join(proj, comum)) if code == 0 and comum else None)
 
 
 def na_raiz_git(proj):

@@ -26,6 +26,16 @@ def usar(kit):
     return GIT
 
 
+def ler_manifesto(kit):
+    """O maquina.json do kit, como dict. None se não dá para ler."""
+    try:
+        with open(os.path.join(kit, "maquina.json"), encoding="utf-8") as f:
+            dados = json.load(f)
+    except (OSError, ValueError):
+        return None
+    return dados if isinstance(dados, dict) else None
+
+
 def blob(caminho):
     """Hash de blob do git, sem chamar o git: compara o arquivo do projeto com o historico do kit."""
     with open(caminho, "rb") as f:
