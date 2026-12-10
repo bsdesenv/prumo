@@ -164,7 +164,7 @@ quanto contexto ela custa:
 | Instrução permanente | O `CLAUDE.md`, e o `AGENTS.md` que aponta para ele | Em toda chamada, de todo agente | Pago em toda chamada; por isso curto |
 | Conhecimento sob demanda | A `spec/` e as skills (`spec`, `spec-analyze`, `consumo`, inventário, QA) | Quando a tarefa pede | Só o que se lê, e a classificação da tarefa decide quanto |
 | Execução delegada | Os subagentes `levantamento`, `mecanico`, `pleno`, `navegador`, `review`, `etapa` (o condutor de uma etapa da fase) e os juízes `juiz-forte` e `juiz-medio` (o painel do validador) | Quando a sessão principal delega | Contexto próprio, que começa vazio; a sessão recebe só o resultado |
-| Hooks do runtime | `safety-net`, `trava-pleno`, `trava-escrita` e oito avisos | Em eventos da sessão: antes e depois de uma ferramenta, ao receber o pedido, ao fim da resposta, na abertura | Nenhum enquanto calados; o aviso é uma linha |
+| Hooks do runtime | `safety-net`, `trava-pleno`, `trava-escrita`, `trava-frente`, `trava-aprovacao` e oito avisos | Em eventos da sessão: antes e depois de uma ferramenta, ao receber o pedido, ao fim da resposta, na abertura | Nenhum enquanto calados; o aviso é uma linha |
 | Hooks do git | `pre-commit` (que chama a peça `frente-commit` das frentes), `commit-msg` e, nos projetos que versionam pelo commit, `pre-push` | No commit e no push, seja do agente, seja seu | Nenhum: rodam fora da sessão |
 | Verificadores | Os `verificar-*.sh` e o portão de entrega | Por comando, na gravação do grafo e no push | Só a saída do que falhou |
 | Medidores | O rodapé, o `medir-consumo.py` e o `medir-mcp.py` | A cada turno, ou por comando | O rodapé fica fora do contexto do modelo |
@@ -356,6 +356,8 @@ meu-projeto/
 │   ├── hooks/aviso-travas.py     # aviso de trava desligada, na abertura e no fim da resposta
 │   ├── hooks/trava-pleno.py      # trava do pleno sem decisão e do subagente que sobe
 │   ├── hooks/trava-escrita.py    # trava do subagente que escreve arquivo do projeto pelo Bash
+│   ├── hooks/trava-frente.py     # trava da frente: arquivo de outra frente aberta não se escreve
+│   ├── hooks/trava-aprovacao.py  # trava da aprovação: plano só vira `status: aprovado` se o verificar-plano.sh passa
 │   ├── statusline.py          # rodapé com contexto, custo e esforço da sessão
 │   ├── statusline.test.py     # confere as faixas do rodapé
 │   └── medir-consumo.py       # medidor de gasto por sessão: composição do custo, saída, preâmbulo e contexto por agente
@@ -806,7 +808,7 @@ Use este roteiro se um termo da lista chegar ao GitHub. Ele vem do incidente de 
 
 ## 10. As travas: o que o kit bloqueia sozinho
 
-Documento não impede nada. Por isso o prumo instala onze hooks no Claude Code (`safety-net`, `aviso-lote`, `aviso-delegacao`, `aviso-contexto`, `aviso-leitura`, `aviso-plano`, `aviso-consumo`, `aviso-kit`, `aviso-travas`, `trava-pleno`, `trava-escrita`) — scripts que rodam automaticamente.
+Documento não impede nada. Por isso o prumo instala treze hooks no Claude Code (cinco travas: `safety-net`, `trava-pleno`, `trava-escrita`, `trava-frente` e `trava-aprovacao`; oito avisos: `aviso-lote`, `aviso-delegacao`, `aviso-contexto`, `aviso-leitura`, `aviso-plano`, `aviso-consumo`, `aviso-kit` e `aviso-travas`) — scripts que rodam automaticamente. O `statusline` é a linha de status, não um hook, e vem no mesmo `settings.json`.
 
 **Aviso ao usuário fala a língua de quem usa.** Toda linha que um hook mostra ao usuário (`systemMessage`) diz, em frase simples, a situação, o custo quando há, e o comando exato do que fazer. Só aparece quando há algo a fazer, e não repete o que o usuário já viu, salvo trava desligada, que avisa até ser ligada, e a linha do cache do `aviso-contexto`, que termina toda resposta (seção 13). Cor de faixa, `regrava`, TTL e nome de peça só entram entre parênteses, como explicação. O teste do hook congela o texto inteiro.
 

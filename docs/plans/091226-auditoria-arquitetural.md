@@ -405,7 +405,7 @@ parada: a etapa seguinte não começa antes da prova da anterior; a T-1821 não 
 - executor: mecanico
 - decidir: -
 
-### T-1801 — A doc conta os hooks que o settings liga [pendente]
+### T-1801 — A doc conta os hooks que o settings liga [concluida]
 - refs: AC-1801
 - depende: -
 - escreve: docs/DOCUMENTACAO.md, tests/doc-hooks.test.py
