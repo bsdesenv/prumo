@@ -1475,7 +1475,7 @@ check '\balter[[:space:]]+(table|index|view|sequence)\b.*\brename\b' "ALTER ... 
 # Mesmas acoes pela camada do ORM, que o regex de SQL nao alcanca.
 check '->[[:space:]]*(force)?delete\(' "->delete() / ->forceDelete() - remove registro pelo ORM"
 check '->[[:space:]]*truncate\(' "->truncate() - esvazia a tabela pelo ORM"
-check '\bschema::[[:space:]]*(drop|dropifexists|dropcolumn)\b' "Schema::drop - remove estrutura pelo ORM"
+check '\bschema::[[:space:]]*drop[a-z]*\b' "Schema::drop* - remove estrutura pelo ORM (drop, dropIfExists, dropColumns, dropAllTables...)"
 check '\bdb::[[:space:]]*unprepared\(' "DB::unprepared - executa SQL cru sem bind, caminho comum de DDL"
 
 # --- LARAVEL/PHP DESTRUTIVO ---

@@ -545,3 +545,10 @@ PASSA git fetch -p
 PASSA git log --format=%h -n 5
 PASSA git checkout feature
 PASSA git commit -m "fix: flag"
+
+# --- 10/12/2026 (auditoria arquitetural, T-1819): Schema::drop* cobre todos os metodos (dropColumns, dropAllTables); ->dropColumn( em closure de Schema::table e Schema::connection('x')->drop... ficam como limite registrado, por risco de falso positivo ---
+BLOQUEIA php artisan tinker --execute="Schema::dropColumns('t',['a'])"
+BLOQUEIA php artisan tinker --execute="Schema::dropAllTables()"
+BLOQUEIA php artisan tinker --execute="Schema::dropIfExists('t')"
+BLOQUEIA php artisan tinker --execute="Schema::drop('t')"
+PASSA php artisan tinker --execute="Schema::hasColumn('t','a')"

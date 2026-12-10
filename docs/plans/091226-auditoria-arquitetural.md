@@ -639,7 +639,7 @@ parada: a etapa seguinte não começa antes da prova da anterior; a T-1821 não 
 - executor: mecanico
 - decidir: -
 
-### T-1819 — Schema::drop cobre todos os métodos, e hasColumn passa [pendente]
+### T-1819 — Schema::drop cobre todos os métodos, e hasColumn passa [concluida]
 - refs: AC-1819
 - depende: T-1818
 - escreve: pecas/claude/hooks/safety-net.sh, pecas/claude/hooks/safety-net.fixtures.txt
