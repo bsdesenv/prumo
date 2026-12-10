@@ -11,14 +11,14 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
 | 12/11/2026 | [Avaliação macro: padrão de mercado, responsabilidades e loop engineering](121126-avaliacao-macro.md) | absorvido pelo programa revisado |
 | 12/11/2026 | [Programa kit profissional: versão, módulos, processo enxuto e loop](121126-kit-profissional.md) | absorvido pelo programa revisado |
 | 12/11/2026 | [Frentes: dividir um plano entre devs sem um atrapalhar o outro](121126-frentes-entre-devs.md) | absorvido em parte pela D10 do 041226-4; a trava `.claude/frente` fica para depois |
-| 12/11/2026 | [Programa do kit, revisado: síntese da sessão e revisão de engenharia de IA](121126-programa-revisado.md) | aprovado; só a F0 concluída |
+| 12/11/2026 | [Programa do kit, revisado: síntese da sessão e revisão de engenharia de IA](121126-programa-revisado.md) | concluído em 04/12/2026, substituído pelo 031226 |
 | 12/11/2026 | [F0 Medida: CI do kit, linha de base por sessão e avaliação v0](121126-f0-medida.md) | concluído |
-| 13/11/2026 | [F1 Custo: as alavancas, medidas em produção](131126-f1-custo.md) | pendente |
-| 13/11/2026 | [F2 Plataforma: a atualização mecânica, a versão e as respostas da instalação](131126-f2-plataforma.md) | pendente |
+| 13/11/2026 | [F1 Custo: as alavancas, medidas em produção](131126-f1-custo.md) | concluído em 04/12/2026; a alavanca 5 foi para Herdado dos planos antigos |
+| 13/11/2026 | [F2 Plataforma: a atualização mecânica, a versão e as respostas da instalação](131126-f2-plataforma.md) | concluído em 04/12/2026; o vídeo ficou fora do kit |
 | 19/11/2026 | [Programa: kit pronto para compartilhar](191126-programa-kit-compartilhavel.md) | arquivado: plano 1 entregue na v1.4.0; planos 2 e 3 em parte; 4 e 5 arquivados |
 | 19/11/2026 | [Plano 1: travas que barram em qualquer falha](191126-1-travas-que-barram.md) | concluído |
-| 19/11/2026 | [Plano 2: kit genérico e independente](191126-2-kit-generico-e-independente.md) | pendente: a entrega 9 em parte |
-| 19/11/2026 | [Plano 3: doc para qualquer dev](191126-3-doc-para-qualquer-dev.md) | pendente: a entrega 5 adiada e a 7 em parte |
+| 19/11/2026 | [Plano 2: kit genérico e independente](191126-2-kit-generico-e-independente.md) | concluído em 04/12/2026; a entrega 9 foi para Herdado dos planos antigos |
+| 19/11/2026 | [Plano 3: doc para qualquer dev](191126-3-doc-para-qualquer-dev.md) | concluído em 04/12/2026; a entrega 5 foi para o 191126-4 e a 7 para Herdado dos planos antigos |
 | 19/11/2026 | [Plano 4: AGENTS.md como arquivo de instrução](191126-4-agents-md.md) | arquivado, fora do crítico, pelo dono em 08/12/2026 |
 | 19/11/2026 | [Plano 5: spec no git, a porta de entrada e o segundo dev](191126-5-spec-no-git-e-segundo-dev.md) | arquivado, fora do crítico, pelo dono em 08/12/2026 |
 | 22/11/2026 | [Contexto de time: enxuto, curado e verificado](221126-contexto-de-time.md) | arquivado, fora do crítico, pelo dono em 08/12/2026 |
@@ -47,8 +47,10 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
 | 04/12/2026 | [O juiz independente no prumo: o portão antes do código](041226-juizes-e-arquitetura.md) | concluído em 08/12/2026: entregue pelo 051226-7; o lembrete no aviso-plano não entrou |
 | 04/12/2026 | [A economia do prumo no próprio kit](041226-2-economia-no-proprio-kit.md) | absorvido pelo 041226-4 |
 | 04/12/2026 | [F0 — v1.4.1: os defeitos que travam hoje (arquivo vivo da fase)](041226-3-f0-os-defeitos-que-travam.md) | concluído, na v1.4.1 |
-| 04/12/2026 | [A otimização pela F0: medidor, laço, regras e revisão](041226-4-otimizacao-pela-f0.md) | aprovado |
-| 04/12/2026 | [Frente B: o atualizar.py em módulos](041226-5-componentes-do-atualizar.md) | aprovado |
+| 04/12/2026 | [A otimização pela F0: medidor, laço, regras e revisão](041226-4-otimizacao-pela-f0.md) | concluído em 04/12/2026, conferido pelo juiz de nível 2 |
+| 04/12/2026 | [Frente B: o atualizar.py em módulos](041226-5-componentes-do-atualizar.md) | concluído em 05/12/2026 (aprovado em 04/12/2026) |
+| 04/12/2026 | [O degrau pela avaliação: o leve primeiro](041226-6-o-leve-primeiro.md) | concluído em 05/12/2026 (aprovado em 04/12/2026), conferido pelo juiz de nível 2 |
+| 05/12/2026 | [A sessão orienta o uso, na língua de quem usa](051226-1-orientar-o-uso.md) | concluído em 05/12/2026 (D9 e D10 aceitas) |
 | 05/12/2026 | [Frentes sem brecha: N devs, N frentes, um ou vários planos](051226-2-frentes-sem-brecha.md) | concluído em 07/12/2026 |
 | 05/12/2026 | [A etapa no degrau pleno, se a medida mostrar que a qualidade fica](051226-3-a-etapa-no-degrau-pleno.md) | concluído em 06/12/2026 |
 | 05/12/2026 | [O contrato depois da aprovação: quem muda um AC ou um D, e com que registro](051226-4-o-contrato-depois-da-aprovacao.md) | arquivado: a regra já vale pela skill |

@@ -429,7 +429,7 @@ parada: a etapa seguinte não começa antes da prova da anterior; a T-1821 não 
 - executor: mecanico
 - decidir: -
 
-### T-1803 — O índice de planos bate com o topo de cada plano [pendente]
+### T-1803 — O índice de planos bate com o topo de cada plano [concluida]
 - refs: AC-1803
 - depende: -
 - escreve: docs/plans/README.md, tests/indice-planos.test.py
