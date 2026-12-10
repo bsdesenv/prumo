@@ -27,7 +27,7 @@ que sustenta cada regra está no `AMBIENTE-IA.md`, seção 3.10.
    dizer limpar antes da próxima tarefa.
 3. **Só o que vai ser lido**, de arquivo e de comando. `sed -n '120,190p'` e `grep -n` antes de
    `cat`; `--stat` antes do diff inteiro; `| head`, `-q` ou `grep -c` quando a pergunta é sim ou
-   não; `Read` com `offset`/`limit` em arquivo grande. Leitura de mais de 8 KB na sessão principal
+   não; `Read` com `offset`/`limit` em arquivo grande. Busca na raiz: `git grep -n` (o `grep -rn` na raiz é barrado pelo log da trava). Leitura de mais de 8 KB na sessão principal
    é do `levantamento`.
 4. **Um blob por vez.** O corpo de um arquivo entra no contexto uma vez só: ou pelo `Write`, ou
    pelo heredoc — nunca os dois. Nada de reler o arquivo depois de editar: se o `Edit` não falhou,
