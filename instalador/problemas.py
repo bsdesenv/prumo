@@ -1,8 +1,9 @@
 """Roteiros dos problemas de instalar, atualizar e remover.
 
 Esta lista é a fonte única: o `prumo problemas` imprime, o `PROBLEMAS.md` é gerado dela
-(`python3 problemas.py --markdown`), e os três comandos citam o id quando detectam o caso. Um
-problema novo entra aqui, com o comando que o resolve, antes de entrar em qualquer mensagem.
+(`python3 -c "import sys, instalador.problemas as p; sys.stdout.write(p.markdown())" > PROBLEMAS.md`,
+rodado na raiz do repo), e os três comandos citam o id quando detectam o caso. Um problema novo
+entra aqui, com o comando que o resolve, antes de entrar em qualquer mensagem.
 """
 
 import json

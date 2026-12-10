@@ -1192,6 +1192,9 @@ O que o `medir-consumo.py` imprime, além do total:
   não tem dá "fora do grafo", e commit sem tarefa dá "sem tarefa". A linha fecha com a fração de
   entregas que citam tarefa, e a linha de base guarda essa fração e a volta do `mecanico`, do
   `pleno` e da sessão. É ela que diz se o degrau barato volta mais que os outros;
+- `SKILLS`: as cargas pela ferramenta Skill, com o total, a divisão entre principal e subagentes e, por skill, a mesma divisão;
+- `LOTE`: a fração de respostas com uma só ferramenta, com a meta de menos de 60% (chamadas independentes vão na mesma resposta) e a distribuição por número de ferramentas;
+- `DELEGACAO`: a fração das chamadas que foram para subagente, com a meta de 50% no Claude Code e sem meta nos outros runtimes, onde a sessão já roda no modelo barato;
 - a comparação com a linha de base (`DELTA`), que guarda também a saída média e os modelos sem
   preço (`sem_preco`). Modelo fora do `.claude/precos.json` entra com custo zero, e a variação do
   custo sairia como melhora falsa, ou como piora falsa quando o preço chega depois. Por isso, com
