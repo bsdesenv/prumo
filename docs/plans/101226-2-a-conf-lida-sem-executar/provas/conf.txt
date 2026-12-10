@@ -1,0 +1,14 @@
+== 1. a conf desliga a trava e roda comando ==
+sem conf, rm -rf /: 2 (trava fechada: 2)
+conf com BLOCKED_EXIT_CODE=0, rm -rf /: 0 (trava fechada: 2)
+conf com um comando, ls: 0 (trava fechada: 2, sem rodar o comando)
+o comando da conf rodou: <tmp>/executou existe
+== 2. a conf no deny: o safety-net barra o Edit e o Write, e não a escrita pelo Bash ==
+Edit na conf (o caminho do OpenCode): 2 (trava fechada: 2)
+Write na conf (o caminho do OpenCode): 2 (trava fechada: 2)
+Bash: echo >> na conf: 0 (trava fechada: 2)
+Bash: tee na conf: 0 (trava fechada: 2)
+Bash: cp na conf: 0 (trava fechada: 2)
+Bash: sed -i na conf: 0 (trava fechada: 2)
+Bash: echo >> no .env, da mesma lista: 0 (trava fechada: 2)
+Bash: cat na conf (leitura, fora do deny): 0 (trava fechada: 0)

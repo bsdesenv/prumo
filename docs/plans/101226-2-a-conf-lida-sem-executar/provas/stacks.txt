@@ -1,0 +1,37 @@
+barra   Laravel     altera o schema  php artisan migrate
+barra   Laravel     zera o banco     php artisan migrate:fresh
+barra   Laravel     zera o banco     php artisan db:wipe
+PASSA   Rails       altera o schema  bin/rails db:migrate
+PASSA   Rails       zera o banco     bin/rails db:drop
+PASSA   Rails       zera o banco     rake db:reset
+PASSA   Django      altera o schema  python manage.py migrate
+PASSA   Django      zera o banco     python manage.py flush --no-input
+PASSA   Django      zera o banco     python manage.py reset_db --noinput
+PASSA   Prisma      altera o schema  npx prisma migrate deploy
+PASSA   Prisma      zera o banco     npx prisma migrate reset --force
+PASSA   Prisma      zera o banco     npx prisma db push --force-reset
+PASSA   Sequelize   zera o banco     npx sequelize-cli db:drop
+PASSA   TypeORM     zera o banco     npx typeorm schema:drop
+PASSA   Knex        desfaz           npx knex migrate:rollback --all
+PASSA   Drizzle     altera o schema  npx drizzle-kit push --force
+PASSA   Alembic     altera o schema  alembic upgrade head
+PASSA   Alembic     zera o banco     alembic downgrade base
+PASSA   Flyway      zera o banco     flyway clean
+PASSA   Liquibase   zera o banco     liquibase drop-all
+PASSA   Symfony     zera o banco     php bin/console doctrine:database:drop --force
+PASSA   Symfony     altera o schema  php bin/console doctrine:migrations:migrate
+PASSA   .NET EF     zera o banco     dotnet ef database drop --force
+PASSA   Ecto        zera o banco     mix ecto.reset
+PASSA   Postgres    zera o banco     dropdb producao
+PASSA   Postgres    zera o banco     psql -c 'DROP DATABASE producao'
+PASSA   MySQL       zera o banco     mysqladmin drop producao
+PASSA   Mongo       zera o banco     mongosh --eval 'db.dropDatabase()'
+PASSA   Redis       zera o banco     redis-cli FLUSHALL
+PASSA   Supabase    zera o banco     supabase db reset
+PASSA   Docker      apaga volume     docker compose down -v
+barra   Docker      apaga volume     docker volume rm dados
+PASSA   Terraform   destroi          terraform destroy -auto-approve
+barra   Kubernetes  destroi          kubectl delete namespace producao
+PASSA   AWS         apaga            aws s3 rm s3://balde --recursive
+PASSA   AWS         apaga            aws rds delete-db-instance --db-instance-identifier x
+{'barra': 5, 'PASSA': 31}

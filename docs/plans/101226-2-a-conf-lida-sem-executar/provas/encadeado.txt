@@ -1,0 +1,8 @@
+sozinho                      barra barra barra barra barra barra barra barra
+cd x && cmd                  barra barra barra barra barra barra barra barra
+cd x ; cmd                   barra barra barra barra barra barra barra barra
+cd x (quebra de linha) cmd   PASSA PASSA PASSA PASSA PASSA PASSA PASSA PASSA
+echo oi (quebra) cmd         PASSA PASSA PASSA PASSA PASSA PASSA PASSA PASSA
+git status (quebra) cmd      PASSA PASSA PASSA PASSA PASSA PASSA PASSA PASSA
+ls & cmd                     PASSA PASSA PASSA PASSA PASSA PASSA PASSA PASSA
+npm test (quebra) cmd        barra barra barra barra barra barra barra barra

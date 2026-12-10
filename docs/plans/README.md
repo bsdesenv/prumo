@@ -62,6 +62,7 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
 | 08/12/2026 | [Nenhum termo chega ao GitHub](081226-nenhum-termo-chega-ao-github.md) | concluído em 09/12/2026 |
 | 09/12/2026 | [Auditoria arquitetural: as travas que deixam passar, o executor que morre no teto e a doc que diverge](091226-auditoria-arquitetural.md) | concluído em 10/12/2026 |
 | 09/12/2026 | [Qualidade estrutural: a instância que o atualizar não traz, a sobra do remover e uma fonte só por regra](091226-qualidade-estrutural.md) | proposto; o dono respondeu às QF-001 a QF-009 em 09/12/2026; a aprovação formal vem na frente da fila, depois do 091226, com o juiz de direção |
+| 10/12/2026 | [A trava que não passa calada: várias linhas, o psql, a regra que falha e a conf lida como dado](101226-2-a-conf-lida-sem-executar.md) | aprovado em 10/12/2026; a execução para antes do push, que é do dono |
 
 ## Em andamento
 
@@ -73,6 +74,8 @@ Candidato, sem plano aberto:
 - o corpo da peça `etapa` passa do limite do `verificar-preambulo.sh` (9,5 KB para 5 KB; já passava antes do 091226, que somou a regra de orçamento): decidir o que sai do corpo, como plano próprio.
 - na próxima versão maior: o `pecas/scripts/frentes/trailer.sh` sai 2 na guarda de subcomando, como os outros oito scripts de frentes (hoje sai 1, `:44`); QF-005 do [091226-qualidade-estrutural](091226-qualidade-estrutural.md), respondida pelo dono em 09/12/2026.
 - a extração dos dois programas Python do `pecas/claude/hooks/safety-net.sh` (perto de 970 linhas) para arquivos `.py`, com um leitor de linha de shell só (achado B5 e QF-006 do [091226-qualidade-estrutural](091226-qualidade-estrutural.md)), como plano próprio, quando: o 091226 fechar as T-1816 a T-1821; o diferencial do safety-net virar teste do kit; e o plano provar o diferencial igual antes e depois, com juiz.
+- as peças da trava protegidas contra a escrita do agente: a `safety-net.conf`, o `safety-net.sh` e o `settings.json` fora do `deny`, a escrita pelo Bash em caminho do `deny`, que o safety-net não confere (vale para o `.env`; em subagente, o `cp` passa pela `trava-escrita`), e a entrega aos projetos que já instalaram, como plano próprio (D9 do [101226-2](101226-2-a-conf-lida-sem-executar.md)).
+- as regras da trava por stack, na 1.7.0, depois do 091226-qualidade-estrutural: o desenho aprovado pelo dono em 10/12/2026 está na seção "Herança para o plano das stacks" do [101226-2](101226-2-a-conf-lida-sem-executar.md).
 
 Um plano ativo por vez: o validador recusa um segundo plano `aprovado` ou `em-implementacao` na mesma pasta (b90797b, e9bbd46). A ideia nova fica numa linha deste índice até chegar a vez dela.
 
