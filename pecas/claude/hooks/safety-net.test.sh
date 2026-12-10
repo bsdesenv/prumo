@@ -146,26 +146,50 @@ done < "$FIXTURES"
 # A calibracao BANCO_NASCE_DE_MIGRATION: o safety-net.conf ao lado do hook libera migrate e
 # db:seed, e o resto da politica continua. Sem conf, as fixtures acima ja provam o padrao
 # estrito, entao os dois sentidos ficam cobertos.
+# A conf e DADO (D4 a D7 do 101226-2): vale inteira ou nao vale, nada dela se executa, e a que nao vale
+# nao libera nada, nao barra o inofensivo e avisa. A variavel do ambiente tambem nao libera.
 # ============================================
 CONF_DIR="$(mktemp -d)"
 cp "$HOOK" "$CONF_DIR/safety-net.sh"
-printf 'BANCO_NASCE_DE_MIGRATION=1\n' > "$CONF_DIR/safety-net.conf"
-conf_caso() {
-    esperado="$1"; comando="$2"
-    codigo_esperado=0; [ "$esperado" = "BLOQUEIA" ] && codigo_esperado=2
-    entrada="$(COMANDO="$comando" python3 -c 'import json, os
-print(json.dumps({"tool_name": "Bash", "tool_input": {"command": os.environ["COMANDO"]}}))')"
-    printf '%s' "$entrada" | SAFETY_NET_LOG="$LOG_TMP" bash "$CONF_DIR/safety-net.sh" >/dev/null 2>&1
-    codigo_real=$?
-    if [ "$codigo_real" -eq "$codigo_esperado" ]; then
+CONF="$CONF_DIR/safety-net.conf"
+MARCA="$CONF_DIR/marca"
+CONF_ENV=""
+CORRECAO='Por isso ela não libera nada. Correção: apague a linha, ou deixe só BANCO_NASCE_DE_MIGRATION=1 (libera migrate e db:seed) ou BANCO_NASCE_DE_MIGRATION=0.'
+conf_registra() {  # <0 se passou, 1 se nao> <rotulo da falha>
+    if [ "$1" -eq 0 ]; then
         PASSOU=$((PASSOU + 1))
     else
         FALHOU=$((FALHOU + 1))
-        real_label=$([ "$codigo_real" -eq 2 ] && echo BLOQUEIA || echo "PASSA(exit $codigo_real)")
+        FALHAS="$FALHAS$(printf '  %s\n' "$2")
+"
+    fi
+}
+conf_roda() {  # <comando>: deixa a saida em CONF_COD e a mensagem em CONF_MSG
+    entrada="$(COMANDO="$1" python3 -c 'import json, os
+print(json.dumps({"tool_name": "Bash", "tool_input": {"command": os.environ["COMANDO"]}}))')"
+    CONF_MSG="$(printf '%s' "$entrada" | SAFETY_NET_LOG="$LOG_TMP" env $CONF_ENV bash "$CONF_DIR/safety-net.sh" 2>&1 >/dev/null)"
+    CONF_COD=$?
+}
+conf_caso() {
+    esperado="$1"; comando="$2"
+    codigo_esperado=0; [ "$esperado" = "BLOQUEIA" ] && codigo_esperado=2
+    conf_roda "$comando"
+    if [ "$CONF_COD" -eq "$codigo_esperado" ]; then
+        PASSOU=$((PASSOU + 1))
+    else
+        FALHOU=$((FALHOU + 1))
+        real_label=$([ "$CONF_COD" -eq 2 ] && echo BLOQUEIA || echo "PASSA(exit $CONF_COD)")
         FALHAS="$FALHAS$(printf '  esperado %s, veio %s (com conf): %s\n' "$esperado" "$real_label" "$comando")
 "
     fi
 }
+conf_espera() {  # <comando> <saida esperada>: soma o desvio em erros
+    conf_roda "$1"
+    [ "$CONF_COD" -eq "$2" ] || erros="$erros $1 saiu $CONF_COD (esperado $2);"
+}
+rotulo_de() { printf '%s' "$1" | tr '\n' '|'; }
+printf 'BANCO_NASCE_DE_MIGRATION=1\n' > "$CONF"
+
 conf_caso PASSA "php artisan migrate"
 conf_caso PASSA "php artisan migrate --force"
 conf_caso PASSA "php artisan db:seed"
@@ -174,79 +198,154 @@ conf_caso BLOQUEIA "php artisan migrate:fresh"
 conf_caso BLOQUEIA "php artisan migrate:rollback"
 conf_caso BLOQUEIA "php artisan db:wipe"
 conf_caso BLOQUEIA "php artisan tinker --execute 'App\Models\MeuModel::factory()->make();'"
-# Conf que quebra barra com mensagem que cita o safety-net.conf (sob set -u, variavel que nao existe e `exit`
-# derrubavam o hook com saida 1, que o Claude Code deixa passar; erro de sintaxe era engolido; `exit 0`, `set -e`,
-# `trap` de EXIT, ERR e DEBUG, `exec` e `set -n` desligavam a trava inteira, com saida 0 ou 1; e funcao que
-# redefine `exit` ou `block` desligava o bloqueio): em todo caso, ate o `ls`, que a whitelist libera, sai 2.
-for conf_ruim in 'X=$NAO_DEFINIDA' 'exit 1' 'if then fi (' 'exit 9' 'exit 0' 'set -e' "$(printf 'set -e\nfalse')" "trap 'exit 0' EXIT" "trap 'exit 0' ERR" "trap 'exit 0' DEBUG" 'exec true' 'set -n' 'exit() { :; }' 'block() { :; }'; do
-    printf '%s\n' "$conf_ruim" > "$CONF_DIR/safety-net.conf"
-    msg="$(printf '%s' '{"tool_name":"Bash","tool_input":{"command":"ls"}}' | SAFETY_NET_LOG="$LOG_TMP" bash "$CONF_DIR/safety-net.sh" 2>&1 >/dev/null)"
-    codigo_real=$?
-    case "$msg" in *safety-net.conf*) cita=1 ;; *) cita=0 ;; esac
-    if [ "$codigo_real" -eq 2 ] && [ "$cita" -eq 1 ]; then
-        PASSOU=$((PASSOU + 1))
-    else
-        FALHOU=$((FALHOU + 1))
-        FALHAS="$FALHAS$(printf '  conf quebrado (%s): esperado saida 2 com o safety-net.conf na mensagem, veio %s\n' "$conf_ruim" "$codigo_real")
-"
-    fi
+
+# AC-2003: a conf que nao vale (qualquer linha fora da gramatica, 0 e 1 juntos, ou que nao abre) nao libera
+# nada e nao barra o inofensivo: o ls sai 0, o migrate e o git reset --hard saem 2, a mensagem do migrate
+# traz a correcao, e nada da conf roda (a marca nao existe). Eram confs que a trava executava num subshell
+# para ver se quebravam: `exit`, `set -e`, trap, exec, funcao, fd desviado; hoje sao so linhas que nao valem.
+conf_nao_vale() {  # <rotulo>: a conf ja esta gravada
+    rm -f "$MARCA"
+    erros=""
+    conf_espera "ls" 0
+    conf_espera "php artisan migrate" 2
+    case "$CONF_MSG" in *"safety-net.conf"*"$CORRECAO"*|*"safety-net.conf não abre"*"Correção: chmod u+r "*) ;;
+        *) erros="$erros a mensagem do migrate nao traz a correcao do aviso;" ;; esac
+    conf_espera "php artisan db:seed" 2
+    conf_espera "git reset --hard" 2
+    [ ! -e "$MARCA" ] || erros="$erros a conf rodou (a marca existe);"
+    if [ -z "$erros" ]; then conf_registra 0 ""; else conf_registra 1 "conf que nao vale ($1):$erros"; fi
+}
+conf_texto_nao_vale() {  # <conteudo>
+    rm -f "$CONF"
+    printf '%s\n' "$1" > "$CONF"
+    conf_nao_vale "$(rotulo_de "$1")"
+}
+for conteudo in 'X=$NAO_DEFINIDA' 'exit 1' 'if then fi (' 'exit 9' 'exit 0' 'set -e' "$(printf 'set -e\nfalse')" \
+    "trap 'exit 0' EXIT" "trap 'exit 0' ERR" "trap 'exit 0' DEBUG" 'exec true' 'set -n' 'exit() { :; }' 'block() { :; }' \
+    '[ -n "${NAO_EXISTE:-}" ] && BANCO_NASCE_DE_MIGRATION=1' "$(printf 'X=1\nreturn 0\nY=2')" \
+    "$(printf 'set -e\nset +e\nBANCO_NASCE_DE_MIGRATION=1')" \
+    "trap 'exit 0' EXIT; exec 2>/dev/null" "trap 'exit 0' EXIT; exec 3>/dev/null" 'exec 2>/dev/null' "trap '' TERM" \
+    'BLOCKED_EXIT_CODE=0' "touch $MARCA" "BANCO_NASCE_DE_MIGRATION=\$(touch $MARCA)" \
+    'BANCO_NASCE_DE_MIGRATIO=1' 'BANCO_NASCE_DE_MIGRATIONS=1' 'banco_nasce_de_migration=1' \
+    'export BANCO_NASCE_DE_MIGRATION=1' 'BANCO_NASCE_DE_MIGRATION="1"' "BANCO_NASCE_DE_MIGRATION='1'" \
+    'BANCO_NASCE_DE_MIGRATION=1 # libera' 'BANCO_NASCE_DE_MIGRATION=2' 'BANCO_NASCE_DE_MIGRATION= 1' \
+    'BANCO_NASCE_DE_MIGRATION=1;BANCO_NASCE_DE_MIGRATION=1' \
+    "$(printf 'BANCO_NASCE_DE_MIGRATION=0\nBANCO_NASCE_DE_MIGRATION=1')" \
+    "$(printf 'BANCO_NASCE_DE_MIGRATION=1\nBANCO_NASCE_DE_MIGRATION=0')" \
+    "$(printf 'if true; then\nBANCO_NASCE_DE_MIGRATION=1\nfi')" \
+    "$(printf '<<<<<<< HEAD\nBANCO_NASCE_DE_MIGRATION=1\n=======\n>>>>>>> outra-branch')" \
+    "$(printf '# ok\n\nBANCO_NASCE_DE_MIGRATION=1\nlixo')"; do
+    conf_texto_nao_vale "$conteudo"
 done
-# O que o conf valido pode fazer continua: comando que falha no fim nao e erro de conf.
-printf '[ -n "${NAO_EXISTE:-}" ] && BANCO_NASCE_DE_MIGRATION=1\n' > "$CONF_DIR/safety-net.conf"
-conf_caso PASSA "ls"
-conf_caso BLOQUEIA "php artisan migrate"
-# E o que o conf valido ainda pode: `return` no meio, e ligar e desligar o set -e.
-printf 'X=1\nreturn 0\nY=2\n' > "$CONF_DIR/safety-net.conf"
-conf_caso PASSA "ls"
-conf_caso BLOQUEIA "git reset --hard"
-printf 'set -e\nset +e\nBANCO_NASCE_DE_MIGRATION=1\n' > "$CONF_DIR/safety-net.conf"
-conf_caso PASSA "php artisan migrate"
-conf_caso BLOQUEIA "git reset --hard"
-# Conf que cala o stderr nao esconde o erro da checagem: as mensagens dela saiam pelo fd 2, um
-# `exec 2>/dev/null` as engolia, o trap armado passava e o comando destrutivo saia 0 (achado do juiz de
-# trava do 091226). Conf que desvia o fd 3, o da marca, ou so o fd 2, tambem barra, com o motivo do conf.
-for conf_ruim in "trap 'exit 0' EXIT; exec 2>/dev/null" "trap 'exit 0' EXIT; exec 3>/dev/null" 'exec 2>/dev/null'; do
-    printf '%s\n' "$conf_ruim" > "$CONF_DIR/safety-net.conf"
-    msg="$(printf '%s' '{"tool_name":"Bash","tool_input":{"command":"git reset --hard"}}' | SAFETY_NET_LOG="$LOG_TMP" bash "$CONF_DIR/safety-net.sh" 2>&1 >/dev/null)"
-    codigo_real=$?
-    case "$msg" in *safety-net.conf*) cita=1 ;; *) cita=0 ;; esac
-    if [ "$codigo_real" -eq 2 ] && [ "$cita" -eq 1 ]; then
-        PASSOU=$((PASSOU + 1))
-    else
-        FALHOU=$((FALHOU + 1))
-        FALHAS="$FALHAS$(printf '  conf que desvia fd (%s): esperado saida 2 com o safety-net.conf na mensagem, veio %s\n' "$conf_ruim" "$codigo_real")
-"
-    fi
-done
-# Sinal ignorado herdado nao e trap do conf. O runner do CI entrega o shell com o SIGPIPE ignorado, e o
-# job em segundo plano de um shell nao interativo ignora o SIGQUIT; o `trap -p` do bash lista esse
-# sinal, e a conferencia que tratava qualquer linha do `trap -p` como trap do conf barrava o conf
-# valido ali (o CI do 091226 ficou vermelho so por isso). O conf que arma trap continua barrado.
+# Conf que existe e nao abre (sem permissao de leitura, ou diretorio) tambem nao libera nada. O root
+# le o arquivo sem permissao, entao o caso de permissao so vale fora dele.
+rm -rf "$CONF"; mkdir "$CONF"
+conf_nao_vale "diretorio no lugar da conf"
+rmdir "$CONF"
+if [ "$(id -u)" != 0 ]; then
+    printf 'BANCO_NASCE_DE_MIGRATION=1\n' > "$CONF"
+    chmod 000 "$CONF"
+    conf_nao_vale "sem permissao de leitura"
+    chmod 600 "$CONF"
+fi
+
+# AC-2004: a conf que vale libera como antes, tambem sob o `trap '' PIPE QUIT` que o runner do CI entrega
+# herdado. O migrate e o db:seed saem 0, o ls sai 0, e o migrate:fresh continua barrado.
+conf_valida() {  # <rotulo> <conteudo, com os escapes do printf>
+    rm -f "$CONF"
+    printf "$2" > "$CONF"
+    erros=""
+    conf_espera "php artisan migrate" 0
+    conf_espera "php artisan db:seed" 0
+    conf_espera "php artisan migrate:fresh" 2
+    conf_espera "ls" 0
+    if [ -z "$erros" ]; then conf_registra 0 ""; else conf_registra 1 "conf que vale ($1):$erros"; fi
+}
 trap '' PIPE QUIT
-printf 'BANCO_NASCE_DE_MIGRATION=1\n' > "$CONF_DIR/safety-net.conf"
-conf_caso PASSA "php artisan migrate"
-conf_caso PASSA "ls"
-conf_caso BLOQUEIA "php artisan migrate:fresh"
-for conf_ruim in "trap 'exit 0' EXIT" "trap '' TERM" 'exit() { :; }'; do
-    printf '%s\n' "$conf_ruim" > "$CONF_DIR/safety-net.conf"
-    msg="$(printf '%s' '{"tool_name":"Bash","tool_input":{"command":"ls"}}' | SAFETY_NET_LOG="$LOG_TMP" bash "$CONF_DIR/safety-net.sh" 2>&1 >/dev/null)"
-    codigo_real=$?
-    case "$msg" in *safety-net.conf*) cita=1 ;; *) cita=0 ;; esac
-    if [ "$codigo_real" -eq 2 ] && [ "$cita" -eq 1 ]; then
-        PASSOU=$((PASSOU + 1))
-    else
-        FALHOU=$((FALHOU + 1))
-        FALHAS="$FALHAS$(printf '  conf quebrado com sinal ignorado herdado (%s): esperado saida 2 com o safety-net.conf na mensagem, veio %s\n' "$conf_ruim" "$codigo_real")
-"
-    fi
+conf_valida "so a chave" 'BANCO_NASCE_DE_MIGRATION=1\n'
+conf_valida "comentario e linha vazia antes" '# base greenfield\n\nBANCO_NASCE_DE_MIGRATION=1\n'
+conf_valida "comentario com branco antes" '   # base greenfield\n\t# outro\nBANCO_NASCE_DE_MIGRATION=1\n'
+conf_valida "branco no comeco e no fim" '  \tBANCO_NASCE_DE_MIGRATION=1 \t \n'
+conf_valida "CRLF" '# base greenfield\r\n\r\nBANCO_NASCE_DE_MIGRATION=1\r\n'
+conf_valida "linha so de CR" '\r\nBANCO_NASCE_DE_MIGRATION=1\r\n\r\n'
+conf_valida "sem quebra de linha no fim" 'BANCO_NASCE_DE_MIGRATION=1'
+conf_valida "chave repetida" 'BANCO_NASCE_DE_MIGRATION=1\nBANCO_NASCE_DE_MIGRATION=1\n'
+# A conf que vale com =0, sem conf e so a variavel no ambiente nao liberam: o migrate sai 2.
+nao_libera() {  # <rotulo>
+    erros=""
+    conf_espera "php artisan migrate" 2
+    conf_espera "php artisan db:seed" 2
+    conf_espera "ls" 0
+    if [ -z "$erros" ]; then conf_registra 0 ""; else conf_registra 1 "conf que nao libera ($1):$erros"; fi
+}
+printf 'BANCO_NASCE_DE_MIGRATION=0\n' > "$CONF"
+nao_libera "=0"
+printf '# so um comentario\n\n' > "$CONF"
+nao_libera "so comentario"
+rm -f "$CONF"
+nao_libera "sem conf"
+CONF_ENV="BANCO_NASCE_DE_MIGRATION=1"
+nao_libera "so a variavel no ambiente"
+printf 'BANCO_NASCE_DE_MIGRATION=0\n' > "$CONF"
+nao_libera "=0 com a variavel no ambiente"
+CONF_ENV=""
+# Sob o sinal ignorado herdado, a conf que nao vale segue sem liberar nada.
+for conteudo in "trap 'exit 0' EXIT" "trap '' TERM" 'exit() { :; }'; do
+    conf_texto_nao_vale "$conteudo"
 done
 trap - PIPE QUIT
-# A trava sai com 0 ou 2, nunca com 1: no bash 3.2 do macOS o case dentro do $( ) da checagem fechava a
+
+# O modo --conf (contrato modo-conf, D6): sai 0 e calado quando a conf vale ou nao existe; sai 2 com UMA
+# linha na saida padrao quando nao vale; nunca 1. O texto sai so com imprimiveis, cortado em 80.
+conf_modo() {  # <rotulo> <codigo esperado> <saida esperada, vazia se calado>
+    saida="$(bash "$CONF_DIR/safety-net.sh" --conf </dev/null 2>"$ERR_CONF")"
+    codigo_real=$?
+    linhas=$(printf '%s' "$saida" | grep -c '')
+    [ -z "$saida" ] && linhas=0
+    if [ "$codigo_real" -eq "$2" ] && [ "$saida" = "$3" ] && [ ! -s "$ERR_CONF" ] && { [ "$2" -eq 0 ] || [ "$linhas" -eq 1 ]; }; then
+        PASSOU=$((PASSOU + 1))
+    else
+        FALHOU=$((FALHOU + 1))
+        FALHAS="$FALHAS$(printf '  --conf (%s): esperado saida %s e "%s", veio %s e "%s"\n' "$1" "$2" "$3" "$codigo_real" "$saida")
+"
+    fi
+}
+ERR_CONF="$CONF_DIR/err"
+rm -f "$CONF"
+conf_modo "sem conf" 0 ""
+printf 'BANCO_NASCE_DE_MIGRATION=1\n' > "$CONF"
+conf_modo "conf que vale" 0 ""
+printf '# c\r\n\r\nBANCO_NASCE_DE_MIGRATION=0' > "$CONF"
+conf_modo "conf que vale, CRLF e sem quebra no fim" 0 ""
+printf '# c\n\nexport BANCO_NASCE_DE_MIGRATION=1\n' > "$CONF"
+conf_modo "linha errada" 2 "safety-net.conf, linha 3: export BANCO_NASCE_DE_MIGRATION=1. $CORRECAO"
+printf 'BANCO_NASCE_DE_MIGRATION=1\nlixo sem fim' > "$CONF"
+conf_modo "linha errada sem quebra no fim" 2 "safety-net.conf, linha 2: lixo sem fim. $CORRECAO"
+printf 'BANCO_NASCE_DE_MIGRATION=1\r\nBANCO_NASCE_DE_MIGRATION=0\r\n' > "$CONF"
+conf_modo "0 e 1 juntos" 2 "safety-net.conf, linha 2: a chave aparece com 0 e com 1. $CORRECAO"
+CEM="$(printf '%0100d' 0 | tr 0 a)"
+OITENTA="$(printf '%080d' 0 | tr 0 a)"
+printf '%s\n' "$CEM" > "$CONF"
+conf_modo "texto cortado em 80" 2 "safety-net.conf, linha 1: $OITENTA. $CORRECAO"
+printf 'ab\033[31mcd\tef\n' > "$CONF"
+conf_modo "so imprimiveis" 2 "safety-net.conf, linha 1: ab?[31mcd?ef. $CORRECAO"
+rm -f "$CONF"; mkdir "$CONF"
+conf_modo "diretorio no lugar da conf" 2 "safety-net.conf não abre para leitura. Por isso ela não libera nada. Correção: chmod u+r $CONF."
+rmdir "$CONF"
+if [ "$(id -u)" != 0 ]; then
+    printf 'BANCO_NASCE_DE_MIGRATION=1\n' > "$CONF"
+    chmod 000 "$CONF"
+    conf_modo "sem permissao de leitura" 2 "safety-net.conf não abre para leitura. Por isso ela não libera nada. Correção: chmod u+r $CONF."
+    chmod 600 "$CONF"
+fi
+
+# A trava sai com 0 ou 2, nunca com 1: no bash 3.2 do macOS o case dentro do $( ) da checagem antiga fechava a
 # substituicao no meio, o `set -u` derrubava o hook com saida 1 e o Claude Code deixava passar ate o
 # git reset --hard (CI do 091226 no macos-15). A falha da propria trava barra com 2 e o motivo, antes e
-# depois da carga do conf; e o padrao de case dentro de $( ) abre com "(", que o bash 3.2 le.
-for ponto in '^trap falha_da_trava EXIT$' '^    trap falha_da_trava EXIT$'; do
-    printf 'BANCO_NASCE_DE_MIGRATION=1\n' > "$CONF_DIR/safety-net.conf"
+# depois da leitura da conf; e o padrao de case dentro de $( ) abre com "(", que o bash 3.2 le. O segundo
+# ponto e a chamada do leitor da conf (o `. "$CONF"` que o ancorava saiu).
+for ponto in '^trap falha_da_trava EXIT$' '^ler_conf$'; do
+    printf 'BANCO_NASCE_DE_MIGRATION=1\n' > "$CONF"
     awk -v p="$ponto" '{ print } $0 ~ p && !f { print "X=$NAO_DEFINIDA_NA_MUTACAO"; f = 1 }' "$HOOK" > "$CONF_DIR/safety-net.sh"
     msg="$(printf '%s' '{"tool_name":"Bash","tool_input":{"command":"ls"}}' | SAFETY_NET_LOG="$LOG_TMP" bash "$CONF_DIR/safety-net.sh" 2>&1 >/dev/null)"
     codigo_real=$?
@@ -267,6 +366,7 @@ else
     FALHAS="$FALHAS$(printf '  case dentro de $( ) com padrao sem "(" (o bash 3.2 fecha a substituicao no ")"): %s\n' "$case_solto")
 "
 fi
+chmod -R u+rwx "$CONF_DIR" 2>/dev/null
 rm -rf "$CONF_DIR"
 
 # ============================================

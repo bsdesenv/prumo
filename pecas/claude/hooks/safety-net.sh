@@ -6,8 +6,8 @@ set -u
 
 # A trava sai com 0 (passa) ou 2 (barra), e com nada mais: o Claude Code trata outra saida como
 # erro e deixa a chamada passar. Qualquer falha dela mesma (variavel que falta sob `set -u`, comando
-# que o shell nao tem, um bash que le o script de outro jeito) vira 2, com o motivo. O trap se rearma
-# depois do conf, caso ele o desarme num bash que a checagem nao ve.
+# que o shell nao tem, um bash que le o script de outro jeito) vira 2, com o motivo. O conf e dado e
+# nada dele roda, entao nada rearma o trap.
 falha_da_trava() {
     local saida=$?
     case $saida in 0|2) return ;; esac
@@ -32,7 +32,64 @@ BLOCKED_EXIT_CODE=2   # exit 2 = bloqueia a tool call no Claude Code (exit 1 so 
 # projeto greenfield cuja base nasce de migration e seed e nao tem dado real; a decisao se
 # registra em spec/regras.md. O resto da politica nao e calibravel: mecanismo ou regra nova se
 # muda no prumo, nunca nesta copia.
+# O conf e DADO, nunca codigo: nada dele se expande nem se executa (nada de `. "$CONF"`). Ele vale
+# inteiro ou nao vale: toda linha e vazia, comentario (#), BANCO_NASCE_DE_MIGRATION=0 ou =1 (com branco
+# ou \r sobrando nas pontas), e a chave nao aparece com 0 e com 1. Conf que nao vale nao libera nada,
+# nao barra o que e inofensivo, e deixa o aviso (AVISO_CONF) que o migrate e o db:seed levam na mensagem
+# de bloqueio e que `safety-net.sh --conf` imprime para o aviso-travas. A variavel vinda do ambiente
+# tambem nao vale: so a conf libera.
 CONF="$(dirname "$0")/safety-net.conf"
+BANCO_NASCE_DE_MIGRATION=0
+AVISO_CONF=""
+
+# Le a conf como texto, linha a linha, so com expansao de parametro (bash 3.2): a ultima linha sem \n
+# entra, a linha so de \r vale como vazia, e cat que falha (existe e nao abre, ou e diretorio) e conf
+# que nao vale, nunca conf vazia. A primeira linha que nao vale decide o aviso. O texto da linha sai
+# cortado em 80 e so com imprimiveis (local LC_ALL=C: byte fora do ASCII imprimivel vira "?").
+ler_conf() {
+    local LC_ALL=C
+    local conteudo resto linha l erro="" n=0 tem0=0 tem1=0 fim=0
+    BANCO_NASCE_DE_MIGRATION=0
+    AVISO_CONF=""
+    [ -e "$CONF" ] || return 0
+    if ! conteudo="$(cat -- "$CONF" 2>/dev/null)"; then
+        AVISO_CONF="safety-net.conf não abre para leitura. Por isso ela não libera nada. Correção: chmod u+r $CONF."
+        return 0
+    fi
+    resto="$conteudo"
+    while [ "$fim" = 0 ]; do
+        case $resto in
+            *$'\n'*) linha="${resto%%$'\n'*}"; resto="${resto#*$'\n'}" ;;
+            *) linha="$resto"; fim=1 ;;
+        esac
+        n=$((n + 1))
+        l="${linha%"${linha##*[![:space:]]}"}"
+        l="${l#"${l%%[![:space:]]*}"}"
+        case $l in
+            ''|'#'*) ;;
+            BANCO_NASCE_DE_MIGRATION=0) tem0=1; [ "$tem1" = 0 ] || erro="a chave aparece com 0 e com 1" ;;
+            BANCO_NASCE_DE_MIGRATION=1) tem1=1; [ "$tem0" = 0 ] || erro="a chave aparece com 0 e com 1" ;;
+            *) erro="${l:0:80}"; erro="${erro//[![:print:]]/?}" ;;
+        esac
+        [ -z "$erro" ] || break
+    done
+    if [ -n "$erro" ]; then
+        AVISO_CONF="safety-net.conf, linha $n: $erro. Por isso ela não libera nada. Correção: apague a linha, ou deixe só BANCO_NASCE_DE_MIGRATION=1 (libera migrate e db:seed) ou BANCO_NASCE_DE_MIGRATION=0."
+    elif [ "$tem1" = 1 ]; then
+        BANCO_NASCE_DE_MIGRATION=1
+    fi
+    return 0
+}
+ler_conf
+
+# Modo --conf (o contrato modo-conf): so confere a conf, antes de ler a entrada, sem o block(), que
+# ainda nao existe aqui. Sai 0, calado, quando ela vale ou nao existe; sai 2 com UMA linha quando nao
+# vale. Nunca 1: o trap do comeco troca o 1 por 2.
+if [ "${1:-}" = "--conf" ]; then
+    [ -z "$AVISO_CONF" ] && exit 0
+    printf '%s\n' "$AVISO_CONF"
+    exit 2
+fi
 
 # ============================================
 # EXTRAIR COMANDO DO JSON DE ENTRADA (parser real, nao regex/sed)
@@ -67,41 +124,6 @@ block() {
     case $CMD in *$'\n'*) printf '%s\n' 'Se o texto so cita o comando, grave-o com o Write (no commit, git commit -F <arquivo>).' >&2 ;; esac
     exit "$BLOCKED_EXIT_CODE"
 }
-
-# O conf e carregado aqui, depois do block(), porque conf que quebra barra com mensagem. Um subshell
-# o confere antes: sob `set -u` uma variavel que nao existe, ou um `exit`, derrubava o hook com saida 1,
-# que o Claude Code trata como erro e deixa a chamada passar; erro de sintaxe so fazia o `.` falhar e
-# o hook seguia sem o conf. O `bash -n` pega a sintaxe; o subshell, rodado como comando solto (fora de
-# && e ||, onde o `set -e` seria ignorado e a carga real o herdaria), pega o resto: o conf so vale se a
-# marca FIM_DO_CONF, impressa depois do `.`, chegar pelo fd 3 (o `exit 0`, o `set -e` que falha, o
-# `exec` e o `set -n` cortam o subshell antes dela). O que o conf deixa armado e que a marca nao veria
-# vira erro: trap (um `trap exit 0 EXIT` desligaria a trava inteira no fim), `set -e` (o hook sairia 1
-# no primeiro comando que falha) e funcao (o conf so define variaveis; um `exit` ou `block` redefinido
-# desligaria o bloqueio). Trap e funcao se comparam antes e depois do `.`: o `trap -p` ja lista o sinal
-# ignorado que o shell herdou (o runner do CI entrega o SIGPIPE ignorado), e esse nao e do conf.
-# As mensagens da checagem saem pelo fd 3, o da marca, e nao pelo fd 2: um conf que cala o stderr
-# (`exec 2>/dev/null`) as engolia, e o trap que ele armou passava. A marca vem em duas partes, uma
-# pelo fd 2 e outra pelo fd 3: conf que desvia qualquer dos dois perde uma delas e e barrado.
-# O conf e lido duas vezes, no subshell e de verdade. Quem barra e a trava.
-# Os padroes do case dentro do $( ) abrem com "(": o bash 3.2 do macOS conta os parenteses do $( )
-# sem ver o case, e o ")" solto do padrao fechava a substituicao no meio; o resto rodava fora do
-# subshell e o `set -u` derrubava o hook com saida 1 (a trava aberta no Mac sempre que havia conf).
-if [ -f "$CONF" ]; then
-    ERRO_CONF=""
-    if ERRO_CONF="$(bash -n "$CONF" 2>&1)"; then
-        SAIDA_CONF="$( ( set -u; FUNCOES_ANTES="$(declare -f)"; TRAPS_ANTES="$(trap -p)"; . "$CONF" >/dev/null; case "$(declare -f)" in ("$FUNCOES_ANTES") ;; (*) echo "o conf define funcao" >&3 ;; esac; case "$(trap -p)" in ("$TRAPS_ANTES") ;; (*) echo "o conf arma trap" >&3; trap -p >&3 ;; esac; case $- in (*e*) echo "o conf liga set -e" >&3 ;; esac; echo FIM_DO_CONF_FD2 >&2; echo FIM_DO_CONF >&3 ) 3>&1 2>&1 >/dev/null )"
-        case "$SAIDA_CONF" in
-            *FIM_DO_CONF_FD2$'\n'FIM_DO_CONF) ERRO_CONF="${SAIDA_CONF%FIM_DO_CONF_FD2$'\n'FIM_DO_CONF}" ;;
-            *) RESTO_CONF="${SAIDA_CONF%FIM_DO_CONF}"; RESTO_CONF="${RESTO_CONF%FIM_DO_CONF_FD2}"; RESTO_CONF="${RESTO_CONF%$'\n'}"
-               ERRO_CONF="${RESTO_CONF:+$RESTO_CONF }o conf encerrou o shell antes do fim (exit, set -e que falha, exec ou set -n) ou desviou o fd 2 ou 3" ;;
-        esac
-    else
-        ERRO_CONF="${ERRO_CONF:-saida diferente de 0}"
-    fi
-    [ -n "$ERRO_CONF" ] && block "safety-net.conf com erro, a trava nao sabe o que calibrar: corrigir ou apagar $CONF (${ERRO_CONF%%$'\n'*})"
-    . "$CONF"
-    trap falha_da_trava EXIT
-fi
 
 # Trava que libera quando falha parece cobertura. Sem python3, ou com entrada que nao e um JSON com
 # tool_name, a trava nao sabe o que conferir: barra, e o motivo diz o que fazer.
@@ -1559,8 +1581,8 @@ fi
 # schema do projeto (quem altera e por qual caminho) mora em spec/regras.md.
 # O regex nao casa migrate:status (whitelisted acima) por exigir fim de palavra apos "migrate".
 if [ "${BANCO_NASCE_DE_MIGRATION:-0}" != "1" ]; then
-    check 'php[[:space:]]+artisan[[:space:]]+migrate([[:space:]]|$)' "php artisan migrate - altera o schema do banco; quem roda e o humano, ver a regra de schema em spec/regras.md"
-    check 'php[[:space:]]+artisan[[:space:]]+db:seed' "db:seed - grava dado no banco; quem roda e o humano, ver spec/regras.md"
+    check 'php[[:space:]]+artisan[[:space:]]+migrate([[:space:]]|$)' "php artisan migrate - altera o schema do banco; quem roda e o humano, ver a regra de schema em spec/regras.md${AVISO_CONF:+ $AVISO_CONF}"
+    check 'php[[:space:]]+artisan[[:space:]]+db:seed' "db:seed - grava dado no banco; quem roda e o humano, ver spec/regras.md${AVISO_CONF:+ $AVISO_CONF}"
 fi
 check 'php[[:space:]]+artisan[[:space:]]+migrate:rollback' "migrate:rollback - reverte migrations (pode perder dados)"
 check 'php[[:space:]]+artisan[[:space:]]+migrate:reset' "migrate:reset - reverte todas as migrations"
