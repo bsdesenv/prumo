@@ -20,7 +20,8 @@ pesa o preambulo de cada agente e quanto do trabalho desceu para subagente. Com
 substitui, para a referencia nao andar sozinha a cada medicao.
 
 Abre o custo pelo que decide: RACIOCINIO da sessao principal por esforco, GRAVACAO (inicio,
-incremento, regravacao e a causa dela, e a fatia gravada com TTL de 1 h), TAXA DE ACERTO do cache (principal e subagentes, com alerta abaixo do piso), as REGRAVACOES inteiras com a causa e o TTL recomendado, ERROS por classe, LOTE e SAIDA por agente. Campo que uma
+incremento, regravacao e a causa dela, e a fatia gravada com TTL de 1 h), TAXA DE ACERTO do cache (principal e subagentes, com alerta abaixo do piso), as REGRAVACOES inteiras com a causa e o TTL recomendado, ERROS por classe, LOTE, SKILLS (as cargas pela ferramenta Skill, por skill, na principal e nos
+subagentes; um Read de SKILL.md nao conta) e SAIDA por agente. Campo que uma
 versao do Claude Code nao grava cai numa heuristica, nunca numa excecao.
 
 Fora dos runtimes, mede pelo git da mesma janela (bloco QUALIDADE): o retrabalho, que e o fix que
@@ -272,6 +273,9 @@ def novo(rotulo_ocupacao):
         "acerto_dia": collections.defaultdict(collections.Counter),  # (grupo, dia) -> leitura, total, chamadas
         "eventos": [],  # cada regravacao inteira: (US$, grupo, quando, sessao, tokens, causa, detalhe)
         "raciocinio": collections.defaultdict(collections.Counter),  # da principal, por esforco
+        # Cargas pela ferramenta Skill por (skill, principal|subagentes). None onde o runtime nao a mede
+        # (o opencode): a linha SKILLS sai so onde a conta existe, e la sai mesmo com zero.
+        "skills": None,
     }
 
 
@@ -499,6 +503,8 @@ def medir_claude(desde, so_sessao=None):
 
     so_sessao: prefixo do id; so a sessao dele e os subagentes dela entram."""
     d = novo("tokens estimados x chamadas seguintes")
+    d["skills"] = collections.Counter()
+    skills_vistas = set()  # tool_use_id de Skill ja somado: o transcript repete o bloco
     contados = set()  # tool_use_id de erro ja somado: o transcript repete o bloco, e o id e unico no mundo
     for fp in sorted({fp for d in (DIR, DIR_ANTIGO) for fp in glob.glob(os.path.join(d, "**", "*.jsonl"), recursive=True)}):
         sub = f"{os.sep}subagents{os.sep}" in fp
@@ -627,6 +633,11 @@ def medir_claude(desde, so_sessao=None):
                     d["ocup_agente"][quem_agente] += tok * restantes
                     if b.get("name") == "Bash":
                         d["ocup_bash"][cabeca(comandos[b.get("id")])] += tok * restantes
+                    elif b.get("name") == "Skill" and (b.get("id") is None or b.get("id") not in skills_vistas):
+                        skills_vistas.add(b.get("id"))
+                        skill = (b.get("input") or {}).get("skill") or "?"
+                        grupo = "subagentes" if sub or o.get("isSidechain") else "principal"
+                        d["skills"][(skill, grupo)] += 1
                 elif t == "tool_result":
                     nm = nomes.get(b.get("tool_use_id"), "?")
                     c = b.get("content")
@@ -907,6 +918,25 @@ def recomendar_ttl(d, grupo):
     return f"1 h ({achado})" if k <= limite else f"5 min ({achado})"
 
 
+def linha_skills(skills):
+    """A linha SKILLS: as cargas pela ferramenta Skill, o total com a divisao principal e subagentes e,
+    por skill, a mesma divisao. Sem carga, diz 0: a ausencia da linha confundiria com o runtime que nao
+    mede, ou com uma versao do medidor sem ela."""
+    total = sum(skills.values())
+    grupos = collections.Counter()
+    por_skill = collections.defaultdict(collections.Counter)
+    for (skill, grupo), n in skills.items():
+        grupos[grupo] += n
+        por_skill[skill][grupo] += n
+    divisao = lambda c: ", ".join(f"{g} {c[g]}" for g in ("principal", "subagentes") if c[g])
+    linha = f"SKILLS {total} cargas pela ferramenta Skill"
+    if not total:
+        return linha
+    ordem = sorted(por_skill.items(), key=lambda kv: (-sum(kv[1].values()), kv[0]))
+    return (f"{linha} ({divisao(grupos)}): "
+            + " | ".join(f"{sk} {sum(c.values())} ({divisao(c)})" for sk, c in ordem))
+
+
 def resumir(titulo, d, dias, meta_delegacao=True):
     """Imprime o bloco de um runtime e devolve as metricas que a linha de base guarda."""
     ctx = sorted(d["ctx"])
@@ -1018,6 +1048,8 @@ def resumir(titulo, d, dias, meta_delegacao=True):
                       ) if len(por_ag) > 1 else ""
     print(f"LOTE {lote:.1f}% das respostas com 1 ferramenta, meta abaixo de {META_LOTE}%"
           f"{' VIOLADA: chamadas independentes vao na mesma resposta' if lote >= META_LOTE else ''} ({dist}){ag_lote}")
+    if d["skills"] is not None:
+        print(linha_skills(d["skills"]))
     if meta_delegacao:
         print(f"DELEGACAO {delegacao:.1f}% das chamadas em subagente ({d['sub']}/{n}), meta {META_DELEGACAO}%"
               + (" VIOLADA: tarefa fechada vai para o executor barato do roteamento.md"

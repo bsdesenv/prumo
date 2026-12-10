@@ -589,7 +589,7 @@ parada: a etapa seguinte não começa antes da prova da anterior; a T-1821 não 
 - executor: mecanico
 - decidir: -
 
-### T-1815 — O medidor mostra as cargas de skill pela ferramenta Skill [pendente]
+### T-1815 — O medidor mostra as cargas de skill pela ferramenta Skill [concluida]
 - refs: AC-1815
 - depende: T-1812, T-1813, T-1814
 - motivo_depende: ordem D12: nível 8 do grafo, depois do nível 7 (T-1814)
