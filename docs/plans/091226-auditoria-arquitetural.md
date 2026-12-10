@@ -417,7 +417,7 @@ parada: a etapa seguinte não começa antes da prova da anterior; a T-1821 não 
 - executor: mecanico
 - decidir: -
 
-### T-1802 — A lista de rede do README bate com os scripts [pendente]
+### T-1802 — A lista de rede do README bate com os scripts [concluida]
 - refs: AC-1802
 - depende: -
 - escreve: README.md, tests/doc-rede.test.py

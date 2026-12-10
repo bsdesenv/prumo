@@ -196,7 +196,10 @@ commit, o prumo não mexe nelas e avisa. Quem altera o código é o agente, quan
 Pelo prumo, não. Ele não tem servidor nem telemetria, e seu código continua indo só para onde o
 agente já manda, o provedor do modelo. O prumo usa a internet para três coisas: ver se há versão
 nova, uma vez por dia; consultar documentação de bibliotecas pelo context7, que vem configurado; e,
-com a medição de custo ligada, conferir a tabela de preços do provedor.
+nas frentes de dev, falar com o repositório remoto (git fetch e git push) e ler o resultado do CI
+pelo gh, a ferramenta de linha de comando do GitHub.
+A medição de custo não busca nada: ela só compara a data da tabela de preços e, quando a data vence,
+é o agente que confere a tabela na página do provedor.
 </details>
 
 <details>
