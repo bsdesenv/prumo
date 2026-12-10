@@ -701,7 +701,7 @@ parada: a etapa seguinte não começa antes da prova da anterior; a T-1821 não 
 - executor: mecanico
 - decidir: -
 
-### T-1824 — O teste dos agentes barra a regressão das regras de orçamento e de busca [pendente]
+### T-1824 — O teste dos agentes barra a regressão das regras de orçamento e de busca [concluida]
 - refs: AC-1824
 - depende: T-1820
 - motivo_depende: ordem D12: nível 14 do grafo, depois do nível 13 (T-1820); acrescentada por decisão do dono em 10/12/2026, porque os testes do patch de prova da T-1809 ficaram fora do escreve dela

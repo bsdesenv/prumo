@@ -7,6 +7,7 @@ bloco mal fechado. Esta última checagem existe para o gerador poder falhar.
 """
 import importlib.util
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -133,6 +134,48 @@ conferir("regra b: o pleno, nos 2 runtimes, traz 'vira teste antes do código': 
 
 sem_c = [f"{r}/{n}" for r in gerar.RUNTIMES for n in ("mecanico", "pleno") if "nunca o que prova" not in ler(f"pecas/{r}/agents/{n}.md")]
 conferir("regra c: o mecanico e o pleno, nos 2 runtimes, trazem 'nunca o que prova': " + ", ".join(sem_c), not sem_c)
+
+# Orçamento e busca (auditoria 091226): o teto de turnos encerra o agente sem relatório, então os 5 executores
+# longos mandam parar a 90% do teto e entregar o parcial, com o teto do próprio cabeçalho; e ensinam a busca que passa.
+TETO_CHAVE = {"claude": "maxTurns", "opencode": "steps"}
+
+
+def teto_do_cabecalho(runtime, nome):
+    m = re.search(rf"^{TETO_CHAVE[runtime]}: (\d+)$", ler(f"manutencao/agentes/frontmatter/{runtime}/{nome}.yml"), re.M)
+    return int(m.group(1)) if m else None
+
+
+def orcamento_ok(texto, teto):
+    return (f"**Orçamento:** seu teto é de {teto} respostas" in texto and f"ao chegar a {int(teto * 0.9)} (90%)" in texto
+            and "linha `Orçamento:`" in texto and "sem relatório" in texto and "`orçamento`" in texto)
+
+
+def busca_ok(texto):
+    return "**Busca que passa:**" in texto and "`git grep -n`" in texto and "`grep -rn --exclude-dir=.claude`" in texto
+
+
+COM_ORCAMENTO = ("levantamento", "mecanico", "pleno", "etapa", "condutor")
+sem_orc, sem_busca = [], []
+for rt in gerar.RUNTIMES:
+    for n in COM_ORCAMENTO:
+        caminho = f"pecas/{rt}/agents/{n}.md"
+        if not os.path.isfile(os.path.join(RAIZ, caminho)):
+            continue
+        texto = ler(caminho)
+        teto = teto_do_cabecalho(rt, n)
+        if teto is None or not orcamento_ok(texto, teto):
+            sem_orc.append(f"{rt}/{n}")
+        if not busca_ok(texto):
+            sem_busca.append(f"{rt}/{n}")
+conferir("orçamento: levantamento, mecanico, pleno, etapa e condutor mandam parar a 90% do teto do cabeçalho: " + ", ".join(sem_orc), not sem_orc)
+conferir("busca: os mesmos cinco ensinam `git grep -n` e `grep -rn --exclude-dir=.claude`: " + ", ".join(sem_busca), not sem_busca)
+conferir("mutação: o teto errado no corpo reprova o orçamento",
+         not orcamento_ok(ler("pecas/claude/agents/mecanico.md").replace("teto é de 30 respostas", "teto é de 99 respostas"), 30))
+conferir("mutação: sem a busca que passa, a checagem reprova", not busca_ok(ler("pecas/claude/agents/pleno.md").replace("`git grep -n`", "`grep`")))
+conferir("o modelo de prompt da skill e o roteamento pedem a linha `Orçamento:`",
+         "`Orçamento:`" in ler("pecas/spec/SKILL.md") and "`Orçamento:`" in ler("pecas/spec/templates/roteamento.md")
+         and "devolve trabalho parcial" not in ler("pecas/spec/templates/roteamento.md"))
+conferir("a operação barata ensina a busca na raiz por `git grep -n`", "Busca na raiz: `git grep -n`" in ler("pecas/spec/templates/operacao-barata.md"))
 
 # A descida do pleno e a repetição que volta em RESTA sem subagente aninhado, nos dois runtimes (AC-704, itens 2 e j).
 DESCIDA = "vai ao subagente `mecanico`, com o arquivo que você escreveu como template"
