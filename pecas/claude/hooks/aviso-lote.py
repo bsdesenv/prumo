@@ -22,6 +22,10 @@ import re
 import sys
 import tempfile
 
+# Ferramentas de uma chamada so que nao sao o desperdicio que o aviso cobra: buscar a definicao de outra
+# ferramenta, ler notificacao e mandar mensagem a outro agente nao tem outra chamada para ir junto.
+# A resposta cuja unica chamada e uma delas nao conta, e nao zera a sequencia.
+NEUTRAS = {"ToolSearch", "ReadNotifications", "SendMessage"}
 SEQUENCIA = 3  # respostas seguidas com uma chamada so que disparam o aviso, e depois a cada tantas
 ESTADO = os.path.join(tempfile.gettempdir(), "claude-aviso-lote")
 
@@ -30,6 +34,8 @@ def main():
     e = json.load(sys.stdin)
     chamadas = e.get("tool_calls") or []
     if not chamadas:
+        return
+    if len(chamadas) == 1 and chamadas[0].get("tool_name") in NEUTRAS:
         return
     chave = re.sub(r"[^\w-]", "_", f"{e.get('session_id', '')}-{e.get('agent_id') or 'principal'}")
     arquivo = os.path.join(ESTADO, chave)

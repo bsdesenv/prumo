@@ -688,7 +688,7 @@ parada: a etapa seguinte não começa antes da prova da anterior; a T-1821 não 
 - executor: mecanico
 - decidir: -
 
-### T-1823 — O aviso de lote não conta ToolSearch, ReadNotifications nem SendMessage [pendente]
+### T-1823 — O aviso de lote não conta ToolSearch, ReadNotifications nem SendMessage [concluida]
 - refs: AC-1823
 - depende: T-1820
 - motivo_depende: ordem D12: nível 14 do grafo, depois do nível 13 (T-1820)
