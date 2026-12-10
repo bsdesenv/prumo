@@ -194,7 +194,7 @@ parada: depois da etapa 3, o juiz de trava sobre o diff da T-2000 à T-2003, com
 - executor: pleno
 - decidir: trava: como achar a primeira linha que não vale no bash 3.2, sem expandir nada do arquivo, sem perder a última linha sem \n, com a linha só de \r valendo como vazia, e sem tomar a falha de leitura por conf válida
 
-### T-2002 — O usuário é avisado da conf que não vale [pendente]
+### T-2002 — O usuário é avisado da conf que não vale [concluida]
 - refs: AC-2005
 - depende: T-2001
 - escreve: pecas/claude/hooks/aviso-travas.py, pecas/claude/hooks/aviso-travas.test.py
@@ -206,7 +206,7 @@ parada: depois da etapa 3, o juiz de trava sobre o diff da T-2000 à T-2003, com
 - executor: mecanico
 - decidir: -
 
-### T-2003 — O OpenCode barra igual [pendente]
+### T-2003 — O OpenCode barra igual [concluida]
 - refs: AC-2006
 - depende: T-2001
 - motivo_depende: o caso prova pelo plugin o comportamento do hook que a T-2000 e a T-2001 escrevem
@@ -256,3 +256,5 @@ parada: depois da etapa 3, o juiz de trava sobre o diff da T-2000 à T-2003, com
 
 - **T-2000** · concluída em 10/12/2026. O `pleno` escreveu a trava e os casos; o condutor parou no limite semanal do Sonnet antes do commit, e a sessão principal fez a triagem e o commit. A suíte do safety-net deu 824 passaram e 0 falharam (eram 738), e as mutações da prova deixaram cada uma a suíte vermelha: a quebra de linha fora do `is_chained`, o `"ps"*` de volta, e o `acha` que toma a falha do `grep` por "não achou". Desvio: o texto analisado vai aos dois juízes em Python pela entrada, e não pelo ambiente, para o comando de 200 KB do AC-2002 passar.
 - **T-2001** · concluída em 10/12/2026, no commit f3dbd83. O `pleno` escreveu o leitor `ler_conf` (`safety-net.sh:49-83`): a conf lida pelo `cat` num `if !`, e a falha de leitura vira o aviso de "não abre", nunca conf válida. As linhas são cortadas só por expansão de parâmetro, então a última linha sem `\n` entra, e o corte do branco no começo e no fim faz a linha só de `\r` valer como vazia. O hook põe a chave em 0 antes de ler. O modo `--conf` (`:88-92`) vem antes da leitura da entrada. A checagem por subshell e o `trap` rearmado saíram. O `migrate` e o `db:seed` levam o aviso na mensagem de bloqueio. Nos testes: 40 confs que não valem (AC-2003), 8 válidas sob `trap '' PIPE QUIT` e os casos de `=0`, sem conf e só com a variável no ambiente (AC-2004), e 10 casos do `--conf`. O laço de mutação ancora no `trap falha_da_trava EXIT` e na chamada `ler_conf`. A suíte deu 862 passaram e 0 falharam (eram 824). Mutações da prova, cada uma numa cópia: com o `. "$CONF"` de volta, 43 falhas, entre elas o caso da marca ("conf que nao vale (touch <marca>): a conf rodou (a marca existe)"); aceitando qualquer linha, 44 falhas, entre elas o caso do conflito do git ("php artisan migrate saiu 0 (esperado 2)"). O `sh testar.sh` não fechou em 10 minutos. Até ali vieram duas falhas: `pecas/opencode/plugins/safety-net.test.mjs`, com 2 casos que esperam a conf que barra tudo e que são da T-2003; e o `tests/empacotamento.test.sh`, com o tarball de 3163671 bytes acima do teto de 3 MB, que o `historico/` faz crescer a cada commit de peça.
+- **T-2002** · concluída em 10/12/2026, no commit 4d81b5c. O `mecanico` somou ao `aviso-travas.py` a `conf_do_safety_net()` (`:58-72`), que roda `bash safety-net.sh --conf` da mesma pasta com a entrada vazia e 2 s de teto, nos dois eventos; só vira aviso a saída 2 com uma linha que começa por `safety-net.conf`, e toda falha devolve nada. O teste passou a rodar o hook de uma cópia numa pasta temporária, com a conf gravada lá: a conf que não vale avisa nos dois eventos, e corrigida, apagada ou ausente não avisa; o hook falso que sai 2 sem a linha, o ausente e o que dorme além do teto não avisam. A suíte deu 28 ok e 0 falha. Mutação da prova, numa cópia: ignorar a saída 2 (`returncode != 2` trocado por `== 2`) deu 2 falhas, entre elas "conf que nao vale: a linha e a correcao, no Stop e na abertura".
+- **T-2003** · concluída em 10/12/2026, no commit 8a77b0e. O `mecanico` trocou o laço `conf-exit` e `conf-sintaxe` do `safety-net.test.mjs` (`:363-381`): com a conf que não vale, o `ls` passa e o `php artisan migrate` barra com o arquivo, a linha e a correção; e somou o comando em duas linhas, que barra o destrutivo da segunda. A suíte deu 586 passaram e 0 falharam (eram 579 e 2 falhas). Mutação, numa cópia: o `ls` esperado como bloqueio deu as 2 falhas dos dois casos de conf.
