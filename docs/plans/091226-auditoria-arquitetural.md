@@ -651,7 +651,7 @@ parada: a etapa seguinte não começa antes da prova da anterior; a T-1821 não 
 - executor: mecanico
 - decidir: -
 
-### T-1820 — O log tem data portável, e os leitores seguem lendo [pendente]
+### T-1820 — O log tem data portável, e os leitores seguem lendo [concluida]
 - refs: AC-1820
 - depende: T-1819
 - escreve: pecas/claude/hooks/safety-net.sh, pecas/claude/hooks/safety-net.fixtures.txt

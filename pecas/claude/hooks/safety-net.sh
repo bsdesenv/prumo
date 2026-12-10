@@ -42,7 +42,10 @@ rotacionar_log() {
 log_action() {
     local action="$1" reason="$2"
     rotacionar_log
-    printf '[%s] %s: REASON=%s CMD=%s\n' "$(date -Iseconds)" "$action" "$reason" "$CMD" >> "$LOG_FILE" 2>/dev/null
+    local agora
+    agora="$(date '+%Y-%m-%dT%H:%M:%S%z' 2>/dev/null)"
+    agora="${agora%??}:${agora#"${agora%??}"}"   # -0300 vira -03:00, como o date -Iseconds do GNU
+    printf '[%s] %s: REASON=%s CMD=%s\n' "$agora" "$action" "$reason" "$CMD" >> "$LOG_FILE" 2>/dev/null
 }
 
 block() {
