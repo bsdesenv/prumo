@@ -4,7 +4,7 @@ Uma seção por versão, e cada versão é uma tag. O `atualizar.py` grava a ver
 (`spec/_fontes/kit.json`) quando todas as cópias diretas ficam em dia, e o `aviso-kit.py` avisa o
 usuário, na abertura da sessão, quando sai tag mais nova.
 
-## Não lançado
+## v1.6.0 (10/12/2026)
 
 - **Auditoria arquitetural.** As travas barram mais: `rm -rf`, `rimraf`, `shred` e `curl | sh` atrás de `env`,
   `sudo`, `xargs` e `timeout`, e `git push -d`/`--delete` e a força em grupo curto. **Mudança de comportamento:
@@ -18,6 +18,9 @@ usuário, na abertura da sessão, quando sai tag mais nova.
   toda classe do catálogo tem checagem, e o catálogo vai aos projetos com o caminho de volta. A aprovação com
   FALHA não se grava (`trava-aprovacao`), o checkout do kit liga os hooks dele, e o `--donos` diz no stderr o
   plano que reprova sozinho. (plano 071226)
+
+- Limite conhecido: a `safety-net.conf` ainda é carregada como shell; uma conf escrita para enganar a trava pode
+  desligá-la (já era assim na 1.5.1). A leitura sem executar vem num plano próprio.
 
 ## v1.5.1 (08/12/2026)
 
