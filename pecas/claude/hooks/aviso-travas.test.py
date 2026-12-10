@@ -4,15 +4,18 @@
 Prova os dois sentidos: avisa com core.hooksPath ausente ou apontando para outra pasta, com hook sem
 permissao de execucao e com o opencode 2.x num projeto que usa o opencode; cala com tudo ligado, com
 o opencode 1.x, fora de repositorio git, sem hooks do kit e em entrada quebrada. O opencode so se
-confere na abertura: no fim de cada resposta, so o que e rapido.
+confere na abertura: no fim de cada resposta, so o que e rapido. A conf do safety-net avisa nos dois
+eventos quando nao vale (a linha e a correcao), e cala quando vale, quando some, e com o safety-net
+sem o modo --conf, ausente ou que dorme alem de 2 s.
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
-HOOK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "aviso-travas.py")
 falhas = []
 saidas = []  # cada saida do hook, para conferir as palavras proibidas em toda mensagem
 
@@ -32,6 +35,14 @@ def escrever(caminho, texto, exe=False):
 
 with tempfile.TemporaryDirectory() as tmp:
     proj, bin_ = os.path.join(tmp, "proj"), os.path.join(tmp, "bin")
+    # O hook roda de uma copia, com o safety-net da copia: a conf de quem usa o kit (se houver, na
+    # pasta de origem) nunca entra no teste, e a conf dos casos da trava fica so nesta pasta temporaria.
+    ORIGEM = os.path.dirname(os.path.abspath(__file__))
+    hooks = os.path.join(tmp, "hooks")
+    os.makedirs(hooks)
+    shutil.copy2(os.path.join(ORIGEM, "aviso-travas.py"), hooks)
+    shutil.copy2(os.path.join(ORIGEM, "safety-net.sh"), hooks)
+    HOOK, SAFETY, CONF = (os.path.join(hooks, n) for n in ("aviso-travas.py", "safety-net.sh", "safety-net.conf"))
     for h in ("pre-commit", "commit-msg"):
         escrever(os.path.join(proj, "spec", "_fontes", "hooks", h), "#!/bin/sh\nexit 0\n", exe=True)
     subprocess.run(["git", "init", "-q", proj], check=True)
@@ -112,6 +123,50 @@ with tempfile.TemporaryDirectory() as tmp:
     sem = os.path.join(tmp, "sem")
     subprocess.run(["git", "init", "-q", sem], check=True)
     conferir("repositorio sem os hooks do kit: silencio", rodar(onde=sem) == (0, ""))
+
+    # A conf do safety-net: so a saida 2 com a linha vira aviso, nos dois eventos.
+    LINHA = ("safety-net.conf, linha 1: BLOCKED_EXIT_CODE=0. Por isso ela não libera nada. Correção: apague a "
+             "linha, ou deixe só BANCO_NASCE_DE_MIGRATION=1 (libera migrate e db:seed) ou BANCO_NASCE_DE_MIGRATION=0.")
+
+    def conf(texto):
+        if texto is None:
+            if os.path.exists(CONF):
+                os.remove(CONF)
+        else:
+            escrever(CONF, texto)
+
+    def nos_dois(onde):
+        return aviso("Stop", onde=onde), aviso("SessionStart", onde=onde)
+
+    ligado = os.path.join(tmp, "conf")
+    subprocess.run(["git", "init", "-q", ligado], check=True)
+    for h in ("pre-commit", "commit-msg"):
+        escrever(os.path.join(ligado, "spec", "_fontes", "hooks", h), "#!/bin/sh\nexit 0\n", exe=True)
+    subprocess.run(["git", "-C", ligado, "config", "core.hooksPath", "spec/_fontes/hooks"], check=True)
+    conf(None)
+    conferir("conf sem arquivo: silencio nos dois eventos", nos_dois(ligado) == ("", ""))
+    conf("BLOCKED_EXIT_CODE=0\n")
+    conferir("conf que nao vale: a linha e a correcao, no Stop e na abertura", nos_dois(ligado) == (LINHA, LINHA))
+    conf("BANCO_NASCE_DE_MIGRATION=1\n")
+    conferir("conf corrigida: silencio nos dois eventos", nos_dois(ligado) == ("", ""))
+    conf("BLOCKED_EXIT_CODE=0\n")
+    escrever(SAFETY, "#!/bin/sh\nexit 2\n")
+    conferir("hook sem o modo, que sai 2 sem a linha: nao vira aviso", nos_dois(ligado) == ("", ""))
+    shutil.copy2(os.path.join(ORIGEM, "safety-net.sh"), SAFETY)
+    conferir("conf que nao vale com o safety-net real: aviso de novo", nos_dois(ligado) == (LINHA, LINHA))
+    os.remove(SAFETY)
+    conferir("safety-net ausente: silencio e o hook sai 0", rodar("Stop", onde=ligado) == (0, "")
+             and rodar("SessionStart", onde=ligado) == (0, ""))
+    escrever(SAFETY, "#!/bin/sh\nsleep 5\n")
+    inicio = time.time()
+    dormiu = nos_dois(ligado)
+    gasto = time.time() - inicio
+    conferir("safety-net que dorme alem de 2 s: silencio, sem passar de 2 s por evento",
+             dormiu == ("", "") and gasto < 6)
+    shutil.copy2(os.path.join(ORIGEM, "safety-net.sh"), SAFETY)
+    conf("BANCO_NASCE_DE_MIGRATION=1\n")
+    conferir("conf valida com o safety-net do kit: silencio nos dois eventos", nos_dois(ligado) == ("", ""))
+    conf(None)
 
     mensagens = [json.loads(s)["systemMessage"] for s in saidas if s]
     conferir("nenhuma mensagem ao usuario fala em vermelho, amarelo, regrava ou TTL",

@@ -7,9 +7,13 @@ outro, o git nao roda o hook, ou o ignora com uma dica, e o commit passa. E onde
 opencode, o plugin do safety-net e da API da 1.x: na 2.x ele nao carrega, e a trava some sem erro.
 
 Cada evento confere o que cabe no tempo dele:
-  SessionStart  a trava de commit e, onde o opencode vale, a versao do CLI, que e lenta
-  Stop          so a trava de commit (git config e modo dos arquivos), no fim de cada resposta, que e
-                quando o usuario age; repete ate resolver
+  SessionStart  a trava de commit, a conf do safety-net e, onde o opencode vale, a versao do CLI, que e lenta
+  Stop          a trava de commit (git config e modo dos arquivos) e a conf do safety-net, no fim de cada
+                resposta, que e quando o usuario age; repete ate resolver
+
+A conf do safety-net e conferida pelo `safety-net.sh --conf` da mesma pasta, que so le a conf e nao libera
+nada: so a saida 2 com uma linha que comeca por safety-net.conf vira aviso. Hook sem o modo, ausente, lento
+ou quebrado nao avisa, e o aviso nunca quebra por isso. Corrigida ou apagada a conf, o aviso some.
 
 O aviso vai so ao usuario (systemMessage): ligar a trava e com ele, porque grava em .git/config.
 Avisa, nunca bloqueia: toda falha sai com 0 e em silencio.
@@ -23,6 +27,7 @@ import sys
 
 PASTA = os.path.join("spec", "_fontes", "hooks")
 GANCHOS = ("pre-commit", "commit-msg", "pre-push")  # os hooks do git que o kit distribui
+SAFETY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "safety-net.sh")  # o da mesma pasta
 
 
 def git(proj, *args):
@@ -50,6 +55,20 @@ def trava_de_commit(proj):
     return []
 
 
+def conf_do_safety_net():
+    """A linha da conf do safety-net que nao vale, pelo modo --conf do hook da mesma pasta; vazio se vale,
+    se nao existe, se o hook nao tem o modo, se nao roda ou se estoura 2 s. Nada disso avisa nem quebra."""
+    try:
+        r = subprocess.run(["bash", SAFETY, "--conf"], stdin=subprocess.DEVNULL, capture_output=True,
+                           text=True, timeout=2)
+        linhas = r.stdout.splitlines()
+        if r.returncode != 2 or len(linhas) != 1 or not linhas[0].startswith("safety-net.conf"):
+            return []
+        return [linhas[0]]
+    except Exception:
+        return []
+
+
 def opencode_2(proj):
     """A versao do CLI do opencode quando o projeto usa o opencode e o CLI esta na 2.x ou mais nova."""
     try:
@@ -74,7 +93,7 @@ def main():
     if evento not in ("SessionStart", "Stop"):
         return
     proj = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
-    problemas = trava_de_commit(proj)
+    problemas = trava_de_commit(proj) + conf_do_safety_net()
     v2 = opencode_2(proj) if evento == "SessionStart" else None
     if v2:
         problemas.append(f"A trava de comandos perigosos não funciona no OpenCode {v2}: o plugin dela é da versão 1. "
