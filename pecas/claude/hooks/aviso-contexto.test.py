@@ -73,13 +73,13 @@ def ha(minutos):
     return (datetime.now(timezone.utc) - timedelta(minutes=minutos)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
 
 
-def chamada(caminho=None, entrada=None, janela=None, evento="Stop", sessao=None, temp=None, cwd=None):
+def chamada(caminho=None, entrada=None, janela=None, evento="Stop", sessao=None, temp=None, cwd=None, prompt="x"):
     """Uma chamada do hook. Cada caso ganha a sua conversa (session_id único), salvo quando passa `sessao`
     para repetir a mesma. O TMPDIR é um diretório do teste: a memória do hook não toca o /tmp real. O cwd do
     evento é o diretório do teste (sem docs/plans), salvo quando passa `cwd`."""
     e = {"session_id": sessao or uuid.uuid4().hex, "hook_event_name": evento, "cwd": cwd or TEMP}
     if evento == "UserPromptSubmit":
-        e["prompt"] = "x"
+        e["prompt"] = prompt
     if evento is None:
         del e["hook_event_name"]
     if caminho is not None:
@@ -227,6 +227,13 @@ with tempfile.TemporaryDirectory() as tmp:
     conferir("UserPromptSubmit: additionalContext no evento certo, com a delegação",
              h.get("hookEventName") == "UserPromptSubmit" and "Contexto em 200k" in h.get("additionalContext", "")
              and "subagente" in h["additionalContext"])
+    notif = chamada(transcript(tmp, "a", 200_000), evento="UserPromptSubmit",
+                    prompt="<task-notification>\n<task-id>t1</task-id>\n<status>completed</status>\n</task-notification>")
+    conferir("UserPromptSubmit: notificação de tarefa em segundo plano não injeta o aviso (saída vazia)",
+             notif == (0, ""))
+    conferir("UserPromptSubmit: o pedido de verdade, depois do cabeçalho da notificação, segue avisando",
+             "Contexto em 200k" in chamada(transcript(tmp, "a", 200_000), evento="UserPromptSubmit",
+                                           prompt="veja o <task-notification> acima e continue")[1])
     conferir("UserPromptSubmit: o texto ao modelo é o de antes, letra por letra",
              h.get("additionalContext") == "Contexto em 200k. Delegue toda leitura e execução a subagente "
              "(spec/roteamento.md, Quem executa) e não leia arquivo inteiro na sessão principal. Não peça /clear "

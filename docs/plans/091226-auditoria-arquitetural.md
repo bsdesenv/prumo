@@ -675,7 +675,7 @@ parada: a etapa seguinte não começa antes da prova da anterior; a T-1821 não 
 - executor: pleno
 - decidir: trava: como somar ao desenho principal os casos de substituição do item 5 do incremento (o curl por substituição de processo, por `sh -c` e por `eval`), sem mexer no pipe; o dono manteve o principal em 09/12/2026 (QF-002)
 
-### T-1822 — O aviso de contexto ignora a notificação de tarefa [pendente]
+### T-1822 — O aviso de contexto ignora a notificação de tarefa [concluida]
 - refs: AC-1822
 - depende: T-1820
 - motivo_depende: ordem D12: nível 14 do grafo, depois do nível 13 (T-1820)

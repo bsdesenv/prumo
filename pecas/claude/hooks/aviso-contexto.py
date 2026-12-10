@@ -482,6 +482,10 @@ def main():
         if partes:
             print(json.dumps({"systemMessage": "\n".join(partes)}))
         return
+    # Notificacao de tarefa em segundo plano nao e pedido do usuario: o additionalContext dela so repete o
+    # aviso, sem ninguem a quem delegar. Sem o campo prompt no evento, vale o comportamento de sempre.
+    if not pedido_do_usuario({"type": "user", "message": {"content": e.get("prompt") or ""}}):
+        return
     if ctx <= amarelo:
         return
     n = ctx // 1000
