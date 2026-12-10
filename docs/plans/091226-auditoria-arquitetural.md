@@ -490,7 +490,7 @@ parada: a etapa seguinte não começa antes da prova da anterior; a T-1821 não 
 - executor: mecanico
 - decidir: -
 
-### T-1808 — As faixas do aviso de contexto têm teste de igualdade [pendente]
+### T-1808 — As faixas do aviso de contexto têm teste de igualdade [concluida]
 - refs: AC-1808
 - depende: T-1800, T-1801, T-1802, T-1803, T-1804, T-1805, T-1806
 - motivo_depende: ordem D12: nível 3 do grafo, depois do nível 2 (T-1804) e do nível 1
