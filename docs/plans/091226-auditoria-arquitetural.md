@@ -441,7 +441,7 @@ parada: a etapa seguinte não começa antes da prova da anterior; a T-1821 não 
 - executor: mecanico
 - decidir: -
 
-### T-1804 — A doc explica o pino do OpenCode e os códigos de saída [pendente]
+### T-1804 — A doc explica o pino do OpenCode e os códigos de saída [concluida]
 - refs: AC-1804
 - depende: T-1801
 - escreve: docs/DOCUMENTACAO.md

@@ -1596,6 +1596,18 @@ prumo --help | --version
 - `caminho` imprime a pasta do kit. `--help` traz exemplos e as chaves de `--opcional`, lidas do
   catálogo.
 
+Os códigos de saída: o que cada comando devolve ao shell e ao script que o chama.
+
+| Comando | 0 | 1 | 2 | 130 |
+|---|---|---|---|---|
+| `instalar` | deu certo, com ou sem pendência no resumo | falha de ação, de kit ou de projeto | opção ou valor recusado (`uso-invalido`) e uso errado | interrompido (Ctrl-C), com o que foi aplicado |
+| `atualizar` | nada pendente | o que aplicar, o que resolver à mão, ou falha | uso errado | cancelado nas perguntas |
+| `remover` | deu certo, com ou sem pendência; o não na confirmação também (nada sai) | falhou | uso errado (também sem terminal e sem `--sem-perguntas`) | interrompido: na confirmação, sem nada apagado; no meio, com as mudanças feitas e o backup avisado |
+| `problemas` | deu certo | id desconhecido, ou PROBLEMAS.md desatualizado | uso errado | — |
+| `prumo` (a linha de comando) | ajuda, versão, caminho ou comando que deu certo | Python ou plataforma ausente, ou falha ao rodar o motor | comando desconhecido | o do motor |
+
+O `medir-mcp.py` fica fora da tabela: sai 0 mesmo quando o `.mcp.json` não existe, e diz que nenhum MCP está declarado.
+
 ### 16B.3. A abertura, as perguntas e a divisão com o agente
 
 Num terminal, o `instalar` corre num fio só, o fio de prumo da marca. Abre com uma linha
@@ -1945,6 +1957,8 @@ O teto é de 600 linhas por arquivo. A lista de exceções é datada, só encolh
 
 O kit suporta dois runtimes, o Claude Code e o OpenCode. Quem quer usar GPT, Gemini ou outro modelo
 usa pelo OpenCode, que fala com vários provedores.
+
+O `pecas/opencode/package.json` não tem import: ele é só o pino do `@opencode-ai/plugin` na linha 1.x (hoje 1.19.5). O `safety-net.js` usa a API da 1.x, e na 2.x ele some sem erro ([plano 131126-f2](plans/131126-f2-plataforma.md)).
 
 | | Claude Code | OpenCode 1.x | Gemini CLI, Codex |
 |---|---|---|---|
