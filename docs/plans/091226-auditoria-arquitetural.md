@@ -1,10 +1,10 @@
 # Auditoria arquitetural: as travas que deixam passar, o executor que morre no teto e a doc que diverge
 
-> 09/12/2026 · kit `prumo` · arquivo vivo · status: aprovado · devs: 1 ·
+> 09/12/2026 · kit `prumo` · arquivo vivo · status: concluído · devs: 1 ·
 > Nasce da auditoria arquitetural pedida pelo dono em 09/12/2026: 11 dimensões e o princípio "máxima economia de tokens mantendo a qualidade". As provas práticas já rodaram (ver `## Prova prática`); a revisão, a rodada combinada, os juízes e o diferencial final do safety-net terminaram; falta a aprovação do dono.
 > Linha de base: `sh testar.sh`, 88 harnesses verdes.
 
-pode sair: sim — plano aprovado em 09/12/2026; nenhuma tarefa iniciada; a execução começa com `execute o plano docs/plans/091226-auditoria-arquitetural.md`.
+pode sair: sim — fase fechada em 10/12/2026, ci: verde (e334542) nas três pernas (ubuntu-24.04, ubuntu-22.04 com Python 3.8, macos-15).
 
 ## Contexto
 
@@ -796,8 +796,26 @@ Juízes:
 - `CHANGELOG.md` com a entrada em "Não lançado".
 - `python3 pecas/claude/medir-consumo.py` no fim, para a linha da medição do plano.
 
+## Conferência
+
+Painel: `2 juízes · coerência e execução (T-1815, T-1821) · trava e segurança (T-1807, T-1814, T-1816 a T-1823)`. A coerência rodou no planejamento (`provas/juiz-coerencia.txt`); a trava, sobre o diff das tarefas de trava, depois da etapa 14.
+trava e segurança · opus (juiz-forte; autores mecanico e pleno) · 2 BLOQUEIA, 1 CORRIGE, 1 NOTA (não fecha)
+Aceitos: os dois BLOQUEIA (`git push -f` colado num separador, `;` `)` `&&`, deixava de barrar; o embrulho do POSICAO_PY voltava atrás exponencialmente, e `env` com 26 `A=1` levava 28 s, passando do teto do hook) e o CORRIGE (`-d` colado num separador). Corrigidos em 41948e7: âncora `\b`, alternativas disjuntas e um temporizador de 3 s que barra; 5 casos novos, vermelhos no código antigo; diferencial de 7000 comandos, 0 bloqueios perdidos.
+Fechamento: opus · fecha. NOTA: grupo curto com dígito (`git push -4f`), que já passava antes (ao dono).
+Acima do painel: trava e segurança, sobre as correções do CI (9389475 e e334542), porque mexem na trava. 9389475 · 0 BLOQUEIA, 1 CORRIGE (anterior ao plano: a conf com `exec 2>/dev/null` escondia o erro da checagem e o comando passava), corrigido em 02087a0. e334542 · 0 BLOQUEIA, 0 CORRIGE, LIMITE; rodada de LIMITE (orçamento 6) · fecha, 3 NOTA, nenhuma regressão no bash do sistema nem no 3.2.57.
+Rebatidos: o LIMITE do fechamento (4 chamadas de 3 s cabem no teto?): o hook não tem `timeout` próprio, e o padrão do Claude Code é 60 s.
+Ao dono: (1) a conf é lida com `.` e pode saber em qual carga está (`$BASH_SUBSHELL`): `if [ "$BASH_SUBSHELL" -eq 0 ]; then exit 0; fi` e `BLOCKED_EXIT_CODE=0` passam, já antes deste plano; isso contraria o "também para `exit 0`" do AC-1818. A correção de fundo é ler a conf como lista fechada de `CHAVE=valor`, sem executá-la; a mínima é `readonly` nos códigos de saída antes da carga; (2) `-4f` e `-d4` no `git push` (trocar `[a-z]*` por `[a-z0-9]*`); (3) a checagem estática de `case` dentro de `$( )` olha uma linha só.
+
 ## Comunicados
 
 - **C-101226-0000-091226-auditoria-arquitetural → 091226-auditoria-arquitetural:** @e7521e0 MONTAGEM verifica-impossivel-no-kit: o verifica da T-1813 (`! git grep -q 'def _git'`) casava `def _git_config` (instalador/acoes.py:139), que fica, e não passava com a tarefa feita: padrão sem âncora que casa um nome mais longo. Corrigido pelo dono em 10/12/2026 para `'def _git('`. Pendente: a checagem no validador para padrão de `! git grep` sem âncora (gravado à mão: o `frentes.sh comunicar` recusa sem frente gravada, com um dev só).
 
 ## Execução
+
+- Etapas 1 a 14 em 09 e 10/12/2026, uma `etapa` por etapa; da 3 em diante pelo `condutor`. Portão `sh testar.sh` verde ao fim de cada etapa (93 verdes na 1, 99 da 8 em diante).
+- Parada na etapa 6: o verifica da T-1813 (`'def _git'`) casava `def _git_config` (MONTAGEM `verifica-impossivel-no-kit`, em `## Comunicados`). Decisões do dono em 10/12/2026 (1f824e0): o verifica ancora `'def _git('`; a AC-1809 e a D4 seguem o patch de prova (`bloqueado` com `orçamento` em RESTA; `limite` na etapa e no condutor); a T-1824 nova traz os testes dos agentes.
+- Desvios registrados pelas etapas: na 4, um `git stash` desfeito na hora com `git stash pop` (nada se perdeu) e o patch de prova aplicado pela própria etapa; na 5 e na 9, o mecanico bateu no teto de 30 turnos sem relatório, e a etapa conferiu o diff e rodou o verifica; na 7, um `git checkout` sem argumento (só status); a T-1818 alterou o `safety-net.test.sh`, fora do `escreve`, por ser o harness do verifica.
+- Correções depois do juiz e do CI: 41948e7 (juiz de trava); 9389475 (o `faixas.test` usava `ast.unparse`, que não existe no Python 3.8; o runner entrega o SIGPIPE ignorado e o `trap -p` cru barrava a conf válida); 02087a0 (a conf que cala o stderr); e334542 (o `$( )` do bash 3.2 do macOS não reconhece `case`, e o hook saía com 1 e não barrava; a trava que falha agora sai com 2).
+- ci: verde (e334542).
+- Medição (`medir-consumo.py`, 10/12/2026): Claude Code, histórico inteiro, 12331 chamadas, US$ 898.95; contexto por chamada, mediana 87k; acerto do cache, principal 96.9% e subagentes 93.7%.
+- RESTA: a prova da T-1814 diz `aviso-contexto (104)`, e a tarefa sozinha dá 102 (104 com a T-1822; MONTAGEM sem bloqueio, `provas/fable.txt:75,138`); a fórmula da memória ainda se repete em `tests/atualizar-caracterizacao/base.py:231`, `manutencao/avaliacao/avaliar.py:218` e `pecas/claude/medir-consumo.py:51`; a lista do medir-consumo em `docs/DOCUMENTACAO.md:1176` não traz SKILLS, LOTE nem DELEGACAO; `instalador/problemas.py:4` cita `--markdown`, que não existe; o `doc-comandos.test` não varre `problemas.py`; o `verificar-preambulo.sh` acusa `.claude/agents/etapa.md` acima de 5120 bytes (já antes do plano); a checagem da conf ficou para o dono (`## Conferência`).

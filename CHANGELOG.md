@@ -6,6 +6,14 @@ usuário, na abertura da sessão, quando sai tag mais nova.
 
 ## Não lançado
 
+- **Auditoria arquitetural.** As travas barram mais: `rm -rf`, `rimraf`, `shred` e `curl | sh` atrás de `env`,
+  `sudo`, `xargs` e `timeout`, e `git push -d`/`--delete` e a força em grupo curto. **Mudança de comportamento:
+  uma `safety-net.conf` com erro agora barra todo comando**, com a mensagem que cita o arquivo, nos dois runtimes,
+  e a trava que falha sai com 2 e barra, nunca com 1, também no bash 3.2 do macOS. O executor para a 90% do teto
+  de turnos e entrega o que tem; o instalar, o atualizar e o remover gravam por um gravador atômico só; a doc
+  traz a tabela dos códigos de saída e o porquê do pino do OpenCode, com testes que barram a divergência; o aviso
+  de lote não conta ToolSearch, ReadNotifications nem SendMessage. (plano 091226)
+
 - **Cada sinal ensina o plano.** O erro de montagem leva a classe e se conta (`verificar-plano.sh --montagem`);
   toda classe do catálogo tem checagem, e o catálogo vai aos projetos com o caminho de volta. A aprovação com
   FALHA não se grava (`trava-aprovacao`), o checkout do kit liga os hooks dele, e o `--donos` diz no stderr o
