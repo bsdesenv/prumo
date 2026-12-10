@@ -516,7 +516,7 @@ parada: a etapa seguinte não começa antes da prova da anterior; a T-1821 não 
 - executor: mecanico
 - decidir: -
 
-### T-1810 — A linha Orçamento entra no modelo de prompt e no roteamento [pendente]
+### T-1810 — A linha Orçamento entra no modelo de prompt e no roteamento [concluida]
 - refs: AC-1810
 - depende: T-1807, T-1808
 - motivo_depende: ordem D12: nível 4 do grafo, depois do nível 3 (T-1807 e T-1808)
