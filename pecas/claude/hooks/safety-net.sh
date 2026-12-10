@@ -1258,29 +1258,36 @@ check() {
 }
 
 # --- GIT DESTRUTIVO ---
-check 'git[[:space:]]+reset[[:space:]]+--hard' "git reset --hard - destroi alteracoes nao commitadas permanentemente"
-check 'git[[:space:]]+reset[[:space:]]+--merge' "git reset --merge - pode perder dados"
-check 'git[[:space:]]+checkout[[:space:]]+--([[:space:]]|$)' "git checkout -- - sobrescreve arquivo com versao do HEAD"
-check 'git[[:space:]]+checkout[[:space:]]+\.' "git checkout . - descarta todas as alteracoes locais"
-check 'git[[:space:]]+restore([[:space:]]+--staged)?[[:space:]]+\.' "git restore . - descarta/remove alteracoes locais em massa"
-check 'git[[:space:]]+restore[[:space:]]+--source=' "git restore --source - restaura de outro commit, pode sobrescrever"
-check 'git[[:space:]]+clean[[:space:]]+-[a-z]*[fd]' "git clean -f/-fd/-fdx - remove arquivos nao rastreados em massa"
-check 'git[[:space:]]+push[[:space:]]+--delete' "git push --delete - deleta ref remota"
-check 'git[[:space:]]+branch[[:space:]]+-d\b' "git branch -D - deleta branch com commits nao mergeados"
-check 'git[[:space:]]+stash[[:space:]]+drop' "git stash drop - deleta stash com trabalho em progresso"
-check 'git[[:space:]]+stash[[:space:]]+clear' "git stash clear - deleta todas as stashes"
-check 'git[[:space:]]+rebase[[:space:]]+(-i|--interactive)' "git rebase -i - pode dropar commits permanentemente"
-check 'git[[:space:]]+rebase[[:space:]]+--skip' "git rebase --skip - pula commits durante rebase"
-check 'git[[:space:]]+filter-branch' "git filter-branch - rewrite massivo do historico"
-check 'git[[:space:]]+filter-repo' "git filter-repo - rewrite massivo do historico"
-check 'git[[:space:]]+reflog[[:space:]]+expire' "git reflog expire - elimina reflog (ultimo recurso de recuperacao)"
-check 'git[[:space:]]+gc[[:space:]]+--prune=now' "git gc --prune=now - coleta lixo imediatamente"
-check 'git[[:space:]]+submodule[[:space:]]+deinit[[:space:]]+-f' "git submodule deinit -f - remove submodulos e dados"
-check 'git[[:space:]]+submodule[[:space:]]+update.*--force' "git submodule update --force - forca atualizacao de submodulos"
-check 'git[[:space:]]+remote[[:space:]]+remove' "git remote remove - remove configuracao de remote"
-check 'git[[:space:]]+remote[[:space:]]+set-url' "git remote set-url - altera URL do remote"
-check 'git[[:space:]]+worktree[[:space:]]+remove[[:space:]]+-f' "git worktree remove -f - remove worktree forcado"
-if printf '%s' "$ANALISADO_LOWER" | grep -qE 'git[[:space:]]+push[[:space:]]+(--force\b|-f\b)' && ! printf '%s' "$ANALISADO_LOWER" | grep -qE 'force-with-lease'; then
+# As opcoes globais do git vem antes do subcomando (git -C dir push, git -c k=v push, git --no-pager push):
+# GIT_RE e "git" mais essas opcoes (as que levam argumento, entre aspas ou nao, e as soltas); sem opcao,
+# casa o mesmo texto de antes, entao so se soma.
+GIT_ARG='("[^"]*"|'"'"'[^'"'"']*'"'"'|[^[:space:]]+)'
+GIT_RE="git([[:space:]]+(-[cC]|--git-dir|--work-tree|--namespace|--super-prefix|--exec-path|--config-env)[[:space:]]+${GIT_ARG}|[[:space:]]+-[^[:space:]]+)*"
+check "$GIT_RE"'[[:space:]]+reset[[:space:]]+--hard' "git reset --hard - destroi alteracoes nao commitadas permanentemente"
+check "$GIT_RE"'[[:space:]]+reset[[:space:]]+--merge' "git reset --merge - pode perder dados"
+check "$GIT_RE"'[[:space:]]+checkout[[:space:]]+--([[:space:]]|$)' "git checkout -- - sobrescreve arquivo com versao do HEAD"
+check "$GIT_RE"'[[:space:]]+checkout[[:space:]]+\.' "git checkout . - descarta todas as alteracoes locais"
+check "$GIT_RE"'[[:space:]]+restore([[:space:]]+--staged)?[[:space:]]+\.' "git restore . - descarta/remove alteracoes locais em massa"
+check "$GIT_RE"'[[:space:]]+restore[[:space:]]+--source=' "git restore --source - restaura de outro commit, pode sobrescrever"
+check "$GIT_RE"'[[:space:]]+clean[[:space:]]+-[a-z]*[fd]' "git clean -f/-fd/-fdx - remove arquivos nao rastreados em massa"
+check "$GIT_RE"'[[:space:]]+push[[:space:]]+([^;|&]*[[:space:]])?(--delete\b|-[a-z]*d[a-z]*([[:space:]]|$))' "git push --delete/-d - deleta ref remota"
+check "$GIT_RE"'[[:space:]]+branch[[:space:]]+-d\b' "git branch -D - deleta branch com commits nao mergeados"
+check "$GIT_RE"'[[:space:]]+stash[[:space:]]+drop' "git stash drop - deleta stash com trabalho em progresso"
+check "$GIT_RE"'[[:space:]]+stash[[:space:]]+clear' "git stash clear - deleta todas as stashes"
+check "$GIT_RE"'[[:space:]]+rebase[[:space:]]+(-i|--interactive)' "git rebase -i - pode dropar commits permanentemente"
+check "$GIT_RE"'[[:space:]]+rebase[[:space:]]+--skip' "git rebase --skip - pula commits durante rebase"
+check "$GIT_RE"'[[:space:]]+filter-branch' "git filter-branch - rewrite massivo do historico"
+check "$GIT_RE"'[[:space:]]+filter-repo' "git filter-repo - rewrite massivo do historico"
+check "$GIT_RE"'[[:space:]]+reflog[[:space:]]+expire' "git reflog expire - elimina reflog (ultimo recurso de recuperacao)"
+check "$GIT_RE"'[[:space:]]+gc[[:space:]]+--prune=now' "git gc --prune=now - coleta lixo imediatamente"
+check "$GIT_RE"'[[:space:]]+submodule[[:space:]]+deinit[[:space:]]+-f' "git submodule deinit -f - remove submodulos e dados"
+check "$GIT_RE"'[[:space:]]+submodule[[:space:]]+update.*--force' "git submodule update --force - forca atualizacao de submodulos"
+check "$GIT_RE"'[[:space:]]+remote[[:space:]]+remove' "git remote remove - remove configuracao de remote"
+check "$GIT_RE"'[[:space:]]+remote[[:space:]]+set-url' "git remote set-url - altera URL do remote"
+check "$GIT_RE"'[[:space:]]+worktree[[:space:]]+remove[[:space:]]+-f' "git worktree remove -f - remove worktree forcado"
+# O force vale em qualquer posicao depois do push (git push origin main -f) e em grupo curto (-fd, -uf); o
+# --force-with-lease continua liberado.
+if printf '%s' "$ANALISADO_LOWER" | grep -qE "${GIT_RE}[[:space:]]+push[[:space:]]+([^;|&]*[[:space:]])?(--force\b|-[a-z]*f[a-z]*([[:space:]]|\$))" && ! printf '%s' "$ANALISADO_LOWER" | grep -qE 'force-with-lease'; then
     block "git push --force/-f - sobrescreve historico remoto"
 fi
 
@@ -1289,7 +1296,7 @@ fi
 # mesmo argumento (-[a-z]*r[a-z]*f), entao "rm -r -f x" e "xargs rm -f" passavam batido.
 # Aqui os flags sao coletados por invocacao de rm, com as formas longas expandidas,
 # e bloqueia quando r e f aparecem juntos, nao importa como foram escritos.
-# Posicao de comando, uma definicao para o rm e o shred (o rm usava so ^ ; | & ` $( e xargs -exec, e
+# Posicao de comando, uma definicao para o rm, o rimraf e o shred (o rm usava so ^ ; | & ` $( e xargs -exec, e
 # perdia o for/if/(/{, o \rm, o command/env/time/nice/timeout e o /bin/rm). A regra, herdada do shred:
 # inicio de linha, depois de ; | & ( { ` $( ou then/do/else/!, depois de -exec, dentro de sh -c "...",
 # e atras de wrapper (xargs, sudo, env, command, busybox, timeout...) com opcoes e VAR=valor no meio.
@@ -1340,8 +1347,19 @@ for fim in sorted(fins):
 sys.exit(1)
 ' 2>/dev/null
 }
+# rimraf e del-cli sao rm -rf com outro nome: em posicao de comando, direto ou por npx, bunx, pnpm dlx,
+# yarn. "npm i -D rimraf" e "grep rimraf package.json" nao sao posicao de comando e passam.
+rimraf_em_comando() {
+    printf '%s' "$ANALISADO_LOWER" | python3 -c "$POSICAO_PY"'
+pacote = r"(?:\b(?:npx|bunx|pnpx)\s+|\b(?:pnpm|yarn|npm|bun)\s+(?:(?:dlx|exec|x)\s+)?)?(?:-\S+\s+)*"
+sys.exit(0 if em_comando("(?:rimraf|del-cli)", pacote) else 1)
+' 2>/dev/null
+}
 if rm_recursivo_forcado; then
     block "rm recursivo e forcado - remove diretorio inteiro sem confirmacao"
+fi
+if rimraf_em_comando; then
+    block "rimraf/del-cli - rm -rf com outro nome, remove diretorio inteiro sem confirmacao"
 fi
 # --- PAYLOAD DE INTERPRETADOR ---
 # O hook le o TEXTO do comando. Ate 02/09/2026 nenhuma regra olhava dentro do payload

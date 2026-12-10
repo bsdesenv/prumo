@@ -471,3 +471,77 @@ BLOQUEIA sudo -u x -- cat .env
 BLOQUEIA sudo -g x cat .env
 BLOQUEIA doas -- cat .env
 BLOQUEIA sudo -u x nice cat .env
+
+# --- 10/12/2026 (auditoria arquitetural, T-1817): rimraf e del-cli em posicao de comando (direto, npx, pnpm dlx, bunx, yarn), git push de remocao (--delete, -d, --delete=), opcoes globais do git antes do subcomando e a forca em qualquer posicao e em grupo curto; git push origin :ref e +ref ficam como limite registrado ---
+BLOQUEIA npx rimraf dist
+BLOQUEIA npx -y rimraf dist
+BLOQUEIA pnpm dlx rimraf dist
+BLOQUEIA bunx rimraf dist
+BLOQUEIA yarn rimraf dist
+BLOQUEIA npx del-cli dist
+BLOQUEIA bunx del-cli dist
+BLOQUEIA rimraf dist
+BLOQUEIA ./node_modules/.bin/rimraf dist
+BLOQUEIA FOO=1 npx rimraf dist
+PASSA npm i -D rimraf
+PASSA grep rimraf package.json
+BLOQUEIA git push origin --delete x
+BLOQUEIA git push origin -d x
+BLOQUEIA git push -d origin x
+BLOQUEIA git push --delete=x origin
+BLOQUEIA git push origin --delete=x
+BLOQUEIA A=1 B=2 git push origin --delete x
+BLOQUEIA FOO=1 git push --force
+BLOQUEIA FOO=1 git push --force origin main
+BLOQUEIA sudo -u x git push --force
+BLOQUEIA git -C . push origin --delete x
+BLOQUEIA git -c k=v push --force
+BLOQUEIA git --no-pager push -f
+BLOQUEIA git -C . push --force
+BLOQUEIA git -C . push -f
+BLOQUEIA git -C /tmp/x push origin main --force
+BLOQUEIA git -c core.pager=cat -C . push --delete origin x
+BLOQUEIA git --git-dir=.git push -f
+BLOQUEIA git -C x reset --hard
+BLOQUEIA git -C x clean -fd
+BLOQUEIA git --no-pager stash drop
+BLOQUEIA git -C "my dir" push -f
+BLOQUEIA git -C 'my dir' push --force
+BLOQUEIA git -C a -C b push --delete origin x
+BLOQUEIA sudo git -C x push -f
+BLOQUEIA git -C x branch -D y
+BLOQUEIA git push -fd
+BLOQUEIA git push -fd origin x
+BLOQUEIA git push -uf origin x
+BLOQUEIA git push origin x -fd
+BLOQUEIA git push --delete origin x -f
+BLOQUEIA git push origin main -f
+BLOQUEIA git push origin main --force
+PASSA git push origin main
+PASSA git push --dry-run origin main
+PASSA FOO=1 git push origin main
+PASSA DEBUG=1 git status
+PASSA git -C . push origin main
+PASSA git --no-pager log
+PASSA git -C . status
+PASSA git -C . push --force-with-lease
+PASSA git -C sub log --oneline
+PASSA git --no-pager diff
+PASSA git -C a -C b push origin main
+PASSA git -C x push --force-with-lease
+PASSA git push -u origin main
+PASSA git push -u origin feature
+PASSA git push origin feature -u
+PASSA git push --set-upstream origin main
+PASSA git push --follow-tags
+PASSA git push --tags
+PASSA git push origin main --tags
+PASSA git push --dry-run
+PASSA git push origin HEAD:main
+PASSA git push -o ci.skip origin main
+PASSA git push origin main --force-with-lease
+PASSA git pull --rebase
+PASSA git fetch -p
+PASSA git log --format=%h -n 5
+PASSA git checkout feature
+PASSA git commit -m "fix: flag"

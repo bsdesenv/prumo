@@ -565,6 +565,43 @@ kit_caso PASSA - "$NK" Edit "$LT/termos"
 kit_caso PASSA - "$NK" Write "$KH/.gitconfig"
 kit_caso PASSA - "$NK" Patch "$KH/.config/git/config"
 
+# ============================================
+# Guarda de portabilidade: o hook tem shebang bash, mas quem o roda com `sh hook` (o
+# gerar-demonstracoes.py, e o `sh` do sistema e o dash no Linux e o bash em modo POSIX no macOS)
+# precisa le-lo inteiro. Um `$'...'` com aspa escapada dentro (o GIT_ARG ja foi assim) e
+# erro de sintaxe no dash: o hook sai 2 na linha, barra tudo e parece "bloqueio". O `sh -n` pega
+# o erro de leitura; a execucao pega o resto, porque so um comando com git chega na secao do
+# git, e ali o bloqueio tem de vir com o motivo da regra, nao com a mensagem de sintaxe do shell.
+# ============================================
+guarda_sh() {  # <rotulo> <esperado: BLOQUEIA|PASSA> <JSON do pedido> <trecho do motivo, ou - >
+    saida_sh="$(printf '%s' "$3" | HOME="$HOME_GANCHOS" SAFETY_NET_LOG="$LOG_TMP" sh "$HOOK" 2>&1 >/dev/null)"
+    codigo_sh=$?
+    esperado_sh=0; [ "$2" = BLOQUEIA ] && esperado_sh=2
+    ok_sh=1
+    [ "$codigo_sh" -eq "$esperado_sh" ] || ok_sh=0
+    case "$saida_sh" in *"yntax error"*|*"not found"*) ok_sh=0 ;; esac
+    if [ "$4" != "-" ]; then case "$saida_sh" in *"$4"*) ;; *) ok_sh=0 ;; esac; fi
+    if [ "$ok_sh" -eq 1 ]; then
+        PASSOU=$((PASSOU + 1))
+    else
+        FALHOU=$((FALHOU + 1))
+        FALHAS="$FALHAS$(printf '  sh le o hook: %s: esperado %s, veio saida %s: %s\n' "$1" "$2" "$codigo_sh" "$saida_sh")
+"
+    fi
+}
+
+if saida_n="$(sh -n "$HOOK" 2>&1)"; then
+    PASSOU=$((PASSOU + 1))
+else
+    FALHOU=$((FALHOU + 1))
+    FALHAS="$FALHAS$(printf '  sh -n no hook: %s\n' "$saida_n")
+"
+fi
+guarda_sh "git com opcao global" BLOQUEIA '{"tool_name":"Bash","tool_input":{"command":"git -c color.ui=never reset --hard"}}' "git reset --hard"
+guarda_sh "git com argumento entre aspas" BLOQUEIA '{"tool_name":"Bash","tool_input":{"command":"git -c \"a b\" reset --hard"}}' "git reset --hard"
+guarda_sh "git com argumento entre aspas simples" BLOQUEIA '{"tool_name":"Bash","tool_input":{"command":"git -c '"'a b'"' reset --hard"}}' "git reset --hard"
+guarda_sh "git inofensivo" PASSA '{"tool_name":"Bash","tool_input":{"command":"git -c color.ui=never status"}}' -
+
 echo "safety-net: $PASSOU passaram, $FALHOU falharam"
 
 if [ "$FALHOU" -gt 0 ]; then

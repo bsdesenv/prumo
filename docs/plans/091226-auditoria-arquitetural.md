@@ -615,7 +615,7 @@ parada: a etapa seguinte não começa antes da prova da anterior; a T-1821 não 
 - executor: mecanico
 - decidir: -
 
-### T-1817 — rimraf, del-cli e o git push de remoção são barrados em posição de comando, e a aspa do GIT_ARG volta portável [pendente]
+### T-1817 — rimraf, del-cli e o git push de remoção são barrados em posição de comando, e a aspa do GIT_ARG volta portável [concluida]
 - refs: AC-1817
 - depende: T-1816
 - escreve: pecas/claude/hooks/safety-net.sh, pecas/claude/hooks/safety-net.fixtures.txt, pecas/claude/hooks/safety-net.test.sh
