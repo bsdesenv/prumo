@@ -8,6 +8,7 @@ import json
 import os
 
 from instalador.borda import fonte
+from instalador.borda import gravacao
 from instalador.borda.diagnostico import copiar
 from instalador.borda.projeto import sinais
 from instalador.nucleo.allows import citados, cobre
@@ -85,8 +86,7 @@ def acertar_allows(proj, devidos, aplicar):
             cfg.setdefault("permissions", perm).setdefault("allow", []).append(r)
             linhas.append(f"allow do kit posto, {regra}")
     if aplicar and canonico:
-        with open(caminho, "w", encoding="utf-8") as f:
-            f.write(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
+        gravacao.gravar_texto(caminho, json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
     return linhas, pendentes
 
 
@@ -184,8 +184,7 @@ def trocar_orfaos(proj, orfaos, aplicar):
         for ev, h in alvos:
             if (ev, h.get("command")) in trocas:
                 h["command"] = trocas[(ev, h["command"])]
-        with open(caminho, "w", encoding="utf-8") as f:
-            f.write(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
+        gravacao.gravar_texto(caminho, json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
     return linhas, pendentes
 
 
@@ -254,6 +253,5 @@ def ligar_hooks(proj, devidos, aplicar):
                     alvo["hooks"].append(dict(hook))
             linhas.append(feito)
     if aplicar and len(pendentes) < len(devidos):
-        with open(caminho, "w", encoding="utf-8") as f:
-            f.write(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
+        gravacao.gravar_texto(caminho, json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
     return linhas, pendentes

@@ -542,7 +542,7 @@ parada: a etapa seguinte não começa antes da prova da anterior; a T-1821 não 
 - executor: mecanico
 - decidir: -
 
-### T-1812 — Um gravador atômico único escreve o settings e os JSON do projeto [pendente]
+### T-1812 — Um gravador atômico único escreve o settings e os JSON do projeto [concluida]
 - refs: AC-1812
 - depende: T-1809, T-1810, T-1811
 - motivo_depende: ordem D12: nível 5 do grafo, depois do nível 4 (T-1809 a T-1811)

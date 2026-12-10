@@ -12,6 +12,7 @@ import subprocess
 from instalador import copias as copias_mod
 from instalador import respostas as respostas_mod
 from instalador.borda import fonte
+from instalador.borda import gravacao
 from instalador.nucleo.aposentadas import declaradas
 from instalador.nucleo.estado import desligada
 
@@ -58,8 +59,7 @@ def atribuicao(proj, aplicar):
     if not aplicar:
         return "pendente"
     cfg["attribution"] = dict(OCULTA)
-    with open(caminho, "w", encoding="utf-8") as f:
-        f.write(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
+    gravacao.gravar_texto(caminho, json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
     return "aplicada"
 
 

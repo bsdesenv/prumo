@@ -78,6 +78,7 @@ from instalador import problemas as problemas_mod  # noqa: E402
 from instalador import versao as versao_mod  # noqa: E402
 from instalador.borda.diagnostico import copiar, dentro_do_projeto, diagnosticar, fazer_backup  # noqa: E402,F401
 from instalador.borda import fonte  # noqa: E402
+from instalador.borda import gravacao  # noqa: E402
 from instalador.borda.fonte import alteradas, blob, executavel, historico, sujas, texto_do_blob  # noqa: E402,F401
 from instalador.borda.migracao import VALIDADOR, base_do_hook, ler_texto, migravel_hook, migrar_features, migrar_hook, sem_devs  # noqa: E402,F401
 from instalador.borda.projeto import MEDIDOR, OCULTA, atribuicao, opencode_2, precos_do_projeto, sinais  # noqa: E402,F401
@@ -431,9 +432,8 @@ def main(argv=None, resultado=None):
             else:
                 imprimir_detalhe("  ", f"versao gravada: {versao}", ui_mod)
     if json.dumps(gravado, sort_keys=True) != antes and os.path.isdir(os.path.dirname(arq_versao)):
-        with open(arq_versao, "w", encoding="utf-8") as f:  # so quando algo mudou: listas, versao ou porta
-            json.dump(gravado, f, indent=1, ensure_ascii=False)
-            f.write("\n")
+        # so quando algo mudou: listas, versao ou porta
+        gravacao.gravar_texto(arq_versao, json.dumps(gravado, indent=1, ensure_ascii=False) + "\n")
     # O que so a IA faz (a lacuna da peca trocada, a tabela de preco): o fim diz o que colar
     trabalho = (["%d peça(s) trocada(s) têm lacunas para a IA preencher" % len(lacunas)] if lacunas else []) + (
         ["o preço dos modelos falta em " + precos["onde"]] if precos else [])

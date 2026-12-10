@@ -53,9 +53,9 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 
 from instalador import modelos
+from instalador.borda import gravacao
 
 # As negacoes que o kit poe no deny so para rotear aos agentes dele; sem os agentes, so atrapalham.
 NEGACOES_DO_KIT = ("Agent(Explore)", "Agent(Plan)", "Agent(general-purpose)", "Agent(claude)")
@@ -164,9 +164,7 @@ def _kitjson(a, proj):
     if novo == antigo:
         return False
     os.makedirs(os.path.dirname(caminho), exist_ok=True)
-    with open(caminho, "w", encoding="utf-8") as f:  # mesmo formato do atualizar.py
-        json.dump(novo, f, indent=1, ensure_ascii=False)
-        f.write("\n")
+    gravacao.gravar_texto(caminho, json.dumps(novo, indent=1, ensure_ascii=False) + "\n")  # mesmo formato do atualizar.py
     return True
 
 
@@ -203,8 +201,7 @@ def _linha_fora(a, proj):
     restam = [p for p in pedacos if p.rstrip("\r\n") != a["texto"]]
     if len(restam) == len(pedacos):
         return False
-    with open(caminho, "w", encoding="utf-8", newline="") as f:
-        f.write("".join(restam))
+    gravacao.gravar_texto(caminho, "".join(restam), newline="")
     return True
 
 
@@ -294,19 +291,7 @@ def _reescreve(a, proj):
     if novo == cfg:
         return False
     # grava num vizinho e troca: a reescrita nunca deixa o settings.json pela metade
-    temporario = None
-    try:
-        with tempfile.NamedTemporaryFile("w", delete=False, encoding="utf-8", dir=os.path.dirname(caminho),
-                                         prefix=".prumo-", suffix=".tmp") as f:
-            temporario = f.name
-            json.dump(novo, f, indent=2, ensure_ascii=False)
-            f.write("\n")
-        os.chmod(temporario, os.stat(caminho).st_mode & 0o7777)
-        os.replace(temporario, caminho)
-    except BaseException:
-        if temporario and os.path.lexists(temporario):
-            os.remove(temporario)
-        raise
+    gravacao.gravar_texto(caminho, json.dumps(novo, indent=2, ensure_ascii=False) + "\n")
     return True
 
 

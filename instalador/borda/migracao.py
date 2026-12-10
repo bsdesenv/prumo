@@ -9,6 +9,7 @@ import shutil
 import subprocess
 
 from instalador.borda import fonte
+from instalador.borda import gravacao
 from instalador.borda.fonte import executavel, historico, texto_do_blob
 from instalador.nucleo.features import inserir_devs
 from instalador.nucleo.pre_commit import HOOK_ORIGEM, migracao_do_hook
@@ -90,7 +91,6 @@ def migrar_features(proj, aplicar):
         if "```plano" not in texto or not sem_devs(c):
             continue
         if aplicar:
-            with open(c, "w", encoding="utf-8") as f:
-                f.write(inserir_devs(texto))
+            gravacao.gravar_texto(c, inserir_devs(texto))
         achados.append((os.path.relpath(c, proj), aplicar))
     return achados
