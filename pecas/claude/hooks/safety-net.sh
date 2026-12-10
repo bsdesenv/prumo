@@ -1504,6 +1504,32 @@ check 'php[[:space:]]+artisan[[:space:]]+db:wipe' "db:wipe - limpa banco de dado
 
 # --- EXECUCAO DE CODIGO ARBITRARIO ---
 check '\b(curl|wget)\b.*\|.*\b(ba)?sh\b' "pipe para shell - executa codigo arbitrario baixado"
+# O mesmo codigo baixado entregue ao shell sem pipe: processo de substituicao (bash <(curl ...), source <(...),
+# . <(...), bash < <(...)), here-string, e a saida do curl como argumento de sh -c / bash -c / eval, entre aspas
+# ou nao, com $( ) ou crase, ou como o proprio comando ($(curl ...)). Posicao de comando, como o rm: guardar a
+# saida numa variavel, imprimi-la, compara-la (diff <(curl a) <(curl b)) ou passa-la a quem nao e shell passa.
+# A regra do pipe acima segue como esta (decisao do dono, QF-002): o grep de curl|wget num .sh segue barrado.
+curl_entregue_ao_shell() {
+    printf '%s' "$ANALISADO_LOWER" | python3 -c "$POSICAO_PY"'
+baixa = nome("(?:curl|wget)")
+shell = nome(r"(?:(?:ba|z|da|k)?sh|source|\.)")
+subst = r"(?:\$\(|`)\s*" + embrulho + baixa
+padroes = [
+    # bash <(curl ...), . <(wget ...), bash -s < <(curl ...)
+    sep + r"\s*" + embrulho + shell + r"\s+(?:-\S+\s+)*(?:<\s*)?<\(\s*" + embrulho + baixa,
+    # bash <<< "$(curl ...)"
+    sep + r"\s*" + embrulho + shell + r"\s+(?:-\S+\s+)*<<<\s*[\"\x27]?" + subst,
+    # sh -c "$(curl ...)", eval "$(curl ...)", eval `curl ...`
+    sep + r"\s*" + embrulho + r"(?:" + shell + r"\s+(?:-\S+\s+)*-[a-z]*c|" + nome("eval") + r")\s+[\"\x27]?" + subst,
+    # $(curl ...) como comando
+    r"(?:^|[\n;|&({]|(?<!\S)!|\b(?:then|do|else|elif|if|while|until)\s)\s*" + subst,
+]
+sys.exit(0 if any(re.search(p, texto) for p in padroes) else 1)
+' 2>/dev/null
+}
+if curl_entregue_ao_shell; then
+    block "curl/wget entregue ao shell por substituicao - executa codigo arbitrario baixado"
+fi
 
 # ============================================
 # 3. COMANDOS NAO RECONHECIDOS -> permitir com log

@@ -663,7 +663,7 @@ parada: a etapa seguinte não começa antes da prova da anterior; a T-1821 não 
 - executor: mecanico
 - decidir: -
 
-### T-1821 — O curl entregue a um shell é barrado em qualquer desenho; o pipe estreito é decisão do dono [pendente]
+### T-1821 — O curl entregue a um shell é barrado em qualquer desenho; o pipe estreito é decisão do dono [concluida]
 - refs: AC-1821
 - depende: T-1820
 - escreve: pecas/claude/hooks/safety-net.sh, pecas/claude/hooks/safety-net.fixtures.txt
