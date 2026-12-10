@@ -465,7 +465,7 @@ parada: a etapa seguinte não começa antes da prova da anterior; a T-1821 não 
 - executor: mecanico
 - decidir: -
 
-### T-1806 — O portão de versão entra no testar.sh só sem vermelho falso [pendente]
+### T-1806 — O portão de versão entra no testar.sh só sem vermelho falso [concluida]
 - refs: AC-1806
 - depende: -
 - escreve: testar.sh

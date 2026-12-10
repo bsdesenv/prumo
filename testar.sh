@@ -48,6 +48,20 @@ for t in $(git ls-files --cached --others --exclude-standard '*.test.py' '*.test
   fi
 done
 
+# O portão da versão confere o package.json com as docs que citam prumo@X, o CHANGELOG e a imagem do site.
+# Entre lançamentos, a tag é a própria versão do package.json: pega só divergência de verdade; o publicar
+# roda o mesmo verificador com a tag real.
+VERSAO=$(python3 -I -c 'import json; print(json.load(open("package.json", encoding="utf-8"))["version"])' 2>/dev/null)
+saida=$(sh manutencao/verificar-versao.sh "v$VERSAO" 2>&1)
+if [ $? -eq 0 ]; then
+  ok=$((ok + 1))
+  printf 'ok     manutencao/verificar-versao.sh: %s\n' "$saida"
+else
+  falhas="$falhas manutencao/verificar-versao.sh"
+  printf 'FALHA  manutencao/verificar-versao.sh\n'
+  printf '%s\n' "$saida" | sed 's/^/     ! /'
+fi
+
 if [ -n "$falhas" ]; then
   echo "testar: $ok verdes, falharam:$falhas"
   exit 1
