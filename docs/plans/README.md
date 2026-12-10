@@ -70,6 +70,7 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
 Candidato, sem plano aberto:
 
 - a T-1703 do [071226-2](071226-2-o-atrito-da-execucao.md), o medidor que conta a descida do pleno ao mecânico, como plano próprio.
+- o corpo da peça `etapa` passa do limite do `verificar-preambulo.sh` (9,5 KB para 5 KB; já passava antes do 091226, que somou a regra de orçamento): decidir o que sai do corpo, como plano próprio.
 - na próxima versão maior: o `pecas/scripts/frentes/trailer.sh` sai 2 na guarda de subcomando, como os outros oito scripts de frentes (hoje sai 1, `:44`); QF-005 do [091226-qualidade-estrutural](091226-qualidade-estrutural.md), respondida pelo dono em 09/12/2026.
 - a extração dos dois programas Python do `pecas/claude/hooks/safety-net.sh` (perto de 970 linhas) para arquivos `.py`, com um leitor de linha de shell só (achado B5 e QF-006 do [091226-qualidade-estrutural](091226-qualidade-estrutural.md)), como plano próprio, quando: o 091226 fechar as T-1816 a T-1821; o diferencial do safety-net virar teste do kit; e o plano provar o diferencial igual antes e depois, com juiz.
 
