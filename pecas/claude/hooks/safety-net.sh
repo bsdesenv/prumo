@@ -64,6 +64,7 @@ block() {
     local reason="$1"
     log_action "BLOQUEADO" "$reason"
     printf 'safety-net: comando bloqueado\nMotivo: %s\nComando: %s\nSe a acao e intencional, peca ao usuario para rodar manualmente.\n' "$reason" "$CMD" >&2
+    case $CMD in *$'\n'*) printf '%s\n' 'Se o texto so cita o comando, grave-o com o Write (no commit, git commit -F <arquivo>).' >&2 ;; esac
     exit "$BLOCKED_EXIT_CODE"
 }
 
@@ -718,12 +719,14 @@ def caminhos_da_ferramenta(ferramenta, entrada, cwd):
     # Sem caminho, Grep, Glob e LS trabalham no diretorio corrente.
     return caminhos or ([] if ferramenta in ("Read", "Edit", "Write") else [cwd])
 
-dados = json.load(sys.stdin)
+texto = sys.stdin.read().lstrip()
+dados, fim = json.JSONDecoder().raw_decode(texto)
+analisado = texto[fim + 1:]
 ferramenta = dados.get("tool_name", "")
 entrada = dados.get("tool_input") or {}
 cwd = dados.get("cwd") or raiz
 if ferramenta == "Bash":
-    alvos, buscas, greps = lidos_pelo_bash(os.environ.get("ANALISADO", ""), cwd)
+    alvos, buscas, greps = lidos_pelo_bash(analisado, cwd)
 else:
     alvos = [(c, cwd) for c in caminhos_da_ferramenta(ferramenta, entrada, cwd)]
     buscas, greps = [], []
@@ -776,7 +779,7 @@ for g in greps:
 # fica com o comando inteiro, que e o que se precisa para reproduzir.
 conferir_intocavel() {
     local saida
-    saida="$(printf '%s' "$INPUT" | RAIZ="$RAIZ" SETTINGS="$SETTINGS" ANALISADO="${ANALISADO:-}" python3 -c "$JUIZ_INTOCAVEL" 2>/dev/null)" \
+    saida="$({ printf '%s\n' "$INPUT"; printf '%s' "${ANALISADO:-}"; } | RAIZ="$RAIZ" SETTINGS="$SETTINGS" python3 -c "$JUIZ_INTOCAVEL" 2>/dev/null)" \
         || block "erro interno do juiz de arquivo intocavel: rodar o harness do safety-net e levar a correcao ao prumo"
     [ -n "$saida" ] || return 0
     [ "$TOOL_NAME" = "Bash" ] || CMD="${saida%%$'\n'*}"
@@ -796,7 +799,9 @@ JUIZ_KIT='
 import json, os, re, shlex, subprocess, sys
 
 RAIZ = os.environ["RAIZ"]
-dados = json.load(sys.stdin)
+texto = sys.stdin.read().lstrip()
+dados, fim = json.JSONDecoder().raw_decode(texto)
+analisado = texto[fim + 1:]
 ferramenta = dados.get("tool_name", "")
 entrada = dados.get("tool_input") or {}
 sessao = os.path.normpath(dados.get("cwd") or RAIZ)
@@ -1162,7 +1167,7 @@ def conferir_escrita(ferramenta, entrada, sessao):
 
 achado = None
 if ferramenta == "Bash":
-    motivo = conferir_bash(os.environ.get("ANALISADO", ""), sessao)
+    motivo = conferir_bash(analisado, sessao)
     achado = ("Bash", motivo) if motivo else None
 elif ferramenta in ("Edit", "Write"):
     achado = conferir_escrita(ferramenta, entrada, sessao)
@@ -1174,7 +1179,7 @@ if achado:
 # Saida do juiz do kit: vazia libera; senao, linha 1 e o alvo e as seguintes o motivo.
 conferir_kit() {
     local saida cmd_caso motivo_caso
-    saida="$(printf '%s' "$INPUT" | RAIZ="$RAIZ" ANALISADO="${ANALISADO:-}" python3 -c "$JUIZ_KIT" 2>/dev/null)" \
+    saida="$({ printf '%s\n' "$INPUT"; printf '%s' "${ANALISADO:-}"; } | RAIZ="$RAIZ" python3 -c "$JUIZ_KIT" 2>/dev/null)" \
         || block "erro interno do juiz de copia do kit: rodar o harness do safety-net e levar a correcao ao prumo"
     [ -n "$saida" ] || return 0
     cmd_caso="$(printf '%s\n' "$saida" | head -n 1)"
@@ -1238,10 +1243,33 @@ conferir_intocavel
 # Copia do kit antes da whitelist: o git que pula ou troca a trava nao pode sair pelo prefixo liberado.
 conferir_kit
 
+# acha <regex> responde pelo texto analisado: 0 casa, 1 nao casa. O status e o do grep, que e o ultimo da
+# linha (sem pipefail): o printf pode morrer com SIGPIPE quando o grep -q ja achou, e isso nao conta. Qualquer
+# outro status e o grep recusando a regra (regex que a maquina nao aceita): a trava barra, porque regra que
+# nao roda nao pode liberar a chamada.
+acha() {
+    local st
+    printf '%s' "$ANALISADO_LOWER" | grep -qE -- "$1"
+    st=$?
+    case $st in
+        0|1) return "$st" ;;
+    esac
+    block "a regra da trava falhou (grep saiu $st): a chamada fica barrada; levar a correcao ao prumo"
+}
+
 # Comando encadeado (&&, ||, ;, |, `, $()) nao pode ser liberado so pelo prefixo da whitelist —
-# senao "cd /tmp && rm -rf *" passaria batido no match de "^cd ".
+# senao "cd /tmp && rm -rf *" passaria batido no match de "^cd ". Encadeado tambem e a quebra de linha,
+# o & solto, o <( e o >(. Antes disso saem do texto os redirecionamentos >& e &>, trocados por espaco (para
+# nao juntar dois pedacos num &). Sem grep: o case do bash nao falha calado e enxerga a quebra de linha.
 is_chained() {
-    printf '%s' "$1" | grep -qE '&&|\|\||[;|]|`|\$\('
+    local t="$1"
+    case $t in
+        *'>&'*|*'&>'*) t="${t//'>&'/ }"; t="${t//'&>'/ }" ;;
+    esac
+    case $t in
+        *'&'*|*'|'*|*';'*|*'`'*|*'$('*|*'<('*|*'>('*|*$'\n'*) return 0 ;;
+    esac
+    return 1
 }
 
 CHAINED=0
@@ -1257,7 +1285,7 @@ allow_simple() {
 # ============================================
 
 case "$ANALISADO_LOWER" in
-    "git status"*|"git log"*|"git diff"*|"git show"*|"git remote -v"*) allow_simple ;;
+    "git status"|"git status "*|"git log"|"git log "*|"git diff"|"git diff "*|"git show"|"git show "*|"git remote -v"|"git remote -v "*) allow_simple ;;
     "git branch") allow_simple ;;
     "git branch "*)
         case "$ANALISADO_LOWER" in
@@ -1266,14 +1294,14 @@ case "$ANALISADO_LOWER" in
         esac
         ;;
     "git checkout -b "*|"git checkout --track "*|"git switch -c "*|"git switch "*) allow_simple ;;
-    "git add "*|"git commit "*|"git stash push"*|"git stash pop"*) allow_simple ;;
-    "git merge "*|"git pull"*|"git fetch"*|"git clone "*|"git init"*|"git tag "*) allow_simple ;;
+    "git add "*|"git commit "*|"git stash push"|"git stash push "*|"git stash pop"|"git stash pop "*) allow_simple ;;
+    "git merge "*|"git pull"|"git pull "*|"git fetch"|"git fetch "*|"git clone "*|"git init"|"git init "*|"git tag "*) allow_simple ;;
     *"git push --force-with-lease"*) allow_simple ;;
     "cp "*|"mv "*|"touch "*|"mkdir "*|"cat "*|"less "*|"head "*|"tail "*|"grep "*|"awk "*|"sed "*) allow_simple ;;
-    "ls"|"ls "*|"pwd"|"cd "*|"echo "*|"which "*|"whoami"|"uname"*|"ps"*|"top"*|"htop"*|"df"*|"du"*|"free"*) allow_simple ;;
+    "ls"|"ls "*|"pwd"|"cd "*|"echo "*|"which "*|"whoami"|"uname"|"uname "*|"ps"|"ps "*|"top"|"top "*|"htop"|"htop "*|"df"|"df "*|"du"|"du "*|"free"|"free "*) allow_simple ;;
     "ping "*) allow_simple ;;
-    "docker ps"*|"docker images"*|"docker inspect "*|"docker logs "*) allow_simple ;;
-    "php artisan migrate:status"*|"php artisan route:list"*|"php artisan tinker") allow_simple ;;
+    "docker ps"|"docker ps "*|"docker images"|"docker images "*|"docker inspect "*|"docker logs "*) allow_simple ;;
+    "php artisan migrate:status"|"php artisan migrate:status "*|"php artisan route:list"|"php artisan route:list "*|"php artisan tinker") allow_simple ;;
 esac
 
 if [ "${BANCO_NASCE_DE_MIGRATION:-0}" = "1" ]; then
@@ -1284,13 +1312,13 @@ if [ "${BANCO_NASCE_DE_MIGRATION:-0}" = "1" ]; then
     esac
 fi
 
-if printf '%s' "$ANALISADO_LOWER" | grep -qE '^rm[[:space:]]+[^-/][^[:space:]]*$'; then
+if acha '^rm[[:space:]]+[^-/][^[:space:]]*$'; then
     allow_simple
 fi
-if printf '%s' "$ANALISADO_LOWER" | grep -qE '^curl[[:space:]]' && ! printf '%s' "$ANALISADO_LOWER" | grep -qE '\|.*\b(ba)?sh\b'; then
+if acha '^curl[[:space:]]' && ! acha '\|.*\b(ba)?sh\b'; then
     allow_simple
 fi
-if printf '%s' "$ANALISADO_LOWER" | grep -qE '^wget[[:space:]]' && ! printf '%s' "$ANALISADO_LOWER" | grep -qE '\|.*\b(ba)?sh\b'; then
+if acha '^wget[[:space:]]' && ! acha '\|.*\b(ba)?sh\b'; then
     allow_simple
 fi
 
@@ -1303,7 +1331,7 @@ fi
 # ugrep, que reclama alto em alguns casos e ignora em outros. Regra que nao dispara e
 # pior que regra ausente, porque parece cobertura.
 check() {
-    printf '%s' "$ANALISADO_LOWER" | grep -qE -- "$1" && block "$2"
+    acha "$1" && block "$2"
 }
 
 # --- GIT DESTRUTIVO ---
@@ -1337,7 +1365,7 @@ check "$GIT_RE"'[[:space:]]+worktree[[:space:]]+remove[[:space:]]+-f' "git workt
 # O force vale em qualquer posicao depois do push (git push origin main -f) e em grupo curto (-fd, -uf); o
 # --force-with-lease continua liberado. A ancora depois do -f e do -d e \b, como no hook antigo: colado num
 # separador (git push -f;ls, (git push -f), git push -f&&ls) ainda e force; so o espaco ou o fim deixava passar.
-if printf '%s' "$ANALISADO_LOWER" | grep -qE "${GIT_RE}[[:space:]]+push[[:space:]]+([^;|&]*[[:space:]])?(--force\b|-[a-z]*f[a-z]*\b)" && ! printf '%s' "$ANALISADO_LOWER" | grep -qE 'force-with-lease'; then
+if acha "${GIT_RE}[[:space:]]+push[[:space:]]+([^;|&]*[[:space:]])?(--force\b|-[a-z]*f[a-z]*\b)" && ! acha 'force-with-lease'; then
     block "git push --force/-f - sobrescreve historico remoto"
 fi
 
@@ -1439,11 +1467,8 @@ fi
 # heredoc — o servico que descarta arquivo do storage, por exemplo, que e legitimo.
 # Escrever codigo assim continua passando; executar remocao por interpretador, nao.
 eh_payload_de_interpretador() {
-    printf '%s' "$ANALISADO_LOWER" | grep -qE -- \
-        '(^|[[:space:]|;&(])(python3?|node|perl|ruby)([[:space:]]+-[a-z]+)*[[:space:]]+(-c|-e|-)([[:space:]]|$)' \
-        && return 0
-    printf '%s' "$ANALISADO_LOWER" | grep -qE -- \
-        '(^|[[:space:]|;&(])(python3?|node|perl|ruby)[^|;&]*<<' && return 0
+    acha '(^|[[:space:]|;&(])(python3?|node|perl|ruby)([[:space:]]+-[a-z]+)*[[:space:]]+(-c|-e|-)([[:space:]]|$)' && return 0
+    acha '(^|[[:space:]|;&(])(python3?|node|perl|ruby)[^|;&]*<<' && return 0
     return 1
 }
 if eh_payload_de_interpretador; then
@@ -1461,7 +1486,7 @@ check 'find[[:space:]].*-exec[[:space:]]+rm' "find -exec rm - remove arquivos em
 check 'chmod[[:space:]]+(-r[[:space:]]+)?777\b' "chmod 777 - permissoes totais, risco de seguranca"
 check 'chmod[[:space:]]+(-r[[:space:]]+)?a\+rwx' "chmod a+rwx - permissoes totais, risco de seguranca"
 check '\bsudo[[:space:]]+rm\b' "sudo rm - escala privilegios para destruir dados"
-if printf '%s' "$ANALISADO_LOWER" | grep -qE '\bsudo\b' && printf '%s' "$ANALISADO_LOWER" | grep -qE '\bsudo\b.*-[a-z]*r[a-z]*f'; then
+if acha '\bsudo\b' && acha '\bsudo\b.*-[a-z]*r[a-z]*f'; then
     block "sudo com -rf - escala privilegios + destruicao recursiva"
 fi
 check '\bmkfs(\.[a-z0-9]+)?\b' "mkfs - formata filesystem"
@@ -1525,8 +1550,8 @@ check '\bdb::[[:space:]]*unprepared\(' "DB::unprepared - executa SQL cru sem bin
 # make() de factory grava os pais declarados como X::factory(): em 29/09/2026 um tinker "sem
 # persistir" deixou registros falsos na base. Factory so em teste. Duas condicoes em separado
 # porque o tinker por heredoc poe o codigo em outra linha.
-if printf '%s' "$ANALISADO_LOWER" | grep -qE 'artisan[[:space:]]+tinker' \
-    && printf '%s' "$ANALISADO_LOWER" | grep -qE '::[[:space:]]*factory[[:space:]]*\('; then
+if acha 'artisan[[:space:]]+tinker' \
+    && acha '::[[:space:]]*factory[[:space:]]*\('; then
     block "factory em tinker - make() e create() gravam na base de verdade; factory so em teste"
 fi
 # Mudar schema e semear dado sao acoes do humano, pelo mesmo motivo do bloco acima, salvo a

@@ -170,7 +170,7 @@ justificativa: 6 tarefas em 3 etapas; a T-2000 e a T-2001 escrevem o mesmo safet
 motivo_serial: a etapa 1 é só a T-2000 porque a T-2001 escreve os mesmos dois arquivos, e tudo o mais prova ou descreve o hook que as duas deixam
 parada: depois da etapa 3, o juiz de trava sobre o diff da T-2000 à T-2003, com as mutações; o fecho é o sh testar.sh verde, e o plano para antes do push, que é do dono (D8)
 
-### T-2000 — O comando em várias linhas, o psql e a regra que falha são barrados [pendente]
+### T-2000 — O comando em várias linhas, o psql e a regra que falha são barrados [concluida]
 - refs: AC-2000, AC-2001, AC-2002
 - depende: -
 - escreve: pecas/claude/hooks/safety-net.sh, pecas/claude/hooks/safety-net.test.sh
@@ -254,4 +254,4 @@ parada: depois da etapa 3, o juiz de trava sobre o diff da T-2000 à T-2003, com
 
 ## Execução
 
-Nada ainda.
+- **T-2000** · concluída em 10/12/2026. O `pleno` escreveu a trava e os casos; o condutor parou no limite semanal do Sonnet antes do commit, e a sessão principal fez a triagem e o commit. A suíte do safety-net deu 824 passaram e 0 falharam (eram 738), e as mutações da prova deixaram cada uma a suíte vermelha: a quebra de linha fora do `is_chained`, o `"ps"*` de volta, e o `acha` que toma a falha do `grep` por "não achou". Desvio: o texto analisado vai aos dois juízes em Python pela entrada, e não pelo ambiente, para o comando de 200 KB do AC-2002 passar.

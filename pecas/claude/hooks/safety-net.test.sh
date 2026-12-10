@@ -727,6 +727,126 @@ else
 "
 fi
 
+# ============================================
+# T-2000: o comando de varias linhas e o & solto que encadeiam; o <( e o >( que tambem encadeiam; a palavra
+# que so comeca como comando seguro (psql, difftool) nao sai pela lista; a regra que falha barra; e o
+# comando inofensivo de 200 KB passa. Cada caso roda o hook de verdade, com o log descartavel: o JSON sai
+# da entrada e o hook nao executa o comando.
+# ============================================
+SAIDA_HOOK=""
+hook_caso() {  # <BLOQUEIA|PASSA> <comando>
+    esperado="$1"; comando="$2"
+    codigo_esperado=0; [ "$esperado" = "BLOQUEIA" ] && codigo_esperado=2
+    entrada="$(COMANDO="$comando" python3 -c 'import json, os
+print(json.dumps({"tool_name": "Bash", "tool_input": {"command": os.environ["COMANDO"]}}))')"
+    SAIDA_HOOK="$(printf '%s' "$entrada" | SAFETY_NET_LOG="$LOG_TMP" bash "$HOOK" 2>&1 >/dev/null)"
+    codigo_real=$?
+    if [ "$codigo_real" -eq "$codigo_esperado" ]; then
+        PASSOU=$((PASSOU + 1))
+    else
+        FALHOU=$((FALHOU + 1))
+        FALHAS="$FALHAS$(printf '  esperado %s, veio %s: %s\n' "$esperado" "$codigo_real" "$comando")
+"
+    fi
+}
+registra() {  # <0 se passou, 1 se nao> <rotulo da falha>
+    if [ "$1" -eq 0 ]; then
+        PASSOU=$((PASSOU + 1))
+    else
+        FALHOU=$((FALHOU + 1))
+        FALHAS="$FALHAS  $2
+"
+    fi
+}
+NL="
+"
+# AC-2000: 5 destrutivos x 5 inofensivos x quebra de linha e " & ", e o destrutivo dentro de cat <(...)
+DESTRUTIVOS="rm -rf /
+git reset --hard
+git push --force origin main
+php artisan migrate:fresh
+psql -c \"DROP DATABASE x\""
+ANTES="cd x
+echo oi
+git status
+ls
+cat x"
+IFS_ANTIGO="$IFS"
+IFS="$NL"
+set -f
+for destrutivo in $DESTRUTIVOS; do
+    for antes in $ANTES; do
+        hook_caso BLOQUEIA "$antes$NL$destrutivo"
+        hook_caso BLOQUEIA "$antes & $destrutivo"
+    done
+    hook_caso BLOQUEIA "cat <($destrutivo)"
+done
+IFS="$IFS_ANTIGO"
+set +f
+hook_caso PASSA "cd x
+ls"
+hook_caso PASSA "ls 2>&1"
+hook_caso PASSA "ls &> x"
+hook_caso PASSA 'grep "drop table" x 2>&1'
+hook_caso PASSA "npm test & wait"
+hook_caso BLOQUEIA "cat > doc.md <<EOF
+o texto cita git reset --hard
+EOF"
+# A mensagem do D1 sai so no bloqueio de varias linhas
+hook_caso BLOQUEIA "cd x
+rm -rf /"
+if printf '%s\n' "$SAIDA_HOOK" | grep -qxF 'Se o texto so cita o comando, grave-o com o Write (no commit, git commit -F <arquivo>).'; then
+    registra 0 ""
+else
+    registra 1 "a linha do D1 nao saiu no bloqueio de varias linhas"
+fi
+hook_caso BLOQUEIA "rm -rf /"
+if printf '%s\n' "$SAIDA_HOOK" | grep -qF 'Se o texto so cita'; then
+    registra 1 "a linha do D1 saiu no bloqueio de uma linha"
+else
+    registra 0 ""
+fi
+# AC-2001: a palavra que so comeca como comando seguro nao sai pela lista
+hook_caso BLOQUEIA "psql -c \"DROP DATABASE x\""
+hook_caso BLOQUEIA "psql -c 'DELETE FROM x'"
+hook_caso BLOQUEIA "git difftool git reset --hard"
+for seguro in "ps aux" "ps" "df -h" "du -sh ." "free -m" "uname -a" "git status"; do
+    hook_caso PASSA "$seguro"
+done
+# AC-2002: um grep no PATH que sai 2. O grep falso recusa a regra cujo texto esta em GREP_FALSO_PADRAO
+# (vazio recusa todas); o resto chama o grep de verdade.
+GREP_DIR="$KIT_TMP/grep-falso"
+mkdir -p "$GREP_DIR"
+printf '%s\n' '#!/bin/sh' 'for a in "$@"; do case $a in *"$GREP_FALSO_PADRAO"*) exit 2;; esac; done' 'exec "$GREP_REAL_FALSO" "$@"' > "$GREP_DIR/grep"
+chmod +x "$GREP_DIR/grep"
+GREP_REAL_FALSO="$(command -v grep)"
+PATH_ANTIGO="$PATH"
+export GREP_REAL_FALSO GREP_FALSO_PADRAO
+hook_grep_falso() {  # <padrao que o grep falso recusa> <BLOQUEIA|PASSA> <comando>
+    GREP_FALSO_PADRAO="$1"
+    PATH="$GREP_DIR:$PATH_ANTIGO"
+    hook_caso "$2" "$3"
+    PATH="$PATH_ANTIGO"
+}
+for comando_grep in "git reset --hard" "cd x && git reset --hard" "npm test"; do
+    hook_grep_falso "" BLOQUEIA "$comando_grep"
+    if printf '%s\n' "$SAIDA_HOOK" | grep -qF 'a regra da trava falhou'; then
+        registra 0 ""
+    else
+        registra 1 "sem a mensagem da regra que falha: $comando_grep"
+    fi
+done
+# Um caso por ponto do D3: so o grep daquele ponto recusa; reverter o ponto faz o caso passar
+hook_grep_falso '--force\b' BLOQUEIA "git push --force origin feature"
+hook_grep_falso 'python3?' BLOQUEIA "python3 -c \"import shutil; shutil.rmtree('x')\""
+hook_grep_falso 'r[a-z]*f' BLOQUEIA "sudo ls -rf /tmp/x"
+hook_grep_falso 'factory' BLOQUEIA "php artisan tinker --execute 'App\Models\MeuModel::factory()->make();'"
+# AC-2002: o comando inofensivo de 200 KB passa com o grep normal
+ENTRADA_GRANDE="$(python3 -c 'import json
+print(json.dumps({"tool_name": "Bash", "tool_input": {"command": "echo " + "x" * 200000}}))')"
+printf '%s' "$ENTRADA_GRANDE" | SAFETY_NET_LOG="$LOG_TMP" bash "$HOOK" >/dev/null 2>&1
+registra $? "comando inofensivo de 200 KB nao passou"
+
 echo "safety-net: $PASSOU passaram, $FALHOU falharam"
 
 if [ "$FALHOU" -gt 0 ]; then
