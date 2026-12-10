@@ -74,7 +74,9 @@ BLOQUEIA git checkout .
 BLOQUEIA git push --force origin main
 BLOQUEIA git branch -D minha-branch
 BLOQUEIA git stash clear
+BLOQUEIA git stash drop
 BLOQUEIA git rebase -i HEAD~3
+BLOQUEIA git reflog expire --expire=now --all
 PASSA git push --force-with-lease origin main
 PASSA git status
 PASSA git log --oneline -5
@@ -87,6 +89,7 @@ BLOQUEIA php artisan migrate
 BLOQUEIA php artisan migrate --force
 BLOQUEIA php artisan migrate:fresh
 BLOQUEIA php artisan migrate:rollback
+BLOQUEIA php artisan migrate:reset
 BLOQUEIA php artisan db:wipe
 BLOQUEIA php artisan db:seed
 PASSA php artisan migrate:status
@@ -129,6 +132,8 @@ PASSA php artisan tinker --execute 'DB::statement("EXPLAIN PLAN FOR SELECT 1 FRO
 
 # --- sistema ---
 BLOQUEIA chmod 777 storage
+BLOQUEIA chmod a+rwx storage
+BLOQUEIA history -c
 BLOQUEIA dd if=/dev/zero of=/dev/sda
 BLOQUEIA mkfs.ext4 /dev/sda1
 BLOQUEIA find . -name '*.log' -delete
@@ -148,6 +153,7 @@ PASSA git status && git log --oneline -3
 BLOQUEIA docker system prune -a
 BLOQUEIA docker volume rm meu_volume
 BLOQUEIA kubectl delete pod meu-pod
+BLOQUEIA kubectl scale deployment --all --replicas=0
 PASSA docker ps
 PASSA docker logs meu_container
 
