@@ -76,7 +76,7 @@ def carregar_precos(caminho=CAMINHO_PRECOS):
             raise ValueError("modelos")
         gravacao = {"5m": float(dados["gravacao"]["5m"]), "1h": float(dados["gravacao"]["1h"])}
         return modelos, gravacao
-    except (OSError, ValueError, KeyError, TypeError):
+    except Exception:  # qualquer defeito da tabela é tabela vazia, como no statusline: o aviso sai no stderr
         print(f"precos.json ausente ou invalido: {caminho}", file=sys.stderr)
         return {}, {"5m": 1.25, "1h": 2.0}
 
@@ -100,7 +100,7 @@ def precos_vencidos(caminho=CAMINHO_PRECOS, hoje=None):
         float(dados["gravacao"]["1h"])
         if not isinstance(dados["modelos"], dict) or not dados["modelos"]:
             raise ValueError("modelos")
-    except (OSError, ValueError, KeyError, TypeError):
+    except Exception:  # a mesma regua do carregar_precos: tabela patologica (overflow, JSON fundo) e ausente
         return {"motivo": "ausente"}
     try:
         dia = dt.date.fromisoformat(str(dados.get("conferido_em")))

@@ -473,7 +473,7 @@ parada: a tarefa que muda o que o usuário recebe termina com o provas/pacote.py
 - executor: mecanico
 - decidir: -
 
-### T-1907 — A tabela de preços com defeito não derruba nenhum consumidor [pendente]
+### T-1907 — A tabela de preços com defeito não derruba nenhum consumidor [concluida]
 - refs: AC-1907
 - depende: T-1905
 - motivo_depende: ordem D1: a primeira mudança de comportamento depois das refatorações provadas (nível 3); vem antes da T-1908 para a fonte única nascer com as três leituras já iguais, sem lógica no diff da refatoração

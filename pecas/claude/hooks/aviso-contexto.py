@@ -52,7 +52,7 @@ def carregar_precos():
             raise ValueError("modelos")
         gravacao = {"5m": float(dados["gravacao"]["5m"]), "1h": float(dados["gravacao"]["1h"])}
         return modelos, gravacao
-    except (OSError, ValueError, KeyError, TypeError):
+    except Exception:  # qualquer defeito da tabela é tabela vazia, como no statusline: hook que falha sai calado
         return {}, {"5m": 1.25, "1h": 2.0}
 
 

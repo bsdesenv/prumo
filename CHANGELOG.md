@@ -6,6 +6,11 @@ usuário, na abertura da sessão, quando sai tag mais nova.
 
 ## Não lançado
 
+- **Tabela de preços com defeito.** Um `precos.json` com número grande demais ou JSON fundo demais vira tabela
+  vazia no aviso de contexto e no medidor de consumo, como já era na linha de status. **Mudança de comportamento:
+  antes, o aviso e o medidor caíam com traceback; agora seguem sem preço, e o medidor avisa no stderr.** (plano
+  091226-qualidade-estrutural)
+
 ## v1.6.1 (11/12/2026)
 
 - **A conf lida como dado.** A `safety-net.conf` deixa de ser carregada como shell: o hook a lê sem executar, e
