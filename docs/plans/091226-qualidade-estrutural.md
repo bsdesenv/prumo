@@ -1,6 +1,6 @@
 # Qualidade estrutural: a instância que o atualizar não traz, a sobra do remover e uma fonte só por regra
 
-> 09/12/2026 · kit `prumo` · arquivo vivo · status: proposto · devs: 1 ·
+> 09/12/2026 · kit `prumo` · arquivo vivo · status: aprovado em 11/12/2026 · devs: 1 ·
 > Nasce da auditoria estrutural pedida pelo dono em 09/12/2026, pela lista de revisão dele (8 dimensões, regras de ouro e restrições). Os achados passaram por 3 juízes; as propostas rodaram em clones, pelo pacote do npm (instalar, atualizar a partir da 1.4.1 e da 1.5.1 publicadas, remover), com o portão inteiro e mutação (ver `## Prova prática`). Falta a aprovação do dono.
 > Linha de base: `sh testar.sh` em 5999cbd, 88 harnesses: 86 verdes, o `codificacao` vermelho pelas provas do 091226 (achado C1, a corrigir fora deste plano, antes do push) e o `frentes-cenario` intermitente sob carga (achado C2).
 
