@@ -640,7 +640,7 @@ parada: a tarefa que muda o que o usuário recebe termina com o provas/pacote.py
 - executor: mecanico
 - decidir: -
 
-### T-1912 — O texto da tela do instalar mora no instalador/tela [pendente]
+### T-1912 — O texto da tela do instalar mora no instalador/tela [concluida]
 - refs: AC-1912
 - depende: T-1911
 - escreve: instalar.py, instalador/tela/instalacao.py, tests/instalar-saida.test.py

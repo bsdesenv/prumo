@@ -1,0 +1,610 @@
+#!/usr/bin/env python3
+"""Caracterização da saída do instalar: o que a pessoa lê, byte a byte, numa instalação nova.
+
+Roda o instalar.py de um kit falso (o instalador/ de verdade, o instalar.py de verdade, um atualizar que
+aplica três peças e deixa uma pendência e um maquina.json pequeno) em quatro casos: o perfil mínimo, o
+recomendado, o --simular e uma instalação que para numa ação com erro. Cada um roda sem terminal (stdout e
+stderr em pipe, comparados separados) e com terminal simulado (stdin, stdout e stderr num pty, comparados
+juntos). A saída, com o caminho temporário e o tempo trocados por marcas, é comparada linha a linha com o
+gabarito deste arquivo. Mexer em texto do instalar, de onde ele morar, reprova aqui; mudar de lugar a
+função que o monta, não.
+
+`--mostrar` imprime o gabarito das saídas atuais, e `--gravar` o troca neste arquivo: só de propósito,
+com o diff na mão. Sai 1 se alguma prova falhou.
+"""
+import json
+import os
+os.environ.setdefault("PRUMO_SEM_DETECCAO", "1")  # a máquina não marca agentes: o teste é o mesmo em toda máquina
+import re
+import select
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+ORIGEM = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+RESULTADOS = []
+FALHAS = []
+
+CATALOGO = {
+    "custo": {"padrao": True, "decide": "usuario", "descricao": "medidor, avisos de consumo e skill consumo"},
+    "rodape": {"padrao": True, "decide": "usuario", "descricao": "statusline com custo, contexto e cache"},
+    "release": {"padrao": "sinal", "decide": "usuario", "descricao": "commitlint, pre-push e check de release"},
+}
+
+# O atualizar falso: aplica três peças e deixa uma editada pendente, como o de verdade faria; com o arquivo
+# falhar-atualizar no projeto, para com um erro sem caminho (o texto dele não depende da pasta temporária).
+ATUALIZAR_FALSO = '''import os
+
+GIT = False
+
+
+def alteradas():
+    return []
+
+
+def main(argv=None, resultado=None):
+    if os.path.exists(os.path.join(argv[argv.index("--projeto") + 1], "falhar-atualizar")):
+        raise ValueError("o atualizar falso parou")
+    resultado.update({"aplicadas": 3, "pendentes": [{"estado": "editada", "caminho": ".claude/hooks/a.py"}],
+                      "avisos": []})
+    return 1
+'''
+
+# Cada caso: os argumentos e o que prepara o projeto antes da rodada.
+def _atualizar_para(proj):
+    with open(os.path.join(proj, "falhar-atualizar"), "w") as f:
+        f.write("1\n")
+
+
+CASOS = {
+    "minimo": (["--runtimes", "claude", "--ignorar", "nao", "--trava", "nao", "--sem-perguntas"], None),
+    "recomendado": (["--runtimes", "claude", "--recomendado", "--sem-perguntas"], None),
+    "simulacao": (["--runtimes", "claude", "--ignorar", "nao", "--trava", "nao", "--sem-perguntas",
+                   "--simular"], None),
+    "falha": (["--runtimes", "claude", "--ignorar", "nao", "--trava", "nao", "--sem-perguntas"],
+              _atualizar_para),
+}
+
+
+def conferir(nome, ok):
+    RESULTADOS.append(nome)
+    if not ok:
+        FALHAS.append(nome)
+    print(("ok" if ok else "FALHA").ljust(7) + nome)
+
+
+def montar_kit(base):
+    kit = os.path.join(base, "kit")
+    shutil.copytree(os.path.join(ORIGEM, "instalador"), os.path.join(kit, "instalador"),
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copy(os.path.join(ORIGEM, "instalar.py"), kit)
+    with open(os.path.join(kit, "atualizar.py"), "w", encoding="utf-8") as f:
+        f.write(ATUALIZAR_FALSO)
+    os.makedirs(os.path.join(kit, "inst"))
+    with open(os.path.join(kit, "inst", "agente.md"), "w", encoding="utf-8") as f:
+        f.write("agente\n")
+    with open(os.path.join(kit, "maquina.json"), "w", encoding="utf-8") as f:
+        json.dump({"pecas": [{"origem": "inst/agente.md", "destino": ".claude/hooks/a.py", "sinal": "claude"}],
+                   "instancias": [{"origem": "inst/agente.md", "destino": ".claude/agents/pleno.md",
+                                   "sinal": "claude", "executavel": False}],
+                   "pastas": [{"destino": ".claude/hooks", "sinal": "claude"}],
+                   "ignorar": {"time": [".claude/hooks/"], "escolha": []}, "opcionais": CATALOGO},
+                  f, indent=1, ensure_ascii=False)
+    return kit
+
+
+def projeto(base, nome):
+    """Um projeto novo, com git e com a memória do Claude já escrita: o caminho dela leva o nome da pasta
+    temporária, e a pendência que o cita quebraria a linha em lugar diferente a cada máquina."""
+    p = os.path.join(base, "projetos", nome)
+    os.makedirs(p)
+    subprocess.run(["git", "-C", p, "init", "-q"], check=True)
+    mem = os.path.join(base, "home", ".claude", "projects", re.sub(r"[^A-Za-z0-9]", "-", os.path.realpath(p)),
+                       "memory")
+    os.makedirs(mem)
+    for arquivo in ("spec-e-a-fonte-de-verdade.md", "MEMORY.md"):
+        with open(os.path.join(mem, arquivo), "w", encoding="utf-8") as f:
+            f.write("memória\n")
+    return p
+
+
+def normalizar(texto, base):
+    """Só o que varia por rodada: o caminho temporário (e o projeto, que a verificação do terminal abrevia
+    pelo tamanho dele), a versão do Python, o tempo e os quadros do spinner, que dependem de quantas voltas
+    deu."""
+    texto = texto.replace(os.path.realpath(base), "<TMP>").replace(base, "<TMP>")
+    texto = re.sub(r"(Projeto conferido  \x1b\[2m)[^\x1b]*", r"\1<PROJ>", texto)
+    texto = re.sub(r"Python \d+\.\d+", "Python <V>", texto)
+    texto = re.sub(r"Instalado em \d+,\d s", "Instalado em <T> s", texto)
+    return re.sub(r"\r[^\r\n]*\x1b\[33m[\u2800-\u28ff]\x1b\[0m ", "", texto)
+
+
+def rodar_pipe(kit, proj, caso, env):
+    r = subprocess.run([sys.executable, os.path.join(kit, "instalar.py"), "--projeto", proj, *CASOS[caso][0]],
+                       stdin=subprocess.DEVNULL, capture_output=True, text=True, env=env)
+    return {"codigo": r.returncode, "stdout": r.stdout, "stderr": r.stderr}
+
+
+def rodar_pty(kit, proj, caso, env, prazo=20):
+    """stdin, stdout e stderr no mesmo pseudo-terminal: é o que liga o fio da tela."""
+    mestre, escravo = os.openpty()
+    proc = subprocess.Popen([sys.executable, os.path.join(kit, "instalar.py"), "--projeto", proj, *CASOS[caso][0]],
+                            stdin=escravo, stdout=escravo, stderr=escravo, env=env, start_new_session=True)
+    os.close(escravo)
+    lido, fim = bytearray(), time.time() + prazo
+    while time.time() < fim:
+        prontos, _, _ = select.select([mestre], [], [], 0.1)
+        if prontos:
+            try:
+                parte = os.read(mestre, 4096)
+            except OSError:
+                break
+            if not parte:
+                break
+            lido.extend(parte)
+        elif proc.poll() is not None:
+            break
+    if proc.poll() is None:
+        proc.kill()
+    proc.wait()
+    os.close(mestre)
+    return {"codigo": proc.returncode, "terminal": lido.decode("utf-8", "replace")}
+
+
+def coletar():
+    """As saídas normalizadas, por caso e modo: o código de saída e o texto, em linhas."""
+    base = tempfile.mkdtemp(prefix="saida-instalar-")
+    try:
+        home = os.path.join(base, "home")
+        os.makedirs(home)
+        gitcfg = os.path.join(base, "gitconfig")
+        with open(gitcfg, "w") as f:
+            f.write("[user]\n\tname = teste\n\temail = teste@example.com\n[commit]\n\tgpgsign = false\n")
+        env = dict(os.environ, HOME=home, GIT_CONFIG_GLOBAL=gitcfg, GIT_CONFIG_NOSYSTEM="1", TERM="xterm",
+                   COLUMNS="100", LINES="40", PRUMO_SEM_DETECCAO="1")
+        for chave in ("NO_COLOR", "PRUMO_NODE"):
+            env.pop(chave, None)
+        kit = montar_kit(base)
+        saidas = {}
+        for caso, (_, preparo) in CASOS.items():
+            for modo, rodar in (("pipe", rodar_pipe), ("pty", rodar_pty)):
+                proj = projeto(base, caso + "-" + modo)
+                if preparo:
+                    preparo(proj)
+                r = rodar(kit, proj, caso, env)
+                saidas[caso + "/" + modo] = {k: normalizar(v, base).split("\n") if isinstance(v, str) else v
+                                              for k, v in r.items()}
+        return saidas
+    finally:
+        shutil.rmtree(base, ignore_errors=True)
+
+
+# O gabarito: a saída do instalar de antes de as funções de texto irem para instalador/tela/instalacao.py.
+INICIO = "GABARITO = {"
+FIM = "# fim do gabarito"
+GABARITO = {
+    'falha/pipe': {
+        'codigo': 1,
+        'stderr': [
+            "aviso: a árvore do projeto tem mudanças não commitadas; o instalar segue sem mexer nelas.",
+            "  roteiro: npx @bsdesenv/prumo@latest problemas arvore-suja",
+            "",
+        ],
+        'stdout': [
+            "prumo · instalação",
+            "  projeto   <TMP>/projetos/falha-pipe",
+            "  runtime   claude",
+            "+- Resumo ---------------------------------------------------------------------+",
+            "| agentes   claude                                                             |",
+            "| módulos   custo sim · rodapé sim · release pendente                          |",
+            "| git       ignorar nao · versionar pendente · trava nao                       |",
+            "| modelos   claude: principal pendente leve=haiku pleno=sonnet                 |",
+            "+------------------------------------------------------------------------------+",
+            "Instalando",
+            "  ✓ kit.json:  mescla runtimes, git",
+            "  ✓ pasta  .claude/hooks",
+            "  ✓ copia  .claude/agents/pleno.md ########## 1/1",
+            "  ✗ peças do kit  1 arquivo(s)",
+            "      ValueError: o atualizar falso parou",
+            "+- Instalação interrompida ----------------------------------------------------+",
+            "| ✓ 3 ação(ões) aplicadas antes da falha                                       |",
+            "| ✗ atualizar.py --aplicar: 1 peças previstas: ValueError: o atualizar falso   |",
+            "| parou                                                                        |",
+            "| O que foi aplicado fica. Resolva o motivo e rode de novo: o instalador refaz |",
+            "| só o que falta.                                                              |",
+            "| npmjs.com/package/@bsdesenv/prumo · MIT · prumo                              |",
+            "+------------------------------------------------------------------------------+",
+            "  roteiro: npx @bsdesenv/prumo@latest problemas atualizar-falhou",
+            "",
+        ],
+    },
+    'falha/pty': {
+        'codigo': 1,
+        'terminal': [
+            "  \u001b[1m•\u001b[0m  \u001b[1mprumo\u001b[0m\u001b[2m · instalação do ambiente de IA\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m\r",
+            "  \u001b[2m◇\u001b[0m  Projeto conferido  \u001b[2m<PROJ>\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m  \u001b[32m✓\u001b[0m git na raiz, Python <V>\r",
+            "  \u001b[2m│\u001b[0m  \u001b[33m!\u001b[0m 1 arquivo não commitado\u001b[2m · o prumo não mexe nele\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m\r",
+            "  \u001b[2m◇\u001b[0m  Resumo\r",
+            "  \u001b[2m│\u001b[0m  agentes   Claude Code\r",
+            "  \u001b[2m│\u001b[0m  extras    custo e rodapé\r",
+            "  \u001b[2m│\u001b[0m  modelos   Claude Code: sessão: decidir depois · sonnet no pleno · haiku no leve\r",
+            "  \u001b[2m│\u001b[0m  git       configuração da IA no git · spec/ e docs/: decidir depois · trava desligada\r",
+            "  \u001b[2m│\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m  \u001b[2mvai escrever  \u001b[0m3 arquivos no projeto\r",
+            "  \u001b[2m│\u001b[0m                \u001b[2mnada do que já existe é sobrescrito\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m\r",
+            "  \u001b[33m◆\u001b[0m  \u001b[1mInstalando\u001b[0m\r",
+            "\r  \u001b[2m│\u001b[0m  \u001b[33m◒\u001b[0m arquivos do projeto   \u001b[33m░░░░░░░░░░\u001b[0m  0/3\u001b[K\r  \u001b[2m│\u001b[0m  \u001b[33m◒\u001b[0m arquivos do projeto   \u001b[33m███░░░░░░░\u001b[0m  1/3\u001b[K\r  \u001b[2m│\u001b[0m  \u001b[33m◒\u001b[0m arquivos do projeto   \u001b[33m███████░░░\u001b[0m  2/3\u001b[K\r  \u001b[2m│\u001b[0m  \u001b[32m✓\u001b[0m arquivos do projeto   \u001b[2mkit.json e 1 instância\u001b[0m\u001b[K\r",
+            "\r\u001b[K\r  \u001b[2m│\u001b[0m  \u001b[31m✗\u001b[0m peças do kit          \u001b[2mparou em atualizar.py --aplicar: 1 peças previstas\u001b[0m\u001b[K\r",
+            "  \u001b[2m│\u001b[0m\r",
+            "  \u001b[31m✗\u001b[0m  \u001b[1mValueError: o atualizar falso parou\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m  \u001b[2mUma peça não pôde ser copiada ou o `kit.json` não pôde ser gravado.\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m  Para resolver\r",
+            "  \u001b[2m│\u001b[0m  1. Rode o diagnóstico, que não escreve nada, e resolva o que ele apontar.\r",
+            "  \u001b[2m│\u001b[0m  2. Depois aplique só o que é seguro com \u001b[33m--aplicar\u001b[0m, ou rode o instalador de novo: ele refaz só\r",
+            "  \u001b[2m│\u001b[0m     o que falta.\r",
+            "  \u001b[2m│\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m  \u001b[2mmais casos: npx @bsdesenv/prumo@latest problemas atualizar-falhou\u001b[0m\r",
+            "",
+        ],
+    },
+    'minimo/pipe': {
+        'codigo': 0,
+        'stderr': [
+            "aviso: o atualizar.py --aplicar saiu 1; a instalação segue com a pendência.",
+            "",
+        ],
+        'stdout': [
+            "prumo · instalação",
+            "  projeto   <TMP>/projetos/minimo-pipe",
+            "  runtime   claude",
+            "+- Resumo ---------------------------------------------------------------------+",
+            "| agentes   claude                                                             |",
+            "| módulos   custo sim · rodapé sim · release pendente                          |",
+            "| git       ignorar nao · versionar pendente · trava nao                       |",
+            "| modelos   claude: principal pendente leve=haiku pleno=sonnet                 |",
+            "+------------------------------------------------------------------------------+",
+            "Instalando",
+            "  ✓ kit.json:  mescla runtimes, git",
+            "  ✓ pasta  .claude/hooks",
+            "  ✓ copia  .claude/agents/pleno.md ########## 1/1",
+            "  ! peças do kit  1 arquivo(s)",
+            "  · 1 ação(ões) já estavam no lugar",
+            "+- Instalação concluída -------------------------------------------------------+",
+            "| ✓ 3 ação(ões) aplicadas, peças do kit: 3 arquivo(s) aplicados; 1 já estavam  |",
+            "| no lugar (nada sobrescrito)                                                  |",
+            "| ! peças do kit: o atualizar deixou pendência (na lista abaixo)               |",
+            "| ! 9 pendência(s) para o agente:                                              |",
+            "| 1. git  versionar                                                            |",
+            "|    Sem resposta sobre versionar spec/ e docs/. Com `--versionar nenhum`,     |",
+            "|    `spec`, `docs` ou `ambos`, o instalar grava a escolha; sem ela, os dois   |",
+            "|    ficam fora do repositório.                                                |",
+            "| 2. git  .claude/hooks/                                                       |",
+            "|    .claude/hooks/ não está no .gitignore, e a cobertura de time dele não é   |",
+            "|    escolha: `echo '.claude/hooks/' >> .gitignore` e commite.                 |",
+            "| 3. agente  spec/produto.md: escreva spec/produto.md com o que é do projeto   |",
+            "| 4. agente  spec/_fontes/review.md                                            |",
+            "|    escreva spec/_fontes/review.md com o que é do projeto                     |",
+            "| 5. agente  CLAUDE.md: escreva CLAUDE.md com o que é do projeto               |",
+            "| 6. agente  spec/_IAdoc/AMBIENTE-IA.md                                        |",
+            "|    escreva spec/_IAdoc/AMBIENTE-IA.md com o que é do projeto                 |",
+            "| 7. módulo  decida o opcional release (commitlint, pre-push e check de        |",
+            "|    release): rode com --opcional release=sim ou release=nao                  |",
+            "| 8. agente  .claude/precos.json                                               |",
+            "|    ausente, com o custo ligado; escreva o preço de cada modelo pela página   |",
+            "|    do provedor, na seção 0 da skill consumo                                  |",
+            "| 9. atualização  .claude/hooks/a.py                                           |",
+            "|    a peça do kit foi editada neste projeto e ficou como está; o npx          |",
+            "|    @bsdesenv/prumo@latest atualizar --aplicar, num terminal, pergunta se     |",
+            "|    troca pela do kit                                                         |",
+            "| npmjs.com/package/@bsdesenv/prumo · MIT · prumo                              |",
+            "+------------------------------------------------------------------------------+",
+            "  roteiro: npx @bsdesenv/prumo@latest problemas",
+            "           ids: opcional-pendente, precos-ausente, editada",
+            "Próximo passo — cole no agente:",
+            "  Continue a instalação do ambiente de IA. O kit: npx @bsdesenv/prumo@latest caminho",
+            "",
+        ],
+    },
+    'minimo/pty': {
+        'codigo': 0,
+        'terminal': [
+            "  \u001b[1m•\u001b[0m  \u001b[1mprumo\u001b[0m\u001b[2m · instalação do ambiente de IA\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m\r",
+            "  \u001b[2m◇\u001b[0m  Projeto conferido  \u001b[2m<PROJ>\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m  \u001b[32m✓\u001b[0m git na raiz, Python <V>\r",
+            "  \u001b[2m│\u001b[0m\r",
+            "  \u001b[2m◇\u001b[0m  Resumo\r",
+            "  \u001b[2m│\u001b[0m  agentes   Claude Code\r",
+            "  \u001b[2m│\u001b[0m  extras    custo e rodapé\r",
+            "  \u001b[2m│\u001b[0m  modelos   Claude Code: sessão: decidir depois · sonnet no pleno · haiku no leve\r",
+            "  \u001b[2m│\u001b[0m  git       configuração da IA no git · spec/ e docs/: decidir depois · trava desligada\r",
+            "  \u001b[2m│\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m  \u001b[2mvai escrever  \u001b[0m3 arquivos no projeto\r",
+            "  \u001b[2m│\u001b[0m                \u001b[2mnada do que já existe é sobrescrito\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m\r",
+            "  \u001b[33m◆\u001b[0m  \u001b[1mInstalando\u001b[0m\r",
+            "\r  \u001b[2m│\u001b[0m  \u001b[33m◒\u001b[0m arquivos do projeto   \u001b[33m░░░░░░░░░░\u001b[0m  0/3\u001b[K\r  \u001b[2m│\u001b[0m  \u001b[33m◒\u001b[0m arquivos do projeto   \u001b[33m███░░░░░░░\u001b[0m  1/3\u001b[K\r  \u001b[2m│\u001b[0m  \u001b[33m◒\u001b[0m arquivos do projeto   \u001b[33m███████░░░\u001b[0m  2/3\u001b[K\r  \u001b[2m│\u001b[0m  \u001b[32m✓\u001b[0m arquivos do projeto   \u001b[2mkit.json e 1 instância\u001b[0m\u001b[K\r",
+            "\r\u001b[K\r  \u001b[2m│\u001b[0m  \u001b[33m!\u001b[0m peças do kit          \u001b[2mo atualizar deixou pendência\u001b[0m\u001b[K\r",
+            "\r  \u001b[2m│\u001b[0m  \u001b[2m· modelos dos agentes   em dia\u001b[0m\u001b[K\r",
+            "  \u001b[2m│\u001b[0m\r",
+            "  \u001b[2m◇\u001b[0m  Instalado em <T> s  \u001b[2m5 arquivos, nada sobrescrito\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m  O agente termina lendo o seu projeto:\r",
+            "  \u001b[2m│\u001b[0m    escreve a spec/ e o CLAUDE.md   \u001b[2m4 documentos\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m    decide os módulos do projeto    \u001b[2m1 módulo\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m    anota a memória e os preços     \u001b[2m1 item\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m    cuida do resto do roteiro       \u001b[2m1 tarefa\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m  Falta você\r",
+            "  \u001b[2m│\u001b[0m  \u001b[33m!\u001b[0m decidir o que ficou para depois\r",
+            "  \u001b[2m│\u001b[0m    \u001b[33mnpx @bsdesenv/prumo@latest instalar\u001b[0m\u001b[2m  pergunta só isso\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m  \u001b[33m!\u001b[0m .claude/hooks/ não está no .gitignore, e a cobertura de time dele não é escolha: `echo\r",
+            "  \u001b[2m│\u001b[0m    '.claude/hooks/' >> .gitignore` e commite.\r",
+            "  \u001b[2m│\u001b[0m\r",
+            " \u001b[1;30;43m o \u001b[0m \u001b[1mAbra o Claude Code nesta pasta e cole:\u001b[0m\r",
+            "     \u001b[33mContinue a instalação do ambiente de IA. O kit: npx @bsdesenv/prumo@latest caminho\u001b[0m\r",
+            "",
+        ],
+    },
+    'recomendado/pipe': {
+        'codigo': 0,
+        'stderr': [
+            "aviso: o atualizar.py --aplicar saiu 1; a instalação segue com a pendência.",
+            "",
+        ],
+        'stdout': [
+            "prumo · instalação",
+            "  projeto   <TMP>/projetos/recomendado-pipe",
+            "  runtime   claude",
+            "+- Resumo ---------------------------------------------------------------------+",
+            "| agentes   claude                                                             |",
+            "| módulos   custo sim · rodapé sim · release nao                               |",
+            "| git       ignorar maquina · versionar spec · trava sim                       |",
+            "| modelos   claude: principal=opus leve=haiku pleno=sonnet                     |",
+            "+------------------------------------------------------------------------------+",
+            "Instalando",
+            "  ✓ linha  .gitignore: .claude/hooks/",
+            "  ✓ kit.json:  mescla runtimes, opcionais, modelos, git",
+            "  ✓ pasta  .claude/hooks",
+            "  ✓ copia  .claude/agents/pleno.md ########## 1/1",
+            "  ! peças do kit  1 arquivo(s)",
+            "  ✓ git  config core.hooksPath spec/_fontes/hooks",
+            "  · 1 ação(ões) já estavam no lugar",
+            "+- Instalação concluída -------------------------------------------------------+",
+            "| ✓ 5 ação(ões) aplicadas, peças do kit: 3 arquivo(s) aplicados; 1 já estavam  |",
+            "| no lugar (nada sobrescrito)                                                  |",
+            "| ! peças do kit: o atualizar deixou pendência (na lista abaixo)               |",
+            "| ! 7 pendência(s) para o agente:                                              |",
+            "| 1. git  .gitignore                                                           |",
+            "|    O .gitignore mudou e só vale para o time depois do commit: `git add       |",
+            "|    .gitignore && git commit -m \"chore: ignora material de IA\"`.              |",
+            "| 2. agente  spec/produto.md: escreva spec/produto.md com o que é do projeto   |",
+            "| 3. agente  spec/_fontes/review.md                                            |",
+            "|    escreva spec/_fontes/review.md com o que é do projeto                     |",
+            "| 4. agente  CLAUDE.md: escreva CLAUDE.md com o que é do projeto               |",
+            "| 5. agente  spec/_IAdoc/AMBIENTE-IA.md                                        |",
+            "|    escreva spec/_IAdoc/AMBIENTE-IA.md com o que é do projeto                 |",
+            "| 6. agente  .claude/precos.json                                               |",
+            "|    ausente, com o custo ligado; escreva o preço de cada modelo pela página   |",
+            "|    do provedor, na seção 0 da skill consumo                                  |",
+            "| 7. atualização  .claude/hooks/a.py                                           |",
+            "|    a peça do kit foi editada neste projeto e ficou como está; o npx          |",
+            "|    @bsdesenv/prumo@latest atualizar --aplicar, num terminal, pergunta se     |",
+            "|    troca pela do kit                                                         |",
+            "| npmjs.com/package/@bsdesenv/prumo · MIT · prumo                              |",
+            "+------------------------------------------------------------------------------+",
+            "  roteiro: npx @bsdesenv/prumo@latest problemas",
+            "           ids: precos-ausente, editada",
+            "Próximo passo — cole no agente:",
+            "  Continue a instalação do ambiente de IA. O kit: npx @bsdesenv/prumo@latest caminho",
+            "",
+        ],
+    },
+    'recomendado/pty': {
+        'codigo': 0,
+        'terminal': [
+            "  \u001b[1m•\u001b[0m  \u001b[1mprumo\u001b[0m\u001b[2m · instalação do ambiente de IA\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m\r",
+            "  \u001b[2m◇\u001b[0m  Projeto conferido  \u001b[2m<PROJ>\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m  \u001b[32m✓\u001b[0m git na raiz, Python <V>\r",
+            "  \u001b[2m│\u001b[0m\r",
+            "  \u001b[2m◇\u001b[0m  Resumo\r",
+            "  \u001b[2m│\u001b[0m  agentes   Claude Code\r",
+            "  \u001b[2m│\u001b[0m  extras    custo e rodapé\r",
+            "  \u001b[2m│\u001b[0m  modelos   Claude Code: opus na sessão · sonnet no pleno · haiku no leve\r",
+            "  \u001b[2m│\u001b[0m  git       configuração da IA só nesta máquina · spec/ no git · docs/ fora · trava ligada\r",
+            "  \u001b[2m│\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m  \u001b[2mvai escrever  \u001b[0m3 arquivos no projeto\r",
+            "  \u001b[2m│\u001b[0m                \u001b[2mnada do que já existe é sobrescrito\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m\r",
+            "  \u001b[33m◆\u001b[0m  \u001b[1mInstalando\u001b[0m\r",
+            "\r  \u001b[2m│\u001b[0m  \u001b[32m✓\u001b[0m ignore do git         \u001b[2m.gitignore\u001b[0m\u001b[K\r",
+            "\r  \u001b[2m│\u001b[0m  \u001b[33m◒\u001b[0m arquivos do projeto   \u001b[33m░░░░░░░░░░\u001b[0m  0/3\u001b[K\r  \u001b[2m│\u001b[0m  \u001b[33m◒\u001b[0m arquivos do projeto   \u001b[33m███░░░░░░░\u001b[0m  1/3\u001b[K\r  \u001b[2m│\u001b[0m  \u001b[33m◒\u001b[0m arquivos do projeto   \u001b[33m███████░░░\u001b[0m  2/3\u001b[K\r  \u001b[2m│\u001b[0m  \u001b[32m✓\u001b[0m arquivos do projeto   \u001b[2mkit.json e 1 instância\u001b[0m\u001b[K\r",
+            "\r\u001b[K\r  \u001b[2m│\u001b[0m  \u001b[33m!\u001b[0m peças do kit          \u001b[2mo atualizar deixou pendência\u001b[0m\u001b[K\r",
+            "\r  \u001b[2m│\u001b[0m  \u001b[2m· modelos dos agentes   em dia\u001b[0m\u001b[K\r",
+            "\r  \u001b[2m│\u001b[0m  \u001b[32m✓\u001b[0m trava de commit       \u001b[2mcore.hooksPath\u001b[0m\u001b[K\r",
+            "  \u001b[2m│\u001b[0m\r",
+            "  \u001b[2m◇\u001b[0m  Instalado em <T> s  \u001b[2m5 arquivos, nada sobrescrito\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m  O agente termina lendo o seu projeto:\r",
+            "  \u001b[2m│\u001b[0m    escreve a spec/ e o CLAUDE.md   \u001b[2m4 documentos\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m    anota a memória e os preços     \u001b[2m1 item\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m    cuida do resto do roteiro       \u001b[2m1 tarefa\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m  Falta você\r",
+            "  \u001b[2m│\u001b[0m  \u001b[33m!\u001b[0m commitar o .gitignore, que ganhou as linhas do kit\r",
+            "  \u001b[2m│\u001b[0m    \u001b[33mgit add .gitignore && git commit -m \"chore: ignora material de IA\"\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m\r",
+            " \u001b[1;30;43m o \u001b[0m \u001b[1mAbra o Claude Code nesta pasta e cole:\u001b[0m\r",
+            "     \u001b[33mContinue a instalação do ambiente de IA. O kit: npx @bsdesenv/prumo@latest caminho\u001b[0m\r",
+            "",
+        ],
+    },
+    'simulacao/pipe': {
+        'codigo': 0,
+        'stderr': [
+            "",
+        ],
+        'stdout': [
+            "prumo · instalação",
+            "  projeto   <TMP>/projetos/simulacao-pipe  (simulação: nada é escrito)",
+            "  runtime   claude",
+            "+- Resumo ---------------------------------------------------------------------+",
+            "| agentes   claude                                                             |",
+            "| módulos   custo sim · rodapé sim · release pendente                          |",
+            "| git       ignorar nao · versionar pendente · trava nao                       |",
+            "| modelos   claude: principal pendente leve=haiku pleno=sonnet                 |",
+            "+------------------------------------------------------------------------------+",
+            "Plano",
+            "  ○ kit.json:  mescla runtimes, git",
+            "  ○ pasta  .claude/hooks",
+            "  ○ copia  .claude/agents/pleno.md",
+            "  ○ peças do kit  1 arquivo(s)",
+            "      .claude/hooks/a.py",
+            "  ○ modelos:  claude: leve=haiku pleno=sonnet",
+            "  ! 8 pendência(s) para o agente:",
+            "  1. git  versionar",
+            "     Sem resposta sobre versionar spec/ e docs/. Com `--versionar nenhum`,",
+            "     `spec`, `docs` ou `ambos`, o instalar grava a escolha; sem ela, os dois",
+            "     ficam fora do repositório.",
+            "  2. git  .claude/hooks/",
+            "     .claude/hooks/ não está no .gitignore, e a cobertura de time dele não é",
+            "     escolha: `echo '.claude/hooks/' >> .gitignore` e commite.",
+            "  3. agente  spec/produto.md: escreva spec/produto.md com o que é do projeto",
+            "  4. agente  spec/_fontes/review.md",
+            "     escreva spec/_fontes/review.md com o que é do projeto",
+            "  5. agente  CLAUDE.md: escreva CLAUDE.md com o que é do projeto",
+            "  6. agente  spec/_IAdoc/AMBIENTE-IA.md",
+            "     escreva spec/_IAdoc/AMBIENTE-IA.md com o que é do projeto",
+            "  7. módulo  decida o opcional release (commitlint, pre-push e check de",
+            "     release): rode com --opcional release=sim ou release=nao",
+            "  8. agente  .claude/precos.json",
+            "     ausente, com o custo ligado; escreva o preço de cada modelo pela página do",
+            "     provedor, na seção 0 da skill consumo",
+            "  roteiro: npx @bsdesenv/prumo@latest problemas",
+            "           ids: opcional-pendente, precos-ausente",
+            "Próximo passo — cole no agente:",
+            "  Continue a instalação do ambiente de IA. O kit: npx @bsdesenv/prumo@latest caminho",
+            "",
+        ],
+    },
+    'simulacao/pty': {
+        'codigo': 0,
+        'terminal': [
+            "  \u001b[1m•\u001b[0m  \u001b[1mprumo\u001b[0m\u001b[2m · instalação do ambiente de IA\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m\r",
+            "  \u001b[2m◇\u001b[0m  Projeto conferido  \u001b[2m<PROJ>\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m  \u001b[32m✓\u001b[0m git na raiz, Python <V>\r",
+            "  \u001b[2m│\u001b[0m  \u001b[2m· simulação: nada é escrito\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m\r",
+            "  \u001b[2m◇\u001b[0m  Resumo\r",
+            "  \u001b[2m│\u001b[0m  agentes   Claude Code\r",
+            "  \u001b[2m│\u001b[0m  extras    custo e rodapé\r",
+            "  \u001b[2m│\u001b[0m  modelos   Claude Code: sessão: decidir depois · sonnet no pleno · haiku no leve\r",
+            "  \u001b[2m│\u001b[0m  git       configuração da IA no git · spec/ e docs/: decidir depois · trava desligada\r",
+            "  \u001b[2m│\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m  \u001b[2mvai escrever  \u001b[0m3 arquivos no projeto\r",
+            "  \u001b[2m│\u001b[0m                \u001b[2mnada do que já existe é sobrescrito\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m  .claude/  \u001b[2m2 arquivos\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m  spec/     \u001b[2m1 arquivo\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m  \u001b[33m! 8 pendências para o agente:\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m    1. git  versionar\r",
+            "  \u001b[2m│\u001b[0m       Sem resposta sobre versionar spec/ e docs/. Com `--versionar nenhum`, `spec`, `docs` ou\r",
+            "  \u001b[2m│\u001b[0m       `ambos`, o instalar grava a escolha; sem ela, os dois ficam fora do repositório.\r",
+            "  \u001b[2m│\u001b[0m    2. git  .claude/hooks/\r",
+            "  \u001b[2m│\u001b[0m       .claude/hooks/ não está no .gitignore, e a cobertura de time dele não é escolha: `echo\r",
+            "  \u001b[2m│\u001b[0m       '.claude/hooks/' >> .gitignore` e commite.\r",
+            "  \u001b[2m│\u001b[0m    3. agente  spec/produto.md: escreva spec/produto.md com o que é do projeto\r",
+            "  \u001b[2m│\u001b[0m    4. agente  spec/_fontes/review.md: escreva spec/_fontes/review.md com o que é do projeto\r",
+            "  \u001b[2m│\u001b[0m    5. agente  CLAUDE.md: escreva CLAUDE.md com o que é do projeto\r",
+            "  \u001b[2m│\u001b[0m    6. agente  spec/_IAdoc/AMBIENTE-IA.md\r",
+            "  \u001b[2m│\u001b[0m       escreva spec/_IAdoc/AMBIENTE-IA.md com o que é do projeto\r",
+            "  \u001b[2m│\u001b[0m    7. módulo  decida o opcional release (commitlint, pre-push e check de release): rode com\r",
+            "  \u001b[2m│\u001b[0m       --opcional release=sim ou release=nao\r",
+            "  \u001b[2m│\u001b[0m    8. agente  .claude/precos.json\r",
+            "  \u001b[2m│\u001b[0m       ausente, com o custo ligado; escreva o preço de cada modelo pela página do provedor, na\r",
+            "  \u001b[2m│\u001b[0m       seção 0 da skill consumo\r",
+            "  \u001b[2m│\u001b[0m  \u001b[2mroteiro: npx @bsdesenv/prumo@latest problemas\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m  \u001b[2m         ids: opcional-pendente, precos-ausente\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m\r",
+            " \u001b[1;30;43m o \u001b[0m \u001b[1mPara o agente continuar, cole:\u001b[0m\r",
+            "     \u001b[33mContinue a instalação do ambiente de IA. O kit: npx @bsdesenv/prumo@latest caminho\u001b[0m\r",
+            "",
+        ],
+    },
+}
+# fim do gabarito
+
+
+def primeira_diferenca(atual, esperado):
+    for n, (a, e) in enumerate(zip(atual, esperado)):
+        if a != e:
+            return "linha %d: saiu %r, o gabarito tem %r" % (n + 1, a, e)
+    return "saiu com %d linhas, o gabarito tem %d" % (len(atual), len(esperado))
+
+
+def gabarito_em_codigo(saidas):
+    """O gabarito como código Python, uma linha de texto por linha de código."""
+    linhas = [INICIO]
+    for chave in sorted(saidas):
+        linhas.append("    %r: {" % chave)
+        for campo in sorted(saidas[chave]):
+            valor = saidas[chave][campo]
+            if isinstance(valor, list):
+                linhas.append("        %r: [" % campo)
+                linhas += ["            %s," % json.dumps(linha, ensure_ascii=False) for linha in valor]
+                linhas.append("        ],")
+            else:
+                linhas.append("        %r: %r," % (campo, valor))
+        linhas.append("    },")
+    linhas.append("}")
+    return "\n".join(linhas) + "\n"
+
+
+def gravar(saidas):
+    """Troca o gabarito deste arquivo pelas saídas de agora: só de propósito, com o diff na mão."""
+    caminho = os.path.realpath(__file__)
+    with open(caminho, encoding="utf-8") as f:
+        texto = f.read()
+    # as marcas, como linha inteira: as mesmas palavras dentro de uma string deste arquivo não valem
+    comeco = texto.index("\n" + INICIO) + 1
+    fim = texto.index("\n" + FIM + "\n", comeco) + 1
+    with open(caminho, "w", encoding="utf-8") as f:
+        f.write(texto[:comeco] + gabarito_em_codigo(saidas) + texto[fim:])
+
+
+def main():
+    saidas = coletar()
+    if "--mostrar" in sys.argv:
+        print(gabarito_em_codigo(saidas), end="")
+        return 0
+    if "--gravar" in sys.argv:
+        gravar(saidas)
+        return 0
+    for chave in sorted(GABARITO):
+        igual = saidas.get(chave) == GABARITO[chave]
+        conferir("saída de %s igual ao gabarito, byte a byte" % chave, igual)
+        if not igual:
+            for campo in sorted(GABARITO[chave]):
+                if saidas.get(chave, {}).get(campo) != GABARITO[chave][campo]:
+                    atual, esperado = saidas.get(chave, {}).get(campo), GABARITO[chave][campo]
+                    detalhe = (primeira_diferenca(atual, esperado) if isinstance(atual, list)
+                               else "saiu %r, o gabarito tem %r" % (atual, esperado))
+                    print("        %s: %s" % (campo, detalhe))
+    conferir("o gabarito cobre os casos (mínimo, recomendado, simulação e falha; sem e com terminal)",
+             sorted(GABARITO) == sorted(saidas) and len(saidas) == 2 * len(CASOS))
+    print("\n%d provas, %d falhas" % (len(RESULTADOS), len(FALHAS)))
+    return 1 if FALHAS else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
