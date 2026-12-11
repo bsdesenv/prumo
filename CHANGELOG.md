@@ -14,6 +14,9 @@ usuário, na abertura da sessão, quando sai tag mais nova.
   `BANCO_NASCE_DE_MIGRATION` não libera mais; só a conf libera.** Para conferir sem rodar nada:
   `safety-net.sh --conf`. (plano 101226-2)
 
+- **Conf que não é arquivo comum.** Diretório, FIFO ou link para dispositivo no lugar da `safety-net.conf` não vale:
+  não libera nada e não trava o hook nem o `--conf`. O `aviso-travas` avisa dela, com a correção. (plano 101226-2)
+
 - **Comando de várias linhas.** Quebra de linha, `&`, `<(` e `>(` contam como encadeado, e um comando assim não
   sai mais pela lista de seguros. **Mudança de comportamento: um texto de várias linhas que só cita um comando
   perigoso pode ser barrado.** A mensagem diz a saída: gravar o texto com o `Write` (no commit,
