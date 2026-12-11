@@ -4,6 +4,27 @@ Uma seção por versão, e cada versão é uma tag. O `atualizar.py` grava a ver
 (`spec/_fontes/kit.json`) quando todas as cópias diretas ficam em dia, e o `aviso-kit.py` avisa o
 usuário, na abertura da sessão, quando sai tag mais nova.
 
+## v1.6.1 (10/12/2026)
+
+- **A conf lida como dado.** A `safety-net.conf` deixa de ser carregada como shell: o hook a lê sem executar, e
+  fecha o limite que a 1.6.0 registrou. Ela vale inteira ou não vale: toda linha vazia, comentário com `#`,
+  `BANCO_NASCE_DE_MIGRATION=0` ou `=1`. **Mudança de comportamento: a conf que não vale não barra mais todo
+  comando. Ela não libera nada e avisa**, na mensagem de bloqueio do `migrate` e do `db:seed` e no `aviso-travas`
+  do Claude Code, com a linha e a correção. **Mudança de comportamento: a variável de ambiente
+  `BANCO_NASCE_DE_MIGRATION` não libera mais; só a conf libera.** Para conferir sem rodar nada:
+  `safety-net.sh --conf`. (plano 101226-2)
+
+- **Comando de várias linhas.** Quebra de linha, `&`, `<(` e `>(` contam como encadeado, e um comando assim não
+  sai mais pela lista de seguros. **Mudança de comportamento: um texto de várias linhas que só cita um comando
+  perigoso pode ser barrado.** A mensagem diz a saída: gravar o texto com o `Write` (no commit,
+  `git commit -F <arquivo>`). (plano 101226-2)
+
+- **Lista de seguros pelo começo da palavra.** Um prefixo da lista de seguros agora termina em espaço ou no fim do
+  comando, então uma palavra que só começa igual a um comando seguro não passa mais por ele. (plano 101226-2)
+
+- **Regra que não roda barra.** Se uma regra da trava não consegue rodar (o `grep` dela falha), a chamada é
+  barrada com a mensagem dizendo que a regra falhou, em vez de passar calada. (plano 101226-2)
+
 ## v1.6.0 (10/12/2026)
 
 - **Auditoria arquitetural.** As travas barram mais: `rm -rf`, `rimraf`, `shred` e `curl | sh` atrás de `env`,

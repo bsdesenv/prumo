@@ -887,6 +887,14 @@ chamada e barra quatro coisas, no Bash e no OpenCode:
 
 Ele barra acidente, não intenção: `php -r` e `python3 -c` que leiam o arquivo passam.
 
+**O que a trava promete.** Ela é proteção contra acidente, não segurança: barra os comandos destrutivos conhecidos, na forma comum, para o agente e para quem digita sem olhar. Não promete barrar quem quer contornar a regra de propósito. Segurança de verdade é outra camada: sandbox, um usuário de banco sem permissão de apagar e branch protegida no repositório remoto.
+
+**A conf do `safety-net` (`.claude/hooks/safety-net.conf`).** Com `BANCO_NASCE_DE_MIGRATION=1` ela libera `migrate` e `db:seed` onde a base é greenfield. O hook lê a conf como dado, sem executá-la, e ela vale inteira ou não vale: toda linha tem de ser vazia, comentário com `#` no começo, `BANCO_NASCE_DE_MIGRATION=0` ou `BANCO_NASCE_DE_MIGRATION=1`, e a chave não pode aparecer com 0 e com 1 ao mesmo tempo. `export`, aspas e comentário depois do valor não se aceitam. Conf que não vale não libera nada e não para o resto do trabalho: `migrate` e `db:seed` seguem barrados, e a mensagem de bloqueio do `migrate` e do `db:seed`, nos dois runtimes, traz a linha com problema e a correção. No Claude Code, o `aviso-travas` repete esse aviso na abertura da sessão e no fim de cada resposta, até a conf ser corrigida. Para conferir sem rodar comando nenhum, `.claude/hooks/safety-net.sh --conf` sai 0, calado, quando a conf vale ou não existe, e sai 2 com uma linha quando não vale. A variável de ambiente `BANCO_NASCE_DE_MIGRATION` não libera mais nada: só a conf libera.
+
+**Comando de várias linhas.** Quebra de linha, `&`, `<(` e `>(` contam como encadeado, e um comando assim não sai mais pela lista de seguros: as regras decidem. Os redirecionamentos `2>&1` e `&> arquivo` não contam. O preço é que um texto de várias linhas que só cita um comando perigoso (numa mensagem de commit ou num `cat > arquivo <<EOF`) pode ser barrado. A mensagem diz a saída: grave o texto com o `Write`, e no commit use `git commit -F <arquivo>`.
+
+**Regra que não roda barra.** Se uma regra da trava não consegue rodar (o `grep` dela falha), a chamada é barrada com a mensagem dizendo que a regra falhou. Antes, alguns pontos passavam calados. Trava que falha barra, é a regra do cabeçalho do hook.
+
 ### 10.2. `pre-commit` e `commit-msg`: a spec honesta
 
 | Onde | `spec/_fontes/hooks/pre-commit`, `spec/_fontes/hooks/commit-msg` e `spec/_fontes/hooks/spec-acompanha` |
