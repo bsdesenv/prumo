@@ -379,6 +379,52 @@ if [ "$ok_fifo" -ne 3 ]; then
   fifo na conf: $((3 - ok_fifo)) de 3 conferencias sem OK (pendurou no teto ou nao rodou)
 "
 fi
+# Mesmo contrato da FIFO, para a conf que e link simbolico para /dev/zero: o cat dela nao acaba, e sem o [ -f ]
+# o hook penduraria. Teto de 5 s por chamada, no python3, uma linha por conferencia (OK ou FALHA).
+rm -f "$CONF"; ln -s /dev/zero "$CONF"
+link_saida="$(CONF="$CONF" HOOK="$CONF_DIR/safety-net.sh" SAFETY_NET_LOG="$LOG_TMP" PYTHONIOENCODING=utf-8 python3 -c '
+import json, os, signal, subprocess
+conf = os.environ["CONF"]
+hook = os.environ["HOOK"]
+aviso = "safety-net.conf não é um arquivo comum. Por isso ela não libera nada. Correção: troque " + conf + " por um arquivo de texto."
+
+def roda(args, entrada):
+    p = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+    try:
+        saida, erro = p.communicate(entrada, timeout=5)
+        return p.returncode, saida.decode("utf-8", "replace"), erro.decode("utf-8", "replace")
+    except subprocess.TimeoutExpired:
+        os.killpg(p.pid, signal.SIGKILL)
+        p.wait()
+        return "timeout", "", ""
+
+cod, saida, _ = roda(["bash", hook, "--conf"], b"")
+if cod == 2 and saida == aviso + "\n":
+    print("OK --conf com link para /dev/zero na conf: sai 2 e uma linha com o aviso")
+else:
+    print("FALHA --conf com link para /dev/zero na conf: esperado saida 2 e a linha do aviso, veio saida %s e %r" % (cod, saida))
+
+cod, _, _ = roda(["bash", hook], json.dumps({"tool_name": "Bash", "tool_input": {"command": "ls"}}).encode("utf-8"))
+if cod == 0:
+    print("OK hook com ls e link para /dev/zero na conf: sai 0 no teto")
+else:
+    print("FALHA hook com ls e link para /dev/zero na conf: esperado saida 0 no teto, veio %s" % (cod,))
+
+cod, _, erro = roda(["bash", hook], json.dumps({"tool_name": "Bash", "tool_input": {"command": "php artisan migrate"}}).encode("utf-8"))
+if cod == 2 and "safety-net.conf não é um arquivo comum" in erro:
+    print("OK hook com migrate e link para /dev/zero na conf: sai 2 no teto, com o aviso")
+else:
+    print("FALHA hook com migrate e link para /dev/zero na conf: esperado saida 2 com o aviso, veio %s e %r" % (cod, erro[:300]))
+')"
+rm -f "$CONF"
+ok_link="$(printf '%s\n' "$link_saida" | grep -c '^OK ')"
+PASSOU=$((PASSOU + ok_link))
+if [ "$ok_link" -ne 3 ]; then
+    FALHOU=$((FALHOU + 3 - ok_link))
+    FALHAS="$FALHAS$(printf '%s\n' "$link_saida" | grep '^FALHA ' | sed 's/^/  /')
+  link para /dev/zero na conf: $((3 - ok_link)) de 3 conferencias sem OK (pendurou no teto ou nao rodou)
+"
+fi
 if [ "$(id -u)" != 0 ]; then
     printf 'BANCO_NASCE_DE_MIGRATION=1\n' > "$CONF"
     chmod 000 "$CONF"
