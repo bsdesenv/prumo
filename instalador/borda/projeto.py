@@ -39,9 +39,9 @@ def sinais(proj, respostas):
 OCULTA = {"commit": "", "pr": ""}  # o Claude Code esconde a atribuicao com texto vazio
 
 
-def atribuicao(proj, aplicar):
-    """A marca do Claude Code escondida no settings.json: ok, pendente, aplicada ou o motivo da mao.
-    None sem settings.json, que chega com o attribution vazio quando vem do kit."""
+def detectar_atribuicao(proj):
+    """A marca do Claude Code escondida no settings.json: ok, pendente (o --aplicar esconde) ou o motivo da
+    mao. None sem settings.json, que chega com o attribution vazio quando vem do kit. Nao grava."""
     caminho = os.path.join(proj, ".claude", "settings.json")
     if not os.path.exists(caminho):
         return None
@@ -57,11 +57,24 @@ def atribuicao(proj, aplicar):
         return "ok"
     if json.dumps(cfg, indent=2, ensure_ascii=False) + "\n" != texto:
         return "a mao: o settings.json tem formato proprio, e regravar mudaria o resto dele"
-    if not aplicar:
-        return "pendente"
+    return "pendente"
+
+
+def aplicar_atribuicao(proj):
+    """Esconde a marca do Claude Code no settings.json, que a detecção deu como pendente. Devolve "aplicada"."""
+    caminho = os.path.join(proj, ".claude", "settings.json")
+    with open(caminho, encoding="utf-8") as f:
+        cfg = json.load(f)
     cfg["attribution"] = dict(OCULTA)
     gravacao.gravar_texto(caminho, json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
     return "aplicada"
+
+
+def atribuicao(proj, aplicar):
+    """A marca do Claude Code escondida no settings.json: ok, pendente, aplicada ou o motivo da mao. A
+    detecção diz o que falta, e o --aplicar grava."""
+    estado = detectar_atribuicao(proj)
+    return aplicar_atribuicao(proj) if aplicar and estado == "pendente" else estado
 
 
 def opencode_2(tem):

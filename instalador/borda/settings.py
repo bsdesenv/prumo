@@ -6,6 +6,7 @@ a peça desligada, em `nucleo/estado.py`.
 """
 import json
 import os
+from collections import namedtuple
 
 from instalador.borda import fonte
 from instalador.borda import gravacao
@@ -22,6 +23,24 @@ def ler_settings(caminho):
     except (OSError, ValueError):
         return None
     return cfg if isinstance(cfg, dict) else None
+
+
+# O que a detecção acha para o settings.json: `linha` é o que o diagnóstico diz, `pendente` é o que segura a
+# saída em 1, `feito` é a linha de quando o --aplicar grava (None: só à mão, que sai igual nos dois modos) e
+# `dados` é o que a gravação precisa. A detecção devolve a lista e não grava.
+Mudanca = namedtuple("Mudanca", "linha pendente feito dados")
+
+
+def _no_diagnostico(mudancas):
+    """A lista da detecção como o diagnóstico a dá: (linhas, pendentes), sem gravar."""
+    return [m.linha for m in mudancas], [m.pendente for m in mudancas]
+
+
+def _ler_cfg(caminho):
+    """O settings.json do projeto: (texto, cfg)."""
+    with open(caminho, encoding="utf-8") as f:
+        texto = f.read()
+    return texto, json.loads(texto)
 
 
 def allows_devidos(proj, itens, respostas):
@@ -58,33 +77,51 @@ def allows_devidos(proj, itens, respostas):
     return devidos
 
 
-def acertar_allows(proj, devidos, aplicar):
-    """Poe no allow a regra que ele deve ao do kit, pela regra do attribution: regrava so quando o
-    resto fica byte a byte; senao, cada uma sai com o trecho exato a colar. Devolve (linhas,
-    pendentes)."""
-    caminho = os.path.join(proj, ".claude", "settings.json")
-    with open(caminho, encoding="utf-8") as f:
-        texto = f.read()
-    cfg = json.loads(texto)
+def detectar_allows(proj, devidos):
+    """O que falta de allow do kit no settings.json, pela regra do attribution: regrava so quando o resto
+    fica byte a byte; senao, cada uma sai com o trecho exato a colar. Lista de Mudanca (dados: a regra);
+    nao grava."""
+    texto, cfg = _ler_cfg(os.path.join(proj, ".claude", "settings.json"))
     perm = cfg.get("permissions", {})
     canonico = json.dumps(cfg, indent=2, ensure_ascii=False) + "\n" == texto and isinstance(perm, dict) \
         and isinstance(perm.get("allow", []), list)
-    linhas, pendentes = [], []
+    mudancas = []
     for r, d in devidos:
         regra = json.dumps(r, ensure_ascii=False)
         if not canonico:
-            linhas.append(f"falta o allow do kit para {d}; a mao, porque o settings.json tem formato proprio: "
-                          f"colar em permissions.allow: {regra}")
-            pendentes.append(r)
-        elif not aplicar:
-            linhas.append(f"falta o allow do kit para {d}; o --aplicar poe {regra}")
-            pendentes.append(r)
+            mudancas.append(Mudanca(f"falta o allow do kit para {d}; a mao, porque o settings.json tem formato proprio: "
+                                    f"colar em permissions.allow: {regra}", r, None, None))
         else:
-            cfg.setdefault("permissions", perm).setdefault("allow", []).append(r)
-            linhas.append(f"allow do kit posto, {regra}")
-    if aplicar and canonico:
+            mudancas.append(Mudanca(f"falta o allow do kit para {d}; o --aplicar poe {regra}", r,
+                                    f"allow do kit posto, {regra}", r))
+    return mudancas
+
+
+def aplicar_allows(proj, mudancas):
+    """Poe no allow o que a detecção achou e grava o settings.json; o que ficou a mao sai como linha.
+    Devolve (linhas, pendentes)."""
+    caminho = os.path.join(proj, ".claude", "settings.json")
+    _, cfg = _ler_cfg(caminho)
+    perm = cfg.get("permissions", {})
+    linhas, pendentes, gravar = [], [], False
+    for m in mudancas:
+        if m.dados is None:
+            linhas.append(m.linha)
+            pendentes.append(m.pendente)
+        else:
+            cfg.setdefault("permissions", perm).setdefault("allow", []).append(m.dados)
+            linhas.append(m.feito)
+            gravar = True
+    if gravar:
         gravacao.gravar_texto(caminho, json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
     return linhas, pendentes
+
+
+def acertar_allows(proj, devidos, aplicar):
+    """Poe no allow a regra que ele deve ao do kit: a detecção diz o que muda, e o --aplicar grava.
+    Devolve (linhas, pendentes)."""
+    mudancas = detectar_allows(proj, devidos)
+    return aplicar_allows(proj, mudancas) if aplicar else _no_diagnostico(mudancas)
 
 
 def hooks_orfaos(proj, itens):
@@ -108,40 +145,50 @@ def hooks_orfaos(proj, itens):
     return achados
 
 
-def trocar_orfaos(proj, orfaos, aplicar):
-    """Troca o comando do formato antigo (so a execucao: `python3 "$CLAUDE_PROJECT_DIR/<peca>"` ou
-    `"$CLAUDE_PROJECT_DIR/<peca>"`) pelo comando que o modelo do kit tem para a peca, que confere. Regrava
+def detectar_orfaos(proj, orfaos):
+    """O que o settings.json tem de comando do formato antigo (so a execucao: `python3 "$CLAUDE_PROJECT_DIR/<peca>"`
+    ou `"$CLAUDE_PROJECT_DIR/<peca>"`) e o comando que o modelo do kit tem para a peca, que confere. Regrava
     so quando a regravacao preserva o resto byte a byte, a regra do attribution; o comando em formato
     proprio, ou que o modelo nao tem, e o settings.json em formato proprio saem como linha para a mao.
-    Devolve (linhas, pendentes): todo comando que barra segura a saida em 1."""
-    caminho = os.path.join(proj, ".claude", "settings.json")
-    with open(caminho, encoding="utf-8") as f:
-        texto = f.read()
-    cfg = json.loads(texto)
+    Lista de Mudanca (dados: ((evento, comando), comando novo)); nao grava."""
+    texto, cfg = _ler_cfg(os.path.join(proj, ".claude", "settings.json"))
     canonico = json.dumps(cfg, indent=2, ensure_ascii=False) + "\n" == texto
     kit = ler_settings(os.path.join(fonte.KIT, "pecas", "claude", "settings.json")) or {}
     do_kit = [(ev, h["command"]) for ev, _, h in entradas(kit)]
     if isinstance(kit.get("statusLine"), dict) and isinstance(kit["statusLine"].get("command"), str):
         do_kit.append((None, kit["statusLine"]["command"]))
-    linhas, pendentes, trocas = [], [], {}
+    mudancas = []
     for ev, c, d in orfaos:
         novos = [n for e, n in do_kit if confere(n, d) and f'"$CLAUDE_PROJECT_DIR/{d}"' in n and e == ev] \
             or [n for _, n in do_kit if confere(n, d) and f'"$CLAUDE_PROJECT_DIR/{d}"' in n]
         if c not in (f'python3 "$CLAUDE_PROJECT_DIR/{d}"', f'"$CLAUDE_PROJECT_DIR/{d}"') or not novos:
-            linhas.append(f"hook aponta para peca fora, tirar a entrada: {c}")
-            pendentes.append(c)
+            mudancas.append(Mudanca(f"hook aponta para peca fora, tirar a entrada: {c}", c, None, None))
             continue
         o_que = f"hook que barra, a peca {d} esta fora"
         if not canonico:
-            linhas.append(f"{o_que}; a mao, porque o settings.json tem formato proprio: trocar o comando "
-                          f"{json.dumps(c, ensure_ascii=False)} por {json.dumps(novos[0], ensure_ascii=False)}")
-            pendentes.append(c)
-        elif not aplicar:
-            linhas.append(f"{o_que}; o --aplicar troca o comando por {json.dumps(novos[0], ensure_ascii=False)}")
-            pendentes.append(c)
+            mudancas.append(Mudanca(f"{o_que}; a mao, porque o settings.json tem formato proprio: trocar o comando "
+                                    f"{json.dumps(c, ensure_ascii=False)} por {json.dumps(novos[0], ensure_ascii=False)}",
+                                    c, None, None))
         else:
-            trocas[(ev, c)] = novos[0]
-            linhas.append(f"comando que barra trocado, {d} em {ev or 'statusLine'}: confere a peca antes de rodar")
+            mudancas.append(Mudanca(f"{o_que}; o --aplicar troca o comando por {json.dumps(novos[0], ensure_ascii=False)}",
+                                    c, f"comando que barra trocado, {d} em {ev or 'statusLine'}: confere a peca antes de rodar",
+                                    ((ev, c), novos[0])))
+    return mudancas
+
+
+def aplicar_orfaos(proj, mudancas):
+    """Troca os comandos que a detecção achou e grava o settings.json; o que ficou a mao sai como linha.
+    Devolve (linhas, pendentes): todo comando que barra segura a saida em 1."""
+    caminho = os.path.join(proj, ".claude", "settings.json")
+    _, cfg = _ler_cfg(caminho)
+    linhas, pendentes, trocas = [], [], {}
+    for m in mudancas:
+        if m.dados is None:
+            linhas.append(m.linha)
+            pendentes.append(m.pendente)
+        else:
+            trocas[m.dados[0]] = m.dados[1]
+            linhas.append(m.feito)
     if trocas:
         alvos = [(ev, h) for ev, _, h in entradas(cfg)]
         if isinstance(cfg.get("statusLine"), dict):
@@ -151,6 +198,13 @@ def trocar_orfaos(proj, orfaos, aplicar):
                 h["command"] = trocas[(ev, h["command"])]
         gravacao.gravar_texto(caminho, json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
     return linhas, pendentes
+
+
+def trocar_orfaos(proj, orfaos, aplicar):
+    """Troca o comando do formato antigo pelo que o modelo do kit tem para a peca: a detecção diz o que
+    muda, e o --aplicar grava. Devolve (linhas, pendentes)."""
+    mudancas = detectar_orfaos(proj, orfaos)
+    return aplicar_orfaos(proj, mudancas) if aplicar else _no_diagnostico(mudancas)
 
 
 def hooks_devidos(proj, itens):
@@ -178,16 +232,13 @@ def hooks_devidos(proj, itens):
     return [devidos[k] for k in sorted(devidos)]
 
 
-def ligar_hooks(proj, devidos, aplicar):
-    """Leva ao settings.json o que ele deve ao do kit. Regrava so quando a regravacao preserva o resto
-    byte a byte, a regra do attribution; senao, cada falta sai com o trecho exato a colar. A fiacao
-    entra na regra de mesmo matcher, ou numa regra nova igual a do kit. Devolve (linhas, pendentes)."""
-    caminho = os.path.join(proj, ".claude", "settings.json")
-    with open(caminho, encoding="utf-8") as f:
-        texto = f.read()
-    cfg = json.loads(texto)
+def detectar_hooks(proj, devidos):
+    """O que falta ao settings.json do que ele deve ao do kit nos hooks. Regrava so quando a regravacao
+    preserva o resto byte a byte, a regra do attribution; senao, cada falta sai com o trecho exato a colar.
+    Lista de Mudanca (dados: (evento, peca, regra, hook, falta)); nao grava."""
+    texto, cfg = _ler_cfg(os.path.join(proj, ".claude", "settings.json"))
     canonico = json.dumps(cfg, indent=2, ensure_ascii=False) + "\n" == texto
-    linhas, pendentes = [], []
+    mudancas = []
     for ev, d, regra, hook, falta in devidos:
         regras = cfg.get("hooks", {}).get(ev, []) if isinstance(cfg.get("hooks", {}), dict) else None
         if falta == "fiacao":
@@ -198,25 +249,47 @@ def ligar_hooks(proj, devidos, aplicar):
             o_que, feito = f"trava sem a forma que barra, {d} em {ev}", f"trava com a forma que barra, {d} em {ev}"
             trecho = f'no hook de {d} em hooks.{ev}: "onFailure": "block"'
         if not canonico or not isinstance(regras, list):
-            linhas.append(f"{o_que}; a mao, porque o settings.json tem formato proprio: colar {trecho}")
-            pendentes.append(d)
-        elif not aplicar:
-            linhas.append(f"{o_que}; o --aplicar regrava")
-            pendentes.append(d)
+            mudancas.append(Mudanca(f"{o_que}; a mao, porque o settings.json tem formato proprio: colar {trecho}",
+                                    d, None, None))
         else:
-            if falta == "onFailure":
-                for e, _, h in entradas(cfg):
-                    if e == ev and d in h["command"]:
-                        h["onFailure"] = "block"
+            mudancas.append(Mudanca(f"{o_que}; o --aplicar regrava", d, feito, (ev, d, regra, hook, falta)))
+    return mudancas
+
+
+def aplicar_hooks(proj, mudancas):
+    """Liga o que a detecção achou e grava o settings.json; o que ficou a mao sai como linha. A fiacao
+    entra na regra de mesmo matcher, ou numa regra nova igual a do kit. Devolve (linhas, pendentes)."""
+    caminho = os.path.join(proj, ".claude", "settings.json")
+    _, cfg = _ler_cfg(caminho)
+    linhas, pendentes, gravar = [], [], False
+    for m in mudancas:
+        if m.dados is None:
+            linhas.append(m.linha)
+            pendentes.append(m.pendente)
+            continue
+        ev, d, regra, hook, falta = m.dados
+        regras = cfg.get("hooks", {}).get(ev, [])
+        if falta == "onFailure":
+            for e, _, h in entradas(cfg):
+                if e == ev and d in h["command"]:
+                    h["onFailure"] = "block"
+        else:
+            cfg.setdefault("hooks", {}).setdefault(ev, regras)
+            alvo = next((r for r in regras if isinstance(r, dict) and r.get("matcher") == regra.get("matcher")
+                         and isinstance(r.get("hooks"), list)), None)
+            if alvo is None:
+                regras.append({**{k: v for k, v in regra.items() if k != "hooks"}, "hooks": [dict(hook)]})
             else:
-                cfg.setdefault("hooks", {}).setdefault(ev, regras)
-                alvo = next((r for r in regras if isinstance(r, dict) and r.get("matcher") == regra.get("matcher")
-                             and isinstance(r.get("hooks"), list)), None)
-                if alvo is None:
-                    regras.append({**{k: v for k, v in regra.items() if k != "hooks"}, "hooks": [dict(hook)]})
-                else:
-                    alvo["hooks"].append(dict(hook))
-            linhas.append(feito)
-    if aplicar and len(pendentes) < len(devidos):
+                alvo["hooks"].append(dict(hook))
+        linhas.append(m.feito)
+        gravar = True
+    if gravar:
         gravacao.gravar_texto(caminho, json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
     return linhas, pendentes
+
+
+def ligar_hooks(proj, devidos, aplicar):
+    """Leva ao settings.json o que ele deve ao do kit nos hooks: a detecção diz o que muda, e o --aplicar
+    grava. Devolve (linhas, pendentes)."""
+    mudancas = detectar_hooks(proj, devidos)
+    return aplicar_hooks(proj, mudancas) if aplicar else _no_diagnostico(mudancas)

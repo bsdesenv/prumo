@@ -76,9 +76,10 @@ def sem_devs(caminho):
     return "falta devs" in r.stdout
 
 
-def migrar_features(proj, aplicar):
+def detectar_features(proj):
     """Feature com grafo pendente e sem `devs:` ganha `devs: 1`: é o que o grafo era até as frentes, um
-    dev sem divisão. Feature concluída não entra: o validador não a reprova. Devolve (caminho, feito)."""
+    dev sem divisão. Feature concluída não entra: o validador não a reprova. Devolve [(caminho, texto de hoje)]
+    do que mudaria; não grava."""
     pasta = os.path.join(proj, "spec", "features")
     if not os.path.isdir(pasta) or not os.path.isfile(os.path.join(fonte.KIT, VALIDADOR)):
         return []
@@ -90,7 +91,19 @@ def migrar_features(proj, aplicar):
         texto = ler_texto(c)
         if "```plano" not in texto or not sem_devs(c):
             continue
-        if aplicar:
-            gravacao.gravar_texto(c, inserir_devs(texto))
-        achados.append((os.path.relpath(c, proj), aplicar))
+        achados.append((c, texto))
     return achados
+
+
+def aplicar_features(achados):
+    """Grava `devs: 1` em cada feature que a detecção deu."""
+    for c, texto in achados:
+        gravacao.gravar_texto(c, inserir_devs(texto))
+
+
+def migrar_features(proj, aplicar):
+    """A detecção diz que feature ganha `devs: 1`, e o --aplicar grava. Devolve (caminho, feito)."""
+    achados = detectar_features(proj)
+    if aplicar:
+        aplicar_features(achados)
+    return [(os.path.relpath(c, proj), aplicar) for c, _ in achados]
