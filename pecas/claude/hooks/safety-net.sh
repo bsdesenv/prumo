@@ -43,15 +43,17 @@ BANCO_NASCE_DE_MIGRATION=0
 AVISO_CONF=""
 
 # Le a conf como texto, linha a linha, so com expansao de parametro (bash 3.2): a ultima linha sem \n
-# entra, a linha so de \r vale como vazia, e cat que falha (existe e nao abre, ou e diretorio) e conf
-# que nao vale, nunca conf vazia. A primeira linha que nao vale decide o aviso. O texto da linha sai
-# cortado em 80 e so com imprimiveis (local LC_ALL=C: byte fora do ASCII imprimivel vira "?").
+# entra, a linha so de \r vale como vazia, e cat que falha (existe e nao abre) e conf que nao vale,
+# nunca conf vazia. A conf que existe e nao e arquivo comum (diretorio, fifo, dispositivo) nao e lida,
+# porque o cat penduraria, e nao vale. A primeira linha que nao vale decide o aviso. O texto da linha
+# sai cortado em 80 e so com imprimiveis (local LC_ALL=C: byte fora do ASCII imprimivel vira "?").
 ler_conf() {
     local LC_ALL=C
     local conteudo resto linha l erro="" n=0 tem0=0 tem1=0 fim=0
     BANCO_NASCE_DE_MIGRATION=0
     AVISO_CONF=""
     [ -e "$CONF" ] || return 0
+    [ -f "$CONF" ] || { AVISO_CONF="safety-net.conf não é um arquivo comum. Por isso ela não libera nada. Correção: troque $CONF por um arquivo de texto."; return 0; }
     if ! conteudo="$(cat -- "$CONF" 2>/dev/null)"; then
         AVISO_CONF="safety-net.conf não abre para leitura. Por isso ela não libera nada. Correção: chmod u+r $CONF."
         return 0

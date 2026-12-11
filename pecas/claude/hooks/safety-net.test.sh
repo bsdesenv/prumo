@@ -208,7 +208,7 @@ conf_nao_vale() {  # <rotulo>: a conf ja esta gravada
     erros=""
     conf_espera "ls" 0
     conf_espera "php artisan migrate" 2
-    case "$CONF_MSG" in *"safety-net.conf"*"$CORRECAO"*|*"safety-net.conf não abre"*"Correção: chmod u+r "*) ;;
+    case "$CONF_MSG" in *"safety-net.conf"*"$CORRECAO"*|*"safety-net.conf não abre"*"Correção: chmod u+r "*|*"safety-net.conf não é um arquivo comum"*"Correção: troque "*) ;;
         *) erros="$erros a mensagem do migrate nao traz a correcao do aviso;" ;; esac
     conf_espera "php artisan db:seed" 2
     conf_espera "git reset --hard" 2
@@ -237,7 +237,7 @@ for conteudo in 'X=$NAO_DEFINIDA' 'exit 1' 'if then fi (' 'exit 9' 'exit 0' 'set
     "$(printf '# ok\n\nBANCO_NASCE_DE_MIGRATION=1\nlixo')"; do
     conf_texto_nao_vale "$conteudo"
 done
-# Conf que existe e nao abre (sem permissao de leitura, ou diretorio) tambem nao libera nada. O root
+# Conf que existe e nao abre (sem permissao de leitura) ou nao e arquivo comum (diretorio) tambem nao libera nada. O root
 # le o arquivo sem permissao, entao o caso de permissao so vale fora dele.
 rm -rf "$CONF"; mkdir "$CONF"
 conf_nao_vale "diretorio no lugar da conf"
@@ -330,8 +330,55 @@ conf_modo "texto cortado em 80" 2 "safety-net.conf, linha 1: $OITENTA. $CORRECAO
 printf 'ab\033[31mcd\tef\n' > "$CONF"
 conf_modo "so imprimiveis" 2 "safety-net.conf, linha 1: ab?[31mcd?ef. $CORRECAO"
 rm -f "$CONF"; mkdir "$CONF"
-conf_modo "diretorio no lugar da conf" 2 "safety-net.conf não abre para leitura. Por isso ela não libera nada. Correção: chmod u+r $CONF."
+conf_modo "diretorio no lugar da conf" 2 "safety-net.conf não é um arquivo comum. Por isso ela não libera nada. Correção: troque $CONF por um arquivo de texto."
 rmdir "$CONF"
+# Contrato modo-conf (D6): a conf que e fifo nao pode pendurar o --conf nem o hook. O cat dele penduraria, entao a trava
+# so diz que ela nao e arquivo comum. Teto de 5 s por chamada, no python3: o timeout do coreutils nao existe
+# no macOS. Uma linha por conferencia (OK ou FALHA); o que nao sai conta como falha.
+rm -f "$CONF"; mkfifo "$CONF"
+fifo_saida="$(CONF="$CONF" HOOK="$CONF_DIR/safety-net.sh" SAFETY_NET_LOG="$LOG_TMP" PYTHONIOENCODING=utf-8 python3 -c '
+import json, os, signal, subprocess
+conf = os.environ["CONF"]
+hook = os.environ["HOOK"]
+aviso = "safety-net.conf não é um arquivo comum. Por isso ela não libera nada. Correção: troque " + conf + " por um arquivo de texto."
+
+def roda(args, entrada):
+    p = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+    try:
+        saida, erro = p.communicate(entrada, timeout=5)
+        return p.returncode, saida.decode("utf-8", "replace"), erro.decode("utf-8", "replace")
+    except subprocess.TimeoutExpired:
+        os.killpg(p.pid, signal.SIGKILL)
+        p.wait()
+        return "timeout", "", ""
+
+cod, saida, _ = roda(["bash", hook, "--conf"], b"")
+if cod == 2 and saida == aviso + "\n":
+    print("OK --conf com fifo na conf: sai 2 e uma linha com o aviso")
+else:
+    print("FALHA --conf com fifo na conf: esperado saida 2 e a linha do aviso, veio saida %s e %r" % (cod, saida))
+
+cod, _, _ = roda(["bash", hook], json.dumps({"tool_name": "Bash", "tool_input": {"command": "ls"}}).encode("utf-8"))
+if cod == 0:
+    print("OK hook com ls e fifo na conf: sai 0 no teto")
+else:
+    print("FALHA hook com ls e fifo na conf: esperado saida 0 no teto, veio %s" % (cod,))
+
+cod, _, erro = roda(["bash", hook], json.dumps({"tool_name": "Bash", "tool_input": {"command": "php artisan migrate"}}).encode("utf-8"))
+if cod == 2 and "safety-net.conf não é um arquivo comum" in erro:
+    print("OK hook com migrate e fifo na conf: sai 2 no teto, com o aviso")
+else:
+    print("FALHA hook com migrate e fifo na conf: esperado saida 2 com o aviso, veio %s e %r" % (cod, erro[:300]))
+')"
+rm -f "$CONF"
+ok_fifo="$(printf '%s\n' "$fifo_saida" | grep -c '^OK ')"
+PASSOU=$((PASSOU + ok_fifo))
+if [ "$ok_fifo" -ne 3 ]; then
+    FALHOU=$((FALHOU + 3 - ok_fifo))
+    FALHAS="$FALHAS$(printf '%s\n' "$fifo_saida" | grep '^FALHA ' | sed 's/^/  /')
+  fifo na conf: $((3 - ok_fifo)) de 3 conferencias sem OK (pendurou no teto ou nao rodou)
+"
+fi
 if [ "$(id -u)" != 0 ]; then
     printf 'BANCO_NASCE_DE_MIGRATION=1\n' > "$CONF"
     chmod 000 "$CONF"
