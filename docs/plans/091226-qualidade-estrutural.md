@@ -448,7 +448,7 @@ parada: a tarefa que muda o que o usuário recebe termina com o provas/pacote.py
 - executor: mecanico
 - decidir: -
 
-### T-1905 — O main do atualizar em funções por fase [pendente]
+### T-1905 — O main do atualizar em funções por fase [concluida]
 - refs: AC-1905
 - depende: T-1902, T-1903
 - motivo_depende: ordem D1: a refatoração do caminho do usuário depois das do validador e do portão (nível 2)
@@ -751,3 +751,4 @@ Ao dono: nada aberto (as QF-001 a QF-009 estão respondidas). Para ele saber: a 
 Antes da etapa 1, com a 1.6.1 já lançada, o condutor cria `## Não lançado` no topo do `CHANGELOG.md`, se ela não existir; as tarefas escrevem ali.
 
 - Etapa 1 em 11/12/2026, pela `etapa`, as três tarefas no `mecanico`, sem subida: T-1900 (f646462), T-1902 (09efc1c) e T-1903 (este commit). Portão `sh testar.sh` verde: 101 harnesses. `ci: sem run (23e1701)`. A linha de base do shellcheck no HEAD de hoje tem 99 avisos em 92 arquivos (o AC-1900 diz 100, medido em 5999cbd). O CI segue com `sh testar.sh` sem `-v`: a rodada verde no log do CI passa a ser só o resumo.
+- Etapa 2 em 11/12/2026, pela `etapa`, as três tarefas no `mecanico`, sem subida: T-1901 (2638165), T-1904 (fa61999) e T-1905 (este commit). Portão `sh testar.sh` verde: 102 harnesses. `ci: sem run (1026b82)`. A linha de base do shellcheck tem agora 96 avisos (as três entradas saíram à mão, sem shellcheck local; a confirmação de que nada novo entrou é do CI, D4). O `main` do atualizar virou 12 funções por fase (o patch dizia dez e define 12); a única linha nova desde 5999cbd, a `gravacao.gravar_texto` da T-1812, foi levada junto; o `provas/pacote.py` deu 18 de 18 cenários iguais byte a byte.

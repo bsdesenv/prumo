@@ -851,6 +851,17 @@ c("terminal: o --trocar de uma peca, as outras perguntam", para_o_terminal,
                                            ("Apagar spec/_fontes/fx/velho.txt", b"\x1b[B\r")])])
 c("terminal: o --escolhas, sem mudar nada, e o diagnostico depois", estados, [p("--escolhas", roteiro=[ESCOLHAS])],
   ve=("Mudar alguma escolha anterior",))
+INSTALAR_FALSO = ("import json, os, sys\n"
+                  "p = sys.argv[sys.argv.index('--projeto') + 1]\n"
+                  "f = os.path.join(p, 'spec', '_fontes', 'kit.json')\n"
+                  "d = json.load(open(f))\n"
+                  "d['git'] = {'ignorar': True}\n"
+                  "open(f, 'w').write(json.dumps(d))\n"
+                  "print('instalar falso:', ' '.join(a for a in sys.argv[1:] if a.startswith('--')))\n")
+c("terminal: o --escolhas respondido sim reabre pelo instalar, e a linha de escolhas le o kit.json novo",
+  para_o_terminal, [p("--escolhas", roteiro=[("Mudar alguma escolha anterior", b"\x1b[B\r")])],
+  kit=lambda k, f: escrever(os.path.join(k, "instalar.py"), INSTALAR_FALSO),
+  ve=("instalar falso: --projeto --reconfigurar --pelo-atualizar", "ignorar sim"))
 c("terminal: o projeto em dia e o fim do fio", dia_completo, [p("--aplicar", roteiro=[ESCOLHAS]), p(roteiro=[])],
   ve=("Projeto conferido",))
 c("terminal: o kit sujo recusa no fio", dia_completo, [p("--aplicar", roteiro=[ESCOLHAS])],
