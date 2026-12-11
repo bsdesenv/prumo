@@ -354,14 +354,15 @@ done
 tamanho=$(wc -c < "$TARBALL" | tr -d ' ')
 # O historico/ guarda os blobs de todo commit, para a base de quem adaptou a partir
 # de um clone fora de tag (gerar-historico.py) e cresce a cada commit de peça; a
-# mudança que o faz parar de crescer é plano próprio.
-limite=$((3 * 1024 * 1024))
+# cresce a cada commit de peça. O candidato "o historico/ que para de crescer" (texto só nas tags ou
+# diferenças entre versões), registrado como candidato em docs/plans/README.md, é plano próprio.
+limite=$((4 * 1024 * 1024))
 if [ "$tamanho" -lt "$limite" ]; then
   r=0
 else
   r=1
 fi
-conferir "tarball abaixo de 3 MB ($tamanho bytes)" 0 "$r"
+conferir "tarball abaixo de 4 MB ($tamanho bytes)" 0 "$r"
 
 objetos_esperados=$(sed -n '3p' "$T/contagens.txt")
 objetos_tarball=$(grep -c '^historico/objetos/' "$T/lista.txt")
