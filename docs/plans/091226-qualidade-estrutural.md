@@ -412,7 +412,7 @@ parada: a tarefa que muda o que o usuário recebe termina com o provas/pacote.py
 - executor: mecanico
 - decidir: -
 
-### T-1902 — trim e overlap uma vez só no verificar-plano [pendente]
+### T-1902 — trim e overlap uma vez só no verificar-plano [concluida]
 - refs: AC-1902
 - depende: -
 - escreve: pecas/scripts/verificar-plano.sh
