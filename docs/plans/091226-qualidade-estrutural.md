@@ -740,6 +740,13 @@ Aceitos: os CORRIGE dos tamanhos do `etapa.md` e do `## Não lançado` (itens 1 
 NOTA, sem ação: sem conflito de `escreve` com os planos 101226-ambiente-fora-do-repositorio e 111226-parecer-de-consumo.
 Rebatidos: nenhum.
 Ao dono: nada aberto (as QF-001 a QF-009 estão respondidas). Para ele saber: a QF-007 (b) foi entregue pelo reconfigurar de hoje (`--reconfigurar --opcional`), sem o `--trazer` e sem a tela nova do texto da opção, porque com a QF-008 (b) nenhuma instância ficou opcional (D12); o `--trazer` volta se o dono pedir.
+Rodada do painel sobre o diff (11/12/2026, depois da etapa 8), sobre os commits das tarefas concluídas de cada lente; a T-1919 e a T-1920 ficam fora, pendentes:
+Painel: `painel: 2 juízes · coerência e execução (T-1918, T-1919, T-1921, T-1914, T-1915, T-1920, T-1909, T-1911, T-1913, T-1912, T-1917) · trava e segurança (T-1900, T-1901, T-1902, T-1907, T-1918, T-1908, T-1921, T-1916, T-1920, T-1910)`
+trava e segurança · juiz-forte (autor no médio e no barato) · 0 BLOQUEIA, 0 CORRIGE, 1 NOTA · fecha
+coerência e execução · juiz-forte (autor no médio e no barato) · 0 BLOQUEIA, 0 CORRIGE, 2 NOTA · fecha
+Aceitos: nenhum para corrigir. As três NOTA ficam registradas, sem ação nesta fase: a `docs/` vazia que já existia antes da instalação sai junto com a `docs/plans` do kit (`instalador/remocao.py:330-334`; o git não rastreia pasta vazia, e o limite foi aceito pela T-1917); o título da seção tem de ser exatamente `NÃO CONFERIDO` (`pecas/scripts/verificar-plano.sh:810`), e o "item fechado diz a prova" é só formato.
+Rebatidos: a NOTA da trava (`instalador/remocao.py:254-285`, T-1916): reproduzida (instalar pelo recomendado, editar a `trava-escrita.py`, remover: o `settings.json` sai e a trava editada fica sem fiação), mas o remover diz da trava editada "apague à mão", e manter ligada uma trava num projeto de onde o kit saiu seria a anomalia; nada do projeto se perde. Vai à sessão como ponto de decisão.
+Ao dono: a NOTA rebatida da trava (se o `settings.json` deve segurar a fiação do hook editado, como já segura a do plugin editado).
 
 ## Comunicados
 
