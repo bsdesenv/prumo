@@ -21,6 +21,12 @@ export LC_ALL
 
 AQUI=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 SCRIPTS=$(CDPATH= cd -- "$AQUI/.." && pwd -P)
+[ -f "$AQUI/comum.sh" ] || {
+  echo "registro.sh: falta o comum.sh ao lado dele; atualize o prumo por inteiro." >&2
+  exit 2
+}
+# shellcheck source=comum.sh
+. "$AQUI/comum.sh"
 VALIDADOR="$SCRIPTS/verificar-plano.sh"
 TMP=""
 trap '[ -n "$TMP" ] && rm -rf "$TMP"' EXIT
@@ -84,11 +90,7 @@ case $REG in
 esac
 
 # `integracao:` do convencoes.md (padrão desenv).
-INTEG=""
-if [ -f "$RAIZ/spec/convencoes.md" ]; then
-  INTEG=$(awk '/^integracao:/ { sub(/^integracao:[ \t]*/, ""); sub(/[ \t\r]+$/, ""); print; exit }' "$RAIZ/spec/convencoes.md")
-fi
-{ [ -n "$INTEG" ] && [ "$INTEG" != "-" ]; } || INTEG=desenv
+INTEG=$(integracao_de "$RAIZ")
 
 # Argumento do plano, já resolvido contra o diretório de quem chamou (antes do cd).
 arg_plano=""

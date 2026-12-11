@@ -793,6 +793,29 @@ saida=$(frentes "$R" faixa)
 confere faixa-integracao-padrao 1 "$?"
 confere faixa-integracao-padrao "$(m_da src/relatorio/extra.ts "$P.2" "$P" T-003)" "$saida"
 
+# ---- faixa-integracao-neutra: `-` e linha sem valor valem desenv, como sem a linha ----
+for v in traco vazio; do
+  R=$T/g3-$v
+  montar "$R"
+  git -C "$R" push -q origin HEAD:refs/heads/main 2> /dev/null
+  case $v in
+    traco) printf '## Commit e release\n\nintegracao: -\n' > "$R/spec/convencoes.md" ;;
+    vazio) printf '## Commit e release\n\nintegracao:\n' > "$R/spec/convencoes.md" ;;
+  esac
+  frentes "$R" frente "$P" 1 > /dev/null
+  commit_de "$R" "T-003 relatório" src/relatorio/relatorio.ts
+  git -C "$R" push -q origin HEAD:refs/heads/desenv 2> /dev/null
+  git -C "$R" fetch -q origin 2> /dev/null
+  git -C "$R" branch -q --set-upstream-to=origin/main > /dev/null 2>&1
+  saida=$(frentes "$R" faixa)
+  confere "faixa-integracao-neutra-$v" 0 "$?"
+  confere "faixa-integracao-neutra-$v" "" "$saida"
+  commit_de "$R" "T-003 de novo" src/relatorio/extra.ts
+  saida=$(frentes "$R" faixa)
+  confere "faixa-integracao-neutra-$v" 1 "$?"
+  confere "faixa-integracao-neutra-$v" "$(m_da src/relatorio/extra.ts "$P.2" "$P" T-003)" "$saida"
+done
+
 # ---- faixa-desenv-atrasada: a branch sem upstream, com a desenv local atrasada, não pega o integrado ----
 R=$T/h1
 montar "$R"

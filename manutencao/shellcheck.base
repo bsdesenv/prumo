@@ -30,7 +30,6 @@ pecas/scripts/frentes/frentes.test.sh	SC2034	7bd7e9bb0949
 pecas/scripts/frentes/indice.sh	SC1007	0bff4ea85fa9
 pecas/scripts/frentes/indice.sh	SC1007	12a74338bc00
 pecas/scripts/frentes/indice.sh	SC1007	4a8f918024c3
-pecas/scripts/frentes/indice.sh	SC2034	9340bdcac46f
 pecas/scripts/frentes/indice.test.sh	SC1007	202dc7c8460f
 pecas/scripts/frentes/indice.test.sh	SC1007	b78776e5d75e
 pecas/scripts/frentes/indice.test.sh	SC1007	fdda78abee97

@@ -37,6 +37,12 @@ export LC_ALL
 
 AQUI=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 SCRIPTS=$(CDPATH= cd -- "$AQUI/.." && pwd -P)
+[ -f "$AQUI/comum.sh" ] || {
+  echo "indice.sh: falta o comum.sh ao lado dele; atualize o prumo por inteiro." >&2
+  exit 2
+}
+# shellcheck source=comum.sh
+. "$AQUI/comum.sh"
 VALIDADOR="$SCRIPTS/verificar-plano.sh"
 CASCA="$SCRIPTS/frentes.sh"
 TMP=""
@@ -54,13 +60,9 @@ preparar() {
   RAIZ=$(git rev-parse --show-toplevel 2> /dev/null) && RAIZ=$(CDPATH= cd -- "$RAIZ" && pwd -P) || exit 0
   cd "$RAIZ" || exit 0
   TMP=$(mktemp -d "${TMPDIR:-/tmp}/prumo-indice.XXXXXX") || exit 1
-  # `integracao:` do convencoes.md (padrão desenv; `-` vale como sem a linha).
-  v=""
-  if [ -f "$RAIZ/spec/convencoes.md" ]; then
-    v=$(awk '/^integracao:/ { sub(/^integracao:[ \t]*/, ""); sub(/[ \t\r]+$/, ""); print; exit }' "$RAIZ/spec/convencoes.md")
-  fi
-  { [ -n "$v" ] && [ "$v" != "-" ]; } || v=desenv
-  INTEG=$v
+  # INTEG é lido por quem carrega este arquivo (faixa.sh, ci.sh, pode-sair.sh).
+  # shellcheck disable=SC2034
+  INTEG=$(integracao_de "$RAIZ")
 }
 
 # O caminho de uma entrada do git deste checkout (por worktree), sempre absoluto.

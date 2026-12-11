@@ -686,6 +686,20 @@ gera_com_integ master
 sed 's/master/main/g' "$T/integ/$PASTA/frente-1/prompt.md" > "$T/prompt-master-main.md"
 if cmp -s "$T/prompt-master-main.md" "$T/prompt-main.md"; then ok; else falha molde-integracao-main "o master normalizado não dá o byte do main"; fi
 
+# `-`, linha sem valor, outra linha e sem o arquivo valem desenv: o mesmo byte do prompt de desenv.
+for v in "-" ""; do
+  gera_com_integ "$v"
+  if cmp -s "$T/prompt-desenv.md" "$T/integ/$PASTA/frente-1/prompt.md"; then ok; else falha integracao-neutra "integracao: '$v' não deu o byte do desenv"; fi
+done
+gera_com_integ desenv
+printf '## Commit e release\n\nci: verde\n' > "$T/integ/spec/convencoes.md"
+frentes "$T/integ" prompts "$P" > /dev/null
+if cmp -s "$T/prompt-desenv.md" "$T/integ/$PASTA/frente-1/prompt.md"; then ok; else falha integracao-neutra "a outra linha não deu o byte do desenv"; fi
+gera_com_integ desenv
+rm -f "$T/integ/spec/convencoes.md"
+frentes "$T/integ" prompts "$P" > /dev/null
+if cmp -s "$T/prompt-desenv.md" "$T/integ/$PASTA/frente-1/prompt.md"; then ok; else falha integracao-neutra "sem o arquivo não deu o byte do desenv"; fi
+
 # ---- plano-ignorado e conferir-plano-ignorado: o plano, ou só a pasta, fora do git ----
 for ign in "docs/plans/$P.md" "docs/plans/$P/"; do
   R=$T/ignorado

@@ -32,6 +32,12 @@ export LC_ALL
 
 AQUI=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 SCRIPTS=$(CDPATH= cd -- "$AQUI/.." && pwd -P)
+[ -f "$AQUI/comum.sh" ] || {
+  echo "prompts.sh: falta o comum.sh ao lado dele; atualize o prumo por inteiro." >&2
+  exit 2
+}
+# shellcheck source=comum.sh
+. "$AQUI/comum.sh"
 VALIDADOR="$SCRIPTS/verificar-plano.sh"
 TMP=""
 trap '[ -n "$TMP" ] && rm -rf "$TMP"' EXIT
@@ -95,22 +101,11 @@ case $alvo in
 esac
 cd "$RAIZ" || exit 1
 
-# Caminho a partir da raiz, quando o arquivo está sob ela.
-rel() {
-  case $1 in
-    "$RAIZ"/*) printf '%s' "${1#"$RAIZ"/}" ;;
-    *) printf '%s' "$1" ;;
-  esac
-}
 FRENTES_REL=$(rel "$SCRIPTS/frentes.sh")
 VALIDADOR_REL=$(rel "$VALIDADOR")
 
 # `integracao:` do convencoes.md (padrão desenv).
-INTEG=""
-if [ -f "$RAIZ/spec/convencoes.md" ]; then
-  INTEG=$(awk '/^integracao:/ { sub(/^integracao:[ \t]*/, ""); sub(/[ \t\r]+$/, ""); print; exit }' "$RAIZ/spec/convencoes.md")
-fi
-{ [ -n "$INTEG" ] && [ "$INTEG" != "-" ]; } || INTEG=desenv
+INTEG=$(integracao_de "$RAIZ")
 
 # Acha o plano pelo nome (docs/plans/<nome>.md ou spec/features/<nome>.md); vazio se não existe.
 achar_plano() {

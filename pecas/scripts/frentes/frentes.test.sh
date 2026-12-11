@@ -510,6 +510,29 @@ confere comunicar-com-ref-main 0 "$?"
 frentes "$R" comunicar --fechado "C-051226-1000-$P.2" "com a main" > /dev/null
 confere comunicar-com-ref-main 0 "$?"
 
+# ---- comunicar-integracao-neutra: `-`, linha sem valor, outra linha e sem o arquivo valem desenv ----
+for v in traco vazio outra sem; do
+  R=$T/c11-$v
+  novo_repo "$R" Ana
+  SEMENTE="- **C-051226-1000-$P.2 → $P.1:** @abc1234 semente"
+  vivo 2 pendente pendente pendente > "$R/docs/plans/$P.md"
+  SEMENTE=""
+  mkdir -p "$R/spec"
+  case $v in
+    traco) printf '## Commit e release\n\nintegracao: -\n' > "$R/spec/convencoes.md" ;;
+    vazio) printf '## Commit e release\n\nintegracao:\n' > "$R/spec/convencoes.md" ;;
+    outra) printf '## Commit e release\n\nci: verde\n' > "$R/spec/convencoes.md" ;;
+  esac
+  commitar "$R" "plano"
+  frentes "$R" frente "$P" 1 > /dev/null
+  PRUMO_AGORA=$AG
+  origin_de "$R"
+  frentes "$R" comunicar "$P.2" "com a desenv" > /dev/null
+  confere "comunicar-integracao-neutra-$v" 0 "$?"
+  frentes "$R" comunicar --mesmo "C-051226-1000-$P.2" "com a desenv" > /dev/null
+  confere "comunicar-integracao-neutra-$v" 0 "$?"
+done
+
 # ---- comunicar-relogio: sem PRUMO_AGORA o id vem do relógio da máquina ----
 R=$T/c12
 montar "$R" 2

@@ -41,6 +41,12 @@ export GIT_TERMINAL_PROMPT
 
 AQUI=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 SCRIPTS=$(CDPATH= cd -- "$AQUI/.." && pwd -P)
+[ -f "$AQUI/comum.sh" ] || {
+  echo "assumir.sh: falta o comum.sh ao lado dele; atualize o prumo por inteiro." >&2
+  exit 2
+}
+# shellcheck source=comum.sh
+. "$AQUI/comum.sh"
 VALIDADOR="$SCRIPTS/verificar-plano.sh"
 CASCA="$SCRIPTS/frentes.sh"
 TMP=""
@@ -125,11 +131,7 @@ TMP=$(mktemp -d "${TMPDIR:-/tmp}/prumo-assumir.XXXXXX") || exit 1
 TMP=$(CDPATH= cd -- "$TMP" && pwd -P)
 
 # A branch de integração: `integracao:` do convencoes.md (padrão desenv).
-INTEG=""
-if [ -f "$RAIZ/spec/convencoes.md" ]; then
-  INTEG=$(awk '/^integracao:/ { sub(/^integracao:[ \t]*/, ""); sub(/[ \t\r]+$/, ""); print; exit }' "$RAIZ/spec/convencoes.md")
-fi
-{ [ -n "$INTEG" ] && [ "$INTEG" != "-" ]; } || INTEG=desenv
+INTEG=$(integracao_de "$RAIZ")
 
 # Onde os scripts moram a partir da raiz (spec/_fontes, ou pecas/scripts no kit). Vazio quando estão
 # fora do repositório: então o gerador usa os de fora, e o caminho sai absoluto.

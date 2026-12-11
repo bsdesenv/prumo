@@ -22,6 +22,12 @@ export LC_ALL
 
 AQUI=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 SCRIPTS=$(CDPATH= cd -- "$AQUI/.." && pwd -P)
+[ -f "$AQUI/comum.sh" ] || {
+  echo "readme.sh: falta o comum.sh ao lado dele; atualize o prumo por inteiro." >&2
+  exit 2
+}
+# shellcheck source=comum.sh
+. "$AQUI/comum.sh"
 VALIDADOR="$SCRIPTS/verificar-plano.sh"
 TMP=""
 trap '[ -n "$TMP" ] && rm -rf "$TMP"' EXIT
@@ -47,13 +53,6 @@ fi
 
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/prumo-readme.XXXXXX") || exit 1
 
-# Caminho a partir da raiz, quando o arquivo está sob ela.
-rel() {
-  case $1 in
-    "$RAIZ"/*) printf '%s' "${1#"$RAIZ"/}" ;;
-    *) printf '%s' "$1" ;;
-  esac
-}
 FRENTES_REL=$(rel "$SCRIPTS/frentes.sh")
 PLANO_REL=$(rel "$PLANO_ABS")
 PLANO=$(basename -- "$PLANO_ABS")

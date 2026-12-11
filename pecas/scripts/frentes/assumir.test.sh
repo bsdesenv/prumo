@@ -580,6 +580,25 @@ confere integracao-main "$(git -C "$O" rev-parse refs/heads/desenv)" "$antes"
 confere integracao-main "$wts" "$(wts_de "$C")"
 confere integracao-main "" "$(vazio_tmp)"
 
+# ---- integracao-neutra: `-`, linha sem valor e outra linha valem desenv (a main existe e não é usada) ----
+for v in traco vazio outra; do
+  caso "integ-$v" Ana ana@exemplo.test
+  git -C "$O" branch main desenv
+  mkdir -p "$C/spec"
+  case $v in
+    traco) printf '## Commit e release\n\nintegracao: -\n' ;;
+    vazio) printf '## Commit e release\n\nintegracao:\n' ;;
+    outra) printf '## Commit e release\n\nci: verde\n' ;;
+  esac > "$C/spec/convencoes.md"
+  antes=$(sha_de "$O")
+  antes_main=$(git -C "$O" rev-parse refs/heads/main)
+  saida=$(assumir "$C" "$P.1")
+  confere "integracao-neutra-$v" 0 "$?"
+  contem "integracao-neutra-$v" "# Prompt da frente $P.1" "$saida"
+  confere "integracao-neutra-$v" 1 "$(git -C "$O" rev-list --count "$antes..$(sha_de "$O")")"
+  confere "integracao-neutra-$v" "$antes_main" "$(git -C "$O" rev-parse refs/heads/main)"
+done
+
 # ---- hook-em-pasta-ignorada: os hooks do checkout principal valem no worktree temporário ----
 caso hookpasta Ana ana@exemplo.test
 mkdir -p "$C/hooks-locais"

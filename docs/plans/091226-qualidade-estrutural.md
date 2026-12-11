@@ -461,7 +461,7 @@ parada: a tarefa que muda o que o usuário recebe termina com o provas/pacote.py
 - executor: mecanico
 - decidir: -
 
-### T-1906 — A branch de integração e o rel numa biblioteca só [pendente]
+### T-1906 — A branch de integração e o rel numa biblioteca só [concluida]
 - refs: AC-1906
 - depende: T-1901
 - escreve: pecas/scripts/frentes/comum.sh, pecas/scripts/frentes/comum.test.sh, pecas/scripts/frentes/assumir.sh, pecas/scripts/frentes/assumir.test.sh, pecas/scripts/frentes/comunicados.sh, pecas/scripts/frentes/frentes.test.sh, pecas/scripts/frentes/indice.sh, pecas/scripts/frentes/indice.test.sh, pecas/scripts/frentes/prompts.sh, pecas/scripts/frentes/prompts.test.sh, pecas/scripts/frentes/readme.sh, pecas/scripts/frentes/registro.sh, pecas/scripts/frentes/registro.test.sh

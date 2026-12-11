@@ -31,6 +31,12 @@ export LC_ALL
 
 AQUI=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 SCRIPTS=$(CDPATH= cd -- "$AQUI/.." && pwd -P)
+[ -f "$AQUI/comum.sh" ] || {
+  echo "comunicados.sh: falta o comum.sh ao lado dele; atualize o prumo por inteiro." >&2
+  exit 2
+}
+# shellcheck source=comum.sh
+. "$AQUI/comum.sh"
 VALIDADOR="$SCRIPTS/verificar-plano.sh"
 CASCA="$SCRIPTS/frentes.sh"
 TMP=""
@@ -101,11 +107,7 @@ esac
 DATA="$(printf '%s' "$AGORA" | cut -c1-2)/$(printf '%s' "$AGORA" | cut -c3-4)/20$(printf '%s' "$AGORA" | cut -c5-6)"
 
 # A branch de integração: `integracao:` do convencoes.md (padrão desenv).
-INTEG=""
-if [ -f "$RAIZ/spec/convencoes.md" ]; then
-  INTEG=$(awk '/^integracao:/ { sub(/^integracao:[ \t]*/, ""); sub(/[ \t\r]+$/, ""); print; exit }' "$RAIZ/spec/convencoes.md")
-fi
-{ [ -n "$INTEG" ] && [ "$INTEG" != "-" ]; } || INTEG=desenv
+INTEG=$(integracao_de "$RAIZ")
 
 # ---- a frente da sessão, pelo frentes.sh frente (item 3 de ## Contratos) ----
 R_PLANO=""

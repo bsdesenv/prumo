@@ -340,6 +340,26 @@ confere registro-de-ex-dono-main "frente $P.1 está com Ana" "$saida"
 frentes "$R" frente > /dev/null
 confere registro-de-ex-dono-main 1 "$?"
 
+# ---- registro-de-ex-dono-neutra: `-`, linha sem valor, outra linha e sem o arquivo valem desenv ----
+for v in traco vazio outra sem; do
+  R=$T/r10-$v
+  novo_repo "$R" Caio
+  mkdir -p "$R/spec"
+  case $v in
+    traco) printf '## Commit e release\n\nintegracao: -\n' > "$R/spec/convencoes.md" ;;
+    vazio) printf '## Commit e release\n\nintegracao:\n' > "$R/spec/convencoes.md" ;;
+    outra) printf '## Commit e release\n\nci: verde\n' > "$R/spec/convencoes.md" ;;
+  esac
+  plano_md 2 pendente pendente pendente Ana > "$R/docs/plans/$P.md"
+  commitar "$R" "plano com Ana"
+  git init -q --bare "$T/origin-r10-$v.git"
+  git -C "$R" remote add origin "$T/origin-r10-$v.git"
+  git -C "$R" push -q origin HEAD:refs/heads/desenv 2> /dev/null
+  git -C "$R" fetch -q origin 2> /dev/null
+  saida=$(frentes "$R" frente "$P" 1)
+  confere "registro-de-ex-dono-neutra-$v" "frente $P.1 está com Ana" "$saida"
+done
+
 # ---- a marca lido sobrevive a regravar a mesma frente ----
 R=$T/r8
 novo_repo "$R" Ana
