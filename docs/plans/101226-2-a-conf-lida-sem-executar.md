@@ -1,6 +1,6 @@
 # A trava que não passa calada: várias linhas, o psql, a regra que falha e a conf lida como dado
 
-> 10/12/2026 · kit `prumo` · arquivo vivo · status: aprovado · devs: 1 ·
+> 10/12/2026 · kit `prumo` · arquivo vivo · status: concluído em 11/12/2026; CI verde nas três pernas; a 1.6.1 (versão, tag e publicação) é do dono · devs: 1 ·
 > Nasce do pedido do dono em 10/12/2026: "plano para a safety-net.conf ser lida sem executar". Reescrito no mesmo dia, depois que dois juízes reprovaram o primeiro desenho e acharam um furo maior (`## Conferência`). O dono aprovou o desenho novo e a execução até os testes ficarem verdes, sem publicar.
 > Provas em `101226-2-a-conf-lida-sem-executar/provas/`. `conf.sh`, `encadeado.py` e `stacks.py` rodam da raiz do kit; os `.txt` são as saídas em ad24219.
 
