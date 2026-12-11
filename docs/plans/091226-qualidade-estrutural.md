@@ -436,7 +436,7 @@ parada: a tarefa que muda o que o usuário recebe termina com o provas/pacote.py
 - executor: mecanico
 - decidir: -
 
-### T-1904 — A falha do portão diz o código de saída [pendente]
+### T-1904 — A falha do portão diz o código de saída [concluida]
 - refs: AC-1904
 - depende: T-1903
 - escreve: testar.sh, tests/testar-saida.test.sh

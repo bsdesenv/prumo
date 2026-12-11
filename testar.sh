@@ -30,6 +30,15 @@ if [ "${GITHUB_ACTIONS:-}" != true ]; then
   fi
 fi
 
+# codigo COD: o trecho da linha FALHA que diz como o harness saiu. Acima de 128, o código é 128 mais o sinal que matou.
+codigo() {
+  if [ "$1" -gt 128 ]; then
+    printf ' (código %s: morto pelo sinal %s)' "$1" "$(($1 - 128))"
+  else
+    printf ' (código %s)' "$1"
+  fi
+}
+
 ok=0
 falhas=""
 for t in $(git ls-files --cached --others --exclude-standard '*.test.py' '*.test.sh' '*.test.mjs'); do
@@ -38,17 +47,21 @@ for t in $(git ls-files --cached --others --exclude-standard '*.test.py' '*.test
     *.mjs) cmd=node ;;
     *) case $(head -1 "$t") in *bash*) cmd=bash ;; *) cmd=sh ;; esac ;;
   esac
-  saida=$($cmd "$t" 2>&1)
-  if [ $? -eq 0 ]; then
+  saida=$($cmd "$t" 2>&1); cod=$?
+  if [ "$cod" -eq 0 ]; then
     ok=$((ok + 1))
     [ "$VERBOSO" -eq 1 ] && printf 'ok     %s: %s\n' "$t" "$(printf '%s\n' "$saida" | grep . | tail -1)"
   else
     falhas="$falhas $t"
     # Os casos que falharam vêm antes do fim da saída: o harness que segue imprimindo os verdes
     # empurra a falha para fora das últimas linhas.
-    printf 'FALHA  %s\n' "$t"
-    printf '%s\n' "$saida" | grep -E 'FALHA|falhou|Traceback' | head -20 | sed 's/^/     ! /'
-    printf '%s\n' "$saida" | tail -15 | sed 's/^/       /'
+    printf 'FALHA  %s%s\n' "$t" "$(codigo "$cod")"
+    if [ -z "$saida" ]; then
+      echo "       (saída vazia)"
+    else
+      printf '%s\n' "$saida" | grep -E 'FALHA|falhou|Traceback' | head -20 | sed 's/^/     ! /'
+      printf '%s\n' "$saida" | tail -15 | sed 's/^/       /'
+    fi
   fi
 done
 
@@ -56,14 +69,18 @@ done
 # Entre lançamentos, a tag é a própria versão do package.json: pega só divergência de verdade; o publicar
 # roda o mesmo verificador com a tag real.
 VERSAO=$(python3 -I -c 'import json; print(json.load(open("package.json", encoding="utf-8"))["version"])' 2>/dev/null)
-saida=$(sh manutencao/verificar-versao.sh "v$VERSAO" 2>&1)
-if [ $? -eq 0 ]; then
+saida=$(sh manutencao/verificar-versao.sh "v$VERSAO" 2>&1); cod=$?
+if [ "$cod" -eq 0 ]; then
   ok=$((ok + 1))
   [ "$VERBOSO" -eq 1 ] && printf 'ok     manutencao/verificar-versao.sh: %s\n' "$saida"
 else
   falhas="$falhas manutencao/verificar-versao.sh"
-  printf 'FALHA  manutencao/verificar-versao.sh\n'
-  printf '%s\n' "$saida" | sed 's/^/     ! /'
+  printf 'FALHA  manutencao/verificar-versao.sh%s\n' "$(codigo "$cod")"
+  if [ -z "$saida" ]; then
+    echo "       (saída vazia)"
+  else
+    printf '%s\n' "$saida" | sed 's/^/     ! /'
+  fi
 fi
 
 if [ -n "$falhas" ]; then
