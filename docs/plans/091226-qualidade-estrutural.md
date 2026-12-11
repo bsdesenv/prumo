@@ -70,7 +70,7 @@ Nenhum.
 - **C2** · 7 · `testar.sh:45-47` · a falha do harness mostra as linhas com FALHA, falhou ou Traceback e as 15 últimas linhas, mas não o código de saída: o `frentes-cenario` falhou na rodada inteira com a saída vazia, e passa sozinho (133 ok em 11 s); o bloco não diz se o harness saiu com erro ou morreu por sinal. Prova: juiz C. Na rodada 2, 24 rodadas com 3 clones ao mesmo tempo ficaram verdes (`provas/rodada2.txt`): a falha não se repetiu. Cobre: T-1904 (o diagnóstico) e T-1919 (a causa).
 - **E2** · 1 · `pecas/scripts/verificar-entrega.sh:192-208` · o verificador cujo arquivo falta é pulado e a função volta 0: sem o `spec/_fontes/verificar-inventario.sh` (ou o `-documentacao`), o portão de entrega sai verde onde saía vermelho ("inventario pulado (sem ...)"). O pulo é de propósito para o opcional (`:188-191`), e vale também para o inventário. Prova: `provas/instancias-apagadas.txt` (S5, 1→0) e juiz E. Cobre: T-1920.
 - **E3** · 1 · `pecas/hooks/commit-msg:32` · chama o `spec-acompanha` sem conferir se existe (o `frente-trailer`, em `:27-29`, é conferido); sem ele, todo commit do projeto sai 1, e a pessoa vê só "spec/_fontes/hooks/commit-msg: 32: spec/_fontes/hooks/spec-acompanha: not found". Prova: `provas/instancias-apagadas.txt` (S3, 0→1) e juiz E. Cobre: T-1920.
-- **E5** · 8 · `pecas/claude/agents/etapa.md` e `pecas/opencode/agents/etapa.md` · o corpo (8855 e 8995 bytes) passa do orçamento padrão do `pecas/scripts/verificar-preambulo.sh` (5120, `:27`), que o `verificar-entrega` chama (`:83` e `:270`): com o opcional verificar-entrega ligado, o portão do projeto sai vermelho pelo agente do próprio kit. Prova: o verificar-preambulo sobre os agentes de `pecas/` dá as duas FALHA (`provas/instancias-apagadas.txt`) e juiz E. Cobre: T-1921.
+- **E5** · 8 · `pecas/claude/agents/etapa.md` e `pecas/opencode/agents/etapa.md` · o `etapa.md` (10057 e 10124 bytes, `wc -c`; a T-1809, ec56e67, somou a regra de orçamento) passa do orçamento padrão do `pecas/scripts/verificar-preambulo.sh` (5120, `:27`), que o `verificar-entrega` chama (`:83` e `:270`): com o opcional verificar-entrega ligado, o portão do projeto sai vermelho pelo agente do próprio kit. Prova: o verificar-preambulo sobre os agentes de `pecas/` dá as duas FALHA hoje (corpo de 9535 e 9675 bytes, sem o frontmatter; a prova de antes em `provas/instancias-apagadas.txt`) e juiz E. Cobre: T-1921.
 - **E7** · 1 · nenhuma peça · nenhuma peça do kit lê a lista NÃO CONFERIDO de um plano nem barra o fechamento com prova pendente: o `pode-sair.sh` olha o CI, os arquivos de outra frente e o CHANGELOG; o `verificar-plano.sh` calcula "concluido" pelo status (`:1225`); o `trava-aprovacao.py` só age no status aprovado (`:156`). A regra do dono (D10) fica sem guarda. Prova: `provas/rodada2.txt` e juiz E. Cobre: T-1918.
 
 ### Baixa
@@ -198,7 +198,7 @@ Verificação:
 
 - **Dado** que as três leituras são cópias, iguais no comportamento depois da T-1907
 - **Quando** a `pecas/claude/tabela_precos.py` vira a fonte, com uma peça no manifesto que requer `custo` ou `rodape`
-- **Então** os três consumidores leem pela peça; instalar, atualizar a partir da 1.4.1 e da 1.5.1 e remover dão os códigos e a sobra de hoje, com a peça nova a mais; e a peça sai quando os dois opcionais estão desligados
+- **Então** os três consumidores leem pela peça; instalar, atualizar a partir da 1.4.1, da 1.5.1 e da 1.6.0 e remover dão os códigos e a sobra de hoje, com a peça nova a mais; e a peça sai quando os dois opcionais estão desligados
 
 Verificação:
 1. `python3 tests/precos.test.py`
@@ -333,7 +333,7 @@ Verificação:
 
 #### AC-1921 — Os agentes do kit cabem no orçamento do preâmbulo
 
-- **Dado** que o corpo do `etapa.md` do kit (8855 e 8995 bytes) passa do orçamento padrão do `verificar-preambulo` (5120), que o `verificar-entrega` chama (E5)
+- **Dado** que o corpo do `etapa.md` do kit (10057 e 10124 bytes no arquivo; o verificador mede 9535 e 9675 sem o frontmatter) passa do orçamento padrão do `verificar-preambulo` (5120), que o `verificar-entrega` chama (E5)
 - **Quando** o verificador roda sobre os agentes que o kit instala
 - **Então** sai 0 numa instalação nova, com um caso no teste do preâmbulo que roda sobre os agentes de `pecas/` e fica vermelho com o `etapa.md` de hoje; e o que acontece com quem já tem o `etapa.md` antigo (instância, que o atualizar não troca) fica escrito na tarefa e no CHANGELOG
 
@@ -455,7 +455,7 @@ parada: a tarefa que muda o que o usuário recebe termina com o provas/pacote.py
 - escreve: atualizar.py, tests/atualizar-caracterizacao.test.py
 - possui: -
 - le: -
-- contexto: atualizar.py:182-453; provas/srp-atualizar.patch (dez funções por fase e o caso do --escolhas); provas/pacote.py (os 18 cenários; `comparar` entre ANTES e DEPOIS); o 091226 muda o atualizar.py na T-1812 (a gravação do kit.json dentro do main): reancorar (D3)
+- contexto: atualizar.py:183-453; provas/srp-atualizar.patch (dez funções por fase e o caso do --escolhas); provas/pacote.py (os 18 cenários; `comparar` entre ANTES e DEPOIS); o 091226 muda o atualizar.py na T-1812 (a gravação do kit.json dentro do main): reancorar (D3)
 - prova: o caso do --escolhas passa no código de antes e no de depois e fica vermelho num mutante; provas/pacote.py dá os 18 cenários iguais
 - verifica: python3 tests/atualizar-caracterizacao.test.py && python3 tests/atualizar.test.py && python3 tests/atualizar-ajustes.test.py
 - executor: mecanico
@@ -480,7 +480,7 @@ parada: a tarefa que muda o que o usuário recebe termina com o provas/pacote.py
 - escreve: pecas/claude/hooks/aviso-contexto.py, pecas/claude/medir-consumo.py, tests/precos.test.py
 - possui: -
 - le: -
-- contexto: pecas/claude/hooks/aviso-contexto.py:43-56 e pecas/claude/medir-consumo.py:67-80 pegam uma tupla de exceções; pecas/claude/statusline.py:37-47 pega Exception; o medidor avisa no stderr (medir-consumo.py:78-80); o 091226 muda o aviso-contexto.py (T-1814, T-1822) e o medir-consumo.py (T-1815): reancorar (D3)
+- contexto: pecas/claude/hooks/aviso-contexto.py:43-56 e pecas/claude/medir-consumo.py:68-81 pegam uma tupla de exceções; pecas/claude/statusline.py:37-47 pega Exception; o medidor avisa no stderr (medir-consumo.py:79-81); o 091226 muda o aviso-contexto.py (T-1814, T-1822) e o medir-consumo.py (T-1815): reancorar (D3)
 - prova: com a gravação de 400 dígitos e com o JSON aninhado fundo, os três leem tabela vazia (vermelho antes no aviso-contexto e no medidor); com a tabela boa, os preços são os de hoje
 - verifica: python3 tests/precos.test.py && python3 pecas/claude/medir-consumo.test.py
 - executor: mecanico
@@ -493,7 +493,7 @@ parada: a tarefa que muda o que o usuário recebe termina com o provas/pacote.py
 - escreve: pecas/scripts/verificar-plano.sh, pecas/spec/SKILL.md, pecas/spec/templates/feature.md, pecas/scripts/verificar.test.sh, tests/skill-spec.test.py
 - possui: -
 - le: -
-- contexto: D10 e D11; provas/rodada2.txt (itens 4 e 5); pecas/spec/SKILL.md:110, cuja frase o tests/skill-spec.test.py:798 e :830-831 guarda como está (muda junto); pecas/scripts/verificar-plano.sh:1225, :1389-1396 e :1427-1430; pecas/spec/templates/feature.md:187; pecas/scripts/verificar.test.sh:613-625 (depois-espera-passa); a seção NÃO CONFERIDO deste plano é o primeiro caso real, e o formato é o dela: o item aberto fica na tabela (item, destino, prova que fecha), e o conferido sai da tabela para a linha "Conferido", com a prova; o plano que fechou antes da regra fica como a tarefa escolher, escrito no CHANGELOG; o 091226 muda o SKILL.md: reancorar (D3)
+- contexto: relê `pecas/spec/SKILL.md:110` antes de editar: o texto de hoje já diz que um plano ainda proposto passa e que a recusa só vem quando ele é aprovado; a tarefa concilia isso com o D11, e se o D11 já estiver cumprido no texto, a prova diz isso em vez de mexer. D10 e D11; provas/rodada2.txt (itens 4 e 5); pecas/spec/SKILL.md:110, cuja frase o tests/skill-spec.test.py:798 e :830-831 guarda como está (muda junto); pecas/scripts/verificar-plano.sh:1225, :1389-1396 e :1427-1430; pecas/spec/templates/feature.md:187; pecas/scripts/verificar.test.sh:613-625 (depois-espera-passa); a seção NÃO CONFERIDO deste plano é o primeiro caso real, e o formato é o dela: o item aberto fica na tabela (item, destino, prova que fecha), e o conferido sai da tabela para a linha "Conferido", com a prova; o plano que fechou antes da regra fica como a tarefa escolher, escrito no CHANGELOG; o 091226 muda o SKILL.md: reancorar (D3)
 - prova: o caso novo (plano com todas as tarefas concluídas e um item aberto no NÃO CONFERIDO) fica vermelho no validador de antes e verde depois; mutante: sem a checagem nova, o caso fica vermelho; o depois-espera-passa segue verde, e o SKILL.md diz o que ele guarda; provas/vp_diff.sh sem diferença nos planos de docs/plans fora dos que a regra nova alcança, listados; mudança de comportamento marcada no CHANGELOG
 - verifica: sh pecas/scripts/verificar.test.sh && python3 tests/skill-spec.test.py
 - executor: pleno
@@ -570,7 +570,7 @@ parada: a tarefa que muda o que o usuário recebe termina com o provas/pacote.py
 - escreve: instalador/remocao.py, instalador/acoes.py, pecas/claude/hooks/trava-escrita.py, pecas/claude/hooks/trava-frente.py, tests/remocao-sobras.test.py
 - possui: -
 - le: -
-- contexto: provas/remover-sobras.patch e provas/correcoes.txt (o settings.json é só do kit quando o resto, tirado o que é do kit, é o que a versão do kit no histórico deixa); instalador/remocao.py:86 e remover.py:76 (o __pycache__ pulado); a trava-escrita e a trava-frente só deixam de gravar bytecode: nenhuma regra de bloqueio muda; segue a QF-003; o 091226 muda o remocao.py (T-1813) e o acoes.py (T-1812): reancorar (D3)
+- contexto: provas/remover-sobras.patch e provas/correcoes.txt (o settings.json é só do kit quando o resto, tirado o que é do kit, é o que a versão do kit no histórico deixa); instalador/remocao.py:78 e remover.py:49 (o __pycache__ pulado); a trava-escrita e a trava-frente só deixam de gravar bytecode: nenhuma regra de bloqueio muda; segue a QF-003; o 091226 muda o remocao.py (T-1813) e o acoes.py (T-1812): reancorar (D3)
 - prova: o teste novo fica vermelho no código de antes, com os dois mutantes no próprio teste; provas/pacote.py, com --fixtures: a sobra de settings.json some nos 12 cenários atualizados, nenhum __pycache__ sobra e a suíte instalada do plugin do OpenCode passa; as suítes da trava-escrita e da trava-frente dão o resultado de antes
 - verifica: python3 tests/remocao-sobras.test.py && python3 tests/remocao.test.py && python3 pecas/claude/hooks/trava-escrita.test.py && python3 pecas/claude/hooks/prumo_frente/trava-frente.test.py
 - executor: mecanico
@@ -596,7 +596,7 @@ parada: a tarefa que muda o que o usuário recebe termina com o provas/pacote.py
 - escreve: pecas/claude/medir-consumo.py, pecas/claude/medir-consumo.test.py
 - possui: ResumoDoMedidor
 - le: -
-- contexto: pecas/claude/medir-consumo.py:910-1115 (resumir); os chamadores são o main do medidor e o pecas/claude/hooks/aviso-consumo.py:242, que pede meta_delegacao verdadeiro; o caso falso não tem teste; o 091226 muda o medidor na T-1815 (a linha SKILLS): reancorar (D3)
+- contexto: pecas/claude/medir-consumo.py:940-1147 (resumir); os chamadores são o main do medidor e o pecas/claude/hooks/aviso-consumo.py:242, que pede meta_delegacao verdadeiro; o caso falso não tem teste; o 091226 muda o medidor na T-1815 (a linha SKILLS): reancorar (D3)
 - prova: a caracterização entra antes (a saída do medidor sobre uma transcrição fixa, com meta_delegacao verdadeiro e falso) e passa antes e depois, byte a byte; o resumir segue com a mesma assinatura e o mesmo retorno; mutante: um campo trocado no cálculo deixa a caracterização vermelha
 - verifica: python3 pecas/claude/medir-consumo.test.py
 - executor: pleno
@@ -609,7 +609,7 @@ parada: a tarefa que muda o que o usuário recebe termina com o provas/pacote.py
 - escreve: instalar.py, tests/instalar-cli.test.py
 - possui: -
 - le: -
-- contexto: instalar.py:932-1058 (main: argumentos, conferência, perguntas, plano e execução; flags reconfigurar, simular, sem_perguntas, recomendado e pelo_atualizar); o padrão é o da T-1905; provas/pacote.py; o 091226 muda o instalar.py (T-1813) e o tests/instalar-cli.test.py (T-1814): reancorar (D3)
+- contexto: instalar.py:907-1033 (main: argumentos, conferência, perguntas, plano e execução; flags reconfigurar, simular, sem_perguntas, recomendado e pelo_atualizar); o padrão é o da T-1905; provas/pacote.py; o 091226 muda o instalar.py (T-1813) e o tests/instalar-cli.test.py (T-1814): reancorar (D3)
 - prova: cada flag do main tem caso antes da mudança, verde antes e depois; mutante: uma flag ignorada no main deixa o caso dela vermelho; provas/pacote.py dá os 18 cenários iguais
 - verifica: python3 tests/instalar.test.py && python3 tests/instalar-cli.test.py && sh tests/instalacao.test.sh
 - executor: pleno
@@ -622,8 +622,8 @@ parada: a tarefa que muda o que o usuário recebe termina com o provas/pacote.py
 - escreve: instalador/borda/settings.py, instalador/borda/projeto.py, instalador/borda/migracao.py, tests/atualizar-sem-escrita.test.py
 - possui: -
 - le: -
-- contexto: instalador/borda/settings.py:63 (acertar_allows), :129 (copiar_instancias), :146 (trocar_orfaos) e :217 (ligar_hooks); instalador/borda/projeto.py:40 (atribuicao); instalador/borda/migracao.py:78 (migrar_features); cada uma ramifica no aplicar; a função de hoje fica, com a mesma assinatura, como a composição da detecção e da aplicação, então os chamadores, o tests/settings.test.py e o tests/projeto.test.py não mudam; a T-1914 muda o copiar_instancias; o 091226 muda os três arquivos (T-1812, T-1813): reancorar (D3)
-- prova: o teste novo (o diagnóstico não muda nenhum byte de projetos da 1.4.1, da 1.5.1 e novos) entra antes e passa antes e depois; mutante: uma gravação no diagnóstico deixa o teste novo vermelho; provas/pacote.py dá os 18 cenários iguais
+- contexto: instalador/borda/settings.py:64 (acertar_allows), :129 (copiar_instancias), :146 (trocar_orfaos) e :216 (ligar_hooks); instalador/borda/projeto.py:42 (atribuicao); instalador/borda/migracao.py:79 (migrar_features); cada uma ramifica no aplicar; a função de hoje fica, com a mesma assinatura, como a composição da detecção e da aplicação, então os chamadores, o tests/settings.test.py e o tests/projeto.test.py não mudam; a T-1914 muda o copiar_instancias; o 091226 muda os três arquivos (T-1812, T-1813): reancorar (D3)
+- prova: o teste novo (o diagnóstico não muda nenhum byte de projetos da 1.4.1, da 1.5.1, da 1.6.0 e novos) entra antes e passa antes e depois; mutante: uma gravação no diagnóstico deixa o teste novo vermelho; provas/pacote.py dá os 18 cenários iguais
 - verifica: python3 tests/atualizar-sem-escrita.test.py && python3 tests/atualizar.test.py && python3 tests/atualizar-ajustes.test.py
 - executor: pleno
 - decidir: código não lido: o que cada uma das seis funções grava, para a detecção devolver a lista de mudanças sem gravar nada
@@ -672,7 +672,7 @@ Os harnesses, patches e relatos estão em `docs/plans/091226-qualidade-estrutura
 
 ### Pelo pacote (`provas/pacote.py`, `provas/pacote.txt`)
 
-`npm pack` do clone, e para cada runtime (claude, opencode e os dois) e perfil (mínimo e recomendado): instalação nova, e projetos da 1.4.1 e da 1.5.1 publicadas, atualizados pelo pacote novo, com o hook chamado como o `settings.json` manda e o remover no fim. ANTES: 18 cenários, os quatro achados A1, A4, A5 e A6; as suítes instaladas do safety-net passaram (443 e 322 casos). DEPOIS: o `main` do atualizar em fases dá os 18 iguais byte a byte (607 s); as fontes únicas de preços e de frentes mudam só os arquivos e contagens esperados; as instâncias e o remover mudam o que se esperava, marcado como mudança de comportamento.
+`npm pack` do clone, e para cada runtime (claude, opencode e os dois) e perfil (mínimo e recomendado): instalação nova, e projetos da 1.4.1, da 1.5.1 e da 1.6.0 publicadas, atualizados pelo pacote novo, com o hook chamado como o `settings.json` manda e o remover no fim. ANTES: 18 cenários, os quatro achados A1, A4, A5 e A6; as suítes instaladas do safety-net passaram (443 e 322 casos). DEPOIS: o `main` do atualizar em fases dá os 18 iguais byte a byte (607 s); as fontes únicas de preços e de frentes mudam só os arquivos e contagens esperados; as instâncias e o remover mudam o que se esperava, marcado como mudança de comportamento.
 
 ### Refatorações (`provas/refatoracoes.txt`)
 
@@ -737,8 +737,15 @@ Aceitos: todos (`provas/juizes.txt`, rodada 2). Rebatidos: nenhum.
 Rodada 3 (as respostas às QF-007, QF-008 e QF-009), só nas partes mudadas:
 coerência e execução · sonnet (autor no forte) · 0 BLOQUEIA, 3 CORRIGE, 3 NOTA
 Aceitos: todos (`provas/juizes.txt`, rodada 3). Rebatidos: nenhum.
+Rodada de direção (as correções do juiz de direção, em 11/12/2026), só nas partes mudadas:
+direção · juiz-medio · em 11/12/2026 · 0 BLOQUEIA, 3 CORRIGE, 3 NOTA
+Aceitos: os CORRIGE dos tamanhos do `etapa.md` e do `## Não lançado` (itens 1 e 2); o CORRIGE do índice, porque só um plano fica ativo por vez e o 101226-2 é fechado no índice antes da aprovação deste; e as notas da 1.6.0 na prova do pacote e do `SKILL.md:110` (itens 3 e 4).
+NOTA, sem ação: sem conflito de `escreve` com os planos 101226-ambiente-fora-do-repositorio e 111226-parecer-de-consumo.
+Rebatidos: nenhum.
 Ao dono: nada aberto (as QF-001 a QF-009 estão respondidas). Para ele saber: a QF-007 (b) foi entregue pelo reconfigurar de hoje (`--reconfigurar --opcional`), sem o `--trazer` e sem a tela nova do texto da opção, porque com a QF-008 (b) nenhuma instância ficou opcional (D12); o `--trazer` volta se o dono pedir.
 
 ## Comunicados
 
 ## Execução
+
+Antes da etapa 1, com a 1.6.1 já lançada, o condutor cria `## Não lançado` no topo do `CHANGELOG.md`, se ela não existir; as tarefas escrevem ali.
