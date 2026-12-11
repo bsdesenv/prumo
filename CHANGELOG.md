@@ -55,6 +55,14 @@ usuário, na abertura da sessão, quando sai tag mais nova.
   `settings.json` com edição do projeto fica, como antes.** A `trava-escrita` e a `trava-frente` deixam de gravar
   bytecode; nenhuma regra delas muda. (plano 091226-qualidade-estrutural)
 
+- **O remover leva o `.gitignore` vazio e a `docs/` vazia que o kit deixou.** No perfil recomendado, o instalar
+  cria o `.gitignore` só com a linha `docs/` e a pasta `docs/plans`; depois do remover sobravam um `.gitignore` de 0
+  bytes e a `docs/` vazia. **Mudança de comportamento: o remover apaga o `.gitignore` que, tiradas as linhas do kit,
+  fica vazio e que o git não rastreia, e apaga a pasta pai (a `docs/`) que a pasta do kit esvaziou.** O `.gitignore`
+  rastreado, o que tem texto do projeto, o vazio em que o kit não escreveu e o de projeto sem repositório ficam,
+  como antes; a pasta com arquivo do projeto, e a vazia que já existia sem pasta do kit dentro, também. (plano
+  091226-qualidade-estrutural)
+
 - **O roteiro do atualizar lê a saída do atualizar.** O `ATUALIZAR.md` deixa a lista à mão das instâncias que
   podiam faltar (cobria 16 das 34) e manda ler as linhas `falta` e `voltou`. A conferência `PROMETIDO E INEXISTENTE`
   passa a conferir cada runtime do projeto e não acusa mais o `explore`, que é nativo; antes, o padrão dela não

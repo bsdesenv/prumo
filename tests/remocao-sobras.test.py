@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
-"""Prova as duas sobras do remover: o __pycache__ que o Python grava ao rodar o hook, e o settings.json de
-um projeto antigo que o atualizar deixou diferente de toda versão do kit só pela fiação.
+"""Prova as sobras do remover: o __pycache__ que o Python grava ao rodar o hook, o settings.json de
+um projeto antigo que o atualizar deixou diferente de toda versão do kit só pela fiação, e o .gitignore vazio
+e a docs/ vazia que o perfil recomendado deixava (T-1917).
 
 O kit é um git de mentira com peça de pasta, peça solta e o modelo do settings.json em duas versões (a antiga,
 que o projeto recebeu, e a atual). O que é do usuário continua ficando: chave dele no settings.json, .pyc fora
 das pastas do kit, arquivo dele ao lado do __pycache__. A mutação (desligar cada reconhecimento) deixa o teste
 vermelho.
+
+O .gitignore só sai se o instalar o criou (as linhas do kit saíram dele e sobrou vazio) E o git não o rastreia; o
+rastreado, o com texto do projeto e o vazio sem linha do kit ficam. A pasta pai que o kit esvaziou (docs/, de
+docs/plans) sai; a que já existia vazia, sem pasta do kit dentro, fica.
 """
 import copy
 import importlib
@@ -218,6 +223,92 @@ def provar_settings(base, kit):
     return p8, man
 
 
+MANIFESTO_DOCS = dict(MANIFESTO, pastas=[{"destino": "docs/plans", "sinal": "spec"}],
+                      ignorar={"time": ["docs/"], "escolha": []})
+
+
+def repositorio(base, nome, arquivos, rastreados=()):
+    """O projeto é um repositório git: a prova de rastreio precisa do git de verdade."""
+    pasta = projeto(base, nome, arquivos)
+    git(pasta, "init", "-q")
+    if rastreados:
+        git(pasta, "add", "--", *rastreados)
+        git(pasta, "commit", "-q", "-m", "projeto")
+    return pasta
+
+
+def plano_docs(kit, pasta):
+    ctx = {"kit": kit, "proj": pasta, "manifesto": MANIFESTO_DOCS,
+           "respostas": {"valor": {"runtimes": ["claude"]}}, "git": pasta, "mem": os.path.join(pasta, "_sem_memoria")}
+    return remocao.planejar(ctx, {})[0]
+
+
+def rodar_docs(kit, pasta):
+    res = acoes.executar(plano_docs(kit, pasta), pasta)
+    return res["falhou"] == []
+
+
+def provar_gitignore(base, kit):
+    # o perfil recomendado: o instalar escreveu docs/ no .gitignore que criou, e criou docs/plans
+    p1 = repositorio(base, "gi-kit", dict(PECAS, **{".gitignore": "docs/\n"}))
+    os.makedirs(os.path.join(p1, "docs/plans"))
+    ok = rodar_docs(kit, p1)
+    conferir("gitignore: o que o kit criou e o git não rastreia sai (.gitignore vazio e docs/ vazia)",
+             ok and not existe(p1, ".gitignore") and not existe(p1, "docs") and not existe(p1, ".claude"))
+    conferir("gitignore: a segunda volta não tem nada a fazer", plano_docs(kit, p1) == [])
+
+    # a pasta que o kit criou (docs/plans) arrasta a docs/ que só ela segurava
+    p0 = repositorio(base, "docs-do-kit", dict(PECAS))
+    os.makedirs(os.path.join(p0, "docs/plans"))
+    rodar_docs(kit, p0)
+    conferir("docs: a docs/plans vazia do kit sai, e a docs/ que só ela segurava", not existe(p0, "docs"))
+
+    # o rastreado fica: é do projeto, mesmo vazio depois de tirar a linha do kit
+    p2 = repositorio(base, "gi-rastreado", dict(PECAS, **{".gitignore": "docs/\n"}), [".gitignore"])
+    rodar_docs(kit, p2)
+    conferir("gitignore: o .gitignore rastreado fica (sem a linha do kit), e o git o continua vendo",
+             existe(p2, ".gitignore") and open(os.path.join(p2, ".gitignore")).read() == ""
+             and git(p2, "ls-files", "--error-unmatch", ".gitignore").returncode == 0)
+
+    # o com texto do projeto fica, só sem a linha do kit
+    p3 = repositorio(base, "gi-texto", dict(PECAS, **{".gitignore": "vendor/\ndocs/\n"}))
+    rodar_docs(kit, p3)
+    conferir("gitignore: o .gitignore com texto do projeto fica, sem a linha do kit",
+             open(os.path.join(p3, ".gitignore")).read() == "vendor/\n")
+
+    # o vazio que o kit não escreveu (sem a linha dele) é do projeto, mesmo sem o git rastrear
+    p4 = repositorio(base, "gi-vazio-do-projeto", dict(PECAS, **{".gitignore": ""}))
+    rodar_docs(kit, p4)
+    conferir("gitignore: o .gitignore vazio sem linha do kit fica", existe(p4, ".gitignore"))
+
+    # sem git, não há como saber se o projeto o rastreia: fica
+    p5 = projeto(base, "gi-sem-git", dict(PECAS, **{".gitignore": "docs/\n"}))
+    ctx5 = {"kit": kit, "proj": p5, "manifesto": MANIFESTO_DOCS, "respostas": {"valor": {"runtimes": ["claude"]}},
+            "git": None, "mem": os.path.join(p5, "_sem_memoria")}
+    acoes.executar(remocao.planejar(ctx5, {})[0], p5)
+    conferir("gitignore: sem repositório o .gitignore fica (vazio, sem a linha do kit)",
+             existe(p5, ".gitignore") and open(os.path.join(p5, ".gitignore")).read() == "")
+
+    # a pasta
+    p6 = repositorio(base, "docs-do-projeto", dict(PECAS))
+    os.makedirs(os.path.join(p6, "docs"))
+    rodar_docs(kit, p6)
+    conferir("docs: a pasta do projeto que já existia vazia, sem pasta do kit dentro, fica",
+             os.path.isdir(os.path.join(p6, "docs")))
+
+    p7 = repositorio(base, "docs-com-arquivo", dict(PECAS, **{"docs/guia.md": "do projeto\n"}))
+    os.makedirs(os.path.join(p7, "docs/plans"))
+    rodar_docs(kit, p7)
+    conferir("docs: a pasta com arquivo do projeto fica, e a docs/plans vazia do kit sai",
+             existe(p7, "docs/guia.md") and not existe(p7, "docs/plans"))
+
+    p8 = repositorio(base, "docs-plans-com-plano", dict(PECAS))
+    escrever(os.path.join(p8, "docs/plans/meu.md"), "plano do projeto\n")
+    rodar_docs(kit, p8)
+    conferir("docs: a docs/plans com plano do projeto fica, e a docs/ com ela",
+             existe(p8, "docs/plans/meu.md"))
+
+
 def provar_hooks_sem_bytecode(base):
     """Os hooks que importam prumo_frente não gravam bytecode: sem o que o remover precisaria levar."""
     pasta = os.path.join(base, "hooks")
@@ -256,6 +347,7 @@ def main():
         provar_pycache(base, kit)
         p8, man = provar_settings(base, kit)
         provar_hooks_sem_bytecode(base)
+        provar_gitignore(base, kit)
 
         ctx8 = {"kit": kit, "proj": p8, "manifesto": man, "respostas": {"valor": {"runtimes": ["claude"]}},
                 "git": None, "mem": os.path.join(p8, "_sem_memoria")}
@@ -277,9 +369,24 @@ def main():
         mutar(alvo, "if filho in planejados or _bytecode(os.path.join(caminho, nome)):",
               "if filho in planejados:", "sem o bytecode, a pasta do kit não esvazia",
               lambda: not any(a["tipo"] == "pasta-fora" and a["destino"] == PASTA for a in plano(kit, p_pyc)[0]))
+        p_gi = repositorio(base, "mut-gitignore", dict(PECAS, **{".gitignore": "docs/\n"}), [".gitignore"])
+        p_docs = repositorio(base, "mut-docs", dict(PECAS))
+        os.makedirs(os.path.join(p_docs, "docs/plans"))
+
+        def apaga_gitignore():
+            return ".gitignore" in {a["destino"] for a in plano_docs(kit, p_gi) if a["tipo"] == "apaga"}
+
+        def docs_sai():
+            return any(a["tipo"] == "pasta-fora" and a["destino"] == "docs" for a in plano_docs(kit, p_docs))
+        mutar(alvo, "if rastreado == 1:", "if True:", "sem a checagem do rastreio, o .gitignore rastreado sai",
+              apaga_gitignore)
+        mutar(alvo, "while os.path.isdir(alvo) and raiz_proj != atual", "while False and raiz_proj != atual",
+              "sem a pasta pai da pasta do kit, a docs/ vazia fica", lambda: not docs_sai())
         conferir("mutação desfeita: os dois reconhecimentos voltam (verde)",
                  SETTINGS in plano(kit, p_set)[2]
                  and any(a["tipo"] == "pasta-fora" and a["destino"] == PASTA for a in plano(kit, p_pyc)[0]))
+        conferir("mutação desfeita: o rastreado fica e a docs/ vazia sai (verde)",
+                 not apaga_gitignore() and docs_sai())
     finally:
         shutil.rmtree(base, ignore_errors=True)
 

@@ -322,8 +322,16 @@ def planejar(ctx, opcoes):
         while raiz != atual and os.path.commonpath([raiz, atual]) == raiz:
             candidatas.add(atual)
             atual = os.path.dirname(atual)
+    raiz_proj = os.path.realpath(proj)
     for pasta in man.get("pastas", []):
-        candidatas.add(os.path.realpath(os.path.join(proj, pasta["destino"])))
+        alvo = os.path.realpath(os.path.join(proj, pasta["destino"]))
+        candidatas.add(alvo)
+        # a pasta que o kit criou arrasta a pai que só ela segurava (docs/ de docs/plans): a pai entra
+        # quando a filha do kit existe, e sai só se ficar vazia. Pasta vazia sem filha do kit nunca entra.
+        atual = os.path.dirname(alvo)
+        while os.path.isdir(alvo) and raiz_proj != atual and os.path.commonpath([raiz_proj, atual]) == raiz_proj:
+            candidatas.add(atual)
+            atual = os.path.dirname(atual)
 
     vazio = {}
 
@@ -376,9 +384,16 @@ def planejar(ctx, opcoes):
         except OSError:
             return []
 
-    for c in caminhos:
-        if c in linhas_de(".gitignore"):
-            acoes.append({"tipo": "linha-fora", "arquivo": ".gitignore", "texto": c})
+    tiradas = [c for c in caminhos if c in linhas_de(".gitignore")]
+    for c in tiradas:
+        acoes.append({"tipo": "linha-fora", "arquivo": ".gitignore", "texto": c})
+    # o .gitignore que o instalar criou só com as linhas do kit: tiradas elas, sobra vazio. Sai se o git não
+    # o rastreia (o rastreado é do projeto, e o com texto dele nunca fica vazio); sem git, não há como saber.
+    if tiradas and ctx.get("git") and not "".join(
+            l for l in linhas_de(".gitignore") if l not in tiradas).strip():
+        rastreado, _ = _git(proj, "ls-files", "--error-unmatch", "--", ".gitignore")
+        if rastreado == 1:
+            acoes.append({"tipo": "apaga", "destino": ".gitignore"})
     if na_raiz:
         code, rel = _git(proj, "rev-parse", "--git-path", "info/exclude")
         if code == 0 and rel:
