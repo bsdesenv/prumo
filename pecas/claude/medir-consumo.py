@@ -35,6 +35,7 @@ numero de idas ao servidor pesa mais que o tamanho de qualquer resposta.
 
 import bisect
 import collections
+import dataclasses
 import datetime as dt
 import glob
 import json
@@ -928,145 +929,170 @@ def linha_skills(skills):
             + " | ".join(f"{sk} {sum(c.values())} ({divisao(c)})" for sk, c in ordem))
 
 
-def resumir(titulo, d, dias, meta_delegacao=True):
-    """Imprime o bloco de um runtime e devolve as metricas que a linha de base guarda."""
+@dataclasses.dataclass
+class ResumoDoMedidor:
+    """O que o medidor calcula de um runtime, sem imprimir nada: o contrato entre o calcular_resumo, que
+    o enche, e o imprimir_resumo, que o formata. `metricas` e o que a linha de base guarda (None sem
+    chamada no periodo, quando `vazio`), e quem so quer a conta, como o aviso de consumo, le so ele.
+    Cada campo e o valor ja calculado e ordenado: a impressao so escolhe o texto, nunca refaz a conta."""
+    titulo: str
+    janela: str
+    vazio: bool
+    metricas: dict = None
+    # chamadas e contexto
+    n: int = 0
+    ctx_soma: int = 0
+    media: int = 0
+    mediana: int = 0
+    p90: int = 0
+    pico: int = 0
+    acima: float = 0.0
+    custo_txt: str = ""
+    # contexto por agente: (agente, media, p90, transcripts, chamadas por transcript, chamadas); None sem transcript
+    ctx_agentes: list = None
+    ctx_agentes_mais: int = 0
+    ctx_agentes_resto: int = 0
+    # composicao do custo por componente, em %; None onde a tabela nao calculou o custo
+    composicao: dict = None
+    # gravacao: (grupo, US$, %, [(parte, US$, %)], % de tokens a 1 h ou None); None sem gravacao
+    grav_grupos: list = None
+    grav_causas: list = None  # (causa, US$, %, chamadas); None sem regravacao
+    # taxa de acerto do cache: None sem dado de cache
+    acerto_itens: list = None  # (grupo, %, chamadas)
+    acerto_alerta: bool = False
+    dias_ruins: list = None  # (%, dia), o pior primeiro
+    eventos_total: int = 0
+    eventos_caros: list = None  # as MAX_REGRAVACOES mais caras
+    ttl: list = None  # (grupo, recomendacao)
+    # saida
+    sub: int = 0
+    piso: int = 0
+    saida_media: int = 0
+    principais: int = 0
+    saida_principal: int = None
+    saida_sub: int = None  # media de saida por chamada de subagente; None sem subagente
+    saida_agentes: list = None  # (agente, saida media, chamadas); None com um agente so
+    raciocinio_custo: float = 0.0
+    raciocinio_pct: float = 0.0
+    raciocinio: list = None  # (esforco, chamadas, mUS$ por chamada, US$); None sem raciocinio
+    preambulo: list = None  # (agente, mediana, transcripts), a principal primeiro
+    lote: float = 0.0
+    lote_dist: list = None  # (ferramentas por resposta, respostas)
+    lote_agentes: list = None  # (agente, %, respostas)
+    skills: object = None
+    delegacao: float = 0.0
+    tabelas: list = None  # (rotulo, [(nome, chamadas, cache lido, US$)], (a mais, chamadas a mais) ou None)
+    sem_preco: list = None  # (modelo, chamadas)
+    iter_fora: list = None  # (tipo, chamadas)
+    # sessoes
+    sessoes_n: int = 0
+    sessoes_mediana: float = 0.0
+    sessoes_caras: list = None  # (sessao, US$, % do custo, % do contexto, chamadas de subagente)
+    concentradas: list = None  # (sessao, [(%, eixo)]) so dos eixos acima da meta
+    # ocupacao do contexto
+    rotulo_ocupacao: str = ""
+    ocupacao: list = None  # (chave, tokens, %)
+    ocupacao_recortes: list = None  # (rotulo, [(chave, tokens, %)])
+    # erros: None sem erro
+    erros_total: int = 0
+    erros_classes: list = None  # (classe, erros)
+    erros_bash: list = None  # (classe, [(cabeca, erros)])
+    erros_ferramentas: list = None  # (ferramenta, erros)
+    erros_falha: list = None  # (ferramenta, erros) da falha real, as 5 maiores; None sem falha
+    erros_falha_outras: int = 0
+    erros_falha_agentes: list = None  # (agente, erros)
+
+
+def calcular_resumo(titulo, d, dias):
+    """Calcula tudo o que o resumir mostra de um runtime e devolve o ResumoDoMedidor, sem imprimir.
+    Sem chamada no periodo, o resumo sai `vazio` e sem metricas."""
     ctx = sorted(d["ctx"])
     janela = f"{dias} dias" if dias else "historico inteiro"
     if not ctx:
-        print(f"== {titulo} ({janela}): nenhuma chamada no periodo")
-        return None
+        return ResumoDoMedidor(titulo=titulo, janela=janela, vazio=True)
     n = len(ctx)
     media = sum(ctx) // n
     acima = 100 * sum(1 for c in ctx if c > TETO) / n
     fpr = d["ferramentas"]
     lote = 100 * fpr[1] / (sum(fpr.values()) or 1)
     delegacao = 100 * d["sub"] / n
-    print(f"== {titulo} ({janela})")
     # Modelo sem preco custa zero na conta: o total em US$ nao pode sair como se fosse medido
     custo = f"US$ {d['custo']:.2f}"
     if d["sem_preco"]:
         modelos = ", ".join(m for m, _ in d["sem_preco"].most_common())
         com_preco = sum(c["chamadas"] for m, c in d["por_modelo"].items() if m not in d["sem_preco"] and not m.startswith("<"))
         custo = f"{custo} (parcial, sem preço: {modelos})" if com_preco else f"sem preço ({modelos})"
-    print(f"chamadas de API: {n} | contexto lido: {fmt(sum(ctx))} | custo equivalente: {custo}")
-    print(f"contexto por chamada: media {media // 1000}k | mediana {ctx[n // 2] // 1000}k | "
-          f"p90 {ctx[int(n * 0.9)] // 1000}k | pico {ctx[-1] // 1000}k | acima de {TETO // 1000}k: {acima:.0f}%")
+    ctx_agentes, ctx_agentes_mais, ctx_agentes_resto = None, 0, 0
     if d["transcr"]:  # so o Claude Code: o opencode nao separa o transcript
         ordem = sorted(d["ctx_agente"].items(), key=lambda kv: (kv[0] != "principal", -len(kv[1]), kv[0]))
-        itens = []
+        ctx_agentes = []
         for ag, v in ordem[:6]:
             v = sorted(v)
             nt = len(d["transcr"][ag]) or 1
-            itens.append(f"{ag} media {sum(v) // len(v) // 1000}k p90 {v[int(len(v) * 0.9)] // 1000}k, "
-                         f"{nt} transcripts, {len(v) / nt:.1f} chamadas por transcript (n={len(v)})")
-        resto = sum(len(v) for _, v in ordem[6:])
-        print("CONTEXTO por agente: " + " | ".join(itens) + (f" | mais {len(ordem) - 6}, com {resto} chamadas" if resto else ""))
+            ctx_agentes.append((ag, sum(v) // len(v), v[int(len(v) * 0.9)], nt, len(v) / nt, len(v)))
+        ctx_agentes_mais, ctx_agentes_resto = len(ordem) - 6, sum(len(v) for _, v in ordem[6:])
     custo_comp = sum(d["comp"].values())
-    if custo_comp:  # so onde a tabela calculou o custo: o opencode grava o total sem separar
-        pct = {k: 100 * d["comp"][k] / custo_comp for k in COMPONENTES}
-        print("COMPOSICAO DO CUSTO " + " | ".join(f"{rot} {pct[k]:.1f}%" for k, rot in COMPONENTES.items()))
+    # so onde a tabela calculou o custo: o opencode grava o total sem separar
+    pct = {k: 100 * d["comp"][k] / custo_comp for k in COMPONENTES} if custo_comp else None
     pct_custo = lambda v: 100 * v / d["custo"] if d["custo"] else 0.0
     regrav_total = sum(d["regrav"].values())
     # Fatia gravada a 1 h (2x) e nao a 5 min (1,25x), por grupo: diz o TTL que o Claude Code usou de fato
     pct_1h = {g: 100 * d["grav_tok"][(g, "1h")] / d["grav_tok"][(g, "total")]
               for g in ("principal", "subagentes") if d["grav_tok"][(g, "total")]}
+    grav_grupos = grav_causas = None
     if d["grav"]:
-        grupos = []
+        grav_grupos = []
         for grupo in ("principal", "subagentes"):
             itens = {c: d["grav"][(grupo, c)] for c in ("inicio", "incremento", "regravacao")}
             if any(itens.values()):
-                grupos.append(f"{grupo} US$ {sum(itens.values()):.2f} ({pct_custo(sum(itens.values())):.1f}%): "
-                              + " | ".join(f"{c} US$ {v:.2f} ({pct_custo(v):.1f}%)" for c, v in itens.items())
-                              + (f" | TTL de 1 h em {pct_1h[grupo]:.1f}% dos tokens" if grupo in pct_1h else ""))
-        print("GRAVACAO " + " || ".join(grupos))
+                grav_grupos.append((grupo, sum(itens.values()), pct_custo(sum(itens.values())),
+                                    [(c, v, pct_custo(v)) for c, v in itens.items()], pct_1h.get(grupo)))
         if regrav_total:
-            print("GRAVACAO regravacao por causa: " + " | ".join(
-                f"{c} US$ {v:.2f} ({pct_custo(v):.1f}%, {d['regrav_n'][c]} chamadas)" for c, v in d["regrav"].most_common()))
+            grav_causas = [(c, v, pct_custo(v), d["regrav_n"][c]) for c, v in d["regrav"].most_common()]
+    taxas = {g: taxa_acerto(d, g) for g in ("principal", "subagentes")}
+    acerto_itens, acerto_alerta, dias_ruins, eventos_total, eventos_caros, ttl = None, False, None, 0, None, None
     if d["cache_tok"]:  # so o Claude Code: o opencode nao separa leitura de gravacao por chamada
-        taxas = {g: taxa_acerto(d, g) for g in ("principal", "subagentes")}
-        itens = [f"{g} {t[0]:.1f}% (n={t[1]})" for g, t in taxas.items() if t]
-        alerta = ""
+        acerto_itens = [(g, t[0], t[1]) for g, t in taxas.items() if t]
         tp = taxas["principal"]
-        if tp and tp[1] >= MIN_ACERTO and tp[0] < PISO_ACERTO:
-            alerta = (f" | ALERTA: a principal esta abaixo do piso de {PISO_ACERTO:.0f}%, o que regrava o contexto"
-                      " inteiro esta em REGRAVACOES e GRAVACAO regravacao por causa")
-        print("TAXA DE ACERTO do cache, leitura / (leitura + gravacao + entrada): " + " | ".join(itens) + alerta)
+        acerto_alerta = bool(tp and tp[1] >= MIN_ACERTO and tp[0] < PISO_ACERTO)
         dias_ruins = sorted(
             (100 * v["leitura"] / v["total"], dia) for (g, dia), v in d["acerto_dia"].items()
             if g == "principal" and v["chamadas"] >= MIN_ACERTO_DIA and v["total"]
             and 100 * v["leitura"] / v["total"] < PISO_ACERTO)
-        if dias_ruins:
-            print(f"TAXA DE ACERTO por dia: {len(dias_ruins)} dia(s) da principal abaixo de {PISO_ACERTO:.0f}% "
-                  f"(com {MIN_ACERTO_DIA} chamadas ou mais), o pior {dias_ruins[0][1]} com {dias_ruins[0][0]:.1f}%")
         if d["eventos"]:
             eventos = sorted(d["eventos"], key=lambda e: -e[0])
-            print(f"REGRAVACOES inteiras {len(eventos)}, as {min(len(eventos), MAX_REGRAVACOES)} mais caras (UTC): " + " | ".join(
-                f"{h} {g} {ses} {tok / 1000:.0f}k US$ {custo:.2f} {causa}" + (f" ({det})" if det else "")
-                for custo, g, h, ses, tok, causa, det in eventos[:MAX_REGRAVACOES]))
-        for g in ("principal", "subagentes"):
-            rec = recomendar_ttl(d, g)
-            if rec:
-                print(f"TTL recomendado {g}: {rec}")
+            eventos_total, eventos_caros = len(eventos), eventos[:MAX_REGRAVACOES]
+        ttl = [(g, rec) for g, rec in ((g, recomendar_ttl(d, g)) for g in ("principal", "subagentes")) if rec]
     saida_media = d["saida"] // n
     # Principal e subagente separados: o esforco mexe na saida da principal, e a media junta dilui isso
     principais = n - d["sub"]
     saida_principal = (d["saida"] - d["saida_sub"]) // principais if principais else None
-    partes = [f"SAIDA media de {saida_media} tokens por chamada"]
-    if principais:
-        partes.append(f"principal {saida_principal}")
-    if d["sub"]:
-        partes.append(f"subagente {d['saida_sub'] // d['sub']}")
-    if d["piso"]:
-        partes.append(f"piso em {d['piso']} respostas: usage gravado abaixo do escrito, sem o raciocinio")
-    print(" | ".join(partes))
+    saida_agentes = None
     if len(d["agentes"]) > 1:
         ordem = sorted(d["agentes"].items(), key=lambda kv: (-kv[1]["chamadas"], kv[0]))
-        print("SAIDA por agente: " + " | ".join(f"{ag} {c['saida'] // c['chamadas']} (n={c['chamadas']})" for ag, c in ordem[:6]))
+        saida_agentes = [(ag, c["saida"] // c["chamadas"], c["chamadas"]) for ag, c in ordem[:6]]
     rac_custo = sum(r["custo"] for r in d["raciocinio"].values())
+    raciocinio = None
     if d["raciocinio"]:
-        print(f"RACIOCINIO da principal US$ {rac_custo:.2f} ({pct_custo(rac_custo):.1f}%), a saida cobrada menos o escrito: "
-              + " | ".join(f"{ef} {r['chamadas']} chamadas, {1000 * r['custo'] / r['chamadas']:.1f} mUS$ por chamada, "
-                           f"US$ {r['custo']:.2f}"
-                           for ef, r in sorted(d["raciocinio"].items(), key=lambda kv: -kv[1]["chamadas"])))
+        raciocinio = [(ef, r["chamadas"], 1000 * r["custo"] / r["chamadas"], r["custo"])
+                      for ef, r in sorted(d["raciocinio"].items(), key=lambda kv: -kv[1]["chamadas"])]
     pre = {ag: (statistics.median(v), len(v)) for ag, v in d["pre"].items()}
-    if pre:
-        ordem = sorted(pre.items(), key=lambda kv: (kv[0] != "principal", -kv[1][1], kv[0]))
-        print("PREAMBULO mediano da 1a chamada de cada transcript: "
-              + " | ".join(f"{ag} {med / 1000:.1f}k (n={qtd})" for ag, (med, qtd) in ordem))
-    dist = " ".join(f"{'4+' if k == 4 else k}:{fpr[k]}" for k in sorted(fpr))
+    preambulo = [(ag, med, qtd) for ag, (med, qtd) in sorted(
+        pre.items(), key=lambda kv: (kv[0] != "principal", -kv[1][1], kv[0]))]
     por_ag = sorted(d["ferr_agente"].items(), key=lambda kv: (-sum(kv[1].values()), kv[0]))
-    ag_lote = "".join(f" | {ag} {100 * c[1] / sum(c.values()):.1f}% (n={sum(c.values())})" for ag, c in por_ag[:6]
-                      ) if len(por_ag) > 1 else ""
-    print(f"LOTE {lote:.1f}% das respostas com 1 ferramenta, meta abaixo de {META_LOTE}%"
-          f"{' VIOLADA: chamadas independentes vao na mesma resposta' if lote >= META_LOTE else ''} ({dist}){ag_lote}")
-    if d["skills"] is not None:
-        print(linha_skills(d["skills"]))
-    if meta_delegacao:
-        print(f"DELEGACAO {delegacao:.1f}% das chamadas em subagente ({d['sub']}/{n}), meta {META_DELEGACAO}%"
-              + (" VIOLADA: tarefa fechada vai para o executor barato do roteamento.md"
-                 if delegacao < META_DELEGACAO else ""))
-    else:
-        print(f"DELEGACAO {delegacao:.1f}% das chamadas em subagente ({d['sub']}/{n}), sem meta: a sessao ja roda no modelo barato")
+    lote_agentes = [(ag, 100 * c[1] / sum(c.values()), sum(c.values())) for ag, c in por_ag[:6]
+                    ] if len(por_ag) > 1 else []
+    tabelas = []
     for rotulo, grupo in (("MODELO", d["por_modelo"]), ("AGENTE", d["por_agente"])):
         itens = sorted(grupo.items(), key=lambda x: -x[1]["chamadas"])
-        for nome, c in itens[:5]:
-            print(f"{rotulo:7} {nome:30} {c['chamadas']:6} chamadas  cache lido {fmt(c['cache']):>6}"
-                  f"  US$ {c['custo']:9.2f}")
-        if len(itens) > 5:
-            print(f"{rotulo:7} mais {len(itens) - 5}, com {sum(c['chamadas'] for _, c in itens[5:])} chamadas")
-    if d["sem_preco"]:
-        print("SEM PRECO, fora do custo: "
-              + ", ".join(f"{m} ({k} chamadas)" for m, k in d["sem_preco"].most_common()))
-    if d["iter_fora"]:
-        print("USO FORA DA CONTA (iteracao que nao e da resposta, como a do advisor): "
-              + ", ".join(f"{t} ({k})" for t, k in d["iter_fora"].most_common()))
+        mais = (len(itens) - 5, sum(c["chamadas"] for _, c in itens[5:])) if len(itens) > 5 else None
+        tabelas.append((rotulo, [(nome, c["chamadas"], c["cache"], c["custo"]) for nome, c in itens[:5]], mais))
     # A distribuicao por sessao vem antes de qualquer conclusao de habito: uma sessao fora da curva
     # puxa a media, a delegacao e o lote, e o relatorio passa a descrever ela.
     ses = sorted(d["sessoes"].items(), key=lambda kv: (-kv[1]["custo"], -kv[1]["ctx"]))
     ctx_total = sum(c["ctx"] for _, c in ses) or 1
-    print(f"SESSOES {len(ses)}, mediana US$ {statistics.median(c['custo'] for _, c in ses):.2f} por sessao | mais caras: "
-          + " | ".join(f"{k} US$ {c['custo']:.2f} ({pct_custo(c['custo']):.0f}% do custo, {100 * c['ctx'] / ctx_total:.0f}%"
-                       f" do contexto, {c['sub']}/{d['sub']} chamadas de subagente)" for k, c in ses[:3]))
+    sessoes_mediana = statistics.median(c["custo"] for _, c in ses)
+    sessoes_caras = [(k, c["custo"], pct_custo(c["custo"]), 100 * c["ctx"] / ctx_total, c["sub"]) for k, c in ses[:3]]
     # A maior fatia de cada eixo, que pode ser de sessoes diferentes: a sessao que domina o contexto ou
     # o subagente distorce a delegacao mesmo sem dominar o custo.
     fatias = collections.defaultdict(list)
@@ -1076,37 +1102,33 @@ def resumir(titulo, d, dias, meta_delegacao=True):
             k, c = max(ses, key=lambda kv: kv[1][eixo])
             fatias[k].append((100 * c[eixo] / total, rotulo))
     maior = max((p for fs in fatias.values() for p, _ in fs), default=0.0)
+    concentradas = []
     for k, fs in fatias.items():
-        altas = [f"{p:.0f}% {rotulo}" for p, rotulo in fs if p >= META_CONCENTRACAO]
+        altas = [(p, rotulo) for p, rotulo in fs if p >= META_CONCENTRACAO]
         if altas:
-            print(f"  CONCENTRADA: a sessao {k} responde por {' e '.join(altas)}. Media, delegacao e lote descrevem"
-                  " ela, nao um habito: nenhuma regra de roteamento sai desta medida sozinha")
+            concentradas.append((k, altas))
     tot = sum(d["ocupacao"].values()) or 1
-    print(f"O QUE OCUPA O CONTEXTO ({d['rotulo_ocupacao']}):")
-    for k, v in d["ocupacao"].most_common(6):
-        print(f"  {k:40} {fmt(v):>7}  {100 * v / tot:4.1f}%")
+    ocupacao = [(k, v, 100 * v / tot) for k, v in d["ocupacao"].most_common(6)]
     # Sublinhas dos mesmos tokens por outro recorte (so o Claude Code); o % e sobre o mesmo total
-    for rotulo, recorte in (("por agente", d["ocup_agente"]), ("Bash por cabeca", d["ocup_bash"]),
-                            ("resultado:Bash por agente", d["ocup_res_bash"]),
-                            ("resultado:Read por agente", d["ocup_res_read"])):
-        if recorte:
-            print(f"  {rotulo}: " + " | ".join(f"{k} {fmt(v)} {100 * v / tot:.1f}%" for k, v in recorte.most_common(5)))
+    ocupacao_recortes = [(rotulo, [(k, v, 100 * v / tot) for k, v in recorte.most_common(5)])
+                         for rotulo, recorte in (("por agente", d["ocup_agente"]), ("Bash por cabeca", d["ocup_bash"]),
+                                                 ("resultado:Bash por agente", d["ocup_res_bash"]),
+                                                 ("resultado:Read por agente", d["ocup_res_read"])) if recorte]
+    erros_total, erros_classes, erros_bash, erros_ferramentas = 0, None, None, None
+    erros_falha, erros_falha_outras, erros_falha_agentes = None, 0, None
     if d["erros"]:
-        total = sum(d["erros"].values())
-        classes = "".join(f" | {rot} {d['erros_classe'][k]}" for k, rot in CLASSES_ERRO.items() if d["erros_classe"][k])
-        bash = ""
+        erros_total = sum(d["erros"].values())
+        erros_classes = [(rot, d["erros_classe"][k]) for k, rot in CLASSES_ERRO.items() if d["erros_classe"][k]]
+        erros_bash = []
         for k, rot in CLASSES_ERRO.items():
             cabecas = [(c, v) for (cl, c), v in d["erros_bash"].most_common() if cl == k][:5]
             if cabecas:
-                bash += f" | Bash, {rot}: " + ", ".join(f"{c} {v}" for c, v in cabecas)
-        print(f"ERROS {total}, ~{fmt(total * media)} de contexto desperdicado{classes} | por ferramenta: "
-              + ", ".join(f"{k} {v}" for k, v in d["erros"].most_common(3)) + bash)
+                erros_bash.append((rot, cabecas))
+        erros_ferramentas = d["erros"].most_common(3)
         if d["erros_falha"]:  # a falha real sozinha, por ferramenta e por agente: o "por ferramenta" acima soma as tres classes
             itens = d["erros_falha"].most_common()
-            outras = sum(v for _, v in itens[5:])
-            print("  falha real por ferramenta: " + ", ".join(f"{k} {v}" for k, v in itens[:5])
-                  + (f", outras {outras}" if outras else "")
-                  + " | por agente: " + ", ".join(f"{k} {v}" for k, v in d["erros_falha_agente"].most_common()))
+            erros_falha, erros_falha_outras = itens[:5], sum(v for _, v in itens[5:])
+            erros_falha_agentes = d["erros_falha_agente"].most_common()
     metricas = {"media": media, "pct_acima": round(acima, 1), "pct_lote": round(lote, 1),
                 "pct_delegacao": round(delegacao, 1), "saida_media": saida_media, "chamadas": n,
                 "custo_chamada": round(d["custo"] / n, 4), "pct_erros": round(100 * sum(d["erros"].values()) / n, 1),
@@ -1126,7 +1148,7 @@ def resumir(titulo, d, dias, meta_delegacao=True):
         metricas["compactacoes"] = d["regrav_n"]["compactacao"] + d["regrav_n"]["compactacao (deduzida)"]
         metricas.update({f"pct_1h_{g}": round(v, 1) for g, v in pct_1h.items()})
     for g in ("principal", "subagentes"):
-        t = taxa_acerto(d, g)
+        t = taxas[g]
         if t:
             metricas[f"acerto_{g}"] = round(t[0], 1)
     if principais:
@@ -1135,7 +1157,136 @@ def resumir(titulo, d, dias, meta_delegacao=True):
         metricas.update({f"pct_{k}": round(pct[k], 1) for k in COMPONENTES})
     if "principal" in pre:
         metricas["preambulo"] = int(pre["principal"][0])
-    return metricas
+    return ResumoDoMedidor(
+        titulo=titulo, janela=janela, vazio=False, metricas=metricas, n=n, ctx_soma=sum(ctx), media=media,
+        mediana=ctx[n // 2], p90=ctx[int(n * 0.9)], pico=ctx[-1], acima=acima, custo_txt=custo,
+        ctx_agentes=ctx_agentes, ctx_agentes_mais=ctx_agentes_mais, ctx_agentes_resto=ctx_agentes_resto,
+        composicao=pct, grav_grupos=grav_grupos, grav_causas=grav_causas, acerto_itens=acerto_itens,
+        acerto_alerta=acerto_alerta, dias_ruins=dias_ruins, eventos_total=eventos_total,
+        eventos_caros=eventos_caros, ttl=ttl, sub=d["sub"], piso=d["piso"], saida_media=saida_media,
+        principais=principais, saida_principal=saida_principal,
+        saida_sub=d["saida_sub"] // d["sub"] if d["sub"] else None, saida_agentes=saida_agentes,
+        raciocinio_custo=rac_custo, raciocinio_pct=pct_custo(rac_custo), raciocinio=raciocinio,
+        preambulo=preambulo, lote=lote, lote_dist=[(k, fpr[k]) for k in sorted(fpr)], lote_agentes=lote_agentes,
+        skills=d["skills"], delegacao=delegacao, tabelas=tabelas, sem_preco=d["sem_preco"].most_common(),
+        iter_fora=d["iter_fora"].most_common(), sessoes_n=len(ses), sessoes_mediana=sessoes_mediana,
+        sessoes_caras=sessoes_caras, concentradas=concentradas, rotulo_ocupacao=d["rotulo_ocupacao"],
+        ocupacao=ocupacao, ocupacao_recortes=ocupacao_recortes, erros_total=erros_total,
+        erros_classes=erros_classes, erros_bash=erros_bash, erros_ferramentas=erros_ferramentas,
+        erros_falha=erros_falha, erros_falha_outras=erros_falha_outras, erros_falha_agentes=erros_falha_agentes)
+
+
+def imprimir_resumo(r, meta_delegacao=True):
+    """Imprime o bloco de um runtime a partir do ResumoDoMedidor: so formata, nao calcula."""
+    if r.vazio:
+        print(f"== {r.titulo} ({r.janela}): nenhuma chamada no periodo")
+        return
+    print(f"== {r.titulo} ({r.janela})")
+    print(f"chamadas de API: {r.n} | contexto lido: {fmt(r.ctx_soma)} | custo equivalente: {r.custo_txt}")
+    print(f"contexto por chamada: media {r.media // 1000}k | mediana {r.mediana // 1000}k | "
+          f"p90 {r.p90 // 1000}k | pico {r.pico // 1000}k | acima de {TETO // 1000}k: {r.acima:.0f}%")
+    if r.ctx_agentes is not None:
+        itens = [f"{ag} media {med // 1000}k p90 {p90 // 1000}k, "
+                 f"{nt} transcripts, {por_t:.1f} chamadas por transcript (n={qtd})"
+                 for ag, med, p90, nt, por_t, qtd in r.ctx_agentes]
+        print("CONTEXTO por agente: " + " | ".join(itens)
+              + (f" | mais {r.ctx_agentes_mais}, com {r.ctx_agentes_resto} chamadas" if r.ctx_agentes_resto else ""))
+    if r.composicao:
+        print("COMPOSICAO DO CUSTO " + " | ".join(f"{rot} {r.composicao[k]:.1f}%" for k, rot in COMPONENTES.items()))
+    if r.grav_grupos is not None:
+        grupos = []
+        for grupo, soma, pct_soma, itens, pct_1h in r.grav_grupos:
+            grupos.append(f"{grupo} US$ {soma:.2f} ({pct_soma:.1f}%): "
+                          + " | ".join(f"{c} US$ {v:.2f} ({p:.1f}%)" for c, v, p in itens)
+                          + (f" | TTL de 1 h em {pct_1h:.1f}% dos tokens" if pct_1h is not None else ""))
+        print("GRAVACAO " + " || ".join(grupos))
+        if r.grav_causas:
+            print("GRAVACAO regravacao por causa: " + " | ".join(
+                f"{c} US$ {v:.2f} ({p:.1f}%, {qtd} chamadas)" for c, v, p, qtd in r.grav_causas))
+    if r.acerto_itens is not None:
+        itens = [f"{g} {taxa:.1f}% (n={qtd})" for g, taxa, qtd in r.acerto_itens]
+        alerta = ""
+        if r.acerto_alerta:
+            alerta = (f" | ALERTA: a principal esta abaixo do piso de {PISO_ACERTO:.0f}%, o que regrava o contexto"
+                      " inteiro esta em REGRAVACOES e GRAVACAO regravacao por causa")
+        print("TAXA DE ACERTO do cache, leitura / (leitura + gravacao + entrada): " + " | ".join(itens) + alerta)
+        if r.dias_ruins:
+            print(f"TAXA DE ACERTO por dia: {len(r.dias_ruins)} dia(s) da principal abaixo de {PISO_ACERTO:.0f}% "
+                  f"(com {MIN_ACERTO_DIA} chamadas ou mais), o pior {r.dias_ruins[0][1]} com {r.dias_ruins[0][0]:.1f}%")
+        if r.eventos_total:
+            print(f"REGRAVACOES inteiras {r.eventos_total}, as {min(r.eventos_total, MAX_REGRAVACOES)} mais caras (UTC): " + " | ".join(
+                f"{h} {g} {ses} {tok / 1000:.0f}k US$ {custo:.2f} {causa}" + (f" ({det})" if det else "")
+                for custo, g, h, ses, tok, causa, det in r.eventos_caros))
+        for g, rec in r.ttl:
+            print(f"TTL recomendado {g}: {rec}")
+    partes = [f"SAIDA media de {r.saida_media} tokens por chamada"]
+    if r.principais:
+        partes.append(f"principal {r.saida_principal}")
+    if r.sub:
+        partes.append(f"subagente {r.saida_sub}")
+    if r.piso:
+        partes.append(f"piso em {r.piso} respostas: usage gravado abaixo do escrito, sem o raciocinio")
+    print(" | ".join(partes))
+    if r.saida_agentes is not None:
+        print("SAIDA por agente: " + " | ".join(f"{ag} {saida} (n={qtd})" for ag, saida, qtd in r.saida_agentes))
+    if r.raciocinio is not None:
+        print(f"RACIOCINIO da principal US$ {r.raciocinio_custo:.2f} ({r.raciocinio_pct:.1f}%), a saida cobrada menos o escrito: "
+              + " | ".join(f"{ef} {qtd} chamadas, {mus:.1f} mUS$ por chamada, US$ {custo:.2f}"
+                           for ef, qtd, mus, custo in r.raciocinio))
+    if r.preambulo:
+        print("PREAMBULO mediano da 1a chamada de cada transcript: "
+              + " | ".join(f"{ag} {med / 1000:.1f}k (n={qtd})" for ag, med, qtd in r.preambulo))
+    dist = " ".join(f"{'4+' if k == 4 else k}:{qtd}" for k, qtd in r.lote_dist)
+    ag_lote = "".join(f" | {ag} {p:.1f}% (n={qtd})" for ag, p, qtd in r.lote_agentes)
+    print(f"LOTE {r.lote:.1f}% das respostas com 1 ferramenta, meta abaixo de {META_LOTE}%"
+          f"{' VIOLADA: chamadas independentes vao na mesma resposta' if r.lote >= META_LOTE else ''} ({dist}){ag_lote}")
+    if r.skills is not None:
+        print(linha_skills(r.skills))
+    if meta_delegacao:
+        print(f"DELEGACAO {r.delegacao:.1f}% das chamadas em subagente ({r.sub}/{r.n}), meta {META_DELEGACAO}%"
+              + (" VIOLADA: tarefa fechada vai para o executor barato do roteamento.md"
+                 if r.delegacao < META_DELEGACAO else ""))
+    else:
+        print(f"DELEGACAO {r.delegacao:.1f}% das chamadas em subagente ({r.sub}/{r.n}), sem meta: a sessao ja roda no modelo barato")
+    for rotulo, linhas_, mais in r.tabelas:
+        for nome, chamadas, cache, custo in linhas_:
+            print(f"{rotulo:7} {nome:30} {chamadas:6} chamadas  cache lido {fmt(cache):>6}"
+                  f"  US$ {custo:9.2f}")
+        if mais:
+            print(f"{rotulo:7} mais {mais[0]}, com {mais[1]} chamadas")
+    if r.sem_preco:
+        print("SEM PRECO, fora do custo: " + ", ".join(f"{m} ({k} chamadas)" for m, k in r.sem_preco))
+    if r.iter_fora:
+        print("USO FORA DA CONTA (iteracao que nao e da resposta, como a do advisor): "
+              + ", ".join(f"{t} ({k})" for t, k in r.iter_fora))
+    print(f"SESSOES {r.sessoes_n}, mediana US$ {r.sessoes_mediana:.2f} por sessao | mais caras: "
+          + " | ".join(f"{k} US$ {custo:.2f} ({pc:.0f}% do custo, {px:.0f}% do contexto,"
+                       f" {sub}/{r.sub} chamadas de subagente)" for k, custo, pc, px, sub in r.sessoes_caras))
+    for k, altas in r.concentradas:
+        print(f"  CONCENTRADA: a sessao {k} responde por {' e '.join(f'{p:.0f}% {rotulo}' for p, rotulo in altas)}."
+              " Media, delegacao e lote descrevem ela, nao um habito: nenhuma regra de roteamento sai desta medida sozinha")
+    print(f"O QUE OCUPA O CONTEXTO ({r.rotulo_ocupacao}):")
+    for k, v, p in r.ocupacao:
+        print(f"  {k:40} {fmt(v):>7}  {p:4.1f}%")
+    for rotulo, itens in r.ocupacao_recortes:
+        print(f"  {rotulo}: " + " | ".join(f"{k} {fmt(v)} {p:.1f}%" for k, v, p in itens))
+    if r.erros_classes is not None:
+        classes = "".join(f" | {rot} {qtd}" for rot, qtd in r.erros_classes)
+        bash = "".join(f" | Bash, {rot}: " + ", ".join(f"{c} {v}" for c, v in cabecas) for rot, cabecas in r.erros_bash)
+        print(f"ERROS {r.erros_total}, ~{fmt(r.erros_total * r.media)} de contexto desperdicado{classes} | por ferramenta: "
+              + ", ".join(f"{k} {v}" for k, v in r.erros_ferramentas) + bash)
+        if r.erros_falha is not None:
+            print("  falha real por ferramenta: " + ", ".join(f"{k} {v}" for k, v in r.erros_falha)
+                  + (f", outras {r.erros_falha_outras}" if r.erros_falha_outras else "")
+                  + " | por agente: " + ", ".join(f"{k} {v}" for k, v in r.erros_falha_agentes))
+
+
+def resumir(titulo, d, dias, meta_delegacao=True):
+    """Imprime o bloco de um runtime e devolve as metricas que a linha de base guarda: o calcular_resumo
+    e o imprimir_resumo, um depois do outro."""
+    r = calcular_resumo(titulo, d, dias)
+    imprimir_resumo(r, meta_delegacao)
+    return r.metricas
 
 
 # (chave na linha de base, rotulo, formato do valor, mostra a variacao relativa)

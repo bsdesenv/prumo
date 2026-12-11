@@ -1493,6 +1493,204 @@ with tempfile.TemporaryDirectory() as tmp:
              and "chamadas de API: 2 |" not in rodar(os.path.join(tmp, "oc"), raiz, "--sessao", "ses_nada").partition("== OPENCODE")[2])
 
 
+# Caracterização do resumir (T-1909): a saída e o retorno sobre uma transcrição fixa, byte a byte,
+# com meta_delegacao verdadeiro e falso. O cálculo e a impressão do resumir se separam sem mudar uma
+# letra do que sai; o que sai está gravado abaixo, tirado do código de antes da separação.
+BASE_FIXA = dt.datetime(2026, 9, 2, 12, 0, 0, tzinfo=dt.timezone.utc)
+
+
+def fixo(minutos=0, dias=0):
+    """Timestamp fixo, `minutos` e `dias` antes de 2026-09-02T12:00:00Z: a saída não pode depender de hoje."""
+    return (BASE_FIXA - dt.timedelta(days=dias, minutes=minutos)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def montar_fixo(home, raiz):
+    """Fixture da caracterização: os casos de erro, ocupação, saída e classes (horário fixo), mais uma
+    gravação com as causas, o raciocínio por esforço, o TTL e as cargas de skill, tudo com horário fixo,
+    em dois dias de calendário, e um subagente de cada tipo. Cobre toda linha que o resumir pode imprimir."""
+    modelo, vazio = "claude-sonnet-5-5", {"type": "text", "text": ""}
+    montar_erros(home, raiz)
+    montar(home, raiz)
+    montar_classes(home, raiz)
+    montar_saida(home, raiz)
+    montar_ocupacao(home, raiz)
+
+    def g(mid, u, minutos, esforco, versao=None, mod=modelo, bloco=vazio):
+        return linha(mid, mod, u, bloco, ts=fixo(minutos), effort=esforco, versao=versao)
+
+    skill = {"type": "tool_use", "id": "sk1", "name": "Skill", "input": {"skill": "spec"}}
+    skill2 = {"type": "tool_use", "id": "sk2", "name": "Skill", "input": {"skill": "etapa"}}
+    sessao_em(home, raiz, "1", [
+        g("g1", uso(0, 50_000, 0, 1000, cc1h=50_000), 600, "high", "2.1.0"),
+        g("g2", dict(uso(50_000, 10_000, 0, 2000, cc1h=10_000), iterations=[
+            {"type": "message", "input_tokens": 0}, {"type": "advisor_message", "input_tokens": 9}]), 599, "high", "2.1.0",
+          bloco=skill),
+        g("g3", uso(50_000, 20_000, 0, 500, cc1h=20_000), 598, "xhigh", "2.1.0"),
+        g("g4", uso(0, 75_000, 0, 500, cc1h=75_000), 500, "xhigh", "2.1.0"),
+        resumo_compactacao(fixo(499)),
+        g("g5", uso(0, 20_000, 0, 500, cc1h=0), 499, "xhigh", "2.1.1"),
+        g("g6", uso(20_000, 5_000, 0, 500, cc1h=0), 498, "max", "2.1.1", mod="claude-opus-5-5"),
+        g("g7", uso(0, 25_000, 0, 1500, cc1h=0), 480, "max", "2.1.1", mod="claude-opus-5-5"),
+        g("g8", uso(25_000, 1_000, 0, 10, cc1h=0), 479, "max", "2.1.1", mod="claude-opus-5-5")])
+    sessao_em(home, raiz, "2", [
+        linha("x0", modelo, uso(100_000, 0, 1_000, 1), vazio, ts=fixo(dias=30)),
+        g("r1", uso(10_000, 60_000, 0, 500, cc1h=0), 300, "xhigh"),
+        g("r2", uso(70_000, 1_000, 0, 500, cc1h=0), 299, "xhigh")])
+    pasta = os.path.join(home, ".claude", "projects", raiz.replace("/", "-"), "11111111-0000-0000-0000-000000000000", "subagents")
+    os.makedirs(pasta)
+    with open(os.path.join(pasta, "agent-1.jsonl"), "w") as f:
+        f.write("\n".join(linha(mid, "claude-haiku-5-5", u, b, lateral=True, ts=fixo(m))
+                          for mid, u, b, m in (("t1", uso(0, 10_000, 0, 10), skill2, 590), ("t2", uso(10_000, 1_000, 0, 10), vazio, 589),
+                                               ("t3", uso(11_000, 1_000, 0, 10), vazio, 588))) + "\n")
+    with open(os.path.join(pasta, "agent-1.meta.json"), "w") as f:
+        json.dump({"agentType": "mecanico"}, f)
+
+
+def resumir_capturado(titulo, d, dias, *meta):
+    """O que o resumir imprime e o que devolve (em repr, que guarda a ordem das chaves)."""
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        metricas = medidor.resumir(titulo, d, dias, *meta)
+    return buf.getvalue(), repr(metricas)
+
+
+def caracterizar():
+    """Os casos da caracterização, na ordem em que o esperado os guarda."""
+    out = []
+    with tempfile.TemporaryDirectory() as tmp:
+        home = os.path.join(tmp, "home")
+        raiz = os.path.realpath(os.path.join(tmp, "projeto"))
+        os.makedirs(raiz)
+        montar_fixo(home, raiz)
+        antes = (medidor.DIR, medidor.DIR_ANTIGO, medidor.OPENCODE_DB, medidor.RAIZ)
+        medidor.DIR = os.path.join(home, ".claude", "projects", raiz.replace("/", "-"))
+        medidor.DIR_ANTIGO = medidor.DIR
+        medidor.OPENCODE_DB = os.path.join(home, ".local", "share", "opencode", "opencode.db")
+        medidor.RAIZ = raiz
+        try:
+            claude = medidor.medir_claude("0000-00-00")
+            opencode = medidor.medir_opencode("0000-00-00")
+            out.append(resumir_capturado("CLAUDE CODE", claude, None, True))
+            out.append(resumir_capturado("CLAUDE CODE", claude, 7, False))
+            out.append(resumir_capturado("OPENCODE", opencode, None, False))
+        finally:
+            medidor.DIR, medidor.DIR_ANTIGO, medidor.OPENCODE_DB, medidor.RAIZ = antes
+    sem = medidor.novo("x")
+    medidor.contar(sem, "claude-desconhecido-9", 1000, 0, 0, 10, "s", False)
+    out.append(resumir_capturado("T", sem, 7, True))  # só modelo sem preço: o custo sai como `sem preço`
+    out.append(resumir_capturado("T", medidor.novo("x"), 7, False))  # sem chamada: o aviso e o None
+    return out
+
+
+SAIDA_CLAUDE = """\
+== CLAUDE CODE (historico inteiro)
+chamadas de API: 44 | contexto lido: 5M | custo equivalente: US$ 4.94 (parcial, sem preço: claude-desconhecido-9)
+contexto por chamada: media 110k | mediana 1k | p90 101k | pico 2005k | acima de 200k: 9%
+CONTEXTO por agente: principal media 138k p90 101k, 7 transcripts, 4.6 chamadas por transcript (n=32) | mecanico media 6k p90 12k, 2 transcripts, 3.0 chamadas por transcript (n=6) | levantamento media 1k p90 1k, 2 transcripts, 2.0 chamadas por transcript (n=4) | navegador media 303k p90 303k, 1 transcripts, 1.0 chamadas por transcript (n=1) | pleno media 100k p90 100k, 1 transcripts, 1.0 chamadas por transcript (n=1)
+COMPOSICAO DO CUSTO leitura de cache 14.2% | gravacao de cache 29.9% | entrada 1.3% | saida 54.6%
+GRAVACAO principal US$ 1.48 (29.9%): inicio US$ 0.70 (14.2%) | incremento US$ 0.13 (2.7%) | regravacao US$ 0.65 (13.1%) | TTL de 1 h em 42.2% dos tokens || subagentes US$ 0.00 (0.0%): inicio US$ 0.00 (0.0%) | incremento US$ 0.00 (0.0%) | regravacao US$ 0.00 (0.0%) | TTL de 1 h em 0.0% dos tokens
+GRAVACAO regravacao por causa: pausa US$ 0.40 (8.2%, 2 chamadas) | compactacao (deduzida) US$ 0.15 (3.0%, 1 chamadas) | compactacao US$ 0.05 (1.0%, 1 chamadas) | desconhecida US$ 0.04 (0.8%, 1 chamadas)
+TAXA DE ACERTO do cache, leitura / (leitura + gravacao + entrada): principal 91.3% (n=32) | subagentes 96.6% (n=12)
+REGRAVACOES inteiras 5, as 5 mais caras (UTC): 2026-09-02 03:40 principal 11111111 70k US$ 0.28 pausa (98 min, TTL de 60 min) | 2026-09-02 07:00 principal 22222222 60k US$ 0.15 compactacao (deduzida) | 2026-09-02 04:00 principal 11111111 25k US$ 0.12 pausa (18 min, TTL de 5 min) | 2026-09-02 03:41 principal 11111111 20k US$ 0.05 compactacao | 2026-09-02 02:02 principal 11111111 10k US$ 0.04 desconhecida
+TTL recomendado principal: 1 h (pausas de 5 a 60 min: 1 em 31 turnos, 1 a cada 31; C 127k, n 1.0k, limite 1 pausa a cada 196 turnos)
+TTL recomendado subagentes: 5 min (nenhuma pausa de 5 a 60 min em 12 turnos; C 37k, n 0.2k, limite 1 pausa a cada 354 turnos)
+SAIDA media de 4949 tokens por chamada | principal 4927 | subagente 5008 | piso em 7 respostas: usage gravado abaixo do escrito, sem o raciocinio
+SAIDA por agente: principal 4927 (n=32) | mecanico 10 (n=6) | levantamento 10 (n=4) | navegador 40000 (n=1) | pleno 20000 (n=1)
+RACIOCINIO da principal US$ 2.29 (46.2%), a saida cobrada menos o escrito: sem esforco 21 chamadas, 104.3 mUS$ por chamada, US$ 2.19 | xhigh 5 chamadas, 5.0 mUS$ por chamada, US$ 0.03 | max 3 chamadas, 13.4 mUS$ por chamada, US$ 0.04 | high 2 chamadas, 15.0 mUS$ por chamada, US$ 0.03
+PREAMBULO mediano da 1a chamada de cada transcript: principal 50.0k (n=7) | levantamento 1.0k (n=2) | mecanico 5.5k (n=2) | navegador 303.0k (n=1) | pleno 100.0k (n=1)
+LOTE 95.8% das respostas com 1 ferramenta, meta abaixo de 60% VIOLADA: chamadas independentes vao na mesma resposta (1:23 2:1) | principal 94.4% (n=18) | levantamento 100.0% (n=2) | mecanico 100.0% (n=2) | navegador 100.0% (n=1) | pleno 100.0% (n=1)
+SKILLS 2 cargas pela ferramenta Skill (principal 1, subagentes 1): etapa 1 (subagentes 1) | spec 1 (principal 1)
+DELEGACAO 27.3% das chamadas em subagente (12/44), meta 50% VIOLADA: tarefa fechada vai para o executor barato do roteamento.md
+MODELO  claude-sonnet-5-5                  34 chamadas  cache lido   603k  US$      1.94
+MODELO  claude-opus-5-5                     5 chamadas  cache lido     3M  US$      2.76
+MODELO  claude-haiku-5-5                    3 chamadas  cache lido    21k  US$      0.00
+MODELO  claude-desconhecido-9               1 chamadas  cache lido   500k  US$      0.00
+MODELO  claude-haiku-4-5-20251001           1 chamadas  cache lido   300k  US$      0.23
+AGENTE  mecanico                            6 chamadas  cache lido    24k  US$      0.00
+AGENTE  levantamento                        4 chamadas  cache lido     4k  US$      0.00
+AGENTE  navegador                           1 chamadas  cache lido   300k  US$      0.23
+AGENTE  pleno                               1 chamadas  cache lido   100k  US$      0.21
+SEM PRECO, fora do custo: claude-desconhecido-9 (1 chamadas)
+USO FORA DA CONTA (iteracao que nao e da resposta, como a do advisor): advisor_message (1)
+SESSOES 7, mediana US$ 0.18 por sessao | mais caras: aaaaaaaa US$ 2.79 (57% do custo, 81% do contexto, 1/12 chamadas de subagente) | bbbbbbbb US$ 1.03 (21% do custo, 6% do contexto, 1/12 chamadas de subagente) | 11111111 US$ 0.93 (19% do custo, 8% do contexto, 3/12 chamadas de subagente)
+  CONCENTRADA: a sessao aaaaaaaa responde por 57% do custo e 81% do contexto. Media, delegacao e lote descrevem ela, nao um habito: nenhuma regra de roteamento sai desta medida sozinha
+  CONCENTRADA: a sessao dddddddd responde por 50% das chamadas de subagente. Media, delegacao e lote descrevem ela, nao um habito: nenhuma regra de roteamento sai desta medida sozinha
+O QUE OCUPA O CONTEXTO (tokens estimados x chamadas seguintes):
+  resultado:Bash                               62k  65.4%
+  resultado:Read                               20k  21.1%
+  texto:assistant                              12k  12.6%
+  comando:Bash                                  1k   0.7%
+  comando:Read                                  0k   0.1%
+  comando:Skill                                 0k   0.1%
+  por agente: principal 45k 47.3% | mecanico 20k 21.1% | levantamento 20k 21.1% | pleno 10k 10.5% | navegador 0k 0.0%
+  Bash por cabeca: git status 40k 42.2% | ls 20k 21.1% | cat 2k 2.2% | git grep 0k 0.1% | php artisan 0k 0.1%
+  resultado:Bash por agente: principal 42k 44.3% | mecanico 20k 21.1%
+  resultado:Read por agente: levantamento 20k 21.1% | principal 0k 0.0%
+ERROS 14, ~2M de contexto desperdicado | negacao do ambiente 3 | negacao do usuario 3 | saida diferente de zero 8 | por ferramenta: Bash 11, Read 2, Artifact 1 | Bash, negacao do ambiente: git grep 1, php artisan 1 | Bash, negacao do usuario: npm run 1, cat 1, ls 1 | Bash, saida diferente de zero: docker compose 1, git 1, pest 1, python3 1, npm test 1
+  falha real por ferramenta: Bash 6, Artifact 1, Read 1 | por agente: principal 7, levantamento 1
+"""
+# Os mesmos dados com meta_delegacao falso e a janela de 7 dias: só o cabeçalho e a linha DELEGACAO mudam
+SAIDA_CLAUDE_SEM_META = SAIDA_CLAUDE.replace(
+    "== CLAUDE CODE (historico inteiro)", "== CLAUDE CODE (7 dias)").replace(
+    "meta 50% VIOLADA: tarefa fechada vai para o executor barato do roteamento.md",
+    "sem meta: a sessao ja roda no modelo barato")
+RETORNO_CLAUDE = ("{'media': 110613, 'pct_acima': 9.1, 'pct_lote': 95.8, 'pct_delegacao': 27.3, 'saida_media': 4949, "
+                  "'chamadas': 44, 'custo_chamada': 0.1123, 'pct_erros': 31.8, 'custo': 4.9411, 'sessoes': 7, "
+                  "'pct_maior_sessao': 80.5, 'sem_preco': {'claude-desconhecido-9': 1}, 'pct_qualidade': 25.0, "
+                  "'pct_ambiente': 6.8, 'pct_raciocinio': 46.2, 'pct_regravacao': 13.1, 'pct_regrav_pausa': 8.2, "
+                  "'pct_regrav_compactacao': 4.0, 'compactacoes': 2, 'pct_1h_principal': 42.2, 'pct_1h_subagentes': 0.0, "
+                  "'acerto_principal': 91.3, 'acerto_subagentes': 96.6, 'saida_principal': 4927, 'pct_leitura': 14.2, "
+                  "'pct_gravacao': 29.9, 'pct_entrada': 1.3, 'pct_saida': 54.6, 'preambulo': 50000}")
+SAIDA_OPENCODE = """\
+== OPENCODE (historico inteiro)
+chamadas de API: 2 | contexto lido: 2k | custo equivalente: US$ 0.60
+contexto por chamada: media 1k | mediana 1k | p90 1k | pico 1k | acima de 200k: 0%
+SAIDA media de 10 tokens por chamada | principal 10 | subagente 10
+SAIDA por agente: build 10 (n=1) | pro 10 (n=1)
+LOTE 50.0% das respostas com 1 ferramenta, meta abaixo de 60% (1:1 2:1)
+DELEGACAO 50.0% das chamadas em subagente (1/2), sem meta: a sessao ja roda no modelo barato
+MODELO  build-x                             1 chamadas  cache lido     1k  US$      0.50
+MODELO  pro-x                               1 chamadas  cache lido     1k  US$      0.10
+AGENTE  build                               1 chamadas  cache lido     1k  US$      0.50
+AGENTE  pro                                 1 chamadas  cache lido     1k  US$      0.10
+SESSOES 1, mediana US$ 0.60 por sessao | mais caras: ses_raiz US$ 0.60 (100% do custo, 100% do contexto, 1/1 chamadas de subagente)
+O QUE OCUPA O CONTEXTO (bytes gravados por tipo de parte):
+  tool:bash                                     0k  100.0%
+"""
+RETORNO_OPENCODE = ("{'media': 1100, 'pct_acima': 0.0, 'pct_lote': 50.0, 'pct_delegacao': 50.0, 'saida_media': 10, "
+                    "'chamadas': 2, 'custo_chamada': 0.3, 'pct_erros': 0.0, 'custo': 0.6, 'sessoes': 1, "
+                    "'pct_maior_sessao': 0.0, 'sem_preco': {}, 'saida_principal': 10}")
+SAIDA_SEM_PRECO = """\
+== T (7 dias)
+chamadas de API: 1 | contexto lido: 1k | custo equivalente: sem preço (claude-desconhecido-9)
+contexto por chamada: media 1k | mediana 1k | p90 1k | pico 1k | acima de 200k: 0%
+SAIDA media de 10 tokens por chamada | principal 10
+LOTE 0.0% das respostas com 1 ferramenta, meta abaixo de 60% ()
+DELEGACAO 0.0% das chamadas em subagente (0/1), meta 50% VIOLADA: tarefa fechada vai para o executor barato do roteamento.md
+MODELO  claude-desconhecido-9               1 chamadas  cache lido     1k  US$      0.00
+SEM PRECO, fora do custo: claude-desconhecido-9 (1 chamadas)
+SESSOES 1, mediana US$ 0.00 por sessao | mais caras: s US$ 0.00 (0% do custo, 100% do contexto, 0/0 chamadas de subagente)
+O QUE OCUPA O CONTEXTO (x):
+"""
+RETORNO_SEM_PRECO = ("{'media': 1000, 'pct_acima': 0.0, 'pct_lote': 0.0, 'pct_delegacao': 0.0, 'saida_media': 10, "
+                     "'chamadas': 1, 'custo_chamada': 0.0, 'pct_erros': 0.0, 'custo': 0.0, 'sessoes': 1, "
+                     "'pct_maior_sessao': 0.0, 'sem_preco': {'claude-desconhecido-9': 1}, 'saida_principal': 10}")
+ESPERADO_RESUMIR = [
+    (SAIDA_CLAUDE, RETORNO_CLAUDE),
+    (SAIDA_CLAUDE_SEM_META, RETORNO_CLAUDE),
+    (SAIDA_OPENCODE, RETORNO_OPENCODE),
+    (SAIDA_SEM_PRECO, RETORNO_SEM_PRECO),
+    ("== T (7 dias): nenhuma chamada no periodo\n", "None"),
+]
+obtido_resumir = caracterizar()
+conferir("o resumir devolve o número de casos da caracterização",
+         ESPERADO_RESUMIR is not None and len(obtido_resumir) == len(ESPERADO_RESUMIR))
+for i, (saida_obtida, ret_obtido) in enumerate(obtido_resumir):
+    saida_esperada, ret_esperado = ESPERADO_RESUMIR[i] if ESPERADO_RESUMIR and i < len(ESPERADO_RESUMIR) else (None, None)
+    conferir(f"caracterização do resumir, caso {i}: a saída igual byte a byte", saida_obtida == saida_esperada)
+    conferir(f"caracterização do resumir, caso {i}: o retorno igual", ret_obtido == ret_esperado)
+
+
 falhas = [nome for nome, ok in casos if not ok]
 if "-v" in sys.argv[1:]:
     for nome, ok in casos:

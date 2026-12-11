@@ -589,7 +589,7 @@ parada: a tarefa que muda o que o usuário recebe termina com o provas/pacote.py
 - executor: pleno
 - decidir: pergunta: o commit sem o spec-acompanha para, com a mensagem e o comando | passa com aviso, e o atualizar o traz de volta
 
-### T-1909 — O medidor calcula numa função e imprime noutra [pendente]
+### T-1909 — O medidor calcula numa função e imprime noutra [concluida]
 - refs: AC-1909
 - depende: T-1908, T-1916
 - motivo_depende: ordem D1: as refatorações a provar depois das correções provadas (nível 7)
