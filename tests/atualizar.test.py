@@ -1237,9 +1237,12 @@ with tempfile.TemporaryDirectory() as t:
     conferir("so OpenCode: sem hook que barra por peca ausente, e o settings.json do kit vem inteiro",
              "hook que barra" not in r.stdout and "hook aponta" not in r.stdout
              and ler(os.path.join(pr, ".claude/settings.json")) == ler(os.path.join(KITEXP, "pecas/claude/settings.json")))
+    # o projeto da fixture nasce sem as instancias; a pasta de hooks delas liga o sinal das pecas dos hooks, que
+    # chegam na volta seguinte (num projeto instalado a pasta ja existe, e uma volta basta)
+    roda_kit(pr, t, "--aplicar")
     r2 = roda_kit(pr, t, "--aplicar")
     conferir("so OpenCode: atualizar de novo sai 0 sem copiar nada",
-             r2.returncode == 0 and "que a trava usa" not in r2.stdout and "aplicado: 0" in r2.stdout)
+             r2.returncode == 0 and "voltou" not in r2.stdout and "aplicado: 0" in r2.stdout)
     conferir("so OpenCode: o diagnostico sem --aplicar tambem sai 0", roda_kit(pr, t).returncode == 0)
 
 with tempfile.TemporaryDirectory() as t:
@@ -1251,23 +1254,23 @@ with tempfile.TemporaryDirectory() as t:
         shutil.copy(os.path.join(KITEXP, origem), os.path.join(pr, d))
     r = roda_kit(pr, t)
     conferir("trava instalada, sem aplicar: diz o que falta, sai 1 e nao escreve",
-             r.returncode == 1 and "falta .claude/settings.json, que a trava usa" in r.stdout
-             and not os.path.exists(os.path.join(pr, INST_RT[0])) and "safety-net.fixtures.txt, que a trava" not in r.stdout)
+             r.returncode == 1 and re.search(r"^  falta +\.claude/settings\.json  \(o kit instala este arquivo", r.stdout, re.M)
+             and not os.path.exists(os.path.join(pr, INST_RT[0])) and "safety-net.fixtures.txt" not in r.stdout)
     r = roda_kit(pr, t, "--aplicar")
     conferir("trava instalada: o --aplicar copia o settings.json que falta e nao sobrescreve a lista de casos",
-             "copiado .claude/settings.json, que a trava usa" in r.stdout
+             re.search(r"^  voltou +\.claude/settings\.json  \(o kit instala este arquivo", r.stdout, re.M)
              and ler(os.path.join(pr, INST_RT[0])) == ler(os.path.join(KITEXP, "pecas/claude/settings.json"))
              and ler(os.path.join(pr, INST_RT[1])) == custom)
     escrever(os.path.join(pr, INST_RT[0]), '{"meu": 1}\n')
     r = roda_kit(pr, t, "--aplicar")
     conferir("trava instalada: o settings.json que existe nao e sobrescrito",
-             ler(os.path.join(pr, INST_RT[0])) == '{"meu": 1}\n' and "copiado" not in r.stdout)
+             ler(os.path.join(pr, INST_RT[0])) == '{"meu": 1}\n' and "voltou" not in r.stdout)
 
 with tempfile.TemporaryDirectory() as t:
     pr = so_opencode(t)
     r = roda_kit(pr, t)
     conferir("sem a trava no disco, o atualizar nao copia instancia nenhuma: so a peca que falta pede",
-             "que a trava usa" not in r.stdout and not os.path.exists(os.path.join(pr, INST_RT[0])))
+             "settings.json" not in r.stdout and not os.path.exists(os.path.join(pr, INST_RT[0])))
 
 shutil.rmtree(exp_tmp, ignore_errors=True)
 # --- a apresentação: cor só em TTY; fora dele, a saída segue como sempre ---
@@ -1385,7 +1388,7 @@ ONDE_MORA = {
     "instalador.nucleo.allows": ("citados", "partes", "padrao", "cobre"),
     "instalador.nucleo.hooks": ("entradas", "ganchos", "confere"),
     "instalador.borda.settings": ("ler_settings", "allows_devidos", "acertar_allows", "hooks_orfaos",
-                                  "instancias_runtime", "copiar_instancias", "trocar_orfaos", "hooks_devidos",
+                                  "trocar_orfaos", "hooks_devidos",
                                   "ligar_hooks"),
 }
 COM_KIT_DA_CARGA = ("KIT", "GIT")

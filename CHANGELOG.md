@@ -33,6 +33,21 @@ usuário, na abertura da sessão, quando sai tag mais nova.
   está e não ganha as regras novas; só instalar de novo, ou trocar o arquivo à mão, traz o atual. (plano
   091226-qualidade-estrutural)
 
+- **O atualizar traz de volta toda instância que falta.** Até aqui só a do `settings.json` e a da lista de casos
+  da trava eram acusadas; o projeto instalado por uma versão antiga ficava sem arquivos que a instalação nova traz
+  (agentes, `juiz.md`, `revisao-fechamento.md`, hooks de frente) com o diagnóstico em 0. **Mudança de
+  comportamento: o diagnóstico acusa toda instância que a instalação traria para as escolhas do projeto (o agente
+  que ele usa, o opcional ligado e, a do `settings.json`, com a trava instalada) e que falta, e sai 1; o
+  `--aplicar` a traz igual à origem, com o bit de execução, e a saída diz o que voltou e por quê (`voltou`),
+  inclusive o `backup.sh`, o `settings.local.json`, o `.mcp.json` e o `opencode.json` apagados de propósito.** A
+  instância que existe não é trocada, e a que tem lacunas volta e entra na lista para a IA preencher. O opcional
+  desligado ou sem resposta não volta nem é cobrado. O código de saída do `--aplicar` não muda. **Mudança de
+  comportamento: a linha `escolhas` passa a citar os opcionais desligados, com o comando que liga um e o que liga de
+  volta o recomendado (custo, rodapé e, com o sinal dele, release), num comando só, sem tocar modelos nem git.** O
+  release que a instalação desligou por falta do sinal dele (sem `commitlint` nem tag) não entra na linha. Sem
+  terminal nada pergunta; com terminal, o `--escolhas` segue como era. O `ATUALIZAR.md` manda o agente mostrar a
+  linha e perguntar no chat. (plano 091226-qualidade-estrutural)
+
 ## v1.6.1 (11/12/2026)
 
 - **A conf lida como dado.** A `safety-net.conf` deixa de ser carregada como shell: o hook a lê sem executar, e

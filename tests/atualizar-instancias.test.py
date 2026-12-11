@@ -1,0 +1,283 @@
+#!/usr/bin/env python3
+"""O atualizar traz de volta toda instancia que a instalacao traria e que falta.
+
+Instancia e o arquivo que o kit copia uma vez e nunca troca (o conteudo e do projeto). O filtro e o da
+instalacao: o sinal vale (claude, opencode, spec; o runtime so com a trava instalada) e o opcional dela, se tem,
+esta ligado. A que passa e falta: o diagnostico a acusa (sai 1), o --aplicar a traz igual a origem, com o bit de
+execucao, e a saida diz o que voltou e por que; a de lacunas volta e sai na lista da IA. O opcional desligado ou
+pendente nao volta nem e cobrado. A linha `escolhas` cita o opcional desligado e o comando que o liga.
+
+Os projetos sao instalados de verdade, com HOME e git isolados, e depois se apaga o que o caso pede.
+Uso: INSTANCIAS_KIT=<raiz de um kit> python3 tests/atualizar-instancias.test.py (o padrao e este kit; a prova
+de mutacao aponta para uma copia mutada).
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+AQUI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+KIT = os.environ.get("INSTANCIAS_KIT") or AQUI
+tempfile.tempdir = os.path.realpath("/tmp") if os.path.isdir("/tmp") else os.path.realpath(tempfile.gettempdir())
+falhas = []
+
+
+def conferir(nome, ok, detalhe=""):
+    print(("ok     " if ok else "FALHA  ") + nome + ("" if ok else (" :: " + detalhe if detalhe else "")))
+    if not ok:
+        falhas.append(nome)
+
+
+def ler(caminho):
+    try:
+        with open(caminho, "rb") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def existe(proj, rel):
+    return os.path.exists(os.path.join(proj, rel))
+
+
+def apagar(proj, *rels):
+    for rel in rels:
+        os.remove(os.path.join(proj, rel))
+
+
+def kit_json(proj, **mudar):
+    caminho = os.path.join(proj, "spec", "_fontes", "kit.json")
+    with open(caminho, encoding="utf-8") as f:
+        dados = json.load(f)
+    if mudar:
+        for k, v in mudar.items():
+            if v is None:
+                dados.pop(k, None)
+            else:
+                dados[k] = v
+        with open(caminho, "w", encoding="utf-8") as f:
+            json.dump(dados, f, indent=1)
+    return dados
+
+
+def ambiente(base):
+    """A configuracao isolada: nem o HOME, nem o git global, nem a lista de termos da maquina entram."""
+    home = os.path.join(base, "home")
+    os.makedirs(home, exist_ok=True)
+    cfg = os.path.join(base, "gitconfig")
+    with open(cfg, "w"):
+        pass
+    env = {**os.environ, "HOME": home, "GIT_CONFIG_GLOBAL": cfg, "GIT_CONFIG_NOSYSTEM": "1", "PRUMO_SEM_DETECCAO": "1"}
+    for var in ("PRUMO_SO_PADROES", "GITHUB_ACTIONS", "GITHUB_EVENT_NAME", "NO_COLOR"):
+        env.pop(var, None)
+    return env
+
+
+def rodar(env, proj, *args, kit=None, stdin=subprocess.DEVNULL):
+    r = subprocess.run([sys.executable, os.path.join(kit or KIT, "atualizar.py"), "--projeto", proj, *args], env=env,
+                       capture_output=True, text=True, cwd=env["HOME"], stdin=stdin)
+    return r.returncode, r.stdout + r.stderr
+
+
+def instalar(env, kit, projeto, runtimes, extra=()):
+    os.makedirs(projeto, exist_ok=True)
+    subprocess.run(["git", "init", "-q", projeto], env=env, check=True, capture_output=True)
+    r = subprocess.run([sys.executable, os.path.join(kit, "instalar.py"), "--projeto", projeto, "--runtimes", runtimes,
+                        "--ignorar", "nao", "--versionar", "nenhum", "--trava", "nao", "--sem-perguntas", *extra],
+                       env=env, capture_output=True, text=True, cwd=env["HOME"], stdin=subprocess.DEVNULL)
+    if r.returncode != 0:
+        raise SystemExit("a instalacao de preparo falhou (%d):\n%s" % (r.returncode, (r.stdout + r.stderr)[-1500:]))
+
+
+with open(os.path.join(KIT, "maquina.json"), encoding="utf-8") as f:
+    MANIFESTO = json.load(f)
+INSTANCIAS = {i["destino"]: i for i in MANIFESTO["instancias"]}
+AGENTE = ".claude/agents/etapa.md"          # com lacunas
+FONTE = "spec/_fontes/juiz.md"              # sem lacunas
+BACKUP = "spec/_fontes/backup.sh"           # executavel
+LOCAL = ".claude/settings.local.json"
+MCP = ".mcp.json"                           # com lacunas
+OPENCODE = "opencode.json"                  # com lacunas
+NAVEGADOR = ".claude/agents/navegador.md"   # de opcional
+NAVEGADOR_OC = ".opencode/agents/navegador.md"
+PORQUE = "o kit instala este arquivo, e ele não está no projeto"
+
+
+def linha(saida, rotulo, destino):
+    """A linha `rotulo  destino  (...)` da saida em texto, ou None."""
+    m = re.search(r"^  %s +%s  \((.*)\)$" % (rotulo, re.escape(destino)), saida, re.M)
+    return m.group(1) if m else None
+
+
+with tempfile.TemporaryDirectory() as t:
+    env = ambiente(t)
+    modelo = os.path.join(t, "modelo")
+    instalar(env, KIT, modelo, "claude,opencode", ("--opcional", "navegador=sim"))
+    rc, saida = rodar(env, modelo)
+    conferir("projeto em dia: sai 0 e sem linha de instancia", rc == 0 and not re.search(
+        r"^  (falta|voltou) ", saida, re.M), "rc=%d\n%s" % (rc, saida))
+
+    def projeto(nome, *sem, base=modelo):
+        destino = os.path.join(t, nome)
+        shutil.copytree(base, destino, symlinks=True)
+        rodar(env, destino, "--aplicar")  # a memoria do agente mora por pasta de projeto: nasce na primeira volta
+        apagar(destino, *sem)
+        return destino
+
+    # --- a instancia comum que falta: acusa, volta, diz por que --------------------------------------------
+    proj = projeto("comum", AGENTE, FONTE)
+    antes = ler(os.path.join(proj, "spec/_fontes/kit.json"))
+    rc, saida = rodar(env, proj)
+    conferir("instancia que falta: o diagnostico a lista como falta, diz por que e sai 1",
+             rc == 1 and all(linha(saida, "falta", d) == PORQUE + "; o --aplicar o traz de volta" for d in (AGENTE, FONTE)),
+             "rc=%d\n%s" % (rc, saida))
+    conferir("instancia que falta: o diagnostico nao escreve", not existe(proj, AGENTE) and not existe(proj, FONTE)
+             and ler(os.path.join(proj, "spec/_fontes/kit.json")) == antes)
+    rc, saida = rodar(env, proj, "--aplicar")
+    conferir("instancia que falta: o --aplicar a traz igual a origem, e a saida diz o que voltou e por que",
+             all(ler(os.path.join(proj, d)) == ler(os.path.join(modelo, d)) and ler(os.path.join(proj, d))
+                 for d in (AGENTE, FONTE))
+             and all(linha(saida, "voltou", d) == PORQUE for d in (AGENTE, FONTE)), "rc=%d\n%s" % (rc, saida))
+    conferir("instancia de lacuna: volta e e listada para a IA preencher; a sem lacuna, nao",
+             "1 arquivo(s) que voltaram têm lacunas para a IA preencher" in saida and "Continue a atualização" in saida,
+             saida)
+    conferir("instancia que voltou: a saida fecha em 0 e o diagnostico seguinte nao acha falta",
+             rc == 0 and rodar(env, proj)[0] == 0, "rc=%d" % rc)
+
+    # --- as quatro que ja foram opcionais da pessoa: voltam como as outras, uma a uma -------------------------
+    for destino in (BACKUP, LOCAL, MCP, OPENCODE):
+        proj = projeto("quatro-" + os.path.basename(destino), destino)
+        rc, saida = rodar(env, proj)
+        conferir("%s apagado: o diagnostico a acusa e sai 1" % destino,
+                 rc == 1 and linha(saida, "falta", destino) is not None, "rc=%d\n%s" % (rc, saida))
+        rc, saida = rodar(env, proj, "--aplicar")
+        conferir("%s apagado: o --aplicar o traz igual a origem, e o bit de execucao e o da origem" % destino,
+                 ler(os.path.join(proj, destino)) == ler(os.path.join(modelo, destino))
+                 and os.access(os.path.join(proj, destino), os.X_OK) == os.access(os.path.join(modelo, destino), os.X_OK)
+                 and linha(saida, "voltou", destino) == PORQUE and rodar(env, proj)[0] == 0, "rc=%d\n%s" % (rc, saida))
+    conferir("o backup.sh volta executavel", os.access(os.path.join(t, "quatro-backup.sh", BACKUP), os.X_OK))
+
+    # --- de runtime: so com a trava instalada --------------------------------------------------------------
+    SETTINGS, TRAVA = ".claude/settings.json", ".claude/hooks/safety-net.sh"
+    proj = projeto("runtime", SETTINGS)
+    rc, saida = rodar(env, proj)
+    conferir("settings.json de runtime que falta, com a trava instalada: o diagnostico a lista e sai 1",
+             rc == 1 and linha(saida, "falta", SETTINGS) is not None, "rc=%d\n%s" % (rc, saida))
+    rc, saida = rodar(env, proj, "--aplicar")
+    conferir("settings.json de runtime: o --aplicar o traz de volta, igual a origem",
+             ler(os.path.join(proj, SETTINGS)) == ler(os.path.join(modelo, SETTINGS))
+             and linha(saida, "voltou", SETTINGS) is not None, "rc=%d\n%s" % (rc, saida))
+    with open(os.path.join(proj, SETTINGS), "w") as f:
+        f.write('{"meu": 1}\n')
+    rc, saida = rodar(env, proj, "--aplicar")
+    conferir("settings.json que existe, mesmo diferente, nao e sobrescrito nem cobrado",
+             ler(os.path.join(proj, SETTINGS)) == b'{"meu": 1}\n' and "voltou" not in saida
+             and linha(saida, "falta", SETTINGS) is None, saida)
+    travas = [p["destino"] for p in MANIFESTO["pecas"] if p.get("trava") and p["sinal"] in ("runtime", "claude")]
+    proj = projeto("sem-trava", SETTINGS, *travas)
+    rc, saida = rodar(env, proj)
+    conferir("sem a trava instalada, o settings.json de runtime nao e cobrado (so a peca da trava falta)",
+             linha(saida, "falta", SETTINGS) is None and re.search(r"^  falta +%s" % re.escape(TRAVA), saida, re.M) is not None,
+             saida)
+
+    # --- o sinal: a instancia de um agente que o projeto nao tem nao e cobrada ----------------------------------
+    for runtimes, ausente in (("claude", OPENCODE), ("opencode", LOCAL)):
+        so = os.path.join(t, "so-" + runtimes)
+        instalar(env, KIT, so, runtimes)
+        rc, saida = rodar(env, so)
+        conferir("projeto so %s: a instancia do outro agente (%s) nao e cobrada nem volta" % (runtimes, ausente),
+                 rc == 0 and not existe(so, ausente) and ausente not in saida, "rc=%d\n%s" % (rc, saida))
+
+    # --- o opcional: so ligado ----------------------------------------------------------------------------------
+    proj = projeto("desligado", NAVEGADOR, NAVEGADOR_OC)
+    kit_json(proj, opcionais={"navegador": False})
+    rc, saida = rodar(env, proj, "--aplicar")
+    conferir("opcional desligado no kit.json: o agente dele nao volta nem e cobrado, nos dois agentes",
+             not existe(proj, NAVEGADOR) and not existe(proj, NAVEGADOR_OC) and "navegador.md" not in saida and rc == 0,
+             "rc=%d\n%s" % (rc, saida))
+    proj = projeto("pendente", NAVEGADOR, NAVEGADOR_OC)
+    kit_json(proj, opcionais={})
+    rc, saida = rodar(env, proj, "--aplicar")
+    conferir("opcional sem resposta (pendente): o agente dele nao volta nem e cobrado",
+             not existe(proj, NAVEGADOR) and not existe(proj, NAVEGADOR_OC) and "navegador.md" not in saida and rc == 0,
+             "rc=%d\n%s" % (rc, saida))
+    proj = projeto("ligado", NAVEGADOR, NAVEGADOR_OC)
+    rc, saida = rodar(env, proj, "--aplicar")
+    conferir("opcional ligado: o agente dele volta, nos dois agentes",
+             existe(proj, NAVEGADOR) and existe(proj, NAVEGADOR_OC)
+             and linha(saida, "voltou", NAVEGADOR) is not None and linha(saida, "voltou", NAVEGADOR_OC) is not None,
+             "rc=%d\n%s" % (rc, saida))
+
+    proj = projeto("opcionais-ruins", NAVEGADOR)
+    kit_json(proj, opcionais=["navegador"])
+    rc, saida = rodar(env, proj, "--aplicar")
+    conferir("kit.json com opcionais que nao e objeto: nao estoura, e o opcional conta como sem resposta",
+             rc == 0 and not existe(proj, NAVEGADOR) and "Traceback" not in saida, "rc=%d\n%s" % (rc, saida))
+
+    # --- o filtro le o opcional so no kit.json (true), e a instalacao tambem usa o padrao do catalogo, que o kit.json nao
+    # grava: so equivalem enquanto nenhuma instancia for de opcional com padrao nao nulo (NAO CONFERIDO da T-1914) ---
+    catalogo = MANIFESTO["opcionais"]
+    de_opcional = {i["opcional"] for i in MANIFESTO["instancias"] if i.get("opcional")}
+    conferir("toda instancia de opcional tem opcional no catalogo, e o padrao dele e nulo (o kit.json cobre a instalacao)",
+             de_opcional and all(k in catalogo and catalogo[k].get("padrao") is None for k in de_opcional),
+             str({k: catalogo.get(k, {}).get("padrao", "sem catalogo") for k in sorted(de_opcional)}))
+
+    # --- a linha escolhas: cita o desligado, o comando que liga um e o dos que o kit recomenda ----------------
+    def escolhas(nome, opcionais, sinal_release=False):
+        proj = projeto(nome)
+        kit_json(proj, opcionais=opcionais)
+        if sinal_release:
+            with open(os.path.join(proj, "commitlint.config.js"), "w") as f:
+                f.write("module.exports = {};\n")
+        rc, saida = rodar(env, proj)
+        m = re.search(r"^  escolhas +(.*)$", saida, re.M)
+        return proj, (m.group(1) if m else saida)
+
+    def recomendado(l):
+        """(nomes entre parenteses, comando) da frase dos que o kit recomenda, ou None"""
+        m = re.search(r"Para ligar só os que o kit recomenda \(([^)]*)\): (.*)$", l)
+        return (m.group(1), m.group(2)) if m else None
+
+    proj, l = escolhas("escolhas-desligado", {"navegador": False, "custo": False})
+    conferir("a linha escolhas cita os opcionais desligados, pelo nome", "desligados custo, navegador" in l, l)
+    conferir("a linha escolhas traz um comando modelo que liga um",
+             re.search(r"Para ligar um dos desligados: (?:npx \S+ instalar|python3 \S*instalar\.py) --projeto %s --reconfigurar --opcional NOME=sim"
+                       % re.escape(proj), l) is not None, l)
+    rec = recomendado(l)
+    conferir("o recomendado liga o que o catalogo liga por padrao (custo) e deixa o navegador de fora",
+             rec is not None and rec[0] == "custo" and rec[1].endswith("--reconfigurar --opcional custo=sim")
+             and "navegador" not in rec[1], l)
+    proj, l = escolhas("escolhas-recomendado-dois", {"custo": False, "rodape": False, "navegador": False})
+    rec = recomendado(l)
+    conferir("o recomendado e um comando so, com as flags juntas (custo e rodape)",
+             rec is not None and rec[0] == "custo, rodape"
+             and rec[1].endswith("--reconfigurar --opcional custo=sim --opcional rodape=sim"), l)
+    proj, l = escolhas("escolhas-so-agente", {"navegador": False, "verificar-entrega": False})
+    conferir("so desligado de decide agente: a linha cita e traz o comando de ligar um, sem recomendado",
+             "desligados navegador, verificar-entrega" in l and "Para ligar um dos desligados" in l
+             and recomendado(l) is None, l)
+    proj, l = escolhas("escolhas-release-sem-sinal", {"release": False})
+    conferir("release desligado, sem o sinal dele no projeto: a linha nao o cita (a instalacao o desligou, nao a pessoa), "
+             "e sem outro desligado nao ha lista nem comando de ligar",
+             "desligados" not in l and "--opcional" not in l and "recomenda" not in l, l)
+    proj, l = escolhas("escolhas-release-sem-sinal-e-custo", {"release": False, "custo": False})
+    conferir("release sem sinal junto de outro desligado: so o outro entra na lista e no recomendado",
+             re.search(r"desligados custo( ·|\.)", l) and "release=sim" not in l
+             and (recomendado(l) or ("", ""))[0] == "custo", l)
+    proj, l = escolhas("escolhas-release-com-sinal", {"release": False}, sinal_release=True)
+    rec = recomendado(l)
+    conferir("release desligado, com o sinal dele no projeto: entra no recomendado",
+             rec is not None and rec[0] == "release" and rec[1].endswith("--opcional release=sim")
+             and "desligados release" in l, l)
+    proj, l = escolhas("escolhas-desconhecido", {"que-o-kit-tirou": False})
+    conferir("opcional gravado que o catalogo nao tem mais: a linha cita e nao estoura, e nao entra no recomendado",
+             "desligados que-o-kit-tirou" in l and recomendado(l) is None, l)
+    proj, l = escolhas("escolhas-ligado", {"navegador": True})
+    conferir("sem opcional desligado, a linha escolhas fica como era: sem lista e sem comando de ligar",
+             "desligados" not in l and "--opcional" not in l and "recomenda" not in l, l)
+
+print("atualizar-instancias: %d falha(s)" % len(falhas))
+sys.exit(1 if falhas else 0)

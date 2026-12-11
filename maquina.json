@@ -11,7 +11,7 @@
   "requer: a peca de uso comum de modulos (lista de opcionais): entra enquanto um deles nao estiver desligado, e sai so quando todos estiverem. A tabela_precos.py serve o custo e o rodape.",
   "core: trava, validador ou receita. Nao tem adaptacao local (--portada recusa, registro antigo vira fork):",
   "peculiaridade de projeto entra pela instancia que o core le, e mecanismo novo se muda no prumo.",
-  "instancias: o que o Passo 6 copia uma vez e nunca atualiza; sinal, executavel, opcional e lacunas por entrada. O atualizar.py le so pecas.",
+  "instancias: o que o Passo 6 copia e o atualizar nunca troca (o conteudo e do projeto); sinal, executavel, opcional e lacunas por entrada. O atualizar.py le o conteudo so das pecas; da instancia, so se ela existe: a que a instalacao traria (pelo sinal e pelo opcional ligado) e falta volta sempre, e a de sinal runtime so com a trava instalada.",
   "opcionais: o catalogo das escolhas. padrao (true, sinal ou null, que e pendente), decide (usuario ou agente) e descricao.",
   "ignorar: os caminhos do Passo 2 (time e escolha). O COMO-REPLICAR.md aponta para ca, sem lista propria.",
   "pastas: as pastas vazias do Passo 6, com o sinal que as faz valer.",

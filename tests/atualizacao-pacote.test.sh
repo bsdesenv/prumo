@@ -8,7 +8,10 @@
 # (como o portas.test.sh). O projeto nasce pelo `prumo instalar` do tarball antigo; o tarball novo o
 # diagnostica (sai 1, com `falta` ou `defasada`), o `atualizar --aplicar` o põe em dia (sai 0) e o
 # diagnóstico seguinte não acha pendência. Por fim cada peça do projeto tem de ser igual à do pacote
-# novo, nos dois runtimes.
+# novo, e cada instância que a instalação nova do pacote novo traz tem de existir no projeto
+# atualizado, nos dois runtimes. Depois se apaga cada instância que não é trava, validador nem receita
+# (backup.sh, settings.local.json, .mcp.json e opencode.json): o diagnóstico a acusa (sai 1), o
+# --aplicar a traz igual à da instalação nova, com o bit de execução, e o diagnóstico seguinte sai 0.
 #
 # Sem a tag anterior o harness não some calado: num clone raso (CI sem fetch-depth 0) falha; na
 # primeira versão, sem tag antes dela, avisa que pulou e sai 0. No CI o checkout usa fetch-depth 0.
@@ -156,6 +159,33 @@ sys.exit(1 if diferentes or comparadas < 10 else 0)
 PY
 }
 
+# As instâncias: cada uma do maquina.json do pacote novo existe no projeto atualizado se existe na
+# instalação nova do mesmo pacote (conteúdo não se compara: a instância é do projeto, e a do projeto
+# antigo pode ter o texto da versão dele). Imprime "n comparadas, d diferentes" e sai 1 se alguma
+# difere ou se menos de 10 existem na instalação nova.
+comparar_instancias() {
+  python3 - "$T/pacote-novo/package/maquina.json" "$1" "$2" <<'PY'
+import json
+import os
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as f:
+    instancias = json.load(f)["instancias"]
+nova, projeto = sys.argv[2], sys.argv[3]
+comparadas, diferentes = 0, []
+for i in instancias:
+    da_nova = os.path.lexists(os.path.join(nova, i["destino"]))
+    do_projeto = os.path.lexists(os.path.join(projeto, i["destino"]))
+    comparadas += da_nova
+    if da_nova != do_projeto:
+        diferentes.append("%s (%s)" % (i["destino"], "falta no projeto" if da_nova else "so no projeto"))
+print("%d comparadas, %d diferentes" % (comparadas, len(diferentes)))
+for d in diferentes:
+    print("  difere: " + d)
+sys.exit(1 if diferentes or comparadas < 10 else 0)
+PY
+}
+
 # 4. Cada runtime: o projeto nasce pela versão anterior e sobe para a de agora.
 for runtimes in claude opencode claude,opencode; do
   P="$T/p-$runtimes"
@@ -215,6 +245,58 @@ for runtimes in claude opencode claude,opencode; do
   comparar "$P" > "$T/cmp-$runtimes.out" 2>&1
   conferir "[$runtimes] as pecas do projeto ficam iguais as do pacote novo ($(head -1 "$T/cmp-$runtimes.out"))" 0 "$?"
   grep '^  difere' "$T/cmp-$runtimes.out" | sed 's/^/       /'
+
+  # As instâncias: a instalação nova do pacote novo e o projeto atualizado têm as mesmas.
+  N="$T/n-$runtimes"
+  mkdir -p "$N"
+  (cd "$N" && git init -q)
+  (cd "$T" && npm exec --offline --yes --package="$TAR_NOVO" -- prumo instalar --projeto "$N" \
+    --runtimes "$runtimes" --ignorar nao --trava nao --sem-perguntas) > "$T/inst-nova-$runtimes.out" 2>&1
+  r=$?
+  conferir "[$runtimes] o pacote novo instala o projeto de comparacao" 0 "$r"
+  if [ "$r" -ne 0 ]; then
+    tail -20 "$T/inst-nova-$runtimes.out" | sed 's/^/       /'
+    continue
+  fi
+  comparar_instancias "$N" "$P" > "$T/cmp-inst-$runtimes.out" 2>&1
+  conferir "[$runtimes] as instancias do projeto atualizado sao as da instalacao nova ($(head -1 "$T/cmp-inst-$runtimes.out"))" 0 "$?"
+  grep '^  difere' "$T/cmp-inst-$runtimes.out" | sed 's/^/       /'
+
+  # Cada instância que não é trava, validador nem receita, apagada: acusada, trazida igual, em dia.
+  apagadas=""
+  for inst in spec/_fontes/backup.sh .claude/settings.local.json .mcp.json opencode.json; do
+    [ -f "$N/$inst" ] || continue
+    rm -f "$P/$inst"
+    apagadas="$apagadas $inst"
+  done
+  case "$runtimes" in
+    claude) esperadas=3 ;;
+    opencode) esperadas=2 ;;
+    *) esperadas=4 ;;
+  esac
+  conferir "[$runtimes] apagadas as instancias que a instalacao nova traz (de 4, as do runtime)" "$esperadas" "$(echo $apagadas | wc -w | tr -d ' ')"
+  (cd "$T" && npm exec --offline --yes --package="$TAR_NOVO" -- prumo atualizar --projeto "$P") \
+    > "$T/apagadas-diag-$runtimes.out" 2>&1
+  conferir "[$runtimes] com instancia apagada, o diagnostico sai 1" 1 "$?"
+  for inst in $apagadas; do
+    grep -Eq "^  falta +$inst  " "$T/apagadas-diag-$runtimes.out"
+    conferir "[$runtimes] o diagnostico acusa a instancia $inst" 0 "$?"
+  done
+  (cd "$T" && npm exec --offline --yes --package="$TAR_NOVO" -- prumo atualizar --projeto "$P" --aplicar) \
+    > "$T/apagadas-aplicar-$runtimes.out" 2>&1
+  conferir "[$runtimes] atualizar --aplicar das instancias apagadas sai 0" 0 "$?"
+  for inst in $apagadas; do
+    cmp -s "$N/$inst" "$P/$inst"
+    conferir "[$runtimes] o --aplicar traz $inst igual ao da instalacao nova" 0 "$?"
+    [ -x "$N/$inst" ] && eh_n=1 || eh_n=0
+    [ -x "$P/$inst" ] && eh_p=1 || eh_p=0
+    conferir "[$runtimes] $inst volta com o bit de execucao da instalacao nova" "$eh_n" "$eh_p"
+    grep -Eq "^  voltou +$inst  " "$T/apagadas-aplicar-$runtimes.out"
+    conferir "[$runtimes] o --aplicar diz que $inst voltou" 0 "$?"
+  done
+  (cd "$T" && npm exec --offline --yes --package="$TAR_NOVO" -- prumo atualizar --projeto "$P") \
+    > "$T/apagadas-depois-$runtimes.out" 2>&1
+  conferir "[$runtimes] depois de trazer as instancias, o diagnostico sai 0" 0 "$?"
 done
 
 printf 'atualizacao-pacote: %s ok, %s falha(s)\n' "$ok" "$falhas"

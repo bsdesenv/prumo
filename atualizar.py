@@ -33,6 +33,12 @@ A copia intacta se reconhece pelo historico, nao por versao gravada: assim atual
 projeto que nunca gravou versao. Com o kit sujo em peca do manifesto, o --aplicar recusa: copia suja
 nao bate com commit nenhum e viraria editada no projeto. So o diagnostico roda.
 
+Instancia (arquivo que o kit copia uma vez e nunca troca, porque o conteudo e do projeto) que falta: a que a
+instalacao traria para as escolhas do projeto (o sinal vale, e o opcional dela, se tem, esta ligado) volta
+sempre. Aparece como falta, o --aplicar a traz igual a origem e a saida diz o que voltou e por que; a de
+lacunas volta e sai na lista da IA. A de sinal runtime so conta com a trava instalada. O opcional desligado,
+ou ainda sem resposta, nao volta e nao e cobrado. O filtro e o da instalacao (copias.instancias_que_valem).
+
 Peca com "lacunas" no manifesto (marcadores que a IA preenche com o que e do projeto) que o --aplicar
 escreve e ainda tem marcador: o fim diz a frase para colar no agente.
 
@@ -74,15 +80,18 @@ import sys
 
 KIT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, KIT)  # o instalador/ é do kit, mesmo quando o script é chamado por link
+from instalador import acoes as acoes_mod  # noqa: E402
+from instalador import copias as copias_mod  # noqa: E402
 from instalador import problemas as problemas_mod  # noqa: E402
 from instalador import versao as versao_mod  # noqa: E402
 from instalador.borda.diagnostico import copiar, dentro_do_projeto, diagnosticar, fazer_backup  # noqa: E402,F401
+from instalador.borda.instancias import faltantes  # noqa: E402
 from instalador.borda import fonte  # noqa: E402
 from instalador.borda import gravacao  # noqa: E402
 from instalador.borda.fonte import alteradas, blob, executavel, historico, sujas, texto_do_blob  # noqa: E402,F401
 from instalador.borda.migracao import VALIDADOR, base_do_hook, ler_texto, migravel_hook, migrar_features, migrar_hook, sem_devs  # noqa: E402,F401
 from instalador.borda.projeto import MEDIDOR, OCULTA, atribuicao, opencode_2, precos_do_projeto, sinais  # noqa: E402,F401
-from instalador.borda.settings import acertar_allows, allows_devidos, copiar_instancias, hooks_devidos, hooks_orfaos, instancias_runtime, ligar_hooks, trocar_orfaos  # noqa: E402
+from instalador.borda.settings import acertar_allows, allows_devidos, hooks_devidos, hooks_orfaos, ligar_hooks, trocar_orfaos  # noqa: E402
 from instalador.nucleo.caminhos import citadas, nome  # noqa: E402,F401
 from instalador.nucleo.estado import desligada, problema_de  # noqa: E402,F401
 from instalador.nucleo.features import inserir_devs  # noqa: E402,F401
@@ -142,7 +151,11 @@ def aplicar(proj, itens, gravado, ui_mod=None):
     for i in itens:
         if i["estado"] not in ("defasada", "falta", "modo") or i["grupo"] in parados:
             continue
-        if i["estado"] != "modo":
+        if i.get("instancia"):  # a instancia volta pela acao de copia do instalar, que nao toca no que existe
+            if acoes_mod.executar([copias_mod.acao_de_copia(KIT, i)], proj)["falhou"]:
+                continue
+            escritos.append(i)
+        elif i["estado"] != "modo":
             copiar(i)
             escritos.append(i)
         else:
@@ -255,6 +268,7 @@ def diagnosticar_projeto(a, proj, arq_versao, versao, gravado, enfeita, ui_mod):
     """(antes, itens, parados): o kit.json como estava, o diagnostico das pecas e a linha do projeto e das escolhas."""
     antes = json.dumps(gravado, sort_keys=True)
     itens, parados = diagnosticar(proj, gravado)
+    itens += faltantes(proj, itens, parados, gravado, a.aplicar)  # a instancia que falta e falta como outra peca
     if not (enfeita and ui_mod is not None):
         print(f"atualizar: kit {versao}, projeto {proj} em {gravado.get('versao') or 'versao nao gravada'}")
     if os.path.isdir(os.path.dirname(arq_versao)):
@@ -356,6 +370,8 @@ def relatar_estados(a, proj, itens, parados, feitos, enfeita, ui_mod):
                 elif estado == "migrar":
                     nota = "  (as listas do projeto viram git.naoversionar, git.liberar e git.versionar_apesar " \
                            "no kit.json; a cópia do kit entra)"
+                elif i.get("instancia"):
+                    nota = f"  ({i['porque']}; o --aplicar o traz de volta)"
                 elif i["grupo"] in parados:
                     nota = f"  (espera o grupo {i['grupo']})"
                 if enfeita and ui_mod is not None:
@@ -367,6 +383,9 @@ def relatar_estados(a, proj, itens, parados, feitos, enfeita, ui_mod):
                 else:
                     palavra = "%-9s" % estado
                 imprimir_detalhe(f"  {palavra} ", f"{n}{nota}", ui_mod)
+    for i in itens:  # a instância que voltou: o relatório diz o que e por quê
+        if i.get("instancia") and i["estado"] == "ok":
+            imprimir_detalhe("  voltou    ", f"{nome(proj, i['destino'])}  ({i['porque']})", ui_mod)
     for i in itens:  # ninguém escolheu apagar a aposentada: o relatório diz o que o kit tirou
         if i["estado"] == "retirada":
             imprimir_detalhe("  retirada  ", f"{nome(proj, i['destino'])}  (o kit a aposentou, e estava como ele "
@@ -397,12 +416,6 @@ def ajustar_pecas(a, proj, itens, gravado, pendente, avisos, ui_mod):
                              ui_mod)
             avisos.append(f"{rel}: falta devs")
     pendente += [i for i in itens if i["estado"] in ORDEM]
-    faltam = instancias_runtime(proj, itens, gravado)
-    if faltam:
-        linhas, pendentes = copiar_instancias(proj, faltam, a.aplicar)
-        for linha in linhas:
-            imprimir_detalhe("  instancia ", linha, ui_mod)
-        avisos += pendentes
     orfaos = hooks_orfaos(proj, itens)
     if orfaos:
         linhas, pendentes = trocar_orfaos(proj, orfaos, a.aplicar)
@@ -474,12 +487,17 @@ def gravar_kit_json(a, arq_versao, versao, gravado, antes, pendente, enfeita, ui
 def fechar_relatorio(a, proj, itens, pendente, avisos, lacunas, precos, feitos, enfeita, ui_mod, resultado):
     """O que so a IA faz, o fim do fio e o resultado para quem chama no mesmo processo; devolve o codigo."""
     # O que so a IA faz (a lacuna da peca trocada, a tabela de preco): o fim diz o que colar
-    trabalho = (["%d peça(s) trocada(s) têm lacunas para a IA preencher" % len(lacunas)] if lacunas else []) + (
+    de_peca = [i for i in lacunas if not i.get("instancia")]
+    de_volta = [i for i in lacunas if i.get("instancia")]
+    trabalho = (["%d peça(s) trocada(s) têm lacunas para a IA preencher" % len(de_peca)] if de_peca else []) + (
+        ["%d arquivo(s) que voltaram têm lacunas para a IA preencher" % len(de_volta)] if de_volta else []) + (
         ["o preço dos modelos falta em " + precos["onde"]] if precos else [])
     frase = frase_de_atualizacao()
     if enfeita and ui_mod is not None:
-        trabalho_tty = ([ui_mod.plural(len(lacunas), "peça trocada tem", "peças trocadas têm")
-                         + " lacunas para a IA preencher"] if lacunas else []) + (
+        trabalho_tty = ([ui_mod.plural(len(de_peca), "peça trocada tem", "peças trocadas têm")
+                         + " lacunas para a IA preencher"] if de_peca else []) + (
+            [ui_mod.plural(len(de_volta), "arquivo que voltou tem", "arquivos que voltaram têm")
+             + " lacunas para a IA preencher"] if de_volta else []) + (
             ["o preço dos modelos em " + precos["onde"]] if precos else [])
         imprimir_final_tty(ui_mod, itens, pendente, avisos, feitos if a.aplicar else 0, a.aplicar,
                            agente=[precos["onde"]] if precos else [], trabalho=trabalho_tty, frase=frase)

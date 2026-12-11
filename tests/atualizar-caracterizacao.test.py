@@ -8,7 +8,8 @@ do projeto e do HOME depois de cada passo, com o conteudo de cada arquivo. Nao h
 muda pecas, manifesto ou modulos do instalador/ nao quebra o teste, porque os dois lados andam juntos.
 
 So diferem os itens da MASCARA, uma lista fechada: o caminho do kit, do projeto e do HOME de cada lado, o
-valor do `versao` e do `atualizado_em` no kit.json, e a hora no nome do backup. Nada alem dela.
+valor do `versao` e do `atualizado_em` no kit.json, a hora no nome do backup e o que a linha `escolhas` acrescenta
+quando ha opcional desligado (a base nao o cita). Nada alem dela.
 
 Cobre cada estado do ORDEM, cada sinal que o `sinais` le, kit clone e pacote, projeto Claude, so OpenCode e os
 dois, peca opcional desligada, hook orfao, hook diferente do modelo, allow devido, settings do usuario, pre-commit
@@ -165,10 +166,10 @@ PECAS = [
     dict(origem="pecas/claude/hooks/safety-net.test.sh", destino=".claude/hooks/safety-net.test.sh", sinal="runtime",
          grupo="safety-net", core=True, textos=v("teste da trava\n")),
 ]
+# O atualizar passou a trazer toda instancia que falta, e a base de 9c3af29 so trazia a de
+# sinal runtime, com outro texto: as de runtime sairam do kit falso (sao provadas em tests/atualizar.test.py e em
+# tests/atualizar-instancias.test.py), e a de opcional fica, so para o allow que o settings.json lhe deve.
 INSTANCIAS = [
-    dict(origem="pecas/claude/settings.json", destino=".claude/settings.json", sinal="runtime"),
-    dict(origem="pecas/claude/hooks/safety-net.fixtures.txt", destino=".claude/hooks/safety-net.fixtures.txt",
-         sinal="runtime"),
     dict(origem="ic.sh", destino=".claude/ic.sh", sinal="claude", opcional="custo"),
 ]
 FX = {"fx/1.txt": v("fx1 v1\n", "fx1 v2\n"), "fx/2.txt": v(None, "fx2\n")}
@@ -248,7 +249,9 @@ def copiar_kit(modelo, destino, atualizar):
 # ---------------------------------------------------------------------------------------------------------
 # A lista fechada do que pode diferir entre a base e o atual. O resto da saida e da arvore tem de ser igual.
 MASCARA = ("o caminho do kit, do projeto e do HOME de cada lado", "o valor de versao no kit.json",
-           "o valor de atualizado_em no kit.json", "a hora no nome do backup")
+           "o valor de atualizado_em no kit.json", "a hora no nome do backup",
+           "o que a linha escolhas acrescenta quando ha opcional desligado")
+DESLIGADOS = re.compile(r" · desligados [a-z-]+(?:, [a-z-]+)*|\. Para ligar um dos desligados: .*")
 HORA_DO_BACKUP = re.compile(r"(prumo-atualizacao-[A-Za-z0-9-]+-)\d{8}-\d{6}(\.tgz)")
 CAMPO_DO_KIT_JSON = re.compile(r'("(?:versao|atualizado_em)":\s*)"[^"]*"')
 
@@ -259,7 +262,7 @@ def mascarar(texto, lado, arquivo=None):
     for marca, caminho in (("<PROJ-SLUG>", slug), ("<KIT>", lado["kit"]), ("<PROJ>", lado["proj"]),
                            ("<HOME>", lado["home"])):
         texto = texto.replace(caminho, marca)
-    texto = HORA_DO_BACKUP.sub(r"\1<HORA>\2", texto)
+    texto = DESLIGADOS.sub("", HORA_DO_BACKUP.sub(r"\1<HORA>\2", texto))
     if arquivo == "kit.json":
         texto = CAMPO_DO_KIT_JSON.sub(r'\1"<MASCARADO>"', texto)
     return texto
@@ -639,9 +642,9 @@ c("runtimes na resposta: o que nao e lista nao vale, e a deteccao fica", lambda 
 c("projeto Claude e OpenCode, sem resposta: os dois pelas marcas", lambda pr, h: (claude(pr),
   os.makedirs(os.path.join(pr, ".opencode"))), ve=("falta",))
 c("so OpenCode: a trava no disco traz o settings.json e a lista de casos", so_opencode([".claude/hooks/safety-net.sh"]),
-  ve=("que a trava usa",))
+  ve=("falta",))
 c("so OpenCode: a instancia que existe nao se sobrescreve", so_opencode([".claude/hooks/safety-net.sh",
-  (".claude/settings.json", '{"meu": 1}\n')]), ve=("que a trava usa",))
+  (".claude/settings.json", '{"meu": 1}\n')]), ve=("falta",))
 c("so OpenCode: sem a trava no disco, nenhuma instancia", so_opencode(), ve=("falta",))
 c("opencode 2.x onde o opencode vale", lambda pr, h: (claude(pr), kj(pr, {"runtimes": ["claude", "opencode"]})),
   opencode="2.3.0", ve=("ambiente  OpenCode 2.3.0",))
@@ -653,7 +656,8 @@ c("opcional desligado, com a peca no disco: fica", lambda pr, h: (dia_completo(p
   ve=("fora",))
 c("opcional desligado, sem a peca no disco: nao volta", lambda pr, h: (claude(pr), desligar(custo=False, rodape=False)(pr, h)),
   ve=("fora",))
-c("opcional ligado e sem resposta: a peca entra", lambda pr, h: (claude(pr), kj(pr, {"opcionais": {"custo": True}})),
+c("opcional ligado e sem resposta: a peca entra", lambda pr, h: (claude(pr), esc(pr, ".claude/ic.sh", "instancia\n"),
+  kj(pr, {"opcionais": {"custo": True}})),
   ve=("falta",))
 c("requer: um dos requisitos desligado, a peca entra", lambda pr, h: (claude(pr), desligar(custo=False)(pr, h)),
   ve=("falta",))
@@ -1099,7 +1103,7 @@ def mascara():
     texto_a = modelo % (a["kit"], a["proj"], a["home"], "20261204-101500", "-x-v-proj")
     texto_b = modelo % (b["kit"], b["proj"], b["home"], "20261204-102233", "-x-a-proj")
     kit_json = '{"versao": "%s", "atualizado_em": "%s", "porta": "clone"}'
-    conferir("mascara: so tem os quatro itens da lista fechada do D3", len(MASCARA) == 4)
+    conferir("mascara: so tem os cinco itens da lista fechada (o quinto, a linha escolhas com desligado, entrou com a instancia)", len(MASCARA) == 5)
     conferir("mascara: o caminho do kit, do projeto e do HOME, a memoria em slug e a hora do backup nao contam",
              mascarar(texto_a, a) == mascarar(texto_b, b))
     conferir("mascara: o versao e o atualizado_em do kit.json nao contam",

@@ -210,6 +210,15 @@ perde que o git do kit não guarde. Pelo mesmo motivo, **com o kit sujo em peça
 recusa** (`--aplicar`, `--trocar` e `--aceitar`): cópia suja não bate com commit nenhum e viraria
 `editada` inexplicável no projeto — commitar ou descartar no kit antes.
 
+Se a linha `escolhas` trouxer `desligados`, são módulos opcionais que a pessoa deixou de fora, e ela pode se
+arrepender (o release que a instalação desligou por falta do sinal dele não entra na lista). O agente mostra a linha
+à pessoa e pergunta no chat, em linguagem simples, com as duas opções da instalação: **Recomendado** (ligar de volta
+só o que o kit liga por padrão: custo, rodapé e, quando o projeto tem o sinal dele, release; a linha traz esse
+comando, com as flags juntas, e só aparece se há algum desses desligado) ou **Personalizar** (ligar um a um, trocando
+`NOME` no comando modelo). Depois roda o comando da escolhida. Nada disso pede terminal nem trava sem ele, e nenhum
+dos dois mexe nos modelos nem no git. O opcional de `decide: agente` (navegador e `verificar-*`) nunca entra no
+recomendado: segue a regra do agente, a condição do projeto, como na instalação, e só se liga um a um.
+
 - **`editada`** e **`sobra`**: o kit é soberano nas peças dele, e a escolha é de quem atualiza, não do
   agente. Num terminal, o `--aplicar` pergunta peça por peça se troca pela versão do kit (ou apaga a
   sobra) ou mantém a cópia do projeto. **O agente não porta, não mescla e não decide**: ele mostra ao

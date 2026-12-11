@@ -173,6 +173,14 @@ conferir("escolhas: diz o comando de mudança com --reconfigurar",
          and "--projeto " + proj in linha and "--reconfigurar" in linha)
 conferir("escolhas: projeto sem nada gravado diz isso",
          "sem escolhas gravadas" in at.linha_escolhas(proj, {}))
+conferir("escolhas: o opcional desligado vai pelo nome, com o comando modelo que liga um e o dos que o kit recomenda",
+         "desligados rodape" in linha and "--reconfigurar --opcional NOME=sim" in linha
+         and "kit recomenda (rodape)" in linha and linha.endswith("--reconfigurar --opcional rodape=sim"))
+sem_desligado = at.linha_escolhas(proj, {"opcionais": {"custo": True}})
+conferir("escolhas: sem opcional desligado, nenhum comando de ligar nem de recomendado",
+         "desligados" not in sem_desligado and "--opcional" not in sem_desligado and "recomenda" not in sem_desligado)
+conferir("escolhas: desligado que so o agente decide nao entra no recomendado",
+         "recomenda" not in at.linha_escolhas(proj, {"opcionais": {"navegador": False}}))
 
 # --- 3b. a linha de detalhe fora da caixa cabe na largura da caixa ---
 prefixo = "  editada   "

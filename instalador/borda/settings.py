@@ -9,10 +9,7 @@ import os
 
 from instalador.borda import fonte
 from instalador.borda import gravacao
-from instalador.borda.diagnostico import copiar
-from instalador.borda.projeto import sinais
 from instalador.nucleo.allows import citados, cobre
-from instalador.nucleo.caminhos import nome
 from instalador.nucleo.estado import desligada
 from instalador.nucleo.hooks import confere, entradas
 
@@ -109,38 +106,6 @@ def hooks_orfaos(proj, itens):
         if d:
             achados.append((ev, c, d))
     return achados
-
-
-def instancias_runtime(proj, itens, respostas):
-    """As instancias de sinal runtime que faltam no projeto, quando a trava esta instalada (o settings.json
-    e a lista de casos do safety-net, que o plugin do OpenCode e os harnesses da trava leem). Lista de
-    (origem, destino absoluto). A trava esta instalada quando uma peca com `trava` que o sinal deixa
-    entrar existe no disco; a instancia que existe fica como esta, e o que falta so se copia."""
-    if not sinais(proj, respostas)["runtime"]:
-        return []
-    if not any(i.get("trava") and i["estado"] != "fora" and os.path.exists(i["destino"]) for i in itens):
-        return []
-    with open(os.path.join(fonte.KIT, "maquina.json"), encoding="utf-8") as f:
-        instancias = json.load(f).get("instancias", [])
-    return [(i["origem"], os.path.join(proj, i["destino"])) for i in instancias
-            if i["sinal"] == "runtime" and not os.path.lexists(os.path.join(proj, i["destino"]))]
-
-
-def copiar_instancias(proj, faltam, aplicar):
-    """Copia o que falta, sem sobrescrever: a instancia que apareceu entre o diagnostico e a copia fica
-    como esta. Devolve (linhas, pendentes): sem --aplicar, o que falta segura a saida em 1."""
-    linhas, pendentes = [], []
-    for origem, destino in faltam:
-        n = nome(proj, destino)
-        if not aplicar:
-            linhas.append(f"falta {n}, que a trava usa; o --aplicar copia")
-            pendentes.append(n)
-        elif os.path.lexists(destino):
-            continue
-        else:
-            copiar({"origem": origem, "destino": destino})
-            linhas.append(f"copiado {n}, que a trava usa")
-    return linhas, pendentes
 
 
 def trocar_orfaos(proj, orfaos, aplicar):

@@ -1,7 +1,8 @@
 """Etapa maquina: planeja as acoes das copias diretas do kit, sem escrever nada.
 
-Ordem das acoes: as pastas vazias do Passo 6, as instancias (copiadas uma vez e nunca atualizadas),
-e por ultimo o atualizar, que cuida das pecas do manifesto. Quem aplica e o acoes.executar.
+Ordem das acoes: as pastas vazias do Passo 6, as instancias (copiadas uma vez e nunca trocadas; o
+atualizar so traz a que falta, pelo mesmo filtro e pela mesma acao daqui), e por ultimo o atualizar, que
+cuida das pecas do manifesto. Quem aplica e o acoes.executar.
 """
 import os
 
@@ -16,6 +17,26 @@ def _vale(sinal, runtimes):
     if sinal == "runtime":
         return any(r in RUNTIMES for r in runtimes)
     return sinal in ("spec", "hooks") or sinal in runtimes
+
+
+def instancia_vale(i, sinal_vale, opcionais):
+    """O filtro das instancias, um so para a instalacao e para o atualizar: o sinal vale (sinal_vale e uma
+    funcao de sinal em bool: a instalacao decide pelos runtimes, o atualizar pelo que o projeto tem) e,
+    se ela e de um opcional, so com ele ligado: False e pendente (None) nao copiam."""
+    if not sinal_vale(i["sinal"]):
+        return False
+    return not i.get("opcional") or opcionais.get(i["opcional"]) is True
+
+
+def instancias_que_valem(manifesto, sinal_vale, opcionais):
+    """As instancias do manifesto que passam pelo filtro, na ordem dele."""
+    return [i for i in manifesto.get("instancias", []) if instancia_vale(i, sinal_vale, opcionais)]
+
+
+def acao_de_copia(kit, i):
+    """A acao do instalador que copia a instancia do kit, sem tocar no destino que ja existe."""
+    return {"tipo": "copia", "origem": os.path.join(kit, i["origem"]), "destino": i["destino"],
+            "executavel": i["executavel"]}
 
 
 def _requer_vale(p, valor):
@@ -45,14 +66,9 @@ def planejar(ctx):
         if _vale(p["sinal"], runtimes):
             acoes.append({"tipo": "pasta", "destino": p["destino"]})
 
-    for i in manifesto["instancias"]:
-        if not _vale(i["sinal"], runtimes):
-            continue
-        # a instancia so entra com o opcional ligado: False e pendente (None) nao copiam
-        if i.get("opcional") and valor.get("opcionais." + i["opcional"]) is not True:
-            continue
-        acoes.append({"tipo": "copia", "origem": os.path.join(ctx["kit"], i["origem"]),
-                      "destino": i["destino"], "executavel": i["executavel"]})
+    opcionais = {k[len("opcionais."):]: v for k, v in valor.items() if k.startswith("opcionais.")}
+    for i in instancias_que_valem(manifesto, lambda s: _vale(s, runtimes), opcionais):
+        acoes.append(acao_de_copia(ctx["kit"], i))
 
     # a peca so sai com o opcional False: None e True entram, como no atualizar.py
     previstas, arquivos, contagens = [], 0, {}

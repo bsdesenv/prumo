@@ -5,6 +5,7 @@ A pergunta vai ao seletor do fio quando há terminal, e à linha [S/n] quando n�
 `fonte.KIT` na hora da chamada, nunca por import de nome. Aqui se pergunta e se devolve o que a pessoa
 escolheu; o que a escolha muda no projeto fica na borda e no comando.
 """
+import json
 import os
 import subprocess
 import sys
@@ -72,13 +73,42 @@ def linha_escolhas(proj, gravado):
     modulos = [k for k, v in sorted(opc.items()) if v is True]
     if modulos:
         partes.append("módulos " + ", ".join(modulos))
+    catalogo = _catalogo()
+    sinal = respostas_mod.sinal_release(proj)
+    # o que o projeto não tem o sinal para usar (o release sem commitlint nem tag) a instalação desligou, não a pessoa:
+    # citá-lo em todo atualizar seria ruído, e ele volta à linha quando o sinal passa a valer
+    desligados = [k for k, v in sorted(opc.items()) if v is False
+                  and not (catalogo.get(k, {}).get("padrao") == "sinal" and not sinal)]
+    if desligados:
+        partes.append("desligados " + ", ".join(desligados))
     for chave in ("ignorar", "versionar", "trava"):
         if chave in git:
             valor = {True: "sim", False: "nao"}.get(git[chave], git[chave]) if isinstance(git[chave], bool) else git[chave]
             partes.append(f"{chave} {valor}")
     resumo = " · ".join(partes) or "sem escolhas gravadas"
-    return problemas_mod.comando(f"escolhas  {resumo}. Para mudar: {problemas_mod.NPX} instalar "
-            f"--projeto {proj} --reconfigurar")
+    base = f"{problemas_mod.NPX} instalar --projeto {proj} --reconfigurar"
+    texto = f"escolhas  {resumo}. Para mudar: {base}"
+    if desligados:  # o que a pessoa pode ter desligado e se arrepender
+        texto += f". Para ligar um dos desligados: {base} --opcional NOME=sim"
+        recomendados = _recomendados(catalogo, sinal, desligados)
+        if recomendados:
+            texto += (f". Para ligar só os que o kit recomenda ({', '.join(recomendados)}): {base} "
+                      + " ".join(f"--opcional {k}=sim" for k in recomendados))
+    return problemas_mod.comando(texto)
+
+
+def _catalogo():
+    """O catálogo dos opcionais do kit (maquina.json)."""
+    with open(os.path.join(fonte.KIT, "maquina.json"), encoding="utf-8") as f:
+        return json.load(f).get("opcionais", {})
+
+
+def _recomendados(catalogo, sinal, desligados):
+    """Dos opcionais desligados, os que o kit liga por padrão, pela regra da instalação: o catálogo diz sim (custo,
+    rodape) ou diz sinal (release, só quando o projeto tem o sinal dele). O que o catálogo deixa sem padrão, como
+    o navegador e os verificar-*, a regra do agente decide, e nunca entra aqui."""
+    return [k for k in desligados if k in catalogo
+            and respostas_mod.padrao_do_catalogo(catalogo[k], sinal)[0] is True]
 
 
 def perguntar_peca(proj, i, itens):
