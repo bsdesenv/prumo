@@ -24,6 +24,15 @@ usuário, na abertura da sessão, quando sai tag mais nova.
   `custo` ou o `rodape` ligado, e que fica de fora quando os dois estão desligados. (plano
   091226-qualidade-estrutural)
 
+- **O portão não reprova mais o agente do próprio kit.** O corpo do `etapa.md` (9,5 e 9,7 KB) passava do orçamento
+  padrão do `verificar-preambulo.sh` (5120 bytes), e o projeto com o `verificar-entrega` ligado saía vermelho pelo
+  agente do kit. O orçamento do corpo de agente sobe para 10240 bytes (custo de cache a mais, estimado: US$ 0,09 por
+  etapa no Opus 5 e US$ 0,02 no Sonnet 5.5). **Mudança de comportamento: o `verificar-preambulo.sh`, que é peça,
+  chega pelo atualizar a todos e passa a aceitar o `etapa.md` que o projeto já tem** (medido num projeto instalado
+  pela 1.5.1 e atualizado: de 2 falhas, 8725 e 8865 bytes, para 0). O `etapa.md` antigo, que é instância, fica como
+  está e não ganha as regras novas; só instalar de novo, ou trocar o arquivo à mão, traz o atual. (plano
+  091226-qualidade-estrutural)
+
 ## v1.6.1 (11/12/2026)
 
 - **A conf lida como dado.** A `safety-net.conf` deixa de ser carregada como shell: o hook a lê sem executar, e

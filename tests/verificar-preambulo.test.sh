@@ -144,10 +144,29 @@ conferir "description em bloco > junta as linhas: 601 bytes falham" 1 "$codigo"
 saida_tem "description 601 bytes" "description em bloco: o tamanho e o das linhas juntadas"
 
 projeto_limpo
-agente "Revisa o diff." "$(gera 5121)"
+agente "Revisa o diff." "$(gera 10241)"
 roda
-conferir "corpo de agente com 5121 bytes: sai 1" 1 "$codigo"
-saida_tem "FALHA  .claude/agents/x.md: corpo 5121 bytes" "corpo de 5121 bytes: cita arquivo e tamanho"
+conferir "corpo de agente com 10241 bytes: sai 1" 1 "$codigo"
+saida_tem "FALHA  .claude/agents/x.md: corpo 10241 bytes" "corpo de 10241 bytes: cita arquivo e tamanho"
+
+projeto_limpo
+agente "Revisa o diff." "$(gera 10240)"
+roda
+conferir "corpo de agente com 10240 bytes: sai 0" 0 "$codigo"
+
+# --- os agentes que o kit instala (AC-1921, E5) ---
+# O verificador sobre os agentes de pecas/, como o instalador os poe no projeto: o orcamento padrao
+# tem de caber o maior deles (o etapa), senao o verificar-entrega do projeto sai vermelho pelo agente
+# do proprio kit.
+novo_projeto
+mkdir -p "$p/.claude/agents" "$p/.opencode/agents"
+cp "$(dirname "$script")"/../claude/agents/*.md "$p/.claude/agents/"
+cp "$(dirname "$script")"/../opencode/agents/*.md "$p/.opencode/agents/"
+roda
+conferir "agentes de pecas/ no orcamento padrao: sai 0" 0 "$codigo"
+saida_nao_tem "FALHA" "agentes de pecas/: nenhuma linha FALHA"
+saida_tem "ok     .claude/agents/etapa.md: corpo" "agentes de pecas/: o etapa do Claude foi conferido"
+saida_tem "ok     .opencode/agents/etapa.md: corpo" "agentes de pecas/: o etapa do OpenCode foi conferido"
 
 # --- model: em skill e em comando ---
 

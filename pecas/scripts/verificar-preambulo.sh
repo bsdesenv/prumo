@@ -11,7 +11,14 @@
 # Orcamentos, por variavel de ambiente (padrao entre parenteses):
 #   PREAMBULO_CLAUDE_MD  bytes do CLAUDE.md mais os @imports dele, somados (6144)
 #   PREAMBULO_DESCRICAO  bytes da description de agente, skill e comando (600)
-#   PREAMBULO_AGENTE     bytes do corpo de cada agente (5120)
+#   PREAMBULO_AGENTE     bytes do corpo de cada agente (10240)
+#
+# O corpo de agente so entra em cache quando o agente roda, e o `etapa` e o maior: o contrato dele, com
+# 19 regras e o formato de retorno, tem 9,7 KB. Em 11/12/2026 o limite subiu de 5120 para 10240 em vez de
+# o `etapa` perder regra ou ir para um arquivo que ele precisa ler a cada etapa. Custo estimado do corpo
+# de 9,7 KB (cerca de 2,8 mil tokens, a 3,5 bytes por token), pela tabela de precos do kit, a diferenca
+# para um corpo de 5 KB: uma gravacao de cache (1,25 vez a entrada) mais uma leitura por resposta, no teto
+# de 120 respostas da etapa: cerca de US$ 0,09 no Opus 5 e US$ 0,02 no Sonnet 5.5, por etapa.
 #
 # Um @import entre crases ou dentro de bloco de codigo nao conta, porque o Claude Code tambem nao o
 # carrega. @~/ e caminho absoluto nao contam. Um AGENTS.md que e link simbolico para o CLAUDE.md nao
@@ -24,7 +31,7 @@ set -u
 
 CLAUDE_MD_MAX=${PREAMBULO_CLAUDE_MD:-6144}
 DESCRICAO_MAX=${PREAMBULO_DESCRICAO:-600}
-AGENTE_MAX=${PREAMBULO_AGENTE:-5120}
+AGENTE_MAX=${PREAMBULO_AGENTE:-10240}
 
 falhas=0
 
