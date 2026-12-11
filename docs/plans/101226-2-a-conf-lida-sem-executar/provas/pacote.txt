@@ -1,0 +1,49 @@
+versao anterior: v1.6.0
+ok     clone no checkout de v1.6.0
+ok     npm pack da versao anterior
+ok     clone do HEAD
+ok     npm pack da versao de agora
+ok     o tarball novo foi aberto para a comparacao das pecas
+ok     [claude] a versao anterior instala o projeto
+ok     [claude] AC-2008: o hook safety-net.sh esta instalado no projeto
+ok     [claude] o diagnostico do pacote novo acha pecas faltando ou defasadas
+ok     [claude] o diagnostico com pendencia sai 1
+ok     [claude] atualizar --aplicar sai 0
+ok     [claude] o --aplicar diz quantas pecas aplicou (aplicado: N peca(s))
+ok     [claude] AC-2008: o --aplicar deixa a conf igual byte a byte
+ok     [claude] AC-2008: o hook deixa passar php artisan migrate (saida 0)
+ok     [claude] AC-2008: o hook barra cd x com git reset --hard na outra linha (saida 2)
+ok     [claude] depois do --aplicar, o diagnostico sai 0
+ok     [claude] depois do --aplicar nao sobra peca faltando nem defasada
+ok     [claude] as pecas do projeto ficam iguais as do pacote novo (43 comparadas, 0 diferentes)
+ok     [claude] AC-2008: com BLOCKED_EXIT_CODE=0 na conf, o ls sai 0
+ok     [claude] AC-2008: com BLOCKED_EXIT_CODE=0 na conf, git reset --hard sai 2
+ok     [opencode] a versao anterior instala o projeto
+ok     [opencode] AC-2008: o hook safety-net.sh esta instalado no projeto
+ok     [opencode] o diagnostico do pacote novo acha pecas faltando ou defasadas
+ok     [opencode] o diagnostico com pendencia sai 1
+ok     [opencode] atualizar --aplicar sai 0
+ok     [opencode] o --aplicar diz quantas pecas aplicou (aplicado: N peca(s))
+ok     [opencode] AC-2008: o --aplicar deixa a conf igual byte a byte
+ok     [opencode] AC-2008: o hook deixa passar php artisan migrate (saida 0)
+ok     [opencode] AC-2008: o hook barra cd x com git reset --hard na outra linha (saida 2)
+ok     [opencode] depois do --aplicar, o diagnostico sai 0
+ok     [opencode] depois do --aplicar nao sobra peca faltando nem defasada
+ok     [opencode] as pecas do projeto ficam iguais as do pacote novo (21 comparadas, 0 diferentes)
+ok     [opencode] AC-2008: com BLOCKED_EXIT_CODE=0 na conf, o ls sai 0
+ok     [opencode] AC-2008: com BLOCKED_EXIT_CODE=0 na conf, git reset --hard sai 2
+ok     [claude,opencode] a versao anterior instala o projeto
+ok     [claude,opencode] AC-2008: o hook safety-net.sh esta instalado no projeto
+ok     [claude,opencode] o diagnostico do pacote novo acha pecas faltando ou defasadas
+ok     [claude,opencode] o diagnostico com pendencia sai 1
+ok     [claude,opencode] atualizar --aplicar sai 0
+ok     [claude,opencode] o --aplicar diz quantas pecas aplicou (aplicado: N peca(s))
+ok     [claude,opencode] AC-2008: o --aplicar deixa a conf igual byte a byte
+ok     [claude,opencode] AC-2008: o hook deixa passar php artisan migrate (saida 0)
+ok     [claude,opencode] AC-2008: o hook barra cd x com git reset --hard na outra linha (saida 2)
+ok     [claude,opencode] depois do --aplicar, o diagnostico sai 0
+ok     [claude,opencode] depois do --aplicar nao sobra peca faltando nem defasada
+ok     [claude,opencode] as pecas do projeto ficam iguais as do pacote novo (48 comparadas, 0 diferentes)
+ok     [claude,opencode] AC-2008: com BLOCKED_EXIT_CODE=0 na conf, o ls sai 0
+ok     [claude,opencode] AC-2008: com BLOCKED_EXIT_CODE=0 na conf, git reset --hard sai 2
+atualizacao-pacote: 47 ok, 0 falha(s)
