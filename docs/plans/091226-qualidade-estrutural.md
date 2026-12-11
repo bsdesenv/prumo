@@ -424,7 +424,7 @@ parada: a tarefa que muda o que o usuário recebe termina com o provas/pacote.py
 - executor: mecanico
 - decidir: -
 
-### T-1903 — O portão verde numa linha [pendente]
+### T-1903 — O portão verde numa linha [concluida]
 - refs: AC-1903
 - depende: -
 - escreve: testar.sh, tests/testar-saida.test.sh
@@ -749,3 +749,5 @@ Ao dono: nada aberto (as QF-001 a QF-009 estão respondidas). Para ele saber: a 
 ## Execução
 
 Antes da etapa 1, com a 1.6.1 já lançada, o condutor cria `## Não lançado` no topo do `CHANGELOG.md`, se ela não existir; as tarefas escrevem ali.
+
+- Etapa 1 em 11/12/2026, pela `etapa`, as três tarefas no `mecanico`, sem subida: T-1900 (f646462), T-1902 (09efc1c) e T-1903 (este commit). Portão `sh testar.sh` verde: 101 harnesses. `ci: sem run (23e1701)`. A linha de base do shellcheck no HEAD de hoje tem 99 avisos em 92 arquivos (o AC-1900 diz 100, medido em 5999cbd). O CI segue com `sh testar.sh` sem `-v`: a rodada verde no log do CI passa a ser só o resumo.

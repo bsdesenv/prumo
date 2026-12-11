@@ -6,9 +6,13 @@
 # nova entra sozinha, sem lista para esquecer de atualizar. Cada um roda pelo interpretador do
 # próprio shebang, porque nem todos têm bit de execução.
 #
-# Uso (de qualquer diretório): sh testar.sh
+# Uso (de qualquer diretório): sh testar.sh [-v]
+# Sem -v, a rodada verde imprime só o resumo: a linha de cada harness verde não ocupa o contexto de quem lê.
+# Com -v, cada harness verde ganha a sua linha, como antes. A falha aparece igual nos dois modos.
 
 set -u
+VERBOSO=0
+[ "${1:-}" = -v ] && VERBOSO=1
 cd "$(dirname "$0")" || exit 1
 
 # Fora do CI, o portão local só roda com os ganchos ligados e a lista de termos apontada (D3). Sem eles,
@@ -37,7 +41,7 @@ for t in $(git ls-files --cached --others --exclude-standard '*.test.py' '*.test
   saida=$($cmd "$t" 2>&1)
   if [ $? -eq 0 ]; then
     ok=$((ok + 1))
-    printf 'ok     %s: %s\n' "$t" "$(printf '%s\n' "$saida" | grep . | tail -1)"
+    [ "$VERBOSO" -eq 1 ] && printf 'ok     %s: %s\n' "$t" "$(printf '%s\n' "$saida" | grep . | tail -1)"
   else
     falhas="$falhas $t"
     # Os casos que falharam vêm antes do fim da saída: o harness que segue imprimindo os verdes
@@ -55,7 +59,7 @@ VERSAO=$(python3 -I -c 'import json; print(json.load(open("package.json", encodi
 saida=$(sh manutencao/verificar-versao.sh "v$VERSAO" 2>&1)
 if [ $? -eq 0 ]; then
   ok=$((ok + 1))
-  printf 'ok     manutencao/verificar-versao.sh: %s\n' "$saida"
+  [ "$VERBOSO" -eq 1 ] && printf 'ok     manutencao/verificar-versao.sh: %s\n' "$saida"
 else
   falhas="$falhas manutencao/verificar-versao.sh"
   printf 'FALHA  manutencao/verificar-versao.sh\n'
