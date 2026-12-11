@@ -628,7 +628,7 @@ parada: a tarefa que muda o que o usuário recebe termina com o provas/pacote.py
 - executor: pleno
 - decidir: código não lido: o que cada uma das seis funções grava, para a detecção devolver a lista de mudanças sem gravar nada
 
-### T-1910 — O aviso-consumo usa o medidor por um contrato escrito [pendente]
+### T-1910 — O aviso-consumo usa o medidor por um contrato escrito [concluida]
 - refs: AC-1910
 - depende: T-1909
 - escreve: pecas/claude/hooks/aviso-consumo.py, pecas/claude/hooks/aviso-consumo.test.py

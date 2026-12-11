@@ -9,6 +9,7 @@ Nunca: código diferente de zero, decision ou permissionDecision, nem dado de se
 Avisos de cache: só no systemMessage, nunca no additionalContext.
 """
 
+import dataclasses
 import datetime as dt
 import importlib.util
 import json
@@ -19,6 +20,15 @@ import sys
 import tempfile
 
 HOOK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "aviso-consumo.py")
+MEDIDOR = os.path.join(os.path.dirname(HOOK), "..", "medir-consumo.py")
+# As chaves da métrica do calcular_resumo, rodado num HOME de fixture, na pasta em que o teste o chama.
+METRICA_DO_MEDIDOR = """
+import importlib.util, json, sys
+spec = importlib.util.spec_from_file_location("medir_consumo", sys.argv[1])
+med = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(med)
+print(json.dumps(sorted(med.calcular_resumo("CLAUDE CODE", med.medir_claude("0000-00-00"), 7).metricas or {})))
+"""
 casos = []
 
 
@@ -157,6 +167,11 @@ with tempfile.TemporaryDirectory() as tmp:
             "custo_chamada": 0.0021, "custo": 0.252, "chamadas": 120, "media": 1010, "pct_erros": 0.0}}}, f)
     with open(os.path.join(pasta, "consumo-sinal.json"), "w") as f:
         json.dump({"dia": ontem, "analise": (hoje - dt.timedelta(days=3)).isoformat()}, f)
+    # As chaves da métrica que o hook lê saem do calcular_resumo, com estes mesmos dados de verdade.
+    contrato = subprocess.run([sys.executable, "-c", METRICA_DO_MEDIDOR, MEDIDOR], capture_output=True, text=True,
+                              env=dict(os.environ, HOME=home), cwd=proj)
+    chaves = set(json.loads(contrato.stdout)) if contrato.returncode == 0 and contrato.stdout.strip() else set()
+    conferir("o calcular_resumo devolve as chaves da métrica que o hook lê", set(hook.CHAVES_DA_METRICA) <= chaves)
     env = dict(os.environ, HOME=home, CLAUDE_PROJECT_DIR=proj)
     # A tabela que falta é um caminho que não existe: sem a variável o hook cairia no precos.json do kit
     env["PRUMO_PRECOS"] = os.path.join(tmp, "sem-tabela", "precos.json")
@@ -225,6 +240,15 @@ conferir("tabela em dia e todo modelo em uso com preço: nada a conferir",
 conferir("modelo em uso sem preço, com a tabela em dia: conferir de novo",
          hook.tabela_de_preco(med_teste, {"sem_preco": {"claude-x": 3, "claude-y": 1}}, dt.date.today(), fresca)
          == "2 modelos em uso sem preço")
+
+# Contrato com o medidor: o hook só usa o que o medir-consumo.py expõe. Um nome renomeado lá, sem mudar a
+# lista do hook, calaria o aviso pelo except de main(); estes casos ficam vermelhos antes disso.
+med_contrato = hook.medidor()
+conferir("o medidor expõe os nomes que o hook usa",
+         [n for n in hook.NOMES_DO_MEDIDOR if not hasattr(med_contrato, n)] == [])
+tipo_resumo = getattr(med_contrato, "ResumoDoMedidor", None)
+campos_resumo = {c.name for c in dataclasses.fields(tipo_resumo)} if dataclasses.is_dataclass(tipo_resumo) else set()
+conferir("o ResumoDoMedidor tem os campos que o hook lê", set(hook.CAMPOS_DO_RESUMO) <= campos_resumo)
 
 CACHE_DESLIGADO = ("O cache está desligado pela variável {0}: cada resposta paga a conversa inteira a preço cheio."
                    " Para ligar: tire {0} do .claude/settings.json ou do ambiente.")

@@ -16,11 +16,9 @@ Avisa, nunca bloqueia: sem decision, e toda falha sai com 0 e em silêncio.
 
 import datetime as dt
 import importlib.util
-import io
 import json
 import os
 import sys
-from contextlib import redirect_stdout
 from pathlib import Path
 
 JANELA_DIAS = 7
@@ -43,6 +41,19 @@ VARIAVEIS_CACHE_DESLIGADO = (
     "DISABLE_PROMPT_CACHING_HAIKU",
     "DISABLE_PROMPT_CACHING_SONNET",
     "DISABLE_PROMPT_CACHING_OPUS",
+)
+# O que este hook usa do medir-consumo.py. O teste do contrato (aviso-consumo.test.py) confere que o medidor
+# expõe cada nome: renomear um lá sem mudar aqui calaria o aviso, pelo except de main().
+NOMES_DO_MEDIDOR = (
+    "BASELINE", "DIR", "CAMINHO_PRECOS", "META_LOTE", "META_DELEGACAO", "DEPENDE_DE_PRECO",
+    "sem_preco_na_comparacao", "precos_vencidos", "medir_claude", "calcular_resumo", "retrabalho",
+    "ResumoDoMedidor",
+)
+CAMPOS_DO_RESUMO = ("metricas",)  # o dict que a linha de base guarda, None quando a janela está vazia
+# As chaves desse dict que o hook lê direto (LIMIARES e a régua do lote, da delegação, do custo cego).
+CHAVES_DA_METRICA = (
+    "custo_chamada", "media", "saida_media", "preambulo", "pct_erros", "pct_lote", "pct_delegacao",
+    "chamadas", "sem_preco",
 )
 _medidor = None
 
@@ -237,11 +248,10 @@ def sinal_de_consumo():
         return None
     base = ler_json(med.BASELINE)
     desde = janela(hoje, base)
-    with redirect_stdout(io.StringIO()):
-        dados = med.medir_claude(desde.isoformat())
-        agora = med.resumir("CLAUDE CODE", dados, max(1, (hoje - desde).days), True) if dados else None
-        retrab = med.retrabalho(desde.isoformat())
-    agora = agora or {}
+    dados = med.medir_claude(desde.isoformat())
+    resumo = med.calcular_resumo("CLAUDE CODE", dados, max(1, (hoje - desde).days)) if dados else None
+    agora = (resumo.metricas if resumo else None) or {}
+    retrab = med.retrabalho(desde.isoformat())
     pioras = comparar(base, agora, retrab)
     analise = data_de(estado.get("analise"))
     motivo = vencida(hoje, analise, pioras, agora.get("chamadas") or 0)
