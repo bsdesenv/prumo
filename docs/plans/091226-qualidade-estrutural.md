@@ -602,7 +602,7 @@ parada: a tarefa que muda o que o usuário recebe termina com o provas/pacote.py
 - executor: pleno
 - decidir: código não lido: onde o cálculo e a impressão do resumir se separam sem mudar a ordem do que se imprime
 
-### T-1911 — O main do instalar em funções por fase [pendente]
+### T-1911 — O main do instalar em funções por fase [concluida]
 - refs: AC-1911
 - depende: T-1916
 - motivo_depende: ordem D1: as refatorações a provar depois das correções provadas (nível 7)

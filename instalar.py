@@ -904,24 +904,23 @@ def simular_tela(acoes, motor, ctx, proj, kit):
     print(" " * ui.RECUO + ui.acento(texto_frase(kit)))
 
 
-def main(argv=None):
-    manifesto = ler_manifesto(KIT)
-    catalogo = (manifesto or {}).get("opcionais") or {}
-    a = montar_parser(catalogo).parse_args(argv)
-    if manifesto is None:
-        return falha(f"maquina.json do kit não lido em {KIT}: confira se o kit está inteiro", 1, "kit-incompleto")
+def _ler_runtimes(a):
+    """A lista do --runtimes, sem repetidos; None quando a flag não veio. Devolve o código de saída
+    quando ela veio vazia ou com um nome que não é runtime."""
+    if a.runtimes is None:
+        return None
+    runtimes = list(dict.fromkeys(r.strip() for r in a.runtimes.split(",") if r.strip()))
+    if not runtimes:
+        return falha("--runtimes veio vazio: informe claude, opencode ou os dois", 2, "uso-invalido")
+    for r in runtimes:
+        if r not in respostas.RUNTIMES:
+            return falha(f"--runtimes: {r!r} não é runtime; use claude, opencode ou os dois", 2, "uso-invalido")
+    return runtimes
 
-    etapas = [e for e in respostas.ETAPAS if e in (a.etapa or respostas.ETAPAS)]
 
-    runtimes = None
-    if a.runtimes is not None:
-        runtimes = list(dict.fromkeys(r.strip() for r in a.runtimes.split(",") if r.strip()))
-        if not runtimes:
-            return falha("--runtimes veio vazio: informe claude, opencode ou os dois", 2, "uso-invalido")
-        for r in runtimes:
-            if r not in respostas.RUNTIMES:
-                return falha(f"--runtimes: {r!r} não é runtime; use claude, opencode ou os dois", 2, "uso-invalido")
-
+def _ler_opcionais(a, catalogo):
+    """Os pares CHAVE=sim|nao do --opcional, contra o catálogo do kit. Devolve o código de saída
+    quando uma chave não existe ou o valor não é sim nem nao."""
     opcionais = {}
     for par in a.opcional or []:
         chave, _, valor = par.partition("=")
@@ -931,7 +930,12 @@ def main(argv=None):
         if valor not in SIM_NAO:
             return falha(f"--opcional {chave}: o valor tem de ser sim ou nao, e veio {valor!r}", 2, "uso-invalido")
         opcionais[chave] = SIM_NAO[valor]
+    return opcionais
 
+
+def _ler_modelos(a):
+    """Os pares HARNESS:PAPEL=ID do --modelo, por harness. Devolve o código de saída quando um par
+    está mal formado, o papel não existe ou o modelo não vale naquele harness."""
     modelos_flag = {}
     for par in a.modelo or []:
         chave, sep, valor = par.partition("=")
@@ -956,38 +960,77 @@ def main(argv=None):
                 return falha(f"--modelo opencode:{papel}: {valor!r} não está em opencode models "
                              f"({len(lista)} nesta máquina): " + ", ".join(lista), 2, "uso-invalido")
         modelos_flag.setdefault(harness, {})[papel] = valor
+    return modelos_flag
 
-    proj = os.path.realpath(a.projeto)
-    kit = os.path.realpath(KIT)
+
+def _ler_flags(a, catalogo):
+    """As flags de valor, conferidas, na ordem de sempre: runtimes, opcionais e modelos. Devolve o
+    dicionário delas, ou o código de saída da primeira que não vale."""
+    runtimes = _ler_runtimes(a)
+    if isinstance(runtimes, int):
+        return runtimes
+    opcionais = _ler_opcionais(a, catalogo)
+    if isinstance(opcionais, int):
+        return opcionais
+    modelos_flag = _ler_modelos(a)
+    if isinstance(modelos_flag, int):
+        return modelos_flag
+    return {"runtimes": runtimes, "opcionais": opcionais, "modelos": modelos_flag}
+
+
+def _conferir_projeto(a, proj, kit):
+    """O --projeto: pasta que existe, fora do kit, com o kit.json (se houver) legível. Devolve o
+    código de saída do que não vale, ou None."""
     if not os.path.isdir(proj):
         return falha(f"--projeto: a pasta {a.projeto} não existe; crie-a ou aponte para o projeto", 1, "projeto-invalido")
     if os.path.commonpath([proj, kit]) == kit:
         return falha("--projeto não pode ser o kit nem uma pasta dentro dele; aponte para o projeto", 1, "projeto-invalido")
-
     if kit_json_ilegivel(proj):
         return falha(f"instalar: o {respostas.kit_json_path(proj)} não é um JSON legível: "
                      "corrija ou apague o arquivo e rode de novo", 1, "kit-json-invalido")
+    return None
 
-    if "maquina" in etapas and not a.simular:
-        try:
-            sujas = kit_modificado()
-        except (OSError, ValueError, KeyError, TypeError) as e:
-            return falha("instalar: não deu para conferir se o kit tem mudança não commitada (%s); "
-                         "nada foi escrito: confira o git do kit e rode de novo" % e, 1, "kit-sujo")
-        if sujas:
-            return falha("instalar: o kit tem mudança não commitada em peça do manifesto: "
-                         + ", ".join(sujas) + "; commite ou descarte no kit antes de instalar",
-                         1, "kit-sujo")
 
-    tela = ui.em_terminal(sys.stdout)  # o fio é de quem olha o terminal, também dentro do atualizar
+def _conferir_kit_limpo(a, etapas):
+    """Com a etapa maquina e sem --simular, o kit não pode ter peça do manifesto mudada sem commit.
+    Devolve o código de saída quando tem, ou quando não deu para conferir; senão, None."""
+    if "maquina" not in etapas or a.simular:
+        return None
+    try:
+        sujas = kit_modificado()
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        return falha("instalar: não deu para conferir se o kit tem mudança não commitada (%s); "
+                     "nada foi escrito: confira o git do kit e rode de novo" % e, 1, "kit-sujo")
+    if sujas:
+        return falha("instalar: o kit tem mudança não commitada em peça do manifesto: "
+                     + ", ".join(sujas) + "; commite ou descarte no kit antes de instalar",
+                     1, "kit-sujo")
+    return None
+
+
+def _abrir_a_saida(a, proj):
+    """O topo da saída e o modo do terminal. Devolve (tela, tty, interativo): tela é o fio de quem olha o
+    terminal, também dentro do atualizar; interativo é o que liga as perguntas."""
+    tela = ui.em_terminal(sys.stdout)
     cabecalho(proj, a.simular, tela, a.reconfigurar, embutido=a.pelo_atualizar)
     tty = tem_terminal()
     interativo = tty and not a.sem_perguntas and not a.simular and not a.recomendado
+    return tela, tty, interativo
+
+
+def _montar_args(a, etapas, flags, tela_interativa):
+    """O que o resolver recebe: as flags já conferidas e as de escolha, como vieram."""
+    return {"etapas": etapas, "runtimes": flags["runtimes"], "opcionais": flags["opcionais"],
+            "ignorar": a.ignorar, "versionar": a.versionar,
+            "trava": None if a.trava is None else a.trava == "sim",
+            "anterior": a.anterior, "reconfigurar": a.reconfigurar, "modelos": flags["modelos"],
+            "recomendado": a.recomendado, "tela": tela_interativa}
+
+
+def _perguntar_e_planejar(a, args, etapas, manifesto, proj, kit, tty, interativo, tela):
+    """Resolve as respostas, planeja e, no terminal, mostra o plano e pede o de acordo. Devolve
+    (ctx, acoes, motor), ou o código de saída: Esc ou Ctrl-C (130), cancelar (0) ou o que falta."""
     perguntar = perguntas.perguntar if interativo else None
-    args = {"etapas": etapas, "runtimes": runtimes, "opcionais": opcionais, "ignorar": a.ignorar,
-            "versionar": a.versionar, "trava": None if a.trava is None else a.trava == "sim",
-            "anterior": a.anterior, "reconfigurar": a.reconfigurar, "modelos": modelos_flag,
-            "recomendado": a.recomendado, "tela": tela and interativo}
     padroes, avisou = {}, False
     while True:  # "voltar e corrigir" na confirmação refaz as perguntas com as respostas dadas
         try:
@@ -1001,7 +1044,7 @@ def main(argv=None):
         ctx, acoes, motor = r_plano
         avisou = True
         if not interativo:
-            break
+            return ctx, acoes, motor
         if not tela:
             imprimir_plano(acoes, motor, proj)
         sys.stdout.flush()
@@ -1019,17 +1062,49 @@ def main(argv=None):
             else:
                 print("instalação cancelada: nada foi escrito", file=sys.stderr)
             return 0
-        break
+        return ctx, acoes, motor
+
+
+def _simular(acoes, motor, ctx, proj, kit, tela):
+    """O --simular: descreve o plano e as pendências, sem escrever nada."""
+    if tela:
+        simular_tela(acoes, motor, ctx, proj, kit)
+        return 0
+    imprimir_plano(acoes, motor, proj)
+    mostrar_pendencias(pendencias_do_estado(ctx, acoes, motor))
+    frase(kit)
+    return 0
+
+
+def main(argv=None):
+    manifesto = ler_manifesto(KIT)
+    catalogo = (manifesto or {}).get("opcionais") or {}
+    a = montar_parser(catalogo).parse_args(argv)
+    if manifesto is None:
+        return falha(f"maquina.json do kit não lido em {KIT}: confira se o kit está inteiro", 1, "kit-incompleto")
+
+    etapas = [e for e in respostas.ETAPAS if e in (a.etapa or respostas.ETAPAS)]
+    flags = _ler_flags(a, catalogo)
+    if isinstance(flags, int):
+        return flags
+
+    proj = os.path.realpath(a.projeto)
+    kit = os.path.realpath(KIT)
+    codigo = _conferir_projeto(a, proj, kit)
+    if codigo is None:
+        codigo = _conferir_kit_limpo(a, etapas)
+    if codigo is not None:
+        return codigo
+
+    tela, tty, interativo = _abrir_a_saida(a, proj)
+    args = _montar_args(a, etapas, flags, tela and interativo)
+    plano = _perguntar_e_planejar(a, args, etapas, manifesto, proj, kit, tty, interativo, tela)
+    if isinstance(plano, int):
+        return plano
+    ctx, acoes, motor = plano
 
     if a.simular:
-        if tela:
-            simular_tela(acoes, motor, ctx, proj, kit)
-            return 0
-        imprimir_plano(acoes, motor, proj)
-        mostrar_pendencias(pendencias_do_estado(ctx, acoes, motor))
-        frase(kit)
-        return 0
-
+        return _simular(acoes, motor, ctx, proj, kit, tela)
     return _executar(a, acoes, motor, ctx, proj, kit, tela)
 
 

@@ -8,10 +8,12 @@ com um perguntar falso que grava o que recebe. Sai 1 se alguma prova falhou.
 import json
 import os
 os.environ.setdefault("PRUMO_SEM_DETECCAO", "1")  # a máquina não marca agentes: o teste é o mesmo em toda máquina
+import select
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 ORIGEM = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 RESULTADOS = []
@@ -127,6 +129,52 @@ def sh_git(p, *args_git):
 def cli(kit, *args_cli):
     return subprocess.run([sys.executable, os.path.join(kit, "instalar.py"), *args_cli],
                           stdin=subprocess.DEVNULL, capture_output=True, text=True)
+
+
+PERGUNTA = "\u25c6".encode("utf-8")  # o ◆ que abre cada pergunta do terminal
+
+
+def cli_pty(kit, *args_cli, prazo=15, ate=PERGUNTA):
+    """Roda o instalar com stdin e stderr num pseudo-terminal (o stdout segue um pipe): é o que liga as
+    perguntas. Espera o processo sair, ou o texto `ate` aparecer no terminal (aí o mata: o instalar estava
+    perguntando). Devolve (código, stdout, o que saiu no terminal, se foi morto)."""
+    mestre, escravo = os.openpty()
+    env = dict(os.environ, TERM="xterm")
+    proc = subprocess.Popen([sys.executable, os.path.join(kit, "instalar.py"), *args_cli], stdin=escravo,
+                            stderr=escravo, stdout=subprocess.PIPE, env=env, start_new_session=True)
+    os.close(escravo)
+    lido, fim = bytearray(), time.time() + prazo
+    while proc.poll() is None and time.time() < fim and (ate is None or ate not in lido):
+        prontos, _, _ = select.select([mestre], [], [], 0.1)
+        if prontos:
+            try:
+                lido.extend(os.read(mestre, 4096))
+            except OSError:
+                break
+    morto = proc.poll() is None
+    if morto:
+        proc.kill()
+    saida = proc.stdout.read().decode("utf-8", "replace")
+    proc.wait()
+    try:  # o que o filho ainda largou no terminal antes de sair
+        while select.select([mestre], [], [], 0)[0]:
+            lido.extend(os.read(mestre, 4096))
+    except OSError:
+        pass
+    os.close(mestre)
+    return proc.returncode, saida, lido.decode("utf-8", "replace"), morto
+
+
+def foto(pasta):
+    """Cada arquivo sob a pasta e o que ele guarda: o antes e o depois de uma rodada."""
+    visto = {}
+    for raiz, pastas, nomes in os.walk(pasta):
+        pastas[:] = [d for d in pastas if d != ".git"]
+        for n in nomes:
+            c = os.path.join(raiz, n)
+            with open(c, "rb") as f:
+                visto[os.path.relpath(c, pasta)] = f.read()
+    return visto
 
 
 def provas(base):
@@ -580,6 +628,75 @@ def provas(base):
     conferir("--anterior resolvido dá resolvido pela flag e grava resolvido",
              confere_pares(rr, {"anterior": ("resolvido", "flag")})
              and R.gravaveis(rr) == {"anterior": "resolvido"})
+
+    # --- cada flag do main chega ao que ele faz: a rodada com a flag e a sem ela diferem no que se vê ---
+    ARV = os.path.join("spec", "_fontes", "kit.json")
+    base_args = ("--runtimes", "claude", "--etapa", "ignorar")
+
+    # --sem-perguntas: num terminal, sem a flag o instalar pergunta; com ela, instala sem uma pergunta
+    p_sp0 = projeto(base, "flag-perguntas-sem", git=True)
+    sem_flag = cli_pty(kit, "--projeto", p_sp0, *base_args)
+    conferir("sem --sem-perguntas, num terminal, o instalar pergunta", sem_flag[3] and PERGUNTA.decode() in sem_flag[2])
+    p_sp1 = projeto(base, "flag-perguntas-com", git=True)
+    com_flag = cli_pty(kit, "--projeto", p_sp1, *base_args, "--sem-perguntas")
+    conferir("--sem-perguntas, mesmo num terminal, instala sem pergunta e grava o kit.json",
+             com_flag[0] == 0 and not com_flag[3] and PERGUNTA.decode() not in com_flag[2]
+             and "Instalação concluída" in com_flag[1] and os.path.isfile(os.path.join(p_sp1, ARV)))
+
+    # --recomendado: num terminal, sem a flag o instalar pergunta; com ela, instala o recomendado
+    p_rc0 = projeto(base, "flag-recomendado-sem", git=True)
+    rc_sem = cli_pty(kit, "--projeto", p_rc0, "--runtimes", "claude")
+    conferir("sem --recomendado, num terminal, o instalar pergunta", rc_sem[3] and PERGUNTA.decode() in rc_sem[2])
+    p_rc1 = projeto(base, "flag-recomendado-com", git=True)
+    rc_com = cli_pty(kit, "--projeto", p_rc1, "--runtimes", "claude", "--recomendado")
+    conferir("--recomendado instala o recomendado, sem pergunta, e o resumo imprime os valores",
+             rc_com[0] == 0 and not rc_com[3] and PERGUNTA.decode() not in rc_com[2]
+             and "modelos   claude: principal=opus leve=haiku pleno=sonnet" in rc_com[1]
+             and "ignorar maquina · versionar spec · trava sim" in rc_com[1])
+    p_rc2 = projeto(base, "flag-recomendado-sem-agente")
+    r = cli(kit, "--projeto", p_rc2, "--recomendado")
+    conferir("--recomendado sem agente achado sai 2 e diz que foi o --recomendado que não achou",
+             r.returncode == 2 and "o --recomendado não achou agente" in r.stderr)
+
+    # --simular: não escreve nada, não pergunta, e a rodada sem a flag escreve
+    p_si = projeto(base, "flag-simular", git=True)
+    antes_si = foto(p_si)
+    r = cli(kit, "--projeto", p_si, *base_args, "--ignorar", "maquina", "--simular")
+    conferir("--simular sai 0, marca a simulação, lista o plano e não grava nada",
+             r.returncode == 0 and "simulação: nada é escrito" in r.stdout and "Plano" in r.stdout
+             and "Instalando" not in r.stdout and foto(p_si) == antes_si)
+    r = cli(kit, "--projeto", p_si, *base_args, "--ignorar", "maquina")
+    conferir("a mesma rodada sem --simular grava o kit.json",
+             r.returncode == 0 and "Instalando" in r.stdout and foto(p_si) != antes_si)
+    p_si2 = projeto(base, "flag-simular-terminal", git=True)
+    sim_tty = cli_pty(kit, "--projeto", p_si2, "--simular")
+    conferir("--simular num terminal não pergunta: sem runtimes, diz que o --simular não pergunta",
+             sim_tty[0] == 2 and not sim_tty[3] and PERGUNTA.decode() not in sim_tty[2]
+             and "o --simular não pergunta, e a etapa maquina precisa dos runtimes" in sim_tty[2])
+
+    # --reconfigurar: num terminal, reabre a escolha gravada; sem a flag ela não volta a ser perguntada
+    gravado = {"runtimes": ["claude"], "opcionais": {"custo": True, "rodape": False},
+               "git": {"ignorar": "time", "versionar": "docs", "trava": True}}
+    p_rf0 = projeto(base, "flag-reconfigurar-sem", git=True, kit_json=gravado)
+    rf_sem = cli_pty(kit, "--projeto", p_rf0, "--etapa", "ignorar")
+    conferir("sem --reconfigurar, a escolha gravada não é perguntada: a primeira pergunta é a de seguir",
+             rf_sem[3] and "Seguir com a instalação?" in rf_sem[2] and "O que vai ao git?" not in rf_sem[2])
+    p_rf1 = projeto(base, "flag-reconfigurar-com", git=True, kit_json=gravado)
+    rf_com = cli_pty(kit, "--projeto", p_rf1, "--etapa", "ignorar", "--reconfigurar")
+    conferir("--reconfigurar reabre a escolha gravada: a primeira pergunta é a do git",
+             rf_com[3] and "O que vai ao git?" in rf_com[2])
+
+    # as flags de valor chegam ao kit.json: ignorar, versionar, trava, modelo e anterior
+    p_fv = projeto(base, "flag-valores", git=True)
+    toca(p_fv, "CLAUDE.md")
+    r = cli(kit, "--projeto", p_fv, "--runtimes", "claude", "--etapa", "ignorar", "--etapa", "trava",
+            "--etapa", "modelos", "--ignorar", "time", "--versionar", "docs", "--trava", "nao",
+            "--modelo", "claude:leve=sonnet", "--anterior", "resolvido", "--sem-perguntas")
+    with open(os.path.join(p_fv, ARV), encoding="utf-8") as f:
+        kj = json.load(f)
+    conferir("--ignorar, --versionar, --trava, --modelo e --anterior chegam ao kit.json",
+             r.returncode == 0 and kj.get("git") == {"ignorar": "time", "versionar": "docs", "trava": False}
+             and kj.get("modelos") == {"claude": {"leve": "sonnet"}} and kj.get("anterior") == "resolvido")
 
 
 def main():
