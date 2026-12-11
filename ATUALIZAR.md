@@ -87,32 +87,11 @@ que o histórico não conhece. O kit é soberano nas peças dele: o Passo 3 troc
 segunda só com o sim de quem atualiza. Cada estado tem roteiro em `npx @bsdesenv/prumo@1.6.1 problemas` (a lista inteira está em
 `PROBLEMAS.md`).
 
-E as **instâncias** que podem não existir neste projeto, porque entraram no kit depois que ele foi instalado (as cópias diretas que faltam o `atualizar.py` já mostrou). Estas são as que mais custam quando faltam:
+As **instâncias que faltam** (entraram no kit depois da instalação, ou alguém as apagou) não têm lista aqui: o `atualizar.py` as lê do `maquina.json`, acusa cada uma como `falta`, com o motivo, e o `--aplicar` do Passo 3 as traz de volta e imprime `voltou`. Só conta a que a instalação traria para as escolhas deste projeto: o agente que ele usa e o opcional ligado. Leia essas linhas; não refaça a conferência à mão. O executor que falta é o que mais custa (`PROMETIDO E INEXISTENTE`, abaixo).
+
+O que o `atualizar.py` não vê é o **conteúdo** das instâncias que existem. Estas conferências ficam:
 
 ```bash
-echo "=== pecas que podem faltar ==="
-for alvo in \
-  ".claude/agents/mecanico.md|executor barato do Claude Code" \
-  ".claude/agents/pleno.md|executor pleno do Claude Code" \
-  ".claude/agents/navegador.md|executor de tela do Claude Code (so com MCP de navegador)" \
-  ".claude/agents/levantamento.md|executor de leitura e contagem do Claude Code" \
-  ".claude/agents/etapa.md|condutor de etapa do Claude Code: conduz a fase aprovada, etapa por etapa" \
-  ".opencode/agents/etapa.md|condutor de etapa do OpenCode: conduz a fase aprovada, etapa por etapa" \
-  ".claude/agents/juiz-forte.md|juiz do painel do Claude Code, degrau forte: julga o autor do medio ou abaixo" \
-  ".claude/agents/juiz-medio.md|juiz do painel do Claude Code, degrau medio: julga o autor do forte" \
-  ".opencode/agents/juiz-forte.md|juiz do painel do OpenCode, degrau forte: julga o autor do medio ou abaixo" \
-  ".opencode/agents/juiz-medio.md|juiz do painel do OpenCode, degrau medio: julga o autor do forte" \
-  "spec/_fontes/verificar-inventario.sh|trava que impede o inventario de mentir" \
-  "spec/convencoes-processo.md|estilo de plano, separado de convencoes.md" \
-  "spec/_fontes/verificar-documentacao.sh|trava que impede a doc de mentir sobre o codigo" \
-  "spec/_fontes/verificar-comentarios.sh|trava contra comentario que virou artigo" \
-  "spec/_fontes/verificar-entrega.sh|portao de entrega: lint, formatador, inventario, documentacao e preambulo num comando" \
-  "spec/_fontes/verificar-preambulo.sh|orcamento do preambulo, a quinta etapa do portao" \
-; do
-  arq="${alvo%%|*}"; desc="${alvo#*|}"
-  [ -e "$arq" ] && printf "  ok     %s\n" "$arq" || printf "  FALTA  %-42s (%s)\n" "$arq" "$desc"
-done
-
 echo "=== o CLAUDE.md tem a secao que decide o custo de cada chamada? ==="
 grep -q "Operação barata" CLAUDE.md 2>/dev/null && echo "  ok     Operação barata" \
   || echo "  FALTA  a seção Operação barata no CLAUDE.md (modelo em pecas/spec/templates/operacao-barata.md)"
@@ -135,12 +114,17 @@ grep -qsi "a cada cinco respostas" CLAUDE.md AGENTS.md \
   || echo "  ok     aviso-lote a cada três no texto do projeto"
 
 
-echo "=== a tabela de roteamento promete executor que existe? ==="
-grep -oE '\`(mecanico|pleno|navegador|levantamento|explore|juiz-forte|juiz-medio)\`' spec/roteamento.md 2>/dev/null | tr -d '\`' | sort -u \
-  | while read a; do
-      [ -f ".claude/agents/$a.md" ] || [ -f ".opencode/agents/$a.md" ] || { [ "$a" = explore ] && grep -q '"explore"' opencode.json 2>/dev/null; } \
-        && printf "  ok     %s\n" "$a" || printf "  PROMETIDO E INEXISTENTE  %s\n" "$a"
-    done
+echo "=== a tabela de roteamento promete executor que existe, em cada agente do projeto? ==="
+# O explore é nativo e não tem arquivo. No OpenCode quem levanta é o explore: o levantamento só existe no Claude Code.
+for rt in claude opencode; do
+  grep -q "\"$rt\"" spec/_fontes/kit.json 2>/dev/null || [ -d ".$rt/agents" ] || continue
+  grep -oE '`(mecanico|pleno|navegador|levantamento|juiz-forte|juiz-medio)`' spec/roteamento.md 2>/dev/null | tr -d '`' | sort -u \
+    | while read a; do
+        [ "$rt/$a" = opencode/levantamento ] && continue
+        [ -f ".$rt/agents/$a.md" ] \
+          && printf "  ok     %s (%s)\n" "$a" "$rt" || printf "  PROMETIDO E INEXISTENTE  %s (%s)\n" "$a" "$rt"
+      done
+done
 
 echo "=== as fixtures do safety-net cobrem o git grep? ==="
 grep -qF '{REPO}' .claude/hooks/safety-net.fixtures.txt 2>/dev/null && echo "  ok     bloco {REPO} (git grep)" \
@@ -190,7 +174,7 @@ E as que **não** se compara assim, porque foram escritas para este projeto:
 
 **Nessas, a novidade do kit entra por edição pontual, nunca por `cp`.** O passo 4 lista o que procurar em cada uma.
 
-**Escolhas.** Em terminal, o `--aplicar` pergunta a escolha nova que o kit trouxe (hoje, versionar `spec/` e `docs/`) e oferece reabrir as anteriores (agentes, módulos, ignore, versionar, trava), com a resposta atual como padrão. Quem não está em terminal lê a linha `escolhas` do diagnóstico, que diz o gravado e o comando: `python3 <kit>/instalar.py --projeto . --reconfigurar`. Escolha não se muda por edição de arquivo.
+**Escolhas.** Em terminal, o `--aplicar` pergunta a escolha nova que o kit trouxe (hoje, versionar `spec/` e `docs/`) e oferece reabrir as anteriores (agentes, módulos, ignore, versionar, trava), com a resposta atual como padrão. Quem não está em terminal lê a linha `escolhas` do diagnóstico, que diz o gravado e o comando, que é o da linha: `npx @bsdesenv/prumo@1.6.1 instalar --projeto . --reconfigurar` (com o kit clonado, `python3 "$K/instalar.py" --projeto . --reconfigurar`). Escolha não se muda por edição de arquivo.
 
 ## Passo 3 — Trazer as cópias diretas
 

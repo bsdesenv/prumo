@@ -7,6 +7,11 @@ esta ligado. A que passa e falta: o diagnostico a acusa (sai 1), o --aplicar a t
 execucao, e a saida diz o que voltou e por que; a de lacunas volta e sai na lista da IA. O opcional desligado ou
 pendente nao volta nem e cobrado. A linha `escolhas` cita o opcional desligado e o comando que o liga.
 
+O ATUALIZAR.md (o roteiro que a IA lê) nao guarda lista a mao dessas instancias: manda ler a saida do atualizar. Os
+casos dele: nenhuma instancia do manifesto fica sem quem a traga, a conferencia PROMETIDO E INEXISTENTE confere cada
+agente do projeto e nao acusa o `explore` (nativo), e o reconfigurar do roteiro e o que a linha `escolhas` imprime.
+Uso do roteiro mutado: INSTANCIAS_ROTEIRO=<arquivo>.
+
 Os projetos sao instalados de verdade, com HOME e git isolados, e depois se apaga o que o caso pede.
 Uso: INSTANCIAS_KIT=<raiz de um kit> python3 tests/atualizar-instancias.test.py (o padrao e este kit; a prova
 de mutacao aponta para uma copia mutada).
@@ -104,6 +109,39 @@ OPENCODE = "opencode.json"                  # com lacunas
 NAVEGADOR = ".claude/agents/navegador.md"   # de opcional
 NAVEGADOR_OC = ".opencode/agents/navegador.md"
 PORQUE = "o kit instala este arquivo, e ele não está no projeto"
+ROTEIRO = (ler(os.environ.get("INSTANCIAS_ROTEIRO") or os.path.join(AQUI, "ATUALIZAR.md")) or b"").decode("utf-8")
+
+
+def lista_a_mao(t):
+    """Os destinos que o roteiro lista a mao, no formato `"destino|descricao"` do laco de conferencia."""
+    return set(re.findall(r'^\s*"([\w./-]+)\|[^"\n]*"\s*\\?$', t, re.M))
+
+
+def manda_ler_a_saida(t):
+    """Um paragrafo do roteiro diz que as instancias que faltam saem do atualizar (`falta`, `voltou`, o maquina.json)."""
+    return any("instâncias que faltam" in p and all(k in p for k in ("`atualizar.py`", "`maquina.json`", "`falta`",
+                                                                     "`voltou`", "`--aplicar`"))
+               for p in t.split("\n\n"))
+
+
+def sem_quem_traga(da_saida, t):
+    """As instancias do manifesto que ninguem traga: o caminho que o roteiro manda seguir (a saida do atualizar, ou a
+    lista a mao) nao as cobre."""
+    return sorted(set(INSTANCIAS) - (da_saida if manda_ler_a_saida(t) else lista_a_mao(t)))
+
+
+def bloco_prometido(t):
+    """O bloco bash do roteiro que tem a conferencia PROMETIDO E INEXISTENTE."""
+    return next((b for b in re.findall(r"```bash\n(.*?)```", t, re.S) if "PROMETIDO E INEXISTENTE" in b), "")
+
+
+def reconfigurar_no_roteiro(t, versao):
+    """O roteiro traz o reconfigurar nas duas formas que a linha `escolhas` imprime: a do npx (a da porta npm) e a do
+    clone (o python3 do kit)."""
+    return all(f"{f} --projeto . --reconfigurar" in t
+               for f in (f"npx @bsdesenv/prumo@{versao} instalar", 'python3 "$K/instalar.py"'))
+
+
 
 
 def linha(saida, rotulo, destino):
@@ -278,6 +316,95 @@ with tempfile.TemporaryDirectory() as t:
     proj, l = escolhas("escolhas-ligado", {"navegador": True})
     conferir("sem opcional desligado, a linha escolhas fica como era: sem lista e sem comando de ligar",
              "desligados" not in l and "--opcional" not in l and "recomenda" not in l, l)
+
+    # --- o roteiro nao guarda lista: nenhuma instancia do manifesto fica sem quem a traga ---------------------------
+    completo = os.path.join(t, "completo")
+    instalar(env, KIT, completo, "claude,opencode",
+             tuple(x for k in sorted(de_opcional) for x in ("--opcional", "%s=sim" % k)))
+    existem = [d for d in INSTANCIAS if existe(completo, d)]
+    conferir("a instalacao com os dois agentes e todo opcional ligado traz as %d instancias do manifesto" % len(INSTANCIAS),
+             len(existem) == len(INSTANCIAS), str(sorted(set(INSTANCIAS) - set(existem))))
+    proj = projeto("todas-faltam", *existem, base=completo)
+    rc, saida = rodar(env, proj)
+    da_saida = {d for d in INSTANCIAS if linha(saida, "falta", d) is not None}
+    conferir("com todas as instancias apagadas, o diagnostico acusa cada uma do manifesto e sai 1",
+             rc == 1 and da_saida == set(INSTANCIAS), "rc=%d, sem acusar: %s" % (rc, sorted(set(INSTANCIAS) - da_saida)))
+    rc, saida = rodar(env, proj, "--aplicar")
+    conferir("com todas apagadas, o --aplicar traz de volta cada uma, e o diagnostico seguinte fecha em 0",
+             all(existe(proj, d) and linha(saida, "voltou", d) == PORQUE for d in INSTANCIAS) and rodar(env, proj)[0] == 0,
+             "rc=%d" % rc)
+    conferir("nenhuma instancia do manifesto fica sem quem a traga (a saida do atualizar que o roteiro manda ler, ou a lista dele)",
+             not sem_quem_traga(da_saida, ROTEIRO), "%d sem quem a traga" % len(sem_quem_traga(da_saida, ROTEIRO)))
+    conferir("o roteiro nao guarda lista a mao das instancias (uma lista incompleta engana)", not lista_a_mao(ROTEIRO),
+             str(len(lista_a_mao(ROTEIRO))))
+    conferir("mutacao: uma instancia fora da saida do atualizar, o caso reprova",
+             sem_quem_traga(da_saida - {AGENTE}, ROTEIRO) == [AGENTE])
+    conferir("mutacao: sem o paragrafo que manda ler a saida, o caso reprova",
+             len(sem_quem_traga(da_saida, ROTEIRO.replace("instâncias que faltam", "x"))) == len(INSTANCIAS))
+    conferir("mutacao: uma linha de lista a mao no roteiro, o caso reprova",
+             lista_a_mao(ROTEIRO + '\n  ".claude/agents/pleno.md|x" \\\n') == {".claude/agents/pleno.md"} | lista_a_mao(ROTEIRO))
+
+    # --- PROMETIDO E INEXISTENTE: cada agente do projeto, e o explore (nativo) fora -------------------------------
+    BLOCO = bloco_prometido(ROTEIRO)
+
+    def prometidos(bloco, proj):
+        """(os que a conferencia acusa, os que ela deu como ok), cada um como (nome, agente)."""
+        r = subprocess.run(["bash", "-c", bloco], cwd=proj, env=env, capture_output=True, text=True)
+        achar = lambda rotulo: sorted(re.findall(r"^  %s +(\S+)(?: \((\w+)\))?$" % rotulo, r.stdout, re.M))
+        return achar("PROMETIDO E INEXISTENTE"), [(n, rt) for n, rt in achar("ok") if rt]
+
+    def com_roteamento(nome, *sem, base=completo):
+        proj = projeto(nome, *sem, base=base)
+        shutil.copy(os.path.join(KIT, "pecas", "spec", "templates", "roteamento.md"), os.path.join(proj, "spec", "roteamento.md"))
+        return proj
+
+    conferir("o roteiro tem o bloco da conferencia PROMETIDO E INEXISTENTE", BLOCO != "")
+    proj = com_roteamento("prometido-em-dia")
+    acusa, ok = prometidos(BLOCO, proj)
+    conferir("projeto com os dois agentes e tudo no lugar: nada acusado, e confere cada agente (nao e vazio)",
+             acusa == [] and ("pleno", "claude") in ok and ("pleno", "opencode") in ok and ("levantamento", "claude") in ok,
+             "%s | %s" % (acusa, ok))
+    conferir("o levantamento so existe no Claude Code (no OpenCode e o explore): nao e cobrado la", ("levantamento", "opencode") not in ok + acusa)
+    conferir("o explore (nativo, sem arquivo) nao e cobrado nem aparece", all(n != "explore" for n, _ in ok + acusa))
+    proj = com_roteamento("prometido-falta-um", ".opencode/agents/pleno.md")
+    acusa, ok = prometidos(BLOCO, proj)
+    conferir("o agente que falta so no OpenCode aparece, mesmo existindo no Claude Code", acusa == [("pleno", "opencode")],
+             "%s" % acusa)
+    proj = com_roteamento("prometido-falta-claude", ".claude/agents/levantamento.md")
+    acusa, ok = prometidos(BLOCO, proj)
+    conferir("o agente que falta so no Claude Code aparece, mesmo existindo no OpenCode", acusa == [("levantamento", "claude")],
+             "%s" % acusa)
+    proj = com_roteamento("prometido-sem-opencode-json", OPENCODE)
+    acusa, ok = prometidos(BLOCO, proj)
+    conferir("sem o opencode.json, o explore nativo nao e acusado (o opencode.json que falta e do atualizar)", acusa == [],
+             "%s" % acusa)
+    so_oc = os.path.join(t, "prometido-so-opencode")
+    instalar(env, KIT, so_oc, "opencode", ("--opcional", "navegador=sim"))
+    shutil.copy(os.path.join(KIT, "pecas", "spec", "templates", "roteamento.md"), os.path.join(so_oc, "spec", "roteamento.md"))
+    acusa, ok = prometidos(BLOCO, so_oc)
+    conferir("projeto so OpenCode: os agentes do Claude Code nao sao cobrados, e o que existe confere",
+             acusa == [] and ("pleno", "opencode") in ok and all(rt == "opencode" for _, rt in ok), "%s | %s" % (acusa, ok))
+    ou_dos_dois = '{ [ -f ".claude/agents/$a.md" ] || [ -f ".opencode/agents/$a.md" ]; }'
+    proj = com_roteamento("prometido-mutante", ".opencode/agents/pleno.md")
+    conferir("mutacao: aceitar o agente em qualquer dos dois, a falta em um deles some e o caso reprova",
+             BLOCO.count('[ -f ".$rt/agents/$a.md" ]') == 1
+             and prometidos(BLOCO.replace('[ -f ".$rt/agents/$a.md" ]', ou_dos_dois), proj)[0] != [("pleno", "opencode")])
+    conferir("mutacao: o explore de volta na lista, o caso reprova",
+             prometidos(BLOCO.replace("juiz-medio)", "juiz-medio|explore)"), proj)[0] != [("pleno", "opencode")])
+
+    # --- o reconfigurar do roteiro e o que a linha escolhas imprime ------------------------------------------------
+    versao = json.loads(ler(os.path.join(KIT, "package.json")))["version"]
+    proj, l = escolhas("reconfigurar", {"navegador": False})
+    m = re.search(r"Para mudar: (.+?) --projeto \S+ --reconfigurar", l)
+    conferir("a linha escolhas imprime o reconfigurar pelo npx da versao (porta npm) ou pelo instalar.py do kit (clone)",
+             m is not None and (m.group(1) == "npx @bsdesenv/prumo@%s instalar" % versao
+                                or re.fullmatch(r"python3 \S*instalar\.py", m.group(1)) is not None), l)
+    conferir("o roteiro traz o reconfigurar nessas duas formas", reconfigurar_no_roteiro(ROTEIRO, versao))
+    conferir("mutacao: so o python3 <kit> no roteiro (a forma de antes), o caso reprova",
+             not reconfigurar_no_roteiro(ROTEIRO.replace("npx @bsdesenv/prumo@%s instalar --projeto . --reconfigurar" % versao,
+                                                         "python3 <kit>/instalar.py --projeto . --reconfigurar"), versao))
+    conferir("mutacao: sem o python3 do clone no roteiro, o caso reprova",
+             not reconfigurar_no_roteiro(ROTEIRO.replace('python3 "$K/instalar.py" --projeto . --reconfigurar', "x"), versao))
 
 print("atualizar-instancias: %d falha(s)" % len(falhas))
 sys.exit(1 if falhas else 0)

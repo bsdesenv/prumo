@@ -6,6 +6,7 @@ Cada caso lê as peças do kit e tem um mutante que o reprova. Molde: tests/skil
 
     python3 tests/juiz-regra.test.py
 """
+import json
 import os
 import re
 import sys
@@ -263,20 +264,40 @@ def docs_dizem_a_regra(docs):
         and all(t in juntos for t in TERMOS_DA_REGRA)
 
 
-def linha_do_roteiro(t, destino):
-    """A linha da lista de peças que podem faltar, ex.: `".claude/agents/juiz-forte.md|...`."""
-    return re.search(rf'^\s*"{re.escape(destino)}\|', t, re.M) is not None
+def lista_a_mao(t):
+    """Os destinos que o roteiro lista à mão, no formato `"destino|descrição"` (a lista saiu: o atualizar a cobre)."""
+    return set(re.findall(r'^\s*"([\w./-]+)\|[^"\n]*"\s*\\?$', t, re.M))
 
 
-def quatro_juizes_no_roteiro(t):
-    return all(linha_do_roteiro(t, d) for d in JUIZES_NO_ROTEIRO)
+def manda_ler_a_saida(t):
+    """Um parágrafo do roteiro diz que as instâncias que faltam saem do atualizar (`falta`, `voltou`, o maquina.json)."""
+    return any("instâncias que faltam" in p and all(k in p for k in ("`atualizar.py`", "`maquina.json`", "`falta`",
+                                                                     "`voltou`", "`--aplicar`"))
+               for p in t.split("\n\n"))
+
+
+def quatro_juizes_no_manifesto(m):
+    """Os quatro juízes são instâncias do manifesto, cada um com o sinal do runtime dele: o atualizar os traz quando faltam."""
+    sinais = {i["destino"]: i["sinal"] for i in m["instancias"]}
+    return all(sinais.get(d) == d.split("/")[0].lstrip(".") for d in JUIZES_NO_ROTEIRO)
+
+
+def juizes_no_roteiro(m, t):
+    """Os quatro juízes saem do atualizar, que o roteiro manda ler, e o roteiro não guarda lista à mão que os deixe de fora."""
+    return quatro_juizes_no_manifesto(m) and manda_ler_a_saida(t) and not lista_a_mao(t)
 
 
 conferir("a documentação: os dois agentes, o painel, o orçamento, o cruzado e o registro", docs_dizem_a_regra(DOCS))
-conferir("ATUALIZAR.md: os quatro juízes na lista de peças que podem faltar", quatro_juizes_no_roteiro(ATUALIZAR))
-conferir("mutação: sem `juiz-forte` na lista do roteiro, o caso reprova",
-         not quatro_juizes_no_roteiro(
-             re.sub(r'^\s*"\.(claude|opencode)/agents/juiz-forte\.md\|.*\n', "", ATUALIZAR, flags=re.M)))
+MANIFESTO = json.loads(ler("maquina.json"))
+conferir("ATUALIZAR.md: os quatro juízes são instâncias do manifesto, e o roteiro manda ler a saída do atualizar que os traz",
+         juizes_no_roteiro(MANIFESTO, ATUALIZAR))
+conferir("mutação: sem o `juiz-forte` do Claude Code nas instâncias do manifesto, o caso reprova",
+         not juizes_no_roteiro({"instancias": [i for i in MANIFESTO["instancias"]
+                                               if i["destino"] != ".claude/agents/juiz-forte.md"]}, ATUALIZAR))
+conferir("mutação: sem o parágrafo que manda ler a saída do atualizar, o caso reprova",
+         not juizes_no_roteiro(MANIFESTO, ATUALIZAR.replace("instâncias que faltam", "x")))
+conferir("mutação: uma lista à mão no roteiro, o caso reprova",
+         not juizes_no_roteiro(MANIFESTO, ATUALIZAR + '\n  ".claude/agents/pleno.md|x" \\\n'))
 conferir("mutação: sem o spec/trava.txt na documentação, o caso reprova",
          not docs_dizem_a_regra([d.replace("spec/trava.txt", "trava") for d in DOCS]))
 

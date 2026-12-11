@@ -55,6 +55,12 @@ usuário, na abertura da sessão, quando sai tag mais nova.
   `settings.json` com edição do projeto fica, como antes.** A `trava-escrita` e a `trava-frente` deixam de gravar
   bytecode; nenhuma regra delas muda. (plano 091226-qualidade-estrutural)
 
+- **O roteiro do atualizar lê a saída do atualizar.** O `ATUALIZAR.md` deixa a lista à mão das instâncias que
+  podiam faltar (cobria 16 das 34) e manda ler as linhas `falta` e `voltou`. A conferência `PROMETIDO E INEXISTENTE`
+  passa a conferir cada runtime do projeto e não acusa mais o `explore`, que é nativo; antes, o padrão dela não
+  casava com nada e ela nunca acusava. O reconfigurar aparece na forma que a linha `escolhas` imprime. (plano
+  091226-qualidade-estrutural)
+
 ## v1.6.1 (11/12/2026)
 
 - **A conf lida como dado.** A `safety-net.conf` deixa de ser carregada como shell: o hook a lê sem executar, e

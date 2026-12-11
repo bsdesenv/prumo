@@ -343,13 +343,31 @@ conferir("mutação: sem o teto de 9 minutos, a espera não vale",
 conferir("mutação: sem a faixa antes do push, o push não vale",
          not faixa_antes_do_push(base.replace("antes de cada `git push` da etapa", "")))
 
-# --- o roteiro de atualização: a etapa na lista de pecas, na tabela de executores e nas lacunas
+# --- o roteiro de atualização: a etapa no manifesto que o atualizar lê, na tabela de executores e nas lacunas
 ROTEIRO = ler("ATUALIZAR.md")
 
 
-def linha_do_roteiro(t, destino):
-    """A linha da lista de pecas que podem faltar, ex.: `".claude/agents/etapa.md|condutor ...`."""
-    return re.search(rf'^\s*"{re.escape(destino)}\|', t, re.M) is not None
+def lista_a_mao(t):
+    """Os destinos que o roteiro lista à mão, no formato `"destino|descrição"` (a lista saiu: o atualizar a cobre)."""
+    return set(re.findall(r'^\s*"([\w./-]+)\|[^"\n]*"\s*\\?$', t, re.M))
+
+
+def manda_ler_a_saida(t):
+    """Um parágrafo do roteiro diz que as instâncias que faltam saem do atualizar (`falta`, `voltou`, o maquina.json)."""
+    return any("instâncias que faltam" in p and all(k in p for k in ("`atualizar.py`", "`maquina.json`", "`falta`",
+                                                                     "`voltou`", "`--aplicar`"))
+               for p in t.split("\n\n"))
+
+
+def etapa_no_manifesto(m):
+    """A etapa é instância do manifesto nos dois runtimes (cada um com o sinal dele), e o atualizar a traz quando falta."""
+    sinais = {i["destino"]: i["sinal"] for i in m["instancias"]}
+    return sinais.get(".claude/agents/etapa.md") == "claude" and sinais.get(".opencode/agents/etapa.md") == "opencode"
+
+
+def roteiro_traz_a_etapa(t):
+    """O roteiro manda ler a saída do atualizar, e não guarda lista à mão, que ficaria sem a etapa."""
+    return manda_ler_a_saida(t) and not lista_a_mao(t)
 
 
 def tabela_de_executores_nomeia_etapa(t):
@@ -363,21 +381,23 @@ def tabela_de_lacunas_tem_etapa(t):
 
 
 CASOS_ROTEIRO = (
-    ("roteiro: `.claude/agents/etapa.md` na lista de pecas que podem faltar",
-     lambda t: linha_do_roteiro(t, ".claude/agents/etapa.md")),
-    ("roteiro: `.opencode/agents/etapa.md` na lista de pecas que podem faltar",
-     lambda t: linha_do_roteiro(t, ".opencode/agents/etapa.md")),
-    ("tabela de executores nomeia a `etapa`", tabela_de_executores_nomeia_etapa),
-    ("tabela de lacunas dos agentes: a etapa com `<MODELO_PRINCIPAL>`", tabela_de_lacunas_tem_etapa),
+    ("maquina.json: `.claude/agents/etapa.md` e `.opencode/agents/etapa.md` são instâncias, e o atualizar as traz",
+     etapa_no_manifesto(manifesto)),
+    ("roteiro: manda ler a saída do atualizar, sem lista à mão que deixe a etapa de fora", roteiro_traz_a_etapa(ROTEIRO)),
+    ("tabela de executores nomeia a `etapa`", tabela_de_executores_nomeia_etapa(ROTEIRO)),
+    ("tabela de lacunas dos agentes: a etapa com `<MODELO_PRINCIPAL>`", tabela_de_lacunas_tem_etapa(ROTEIRO)),
 )
-for nome, teste in CASOS_ROTEIRO:
-    conferir(f"ATUALIZAR.md, {nome}", teste(ROTEIRO))
+for nome, ok in CASOS_ROTEIRO:
+    conferir(f"ATUALIZAR.md, {nome}", ok)
 
 # cada checagem reprova o roteiro sem a exigência
-sem_linhas_do_roteiro = re.sub(r'^\s*"\.(claude|opencode)/agents/etapa\.md\|.*\n', "", ROTEIRO, flags=re.M)
-conferir("mutação: sem as linhas do roteiro, a lista não vale",
-         not linha_do_roteiro(sem_linhas_do_roteiro, ".claude/agents/etapa.md")
-         and not linha_do_roteiro(sem_linhas_do_roteiro, ".opencode/agents/etapa.md"))
+sem_a_etapa = {"instancias": [i for i in manifesto["instancias"] if not i["destino"].endswith("/agents/etapa.md")]}
+conferir("mutação: sem a etapa nas instâncias do manifesto, o atualizar não a traz e o caso reprova",
+         not etapa_no_manifesto(sem_a_etapa))
+conferir("mutação: sem o parágrafo que manda ler a saída do atualizar, o roteiro não vale",
+         not roteiro_traz_a_etapa(ROTEIRO.replace("instâncias que faltam", "x")))
+conferir("mutação: uma lista à mão no roteiro, o roteiro não vale",
+         not roteiro_traz_a_etapa(ROTEIRO + '\n  ".claude/agents/pleno.md|x" \\\n'))
 conferir("mutação: sem a `etapa` na tabela de executores, a menção não vale",
          not tabela_de_executores_nomeia_etapa(ROTEIRO.replace("`etapa`", "`x`")))
 conferir("mutação: sem a etapa na linha de lacunas, o papel principal não vale",
