@@ -499,7 +499,7 @@ parada: a tarefa que muda o que o usuário recebe termina com o provas/pacote.py
 - executor: pleno
 - decidir: pergunta: a regra vale só para o plano que fechar depois dela | os planos já fechados ganham destino nos itens abertos
 
-### T-1908 — Uma leitura só do precos.json, a tabela_precos.py [pendente]
+### T-1908 — Uma leitura só do precos.json, a tabela_precos.py [concluida]
 - refs: AC-1908
 - depende: T-1907
 - escreve: pecas/claude/tabela_precos.py, pecas/claude/statusline.py, pecas/claude/statusline.test.py, pecas/claude/medir-consumo.py, pecas/claude/hooks/aviso-contexto.py, maquina.json, manutencao/avaliacao/sintetico/montar.sh, tests/precos.test.py

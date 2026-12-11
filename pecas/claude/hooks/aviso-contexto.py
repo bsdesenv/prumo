@@ -40,20 +40,16 @@ TEMPO = {"5m": "5 minutos", "1h": "1 hora"}
 TTL_MINUTOS = {"5m": 5, "1h": 60}  # o TTL do cache em minutos: a pausa é maior que isto (D5)
 
 
+PASTA_CLAUDE = str(Path(__file__).resolve().parent.parent)  # a peca comum e o precos.json ficam em .claude/
+sys.dont_write_bytecode = True  # a peca comum nao deixa __pycache__ em .claude/: o remover do kit o deixaria
+sys.path.insert(0, PASTA_CLAUDE)
+from tabela_precos import caminho_precos, carregar_precos as _carregar_precos  # noqa: E402
+
+
 def carregar_precos():
-    """(modelos, gravacao) do precos.json, ao lado de pecas/claude/. Ausente ou invalido: sem modelos (todo
-    modelo fica sem custo) e a gravacao padrao, em silencio, porque hook que falha sai calado."""
-    try:
-        caminho = os.environ.get("PRUMO_PRECOS") or Path(__file__).resolve().parent.parent / "precos.json"
-        with open(caminho, encoding="utf-8") as f:
-            dados = json.load(f)
-        modelos = dados["modelos"]
-        if not isinstance(modelos, dict):
-            raise ValueError("modelos")
-        gravacao = {"5m": float(dados["gravacao"]["5m"]), "1h": float(dados["gravacao"]["1h"])}
-        return modelos, gravacao
-    except Exception:  # qualquer defeito da tabela é tabela vazia, como no statusline: hook que falha sai calado
-        return {}, {"5m": 1.25, "1h": 2.0}
+    """(modelos, gravacao) do precos.json, ao lado de pecas/claude/ (a leitura e da tabela_precos.py).
+    Ausente ou invalido: sem modelos e a gravacao padrao, em silencio, porque hook que falha sai calado."""
+    return _carregar_precos(caminho_precos(PASTA_CLAUDE))
 
 
 MODELOS, GRAVACAO = carregar_precos()

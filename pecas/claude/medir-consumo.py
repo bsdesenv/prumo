@@ -60,25 +60,19 @@ KIT_ARQ = os.path.join(RAIZ, ".claude", "consumo-kit")
 SEM_PRECO_SAIDA = 3
 USO_ERRADO = 2
 
-# Os precos moram em precos.json, ao lado deste script: uma tabela so, lida por medidor e hooks.
-# PRUMO_PRECOS aponta outra tabela (só o harness usa; em projeto vale o precos.json ao lado).
-CAMINHO_PRECOS = os.environ.get("PRUMO_PRECOS") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "precos.json")
+# Os precos moram em precos.json, ao lado deste script: uma tabela so, lida por medidor, hooks e statusline
+# (a leitura e da tabela_precos.py, ao lado). PRUMO_PRECOS aponta outra tabela (so o harness usa).
+sys.dont_write_bytecode = True  # a peca comum nao deixa __pycache__ em .claude/: o remover do kit o deixaria
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # a peca comum fica ao lado, qualquer que seja quem importa
+from tabela_precos import caminho_precos, carregar_precos as _carregar_precos, ler_precos  # noqa: E402
+
+CAMINHO_PRECOS = caminho_precos(os.path.dirname(os.path.abspath(__file__)))
 
 
 def carregar_precos(caminho=CAMINHO_PRECOS):
     """(modelos, gravacao) do precos.json. Ausente ou invalido: sem modelos (todo modelo sai em
     SEM PRECO) e a gravacao padrao, com uma linha no stderr."""
-    try:
-        with open(caminho, encoding="utf-8") as f:
-            dados = json.load(f)
-        modelos = dados["modelos"]
-        if not isinstance(modelos, dict):
-            raise ValueError("modelos")
-        gravacao = {"5m": float(dados["gravacao"]["5m"]), "1h": float(dados["gravacao"]["1h"])}
-        return modelos, gravacao
-    except Exception:  # qualquer defeito da tabela é tabela vazia, como no statusline: o aviso sai no stderr
-        print(f"precos.json ausente ou invalido: {caminho}", file=sys.stderr)
-        return {}, {"5m": 1.25, "1h": 2.0}
+    return _carregar_precos(caminho, avisar=True)
 
 
 MODELOS, GRAVACAO = carregar_precos(CAMINHO_PRECOS)
@@ -94,13 +88,10 @@ def precos_vencidos(caminho=CAMINHO_PRECOS, hoje=None):
     validade."""
     hoje = hoje or dt.date.today()
     try:
-        with open(caminho, encoding="utf-8") as f:
-            dados = json.load(f)
-        float(dados["gravacao"]["5m"])
-        float(dados["gravacao"]["1h"])
-        if not isinstance(dados["modelos"], dict) or not dados["modelos"]:
+        dados = ler_precos(caminho)
+        if not dados["modelos"]:
             raise ValueError("modelos")
-    except Exception:  # a mesma regua do carregar_precos: tabela patologica (overflow, JSON fundo) e ausente
+    except Exception:  # a mesma regua do carregar_precos (tabela_precos.py): tabela patologica (overflow, JSON fundo) e ausente
         return {"motivo": "ausente"}
     try:
         dia = dt.date.fromisoformat(str(dados.get("conferido_em")))

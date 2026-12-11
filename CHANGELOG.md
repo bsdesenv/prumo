@@ -19,6 +19,11 @@ usuário, na abertura da sessão, quando sai tag mais nova.
   antes, o aviso e o medidor caíam com traceback; agora seguem sem preço, e o medidor avisa no stderr.** (plano
   091226-qualidade-estrutural)
 
+- **Uma leitura só da tabela de preços.** O aviso de contexto, o medidor de consumo e a linha de status leem o
+  `precos.json` por uma peça só, `.claude/tabela_precos.py`, que a instalação e o atualizar trazem com o opcional
+  `custo` ou o `rodape` ligado, e que fica de fora quando os dois estão desligados. (plano
+  091226-qualidade-estrutural)
+
 ## v1.6.1 (11/12/2026)
 
 - **A conf lida como dado.** A `safety-net.conf` deixa de ser carregada como shell: o hook a lê sem executar, e

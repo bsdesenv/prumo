@@ -131,6 +131,7 @@ with tempfile.TemporaryDirectory() as tmp:
     sem_tabela = os.path.join(tmp, "sem-tabela")
     os.mkdir(sem_tabela)
     shutil.copy(STATUSLINE, sem_tabela)
+    shutil.copy(os.path.join(os.path.dirname(STATUSLINE), "tabela_precos.py"), sem_tabela)  # a peca comum vai junto: o ambiente muda, nao o que se prova
     copia = os.path.join(sem_tabela, "statusline.py")
     codigo, s = rodape(conhecido, script=copia, tabela=False)
     conferir("precos.json ausente: linha sai, custo ?", codigo == 0 and "US$ ?" in s and lido(s) is not None)

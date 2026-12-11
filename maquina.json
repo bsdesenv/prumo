@@ -8,6 +8,7 @@
   "runtime: vale com qualquer runtime escolhido, e marca o que o plugin do OpenCode usa (a trava e a lista de casos). O Claude Code se detecta pelo CLAUDE.md da raiz ou por arquivo sob .claude/ que nao seja deste sinal.",
   "opcional: o modulo da instalacao (custo, release); com a resposta false no kit.json, a peca fica fora.",
   "trava: o hook do modelo com onFailure block. Com a peca ausente o comando sai com 2 e diz o que instalar; o aviso sai com 0.",
+  "requer: a peca de uso comum de modulos (lista de opcionais): entra enquanto um deles nao estiver desligado, e sai so quando todos estiverem. A tabela_precos.py serve o custo e o rodape.",
   "core: trava, validador ou receita. Nao tem adaptacao local (--portada recusa, registro antigo vira fork):",
   "peculiaridade de projeto entra pela instancia que o core le, e mecanismo novo se muda no prumo.",
   "instancias: o que o Passo 6 copia uma vez e nunca atualiza; sinal, executavel, opcional e lacunas por entrada. O atualizar.py le so pecas.",
@@ -114,6 +115,13 @@
    "sinal": "claude",
    "grupo": "aviso-delegacao",
    "opcional": "custo"
+  },
+  {
+   "origem": "pecas/claude/tabela_precos.py",
+   "destino": ".claude/tabela_precos.py",
+   "sinal": "claude",
+   "grupo": "tabela-precos",
+   "requer": ["custo", "rodape"]
   },
   {
    "origem": "pecas/claude/hooks/aviso-contexto.py",

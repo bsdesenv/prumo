@@ -30,21 +30,17 @@ import time
 from pathlib import Path
 
 # PRUMO_PRECOS aponta outra tabela (só o harness usa; em projeto vale o precos.json ao lado).
-CAMINHO_PRECOS = Path(os.environ["PRUMO_PRECOS"]) if os.environ.get("PRUMO_PRECOS") else Path(__file__).resolve().parent / "precos.json"
+sys.dont_write_bytecode = True  # a peca comum nao deixa __pycache__ em .claude/: o remover do kit o deixaria
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # a peca comum fica ao lado, qualquer que seja quem importa
+from tabela_precos import caminho_precos, carregar_precos as _carregar_precos  # noqa: E402
+
+CAMINHO_PRECOS = Path(caminho_precos(str(Path(__file__).resolve().parent)))
 V, A, R, Z, C = "\033[32m", "\033[33m", "\033[31m", "\033[0m", "\033[2m"
 
 
 def carregar_precos(caminho=CAMINHO_PRECOS):
     """(modelos, gravacao) do precos.json. Ausente ou invalido: sem modelos, e o custo sai "?"."""
-    try:
-        dados = json.loads(Path(caminho).read_text(encoding="utf-8"))
-        modelos = dados["modelos"]
-        gravacao = {"5m": float(dados["gravacao"]["5m"]), "1h": float(dados["gravacao"]["1h"])}
-        if not isinstance(modelos, dict):
-            raise ValueError
-        return modelos, gravacao
-    except Exception:
-        return {}, {"5m": 1.25, "1h": 2.0}
+    return _carregar_precos(caminho)
 
 
 def preco(modelos, modelo, prompt=0):

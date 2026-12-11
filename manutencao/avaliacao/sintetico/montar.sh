@@ -31,7 +31,7 @@ for f in "$K"/pecas/claude/hooks/*; do
   [ -f "$f" ] || continue
   case $f in *.test.*|*.log) ;; *) cp "$f" .claude/hooks/ ;; esac
 done
-cp "$K/pecas/claude/statusline.py" "$K/pecas/claude/medir-consumo.py" "$K/pecas/claude/settings.local.json" .claude/
+cp "$K/pecas/claude/statusline.py" "$K/pecas/claude/medir-consumo.py" "$K/pecas/claude/tabela_precos.py" "$K/pecas/claude/settings.local.json" .claude/
 grep -v '"__FRONT_BUILD_DIRS__"' "$K/pecas/claude/settings.json" \
   | sed 's/"__COMANDOS_DE_VERIFICACAO__"/"Bash(python3 -m unittest:*)"/' > .claude/settings.json
 
