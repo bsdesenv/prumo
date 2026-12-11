@@ -76,6 +76,7 @@ Candidato, sem plano aberto:
 - a extração dos dois programas Python do `pecas/claude/hooks/safety-net.sh` (perto de 970 linhas) para arquivos `.py`, com um leitor de linha de shell só (achado B5 e QF-006 do [091226-qualidade-estrutural](091226-qualidade-estrutural.md)), como plano próprio, quando: o 091226 fechar as T-1816 a T-1821; o diferencial do safety-net virar teste do kit; e o plano provar o diferencial igual antes e depois, com juiz.
 - as peças da trava protegidas contra a escrita do agente: a `safety-net.conf`, o `safety-net.sh` e o `settings.json` fora do `deny`, a escrita pelo Bash em caminho do `deny`, que o safety-net não confere (vale para o `.env`; em subagente, o `cp` passa pela `trava-escrita`), e a entrega aos projetos que já instalaram, como plano próprio (D9 do [101226-2](101226-2-a-conf-lida-sem-executar.md)).
 - as regras da trava por stack, na 1.7.0, depois do 091226-qualidade-estrutural: o desenho aprovado pelo dono em 10/12/2026 está na seção "Herança para o plano das stacks" do [101226-2](101226-2-a-conf-lida-sem-executar.md).
+- o historico/ que para de crescer: o historico/ guarda o texto de cada versão de cada peça e cresce a cada commit de peça (tarball em 3.277.929 bytes, teto subido para 4 MB); desenho: texto só nas tags ou diferenças entre versões, a desenhar com juízes.
 
 Um plano ativo por vez: o validador recusa um segundo plano `aprovado` ou `em-implementacao` na mesma pasta (b90797b, e9bbd46). A ideia nova fica numa linha deste índice até chegar a vez dela.
 
