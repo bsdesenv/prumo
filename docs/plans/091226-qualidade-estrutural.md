@@ -1,7 +1,7 @@
 # Qualidade estrutural: a instância que o atualizar não traz, a sobra do remover e uma fonte só por regra
 
 > 09/12/2026 · kit `prumo` · arquivo vivo · status: aprovado em 11/12/2026 · devs: 1 ·
-> Nasce da auditoria estrutural pedida pelo dono em 09/12/2026, pela lista de revisão dele (8 dimensões, regras de ouro e restrições). Os achados passaram por 3 juízes; as propostas rodaram em clones, pelo pacote do npm (instalar, atualizar a partir da 1.4.1 e da 1.5.1 publicadas, remover), com o portão inteiro e mutação (ver `## Prova prática`). Falta a aprovação do dono.
+> Nasce da auditoria estrutural pedida pelo dono em 09/12/2026, pela lista de revisão dele (8 dimensões, regras de ouro e restrições). Os achados passaram por 3 juízes; as propostas rodaram em clones, pelo pacote do npm (instalar, atualizar a partir da 1.4.1 e da 1.5.1 publicadas, remover), com o portão inteiro e mutação (ver `## Prova prática`).
 > Linha de base: `sh testar.sh` em 5999cbd, 88 harnesses: 86 verdes, o `codificacao` vermelho pelas provas do 091226 (achado C1, a corrigir fora deste plano, antes do push) e o `frentes-cenario` intermitente sob carga (achado C2).
 
 pode sair: não — plano proposto; espera o fim do 091226 e a aprovação do dono.
@@ -388,7 +388,7 @@ depois: 091226-auditoria-arquitetural
 justificativa: 22 tarefas em 8 níveis, do menor risco ao maior (D1); fora o nível 5 (a T-1914, sozinha), todos têm 3 tarefas, o limite; o gargalo é a prova do pacote ao fim de cada nível que muda o que o usuário recebe, não o número de agentes
 parada: a tarefa que muda o que o usuário recebe termina com o provas/pacote.py sem diferença fora da esperada; o fecho só com a seção NÃO CONFERIDO sem item aberto (D10) e, com a tag, depois do CI nas duas rodadas (push e pull request), cada uma com os três jobs, conferido pelo gh
 
-### T-1900 — O shellcheck no CI barra só o aviso novo [pendente]
+### T-1900 — O shellcheck no CI barra só o aviso novo [concluida]
 - refs: AC-1900
 - depende: -
 - escreve: pecas/hooks/pre-commit, pecas/hooks/spec-acompanha, manutencao/avaliacao/sintetico/comum.sh, manutencao/verificar-shellcheck.py, manutencao/shellcheck.base, tests/verificar-shellcheck.test.py, .github/workflows/testar.yml

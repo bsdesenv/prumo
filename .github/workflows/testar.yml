@@ -60,6 +60,18 @@ jobs:
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
         run: echo "PRUMO_SO_PADROES=1" >> "$GITHUB_ENV"
       - run: sh testar.sh
+      - name: shellcheck fixado (0.11.0)
+        if: matrix.os == 'ubuntu-24.04'
+        # Só o aviso novo barra: a linha de base (manutencao/shellcheck.base) guarda o que já existia.
+        # A versão é fixada pelo sha256 do release, para o runner não mudar o veredito sozinho. Só o
+        # ubuntu roda o passo; o testar.sh não depende do shellcheck.
+        run: |
+          d="$RUNNER_TEMP/shellcheck"
+          mkdir -p "$d"
+          curl -sSfL -o "$d/shellcheck.tar.xz" https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.x86_64.tar.xz
+          echo "8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198  $d/shellcheck.tar.xz" | sha256sum -c -
+          tar -xJf "$d/shellcheck.tar.xz" -C "$d"
+          python3 manutencao/verificar-shellcheck.py --shellcheck "$d/shellcheck-v0.11.0/shellcheck"
       - name: trava de genérico
         if: matrix.os == 'ubuntu-24.04'
         # A árvore inteira, e a mensagem e a árvore de cada commit deste push ou PR: o repositório é

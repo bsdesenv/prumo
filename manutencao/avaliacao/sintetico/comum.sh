@@ -1,3 +1,4 @@
+# shellcheck shell=sh
 # Funções dos juízes da suíte sintética. O juiz roda na raiz do projeto montado, com CASO apontando
 # para a pasta do caso e BASE para o commit do estado inicial. Sai 0 quando o caso passa.
 

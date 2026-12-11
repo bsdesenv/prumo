@@ -1,4 +1,5 @@
 #!/usr/bin/env sh
+# shellcheck shell=bash
 # Comeca em sh e reentra em bash com um locale que existe. Editor que roda o git com um LC_ALL
 # ausente do container (o VS Code manda en_US.UTF-8) faz o bash avisar no stderr ao iniciar, e o
 # aviso vira a caixa de erro do commit — escondendo o motivo real da recusa. O corpo continua em
