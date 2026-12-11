@@ -400,7 +400,7 @@ parada: a tarefa que muda o que o usuário recebe termina com o provas/pacote.py
 - executor: mecanico
 - decidir: -
 
-### T-1901 — Os três avisos reais do shellcheck corrigidos [pendente]
+### T-1901 — Os três avisos reais do shellcheck corrigidos [concluida]
 - refs: AC-1901
 - depende: T-1900
 - escreve: backup.sh, pecas/scripts/verificar-entrega.sh, pecas/scripts/frentes/comunicados.sh, manutencao/shellcheck.base, tests/backup.test.sh

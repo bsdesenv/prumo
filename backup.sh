@@ -41,7 +41,8 @@ ARQUIVO="$DESTINO/$PROJETO-ia-$DATA.tar.gz"
 
 # A pasta de memoria do runtime fica fora do repositorio, com o caminho derivado
 # do caminho absoluto do projeto. E a camada que todo mundo esquece de salvar.
-MEM="$HOME/.claude/projects/$(printf '%s' "$RAIZ" | sed 's/[^A-Za-z0-9]/-/g')/memory"
+PASTA_PROJ="$HOME/.claude/projects/$(printf '%s' "$RAIZ" | sed 's/[^A-Za-z0-9]/-/g')"
+MEM="$PASTA_PROJ/memory"
 
 ALVOS=""
 for item in $CAMADA; do
@@ -52,6 +53,13 @@ done
 
 mkdir -p "$DESTINO"
 
+# A memoria entra como "-C <pasta do projeto> memory". Os argumentos ficam em $@, e nao
+# numa string dividida em palavras, para que um HOME com espaco chegue inteiro ao tar.
+set --
+if [ -d "$MEM" ]; then
+    set -- -C "$PASTA_PROJ" memory
+fi
+
 # --dereference resolve o symlink AGENTS.md para o conteudo do CLAUDE.md, senao o
 # tar guarda um link apontando para um arquivo que pode nao existir na restauracao.
 # node_modules do .opencode fica de fora: e dependencia reinstalavel, nao contexto.
@@ -61,7 +69,7 @@ tar czf "$ARQUIVO" \
     --exclude='.claude/hooks/safety-net.log' \
     --exclude='*/node_modules' \
     $ALVOS \
-    $([ -d "$MEM" ] && printf '%s' "-C $HOME/.claude/projects/$(printf '%s' "$RAIZ" | sed 's/[^A-Za-z0-9]/-/g') memory")
+    ${1+"$@"}
 
 echo "backup: $ARQUIVO"
 ls -lh "$ARQUIVO" | awk '{print "         " $5}'

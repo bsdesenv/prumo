@@ -1,5 +1,4 @@
 # linha de base do shellcheck 0.11.0: arquivo, código e digital do texto da linha (uma por aviso)
-backup.sh	SC2046	14427d6bc9ed
 pecas/hooks/frente-commit	SC1007	a9dae2789b15
 pecas/hooks/frente-trailer	SC1007	a9dae2789b15
 pecas/hooks/versionamento.test.sh	SC2319	5f577da29915
@@ -20,7 +19,6 @@ pecas/scripts/frentes/ci.sh	SC1007	12a74338bc00
 pecas/scripts/frentes/comunicados.sh	SC1007	12a74338bc00
 pecas/scripts/frentes/comunicados.sh	SC1007	3a32c6db6e0a
 pecas/scripts/frentes/comunicados.sh	SC1007	4a8f918024c3
-pecas/scripts/frentes/comunicados.sh	SC2046	649904144d25
 pecas/scripts/frentes/dono.sh	SC1007	12a74338bc00
 pecas/scripts/frentes/dono.sh	SC1007	401153ddcace
 pecas/scripts/frentes/dono.sh	SC1007	4a8f918024c3
@@ -72,7 +70,6 @@ pecas/scripts/frentes/trailer.test.sh	SC1007	c702405f747c
 pecas/scripts/frentes/trailer.test.sh	SC1007	fdda78abee97
 pecas/scripts/verificar-documentacao.sh	SC3012	15d46f393ecc
 pecas/scripts/verificar-documentacao.sh	SC3012	f1f72cbdc44c
-pecas/scripts/verificar-entrega.sh	SC2164	48f3179abdb9
 pecas/scripts/verificar-entrega.test.sh	SC2319	888037ad0d16
 pecas/scripts/verificar-entrega.test.sh	SC2319	bb1e30e363c3
 pecas/scripts/verificar-preambulo.sh	SC2088	7e430efe2ae6

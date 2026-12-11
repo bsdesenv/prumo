@@ -172,7 +172,7 @@ contar_abertas() {
 ler_casos() {
   : > "$TMP/casos.tsv"
   [ -n "$PLANOS" ] || return 0
-  # shellcheck disable=SC2086
+  # shellcheck disable=SC2046
   set -- $(printf '%s' "$PLANOS" | tr '\n' ' ')
   awk '
     FNR == 1 { fence = 0; sec = 0 }

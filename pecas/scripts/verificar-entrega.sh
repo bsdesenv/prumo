@@ -102,7 +102,7 @@ done
 [ "$incompleta" -eq 0 ] || exit 1
 
 raiz=$(cd "$(dirname "$0")/../.." && pwd)
-cd "$raiz"
+cd "$raiz" || exit 1
 
 verdes=""
 vermelhas=""
