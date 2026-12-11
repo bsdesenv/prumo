@@ -242,7 +242,7 @@ footer nav{flex-wrap:wrap;gap:10px 22px}
         <p class="assinatura"><span class="fio" aria-hidden="true"></span>Sua IA no prumo.</p>
         <h1>A IA já sabe programar. Falta trabalhar do jeito do seu projeto.</h1>
         <p class="lead">O prumo instala no projeto as regras da casa, um processo do tamanho de cada tarefa e travas que barram o erro antes de ele custar. Para Claude Code e OpenCode.</p>
-        <div class="cmd"><span>$</span><code id="cmd">npx @bsdesenv/prumo@1.6.0 instalar</code><button class="copiar" type="button" data-copiar="cmd">Copiar</button></div>
+        <div class="cmd"><span>$</span><code id="cmd">npx @bsdesenv/prumo@1.6.1 instalar</code><button class="copiar" type="button" data-copiar="cmd">Copiar</button></div>
         <div class="ctas"><a href="#como">Como funciona</a><a href="https://github.com/bsdesenv/prumo">Código no GitHub ↗</a></div>
         <ul class="fatos" aria-label="Em resumo"><li>Código aberto, MIT</li><li>Claude Code e OpenCode 1.x</li><li>Linux, macOS e WSL2</li><li>Em português</li></ul>
       </div>
@@ -446,7 +446,7 @@ DELEGACAO 40.0% das chamadas em subagente (8/20), meta 50% VIOLADA: tarefa fecha
         <div>
           <ol class="passos">
             <li><span class="n">1</span><h3>Instale na raiz do projeto</h3><p>O instalador confere o projeto e já marca os agentes que achar na máquina. Depois, escolha: <b>Recomendado</b> responde o resto com um Enter e mostra antes o que vai fazer; <b>Personalizar</b> deixa você escolher os extras, os modelos e o que vai para o git.</p></li>
-            <li><span class="n">2</span><h3>Cole a frase do fim no agente</h3><p>O agente lê o código, confere com você as tecnologias e os comandos, e faz algumas perguntas sobre o que o código não mostra. O prumo nasceu em Laravel + Quasar, mas se ajusta a outros: caminhos, testes e lint passam a ser os do seu projeto.<span class="frase">Continue a instalação do ambiente de IA. O kit: npx @bsdesenv/prumo@1.6.0 caminho</span></p></li>
+            <li><span class="n">2</span><h3>Cole a frase do fim no agente</h3><p>O agente lê o código, confere com você as tecnologias e os comandos, e faz algumas perguntas sobre o que o código não mostra. O prumo nasceu em Laravel + Quasar, mas se ajusta a outros: caminhos, testes e lint passam a ser os do seu projeto.<span class="frase">Continue a instalação do ambiente de IA. O kit: npx @bsdesenv/prumo@1.6.1 caminho</span></p></li>
             <li><span class="n">3</span><h3>Trabalhe normalmente</h3><p>Peça as tarefas como pediria a alguém do time. O processo certo começa sozinho, e no fim de cada tarefa um comando confere o resultado.</p></li>
           </ol>
           <p class="req"><b>Precisa de:</b> Linux, macOS ou WSL2 no Windows, git, bash, <code>python3</code> 3.8 ou mais novo, Node 22 ou mais novo, e o Claude Code ou o OpenCode 1.x. O macOS ainda não foi testado. O instalador confere o Node, o Python e o git antes de perguntar, e diz o que falta.</p>
@@ -454,8 +454,8 @@ DELEGACAO 40.0% das chamadas em subagente (8/20), meta 50% VIOLADA: tarefa fecha
         <figure style="margin:0">
 <div class="term" data-term="instalador">
             <div class="barra"><i></i><i></i><i></i><span>~/projetos/loja</span></div>
-<pre><span class="p"><b>$</b> npx @bsdesenv/prumo@1.6.0 instalar --simular --recomendado</span>
-  <span class="b">•</span>  <span class="b">prumo</span><span class="d"> v1.6.0 · instalação do ambiente de IA</span>
+<pre><span class="p"><b>$</b> npx @bsdesenv/prumo@1.6.1 instalar --simular --recomendado</span>
+  <span class="b">•</span>  <span class="b">prumo</span><span class="d"> v1.6.1 · instalação do ambiente de IA</span>
   <span class="d">│</span>
   <span class="d">◇</span>  Projeto conferido  <span class="d">~/projetos/loja</span>
   <span class="d">│</span>  <span class="g">✓</span> git na raiz, Node 22, Python 3.12
@@ -481,7 +481,7 @@ DELEGACAO 40.0% das chamadas em subagente (8/20), meta 50% VIOLADA: tarefa fecha
   <span class="d">│</span>    <span class="d">…</span>
   <span class="d">│</span>
  <span class="k"> o </span> <span class="b">Para o agente continuar, cole:</span>
-     <span class="a">Continue a instalação do ambiente de IA. O kit: npx @bsdesenv/prumo@1.6.0 caminho</span></pre>
+     <span class="a">Continue a instalação do ambiente de IA. O kit: npx @bsdesenv/prumo@1.6.1 caminho</span></pre>
           </div>
           <figcaption class="nota">Saída real do instalador, numa simulação do Recomendado: nada é gravado. As 21 pendências do meio são tarefas que ficam para o agente; ele as recebe pela frase do fim.</figcaption>
         </figure>
@@ -492,12 +492,12 @@ DELEGACAO 40.0% das chamadas em subagente (8/20), meta 50% VIOLADA: tarefa fecha
         <div class="grupo">
           <h3>No terminal<small>Para instalar, atualizar, remover e resolver problemas. <code>--help</code> em cada um mostra todas as opções.</small></h3>
           <div class="scroll"><table class="cmds"><tbody>
-            <tr><td><code>npx @bsdesenv/prumo@1.6.0 instalar</code></td><td>Instala no projeto da pasta atual, com perguntas. Com <code>--recomendado</code>, instala sem perguntar; com <code>--simular</code>, só mostra o que faria</td></tr>
-            <tr><td><code>npx @bsdesenv/prumo@1.6.0 atualizar</code></td><td>Só mostra o que está em dia, o que ficou velho e o que você editou. Não muda nada</td></tr>
-            <tr><td><code>npx @bsdesenv/prumo@1.6.0 <span class="junto">atualizar --aplicar</span></code></td><td>Traz o que é novo. Arquivo que você editou só é trocado se você aceitar</td></tr>
-            <tr><td><code>npx @bsdesenv/prumo@1.6.0 remover</code></td><td>Tira do projeto o que é do prumo, com backup antes. Só apaga se você disser sim</td></tr>
-            <tr><td><code>npx @bsdesenv/prumo@1.6.0 problemas</code></td><td>Lista os problemas conhecidos, com a causa e o comando que resolve cada um</td></tr>
-            <tr><td><code>npx @bsdesenv/prumo@1.6.0 caminho</code></td><td>Mostra a pasta do prumo na máquina. A frase do fim usa este comando para o agente achar o prumo</td></tr>
+            <tr><td><code>npx @bsdesenv/prumo@1.6.1 instalar</code></td><td>Instala no projeto da pasta atual, com perguntas. Com <code>--recomendado</code>, instala sem perguntar; com <code>--simular</code>, só mostra o que faria</td></tr>
+            <tr><td><code>npx @bsdesenv/prumo@1.6.1 atualizar</code></td><td>Só mostra o que está em dia, o que ficou velho e o que você editou. Não muda nada</td></tr>
+            <tr><td><code>npx @bsdesenv/prumo@1.6.1 <span class="junto">atualizar --aplicar</span></code></td><td>Traz o que é novo. Arquivo que você editou só é trocado se você aceitar</td></tr>
+            <tr><td><code>npx @bsdesenv/prumo@1.6.1 remover</code></td><td>Tira do projeto o que é do prumo, com backup antes. Só apaga se você disser sim</td></tr>
+            <tr><td><code>npx @bsdesenv/prumo@1.6.1 problemas</code></td><td>Lista os problemas conhecidos, com a causa e o comando que resolve cada um</td></tr>
+            <tr><td><code>npx @bsdesenv/prumo@1.6.1 caminho</code></td><td>Mostra a pasta do prumo na máquina. A frase do fim usa este comando para o agente achar o prumo</td></tr>
           </tbody></table></div>
         </div>
         <div class="grupo">
@@ -539,7 +539,7 @@ DELEGACAO 40.0% das chamadas em subagente (8/20), meta 50% VIOLADA: tarefa fecha
         <details><summary>O próprio prumo pesa no contexto?</summary><p>Pouco, e medido. O que o agente carrega em toda chamada é curto por regra, e o comando do fim de cada tarefa confere se esse texto passou do limite. As regras do projeto e as instruções do prumo só entram quando a tarefa pede.</p></details>
         <details><summary>Já uso spec no projeto. Por que o prumo?</summary><p>A spec é a parte que outros métodos também têm. O prumo acrescenta o que faz ela valer: travas testadas, conferência no fim de cada tarefa, o commit barrado quando a spec fica velha e a medição do que tudo isso custa.</p></details>
         <details><summary>Como o time divide uma feature?</summary><p>Na hora do plano, o agente pergunta quantos devs vão trabalhar na feature. Com dois ou mais, cada tarefa ganha uma frente: a frente 0 é a base que todos usam, e cada dev fica com a sua. Para assumir uma frente, basta dizer qual: o nome vem do git, e o prumo registra.</p></details>
-        <details><summary>E se eu não gostar?</summary><p><code>npx @bsdesenv/prumo@1.6.0 remover</code> tira só o que é do prumo, com um backup antes. O que você editou fica no projeto e aparece listado no fim.</p></details>
+        <details><summary>E se eu não gostar?</summary><p><code>npx @bsdesenv/prumo@1.6.1 remover</code> tira só o que é do prumo, com um backup antes. O que você editou fica no projeto e aparece listado no fim.</p></details>
         <details><summary>Ele atualiza sozinho?</summary><p>Não sem você. No Claude Code, uma linha avisa quando sai versão nova; a atualização faz backup e pergunta antes de trocar o que você ajustou.</p></details>
       </div>
     </div>
@@ -549,7 +549,7 @@ DELEGACAO 40.0% das chamadas em subagente (8/20), meta 50% VIOLADA: tarefa fecha
     <div class="wrap">
       <h2 id="t-final">Ponha sua IA no prumo.</h2>
       <p class="sub">Um comando no terminal, uma frase no agente. Depois, a IA trabalha no seu projeto como alguém da casa.</p>
-      <div class="cmd"><span>$</span><code id="cmd2">npx @bsdesenv/prumo@1.6.0 instalar</code><button class="copiar" type="button" data-copiar="cmd2">Copiar</button></div>
+      <div class="cmd"><span>$</span><code id="cmd2">npx @bsdesenv/prumo@1.6.1 instalar</code><button class="copiar" type="button" data-copiar="cmd2">Copiar</button></div>
       <div class="ctas"><a href="https://github.com/bsdesenv/prumo">Acompanhar no GitHub ↗</a><a href="https://github.com/bsdesenv/prumo#readme">Ler o README</a><a href="https://github.com/bsdesenv/prumo/blob/main/docs/DOCUMENTACAO.md">Documentação técnica</a></div>
     </div>
   </section>
