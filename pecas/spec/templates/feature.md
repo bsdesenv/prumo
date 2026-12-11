@@ -219,6 +219,17 @@ O arquivo vivo tem sempre as seções `## Comunicados` e `## Execução`; com `d
 
   O `@<sha curto da base>` (de 7 a 40 hexadecimais) é o `git merge-base HEAD origin/<integracao>`, depois de `git fetch origin <integracao>`: todo `arquivo:linha` do texto vale nesse commit.
 - `## Execução`: com `devs` 2 ou mais, uma subseção `### Frente <n>` por frente, de 0 a `devs`, com o que a frente fez e o que ficou.
+- `### NÃO CONFERIDO` (ou `##`), só quando a entrega deixa algo sem prova. Uma tabela `Item | Destino | Prova que fecha`, uma linha por item aberto: o item, a tarefa ou o AC que o fecha, e a prova que conta. Nenhum item fica sem destino. O item conferido sai da tabela para a linha `Conferido`, logo abaixo, com a prova. Com todas as tarefas concluídas, o validador reprova o plano que ainda tem item na tabela, dizendo o item e o destino: entregue é tudo conferido.
+
+  ```markdown
+  ### NÃO CONFERIDO
+
+  | Item | Destino | Prova que fecha |
+  |---|---|---|
+  | Funciona no macOS (a máquina de prova é Linux) | T-004 | o CI com os três jobs verdes |
+
+  Conferido na rodada 2: o limite de 5 itens (a saída do teste, na etapa 2).
+  ```
 
 Status possíveis: `pendente`, `em-andamento`, `concluida` (sem acento).
 

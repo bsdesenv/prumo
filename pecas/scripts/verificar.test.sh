@@ -235,6 +235,33 @@ $saida
   gp_conf "painel: sem spec/trava.txt só a lista do kit" 0 'painel: nenhum juiz (mecânica e texto)'
   gp_fim
 
+  # O NÃO CONFERIDO (T-1918, D10): o plano com todas as tarefas concluidas nao fecha com item aberto na
+  # tabela (item, destino, prova que fecha); o item conferido sai da tabela para a linha `Conferido`.
+  # O plano com tarefa aberta, e o que nao tem a secao, passam. `nc_secao <titulo> <linhas...>` poe a secao
+  # depois do bloco `plano`.
+  nc_cab='| Item | Destino | Prova que fecha |\n|---|---|---|\n'
+  nc_secao() { nc_t=$1; shift; { printf '\n%s\n\n' "$nc_t"; printf '%b' "$nc_cab"; for nc_l in "$@"; do printf '%s\n' "$nc_l"; done; printf '\nConferido na rodada 1: o item velho (a prova dele).\n\n## Fecho\n'; } >> "$gp_d/docs/plans/caso.md"; }
+  nc_feito="$(gp_t T-001 src/a.ts - - '' concluida)$(gp_t T-002 src/b.ts - - '' concluida)"
+  gp_novo
+  gp_plano "$nc_feito"; nc_secao '### NÃO CONFERIDO' '| macOS pelo pacote | T-1914 | o gh com os três jobs verdes |'
+  gp_conf "nao-conferido: o plano concluido com item aberto reprova, dizendo item e destino" 1 'FALHA  caso.md: NÃO CONFERIDO aberto com todas as tarefas concluidas: macOS pelo pacote (destino: T-1914)'
+  gp_conf "nao-conferido: a falha é uma só, a da regra" 1 'plano vermelho: 1 falha(s) em caso.md'
+  gp_plano "$nc_feito"; nc_secao '## NÃO CONFERIDO' '| um | T-1 | p |' '| dois | T-2 | p |'
+  gp_conf "nao-conferido: dois itens, duas falhas, e o título de nível 2 vale" 1 'plano vermelho: 2 falha(s) em caso.md'
+  gp_plano "$nc_feito"; nc_secao '### NÃO CONFERIDO' '| so-o-item |'
+  gp_conf "nao-conferido: o item sem destino reprova dizendo que não tem" 1 'concluidas: so-o-item (destino: sem destino)'
+  gp_plano "$nc_feito"; nc_secao '### NÃO CONFERIDO'
+  gp_conf "nao-conferido: a tabela vazia com a linha Conferido passa" 0 'plano ok: caso.md' 'FALHA'
+  gp_plano "$nc_feito"; nc_secao '### NÃO CONFERIDO' '| - | - | - |'
+  gp_conf "nao-conferido: a linha sem item (-) é a tabela vazia e passa" 0 'plano ok: caso.md' 'FALHA'
+  gp_plano "$nc_feito"; nc_secao '### Outra seção' '| um | T-1 | p |'
+  gp_conf "nao-conferido: tabela de outra seção não conta" 0 'plano ok: caso.md' 'FALHA'
+  gp_plano "$(gp_t T-001 src/a.ts - - '' concluida)$(gp_t T-002 src/b.ts - - '' pendente)"; nc_secao '### NÃO CONFERIDO' '| macOS pelo pacote | T-1914 | o gh com os três jobs verdes |'
+  gp_conf "nao-conferido: o plano com tarefa aberta e item aberto passa" 0 'plano ok: caso.md' 'FALHA'
+  gp_plano "$nc_feito"
+  gp_conf "nao-conferido: o plano sem a seção passa" 0 'plano ok: caso.md' 'FALHA'
+  gp_fim
+
   # D17, a marca de gerado: `escreve:` em arquivo com a marca e erro, salvo se a mesma tarefa escreve na
   # fonte. A fonte da marca e o diretorio `manutencao/agentes/`.
   gp_novo

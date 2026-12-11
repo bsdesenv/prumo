@@ -6,6 +6,14 @@ usuário, na abertura da sessão, quando sai tag mais nova.
 
 ## Não lançado
 
+- **O plano só fecha com tudo conferido.** O que a entrega ainda não provou vai na seção `NÃO CONFERIDO` do plano,
+  numa tabela `Item | Destino | Prova que fecha`; o item conferido sai da tabela para a linha `Conferido`, com a
+  prova. **Mudança de comportamento: com todas as tarefas concluídas, o `verificar-plano.sh` reprova o plano que
+  ainda tem item na tabela, dizendo o item e o destino.** A regra vale para o plano que fechar depois dela; nenhum
+  plano já fechado tem a seção, e nenhum muda de resultado. O modelo `feature.md` traz a seção, e a skill passa a
+  descrever o `depois:` como o validador faz: o plano em execução espera enquanto nenhuma tarefa dele começou, e é
+  recusado só depois. (plano 091226-qualidade-estrutural)
+
 - **Tabela de preços com defeito.** Um `precos.json` com número grande demais ou JSON fundo demais vira tabela
   vazia no aviso de contexto e no medidor de consumo, como já era na linha de status. **Mudança de comportamento:
   antes, o aviso e o medidor caíam com traceback; agora seguem sem preço, e o medidor avisa no stderr.** (plano

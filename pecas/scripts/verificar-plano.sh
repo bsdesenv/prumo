@@ -184,6 +184,34 @@ function comentrada(l,   r, tipo, ck, p, k, cab, tail, sep, j, id, dest, dt, fr,
   if (catalogo == "") semcat++
   else if (!(cl in classes)) erro("classe de montagem fora do catalogo: " cl " em " id)
 }
+# A secao NÃO CONFERIDO (T-1918, D10): as linhas `|` dela ficam em nc_l, de 1 a nc_n, e o que o plano
+# com todas as tarefas concluidas nao pode ter e o item aberto na tabela (item, destino, prova que fecha).
+function nc_celulas(l,   n, k) {
+  n = split(l, nc_c, "|")
+  for (k = 1; k <= n; k++) nc_c[k] = trim(nc_c[k])
+  return n
+}
+# A linha separadora da tabela (`|---|---|`): todas as celulas nao vazias sao tracos.
+function nc_sep(l,   n, k, v) {
+  n = nc_celulas(l); v = 0
+  for (k = 2; k <= n; k++) {
+    if (nc_c[k] == "") continue
+    if (nc_c[k] !~ /^:?-+:?$/) return 0
+    v++
+  }
+  return v > 0
+}
+# O item aberto de cada linha de dados vira erro: a que vem logo antes do separador e o cabecalho, e a
+# linha sem item (vazia ou `-`) e a tabela vazia.
+function nc_confere(   k, n) {
+  for (k = 1; k <= nc_n; k++) {
+    if (nc_sep(nc_l[k])) continue
+    if (k < nc_n && nc_sep(nc_l[k + 1])) continue
+    n = nc_celulas(nc_l[k])
+    if (nc_c[2] == "" || nc_c[2] == "-") continue
+    erro("NÃO CONFERIDO aberto com todas as tarefas concluidas: " nc_c[2] " (destino: " ((n >= 3 && nc_c[3] != "") ? nc_c[3] : "sem destino") "); confira e mova o item para a linha Conferido, com a prova")
+  }
+}
 # O degrau fala por erro no plano com `Verificação:` e por aviso nos mais antigos (D5).
 function degrau(msg) {
   if (anyver) erro(msg)
@@ -738,6 +766,7 @@ BEGIN {
   curac = ""; emv = 0; nac = 0; anyver = 0; avdegrau = ""
   devs_v = ""; hubs_v = ""; nhub = 0; curus = ""
   comp_v = ""; statusplano = ""; depois_v = ""
+  nc_sec = 0; nc_n = 0
   comsec = 0; comfr = ""; ncom = 0; pnc = arquivo; sub(/^.*\//, "", pnc); sub(/\.md$/, "", pnc)
   plano_rel = arquivo; if (index(plano_rel, base "/") == 1) plano_rel = substr(plano_rel, length(base) + 2); sub(/^(\.\/)+/, "", plano_rel)
   # Os padroes de trava do projeto (D5): `spec/trava.txt` na raiz, um ERE por linha, `#` comenta. Sem o
@@ -777,6 +806,9 @@ BEGIN {
       while (substr(s, 1, 1) == "`") { n++; s = substr(s, 2) }
       if (n >= 3) { cerca = n; next }
     }
+    # NÃO CONFERIDO (T-1918, D10): as linhas de tabela da secao (de qualquer nivel) ate o proximo titulo.
+    if (line ~ /^#+[ \t]/) nc_sec = (line ~ /^#+[ \t]+(NÃO|NAO) CONFERIDO[ \t\r]*$/)
+    else if (nc_sec && line ~ /^[ \t]*\|/) nc_l[++nc_n] = line
     # Comunicados (T-911, D5): so o `## Comunicados` exato e conferido; o formato antigo, `## Comunicados
     # para a outra frente`, passa sem conferencia. A subsecao `### Frente <n>` marca o dono da entrada.
     if (line ~ /^##?[ \t]/) {
@@ -1196,6 +1228,14 @@ END {
   if (avdegrau != "") aviso = aviso (aviso == "" ? "" : "; ") "degrau em plano sem Verificação: " avdegrau
   if (naberta > 0 && nab["pleno"] * 2 > naberta)
     aviso = aviso (aviso == "" ? "" : "; ") "pleno em " nab["pleno"] " de " naberta " tarefas abertas: mais da metade, confira a pergunta do degrau"
+
+  # D10 (T-1918): o plano fechado (todas as tarefas concluidas, ou o status concluido) so vale com tudo
+  # conferido. Plano sem a secao NÃO CONFERIDO, ou ainda com tarefa aberta, nao e alcancado.
+  if (nt > 0 && nc_n > 0) {
+    fechou = (statusplano ~ /^(conclu|implementada)/)
+    if (!fechou) { fechou = 1; for (i = 1; i <= nt; i++) if (status[i] != "concluida") fechou = 0 }
+    if (fechou) nc_confere()
+  }
 
   # --dados (AC-941): imprime o que o `prompts` e o `trailer` leem, por tabulacao, sem conferir prompt.
   # Com ciclo nao ha etapa e sai 1; os demais erros de conferencia nao mudam a saida.

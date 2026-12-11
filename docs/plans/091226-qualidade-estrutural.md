@@ -486,7 +486,7 @@ parada: a tarefa que muda o que o usuário recebe termina com o provas/pacote.py
 - executor: mecanico
 - decidir: -
 
-### T-1918 — O plano só fecha com tudo confirmado, e o SKILL.md descreve o depois: como o validador [pendente]
+### T-1918 — O plano só fecha com tudo confirmado, e o SKILL.md descreve o depois: como o validador [concluida]
 - refs: AC-1918
 - depende: T-1902, T-1904
 - motivo_depende: o verificar-plano.sh é da T-1902; ordem D1: a regra nova do validador depois do portão que diz o código de saída (nível 3)
@@ -752,3 +752,4 @@ Antes da etapa 1, com a 1.6.1 já lançada, o condutor cria `## Não lançado` n
 
 - Etapa 1 em 11/12/2026, pela `etapa`, as três tarefas no `mecanico`, sem subida: T-1900 (f646462), T-1902 (09efc1c) e T-1903 (este commit). Portão `sh testar.sh` verde: 101 harnesses. `ci: sem run (23e1701)`. A linha de base do shellcheck no HEAD de hoje tem 99 avisos em 92 arquivos (o AC-1900 diz 100, medido em 5999cbd). O CI segue com `sh testar.sh` sem `-v`: a rodada verde no log do CI passa a ser só o resumo.
 - Etapa 2 em 11/12/2026, pela `etapa`, as três tarefas no `mecanico`, sem subida: T-1901 (2638165), T-1904 (fa61999) e T-1905 (este commit). Portão `sh testar.sh` verde: 102 harnesses. `ci: sem run (1026b82)`. A linha de base do shellcheck tem agora 96 avisos (as três entradas saíram à mão, sem shellcheck local; a confirmação de que nada novo entrou é do CI, D4). O `main` do atualizar virou 12 funções por fase (o patch dizia dez e define 12); a única linha nova desde 5999cbd, a `gravacao.gravar_texto` da T-1812, foi levada junto; o `provas/pacote.py` deu 18 de 18 cenários iguais byte a byte.
+- Etapa 3 em 11/12/2026, pela `etapa`: T-1906 (35f7276) e T-1907 (c5295fd) no `mecanico`, T-1918 (este commit) no `pleno`, sem subida. A T-1907 teve uma segunda volta no `mecanico`: o `precos_vencidos` (`medir-consumo.py:103`) tinha a mesma tupla de exceções e derrubava o medidor inteiro com a tabela patológica. A T-1918 decidiu que a regra vale para o plano que fechar depois dela: nenhum plano fechado tem a seção, e o `vp_diff` deu 60 planos sem diferença. Portão `sh testar.sh` verde: 104 harnesses. `ci: sem run (dab39d3)`. O `provas/pacote.py`, com clones que têm a história (cópia sem as tags faz o atualizar ver arquivo editado), deu códigos, hook e sobra iguais nos 18 cenários; a árvore muda só nos arquivos das três tarefas, e a saída só nas contagens.

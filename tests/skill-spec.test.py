@@ -796,6 +796,7 @@ conferir("mutação: sem a frase do Roteamento ao fechar, reprova",
 PASTA = paragrafo(SKILL, "**Pasta do plano e prompts.**")
 IDS = paragrafo(SKILL, "**Ids.**")
 DEPOIS = paragrafo(SKILL, "**Ordem entre planos.**")
+CONFERIDO = paragrafo(SKILL, "**O plano só fecha com tudo conferido.**")
 
 
 def cabecalho_novo(p):
@@ -827,8 +828,18 @@ def ids_na_skill(p):
 
 
 def depois_na_skill(p):
-    """O plano em execução com `depois: <plano>` é recusado enquanto o citado estiver aberto."""
-    return "`depois: <plano>`" in p and "recusa um plano em execução" in p and "estiver aberto" in p
+    """O plano em execução com `depois: <plano>` espera enquanto o citado está aberto e nenhuma tarefa dele começou; o validador o recusa só depois que uma começa (D11, o depois-espera-passa)."""
+    return ("`depois: <plano>`" in p and "espera" in p and "estiver aberto" in p
+            and "nenhuma tarefa dele começou" in p and "recusa só depois que uma começa" in p
+            and "recusa um plano em execução" not in p)
+
+
+def tudo_conferido_na_skill(p, modelo):
+    """O plano só fecha com tudo conferido (T-1918, D10): a seção NÃO CONFERIDO, o validador recusa o item aberto com as tarefas concluídas, e o feature.md traz o formato."""
+    return ("`NÃO CONFERIDO`" in p and "Item | Destino | Prova que fecha" in p and "nenhum fica sem destino" in p
+            and "todas as tarefas concluídas" in p and "recusa o plano que ainda tem item aberto" in p
+            and "linha `Conferido`" in p
+            and "### NÃO CONFERIDO" in modelo and "| Item | Destino | Prova que fecha |" in modelo and "Conferido na rodada" in modelo)
 
 
 def ciclo_dos_prompts(p):
@@ -872,8 +883,10 @@ conferir("T-921 cabeçalho: a seção é `## Comunicados`, sem o nome antigo", c
 conferir("T-923 cabeçalho: o roteamento usa `## Comunicados`, sem o nome antigo",
          cabecalho_novo(COMUNICADOS_ROT))
 conferir("T-921 ids: a regra dos ids, com verificar-plano.sh --ids, no TASKS", ids_na_skill(IDS))
-conferir("T-921 depois: o plano em execução com depois: <plano> é recusado enquanto o citado estiver aberto",
+conferir("T-921 depois: o plano em execução com depois: <plano> espera enquanto nada começou e é recusado só depois (D11)",
          depois_na_skill(DEPOIS))
+conferir("T-1918 tudo conferido: o NÃO CONFERIDO aberto barra o fechamento, e o feature.md traz a seção",
+         tudo_conferido_na_skill(CONFERIDO, FEATURE))
 conferir("T-921 ciclo: a frente 0 gera, confere com leitor em contexto novo, commita e envia; a linha leva o hash",
          ciclo_dos_prompts(PASTA))
 conferir("T-921 comunica-bloqueie-ou-nao: todo achado que toca arquivo, contrato ou regra de outra frente",
@@ -900,6 +913,14 @@ conferir("mutação T-921: sem o --ids, a regra dos ids reprova",
          not ids_na_skill(IDS.replace("verificar-plano.sh --ids", "verificar-plano.sh")))
 conferir("mutação T-921: sem o `depois: <plano>`, a ordem entre planos reprova",
          not depois_na_skill(DEPOIS.replace("`depois: <plano>`", "o campo depois")))
+conferir("mutação T-921: o depois como recusa enquanto o citado está aberto, sem a espera, reprova",
+         not depois_na_skill(DEPOIS.replace("espera: passa", "recusa um plano em execução: passa")))
+conferir("mutação T-921: sem o \"recusa só depois que uma começa\", o depois reprova",
+         not depois_na_skill(DEPOIS.replace("recusa só depois que uma começa", "recusa")))
+conferir("mutação T-1918: sem a recusa do item aberto, o tudo conferido reprova",
+         not tudo_conferido_na_skill(CONFERIDO.replace("recusa o plano que ainda tem item aberto", "aceita o plano com item aberto"), FEATURE))
+conferir("mutação T-1918: sem a seção no feature.md, o tudo conferido reprova",
+         not tudo_conferido_na_skill(CONFERIDO, FEATURE.replace("### NÃO CONFERIDO", "### Pendências")))
 conferir("mutação T-921: sem o leitor em contexto novo, o ciclo dos prompts reprova",
          not ciclo_dos_prompts(PASTA.replace("leitor em contexto novo", "revisor")))
 conferir("mutação comunica-bloqueie-ou-nao: sem \"bloqueie ou não\", reprova",

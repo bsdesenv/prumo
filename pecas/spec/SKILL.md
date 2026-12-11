@@ -107,7 +107,9 @@ Apresentar a quebra **como etapas**, não como lista solta: o que começa junto,
 
 **Ids.** Os `T-NNN` são únicos no repositório, não só no plano: `sh spec/_fontes/verificar-plano.sh --ids` diz o maior em uso e a centena em que começa o plano novo. Colisão com outro plano aberto reprova o validador.
 
-**Ordem entre planos.** O bloco `plano` aceita `depois: <plano>`. O validador recusa um plano em execução (`aprovado`) com ele enquanto o plano citado estiver aberto; um plano ainda proposto passa, e a recusa só vem quando ele é aprovado.
+**Ordem entre planos.** O bloco `plano` aceita `depois: <plano>`. O plano em execução (`aprovado`) com ele espera: passa enquanto o plano citado estiver aberto e nenhuma tarefa dele começou, e o validador o recusa só depois que uma começa (`em-andamento` ou `concluida`), porque ele só começa depois que o citado concluir. O plano ainda proposto passa sempre.
+
+**O plano só fecha com tudo conferido.** O que a entrega ainda não provou vai na seção `NÃO CONFERIDO` do arquivo vivo, numa tabela `Item | Destino | Prova que fecha`: cada item diz a tarefa ou o AC que o fecha e a prova que conta, e nenhum fica sem destino. Com todas as tarefas concluídas, o validador recusa o plano que ainda tem item aberto nessa tabela, dizendo o item e o destino. O item conferido sai da tabela para a linha `Conferido`, com a prova. O formato está no `feature.md`.
 
 **Um plano ativo por vez.** Numa pasta de planos, só um está ativo, e ativo é `status: aprovado` ou `em-implementacao`: o validador recusa o segundo, nomeando o primeiro, e o atual se fecha (`concluido`) ou se arquiva (`arquivado`) antes de aprovar outro, porque a execução que pula de um plano ativo para outro não fecha nenhum.
 
