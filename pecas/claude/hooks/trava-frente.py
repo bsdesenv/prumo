@@ -28,7 +28,7 @@ def main():
         sys.stderr.write(SEM_MIOLO + "\n")
         return 2
     entrada = sys.stdin.buffer.read()
-    p = subprocess.run([sys.executable, MIOLO], input=entrada, capture_output=True)
+    p = subprocess.run([sys.executable, "-B", MIOLO], input=entrada, capture_output=True)
     if p.returncode not in (0, 2):
         sys.stderr.write(f"trava-frente: o miolo saiu com {p.returncode}, e a trava só repassa 0 ou 2;"
                          " a chamada fica barrada.\n")

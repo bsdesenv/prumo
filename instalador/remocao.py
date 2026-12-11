@@ -69,6 +69,18 @@ def _json_dict(texto):
         return False
 
 
+def _bytecode(caminho):
+    """É um __pycache__ só de .pyc (arquivo de verdade): o que o Python grava ao rodar o hook, e o kit regera."""
+    if os.path.basename(caminho) != "__pycache__" or os.path.islink(caminho) or not os.path.isdir(caminho):
+        return False
+    try:
+        nomes = os.listdir(caminho)
+    except OSError:
+        return False
+    return all(n.endswith(".pyc") and os.path.isfile(os.path.join(caminho, n))
+               and not os.path.islink(os.path.join(caminho, n)) for n in nomes)
+
+
 def _arquivos_da_peca(kit, origem):
     """A peça que é pasta abre em arquivos, como o atualizar faz; devolve caminhos relativos ao kit."""
     base = os.path.join(kit, origem)
@@ -230,13 +242,34 @@ def planejar(ctx, opcoes):
 
     do_plugin = "%s, que você editou, o usa; apague os dois à mão" % PLUGIN
     segura_o_settings = False
-    if os.path.lexists(os.path.join(proj, PLUGIN)) and PLUGIN not in apagando():
+    plugin_fica = os.path.lexists(os.path.join(proj, PLUGIN)) and PLUGIN not in apagando()
+    if plugin_fica:
         for d in DO_PLUGIN:
             if d in apagando():
                 fica(d, do_plugin)
                 segura_o_settings = segura_o_settings or d == SETTINGS
 
     inst_dest = {i["destino"] for i in man.get("instancias", [])}
+
+    def so_do_kit(cfg, ausentes):
+        """O settings.json é só do kit: tirado o que o remover tira (a fiação das peças que saem, os allows, as
+        negações), sobra o mesmo que sobra de uma versão que o kit entregou, a atual ou uma do histórico. A
+        fiação que o atualizar acrescentou a um projeto antigo é desse resto, e é por isso que o blob não
+        bate. Chave que o projeto escreveu, ou valor que ele mudou, deixa o resto diferente: fica."""
+        inst = next((i for i in man.get("instancias", []) if i["destino"] == SETTINGS), None)
+        template = os.path.join(kit, inst["origem"]) if inst else ""
+        if not os.path.isfile(template):
+            return False
+        try:
+            with open(template, encoding="utf-8") as f:
+                versoes = [f.read()] + versoes_da_instancia(inst)
+        except (OSError, ValueError):
+            return False
+        resto = acoes_mod.settings_sem_kit(cfg, ausentes)
+        for t in versoes:
+            if _json_dict(t) and acoes_mod.settings_sem_kit(json.loads(t), ausentes) == resto:
+                return True
+        return False
     caminho_s = os.path.join(proj, SETTINGS)
     if SETTINGS in inst_dest and os.path.isfile(caminho_s) and SETTINGS not in apagando():
         texto_s, cfg_s = "", None
@@ -249,7 +282,11 @@ def planejar(ctx, opcoes):
         if isinstance(cfg_s, dict):
             sai = apagando()
             ausentes = {d for d in universo if d in sai or not os.path.lexists(os.path.join(proj, d))}
-            if acoes_mod.settings_sem_kit(cfg_s, ausentes) != cfg_s:
+            if not plugin_fica and so_do_kit(cfg_s, ausentes):
+                # só o que o kit escreveu, numa versão que ele já teve, mais a fiação que o atualizar ligou
+                acoes.append({"tipo": "apaga", "destino": SETTINGS})
+                pend[:] = [p for p in pend if p["onde"] != SETTINGS]
+            elif acoes_mod.settings_sem_kit(cfg_s, ausentes) != cfg_s:
                 acoes.insert(0, {"tipo": "reescreve", "destino": SETTINGS, "ausentes": sorted(ausentes)})
                 pend[:] = [p for p in pend if p["onde"] != SETTINGS]
                 add("editado", SETTINGS, ("o plugin do OpenCode que você editou usa o deny dele; "
@@ -299,8 +336,8 @@ def planejar(ctx, opcoes):
             return False
         for nome in nomes:
             filho = os.path.realpath(os.path.join(caminho, nome))
-            if filho in planejados:
-                continue
+            if filho in planejados or _bytecode(os.path.join(caminho, nome)):
+                continue  # o bytecode que o Python gravou ao rodar a peça sai junto com a pasta
             if os.path.isdir(filho) and not os.path.islink(filho) and esvazia(filho):
                 continue
             vazio[caminho] = False
@@ -312,6 +349,10 @@ def planejar(ctx, opcoes):
         if not os.path.isdir(caminho) or os.path.islink(caminho):
             continue
         if esvazia(caminho):
+            for nome in sorted(os.listdir(caminho)):  # o __pycache__ sai antes da pasta que o guarda
+                if _bytecode(os.path.join(caminho, nome)):
+                    acoes.append({"tipo": "pasta-fora", "bytecode": True,
+                                  "destino": os.path.relpath(os.path.join(caminho, nome), proj)})
             acoes.append({"tipo": "pasta-fora", "destino": os.path.relpath(caminho, proj)})
             planejados.add(caminho)
             vazio[caminho] = True

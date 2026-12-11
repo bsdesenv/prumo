@@ -10,7 +10,8 @@ daqui). Formas, cada acao com "tipo":
   apaga       {"destino"}                           apaga o arquivo; o que falta vai a pulado
   desconfig   {"chave", "valor"}                    git config --unset so se o valor atual e o dado
   linha-fora  {"arquivo", "texto"}                  remove a linha exata; o resto sai byte a byte
-  pasta-fora  {"destino"}                           rmdir de pasta vazia; com conteudo, pulado
+  pasta-fora  {"destino"[, "bytecode"]}             rmdir de pasta vazia; com conteudo, pulado; com "bytecode",
+                                                    o __pycache__ leva antes os .pyc que tem
   reescreve   {"destino", "ausentes"}               tira do settings.json (JSON legivel) o que cita peca
                                                     ausente, o statusLine, os allows e as quatro negacoes
                                                     Agent(...) do kit, e a regra e o evento que esvaziam;
@@ -208,7 +209,15 @@ def _linha_fora(a, proj):
 def _pasta_fora(a, proj):
     caminho = os.path.join(proj, a["destino"])
     # listdir conta link quebrado como conteudo: so pasta de verdade, e vazia, sai
-    if not os.path.isdir(caminho) or os.listdir(caminho):
+    if not os.path.isdir(caminho):
+        return False
+    if a.get("bytecode") and os.path.basename(caminho) == "__pycache__" and not os.path.islink(caminho):
+        # o bytecode que o Python gravou ao rodar o hook: só .pyc de arquivo; qualquer outra coisa faz a pasta ficar
+        for nome in os.listdir(caminho):
+            f = os.path.join(caminho, nome)
+            if nome.endswith(".pyc") and os.path.isfile(f) and not os.path.islink(f):
+                os.remove(f)
+    if os.listdir(caminho):
         return False
     os.rmdir(caminho)
     return True

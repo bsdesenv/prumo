@@ -50,6 +50,7 @@ import sys
 
 # O descascador de envoltórios é o da trava-frente (prumo_frente/descascar.py, instalado junto): um só.
 # Sem ele a trava não segue: erro nosso barra, como no fim do arquivo.
+sys.dont_write_bytecode = True  # a trava não deixa prumo_frente/__pycache__ no projeto do usuário
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 try:
     from prumo_frente.descascar import nucleo

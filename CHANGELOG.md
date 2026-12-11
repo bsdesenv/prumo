@@ -48,6 +48,13 @@ usuário, na abertura da sessão, quando sai tag mais nova.
   terminal nada pergunta; com terminal, o `--escolhas` segue como era. O `ATUALIZAR.md` manda o agente mostrar a
   linha e perguntar no chat. (plano 091226-qualidade-estrutural)
 
+- **O remover leva o `settings.json` só do kit e o `__pycache__`.** Num projeto instalado por uma versão antiga e
+  atualizado, o remover deixava o `.claude/settings.json` com texto do kit e mandava apagar à mão; e sobravam as
+  pastas `__pycache__` que os hooks gravam. **Mudança de comportamento: o remover apaga o `settings.json` cujo resto,
+  tirado o que é do kit, é o de uma versão que o kit entregou, e o `__pycache__` só de `.pyc` das pastas do kit; o
+  `settings.json` com edição do projeto fica, como antes.** A `trava-escrita` e a `trava-frente` deixam de gravar
+  bytecode; nenhuma regra delas muda. (plano 091226-qualidade-estrutural)
+
 ## v1.6.1 (11/12/2026)
 
 - **A conf lida como dado.** A `safety-net.conf` deixa de ser carregada como shell: o hook a lê sem executar, e

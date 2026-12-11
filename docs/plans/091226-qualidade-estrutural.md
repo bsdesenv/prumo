@@ -563,7 +563,7 @@ parada: a tarefa que muda o que o usuário recebe termina com o provas/pacote.py
 - executor: pleno
 - decidir: pergunta: a lista à mão sai e o roteiro manda ler a saída do atualizar | a lista fica completa, conferida contra o maquina.json
 
-### T-1916 — O remover leva o settings.json só do kit e o __pycache__ [pendente]
+### T-1916 — O remover leva o settings.json só do kit e o __pycache__ [concluida]
 - refs: AC-1916
 - depende: T-1914
 - motivo_depende: ordem D1: uma mudança de comportamento do usuário por nível, cada uma com a sua prova do pacote (nível 6)
