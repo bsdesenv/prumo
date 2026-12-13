@@ -2,8 +2,10 @@
 """Caracterização da saída do instalar: o que a pessoa lê, byte a byte, numa instalação nova.
 
 Roda o instalar.py de um kit falso (o instalador/ de verdade, o instalar.py de verdade, um atualizar que
-aplica três peças e deixa uma pendência e um maquina.json pequeno) em quatro casos: o perfil mínimo, o
-recomendado, o --simular e uma instalação que para numa ação com erro. Cada um roda sem terminal (stdout e
+aplica três peças e deixa uma pendência e um maquina.json pequeno) em cinco casos: o perfil mínimo, o
+recomendado, o --simular e duas instalações que param numa ação com erro. Uma (`falha`) para com ações já
+aplicadas. A outra (`falha-sem-feito`) roda uma instalação com sucesso antes, e só então faz o atualizar parar:
+a rodada encontra tudo no lugar e para sem aplicar nada. Cada um roda sem terminal (stdout e
 stderr em pipe, comparados separados) e com terminal simulado (stdin, stdout e stderr num pty, comparados
 juntos). A saída, com o caminho temporário e o tempo trocados por marcas, é comparada linha a linha com o
 gabarito deste arquivo. Mexer em texto do instalar, de onde ele morar, reprova aqui; mudar de lugar a
@@ -52,10 +54,22 @@ def main(argv=None, resultado=None):
     return 1
 '''
 
-# Cada caso: os argumentos e o que prepara o projeto antes da rodada.
+# Cada caso: os argumentos e o preparo, que recebe (kit, proj, env) e roda antes da rodada do caso.
+ARGS_FALHA = ["--runtimes", "claude", "--ignorar", "nao", "--trava", "nao", "--sem-perguntas"]
+
+
 def _atualizar_para(proj):
     with open(os.path.join(proj, "falhar-atualizar"), "w") as f:
         f.write("1\n")
+
+
+def _instalar_e_atualizar_para(kit, proj, env):
+    """Uma instalação que termina com sucesso (as ações ficam no lugar); só depois o atualizar passa a parar."""
+    r = subprocess.run([sys.executable, os.path.join(kit, "instalar.py"), "--projeto", proj, *ARGS_FALHA],
+                       stdin=subprocess.DEVNULL, capture_output=True, text=True, env=env)
+    if r.returncode != 0:
+        raise RuntimeError("a instalação de preparo saiu %d: %s%s" % (r.returncode, r.stdout, r.stderr))
+    _atualizar_para(proj)
 
 
 CASOS = {
@@ -63,8 +77,8 @@ CASOS = {
     "recomendado": (["--runtimes", "claude", "--recomendado", "--sem-perguntas"], None),
     "simulacao": (["--runtimes", "claude", "--ignorar", "nao", "--trava", "nao", "--sem-perguntas",
                    "--simular"], None),
-    "falha": (["--runtimes", "claude", "--ignorar", "nao", "--trava", "nao", "--sem-perguntas"],
-              _atualizar_para),
+    "falha": (ARGS_FALHA, lambda kit, proj, env: _atualizar_para(proj)),
+    "falha-sem-feito": (ARGS_FALHA, _instalar_e_atualizar_para),
 }
 
 
@@ -172,7 +186,7 @@ def coletar():
             for modo, rodar in (("pipe", rodar_pipe), ("pty", rodar_pty)):
                 proj = projeto(base, caso + "-" + modo)
                 if preparo:
-                    preparo(proj)
+                    preparo(kit, proj, env)
                 r = rodar(kit, proj, caso, env)
                 saidas[caso + "/" + modo] = {k: normalizar(v, base).split("\n") if isinstance(v, str) else v
                                               for k, v in r.items()}
@@ -185,6 +199,74 @@ def coletar():
 INICIO = "GABARITO = {"
 FIM = "# fim do gabarito"
 GABARITO = {
+    'falha-sem-feito/pipe': {
+        'codigo': 1,
+        'stderr': [
+            "aviso: a árvore do projeto tem mudanças não commitadas; o instalar segue sem mexer nelas.",
+            "  roteiro: npx @bsdesenv/prumo@latest problemas arvore-suja",
+            "",
+        ],
+        'stdout': [
+            "prumo · instalação",
+            "  projeto   <TMP>/projetos/falha-sem-feito-pipe",
+            "  runtime   claude",
+            "+- Resumo ---------------------------------------------------------------------+",
+            "| agentes   claude                                                             |",
+            "| módulos   custo sim · rodapé sim · release pendente                          |",
+            "| git       ignorar nao · versionar pendente · trava nao                       |",
+            "| modelos   claude: principal pendente leve=haiku pleno=sonnet                 |",
+            "+------------------------------------------------------------------------------+",
+            "Instalando",
+            "  ✗ peças do kit  1 arquivo(s)",
+            "      ValueError: o atualizar falso parou",
+            "  · 3 ação(ões) já estavam no lugar",
+            "+- Instalação interrompida ----------------------------------------------------+",
+            "| nada foi aplicado antes da falha                                             |",
+            "| ✗ atualizar.py --aplicar: 1 peças previstas: ValueError: o atualizar falso   |",
+            "| parou                                                                        |",
+            "| O que foi aplicado fica. Resolva o motivo e rode de novo: o instalador refaz |",
+            "| só o que falta.                                                              |",
+            "| npmjs.com/package/@bsdesenv/prumo · MIT · prumo                              |",
+            "+------------------------------------------------------------------------------+",
+            "  roteiro: npx @bsdesenv/prumo@latest problemas atualizar-falhou",
+            "",
+        ],
+    },
+    'falha-sem-feito/pty': {
+        'codigo': 1,
+        'terminal': [
+            "  \u001b[1m•\u001b[0m  \u001b[1mprumo\u001b[0m\u001b[2m · instalação do ambiente de IA\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m\r",
+            "  \u001b[2m◇\u001b[0m  Projeto conferido  \u001b[2m<PROJ>\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m  \u001b[32m✓\u001b[0m git na raiz, Python <V>\r",
+            "  \u001b[2m│\u001b[0m  \u001b[33m!\u001b[0m 3 arquivos não commitados\u001b[2m · o prumo não mexe neles\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m  \u001b[2m· já instalado: pergunta só o que ficou em aberto\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m\r",
+            "  \u001b[2m◇\u001b[0m  Resumo\r",
+            "  \u001b[2m│\u001b[0m  agentes   Claude Code\r",
+            "  \u001b[2m│\u001b[0m  extras    custo e rodapé\r",
+            "  \u001b[2m│\u001b[0m  modelos   Claude Code: sessão: decidir depois · sonnet no pleno · haiku no leve\r",
+            "  \u001b[2m│\u001b[0m  git       configuração da IA no git · spec/ e docs/: decidir depois · trava desligada\r",
+            "  \u001b[2m│\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m  \u001b[2mvai escrever  \u001b[0m3 arquivos no projeto\r",
+            "  \u001b[2m│\u001b[0m                \u001b[2mnada do que já existe é sobrescrito\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m\r",
+            "  \u001b[33m◆\u001b[0m  \u001b[1mInstalando\u001b[0m\r",
+            "\r  \u001b[2m│\u001b[0m  \u001b[33m◒\u001b[0m arquivos do projeto   \u001b[33m░░░░░░░░░░\u001b[0m  0/3\u001b[K\r  \u001b[2m│\u001b[0m  \u001b[33m◒\u001b[0m arquivos do projeto   \u001b[33m███░░░░░░░\u001b[0m  1/3\u001b[K\r  \u001b[2m│\u001b[0m  \u001b[33m◒\u001b[0m arquivos do projeto   \u001b[33m███████░░░\u001b[0m  2/3\u001b[K\r  \u001b[2m│\u001b[0m  \u001b[2m· arquivos do projeto   em dia\u001b[0m\u001b[K\r",
+            "\r\u001b[K\r  \u001b[2m│\u001b[0m  \u001b[31m✗\u001b[0m peças do kit          \u001b[2mparou em atualizar.py --aplicar: 1 peças previstas\u001b[0m\u001b[K\r",
+            "  \u001b[2m│\u001b[0m\r",
+            "  \u001b[31m✗\u001b[0m  \u001b[1mValueError: o atualizar falso parou\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m  \u001b[2mUma peça não pôde ser copiada ou o `kit.json` não pôde ser gravado.\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m  Para resolver\r",
+            "  \u001b[2m│\u001b[0m  1. Rode o diagnóstico, que não escreve nada, e resolva o que ele apontar.\r",
+            "  \u001b[2m│\u001b[0m  2. Depois aplique só o que é seguro com \u001b[33m--aplicar\u001b[0m, ou rode o instalador de novo: ele refaz só\r",
+            "  \u001b[2m│\u001b[0m     o que falta.\r",
+            "  \u001b[2m│\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m  \u001b[2mmais casos: npx @bsdesenv/prumo@latest problemas atualizar-falhou\u001b[0m\r",
+            "",
+        ],
+    },
     'falha/pipe': {
         'codigo': 1,
         'stderr': [
@@ -600,7 +682,8 @@ def main():
                     detalhe = (primeira_diferenca(atual, esperado) if isinstance(atual, list)
                                else "saiu %r, o gabarito tem %r" % (atual, esperado))
                     print("        %s: %s" % (campo, detalhe))
-    conferir("o gabarito cobre os casos (mínimo, recomendado, simulação e falha; sem e com terminal)",
+    conferir("o gabarito cobre os casos (mínimo, recomendado, simulação, falha e falha sem nada feito; "
+             "sem e com terminal)",
              sorted(GABARITO) == sorted(saidas) and len(saidas) == 2 * len(CASOS))
     print("\n%d provas, %d falhas" % (len(RESULTADOS), len(FALHAS)))
     return 1 if FALHAS else 0
