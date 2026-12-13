@@ -129,7 +129,7 @@ Apresentar a quebra **como etapas**, não como lista solta: o que começa junto,
 
 ### Executar uma etapa
 
-Com grafo validado, a etapa roda assim. Retomando, depois de compactar ou noutra sessão, a linha `retomar` do validador diz a etapa e as tarefas de onde seguir; a `em-andamento` se confere antes de relançar.
+Com grafo validado, a etapa roda assim. Retomando, depois de compactar ou noutra sessão, a linha `retomar` do validador diz a etapa e as tarefas de onde seguir; a `em-andamento` se confere antes de relançar. Os comandos desta skill usam `spec/_fontes`, onde moram, no projeto, o validador, o portão e o `frentes.sh`. Só no repositório do kit eles moram em `pecas/scripts` (`sh pecas/scripts/verificar-plano.sh <plano>`), e o portão de lá é `sh testar.sh`.
 
 **Arquivo vivo** é o arquivo do plano que a fase lê e atualiza: status, grafo, comunicados e `## Execução`. A sessão de cada fase lê só ele, não os planos inteiros. O arquivo vivo é o plano em execução, e nenhum outro. Ao fechar, o `## Execução` traz a linha `Roteamento: leve N, pleno M; subidas: ...; custo por executor: ...`, descrita no `feature.md`.
 
