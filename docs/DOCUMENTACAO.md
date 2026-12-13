@@ -361,6 +361,7 @@ meu-projeto/
 │   ├── hooks/trava-aprovacao.py  # trava da aprovação: plano só vira `status: aprovado` se o verificar-plano.sh passa
 │   ├── statusline.py          # rodapé com contexto, custo e esforço da sessão
 │   ├── statusline.test.py     # confere as faixas do rodapé
+│   ├── tabela_precos.py       # a leitura única do precos.json, do aviso-contexto, do medidor e do rodapé
 │   └── medir-consumo.py       # medidor de gasto por sessão: composição do custo, saída, preâmbulo e contexto por agente
 ├── .opencode/                 # o mesmo, do outro runtime
 └── docs/plans/                # planos datados. NÃO vai para o git
@@ -601,8 +602,16 @@ se a faixa traz arquivo de outra frente, se o `CHANGELOG.md` tem título de vers
 dois devs ou mais, com a frente 0 concluída, tem prompt faltando, velho ou órfão. Tag e publicação seguem do dono.
 
 **A ordem entre planos.** O campo `depois: <plano>` no bloco `plano` diz que o plano só começa depois do
-citado: o validador recusa um plano em execução enquanto o citado estiver aberto. Um plano só proposto que
-colide com um em execução é o que reprova; o plano em execução não reprova por causa de proposta nova.
+citado concluir. O plano em execução (`aprovado`) com ele espera: passa enquanto o citado estiver aberto e
+nenhuma tarefa dele começou, e o validador o recusa só depois que uma começa (`em-andamento` ou `concluida`).
+O plano ainda proposto passa sempre por essa regra. Um plano só proposto que colide com um em execução é o que
+reprova; o plano em execução não reprova por causa de proposta nova.
+
+**O plano só fecha com tudo conferido.** O que a entrega ainda não provou vai na seção `NÃO CONFERIDO` do
+arquivo vivo, numa tabela `Item | Destino | Prova que fecha`: cada item diz quem o fecha e a prova que conta.
+O item conferido sai da tabela para a linha `Conferido`, com a prova. Com todas as tarefas concluídas, o
+validador recusa o plano que ainda tem item aberto nela, dizendo o item e o destino: o plano só fecha com a
+tabela vazia.
 
 **Um plano ativo por vez.** Numa pasta de planos, só um plano está ativo, e ativo é `status: aprovado` ou
 `em-implementacao`, porque os dois estão em execução. Ao validar um plano ativo, o `verificar-plano.sh` lê o cabeçalho dos
@@ -1294,11 +1303,12 @@ MCP mínimo)
 | Peça | O que faz |
 |---|---|
 | `.claude/precos.json` (opcional `custo`) | Tabela única de preço por modelo, com `fonte` e `conferido_em`. Preço muda aqui e em mais nenhum lugar. Busca por ID exato, sem o sufixo de data nem o `[1m]`. Modelo fora da tabela fica sem preço (`SEM PRECO` no medidor, `US$ ?` no rodapé; o aviso de fim de resposta sai sem valor): nunca recebe o preço de um vizinho. O Haiku 5.5 tem uma faixa de preço acima de 100k tokens de prompt. Formato, em US$ por milhão de tokens: `{"fonte": "<url>", "conferido_em": "AAAA-MM-DD", "gravacao": {"5m": 1.25, "1h": 2.0}, "modelos": {"<id>": {"entrada": 0, "saida": 0, "leitura": 0}}}`, e a faixa é `"acima_de": <tokens>` com um bloco `"acima"` de mesmo formato. Arquivo que falta, não se lê ou não tem modelo vira a pendência `precos-ausente`. Escrever e manter a tabela é do agente (skill `consumo`, seção 0), e o `aviso-consumo` lança a conferência quando ela vence (30 dias) |
+| `.claude/tabela_precos.py` (`requer: ["custo", "rodape"]`: entra enquanto um dos dois opcionais não estiver desligado) | Leitura única do `precos.json`, usada pelo `aviso-contexto`, pelo `medir-consumo` e pela `statusline`. Não tem preço: a tabela é do projeto. Arquivo ausente ou com defeito vira tabela vazia, sem derrubar quem a lê |
 | `aviso-consumo` (`SessionStart`) | Lê `~/.claude/settings.json`, `.claude/settings.json`, `.claude/settings.local.json` e o ambiente. Com cache desligado, tool search desligado ou `opusplan`, põe uma linha para o humano, só em `systemMessage`. Configuração limpa: nada |
 | `aviso-contexto` (`Stop`) | Diz quanto custa voltar de uma pausa maior que o tempo do cache (5 minutos ou 1 hora, pela última chamada que gravou cache), pelo `precos.json`; sem preço, diz só o que fazer. Toda resposta termina com a linha do cache, em linguagem simples: `Cache ativo até 14:32. Depois desse horário, use /clear: outra mensagem faria o agente reler todo o contexto (150 mil tokens, ~US$ 1,48).` (sem preço, `(150 mil tokens).`). O horário é o início do último pedido ao modelo mais o tempo do cache, no fuso da máquina: conta do início, e não da gravação da resposta, porque o tempo de geração já gasta o cache. O `Stop` não traz o vencimento que o Claude Code sabe (só o rodapé o recebe, no campo `prompt_cache`), então o horário é estimado pelo transcript e pode diferir em segundos do rodapé. Sem horário no transcript ou sem nenhum cache na conversa, a linha não sai |
 | `statusline` | Custo de `cost.total_cost_usd`, contexto de `context_window.current_usage` e o segmento `cache 91% até 14:32`, ou `cache frio` em amarelo quando venceu. O campo `prompt_cache` exige Claude Code 2.1.251 ou mais novo; sem ele, cai no cálculo pelo `precos.json`. Depois de `/compact`, o contexto fica zerado até a próxima chamada |
 | `medir-consumo` | Taxa de acerto da principal e dos subagentes, por dia; as dez regravações mais caras com causa e prova; `TTL recomendado` por balde (abaixo) |
-| `verificar-preambulo.sh` (etapa `PREAMBULO` do portão) | Orçamento da camada 1: `CLAUDE.md` mais `@imports` (fora de crase e de bloco cercado), `AGENTS.md` quando não é link, `description` de agente, skill e comando, corpo de agente; `model:` em skill ou comando reprova. Os orçamentos são variáveis de ambiente no topo do script |
+| `verificar-preambulo.sh` (etapa `PREAMBULO` do portão) | Orçamento da camada 1: `CLAUDE.md` mais `@imports` (fora de crase e de bloco cercado), `AGENTS.md` quando não é link, `description` de agente, skill e comando, corpo de agente (10240 bytes cada, porque o `etapa` tem 9,7 KB); `model:` em skill ou comando reprova. Os orçamentos são variáveis de ambiente no topo do script |
 
 Fora do Claude Code, quem faz esse papel é o `aviso-cache` do OpenCode: um toast de 15 s no fim de cada resposta, com o horário de vencimento só nos modelos Claude e, nos outros provedores, quanto do contexto veio do cache e o que custa se ele cair (seção 10).
 
@@ -1965,8 +1975,13 @@ uma pasta com `__init__.py`, e a docstring dele diz o papel:
 | Camada | Papel | Módulos |
 |---|---|---|
 | `nucleo/` | Decide sobre dado. Não toca o disco nem a tela. | `allows`, `caminhos`, `estado`, `features`, `hooks`, `pre_commit` |
-| `borda/` | Lê o projeto e o kit, e entrega o que leu ao núcleo. O disco, o git e os processos de fora moram aqui. | `diagnostico`, `fonte`, `migracao`, `projeto`, `settings` |
-| `tela/` | Cor, símbolo, seletores e perguntas à pessoa. | `escolhas`, `relatorio` |
+| `borda/` | Lê o projeto e o kit, e entrega o que leu ao núcleo. O disco, o git e os processos de fora moram aqui. | `diagnostico`, `fonte`, `instancias`, `migracao`, `projeto`, `settings` |
+| `tela/` | Cor, símbolo, seletores e perguntas à pessoa. | `escolhas`, `instalacao`, `relatorio` |
+
+O `borda/instancias.py` acha as instâncias que a instalação traria para as escolhas do projeto e que
+faltam nele, para o `atualizar.py` trazê-las de volta. O
+`tela/instalacao.py` monta e imprime o texto do `instalar.py`: o resumo das escolhas, a linha de cada etapa,
+as pendências e a tela do fim.
 
 As regras de import:
 
@@ -2178,7 +2193,7 @@ pecas/                      # tudo o que vai ao projeto
 └── memory/                 # as memórias do runtime, mais o índice
 
 manutencao/                 # só de quem mantém o kit; nada daqui vai ao pacote
-├── verificar-generico.sh   # a trava de genérico; ao lado, os verificadores de versão e de links da doc
+├── verificar-generico.sh   # a trava de genérico; ao lado, os verificadores de versão, de links da doc e do shellcheck
 ├── agentes/                # fonte única dos agentes: corpo e cabeçalho por runtime
 ├── gerar-agentes.py        # escreve os agentes de pecas/claude/ e pecas/opencode/ a partir da fonte
 ├── gerar-historico.py      # o histórico que vai no pacote, no prepack
@@ -2188,6 +2203,12 @@ manutencao/                 # só de quem mantém o kit; nada daqui vai ao pacot
 .github/workflows/          # o CI do próprio kit: testar e publicar
 .githooks/                  # os hooks do próprio kit: trava de genérico e Conventional Commits
 ```
+
+**O portão do kit.** `sh testar.sh` roda todos os harnesses. Verde, imprime só o resumo (`testar: N harnesses
+verdes`); com `sh testar.sh -v`, cada harness verde ganha a sua linha. A falha aparece igual nos dois modos, e a
+linha dela diz como o harness saiu: `FALHA  <arquivo> (código N)` ou, com código acima de 128,
+`FALHA  <arquivo> (código N: morto pelo sinal N-128)`. Abaixo vêm os casos que falharam e o fim da saída, ou
+`(saída vazia)` quando o harness não imprimiu nada.
 
 ### Onde continuar
 
