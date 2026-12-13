@@ -1579,6 +1579,12 @@ def caracterizar():
     medidor.contar(sem, "claude-desconhecido-9", 1000, 0, 0, 10, "s", False)
     out.append(resumir_capturado("T", sem, 7, True))  # só modelo sem preço: o custo sai como `sem preço`
     out.append(resumir_capturado("T", medidor.novo("x"), 7, False))  # sem chamada: o aviso e o None
+    # Doze contextos fora de ordem: ordenados, a mediana (índice 6) é 75k, os vizinhos 60k e 90k, a média 99k,
+    # o p90 (índice 10) 180k e o pico 400k. Valores todos distintos, para que trocar um índice pelo vizinho apareça.
+    d = medidor.novo("x")
+    for ctx in (90_000, 400_000, 10_000, 130_000, 50_000, 180_000, 75_000, 20_000, 110_000, 30_000, 60_000, 40_000):
+        medidor.contar(d, "claude-sonnet-5-5", ctx, 0, 0, 10, "s", False)
+    out.append(resumir_capturado("T", d, 7, False))
     return out
 
 
@@ -1675,12 +1681,29 @@ O QUE OCUPA O CONTEXTO (x):
 RETORNO_SEM_PRECO = ("{'media': 1000, 'pct_acima': 0.0, 'pct_lote': 0.0, 'pct_delegacao': 0.0, 'saida_media': 10, "
                      "'chamadas': 1, 'custo_chamada': 0.0, 'pct_erros': 0.0, 'custo': 0.0, 'sessoes': 1, "
                      "'pct_maior_sessao': 0.0, 'sem_preco': {'claude-desconhecido-9': 1}, 'saida_principal': 10}")
+SAIDA_MEDIANA = """\
+== T (7 dias)
+chamadas de API: 12 | contexto lido: 1M | custo equivalente: US$ 0.12
+contexto por chamada: media 99k | mediana 75k | p90 180k | pico 400k | acima de 200k: 8%
+COMPOSICAO DO CUSTO leitura de cache 99.0% | gravacao de cache 0.0% | entrada 0.0% | saida 1.0%
+SAIDA media de 10 tokens por chamada | principal 10
+LOTE 0.0% das respostas com 1 ferramenta, meta abaixo de 60% ()
+DELEGACAO 0.0% das chamadas em subagente (0/12), sem meta: a sessao ja roda no modelo barato
+MODELO  claude-sonnet-5-5                  12 chamadas  cache lido     1M  US$      0.12
+SESSOES 1, mediana US$ 0.12 por sessao | mais caras: s US$ 0.12 (100% do custo, 100% do contexto, 0/0 chamadas de subagente)
+O QUE OCUPA O CONTEXTO (x):
+"""
+RETORNO_MEDIANA = ("{'media': 99583, 'pct_acima': 8.3, 'pct_lote': 0.0, 'pct_delegacao': 0.0, 'saida_media': 10, "
+                   "'chamadas': 12, 'custo_chamada': 0.0101, 'pct_erros': 0.0, 'custo': 0.1207, 'sessoes': 1, "
+                   "'pct_maior_sessao': 0.0, 'sem_preco': {}, 'saida_principal': 10, 'pct_leitura': 99.0, "
+                   "'pct_gravacao': 0.0, 'pct_entrada': 0.0, 'pct_saida': 1.0}")
 ESPERADO_RESUMIR = [
     (SAIDA_CLAUDE, RETORNO_CLAUDE),
     (SAIDA_CLAUDE_SEM_META, RETORNO_CLAUDE),
     (SAIDA_OPENCODE, RETORNO_OPENCODE),
     (SAIDA_SEM_PRECO, RETORNO_SEM_PRECO),
     ("== T (7 dias): nenhuma chamada no periodo\n", "None"),
+    (SAIDA_MEDIANA, RETORNO_MEDIANA),
 ]
 obtido_resumir = caracterizar()
 conferir("o resumir devolve o número de casos da caracterização",
