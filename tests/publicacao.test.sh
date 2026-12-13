@@ -153,6 +153,8 @@ conferir "testar.yml: o job só lê o conteúdo" 1 "$(sed -n '/^jobs:/,$p' "$W" 
 conferir "testar.yml: o checkout não guarda o token" 1 "$(grep -c 'persist-credentials: false' "$W")"
 conferir "testar.yml: as actions são as mesmas, no mesmo commit, do publicar.yml" \
   "$(grep -oE 'actions/[a-z-]+@[0-9a-f]{40}' "$P" | sort -u)" "$(grep -oE 'actions/[a-z-]+@[0-9a-f]{40}' "$W" | sort -u)"
+conferir "testar.yml: os harnesses rodam com -v, e o log do job cortado diz até onde chegou" 1 \
+  "$(grep -c '^      - run: sh testar.sh -v$' "$W")"
 
 # O site.yml, que publica o docs/site/ no Pages: as mesmas regras de cadeia, só na main, e o deploy
 # pede só o que o Pages exige.

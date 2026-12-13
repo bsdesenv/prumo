@@ -59,7 +59,9 @@ jobs:
       - name: fork sem o segredo
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
         run: echo "PRUMO_SO_PADROES=1" >> "$GITHUB_ENV"
-      - run: sh testar.sh
+      # Com -v, cada harness verde ganha a sua linha, e o log do job cortado no teto
+      # diz até onde chegou.
+      - run: sh testar.sh -v
       - name: shellcheck fixado (0.11.0)
         if: matrix.os == 'ubuntu-24.04'
         # Só o aviso novo barra: a linha de base (manutencao/shellcheck.base) guarda o que já existia.
