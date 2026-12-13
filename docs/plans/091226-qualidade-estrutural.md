@@ -578,9 +578,9 @@ parada: a tarefa que muda o que o usuário recebe termina com o provas/pacote.py
 
 ### T-1920 — Sem uma peça do prumo, o portão e o commit dizem o que falta [concluida]
 - refs: AC-1920
-- depende: T-1901, T-1914
-- motivo_depende: a mensagem aponta o atualizar --aplicar, que traz de volta toda instância que falta a partir da T-1914; o verificar-entrega.sh também é da T-1901
-- escreve: pecas/scripts/verificar-entrega.sh, pecas/scripts/verificar-entrega.test.sh, pecas/hooks/commit-msg, pecas/hooks/versionamento.test.sh
+- depende: T-1901, T-1914, T-1915
+- motivo_depende: a mensagem aponta o atualizar --aplicar, que traz de volta toda instância que falta a partir da T-1914; o verificar-entrega.sh também é da T-1901; o ATUALIZAR.md também é da T-1915, e as duas o escrevem
+- escreve: pecas/scripts/verificar-entrega.sh, pecas/scripts/verificar-entrega.test.sh, pecas/hooks/commit-msg, pecas/hooks/versionamento.test.sh, ATUALIZAR.md
 - possui: -
 - le: -
 - contexto: E2 e E3; provas/instancias-apagadas.txt (S5: sem o verificar-inventario.sh o portão sai verde; S3: sem o spec-acompanha todo commit sai 1 com "not found"); pecas/scripts/verificar-entrega.sh:188-208 (o pulo é de propósito para o verificador desligado, de comando vazio) e :83; pecas/hooks/commit-msg:27-32 (o frente-trailer é conferido, o spec-acompanha não); a T-1901 também muda o verificar-entrega.sh; o 091226 pode mudar os hooks: reancorar (D3)
