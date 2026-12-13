@@ -10,11 +10,11 @@
 # Uso: sh pecas/scripts/frentes/comum.test.sh
 
 set -u
-DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+DIR=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
 COMUM=$DIR/comum.sh
 
 T=$(mktemp -d "${TMPDIR:-/tmp}/prumo-comum-test.XXXXXX") || exit 1
-T=$(CDPATH= cd -- "$T" && pwd -P)
+T=$(CDPATH='' cd -- "$T" && pwd -P)
 trap 'rm -rf "$T"' EXIT
 trap 'exit 1' HUP INT TERM
 
