@@ -28,7 +28,13 @@ if [ -f "$(dirname "$0")/frente-trailer" ]; then
   "$(dirname "$0")/frente-trailer" "$1" || exit $?
 fi
 
-# Antes do tem_config: projeto sem commitlint tambem precisa da spec acompanhando.
+# Antes do tem_config: projeto sem commitlint tambem precisa da spec acompanhando. Sem o arquivo, o
+# commit para dizendo o que falta: passar calado tiraria a cobranca sem ninguem ver, e "not found"
+# nao diz o que fazer. O atualizar traz de volta a instancia que falta.
+if [ ! -f "$(dirname "$0")/spec-acompanha" ]; then
+  echo "commit-msg: falta $(dirname "$0")/spec-acompanha, a peca que confere se a spec acompanha o codigo. Para traze-la de volta: npx @bsdesenv/prumo atualizar --aplicar" >&2
+  exit 1
+fi
 "$(dirname "$0")/spec-acompanha" "$1" || exit 1
 
 # Os nomes de arquivo que o commitlint procura (docs/reference/configuration.md), mais o campo

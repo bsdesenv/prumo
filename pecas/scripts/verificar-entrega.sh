@@ -11,9 +11,9 @@
 # As etapas, nesta ordem:
 #   1. lint do front, nos arquivos alterados e novos que caem nas pastas e extensões da instância
 #   2. formatador do back, nos alterados e novos que caem nas pastas e extensões da instância
-#   3. verificador de inventário
-#   4. verificador de documentação
-#   5. verificador de preâmbulo
+#   3. verificador de inventário (obrigatório: arquivo ausente é falha)
+#   4. verificador de documentação (opcional: arquivo ausente pula, numa linha PULADO)
+#   5. verificador de preâmbulo (obrigatório: arquivo ausente é falha)
 # A suíte de testes não faz parte do portão.
 #
 # ------------------------------------------------------------------------------------------------
@@ -77,7 +77,10 @@ FORMATADOR_PASTAS=${ENTREGA_FORMATADOR_PASTAS-"<pastas do back>"}
 # Extensões dos arquivos que o formatador recebe, no formato de LINT_EXTENSOES (ex.: `php`).
 FORMATADOR_EXTENSOES=${ENTREGA_FORMATADOR_EXTENSOES-"<extensoes do back>"}
 
-# Os três verificadores de spec/_fontes. Script ausente: etapa pulada, e a linha verde diz qual.
+# Os três verificadores de spec/_fontes. Vazio: etapa desligada, pulada. Script ausente: o do
+# inventário e o do preâmbulo, que toda instalação traz, são FALHA (sumiram, e pular calado tiraria
+# a cobrança sem ninguém ver); o da documentação é opcional e a etapa é pulada, com uma linha
+# própria dizendo qual arquivo faltou.
 INVENTARIO=${ENTREGA_INVENTARIO-sh spec/_fontes/verificar-inventario.sh}
 DOCUMENTACAO=${ENTREGA_DOCUMENTACAO-sh spec/_fontes/verificar-documentacao.sh}
 PREAMBULO=${ENTREGA_PREAMBULO-sh spec/_fontes/verificar-preambulo.sh}
@@ -185,13 +188,17 @@ com_extensao() {
   done
 }
 
-# Verificador de spec/_fontes: comando vazio ou script ausente pula a etapa. O script é a primeira
-# palavra do comando que é um caminho (tem barra), então `sh spec/_fontes/verificar-x.sh` e
-# `./bin/verificar` se conferem. Comando sem caminho roda sempre, e a falta dele aparece como
-# falha, que é o certo para o que não se sabe conferir.
+# Verificador de spec/_fontes. Comando vazio é etapa desligada e pula. O script é a primeira palavra
+# do comando que é um caminho (tem barra), então `sh spec/_fontes/verificar-x.sh` e `./bin/verificar`
+# se conferem. Script ausente depende do terceiro argumento: `obrigatorio` (inventário e preâmbulo)
+# é falha, com o arquivo que falta e o comando que o traz, e as outras etapas seguem rodando;
+# `opcional` (documentação) pula, e o pulo sai numa linha própria, na hora, porque a linha de resumo
+# é a que ninguém lê e some quando a entrega fica vermelha. Comando sem caminho roda sempre, e a
+# falta dele aparece como falha, que é o certo para o que não se sabe conferir.
 verificador() {
   nome=$1
   comando=$2
+  obrigatoriedade=$3
   if [ -z "$comando" ]; then
     pular "$nome" "sem comando"
     return 0
@@ -201,7 +208,13 @@ verificador() {
     case "$palavra" in
       */*)
         if [ ! -f "$palavra" ]; then
-          pular "$nome" "sem $palavra"
+          if [ "$obrigatoriedade" = obrigatorio ]; then
+            vermelhas="${vermelhas:+$vermelhas, }$nome"
+            printf 'FALHA  %s (falta %s; para traze-lo de volta: npx @bsdesenv/prumo atualizar --aplicar)\n' "$nome" "$palavra"
+          else
+            printf 'PULADO  %s (falta %s; etapa opcional, nao rodou)\n' "$nome" "$palavra"
+            pular "$nome" "sem $palavra"
+          fi
           return 0
         fi
         break
@@ -265,9 +278,9 @@ FIM
 fi
 
 # 3 a 5. Os três verificadores de spec/_fontes.
-verificador inventario "$INVENTARIO"
-verificador documentacao "$DOCUMENTACAO"
-verificador preambulo "$PREAMBULO"
+verificador inventario "$INVENTARIO" obrigatorio
+verificador documentacao "$DOCUMENTACAO" opcional
+verificador preambulo "$PREAMBULO" obrigatorio
 
 if [ -z "$vermelhas" ]; then
   printf 'entrega verde: %s\n' "$verdes"

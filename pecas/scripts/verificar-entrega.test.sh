@@ -449,21 +449,72 @@ entrega
 conferir "lacuna numa etapa desligada: sai 1" 1 "$codigo"
 saida_tem "instancia incompleta: preencher LINT_PASTAS no topo de spec/_fontes/verificar-entrega.sh" "lacuna numa etapa desligada: reprova do mesmo jeito"
 
-# --- verificador ausente e pulado ---
+# --- verificador ausente: o de inventario e o de preambulo sao falha; o de documentacao e pulado ---
 
+# Obrigatorio: toda instalacao traz o arquivo, entao a falta dele e um defeito da instalacao e nao
+# uma etapa desligada. O portao fica vermelho, diz o arquivo e o comando que o traz, e as outras
+# etapas rodam do mesmo jeito.
 for etapa in $verificadores; do
+  [ "$etapa" = documentacao ] && continue
   novo_repo
   echo mudou >>"$repo/src/a.vue"
   echo mudou >>"$repo/backend/app/Foo.php"
   export "ENTREGA_$(maiuscula "$etapa")=sh spec/_fontes/verificar-$etapa.sh"
   entrega
-  conferir "$etapa ausente: sai 0" 0 "$codigo"
-  saida_tem "$etapa pulado (sem spec/_fontes/verificar-$etapa.sh)" "$etapa ausente: o resumo diz que pulou e qual script faltou"
+  conferir "$etapa ausente: sai 1" 1 "$codigo"
+  saida_tem "FALHA  $etapa (falta spec/_fontes/verificar-$etapa.sh;" "$etapa ausente: a falha nomeia o arquivo que falta"
+  saida_tem "npx @bsdesenv/prumo atualizar --aplicar" "$etapa ausente: a falha traz o comando que o devolve"
+  saida_tem "entrega vermelha: falharam $etapa" "$etapa ausente: o fecho diz que a entrega esta vermelha por ela"
+  saida_nao_tem "$etapa pulado" "$etapa ausente: nao foi pulada"
   nao_rodou "$etapa" "$etapa ausente: a etapa nao rodou"
   for outra in $etapas; do
     [ "$outra" = "$etapa" ] && continue
     rodou "$outra" "$etapa ausente: $outra rodou mesmo assim"
   done
+done
+
+# Os dois obrigatorios ausentes juntos: as duas falhas saem na mesma rodada.
+if [ "$tem_preambulo" -eq 1 ]; then
+  novo_repo
+  export ENTREGA_INVENTARIO="sh spec/_fontes/verificar-inventario.sh"
+  export ENTREGA_PREAMBULO="sh spec/_fontes/verificar-preambulo.sh"
+  entrega
+  conferir "inventario e preambulo ausentes: sai 1" 1 "$codigo"
+  saida_tem "entrega vermelha: falharam inventario, preambulo" "inventario e preambulo ausentes: as duas falhas na mesma rodada"
+fi
+
+# Opcional: a documentacao sem o arquivo nao reprova, mas o pulo sai numa linha propria, que
+# aparece tambem quando outra etapa falha (a linha de resumo so sai com a entrega verde).
+novo_repo
+echo mudou >>"$repo/src/a.vue"
+echo mudou >>"$repo/backend/app/Foo.php"
+export ENTREGA_DOCUMENTACAO="sh spec/_fontes/verificar-documentacao.sh"
+entrega
+conferir "documentacao ausente: sai 0" 0 "$codigo"
+saida_tem "PULADO  documentacao (falta spec/_fontes/verificar-documentacao.sh; etapa opcional, nao rodou)" "documentacao ausente: o pulo tem linha propria, com o arquivo"
+saida_tem "documentacao pulado (sem spec/_fontes/verificar-documentacao.sh)" "documentacao ausente: o resumo verde tambem diz"
+nao_rodou documentacao "documentacao ausente: a etapa nao rodou"
+for outra in $etapas; do
+  [ "$outra" = documentacao ] && continue
+  rodou "$outra" "documentacao ausente: $outra rodou mesmo assim"
+done
+
+novo_repo
+echo mudou >>"$repo/src/a.vue"
+echo 3 >"$ctl/lint"
+export ENTREGA_DOCUMENTACAO="sh spec/_fontes/verificar-documentacao.sh"
+entrega
+conferir "documentacao ausente com outra etapa vermelha: sai 1" 1 "$codigo"
+saida_tem "PULADO  documentacao (falta spec/_fontes/verificar-documentacao.sh;" "documentacao ausente com entrega vermelha: o pulo aparece mesmo sem resumo verde"
+saida_nao_tem "FALHA  documentacao" "documentacao ausente com entrega vermelha: o pulo nao vira falha"
+
+# Comando vazio e etapa desligada para os tres, obrigatorio ou nao: pulado como sempre, sem falha.
+for etapa in $verificadores; do
+  novo_repo
+  export "ENTREGA_$(maiuscula "$etapa")="
+  entrega
+  conferir "$etapa vazio com os outros presentes: sai 0" 0 "$codigo"
+  saida_nao_tem "FALHA" "$etapa vazio: desligar nao e falha"
 done
 
 novo_repo

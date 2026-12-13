@@ -353,6 +353,19 @@ if [ -f "$hooks/commit-msg" ] && [ -f "$hooks/frente-trailer" ]; then
   conferir "commit-msg-segue-chamando-spec-acompanha: com a frente-trailer passando, o spec-acompanha ainda roda" 1 $?
   grep -q 'spec-acompanha de teste' "$tmp/err"
   conferir "commit-msg-segue-chamando-spec-acompanha: a recusa vem do spec-acompanha" 0 $?
+
+  # Sem o spec-acompanha ao lado: o commit para, diz o arquivo e o comando que o traz, e nao cai no "not found".
+  mkdir "$tmp/sem-sa"
+  cp "$hooks/commit-msg" "$tmp/sem-sa/commit-msg"
+  cp "$cs/frente-trailer" "$tmp/sem-sa/frente-trailer"
+  (cd "$tmp" && sh "$tmp/sem-sa/commit-msg" "$tmp/msg-boa") >/dev/null 2>"$tmp/err"
+  conferir "commit-msg sem spec-acompanha ao lado: o commit para" 1 $?
+  grep -q "falta $tmp/sem-sa/spec-acompanha" "$tmp/err"
+  conferir "commit-msg sem spec-acompanha: a mensagem diz o arquivo que falta" 0 $?
+  grep -q 'npx @bsdesenv/prumo atualizar --aplicar' "$tmp/err"
+  conferir "commit-msg sem spec-acompanha: a mensagem traz o comando que o devolve" 0 $?
+  grep -q 'not found' "$tmp/err"
+  conferir "commit-msg sem spec-acompanha: sem o 'not found' do shell" 1 $?
 else
   echo "pulado: casos do frente-trailer (nao ha commit-msg e frente-trailer ao lado do harness)"
 fi

@@ -69,6 +69,16 @@ usuário, na abertura da sessão, quando sai tag mais nova.
   casava com nada e ela nunca acusava. O reconfigurar aparece na forma que a linha `escolhas` imprime. (plano
   091226-qualidade-estrutural)
 
+- **Sem uma peça do prumo, o portão e o commit dizem o que falta.** **Mudança de comportamento: sem o
+  `verificar-inventario.sh` ou o `verificar-preambulo.sh`, que toda instalação traz, o `verificar-entrega.sh` sai
+  vermelho (`FALHA`), com o arquivo que falta e o comando que o traz de volta (`npx @bsdesenv/prumo atualizar
+  --aplicar`); antes, a etapa era pulada e o portão saía verde.** Sem o `verificar-documentacao.sh` (o opcional
+  desligado), a etapa segue pulada, agora numa linha `PULADO` própria, que aparece também com a entrega vermelha. O
+  verificador de comando vazio segue pulado. Sem o `spec-acompanha`, o `commit-msg` para dizendo o arquivo que
+  falta e o mesmo comando, no lugar do "not found" do shell. O `verificar-entrega.sh` é instância: o projeto que já
+  o tem preenchido fica com o dele até copiar o do kit e repor as variáveis do topo, e até lá os casos novos do
+  `verificar-entrega.test.sh`, que o `--aplicar` troca, falham. (plano 091226-qualidade-estrutural)
+
 ## v1.6.1 (11/12/2026)
 
 - **A conf lida como dado.** A `safety-net.conf` deixa de ser carregada como shell: o hook a lê sem executar, e
