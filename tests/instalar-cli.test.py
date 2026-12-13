@@ -10,6 +10,7 @@ import os
 os.environ.setdefault("PRUMO_SEM_DETECCAO", "1")  # a máquina não marca agentes: o teste é o mesmo em toda máquina
 import select
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -144,23 +145,34 @@ def cli_pty(kit, *args_cli, prazo=15, ate=PERGUNTA):
                             stderr=escravo, stdout=subprocess.PIPE, env=env, start_new_session=True)
     os.close(escravo)
     lido, fim = bytearray(), time.time() + prazo
-    while proc.poll() is None and time.time() < fim and (ate is None or ate not in lido):
+
+    def ler():
+        # terminal fechado é OSError no Linux e leitura vazia no macOS
+        try:
+            bloco = os.read(mestre, 4096)
+        except OSError:
+            bloco = b""
+        lido.extend(bloco)
+        return bool(bloco)
+
+    aberto = True
+    while aberto and proc.poll() is None and time.time() < fim and (ate is None or ate not in lido):
         prontos, _, _ = select.select([mestre], [], [], 0.1)
         if prontos:
-            try:
-                lido.extend(os.read(mestre, 4096))
-            except OSError:
-                break
+            aberto = ler()
+    if not aberto:
+        # quem fechou o terminal está saindo: matar agora trocaria o código dele
+        try:
+            proc.wait(timeout=max(0.1, fim - time.time()))
+        except subprocess.TimeoutExpired:
+            pass
     morto = proc.poll() is None
     if morto:
         proc.kill()
     saida = proc.stdout.read().decode("utf-8", "replace")
     proc.wait()
-    try:  # o que o filho ainda largou no terminal antes de sair
-        while select.select([mestre], [], [], 0)[0]:
-            lido.extend(os.read(mestre, 4096))
-    except OSError:
-        pass
+    while aberto and select.select([mestre], [], [], 0)[0]:  # o que o filho ainda largou no terminal
+        aberto = ler()
     os.close(mestre)
     return proc.returncode, saida, lido.decode("utf-8", "replace"), morto
 
@@ -685,6 +697,44 @@ def provas(base):
     rf_com = cli_pty(kit, "--projeto", p_rf1, "--etapa", "ignorar", "--reconfigurar")
     conferir("--reconfigurar reabre a escolha gravada: a primeira pergunta é a do git",
              rf_com[3] and "O que vai ao git?" in rf_com[2])
+
+    # --- cli_pty com o terminal fechado ---
+    kit_recusa = os.path.join(base, "kit-recusa")
+    os.makedirs(kit_recusa)
+    with open(os.path.join(kit_recusa, "instalar.py"), "w", encoding="utf-8") as f:
+        f.write("import os, time\n"
+                "os.write(2, b\"recusa\\n\"); os.close(0); os.close(2); time.sleep(0.3); os._exit(2)\n")
+    rec = cli_pty(kit_recusa)
+    conferir("cli_pty: quem fecha o terminal e demora a sair não é morto, e o código é o dele",
+             rec[0] == 2 and not rec[3] and "recusa" in rec[2])
+
+    lido_real = os.read
+
+    def leitura_vazia(fd, n):
+        try:
+            return lido_real(fd, n)
+        except OSError:
+            return b""
+
+    class Estouro(BaseException):  # não é OSError: o ler() do cli_pty engoliria um TimeoutError
+        pass
+
+    def estouro(*_):
+        raise Estouro()
+
+    antigo = signal.signal(signal.SIGALRM, estouro)
+    os.read = leitura_vazia
+    signal.alarm(8)
+    try:
+        vazio = cli_pty(kit_recusa)
+        ok_vazio = vazio[0] == 2 and not vazio[3] and "recusa" in vazio[2]
+    except Estouro:
+        ok_vazio = False
+    finally:
+        signal.alarm(0)
+        os.read = lido_real
+        signal.signal(signal.SIGALRM, antigo)
+    conferir("cli_pty: a leitura vazia do macOS, com o terminal fechado, não prende o teste", ok_vazio)
 
     # as flags de valor chegam ao kit.json: ignorar, versionar, trava, modelo e anterior
     p_fv = projeto(base, "flag-valores", git=True)

@@ -160,7 +160,9 @@ def rodar_pty(kit, proj, caso, env, prazo=20):
             lido.extend(parte)
         elif proc.poll() is not None:
             break
-    if proc.poll() is None:
+    try:  # terminal fechado: quem fechou está saindo, e matar agora trocaria o código dele
+        proc.wait(timeout=max(0.1, fim - time.time()))
+    except subprocess.TimeoutExpired:
         proc.kill()
     proc.wait()
     os.close(mestre)
@@ -664,6 +666,22 @@ def gravar(saidas):
         f.write(texto[:comeco] + gabarito_em_codigo(saidas) + texto[fim:])
 
 
+def caso_terminal_fechado():
+    """Um instalar que recusa, fecha o terminal e demora a sair: o rodar_pty espera o código dele, não o mata."""
+    base = tempfile.mkdtemp(prefix="saida-instalar-")
+    try:
+        kit = os.path.join(base, "kit")
+        os.makedirs(kit)
+        with open(os.path.join(kit, "instalar.py"), "w", encoding="utf-8") as f:
+            f.write("import os, time\n"
+                    "os.write(2, b\"recusa\\n\"); os.close(0); os.close(1); os.close(2); time.sleep(0.3); os._exit(2)\n")
+        r = rodar_pty(kit, projeto(base, "recusa"), "minimo", dict(os.environ, TERM="xterm"))
+        conferir("rodar_pty: quem fecha o terminal e demora a sair não é morto, e o código é o dele",
+                 r["codigo"] == 2 and "recusa" in r["terminal"])
+    finally:
+        shutil.rmtree(base, ignore_errors=True)
+
+
 def main():
     saidas = coletar()
     if "--mostrar" in sys.argv:
@@ -685,6 +703,7 @@ def main():
     conferir("o gabarito cobre os casos (mínimo, recomendado, simulação, falha e falha sem nada feito; "
              "sem e com terminal)",
              sorted(GABARITO) == sorted(saidas) and len(saidas) == 2 * len(CASOS))
+    caso_terminal_fechado()
     print("\n%d provas, %d falhas" % (len(RESULTADOS), len(FALHAS)))
     return 1 if FALHAS else 0
 
