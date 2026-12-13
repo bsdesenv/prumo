@@ -11,7 +11,8 @@
 # origin bare local. Nomes fictícios, nada de rede, nenhum comando toca o repositório do kit.
 #
 # Partes: commit-barrado, commit-so-apaga, barrada-e-comunicada, b-recebe, id-repetido,
-# changelog-compartilhado, pode-sair-recusa, um-plano-duas-frentes-rebase, um-dev-so.
+# changelog-compartilhado, pode-sair-recusa, um-plano-duas-frentes-rebase, um-dev-so,
+# morto-por-sinal.
 #
 # Uso: sh tests/frentes-cenario.test.sh
 
@@ -22,10 +23,31 @@ SCRIPTS=$PECAS/scripts
 HOOKS=$PECAS/hooks
 TRAVA=$PECAS/claude/hooks
 
+# A linha de progresso sai antes de tudo, para a saída do teste nunca ficar vazia: um teste morto por
+# sinal (o portão já viu um, com a saída vazia e a causa por achar) diz ao menos que começou.
+printf 'frentes-cenario: começando\n'
+
 T=$(mktemp -d "${TMPDIR:-/tmp}/prumo-cenario-test.XXXXXX") || exit 1
 T=$(CDPATH= cd -- "$T" && pwd -P)
 trap 'rm -rf "$T"' EXIT
-trap 'exit 1' HUP INT TERM
+# Morto por sinal, o teste diz qual sinal foi (com a palavra FALHA, que o testar.sh filtra para mostrar) e
+# sai com 128 mais o número do sinal, como o shell sairia se o sinal o matasse, que é o código que o
+# testar.sh já sabe nomear. O EXIT acima apaga a pasta temporária.
+morto_por() {
+  printf 'FALHA frentes-cenario: morto pelo sinal %s\n' "$1" >&2
+  exit "$2"
+}
+trap 'morto_por HUP 129' HUP
+trap 'morto_por INT 130' INT
+trap 'morto_por TERM 143' TERM
+
+# Modo da parte morto-por-sinal: a cópia chamada por ela manda o sinal a si mesma, logo depois de montar
+# os traps, e nunca segue adiante. Sem corrida: o sinal chega de dentro, num ponto fixo. O exit 97 é a
+# guarda de recursão: um trap que não saísse faria a cópia seguir e chamar a parte de novo.
+if [ -n "${PRUMO_CENARIO_AUTOSINAL:-}" ]; then
+  kill -s "$PRUMO_CENARIO_AUTOSINAL" $$
+  exit 97
+fi
 
 # Isola do git do usuário: nada de config global, nada de hook global.
 mkdir -p "$T/home"
@@ -689,6 +711,31 @@ conferir "um-dev-so: o comunicados, com registro velho" "0|sem comunicados novos
 saida=$(sh "$SCRIPTS/verificar-plano.sh" "$U/docs/plans/$P1.md" 2>&1)
 conferir "um-dev-so: o validador passa" 0 "$?"
 nao_contem "um-dev-so: o validador não avisa id repetido" "ids repetidos" "$saida"
+
+# ---- morto-por-sinal ----
+# O teste morto por HUP, INT ou TERM diz o sinal, já tinha dito que começou, sai com 128 mais o sinal e
+# não deixa a pasta temporária. A cópia roda no modo PRUMO_CENARIO_AUTOSINAL (lá em cima), com o TMPDIR
+# numa pasta só dela, para ver que o mktemp dela não sobrou. A guarda de recursão é a mesma variável: a
+# cópia só chega aqui se o trap não a matasse, e então não repete a parte.
+if [ -z "${PRUMO_CENARIO_AUTOSINAL:-}" ]; then
+  for sinal in HUP INT TERM; do
+    case $sinal in HUP) cod_esperado=129 ;; INT) cod_esperado=130 ;; *) cod_esperado=143 ;; esac
+    # O sinal ignorado na entrada não se captura: um sh em segundo plano ignora INT, e o nohup, HUP. Se
+    # este teste roda assim, o caso desse sinal não tem o que provar e fica de fora.
+    if ! sh -c 'trap "exit 0" "$1"; kill -s "$1" $$; exit 3' sh "$sinal"; then
+      printf 'frentes-cenario: %s ignorado na entrada, o caso dele fica de fora\n' "$sinal"
+      continue
+    fi
+    mkdir "$T/sinal-$sinal"
+    saida=$(PRUMO_CENARIO_AUTOSINAL=$sinal TMPDIR=$T/sinal-$sinal sh "$KIT/tests/frentes-cenario.test.sh" 2>&1)
+    cod=$?
+    conferir "morto-por-sinal: o código, $sinal" "$cod_esperado" "$cod"
+    contem "morto-por-sinal: a mensagem nomeia o sinal, $sinal" "morto pelo sinal $sinal" "$saida"
+    contem "morto-por-sinal: a linha de progresso, $sinal" "frentes-cenario: começando" "$saida"
+    sobra=$(ls -A "$T/sinal-$sinal")
+    conferir "morto-por-sinal: a pasta temporária não sobra, $sinal" "" "$sobra"
+  done
+fi
 
 # ---- o resultado ----
 if [ "$falhou" -gt 0 ]; then
