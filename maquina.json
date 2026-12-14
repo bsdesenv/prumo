@@ -692,6 +692,12 @@
   "time": ["docs/"],
   "escolha": ["spec/", ".claude", ".opencode", "CLAUDE.md", "AGENTS.md", ".mcp.json", "opencode.json"]
  },
+ "grupos": {
+  "spec": ["spec/"],
+  "planos": ["docs/plans/", "spec/estado.md"],
+  "agente": [".claude", ".opencode", ".mcp.json", "opencode.json"],
+  "instrucoes": ["CLAUDE.md", "AGENTS.md"]
+ },
  "pastas": [
   {"destino": "spec/features", "sinal": "spec"},
   {"destino": "docs/plans", "sinal": "spec"}

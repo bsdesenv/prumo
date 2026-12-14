@@ -245,7 +245,7 @@ limite: 3
 devs: 1
 justificativa: os contratos Destinos e MapaTarefas e o gabarito de igualdade abrem a fase; o resto se apoia neles em arquivos disjuntos; 3 por etapa é o que a revisão aguenta com hook, instalador e safety-net mexidos juntos
 
-### T-2100 — Os grupos e o módulo de destinos [pendente]
+### T-2100 — Os grupos e o módulo de destinos [concluida]
 - refs: AC-2100
 - depende: -
 - escreve: maquina.json, instalador/destinos.py, tests/destinos.test.py
