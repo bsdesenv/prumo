@@ -1,0 +1,94 @@
+#!/usr/bin/env sh
+# post-commit: grava o mapa local `T-NNN<TAB><sha>` quando a mensagem do commit e neutra (sem a tarefa
+# no texto), para o medidor e as checagens nao zerarem calados. Contrato MapaTarefas: um arquivo por
+# repositorio, `<git-common-dir>/prumo/mapa`, uma linha por commit, sem historico. O post-rewrite
+# troca o sha antigo pelo novo no rebase e no amend.
+#
+# So age com `git.mensagem` `neutra` no spec/_fontes/kit.json; com `kit` ou sem a chave, sai sem
+# gravar. A tarefa vem da variavel PRUMO_TAREFA. Sem ela, avisa que o commit ficou sem tarefa e nao
+# grava; durante um rebase ou um git am (pastas rebase-merge e rebase-apply) o aviso nao sai, porque
+# la o commit nao e novo. Sai 0 sempre: este hook nao desfaz o commit.
+
+RAIZ=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+cd "$RAIZ" || exit 0
+
+# Leitor do bloco git do kit.json, o mesmo do pre-commit (copiado: um leitor comum pediria um arquivo
+# novo ao lado dos dois). Arquivo ausente, JSON invalido ou chave ausente nao imprimem nada.
+json_git() {
+  [ -f "$1" ] || return 0
+  python3 - "$1" "$2" <<'PY' 2>/dev/null
+import json, sys
+try:
+    with open(sys.argv[1], encoding="utf-8") as f:
+        dados = json.load(f)
+except (OSError, ValueError):
+    sys.exit(0)
+git = dados.get("git") if isinstance(dados, dict) else None
+valor = git.get(sys.argv[2]) if isinstance(git, dict) else None
+if isinstance(valor, list):
+    for item in valor:
+        if isinstance(item, str) and item:
+            print(item)
+elif isinstance(valor, str) and valor:
+    print(valor)
+PY
+}
+
+[ "$(json_git spec/_fontes/kit.json mensagem)" = "neutra" ] || exit 0
+
+# Caminho do git em forma absoluta, com ou sem o --path-format (git antigo devolve relativo a raiz).
+caminho_git() {
+  c=$(git rev-parse --path-format=absolute "$@" 2>/dev/null) || c=$(git rev-parse "$@" 2>/dev/null) || return 1
+  case $c in
+    /*) printf '%s\n' "$c" ;;
+    *) printf '%s\n' "$RAIZ/$c" ;;
+  esac
+}
+
+SHA=$(git rev-parse HEAD 2>/dev/null) || exit 0
+TAREFA=${PRUMO_TAREFA:-}
+
+# So T- seguido de digitos entra no mapa: o valor vai para um arquivo de colunas por TAB.
+case $TAREFA in
+  T-[0-9]*)
+    case ${TAREFA#T-} in
+      *[!0-9]*) TAREFA="" ;;
+    esac
+    ;;
+  *) TAREFA="" ;;
+esac
+
+if [ -z "$TAREFA" ]; then
+  for p in rebase-merge rebase-apply; do
+    d=$(caminho_git --git-path "$p") || continue
+    [ -d "$d" ] && exit 0
+  done
+  echo "prumo: commit ${SHA%"${SHA#???????}"} sem tarefa: defina PRUMO_TAREFA=T-NNN para entrar no mapa local (nada gravado)." >&2
+  exit 0
+fi
+
+COMUM=$(caminho_git --git-common-dir) || exit 0
+DIR="$COMUM/prumo"
+mkdir -p "$DIR" 2>/dev/null || exit 0
+LOCK="$DIR/mapa.lock"
+
+# Lock por mkdir: os worktrees do mesmo repositorio dividem o git-common-dir. Espera ate ~5s; passado
+# disso o lock e de um processo morto, e e desfeito uma vez.
+n=0
+until mkdir "$LOCK" 2>/dev/null; do
+  n=$((n + 1))
+  if [ "$n" -gt 50 ]; then
+    rmdir "$LOCK" 2>/dev/null
+    mkdir "$LOCK" 2>/dev/null || { echo "prumo: mapa local ocupado, linha de $TAREFA nao gravada." >&2; exit 0; }
+    break
+  fi
+  sleep 0.1 2>/dev/null || sleep 1
+done
+trap 'rmdir "$LOCK" 2>/dev/null' EXIT
+
+MAPA="$DIR/mapa"
+LINHA=$(printf '%s\t%s' "$TAREFA" "$SHA")
+if ! { [ -f "$MAPA" ] && grep -Fxq -- "$LINHA" "$MAPA"; }; then
+  printf '%s\n' "$LINHA" >>"$MAPA" 2>/dev/null
+fi
+exit 0

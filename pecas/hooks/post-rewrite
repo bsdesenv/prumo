@@ -1,0 +1,86 @@
+#!/usr/bin/env sh
+# post-rewrite: depois de um rebase ou de um commit --amend, troca no mapa local o sha antigo pelo
+# novo. Contrato MapaTarefas (veja o post-commit): o git manda no stdin os pares `antigo novo` (uma
+# linha por commit reescrito), e o arquivo `<git-common-dir>/prumo/mapa` e reescrito por mktemp e mv,
+# sob o lock `prumo/mapa.lock` (mkdir), que os worktrees do mesmo repositorio dividem. A linha se
+# deduplica por tarefa e sha: no amend o post-commit roda antes e ja gravou a linha do sha novo.
+#
+# So age com `git.mensagem` `neutra` no spec/_fontes/kit.json. Sem mapa, nao cria nada. Sai 0 sempre.
+
+RAIZ=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+cd "$RAIZ" || exit 0
+
+# Leitor do bloco git do kit.json, o mesmo do pre-commit e do post-commit (copiado).
+json_git() {
+  [ -f "$1" ] || return 0
+  python3 - "$1" "$2" <<'PY' 2>/dev/null
+import json, sys
+try:
+    with open(sys.argv[1], encoding="utf-8") as f:
+        dados = json.load(f)
+except (OSError, ValueError):
+    sys.exit(0)
+git = dados.get("git") if isinstance(dados, dict) else None
+valor = git.get(sys.argv[2]) if isinstance(git, dict) else None
+if isinstance(valor, list):
+    for item in valor:
+        if isinstance(item, str) and item:
+            print(item)
+elif isinstance(valor, str) and valor:
+    print(valor)
+PY
+}
+
+[ "$(json_git spec/_fontes/kit.json mensagem)" = "neutra" ] || exit 0
+
+c=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || c=$(git rev-parse --git-common-dir 2>/dev/null) || exit 0
+case $c in
+  /*) COMUM=$c ;;
+  *) COMUM="$RAIZ/$c" ;;
+esac
+DIR="$COMUM/prumo"
+MAPA="$DIR/mapa"
+LOCK="$DIR/mapa.lock"
+
+PARES=$(mktemp "${TMPDIR:-/tmp}/prumo-pares.XXXXXX" 2>/dev/null) || exit 0
+NOVO=""
+TENHO_LOCK=""
+limpa() {
+  rm -f "$PARES" 2>/dev/null
+  [ -n "$NOVO" ] && rm -f "$NOVO" 2>/dev/null
+  [ -n "$TENHO_LOCK" ] && rmdir "$LOCK" 2>/dev/null
+  return 0
+}
+trap limpa EXIT
+
+cat >"$PARES" 2>/dev/null
+[ -s "$PARES" ] || exit 0
+[ -f "$MAPA" ] || exit 0
+
+n=0
+until mkdir "$LOCK" 2>/dev/null; do
+  n=$((n + 1))
+  if [ "$n" -gt 50 ]; then
+    rmdir "$LOCK" 2>/dev/null
+    mkdir "$LOCK" 2>/dev/null || { echo "prumo: mapa local ocupado, shas do rewrite nao trocados." >&2; exit 0; }
+    break
+  fi
+  sleep 0.1 2>/dev/null || sleep 1
+done
+TENHO_LOCK=1
+
+# Conferido de novo sob o lock: o mapa pode ter mudado enquanto esperava.
+[ -f "$MAPA" ] || exit 0
+NOVO=$(mktemp "$DIR/mapa.XXXXXX" 2>/dev/null) || exit 0
+if awk -F'\t' '
+  NR == FNR { split($0, p, /[ \t]+/); if (p[1] != "" && p[2] != "") m[p[1]] = p[2]; next }
+  {
+    if ($2 in m) $2 = m[$2]
+    chave = $1 "\t" $2
+    if (!(chave in visto)) { visto[chave] = 1; print $1 "\t" $2 }
+  }
+' "$PARES" "$MAPA" >"$NOVO" 2>/dev/null; then
+  chmod 644 "$NOVO" 2>/dev/null
+  mv -f "$NOVO" "$MAPA" 2>/dev/null && NOVO=""
+fi
+exit 0

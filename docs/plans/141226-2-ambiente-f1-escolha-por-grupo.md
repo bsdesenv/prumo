@@ -291,7 +291,7 @@ justificativa: os contratos Destinos e MapaTarefas e o gabarito de igualdade abr
 - verifica: bash pecas/hooks/versionamento.test.sh && python3 tests/igualdade-escolhas.test.py
 - executor: mecanico
 
-### T-2104 — O mapa local da tarefa [pendente]
+### T-2104 — O mapa local da tarefa [concluida]
 - refs: AC-2109
 - depende: T-2100
 - motivo_depende: as duas escrevem o maquina.json; esta soma as entradas dos hooks novos depois da chave grupos

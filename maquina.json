@@ -472,6 +472,20 @@
    "lacunas": []
   },
   {
+   "origem": "pecas/hooks/post-commit",
+   "destino": "spec/_fontes/hooks/post-commit",
+   "sinal": "spec",
+   "executavel": true,
+   "lacunas": []
+  },
+  {
+   "origem": "pecas/hooks/post-rewrite",
+   "destino": "spec/_fontes/hooks/post-rewrite",
+   "sinal": "spec",
+   "executavel": true,
+   "lacunas": []
+  },
+  {
    "origem": "pecas/claude/settings.json",
    "destino": ".claude/settings.json",
    "sinal": "runtime",
