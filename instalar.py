@@ -17,7 +17,7 @@ import time
 
 KIT = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, KIT)  # o instalador/ é do kit, mesmo quando o script é chamado por link
-from instalador import modelos, perguntas, problemas, respostas, terminal, ui, versao  # noqa: E402
+from instalador import destinos, modelos, perguntas, problemas, respostas, terminal, ui, versao  # noqa: E402
 from instalador.borda.fonte import ler_manifesto  # noqa: E402
 from instalador.nucleo.caminhos import caminho_mem  # noqa: E402
 # O texto que a instalação mostra mora na tela; o dica_pendencias fica aqui também, porque o teste o chama.
@@ -55,6 +55,12 @@ def montar_parser(catalogo):
     p.add_argument("--ignorar", choices=respostas.IGNORAR, help="como ignorar o material de IA no git")
     p.add_argument("--versionar", choices=respostas.VERSIONAR,
                    help="o que vai ao repositório: nenhum, spec (spec/), docs (docs/) ou ambos")
+    p.add_argument("--ambiente", choices=tuple(destinos.ATALHOS),
+                   help="onde fica o ambiente de IA: junto (tudo com o projeto), spec (só a spec com o projeto) "
+                        "ou maquina (tudo só nesta máquina); não vale junto com --ignorar nem --versionar")
+    p.add_argument("--destino", action="append", metavar="GRUPO=projeto|maquina",
+                   help="troca o destino de um grupo (spec, planos, agente ou instrucoes) sobre o --ambiente "
+                        "ou sobre o gravado; repetível")
     p.add_argument("--trava", choices=("sim", "nao"), help="ativa ou não a trava do commit")
     p.add_argument("--reconfigurar", action="store_true",
                    help="reabre as escolhas gravadas: pergunta de novo, com a resposta atual como padrão")
@@ -150,7 +156,7 @@ def planejar(ctx, etapas, motor):
     if "ignorar" in etapas:
         da_etapa, _ = igit.planejar(ctx, "ignorar")
         acoes.extend(da_etapa)
-    dados = respostas.gravaveis(ctx["respostas"])
+    dados = respostas.gravaveis(ctx["respostas"], ctx["manifesto"].get("grupos"))
     if dados:
         acoes.append({"tipo": "kitjson", "dados": dados})
     if "maquina" in etapas:
@@ -519,6 +525,30 @@ def _ler_flags(a, catalogo):
     return {"runtimes": runtimes, "opcionais": opcionais, "modelos": modelos_flag}
 
 
+def _ler_destinos(a, proj):
+    """O --ambiente e o --destino como destinos por grupo, sobre o git.destinos gravado quando só veio
+    --destino; None quando nenhum veio. Devolve o código de saída quando a flag não vale: par mal formado,
+    grupo ou destino desconhecido, junto com --ignorar ou --versionar, ou a combinação que o destinos.py recusa."""
+    if a.ambiente is None and not a.destino:
+        return None
+    if a.ignorar is not None or a.versionar is not None:
+        return falha("--ambiente e --destino não valem junto com --ignorar nem --versionar: a escolha por grupo "
+                     "e o par legado não ficam juntos; use um dos dois", 2, "uso-invalido")
+    trocas = {}
+    for par in a.destino or []:
+        grupo, sep, destino = par.partition("=")
+        if not sep or grupo not in destinos.GRUPOS_PADRAO or destino not in (destinos.PROJETO, destinos.MAQUINA):
+            return falha(f"--destino {par!r}: use GRUPO=projeto ou GRUPO=maquina, com o grupo entre "
+                         + ", ".join(destinos.GRUPOS_PADRAO), 2, "uso-invalido")
+        trocas[grupo] = destino
+    gravado = respostas.ler_kit_json(proj).get("git")
+    try:
+        return respostas.destinos_das_flags(gravado.get("destinos") if isinstance(gravado, dict) else None,
+                                            a.ambiente, trocas)
+    except destinos.ErroDestinos as erro:
+        return falha(f"instalar: {erro}", 2, "uso-invalido")
+
+
 def _conferir_projeto(a, proj, kit):
     """O --projeto: pasta que existe, fora do kit, com o kit.json (se houver) legível. Devolve o
     código de saída do que não vale, ou None."""
@@ -562,7 +592,7 @@ def _abrir_a_saida(a, proj):
 def _montar_args(a, etapas, flags, tela_interativa):
     """O que o resolver recebe: as flags já conferidas e as de escolha, como vieram."""
     return {"etapas": etapas, "runtimes": flags["runtimes"], "opcionais": flags["opcionais"],
-            "ignorar": a.ignorar, "versionar": a.versionar,
+            "ignorar": a.ignorar, "versionar": a.versionar, "destinos": flags["destinos"],
             "trava": None if a.trava is None else a.trava == "sim",
             "anterior": a.anterior, "reconfigurar": a.reconfigurar, "modelos": flags["modelos"],
             "recomendado": a.recomendado, "tela": tela_interativa}
@@ -636,6 +666,10 @@ def main(argv=None):
         codigo = _conferir_kit_limpo(a, etapas)
     if codigo is not None:
         return codigo
+
+    flags["destinos"] = _ler_destinos(a, proj)
+    if isinstance(flags["destinos"], int):
+        return flags["destinos"]
 
     tela, tty, interativo = _abrir_a_saida(a, proj)
     args = _montar_args(a, etapas, flags, tela and interativo)

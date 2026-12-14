@@ -155,13 +155,68 @@ def _mesclar(atual, valor):
     return {**atual, **{k: _mesclar(atual.get(k), v) for k, v in valor.items()}}
 
 
+LISTAS_SOMADAS = ("liberar", "versionar_apesar")
+
+
+def _como_lista(v):
+    """O liberar e o versionar_apesar como lista de textos; o pre-commit aceita também um texto só."""
+    if isinstance(v, list):
+        return list(v)
+    return [v] if isinstance(v, str) and v else []
+
+
+def _git_ambiente(atual, dados):
+    """O bloco git que dados faz sobre atual (AC-2104). Sem ignorar, versionar nem destinos em dados, é o
+    _mesclar de sempre. Com destinos, as chaves legadas saem; com ignorar ou versionar, saem destinos, fora e
+    mensagem: as duas formas nunca ficam juntas. O _somar de dados são as entradas que o kit soma ao liberar e
+    ao versionar_apesar: o git.somado registra o que ele pôs, e trocar tira só isso. Uma entrada que já estava
+    na lista (do dev, antes da primeira escrita) não se registra e sobrevive à troca."""
+    dados = dict(dados)
+    soma = dados.pop("_somar", None)
+    novo = _mesclar(atual, dados)
+    por_destinos = "destinos" in dados
+    if not (por_destinos or "ignorar" in dados or "versionar" in dados):
+        return novo
+    novo = dict(novo)
+    registrado = atual.get("somado") if isinstance(atual, dict) and isinstance(atual.get("somado"), dict) else {}
+    chaves_fora = ("ignorar", "versionar") if por_destinos else ("destinos", "fora", "mensagem")
+    for chave in chaves_fora:
+        novo.pop(chave, None)
+    quer = soma if por_destinos and isinstance(soma, dict) else {}
+    somado = {}
+    for lista in LISTAS_SOMADAS:
+        antes = _como_lista(registrado.get(lista))
+        querem = _como_lista(quer.get(lista))
+        em = _como_lista(novo.get(lista))
+        tirar = [e for e in antes if e not in querem]
+        resto = [e for e in em if e not in tirar]
+        novos = [e for e in querem if e not in resto]
+        resto += novos
+        if tirar or novos:
+            if resto:
+                novo[lista] = resto
+            else:
+                novo.pop(lista, None)
+        pos = [e for e in querem if e in antes or e in novos]
+        if pos:
+            somado[lista] = pos
+    if somado:
+        novo["somado"] = somado
+    else:
+        novo.pop("somado", None)
+    return novo
+
+
 def _kitjson(a, proj):
     caminho = os.path.join(proj, "spec", "_fontes", "kit.json")
     texto = _ler(caminho)
     antigo = json.loads(texto) if texto.strip() else {}  # arquivo que nao le: erro, nao sobrescreve
     novo = dict(antigo)
     for chave, valor in a["dados"].items():
-        novo[chave] = _mesclar(antigo.get(chave), valor) if chave in SUBCHAVES else valor
+        if chave == "git" and isinstance(valor, dict):
+            novo[chave] = _git_ambiente(antigo.get(chave), valor)
+        else:
+            novo[chave] = _mesclar(antigo.get(chave), valor) if chave in SUBCHAVES else valor
     if novo == antigo:
         return False
     os.makedirs(os.path.dirname(caminho), exist_ok=True)

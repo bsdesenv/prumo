@@ -18,7 +18,8 @@ Formas:
   modelos, versionar, ignorar e trava, já com os runtimes respondidos. Na primeira pergunta do
   segundo lote, perguntar pode levantar terminal.Voltar: o resolver refaz a de runtimes.
 - resolver(proj, manifesto, args, perguntar) devolve {"valor": {...}, "origem": {...}}, com as
-  chaves runtimes, opcionais.CHAVE, modelo.HARNESS.PAPEL, versionar, ignorar, trava e anterior. Origens: flag, kit.json,
+  chaves runtimes, opcionais.CHAVE, modelo.HARNESS.PAPEL, versionar, ignorar, trava, destinos (só quando há
+  escolha por grupo: dict grupo -> destino, que manda sobre o par legado) e anterior. Origens: flag, kit.json,
   tty, padrao, sinal, deteccao e pendente. O kit.json guarda os modelos no bloco "modelos".
 """
 
@@ -27,6 +28,7 @@ import os
 import shutil
 import subprocess
 
+from instalador import destinos as D
 from instalador import modelos as modelos_mod
 from instalador.terminal import Voltar
 
@@ -48,6 +50,8 @@ PADRAO_MODELO = {"claude": {"leve": "haiku", "pleno": "sonnet"}}
 # papéis da escada, cada um num degrau; no OpenCode não há recomendado, porque a lista é a da máquina.
 # No git, a escolha do dono: a configuração da IA só nesta máquina, a spec/ no git e a trava ligada.
 RECOMENDADO_MODELO = {"claude": {"principal": "opus", "pleno": "sonnet", "leve": "haiku"}}
+# O recomendado do git segue o par legado até a F3 (T-2110): o atalho por grupo só grava quando a pessoa o
+# escolhe (--ambiente ou a tela), e o --recomendado e o gabarito de igualdade ficam como estavam.
 RECOMENDADO_GIT = {"ignorar": "maquina", "versionar": "spec", "trava": True}
 DICA_MODELO = {"claude": "haiku/sonnet/opus/fable",
                "opencode": "um id de `opencode models`"}
@@ -281,6 +285,36 @@ def item_modelo(runtime, papel, lista_opencode, padrao=None, consentimento=True,
     return it
 
 
+def destinos_validos(gravado):
+    """O git.destinos do kit.json como dicionário grupo -> destino, ou None quando não é uma escolha que
+    o destinos.py aceite (tipo errado, grupo faltando, destino desconhecido ou a combinação recusada)."""
+    if not isinstance(gravado, dict):
+        return None
+    try:
+        D.linhas_exclude(gravado, D.GRUPOS_PADRAO)
+    except D.ErroDestinos:
+        return None
+    return {g: gravado[g] for g in D.GRUPOS_PADRAO}
+
+
+def destinos_das_flags(gravado, ambiente, trocas):
+    """Os destinos que o --ambiente e o --destino pedem: o atalho (ou o git.destinos gravado, quando só veio
+    --destino) com os grupos trocados. None quando nenhuma das duas veio. Levanta D.ErroDestinos para a
+    combinação recusada e para o --destino sem ambiente por grupo gravado."""
+    if ambiente is None and not trocas:
+        return None
+    if ambiente is not None:
+        base = dict(D.ATALHOS[ambiente])
+    else:
+        base = destinos_validos(gravado)
+        if base is None:
+            raise D.ErroDestinos("--destino troca um grupo sobre o ambiente por grupo já gravado, e este "
+                                 "projeto não tem um: passe também --ambiente junto, spec ou maquina")
+    base.update(trocas or {})
+    D.linhas_exclude(base, D.GRUPOS_PADRAO)  # a validação: levanta ErroDestinos
+    return {g: base[g] for g in D.GRUPOS_PADRAO}
+
+
 def resolver(proj, manifesto, args, perguntar=None):
     """Resolve cada chave pela ordem flag, kit.json, terminal e padrão. O kit vem na
     assinatura do plano; aqui ele não é lido."""
@@ -309,6 +343,9 @@ def resolver(proj, manifesto, args, perguntar=None):
         anteriores["versionar"] = kj_git["versionar"]
     if isinstance(kj_git.get("trava"), bool):
         anteriores["trava"] = kj_git["trava"]
+    kj_destinos = destinos_validos(kj_git.get("destinos"))
+    if kj_destinos:
+        anteriores["destinos"] = kj_destinos
     for runtime, por_kj in kj_modelos.items():
         if isinstance(por_kj, dict):
             for papel, v in por_kj.items():
@@ -358,6 +395,12 @@ def resolver(proj, manifesto, args, perguntar=None):
         fixa("versionar", args["versionar"], "flag")
     elif not reconf and kj_git.get("versionar") in VERSIONAR:
         fixa("versionar", kj_git["versionar"], "kit.json")
+    # O git.destinos manda sobre o par legado (AC-2104): vem da flag, ou do kit.json quando nenhuma flag
+    # legada o desfaz. Com destinos resolvido, as perguntas de ignorar e versionar não saem.
+    if args.get("destinos") is not None:
+        fixa("destinos", dict(args["destinos"]), "flag")
+    elif not reconf and kj_destinos and args.get("ignorar") is None and args.get("versionar") is None:
+        fixa("destinos", kj_destinos, "kit.json")
     if args.get("trava") is not None:
         fixa("trava", bool(args["trava"]), "flag")
     elif not reconf and isinstance(kj_git.get("trava"), bool):
@@ -396,7 +439,7 @@ def resolver(proj, manifesto, args, perguntar=None):
             for papel, v in RECOMENDADO_MODELO["claude"].items():
                 if MODELO + "claude." + papel not in origem:
                     fixa(MODELO + "claude." + papel, v, "flag")
-        if "ignorar" in etapas and na_raiz_git(proj):
+        if "ignorar" in etapas and na_raiz_git(proj) and "destinos" not in origem:
             for chave in ("ignorar", "versionar"):
                 if chave not in origem:
                     fixa(chave, RECOMENDADO_GIT[chave], "flag")
@@ -439,9 +482,11 @@ def resolver(proj, manifesto, args, perguntar=None):
                         continue
                     previstas += [MODELO + runtime + "." + papel for papel in PAPEIS
                                   if MODELO + runtime + "." + papel not in origem]
-            if "ignorar" in etapas and "versionar" not in origem and na_raiz_git(proj):
+            if "ignorar" in etapas and "versionar" not in origem and "destinos" not in origem \
+                    and na_raiz_git(proj):
                 previstas.append("versionar")
-            if "ignorar" in etapas and "ignorar" not in origem and na_raiz_git(proj):
+            if "ignorar" in etapas and "ignorar" not in origem and "destinos" not in origem \
+                    and na_raiz_git(proj):
                 previstas.append("ignorar")
             if "trava" in etapas and "trava" not in origem and na_raiz_git(proj) and trava_livre(proj):
                 previstas.append("trava")
@@ -494,10 +539,12 @@ def resolver(proj, manifesto, args, perguntar=None):
                                 PADRAO_MODELO.get(runtime, {}).get(papel)
                             itens.append(item_modelo(runtime, papel, lista, padrao,
                                                      passo=passos.get(chave)))
-            if "ignorar" in etapas and "versionar" not in origem and na_raiz_git(proj):
+            if "ignorar" in etapas and "versionar" not in origem and "destinos" not in origem \
+                    and na_raiz_git(proj):
                 itens.append(item("versionar", "escolha", anteriores.get("versionar"), True, list(VERSIONAR),
                                   passo=passos["versionar"]))
-            if "ignorar" in etapas and "ignorar" not in origem and na_raiz_git(proj):
+            if "ignorar" in etapas and "ignorar" not in origem and "destinos" not in origem \
+                    and na_raiz_git(proj):
                 itens.append(item("ignorar", "escolha", anteriores.get("ignorar"), True, list(IGNORAR),
                                   passo=passos["ignorar"]))
             if "trava" in etapas and "trava" not in origem and na_raiz_git(proj) and trava_livre(proj):
@@ -518,6 +565,8 @@ def resolver(proj, manifesto, args, perguntar=None):
 
     if reconf:  # quem não respondeu, ou não foi perguntado, fica com o que estava gravado
         for chave, v in anteriores.items():
+            if chave == "destinos" and ("ignorar" in origem or "versionar" in origem):
+                continue  # a resposta legada desta rodada desfaz o gravado por grupo
             if chave not in origem:
                 fixa(chave, v, "kit.json")
     for chave, cfg in catalogo.items():
@@ -553,12 +602,24 @@ def resolver(proj, manifesto, args, perguntar=None):
 
     ordem = (["runtimes"] + [OPC + c for c in catalogo]
              + [MODELO + r + "." + p for r in RUNTIMES for p in PAPEIS]
-             + ["ignorar", "versionar", "trava", "anterior"])
+             + ["ignorar", "versionar", "trava"] + (["destinos"] if "destinos" in valor else [])
+             + ["anterior"])
     return {"valor": {k: valor[k] for k in ordem}, "origem": {k: origem[k] for k in ordem}}
 
 
-def gravaveis(respostas):
-    """O que o instalar grava no kit.json: só o que veio de flag, terminal ou detecção."""
+def git_dos_destinos(destinos, grupos=None):
+    """O bloco git de uma escolha por grupo: destinos, fora, mensagem e, em _somar, o que o instalador soma
+    ao liberar e ao versionar_apesar (D.liberar). O _somar é do acoes._kitjson, que o tira antes de gravar e
+    registra em git.somado o que o kit pôs."""
+    grupos = grupos or D.GRUPOS_PADRAO
+    liberar, apesar = D.liberar(destinos, grupos)
+    return {"destinos": {g: destinos[g] for g in D.GRUPOS_PADRAO}, "fora": D.fora(destinos, grupos),
+            "mensagem": D.mensagem(destinos), "_somar": {"liberar": liberar, "versionar_apesar": apesar}}
+
+
+def gravaveis(respostas, grupos=None):
+    """O que o instalar grava no kit.json: só o que veio de flag, terminal ou detecção. grupos é o
+    manifesto["grupos"], para a escolha por grupo; sem ele, os grupos padrão."""
     valor, origem = respostas["valor"], respostas["origem"]
 
     def grava(chave):
@@ -578,7 +639,12 @@ def gravaveis(respostas):
             modelos[runtime] = por
     if modelos:
         saida["modelos"] = modelos
-    grupo_git = {k: valor[k] for k in ("ignorar", "versionar", "trava") if grava(k)}
+    if grava("destinos") and valor.get("destinos"):  # a escolha por grupo manda: ignorar e versionar não vão
+        grupo_git = git_dos_destinos(valor["destinos"], grupos)
+        if grava("trava"):
+            grupo_git["trava"] = valor["trava"]
+    else:
+        grupo_git = {k: valor[k] for k in ("ignorar", "versionar", "trava") if grava(k)}
     if grupo_git:
         saida["git"] = grupo_git
     if grava("anterior"):

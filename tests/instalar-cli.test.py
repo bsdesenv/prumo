@@ -748,6 +748,153 @@ def provas(base):
              r.returncode == 0 and kj.get("git") == {"ignorar": "time", "versionar": "docs", "trava": False}
              and kj.get("modelos") == {"claude": {"leve": "sonnet"}} and kj.get("anterior") == "resolvido")
 
+    # --- o ambiente por grupo: --ambiente e --destino (T-2110, AC-2104) ---
+    from instalador import destinos as DD  # o do kit falso
+
+    def ler_kj(p):
+        with open(os.path.join(p, ARV), encoding="utf-8") as f:
+            return json.load(f)
+
+    def ambiente(p, *flags):
+        return cli(kit, "--projeto", p, "--etapa", "ignorar", "--sem-perguntas", *flags)
+
+    grupos = DD.GRUPOS_PADRAO
+    ajuda = cli(kit, "--help")
+    conferir("o --help lista --ambiente e --destino",
+             ajuda.returncode == 0 and "--ambiente {junto,spec,maquina}" in ajuda.stdout
+             and "--destino GRUPO=projeto|maquina" in ajuda.stdout)
+
+    # --ambiente maquina grava destinos, fora e mensagem neutra, e apaga ignorar e versionar legados
+    p_am = projeto(base, "ambiente-maquina", git=True,
+                   kit_json={"git": {"ignorar": "time", "versionar": "docs", "trava": True}})
+    r = ambiente(p_am, "--ambiente", "maquina")
+    gm = ler_kj(p_am).get("git", {})
+    conferir("--ambiente maquina grava git.destinos, git.fora e git.mensagem neutra e apaga ignorar e versionar",
+             r.returncode == 0 and gm.get("destinos") == DD.ATALHOS["maquina"]
+             and gm.get("fora") == DD.fora(DD.ATALHOS["maquina"], grupos) and gm.get("mensagem") == "neutra"
+             and "ignorar" not in gm and "versionar" not in gm and gm.get("trava") is True
+             and "liberar" not in gm and "versionar_apesar" not in gm and "somado" not in gm
+             and "_somar" not in gm)
+    with open(os.path.join(p_am, ".git", "info", "exclude"), encoding="utf-8") as f:
+        exclude_am = f.read().splitlines()
+    conferir("--ambiente maquina leva ao info/exclude as linhas do destinos.py (o git.py lê o valor.destinos)",
+             all(c in exclude_am for c in DD.linhas_exclude(DD.ATALHOS["maquina"], grupos))
+             and not os.path.exists(os.path.join(p_am, ".gitignore")))
+    antes_bytes = open(os.path.join(p_am, ARV), "rb").read()
+    ambiente(p_am, "--ambiente", "maquina")
+    conferir("repetir o mesmo --ambiente não muda o kit.json",
+             open(os.path.join(p_am, ARV), "rb").read() == antes_bytes)
+
+    # --ambiente junto soma ao liberar e ao versionar_apesar, registra em git.somado e guarda a entrada do dev
+    p_jt = projeto(base, "ambiente-junto", git=True,
+                   kit_json={"git": {"liberar": ["CLAUDE.md"], "naoversionar": ["notas/"], "trava": True}})
+    r = ambiente(p_jt, "--ambiente", "junto")
+    gj = ler_kj(p_jt).get("git", {})
+    lib, apesar = DD.liberar(DD.ATALHOS["junto"], grupos)
+    conferir("--ambiente junto soma ao liberar os caminhos dos grupos e o docs/plans/ ao versionar_apesar",
+             r.returncode == 0 and gj.get("liberar", [])[0] == "CLAUDE.md"
+             and sorted(gj.get("liberar", [])) == sorted(set(lib) | {"CLAUDE.md"})
+             and gj.get("liberar", []).count("CLAUDE.md") == 1
+             and gj.get("versionar_apesar") == ["docs/plans/"] == apesar
+             and "docs/" not in gj.get("liberar", []) and gj.get("naoversionar") == ["notas/"]
+             and gj.get("fora") == [] and gj.get("mensagem") == "kit" and gj.get("destinos") == DD.ATALHOS["junto"])
+    conferir("--ambiente junto registra em git.somado o que o kit pôs, e não a entrada que o dev já tinha",
+             gj.get("somado") == {"liberar": [c for c in lib if c != "CLAUDE.md"], "versionar_apesar": ["docs/plans/"]})
+    antes_bytes = open(os.path.join(p_jt, ARV), "rb").read()
+    ambiente(p_jt, "--ambiente", "junto")
+    conferir("repetir o --ambiente junto não muda o kit.json nem repete entrada",
+             open(os.path.join(p_jt, ARV), "rb").read() == antes_bytes)
+
+    # trocar tira só o que está em git.somado: a entrada igual do dev sobrevive
+    r = ambiente(p_jt, "--ambiente", "maquina")
+    gt = ler_kj(p_jt).get("git", {})
+    conferir("trocar para outro ambiente tira só o git.somado: a entrada igual que o dev já tinha sobrevive",
+             r.returncode == 0 and gt.get("liberar") == ["CLAUDE.md"] and "versionar_apesar" not in gt
+             and "somado" not in gt and gt.get("naoversionar") == ["notas/"] and gt.get("mensagem") == "neutra"
+             and gt.get("destinos") == DD.ATALHOS["maquina"] and gt.get("trava") is True)
+
+    # --destino troca só aquele grupo sobre o atalho
+    p_sp = projeto(base, "ambiente-spec", git=True)
+    r = ambiente(p_sp, "--ambiente", "spec", "--destino", "planos=projeto")
+    gs = ler_kj(p_sp).get("git", {})
+    esperado = dict(DD.ATALHOS["spec"], planos="projeto")
+    lib_s, apesar_s = DD.liberar(esperado, grupos)
+    conferir("--destino planos=projeto com --ambiente spec troca só aquele grupo",
+             r.returncode == 0 and gs.get("destinos") == esperado and gs.get("mensagem") == "kit"
+             and gs.get("fora") == DD.fora(esperado, grupos) and "docs/plans/" not in gs.get("fora", [])
+             and gs.get("liberar") == lib_s and gs.get("versionar_apesar") == apesar_s == ["docs/plans/"])
+    r = ambiente(p_sp, "--destino", "agente=projeto")
+    gs2 = ler_kj(p_sp).get("git", {})
+    conferir("--destino sozinho troca o grupo sobre o git.destinos gravado e acerta o git.somado",
+             r.returncode == 0 and gs2.get("destinos") == dict(esperado, agente="projeto")
+             and ".claude/" in gs2.get("liberar", []) and ".claude/" in gs2["somado"]["liberar"]
+             and ".claude/" not in gs2.get("fora", []))
+
+    # --ignorar e --versionar depois de um --ambiente apagam destinos, fora e mensagem e o que o kit somou
+    p_jl = projeto(base, "ambiente-depois-legado", git=True,
+                   kit_json={"git": {"liberar": ["CLAUDE.md", "AGENTS.md"], "versionar_apesar": ["x/"]}})
+    ambiente(p_jl, "--ambiente", "junto")
+    r = ambiente(p_jl, "--ignorar", "maquina", "--versionar", "spec")
+    gl = ler_kj(p_jl).get("git", {})
+    conferir("--ignorar e --versionar depois de um --ambiente apagam destinos, fora, mensagem e o git.somado, "
+             "e tiram só o que o kit somou",
+             r.returncode == 0 and gl == {"liberar": ["CLAUDE.md", "AGENTS.md"], "versionar_apesar": ["x/"],
+                                          "ignorar": "maquina", "versionar": "spec"})
+    ambiente(p_jl, "--ambiente", "spec")
+    r = ambiente(p_jl, "--ignorar", "time")
+    conferir("só o --ignorar depois de um --ambiente também apaga destinos, fora, mensagem e o git.somado",
+             r.returncode == 0 and ler_kj(p_jl).get("git") == {"liberar": ["CLAUDE.md", "AGENTS.md"],
+                                                               "versionar_apesar": ["x/"], "ignorar": "time"})
+
+    # --ignorar e --versionar sozinhos gravam o que gravam hoje, sem destinos, fora, mensagem nem somado
+    p_lg = projeto(base, "ambiente-legado", git=True, kit_json={"git": {"liberar": ["CLAUDE.md"]}})
+    r = ambiente(p_lg, "--ignorar", "maquina", "--versionar", "spec")
+    conferir("--ignorar e --versionar sozinhos gravam só o par legado, e o liberar do dev não muda",
+             r.returncode == 0 and ler_kj(p_lg).get("git") == {"liberar": ["CLAUDE.md"], "ignorar": "maquina",
+                                                              "versionar": "spec"})
+
+    # a flag recusada: a combinação do destinos.py, o grupo ou o destino desconhecido, o legado junto
+    p_rc = projeto(base, "ambiente-recusado", git=True)
+    r = ambiente(p_rc, "--ambiente", "maquina", "--destino", "planos=projeto")
+    conferir("a combinação recusada sai 2 com a mensagem do destinos.py e não escreve nada",
+             r.returncode == 2 and DD.RECUSADA in r.stderr + r.stdout
+             and not os.path.exists(os.path.join(p_rc, ARV)))
+    for nome, flags in (("grupo desconhecido", ("--ambiente", "spec", "--destino", "foo=projeto")),
+                        ("destino desconhecido", ("--ambiente", "spec", "--destino", "planos=aparte")),
+                        ("par sem =", ("--ambiente", "spec", "--destino", "planos")),
+                        ("--destino sem ambiente por grupo gravado", ("--destino", "planos=projeto")),
+                        ("--ambiente com --ignorar", ("--ambiente", "spec", "--ignorar", "maquina")),
+                        ("--destino com --versionar", ("--ambiente", "spec", "--destino", "agente=projeto",
+                                                        "--versionar", "spec"))):
+        r = ambiente(p_rc, *flags)
+        conferir("%s: sai 2 e não escreve nada" % nome,
+                 r.returncode == 2 and not os.path.exists(os.path.join(p_rc, ARV)))
+
+    # as respostas: o git.destinos gravado vira o padrão, e a flag legada o desfaz
+    kj_dest = {"git": {"destinos": DD.ATALHOS["spec"], "fora": [], "mensagem": "neutra"}}
+    p_rr = projeto(base, "resposta-destinos", git=True, kit_json=kj_dest)
+    rr = resolve(p_rr)
+    conferir("sem flag, o git.destinos do kit.json vira o valor, com origem kit.json, e não se regrava",
+             confere_pares(rr, {"destinos": (DD.ATALHOS["spec"], "kit.json")}) and R.gravaveis(rr) == {})
+    perg = Pergunta()
+    resolve(p_rr, perg, etapas=["ignorar"])
+    conferir("com git.destinos resolvido, as perguntas de ignorar e versionar não saem",
+             not any(c in ("ignorar", "versionar") for ch in chaves_por_chamada(perg) for c in ch))
+    rl = resolve(p_rr, ignorar="time")
+    conferir("a flag legada não deixa o git.destinos do kit.json mandar: o valor sai sem destinos e grava o legado",
+             "destinos" not in rl["valor"] and R.gravaveis(rl) == {"git": {"ignorar": "time"}})
+    rf = resolve(p_rr, destinos=DD.ATALHOS["junto"])
+    gf = R.gravaveis(rf)["git"]
+    conferir("a flag de destinos vence o gravado, grava a escolha e não leva ignorar nem versionar",
+             confere_pares(rf, {"destinos": (DD.ATALHOS["junto"], "flag")})
+             and gf["destinos"] == DD.ATALHOS["junto"] and gf["mensagem"] == "kit"
+             and "ignorar" not in gf and "versionar" not in gf)
+    p_ri = projeto(base, "resposta-invalida", git=True,
+                   kit_json={"git": {"destinos": {"spec": "maquina", "planos": "projeto", "agente": "maquina",
+                                                  "instrucoes": "maquina"}}})
+    conferir("o git.destinos gravado que o destinos.py recusa não vira valor",
+             "destinos" not in resolve(p_ri)["valor"])
+
 
 def main():
     base = tempfile.mkdtemp(prefix="instalar-cli-")

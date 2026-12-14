@@ -361,7 +361,7 @@ justificativa: os contratos Destinos e MapaTarefas e o gabarito de igualdade abr
 - verifica: sh pecas/scripts/verificar.test.sh && sh pecas/scripts/frentes/frentes.test.sh
 - executor: mecanico
 
-### T-2110 — A resposta e as flags do ambiente [pendente]
+### T-2110 — A resposta e as flags do ambiente [concluida]
 - refs: AC-2104
 - depende: T-2100, T-2101
 - motivo_depende: a T-2101 grava o gabarito com o respostas.py e o acoes.py de antes da mudança
