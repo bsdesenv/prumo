@@ -327,7 +327,7 @@ justificativa: os contratos Destinos e MapaTarefas e o gabarito de igualdade abr
 - executor: pleno
 - decidir: trava: a retirada dos prefixos do kit antes da avaliação, sem abrir caminho para outro comando passar por eles nem para a mensagem escapar pela forma de citar (aspas, quebra de linha, -m colado, --message=)
 
-### T-2107 — O aviso do hook desligado [pendente]
+### T-2107 — O aviso do hook desligado [concluida]
 - refs: AC-2108
 - depende: T-2100
 - escreve: pecas/claude/hooks/aviso-travas.py, pecas/claude/hooks/aviso-travas.test.py

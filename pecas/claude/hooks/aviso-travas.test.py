@@ -43,7 +43,7 @@ with tempfile.TemporaryDirectory() as tmp:
     shutil.copy2(os.path.join(ORIGEM, "aviso-travas.py"), hooks)
     shutil.copy2(os.path.join(ORIGEM, "safety-net.sh"), hooks)
     HOOK, SAFETY, CONF = (os.path.join(hooks, n) for n in ("aviso-travas.py", "safety-net.sh", "safety-net.conf"))
-    for h in ("pre-commit", "commit-msg"):
+    for h in ("pre-commit", "commit-msg", "post-commit", "post-rewrite"):
         escrever(os.path.join(proj, "spec", "_fontes", "hooks", h), "#!/bin/sh\nexit 0\n", exe=True)
     subprocess.run(["git", "init", "-q", proj], check=True)
     escrever(os.path.join(bin_, "opencode"), "#!/bin/sh\necho 1.19.5\n", exe=True)
@@ -167,6 +167,49 @@ with tempfile.TemporaryDirectory() as tmp:
     conf("BANCO_NASCE_DE_MIGRATION=1\n")
     conferir("conf valida com o safety-net do kit: silencio nos dois eventos", nos_dois(ligado) == ("", ""))
     conf(None)
+
+    # A mensagem neutra com o core.hooksPath de fora do kit (o husky): a frase da guarda soma a da trava,
+    # so nesse caso. Com o hooksPath do kit, ou sem neutra, nada novo aparece.
+    GUARDA = ("A guarda da mensagem do commit só vale pelo safety-net, porque o core.hooksPath não aponta para "
+              "o kit. Para religar: git config core.hooksPath spec/_fontes/hooks")
+    neutro = os.path.join(tmp, "neutro")
+    subprocess.run(["git", "init", "-q", neutro], check=True)
+    for h in ("pre-commit", "commit-msg", "post-commit", "post-rewrite"):
+        escrever(os.path.join(neutro, "spec", "_fontes", "hooks", h), "#!/bin/sh\nexit 0\n", exe=True)
+    KIT_JSON = os.path.join(neutro, "spec", "_fontes", "kit.json")
+
+    def hooks_path_do_neutro(valor):
+        subprocess.run(["git", "-C", neutro, "config", "--unset", "core.hooksPath"], capture_output=True)
+        if valor:
+            subprocess.run(["git", "-C", neutro, "config", "core.hooksPath", valor], check=True)
+
+    escrever(KIT_JSON, json.dumps({"git": {"mensagem": "neutra"}}))
+    hooks_path_do_neutro(".husky/_")
+    conferir("mensagem neutra com hooksPath de fora (husky): a frase da guarda soma a da trava, nos dois eventos",
+             nos_dois(neutro) == (NAO_USA + "\n" + GUARDA, NAO_USA + "\n" + GUARDA))
+    hooks_path_do_neutro("spec/_fontes/hooks")
+    conferir("mensagem neutra com o hooksPath do kit: silencio nos dois eventos", nos_dois(neutro) == ("", ""))
+    hooks_path_do_neutro(None)
+    conferir("mensagem neutra sem hooksPath: a trava e a guarda, uma por linha",
+             nos_dois(neutro) == (NAO_USA + "\n" + GUARDA, NAO_USA + "\n" + GUARDA))
+    hooks_path_do_neutro(".husky/_")
+    escrever(KIT_JSON, json.dumps({"git": {"mensagem": "kit"}}))
+    conferir("mensagem kit com hooksPath de fora: so a trava, sem a frase da guarda",
+             nos_dois(neutro) == (NAO_USA, NAO_USA))
+    os.remove(KIT_JSON)
+    conferir("kit.json ausente com hooksPath de fora: so a trava", nos_dois(neutro) == (NAO_USA, NAO_USA))
+    escrever(KIT_JSON, "{")
+    conferir("kit.json ilegivel com hooksPath de fora: so a trava", nos_dois(neutro) == (NAO_USA, NAO_USA))
+    escrever(KIT_JSON, json.dumps({"git": {"mensagem": "neutra"}}))
+    hooks_path_do_neutro("spec/_fontes/hooks")
+    for h in ("post-commit", "post-rewrite"):
+        os.chmod(os.path.join(neutro, "spec", "_fontes", "hooks", h), 0o644)
+    conferir("post-commit e post-rewrite sem permissao: avisa os dois, com o chmod dos dois",
+             aviso("Stop", onde=neutro) == "A trava de commit está desligada: o git ignora post-commit, post-rewrite, "
+                                           "sem permissão de execução. Para ligar: chmod +x spec/_fontes/hooks/"
+                                           "post-commit spec/_fontes/hooks/post-rewrite")
+    for h in ("post-commit", "post-rewrite"):
+        os.chmod(os.path.join(neutro, "spec", "_fontes", "hooks", h), 0o755)
 
     mensagens = [json.loads(s)["systemMessage"] for s in saidas if s]
     conferir("nenhuma mensagem ao usuario fala em vermelho, amarelo, regrava ou TTL",

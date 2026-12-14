@@ -26,13 +26,23 @@ import subprocess
 import sys
 
 PASTA = os.path.join("spec", "_fontes", "hooks")
-GANCHOS = ("pre-commit", "commit-msg", "pre-push")  # os hooks do git que o kit distribui
+GANCHOS = ("pre-commit", "commit-msg", "pre-push", "post-commit", "post-rewrite")  # os hooks do git que o kit distribui
 SAFETY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "safety-net.sh")  # o da mesma pasta
 
 
 def git(proj, *args):
     r = subprocess.run(["git", "-C", proj, *args], capture_output=True, text=True, timeout=5)
     return r.returncode, r.stdout.strip()
+
+
+def mensagem_neutra(proj):
+    """Se o kit.json diz git.mensagem neutra; falso se o arquivo falta, nao le ou nao tem a chave."""
+    try:
+        with open(os.path.join(proj, "spec", "_fontes", "kit.json"), encoding="utf-8") as f:
+            git_ = json.load(f).get("git")
+    except (OSError, ValueError, AttributeError):
+        return False
+    return isinstance(git_, dict) and git_.get("mensagem") == "neutra"
 
 
 def trava_de_commit(proj):
@@ -46,8 +56,12 @@ def trava_de_commit(proj):
     rel = os.path.relpath(os.path.join(os.path.realpath(proj), PASTA), os.path.realpath(topo))
     _, valor = git(proj, "config", "--path", "core.hooksPath")
     if not valor or os.path.realpath(os.path.join(topo, valor)) != os.path.realpath(pasta):
-        return [f"A trava de commit está desligada: o git não usa a pasta {rel}, e o commit passa sem as "
-                f"conferências do kit. Para ligar: git config core.hooksPath {rel}"]
+        problemas = [f"A trava de commit está desligada: o git não usa a pasta {rel}, e o commit passa sem as "
+                     f"conferências do kit. Para ligar: git config core.hooksPath {rel}"]
+        if mensagem_neutra(proj):  # com a mensagem neutra, o commit-msg do kit tambem nao roda
+            problemas.append("A guarda da mensagem do commit só vale pelo safety-net, porque o core.hooksPath não "
+                             f"aponta para o kit. Para religar: git config core.hooksPath {rel}")
+        return problemas
     sem_x = [h for h in GANCHOS if os.path.isfile(os.path.join(pasta, h)) and not os.access(os.path.join(pasta, h), os.X_OK)]
     if sem_x:
         return [f"A trava de commit está desligada: o git ignora {', '.join(sem_x)}, sem permissão de execução. "
