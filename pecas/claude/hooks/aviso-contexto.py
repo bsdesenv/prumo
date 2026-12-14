@@ -291,7 +291,8 @@ def texto_aprovado(plano, ctx, modelo, ttl, acima):
 def chamadas_principais(linhas):
     """D3: as chamadas da conversa principal com usage e contexto acima de zero, na ordem. Cada uma traz o contexto,
     o modelo, o timestamp, a leitura, a gravacao e o TTL da propria gravacao (None sem gravacao), como ler(), mais o
-    message.id (as linhas de uma resposta repetem o id) e a posicao da linha em `linhas`."""
+    message.id (as linhas de uma resposta repetem o id), o effort da linha (None sem o campo) e a posicao da linha
+    em `linhas`."""
     chamadas = []
     for i, d in enumerate(linhas):
         m = d.get("message")
@@ -305,6 +306,7 @@ def chamadas_principais(linhas):
         if total:
             chamadas.append({"ctx": total, "cc": cc, "cr": u.get("cache_read_input_tokens") or 0,
                              "modelo": m.get("model"), "ts": d.get("timestamp"), "id": m.get("id"), "i": i,
+                             "effort": d.get("effort"),
                              "ttl": ("1h" if cc1h and 2 * cc1h >= cc else "5m") if cc > 0 else None})
     return chamadas
 
@@ -364,6 +366,33 @@ def linha_cache(linhas, chamadas):
     sem = "" if valor is None else f", ~US$ {dinheiro(valor)}"
     return (f"Cache ativo até {ate}. Depois desse horário, use /clear: outra mensagem faria o agente reler todo o"
             f" contexto ({c['ctx'] // 1000} mil tokens{sem}).")
+
+
+MAX_SEGUIDAS = 50  # chamadas principais distintas seguidas em `max` para o aviso sair
+
+
+def frase_max(chamadas):
+    """AC-1923: a frase que avisa o `max` ligado ha muitas respostas, ou None. A unidade sao as chamadas principais
+    distintas por message.id (as linhas de uma chamada repetem o id, e contam uma); o effort de uma chamada e o do
+    campo da linha e, sem o campo, herda o ultimo conhecido, como o rodape (statusline.py:97); sem nenhum
+    conhecido, nao e max. N = a sequencia final de chamadas distintas em max; so avisa, nao troca o esforco."""
+    distintas, indice, ultimo = [], {}, None
+    for c in chamadas:
+        ultimo = c.get("effort") or ultimo
+        if c["id"] is not None and c["id"] in indice:
+            distintas[indice[c["id"]]] = ultimo
+        else:
+            if c["id"] is not None:
+                indice[c["id"]] = len(distintas)
+            distintas.append(ultimo)
+    n = 0
+    for e in reversed(distintas):
+        if e != "max":
+            break
+        n += 1
+    if n < MAX_SEGUIDAS:
+        return None
+    return f"Esforço max há {n} respostas: /effort high se a decisão de rumo acabou."
 
 
 def texto_pausa(minutos, r, tempo, valor):
@@ -470,11 +499,21 @@ def main():
                 partes.append(achou[1])
                 break
         try:
-            cache = linha_cache(linhas, chamadas_principais(linhas))
+            chamadas = chamadas_principais(linhas)
+        except Exception:
+            chamadas = []
+        try:
+            cache = linha_cache(linhas, chamadas)
         except Exception:  # a linha do cache nunca derruba a situacao que ja saiu da memoria
             cache = None
         if cache:
             partes.append(cache)
+        try:
+            max_ligado = frase_max(chamadas)  # propria: sai sem cache, e o erro dela nao derruba a linha do cache
+        except Exception:
+            max_ligado = None
+        if max_ligado:
+            partes.append(max_ligado)
         if partes:
             print(json.dumps({"systemMessage": "\n".join(partes)}))
         return

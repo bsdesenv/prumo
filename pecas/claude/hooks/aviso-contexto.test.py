@@ -649,6 +649,73 @@ with tempfile.TemporaryDirectory() as tmp:
              and msg_ka[1] == linha_c("07:05", "200 mil tokens, ~US$ 0,50")
              and sai(k_b) == {"systemMessage": linha_c("07:35", "200 mil tokens, ~US$ 0,50")})
 
+    # AC-1923: a frase do `max` termina a linha do fim da resposta quando as últimas 50 chamadas principais distintas
+    # (por message.id) estão todas em `max`. O campo `effort` fica na linha, como o rodapé o lê.
+    def chm(mid, efeito="max", **extra):
+        """Linha de uma chamada principal com cache, message.id `mid` e o campo `effort` (sem ele, se None)."""
+        r = uso_id(T5, 100_005, 1000, SON, mid)
+        if efeito is not None:
+            r["effort"] = efeito
+        r.update(extra)
+        return r
+
+    def frase_max(n):
+        return f"Esforço max há {n} respostas: /effort high se a decisão de rumo acabou."
+
+    LINHA_MAX = linha_c("07:05", "100 mil tokens, ~US$ 0,25")
+
+    def com_max(nome, *linhas):
+        return so_linha(nome, ped_t(T0), *linhas)
+
+    conferir("max (a): 50 chamadas distintas em max, a frase com N=50 depois da linha do cache",
+             com_max("mx-a", *[chm(f"m{i}") for i in range(50)])
+             == {"systemMessage": LINHA_MAX + "\n" + frase_max(50)})
+    conferir("max (b): N cresce a cada chamada distinta (52)",
+             com_max("mx-b", *[chm(f"m{i}") for i in range(52)])
+             == {"systemMessage": LINHA_MAX + "\n" + frase_max(52)})
+    conferir("max (c): 49 em max, sem frase",
+             com_max("mx-c", *[chm(f"m{i}") for i in range(49)]) == {"systemMessage": LINHA_MAX})
+    conferir("max (d): 50 em xhigh, sem frase",
+             com_max("mx-d", *[chm(f"m{i}", "xhigh") for i in range(50)]) == {"systemMessage": LINHA_MAX})
+    conferir("max (e): 50 sem o campo effort, sem frase",
+             com_max("mx-e", *[chm(f"m{i}", None) for i in range(50)]) == {"systemMessage": LINHA_MAX})
+    conferir("max (f): a sequência é a final: xhigh na última chamada zera, e 50 em max depois dela voltam a avisar",
+             com_max("mx-f1", *[chm(f"m{i}") for i in range(60)], chm("fim", "xhigh"))
+             == {"systemMessage": LINHA_MAX}
+             and com_max("mx-f2", chm("ini", "xhigh"), *[chm(f"m{i}") for i in range(50)])
+             == {"systemMessage": LINHA_MAX + "\n" + frase_max(50)})
+    # a chamada partida em 2 linhas do mesmo id conta uma vez: 100 linhas são 50 chamadas; 98 linhas são 49
+    conferir("max (g): 2 linhas do mesmo message.id contam uma (100 linhas, 50 chamadas: N=50)",
+             com_max("mx-g1", *[chm(f"m{i}") for i in range(50) for _ in (0, 1)])
+             == {"systemMessage": LINHA_MAX + "\n" + frase_max(50)})
+    conferir("max (g): 98 linhas de 49 chamadas, sem frase",
+             com_max("mx-g2", *[chm(f"m{i}") for i in range(49) for _ in (0, 1)]) == {"systemMessage": LINHA_MAX})
+    # sidechain não entra, nem com effort diferente no meio da sequência
+    conferir("max (h): linhas de subagente em xhigh no meio não quebram a sequência da principal",
+             com_max("mx-h", *[x for i in range(50) for x in (chm(f"m{i}"), chm(f"s{i}", "xhigh", isSidechain=True))])
+             == {"systemMessage": LINHA_MAX + "\n" + frase_max(50)})
+    # DECISÃO: chamada principal sem o campo effort no meio da sequência herda o último effort conhecido, como o
+    # rodapé (statusline.py:97). Sem herança, a sequência recomeçaria do zero e o aviso sairia só na chamada 100.
+    conferir("max (i): sem o campo no meio, herda o último effort (50 chamadas, uma sem o campo: N=50)",
+             com_max("mx-i1", *[chm(f"m{i}", None if i == 20 else "max") for i in range(50)])
+             == {"systemMessage": LINHA_MAX + "\n" + frase_max(50)})
+    conferir("max (i): sem o campo logo no início, sem effort conhecido: não é max (49 em max depois, sem frase)",
+             com_max("mx-i2", chm("ini", None), *[chm(f"m{i}") for i in range(49)]) == {"systemMessage": LINHA_MAX})
+    conferir("max (i): sem o campo herda um effort que não é max: não conta",
+             com_max("mx-i3", chm("a", "xhigh"), *[chm(f"m{i}", None) for i in range(60)])
+             == {"systemMessage": LINHA_MAX})
+    # sem cache (nenhuma leitura nem gravação na conversa), a frase sai sozinha
+    sem_cache_max = [{"timestamp": T5, "effort": "max", "message": {"model": SON, "id": f"m{i}",
+                                                                  "usage": {"input_tokens": 50_000}}}
+                     for i in range(50)]
+    conferir("max (j): sem cache, a frase sai sozinha",
+             com_max("mx-j", *sem_cache_max) == {"systemMessage": frase_max(50)})
+    # exceção no cálculo da frase não derruba a linha do cache: um message.id que não é hashable (transcript
+    # malformado) quebra o agrupamento por id da frase; a linha do cache não depende do id
+    conferir("max (k): exceção no cálculo da frase, a linha do cache segue",
+             com_max("mx-k", *[chm(f"m{i}") for i in range(49)], chm(["id", "quebrado"]))
+             == {"systemMessage": LINHA_MAX})
+
 conferir("nenhuma mensagem ao usuário dos casos tem amarelo, vermelho nem regrava",
          not any(p in s for s in saidas for p in ("amarelo", "vermelho", "regrava")))
 falhas = [nome for nome, ok in casos if not ok]
