@@ -57,6 +57,7 @@ cd "$RAIZ" || exit 0
 #   liberar          caminhos da lista do kit que o projeto tira
 #   naoversionar     caminhos que o projeto soma a lista do kit
 #   versionar_apesar caminhos exatos (ou pastas terminadas em /) que passam apesar de um prefixo da lista
+#   fora            caminhos que a maquina guarda so nela: somam a lista fixa, so se for lista JSON valida
 # Sem o arquivo ou a chave, a lista vale como esta. O JSON e o que o instalar e o atualizar gravam,
 # em qualquer formato; o python3 le uma vez, que o kit ja exige, e trata arquivo ausente, JSON
 # invalido e lista vazia sem quebrar o commit.
@@ -90,6 +91,32 @@ tira_da_lista() {
   done
   NAO_VERSIONAR=(${novo[@]+"${novo[@]}"})
 }
+# O git.fora: o que a maquina guarda so nela, somado a lista fixa antes do liberar. So vale inteiro, como
+# lista JSON nao vazia de textos sem quebra de linha; qualquer outra forma (string, item que nao e texto,
+# vazia, JSON invalido) nao soma nem tira nada: vale a lista fixa. Com docs/plans/ dentro, o docs/ da
+# lista fixa sai, e docs/plans/ entra pelo proprio fora: docs/LEIA.md passa, docs/plans/ segue barrado.
+fora_git() {
+  [ -f "$KIT_JSON" ] || return 0
+  python3 - "$KIT_JSON" <<'PY' 2>/dev/null
+import json, sys
+try:
+    with open(sys.argv[1], encoding="utf-8") as f:
+        dados = json.load(f)
+except (OSError, ValueError):
+    sys.exit(0)
+git = dados.get("git") if isinstance(dados, dict) else None
+fora = git.get("fora") if isinstance(git, dict) else None
+if isinstance(fora, list) and fora and all(isinstance(i, str) and i and i.isprintable() for i in fora):
+    for item in fora:
+        print(item)
+PY
+}
+FORA=()
+while IFS= read -r p; do [ -n "$p" ] && FORA+=("$p"); done <<< "$(fora_git)"
+for p in ${FORA[@]+"${FORA[@]}"}; do
+  if [ "$p" = "docs/plans/" ]; then tira_da_lista "docs/"; fi
+done
+for p in ${FORA[@]+"${FORA[@]}"}; do NAO_VERSIONAR+=("$p"); done
 while IFS= read -r p; do [ -n "$p" ] && tira_da_lista "$p"; done <<< "$(lista_git liberar)"
 while IFS= read -r p; do [ -n "$p" ] && NAO_VERSIONAR+=("$p"); done <<< "$(lista_git naoversionar)"
 while IFS= read -r p; do [ -n "$p" ] && VERSIONAR_APESAR+=("$p"); done <<< "$(lista_git versionar_apesar)"

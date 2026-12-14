@@ -279,7 +279,7 @@ justificativa: os contratos Destinos e MapaTarefas e o gabarito de igualdade abr
 - verifica: python3 tests/instalar-git.test.py && python3 tests/igualdade-escolhas.test.py
 - executor: mecanico
 
-### T-2103 — A trava lê o git.fora [pendente]
+### T-2103 — A trava lê o git.fora [concluida]
 - refs: AC-2103
 - depende: T-2100, T-2101
 - motivo_depende: T-2101 grava o gabarito com o pre-commit de antes da mudança

@@ -294,6 +294,49 @@ if [ -f "$orig/pre-commit" ]; then
   printf '[]\n' >spec/_fontes/kit.json
   real spec/conteudo.md
   conferir "kit.json que nao e objeto nao quebra o commit e mantem a lista do kit" 1 $?
+  # O git.fora: o que a maquina guarda so nela. Soma-se a lista fixa, e so vale inteiro (lista JSON nao
+  # vazia de textos). Com docs/plans/ dentro, o docs/ da lista fixa sai: docs/LEIA.md passa, docs/plans/ barra.
+  mkdir -p docs/plans
+  : >docs/LEIA.md
+  : >docs/plans/x.md
+  : >docs/plans/aberto.md
+  : >docs/plans/outro.md
+  : >segredo-local.txt
+  : >pasta-fora.txt
+  : >extra-local.txt
+  printf '{"git": {"fora": ["segredo-local.txt", "pasta-fora.txt", "docs/plans/"], "liberar": ["spec/", "pasta-fora.txt"], "naoversionar": ["extra-local.txt"], "versionar_apesar": ["docs/plans/aberto.md"]}}\n' >spec/_fontes/kit.json
+  real segredo-local.txt
+  conferir "fora: o arquivo que a maquina guarda so nela e barrado" 1 $?
+  real pasta-fora.txt
+  conferir "fora com liberar: o liberar tira da lista o que o fora somou" 0 $?
+  real extra-local.txt
+  conferir "fora com naoversionar: o somado tambem barra" 1 $?
+  real spec/conteudo.md
+  conferir "fora com liberar: spec/ segue liberado" 0 $?
+  real docs/plans/aberto.md
+  conferir "fora com versionar_apesar: a excecao exata passa dentro de docs/plans/" 0 $?
+  real docs/plans/outro.md
+  conferir "fora com docs/plans/: o resto de docs/plans/ segue barrado" 1 $?
+  real docs/LEIA.md
+  conferir "fora com docs/plans/: docs/LEIA.md passa, docs/ deixa de barrar tudo" 0 $?
+  printf '{"git": {"fora": "docs/plans/"}}\n' >spec/_fontes/kit.json
+  real docs/LEIA.md
+  conferir "fora string nao tira nada da lista fixa: docs/ segue barrado" 1 $?
+  printf '{"git": {"fora": ["docs/plans/", 5]}}\n' >spec/_fontes/kit.json
+  real docs/LEIA.md
+  conferir "fora parcial (um item nao e texto) nao tira nada da lista fixa" 1 $?
+  printf '{"git": {"fora": []}}\n' >spec/_fontes/kit.json
+  real docs/LEIA.md
+  conferir "fora vazio nao tira nada da lista fixa" 1 $?
+  printf '{"git": {"fora": ["docs/plans/"]\n' >spec/_fontes/kit.json
+  real docs/LEIA.md
+  conferir "fora com JSON invalido nao tira nada da lista fixa" 1 $?
+  rm -f spec/_fontes/kit.json
+  real docs/plans/x.md
+  conferir "sem git.fora, a lista fixa vale: docs/plans/ segue barrado" 1 $?
+  real docs/LEIA.md
+  conferir "sem git.fora, a lista fixa vale: docs/ segue barrado" 1 $?
+  rm -rf docs/plans docs/LEIA.md segredo-local.txt pasta-fora.txt extra-local.txt
   rm -f spec/_fontes/kit.json backend/.env backend/.env.example backend/.env.production
   rm -f spec/conteudo.md docs/conteudo.md
 fi
