@@ -63,6 +63,8 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
 | 09/12/2026 | [Auditoria arquitetural: as travas que deixam passar, o executor que morre no teto e a doc que diverge](091226-auditoria-arquitetural.md) | concluído em 10/12/2026 |
 | 09/12/2026 | [Qualidade estrutural: a instância que o atualizar não traz, a sobra do remover e uma fonte só por regra](091226-qualidade-estrutural.md) | concluído em 13/12/2026 |
 | 10/12/2026 | [A trava que não passa calada: várias linhas, o psql, a regra que falha e a conf lida como dado](101226-2-a-conf-lida-sem-executar.md) | concluído em 11/12/2026; CI verde nas três pernas; a 1.6.1 (versão, tag e publicação) é do dono |
+| 11/12/2026 | [Parecer de consumo de 11/12/2026](111226-parecer-de-consumo.md) | decidido em 14/12/2026: melhorias 1, 2 e 3 aprovadas |
+| 14/12/2026 | [Consumo: as três melhorias aprovadas no parecer de 11/12/2026](141226-consumo-tres-melhorias.md) | aprovado em 14/12/2026 |
 
 ## Em andamento
 
