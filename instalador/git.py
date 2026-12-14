@@ -13,6 +13,7 @@ Sem resposta não há ação: a pendência mostra o que seria escrito e o comand
 """
 import os
 
+from instalador import destinos as D
 from instalador.respostas import IGNORAR, VERSIONAR, hooks_proprios, ler_kit_json
 from instalador.respostas import git as _git
 
@@ -107,9 +108,84 @@ def _rastreados(proj, man, versao):
     return achadas
 
 
+def _destinos_do_kit(proj):
+    """O git.destinos do kit.json (AC-2102), ou None: sem ele, vale a escolha legada."""
+    git_kit = ler_kit_json(proj).get("git")
+    destinos = git_kit.get("destinos") if isinstance(git_kit, dict) else None
+    return destinos if isinstance(destinos, dict) else None
+
+
+def _anterior(proj, man, exclude, grupos, destinos_primeiro):
+    """O que o kit escreveu antes, lido do kit.json: {arquivo: linhas}. Com git.destinos, são as linhas que
+    D.linhas_exclude dele manda ao exclude (ErroDestinos: nada a tirar); sem ele, o ignorar e o versionar
+    legados, pela regra de _alvos. Com as duas formas no kit.json, o ramo legado usa o ignorar e o ramo de
+    destinos usa o destinos (destinos_primeiro). Sem registro, {}: não se toca em nada."""
+    git_kit = ler_kit_json(proj).get("git")
+    git_kit = git_kit if isinstance(git_kit, dict) else {}
+    dest = git_kit.get("destinos")
+    dest = dest if isinstance(dest, dict) else None
+    if git_kit.get("ignorar") in IGNORAR and (not destinos_primeiro or dest is None):
+        versao = git_kit.get("versionar") if git_kit.get("versionar") in VERSIONAR else "nenhum"
+        return _alvos(man, git_kit["ignorar"], versao, exclude)
+    if dest is not None:
+        try:
+            return {exclude: D.linhas_exclude(dest, grupos)}
+        except D.ErroDestinos:
+            return {}
+    return {}
+
+
+def _sai(proj, antes, desejados):
+    """O que a escolha anterior escreveu e a nova não manda: sai por linha-fora, só a linha exata."""
+    return [{"tipo": "linha-fora", "arquivo": arquivo, "texto": c}
+            for arquivo, linhas in antes.items() for c in linhas
+            if c not in desejados.get(arquivo, []) and c in _linhas_exatas(proj, arquivo)]
+
+
+def _ignorar_destinos(ctx, destinos):
+    """O destino por grupo: o info/exclude recebe as linhas do destinos.py, e o .gitignore não ganha linha.
+    As linhas que o kit escreveu antes (a escolha legada ou os destinos anteriores) saem por linha exata,
+    e o caminho rastreado que passa a ficar fora vira a pendência git rm --cached. Não lê ignorar nem versionar."""
+    proj, man = ctx["proj"], ctx["manifesto"]["ignorar"]
+    grupos = ctx["manifesto"].get("grupos") or D.GRUPOS_PADRAO
+    exclude = _caminho_git(proj, "info/exclude")
+    try:
+        desejadas = D.linhas_exclude(destinos, grupos)
+    except D.ErroDestinos as erro:
+        return [], [{"categoria": "git", "onde": "destinos", "texto": str(erro)}]
+
+    # O registro do que o kit escreveu antes sai do kit.json (destinos ou ignorar e versionar). Sem ele,
+    # não se tira nada.
+    remocoes = _sai(proj, _anterior(proj, man, exclude, grupos, True), {exclude: desejadas})
+    acoes = list(remocoes)
+    formas = _formas(exclude) - {_forma(a["texto"]) for a in remocoes if a["arquivo"] == exclude}
+    for c in desejadas:
+        if _forma(c) in formas:  # a linha que já cobre não se repete
+            continue
+        acoes.append({"tipo": "linha", "arquivo": exclude, "texto": c})
+
+    pend = []
+    for c in desejadas:
+        code, lista = _git(proj, "ls-files", "--", c)
+        if code == 0 and lista:
+            pend.append({"categoria": "git", "onde": c,
+                         "texto": f"{c} está no ignore, mas o git ainda rastreia arquivos dele. "
+                                  f"`git rm --cached -r {c}` tira do índice, e o commit remove "
+                                  f"para todo mundo que atualizar."})
+    return acoes, pend
+
+
 def _ignorar(ctx):
     proj, man = ctx["proj"], ctx["manifesto"]["ignorar"]
+    grupos = ctx["manifesto"].get("grupos") or D.GRUPOS_PADRAO
     valor = ctx["respostas"]["valor"]
+    # A escolha nova (AC-2102): git.destinos na resposta vence; o ignorar da resposta é o legado e vence o
+    # kit.json; sem nenhum dos dois na resposta, vale o git.destinos do kit.json.
+    destinos = valor.get("destinos")
+    if not isinstance(destinos, dict) and valor.get("ignorar") not in IGNORAR:
+        destinos = _destinos_do_kit(proj)
+    if isinstance(destinos, dict):
+        return _ignorar_destinos(ctx, destinos)
     resp = valor.get("ignorar")
     versao = valor.get("versionar")
     exclude = _caminho_git(proj, "info/exclude")
@@ -152,16 +228,7 @@ def _ignorar(ctx):
 
     # A escolha antiga, gravada no kit.json, diz o que o kit escreveu: o que ela mandava e a nova não
     # manda mais sai por linha-fora, só a linha exata. Sem registro anterior, não se toca em nada.
-    anterior = ler_kit_json(proj).get("git")
-    anterior = anterior if isinstance(anterior, dict) else {}
-    prev_resp = anterior.get("ignorar")
-    prev_versao = anterior.get("versionar") if anterior.get("versionar") in VERSIONAR else "nenhum"
-    remocoes = []
-    if prev_resp in IGNORAR:
-        for arquivo, linhas in _alvos(man, prev_resp, prev_versao, exclude).items():
-            for c in linhas:
-                if c not in desejados.get(arquivo, []) and c in _linhas_exatas(proj, arquivo):
-                    remocoes.append({"tipo": "linha-fora", "arquivo": arquivo, "texto": c})
+    remocoes = _sai(proj, _anterior(proj, man, exclude, grupos, False), desejados)
     removidos = {a["texto"] for a in remocoes}
     for c in man["time"] + man["escolha"]:
         if _forma(c) in fora and _forma(c) in (no_ignore | no_exclude) and c not in removidos:

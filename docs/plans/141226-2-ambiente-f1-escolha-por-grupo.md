@@ -267,7 +267,7 @@ justificativa: os contratos Destinos e MapaTarefas e o gabarito de igualdade abr
 - verifica: python3 tests/igualdade-escolhas.test.py
 - executor: mecanico
 
-### T-2102 — O git.py aplica o destino por grupo [pendente]
+### T-2102 — O git.py aplica o destino por grupo [concluida]
 - refs: AC-2102
 - depende: T-2100, T-2101
 - motivo_depende: T-2101 grava o gabarito com o git.py de antes da mudança

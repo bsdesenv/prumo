@@ -64,11 +64,13 @@ def ler(p, rel):
         return ""
 
 
-def ctx(p, ignorar=None, trava=None, git="auto", versionar=None):
+def ctx(p, ignorar=None, trava=None, git="auto", versionar=None, destinos=None):
+    valor = {"ignorar": ignorar, "trava": trava, "versionar": versionar}
+    if destinos is not None:  # a resposta só traz destinos quando o dev os deu
+        valor["destinos"] = destinos
     return {"kit": AQUI, "proj": p, "manifesto": {"ignorar": MAN}, "mem": "",
             "git": p if git == "auto" else git,
-            "respostas": {"valor": {"ignorar": ignorar, "trava": trava, "versionar": versionar},
-                          "origem": {}}}
+            "respostas": {"valor": valor, "origem": {}}}
 
 
 def rodar(p, etapa, **kw):
@@ -302,6 +304,101 @@ a, pp = igit.planejar(ctx(p, ignorar="maquina", versionar="ambos"), "ignorar")
 conferir("sem kit.json: não remove linha antiga e mantém a pendência",
          all(x["tipo"] != "linha-fora" for x in a)
          and any(x["onde"] == "spec/" and "versionar" in x["texto"] for x in pp))
+
+# AC-2102: com git.destinos no kit.json, o info/exclude recebe as linhas do destinos.py e o .gitignore nao ganha linha
+GRUPOS = json.load(open(os.path.join(AQUI, "maquina.json"), encoding="utf-8"))["grupos"]
+DEST_AGENTE = {"spec": "projeto", "planos": "projeto", "agente": "maquina", "instrucoes": "maquina"}
+LINHAS_AGENTE = [".claude", ".opencode", ".mcp.json", "opencode.json", "CLAUDE.md", "AGENTS.md"]
+
+
+def gravar_destinos(p, destinos, legado=None):
+    git_kit = dict(legado or {})
+    git_kit["destinos"] = destinos
+    escrever(p, "spec/_fontes/kit.json", json.dumps({"git": git_kit}) + "\n")
+
+
+def ctx_grupos(p, **kw):
+    c = ctx(p, **kw)
+    c["manifesto"]["grupos"] = GRUPOS
+    return c
+
+
+def sem_comentario(p, rel):
+    return [l for l in linhas(p, rel) if l and not l.startswith("#")]
+
+
+# com git.destinos no kit.json e sem resposta legada, o .gitignore nao ganha linha (o legado escreveria docs/)
+p = repo()
+gravar_destinos(p, DEST_AGENTE)
+a1, p1 = igit.planejar(ctx_grupos(p), "ignorar")
+exec_acoes.executar(a1, p)
+conferir("destinos: o .gitignore nao ganha linha (nem o docs/ da escolha legada)",
+         not os.path.exists(os.path.join(p, ".gitignore")) and all(x.get("arquivo") != ".gitignore" for x in a1))
+conferir("destinos: o info/exclude recebe as linhas do destinos.py, e so elas",
+         sorted(sem_comentario(p, ".git/info/exclude")) == sorted(LINHAS_AGENTE))
+
+p = repo()
+gravar_destinos(p, DEST_AGENTE)
+c = ctx_grupos(p)
+a1, p1 = igit.planejar(c, "ignorar")
+exec_acoes.executar(a1, p)
+a2, p2 = igit.planejar(ctx_grupos(p), "ignorar")
+conferir("destinos: de novo nao ha acao nem pendencia de ignore",
+         a2 == [] and not any(x["onde"] in (".gitignore", "destinos") for x in p2))
+
+# troca de legado (maquina, nenhum) para destinos na resposta: as linhas que o kit escreveu saem, o docs/ do .gitignore tambem
+p = repo()
+escrever(p, ".git/info/exclude", "\n".join(escolha) + "\n")
+escrever(p, ".gitignore", "docs/\nbackend/.env\n")
+gravar_kit(p, "maquina", "nenhum")
+a1, p1 = igit.planejar(ctx_grupos(p, destinos=DEST_AGENTE), "ignorar")
+exec_acoes.executar(a1, p)
+a2, p2 = igit.planejar(ctx_grupos(p, destinos=DEST_AGENTE), "ignorar")
+conferir("legado -> destinos: o spec/ sai do exclude e o docs/ sai do .gitignore",
+         sorted(sem_comentario(p, ".git/info/exclude")) == sorted(LINHAS_AGENTE)
+         and [l for l in linhas(p, ".gitignore") if l] == ["backend/.env"])
+conferir("legado -> destinos: a segunda rodada nao escreve nada", a2 == [])
+
+# destinos -> destinos: as linhas do destino anterior que o novo nao tem saem do exclude
+DEST_TUDO_MAQUINA = {"spec": "maquina", "planos": "maquina", "agente": "maquina", "instrucoes": "maquina"}
+p = repo()
+escrever(p, ".git/info/exclude", "\n".join(LINHAS_AGENTE + ["spec/", "docs/plans/"]) + "\n")
+gravar_destinos(p, DEST_TUDO_MAQUINA)
+a1, p1 = igit.planejar(ctx_grupos(p, destinos=DEST_AGENTE), "ignorar")
+exec_acoes.executar(a1, p)
+conferir("destinos -> destinos: as linhas que so o destino anterior tinha saem do exclude",
+         sorted(sem_comentario(p, ".git/info/exclude")) == sorted(LINHAS_AGENTE))
+
+# destinos -> legado (resposta maquina, spec): as linhas que so o destino escrevia saem; o legado manda docs/ ao .gitignore
+p = repo()
+escrever(p, ".git/info/exclude", "\n".join(LINHAS_AGENTE + ["spec/", "docs/plans/"]) + "\n")
+gravar_destinos(p, DEST_TUDO_MAQUINA)
+a1, p1 = igit.planejar(ctx_grupos(p, ignorar="maquina", versionar="spec"), "ignorar")
+exec_acoes.executar(a1, p)
+conferir("destinos -> legado: spec/ e docs/plans/ saem do exclude, e o docs/ entra no .gitignore",
+         sorted(sem_comentario(p, ".git/info/exclude")) == sorted(LINHAS_AGENTE)
+         and [l for l in linhas(p, ".gitignore") if l] == ["docs/"])
+
+# caminho rastreado que passa a ficar fora: pendencia git rm --cached, e o exclude recebe a linha
+p = repo()
+escrever(p, "spec/a.md", "x\n")
+g(p, "add", "-A")
+g(p, "commit", "-qm", "base")
+gravar_destinos(p, {"spec": "maquina", "planos": "maquina", "agente": "projeto", "instrucoes": "projeto"})
+a1, p1 = igit.planejar(ctx_grupos(p), "ignorar")
+exec_acoes.executar(a1, p)
+_, p2 = igit.planejar(ctx_grupos(p), "ignorar")
+conferir("destinos: rastreado que fica fora vira pendencia git rm --cached -r spec/",
+         any(x["onde"] == "spec/" and "git rm --cached -r spec/" in x["texto"] for x in p2))
+conferir("destinos: o spec/ entra no info/exclude", "spec/" in sem_comentario(p, ".git/info/exclude"))
+
+# combinacao recusada pelo destinos.py: nenhuma acao, a pendencia diz o motivo
+p = repo()
+gravar_destinos(p, {"spec": "maquina", "planos": "projeto", "agente": "projeto", "instrucoes": "projeto"})
+a, pp = igit.planejar(ctx_grupos(p), "ignorar")
+conferir("destinos recusado: nenhuma acao e pendencia com o motivo",
+         a == [] and not os.path.exists(os.path.join(p, ".gitignore"))
+         and any(x["onde"] == "destinos" and "não existe" in x["texto"] for x in pp))
 
 # sem git e fora da raiz
 p = repo(init=False)
