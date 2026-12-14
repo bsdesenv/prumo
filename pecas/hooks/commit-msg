@@ -23,8 +23,99 @@ if grep -qiE '^co-authored-by:.*(claude|anthropic|opencode)' "$1"; then
     exit 1
 fi
 
-# O rodape Plano e Frente (D21), so quando a casca esta ao lado. Sai 0 sem o miolo.
-if [ -f "$(dirname "$0")/frente-trailer" ]; then
+# Mensagem neutra (`git.mensagem` `neutra` no spec/_fontes/kit.json): o texto do commit nao leva a
+# tarefa, o plano, a frente nem a aprovacao da spec. A guarda le o texto ate a tesoura do `commit -v`,
+# com as linhas `#` (com -m o git as grava). Revert, cherry-pick e merge ficam isentos pelos *_HEAD. O
+# escape e MENSAGEM_OK="<motivo>" pelo ambiente, gravado em <git-common-dir>/prumo/escapes; sem poder
+# gravar, recusa. Com `kit` ou sem a chave, nada disto roda e o commit segue como antes.
+#
+# json_git: copia do post-commit (o leitor comum pediria um arquivo novo ao lado dos hooks).
+json_git() {
+  [ -f "$1" ] || return 0
+  python3 - "$1" "$2" <<'PY' 2>/dev/null
+import json, sys
+try:
+    with open(sys.argv[1], encoding="utf-8") as f:
+        dados = json.load(f)
+except (OSError, ValueError):
+    sys.exit(0)
+git = dados.get("git") if isinstance(dados, dict) else None
+valor = git.get(sys.argv[2]) if isinstance(git, dict) else None
+if isinstance(valor, list):
+    for item in valor:
+        if isinstance(item, str) and item:
+            print(item)
+elif isinstance(valor, str) and valor:
+    print(valor)
+PY
+}
+
+# Caminho do git em forma absoluta (git antigo devolve relativo a raiz).
+caminho_git() {
+  c=$(git rev-parse --path-format=absolute "$@" 2>/dev/null) || c=$(git rev-parse "$@" 2>/dev/null) || return 1
+  case $c in
+    /*) printf '%s\n' "$c" ;;
+    *) printf '%s\n' "$RAIZ/$c" ;;
+  esac
+}
+
+# Grava o escape no registro do repositorio: data, chave e motivo, uma linha. Falha se nao grava.
+registrar_escape() {
+  d=$(caminho_git --git-common-dir) || return 1
+  mkdir -p "$d/prumo" 2>/dev/null || return 1
+  printf '%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$(printf '%s' "$2" | tr '\t\n' '  ')" >>"$d/prumo/escapes" 2>/dev/null
+}
+
+# Texto que a guarda le: a mensagem ate a tesoura do `commit -v`. So corta a tesoura seguida de linha
+# `#`, que e como o commit -v a grava (o diff vem logo abaixo). A tesoura que vem do -m tem linha em
+# branco depois e nao corta, para a marca que vem depois dela nao sumir.
+texto_da_guarda() {
+  [ -f "$1" ] || return 0
+  awk '
+    { l[NR] = $0 }
+    END {
+      for (i = 1; i <= NR; i++) {
+        if (l[i] == "# ------------------------ >8 ------------------------" && i < NR && substr(l[i + 1], 1, 1) == "#") break
+        print l[i]
+      }
+    }' "$1"
+}
+
+RAIZ=$(git rev-parse --show-toplevel 2>/dev/null) || RAIZ=.
+NEUTRA=0
+[ "$(json_git "$RAIZ/spec/_fontes/kit.json" mensagem)" = "neutra" ] && NEUTRA=1
+
+if [ "$NEUTRA" -eq 1 ]; then
+  isento=0
+  for h in REVERT_HEAD CHERRY_PICK_HEAD MERGE_HEAD; do
+    p=$(caminho_git --git-path "$h") && [ -f "$p" ] && isento=1
+  done
+  if [ "$isento" -eq 0 ]; then
+    TEXTO=$(texto_da_guarda "$1")
+    marca=$(printf '%s\n' "$TEXTO" | grep -oE '(Plano|Frente|Spec-OK|Doc-OK):' | head -n 1)
+    [ -n "$marca" ] || marca=$(printf '%s\n' "$TEXTO" | grep -oE '(^|[^[:alnum:]_-])T-[0-9]+' | grep -oE 'T-[0-9]+' | head -n 1)
+    if [ -n "$marca" ]; then
+      if [ -z "${MENSAGEM_OK:-}" ]; then
+        echo "commit-msg: a mensagem leva \"$marca\", e o projeto usa mensagem neutra (git.mensagem no spec/_fontes/kit.json): plano, frente, tarefa e aprovacao da spec nao vao no texto do commit." >&2
+        echo "  Tire a linha. A tarefa vai pelo ambiente: PRUMO_TAREFA=T-NNN git commit ..." >&2
+        echo "  Se a marca precisa ficar: MENSAGEM_OK=\"<motivo, 10 caracteres ou mais>\" git commit ..." >&2
+        exit 1
+      fi
+      if [ "${#MENSAGEM_OK}" -lt 10 ]; then
+        echo "commit-msg: MENSAGEM_OK com motivo curto: tem ${#MENSAGEM_OK} caracteres e o minimo e 10. Diga por que a marca fica." >&2
+        exit 1
+      fi
+      registrar_escape MENSAGEM_OK "$MENSAGEM_OK" || {
+        echo "commit-msg: MENSAGEM_OK nao foi gravado em prumo/escapes do repositorio; sem o registro, o commit nao passa." >&2
+        exit 1
+      }
+    fi
+  fi
+fi
+
+# O rodape Plano e Frente (D21), so quando a casca esta ao lado e a mensagem nao e neutra. Na neutra a
+# guarda acima ja recusou a marca, e o rodape nao roda. Sai 0 sem o miolo.
+if [ "$NEUTRA" -eq 0 ] && [ -f "$(dirname "$0")/frente-trailer" ]; then
   "$(dirname "$0")/frente-trailer" "$1" || exit $?
 fi
 

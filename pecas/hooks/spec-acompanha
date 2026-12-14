@@ -90,6 +90,47 @@ mensagem_limpa() {
   done <"$MSG"
 }
 
+# Mensagem neutra (`git.mensagem` `neutra` no spec/_fontes/kit.json): o trailer Spec-OK nao vale, e o
+# escape e SPEC_OK="<motivo>" pelo ambiente, gravado em <git-common-dir>/prumo/escapes (sem poder gravar,
+# recusa). Com `kit` ou sem a chave, o trailer de sempre. json_git, caminho_git e registrar_escape sao
+# copias das do commit-msg (ver la o porque da copia).
+json_git() {
+  [ -f "$1" ] || return 0
+  python3 - "$1" "$2" <<'PY' 2>/dev/null
+import json, sys
+try:
+    with open(sys.argv[1], encoding="utf-8") as f:
+        dados = json.load(f)
+except (OSError, ValueError):
+    sys.exit(0)
+git = dados.get("git") if isinstance(dados, dict) else None
+valor = git.get(sys.argv[2]) if isinstance(git, dict) else None
+if isinstance(valor, list):
+    for item in valor:
+        if isinstance(item, str) and item:
+            print(item)
+elif isinstance(valor, str) and valor:
+    print(valor)
+PY
+}
+
+caminho_git() {
+  c=$(git rev-parse --path-format=absolute "$@" 2>/dev/null) || c=$(git rev-parse "$@" 2>/dev/null) || return 1
+  case $c in
+    /*) printf '%s\n' "$c" ;;
+    *) printf '%s\n' "$RAIZ/$c" ;;
+  esac
+}
+
+registrar_escape() {
+  d=$(caminho_git --git-common-dir) || return 1
+  mkdir -p "$d/prumo" 2>/dev/null || return 1
+  printf '%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$(printf '%s' "$2" | tr '\t\n' '  ')" >>"$d/prumo/escapes" 2>/dev/null
+}
+
+NEUTRA=0
+[ "$(json_git "$RAIZ/spec/_fontes/kit.json" mensagem)" = "neutra" ] && NEUTRA=1
+
 ARQUIVOS=""
 STATUS_E_ARQUIVO=()
 while IFS=$'\t' read -r st arquivo; do
@@ -155,21 +196,35 @@ done
 
 [ -n "$DISPAROU" ] || exit 0
 
-# Escape: trailer Spec-OK com motivo.
+# Escape. Com `kit`: o trailer Spec-OK com motivo. Com mensagem neutra o trailer nao vale (a guarda do
+# commit-msg ja o recusa): vale SPEC_OK="<motivo>" pelo ambiente, gravado em prumo/escapes.
 MOTIVO_CURTO=0
-while IFS= read -r linha; do
-  case "$linha" in
-    Spec-OK:*)
-      motivo="${linha#Spec-OK:}"
-      motivo="${motivo#"${motivo%%[![:space:]]*}"}"
-      motivo="${motivo%"${motivo##*[![:space:]]}"}"
-      if [ "${#motivo}" -ge "$MOTIVO_MINIMO" ]; then
-        exit 0
-      fi
-      MOTIVO_CURTO=1
-      ;;
-  esac
-done < <(mensagem_limpa)
+if [ "$NEUTRA" -eq 1 ]; then
+  if [ -n "${SPEC_OK:-}" ]; then
+    if [ "${#SPEC_OK}" -ge "$MOTIVO_MINIMO" ]; then
+      registrar_escape SPEC_OK "$SPEC_OK" || {
+        echo "spec-acompanha: SPEC_OK nao foi gravado em prumo/escapes do repositorio; sem o registro, o commit nao passa." >&2
+        exit 1
+      }
+      exit 0
+    fi
+    MOTIVO_CURTO=1
+  fi
+else
+  while IFS= read -r linha; do
+    case "$linha" in
+      Spec-OK:*)
+        motivo="${linha#Spec-OK:}"
+        motivo="${motivo#"${motivo%%[![:space:]]*}"}"
+        motivo="${motivo%"${motivo##*[![:space:]]}"}"
+        if [ "${#motivo}" -ge "$MOTIVO_MINIMO" ]; then
+          exit 0
+        fi
+        MOTIVO_CURTO=1
+        ;;
+    esac
+  done < <(mensagem_limpa)
+fi
 
 vermelho() { printf '\033[31m%s\033[0m\n' "$1" >&2; }
 aviso()    { printf '%s\n' "$1" >&2; }
@@ -178,7 +233,11 @@ aviso()    { printf '%s\n' "$1" >&2; }
 vermelho "commit-msg: este commit toca codigo que a spec/ descreve e nao traz a spec/ junto."
 aviso ""
 if [ "$MOTIVO_CURTO" -eq 1 ]; then
-  aviso "O trailer Spec-OK existe, mas o motivo tem menos de $MOTIVO_MINIMO caracteres. Diga por que a spec ja esta correta."
+  if [ "$NEUTRA" -eq 1 ]; then
+    aviso "O SPEC_OK existe, mas o motivo tem menos de $MOTIVO_MINIMO caracteres. Diga por que a spec ja esta correta."
+  else
+    aviso "O trailer Spec-OK existe, mas o motivo tem menos de $MOTIVO_MINIMO caracteres. Diga por que a spec ja esta correta."
+  fi
   aviso ""
 fi
 aviso "Gatilhos:"
@@ -195,8 +254,14 @@ if [ "$MODO_SPEC" = "stage" ]; then
 else
   aviso "  1. atualizar o doc aceito (a spec fica fora do git: vale o mtime, desde o ultimo commit)"
 fi
-aviso "  2. se a spec ja esta correta, acrescentar uma linha de trailer a mensagem"
-aviso "     (uma linha, ate 90 caracteres, por causa do footer-max-line-length do commitlint):"
-aviso "       Spec-OK: <motivo>"
-aviso "     git commit -m \"fix(modulo): ...\" -m \"Spec-OK: corrige o calculo, o modulo ja esta descrito\""
+if [ "$NEUTRA" -eq 1 ]; then
+  aviso "  2. se a spec ja esta correta, passar o motivo pelo ambiente, com $MOTIVO_MINIMO caracteres ou mais"
+  aviso "     (a mensagem e neutra, e o trailer nao vale; o motivo fica em prumo/escapes):"
+  aviso '       SPEC_OK="<motivo>" git commit -m "fix(modulo): ..."'
+else
+  aviso "  2. se a spec ja esta correta, acrescentar uma linha de trailer a mensagem"
+  aviso "     (uma linha, ate 90 caracteres, por causa do footer-max-line-length do commitlint):"
+  aviso "       Spec-OK: <motivo>"
+  aviso "     git commit -m \"fix(modulo): ...\" -m \"Spec-OK: corrige o calculo, o modulo ja esta descrito\""
+fi
 exit 1

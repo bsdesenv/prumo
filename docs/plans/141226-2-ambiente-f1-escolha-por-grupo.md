@@ -304,7 +304,7 @@ justificativa: os contratos Destinos e MapaTarefas e o gabarito de igualdade abr
 - executor: pleno
 - decidir: pergunta: o post-commit lê o git.mensagem pelo mesmo json_git do pre-commit (copiado) | por um leitor comum em spec/_fontes/hooks que os dois chamam
 
-### T-2105 — O commit-msg na mensagem neutra [pendente]
+### T-2105 — O commit-msg na mensagem neutra [concluida]
 - refs: AC-2106
 - depende: T-2100
 - escreve: pecas/hooks/commit-msg, pecas/hooks/spec-acompanha, pecas/hooks/mensagem-neutra.test.sh
