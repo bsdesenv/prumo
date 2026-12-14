@@ -898,6 +898,15 @@ GH_IMPLICITO = ("-f", "-F", "--raw-field", "--field", "--input")
 RE_GRAPHQL = re.compile(r"^(https?://[^/]+)?/?graphql(\?.*)?$")
 RE_CONTEUDO = re.compile(r"^(https?://[^/]+/)?(api/v3/)?/?repos/[^/]+/[^/]+/(contents|git)(/|\?|$)")
 
+# Mensagem neutra (git.mensagem "neutra" no spec/_fontes/kit.json): o commit do agente nao leva a marca
+# do plano. A fronteira do T-NNN e a do trailer.sh (MT-103 nao casa); as quatro palavras valem em qualquer
+# posicao do valor.
+MARCA_MENSAGEM = re.compile(r"Plano:|Frente:|Spec-OK:|Doc-OK:|(?<![A-Za-z0-9_-])T-[0-9]+")
+MSG_MARCA = ("git commit com a marca {} na mensagem, e este projeto usa a mensagem neutra: tire a marca do -m ou "
+             "do -F. A tarefa vai pelo ambiente (PRUMO_TAREFA=T-NNN git commit ...), e os escapes tambem "
+             "(SPEC_OK=, DOC_OK=, MENSAGEM_OK= com o motivo)")
+LIMITE_MENSAGEM = 1 << 20
+
 MSG_GANCHOS = ("git {} numa copia do kit sem os ganchos da trava: core.hooksPath nao aponta para .githooks. "
                "Ligar com: git config core.hooksPath .githooks")
 MSG_LINHA = ("git {} numa copia do kit com config ou repositorio trocado pela linha de comando "
@@ -1121,10 +1130,87 @@ def grava_termos(args):
     chave = [k for k, a in enumerate(pos) if a.lower() == CHAVE_TERMOS]
     return bool(chave) and len(pos) > chave[0] + 1
 
-def motivo_git(g, contexto):
+def mensagem_neutra(diretorio):
+    """True so com git.mensagem "neutra" no kit.json da raiz do projeto; ilegivel ou de outro tipo vale nao."""
+    try:
+        topo = git(diretorio, ["rev-parse", "--show-toplevel"])
+        if not topo:
+            return False
+        with open(os.path.join(topo, "spec", "_fontes", "kit.json"), encoding="utf-8") as f:
+            dados = json.load(f)
+        bloco = dados.get("git") if isinstance(dados, dict) else None
+        return isinstance(bloco, dict) and bloco.get("mensagem") == "neutra"
+    except Exception:
+        return False
+
+def valores_da_mensagem(args, onde):
+    """Os textos de mensagem do git commit: valores de -m, --message, --message= e -m colado (tambem em grupo
+    curto, -am), e o conteudo do arquivo de -F e --file. O -F - (stdin) e o que nao e arquivo ficam de fora."""
+    textos, i = [], 0
+    def arquivo(nome):
+        try:
+            alvo = caminho(onde, nome)
+            if os.path.isfile(alvo):
+                with open(alvo, encoding="utf-8", errors="replace") as f:
+                    textos.append(f.read(LIMITE_MENSAGEM))
+        except Exception:
+            pass
+    while i < len(args):
+        a = args[i]
+        i += 1
+        if a == "--":
+            break
+        if a.startswith("--"):
+            nome, igual, val = a.partition("=")
+            # O git aceita a abreviacao unica: --m e --message, --fil e --file (--fi e ambiguo).
+            msg = len(nome) >= 3 and "--message".startswith(nome)
+            arq = len(nome) >= 5 and "--file".startswith(nome)
+            if (msg or arq) and not igual:
+                val = args[i] if i < len(args) else ""
+                i += 1
+            elif not igual and nome in COMMIT_VALOR_LONGA:
+                i += 1
+            if msg:
+                textos.append(val)
+            elif arq:
+                arquivo(val)
+        elif a.startswith("-") and len(a) > 1:
+            for k, letra in enumerate(a[1:], 1):
+                if letra in "mFcCt":
+                    val = a[k + 1:]
+                    if not val:
+                        val = args[i] if i < len(args) else ""
+                        i += 1
+                    if letra == "m":
+                        textos.append(val)
+                    elif letra == "F":
+                        arquivo(val)
+                    break
+                if letra in "Su":
+                    break
+    return textos
+
+def motivo_marca(g, analisado):
+    """O commit do agente que traz a marca do plano, num projeto com a mensagem neutra. O valor que nasce de
+    substituicao ou heredoc ($(, crase, <<) chega ao tokens() sem a quebra de linha que o separava, e fica com o
+    hook: so vale ler o que o texto do comando traz inteiro."""
+    if not mensagem_neutra(g["dir"]):
+        return None
+    com_substituicao = any(m in analisado for m in ("$(", "`", "<<"))
+    for texto in valores_da_mensagem(g["args"], g["dir"]):
+        if com_substituicao and " ; " in texto:
+            continue
+        achada = MARCA_MENSAGEM.search(texto)
+        if achada:
+            return MSG_MARCA.format(achada.group(0))
+    return None
+
+def motivo_git(g, contexto, analisado=""):
     sub, args = g["sub"], g["args"]
     if sub == "config":
         return MSG_TERMOS if grava_termos(args) and contexto() else None
+    if sub == "commit" and not copia_do_kit(g["dir"]):
+        return motivo_marca(g, analisado)
     if sub not in ("commit", "push", "merge", "pull") or not copia_do_kit(g["dir"]):
         return None
     if git(g["dir"], ["config", "--get", "core.hooksPath"]) != ".githooks":
@@ -1154,7 +1240,7 @@ def conferir_bash(comando, sessao):
             cache["v"] = copia_do_kit(sessao) or any(copia_do_kit(d) for d in set(est["dirs"]))
         return cache["v"]
     for g in est["git"]:
-        m = motivo_git(g, contexto)
+        m = motivo_git(g, contexto, comando)
         if m:
             return m
     palavras = est["palavras"]
@@ -1299,6 +1385,33 @@ is_chained() {
 CHAINED=0
 is_chained "$ANALISADO" && CHAINED=1
 
+# Prefixos de ambiente do kit (PRUMO_TAREFA, SPEC_OK, MENSAGEM_OK, DOC_OK) no comeco de um comando que nao
+# encadeia: o git commit com a tarefa ou o escape vai assim, e o case da whitelist ancora em "git commit ",
+# que o prefixo escondia, e a blacklist lia a mensagem. Sai so o prefixo com valor de alfabeto fechado: sem
+# aspas, [A-Za-z0-9_.,:@%+=/-]*; entre aspas duplas, o mesmo com espaco e sem barra invertida, $ nem crase;
+# entre aspas simples, qualquer coisa menos a aspa simples. Fora disso nada sai e o comando segue como era:
+# o valor com aspa escapada ou $'..' esconderia um comando da blacklist. Nenhuma entrada com glob no
+# allow_simple: um * no meio casaria "prumo_tarefa=t-1 <comando destrutivo> git commit". O texto retirado
+# alimenta so os dois case da whitelist; ANALISADO, ANALISADO_LOWER (blacklist, intocavel, kit) e CHAINED
+# seguem sobre o texto original. O sed roda com LC_ALL=C, que prende as faixas ao ASCII, e sem [[ nem
+# BASH_REMATCH: o teste do harness le o hook tambem pelo sh.
+RE_PREFIXO_KIT="^(prumo_tarefa|spec_ok|mensagem_ok|doc_ok)=([A-Za-z0-9_.,:@%+=/-]*|\"[A-Za-z0-9 _.,:@%+=/-]*\"|'[^']*')[[:space:]]+"
+retirar_prefixos_kit() {
+    local texto="$1" novo
+    while :; do
+        novo="$(printf '%s' "$texto" | LC_ALL=C sed -E "s#$RE_PREFIXO_KIT##")"
+        [ "$novo" = "$texto" ] && break
+        texto="$novo"
+    done
+    printf '%s' "$texto"
+}
+TEXTO_LIVRE="$ANALISADO_LOWER"
+if [ "$CHAINED" -eq 0 ]; then
+    case "$ANALISADO_LOWER" in
+        prumo_tarefa=*|spec_ok=*|mensagem_ok=*|doc_ok=*) TEXTO_LIVRE="$(retirar_prefixos_kit "$ANALISADO_LOWER")" ;;
+    esac
+fi
+
 allow_simple() {
     # so libera de vez se nao houver encadeamento; senao cai para a blacklist decidir
     [ "$CHAINED" -eq 0 ] && exit "$ALLOWED_EXIT_CODE"
@@ -1308,7 +1421,7 @@ allow_simple() {
 # 1. WHITELIST - Padroes SEGUROS (permitir primeiro, exceto se encadeados)
 # ============================================
 
-case "$ANALISADO_LOWER" in
+case "$TEXTO_LIVRE" in
     "git status"|"git status "*|"git log"|"git log "*|"git diff"|"git diff "*|"git show"|"git show "*|"git remote -v"|"git remote -v "*) allow_simple ;;
     "git branch") allow_simple ;;
     "git branch "*)
@@ -1331,7 +1444,7 @@ esac
 if [ "${BANCO_NASCE_DE_MIGRATION:-0}" = "1" ]; then
     # O espaco exigido depois de "migrate" separa daqui os migrate:fresh/reset/rollback,
     # que continuam na blacklist mesmo com a calibracao ligada.
-    case "$ANALISADO_LOWER" in
+    case "$TEXTO_LIVRE" in
         "php artisan migrate"|"php artisan migrate "*|"php artisan db:seed"|"php artisan db:seed "*) allow_simple ;;
     esac
 fi

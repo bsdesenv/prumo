@@ -1040,6 +1040,148 @@ print(json.dumps({"tool_name": "Bash", "tool_input": {"command": "echo " + "x" *
 printf '%s' "$ENTRADA_GRANDE" | SAFETY_NET_LOG="$LOG_TMP" bash "$HOOK" >/dev/null 2>&1
 registra $? "comando inofensivo de 200 KB nao passou"
 
+# ============================================
+# T-2106 (AC-2107): num projeto com git.mensagem "neutra" no spec/_fontes/kit.json o commit do agente nao leva
+# a marca do plano (Plano:, Frente:, Spec-OK:, Doc-OK:, T-NNN) no -m, --message, --message=, -m colado e -F
+# <arquivo>; PRUMO_TAREFA e os escapes vao pelo prefixo do ambiente, que sai antes da whitelist e nao abre
+# caminho para outro comando. Sem neutra (kit, ausente, ilegivel, tipo errado) e na copia do kit nada muda.
+# ============================================
+NEU_RAIZ="$KIT_TMP/neutra"
+# Um projeto descartavel com o kit.json dado ("-": sem arquivo); <nome> <conteudo>.
+mk_projeto() {
+    mkdir -p "$NEU_RAIZ/$1/spec/_fontes" && git -C "$NEU_RAIZ/$1" init -q
+    if [ "${2-}" != "-" ]; then printf '%s' "$2" > "$NEU_RAIZ/$1/spec/_fontes/kit.json"; fi
+    printf 'feat: x\n\nPlano: p\n' > "$NEU_RAIZ/$1/com-marca.txt"
+    printf 'feat: x\n\nsem marca nenhuma\n' > "$NEU_RAIZ/$1/limpa.txt"
+}
+mk_projeto neutra '{"git":{"mensagem":"neutra"}}'
+mk_projeto kit '{"git":{"mensagem":"kit"}}'
+mk_projeto sem -
+mk_projeto ilegivel '{"git":{"mensagem":'
+mk_projeto tipo '["git"]'
+mk_projeto tipo2 '{"git":"neutra"}'
+NEU="$NEU_RAIZ/neutra"
+# A copia do kit com mensagem neutra: a regra da copia vale, a da marca nao.
+mk_copia "$KIT_TMP/kit-neutro" manutencao sim
+mkdir -p "$KIT_TMP/kit-neutro/spec/_fontes"
+printf '{"git":{"mensagem":"neutra"}}' > "$KIT_TMP/kit-neutro/spec/_fontes/kit.json"
+
+# <PASSA|BLOQUEIA> <trecho que o motivo traz, ou -> <cwd> <comando>
+neutra_caso() {
+    esperado="$1"; motivo_esp="$2"; cwd_caso="$3"; comando_caso="$4"
+    entrada="$(CWD="$cwd_caso" ALVO="$comando_caso" python3 -c '
+import json, os
+print(json.dumps({"tool_name": "Bash", "cwd": os.environ["CWD"], "tool_input": {"command": os.environ["ALVO"]}}))
+')"
+    motivo="$(printf '%s' "$entrada" | HOME="$KH" SAFETY_NET_LOG="$LOG_TMP" bash "$HOOK" 2>&1 >/dev/null)"
+    codigo_real=$?
+    if [ "$esperado" = BLOQUEIA ]; then
+        if [ "$codigo_real" -eq 2 ] && printf '%s\n' "$motivo" | grep '^Motivo: ' | grep -qF -- "$motivo_esp"; then
+            PASSOU=$((PASSOU + 1))
+        else
+            FALHOU=$((FALHOU + 1))
+            FALHAS="$FALHAS$(printf '  mensagem neutra, esperado BLOQUEIA com "%s", veio exit %s: %s\n' "$motivo_esp" "$codigo_real" "$comando_caso")
+"
+        fi
+    elif [ "$codigo_real" -eq 0 ]; then
+        PASSOU=$((PASSOU + 1))
+    else
+        FALHOU=$((FALHOU + 1))
+        FALHAS="$FALHAS$(printf '  mensagem neutra, esperado PASSA, veio exit %s: %s\n' "$codigo_real" "$comando_caso")
+"
+    fi
+}
+
+# A marca em qualquer posicao e em cada forma de dar a mensagem
+neutra_caso BLOQUEIA "T-2100" "$NEU" 'git commit -m "feat: x (T-2100)"'
+neutra_caso BLOQUEIA "T-2100" "$NEU" 'git commit -m "T-2100 feat: x"'
+neutra_caso BLOQUEIA "T-2100" "$NEU" 'git commit -m "feat(T-2100): x"'
+neutra_caso BLOQUEIA "T-2100" "$NEU" 'git commit -m "feat: x [T-2100]"'
+neutra_caso BLOQUEIA "Plano:" "$NEU" 'git commit -m "feat: x" -m "Plano: p"'
+neutra_caso BLOQUEIA "Frente:" "$NEU" 'git commit -m "feat: x" -m "Frente: 2"'
+neutra_caso BLOQUEIA "Spec-OK:" "$NEU" 'git commit -m "feat: x" -m "Spec-OK: motivo longo"'
+neutra_caso BLOQUEIA "Doc-OK:" "$NEU" 'git commit -m "feat: x" -m "Doc-OK: motivo longo"'
+neutra_caso BLOQUEIA "Plano:" "$NEU" 'git commit -m "feat: o Plano: x"'
+neutra_caso BLOQUEIA "T-9" "$NEU" 'git commit --message "feat: x T-9"'
+neutra_caso BLOQUEIA "T-9" "$NEU" 'git commit --message="feat: x T-9"'
+neutra_caso BLOQUEIA "T-9" "$NEU" 'git commit --mess="feat: x T-9"'
+neutra_caso BLOQUEIA "T-9" "$NEU" 'git commit -mT-9'
+neutra_caso BLOQUEIA "T-9" "$NEU" 'git commit -m"feat: x T-9"'
+neutra_caso BLOQUEIA "T-9" "$NEU" 'git commit -am "feat: x T-9"'
+neutra_caso BLOQUEIA "T-9" "$NEU" 'git commit -amT-9'
+neutra_caso BLOQUEIA "T-9" "$NEU" 'git commit --amend -m "feat: x T-9"'
+neutra_caso BLOQUEIA "Plano:" "$NEU" 'git commit -F com-marca.txt'
+neutra_caso BLOQUEIA "Plano:" "$NEU" 'git commit -a -F com-marca.txt'
+neutra_caso BLOQUEIA "Plano:" "$NEU" 'git commit -Fcom-marca.txt'
+neutra_caso BLOQUEIA "Plano:" "$NEU" 'git commit --file=com-marca.txt'
+neutra_caso BLOQUEIA "Plano:" "$NEU" 'git commit --file com-marca.txt'
+neutra_caso BLOQUEIA "Plano:" "$NEU" 'git commit --fil com-marca.txt'
+neutra_caso BLOQUEIA "Plano:" "$NEU" "git commit -F $NEU/com-marca.txt"
+# Forma de citar e quebra de linha: a marca nao escapa
+neutra_caso BLOQUEIA "T-2100" "$NEU" "git commit -m 'feat: x T-2100'"
+neutra_caso BLOQUEIA "T-2100" "$NEU" 'git commit -m "feat: x T-""2100"'
+neutra_caso BLOQUEIA "T-2100" "$NEU" "git commit -m 'T-'2100"
+neutra_caso BLOQUEIA "T-2100" "$NEU" 'git commit -m T\-2100'
+neutra_caso BLOQUEIA "T-2100" "$NEU" "git commit -m \"feat: x${NL}${NL}T-2100\""
+neutra_caso BLOQUEIA "Frente:" "$NEU" "git commit -m \"feat: x\" -m \"corpo${NL}Frente: 1\""
+neutra_caso BLOQUEIA "T-2100" "$NEU" "git commit -m 'feat: x'${NL}git commit -m 'T-2100'"
+# O diretorio do commit: git -C, cd, o prefixo e o encadeado
+neutra_caso BLOQUEIA "T-9" "$NK" "git -C $NEU commit -m \"feat: T-9\""
+neutra_caso BLOQUEIA "T-9" "$NK" "cd $NEU && git commit -m \"feat: T-9\""
+neutra_caso BLOQUEIA "T-9" "$NEU" 'git add a && git commit -m "feat: T-9"'
+neutra_caso BLOQUEIA "T-9" "$NEU" 'PRUMO_TAREFA=T-2100 git commit -m "feat: T-9"'
+neutra_caso BLOQUEIA "T-9" "$NEU" 'PRUMO_TAREFA=T-2100 SPEC_OK="motivo longo" git commit -m "feat: T-9"'
+neutra_caso BLOQUEIA "T-9" "$NEU" 'bash -c '"'"'git commit -m "feat: T-9"'"'"''
+# O que passa: o prefixo do kit, a mensagem sem marca, a fronteira do T-NNN, o que fica com o hook
+neutra_caso PASSA - "$NEU" 'PRUMO_TAREFA=T-2100 git commit -m "feat: x"'
+neutra_caso PASSA - "$NEU" 'PRUMO_TAREFA=T-2100 SPEC_OK="motivo longo" git commit -m "feat: x"'
+neutra_caso PASSA - "$NEU" 'PRUMO_TAREFA=T-2100 SPEC_OK="motivo longo" DOC_OK='"'"'outro motivo'"'"' MENSAGEM_OK=motivo-longo git commit -m "feat: x"'
+neutra_caso PASSA - "$NEU" 'MENSAGEM_OK="motivo longo" git commit -am "fix: x"'
+neutra_caso PASSA - "$NEU" 'DOC_OK="motivo longo" git commit -m "fix: x"'
+neutra_caso PASSA - "$NEU" 'git commit -m "feat: x"'
+neutra_caso PASSA - "$NEU" 'git commit -m "docs: explica o shred e o shredder"'
+neutra_caso PASSA - "$NEU" 'PRUMO_TAREFA=T-2100 git commit -m "docs: explica o shred e o shredder"'
+neutra_caso PASSA - "$NEU" 'git add a && git commit -m "feat: trava barra shred em posicao de comando"'
+neutra_caso PASSA - "$NEU" 'git commit -m "docs: explica git grep sem lock"'
+neutra_caso PASSA - "$NEU" 'PRUMO_TAREFA=T-2100 git commit -m "docs: explica git grep sem lock"'
+neutra_caso PASSA - "$NEU" 'git commit -m "fix: MT-103 e AT-9"'
+neutra_caso PASSA - "$NEU" 'git commit -m "feat: o plano e a frente: sem marca"'
+neutra_caso PASSA - "$NEU" 'git commit -m "feat: x" -m "corpo sem marca"'
+neutra_caso PASSA - "$NEU" 'git commit --amend --no-edit'
+neutra_caso PASSA - "$NEU" 'git commit -F limpa.txt'
+neutra_caso PASSA - "$NEU" 'git commit -F -'
+neutra_caso PASSA - "$NEU" 'git commit -F nao-existe.txt'
+neutra_caso PASSA - "$NEU" 'git log --grep "T-2100"'
+neutra_caso PASSA - "$NEU" 'git tag -m "T-2100" v1'
+# O heredoc fica com o hook
+neutra_caso PASSA - "$NEU" "git commit -m \"\$(cat <<'EOF'${NL}feat: x${NL}${NL}T-2100${NL}EOF${NL})\""
+neutra_caso PASSA - "$NEU" "PRUMO_TAREFA=T-2100 git commit -m \"\$(cat <<'EOF'${NL}feat: x${NL}EOF${NL})\""
+# Mutacao: o prefixo do kit seguido de comando da blacklist e de git commit segue bloqueado, e o valor com
+# aspa escapada ou \$'..' nao esconde o comando (a retirada so vale com o alfabeto fechado)
+neutra_caso BLOQUEIA "git reset --hard" "$NEU" 'PRUMO_TAREFA=T-2100 git reset --hard git commit -m x'
+neutra_caso BLOQUEIA "git reset --hard" "$NEU" 'SPEC_OK="motivo longo" git reset --hard'
+neutra_caso BLOQUEIA "git reset --hard" "$NEU" 'PRUMO_TAREFA=T-2100 git reset --hard && git commit -m x'
+neutra_caso BLOQUEIA "git reset --hard" "$NEU" 'PRUMO_TAREFA=T-2100 git commit -m x && git reset --hard'
+neutra_caso BLOQUEIA "git reset --hard" "$NEU" 'PRUMO_TAREFA="a\" git commit -m \"b" git reset --hard'
+neutra_caso BLOQUEIA "git reset --hard" "$NEU" 'SPEC_OK='"'"'a\'"'"' git reset --hard git commit -m x'
+neutra_caso BLOQUEIA "git reset --hard" "$NEU" 'PRUMO_TAREFA=$'"'"'a\'"'"' git commit -m \'"'"'b'"'"' git reset --hard'
+neutra_caso BLOQUEIA "git reset --hard" "$NEU" 'PRUMO_TAREFA=$(true) git commit -m x; git reset --hard'
+neutra_caso BLOQUEIA "git reset --hard" "$NEU" 'PRUMO_TAREFA=a`true` git reset --hard git commit -m x'
+neutra_caso BLOQUEIA "git reset --hard" "$NEU" 'OUTRA=1 PRUMO_TAREFA=T-1 git reset --hard git commit -m x'
+neutra_caso BLOQUEIA "git push --force" "$NEU" 'PRUMO_TAREFA=T-2100 git push origin main --force'
+# Sem neutra, e na copia do kit, nada muda
+for proj in kit sem ilegivel tipo tipo2; do
+    neutra_caso PASSA - "$NEU_RAIZ/$proj" 'git commit -m "feat: x (T-2100)"'
+    neutra_caso PASSA - "$NEU_RAIZ/$proj" 'git commit -m "feat: x" -m "Plano: p"'
+    neutra_caso PASSA - "$NEU_RAIZ/$proj" 'git commit -F com-marca.txt'
+    neutra_caso PASSA - "$NEU_RAIZ/$proj" 'PRUMO_TAREFA=T-2100 git commit -m "feat: x"'
+    neutra_caso BLOQUEIA "git reset --hard" "$NEU_RAIZ/$proj" 'PRUMO_TAREFA=T-2100 git reset --hard git commit -m x'
+done
+neutra_caso PASSA - "$KIT_TMP/kit-neutro" 'git commit -m "feat: x (T-2100)"'
+neutra_caso PASSA - "$KIT_TMP/kit-neutro" 'git commit -F spec/_fontes/kit.json'
+neutra_caso BLOQUEIA "--no-verify" "$KIT_TMP/kit-neutro" 'git commit --no-verify -m "feat: x"'
+neutra_caso PASSA - "$KIT_TMP" 'git commit -m "feat: x (T-2100)"'
+
 echo "safety-net: $PASSOU passaram, $FALHOU falharam"
 
 if [ "$FALHOU" -gt 0 ]; then

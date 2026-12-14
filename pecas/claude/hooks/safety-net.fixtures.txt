@@ -622,3 +622,21 @@ BLOQUEIA git push -f;ls
 BLOQUEIA (git push -f)
 BLOQUEIA git push -f&&ls
 BLOQUEIA git push origin x -d;ls
+
+# --- 14/12/2026 (T-2106): os prefixos do kit no comeco do commit saem antes da whitelist, e so com valor de alfabeto fechado; o que vem depois do prefixo segue a regra de hoje. Os casos de projeto com mensagem neutra estao no safety-net.test.sh ---
+PASSA PRUMO_TAREFA=T-2100 git commit -m "feat: x"
+PASSA PRUMO_TAREFA=T-2100 SPEC_OK="motivo longo" git commit -m "feat: x"
+PASSA PRUMO_TAREFA=T-2100 SPEC_OK="motivo longo" DOC_OK='outro motivo' MENSAGEM_OK=motivo-longo git commit -am "fix: x"
+PASSA PRUMO_TAREFA=T-2100 git commit -m "docs: explica o shred e o shredder"
+PASSA PRUMO_TAREFA=T-2100 git commit -m 'docs: git grep sem lock'
+BLOQUEIA PRUMO_TAREFA=T-2100 git reset --hard git commit -m "feat: x"
+BLOQUEIA PRUMO_TAREFA=T-2100 SPEC_OK="motivo longo" git reset --hard
+BLOQUEIA PRUMO_TAREFA=T-2100 git push origin main --force
+BLOQUEIA PRUMO_TAREFA=T-2100 git commit -m x && git reset --hard
+BLOQUEIA PRUMO_TAREFA=T-2100 git reset --hard && git commit -m x
+BLOQUEIA OUTRA=1 PRUMO_TAREFA=T-2100 git reset --hard git commit -m x
+BLOQUEIA PRUMO_TAREFA="a\" git commit -m \"b" git reset --hard
+BLOQUEIA PRUMO_TAREFA=$'a\' git commit -m \'b' git reset --hard
+BLOQUEIA SPEC_OK='a\' git reset --hard git commit -m x
+BLOQUEIA PRUMO_TAREFA=$(true) git commit -m x; git reset --hard
+BLOQUEIA PRUMO_TAREFA=a`true` git reset --hard git commit -m x

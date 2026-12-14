@@ -315,7 +315,7 @@ justificativa: os contratos Destinos e MapaTarefas e o gabarito de igualdade abr
 - verifica: bash pecas/hooks/mensagem-neutra.test.sh && bash pecas/hooks/versionamento.test.sh
 - executor: mecanico
 
-### T-2106 — O safety-net barra a marca no commit do agente [pendente]
+### T-2106 — O safety-net barra a marca no commit do agente [concluida]
 - refs: AC-2107
 - depende: T-2100
 - escreve: pecas/claude/hooks/safety-net.sh, pecas/claude/hooks/safety-net.fixtures.txt, pecas/claude/hooks/safety-net.test.sh
