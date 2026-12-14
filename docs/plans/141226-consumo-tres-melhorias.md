@@ -1,6 +1,6 @@
 # Consumo: as três melhorias aprovadas no parecer de 11/12/2026
 
-> 14/12/2026 · kit `prumo` · arquivo vivo · status: aprovado · devs: 1 ·
+> 14/12/2026 · kit `prumo` · arquivo vivo · status: arquivado em 14/12/2026 (as três tarefas concluídas; os quatro itens do NÃO CONFERIDO dependem de medição futura e foram ao próximo parecer de consumo, pelo índice) · devs: 1 ·
 > Executa as melhorias 1, 2 e 3 do `docs/plans/111226-parecer-de-consumo.md`, aprovadas pelo dono em 14/12/2026. Os critérios e os indicadores de reversão são os do parecer, copiados aqui; a conferência do juiz está na seção "Conferência" do parecer.
 > Linha de base: não se grava neste plano. Ela se grava depois que a melhoria 1 chega ao projeto pela atualização, com 100 chamadas ou mais na janela (`pecas/spec/consumo/SKILL.md`, seção 5).
 
@@ -159,12 +159,7 @@ Fim da fase, na etapa 1:
 
 ### NÃO CONFERIDO
 
-| Item | Destino | Prova que fecha |
-|---|---|---|
-| Linha de base gravada depois da chegada da melhoria 1 | dono, depois da atualização | `.claude/consumo-baseline.json` com a data da chegada, e a saída do `medir-consumo.py` com `DELTA` contra ela |
-| Efeito da melhoria 1 (`RETRABALHO`, custo por entrega, negação do ambiente por `Agent`) | parecer seguinte | a janela com 100 chamadas ou mais depois da chegada, nos indicadores do parecer |
-| Efeito da melhoria 2 (`max` em mais de 60% das chamadas) | parecer seguinte | a linha `RACIOCINIO` na mesma janela |
-| Linha `Bash por tamanho` com o número real da janela | parecer seguinte | a saída do medidor na janela com 100 chamadas ou mais |
+Nenhum item aberto. Os quatro que dependiam de medição futura (a linha de base depois da chegada da melhoria 1, o efeito das melhorias 1 e 2 e a linha `Bash por tamanho` com o número real) foram ao próximo parecer de consumo em 14/12/2026, com o ok do dono, pelas pendências do índice (`docs/plans/README.md`); o plano foi arquivado para a F1 do ambiente entrar.
 
 ## Comunicados
 

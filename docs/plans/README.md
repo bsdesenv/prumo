@@ -62,9 +62,11 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
 | 08/12/2026 | [Nenhum termo chega ao GitHub](081226-nenhum-termo-chega-ao-github.md) | concluído em 09/12/2026 |
 | 09/12/2026 | [Auditoria arquitetural: as travas que deixam passar, o executor que morre no teto e a doc que diverge](091226-auditoria-arquitetural.md) | concluído em 10/12/2026 |
 | 09/12/2026 | [Qualidade estrutural: a instância que o atualizar não traz, a sobra do remover e uma fonte só por regra](091226-qualidade-estrutural.md) | concluído em 13/12/2026 |
+| 10/12/2026 | [Onde mora o ambiente de IA: três cenários por projeto](101226-ambiente-fora-do-repositorio.md) | decidido em 14/12/2026: aprovado; a F1 é o 141226-2 |
 | 10/12/2026 | [A trava que não passa calada: várias linhas, o psql, a regra que falha e a conf lida como dado](101226-2-a-conf-lida-sem-executar.md) | concluído em 11/12/2026; CI verde nas três pernas; a 1.6.1 (versão, tag e publicação) é do dono |
 | 11/12/2026 | [Parecer de consumo de 11/12/2026](111226-parecer-de-consumo.md) | decidido em 14/12/2026: melhorias 1, 2 e 3 aprovadas |
-| 14/12/2026 | [Consumo: as três melhorias aprovadas no parecer de 11/12/2026](141226-consumo-tres-melhorias.md) | aprovado em 14/12/2026 |
+| 14/12/2026 | [Consumo: as três melhorias aprovadas no parecer de 11/12/2026](141226-consumo-tres-melhorias.md) | arquivado em 14/12/2026: as três tarefas concluídas; os quatro itens abertos vão ao próximo parecer de consumo |
+| 14/12/2026 | [Ambiente F1: a escolha por grupo, o cenário "só nesta máquina" e a mensagem neutra](141226-2-ambiente-f1-escolha-por-grupo.md) | aprovado em 14/12/2026 |
 
 ## Em andamento
 
@@ -77,6 +79,8 @@ Candidato, sem plano aberto:
 - na próxima versão maior: o `pecas/scripts/frentes/trailer.sh` sai 2 na guarda de subcomando, como os outros oito scripts de frentes (hoje sai 1, `:44`); QF-005 do [091226-qualidade-estrutural](091226-qualidade-estrutural.md), respondida pelo dono em 09/12/2026.
 - a extração dos dois programas Python do `pecas/claude/hooks/safety-net.sh` (perto de 970 linhas) para arquivos `.py`, com um leitor de linha de shell só (achado B5 e QF-006 do [091226-qualidade-estrutural](091226-qualidade-estrutural.md)), como plano próprio, quando: o 091226 fechar as T-1816 a T-1821; o diferencial do safety-net virar teste do kit; e o plano provar o diferencial igual antes e depois, com juiz.
 - as peças da trava protegidas contra a escrita do agente: a `safety-net.conf`, o `safety-net.sh` e o `settings.json` fora do `deny`, a escrita pelo Bash em caminho do `deny`, que o safety-net não confere (vale para o `.env`; em subagente, o `cp` passa pela `trava-escrita`), e a entrega aos projetos que já instalaram, como plano próprio (D9 do [101226-2](101226-2-a-conf-lida-sem-executar.md)).
+- o próximo parecer de consumo confere os quatro itens abertos do [141226-consumo-tres-melhorias](141226-consumo-tres-melhorias.md) (a linha de base depois da chegada da melhoria 1, o efeito das melhorias 1 e 2 e a linha `Bash por tamanho` com o número real), numa janela com 100 chamadas ou mais.
+- o safety-net deixa passar `rm` recursivo forçado depois de um prefixo de atribuição com aspa escapada no valor (`VAR="x\" ..." rm -rf ...`) ou na forma `$'..'`: furo do `valor` do `embrulho` (`safety-net.sh:1405-1433`), achado pelo juiz de trava do [141226-2](141226-2-ambiente-f1-escolha-por-grupo.md) em 14/12/2026; existe antes dele, e pede plano próprio com fixture de mutação.
 - as regras da trava por stack, na 1.7.0, depois do 091226-qualidade-estrutural: o desenho aprovado pelo dono em 10/12/2026 está na seção "Herança para o plano das stacks" do [101226-2](101226-2-a-conf-lida-sem-executar.md).
 - o historico/ que para de crescer: o historico/ guarda o texto de cada versão de cada peça e cresce a cada commit de peça (tarball em 3.277.929 bytes, teto subido para 4 MB); desenho: texto só nas tags ou diferenças entre versões, a desenhar com juízes.
 
