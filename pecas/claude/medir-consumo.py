@@ -123,6 +123,10 @@ COMPONENTES = {
 IMG_TOK = 1400  # aproximacao de uma imagem de tela no contexto
 CHARS_POR_TOKEN = 3.6  # aproximacao de texto e JSON, no contexto e no que a resposta escreveu
 TETO = 200_000  # contexto por chamada acima do qual a sessao ja devia ter sido limpa
+# Os limites do resultado do Bash que a linha `Bash por tamanho` conta: fixos, para a medida comparar
+# entre janelas. O teto do dia da medicao e o BASH_MAX_OUTPUT_LENGTH, lido a parte e rotulado.
+LIMITES_BASH = (15_000, 5_000)
+BASH_TETO_PADRAO = 30_000  # o padrao do Claude Code, em caracteres, quando nada o configura
 META_LOTE = 60  # % maximo de respostas com uma so ferramenta
 # % minimo de chamadas em subagente onde a sessao e o modelo forte. No opencode a sessao ja e o
 # modelo barato e escala para o pro: la delegar nao baixa custo, e a meta nao se aplica.
@@ -226,6 +230,28 @@ def id_da_sessao(fp):
     return re.sub(r"\.jsonl$", "", os.path.basename(fp))
 
 
+def teto_bash():
+    """(teto, origem) do BASH_MAX_OUTPUT_LENGTH no dia da medicao: o ambiente do processo, depois o
+    `env` do settings local e do settings do projeto e o do usuario. Sem configuracao valida, o padrao
+    do Claude Code, com a origem dizendo isso. Le so esta chave; um settings ilegivel conta como ausente."""
+    def valido(v):
+        v = str(v).strip() if v is not None else ""
+        return int(v) if v.isdigit() and int(v) > 0 else None
+    if valido(os.environ.get("BASH_MAX_OUTPUT_LENGTH")):
+        return valido(os.environ["BASH_MAX_OUTPUT_LENGTH"]), "pelo ambiente do processo"
+    for caminho, origem in ((os.path.join(RAIZ, ".claude", "settings.local.json"), "pelo settings local do projeto"),
+                            (os.path.join(RAIZ, ".claude", "settings.json"), "pelo settings do projeto"),
+                            (os.path.expanduser("~/.claude/settings.json"), "pelo settings do usuario")):
+        try:
+            with open(caminho, encoding="utf-8") as f:
+                v = valido(((json.load(f) or {}).get("env") or {}).get("BASH_MAX_OUTPUT_LENGTH"))
+        except (OSError, ValueError, AttributeError):
+            continue
+        if v:
+            return v, origem
+    return BASH_TETO_PADRAO, None
+
+
 def novo(rotulo_ocupacao):
     return {
         "ctx": [],
@@ -249,6 +275,8 @@ def novo(rotulo_ocupacao):
         "ocup_bash": collections.Counter(),  # comando e resultado do Bash, pela cabeca do comando
         "ocup_res_bash": collections.Counter(),  # so o resultado do Bash, por agente
         "ocup_res_read": collections.Counter(),  # so o resultado do Read, por agente
+        # Resultados de Bash por agente: [total, acima do 1o limite, acima do 2o]. So o tamanho, nunca o texto.
+        "bash_tam": collections.defaultdict(lambda: [0] * (1 + len(LIMITES_BASH))),
         "rotulo_ocupacao": rotulo_ocupacao,
         "erros": collections.Counter(),  # por ferramenta
         "erros_classe": collections.Counter(),  # ambiente, usuario ou falha
@@ -497,6 +525,7 @@ def medir_claude(desde, so_sessao=None):
     d = novo("tokens estimados x chamadas seguintes")
     d["skills"] = collections.Counter()
     skills_vistas = set()  # tool_use_id de Skill ja somado: o transcript repete o bloco
+    bash_vistos = set()  # tool_use_id de resultado de Bash ja medido pelo tamanho
     contados = set()  # tool_use_id de erro ja somado: o transcript repete o bloco, e o id e unico no mundo
     for fp in sorted({fp for d in (DIR, DIR_ANTIGO) for fp in glob.glob(os.path.join(d, "**", "*.jsonl"), recursive=True)}):
         sub = f"{os.sep}subagents{os.sep}" in fp
@@ -649,6 +678,17 @@ def medir_claude(desde, so_sessao=None):
                     if nm == "Bash":
                         d["ocup_bash"][cabeca(comandos.get(b.get("tool_use_id")))] += tok * restantes
                         d["ocup_res_bash"][quem_agente] += tok * restantes
+                        tid_b = b.get("tool_use_id")
+                        if tid_b is None or tid_b not in bash_vistos:
+                            bash_vistos.add(tid_b)
+                            # Em caracteres, so a conta: a imagem nao tem texto, e o conteudo nao fica guardado
+                            chars = (len(texto) if not isinstance(c, list) else sum(
+                                len(json.dumps(cb, ensure_ascii=False)) for cb in c
+                                if not (isinstance(cb, dict) and cb.get("type") == "image")))
+                            tam = d["bash_tam"][quem_agente]
+                            tam[0] += 1
+                            for j, lim in enumerate(LIMITES_BASH, 1):
+                                tam[j] += chars > lim
                     elif nm == "Read":
                         d["ocup_res_read"][quem_agente] += tok * restantes
                     tid = b.get("tool_use_id")
@@ -669,6 +709,7 @@ def medir_claude(desde, so_sessao=None):
         for n in por_id.values():
             d["ferramentas"][min(n, 4)] += 1
             d["ferr_agente"][quem_agente][min(n, 4)] += 1
+    d["bash_teto"] = teto_bash()
     return d
 
 
@@ -993,6 +1034,8 @@ class ResumoDoMedidor:
     rotulo_ocupacao: str = ""
     ocupacao: list = None  # (chave, tokens, %)
     ocupacao_recortes: list = None  # (rotulo, [(chave, tokens, %)])
+    bash_tamanho: list = None  # (agente, resultados, [acima de cada limite]), a principal primeiro; None sem Bash
+    bash_teto: tuple = None  # (teto em caracteres, origem ou None quando e o padrao do Claude Code)
     # erros: None sem erro
     erros_total: int = 0
     erros_classes: list = None  # (classe, erros)
@@ -1114,6 +1157,8 @@ def calcular_resumo(titulo, d, dias):
                          for rotulo, recorte in (("por agente", d["ocup_agente"]), ("Bash por cabeca", d["ocup_bash"]),
                                                  ("resultado:Bash por agente", d["ocup_res_bash"]),
                                                  ("resultado:Read por agente", d["ocup_res_read"])) if recorte]
+    bash_tamanho = sorted(((ag, t[0], t[1:]) for ag, t in d["bash_tam"].items() if t[0]),
+                          key=lambda x: (x[0] != "principal", -x[1], x[0])) or None
     erros_total, erros_classes, erros_bash, erros_ferramentas = 0, None, None, None
     erros_falha, erros_falha_outras, erros_falha_agentes = None, 0, None
     if d["erros"]:
@@ -1171,7 +1216,8 @@ def calcular_resumo(titulo, d, dias):
         skills=d["skills"], delegacao=delegacao, tabelas=tabelas, sem_preco=d["sem_preco"].most_common(),
         iter_fora=d["iter_fora"].most_common(), sessoes_n=len(ses), sessoes_mediana=sessoes_mediana,
         sessoes_caras=sessoes_caras, concentradas=concentradas, rotulo_ocupacao=d["rotulo_ocupacao"],
-        ocupacao=ocupacao, ocupacao_recortes=ocupacao_recortes, erros_total=erros_total,
+        ocupacao=ocupacao, ocupacao_recortes=ocupacao_recortes, bash_tamanho=bash_tamanho,
+        bash_teto=d.get("bash_teto"), erros_total=erros_total,
         erros_classes=erros_classes, erros_bash=erros_bash, erros_ferramentas=erros_ferramentas,
         erros_falha=erros_falha, erros_falha_outras=erros_falha_outras, erros_falha_agentes=erros_falha_agentes)
 
@@ -1270,6 +1316,13 @@ def imprimir_resumo(r, meta_delegacao=True):
         print(f"  {k:40} {fmt(v):>7}  {p:4.1f}%")
     for rotulo, itens in r.ocupacao_recortes:
         print(f"  {rotulo}: " + " | ".join(f"{k} {fmt(v)} {p:.1f}%" for k, v, p in itens))
+    if r.bash_tamanho:
+        teto, origem = r.bash_teto or (BASH_TETO_PADRAO, None)
+        quem = (f"teto configurado no dia da medicao: {teto}, {origem}" if origem
+                else f"teto padrao do Claude Code, nenhum configurado: {teto}")
+        print(f"  Bash por tamanho (resultados em caracteres; {quem}): " + " | ".join(
+            f"{ag} " + ", ".join(f"{q} acima de {lim} ({100 * q / n:.0f}%)" for lim, q in zip(LIMITES_BASH, acima))
+            + f", de {n}" for ag, n, acima in r.bash_tamanho))
     if r.erros_classes is not None:
         classes = "".join(f" | {rot} {qtd}" for rot, qtd in r.erros_classes)
         bash = "".join(f" | Bash, {rot}: " + ", ".join(f"{c} {v}" for c, v in cabecas) for rot, cabecas in r.erros_bash)

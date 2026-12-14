@@ -412,6 +412,31 @@ def montar_ocupacao(home, raiz):
         json.dump({"agentType": "levantamento"}, f)
 
 
+def montar_bash_tamanho(home, raiz):
+    """Fixture da linha `Bash por tamanho`: so Claude Code. A principal faz tres Bash com resultado de
+    20.000, 6.000 e 1.000 caracteres; o subagente mecanico, um de 6.000. Acima de 15000 a principal tem
+    1 de 3, e o mecanico 0 de 1; acima de 5000, 2 de 3 e 1 de 1."""
+    pasta = os.path.join(home, ".claude", "projects", raiz.replace("/", "-"))
+    sessao = "eeeeeeee-0000-0000-0000-000000000000"
+    os.makedirs(os.path.join(pasta, sessao, "subagents"))
+    modelo = "claude-sonnet-5-5"
+
+    def passo(mid, tid, tam, lateral=False):
+        return [linha(mid, modelo, uso(1000, 0, 0, 10),
+                      {"type": "tool_use", "id": tid, "name": "Bash", "input": {"command": "ls"}}, lateral),
+                resultado(tid, "SEGREDO" * (tam // 7) + "x" * (tam % 7), erro=False)]
+
+    fim = linha("fim", modelo, uso(1000, 0, 0, 10), {"type": "text", "text": "ok"})
+    principal = passo("b1", "tb1", 20_000) + passo("b2", "tb2", 6_000) + passo("b3", "tb3", 1_000) + [fim]
+    with open(os.path.join(pasta, sessao + ".jsonl"), "w") as f:
+        f.write("\n".join(principal) + "\n")
+    with open(os.path.join(pasta, sessao, "subagents", "agent-1.jsonl"), "w") as f:
+        f.write("\n".join(passo("s1", "ts1", 6_000, True) + [linha("s2", modelo, uso(1000, 0, 0, 10),
+                                                                    {"type": "text", "text": "ok"}, True)]) + "\n")
+    with open(os.path.join(pasta, sessao, "subagents", "agent-1.meta.json"), "w") as f:
+        json.dump({"agentType": "mecanico"}, f)
+
+
 def git(repo, *args, quando=None):
     """Roda o git num repositorio de fixture, sem hook nem assinatura e com data de commit fixa."""
     env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
@@ -1137,6 +1162,50 @@ with tempfile.TemporaryDirectory() as tmp:
              and medidor.cabeca("time -p php artisan test") == "time"
              and medidor.cabeca("command -v composer") == "command")
 
+    # Bash por tamanho: a contagem acima de 15000 e de 5000, por agente, e o teto do dia da medicao
+    home12 = os.path.join(tmp, "home12")
+    raiz12 = os.path.realpath(os.path.join(tmp, "bash-tamanho"))
+    os.makedirs(raiz12)
+    montar_bash_tamanho(home12, raiz12)
+    sem_teto = {"BASH_MAX_OUTPUT_LENGTH": ""}
+
+    def linha_bash(saida):
+        return next((l for l in saida[saida.index("O QUE OCUPA"):].splitlines() if l.startswith("  Bash por tamanho")), "")
+
+    c12 = executar(home12, raiz12, env=sem_teto).stdout
+    l12 = linha_bash(c12)
+    conferir("Bash por tamanho: principal 1 acima de 15000 e 2 acima de 5000 (de 3), subagente 0 e 1 (de 1), com a parcela",
+             "principal 1 acima de 15000 (33%), 2 acima de 5000 (67%), de 3" in l12
+             and "| mecanico 0 acima de 15000 (0%), 1 acima de 5000 (100%), de 1" in l12)
+    conferir("Bash por tamanho fica na seção O QUE OCUPA O CONTEXTO, sem sublinha de agente que não rodou Bash",
+             "  Bash por tamanho" in c12 and c12.index("O QUE OCUPA") < c12.index("  Bash por tamanho")
+             and "levantamento" not in l12)
+    conferir("sem teto configurado, a linha diz o padrao do Claude Code, rotulado, e nao o 15000",
+             "teto padrao do Claude Code, nenhum configurado: 30000" in l12 and "configurado no dia" not in l12)
+    conferir("a linha so tem tamanho: o conteudo do resultado nao aparece",
+             "SEGREDO" not in c12)
+    os.makedirs(os.path.join(raiz12, ".claude"))
+    with open(os.path.join(raiz12, ".claude", "settings.json"), "w") as f:
+        json.dump({"env": {"BASH_MAX_OUTPUT_LENGTH": "15000"}}, f)
+    l12c = linha_bash(executar(home12, raiz12, env=sem_teto).stdout)
+    conferir("com o teto no settings do projeto, a linha diz o teto configurado no dia da medicao e de onde veio",
+             "teto configurado no dia da medicao: 15000, pelo settings do projeto" in l12c
+             and "padrao do Claude Code" not in l12c and "principal 1 acima de 15000 (33%)" in l12c)
+    l12e = linha_bash(executar(home12, raiz12, env={"BASH_MAX_OUTPUT_LENGTH": "8000"}).stdout)
+    conferir("o ambiente do processo vence o settings do projeto",
+             "teto configurado no dia da medicao: 8000, pelo ambiente do processo" in l12e)
+    with open(os.path.join(raiz12, ".claude", "settings.json"), "w") as f:
+        f.write("{nao e json")
+    conferir("settings quebrado ou valor invalido cai no padrao rotulado, sem derrubar o medidor",
+             "teto padrao do Claude Code, nenhum configurado: 30000"
+             in linha_bash(executar(home12, raiz12, env={"BASH_MAX_OUTPUT_LENGTH": "abc"}).stdout))
+    d12 = medidor.novo("x")
+    medidor.contar(d12, "claude-sonnet-5-5", 1000, 0, 0, 10, "s", False)
+    buf12 = io.StringIO()
+    with contextlib.redirect_stdout(buf12):
+        medidor.resumir("T", d12, None)
+    conferir("sem resultado de Bash na janela, a linha nao sai", "Bash por tamanho" not in buf12.getvalue())
+
     # Distribuicao por sessao: uma sessao dominante avisa; sessoes equilibradas nao
     for pasta, pesos in (("concentrada", (8, 1, 1)), ("equilibrada", (1, 1, 1))):
         h = os.path.join(tmp, "home-" + pasta)
@@ -1567,6 +1636,9 @@ def caracterizar():
         medidor.DIR_ANTIGO = medidor.DIR
         medidor.OPENCODE_DB = os.path.join(home, ".local", "share", "opencode", "opencode.db")
         medidor.RAIZ = raiz
+        # O teto do Bash vem do ambiente e dos settings: a caracterizacao fixa os dois, para nao depender da maquina
+        env_antes = {k: os.environ.get(k) for k in ("HOME", "BASH_MAX_OUTPUT_LENGTH")}
+        os.environ["HOME"], os.environ["BASH_MAX_OUTPUT_LENGTH"] = home, ""
         try:
             claude = medidor.medir_claude("0000-00-00")
             opencode = medidor.medir_opencode("0000-00-00")
@@ -1575,6 +1647,11 @@ def caracterizar():
             out.append(resumir_capturado("OPENCODE", opencode, None, False))
         finally:
             medidor.DIR, medidor.DIR_ANTIGO, medidor.OPENCODE_DB, medidor.RAIZ = antes
+            for k, v in env_antes.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
     sem = medidor.novo("x")
     medidor.contar(sem, "claude-desconhecido-9", 1000, 0, 0, 10, "s", False)
     out.append(resumir_capturado("T", sem, 7, True))  # só modelo sem preço: o custo sai como `sem preço`
@@ -1632,6 +1709,7 @@ O QUE OCUPA O CONTEXTO (tokens estimados x chamadas seguintes):
   Bash por cabeca: git status 40k 42.2% | ls 20k 21.1% | cat 2k 2.2% | git grep 0k 0.1% | php artisan 0k 0.1%
   resultado:Bash por agente: principal 42k 44.3% | mecanico 20k 21.1%
   resultado:Read por agente: levantamento 20k 21.1% | principal 0k 0.0%
+  Bash por tamanho (resultados em caracteres; teto padrao do Claude Code, nenhum configurado: 30000): principal 1 acima de 15000 (7%), 2 acima de 5000 (14%), de 14 | mecanico 1 acima de 15000 (100%), 1 acima de 5000 (100%), de 1
 ERROS 14, ~2M de contexto desperdicado | negacao do ambiente 3 | negacao do usuario 3 | saida diferente de zero 8 | por ferramenta: Bash 11, Read 2, Artifact 1 | Bash, negacao do ambiente: git grep 1, php artisan 1 | Bash, negacao do usuario: npm run 1, cat 1, ls 1 | Bash, saida diferente de zero: docker compose 1, git 1, pest 1, python3 1, npm test 1
   falha real por ferramenta: Bash 6, Artifact 1, Read 1 | por agente: principal 7, levantamento 1
 """
