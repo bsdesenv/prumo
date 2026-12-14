@@ -7,7 +7,9 @@ então editar a fonte já muda o que roda aqui. O script grava:
   (o navegador fica fora: depende do MCP do Chrome);
 - .claude/settings.json: o statusLine e os hooks do pecas/claude/settings.json, com os caminhos
   trocados para as fontes. Ficam fora os hooks que só fazem sentido em projeto: aviso-kit,
-  aviso-travas, aviso-plano e aviso-delegacao.
+  aviso-travas, aviso-plano e aviso-delegacao. O permissions.deny ganha as quatro regras de agente
+  que faltarem, sem apagar o resto de permissions. Se permissions não é dict ou deny não é lista,
+  o settings local fica intacto, a montagem avisa, e o --conferir acusa difere.
 - core.hooksPath=.githooks no git da raiz, se a chave está vazia. Com outro valor, não troca: o
   --conferir acusa, porque sem ele a trava de genérico e o rodapé não rodam.
 
@@ -43,6 +45,8 @@ AGENTES = {os.path.basename(c)[:-3]: p for c, p in AGENTES_POR_PAPEL["claude"].i
            if os.path.basename(c) != "navegador.md"}
 FORA = ("aviso-kit.py", "aviso-travas.py", "aviso-plano.py", "aviso-delegacao.py")
 GITHOOKS = ".githooks"
+# As quatro regras de agente de pecas/claude/settings.json (permissions.deny): lista fixa aqui, igual à fonte.
+REGRAS_AGENTE = ("Agent(Explore)", "Agent(Plan)", "Agent(general-purpose)", "Agent(claude)")
 DE = '"$CLAUDE_PROJECT_DIR/.claude/'
 PARA = '"$CLAUDE_PROJECT_DIR/pecas/claude/'
 
@@ -82,8 +86,22 @@ def configuracao():
     return {"statusLine": status, "hooks": hooks}
 
 
+def fundir_deny(atual):
+    """Põe no permissions.deny as REGRAS_AGENTE que faltam, sem repetir e depois das que já estavam.
+    Devolve False, sem mexer em nada, se permissions não é dict ou deny não é lista."""
+    perm = atual.get("permissions", {})
+    deny = perm.get("deny", []) if isinstance(perm, dict) else None
+    if not isinstance(perm, dict) or not isinstance(deny, list):
+        return False
+    perm["deny"] = deny + [r for r in REGRAS_AGENTE if r not in deny]
+    atual["permissions"] = perm
+    return True
+
+
 def arquivos(raiz):
-    """{caminho absoluto: texto} do que o script escreveria. Do settings.json existente, guarda o resto."""
+    """{caminho absoluto: texto} do que o script escreveria. Do settings.json existente, guarda o resto.
+    O texto do settings local é None quando permissions ou deny têm tipo errado: montar() não o grava, e o
+    --conferir acusa, porque None nunca bate com o arquivo."""
     saida = {os.path.join(raiz, rel): t for rel, t in agentes().items()}
     caminho = os.path.join(raiz, ".claude", "settings.json")
     atual = {}
@@ -94,14 +112,22 @@ def arquivos(raiz):
             atual = {}
     atual = atual if isinstance(atual, dict) else {}
     atual.update(configuracao())
-    saida[caminho] = json.dumps(atual, indent=2, ensure_ascii=False) + "\n"
+    if not fundir_deny(atual):
+        saida[caminho] = None
+    else:
+        saida[caminho] = json.dumps(atual, indent=2, ensure_ascii=False) + "\n"
     return saida
 
 
 def montar(raiz):
-    """Grava o que difere e devolve os caminhos que mudou."""
+    """Grava o que difere e devolve os caminhos que mudou. O settings local com permissions de tipo errado
+    não é gravado: sai um aviso, e o arquivo fica como estava."""
     mudou = []
     for caminho, texto in arquivos(raiz).items():
+        if texto is None:
+            print("AVISO  %s: permissions não é dict ou permissions.deny não é lista: arquivo local mantido"
+                  % os.path.relpath(caminho, raiz))
+            continue
         if os.path.isfile(caminho) and ler(caminho) == texto:
             continue
         os.makedirs(os.path.dirname(caminho), exist_ok=True)

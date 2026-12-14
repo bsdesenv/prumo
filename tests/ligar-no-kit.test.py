@@ -3,7 +3,9 @@
 
 Confere: nenhum <MODELO_ sobra nos agentes; todo comando de hook aponta para um arquivo de pecas/;
 a segunda rodada não muda nada; o --conferir sai com 0; nada é escrito fora do .claude/ da raiz dada;
-o --conferir reprova sem a tabela de preço (pecas/claude/precos.json, que é do dono e fica fora do git).
+o --conferir reprova sem a tabela de preço (pecas/claude/precos.json, que é do dono e fica fora do git);
+o permissions do settings local ganha as quatro regras de agente sem apagar o resto, e um permissions de tipo
+errado fica intacto, com aviso, e o --conferir acusa difere.
 """
 import datetime as dt
 import json
@@ -208,6 +210,76 @@ with tempfile.TemporaryDirectory() as tmp:
              na_copia("--raiz", pasta_vazia).returncode == 0
              and os.path.isfile(os.path.join(pasta_vazia, ".claude", "settings.json"))
              and na_copia("--raiz", pasta_vazia, "--conferir").returncode == 0)
+
+# O permissions do settings local (US-2001, AC-1922): as quatro regras de agente entram no deny sem apagar o resto.
+REGRAS_AGENTE = ["Agent(Explore)", "Agent(Plan)", "Agent(general-purpose)", "Agent(claude)"]
+
+
+def raiz_com_local(pasta, nome, texto):
+    """Uma raiz de teste, com git, e um .claude/settings.json local com o texto dado e nada mais."""
+    raiz_teste = os.path.join(pasta, nome)
+    os.makedirs(os.path.join(raiz_teste, ".claude"))
+    git_init(raiz_teste)
+    with open(os.path.join(raiz_teste, ".claude", "settings.json"), "w", encoding="utf-8") as f:
+        f.write(texto)
+    return raiz_teste
+
+
+def lido(caminho):
+    with open(caminho, encoding="utf-8") as f:
+        return f.read()
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    # (a) fusão com permissions preexistente: as quatro sem repetir, o allow, o ask e a regra antiga do deny ficam
+    local = {"permissions": {"allow": ["Bash(ls:*)"], "ask": ["Bash(rm:*)"], "deny": ["Bash(sudo:*)", "Agent(Plan)"]}}
+    rz = raiz_com_local(tmp, "fusao", json.dumps(local, indent=2) + "\n")
+    p = rodar("--raiz", rz)
+    perm = json.loads(lido(os.path.join(rz, ".claude", "settings.json")))["permissions"]
+    conferir("fusão: o deny traz as quatro sem repetir, a regra antiga na frente, e o allow e o ask ficam",
+             p.returncode == 0 and perm["deny"] == ["Bash(sudo:*)", "Agent(Plan)", "Agent(Explore)",
+                                                    "Agent(general-purpose)", "Agent(claude)"]
+             and perm["allow"] == ["Bash(ls:*)"] and perm["ask"] == ["Bash(rm:*)"])
+    depois = conteudo(rz)
+    rodar("--raiz", rz)
+    conferir("fusão: rodar de novo não repete as regras nem muda nenhum arquivo", conteudo(rz) == depois)
+
+    # (b) --conferir com o local sem uma das quatro regras acusa difere
+    rz = raiz_com_local(tmp, "sem-uma", "{}\n")
+    rodar("--raiz", rz)
+    limpo = rodar("--raiz", rz, "--conferir")
+    conferir("--conferir: logo após montar, sai 0: " + limpo.stdout[-200:], limpo.returncode == 0)
+    caminho = os.path.join(rz, ".claude", "settings.json")
+    cfg = json.loads(lido(caminho))
+    cfg.setdefault("permissions", {})["deny"] = REGRAS_AGENTE[:3]
+    with open(caminho, "w", encoding="utf-8") as f:
+        f.write(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
+    falta = rodar("--raiz", rz, "--conferir")
+    conferir("--conferir: sem Agent(claude) no deny, acusa difere: " + falta.stdout[-200:],
+             falta.returncode == 1 and "difere do que o script escreve: .claude/settings.json" in falta.stdout)
+
+    # (c) defaultMode, additionalDirectories e outras chaves de permissions preexistentes ficam como estavam
+    local = {"permissions": {"defaultMode": "acceptEdits", "additionalDirectories": ["../outro"],
+                             "outraChave": 1, "allow": ["Bash(ls:*)"]}}
+    rz = raiz_com_local(tmp, "outras", json.dumps(local, indent=2) + "\n")
+    rodar("--raiz", rz)
+    perm = json.loads(lido(os.path.join(rz, ".claude", "settings.json")))["permissions"]
+    conferir("defaultMode, additionalDirectories e outraChave ficam como estavam",
+             perm.get("defaultMode") == "acceptEdits" and perm.get("additionalDirectories") == ["../outro"]
+             and perm.get("outraChave") == 1)
+
+    # (d) permissions não-dict ou deny não-lista: o local fica intacto byte a byte, avisa, e o --conferir acusa difere
+    for nome, texto in (("perm-nao-dict", '{"permissions": ["x"]}'),
+                        ("deny-nao-lista", '{"permissions": {"deny": "Agent(Plan)"}}')):
+        rz = raiz_com_local(tmp, nome, texto)
+        caminho = os.path.join(rz, ".claude", "settings.json")
+        p = rodar("--raiz", rz)
+        conferir(nome + ": o settings local fica intacto, byte a byte", lido(caminho) == texto)
+        conferir(nome + ": a montagem avisa na saída",
+                 p.returncode == 0 and "AVISO" in p.stdout and ".claude/settings.json" in p.stdout)
+        c = rodar("--raiz", rz, "--conferir")
+        conferir(nome + ": o --conferir acusa difere: " + c.stdout[-200:],
+                 c.returncode == 1 and "difere do que o script escreve: .claude/settings.json" in c.stdout)
 
 os.unlink(_tabela.name)
 os.unlink(_gitconfig.name)
