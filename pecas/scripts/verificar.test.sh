@@ -997,6 +997,19 @@ plano vermelho: 3 falha(s)" 1
   mg_conf "plano ok: linha-citada-defasada.md" 0 "(linha-citada-defasada)"
   mg_fim
 
+  # linha-citada sem o git (AC-2111): o plano ignorado e nao rastreado dá um AVISO so; o nao ignorado segue calado.
+  mg_novo linha-citada-defasada
+  rmdir "$mg_d/.git"; lc_git init -q; printf 'docs/plans/\n' > "$mg_d/.gitignore"; lc_git add -A; lc_git commit -qm base
+  mg_conf "AVISO  linha-citada-defasada.md: linha citada não conferida: o plano não está no git (linha-citada-defasada)" 0
+  n=$(sh "$DIR"/verificar-plano.sh "$mg_f" 2>&1 | grep -c 'linha citada não conferida')
+  if [ "$n" = 1 ]; then passou=$((passou + 1)); else falhou=$((falhou + 1)); falhas="${falhas}  linha-citada-sem-git: $n aviso(s), esperava 1
+"; fi
+  mg_fim
+  mg_novo linha-citada-defasada
+  rmdir "$mg_d/.git"; lc_git init -q; lc_git add -A; lc_git commit -qm base
+  mg_conf "plano ok: linha-citada-defasada.md" 0 "(linha-citada-defasada)"
+  mg_fim
+
   # escreve-sem-o-teste: o teste versionado que traz o caminho exato de um arquivo do escreve, fora do escreve das
   # tarefas abertas. Fora do git nao sai; com o git, uma linha por tarefa, com ate 3 testes e o total. Pasta nao casa.
   mg_novo escreve-sem-o-teste

@@ -572,9 +572,19 @@ function mudou_depois_do_plano(f,   git, cmd, l) {
   }
   return mudou[f]
 }
+# plano_fora_do_git: o plano nao esta no git (nao rastreado E ignorado: `ls-files --error-unmatch` falha e
+# `check-ignore` casa). Erro do git fora de repositorio nao conta, so o check-ignore que casa. Cacheado.
+function plano_fora_do_git(   pre) {
+  if (!viu_fora) {
+    viu_fora = 1
+    pre = "unset GIT_DIR GIT_WORK_TREE; git -C " aspas(base) " "
+    fora_git = (system(pre "ls-files --error-unmatch -- " aspas(arquivo) " > /dev/null 2>&1") != 0 && system(pre "check-ignore -q -- " aspas(arquivo) " > /dev/null 2>&1") == 0)
+  }
+  return fora_git
+}
 # linha-citada-defasada: a tarefa pendente que cita `arquivo:N` de arquivo mudado depois do plano. Uma
-# linha por tarefa, com ate 3 citacoes e o total.
-function confere_linhas_citadas(i,   resto, s, f, n, lista, ja) {
+# linha por tarefa, com ate 3 citacoes e o total. Plano fora do git: um AVISO so por plano, sem comparar.
+function confere_linhas_citadas(i,   resto, s, f, n, lista, ja, sem_git) {
   resto = textotarefa[i]
   n = 0; lista = ""
   while (match(resto, /[A-Za-z0-9_.\/-]+:[0-9]+/)) {
@@ -583,9 +593,15 @@ function confere_linhas_citadas(i,   resto, s, f, n, lista, ja) {
     f = s
     sub(/:[0-9]+$/, "", f)
     sub(/^(\.\/)+/, "", f)
-    if (s in ja || f !~ /[.\/]/ || f ~ /^\// || !mudou_depois_do_plano(f)) continue
+    if (s in ja || f !~ /[.\/]/ || f ~ /^\//) continue
+    if (plano_fora_do_git()) { sem_git = 1; continue }
+    if (!mudou_depois_do_plano(f)) continue
     ja[s] = 1
     if (++n <= 3) lista = lista (lista == "" ? "" : ", ") s
+  }
+  if (sem_git && !avisou_sem_git) {
+    avisou_sem_git = 1
+    aviso_classe("linha-citada-defasada", "linha citada não conferida: o plano não está no git")
   }
   if (n > 0)
     aviso_classe("linha-citada-defasada", tid[i] ": cita linha de arquivo que mudou depois do último commit do plano: " lista (n > 3 ? " (" n " no total)" : "") "; cite o texto, não o número")
@@ -779,7 +795,7 @@ BEGIN {
   }
   close(base "/spec/trava.txt")
   semcat = 0
-  navisos = 0; viu_commit = 0; commit_plano = ""
+  navisos = 0; viu_commit = 0; commit_plano = ""; viu_fora = 0; avisou_sem_git = 0
   if (catalogo != "") {
     while ((getline tl < catalogo) > 0)
       if (tl ~ /^### /) classes[trim(substr(tl, 5))] = 1

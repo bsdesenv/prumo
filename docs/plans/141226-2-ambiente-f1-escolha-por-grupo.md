@@ -350,7 +350,7 @@ justificativa: os contratos Destinos e MapaTarefas e o gabarito de igualdade abr
 - executor: pleno
 - decidir: pergunta: o mapa só completa o que a mensagem não traz (as duas fontes somadas) | com mensagem neutra o mapa é a única fonte
 
-### T-2109 — A linha citada e o pode-sair com o plano fora do git [pendente]
+### T-2109 — A linha citada e o pode-sair com o plano fora do git [concluida]
 - refs: AC-2111
 - depende: -
 - escreve: pecas/scripts/verificar-plano.sh, pecas/scripts/verificar.test.sh, pecas/scripts/frentes/pode-sair.sh, pecas/scripts/frentes/frentes.test.sh

@@ -1353,6 +1353,29 @@ cod=$?
 confere pode-sair-titulo-abaixo-da-tag 0 "$cod"
 nao_contem pode-sair-titulo-abaixo-da-tag "sem tag" "$saida"
 
+# ---- pode-sair-fora-do-git: o plano ignorado e nunca commitado sai lido da árvore, com o aviso (AC-2111) ----
+R=$T/ps-fora-git
+novo_repo "$R" Ana
+printf 'docs/plans/\n' > "$R/.gitignore"
+printf '# Changelog\n\n## Não lançado\n\n- teste\n' > "$R/CHANGELOG.md"
+commitar "$R" "base"
+plano_pode "$R" 1 "sim — pronto para a versão"
+origin_de "$R"
+saida=$(pode_sair "$R")
+cod=$?
+confere pode-sair-fora-do-git 0 "$cod"
+contem pode-sair-fora-do-git "$P: sim — pronto para a versão" "$saida"
+contem pode-sair-fora-do-git "$P: mudança desde a tag não conferida: o plano não está no git" "$saida"
+
+# ---- pode-sair-parado-rastreado: o plano rastreado e parado desde a tag segue pulado (AC-2111) ----
+R=$T/ps-parado
+montar_pode "$R" 1 "não — falta o teste de fumaça"
+git -C "$R" tag v1.4.1
+saida=$(pode_sair "$R")
+cod=$?
+confere pode-sair-parado-rastreado 0 "$cod"
+nao_contem pode-sair-parado-rastreado "$P:" "$saida"
+
 # ---- pode-sair-titulo-acima-da-tag: título novo sem tag acima da maior recusa; v1.10.0 é maior que v1.4.1 ----
 R=$T/ps-titulo-acima
 montar_tag "$R" v1.5.0 v1.10.0 v1.1.0

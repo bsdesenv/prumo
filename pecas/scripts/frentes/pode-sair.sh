@@ -15,8 +15,9 @@
 # A frente 0 está concluída quando nenhuma tarefa dela está fora de `concluida`: as tarefas da frente 0
 # vêm do `--dados`, e o status, do `[status]` do título de cada `### T-NNN` do próprio plano (o `--dados`
 # não o traz). Sem tarefa da frente 0, conta como concluída. Entram todos os planos abertos (proposto ou
-# em execução, inclusive o inválido em conflito ou esperando `depois:`). O plano ignorado pelo git não
-# tem linha de decisão, e o `prompts --conferir` dele sai 0 (fora do git). O README velho não recusa: o
+# em execução, inclusive o inválido em conflito ou esperando `depois:`). O plano fora do git (ignorado e
+# nunca commitado) tem a linha lida da árvore, com o aviso de que a mudança desde a tag não foi conferida;
+# e o `prompts --conferir` dele sai 0 (fora do git). O README velho não recusa: o
 # `--so-prompts` não o confere (D20).
 #
 # Portabilidade (Linux e macOS): POSIX sh e awk, LC_ALL=C, sem `sed -i`, sem `readlink -f`, sem `jq`,
@@ -63,6 +64,13 @@ else
   intervalo=HEAD
 fi
 
+# plano_fora_do_git <rel>: o plano não está no git: não rastreado (`ls-files --error-unmatch` falha) E ignorado
+# (`check-ignore` casa). Falha genérica do git (fora de um repositório, por exemplo) não conta.
+plano_fora_do_git() {
+  git -C "$RAIZ" ls-files --error-unmatch -- "$1" > /dev/null 2>&1 && return 1
+  git -C "$RAIZ" check-ignore -q -- "$1" 2> /dev/null
+}
+
 # Os planos (docs/plans e spec/features, os que têm bloco plano), na ordem do glob.
 for f in "$RAIZ"/docs/plans/*.md "$RAIZ"/spec/features/*.md; do
   [ -f "$f" ] || continue
@@ -86,9 +94,12 @@ for f in "$RAIZ"/docs/plans/*.md "$RAIZ"/spec/features/*.md; do
   [ "$(printf '%s\n' "$dados" | awk -F'\t' '$1 == "aberto" { print $2 }')" = sim ] || continue
   devs=$(printf '%s\n' "$dados" | awk -F'\t' '$1 == "devs" { print $2 }')
 
-  # A linha de decisão, só se o plano tem commit no intervalo (o plano e a pasta dele).
+  # A linha de decisão, só se o plano tem commit no intervalo (o plano e a pasta dele), ou se ele está fora do
+  # git (AC-2111): aí a linha sai da árvore, com o aviso de que a mudança desde a tag não foi conferida.
   com=$(git -C "$RAIZ" log -1 --format=%H "$intervalo" -- "$rel" "$pasta" 2> /dev/null)
-  if [ -n "$com" ]; then
+  fora=0
+  if [ -z "$com" ] && plano_fora_do_git "$rel"; then fora=1; fi
+  if [ -n "$com" ] || [ "$fora" -eq 1 ]; then
     linha=$(awk '/^(> *)?pode sair:/ { sub(/^(> *)?pode sair:[ \t]*/, ""); sub(/[ \t\r]+$/, ""); print; exit }' "$f")
     if [ -z "$linha" ]; then
       recusa "$nome: falta a linha pode sair"
@@ -101,6 +112,9 @@ for f in "$RAIZ"/docs/plans/*.md "$RAIZ"/spec/features/*.md; do
         printf '%s\n' "$nome: $dec" >> "$SAIDA"
       fi
       [ "$dec" = sim ] || FALHOU=1
+    fi
+    if [ "$fora" -eq 1 ]; then
+      printf '%s\n' "$nome: mudança desde a tag não conferida: o plano não está no git" >> "$SAIDA"
     fi
   fi
 
