@@ -1,0 +1,10 @@
+{
+ "git": {
+  "ignorar": "nao",
+  "versionar": "ambos",
+  "trava": true
+ },
+ "porta": "clone",
+ "versao": "<versao>",
+ "atualizado_em": "<data>"
+}

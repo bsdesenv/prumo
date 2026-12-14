@@ -1,0 +1,7 @@
+spec/
+.claude
+.opencode
+CLAUDE.md
+AGENTS.md
+.mcp.json
+opencode.json

@@ -256,7 +256,7 @@ justificativa: os contratos Destinos e MapaTarefas e o gabarito de igualdade abr
 - verifica: python3 tests/destinos.test.py && python3 tests/manifesto.test.py
 - executor: mecanico
 
-### T-2101 — O gabarito de igualdade com o código de hoje [pendente]
+### T-2101 — O gabarito de igualdade com o código de hoje [concluida]
 - refs: AC-2101
 - depende: -
 - escreve: tests/igualdade-escolhas.test.py, tests/fixtures/igualdade/

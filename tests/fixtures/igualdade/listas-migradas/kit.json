@@ -1,0 +1,16 @@
+{
+ "git": {
+  "ignorar": "maquina",
+  "trava": true,
+  "versionar": "nenhum",
+  "liberar": [
+   "CLAUDE.md"
+  ],
+  "naoversionar": [
+   "notas/"
+  ]
+ },
+ "porta": "clone",
+ "versao": "<versao>",
+ "atualizado_em": "<data>"
+}
