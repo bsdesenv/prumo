@@ -42,6 +42,7 @@ import os
 
 from instalador import acoes as acoes_mod
 from instalador import modelos as modelos_mod
+from instalador import destinos as destinos_mod
 from instalador.respostas import HOOKS_PATH, PADRAO_MODELO, kit_json_path, ler_kit_json
 from instalador.respostas import git as _git
 
@@ -397,7 +398,11 @@ def planejar(ctx, opcoes):
     if na_raiz:
         code, rel = _git(proj, "rev-parse", "--git-path", "info/exclude")
         if code == 0 and rel:
-            for c in caminhos:
+            # o exclude leva as listas do manifesto e as linhas que o destinos.py escreve (todas_as_linhas dos
+            # grupos do manifesto, ou GRUPOS_PADRAO); só a linha exata, e cada texto uma vez
+            todas = destinos_mod.todas_as_linhas(man.get("grupos") or destinos_mod.GRUPOS_PADRAO)
+            do_exclude = caminhos + [c for c in todas if c not in caminhos]
+            for c in do_exclude:
                 if c in linhas_de(rel):
                     acoes.append({"tipo": "linha-fora", "arquivo": rel, "texto": c})
 

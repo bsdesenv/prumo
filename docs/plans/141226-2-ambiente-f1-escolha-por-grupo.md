@@ -399,7 +399,7 @@ justificativa: os contratos Destinos e MapaTarefas e o gabarito de igualdade abr
 - verifica: python3 tests/escolhas.test.py && python3 tests/atualizar-caracterizacao.test.py
 - executor: mecanico
 
-### T-2113 — O remover tira as linhas do destino [pendente]
+### T-2113 — O remover tira as linhas do destino [concluida]
 - refs: AC-2105
 - depende: T-2100
 - escreve: instalador/remocao.py, tests/remocao.test.py

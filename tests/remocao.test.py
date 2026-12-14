@@ -162,8 +162,8 @@ def montar(base):
     escrever(os.path.join(proj, "cheio.txt"), "preenchido\n")
     os.makedirs(os.path.join(proj, "spec/vazia"))
     escrever(os.path.join(proj, "spec/comconteudo/do-usuario.txt"), "fica\n")
-    escrever(os.path.join(proj, ".gitignore"), "docs/\nspec/\nlinha-alheia\n")
-    escrever(os.path.join(proj, ".git/info/exclude"), "spec/\n.claude\n")
+    escrever(os.path.join(proj, ".gitignore"), "docs/\nspec/\nlinha-alheia\ndocs/plans/\n")
+    escrever(os.path.join(proj, ".git/info/exclude"), "spec/\n.claude\ndocs/plans/\nspec/estado.md\ndocs/plans/meu/\n")
     git(proj, "add", "-A")
     git(proj, "commit", "-q", "-m", "projeto")
     escrever(os.path.join(proj, "spec/_fontes/kit.json"),
@@ -219,9 +219,11 @@ def main():
         conferir("core.hooksPath do kit entra em desconfig",
                  len(desconfig) == 1 and desconfig[0]["valor"] == "spec/_fontes/hooks")
         gitignore = [a for a in planejadas if a["tipo"] == "linha-fora" and a["arquivo"] == ".gitignore"]
-        conferir("linha-fora do .gitignore: as duas que estão lá", len(gitignore) == 2)
+        conferir("linha-fora do .gitignore: as duas que estão lá, e a docs/plans/ não é tirada",
+                 len(gitignore) == 2 and "docs/plans/" not in [a["texto"] for a in gitignore])
         exclude = [a for a in planejadas if a["tipo"] == "linha-fora" and a["arquivo"] != ".gitignore"]
-        conferir("linha-fora do exclude: as duas que estão lá", len(exclude) == 2)
+        conferir("linha-fora do exclude: spec/, .claude, docs/plans/ e spec/estado.md; a docs/plans/meu/ fica",
+                 sorted(a["texto"] for a in exclude) == sorted([".claude", "docs/plans/", "spec/", "spec/estado.md"]))
 
         # --- aplicar e conferir o chão ---
         resultado = acoes.executar(planejadas, proj)
@@ -236,8 +238,10 @@ def main():
         conferir("linha alheia fica no .gitignore",
                  "linha-alheia" in open(os.path.join(proj, ".gitignore"), encoding="utf-8").read()
                  and "spec/" not in open(os.path.join(proj, ".gitignore"), encoding="utf-8").read())
-        conferir("o exclude perde as linhas do kit",
-                 open(os.path.join(proj, ".git/info/exclude"), encoding="utf-8").read() == "")
+        conferir("o exclude perde as linhas do kit, e a parecida do dev fica",
+                 open(os.path.join(proj, ".git/info/exclude"), encoding="utf-8").read() == "docs/plans/meu/\n")
+        conferir("o .gitignore mantém docs/plans/: as linhas do destinos não entram nele",
+                 "docs/plans/\n" in open(os.path.join(proj, ".gitignore"), encoding="utf-8").read())
         conferir("pasta vazia sai", not os.path.exists(os.path.join(proj, "spec/vazia")))
         _, hooks = remocao._git(proj, "config", "--get", "core.hooksPath")
         conferir("core.hooksPath volta vazio", hooks == "")
