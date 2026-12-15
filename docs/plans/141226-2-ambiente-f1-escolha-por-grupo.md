@@ -438,7 +438,8 @@ No fim da fase:
 | Item | Destino | Prova que fecha |
 |---|---|---|
 | A igualdade nos três sistemas (Linux, macOS, Windows) | Fecho, item 2 | as duas rodadas do CI verdes |
-| A instalação pela porta npm | Fecho, item 4 | o git status limpo no projeto de prova |
+
+Conferido: a instalação pela porta npm (15/12/2026, em 351ad8e): `npm pack --ignore-scripts=false` (a máquina tem `ignore-scripts=true`, que pula o `prepack` e deixa o histórico velho no pacote, e aí o instalar recusa como `kit-sujo`), depois `npx --package=<tgz> prumo instalar --recomendado --ambiente maquina` num repositório novo: saída 0, `git status --short --untracked-files=all` vazio, e o `kit.json` com os quatro grupos em `maquina`, o `fora` com os oito caminhos e `mensagem` `neutra`.
 
 ## Comunicados
 
@@ -449,7 +450,7 @@ Fecho da F1 (15/12/2026, etapa 4, T-2114 no commit 9e29fb1):
 - Portão `sh testar.sh` numa worktree limpa em 9e29fb1: 111 verdes, 2 vermelhos (`tests/codificacao.test.py`, `tests/indice-planos.test.py`), os dois do plano 141226-3 commitado por outra sessão em 889293f (6 `open()` sem encoding em `docs/plans/141226-3-o-leitor-unico-do-shell/provas/`, e o plano sem linha no índice). Sem os arquivos do 141226-3, os dois saem verdes (0 `open()` sem encoding; 253 passaram, 0 falharam).
 - `ci: não enviado (9e29fb1)`, de `frentes.sh ci --fechar`: o branch `desenv` está 25 commits à frente do `origin/desenv`, e o push e as duas rodadas do CI (Fecho, item 2) ficam com o dono.
 - `python3 pecas/claude/medir-consumo.py`, Claude Code, histórico inteiro: 15169 chamadas, US$ 968.88; delegação 74.8% (meta 50%); lote 81.9% de respostas com uma ferramenta (meta abaixo de 60%, violada; etapa 87.9%); retrabalho 35.8% (64/179); custo por entrega US$ 5.41.
-- A instalação pela porta npm (Fecho, item 4) não rodou nesta etapa: segue em NÃO CONFERIDO.
+- A instalação pela porta npm (Fecho, item 4): conferida, a prova está na linha Conferido do NÃO CONFERIDO.
 
 ## Conferência
 
