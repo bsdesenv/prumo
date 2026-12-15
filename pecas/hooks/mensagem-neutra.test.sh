@@ -182,6 +182,19 @@ MENSAGEM_OK="motivo com dez letras" git -C "$tmp/n4" commit -q -m "feat: T-100 x
 dizer "MENSAGEM_OK sem registro diz por que" "nao foi gravado"
 mudar "$N1" a.txt
 MENSAGEM_OK="motivo com dez letras" git -C "$N1" commit -q -m "feat: x" -m "Spec-OK: motivo com dez letras" 2>"$tmp/err"; conferir "MENSAGEM_OK passa com trailer Spec-OK no texto (a guarda so olha a marca)" 0 $?
+# Motivo so de espacos: aparado fica vazio, recusa e nada grava. Espaco na borda nao conta para o minimo.
+novo_repo n7 neutra
+mudar "$tmp/n7" a.txt
+MENSAGEM_OK="          " git -C "$tmp/n7" commit -q -m "feat: T-100 x" 2>"$tmp/err"; conferir "MENSAGEM_OK com 10 espacos recusa" 1 $?
+if grep -q MENSAGEM_OK "$tmp/n7/.git/prumo/escapes" 2>/dev/null; then falha "MENSAGEM_OK de espacos nao grava" "registro gravado"; else ok "MENSAGEM_OK de espacos nao grava"; fi
+novo_repo n8 neutra
+mudar "$tmp/n8" a.txt
+MENSAGEM_OK="    123456789    " git -C "$tmp/n8" commit -q -m "feat: T-100 x" 2>"$tmp/err"; conferir "MENSAGEM_OK de 9 letras com espacos nas bordas recusa" 1 $?
+novo_repo n9 neutra
+mudar "$tmp/n9" a.txt
+MENSAGEM_OK="   motivo com dez letras   " git -C "$tmp/n9" commit -q -m "feat: T-100 x" 2>"$tmp/err"; conferir "MENSAGEM_OK com 10 letras e espacos nas bordas passa" 0 $?
+T=$(printf '\t')
+if grep -q "${T}motivo com dez letras\$" "$tmp/n9/.git/prumo/escapes" 2>/dev/null; then ok "MENSAGEM_OK grava o motivo aparado"; else falha "MENSAGEM_OK grava o motivo aparado" "registro sem o aparado"; fi
 
 echo "== mensagem neutra: escape SPEC_OK no spec-acompanha"
 novo_repo n5 neutra
@@ -200,6 +213,10 @@ printf 'x\n' >"$tmp/n6/.git/prumo"
 mudar "$tmp/n6" lib/x.txt
 SPEC_OK="motivo com dez letras" git -C "$tmp/n6" commit -q -m "feat: x" 2>"$tmp/err"; conferir "SPEC_OK sem poder gravar recusa" 1 $?
 dizer "SPEC_OK sem registro diz por que" "SPEC_OK nao foi gravado"
+novo_repo n10 neutra
+mudar "$tmp/n10" lib/x.txt
+SPEC_OK="          " git -C "$tmp/n10" commit -q -m "feat: x" 2>"$tmp/err"; conferir "SPEC_OK com 10 espacos recusa" 1 $?
+if grep -q SPEC_OK "$tmp/n10/.git/prumo/escapes" 2>/dev/null; then falha "SPEC_OK de espacos nao grava" "registro gravado"; else ok "SPEC_OK de espacos nao grava"; fi
 
 echo "== kit ou sem a chave: como hoje"
 novo_repo k1 kit

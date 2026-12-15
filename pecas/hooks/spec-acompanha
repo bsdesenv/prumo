@@ -201,8 +201,12 @@ done
 MOTIVO_CURTO=0
 if [ "$NEUTRA" -eq 1 ]; then
   if [ -n "${SPEC_OK:-}" ]; then
-    if [ "${#SPEC_OK}" -ge "$MOTIVO_MINIMO" ]; then
-      registrar_escape SPEC_OK "$SPEC_OK" || {
+    # Motivo aparado: espaco nas bordas nao conta, e o que se grava e o aparado.
+    APARADO="$SPEC_OK"
+    APARADO="${APARADO#"${APARADO%%[![:space:]]*}"}"
+    APARADO="${APARADO%"${APARADO##*[![:space:]]}"}"
+    if [ "${#APARADO}" -ge "$MOTIVO_MINIMO" ]; then
+      registrar_escape SPEC_OK "$APARADO" || {
         echo "spec-acompanha: SPEC_OK nao foi gravado em prumo/escapes do repositorio; sem o registro, o commit nao passa." >&2
         exit 1
       }

@@ -101,11 +101,15 @@ if [ "$NEUTRA" -eq 1 ]; then
         echo "  Se a marca precisa ficar: MENSAGEM_OK=\"<motivo, 10 caracteres ou mais>\" git commit ..." >&2
         exit 1
       fi
-      if [ "${#MENSAGEM_OK}" -lt 10 ]; then
-        echo "commit-msg: MENSAGEM_OK com motivo curto: tem ${#MENSAGEM_OK} caracteres e o minimo e 10. Diga por que a marca fica." >&2
+      # Motivo aparado: espaco nas bordas nao conta, e o que se grava e o aparado.
+      APARADO="$MENSAGEM_OK"
+      APARADO="${APARADO#"${APARADO%%[![:space:]]*}"}"
+      APARADO="${APARADO%"${APARADO##*[![:space:]]}"}"
+      if [ "${#APARADO}" -lt 10 ]; then
+        echo "commit-msg: MENSAGEM_OK com motivo curto: tem ${#APARADO} caracteres e o minimo e 10. Diga por que a marca fica." >&2
         exit 1
       fi
-      registrar_escape MENSAGEM_OK "$MENSAGEM_OK" || {
+      registrar_escape MENSAGEM_OK "$APARADO" || {
         echo "commit-msg: MENSAGEM_OK nao foi gravado em prumo/escapes do repositorio; sem o registro, o commit nao passa." >&2
         exit 1
       }
