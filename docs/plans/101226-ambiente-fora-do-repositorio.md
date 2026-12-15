@@ -2,7 +2,7 @@
 
 > 10/12/2026 · kit `prumo` · parecer · status: decidido em 14/12/2026: aprovado pelo dono ("vamos implementar"); a F1 é o plano 141226-2-ambiente-f1-escolha-por-grupo · devs: 1 ·
 > Nasce dos pedidos do dono em 10/12/2026: os planos do kit não devem ficar no repositório público; quem instala o prumo num projeto da instituição (GitLab, GitHub, Bitbucket, Gitea, servidor próprio: qualquer forja) pode não querer nada do ambiente lá e versioná-lo num repositório privado à parte, inclusive com dois devs em frentes; e a escolha é por projeto, flexível, numa tela de linguagem clara. O dono pediu análise de engenheiro de framework de SDD e juízes Opus em tudo que for proposto.
-> depois: 091226-qualidade-estrutural (pedido do dono em 10/12/2026: ele mexe no instalador, no atualizar e no remover, que a F1 também toca; os planos das fases se escrevem e conferem as linhas citadas depois que ele fechar) ·
+> depois: 091226-qualidade-estrutural (pedido do dono em 10/12/2026: ele mexe no instalador, no atualizar e no remover, que a F1 também toca; os planos das fases se escrevem e conferem as linhas citadas depois que ele fechar; o 091226 fechou em 13/12/2026, e a espera está cumprida) ·
 > Parecer, sem grafo. Cada fase vira um plano próprio depois da aprovação do dono.
 
 ## Decisões do dono
