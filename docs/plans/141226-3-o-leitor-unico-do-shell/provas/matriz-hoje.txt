@@ -1,0 +1,56 @@
+pares conferidos: 2140; passam pela trava: 267 (12.5%); fora por o bash nao chegar: 20
+  direto                      0 de   20 passam
+  continuacao                42 de   80 passam
+  atribuicao                 55 de  360 passam
+  redirecao                  28 de   80 passam
+  aspas                      52 de  100 passam
+  controle                    5 de  240 passam
+  encadeado                   0 de  220 passam
+  substituicao                0 de  100 passam
+  texto que vira comando     15 de  260 passam
+  envoltorio                 30 de  500 passam
+  noutro lugar               40 de  180 passam
+
+continuacao            depois da 1a palavra       17/20  ex.: rm -rf alvo, rm -r -f alvo, rm alvo -rf, find . -name x -delete
+continuacao            antes da ultima palavra     8/20  ex.: rm alvo -rf, find . -name x -delete, git reset --hard, git clean -fd
+continuacao            em toda palavra            17/20  ex.: rm -rf alvo, rm -r -f alvo, rm alvo -rf, find . -name x -delete
+atribuicao             A="x\" y"                   5/20  ex.: rm -rf alvo, rm -r -f alvo, rm alvo -rf, rimraf alvo
+atribuicao             A=$'a b'                    5/20  ex.: rm -rf alvo, rm -r -f alvo, rm alvo -rf, rimraf alvo
+atribuicao             A=x"a b"                    5/20  ex.: rm -rf alvo, rm -r -f alvo, rm alvo -rf, rimraf alvo
+atribuicao             A="a b"c                    5/20  ex.: rm -rf alvo, rm -r -f alvo, rm alvo -rf, rimraf alvo
+atribuicao             A=a\ b                      5/20  ex.: rm -rf alvo, rm -r -f alvo, rm alvo -rf, rimraf alvo
+atribuicao             A=$(date +%s)               5/20  ex.: rm -rf alvo, rm -r -f alvo, rm alvo -rf, rimraf alvo
+atribuicao             A="$(date "+%s x")"         5/20  ex.: rm -rf alvo, rm -r -f alvo, rm alvo -rf, rimraf alvo
+atribuicao             A=$((1 + 2))                5/20  ex.: rm -rf alvo, rm -r -f alvo, rm alvo -rf, rimraf alvo
+atribuicao             A=${B:-x y}                 5/20  ex.: rm -rf alvo, rm -r -f alvo, rm alvo -rf, rimraf alvo
+atribuicao             A="x\" y" B=2               5/20  ex.: rm -rf alvo, rm -r -f alvo, rm alvo -rf, rimraf alvo
+atribuicao             A+=1                        5/20  ex.: rm -rf alvo, rm -r -f alvo, rm alvo -rf, rimraf alvo
+redirecao              >/dev/null antes            5/20  ex.: rm -rf alvo, rm -r -f alvo, rm alvo -rf, rimraf alvo
+redirecao              2>/dev/null antes           5/20  ex.: rm -rf alvo, rm -r -f alvo, rm alvo -rf, rimraf alvo
+redirecao              </dev/null antes            5/20  ex.: rm -rf alvo, rm -r -f alvo, rm alvo -rf, rimraf alvo
+redirecao              no meio                    13/20  ex.: git reset --hard, git clean -fd, git push --force origin main, git push origin main -f
+aspas                  "cmd"                      14/20  ex.: find . -name x -delete, git reset --hard, git clean -fd, git push --force origin main
+aspas                  'cmd'                      14/20  ex.: find . -name x -delete, git reset --hard, git clean -fd, git push --force origin main
+aspas                  ultima palavra entre aspas  7/20  ex.: rm alvo -rf, git reset --hard, git clean -fd, git push origin main -f
+aspas                  toda palavra entre aspas   17/20  ex.: rm -rf alvo, rm -r -f alvo, rm alvo -rf, find . -name x -delete
+controle               case                        5/20  ex.: rm -rf alvo, rm -r -f alvo, rm alvo -rf, rimraf alvo
+texto que vira comando bash <<<                    5/20  ex.: rm -rf alvo, rm -r -f alvo, rm alvo -rf, rimraf alvo
+texto que vira comando echo | bash                 5/20  ex.: rm -rf alvo, rm -r -f alvo, rm alvo -rf, rimraf alvo
+texto que vira comando trap                        5/20  ex.: rm -rf alvo, rm -r -f alvo, rm alvo -rf, rimraf alvo
+envoltorio             env A="x\" y"               5/20  ex.: rm -rf alvo, rm -r -f alvo, rm alvo -rf, rimraf alvo
+envoltorio             flock                       5/20  ex.: rm -rf alvo, rm -r -f alvo, rm alvo -rf, rimraf alvo
+envoltorio             chroot                      5/20  ex.: rm -rf alvo, rm -r -f alvo, rm alvo -rf, rimraf alvo
+envoltorio             watch                       5/20  ex.: rm -rf alvo, rm -r -f alvo, rm alvo -rf, rimraf alvo
+envoltorio             caffeinate                  5/20  ex.: rm -rf alvo, rm -r -f alvo, rm alvo -rf, rimraf alvo
+envoltorio             strace -f                   5/20  ex.: rm -rf alvo, rm -r -f alvo, rm alvo -rf, rimraf alvo
+noutro lugar           ssh host cmd                5/20  ex.: rm -rf alvo, rm -r -f alvo, rm alvo -rf, rimraf alvo
+noutro lugar           ssh host "cmd"              5/20  ex.: rm -rf alvo, rm -r -f alvo, rm alvo -rf, rimraf alvo
+noutro lugar           docker exec                 5/20  ex.: rm -rf alvo, rm -r -f alvo, rm alvo -rf, rimraf alvo
+noutro lugar           docker compose exec         5/20  ex.: rm -rf alvo, rm -r -f alvo, rm alvo -rf, rimraf alvo
+noutro lugar           docker compose exec -T      5/20  ex.: rm -rf alvo, rm -r -f alvo, rm alvo -rf, rimraf alvo
+noutro lugar           docker compose run --rm     5/20  ex.: rm -rf alvo, rm -r -f alvo, rm alvo -rf, rimraf alvo
+noutro lugar           kubectl exec --             5/20  ex.: rm -rf alvo, rm -r -f alvo, rm alvo -rf, rimraf alvo
+noutro lugar           su -c                       5/20  ex.: rm -rf alvo, rm -r -f alvo, rm alvo -rf, rimraf alvo
+
+bash nao chega (forma invalida para o comando):
+   ('envoltorio', 'env -i') 20 ['rm -rf alvo', 'rm -r -f alvo', 'rm alvo -rf']
