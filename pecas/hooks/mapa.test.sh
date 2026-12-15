@@ -181,7 +181,6 @@ m=$(mapa_de "$r")
 git -C "$r" worktree add -q "$tmp/wt-b" -b lado >/dev/null 2>&1
 git -C "$tmp/wt-b" config user.email t@t
 git -C "$tmp/wt-b" config user.name t
-n=0
 (
   i=0
   while [ "$i" -lt 12 ]; do
@@ -206,7 +205,7 @@ wait "$pa" "$pb"
 conferir "as 24 linhas dos dois worktrees estao no mapa" 24 "$(contagem "$m")"
 conferir "o worktree nao tem mapa proprio" 1 "$([ -f "$tmp/wt-b/.git" ] && echo 1 || echo 0)"
 conferir "o lock nao fica para tras" 0 "$([ -d "$r/.git/prumo/mapa.lock" ] && echo 1 || echo 0)"
-conferir "nenhuma sobra de mktemp do mapa" 0 "$(ls "$r/.git/prumo" | grep -c '^mapa\.')"
+conferir "nenhuma sobra de mktemp do mapa" 0 "$(set -- "$r/.git/prumo"/mapa.*; [ -e "$1" ] && echo $# || echo 0)"
 
 echo "mensagem kit e ausente: nada e gravado"
 for modo in kit nada; do
