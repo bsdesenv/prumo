@@ -57,6 +57,11 @@ roda() {
   sh "$r/testar.sh" "$@" > "$s" 2>&1
 }
 
+# sem_tempo ARQ: a saída sem o tempo do resumo verde ("em Ts"), para comparar o resto byte a byte
+sem_tempo() {
+  sed -E 's/^(testar: [0-9]+ harnesses verdes) em [0-9]+s$/\1/' "$1"
+}
+
 V=$TMP/verde
 base "$V"
 cat > "$V/verde.test.sh" <<'EOF'
@@ -90,7 +95,7 @@ roda "$V" "$TMP/s1"; c=$?
 cat > "$TMP/e1" <<'EOF'
 testar: 3 harnesses verdes
 EOF
-if [ "$c" -eq 0 ] && cmp -s "$TMP/s1" "$TMP/e1"; then r=0; else r=1; fi
+if [ "$c" -eq 0 ] && sem_tempo "$TMP/s1" | cmp -s - "$TMP/e1" && grep -qE '^testar: 3 harnesses verdes em [0-9]+s$' "$TMP/s1"; then r=0; else r=1; fi
 confere "verde sem -v: só o resumo" "$r" "$TMP/s1"
 
 # 2. rodada vermelha sem -v: a falha como hoje, com o código de saída
@@ -113,7 +118,7 @@ ok     verde2.test.sh: verde2: 2 casos
 ok     manutencao/verificar-versao.sh: versao: v9.9.9 confere
 testar: 3 harnesses verdes
 EOF
-if [ "$c" -eq 0 ] && cmp -s "$TMP/s3" "$TMP/e3"; then r=0; else r=1; fi
+if [ "$c" -eq 0 ] && sem_tempo "$TMP/s3" | cmp -s - "$TMP/e3" && grep -qE '^testar: 3 harnesses verdes em [0-9]+s$' "$TMP/s3"; then r=0; else r=1; fi
 confere "verde com -v: saída de hoje" "$r" "$TMP/s3"
 
 # 4. rodada vermelha com -v: a saída de hoje, com o código na linha FALHA
@@ -185,8 +190,88 @@ EOF
 if [ "$c" -eq 1 ] && cmp -s "$TMP/s7" "$TMP/e7"; then r=0; else r=1; fi
 confere "saiu 3 com saída: código 3 e as linhas de hoje" "$r" "$TMP/s7"
 
+# 8. dois caminhos que o nome derivado por tr '/' '_' confundia (x/y_z e x_y/z): a falha não sai verde. O
+# verde dorme, para gravar por último se os dois dividirem o arquivo de saída.
+C=$TMP/colisao
+base "$C"
+mkdir -p "$C/x" "$C/x_y"
+cat > "$C/x/y_z.test.sh" <<'EOF'
+#!/bin/sh
+echo "FALHA colide"
+exit 1
+EOF
+cat > "$C/x_y/z.test.sh" <<'EOF'
+#!/bin/sh
+sleep 1
+echo "z verde"
+EOF
+roda "$C" "$TMP/s8"; c=$?
+cat > "$TMP/e8" <<'EOF'
+FALHA  x/y_z.test.sh (código 1)
+     ! FALHA colide
+       FALHA colide
+testar: 2 verdes, falharam: x/y_z.test.sh
+EOF
+if [ "$c" -eq 1 ] && cmp -s "$TMP/s8" "$TMP/e8"; then r=0; else r=1; fi
+confere "caminhos x/y_z e x_y/z não colidem: a falha sai vermelha" "$r" "$TMP/s8"
+
+# 9. caminhos com aspa simples, espaço no meio e barra invertida chegam intactos ao runner, na ordem da lista
+N=$TMP/estranho
+base "$N"
+cat > "$N/a b.test.sh" <<'EOF'
+#!/bin/sh
+echo "a: 1 caso"
+EOF
+cat > "$N/back\slash.test.sh" <<'EOF'
+#!/bin/sh
+echo "back: 1 caso"
+EOF
+cat > "$N/fail's name.test.sh" <<'EOF'
+#!/bin/sh
+echo "FALHA fail"
+exit 1
+EOF
+cat > "$N/it's ok.test.sh" <<'EOF'
+#!/bin/sh
+echo "it: 1 caso"
+EOF
+roda "$N" "$TMP/s9" -v; c=$?
+cat > "$TMP/e9" <<'EOF'
+ok     a b.test.sh: a: 1 caso
+ok     back\slash.test.sh: back: 1 caso
+FALHA  fail's name.test.sh (código 1)
+     ! FALHA fail
+       FALHA fail
+ok     it's ok.test.sh: it: 1 caso
+ok     manutencao/verificar-versao.sh: versao: v9.9.9 confere
+testar: 4 verdes, falharam: fail's name.test.sh
+EOF
+if [ "$c" -eq 1 ] && cmp -s "$TMP/s9" "$TMP/e9"; then r=0; else r=1; fi
+confere "aspa, espaço e barra invertida no caminho: intactos, na ordem da lista" "$r" "$TMP/s9"
+
+# 10. runner morto antes de gravar o código (o harness mata o processo que o recolhe): "não rodou", conta como
+# falha e nenhum ruído de número ilegal. A linha do xargs sobre o sinal sai no stderr e varia de xargs para xargs.
+D=$TMP/morreu
+base "$D"
+cat > "$D/matador.test.sh" <<'EOF'
+#!/bin/sh
+echo "caso 1 ok"
+kill -9 $PPID
+sleep 1
+EOF
+roda "$D" "$TMP/s10"; c=$?
+if grep -q -i 'illegal\|integer expression' "$TMP/s10"; then ruido=1; else ruido=0; fi
+grep -v -i 'xargs' "$TMP/s10" > "$TMP/s10b"
+cat > "$TMP/e10" <<'EOF'
+FALHA  matador.test.sh (não rodou)
+       caso 1 ok
+testar: 1 verdes, falharam: matador.test.sh
+EOF
+if [ "$c" -eq 1 ] && [ "$ruido" -eq 0 ] && cmp -s "$TMP/s10b" "$TMP/e10"; then r=0; else r=1; fi
+confere "runner morto sem código: (não rodou), falha e sem ruído" "$r" "$TMP/s10"
+
 if [ "$falhas" -eq 0 ]; then
-  echo "testar-saida: 7 casos verdes"
+  echo "testar-saida: 10 casos verdes"
   exit 0
 fi
 echo "testar-saida: $falhas caso(s) falharam"

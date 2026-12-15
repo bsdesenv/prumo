@@ -114,19 +114,38 @@ conferir "o embutido caro fica negado (Agent(claude) no deny)" 1 "$(cat "$T/n")"
 conferir "o diagnóstico logo depois da instalação não acusa cópia direta fora de dia" 0 \
   "$(grep -cE '^ *(falta|defasada|editada|modo|merge|fork) ' "$T/diag.out")"
 
-# 3. Os harnesses instalados, cada um pelo interpretador do próprio tipo.
+# 3. Os harnesses instalados, cada um pelo interpretador do próprio tipo. Rodam em paralelo (até 8, ou o que
+# a máquina tiver), cada um com a saída na sua pasta; a conferência sai depois, na ordem da lista.
 cd "$A" || exit 1
-for h in $(find .claude .opencode spec/_fontes -name '*.test.py' -o -name '*.test.sh' -o -name '*.test.mjs' | sort); do
-  case $h in
-    *.py) cmd=python3 ;;
-    *.mjs) cmd=node ;;
-    *) case $(head -1 "$h") in *bash*) cmd=bash ;; *) cmd=sh ;; esac ;;
-  esac
-  $cmd "$h" > "$T/h.out" 2>&1
-  r=$?
+H="$T/instalados"
+mkdir -p "$H"
+find .claude .opencode spec/_fontes -name '*.test.py' -o -name '*.test.sh' -o -name '*.test.mjs' | sort > "$H/lista"
+JOBS=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
+[ "$JOBS" -gt 8 ] && JOBS=8
+[ "$JOBS" -lt 1 ] && JOBS=1
+# A identidade de cada harness é o número da sua linha na lista, que nomeia o .out e o .cod (nome derivado do
+# caminho não é injetivo); o par "número, caminho" segue ao xargs -0.
+cat > "$H/rodar.sh" <<'SH'
+# rodar.sh PASTA N HARNESS: roda o harness pelo interpretador do próprio tipo; saída e código vão à PASTA
+[ $# -ge 3 ] || exit 0
+d=$1; i=$2; h=$3
+case $h in
+  *.py) cmd=python3 ;;
+  *.mjs) cmd=node ;;
+  *) case $(head -1 "$h") in *bash*) cmd=bash ;; *) cmd=sh ;; esac ;;
+esac
+( exec $cmd "$h" ) > "$d/$i.out" 2>&1 < /dev/null
+echo $? > "$d/$i.cod"
+SH
+awk '{ print NR; print }' "$H/lista" | tr '\n' '\0' | xargs -0 -n 2 -P "$JOBS" sh "$H/rodar.sh" "$H"
+i=0
+while IFS= read -r h; do
+  i=$((i + 1))
+  r=$(cat "$H/$i.cod" 2>/dev/null)
+  case $r in '' | *[!0-9]*) r="não rodou" ;; esac
   conferir "harness instalado verde: $h" 0 "$r"
-  [ "$r" -eq 0 ] || tail -5 "$T/h.out" | sed 's/^/       /'
-done
+  [ "$r" = 0 ] || tail -5 "$H/$i.out" 2>/dev/null | sed 's/^/       /'
+done < "$H/lista"
 
 # 4. O miolo das frentes no projeto instalado: a trava-frente com o regra.py no lugar, o frentes.sh prompts
 # num plano de dois devs e o rodapé Plano e Frente que o commit-msg grava. O projeto de dois devs versiona o

@@ -39,23 +39,68 @@ codigo() {
   fi
 }
 
+# Os harnesses rodam em paralelo (até 8, ou o que a máquina tiver), cada um com a saída na sua pasta do
+# temporário. Os resultados saem depois, na ordem da lista, no mesmo formato de antes. Cada harness isola o
+# que usa (repositório descartável, HOME e pasta de mktemp próprios), e o portão não impõe ordem entre eles.
+#
+# A identidade do harness é o número da sua posição na lista (1, 2, ...), que nomeia o .out e o .cod: nome de
+# arquivo derivado do caminho não é injetivo (x/y_z e x_y/z colidiam). A lista sai de git ls-files -z, sem a
+# citação de nome estranho do git, e o par "número, caminho" segue ao xargs -0 (GNU e BSD): aspa, espaço e
+# barra invertida no caminho chegam intactos ao runner. Só o caminho com quebra de linha não é suportado.
+# Os mais longos entram primeiro na fila, para não sobrarem sozinhos na cauda; nome que não existe é ignorado.
+# A fila só muda a ordem de execução: a impressão segue a ordem da lista.
+LONGOS='tests/instalacao.test.sh
+pecas/claude/hooks/safety-net.test.sh
+tests/safety-net-sobras.test.sh
+pecas/opencode/plugins/safety-net.test.mjs'
+INICIO=$(date +%s)
+T=$(mktemp -d) || exit 1
+trap 'rm -rf "$T"' EXIT
+JOBS=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
+[ "$JOBS" -gt 8 ] && JOBS=8
+[ "$JOBS" -lt 1 ] && JOBS=1
+git ls-files -z --cached --others --exclude-standard '*.test.py' '*.test.sh' '*.test.mjs' | tr '\0' '\n' > "$T/lista"
+printf '%s\n' "$LONGOS" > "$T/longos"
+cat > "$T/rodar.sh" <<'SH'
+# rodar.sh PASTA N HARNESS: roda o harness pelo interpretador do próprio tipo; saída e código vão à PASTA,
+# em N.out e N.cod
+[ $# -ge 3 ] || exit 0
+d=$1; i=$2; h=$3
+case $h in
+  *.py) cmd=python3 ;;
+  *.mjs) cmd=node ;;
+  *) case $(head -1 "$h") in *bash*) cmd=bash ;; *) cmd=sh ;; esac ;;
+esac
+# O exec põe o harness no lugar do subshell: a linha "Killed" do shell que o recolhe sai no stderr do
+# xargs, e não na saída do harness.
+( exec $cmd "$h" ) > "$d/$i.out" 2>&1 < /dev/null
+echo $? > "$d/$i.cod"
+SH
+awk 'FILENAME == ARGV[1] { L[++nl] = $0; next }
+  { nome[++n] = $0; num[$0] = n }
+  END {
+    for (i = 1; i <= nl; i++) if (L[i] in num) { print num[L[i]]; print L[i]; feito[L[i]] = 1 }
+    for (i = 1; i <= n; i++) if (!(nome[i] in feito)) { print i; print nome[i] }
+  }' "$T/longos" "$T/lista" | tr '\n' '\0' | xargs -0 -n 2 -P "$JOBS" sh "$T/rodar.sh" "$T"
+
 ok=0
 falhas=""
-for t in $(git ls-files --cached --others --exclude-standard '*.test.py' '*.test.sh' '*.test.mjs'); do
-  case $t in
-    *.py) cmd=python3 ;;
-    *.mjs) cmd=node ;;
-    *) case $(head -1 "$t") in *bash*) cmd=bash ;; *) cmd=sh ;; esac ;;
-  esac
-  saida=$($cmd "$t" 2>&1); cod=$?
-  if [ "$cod" -eq 0 ]; then
+i=0
+while IFS= read -r t; do
+  i=$((i + 1))
+  cod=$(cat "$T/$i.cod" 2>/dev/null)
+  case $cod in '' | *[!0-9]*) cod= ;; esac
+  saida=$(cat "$T/$i.out" 2>/dev/null)
+  if [ "$cod" = 0 ]; then
     ok=$((ok + 1))
     [ "$VERBOSO" -eq 1 ] && printf 'ok     %s: %s\n' "$t" "$(printf '%s\n' "$saida" | grep . | tail -1)"
   else
     falhas="$falhas $t"
+    # Sem código, o runner não chegou ao fim (morto, ou o xargs parou): o harness não rodou até o fim.
+    if [ -z "$cod" ]; then quando=' (não rodou)'; else quando=$(codigo "$cod"); fi
     # Os casos que falharam vêm antes do fim da saída: o harness que segue imprimindo os verdes
     # empurra a falha para fora das últimas linhas.
-    printf 'FALHA  %s%s\n' "$t" "$(codigo "$cod")"
+    printf 'FALHA  %s%s\n' "$t" "$quando"
     if [ -z "$saida" ]; then
       echo "       (saída vazia)"
     else
@@ -63,7 +108,7 @@ for t in $(git ls-files --cached --others --exclude-standard '*.test.py' '*.test
       printf '%s\n' "$saida" | tail -15 | sed 's/^/       /'
     fi
   fi
-done
+done < "$T/lista"
 
 # O portão da versão confere o package.json com as docs que citam prumo@X, o CHANGELOG e a imagem do site.
 # Entre lançamentos, a tag é a própria versão do package.json: pega só divergência de verdade; o publicar
@@ -87,4 +132,4 @@ if [ -n "$falhas" ]; then
   echo "testar: $ok verdes, falharam:$falhas"
   exit 1
 fi
-echo "testar: $ok harnesses verdes"
+echo "testar: $ok harnesses verdes em $(($(date +%s) - INICIO))s"
