@@ -7,7 +7,6 @@ pastas, ignore e a trava. A prova cobre o planejamento, a aplicação pelo execu
 chamada. A mutação (desligar a checagem de blob) deixa o teste vermelho.
 """
 import hashlib
-import importlib
 import json
 import os
 import shutil
@@ -43,6 +42,13 @@ def escrever(caminho, texto):
     os.makedirs(os.path.dirname(caminho), exist_ok=True)
     with open(caminho, "w", encoding="utf-8") as f:
         f.write(texto)
+
+
+def carregar_mutado(caminho, texto):
+    """Executa o texto (mutado, ou o original para desfazer) no namespace do módulo, só na memória: é o que o
+    importlib.reload faz, sem escrever em instalador/remocao.py. O testar.sh roda os harnesses em paralelo, e
+    uma mutação no disco seria lida por outro como a fonte, ou ficaria lá se este processo morresse no meio."""
+    exec(compile(texto, caminho, "exec"), remocao.__dict__)
 
 
 def git(pasta, *args):
@@ -368,14 +374,12 @@ def main():
         try:
             conferir("mutação: o texto do histórico existe para ser tirado", mutado_h.count("or False") == 1
                      and "versoes_da_instancia(inst)]" not in mutado_h and mutado_h != original_h)
-            open(caminho_h, "w", encoding="utf-8").write(mutado_h)
-            importlib.reload(remocao)
+            carregar_mutado(caminho_h, mutado_h)
             sai_m, fica_m = apaga_h(kit_h)
             conferir("mutação: comparando só com o modelo atual, a cópia da v1 vira pendência (vermelho)",
                      not (DE_V1 & sai_m) and DE_V1 <= fica_m)
         finally:
-            open(caminho_h, "w", encoding="utf-8").write(original_h)
-            importlib.reload(remocao)
+            carregar_mutado(caminho_h, original_h)
             sai_v, fica_v = apaga_h(kit_h)
             conferir("mutação desfeita: a cópia da v1 volta a ser do kit (verde)",
                      DE_V1 <= sai_v and not (DE_V1 & fica_v))
@@ -522,16 +526,14 @@ def main():
         mutado_r = original_r.replace("if acoes_mod.settings_sem_kit(cfg_s, ausentes) != cfg_s:", "if False:")
         try:
             conferir("mutação: o texto da reescrita existe para ser tirado", mutado_r != original_r)
-            open(caminho_r, "w", encoding="utf-8").write(mutado_r)
-            importlib.reload(remocao)
+            carregar_mutado(caminho_r, mutado_r)
             acoes_v, _, _ = remocao.planejar(ctx_sem_git(p1), {})
             p1m = proj_de("settings-mutante", dict(pecas_iguais, **{".claude/settings.json": preenchido}))
             acoes_m, _, _ = remocao.planejar(ctx_sem_git(p1m), {})
             conferir("mutação: sem a reescrita, o plano não reescreve nada (vermelho)",
                      not any(a["tipo"] == "reescreve" for a in acoes_m))
         finally:
-            open(caminho_r, "w", encoding="utf-8").write(original_r)
-            importlib.reload(remocao)
+            carregar_mutado(caminho_r, original_r)
             p1v = proj_de("settings-verde", dict(pecas_iguais, **{".claude/settings.json": preenchido}))
             acoes_verde, _, _ = remocao.planejar(ctx_sem_git(p1v), {})
             conferir("mutação desfeita: o plano volta a reescrever o settings.json (verde)",
@@ -543,16 +545,14 @@ def main():
         mutado = original.replace('if b in atualizar.historico(origem_rel):\n            return True',
                                   'if True:\n            return True')
         try:
-            open(caminho, "w", encoding="utf-8").write(mutado)
-            importlib.reload(remocao)
+            carregar_mutado(caminho, mutado)
             vermelho, pend_vermelho, _ = remocao.planejar(ctx, {})
             conferir("mutação: sem a checagem, o editado entra em apaga (vermelho)",
                      any(a["tipo"] == "apaga" and a["destino"] == "spec/_fontes/pasta/b.txt"
                          for a in vermelho)
                      and not any(p["onde"] == "spec/_fontes/pasta/b.txt" for p in pend_vermelho))
         finally:
-            open(caminho, "w", encoding="utf-8").write(original)
-            importlib.reload(remocao)
+            carregar_mutado(caminho, original)
             _, pend_verde, _ = remocao.planejar(ctx, {})
             conferir("mutação desfeita: o editado volta a ficar de fora (verde)",
                      any(p["onde"] == "spec/_fontes/pasta/b.txt"

@@ -487,20 +487,24 @@ def main():
             conferir("apaga que falha depois da reescrita: o settings.json não muda na segunda volta, nem de byte nem de data",
                      (ler_proj(proj11, ".claude/settings.json"), os.stat(arq11).st_mtime_ns) == foto11)
 
+        # As mutações valem só na cópia do kit que o montar() faz em cada pasta temporária: a fonte real
+        # nunca é escrita, então os harnesses em paralelo (o testar.sh roda vários) não se leem mutados.
+        def mutar_no_kit(kit, rel, mutado):
+            with open(os.path.join(kit, rel), "w", encoding="utf-8") as f:
+                f.write(mutado)
+
         # --- mutação: pular o backup ---
-        caminho_fonte = os.path.join(AQUI, "remover.py")
-        original = open(caminho_fonte, encoding="utf-8").read()
+        original = open(os.path.join(AQUI, "remover.py"), encoding="utf-8").read()
         mutado = original.replace("    backup = fazer_backup(proj, acoes_l, a.spec)",
                                   "    backup = ''")
         try:
-            open(caminho_fonte, "w", encoding="utf-8").write(mutado)
             kit4, proj4, home4 = montar(os.path.join(base, "quarta"))
+            mutar_no_kit(kit4, "remover.py", mutado)
             r = rodar(kit4, proj4, "--sem-perguntas")
             conferir("mutação: sem o backup, a saída não aponta tar e nada segura a remoção",
                      "backups-ia" not in r.stdout and lista_de_backups(home4) == []
                      and not os.path.exists(os.path.join(proj4, "spec/_fontes/um.txt")))
         finally:
-            open(caminho_fonte, "w", encoding="utf-8").write(original)
             kit5, proj5, home5 = montar(os.path.join(base, "quinta"))
             r = rodar(kit5, proj5, "--sem-perguntas")
             conferir("mutação desfeita: o backup volta a gravar antes",
@@ -508,48 +512,42 @@ def main():
                      and not os.path.exists(os.path.join(proj5, "spec/_fontes/um.txt")))
 
         # --- mutação: a ação reescreve que não escreve ---
-        caminho_a = os.path.join(AQUI, "instalador", "acoes.py")
-        original_a = open(caminho_a, encoding="utf-8").read()
+        original_a = open(os.path.join(AQUI, "instalador", "acoes.py"), encoding="utf-8").read()
         mutado_a = original_a.replace('"reescreve": _reescreve}', '"reescreve": lambda a, proj: False}')
         conferir("mutação: o texto da ação reescreve existe para ser tirado", mutado_a != original_a)
         try:
-            open(caminho_a, "w", encoding="utf-8").write(mutado_a)
             kit12, proj12, home12 = montar_settings("duodecima", dict(iguais, **{".claude/settings.json": preenchido}))
+            mutar_no_kit(kit12, "instalador/acoes.py", mutado_a)
             r = rodar(kit12, proj12, "--sem-perguntas")
             conferir("mutação: sem a reescrita, o settings.json segue chamando peça que saiu (vermelho)",
                      comandos(json.loads(ler_proj(proj12, ".claude/settings.json"))) != ["make lint", "echo meu"])
         finally:
-            open(caminho_a, "w", encoding="utf-8").write(original_a)
             kit13, proj13, home13 = montar_settings("decima-terceira", dict(iguais, **{".claude/settings.json": preenchido}))
             r = rodar(kit13, proj13, "--sem-perguntas")
             conferir("mutação desfeita: o settings.json volta a ser reescrito (verde)",
                      comandos(json.loads(ler_proj(proj13, ".claude/settings.json"))) == ["make lint", "echo meu"])
 
         # --- mutação: a reescrita que regrava sempre, mesmo sem nada a tirar (a segunda volta mexeria no arquivo) ---
-        original_a2 = open(caminho_a, encoding="utf-8").read()
+        original_a2 = original_a
         original_r2 = open(os.path.join(AQUI, "instalador", "remocao.py"), encoding="utf-8").read()
         mutado_a2 = original_a2.replace("    if novo == cfg:\n        return False\n", "    if False:\n        return False\n")
         mutado_r2 = original_r2.replace("if acoes_mod.settings_sem_kit(cfg_s, ausentes) != cfg_s:", "if True:")
         conferir("mutação: o texto da regravação existe para ser mudado", mutado_a2 != original_a2 and mutado_r2 != original_r2)
         if os.geteuid() != 0:
+            kit14, proj14, home14 = montar_settings("decima-quarta", dict(iguais, **{".claude/settings.json": preenchido}))
+            mutar_no_kit(kit14, "instalador/acoes.py", mutado_a2)
+            mutar_no_kit(kit14, "instalador/remocao.py", mutado_r2)
+            hooks14 = os.path.join(proj14, ".claude", "hooks")
+            os.chmod(hooks14, 0o555)
             try:
-                open(caminho_a, "w", encoding="utf-8").write(mutado_a2)
-                open(os.path.join(AQUI, "instalador", "remocao.py"), "w", encoding="utf-8").write(mutado_r2)
-                kit14, proj14, home14 = montar_settings("decima-quarta", dict(iguais, **{".claude/settings.json": preenchido}))
-                hooks14 = os.path.join(proj14, ".claude", "hooks")
-                os.chmod(hooks14, 0o555)
-                try:
-                    rodar(kit14, proj14, "--sem-perguntas")
-                finally:
-                    os.chmod(hooks14, 0o755)
-                arq14 = os.path.join(proj14, ".claude/settings.json")
-                foto14 = (ler_proj(proj14, ".claude/settings.json"), os.stat(arq14).st_mtime_ns)
                 rodar(kit14, proj14, "--sem-perguntas")
-                conferir("mutação: regravando sempre, o settings.json muda na segunda volta (vermelho)",
-                         (ler_proj(proj14, ".claude/settings.json"), os.stat(arq14).st_mtime_ns) != foto14)
             finally:
-                open(caminho_a, "w", encoding="utf-8").write(original_a2)
-                open(os.path.join(AQUI, "instalador", "remocao.py"), "w", encoding="utf-8").write(original_r2)
+                os.chmod(hooks14, 0o755)
+            arq14 = os.path.join(proj14, ".claude/settings.json")
+            foto14 = (ler_proj(proj14, ".claude/settings.json"), os.stat(arq14).st_mtime_ns)
+            rodar(kit14, proj14, "--sem-perguntas")
+            conferir("mutação: regravando sempre, o settings.json muda na segunda volta (vermelho)",
+                     (ler_proj(proj14, ".claude/settings.json"), os.stat(arq14).st_mtime_ns) != foto14)
     finally:
         segunda = os.path.join(base, "segunda", "home", "backups-ia")
         if os.path.isdir(segunda):

@@ -13,7 +13,6 @@ rastreado, o com texto do projeto e o vazio sem linha do kit ficam. A pasta pai 
 docs/plans) sai; a que já existia vazia, sem pasta do kit dentro, fica.
 """
 import copy
-import importlib
 import json
 import os
 import shutil
@@ -324,19 +323,21 @@ def provar_hooks_sem_bytecode(base):
 
 
 def mutar(caminho, de, para, nome, ctx_prova):
-    """Troca um trecho da fonte, recarrega, roda a prova (que deve ficar vermelha) e desfaz."""
+    """Troca um trecho da fonte, roda a prova (que deve ficar vermelha) e desfaz.
+
+    A mutação só existe na memória deste processo: o texto mutado é executado no namespace do módulo (o que o
+    importlib.reload faz), e o original volta do mesmo jeito. O arquivo do repositório nunca é escrito, então
+    um harness em paralelo (o testar.sh roda vários) não lê a fonte mutada nem grava um .pyc dela, e uma
+    execução morta no meio não deixa a mutação no disco.
+    """
     with open(caminho, encoding="utf-8") as f:
         original = f.read()
     assert de in original, nome
     try:
-        with open(caminho, "w", encoding="utf-8") as f:
-            f.write(original.replace(de, para, 1))
-        importlib.reload(remocao)
+        exec(compile(original.replace(de, para, 1), caminho, "exec"), remocao.__dict__)
         vermelho = ctx_prova()
     finally:
-        with open(caminho, "w", encoding="utf-8") as f:
-            f.write(original)
-        importlib.reload(remocao)
+        exec(compile(original, caminho, "exec"), remocao.__dict__)
     conferir("mutação: " + nome + " (vermelho)", vermelho)
 
 
