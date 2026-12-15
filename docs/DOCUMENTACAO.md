@@ -377,6 +377,55 @@ mais recebe arquivo no dia a dia e a que um `git add .` distraído commita intei
 `--versionar docs` ou `--versionar ambos` a leva ao repositório, e aí o instalar também tira a
 linha do ignore.
 
+Pela escolha do ambiente, o grupo `planos` leva só `docs/plans/` (e o `spec/estado.md`); o resto de `docs/` não é tocado.
+
+### O ambiente de IA: o que vai com o projeto
+
+A pergunta **Onde fica o ambiente de IA deste projeto?** decide, grupo por grupo, o que vai ao git com o projeto (`projeto`) e o que fica só nesta máquina (`maquina`, fora do git). Os grupos e os caminhos:
+
+- `spec`: a `spec/`.
+- `planos`: `docs/plans/` e `spec/estado.md`.
+- `agente`: `.claude/`, `.opencode/`, `.mcp.json` e `opencode.json`.
+- `instrucoes`: `CLAUDE.md` e `AGENTS.md`.
+
+Os atalhos da tela são três, e o Personalizado escolhe o destino de cada grupo:
+
+| Atalho | Destinos | Entra nos commits | A equipe vê | Frentes com outro dev |
+|---|---|---|---|---|
+| Tudo junto com o projeto (`junto`) | os quatro grupos em `projeto` | o ambiente inteiro | tudo, ao receber o projeto pelo git | serve |
+| A spec junto, o resto só nesta máquina (`spec`) | `spec` em `projeto`; o resto em `maquina` | só a `spec/` | só a spec | não serve: os planos não chegam ao outro dev |
+| Tudo só nesta máquina (`maquina`) | os quatro grupos em `maquina` | nada | nada | não serve |
+
+A combinação "spec só nesta máquina com os planos no projeto" é recusada: o `spec/` barrado barraria o `spec/estado.md`, e o pre-commit não tem exceção. Pela flag, `--ambiente junto|spec|maquina` escolhe o atalho, e `--destino GRUPO=projeto|maquina` troca o destino de um grupo sobre ele. Nenhuma das duas vale junto com `--ignorar` ou `--versionar`, que seguem valendo como antes e não gravam o `git.destinos`.
+
+No `kit.json`, o bloco `git` guarda:
+
+- `git.destinos`: `{grupo: projeto|maquina}`.
+- `git.fora`: os caminhos que ficam só nesta máquina e que o pre-commit barra; a trava só soma à lista fixa com eles.
+- `git.mensagem`: `kit` ou `neutra`.
+
+Com `git.destinos`, ele manda: gravar `destinos` apaga o `ignorar` e o `versionar` legados, e gravar um deles apaga `destinos`, `fora` e `mensagem`. Sem `kit.json`, o hook assume a mensagem `kit`.
+
+**A mensagem neutra** vale quando o grupo `planos` não vai com o projeto. O `commit-msg` então recusa, no texto do commit, a marca de plano, frente, tarefa e aprovação: `Plano:`, `Frente:`, `Spec-OK:`, `Doc-OK:` e `T-NNN`. Revert, cherry-pick e merge ficam isentos. Com `kit`, nada disso roda.
+
+**Os vínculos e os escapes** vão pelo ambiente, e não pela mensagem:
+
+- `PRUMO_TAREFA=T-NNN git commit ...` liga o commit à tarefa no mapa local. Sem ela, o `post-commit` avisa e não grava nada.
+- `SPEC_OK="<motivo>"` dispensa a spec no `commit-msg`, com um motivo de verdade.
+- `MENSAGEM_OK="<motivo>"` deixa a marca passar na mensagem neutra, com motivo de 10 caracteres ou mais.
+
+Cada escape grava a data, a chave e o motivo em `prumo/escapes`, dentro do `git-common-dir` do repositório.
+
+**O mapa local da tarefa** fica em `$(git rev-parse --git-common-dir)/prumo/mapa`: uma linha `T-NNN<TAB>sha` por commit de tarefa, sem histórico. O `post-rewrite` troca o sha antigo pelo novo no rebase e no `commit --amend`. O arquivo é um por repositório, e os worktrees o dividem. É dele que o medidor lê o retrabalho das tarefas.
+
+**O que se perde sem perceber:**
+
+- `git clean -x` apaga o que está fora do git, e com ele o ambiente que ficou só nesta máquina (a `spec/`, a configuração do agente, as instruções).
+- `git stash -a` recolhe esses mesmos arquivos ignorados: somem da pasta até o `git stash pop`.
+- Um worktree novo não traz `spec/` nem os hooks. É preciso copiar o ambiente ou rodar o instalar nele.
+
+**O safety-net** confere só os valores de `-m`, `--message` e `-F <arquivo>`. O heredoc e o `-F -` ficam só com o hook `commit-msg`.
+
 ---
 
 ## 7. A pasta `spec/`, arquivo por arquivo
@@ -1569,7 +1618,7 @@ máquina de quem instala. O kit não tem telemetria.
 prumo instalar [--projeto DIR] [--etapa ignorar|maquina|modelos|trava]...
                   [--runtimes claude,opencode] [--opcional CHAVE=sim|nao]...
                   [--modelo HARNESS:PAPEL=ID]...
-                  [--ignorar maquina|time|nao] [--versionar nenhum|spec|docs|ambos] [--trava sim|nao] [--reconfigurar] [--anterior resolvido]
+                  [--ambiente junto|spec|maquina | --ignorar maquina|time|nao --versionar nenhum|spec|docs|ambos] [--destino GRUPO=projeto|maquina]... [--trava sim|nao] [--reconfigurar] [--anterior resolvido]
                   [--simular] [--sem-perguntas] [--recomendado]
 prumo atualizar [--aplicar] [--escolhas] [--projeto DIR] [--trocar CAMINHO] [--aceitar]
 prumo remover [--projeto DIR] [--simular] [--sem-perguntas] [--spec] [--memoria]
@@ -1612,7 +1661,7 @@ prumo --help | --version
   (seção 16B.3). Responde, como flag, o que a flag e o `kit.json` não responderam: os agentes do
   projeto ou desta máquina, os extras ligados por padrão (custo e rodapé só com o Claude; commits pelo
   sinal do projeto), os modelos do Claude (opus na sessão, sonnet no pleno, haiku no leve) e o git
-  (`--ignorar maquina`, `--versionar spec`, `--trava sim`), com as condições das perguntas: o git só
+  (`--ambiente spec`, ou o legado `--ignorar maquina` com `--versionar spec`; e `--trava sim`), com as condições das perguntas: o git só
   na raiz, a trava só sem hook próprio. O OpenCode não tem recomendado e fica pendente. O resumo
   imprime cada valor. Sem agente no projeto nem na máquina, e sem `--runtimes`, sai 2.
 - Nunca sobrescreve. Arquivo que já existe fica e entra na lista do que foi pulado. A exceção é o
@@ -1772,12 +1821,11 @@ não responderam.
 | 1 | `runtimes` | Quais assistentes de IA você usa neste projeto? `claude`, `opencode` ou os dois | os detectados: `CLAUDE.md` ou um arquivo de `.claude/` que não seja cópia da trava dá `claude` (uma `.claude/` só com a trava não conta); `.opencode/` ou `opencode.json` dá `opencode`; no terminal, sem pasta, os instalados nesta máquina. Sem detecção, não há padrão, e Enter repete | etapa `maquina` |
 | 2 | `módulos` | Quais extras ligar? `custo`, `rodapé` e `release` (rótulo "commits") | `custo` e `rodapé` ligados; `release` pelo sinal | etapa `maquina`; `custo` e `rodapé` só com `claude` na lista final de runtimes |
 | 3–8 | `modelo.HARNESS.PAPEL` | Qual modelo você usa (`principal`), o modelo para tarefas simples (`leve`) e para tarefas difíceis (`pleno`), em cada runtime escolhido? É seletor com os aliases do Claude ou a lista de `opencode models`; um id `claude-...` fora dos aliases entra por `--modelo` | no Claude, `haiku` no leve e `sonnet` no pleno; a sessão e o OpenCode ficam pendentes. No terminal, o recomendado e a tela dos modelos marcam também `opus` na sessão | etapa `modelos`; no OpenCode, só com a lista de `opencode models` |
-| 9 | `versionar` | Guardar a spec/ e a docs/ no git do projeto? `nenhum`, `spec`, `docs` ou `ambos`, cada um com o efeito ao lado | nenhum: Enter decide depois | etapa `ignorar`, com git na raiz do projeto |
-| 10 | `ignorar` | Deixar a configuração da IA fora do git? `maquina`: `.git/info/exclude`, só nesta máquina; `time`: `.gitignore`, vale para o time e pede commit seu; `nao`. Em `maquina` e em `time`, o `docs/` vai no `.gitignore`, que vale para o time todo, salvo se `versionar` manda versionar o `docs/` | nenhum: Enter decide depois | etapa `ignorar`, com git na raiz do projeto |
-| 11 | `trava` | Ligar as travas de commit neste clone? Grava `core.hooksPath = spec/_fontes/hooks` no `.git/config` deste clone: o `pre-commit` barra o material de IA (e o que o projeto listar no `naoversionar` do `kit.json`), e o `commit-msg` barra o commit de código que a `spec/` descreve sem a `spec/` junto, mais o commitlint quando o projeto o tem. Segredo como o `.env` só é barrado se o projeto o listar | nenhum: Enter decide depois | etapa `trava`, com git na raiz, sem hook próprio e sem outro `core.hooksPath` |
+| 9 | `destinos` | Onde fica o ambiente de IA deste projeto? Cada grupo (`spec`, `planos`, `agente`, `instrucoes`) vai com o projeto ou fica só nesta máquina, pelos atalhos `junto`, `spec` e `maquina`, ou pelo Personalizado | nenhum: Enter decide depois | etapa `ignorar`, com git na raiz do projeto; sem terminal, a flag `--ambiente` ou o par `--ignorar` e `--versionar` |
+| 10 | `trava` | Ligar as travas de commit neste clone? Grava `core.hooksPath = spec/_fontes/hooks` no `.git/config` deste clone: o `pre-commit` barra o material de IA (e o que o projeto listar no `naoversionar` do `kit.json`), e o `commit-msg` barra o commit de código que a `spec/` descreve sem a `spec/` junto, mais o commitlint quando o projeto o tem. Segredo como o `.env` só é barrado se o projeto o listar | nenhum: Enter decide depois | etapa `trava`, com git na raiz, sem hook próprio e sem outro `core.hooksPath` |
 
 - Enter aceita o padrão mostrado, e isso conta como resposta.
-- As perguntas de consentimento (`versionar`, `ignorar` e `trava`) não têm padrão: Enter deixa
+- As perguntas de consentimento (`destinos` e `trava`) não têm padrão: Enter deixa
   pendente, sem gravar. As de modelo sem padrão também ficam pendentes. No terminal, o recomendado e a
   tela do git trazem os valores recomendados marcados e à vista: ali, o Enter é a resposta.
 - Aceita `s`, `sim`, `n`, `nao` e `não`, sem diferença de caixa. Resposta inválida repete a pergunta
@@ -1832,7 +1880,7 @@ aplicou; não guarda progresso.
 |---|---|---|
 | `runtimes` | `instalar`, resposta explícita | lista com `claude`, `opencode` ou os dois |
 | `opcionais` | `instalar`, resposta explícita | `{"chave": true}` ou `false`, só as respondidas |
-| `git` | `instalar`, resposta explícita | `{"ignorar": "maquina", "time" ou "nao", "versionar": "nenhum", "spec", "docs" ou "ambos", "trava": true ou false}`, e o ajuste das listas do `pre-commit` quando o projeto tinha as dele: `"naoversionar"` (somado ao kit), `"liberar"` (tirado do kit) e `"versionar_apesar"` (exceções exatas). O `atualizar` grava os dois últimos ao migrar |
+| `git` | `instalar`, resposta explícita | `{"destinos": {"spec": "projeto" ou "maquina", ...}, "fora": [...], "mensagem": "kit" ou "neutra", "trava": true ou false}`, ou, no legado, `{"ignorar": ..., "versionar": ...}`, que não convive com `destinos`, e o ajuste das listas do `pre-commit` quando o projeto tinha as dele: `"naoversionar"` (somado ao kit), `"liberar"` (tirado do kit) e `"versionar_apesar"` (exceções exatas). O `atualizar` grava os dois últimos ao migrar |
 | `anterior` | `instalar` | a lista dos caminhos do ambiente anterior, achada na primeira rodada; `"resolvido"` pela flag |
 | `porta` | `atualizar.py --aplicar` | `clone` ou `npm`, pelo modo em que rodou |
 | `versao` | `atualizar.py` | a versão do kit que o projeto tem |

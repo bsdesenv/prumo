@@ -411,7 +411,7 @@ justificativa: os contratos Destinos e MapaTarefas e o gabarito de igualdade abr
 - verifica: python3 tests/remocao.test.py
 - executor: mecanico
 
-### T-2114 — A documentação da F1 [pendente]
+### T-2114 — A documentação da F1 [concluida]
 - refs: AC-2112
 - depende: T-2104, T-2105, T-2111
 - motivo_depende: a doc descreve os nomes finais da tela, do mapa e do escape

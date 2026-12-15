@@ -93,6 +93,14 @@ depois que você confirma:
 npx @bsdesenv/prumo@1.6.2 instalar
 ```
 
+Na hora das perguntas, o instalador pergunta **Onde fica o ambiente de IA deste projeto?** O ambiente de IA são as regras do projeto (a spec), os planos, a configuração do agente e as instruções. São três atalhos, e cada um diz o que entra nos commits, o que a equipe vê e se serve para trabalhar com outro dev:
+
+- **Tudo junto com o projeto:** tudo entra nos commits, e a equipe vê tudo. Serve para trabalhar com outro dev.
+- **A spec junto, o resto só nesta máquina:** só a spec (a pasta `spec/`) entra nos commits, e a equipe vê só ela. Não serve para outro dev, porque os planos não chegam a ele.
+- **Tudo só nesta máquina:** nada do ambiente entra nos commits, e a equipe não vê nada. Não serve para outro dev.
+
+Há também o **Personalizado**, que escolhe grupo por grupo. O que cada escolha grava e o que se perde ao trocar estão na [documentação](docs/DOCUMENTACAO.md), seção 6.
+
 **2.** Abra o agente no projeto e cole a frase que o instalador mostra no fim:
 
 ```text
