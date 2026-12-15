@@ -83,11 +83,14 @@ FAKE_ERRO = LIMPO + '''def main(argv=None, resultado=None):
 '''
 
 
-def conferir(nome, ok):
+def conferir(nome, ok, tela=None):
+    """tela: o que o pseudo-terminal devolveu, impresso se a prova falha, para o CI mostrar a causa."""
     global TOTAL
     TOTAL += 1
     print(("ok     " if ok else "FALHA  ") + nome)
     if not ok:
+        if tela is not None:
+            print("       tela capturada: " + repr(tela)[-3000:])
         FALHAS.append(nome)
 
 
@@ -969,14 +972,14 @@ def provas():
     plega2 = projeto("pty-ambiente-legado-pers")
     escrever(os.path.join(plega2, "spec", "_fontes", "kit.json"), json.dumps(legado))
     antes_lega2 = foto(plega2)
-    codigo, saida, faltou = pty_roteiro(plega2, [(AMBIENTE, b"\r"), ("grupo por grupo", b"\x03")],
+    codigo, saida, faltou = pty_roteiro(plega2, [(AMBIENTE, b"\r"), ("Ambiente de IA, grupo por grupo", b"\x03")],
                                         argumentos=("--etapa", "ignorar", "--reconfigurar"))
     tela = texto_da_tela(saida)
     conferir("o kit.json legado que nenhum atalho cobre aparece como Personalizado: ..., sem regravar",
              faltou is None and codigo == 130
              and "Personalizado: a spec no .gitignore do time, os planos e o estado no projeto, a configuração do "
                  "agente no .gitignore do time, as instruções no .gitignore do time" in tela
-             and foto(plega2) == antes_lega2)
+             and foto(plega2) == antes_lega2, (codigo, faltou, saida))
 
     # o atalho vira git.destinos, git.fora e git.mensagem no kit.json, sem o par legado
     pgrava = projeto("pty-ambiente-grava")
