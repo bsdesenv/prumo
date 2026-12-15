@@ -783,13 +783,78 @@ def tarefas_da_sessao(so_sessao):
     return achadas
 
 
+def _git_um(*args):
+    """A saida de uma linha do git do cwd, ou None se falhar."""
+    try:
+        r = subprocess.run(["git", *args], capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return (r.stdout.strip() or None) if not r.returncode else None
+
+
+def mensagem_neutra():
+    """True so com git.mensagem "neutra" no spec/_fontes/kit.json da raiz do git do cwd (a mesma leitura do
+    post-commit): ausente, ilegivel ou de outro valor vale `kit`, o resultado de sempre."""
+    raiz = _git_um("rev-parse", "--show-toplevel")
+    if not raiz:
+        return False
+    try:
+        with open(os.path.join(raiz, "spec", "_fontes", "kit.json"), encoding="utf-8") as f:
+            bloco = json.load(f).get("git")
+        return isinstance(bloco, dict) and bloco.get("mensagem") == "neutra"
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def caminho_mapa():
+    """O arquivo do contrato MapaTarefas (`<git-common-dir>/prumo/mapa`), ou None fora de git."""
+    comum = _git_um("rev-parse", "--path-format=absolute", "--git-common-dir")
+    if not comum:  # git antigo, sem --path-format: o caminho vem relativo ao cwd
+        comum = _git_um("rev-parse", "--git-common-dir")
+        raiz = _git_um("rev-parse", "--show-toplevel")
+        if not comum or not raiz:
+            return None
+        comum = os.path.join(raiz, comum) if not os.path.isabs(comum) else comum
+    return os.path.join(comum, "prumo", "mapa")
+
+
+def ler_mapa():
+    """{sha: {T-NNN}} do mapa local de tarefas por commit, ou None se o arquivo falta ou nao se le."""
+    caminho = caminho_mapa()
+    if not caminho:
+        return None
+    por_sha = {}
+    try:
+        with open(caminho, encoding="utf-8", errors="replace") as f:
+            for linha in f:
+                tarefa, _, sha = linha.rstrip("\n").partition("\t")
+                if TAREFA.fullmatch(tarefa) and sha.strip():
+                    por_sha.setdefault(sha.strip(), set()).add(tarefa)
+    except OSError:
+        return None
+    return por_sha
+
+
+def nao_medido(tarefas):
+    """Por que o retrabalho da sessao nao se mede com a mensagem neutra, ou None se o mapa tem entrada de
+    alguma das tarefas da sessao: sem o mapa, a tarefa nao esta no texto do commit e a conta sairia zerada."""
+    mapa = ler_mapa()
+    if mapa is None:
+        return f"sem mapa local de tarefas ({caminho_mapa() or 'fora de git'})"
+    if not tarefas or not any(t in tarefas for ts in mapa.values() for t in ts):
+        return ("sem entrada no mapa local das tarefas da sessao ("
+                + (", ".join(sorted(tarefas)) if tarefas else "a sessao nao citou tarefa") + ")")
+    return None
+
+
 def historico(desde, ate="9999-99-99"):
     """Commits feat, fix e refactor do git do cwd, do mais antigo ao mais novo, como (quando, tipo,
-    dentro da janela [desde, ate), arquivos, tarefas citadas no cabecalho ou no corpo). Inclui os 14
+    dentro da janela [desde, ate), arquivos, tarefas citadas no cabecalho ou no corpo). Com a mensagem
+    neutra, soma as do mapa local (MapaTarefas) pelo sha do commit; com a `kit`, o mapa nao se le. Inclui os 14
     dias anteriores a janela, que o retrabalho precisa. None fora de git ou se o git falhar; lista
     vazia se nao houve commit desses tipos."""
     args = ["git", "-c", "core.quotepath=off", "log", "--no-merges", "--name-only",
-            "--format=%x1e%cI%x1f%s%x1f%b%x1d"]
+            "--format=%x1e%cI%x1f%s%x1f%b%x1f%H%x1d"]
     try:
         if desde != "0000-00-00":  # 15 dias de folga: os 14 anteriores ao 1o fix da janela entram no log
             args.append("--since=" + (dt.date.fromisoformat(desde) - dt.timedelta(days=15)).isoformat())
@@ -797,16 +862,20 @@ def historico(desde, ate="9999-99-99"):
         if r.returncode:
             return None
         commits = []
+        por_sha = (ler_mapa() or {}) if mensagem_neutra() else {}
         for bloco in r.stdout.split("\x1e")[1:]:
             # O corpo pode ter varias linhas: a lista de arquivos so comeca depois do \x1d
             cab, _, arquivos = bloco.partition("\x1d")
             data, _, resto = cab.partition("\x1f")
-            assunto, _, corpo = resto.partition("\x1f")
+            assunto, _, resto = resto.partition("\x1f")
+            corpo, _, sha = resto.partition("\x1f")
             m = CONVENCIONAL.match(assunto)
             if m:
+                tarefas = set(TAREFA.findall(assunto + "\n" + corpo))
+                tarefas |= por_sha.get(sha.strip(), set())
                 # O git novo escreve o fuso zero como "Z", que o fromisoformat so aceita do Python 3.11
                 commits.append((dt.datetime.fromisoformat(data.replace("Z", "+00:00")), m.group(1), desde <= data[:10] < ate,
-                                {a for a in arquivos.splitlines() if a}, set(TAREFA.findall(assunto + "\n" + corpo))))
+                                {a for a in arquivos.splitlines() if a}, tarefas))
         # O git lista do mais novo: inverter antes do sort estavel deixa a ordem do log entre datas iguais
         return sorted(reversed(commits), key=lambda c: c[0])
     except (OSError, ValueError, subprocess.SubprocessError):
@@ -1464,11 +1533,14 @@ def main():
     git = {}
     commits = historico(desde)
     # Com --sessao, o git e o das tarefas que a sessao commitou: o resto do git log nao e dela
-    qualidade = retrabalho(desde, commits, tarefas=tarefas_da_sessao(sessao) if sessao else None)
+    da_sessao = tarefas_da_sessao(sessao) if sessao else None
+    qualidade = retrabalho(desde, commits, tarefas=da_sessao)
+    # Mensagem neutra: a tarefa nao esta no texto do commit, so no mapa; sem ele o retrabalho nao zera, nao se mede
+    sem_mapa = nao_medido(da_sessao) if sessao and not qualidade and mensagem_neutra() else None
     claude = resumo.get("claude")
     # Sem commit na janela o custo nao comprou entrega: dito, em vez de calar o bloco
     sem_entrega = not sessao and commits is not None and not entregas(commits) and claude
-    if qualidade or sem_entrega:
+    if qualidade or sem_entrega or sem_mapa:
         print("== QUALIDADE (git, mesma janela)")
     if qualidade:
         pct, a, b = qualidade
@@ -1500,10 +1572,12 @@ def main():
             git["custo_entrega"] = round(claude["custo"] / b, 4)
             print(f"CUSTO POR ENTREGA US$ {claude['custo'] / b:.2f} (US$ {claude['custo']:.2f} no Claude Code / {b} commits "
                   f"feat, fix ou refactor) | por chamada US$ {claude['custo_chamada']:.3f}")
+    elif sem_mapa:
+        print(f"RETRABALHO não medido: mensagem neutra e {sem_mapa}")
     elif sem_entrega:
         print(f"CUSTO POR ENTREGA sem entrega na janela: nenhum commit feat, fix ou refactor "
               f"(US$ {claude['custo']:.2f} no Claude Code)")
-    if qualidade or sem_entrega:
+    if qualidade or sem_entrega or sem_mapa:
         # Base gravada antes do bloco existir nao tem "git": nao ha o que comparar, e nao e erro. O custo
         # por entrega e o custo do Claude Code: compara so quando o dos runtimes compara.
         base_claude = (base.get("runtimes") or {}).get("claude") or {}

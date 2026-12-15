@@ -833,6 +833,80 @@ with tempfile.TemporaryDirectory() as tmp:
              and retrabalho_em(repo_s, tarefas=sessao_t, modulo=carregar(mutante)) == (50.0, 2, 4)
              and retrabalho_em(repo_s, tarefas=sessao_t, modulo=carregar(mutante)) != retrabalho_em(repo_s, tarefas=sessao_t))
 
+    # T-2108: com a mensagem neutra a tarefa não está no texto do commit, e o retrabalho da sessão a lê do
+    # mapa local (<git-common-dir>/prumo/mapa, uma linha `T-NNN<TAB><sha>` por commit)
+    def neutro(pasta, commits, mapa=True):
+        """Repo de commits sem tarefa no texto, com git.mensagem neutra; mapa True liga os shas pela ordem
+        (T-101 aos 2 primeiros, T-202 aos 2 últimos), um dict grava o que ele disser, False não grava."""
+        repo_n = repo_git(pasta, commits)
+        os.makedirs(os.path.join(repo_n, "spec", "_fontes"))
+        with open(os.path.join(repo_n, "spec", "_fontes", "kit.json"), "w") as f:
+            json.dump({"git": {"mensagem": "neutra"}}, f)
+        shas = subprocess.run(["git", "log", "--reverse", "--format=%H"], cwd=repo_n, capture_output=True,
+                              text=True).stdout.split()
+        if mapa:
+            ligacao = mapa if isinstance(mapa, dict) else {"T-101": shas[:2], "T-202": shas[2:]}
+            os.makedirs(os.path.join(repo_n, ".git", "prumo"))
+            with open(os.path.join(repo_n, ".git", "prumo", "mapa"), "w") as f:
+                f.writelines(f"{t}\t{sha}\n" for t, lista in ligacao.items() for sha in lista)
+        return repo_n
+
+    sem_tarefa = [(30, "feat(a): a", "a.txt"), (29, "fix(a): volta ao a", "a.txt"),
+                  (28, "fix(a): volta ao a de outra", "a.txt"), (27, "feat(b): b", "b.txt")]
+    repo_n = neutro(os.path.join(tmp, "repo_neutro"), sem_tarefa)
+    conferir("mensagem neutra: o retrabalho da sessão conta os commits pelo mapa, igual ao da mensagem kit",
+             retrabalho_em(repo_n) == (50.0, 2, 4) and retrabalho_em(repo_n, tarefas=sessao_t) == (50.0, 1, 2)
+             and retrabalho_em(repo_n, tarefas={"T-202"}) == (0.0, 0, 2))
+    home_n = os.path.join(tmp, "home_neutro")
+    commit_n = lambda mid, msg: linha(mid, "claude-sonnet-5-5", uso(1000, 0, 100, 10),
+                                      {"type": "tool_use", "id": "t" + mid, "name": "Bash",
+                                       "input": {"command": f'PRUMO_TAREFA=T-101 git commit -m "{msg}"'}}, ts=agora(1))
+    sessao_em(home_n, repo_n, "7", [commit_n("m1", "feat(a): a"), commit_n("m2", "fix(a): volta ao a")])
+    linhas_n = [l for l in rodar(home_n, repo_n, "--sessao", "77777777").splitlines() if l.startswith("RETRABALHO")]
+    conferir("mensagem neutra: --sessao imprime o RETRABALHO dos commits do mapa",
+             len(linhas_n) == 1 and linhas_n[0].startswith("RETRABALHO 50.0% (1/2):"))
+    # sem mapa, ou com mapa sem entrada das tarefas da sessão: "não medido" com o motivo, nunca zero
+    sem_mapa = neutro(os.path.join(tmp, "repo_neutro_sem_mapa"), sem_tarefa, mapa=False)
+    sessao_em(home_sm := os.path.join(tmp, "home_sem_mapa"), sem_mapa, "7", [commit_n("m1", "feat(a): a")])
+    saida_sm = rodar(home_sm, sem_mapa, "--sessao", "77777777")
+    conferir("mensagem neutra sem mapa: a linha diz não medido, com o motivo, em vez de zerar",
+             "RETRABALHO não medido: mensagem neutra e sem mapa local de tarefas" in saida_sm
+             and "RETRABALHO 0" not in saida_sm and retrabalho_em(sem_mapa, tarefas=sessao_t) is None)
+    sem_entrada = neutro(os.path.join(tmp, "repo_neutro_sem_entrada"), sem_tarefa, mapa={"T-999": ["0" * 40]})
+    sessao_em(home_se := os.path.join(tmp, "home_sem_entrada"), sem_entrada, "7", [commit_n("m1", "feat(a): a")])
+    saida_se = rodar(home_se, sem_entrada, "--sessao", "77777777")
+    conferir("mensagem neutra com mapa sem entrada das tarefas da sessão: não medido, com o motivo",
+             "RETRABALHO não medido: mensagem neutra e sem entrada no mapa local das tarefas da sessao (T-101)" in saida_se
+             and "RETRABALHO 0" not in saida_se)
+    # mensagem kit: o mapa não se lê, o resultado é o de hoje; neutra com a tarefa no texto: as duas fontes somam
+    kit_com_mapa = neutro(os.path.join(tmp, "repo_kit_com_mapa"), sem_tarefa)
+    with open(os.path.join(kit_com_mapa, "spec", "_fontes", "kit.json"), "w") as f:
+        json.dump({"git": {"mensagem": "kit"}}, f)
+    sessao_em(home_kc := os.path.join(tmp, "home_kit_mapa"), kit_com_mapa, "7", [commit_n("m1", "feat(a): a")])
+    saida_kc = rodar(home_kc, kit_com_mapa, "--sessao", "77777777")
+    conferir("mensagem kit: o mapa é ignorado, sem linha de não medido e sem commit contado",
+             retrabalho_em(kit_com_mapa, tarefas=sessao_t) is None and "não medido" not in saida_kc
+             and not [l for l in saida_kc.splitlines() if l.startswith("RETRABALHO")])
+    misto = neutro(os.path.join(tmp, "repo_neutro_misto"), [(30, "feat(a): a, T-101", "a.txt"),
+                   (29, "fix(a): volta ao a", "a.txt")], mapa=False)
+    shas_m = subprocess.run(["git", "log", "--reverse", "--format=%H"], cwd=misto, capture_output=True,
+                            text=True).stdout.split()
+    os.makedirs(os.path.join(misto, ".git", "prumo"))
+    with open(os.path.join(misto, ".git", "prumo", "mapa"), "w") as f:
+        f.write(f"T-101\t{shas_m[1]}\n")
+    conferir("mensagem neutra: a tarefa do texto e a do mapa somam (o mapa completa, não substitui)",
+             retrabalho_em(misto, tarefas=sessao_t) == (50.0, 1, 2))
+    # A mutação: o mapa deixa de entrar no historico() e o caso do mapa tem de falhar
+    soma = "                tarefas |= por_sha.get(sha.strip(), set())\n"
+    fonte_m = open(MEDIDOR, encoding="utf-8").read()
+    mutante_m = os.path.join(tmp, "medir-consumo-sem-mapa.py")
+    with open(mutante_m, "w", encoding="utf-8") as f:
+        f.write(fonte_m.replace(soma, "                pass\n"))
+    sem_o_mapa = carregar(mutante_m)
+    conferir("mutação: o mapa ignorado deixa o retrabalho da sessão sem os commits",
+             fonte_m.count(soma) == 1 and retrabalho_em(repo_n, tarefas=sessao_t, modulo=sem_o_mapa) is None
+             and retrabalho_em(repo_n, tarefas=sessao_t) == (50.0, 1, 2))
+
 
     # O git novo (o 2.56 do CI) escreve o fuso zero do %cI como "Z", que o fromisoformat só aceita do
     # Python 3.11 em diante: a saída vem pronta, porque o git desta máquina pode escrever "+00:00"

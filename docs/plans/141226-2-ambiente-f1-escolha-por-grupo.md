@@ -338,7 +338,7 @@ justificativa: os contratos Destinos e MapaTarefas e o gabarito de igualdade abr
 - verifica: python3 pecas/claude/hooks/aviso-travas.test.py
 - executor: mecanico
 
-### T-2108 — O medidor lê o mapa [pendente]
+### T-2108 — O medidor lê o mapa [concluida]
 - refs: AC-2110
 - depende: T-2104
 - escreve: pecas/claude/medir-consumo.py, pecas/claude/medir-consumo.test.py
