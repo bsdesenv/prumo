@@ -387,7 +387,7 @@ justificativa: os contratos Destinos e MapaTarefas e o gabarito de igualdade abr
 - executor: pleno
 - decidir: pergunta: a tela antiga some e as perguntas técnicas ficam só nas flags | a tela antiga fica atrás de "Ajustar à mão", abaixo do Personalizado
 
-### T-2112 — Trocar de atalho pelo atualizar [pendente]
+### T-2112 — Trocar de atalho pelo atualizar [concluida]
 - refs: AC-2105
 - depende: T-2110, T-2102
 - motivo_depende: a troca usa as chaves de resposta da T-2110 e as linhas que o git.py da T-2102 escreve e remove

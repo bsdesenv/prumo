@@ -10,11 +10,20 @@ import os
 import subprocess
 import sys
 
+from instalador import acoes as acoes_mod
+from instalador import destinos as D
 from instalador import problemas as problemas_mod
 from instalador import respostas as respostas_mod
 from instalador.borda import fonte
 from instalador.nucleo.caminhos import citadas, nome
 from instalador.nucleo.pre_commit import HOOK_ORIGEM
+
+# A dica de cada ambiente no seletor; a ordem é a do destinos.ATALHOS.
+DICAS_AMBIENTE = {
+    "junto": "tudo vai ao git do projeto",
+    "spec": "só a spec vai ao git; o resto fica nesta máquina",
+    "maquina": "nada do ambiente vai ao git",
+}
 
 
 def em_terminal():
@@ -32,16 +41,97 @@ def perguntar_sim_nao(texto, padrao):
 
 
 def escolhas_na_atualizacao(proj, gravado):
-    """Em terminal, a atualização oferece o que o kit trouxe de escolha nova e reabre as anteriores. O
-    instalar grava o kit.json, por isso quem chama relê o arquivo depois. Fora da raiz de um
+    """Em terminal, a atualização oferece o que o kit trouxe de escolha nova e reabre as anteriores. Na raiz de um
+    repositório, a primeira pergunta é o ambiente: se a pessoa troca, a prévia sai antes e só o sim chama o instalar
+    com --ambiente. O instalar grava o kit.json, por isso quem chama relê o arquivo depois. Fora da raiz de um
     repositório (o git decide, também num worktree, em que o .git é arquivo) não há escolha de git."""
     instalar = os.path.join(fonte.KIT, "instalar.py")
-    git = gravado.get("git") if isinstance(gravado.get("git"), dict) else {}
-    if respostas_mod.na_raiz_git(proj) and "versionar" not in git \
-            and confirmar_no_fio("Escolha nova do kit: versionar spec/ e docs/ no git. Responder agora?", True):
-        subprocess.run([sys.executable, instalar, "--projeto", proj, "--etapa", "ignorar", "--pelo-atualizar"])
+    git = _git(gravado)
+    if respostas_mod.na_raiz_git(proj):
+        if trocar_ambiente(proj, gravado):
+            return
+        # com git.destinos válido, a escolha por grupo manda: a pergunta legada do versionar não sai
+        if _destinos_gravados(gravado) is None and "versionar" not in git \
+                and confirmar_no_fio("Escolha nova do kit: versionar spec/ e docs/ no git. Responder agora?", True):
+            subprocess.run([sys.executable, instalar, "--projeto", proj, "--etapa", "ignorar", "--pelo-atualizar"])
     if confirmar_no_fio("Mudar alguma escolha anterior (agentes, módulos, ignore, versionar, trava)?", False):
         subprocess.run([sys.executable, instalar, "--projeto", proj, "--reconfigurar", "--pelo-atualizar"])
+
+
+def trocar_ambiente(proj, gravado):
+    """Pergunta o ambiente. Sem troca (ou sem seletor, ou com Esc), devolve False e nada é chamado. Com troca, a
+    prévia sai antes, e só o sim chama o instalar com --ambiente. Devolve True quando a troca foi aplicada. Um
+    projeto sem git.destinos gravado (só ignorar e versionar, a escolha legada) não é perguntado: a troca parte de
+    um atalho gravado, e a escolha legada segue pelo --reconfigurar de sempre."""
+    if acoes_mod.destinos_validos(_git(gravado).get("destinos")) is None:
+        return False
+    atual = atalho_atual(gravado)
+    escolhido = pergunta_ambiente(atual)
+    if escolhido is None or escolhido == atual:
+        return False
+    antes = _destinos_gravados(gravado) or {}
+    previa_da_troca(_rotulo_gravado(gravado) or "sem escolha gravada", antes, escolhido)
+    if not perguntar_sim_nao(f"Trocar o ambiente para {D.ROTULOS[escolhido]}?", False):
+        return False
+    subprocess.run([sys.executable, os.path.join(fonte.KIT, "instalar.py"), "--projeto", proj,
+                    "--ambiente", escolhido, "--pelo-atualizar"])
+    return True
+
+
+def pergunta_ambiente(atual):
+    """O ambiente no seletor do fio (junto, spec ou maquina), com o atual marcado. Sem seletor, ou com Esc ou
+    Ctrl-C, devolve None: nada muda. Com um Personalizado, o primeiro (junto) vem marcado."""
+    try:
+        sys.path.insert(0, fonte.KIT)
+        from instalador import terminal
+        if not terminal.disponivel():
+            return None
+        opcoes = [{"valor": n, "rotulo": D.ROTULOS[n], "dica": DICAS_AMBIENTE[n]} for n in D.ATALHOS]
+        indice = list(D.ATALHOS).index(atual) if atual else 0
+        return terminal.selecionar("Onde fica o ambiente de IA?", opcoes, indice)
+    except ImportError:
+        return None
+    except KeyboardInterrupt:
+        return None
+
+
+def previa_da_troca(rotulo_hoje, antes, escolhido):
+    """O que a troca faz, impresso antes do sim. Os grupos que saem do projeto (de no projeto para só nesta
+    máquina) saem do índice, e o commit que os tira aparece no histórico do projeto."""
+    novo = D.ATALHOS[escolhido]
+    saem = [D.ROTULOS_GRUPOS[g] for g in D.GRUPOS_PADRAO if antes.get(g) == D.PROJETO and novo[g] == D.MAQUINA]
+    print("  hoje    " + rotulo_hoje)
+    print("  depois  " + D.ROTULOS[escolhido])
+    if saem:
+        print("  Saem do projeto: " + ", ".join(saem) + ".")
+        print("  Os arquivos do ambiente saem do índice do git, e esse commit aparece no histórico do projeto.")
+    else:
+        print("  Nenhum arquivo sai do projeto.")
+
+
+def atalho_atual(gravado):
+    """O nome do atalho (junto, spec ou maquina) que o projeto tem gravado, ou None (Personalizado, ou sem escolha)."""
+    dest = _destinos_gravados(gravado)
+    for nome_atalho, atalho in D.ATALHOS.items():
+        if dest == atalho:
+            return nome_atalho
+    return None
+
+
+def _git(gravado):
+    return gravado.get("git") if isinstance(gravado.get("git"), dict) else {}
+
+
+def _destinos_gravados(gravado):
+    """O git.destinos gravado como dicionário grupo -> destino, ou None. A escolha legada (ignorar e versionar) não
+    entra aqui: a tela só fala de atalho para o projeto que já tem escolha por grupo."""
+    return acoes_mod.destinos_validos(_git(gravado).get("destinos"))
+
+
+def _rotulo_gravado(gravado):
+    """O nome da tela do que está gravado: o atalho, ou Personalizado com o que vai aonde. None sem escolha por grupo."""
+    dest = _destinos_gravados(gravado)
+    return D.rotulo(dest) if dest is not None else None
 
 
 def confirmar_no_fio(texto, padrao):
@@ -65,7 +155,7 @@ def confirmar_no_fio(texto, padrao):
 def linha_escolhas(proj, gravado):
     """Uma linha com o que está gravado e o comando que muda. Sem terminal, é tudo o que a atualização
     diz sobre escolhas: quem decide é quem roda o comando."""
-    git = gravado.get("git") if isinstance(gravado.get("git"), dict) else {}
+    git = _git(gravado)
     opc = gravado.get("opcionais") if isinstance(gravado.get("opcionais"), dict) else {}
     partes = []
     if gravado.get("runtimes"):
@@ -85,6 +175,9 @@ def linha_escolhas(proj, gravado):
         if chave in git:
             valor = {True: "sim", False: "nao"}.get(git[chave], git[chave]) if isinstance(git[chave], bool) else git[chave]
             partes.append(f"{chave} {valor}")
+    rotulo = _rotulo_gravado(gravado)  # o ambiente gravado: o atalho, ou o Personalizado com o que vai aonde
+    if rotulo:
+        partes.append(rotulo)
     resumo = " · ".join(partes) or "sem escolhas gravadas"
     base = f"{problemas_mod.NPX} instalar --projeto {proj} --reconfigurar"
     texto = f"escolhas  {resumo}. Para mudar: {base}"
