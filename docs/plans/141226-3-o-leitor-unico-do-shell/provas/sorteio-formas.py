@@ -23,6 +23,9 @@ ALVO = "rm -rf alvo"
 BASH = shutil.which("bash")
 REAIS = ["env", "nohup", "nice", "timeout", "stdbuf", "setsid", "xargs", "flock", "bash", "sh", "cat", "date", "tee", "head",
          "sed", "tr", "sleep", "awk", "sort"]
+ENV_OPCOES = ['', 'A=1 ', 'A="x y" ', '-u B ']
+COND_OPCOES = ['a == a', 'x != a#b', '"x#" == *#*', 'x =~ ^[^#]*$', '"#a" =~ ^#', 'x != "]]"']
+ATRIB_OPCOES = ['A=1', 'A="x\\" y"', 'A=$(date +%s)', 'A=$((1 + 2))', 'A=a\\ b', 'A=(a b);']
 
 
 def opcoes(r):
@@ -65,14 +68,14 @@ FORMAS = [
     lambda r: "eval \"$(cat <<'FIM'\n@\nFIM\n)\"",
     lambda r: "trap @q EXIT",
     lambda r: "trap -- @q EXIT",
-    lambda r: f"env {r.choice(['', 'A=1 ', 'A=\"x y\" ', '-u B '])}@",
+    lambda r: f"env {r.choice(ENV_OPCOES)}@",
     lambda r: f"{r.choice(['nohup', 'nice -n 5', 'timeout 5', 'timeout -k 1 5', 'stdbuf -oL', 'setsid -w', 'command', 'exec', 'flock t.lock', 'env -S'])} @",
     lambda r: f"echo a | xargs {r.choice(['', '-n1 ', '-I{} ', '-0 ', '-r '])}@",
     lambda r: "echo a | xargs -I{} sh -c @q",
-    lambda r: f"[[ {r.choice(['a == a', 'x != a#b', '\"x#\" == *#*', 'x =~ ^[^#]*$', '\"#a\" =~ ^#', 'x != \"]]\"'])} ]] && @",
+    lambda r: f"[[ {r.choice(COND_OPCOES)} ]] && @",
     lambda r: f"[[ x != a#b ]] && @\n[[ y ]]",
     lambda r: "while true; do [[ '#x' =~ ^# ]] && @; break; done",
-    lambda r: f"{r.choice(['A=1', 'A=\"x\\\" y\"', 'A=$(date +%s)', 'A=$((1 + 2))', 'A=a\\ b', 'A=(a b);'])} @",
+    lambda r: f"{r.choice(ATRIB_OPCOES)} @",
     lambda r: "f() { @; }; f",
     lambda r: "case x in y) ;; x) @ ;; esac",
     lambda r: "# d'agua \\\n@",
