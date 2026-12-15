@@ -169,7 +169,8 @@ def largura(saida=None):
     if not em_terminal(saida):
         return 80
     try:
-        colunas = shutil.get_terminal_size().columns
+        # tty sem tamanho (0 colunas): o 3.8 devolve 0, e só do 3.11 em diante o shutil cai nas 80
+        colunas = shutil.get_terminal_size().columns or 80
     except (ValueError, OSError):
         colunas = 80
     return max(60, min(100, colunas))

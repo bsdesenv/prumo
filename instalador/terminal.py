@@ -174,7 +174,7 @@ def _linhas(titulo, opcoes, cursor, marcados, multipla, aviso, largura, saida, a
     opções ficaram acima e abaixo. opcoes é a lista visível; busca, quando não é None, é o filtro
     digitado, que aparece sob o título. previa é o bloco que vai sob as opções."""
     total = len(opcoes)
-    altura = shutil.get_terminal_size((80, 24)).lines
+    altura = shutil.get_terminal_size((80, 24)).lines or 24  # tty sem tamanho: o 3.8 devolve 0
     util = largura - len(_CORDA)  # o que sobra depois da margem e da corda
     bloco_ajuda = []
     for linha in ajuda or ():
