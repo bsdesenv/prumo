@@ -17,7 +17,7 @@ import time
 
 KIT = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, KIT)  # o instalador/ é do kit, mesmo quando o script é chamado por link
-from instalador import destinos, modelos, perguntas, problemas, respostas, terminal, ui, versao  # noqa: E402
+from instalador import acoes as acoes_mod, destinos, modelos, perguntas, problemas, respostas, terminal, ui, versao  # noqa: E402
 from instalador.borda.fonte import ler_manifesto  # noqa: E402
 from instalador.nucleo.caminhos import caminho_mem  # noqa: E402
 # O texto que a instalação mostra mora na tela; o dica_pendencias fica aqui também, porque o teste o chama.
@@ -543,7 +543,7 @@ def _ler_destinos(a, proj):
         trocas[grupo] = destino
     gravado = respostas.ler_kit_json(proj).get("git")
     try:
-        return respostas.destinos_das_flags(gravado.get("destinos") if isinstance(gravado, dict) else None,
+        return acoes_mod.destinos_das_flags(gravado.get("destinos") if isinstance(gravado, dict) else None,
                                             a.ambiente, trocas)
     except destinos.ErroDestinos as erro:
         return falha(f"instalar: {erro}", 2, "uso-invalido")

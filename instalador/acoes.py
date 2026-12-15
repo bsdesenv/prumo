@@ -55,6 +55,7 @@ import shutil
 import subprocess
 import sys
 
+from instalador import destinos as D
 from instalador import modelos
 from instalador.borda import gravacao
 
@@ -205,6 +206,46 @@ def _git_ambiente(atual, dados):
     else:
         novo.pop("somado", None)
     return novo
+
+
+def destinos_validos(gravado):
+    """O git.destinos do kit.json como dicionário grupo -> destino, ou None quando não é uma escolha que
+    o destinos.py aceite (tipo errado, grupo faltando, destino desconhecido ou a combinação recusada)."""
+    if not isinstance(gravado, dict):
+        return None
+    try:
+        D.linhas_exclude(gravado, D.GRUPOS_PADRAO)
+    except D.ErroDestinos:
+        return None
+    return {g: gravado[g] for g in D.GRUPOS_PADRAO}
+
+
+def destinos_das_flags(gravado, ambiente, trocas):
+    """Os destinos que o --ambiente e o --destino pedem: o atalho (ou o git.destinos gravado, quando só veio
+    --destino) com os grupos trocados. None quando nenhuma das duas veio. Levanta D.ErroDestinos para a
+    combinação recusada e para o --destino sem ambiente por grupo gravado."""
+    if ambiente is None and not trocas:
+        return None
+    if ambiente is not None:
+        base = dict(D.ATALHOS[ambiente])
+    else:
+        base = destinos_validos(gravado)
+        if base is None:
+            raise D.ErroDestinos("--destino troca um grupo sobre o ambiente por grupo já gravado, e este "
+                                 "projeto não tem um: passe também --ambiente junto, spec ou maquina")
+    base.update(trocas or {})
+    D.linhas_exclude(base, D.GRUPOS_PADRAO)  # a validação: levanta ErroDestinos
+    return {g: base[g] for g in D.GRUPOS_PADRAO}
+
+
+def git_dos_destinos(destinos, grupos=None):
+    """O bloco git de uma escolha por grupo: destinos, fora, mensagem e, em _somar, o que o instalador soma
+    ao liberar e ao versionar_apesar (D.liberar). O _somar é do _git_ambiente, que o tira antes de gravar e
+    registra em git.somado o que o kit pôs."""
+    grupos = grupos or D.GRUPOS_PADRAO
+    liberar, apesar = D.liberar(destinos, grupos)
+    return {"destinos": {g: destinos[g] for g in D.GRUPOS_PADRAO}, "fora": D.fora(destinos, grupos),
+            "mensagem": D.mensagem(destinos), "_somar": {"liberar": liberar, "versionar_apesar": apesar}}
 
 
 def _kitjson(a, proj):
