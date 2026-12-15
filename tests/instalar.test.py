@@ -309,9 +309,10 @@ def pty_rodar(proj, ctrl_c=False, prazo=30):
             for titulo in ("você usa no OpenCode", "tarefas simples no OpenCode", "tarefas difíceis no OpenCode"):
                 ler_ate(titulo)
                 os.write(fd, b"\r")  # opencode: pendente
-            ler_ate("O que vai ao git?")
-            # cada linha em decidir depois: a configuração ←, a spec/ ←, a docs/ →, a trava ←
-            os.write(fd, b"\x1b[D\x1b[B\x1b[D\x1b[B\x1b[C\x1b[B\x1b[D\r")
+            ler_ate("Onde fica o ambiente de IA deste projeto?")
+            os.write(fd, b"\x1b[B\x1b[B\x1b[B\r")  # decidir depois: a última, depois do Personalizado
+            ler_ate("Ligar as travas de commit")
+            os.write(fd, b"\x1b[A\r")  # decidir depois: a primeira
             ler_ate("Instalar agora?")
             os.write(fd, b"\x1b[B\x1b[B\x1b[B\r")  # instalar, ver, voltar e corrigir, cancelar: três setas
         while True:
@@ -337,12 +338,13 @@ def pty_rodar(proj, ctrl_c=False, prazo=30):
     return codigo, bytes(lido).decode("utf-8", "replace")
 
 
-def pty_roteiro(proj, passos, prazo=30):
+def pty_roteiro(proj, passos, prazo=30, argumentos=()):
     """Roda o instalar num pseudo-terminal seguindo o roteiro [(texto esperado, teclas)]: espera cada
     texto aparecer depois do anterior e manda as teclas. Devolve (código, saída, o que faltou)."""
     pid, fd = pty.fork()
     if pid == 0:
-        os.execve(sys.executable, [sys.executable, os.path.join(KIT, "instalar.py"), "--projeto", proj], ENV)
+        os.execve(sys.executable, [sys.executable, os.path.join(KIT, "instalar.py"), "--projeto", proj,
+                                   *argumentos], ENV)
     lido, visto, faltou = bytearray(), 0, None
 
     def ler(limite):
@@ -458,8 +460,10 @@ def pty_rodar_confirmar(proj, prazo=45):
         os.write(fd, b"\x1b[B\r")  # gemini-mini
         ler_ate("tarefas difíceis no OpenCode")
         os.write(fd, b"\x1b[B\x1b[B\r")  # gemini-x
-        ler_ate("O que vai ao git?")
-        os.write(fd, b"\x1b[D\x1b[B\x1b[D\x1b[B\x1b[C\x1b[B\x1b[D\r")  # o git para depois, como o teste sempre fez
+        ler_ate("Onde fica o ambiente de IA deste projeto?")
+        os.write(fd, b"\x1b[B\x1b[B\x1b[B\r")  # o ambiente para depois, como o teste sempre fez
+        ler_ate("Ligar as travas de commit")
+        os.write(fd, b"\x1b[A\r")  # a trava para depois
         ler_ate("Instalar agora?")
         os.write(fd, b"\r")  # instalar (o padrão)
         while True:
@@ -871,8 +875,9 @@ def provas():
     conferir("no pseudo-terminal as perguntas saem, o resumo aparece e n sai 0 sem escrever",
              codigo == 0 and "Quais assistentes" in saida and "Como você quer instalar?" in saida
              and "Quais extras ligar?" in saida and "Modelos do Claude Code" in saida
-             and "tarefas simples no OpenCode" in saida and "O que vai ao git?" in saida
-             and "trava de commit" in saida and "Resumo" in saida and "arquivos no projeto" in saida
+             and "tarefas simples no OpenCode" in saida
+             and "Onde fica o ambiente de IA deste projeto?" in saida
+             and "Ligar as travas de commit" in saida and "Resumo" in saida and "arquivos no projeto" in saida
              and "Instalar agora?" in saida and "instalação cancelada: nada foi escrito" in saida
              and foto(ppt) == antes_pty
              and foto(HOME) == antes_home_pty)
@@ -887,7 +892,8 @@ def provas():
         ("Como você quer instalar?", b"\x1b[B\r"),   # personalizar
         ("Quais extras", b"\r"),
         ("Modelos do Claude Code", b"\r"),
-        ("O que vai ao git?", b"\r"),
+        ("Onde fica o ambiente de IA deste projeto?", b"\r"),   # o atalho marcado
+        ("Ligar as travas de commit", b"\r"),
         ("Instalar agora?", b"\x1b[B\x1b[B\r"),     # voltar e corrigir
         ("Quais assistentes", b"\x1b"),               # as perguntas recomeçam; Esc cancela
     ])
@@ -895,6 +901,95 @@ def provas():
              faltou is None and codigo == 130 and "← voltar" in saida
              and "instalação cancelada: nada foi escrito" in saida
              and foto(pvolta) == antes_volta and foto(HOME) == antes_home_volta)
+
+    # --- a pergunta do ambiente (AC-2104): três atalhos, o Personalizado e um destino por grupo ---
+    def texto_da_tela(saida):
+        """A saída sem cor nem movimento do cursor, sem o fio da tela e com os espaços juntos."""
+        return " ".join(re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", saida).replace("│", " ").split())
+
+    AMBIENTE = "Onde fica o ambiente de IA deste projeto?"
+    ate_o_ambiente = [("Quais assistentes", b" \r"), ("Como você quer instalar?", b"\x1b[B\r"),
+                      ("Quais extras", b"\r"), ("Modelos do Claude Code", b"\r")]
+    cancelar = ("Instalar agora?", b"\x1b[B\x1b[B\x1b[B\r")
+
+    pamb = projeto("pty-ambiente")
+    antes_amb = foto(pamb)
+    # ↓↓ e ↑↑↑: o cursor passa por todas as opções e termina no primeiro atalho
+    codigo, saida, faltou = pty_roteiro(pamb, ate_o_ambiente + [
+        (AMBIENTE, b"\x1b[B\x1b[B\x1b[A\x1b[A\x1b[A\r"), ("Ligar as travas de commit", b"\r"), cancelar])
+    tela = texto_da_tela(saida)
+    conferir("a tela pergunta onde fica o ambiente, com os três atalhos e o Personalizado",
+             faltou is None and codigo == 0 and AMBIENTE in tela
+             and all(r in tela for r in ("Tudo junto com o projeto", "A spec junto, o resto só nesta máquina",
+                                         "Tudo só nesta máquina", "Personalizado"))
+             and "Repositório à parte" not in tela and "aparte" not in tela.lower()
+             and "O que vai ao git?" not in tela and "Guardar a spec/ e a docs/" not in tela
+             and "Deixar a configuração da IA fora do git?" not in tela)
+    conferir("cada atalho diz o que entra nos commits, o que a equipe vê e se serve para frentes com outro dev",
+             all(t in tela for t in (
+                 "Entra nos commits: spec, planos, config do agente e instruções.", "Frentes com outro dev: serve.",
+                 "Entra nos commits: só a spec/.", "A equipe vê: só a spec. O resto fica com você.",
+                 "Frentes com outro dev: não serve (os planos não chegam a ele).",
+                 "Entra nos commits: nada do ambiente de IA.", "A equipe vê: nada. Tudo fica só nesta máquina.",
+                 "Frentes com outro dev: não serve (ele não recebe nada).")))
+    conferir("o atalho escolhido chega ao resumo, junto da trava, e cancelar não escreve nada",
+             "git Tudo junto com o projeto · trava ligada" in tela and "instalação cancelada: nada foi escrito" in tela
+             and foto(pamb) == antes_amb)
+
+    ppers = projeto("pty-ambiente-personalizado")
+    codigo, saida, faltou = pty_roteiro(ppers, ate_o_ambiente + [
+        (AMBIENTE, b"\x1b[B\x1b[B\r"),                       # Personalizado
+        ("Ambiente de IA, grupo por grupo", b"\x1b[C\x1b[B\x1b[C"),   # a spec só aqui, os planos no projeto
+        ("com os planos no projeto não existe", b"\r"),        # a combinação recusada não passa
+        ("combinação recusada: escolha de novo", b""),
+        ("Ambiente de IA, grupo por grupo", b"\x1b[C\r"),     # a spec volta ao projeto
+        ("Ligar as travas de commit", b"\r"), cancelar])
+    tela = texto_da_tela(saida)
+    conferir("o Personalizado abre um destino por grupo, e a combinação recusada mostra a mensagem e não passa",
+             faltou is None and codigo == 0 and "Ambiente de IA, grupo por grupo" in tela
+             and all(g in tela for g in ("a spec", "os planos e o estado", "a configuração do agente", "as instruções"))
+             and "spec só nesta máquina com os planos no projeto não existe" in tela
+             and "combinação recusada: escolha de novo" in tela)
+    conferir("o Personalizado depois da correção chega ao resumo com o destino de cada grupo",
+             "Personalizado: a spec no projeto, os planos e o estado no projeto, a configuração do agente só nesta "
+             "máquina, as instruções só nesta máquina · trava ligada" in tela)
+
+    # um kit.json legado reaberto aparece como o atalho equivalente, ou como "Personalizado: ...", e não é regravado
+    legado = {"runtimes": ["claude"], "git": {"ignorar": "maquina", "versionar": "nenhum", "trava": True}}
+    plega = projeto("pty-ambiente-legado")
+    escrever(os.path.join(plega, "spec", "_fontes", "kit.json"), json.dumps(legado))
+    antes_lega = foto(plega)
+    codigo, saida, faltou = pty_roteiro(plega, [(AMBIENTE, b"\x03")], argumentos=("--etapa", "ignorar", "--reconfigurar"))
+    tela = texto_da_tela(saida)
+    conferir("o kit.json legado ignorar maquina e versionar nenhum aparece como o atalho Tudo só nesta máquina",
+             faltou is None and codigo == 130 and "Entra nos commits: nada do ambiente de IA." in tela
+             and "Entra nos commits: só a spec/." not in tela and foto(plega) == antes_lega
+             and ler_json(os.path.join(plega, "spec", "_fontes", "kit.json")) == legado)
+    legado = {"runtimes": ["claude"], "git": {"ignorar": "time", "versionar": "docs", "trava": True}}
+    plega2 = projeto("pty-ambiente-legado-pers")
+    escrever(os.path.join(plega2, "spec", "_fontes", "kit.json"), json.dumps(legado))
+    antes_lega2 = foto(plega2)
+    codigo, saida, faltou = pty_roteiro(plega2, [(AMBIENTE, b"\r"), ("grupo por grupo", b"\x03")],
+                                        argumentos=("--etapa", "ignorar", "--reconfigurar"))
+    tela = texto_da_tela(saida)
+    conferir("o kit.json legado que nenhum atalho cobre aparece como Personalizado: ..., sem regravar",
+             faltou is None and codigo == 130
+             and "Personalizado: a spec no .gitignore do time, os planos e o estado no projeto, a configuração do "
+                 "agente no .gitignore do time, as instruções no .gitignore do time" in tela
+             and foto(plega2) == antes_lega2)
+
+    # o atalho vira git.destinos, git.fora e git.mensagem no kit.json, sem o par legado
+    pgrava = projeto("pty-ambiente-grava")
+    codigo, saida, faltou = pty_roteiro(pgrava, ate_o_ambiente + [
+        (AMBIENTE, b"\x1b[B\r"),                              # Tudo só nesta máquina
+        ("Ligar as travas de commit", b"\r"), ("Instalar agora?", b"\r")], prazo=45)
+    git_gravado = ler_json(os.path.join(pgrava, "spec", "_fontes", "kit.json")).get("git", {})
+    conferir("escolher o atalho na tela grava git.destinos, git.fora e git.mensagem, e nenhum ignorar nem versionar",
+             faltou is None and codigo == 0
+             and git_gravado.get("destinos") == {"spec": "maquina", "planos": "maquina", "agente": "maquina",
+                                                  "instrucoes": "maquina"}
+             and git_gravado.get("mensagem") == "neutra" and "spec/" in git_gravado.get("fora", [])
+             and "ignorar" not in git_gravado and "versionar" not in git_gravado and git_gravado.get("trava") is True)
 
     psim = projeto("pty-simular")
     antes_sim_pty = foto(psim)

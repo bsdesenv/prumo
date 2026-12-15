@@ -17,7 +17,7 @@ import time
 AQUI = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 sys.path.insert(0, AQUI)
 
-from instalador import perguntas, respostas  # noqa: E402
+from instalador import destinos as D, item_destinos, perguntas, respostas  # noqa: E402
 
 RESULTADOS = []
 FALHAS = []
@@ -34,7 +34,7 @@ def conferir(nome, ok):
 CODIGO = r"""
 import json, sys
 sys.path.insert(0, {kit!r})
-from instalador import perguntas, respostas
+from instalador import item_destinos, perguntas, respostas
 
 cena = sys.argv[1]
 if cena == "runtimes":
@@ -56,6 +56,7 @@ elif cena in ("tela", "tela-oc"):  # o lote depois dos agentes numa instalação
              respostas.item_modelo("claude", "pleno", None, "sonnet"),
              respostas.item("versionar", "escolha", None, True, list(respostas.VERSIONAR)),
              respostas.item("ignorar", "escolha", None, True, list(respostas.IGNORAR)),
+             item_destinos.item(),
              respostas.item("trava", "simnao", None, True)]
     if cena == "tela-oc":  # com o OpenCode, o recomendado ainda pergunta o modelo dele: dá para voltar
         itens.append(respostas.item_modelo("opencode", "principal", ["google/x", "google/y"]))
@@ -294,7 +295,7 @@ def main():
     os.makedirs(os.path.join(proj, ".claude/commands"))
     open(os.path.join(proj, ".claude/commands/deploy.md"), "w").close()
     conferir("detectados: arquivo do time sob .claude/ sem marca do kit e Claude", respostas.detectados(proj, rt) == ["claude"])
-    passos = [i.get("passo") for i in capturadas]
+    passos = [i.get("passo") for i in capturadas if i["tipo"] != "destinos"]  # o destinos não tem passo
     conferir("resolver: a de agentes sai sem total, e as outras de (2/5) a (5/5)",
              passos == [(1, None), (2, 5), (3, 5), (4, 5), (5, 5)])
 
@@ -411,13 +412,22 @@ def main():
     conferir("tela: Enter na entrada responde o recomendado, git incluído, e a prévia diz o que ele faz",
              codigo == 0 and json.loads(resultado) == recomendado and "O recomendado faz isto:" in saida
              and "opus na sessão" in saida)
+    sem_par = {k: v for k, v in recomendado.items() if k not in ("ignorar", "versionar")}
     codigo, resultado, saida = cena_pty_passos("tela", [("Como você quer instalar?", b"\x1b[B\r"),
                                                         ("Quais extras", b"\r"),
                                                         ("Modelos do Claude Code", b"\r"),
-                                                        ("O que vai ao git?", b"\x1b[C\r")])
-    conferir("tela: personalizar abre as telas com o recomendado marcado, e → troca a configuração da IA",
-             codigo == 0 and json.loads(resultado) == dict(recomendado, ignorar="time")
-             and "configuração da IA" in saida)
+                                                        ("Onde fica o ambiente de IA deste projeto?", b"\x1b[B\r"),
+                                                        ("Ligar as travas", b"\r")])
+    conferir("tela: personalizar abre a pergunta do ambiente, e ↓ troca o atalho (o recomendado marcado é a spec)",
+             codigo == 0 and json.loads(resultado) == dict(sem_par, destinos=D.ATALHOS["maquina"]))
+    codigo, resultado, saida = cena_pty_passos("tela", [("Como você quer instalar?", b"\x1b[B\r"),
+                                                        ("Quais extras", b"\r"),
+                                                        ("Modelos do Claude Code", b"\r"),
+                                                        ("Onde fica o ambiente de IA deste projeto?", b"\x1b[B\x1b[B\r"),
+                                                        ("as instruções", b"\x1b[B\x1b[D\r"),
+                                                        ("Ligar as travas", b"\r")])
+    conferir("tela: o personalizado abre um destino por grupo, e ← põe os planos no projeto",
+             codigo == 0 and json.loads(resultado) == dict(sem_par, destinos=dict(D.ATALHOS["spec"], planos=D.PROJETO)))
 
     codigo, resultado, saida = cena_pty_passos("tela-oc", [("Como você quer instalar?", b"\r"),
                                                            ("você usa no OpenCode", b"\x1b[D"),
@@ -425,10 +435,23 @@ def main():
                                                            ("Quais extras", b"\r"),
                                                            ("Modelos do Claude Code", b"\r"),
                                                            ("você usa no OpenCode", b"\r"),
-                                                           ("O que vai ao git?", b"\x1b[D\r")])
-    conferir("tela: depois do recomendado, voltar e deixar a configuração para depois não herda o recomendado",
-             codigo == 0 and "ignorar" not in json.loads(resultado)
-             and json.loads(resultado).get("versionar") == "spec")
+                                                           ("Onde fica o ambiente de IA deste projeto?",
+                                                            b"\x1b[B\x1b[B\x1b[B\r"),
+                                                           ("Ligar as travas", b"\r")])
+    conferir("tela: depois do recomendado, voltar e deixar o ambiente para depois não herda o recomendado",
+             codigo == 0 and not {"ignorar", "versionar", "destinos"} & set(json.loads(resultado))
+             and json.loads(resultado).get("trava") is True)
+
+    # sem terminal o item destinos não é perguntado: quem responde é a linha legada, e o resultado não o traz
+    resp, linhas = rodar([respostas.item("versionar", "escolha", None, True, list(respostas.VERSIONAR)),
+                          IGNORAR, item_destinos.item()], "spec\nmaquina\n")
+    conferir("modo linha: o item destinos não é perguntado, e a resposta é a do par legado",
+             resp == {"versionar": "spec", "ignorar": "maquina"} and not any("Onde fica" in l for l in linhas))
+    padrao_gravado = item_destinos.item(D.ATALHOS["maquina"])
+    conferir("o item destinos: título e prévia do AC-2104, tipo destinos e o gravado como padrão",
+             padrao_gravado["tipo"] == "destinos" and padrao_gravado["padrao"] == D.ATALHOS["maquina"]
+             and padrao_gravado["titulo"] == "Onde fica o ambiente de IA deste projeto?"
+             and all(len(item_destinos.PREVIA[n]) == 3 for n in D.ATALHOS))
 
     codigo, resultado, saida = cena_pty("modelo", b"\x1b[B\x1b[B\r",
                                         primeiro=b"Qual modelo")

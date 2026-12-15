@@ -3,13 +3,16 @@
 O resumo das escolhas, a lista de arquivos, a linha de cada etapa, as caixas do fim, as pendências e a
 frase de passagem para o agente. O que depende do estado do instalar (o kit, o motor das etapas, as
 respostas já resolvidas, o que o git do projeto diz) chega por parâmetro; quem executa a ação, pergunta
-à pessoa ou decide continua no instalar.py.
+à pessoa ou decide continua no instalar.py. A pergunta do ambiente (onde ficam a spec, a configuração do
+agente e o resto) é só tela e mora aqui: o fluxo das perguntas segue em perguntas.py, que a chama.
 """
 import os
 import re
 import sys
 
-from instalador import modelos, perguntas, problemas, respostas, ui
+from instalador import destinos as D
+from instalador import item_destinos as ID
+from instalador import modelos, perguntas, problemas, respostas, terminal, ui
 
 
 def falha(msg, codigo, problema=None):
@@ -57,6 +60,8 @@ def resumo_escolhas(r):
         "agentes   " + (", ".join(valor.get("runtimes") or []) or "pendente"),
         "módulos   custo %s · rodapé %s · release %s"
         % (do_claude("custo"), do_claude("rodape"), sim_nao("release")),
+        # A escolha por grupo manda sobre o par legado: mostra o destino, não o ignorar e o versionar pendentes.
+        ("git       %s · trava %s" % (D.rotulo(valor["destinos"]), tri("trava"))) if valor.get("destinos") else
         "git       ignorar %s · versionar %s · trava %s" % (
             valor.get("ignorar") or "pendente", valor.get("versionar") or "pendente", tri("trava")),
     ]
@@ -72,6 +77,72 @@ def resumo_escolhas(r):
         partes_modelos.append(runtime + ": " + " ".join(por))
     linhas.append("modelos   " + (" · ".join(partes_modelos) if partes_modelos else "pendente"))
     return ui.caixa("Resumo", linhas)
+
+
+# --- A pergunta do ambiente: onde ficam a spec, os planos, a configuração do agente e as instruções ---
+
+# Os textos do AC-2104 (o título, a prévia de cada atalho) moram no item_destinos.py, com o item da pergunta.
+PERSONALIZADO, DEPOIS = ID.PERSONALIZADO, "depois"
+
+
+def _form_personalizado(inicio, entrada, saida):
+    """O personalizado: um destino por grupo, numa tela. A combinação recusada mostra a mensagem do
+    contrato e não passa: a tela volta, com o que a pessoa pôs."""
+    linhas = []
+    for g, caminhos in D.GRUPOS_PADRAO.items():
+        lista = ", ".join(caminhos)
+        linhas.append({"chave": g, "rotulo": D.ROTULOS_GRUPOS[g], "indice": 0 if inicio[g] == D.PROJETO else 1,
+                       "opcoes": [{"valor": D.PROJETO, "rotulo": "vai com o projeto",
+                                   "efeito": "%s vai ao repositório: a equipe recebe pelo git." % lista},
+                                  {"valor": D.MAQUINA, "rotulo": "só nesta máquina",
+                                   "efeito": "%s fica fora do git, só nesta máquina." % lista}]})
+
+    def aviso(v):
+        return D.RECUSADA if v["spec"] == D.MAQUINA and v["planos"] == D.PROJETO else ""
+
+    def resumo(v):
+        return "combinação recusada: escolha de novo" if aviso(v) else D.rotulo(v)
+
+    while True:
+        v = terminal.formulario("Ambiente de IA, grupo por grupo", linhas, entrada, saida, pode_voltar=True,
+                                aviso=aviso, resumo=resumo, rotulo_feito="Ambiente")
+        if not aviso(v):
+            return v
+        for linha in linhas:
+            linha["indice"] = 0 if v[linha["chave"]] == D.PROJETO else 1
+
+
+def perguntar_ambiente(ignorar, versionar, entrada, saida, pode, anterior=None):
+    """"Onde fica o ambiente de IA deste projeto?": os três atalhos, o Personalizado e decidir depois.
+    ignorar e versionar são o par legado (o gravado ao reabrir, ou o recomendado): ele escolhe onde o
+    seletor começa, e um par que nenhum atalho cobre aparece como "Personalizado: ...". anterior são os
+    destinos que a pessoa já deu nesta rodada (voltou até aqui): valem mais que o par. Devolve
+    {grupo: destino}, ou None se a pessoa deixa para depois; ← levanta terminal.Voltar."""
+    legado = (D.rotulo(anterior) if anterior else D.do_legado(ignorar, versionar, None, [])
+              if ignorar in respostas.IGNORAR and versionar in respostas.VERSIONAR else None)
+    atalho = next((n for n in D.ATALHOS if D.ROTULOS[n] == legado), None)
+    previa = {n: list(ID.PREVIA[n]) for n in ID.PREVIA}
+    previa[DEPOIS] = [perguntas.DEPOIS]
+    for n in ("spec", "maquina"):
+        previa[n].append("Para desfazer: o instalar com --ambiente junto.")
+    opcoes = [{"valor": n, "rotulo": D.ROTULOS[n], "dica": ID.DICA[n]} for n in D.ATALHOS]
+    opcoes += [{"valor": PERSONALIZADO, "rotulo": "Personalizado",
+                "dica": legado if legado and not atalho else "um destino por grupo",
+                "resposta": legado if legado and not atalho else "Personalizado"},
+               {"valor": DEPOIS, "rotulo": "decidir depois"}]
+    valores = [o["valor"] for o in opcoes]
+    indice = valores.index(atalho or (PERSONALIZADO if legado else "spec"))
+    while True:
+        escolha = terminal.selecionar(ID.TITULO, opcoes, indice, entrada, saida, pode_voltar=pode, previa=previa,
+                                      rotulo_feito="Ambiente")
+        if escolha in D.ATALHOS:
+            return dict(D.ATALHOS[escolha])
+        if escolha != PERSONALIZADO:
+            return None
+        try:
+            return _form_personalizado(anterior or D.ATALHOS[atalho or "spec"], entrada, saida)
+        except terminal.Voltar:  # ← na tela do personalizado volta aos atalhos, no Personalizado
+            indice = valores.index(PERSONALIZADO)
 
 
 def contador_copias(acoes):
@@ -342,8 +413,12 @@ def resumo_tela(r, acoes, proj, resolvidos):
                           else "%s: decidir depois" % perguntas.NOME_PAPEL[papel])
         campo("modelos" if n == 0 else "", NOMES_AGENTE[runtime] + ": " + " · ".join(partes))
     if respostas.raiz_git(proj) == proj:
-        campo("git", perguntas._texto_git(valor.get("ignorar") or "pendente", valor.get("versionar") or "pendente",
-                                          valor.get("trava") if valor.get("trava") is not None else "pendente"))
+        trava = valor.get("trava") if valor.get("trava") is not None else "pendente"
+        if valor.get("destinos"):  # a escolha por grupo manda: o destino de cada grupo, e a trava à parte
+            campo("git", D.rotulo(valor["destinos"]) + " · " + perguntas._texto_git(None, None, trava))
+        else:
+            campo("git", perguntas._texto_git(valor.get("ignorar") or "pendente", valor.get("versionar") or "pendente",
+                                              trava))
     else:
         campo("git", "sem repositório na raiz: fica para depois")
     no_projeto, fora = destinos(acoes, proj)

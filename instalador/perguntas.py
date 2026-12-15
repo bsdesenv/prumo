@@ -8,8 +8,10 @@ Esc/Ctrl-C cancela. O modelo também é lista de opções válidas, com "deixar 
 consentimento permite. Depois dos agentes, o lote que traz extras, modelos do Claude ou git corre no
 fluxo do terminal (_tela): numa instalação nova, a entrada "Como você quer instalar?" (Recomendado ou
 Personalizar); no personalizar, os extras, os modelos do Claude numa tela, os do OpenCode nas listas e
-o git numa tela. Sem TTY (pipe/CI), a resposta vem da linha do prompt, validada; inválida repete com
-as opções, e fim da entrada levanta KeyboardInterrupt. O modo linha não mudou com o fluxo do terminal.
+o git numa tela (com o ignorar e o versionar perguntados juntos, no lugar deles vem a pergunta do
+ambiente, que devolve os destinos por grupo). Sem TTY (pipe/CI), a resposta vem da linha do prompt,
+validada; inválida repete com as opções, e fim da entrada levanta KeyboardInterrupt. O modo linha não
+mudou com o fluxo do terminal.
 """
 import sys
 
@@ -462,6 +464,11 @@ def _tela(itens, entrada, saida):
     claude = [it for it in itens if it["tipo"] == "modelo" and it.get("runtime") == "claude"]
     opencode = [it for it in itens if it["tipo"] == "modelo" and it.get("runtime") == "opencode"]
     git = [por[c] for c in GIT if c in por]
+    # Ignorar e versionar perguntados juntos viram a pergunta do ambiente (os destinos por grupo); só a trava
+    # e o que veio por flag seguem como eram. O item destinos (instalador/item_destinos.py) traz a chave e o
+    # padrão; a resposta só entra quando a pessoa a deu, e o resolver a lê por ele.
+    ambiente = "ignorar" in por and "versionar" in por and "destinos" in por
+    git_resto = [it for it in git if not (ambiente and it["chave"] in ("ignorar", "versionar"))]
     voltar_antes = bool(itens[0].get("voltar_antes"))
     com_entrada = (mods is not None and len(itens) > 1
                    and not any(it.get("_sem_entrada") for it in itens))
@@ -480,7 +487,9 @@ def _tela(itens, entrada, saida):
         if escolha != "recomendado":
             passos += (["modulos"] if mods is not None else []) + (["claude"] if claude else [])
         passos += ["opencode:%d" % n for n in range(len(opencode))]
-        if escolha != "recomendado" and git:
+        if escolha != "recomendado" and ambiente:
+            passos.append("ambiente")
+        if escolha != "recomendado" and git_resto:
             passos.append("git")
         return passos
 
@@ -492,6 +501,7 @@ def _tela(itens, entrada, saida):
             if passo == "entrada":
                 escolha = _entrada(mods, claude, opencode, git, rec, entrada, saida, pode, escolha)
                 if escolha == "recomendado":
+                    respostas.pop("destinos", None)  # o recomendado responde pelo par legado
                     respostas.update(rec)
             elif passo == "modulos":
                 item = dict(mods, padrao=atual("modulos"), _pode_voltar=pode)
@@ -512,11 +522,19 @@ def _tela(itens, entrada, saida):
                     respostas.pop(it["chave"], None)
                 else:
                     respostas[it["chave"]] = valor
-            elif passo == "git" and len(git) == 1:
-                _uma(git[0], atual, respostas, entrada, saida, pode)
+            elif passo == "ambiente":
+                from instalador.tela import instalacao  # a tela importa as perguntas: o import fica aqui
+                d = instalacao.perguntar_ambiente(atual("ignorar"), atual("versionar"), entrada, saida, pode,
+                                                respostas.get("destinos") or por["destinos"]["padrao"])
+                for chave in ("ignorar", "versionar", "destinos"):  # decidir depois não herda o recomendado
+                    respostas.pop(chave, None)
+                if d:
+                    respostas["destinos"] = d
+            elif passo == "git" and len(git_resto) == 1:
+                _uma(git_resto[0], atual, respostas, entrada, saida, pode)
             elif passo == "git":
-                novas = _form_git(git, atual, entrada, saida, pode)
-                for it in git:  # idem: o que ficou para depois não herda o recomendado de antes
+                novas = _form_git(git_resto, atual, entrada, saida, pode)
+                for it in git_resto:  # idem: o que ficou para depois não herda o recomendado de antes
                     respostas.pop(it["chave"], None)
                 respostas.update(novas)
         except terminal.Voltar:
@@ -538,6 +556,7 @@ def perguntar(itens, entrada=None, saida=None):
     com_setas = terminal.disponivel(entrada, saida)
     if com_setas and itens and _usa_tela(itens):
         return _tela(itens, entrada, saida)
+    itens = [it for it in itens if it["tipo"] != "destinos"]  # sem a tela, quem responde é a linha legada ou a flag
     voltar_antes = bool(itens and itens[0].get("voltar_antes"))
     respostas, n = {}, 0
     while n < len(itens):

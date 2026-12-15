@@ -202,6 +202,7 @@ def provas(base):
     kit = montar_kit(base)
     sys.path.insert(0, kit)
     from instalador import respostas as R  # o do kit falso, não o instalador do repositório
+    from instalador import destinos as D
 
     manifesto = {"pecas": [{"origem": "a", "destino": ".claude/skills/spec/SKILL.md", "sinal": "claude"},
                            {"origem": "b", "destino": ".claude/hooks/aviso-lote.py", "sinal": "claude",
@@ -311,7 +312,7 @@ def provas(base):
         "trava": (True, "tty"),
     }))
     conferir("terminal pergunta em duas chamadas, runtimes primeiro",
-             chaves_por_chamada(perg2) == [["runtimes"], ["modulos", "versionar", "ignorar", "trava"]]
+             chaves_por_chamada(perg2) == [["runtimes"], ["modulos", "versionar", "ignorar", "destinos", "trava"]]
              and perg2.chamadas[0][0]["padrao"] == ["claude"])
     itens2 = {i["chave"]: i for i in perg2.chamadas[1]} if len(perg2.chamadas) > 1 else {}
     conferir("itens: módulos com custo e rodapé no padrão, release fora, ignorar e trava no consentimento",
@@ -519,7 +520,18 @@ def provas(base):
              [i.get("passo") for i in pedidas] == [(1, 3), (2, 3), (3, 3)])
     perg_mi = Pergunta({})
     resolve(pmr, perg_mi, reconfigurar=True, etapas=["modelos", "ignorar"])
-    passos = [i.get("passo") for c in perg_mi.chamadas for i in c]
+    passos = [i.get("passo") for c in perg_mi.chamadas for i in c if i["tipo"] != "destinos"]  # o destinos não tem passo
+    conferir("reconfigurar só os modelos: a pergunta do ambiente não sai",
+             all(i["tipo"] != "destinos" for c in perg_mr.chamadas for i in c))
+    conferir("modelos e ignorar: a pergunta do ambiente sai uma vez, depois do versionar e do ignorar, sem gravado",
+             [i["chave"] for c in perg_mi.chamadas for i in c][-3:] == ["versionar", "ignorar", "destinos"]
+             and [i["padrao"] for c in perg_mi.chamadas for i in c if i["tipo"] == "destinos"] == [None])
+    pdg = projeto(base, "reconf-destinos", git=True,
+                  kit_json={"git": {"destinos": D.ATALHOS["maquina"], "fora": [], "mensagem": "neutra"}})
+    perg_dg = Pergunta({})
+    resolve(pdg, perg_dg, reconfigurar=True, etapas=["ignorar"])
+    conferir("reconfigurar com git.destinos gravado: o item do ambiente traz o gravado como padrão",
+             [i["padrao"] for c in perg_dg.chamadas for i in c if i["tipo"] == "destinos"] == [D.ATALHOS["maquina"]])
     conferir("modelos e ignorar: a numeração vai de 1 ao total, sem buraco",
              len(passos) == 5 and [p[0] for p in passos] == [1, 2, 3, 4, 5] and {p[1] for p in passos} == {5})
 
@@ -695,8 +707,12 @@ def provas(base):
              rf_sem[3] and "Seguir com a instalação?" in rf_sem[2] and "O que vai ao git?" not in rf_sem[2])
     p_rf1 = projeto(base, "flag-reconfigurar-com", git=True, kit_json=gravado)
     rf_com = cli_pty(kit, "--projeto", p_rf1, "--etapa", "ignorar", "--reconfigurar")
-    conferir("--reconfigurar reabre a escolha gravada: a primeira pergunta é a do git",
-             rf_com[3] and "O que vai ao git?" in rf_com[2])
+    conferir("--reconfigurar reabre a escolha gravada: a primeira pergunta é a do ambiente, com os três atalhos "
+             "e o gravado legado como Personalizado",
+             rf_com[3] and "Onde fica o ambiente de IA deste projeto?" in rf_com[2]
+             and "O que vai ao git?" not in rf_com[2]
+             and all(t in rf_com[2] for t in ("Tudo junto com o projeto", "A spec junto, o resto só nesta máquina",
+                                              "Tudo só nesta máquina", "Personalizado: ")))
 
     # --- cli_pty com o terminal fechado ---
     kit_recusa = os.path.join(base, "kit-recusa")

@@ -374,7 +374,7 @@ justificativa: os contratos Destinos e MapaTarefas e o gabarito de igualdade abr
 - executor: pleno
 - decidir: pergunta: o RECOMENDADO_GIT passa a ser o atalho spec por git.destinos (o instalar novo grava destinos) | o recomendado segue o par legado até a F3, e o atalho só grava quando a pessoa o escolhe
 
-### T-2111 — A tela da pergunta única [pendente]
+### T-2111 — A tela da pergunta única [concluida]
 - refs: AC-2104
 - depende: T-2110
 - motivo_depende: a tela lê as chaves de resposta do ambiente que a T-2110 cria em instalador/respostas.py

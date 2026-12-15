@@ -25,10 +25,10 @@ Formas:
 
 import json
 import os
-import shutil
 import subprocess
 
 from instalador import acoes as acoes_mod
+from instalador import item_destinos
 from instalador import modelos as modelos_mod
 from instalador.terminal import Voltar
 
@@ -179,14 +179,7 @@ def sinal_release(proj):
     return code == 0 and bool(tags)
 
 
-def na_maquina():
-    """Os agentes instalados nesta máquina, pelo PATH. PRUMO_CLAUDE e PRUMO_OPENCODE trocam o binário, e
-    PRUMO_SEM_DETECCAO desliga a busca: o resultado não muda de máquina para máquina nos testes. Só o
-    terminal usa isto; no modo linha, o padrão continua o das pastas do projeto."""
-    if os.environ.get("PRUMO_SEM_DETECCAO"):
-        return []
-    return [runtime for runtime, var in (("claude", "PRUMO_CLAUDE"), ("opencode", "PRUMO_OPENCODE"))
-            if shutil.which(os.environ.get(var) or runtime)]
+na_maquina = acoes_mod.na_maquina  # mora no acoes.py: o teto de linhas deste arquivo não a comporta
 
 
 ARTEFATOS_RUNTIME = ("safety-net.log", "safety-net.log.tmp", ".DS_Store")
@@ -505,6 +498,8 @@ def resolver(proj, manifesto, args, perguntar=None):
             for chave, opcoes in (("versionar", VERSIONAR), ("ignorar", IGNORAR)):
                 if pergunta_legada(chave):
                     itens.append(item(chave, "escolha", anteriores.get(chave), True, list(opcoes), passo=passos[chave]))
+            if all(pergunta_legada(c) for c in ("ignorar", "versionar")):  # a tela troca o par pela pergunta do ambiente
+                itens.append(item_destinos.item(anteriores.get("destinos")))
             if "trava" in etapas and "trava" not in origem and na_raiz_git(proj) and trava_livre(proj):
                 itens.append(item("trava", "simnao", anteriores.get("trava"), True, passo=passos["trava"]))
             if itens and perguntou_runtimes:

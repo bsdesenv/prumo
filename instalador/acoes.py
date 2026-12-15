@@ -64,6 +64,16 @@ NEGACOES_DO_KIT = ("Agent(Explore)", "Agent(Plan)", "Agent(general-purpose)", "A
 SUBCHAVES = ("opcionais", "git", "modelos")  # o kitjson mescla estas, em todos os níveis; as outras chaves de topo substituem
 
 
+def na_maquina():
+    """Os agentes instalados nesta máquina, pelo PATH. PRUMO_CLAUDE e PRUMO_OPENCODE trocam o binário, e
+    PRUMO_SEM_DETECCAO desliga a busca: o resultado não muda de máquina para máquina nos testes. Só o
+    terminal usa isto; no modo linha, o padrão continua o das pastas do projeto."""
+    if os.environ.get("PRUMO_SEM_DETECCAO"):
+        return []
+    return [runtime for runtime, var in (("claude", "PRUMO_CLAUDE"), ("opencode", "PRUMO_OPENCODE"))
+            if shutil.which(os.environ.get(var) or runtime)]
+
+
 def _ler(caminho):
     try:
         with open(caminho, encoding="utf-8") as f:
