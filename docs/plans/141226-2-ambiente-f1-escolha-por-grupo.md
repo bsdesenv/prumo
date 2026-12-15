@@ -451,3 +451,27 @@ Painel: 2 juízes (o do `verificar-plano.sh`), degrau médio, porque o plano foi
 - **trava e segurança** · médio · 1 BLOQUEIA, 5 CORRIGE, 2 NOTA · não fecha. Aceito o BLOQUEIA: a trava só soma (decisão nova). Aceitos os 5 CORRIGE: a precedência entre `destinos` e as chaves legadas, com o `acoes.py` na T-2110; o `allow_simple` com o prefixo e a busca só nos valores de `-m`/`-F` (T-2106); a guarda da mensagem limpa, com a fronteira, as isenções e o `MENSAGEM_OK` (T-2105); o mapa com dedup, lock e aviso fora de rebase (T-2104). As notas também entraram: o `pode-sair` pulava, não recusava (T-2109 e AC-2111, corrigidos como montagem), e o `GANCHOS` do `aviso-travas` (T-2107). A ASM-2100 e a ASM-2101 ficaram confirmadas pela prova do juiz.
 - **trava e segurança, segunda rodada** · médio · 1 BLOQUEIA, 3 CORRIGE, 4 NOTA · não fecha. Aceito o BLOQUEIA: a entrada com glob no `allow_simple` deixava passar comando destrutivo entre o prefixo e o `git commit` (provado em cópia); trocada pela retirada dos prefixos do kit antes da avaliação, com fixture de mutação (T-2106). Aceitos os 3 CORRIGE: o `docs/plans/` vai ao `versionar_apesar`, não ao `liberar`; a guarda lê as linhas `#`, que o `-m` grava; o rebase se detecta pelas pastas `rebase-merge` e `rebase-apply`. Das notas: os `*_HEAD` por `git rev-parse --git-path`, os dois prefixos e os testes do manifesto e da caracterização na `verifica` da T-2100, da T-2104 e da T-2110.
 - **trava e segurança, terceira rodada** · médio · 1 BLOQUEIA, 1 CORRIGE, 3 NOTA · não fecha. Aceito o BLOQUEIA: a retirada do prefixo com "valor entre aspas" escondia um comando da blacklist com aspa escapada ou `$'..'`; trocada pelo alfabeto fechado que o próprio juiz provou em cópia (as duas formas voltam a sair 2, e os commits legítimos com um ou dois prefixos saem 0), com o lugar exato no safety-net e as fixtures de mutação (T-2106). Aceito o CORRIGE: o `git.somado` registra o que o kit pôs, e a entrada igual do dev sobrevive (T-2110). Das notas: a tesoura vinda do `-m` (T-2105), o `--path-format=absolute` e o `git am` (T-2104). O furo anterior do `rm` recursivo com o prefixo de aspa escapada, que já existe hoje, foi às pendências do índice, fora deste plano. A correção do BLOQUEIA é a forma provada pelo juiz; a rodada fecha nela, sem uma quarta.
+
+Painel: 2 juízes · coerência e execução (T-2100, T-2104, T-2106, T-2108, T-2110, T-2111) · trava e segurança (T-2103, T-2104, T-2105, T-2106, T-2107, T-2109)
+
+Juiz de trava (14/12/2026, depois da etapa 2): trava e segurança · juiz-forte (autor no degrau barato/médio) · 0 BLOQUEIA, 1 CORRIGE, 4 NOTA
+
+LIMITE: 1 rodada · 0 BLOQUEIA, 0 CORRIGE, 1 NOTA
+
+Aceitos:
+
+- (1) CORRIGE, o escape MENSAGEM_OK/SPEC_OK aceitava motivo só de espaços (pecas/hooks/commit-msg:104, pecas/hooks/spec-acompanha:204): corrigido no commit 6516a8b (aparo das bordas antes de contar, 7 casos novos em pecas/hooks/mensagem-neutra.test.sh, mutação sem o aparo falha 6).
+- (2) NOTA, a doc que a AC-2107 pede ("o heredoc e o `-F -` ficam só com o hook, declarado na doc") não existe e o aviso-travas diz que a guarda "só vale pelo safety-net" sem dizer que o heredoc fica descoberto: vai à T-2114 (docs) e ao texto do aviso-travas.
+
+Rebatidos: nenhum.
+
+Ao dono:
+
+- (a) NOTA, com `fora` válido contendo `docs/plans/`, o `liberar` ["docs/plans/"] do kit.json versionado libera o `docs/plans/` inteiro (docs/plans/x.md=0 na sonda); é o que o teste "o liberar tira da lista o que o fora somou" pede e `liberar ["docs/"]` já liberava tudo antes: confirmar que é desenho.
+- (b) NOTA, tesoura vinda do `-m` com linha `#` logo depois não corta (pecas/hooks/commit-msg `texto_da_guarda`): só forja de propósito, e o safety-net pega o commit do agente.
+- (c) NOTA, o pulo do safety-net por `$(`/crase/`<<` junto de ` ; ` vale para qualquer substituição, não só o heredoc da AC-2107 (pecas/claude/hooks/safety-net.sh `motivo_marca`).
+- (d) MONTAGEM: o `escreve` da T-2110 não previa o teto de 600 linhas de tests/arquitetura.test.py para instalador/respostas.py (586 antes) · instalador/respostas.py:600 · 141226-2, T-2110; resolvido dentro do escreve, e o caso cabe no catálogo de pecas/spec/templates/erros-de-montagem.md.
+
+Sem conferir: o tests/safety-net-sobras.test.sh não terminou na rodada do juiz; o portão `sh testar.sh` o cobre. safety-net.test.sh (983 ok) e aviso-travas.test.py passaram, rc 0.
+
+Sem `Fechamento:` (nenhum BLOQUEIA).
