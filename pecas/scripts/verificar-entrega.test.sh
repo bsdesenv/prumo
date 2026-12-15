@@ -137,10 +137,15 @@ novo_repo() {
 }
 
 # Roda o portão do repositório temporário a partir de $1 (por padrão, fora dele): saída em $saida,
-# código em $codigo. O stdin chega com conteúdo, para que um stdin que vaze até a etapa apareça.
+# código em $codigo. O stdin chega com conteúdo, para que um stdin que vaze até a etapa apareça. Vem de
+# arquivo e não de pipe: o portão que sai sem ler o stdin (a lacuna sem preencher) fecharia o pipe antes
+# do echo, e com SIGPIPE ignorado (o runner do GitHub Actions o deixa assim) o echo escreveria uma linha
+# de erro na saída, às vezes.
+entrada=$tmp/entrada
+echo entrada >"$entrada"
 entrega() {
   rm -f "$log"/*
-  ( cd "${1:-$tmp}" && echo entrada | sh "$repo/spec/_fontes/verificar-entrega.sh" ) >"$saida" 2>&1
+  ( cd "${1:-$tmp}" && sh "$repo/spec/_fontes/verificar-entrega.sh" <"$entrada" ) >"$saida" 2>&1
   codigo=$?
 }
 
