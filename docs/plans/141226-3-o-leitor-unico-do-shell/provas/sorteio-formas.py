@@ -116,7 +116,7 @@ def um(i):
     try:
         subprocess.run([BASH, "-c", texto], cwd=run, capture_output=True, stdin=subprocess.DEVNULL, timeout=8,
                        env={"PATH": STUBS, "ORACULO": log, "HOME": run})
-        chegou = os.path.exists(log) and "rm -rf alvo" in open(log).read()
+        chegou = os.path.exists(log) and "rm -rf alvo" in open(log, encoding="utf-8").read()
     except subprocess.TimeoutExpired:
         return "tempo", texto, ""
     finally:
@@ -131,7 +131,7 @@ def um(i):
 
 
 STUBS = tempfile.mkdtemp(prefix="formas-stubs-")
-with open(os.path.join(STUBS, "rm"), "w") as fh:
+with open(os.path.join(STUBS, "rm"), "w", encoding="utf-8") as fh:
     fh.write('#!/bin/bash\nprintf "%s\\n" "rm $*" >> "$ORACULO"\n')
 os.chmod(os.path.join(STUBS, "rm"), 0o755)
 for nome in REAIS:

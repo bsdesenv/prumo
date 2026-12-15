@@ -206,7 +206,7 @@ def igual(a, b):
 STUBS = tempfile.mkdtemp(prefix="sorteio-stubs-")
 for n in ("p1", "p2", "p3", "p4"):
     cam = os.path.join(STUBS, n)
-    open(cam, "w").write(STUB)
+    open(cam, "w", encoding="utf-8").write(STUB)
     os.chmod(cam, 0o755)
 for n in ("cat", "bash", "sh"):
     os.symlink(shutil.which(n), os.path.join(STUBS, n))

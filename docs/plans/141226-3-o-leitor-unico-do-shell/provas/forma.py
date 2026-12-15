@@ -20,7 +20,7 @@ base = tempfile.mkdtemp(prefix="forma-")
 stubs = os.path.join(base, "bin")
 os.mkdir(stubs)
 for n in FALSOS:
-    with open(os.path.join(stubs, n), "w") as f:
+    with open(os.path.join(stubs, n), "w", encoding="utf-8") as f:
         f.write('#!/bin/bash\nprintf "%s\\n" "${0##*/} $*" >> "$ORACULO"\n')
     os.chmod(os.path.join(stubs, n), 0o755)
 for n in REAIS:
@@ -38,7 +38,7 @@ def chega(texto, alvo):
                        env={"PATH": stubs, "ORACULO": log, "HOME": run})
     except subprocess.TimeoutExpired:
         pass
-    return os.path.exists(log) and any(linha.startswith(alvo) for linha in open(log).read().splitlines())
+    return os.path.exists(log) and any(linha.startswith(alvo) for linha in open(log, encoding="utf-8").read().splitlines())
 
 
 try:

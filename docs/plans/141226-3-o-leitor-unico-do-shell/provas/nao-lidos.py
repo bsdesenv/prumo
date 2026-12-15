@@ -12,7 +12,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, HOOKS)
 import leitor_shell as leitor  # noqa: E402
 
-fonte = open(os.path.join(AQUI, "inofensivos.py")).read().split("\nfor nome, lista in")[0]
+fonte = open(os.path.join(AQUI, "inofensivos.py"), encoding="utf-8").read().split("\nfor nome, lista in")[0]
 g = {}
 exec(compile(fonte, "inofensivos.py", "exec"), g)
 nao, aceitos, todos = 0, [], g["das_docs"]() + g["DIA"]

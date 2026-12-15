@@ -67,6 +67,7 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
 | 11/12/2026 | [Parecer de consumo de 11/12/2026](111226-parecer-de-consumo.md) | decidido em 14/12/2026: melhorias 1, 2 e 3 aprovadas |
 | 14/12/2026 | [Consumo: as três melhorias aprovadas no parecer de 11/12/2026](141226-consumo-tres-melhorias.md) | arquivado em 14/12/2026: as três tarefas concluídas; os quatro itens abertos vão ao próximo parecer de consumo |
 | 14/12/2026 | [Ambiente F1: a escolha por grupo, o cenário "só nesta máquina" e a mensagem neutra](141226-2-ambiente-f1-escolha-por-grupo.md) | aprovado em 14/12/2026 |
+| 14/12/2026 | [O leitor único do shell: a trava confere o que o shell rodaria, e não o texto que foi escrito](141226-3-o-leitor-unico-do-shell.md) | proposto |
 
 ## Em andamento
 

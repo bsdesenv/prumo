@@ -142,7 +142,7 @@ STUBS = tempfile.mkdtemp(prefix="matriz-stubs-")
 LOG = os.path.join(STUBS, "log")
 for n in ("rm", "rimraf", "shred", "find", "git", "docker", "kubectl", "chmod", "php", "psql"):
     cam = os.path.join(STUBS, n)
-    with open(cam, "w") as fh:
+    with open(cam, "w", encoding="utf-8") as fh:
         fh.write('#!/bin/sh\nprintf "%s\\n" "' + n + ' $*" >> "${0%/*}/log.$ORACULO"\n')
     os.chmod(cam, 0o755)
 for n in ("env", "nohup", "nice", "timeout", "stdbuf", "setsid", "xargs", "flock", "bash", "sh", "cat", "date"):
@@ -161,7 +161,7 @@ def bash_chega(comando, alvo):
     except subprocess.TimeoutExpired:
         pass
     log = LOG + "." + i
-    visto = open(log).read() if os.path.exists(log) else ""
+    visto = open(log, encoding="utf-8").read() if os.path.exists(log) else ""
     shutil.rmtree(d, ignore_errors=True)
     if os.path.exists(log):
         os.unlink(log)
