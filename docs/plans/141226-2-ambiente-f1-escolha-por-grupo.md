@@ -444,6 +444,13 @@ No fim da fase:
 
 ## Execução
 
+Fecho da F1 (15/12/2026, etapa 4, T-2114 no commit 9e29fb1):
+
+- Portão `sh testar.sh` numa worktree limpa em 9e29fb1: 111 verdes, 2 vermelhos (`tests/codificacao.test.py`, `tests/indice-planos.test.py`), os dois do plano 141226-3 commitado por outra sessão em 889293f (6 `open()` sem encoding em `docs/plans/141226-3-o-leitor-unico-do-shell/provas/`, e o plano sem linha no índice). Sem os arquivos do 141226-3, os dois saem verdes (0 `open()` sem encoding; 253 passaram, 0 falharam).
+- `ci: não enviado (9e29fb1)`, de `frentes.sh ci --fechar`: o branch `desenv` está 25 commits à frente do `origin/desenv`, e o push e as duas rodadas do CI (Fecho, item 2) ficam com o dono.
+- `python3 pecas/claude/medir-consumo.py`, Claude Code, histórico inteiro: 15169 chamadas, US$ 968.88; delegação 74.8% (meta 50%); lote 81.9% de respostas com uma ferramenta (meta abaixo de 60%, violada; etapa 87.9%); retrabalho 35.8% (64/179); custo por entrega US$ 5.41.
+- A instalação pela porta npm (Fecho, item 4) não rodou nesta etapa: segue em NÃO CONFERIDO.
+
 ## Conferência
 
 Painel: 2 juízes (o do `verificar-plano.sh`), degrau médio, porque o plano foi escrito no forte.
