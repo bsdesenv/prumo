@@ -7,11 +7,15 @@ escolhas, e o kit da carga é o deste repositório.
 
 Prova também a troca de ambiente (AC-2105): o seletor oferece junto, spec e maquina; a prévia sai antes do sim,
 diz que os arquivos saem do índice e que o commit aparece no histórico; só o sim chama o instalar com --ambiente;
-sem terminal, a linha escolhas mostra o atalho ou o Personalizado. Três mutações (a prévia removida, o aplicar
+sem terminal, a linha escolhas mostra o atalho ou o Personalizado. Prova também a troca de e para o atalho 4
+(AC-2304), com o instalar de verdade num HOME isolado: a prévia diz o sobreposto que nasce, fica ou é religado
+e o que sai do índice; do 4 para outro atalho o sobreposto fica intacto e desligado, e o grupo que volta ao
+projeto sai do índice dele. Três mutações (a prévia removida, o aplicar
 sem o sim, e a condição antiga do versionar) são feitas no código do módulo e têm de fazer a checagem falhar.
 """
 import contextlib
 import io
+import json
 import os
 import subprocess
 import sys
@@ -44,6 +48,9 @@ from instalador.tela import escolhas as _esc  # noqa: E402
 
 fonte.usar(AQUI)  # o kit da carga: o atualizar faz o mesmo ao carregar, e o escolhas lê fonte.KIT
 from instalador import terminal as _T  # noqa: E402
+from instalador import destinos as D  # noqa: E402
+from instalador.ambiente import sobreposto as S  # noqa: E402
+from instalador.ambiente.contrato import ContratoAmbiente as C  # noqa: E402
 
 JUNTO = {"spec": "projeto", "planos": "projeto", "agente": "projeto", "instrucoes": "projeto"}
 MAQUINA = {"spec": "maquina", "planos": "maquina", "agente": "maquina", "instrucoes": "maquina"}
@@ -53,9 +60,10 @@ PREVIA_MUDA = "saem do índice"
 HISTORICO = "histórico do projeto"
 
 
-def rodar(mod, escolhe, sim, gravado, proj):
+def rodar(mod, escolhe, sim, gravado, proj, real=False):
     """Roda trocar_ambiente do módulo com o seletor, o sim e o instalar trocados. Devolve o que a tela mostrou,
-    o que cada pergunta de sim ou não viu na tela até ali, as opções do seletor e as chamadas ao instalar."""
+    o que cada pergunta de sim ou não viu na tela até ali, as opções do seletor e as chamadas ao instalar. Com
+    real, o instalar roda de verdade, sem terminal (só a etapa ignorar), e o que ele escreveu fica no projeto."""
     tela, perguntas, chamadas, opcoes = io.StringIO(), [], [], []
 
     def selecionar(titulo, ops, indice=0, **k):
@@ -70,6 +78,9 @@ def rodar(mod, escolhe, sim, gravado, proj):
         if cmd[0] == "git":
             return _run(cmd, *a, **k)
         chamadas.append(cmd)
+        if real:
+            return _run(cmd + ["--etapa", "ignorar", "--sem-perguntas"], *a, stdin=subprocess.DEVNULL,
+                        capture_output=True, text=True, **k)
 
     antigos = (_T.disponivel, _T.selecionar, _T.confirmar, mod.perguntar_sim_nao, subprocess.run)
     _T.disponivel = lambda *a, **k: True
@@ -229,6 +240,123 @@ with tempfile.TemporaryDirectory() as _tp:
         _p, _c = atualizar(_m)
         conferir("mutação: com a condição antiga, a pergunta legada sai e o instalar é chamado (a checagem acima falha)",
                  any(t.startswith("Escolha nova do kit: versionar") for t in _p) and _c != [])
+
+# --- a troca de e para o atalho 4 (AC-2304): o instalar de verdade, num HOME e num git global só desta prova ---
+def kit_do(proj):
+    with open(os.path.join(proj, "spec", "_fontes", "kit.json"), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def git_de(gitdir, proj, *args):
+    return subprocess.run(["git", "--git-dir", gitdir, "--work-tree", proj, *args], cwd=proj, capture_output=True,
+                          text=True).stdout.split()
+
+
+_env_antes = dict(os.environ)
+with tempfile.TemporaryDirectory() as _ta:
+    _casa = os.path.join(_ta, "casa")
+    os.makedirs(_casa)
+    with open(os.path.join(_ta, "gitconfig"), "w"):
+        pass
+    os.environ.update(HOME=_casa, GIT_CONFIG_GLOBAL=os.path.join(_ta, "gitconfig"), GIT_CONFIG_NOSYSTEM="1",
+                      GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.com", GIT_COMMITTER_NAME="t",
+                      GIT_COMMITTER_EMAIL="t@example.com")
+    for _v in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"):
+        os.environ.pop(_v, None)
+    try:
+        _p = os.path.realpath(os.path.join(_ta, "proj"))
+        os.makedirs(os.path.join(_p, "spec"))
+        os.makedirs(os.path.join(_p, "docs", "plans"))
+        for _rel in ("spec/a.md", "docs/plans/p.md", "CLAUDE.md"):
+            with open(os.path.join(_p, _rel), "w", encoding="utf-8") as _f:
+                _f.write("conteúdo de " + _rel + "\n")
+        git(_p, "init", "-q")
+        git(_p, "add", "-A")
+        git(_p, "commit", "-q", "-m", "i")
+        _i = _run([sys.executable, INSTALAR, "--projeto", _p, "--etapa", "ignorar", "--sem-perguntas",
+                   "--ambiente", "junto"], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        conferir("troca 4: o projeto de prova está no atalho 3 (o instalar do kit gravou o git.destinos)",
+                 _i.returncode == 0 and kit_do(_p)["git"]["destinos"] == JUNTO)
+        _gitdir = os.path.join(_casa, ".prumo", "ambientes", C.nome_do_sobreposto(_p))
+
+        # para o 4: a prévia diz, antes do sim, o sobreposto que nasce e o que sai do índice do projeto
+        _existia = os.path.exists(_gitdir)
+        _r = rodar(_esc, "aparte", True, kit_do(_p), _p, real=True)
+        _vista = _r["perguntas"][0][1] if _r["perguntas"] else ""
+        conferir("troca 4: para o atalho 4, a prévia diz antes do sim o sobreposto que nasce, o que sai do índice e o histórico",
+                 ("O sobreposto nasce em " + _gitdir) in _vista and "Saem do projeto: a spec" in _vista
+                 and PREVIA_MUDA in _vista and HISTORICO in _vista and not _existia)
+        _gravado4 = kit_do(_p)["git"]
+        conferir("troca 4: com o sim, o sobreposto nasce, fica ligado ao projeto e tem o primeiro salvar",
+                 _r["aplicou"] and S.ligado(_p) == _gitdir and os.path.isfile(os.path.join(_gitdir, "HEAD"))
+                 and git_de(_gitdir, _p, "rev-list", "--count", "HEAD") == ["1"]
+                 and "spec/a.md" in git_de(_gitdir, _p, "ls-files"))
+        conferir("troca 4: o git.resumo e o git.destinos gravados dizem o atalho novo",
+                 _gravado4["destinos"] == D.ATALHOS["aparte"]
+                 and _gravado4["resumo"] == D.resumo(D.ATALHOS["aparte"], D.GRUPOS_PADRAO, None))
+        _cabeca = git_de(_gitdir, _p, "rev-parse", "HEAD")
+        _indice = git_de(_gitdir, _p, "ls-files")
+
+        # do 4 para o 3: o sobreposto fica intacto e desligado
+        _m = mutante("            sobreposto_mod.desligar(proj)", "            pass")
+        if _m is not None:
+            _m.sair_do_sobreposto(_p, D.ATALHOS["aparte"], D.ATALHOS["maquina"])
+            conferir("mutação: sem o desligar, o projeto segue ligado ao sobreposto (a checagem do desligado falha)",
+                     S.ligado(_p) == _gitdir)
+        _r = rodar(_esc, "maquina", True, kit_do(_p), _p, real=True)
+        _vista = _r["perguntas"][0][1] if _r["perguntas"] else ""
+        conferir("troca 4: do 4 para o 3, a prévia diz que o sobreposto fica, sem apagar nada, e não diz que nasce",
+                 "O sobreposto fica como está" in _vista and "nada dele é apagado" in _vista and "nasce" not in _vista)
+        conferir("troca 4: do 4 para o 3, o sobreposto fica intacto (mesmo commit, mesmo índice) e desligado",
+                 _r["aplicou"] and S.ligado(_p) is None and os.path.isfile(os.path.join(_gitdir, "HEAD"))
+                 and git_de(_gitdir, _p, "rev-parse", "HEAD") == _cabeca and git_de(_gitdir, _p, "ls-files") == _indice
+                 and _indice != [])
+        conferir("troca 4: do 4 para o 3, o git.resumo diz o atalho novo",
+                 kit_do(_p)["git"]["resumo"] == D.ROTULOS["maquina"])
+
+        # de volta ao 4: a prévia diz que o mesmo sobreposto é religado, e não nasce commit
+        _r = rodar(_esc, "aparte", True, kit_do(_p), _p, real=True)
+        _vista = _r["perguntas"][0][1] if _r["perguntas"] else ""
+        conferir("troca 4: de volta ao 4, a prévia diz que o sobreposto já existe e o instalar o religa sem commit novo",
+                 ("O sobreposto já existe em " + _gitdir) in _vista and "nasce" not in _vista
+                 and S.ligado(_p) == _gitdir and git_de(_gitdir, _p, "rev-parse", "HEAD") == _cabeca)
+
+        # o grupo que vai de à parte ao projeto sai do índice do sobreposto, que segue ligado se resta grupo à parte
+        _m = mutante("        if voltam:\n", "        if False and voltam:\n")
+        _custom = {"spec": D.PROJETO, "planos": D.APARTE, "agente": D.APARTE, "instrucoes": D.APARTE}
+        if _m is not None:
+            _m.sair_do_sobreposto(_p, D.ATALHOS["aparte"], _custom)
+            conferir("mutação: sem o git rm --cached, a spec segue no índice (a checagem do grupo que volta falha)",
+                     "spec/a.md" in git_de(_gitdir, _p, "ls-files"))
+        _esc.sair_do_sobreposto(_p, D.ATALHOS["aparte"], _custom)
+        _depois = git_de(_gitdir, _p, "ls-files")
+        conferir("troca 4: o grupo que vai de à parte ao projeto sai do índice do sobreposto, e o resto fica",
+                 "spec/a.md" not in _depois and "docs/plans/p.md" in _depois and "CLAUDE.md" in _depois
+                 and os.path.isfile(os.path.join(_p, "spec", "a.md")) and S.ligado(_p) == _gitdir
+                 and git_de(_gitdir, _p, "rev-parse", "HEAD") == _cabeca)
+        conferir("troca 4: o que saiu do índice é a remoção para o próximo salvar, e o histórico dele guarda o arquivo",
+                 "spec/a.md" in git_de(_gitdir, _p, "ls-tree", "-r", "--name-only", "HEAD")
+                 and "spec/a.md" in git_de(_gitdir, _p, "diff", "--cached", "--name-only"))
+
+        # do 4 para o 2: a spec volta ao projeto e sai do índice, o resto fica, e o sobreposto sai da ligação
+        _r = rodar(_esc, "spec", True, kit_do(_p), _p, real=True)
+        _vista = _r["perguntas"][0][1] if _r["perguntas"] else ""
+        _depois = git_de(_gitdir, _p, "ls-files")
+        conferir("troca 4: do 4 para o 2, a prévia diz o que sai do índice do sobreposto, e ele fica desligado e com o histórico",
+                 "Saem do índice do sobreposto, porque voltam ao projeto: a spec" in _vista
+                 and S.ligado(_p) is None and "spec/a.md" not in _depois and "docs/plans/p.md" in _depois
+                 and git_de(_gitdir, _p, "rev-parse", "HEAD") == _cabeca)
+
+        # mutação da prévia: sem o trecho do sobreposto, a checagem de antes-do-sim falha
+        _m = mutante("        for linha in _previa_do_sobreposto(proj, antes, novo):", "        for linha in []:")
+        if _m is not None:
+            _r = rodar(_m, "aparte", False, kit_do(_p), _p)
+            _vista = _r["perguntas"][0][1] if _r["perguntas"] else ""
+            conferir("mutação: sem o trecho do sobreposto na prévia, ela não diz o que nasce ou fica (a checagem falha)",
+                     "O sobreposto" not in _vista)
+    finally:
+        os.environ.clear()
+        os.environ.update(_env_antes)
 
 print(f"escolhas: {len(falhas)} falha(s)")
 sys.exit(1 if falhas else 0)

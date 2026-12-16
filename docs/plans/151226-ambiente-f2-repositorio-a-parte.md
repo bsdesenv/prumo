@@ -582,7 +582,7 @@ justificativa: 16 tarefas; o destino à parte e o contrato do comando abrem; a e
 - executor: pleno
 - decidir: código não lido: o ponto do fio do instalar (instalar.py, 772 linhas, na lista que só encolhe) depois de gravar os arquivos e o passo git, onde o iniciar entra com uma chamada só
 
-### T-2312 — A troca de e para o atalho 4 pelo atualizar [pendente]
+### T-2312 — A troca de e para o atalho 4 pelo atualizar [concluida]
 - refs: AC-2304
 - depende: T-2306, T-2307, T-2311, T-2315
 - motivo_depende: a troca grava o kit.json pelo git_dos_destinos, que a T-2315 faz levar o resumo

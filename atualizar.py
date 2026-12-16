@@ -96,7 +96,7 @@ from instalador.nucleo.caminhos import citadas, nome  # noqa: E402,F401
 from instalador.nucleo.estado import desligada, problema_de  # noqa: E402,F401
 from instalador.nucleo.features import inserir_devs  # noqa: E402,F401
 from instalador.nucleo.pre_commit import HOOK_ORIGEM, LISTAS_HOOK, listas_do_hook, migracao_do_hook  # noqa: E402,F401
-from instalador.tela.escolhas import decidir, em_terminal, em_tty, escolhas_na_atualizacao, linha_escolhas  # noqa: E402
+from instalador.tela.escolhas import decidir, em_terminal, em_tty, escolhas_na_atualizacao, linha_escolhas, regravar_ambiente  # noqa: E402
 from instalador.tela.relatorio import frase_de_atualizacao, imprimir_detalhe, imprimir_final_tty, imprimir_resumo_tty  # noqa: E402,F401
 
 GIT = fonte.usar(KIT)  # o kit desta carga: o fonte guarda o KIT e o GIT, e o instalar lê o GIT daqui
@@ -537,6 +537,7 @@ def main(argv=None, resultado=None):
         return codigo
     relatar_estados(a, proj, itens, parados, feitos, enfeita, ui_mod)
     ajustar_pecas(a, proj, itens, gravado, pendente, avisos, ui_mod)
+    regravar_ambiente(proj, gravado, a.aplicar, avisos, ui_mod)  # o sobreposto ligado, só com --aplicar
     precos = conferir_ambiente(a, proj, gravado, avisos, ui_mod)
     gravar_kit_json(a, arq_versao, versao, gravado, antes, pendente, enfeita, ui_mod)
     return fechar_relatorio(a, proj, itens, pendente, avisos, lacunas, precos, feitos, enfeita, ui_mod,

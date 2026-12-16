@@ -14,9 +14,12 @@ from instalador import acoes as acoes_mod
 from instalador import destinos as D
 from instalador import problemas as problemas_mod
 from instalador import respostas as respostas_mod
+from instalador.ambiente import sobreposto as sobreposto_mod
+from instalador.ambiente.contrato import ContratoAmbiente
 from instalador.borda import fonte
 from instalador.nucleo.caminhos import citadas, nome
 from instalador.nucleo.pre_commit import HOOK_ORIGEM
+from instalador.tela.relatorio import imprimir_detalhe
 
 # A dica de cada ambiente no seletor; a ordem é a do destinos.ATALHOS.
 DICAS_AMBIENTE = {
@@ -71,11 +74,13 @@ def trocar_ambiente(proj, gravado):
     if escolhido is None or escolhido == atual:
         return False
     antes = _destinos_gravados(gravado) or {}
-    previa_da_troca(_rotulo_gravado(gravado) or "sem escolha gravada", antes, escolhido)
+    previa_da_troca(_rotulo_gravado(gravado) or "sem escolha gravada", antes, escolhido, proj)
     if not perguntar_sim_nao(f"Trocar o ambiente para {D.ROTULOS[escolhido]}?", False):
         return False
-    subprocess.run([sys.executable, os.path.join(fonte.KIT, "instalar.py"), "--projeto", proj,
-                    "--ambiente", escolhido, "--pelo-atualizar"])
+    feito = subprocess.run([sys.executable, os.path.join(fonte.KIT, "instalar.py"), "--projeto", proj,
+                            "--ambiente", escolhido, "--pelo-atualizar"])
+    if getattr(feito, "returncode", 1) == 0:  # o instalar cria ou religa o sobreposto; o que sai dele é daqui
+        sair_do_sobreposto(proj, antes, D.ATALHOS[escolhido])
     return True
 
 
@@ -96,11 +101,12 @@ def pergunta_ambiente(atual):
         return None
 
 
-def previa_da_troca(rotulo_hoje, antes, escolhido):
+def previa_da_troca(rotulo_hoje, antes, escolhido, proj=None):
     """O que a troca faz, impresso antes do sim. Os grupos que saem do projeto (de no projeto para só nesta
-    máquina) saem do índice, e o commit que os tira aparece no histórico do projeto."""
+    máquina ou para o repositório à parte) saem do índice, e o commit que os tira aparece no histórico do projeto.
+    Com o projeto, diz também o que acontece ao sobreposto: o que nasce ou é religado, o que fica e o que sai dele."""
     novo = D.ATALHOS[escolhido]
-    saem = [D.ROTULOS_GRUPOS[g] for g in D.GRUPOS_PADRAO if antes.get(g) == D.PROJETO and novo[g] == D.MAQUINA]
+    saem = [D.ROTULOS_GRUPOS[g] for g in D.GRUPOS_PADRAO if antes.get(g) == D.PROJETO and novo[g] != D.PROJETO]
     print("  hoje    " + rotulo_hoje)
     print("  depois  " + D.ROTULOS[escolhido])
     if saem:
@@ -108,6 +114,91 @@ def previa_da_troca(rotulo_hoje, antes, escolhido):
         print("  Os arquivos do ambiente saem do índice do git, e esse commit aparece no histórico do projeto.")
     else:
         print("  Nenhum arquivo sai do projeto.")
+    if proj is not None:
+        for linha in _previa_do_sobreposto(proj, antes, novo):
+            print("  " + linha)
+
+
+def _previa_do_sobreposto(proj, antes, novo):
+    """As linhas da prévia sobre o sobreposto: o que nasce ou é religado, o que fica desligado e o que sai do índice."""
+    tinha = any(antes.get(g) == D.APARTE for g in D.GRUPOS_PADRAO)
+    tera = any(novo[g] == D.APARTE for g in D.GRUPOS_PADRAO)
+    linhas = []
+    if tera:
+        gitdir = _sobreposto_do_projeto(proj)
+        if gitdir:
+            linhas.append(f"O sobreposto já existe em {gitdir}: é religado, e o salvar leva a ele o que entra.")
+        else:
+            caminho = os.path.join(ContratoAmbiente.BASE, ContratoAmbiente.nome_do_sobreposto(proj))
+            linhas.append(f"O sobreposto nasce em {caminho}, fora da pasta do projeto, "
+                          "e o primeiro salvar leva o ambiente a ele, sem remoto.")
+    elif tinha:
+        linhas.append("O sobreposto fica como está, com o que foi salvo nele, e nada dele é apagado. "
+                      "Ele sai da ligação do projeto: trocar de volta para o repositório à parte o religa.")
+    voltam = _grupos_que_voltam(antes, novo)
+    if voltam and _sobreposto_vivo(proj):
+        linhas.append("Saem do índice do sobreposto, porque voltam ao projeto: "
+                      + ", ".join(D.ROTULOS_GRUPOS[g] for g in voltam) + ". Os commits dele ficam.")
+    return linhas
+
+
+def _sobreposto_vivo(proj):
+    """O git-dir do sobreposto ligado ao projeto, se ele existe de verdade; senão, None."""
+    gitdir = sobreposto_mod.ligado(proj)
+    return gitdir if gitdir and os.path.isfile(os.path.join(gitdir, "HEAD")) else None
+
+
+def _sobreposto_do_projeto(proj):
+    """O sobreposto que o instalar religa para este projeto: o ligado, ou o do nome padrão que ficou desligado."""
+    padrao = os.path.join(ContratoAmbiente.BASE, ContratoAmbiente.nome_do_sobreposto(proj))
+    return _sobreposto_vivo(proj) or (padrao if os.path.isfile(os.path.join(padrao, "HEAD")) else None)
+
+
+def _grupos_que_voltam(antes, novo):
+    """Os grupos que iam ao repositório à parte e passam a ir ao projeto."""
+    return [g for g in D.GRUPOS_PADRAO if antes.get(g) == D.APARTE and novo[g] == D.PROJETO]
+
+
+def _cobre(pasta_ou_arquivo, caminho):
+    return caminho == pasta_ou_arquivo or (pasta_ou_arquivo.endswith("/") and caminho.startswith(pasta_ou_arquivo))
+
+
+def sair_do_sobreposto(proj, antes, novo):
+    """Depois da troca aplicada: o grupo que vai de à parte ao projeto sai do índice do sobreposto (o git rm
+    --cached, que deixa os arquivos no lugar; o commit é do próximo salvar), e, sem grupo à parte, a ligação do
+    projeto sai. O git-dir e os commits ficam intactos. Falha de git vira uma linha, e a troca já feita não volta."""
+    gitdir = _sobreposto_vivo(proj)
+    if not gitdir:
+        return
+    try:
+        ficam = [c for g in D.GRUPOS_PADRAO if novo[g] == D.APARTE for c in D.GRUPOS_PADRAO[g]]
+        voltam = [c for g in _grupos_que_voltam(antes, novo) for c in D.GRUPOS_PADRAO[g]
+                  if not any(_cobre(f, c) for f in ficam)]
+        if voltam:
+            r = ContratoAmbiente.git_sobreposto(gitdir, proj, "rm", "-r", "-q", "--cached", "--ignore-unmatch",
+                                                "--", *voltam)
+            if r.returncode:
+                raise sobreposto_mod.ErroSobreposto(r.stderr.strip())
+        if not ficam:
+            sobreposto_mod.desligar(proj)
+    except (sobreposto_mod.ErroSobreposto, OSError) as erro:
+        print(f"  ambiente  o sobreposto não foi acertado: {erro}")
+
+
+def regravar_ambiente(proj, gravado, aplicar, avisos, ui_mod):
+    """O sobreposto ligado de um projeto com grupo à parte: o atualizar --aplicar regrava os ganchos, a varredura e
+    o info/exclude dele, como regrava os hooks do projeto. Sem --aplicar não toca em nada. O que não regravou vira aviso."""
+    destinos = _destinos_gravados(gravado)
+    gitdir = _sobreposto_vivo(proj)
+    if not aplicar or destinos is None or not gitdir or not any(destinos[g] == D.APARTE for g in D.GRUPOS_PADRAO):
+        return
+    try:
+        sobreposto_mod.regravar(gitdir, destinos)
+    except (sobreposto_mod.ErroSobreposto, D.ErroDestinos, OSError) as erro:
+        avisos.append(f"o sobreposto {gitdir} não foi regravado: {erro}")
+        imprimir_detalhe("  erro      ", avisos[-1], ui_mod)
+        return
+    imprimir_detalhe("  ajuste    ", "ambiente: ganchos, varredura e info/exclude do sobreposto regravados", ui_mod)
 
 
 def atalho_atual(gravado):

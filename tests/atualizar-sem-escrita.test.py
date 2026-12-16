@@ -203,6 +203,32 @@ for nome, recuo, esperado in (("canonico", 2, CANONICO), ("proprio", 4, PROPRIO)
             conferir("o --aplicar do mesmo projeto muda a árvore (a fotografia enxerga a gravação)",
                      foto(proj) != antes and "allow do kit posto" in r.stdout)
 
+# O sobreposto do atalho 4 também não muda sem --aplicar: a fotografia pega o git-dir dele, que mora no HOME.
+proj_ap = os.path.join(TMP, "aparte")
+os.makedirs(proj_ap)
+git(proj_ap, "init", "-q")
+r = subprocess.run([sys.executable, os.path.join(KIT, "instalar.py"), "--projeto", proj_ap, "--runtimes", "claude,opencode",
+                    "--sem-perguntas", "--ambiente", "aparte"], cwd=proj_ap, capture_output=True, text=True,
+                   env=dict(ENV, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.com", GIT_COMMITTER_NAME="t",
+                            GIT_COMMITTER_EMAIL="t@example.com"))
+ambientes = os.path.join(HOME, ".prumo", "ambientes")
+sobre = [os.path.join(ambientes, n) for n in os.listdir(ambientes)] if os.path.isdir(ambientes) else []
+conferir("aparte: instalado no atalho 4, com o sobreposto no HOME", r.returncode == 0 and len(sobre) == 1)
+if r.returncode == 0 and len(sobre) == 1:
+    gitdir = sobre[0]
+    gancho = os.path.join(gitdir, "hooks", "pre-commit")
+    with open(gancho, "w") as f:  # o sobreposto de uma versão antiga: o --aplicar regravaria o gancho e o exclude
+        f.write("velho\n")
+    with open(os.path.join(gitdir, "info", "exclude"), "w") as f:
+        f.write("velho\n")
+    antes_proj, antes_sobre = foto(proj_ap), foto(gitdir)
+    r = atualizar(proj_ap)
+    conferir("aparte: o diagnóstico não muda nenhum byte do projeto nem do sobreposto",
+             foto(proj_ap) == antes_proj and foto(gitdir) == antes_sobre and "atualizar: kit" in r.stdout)
+    r = atualizar(proj_ap, "--aplicar")
+    conferir("aparte: o --aplicar do mesmo projeto muda o sobreposto (a fotografia enxerga a regravação)",
+             foto(gitdir) != antes_sobre and "velho" not in open(gancho).read() and "sobreposto regravados" in r.stdout)
+
 if falhas:
     print(f"\n{len(falhas)} falha(s)")
     sys.exit(1)
