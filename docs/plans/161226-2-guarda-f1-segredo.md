@@ -332,7 +332,7 @@ justificativa: 11 tarefas; o leitor, os dados, os casos e o plugin abrem em para
 - verifica: python3 tests/guarda-dados.test.py
 - executor: pleno
 
-### T-2402 — Os usos [pendente]
+### T-2402 — Os usos [concluida]
 - refs: AC-2400, AC-2401
 - depende: T-2400, T-2401
 - escreve: pecas/claude/hooks/guarda/usos.py, tests/guarda-usos.test.py
