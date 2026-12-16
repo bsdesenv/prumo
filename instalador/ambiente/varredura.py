@@ -1,0 +1,348 @@
+"""A varredura do prumo ambiente (AC-2311 e AC-2312): o que pode entrar no sobreposto e o que não pode sair dele.
+
+Só a biblioteca padrão. Este arquivo vai copiado ao <git-dir>/hooks/ junto com o pre-commit e o pre-push, que o
+chamam pelo caminho do próprio gancho; por isso não importa o instalador. Os nomes repetidos do git-dir são
+conferidos contra o contrato.py pelo teste.
+
+O que o enviar (T-2306) usa, de dentro do processo:
+  achados_da_faixa(gitdir, base, topo)         -> [Achado], sem os aceitos; base None é o histórico inteiro
+  caminhos_fora_da_faixa(gitdir, base, topo)   -> [(commit, caminho)]
+  achados_do_commit(gitdir, sha, termos)       -> [Achado]
+  impressao(achado)                            -> a linha que vai a prumo/aceitos
+  termos_do_projeto(gitdir), aceitos(gitdir), caminhos_do_projeto(gitdir), host_confirmado(gitdir)
+  caminhos_fora(gitdir, caminhos)              -> [str]
+  commits_da_faixa(gitdir, base, topo), arquivos_do_commit(gitdir, sha)
+  arquivos_do_indice(gitdir, worktree, indice=None)
+  host_da_url(url)                             -> o host normalizado, sem usuário, senha, porta nem caminho
+  mascara(valor)                               -> os 4 primeiros caracteres e ***
+
+Linha de comando, usada pelos ganchos (saída 0 passa; 1 recusa, com o motivo na saída; 2 é uso):
+  varredura.py pre-commit <gitdir> <worktree>
+  varredura.py pre-push <gitdir> <remoto> <url>     (as faixas vêm na entrada padrão)
+
+ErroVarredura sai quando o git não pode ler o histórico: quem chama recusa, porque sem leitura não há prova.
+"""
+
+import collections
+import fnmatch
+import os
+import re
+import subprocess
+import sys
+
+# Os arquivos do git-dir. Os quatro primeiros são os de contrato.py (o teste confere); o remoto confirmado ainda
+# não está no contrato.
+ARQ_CAMINHOS = "prumo/caminhos"
+ARQ_TERMOS = "prumo/termos"
+ARQ_ACEITOS = "prumo/aceitos"
+ARQ_ESCAPES = "prumo/escapes"
+ARQ_REMOTO_CONFIRMADO = "prumo/remoto-confirmado"
+
+# Variáveis que o git do projeto pode deixar no ambiente (um hook as traz): saem do processo do git da varredura.
+VARIAVEIS_DO_PROJETO = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")
+
+Achado = collections.namedtuple("Achado", "commit arquivo linha tipo valor")
+
+
+class ErroVarredura(Exception):
+    """O git não leu o que a varredura precisava."""
+
+
+# Os formatos conhecidos de segredo (AC-2312). O valor achado é o trecho que casa.
+_FORMATOS = (
+    ("chave privada", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
+    ("chave AWS", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
+    ("token GitHub", re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}")),
+    ("token GitHub", re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}")),
+    ("token GitLab", re.compile(r"\bglpat-[A-Za-z0-9_\-]{20,}")),
+    ("token Slack", re.compile(r"\bxox[abprs]-[A-Za-z0-9\-]{10,}")),
+    ("chave Google", re.compile(r"\bAIza[0-9A-Za-z_\-]{35}")),
+    ("URL com usuário e senha", re.compile(r"\b[A-Za-z][A-Za-z0-9+.\-]*://[^\s/:@]+:[^\s/@]+@")),
+)
+
+# Uma atribuição chave=valor (ou chave: valor), com a chave antes do separador e o valor depois.
+_ATRIBUICAO = re.compile(r"([A-Za-z_][A-Za-z0-9_.\-]*)[\"']?[ \t]*[:=]{1,2}[ \t]*[\"']?([^\s\"'`,;]+)")
+
+# A chave cujo nome termina no sufixo, com o valor de pelo menos o mínimo, é achada (sem distinguir maiúsculas).
+_REGRAS_ATRIBUICAO = (
+    (("password", "passwd", "senha", "pwd"), 8, "senha em atribuição"),
+    (("token", "secret", "api_key", "apikey", "chave"), 16, "segredo em atribuição"),
+)
+
+_HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
+
+_OPCOES_DIFF = ("--no-color", "--no-ext-diff", "--no-textconv", "--no-renames",
+                "--src-prefix=a/", "--dst-prefix=b/")
+
+
+def mascara(valor):
+    """Só os 4 primeiros caracteres saem; o resto some, e o tamanho também."""
+    return valor[:4] + "***"
+
+
+def impressao(achado):
+    """A linha de prumo/aceitos: commit, caminho, linha e tipo. O valor não entra, para o aceite valer para o achado."""
+    return "\t".join((achado.commit, achado.arquivo, str(achado.linha), achado.tipo))
+
+
+def achados_da_linha(texto, termos):
+    """Os (tipo, valor) de uma linha: formatos conhecidos, atribuições a chave sensível e os termos da lista."""
+    achados = [(tipo, m.group(0)) for tipo, rx in _FORMATOS for m in rx.finditer(texto)]
+    for m in _ATRIBUICAO.finditer(texto):
+        chave, valor = m.group(1).lower(), m.group(2)
+        for sufixos, minimo, tipo in _REGRAS_ATRIBUICAO:
+            if chave.endswith(sufixos) and len(valor) >= minimo:
+                achados.append((tipo, valor))
+    baixo = texto.lower()
+    achados += [("termo da lista", t) for t in termos if t.lower() in baixo]
+    return achados
+
+
+def _git(gitdir, *args, worktree=None, indice=None, falha_ok=False):
+    """Roda o git no gitdir, com o ambiente sem as variáveis do projeto. Falha vira ErroVarredura, salvo falha_ok."""
+    cmd = ["git", "--git-dir", gitdir]
+    if worktree:
+        cmd += ["--work-tree", worktree]
+    env = {k: v for k, v in os.environ.items() if k not in VARIAVEIS_DO_PROJETO}
+    if indice:
+        env["GIT_INDEX_FILE"] = indice
+    r = subprocess.run(cmd + list(args), env=env, capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", check=False)
+    if r.returncode != 0 and not falha_ok:
+        raise ErroVarredura(f"git {args[0]} falhou: {r.stderr.strip()[:200]}")
+    return r
+
+
+def _ler_linhas(gitdir, relativo):
+    caminho = os.path.join(gitdir, relativo)
+    if not os.path.isfile(caminho):
+        return []
+    with open(caminho, encoding="utf-8", errors="replace") as f:
+        return [linha.strip() for linha in f if linha.strip()]
+
+
+def termos_do_projeto(gitdir):
+    """A lista de termos do projeto, um por linha. Nunca versionada; o dev é quem a mantém."""
+    return _ler_linhas(gitdir, ARQ_TERMOS)
+
+
+def aceitos(gitdir):
+    """As impressões aceitas em vigor (prumo/aceitos)."""
+    return set(_ler_linhas(gitdir, ARQ_ACEITOS))
+
+
+def host_confirmado(gitdir):
+    """O host que o dev confirmou para o remoto, ou None quando não há confirmação."""
+    linhas = _ler_linhas(gitdir, ARQ_REMOTO_CONFIRMADO)
+    return linhas[0] if linhas else None
+
+
+def caminhos_do_projeto(gitdir):
+    """(permitidos, negados) de prumo/caminhos: as entradas sem ! são permitidas; as com ! são negadas."""
+    linhas = _ler_linhas(gitdir, ARQ_CAMINHOS)
+    negados = [linha[1:] for linha in linhas if linha.startswith("!")]
+    permitidos = [linha for linha in linhas if not linha.startswith("!")]
+    return permitidos, negados
+
+
+def _casa(padrao, caminho):
+    """Um padrão casa o caminho: **/ vale em qualquer pasta; pasta/ casa o que está dentro dela; com glob, fnmatch;
+    o resto casa o caminho exato ou o que está dentro dele."""
+    if padrao.startswith("**/"):
+        partes = caminho.split("/")
+        return any(_casa(padrao[3:], "/".join(partes[i:])) for i in range(len(partes)))
+    if padrao.endswith("/"):
+        return caminho.startswith(padrao)
+    if any(ch in padrao for ch in "*?["):
+        return fnmatch.fnmatchcase(caminho, padrao)
+    return caminho == padrao or caminho.startswith(padrao + "/")
+
+
+def _permitido(caminho, permitidos, negados):
+    return any(_casa(p, caminho) for p in permitidos) and not any(_casa(n, caminho) for n in negados)
+
+
+def caminhos_fora(gitdir, caminhos):
+    """Os caminhos que não podem sair ou entrar: fora de prumo/caminhos, ou negados. Sem o arquivo, tudo fica fora."""
+    permitidos, negados = caminhos_do_projeto(gitdir)
+    return [c for c in caminhos if not _permitido(c, permitidos, negados)]
+
+
+def commits_da_faixa(gitdir, base, topo):
+    """Os commits da faixa base..topo; sem base, o histórico inteiro de topo."""
+    alvo = f"{base}..{topo}" if base else topo
+    return _git(gitdir, "rev-list", alvo).stdout.split()
+
+
+def arquivos_do_commit(gitdir, sha):
+    """Os caminhos que o commit toca, contra cada pai quando é merge; o commit raiz conta contra o vazio."""
+    saida = _git(gitdir, "diff-tree", "-m", "--root", "-r", "-z", "--no-renames", "--no-commit-id",
+                 "--name-only", sha).stdout
+    return sorted({n for n in saida.split("\0") if n})
+
+
+def arquivos_do_indice(gitdir, worktree, indice=None):
+    """Os caminhos do índice que vão no próximo commit. O indice, quando dado, é o que o git passou ao gancho."""
+    saida = _git(gitdir, "diff", "--cached", "--name-only", "-z", "--no-renames",
+                 worktree=worktree, indice=indice).stdout
+    return [n for n in saida.split("\0") if n]
+
+
+def _do_diff(diff):
+    """(adicionadas, binarios) de uma saída de git log -p: cada linha somada com o arquivo e o número na versão nova."""
+    adicionadas, binarios = [], []
+    arquivo, nova, em_hunk = "", 0, False
+    for linha in diff.split("\n"):
+        if linha.startswith("diff --git "):
+            arquivo = linha.rsplit(" b/", 1)[-1]
+            em_hunk = False
+            continue
+        m = _HUNK.match(linha)
+        if m:
+            nova, em_hunk = int(m.group(1)), True
+            continue
+        if linha.startswith("Binary files "):
+            binarios.append(arquivo)
+            continue
+        if not em_hunk:
+            continue
+        if linha.startswith("+"):
+            adicionadas.append((arquivo, nova, linha[1:]))
+            nova += 1
+        elif linha.startswith(" "):
+            nova += 1
+    return adicionadas, binarios
+
+
+def _sem_repetidos(achados):
+    vistos, saida = set(), []
+    for a in achados:
+        chave = impressao(a)
+        if chave not in vistos:
+            vistos.add(chave)
+            saida.append(a)
+    return saida
+
+
+def achados_do_commit(gitdir, sha, termos):
+    """Os achados de um commit: a mensagem (com os trailers), as linhas somadas contra cada pai e os binários."""
+    achados = []
+    mensagem = _git(gitdir, "log", "-1", "--no-show-signature", "--format=%B", sha).stdout
+    for n, linha in enumerate(mensagem.split("\n"), 1):
+        achados += [Achado(sha, "mensagem", n, tipo, mascara(v)) for tipo, v in achados_da_linha(linha, termos)]
+    diff = _git(gitdir, "log", "-1", "-m", "--root", "-p", "--format=", "--no-show-signature",
+                *_OPCOES_DIFF, sha).stdout
+    adicionadas, binarios = _do_diff(diff)
+    for arquivo, n, linha in adicionadas:
+        achados += [Achado(sha, arquivo, n, tipo, mascara(v)) for tipo, v in achados_da_linha(linha, termos)]
+    achados += [Achado(sha, arquivo, 0, "binario", "") for arquivo in binarios]
+    return _sem_repetidos(achados)
+
+
+def achados_da_faixa(gitdir, base, topo):
+    """Os achados de todos os commits da faixa, sem os que o dev aceitou. Base None é o histórico inteiro."""
+    termos = termos_do_projeto(gitdir)
+    ja_aceitos = aceitos(gitdir)
+    saida = []
+    for sha in commits_da_faixa(gitdir, base, topo):
+        saida += [a for a in achados_do_commit(gitdir, sha, termos) if impressao(a) not in ja_aceitos]
+    return saida
+
+
+def caminhos_fora_da_faixa(gitdir, base, topo):
+    """Os (commit, caminho) da faixa que não podem sair do sobreposto."""
+    saida = []
+    for sha in commits_da_faixa(gitdir, base, topo):
+        saida += [(sha, c) for c in caminhos_fora(gitdir, arquivos_do_commit(gitdir, sha))]
+    return saida
+
+
+def host_da_url(url):
+    """O host normalizado da URL de envio: minúsculo, sem usuário, senha, porta nem caminho. Caminho local e file://
+    viram 'local'. A URL inteira nunca sai; só o host."""
+    u = url.strip()
+    if u.lower().startswith("file://"):
+        return "local"
+    if "://" in u:
+        resto = u.split("://", 1)[1]
+        autoridade = resto.rsplit("@", 1)[-1] if "@" in resto else resto
+        autoridade = autoridade.split("/", 1)[0]
+        if autoridade.startswith("["):
+            host = autoridade[1:].split("]", 1)[0]
+        else:
+            host = autoridade.split(":", 1)[0]
+    elif not u.startswith(("/", ".", "~")) and re.match(r"(?:[^@/\s]+@)?[^/\s:]+:", u):
+        host = u.split(":", 1)[0].rsplit("@", 1)[-1]
+    else:
+        return "local"
+    return host.lower() or "local"
+
+
+def _existe(gitdir, sha):
+    return _git(gitdir, "cat-file", "-e", f"{sha}^{{commit}}", falha_ok=True).returncode == 0
+
+
+def _zero(sha):
+    return not sha or set(sha) <= {"0"}
+
+
+def _linha(achado):
+    return f"{achado.commit[:12]} {achado.arquivo}:{achado.linha} {achado.tipo} {achado.valor}".rstrip()
+
+
+def pre_commit(gitdir, worktree, indice=None):
+    """A conferência dos caminhos do índice (AC-2311). O índice é o que o git passou ao gancho, quando passou."""
+    fora = caminhos_fora(gitdir, arquivos_do_indice(gitdir, worktree, indice))
+    for caminho in fora:
+        print(f"recusado: {caminho} não pode entrar no sobreposto (fora de prumo/caminhos, ou negado)")
+    return 1 if fora else 0
+
+
+def pre_push(gitdir, url, linhas):
+    """A conferência do envio (AC-2312): o host confirmado, os caminhos e a varredura de cada faixa."""
+    host = host_da_url(url)
+    confirmado = host_confirmado(gitdir)
+    if confirmado is None:
+        print(f"recusado: o remoto {host} não está confirmado neste sobreposto; quem escolhe o remoto é o dev, "
+              "com `prumo ambiente remoto <url>` num terminal.")
+        return 1
+    if confirmado != host:
+        print(f"recusado: o envio iria a {host}, e o confirmado é {confirmado}; confirme de novo com "
+              "`prumo ambiente remoto <url>`.")
+        return 1
+    recusas = 0
+    for linha in linhas:
+        partes = linha.split()
+        if len(partes) != 4:
+            continue
+        _, sha_local, _, sha_remoto = partes
+        if _zero(sha_local):
+            continue
+        base = None if _zero(sha_remoto) or not _existe(gitdir, sha_remoto) else sha_remoto
+        for sha, caminho in caminhos_fora_da_faixa(gitdir, base, sha_local):
+            print(f"recusado: {caminho} no commit {sha[:12]} não pode sair do sobreposto "
+                  "(fora de prumo/caminhos, ou negado)")
+            recusas += 1
+        for achado in achados_da_faixa(gitdir, base, sha_local):
+            print("recusado: " + _linha(achado))
+            recusas += 1
+    if recusas:
+        print("para aceitar um achado, rode `prumo ambiente enviar --aceitar` num terminal")
+    return 1 if recusas else 0
+
+
+def main(argv):
+    try:
+        if len(argv) == 4 and argv[1] == "pre-commit":
+            return pre_commit(argv[2], argv[3], os.environ.get("GIT_INDEX_FILE"))
+        if len(argv) == 5 and argv[1] == "pre-push":
+            return pre_push(argv[2], argv[4], sys.stdin.read().splitlines())
+    except ErroVarredura as erro:
+        print(f"recusado: a varredura não leu o histórico ({erro}).")
+        return 1
+    print("uso: varredura.py pre-commit GITDIR WORKTREE | pre-push GITDIR REMOTO URL")
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

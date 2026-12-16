@@ -1,0 +1,6 @@
+#!/bin/sh
+# Gancho pre-commit do sobreposto do prumo ambiente (AC-2311): recusa o arquivo fora de prumo/caminhos e o negado.
+# Vai copiado ao <git-dir>/hooks/ junto com o varredura.py, que é chamado pelo caminho deste próprio gancho.
+DIR=$(cd "$(dirname "$0")" && pwd) || exit 1
+GD=$(cd "$DIR/.." && pwd) || exit 1
+exec python3 "$DIR/varredura.py" pre-commit "$GD" "${GIT_WORK_TREE:-$(pwd)}"

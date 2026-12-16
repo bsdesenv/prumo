@@ -1,0 +1,6 @@
+#!/bin/sh
+# Gancho pre-push do sobreposto do prumo ambiente (AC-2312): varre as faixas da entrada padrão antes do envio.
+# O host é conferido contra o da URL que o git passa em $2. Vai copiado ao <git-dir>/hooks/ com o varredura.py.
+DIR=$(cd "$(dirname "$0")" && pwd) || exit 1
+GD=$(cd "$DIR/.." && pwd) || exit 1
+exec python3 "$DIR/varredura.py" pre-push "$GD" "$1" "$2"

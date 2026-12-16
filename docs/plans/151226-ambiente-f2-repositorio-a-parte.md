@@ -446,7 +446,7 @@ justificativa: 16 tarefas; o destino à parte e o contrato do comando abrem; a e
 - verifica: python3 tests/ambiente-contrato.test.py
 - executor: mecanico
 
-### T-2302 — A varredura e os ganchos do sobreposto [pendente]
+### T-2302 — A varredura e os ganchos do sobreposto [concluida]
 - refs: AC-2311, AC-2312
 - depende: T-2301
 - escreve: instalador/ambiente/varredura.py, instalador/ambiente/ganchos/pre-commit, instalador/ambiente/ganchos/pre-push, tests/ambiente-varredura.test.py
