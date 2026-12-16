@@ -43,6 +43,7 @@ pode sair: não — o plano está proposto e nenhuma tarefa foi feita.
   - Os dois runtimes usam a mesma pasta, porque o plugin já chama o `.claude/hooks/safety-net.sh`.
 - **Cada módulo tem uma função só e no máximo 600 linhas,** o teto que o kit já usa (`tests/arquitetura.test.py:32`). O leitor do protótipo tem 894 linhas e vira dois módulos.
 - **As tabelas são dado, e o código não tem lista.**
+  - Lista de nomes que cresce com o ecossistema (programas, opções, nomes de segredo, objetos de código) é dado; a gramática do shell (palavras reservadas, builtins como `eval`, `source` e `trap`, escapes e operadores) e a forma das regex ficam no código.
   - Os nomes de segredo e os modelos livres (decisão do dono) ficam em `guarda/dados/segredos.json`.
   - As tabelas de programas ficam em `guarda/dados/programas.json`: os que só recebem texto, os lançadores, os que rodam texto, os que só olham e os que buscam recursivamente.
 - **A mensagem de bloqueio tem o formato de hoje.**
@@ -241,13 +242,26 @@ Verificação:
 2. `git diff --stat -- README.md` (o README só muda se a primeira leitura precisar)
 3. `node -p "require('./package.json').version"` e o topo do CHANGELOG.md (a 1.8.0)
 
+#### AC-2414 — O pacote cabe no teto
+
+- **Dado** o tarball do npm com as peças da fase
+- **Quando** o teste de empacotamento roda
+- **Então** o tarball fica abaixo do teto de 5 MiB
+- **E** o comentário do teto diz a data, o motivo (o historico/ soma o texto de cada commit de peça) e que o candidato "o historico/ que para de crescer" o devolve
+
+Verificação:
+1. `sh tests/empacotamento.test.sh` (o teto)
+2. `grep -n 'historico/ que para de crescer' tests/empacotamento.test.sh` (o comentário)
+
 ## Notas técnicas
 
 - **O contrato `ContratoLeitor` (T-2400)** mora em `guarda/leitor/`.
+  - O leitor guarda só a gramática do shell: os shells, os que só recebem texto e os que só procuram o nome (`SHELLS`, `TEXTO` e `PROCURA` de hoje) vêm de `dados/programas.json` (na reabertura de 16/12/2026).
   - O `__init__.py` dá o que os usos chamam: a leitura da linha em comandos e a exceção `NaoLi`.
   - Os dois módulos dividem o léxico (aspas, escapes, `$'..'`, heredoc) da estrutura (cano, listas, subshell, `$(...)` e lançadores).
   - O que o protótipo tem e os usos não chamam fica de fora.
 - **O contrato `ContratoDados` (T-2401)** mora em `guarda/dados.py`.
+  - Ganha, na reabertura de 16/12/2026, as listas de nomes que ainda estão em código: do leitor, os shells, os que só recebem texto e os que só procuram o nome; do usos, `DA_O_PADRAO`, `DA_ARQUIVO` e `GIT_LE_MENSAGEM`; do segredo, os objetos de código da `CAMPO`. Cada chave nova tem leitor no `dados.py` e caso no teste.
   - Lê `dados/segredos.json` (`nomes`, `modelos`).
   - Lê `dados/programas.json` (`so_texto`, `padrao`, `lancadores`, `roda_texto`, `so_olha`, `carrega`, `busca`).
   - Valida ao carregar: recusa chave desconhecida, lista vazia e programa em duas listas que se excluem.
@@ -265,11 +279,12 @@ Verificação:
   - Sai 0 quando passa. Sai 2 quando barra, com a mensagem no formato de hoje na saída de erro.
   - Ferramenta que não é Bash passa direto. As de arquivo seguem com a trava de hoje.
   - Tem dois modos: `--explicar "<comando>" [--pasta P]` e `--casos <arquivo>`.
-- **O contrato `CasosDoPortao` (T-2410)** mora em `tests/guarda/casos/`.
-  - Cada linha é um caso: `B <comando>` barra, `P <comando>` passa, `L <comando>` é limite conhecido e só informa.
-  - Linha que começa com `#` é comentário.
-  - O `--casos` da guarda lê o mesmo formato.
-  - Um comando de várias linhas fica numa linha só, com `\n` no lugar de cada quebra; um `\n` que é texto do próprio comando se escreve `\\n`. Quem lê desfaz os dois escapes antes de julgar.
+- **O contrato `CasosDoPortao` (T-2410)** mora em `tests/guarda/casos/` (os casos) e em `guarda/casos.py` (o leitor: `ler(caminho)` devolve a lista de `(sentido, comando, linha)`).
+  - Cada caso começa numa linha com `B <comando>` (barra), `P <comando>` (passa) ou `L <comando>` (limite conhecido, só informa).
+  - Um comando de várias linhas continua nas linhas seguintes, cada uma com dois espaços na frente; o resto da linha entra como está, depois de uma quebra de linha.
+  - Não há escape: a barra invertida, o `\n` escrito e a continuação `\` de fim de linha ficam como estão.
+  - Linha que começa com `#` é comentário, e linha vazia é ignorada. Qualquer outra linha é erro de formato: o leitor para com o caminho e o número da linha.
+  - O `--casos` da guarda e os testes leem os casos pelo mesmo `ler`.
 - **O contrato `JsonComPasta` (T-2405)** é o JSON que o plugin do OpenCode manda à trava. Já leva `cwd` com a pasta da sessão (`safety-net.js:110`); passa a levar o `workdir` da chamada quando ele vem, resolvido a partir da pasta da sessão se for relativo.
 
 - **Como a guarda roda.** A guarda entra por um arquivo, `guarda.py`, e não pela pasta: script rodado como arquivo não gera `.pyc`, e o `__main__.py` de uma pasta é compilado pelo `runpy` antes de rodar. A trava chama `python3 -I -B .claude/hooks/guarda/guarda.py`. O `guarda.py` liga `sys.dont_write_bytecode` e põe a própria pasta no `sys.path` antes de importar o resto, porque do 3.11 em diante o `-I` não põe a pasta do script. Os módulos se importam pelo nome absoluto (`import usos`, `from leitor import ...`), e só dentro do pacote `leitor/` vale o import relativo. Conferido no 3.12: nenhuma `__pycache__` com e sem `-B`, com e sem `-I`; sem o `sys.path`, o `-I` não acha os módulos.
@@ -293,28 +308,29 @@ devs: 1
 depois: 151226-ambiente-f2-repositorio-a-parte
 justificativa: 11 tarefas; o leitor, os dados, os casos e o plugin abrem em paralelo; depois vem a corrente usos, segredo, entrada e trava, com o teste de código morto e de mutação ao lado da trava; a instalação e a documentação fecham
 
-### T-2400 — O leitor no pacote [concluida]
+### T-2400 — O leitor no pacote [pendente]
 - refs: AC-2400, AC-2403, AC-2407
-- depende: -
+- depende: T-2401
 - escreve: pecas/claude/hooks/guarda/leitor/__init__.py, pecas/claude/hooks/guarda/leitor/lexico.py, pecas/claude/hooks/guarda/leitor/estrutura.py, tests/guarda-leitor.test.py
 - possui: ContratoLeitor
-- le: -
+- le: ContratoDados
 - contexto: docs/plans/161226-guarda-de-comandos/provas/guarda/leitor.py (o leitor do protótipo, 894 linhas) e docs/plans/161226-guarda-de-comandos/provas/guarda/usos.py (o que ele chama do leitor); a decisão "Cada módulo tem uma função só" no plano; tests/arquitetura.test.py:32 (o teto)
-- decidir: código não lido: a fronteira entre o léxico e a estrutura no leitor do protótipo, e o que dele sai por não ter quem chame
-- prova: ANTES, pecas/claude/hooks/guarda/ não existe; DEPOIS, os dois módulos têm até 600 linhas cada, o teste cobre aspas, escapes, `$'..'`, heredoc, cano, `$(...)`, `sh -c`, `sudo`, `docker exec`, `xargs`, `find -exec` e o `NaoLi`, e nada do protótipo sem chamador entrou
+- decidir: código não lido: a fronteira entre o léxico e a estrutura no leitor do protótipo, e o que dele sai por não ter quem chame; e, na reabertura de 16/12/2026, como as tabelas de programa chegam ao leitor (parâmetro de `eventos`, que as passa a `codigos`, ou leitura pelo `dados.py`)
+- prova: ANTES, pecas/claude/hooks/guarda/ não existe; DEPOIS, os dois módulos têm até 600 linhas cada, o teste cobre aspas, escapes, `$'..'`, heredoc, cano, `$(...)`, `sh -c`, `sudo`, `docker exec`, `xargs`, `find -exec` e o `NaoLi`, e nada do protótipo sem chamador entrou; na reabertura de 16/12/2026: ANTES, o leitor guarda em código os shells, os que só recebem texto e os que só procuram o nome (`leitor/estrutura.py:24`, `:26` e `:31`), que `so_procura`, `so_texto` e `codigos` usam (`:317`, `:323` e `:393`), e o `__init__.py` exporta `SHELLS`; DEPOIS, essas tabelas vêm de `dados/programas.json`, o leitor guarda só a gramática do shell, e os 90 casos seguem com o mesmo veredito
 - verifica: python3 tests/guarda-leitor.test.py
 - executor: pleno
 
-### T-2401 — Os dados e o carregador [concluida]
+### T-2401 — Os dados e o carregador [pendente]
 - refs: AC-2401, AC-2407
 - depende: -
 - escreve: pecas/claude/hooks/guarda/dados.py, pecas/claude/hooks/guarda/dados/segredos.json, pecas/claude/hooks/guarda/dados/programas.json, tests/guarda-dados.test.py
 - possui: ContratoDados
 - le: -
-- contexto: as tabelas do protótipo em docs/plans/161226-guarda-de-comandos/provas/guarda/usos.py (TEXTO, PADRAO, ENTRADA_E_TEXTO, LANCADORES, RODA_TEXTO) e em docs/plans/161226-guarda-de-comandos/provas/guarda/segredo.py (EXEMPLO, SO_OLHA, GIT_SO_OLHA, FIND_AGE, CARREGA, CARREGA_CURTA); a decisão do dono sobre os nomes de segredo em docs/plans/161226-guarda-de-comandos.md; o contrato ContratoDados nas Notas técnicas
-- prova: ANTES, as tabelas são constantes no código do protótipo; DEPOIS, os dois JSON têm todas elas e mais a `busca`, o carregador recusa chave desconhecida, lista vazia e programa em listas que se excluem, e os nomes e os modelos são os da decisão do dono
+- contexto: as tabelas do protótipo em docs/plans/161226-guarda-de-comandos/provas/guarda/usos.py (TEXTO, PADRAO, ENTRADA_E_TEXTO, LANCADORES, RODA_TEXTO) e em docs/plans/161226-guarda-de-comandos/provas/guarda/segredo.py (EXEMPLO, SO_OLHA, GIT_SO_OLHA, FIND_AGE, CARREGA, CARREGA_CURTA); a decisão do dono sobre os nomes de segredo em docs/plans/161226-guarda-de-comandos.md; o contrato ContratoDados nas Notas técnicas; as listas que ficaram no leitor (`pecas/claude/hooks/guarda/leitor/estrutura.py`: `SHELLS`, `TEXTO` e `PROCURA`); os Comunicados da etapa 1
+- decidir: código não lido: o nome e a forma das chaves novas, para as listas de nomes que ainda estão em código: do leitor, os shells, os que só recebem texto e os que só procuram o nome (`SHELLS`, `TEXTO` e `PROCURA`, `leitor/estrutura.py:24`, `:26` e `:31`; 26 dos 68 do `TEXTO` não estão em chave nenhuma); do usos, `DA_O_PADRAO`, `DA_ARQUIVO` e `GIT_LE_MENSAGEM` (`usos.py:24`, `:25` e `:29`); do segredo, os objetos de código da regex `CAMPO` (`segredo.py:20`); e se os pares de listas que se excluem seguem o protótipo
+- prova: ANTES, as tabelas são constantes no código do protótipo; DEPOIS, os dois JSON têm todas elas e mais a `busca`, o carregador recusa chave desconhecida, lista vazia e programa em listas que se excluem, e os nomes e os modelos são os da decisão do dono; na reabertura de 16/12/2026: ANTES, faltam nos JSON as listas do leitor (`SHELLS`, `TEXTO` e `PROCURA`), as do usos (`DA_O_PADRAO`, `DA_ARQUIVO` e `GIT_LE_MENSAGEM`) e os objetos de código da `CAMPO`; DEPOIS, cada uma é chave com leitor no `dados.py` e caso no teste, com os mesmos nomes do código de hoje, e os pares que se excluem conferem com o protótipo
 - verifica: python3 tests/guarda-dados.test.py
-- executor: mecanico
+- executor: pleno
 
 ### T-2402 — Os usos [pendente]
 - refs: AC-2400, AC-2401
@@ -322,9 +338,9 @@ justificativa: 11 tarefas; o leitor, os dados, os casos e o plugin abrem em para
 - escreve: pecas/claude/hooks/guarda/usos.py, tests/guarda-usos.test.py
 - possui: ContratoUsos
 - le: ContratoLeitor, ContratoDados
-- contexto: docs/plans/161226-guarda-de-comandos/provas/guarda/usos.py (o protótipo, 231 linhas); docs/plans/161226-guarda-de-comandos/provas/casos/cego.txt (os nomes montados); o contrato ContratoUsos nas Notas técnicas
+- contexto: docs/plans/161226-guarda-de-comandos/provas/guarda/usos.py (o protótipo, 231 linhas); docs/plans/161226-guarda-de-comandos/provas/casos/cego.txt (os nomes montados); o contrato ContratoUsos nas Notas técnicas; o ramo `source`/`.` do leitor, com `i < 2`, que lê o `.` de `find . -exec sh -c 'cat .env'` como builtin: o usos mantém a releitura do protótipo; os Comunicados da etapa 1
 - decidir: código não lido: como a palavra expandida guarda o texto original para a mensagem, e se os campos `recebe` e `veio` do protótipo se fundem num só
-- prova: ANTES, `cat .en""v` e `x=.en; cat ${x}v` chegam ao segredo sem o nome; DEPOIS, as duas palavras chegam como `.env`, o `for` e o `if` expandem por ramo, e o texto expandido não é relido como comando
+- prova: ANTES, `cat .en""v` e `x=.en; cat ${x}v` chegam ao segredo sem o nome; DEPOIS, as duas palavras chegam como `.env`, o `for` e o `if` expandem por ramo, e o texto expandido não é relido como comando, e o usos tira dos dados toda lista de programa e de opção
 - verifica: python3 tests/guarda-usos.test.py
 - executor: pleno
 
@@ -334,7 +350,7 @@ justificativa: 11 tarefas; o leitor, os dados, os casos e o plugin abrem em para
 - escreve: pecas/claude/hooks/guarda/segredo.py, tests/guarda-segredo.test.py
 - possui: ContratoSegredo
 - le: ContratoUsos, ContratoDados, CasosDoPortao
-- contexto: docs/plans/161226-guarda-de-comandos/provas/guarda/segredo.py (o protótipo, 88 linhas; a regex CAMPO é o furo do `app.env`); os conjuntos de `tests/guarda/casos/` (CasosDoPortao); o contrato ContratoSegredo nas Notas técnicas
+- contexto: docs/plans/161226-guarda-de-comandos/provas/guarda/segredo.py (o protótipo, 88 linhas; a regex CAMPO é o furo do `app.env`); os conjuntos de `tests/guarda/casos/` (CasosDoPortao); o contrato ContratoSegredo nas Notas técnicas; a `CITA` do protótipo (`segredo.py:16`) se monta dos nomes e modelos de `dados/segredos.json`, e a `CAMPO` (`:20`), dos objetos de código que a T-2401 leva aos dados; o furo do `app.env` se fecha pelo contexto do comando, porque `app.env` também é caso `P` (`yq '.services.app.env' compose.yml` e `php artisan config:show app.env`, em `provas/casos/novos.tsv`)
 - decidir: trava: até onde a busca recursiva olha o disco dentro dos 60 ms, e como o `awk` e o `sed` conferem o programa que abre arquivo (`getline`, `r`, `w`)
 - prova: ANTES, o protótipo deixa passar os cinco furos do teste cego e o `grep -r SENHA .`; DEPOIS, todos os conjuntos de `tests/guarda/casos/` dão 0 errados (do teste cego, só as seções de segredo, que a T-2410 grava), o campo de código só conta quando seguido de `.` ou `[`, e a busca barra só sobre pasta com segredo não excluído
 - verifica: python3 tests/guarda-segredo.test.py
@@ -412,12 +428,23 @@ justificativa: 11 tarefas; o leitor, os dados, os casos e o plugin abrem em para
 ### T-2410 — Os casos do portão [pendente]
 - refs: AC-2400, AC-2401
 - depende: -
-- escreve: tests/guarda/casos/relatorio.txt, tests/guarda/casos/matriz.txt, tests/guarda/casos/novos.txt, tests/guarda/casos/citam-env.txt, tests/guarda/casos/cego.txt, tests/guarda/casos/inofensivos.txt
+- escreve: tests/guarda/casos/relatorio.txt, tests/guarda/casos/matriz.txt, tests/guarda/casos/novos.txt, tests/guarda/casos/citam-env.txt, tests/guarda/casos/cego.txt, tests/guarda/casos/inofensivos.txt, pecas/claude/hooks/guarda/casos.py, tests/guarda-casos.test.py
 - possui: CasosDoPortao
 - le: -
 - contexto: docs/plans/161226-guarda-de-comandos/provas/casos/ (relatorio.tsv, novos.tsv, citam-env.tsv e cego.txt), docs/plans/161226-guarda-de-comandos/provas/matriz.py (as 410 formas) e docs/plans/161226-guarda-de-comandos/provas/casos/inofensivos.py (a lista do dia a dia e os comandos das docs, que a função `inofensivos()` do prova.py passa pelo `bash -n`); do cego.txt, só as linhas 2 a 83, menos as 9 a 11, que são os três `B` destrutivos da aspa escapada; o contrato CasosDoPortao nas Notas técnicas
-- prova: ANTES, os casos só existem nas provas do parecer, em três formatos; DEPOIS, os seis arquivos seguem o formato do CasosDoPortao, com os totais 13 (relatório), 410 (matriz), 92 (novos), 49 (citam `.env`) e 70 (cego: só as seções de segredo, 58 `B` e 12 `P`, mais 3 `L`; os 26 `B` destrutivos e os `P` destrutivos de nome ficam para a F2), o inofensivos.txt com o total que a prova imprimir na hora, anotado na primeira linha como `# total: N` (1.217 de manhã e 1.233 à noite em 16/12/2026: o número cresce com as docs, e a verificação não depende das provas, que saem na T-2409), e cada caso decodificado pela regra do protótipo (o `\n` só é quebra de linha em comando com `<<`, `prova.py:53`) e gravado pela do CasosDoPortao: o texto `\n` do comando vira `\\n`, e a quebra de linha vira `\n` (o `printf 'A=1\n' > .env` do `cego.txt:67` fica `printf 'A=1\\n' > .env`), nos `.tsv`, no cego e na matriz, sem nome de outro projeto nem caminho de máquina
-- verifica: test "$(grep -c '^[BP] ' tests/guarda/casos/relatorio.txt tests/guarda/casos/matriz.txt tests/guarda/casos/novos.txt tests/guarda/casos/citam-env.txt tests/guarda/casos/cego.txt | cut -d: -f2 | paste -s -d ' ' -)" = "13 410 92 49 70" && n=$(sed -n 's/^# total: \([0-9][0-9]*\).*/\1/p' tests/guarda/casos/inofensivos.txt) && test "$(grep -c '^P ' tests/guarda/casos/inofensivos.txt)" = "$n" && test "$n" -ge 1217 && test -z "$(grep -hE '^[BPL] ' tests/guarda/casos/*.txt | grep -v '<<' | grep -E '(^|[^\\])\\n')"
+- prova: ANTES, os casos só existem nas provas do parecer, em três formatos; DEPOIS, os seis arquivos seguem o formato do CasosDoPortao, com os totais 13 (relatório), 410 (matriz), 92 (novos), 49 (citam `.env`) e 70 (cego: só as seções de segredo, 58 `B` e 12 `P`, mais 3 `L`; os 26 `B` destrutivos e os `P` destrutivos de nome ficam para a F2), o inofensivos.txt com o total que a prova imprimir na hora, anotado na primeira linha como `# total: N` (1.217 de manhã e 1.233 à noite em 16/12/2026: o número cresce com as docs, e a verificação não depende das provas, que saem na T-2409), e cada caso decodificado pela regra do protótipo (o `\n` só é quebra de linha em comando com `<<`, `prova.py:53`) e gravado pelo CasosDoPortao, com linhas de continuação e sem escape (nas listas em Python a quebra já é real); o gerador confere a ida e a volta, porque o `ler` de cada arquivo devolve os comandos do protótipo, e o leitor tem teste da continuação, do comentário, da linha vazia, da barra invertida e do `\n` escritos e do erro de formato com o número da linha, sem nome de outro projeto nem caminho de máquina
+- verifica: test "$(grep -c '^[BP] ' tests/guarda/casos/relatorio.txt tests/guarda/casos/matriz.txt tests/guarda/casos/novos.txt tests/guarda/casos/citam-env.txt tests/guarda/casos/cego.txt | cut -d: -f2 | paste -s -d ' ' -)" = "13 410 92 49 70" && n=$(sed -n 's/^# total: \([0-9][0-9]*\).*/\1/p' tests/guarda/casos/inofensivos.txt) && test "$(grep -c '^P ' tests/guarda/casos/inofensivos.txt)" = "$n" && test "$n" -ge 1217 && test -z "$(grep -vhE '^([BPL] |  |#|$)' tests/guarda/casos/*.txt)" && python3 tests/guarda-casos.test.py
+- executor: mecanico
+
+### T-2411 — O teto do pacote [pendente]
+- refs: AC-2414
+- depende: -
+- escreve: tests/empacotamento.test.sh
+- possui: -
+- le: -
+- contexto: a conferência do tamanho do tarball em tests/empacotamento.test.sh (o teto de 4 MiB, subido uma vez pelo mesmo motivo); docs/plans/README.md, o candidato "o historico/ que para de crescer"
+- prova: ANTES, o tarball da etapa 1 tem 4.203.668 bytes e passa do teto de 4 MiB; DEPOIS, o teto é de 5 MiB, o comentário diz a data, o motivo e o candidato que o devolve, e o teste passa
+- verifica: sh tests/empacotamento.test.sh
 - executor: mecanico
 ```
 
@@ -485,3 +512,5 @@ Ao dono: as duas correções, sem segunda rodada; a execução espera.
 MONTAGEM: o AC-2413 e a nota "Como a guarda roda" prometem sem `__pycache__` na chamada sem `-B`, o que o Python não cumpre (o ponto de entrada em arquivo, `guarda/guarda.py`, ou a doc que manda `-B`); a T-2410 não manda converter o `\n` literal ao escape novo, como em `cego.txt:67` · docs/plans/161226-2-guarda-f1-segredo.md, AC-2413 e a nota "Como a guarda roda" · T-2404 e T-2410
 
 Correções do autor, segunda, em 16/12/2026: a guarda entra pelo arquivo `guarda.py`, que liga o `sys.dont_write_bytecode` e põe a própria pasta no `sys.path` antes de importar o resto (conferido no 3.12: sem `__pycache__` com e sem `-B`, com e sem `-I`; sem o `sys.path`, o `-I` não acha os módulos), no AC do `--explicar` e do `--casos`, no AC-2413, no ContratoEntrada, na nota "Como a guarda roda" e nas T-2404, T-2406 e T-2407; a T-2410 decodifica pela regra do protótipo e grava pela do CasosDoPortao, e a verificação confere que nenhuma linha sem `<<` ficou com `\n` sem escape; o AC-2405 fica só com o total de 547, sem a divisão que não estava provada.
+
+Correções do autor, terceira, em 16/12/2026, depois da etapa 1: o teto do pacote sobe para 5 MiB, provisório, na T-2411 e no AC-2414, e o candidato do historico/ fica recomendado antes da F2 (é a segunda vez que o teto sobe pelo mesmo motivo); o CasosDoPortao troca os escapes por linhas de continuação, sem escape nenhum, e ganha o leitor `guarda/casos.py` na T-2410, com teste e conferência de formato; a T-2401 e a T-2400 reabrem, pela regra do dono do contrato: os dados ganham as listas de nomes que ainda estão em código (as do leitor, as do usos e os objetos de código da `CAMPO`), com os pares revistos por um pleno, e o leitor, que passa a depender da T-2401, guarda só a gramática do shell; o princípio ganha a linha entre lista de nomes e gramática; e a T-2403 monta a `CITA` e a `CAMPO` dos dados e fecha o furo do `app.env` pelo contexto do comando.
