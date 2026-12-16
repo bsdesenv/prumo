@@ -45,6 +45,7 @@ executar(acoes, proj) aplica na ordem e devolve:
 descrever(acoes) devolve uma linha por acao, sem escrever nada. As linhas de feito e pulado
 usam o mesmo texto.
 """
+import contextlib
 import copy
 import importlib.util
 import io
@@ -57,6 +58,8 @@ import sys
 
 from instalador import destinos as D
 from instalador import modelos
+from instalador.ambiente import local as ambiente_local
+from instalador.ambiente import sobreposto as sobreposto_mod
 from instalador.borda import gravacao
 
 # As negacoes que o kit poe no deny so para rotear aos agentes dele; sem os agentes, so atrapalham.
@@ -190,7 +193,7 @@ def _git_ambiente(atual, dados):
         return novo
     novo = dict(novo)
     registrado = atual.get("somado") if isinstance(atual, dict) and isinstance(atual.get("somado"), dict) else {}
-    chaves_fora = ("ignorar", "versionar") if por_destinos else ("destinos", "fora", "mensagem")
+    chaves_fora = ("ignorar", "versionar") if por_destinos else ("destinos", "resumo", "fora", "mensagem")
     for chave in chaves_fora:
         novo.pop(chave, None)
     quer = soma if por_destinos and isinstance(soma, dict) else {}
@@ -249,13 +252,42 @@ def destinos_das_flags(gravado, ambiente, trocas):
 
 
 def git_dos_destinos(destinos, grupos=None):
-    """O bloco git de uma escolha por grupo: destinos, fora, mensagem e, em _somar, o que o instalador soma
-    ao liberar e ao versionar_apesar (D.liberar). O _somar é do _git_ambiente, que o tira antes de gravar e
-    registra em git.somado o que o kit pôs."""
+    """O bloco git de uma escolha por grupo: destinos, resumo, fora, mensagem e, em _somar, o que o instalador
+    soma ao liberar e ao versionar_apesar (D.liberar). O _somar é do _git_ambiente, que o tira antes de gravar e
+    registra em git.somado o que o kit pôs. O resumo é o da frase de D.resumo, sem remoto: no instalar ele ainda
+    não existe (o `prumo ambiente remoto` regrava a frase com o host confirmado)."""
     grupos = grupos or D.GRUPOS_PADRAO
     liberar, apesar = D.liberar(destinos, grupos)
-    return {"destinos": {g: destinos[g] for g in D.GRUPOS_PADRAO}, "fora": D.fora(destinos, grupos),
-            "mensagem": D.mensagem(destinos), "_somar": {"liberar": liberar, "versionar_apesar": apesar}}
+    return {"destinos": {g: destinos[g] for g in D.GRUPOS_PADRAO}, "resumo": D.resumo(destinos, grupos, None),
+            "fora": D.fora(destinos, grupos), "mensagem": D.mensagem(destinos),
+            "_somar": {"liberar": liberar, "versionar_apesar": apesar}}
+
+
+SEM_GIT_APARTE = ("o ambiente num repositório à parte liga-se ao .git/config do projeto, e %s não é a raiz de um "
+                  "repositório git: rode `git init` nele, ou escolha outro ambiente (--ambiente junto, spec ou "
+                  "maquina). Nada foi escrito.")
+
+
+def aparte_pedido(etapas, destinos):
+    """True quando a instalação cria o sobreposto: a etapa ignorar (None é todas) e algum grupo à parte."""
+    return ("ignorar" in (etapas or ("ignorar",)) and isinstance(destinos, dict)
+            and any(destinos.get(g) == D.APARTE for g in D.GRUPOS_PADRAO))
+
+
+def ligar_ambiente(proj):
+    """Cria ou religa o sobreposto do projeto e faz o primeiro salvar, sem imprimir (o iniciar do prumo
+    ambiente). Idempotente: reinstalar religa e não faz commit novo. Devolve (0, git-dir) ou (código, motivo).
+    Depois regrava o git.resumo com o remoto confirmado, para reinstalar com remoto não o voltar a "sem remoto"."""
+    saida = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(saida):
+            codigo = ambiente_local.iniciar(proj)
+        if codigo:
+            return codigo, " ".join(saida.getvalue().split())
+        sobreposto_mod.gravar_resumo(proj)
+    except (sobreposto_mod.ErroSobreposto, D.ErroDestinos) as erro:
+        return 1, str(erro)
+    return 0, sobreposto_mod.ligado(proj)
 
 
 def _kitjson(a, proj):

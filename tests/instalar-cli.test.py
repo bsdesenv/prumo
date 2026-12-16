@@ -778,7 +778,7 @@ def provas(base):
     ajuda = cli(kit, "--help")
     conferir("o --help lista --ambiente e --destino",
              ajuda.returncode == 0 and "--ambiente {junto,spec,maquina,aparte}" in ajuda.stdout
-             and "--destino GRUPO=projeto|maquina" in ajuda.stdout)
+             and "--destino GRUPO=projeto|maquina|aparte" in ajuda.stdout)
 
     # --ambiente maquina grava destinos, fora e mensagem neutra, e apaga ignorar e versionar legados
     p_am = projeto(base, "ambiente-maquina", git=True,
@@ -876,7 +876,7 @@ def provas(base):
              r.returncode == 2 and DD.RECUSADA in r.stderr + r.stdout
              and not os.path.exists(os.path.join(p_rc, ARV)))
     for nome, flags in (("grupo desconhecido", ("--ambiente", "spec", "--destino", "foo=projeto")),
-                        ("destino desconhecido", ("--ambiente", "spec", "--destino", "planos=aparte")),
+                        ("destino desconhecido", ("--ambiente", "spec", "--destino", "planos=foo")),
                         ("par sem =", ("--ambiente", "spec", "--destino", "planos")),
                         ("--destino sem ambiente por grupo gravado", ("--destino", "planos=projeto")),
                         ("--ambiente com --ignorar", ("--ambiente", "spec", "--ignorar", "maquina")),
@@ -885,6 +885,79 @@ def provas(base):
         r = ambiente(p_rc, *flags)
         conferir("%s: sai 2 e não escreve nada" % nome,
                  r.returncode == 2 and not os.path.exists(os.path.join(p_rc, ARV)))
+
+    # --- o ambiente à parte: o instalar cria o sobreposto (T-2315, AC-2301, AC-2302, AC-2303, AC-2318) ---
+    def com_home(nome, *flags):
+        """Roda o instalar com um HOME só desta prova (o sobreposto mora no HOME): devolve (home, resultado)."""
+        home = os.path.join(base, "homes", nome)
+        os.makedirs(home, exist_ok=True)
+        r = subprocess.run([sys.executable, os.path.join(kit, "instalar.py"), *flags], stdin=subprocess.DEVNULL,
+                           capture_output=True, text=True, env=dict(os.environ, HOME=home))
+        return home, r
+
+    def git_do(gitdir, *args_git):
+        return subprocess.run(["git", "--git-dir", gitdir, *args_git], capture_output=True, text=True).stdout.strip()
+
+    def pastas_git(p):
+        return [r for r, ds, fs in os.walk(p) if ".git" in ds + fs and r != p]
+
+    from instalador.ambiente.contrato import ContratoAmbiente as CA  # o do kit falso
+    p_ap = projeto(base, "ambiente-aparte", git=True)
+    home_ap, r = com_home("aparte", "--projeto", p_ap, "--etapa", "ignorar", "--sem-perguntas",
+                          "--ambiente", "aparte")
+    gitdir_ap = os.path.join(home_ap, ".prumo", "ambientes", CA.nome_do_sobreposto(p_ap))
+    git_ap = ler_kj(p_ap).get("git", {})
+    conferir("--ambiente aparte grava o git.destinos do atalho e cria o sobreposto em HOME/.prumo/ambientes",
+             r.returncode == 0 and git_ap.get("destinos") == DD.ATALHOS["aparte"]
+             and os.path.isfile(os.path.join(gitdir_ap, "HEAD"))
+             and sh_git(p_ap, "config", "--local", "--get", "prumo.ambiente").stdout.strip() == gitdir_ap)
+    conferir("o sobreposto nasce com um commit e sem remoto, e o projeto não tem .git novo nem arquivo por ele",
+             git_do(gitdir_ap, "rev-list", "--count", "HEAD") == "1" and git_do(gitdir_ap, "remote") == ""
+             and pastas_git(p_ap) == []
+             and sh_git(p_ap, "status", "--short", "--untracked-files=all").stdout.strip() == "")
+    conferir("o git.resumo do atalho 4 é o do D.resumo sem remoto, logo depois de git.destinos",
+             git_ap.get("resumo") == DD.resumo(DD.ATALHOS["aparte"], grupos, None)
+             and "sem remoto" in git_ap.get("resumo", "") and list(git_ap)[:2] == ["destinos", "resumo"])
+    cabeca = git_do(gitdir_ap, "rev-parse", "HEAD")
+    _, r = com_home("aparte", "--projeto", p_ap, "--etapa", "ignorar", "--sem-perguntas", "--ambiente", "aparte")
+    conferir("reinstalar religa o sobreposto e não faz commit novo",
+             r.returncode == 0 and git_do(gitdir_ap, "rev-parse", "HEAD") == cabeca
+             and git_do(gitdir_ap, "rev-list", "--count", "HEAD") == "1")
+
+    # --destino planos=aparte vale: o grupo à parte chega ao git.destinos e ao sobreposto
+    p_pa = projeto(base, "ambiente-planos-aparte", git=True)
+    home_pa, r = com_home("planos-aparte", "--projeto", p_pa, "--etapa", "ignorar", "--sem-perguntas",
+                          "--ambiente", "spec", "--destino", "planos=aparte")
+    esperado_pa = dict(DD.ATALHOS["spec"], planos="aparte")
+    gitdir_pa = os.path.join(home_pa, ".prumo", "ambientes", CA.nome_do_sobreposto(p_pa))
+    git_pa = ler_kj(p_pa).get("git", {})
+    conferir("--destino planos=aparte é aceito, grava o destino e cria o sobreposto, com o resumo sem remoto",
+             r.returncode == 0 and git_pa.get("destinos") == esperado_pa and os.path.isfile(os.path.join(gitdir_pa, "HEAD"))
+             and git_pa.get("resumo") == DD.resumo(esperado_pa, grupos, None))
+
+    # fora de um repositório git o atalho 4 recusa com o motivo, e não escreve nada nem cria o sobreposto
+    p_sg = projeto(base, "ambiente-aparte-sem-git")
+    home_sg, r = com_home("sem-git", "--projeto", p_sg, "--etapa", "ignorar", "--sem-perguntas",
+                          "--ambiente", "aparte")
+    conferir("fora de um repositório git o atalho 4 recusa com o motivo e não escreve nada",
+             r.returncode == 2 and "repositório git" in r.stderr and not os.path.exists(os.path.join(p_sg, ARV))
+             and not os.path.exists(os.path.join(home_sg, ".prumo")))
+
+    # os ambientes sem aparte não criam o sobreposto nem a ligação, e o legado não ganha resumo
+    p_sa = projeto(base, "ambiente-sem-aparte", git=True)
+    home_sa, r = com_home("sem-aparte", "--projeto", p_sa, "--etapa", "ignorar", "--sem-perguntas",
+                          "--ambiente", "junto")
+    git_sa = ler_kj(p_sa).get("git", {})
+    conferir("sem grupo à parte não há sobreposto nem prumo.ambiente, e o resumo é o rótulo do atalho",
+             r.returncode == 0 and not os.path.exists(os.path.join(home_sa, ".prumo"))
+             and sh_git(p_sa, "config", "--local", "--get", "prumo.ambiente").returncode != 0
+             and git_sa.get("resumo") == DD.rotulo(DD.ATALHOS["junto"]) == DD.resumo(DD.ATALHOS["junto"], grupos, None))
+    p_ls = projeto(base, "ambiente-legado-sem-resumo", git=True)
+    home_ls, r = com_home("legado", "--projeto", p_ls, "--etapa", "ignorar", "--sem-perguntas",
+                          "--ignorar", "maquina", "--versionar", "spec")
+    conferir("o kit.json do par legado não ganha git.resumo e não cria o sobreposto",
+             r.returncode == 0 and "resumo" not in ler_kj(p_ls).get("git", {})
+             and not os.path.exists(os.path.join(home_ls, ".prumo")))
 
     # as respostas: o git.destinos gravado vira o padrão, e a flag legada o desfaz
     kj_dest = {"git": {"destinos": DD.ATALHOS["spec"], "fora": [], "mensagem": "neutra"}}
@@ -905,6 +978,11 @@ def provas(base):
              confere_pares(rf, {"destinos": (DD.ATALHOS["junto"], "flag")})
              and gf["destinos"] == DD.ATALHOS["junto"] and gf["mensagem"] == "kit"
              and "ignorar" not in gf and "versionar" not in gf)
+    conferir("o git que a escolha por grupo grava leva o resumo de D.resumo sem remoto, junto de destinos",
+             gf["resumo"] == DD.resumo(DD.ATALHOS["junto"], grupos, None)
+             and list(gf)[:4] == ["destinos", "resumo", "fora", "mensagem"]
+             and R.gravaveis(resolve(p_rr, destinos=DD.ATALHOS["aparte"]))["git"]["resumo"]
+             == DD.resumo(DD.ATALHOS["aparte"], grupos, None))
     p_ri = projeto(base, "resposta-invalida", git=True,
                    kit_json={"git": {"destinos": {"spec": "maquina", "planos": "projeto", "agente": "maquina",
                                                   "instrucoes": "maquina"}}})

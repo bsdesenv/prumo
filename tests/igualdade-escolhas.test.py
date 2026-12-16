@@ -185,6 +185,23 @@ def gravar(nome, medida):
             f.write(medida[arquivo])
 
 
+def sem_ambiente(proj):
+    """Os casos do par legado e sem grupo à parte não criam o sobreposto (HOME/.prumo) nem a ligação no .git/config."""
+    ligacao = subprocess.run(["git", "-C", proj, "config", "--local", "--get", "prumo.ambiente"],
+                             capture_output=True, text=True, env=ENV)
+    return not os.path.exists(os.path.join(ENV["HOME"], ".prumo")) and ligacao.returncode != 0
+
+
+def resumo_dos_destinos():
+    """O kit.json com git.destinos ganha o git.resumo (T-2315, AC-2318), e o sem git.destinos não: o gabarito do
+    par legado segue byte a byte, e o resumo só se confere à parte, no caso que tem destinos."""
+    proj = projeto("destinos-junto")
+    r = rodar(proj, "--etapa", "ignorar", "--ambiente", "junto", "--sem-perguntas")
+    git = json.loads(ler_bytes(os.path.join(proj, "spec", "_fontes", "kit.json")) or b"{}").get("git", {})
+    conferir("o caso com git.destinos grava o git.resumo, e sem aparte não cria o sobreposto",
+             r.returncode == 0 and isinstance(git.get("resumo"), str) and git["resumo"] and sem_ambiente(proj))
+
+
 def mutacao():
     """Um byte trocado num gabarito tem de aparecer como diferença: o comparador não pode deixar passar."""
     pasta = os.path.join(GABARITOS, "maquina-nenhum-sim")
@@ -206,10 +223,14 @@ def main():
             if GRAVAR:
                 gravar(nome, medida)
                 continue
+            conferir(nome + ": o par legado não ganha git.resumo nem cria o sobreposto",
+                     b'"resumo"' not in medida["kit.json"] and sem_ambiente(proj))
             gabarito = {a: ler_gabarito(os.path.join(GABARITOS, nome), a) for a in ARQUIVOS}
             difere = diferencas(medida, gabarito)
             conferir(nome + ": as 5 medidas iguais ao gabarito" if not difere
                      else nome + ": difere do gabarito em " + ", ".join(difere), not difere)
+        if not GRAVAR:
+            resumo_dos_destinos()
         mutacao()
     finally:
         shutil.rmtree(BASE, ignore_errors=True)

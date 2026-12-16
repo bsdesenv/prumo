@@ -56,9 +56,10 @@ def montar_parser(catalogo):
     p.add_argument("--versionar", choices=respostas.VERSIONAR,
                    help="o que vai ao repositório: nenhum, spec (spec/), docs (docs/) ou ambos")
     p.add_argument("--ambiente", choices=tuple(destinos.ATALHOS),
-                   help="onde fica o ambiente de IA: junto (tudo com o projeto), spec (só a spec com o projeto) "
-                        "ou maquina (tudo só nesta máquina); não vale junto com --ignorar nem --versionar")
-    p.add_argument("--destino", action="append", metavar="GRUPO=projeto|maquina",
+                   help="onde fica o ambiente de IA: junto (tudo com o projeto), spec (só a spec com o projeto), "
+                        "maquina (tudo só nesta máquina) ou aparte (a spec num repositório à parte, fora do projeto); "
+                        "não vale junto com --ignorar nem --versionar")
+    p.add_argument("--destino", action="append", metavar="GRUPO=projeto|maquina|aparte",
                    help="troca o destino de um grupo (spec, planos, agente ou instrucoes) sobre o --ambiente "
                         "ou sobre o gravado; repetível")
     p.add_argument("--trava", choices=("sim", "nao"), help="ativa ou não a trava do commit")
@@ -537,8 +538,8 @@ def _ler_destinos(a, proj):
     trocas = {}
     for par in a.destino or []:
         grupo, sep, destino = par.partition("=")
-        if not sep or grupo not in destinos.GRUPOS_PADRAO or destino not in (destinos.PROJETO, destinos.MAQUINA):
-            return falha(f"--destino {par!r}: use GRUPO=projeto ou GRUPO=maquina, com o grupo entre "
+        if not sep or grupo not in destinos.GRUPOS_PADRAO or destino not in (destinos.PROJETO, destinos.MAQUINA, destinos.APARTE):
+            return falha(f"--destino {par!r}: use GRUPO=projeto, GRUPO=maquina ou GRUPO=aparte, com o grupo entre "
                          + ", ".join(destinos.GRUPOS_PADRAO), 2, "uso-invalido")
         trocas[grupo] = destino
     gravado = respostas.ler_kit_json(proj).get("git")
@@ -700,6 +701,8 @@ def _resolver_e_planejar(r, a, etapas, kit, proj, manifesto, tty, interativo, av
         motor = modulos_do_motor()
     except ImportError as e:
         return falha(f"instalar: o kit está incompleto, falta o motor das etapas: {e}", 1, "kit-incompleto")
+    if acoes_mod.aparte_pedido(a.etapa, r["valor"].get("destinos")) and respostas.raiz_git(proj) != proj:
+        return falha("instalar: " + acoes_mod.SEM_GIT_APARTE % proj, 2, "uso-invalido")
     ctx = montar_ctx(kit, proj, manifesto, r)
     acoes = planejar(ctx, etapas, motor)
     if tela:  # a árvore suja já saiu na verificação; os avisos de modelo, no resumo
@@ -714,6 +717,19 @@ def _resolver_e_planejar(r, a, etapas, kit, proj, manifesto, tty, interativo, av
     for linha in modelos.avisos(modelos_resolvidos(r["valor"])):
         print(ui.aviso(linha))
     return ctx, acoes, motor
+
+
+def _ligar_ambiente(a, ctx, proj, tela):
+    """O sobreposto do ambiente, depois dos arquivos e do git: None quando não se pede ou deu certo, ou o código de saída."""
+    if not acoes_mod.aparte_pedido(a.etapa, ctx["respostas"]["valor"].get("destinos")):
+        return None
+    codigo, valor = acoes_mod.ligar_ambiente(proj)
+    if codigo:
+        return falha("instalar: o ambiente à parte não ficou pronto: " + valor, 1)
+    rotulo = "ambiente à parte"
+    print(ui.trilho(ui.ok("✓") + " " + rotulo.ljust(LARGURA_FASE) + ui.fraco(ui.curto(valor))) if tela
+          else "  " + ui.etapas([{"tipo": "ok", "rotulo": rotulo, "valor": ui.curto(valor)}])[0])
+    return None
 
 
 def _executar_tela(a, acoes, motor, ctx, proj, kit):
@@ -732,6 +748,9 @@ def _executar_tela(a, acoes, motor, ctx, proj, kit):
                                    problemas.dica(pid)):
             print(linha)
         return 1
+    codigo = _ligar_ambiente(a, ctx, proj, True)
+    if codigo:
+        return codigo
     if a.pelo_atualizar:  # o atualizar continua o fio e fecha no peso dele
         print(ui.passo_feito("Escolhas aplicadas", "a atualização segue"))
         return 0
@@ -756,6 +775,9 @@ def _executar(a, acoes, motor, ctx, proj, kit, tela=False):
     if resultado["falhou"]:
         imprimir_falha(resultado, kit)
         return 1
+    codigo = _ligar_ambiente(a, ctx, proj, False)
+    if codigo:
+        return codigo
 
     pendencias = pendencias_do_estado(ctx, acoes, motor)
     atualizar = resultado.get("atualizar")

@@ -569,7 +569,7 @@ justificativa: 16 tarefas; o destino à parte e o contrato do comando abrem; a e
 - verifica: python3 tests/instalar-perguntas.test.py && python3 tests/instalar.test.py && python3 tests/instalar-saida.test.py && python3 tests/escolhas.test.py && python3 tests/destinos.test.py && python3 tests/instalar-cli.test.py && python3 tests/arquitetura.test.py
 - executor: mecanico
 
-### T-2315 — O instalar cria o sobreposto [pendente]
+### T-2315 — O instalar cria o sobreposto [concluida]
 - refs: AC-2301, AC-2302, AC-2303, AC-2318
 - depende: T-2307, T-2311
 - motivo_depende: as flags --ambiente aparte e --destino planos=aparte saem do ATALHOS que a T-2311 abre (instalar.py:58)
