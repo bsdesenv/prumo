@@ -15,7 +15,7 @@ pode sair: não — o plano está proposto e nenhuma tarefa foi feita.
 - **Quem chama o `safety-net.sh`:**
   - no Claude Code, o hook `PreToolUse` do Bash (`pecas/claude/settings.json:158-161`);
   - no OpenCode, o plugin, para todas as ferramentas (`pecas/opencode/plugins/safety-net.js:157-161`). A chamada fica em `:85` e o JSON em `:74` e `:86-93`.
-- **A pasta que falta.** O plugin manda só o comando, sem a pasta (`:89`).
+- **A pasta do comando.** O plugin já manda a pasta da sessão como `cwd` (`safety-net.js:110`), mas ignora o `workdir` da ferramenta bash, que a 1.19.5 aceita: o `cat a.php` com `workdir` em `backend/vendor` é julgado na pasta da sessão e passa, quando o `cd backend/vendor && cat a.php` barra.
 
 ## Fora de escopo
 
@@ -62,7 +62,7 @@ Como `quem instala o prumo num projeto`, quero que o agente não leia, não alte
 
 #### AC-2400 — Cada forma de ler, escrever e enviar o segredo barra, em todo lugar
 
-- **Dado** os casos `B` do relatório, da matriz (410 formas em 10 ambientes), dos casos novos e do teste cego
+- **Dado** os casos `B` do relatório, da matriz (410 formas em 10 ambientes), dos casos novos e das seções de segredo do teste cego (58; os 26 `B` destrutivos do cego são da F2)
 - **Quando** cada um passa pela guarda
 - **Então** todos barram, com o motivo de segredo
 - **E** os cinco furos do teste cego barram: os três nomes de arquivo que parecem campo de código (`cat app.env`, `cat config/app.env`, `cat docker/config.env`) e os dois nomes montados (`cat .en""v`, `x=.en; cat ${x}v`)
@@ -111,12 +111,12 @@ Verificação:
 
 Como `quem usa o prumo no Claude Code ou no OpenCode`, quero a mesma proteção nos dois, para que o runtime escolhido não abra furo.
 
-#### AC-2404 — O plugin manda a pasta
+#### AC-2404 — O plugin manda a pasta do comando
 
 - **Dado** o plugin do OpenCode com uma chamada de bash que traz `workdir`
 - **Quando** ele monta o JSON da trava
 - **Então** o JSON leva a pasta em `cwd`, como o Claude Code manda
-- **E** sem `workdir`, leva a pasta da sessão
+- **E** sem `workdir`, segue levando a pasta da sessão, como hoje (`safety-net.js:110`)
 - **E** o `cat a.php` com `workdir` em `backend/vendor` barra no OpenCode, como o `cd backend/vendor && cat a.php` barra hoje
 
 Verificação:
@@ -129,7 +129,7 @@ Verificação:
 - **Dado** as fixtures da trava (`pecas/claude/hooks/safety-net.fixtures.txt`), que os dois testes leem
 - **Quando** entram nelas os 13 casos do relatório e as 41 formas da matriz no host
 - **Então** o `safety-net.test.sh` e o `safety-net.test.mjs` passam com eles
-- **E** os 393 casos de hoje seguem com o mesmo veredito
+- **E** os 547 casos das fixtures de hoje seguem com o mesmo veredito: os 393 de Bash passam pela guarda, e os 154 do juiz intocável e da T-2106 não chegam a ela
 
 Verificação:
 1. `sh pecas/claude/hooks/safety-net.test.sh`
@@ -182,12 +182,14 @@ Verificação:
 
 #### AC-2409 — O tempo
 
-- **Dado** os três comandos de tempo do protótipo
-- **Quando** cada um passa pela guarda como processo, 20 vezes
-- **Então** a mediana fica abaixo de 60 ms
+- **Dado** os três comandos de tempo do protótipo e uma pasta de prova com 10 mil arquivos
+- **Quando** cada um passa pela guarda como processo, 20 vezes, e o `grep -r SENHA .` roda na pasta de prova, com um `.env` lá dentro e sem ele
+- **Então** a mediana dos três comandos fica abaixo de 60 ms
+- **E** a mediana do `grep -r` na pasta de 10 mil arquivos fica abaixo de 60 ms, barrando com o `.env` e passando sem ele
 
 Verificação:
 1. `python3 tests/guarda-entrada.test.py` (o caso do tempo)
+2. `python3 tests/guarda-entrada.test.py` (a busca recursiva em 10 mil arquivos)
 
 #### AC-2412 — O protótipo sai
 
@@ -199,6 +201,17 @@ Verificação:
 Verificação:
 1. `test ! -e docs/plans/161226-guarda-de-comandos/provas` (a pasta saiu)
 2. `grep -nE "As provas saíram na F1 e ficam no git no commit [0-9a-f]{7}" docs/plans/161226-guarda-de-comandos.md` (o parecer diz o commit)
+
+#### AC-2413 — Rodar a guarda não deixa sobra
+
+- **Dado** a guarda instalada em `.claude/hooks/guarda/`
+- **Quando** ela roda pela trava (`python3 -I -B`) ou à mão, sem `-B` (`python3 .claude/hooks/guarda --explicar 'ls'`)
+- **Então** nenhuma `__pycache__` aparece na pasta da guarda
+- **E** os módulos se acham pelo `import` absoluto a partir da pasta da guarda, com `-I`, nas duas versões do Python do CI
+
+Verificação:
+1. `python3 tests/guarda-entrada.test.py` (sem __pycache__, pela trava e à mão)
+2. `python3 tests/guarda-entrada.test.py` (o import com -I)
 
 ### US-2404 — A guarda chega aos projetos
 
@@ -256,7 +269,10 @@ Verificação:
   - Cada linha é um caso: `B <comando>` barra, `P <comando>` passa, `L <comando>` é limite conhecido e só informa.
   - Linha que começa com `#` é comentário.
   - O `--casos` da guarda lê o mesmo formato.
-- **O contrato `JsonComPasta` (T-2405)** é o JSON que o plugin do OpenCode manda à trava. Passa a levar `cwd`, como o do Claude Code: o `workdir` da chamada ou a pasta da sessão.
+  - Um comando de várias linhas fica numa linha só, com `\n` no lugar de cada quebra; um `\n` que é texto do próprio comando se escreve `\\n`. Quem lê desfaz os dois escapes antes de julgar.
+- **O contrato `JsonComPasta` (T-2405)** é o JSON que o plugin do OpenCode manda à trava. Já leva `cwd` com a pasta da sessão (`safety-net.js:110`); passa a levar o `workdir` da chamada quando ele vem, resolvido a partir da pasta da sessão se for relativo.
+
+- **Como a guarda roda.** A trava chama `python3 -I -B <pasta da guarda>`. Rodar a pasta põe a própria pasta no `sys.path`, mesmo com `-I` (conferido no 3.12): os módulos se importam pelo nome absoluto (`import usos`, `from leitor import ...`), e só dentro do pacote `leitor/` vale o import relativo. O `__main__.py` liga `sys.dont_write_bytecode` antes de importar o resto, para que a chamada à mão, sem `-B`, também não deixe `__pycache__` no projeto.
 
 ## Suposições
 
@@ -320,29 +336,29 @@ justificativa: 11 tarefas; o leitor, os dados, os casos e o plugin abrem em para
 - le: ContratoUsos, ContratoDados, CasosDoPortao
 - contexto: docs/plans/161226-guarda-de-comandos/provas/guarda/segredo.py (o protótipo, 88 linhas; a regex CAMPO é o furo do `app.env`); os conjuntos de `tests/guarda/casos/` (CasosDoPortao); o contrato ContratoSegredo nas Notas técnicas
 - decidir: trava: até onde a busca recursiva olha o disco dentro dos 60 ms, e como o `awk` e o `sed` conferem o programa que abre arquivo (`getline`, `r`, `w`)
-- prova: ANTES, o protótipo deixa passar os cinco furos do teste cego e o `grep -r SENHA .`; DEPOIS, todos os conjuntos dão 0 errados, o campo de código só conta quando seguido de `.` ou `[`, e a busca barra só sobre pasta com segredo não excluído
+- prova: ANTES, o protótipo deixa passar os cinco furos do teste cego e o `grep -r SENHA .`; DEPOIS, todos os conjuntos de `tests/guarda/casos/` dão 0 errados (do teste cego, só as seções de segredo, que a T-2410 grava), o campo de código só conta quando seguido de `.` ou `[`, e a busca barra só sobre pasta com segredo não excluído
 - verifica: python3 tests/guarda-segredo.test.py
 - executor: pleno
 
 ### T-2404 — A entrada, o adaptador e as ferramentas [pendente]
-- refs: AC-2403, AC-2406, AC-2409
+- refs: AC-2403, AC-2406, AC-2409, AC-2413
 - depende: T-2403
 - escreve: pecas/claude/hooks/guarda/__main__.py, pecas/claude/hooks/guarda/adaptador.py, tests/guarda-entrada.test.py
 - possui: ContratoEntrada
 - le: ContratoSegredo
-- contexto: o contrato ContratoEntrada nas Notas técnicas; pecas/claude/hooks/safety-net.sh:27-28 (os códigos de saída) e a mensagem de bloqueio de hoje; pecas/opencode/plugins/safety-net.js:74 e :86-93 (o JSON que o plugin monta)
-- prova: ANTES, não há entrada; DEPOIS, o JSON do Claude Code e o do plugin dão o mesmo veredito, ferramenta que não é Bash passa, o `--explicar` diz se barra ou passa com o motivo e o que fazer, o `--casos` mostra só a divergência e sai 1 com ela, e a mediana de 20 chamadas fica abaixo de 60 ms
+- contexto: o contrato ContratoEntrada nas Notas técnicas; pecas/claude/hooks/safety-net.sh:27-28 (os códigos de saída) e a mensagem de bloqueio de hoje; pecas/opencode/plugins/safety-net.js:74 e :86-93 (o JSON que o plugin monta); a nota "Como a guarda roda" nas Notas técnicas
+- prova: ANTES, não há entrada; DEPOIS, o JSON do Claude Code e o do plugin dão o mesmo veredito, ferramenta que não é Bash passa, o `--explicar` diz se barra ou passa com o motivo e o que fazer, o `--casos` mostra só a divergência e sai 1 com ela, a mediana de 20 chamadas fica abaixo de 60 ms, também no `grep -r` numa pasta de 10 mil arquivos, com e sem `.env`, e rodar a guarda pela trava ou à mão não grava `__pycache__`
 - verifica: python3 tests/guarda-entrada.test.py
 - executor: mecanico
 
-### T-2405 — O plugin manda a pasta [pendente]
+### T-2405 — O plugin manda a pasta do comando [pendente]
 - refs: AC-2404
 - depende: -
 - escreve: pecas/opencode/plugins/safety-net.js, pecas/opencode/plugins/safety-net.test.mjs
 - possui: JsonComPasta
 - le: -
-- contexto: pecas/opencode/plugins/safety-net.js:74 (o JSON), :86-89 (o bash), :157-161 (o tool.execute.before)
-- prova: ANTES, o JSON do bash só leva `command`; DEPOIS, leva `cwd` com o `workdir` da chamada ou a pasta da sessão, e o caso do `workdir` em `backend/vendor` barra
+- contexto: pecas/opencode/plugins/safety-net.js:74 (o JSON), :79 (o `directory` da sessão), :86-89 (o bash), :110 (o `cwd` que já vai), :157-161 (o tool.execute.before); o argumento `workdir` da ferramenta bash da 1.19.5, que, relativo, resolve a partir da pasta da sessão
+- prova: ANTES, o JSON do bash leva o `command` e o `cwd` da sessão, e ignora o `workdir`; DEPOIS, o `cwd` é o `workdir` da chamada quando ele vem (o relativo resolvido a partir da pasta da sessão) e a pasta da sessão no resto, e o caso do `workdir` em `backend/vendor` barra
 - verifica: node pecas/opencode/plugins/safety-net.test.mjs
 - executor: mecanico
 
@@ -353,7 +369,7 @@ justificativa: 11 tarefas; o leitor, os dados, os casos e o plugin abrem em para
 - possui: -
 - le: ContratoEntrada, JsonComPasta, CasosDoPortao
 - contexto: pecas/claude/hooks/safety-net.sh:130-133 (sem python3 barra) e o ponto em que a ferramenta Bash começa a ser conferida; pecas/claude/hooks/safety-net.test.sh:23 (as fixtures); tests/guarda/casos/relatorio.txt e as 41 formas da matriz no host (tests/guarda/casos/matriz.txt) para as fixtures novas
-- prova: ANTES, o `cat .env` dentro de `docker exec` passa; DEPOIS, a guarda roda antes das checagens de hoje só para o Bash, barra com a mensagem dela e sai 2, os 13 casos do relatório e as 41 formas da matriz no host entram nas fixtures e passam nos dois testes, e os 393 casos de hoje seguem iguais
+- prova: ANTES, o `cat .env` dentro de `docker exec` passa; DEPOIS, a guarda roda antes das checagens de hoje só para o Bash, barra com a mensagem dela e sai 2, os 13 casos do relatório e as 41 formas da matriz no host entram nas fixtures, convertidos de `B`/`P` para `BLOQUEIA`/`PASSA`, e passam nos dois testes, os 547 casos de hoje seguem com o mesmo veredito, e a trava chama a guarda com `python3 -I -B`
 - verifica: sh pecas/claude/hooks/safety-net.test.sh && node pecas/opencode/plugins/safety-net.test.mjs
 - executor: mecanico
 
@@ -373,12 +389,12 @@ justificativa: 11 tarefas; o leitor, os dados, os casos e o plugin abrem em para
 - refs: AC-2410
 - depende: T-2406
 - motivo_depende: o teste de instalação confere que o safety-net.sh instalado chama a guarda
-- escreve: maquina.json, tests/instalacao.test.sh
+- escreve: maquina.json, tests/instalacao.test.sh, tests/manifesto.test.py
 - possui: -
 - le: -
-- contexto: maquina.json:42-70 (o grupo safety-net), :203-209 (a pasta do prumo_frente, o precedente); tests/instalacao.test.sh, o laço "As instâncias que a instalação tem de produzir" (a lista de cópia)
-- prova: ANTES, o grupo safety-net não leva a pasta; DEPOIS, instalar e atualizar levam `.claude/hooks/guarda/` inteira, no grupo safety-net e no núcleo, e o teste de instalação confere a pasta
-- verifica: sh tests/instalacao.test.sh
+- contexto: maquina.json:42-70 (o grupo safety-net), :203-209 (a pasta do prumo_frente, o precedente); tests/instalacao.test.sh, o laço "As instâncias que a instalação tem de produzir" (a lista de cópia); tests/manifesto.test.py:95-105 (o conjunto RUNTIME, as entradas com `sinal: runtime`)
+- prova: ANTES, o grupo safety-net não leva a pasta; DEPOIS, instalar e atualizar levam `.claude/hooks/guarda/` inteira, no grupo safety-net e no núcleo, e o teste de instalação confere a pasta; a entrada nova leva `"sinal": "runtime"`, sem `opcional`, porque o plugin do OpenCode a usa pela trava, e o RUNTIME do `manifesto.test.py` passa de dez a onze entradas, com o texto da conferência acompanhando
+- verifica: sh tests/instalacao.test.sh && python3 tests/manifesto.test.py
 - executor: mecanico
 
 ### T-2409 — A documentação, a versão e a saída do protótipo [pendente]
@@ -399,9 +415,9 @@ justificativa: 11 tarefas; o leitor, os dados, os casos e o plugin abrem em para
 - escreve: tests/guarda/casos/relatorio.txt, tests/guarda/casos/matriz.txt, tests/guarda/casos/novos.txt, tests/guarda/casos/citam-env.txt, tests/guarda/casos/cego.txt, tests/guarda/casos/inofensivos.txt
 - possui: CasosDoPortao
 - le: -
-- contexto: docs/plans/161226-guarda-de-comandos/provas/casos/ (relatorio.tsv, novos.tsv, citam-env.tsv e cego.txt), docs/plans/161226-guarda-de-comandos/provas/matriz.py (as 410 formas) e docs/plans/161226-guarda-de-comandos/provas/casos/inofensivos.py (a lista do dia a dia e os comandos das docs, que a função `inofensivos()` do prova.py passa pelo `bash -n`); o contrato CasosDoPortao nas Notas técnicas
-- prova: ANTES, os casos só existem nas provas do parecer, em três formatos; DEPOIS, os seis arquivos seguem o formato do CasosDoPortao, com os totais da saída da prova (13, 410, 92, 49 e 111, mais os inofensivos que a prova der na hora, que eram 1.217 em 16/12/2026), sem nome de outro projeto nem caminho de máquina
-- verifica: grep -c '^[BP] ' tests/guarda/casos/*.txt
+- contexto: docs/plans/161226-guarda-de-comandos/provas/casos/ (relatorio.tsv, novos.tsv, citam-env.tsv e cego.txt), docs/plans/161226-guarda-de-comandos/provas/matriz.py (as 410 formas) e docs/plans/161226-guarda-de-comandos/provas/casos/inofensivos.py (a lista do dia a dia e os comandos das docs, que a função `inofensivos()` do prova.py passa pelo `bash -n`); do cego.txt, só as linhas 2 a 83, menos as 9 a 11, que são os três `B` destrutivos da aspa escapada; o contrato CasosDoPortao nas Notas técnicas
+- prova: ANTES, os casos só existem nas provas do parecer, em três formatos; DEPOIS, os seis arquivos seguem o formato do CasosDoPortao, com os totais 13 (relatório), 410 (matriz), 92 (novos), 49 (citam `.env`) e 70 (cego: só as seções de segredo, 58 `B` e 12 `P`, mais 3 `L`; os 26 `B` destrutivos e os `P` destrutivos de nome ficam para a F2), o inofensivos.txt com o total que a prova imprimir na hora, anotado na primeira linha como `# total: N` (1.217 de manhã e 1.233 à noite em 16/12/2026: o número cresce com as docs, e a verificação não depende das provas, que saem na T-2409), e os comandos de várias linhas no escape do CasosDoPortao, sem nome de outro projeto nem caminho de máquina
+- verifica: test "$(grep -c '^[BP] ' tests/guarda/casos/relatorio.txt tests/guarda/casos/matriz.txt tests/guarda/casos/novos.txt tests/guarda/casos/citam-env.txt tests/guarda/casos/cego.txt | cut -d: -f2 | paste -s -d ' ' -)" = "13 410 92 49 70" && n=$(sed -n 's/^# total: \([0-9][0-9]*\).*/\1/p' tests/guarda/casos/inofensivos.txt) && test "$(grep -c '^P ' tests/guarda/casos/inofensivos.txt)" = "$n" && test "$n" -ge 1217
 - executor: mecanico
 ```
 
@@ -445,3 +461,13 @@ direção · juiz-medio · 0 BLOQUEIA, 2 CORRIGE, 4 NOTA
 Aceitos: a versão, que apontava para uma versão inexistente (o ambiente ainda não saiu; o dono decidiu 1.7.0 para o ambiente e 1.8.0 para a guarda); o OpenCode 2.x no item 4 do Fecho; o `prumo.termos` do `npm pack`; a linha citada da T-2408, agora pelo texto; o índice, que se atualiza na aprovação; a trava do push do ambiente, que no 151226 citava o leitor substituído.
 Rebatidos: nenhum.
 Ao dono: a versão (respondida: 1.7.0 e 1.8.0).
+
+Rodada de coerência, em 16/12/2026, antes da primeira etapa (linha de base: `sh testar.sh` com 122 harnesses verdes).
+Painel: 2 juízes · coerência e execução (T-2400 a T-2405, T-2407, T-2410) · trava e segurança (T-2400 a T-2406); a de trava roda sobre o diff depois da T-2406.
+coerência e execução · juiz-medio · 1 BLOQUEIA, 4 CORRIGE, 2 NOTA · não fecha
+Aceitos (provas reproduzidas pela sessão): o cego.txt tem 84 `B`, e os que não citam `.env` são destrutivos (`rm -rf`, push forçado), da F2, o que quebra o AC-2400 e a T-2403; o `manifesto.test.py:100-108` exige 10 entradas `runtime` e a T-2408 não o escreve; o plugin já manda `cwd` (`safety-net.js:110`) e só ignora o `workdir`; o AC-2409 não mede a busca recursiva; o `grep -c` da T-2410 não confere os totais.
+Rebatidos: nenhum. Dispensado: o `inofensivos.txt` fixo (sem prova de erro).
+Ao dono: as correções do plano (MONTAGEM abaixo); a execução espera.
+MONTAGEM: a T-2410 leva o cego.txt inteiro ao portão da F1 e a T-2403 não o verifica; o `manifesto.test.py` fica fora do `escreve` da T-2408; o ANTES da T-2405 e o Contexto (linha 18) contradizem o `safety-net.js:110`; o AC-2409 não tem o caso da busca; a verificação da T-2410 e o escape `\n` do CasosDoPortao · docs/plans/161226-2-guarda-f1-segredo.md:18, 68, 183-190, 345, 402-404 · T-2403, T-2405, T-2408, T-2410
+
+Correções do autor, em 16/12/2026, para a rodada de fechamento: o cego entra no portão da F1 só com as seções de segredo (58 `B`, 12 `P` e 3 `L`; os 26 `B` destrutivos ficam para a F2), no AC-2400, na T-2403 e na T-2410; a T-2408 escreve o `manifesto.test.py`, e a entrada da guarda leva `sinal: runtime` (onze entradas); o Contexto, o AC-2404, a T-2405 e o JsonComPasta dizem que o plugin já manda o `cwd` da sessão (`safety-net.js:110`) e passa a mandar o `workdir`, que a 1.19.5 aceita; o AC-2409 e a T-2404 medem o `grep -r` em 10 mil arquivos; a T-2410 confere os totais exatos, e o CasosDoPortao define o escape `\n`. Das notas: o AC-2413 e a nota "Como a guarda roda" fixam o `-I -B`, o `import` absoluto e o `sys.dont_write_bytecode` (sem `-B`, a pasta ganha `__pycache__`, conferido no 3.12); o AC-2405 e a T-2406 dizem 547 fixtures (393 de Bash) e a conversão de `B`/`P` para `BLOQUEIA`/`PASSA`.
