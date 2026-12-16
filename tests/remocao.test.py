@@ -20,6 +20,9 @@ tempfile.tempdir = os.path.realpath(tempfile.gettempdir())
 sys.path.insert(0, AQUI)
 
 from instalador import acoes, modelos, remocao  # noqa: E402
+from instalador import destinos as D  # noqa: E402
+from instalador.ambiente import sobreposto as S  # noqa: E402
+from instalador.ambiente.contrato import ContratoAmbiente as C  # noqa: E402
 
 RESULTADOS = []
 FALHAS = []
@@ -557,6 +560,27 @@ def main():
             conferir("mutação desfeita: o editado volta a ficar de fora (verde)",
                      any(p["onde"] == "spec/_fontes/pasta/b.txt"
                          and "apague à mão" in p["texto"] for p in pend_verde))
+
+        # --- o sobreposto do atalho 4: a ligação sai no plano, e o relatório diz o commit e o comando ---
+        gitdir = S.criar(proj, D.ATALHOS["aparte"])
+        C.git_sobreposto(gitdir, proj, "-c", "user.name=prova", "-c", "user.email=prova@exemplo.test",
+                         "commit", "--allow-empty", "-q", "-m", "um")
+        a_s, p_s, _ = remocao.planejar(ctx, {})
+        conferir("o atalho 4 entra no plano: a ligação sai, com o git-dir como valor",
+                 {"tipo": "desconfig", "chave": C.CHAVE_AMBIENTE, "valor": gitdir} in a_s
+                 and not any(a["tipo"] == "apaga" and gitdir in a["destino"] for a in a_s))
+        conferir("sem remoto, o relatório diz sem remoto e o comando para apagar",
+                 any(p["onde"] == gitdir and "sem remoto" in p["texto"] and "rm -rf " + gitdir in p["texto"]
+                     for p in p_s))
+        C.git_sobreposto(gitdir, proj, "remote", "add", C.REMOTO, os.path.join(base, "remoto.git"))
+        _, p_s, _ = remocao.planejar(ctx, {})
+        conferir("com remoto e um commit por enviar, o relatório diz 1 commit não enviado",
+                 any(p["onde"] == gitdir and "1 commit não enviado" in p["texto"] for p in p_s))
+        git(proj, "config", "--local", "--unset", C.CHAVE_AMBIENTE)
+        a_s, p_s, _ = remocao.planejar(ctx, {})
+        conferir("sem o atalho 4, o plano não tem a ligação nem o sobreposto no relatório",
+                 not any(a.get("chave") == C.CHAVE_AMBIENTE for a in a_s)
+                 and not any("rm -rf" in p["texto"] for p in p_s))
     finally:
         shutil.rmtree(base, ignore_errors=True)
 

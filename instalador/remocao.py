@@ -19,6 +19,8 @@ O que NÃO é do kit (vira pendência, nunca apaga):
 - core.hooksPath com valor alheio;
 - memória ($MEM) sem a flag memoria;
 - o resto da pasta spec/ sem a flag spec.
+- o sobreposto do atalho 4 (prumo.ambiente no .git/config): a ligação sai, o git-dir fica com o histórico do dev,
+  e o relatório diz o caminho, os commits que não saíram e o comando para apagá-lo à mão.
 
 settings.json preenchido (que não se apaga): a ação reescreve tira dele o que cita peça que não vai
 estar no projeto depois da remoção, o statusLine, os allows e as quatro negações Agent(...) do kit. Ela
@@ -39,12 +41,15 @@ palavra de quem usa (memória, editado, git, spec) e o id do roteiro.
 import importlib.util
 import json
 import os
+import shlex
 
 from instalador import acoes as acoes_mod
 from instalador import modelos as modelos_mod
 from instalador import destinos as destinos_mod
 from instalador.respostas import HOOKS_PATH, PADRAO_MODELO, kit_json_path, ler_kit_json
 from instalador.respostas import git as _git
+from instalador.ambiente import sobreposto as sob
+from instalador.ambiente.contrato import ContratoAmbiente as C
 
 
 SETTINGS = ".claude/settings.json"
@@ -94,6 +99,24 @@ def _arquivos_da_peca(kit, origem):
     elif os.path.isfile(base):
         saida.append(origem)
     return saida
+
+
+def _texto_sobreposto(proj, gitdir):
+    """O que o relatório diz do sobreposto que fica: os commits que não saíram (ou sem remoto) e o comando para
+    apagá-lo. Só lê o git-dir; a contagem é a do git, pelo remoto ambiente (o ramo main)."""
+    if not os.path.isfile(os.path.join(gitdir, "HEAD")):
+        estado = "sem commits"
+    elif C.git_sobreposto(gitdir, proj, "remote", "get-url", C.REMOTO).returncode:
+        estado = "sem remoto"
+    else:
+        base = "refs/remotes/%s/%s" % (C.REMOTO, C.RAMO)
+        args = ["rev-list", "--count", "HEAD"]
+        if C.git_sobreposto(gitdir, proj, "rev-parse", "--verify", "-q", base).returncode == 0:
+            args.append("^" + base)
+        r = C.git_sobreposto(gitdir, proj, *args)
+        n = r.stdout.strip() if r.returncode == 0 else "0"
+        estado = "1 commit não enviado" if n == "1" else "%s commits não enviados" % n
+    return "sobreposto desligado, sem apagar: %s. Para apagar à mão: rm -rf %s" % (estado, shlex.quote(gitdir))
 
 
 def planejar(ctx, opcoes):
@@ -374,6 +397,13 @@ def planejar(ctx, opcoes):
         add("git", "core.hooksPath",
             "valor alheio (%s): desconfigure à mão com git config --unset core.hooksPath" % hooks)
 
+    # --- o sobreposto do atalho 4: a ligação sai do .git/config e o git-dir fica, com o histórico do dev ---
+    gitdir = sob.ligado(proj)
+    if gitdir:
+        acoes.append({"tipo": "desconfig", "chave": C.CHAVE_AMBIENTE, "valor": gitdir})
+        pend.append({"categoria": "git", "onde": gitdir, "problema": None,
+                     "texto": _texto_sobreposto(proj, gitdir)})
+
     # --- as linhas de ignore que o instalar escreveu: só as exatas do manifesto, e só as que
     # estão lá — a segunda chamada não tem nada a fazer ---
     caminhos = list(man.get("ignorar", {}).get("time", [])) + list(man.get("ignorar", {}).get("escolha", []))
@@ -470,6 +500,8 @@ def resumo(proj, acoes):
             valor = "%s (%s do kit)" % (chave[1], _conta(g["linhas"], "linha", "linhas"))
         elif chave[0] == "reescrever":
             valor = "%s (tira o que é do kit; o original vai ao backup)" % chave[1]
+        elif chave[0] == "desfazer" and chave[1] == C.CHAVE_AMBIENTE:
+            valor = "%s (a ligação ao sobreposto; o sobreposto fica)" % chave[1]
         else:
             valor = "%s (a trava de commit que o kit ligou)" % chave[1]
         saida.append({"rotulo": g["rotulo"], "valor": valor, "indices": g["indices"]})

@@ -536,7 +536,7 @@ justificativa: 16 tarefas; o destino à parte e o contrato do comando abrem; a e
 - executor: pleno
 - decidir: pergunta: aplicar o exclude e a trava pelo planejar do git.py, com o ctx montado do kit.json recebido | rodar o fio do atualizar sem perguntas no projeto clonado
 
-### T-2313 — O remover desliga o sobreposto [pendente]
+### T-2313 — O remover desliga o sobreposto [concluida]
 - refs: AC-2305
 - depende: T-2306
 - escreve: instalador/remocao.py, tests/remover.test.py, tests/remocao.test.py

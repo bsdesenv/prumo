@@ -25,6 +25,10 @@ AQUI = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 tempfile.tempdir = os.path.realpath(tempfile.gettempdir())
 sys.path.insert(0, AQUI)
 
+from instalador import destinos as D  # noqa: E402
+from instalador.ambiente import sobreposto as S  # noqa: E402
+from instalador.ambiente.contrato import ContratoAmbiente as C  # noqa: E402
+
 RESULTADOS = []
 FALHAS = []
 MANIFESTO = {
@@ -207,6 +211,28 @@ def lista_de_backups(home):
     return sorted(os.listdir(pasta)) if os.path.isdir(pasta) else []
 
 
+def provar_sobreposto():
+    """O remover com o atalho 4: a ligação sai do .git/config, o git-dir fica com o commit, e o relatório diz o
+    caminho, os commits que não saíram e o comando para apagar à mão. Tem HOME próprio (o montar põe o dele)."""
+    base = tempfile.mkdtemp(prefix="remover-sob-")
+    try:
+        kit, proj, _ = montar(base)
+        gitdir = S.criar(proj, D.ATALHOS["aparte"])
+        C.git_sobreposto(gitdir, proj, "-c", "user.name=prova", "-c", "user.email=prova@exemplo.test",
+                         "commit", "--allow-empty", "-q", "-m", "um")
+        r = rodar(kit, proj, "--sem-perguntas")
+        conferir("o remover com o atalho 4 sai 0", r.returncode == 0)
+        conferir("a ligação prumo.ambiente sai do .git/config",
+                 git(proj, "config", "--local", "--get", C.CHAVE_AMBIENTE).returncode != 0)
+        conferir("o git-dir do sobreposto fica, com o commit",
+                 C.git_sobreposto(gitdir, proj, "rev-parse", "--verify", "-q", "HEAD").returncode == 0)
+        conferir("o relatório diz o caminho e o comando para apagar à mão",
+                 os.path.basename(gitdir) in r.stdout and "rm -rf" in r.stdout)
+        conferir("o relatório diz os commits que não saíram (sem remoto)", "sem remoto" in r.stdout)
+    finally:
+        shutil.rmtree(base, ignore_errors=True)
+
+
 def main():
     base = tempfile.mkdtemp(prefix="remover-")
     try:
@@ -229,6 +255,8 @@ def main():
                  "1. " in r.stdout and "passo " not in r.stdout and "$MEM" not in r.stdout
                  and ("memória  ~/" in r.stdout or "editado  " in r.stdout or "spec  spec/" in r.stdout))
         conferir("--simular não grava backup", lista_de_backups(home) == [])
+        conferir("sem o atalho 4, o plano e as pendências não citam o sobreposto",
+                 "prumo.ambiente" not in r.stdout and "rm -rf" not in r.stdout)
 
         # --- sem TTY sem --sem-perguntas: uso errado ---
         r = rodar(kit, proj)
@@ -554,6 +582,7 @@ def main():
             os.chmod(segunda, 0o700)
         shutil.rmtree(base, ignore_errors=True)
 
+    provar_sobreposto()
     print("remover: %d falha(s)   (%d ok)" % (len(FALHAS), len(RESULTADOS) - len(FALHAS)))
     return 1 if FALHAS else 0
 
