@@ -1,6 +1,6 @@
 # Ambiente F2: o repositório à parte, o comando `ambiente` e a ponte
 
-> 15/12/2026 · kit `prumo` · arquivo vivo · status: proposto · devs: 1 ·
+> 15/12/2026 · kit `prumo` · arquivo vivo · status: aprovado · devs: 1 ·
 > Executa a F2 do parecer `docs/plans/101226-ambiente-fora-do-repositorio.md` (o cenário 4), que o dono aprovou em 14/12/2026 ("vamos implementar"). O porquê, os cenários e as rodadas de juízes do desenho estão no parecer e não se repetem aqui. As linhas citadas foram reancoradas em 15/12/2026, no HEAD 380d1a7, depois da F1 (141226-2) e do 091226.
 > Linha de base: `sh testar.sh` verde no commit em que o plano for aprovado; a contagem de harnesses vai na seção Execução.
 
