@@ -1,6 +1,6 @@
 # Guarda F1: o segredo, no Bash dos dois runtimes
 
-> 16/12/2026 · kit `prumo` · arquivo vivo · status: proposto · devs: 1 ·
+> 16/12/2026 · kit `prumo` · arquivo vivo · status: aprovado pelo dono em 16/12/2026 · devs: 1 ·
 > Executa a F1 do parecer `docs/plans/161226-guarda-de-comandos.md`, que o dono aprovou em 16/12/2026 ("Aprovo", "Limpo e claro cada função", "Não deixe código morto"). O porquê, o estudo, a prova do protótipo e as decisões do dono estão no parecer e não se repetem aqui. As linhas citadas são do desenv em 16/12/2026. O plano espera na fila, e o juiz de direção roda quando ele chegar à frente.
 > Linha de base: `sh testar.sh` verde no commit em que o plano for aprovado; a contagem de harnesses vai na seção Execução.
 
