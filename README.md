@@ -93,11 +93,12 @@ depois que você confirma:
 npx @bsdesenv/prumo@1.6.2 instalar
 ```
 
-Na hora das perguntas, o instalador pergunta **Onde fica o ambiente de IA deste projeto?** O ambiente de IA são as regras do projeto (a spec), os planos, a configuração do agente e as instruções. São três atalhos, e cada um diz o que entra nos commits, o que a equipe vê e se serve para trabalhar com outro dev:
+Na hora das perguntas, o instalador pergunta **Onde fica o ambiente de IA deste projeto?** O ambiente de IA são as regras do projeto (a spec), os planos, a configuração do agente e as instruções. São quatro atalhos, e cada um diz o que entra nos commits, o que a equipe vê e se serve para trabalhar com outro dev:
 
 - **Tudo junto com o projeto:** tudo entra nos commits, e a equipe vê tudo. Serve para trabalhar com outro dev.
 - **A spec junto, o resto só nesta máquina:** só a spec (a pasta `spec/`) entra nos commits, e a equipe vê só ela. Não serve para outro dev, porque os planos não chegam a ele.
 - **Tudo só nesta máquina:** nada do ambiente entra nos commits, e a equipe não vê nada. Não serve para outro dev.
+- **Num repositório à parte (`aparte`):** o ambiente de IA fica num repositório separado, guardado fora da pasta do projeto e fora dos commits dele. Nada sai desta máquina sem você escolher o servidor, e o que sai é só o ambiente de IA, nunca o código. Serve para outro dev, que recebe o ambiente pelo mesmo servidor.
 
 Há também o **Personalizado**, que escolhe grupo por grupo. O que cada escolha grava e o que se perde ao trocar estão na [documentação](docs/DOCUMENTACAO.md), seção 6.
 
@@ -202,10 +203,12 @@ commit, o prumo não mexe nelas e avisa. Quem altera o código é o agente, quan
 <summary>Meu código sai da máquina?</summary>
 <br>
 Pelo prumo, não. Ele não tem servidor nem telemetria, e seu código continua indo só para onde o
-agente já manda, o provedor do modelo. O prumo usa a internet para três coisas: ver se há versão
-nova, uma vez por dia; consultar documentação de bibliotecas pelo context7, que vem configurado; e,
+agente já manda, o provedor do modelo. O prumo usa a internet para quatro coisas: ver se há versão
+nova, uma vez por dia; consultar documentação de bibliotecas pelo context7, que vem configurado;
 nas frentes de dev, falar com o repositório remoto (git fetch e git push) e ler o resultado do CI
-pelo gh, a ferramenta de linha de comando do GitHub.
+pelo gh, a ferramenta de linha de comando do GitHub; e, com o ambiente de IA num repositório à parte,
+enviar e receber esse ambiente, e trazê-lo a outra máquina (`enviar`, `receber` e `clonar`), só com o
+servidor que você escolheu.
 A medição de custo não busca nada: ela só compara a data da tabela de preços e, quando a data vence,
 é o agente que confere a tabela na página do provedor.
 </details>

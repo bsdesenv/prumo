@@ -388,19 +388,21 @@ A pergunta **Onde fica o ambiente de IA deste projeto?** decide, grupo por grupo
 - `agente`: `.claude/`, `.opencode/`, `.mcp.json` e `opencode.json`.
 - `instrucoes`: `CLAUDE.md` e `AGENTS.md`.
 
-Os atalhos da tela são três, e o Personalizado escolhe o destino de cada grupo:
+Os atalhos da tela são quatro, e o Personalizado escolhe o destino de cada grupo:
 
 | Atalho | Destinos | Entra nos commits | A equipe vê | Frentes com outro dev |
 |---|---|---|---|---|
 | Tudo junto com o projeto (`junto`) | os quatro grupos em `projeto` | o ambiente inteiro | tudo, ao receber o projeto pelo git | serve |
 | A spec junto, o resto só nesta máquina (`spec`) | `spec` em `projeto`; o resto em `maquina` | só a `spec/` | só a spec | não serve: os planos não chegam ao outro dev |
 | Tudo só nesta máquina (`maquina`) | os quatro grupos em `maquina` | nada | nada | não serve |
+| Num repositório à parte (`aparte`) | os quatro grupos em `aparte`, num repositório fora do projeto | nada do projeto: o ambiente fica fora dos commits | só quem recebe o ambiente do servidor que você escolheu | serve, pelo `prumo ambiente clonar` na outra máquina |
 
-A combinação "spec só nesta máquina com os planos no projeto" é recusada: o `spec/` barrado barraria o `spec/estado.md`, e o pre-commit não tem exceção. Pela flag, `--ambiente junto|spec|maquina` escolhe o atalho, e `--destino GRUPO=projeto|maquina` troca o destino de um grupo sobre ele. Nenhuma das duas vale junto com `--ignorar` ou `--versionar`, que seguem valendo como antes e não gravam o `git.destinos`.
+A combinação "spec só nesta máquina com os planos no projeto" é recusada: o `spec/` barrado barraria o `spec/estado.md`, e o pre-commit não tem exceção. Pela flag, `--ambiente junto|spec|maquina|aparte` escolhe o atalho, e `--destino GRUPO=projeto|maquina|aparte` troca o destino de um grupo sobre ele. O `--ambiente aparte` e o `--destino GRUPO=aparte` criam o sobreposto em `$HOME/.prumo/ambientes/<nome>.git` e recusam com a saída `2` fora da raiz git. Nenhuma das duas vale junto com `--ignorar` ou `--versionar`, que seguem valendo como antes e não gravam o `git.destinos`.
 
 No `kit.json`, o bloco `git` guarda:
 
-- `git.destinos`: `{grupo: projeto|maquina}`.
+- `git.destinos`: `{grupo: projeto|maquina}`, com `aparte` nos grupos que vão ao repositório à parte.
+- `git.resumo`: uma frase em linguagem simples que diz onde mora cada parte do ambiente e se o repositório à parte envia, e para onde. Exemplo: `Num repositório à parte, enviado a github.com/org/ambiente`. Ela nunca leva o caminho local nem credencial. Com a spec fora do repositório à parte, ela diz com remoto (veja `prumo ambiente estado`) no lugar do host; o host só entra quando o próprio kit.json mora no repositório à parte. Um kit.json sem `git.destinos` não ganha resumo.
 - `git.fora`: os caminhos que ficam só nesta máquina e que o pre-commit barra; a trava só soma à lista fixa com eles.
 - `git.mensagem`: `kit` ou `neutra`.
 
@@ -425,6 +427,43 @@ Cada escape grava a data, a chave e o motivo em `prumo/escapes`, dentro do `git-
 - Um worktree novo não traz `spec/` nem os hooks. É preciso copiar o ambiente ou rodar o instalar nele.
 
 **O safety-net** confere só os valores de `-m`, `--message` e `-F <arquivo>`. O heredoc e o `-F -` ficam só com o hook `commit-msg`.
+
+### O repositório à parte: o comando `prumo ambiente`
+
+O atalho `aparte` põe os quatro grupos num repositório git à parte, o **sobreposto**, que mora em `$HOME/.prumo/ambientes/<nome>.git`, fora da pasta do projeto. O `<nome>` é o nome da pasta do projeto, um hífen e 8 hexadecimais do caminho real: duas cópias do mesmo projeto na mesma máquina têm ambientes diferentes. A ligação mora nos dois lados, e nenhum `.git` novo entra na pasta do projeto: no `.git/config` do projeto (`prumo.ambiente`) e no sobreposto (`core.worktree`, `core.bare`, `status.showUntrackedFiles` e `prumo.projeto`).
+
+O comando tem sete subcomandos, rodados na raiz do projeto:
+
+| Comando | O que faz | Saídas |
+|---|---|---|
+| `prumo ambiente iniciar` | Cria o sobreposto, ou religa o que já existe, e faz o primeiro salvar. Idempotente | `0` feito; `1` o projeto não tem grupo à parte |
+| `prumo ambiente clonar <url>` | Traz o ambiente de um servidor para a raiz do projeto de outra máquina ou de outro dev. Recusa o que pisaria arquivo do projeto e desfaz o que criou | `0` feito; `1` recusado, com o motivo; `4` o servidor não respondeu |
+| `prumo ambiente estado` | Mostra a ligação, o remoto, o que falta salvar ou enviar, os termos, os aceitos em vigor e os alertas. Não busca nada | `0`, sempre |
+| `prumo ambiente salvar` | Commita o que está nos caminhos permitidos, com a ponte nos três trailers. Não envia | `0` feito ou nada novo; `1` sem ligação ou sem grupo à parte |
+| `prumo ambiente enviar [--aceitar]` | Confere o host confirmado, busca o `main` do servidor, varre os commits que vão sair, avisa e manda o que já está salvo | `0` enviado ou nada a enviar; `1` recusado; `3` rejeitado, porque o servidor tem commit que não está aqui; `4` o servidor não respondeu |
+| `prumo ambiente receber` | Busca o `main` do servidor e só avança por avanço rápido. Nunca envia | `0` feito ou nada a receber; `3` não mexeu, porque os dois lados divergiram ou há arquivo sujo que o avanço tocaria; `4` o servidor não respondeu |
+| `prumo ambiente remoto <url>` | Escolhe o servidor. Mostra o aviso de saída de dado e pede a confirmação num terminal; sem terminal, não grava | `0` gravado; `1` sem terminal, ou não confirmado; `2` URL inválida |
+
+Os códigos de saída: `0` feito, ou nada a fazer; `1` recusado, com o motivo; `2` uso inválido; `3` não mexeu, porque o outro lado andou; `4` o servidor não respondeu, e o `estado` sai sempre com `0`: divergência é alerta.
+
+**O aviso de saída de dado.** O `remoto` mostra o aviso antes de pedir a confirmação: enviar o ambiente a um servidor leva a ele os commits do sobreposto, com a ponte e o que estiver salvo. Quem escolhe o servidor é você. Cada `enviar` repete o aviso com o host, a quantidade de commits, os aceitos em vigor e os arquivos (até 20, depois "mais N"). É aviso, não pergunta. A URL com credencial não é impressa: para senha, use o gerenciador de credenciais do git. O envio só vai ao host que você confirmou com `prumo ambiente remoto <url>`, e um `git remote add` pelo git cru não basta para enviar.
+
+**A varredura** confere cada commit que vai sair, com a mensagem, os trailers e as linhas somadas do diff, e recusa o envio ao achar: um segredo nos formatos conhecidos (chave privada, chave da AWS, tokens do GitHub, GitLab, Slack e Google), uma URL com usuário e senha, um valor atribuído a chave como `password`, `token`, `secret` ou `chave`, ou um termo da lista. O achado mostra o commit, o `arquivo:linha`, o tipo e o valor mascarado (só os 4 primeiros caracteres). Arquivo binário também recusa, salvo com `--aceitar`, porque PDF, docx e UTF-16 levam texto que a varredura não lê. O `--aceitar` só vale num terminal: ele grava a impressão do achado em `prumo/aceitos` e o motivo em `prumo/escapes`, e o `pre-push` respeita o que foi aceito.
+
+**A lista de termos** fica em `$HOME/.prumo/ambientes/<nome>.git/prumo/termos`, um termo por linha, sem distinguir maiúsculas, e nunca vai ao git. A lista do mantenedor do kit não serve aqui: ela traria os termos do kit para o projeto de quem o usa. O `estado` mostra quantos termos há e alerta quando a lista está vazia.
+
+Os arquivos `termos`, `aceitos` e `escapes` são do dev. Ficam em texto simples dentro do `prumo/` do sobreposto (`prumo/termos`, `prumo/aceitos` e `prumo/escapes`): o `--aceitar` grava nos dois últimos, mas quem põe, lê, edita e apaga é o dev. Eles ficam no git-dir, fora dos commits, e não vão ao servidor.
+
+**O `prumo remover` desliga o sobreposto e não o apaga.** Ele tira só a ligação do `.git/config` do projeto e deixa o sobreposto como está, com o histórico do dev, talvez com commits que ainda não saíram. O relatório diz onde ele está, quantos commits não foram enviados (ou "sem remoto") e o comando para apagá-lo à mão. Nenhuma flag apaga. Um `instalar` depois, na mesma pasta, religa o mesmo sobreposto e não salva nada sozinho: se a árvore difere do último commit, ele mostra a diferença e deixa a decisão ao dev.
+
+**Trocar pelo `atualizar --escolhas`.** A prévia do `atualizar --escolhas` diz se o sobreposto nasce, é religado ou fica desligado, antes de o dev confirmar. Para o atalho `aparte`, ele nasce ou é religado, e o primeiro salvar leva a ele o que entra; o que o projeto versionava desses grupos sai do índice do git do projeto (`git rm --cached`), e a prévia diz isso. Do `aparte` para outro atalho, o sobreposto fica com os commits, desligado se nenhum grupo continua à parte. Um grupo que passa de à parte para `projeto` sai do índice do sobreposto no próximo salvar.
+
+**Limites do repositório à parte:**
+
+- O `git clean -x` apaga os arquivos do ambiente à parte que estão na pasta do projeto. O que foi salvo continua no sobreposto; o que não foi salvo some da pasta, e o `estado` lista o que falta.
+- O `git stash -a` recolhe os arquivos do ambiente à parte: somem da pasta até o `git stash pop`.
+- O worktree novo do projeto não traz o ambiente, porque o sobreposto tem um `core.worktree` só e os arquivos dele não aparecem na pasta do worktree novo. O worktree ligado: um worktree do projeto compartilha o `.git/config`, então vê a ligação. Mas o `iniciar` rodado nele aponta o `core.worktree` do sobreposto para a pasta do worktree, e o projeto principal deixa de ver o ambiente até rodar o `iniciar` de novo na pasta dele.
+- O git cru com os ganchos desligados contorna o comando e os ganchos do sobreposto (com `core.hooksPath` apontado para outro lugar, ou com `--no-verify`). Não há trava para esse caso nesta versão.
 
 ---
 

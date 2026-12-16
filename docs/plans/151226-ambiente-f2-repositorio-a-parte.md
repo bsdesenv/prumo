@@ -595,7 +595,7 @@ justificativa: 16 tarefas; o destino à parte e o contrato do comando abrem; a e
 - executor: pleno
 - decidir: código não lido: o fio do atualizar (atualizar.py, 547 linhas, perto do teto de 600), onde o regravar do sobreposto entra a cada atualização e não só no --escolhas
 
-### T-2314 — A documentação da F2 [pendente]
+### T-2314 — A documentação da F2 [concluida]
 - refs: AC-2317
 - depende: T-2310, T-2312, T-2313, T-2315
 - motivo_depende: a documentação descreve o comando, a troca, o remover e o instalar como ficaram

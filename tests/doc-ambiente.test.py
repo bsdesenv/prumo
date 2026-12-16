@@ -6,6 +6,10 @@
   MENSAGEM_OK, o mapa local, e os avisos de git clean -x, git stash -a e worktree.
 - SKILL e as três cópias do etapa.md: o commit vai com PRUMO_TAREFA=T-NNN; o T-NNN e o Spec-OK só entram na
   mensagem quando ela não é neutra; o título e a descrição da MR e o nome do branch não levam marca do kit.
+- F2 (AC-2317): README e DOCUMENTACAO falam em quatro atalhos (o `aparte`), os sete subcomandos do
+  `prumo ambiente` com os códigos de saída, o aviso de saída de dado, a lista de termos e onde ela mora, de quem
+  são os arquivos termos, aceitos e escapes, o que o remover faz com o sobreposto e os limites (o worktree novo, o worktree ligado,
+  o git clean -x, o git stash -a e o git cru com os ganchos desligados); o README diz o atalho 4 em linguagem simples.
 
 Os textos têm quebra de linha no meio da frase: a comparação junta os espaços antes. Uso:
 python3 tests/doc-ambiente.test.py [RAIZ]; sem RAIZ, testa o kit em que o teste está.
@@ -93,12 +97,74 @@ COMMIT_FRASES = [
     ("a MR e o branch sem marca do kit", "título e a descrição da MR e o nome do branch não levam marca do kit"),
 ]
 
+# F2 (AC-2317): o quarto atalho, o comando prumo ambiente, os limites e o README em linguagem simples.
+README_F2 = [
+    ("os quatro atalhos", "São quatro atalhos"),
+    ("o atalho à parte, com o nome técnico entre parênteses", "Num repositório à parte (`aparte`)"),
+    ("o atalho à parte em linguagem simples", "o ambiente de IA fica num repositório separado, guardado fora da pasta do projeto"),
+    ("a rede lista o enviar, o receber e o clonar", "`enviar`, `receber` e `clonar`"),
+    ("a rede diz quatro coisas", "O prumo usa a internet para quatro coisas"),
+]
+
+DOC_F2 = [
+    ("os quatro atalhos", "Os atalhos da tela são quatro"),
+    ("o atalho à parte na tabela", "Num repositório à parte (`aparte`)"),
+    ("a flag --ambiente com aparte", "`--ambiente junto|spec|maquina|aparte`"),
+    ("a flag --destino com aparte", "`--destino GRUPO=projeto|maquina|aparte`"),
+    ("a recusa fora da raiz git, com saída 2", "recusam com a saída `2` fora da raiz git"),
+    ("o sobreposto mora em $HOME", "`$HOME/.prumo/ambientes/<nome>.git`"),
+    ("o nome do sobreposto", "um hífen e 8 hexadecimais do caminho real"),
+    ("a ligação nos dois lados", "no `.git/config` do projeto (`prumo.ambiente`)"),
+    ("o subcomando iniciar", "`prumo ambiente iniciar`"),
+    ("o subcomando clonar", "`prumo ambiente clonar <url>`"),
+    ("o subcomando estado", "`prumo ambiente estado`"),
+    ("o subcomando salvar", "`prumo ambiente salvar`"),
+    ("o subcomando enviar", "`prumo ambiente enviar [--aceitar]`"),
+    ("o subcomando receber", "`prumo ambiente receber`"),
+    ("o subcomando remoto", "`prumo ambiente remoto <url>`"),
+    ("o código de saída 0", "`0` feito, ou nada a fazer"),
+    ("o código de saída 1", "`1` recusado, com o motivo"),
+    ("o código de saída 2", "`2` uso inválido"),
+    ("o código de saída 3", "`3` não mexeu, porque o outro lado andou"),
+    ("o código de saída 4", "`4` o servidor não respondeu"),
+    ("o estado sai sempre 0", "o `estado` sai sempre com `0`"),
+    ("o aviso de saída de dado", "O aviso de saída de dado"),
+    ("a URL com credencial não é impressa", "A URL com credencial não é impressa"),
+    ("a varredura confere cada commit que vai sair", "confere cada commit que vai sair"),
+    ("o valor do achado mascarado", "só os 4 primeiros caracteres"),
+    ("onde mora a lista de termos", "fica em `$HOME/.prumo/ambientes/<nome>.git/prumo/termos`, um termo por linha"),
+    ("a lista de termos não é a do kit", "A lista do mantenedor do kit não serve aqui"),
+    ("os arquivos termos, aceitos e escapes são do dev", "Os arquivos `termos`, `aceitos` e `escapes` são do dev"),
+    ("o remover desliga e não apaga", "O `prumo remover` desliga o sobreposto e não o apaga"),
+    ("nenhuma flag do remover apaga", "Nenhuma flag apaga"),
+    ("o instalar depois religa o mesmo sobreposto", "religa o mesmo sobreposto"),
+    ("a prévia do atualizar diz o que acontece ao sobreposto",
+     "A prévia do `atualizar --escolhas` diz se o sobreposto nasce, é religado ou fica desligado"),
+    ("o git.resumo do kit.json", "`git.resumo`"),
+    ("o resumo nunca leva o caminho local nem credencial", "Ela nunca leva o caminho local nem credencial"),
+    ("o resumo sem a spec à parte", "diz com remoto (veja `prumo ambiente estado`) no lugar do host"),
+    ("o exemplo do resumo", "Num repositório à parte, enviado a github.com/org/ambiente"),
+    ("o kit.json sem git.destinos não ganha resumo", "kit.json sem `git.destinos` não ganha resumo"),
+    ("o limite do git clean -x no ambiente à parte", "O `git clean -x` apaga os arquivos do ambiente à parte"),
+    ("o limite do git stash -a no ambiente à parte", "O `git stash -a` recolhe os arquivos do ambiente à parte"),
+    ("o limite do worktree novo", "O worktree novo do projeto não traz o ambiente"),
+    ("o limite do worktree ligado", "O worktree ligado"),
+    ("o limite do git cru com os ganchos desligados",
+     "O git cru com os ganchos desligados contorna o comando e os ganchos"),
+]
+
 readme = ler(README)
 doc = ler(DOC)
 conferir_frases("README", readme, README_FRASES)
 conferir("README: sem o par antigo ignorar e versionar", ANTIGO not in readme.lower())
 conferir_frases("DOCUMENTACAO", doc, DOC_FRASES)
 conferir("DOCUMENTACAO: sem o par antigo ignorar e versionar", ANTIGO not in doc.lower())
+conferir_frases("README", readme, README_F2)
+conferir("README: não diz mais que são três atalhos", "São três atalhos" not in readme)
+conferir("README: o comando prumo ambiente fica na documentação", "prumo ambiente" not in readme)
+conferir("README: sem flag técnica nem a chave git.resumo", "--ambiente" not in readme and "git.resumo" not in readme)
+conferir_frases("DOCUMENTACAO", doc, DOC_F2)
+conferir("DOCUMENTACAO: não diz mais que os atalhos são três", "Os atalhos da tela são três" not in doc)
 conferir_frases("SKILL", ler(SKILL), COMMIT_FRASES)
 for etapa in ETAPAS:
     conferir_frases(etapa, ler(etapa), COMMIT_FRASES)
