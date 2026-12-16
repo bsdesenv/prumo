@@ -313,7 +313,7 @@ def pty_rodar(proj, ctrl_c=False, prazo=30):
                 ler_ate(titulo)
                 os.write(fd, b"\r")  # opencode: pendente
             ler_ate("Onde fica o ambiente de IA deste projeto?")
-            os.write(fd, b"\x1b[B\x1b[B\x1b[B\r")  # decidir depois: a última, depois do Personalizado
+            os.write(fd, b"\x1b[B\x1b[B\x1b[B\x1b[B\r")  # decidir depois: a última, depois do Personalizado
             ler_ate("Ligar as travas de commit")
             os.write(fd, b"\x1b[A\r")  # decidir depois: a primeira
             ler_ate("Instalar agora?")
@@ -464,7 +464,7 @@ def pty_rodar_confirmar(proj, prazo=45):
         ler_ate("tarefas difíceis no OpenCode")
         os.write(fd, b"\x1b[B\x1b[B\r")  # gemini-x
         ler_ate("Onde fica o ambiente de IA deste projeto?")
-        os.write(fd, b"\x1b[B\x1b[B\x1b[B\r")  # o ambiente para depois, como o teste sempre fez
+        os.write(fd, b"\x1b[B\x1b[B\x1b[B\x1b[B\r")  # o ambiente para depois, como o teste sempre fez
         ler_ate("Ligar as travas de commit")
         os.write(fd, b"\x1b[A\r")  # a trava para depois
         ler_ate("Instalar agora?")
@@ -905,7 +905,7 @@ def provas():
              and "instalação cancelada: nada foi escrito" in saida
              and foto(pvolta) == antes_volta and foto(HOME) == antes_home_volta)
 
-    # --- a pergunta do ambiente (AC-2104): três atalhos, o Personalizado e um destino por grupo ---
+    # --- a pergunta do ambiente (AC-2104, AC-2302): quatro atalhos, o Personalizado e um destino por grupo ---
     def texto_da_tela(saida):
         """A saída sem cor nem movimento do cursor, sem o fio da tela e com os espaços juntos."""
         return " ".join(re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", saida).replace("│", " ").split())
@@ -917,15 +917,15 @@ def provas():
 
     pamb = projeto("pty-ambiente")
     antes_amb = foto(pamb)
-    # ↓↓ e ↑↑↑: o cursor passa por todas as opções e termina no primeiro atalho
+    # ↓↓ e ↑↑↑: o cursor passa pelos quatro atalhos (o 4 mostra a prévia com o aviso) e termina no primeiro
     codigo, saida, faltou = pty_roteiro(pamb, ate_o_ambiente + [
         (AMBIENTE, b"\x1b[B\x1b[B\x1b[A\x1b[A\x1b[A\r"), ("Ligar as travas de commit", b"\r"), cancelar])
     tela = texto_da_tela(saida)
-    conferir("a tela pergunta onde fica o ambiente, com os três atalhos e o Personalizado",
+    conferir("a tela pergunta onde fica o ambiente, com os quatro atalhos e o Personalizado",
              faltou is None and codigo == 0 and AMBIENTE in tela
              and all(r in tela for r in ("Tudo junto com o projeto", "A spec junto, o resto só nesta máquina",
-                                         "Tudo só nesta máquina", "Personalizado"))
-             and "Repositório à parte" not in tela and "aparte" not in tela.lower()
+                                         "Tudo só nesta máquina", "Num repositório à parte", "Personalizado"))
+             and "saída de dado" in tela
              and "O que vai ao git?" not in tela and "Guardar a spec/ e a docs/" not in tela
              and "Deixar a configuração da IA fora do git?" not in tela)
     conferir("cada atalho diz o que entra nos commits, o que a equipe vê e se serve para frentes com outro dev",
@@ -934,18 +934,19 @@ def provas():
                  "Entra nos commits: só a spec/.", "A equipe vê: só a spec. O resto fica com você.",
                  "Frentes com outro dev: não serve (os planos não chegam a ele).",
                  "Entra nos commits: nada do ambiente de IA.", "A equipe vê: nada. Tudo fica só nesta máquina.",
-                 "Frentes com outro dev: não serve (ele não recebe nada).")))
+                 "Frentes com outro dev: não serve (ele não recebe nada).",
+                 "Mandar a outro servidor é saída de dado")))
     conferir("o atalho escolhido chega ao resumo, junto da trava, e cancelar não escreve nada",
              "git Tudo junto com o projeto · trava ligada" in tela and "instalação cancelada: nada foi escrito" in tela
              and foto(pamb) == antes_amb)
 
     ppers = projeto("pty-ambiente-personalizado")
     codigo, saida, faltou = pty_roteiro(ppers, ate_o_ambiente + [
-        (AMBIENTE, b"\x1b[B\x1b[B\r"),                       # Personalizado
-        ("Ambiente de IA, grupo por grupo", b"\x1b[C\x1b[B\x1b[C"),   # a spec só aqui, os planos no projeto
+        (AMBIENTE, b"\x1b[B\x1b[B\x1b[B\r"),                    # Personalizado
+        ("Ambiente de IA, grupo por grupo", b"\x1b[C\x1b[B\x1b[D"),   # a spec só aqui, os planos no projeto
         ("com os planos no projeto não existe", b"\r"),        # a combinação recusada não passa
         ("combinação recusada: escolha de novo", b""),
-        ("Ambiente de IA, grupo por grupo", b"\x1b[C\r"),     # a spec volta ao projeto
+        ("Ambiente de IA, grupo por grupo", b"\x1b[D\r"),     # a spec volta ao projeto
         ("Ligar as travas de commit", b"\r"), cancelar])
     tela = texto_da_tela(saida)
     conferir("o Personalizado abre um destino por grupo, e a combinação recusada mostra a mensagem e não passa",
@@ -956,6 +957,18 @@ def provas():
     conferir("o Personalizado depois da correção chega ao resumo com o destino de cada grupo",
              "Personalizado: a spec no projeto, os planos e o estado no projeto, a configuração do agente só nesta "
              "máquina, as instruções só nesta máquina · trava ligada" in tela)
+
+    # o Personalizado tem três destinos por grupo: → → leva a spec ao repositório à parte, ↓ → leva os planos também
+    ptres = projeto("pty-ambiente-tres")
+    antes_tres = foto(ptres)
+    codigo, saida, faltou = pty_roteiro(ptres, ate_o_ambiente + [
+        (AMBIENTE, b"\x1b[B\x1b[B\x1b[B\r"),                    # Personalizado
+        ("Ambiente de IA, grupo por grupo", b"\x1b[C\x1b[C\x1b[B\x1b[C\r"),  # a spec e os planos à parte
+        ("Ligar as travas de commit", b"\r"), cancelar])
+    tela = texto_da_tela(saida)
+    conferir("o Personalizado oferece o repositório à parte para cada grupo, e cancelar não grava nada",
+             faltou is None and codigo == 0 and "num repositório à parte" in tela
+             and "instalação cancelada: nada foi escrito" in tela and foto(ptres) == antes_tres)
 
     # um kit.json legado reaberto aparece como o atalho equivalente, ou como "Personalizado: ...", e não é regravado
     legado = {"runtimes": ["claude"], "git": {"ignorar": "maquina", "versionar": "nenhum", "trava": True}}

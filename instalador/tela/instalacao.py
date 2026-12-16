@@ -88,17 +88,25 @@ PERSONALIZADO, DEPOIS = ID.PERSONALIZADO, "depois"
 def _form_personalizado(inicio, entrada, saida):
     """O personalizado: um destino por grupo, numa tela. A combinação recusada mostra a mensagem do
     contrato e não passa: a tela volta, com o que a pessoa pôs."""
+    ordem = (D.PROJETO, D.MAQUINA, D.APARTE)  # a posição de cada destino no seletor de cada grupo
     linhas = []
     for g, caminhos in D.GRUPOS_PADRAO.items():
         lista = ", ".join(caminhos)
-        linhas.append({"chave": g, "rotulo": D.ROTULOS_GRUPOS[g], "indice": 0 if inicio[g] == D.PROJETO else 1,
+        linhas.append({"chave": g, "rotulo": D.ROTULOS_GRUPOS[g], "indice": ordem.index(inicio[g]),
                        "opcoes": [{"valor": D.PROJETO, "rotulo": "vai com o projeto",
                                    "efeito": "%s vai ao repositório: a equipe recebe pelo git." % lista},
                                   {"valor": D.MAQUINA, "rotulo": "só nesta máquina",
-                                   "efeito": "%s fica fora do git, só nesta máquina." % lista}]})
+                                   "efeito": "%s fica fora do git, só nesta máquina." % lista},
+                                  {"valor": D.APARTE, "rotulo": "num repositório à parte",
+                                   "efeito": "%s vai a um repositório à parte, sem remoto até você escolher."
+                                   % lista}]})
 
     def aviso(v):
-        return D.RECUSADA if v["spec"] == D.MAQUINA and v["planos"] == D.PROJETO else ""
+        if v["spec"] == D.MAQUINA and v["planos"] == D.PROJETO:
+            return D.RECUSADA
+        if v["spec"] == D.APARTE and v["planos"] != D.APARTE:
+            return D.RECUSADA_APARTE
+        return ""
 
     def resumo(v):
         return "combinação recusada: escolha de novo" if aviso(v) else D.rotulo(v)
@@ -109,11 +117,11 @@ def _form_personalizado(inicio, entrada, saida):
         if not aviso(v):
             return v
         for linha in linhas:
-            linha["indice"] = 0 if v[linha["chave"]] == D.PROJETO else 1
+            linha["indice"] = ordem.index(v[linha["chave"]])
 
 
 def perguntar_ambiente(ignorar, versionar, entrada, saida, pode, anterior=None):
-    """"Onde fica o ambiente de IA deste projeto?": os três atalhos, o Personalizado e decidir depois.
+    """"Onde fica o ambiente de IA deste projeto?": os quatro atalhos, o Personalizado e decidir depois.
     ignorar e versionar são o par legado (o gravado ao reabrir, ou o recomendado): ele escolhe onde o
     seletor começa, e um par que nenhum atalho cobre aparece como "Personalizado: ...". anterior são os
     destinos que a pessoa já deu nesta rodada (voltou até aqui): valem mais que o par. Devolve

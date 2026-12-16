@@ -35,17 +35,19 @@ GRUPOS_PADRAO = {
     "instrucoes": ["CLAUDE.md", "AGENTS.md"],
 }
 
-# Os atalhos da tela. O aparte não entra aqui até a T-2311, que traz o texto da tela junto.
+# Os atalhos da tela, na ordem em que aparecem. O aparte é o ambiente todo num repositório à parte (T-2311).
 ATALHOS = {
     "junto": {"spec": PROJETO, "planos": PROJETO, "agente": PROJETO, "instrucoes": PROJETO},
     "spec": {"spec": PROJETO, "planos": MAQUINA, "agente": MAQUINA, "instrucoes": MAQUINA},
     "maquina": {"spec": MAQUINA, "planos": MAQUINA, "agente": MAQUINA, "instrucoes": MAQUINA},
+    "aparte": {"spec": APARTE, "planos": APARTE, "agente": APARTE, "instrucoes": APARTE},
 }
 
 ROTULOS = {
     "junto": "Tudo junto com o projeto",
     "spec": "A spec junto, o resto só nesta máquina",
     "maquina": "Tudo só nesta máquina",
+    "aparte": "Num repositório à parte",
 }
 
 ROTULOS_GRUPOS = {

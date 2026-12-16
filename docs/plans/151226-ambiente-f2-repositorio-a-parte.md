@@ -558,7 +558,7 @@ justificativa: 16 tarefas; o destino à parte e o contrato do comando abrem; a e
 - verifica: python3 tests/ambiente-comando.test.py && node bin/prumo.test.mjs && python3 tests/raiz.test.py && sh tests/empacotamento.test.sh
 - executor: mecanico
 
-### T-2311 — O atalho 4 na tela [pendente]
+### T-2311 — O atalho 4 na tela [concluida]
 - refs: AC-2302
 - depende: T-2300
 - escreve: instalador/destinos.py, instalador/item_destinos.py, instalador/tela/instalacao.py, instalador/tela/escolhas.py, tests/instalar-perguntas.test.py, tests/instalar.test.py, tests/instalar-saida.test.py, tests/escolhas.test.py, tests/destinos.test.py, tests/instalar-cli.test.py

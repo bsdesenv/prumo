@@ -25,9 +25,13 @@ PREVIA = {
     "maquina": ["Entra nos commits: nada do ambiente de IA.",
                 "A equipe vê: nada. Tudo fica só nesta máquina.",
                 "Frentes com outro dev: não serve (ele não recebe nada)."],
+    "aparte": ["Entra nos commits: nada. Frentes com outro dev: não servem ainda.",
+               "O plano e a spec vão a um repositório à parte, sem remoto.",
+               "Mandar a outro servidor é saída de dado: decisão da equipe."],
     PERSONALIZADO: ["Você escolhe, grupo por grupo, o que vai com o projeto e o que fica só aqui."],
 }
-DICA = {"junto": "um repositório só", "spec": "recomendado", "maquina": "nada vai ao git"}
+DICA = {"junto": "um repositório só", "spec": "recomendado", "maquina": "nada vai ao git",
+        "aparte": "sem remoto; enviar é saída de dado"}
 
 
 def item(padrao=None):

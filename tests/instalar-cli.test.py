@@ -777,7 +777,7 @@ def provas(base):
     grupos = DD.GRUPOS_PADRAO
     ajuda = cli(kit, "--help")
     conferir("o --help lista --ambiente e --destino",
-             ajuda.returncode == 0 and "--ambiente {junto,spec,maquina}" in ajuda.stdout
+             ajuda.returncode == 0 and "--ambiente {junto,spec,maquina,aparte}" in ajuda.stdout
              and "--destino GRUPO=projeto|maquina" in ajuda.stdout)
 
     # --ambiente maquina grava destinos, fora e mensagem neutra, e apaga ignorar e versionar legados

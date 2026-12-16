@@ -177,8 +177,9 @@ conferir("aparte: a mensagem é neutra com os planos à parte, e kit só com os 
          valor(D.mensagem, TODO_APARTE) == "neutra"
          and valor(D.mensagem, dict(JUNTO, planos=D.APARTE, spec=D.PROJETO)) == "neutra"
          and D.mensagem(JUNTO) == "kit")
-conferir("ATALHOS continua com três (junto, spec e maquina): o aparte não entra antes da T-2311",
-         list(D.ATALHOS) == ["junto", "spec", "maquina"])
+conferir("ATALHOS tem quatro (junto, spec, maquina e aparte), e o aparte é o ambiente todo à parte",
+         list(D.ATALHOS) == ["junto", "spec", "maquina", "aparte"]
+         and set(D.ATALHOS["aparte"].values()) == {D.APARTE})
 conferir("a constante de artefatos da trava é a do respostas.py (ARTEFATOS_RUNTIME)",
          tuple(D.ARTEFATOS_EXECUCAO) == R.ARTEFATOS_RUNTIME)
 

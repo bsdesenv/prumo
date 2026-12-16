@@ -423,7 +423,7 @@ def main():
     codigo, resultado, saida = cena_pty_passos("tela", [("Como você quer instalar?", b"\x1b[B\r"),
                                                         ("Quais extras", b"\r"),
                                                         ("Modelos do Claude Code", b"\r"),
-                                                        ("Onde fica o ambiente de IA deste projeto?", b"\x1b[B\x1b[B\r"),
+                                                        ("Onde fica o ambiente de IA deste projeto?", b"\x1b[B\x1b[B\x1b[B\r"),
                                                         ("as instruções", b"\x1b[B\x1b[D\r"),
                                                         ("Ligar as travas", b"\r")])
     conferir("tela: o personalizado abre um destino por grupo, e ← põe os planos no projeto",
@@ -436,7 +436,7 @@ def main():
                                                            ("Modelos do Claude Code", b"\r"),
                                                            ("você usa no OpenCode", b"\r"),
                                                            ("Onde fica o ambiente de IA deste projeto?",
-                                                            b"\x1b[B\x1b[B\x1b[B\r"),
+                                                            b"\x1b[B\x1b[B\x1b[B\x1b[B\r"),
                                                            ("Ligar as travas", b"\r")])
     conferir("tela: depois do recomendado, voltar e deixar o ambiente para depois não herda o recomendado",
              codigo == 0 and not {"ignorar", "versionar", "destinos"} & set(json.loads(resultado))
@@ -452,6 +452,9 @@ def main():
              padrao_gravado["tipo"] == "destinos" and padrao_gravado["padrao"] == D.ATALHOS["maquina"]
              and padrao_gravado["titulo"] == "Onde fica o ambiente de IA deste projeto?"
              and all(len(item_destinos.PREVIA[n]) == 3 for n in D.ATALHOS))
+    conferir("o 4 (aparte): a prévia diz que mandar a outro servidor é saída de dado, e a dica diz o mesmo",
+             "saída de dado" in " ".join(item_destinos.PREVIA["aparte"])
+             and "saída de dado" in item_destinos.DICA["aparte"])
 
     codigo, resultado, saida = cena_pty("modelo", b"\x1b[B\x1b[B\r",
                                         primeiro=b"Qual modelo")

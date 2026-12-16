@@ -150,8 +150,8 @@ with tempfile.TemporaryDirectory() as _tp:
     _g_maquina = {"git": {"destinos": dict(MAQUINA), "fora": [], "mensagem": "neutra"}}
 
     _r = rodar(_esc, "maquina", True, _g_junto, _proj)
-    conferir("ambiente: o seletor oferece junto, spec e maquina",
-             _r["opcoes"] == ["junto", "spec", "maquina"])
+    conferir("ambiente: o seletor oferece junto, spec, maquina e aparte",
+             _r["opcoes"] == ["junto", "spec", "maquina", "aparte"])
     conferir("ambiente: a prévia sai antes do sim, dizendo que os arquivos saem do índice e o commit fica no histórico",
              antes_do_sim_ok(_r) and "Trocar o ambiente para Tudo só nesta máquina?" in _r["perguntas"][0][0])
     conferir("ambiente: com o sim, o instalar é chamado com --ambiente maquina e --pelo-atualizar",
