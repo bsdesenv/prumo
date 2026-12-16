@@ -12,6 +12,8 @@ então editar a fonte já muda o que roda aqui. O script grava:
   o settings local fica intacto, a montagem avisa, e o --conferir acusa difere.
 - core.hooksPath=.githooks no git da raiz, se a chave está vazia. Com outro valor, não troca: o
   --conferir acusa, porque sem ele a trava de genérico e o rodapé não rodam.
+- remote.origin.fetch ganha refs/heads/main:refs/heads/main (sem +): a main local acompanha cada fetch, só por
+  avanço rápido, e sem origin o ligar pula.
 
 Nenhum dos hooks que entram depende de caminho de projeto: o safety-net lê o settings.json vizinho
 dele (pecas/claude/), e o aviso-consumo acha o medidor pelo próprio caminho.
@@ -20,8 +22,8 @@ Uso, da raiz do kit:
   python3 manutencao/ligar-no-kit.py             monta (rodar de novo não muda nada)
   python3 manutencao/ligar-no-kit.py --conferir  diz se o .claude/ bate, alimenta cada hook, se a tabela
                                                  de preço existe (pecas/claude/precos.json, ou a PRUMO_PRECOS;
-                                                 ela é do dono: escreve-se pela seção 0 da skill consumo) e se
-                                                 core.hooksPath é .githooks
+                                                 ela é do dono: escreve-se pela seção 0 da skill consumo), se
+                                                 core.hooksPath é .githooks e se o origin tem o refspec da main
   --raiz <pasta>                                 monta em outra pasta (os testes usam isso)
   --help, -h                                     imprime este uso e sai 0, sem gravar
 Argumento desconhecido e --raiz sem a pasta saem 2, sem gravar.
@@ -209,10 +211,44 @@ def falha_hooks(raiz):
     return None
 
 
+REFSPEC_MAIN = "refs/heads/main:refs/heads/main"
+
+
+def linhas_fetch(raiz):
+    p = git(raiz, "config", "--get-all", "remote.origin.fetch")
+    return [linha.strip() for linha in p.stdout.splitlines()] if p.returncode == 0 else []
+
+
+def tem_origin(raiz):
+    """Se a raiz é topo de repositório com o remoto origin. Sem repositório na raiz, não tem: o git de fora não conta."""
+    return repo_da_raiz(raiz) and "origin" in git(raiz, "remote").stdout.split()
+
+
+def ligar_refspec_main(raiz):
+    """Soma ao origin o refspec da main, se ainda não tem a linha exata. Sem origin, pula e diz isso numa linha.
+    Devolve (falhou, linha para imprimir ou None)."""
+    if not tem_origin(raiz):
+        return False, "sem origin: refspec da main pulado"
+    if REFSPEC_MAIN in linhas_fetch(raiz):
+        return False, None
+    p = git(raiz, "config", "--add", "remote.origin.fetch", REFSPEC_MAIN)
+    if p.returncode != 0:
+        return True, "FALHA ao gravar o refspec da main: " + p.stderr.strip()
+    return False, "gravou remote.origin.fetch=" + REFSPEC_MAIN
+
+
+def falha_refspec_main(raiz):
+    """A falha do refspec da main no origin, ou None. Sem ele, a main local para de acompanhar o fetch. Sem origin, não falha."""
+    if not tem_origin(raiz) or REFSPEC_MAIN in linhas_fetch(raiz):
+        return None
+    return ("remote.origin.fetch sem %s: a main local não acompanha o fetch (rodar python3 manutencao/ligar-no-kit.py)"
+            % REFSPEC_MAIN)
+
+
 def conferir(raiz):
     """As falhas: a tabela de preço que falta, o que não bate com o que o script escreveria, o core.hooksPath
-    fora de .githooks e o hook que não sai com 0."""
-    falhas = [f for f in (tabela_de_preco(), falha_hooks(raiz)) if f]
+    fora de .githooks, o refspec da main que falta no origin e o hook que não sai com 0."""
+    falhas = [f for f in (tabela_de_preco(), falha_hooks(raiz), falha_refspec_main(raiz)) if f]
     for caminho, texto in arquivos(raiz).items():
         if not os.path.isfile(caminho) or ler(caminho) != texto:
             falhas.append("difere do que o script escreve: " + os.path.relpath(caminho, raiz))
@@ -266,7 +302,10 @@ def main(argv):
     falhou, linha = ligar_hooks(raiz)
     if linha:
         print(linha, file=sys.stderr if falhou else sys.stdout)
-    return 1 if falhou else 0
+    falhou_main, linha_main = ligar_refspec_main(raiz)
+    if linha_main:
+        print(linha_main, file=sys.stderr if falhou_main else sys.stdout)
+    return 1 if falhou or falhou_main else 0
 
 
 def recusar(motivo):

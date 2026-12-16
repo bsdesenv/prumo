@@ -5,7 +5,8 @@ Confere: nenhum <MODELO_ sobra nos agentes; todo comando de hook aponta para um 
 a segunda rodada não muda nada; o --conferir sai com 0; nada é escrito fora do .claude/ da raiz dada;
 o --conferir reprova sem a tabela de preço (pecas/claude/precos.json, que é do dono e fica fora do git);
 o permissions do settings local ganha as quatro regras de agente sem apagar o resto, e um permissions de tipo
-errado fica intacto, com aviso, e o --conferir acusa difere.
+errado fica intacto, com aviso, e o --conferir acusa difere;
+o refspec da main entra no origin uma vez só, o git fetch avança a main local, e sem origin o ligar pula.
 """
 import datetime as dt
 import json
@@ -31,6 +32,9 @@ os.environ["PRUMO_PRECOS"] = _tabela.name
 _gitconfig = tempfile.NamedTemporaryFile("w", suffix="-gitconfig", delete=False, encoding="utf-8")
 _gitconfig.close()
 os.environ["GIT_CONFIG_GLOBAL"] = _gitconfig.name
+# O HOME também é temporário: nenhum caso lê nem grava o ~ de quem roda.
+_home = tempfile.mkdtemp(prefix="ligar-home-")
+os.environ["HOME"] = _home
 
 
 def conferir(nome, condicao):
@@ -281,6 +285,74 @@ with tempfile.TemporaryDirectory() as tmp:
         conferir(nome + ": o --conferir acusa difere: " + c.stdout[-200:],
                  c.returncode == 1 and "difere do que o script escreve: .claude/settings.json" in c.stdout)
 
+# O refspec da main no origin (remote.origin.fetch): a main local acompanha o fetch, só por avanço rápido. O remoto é um
+# bare da pasta temporária, sem rede, e o clone fica num branch próprio: ninguém faz checkout da main no processo.
+def git_em(pasta, *args):
+    return subprocess.run(["git", "-C", pasta, *args], capture_output=True, text=True, check=True).stdout.strip()
+
+
+def commit(pasta, texto):
+    with open(os.path.join(pasta, "arq.txt"), "a", encoding="utf-8") as f:
+        f.write(texto + "\n")
+    git_em(pasta, "add", "arq.txt")
+    git_em(pasta, "-c", "user.name=teste", "-c", "user.email=teste@exemplo.invalid", "commit", "-q", "-m", texto)
+
+
+def remoto_de_prova(tmp):
+    """Um remoto bare com um commit na main, e um clone dele com a main no mesmo commit e outro branch checado.
+    Devolve (o autor, que empurra commits para o remoto, e o clone)."""
+    subprocess.run(["git", "-c", "init.defaultBranch=main", "init", "-q", "--bare", os.path.join(tmp, "remoto.git")],
+                   check=True)
+    autor = os.path.join(tmp, "autor")
+    subprocess.run(["git", "-c", "init.defaultBranch=main", "init", "-q", autor], check=True)
+    commit(autor, "um")
+    git_em(autor, "push", "-q", os.path.join(tmp, "remoto.git"), "main")
+    clone = os.path.join(tmp, "clone")
+    subprocess.run(["git", "clone", "-q", os.path.join(tmp, "remoto.git"), clone], check=True)
+    git_em(clone, "checkout", "-q", "-b", "trabalho")
+    return autor, clone
+
+
+REFSPEC = "refs/heads/main:refs/heads/main"
+
+with tempfile.TemporaryDirectory() as tmp:
+    autor, clone = remoto_de_prova(tmp)
+    p1 = rodar("--raiz", clone)
+    depois_um = git_em(clone, "config", "--get-all", "remote.origin.fetch").splitlines()
+    conferir("origin: o ligar põe o refspec da main uma vez só",
+             p1.returncode == 0 and depois_um.count(REFSPEC) == 1)
+    p2 = rodar("--raiz", clone)
+    depois_dois = git_em(clone, "config", "--get-all", "remote.origin.fetch").splitlines()
+    conferir("origin: a segunda rodada não soma o refspec de novo",
+             p2.returncode == 0 and depois_dois.count(REFSPEC) == 1)
+    certo = rodar("--raiz", clone, "--conferir")
+    conferir("origin: com o refspec, o --conferir sai 0: " + certo.stdout[-200:], certo.returncode == 0)
+    git_em(clone, "config", "--unset-all", "remote.origin.fetch", REFSPEC)
+    sem = rodar("--raiz", clone, "--conferir")
+    conferir("origin: sem o refspec, o --conferir sai 1 e manda rodar o ligar: " + sem.stdout[-200:],
+             sem.returncode == 1 and "FALHA  remote.origin.fetch sem refs/heads/main" in sem.stdout
+             and "python3 manutencao/ligar-no-kit.py" in sem.stdout)
+    rodar("--raiz", clone)
+    antes = git_em(clone, "rev-parse", "refs/heads/main")
+    commit(autor, "dois")
+    git_em(autor, "push", "-q", os.path.join(tmp, "remoto.git"), "main")
+    novo = git_em(autor, "rev-parse", "HEAD")
+    f = subprocess.run(["git", "-C", clone, "fetch", "-q", "origin"], capture_output=True, text=True)
+    depois = git_em(clone, "rev-parse", "refs/heads/main")
+    conferir("fetch: o git fetch origin avança a main local por avanço rápido",
+             f.returncode == 0 and antes != novo and depois == novo)
+
+    sem_origin = os.path.join(tmp, "sem-origin")
+    os.makedirs(sem_origin)
+    git_init(sem_origin)
+    pulou = rodar("--raiz", sem_origin)
+    conferir("sem origin: o ligar não falha e diz que pulou o refspec: " + pulou.stdout[-200:],
+             pulou.returncode == 0 and "sem origin: refspec da main pulado" in pulou.stdout)
+    conf = rodar("--raiz", sem_origin, "--conferir")
+    conferir("sem origin: o --conferir não reprova por causa do refspec: " + conf.stdout[-200:],
+             conf.returncode == 0 and "refs/heads/main" not in conf.stdout)
+
+shutil.rmtree(_home, ignore_errors=True)
 os.unlink(_tabela.name)
 os.unlink(_gitconfig.name)
 falhas = [n for n, ok in casos if not ok]
