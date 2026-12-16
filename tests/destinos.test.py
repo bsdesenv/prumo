@@ -14,6 +14,8 @@ AQUI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, AQUI)
 
 from instalador import destinos as D  # noqa: E402
+from instalador import acoes as A  # noqa: E402
+from instalador import respostas as R  # noqa: E402
 
 falhas = []
 
@@ -147,6 +149,106 @@ bloco = re.search(r"NAO_VERSIONAR=\((.*?)\n\)", ler(os.path.join(AQUI, "pecas", 
 lista_hook = re.findall(r'"([^"]+)"', bloco.group(1)) if bloco else []
 conferir("o liberar do junto casa a lista fixa do pre-commit por igualdade exata",
          bool(lista_hook) and all(c in lista_hook for c in D.liberar(JUNTO, grupos)[0]))
+
+def valor(fn, *args):
+    """O retorno da função, ou o texto do ErroDestinos: um destino recusado não derruba o teste."""
+    try:
+        return fn(*args)
+    except D.ErroDestinos as e:
+        return f"ErroDestinos: {e}"
+
+
+def erro_de(fn, *args):
+    """A mensagem do ErroDestinos, ou None quando a função aceitou."""
+    try:
+        fn(*args)
+    except D.ErroDestinos as e:
+        return str(e)
+    return None
+
+
+# O destino aparte (T-2300): sai do info/exclude e do fora como o maquina, e a mensagem é neutra.
+TODO_APARTE = {g: D.APARTE for g in D.GRUPOS_PADRAO}
+conferir("aparte: o info/exclude e o fora são os do maquina, e o liberar fica vazio",
+         valor(D.linhas_exclude, TODO_APARTE, grupos) == D.linhas_exclude(MAQ, grupos)
+         and valor(D.fora, TODO_APARTE, grupos) == D.fora(MAQ, grupos)
+         and valor(D.liberar, TODO_APARTE, grupos) == ([], []))
+conferir("aparte: a mensagem é neutra com os planos à parte, e kit só com os planos no projeto",
+         valor(D.mensagem, TODO_APARTE) == "neutra"
+         and valor(D.mensagem, dict(JUNTO, planos=D.APARTE, spec=D.PROJETO)) == "neutra"
+         and D.mensagem(JUNTO) == "kit")
+conferir("ATALHOS continua com três (junto, spec e maquina): o aparte não entra antes da T-2311",
+         list(D.ATALHOS) == ["junto", "spec", "maquina"])
+conferir("a constante de artefatos da trava é a do respostas.py (ARTEFATOS_RUNTIME)",
+         tuple(D.ARTEFATOS_EXECUCAO) == R.ARTEFATOS_RUNTIME)
+
+# O spec à parte com os planos à parte; o spec no projeto com planos e agente à parte.
+SPEC_APARTE = {"spec": D.APARTE, "planos": D.APARTE, "agente": D.MAQUINA, "instrucoes": D.PROJETO}
+MIX = {"spec": D.PROJETO, "planos": D.APARTE, "agente": D.APARTE, "instrucoes": D.PROJETO}
+neg = valor(D.negacoes_sobreposto, SPEC_APARTE, grupos)
+conferir("negações: /* primeiro, e as pastas-pai de docs/plans/ com a negação do caminho, e de spec/",
+         neg[0] == "/*" and all(l in neg for l in ["!/docs/", "/docs/*", "!/docs/plans/", "!/spec/"]))
+conferir("negações: o que é desta máquina vem por último, com settings.local.json, safety-net.log e os artefatos",
+         neg[-len(D.SEMPRE_NA_MAQUINA):] == list(D.SEMPRE_NA_MAQUINA)
+         and ".claude/settings.local.json" in neg and ".claude/hooks/safety-net.log" in neg
+         and "**/safety-net.log" in neg and "**/.DS_Store" in neg)
+neg_mix = valor(D.negacoes_sobreposto, MIX, grupos)
+conferir("negações com a spec no projeto e planos à parte: spec/estado.md entra pelas pastas-pai, e o spec/ fica",
+         "!/spec/estado.md" in neg_mix and "/spec/*" in neg_mix and "!/.claude" in neg_mix
+         and "!/.mcp.json" in neg_mix and "!/opencode.json" in neg_mix)
+conferir("nenhum grupo projeto aparece nas negações nem nos caminhos aparte (CLAUDE.md e AGENTS.md)",
+         not any("CLAUDE.md" in l or "AGENTS.md" in l
+                 for l in neg + neg_mix + valor(D.caminhos_aparte, SPEC_APARTE, grupos)
+                 + valor(D.caminhos_aparte, MIX, grupos)))
+
+cam = valor(D.caminhos_aparte, SPEC_APARTE, grupos)
+conferir("caminhos aparte: os caminhos aparte primeiro, depois as negadas (settings.local, safety-net.log e artefatos)",
+         cam[:2] == ["spec/", "docs/plans/"] and cam[2:] == ["!" + s for s in D.SEMPRE_NA_MAQUINA]
+         and "!.claude/settings.local.json" in cam and "!.claude/hooks/safety-net.log" in cam)
+
+# A recusa: spec à parte com os planos fora do à parte, em todas as funções que tiram caminhos.
+recusas = [erro_de(fn, dict(SPEC_APARTE, planos=p), grupos)
+           for p in (D.PROJETO, D.MAQUINA)
+           for fn in (D.linhas_exclude, D.fora, D.liberar, D.negacoes_sobreposto, D.caminhos_aparte)]
+recusas.append(erro_de(D.resumo, dict(SPEC_APARTE, planos=D.PROJETO), grupos, None))
+conferir("spec à parte com os planos fora dele é recusada com a mensagem, por todas as funções",
+         len(recusas) == 11 and all(m == D.RECUSADA_APARTE for m in recusas))
+conferir("planos à parte com a spec no projeto passam (o caso contrário da decisão)",
+         erro_de(D.linhas_exclude, MIX, grupos) is None and erro_de(D.caminhos_aparte, MIX, grupos) is None)
+
+# O resumo do kit.json: a frase de cada atalho, do Personalizado, com o remoto e sem caminho nem credencial.
+HOST = "github.com/org/ambiente"
+conferir("resumo dos três atalhos é o rótulo da F1, sem remoto",
+         [valor(D.resumo, a, grupos, None) for a in (JUNTO, SPEC, MAQ)]
+         == [D.ROTULOS["junto"], D.ROTULOS["spec"], D.ROTULOS["maquina"]])
+r_spec = valor(D.resumo, SPEC_APARTE, grupos, HOST)
+conferir("resumo com a spec à parte leva o host, junto do primeiro grupo aparte",
+         r_spec == "Personalizado: a spec num repositório à parte, enviado a github.com/org/ambiente, "
+                   "os planos e o estado num repositório à parte, a configuração do agente só nesta máquina, "
+                   "as instruções no projeto")
+r_mix = valor(D.resumo, MIX, grupos, HOST)
+conferir("resumo com a spec no projeto leva 'com remoto (veja prumo ambiente estado)', sem o host",
+         "com remoto (veja `prumo ambiente estado`)" in r_mix and HOST not in r_mix
+         and r_mix.startswith("Personalizado: a spec no projeto, os planos e o estado num repositório à parte, "))
+conferir("resumo sem remoto diz 'sem remoto' (com a spec à parte e com a spec no projeto)",
+         "sem remoto" in valor(D.resumo, SPEC_APARTE, grupos, None)
+         and "sem remoto" in valor(D.resumo, MIX, grupos, None)
+         and "com remoto" not in valor(D.resumo, MIX, grupos, None))
+saidas_resumo = [r_spec, r_mix, valor(D.resumo, SPEC_APARTE, grupos, None), valor(D.resumo, MIX, grupos, None)]
+conferir("resumo sem caminho local nem credencial",
+         not any(x in r for r in saidas_resumo for x in ("/home", "$HOME", "~", "@", "://", "senha")))
+recusa_host = [erro_de(D.resumo, SPEC_APARTE, grupos, h) for h in (
+    # Montados em partes: o verificador de genérico recusa o texto inteiro, com os padrões de e-mail, pasta e segredo.
+    "https://" + "usuario" + ":" + "senha" + "@" + "github.com/org/ambiente",
+    "/" + "home" + "/dev/ambiente.git",
+    "~/ambiente.git")]
+conferir("resumo recusa o host com credencial, esquema ou caminho local", all(m for m in recusa_host))
+
+# O kit.json com aparte passa pelo destinos_validos do instalador, e o que não vale continua None.
+conferir("destinos_validos aceita o aparte, e recusa a spec à parte sem os planos à parte",
+         A.destinos_validos(dict(SPEC_APARTE)) == SPEC_APARTE
+         and A.destinos_validos(dict(TODO_APARTE)) == TODO_APARTE
+         and A.destinos_validos(dict(SPEC_APARTE, planos=D.PROJETO)) is None)
 
 print(f"destinos: {len(falhas)} falha(s)")
 sys.exit(1 if falhas else 0)

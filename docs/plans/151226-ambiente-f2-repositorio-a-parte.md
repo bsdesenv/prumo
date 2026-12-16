@@ -424,7 +424,7 @@ limite: 4
 devs: 1
 justificativa: 16 tarefas; o destino à parte e o contrato do comando abrem; a etapa 2 tem 4 tarefas disjuntas (varredura, ponte, validador, medidor) e a 4 tem outras 4 (os subcomandos e o remover); o núcleo do sobreposto é o gargalo, sozinho na etapa 3; 4 por etapa é o que a revisão aguenta com instalador, validador e medidor mexidos juntos
 
-### T-2300 — O destino à parte no modelo [pendente]
+### T-2300 — O destino à parte no modelo [concluida]
 - refs: AC-2300, AC-2318
 - depende: -
 - escreve: instalador/destinos.py, tests/destinos.test.py
