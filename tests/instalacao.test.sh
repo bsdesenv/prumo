@@ -157,7 +157,7 @@ while IFS= read -r h; do
   conferir "harness instalado verde: $h" 0 "$r"
   if [ "$r" != 0 ]; then
     if [ -s "$H/$i.out" ]; then
-      tail -5 "$H/$i.out" | sed 's/^/       /'
+      tail -40 "$H/$i.out" | sed 's/^/       /'
     else
       printf '       (saída vazia, código %s)\n' "$r"
     fi
