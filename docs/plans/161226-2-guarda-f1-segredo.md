@@ -436,7 +436,7 @@ justificativa: 11 tarefas; o leitor, os dados, os casos e o plugin abrem em para
 - verifica: test "$(grep -c '^[BP] ' tests/guarda/casos/relatorio.txt tests/guarda/casos/matriz.txt tests/guarda/casos/novos.txt tests/guarda/casos/citam-env.txt tests/guarda/casos/cego.txt | cut -d: -f2 | paste -s -d ' ' -)" = "13 410 92 49 70" && n=$(sed -n 's/^# total: \([0-9][0-9]*\).*/\1/p' tests/guarda/casos/inofensivos.txt) && test "$(grep -c '^P ' tests/guarda/casos/inofensivos.txt)" = "$n" && test "$n" -ge 1217 && test -z "$(grep -vhE '^([BPL] |  |#|$)' tests/guarda/casos/*.txt)" && python3 tests/guarda-casos.test.py
 - executor: mecanico
 
-### T-2411 — O teto do pacote [pendente]
+### T-2411 — O teto do pacote [concluida]
 - refs: AC-2414
 - depende: -
 - escreve: tests/empacotamento.test.sh
