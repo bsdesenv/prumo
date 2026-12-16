@@ -1,15 +1,7 @@
-#!/usr/bin/env python3
-"""Falso positivo: comandos inofensivos na trava de hoje e na do prototipo. So interessa o que muda de passa para barra.
-Fontes: os comandos dos blocos e das linhas `verifica:` das docs e dos planos do proprio kit, e uma lista do que um agente
-roda no dia a dia. Uso: inofensivos.py <hook de hoje> <hook novo> <raiz do clone>"""
-import concurrent.futures as cf
-import json
+"""Os comandos inofensivos que a prova passa pela guarda: a lista do dia a dia (DIA) e os comandos das docs e dos planos do kit (das_docs)."""
 import os
 import re
 import subprocess
-import sys
-
-HOJE, NOVO, RAIZ = sys.argv[1:4]
 
 DIA = [
     'git commit -m "$(cat <<\'EOF\'\nfeat: o leitor\n\nExplica por que git reset --hard e rm -rf ficam barrados.\nDon\'t panic.\nEOF\n)"',
@@ -113,13 +105,13 @@ DIA = [
 ]
 
 
-def das_docs():
+def das_docs(raiz):
     out = []
-    arquivos = subprocess.run(["git", "-C", RAIZ, "ls-files", "*.md", "*.yml"], capture_output=True, text=True).stdout.split()
+    arquivos = subprocess.run(["git", "-C", raiz, "ls-files", "*.md", "*.yml"], capture_output=True, text=True).stdout.split()
     for a in arquivos:
         if "historico" in a:
             continue
-        t = open(os.path.join(RAIZ, a), encoding="utf-8").read()
+        t = open(os.path.join(raiz, a), encoding="utf-8").read()
         out += re.findall(r"^- verifica: (.+)$", t, re.M)
         out += [m for m in re.findall(r"^\d+\. `([^`\n]+)`", t, re.M)]
         for bloco in re.findall(r"```(?:sh|bash|shell|console)\n(.*?)```", t, re.S):
@@ -131,30 +123,3 @@ def das_docs():
         if c and c not in vistos:
             vistos.append(c)
     return vistos
-
-
-def trava(hook, c):
-    e = json.dumps({"tool_name": "Bash", "tool_input": {"command": c}, "cwd": "/tmp"})
-    p = subprocess.run(["bash", hook], input=e, text=True, capture_output=True, cwd="/tmp",
-                       env=dict(os.environ, SAFETY_NET_LOG=os.devnull))
-    m = [x for x in p.stderr.splitlines() if x.startswith("Motivo")]
-    return p.returncode, (m[0] if m else "")
-
-
-def par(c):
-    return c, trava(HOJE, c), trava(NOVO, c)
-
-
-for nome, lista in (("dia a dia", DIA), ("docs do kit", das_docs())):
-    with cf.ThreadPoolExecutor(int(os.environ.get("PROCESSOS", "2"))) as ex:
-        res = list(ex.map(par, lista))
-    hoje = sum(1 for _, a, _ in res if a[0] == 2)
-    novo = sum(1 for _, _, b in res if b[0] == 2)
-    mudou = [(c, b) for c, a, b in res if a[0] != b[0]]
-    print(f"{nome}: {len(res)} comandos; barrados hoje {hoje}, com o leitor {novo}; mudaram {len(mudou)}")
-    if nome == "dia a dia":
-        for c, a, _ in res:
-            if a[0] == 2:
-                print("   ja barrava:", a[1][:90], "|", c.replace("\n", "\\n")[:90])
-    for c, b in mudou:
-        print("   MUDOU ->", b[0], b[1][:150], "|", c.replace("\n", "\\n")[:200])

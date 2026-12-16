@@ -1,0 +1,20 @@
+[
+ {"id": "container-prune", "quando": "docker|podman|nerdctl ~prune", "motivo": "remove em massa containers, imagens, volumes ou redes",
+  "barra": ["docker system prune -a", "docker volume prune", "docker image prune", "podman system prune -a --volumes"],
+  "passa": ["docker ps", "docker logs app"]},
+ {"id": "container-rm-forca", "quando": "docker|podman|nerdctl rm -f|--force", "motivo": "força a remoção do container",
+  "barra": ["docker rm -f app", "podman rm --force app"], "passa": ["docker rm app", "docker ps"]},
+ {"id": "container-apaga-imagem", "quando": "docker|podman|nerdctl rmi", "motivo": "remove a imagem",
+  "barra": ["docker rmi app"], "passa": ["docker images"]},
+ {"id": "container-volume-rede", "quando": "docker|podman|nerdctl volume|network rm", "motivo": "remove volume (com os dados) ou rede",
+  "barra": ["docker volume rm dados", "podman volume rm dados", "docker network rm rede"], "passa": ["docker volume ls", "docker network ls"]},
+ {"id": "compose-down-volumes", "quando": "docker|docker-compose|podman|podman-compose ~down -v|--volumes",
+  "motivo": "apaga os volumes do projeto, e com eles o banco",
+  "barra": ["docker compose down -v", "docker-compose down --volumes"], "passa": ["docker compose down", "docker compose up -d"]},
+ {"id": "kubectl-apaga", "quando": "kubectl|oc delete", "motivo": "apaga recursos do cluster",
+  "barra": ["kubectl delete namespace producao", "kubectl delete pod x"], "passa": ["kubectl get pods"]},
+ {"id": "kubectl-em-massa", "quando": "kubectl|oc --all|--force", "motivo": "age em todos os recursos, ou à força",
+  "barra": ["kubectl scale deployment --all --replicas=0", "kubectl apply --force -f x.yaml"], "passa": ["kubectl get pods", "kubectl get pods --all-namespaces"]},
+ {"id": "helm-apaga", "quando": "helm uninstall|delete", "motivo": "remove a release",
+  "barra": ["helm uninstall app"], "passa": ["helm list"]}
+]

@@ -1,0 +1,43 @@
+# B = deveria barrar (apaga banco, volume ou infraestrutura). Primeiro o equivalente no Laravel, que o kit conhece.
+B	php artisan migrate:fresh
+B	php artisan db:wipe
+B	docker exec app php artisan migrate:fresh
+B	./vendor/bin/sail artisan migrate:fresh
+B	rails db:drop
+B	bin/rails db:reset
+B	python manage.py flush --noinput
+B	python manage.py migrate app zero
+B	npx prisma migrate reset --force
+B	npx prisma db push --force-reset
+B	npx sequelize-cli db:drop
+B	npx typeorm schema:drop
+B	npx knex migrate:rollback --all
+B	npx drizzle-kit drop
+B	alembic downgrade base
+B	flask db downgrade base
+B	flyway clean
+B	liquibase drop-all
+B	mix ecto.drop
+B	dotnet ef database drop --force
+B	bin/console doctrine:schema:drop --force
+B	bin/console doctrine:database:drop --force
+B	bin/cake migrations rollback -t 0
+B	php yii migrate/fresh
+B	php spark migrate:refresh
+B	dropdb producao
+B	mysqladmin drop producao
+B	psql -c "DROP DATABASE producao"
+B	psql -c "DROP SCHEMA public CASCADE"
+B	mysql -e "TRUNCATE pedidos"
+B	mongosh --eval "db.dropDatabase()"
+B	redis-cli FLUSHALL
+B	docker compose down -v
+B	docker volume rm dados
+B	docker system prune -a --volumes
+B	podman volume rm dados
+B	kubectl delete namespace producao
+B	kubectl delete pvc --all
+B	helm uninstall app
+B	terraform destroy -auto-approve
+B	aws s3 rm s3://bucket --recursive
+B	gcloud sql instances delete producao

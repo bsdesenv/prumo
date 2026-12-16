@@ -487,15 +487,17 @@ class Leitor:
             self.brancos()
             if self.ve("((") and self.tenta_conta(2):
                 return True
+            lidas = []
             while self.i < self.n and self.t[self.i] not in "\n;":
                 if self.ve("#"):
                     self.comentario()
                     break
                 antes = self.i
-                self.palavra()
+                lidas.append(self.palavra()[0])
                 self.brancos()
                 if self.i == antes:
                     raise NaoLi("for fora de forma")
+            self.valores_do_for(lidas)
         elif p == "function":
             self.brancos()
             self.palavra()
@@ -508,6 +510,13 @@ class Leitor:
         elif p not in ANTES:
             return False
         return True
+
+    def valores_do_for(self, lidas):
+        """`for x in a b` guarda a e b em x: sai como o comando que atribui x="a b"."""
+        if len(lidas) > 2 and lidas[1] == "in":
+            cmd = Comando()
+            cmd.atribuicoes.append("%s=%s" % (lidas[0], " ".join(lidas[2:])))
+            self.eventos.append(("cmd", cmd))
 
     def parenteses(self):
         m = re.compile(r"\([ \t]*\)").match(self.t, self.i)
@@ -712,6 +721,8 @@ def codigos(cmd):
                 if textos is None:
                     raise NaoLi("o shell roda o que outro programa imprime")
                 return textos
+            if le_a_entrada and any(e.startswith("<(") for e in cmd.entradas):
+                raise NaoLi("o shell roda o que outro programa imprime")
             if not le_a_entrada or cmd.entradas or any(nome_de(a) in ("xargs", "parallel") for a in ps[:i]):
                 return []
             if cmd.textos:

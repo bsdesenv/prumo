@@ -1,6 +1,7 @@
 # O leitor único do shell: a trava confere o que o shell rodaria, e não o texto que foi escrito
 
-> 14/12/2026 · kit `prumo` · arquivo vivo · status: proposto · devs: 1 ·
+> 14/12/2026 · kit `prumo` · arquivo vivo · status: substituído em 16/12/2026 pelo parecer 161226-guarda-de-comandos, cuja F1 reaproveita o leitor deste plano · devs: 1 ·
+> As provas deste plano saíram com a substituição e ficam no git no commit d2fe927. A lista de inofensivos, que a prova do parecer lê, foi para `161226-guarda-de-comandos/provas/casos/`.
 > Nasce do pedido do dono em 14/12/2026: avaliar o furo do `rm` depois de aspa escapada e criar a correção, porque "esse arquivo já foi mexido diversas vezes prometendo correções e sempre temos que voltar".
 > Nota (15/12/2026): a `provas/matriz.py`, rodada de novo contra o `safety-net.sh` do desenv 380d1a7, dá 0 de 2.140 pares passando (o registro de 14/12 é 267; no commit anterior à T-2106 da F1, 434959f, a mesma matriz dá 267, então foi ela que o fechou). O furo de "O que passa hoje" já não passa no desenv, e o plano precisa ser revisto antes da aprovação. Pela decisão do dono de 15/12/2026, ele espera a F2 (`depois:`).
 > Provas em `141226-3-o-leitor-unico-do-shell/provas/`: o protótipo do leitor, os medidores e as saídas. Nada do kit foi alterado para medir.

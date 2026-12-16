@@ -1,0 +1,20 @@
+1 fixtures de hoje                  393 casos,   1 errados
+2 stacks                             42 casos,   0 errados
+3 .env: relatorio.tsv                   13 casos,   0 errados
+3 .env: citam-env.tsv                49 casos,   0 errados
+3 .env: novos.tsv                    92 casos,   0 errados
+4 matriz .env x ambiente            410 casos,   0 errados
+5 base pública, ajuste   furos  10 de 293 | barrou a mais  22 de  92 | {'variável de ambiente (fora)': 79, 'política do kit': 38}
+5 base pública, reserva  furos   8 de 261 | barrou a mais  25 de  82 | {'política do kit': 35, 'variável de ambiente (fora)': 61}
+6 exemplos das regras x lugar      2410 casos,   0 errados (88 regras)
+   (o bash -n recusou 51 dos 1268, que não são comandos: modelos com <campo> e pedaços)
+7 comandos inofensivos             1217 casos,   0 errados
+8 nah/git             eles barram 1162, nós  816 | eles passam  637, nós barramos  214
+8 nah/database        eles barram  243, nós  186 | eles passam  276, nós barramos  109
+8 nah/infrastructure  eles barram  383, nós  237 | eles passam  170, nós barramos   82
+8 nah/kubernetes      eles barram   50, nós   42 | eles passam   30, nós barramos   23
+8 nah/storage         eles barram  178, nós   68 | eles passam   80, nós barramos   22
+9 tempo npm test                                   31 ms
+9 tempo git status && git log -3                   33 ms
+9 tempo docker compose exec app test -f .env       33 ms
+fim 0
