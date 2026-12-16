@@ -3,9 +3,12 @@
 Cano, listas (`;`, `&&`, `||`, `&`), subshell, `$(...)`, `<(...)`, if/while/for/case e o texto que vira comando (sh -c, eval,
 source, trap, env -S, heredoc e cano para um shell). O que está dentro de uma palavra é do léxico (lexico.py).
 
-- eventos(texto): os comandos, na ordem em que o shell os vê, com o texto que vira comando já aberto.
-- codigos(cmd): os textos que um comando entrega a um shell.
+- eventos(texto, programas): os comandos, na ordem em que o shell os vê, com o texto que vira comando já aberto.
+- codigos(cmd, programas): os textos que um comando entrega a um shell.
 - escrito_por(cmd): o que um comando escreve na saída, ou None quando só rodando se sabe.
+
+Os nomes de programa (os shells, os que só recebem texto e os que só procuram o nome) não moram aqui: vêm em `programas`,
+as chaves `shells`, `recebe_texto` e `so_procura` do dados/programas.json. O leitor só tem a gramática.
 
 Não expande variável, não segue arquivo (`bash x.sh`) nem lê programa em outra linguagem (`python3 -c`). O que não entende
 vira NaoLi, e quem chama barra: trava que libera o que não leu parece cobertura.
@@ -21,14 +24,6 @@ ESAC = re.compile(r"esac(?![^\s;|&)<>])")
 FECHA_TESTE = re.compile(r"\]\](?![^\s;|&)<>])")
 TEMPO_P = re.compile(r"-p(?=\s)")
 ANTES = {"if", "then", "elif", "else", "fi", "while", "until", "do", "done", "{", "}", "!", "time", "coproc"}
-SHELLS = {"sh", "bash", "zsh", "dash", "ksh", "ash"}
-# Quem só recebe texto: o argumento e a entrada dele não são shell. Dentro de `echo bash -c x`, o bash é palavra.
-TEXTO = {"echo", "printf", "cat", "tee", "grep", "egrep", "fgrep", "rg", "ag", "ack", "git", "gh", "glab", "sed", "awk",
-         "gawk", "jq", "yq", "head", "tail", "less", "more", "wc", "sort", "uniq", "cut", "tr", "diff", "ls", "stat",
-         "file", "touch", "mkdir", "cp", "mv", "ln", "read", "test", "[", "export", "declare", "local", "readonly",
-         "unset", "return", "exit", "cd", "pwd", "true", "false", ":", "which", "type", "man", "whereis", "basename",
-         "dirname", "realpath", "readlink", "date", "sleep", "wait", "kill", "curl", "wget", "tar", "base64", "openssl"}
-PROCURA = {"type", "which", "whereis", "hash"}
 
 
 class Comando:
@@ -314,14 +309,15 @@ def nome_de(palavra):
     return os.path.basename(palavra)
 
 
-def so_procura(ps):
+def so_procura(ps, programas):
     """Quem só diz onde o programa está: `command -v bash`, `type sh`, `which bash`."""
     n = nome_de(ps[0])
-    return n in PROCURA or (n == "command" and len(ps) > 1 and ps[1] in ("-v", "-V"))
+    return n in programas["so_procura"] or (n == "command" and len(ps) > 1 and ps[1] in ("-v", "-V"))
 
 
-def so_texto(ps):
-    return (nome_de(ps[0]) in TEXTO and not (nome_de(ps[0]) == "git" and "foreach" in ps)) or so_procura(ps)
+def so_texto(ps, programas):
+    n = nome_de(ps[0])
+    return (n in programas["recebe_texto"] and not (n == "git" and "foreach" in ps)) or so_procura(ps, programas)
 
 
 def opcoes_do_shell(palavras, i):
@@ -390,14 +386,14 @@ def do_cano(cmd):
     return (escrito_por(cmd.cano) or []) if cmd.cano else []
 
 
-def codigos(cmd):
+def codigos(cmd, programas):
     """Os textos que este comando entrega a um shell: sh -c, eval, source, trap, env -S, heredoc, here-string e cano. O shell
     que recebe o que só rodando se sabe (`sed ... | sh`) é NaoLi. O eval e o source do que um programa imprime passam: são o
     jeito de ligar o ambiente (`eval "$(ssh-agent)"`), e estão nos limites declarados."""
     ps = cmd.palavras
     for i, p in enumerate(ps):
         n = nome_de(p)
-        if n in SHELLS and not (i and so_texto(ps)):
+        if n in programas["shells"] and not (i and so_texto(ps, programas)):
             texto, le_a_entrada, arquivo = opcoes_do_shell(ps, i)
             if texto is not None:
                 return [texto]
@@ -432,11 +428,11 @@ def codigos(cmd):
             sub.palavras = partes + ps[k + 2:]
             sub.dentro = [[] for _ in partes] + cmd.dentro[k + 2:]
             sub.entradas, sub.textos, sub.cano, sub.ha_cano = cmd.entradas, cmd.textos, cmd.cano, cmd.ha_cano
-            return [" ".join(ps[k + 1:])] + (codigos(sub) if sub.palavras else [])
+            return [" ".join(ps[k + 1:])] + (codigos(sub, programas) if sub.palavras else [])
     return []
 
 
-def eventos(texto, fundo=0):
+def eventos(texto, programas, fundo=0):
     """("(", None), (")", None) e ("cmd", Comando), na ordem em que o shell os vê; o texto que vira comando já aberto."""
     if fundo > 8:
         raise NaoLi("texto que vira comando fundo demais")
@@ -446,6 +442,6 @@ def eventos(texto, fundo=0):
     for tipo, cmd in leitor.eventos:
         out.append((tipo, cmd))
         if tipo == "cmd" and cmd.palavras:
-            for t in codigos(cmd):
-                out += [("(", None)] + eventos(t, fundo + 1) + [(")", None)]
+            for t in codigos(cmd, programas):
+                out += [("(", None)] + eventos(t, programas, fundo + 1) + [(")", None)]
     return out

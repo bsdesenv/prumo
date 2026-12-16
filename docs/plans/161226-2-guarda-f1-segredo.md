@@ -308,7 +308,7 @@ devs: 1
 depois: 151226-ambiente-f2-repositorio-a-parte
 justificativa: 11 tarefas; o leitor, os dados, os casos e o plugin abrem em paralelo; depois vem a corrente usos, segredo, entrada e trava, com o teste de código morto e de mutação ao lado da trava; a instalação e a documentação fecham
 
-### T-2400 — O leitor no pacote [pendente]
+### T-2400 — O leitor no pacote [concluida]
 - refs: AC-2400, AC-2403, AC-2407
 - depende: T-2401
 - escreve: pecas/claude/hooks/guarda/leitor/__init__.py, pecas/claude/hooks/guarda/leitor/lexico.py, pecas/claude/hooks/guarda/leitor/estrutura.py, tests/guarda-leitor.test.py

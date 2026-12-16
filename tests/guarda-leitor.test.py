@@ -15,7 +15,11 @@ sys.dont_write_bytecode = True                  # rodar o teste não pode deixar
 KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PACOTE = os.path.join(KIT, "pecas", "claude", "hooks", "guarda")
 sys.path.insert(0, PACOTE)
-from leitor import SHELLS, NaoLi, codigos, escrito_por, eventos  # noqa: E402
+import dados  # noqa: E402
+import leitor as pacote  # noqa: E402
+from leitor import NaoLi, escrito_por  # noqa: E402
+
+PROGRAMAS = dados.carregar()[0]
 
 TETO = 600
 casos = []
@@ -23,6 +27,14 @@ casos = []
 
 def conferir(nome, condicao):
     casos.append((nome, bool(condicao)))
+
+
+def eventos(texto, programas=PROGRAMAS):
+    return pacote.eventos(texto, programas)
+
+
+def codigos(cmd, programas=PROGRAMAS):
+    return pacote.codigos(cmd, programas)
 
 
 def comandos(texto):
@@ -120,7 +132,24 @@ conferir("heredoc para sh abre o corpo", comandos("sh <<EOF\ncat .env\nEOF")[-1]
 conferir("bash <(echo ...) abre o que o echo escreve", comandos("bash <(echo 'cat .env')")[-1] == ["cat", ".env"])
 conferir("echo bash -c x é só texto: nada se abre", comandos("echo bash -c 'cat .env'") == [["echo", "bash", "-c", "cat .env"]])
 conferir("bash arquivo.sh não abre nada", comandos("bash x.sh") == [["bash", "x.sh"]])
-conferir("a API de codigos e SHELLS", codigos([c for t, c in eventos("sh -c 'a'") if c][0]) == ["a"] and "bash" in SHELLS)
+conferir("a API de codigos abre o -c de cada shell", all(codigos([c for t, c in eventos("%s -c 'a'" % sh) if c][0]) == ["a"]
+                                                          for sh in ("sh", "bash", "zsh", "dash", "ksh", "ash")))
+# Os nomes vêm do argumento, não do código: sem o bash nas tabelas, `bash -c` é só um programa; e `git` como só texto
+# é o que faz `git log bash -c x` não abrir nada.
+def ultimo(texto, programas):
+    return [c.palavras for t, c in eventos(texto, programas) if t == "cmd" and c.palavras][-1]
+
+
+sem_shell = dict(PROGRAMAS, shells=["sh"])
+conferir("sem o bash em shells, bash -c nao abre nada", ultimo("bash -c 'cat .env'", PROGRAMAS) == ["cat", ".env"] and
+         ultimo("bash -c 'cat .env'", sem_shell) == ["bash", "-c", "cat .env"])
+sem_texto = dict(PROGRAMAS, recebe_texto=["git"])
+conferir("sem echo em recebe_texto, echo bash -c abre o texto", ultimo("echo bash -c 'cat .env'", PROGRAMAS) == ["echo", "bash", "-c", "cat .env"]
+         and ultimo("echo bash -c 'cat .env'", sem_texto) == ["cat", ".env"])
+so_which = dict(PROGRAMAS, recebe_texto=["git"], so_procura=["which"])
+sem_procura = dict(PROGRAMAS, recebe_texto=["git"], so_procura=["hash"])
+conferir("sem which em so_procura, which bash -c abre o texto", ultimo("which bash -c 'cat .env'", so_which) == ["which", "bash", "-c", "cat .env"]
+         and ultimo("which bash -c 'cat .env'", sem_procura) == ["cat", ".env"])
 
 # ---- o que o comando escreve
 unico = lambda texto: [c for tipo, c in eventos(texto) if c][0]  # noqa: E731
@@ -162,11 +191,13 @@ for caminho in modulos:
     conferir("%s: sem removeprefix, removesuffix nem match" % nome,
              not any(x in fonte for x in (".removeprefix(", ".removesuffix(", "\nmatch ")))
 
-import leitor  # noqa: E402
+leitor = pacote
 
 conferir("a API do pacote e so o que os usos chamam",
          sorted(n for n in dir(leitor) if not n.startswith("_") and n not in ("estrutura", "lexico")) ==
-         ["NaoLi", "SHELLS", "codigos", "escrito_por", "eventos"])
+         ["NaoLi", "codigos", "escrito_por", "eventos"])
+conferir("o leitor so tem a gramatica: nenhuma tabela de programa em codigo",
+         not any(hasattr(leitor.estrutura, n) for n in ("SHELLS", "TEXTO", "PROCURA")))
 conferir("nada do prototipo sem chamador entrou",
          not any(hasattr(leitor.estrutura, n) for n in ("limpo", "linhas", "do_comando", "main", "APAGA", "SQL", "instrucoes")))
 conferir("rodar o teste nao deixa __pycache__ no pacote",
