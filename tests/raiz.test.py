@@ -28,6 +28,7 @@ ARQUIVOS = {
     "atualizar.py": "entrada pública da atualização (bin/prumo.mjs chama pelo nome)",
     "remover.py": "entrada pública da remoção (bin/prumo.mjs chama pelo nome)",
     "problemas.py": "entrada pública dos roteiros de problema (bin/prumo.mjs chama pelo nome)",
+    "ambiente.py": "entrada pública do prumo ambiente, o sobreposto fora do git do código (bin/prumo.mjs chama pelo nome; o miolo é instalador/ambiente/)",
     "conferir-maquina.sh": "primeiro comando dos roteiros, o usuário roda pelo nome",
     "testar.sh": "roda todos os harnesses; o CI e a documentação chamam pelo nome",
     "backup.sh": "empacota a camada de IA; decisão do dono de manter na raiz",

@@ -60,9 +60,10 @@ fi
 
 cp "$PKG" "$T/kit/package.json"
 cp "$KIT/LICENSE" "$T/kit/LICENSE"
+cp "$KIT/ambiente.py" "$T/kit/ambiente.py"
 rm -rf "$T/kit/bin"
 cp -R "$KIT/bin" "$T/kit/bin"
-conferir "package.json, LICENSE e bin do working tree por cima" 0 0
+conferir "package.json, LICENSE, ambiente.py e bin do working tree por cima" 0 0
 # O gerador do histórico e o remover, também do working tree: são o que o pacote leva e o que roda nele.
 # Depois do commit o HEAD já é isto; antes, o clone ainda teria a versão anterior.
 cp "$GERADOR" "$T/kit/manutencao/gerar-historico.py"
@@ -163,7 +164,7 @@ for secao in ("pecas", "instancias"):
             sys.exit("origem ausente no clone: " + origem)
 
 # Os itens explícitos da seção 4.11; README.md, LICENSE e package.json o npm inclui sozinho.
-for nome in ("instalar.py", "atualizar.py", "remover.py", "problemas.py", "maquina.json",
+for nome in ("instalar.py", "atualizar.py", "remover.py", "problemas.py", "ambiente.py", "maquina.json",
              "conferir-maquina.sh", "COMO-REPLICAR.md", "ATUALIZAR.md", "PROBLEMAS.md",
              "docs/DOCUMENTACAO.md", "CHANGELOG.md", "README.md", "LICENSE", "package.json"):
     if not os.path.isfile(os.path.join(kit, nome)):
@@ -213,7 +214,7 @@ if [ "$r" -ne 0 ]; then
   sed -n '1,120p' "$T/diff.txt" | sed 's/^/       /'
 fi
 
-for f in instalar.py atualizar.py remover.py problemas.py maquina.json conferir-maquina.sh \
+for f in instalar.py atualizar.py remover.py problemas.py ambiente.py maquina.json conferir-maquina.sh \
   COMO-REPLICAR.md ATUALIZAR.md PROBLEMAS.md docs/DOCUMENTACAO.md CHANGELOG.md README.md LICENSE \
   package.json bin/prumo.mjs historico/pecas.json; do
   grep -qxF "$f" "$T/lista.txt"

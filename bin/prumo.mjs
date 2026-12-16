@@ -94,6 +94,7 @@ export function uso(stream = process.stdout) {
     ${negrito("atualizar")}    mostra o que mudou; --aplicar traz o que é novo
     ${negrito("remover")}      tira o que é do prumo, com backup antes
     ${negrito("problemas")}    problemas conhecidos e como resolver cada um
+    ${negrito("ambiente")}     o sobreposto: iniciar, clonar, estado, salvar, enviar, receber, remoto
     ${negrito("caminho")}      mostra onde está a pasta do kit
     ${negrito("--version")}    mostra a versão do pacote
 
@@ -111,7 +112,7 @@ export function uso(stream = process.stdout) {
 `
 }
 
-const COMANDOS = ["instalar", "atualizar", "remover", "problemas", "caminho"]
+const COMANDOS = ["instalar", "atualizar", "remover", "problemas", "ambiente", "caminho"]
 
 // A distância de edição (Levenshtein) entre duas palavras curtas.
 function distancia(a, b) {
@@ -170,7 +171,7 @@ function principal(argv) {
     process.stdout.write(`${KIT}\n`)
     return 0
   }
-  if (comando !== "instalar" && comando !== "atualizar" && comando !== "remover" && comando !== "problemas") {
+  if (comando !== "instalar" && comando !== "atualizar" && comando !== "remover" && comando !== "problemas" && comando !== "ambiente") {
     const sugestao = sugerir(comando)
     // No terminal, pergunta antes de corrigir (o clig.dev pede isso: sugerir não é trocar sozinho).
     if (sugestao && process.stdin.isTTY && process.stderr.isTTY) {
@@ -185,7 +186,7 @@ function principal(argv) {
     process.stderr.write(`prumo: comando desconhecido: ${comando}\n${dica}\n${uso(process.stderr)}`)
     return 2
   }
-  // Os quatro comandos precisam de Python; ajuda, versão e caminho saem em qualquer máquina.
+  // Os comandos do motor precisam de Python; ajuda, versão e caminho saem em qualquer máquina.
   const erro = checar({ plataforma: process.platform, node: process.version, python: versaoPython() })
   if (erro !== null) {
     if (comCor(process.stderr)) {

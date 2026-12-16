@@ -547,7 +547,7 @@ justificativa: 16 tarefas; o destino à parte e o contrato do comando abrem; a e
 - verifica: python3 tests/remover.test.py && python3 tests/remocao.test.py && python3 tests/arquitetura.test.py
 - executor: mecanico
 
-### T-2310 — A entrada `prumo ambiente` [pendente]
+### T-2310 — A entrada `prumo ambiente` [concluida]
 - refs: AC-2306
 - depende: T-2307, T-2308, T-2309
 - escreve: ambiente.py, bin/prumo.mjs, bin/prumo.test.mjs, package.json, tests/ambiente-comando.test.py, tests/raiz.test.py, tests/empacotamento.test.sh

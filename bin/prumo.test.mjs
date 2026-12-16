@@ -254,6 +254,21 @@ caso("files tem as pastas da 4.11 e as origens da raiz do manifesto", () => {
   assert.ok(files.includes("!**/__pycache__/"), "!**/__pycache__/")
 })
 
+caso("ambiente: a ajuda lista o comando; ele chega ao ambiente.py, e o uso errado sai 2", () => {
+  assert.match(rodar(SHIM, ["--help"]).stdout, /ambiente\s+o sobreposto/)
+  const proj = join(TMP, "projeto-sem-ambiente")
+  const casa = join(TMP, "casa-do-ambiente")
+  fs.mkdirSync(proj)
+  fs.mkdirSync(casa)
+  const opcoes = { cwd: proj, env: { ...process.env, HOME: casa } }
+  const estado = rodar(SHIM, ["ambiente", "estado"], opcoes)
+  assert.equal(estado.status, 0, estado.stderr)
+  assert.match(estado.stdout, /ligação: este projeto não tem ambiente/)
+  const errado = rodar(SHIM, ["ambiente", "fazer-algo"], opcoes)
+  assert.equal(errado.status, 2)
+  assert.match(errado.stderr, /uso: prumo ambiente iniciar/)
+})
+
 const total = passou + falhas.length
 if (falhas.length > 0) {
   console.log(`FALHOU: ${falhas.length} de ${total} provas`)
