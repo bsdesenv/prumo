@@ -90,7 +90,7 @@ from instalador.borda import fonte  # noqa: E402
 from instalador.borda import gravacao  # noqa: E402
 from instalador.borda.fonte import alteradas, blob, executavel, historico, sujas, texto_do_blob  # noqa: E402,F401
 from instalador.borda.migracao import VALIDADOR, base_do_hook, ler_texto, migravel_hook, migrar_features, migrar_hook, sem_devs  # noqa: E402,F401
-from instalador.borda.projeto import MEDIDOR, OCULTA, atribuicao, opencode_2, precos_do_projeto, sinais  # noqa: E402,F401
+from instalador.borda.projeto import MEDIDOR, OCULTA, atribuicao, aviso_opencode_2, opencode_2, precos_do_projeto, sinais  # noqa: E402,F401
 from instalador.borda.settings import acertar_allows, allows_devidos, hooks_devidos, hooks_orfaos, ligar_hooks, trocar_orfaos  # noqa: E402
 from instalador.nucleo.caminhos import citadas, nome  # noqa: E402,F401
 from instalador.nucleo.estado import desligada, problema_de  # noqa: E402,F401
@@ -441,9 +441,7 @@ def conferir_ambiente(a, proj, gravado, avisos, ui_mod):
     """OpenCode 2.x, atribuicao e preco dos modelos; devolve o preco que falta, ou None."""
     v2 = opencode_2(sinais(proj, gravado))
     if v2:
-        imprimir_detalhe("  ambiente  ", f"OpenCode {v2}: o kit e da linha 1.x (o safety-net.js e da API "
-                                         "de plugin da 1.x e, na 2.x, some sem erro); voltar a 1.19.5",
-                         ui_mod)
+        imprimir_detalhe("  ambiente  ", aviso_opencode_2(v2), ui_mod)
         avisos.append(v2)
     atr = atribuicao(proj, a.aplicar) if sinais(proj, gravado)["claude"] else None
     if atr and atr != "ok":

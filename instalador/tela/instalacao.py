@@ -395,10 +395,11 @@ def arquivos_agrupados(acoes, proj, completo=False):
     return linhas
 
 
-def resumo_tela(r, acoes, proj, resolvidos):
+def resumo_tela(r, acoes, proj, resolvidos, aviso_opencode):
     """O que vai acontecer, em português: agentes, extras, modelos e git, com os nomes das perguntas,
     e quantos arquivos vão ser escritos. O que ficou para depois diz "decidir depois". Os modelos
-    resolvidos (a forma que a ação modelos leva) vêm do instalar, que os calcula."""
+    resolvidos (a forma que a ação modelos leva) e o aviso do OpenCode 2.x, pronto ou None, vêm do
+    instalar, que os calcula."""
     valor = r["valor"]
     rts = valor.get("runtimes") or []
     col = max(20, ui.largura() - ui.RECUO - 10)
@@ -441,6 +442,8 @@ def resumo_tela(r, acoes, proj, resolvidos):
         linhas.append(ui.trilho(ui.fraco("nada a escrever: o projeto está em dia")))
     for aviso_modelo in modelos.avisos(resolvidos):
         linhas.append(ui.trilho(ui.aviso("! " + aviso_modelo)))
+    if aviso_opencode:
+        linhas.append(ui.trilho(ui.aviso("! " + aviso_opencode)))
     return linhas
 
 

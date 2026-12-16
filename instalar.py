@@ -19,6 +19,7 @@ KIT = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, KIT)  # o instalador/ é do kit, mesmo quando o script é chamado por link
 from instalador import acoes as acoes_mod, destinos, modelos, perguntas, problemas, respostas, terminal, ui, versao  # noqa: E402
 from instalador.borda.fonte import ler_manifesto  # noqa: E402
+from instalador.borda.projeto import aviso_opencode_2, opencode_2, sinais  # noqa: E402
 from instalador.nucleo.caminhos import caminho_mem  # noqa: E402
 # O texto que a instalação mostra mora na tela; o dica_pendencias fica aqui também, porque o teste o chama.
 from instalador.tela.instalacao import (  # noqa: E402
@@ -705,8 +706,10 @@ def _resolver_e_planejar(r, a, etapas, kit, proj, manifesto, tty, interativo, av
         return falha("instalar: " + acoes_mod.SEM_GIT_APARTE % proj, 2, "uso-invalido")
     ctx = montar_ctx(kit, proj, manifesto, r)
     acoes = planejar(ctx, etapas, motor)
-    if tela:  # a árvore suja já saiu na verificação; os avisos de modelo, no resumo
-        for linha in resumo_tela(r, acoes, proj, modelos_resolvidos(r["valor"])):
+    v2 = opencode_2(sinais(proj, r["valor"]))
+    aviso_oc = aviso_opencode_2(v2) if v2 else None
+    if tela:  # a árvore suja já saiu na verificação; os avisos de modelo e o do OpenCode, no resumo
+        for linha in resumo_tela(r, acoes, proj, modelos_resolvidos(r["valor"]), aviso_oc):
             print(linha)
         print(ui.trilho())
         return ctx, acoes, motor
@@ -716,6 +719,8 @@ def _resolver_e_planejar(r, a, etapas, kit, proj, manifesto, tty, interativo, av
         print(linha)
     for linha in modelos.avisos(modelos_resolvidos(r["valor"])):
         print(ui.aviso(linha))
+    if aviso_oc:
+        print(ui.aviso(aviso_oc))
     return ctx, acoes, motor
 
 

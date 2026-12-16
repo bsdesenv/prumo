@@ -127,9 +127,20 @@ def sh_git(p, *args_git):
     return subprocess.run(["git", "-C", p, *args_git], capture_output=True, text=True)
 
 
-def cli(kit, *args_cli):
+def cli(kit, *args_cli, env=None):
     return subprocess.run([sys.executable, os.path.join(kit, "instalar.py"), *args_cli],
-                          stdin=subprocess.DEVNULL, capture_output=True, text=True)
+                          stdin=subprocess.DEVNULL, capture_output=True, text=True, env=env)
+
+
+def opencode_falso(base, versao):
+    """Um opencode falso na frente do PATH, que diz a versão; o env para o instalar rodar com ele."""
+    pasta = os.path.join(base, "bin-" + versao)
+    os.makedirs(pasta, exist_ok=True)
+    caminho = os.path.join(pasta, "opencode")
+    with open(caminho, "w", encoding="utf-8") as f:
+        f.write(f"#!/bin/sh\necho {versao}\n")
+    os.chmod(caminho, 0o755)
+    return {**os.environ, "PATH": pasta + os.pathsep + os.environ["PATH"]}
 
 
 PERGUNTA = "\u25c6".encode("utf-8")  # o ◆ que abre cada pergunta do terminal
@@ -175,6 +186,35 @@ def cli_pty(kit, *args_cli, prazo=15, ate=PERGUNTA):
         aberto = ler()
     os.close(mestre)
     return proc.returncode, saida, lido.decode("utf-8", "replace"), morto
+
+
+def cli_tela(kit, *args_cli, env):
+    """Roda o instalar com stdin, stdout e stderr num pseudo-terminal, como o terminal de quem instala: é o
+    ramo da tela. Devolve (código, o que saiu no terminal)."""
+    mestre, escravo = os.openpty()
+    proc = subprocess.Popen([sys.executable, os.path.join(kit, "instalar.py"), *args_cli], stdin=escravo,
+                            stdout=escravo, stderr=escravo, env=env, start_new_session=True)
+    os.close(escravo)
+    lido, fim = bytearray(), time.time() + 15
+    while time.time() < fim:
+        prontos, _, _ = select.select([mestre], [], [], 0.1)
+        if prontos:
+            try:
+                bloco = os.read(mestre, 4096)
+            except OSError:  # terminal fechado: o filho saiu
+                break
+            if not bloco:
+                break
+            lido.extend(bloco)
+        elif proc.poll() is not None:
+            break
+    try:
+        proc.wait(timeout=max(0.1, fim - time.time()))
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait()
+    os.close(mestre)
+    return proc.returncode, lido.decode("utf-8", "replace")
 
 
 def foto(pasta):
@@ -496,6 +536,25 @@ def provas(base):
              and "cole no agente" not in sem.stdout and "Instalação concluída" in sem.stdout)
     conferir("--pelo-atualizar não aparece no --help: é do atualizar, não de quem instala",
              "--pelo-atualizar" not in cli(kit, "--help").stdout)
+
+    # --- OpenCode 2.x na máquina: o instalar avisa, como o atualizar, e o código de saída não muda ---
+    com_v2 = cli(kit, "--projeto", projeto(base, "opencode-2", git=True), "--runtimes", "claude,opencode",
+                 "--sem-perguntas", env=opencode_falso(base, "2.3.0"))
+    com_v1 = cli(kit, "--projeto", projeto(base, "opencode-1", git=True), "--runtimes", "claude,opencode",
+                 "--sem-perguntas", env=opencode_falso(base, "1.19.5"))
+    sem_oc = cli(kit, "--projeto", projeto(base, "opencode-2-sem-runtime", git=True), "--runtimes", "claude",
+                 "--sem-perguntas", env=opencode_falso(base, "2.3.0"))
+    conferir("instalar com OpenCode 2.x na máquina avisa como o atualizar, e o código de saída é o de sem aviso",
+             "OpenCode 2.3.0: o kit e da linha 1.x" in com_v2.stdout and com_v2.returncode == com_v1.returncode)
+    conferir("instalar com OpenCode 1.x na máquina: calado", "OpenCode 1.19.5:" not in com_v1.stdout)
+    conferir("instalar sem o OpenCode nos runtimes: calado, mesmo com a 2.x na máquina",
+             "OpenCode 2.3.0:" not in sem_oc.stdout)
+
+    # --- OpenCode 2.x no terminal: o aviso sai no resumo da tela, como os avisos de modelo ---
+    tela_v2 = cli_tela(kit, "--projeto", projeto(base, "opencode-2-tela", git=True), "--runtimes", "claude,opencode",
+                       "--sem-perguntas", env=opencode_falso(base, "2.3.0"))
+    conferir("instalar no terminal com OpenCode 2.x: o aviso sai no resumo da tela",
+             tela_v2[0] == 0 and "OpenCode 2.3.0: o kit e da linha 1.x" in tela_v2[1])
 
     # --- o resumo não promete custo e rodapé sem o Claude ---
     p_oc = projeto(base, "resumo-so-opencode", git=True)
