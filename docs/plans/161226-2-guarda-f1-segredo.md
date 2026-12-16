@@ -451,6 +451,9 @@ No fim da fase:
 
 ## Comunicados
 
+- **C-161226-1942-161226-2-guarda-f1-segredo.1 → 161226-2-guarda-f1-segredo:** @222c782 MONTAGEM verifica-impossivel-no-kit: a última checagem do `verifica` da T-2410 (`grep -v '<<' | grep -E '(^|[^\\])\\n'` vazio) proíbe `\n` sem escape em linha sem `<<`, mas o inofensivos.txt tem 64 comandos de várias linhas sem heredoc (blocos de código das docs e o `psql`, o `sqlite3` e o `# so um comentario\nls` da lista do dia a dia), que o CasosDoPortao manda gravar com `\n`; tirá-los deixa 1.169 casos, abaixo do mínimo de 1.217 que o mesmo `verifica` exige. Os seis arquivos estão gerados na árvore, sem commit; a T-2410 para até a correção do `verifica` na origem (linha 420). Plano 161226-2, T-2410 e T-2403, que lê os casos.
+- **C-161226-1942-161226-2-guarda-f1-segredo.2 → 161226-2-guarda-f1-segredo:** @222c782 MONTAGEM nova: o CasosDoPortao (Notas técnicas, linha 272) não escapa a própria barra, e a continuação do shell (`\` seguida de quebra de linha) e o texto `\n` do comando saem iguais, `\\n`; na volta, 9 casos do inofensivos.txt mudam de sentido. Falta a regra da barra (por exemplo, `\\` para a barra literal) no contrato e no `--casos` da T-2404. Plano 161226-2, T-2410, T-2403 e T-2404.
+
 ## Execução
 
 ## Conferência
