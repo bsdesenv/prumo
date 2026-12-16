@@ -129,7 +129,7 @@ Verificação:
 - **Dado** as fixtures da trava (`pecas/claude/hooks/safety-net.fixtures.txt`), que os dois testes leem
 - **Quando** entram nelas os 13 casos do relatório e as 41 formas da matriz no host
 - **Então** o `safety-net.test.sh` e o `safety-net.test.mjs` passam com eles
-- **E** os 547 casos das fixtures de hoje seguem com o mesmo veredito: os 393 de Bash passam pela guarda, e os 154 do juiz intocável e da T-2106 não chegam a ela
+- **E** os 547 casos das fixtures de hoje seguem com o mesmo veredito
 
 Verificação:
 1. `sh pecas/claude/hooks/safety-net.test.sh`
@@ -142,9 +142,9 @@ Como `quem desenvolve com o prumo`, quero ver por que um comando foi barrado e t
 #### AC-2406 — O `--explicar` e o `--casos`
 
 - **Dado** a guarda instalada
-- **Quando** o dev roda `python3 .claude/hooks/guarda --explicar "<comando>"`
+- **Quando** o dev roda `python3 .claude/hooks/guarda/guarda.py --explicar "<comando>"`
 - **Então** ela diz se barra ou passa, o motivo e o que fazer em vez disso, sem rodar o comando
-- **E** o `python3 .claude/hooks/guarda --casos <arquivo>`, com linhas `B <comando>` e `P <comando>`, mostra só o que diverge e sai 1 se houver divergência
+- **E** o `python3 .claude/hooks/guarda/guarda.py --casos <arquivo>`, com linhas `B <comando>` e `P <comando>`, mostra só o que diverge e sai 1 se houver divergência
 
 Verificação:
 1. `python3 tests/guarda-entrada.test.py` (o `--explicar`)
@@ -205,9 +205,9 @@ Verificação:
 #### AC-2413 — Rodar a guarda não deixa sobra
 
 - **Dado** a guarda instalada em `.claude/hooks/guarda/`
-- **Quando** ela roda pela trava (`python3 -I -B`) ou à mão, sem `-B` (`python3 .claude/hooks/guarda --explicar 'ls'`)
+- **Quando** ela roda pela trava (`python3 -I -B .claude/hooks/guarda/guarda.py`) ou à mão, sem `-B` (`python3 .claude/hooks/guarda/guarda.py --explicar 'ls'`)
 - **Então** nenhuma `__pycache__` aparece na pasta da guarda
-- **E** os módulos se acham pelo `import` absoluto a partir da pasta da guarda, com `-I`, nas duas versões do Python do CI
+- **E** o `guarda.py` põe a própria pasta no `sys.path` antes de importar o resto, e os módulos se acham com `-I` nas duas versões do Python do CI (do 3.11 em diante, o `-I` não põe a pasta do script)
 
 Verificação:
 1. `python3 tests/guarda-entrada.test.py` (sem __pycache__, pela trava e à mão)
@@ -260,7 +260,7 @@ Verificação:
   - O `julga(texto, pasta)` devolve o motivo ou `None`.
   - Toda citação de nome de segredo tem de ser explicada por um uso inofensivo.
   - A busca recursiva olha o disco.
-- **O contrato `ContratoEntrada` (T-2404)** mora em `guarda/__main__.py` e `guarda/adaptador.py`.
+- **O contrato `ContratoEntrada` (T-2404)** mora em `guarda/guarda.py` e `guarda/adaptador.py`.
   - Recebe na entrada padrão o JSON do hook (`tool_name`, `tool_input.command`, `cwd`).
   - Sai 0 quando passa. Sai 2 quando barra, com a mensagem no formato de hoje na saída de erro.
   - Ferramenta que não é Bash passa direto. As de arquivo seguem com a trava de hoje.
@@ -272,7 +272,7 @@ Verificação:
   - Um comando de várias linhas fica numa linha só, com `\n` no lugar de cada quebra; um `\n` que é texto do próprio comando se escreve `\\n`. Quem lê desfaz os dois escapes antes de julgar.
 - **O contrato `JsonComPasta` (T-2405)** é o JSON que o plugin do OpenCode manda à trava. Já leva `cwd` com a pasta da sessão (`safety-net.js:110`); passa a levar o `workdir` da chamada quando ele vem, resolvido a partir da pasta da sessão se for relativo.
 
-- **Como a guarda roda.** A trava chama `python3 -I -B <pasta da guarda>`. Rodar a pasta põe a própria pasta no `sys.path`, mesmo com `-I` (conferido no 3.12): os módulos se importam pelo nome absoluto (`import usos`, `from leitor import ...`), e só dentro do pacote `leitor/` vale o import relativo. O `__main__.py` liga `sys.dont_write_bytecode` antes de importar o resto, para que a chamada à mão, sem `-B`, também não deixe `__pycache__` no projeto.
+- **Como a guarda roda.** A guarda entra por um arquivo, `guarda.py`, e não pela pasta: script rodado como arquivo não gera `.pyc`, e o `__main__.py` de uma pasta é compilado pelo `runpy` antes de rodar. A trava chama `python3 -I -B .claude/hooks/guarda/guarda.py`. O `guarda.py` liga `sys.dont_write_bytecode` e põe a própria pasta no `sys.path` antes de importar o resto, porque do 3.11 em diante o `-I` não põe a pasta do script. Os módulos se importam pelo nome absoluto (`import usos`, `from leitor import ...`), e só dentro do pacote `leitor/` vale o import relativo. Conferido no 3.12: nenhuma `__pycache__` com e sem `-B`, com e sem `-I`; sem o `sys.path`, o `-I` não acha os módulos.
 
 ## Suposições
 
@@ -343,7 +343,7 @@ justificativa: 11 tarefas; o leitor, os dados, os casos e o plugin abrem em para
 ### T-2404 — A entrada, o adaptador e as ferramentas [pendente]
 - refs: AC-2403, AC-2406, AC-2409, AC-2413
 - depende: T-2403
-- escreve: pecas/claude/hooks/guarda/__main__.py, pecas/claude/hooks/guarda/adaptador.py, tests/guarda-entrada.test.py
+- escreve: pecas/claude/hooks/guarda/guarda.py, pecas/claude/hooks/guarda/adaptador.py, tests/guarda-entrada.test.py
 - possui: ContratoEntrada
 - le: ContratoSegredo
 - contexto: o contrato ContratoEntrada nas Notas técnicas; pecas/claude/hooks/safety-net.sh:27-28 (os códigos de saída) e a mensagem de bloqueio de hoje; pecas/opencode/plugins/safety-net.js:74 e :86-93 (o JSON que o plugin monta); a nota "Como a guarda roda" nas Notas técnicas
@@ -369,7 +369,7 @@ justificativa: 11 tarefas; o leitor, os dados, os casos e o plugin abrem em para
 - possui: -
 - le: ContratoEntrada, JsonComPasta, CasosDoPortao
 - contexto: pecas/claude/hooks/safety-net.sh:130-133 (sem python3 barra) e o ponto em que a ferramenta Bash começa a ser conferida; pecas/claude/hooks/safety-net.test.sh:23 (as fixtures); tests/guarda/casos/relatorio.txt e as 41 formas da matriz no host (tests/guarda/casos/matriz.txt) para as fixtures novas
-- prova: ANTES, o `cat .env` dentro de `docker exec` passa; DEPOIS, a guarda roda antes das checagens de hoje só para o Bash, barra com a mensagem dela e sai 2, os 13 casos do relatório e as 41 formas da matriz no host entram nas fixtures, convertidos de `B`/`P` para `BLOQUEIA`/`PASSA`, e passam nos dois testes, os 547 casos de hoje seguem com o mesmo veredito, e a trava chama a guarda com `python3 -I -B`
+- prova: ANTES, o `cat .env` dentro de `docker exec` passa; DEPOIS, a guarda roda antes das checagens de hoje só para o Bash, barra com a mensagem dela e sai 2, os 13 casos do relatório e as 41 formas da matriz no host entram nas fixtures, convertidos de `B`/`P` para `BLOQUEIA`/`PASSA`, e passam nos dois testes, os 547 casos de hoje seguem com o mesmo veredito, e a trava chama a guarda com `python3 -I -B .claude/hooks/guarda/guarda.py`
 - verifica: sh pecas/claude/hooks/safety-net.test.sh && node pecas/opencode/plugins/safety-net.test.mjs
 - executor: mecanico
 
@@ -380,7 +380,7 @@ justificativa: 11 tarefas; o leitor, os dados, os casos e o plugin abrem em para
 - possui: -
 - le: ContratoDados, ContratoSegredo, ContratoEntrada
 - contexto: tests/arquitetura.test.py:32 (TETO), :125-129 (arquivos_do_teto), :276-285 (regra_teto); o AC-2407 e o AC-2408
-- decidir: código não lido: como achar o nome sem uso pelo `ast` sem falso positivo (o `__main__` e o que o JSON nomeia), e como a mutação tira uma entrada sem editar o arquivo do kit
+- decidir: código não lido: como achar o nome sem uso pelo `ast` sem falso positivo (o ponto de entrada `guarda.py` e o que o JSON nomeia), e como a mutação tira uma entrada sem editar o arquivo do kit
 - prova: ANTES, o teto não cobre o pacote e não há teste de código morto nem de mutação; DEPOIS, o teto cobre `pecas/claude/hooks/guarda/`, uma função sem chamador posta de propósito faz o teste de código morto falhar, e a mutação lista zero sobreviventes
 - verifica: python3 tests/arquitetura.test.py && python3 tests/guarda-codigo-morto.test.py && python3 tests/guarda-mutacao.test.py
 - executor: pleno
@@ -416,8 +416,8 @@ justificativa: 11 tarefas; o leitor, os dados, os casos e o plugin abrem em para
 - possui: CasosDoPortao
 - le: -
 - contexto: docs/plans/161226-guarda-de-comandos/provas/casos/ (relatorio.tsv, novos.tsv, citam-env.tsv e cego.txt), docs/plans/161226-guarda-de-comandos/provas/matriz.py (as 410 formas) e docs/plans/161226-guarda-de-comandos/provas/casos/inofensivos.py (a lista do dia a dia e os comandos das docs, que a função `inofensivos()` do prova.py passa pelo `bash -n`); do cego.txt, só as linhas 2 a 83, menos as 9 a 11, que são os três `B` destrutivos da aspa escapada; o contrato CasosDoPortao nas Notas técnicas
-- prova: ANTES, os casos só existem nas provas do parecer, em três formatos; DEPOIS, os seis arquivos seguem o formato do CasosDoPortao, com os totais 13 (relatório), 410 (matriz), 92 (novos), 49 (citam `.env`) e 70 (cego: só as seções de segredo, 58 `B` e 12 `P`, mais 3 `L`; os 26 `B` destrutivos e os `P` destrutivos de nome ficam para a F2), o inofensivos.txt com o total que a prova imprimir na hora, anotado na primeira linha como `# total: N` (1.217 de manhã e 1.233 à noite em 16/12/2026: o número cresce com as docs, e a verificação não depende das provas, que saem na T-2409), e os comandos de várias linhas no escape do CasosDoPortao, sem nome de outro projeto nem caminho de máquina
-- verifica: test "$(grep -c '^[BP] ' tests/guarda/casos/relatorio.txt tests/guarda/casos/matriz.txt tests/guarda/casos/novos.txt tests/guarda/casos/citam-env.txt tests/guarda/casos/cego.txt | cut -d: -f2 | paste -s -d ' ' -)" = "13 410 92 49 70" && n=$(sed -n 's/^# total: \([0-9][0-9]*\).*/\1/p' tests/guarda/casos/inofensivos.txt) && test "$(grep -c '^P ' tests/guarda/casos/inofensivos.txt)" = "$n" && test "$n" -ge 1217
+- prova: ANTES, os casos só existem nas provas do parecer, em três formatos; DEPOIS, os seis arquivos seguem o formato do CasosDoPortao, com os totais 13 (relatório), 410 (matriz), 92 (novos), 49 (citam `.env`) e 70 (cego: só as seções de segredo, 58 `B` e 12 `P`, mais 3 `L`; os 26 `B` destrutivos e os `P` destrutivos de nome ficam para a F2), o inofensivos.txt com o total que a prova imprimir na hora, anotado na primeira linha como `# total: N` (1.217 de manhã e 1.233 à noite em 16/12/2026: o número cresce com as docs, e a verificação não depende das provas, que saem na T-2409), e cada caso decodificado pela regra do protótipo (o `\n` só é quebra de linha em comando com `<<`, `prova.py:53`) e gravado pela do CasosDoPortao: o texto `\n` do comando vira `\\n`, e a quebra de linha vira `\n` (o `printf 'A=1\n' > .env` do `cego.txt:67` fica `printf 'A=1\\n' > .env`), nos `.tsv`, no cego e na matriz, sem nome de outro projeto nem caminho de máquina
+- verifica: test "$(grep -c '^[BP] ' tests/guarda/casos/relatorio.txt tests/guarda/casos/matriz.txt tests/guarda/casos/novos.txt tests/guarda/casos/citam-env.txt tests/guarda/casos/cego.txt | cut -d: -f2 | paste -s -d ' ' -)" = "13 410 92 49 70" && n=$(sed -n 's/^# total: \([0-9][0-9]*\).*/\1/p' tests/guarda/casos/inofensivos.txt) && test "$(grep -c '^P ' tests/guarda/casos/inofensivos.txt)" = "$n" && test "$n" -ge 1217 && test -z "$(grep -hE '^[BPL] ' tests/guarda/casos/*.txt | grep -v '<<' | grep -E '(^|[^\\])\\n')\"
 - executor: mecanico
 ```
 
@@ -471,3 +471,13 @@ Ao dono: as correções do plano (MONTAGEM abaixo); a execução espera.
 MONTAGEM: a T-2410 leva o cego.txt inteiro ao portão da F1 e a T-2403 não o verifica; o `manifesto.test.py` fica fora do `escreve` da T-2408; o ANTES da T-2405 e o Contexto (linha 18) contradizem o `safety-net.js:110`; o AC-2409 não tem o caso da busca; a verificação da T-2410 e o escape `\n` do CasosDoPortao · docs/plans/161226-2-guarda-f1-segredo.md:18, 68, 183-190, 345, 402-404 · T-2403, T-2405, T-2408, T-2410
 
 Correções do autor, em 16/12/2026, para a rodada de fechamento: o cego entra no portão da F1 só com as seções de segredo (58 `B`, 12 `P` e 3 `L`; os 26 `B` destrutivos ficam para a F2), no AC-2400, na T-2403 e na T-2410; a T-2408 escreve o `manifesto.test.py`, e a entrada da guarda leva `sinal: runtime` (onze entradas); o Contexto, o AC-2404, a T-2405 e o JsonComPasta dizem que o plugin já manda o `cwd` da sessão (`safety-net.js:110`) e passa a mandar o `workdir`, que a 1.19.5 aceita; o AC-2409 e a T-2404 medem o `grep -r` em 10 mil arquivos; a T-2410 confere os totais exatos, e o CasosDoPortao define o escape `\n`. Das notas: o AC-2413 e a nota "Como a guarda roda" fixam o `-I -B`, o `import` absoluto e o `sys.dont_write_bytecode` (sem `-B`, a pasta ganha `__pycache__`, conferido no 3.12); o AC-2405 e a T-2406 dizem 547 fixtures (393 de Bash) e a conversão de `B`/`P` para `BLOQUEIA`/`PASSA`.
+
+Rodada de fechamento, em 16/12/2026, sobre o commit 6d0024b · juiz-medio · 0 BLOQUEIA, 2 CORRIGE, 1 NOTA · não fecha
+Os cinco achados da rodada de coerência fecham (o cego com 58 B, 12 P e 3 L; o manifesto na T-2408; o `cwd` do plugin; o tempo da busca; os totais da T-2410).
+Aceitos (provas reproduzidas pela sessão): na chamada sem `-B`, o `python3 -I <pasta>` cria `__pycache__` mesmo com `sys.dont_write_bytecode` ligado no `__main__.py`, porque o `runpy` compila o `__main__` antes de rodá-lo, e o AC-2413 e a nota "Como a guarda roda" prometem o contrário; o `cego.txt:67` tem `B printf 'A=1\n' > .env`, e a regra nova do escape `\n` do CasosDoPortao muda o sentido do caso copiado como está, sem a T-2410 mandar converter.
+Nota: a divisão 393 e 154 do AC-2405 está solta (vale o total 547).
+Rebatidos: nenhum. Dispensado: o Python 3.8 (já é a S-2400).
+Ao dono: as duas correções, sem segunda rodada; a execução espera.
+MONTAGEM: o AC-2413 e a nota "Como a guarda roda" prometem sem `__pycache__` na chamada sem `-B`, o que o Python não cumpre (o ponto de entrada em arquivo, `guarda/guarda.py`, ou a doc que manda `-B`); a T-2410 não manda converter o `\n` literal ao escape novo, como em `cego.txt:67` · docs/plans/161226-2-guarda-f1-segredo.md, AC-2413 e a nota "Como a guarda roda" · T-2404 e T-2410
+
+Correções do autor, segunda, em 16/12/2026: a guarda entra pelo arquivo `guarda.py`, que liga o `sys.dont_write_bytecode` e põe a própria pasta no `sys.path` antes de importar o resto (conferido no 3.12: sem `__pycache__` com e sem `-B`, com e sem `-I`; sem o `sys.path`, o `-I` não acha os módulos), no AC do `--explicar` e do `--casos`, no AC-2413, no ContratoEntrada, na nota "Como a guarda roda" e nas T-2404, T-2406 e T-2407; a T-2410 decodifica pela regra do protótipo e grava pela do CasosDoPortao, e a verificação confere que nenhuma linha sem `<<` ficou com `\n` sem escape; o AC-2405 fica só com o total de 547, sem a divisão que não estava provada.
