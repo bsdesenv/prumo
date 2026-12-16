@@ -2,6 +2,7 @@
 
 > 14/12/2026 · kit `prumo` · arquivo vivo · status: proposto · devs: 1 ·
 > Nasce do pedido do dono em 14/12/2026: avaliar o furo do `rm` depois de aspa escapada e criar a correção, porque "esse arquivo já foi mexido diversas vezes prometendo correções e sempre temos que voltar".
+> Nota (15/12/2026): a `provas/matriz.py`, rodada de novo contra o `safety-net.sh` do desenv 380d1a7, dá 0 de 2.140 pares passando (o registro de 14/12 é 267; no commit anterior à T-2106 da F1, 434959f, a mesma matriz dá 267, então foi ela que o fechou). O furo de "O que passa hoje" já não passa no desenv, e o plano precisa ser revisto antes da aprovação. Pela decisão do dono de 15/12/2026, ele espera a F2 (`depois:`).
 > Provas em `141226-3-o-leitor-unico-do-shell/provas/`: o protótipo do leitor, os medidores e as saídas. Nada do kit foi alterado para medir.
 
 pode sair: não. Nenhuma tarefa começou.
@@ -177,7 +178,7 @@ Verificação:
 ```plano
 limite: 2
 devs: 1
-depois: 141226-2-ambiente-f1-escolha-por-grupo
+depois: 151226-ambiente-f2-repositorio-a-parte
 justificativa: cinco tarefas; o leitor é o contrato e abre a fase junto da preparação dos testes; as duas travas mudam em arquivos disjuntos; 2 por etapa é o que a revisão de trava aguenta
 
 ### T-2200 — O leitor e o sorteio contra o bash [pendente]

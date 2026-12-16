@@ -62,12 +62,13 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
 | 08/12/2026 | [Nenhum termo chega ao GitHub](081226-nenhum-termo-chega-ao-github.md) | concluído em 09/12/2026 |
 | 09/12/2026 | [Auditoria arquitetural: as travas que deixam passar, o executor que morre no teto e a doc que diverge](091226-auditoria-arquitetural.md) | concluído em 10/12/2026 |
 | 09/12/2026 | [Qualidade estrutural: a instância que o atualizar não traz, a sobra do remover e uma fonte só por regra](091226-qualidade-estrutural.md) | concluído em 13/12/2026 |
-| 10/12/2026 | [Onde mora o ambiente de IA: três cenários por projeto](101226-ambiente-fora-do-repositorio.md) | decidido em 14/12/2026: aprovado; a F1 (141226-2) concluída em 15/12/2026; seguem F2, F3 e F4 |
+| 10/12/2026 | [Onde mora o ambiente de IA: três cenários por projeto](101226-ambiente-fora-do-repositorio.md) | decidido em 14/12/2026: aprovado; a F1 (141226-2) concluída em 15/12/2026; a F2 (151226) proposta; seguem F3 e F4 |
 | 10/12/2026 | [A trava que não passa calada: várias linhas, o psql, a regra que falha e a conf lida como dado](101226-2-a-conf-lida-sem-executar.md) | concluído em 11/12/2026; CI verde nas três pernas; a 1.6.1 (versão, tag e publicação) é do dono |
 | 11/12/2026 | [Parecer de consumo de 11/12/2026](111226-parecer-de-consumo.md) | decidido em 14/12/2026: melhorias 1, 2 e 3 aprovadas |
 | 14/12/2026 | [Consumo: as três melhorias aprovadas no parecer de 11/12/2026](141226-consumo-tres-melhorias.md) | arquivado em 14/12/2026: as três tarefas concluídas; os quatro itens abertos vão ao próximo parecer de consumo |
 | 14/12/2026 | [Ambiente F1: a escolha por grupo, o cenário "só nesta máquina" e a mensagem neutra](141226-2-ambiente-f1-escolha-por-grupo.md) | concluído em 15/12/2026 |
-| 14/12/2026 | [O leitor único do shell: a trava confere o que o shell rodaria, e não o texto que foi escrito](141226-3-o-leitor-unico-do-shell.md) | proposto |
+| 14/12/2026 | [O leitor único do shell: a trava confere o que o shell rodaria, e não o texto que foi escrito](141226-3-o-leitor-unico-do-shell.md) | proposto; espera a F2 (151226) e precisa ser revisto: o furo que ele mede fechou na T-2106 da F1 |
+| 15/12/2026 | [Ambiente F2: o repositório à parte, o comando `ambiente` e a ponte](151226-ambiente-f2-repositorio-a-parte.md) | proposto |
 
 ## Em andamento
 
