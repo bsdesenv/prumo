@@ -66,7 +66,8 @@ def lista_local(pasta):
 
 def gits_na_arvore(pasta):
     """Os .git que existem dentro da árvore: a prova de que nenhum .git novo entrou no projeto."""
-    return sorted(os.path.join(r, ".git") for r, dirs, arqs in os.walk(pasta) if ".git" in dirs or ".git" in arqs)
+    return sorted(os.path.join(r, ".git") for r, dirs, arqs in os.walk(os.path.realpath(pasta))
+                  if ".git" in dirs or ".git" in arqs)
 
 
 def pathspec_de(gitdir):
