@@ -502,7 +502,7 @@ justificativa: 16 tarefas; o destino à parte e o contrato do comando abrem; a e
 - verifica: python3 tests/ambiente-sobreposto.test.py
 - executor: mecanico
 
-### T-2307 — iniciar, estado, salvar e remoto [pendente]
+### T-2307 — iniciar, estado, salvar e remoto [concluida]
 - refs: AC-2306, AC-2307, AC-2310, AC-2314, AC-2316, AC-2318
 - depende: T-2303, T-2306
 - escreve: instalador/ambiente/local.py, tests/ambiente-local.test.py

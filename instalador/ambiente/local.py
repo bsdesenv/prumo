@@ -1,0 +1,400 @@
+"""O prumo ambiente no projeto: iniciar, salvar, estado e remoto, sobre o sobreposto que mora fora do git do código.
+
+Só a biblioteca padrão e o pacote ambiente. O git do sobreposto roda com --git-dir e --work-tree, e sem as
+variáveis do git do projeto, como no resto do pacote. O enviar, o receber e o clonar moram em outros arquivos.
+"""
+
+import json
+import os
+import subprocess
+import sys
+import time
+import urllib.parse
+
+from instalador import destinos as D
+from instalador.ambiente import sobreposto as S
+from instalador.ambiente import varredura as V
+from instalador.ambiente.contrato import VARIAVEIS_DO_PROJETO, ContratoAmbiente as C
+from instalador.ambiente.ponte import SHA_RE, TAREFA_RE, Ponte
+
+SUBCOMANDOS = ("iniciar", "salvar", "estado", "remoto")
+MAX_LISTA = 20
+RESPOSTAS_SIM = ("s", "sim")
+SEM_ATALHO = ("o projeto não tem grupo à parte, então não há ambiente: escolha o atalho 4 (Num repositório "
+              "à parte) no instalar ou no `atualizar --escolhas`, e rode de novo.")
+SEM_LIGACAO = "o ambiente ainda não foi iniciado: rode `prumo ambiente iniciar`."
+AVISO = ("Saída de dado: enviar o ambiente deste projeto a {host} leva a esse servidor os commits do sobreposto,\n"
+         "com a ponte e o que estiver salvo. Cada envio passa pela varredura de segredos e de termos, e o que ela\n"
+         "achar recusa. Quem escolhe o servidor é você. A URL com credencial não é impressa: para senha, use o\n"
+         "gerenciador de credenciais do git.")
+
+
+def _ambiente_limpo():
+    return {k: v for k, v in os.environ.items() if k not in VARIAVEIS_DO_PROJETO}
+
+
+def _git(gitdir, real, *args, entrada=None):
+    """O git do sobreposto, com a pasta do projeto como árvore. Devolve o CompletedProcess, em bytes."""
+    cmd = ["git", "--git-dir", gitdir, "--work-tree", real, *args]
+    return subprocess.run(cmd, env=_ambiente_limpo(), cwd=real, input=entrada, capture_output=True, check=False)
+
+
+def _git_do_projeto(real, *args):
+    return subprocess.run(["git", "-C", real, *args], env=_ambiente_limpo(), capture_output=True, check=False)
+
+
+def _txt(r):
+    return r.stdout.decode("utf-8", "replace").strip()
+
+
+def _nomes(r):
+    """Os caminhos de uma saída com -z, em bytes, sem o vazio do fim."""
+    return [n for n in r.stdout.split(b"\0") if n]
+
+
+def _ou_erro(r, motivo):
+    if r.returncode:
+        raise S.ErroSobreposto(f"{motivo}: {r.stderr.decode('utf-8', 'replace').strip()}")
+    return r
+
+
+def _tem_head(gitdir):
+    return os.path.isfile(os.path.join(gitdir, "HEAD"))
+
+
+def _ligacao(projeto):
+    """O git-dir do projeto quando ele existe de verdade; senão, None."""
+    gitdir = S.ligado(projeto)
+    return gitdir if gitdir and _tem_head(gitdir) else None
+
+
+def _linhas(caminho):
+    if not os.path.isfile(caminho):
+        return []
+    with open(caminho, encoding="utf-8", errors="replace") as f:
+        return [linha.strip() for linha in f if linha.strip()]
+
+
+def _kit_git(projeto):
+    """O bloco git do kit.json, ou {} quando não há kit, não lê ou não tem o bloco."""
+    caminho = os.path.join(projeto, S.ARQ_KIT)
+    if not os.path.isfile(caminho):
+        return {}
+    try:
+        with open(caminho, encoding="utf-8") as f:
+            dados = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    git = dados.get("git") if isinstance(dados, dict) else None
+    return git if isinstance(git, dict) else {}
+
+
+def _destinos(projeto):
+    destinos = _kit_git(projeto).get("destinos")
+    return destinos if isinstance(destinos, dict) else {}
+
+
+def _tem_aparte(destinos):
+    return any(destinos.get(grupo) == D.APARTE for grupo in D.GRUPOS_PADRAO)
+
+
+def _trailer(mensagem, chave):
+    """O valor do último trailer `chave:` da mensagem, ou ""."""
+    valor = ""
+    for linha in mensagem.splitlines():
+        if linha.startswith(chave + ":"):
+            valor = linha[len(chave) + 1:].strip()
+    return valor
+
+
+def _existe_no_codigo(real, sha):
+    return _git_do_projeto(real, "cat-file", "-e", sha + "^{commit}").returncode == 0
+
+
+def _arquivos(gitdir, real):
+    """Os arquivos do ambiente ainda não salvos, em bytes: (novos, mudados ou apagados). Pelo pathspec de
+    prumo/caminhos, com as negadas fora. Os novos saem pelo info/exclude, e não pelo .gitignore do projeto."""
+    linhas = _linhas(os.path.join(gitdir, C.ARQ_CAMINHOS))
+    permitidos = [n for n in linhas if not n.startswith("!")]
+    if not permitidos:
+        return [], []
+    spec = [*permitidos, *[":(exclude)" + n[1:] for n in linhas if n.startswith("!")]]
+    excl = os.path.join(gitdir, "info", "exclude")
+    novos = _nomes(_ou_erro(_git(gitdir, real, "ls-files", "-z", "-o", "-X", excl, "--", *spec),
+                            "não deu para listar os arquivos novos"))
+    mudados = _nomes(_ou_erro(_git(gitdir, real, "ls-files", "-z", "-m", "-d", "--", *spec),
+                              "não deu para listar os arquivos mudados"))
+    return novos, mudados
+
+
+def _adicionar(gitdir, real, opcao, nomes):
+    """Põe os caminhos no índice do sobreposto, como nomes literais vindos da lista (sem glob)."""
+    if nomes:
+        _ou_erro(_git(gitdir, real, "--literal-pathspecs", "add", opcao, "--pathspec-from-file=-",
+                      "--pathspec-file-nul", entrada=b"\0".join(nomes) + b"\0"),
+                 "não deu para pôr no índice do ambiente")
+
+
+def _ha_no_indice(gitdir, real):
+    r = _git(gitdir, real, "diff", "--cached", "--quiet")
+    if r.returncode not in (0, 1):
+        raise S.ErroSobreposto("não deu para ler o índice do ambiente")
+    return r.returncode == 1
+
+
+def _commit(gitdir, real, trailers):
+    """O commit do ambiente, com os trailers da ponte (vazios também contam). Só o gancho do sobreposto roda."""
+    hooks = os.path.join(gitdir, "hooks")
+    linhas = ["ambiente: salvar", "", *(f"{chave}: {valor}" for chave, valor in trailers.items())]
+    _ou_erro(_git(gitdir, real, "-c", f"core.hooksPath={hooks}", "commit", "-q", "-m", "\n".join(linhas)),
+             "o commit do ambiente foi recusado")
+
+
+def _salvar(real, gitdir, planos_aparte):
+    Ponte.publicar_mapa(real, planos_aparte)
+    novos, mudados = _arquivos(gitdir, real)
+    _adicionar(gitdir, real, "-f", novos)
+    _adicionar(gitdir, real, "-u", mudados)
+    if not _ha_no_indice(gitdir, real):
+        print("salvar: nada novo para salvar")
+        return C.SAIDA_FEITO
+    _commit(gitdir, real, Ponte.trailers(real))
+    print("salvar: commit feito no ambiente")
+    return C.SAIDA_FEITO
+
+
+def iniciar(projeto):
+    destinos = _destinos(projeto)
+    if not _tem_aparte(destinos):
+        print(SEM_ATALHO)
+        return C.SAIDA_RECUSADO
+    gitdir = S.criar(projeto, destinos)
+    print(f"iniciar: ambiente em {gitdir}")
+    return _salvar(projeto, gitdir, destinos.get("planos") == D.APARTE)
+
+
+def salvar(projeto):
+    destinos = _destinos(projeto)
+    if not _tem_aparte(destinos):
+        print(SEM_ATALHO)
+        return C.SAIDA_RECUSADO
+    gitdir = _ligacao(projeto)
+    if not gitdir:
+        print(SEM_LIGACAO)
+        return C.SAIDA_RECUSADO
+    return _salvar(projeto, gitdir, destinos.get("planos") == D.APARTE)
+
+
+def _estado_remoto(real, gitdir, alertas):
+    """Mostra o host do remoto de envio, e alerta quando ele não é o confirmado. Devolve se há remoto."""
+    r = _git(gitdir, real, "remote", "get-url", "--push", C.REMOTO)
+    if r.returncode:
+        print("remoto: sem remoto")
+        return False
+    host = V.host_da_url(_txt(r))
+    if V.host_confirmado(gitdir) == host:
+        print(f"remoto: {host}, confirmado")
+    else:
+        print(f"remoto: {host}, não confirmado")
+        alertas.append(f"o remoto {host} não está confirmado: o enviar recusa. Confirme com "
+                       "`prumo ambiente remoto <url>` num terminal")
+    return True
+
+
+def _data_da_busca(gitdir):
+    caminho = os.path.join(gitdir, "FETCH_HEAD")
+    if not os.path.isfile(caminho):
+        return "sem data"
+    return time.strftime("%d/%m/%Y %H:%M", time.localtime(os.path.getmtime(caminho)))
+
+
+def _estado_sincronia(real, gitdir, tem_remoto):
+    """À frente e atrás pela última busca, e o que não foi enviado."""
+    if not tem_remoto:
+        print("pela última busca: sem remoto")
+        print("não enviado: sem remoto")
+        return
+    ref = f"refs/remotes/{C.REMOTO}/{C.RAMO}"
+    r = _git(gitdir, real, "rev-list", "--left-right", "--count", f"refs/heads/{C.RAMO}...{ref}")
+    if r.returncode:
+        print("pela última busca: sem busca do remoto ainda")
+        print("não enviado: sem busca do remoto ainda")
+        return
+    a_frente, atras = (int(n) for n in _txt(r).split())
+    print(f"pela última busca ({_data_da_busca(gitdir)}): {a_frente} à frente, {atras} atrás")
+    print(f"não enviado: {a_frente} commit(s)")
+
+
+def _estado_arquivos(real, gitdir):
+    novos, mudados = _arquivos(gitdir, real)
+    print(f"sem salvar: {len(novos)} novo(s), {len(mudados)} mudado(s) ou apagado(s)")
+    nomes = [n.decode("utf-8", "replace") for n in (novos + mudados)]
+    for nome in nomes[:MAX_LISTA]:
+        print("  " + nome)
+    if len(nomes) > MAX_LISTA:
+        print(f"  mais {len(nomes) - MAX_LISTA}")
+
+
+def _mapa_do_ambiente(real):
+    """As linhas (tarefa, sha) do docs/plans/mapa-tarefas.tsv da árvore do projeto."""
+    pares = []
+    for linha in _linhas(os.path.join(real, C.MAPA_TAREFAS)):
+        partes = linha.split("\t")
+        if len(partes) == 2 and TAREFA_RE.fullmatch(partes[0]) and SHA_RE.fullmatch(partes[1]):
+            pares.append((partes[0], partes[1]))
+    return pares
+
+
+def _alertas_do_ambiente(real, gitdir):
+    """Os alertas que não dependem do remoto: hooksPath global, a ponte, o mapa, a pasta movida e o resumo."""
+    alertas = []
+    hooks = _txt(_git_do_projeto(real, "config", "--global", "--get", "core.hooksPath"))
+    if hooks:
+        alertas.append(f"core.hooksPath global ligado ({hooks}): o git sem o comando roda os ganchos dali, e "
+                       "o ambiente não os vê. O salvar e o enviar forçam os do sobreposto")
+    dono = _txt(_git(gitdir, real, "config", "--get", C.CHAVE_PROJETO))
+    if dono and dono != real:
+        alertas.append(f"o projeto mudou de pasta: o ambiente ainda aponta para {dono}. Rode "
+                       "`prumo ambiente iniciar` para religar")
+    log = _git(gitdir, real, "log", "-1", "--format=%B")
+    sha = _trailer(_txt(log), C.TRAILER_HEAD) if log.returncode == 0 else ""
+    if sha and not SHA_RE.fullmatch(sha):
+        alertas.append("a ponte do último commit do ambiente não é um sha: a linha citada do plano não é "
+                       "conferida")
+    elif sha and not _existe_no_codigo(real, sha):
+        alertas.append(f"a ponte do último commit aponta para {sha[:7]}, que não existe no código")
+    for tarefa, sha_mapa in _mapa_do_ambiente(real):
+        if not _existe_no_codigo(real, sha_mapa):
+            alertas.append(f"o mapa do ambiente liga {tarefa} a {sha_mapa[:7]}, que não existe no código")
+    kit = _kit_git(real)
+    if isinstance(kit.get("destinos"), dict):
+        try:
+            esperado = D.resumo(kit["destinos"], D.GRUPOS_PADRAO, V.host_confirmado(gitdir))
+        except D.ErroDestinos:
+            esperado = None
+        if esperado is not None and kit.get("resumo") != esperado:
+            alertas.append("o git.resumo do kit.json não bate com o ambiente: rode `prumo ambiente remoto <url>` "
+                           "ou o `atualizar --escolhas` para regravar")
+    return alertas
+
+
+def estado(projeto):
+    """Mostra a ligação, o remoto, o que não foi salvo nem enviado, os termos e os alertas. Sai sempre 0."""
+    real = os.path.realpath(projeto)
+    gitdir = S.ligado(real)
+    if not gitdir:
+        print("ligação: este projeto não tem ambiente")
+        return C.SAIDA_FEITO
+    if not _tem_head(gitdir):
+        print(f"ligação: quebrada, o sobreposto {gitdir} não existe. Rode `prumo ambiente iniciar`")
+        return C.SAIDA_FEITO
+    print(f"ligação: ok, em {gitdir}")
+    alertas = []
+    tem_remoto = _estado_remoto(real, gitdir, alertas)
+    _estado_sincronia(real, gitdir, tem_remoto)
+    _estado_arquivos(real, gitdir)
+    termos = V.termos_do_projeto(gitdir)
+    caminho_termos = os.path.join(gitdir, C.ARQ_TERMOS)
+    print(f"termos: {len(termos)} em {caminho_termos}")
+    if not termos:
+        alertas.append(f"a lista de termos está vazia ({caminho_termos}): a varredura só acha segredo. Ponha ali "
+                       "os termos do projeto")
+    aceitos = sorted(V.aceitos(gitdir))
+    print("aceitos em vigor:" if aceitos else "aceitos em vigor: nenhum")
+    for impressao in aceitos:
+        print("  " + impressao)
+    alertas += _alertas_do_ambiente(real, gitdir)
+    for alerta in alertas:
+        print("ALERTA: " + alerta)
+    return C.SAIDA_FEITO
+
+
+def _sem_host(url):
+    """A URL com `://` (que não seja file://) e sem host. host_da_url devolve 'local' para ela, como para o caminho."""
+    if "://" not in url or url.lower().startswith("file://"):
+        return False
+    try:
+        return not urllib.parse.urlsplit(url).hostname
+    except ValueError:
+        return True
+
+
+def _host_de_remoto(url, host):
+    """A URL vazia ou sem host recusa. Caminho local e file:// valem como qualquer host, com o nome 'local'."""
+    if not url or _sem_host(url):
+        return False
+    return bool(host) and host[0] not in "/.~$" and not any(c in host for c in " \t@")
+
+
+def _resposta(pergunta):
+    try:
+        return input(pergunta).strip().lower()
+    except EOFError:
+        return ""
+
+
+def _apagar_rastreio(real, gitdir):
+    r = _git(gitdir, real, "for-each-ref", "--format=%(refname)", f"refs/remotes/{C.REMOTO}/")
+    for ref in _txt(r).split():
+        _git(gitdir, real, "update-ref", "-d", ref)
+
+
+def _aplicar_remoto(real, gitdir, url, host):
+    atual = _git(gitdir, real, "remote", "get-url", C.REMOTO)
+    if atual.returncode == 0:
+        if _txt(atual) != url:
+            _apagar_rastreio(real, gitdir)
+            _ou_erro(_git(gitdir, real, "remote", "set-url", C.REMOTO, url), "não deu para trocar o remoto")
+    else:
+        _ou_erro(_git(gitdir, real, "remote", "add", C.REMOTO, url), "não deu para pôr o remoto")
+    caminho = os.path.join(gitdir, C.ARQ_REMOTO_CONFIRMADO)
+    os.makedirs(os.path.dirname(caminho), exist_ok=True)
+    with open(caminho + ".tmp", "w", encoding="utf-8", newline="\n") as f:
+        f.write(host + "\n")
+    os.replace(caminho + ".tmp", caminho)
+
+
+def remoto(projeto, url):
+    """Escolhe o servidor do ambiente, com aviso e confirmação num terminal. Sem terminal, recusa e não grava."""
+    real = os.path.realpath(projeto)
+    gitdir = _ligacao(real)
+    if not gitdir:
+        print(SEM_LIGACAO)
+        return C.SAIDA_RECUSADO
+    url = (url or "").strip()
+    host = V.host_da_url(url)
+    if not _host_de_remoto(url, host):
+        print("uso: `prumo ambiente remoto <url>`, com uma URL de servidor com host, um caminho local ou file://")
+        return C.SAIDA_USO
+    if not sys.stdin.isatty():
+        print("sem terminal: quem escolhe o remoto é o dev, com `prumo ambiente remoto <url>` num terminal. "
+              "Nada foi gravado.")
+        return C.SAIDA_RECUSADO
+    print(AVISO.format(host=host))
+    if _resposta(f"Confirmar o remoto {host}? [s/N] ") not in RESPOSTAS_SIM:
+        print("remoto não gravado.")
+        return C.SAIDA_RECUSADO
+    _aplicar_remoto(real, gitdir, url, host)
+    S.gravar_resumo(real)
+    print(f"remoto confirmado: {host}")
+    return C.SAIDA_FEITO
+
+
+def main(argv, projeto=None):
+    """O despacho dos quatro subcomandos deste módulo; argv são os argumentos depois de `prumo ambiente`."""
+    real = os.path.realpath(projeto or os.getcwd())
+    cmd, resto = (argv[0], argv[1:]) if argv else ("", [])
+    try:
+        if cmd == "iniciar" and not resto:
+            return iniciar(real)
+        if cmd == "salvar" and not resto:
+            return salvar(real)
+        if cmd == "estado" and not resto:
+            return estado(real)
+        if cmd == "remoto" and len(resto) == 1:
+            return remoto(real, resto[0])
+    except (S.ErroSobreposto, D.ErroDestinos) as erro:
+        print(f"recusado: {erro}")
+        return C.SAIDA_RECUSADO
+    print("uso: prumo ambiente iniciar | salvar | estado | remoto <url>")
+    return C.SAIDA_USO
