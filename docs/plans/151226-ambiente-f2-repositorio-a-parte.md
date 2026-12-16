@@ -435,7 +435,7 @@ justificativa: 16 tarefas; o destino à parte e o contrato do comando abrem; a e
 - verifica: python3 tests/destinos.test.py && python3 tests/igualdade-escolhas.test.py
 - executor: mecanico
 
-### T-2301 — O contrato do comando [pendente]
+### T-2301 — O contrato do comando [concluida]
 - refs: AC-2306
 - depende: -
 - escreve: instalador/ambiente/__init__.py, instalador/ambiente/contrato.py, tests/ambiente-contrato.test.py

@@ -18,6 +18,7 @@ AQUI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, AQUI)
 
 from instalador.ambiente import contrato  # noqa: E402
+from instalador.ambiente import varredura as V  # noqa: E402
 
 C = contrato.ContratoAmbiente
 
@@ -68,6 +69,10 @@ def provas(tmp, home):
     conferir("os arquivos do git-dir são prumo/caminhos, termos, aceitos e escapes",
              (C.ARQ_CAMINHOS, C.ARQ_TERMOS, C.ARQ_ACEITOS, C.ARQ_ESCAPES)
              == ("prumo/caminhos", "prumo/termos", "prumo/aceitos", "prumo/escapes"))
+    conferir("o remoto confirmado do git-dir é prumo/remoto-confirmado",
+             C.ARQ_REMOTO_CONFIRMADO == "prumo/remoto-confirmado")
+    conferir("o remoto confirmado da varredura.py é o mesmo literal do contrato",
+             V.ARQ_REMOTO_CONFIRMADO == C.ARQ_REMOTO_CONFIRMADO)
     conferir("o mapa de tarefas no ambiente é docs/plans/mapa-tarefas.tsv",
              C.MAPA_TAREFAS == "docs/plans/mapa-tarefas.tsv")
 

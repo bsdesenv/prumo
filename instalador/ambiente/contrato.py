@@ -55,6 +55,7 @@ class ContratoAmbiente:
     ARQ_TERMOS = "prumo/termos"
     ARQ_ACEITOS = "prumo/aceitos"
     ARQ_ESCAPES = "prumo/escapes"
+    ARQ_REMOTO_CONFIRMADO = "prumo/remoto-confirmado"
 
     # O mapa de tarefas dentro do ambiente, relativo à raiz do projeto.
     MAPA_TAREFAS = "docs/plans/mapa-tarefas.tsv"
