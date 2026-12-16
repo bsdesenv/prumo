@@ -235,6 +235,16 @@ conferir("resumo sem remoto diz 'sem remoto' (com a spec à parte e com a spec n
          "sem remoto" in valor(D.resumo, SPEC_APARTE, grupos, None)
          and "sem remoto" in valor(D.resumo, MIX, grupos, None)
          and "com remoto" not in valor(D.resumo, MIX, grupos, None))
+# O atalho aparte (T-2300): a frase é a do rótulo mais o remoto, e não o Personalizado.
+conferir("resumo do atalho aparte sem host diz 'Num repositório à parte, sem remoto'",
+         valor(D.resumo, D.ATALHOS["aparte"], grupos, None) == "Num repositório à parte, sem remoto")
+conferir("resumo do atalho aparte com host diz 'Num repositório à parte, enviado a github.com/org/ambiente'",
+         valor(D.resumo, D.ATALHOS["aparte"], grupos, HOST)
+         == "Num repositório à parte, enviado a github.com/org/ambiente")
+conferir("resumo do Personalizado não muda: a spec no projeto segue com a frase de Personalizado e o remoto no planos",
+         r_mix == "Personalizado: a spec no projeto, os planos e o estado num repositório à parte, "
+                  "com remoto (veja `prumo ambiente estado`), a configuração do agente num repositório à parte, "
+                  "as instruções no projeto")
 saidas_resumo = [r_spec, r_mix, valor(D.resumo, SPEC_APARTE, grupos, None), valor(D.resumo, MIX, grupos, None)]
 conferir("resumo sem caminho local nem credencial",
          not any(x in r for r in saidas_resumo for x in ("/home", "$HOME", "~", "@", "://", "senha")))

@@ -216,6 +216,8 @@ def resumo(destinos, grupos, host):
         remoto = f"enviado a {host}"
     else:
         remoto = "com remoto (veja `prumo ambiente estado`)"
+    if _atalho(destinos) == "aparte":
+        return f"{rotulo(destinos)}, {remoto}"
     return _descreve(destinos, remoto)
 
 
@@ -231,12 +233,18 @@ def _descreve(destinos, remoto=None):
     return "Personalizado: " + ", ".join(partes)
 
 
-def rotulo(destinos):
-    """O nome da tela: o do atalho que casa com os destinos, ou Personalizado com o que vai aonde."""
+def _atalho(destinos):
+    """O nome do atalho que casa com os destinos (igual ao atalho, grupo a grupo), ou None."""
     for nome, atalho in ATALHOS.items():
         if destinos == atalho:
-            return ROTULOS[nome]
-    return _descreve(destinos)
+            return nome
+    return None
+
+
+def rotulo(destinos):
+    """O nome da tela: o do atalho que casa com os destinos, ou Personalizado com o que vai aonde."""
+    nome = _atalho(destinos)
+    return ROTULOS[nome] if nome else _descreve(destinos)
 
 
 def do_legado(ignorar, versionar, trava, liberar_legado):
