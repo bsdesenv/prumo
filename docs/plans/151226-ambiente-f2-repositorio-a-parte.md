@@ -457,7 +457,7 @@ justificativa: 16 tarefas; o destino à parte e o contrato do comando abrem; a e
 - verifica: python3 tests/ambiente-varredura.test.py
 - executor: mecanico
 
-### T-2303 — A ponte e o mapa publicado [pendente]
+### T-2303 — A ponte e o mapa publicado [concluida]
 - refs: AC-2314, AC-2316
 - depende: T-2301
 - escreve: instalador/ambiente/ponte.py, tests/ambiente-ponte.test.py
