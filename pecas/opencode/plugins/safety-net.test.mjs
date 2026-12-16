@@ -34,6 +34,9 @@ process.env.SAFETY_NET_LOG = join(LOG, "safety-net.log")
 // O stub da trava-frente (abaixo) anota aqui cada chamada, com o JSON que recebeu.
 const REGISTRO = join(LOG, "trava-frente.jsonl")
 process.env.TRAVA_FRENTE_REGISTRO = REGISTRO
+// O stub do safety-net do projeto do workdir (mais abaixo) anota aqui o JSON que recebeu, com o cwd.
+const REGISTRO_WORKDIR = join(LOG, "workdir.jsonl")
+process.env.WORKDIR_REGISTRO = REGISTRO_WORKDIR
 process.on("exit", () => rmSync(LOG, { recursive: true, force: true }))
 
 const AQUI = dirname(fileURLToPath(import.meta.url))
@@ -293,6 +296,41 @@ await ponteSemBarrar("read", { filePath: DA_FRENTE_2 }, 0, "read em arquivo de o
 await ponteSemBarrar("bash", { command: "git commit --no-verify -m fixture" }, 0, "opencode-no-verify-passa")
 if (existsSync(join(RAIZ, "manutencao", "verificar-generico.sh"))) await conferir("BLOQUEIA", [{ tool: "bash" }, { args: { command: "git commit --no-verify -m fixture" } }], "opencode-no-verify recusado na raiz do kit pelo safety-net de verdade")
 else await conferir("PASSA", [{ tool: "bash" }, { args: { command: "git commit --no-verify -m fixture" } }], "opencode-no-verify-passa no safety-net de verdade, fora da copia do kit")
+
+// O cwd que vai ao safety-net num bash: a pasta da sessao, ou o workdir da chamada (relativo resolvido a
+// partir dela), como o Claude Code manda. O stub anota o JSON que recebeu, e o teste confere o cwd.
+const STUB_SAFETY_NET = `python3 -c 'import json, os, sys; open(os.environ["WORKDIR_REGISTRO"], "a").write(json.dumps(json.load(sys.stdin)) + "\\n")'
+exit 0
+`
+const WORKDIR = mkdtempSync(join(tmpdir(), "safety-net-workdir."))
+process.on("exit", () => rmSync(WORKDIR, { recursive: true, force: true }))
+mkdirSync(join(WORKDIR, ".claude", "hooks"), { recursive: true })
+writeFileSync(join(WORKDIR, ".claude", "hooks", "safety-net.sh"), STUB_SAFETY_NET)
+const workdir = await SafetyNet({ directory: WORKDIR })
+const registrosWorkdir = () => existsSync(REGISTRO_WORKDIR)
+  ? readFileSync(REGISTRO_WORKDIR, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l))
+  : []
+async function cwdDoBash(args, esperado, rotulo) {
+  const antes = registrosWorkdir().length
+  let erro = null
+  try {
+    await workdir["tool.execute.before"]({ tool: "bash" }, { args })
+  } catch (e) {
+    erro = e
+  }
+  const novos = registrosWorkdir().slice(antes)
+  if (erro === null && novos.length === 1 && novos[0].cwd === esperado) {
+    passou++
+  } else {
+    falhou++
+    falhas.push(`  esperado cwd ${esperado}, veio ${erro ? erro.message : novos.map((n) => n.cwd).join(", ") || "nenhum"}: ${rotulo}`)
+  }
+}
+await cwdDoBash({ command: "ls" }, WORKDIR, "bash sem workdir manda a pasta da sessao")
+await cwdDoBash({ command: "ls", workdir: join(WORKDIR, "sub") }, join(WORKDIR, "sub"), "bash com workdir absoluto manda o workdir")
+await cwdDoBash({ command: "ls", workdir: "sub" }, join(WORKDIR, "sub"), "bash com workdir relativo manda o workdir resolvido a partir da sessao")
+// O cat de arquivo que o workdir leva para dentro de vendor barra, como o cd backend/vendor && cat a.php barra hoje.
+await conferir("BLOQUEIA", [{ tool: "bash" }, { args: { command: "cat a.php", workdir: "backend/vendor" } }], "cat a.php com workdir backend/vendor barra")
 
 // Trava que falha barra, nos dois caminhos (safety-net e trava-pleno): script que nao existe, saida
 // diferente de 0 e 2, JSON quebrado e programa ausente lancam, com o motivo; saida 0 e texto solto

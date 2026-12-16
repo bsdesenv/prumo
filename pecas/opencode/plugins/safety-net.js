@@ -34,7 +34,7 @@
 
 import { spawn } from "node:child_process"
 import { existsSync } from "node:fs"
-import { basename, join } from "node:path"
+import { basename, join, resolve } from "node:path"
 
 const EXIT_BLOQUEIA = 2
 
@@ -83,10 +83,13 @@ export const SafetyNet = async ({ directory }) => {
   const passarPelaTravaPrincipal = async (input, output) => {
     let payload
     let hook = ["bash", script]
+    // A pasta em que o comando roda: a da sessao, ou o workdir do bash (relativo, a partir dela).
+    let pasta = directory
     if (input.tool === "bash") {
       const comando = output.args?.command
       if (!comando) return
       payload = { tool_name: "Bash", tool_input: { command: comando } }
+      if (output.args.workdir) pasta = resolve(directory, output.args.workdir)
     } else if (ARQUIVO[input.tool]) {
       payload = { tool_name: ARQUIVO[input.tool], tool_input: output.args ?? {} }
     } else if (input.tool === "task") {
@@ -105,9 +108,9 @@ export const SafetyNet = async ({ directory }) => {
     }
 
     // Mesmo formato que o hook PreToolUse do Claude Code entrega, para os dois
-    // runtimes exercitarem exatamente o mesmo caminho de codigo. O cwd resolve
-    // caminho relativo contra a raiz do projeto.
-    const { codigo, stderr, stdout } = await rodarHook(...hook, { ...payload, cwd: directory })
+    // runtimes exercitarem exatamente o mesmo caminho de codigo. O cwd e a pasta
+    // do comando, como no Claude Code; o hook resolve caminho relativo contra ela.
+    const { codigo, stderr, stdout } = await rodarHook(...hook, { ...payload, cwd: pasta })
 
     if (codigo === EXIT_BLOQUEIA) {
       throw new Error(stderr.trim() || `safety-net: bloqueado: ${input.tool}`)

@@ -351,7 +351,7 @@ justificativa: 11 tarefas; o leitor, os dados, os casos e o plugin abrem em para
 - verifica: python3 tests/guarda-entrada.test.py
 - executor: mecanico
 
-### T-2405 — O plugin manda a pasta do comando [pendente]
+### T-2405 — O plugin manda a pasta do comando [concluida]
 - refs: AC-2404
 - depende: -
 - escreve: pecas/opencode/plugins/safety-net.js, pecas/opencode/plugins/safety-net.test.mjs
