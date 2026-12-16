@@ -524,7 +524,7 @@ justificativa: 16 tarefas; o destino à parte e o contrato do comando abrem; a e
 - verifica: python3 tests/ambiente-troca.test.py
 - executor: mecanico
 
-### T-2309 — clonar [pendente]
+### T-2309 — clonar [concluida]
 - refs: AC-2309, AC-2318
 - depende: T-2303, T-2306
 - escreve: instalador/ambiente/clonar.py, tests/ambiente-clonar.test.py

@@ -1,0 +1,357 @@
+"""O clonar do prumo ambiente (AC-2309, AC-2318): traz o ambiente de um servidor para o projeto, sem pisar em nada.
+
+Roda na raiz do projeto do segundo dev ou da segunda máquina. Clona sem árvore para o git-dir do sobreposto,
+lê a ponte do último commit e confere tudo antes de escrever no projeto: a origem do código, o que o servidor
+traz (só o que o kit.json recebido deixa entrar) e os arquivos que o projeto já tem (o diferente recusa, o
+igual passa). Só então põe a árvore (read-tree e checkout-index sem -f, só dos que faltam), liga os dois
+lados, aplica o exclude e a trava do projeto pelo planejar do instalador (o mesmo que o instalar usa, com as
+respostas lidas do kit.json recebido, sem perguntar), grava o host de onde clonou e regrava o git.resumo.
+
+Em toda recusa, o que o clonar criou sai: o git-dir, a ligação e os arquivos que ele pôs. O que já existia
+(um sobreposto de antes, um arquivo do projeto) nunca é tocado. O sha da ponte só entra em comando depois de
+casar com ^[0-9a-f]{7,40}$, e a URL nunca é impressa.
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+from instalador import acoes as acoes_mod
+from instalador import destinos as D
+from instalador import git as git_do_kit
+from instalador import respostas
+from instalador.ambiente import sobreposto as S
+from instalador.ambiente.contrato import ContratoAmbiente, VARIAVEIS_DO_PROJETO
+from instalador.ambiente.ponte import SHA_RE, Ponte
+from instalador.ambiente.varredura import host_da_url
+from instalador.borda.fonte import ler_manifesto
+
+C = ContratoAmbiente
+KIT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ARQ_KIT_GIT = "spec/_fontes/kit.json"  # a grafia do git, que não segue o separador do sistema
+REF_LOCAL = "refs/heads/" + C.RAMO
+REF_REMOTA = f"refs/remotes/{C.REMOTO}/{C.RAMO}"
+LOTE = 200  # caminhos por checkout-index: a linha de comando não cresce com o ambiente
+LISTADOS = 20
+
+
+class _Recusa(Exception):
+    """A recusa, com o código de saída e o motivo. Quem a levanta já sabe que nada fica pela metade."""
+
+    def __init__(self, codigo, texto):
+        super().__init__(texto)
+        self.codigo = codigo
+        self.texto = texto
+
+
+def _limpo(texto):
+    """O texto que veio do servidor, sem caracteres de controle e com limite, para imprimir."""
+    return "".join(c for c in str(texto) if c.isprintable())[:200]
+
+
+def _env_limpo():
+    return {k: v for k, v in os.environ.items() if k not in VARIAVEIS_DO_PROJETO}
+
+
+def _git_do_projeto(projeto, *args):
+    return subprocess.run(["git", "-C", projeto, *args], env=_env_limpo(), capture_output=True, text=True,
+                          check=False)
+
+
+class _Clonagem:
+    """Uma execução do clonar. O estado é o que ela criou, para a recusa desfazer."""
+
+    def __init__(self, projeto, url, saida, erro):
+        self.projeto, self.url, self.saida, self.erro = projeto, url, saida, erro
+        self.real = os.path.realpath(projeto)
+        self.gitdir = os.path.join(C.BASE, C.nome_do_sobreposto(projeto))
+        self.criou_gitdir = False
+        self.ligou = False
+        self.escritos = []
+        self.pastas_novas = []
+
+    def dizer(self, texto):
+        print(texto, file=self.saida)
+
+    def avisar(self, texto):
+        print("aviso: " + texto, file=self.saida)
+
+    def sob(self, *args):
+        """O git do sobreposto, na raiz do projeto (o caminho de um pathspec vale a partir dela)."""
+        return C.git_sobreposto(self.gitdir, self.real, "-C", self.real, "-c", "core.bare=false", *args)
+
+    def sem_url(self, texto):
+        """O texto de uma saída do git sem a URL: ela pode levar credencial e nunca é impressa."""
+        return (texto or "").replace(self.url, "<url>").strip()
+
+    def exigir(self, r, motivo, codigo=C.SAIDA_RECUSADO):
+        if r.returncode:
+            raise _Recusa(codigo, f"{motivo}: {self.sem_url(r.stderr)}")
+
+    # ---------------------------------------------------------------- o que se confere antes de escrever
+
+    def preparar(self):
+        r = _git_do_projeto(self.real, "rev-parse", "--show-toplevel")
+        if r.returncode or os.path.realpath(r.stdout.strip()) != self.real:
+            raise _Recusa(C.SAIDA_RECUSADO, f"{self.real} não é a raiz de um repositório git: rode o clonar na "
+                          "raiz do projeto clonado da forja")
+        if S.ligado(self.real):
+            raise _Recusa(C.SAIDA_RECUSADO, "este projeto já tem o sobreposto ligado: rode `prumo ambiente "
+                          "estado` para ver a situação; o clonar não troca um ambiente que já existe")
+        if os.path.lexists(self.gitdir):
+            raise _Recusa(C.SAIDA_RECUSADO, f"já existe um sobreposto deste projeto, desligado, em {self.gitdir}: "
+                          "`prumo ambiente iniciar` o liga de novo, e o clonar não o sobrescreve; para "
+                          "clonar do servidor, apague essa pasta à mão")
+
+    def buscar(self):
+        """init, remoto e fetch no git-dir novo, sem árvore. Servidor que não responde sai 4."""
+        os.makedirs(C.BASE, exist_ok=True)
+        self.criou_gitdir = True
+        r = subprocess.run(["git", "init", "--bare", "-q", self.gitdir], env=_env_limpo(), capture_output=True,
+                           text=True, check=False)
+        self.exigir(r, "não deu para criar o sobreposto")
+        self.exigir(self.sob("symbolic-ref", "HEAD", REF_LOCAL), "não deu para pôr o ramo no sobreposto")
+        self.exigir(self.sob("remote", "add", C.REMOTO, self.url), "não deu para gravar o servidor")
+        r = self.sob("fetch", "-q", "--no-tags", C.REMOTO)
+        self.exigir(r, "o servidor não respondeu", C.SAIDA_SERVIDOR_FORA)
+        topo = self.sob("rev-parse", "--verify", "-q", REF_REMOTA + "^{commit}")
+        if topo.returncode or not topo.stdout.strip():
+            raise _Recusa(C.SAIDA_RECUSADO, f"o servidor respondeu, mas não tem o ramo {C.RAMO}: não é um "
+                          "ambiente do prumo")
+        self.exigir(self.sob("update-ref", REF_LOCAL, topo.stdout.strip()), "não deu para criar o ramo local")
+        self.exigir(self.sob("branch", "-q", f"--set-upstream-to={C.REMOTO}/{C.RAMO}", C.RAMO),
+                    "não deu para ligar o ramo ao servidor")
+
+    def trailer(self, chave):
+        r = self.sob("log", "-1", REF_LOCAL, f"--format=%(trailers:key={chave},valueonly)")
+        linhas = [x.strip() for x in r.stdout.splitlines() if x.strip()] if r.returncode == 0 else []
+        return linhas[0] if linhas else ""
+
+    def conferir_ponte(self):
+        """A origem do código: as duas existindo e diferindo recusa; faltando uma, só avisa. O sha da ponte só
+        vale se casa o formato, e nunca entra em comando antes disso."""
+        gravada, atual = self.trailer(C.TRAILER_ORIGEM), Ponte.codigo_origem(self.real)
+        if gravada and atual and gravada != atual:
+            raise _Recusa(C.SAIDA_RECUSADO, f"o ambiente é do código em {_limpo(gravada)}, e o origin deste "
+                          f"projeto é {atual}: não é o mesmo projeto")
+        if not gravada or not atual:
+            lado = "o ambiente não grava" if not gravada else "este projeto não tem"
+            self.avisar(f"não deu para conferir que o ambiente é deste projeto: {lado} a origem do código; segue")
+        head = self.trailer(C.TRAILER_HEAD)
+        if not head:
+            return
+        if not SHA_RE.fullmatch(head):
+            self.avisar("a ponte do último commit do ambiente (Codigo-HEAD) não é um sha: ignorada")
+        elif _git_do_projeto(self.real, "cat-file", "-e", f"{head}^{{commit}}").returncode:
+            self.avisar(f"o commit {head[:12]} do código, que o ambiente registra, não existe aqui: "
+                        "baixe o código (`git fetch`) para conferir")
+
+    def kit_recebido(self):
+        """(destinos, trava, grupos) do kit.json que chega: o do ambiente, ou o do projeto quando a spec fica no
+        projeto. Sem grupo à parte, não é um ambiente do prumo."""
+        r = self.sob("cat-file", "-p", f"{REF_LOCAL}:{ARQ_KIT_GIT}")
+        bruto = r.stdout if r.returncode == 0 else None
+        caminho = os.path.join(self.real, ARQ_KIT_GIT)
+        if bruto is None and os.path.isfile(caminho):
+            with open(caminho, encoding="utf-8", errors="replace") as f:
+                bruto = f.read()
+        if bruto is None:
+            raise _Recusa(C.SAIDA_RECUSADO, "sem spec/_fontes/kit.json no servidor nem no projeto: não é um "
+                          "ambiente do prumo")
+        try:
+            dados = json.loads(bruto)
+        except ValueError:
+            dados = None
+        git = dados.get("git") if isinstance(dados, dict) else None
+        destinos = acoes_mod.destinos_validos(git.get("destinos")) if isinstance(git, dict) else None
+        if destinos is None:
+            raise _Recusa(C.SAIDA_RECUSADO, "o kit.json recebido não tem git.destinos válidos: não é um "
+                          "ambiente do prumo")
+        if D.APARTE not in destinos.values():
+            raise _Recusa(C.SAIDA_RECUSADO, "o kit.json recebido não tem nenhum grupo à parte: não é um "
+                          "ambiente do prumo")
+        trava = git.get("trava") if isinstance(git.get("trava"), bool) else None
+        manifesto = ler_manifesto(KIT) or {}
+        return destinos, trava, manifesto.get("grupos") or D.GRUPOS_PADRAO
+
+    def entradas(self, destinos, grupos):
+        """As entradas (modo, sha, caminho) da árvore, já no índice. Arquivo fora do que o ambiente pode ter
+        (a lista de prumo/caminhos do kit.json recebido) recusa: o servidor não põe código no projeto."""
+        self.exigir(self.sob("read-tree", REF_LOCAL), "não deu para ler a árvore do ambiente")
+        r = self.sob("ls-files", "-z", "--stage")
+        self.exigir(r, "não deu para listar a árvore do ambiente")
+        todas = []
+        for registro in filter(None, r.stdout.split("\0")):
+            meta, caminho = registro.split("\t", 1)
+            modo, sha, _ = meta.split()
+            todas.append((modo, sha, caminho))
+        pathspec = [":(literal)" + c if not c.startswith("!") else ":(exclude,glob)" + c[1:]
+                    for c in D.caminhos_aparte(destinos, grupos)]
+        dentro = self.sob("ls-files", "-z", "--", *pathspec)
+        self.exigir(dentro, "não deu para conferir os caminhos do ambiente")
+        permitidos = set(dentro.stdout.split("\0"))
+        fora = [c for _, _, c in todas if c not in permitidos]
+        if fora:
+            raise _Recusa(C.SAIDA_RECUSADO, "o servidor traz arquivo que o ambiente não pode ter (fora do que o "
+                          "kit.json recebido manda ao repositório à parte):\n" + self.lista(fora))
+        return todas
+
+    def lista(self, caminhos):
+        linhas = [f"  {_limpo(c)}" for c in caminhos[:LISTADOS]]
+        if len(caminhos) > LISTADOS:
+            linhas.append(f"  e mais {len(caminhos) - LISTADOS}")
+        return "\n".join(linhas)
+
+    def igual(self, modo, sha, destino):
+        """O arquivo do projeto tem o conteúdo que o ambiente traz."""
+        if modo == "160000":
+            return os.path.isdir(destino)
+        if modo == "120000":
+            blob = self.sob("cat-file", "blob", sha)
+            return os.path.islink(destino) and blob.returncode == 0 and os.readlink(destino) == blob.stdout
+        if os.path.islink(destino) or not os.path.isfile(destino):
+            return False
+        r = self.sob("hash-object", "--no-filters", "--", destino)
+        return r.returncode == 0 and r.stdout.strip() == sha
+
+    def separar(self, todas):
+        """(faltam, iguais): o que o checkout vai escrever e o que já está igual no projeto. O que existe e
+        difere recusa, com a lista."""
+        faltam, iguais, diferem = [], [], []
+        for modo, sha, caminho in todas:
+            destino = os.path.join(self.real, caminho)
+            pai = os.path.dirname(destino)
+            while pai != self.real and not os.path.lexists(pai):
+                pai = os.path.dirname(pai)
+            if pai != self.real and not os.path.isdir(pai):
+                diferem.append(caminho)  # um arquivo no lugar da pasta
+            elif not os.path.lexists(destino):
+                faltam.append(caminho)
+            elif self.igual(modo, sha, destino):
+                iguais.append(caminho)
+            else:
+                diferem.append(caminho)
+        if diferem:
+            raise _Recusa(C.SAIDA_RECUSADO, "o projeto já tem arquivo do ambiente com conteúdo diferente, e o "
+                          "clonar não o sobrescreve (mova-o, ou iguale-o ao do ambiente, e rode de novo):\n"
+                          + self.lista(diferem))
+        return faltam, iguais
+
+    # ---------------------------------------------------------------- o que se escreve
+
+    def por_a_arvore(self, faltam):
+        """checkout-index sem -f, só dos que faltam: o que existe fica como está, mesmo numa corrida."""
+        for caminho in faltam:
+            pai = os.path.dirname(os.path.join(self.real, caminho))
+            novas = []
+            while pai != self.real and not os.path.lexists(pai):
+                novas.append(pai)
+                pai = os.path.dirname(pai)
+            self.pastas_novas.extend(novas)
+        self.escritos.extend(os.path.join(self.real, c) for c in faltam)
+        for i in range(0, len(faltam), LOTE):
+            lote = faltam[i:i + LOTE]
+            self.exigir(self.sob("checkout-index", "-u", "--", *lote), "não deu para pôr os arquivos do ambiente")
+        self.sob("update-index", "-q", "--refresh")  # os iguais, que o checkout não tocou, saem do "mudado"
+
+    def ligar(self, destinos, grupos):
+        self.ligou = True
+        try:
+            gitdir = S.criar(self.real, destinos, grupos)
+        except (S.ErroSobreposto, D.ErroDestinos) as e:
+            raise _Recusa(C.SAIDA_RECUSADO, str(e)) from e
+        if gitdir != self.gitdir:
+            raise _Recusa(C.SAIDA_RECUSADO, "a ligação apontou para outro git-dir que o clonado")
+
+    def aplicar_no_projeto(self, destinos, trava, grupos):
+        """O exclude e a trava do projeto, pelo planejar do instalador, com as respostas do kit.json recebido.
+        Sem pergunta, e só estas duas etapas. O que o planejar deixa como pendência vira aviso."""
+        manifesto = dict(ler_manifesto(KIT) or {})
+        if not isinstance(manifesto.get("ignorar"), dict):
+            manifesto["ignorar"] = {"time": [], "escolha": []}
+        manifesto["grupos"] = grupos
+        ctx = {"kit": KIT, "proj": self.real, "manifesto": manifesto, "git": respostas.raiz_git(self.real),
+               "respostas": {"valor": {"destinos": destinos, "trava": trava}, "origem": {}}}
+        acoes = git_do_kit.planejar(ctx, "ignorar")[0] + git_do_kit.planejar(ctx, "trava")[0]
+        feito = acoes_mod.executar(acoes, self.real)
+        if feito["falhou"]:
+            raise _Recusa(C.SAIDA_RECUSADO, "não deu para aplicar o exclude e a trava no projeto: "
+                          + "; ".join(f["texto"] for f in feito["falhou"]))
+        for etapa in ("ignorar", "trava"):  # as pendências valem as da segunda chamada, como no instalar
+            for pend in git_do_kit.planejar(ctx, etapa)[1]:
+                self.avisar(pend["texto"])
+
+    def gravar_host(self):
+        """O host de onde clonou, numa linha só: o sobreposto e a varredura leem esse arquivo."""
+        caminho = os.path.join(self.gitdir, C.ARQ_REMOTO_CONFIRMADO)
+        os.makedirs(os.path.dirname(caminho), exist_ok=True)
+        host = host_da_url(self.url)
+        with open(caminho, "w", encoding="utf-8", newline="\n") as f:
+            f.write(host + "\n")
+        return host
+
+    # ---------------------------------------------------------------- recusa e fim
+
+    def desfazer(self):
+        """Tira o que o clonar criou: os arquivos, as pastas novas, a ligação e o git-dir."""
+        if self.ligou:
+            try:
+                S.desligar(self.real)
+            except S.ErroSobreposto:
+                pass
+        for caminho in self.escritos:
+            if os.path.isfile(caminho) or os.path.islink(caminho):
+                os.remove(caminho)
+        for pasta in sorted(set(self.pastas_novas), key=len, reverse=True):
+            try:
+                os.rmdir(pasta)
+            except OSError:
+                pass
+        if self.criou_gitdir:
+            shutil.rmtree(self.gitdir, ignore_errors=True)
+
+    def executar(self):
+        try:
+            self.preparar()
+            self.buscar()
+            self.conferir_ponte()
+            destinos, trava, grupos = self.kit_recebido()
+            faltam, iguais = self.separar(self.entradas(destinos, grupos))
+            self.por_a_arvore(faltam)
+            self.ligar(destinos, grupos)
+            host = self.gravar_host()
+            S.gravar_resumo(self.real)
+            self.aplicar_no_projeto(destinos, trava, grupos)  # por último: a trava num caminho que sumiu desligaria os hooks
+        except _Recusa as r:
+            self.desfazer()
+            print("recusado: " + r.texto, file=self.erro)
+            return r.codigo
+        except (S.ErroSobreposto, D.ErroDestinos, OSError) as e:
+            self.desfazer()
+            print(f"recusado: {_limpo(e)}", file=self.erro)
+            return C.SAIDA_RECUSADO
+        self.dizer(f"ambiente clonado de {host}: {len(faltam)} arquivo(s) novo(s), {len(iguais)} já igual(is); "
+                   f"sobreposto ligado em {self.gitdir}")
+        return C.SAIDA_FEITO
+
+
+class AmbienteClonar:
+    """O subcomando clonar do prumo ambiente."""
+
+    @staticmethod
+    def clonar(projeto, url, saida=None, erro=None):
+        """Clona o ambiente de url para o projeto e devolve o código de saída: 0 feito, 1 recusado, 2 uso
+        inválido, 4 servidor fora. A saída e o erro padrão são os do processo no momento da chamada."""
+        saida, erro = saida or sys.stdout, erro or sys.stderr
+        url = (url or "").strip()
+        if not url or url.startswith("-"):
+            print("uso: prumo ambiente clonar <url do servidor do ambiente>", file=erro)
+            return C.SAIDA_USO
+        if os.path.isdir(url):  # um servidor local dado por caminho relativo vale de qualquer pasta
+            url = os.path.realpath(url)
+        return _Clonagem(projeto, url, saida, erro).executar()
+
+
+clonar = AmbienteClonar.clonar
