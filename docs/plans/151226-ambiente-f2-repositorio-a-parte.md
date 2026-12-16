@@ -70,11 +70,11 @@ Tomadas pela sessão em 15/12/2026 (delegadas, de baixo risco), com o desenho do
   - **as fixtures** montam o segredo falso em tempo de execução, por concatenação. Assim o repositório público do kit nunca guarda um literal que a proteção de push do GitHub barraria.
 - **O aviso de cada envio** diz o host normalizado da URL de envio efetiva (`get-url --push`), quantos commits vão, os aceitos em vigor, os arquivos (até 20, depois "mais N") e os metadados da ponte que vão junto: o host, o grupo e o projeto do código, e a integração. É aviso, não pergunta. O consentimento é a escolha do remoto, e o envio automático da F4 não pode parar esperando resposta.
 - **A ponte** vai em três trailers em cada commit do `salvar`: `Codigo-HEAD`, `Codigo-Origem` e `Codigo-Integracao`.
-  - Vazios, eles querem dizer "sem código ainda" (projeto sem commit ou sem `origin`), e o `salvar` não falha por isso.
+  - Vazios, eles querem dizer "sem código ainda", e o `salvar` não falha por isso. Cada trailer vale pelo que tem: o `Codigo-HEAD` vem do commit e fica vazio só no projeto sem commit; o `Codigo-Origem` fica vazio sem `origin`; a `Codigo-Integracao` fica vazia sem `origin` ou sem a linha `integracao:`. Projeto com commit e sem `origin` grava o `Codigo-HEAD` e deixa os outros dois vazios, e a linha citada da T-2304 já se mede por ele.
   - O `origin` se normaliza para `host/caminho`, sem usuário, senha, porta, consulta nem `.git`. A URL `https` com usuário e senha embutidos, porta e consulta, a `ssh://` com usuário e porta, e a forma `git@h:g/p.git` viram todas `h/g/p`. Um caminho local fica como o caminho real.
   - A integração é a linha `integracao:` do `spec/convencoes.md`, a mesma que o `pecas/scripts/frentes/comum.sh:15-18` lê.
 - **A linha citada pela ponte.** Vale para o plano fora do git do código e rastreado no sobreposto ligado. A base é o `Codigo-HEAD` do último commit do sobreposto que tocou o plano, e a comparação é `git diff <base>..HEAD -- <arquivo>` no código, como hoje. Sem `Codigo-HEAD`, sai "linha citada não conferida: o plano foi salvo antes de existir código". Com o commit ausente no código, sai "linha citada não conferida: o commit <sha curto> do código não existe aqui". A classe e a regra de um aviso por plano não mudam. O `Codigo-HEAD` chega de qualquer escritor do servidor do ambiente: só vale se casa `^[0-9a-f]{7,40}$`, e entra entre aspas no comando. O que não casa sai como "linha citada não conferida: a ponte do plano não é um sha". O juiz de trava provou a injeção pelo comando que o awk monta hoje sem aspas (`pecas/scripts/verificar-plano.sh:569`). O `clonar` e o `estado` validam o sha do mesmo jeito.
-- **O mapa segue o fato.** O `salvar` leva ao `docs/plans/mapa-tarefas.tsv`, no formato do mapa local (`T-NNN<TAB>sha`), só as linhas do mapa local cujo sha está em algum `refs/remotes/` do código. O resto fica pendente no mapa local. Isso só vale com o grupo `planos` em `aparte`. O medidor lê a união do mapa local com esse arquivo, e a tarefa sem entrada nos dois continua dita como não medida.
+- **O mapa segue o fato.** O `salvar` leva ao `docs/plans/mapa-tarefas.tsv`, no formato do mapa local (`T-NNN<TAB>sha`), só as linhas do mapa local cujo sha está em algum `refs/remotes/` do código. O resto fica pendente no mapa local. Nenhum sha vence: a tarefa com dois shas publicados (um commit de correção depois do primeiro) leva as duas linhas, porque o mapa local já guarda as duas e o medidor soma por sha, não por tarefa. Só a linha igual (mesma tarefa e mesmo sha) não se repete. Isso só vale com o grupo `planos` em `aparte`. O medidor lê a união do mapa local com esse arquivo, e a tarefa sem entrada nos dois continua dita como não medida.
 - **O remover desliga e não apaga o sobreposto** (a decisão que o pedido deste plano deixou aberta). O sobreposto é o histórico do dev, talvez com commits que ainda não saíram, e apagá-lo não se desfaz.
   - O remover tira a ligação do projeto (`git config --unset prumo.ambiente`) pela ação `desconfig` que já existe (`instalador/remocao.py:370-372`) e deixa o `<git-dir>` intacto.
   - O relatório diz onde o sobreposto está, quantos commits não foram enviados (ou "sem remoto") e o comando para apagá-lo à mão. Nenhuma flag apaga.
@@ -435,14 +435,14 @@ justificativa: 16 tarefas; o destino à parte e o contrato do comando abrem; a e
 - verifica: python3 tests/destinos.test.py && python3 tests/igualdade-escolhas.test.py
 - executor: mecanico
 
-### T-2301 — O contrato do comando [concluida]
+### T-2301 — O contrato do comando [pendente]
 - refs: AC-2306
 - depende: -
 - escreve: instalador/ambiente/__init__.py, instalador/ambiente/contrato.py, tests/ambiente-contrato.test.py
 - possui: ContratoAmbiente
 - le: -
 - contexto: o contrato ContratoAmbiente nas Notas técnicas; as decisões "Onde mora o sobreposto", "O comando tem sete subcomandos" e "Os códigos de saída" no plano
-- prova: ANTES, instalador/ambiente/ não existe; DEPOIS, nome_do_sobreposto dá o mesmo nome para o mesmo caminho real e nomes diferentes para duas pastas de mesmo nome, a BASE segue o HOME, e git_sobreposto monta --git-dir e --work-tree e tira GIT_DIR, GIT_WORK_TREE e GIT_INDEX_FILE do ambiente do processo filho
+- prova: ANTES, instalador/ambiente/ não existe (e, na reabertura de 16/12/2026, o contrato não tem ARQ_REMOTO_CONFIRMADO); DEPOIS, o contrato traz ARQ_REMOTO_CONFIRMADO = "prumo/remoto-confirmado" ao lado dos outros ARQ_*, e o tests/ambiente-contrato.test.py o confere e confere que o literal da varredura.py é o mesmo, porque ela não importa o contrato; nome_do_sobreposto dá o mesmo nome para o mesmo caminho real e nomes diferentes para duas pastas de mesmo nome, a BASE segue o HOME, e git_sobreposto monta --git-dir e --work-tree e tira GIT_DIR, GIT_WORK_TREE e GIT_INDEX_FILE do ambiente do processo filho
 - verifica: python3 tests/ambiente-contrato.test.py
 - executor: mecanico
 
@@ -497,7 +497,7 @@ justificativa: 16 tarefas; o destino à parte e o contrato do comando abrem; a e
 - escreve: instalador/ambiente/sobreposto.py, tests/ambiente-sobreposto.test.py
 - possui: Sobreposto
 - le: ContratoAmbiente, DestinoAparte, Varredura
-- contexto: instalador/ambiente/contrato.py; instalador/destinos.py (negacoes_sobreposto e caminhos_aparte); instalador/ambiente/ganchos/ e instalador/ambiente/varredura.py (o que se copia ao git-dir/hooks, com +x); as decisões "Onde mora o sobreposto", "O info/exclude do sobreposto" e "Os testes isolam o HOME" no plano
+- contexto: instalador/ambiente/contrato.py (com o ARQ_REMOTO_CONFIRMADO, que a T-2301 soma); instalador/destinos.py (negacoes_sobreposto e caminhos_aparte); instalador/ambiente/ganchos/ e instalador/ambiente/varredura.py (o que se copia ao git-dir/hooks, com +x); as decisões "Onde mora o sobreposto", "O info/exclude do sobreposto" e "Os testes isolam o HOME" no plano
 - prova: ANTES, sobreposto.py não existe; DEPOIS, criar num projeto de prova (HOME temporário) faz o git-dir em HOME/.prumo/ambientes com core.worktree, core.bare=false, status.showUntrackedFiles=no, prumo.projeto, prumo/caminhos, o info/exclude e os ganchos executáveis, e o projeto ganha só o prumo.ambiente; o ls-files -o --exclude-standard do sobreposto, com o pathspec de prumo/caminhos, lista só o ambiente, também com um .gitignore do projeto em lista branca; o add -f de caminho fora, do settings.local.json e do safety-net.log é recusado pelo pre-commit; o git rev-parse --show-toplevel no projeto não muda; criar de novo é idempotente e conserta o core.worktree do projeto movido; desligar tira só a ligação do projeto; regravar troca os ganchos e o exclude; gravar_resumo(projeto) reescreve só a chave git.resumo do kit.json, a partir do git.destinos e de prumo/remoto-confirmado, e não toca o kit.json sem git.destinos
 - verifica: python3 tests/ambiente-sobreposto.test.py
 - executor: mecanico
@@ -509,7 +509,7 @@ justificativa: 16 tarefas; o destino à parte e o contrato do comando abrem; a e
 - possui: AmbienteLocal
 - le: ContratoAmbiente, DestinoAparte, Ponte, Sobreposto
 - contexto: instalador/ambiente/contrato.py, sobreposto.py e ponte.py; tests/instalar-perguntas.test.py:92 (cena_pty, o molde do teste no terminal); as decisões "O remoto é escolha do dev", "A ponte", "O mapa segue o fato" e "O estado" no plano
-- prova: ANTES, local.py não existe; DEPOIS, o iniciar cria o sobreposto e faz o primeiro commit, e de novo não cria commit; o salvar põe no índice só o pathspec permitido (o .py de um .gitignore em lista branca fica de fora), commita com os três trailers, leva o mapa publicado e deixa o índice, o HEAD e a config do projeto como estavam; o salvar sem commit e sem origin sai 0 com os trailers vazios; o remoto pelo pty mostra o aviso antes da confirmação, grava o remoto ambiente e o prumo/remoto-confirmado, e sem terminal sai 1 sem gravar; a URL nova apaga refs/remotes/ambiente/* e pede confirmação de novo; o estado mostra os três alertas (hooksPath global, sha da ponte ausente ou que não é sha, projeto movido) com saída 0, o caso limpo com o arquivo novo contado, os termos vazios em alerta e os aceitos em vigor; o remoto confirmado regrava o git.resumo com o host, e o resumo que não bate sai em alerta no estado
+- prova: ANTES, local.py não existe; DEPOIS, o iniciar cria o sobreposto e faz o primeiro commit, e de novo não cria commit; o salvar põe no índice só o pathspec permitido (o .py de um .gitignore em lista branca fica de fora), commita com os três trailers, leva o mapa publicado e deixa o índice, o HEAD e a config do projeto como estavam; o salvar sem commit e sem origin sai 0 com os trailers vazios; o salvar com commit e sem origin grava o Codigo-HEAD e deixa a origem e a integração vazias; a tarefa com dois shas publicados leva as duas linhas ao mapa do ambiente; o remoto pelo pty mostra o aviso antes da confirmação, grava o remoto ambiente e o prumo/remoto-confirmado, e sem terminal sai 1 sem gravar; a URL nova apaga refs/remotes/ambiente/* e pede confirmação de novo; o estado mostra os três alertas (hooksPath global, sha da ponte ausente ou que não é sha, projeto movido) com saída 0, o caso limpo com o arquivo novo contado, os termos vazios em alerta e os aceitos em vigor; o remoto confirmado regrava o git.resumo com o host, e o resumo que não bate sai em alerta no estado
 - verifica: python3 tests/ambiente-local.test.py
 - executor: mecanico
 
@@ -561,12 +561,12 @@ justificativa: 16 tarefas; o destino à parte e o contrato do comando abrem; a e
 ### T-2311 — O atalho 4 na tela [pendente]
 - refs: AC-2302
 - depende: T-2300
-- escreve: instalador/destinos.py, instalador/item_destinos.py, instalador/tela/instalacao.py, instalador/tela/escolhas.py, tests/instalar-perguntas.test.py, tests/instalar.test.py, tests/instalar-saida.test.py, tests/escolhas.test.py, tests/destinos.test.py
+- escreve: instalador/destinos.py, instalador/item_destinos.py, instalador/tela/instalacao.py, instalador/tela/escolhas.py, tests/instalar-perguntas.test.py, tests/instalar.test.py, tests/instalar-saida.test.py, tests/escolhas.test.py, tests/destinos.test.py, tests/instalar-cli.test.py
 - possui: -
 - le: -
-- contexto: instalador/destinos.py:27-33 (ATALHOS e ROTULOS: o aparte entra aqui, com o rótulo "Num repositório à parte"); instalador/item_destinos.py:18-30 (PREVIA e DICA, com o aviso de saída de dado da decisão "O remoto é escolha do dev") e :37 (as opções); instalador/tela/instalacao.py:88-100 (_form_personalizado: o terceiro destino por grupo), :101 (o aviso do Personalizado) e :112 (o índice 0 ou 1, que quebra com três destinos), e :115-129 (perguntar_ambiente); tests/escolhas.test.py:154 e tests/destinos.test.py (as asserções dos três atalhos, que passam a quatro); instalador/tela/escolhas.py:22-47 (a lista dos atalhos na atualização e o DICAS_AMBIENTE: aqui só a dica do 4, a troca é da T-2312); tests/instalar-perguntas.test.py:92 e :114 (cena_pty e cena_pty_passos); tests/instalar.test.py:928 (o caso "sem aparte na tela", que se inverte); o teto de 600 linhas (tests/arquitetura.test.py:32): o tela/instalacao.py tem 553
-- prova: ANTES, a tela mostra três atalhos; DEPOIS, a tela da instalação mostra quatro atalhos e o Personalizado, com o aviso de saída de dado no texto do 4; o Personalizado oferece três destinos por grupo; a tela da atualização lista o 4 com a dica
-- verifica: python3 tests/instalar-perguntas.test.py && python3 tests/instalar.test.py && python3 tests/instalar-saida.test.py && python3 tests/escolhas.test.py && python3 tests/destinos.test.py && python3 tests/arquitetura.test.py
+- contexto: instalador/destinos.py:27-33 (ATALHOS e ROTULOS: o aparte entra aqui, com o rótulo "Num repositório à parte"); instalador/item_destinos.py:18-30 (PREVIA e DICA, com o aviso de saída de dado da decisão "O remoto é escolha do dev") e :37 (as opções); instalador/tela/instalacao.py:88-100 (_form_personalizado: o terceiro destino por grupo), :101 (o aviso do Personalizado) e :112 (o índice 0 ou 1, que quebra com três destinos), e :115-129 (perguntar_ambiente); tests/escolhas.test.py:154 e tests/destinos.test.py (as asserções dos três atalhos, que passam a quatro); instalador/tela/escolhas.py:22-47 (a lista dos atalhos na atualização e o DICAS_AMBIENTE: aqui só a dica do 4, a troca é da T-2312); tests/instalar-perguntas.test.py:92 e :114 (cena_pty e cena_pty_passos); tests/instalar.test.py:928 (o caso "sem aparte na tela", que se inverte); tests/instalar-cli.test.py:779 (o --help confere '--ambiente {junto,spec,maquina}', e o argparse do instalar.py:58 tira as opções do ATALHOS: passa a '{junto,spec,maquina,aparte}'; só essa linha é desta tarefa, os casos de :789-797 e :879 são da T-2315); o teto de 600 linhas (tests/arquitetura.test.py:32): o tela/instalacao.py tem 553
+- prova: ANTES, a tela mostra três atalhos; DEPOIS, a tela da instalação mostra quatro atalhos e o Personalizado, com o aviso de saída de dado no texto do 4; o Personalizado oferece três destinos por grupo; a tela da atualização lista o 4 com a dica; o --help do instalar lista o aparte entre as opções do --ambiente
+- verifica: python3 tests/instalar-perguntas.test.py && python3 tests/instalar.test.py && python3 tests/instalar-saida.test.py && python3 tests/escolhas.test.py && python3 tests/destinos.test.py && python3 tests/instalar-cli.test.py && python3 tests/arquitetura.test.py
 - executor: mecanico
 
 ### T-2315 — O instalar cria o sobreposto [pendente]
@@ -626,6 +626,9 @@ No fim da fase:
 
 ## Comunicados
 
+- **C-151226-2242-151226-ambiente-f2-repositorio-a-parte → todas:** @0656c97 MONTAGEM escreve-sem-o-teste: a T-2311 põe o aparte no ATALHOS, e o --ambiente do instalar.py tira daí as opções aceitas; tests/instalar-cli.test.py:779 confere '--ambiente {junto,spec,maquina}' no --help e cai. O teste está no escreve da T-2315, não no da T-2311; o aviso do validador não o pegou porque o teste não cita o destinos.py. Plano 151226, T-2311 (teste da T-2315). RESOLVIDO (dono, 16/12/2026): o tests/instalar-cli.test.py entrou no escreve e no verifica da T-2311.
+- **C-151226-2242-151226-ambiente-f2-repositorio-a-parteb → todas:** @0656c97 MONTAGEM nova: o ContratoAmbiente (instalador/ambiente/contrato.py:54-57) não tem o prumo/remoto-confirmado, que a T-2302, a T-2306, a T-2307 e a T-2309 usam; a varredura.py repete o literal sem conferir contra o contrato. Falta somar ARQ_REMOTO_CONFIRMADO antes da T-2306. Plano 151226. RESOLVIDO (dono, 16/12/2026): a T-2301, dona do contrato, foi reaberta para somar a constante e conferir o literal da varredura (o juiz provou que a T-2306 não pode editar o contrato de outra).
+
 ## Execução
 
 ## Conferência
@@ -653,3 +656,9 @@ Ao dono: a QF-2300 (a ordem com o 141226-3); as três novidades em relação ao 
 Respostas do dono (15/12/2026): a F1 e a F2 na mesma versão; a ordem pela recomendação, esta F2 primeiro (a matriz do 141226-3 dá 0 de 2.140 no desenv 380d1a7, e o argumento do juiz de direção caiu); as novidades, como recomendadas. Pedido novo: o `git.resumo` no `kit.json` (AC-2318), somado às T-2300, T-2306, T-2307, T-2309, T-2312 e T-2315, sem juiz novo: soma um critério de texto, num arquivo que nenhum hook lê para decidir.
 
 Sem `Fechamento:` (nenhum BLOQUEIA).
+
+Emenda de 16/12/2026 (os quatro pontos da etapa 2): Painel: 1 juiz, coerência e execução (T-2301, T-2306, T-2307, T-2311) · juiz-forte, o autor foi no médio.
+- coerência e execução · juiz-forte · 0 BLOQUEIA, 1 CORRIGE, 2 NOTA
+- Aceitos: o CORRIGE (a T-2306 não pode editar o contrato da T-2301; provado pelo validador, e a T-2301 foi reaberta) e a NOTA da integração vazia sem `origin`. A NOTA do texto de ajuda do `--ambiente` é da T-2315.
+- Rebatidos: nenhum.
+- Ao dono: nenhum.
