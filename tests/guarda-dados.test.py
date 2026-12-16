@@ -4,9 +4,12 @@
 Uso:  python3 tests/guarda-dados.test.py   (de qualquer diretório)
 
 Confere que os nomes e os modelos de segredo são os da decisão do dono (parecer 161226-guarda-de-comandos), que a
-busca recursiva e oculta está gravada, e que as tabelas do protótipo estão nos JSON. Confere também que a carga lê
-os JSON de verdade de qualquer pasta, e recusa chave desconhecida ou faltando, lista vazia, texto inválido e programa
-em duas listas que se excluem. Os casos de recusa mexem numa cópia em pasta temporária.
+busca recursiva e oculta está gravada, e que as tabelas do protótipo estão nos JSON, com as listas que estavam em código
+(os shells, os que só recebem texto e os que só procuram o nome, do leitor; o que dá o padrão, o que dá arquivo e o que
+lê mensagem, do usos; os objetos de código da citação do segredo) com os mesmos nomes de antes. Confere também que a
+carga lê os JSON de verdade de qualquer pasta, que toda chave é lida (esvaziada, a carga recusa e nomeia a chave) e
+recusa chave desconhecida ou faltando, lista vazia, texto inválido e programa em duas listas que se excluem. Os casos
+de recusa mexem numa cópia em pasta temporária.
 """
 import json
 import os
@@ -94,6 +97,47 @@ def segredo_vazio(o):
     o["nomes"] = []
 
 
+def shell_no_recebe_texto(o):
+    o["recebe_texto"].append("bash")
+
+
+def shell_no_so_texto(o):
+    o["so_texto"]["entrada"].append("zsh")
+
+
+def shell_no_so_olha(o):
+    o["so_olha"]["programas"].append("sh")
+
+
+def ssh_no_recebe_texto(o):
+    o["recebe_texto"].append("ssh")
+
+
+def sudo_no_recebe_texto(o):
+    o["recebe_texto"].append("sudo")
+
+
+def esvaziando(chave):
+    """O editor que esvazia a chave: lista vira [], objeto vira {}."""
+    def editar(o):
+        o[chave] = type(o[chave])()
+    return editar
+
+
+# O que o leitor, o usos e o segredo tinham em código antes de virar chave: os mesmos nomes. O leitor guardava `SHELLS`,
+# `TEXTO` e `PROCURA` (estrutura.py), o protótipo do usos, `DA_O_PADRAO`, `DA_ARQUIVO` e `GIT_LE_MENSAGEM`, e o do segredo,
+# os objetos da regex `CAMPO`.
+SHELLS = ["sh", "bash", "zsh", "dash", "ksh", "ash"]
+TEXTO_DO_LEITOR = [
+    "echo", "printf", "cat", "tee", "grep", "egrep", "fgrep", "rg", "ag", "ack", "git", "gh", "glab", "sed", "awk",
+    "gawk", "jq", "yq", "head", "tail", "less", "more", "wc", "sort", "uniq", "cut", "tr", "diff", "ls", "stat",
+    "file", "touch", "mkdir", "cp", "mv", "ln", "read", "test", "[", "export", "declare", "local", "readonly",
+    "unset", "return", "exit", "cd", "pwd", "true", "false", ":", "which", "type", "man", "whereis", "basename",
+    "dirname", "realpath", "readlink", "date", "sleep", "wait", "kill", "curl", "wget", "tar", "base64", "openssl"]
+PROCURA = ["type", "which", "whereis", "hash"]
+OBJETOS_DE_CODIGO = ["process", "meta", "Deno", "Bun", "app", "config", "self", "this"]
+
+
 try:
     atual = os.getcwd()
     os.chdir(os.sep)
@@ -108,6 +152,7 @@ try:
     conferir("os modelos livres são os do parecer",
              sorted(segredos["modelos"]) == sorted(["example", "exemplo", "sample", "dist", "template", "tpl"]))
     conferir("as tabelas do protótipo e a busca estão nos JSON", set(programas) == set(dados.CHAVES_PROGRAMAS))
+    conferir("segredos.json tem as chaves do contrato", set(segredos) == set(dados.CHAVES_SEGREDOS))
     conferir("so_texto traz echo (tudo), git (opções) e grep (entrada)",
              "echo" in programas["so_texto"]["tudo"] and "--format" in programas["so_texto"]["opcoes"]["git"]
              and "grep" in programas["so_texto"]["entrada"])
@@ -121,6 +166,19 @@ try:
              and "-delete" in programas["so_olha"]["find"])
     conferir("carrega traz --env-file e zip -x",
              "--env-file" in programas["carrega"]["longas"] and programas["carrega"]["curtas"]["zip"] == ["-x"])
+    conferir("shells é o SHELLS do leitor", sorted(programas["shells"]) == sorted(SHELLS))
+    conferir("recebe_texto é o TEXTO do leitor, os 68, sem repetir",
+             len(TEXTO_DO_LEITOR) == 68 and len(programas["recebe_texto"]) == 68
+             and sorted(programas["recebe_texto"]) == sorted(TEXTO_DO_LEITOR))
+    fora = {"cd", "cp", "curl", "date", "declare", "exit", "export", "false", "kill", "ln", "local", "man", "mkdir", "mv",
+            "openssl", "pwd", "read", "readonly", "return", "sleep", "tar", "touch", "unset", "wait", "wget", "whereis"}
+    conferir("recebe_texto traz os 26 que nenhuma outra chave tinha", len(fora) == 26 and fora <= set(programas["recebe_texto"]))
+    conferir("so_procura é o PROCURA do leitor", sorted(programas["so_procura"]) == sorted(PROCURA))
+    conferir("da_o_padrao é o DA_O_PADRAO do usos", sorted(programas["da_o_padrao"]) == ["--expression", "--regexp", "-e"])
+    conferir("da_arquivo é o DA_ARQUIVO do usos",
+             sorted(programas["da_arquivo"]) == ["--exclude-from", "--file", "--include-from"])
+    conferir("git_le_mensagem é o GIT_LE_MENSAGEM do usos", sorted(programas["git_le_mensagem"]) == ["commit", "notes", "tag"])
+    conferir("objetos_de_codigo são os da regex CAMPO", sorted(segredos["objetos_de_codigo"]) == sorted(OBJETOS_DE_CODIGO))
     busca = programas["busca"]
     conferir("busca: grep -r e -R, rg --hidden -uu --no-ignore, ag -u",
              set(busca) == {"grep", "rg", "ag"} and {"-r", "-R"} <= set(busca["grep"])
@@ -136,6 +194,32 @@ try:
     recusa("env em so_olha e em lancadores", editado("programas.json", env_no_so_olha),
            "so_olha e lancadores dividem o programa env")
     recusa("soltos negativo", editado("programas.json", soltos_negativo), "soltos deve ser inteiro não negativo")
+    # Os pares que se excluem são os que o protótipo mantém separados. Lançadores e roda_texto não são par: o protótipo
+    # tem ssh e xargs nos dois, e a carga aceita.
+    conferir("os pares que se excluem são os nove", set(dados.EXCLUEM) == {
+        ("so_texto", "roda_texto"), ("so_texto", "lancadores"), ("so_olha", "roda_texto"), ("so_olha", "lancadores"),
+        ("recebe_texto", "roda_texto"), ("recebe_texto", "lancadores"),
+        ("shells", "so_texto"), ("shells", "recebe_texto"), ("shells", "so_olha")})
+    conferir("lançadores e roda_texto dividem ssh e xargs, e não são par",
+             {"ssh", "xargs"} <= set(programas["lancadores"]) & set(programas["roda_texto"])
+             and ("lancadores", "roda_texto") not in dados.EXCLUEM and ("roda_texto", "lancadores") not in dados.EXCLUEM)
+    recusa("bash em shells e em recebe_texto", editado("programas.json", shell_no_recebe_texto),
+           "shells e recebe_texto dividem o programa bash")
+    recusa("zsh em shells e em so_texto", editado("programas.json", shell_no_so_texto),
+           "shells e so_texto dividem o programa zsh")
+    recusa("sh em shells e em so_olha", editado("programas.json", shell_no_so_olha),
+           "shells e so_olha dividem o programa sh")
+    recusa("ssh em recebe_texto e em roda_texto", editado("programas.json", ssh_no_recebe_texto),
+           "recebe_texto e roda_texto dividem o programa ssh")
+    recusa("sudo em recebe_texto e em lancadores", editado("programas.json", sudo_no_recebe_texto),
+           "recebe_texto e lancadores dividem o programa sudo")
+    # Toda chave é lida: esvaziada, a carga recusa e diz qual.
+    for chave in dados.CHAVES_PROGRAMAS:
+        recusa("chave %s esvaziada em programas.json" % chave,
+               editado("programas.json", esvaziando(chave)), chave)
+    for chave in dados.CHAVES_SEGREDOS:
+        recusa("chave %s esvaziada em segredos.json" % chave,
+               editado("segredos.json", esvaziando(chave)), chave)
     recusa("chave desconhecida em segredos.json", editado("segredos.json", segredo_extra),
            "chave desconhecida extra")
     recusa("nomes vazio em segredos.json", editado("segredos.json", segredo_vazio), "nomes: deve ser")

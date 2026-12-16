@@ -12,5 +12,15 @@
     "dist",
     "template",
     "tpl"
+  ],
+  "objetos_de_codigo": [
+    "Bun",
+    "Deno",
+    "app",
+    "config",
+    "meta",
+    "process",
+    "self",
+    "this"
   ]
 }

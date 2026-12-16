@@ -1,6 +1,7 @@
 """Carrega e valida as tabelas da guarda, que moram em dados/programas.json e dados/segredos.json.
 
-Quem chama é a guarda: o usos (programas, o que é só texto e o que roda texto) e o segredo (nomes, modelos, o que só
+Quem chama é a guarda: o leitor (os shells, os que só recebem texto e os que só procuram o nome), o usos (programas, o
+que é só texto, o que é padrão de busca e o que roda texto) e o segredo (nomes, modelos, os objetos de código, o que só
 olha e o que carrega, e a busca recursiva). A carga recusa, com ErroDados, o que não passa na validação: chave
 desconhecida ou faltando, lista vazia e programa que está em duas listas que se excluem. Os caminhos saem deste
 arquivo, então a guarda roda de qualquer pasta.
@@ -9,10 +10,15 @@ import json
 import os
 
 PASTA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dados")
-CHAVES_PROGRAMAS = ("so_texto", "padrao", "lancadores", "roda_texto", "so_olha", "carrega", "busca")
-CHAVES_SEGREDOS = ("nomes", "modelos")
-# Um programa não pode estar nos dois lados: o que só mostra não roda, e o que roda não é só texto.
-EXCLUEM = (("so_texto", "roda_texto"), ("so_texto", "lancadores"), ("so_olha", "roda_texto"), ("so_olha", "lancadores"))
+CHAVES_PROGRAMAS = ("so_texto", "padrao", "da_o_padrao", "da_arquivo", "git_le_mensagem", "lancadores", "roda_texto",
+                    "shells", "recebe_texto", "so_procura", "so_olha", "carrega", "busca")
+CHAVES_SEGREDOS = ("nomes", "modelos", "objetos_de_codigo")
+# Um programa não pode estar nos dois lados: o que só mostra não roda, o que roda não é só texto, e o shell, que executa o
+# texto que recebe, não é só texto nem só olha. O `so_texto` é o do usos (o que o programa mostra) e o `recebe_texto`, o
+# do leitor (o que não tem shell no argumento): são duas listas, de duas perguntas.
+EXCLUEM = (("so_texto", "roda_texto"), ("so_texto", "lancadores"), ("so_olha", "roda_texto"), ("so_olha", "lancadores"),
+           ("recebe_texto", "roda_texto"), ("recebe_texto", "lancadores"),
+           ("shells", "so_texto"), ("shells", "recebe_texto"), ("shells", "so_olha"))
 
 
 class ErroDados(Exception):
@@ -74,6 +80,8 @@ def _quem(d):
         "so_olha": set(d["so_olha"]["programas"]),
         "roda_texto": set(d["roda_texto"]),
         "lancadores": set(d["lancadores"]),
+        "recebe_texto": set(d["recebe_texto"]),
+        "shells": set(d["shells"]),
     }
 
 
@@ -83,9 +91,11 @@ def _programas(d):
     _textos(so_texto["tudo"], "so_texto.tudo")
     _mapa(so_texto["opcoes"], "so_texto.opcoes")
     _textos(so_texto["entrada"], "so_texto.entrada")
-    _textos(d["padrao"], "padrao")
+    for chave in ("padrao", "da_o_padrao", "da_arquivo", "git_le_mensagem"):
+        _textos(d[chave], chave)
     _lancadores(d["lancadores"])
-    _textos(d["roda_texto"], "roda_texto")
+    for chave in ("roda_texto", "shells", "recebe_texto", "so_procura"):
+        _textos(d[chave], chave)
     so_olha = _chaves(d["so_olha"], ("programas", "git", "find"), "programas.json so_olha")
     for chave, lista in so_olha.items():
         _textos(lista, "so_olha.%s" % chave)
@@ -102,8 +112,8 @@ def _programas(d):
 
 def _segredos(d):
     _chaves(d, CHAVES_SEGREDOS, "segredos.json")
-    _textos(d["nomes"], "nomes")
-    _textos(d["modelos"], "modelos")
+    for chave in CHAVES_SEGREDOS:
+        _textos(d[chave], chave)
 
 
 def carregar(pasta=PASTA):
