@@ -213,8 +213,13 @@ nas frentes de dev, falar com o repositório remoto (git fetch e git push) e ler
 pelo gh, a ferramenta de linha de comando do GitHub; e, com o ambiente de IA num repositório à parte,
 enviar e receber esse ambiente, e trazê-lo a outra máquina (`enviar`, `receber` e `clonar`), só com o
 servidor que você escolheu.
+
+Para levar o ambiente a outro dev ou a outra máquina, crie um repositório vazio no seu servidor (GitHub, GitLab ou outro), com o nome que quiser, e ligue-o ao ambiente pelo comando que a [documentação técnica](docs/DOCUMENTACAO.md#o-repositório-à-parte-o-comando-prumo-ambiente) mostra. Ele pede sua confirmação, e só a partir daí algo sai da máquina. Quem chega depois traz o ambiente pelo mesmo servidor.
+
 A medição de custo não busca nada: ela só compara a data da tabela de preços e, quando a data vence,
 é o agente que confere a tabela na página do provedor.
+
+Se você guardar o ambiente de IA (planos, regras e instruções do agente) num repositório à parte, ele nasce sem servidor: nada sai da máquina até você escolher um servidor e confirmar, num terminal. Para outro dev ou outra máquina, o ambiente chega por esse servidor.
 </details>
 
 <details>
