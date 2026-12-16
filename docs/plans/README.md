@@ -68,9 +68,9 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
 | 14/12/2026 | [Consumo: as três melhorias aprovadas no parecer de 11/12/2026](141226-consumo-tres-melhorias.md) | arquivado em 14/12/2026: as três tarefas concluídas; os quatro itens abertos vão ao próximo parecer de consumo |
 | 14/12/2026 | [Ambiente F1: a escolha por grupo, o cenário "só nesta máquina" e a mensagem neutra](141226-2-ambiente-f1-escolha-por-grupo.md) | concluído em 15/12/2026 |
 | 14/12/2026 | [O leitor único do shell: a trava confere o que o shell rodaria, e não o texto que foi escrito](141226-3-o-leitor-unico-do-shell.md) | substituído em 16/12/2026 pelo [161226-guarda-de-comandos](161226-guarda-de-comandos.md): a F1 reaproveita o leitor dele |
-| 15/12/2026 | [Ambiente F2: o repositório à parte, o comando `ambiente` e a ponte](151226-ambiente-f2-repositorio-a-parte.md) | aprovado |
+| 15/12/2026 | [Ambiente F2: o repositório à parte, o comando `ambiente` e a ponte](151226-ambiente-f2-repositorio-a-parte.md) | concluído em 16/12/2026; sai como 1.7.0 |
 | 16/12/2026 | [A guarda de comandos: um motor que entende o comando, com regras em dado](161226-guarda-de-comandos.md) | decidido em 16/12/2026: aprovado pelo dono; a F1 é o 161226-2 |
-| 16/12/2026 | [Guarda F1: o segredo, no Bash dos dois runtimes](161226-2-guarda-f1-segredo.md) | proposto; espera a F2 do ambiente (151226) |
+| 16/12/2026 | [Guarda F1: o segredo, no Bash dos dois runtimes](161226-2-guarda-f1-segredo.md) | proposto; direção conferida em 16/12/2026; espera a aprovação |
 
 ## Em andamento
 

@@ -1,10 +1,10 @@
 # Ambiente F2: o repositório à parte, o comando `ambiente` e a ponte
 
-> 15/12/2026 · kit `prumo` · arquivo vivo · status: aprovado · devs: 1 ·
+> 15/12/2026 · kit `prumo` · arquivo vivo · status: concluído em 16/12/2026 · devs: 1 ·
 > Executa a F2 do parecer `docs/plans/101226-ambiente-fora-do-repositorio.md` (o cenário 4), que o dono aprovou em 14/12/2026 ("vamos implementar"). O porquê, os cenários e as rodadas de juízes do desenho estão no parecer e não se repetem aqui. As linhas citadas foram reancoradas em 15/12/2026, no HEAD 380d1a7, depois da F1 (141226-2) e do 091226.
 > Linha de base: `sh testar.sh` verde no commit em que o plano for aprovado; a contagem de harnesses vai na seção Execução.
 
-pode sair: não — o plano está proposto e nenhuma tarefa foi feita.
+pode sair: sim — a fase fechou em 16/12/2026 (86a1eac), e o ambiente sai como 1.7.0, pelo dono.
 
 ## Contexto
 
@@ -16,7 +16,7 @@ A F2 entrega o cenário 4 para um dev, numa ou mais máquinas. São cinco peças
 
 - **As frentes no cenário 4:** os dois canais e a função única do `comum.sh`, o `receber` automático no `assumir` e no começo da etapa, o refaz em worktree no `enviar`, o `--force-with-lease`, a prova do squash, os comunicados por frente, a troca do mapa no squash e o adaptador de forja. São da F4. Até lá o `assumir` continua recusando o plano fora do git do projeto (`pecas/scripts/frentes/assumir.sh:246` e `:521`), e o cenário 4 serve a um dev.
 - **O kit usando o cenário 4** (a migração das duas máquinas, os testes que leem `docs/plans`, os commits neutros): F3.
-- **A trava do safety-net para o push ao remoto do ambiente fora do `enviar`**, e as do `gh` e do `glab`: F4, numa tarefa de trava só, já sobre o leitor do 141226-3. O parecer não apoia a barreira no safety-net, que só barra acidente; na F2 a barreira é o comando, e os ganchos do sobreposto são a segunda camada. Hoje o push de projeto nem passa pela trava (`pecas/claude/hooks/safety-net.sh:1214`).
+- **A trava do safety-net para o push ao remoto do ambiente fora do `enviar`**, e as do `gh` e do `glab`: F4, numa tarefa de trava só, sobre a guarda de comandos (161226), que substituiu o leitor do 141226-3; o parecer da guarda ainda não diz em que fase essa regra entra. O parecer não apoia a barreira no safety-net, que só barra acidente; na F2 a barreira é o comando, e os ganchos do sobreposto são a segunda camada. Hoje o push de projeto nem passa pela trava (`pecas/claude/hooks/safety-net.sh:1214`).
 - **O aviso no fim da resposta** ("N commits do ambiente não enviados", a ligação quebrada): F4, onde o envio passa a ser automático. Na F2, quem mostra é o `estado`.
 - **O `pode-sair` com o plano no sobreposto** (o intervalo pela tag do código, o passo 7 do parecer): F4. Até lá ele segue dizendo "mudança desde a tag não conferida: o plano não está no git" (`pecas/scripts/frentes/pode-sair.sh:117`), o que continua verdade.
 - **A cópia do comando dentro do projeto**, para os scripts das frentes chamarem o `receber`: F4. Na F2 o comando roda do pacote (`prumo ambiente ...` ou `npx @bsdesenv/prumo ambiente ...`).
@@ -28,7 +28,7 @@ A F2 entrega o cenário 4 para um dev, numa ou mais máquinas. São cinco peças
 
 ## Decisões
 
-- **Do dono, em 15/12/2026:** a F1 e a F2 saem na mesma versão. A F1 ainda não foi publicada (o topo do CHANGELOG é a v1.6.2), e a versão, a tag e a publicação continuam com o dono.
+- **Do dono, em 15/12/2026:** a F1 e a F2 saem na mesma versão. A F1 ainda não foi publicada (o topo do CHANGELOG é a v1.6.2), e a versão, a tag e a publicação continuam com o dono. Do dono, em 16/12/2026: o ambiente sai sozinho como 1.7.0, antes da guarda (1.8.0).
 
 Tomadas pela sessão em 15/12/2026 (delegadas, de baixo risco), com o desenho do parecer como fonte:
 

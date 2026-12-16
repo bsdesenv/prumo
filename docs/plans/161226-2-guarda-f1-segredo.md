@@ -52,7 +52,7 @@ pode sair: não — o plano está proposto e nenhuma tarefa foi feita.
 - **Os casos do portão são do kit.**
   - Entram em `tests/guarda/casos/`: o relatório (sem o nome do projeto de origem), a matriz, os casos novos, os que citam `.env`, o teste cego e os inofensivos.
   - As bases públicas ficam como conferência da F2, fora do portão.
-- **A versão:** a menor seguinte à que levar a F2 do ambiente.
+- **A versão:** 1.8.0. Do dono, em 16/12/2026, na conferência de direção: o ambiente (F1 e F2) sai antes, sozinho, como 1.7.0, e a guarda sai depois, como 1.8.0, para isolar o risco da trava. A tag e a publicação seguem com o dono.
 
 ## Histórias
 
@@ -221,12 +221,12 @@ Verificação:
 - **Quando** a documentação é lida
 - **Então** a `DOCUMENTACAO.md` explica a guarda, os nomes de segredo e os modelos livres, o `--explicar`, o `--casos` e os limites
 - **E** o README só muda se a primeira leitura precisar
-- **E** o CHANGELOG e o `package.json` levam a versão nova
+- **E** o CHANGELOG e o `package.json` levam a 1.8.0
 
 Verificação:
 1. `python3 tests/doc-comandos.test.py` (a DOCUMENTACAO.md)
 2. `git diff --stat -- README.md` (o README só muda se a primeira leitura precisar)
-3. `node -p "require('./package.json').version"` e o topo do CHANGELOG.md (a versão nova)
+3. `node -p "require('./package.json').version"` e o topo do CHANGELOG.md (a 1.8.0)
 
 ## Notas técnicas
 
@@ -376,7 +376,7 @@ justificativa: 11 tarefas; o leitor, os dados, os casos e o plugin abrem em para
 - escreve: maquina.json, tests/instalacao.test.sh
 - possui: -
 - le: -
-- contexto: maquina.json:42-70 (o grupo safety-net), :203-209 (a pasta do prumo_frente, o precedente); tests/instalacao.test.sh:102-103 (a lista de cópia)
+- contexto: maquina.json:42-70 (o grupo safety-net), :203-209 (a pasta do prumo_frente, o precedente); tests/instalacao.test.sh, o laço "As instâncias que a instalação tem de produzir" (a lista de cópia)
 - prova: ANTES, o grupo safety-net não leva a pasta; DEPOIS, instalar e atualizar levam `.claude/hooks/guarda/` inteira, no grupo safety-net e no núcleo, e o teste de instalação confere a pasta
 - verifica: sh tests/instalacao.test.sh
 - executor: mecanico
@@ -419,9 +419,10 @@ No fim da fase:
 2. O CI verde nas três células (Python 3.8 e 3.12, Linux e macOS, `.github/workflows/testar.yml`), nas duas rodadas, conferidas pelo `gh` antes de qualquer tag.
 3. `python3 pecas/claude/medir-consumo.py` no fim, com a saída colada na seção Execução.
 4. A prova pela porta npm, não só pelo clone, nos dois runtimes e com o `HOME` de prova:
-   - rodar o `npm pack`;
+   - conferir `opencode --version` na 1.x (a 1.19.5 que o kit pina): a 2.x não carrega o plugin, e o roteiro passaria sem que o OpenCode barrasse nada. Com a 2.x na máquina de prova, o OpenCode vai ao NÃO CONFERIDO;
+   - rodar o `npm pack`, que pede o `prumo.termos` no git global, por causa do `prepack`;
    - instalar o pacote num repositório novo;
-   - atualizar um projeto instalado pela 1.6.2;
+   - atualizar um projeto instalado pela 1.7.0 (pela 1.6.2, se a 1.7.0 ainda não saiu);
    - conferir que, nos dois casos, o `cat .env` dentro de `docker compose exec` barra e o `--explicar` diz por quê.
 5. O índice e o parecer anotam a F1 concluída.
 
@@ -437,3 +438,10 @@ No fim da fase:
 ## Execução
 
 ## Conferência
+
+Rodada de direção, em 16/12/2026, com o plano na frente da fila, depois da F2 do ambiente.
+Painel: 1 juiz de direção, sem conferir linha de código (`juiz.md`, plano na fila). O painel do validador (coerência e trava) roda antes da primeira etapa.
+direção · juiz-medio · 0 BLOQUEIA, 2 CORRIGE, 4 NOTA
+Aceitos: a versão, que apontava para uma versão inexistente (o ambiente ainda não saiu; o dono decidiu 1.7.0 para o ambiente e 1.8.0 para a guarda); o OpenCode 2.x no item 4 do Fecho; o `prumo.termos` do `npm pack`; a linha citada da T-2408, agora pelo texto; o índice, que se atualiza na aprovação; a trava do push do ambiente, que no 151226 citava o leitor substituído.
+Rebatidos: nenhum.
+Ao dono: a versão (respondida: 1.7.0 e 1.8.0).
