@@ -513,7 +513,7 @@ justificativa: 16 tarefas; o destino à parte e o contrato do comando abrem; a e
 - verifica: python3 tests/ambiente-local.test.py
 - executor: mecanico
 
-### T-2308 — enviar e receber [pendente]
+### T-2308 — enviar e receber [concluida]
 - refs: AC-2308, AC-2311, AC-2312, AC-2313
 - depende: T-2302, T-2303, T-2306
 - escreve: instalador/ambiente/troca.py, tests/ambiente-troca.test.py

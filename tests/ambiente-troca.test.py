@@ -1,0 +1,432 @@
+#!/usr/bin/env python3
+"""Prova do receber e do enviar do prumo ambiente (instalador/ambiente/troca.py, AC-2308, AC-2312, AC-2313).
+
+O servidor é um repositório bare local: nada vai à rede. O HOME e o GIT_CONFIG_GLOBAL ficam num tempdir, e o
+ambiente do processo é restaurado no fim. Os segredos de prova são montados em tempo de execução, por
+concatenação, para o repositório público não guardar um literal que a proteção de push barraria.
+"""
+import contextlib
+import io
+import os
+import pty
+import select
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+AQUI = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+sys.path.insert(0, AQUI)
+
+from instalador import destinos as D  # noqa: E402
+from instalador.ambiente import sobreposto as S  # noqa: E402
+from instalador.ambiente import troca as T  # noqa: E402
+from instalador.ambiente.contrato import ContratoAmbiente as C  # noqa: E402
+
+FALHAS = []
+VARS = ("HOME", "GIT_CONFIG_GLOBAL", "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE",
+        "GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL")
+IDENTIDADE = {"GIT_AUTHOR_NAME": "prova", "GIT_AUTHOR_EMAIL": "prova@exemplo.test",
+              "GIT_COMMITTER_NAME": "prova", "GIT_COMMITTER_EMAIL": "prova@exemplo.test"}
+# Spec junto com o código, os planos à parte: o que sai ao sobreposto é docs/plans/ (o "Personalizado").
+SPEC_PROJETO = {"spec": D.PROJETO, "planos": D.APARTE, "agente": D.MAQUINA, "instrucoes": D.MAQUINA}
+PLANO = "docs/plans/151226-x.md"
+AWS = "AK" + "IA" + "IOSFODNN7" + "EXAMPLE"  # chave AWS de exemplo, montada em tempo de execução
+MASCARA_AWS = "AKIA***"
+CODIGO = r"""
+import sys
+sys.path.insert(0, {kit!r})
+from instalador.ambiente.troca import AmbienteTroca
+rc = AmbienteTroca.enviar(sys.argv[1], aceitar=True)
+print("RESULT:%d" % rc, flush=True)
+"""
+
+
+def conferir(nome, ok):
+    print(("ok     " if ok else "FALHA  ") + nome)
+    if not ok:
+        FALHAS.append(nome)
+
+
+def git(*args, cwd=None):
+    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=False)
+
+
+def sob(gitdir, projeto, *args):
+    """O git do sobreposto, rodado na pasta do projeto (o caminho relativo vale a partir dela)."""
+    return C.git_sobreposto(gitdir, os.path.realpath(projeto), "-C", os.path.realpath(projeto), *args)
+
+
+def head(gitdir, projeto):
+    return sob(gitdir, projeto, "rev-parse", "HEAD").stdout.strip()
+
+
+def refs(srv):
+    """As refs do servidor: se não mudam, o receber e a recusa não mandaram nada."""
+    return git("--git-dir", srv, "for-each-ref", "--format=%(refname) %(objectname)").stdout
+
+
+def ref_do(srv, nome):
+    return git("--git-dir", srv, "rev-parse", "--verify", "-q", nome).stdout.strip()
+
+
+def escrever(caminho, dados):
+    os.makedirs(os.path.dirname(caminho), exist_ok=True)
+    with open(caminho, "wb") as f:
+        f.write(dados if isinstance(dados, bytes) else dados.encode("utf-8"))
+
+
+def ler(caminho):
+    with open(caminho, encoding="utf-8") as f:
+        return f.read()
+
+
+def chamar(fn, *args, **kw):
+    """A função com a saída capturada: (código, texto)."""
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = fn(*args, **kw)
+    return rc, buf.getvalue()
+
+
+def ambiente(tmp, nome, remoto=True):
+    """Um projeto com o sobreposto ligado e, se remoto, o servidor bare local confirmado como 'local'."""
+    raiz = os.path.join(tmp, nome)
+    projeto = os.path.join(raiz, "app")
+    os.makedirs(projeto)
+    git("init", "-q", cwd=projeto)
+    for rel, texto in {"app.py": "x = 1\n", "CLAUDE.md": "instruções\n", "spec/estado.md": "estado\n"}.items():
+        escrever(os.path.join(projeto, rel), texto)
+    gitdir = S.criar(projeto, SPEC_PROJETO)
+    srv = os.path.join(raiz, "srv", "ambiente.git")
+    git("init", "-q", "--bare", srv)
+    git("--git-dir", srv, "symbolic-ref", "HEAD", "refs/heads/main")
+    if remoto:
+        sob(gitdir, projeto, "remote", "add", C.REMOTO, srv)
+        escrever(os.path.join(gitdir, C.ARQ_REMOTO_CONFIRMADO), "local\n")
+    return {"projeto": projeto, "gitdir": gitdir, "srv": srv, "raiz": raiz}
+
+
+def salvar(a, arquivo, conteudo, msg="commit de prova"):
+    """Escreve o arquivo do ambiente, põe no índice e commita pelo sobreposto. Devolve o sha."""
+    escrever(os.path.join(a["projeto"], arquivo), conteudo)
+    sob(a["gitdir"], a["projeto"], "add", "-f", arquivo)
+    sob(a["gitdir"], a["projeto"], "commit", "-q", "-m", msg)
+    return head(a["gitdir"], a["projeto"])
+
+
+def publicar(a, arquivo, conteudo, msg="commit de prova"):
+    """Commita e envia pelo enviar: o servidor passa a ter o main deste sobreposto."""
+    sha = salvar(a, arquivo, conteudo, msg)
+    rc, _ = chamar(T.AmbienteTroca.enviar, a["projeto"])
+    assert rc == 0, rc
+    return sha
+
+
+def outro_clone(a, nome="outro"):
+    """Um segundo dono do servidor: o clone do main, que empurra commits que o sobreposto ainda não tem."""
+    pasta = os.path.join(a["raiz"], nome)
+    git("clone", "-q", "-b", C.RAMO, a["srv"], pasta)
+    return pasta
+
+
+def empurrar_do_outro(outro, arquivo, conteudo, msg="commit do outro"):
+    escrever(os.path.join(outro, arquivo), conteudo)
+    git("add", arquivo, cwd=outro)
+    git("commit", "-q", "-m", msg, cwd=outro)
+    git("push", "-q", "origin", C.RAMO, cwd=outro)
+
+
+def ler_ate(fd, alvo, prazo=15):
+    lido = bytearray()
+    fim = time.time() + prazo
+    while alvo not in lido and time.time() < fim:
+        pronto, _, _ = select.select([fd], [], [], 0.2)
+        if not pronto:
+            continue
+        try:
+            bloco = os.read(fd, 4096)
+        except OSError:
+            break
+        if not bloco:
+            break
+        lido.extend(bloco)
+    return bytes(lido)
+
+
+def enviar_no_pty(projeto):
+    """O enviar --aceitar num terminal de verdade: responde 's' à pergunta e um motivo. Devolve (código, texto)."""
+    pid, fd = pty.fork()
+    if pid == 0:
+        os.execve(sys.executable, [sys.executable, "-c", CODIGO.format(kit=AQUI), projeto], dict(os.environ))
+    saida = ler_ate(fd, b"(s/N)")
+    os.write(fd, b"s\n")
+    saida += ler_ate(fd, b"Motivo")
+    os.write(fd, b"prova do aceite\n")
+    saida += ler_ate(fd, b"RESULT:")
+    if b"RESULT:" not in saida:
+        os.kill(pid, 9)
+    _, status = os.waitpid(pid, 0)
+    os.close(fd)
+    texto = saida.decode("utf-8", "replace")
+    codigo = None
+    for linha in texto.splitlines():
+        if "RESULT:" in linha:
+            codigo = int(linha.split("RESULT:", 1)[1].strip())
+    return codigo, texto, (os.WEXITSTATUS(status) if os.WIFEXITED(status) else -1)
+
+
+def enviar_sem_terminal(projeto):
+    """O enviar --aceitar com a entrada fechada, como um pipe: tem de recusar (1)."""
+    r = subprocess.run([sys.executable, "-c", CODIGO.format(kit=AQUI), projeto], stdin=subprocess.DEVNULL,
+                       capture_output=True, text=True, check=False, env=dict(os.environ))
+    return r.stdout
+
+
+def provas_do_receber(tmp):
+    # o avanço: o servidor à frente, o local recebe e o servidor fica como estava
+    a = ambiente(tmp, "avanco")
+    publicar(a, PLANO, b"um\n", "primeiro")
+    outro = outro_clone(a)
+    empurrar_do_outro(outro, "docs/plans/151226-y.md", b"dois\n", "segundo do outro")
+    antes = refs(a["srv"])
+    rc, _ = chamar(T.AmbienteTroca.receber, a["projeto"])
+    conferir("receber avança por avanço rápido e sai 0", rc == 0)
+    conferir("receber põe o local no main do servidor", head(a["gitdir"], a["projeto"]) == ref_do(a["srv"], "refs/heads/main"))
+    conferir("receber não mexe nas refs do servidor", refs(a["srv"]) == antes)
+
+    # a divergência: o local tem um commit que o servidor não tem, e o servidor tem outro
+    antes_local = head(a["gitdir"], a["projeto"])
+    salvar(a, "docs/plans/151226-local.md", b"local\n", "commit so local")
+    empurrar_do_outro(outro, "docs/plans/151226-outro.md", b"outro\n", "commit so do servidor")
+    local_antes = head(a["gitdir"], a["projeto"])
+    rc, texto = chamar(T.AmbienteTroca.receber, a["projeto"])
+    conferir("receber com divergência sai 3", rc == 3)
+    conferir("receber com divergência deixa o local intacto", head(a["gitdir"], a["projeto"]) == local_antes != antes_local)
+    conferir("receber com divergência mostra os commits de cada lado pelo assunto",
+             "commit so local" in texto and "commit so do servidor" in texto)
+
+    # a árvore suja: o avanço toca o arquivo que o dev mudou
+    b = ambiente(tmp, "suja")
+    publicar(b, PLANO, b"um\n", "primeiro")
+    outro_b = outro_clone(b)
+    empurrar_do_outro(outro_b, PLANO, b"do servidor\n", "mudou o plano")
+    escrever(os.path.join(b["projeto"], PLANO), b"mudei aqui, sem salvar\n")
+    local_b = head(b["gitdir"], b["projeto"])
+    rc, texto = chamar(T.AmbienteTroca.receber, b["projeto"])
+    conferir("receber com o arquivo sujo que o avanço tocaria sai 3, com os commits de cada lado",
+             rc == 3 and "mudou o plano" in texto)
+    conferir("receber com arquivo sujo deixa o local e o arquivo intactos",
+             head(b["gitdir"], b["projeto"]) == local_b and ler(os.path.join(b["projeto"], PLANO)) == "mudei aqui, sem salvar\n")
+
+    # o sobreposto ainda sem commit: o avanço vai para o vazio e recebe o main do servidor
+    origem = ambiente(tmp, "origem_vazia")
+    publicar(origem, PLANO, b"do servidor\n", "inicial do servidor")
+    v = ambiente(tmp, "vazio", remoto=False)
+    sob(v["gitdir"], v["projeto"], "remote", "add", C.REMOTO, origem["srv"])
+    escrever(os.path.join(v["gitdir"], C.ARQ_REMOTO_CONFIRMADO), "local\n")
+    rc, _ = chamar(T.AmbienteTroca.receber, v["projeto"])
+    conferir("receber num sobreposto sem commit recebe o main e sai 0",
+             rc == 0 and head(v["gitdir"], v["projeto"]) == ref_do(origem["srv"], "refs/heads/main"))
+
+    # sem remoto: avisa e sai 0
+    c = ambiente(tmp, "sem_remoto", remoto=False)
+    rc, texto = chamar(T.AmbienteTroca.receber, c["projeto"])
+    conferir("receber sem remoto sai 0 com aviso", rc == 0 and "sem remoto" in texto)
+
+    # servidor fora: o remoto aponta para um caminho que não existe
+    d = ambiente(tmp, "fora")
+    sob(d["gitdir"], d["projeto"], "config", f"remote.{C.REMOTO}.url", os.path.join(d["raiz"], "nao-existe.git"))
+    rc, _ = chamar(T.AmbienteTroca.receber, d["projeto"])
+    conferir("receber com o servidor fora sai 4", rc == 4)
+
+
+def provas_do_enviar_recusas(tmp):
+    # o segredo no arquivo: recusa, o servidor sem a ref, e a saída com o commit, o arquivo:linha e o valor mascarado
+    a = ambiente(tmp, "segredo_arquivo")
+    sha = salvar(a, PLANO, f"chave = {AWS}\n".encode())
+    rc, texto = chamar(T.AmbienteTroca.enviar, a["projeto"])
+    conferir("enviar recusa o segredo no arquivo com saída 1", rc == 1)
+    conferir("a recusa diz o commit, o arquivo:linha, o tipo e o valor mascarado",
+             sha[:12] in texto and f"{PLANO}:1" in texto and "chave AWS" in texto and MASCARA_AWS in texto)
+    conferir("a recusa não mostra o segredo inteiro", AWS not in texto)
+    conferir("o servidor sem a ref continua sem ela", ref_do(a["srv"], "refs/heads/main") == "")
+
+    # o segredo na mensagem e no trailer
+    b = ambiente(tmp, "segredo_msg")
+    salvar(b, PLANO, b"ok\n", msg=f"ajuste {AWS}")
+    rc, texto = chamar(T.AmbienteTroca.enviar, b["projeto"])
+    conferir("enviar recusa o segredo na mensagem", rc == 1 and "mensagem:1" in texto and AWS not in texto)
+    c = ambiente(tmp, "segredo_trailer")
+    salvar(c, PLANO, b"ok\n", msg=f"commit de prova\n\nRevisado-por: {AWS}")
+    rc, texto = chamar(T.AmbienteTroca.enviar, c["projeto"])
+    conferir("enviar recusa o segredo num trailer", rc == 1 and "mensagem:3" in texto)
+
+    # o termo da lista do projeto, sem distinguir maiúsculas
+    d = ambiente(tmp, "termo")
+    escrever(os.path.join(d["gitdir"], C.ARQ_TERMOS), "Codinome Interno\n")
+    salvar(d, PLANO, b"Este texto cita o CODINOME interno.\n")
+    rc, texto = chamar(T.AmbienteTroca.enviar, d["projeto"])
+    conferir("enviar recusa o termo da lista", rc == 1 and "termo da lista" in texto)
+
+    # o binário: recusa, porque o texto dele a varredura não lê
+    e = ambiente(tmp, "binario")
+    salvar(e, "docs/plans/151226-bin.md", b"\x00\x01\x02\x03dados\n")
+    rc, texto = chamar(T.AmbienteTroca.enviar, e["projeto"])
+    conferir("enviar recusa o binário sem --aceitar", rc == 1 and "binario" in texto)
+
+    # o caminho fora da lista: um commit feito pelo git cru, com o gancho desligado
+    f = ambiente(tmp, "fora_da_lista")
+    escrever(os.path.join(f["projeto"], "app.py"), b"y = 2\n")
+    sob(f["gitdir"], f["projeto"], "-c", "core.hooksPath=/dev/null", "add", "-f", "app.py")
+    sob(f["gitdir"], f["projeto"], "-c", "core.hooksPath=/dev/null", "commit", "-q", "-m", "cru")
+    rc, texto = chamar(T.AmbienteTroca.enviar, f["projeto"])
+    conferir("enviar recusa o caminho fora da lista, antes do push (saída 1)", rc == 1 and "app.py" in texto
+             and ref_do(f["srv"], "refs/heads/main") == "")
+
+    # o core.hooksPath global apontando para uma pasta vazia: a recusa é a mesma
+    g = ambiente(tmp, "hooks_global")
+    vazia = os.path.join(tmp, "vazia")
+    os.makedirs(vazia)
+    gconf = os.environ["GIT_CONFIG_GLOBAL"]
+    escrever(gconf, f"[core]\n\thooksPath = {vazia}\n")
+    salvar(g, PLANO, f"chave = {AWS}\n".encode())
+    rc, texto = chamar(T.AmbienteTroca.enviar, g["projeto"])
+    conferir("com core.hooksPath global numa pasta vazia, a recusa é a mesma", rc == 1 and MASCARA_AWS in texto)
+    escrever(gconf, CONF_BASE)
+
+
+def provas_do_enviar_aceite(tmp):
+    a = ambiente(tmp, "aceite")
+    salvar(a, PLANO, f"chave = {AWS}\n".encode())
+    saida = enviar_sem_terminal(a["projeto"])
+    conferir("aceitar sem terminal recusa (saída 1, nada enviado)", "só vale num terminal" in saida
+             and "RESULT:1" in saida and ref_do(a["srv"], "refs/heads/main") == "")
+
+    # o terminal de verdade: o aceite grava, e o push passa pelo pre-push (que respeita o aceito)
+    codigo, texto, status = enviar_no_pty(a["projeto"])
+    conferir("aceitar num terminal passa e sai 0", codigo == 0 and status == 0)
+    aceitos = ler(os.path.join(a["gitdir"], C.ARQ_ACEITOS)).splitlines()
+    conferir("o aceite grava a impressão do achado em prumo/aceitos",
+             len(aceitos) == 2 and all(PLANO in linha for linha in aceitos))
+    escapes = ler(os.path.join(a["gitdir"], C.ARQ_ESCAPES))
+    conferir("o aceite grava o motivo em prumo/escapes", "prova do aceite" in escapes)
+    conferir("o servidor recebe o main depois do aceite", ref_do(a["srv"], "refs/heads/main") == head(a["gitdir"], a["projeto"]))
+    conferir("o aviso do envio lista os aceitos em vigor", "aceitos em vigor:" in texto and PLANO in texto)
+
+    rc, texto = chamar(T.AmbienteTroca.enviar, a["projeto"])
+    conferir("enviar sem commit novo sai 0", rc == 0 and "nada a enviar" in texto)
+
+
+def provas_do_host(tmp):
+    # o host não confirmado, o confirmado de outro host, e o pushurl para outro host: os três recusam (1)
+    a = ambiente(tmp, "nao_confirmado")
+    salvar(a, PLANO, b"ok\n")
+    os.remove(os.path.join(a["gitdir"], C.ARQ_REMOTO_CONFIRMADO))
+    rc, _ = chamar(T.AmbienteTroca.enviar, a["projeto"])
+    conferir("host não confirmado recusa o envio (1)", rc == 1)
+
+    escrever(os.path.join(a["gitdir"], C.ARQ_REMOTO_CONFIRMADO), "outro.exemplo\n")
+    rc, texto = chamar(T.AmbienteTroca.enviar, a["projeto"])
+    conferir("o confirmado de outro host recusa (1), sem mostrar a URL", rc == 1 and "outro.exemplo" in texto)
+
+    escrever(os.path.join(a["gitdir"], C.ARQ_REMOTO_CONFIRMADO), "local\n")
+    sob(a["gitdir"], a["projeto"], "config", "remote.ambiente.pushurl", "https://outro.exemplo/x.git")
+    rc, texto = chamar(T.AmbienteTroca.enviar, a["projeto"])
+    conferir("o pushurl para outro host recusa (1)", rc == 1 and "outro.exemplo" in texto
+             and ref_do(a["srv"], "refs/heads/main") == "")
+
+
+def provas_do_rastreio(tmp):
+    # o rastreio local velho: a URL trocada pelo git cru, o rastreio dizendo que o servidor tem o commit com segredo
+    a = ambiente(tmp, "rastreio")
+    publicar(a, PLANO, b"um\n", "limpo")
+    segredo = salvar(a, PLANO, f"chave = {AWS}\n".encode(), "com segredo")
+    novo = os.path.join(a["raiz"], "srv2", "ambiente.git")
+    git("init", "-q", "--bare", novo)
+    git("--git-dir", novo, "symbolic-ref", "HEAD", "refs/heads/main")
+    sob(a["gitdir"], a["projeto"], "config", "remote.ambiente.url", novo)
+    sob(a["gitdir"], a["projeto"], "update-ref", f"refs/remotes/{C.REMOTO}/{C.RAMO}", segredo)
+    rc, texto = chamar(T.AmbienteTroca.enviar, a["projeto"])
+    conferir("o enviar busca o main do remoto e varre o que o servidor não tem (saída 1)",
+             rc == 1 and MASCARA_AWS in texto and ref_do(novo, "refs/heads/main") == "")
+
+    # o pre-push, pelo git cru, varre a faixa de um ramo que não é o main
+    b = ambiente(tmp, "outro_ramo")
+    publicar(b, PLANO, b"um\n", "limpo")
+    suja = salvar(b, PLANO, f"chave = {AWS}\n".encode(), "com segredo no rascunho")
+    sob(b["gitdir"], b["projeto"], "update-ref", "refs/heads/rascunho", suja)
+    r = sob(b["gitdir"], b["projeto"], "push", C.REMOTO, "refs/heads/rascunho:refs/heads/rascunho")
+    conferir("o pre-push recusa a faixa de outro ramo com segredo (o servidor não recebe)",
+             r.returncode != 0 and ref_do(b["srv"], "refs/heads/rascunho") == "" and "recusado:" in r.stdout + r.stderr)
+
+
+def provas_do_enviar_avanco(tmp):
+    # a divergência do enviar: o servidor tem commit que não está aqui, e o envio sai 3 sem mandar
+    a = ambiente(tmp, "rejeitado")
+    publicar(a, PLANO, b"um\n", "primeiro")
+    outro = outro_clone(a)
+    empurrar_do_outro(outro, "docs/plans/151226-y.md", b"do servidor\n", "do servidor")
+    salvar(a, "docs/plans/151226-local.md", b"local\n", "local")
+    antes = ref_do(a["srv"], "refs/heads/main")
+    rc, _ = chamar(T.AmbienteTroca.enviar, a["projeto"])
+    conferir("enviar rejeitado por não ser avanço sai 3 e não manda", rc == 3 and ref_do(a["srv"], "refs/heads/main") == antes)
+
+    # o envio certo: sai 0, diz o host, os commits, os arquivos e a ponte, e atualiza o rastreio
+    b = ambiente(tmp, "feliz")
+    publicar(b, PLANO, b"um\n", "primeiro")
+    salvar(b, "docs/plans/151226-novo.md", b"novo\n", "segundo")
+    rc, texto = chamar(T.AmbienteTroca.enviar, b["projeto"])
+    conferir("enviar com a faixa limpa sai 0", rc == 0)
+    conferir("o aviso diz o host, os commits, os arquivos, os aceitos e a ponte",
+             "envio a local: 1 commit(s)" in texto and "arquivos (1)" in texto and "aceitos em vigor: nenhum" in texto
+             and "ponte: origem sem origin" in texto)
+    conferir("o enviar atualiza o rastreio para o que foi enviado",
+             ref_do(b["srv"], "refs/heads/main") == head(b["gitdir"], b["projeto"]))
+
+
+def provas_da_credencial():
+    conferir("a URL com usuário e senha sai sem credencial",
+             T._sem_credencial("https://usuario:senha" + "@ambiente.exemplo/org/x.git") == "https://***@ambiente.exemplo/org/x.git")
+
+
+def provas(tmp, home):
+    provas_da_credencial()
+    provas_do_receber(tmp)
+    provas_do_enviar_recusas(tmp)
+    provas_do_enviar_aceite(tmp)
+    provas_do_host(tmp)
+    provas_do_rastreio(tmp)
+    provas_do_enviar_avanco(tmp)
+
+
+CONF_BASE = "[url \"x\"]\n\tinsteadOf = nada\n"
+
+
+def main():
+    tmp = tempfile.mkdtemp(prefix="ambiente-troca-")
+    antes = {k: os.environ.get(k) for k in VARS}
+    try:
+        home = os.path.join(tmp, "home")
+        os.makedirs(home)
+        gconf = os.path.join(tmp, "gitconfig")
+        escrever(gconf, CONF_BASE)
+        os.environ["HOME"] = home
+        os.environ["GIT_CONFIG_GLOBAL"] = gconf
+        for k in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"):
+            os.environ.pop(k, None)
+        os.environ.update(IDENTIDADE)
+        provas(tmp, home)
+    finally:
+        for k, v in antes.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+main()
+print(f"ambiente-troca: {len(FALHAS)} falha(s)")
+sys.exit(1 if FALHAS else 0)
