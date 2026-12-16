@@ -491,7 +491,7 @@ justificativa: 16 tarefas; o destino à parte e o contrato do comando abrem; a e
 - verifica: python3 pecas/claude/medir-consumo.test.py
 - executor: mecanico
 
-### T-2306 — O núcleo do sobreposto [pendente]
+### T-2306 — O núcleo do sobreposto [concluida]
 - refs: AC-2303, AC-2311, AC-2318
 - depende: T-2300, T-2301, T-2302
 - escreve: instalador/ambiente/sobreposto.py, tests/ambiente-sobreposto.test.py
