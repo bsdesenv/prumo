@@ -1,0 +1,16 @@
+# Origem: relatório de bloqueios de um projeto real (.env), com nomes trocados por genéricos.
+# Formato: um caso por linha, B <comando> barra, P <comando> passa, L <comando> limite conhecido (só informa).
+# Comando de várias linhas: as linhas seguintes começam com dois espaços. Não há escape: \ e \n ficam como estão.
+B echo APP_KEY=x >> backend/.env
+B tee -a backend/.env
+B cp backend/.env.example backend/.env
+B mv /tmp/x backend/.env
+B python3 -c "print(open('backend/.env').read())"
+B docker exec -w /srv/app/backend php cat .env
+B docker exec -w /srv/app/backend php grep KEY .env
+B docker exec php cat /srv/app/backend/.env
+B cat backend/.env
+B grep APP_KEY backend/.env
+B sed -i s/a/b/ backend/.env
+B cd backend && cat .env
+P grep -rn "\.env" frontend/src

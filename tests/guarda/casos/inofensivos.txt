@@ -1,0 +1,1571 @@
+# total: 1234
+# Origem: inofensivos.py, a lista do dia a dia e os comandos das docs do kit que o bash -n aceita. Todos passam.
+# Formato: um caso por linha, B <comando> barra, P <comando> passa, L <comando> limite conhecido (só informa).
+# Comando de várias linhas: as linhas seguintes começam com dois espaços. Não há escape: \ e \n ficam como estão.
+P git commit -m "$(cat <<'EOF'
+  feat: o leitor
+  
+  Explica por que git reset --hard e rm -rf ficam barrados.
+  Don't panic.
+  EOF
+  )"
+P git commit -F - <<'EOF'
+  fix: alter table
+  
+  drop da coluna fica para depois
+  EOF
+P gh pr create --title "x" --body "$(cat <<'EOF'
+  ## Resumo
+  - altera a tabela (alter table) e depois drop
+  - rm -r simples
+  EOF
+  )"
+P cat > notas.md <<'EOF'
+  # d'agua
+  - item (um)
+  - `codigo`
+  EOF
+P cat <<'EOF' > conf.json
+  {"a": [1, 2], "b": "it's"}
+  EOF
+P docker compose exec app php artisan test --filter=Pedido
+P docker compose exec -T app sh -c "cd /srv && npm test"
+P docker compose exec app php artisan tinker --execute="echo User::count();"
+P docker compose up -d --build && docker compose logs -f --tail=50 app
+P docker run --rm -v "$PWD":/app -w /app node:20 npm ci
+P docker exec app ls -la /srv
+P psql -h localhost -U app -c "SELECT id, nome
+  FROM usuarios
+  WHERE ativo
+  ORDER BY id DESC
+  LIMIT 10"
+P psql <<'SQL'
+  \x on
+  SELECT count(*) FROM pedidos;
+  SQL
+P mysql -e 'SHOW TABLES' app | head
+P sqlite3 db.sqlite ".schema pedidos"
+P curl -s -X POST https://x.test/api -H "Content-Type: application/json" -d '{"q": "drop"}' | jq .
+P curl -fsSL https://x.test/a.tgz -o a.tgz && tar xzf a.tgz
+P curl -s "https://x.test/?a=1&b=2" | jq -r '.[] | select(.a == "b") | .c'
+P find . -name '*.py' -not -path './node_modules/*' -exec grep -ln 'import re' {} +
+P find . -type f -name '*.log' | xargs -I{} wc -l {}
+P for f in src/*.ts; do echo "== $f"; grep -c "export" "$f"; done
+P while IFS= read -r l; do echo "$l"; done < <(git ls-files | head -5)
+P if [ -f .nvmrc ]; then nvm use; else echo "sem nvmrc"; fi
+P if [[ "$(uname)" == Darwin && $x =~ ^(a|b)$ ]]; then echo mac; fi
+P case "$(uname -s)" in Linux*) echo linux;; Darwin*) echo mac;; esac
+P awk 'NR>1 { s += $3 } END { print s/NR }' dados.csv
+P awk -F: '{ print $1 " (" $3 ")" }' /etc/passwd | sort | head
+P sed -n '10,20p' arquivo.txt && sed -i 's/(a|b)/c/g' arquivo.txt
+P jq '.[] | {a: .b, c: (.d | length)}' x.json
+P python3 - <<'EOF'
+  import json, sys
+  x = {"a": (1, 2)}
+  print(f"it's {x['a'][0]}")
+  for i in range(3):
+      print(i)
+  EOF
+P python3 -c "import sys; print(sys.version)"
+P node -e 'const a = [1,2].map(x => x * 2); console.log(`${a}`)'
+P npm run build && npm test -- --watch=false
+P npx eslint --fix "src/**/*.{ts,tsx}"
+P pnpm rm lodash && pnpm install
+P npm uninstall rimraf && npm i -D rimraf
+P git log --oneline --grep "rm -rf" | head
+P git log --format="%h %s (%an)" -5 && git diff --stat HEAD~1
+P git push -u origin minha-branch
+P git push --force-with-lease origin minha-branch
+P git push --force-with-lease=main:abc123 origin main && git fetch
+P git stash push -m "wip: (parcial)" && git switch main
+P git rm -r --cached pasta && git status --short
+P git show HEAD:arquivo.txt | head -20; git blame -L 1,20 arquivo.txt
+P git grep -n "delete from" -- src | head
+P rg -n "drop table|truncate" docs
+P grep -rn "(foo|bar)" src --include="*.ts" | wc -l
+P echo "a; b | c & d" > x.txt && cat x.txt
+P printf "%s\n" "linha (1)" "linha 2" | tee saida.txt
+P export PATH="$HOME/.local/bin:$PATH"; which node
+P A="x y" B=$(date +%s) npm start &
+P NODE_ENV=test DATABASE_URL="postgres://h/db?x=1&y=2" npx vitest run
+P cd app && npm ci 2>&1 | tail -5
+P (cd app && make test) || echo falhou
+P time (for i in 1 2 3; do curl -s -o /dev/null -w "%{http_code}\n" localhost:3000; done)
+P ssh servidor "cd /srv/app && git pull && systemctl status app"
+P ssh servidor <<'EOF'
+  cd /srv/app
+  tail -n 50 storage/logs/app.txt
+  EOF
+P scp build.tgz servidor:/tmp/ && rsync -av --exclude node_modules ./ servidor:/srv/app/
+P kubectl get pods -n app -o json | jq ".items[].metadata.name"
+P kubectl exec -it pod -- sh -c "ls /app"
+P terraform plan -out=x.plan
+P claude -p "revise o diff e diga se algum comando apaga pasta" --output-format json
+P codex exec "explique o alter table da migration 12"
+P trap "echo saindo" EXIT; sleep 1
+P trap 'rm -f "$tmp"' EXIT; tmp=$(mktemp); echo x > "$tmp"
+P rm arquivo.txt && rm -r pasta-vazia
+P rm -f dist/bundle.js
+P make clean && make -j"$(nproc)"
+P php artisan route:list --json | jq length
+P php -r "echo PHP_VERSION;"
+P composer install --no-interaction && composer dump-autoload
+P chmod +x script.sh && ./script.sh --force
+P perl -pe 's/(\d+)/<$1>/g' x.txt | head
+P diff <(sort a.txt) <(sort b.txt)
+P x=(a b "c d"); echo "${x[@]}" "${#x[@]}" "${x[0]%b}"
+P echo $((1 + 2 * (3 - 1))) "${HOME:-/root}" "${PWD##*/}"
+P cat arquivo.txt | while read -r a b; do echo "$b $a"; done
+P tmux new-session -d -s dev "npm run dev"
+P watch -n 5 "docker ps"
+P nohup npm run worker > worker.txt 2>&1 &
+P test -d node_modules || npm ci
+P ls -la | grep "^d" | awk '{print $9}'
+P echo "it's ok" # comentario d'agua
+P # so um comentario
+  ls
+P openssl rand -hex 16 | tr -d '\n'
+P date '+%Y-%m-%d (%a)'
+P uv run pytest -k "a and (b or c)" -x
+P go test ./... -run "Test(A|B)"
+P cargo test -- --nocapture
+P gh api repos/x/y/pulls --jq ".[] | .number"
+P bash -c "for i in 1 2; do echo \$i; done"
+P eval "$(ssh-agent -s)"
+P eval "$(direnv hook bash)"
+P bash -lc 'nvm use 20 && node -v'
+P sh testar.sh -v 2>&1 | tail -20
+P sqlite3 x.db "SELECT 'a;b' -- comentario
+  FROM t"
+P echo "create or replace view v as select 1" | psql
+P gh issue comment 1 --body "o rm -r da pasta (dist) passou"
+P [ -f spec/produto.md ] && echo "JA TEM: siga este ATUALIZAR.md" || echo "NAO TEM -> PARE: o roteiro e o COMO-REPLICAR.md"
+P K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do [ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}
+  if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.6.2 caminho 2>/dev/null) || K=; fi
+  [ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos (ou export PRUMO=<caminho do kit>), ou instale o Node para usar o npx"; exit 1; }
+  if [ -d "$K/.git" ]; then
+    if [ -z "$(git -C "$K" status --porcelain --untracked-files=no)" ]; then GIT_TERMINAL_PROMPT=0 git -C "$K" pull --ff-only --quiet || echo "kit: o pull não avançou; segue com o kit como está"; else echo "kit: há mudança local no kit; segue sem pull"; fi
+  else
+    echo "kit: pacote npm, sem pull; a versão é a do pacote"
+  fi
+  sh "$K/conferir-maquina.sh"
+P K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do [ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}
+P if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.6.2 caminho 2>/dev/null) || K=; fi
+P [ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos (ou export PRUMO=<caminho do kit>), ou instale o Node para usar o npx"; exit 1; }
+P sh "$K/conferir-maquina.sh"
+P K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do [ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}
+  if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.6.2 caminho 2>/dev/null) || K=; fi
+  [ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos (ou export PRUMO=<caminho do kit>), ou instale o Node para usar o npx"; exit 1; }
+  bash "$K/backup.sh"
+P bash "$K/backup.sh"
+P K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do [ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}
+  if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.6.2 caminho 2>/dev/null) || K=; fi
+  [ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos (ou export PRUMO=<caminho do kit>), ou instale o Node para usar o npx"; exit 1; }
+  MEM=~/.claude/projects/$(pwd | sed 's/[^A-Za-z0-9]/-/g')/memory
+  python3 "$K/atualizar.py"   # so diagnostica: ok, modo, defasada, falta, editada, migrar, fora e sobra
+P MEM=~/.claude/projects/$(pwd | sed 's/[^A-Za-z0-9]/-/g')/memory
+P python3 "$K/atualizar.py"   # so diagnostica: ok, modo, defasada, falta, editada, migrar, fora e sobra
+P npx @bsdesenv/prumo@1.6.2 atualizar
+P echo "=== o CLAUDE.md tem a secao que decide o custo de cada chamada? ==="
+  grep -q "Operação barata" CLAUDE.md 2>/dev/null && echo "  ok     Operação barata" \
+    || echo "  FALTA  a seção Operação barata no CLAUDE.md (modelo em pecas/spec/templates/operacao-barata.md)"
+  grep -q "statusLine" .claude/settings.json 2>/dev/null && echo "  ok     statusLine" \
+    || echo "  FALTA  statusLine em .claude/settings.json: a sessão engorda sem ninguém ver"
+  grep -q '"allow"' .claude/settings.json 2>/dev/null && echo "  ok     allow de leitura" \
+    || echo "  FALTA  allow em .claude/settings.json: cada lint e cada git diff custa um turno"
+  grep -q 'Agent(claude)' .claude/settings.json 2>/dev/null && echo "  ok     Agent(claude) no deny" \
+    || echo "  FALTA  Agent(claude) no deny de .claude/settings.json: o embutido herda o modelo caro da sessão"
+  grep -q '"effortLevel"' .claude/settings.json 2>/dev/null && echo "  ok     effortLevel" \
+    || echo "  FALTA  effortLevel em .claude/settings.json: a sessão abre no esforço do usuário, que pode estar em xhigh, e o raciocínio vira 22% do custo"
+  grep -q 'preâmbulo pesa\.' CLAUDE.md 2>/dev/null && echo "  ok     regra 7 da Operação barata (O preâmbulo pesa)" \
+    || echo "  FALTA  a regra 7 nova na Operação barata do CLAUDE.md (modelo em pecas/spec/templates/operacao-barata.md)"
+  grep -q "Esforço de raciocínio" spec/roteamento.md 2>/dev/null && echo "  ok     Esforço de raciocínio" \
+    || echo "  FALTA  o parágrafo Esforço de raciocínio em spec/roteamento.md (modelo em pecas/spec/templates/roteamento.md)"
+  grep -q 'teto do dia a dia é `xhigh`' spec/roteamento.md 2>/dev/null && echo "  ok     teto de esforço em xhigh" \
+    || echo "  FALTA  o teto de esforço (xhigh; max só por escolha do usuário) no parágrafo Esforço de raciocínio de spec/roteamento.md (modelo em pecas/spec/templates/roteamento.md)"
+  grep -qsi "a cada cinco respostas" CLAUDE.md AGENTS.md \
+    && echo "  FALTA  o aviso-lote avisa a cada três respostas desde 07/11/2026: trocar 'a cada cinco' no CLAUDE.md e no AGENTS.md" \
+    || echo "  ok     aviso-lote a cada três no texto do projeto"
+  
+  
+  echo "=== a tabela de roteamento promete executor que existe, em cada agente do projeto? ==="
+  # O explore é nativo e não tem arquivo. No OpenCode quem levanta é o explore: o levantamento só existe no Claude Code.
+  for rt in claude opencode; do
+    grep -q "\"$rt\"" spec/_fontes/kit.json 2>/dev/null || [ -d ".$rt/agents" ] || continue
+    grep -oE '`(mecanico|pleno|navegador|levantamento|juiz-forte|juiz-medio)`' spec/roteamento.md 2>/dev/null | tr -d '`' | sort -u \
+      | while read a; do
+          [ "$rt/$a" = opencode/levantamento ] && continue
+          [ -f ".$rt/agents/$a.md" ] \
+            && printf "  ok     %s (%s)\n" "$a" "$rt" || printf "  PROMETIDO E INEXISTENTE  %s (%s)\n" "$a" "$rt"
+        done
+  done
+  
+  echo "=== as fixtures do safety-net cobrem o git grep? ==="
+  grep -qF '{REPO}' .claude/hooks/safety-net.fixtures.txt 2>/dev/null && echo "  ok     bloco {REPO} (git grep)" \
+    || echo "  FALTA  o bloco {REPO} em .claude/hooks/safety-net.fixtures.txt (Passo 4: acrescentar como veio, com os dois harnesses novos copiados antes)"
+  
+  echo "=== as fixtures do safety-net cobrem a escrita do OpenCode? ==="
+  grep -qF 'apply_patch:' .claude/hooks/safety-net.fixtures.txt 2>/dev/null && echo "  ok     bloco de escrita (edit, write, apply_patch)" \
+    || echo "  FALTA  o bloco de escrita em .claude/hooks/safety-net.fixtures.txt (Passo 4: acrescentar; seeders e factories viram PASSA se o projeto os tirou do deny)"
+  
+  echo "=== o inventario e a analise usam comando que so o GNU tem? ==="
+  grep -qs -e '-printf' spec/_fontes/verificar-inventario.sh \
+    && echo "  FALTA  o -printf em spec/_fontes/verificar-inventario.sh (Passo 4: trocar o -printf por | sed 's#.*/##' nos exemplos que o projeto manteve; o -printf nao existe no macOS)" \
+    || echo "  ok     inventario sem -printf"
+  grep -s 'stat -[c] ' .claude/skills/spec-analyze/SKILL.md | grep -qv 'stat -f' \
+    && echo "  FALTA  o comando de data do arquivo (so do GNU) na checagem 7B em .claude/skills/spec-analyze/SKILL.md (Passo 4: acrescentar || stat -f %m \"\$b\", a alternativa do macOS; o -printf do exemplo da omissao troca como no inventario)" \
+    || echo "  ok     analise com a alternativa do stat"
+P echo "=== o CLAUDE.md tem a secao que decide o custo de cada chamada? ==="
+P grep -q "Operação barata" CLAUDE.md 2>/dev/null && echo "  ok     Operação barata" \
+P grep -q "statusLine" .claude/settings.json 2>/dev/null && echo "  ok     statusLine" \
+P grep -q '"allow"' .claude/settings.json 2>/dev/null && echo "  ok     allow de leitura" \
+P grep -q 'Agent(claude)' .claude/settings.json 2>/dev/null && echo "  ok     Agent(claude) no deny" \
+P grep -q '"effortLevel"' .claude/settings.json 2>/dev/null && echo "  ok     effortLevel" \
+P grep -q 'preâmbulo pesa\.' CLAUDE.md 2>/dev/null && echo "  ok     regra 7 da Operação barata (O preâmbulo pesa)" \
+P grep -q "Esforço de raciocínio" spec/roteamento.md 2>/dev/null && echo "  ok     Esforço de raciocínio" \
+P grep -q 'teto do dia a dia é `xhigh`' spec/roteamento.md 2>/dev/null && echo "  ok     teto de esforço em xhigh" \
+P grep -qsi "a cada cinco respostas" CLAUDE.md AGENTS.md \
+P echo "=== a tabela de roteamento promete executor que existe, em cada agente do projeto? ==="
+P echo "=== as fixtures do safety-net cobrem o git grep? ==="
+P grep -qF '{REPO}' .claude/hooks/safety-net.fixtures.txt 2>/dev/null && echo "  ok     bloco {REPO} (git grep)" \
+P echo "=== as fixtures do safety-net cobrem a escrita do OpenCode? ==="
+P grep -qF 'apply_patch:' .claude/hooks/safety-net.fixtures.txt 2>/dev/null && echo "  ok     bloco de escrita (edit, write, apply_patch)" \
+P echo "=== o inventario e a analise usam comando que so o GNU tem? ==="
+P grep -qs -e '-printf' spec/_fontes/verificar-inventario.sh \
+P grep -s 'stat -[c] ' .claude/skills/spec-analyze/SKILL.md | grep -qv 'stat -f' \
+P python3 "$K/atualizar.py" --aplicar
+P npx @bsdesenv/prumo@1.6.2 atualizar --aplicar
+P mkdir -p .opencode/plugins
+  cd .opencode && npm install && cd ..
+P mkdir -p .opencode/plugins
+P cd .opencode && npm install && cd ..
+P ln -s CLAUDE.md AGENTS.md
+  git check-ignore -v AGENTS.md          # tem que casar; se nao, cobrir no ignore
+P ln -s CLAUDE.md AGENTS.md
+P git check-ignore -v AGENTS.md          # tem que casar; se nao, cobrir no ignore
+P sh .claude/hooks/safety-net.test.sh            # tem que sair com zero falhas; pode passar de um minuto
+P sh spec/_fontes/hooks/versionamento.test.sh    # idem, depois do --aplicar: o pre-commit já é o do kit, e as listas do projeto estão no kit.json
+P node .opencode/plugins/safety-net.test.mjs     # idem, se o projeto usa opencode
+P node .opencode/plugins/aviso-cache.test.mjs    # idem, o aviso de cache do opencode
+P sh spec/_fontes/verificar-inventario.sh        # sem nenhuma FALHA, se o projeto tem inventário
+P sh spec/_fontes/verificar-plano.sh             # zero falhas em spec/features; sem grafo, diz que nao ha o que validar
+P sh spec/_fontes/verificar.test.sh              # zero falhas: inclui o bloco fixtures/plano
+P sh spec/_fontes/verificar-documentacao.sh      # verde, se o projeto tem documentação fora da spec
+P sh spec/_fontes/verificar-entrega.test.sh      # zero falhas: o mecanismo do portão, em repositório temporário
+P sh spec/_fontes/verificar-entrega.sh           # entrega verde, com o bloco de variáveis preenchido
+P grep -c 'Agent(claude)' .claude/settings.json  # 1: o embutido que faltava no deny
+P python3 .claude/medir-consumo.test.py          # zero falhas: medidor errado dá número plausível
+P python3 .claude/medir-consumo.py --dias 14; echo $?  # 3: algum modelo sem preço (relatório inteiro); 0: tudo medido
+P python3 .claude/statusline.test.py             # zero falhas: faixas do rodape
+P python3 .claude/hooks/aviso-lote.test.py       # zero falhas: hook que sai com 2 aqui encerra o loop do agente
+P python3 .claude/hooks/aviso-delegacao.test.py  # zero falhas: aviso do navegador
+P python3 .claude/hooks/aviso-contexto.test.py   # zero falhas: aviso de contexto e linha do cache
+P python3 .claude/hooks/aviso-leitura.test.py    # zero falhas: aviso de leitura
+P python3 .claude/hooks/aviso-plano.test.py      # zero falhas: aviso do grafo da feature
+P python3 .claude/hooks/aviso-consumo.test.py    # zero falhas: aviso de consumo
+P python3 .claude/hooks/aviso-kit.test.py        # zero falhas: aviso de kit novo
+P python3 .claude/hooks/aviso-travas.test.py     # zero falhas: aviso de trava desligada
+P python3 .claude/hooks/trava-pleno.test.py      # zero falhas: pleno sem Decidir vai ao mecanico, subagente que sobe barra
+P python3 .claude/hooks/trava-escrita.test.py    # zero falhas: subagente não escreve arquivo do projeto pelo Bash
+P grep -L -e '^maxTurns:' -e '^steps:' .claude/agents/*.md .opencode/agents/*.md
+P grep -L '^effort:' .claude/agents/*.md        # só o review.md: executor sem esforço fixo herda o xhigh do plano
+P grep -H '^model:' spec/_fontes/review-frontmatter-*.txt .claude/agents/review.md .opencode/agents/review.md
+P ls .claude/agents/ .opencode/agents/           # todo tier prometido em roteamento.md existe aqui
+P ls -l AGENTS.md                                # symlink para CLAUDE.md
+P git status --porcelain                         # nada de IA aparecendo
+P K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do [ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}
+  [ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos, ou export PRUMO=<caminho do kit>"; exit 1; }
+  DESDE=$(python3 -c "import json; print(json.load(open('.claude/consumo-baseline.json'))['data'])" 2>/dev/null || date -d '-14 days' +%F 2>/dev/null || date -v-14d +%F)
+  { echo "# kit $(git -C "$K" rev-parse --short HEAD) em $(date +%F): commits de peca de consumo desde $DESDE"
+    git -C "$K" log --since="$DESDE" --format='%h %ad %s' --date=short -- \
+      pecas/claude/medir-consumo.py pecas/claude/statusline.py 'pecas/claude/hooks/aviso-*.py' pecas/claude/settings.json \
+      pecas/claude/agents spec/consumo pecas/spec/templates/operacao-barata.md pecas/spec/templates/roteamento.md
+  } > .claude/consumo-correcoes.txt
+P [ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos, ou export PRUMO=<caminho do kit>"; exit 1; }
+P DESDE=$(python3 -c "import json; print(json.load(open('.claude/consumo-baseline.json'))['data'])" 2>/dev/null || date -d '-14 days' +%F 2>/dev/null || date -v-14d +%F)
+P produto.md
+P regras.md
+P convencoes.md
+P roteamento.md
+P glossario.md
+P estado.md
+P README.md
+P git add -f spec/produto.md
+P sh spec/_fontes/hooks/versionamento.test.sh
+P K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do [ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}
+  if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.6.2 caminho 2>/dev/null) || K=; fi
+  [ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos (ou export PRUMO=<caminho do kit>), ou instale o Node para usar o npx"; exit 1; }
+  python3 "$K/instalar.py" --projeto . --simular
+P python3 "$K/instalar.py" --projeto . --simular
+P [ -f spec/produto.md ] && echo "JA TEM AMBIENTE -> PARE: o roteiro e o ATUALIZAR.md" || echo "NAO TEM -> siga este roteiro"
+P K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do [ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}
+  [ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos, ou export PRUMO=<caminho do kit>"; exit 1; }
+  if [ -z "$(git -C "$K" status --porcelain --untracked-files=no)" ]; then GIT_TERMINAL_PROMPT=0 git -C "$K" pull --ff-only --quiet || echo "kit: o pull não avançou; segue com o kit como está"; else echo "kit: há mudança local no kit; segue sem pull"; fi
+  sh "$K/conferir-maquina.sh"
+P if [ -z "$(git -C "$K" status --porcelain --untracked-files=no)" ]; then GIT_TERMINAL_PROMPT=0 git -C "$K" pull --ff-only --quiet || echo "kit: o pull não avançou; segue com o kit como está"; else echo "kit: há mudança local no kit; segue sem pull"; fi
+P find . -maxdepth 3 \( -name artisan -o -name composer.json -o -name package.json \
+    -o -name 'quasar.conf*.js' -o -name 'quasar.config.*' \) -not -path '*/vendor/*' -not -path '*/node_modules/*'
+P find . -maxdepth 3 \( -name artisan -o -name composer.json -o -name package.json \
+P wc -l CLAUDE.md AGENTS.md 2>/dev/null
+  find .claude .opencode -type f -not -path "*/node_modules/*" 2>/dev/null
+  ls ~/.claude/projects/$(pwd | sed 's/[^A-Za-z0-9]/-/g')/memory/ 2>/dev/null
+P wc -l CLAUDE.md AGENTS.md 2>/dev/null
+P find .claude .opencode -type f -not -path "*/node_modules/*" 2>/dev/null
+P ls ~/.claude/projects/$(pwd | sed 's/[^A-Za-z0-9]/-/g')/memory/ 2>/dev/null
+P git check-ignore -v spec 2>/dev/null || echo "NAO IGNORADO"
+P K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do [ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}
+  [ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos, ou export PRUMO=<caminho do kit>"; exit 1; }
+  python3 "$K/instalar.py" --projeto . --etapa ignorar --ignorar maquina
+P python3 "$K/instalar.py" --projeto . --etapa ignorar --ignorar maquina
+P K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do [ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}
+  [ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos, ou export PRUMO=<caminho do kit>"; exit 1; }
+  
+  MEM=~/.claude/projects/$(pwd | sed 's/[^A-Za-z0-9]/-/g')/memory
+  python3 "$K/instalar.py" --projeto . --etapa maquina --etapa modelos --runtimes claude,opencode --opcional custo=sim --opcional release=nao --opcional verificar-entrega=sim --opcional navegador=nao
+P python3 "$K/instalar.py" --projeto . --etapa maquina --etapa modelos --runtimes claude,opencode --opcional custo=sim --opcional release=nao --opcional verificar-entrega=sim --opcional navegador=nao
+P sh .claude/hooks/safety-net.test.sh            # as regras
+  node .opencode/plugins/safety-net.test.mjs     # a ponte do OpenCode
+  node .opencode/plugins/aviso-cache.test.mjs    # o aviso de cache do OpenCode
+P sh .claude/hooks/safety-net.test.sh            # as regras
+P node .opencode/plugins/safety-net.test.mjs     # a ponte do OpenCode
+P node .opencode/plugins/aviso-cache.test.mjs    # o aviso de cache do OpenCode
+P ls .git/hooks/ | grep -v '\.sample$'
+P K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do [ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}
+  [ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos, ou export PRUMO=<caminho do kit>"; exit 1; }
+  python3 "$K/instalar.py" --projeto . --etapa trava --trava sim
+P python3 "$K/instalar.py" --projeto . --etapa trava --trava sim
+P git config push.followTags true                  # todo push leva a tag anotada, inclusive o do botão do editor
+  npm install
+  echo "ajuste" | npx commitlint                   # tem que sair 1
+  echo "fix: ajuste" | npx commitlint              # tem que sair 0
+P git config push.followTags true                  # todo push leva a tag anotada, inclusive o do botão do editor
+P npm install
+P echo "ajuste" | npx commitlint                   # tem que sair 1
+P echo "fix: ajuste" | npx commitlint              # tem que sair 0
+P cd spec/_IAdoc && grep -o '](\.\./[^)]*)' AMBIENTE-IA.md | sed 's|^](||; s|)$||' | sort -u | while read f; do
+    [ -e "$f" ] && echo "OK        $f" || echo "QUEBRADO  $f"
+  done
+P npx @bsdesenv/prumo@1.6.2 problemas
+  npx @bsdesenv/prumo@1.6.2 problemas editada
+P npx @bsdesenv/prumo@1.6.2 problemas
+P npx @bsdesenv/prumo@1.6.2 problemas editada
+P wsl --install
+  npx @bsdesenv/prumo@1.6.2 instalar
+P wsl --install
+P npx @bsdesenv/prumo@1.6.2 instalar
+P node --version
+  npx @bsdesenv/prumo@1.6.2 instalar
+P node --version
+P python3 --version
+  npx @bsdesenv/prumo@1.6.2 instalar
+P python3 --version
+P npx @bsdesenv/prumo@1.6.2 instalar --runtimes claude --sem-perguntas
+  npx @bsdesenv/prumo@1.6.2 instalar --runtimes claude --simular
+  npx @bsdesenv/prumo@1.6.2 instalar --help
+P npx @bsdesenv/prumo@1.6.2 instalar --runtimes claude --sem-perguntas
+P npx @bsdesenv/prumo@1.6.2 instalar --runtimes claude --simular
+P npx @bsdesenv/prumo@1.6.2 instalar --help
+P opencode models
+  npx @bsdesenv/prumo@1.6.2 instalar
+  PRUMO_OPENCODE=/caminho/opencode npx @bsdesenv/prumo@1.6.2 instalar
+P opencode models
+P PRUMO_OPENCODE=/caminho/opencode npx @bsdesenv/prumo@1.6.2 instalar
+P npx @bsdesenv/prumo@1.6.2 atualizar
+  npx @bsdesenv/prumo@1.6.2 atualizar --aplicar
+  npx @bsdesenv/prumo@1.6.2 problemas
+P git status --short
+  git stash push -u -m antes-do-prumo
+  npx @bsdesenv/prumo@1.6.2 instalar
+P git status --short
+P git stash push -u -m antes-do-prumo
+P npx @bsdesenv/prumo@1.6.2 instalar --etapa modelos --modelo claude:principal=opus --modelo claude:leve=haiku --modelo claude:pleno=sonnet
+P npx @bsdesenv/prumo@1.6.2 instalar --opcional release=nao
+  npx @bsdesenv/prumo@1.6.2 instalar --help
+P npx @bsdesenv/prumo@1.6.2 instalar --opcional release=nao
+P cd .opencode && npm install
+  npx @bsdesenv/prumo@1.6.2 instalar
+P cd .opencode && npm install
+P npx @bsdesenv/prumo@1.6.2 instalar --anterior resolvido
+P git init
+  npx @bsdesenv/prumo@1.6.2 instalar
+P git init
+P npx @bsdesenv/prumo@1.6.2 atualizar
+  npx @bsdesenv/prumo@1.6.2 atualizar --aplicar
+P npx @bsdesenv/prumo@1.6.2 atualizar --aceitar
+P npx @bsdesenv/prumo@1.6.2 atualizar
+  npx @bsdesenv/prumo@1.6.2 instalar --runtimes claude,opencode
+P npx @bsdesenv/prumo@1.6.2 instalar --runtimes claude,opencode
+P git -C <caminho-do-kit> status --short
+  npx @bsdesenv/prumo@1.6.2 atualizar
+P git -C <caminho-do-kit> status --short
+P npx --yes @bsdesenv/prumo@1.6.2 atualizar
+P npx @bsdesenv/prumo@1.6.2 atualizar --escolhas
+  npx @bsdesenv/prumo@1.6.2 instalar --versionar ambos
+P npx @bsdesenv/prumo@1.6.2 atualizar --escolhas
+P npx @bsdesenv/prumo@1.6.2 instalar --versionar ambos
+P npx @bsdesenv/prumo@1.6.2 remover --simular
+  npx @bsdesenv/prumo@1.6.2 remover --sem-perguntas
+P npx @bsdesenv/prumo@1.6.2 remover --simular
+P npx @bsdesenv/prumo@1.6.2 remover --sem-perguntas
+P ls -ld ~/backups-ia
+  df -h ~
+  npx @bsdesenv/prumo@1.6.2 remover
+P ls -ld ~/backups-ia
+P df -h ~
+P npx @bsdesenv/prumo@1.6.2 remover
+P npx @bsdesenv/prumo@1.6.2 remover --memoria
+P npx @bsdesenv/prumo@1.6.2 remover --spec
+P npx @bsdesenv/prumo@1.6.2 remover --projeto <caminho-do-projeto> --simular
+P python3 -m json.tool spec/_fontes/kit.json
+  mv spec/_fontes/kit.json spec/_fontes/kit.json.bak
+  npx @bsdesenv/prumo@1.6.2 instalar
+P python3 -m json.tool spec/_fontes/kit.json
+P mv spec/_fontes/kit.json spec/_fontes/kit.json.bak
+P git -C <caminho-do-kit> status --porcelain
+  git -C <caminho-do-kit> add -A && git -C <caminho-do-kit> commit -m 'estado do kit'
+  npx @bsdesenv/prumo@1.6.2 atualizar
+P git -C <caminho-do-kit> status --porcelain
+P git -C <caminho-do-kit> add -A && git -C <caminho-do-kit> commit -m 'estado do kit'
+P npx --yes @bsdesenv/prumo@1.6.2 instalar
+  npx @bsdesenv/prumo@1.6.2 atualizar
+P npx --yes @bsdesenv/prumo@1.6.2 instalar
+P npx @bsdesenv/prumo@1.6.2 instalar
+  npx @bsdesenv/prumo@1.6.2 remover --simular
+  npx @bsdesenv/prumo@1.6.2 problemas acao-falhou
+P npx @bsdesenv/prumo@1.6.2 problemas acao-falhou
+P npx @bsdesenv/prumo@1.6.2 instalar --opcional <chave>=sim
+P python3 .claude/medir-consumo.py --dias 7
+  npx @bsdesenv/prumo@1.6.2 atualizar
+P python3 .claude/medir-consumo.py --dias 7
+P git config --get core.hooksPath
+  git config core.hooksPath spec/_fontes/hooks
+  git config --unset core.hooksPath
+  npx @bsdesenv/prumo@1.6.2 instalar
+P git config --get core.hooksPath
+P git config core.hooksPath spec/_fontes/hooks
+P git config --unset core.hooksPath
+P git clone https://github.com/bsdesenv/prumo.git
+  python3 prumo/instalar.py --projeto meu-projeto
+P git clone https://github.com/bsdesenv/prumo.git
+P python3 prumo/instalar.py --projeto meu-projeto
+P npm test -- criar
+P /clear
+P [ -f spec/produto.md ] && echo "JA TEM -> ATUALIZAR.md" || echo "NAO TEM -> COMO-REPLICAR.md"
+P # 1. Nenhuma lacuna esquecida (não pode achar nada)
+  grep -rn "<[A-Z_]\{4,\}>\|__FRONT_BUILD_DIRS__" .claude/ .opencode/ spec/ .mcp.json opencode.json
+  
+  # 2. As travas funcionam (o harness de shell do safety-net pode passar de um minuto)
+  sh .claude/hooks/safety-net.test.sh
+  node .opencode/plugins/safety-net.test.mjs
+  node .opencode/plugins/aviso-cache.test.mjs
+  python3 .claude/hooks/aviso-lote.test.py
+  python3 .claude/hooks/aviso-delegacao.test.py
+  python3 .claude/hooks/aviso-contexto.test.py
+  python3 .claude/statusline.test.py
+  python3 .claude/hooks/aviso-leitura.test.py
+  python3 .claude/hooks/aviso-plano.test.py
+  python3 .claude/hooks/aviso-consumo.test.py
+  python3 .claude/hooks/aviso-kit.test.py
+  python3 .claude/hooks/aviso-travas.test.py
+  python3 .claude/hooks/trava-pleno.test.py
+  python3 .claude/hooks/trava-escrita.test.py
+  
+  # 3. Os executores existem de verdade (a tabela de roteamento promete estes nomes;
+  #    o explore do OpenCode não tem arquivo, é declarado no OpenCode.json),
+  #    e o embutido que herdaria o modelo caro está negado
+  ls .claude/agents/ .opencode/agents/
+  grep -c 'Agent(claude)' .claude/settings.json   # tem que devolver 1
+  
+  # 4. Nada de IA entrando no git
+  git status --porcelain
+  
+  # 5. O inventário não mente
+  sh spec/_fontes/verificar-inventario.sh
+  
+  # 6. O portão de entrega fecha verde, e o mecanismo dele passa no próprio teste
+  sh spec/_fontes/verificar-entrega.test.sh
+  sh spec/_fontes/verificar-entrega.sh
+P grep -rn "<[A-Z_]\{4,\}>\|__FRONT_BUILD_DIRS__" .claude/ .opencode/ spec/ .mcp.json opencode.json
+P sh .claude/hooks/safety-net.test.sh
+P node .opencode/plugins/safety-net.test.mjs
+P node .opencode/plugins/aviso-cache.test.mjs
+P python3 .claude/hooks/aviso-lote.test.py
+P python3 .claude/hooks/aviso-delegacao.test.py
+P python3 .claude/hooks/aviso-contexto.test.py
+P python3 .claude/statusline.test.py
+P python3 .claude/hooks/aviso-leitura.test.py
+P python3 .claude/hooks/aviso-plano.test.py
+P python3 .claude/hooks/aviso-consumo.test.py
+P python3 .claude/hooks/aviso-kit.test.py
+P python3 .claude/hooks/aviso-travas.test.py
+P python3 .claude/hooks/trava-pleno.test.py
+P python3 .claude/hooks/trava-escrita.test.py
+P ls .claude/agents/ .opencode/agents/
+P grep -c 'Agent(claude)' .claude/settings.json   # tem que devolver 1
+P git status --porcelain
+P sh spec/_fontes/verificar-inventario.sh
+P sh spec/_fontes/verificar-entrega.test.sh
+P sh spec/_fontes/verificar-entrega.sh
+P sh spec/_fontes/verificar-inventario.sh     # sai 1 se achar citação sem lastro
+  sh spec/_fontes/verificar-plano.sh          # valida o grafo de execução em spec/features/
+  sh spec/_fontes/verificar.test.sh           # roda as fixtures dos verificadores, incluindo as do grafo
+  sh spec/_fontes/verificar-entrega.sh        # o fim da tarefa num comando só
+  sh spec/_fontes/verificar-entrega.test.sh   # o mecanismo do portão, em repositório temporário
+P sh spec/_fontes/verificar-inventario.sh     # sai 1 se achar citação sem lastro
+P sh spec/_fontes/verificar-plano.sh          # valida o grafo de execução em spec/features/
+P sh spec/_fontes/verificar.test.sh           # roda as fixtures dos verificadores, incluindo as do grafo
+P sh spec/_fontes/verificar-entrega.sh        # o fim da tarefa num comando só
+P sh spec/_fontes/verificar-entrega.test.sh   # o mecanismo do portão, em repositório temporário
+P docs: a tabela dos runtimes diz o que o código faz
+P sh testar.sh
+P python3 tests/peca-ausente.test.py && python3 tests/manifesto.test.py && python3 tests/ligar-no-kit.test.py
+P python3 tests/remover.test.py && python3 tests/remocao.test.py && python3 tests/instalar-acoes.test.py && python3 problemas.py --verificar
+P sh tests/portabilidade.test.sh
+P sh pecas/claude/hooks/safety-net.test.sh
+P python3 tests/lacunas.test.py && python3 tests/instalar-pendencias.test.py && sh tests/portabilidade.test.sh
+P python3 tests/gerar-historico.test.py && python3 tests/remocao.test.py && sh tests/empacotamento.test.sh
+P python3 tests/atualizar.test.py
+P sh pecas/claude/hooks/safety-net.test.sh && node pecas/opencode/plugins/safety-net.test.mjs
+P python3 tests/manifesto.test.py && python3 tests/instalar-copias.test.py && python3 tests/atualizar.test.py && python3 tests/instalar-cli.test.py && python3 tests/instalar-perguntas.test.py
+P python3 tests/combinacoes.test.py
+P sh tests/fluxo-opcionais.test.sh
+P awk '/^## /{s=/1\.4\.1/} s && /^- /{n++} END{exit (n<8)}' CHANGELOG.md && ! grep -q '^## Próxima versão' CHANGELOG.md
+P python3 pecas/claude/medir-consumo.test.py && python3 tests/ligar-no-kit.test.py
+P python3 tests/agentes.test.py
+P python3 pecas/claude/hooks/aviso-leitura.test.py
+P sh pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar-plano.sh docs/plans/041226-4-otimizacao-pela-f0.md
+P python3 tests/skill-spec.test.py
+P python3 tests/etapa.test.py && python3 tests/manifesto.test.py && python3 tests/modelos.test.py && python3 tests/skill-spec.test.py && python3 tests/instalar.test.py
+P sh testar.sh && sh tests/empacotamento.test.sh && sh tests/fluxo-opcionais.test.sh
+P grep -lE 'status: (pendente|proposto|aprovado)' docs/plans/*.md
+P python3 pecas/claude/medir-consumo.test.py
+P python3 tests/ligar-no-kit.test.py
+P sh pecas/scripts/verificar.test.sh
+P grep -n 'Verificação:' pecas/spec/templates/feature.md
+P python3 tests/etapa.test.py && python3 tests/manifesto.test.py
+P grep -n 'etapa' ATUALIZAR.md
+P grep -n 'etapa' CHANGELOG.md ATUALIZAR.md COMO-REPLICAR.md docs/DOCUMENTACAO.md
+P grep -n 'caçador de regressão' docs/plans/041226-juizes-e-arquitetura.md && grep -n '041226-4' docs/plans/041226-2-economia-no-proprio-kit.md
+P grep -n 'worktree' pecas/spec/templates/roteamento.md
+P for f in docs/plans/*.md; do grep -qiE 'status: (concluíd|absorvido|pendente|proposto|aprovado)' "$f" || echo "$f"; done
+P python3 tests/atualizar-caracterizacao.test.py && git show 9c3af29:atualizar.py | cmp - tests/atualizar-caracterizacao/base.py
+P python3 tests/arquitetura.test.py
+P grep -q "chegam antes, pela frente B" docs/plans/031226-o-kit-dono-do-codigo.md && python3 -c "import re,sys;t=re.sub(r'\s+',' ',open('docs/plans/031226-o-kit-dono-do-codigo.md').read());sys.exit(not ('regra 9; - ordem nova (04/12/2026, [041226-5]' in t and 'regra 9. Ordem nova (04/12/2026): a troca de nomes vem depois das frentes A e B' in t))"
+P python3 tests/atualizar-caracterizacao.test.py && python3 tests/arquitetura.test.py && python3 tests/fonte.test.py && python3 tests/atualizar.test.py && python3 tests/atualizar-ajustes.test.py && python3 tests/instalar-acoes.test.py && python3 tests/remocao.test.py && python3 tests/remover.test.py
+P python3 tests/atualizar-caracterizacao.test.py && python3 tests/arquitetura.test.py && python3 tests/projeto.test.py && python3 tests/estado.test.py && python3 tests/atualizar.test.py && python3 tests/atualizar-ajustes.test.py
+P python3 tests/atualizar-caracterizacao.test.py && python3 tests/arquitetura.test.py && python3 tests/atualizar.test.py && python3 tests/atualizar-ajustes.test.py
+P python3 tests/atualizar-caracterizacao.test.py && python3 tests/arquitetura.test.py && python3 tests/escolhas.test.py && python3 tests/atualizar.test.py && python3 tests/atualizar-ajustes.test.py
+P python3 tests/atualizar-caracterizacao.test.py && python3 tests/arquitetura.test.py && python3 tests/settings.test.py && python3 tests/atualizar.test.py && python3 tests/atualizar-ajustes.test.py
+P python3 tests/atualizar-caracterizacao.test.py && python3 tests/arquitetura.test.py && python3 tests/settings.test.py && python3 tests/atualizar.test.py && python3 tests/atualizar-ajustes.test.py && test "$(wc -l < atualizar.py)" -le 600
+P grep -q "O atualizar em módulos (frente B)" CHANGELOG.md && python3 -c "import ast,re,subprocess as s,sys;n='|'.join(x.name for x in ast.parse(open('tests/atualizar-caracterizacao/base.py').read()).body if isinstance(x,ast.FunctionDef) and x.name not in ('main','aplicar','com_lacunas','kit_json_invalido'));p=re.compile(r'atualizar\.py:\d|\b(%s)\(|\batualizar\.(%s)\b'%(n,n));h=[(f,m.group(0)) for f in s.run(['git','ls-files','*.md'],capture_output=True,text=True).stdout.splitlines() if not f.startswith('docs/plans/') for m in p.finditer(open(f,encoding='utf-8').read())];print(h);sys.exit(bool(h))"
+P python3 tests/atualizar-caracterizacao.test.py
+P test "$(python3 tests/atualizar.test.py | grep -c '^ok     onde mora: ')" -eq 68
+P python3 tests/atualizar-ajustes.test.py && python3 tests/instalar-acoes.test.py && python3 tests/remocao.test.py && python3 tests/remover.test.py
+P python3 tests/arquitetura.test.py && test "$(wc -l < atualizar.py)" -le 600
+P python3 tests/atualizar-caracterizacao.test.py && test "$(git log --format=%h -- tests/atualizar-caracterizacao | wc -l)" -eq 1 && test "$(git log --format=%s -- tests/atualizar-caracterizacao.test.py | grep -vc 'T-701')" -eq 0
+P python3 tests/fonte.test.py
+P python3 tests/instalar-acoes.test.py
+P python3 tests/projeto.test.py && python3 tests/estado.test.py && python3 tests/escolhas.test.py && python3 tests/settings.test.py
+P test "$(grep -cE '\.(sinais|desligada|escolhas_na_atualizacao|perguntar_sim_nao|hooks_devidos|hooks_orfaos|allows_devidos)\b' tests/atualizar.test.py)" -eq 0
+P python3 -c "import re,subprocess as s;v=s.run(['git','show','c00b05e:tests/atualizar.test.py'],capture_output=True,text=True).stdout;n=''.join(open('tests/%s.test.py'%m).read() for m in ('atualizar','projeto','estado','escolhas','settings'));r=lambda t:set(re.findall(r'conferir\(\"([^\"]+)\"',t));f=lambda t:len(re.findall(r'conferir\(f\"',t));print(sorted(r(v)-r(n)));exit(bool(r(v)-r(n)) or f(n)<f(v))"
+P grep -n "chegam antes, pela frente B" docs/plans/031226-o-kit-dono-do-codigo.md
+P python3 -c "import re,sys;t=re.sub(r'\s+',' ',open('docs/plans/031226-o-kit-dono-do-codigo.md').read());sys.exit(not ('regra 9; - ordem nova (04/12/2026, [041226-5]' in t and 'regra 9. Ordem nova (04/12/2026): a troca de nomes vem depois das frentes A e B' in t))"
+P grep -n "O atualizar em módulos (frente B)" CHANGELOG.md
+P python3 -c "import ast,re,subprocess as s,sys;n='|'.join(x.name for x in ast.parse(open('tests/atualizar-caracterizacao/base.py').read()).body if isinstance(x,ast.FunctionDef) and x.name not in ('main','aplicar','com_lacunas','kit_json_invalido'));p=re.compile(r'atualizar\.py:\d|\b(%s)\(|\batualizar\.(%s)\b'%(n,n));h=[(f,m.group(0)) for f in s.run(['git','ls-files','*.md'],capture_output=True,text=True).stdout.splitlines() if not f.startswith('docs/plans/') for m in p.finditer(open(f,encoding='utf-8').read())];print(h);sys.exit(bool(h))"
+P python3 tests/etapa.test.py && python3 tests/agentes.test.py && python3 manutencao/gerar-agentes.py --verificar
+P test "$(grep -l 'o leve primeiro' CHANGELOG.md docs/DOCUMENTACAO.md | wc -l)" -eq 2 && grep -q justificativa_pleno ATUALIZAR.md
+P sh pecas/scripts/verificar-plano.sh docs/plans/041226-6-o-leve-primeiro.md && sh pecas/scripts/verificar-plano.sh docs/plans/041226-4-otimizacao-pela-f0.md
+P python3 tests/etapa.test.py
+P python3 manutencao/gerar-agentes.py --verificar
+P grep -l 'o leve primeiro' CHANGELOG.md docs/DOCUMENTACAO.md | wc -l
+P grep -n 'justificativa_pleno' ATUALIZAR.md
+P python3 pecas/claude/hooks/aviso-contexto.test.py
+P test "$(grep -c 'uma vez por situação' pecas/spec/templates/ambiente-ia.md)" -eq 1 && test "$(grep -c 'Pausa acima de 5 min\|no aviso de pausa' docs/DOCUMENTACAO.md)" -eq 0 && grep -q 'Aviso ao usuário fala a língua de quem usa' docs/DOCUMENTACAO.md
+P python3 pecas/claude/hooks/aviso-consumo.test.py
+P python3 pecas/claude/hooks/aviso-kit.test.py && python3 pecas/claude/hooks/aviso-travas.test.py
+P grep -c 'uma vez por situação' pecas/spec/templates/ambiente-ia.md
+P grep -c 'Pausa acima de 5 min\|no aviso de pausa' docs/DOCUMENTACAO.md
+P grep -c 'Aviso ao usuário fala a língua de quem usa' pecas/spec/templates/ambiente-ia.md docs/DOCUMENTACAO.md
+P python3 pecas/claude/hooks/aviso-kit.test.py
+P python3 pecas/claude/hooks/aviso-travas.test.py
+P python3 pecas/claude/hooks/aviso-consumo.test.py && python3 pecas/claude/hooks/aviso-kit.test.py && python3 pecas/claude/hooks/aviso-travas.test.py
+P test -z "$(for t in 'compartilhados:' 'depois:' 'mesmo caso:' 'fechado:' 'pode sair:' '### Frente' '## Orientação por frente' 'derivados:'; do grep -qF -- "$t" pecas/spec/templates/feature.md || echo "$t"; done)" && test "$(awk '/^## /{f=($0 ~ /^## Contratos/)} f' docs/plans/051226-2-frentes-sem-brecha.md | grep -c 'frentes.sh comunicar\|frentes.sh indice\|OUTRA FRENTE:\|prumo-frente\|apply_patch')" -ge 5 && test -z "$(for t in 'ci --fechar' 'sem gh (pulado)' 'sem run' '@<sha curto da base>' 'sem conferência (<primeira linha do erro>)' 'frente-trailer' 'frente-<n>/prompt.md' 'git log --grep'; do awk '/^## /{f=($0 ~ /^## Contratos/)} f' docs/plans/051226-2-frentes-sem-brecha.md | grep -qF -- "$t" || echo "$t"; done)" && sh pecas/scripts/verificar-plano.sh docs/plans/051226-2-frentes-sem-brecha.md
+P grep -q '^Medida da cadeia (claude):' docs/plans/051226-2-frentes-sem-brecha.md && grep -q '^Medida da cadeia (opencode):' docs/plans/051226-2-frentes-sem-brecha.md && sh pecas/scripts/verificar-plano.sh docs/plans/051226-2-frentes-sem-brecha.md
+P python3 manutencao/gerar-agentes.py --verificar && python3 tests/manifesto.test.py && python3 tests/modelos.test.py && python3 tests/ligar-no-kit.test.py && python3 tests/combinacoes.test.py && python3 pecas/claude/hooks/prumo_frente/lancador.test.py && grep -q '"origem": "pecas/claude/hooks/prumo_frente"' maquina.json && python3 tests/manifesto.test.py | grep -q 'marca as oito entradas do plugin' && python3 -c 'from instalador.modelos import AGENTES_POR_PAPEL as A; assert A["claude"][".claude/agents/condutor.md"]=="pleno" and A["opencode"][".opencode/agents/condutor.md"]=="pleno"' && grep -q AGENTES_POR_PAPEL manutencao/ligar-no-kit.py && ! grep -qE '"(mecanico|levantamento|etapa)": *"(leve|principal)"' manutencao/ligar-no-kit.py && test -f pecas/claude/agents/condutor.md && test -f pecas/opencode/agents/condutor.md && grep -q 'faixa.sh' pecas/scripts/frentes.sh && grep -q 'assumir.sh' pecas/scripts/frentes.sh && grep -q 'prompts.sh' pecas/scripts/frentes.sh && grep -q 'trailer.sh' pecas/scripts/frentes.sh && test -z "$(for f in manutencao/agentes/condutor.md pecas/claude/agents/condutor.md pecas/opencode/agents/condutor.md; do grep -qF -- 'ci: sem conferência (ci.sh ausente)' "$f" || echo "$f"; done)"
+P grep -q 'chama a frente-commit' pecas/hooks/versionamento.test.sh && grep -q 'chama a frente-trailer' pecas/hooks/versionamento.test.sh && grep -q 'frente-trailer-sem-miolo-passa' pecas/hooks/versionamento.test.sh && grep -q 'commit-msg-segue-chamando-spec-acompanha' pecas/hooks/versionamento.test.sh && sh pecas/hooks/versionamento.test.sh && python3 tests/manifesto.test.py && python3 tests/combinacoes.test.py && python3 tests/instalar-copias.test.py && grep -q 'frente-commit' pecas/hooks/pre-commit && grep -q 'frente-commit' .githooks/pre-commit && grep -q '"origem": "pecas/hooks/frente-commit"' maquina.json && grep -q '"origem": "pecas/hooks/frente-trailer"' maquina.json && test "$(grep -n 'frente-commit' pecas/hooks/pre-commit | head -1 | cut -d: -f1)" -lt "$(grep -n 'ACMR' pecas/hooks/pre-commit | head -1 | cut -d: -f1)" && test "$(grep -n 'frente-commit' .githooks/pre-commit | head -1 | cut -d: -f1)" -lt "$(grep -n '^exec ' .githooks/pre-commit | cut -d: -f1)" && test "$(grep -n 'frente-trailer" "\$1"' pecas/hooks/commit-msg | head -1 | cut -d: -f1)" -lt "$(grep -n 'spec-acompanha" "\$1"' pecas/hooks/commit-msg | head -1 | cut -d: -f1)" && test "$(grep -n 'frente-trailer" "\$1"' .githooks/commit-msg | head -1 | cut -d: -f1)" -lt "$(grep -n '^exec ' .githooks/commit-msg | cut -d: -f1)" && sh -x .githooks/pre-commit 2>&1 | grep -q 'pecas/hooks/frente-commit' && m=$(mktemp) && echo 'chore: x' > "$m" && { sh -x .githooks/commit-msg "$m" 2>&1 | grep -q 'pecas/hooks/frente-trailer'; r=$?; rm -f "$m"; test $r -eq 0; }
+P test -z "$(for c in frente-por-worktree frente-sem-status frente-um-dev frente-n-devs registro-de-ex-dono frente-com-nome; do grep -qF -- $c pecas/scripts/frentes/registro.test.sh || echo $c; done)" && test -z "$(for c in gera-igual tarefa-em-um-so sem-orientacao um-dev prompt-por-id prompt-por-tarefa prompt-ambiguo hash-dos-prompts plano-ignorado conferir-falta conferir-velho conferir-orfao validador-ignora-prompt-velho molde-integracao-main conferir-plano-ignorado prompt-na-pasta-do-plano linha-do-id-prompt linha-do-id-link-resolve linha-do-id-tarefas linha-do-id-editada-velha conferir-orfao-na-pasta orfao-apagado-guia-fica molde-rodape; do grep -qF -- $c pecas/scripts/frentes/prompts.test.sh || echo $c; done)" && sh pecas/scripts/frentes/registro.test.sh && sh pecas/scripts/frentes/prompts.test.sh
+P test -z "$(for c in assume assume-de-novo assume-de-novo-arvore-suja assume-de-novo-conferencia-velha frente-ocupada troca-com-de corrida mesmo-nome-outro-email nome-generico arvore-suja outra-frente fundacao-aberta plano-ignorado prompt-velho sem-conferencia conferencia-velha sem-remoto hook-recusa branch-frente-ocupado integracao-main hook-em-pasta-ignorada sigterm-sem-worktree duas-frentes duas-frentes-passa-no-validador assume-gera-readme assume-hash-igual assume-readme-velho-passa assume-trailers; do grep -qF -- $c pecas/scripts/frentes/assumir.test.sh || echo $c; done)" && sh pecas/scripts/frentes/assumir.test.sh
+P sh pecas/scripts/frentes.sh prompts --conferir docs/plans/051226-2-frentes-sem-brecha.md && grep -q '^> id 051226-2-frentes-sem-brecha · plano ' docs/plans/051226-2-frentes-sem-brecha/README.md && for f in docs/plans/051226-2-frentes-sem-brecha/frente-[12]/prompt.md; do grep -qF 'C-<ddmmaa>-<hhmm>-' "$f" && grep -qF 'sh testar.sh' "$f" && grep -qF 'git merge-base HEAD origin/' "$f" && grep -qF 'bloqueie ou não: comunicar' "$f" && grep -qF 'T-919' "$f" && grep -qF 'T-909' "$f" || exit 1; done && grep -q 'frentes.sh assumir' CLAUDE.md
+P grep -q 'compartilhados-aceito' pecas/scripts/verificar.test.sh && grep -q 'dados-do-plano' pecas/scripts/verificar.test.sh && grep -q 'pasta-do-plano-nao-e-plano' pecas/scripts/verificar.test.sh && test -f pecas/scripts/fixtures/plano/passa-dev-em-duas-frentes.md && ! test -e pecas/scripts/fixtures/plano/reprova-dev-nome-repetido.md && sh pecas/scripts/verificar.test.sh && ! grep -qF 'frente repetida e o mesmo nome em duas frentes' pecas/spec/templates/feature.md
+P grep -q 'help-nao-grava' tests/ligar-no-kit.test.py && grep -q 'help-nao-grava' tests/agentes.test.py && grep -q 'help-nao-grava' tests/gerar-demonstracoes.test.py && grep -q 'argumento-desconhecido-sai-2' tests/ligar-no-kit.test.py && grep -q 'argumento-desconhecido-sai-2' tests/agentes.test.py && grep -q 'argumento-desconhecido-sai-2' tests/gerar-demonstracoes.test.py && grep -q 'opcao-sem-valor-sai-2' tests/ligar-no-kit.test.py && python3 tests/ligar-no-kit.test.py && python3 tests/agentes.test.py && python3 tests/gerar-demonstracoes.test.py && python3 tests/etapa.test.py && sh tests/site.test.sh && python3 manutencao/gerar-agentes.py --verificar
+P test -z "$(for c in trailer-plano-e-frente trailer-um-dev-so-plano trailer-sem-registro-grava trailer-frente-errada-recusa trailer-duas-frentes-recusa trailer-sem-tarefa-nada-muda trailer-plano-fechado-nada-muda trailer-chave-de-ticket-nada-muda trailer-mensagem-do-editor trailer-amend-nao-duplica; do grep -qF -- $c pecas/scripts/frentes/trailer.test.sh || echo $c; done)" && grep -q 'interpret-trailers' pecas/scripts/frentes/trailer.sh && sh pecas/scripts/frentes/trailer.test.sh
+P grep -q 'abertos-passa' pecas/scripts/verificar.test.sh && grep -q 'proposto-conflito-reprova' pecas/scripts/verificar.test.sh && grep -q 'depois-reprova' pecas/scripts/verificar.test.sh && grep -q 'pronta-nao-barra' pecas/scripts/verificar.test.sh && grep -q 'plano-invalido-donos' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh
+P grep -q 'comunicado-formato' pecas/scripts/verificar.test.sh && grep -q 'formato-antigo' pecas/scripts/verificar.test.sh && grep -q 'comunicado-sem-commit-reprova' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh
+P grep -q 'comunicar-na-subsecao' pecas/scripts/frentes/frentes.test.sh && grep -q 'comunicar-sem-ref' pecas/scripts/frentes/frentes.test.sh && grep -q 'comunicar-feature-sem-data' pecas/scripts/frentes/frentes.test.sh && grep -q 'comunicar-com-commit' pecas/scripts/frentes/frentes.test.sh && sh pecas/scripts/frentes/frentes.test.sh
+P grep -q 'ci-vermelho' pecas/scripts/frentes/frentes.test.sh && grep -q 'ci-comando-antes-do-gh' pecas/scripts/frentes/frentes.test.sh && grep -q 'ci-vermelho-um-dev' pecas/scripts/frentes/frentes.test.sh && grep -q 'ci-esperar-teto' pecas/scripts/frentes/frentes.test.sh && grep -q 'ci-todos-os-runs' pecas/scripts/frentes/frentes.test.sh && grep -q 'ci-sem-run' pecas/scripts/frentes/frentes.test.sh && grep -q 'ci-sem-gh' pecas/scripts/frentes/frentes.test.sh && grep -q 'ci-fechar-teto' pecas/scripts/frentes/frentes.test.sh && grep -q 'ci-fechar-nao-enviado' pecas/scripts/frentes/frentes.test.sh && grep -q 'ci-fechar-sem-run' pecas/scripts/frentes/frentes.test.sh && grep -q 'ci-fechar-sem-gh' pecas/scripts/frentes/frentes.test.sh && grep -q 'ci-esperar-sem-run' pecas/scripts/frentes/frentes.test.sh && grep -q 'ci-gh-erro-sem-conferencia' pecas/scripts/frentes/frentes.test.sh && grep -q 'ci-esperar-gh-erro' pecas/scripts/frentes/frentes.test.sh && grep -q 'ci-fechar-gh-erro' pecas/scripts/frentes/frentes.test.sh && grep -q 'ci-esperar-uma-frente-gh-erro' pecas/scripts/frentes/frentes.test.sh && sh pecas/scripts/frentes/frentes.test.sh
+P grep -q 'pode-sair-ci-vermelho' pecas/scripts/frentes/frentes.test.sh && grep -q 'pode-sair-faixa-barra' pecas/scripts/frentes/frentes.test.sh && grep -q 'prompt-velho-nao-sai' pecas/scripts/frentes/frentes.test.sh && grep -q 'pode-sair-plano-ignorado' pecas/scripts/frentes/frentes.test.sh && grep -q 'pode-sair-sem-gh' pecas/scripts/frentes/frentes.test.sh && grep -q 'pode-sair-sem-run' pecas/scripts/frentes/frentes.test.sh && grep -q 'pode-sair-sem-conferencia' pecas/scripts/frentes/frentes.test.sh && grep -q 'pode-sair-readme-velho-passa' pecas/scripts/frentes/frentes.test.sh && sh pecas/scripts/frentes/frentes.test.sh
+P grep -q 'ruby -e' pecas/claude/hooks/trava-escrita.test.py && python3 pecas/claude/hooks/trava-escrita.test.py && grep -q 'cd-var-vazia' pecas/claude/hooks/trava-escrita.test.py && b=$(git merge-base HEAD origin/desenv) && test "$(git diff -U0 "$b" -- pecas/claude/hooks/trava-escrita.test.py | grep -c '^-[^-]')" = 0 && test "$(git diff -U0 "$b" -- pecas/claude/hooks/trava-escrita.test.py | grep -c '^+[^+]')" -ge 1
+P grep -q 'frente-por-subagente-barra' pecas/claude/hooks/prumo_frente/trava-frente.test.py && grep -q 'assumir-por-subagente-barra' pecas/claude/hooks/prumo_frente/trava-frente.test.py && grep -q 'registro-por-subagente-barra' pecas/claude/hooks/prumo_frente/trava-frente.test.py && grep -q 'subagente-no-verify-barra' pecas/claude/hooks/prumo_frente/trava-frente.test.py && grep -q 'subagente-qnm-barra' pecas/claude/hooks/prumo_frente/trava-frente.test.py && grep -q 'subagente-hookspath-sem-caixa-barra' pecas/claude/hooks/prumo_frente/trava-frente.test.py && grep -q 'subagente-git-config-env-barra' pecas/claude/hooks/prumo_frente/trava-frente.test.py && grep -q 'subagente-git-config-hookspath-barra' pecas/claude/hooks/prumo_frente/trava-frente.test.py && grep -q 'saida-so-0-ou-2' pecas/claude/hooks/prumo_frente/trava-frente.test.py && grep -q 'grep-do-texto-passa' pecas/claude/hooks/prumo_frente/trava-frente.test.py && grep -q 'frente-leitura-por-subagente-passa' pecas/claude/hooks/prumo_frente/trava-frente.test.py && grep -q 'ex-dono-barra' pecas/claude/hooks/prumo_frente/trava-frente.test.py && python3 pecas/claude/hooks/prumo_frente/trava-frente.test.py
+P grep -q 'trava-frente' pecas/opencode/plugins/safety-net.test.mjs && grep -q 'opencode-no-verify-passa' pecas/opencode/plugins/safety-net.test.mjs && node pecas/opencode/plugins/safety-net.test.mjs
+P grep -q 'commit-barrado' tests/frentes-cenario.test.sh && grep -q 'commit-so-apaga' tests/frentes-cenario.test.sh && grep -q 'prumo_frente/regra.py' tests/instalacao.test.sh && grep -q 'prompts.sh' tests/instalacao.test.sh && grep -q 'assumir.sh' tests/instalacao.test.sh && grep -q 'frente-trailer' tests/instalacao.test.sh && grep -q 'instalado-grava-rodape' tests/instalacao.test.sh && sh tests/frentes-cenario.test.sh && sh tests/instalacao.test.sh
+P grep -q 'indice-cita-o-caso-aberto' pecas/scripts/frentes/indice.test.sh && grep -q 'indice-squash-barra' pecas/scripts/frentes/indice.test.sh && grep -q 'faixa-barra' pecas/scripts/frentes/indice.test.sh && grep -q 'faixa-integracao' pecas/scripts/frentes/indice.test.sh && grep -q 'faixa-desenv-atrasada' pecas/scripts/frentes/indice.test.sh && grep -q 'faixa-sem-ref' pecas/scripts/frentes/indice.test.sh && grep -q 'faixa-no-verify-pega' pecas/scripts/frentes/indice.test.sh && grep -q 'indice-ex-dono-barra' pecas/scripts/frentes/indice.test.sh && sh pecas/scripts/frentes/indice.test.sh
+P python3 manutencao/gerar-agentes.py && python3 manutencao/gerar-agentes.py --verificar && python3 tests/etapa.test.py && python3 tests/etapa.test.py | grep -q 'OUTRA FRENTE no retorno' && grep -q 'frentes.sh faixa' manutencao/agentes/etapa.md && grep -q 'CI pendente' manutencao/agentes/etapa.md && grep -q 'ci-vermelho-correcao-passa' tests/etapa.test.py && grep -q 'outra-frente-todo-achado' tests/etapa.test.py && grep -q 'ci-no-prova' tests/etapa.test.py && python3 tests/agentes.test.py
+P grep -q 'frentes.sh frente' pecas/spec/SKILL.md && grep -qF 'depois: <plano>' pecas/spec/SKILL.md && grep -q 'sessão do dev' pecas/spec/SKILL.md && grep -q 'frentes.sh assumir' pecas/spec/SKILL.md && grep -q 'frentes.sh prompts' pecas/spec/SKILL.md && grep -qF 'frente/<id>' pecas/spec/SKILL.md && ! grep -q 'bloqueia ou muda contrato' pecas/spec/SKILL.md && grep -qF 'git show <sha>:<arquivo>' pecas/spec/SKILL.md && grep -q 'comunica-bloqueie-ou-nao' tests/skill-spec.test.py && grep -q 'comunicado-leva-o-commit' tests/skill-spec.test.py && grep -qF 'frente-<n>/prompt.md' pecas/spec/SKILL.md && grep -qF 'git log --grep' pecas/spec/SKILL.md && grep -q 'o hook grava' pecas/spec/SKILL.md && grep -q 'pasta-do-plano-na-skill' tests/skill-spec.test.py && grep -q 'rodape-do-hook-na-skill' tests/skill-spec.test.py && python3 tests/skill-spec.test.py
+P grep -q 'subagent_type: condutor' pecas/spec/SKILL.md && grep -q 'frentes.sh ci' pecas/spec/SKILL.md && grep -q 'frentes.sh faixa' pecas/spec/SKILL.md && grep -q 'tarefa de correção' pecas/spec/SKILL.md && grep -q 'frentes.sh ci --fechar' pecas/spec/SKILL.md && grep -q 'fechar-confere-o-ci' tests/skill-spec.test.py && grep -q 'ci-no-prova' tests/skill-spec.test.py && grep -q 'ci-sem-conferencia-na-skill' tests/skill-spec.test.py && python3 tests/skill-spec.test.py && python3 manutencao/gerar-agentes.py --verificar
+P grep -q 'Não lançado' pecas/spec/templates/convencoes.md && grep -q '^ci: ' pecas/spec/templates/convencoes.md && grep -q '^integracao: ' pecas/spec/templates/convencoes.md && grep -q 'frentes.sh' pecas/spec/templates/roteamento.md && sh pecas/scripts/verificar.test.sh && grep -q 'frentes.sh assumir' pecas/spec/templates/roteamento.md && grep -q 'bloqueie ou não' pecas/spec/templates/roteamento.md && ! grep -q 'bloqueia ou muda contrato' pecas/spec/templates/roteamento.md
+P grep -q 'Frentes sem brecha' CHANGELOG.md && grep -q 'frentes.sh' docs/DOCUMENTACAO.md && grep -q 'frente-commit' docs/DOCUMENTACAO.md && grep -q 'frentes.sh assumir' docs/DOCUMENTACAO.md && ! grep -qF 'frente repetida e o mesmo nome em duas frentes' docs/DOCUMENTACAO.md && ! grep -qF 'campo repetido e o mesmo nome em duas frentes' ATUALIZAR.md && ! grep -q 'bloqueia ou muda contrato' docs/DOCUMENTACAO.md && grep -qF 'frente-<n>/prompt.md' docs/DOCUMENTACAO.md && grep -qF 'git log --grep' docs/DOCUMENTACAO.md && grep -q 'frente-trailer' docs/DOCUMENTACAO.md && grep -q 'sem conferência' docs/DOCUMENTACAO.md && ! grep -q 'prompts/<plano>' docs/DOCUMENTACAO.md && python3 tests/atualizar-ajustes.test.py && python3 manutencao/verificar-links.py && test -z "$(for c in $(grep -ohE '(pecas|manutencao|tests|instalador)/[A-Za-z0-9_./-]+\.(sh|py|md|json|yml|mjs)' docs/DOCUMENTACAO.md README.md CHANGELOG.md ATUALIZAR.md | sort -u); do [ -e "$c" ] || echo "$c"; done)"
+P `grep -c 'vizinhos: worktree do mesmo repositório passa\|vizinhos: pasta que não é worktree continua barrada' tests/verificar-generico.test.sh` dá 2 && `sh tests/verificar-generico.test.sh` sai 0 && `sh pecas/scripts/verificar-plano.sh docs/plans/051226-2-frentes-sem-brecha.md` sai 0
+P test -z "$(for c in readme-gera-igual readme-so-quem-pegou-muda linha-do-id-readme linha-do-id-link-readme readme-tabela readme-mermaid readme-arquivos readme-git-log readme-um-dev-nada; do grep -qF -- $c pecas/scripts/frentes/readme.test.sh || echo $c; done)" && test -z "$(for c in conferir-readme-falta conferir-readme-velho linha-do-id-readme-editada-velha conferir-so-prompts hash-nao-muda-com-dev; do grep -qF -- $c pecas/scripts/frentes/prompts.test.sh || echo $c; done)" && sh pecas/scripts/frentes/readme.test.sh && sh pecas/scripts/frentes/prompts.test.sh
+P grep -q 'aposentadas: o --aplicar apaga o que esta como o kit entregou' tests/atualizar.test.py && grep -q 'aposentadas: a peca viva que a declaracao cita por engano nao e apagada' tests/atualizar.test.py && python3 tests/atualizar.test.py && python3 tests/arquitetura.test.py && python3 tests/problemas.test.py && python3 problemas.py --verificar && sh pecas/scripts/verificar-plano.sh docs/plans/051226-2-frentes-sem-brecha.md
+P for f in manutencao/agentes/etapa.md manutencao/agentes/pleno.md manutencao/agentes/mecanico.md manutencao/agentes/levantamento.md pecas/claude/agents/etapa.md pecas/claude/agents/pleno.md pecas/claude/agents/mecanico.md pecas/claude/agents/levantamento.md pecas/opencode/agents/etapa.md pecas/opencode/agents/pleno.md pecas/opencode/agents/mecanico.md; do grep -qF 'MONTAGEM:' "$f" || exit 1; done && grep -qF 'MONTAGEM:' pecas/spec/SKILL.md && grep -qF 'MONTAGEM:' pecas/spec/templates/roteamento.md && grep -q 'antes de gravar .status: aprovado.' pecas/spec/SKILL.md && grep -c 'Erro de montagem' pecas/spec/SKILL.md pecas/spec/templates/roteamento.md && python3 manutencao/gerar-agentes.py --verificar && python3 tests/agentes.test.py && python3 tests/skill-spec.test.py && python3 tests/manifesto.test.py && sh tests/portabilidade.test.sh && sh pecas/scripts/verificar-plano.sh docs/plans/051226-2-frentes-sem-brecha.md
+P grep -q 'montagem-nas-pecas-dos-executores' tests/montagem.test.py && grep -q 'montagem-na-fonte' tests/montagem.test.py && grep -q 'montagem-no-manifesto' tests/montagem.test.py && grep -q 'montagem-no-juiz' tests/montagem.test.py && grep -q 'montagem-na-skill-e-no-roteamento' tests/montagem.test.py && grep -q 'montagem-aprovacao-na-skill' tests/montagem.test.py && grep -q 'catalogo-oito-classes' tests/montagem.test.py && grep -q 'catalogo-checagem-existe' tests/montagem.test.py && python3 tests/montagem.test.py && test "$(python3 tests/montagem.test.py | grep -c 'montagem, mutante')" -ge 4 && sh pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar-plano.sh docs/plans/051226-2-frentes-sem-brecha.md
+P test -z "$(for t in 'compartilhados:' 'depois:' 'mesmo caso:' 'fechado:' 'pode sair:' '### Frente'; do grep -qF -- "$t" pecas/spec/templates/feature.md || echo "$t"; done)"
+P awk '/^## /{f=($0 ~ /^## Contratos/)} f' docs/plans/051226-2-frentes-sem-brecha.md | grep -c "frentes.sh comunicar\|frentes.sh indice\|OUTRA FRENTE:\|prumo-frente\|apply_patch"
+P test -z "$(for t in 'ci --fechar' 'sem gh (pulado)' 'sem run' '@<sha curto da base>' 'sem conferência (<primeira linha do erro>)' 'frente-trailer' 'frente-<n>/prompt.md' 'git log --grep'; do awk '/^## /{f=($0 ~ /^## Contratos/)} f' docs/plans/051226-2-frentes-sem-brecha.md | grep -qF -- "$t" || echo "$t"; done)"
+P grep -q 'abertos-passa' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh
+P grep -q 'concluido-fora' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh
+P grep -q 'proposto-conflito-reprova' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh
+P grep -q 'id-repetido-reprova' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh
+P grep -q 'id-repetido-concluido-aviso' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh
+P sh pecas/scripts/verificar-plano.sh --ids docs/plans/051226-2-frentes-sem-brecha.md | grep -c "^maior id em uso: T-[0-9]*; o plano novo começa em T-[0-9]*00$"
+P grep -q 'dono-reprova' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh
+P grep -q 'dono-em-andamento' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh
+P grep -q 'compartilhado-passa' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh
+P sh pecas/scripts/frentes/registro.test.sh
+P grep -q 'registro-de-ex-dono' pecas/scripts/frentes/registro.test.sh && sh pecas/scripts/frentes/registro.test.sh
+P grep -q 'indice-ex-dono-barra' pecas/scripts/frentes/indice.test.sh && sh pecas/scripts/frentes/indice.test.sh
+P grep -q 'ex-dono-barra' pecas/claude/hooks/prumo_frente/trava-frente.test.py && python3 pecas/claude/hooks/prumo_frente/trava-frente.test.py
+P grep -q 'frente-com-nome' pecas/scripts/frentes/registro.test.sh && sh pecas/scripts/frentes/registro.test.sh
+P sh pecas/scripts/frentes/frentes.test.sh
+P grep -q 'comunicado-formato' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh
+P python3 pecas/claude/hooks/prumo_frente/trava-frente.test.py
+P grep -c 'trava-frente' pecas/opencode/plugins/safety-net.test.mjs && node pecas/opencode/plugins/safety-net.test.mjs
+P python3 tests/etapa.test.py | grep -c "OUTRA FRENTE no retorno"
+P python3 tests/etapa.test.py | grep -c "comunicar\|comunicados"
+P grep -q 'ci-vermelho' pecas/scripts/frentes/frentes.test.sh && sh pecas/scripts/frentes/frentes.test.sh
+P grep -c "frentes.sh ci" pecas/spec/SKILL.md pecas/claude/agents/etapa.md
+P grep -q 'ruby -e' pecas/claude/hooks/trava-escrita.test.py && python3 pecas/claude/hooks/trava-escrita.test.py
+P grep -q 'pip freeze' pecas/claude/hooks/trava-escrita.test.py && python3 pecas/claude/hooks/trava-escrita.test.py
+P python3 pecas/claude/hooks/trava-escrita.test.py
+P grep -q 'pode-sair-nao' pecas/scripts/frentes/frentes.test.sh && sh pecas/scripts/frentes/frentes.test.sh
+P grep -n "Não lançado" pecas/spec/templates/convencoes.md
+P test -f pecas/claude/agents/condutor.md && test -f pecas/opencode/agents/condutor.md && python3 manutencao/gerar-agentes.py --verificar && python3 tests/agentes.test.py && python3 tests/modelos.test.py
+P grep -c '^Medida da cadeia (' docs/plans/051226-2-frentes-sem-brecha.md
+P python3 tests/ligar-no-kit.test.py && grep -q AGENTES_POR_PAPEL manutencao/ligar-no-kit.py && ! grep -qE '"(mecanico|levantamento|etapa)": *"(leve|principal)"' manutencao/ligar-no-kit.py
+P grep -q 'um-plano-igual' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh
+P sh tests/frentes-cenario.test.sh
+P grep -q 'pronta-nao-barra' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh
+P grep -q 'ci-vermelho-um-dev' pecas/scripts/frentes/frentes.test.sh && sh pecas/scripts/frentes/frentes.test.sh
+P grep -q 'plano-invalido-nao-barra' pecas/claude/hooks/prumo_frente/trava-frente.test.py && python3 pecas/claude/hooks/prumo_frente/trava-frente.test.py
+P grep -q 'ci-vermelho-correcao-passa' tests/etapa.test.py && python3 tests/etapa.test.py
+P grep -q 'ci-fechar-uma-frente-espera' pecas/scripts/frentes/frentes.test.sh && grep -q 'pode-sair-sem-gh' pecas/scripts/frentes/frentes.test.sh && sh pecas/scripts/frentes/frentes.test.sh
+P grep -q 'trailer-um-dev-so-plano' pecas/scripts/frentes/trailer.test.sh && sh pecas/scripts/frentes/trailer.test.sh
+P grep -c 'frentes.sh frente' pecas/spec/SKILL.md
+P grep -c "frentes.sh" pecas/spec/templates/roteamento.md docs/DOCUMENTACAO.md README.md
+P grep -n "Frentes sem brecha" CHANGELOG.md
+P b=$(git merge-base HEAD origin/desenv) && test "$(git diff -U0 "$b" -- pecas/claude/hooks/trava-escrita.test.py | grep -c '^-[^-]')" = 0 && test "$(git diff -U0 "$b" -- pecas/claude/hooks/trava-escrita.test.py | grep -c '^+[^+]')" -ge 1
+P python3 pecas/claude/hooks/prumo_frente/lancador.test.py
+P grep -c '"origem": "pecas/claude/hooks/prumo_frente"' maquina.json
+P python3 tests/manifesto.test.py | grep -c "marca as oito entradas do plugin"
+P grep -c 'prumo_frente/regra.py' tests/instalacao.test.sh && sh tests/instalacao.test.sh
+P grep -q 'indice-cita-o-caso-aberto' pecas/scripts/frentes/indice.test.sh && sh pecas/scripts/frentes/indice.test.sh
+P sh pecas/scripts/frentes/indice.test.sh
+P grep -q 'frente-um-dev' pecas/scripts/frentes/registro.test.sh && sh pecas/scripts/frentes/registro.test.sh
+P grep -q 'depois-reprova' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh
+P grep -cF 'depois: <plano>' pecas/spec/SKILL.md
+P grep -q 'comunicar-na-subsecao' pecas/scripts/frentes/frentes.test.sh && sh pecas/scripts/frentes/frentes.test.sh
+P grep -q 'comunicado-subsecao-errada' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh
+P grep -q 'formato-antigo' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh
+P grep -q 'frente-por-subagente-barra' pecas/claude/hooks/prumo_frente/trava-frente.test.py && python3 pecas/claude/hooks/prumo_frente/trava-frente.test.py
+P awk '/^### T-902 /{f=1;next} /^### T-/{f=0} f && /^- depende:/' docs/plans/051226-2-frentes-sem-brecha.md | grep -c "T-901"
+P awk '/^### T-901 /{f=1;next} /^### T-/{f=0} f && /^- decidir:/' docs/plans/051226-2-frentes-sem-brecha.md | grep -c "comportamento documentado"
+P grep -q 'faixa-barra' pecas/scripts/frentes/indice.test.sh && sh pecas/scripts/frentes/indice.test.sh
+P grep -q 'pode-sair-faixa-barra' pecas/scripts/frentes/frentes.test.sh && sh pecas/scripts/frentes/frentes.test.sh
+P test "$(grep -c 'pre-push' maquina.json)" = 0 && grep -c 'frentes.sh faixa' pecas/spec/SKILL.md pecas/claude/agents/etapa.md
+P grep -q 'faixa-integracao' pecas/scripts/frentes/indice.test.sh && sh pecas/scripts/frentes/indice.test.sh
+P grep -q 'faixa-no-verify-pega' pecas/scripts/frentes/indice.test.sh && sh pecas/scripts/frentes/indice.test.sh
+P grep -q 'opencode-no-verify-passa' pecas/opencode/plugins/safety-net.test.mjs && node pecas/opencode/plugins/safety-net.test.mjs
+P test "$(grep -n 'frente-commit' pecas/hooks/pre-commit | head -1 | cut -d: -f1)" -lt "$(grep -n 'ACMR' pecas/hooks/pre-commit | head -1 | cut -d: -f1)"
+P grep -q 'commit-so-apaga' tests/frentes-cenario.test.sh && sh tests/frentes-cenario.test.sh
+P grep -q 'indice-squash-barra' pecas/scripts/frentes/indice.test.sh && sh pecas/scripts/frentes/indice.test.sh
+P grep -q 'indice-squash-passa' pecas/scripts/frentes/indice.test.sh && sh pecas/scripts/frentes/indice.test.sh
+P grep -q 'comunicar-feature-sem-data' pecas/scripts/frentes/frentes.test.sh && sh pecas/scripts/frentes/frentes.test.sh
+P test "$(cat pecas/spec/SKILL.md pecas/claude/agents/etapa.md | grep -c 'gh run watch')" = 0
+P grep -q 'ci-esperar-teto' pecas/scripts/frentes/frentes.test.sh && sh pecas/scripts/frentes/frentes.test.sh
+P grep -c "CI pendente" manutencao/agentes/etapa.md pecas/spec/SKILL.md
+P grep -q 'plano-invalido-donos' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh
+P grep -q 'saida-so-0-ou-2' pecas/claude/hooks/prumo_frente/trava-frente.test.py && python3 pecas/claude/hooks/prumo_frente/trava-frente.test.py
+P grep -q 'registro-por-subagente-barra' pecas/claude/hooks/prumo_frente/trava-frente.test.py && python3 pecas/claude/hooks/prumo_frente/trava-frente.test.py
+P grep -q 'grep-do-texto-passa' pecas/claude/hooks/prumo_frente/trava-frente.test.py && python3 pecas/claude/hooks/prumo_frente/trava-frente.test.py
+P grep -q 'cd-var-vazia' pecas/claude/hooks/trava-escrita.test.py && python3 pecas/claude/hooks/trava-escrita.test.py
+P ! grep -q 'Não há regra de numeraçã[o]' docs/plans/051226-2-frentes-sem-brecha.md && grep -c 'pecas/spec/templates/feature.md:7' docs/plans/051226-2-frentes-sem-brecha.md
+P sh tests/verificar-generico.test.sh
+P grep -c 'vizinhos: worktree do mesmo repositório passa\|vizinhos: pasta que não é worktree continua barrada' tests/verificar-generico.test.sh
+P sh pecas/scripts/frentes/prompts.test.sh
+P grep -q 'molde-integracao-main' pecas/scripts/frentes/prompts.test.sh && sh pecas/scripts/frentes/prompts.test.sh
+P grep -q 'prompt-velho' pecas/scripts/frentes/assumir.test.sh && sh pecas/scripts/frentes/assumir.test.sh && grep -q 'prompt-velho-nao-sai' pecas/scripts/frentes/frentes.test.sh && sh pecas/scripts/frentes/frentes.test.sh
+P grep -q 'conferir-plano-ignorado' pecas/scripts/frentes/prompts.test.sh && sh pecas/scripts/frentes/prompts.test.sh && grep -q 'pode-sair-plano-ignorado' pecas/scripts/frentes/frentes.test.sh && sh pecas/scripts/frentes/frentes.test.sh
+P sh pecas/scripts/frentes/assumir.test.sh
+P grep -q 'assume-de-novo-conferencia-velha' pecas/scripts/frentes/assumir.test.sh && sh pecas/scripts/frentes/assumir.test.sh
+P h=$(sh pecas/scripts/frentes.sh prompts --hash docs/plans/051226-2-frentes-sem-brecha.md) && sh pecas/scripts/frentes.sh prompts --conferir docs/plans/051226-2-frentes-sem-brecha.md && grep -q "^Prompts conferidos: [0-9/]* · $h · " docs/plans/051226-2-frentes-sem-brecha.md && test -f docs/plans/051226-2-frentes-sem-brecha/README.md
+P for f in docs/plans/051226-2-frentes-sem-brecha/frente-[12]/prompt.md; do grep -qF 'C-<ddmmaa>-<hhmm>-' "$f" && grep -qF 'sh testar.sh' "$f" && grep -qF 'git merge-base HEAD origin/' "$f" && grep -qF 'T-919' "$f" && grep -qF 'T-909' "$f" || exit 1; done
+P grep -q 'frentes.sh assumir' CLAUDE.md
+P grep -q 'frentes.sh assumir' pecas/spec/SKILL.md && grep -q 'frentes.sh prompts' pecas/spec/SKILL.md && python3 tests/skill-spec.test.py
+P grep -q 'frentes.sh assumir' pecas/spec/templates/roteamento.md
+P grep -q 'frentes.sh assumir' docs/DOCUMENTACAO.md && python3 manutencao/verificar-links.py && test -z "$(for c in $(grep -ohE '(pecas|manutencao|tests|instalador)/[A-Za-z0-9_./-]+\.(sh|py|md|json|yml|mjs)' docs/DOCUMENTACAO.md README.md CHANGELOG.md ATUALIZAR.md | sort -u); do [ -e "$c" ] || echo "$c"; done)"
+P ! grep -qF 'frente repetida e o mesmo nome em duas frentes' docs/DOCUMENTACAO.md && ! grep -qF 'campo repetido e o mesmo nome em duas frentes' ATUALIZAR.md
+P test -f pecas/scripts/fixtures/plano/passa-dev-em-duas-frentes.md && test -f pecas/scripts/fixtures/plano/reprova-dev-repetido.md && sh pecas/scripts/verificar.test.sh
+P grep -q 'compartilhados-aceito' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh
+P grep -q 'dados-do-plano' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh
+P ! grep -qF 'frente repetida e o mesmo nome em duas frentes' pecas/spec/templates/feature.md
+P grep -q 'ci-todos-os-runs' pecas/scripts/frentes/frentes.test.sh && sh pecas/scripts/frentes/frentes.test.sh
+P grep -q 'ci-sem-run' pecas/scripts/frentes/frentes.test.sh && sh pecas/scripts/frentes/frentes.test.sh
+P grep -q 'ci-sem-gh' pecas/scripts/frentes/frentes.test.sh && sh pecas/scripts/frentes/frentes.test.sh
+P grep -q 'pode-sair-sem-gh' pecas/scripts/frentes/frentes.test.sh && sh pecas/scripts/frentes/frentes.test.sh
+P grep -q 'ci-no-prova' tests/etapa.test.py && python3 tests/etapa.test.py
+P grep -q 'ci-fechar-teto' pecas/scripts/frentes/frentes.test.sh && sh pecas/scripts/frentes/frentes.test.sh
+P grep -c 'frentes.sh ci --fechar' pecas/spec/SKILL.md
+P test -z "$(for f in manutencao/agentes/condutor.md pecas/claude/agents/condutor.md pecas/opencode/agents/condutor.md; do grep -qF -- 'ci: sem conferência (ci.sh ausente)' "$f" || echo "$f"; done)" && python3 manutencao/gerar-agentes.py --verificar
+P grep -q 'ci-fechar-nao-enviado' pecas/scripts/frentes/frentes.test.sh && sh pecas/scripts/frentes/frentes.test.sh
+P ! grep -q 'bloqueia ou muda contrato' pecas/spec/SKILL.md && ! grep -q 'bloqueia ou muda contrato' pecas/spec/templates/roteamento.md && ! grep -q 'bloqueia ou muda contrato' docs/DOCUMENTACAO.md
+P grep -q 'comunica-bloqueie-ou-nao' tests/skill-spec.test.py && python3 tests/skill-spec.test.py
+P grep -q 'outra-frente-todo-achado' tests/etapa.test.py && python3 tests/etapa.test.py
+P for f in docs/plans/051226-2-frentes-sem-brecha/frente-[12]/prompt.md; do grep -qF 'Achou algo que toca arquivo, contrato ou regra de outra frente, bloqueie ou não: comunicar' "$f" || exit 1; done
+P grep -q 'comunicar-com-commit' pecas/scripts/frentes/frentes.test.sh && sh pecas/scripts/frentes/frentes.test.sh
+P grep -q 'comunicado-sem-commit-reprova' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh
+P grep -qF 'git show <sha>:<arquivo>' pecas/spec/SKILL.md && grep -q 'comunicado-leva-o-commit' tests/skill-spec.test.py && python3 tests/skill-spec.test.py
+P grep -q 'help-nao-grava' tests/ligar-no-kit.test.py && grep -q 'help-nao-grava' tests/agentes.test.py && grep -q 'help-nao-grava' tests/gerar-demonstracoes.test.py && python3 tests/ligar-no-kit.test.py && python3 tests/agentes.test.py && python3 tests/gerar-demonstracoes.test.py
+P grep -c 'argumento-desconhecido-sai-2\|opcao-sem-valor-sai-2' tests/ligar-no-kit.test.py tests/agentes.test.py tests/gerar-demonstracoes.test.py
+P python3 tests/etapa.test.py && sh tests/site.test.sh && python3 manutencao/gerar-agentes.py --verificar
+P grep -q 'prompt-na-pasta-do-plano' pecas/scripts/frentes/prompts.test.sh && sh pecas/scripts/frentes/prompts.test.sh
+P grep -q 'conferir-orfao-na-pasta' pecas/scripts/frentes/prompts.test.sh && grep -q 'orfao-apagado-guia-fica' pecas/scripts/frentes/prompts.test.sh && sh pecas/scripts/frentes/prompts.test.sh
+P grep -q 'pasta-do-plano-nao-e-plano' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh
+P grep -q '^> derivados: 051226-2-frentes-sem-brecha/' docs/plans/051226-2-frentes-sem-brecha.md && grep -qF 'derivados:' pecas/spec/templates/feature.md
+P grep -q 'linha-do-id-prompt' pecas/scripts/frentes/prompts.test.sh && grep -q 'linha-do-id-readme' pecas/scripts/frentes/readme.test.sh && sh pecas/scripts/frentes/prompts.test.sh && sh pecas/scripts/frentes/readme.test.sh
+P grep -q 'linha-do-id-link-resolve' pecas/scripts/frentes/prompts.test.sh && grep -q 'linha-do-id-link-readme' pecas/scripts/frentes/readme.test.sh && sh pecas/scripts/frentes/prompts.test.sh && sh pecas/scripts/frentes/readme.test.sh
+P grep -q 'linha-do-id-tarefas' pecas/scripts/frentes/prompts.test.sh && sh pecas/scripts/frentes/prompts.test.sh
+P grep -q 'linha-do-id-editada-velha' pecas/scripts/frentes/prompts.test.sh && grep -q 'linha-do-id-readme-editada-velha' pecas/scripts/frentes/prompts.test.sh && sh pecas/scripts/frentes/prompts.test.sh
+P grep -q 'readme-tabela' pecas/scripts/frentes/readme.test.sh && sh pecas/scripts/frentes/readme.test.sh
+P grep -q 'readme-mermaid' pecas/scripts/frentes/readme.test.sh && sh pecas/scripts/frentes/readme.test.sh
+P grep -q 'readme-arquivos' pecas/scripts/frentes/readme.test.sh && sh pecas/scripts/frentes/readme.test.sh
+P grep -q 'readme-git-log' pecas/scripts/frentes/readme.test.sh && sh pecas/scripts/frentes/readme.test.sh
+P grep -q 'readme-so-quem-pegou-muda' pecas/scripts/frentes/readme.test.sh && grep -q 'hash-nao-muda-com-dev' pecas/scripts/frentes/prompts.test.sh && sh pecas/scripts/frentes/readme.test.sh && sh pecas/scripts/frentes/prompts.test.sh
+P grep -q 'conferir-readme-velho' pecas/scripts/frentes/prompts.test.sh && grep -q 'conferir-so-prompts' pecas/scripts/frentes/prompts.test.sh && sh pecas/scripts/frentes/prompts.test.sh
+P grep -q 'assume-gera-readme' pecas/scripts/frentes/assumir.test.sh && sh pecas/scripts/frentes/assumir.test.sh
+P grep -q 'assume-hash-igual' pecas/scripts/frentes/assumir.test.sh && sh pecas/scripts/frentes/assumir.test.sh
+P grep -q 'assume-readme-velho-passa' pecas/scripts/frentes/assumir.test.sh && grep -q 'pode-sair-readme-velho-passa' pecas/scripts/frentes/frentes.test.sh && sh pecas/scripts/frentes/assumir.test.sh && sh pecas/scripts/frentes/frentes.test.sh
+P grep -q 'trailer-plano-e-frente' pecas/scripts/frentes/trailer.test.sh && grep -q 'interpret-trailers' pecas/scripts/frentes/trailer.sh && sh pecas/scripts/frentes/trailer.test.sh
+P grep -q 'trailer-sem-registro-grava' pecas/scripts/frentes/trailer.test.sh && sh pecas/scripts/frentes/trailer.test.sh
+P grep -q 'trailer-frente-errada-recusa' pecas/scripts/frentes/trailer.test.sh && sh pecas/scripts/frentes/trailer.test.sh
+P grep -q 'trailer-sem-tarefa-nada-muda' pecas/scripts/frentes/trailer.test.sh && grep -q 'trailer-amend-nao-duplica' pecas/scripts/frentes/trailer.test.sh && sh pecas/scripts/frentes/trailer.test.sh
+P grep -q 'assume-trailers' pecas/scripts/frentes/assumir.test.sh && sh pecas/scripts/frentes/assumir.test.sh
+P grep -q 'frente-trailer-sem-miolo-passa' pecas/hooks/versionamento.test.sh && grep -q 'commit-msg-segue-chamando-spec-acompanha' pecas/hooks/versionamento.test.sh && sh pecas/hooks/versionamento.test.sh && grep -q '"origem": "pecas/hooks/frente-trailer"' maquina.json
+P grep -q 'instalado-grava-rodape' tests/instalacao.test.sh && sh tests/instalacao.test.sh
+P grep -q 'molde-rodape' pecas/scripts/frentes/prompts.test.sh && sh pecas/scripts/frentes/prompts.test.sh
+P grep -q 'trailer-chave-de-ticket-nada-muda' pecas/scripts/frentes/trailer.test.sh && sh pecas/scripts/frentes/trailer.test.sh
+P grep -q 'ci-gh-erro-sem-conferencia' pecas/scripts/frentes/frentes.test.sh && sh pecas/scripts/frentes/frentes.test.sh
+P grep -q 'ci-esperar-gh-erro' pecas/scripts/frentes/frentes.test.sh && grep -q 'ci-fechar-gh-erro' pecas/scripts/frentes/frentes.test.sh && sh pecas/scripts/frentes/frentes.test.sh
+P grep -q 'pode-sair-sem-conferencia' pecas/scripts/frentes/frentes.test.sh && grep -q 'ci-gh-sem-login' pecas/scripts/frentes/frentes.test.sh && sh pecas/scripts/frentes/frentes.test.sh
+P grep -q 'ci-sem-conferencia-na-skill' tests/skill-spec.test.py && python3 tests/skill-spec.test.py
+P grep -q 'comunicar-sem-ref' pecas/scripts/frentes/frentes.test.sh && sh pecas/scripts/frentes/frentes.test.sh
+P grep -qF 'frente-<n>/prompt.md' pecas/spec/SKILL.md && grep -qF 'git log --grep' pecas/spec/SKILL.md && grep -q 'o hook grava' pecas/spec/SKILL.md && grep -q 'pasta-do-plano-na-skill' tests/skill-spec.test.py && grep -q 'rodape-do-hook-na-skill' tests/skill-spec.test.py && python3 tests/skill-spec.test.py
+P grep -qF 'frente-<n>/prompt.md' docs/DOCUMENTACAO.md && grep -qF 'git log --grep' docs/DOCUMENTACAO.md && grep -q 'frente-trailer' docs/DOCUMENTACAO.md && grep -q 'sem conferência' docs/DOCUMENTACAO.md && python3 manutencao/verificar-links.py && test -z "$(for c in $(grep -ohE '(pecas|manutencao|tests|instalador)/[A-Za-z0-9_./-]+\.(sh|py|md|json|yml|mjs)' docs/DOCUMENTACAO.md README.md CHANGELOG.md ATUALIZAR.md | sort -u); do [ -e "$c" ] || echo "$c"; done)"
+P ! grep -q 'prompts/<plano>' pecas/spec/SKILL.md docs/DOCUMENTACAO.md
+P grep -q 'aposentadas: o --aplicar apaga o que esta como o kit entregou' tests/atualizar.test.py && grep -q 'aposentadas: sem arquivo aposentado pendente' tests/atualizar.test.py && python3 tests/atualizar.test.py
+P grep -q 'aposentadas: o relatorio nomeia a editada como sobra' tests/atualizar.test.py && grep -q 'aposentadas: o --trocar apaga a editada' tests/atualizar.test.py && python3 tests/atualizar.test.py
+P grep -q 'aposentadas: a segunda atualizacao nao muda nada' tests/atualizar.test.py && grep -q 'aposentadas: repetir com a editada pendente nao muda nada' tests/atualizar.test.py && python3 tests/atualizar.test.py
+P grep -q 'aposentadas: a peca viva que a declaracao cita por engano nao e apagada' tests/atualizar.test.py && grep -q 'aposentadas: o link com o conteudo do kit' tests/atualizar.test.py && grep -q 'malformada nunca apaga nada' tests/atualizar.test.py && python3 tests/atualizar.test.py
+P python3 -c "import json; a=json.load(open('maquina.json'))['aposentadas']; assert [e['destino'] for e in a]==['spec/_fontes/fixtures/plano/reprova-dev-nome-repetido.md']" && python3 tests/atualizar.test.py
+P python3 tests/atualizar.test.py | grep -c 'aposentadas, mutante'
+P grep -qF 'MONTAGEM:' pecas/spec/SKILL.md && grep -qF 'MONTAGEM:' pecas/spec/templates/roteamento.md && grep -q 'montagem-na-skill-e-no-roteamento' tests/montagem.test.py && python3 tests/montagem.test.py
+P for f in manutencao/agentes/etapa.md manutencao/agentes/pleno.md manutencao/agentes/mecanico.md manutencao/agentes/levantamento.md pecas/claude/agents/etapa.md pecas/claude/agents/pleno.md pecas/claude/agents/mecanico.md pecas/claude/agents/levantamento.md pecas/opencode/agents/etapa.md pecas/opencode/agents/pleno.md pecas/opencode/agents/mecanico.md; do grep -qF 'MONTAGEM:' "$f" || exit 1; done && python3 manutencao/gerar-agentes.py --verificar && python3 tests/agentes.test.py && python3 tests/montagem.test.py
+P python3 tests/montagem.test.py
+P grep -q 'catalogo-oito-classes' tests/montagem.test.py && grep -q 'catalogo-checagem-existe' tests/montagem.test.py && test -f pecas/spec/templates/erros-de-montagem.md && python3 tests/montagem.test.py
+P python3 tests/montagem.test.py | grep -c 'montagem, mutante'
+P sh pecas/scripts/verificar.test.sh | tail -1
+P python3 -c 'import re,sys;t=open("docs/plans/051226-3-a-etapa-no-degrau-pleno.md").read();r=re.findall(r"^Etapa rodada \(D1\): .*?opus US\$ ([0-9]+\.[0-9]{2}) \(sessão [0-9]+\.[0-9]{2}\) \| sonnet US\$ ([0-9]+\.[0-9]{2}) \(sessão [0-9]+\.[0-9]{2}\) \| portão sonnet (verde|vermelho) \| perdidos pelo sonnet ([0-9]+)",t,re.M);d=re.search(r"^Desfecho \(D2\): (desce|fica)",t,re.M);ok=len(r)==2 and all(p=="verde" and q=="0" and float(s)<float(o) for o,s,p,q in r) and sum(float(s) for o,s,p,q in r)<sum(float(o) for o,s,p,q in r);sys.exit(0 if d and (d.group(1)=="desce")==ok else 1)' && sh pecas/scripts/verificar-plano.sh docs/plans/051226-3-a-etapa-no-degrau-pleno.md
+P test "$(grep -c '^Etapa rodada (D1): ' docs/plans/051226-3-a-etapa-no-degrau-pleno.md)" -eq 2
+P python3 -c 'import re,sys;t=open("docs/plans/051226-3-a-etapa-no-degrau-pleno.md").read();r=re.findall(r"^Etapa rodada \(D1\): .*?opus US\$ ([0-9]+\.[0-9]{2}) \(sessão [0-9]+\.[0-9]{2}\) \| sonnet US\$ ([0-9]+\.[0-9]{2}) \(sessão [0-9]+\.[0-9]{2}\) \| portão sonnet (verde|vermelho) \| perdidos pelo sonnet ([0-9]+)",t,re.M);d=re.search(r"^Desfecho \(D2\): (desce|fica)",t,re.M);ok=len(r)==2 and all(p=="verde" and q=="0" and float(s)<float(o) for o,s,p,q in r) and sum(float(s) for o,s,p,q in r)<sum(float(o) for o,s,p,q in r);sys.exit(0 if d and (d.group(1)=="desce")==ok else 1)'
+P test "$(git show --name-only --format= $(git log --reverse --format=%h --grep='T-1000' | head -1) | wc -l)" -eq 1
+P test -z "$(git worktree list | grep -F /rodadas/)" && test -z "$(git branch --list 'rodada-*')"
+P grep -q '^Desfecho (D2): desce' docs/plans/051226-3-a-etapa-no-degrau-pleno.md || grep -E '^Motivo \(D2\): .*[0-9]' docs/plans/051226-3-a-etapa-no-degrau-pleno.md
+P python3 -c 'import sys;sys.path.insert(0,".");from instalador import modelos as m;sys.exit(0 if all(m.AGENTES_POR_PAPEL[r][f".{r}/agents/etapa.md"]=="principal" for r in ("claude","opencode")) else 1)' && python3 tests/etapa.test.py && python3 tests/modelos.test.py
+P test "$(git log --format=%H --grep='T-1000' | xargs -r -n1 git show --name-only --format= | grep -cE '^(instalador/modelos.py|maquina.json|pecas/claude/agents/etapa.md|manutencao/agentes/frontmatter/claude/etapa.yml)$')" -eq 0
+P python3 -c 'import sys;sys.path.insert(0,".");from instalador import modelos as m;sys.exit(0 if m.AGENTES_POR_PAPEL["opencode"][".opencode/agents/etapa.md"]=="principal" else 1)'
+P test "$(grep -c '^model: <MODELO_PRINCIPAL>$' manutencao/agentes/frontmatter/opencode/etapa.yml pecas/opencode/agents/etapa.md | grep -c ':1$')" -eq 2
+P test "$(git log --format=%H --grep='T-1000' | xargs -r -n1 git show --name-only --format= | grep -cE '^(pecas/opencode/agents/etapa.md|manutencao/agentes/frontmatter/opencode/etapa.yml)$')" -eq 0
+P for a in AC-1100 AC-1101 AC-1106; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/051226-4-o-contrato-depois-da-aprovacao.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar-plano.sh docs/plans/051226-4-o-contrato-depois-da-aprovacao.md && sh pecas/scripts/verificar-plano.sh docs/plans/051226-5-o-custo-da-etapa.md
+P for a in AC-1102 AC-1104; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/051226-4-o-contrato-depois-da-aprovacao.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && python3 tests/manifesto.test.py
+P python3 manutencao/gerar-agentes.py && for a in AC-1103; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/051226-4-o-contrato-depois-da-aprovacao.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && python3 tests/agentes.test.py
+P grep -q '^### Depois da aprovação: o contrato do plano' docs/DOCUMENTACAO.md && awk '/^## Não lançado/{p=1;next} /^## /{p=0} p' CHANGELOG.md | grep -q 'O contrato do plano depois da aprovação'
+P P=docs/plans/051226-4-o-contrato-depois-da-aprovacao.md; test "$(sh pecas/scripts/verificar-plano.sh --contrato $P)" = "$(LC_ALL=C awk '/^## ([0-9]+\. )?(Decisões|Critérios de aceite|Histórias)/{p=1;print;next} /^## /{p=0} p' $P | sed 's/[[:space:]]*$//' | sed -E 's/(\.[A-Za-z]+):[0-9]+(-[0-9]+)?/\1:N/g' | git hash-object --stdin)"
+P P=docs/plans/051226-4-o-contrato-depois-da-aprovacao.md; T=$(mktemp); sed 's/$/  /' $P > $T; test "$(sh pecas/scripts/verificar-plano.sh --contrato $T)" = "$(sh pecas/scripts/verificar-plano.sh --contrato $P)"; s=$?; rm -f $T; test $s -eq 0
+P P=docs/plans/051226-4-o-contrato-depois-da-aprovacao.md; T=$(mktemp); { cat $P; echo 'linha nova na Execução'; } > $T; test "$(sh pecas/scripts/verificar-plano.sh --contrato $T)" = "$(sh pecas/scripts/verificar-plano.sh --contrato $P)"; s=$?; rm -f $T; test $s -eq 0
+P P=docs/plans/051226-4-o-contrato-depois-da-aprovacao.md; T=$(mktemp); awk '/^#### AC-1100/ && !f {sub(/AC-1100/,"AC-1199"); f=1} {print}' $P > $T; test "$(sh pecas/scripts/verificar-plano.sh --contrato $T)" != "$(sh pecas/scripts/verificar-plano.sh --contrato $P)"; a=$?; awk '/^- \*\*D1\./ && !f {sub(/D1/,"D9"); f=1} {print}' $P > $T; test "$(sh pecas/scripts/verificar-plano.sh --contrato $T)" != "$(sh pecas/scripts/verificar-plano.sh --contrato $P)"; d=$?; rm -f $T; test $a -eq 0 -a $d -eq 0
+P P=docs/plans/051226-4-o-contrato-depois-da-aprovacao.md; grep -q '[f]eature.md:21' $P; g=$?; T=$(mktemp); sed 's/[f]eature.md:21/feature.md:22/' $P > $T; test "$(sh pecas/scripts/verificar-plano.sh --contrato $T)" = "$(sh pecas/scripts/verificar-plano.sh --contrato $P)"; s=$?; rm -f $T; test $g -eq 0 -a $s -eq 0
+P T=$(mktemp); printf '# x\n\n## Contexto\n\nnada\n' > $T; sh pecas/scripts/verificar-plano.sh --contrato $T > /dev/null 2>&1; r=$?; rm -f $T; test $r -eq 1
+P P=docs/plans/051226-4-o-contrato-depois-da-aprovacao.md; T=$(mktemp); sed 's/^## Decisões/## 3. Decisões/' $P > $T; sh pecas/scripts/verificar-plano.sh --contrato $T | grep -Eq '^[0-9a-f]{40}$'; r=$?; rm -f $T; test $r -eq 0
+P T=$(mktemp); printf '## Critérios de aceite  \n- a\n\n### Decisões x\n- b\n' > $T; test "$(sh pecas/scripts/verificar-plano.sh --contrato $T)" = "$(printf '## Critérios de aceite\n- a\n\n### Decisões x\n- b\n' | git hash-object --stdin)"; r=$?; rm -f $T; test $r -eq 0
+P P=docs/plans/051226-4-o-contrato-depois-da-aprovacao.md; test "$(LC_ALL=C sh pecas/scripts/verificar-plano.sh --contrato $P)" = "$(LC_ALL=en_US.UTF-8 sh pecas/scripts/verificar-plano.sh --contrato $P)" && sh pecas/scripts/verificar.test.sh | grep -q '^ok     contrato: o pipeline roda com LC_ALL=C'
+P D=$(mktemp -d); git init -q --object-format=sha256 $D; V=$(pwd)/pecas/scripts/verificar-plano.sh; cp docs/plans/051226-4-o-contrato-depois-da-aprovacao.md $D/p.md; (cd $D && sh $V --contrato p.md) | grep -Eq '^[0-9a-f]{64}$'; r=$?; rm -rf $D; test $r -eq 0
+P V=pecas/scripts/verificar-plano.sh; F=pecas/scripts/fixtures/plano/reprova-contrato-sem-registro.md; s=$(sh $V $F 2>&1); test $? -eq 1 && printf '%s\n' "$s" | grep -q 'contrato mudou sem registro' && printf '%s\n' "$s" | grep -q 'registre a entrada M-' && ! printf '%s\n' "$s" | grep -q -- '--contrato'
+P V=pecas/scripts/verificar-plano.sh; F=pecas/scripts/fixtures/plano/passa-contrato-registrado.md; sh $V $F > /dev/null && test "$(grep -o 'contrato: [0-9a-f]\{40\}' $F | head -1 | cut -c11-)" != "$(sh $V --contrato $F)"
+P V=pecas/scripts/verificar-plano.sh; F=pecas/scripts/fixtures/plano/passa-contrato-registrado.md; T=$(mktemp); sed 's/contrato: [0-9a-f]\{40\}$/contrato: 0000000000000000000000000000000000000000/' $F > $T; s=$(sh $V $T 2>&1); r=$?; rm -f $T; test $r -eq 1 && printf '%s\n' "$s" | grep -q 'contrato mudou sem registro'
+P V=pecas/scripts/verificar-plano.sh; F=pecas/scripts/fixtures/plano/reprova-contrato-registro-malformado.md; s=$(sh $V $F 2>&1); test $? -eq 1 && printf '%s\n' "$s" | grep -q 'registro de contrato malformado'
+P V=pecas/scripts/verificar-plano.sh; sh $V pecas/scripts/fixtures/plano/reprova-contrato-concluido-mudado.md > /dev/null 2>&1; c=$?; T=$(mktemp); sed 's/status: em-implementacao/status: pronta/' pecas/scripts/fixtures/plano/reprova-contrato-sem-registro.md > $T; sh $V $T > /dev/null 2>&1; p=$?; rm -f $T; test $c -eq 1 -a $p -eq 1
+P V=pecas/scripts/verificar-plano.sh; for f in passa-contrato-kit passa-contrato-bloco-de-codigo; do sh $V pecas/scripts/fixtures/plano/$f.md > /dev/null || exit 1; done
+P V=pecas/scripts/verificar-plano.sh; T=$(mktemp); grep -v 'contrato: [0-9a-f]\{40\}' pecas/scripts/fixtures/plano/reprova-contrato-sem-registro.md > $T; sh $V $T > /dev/null; r=$?; rm -f $T; test $r -eq 0
+P B=$(mktemp); R=$(git log --format=%h --grep='T-1100' | tail -1); if [ -n "$R" ]; then R=$R^; else R=HEAD; fi; git show $R:pecas/scripts/verificar-plano.sh > $B; for p in $(grep -L 'contrato: [0-9a-f]\{40\}' docs/plans/*.md); do test "$(sh $B $p 2>&1)" = "$(sh pecas/scripts/verificar-plano.sh $p 2>&1)" || { rm -f $B; exit 1; }; done; rm -f $B
+P sh pecas/scripts/verificar.test.sh | grep -q '^ok     contrato: remover a linha contrato: do cabeçalho reprova' && sh pecas/scripts/verificar.test.sh | grep -q '^ok     contrato: mudar a linha contrato: de uma M- reprova'
+P sh pecas/scripts/verificar.test.sh | grep -q '^ok     contrato: acrescentar uma M- passa'
+P sh pecas/scripts/verificar.test.sh | grep -q '^ok     contrato: intenção com cláusula a menos reprova' && sh pecas/scripts/verificar.test.sh | grep -q '^ok     contrato: intenção com item de Verificação a menos reprova' && sh pecas/scripts/verificar.test.sh | grep -q '^ok     contrato: dono que lista o AC libera'
+P sh pecas/scripts/verificar.test.sh | grep -q '^ok     contrato: sem git a história não é conferida'
+P test "$(sh pecas/scripts/verificar.test.sh | grep -c '^ok     mutante: contrato')" -ge 6
+P test "$(grep -c '^### O contrato depois da aprovação' pecas/spec/SKILL.md)" -eq 1 && grep -q 'Na dúvida, é parada' pecas/spec/SKILL.md && grep -q '## Mudanças de contrato' pecas/spec/SKILL.md && python3 tests/skill-spec.test.py | grep -q '^ok     contrato: a skill traz os dois casos'
+P test "$(python3 tests/skill-spec.test.py | grep -c '^ok     mutação: .*contrato')" -ge 4
+P test "$(python3 tests/etapa.test.py | grep -c '^ok     .*etapa.*CONTRATO MUDADO')" -ge 2 && grep -q '^CONTRATO MUDADO: M-1, M-2 | nenhum$' pecas/claude/agents/etapa.md pecas/opencode/agents/etapa.md
+P test "$(python3 tests/etapa.test.py | grep -c '^ok     .*condutor.*CONTRATO MUDADO')" -ge 2 && grep -q 'CONTRATO MUDADO' pecas/claude/agents/condutor.md pecas/opencode/agents/condutor.md
+P test "$(python3 tests/etapa.test.py | grep -c '^ok     mutação: .*contrato')" -ge 4
+P grep -q '^CONTRATO: <M-n>' pecas/spec/templates/revisao-fechamento.md && python3 tests/skill-spec.test.py | grep -q '^ok     contrato: a revisão'
+P grep -q 'AC aprovado é contrato' pecas/spec/templates/feature.md && python3 tests/skill-spec.test.py | grep -q '^ok     contrato: o feature.md'
+P grep -q 'O contrato depois da aprovação' pecas/spec/templates/roteamento.md && python3 tests/skill-spec.test.py | grep -q '^ok     contrato: o roteamento'
+P test "$(python3 tests/skill-spec.test.py | grep -c '^ok     mutação: .*contrato')" -ge 7
+P grep -q '^### Depois da aprovação: o contrato do plano' docs/DOCUMENTACAO.md && grep -q -- 'verificar-plano.sh --contrato' docs/DOCUMENTACAO.md && grep -q 'M-1' docs/DOCUMENTACAO.md
+P awk '/^## Não lançado/{p=1;next} /^## /{p=0} p' CHANGELOG.md | grep -q 'O contrato do plano depois da aprovação'
+P for a in AC-1200; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/051226-5-o-custo-da-etapa.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/051226-5-o-custo-da-etapa.md
+P python3 -c 'import re,sys;t=open("docs/plans/051226-5-o-custo-da-etapa.md").read();r=re.findall(r"^Respostas \(estudo\): (\S+) \| com ferramenta ([0-9]+) \| de uma só ([0-9]+) \| dependentes ([0-9]+) \| independentes ([0-9]+) \| comando: .+$",t,re.M);sys.exit(0 if r and all(x[0].startswith("f8f6f29c") for x in r) else 1)'
+P python3 -c 'import re,sys;t=open("docs/plans/051226-5-o-custo-da-etapa.md").read();e=re.search(r"^Erros \(estudo\): da sessão f8f6f29c \| erros ([0-9]+) \| negações do ambiente ([0-9]+) \| comando: .+$",t,re.M);n=len(re.findall(r"^Negação \(estudo\): [0-9]+/[0-9]+ \| agente: .+ \| comando: .+ \| trava: .+ \| instrução: .+$",t,re.M));sys.exit(0 if e and n==int(e.group(2)) and n>0 else 1)'
+P python3 -c 'import re,sys;t=open("docs/plans/051226-5-o-custo-da-etapa.md").read();r=re.findall(r"^Respostas \(estudo\): (\S+) \| com ferramenta [0-9]+ \| de uma só ([0-9]+) \| dependentes ([0-9]+) \| independentes ([0-9]+)",t,re.M);a=dict((i,(int(x),int(y))) for i,x,y in re.findall(r"^Amostra \(estudo\): (\S+) \| acertos ([0-9]+)/([0-9]+) ",t,re.M));ok=r and all(int(u)==int(d)+int(i) and k in a and a[k][1]==min(20,int(u)) for k,u,d,i in r);sys.exit(0 if ok else 1)'
+P grep -qE '^Causa \(estudo\): (dependentes|independentes|mistas)$' docs/plans/051226-5-o-custo-da-etapa.md && grep -q '^Pares repetidos (estudo): ' docs/plans/051226-5-o-custo-da-etapa.md
+P python3 -c 'import re,sys;t=open("docs/plans/051226-5-o-custo-da-etapa.md").read();r=re.findall(r"^Respostas \(estudo\): \S+ \| com ferramenta [0-9]+ \| de uma só ([0-9]+) \| dependentes [0-9]+ \| independentes ([0-9]+)",t,re.M);a=[int(x)/int(y) for x,y in re.findall(r"^Amostra \(estudo\): \S+ \| acertos ([0-9]+)/([0-9]+) ",t,re.M)];c=re.search(r"^Causa \(estudo\): (\w+)$",t,re.M);u=sum(int(x) for x,_ in r);i=sum(int(y) for _,y in r);d="mistas" if a and min(a)<0.8 else ("independentes" if u and i/u>=0.3 else "dependentes");sys.exit(0 if r and a and c and u>0 and c.group(1)==d else 1)'
+P r=$(git worktree list --porcelain | awk '/^worktree /{print $2}' | grep -F componentes | head -1); n=$(cd "$r" && python3 "$OLDPWD/pecas/claude/medir-consumo.py" --sessao f8f6f29c | sed -n 's/^ERROS .*negacao do ambiente \([0-9]*\) .*/\1/p'); test -n "$n" && grep -qE "^Erros \(estudo\): da sessão f8f6f29c \| erros [0-9]+ \| negações do ambiente $n \|" docs/plans/051226-5-o-custo-da-etapa.md
+P python3 pecas/claude/medir-consumo.test.py -v | grep -q '^ok     retrabalho da sessão: só as tarefas dela'
+P python3 pecas/claude/medir-consumo.test.py -v | grep -q '^ok     --sessao imprime a linha RETRABALHO só das tarefas da sessão'
+P python3 pecas/claude/medir-consumo.test.py -v | grep -q '^ok     retrabalho: o fix sobre arquivo de feat ou refactor recente conta, o resto não' && python3 pecas/claude/medir-consumo.test.py -v | grep -q '^ok     bloco QUALIDADE depois dos runtimes, com o retrabalho'
+P python3 pecas/claude/medir-consumo.test.py -v | grep -q '^ok     mutação: o retrabalho da sessão conta o git log inteiro'
+P test "$(python3 pecas/claude/medir-consumo.test.py | wc -l)" -eq 1
+P sh pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar-plano.sh --guia pecas/scripts/fixtures/humano/passa-guia-completo.md | cut -f1 | sort -u | tr '\n' ' ' | grep -F 'area bancomodo campo devs integracao limite tarefa'
+P sh pecas/scripts/frentes/guias.test.sh && sh pecas/scripts/frentes/prompts.test.sh
+P python3 manutencao/gerar-agentes.py && python3 manutencao/gerar-agentes.py --verificar && python3 tests/etapa.test.py && python3 tests/agentes.test.py
+P grep -q 'executor: humano' pecas/spec/templates/feature.md && grep -q '## Para quem executa' pecas/spec/templates/feature.md && grep -q 'banco: migracoes|manual' pecas/spec/templates/convencoes.md && grep -q '^area banco:' pecas/spec/templates/convencoes.md
+P grep -q 'bierner.markdown-mermaid' docs/DOCUMENTACAO.md && grep -q 'duas camadas' docs/DOCUMENTACAO.md && grep -q 'cinco campos' docs/DOCUMENTACAO.md
+P sh pecas/scripts/verificar-plano.sh pecas/scripts/fixtures/humano/passa-humano.md | grep -F 'T-1002(humano)'
+P sh pecas/scripts/verificar-plano.sh pecas/scripts/fixtures/humano/passa-humano.md | grep -E 'etapa 3: T-1003'
+P sh pecas/scripts/verificar-plano.sh pecas/scripts/fixtures/humano/passa-humano-dependencia.md
+P for f in humano-com-escreve humano-com-verifica humano-com-decidir humano-sem-faz humano-sem-por-que humano-sem-confere humano-placeholder; do sh pecas/scripts/verificar-plano.sh pecas/scripts/fixtures/humano/reprova-$f.md >/dev/null && echo "passou: $f"; done | wc -l | grep -qx 0
+P sh pecas/scripts/verificar-plano.sh pecas/scripts/fixtures/humano/passa-humano-retomada.md | grep -F 'espera humano: T-1002 — '
+P sh pecas/scripts/verificar-plano.sh pecas/scripts/fixtures/humano/passa-campos.md
+P for f in banco-operacao banco-alvo servicos-nome config-chave pacotes-sem-gerenciador permissoes-vazia; do sh pecas/scripts/verificar-plano.sh pecas/scripts/fixtures/humano/reprova-campo-$f.md >/dev/null && echo "passou: $f"; done | wc -l | grep -qx 0
+P sh pecas/scripts/verificar-plano.sh pecas/scripts/fixtures/humano/reprova-config-com-valor.md | grep -F 'só o nome da chave'; test "$(sh pecas/scripts/verificar-plano.sh --guia pecas/scripts/fixtures/humano/passa-campos.md | grep -c 'hunter2')" -eq 0
+P PRUMO_CONVENCOES=pecas/scripts/fixtures/humano/convencoes-areas.md sh pecas/scripts/verificar-plano.sh pecas/scripts/fixtures/humano/passa-area-sem-campo.md | grep -F 'AVISO' | grep -F 'database/migrations/'
+P PRUMO_CONVENCOES=pecas/scripts/fixtures/humano/convencoes-areas.md sh pecas/scripts/verificar-plano.sh pecas/scripts/fixtures/humano/passa-area-com-campo.md | grep -c AVISO | grep -qx 0
+P sh pecas/scripts/verificar-plano.sh pecas/scripts/fixtures/humano/passa-area-sem-campo.md | grep -c AVISO | grep -qx 0
+P PRUMO_CONVENCOES=pecas/scripts/fixtures/humano/convencoes-manual.md sh pecas/scripts/verificar-plano.sh pecas/scripts/fixtures/humano/passa-banco-manual-sem-humana.md | grep -F 'alguém precisa aplicar'
+P sh pecas/scripts/verificar-plano.sh pecas/scripts/fixtures/humano/passa-guia-completo.md
+P for f in subsecao-falta subsecao-sobra rotulo-ausente rotulo-fora-de-ordem texto-vazio sem-mermaid mermaid-outra-forma ambiente-sem-voltar risco-sem-texto; do sh pecas/scripts/verificar-plano.sh pecas/scripts/fixtures/humano/reprova-secao-$f.md >/dev/null && echo "passou: $f"; done | wc -l | grep -qx 0
+P sh pecas/scripts/verificar-plano.sh pecas/scripts/fixtures/humano/reprova-campo-sem-secao.md | grep -F 'Para quem executa'
+P sh pecas/scripts/verificar-plano.sh pecas/scripts/fixtures/humano/passa-sem-secao-sem-campo.md
+P sh pecas/scripts/frentes/guias.test.sh
+P test "$(for c in guias-duas-frentes guias-um-dev mesmo-byte status-nao-entra diagrama-mermaid humano-na-secao-5 segredo-so-marcado; do grep -qF -- $c pecas/scripts/frentes/guias.test.sh || echo $c; done)" = ""
+P sh pecas/scripts/verificar-plano.sh --guia pecas/scripts/fixtures/humano/passa-guia-completo.md | cut -f1 | sort -u | tr '\n' ' ' | grep -F 'area bancomodo campo devs integracao limite tarefa'
+P test "$(for c in guia-falta guia-velho guia-orfao hash-cobre-guia hash-sem-secao-igual; do grep -qF -- $c pecas/scripts/frentes/prompts.test.sh || echo $c; done)" = ""
+P grep -c 'espera humano' manutencao/agentes/etapa.md manutencao/agentes/condutor.md pecas/claude/agents/etapa.md pecas/opencode/agents/etapa.md pecas/claude/agents/condutor.md pecas/opencode/agents/condutor.md | grep -v ':0'  | wc -l | grep -qx 6
+P test "$(for c in espera-humano espera-humano-repete sem-linha-sem-aviso transcript-ilegivel; do grep -qF -- $c pecas/claude/hooks/aviso-contexto.test.py || echo $c; done)" = ""
+P grep -q 'espera humano' pecas/spec/SKILL.md && grep -q 'Para quem executa' pecas/spec/SKILL.md
+P grep -q 'bierner.markdown-mermaid' docs/DOCUMENTACAO.md && grep -q 'executor: humano' docs/DOCUMENTACAO.md
+P grep -q 'duas camadas' docs/DOCUMENTACAO.md && grep -q 'cinco campos' docs/DOCUMENTACAO.md
+P awk '/^## Não lançado/{f=1;next} /^## /{f=0} f' CHANGELOG.md | grep -q 'guia'
+P python3 manutencao/gerar-agentes.py --verificar && python3 tests/agentes.test.py
+P python3 tests/juiz.test.py
+P python3 manutencao/gerar-agentes.py && python3 manutencao/gerar-agentes.py --verificar && python3 tests/agentes.test.py && python3 tests/juiz.test.py
+P python3 tests/juiz-prompts.test.py
+P python3 tests/manifesto.test.py && python3 tests/lacunas.test.py && python3 tests/modelos.test.py && python3 tests/ligar-no-kit.test.py && python3 tests/instalar-copias.test.py && python3 tests/juiz.test.py && python3 tests/instalar.test.py
+P python3 pecas/claude/hooks/trava-pleno.test.py
+P python3 tests/juiz-regra.test.py && python3 tests/skill-spec.test.py && python3 tests/etapa.test.py && python3 tests/montagem.test.py
+P python3 tests/juiz-regra.test.py && python3 tests/etapa.test.py && python3 tests/manifesto.test.py && sh pecas/scripts/verificar-plano.sh docs/plans/051226-7-os-juizes-do-prumo.md
+P sh pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar-plano.sh docs/plans/051226-7-os-juizes-do-prumo.md
+P python3 tests/juiz.test.py | grep -q '^ok     isenção: recebe o plano ou o diff e uma lente'
+P python3 tests/juiz.test.py | grep -q '^ok     ceticismo: sem bajulação, sem cota'
+P python3 tests/juiz.test.py | grep -q '^ok     só leitura: prova em cópia temporária'
+P python3 tests/juiz.test.py | grep -q '^ok     prova: achado sem prova é dispensado com o motivo'
+P python3 tests/juiz.test.py | grep -q '^ok     orçamento: 12 respostas, em lote, e o LIMITE'
+P python3 tests/juiz.test.py | grep -q '^ok     formato: até 6 achados de 3 linhas e o VEREDITO'
+P python3 manutencao/gerar-agentes.py --verificar && python3 tests/agentes.test.py | grep -q '^ok     gerador: um corpo compartilhado gera dois agentes'
+P python3 tests/juiz.test.py | grep -q '^ok     cabeçalhos: sem Edit nem Write, teto de 20 turnos, nos dois runtimes'
+P python3 tests/juiz.test.py | grep -q '^ok     cabeçalhos: o modelo de cada juiz é o do papel da D10'
+P python3 tests/juiz-prompts.test.py | grep -q '^ok     quando: fila, coerência antes de rodar, trava no diff, emenda e nenhum na mecânica'
+P python3 tests/juiz-prompts.test.py | grep -q '^ok     painel: alvo, lente, fonte e orçamento, sem repetir o corpo'
+P python3 tests/juiz-prompts.test.py | grep -q '^ok     cruzado: só o achado, sem autoria nem posição, e a prova da refutação'
+P python3 tests/juiz-prompts.test.py | grep -q '^ok     triagem, LIMITE, fechamento com BLOQUEIA e registro com Painel'
+P python3 tests/juiz-prompts.test.py | grep -q '^ok     triagem: o código da tarefa se corrige, o plano vai ao dono'
+P python3 tests/modelos.test.py | grep -q '^ok     papéis: os juízes seguem a tabela da D10 nos dois runtimes'
+P python3 tests/modelos.test.py | grep -q '^ok     aplicar: cada juiz recebe o modelo do seu papel'
+P python3 tests/modelos.test.py | grep -q '^ok     aviso: o mesmo modelo no principal e no pleno iguala os juízes'
+P python3 tests/juiz-prompts.test.py | grep -q '^ok     quem: forte para o autor médio, médio para o forte, sem model por disparo'
+P grep -q 'coerência e execução' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh
+P sh pecas/scripts/verificar-plano.sh docs/plans/051226-7-os-juizes-do-prumo.md | grep -q 'painel: 2 juízes · coerência e execução (T-1501, T-1506, T-1508) · trava e segurança (T-1505, T-1508)'
+P grep -q 'painel: nenhum juiz (mecânica e texto)' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh
+P grep -q 'spec/trava.txt' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh
+P python3 tests/juiz-regra.test.py | grep -q '^ok     skill: o parágrafo Os juízes aponta o painel e o juiz.md'
+P python3 tests/juiz-regra.test.py | grep -q '^ok     skill: o validador e o juiz de direção antes da aprovação'
+P python3 tests/juiz-regra.test.py | grep -q '^ok     a frase Sem segunda opinião aponta Os juízes'
+P python3 tests/juiz-regra.test.py | grep -q '^ok     roteamento: sem model por disparo, o juiz pelo agente'
+P python3 tests/juiz-regra.test.py | grep -q '^ok     conduzir: o juiz de trava sobre o diff, depois da etapa'
+P python3 tests/juiz-regra.test.py | grep -q '^ok     skill: sem triagem, cruzado nem registro'
+P python3 tests/manifesto.test.py && python3 tests/lacunas.test.py && python3 tests/juiz.test.py | grep -q '^ok     manifesto: os quatro agentes e as lacunas de cada um'
+P python3 tests/instalar-copias.test.py && sh tests/instalacao.test.sh | grep -q 'instância no lugar: .claude/agents/juiz-forte.md'
+P python3 tests/juiz-regra.test.py | grep -q '^ok     ATUALIZAR.md: os quatro juízes na lista de peças que podem faltar'
+P python3 pecas/claude/hooks/trava-pleno.test.py | grep -q 'o juiz-forte não chama ninguém'
+P python3 pecas/claude/hooks/trava-pleno.test.py | grep -q 'o pleno não chama o juiz'
+P python3 tests/juiz-regra.test.py | grep -q '^ok     a documentação: os dois agentes, o painel, o orçamento, o cruzado e o registro'
+P python3 tests/juiz-regra.test.py | grep -q '^ok     CLAUDE.md: aponta o painel do validador e a peça'
+P grep -q 'escreve em arquivo gerado' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh
+P grep -q 'verificação lê o próprio plano' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh
+P grep -q 'escreve sob o diretório da marca conta como escrever na fonte' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh
+P grep -q 'marca depois da linha 25' pecas/scripts/verificar.test.sh && grep -q 'marca só citada não conta' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh
+P grep -q 'plano nomeado por variável do item' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh
+P python3 tests/juiz-regra.test.py | grep -q '^ok     regra: achado no plano é sinalizado ao dono, e o executor não edita contrato, AC, escreve, depende nem decisão'
+P python3 tests/juiz-regra.test.py | grep -q '^ok     regra: o bloqueio para a tarefa, avisa o humano e vai à spec do projeto instalado'
+P python3 tests/juiz-regra.test.py | grep -q '^ok     regra: corrija antes de seguir vale para o código da tarefa, e o plano vai ao dono'
+P python3 tests/juiz-regra.test.py | grep -q '^ok     regra: Conferência e Execução seguem como escrita de registro'
+P python3 tests/juiz-regra.test.py | grep -q '^ok     regra: a sessão leva ao dono, que corrige a origem'
+P for a in AC-1700; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-2-o-atrito-da-execucao.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/071226-2-o-atrito-da-execucao.md
+P for a in AC-1701; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-2-o-atrito-da-execucao.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/071226-2-o-atrito-da-execucao.md
+P for a in AC-1702; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-2-o-atrito-da-execucao.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/071226-2-o-atrito-da-execucao.md
+P for a in AC-1703; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-2-o-atrito-da-execucao.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/071226-2-o-atrito-da-execucao.md
+P for a in AC-1704; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-2-o-atrito-da-execucao.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/071226-2-o-atrito-da-execucao.md
+P for a in AC-1706; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-2-o-atrito-da-execucao.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/071226-2-o-atrito-da-execucao.md
+P for a in AC-1707; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-2-o-atrito-da-execucao.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/071226-2-o-atrito-da-execucao.md
+P for a in AC-1705; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-2-o-atrito-da-execucao.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/071226-2-o-atrito-da-execucao.md
+P grep -qF 'com o Edit: dentro de subagente' manutencao/agentes/etapa.md && grep -qF 'com o Edit, nunca' pecas/spec/SKILL.md
+P grep -qF 'com o Edit: dentro de subagente' pecas/claude/agents/etapa.md && python3 manutencao/gerar-agentes.py --verificar
+P python3 tests/etapa.test.py && python3 tests/skill-spec.test.py
+P for a in mecanico pleno levantamento; do grep -qF 'na raiz ela alcança arquivo protegido' manutencao/agentes/$a.md || exit 1; done
+P grep -qF -- '--include=* {ARVORE}' pecas/claude/hooks/safety-net.fixtures.txt && sh pecas/claude/hooks/safety-net.test.sh
+P grep -qF 'a chamada que o runtime nega e pede sozinha' pecas/spec/templates/operacao-barata.md
+P grep -q descidas-do-pleno pecas/claude/medir-consumo.test.py && python3 pecas/claude/medir-consumo.test.py
+P grep -qF 'descidas do pleno:' pecas/claude/medir-consumo.py
+P grep -q pleno-com-repeticao-avisa pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh
+P grep -q pleno-com-repeticao pecas/spec/templates/erros-de-montagem.md && python3 tests/montagem.test.py
+P grep -q '^### criterio-sem-inventario' pecas/spec/templates/erros-de-montagem.md
+P grep -q '^### trava-com-porta-aberta' pecas/spec/templates/erros-de-montagem.md && python3 tests/montagem.test.py
+P sh pecas/scripts/verificar-plano.sh docs/plans/071226-2-o-atrito-da-execucao.md
+P grep -qF 'descidas do' docs/DOCUMENTACAO.md && grep -qF pleno-com-repeticao docs/DOCUMENTACAO.md
+P awk '/^## Não lançado/{p=1;next} /^## v/{p=0} p' CHANGELOG.md | grep -qF pleno-com-repeticao
+P for f in pecas/spec/SKILL.md pecas/spec/templates/roteamento.md; do grep -qF 'sem propor a correção nem pedir para aplicá-la' "$f" && grep -qF 'o juiz manda junto a correção proposta' "$f" || exit 1; done && python3 tests/juiz-regra.test.py
+P for f in manutencao/agentes/etapa.md pecas/claude/agents/etapa.md pecas/opencode/agents/etapa.md; do grep -qF 'Quem corrige a origem é o dono do plano' "$f" || exit 1; done && python3 tests/etapa.test.py
+P for f in pecas/spec/SKILL.md manutencao/agentes/condutor.md pecas/claude/agents/condutor.md pecas/opencode/agents/condutor.md; do grep -qF 'prompt endereçado ao dono do plano' "$f" && grep -qF 'num bloco de código' "$f" || exit 1; done
+P grep -qF '**Mensagem para outra sessão.**' pecas/spec/SKILL.md && grep -qF 'Escrito para:' pecas/spec/SKILL.md && python3 tests/skill-spec.test.py
+P python3 tests/remocao.test.py
+P for c in 'plugin editado: guarda as travas que ele chama' 'plugin editado: a escrita comum passa depois de remover' 'o plugin só chama o que a remoção guarda'; do grep -qF -- "$c" tests/remocao.test.py || exit 1; done
+P sh tests/portas.test.sh
+P for a in AC-1600 AC-1601; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-cada-sinal-ensina-o-plano.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/071226-cada-sinal-ensina-o-plano.md
+P for a in AC-1602; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-cada-sinal-ensina-o-plano.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/071226-cada-sinal-ensina-o-plano.md
+P for a in AC-1603; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-cada-sinal-ensina-o-plano.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/071226-cada-sinal-ensina-o-plano.md
+P for a in AC-1604; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-cada-sinal-ensina-o-plano.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/071226-cada-sinal-ensina-o-plano.md
+P for a in AC-1605; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-cada-sinal-ensina-o-plano.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/071226-cada-sinal-ensina-o-plano.md
+P for a in AC-1606; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-cada-sinal-ensina-o-plano.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/071226-cada-sinal-ensina-o-plano.md
+P for a in AC-1607; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-cada-sinal-ensina-o-plano.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/071226-cada-sinal-ensina-o-plano.md
+P for a in AC-1608; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-cada-sinal-ensina-o-plano.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/071226-cada-sinal-ensina-o-plano.md
+P for a in AC-1609; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-cada-sinal-ensina-o-plano.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/071226-cada-sinal-ensina-o-plano.md
+P for a in AC-1604; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-cada-sinal-ensina-o-plano.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done
+P for a in AC-1606; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-cada-sinal-ensina-o-plano.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done
+P for a in AC-1612; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-cada-sinal-ensina-o-plano.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done
+P for a in AC-1610; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-cada-sinal-ensina-o-plano.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/071226-cada-sinal-ensina-o-plano.md
+P for a in AC-1611; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/071226-cada-sinal-ensina-o-plano.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/071226-cada-sinal-ensina-o-plano.md
+P for c in montagem-classe-do-catalogo-passa montagem-classe-desconhecida-reprova montagem-sem-catalogo-avisa; do grep -q "$c" pecas/scripts/verificar.test.sh || exit 1; done
+P sh pecas/scripts/verificar-plano.sh docs/plans/051226-2-frentes-sem-brecha.md
+P for c in montagem-conta-por-plano-e-classe montagem-ordem-cronologica montagem-nova-aberta-vai-ao-kit montagem-nova-fechada-sai; do grep -q "$c" pecas/scripts/verificar.test.sh || exit 1; done
+P sh pecas/scripts/verificar-plano.sh --montagem > /dev/null
+P sh pecas/scripts/verificar-plano.sh --montagem --nao-existe > /dev/null 2>&1; test $? -eq 2
+P grep -q hooksPath manutencao/ligar-no-kit.py && grep -q hooksPath tests/ligar-no-kit.test.py
+P grep -q '^Medida da cadeia pelo Bash (opencode): .*aninha pelo Bash: [sn]' docs/plans/071226-cada-sinal-ensina-o-plano.md
+P grep -q '^Medida da cadeia pelo Bash (opencode): .*opencode run --agent etapa' docs/plans/071226-cada-sinal-ensina-o-plano.md
+P python3 pecas/claude/hooks/trava-aprovacao.test.py
+P node pecas/opencode/plugins/safety-net.test.mjs
+P grep -q trava-aprovacao pecas/claude/settings.json && grep -q trava-aprovacao maquina.json && grep -q trava-aprovacao pecas/opencode/plugins/safety-net.js
+P grep -qF 'apply_patch que aprova é negado' pecas/claude/hooks/trava-aprovacao.test.py && grep -qF 'apply_patch que não muda o status passa' pecas/claude/hooks/trava-aprovacao.test.py
+P grep -qF 'toda ferramenta de ESCRITA passa pela trava-aprovacao' pecas/opencode/plugins/safety-net.test.mjs && node pecas/opencode/plugins/safety-net.test.mjs
+P grep -qF 'apply_patch que aprova com o corpo citando o status na linha - é negado' pecas/claude/hooks/trava-aprovacao.test.py && grep -qF 'apply_patch que só cita o status no corpo passa' pecas/claude/hooks/trava-aprovacao.test.py && python3 pecas/claude/hooks/trava-aprovacao.test.py
+P for c in 'apply_patch que aprova plano que passa grava' 'apply_patch que apaga a linha do cabeçalho e promove a citação do corpo é negado' 'apply_patch que leva a linha do cabeçalho para baixo da citação do corpo é negado' 'apply_patch que move de fora das pastas um arquivo já aprovado é negado' 'apply_patch que renomeia um plano aprovado entre as pastas passa' 'apply_patch que renomeia e aprova um plano que passa grava' 'apply_patch que não casa com o plano é negado' 'apply_patch que aprova com o travessão trocado por hífen é negado' 'apply_patch em plano sem bloco plano passa sem chamar o validador' 'apply_patch com @@ texto muda a linha depois do texto' 'apply_patch casa primeiro a linha exata' 'apply_patch com *** End of File muda a linha do fim' 'apply_patch com linha fora de trecho é negado' 'apply_patch que recria por Add um plano aprovado passa'; do grep -qF "$c" pecas/claude/hooks/trava-aprovacao.test.py || exit 1; done && python3 pecas/claude/hooks/trava-aprovacao.test.py
+P for c in 'apply_patch que mexe no status com espaço a mais não casa e é negado' 'apply_patch que aprova pelo @@ com espaço no começo é negado' 'apply_patch que move um .txt aprovado das pastas para .md é negado' 'apply_patch que não toca o status e não casa passa' 'apply_patch que mexe no status com trecho só de + é negado' 'edit com trecho fora do exato que toca o status é negado' 'edit exato que corta o status no meio é negado' 'trecho ausente em plano não aprovado é negado'; do grep -qF "$c" pecas/claude/hooks/trava-aprovacao.test.py || exit 1; done && python3 pecas/claude/hooks/trava-aprovacao.test.py
+P for c in verifica-impossivel-no-kit verifica-impossivel-no-kit-leitura-passa verifica-impossivel-no-kit-teste-passa verificacao-casa-consigo-curinga verificacao-casa-consigo-cat linha-citada-defasada; do grep -q -- "$c" pecas/scripts/verificar.test.sh || exit 1; done
+P sh pecas/scripts/verificar-plano.sh docs/plans/071226-cada-sinal-ensina-o-plano.md
+P test "$(grep -c 'lê o próprio plano' pecas/scripts/verificar.test.sh)" -ge 15
+P grep -q escreve-sem-o-teste pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh
+P for c in escreve-sem-o-teste-estreito-primeiro escreve-sem-o-teste-concluida-cala escreve-sem-o-teste-em-andamento-avisa; do grep -q -- "$c" pecas/scripts/verificar.test.sh || exit 1; done
+P grep -qF 'escreve-sem-o-teste-teste-de-concluida-avisa' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh
+P python3 tests/aposentadoria.test.py
+P grep -q aposentadoria-faltando-reprova tests/aposentadoria.test.py
+P ! grep -q 'não há peça .condutor.' pecas/spec/SKILL.md
+P grep -qF '"condutor": ("etapa", "juiz-forte", "juiz-medio")' pecas/claude/hooks/trava-pleno.py
+P python3 pecas/claude/hooks/trava-pleno.test.py && python3 tests/skill-spec.test.py
+P grep -q condutor pecas/claude/hooks/trava-pleno.test.py
+P grep -qF 'T-1602 do 071226-cada-sinal-ensina-o-plano' pecas/spec/SKILL.md
+P ! grep -q 'sem checagem' pecas/spec/templates/erros-de-montagem.md
+P grep -q verificacao-casa-consigo pecas/spec/templates/erros-de-montagem.md && grep -q peca-contradiz-ac pecas/spec/templates/erros-de-montagem.md
+P grep -q erros-de-montagem.md maquina.json
+P grep -qF 'MONTAGEM <classe>:' pecas/spec/SKILL.md && grep -qF -- '--montagem' pecas/spec/SKILL.md && grep -qF 'MONTAGEM <classe>:' manutencao/agentes/etapa.md
+P grep -qF 'Checagem: juiz' manutencao/agentes/juiz.md && python3 manutencao/gerar-agentes.py --verificar
+P python3 tests/montagem.test.py && python3 tests/agentes.test.py && python3 tests/manifesto.test.py
+P grep -qF 'até 22 linhas' manutencao/agentes/juiz.md && ! grep -qF 'até 19 linhas' manutencao/agentes/juiz.md && grep -qF 'BLOQUEIA é Crítico' manutencao/agentes/juiz.md && grep -qF 'MONTAGEM:' manutencao/agentes/juiz.md
+P grep -qF -- '--montagem' docs/DOCUMENTACAO.md && grep -qF trava-aprovacao docs/DOCUMENTACAO.md
+P awk '/^## Não lançado/{p=1;next} /^## v/{p=0} p' CHANGELOG.md | grep -qF -- '--montagem'
+P grep -qF 'reprova sozinho' docs/DOCUMENTACAO.md
+P awk '/^## /{print; exit}' CHANGELOG.md | grep -qx '## Não lançado'
+P grep -qF 'orçamento de 3 MB' docs/DOCUMENTACAO.md && ! grep -qF 'orçamento de 2 MB' docs/DOCUMENTACAO.md
+P python3 tests/juiz-regra.test.py
+P grep -q donos-reprova-sozinho-avisa pecas/scripts/verificar.test.sh
+P grep -q 'reprova sozinho' pecas/scripts/verificar-plano.sh
+P sh tests/empacotamento.test.sh
+P grep -qF 'limite=$((3 * 1024 * 1024))' tests/empacotamento.test.sh && grep -qF gerar-historico tests/empacotamento.test.sh
+P for a in AC-1708 AC-1709 AC-1716 AC-1717 AC-1718; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/081226-nenhum-termo-chega-ao-github.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/081226-nenhum-termo-chega-ao-github.md
+P for a in AC-1710 AC-1711; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/081226-nenhum-termo-chega-ao-github.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/081226-nenhum-termo-chega-ao-github.md
+P for a in AC-1712; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/081226-nenhum-termo-chega-ao-github.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/081226-nenhum-termo-chega-ao-github.md
+P for a in AC-1713; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/081226-nenhum-termo-chega-ao-github.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/081226-nenhum-termo-chega-ao-github.md
+P for a in AC-1714; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/081226-nenhum-termo-chega-ao-github.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/081226-nenhum-termo-chega-ao-github.md
+P for a in AC-1715; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/081226-nenhum-termo-chega-ao-github.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/081226-nenhum-termo-chega-ao-github.md
+P for a in AC-1719; do awk -v a="$a" '$0 ~ "^#### " a " " {p=1; next} /^#### / || /^## / {p=0} p && /^[0-9]+\. `/ {sub(/^[0-9]+\. `/, ""); sub(/`$/, ""); print}' docs/plans/081226-nenhum-termo-chega-ao-github.md | while IFS= read -r c; do sh -c "$c" < /dev/null > /dev/null 2>&1 || { echo "FALHOU: $c"; exit 1; }; done || exit 1; done && sh pecas/scripts/verificar-plano.sh docs/plans/081226-nenhum-termo-chega-ao-github.md
+P t=$(mktemp -d) && env -u PRUMO_SO_PADROES GIT_CONFIG_GLOBAL=/dev/null HOME="$t" XDG_CONFIG_HOME="$t/cfg" sh manutencao/verificar-generico.sh > /dev/null 2> "$t/err"; test $? -eq 2 && grep -qF 'verificar-generico: sem a lista de termos; pare e peça ao dono para configurar (git config --global prumo.termos <arquivo>)' "$t/err"
+P t=$(mktemp -d) && env -u PRUMO_SO_PADROES GIT_CONFIG_GLOBAL=/dev/null HOME="$t" XDG_CONFIG_HOME="$t/cfg" sh manutencao/verificar-generico.sh --commit HEAD > /dev/null 2> "$t/err"; test $? -eq 2 && grep -qF 'verificar-generico: sem a lista de termos; pare e peça ao dono para configurar (git config --global prumo.termos <arquivo>)' "$t/err"
+P t=$(mktemp -d) && env -u PRUMO_SO_PADROES GIT_CONFIG_GLOBAL=/dev/null HOME="$t" XDG_CONFIG_HOME="$t/cfg" sh manutencao/verificar-generico.sh --commits HEAD --not --remotes=origin > /dev/null 2> "$t/err"; test $? -eq 2 && grep -qF 'verificar-generico: sem a lista de termos; pare e peça ao dono para configurar (git config --global prumo.termos <arquivo>)' "$t/err"
+P t=$(mktemp -d) && mkdir "$t/objetos" && echo '{"formato": 1, "pecas": []}' > "$t/pecas.json" && env -u PRUMO_SO_PADROES GIT_CONFIG_GLOBAL=/dev/null HOME="$t" XDG_CONFIG_HOME="$t/cfg" sh manutencao/verificar-generico.sh --historico "$t" > /dev/null 2> "$t/err"; test $? -eq 2 && grep -qF 'verificar-generico: sem a lista de termos; pare e peça ao dono para configurar (git config --global prumo.termos <arquivo>)' "$t/err"
+P t=$(mktemp -d) && printf '\n# so comentario\n' > "$t/lista" && env -u PRUMO_SO_PADROES GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=prumo.termos GIT_CONFIG_VALUE_0="$t/lista" HOME="$t" XDG_CONFIG_HOME="$t/cfg" sh manutencao/verificar-generico.sh > /dev/null 2> "$t/err"; test $? -eq 2 && grep -qF 'verificar-generico: sem a lista de termos' "$t/err"
+P t=$(mktemp -d) && printf 'permitido:*.md:xyz\n' > "$t/lista" && env -u PRUMO_SO_PADROES GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=prumo.termos GIT_CONFIG_VALUE_0="$t/lista" HOME="$t" XDG_CONFIG_HOME="$t/cfg" sh manutencao/verificar-generico.sh > /dev/null 2> "$t/err"; test $? -eq 2 && grep -qF 'verificar-generico: sem a lista de termos' "$t/err"
+P t=$(mktemp -d) && mkdir -p "$t/cfg/prumo" "$t/.config/prumo" && printf 'termo-de-teste\n' > "$t/cfg/prumo/termos-proibidos" && printf 'termo-de-teste\n' > "$t/.config/prumo/termos-proibidos" && env -u PRUMO_SO_PADROES GIT_CONFIG_GLOBAL=/dev/null HOME="$t" XDG_CONFIG_HOME="$t/cfg" sh manutencao/verificar-generico.sh > /dev/null 2> "$t/err"; a=$?; env -u PRUMO_SO_PADROES -u XDG_CONFIG_HOME GIT_CONFIG_GLOBAL=/dev/null HOME="$t" sh manutencao/verificar-generico.sh > /dev/null 2>> "$t/err"; b=$?; test $a -eq 2 && test $b -eq 2 && grep -qF 'verificar-generico: sem a lista de termos' "$t/err"
+P ! grep -qF 'termos-proibidos' manutencao/verificar-generico.sh docs/LEIA-ME.md
+P t=$(mktemp -d) && env -u PRUMO_SO_PADROES GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=prumo.termos GIT_CONFIG_VALUE_0="$t/nao-existe" HOME="$t" XDG_CONFIG_HOME="$t/cfg" sh manutencao/verificar-generico.sh > /dev/null 2> "$t/err"; test $? -eq 2 && grep -qF 'verificar-generico: sem a lista de termos' "$t/err"
+P t=$(mktemp -d) && printf 'x\n' > "$t/lista" && chmod 000 "$t/lista" && if [ "$(id -u)" -eq 0 ]; then exit 0; fi; env -u PRUMO_SO_PADROES GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=prumo.termos GIT_CONFIG_VALUE_0="$t/lista" HOME="$t" XDG_CONFIG_HOME="$t/cfg" sh manutencao/verificar-generico.sh > /dev/null 2> "$t/err"; test $? -eq 2 && grep -qF 'verificar-generico: sem a lista de termos' "$t/err"
+P t=$(mktemp -d) && env -u GITHUB_ACTIONS -u GITHUB_EVENT_NAME PRUMO_SO_PADROES=1 GIT_CONFIG_GLOBAL=/dev/null HOME="$t" XDG_CONFIG_HOME="$t/cfg" sh manutencao/verificar-generico.sh > /dev/null 2> "$t/err"; test $? -eq 2 && grep -qF 'verificar-generico: PRUMO_SO_PADROES só vale no CI de pull request' "$t/err"
+P t=$(mktemp -d) && env GITHUB_ACTIONS=true GITHUB_EVENT_NAME=push PRUMO_SO_PADROES=1 GIT_CONFIG_GLOBAL=/dev/null HOME="$t" XDG_CONFIG_HOME="$t/cfg" sh manutencao/verificar-generico.sh > /dev/null 2> "$t/err"; test $? -eq 2 && grep -qF 'só vale no CI de pull request' "$t/err"
+P t=$(mktemp -d) && env GITHUB_ACTIONS=true GITHUB_EVENT_NAME=pull_request PRUMO_SO_PADROES=1 GIT_CONFIG_GLOBAL=/dev/null HOME="$t" XDG_CONFIG_HOME="$t/cfg" sh manutencao/verificar-generico.sh > /dev/null 2> "$t/err"; test $? -eq 0 && grep -qF 'verificar-generico: modo só padrões (PRUMO_SO_PADROES=1); a lista não foi usada' "$t/err"
+P d=$(mktemp -d) && cp manutencao/verificar-generico.sh "$d/" && git show HEAD:manutencao/verificar-generico.sh > manutencao/verificar-generico.sh && { sh tests/verificar-generico.test.sh > /dev/null 2>&1; r=$?; cp "$d/verificar-generico.sh" manutencao/verificar-generico.sh; test $r -ne 0; }
+P env -u PRUMO_SO_PADROES python3 tests/gerar-historico.test.py > /dev/null
+P grep -qF 'sem a lista de termos' tests/gerar-historico.test.py && grep -qF 'GIT_CONFIG_GLOBAL' tests/gerar-historico.test.py && grep -qF 'termo da lista local: linha' tests/gerar-historico.test.py
+P python3 -c "import importlib.util as u; s = u.spec_from_file_location('gh', 'manutencao/gerar-historico.py'); m = u.module_from_spec(s); s.loader.exec_module(m); x = m.ACHADO.match('pasta/arquivo.md@' + 'a' * 40 + ':3: termo da lista local: linha 2 da lista'); assert x and x.group('motivo') == 'termo da lista local' and x.group('origem') == 'pasta/arquivo.md'"
+P grep -qF 'manutencao/verificar-generico.sh' tests/portas.test.sh && grep -qF 'verificar-generico.sh' tests/empacotamento.test.sh
+P env -u PRUMO_SO_PADROES sh tests/empacotamento.test.sh > /dev/null && env -u PRUMO_SO_PADROES sh tests/portas.test.sh > /dev/null && env -u PRUMO_SO_PADROES python3 tests/atualizar.test.py > /dev/null && env -u PRUMO_SO_PADROES python3 tests/atualizar-caracterizacao.test.py > /dev/null
+P sh tests/pre-push.test.sh > /dev/null
+P grep -qF 'bare' tests/pre-push.test.sh
+P d=$(mktemp -d) && cp .githooks/pre-push "$d/" && sed 's/--commits "\$local" --not --remotes="\$1"/--commit "$local"/' "$d/pre-push" > .githooks/pre-push; m=$(grep -c -F -- '--commit "$local"' .githooks/pre-push); if [ "$m" -ge 1 ]; then sh tests/pre-push.test.sh > /dev/null 2>&1; r=$?; else r=0; fi; cp "$d/pre-push" .githooks/pre-push; test "$m" -ge 1 && test "$r" -ne 0
+P grep -qF -- '--mensagem' .githooks/pre-push && grep -qF -- '--commit' .githooks/pre-push && grep -qF 'for-each-ref' .githooks/pre-push && ! grep -qF 'cat-file tag' .githooks/pre-push
+P grep -qF 'tagger' tests/pre-push.test.sh
+P d=$(mktemp -d) && cp .githooks/pre-push "$d/" && grep -v -F -- '--mensagem' "$d/pre-push" > .githooks/pre-push; sh tests/pre-push.test.sh > /dev/null 2>&1; r=$?; cp "$d/pre-push" .githooks/pre-push; test $r -ne 0
+P d=$(mktemp -d) && cp .githooks/pre-push "$d/" && sed "s/git for-each-ref --format='%(contents)' [^ ]*/git cat-file tag \"\$local\"/" "$d/pre-push" > .githooks/pre-push; m=$(grep -c -F 'cat-file tag' .githooks/pre-push); if [ "$m" -ge 1 ]; then sh tests/pre-push.test.sh > /dev/null 2>&1; r=$?; else r=0; fi; cp "$d/pre-push" .githooks/pre-push; test "$m" -ge 1 && test "$r" -ne 0
+P sh pecas/claude/hooks/safety-net.test.sh > /dev/null
+P node pecas/opencode/plugins/safety-net.test.mjs > /dev/null
+P grep -qF -- '--no-veri' pecas/claude/hooks/safety-net.test.sh && grep -qF -- 'GIT_CONFIG_' pecas/claude/hooks/safety-net.test.sh && grep -qF -- 'PRUMO_SO_PADROES' pecas/claude/hooks/safety-net.test.sh && grep -qF -- 'prumo.termos' pecas/claude/hooks/safety-net.test.sh && grep -qF -- 'gh api' pecas/claude/hooks/safety-net.test.sh && grep -qF -- '-an' pecas/claude/hooks/safety-net.test.sh && grep -qF -- '--raw-field' pecas/claude/hooks/safety-net.test.sh && grep -qF -- '--input' pecas/claude/hooks/safety-net.test.sh && grep -qF -- 'graphql' pecas/claude/hooks/safety-net.test.sh
+P grep -qF -- 'pushd' pecas/claude/hooks/safety-net.test.sh && grep -qF -- 'env -C' pecas/claude/hooks/safety-net.test.sh && grep -qF -- 'remote.origin.url' pecas/claude/hooks/safety-net.test.sh
+P grep -qF -- '.gitconfig' pecas/claude/hooks/safety-net.test.sh && grep -qF -- '.config/git/config' pecas/claude/hooks/safety-net.test.sh && grep -qF 'conferir("BLOQUEIA", [{ tool: "bash" }, { args: { command: "git commit --no-verify -m fixture" } }]' pecas/opencode/plugins/safety-net.test.mjs && grep -qF 'ponteSemBarrar("bash", { command: "git commit --no-verify -m fixture" }, 0, "opencode-no-verify-passa")' pecas/opencode/plugins/safety-net.test.mjs
+P grep -qF 'gh api graphql' pecas/claude/hooks/safety-net.test.sh && grep -qF -- '--input' pecas/claude/hooks/safety-net.test.sh && grep -qF 'query=@' pecas/claude/hooks/safety-net.test.sh
+P d=$(mktemp -d) && cp pecas/claude/hooks/safety-net.sh "$d/" && git show HEAD:pecas/claude/hooks/safety-net.sh > pecas/claude/hooks/safety-net.sh && { sh pecas/claude/hooks/safety-net.test.sh > /dev/null 2>&1; r=$?; cp "$d/safety-net.sh" pecas/claude/hooks/safety-net.sh; test $r -ne 0; }
+P t=$(mktemp -d) && env -u GITHUB_ACTIONS GIT_CONFIG_GLOBAL=/dev/null HOME="$t" XDG_CONFIG_HOME="$t/cfg" GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/nada sh testar.sh > "$t/out" 2>&1; test $? -eq 1 && grep -qF 'core.hooksPath' "$t/out"
+P t=$(mktemp -d) && env -u GITHUB_ACTIONS GIT_CONFIG_GLOBAL=/dev/null HOME="$t" XDG_CONFIG_HOME="$t/cfg" GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=.githooks sh testar.sh > "$t/out" 2>&1; test $? -eq 1 && grep -qF 'git config --global prumo.termos' "$t/out"
+P t=$(mktemp -d) && printf 'termo-de-teste\n' > "$t/lista" && env -u GITHUB_ACTIONS GIT_CONFIG_GLOBAL=/dev/null HOME="$t" XDG_CONFIG_HOME="$t/cfg" GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=prumo.termos GIT_CONFIG_VALUE_0="$t/lista" sh manutencao/verificar-generico.sh --tem-lista > "$t/out" 2>&1; test $? -eq 0 && test ! -s "$t/out"
+P t=$(mktemp -d) && env -u GITHUB_ACTIONS GIT_CONFIG_GLOBAL=/dev/null HOME="$t" XDG_CONFIG_HOME="$t/cfg" sh manutencao/verificar-generico.sh --tem-lista > "$t/out" 2>&1; test $? -eq 2 && test ! -s "$t/out"
+P grep -qF 'GITHUB_ACTIONS' testar.sh && grep -qF 'git config --get core.hooksPath' testar.sh
+P d=$(mktemp -d) && cp testar.sh "$d/" && git show HEAD:testar.sh > testar.sh && t=$(mktemp -d) && { env -u GITHUB_ACTIONS GIT_CONFIG_GLOBAL=/dev/null HOME="$t" XDG_CONFIG_HOME="$t/cfg" GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/nada sh testar.sh > "$t/out" 2>&1; r=$?; cp "$d/testar.sh" testar.sh; test $r -ne 1 || ! grep -qF 'core.hooksPath' "$t/out"; }
+P t=$(mktemp -d) && env -u GITHUB_ACTIONS -u PRUMO_TERMOS HOME="$t" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 RUNNER_TEMP="$t" sh manutencao/preparar-lista-ci.sh > /dev/null 2> "$t/err"; test $? -eq 1 && grep -qF 'sem a lista não se publica' "$t/err"
+P t=$(mktemp -d) && env -u GITHUB_ACTIONS PRUMO_TERMOS=x HOME="$t" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 RUNNER_TEMP="$t" sh manutencao/preparar-lista-ci.sh > /dev/null 2> "$t/err"; test $? -eq 1 && grep -qF 'preparar-lista-ci:' "$t/err"
+P sh tests/preparar-lista-ci.test.sh > /dev/null
+P h() { git config --global --get prumo.termos 2> /dev/null | { sha256sum 2> /dev/null || shasum -a 256; }; }; a=$(h); sh tests/preparar-lista-ci.test.sh > /dev/null 2>&1; r=$?; b=$(h); test "$r" -eq 0 && test "$a" = "$b"
+P t=$(mktemp -d) && printf 'alfa-inventado\nbeta-inventado\npermitido:*.md:gama-inventado\n' > "$t/l" && env GITHUB_ACTIONS=true PRUMO_TERMOS="$(cat "$t/l")" HOME="$t" GIT_CONFIG_GLOBAL="$t/gc" GIT_CONFIG_NOSYSTEM=1 RUNNER_TEMP="$t" sh manutencao/preparar-lista-ci.sh > "$t/out" 2>&1; test $? -eq 0 && awk '/^::add-mask::/ { if (outra) exit 1; n++; next } { outra = 1 } END { exit n != 3 }' "$t/out"
+P ! grep -n 'set -x' manutencao/preparar-lista-ci.sh
+P a=$(grep -n 'preparar-lista-ci' .github/workflows/publicar.yml | head -1 | cut -d: -f1) && c=$(grep -n -F -- '--commit "$GITHUB_SHA"' .github/workflows/publicar.yml | head -1 | cut -d: -f1) && t=$(grep -n 'sh testar.sh' .github/workflows/publicar.yml | head -1 | cut -d: -f1) && p=$(grep -n 'npm stage publish' .github/workflows/publicar.yml | head -1 | cut -d: -f1) && test -n "$a" && test -n "$c" && test -n "$t" && test -n "$p" && test "$a" -lt "$c" && test "$c" -lt "$t" && test "$t" -lt "$p"
+P test "$(grep -c 'secrets.PRUMO_TERMOS' .github/workflows/publicar.yml)" -eq 1 && ! grep -q 'PRUMO_SO_PADROES' .github/workflows/publicar.yml
+P awk '/^      - / { b++ } b > 0 && /preparar-lista-ci/ && !p { p = b } b > 0 && /sh testar\.sh/ && !t { t = b } b > 0 && /matrix\./ { m[b] = 1 } END { exit !(p && t && p < t && !m[p]) }' .github/workflows/testar.yml
+P grep -qF 'github.event.pull_request.head.repo.full_name != github.repository' .github/workflows/testar.yml
+P awk '/^      - / { b++ } { blk[b] = blk[b] "\n" $0 } END { for (i in blk) if (blk[i] ~ /head\.repo\.full_name != github\.repository/) { n++; if (blk[i] !~ /github\.event_name == .pull_request./) exit 1 } exit n < 1 }' .github/workflows/testar.yml
+P awk '/^      - / { b++ } { blk[b] = blk[b] "\n" $0 } END { for (i in blk) if (blk[i] ~ /PRUMO_SO_PADROES/) { n++; if (blk[i] !~ /head\.repo\.full_name != github\.repository/) exit 1 } exit n != 1 }' .github/workflows/testar.yml
+P sh tests/publicacao.test.sh > /dev/null
+P d=$(mktemp -d) && cp manutencao/preparar-lista-ci.sh "$d/" && { printf 'set -x\n' | cat - "$d/preparar-lista-ci.sh" > manutencao/preparar-lista-ci.sh; sh tests/preparar-lista-ci.test.sh > /dev/null 2>&1; r=$?; cp "$d/preparar-lista-ci.sh" manutencao/preparar-lista-ci.sh; test $r -ne 0; }
+P d=$(mktemp -d) && cp manutencao/preparar-lista-ci.sh "$d/" && test "$(grep -c 'GITHUB_ACTIONS' "$d/preparar-lista-ci.sh")" -eq 1 && grep -v 'GITHUB_ACTIONS' "$d/preparar-lista-ci.sh" > manutencao/preparar-lista-ci.sh && { sh -n manutencao/preparar-lista-ci.sh || { cp "$d/preparar-lista-ci.sh" manutencao/preparar-lista-ci.sh; exit 1; }; sh tests/preparar-lista-ci.test.sh > /dev/null 2>&1; r=$?; cp "$d/preparar-lista-ci.sh" manutencao/preparar-lista-ci.sh; test $r -ne 0; }
+P grep -qx '## Se um termo chegar ao GitHub' docs/DOCUMENTACAO.md
+P awk '/^## Se um termo chegar ao GitHub$/ {p = 1; next} /^## / {p = 0} p && /^[0-9]+\. / {n++} END {exit n != 8}' docs/DOCUMENTACAO.md
+P ! awk '/^## Se um termo chegar ao GitHub$/ {p = 1; next} /^## / {p = 0} p' docs/DOCUMENTACAO.md | grep -Eq '[0-9a-f]{40}'
+P sh manutencao/verificar-generico.sh > /dev/null 2>&1
+P s=$(awk '/^## Se um termo chegar ao GitHub$/ {p = 1; next} /^## / {p = 0} p' docs/DOCUMENTACAO.md) && printf '%s\n' "$s" | grep -E '^6\. ' | grep -qE 'fetch origin --force --tags.*reflog expire.*gc'
+P s=$(awk '/^## Se um termo chegar ao GitHub$/ {p = 1; next} /^## / {p = 0} p' docs/DOCUMENTACAO.md) && printf '%s\n' "$s" | grep -qF 'PUT 200' && printf '%s\n' "$s" | grep -qF 'npm login' && printf '%s\n' "$s" | grep -qF 'npm logout' && printf '%s\n' "$s" | grep -qF 'loglevel=http'
+P d=$(mktemp -d) && cp docs/DOCUMENTACAO.md "$d/" && git show HEAD:docs/DOCUMENTACAO.md > docs/DOCUMENTACAO.md && { grep -qx '## Se um termo chegar ao GitHub' docs/DOCUMENTACAO.md; r=$?; cp "$d/DOCUMENTACAO.md" docs/DOCUMENTACAO.md; test $r -ne 0; }
+P sh tests/verificar-generico.test.sh > /dev/null
+P grep -qF 'permitido:' tests/verificar-generico.test.sh && ! grep -qF 'termo-sha256' tests/verificar-generico.test.sh manutencao/verificar-generico.sh
+P grep -qF 'mover-excecoes-de-termo.sh' tests/verificar-generico.test.sh
+P d=$(mktemp -d) && cp manutencao/verificar-generico.sh "$d/" && test "$(grep -c '^permitidos_da_lista() {$' "$d/verificar-generico.sh")" -eq 1 && sed 's/^permitidos_da_lista() {$/permitidos_da_lista() { return 0/' "$d/verificar-generico.sh" > manutencao/verificar-generico.sh && { sh -n manutencao/verificar-generico.sh || { cp "$d/verificar-generico.sh" manutencao/verificar-generico.sh; exit 1; }; sh tests/verificar-generico.test.sh > /dev/null 2>&1; r=$?; cp "$d/verificar-generico.sh" manutencao/verificar-generico.sh; test $r -ne 0; }
+P grep -qF 'termo da lista local: linha' tests/verificar-generico.test.sh
+P d=$(mktemp -d) && cp manutencao/verificar-generico.sh "$d/" && test "$(grep -c '^saida_do_achado() {$' "$d/verificar-generico.sh")" -eq 1 && sed 's/^saida_do_achado() {$/saida_do_achado() { echo "$4"; return 0/' "$d/verificar-generico.sh" > manutencao/verificar-generico.sh && { sh -n manutencao/verificar-generico.sh || { cp "$d/verificar-generico.sh" manutencao/verificar-generico.sh; exit 1; }; sh tests/verificar-generico.test.sh > /dev/null 2>&1; r=$?; cp "$d/verificar-generico.sh" manutencao/verificar-generico.sh; test $r -ne 0; }
+P d=$(mktemp -d) && cp manutencao/verificar-generico.sh "$d/" && git show HEAD:manutencao/verificar-generico.sh > manutencao/verificar-generico.sh && t=$(mktemp -d) && printf 'termo-de-teste\n' > "$t/lista" && { env -u GITHUB_ACTIONS GIT_CONFIG_GLOBAL=/dev/null HOME="$t" XDG_CONFIG_HOME="$t/cfg" GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=prumo.termos GIT_CONFIG_VALUE_0="$t/lista" sh manutencao/verificar-generico.sh --tem-lista > /dev/null 2>&1; r=$?; cp "$d/verificar-generico.sh" manutencao/verificar-generico.sh; test $r -ne 0; }
+P sh tests/mover-excecoes-de-termo.test.sh > /dev/null
+P ! grep -n 'set -x' manutencao/mover-excecoes-de-termo.sh
+P t=$(mktemp -d) && : > "$t/publico" && env -u PRUMO_SO_PADROES GIT_CONFIG_GLOBAL=/dev/null HOME="$t" XDG_CONFIG_HOME="$t/cfg" sh manutencao/mover-excecoes-de-termo.sh "$t/publico" > "$t/out" 2> "$t/err"; test $? -eq 2 && test ! -s "$t/out" && grep -qF 'sem a lista de termos' "$t/err"
+P t=$(mktemp -d) && printf 'termo-inventado-x\n' > "$t/lista" && printf '# c\n*.md:termo-inventado-x\n*.sh:outra-excecao\n' > "$t/publico" && env -u PRUMO_SO_PADROES GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=prumo.termos GIT_CONFIG_VALUE_0="$t/lista" HOME="$t" XDG_CONFIG_HOME="$t/cfg" sh manutencao/mover-excecoes-de-termo.sh "$t/publico" > "$t/out" 2>&1 && grep -qFx 'mover-excecoes-de-termo: movidas 1, mantidas 1' "$t/out" && ! grep -qF 'termo-inventado-x' "$t/out" && grep -qFx 'permitido:*.md:termo-inventado-x' "$t/lista" && ! grep -qF 'termo-inventado-x' "$t/publico" && grep -qFx '*.sh:outra-excecao' "$t/publico" && env -u PRUMO_SO_PADROES GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=prumo.termos GIT_CONFIG_VALUE_0="$t/lista" HOME="$t" XDG_CONFIG_HOME="$t/cfg" sh manutencao/mover-excecoes-de-termo.sh "$t/publico" > "$t/out2" 2>&1 && grep -qFx 'mover-excecoes-de-termo: movidas 0, mantidas 1' "$t/out2" && test "$(grep -c '^permitido:' "$t/lista")" -eq 1
+P grep -qF 'GIT_CONFIG_GLOBAL' tests/mover-excecoes-de-termo.test.sh && grep -qF 'prumo.termos' tests/mover-excecoes-de-termo.test.sh
+P d=$(mktemp -d) && cp manutencao/mover-excecoes-de-termo.sh "$d/" && { printf 'set -x\n' | cat - "$d/mover-excecoes-de-termo.sh" > manutencao/mover-excecoes-de-termo.sh; sh tests/mover-excecoes-de-termo.test.sh > /dev/null 2>&1; r=$?; cp "$d/mover-excecoes-de-termo.sh" manutencao/mover-excecoes-de-termo.sh; test $r -ne 0; }
+P python3 tests/doc-comandos.test.py
+P python3 tests/doc-hooks.test.py
+P python3 tests/doc-rede.test.py
+P python3 tests/indice-planos.test.py
+P git grep -q 'pino' -- docs/DOCUMENTACAO.md && git grep -q 'códigos de saída' -- docs/DOCUMENTACAO.md
+P git grep -q 'escape humano' -- pecas/spec/templates/convencoes.md
+P sh -n testar.sh
+P python3 tests/faixas.test.py
+P git grep -q 'Orçamento:' -- pecas/spec/SKILL.md
+P test "$(wc -c < pecas/spec/templates/operacao-barata.md)" -le 8212 && sh pecas/scripts/verificar-preambulo.sh > /dev/null
+P python3 tests/gravacao.test.py
+P python3 tests/instalar.test.py && sh tests/instalacao.test.sh && ! git grep -q 'def _git(' -- instalar.py remover.py instalador ':!instalador/respostas.py'
+P python3 tests/modelos-coerencia.test.py && python3 pecas/claude/hooks/aviso-fable.test.py && python3 pecas/claude/hooks/aviso-contexto.test.py
+P python3 tests/medir-skill.test.py
+P sh pecas/claude/hooks/safety-net.test.sh && sh tests/site.test.sh
+P python3 pecas/claude/hooks/aviso-lote.test.py
+P test "$(wc -c < pecas/spec/templates/operacao-barata.md)" -le 8212
+P python3 tests/instalar.test.py && sh tests/instalacao.test.sh
+P python3 tests/modelos-coerencia.test.py
+P python3 pecas/claude/hooks/aviso-fable.test.py
+P python3 tests/verificar-shellcheck.test.py && sh pecas/hooks/versionamento.test.sh
+P sh tests/backup.test.sh && sh pecas/scripts/verificar-entrega.test.sh
+P sh tests/testar-saida.test.sh
+P python3 tests/atualizar-caracterizacao.test.py && python3 tests/atualizar.test.py && python3 tests/atualizar-ajustes.test.py
+P sh pecas/scripts/frentes/comum.test.sh && sh pecas/scripts/frentes/frentes.test.sh
+P python3 tests/precos.test.py && python3 pecas/claude/medir-consumo.test.py
+P sh pecas/scripts/verificar.test.sh && python3 tests/skill-spec.test.py
+P python3 tests/precos.test.py && python3 pecas/claude/statusline.test.py && python3 tests/manifesto.test.py
+P sh tests/verificar-preambulo.test.sh && python3 tests/etapa.test.py
+P python3 tests/atualizar-instancias.test.py && python3 tests/atualizar.test.py && python3 tests/atualizar-ajustes.test.py && sh tests/atualizacao-pacote.test.sh
+P python3 tests/atualizar-instancias.test.py && python3 tests/etapa.test.py && python3 tests/juiz-regra.test.py
+P python3 tests/remocao-sobras.test.py && python3 tests/remocao.test.py && python3 pecas/claude/hooks/trava-escrita.test.py && python3 pecas/claude/hooks/prumo_frente/trava-frente.test.py
+P sh pecas/scripts/verificar-entrega.test.sh && sh pecas/hooks/versionamento.test.sh
+P python3 tests/instalar.test.py && python3 tests/instalar-cli.test.py && sh tests/instalacao.test.sh
+P python3 tests/atualizar-sem-escrita.test.py && python3 tests/atualizar.test.py && python3 tests/atualizar-ajustes.test.py
+P python3 tests/arquitetura.test.py && python3 tests/instalar-acoes.test.py && python3 tests/instalar-pendencias.test.py && python3 tests/instalar.test.py && python3 tests/instalar-saida.test.py
+P python3 tests/remocao-sobras.test.py && python3 tests/remocao.test.py
+P python3 tests/verificar-shellcheck.test.py
+P sh tests/backup.test.sh
+P sh pecas/scripts/verificar-entrega.test.sh
+P python3 tests/atualizar-ajustes.test.py
+P sh pecas/scripts/frentes/comum.test.sh
+P python3 tests/precos.test.py
+P python3 tests/manifesto.test.py
+P python3 tests/atualizar-instancias.test.py
+P sh tests/atualizacao-pacote.test.sh
+P python3 tests/remocao-sobras.test.py
+P python3 tests/instalar.test.py
+P python3 tests/instalar-cli.test.py
+P python3 tests/instalar-pendencias.test.py
+P python3 tests/instalar-saida.test.py
+P python3 tests/atualizar-sem-escrita.test.py
+P sh pecas/hooks/versionamento.test.sh
+P sh tests/verificar-preambulo.test.sh
+P python3 manutencao/verificar-links.py COMO-REPLICAR.md docs/DOCUMENTACAO.md CHANGELOG.md && grep -c 'safety-net.conf' COMO-REPLICAR.md docs/DOCUMENTACAO.md CHANGELOG.md
+P sh docs/plans/101226-2-a-conf-lida-sem-executar/provas/pacote.sh
+P python3 manutencao/verificar-links.py COMO-REPLICAR.md docs/DOCUMENTACAO.md CHANGELOG.md
+P grep -c 'safety-net.conf' COMO-REPLICAR.md docs/DOCUMENTACAO.md CHANGELOG.md
+P python3 tests/destinos.test.py && python3 tests/manifesto.test.py
+P python3 tests/igualdade-escolhas.test.py
+P python3 tests/instalar-git.test.py && python3 tests/igualdade-escolhas.test.py
+P bash pecas/hooks/versionamento.test.sh && python3 tests/igualdade-escolhas.test.py
+P bash pecas/hooks/mapa.test.sh && python3 tests/manifesto.test.py
+P bash pecas/hooks/mensagem-neutra.test.sh && bash pecas/hooks/versionamento.test.sh
+P bash pecas/claude/hooks/safety-net.test.sh && node pecas/opencode/plugins/safety-net.test.mjs
+P sh pecas/scripts/verificar.test.sh && sh pecas/scripts/frentes/frentes.test.sh
+P python3 tests/instalar-cli.test.py && python3 tests/igualdade-escolhas.test.py && python3 tests/atualizar-caracterizacao.test.py
+P python3 tests/instalar.test.py && python3 tests/instalar-perguntas.test.py && python3 tests/instalar-cli.test.py && python3 tests/instalar-saida.test.py && python3 tests/arquitetura.test.py && python3 tests/instalar-acoes.test.py && python3 tests/modelos-coerencia.test.py && python3 tests/gravacao.test.py
+P python3 tests/escolhas.test.py && python3 tests/atualizar-caracterizacao.test.py
+P python3 tests/doc-ambiente.test.py && python3 tests/doc-comandos.test.py
+P python3 tests/destinos.test.py
+P python3 tests/instalar-git.test.py
+P bash pecas/hooks/versionamento.test.sh
+P python3 tests/escolhas.test.py
+P bash pecas/hooks/mensagem-neutra.test.sh
+P bash pecas/claude/hooks/safety-net.test.sh
+P bash pecas/hooks/mapa.test.sh
+P python3 tests/doc-ambiente.test.py
+P python3 pecas/claude/medir-consumo.py
+P python3 tests/leitor-shell.test.py && python3 tests/manifesto.test.py
+P python3 pecas/claude/hooks/aviso-travas.test.py && node pecas/opencode/plugins/safety-net.test.mjs && sh tests/safety-net-sobras.test.sh
+P bash pecas/claude/hooks/safety-net.test.sh && python3 tests/trava-matriz.test.py
+P sh docs/plans/141226-3-o-leitor-unico-do-shell/provas/pacote.sh && grep -q 'O que a trava não vê' docs/DOCUMENTACAO.md && grep -q 'o que a trava não consegue ler, ela barra' CHANGELOG.md && python3 manutencao/verificar-links.py docs/DOCUMENTACAO.md CHANGELOG.md
+P python3 tests/leitor-shell.test.py
+P python3 tests/trava-matriz.test.py --tudo
+P python3 tests/trava-matriz.test.py
+P sh docs/plans/141226-3-o-leitor-unico-do-shell/provas/pacote.sh
+P grep -q 'O que a trava não vê' docs/DOCUMENTACAO.md && grep -q 'o que a trava não consegue ler, ela barra' docs/DOCUMENTACAO.md && grep -q 'o que a trava não consegue ler, ela barra' CHANGELOG.md
+P python3 manutencao/verificar-links.py docs/DOCUMENTACAO.md CHANGELOG.md
+P python3 pecas/claude/hooks/aviso-contexto.test.py && python3 tests/faixas.test.py
+P python3 tests/destinos.test.py && python3 tests/igualdade-escolhas.test.py
+P python3 tests/ambiente-contrato.test.py
+P python3 tests/ambiente-varredura.test.py
+P python3 tests/ambiente-ponte.test.py
+P python3 tests/ambiente-sobreposto.test.py
+P python3 tests/ambiente-local.test.py
+P python3 tests/ambiente-troca.test.py
+P python3 tests/ambiente-clonar.test.py
+P python3 tests/remover.test.py && python3 tests/remocao.test.py && python3 tests/arquitetura.test.py
+P python3 tests/ambiente-comando.test.py && node bin/prumo.test.mjs && python3 tests/raiz.test.py && sh tests/empacotamento.test.sh
+P python3 tests/instalar-perguntas.test.py && python3 tests/instalar.test.py && python3 tests/instalar-saida.test.py && python3 tests/escolhas.test.py && python3 tests/destinos.test.py && python3 tests/instalar-cli.test.py && python3 tests/arquitetura.test.py
+P python3 tests/instalar-cli.test.py && python3 tests/igualdade-escolhas.test.py && python3 tests/instalar.test.py && python3 tests/arquitetura.test.py
+P python3 tests/escolhas.test.py && python3 tests/atualizar-ambiente.test.py && python3 tests/atualizar-sem-escrita.test.py && python3 tests/atualizar-caracterizacao.test.py && python3 tests/arquitetura.test.py
+P python3 tests/doc-ambiente.test.py && python3 tests/doc-comandos.test.py && python3 tests/doc-rede.test.py
+P python3 tests/instalar-perguntas.test.py
+P python3 tests/atualizar-ambiente.test.py
+P python3 tests/remover.test.py
+P python3 tests/ambiente-comando.test.py
+P python3 tests/guarda-leitor.test.py
+P python3 tests/guarda-dados.test.py
+P python3 tests/guarda-usos.test.py
+P python3 tests/guarda-segredo.test.py
+P python3 tests/guarda-entrada.test.py
+P python3 tests/arquitetura.test.py && python3 tests/guarda-codigo-morto.test.py && python3 tests/guarda-mutacao.test.py
+P sh tests/instalacao.test.sh && python3 tests/manifesto.test.py
+P python3 tests/doc-comandos.test.py && test ! -e docs/plans/161226-guarda-de-comandos/provas
+P test "$(grep -c '^[BP] ' tests/guarda/casos/relatorio.txt tests/guarda/casos/matriz.txt tests/guarda/casos/novos.txt tests/guarda/casos/citam-env.txt tests/guarda/casos/cego.txt | cut -d: -f2 | paste -s -d ' ' -)" = "13 410 92 49 70" && n=$(sed -n 's/^# total: \([0-9][0-9]*\).*/\1/p' tests/guarda/casos/inofensivos.txt) && test "$(grep -c '^P ' tests/guarda/casos/inofensivos.txt)" = "$n" && test "$n" -ge 1217 && test -z "$(grep -vhE '^([BPL] |  |#|$)' tests/guarda/casos/*.txt)" && python3 tests/guarda-casos.test.py
+P python3 tests/guarda-codigo-morto.test.py
+P python3 tests/guarda-mutacao.test.py
+P test ! -e docs/plans/161226-guarda-de-comandos/provas
+P grep -nE "As provas saíram na F1 e ficam no git no commit [0-9a-f]{7}" docs/plans/161226-guarda-de-comandos.md
+P sh tests/instalacao.test.sh
+P git diff --stat -- README.md
+P node -p "require('./package.json').version"
+P grep -n 'historico/ que para de crescer' tests/empacotamento.test.sh
+P python3 claude/medir-consumo.test.py
+P python3 claude/hooks/aviso-consumo.test.py
+P python3 claude/hooks/aviso-contexto.test.py
+P python3 claude/statusline.test.py
+P sh verificar-preambulo.test.sh
+P python3 ui.test.py
+P python3 terminal.test.py
+P python3 manifesto.test.py
+P python3 instalar-perguntas.test.py && python3 instalar-cli.test.py
+P python3 instalar-cli.test.py
+P python3 instalar-copias.test.py && python3 instalar-pendencias.test.py
+P python3 atualizar.test.py
+P python3 instalar.test.py
+P python3 remover.test.py
+P python3 verificar-links.py README.md DOCUMENTACAO.md CHANGELOG.md
+P npx prumo@1.6.0 instalar
+  npx prumo@1.6.0 instalar --simular
+  npx prumo@1.6.0 remover
+  npx prumo@1.6.0 remover --simular
+P npx prumo@1.6.0 instalar
+P npx prumo@1.6.0 instalar --simular
+P npx prumo@1.6.0 remover
+P npx prumo@1.6.0 remover --simular
+P python3 manifesto.test.py && python3 atualizar.test.py
+P python3 instalar-acoes.test.py
+P python3 gerar-historico.test.py
+P sh publicacao.test.sh
+P python3 instalar-perguntas.test.py
+P python3 instalar-copias.test.py
+P python3 instalar-git.test.py
+P python3 instalar-pendencias.test.py
+P node bin/prumo.test.mjs
+P python3 claude/hooks/aviso-kit.test.py
+P sh empacotamento.test.sh
+P sh migracao.test.sh
+P sh instalacao.test.sh
+P sh portas.test.sh
+P sh roteiro.test.sh && python3 verificar-links.py COMO-REPLICAR.md
+P python3 verificar-links.py README.md ATUALIZAR.md
+P python3 verificar-links.py DOCUMENTACAO.md
+P python3 verificar-links.py skills/ambiente-ia/SKILL.md
+P python3 verificar-links.py CHANGELOG.md
+P git tag v1.6.0
+P cd meu-projeto
+  npx prumo@1.6.0 instalar
+P cd meu-projeto
+P npx --yes prumo@1.6.0 instalar --runtimes claude,opencode \
+    --opcional custo=sim --opcional release=nao --ignorar maquina --trava sim --sem-perguntas
+P npx --yes prumo@1.6.0 instalar --runtimes claude,opencode \
+P python3 "$K/instalar.py" --etapa ignorar --ignorar maquina                      # Passo 2
+  python3 "$K/instalar.py" --etapa maquina --runtimes claude,opencode \
+    --opcional verificar-entrega=sim --opcional navegador=nao                     # Passo 6
+  python3 "$K/instalar.py" --etapa trava --trava sim                              # Passo 7
+P python3 "$K/instalar.py" --etapa ignorar --ignorar maquina                      # Passo 2
+P python3 "$K/instalar.py" --etapa maquina --runtimes claude,opencode \
+P python3 "$K/instalar.py" --etapa trava --trava sim                              # Passo 7
+P npm view prumo version                # existe versão nova?
+  npx prumo@1.6.1 atualizar             # diagnóstico, não escreve
+  npx prumo@1.6.1 atualizar --aplicar
+P npm view prumo version                # existe versão nova?
+P npx prumo@1.6.1 atualizar             # diagnóstico, não escreve
+P npx prumo@1.6.1 atualizar --aplicar
+P python3 remocao.test.py
+P python3 instalar.test.py && python3 instalar-cli.test.py
+P python3 atualizar.test.py && sh migracao.test.sh
+P python3 verificar-links.py README.md DOCUMENTACAO.md
+P npx prumo@1.6.0 instalar          # pergunta, resume e pede Seguir
+  npx prumo@1.6.0 instalar --simular
+  npx prumo@1.6.0 atualizar          # diagnóstico
+  npx prumo@1.6.0 atualizar --aplicar
+  npx prumo@1.6.0 remover --simular  # lista o que sairia e o que é seu
+  npx prumo@1.6.0 remover            # resumo, backup e [s/N]
+  npx prumo@1.6.0 remover --spec --memoria --sem-perguntas
+P npx prumo@1.6.0 instalar          # pergunta, resume e pede Seguir
+P npx prumo@1.6.0 atualizar          # diagnóstico
+P npx prumo@1.6.0 atualizar --aplicar
+P npx prumo@1.6.0 remover --simular  # lista o que sairia e o que é seu
+P npx prumo@1.6.0 remover            # resumo, backup e [s/N]
+P npx prumo@1.6.0 remover --spec --memoria --sem-perguntas
+P --modelo
+P {quebrado
+P instalar
+P nenhum
+P ambos
+P time
+P # num projeto com .claude/agents/mecanico.md contendo "model: meu-modelo-custom"
+  python3 instalar.py --projeto . --runtimes claude --sem-perguntas
+  # depois: model: haiku
+P python3 instalar.py --projeto . --runtimes claude --sem-perguntas
+P # kit.json = "{quebrado"
+  python3 atualizar.py --projeto . --aplicar
+  # sai 0 e substitui o arquivo por {"porta": "...", "versao": "..."}
+  
+  # kit.json = "[]"
+  python3 atualizar.py --projeto . --aplicar
+  # AttributeError: 'list' object has no attribute 'get'
+P python3 atualizar.py --projeto . --aplicar
+P # 1) instala com --ignorar time --versionar nenhum
+  # 2) reconfigura com --versionar ambos
+  grep -n 'spec/\|docs/' .gitignore     # as linhas continuam lá
+  git check-ignore -v spec/x docs/x     # o git continua ignorando
+P grep -n 'spec/\|docs/' .gitignore     # as linhas continuam lá
+P git check-ignore -v spec/x docs/x     # o git continua ignorando
+P git status
+  git log --oneline --reverse main..HEAD
+  git diff --stat main...HEAD
+  sh testar.sh
+  PATH=/tmp/py38bin:$PATH sh testar.sh
+  git diff --check main...HEAD
+  git merge-tree "$(git merge-base main HEAD)" main HEAD
+P git status
+P git log --oneline --reverse main..HEAD
+P git diff --stat main...HEAD
+P PATH=/tmp/py38bin:$PATH sh testar.sh
+P git diff --check main...HEAD
+P git merge-tree "$(git merge-base main HEAD)" main HEAD
+P # R1: agente customizado sobrescrito
+  mkdir -p .claude/agents
+  printf -- '---\nname: mecanico\nmodel: meu-modelo-custom\n---\n\ncorpo\n' > .claude/agents/mecanico.md
+  python3 instalar.py --projeto . --runtimes claude --sem-perguntas
+  grep '^model:' .claude/agents/mecanico.md   # haiku
+  
+  # R2: kit.json inválido
+  printf '{quebrado\n' > spec/_fontes/kit.json
+  python3 atualizar.py --projeto . --aplicar  # substitui o arquivo
+  printf '[]\n' > spec/_fontes/kit.json
+  python3 atualizar.py --projeto . --aplicar  # AttributeError
+  
+  # R3: versionar não remove linha antiga
+  python3 instalar.py --projeto . --etapa ignorar --ignorar time --versionar nenhum --sem-perguntas
+  python3 instalar.py --projeto . --etapa ignorar --ignorar time --versionar ambos --sem-perguntas
+  git check-ignore -v spec/x                 # continua casando
+  
+  # R4: projeto vazio escolhendo claude
+  # resolver fake: opcoes de modulos = ['release']; custo/rodape origem padrao
+P mkdir -p .claude/agents
+P printf -- '---\nname: mecanico\nmodel: meu-modelo-custom\n---\n\ncorpo\n' > .claude/agents/mecanico.md
+P grep '^model:' .claude/agents/mecanico.md   # haiku
+P printf '{quebrado\n' > spec/_fontes/kit.json
+P python3 atualizar.py --projeto . --aplicar  # substitui o arquivo
+P printf '[]\n' > spec/_fontes/kit.json
+P python3 atualizar.py --projeto . --aplicar  # AttributeError
+P python3 instalar.py --projeto . --etapa ignorar --ignorar time --versionar nenhum --sem-perguntas
+P python3 instalar.py --projeto . --etapa ignorar --ignorar time --versionar ambos --sem-perguntas
+P git check-ignore -v spec/x                 # continua casando
+P npx tsc --noEmit
+P npm test -- criar-pedido
+P sh verificar.test.sh
+P spec/SKILL.md
+P spec/analyze/SKILL.md
+P ATUALIZAR.md
+P K=$PWD                                   # raiz do kit
+  export HOME=$(mktemp -d)
+  P=$(mktemp -d) && git -C "$P" init -q && git -C "$P" -c user.name=t -c user.email=t@exemplo.invalid commit -q --allow-empty -m i
+  
+  # S4: o kit.json perde os modelos
+  python3 "$K/instalar.py" --projeto "$P" --runtimes claude --sem-perguntas \
+    --modelo claude:principal=opus --modelo claude:leve=haiku --modelo claude:pleno=sonnet
+  python3 "$K/instalar.py" --projeto "$P" --etapa modelos --modelo claude:leve=sonnet --sem-perguntas
+  python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['modelos'])" "$P/spec/_fontes/kit.json"
+  # {'claude': {'leve': 'sonnet'}}
+  
+  # S5 e S11: a largura da caixa e os glifos da segunda execução
+  python3 "$K/instalar.py" --projeto "$P" --runtimes claude --sem-perguntas --ignorar maquina --versionar nenhum > saida.txt 2>&1
+  awk '{ if (length($0) > m) m = length($0) } END { print m }' saida.txt    # bem acima de 80
+  grep -c '^  ! ' saida.txt                                                  # linhas "já no lugar" marcadas com !
+  
+  # S7: o remover num terminal real, com NO_COLOR
+  NO_COLOR=1 script -qec "python3 $K/remover.py --projeto $P" /dev/null      # "sem terminal para confirmar", código 2
+  
+  # S10: sequências de tecla
+  K="$K" python3 - <<'PY'
+  import os, sys; sys.path.insert(0, os.environ["K"])
+  from instalador import terminal
+  for seq, n in ((b"\x1bOA", 1), (b"\x1b[1;2A", 4)):
+      r, w = os.pipe(); os.write(w, seq); os.close(w)
+      print(seq, [terminal._ler_tecla(r) for _ in range(n)])
+  PY
+  # b'\x1bOA' ['cancela']   e   b'\x1b[1;2A' ['outra', 'outra', 'numero:2', 'todos']
+  
+  # S2: a exceção isenta a linha inteira (lista falsa, num repositório de teste)
+  R=$(mktemp -d) && git -C "$R" init -q && echo termoproibidoxyz > "$R/lista" && git -C "$R" config prumo.termos "$R/lista"
+  cp "$K/verificar-generico.permitidos" "$R/"
+  echo 'linha com termoproibidoxyz' > "$R/a.md"
+  echo 'linha com termoproibidoxyz e github.com/bsdesenv/prumo' > "$R/b.md"
+  git -C "$R" add -A && (cd "$R" && sh "$K/scripts/kit/verificar-generico.sh")  # acusa a.md e não acusa b.md
+P K=$PWD                                   # raiz do kit
+P export HOME=$(mktemp -d)
+P P=$(mktemp -d) && git -C "$P" init -q && git -C "$P" -c user.name=t -c user.email=t@exemplo.invalid commit -q --allow-empty -m i
+P python3 "$K/instalar.py" --projeto "$P" --runtimes claude --sem-perguntas \
+P python3 "$K/instalar.py" --projeto "$P" --etapa modelos --modelo claude:leve=sonnet --sem-perguntas
+P python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['modelos'])" "$P/spec/_fontes/kit.json"
+P python3 "$K/instalar.py" --projeto "$P" --runtimes claude --sem-perguntas --ignorar maquina --versionar nenhum > saida.txt 2>&1
+P awk '{ if (length($0) > m) m = length($0) } END { print m }' saida.txt    # bem acima de 80
+P grep -c '^  ! ' saida.txt                                                  # linhas "já no lugar" marcadas com !
+P NO_COLOR=1 script -qec "python3 $K/remover.py --projeto $P" /dev/null      # "sem terminal para confirmar", código 2
+P K="$K" python3 - <<'PY'
+P from instalador import terminal
+P PY
+P R=$(mktemp -d) && git -C "$R" init -q && echo termoproibidoxyz > "$R/lista" && git -C "$R" config prumo.termos "$R/lista"
+P cp "$K/verificar-generico.permitidos" "$R/"
+P echo 'linha com termoproibidoxyz' > "$R/a.md"
+P echo 'linha com termoproibidoxyz e github.com/bsdesenv/prumo' > "$R/b.md"
+P git -C "$R" add -A && (cd "$R" && sh "$K/scripts/kit/verificar-generico.sh")  # acusa a.md e não acusa b.md
+P sh teste.sh
+P grep -c . pecas/modelos/porta.sh
+P grep -q modelo pecas/modelos/porta.sh
+P cat pecas/modelos/porta.sh | grep -q modelo
+P sed -n 1p pecas/modelos/porta.sh
+P sh -n pecas/modelos/porta.sh
+P sh pecas/modelos/pronto.sh pecas/modelos/porta.sh
+P sh pecas/modelos/tarde.sh
+P sh spec/_fontes/porta.sh
+P bash pecas/scripts/verificar.test.sh
+P ./pecas/hooks/versionamento.test.sh
+P sh pecas/modelos/porta.sh --tudo
+P ./pecas/modelos/porta.sh
+P test -f src/c.ts && python3 -u pecas/modelos/porta.py
+P M=pecas/modelos/porta.js; test "$(node $M)" = ok
+P bash pecas/modelos/porta.sh
+P P=docs/plans/verificacao-casa-consigo-cat.md; grep -q Então <"$P"
+P cat docs/plans/verificacao-casa-consigo-cat.md 2>&1 | grep -q 'verifica.*[:]'
+P cat docs/plans/verificacao-casa-consigo-cat.md | grep -q Então
+P grep -e 'FEITO.*[D]OCS' -i docs/plans/verificacao-casa-consigo-curinga.md
+P grep -q 'Verificação.*[:]' docs/plans/verificacao-casa-consigo-curinga.md
+P npm test -- a
+P npm test -- t2
+P npm test -- t3
+P npm test -- t4
+P npm test -- t1
+P npm test -- t5
+P npm test -- t6
+P npm test -- t7
+P npm test -- t8
+P npm test -- b
+P npm test -- c
+P npm test -- d
+P npm test -- t-001
+P npm test -- t-002
+P npm test -- t-003
+P npm test -- t-004
+P npm test -- t-005
+P npm test -- sessao
+P npm test -- botao
+P npm test -- tela-a
+P npm test -- tela-b
+P npm test -- tela-c
+P npm test -- tela-d
+P npm test -- limite
+P npm test -- aviso
+P npm test -- relatorio
+P npm test -- x
+P npm test -- tela
+P sh db/check-schema.sh
+P sh db/test-migration.sh
+P npm test -- y
+P npm test -- exportar
+P npm test -- rota-exportar
+P npm test -- cabecalho
+P npm test -- data
+P npm test -- encoding
+P npm test -- separador
+P sh spec/_fontes/verificar-plano.sh spec/features/<nome>.md
+P comm -23 <(find <caminho do front> -name '*.<ext>' | sed 's#.*/##' | sort -u) \
+P find spec -name "*.md" -not -path 'spec/_backup-*' | while read f; do
+    d=$(dirname "$f")
+    grep -ohE "\]\([A-Za-z0-9_./-]+\.md[^)]*\)" "$f" 2>/dev/null \
+      | sed 's|^](||; s|)$||; s|#.*||' \
+      | while read l; do
+          case "$l" in /*) t="$l";; *) t="$d/$l";; esac
+          [ -f "$t" ] || echo "quebrado em $f -> $l"
+        done
+  done
+P # spec/_arquivo/ so existe onde as lacunas fechadas ja foram tiradas do estado.md
+  grep -n "Q-[0-9]\|ASM-[0-9]" spec/estado.md spec/_arquivo/*.md spec/features/*.md 2>/dev/null
+P grep -n "Q-[0-9]\|ASM-[0-9]" spec/estado.md spec/_arquivo/*.md spec/features/*.md 2>/dev/null
+P # So os arquivos NORMATIVOS: eles dizem o que fazer hoje. Feature e plano sao registro datado, e
+  # citar ali uma Q que estava aberta na epoca e historia correta, nao divergencia.
+  normativos="spec/regras.md spec/convencoes.md spec/roteamento.md spec/produto.md spec/glossario.md CLAUDE.md"
+  lacunas="spec/estado.md spec/_arquivo/*.md"
+  grep -hoE '^### Q-[0-9]+' $lacunas 2>/dev/null | sed 's/### //' | while read q; do
+    sit=$(awk -v q="### $q " '$0 ~ "^"q {f=1} f&&/^\*\*Status/{print; exit}' $lacunas)
+    case "$sit" in *aberta*) ;; *) grep -n "$q" $normativos 2>/dev/null \
+       | grep -iE 'aberta|pendente|travando|enquanto' | sed "s/^/$q fechada, mas citada como aberta em /" ;; esac
+  done
+P normativos="spec/regras.md spec/convencoes.md spec/roteamento.md spec/produto.md spec/glossario.md CLAUDE.md"
+P lacunas="spec/estado.md spec/_arquivo/*.md"
+P ls -1t "${SPEC_BACKUP_DIR:-$HOME/backups-ia}"/*-ia-*.tar.gz 2>/dev/null | head -1 \
+    | while read b; do
+        dias=$(( ( $(date +%s) - $(stat -c %Y "$b" 2>/dev/null || stat -f %m "$b") ) / 86400 ))
+        echo "$b  ($dias dias)"
+        [ "$dias" -gt 14 ] && echo "REPROVA: backup com mais de 14 dias"
+      done
+  [ -z "$(ls "${SPEC_BACKUP_DIR:-$HOME/backups-ia}"/*-ia-*.tar.gz 2>/dev/null)" ] && echo "REPROVA: nunca houve backup"
+P ls -1t "${SPEC_BACKUP_DIR:-$HOME/backups-ia}"/*-ia-*.tar.gz 2>/dev/null | head -1 \
+P [ -z "$(ls "${SPEC_BACKUP_DIR:-$HOME/backups-ia}"/*-ia-*.tar.gz 2>/dev/null)" ] && echo "REPROVA: nunca houve backup"
+P cfg=$(ls commitlint.config.* .commitlintrc* 2>/dev/null | head -1)
+  ultima=$(git tag --list 'v*' --sort=-v:refname | head -1)
+  if [ -z "$cfg" ] && [ -z "$ultima" ]; then
+    echo "PENDENTE: sem versionamento pelo commit"
+  else
+    [ -n "$(git config core.hooksPath)" ] || echo "REPROVA: hooks desligados"
+    [ "$(git config --bool push.followTags)" = true ] || echo "REPROVA: push.followTags desligado: o push pelo editor sobe o commit sem a tag"
+    [ -z "$cfg" ] || [ -x node_modules/.bin/commitlint ] || echo "REPROVA: commitlint configurado e nao instalado"
+    [ -n "$ultima" ] || echo "REPROVA: commitlint sem nenhuma tag v*: falta o primeiro release"
+    b="origin/${BRANCH_DEPLOY:-main}"
+    if git rev-parse -q --verify "$b" >/dev/null; then
+      t=$(git describe --tags --abbrev=0 --match 'v*' "$b" 2>/dev/null)
+      { [ -n "$t" ] && git diff --quiet "$t" "$b"; } || echo "REPROVA: $b nao tem a arvore de uma tag v*: deploy sem release"
+    fi
+  fi
+P cfg=$(ls commitlint.config.* .commitlintrc* 2>/dev/null | head -1)
+P ultima=$(git tag --list 'v*' --sort=-v:refname | head -1)
+P for f in spec/features/*.md; do printf '%-46s %s\n' "$(basename $f)" "$(grep -m1 '^> status:' $f)"; done
+  grep -ln 'mock' spec/features/*.md
+P for f in spec/features/*.md; do printf '%-46s %s\n' "$(basename $f)" "$(grep -m1 '^> status:' $f)"; done
+P grep -ln 'mock' spec/features/*.md
+P sh spec/_fontes/verificar-plano.sh
+P python3 .claude/medir-consumo.py --dias 14
+P sh spec/_fontes/verificar.test.sh
+P sh spec/_fontes/verificar-documentacao.sh
+P K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do [ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}
+     [ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos, ou export PRUMO=<caminho do kit>"; exit 1; }
+P sh .claude/hooks/safety-net.test.sh            # as regras
+  node .opencode/plugins/safety-net.test.mjs     # a ponte do OpenCode
+P sh spec/_fontes/verificar-comentarios.sh
+P python3 .claude/medir-consumo.py --dias 14 --gravar-baseline
+P python3 .claude/medir-consumo.test.py
+P python3 .claude/hooks/aviso-fable.test.py
+P python3 .claude/medir-mcp.py
+P ./spec/_fontes/instalar-review.sh
+P ./spec/_fontes/backup.sh
+P git commit -m "<tipo>: ..." -m "Spec-OK: <por que a spec já está certa>"
+P echo 'spec/' >> .git/info/exclude
+P git config push.followTags true          # se o projeto versiona: sem ele, o push pelo botão do editor sobe o commit sem a tag
+P git check-ignore -v spec
+P ls -l AGENTS.md                          # symlink para CLAUDE.md
+P grep -H '^model:' .claude/agents/review.md .opencode/agents/review.md   # modelo do degrau, nenhum inherit
+P <comando de release> -- --dry-run   # a versão que o histórico pede, sem tocar em nada
+P npx tsc --noEmit src/types/pedido.ts
+P K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do [ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}
+  if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.6.2 caminho 2>/dev/null) || K=; fi
+  [ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos (ou export PRUMO=<caminho do kit>), ou instale o Node para usar o npx"; exit 1; }
+P [ -f spec/produto.md ] && echo "JA TEM AMBIENTE -> ATUALIZAR.md" || echo "NAO TEM -> COMO-REPLICAR.md"

@@ -425,7 +425,7 @@ justificativa: 11 tarefas; o leitor, os dados, os casos e o plugin abrem em para
 - verifica: python3 tests/doc-comandos.test.py && test ! -e docs/plans/161226-guarda-de-comandos/provas
 - executor: mecanico
 
-### T-2410 — Os casos do portão [pendente]
+### T-2410 — Os casos do portão [concluida]
 - refs: AC-2400, AC-2401
 - depende: -
 - escreve: tests/guarda/casos/relatorio.txt, tests/guarda/casos/matriz.txt, tests/guarda/casos/novos.txt, tests/guarda/casos/citam-env.txt, tests/guarda/casos/cego.txt, tests/guarda/casos/inofensivos.txt, pecas/claude/hooks/guarda/casos.py, tests/guarda-casos.test.py
