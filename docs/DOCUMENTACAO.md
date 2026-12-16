@@ -432,6 +432,8 @@ Cada escape grava a data, a chave e o motivo em `prumo/escapes`, dentro do `git-
 
 O atalho `aparte` põe os quatro grupos num repositório git à parte, o **sobreposto**, que mora em `$HOME/.prumo/ambientes/<nome>.git`, fora da pasta do projeto. O `<nome>` é o nome da pasta do projeto, um hífen e 8 hexadecimais do caminho real: duas cópias do mesmo projeto na mesma máquina têm ambientes diferentes. A ligação mora nos dois lados, e nenhum `.git` novo entra na pasta do projeto: no `.git/config` do projeto (`prumo.ambiente`) e no sobreposto (`core.worktree`, `core.bare`, `status.showUntrackedFiles` e `prumo.projeto`).
 
+**Ligar o servidor.** O repositório à parte nasce sem remoto: nada sai da máquina até você escolher. Para mandá-lo a um servidor, crie lá um repositório vazio, com o nome que quiser, e rode `prumo ambiente remoto <url>` na raiz do projeto, num terminal. Na máquina, o remoto se chama sempre `ambiente` e o ramo é sempre `main`: os nomes são do kit, e o ramo `main` é o que aparece no servidor. A URL com usuário e senha embutidos é aceita. Quem chega depois, outro dev ou outra máquina, clona o código pela forja e roda `prumo ambiente clonar <url>` na raiz desse clone.
+
 O comando tem sete subcomandos, rodados na raiz do projeto:
 
 | Comando | O que faz | Saídas |
