@@ -619,10 +619,10 @@ No fim da fase:
 
 ### NÃO CONFERIDO
 
+Nenhum. Os dois itens que ficaram abertos foram provados e estão na `## Execução` (CI nas três células e a porta npm).
+
 | Item | Destino | Prova que fecha |
 |---|---|---|
-| Funciona no macOS e no Python 3.8 (a máquina de prova é Linux) | Fecho, item 2 | o CI com as três células verdes |
-| A instalação e o clonar pela porta npm | Fecho, item 4 | a saída do roteiro do item 4, colada na Execução |
 
 ## Comunicados
 
@@ -631,6 +631,14 @@ No fim da fase:
 - **C-161226-0847-151226-ambiente-f2-repositorio-a-parte → todas:** @0656c97 @0656c97 MONTAGEM nova: a prova da T-2306 pede que o ls-files -o --exclude-standard do sobreposto, com o pathspec de prumo/caminhos, liste o ambiente também com um .gitignore do projeto em lista branca (*, !*.py), e o git não faz isso: o .gitignore da árvore vence o info/exclude do git-dir, o mesmo motivo que a decisão 'A barreira é o comando' dá para o add -A. Prova: repositório de prova com .gitignore '*' e '!*.py' e o info/exclude do plano: ls-files -o --exclude-standard -- docs/plans sai vazio; ls-files -o -X <git-dir>/info/exclude -- docs/plans sai docs/plans/a.md. Conflita a decisão 'O info/exclude do sobreposto' (a contagem pelo --exclude-standard) com a prova da T-2306, e chega à T-2307 (o salvar põe no índice por pathspec, e o add sem -f recusa o caminho que o .gitignore ignora). Falta decidir: contar com -X info/exclude sem --exclude-standard, ou manter o --exclude-standard e tirar o caso da prova. Plano 151226, T-2306 e T-2307. RESOLVIDO (dono, 16/12/2026): a contagem e o salvar passam ao `ls-files -o -X <git-dir>/info/exclude` e ao `add -f` da lista; o plano, a prova da T-2306 e a da T-2307 foram emendados.
 
 ## Execução
+
+**Fase concluída em 16/12/2026.** As 16 tarefas `[concluida]`, o portão `sh testar.sh` verde (122 harnesses) em cada etapa, sem tag nem publicação.
+
+- ci: verde (d2fe927), run 49859822178, na re-execução das células vermelhas: macOS 15 com Python 3.12 (24m32s), Ubuntu 22.04 com Python 3.8 (11m20s) e Ubuntu 24.04 com Python 3.12 (8m57s). Antes disso, o run do 6889c46 caiu em duas células: o macOS, por um defeito do teste (o `tempdir` do Mac é um link, e o teste do sobreposto comparava o `.git` por um caminho não resolvido; corrigido em 1634fb8, provado com `TMPDIR` num link simbólico e confirmado no Mac real), e o Ubuntu 3.12, no `assumir.test.sh` instalado, com código 1 e saída vazia. No run seguinte (d2fe927) o mesmo harness caiu de novo, agora no Ubuntu 3.8 e com a mensagem "assumir: não consegui montar o worktree temporário" (`assumir.sh:183`, o `git worktree add`), e a primeira rodada do macOS nem foi alocada pelo runner. Na re-execução, as três células passaram. Tratado como flake do runner, sem causa provada: nenhum arquivo do `assumir` mudou desde 0656c97, e o harness passou 8 de 8 em paralelo, em 4 CPUs, na máquina de prova. O diagnóstico ficou no kit (d2fe927: a saída vazia dita, o sinal dito, a pasta de trabalho mantida em falha) e o corte do log subiu de 5 para 40 linhas (43e047e, ainda sem push), para a próxima ocorrência trazer a mensagem do git inteira.
+- A porta npm (Fecho, item 4), HEAD 43e047e, `HOME` de prova, nada publicado: o `npm pack --ignore-scripts=false` gerou o `.tgz` da versão 1.6.2 (928 arquivos, 4,2 MB) no ambiente real, porque o `prepack` exige o `prumo.termos` do git global; o `git status` do kit ficou vazio. Num repositório novo, `npx --package=<tgz> prumo instalar --recomendado --ambiente aparte --sem-perguntas` saiu 0, com o `git status --short --untracked-files=all` vazio, o sobreposto com 1 commit, o `prumo.ambiente` apontando para ele e o `git.resumo` "Num repositório à parte, sem remoto". O `prumo ambiente remoto <bare local>` num pty mostrou o aviso de saída de dado e pediu "Confirmar o remoto local? [s/N]"; com "s", saiu 0. O `salvar` saiu 0, e o `enviar` saiu 0 ("enviado: 2 commit(s) a local"), com os dois commits no bare. Num segundo clone, o `prumo ambiente clonar` saiu 0 ("227 arquivo(s) novo(s)", sobreposto ligado), o `estado` saiu 0 (ligação ok, 0 à frente, 0 atrás) e o `git status` do projeto saiu vazio. Avisos esperados: "ponte: origem sem origin" (o projeto de prova não tem `origin`) e "lista de termos vazia".
+- A medição do fim da fase (`python3 pecas/claude/medir-consumo.py`), do histórico inteiro do Claude Code: 17.086 chamadas, contexto lido de 1,88 bilhão de tokens, custo equivalente de US$ 1.041,73; contexto por chamada de 110 mil na média e 76 mil na mediana; taxa de acerto do cache de 97,0% no principal e 92,7% nos subagentes; retrabalho de 35,4% (73 de 206 commits) e custo por entrega de US$ 5,06. A medida é do histórico, não da fase: o medidor não separa as sessões da F2 sozinho.
+
+Resta ao dono, fora do plano: o push dos commits locais (43e047e e os dois de outra sessão, dd21a2a e 7a118c6), a tag e a publicação, quando decidir; a emenda dos menores que as etapas devolveram (a nota do `Codigo-HEAD` curto na T-2304, o `instalar.py` de 794 linhas, o `tests/remover.test.py` e o `tests/remocao.test.py` perto do teto de 600, o "a local" em `local.py:25` e o "host/caminho" do plano e de `destinos._host_valido`).
 
 ## Conferência
 
