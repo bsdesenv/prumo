@@ -818,21 +818,35 @@ def caminho_mapa():
     return os.path.join(comum, "prumo", "mapa")
 
 
+# O mapa publicado no ambiente, na raiz do projeto, lido sem git: o caminho do ContratoAmbiente.MAPA_TAREFAS
+# (instalador/ambiente/contrato.py). O medidor nao importa o instalador: repete o caminho, e o teste o confere.
+MAPA_AMBIENTE = "docs/plans/mapa-tarefas.tsv"
+
+
+def caminho_mapa_ambiente():
+    """O MAPA_AMBIENTE na raiz do git do cwd, ou None fora de git."""
+    raiz = _git_um("rev-parse", "--show-toplevel")
+    return os.path.join(raiz, MAPA_AMBIENTE) if raiz else None
+
+
 def ler_mapa():
-    """{sha: {T-NNN}} do mapa local de tarefas por commit, ou None se o arquivo falta ou nao se le."""
-    caminho = caminho_mapa()
-    if not caminho:
-        return None
-    por_sha = {}
-    try:
-        with open(caminho, encoding="utf-8", errors="replace") as f:
-            for linha in f:
-                tarefa, _, sha = linha.rstrip("\n").partition("\t")
-                if TAREFA.fullmatch(tarefa) and sha.strip():
-                    por_sha.setdefault(sha.strip(), set()).add(tarefa)
-    except OSError:
-        return None
-    return por_sha
+    """{sha: {T-NNN}} da uniao dos dois mapas de tarefas por commit: o local (<git-common-dir>/prumo/mapa) e o
+    do ambiente (MAPA_AMBIENTE). Um sha nos dois soma as tarefas, sem repetir. None se nenhum dos dois se le."""
+    por_sha, lido = {}, False
+    for caminho in (caminho_mapa(), caminho_mapa_ambiente()):
+        if not caminho:
+            continue
+        try:
+            with open(caminho, encoding="utf-8", errors="replace") as f:
+                linhas = f.read().splitlines()
+        except OSError:
+            continue
+        lido = True
+        for linha in linhas:
+            tarefa, _, sha = linha.partition("\t")
+            if TAREFA.fullmatch(tarefa) and sha.strip():
+                por_sha.setdefault(sha.strip(), set()).add(tarefa)
+    return por_sha if lido else None
 
 
 def nao_medido(tarefas):
@@ -840,7 +854,7 @@ def nao_medido(tarefas):
     alguma das tarefas da sessao: sem o mapa, a tarefa nao esta no texto do commit e a conta sairia zerada."""
     mapa = ler_mapa()
     if mapa is None:
-        return f"sem mapa local de tarefas ({caminho_mapa() or 'fora de git'})"
+        return f"sem mapa local de tarefas ({caminho_mapa() or 'fora de git'}) nem o do ambiente ({MAPA_AMBIENTE})"
     if not tarefas or not any(t in tarefas for ts in mapa.values() for t in ts):
         return ("sem entrada no mapa local das tarefas da sessao ("
                 + (", ".join(sorted(tarefas)) if tarefas else "a sessao nao citou tarefa") + ")")
@@ -850,7 +864,8 @@ def nao_medido(tarefas):
 def historico(desde, ate="9999-99-99"):
     """Commits feat, fix e refactor do git do cwd, do mais antigo ao mais novo, como (quando, tipo,
     dentro da janela [desde, ate), arquivos, tarefas citadas no cabecalho ou no corpo). Com a mensagem
-    neutra, soma as do mapa local (MapaTarefas) pelo sha do commit; com a `kit`, o mapa nao se le. Inclui os 14
+    neutra, soma as dos mapas de tarefas (MapaTarefas: o local e o do ambiente) pelo sha do commit; com a `kit`,
+    o mapa nao se le. Inclui os 14
     dias anteriores a janela, que o retrabalho precisa. None fora de git ou se o git falhar; lista
     vazia se nao houve commit desses tipos."""
     args = ["git", "-c", "core.quotepath=off", "log", "--no-merges", "--name-only",

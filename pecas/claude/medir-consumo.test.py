@@ -907,6 +907,76 @@ with tempfile.TemporaryDirectory() as tmp:
              fonte_m.count(soma) == 1 and retrabalho_em(repo_n, tarefas=sessao_t, modulo=sem_o_mapa) is None
              and retrabalho_em(repo_n, tarefas=sessao_t) == (50.0, 1, 2))
 
+    # T-2305: o mapa do ambiente (docs/plans/mapa-tarefas.tsv, na raiz, lido sem git) soma ao local. Noutra
+    # máquina, sem o local, o retrabalho sai pelo arquivo do ambiente; a tarefa sem entrada nos dois segue não medida.
+    def mapa_ambiente(pasta, ligacao):
+        """Grava o mapa publicado no ambiente, no formato do local (T-NNN<TAB>sha), na raiz de `pasta`."""
+        os.makedirs(os.path.join(pasta, "docs", "plans"))
+        with open(os.path.join(pasta, "docs", "plans", "mapa-tarefas.tsv"), "w") as f:
+            f.writelines(f"{t}\t{sha}\n" for t, lista in ligacao.items() for sha in lista)
+
+    def shas_do_repo(pasta):
+        return subprocess.run(["git", "log", "--reverse", "--format=%H"], cwd=pasta, capture_output=True,
+                              text=True).stdout.split()
+
+    def ler_mapa_em(pasta):
+        antes = os.getcwd()
+        os.chdir(pasta)
+        try:
+            return medidor.ler_mapa()
+        finally:
+            os.chdir(antes)
+
+    so_amb = neutro(os.path.join(tmp, "repo_so_ambiente"), sem_tarefa, mapa=False)
+    shas_a = shas_do_repo(so_amb)
+    mapa_ambiente(so_amb, {"T-101": shas_a[:2], "T-202": shas_a[2:]})
+    home_amb = os.path.join(tmp, "home_so_ambiente")
+    sessao_em(home_amb, so_amb, "7", [commit_n("m1", "feat(a): a"), commit_n("m2", "fix(a): volta ao a")])
+    saida_amb = rodar(home_amb, so_amb, "--sessao", "77777777")
+    conferir("mapa do ambiente sem o local: o retrabalho da sessão sai pelo arquivo do ambiente",
+             retrabalho_em(so_amb, tarefas=sessao_t) == (50.0, 1, 2) and "RETRABALHO 50.0% (1/2):" in saida_amb)
+    # os dois mapas com a mesma linha: cada sha uma vez, com a tarefa uma vez (o mapa completa, não duplica)
+    ambos = neutro(os.path.join(tmp, "repo_ambos_mapas"), sem_tarefa)
+    shas_b = shas_do_repo(ambos)
+    mapa_ambiente(ambos, {"T-101": shas_b[:2], "T-202": shas_b[2:]})
+    conferir("os dois mapas com a mesma linha: cada sha entra uma vez, com a tarefa uma vez",
+             ler_mapa_em(ambos) == {**{s: {"T-101"} for s in shas_b[:2]}, **{s: {"T-202"} for s in shas_b[2:]}}
+             and retrabalho_em(ambos, tarefas=sessao_t) == (50.0, 1, 2))
+    # cada mapa com um dos dois shas da tarefa: a união acha os dois, sem perder a linha de nenhum
+    partido = neutro(os.path.join(tmp, "repo_mapas_partidos"), sem_tarefa, mapa=False)
+    shas_p = shas_do_repo(partido)
+    os.makedirs(os.path.join(partido, ".git", "prumo"))
+    with open(os.path.join(partido, ".git", "prumo", "mapa"), "w") as f:
+        f.write(f"T-101\t{shas_p[0]}\n")
+    mapa_ambiente(partido, {"T-101": shas_p[1:2]})
+    conferir("o local e o do ambiente se somam: o sha de cada um entra, sem perder a linha do outro",
+             retrabalho_em(partido, tarefas=sessao_t) == (50.0, 1, 2))
+    # sem entrada em nenhum dos dois: não medido, com o motivo, nunca zero
+    sem_nos_dois = neutro(os.path.join(tmp, "repo_sem_entrada_nos_dois"), sem_tarefa, mapa=False)
+    mapa_ambiente(sem_nos_dois, {"T-999": ["0" * 40]})
+    home_sn = os.path.join(tmp, "home_sem_entrada_nos_dois")
+    sessao_em(home_sn, sem_nos_dois, "7", [commit_n("m1", "feat(a): a")])
+    saida_sn = rodar(home_sn, sem_nos_dois, "--sessao", "77777777")
+    conferir("tarefa sem entrada nos dois mapas: não medida, com o motivo, nunca zero",
+             "RETRABALHO não medido: mensagem neutra e sem entrada no mapa local das tarefas da sessao (T-101)" in saida_sn
+             and "RETRABALHO 0" not in saida_sn and retrabalho_em(sem_nos_dois, tarefas=sessao_t) is None)
+    # o caminho do mapa do ambiente é o do ContratoAmbiente; sem o contrato.py (teste copiado ao projeto), pula
+    contrato = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "instalador", "ambiente", "contrato.py")
+    if os.path.exists(contrato):
+        conferir("o caminho do mapa do ambiente é o do ContratoAmbiente (instalador/ambiente/contrato.py)",
+                 medidor.MAPA_AMBIENTE == carregar(contrato).ContratoAmbiente.MAPA_TAREFAS)
+    else:
+        print("pulado: instalador/ambiente/contrato.py ausente, o caminho do mapa do ambiente não foi conferido")
+    # A mutação: o mapa do ambiente deixa de ser lido, e o caso só dele tem de falhar
+    lista = "    for caminho in (caminho_mapa(), caminho_mapa_ambiente()):\n"
+    fonte_a = open(MEDIDOR, encoding="utf-8").read()
+    mutante_a = os.path.join(tmp, "medir-consumo-sem-mapa-ambiente.py")
+    with open(mutante_a, "w", encoding="utf-8") as f:
+        f.write(fonte_a.replace(lista, "    for caminho in (caminho_mapa(),):\n"))
+    conferir("mutação: sem o mapa do ambiente, o caso só dele não acha o retrabalho",
+             fonte_a.count(lista) == 1 and retrabalho_em(so_amb, tarefas=sessao_t, modulo=carregar(mutante_a)) is None
+             and retrabalho_em(so_amb, tarefas=sessao_t) == (50.0, 1, 2))
+
 
     # O git novo (o 2.56 do CI) escreve o fuso zero do %cI como "Z", que o fromisoformat só aceita do
     # Python 3.11 em diante: a saída vem pronta, porque o git desta máquina pode escrever "+00:00"

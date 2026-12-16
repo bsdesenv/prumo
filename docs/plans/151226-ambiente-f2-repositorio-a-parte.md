@@ -480,7 +480,7 @@ justificativa: 16 tarefas; o destino à parte e o contrato do comando abrem; a e
 - executor: pleno
 - decidir: código não lido: o mudou_depois_do_plano e o plano_fora_do_git do verificar-plano.sh (1793 linhas, shell e awk), onde a base pela ponte entra sem mudar o caminho do plano rastreado no git do código
 
-### T-2305 — O medidor lê o mapa do ambiente [pendente]
+### T-2305 — O medidor lê o mapa do ambiente [concluida]
 - refs: AC-2316
 - depende: T-2301
 - escreve: pecas/claude/medir-consumo.py, pecas/claude/medir-consumo.test.py
