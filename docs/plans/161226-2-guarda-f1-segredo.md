@@ -305,7 +305,7 @@ justificativa: 11 tarefas; o leitor, os dados, os casos e o plugin abrem em para
 - verifica: python3 tests/guarda-leitor.test.py
 - executor: pleno
 
-### T-2401 — Os dados e o carregador [pendente]
+### T-2401 — Os dados e o carregador [concluida]
 - refs: AC-2401, AC-2407
 - depende: -
 - escreve: pecas/claude/hooks/guarda/dados.py, pecas/claude/hooks/guarda/dados/segredos.json, pecas/claude/hooks/guarda/dados/programas.json, tests/guarda-dados.test.py

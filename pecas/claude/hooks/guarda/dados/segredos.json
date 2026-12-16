@@ -1,0 +1,16 @@
+{
+  "nomes": [
+    ".env",
+    ".env.*",
+    "*.env",
+    ".envrc"
+  ],
+  "modelos": [
+    "example",
+    "exemplo",
+    "sample",
+    "dist",
+    "template",
+    "tpl"
+  ]
+}

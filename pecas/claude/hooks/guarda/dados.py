@@ -1,0 +1,115 @@
+"""Carrega e valida as tabelas da guarda, que moram em dados/programas.json e dados/segredos.json.
+
+Quem chama é a guarda: o usos (programas, o que é só texto e o que roda texto) e o segredo (nomes, modelos, o que só
+olha e o que carrega, e a busca recursiva). A carga recusa, com ErroDados, o que não passa na validação: chave
+desconhecida ou faltando, lista vazia e programa que está em duas listas que se excluem. Os caminhos saem deste
+arquivo, então a guarda roda de qualquer pasta.
+"""
+import json
+import os
+
+PASTA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dados")
+CHAVES_PROGRAMAS = ("so_texto", "padrao", "lancadores", "roda_texto", "so_olha", "carrega", "busca")
+CHAVES_SEGREDOS = ("nomes", "modelos")
+# Um programa não pode estar nos dois lados: o que só mostra não roda, e o que roda não é só texto.
+EXCLUEM = (("so_texto", "roda_texto"), ("so_texto", "lancadores"), ("so_olha", "roda_texto"), ("so_olha", "lancadores"))
+
+
+class ErroDados(Exception):
+    """Um JSON da guarda não passa na validação. A mensagem diz onde."""
+
+
+def _ler(caminho):
+    try:
+        with open(caminho, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError) as e:
+        raise ErroDados("%s: não lê (%s)" % (caminho, e))
+
+
+def _chaves(valor, esperadas, onde):
+    if not isinstance(valor, dict):
+        raise ErroDados("%s: deve ser um objeto" % onde)
+    desconhecidas = sorted(set(valor) - set(esperadas))
+    if desconhecidas:
+        raise ErroDados("%s: chave desconhecida %s" % (onde, ", ".join(desconhecidas)))
+    faltam = sorted(set(esperadas) - set(valor))
+    if faltam:
+        raise ErroDados("%s: falta a chave %s" % (onde, ", ".join(faltam)))
+    return valor
+
+
+def _textos(valor, onde):
+    if not isinstance(valor, list) or not valor:
+        raise ErroDados("%s: deve ser uma lista não vazia" % onde)
+    if not all(isinstance(x, str) and x for x in valor):
+        raise ErroDados("%s: só texto não vazio" % onde)
+    return valor
+
+
+def _mapa(valor, onde):
+    if not isinstance(valor, dict) or not valor:
+        raise ErroDados("%s: deve ser um objeto não vazio" % onde)
+    for chave, lista in valor.items():
+        _textos(lista, "%s.%s" % (onde, chave))
+    return valor
+
+
+def _lancadores(valor):
+    if not isinstance(valor, dict) or not valor:
+        raise ErroDados("lancadores: deve ser um objeto não vazio")
+    for programa, v in valor.items():
+        onde = "lancadores.%s" % programa
+        _chaves(v, ("soltos", "com_valor"), onde)
+        if isinstance(v["soltos"], bool) or not isinstance(v["soltos"], int) or v["soltos"] < 0:
+            raise ErroDados("%s: soltos deve ser inteiro não negativo" % onde)
+        if not isinstance(v["com_valor"], list) or not all(isinstance(x, str) and x for x in v["com_valor"]):
+            raise ErroDados("%s: com_valor deve ser lista de texto (pode ser vazia)" % onde)
+
+
+def _quem(d):
+    """Os programas de cada lista que a exclusão olha."""
+    return {
+        "so_texto": set(d["so_texto"]["tudo"]) | set(d["so_texto"]["opcoes"]) | set(d["so_texto"]["entrada"]),
+        "so_olha": set(d["so_olha"]["programas"]),
+        "roda_texto": set(d["roda_texto"]),
+        "lancadores": set(d["lancadores"]),
+    }
+
+
+def _programas(d):
+    _chaves(d, CHAVES_PROGRAMAS, "programas.json")
+    so_texto = _chaves(d["so_texto"], ("tudo", "opcoes", "entrada"), "programas.json so_texto")
+    _textos(so_texto["tudo"], "so_texto.tudo")
+    _mapa(so_texto["opcoes"], "so_texto.opcoes")
+    _textos(so_texto["entrada"], "so_texto.entrada")
+    _textos(d["padrao"], "padrao")
+    _lancadores(d["lancadores"])
+    _textos(d["roda_texto"], "roda_texto")
+    so_olha = _chaves(d["so_olha"], ("programas", "git", "find"), "programas.json so_olha")
+    for chave, lista in so_olha.items():
+        _textos(lista, "so_olha.%s" % chave)
+    carrega = _chaves(d["carrega"], ("longas", "curtas"), "programas.json carrega")
+    _textos(carrega["longas"], "carrega.longas")
+    _mapa(carrega["curtas"], "carrega.curtas")
+    _mapa(d["busca"], "busca")
+    quem = _quem(d)
+    for a, b in EXCLUEM:
+        dividem = sorted(quem[a] & quem[b])
+        if dividem:
+            raise ErroDados("%s e %s dividem o programa %s" % (a, b, ", ".join(dividem)))
+
+
+def _segredos(d):
+    _chaves(d, CHAVES_SEGREDOS, "segredos.json")
+    _textos(d["nomes"], "nomes")
+    _textos(d["modelos"], "modelos")
+
+
+def carregar(pasta=PASTA):
+    """Devolve (programas, segredos), os dois JSON já validados. Levanta ErroDados."""
+    programas = _ler(os.path.join(pasta, "programas.json"))
+    segredos = _ler(os.path.join(pasta, "segredos.json"))
+    _programas(programas)
+    _segredos(segredos)
+    return programas, segredos

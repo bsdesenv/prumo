@@ -1,0 +1,497 @@
+{
+  "so_texto": {
+    "tudo": [
+      ":",
+      "echo",
+      "printf",
+      "true"
+    ],
+    "opcoes": {
+      "git": [
+        "--author",
+        "--date",
+        "--format",
+        "--grep",
+        "--message",
+        "--pretty",
+        "--trailer",
+        "-m"
+      ],
+      "gh": [
+        "--body",
+        "--jq",
+        "--notes",
+        "--search",
+        "--title",
+        "-b",
+        "-n",
+        "-q",
+        "-t"
+      ],
+      "glab": [
+        "--description",
+        "--message",
+        "--title",
+        "-d",
+        "-m",
+        "-t"
+      ]
+    },
+    "entrada": [
+      "ack",
+      "ag",
+      "awk",
+      "base64",
+      "cat",
+      "column",
+      "cut",
+      "diff",
+      "echo",
+      "egrep",
+      "fgrep",
+      "fold",
+      "gawk",
+      "gh",
+      "glab",
+      "grep",
+      "head",
+      "jq",
+      "less",
+      "more",
+      "nl",
+      "pbcopy",
+      "printf",
+      "rev",
+      "rg",
+      "sed",
+      "sort",
+      "tail",
+      "tee",
+      "tr",
+      "uniq",
+      "wc",
+      "xclip",
+      "yq",
+      "zgrep"
+    ]
+  },
+  "padrao": [
+    "ack",
+    "ag",
+    "awk",
+    "egrep",
+    "fgrep",
+    "gawk",
+    "grep",
+    "jq",
+    "rg",
+    "sed",
+    "yq",
+    "zgrep"
+  ],
+  "lancadores": {
+    "sudo": {
+      "soltos": 0,
+      "com_valor": [
+        "-u",
+        "-g",
+        "-h",
+        "-p",
+        "-C",
+        "-D",
+        "-R",
+        "-r",
+        "-T",
+        "-t",
+        "-U",
+        "--user",
+        "--group",
+        "--host",
+        "--prompt",
+        "--chdir"
+      ]
+    },
+    "doas": {
+      "soltos": 0,
+      "com_valor": [
+        "-u",
+        "-C"
+      ]
+    },
+    "env": {
+      "soltos": 0,
+      "com_valor": [
+        "-u",
+        "-C",
+        "--unset",
+        "--chdir"
+      ]
+    },
+    "command": {
+      "soltos": 0,
+      "com_valor": []
+    },
+    "builtin": {
+      "soltos": 0,
+      "com_valor": []
+    },
+    "exec": {
+      "soltos": 0,
+      "com_valor": [
+        "-a"
+      ]
+    },
+    "nohup": {
+      "soltos": 0,
+      "com_valor": []
+    },
+    "time": {
+      "soltos": 0,
+      "com_valor": [
+        "-f",
+        "-o"
+      ]
+    },
+    "nice": {
+      "soltos": 0,
+      "com_valor": [
+        "-n"
+      ]
+    },
+    "setsid": {
+      "soltos": 0,
+      "com_valor": []
+    },
+    "stdbuf": {
+      "soltos": 0,
+      "com_valor": [
+        "-i",
+        "-o",
+        "-e"
+      ]
+    },
+    "ionice": {
+      "soltos": 0,
+      "com_valor": [
+        "-c",
+        "-n",
+        "-p"
+      ]
+    },
+    "timeout": {
+      "soltos": 1,
+      "com_valor": [
+        "-s",
+        "-k",
+        "--signal",
+        "--kill-after"
+      ]
+    },
+    "xargs": {
+      "soltos": 0,
+      "com_valor": [
+        "-I",
+        "-n",
+        "-P",
+        "-L",
+        "-d",
+        "-a",
+        "-E",
+        "-s"
+      ]
+    },
+    "busybox": {
+      "soltos": 0,
+      "com_valor": []
+    },
+    "npx": {
+      "soltos": 0,
+      "com_valor": [
+        "-p",
+        "--package"
+      ]
+    },
+    "bunx": {
+      "soltos": 0,
+      "com_valor": []
+    },
+    "pnpx": {
+      "soltos": 0,
+      "com_valor": []
+    },
+    "pnpm exec": {
+      "soltos": 0,
+      "com_valor": []
+    },
+    "pnpm dlx": {
+      "soltos": 0,
+      "com_valor": []
+    },
+    "yarn": {
+      "soltos": 0,
+      "com_valor": []
+    },
+    "pnpm": {
+      "soltos": 0,
+      "com_valor": []
+    },
+    "bun x": {
+      "soltos": 0,
+      "com_valor": []
+    },
+    "yarn exec": {
+      "soltos": 0,
+      "com_valor": []
+    },
+    "yarn dlx": {
+      "soltos": 0,
+      "com_valor": []
+    },
+    "npm exec": {
+      "soltos": 0,
+      "com_valor": []
+    },
+    "bundle exec": {
+      "soltos": 0,
+      "com_valor": []
+    },
+    "poetry run": {
+      "soltos": 0,
+      "com_valor": []
+    },
+    "pipenv run": {
+      "soltos": 0,
+      "com_valor": []
+    },
+    "uv run": {
+      "soltos": 0,
+      "com_valor": [
+        "--env-file",
+        "--with",
+        "-p",
+        "--python"
+      ]
+    },
+    "composer exec": {
+      "soltos": 0,
+      "com_valor": []
+    },
+    "docker exec": {
+      "soltos": 1,
+      "com_valor": [
+        "-w",
+        "--workdir",
+        "-u",
+        "--user",
+        "-e",
+        "--env",
+        "--env-file",
+        "--detach-keys"
+      ]
+    },
+    "docker compose exec": {
+      "soltos": 1,
+      "com_valor": [
+        "-w",
+        "--workdir",
+        "-u",
+        "--user",
+        "-e",
+        "--env",
+        "--index"
+      ]
+    },
+    "docker compose run": {
+      "soltos": 1,
+      "com_valor": [
+        "-w",
+        "--workdir",
+        "-u",
+        "--user",
+        "-e",
+        "--env",
+        "--name",
+        "-v",
+        "--volume",
+        "--entrypoint"
+      ]
+    },
+    "docker-compose exec": {
+      "soltos": 1,
+      "com_valor": [
+        "-w",
+        "--workdir",
+        "-u",
+        "--user",
+        "-e",
+        "--env",
+        "--index"
+      ]
+    },
+    "podman exec": {
+      "soltos": 1,
+      "com_valor": [
+        "-w",
+        "--workdir",
+        "-u",
+        "--user",
+        "-e",
+        "--env",
+        "--env-file"
+      ]
+    },
+    "nerdctl exec": {
+      "soltos": 1,
+      "com_valor": [
+        "-w",
+        "--workdir",
+        "-u",
+        "--user",
+        "-e",
+        "--env"
+      ]
+    },
+    "kubectl exec": {
+      "soltos": 1,
+      "com_valor": [
+        "-n",
+        "--namespace",
+        "-c",
+        "--container",
+        "--context"
+      ]
+    },
+    "oc exec": {
+      "soltos": 1,
+      "com_valor": [
+        "-n",
+        "--namespace",
+        "-c",
+        "--container"
+      ]
+    },
+    "ssh": {
+      "soltos": 1,
+      "com_valor": [
+        "-p",
+        "-i",
+        "-l",
+        "-o",
+        "-F",
+        "-J",
+        "-L",
+        "-R",
+        "-D"
+      ]
+    },
+    "sail exec": {
+      "soltos": 1,
+      "com_valor": []
+    },
+    "ddev exec": {
+      "soltos": 0,
+      "com_valor": [
+        "-s",
+        "--service",
+        "-d",
+        "--dir"
+      ]
+    }
+  },
+  "roda_texto": [
+    "ddev",
+    "fly",
+    "flyctl",
+    "gcloud",
+    "heroku",
+    "lando",
+    "nix",
+    "nix-shell",
+    "parallel",
+    "runuser",
+    "script",
+    "ssh",
+    "su",
+    "tmux",
+    "vagrant",
+    "watch",
+    "wsl",
+    "xargs"
+  ],
+  "so_olha": {
+    "programas": [
+      "[",
+      "[[",
+      "basename",
+      "chmod",
+      "chown",
+      "dirname",
+      "du",
+      "file",
+      "ls",
+      "readlink",
+      "realpath",
+      "stat",
+      "test",
+      "tree",
+      "type",
+      "which"
+    ],
+    "git": [
+      "check-ignore",
+      "ls-files",
+      "status"
+    ],
+    "find": [
+      "-delete",
+      "-exec",
+      "-execdir",
+      "-fls",
+      "-fprint",
+      "-fprintf",
+      "-ok",
+      "-okdir"
+    ]
+  },
+  "carrega": {
+    "longas": [
+      "--env-file",
+      "--envfile",
+      "--exclude",
+      "--exclude-dir",
+      "--ignore",
+      "--secret"
+    ],
+    "curtas": {
+      "zip": [
+        "-x"
+      ],
+      "dotenv": [
+        "-e",
+        "-f"
+      ],
+      "dotenvx": [
+        "-f"
+      ],
+      "tree": [
+        "-I"
+      ]
+    }
+  },
+  "busca": {
+    "grep": [
+      "-r",
+      "-R",
+      "--recursive",
+      "--dereference-recursive"
+    ],
+    "rg": [
+      "--hidden",
+      "-uu",
+      "--no-ignore"
+    ],
+    "ag": [
+      "-u"
+    ]
+  }
+}
