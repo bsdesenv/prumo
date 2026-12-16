@@ -468,7 +468,7 @@ justificativa: 16 tarefas; o destino à parte e o contrato do comando abrem; a e
 - verifica: python3 tests/ambiente-ponte.test.py
 - executor: mecanico
 
-### T-2304 — A linha citada pela ponte [pendente]
+### T-2304 — A linha citada pela ponte [concluida]
 - refs: AC-2315
 - depende: T-2301
 - escreve: pecas/scripts/verificar-plano.sh, pecas/scripts/verificar.test.sh

@@ -1010,6 +1010,72 @@ plano vermelho: 3 falha(s)" 1
   mg_conf "plano ok: linha-citada-defasada.md" 0 "(linha-citada-defasada)"
   mg_fim
 
+  # linha-citada pela ponte (AC-2315): o plano ignorado no git do codigo e rastreado so no sobreposto ligado
+  # (`prumo.ambiente` no .git/config do projeto) mede pelo `Codigo-HEAD` do ultimo commit do sobreposto que o tocou.
+  # O sobreposto se monta com git puro (--git-dir/--work-tree, core.worktree), num HOME temporario.
+  sb_git() {
+    (unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+      HOME="$sb_h" git --git-dir="$sb_gd" --work-tree="$mg_d" -c user.email=harness@local -c user.name=harness \
+        -c core.hooksPath=/dev/null -c commit.gpgsign=false "$@") > /dev/null 2>&1
+  }
+  # Salva o plano no sobreposto: muda o arquivo, para o commit tocar o plano, e poe o trailer $1 (vazio: sem trailer).
+  sb_salva() {
+    echo >> "$mg_f"
+    sb_git add -f docs/plans/linha-citada-defasada.md
+    if [ -n "$1" ]; then sb_git commit -q --cleanup=verbatim -m plano -m "$1"; else sb_git commit -q -m plano; fi
+  }
+  sb_head() { git -C "$mg_d" rev-parse HEAD; }
+  sb_nao_conferida() { # $1 = a mensagem; confere a saida e que so ha um aviso desse tipo
+    mg_conf "AVISO  linha-citada-defasada.md: $1 (linha-citada-defasada)" 0 "cita linha de arquivo"
+    n=$(sh "$DIR"/verificar-plano.sh "$mg_f" 2>&1 | grep -c 'linha citada não conferida')
+    if [ "$n" = 1 ]; then passou=$((passou + 1)); else falhou=$((falhou + 1)); falhas="${falhas}  linha-citada-ponte: $n aviso(s) de nao conferida, esperava 1
+"; fi
+  }
+  mg_novo linha-citada-defasada
+  sb_h=$(mktemp -d); sb_gd="$sb_h/.prumo/ambientes/proj-0123abcd.git"
+  mkdir -p "$mg_d/src" "$(dirname "$sb_gd")"; echo um > "$mg_d/src/a.sh"; echo um > "$mg_d/src/b.sh"
+  rmdir "$mg_d/.git"; lc_git init -q; printf 'docs/plans/\n' > "$mg_d/.gitignore"; lc_git add -A; lc_git commit -qm base
+  git init -q --bare "$sb_gd" > /dev/null 2>&1
+  git --git-dir="$sb_gd" config core.bare false; git --git-dir="$sb_gd" config core.worktree "$mg_d"
+  git -C "$mg_d" config prumo.ambiente "$sb_gd"
+  sb_salva "Codigo-HEAD: $(sb_head)"
+  mg_conf "plano ok: linha-citada-defasada.md" 0 "(linha-citada-defasada)"
+  echo dois >> "$mg_d/src/a.sh"; lc_git commit -qam muda
+  mg_conf "AVISO  linha-citada-defasada.md: T-001: cita linha de arquivo que mudou depois do último commit do plano: src/a.sh:3, ./src/a.sh:1; cite o texto, não o número (linha-citada-defasada)" 0 "não conferida"
+  mg_conf "plano ok: linha-citada-defasada.md" 0 "T-003: cita"
+  # O plano salvo de novo, com o Codigo-HEAD do codigo de agora, volta a calar.
+  sb_salva "Codigo-HEAD: $(sb_head)"
+  mg_conf "plano ok: linha-citada-defasada.md" 0 "(linha-citada-defasada)"
+  # Sem Codigo-HEAD no ultimo commit do plano, e com o sha que o codigo nao tem.
+  sb_salva ""
+  sb_nao_conferida "linha citada não conferida: o plano foi salvo antes de existir código"
+  sb_salva "Codigo-HEAD: 0123456789abcdef0123456789abcdef01234567"
+  sb_nao_conferida "linha citada não conferida: o commit 0123456 do código não existe aqui"
+  # O trailer hostil nao roda nada: o valor so entra no comando depois de casar o sha, e entre aspas.
+  rm -f pwn "$mg_d/pwn"
+  sb_salva "Codigo-HEAD: HEAD; echo EXECUTOU > pwn #"
+  sb_nao_conferida "linha citada não conferida: a ponte do plano não é um sha"
+  sb_salva 'Codigo-HEAD: $(echo EXECUTOU > pwn)'
+  sb_nao_conferida "linha citada não conferida: a ponte do plano não é um sha"
+  if [ ! -e pwn ] && [ ! -e "$mg_d/pwn" ]; then passou=$((passou + 1)); else falhou=$((falhou + 1)); falhas="${falhas}  linha-citada-ponte: o trailer hostil criou o arquivo pwn
+"; rm -f pwn "$mg_d/pwn"; fi
+  # Com a ligacao desfeita a medida volta a "o plano nao esta no git": ela vem da ponte, nao de outro caminho.
+  sb_salva "Codigo-HEAD: $(sb_head)"
+  mg_conf "plano ok: linha-citada-defasada.md" 0 "(linha-citada-defasada)"
+  git -C "$mg_d" config --unset prumo.ambiente
+  sb_nao_conferida "linha citada não conferida: o plano não está no git"
+  mg_fim; rm -rf "$sb_h"
+
+  # Os nomes que o verificar-plano.sh repete do contrato do ambiente: pulado onde o contrato.py nao existe (este
+  # arquivo e copiado ao projeto, que nao leva o instalador).
+  if [ -f instalador/ambiente/contrato.py ]; then
+    for sb_nome in "chave_ambiente:CHAVE_AMBIENTE" "trailer_head:TRAILER_HEAD"; do
+      sb_v=$(sed -n "s/^ *${sb_nome#*:} = \"\(.*\)\"\$/\1/p" instalador/ambiente/contrato.py)
+      if [ -n "$sb_v" ] && grep -qF "${sb_nome%%:*} = \"$sb_v\"" "$DIR"/verificar-plano.sh; then passou=$((passou + 1)); else falhou=$((falhou + 1)); falhas="${falhas}  linha-citada-ponte: ${sb_nome#*:} do contrato.py ($sb_v) nao e o do verificar-plano.sh
+"; fi
+    done
+  fi
+
   # escreve-sem-o-teste: o teste versionado que traz o caminho exato de um arquivo do escreve, fora do escreve das
   # tarefas abertas. Fora do git nao sai; com o git, uma linha por tarefa, com ate 3 testes e o total. Pasta nao casa.
   mg_novo escreve-sem-o-teste

@@ -566,7 +566,7 @@ function mudou_depois_do_plano(f,   git, cmd, l) {
   }
   mudou[f] = 0
   if (commit_plano != "") {
-    cmd = git commit_plano "..HEAD -- " aspas(f) " 2>/dev/null"
+    cmd = git aspas(commit_plano) "..HEAD -- " aspas(f) " 2>/dev/null"
     if ((cmd | getline l) > 0) mudou[f] = 1
     close(cmd)
   }
@@ -574,13 +574,49 @@ function mudou_depois_do_plano(f,   git, cmd, l) {
 }
 # plano_fora_do_git: o plano nao esta no git (nao rastreado E ignorado: `ls-files --error-unmatch` falha e
 # `check-ignore` casa). Erro do git fora de repositorio nao conta, so o check-ignore que casa. Cacheado.
+# Fora do git do codigo e rastreado no sobreposto ligado (AC-2315), a base e o Codigo-HEAD do ultimo commit do
+# sobreposto que tocou o plano: ponte_do_plano a poe em commit_plano e o plano passa a medir como no git do codigo.
+# Sem a base, fora_git fica 1 e msg_fora diz o porque, para o unico AVISO do plano.
 function plano_fora_do_git(   pre) {
   if (!viu_fora) {
     viu_fora = 1
+    msg_fora = "linha citada não conferida: o plano não está no git"
     pre = "unset GIT_DIR GIT_WORK_TREE; git -C " aspas(base) " "
     fora_git = (system(pre "ls-files --error-unmatch -- " aspas(arquivo) " > /dev/null 2>&1") != 0 && system(pre "check-ignore -q -- " aspas(arquivo) " > /dev/null 2>&1") == 0)
+    if (fora_git) ponte_do_plano()
   }
   return fora_git
+}
+# ponte_do_plano: o plano ignorado no git do codigo, mas rastreado no sobreposto que o `prumo.ambiente` do projeto
+# aponta (o git-dir). Os nomes `prumo.ambiente` e `Codigo-HEAD` repetem o contrato.py, que o teste confere. O
+# `Codigo-HEAD` chega de qualquer escritor do servidor do ambiente: so vale se for 7 a 40 hexadecimais, e entra
+# entre aspas. Valendo, a base vai a commit_plano e fora_git zera; senao msg_fora diz o que faltou.
+function ponte_do_plano(   env, cmd, gd, l, v, nv, sob) {
+  env = "unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE; "
+  cmd = env "git -C " aspas(base) " config --get " chave_ambiente " 2>/dev/null"
+  gd = ""
+  if ((cmd | getline l) > 0) gd = trim(l)
+  close(cmd)
+  if (gd == "") return
+  if (substr(gd, 1, 1) != "/") gd = base "/" gd
+  if (system("test -d " aspas(gd)) != 0) return
+  sob = env "git -C " aspas(base) " --git-dir=" aspas(gd) " --work-tree=" aspas(base) " "
+  if (system(sob "ls-files --error-unmatch -- " aspas(plano_rel) " > /dev/null 2>&1") != 0) return
+  cmd = sob "log -1 --format=" aspas("%(trailers:key=" trailer_head ",valueonly)") " -- " aspas(plano_rel) " 2>/dev/null"
+  v = ""; nv = 0
+  while ((cmd | getline l) > 0) {
+    l = trim(l)
+    if (l == "") continue
+    if (++nv == 1) v = l
+  }
+  close(cmd)
+  if (nv == 0) { msg_fora = "linha citada não conferida: o plano foi salvo antes de existir código"; return }
+  if (nv > 1 || v !~ /^[0-9a-f]+$/ || length(v) < 7 || length(v) > 40) { msg_fora = "linha citada não conferida: a ponte do plano não é um sha"; return }
+  if (system(env "git -C " aspas(base) " cat-file -e " aspas(v "^{commit}") " > /dev/null 2>&1") != 0) {
+    msg_fora = "linha citada não conferida: o commit " substr(v, 1, 7) " do código não existe aqui"
+    return
+  }
+  commit_plano = v; viu_commit = 1; fora_git = 0
 }
 # linha-citada-defasada: a tarefa pendente que cita `arquivo:N` de arquivo mudado depois do plano. Uma
 # linha por tarefa, com ate 3 citacoes e o total. Plano fora do git: um AVISO so por plano, sem comparar.
@@ -601,7 +637,7 @@ function confere_linhas_citadas(i,   resto, s, f, n, lista, ja, sem_git) {
   }
   if (sem_git && !avisou_sem_git) {
     avisou_sem_git = 1
-    aviso_classe("linha-citada-defasada", "linha citada não conferida: o plano não está no git")
+    aviso_classe("linha-citada-defasada", msg_fora)
   }
   if (n > 0)
     aviso_classe("linha-citada-defasada", tid[i] ": cita linha de arquivo que mudou depois do último commit do plano: " lista (n > 3 ? " (" n " no total)" : "") "; cite o texto, não o número")
@@ -796,6 +832,7 @@ BEGIN {
   close(base "/spec/trava.txt")
   semcat = 0
   navisos = 0; viu_commit = 0; commit_plano = ""; viu_fora = 0; avisou_sem_git = 0
+  chave_ambiente = "prumo.ambiente"; trailer_head = "Codigo-HEAD"; msg_fora = ""
   if (catalogo != "") {
     while ((getline tl < catalogo) > 0)
       if (tl ~ /^### /) classes[trim(substr(tl, 5))] = 1
