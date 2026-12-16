@@ -18,7 +18,14 @@ SCRIPTS=$(CDPATH= cd -- "$DIR/.." && pwd -P)
 T=$(mktemp -d "${TMPDIR:-/tmp}/prumo-assumir-test.XXXXXX") || exit 1
 T=$(CDPATH= cd -- "$T" && pwd -P)
 trap 'rm -rf "$T"' EXIT
-trap 'exit 1' HUP INT TERM
+# Sinal: diz qual chegou no stderr e sai 1 (o EXIT acima remove a pasta de trabalho).
+sair_pelo_sinal() {
+  printf 'assumir.test: sinal %s; saindo com 1\n' "$1" >&2
+  exit 1
+}
+trap 'sair_pelo_sinal HUP' HUP
+trap 'sair_pelo_sinal INT' INT
+trap 'sair_pelo_sinal TERM' TERM
 
 # Isola do git do usuário: nada de config global, nada de hook global.
 mkdir -p "$T/home" "$T/tmp"

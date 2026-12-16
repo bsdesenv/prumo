@@ -12,7 +12,18 @@
 set -u
 KIT=$(cd "$(dirname "$0")/.." && pwd)
 T=$(mktemp -d)
-trap 'chmod -R u+w "$T" 2>/dev/null; rm -rf "$T"' EXIT
+# Passando, limpa a pasta. Numa falha (contagem > 0 ou saída != 0) deixa a pasta e imprime o caminho,
+# para o CI listá-la.
+limpa() {
+  st=$?
+  if [ "$st" -ne 0 ] || [ "${falhas:-0}" -gt 0 ]; then
+    printf 'instalacao: pasta de trabalho mantida em %s\n' "$T"
+    return 0
+  fi
+  chmod -R u+w "$T" 2>/dev/null
+  rm -rf "$T"
+}
+trap limpa EXIT
 export HOME="$T/home" GIT_CONFIG_GLOBAL="$T/gitconfig" GIT_CONFIG_NOSYSTEM=1
 unset PRUMO
 mkdir -p "$HOME"
@@ -144,7 +155,13 @@ while IFS= read -r h; do
   r=$(cat "$H/$i.cod" 2>/dev/null)
   case $r in '' | *[!0-9]*) r="não rodou" ;; esac
   conferir "harness instalado verde: $h" 0 "$r"
-  [ "$r" = 0 ] || tail -5 "$H/$i.out" 2>/dev/null | sed 's/^/       /'
+  if [ "$r" != 0 ]; then
+    if [ -s "$H/$i.out" ]; then
+      tail -5 "$H/$i.out" | sed 's/^/       /'
+    else
+      printf '       (saída vazia, código %s)\n' "$r"
+    fi
+  fi
 done < "$H/lista"
 
 # 4. O miolo das frentes no projeto instalado: a trava-frente com o regra.py no lugar, o frentes.sh prompts
