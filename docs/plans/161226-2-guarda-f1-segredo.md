@@ -344,7 +344,7 @@ justificativa: 11 tarefas; o leitor, os dados, os casos e o plugin abrem em para
 - verifica: python3 tests/guarda-usos.test.py
 - executor: pleno
 
-### T-2403 — O segredo [pendente]
+### T-2403 — O segredo [concluida]
 - refs: AC-2400, AC-2401, AC-2402, AC-2403
 - depende: T-2402, T-2410
 - escreve: pecas/claude/hooks/guarda/segredo.py, tests/guarda-segredo.test.py
