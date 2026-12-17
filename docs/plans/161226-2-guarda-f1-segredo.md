@@ -361,7 +361,7 @@ justificativa: 13 tarefas; o leitor, os dados, os casos e o plugin abrem em para
 - verifica: python3 tests/guarda-segredo.test.py
 - executor: pleno
 
-### T-2404 — A entrada, o adaptador e as ferramentas [pendente]
+### T-2404 — A entrada, o adaptador e as ferramentas [concluida]
 - refs: AC-2403, AC-2406, AC-2409, AC-2413
 - depende: T-2403
 - escreve: pecas/claude/hooks/guarda/guarda.py, pecas/claude/hooks/guarda/adaptador.py, tests/guarda-entrada.test.py

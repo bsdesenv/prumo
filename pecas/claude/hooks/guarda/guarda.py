@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""A entrada da guarda: o hook do Bash, e as duas formas de conferir um comando à mão.
+
+Sem argumento, lê o JSON do hook na entrada padrão: sai 0 (passa) ou 2 (barra, com o motivo na saída de erro). Ferramenta
+que não é Bash passa. O que a guarda não consegue julgar (JSON quebrado, erro inesperado) barra, porque a trava que falha
+não libera.
+
+- `--explicar "<comando>" [--pasta P]`: diz se o comando barra ou passa, com o motivo e o que fazer, sem rodá-lo.
+- `--casos <arquivo> [--pasta P]`: julga os casos B e P do arquivo e mostra só o que diverge (sai 1 se houver).
+
+Este arquivo é o ponto de entrada, rodado como arquivo e não como pasta, para não gerar __pycache__. Antes de importar o
+resto, ele põe a própria pasta no sys.path: do Python 3.11 em diante, o `-I` não a põe sozinho.
+"""
+import os
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import adaptador  # noqa: E402
+import casos  # noqa: E402
+import dados  # noqa: E402
+import segredo  # noqa: E402
+
+USO = ('uso: guarda.py                                  (o hook: o JSON na entrada padrão)\n'
+       '     guarda.py --explicar "<comando>" [--pasta P]\n'
+       '     guarda.py --casos <arquivo> [--pasta P]\n')
+
+
+def hook():
+    """O veredito do JSON do hook: 0 passa, 2 barra com a mensagem na saída de erro."""
+    try:
+        ferramenta, comando, pasta = adaptador.ler(sys.stdin.read())
+        if ferramenta != "Bash" or not comando:
+            return 0
+        motivo = segredo.julga(comando, pasta)
+    except Exception as erro:
+        sys.stderr.write(adaptador.falha(erro))
+        return adaptador.BARRA
+    if motivo is not None:
+        sys.stderr.write(adaptador.bloqueio(motivo, comando))
+    return adaptador.codigo(motivo)
+
+
+def explicar(comando, pasta):
+    """Diz se o comando barra (com o motivo e o que fazer em vez disso) ou passa. Não roda o comando."""
+    motivo = segredo.julga(comando, pasta)
+    print("passa" if motivo is None else adaptador.explicacao(motivo))
+    return 0
+
+
+def conferir_casos(arquivo, pasta):
+    """Julga os casos B (tem de barrar) e P (tem de passar) e mostra só o que diverge. L só informa, e não conta."""
+    try:
+        lidos = casos.ler(arquivo)
+    except (casos.ErroFormato, OSError) as erro:
+        sys.stderr.write("%s\n" % erro)
+        return 1
+    programas, segredos = dados.carregar()
+    divergencias = 0
+    for sentido, comando, linha in lidos:
+        if sentido == "L":
+            continue
+        motivo = segredo.julga(comando, pasta, programas, segredos)
+        if (motivo is not None) != (sentido == "B"):
+            print("%s:%d esperado %s, deu %s: %s" % (arquivo, linha, sentido, motivo or "passa", comando))
+            divergencias += 1
+    return 1 if divergencias else 0
+
+
+MODOS = {"--explicar": explicar, "--casos": conferir_casos}
+
+
+def main(argv):
+    if not argv:
+        return hook()
+    if argv[0] not in MODOS or len(argv) not in (2, 4) or (len(argv) == 4 and argv[2] != "--pasta"):
+        sys.stderr.write(USO)
+        return 1
+    pasta = os.path.abspath(argv[3]) if len(argv) == 4 else os.getcwd()
+    return MODOS[argv[0]](argv[1], pasta)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
