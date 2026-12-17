@@ -54,6 +54,11 @@ pode sair: não — o plano está proposto e nenhuma tarefa foi feita.
   - Entram em `tests/guarda/casos/`: o relatório (sem o nome do projeto de origem), a matriz, os casos novos, os que citam `.env`, o teste cego e os inofensivos.
   - As bases públicas ficam como conferência da F2, fora do portão.
 - **A versão:** 1.8.0. Do dono, em 16/12/2026, na conferência de direção: o ambiente (F1 e F2) sai antes, sozinho, como 1.7.0, e a guarda sai depois, como 1.8.0, para isolar o risco da trava. A tag e a publicação seguem com o dono.
+- **O tempo da busca é da T-2412, depois da entrada** (17/12/2026, decisão delegada ao autor).
+  - O teto do AC-2409 se gasta no segredo e no usos, fora do `escreve` da T-2404, e a T-2404, que lê o ContratoSegredo, não pode escrever o arquivo do dono dele.
+  - A T-2412 vem depois da T-2404, e não antes: antes, a etapa dela pararia no diff parcial da T-2404, que fica na árvore sem commit.
+  - Por isso a T-2412 escreve o `segredo.py` e o `usos.py`, das T-2403 e T-2402, já concluídas, sem mudar os contratos delas: reabri-las poria a etapa delas antes da T-2404.
+  - O teto de 60 ms fica.
 
 ## Histórias
 
@@ -190,7 +195,7 @@ Verificação:
 
 Verificação:
 1. `python3 tests/guarda-entrada.test.py` (o caso do tempo)
-2. `python3 tests/guarda-entrada.test.py` (a busca recursiva em 10 mil arquivos)
+2. `python3 tests/guarda-tempo.test.py` (a busca recursiva em 10 mil arquivos)
 
 #### AC-2412 — O protótipo sai
 
@@ -276,9 +281,9 @@ Verificação:
   - A busca recursiva olha o disco.
 - **O contrato `ContratoEntrada` (T-2404)** mora em `guarda/guarda.py` e `guarda/adaptador.py`.
   - Recebe na entrada padrão o JSON do hook (`tool_name`, `tool_input.command`, `cwd`).
-  - Sai 0 quando passa. Sai 2 quando barra, com a mensagem no formato de hoje na saída de erro.
+  - Sai 0 quando passa. Sai 2 quando barra, com a mensagem no formato de hoje na saída de erro, e quando falha no julgamento (JSON inválido ou erro inesperado), com a linha `a guarda falhou (<tipo>)`, como a `falha_da_trava` do `safety-net.sh:11-15`. A falha que a guarda não pega (um módulo que não importa) sai com outro código, e quem a barra é a trava (T-2406).
   - Ferramenta que não é Bash passa direto. As de arquivo seguem com a trava de hoje.
-  - Tem dois modos: `--explicar "<comando>" [--pasta P]` e `--casos <arquivo>`.
+  - Tem dois modos, `--explicar "<comando>"` e `--casos <arquivo>`, os dois com `[--pasta P]`, que, sem ela, é a pasta atual.
 - **O contrato `CasosDoPortao` (T-2410)** mora em `tests/guarda/casos/` (os casos) e em `guarda/casos.py` (o leitor: `ler(caminho)` devolve a lista de `(sentido, comando, linha)`).
   - Cada caso começa numa linha com `B <comando>` (barra), `P <comando>` (passa) ou `L <comando>` (limite conhecido, só informa).
   - Um comando de várias linhas continua nas linhas seguintes, cada uma com dois espaços na frente; o resto da linha entra como está, depois de uma quebra de linha.
@@ -294,7 +299,7 @@ Verificação:
 | ID | Suposição | Status | Resolução |
 |---|---|---|---|
 | S-2400 | O leitor do protótipo roda no Python 3.8 (a máquina de prova só tem o 3.12) | aberta | o CI na célula 3.8 (Fecho, item 2) |
-| S-2401 | Olhar o disco na busca recursiva cabe nos 60 ms numa pasta grande | aberta | o caso de tempo do AC-2409, com uma pasta de 10 mil arquivos |
+| S-2401 | Olhar o disco na busca recursiva cabe nos 60 ms numa pasta grande | aberta | o caso de tempo do AC-2409, com uma pasta de 10 mil arquivos; em 17/12/2026, sem otimizar, de 57,9 a 62,9 ms, e a T-2412 corta o percurso e o import |
 
 ## Perguntas em aberto
 
@@ -306,7 +311,7 @@ Verificação:
 limite: 3
 devs: 1
 depois: 151226-ambiente-f2-repositorio-a-parte
-justificativa: 11 tarefas; o leitor, os dados, os casos e o plugin abrem em paralelo; depois vem a corrente usos, segredo, entrada e trava, com o teste de código morto e de mutação ao lado da trava; a instalação e a documentação fecham
+justificativa: 13 tarefas; o leitor, os dados, os casos e o plugin abrem em paralelo; depois vem a corrente usos, segredo, entrada, tempo e trava, com o teste de código morto e de mutação ao lado da trava; a instalação e a documentação fecham
 
 ### T-2400 — O leitor no pacote [concluida]
 - refs: AC-2400, AC-2403, AC-2407
@@ -362,8 +367,8 @@ justificativa: 11 tarefas; o leitor, os dados, os casos e o plugin abrem em para
 - escreve: pecas/claude/hooks/guarda/guarda.py, pecas/claude/hooks/guarda/adaptador.py, tests/guarda-entrada.test.py
 - possui: ContratoEntrada
 - le: ContratoSegredo
-- contexto: o contrato ContratoEntrada nas Notas técnicas; pecas/claude/hooks/safety-net.sh:27-28 (os códigos de saída) e a mensagem de bloqueio de hoje; pecas/opencode/plugins/safety-net.js:74 e :86-93 (o JSON que o plugin monta); a nota "Como a guarda roda" nas Notas técnicas
-- prova: ANTES, não há entrada; DEPOIS, o JSON do Claude Code e o do plugin dão o mesmo veredito, ferramenta que não é Bash passa, o `--explicar` diz se barra ou passa com o motivo e o que fazer, o `--casos` mostra só a divergência e sai 1 com ela, a mediana de 20 chamadas fica abaixo de 60 ms, também no `grep -r` numa pasta de 10 mil arquivos, com e sem `.env`, e rodar a guarda pela trava ou à mão não grava `__pycache__`
+- contexto: o contrato ContratoEntrada nas Notas técnicas; pecas/claude/hooks/safety-net.sh:27-28 (os códigos de saída) e a mensagem de bloqueio de hoje; pecas/opencode/plugins/safety-net.js:74 e :86-93 (o JSON que o plugin monta); a nota "Como a guarda roda" nas Notas técnicas; da primeira rodada (17/12/2026): a entrada, o adaptador e o teste dela estão na árvore, sem commit, e só o caso de tempo do `grep -r` em 10 mil arquivos sem `.env` falha; esse tempo se gasta no segredo e no usos, e o caso sai deste teste para o `tests/guarda-tempo.test.py` da T-2412; o caso do `grep -r` pela entrada (o JSON do hook) numa pasta pequena é novo, porque os de 10 mil arquivos (`tests/guarda-entrada.test.py:159-167`) saem e os de pasta pequena de hoje (`:124-125`) usam o `--explicar`
+- prova: ANTES, não há entrada; DEPOIS, o JSON do Claude Code e o do plugin dão o mesmo veredito, ferramenta que não é Bash passa, o `--explicar` diz se barra ou passa com o motivo e o que fazer, o `--casos` mostra só a divergência e sai 1 com ela, o JSON inválido sai 2 com a linha `a guarda falhou (<tipo>)`, a mediana de 20 chamadas de cada um dos três comandos de tempo fica abaixo de 60 ms, o `grep -r SENHA .` pela entrada, numa pasta pequena, barra com o `.env` e passa sem ele, sem medir tempo, e rodar a guarda pela trava ou à mão não grava `__pycache__`
 - verifica: python3 tests/guarda-entrada.test.py
 - executor: mecanico
 
@@ -380,18 +385,20 @@ justificativa: 11 tarefas; o leitor, os dados, os casos e o plugin abrem em para
 
 ### T-2406 — A trava chama a guarda [pendente]
 - refs: AC-2403, AC-2404, AC-2405
-- depende: T-2404, T-2405
+- depende: T-2404, T-2405, T-2412
+- motivo_depende: os testes da trava rodam a guarda inteira, e o segredo e o usos mudam na T-2412; na mesma etapa, eles os leriam pela metade
 - escreve: pecas/claude/hooks/safety-net.sh, pecas/claude/hooks/safety-net.fixtures.txt, pecas/claude/hooks/safety-net.test.sh
 - possui: -
 - le: ContratoEntrada, JsonComPasta, CasosDoPortao
 - contexto: pecas/claude/hooks/safety-net.sh:130-133 (sem python3 barra) e o ponto em que a ferramenta Bash começa a ser conferida; pecas/claude/hooks/safety-net.test.sh:23 (as fixtures); tests/guarda/casos/relatorio.txt e as 41 formas da matriz no host (tests/guarda/casos/matriz.txt) para as fixtures novas
-- prova: ANTES, o `cat .env` dentro de `docker exec` passa; DEPOIS, a guarda roda antes das checagens de hoje só para o Bash, barra com a mensagem dela e sai 2, os 13 casos do relatório e as 41 formas da matriz no host entram nas fixtures, convertidos de `B`/`P` para `BLOQUEIA`/`PASSA`, e passam nos dois testes, os 547 casos de hoje seguem com o mesmo veredito, e a trava chama a guarda com `python3 -I -B .claude/hooks/guarda/guarda.py`
+- prova: ANTES, o `cat .env` dentro de `docker exec` passa; DEPOIS, a guarda roda antes das checagens de hoje só para o Bash, barra com a mensagem dela e sai 2, os 13 casos do relatório e as 41 formas da matriz no host entram nas fixtures, convertidos de `B`/`P` para `BLOQUEIA`/`PASSA`, e passam nos dois testes, os 547 casos de hoje seguem com o mesmo veredito, e a trava chama a guarda com `python3 -I -B .claude/hooks/guarda/guarda.py`, e a guarda que sai com outro código (um módulo que não importa) ou que falta faz a trava sair 2
 - verifica: sh pecas/claude/hooks/safety-net.test.sh && node pecas/opencode/plugins/safety-net.test.mjs
 - executor: mecanico
 
 ### T-2407 — O teto, o código morto e a mutação [pendente]
 - refs: AC-2407, AC-2408
-- depende: T-2403, T-2404
+- depende: T-2403, T-2404, T-2412
+- motivo_depende: o código morto e a mutação se medem sobre o segredo e o usos que a T-2412 muda
 - escreve: tests/arquitetura.test.py, tests/guarda-codigo-morto.test.py, tests/guarda-mutacao.test.py
 - possui: -
 - le: ContratoDados, ContratoSegredo, ContratoEntrada
@@ -446,6 +453,18 @@ justificativa: 11 tarefas; o leitor, os dados, os casos e o plugin abrem em para
 - prova: ANTES, o tarball da etapa 1 tem 4.203.668 bytes e passa do teto de 4 MiB; DEPOIS, o teto é de 5 MiB, o comentário diz a data, o motivo e o candidato que o devolve, e o teste passa
 - verifica: sh tests/empacotamento.test.sh
 - executor: mecanico
+
+### T-2412 — O tempo da busca recursiva [pendente]
+- refs: AC-2402, AC-2409
+- depende: T-2404
+- escreve: pecas/claude/hooks/guarda/segredo.py, pecas/claude/hooks/guarda/usos.py, tests/guarda-segredo.test.py, tests/guarda-usos.test.py, tests/guarda-tempo.test.py
+- possui: -
+- le: ContratoEntrada, ContratoDados
+- contexto: o perfil da primeira rodada da T-2404 (17/12/2026): o interpretador vazio leva cerca de 11 ms, o import do segredo de 29 a 33 ms e o percurso dos 10 mil arquivos cerca de 18 ms; no percurso, o `os.path.join` do caminho relativo (`segredo.py:197`, no `_segredo_no_disco` de `:186`) e o `Regras.achados` (`:71`), chamado para cada nome, somam cerca de 30 dos 44 ms do perfil; o `from dataclasses import` do `usos.py:18` custa cerca de 7 ms em toda chamada, 5,7 deles no `inspect`, e `tests/guarda-usos.test.py:227` confere os campos do `Uso` pelo `__dataclass_fields__`; as saídas que a rodada mediu: montar o caminho relativo só quando há glob de exclusão, filtrar o nome antes do `Regras.achados` e trocar o `dataclass` do `Uso` por classe simples; o molde do caso de tempo são os três comandos de tempo de `tests/guarda-entrada.test.py`, que chamam a guarda como processo, como a trava (a nota "Como a guarda roda"); ela escreve os arquivos dos contratos da T-2403 e da T-2402 sem mudá-los (a decisão "O tempo da busca é da T-2412, depois da entrada")
+- decidir: trava: que filtro barato do nome, montado dos nomes e modelos de `dados/segredos.json` e sem lista em código, nunca recusa nome que o `Regras.achados` acha, e o que mais o percurso e o import cortam até o tempo sair da borda do teto
+- prova: ANTES, a mediana do `grep -r SENHA .` numa pasta de 10 mil arquivos sem `.env` fica na borda do teto, de 57,9 a 62,9 ms nas rodadas medidas em 17/12/2026, parte delas acima de 60 ms, também com os testes em paralelo, a com `.env` fica em 51,8 ms, e `tests/guarda-tempo.test.py` não existe; DEPOIS, a mediana de 20 chamadas desse `grep -r`, pela entrada, fica abaixo de 50 ms na máquina de prova (10 ms de folga sobre o teto de 60 ms, que o teste confere), em três rodadas seguidas do teste e dentro do `sh testar.sh`, que roda os testes em paralelo, barrando com o `.env` no fundo e passando sem ele; o teste compara o filtro com o `Regras.achados` sobre nomes gerados dos nomes e modelos de `dados/segredos.json`, com prefixo, sufixo e variações (como `x.env.local`, `.env.bak`, `.env~` e `prod.env`), e o filtro aceita todo nome que o `achados` acha; cada nome e cada modelo, num arquivo fundo na pasta grande, segue barrando a busca; o `Uso` sem `dataclass` tem os mesmos campos na mesma ordem, e dois `Uso` não dividem a mesma lista; o ContratoSegredo e o ContratoUsos não mudam, e os 213 casos do segredo e os 97 dos usos seguem com o mesmo veredito; se o corte não chega aos 50 ms, a tarefa para com o perfil, e o teto não se afrouxa
+- verifica: python3 tests/guarda-tempo.test.py && python3 tests/guarda-tempo.test.py && python3 tests/guarda-tempo.test.py && python3 tests/guarda-segredo.test.py && python3 tests/guarda-usos.test.py && python3 tests/guarda-entrada.test.py
+- executor: pleno
 ```
 
 ## Rollback
@@ -458,7 +477,7 @@ justificativa: 11 tarefas; o leitor, os dados, os casos e o plugin abrem em para
 
 No fim da fase:
 
-1. `sh testar.sh` verde como portão. A saída mostra o número de harnesses, com os sete testes novos da guarda.
+1. `sh testar.sh` verde como portão. A saída mostra o número de harnesses, com os nove testes novos da guarda.
 2. O CI verde nas três células (Python 3.8 e 3.12, Linux e macOS, `.github/workflows/testar.yml`), nas duas rodadas, conferidas pelo `gh` antes de qualquer tag.
 3. `python3 pecas/claude/medir-consumo.py` no fim, com a saída colada na seção Execução.
 4. A prova pela porta npm, não só pelo clone, nos dois runtimes e com o `HOME` de prova:
@@ -514,3 +533,11 @@ MONTAGEM: o AC-2413 e a nota "Como a guarda roda" prometem sem `__pycache__` na 
 Correções do autor, segunda, em 16/12/2026: a guarda entra pelo arquivo `guarda.py`, que liga o `sys.dont_write_bytecode` e põe a própria pasta no `sys.path` antes de importar o resto (conferido no 3.12: sem `__pycache__` com e sem `-B`, com e sem `-I`; sem o `sys.path`, o `-I` não acha os módulos), no AC do `--explicar` e do `--casos`, no AC-2413, no ContratoEntrada, na nota "Como a guarda roda" e nas T-2404, T-2406 e T-2407; a T-2410 decodifica pela regra do protótipo e grava pela do CasosDoPortao, e a verificação confere que nenhuma linha sem `<<` ficou com `\n` sem escape; o AC-2405 fica só com o total de 547, sem a divisão que não estava provada.
 
 Correções do autor, terceira, em 16/12/2026, depois da etapa 1: o teto do pacote sobe para 5 MiB, provisório, na T-2411 e no AC-2414, e o candidato do historico/ fica recomendado antes da F2 (é a segunda vez que o teto sobe pelo mesmo motivo); o CasosDoPortao troca os escapes por linhas de continuação, sem escape nenhum, e ganha o leitor `guarda/casos.py` na T-2410, com teste e conferência de formato; a T-2401 e a T-2400 reabrem, pela regra do dono do contrato: os dados ganham as listas de nomes que ainda estão em código (as do leitor, as do usos e os objetos de código da `CAMPO`), com os pares revistos por um pleno, e o leitor, que passa a depender da T-2401, guarda só a gramática do shell; o princípio ganha a linha entre lista de nomes e gramática; e a T-2403 monta a `CITA` e a `CAMPO` dos dados e fecha o furo do `app.env` pelo contexto do comando.
+
+Emenda de 17/12/2026, na etapa 5: a T-2404 parou no tempo do `grep -r` em 10 mil arquivos, gasto no segredo e no usos, fora do `escreve` dela. A T-2412 soma o corte do tempo depois da T-2404, a T-2406 e a T-2407 passam a depender dela, e o ContratoEntrada ganha o `--pasta` nos dois modos e a saída 2 na falha do julgamento, como a T-2404 já faz.
+Painel: 2 juízes, os do validador para as tarefas da emenda (T-2404, T-2406, T-2407 e T-2412) · coerência e execução · trava e segurança
+coerência e execução · juiz-medio · 0 BLOQUEIA, 0 CORRIGE, 6 NOTA · fecha
+trava e segurança · juiz-medio · 0 BLOQUEIA, 3 CORRIGE, 3 NOTA · não fecha
+Aceitos (provas dos juízes, pelos comandos que eles rodaram): o módulo que não importa faz a guarda sair 1, e o ContratoEntrada fica restrito à falha no julgamento, com a T-2406 provando que a guarda quebrada ou ausente barra; o filtro de nome da T-2412 se compara ao `Regras.achados` sobre nomes gerados dos dados (`x.env.local`, `.env.bak`, `.env~` e `prod.env` são achados hoje); dois `Uso` não dividem lista; a folga de 10 ms, porque o teste oscila também com o portão em paralelo (2 de 6 rodadas simultâneas acima de 60 ms); o JSON inválido na prova da T-2404 (`tests/guarda-entrada.test.py:105`); o caso novo do `grep -r` pela entrada numa pasta pequena, no contexto da T-2404; a T-2412 declara que escreve os arquivos de donos concluídos sem mudar os contratos; a faixa das medidas, de 57,9 a 62,9 ms.
+Rebatidos: a mutação da T-2407 sobre o filtro. O filtro sai dos dados, e a mutação tira a entrada do filtro e do `achados` de uma vez; o filtro que perde um nome dos dados (o `.envrc` está em `segredos.json`) falha a comparação da prova da T-2412. Dispensados: a entrada sem `tool_name` passa, como o contrato diz da ferramenta que não é Bash; o aviso `escreve-sem-o-teste` do `inofensivos.txt` na T-2412, o mesmo das outras tarefas, e o `guarda-segredo.test.py` já roda o arquivo.
+Ao dono: o `cat .ENV` passa na guarda (`--explicar`), e no macOS, que não diferencia caixa, ele lê o `.env`; o tempo nas células do CI em macOS e Python 3.8, que o Fecho confere; para o kit, a classe nova do catálogo (o teto gasto fora do `escreve` da tarefa que o prova) e a emenda com tarefa cortada na árvore, em que reabrir o dono não cabe e a tarefa nova escreve o arquivo dele.
