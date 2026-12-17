@@ -110,6 +110,15 @@ conferir("o segredo no meio de uma lista barra: `true && cat .env`", barra("true
 for modelo in (".env.example", ".env.exemplo", ".env.sample", ".env.dist", ".env.template", ".env.tpl", "example.env",
                "backend/.env.example"):
     conferir("modelo livre: cat %s passa" % modelo, passa("cat %s" % modelo))
+# o nome com sufixo (`.env.local`) e o curinga que o shell expande até ele barram só pelo `.env` dos dados: não há nome com
+# `.env.*` neles. A bateria cobre quatro programas, na pasta limpa e na que tem `.env.local`, e nenhum nome passa.
+for nome in (".env.local", ".env.local.example", "a.env", ".env.", ".env*", ".env.l*", ".env.production", ".env.local.sample"):
+    for lugar in (LIMPA, TRES):
+        for comando in ("cat %s", "cp %s /tmp/x", "tee %s", "python -c \"open('%s')\""):
+            conferir("o nome `%s` barra (%s, %s)" % (nome, comando.split()[0], os.path.basename(lugar)),
+                     barra(comando % nome, lugar))
+conferir("o modelo no sufixo passa: `.env.example` em cat, cp, tee e python -c",
+         all(passa(c % ".env.example") for c in ("cat %s", "cp %s /tmp/x", "tee %s", "python -c \"open('%s')\"")))
 conferir("cp do modelo para o segredo barra, e o modelo no cano também passa",
          barra("cp .env.example .env") and passa("cat .env.example | head -3"))
 for olha in ("ls -la .env", "test -f .env && echo existe", "chmod 600 .env", "git check-ignore -v .env", "git status --short -- .env",

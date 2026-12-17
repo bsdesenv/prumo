@@ -148,7 +148,7 @@ try:
 
     conferir("os JSON de verdade passam na carga, de qualquer pasta", True)
     conferir("os nomes de segredo são os do parecer",
-             sorted(segredos["nomes"]) == sorted([".env", ".env.*", "*.env", ".envrc"]))
+             sorted(segredos["nomes"]) == sorted([".env", "*.env", ".envrc"]))
     conferir("os modelos livres são os do parecer",
              sorted(segredos["modelos"]) == sorted(["example", "exemplo", "sample", "dist", "template", "tpl"]))
     conferir("as tabelas do protótipo e a busca estão nos JSON", set(programas) == set(dados.CHAVES_PROGRAMAS))
@@ -167,12 +167,15 @@ try:
     conferir("carrega traz --env-file e zip -x",
              "--env-file" in programas["carrega"]["longas"] and programas["carrega"]["curtas"]["zip"] == ["-x"])
     conferir("shells é o SHELLS do leitor", sorted(programas["shells"]) == sorted(SHELLS))
-    conferir("recebe_texto é o TEXTO do leitor, os 68, sem repetir",
-             len(TEXTO_DO_LEITOR) == 68 and len(programas["recebe_texto"]) == 68
-             and sorted(programas["recebe_texto"]) == sorted(TEXTO_DO_LEITOR))
+    # o leitor junta as duas chaves (`so_texto` = recebe_texto ou so_procura), então o que só procura mora só em so_procura
+    conferir("recebe_texto e so_procura juntas são o TEXTO do leitor, os 68, cada nome em uma só",
+             len(TEXTO_DO_LEITOR) == 68 and len(programas["recebe_texto"]) == 65
+             and sorted(programas["recebe_texto"]) == sorted(set(TEXTO_DO_LEITOR) - set(PROCURA))
+             and set(TEXTO_DO_LEITOR) <= set(programas["recebe_texto"]) | set(programas["so_procura"])
+             and not set(programas["recebe_texto"]) & set(programas["so_procura"]))
     fora = {"cd", "cp", "curl", "date", "declare", "exit", "export", "false", "kill", "ln", "local", "man", "mkdir", "mv",
-            "openssl", "pwd", "read", "readonly", "return", "sleep", "tar", "touch", "unset", "wait", "wget", "whereis"}
-    conferir("recebe_texto traz os 26 que nenhuma outra chave tinha", len(fora) == 26 and fora <= set(programas["recebe_texto"]))
+            "openssl", "pwd", "read", "readonly", "return", "sleep", "tar", "touch", "unset", "wait", "wget"}
+    conferir("recebe_texto traz os 25 que nenhuma outra chave tinha", len(fora) == 25 and fora <= set(programas["recebe_texto"]))
     conferir("so_procura é o PROCURA do leitor", sorted(programas["so_procura"]) == sorted(PROCURA))
     conferir("da_o_padrao é o DA_O_PADRAO do usos", sorted(programas["da_o_padrao"]) == ["--expression", "--regexp", "-e"])
     conferir("da_arquivo é o DA_ARQUIVO do usos",

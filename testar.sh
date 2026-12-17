@@ -55,6 +55,7 @@ codigo() {
 # demais. Aqui o nome que não está na lista é erro: o harness de relógio que sai do portão sem aviso não passa.
 # O safety-net.test.sh (teto de 2 s, com folga) e os de prazo de espera ficam na fase em paralelo.
 LONGOS='tests/instalacao.test.sh
+tests/guarda-mutacao.test.py
 pecas/claude/hooks/safety-net.test.sh
 tests/safety-net-sobras.test.sh
 pecas/opencode/plugins/safety-net.test.mjs'

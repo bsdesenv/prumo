@@ -12,8 +12,8 @@ programa de um mapa (`so_texto.opcoes`, `carrega.curtas`, `busca`, `lancadores`)
 Os casos que têm de matar são os do portão (tests/guarda/casos/*.txt, na pasta limpa) e as sondas: um caso por entrada,
 montado da própria entrada (`sudo echo .env` passa por causa do `sudo` em `lancadores`; `rg --hidden SENHA .` barra na
 pasta com .env por causa do `--hidden` em `busca`). A sonda passa antes na tabela inteira, e a sonda que não passa reprova
-o teste. Mutação sem caso que falhe é sobrevivente: a saída a lista, e ela reprova o teste, salvo a que está em
-EQUIVALENTES com o motivo (mutante que não muda o que a guarda faz).
+o teste. Mutação sem caso que falhe é sobrevivente: a saída a lista, e ela reprova o teste. Não há lista de sobreviventes
+aceitos: a entrada que não muda o que a guarda faz sai dos dados, ou ganha a sonda ou o caso que a mate.
 """
 import copy
 import glob
@@ -35,26 +35,6 @@ import segredo  # noqa: E402
 
 # Os mapas cujas chaves são nomes de programa: tirar a chave tira o programa inteiro.
 MAPAS = {("so_texto", "opcoes"), ("carrega", "curtas"), ("busca",), ("lancadores",)}
-# Mutante equivalente: a entrada sai e a guarda faz o mesmo. Chave: o rótulo do `nome()`; valor: (o motivo, a entrada parceira
-# que diz o mesmo, ou None quando a entrada não é lida por ninguém). Com parceira, o teste confere que tirar as duas juntas
-# mata. Cada uma é um achado: dado redundante ou morto, que a sessão decide se tira.
-EQUIVALENTES = {
-    "programas.recebe_texto[type]": ("`type` está também em so_procura, que diz o mesmo ao leitor", "programas.so_procura[type]"),
-    "programas.so_procura[type]": ("`type` está também em recebe_texto, que diz o mesmo ao leitor", "programas.recebe_texto[type]"),
-    "programas.recebe_texto[which]": ("`which` está também em so_procura", "programas.so_procura[which]"),
-    "programas.so_procura[which]": ("`which` está também em recebe_texto", "programas.recebe_texto[which]"),
-    "programas.recebe_texto[whereis]": ("`whereis` está também em so_procura", "programas.so_procura[whereis]"),
-    "programas.so_procura[whereis]": ("`whereis` está também em recebe_texto", "programas.recebe_texto[whereis]"),
-    "programas.lancadores[pnpm exec]": ("`pnpm` e `exec` já são lançadores sem solto: dão o mesmo", "programas.lancadores[pnpm]"),
-    "programas.lancadores[yarn exec]": ("`yarn` e `exec` já são lançadores sem solto: dão o mesmo", "programas.lancadores[yarn]"),
-    "programas.so_olha.programas[[[]": ("o leitor consome `[[ ... ]]` como palavra reservada: o `[[` nunca chega ao usos", None),
-    "programas.carrega.curtas[tree]": ("`tree` já só olha (so_olha.programas): `tree -I .env` passa sem a entrada",
-                                       "programas.so_olha.programas[tree]"),
-    "programas.carrega.curtas.tree[-I]": ("`tree` já só olha (so_olha.programas): `tree -I .env` passa sem a entrada",
-                                          "programas.so_olha.programas[tree]"),
-    "segredos.nomes[.env.*]": ("o `.env` já casa o `.env.local`, porque o ponto não é de nome: o `.env.*` não acrescenta",
-                               "segredos.nomes[.env]"),
-}
 
 resultados = []
 RAIZ = tempfile.mkdtemp(prefix="guarda-mutacao-")
@@ -110,11 +90,6 @@ def nome(tabelas, entrada):
     caminho = ".".join(str(p) for p in entrada[1][:-1])
     ultimo = entrada[1][-1]
     return "%s.%s[%s]" % (entrada[0], caminho, texto if isinstance(ultimo, int) else ultimo)
-
-
-def achar(tabelas, rotulo):
-    """A entrada de um rótulo do `nome()`, nas tabelas dadas."""
-    return next(e for e in entradas(tabelas) if nome(tabelas, e) == rotulo)
 
 
 def sem(tabelas, entrada):
@@ -216,6 +191,11 @@ def matar(tabelas, fila):
     return None
 
 
+def aprova(vivas):
+    """O critério do teste: nenhuma entrada sobrevive."""
+    return not vivas
+
+
 def rodar(tabelas, fila, apenas=None):
     """Tira cada entrada, uma de cada vez, e devolve (mortas, sobreviventes), os dois como rótulos."""
     mortas, vivas = [], []
@@ -241,18 +221,9 @@ try:
     fila = SONDAS + PORTAO
     mortas, vivas = rodar(TABELAS, fila)
     gasto = time.time() - inicio
-    novas = [v for v in vivas if v not in EQUIVALENTES]
-    velhas = [e for e in EQUIVALENTES if e not in vivas]
-    conferir("cada entrada tirada faz algum caso falhar: %d entradas, %d mortas, %d equivalentes, %d sobreviventes (%.1f s)%s" % (
-        len(mortas) + len(vivas), len(mortas), len(vivas) - len(novas), len(novas), gasto,
-        "".join("\n         sobrevive: " + v for v in novas)), not novas)
-    conferir("o mutante equivalente da lista está vivo de fato (%s)" % velhas, not velhas)
-    # o equivalente só é equivalente porque a parceira diz o mesmo: tirados juntos, algum caso falha
-    for rotulo, (_motivo, parceira) in sorted(EQUIVALENTES.items()):
-        if parceira:
-            conferir("tirar `%s` junto com `%s` faz algum caso falhar" % (rotulo, parceira),
-                     matar(sem(sem(TABELAS, achar(TABELAS, rotulo)), achar(sem(TABELAS, achar(TABELAS, rotulo)), parceira)),
-                           SONDAS + PORTAO))
+    conferir("cada entrada tirada faz algum caso falhar: %d entradas, %d mortas, %d sobreviventes (%.1f s)%s" % (
+        len(mortas) + len(vivas), len(mortas), len(vivas), gasto, "".join("\n         sobrevive: " + v for v in vivas)),
+             aprova(vivas))
 
     # a sobrevivente posta de propósito: uma entrada que nenhum caso toca aparece na lista e faria o teste falhar
     postas = copy.deepcopy(TABELAS)
@@ -263,8 +234,8 @@ try:
     conferir("a entrada posta de propósito, sem caso, aparece como sobrevivente: %s" % vivas_postas,
              sorted(vivas_postas) == sorted(["programas.so_texto.tudo[zz-sem-caso]",
                                             "segredos.objetos_de_codigo[zzSemCaso]"]) and not mortas_postas)
-    conferir("a entrada posta de propósito reprova o teste (a lista de novas não fica vazia)",
-             [v for v in vivas_postas if v not in EQUIVALENTES] == vivas_postas and vivas_postas)
+    conferir("a entrada posta de propósito reprova o teste (o critério da mutação recusa a sobrevivente)",
+             not aprova(vivas_postas))
     # o contrário: a entrada que a sonda toca morre
     real = [e for e in entradas(TABELAS) if valor_de(TABELAS, e) == "echo" and e[1][:2] == ("so_texto", "tudo")]
     mortas_reais, vivas_reais = rodar(TABELAS, SONDAS + PORTAO, apenas=real)

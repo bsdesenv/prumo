@@ -234,10 +234,6 @@
       "soltos": 0,
       "com_valor": []
     },
-    "pnpm exec": {
-      "soltos": 0,
-      "com_valor": []
-    },
     "pnpm dlx": {
       "soltos": 0,
       "com_valor": []
@@ -251,10 +247,6 @@
       "com_valor": []
     },
     "bun x": {
-      "soltos": 0,
-      "com_valor": []
-    },
-    "yarn exec": {
       "soltos": 0,
       "com_valor": []
     },
@@ -501,14 +493,11 @@
     "touch",
     "tr",
     "true",
-    "type",
     "uniq",
     "unset",
     "wait",
     "wc",
     "wget",
-    "whereis",
-    "which",
     "yq"
   ],
   "so_procura": [
@@ -520,7 +509,6 @@
   "so_olha": {
     "programas": [
       "[",
-      "[[",
       "basename",
       "chmod",
       "chown",
@@ -571,9 +559,6 @@
       ],
       "dotenvx": [
         "-f"
-      ],
-      "tree": [
-        "-I"
       ]
     }
   },

@@ -480,7 +480,7 @@ justificativa: 14 tarefas; o leitor, os dados, os casos e o plugin abrem em para
 - executor: pleno
 - justificativa_pleno: o `testar.sh` e o teste dele entram nesta tarefa porque o tempo dela só se prova com os harnesses de relógio rodando sozinhos, e o diff dela já está na árvore: numa tarefa antes dela, a etapa pararia nesse diff; numa tarefa ao lado, na mesma etapa, a carga de um worker derrubaria o relógio do outro
 
-### T-2413 — Os dados sem entrada morta [pendente]
+### T-2413 — Os dados sem entrada morta [concluida]
 - refs: AC-2407, AC-2408
 - depende: T-2406, T-2407
 - motivo_depende: os testes da trava rodam a guarda com os dados, e na mesma etapa os leriam pela metade; a lista EQUIVALENTES que esta tarefa esvazia é da mutação da T-2407

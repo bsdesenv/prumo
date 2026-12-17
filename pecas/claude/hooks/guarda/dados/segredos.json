@@ -1,7 +1,6 @@
 {
   "nomes": [
     ".env",
-    ".env.*",
     "*.env",
     ".envrc"
   ],
