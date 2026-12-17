@@ -49,10 +49,18 @@ codigo() {
 # barra invertida no caminho chegam intactos ao runner. Só o caminho com quebra de linha não é suportado.
 # Os mais longos entram primeiro na fila, para não sobrarem sozinhos na cauda; nome que não existe é ignorado.
 # A fila só muda a ordem de execução: a impressão segue a ordem da lista.
+#
+# Os que medem o relógio com teto de 60 ms (SERIAIS) não rodam na fase em paralelo: sob a carga de 8 harnesses
+# o relógio passa do teto. Rodam depois dela, sozinhos, um por vez, na ordem de SERIAIS, e contam como os
+# demais. Aqui o nome que não está na lista é erro: o harness de relógio que sai do portão sem aviso não passa.
+# O safety-net.test.sh (teto de 2 s, com folga) e os de prazo de espera ficam na fase em paralelo.
 LONGOS='tests/instalacao.test.sh
 pecas/claude/hooks/safety-net.test.sh
 tests/safety-net-sobras.test.sh
 pecas/opencode/plugins/safety-net.test.mjs'
+SERIAIS='tests/guarda-tempo.test.py
+tests/guarda-entrada.test.py
+tests/guarda-segredo.test.py'
 INICIO=$(date +%s)
 T=$(mktemp -d) || exit 1
 trap 'rm -rf "$T"' EXIT
@@ -61,6 +69,12 @@ JOBS=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
 [ "$JOBS" -lt 1 ] && JOBS=1
 git ls-files -z --cached --others --exclude-standard '*.test.py' '*.test.sh' '*.test.mjs' | tr '\0' '\n' > "$T/lista"
 printf '%s\n' "$LONGOS" > "$T/longos"
+printf '%s\n' "$SERIAIS" > "$T/seriais"
+# Nome de SERIAIS fora da lista: erro antes de rodar qualquer harness.
+awk 'FILENAME == ARGV[1] { S[++ns] = $0; next }
+  { achou[$0] = 1 }
+  END { for (i = 1; i <= ns; i++) if (!(S[i] in achou)) { print "testar: harness de relógio fora da lista: " S[i] > "/dev/stderr"; r = 1 }
+        exit r }' "$T/seriais" "$T/lista" || exit 1
 cat > "$T/rodar.sh" <<'SH'
 # rodar.sh PASTA N HARNESS: roda o harness pelo interpretador do próprio tipo; saída e código vão à PASTA,
 # em N.out e N.cod
@@ -76,12 +90,17 @@ esac
 ( exec $cmd "$h" ) > "$d/$i.out" 2>&1 < /dev/null
 echo $? > "$d/$i.cod"
 SH
-awk 'FILENAME == ARGV[1] { L[++nl] = $0; next }
+# O awk separa os pares "número, caminho": os SERIAIS vão ao arquivo de pares da fase sozinha, e os demais,
+# com os LONGOS na frente, à fila em paralelo.
+awk -v ps="$T/pares-seriais" 'FILENAME == ARGV[1] { S[++ns] = $0; next }
+  FILENAME == ARGV[2] { L[++nl] = $0; next }
   { nome[++n] = $0; num[$0] = n }
   END {
-    for (i = 1; i <= nl; i++) if (L[i] in num) { print num[L[i]]; print L[i]; feito[L[i]] = 1 }
+    for (i = 1; i <= ns; i++) { print num[S[i]] "\n" S[i] > ps; feito[S[i]] = 1 }
+    for (i = 1; i <= nl; i++) if ((L[i] in num) && !(L[i] in feito)) { print num[L[i]]; print L[i]; feito[L[i]] = 1 }
     for (i = 1; i <= n; i++) if (!(nome[i] in feito)) { print i; print nome[i] }
-  }' "$T/longos" "$T/lista" | tr '\n' '\0' | xargs -0 -n 2 -P "$JOBS" sh "$T/rodar.sh" "$T"
+  }' "$T/seriais" "$T/longos" "$T/lista" | tr '\n' '\0' | xargs -0 -n 2 -P "$JOBS" sh "$T/rodar.sh" "$T"
+tr '\n' '\0' < "$T/pares-seriais" | xargs -0 -n 2 -P 1 sh "$T/rodar.sh" "$T"
 
 ok=0
 falhas=""

@@ -223,8 +223,16 @@ colecoes = [n for n in ast.walk(arvore) if isinstance(n, (ast.Set, ast.List, ast
 conferir("usos.py: nenhuma lista de nomes de programa ou de opção em código (%s)" % [n.lineno for n in colecoes], not colecoes)
 conferir("usos.py: nenhum mapa de nomes em código",
          not [n for n in ast.walk(arvore) if isinstance(n, ast.Dict) and len(n.keys) >= 2])
-conferir("o Uso tem só o que o segredo chama",
-         [c for c in pacote.Uso.__dataclass_fields__] == ["palavras", "inicio", "so_texto", "le", "escreve", "recebe"])
+conferir("o Uso tem só o que o segredo chama, na mesma ordem, e sem dataclass",
+         list(vars(pacote.Uso(["x"]))) == ["palavras", "inicio", "so_texto", "le", "escreve", "recebe"]
+         and "from dataclasses" not in fonte and "@dataclass" not in fonte)
+uso_a, uso_b = pacote.Uso(["a"]), pacote.Uso(["b"])
+uso_a.le.append("x")
+uso_a.escreve.append("y")
+uso_a.recebe.append("z")
+uso_a.so_texto.add(1)
+conferir("dois Uso não dividem a mesma lista nem o mesmo conjunto (default mutável)",
+         uso_b.le == [] and uso_b.escreve == [] and uso_b.recebe == [] and uso_b.so_texto == set())
 conferir("nada do protótipo sem chamador entrou",
          not any(hasattr(pacote, n) for n in ("TEXTO", "PADRAO", "LANCADORES", "RODA_TEXTO", "EXEC", "ENTRADA_E_TEXTO",
                                               "EXECUTA_TEXTO", "TUDO", "DA_O_PADRAO", "DA_ARQUIVO", "GIT_LE_MENSAGEM",

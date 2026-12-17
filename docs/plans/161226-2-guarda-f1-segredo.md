@@ -455,7 +455,7 @@ justificativa: 13 tarefas; o leitor, os dados, os casos e o plugin abrem em para
 - verifica: sh tests/empacotamento.test.sh
 - executor: mecanico
 
-### T-2412 — O tempo da busca recursiva [pendente]
+### T-2412 — O tempo da busca recursiva [concluida]
 - refs: AC-2402, AC-2409
 - depende: T-2404
 - escreve: pecas/claude/hooks/guarda/segredo.py, pecas/claude/hooks/guarda/usos.py, tests/guarda-segredo.test.py, tests/guarda-usos.test.py, tests/guarda-tempo.test.py, testar.sh, tests/testar-saida.test.sh

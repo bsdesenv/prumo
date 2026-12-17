@@ -200,6 +200,31 @@ for _ in range(3):
 conferir("pasta de 10 mil arquivos sem segredo: a busca passa", motivo is None)
 conferir("pasta de 10 mil arquivos: olhar o disco cabe nos %d ms (melhor de 3: %.1f ms)" % (TEMPO * 1000, min(medidas) * 1000),
          min(medidas) < TEMPO)
+
+# ---- T-2412: o filtro barato do nome não recusa nome que o achados acha, e cada nome segue barrando no fundo
+REGRAS = pacote.Regras(SEGREDOS)
+CONCRETOS = [n.replace("*", "x") for n in SEGREDOS["nomes"]]
+BASES = CONCRETOS + [m + ".env" for m in SEGREDOS["modelos"]] + [".env." + m for m in SEGREDOS["modelos"]]
+GERADOS = {p + b + s for b in BASES for p in ("", "x", "prod", "x-") for s in ("", ".local", ".bak", "~", ".old", ".prod", "rc")}
+ACHADOS = [n for n in GERADOS if REGRAS.achados(n)]
+conferir("o filtro do nome aceita todo nome gerado que o achados acha (%d de %d)" % (len(ACHADOS), len(GERADOS)),
+         len(ACHADOS) >= 100 and all(REGRAS.pode_citar(n) for n in ACHADOS) and not REGRAS.pode_citar("README.md"))
+for n in CONCRETOS + ["x.env.local", ".env.bak", ".env~", "prod.env"]:
+    alvo = os.path.join(GRANDE, "d98", n)
+    open(alvo, "w").close()
+    try:
+        barrou = barra("grep -r SENHA .", GRANDE)
+    finally:
+        os.remove(alvo)
+    conferir("o nome %s no fundo da pasta grande segue barrando a busca" % n, barrou)
+for m in SEGREDOS["modelos"]:
+    alvo = os.path.join(GRANDE, "d98", ".env." + m)
+    open(alvo, "w").close()
+    try:
+        passou = passa("grep -r SENHA .", GRANDE)
+    finally:
+        os.remove(alvo)
+    conferir("o modelo .env.%s no fundo da pasta grande passa: é livre" % m, passou)
 open(os.path.join(GRANDE, "d99", ".env"), "w").close()
 conferir("pasta de 10 mil arquivos com o segredo no fundo: a busca barra", "segredo" in (julga("grep -rn SENHA .", GRANDE) or ""))
 GIT = pasta("git", "README.md", *[".git/objects/f%d" % f for f in range(100)])

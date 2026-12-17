@@ -15,7 +15,6 @@ As listas de programa e de opção não moram aqui: vêm de `programas` (dados/p
 """
 import os
 import re
-from dataclasses import dataclass, field
 
 import dados
 from leitor import NaoLi, codigos, escrito_por, eventos
@@ -35,14 +34,19 @@ class Palavra(str):
         return palavra
 
 
-@dataclass
 class Uso:
-    palavras: list                                  # o programa e os argumentos, com as aspas e as variáveis resolvidas
-    inicio: int = 0                                 # onde começa o comando de dentro, depois dos lançadores
-    so_texto: set = field(default_factory=set)      # índices das palavras que o programa só mostra ou procura
-    le: list = field(default_factory=list)         # arquivos de <
-    escreve: list = field(default_factory=list)    # arquivos de >, >> e afins
-    recebe: list = field(default_factory=list)     # o que chega pela entrada (heredoc, cano) e o programa executa ou abre
+    """Classe simples: o import do dataclasses custa ~7 ms em toda chamada da guarda."""
+
+    def __init__(self, palavras, inicio=0, so_texto=None, le=None, escreve=None, recebe=None):
+        # o programa e os argumentos, com as aspas e as variáveis resolvidas; onde começa o comando de dentro
+        self.palavras = palavras
+        self.inicio = inicio
+        # índices das palavras que o programa só mostra ou procura
+        self.so_texto = set() if so_texto is None else so_texto
+        # arquivos de <; arquivos de >, >> e afins; o que chega pela entrada (heredoc, cano)
+        self.le = [] if le is None else le
+        self.escreve = [] if escreve is None else escreve
+        self.recebe = [] if recebe is None else recebe
 
     @property
     def programa(self):

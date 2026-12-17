@@ -49,10 +49,11 @@ class Regras:
 
     def __init__(self, segredos):
         modelos = "|".join(re.escape(m) for m in segredos["modelos"])
-        corpos, prefixados = [], []
+        corpos, prefixados, miolos = [], [], []
         for nome in segredos["nomes"]:
             prefixo, sufixo = nome.startswith("*"), nome.endswith(".*")
             miolo = nome.lstrip("*")[:-2] if sufixo else nome.lstrip("*")
+            miolos.append(miolo)
             corpo = re.escape(miolo) + r"(?!\.(?:%s)\b)" % modelos
             if prefixo:
                 prefixados.append(re.escape(miolo))
@@ -67,6 +68,11 @@ class Regras:
         self.campo = re.compile(r"\b(?:%s)(?:%s)(?=[.\[])" % (objetos, pares))
         self.fraca = re.compile(r"(?:%s)(?:%s)" % (objetos, pares))
         self.sem_glob = [n for n in segredos["nomes"] if not any(c in n for c in "*?[")]
+        self.miolos = tuple(set(miolos))
+
+    def pode_citar(self, nome):
+        """Filtro barato, antes do achados: a regex só acha o nome que tem o miolo de algum segredo, e o resto não passa."""
+        return any(m in nome for m in self.miolos)
 
     def achados(self, texto, antes_de_ler=False):
         """Os pedaços do texto que citam o segredo, cada um com o dizer se é só um nome que parece campo de código."""
@@ -194,10 +200,10 @@ def _segredo_no_disco(raizes, regras, globs):
                     vistas += 1
                     if vistas > LIMITE:
                         raise PastaGrande()
-                    rel = os.path.join(relativo, e.name)
-                    if _excluido(e.name, rel, globs):
+                    rel = os.path.join(relativo, e.name) if globs else ""
+                    if globs and _excluido(e.name, rel, globs):
                         continue
-                    if regras.achados(e.name):
+                    if regras.pode_citar(e.name) and regras.achados(e.name):
                         if not e.is_dir(follow_symlinks=False):
                             return e.path
                     elif e.is_dir(follow_symlinks=False) and e.name != VCS:
