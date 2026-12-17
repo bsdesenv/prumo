@@ -98,11 +98,18 @@ conferir("toda instancia tem sinal claude, opencode, spec ou runtime",
 RUNTIME = {"pecas/claude/hooks/safety-net.sh", "pecas/claude/hooks/safety-net.test.sh",
            "pecas/claude/hooks/trava-pleno.py", "pecas/claude/hooks/trava-pleno.test.py",
            "pecas/claude/hooks/trava-frente.py", "pecas/claude/hooks/prumo_frente",
+           "pecas/claude/hooks/guarda",
            "pecas/claude/hooks/trava-aprovacao.py", "pecas/claude/hooks/trava-aprovacao.test.py",
            "pecas/claude/settings.json", "pecas/claude/hooks/safety-net.fixtures.txt"}
 com_runtime = {e["origem"] for e in entradas if e["sinal"] == "runtime"}
-conferir("o sinal runtime marca as dez entradas do plugin, e so elas" + (f" ({sorted(com_runtime ^ RUNTIME)})"
+conferir("o sinal runtime marca as onze entradas do plugin, e so elas" + (f" ({sorted(com_runtime ^ RUNTIME)})"
          if com_runtime != RUNTIME else ""), com_runtime == RUNTIME)
+# A guarda e a pasta que a trava (safety-net.sh) chama: sem ela a trava instalada fica sem o segredo, entao
+# vai no grupo da trava e no core, que nenhuma escolha do usuario tira
+guarda = [e for e in entradas if e["origem"] == "pecas/claude/hooks/guarda"]
+conferir("a guarda e core, do grupo safety-net, e se instala em .claude/hooks/guarda",
+         len(guarda) == 1 and guarda[0].get("core") is True and guarda[0].get("grupo") == "safety-net"
+         and guarda[0]["destino"] == ".claude/hooks/guarda")
 conferir("a trava-escrita fica no sinal claude: no projeto so com OpenCode ela nao se instala",
          all(e["sinal"] == "claude" for e in entradas if e["origem"].startswith("pecas/claude/hooks/trava-escrita")))
 conferir("entrada de runtime nao tem opcional",

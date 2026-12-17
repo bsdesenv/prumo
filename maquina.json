@@ -208,6 +208,13 @@
    "core": true
   },
   {
+   "origem": "pecas/claude/hooks/guarda",
+   "destino": ".claude/hooks/guarda",
+   "sinal": "runtime",
+   "grupo": "safety-net",
+   "core": true
+  },
+  {
    "origem": "pecas/claude/hooks/trava-aprovacao.py",
    "destino": ".claude/hooks/trava-aprovacao.py",
    "sinal": "runtime",

@@ -150,7 +150,12 @@ done < "$FIXTURES"
 # nao libera nada, nao barra o inofensivo e avisa. A variavel do ambiente tambem nao libera.
 # ============================================
 CONF_DIR="$(mktemp -d)"
-cp "$HOOK" "$CONF_DIR/safety-net.sh"
+# A trava chama a guarda que mora ao lado dela (guarda/guarda.py, T-2406): a copia da trava leva a pasta da guarda, e
+# sem ela toda chamada de Bash na copia barraria com "a guarda nao esta".
+copia_trava() {  # <pasta da copia>
+    cp "$HOOK" "$1/safety-net.sh" && cp -R "$DIR/guarda" "$1/guarda" && rm -rf "$1/guarda/__pycache__"
+}
+copia_trava "$CONF_DIR"
 CONF="$CONF_DIR/safety-net.conf"
 MARCA="$CONF_DIR/marca"
 CONF_ENV=""
@@ -504,7 +509,8 @@ barra_caso "entrada que nao e JSON" '{' "$PATH" "nao e um JSON com tool_name"
 barra_caso "entrada vazia" '' "$PATH" "nao e um JSON com tool_name"
 barra_caso "entrada que nao e objeto" '[1]' "$PATH" "nao e um JSON com tool_name"
 barra_caso "entrada sem tool_name" '{"tool_input": {"command": "ls"}}' "$PATH" "nao e um JSON com tool_name"
-barra_caso "Bash com tool_input que nao e objeto" '{"tool_name": "Bash", "tool_input": "ls"}' "$PATH" "sem tool_input legivel"
+# O Bash cai antes na guarda (T-2406), que nao le o tool_input e barra com a falha dela.
+barra_caso "Bash com tool_input que nao e objeto" '{"tool_name": "Bash", "tool_input": "ls"}' "$PATH" "a guarda falhou (AttributeError)"
 # Erro interno do juiz: um python3 que falha so quando recebe o codigo dele.
 PY_REAL="$(command -v python3)"
 printf '#!/bin/sh\ncase "$2" in *"import fnmatch"*) exit 1 ;; esac\nexec "%s" "$@"\n' "$PY_REAL" > "$SEM_PY/python3"
@@ -549,15 +555,17 @@ trap 'rm -f "$LOG_TMP" "$LINK_DIR/raiz" "$LINK_DIR/raiz2" "$LINK_DIR/sub" "$DENT
 ln -s "$RAIZ" "$LINK_DIR/raiz"
 ln -s "$DENTRO" "$LINK_DIR/sub"
 L="$LINK_DIR/raiz"
-printf 'X=1\n' > "$FORA/app.env"
+# O arquivo de fora (guardado.txt) nao leva nome de segredo: a guarda barra por nome (T-2406), e o caso prova a lista, que so
+# alcanca o projeto, nao a guarda.
+printf 'X=1\n' > "$FORA/guardado.txt"
 mkdir "$FORA/ext" && printf 'X=1\n' > "$FORA/ext/.env" && printf 'X\n' > "$FORA/ext/livre.txt"
-ln -s "$FORA/app.env" "$DENTRO/.env"
+ln -s "$FORA/guardado.txt" "$DENTRO/.env"
 ln -s "$FORA/ext" "$DENTRO/ext"
 HOOK_REL="${DIR#"$RAIZ"/}"
 mkdir -p "$RAIZ2/$HOOK_REL" "$RAIZ2/pasta/interna"
-cp "$HOOK" "$RAIZ2/$HOOK_REL/safety-net.sh"
+copia_trava "$RAIZ2/$HOOK_REL"
 printf '{"permissions":{"deny":["Read(**/.env*)","Read(**/pasta/interna/**)"]}}\n' > "$RAIZ2/$HOOK_REL/../settings.json"
-printf 'X=1\n' > "$RAIZ2/pasta/interna/.env"
+printf 'X=1\n' > "$RAIZ2/pasta/interna/dado.txt"      # sem nome de segredo: a guarda barraria `grep -rn X pasta` pelo nome
 ln -s "$RAIZ2/pasta" "$RAIZ2/inner"
 ln -s "$RAIZ2" "$LINK_DIR/raiz2"
 ARVORE_REL="${ARVORE#"$RAIZ"/}"
@@ -575,7 +583,9 @@ print(json.dumps({"tool_name": f, "cwd": os.environ["CWD"], "tool_input": dados}
     onde=direto
     case "$1" in "$LINK_DIR"/*) onde="pelo link" ;; esac
     # Barrar pelo motivo certo: erro interno do juiz tambem sai 2, e nao prova a lista.
-    if [ "$2" = BLOQUEIA ] && [ "$codigo_real" -eq 2 ] && printf '%s' "$motivo" | grep -q 'arquivo intocavel'; then
+    # O Bash que cita o arquivo de segredo cai antes na guarda (T-2406), que barra pelo nome com o motivo dela: os dois barram.
+    if [ "$2" = BLOQUEIA ] && [ "$codigo_real" -eq 2 ] && { printf '%s' "$motivo" | grep -q 'arquivo intocavel' \
+            || { [ "$3" = Bash ] && printf '%s' "$motivo" | grep -q 'arquivo de segredo'; }; }; then
         PASSOU=$((PASSOU + 1))
     elif [ "$2" = PASSA ] && [ "$codigo_real" -eq 0 ]; then
         PASSOU=$((PASSOU + 1))
@@ -600,7 +610,7 @@ for r in "$RAIZ" "$L"; do
     por_raiz "$r" PASSA Bash "cat $DENTRO_REL/ext/livre.txt"
     por_raiz "$r" PASSA Bash "grep -rn X $DENTRO_REL/ext --exclude=.env"
     por_raiz "$r" PASSA Read "$r/$DENTRO_REL/ext/livre.txt"
-    por_raiz "$r" PASSA Bash "cat $FORA/app.env"
+    por_raiz "$r" PASSA Bash "cat $FORA/guardado.txt"
 done
 # A poda de sempre: a pasta da lista (pasta/interna) nao e descida, mas o mesmo lugar por outro nome
 # (inner) e, e o .env de la barra, como na v1.3.0. A lista e a da raiz propria, com a pasta generica.
@@ -610,10 +620,11 @@ for r in "$RAIZ2" "$LINK_DIR/raiz2"; do
 done
 # Sem a lista legivel (aqui, sem o settings.json) a trava barra com 2 e a mensagem diz o comando que
 # reinstala: o modelo que le o bloqueio nao tem outro caminho. O codigo de saida e o de sempre.
+# O caso Bash le um arquivo sem nome de segredo porque a guarda barra o nome antes da lista (T-2406).
 SEMLISTA="$RAIZ2/semlista"
 mkdir -p "$SEMLISTA/$HOOK_REL"
-cp "$HOOK" "$SEMLISTA/$HOOK_REL/safety-net.sh"
-for caso in "Bash|cat $SEMLISTA/.env" "Read|$SEMLISTA/.env"; do
+copia_trava "$SEMLISTA/$HOOK_REL"
+for caso in "Bash|cat $SEMLISTA/livre.txt" "Read|$SEMLISTA/.env"; do
     ferramenta="${caso%%|*}"; alvo="${caso#*|}"
     entrada="$(CWD="$SEMLISTA" FERRAMENTA="$ferramenta" ALVO="$alvo" python3 -c '
 import json, os
@@ -647,7 +658,7 @@ rmdir "$LINK_DIR" "$DENTRO"; rm -rf "$FORA" "$RAIZ2"
 # ============================================
 RR="$KIT_TMP/raiz"
 mkdir -p "$RR/pecas/claude/hooks"
-cp "$HOOK" "$RR/pecas/claude/hooks/safety-net.sh"
+copia_trava "$RR/pecas/claude/hooks"
 cp "$DIR/../settings.json" "$RR/pecas/claude/settings.json"
 HOOK_COPIA="$RR/pecas/claude/hooks/safety-net.sh"
 KH="$KIT_TMP/home"
@@ -887,6 +898,62 @@ guarda_sh "git com opcao global" BLOQUEIA '{"tool_name":"Bash","tool_input":{"co
 guarda_sh "git com argumento entre aspas" BLOQUEIA '{"tool_name":"Bash","tool_input":{"command":"git -c \"a b\" reset --hard"}}' "git reset --hard"
 guarda_sh "git com argumento entre aspas simples" BLOQUEIA '{"tool_name":"Bash","tool_input":{"command":"git -c '"'a b'"' reset --hard"}}' "git reset --hard"
 guarda_sh "git inofensivo" PASSA '{"tool_name":"Bash","tool_input":{"command":"git -c color.ui=never status"}}' -
+
+# ============================================
+# T-2406: a trava chama a guarda do segredo antes das checagens do Bash. Guarda que sai com outro codigo,
+# ou que nao importa, faz a trava sair 2; guarda/ ausente, tambem; a ferramenta que nao e Bash nao a chama;
+# e o cat do .env dentro do docker exec, que a trava de hoje deixava passar, barra com a mensagem da guarda.
+# As copias rodam a trava com a guarda trocada, numa pasta descartavel do KIT_TMP.
+# ============================================
+GT="$KIT_TMP/guarda-trocada"
+for x in saida importa ausente; do
+    mkdir -p "$GT/$x/hooks"
+    cp "$DIR/safety-net.sh" "$GT/$x/hooks/"
+    cp "$DIR/../settings.json" "$GT/$x/"
+done
+mkdir "$GT/saida/hooks/guarda" && printf 'import sys\nsys.exit(1)\n' > "$GT/saida/hooks/guarda/guarda.py"
+mkdir "$GT/importa/hooks/guarda" && printf 'import modulo_que_nao_existe\n' > "$GT/importa/hooks/guarda/guarda.py"
+LOG_G="$KIT_TMP/log-guarda.txt"
+json_bash() {  # <comando>: o JSON de uma chamada do Bash, com o comando escapado
+    COMANDO="$1" python3 -c 'import json, os
+print(json.dumps({"tool_name": "Bash", "tool_input": {"command": os.environ["COMANDO"]}}))'
+}
+trava_guarda() {  # <rotulo> <pasta dos hooks> <BLOQUEIA|PASSA> <JSON do pedido> <trecho da saida, ou -> <motivo no log, ou -> <comando no log, ou ->
+    rm -f "$LOG_G"
+    saida_tg="$(printf '%s' "$4" | HOME="$HOME_GANCHOS" SAFETY_NET_LOG="$LOG_G" bash "$2/safety-net.sh" 2>&1 >/dev/null)"
+    codigo_tg=$?
+    esperado_tg=0; [ "$3" = BLOQUEIA ] && esperado_tg=2
+    ok_tg=1
+    [ "$codigo_tg" -eq "$esperado_tg" ] || ok_tg=0
+    if [ "$5" != "-" ]; then case "$saida_tg" in *"$5"*) ;; *) ok_tg=0 ;; esac; fi
+    # O log: o barramento vai a uma linha no formato do block (BLOQUEADO: REASON=<motivo> CMD=<comando>), e o que passa nao escreve.
+    if [ "$6" = "-" ]; then
+        [ ! -s "$LOG_G" ] || ok_tg=0
+    else
+        grep -qE '^\[[^]]+\] BLOQUEADO: REASON=' "$LOG_G" 2>/dev/null || ok_tg=0
+        grep -qF -- "REASON=$6" "$LOG_G" 2>/dev/null || ok_tg=0
+        grep -qF -- "CMD=$7" "$LOG_G" 2>/dev/null || ok_tg=0
+    fi
+    if [ "$ok_tg" -eq 1 ]; then
+        PASSOU=$((PASSOU + 1))
+    else
+        FALHOU=$((FALHOU + 1))
+        FALHAS="$FALHAS$(printf '  trava com guarda: %s: esperado %s, veio saida %s: %s | log: %s\n' "$1" "$3" "$codigo_tg" "$saida_tg" "$(cat "$LOG_G" 2>/dev/null)")
+"
+    fi
+}
+JSON_LS="$(json_bash ls)"
+trava_guarda "guarda sai com 1" "$GT/saida/hooks" BLOQUEIA "$JSON_LS" "a guarda falhou (saida 1)" "a guarda falhou (saida 1)" ls
+trava_guarda "guarda que nao importa modulo" "$GT/importa/hooks" BLOQUEIA "$JSON_LS" "a guarda falhou (saida 1)" "a guarda falhou (saida 1)" ls
+trava_guarda "guarda ausente" "$GT/ausente/hooks" BLOQUEIA "$JSON_LS" "a guarda nao esta" "a guarda nao esta em $GT/ausente/hooks/guarda/guarda.py" ls
+trava_guarda "Read nao chama a guarda (guarda que sai 1)" "$GT/saida/hooks" PASSA '{"tool_name":"Read","tool_input":{"file_path":"README.md"}}' - - -
+trava_guarda "guarda que passa nao escreve no log" "$DIR" PASSA "$JSON_LS" - - -
+trava_guarda "cat do .env no docker exec, que a trava de hoje passava" "$DIR" BLOQUEIA "$(json_bash 'docker exec -w /srv/app/backend php cat .env')" \
+    "cat abre o arquivo de segredo .env" "cat abre o arquivo de segredo .env" "docker exec -w /srv/app/backend php cat .env"
+# O heredoc de varias linhas nao cabe numa linha das fixtures: entra aqui, com a mensagem de varias linhas da guarda e o log.
+HEREDOC="$(printf "cd backend && cat > .env <<'F'\nA=1\nF")"
+trava_guarda "heredoc de varias linhas que escreve no .env" "$DIR" BLOQUEIA "$(json_bash "$HEREDOC")" \
+    "Se o texto so cita o comando, grave-o com o Write" "escreve no arquivo de segredo" "cd backend && cat > .env <<'F'"
 
 # ============================================
 # Tempo do POSICAO_PY (juiz de trava do 091226): com duas leituras do mesmo token no embrulho (A=1 era atrib e

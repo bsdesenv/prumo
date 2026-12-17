@@ -190,6 +190,41 @@ conferir("busca dentro de `docker exec` olha a pasta onde a guarda roda, e o que
 conferir("a busca num pipe também confere: `grep -r SENHA . | wc -l`", barra("grep -r SENHA . | wc -l", COM))
 conferir("o L do teste cego (`grep -r PASSWORD .`) agora barra na pasta com .env", barra("grep -r PASSWORD .", COM))
 
+# ---- T-2406: o glob de arquivo, o de pasta e o --include não se misturam
+SRC2 = pasta("src2", "src2/.env", "src/app.php")
+for inclui in ("grep -r SENHA --include=*.env .", "grep -r SENHA --include=.env* .", "grep -r SENHA --include=* .",
+               "grep -r SENHA --exclude=.env --include=.env .", "grep -r SENHA --include=.env --exclude=.env .",
+               "grep -r SENHA --include *.env .", "grep -r SENHA --include '*' .", "rg --hidden SENHA -g '*'",
+               "rg --hidden SENHA --glob=* .", "rg --hidden SENHA -g '.env' -g '!.env'", "rg --hidden SENHA --glob '*.e*'"):
+    conferir("a inclusão que alcança o segredo barra, e vence a exclusão do mesmo nome: %s" % inclui, barra(inclui, COM))
+for inclui in ("grep -r SENHA --include=*.php .", "grep -r SENHA --include *.php .", "grep -r SENHA --include=*.php --include=*.js .",
+               "rg --hidden SENHA -g '*.php'", "rg --hidden SENHA -g*.php", "rg --hidden SENHA --glob=*.php", "rg --hidden SENHA --glob '*.php'",
+               "rg --hidden SENHA -g '*.php' -g '!.env'", "grep -r --include '*.php' SENHA ."):
+    conferir("a inclusão que não casa com segredo nenhum passa: %s" % inclui, passa(inclui, COM))
+conferir("o valor do --include não é pasta: `grep -r SENHA --include src .` não manda a busca para `src` e o .env não casa",
+         passa("grep -r SENHA --include src .", COM) and passa("grep -r SENHA --include src", COM))
+conferir("`--exclude-dir=.env` só poda pasta: o `.env` arquivo na pasta segue barrando",
+         barra("grep -r SENHA --exclude-dir=.env .", COM) and barra("rg --hidden SENHA -g '!src'", COM))
+conferir("`--exclude=src2` só tira arquivo: o `src2/.env` dentro da pasta segue barrando",
+         barra("grep -r SENHA --exclude=src2 .", SRC2) and passa("grep -r SENHA --exclude-dir=src2 .", SRC2))
+conferir("`--exclude-dir=src2` e `-g '!src2'` podam a pasta, e `--exclude=.env*` tira o arquivo dentro dela",
+         passa("rg --hidden SENHA -g '!src2'", SRC2) and passa("grep -r SENHA --exclude=.env* .", SRC2))
+
+# ---- T-2406: o caminho dado ao grep que não é pasta não manda a busca para a pasta atual
+conferir("grep -r com caminho que não existe, neste disco: lê nada, passa",
+         all(passa(c, COM) for c in ("grep -rn X nao-existe", "grep -rn '\\.env' src/nao-existe", "grep -rf padroes nao-existe",
+                                     "FOO=1 grep -rn X nao-existe", "grep -r -e SENHA nao-existe", "grep -r -C 2 SENHA nao-existe",
+                                     "grep -rn X README.md")))
+conferir("grep -r sem caminho, ou com padrão e valor de opção, segue na pasta atual e barra",
+         all(barra(c, COM) for c in ("grep -r -C 2 SENHA", "grep -rf padroes", "grep -r -e A -e B", "grep -rn X",
+                                     "grep -r --max-count 5 SENHA", "FOO=1 grep -rn X")))
+conferir("o caminho que o shell expande ou que mora noutro disco segue na pasta atual e barra",
+         all(barra(c, COM) for c in ("grep -rn X $ALVO", "grep -rn X $(pwd)/nao-existe", "grep -rn X nao-*",
+                                     "docker exec app grep -rn X nao-existe", "sudo grep -rn X nao-existe",
+                                     "cd src && grep -rn X nao-existe", "rg --hidden -t php SENHA", "rg --hidden SENHA nao-existe")))
+conferir("o caminho que existe e é pasta vale: `grep -r X src` na pasta com `.env` na raiz passa, e `grep -r X .` barra",
+         passa("grep -rn X src", COM) and barra("grep -rn X .", COM) and passa("grep -rn X src nao-existe", COM))
+
 # o tempo e o limite: 100 pastas de 100 arquivos, sem segredo, passam dentro dos 60 ms; com o segredo no fundo, barram
 GRANDE = pasta("grande", *["d%d/f%d.txt" % (d, f) for d in range(100) for f in range(100)])
 medidas = []

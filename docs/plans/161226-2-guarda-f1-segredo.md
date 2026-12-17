@@ -394,7 +394,7 @@ justificativa: 14 tarefas; o leitor, os dados, os casos e o plugin abrem em para
 - verifica: node pecas/opencode/plugins/safety-net.test.mjs
 - executor: mecanico
 
-### T-2406 — A trava chama a guarda [pendente]
+### T-2406 — A trava chama a guarda [concluida]
 - refs: AC-2402, AC-2403, AC-2404, AC-2405, AC-2410
 - depende: T-2404, T-2405, T-2412
 - motivo_depende: os testes da trava rodam a guarda inteira, e o segredo e o usos mudam na T-2412; na mesma etapa, eles os leriam pela metade; e os casos do OpenCode passam pelo plugin da T-2405, que manda a pasta

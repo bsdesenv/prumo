@@ -139,6 +139,40 @@ if not isinstance(nome, str) or not nome:
 print(nome)
 ' 2>/dev/null)" || block "entrada do hook que nao e um JSON com tool_name: a trava nao sabe o que conferir"
 
+# A guarda do segredo (T-2406) julga o Bash antes de qualquer checagem de hoje: sai 0 quando passa, e
+# quando barra sai 2 com a mensagem dela na saida de erro, que segue direto. Saida que nao e 0 nem 2,
+# e guarda ausente, barram: a trava que falha nao libera. As outras ferramentas nao a chamam. Os tres
+# barramentos vao ao log no formato do block, com o motivo e o comando; o comando so se le do JSON
+# depois, porque o caminho que passa nao paga um python3 a mais.
+if [ "$TOOL_NAME" = "Bash" ]; then
+    GUARDA="$(dirname "$0")/guarda/guarda.py"
+    GUARDA_COD=0
+    if [ -f "$GUARDA" ]; then
+        GUARDA_MSG="$(printf '%s' "$INPUT" | python3 -I -B "$GUARDA" 2>&1 >/dev/null)"
+        GUARDA_COD=$?
+        case $GUARDA_COD in
+            0|2) ;;
+            *) GUARDA_MSG="safety-net: a guarda falhou (saida $GUARDA_COD) e a chamada fica barrada; rodar o harness dela e levar a correcao ao prumo."; GUARDA_COD=3 ;;
+        esac
+    else
+        GUARDA_MSG="safety-net: a guarda nao esta em $GUARDA e a chamada fica barrada: restaurar a pasta guarda/ do kit."
+        GUARDA_COD=3
+    fi
+    if [ "$GUARDA_COD" -ne 0 ]; then
+        printf '%s\n' "$GUARDA_MSG" >&2
+        case $GUARDA_MSG in
+            *$'\n'Motivo:\ *) GUARDA_MOTIVO="${GUARDA_MSG#*$'\n'Motivo: }"; GUARDA_MOTIVO="${GUARDA_MOTIVO%%$'\n'*}" ;;
+            *) GUARDA_MOTIVO="${GUARDA_MSG#safety-net: }"; GUARDA_MOTIVO="${GUARDA_MOTIVO%%$'\n'*}" ;;
+        esac
+        CMD="$(printf '%s' "$INPUT" | python3 -c '
+import json, sys
+print(json.load(sys.stdin).get("tool_input", {}).get("command", ""))
+' 2>/dev/null)" || CMD="(nao lido)"
+        log_action "BLOQUEADO" "$GUARDA_MOTIVO"
+        exit 2
+    fi
+fi
+
 # ============================================
 # 0. ARQUIVO INTOCAVEL NAO SE LE
 # ============================================

@@ -30,6 +30,14 @@ LIMITE = 40000                  # entradas do disco que a busca recursiva pode v
 VCS = ".git"                    # a busca não tem segredo por nome lá dentro, e a pasta é a maior de todas
 EXCLUI = re.compile(r"(?<!\S):[!^]\S*|:\(exclude\)\S*")      # pathspec do git que exclui: ':!.env'
 GLOB_EXCLUIDO = re.compile(r"^(?:-\w|--[\w-]+=)?!(.+)$")     # -g '!.env*', --glob=!.env*: o `!` exclui
+ARQUIVO = "arquivo"                                          # a que serve o glob que a busca recebe: ao arquivo,
+PASTA = "pasta"                                              # à pasta, a ambos, ou à inclusão (o que casa entra)
+AMBOS = "ambos"
+INCLUIDO = "incluido"
+INCLUI = "--include"                                         # grep --include=GLOB: só entra na busca o arquivo que casa
+GLOB_LONGO = "--glob"                                        # rg -g GLOB: sem `!` é inclusão, com `!` é exclusão
+GLOB_CURTO = "-g"
+GREP_RECURSIVO = re.compile(r"-[rR]|--(?:dereference-)?recursive")   # a recursão que o grep pede: o rg e o ag já nascem recursivos
 SO_NUMERO = re.compile(r"\d+")
 PATCH = re.compile(r"-[pu]|--patch|-[SGL].*")                # git log que mostra o conteúdo: o diff e a busca nele
 # O que abre arquivo no programa de texto: awk (`getline < "x"`, `"cmd" | getline`, `print > "x"`, `system("cmd")`), sed
@@ -106,22 +114,37 @@ def _original(palavra):
     return antes if antes == palavra else "%s (= %s)" % (antes, palavra)
 
 
+def _tipo(opcao):
+    """A que a opção se aplica: ao arquivo (--exclude), à pasta (--exclude-dir) ou a ambos (o resto)."""
+    if opcao == "--exclude":
+        return ARQUIVO
+    return PASTA if opcao == "--exclude-dir" else AMBOS
+
+
 def _carregadas(uso, carrega):
-    """Índice das palavras que só carregam ou excluem o arquivo sem mostrá-lo, com o valor que cada uma leva."""
+    """Índice das palavras que só carregam, excluem ou incluem o arquivo sem mostrá-lo, com o (tipo, valor) de cada uma."""
     longas, curtas = tuple(carrega["longas"]), tuple(carrega["curtas"].get(uso.programa, ()))
+    opcoes = [INCLUI] + ([GLOB_LONGO, GLOB_CURTO] if uso.programa == "rg" else [])
     ps, out = uso.palavras, {}
     for i, p in enumerate(ps):
         excluido = GLOB_EXCLUIDO.match(p)
         if excluido:
-            out[i] = excluido.group(1)
+            out[i] = (AMBOS, excluido.group(1))
         for o in longas:
             if p.startswith(o + "="):
-                out[i] = p[len(o) + 1:]
+                out[i] = (_tipo(o), p[len(o) + 1:])
         if (p in longas or p in curtas) and i + 1 < len(ps):
-            out[i + 1] = ps[i + 1]
+            out[i + 1] = (_tipo(p), ps[i + 1])
         for o in curtas:
             if len(p) > len(o) and p.startswith(o):
-                out[i] = p[len(o):]
+                out[i] = (AMBOS, p[len(o):])
+        for o in opcoes:                   # o que entra na busca: o que não casa com nenhum sai dela
+            if p.startswith(o + "=") and not p[len(o) + 1:].startswith("!"):
+                out[i] = (INCLUIDO, p[len(o) + 1:])
+            elif p == o and i + 1 < len(ps) and not ps[i + 1].startswith("!"):
+                out[i + 1] = (INCLUIDO, ps[i + 1])
+            elif len(o) == 2 and len(p) > 2 and p.startswith(o) and p[2] not in "!=":
+                out[i] = (INCLUIDO, p[2:])
     return out
 
 
@@ -169,8 +192,21 @@ def _recursiva(uso, busca):
     return None
 
 
-def _pastas(uso, carregadas, pasta):
-    """As pastas que a busca percorre: os argumentos que são pasta, ou a pasta onde ela roda se nenhum é."""
+def _caminhos(uso, carregadas, programas):
+    """Os índices das palavras que são caminho dado ao grep: o que sobra depois do padrão, que é a primeira palavra solta
+    (ou o valor de `-e`), dos valores de opção e dos números. Com `-f` (arquivo de padrões) não há padrão solto."""
+    ps = uso.palavras
+    com_f = {i + 1 for i, p in enumerate(ps) if p in programas["da_arquivo"] or re.fullmatch(r"-[A-Za-z]*f", p)}
+    explicito = bool(com_f) or any(p in programas["da_o_padrao"] or re.fullmatch(r"-[A-Za-z]*e", p) for p in ps[uso.inicio + 1:])
+    soltas = [i for i in range(uso.inicio + 1, len(ps)) if not ps[i].startswith("-") and i not in carregadas
+              and i not in com_f and not SO_NUMERO.fullmatch(ps[i])]
+    return [i for i in soltas if i not in uso.so_texto] if explicito else soltas[1:]
+
+
+def _pastas(uso, carregadas, pasta, so_neste_disco, programas):
+    """As pastas que a busca percorre: os argumentos que são pasta, ou a pasta onde ela roda se nenhum é. Num grep que roda
+    direto neste disco, o caminho dado que não é pasta (não existe, ou é arquivo) não manda a busca para a pasta atual:
+    ela lê só o que o caminho aponta. Fora disso (`docker exec`, `cd` antes) o caminho pode existir noutro lugar, e cai nela."""
     alvos = []
     for i, p in enumerate(uso.palavras[uso.inicio + 1:], uso.inicio + 1):
         if p.startswith("-") or i in uso.so_texto or i in carregadas or SO_NUMERO.fullmatch(p):
@@ -178,7 +214,9 @@ def _pastas(uso, carregadas, pasta):
         caminho = os.path.expandvars(os.path.expanduser(str(p)))
         achados = glob.glob(os.path.join(pasta, caminho)) if any(c in caminho for c in "*?[") else [os.path.join(pasta, caminho)]
         alvos += [a for a in achados if os.path.isdir(a)]
-    return alvos or [pasta]
+    dadas = [uso.palavras[i] for i in _caminhos(uso, carregadas, programas)] if so_neste_disco else []
+    firmes = bool(dadas) and not any(re.search(r"[$`*?\\[{]", str(p)) for p in dadas)    # o que o shell expande não é firme
+    return alvos or ([] if firmes else [pasta])
 
 
 def _excluido(nome, relativo, globs):
@@ -189,8 +227,20 @@ def _excluido(nome, relativo, globs):
     return False
 
 
-def _segredo_no_disco(raizes, regras, globs):
-    """O primeiro arquivo de segredo que a busca alcança e não exclui, ou None. Levanta PastaGrande."""
+def _alcanca(nome, relativo, arquivos, incluidos):
+    """A busca lê o arquivo? Com inclusão, só o que casa com algum glob dela, e a inclusão vence a exclusão que casa o mesmo
+    nome (o pior caso, que barra); sem ela, o que nenhum glob de arquivo exclui."""
+    if incluidos:
+        return _excluido(nome, relativo, incluidos)
+    return not _excluido(nome, relativo, arquivos)
+
+
+def _segredo_no_disco(raizes, regras, filtros):
+    """O primeiro arquivo de segredo que a busca alcança e não exclui, ou None. Levanta PastaGrande. Os `filtros` são os
+    globs de cada tipo: o de arquivo só tira arquivo, o de pasta só poda pasta, e o `--include` só deixa o que casa."""
+    tipos = {t: [v for k, v in filtros if k == t] for t in (ARQUIVO, PASTA, AMBOS, INCLUIDO)}
+    arquivos, pastas = tipos[ARQUIVO] + tipos[AMBOS], tipos[PASTA] + tipos[AMBOS]
+    ativo = bool(filtros)
     fila, vistas = collections.deque((r, "") for r in raizes), 0
     while fila:
         pasta, relativo = fila.popleft()
@@ -200,28 +250,26 @@ def _segredo_no_disco(raizes, regras, globs):
                     vistas += 1
                     if vistas > LIMITE:
                         raise PastaGrande()
-                    rel = os.path.join(relativo, e.name) if globs else ""
-                    if globs and _excluido(e.name, rel, globs):
-                        continue
+                    rel = os.path.join(relativo, e.name) if ativo else ""
                     if regras.pode_citar(e.name) and regras.achados(e.name):
-                        if not e.is_dir(follow_symlinks=False):
+                        if not e.is_dir(follow_symlinks=False) and _alcanca(e.name, rel, arquivos, tipos[INCLUIDO]):
                             return e.path
-                    elif e.is_dir(follow_symlinks=False) and e.name != VCS:
+                    elif e.is_dir(follow_symlinks=False) and e.name != VCS and not (pastas and _excluido(e.name, rel, pastas)):
                         fila.append((e.path, rel))
         except OSError:
             continue
     return None
 
 
-def _busca_chega(uso, regras, programas, pasta):
+def _busca_chega(uso, regras, programas, pasta, mudou=False):
     """O motivo se a busca recursiva do uso chega a um segredo que ela não exclui, senão None."""
     opcao = _recursiva(uso, programas["busca"])
     if not opcao:
         return None
     carregadas = _carregadas(uso, programas["carrega"])
-    globs = list(carregadas.values())
     try:
-        achou = _segredo_no_disco(_pastas(uso, carregadas, pasta), regras, globs)
+        direto = uso.inicio == 0 and not mudou and bool(GREP_RECURSIVO.fullmatch(opcao))
+        achou = _segredo_no_disco(_pastas(uso, carregadas, pasta, direto, programas), regras, list(carregadas.values()))
     except PastaGrande:
         return "%s %s percorre uma pasta grande demais para a guarda conferir se há arquivo de segredo: diga a pasta ou exclua " \
                "o segredo (--exclude=.env*)" % (uso.programa, opcao)
@@ -242,12 +290,12 @@ def _julga_uso(uso, regras, programas, pasta, mudou=False):
         return "entrega a %s um texto que abre o arquivo de segredo" % (uso.programa or "um programa")
     if not uso.palavras:
         return None                     # f=.env sozinho não abre nada: quem o usa depois já vem com o valor posto
-    carregadas = _carregadas(uso, programas["carrega"])
+    carregadas = {i: v for i, v in _carregadas(uso, programas["carrega"]).items() if v[0] != INCLUIDO}   # o --include se cita
     abre = mudou or uso.programa in programas["so_texto"]["entrada"]      # depois de um `cd`, o disco de `pasta` não responde
     citada = next((p for i, p in uso.conferidas() if i not in carregadas and regras.cita_palavra(p, abre, pasta)), None)
     if citada is not None and not _so_olha(uso, programas["so_olha"]):
         return "%s abre o arquivo de segredo %s" % (uso.programa or os.path.basename(uso.palavras[0]), _original(citada))
-    return _programa_abre(uso, regras, programas) or _busca_chega(uso, regras, programas, pasta)
+    return _programa_abre(uso, regras, programas) or _busca_chega(uso, regras, programas, pasta, mudou)
 
 
 def julga(texto, pasta, programas=None, segredos=None):

@@ -11,7 +11,7 @@
 // A cobertura das regras em si e do harness de shell, que roda o script direto.
 
 import { execFileSync } from "node:child_process"
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { basename, dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -331,6 +331,8 @@ await cwdDoBash({ command: "ls", workdir: join(WORKDIR, "sub") }, join(WORKDIR, 
 await cwdDoBash({ command: "ls", workdir: "sub" }, join(WORKDIR, "sub"), "bash com workdir relativo manda o workdir resolvido a partir da sessao")
 // O cat de arquivo que o workdir leva para dentro de vendor barra, como o cd backend/vendor && cat a.php barra hoje.
 await conferir("BLOQUEIA", [{ tool: "bash" }, { args: { command: "cat a.php", workdir: "backend/vendor" } }], "cat a.php com workdir backend/vendor barra")
+// O heredoc de varias linhas que escreve no segredo nao cabe numa linha das fixtures (T-2406): entra aqui, pelo plugin e pela guarda.
+await conferir("BLOQUEIA", [{ tool: "bash" }, { args: { command: "cd backend && cat > .env <<'F'\nA=1\nF" } }], "heredoc de varias linhas que escreve no .env barra")
 
 // Trava que falha barra, nos dois caminhos (safety-net e trava-pleno): script que nao existe, saida
 // diferente de 0 e 2, JSON quebrado e programa ausente lancam, com o motivo; saida 0 e texto solto
@@ -394,17 +396,22 @@ await falhando("BLOQUEIA", join(FALSO, "vazio"), TASK(), COMANDO, "trava-pleno.p
 await falhando("BLOQUEIA", join(FALSO, "vazio"), TASK(), "trava-pleno.py", "trava-pleno.py inexistente diz qual peca")
 // Sem a lista legivel (o hook de verdade, sem o settings.json) o script sai 2 e a mensagem dele chega
 // pelo plugin com o comando.
+// A trava chama a guarda que mora ao lado dela (guarda/guarda.py, T-2406): a copia da trava leva a pasta da guarda, e
+// sem ela toda chamada de bash na copia barraria com "a guarda nao esta".
+const copiaTrava = (dir) => {
+  mkdirSync(join(dir, ".claude", "hooks"), { recursive: true })
+  copyFileSync(join(HOOKS, "safety-net.sh"), join(dir, ".claude", "hooks", "safety-net.sh"))
+  cpSync(join(HOOKS, "guarda"), join(dir, ".claude", "hooks", "guarda"), { recursive: true, filter: (origem) => !origem.endsWith("__pycache__") })
+}
 const SEMLISTA = join(FALSO, "semlista")
-mkdirSync(join(SEMLISTA, ".claude", "hooks"), { recursive: true })
-copyFileSync(join(HOOKS, "safety-net.sh"), join(SEMLISTA, ".claude", "hooks", "safety-net.sh"))
+copiaTrava(SEMLISTA)
 await falhando("BLOQUEIA", SEMLISTA, [{ tool: "read" }, { args: { filePath: join(SEMLISTA, ".env") } }], COMANDO, "hook sem o settings.json diz o comando")
 // Conf que nao vale (D5 do plano 101226-2) nao libera nada e nao barra o resto: o ls passa, e o migrate
 // barra com o arquivo, a linha e a correcao na mensagem (AC-2006). Os dois casos de conf passam por aqui.
 const MIGRATE = [{ tool: "bash" }, { args: { command: "php artisan migrate" } }]
 for (const [nome, conf] of [["conf-exit", "exit 1\n"], ["conf-sintaxe", "if then fi (\n"]]) {
   const dir = join(FALSO, nome)
-  mkdirSync(join(dir, ".claude", "hooks"), { recursive: true })
-  copyFileSync(join(HOOKS, "safety-net.sh"), join(dir, ".claude", "hooks", "safety-net.sh"))
+  copiaTrava(dir)
   writeFileSync(join(dir, ".claude", "hooks", "safety-net.conf"), conf)
   await falhando("PASSA", dir, BASH, "", `${nome} com conf que nao vale: ls passa`)
   await falhando("BLOQUEIA", dir, MIGRATE, "safety-net.conf, linha 1", `${nome} com conf que nao vale: migrate barra e cita o arquivo e a linha`)
@@ -413,8 +420,7 @@ for (const [nome, conf] of [["conf-exit", "exit 1\n"], ["conf-sintaxe", "if then
 // Comando de duas linhas (D1): a quebra de linha conta como encadeado, e o destrutivo na segunda barra.
 // A pasta nao tem conf, para o caso nao depender dela.
 const DUAS_LINHAS = join(FALSO, "duas-linhas")
-mkdirSync(join(DUAS_LINHAS, ".claude", "hooks"), { recursive: true })
-copyFileSync(join(HOOKS, "safety-net.sh"), join(DUAS_LINHAS, ".claude", "hooks", "safety-net.sh"))
+copiaTrava(DUAS_LINHAS)
 await falhando("BLOQUEIA", DUAS_LINHAS, [{ tool: "bash" }, { args: { command: "cd x\ngit reset --hard origin/main" } }], "git reset --hard", "comando em duas linhas barra o destrutivo da segunda")
 await falhando("BLOQUEIA", join(FALSO, "um"), BASH, "saida 1", "safety-net.sh sai 1")
 await falhando("BLOQUEIA", join(FALSO, "um"), [{ tool: "read" }, { args: { filePath: "a" } }], "quebrado", "read com o safety-net.sh saindo 1")

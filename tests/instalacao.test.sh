@@ -111,12 +111,15 @@ for i in .claude/skills/spec-analyze/SKILL.md spec/_fontes/feature.md spec/_font
   .opencode/agents/juiz-medio.md spec/_fontes/juiz.md \
   opencode.json spec/_fontes/verificar-entrega.sh .claude/medir-mcp.py \
   .claude/hooks/trava-aprovacao.py .claude/hooks/trava-frente.py .claude/hooks/prumo_frente/regra.py .claude/hooks/prumo_frente/__init__.py \
-  .claude/hooks/prumo_frente/descascar.py spec/_fontes/frentes.sh spec/_fontes/frentes/indice.sh \
+  .claude/hooks/prumo_frente/descascar.py .claude/hooks/guarda/guarda.py .claude/hooks/guarda/leitor/lexico.py \
+  .claude/hooks/guarda/dados/segredos.json spec/_fontes/frentes.sh spec/_fontes/frentes/indice.sh \
   spec/_fontes/frentes/trailer.sh spec/_fontes/frentes/readme.sh spec/_fontes/frentes/prompts.sh \
   spec/_fontes/frentes/assumir.sh spec/_fontes/hooks/frente-commit spec/_fontes/hooks/frente-trailer; do
   [ -f "$A/$i" ]
   conferir "instância no lugar: $i" 0 $?
 done
+find "$A/.claude/hooks/guarda" -name __pycache__ > "$T/pyc"
+conferir "a instalação não leva __pycache__ da guarda" 0 "$(wc -l < "$T/pyc" | tr -d ' ')"
 grep -c 'Agent(claude)' "$A/.claude/settings.json" > "$T/n"
 conferir "o embutido caro fica negado (Agent(claude) no deny)" 1 "$(cat "$T/n")"
 
