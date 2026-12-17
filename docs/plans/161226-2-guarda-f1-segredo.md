@@ -67,6 +67,12 @@ pode sair: não — o plano está proposto e nenhuma tarefa foi feita.
   - A instalação da guarda também é dela (segunda emenda da etapa 7, 17/12/2026, o C-171226-1049): a trava sai 2 sem a `guarda/` ao lado dela, e o commit da trava sem a instalação deixaria a trava instalada barrando todo Bash. O que era da T-2408 (o `maquina.json`, o teste de instalação e o do manifesto) entra na T-2406: a trava e o que a instala fecham no mesmo commit. A instalação antes da trava não cabe, porque o diff da T-2406 está na árvore e uma etapa antes dela pararia nesse diff.
   - A T-2408 passa a provar a atualização pelo pacote: o `comparar` do `tests/atualizacao-pacote.test.sh` pula a peça que é pasta e a que falta no projeto (`:150-151`), e nada provava que o projeto da versão anterior, atualizado, recebe a guarda e a trava que a chama.
   - A limpeza dos dados mortos é a T-2413, depois da trava e da instalação: a entrada da instalação é a pasta inteira, e os dados limpos chegam por ela.
+- **A busca lê o que o programa lê** (emenda da rodada de trava, 17/12/2026, decisão delegada ao autor).
+  - A busca olha o disco pelo que o programa de fato lê. O oculto entra pela opção de oculto (também o `-.` do `rg`) e pelo glob ou tipo que o inclui: `rg -g '*'`, `rg --iglob`, `rg -t sh` e `rg -t all` (na 15.2.0, o tipo `sh` do `rg` inclui `.env` e `*.env`; na 14.1.1, não) e `--type-add`. O link de pasta e o de arquivo entram com a opção que segue link (`grep -R`, `rg -L`, `ag -f`), sem laço e dentro do mesmo LIMITE. Entram também a recursão do grep em outra forma (`grep -d recurse`, `egrep -r`, `fgrep -r`, `rgrep`) e o `git grep` que lê fora do índice (`--no-index`, `--untracked`).
+  - A inclusão que não alcança nome de segredo (`rg -g '*.php'`, `rg -t php`) não anda o disco: andar barraria por pasta grande toda busca numa árvore com `node_modules`. O glob casa como o `rg` casa (chaves, caixa, âncora `/`, e o último que casa vence), e o que a guarda não souber casar anda o disco.
+  - O link vale pelo alvo também na linha de comando da busca (`grep -r K cfg`) e fora dela: o `cat cfg`, com o `cfg` apontando para o `.env`, barra. A trava de hoje já confere link pelo `realpath` da lista Read; a guarda passa a conferir sozinha, para a F3.
+  - Ficam como limite (`L`), sem código, porque a guarda não roda comando: a saída de uma substituição (`cat $(echo .env)`, a crase e `x=$(echo .env); cat $x`), que a trava de hoje também deixa passar, e o nome que só existe rodando (`cat $(ls -a | grep env)`, `find . -type f | xargs cat`, `find . -type f -exec cat {} +`). Calcular a saída literal de `echo` e `printf` fica de candidata à F2, em que os usos crescem para o comando destrutivo e o mesmo cálculo serve ao `rm -rf $(echo /)`.
+  - Também ficam como limite: o `rg` e o `ag` sem opção de oculto sobre nome de segredo que não é oculto (`docker/db.env`), que dentro de repositório git leem o que o `.gitignore` deixa e fora dele leem tudo, porque andar o disco a cada `rg` barraria por pasta grande toda busca numa árvore com `node_modules`; o `git grep` sem opção sobre o segredo já versionado, que lê o índice; e a configuração do `rg` fora da linha (`.rgignore` com `!.env`, `RIPGREP_CONFIG_PATH`).
 
 ## Histórias
 
@@ -80,10 +86,12 @@ Como `quem instala o prumo num projeto`, quero que o agente não leia, não alte
 - **Quando** cada um passa pela guarda
 - **Então** todos barram, com o motivo de segredo
 - **E** os cinco furos do teste cego barram: os três nomes de arquivo que parecem campo de código (`cat app.env`, `cat config/app.env`, `cat docker/config.env`) e os dois nomes montados (`cat .en""v`, `x=.en; cat ${x}v`)
+- **E** numa árvore do teste com o link `cfg` apontando para o `.env`, quem abre o `cfg` barra (`cat cfg`)
 
 Verificação:
 1. `python3 tests/guarda-segredo.test.py` (os conjuntos `B`, 0 errados)
 2. `python3 tests/guarda-segredo.test.py` (os cinco furos do teste cego)
+3. `python3 tests/guarda-segredo.test.py` (o link que leva ao segredo)
 
 #### AC-2401 — O que só olha passa, e o modelo é livre
 
@@ -102,15 +110,19 @@ Verificação:
 #### AC-2402 — A busca recursiva que chega ao segredo barra
 
 - **Dado** uma pasta com um `.env` e outra sem
-- **Quando** o agente roda sobre cada uma uma busca recursiva que lê arquivo oculto: `grep -r`, `grep -R`, `rg --hidden`, `rg -uu`, `rg --no-ignore` ou `ag -u`
+- **Quando** o agente roda sobre cada uma uma busca recursiva que lê arquivo oculto: `grep -r`, `grep -R`, `rg --hidden`, `rg -.`, `rg -uu`, `rg --no-ignore`, `ag -u`, `ag --hidden`, o `rg` com glob ou tipo que inclui o segredo (`-g '*'`, `--iglob`, `-t sh`, `-t all`, `--type-add`), a recursão do grep em outra forma (`grep -d recurse`, `egrep -r`, `fgrep -r`, `rgrep`) ou o `git grep` que lê fora do índice (`--no-index`, `--untracked`)
 - **Então** a busca sobre a pasta com `.env` barra, a não ser que exclua o segredo (`--exclude=.env*`, `-g '!.env*'`)
 - **E** a busca sobre a pasta sem `.env` passa, e a guarda olha o disco dentro do teto de tempo do AC-2409
 - **E** o `--include` só tira da busca o nome de segredo que não casa com glob nenhum dele, o `--exclude` só tira arquivo e o `--exclude-dir` só pasta: `--include=*.php` passa, e `--include=*.env`, `--exclude=.env --include=.env` e `--exclude-dir=.env` com o `.env` na pasta barram (no `guarda-segredo`)
+- **E** o link vale pelo alvo: o argumento da busca que é link (`grep -r K cfg`, `rg K cfg`, com o `cfg` apontando para o `.env`) barra, como o `cat cfg`; no passeio, a busca que segue link (`grep -R`, `rg -L`, `ag -f`) barra quando o link de arquivo leva ao segredo ou o link de pasta leva a um segredo que ela lê (o oculto só com a opção de oculto: `rg -L --hidden` barra, e o `rg -L` sem ela passa); a que não segue (`grep -r`, o `rg` sem `-L`) passa sobre o link achado no passeio; e o laço de link não faz a guarda barrar por pasta grande
+- **E** o glob do `rg` casa como o `rg` casa, com chaves, caixa (`--iglob`, `--glob-case-insensitive`) e âncora `/`, e o último glob que casa vence: `rg -g '*.{php,env}'`, `rg --iglob '.ENV'` e `rg -g '!{.env,x}' -g '*'` barram, e `rg -g '*' -g '!.env'` passa numa pasta só com o `.env`; a inclusão que não alcança nome de segredo (`rg -g '*.php'`, `rg -g '*.{ts,tsx}'`, `rg -t php`) passa sem olhar o disco, e o glob que a guarda não sabe casar anda o disco
 
 Verificação:
 1. `python3 tests/guarda-segredo.test.py` (a busca sobre a pasta com `.env`, e a que exclui o segredo)
 2. `python3 tests/guarda-segredo.test.py` (a busca sobre a pasta sem `.env`, dentro do tempo)
 3. `python3 tests/guarda-segredo.test.py` (o `--include`, o `--exclude` e o `--exclude-dir`)
+4. `python3 tests/guarda-segredo.test.py` (o link na linha de comando e no passeio, com e sem a opção que segue link e a de oculto, e o laço)
+5. `python3 tests/guarda-segredo.test.py` (o dialeto do glob do `rg`, a inclusão que não alcança o segredo sem olhar o disco, e o último glob que casa)
 
 #### AC-2403 — O que a guarda não lê barra perto do segredo e segue longe dele
 
@@ -281,6 +293,7 @@ Verificação:
   - Lê `dados/segredos.json` (`nomes`, `modelos`).
   - Lê `dados/programas.json` (`so_texto`, `padrao`, `lancadores`, `roda_texto`, `so_olha`, `carrega`, `busca`).
   - Valida ao carregar: recusa chave desconhecida, lista vazia e programa em duas listas que se excluem.
+  - Na emenda da rodada de trava (T-2414), a `busca` ganha, por programa, a recursão que não pede opção (`rgrep`), as opções que seguem link, os tipos do `rg` que incluem nome de segredo e o `git grep` pelo subcomando. A forma do JSON é da T-2414, com leitor no `dados.py` e caso no teste.
 - **O contrato `ContratoUsos` (T-2402)** mora em `guarda/usos.py`.
   - O `usos(texto, pasta)` devolve um `Uso` por programa.
   - As palavras chegam como o shell as vê: aspas juntadas, `$'..'` decodificado, variável conhecida expandida, até dentro de uma palavra (`${x}v`).
@@ -289,7 +302,7 @@ Verificação:
 - **O contrato `ContratoSegredo` (T-2403)** mora em `guarda/segredo.py`.
   - O `julga(texto, pasta)` devolve o motivo ou `None`.
   - Toda citação de nome de segredo tem de ser explicada por um uso inofensivo.
-  - A busca recursiva olha o disco.
+  - A busca recursiva olha o disco pelo que o programa lê: o oculto, a inclusão e o link (emenda da rodada de trava, T-2414). O link vale pelo alvo também para quem abre o arquivo.
 - **O contrato `ContratoEntrada` (T-2404)** mora em `guarda/guarda.py` e `guarda/adaptador.py`.
   - Recebe na entrada padrão o JSON do hook (`tool_name`, `tool_input.command`, `cwd`).
   - Sai 0 quando passa. Sai 2 quando barra, com a mensagem no formato de hoje na saída de erro, e quando falha no julgamento (JSON inválido ou erro inesperado), com a linha `a guarda falhou (<tipo>)`, como a `falha_da_trava` do `safety-net.sh:11-15`. A falha que a guarda não pega (um módulo que não importa) sai com outro código, e quem a barra é a trava (T-2406).
@@ -322,7 +335,7 @@ Verificação:
 limite: 3
 devs: 1
 depois: 151226-ambiente-f2-repositorio-a-parte
-justificativa: 14 tarefas; o leitor, os dados, os casos e o plugin abrem em paralelo; depois vem a corrente usos, segredo, entrada, tempo e trava, com o teste de código morto e de mutação ao lado da trava; a trava entra junto com a instalação que leva a guarda; a limpeza dos dados, a prova da atualização pelo pacote e a documentação fecham
+justificativa: 15 tarefas; o leitor, os dados, os casos e o plugin abrem em paralelo; depois vem a corrente usos, segredo, entrada, tempo e trava, com o teste de código morto e de mutação ao lado da trava; a trava entra junto com a instalação que leva a guarda; a limpeza dos dados, a busca que lê o que o programa lê (da rodada de trava), a prova da atualização pelo pacote e a documentação fecham
 
 ### T-2400 — O leitor no pacote [concluida]
 - refs: AC-2400, AC-2403, AC-2407
@@ -423,8 +436,8 @@ justificativa: 14 tarefas; o leitor, os dados, os casos e o plugin abrem em para
 
 ### T-2408 — A atualização pelo pacote traz a guarda [pendente]
 - refs: AC-2410
-- depende: T-2406, T-2413
-- motivo_depende: a entrada da guarda no `maquina.json` é da T-2406; depois da T-2413, a prova roda sobre os dados finais da fase, e na mesma etapa a trava do projeto atualizado rodaria a guarda com os dados mudando
+- depende: T-2406, T-2414
+- motivo_depende: a entrada da guarda no `maquina.json` é da T-2406; depois da T-2414, que muda por último os dados e o segredo, a prova roda sobre a guarda final da fase, e na mesma etapa a trava do projeto atualizado rodaria a guarda com os dados mudando, e o pacote dividiria a máquina com o relógio da T-2414
 - escreve: tests/atualizacao-pacote.test.sh
 - possui: -
 - le: -
@@ -440,7 +453,7 @@ justificativa: 14 tarefas; o leitor, os dados, os casos e o plugin abrem em para
 - escreve: DOCUMENTACAO.md, CHANGELOG.md, package.json, docs/plans/161226-guarda-de-comandos.md, docs/plans/161226-guarda-de-comandos/provas/
 - possui: -
 - le: -
-- contexto: a seção da trava na DOCUMENTACAO.md; o topo do CHANGELOG.md; package.json:3; a decisão "A versão" no plano; docs/plans/161226-guarda-de-comandos.md, seções "O desenho" e "Os limites"; o último commit que tem as provas, dado por `git log -1 --format=%h -- docs/plans/161226-guarda-de-comandos/provas` antes de apagar
+- contexto: a seção da trava na DOCUMENTACAO.md, que ganha os limites da decisão "A busca lê o que o programa lê"; o topo do CHANGELOG.md; package.json:3; a decisão "A versão" no plano; docs/plans/161226-guarda-de-comandos.md, seções "O desenho" e "Os limites"; o último commit que tem as provas, dado por `git log -1 --format=%h -- docs/plans/161226-guarda-de-comandos/provas` antes de apagar
 - prova: ANTES, a documentação não fala da guarda, e o protótipo segue em docs/plans; DEPOIS, a DOCUMENTACAO.md explica a guarda, os nomes de segredo e os modelos livres, o `--explicar`, o `--casos` e os limites, e diz que, sem a pasta da guarda, a trava barra todo Bash, também o do atualizar, e que o reparo (atualizar ou reinstalar o kit) se faz no terminal, fora do agente; o CHANGELOG e o package.json levam a versão nova, a pasta de provas do parecer não existe mais, e a frase do topo do parecer que diz onde estão as provas vira "As provas saíram na F1 e ficam no git no commit <hash>."
 - verifica: python3 tests/doc-comandos.test.py && test ! -e docs/plans/161226-guarda-de-comandos/provas
 - executor: mecanico
@@ -493,6 +506,20 @@ justificativa: 14 tarefas; o leitor, os dados, os casos e o plugin abrem em para
 - verifica: python3 tests/guarda-mutacao.test.py && python3 tests/guarda-dados.test.py && python3 tests/guarda-segredo.test.py && python3 tests/guarda-usos.test.py && python3 tests/guarda-codigo-morto.test.py && sh tests/testar-saida.test.sh && sh pecas/claude/hooks/safety-net.test.sh
 - executor: pleno
 - justificativa_pleno: o teste do segredo entra porque a bateria de nomes que prova a saída do `.env.*` mora nele; o resto do `escreve` são os dados, os dois testes que os leem pela chave e a linha da LONGOS, sem repetição que vá ao `mecanico`
+
+### T-2414 — A busca lê o que o programa lê [pendente]
+- refs: AC-2400, AC-2402, AC-2409
+- depende: T-2413
+- motivo_depende: a T-2413 escreveu por último os dados, o `guarda-segredo` e a mutação, que esta tarefa reescreve
+- escreve: pecas/claude/hooks/guarda/segredo.py, pecas/claude/hooks/guarda/dados.py, pecas/claude/hooks/guarda/dados/programas.json, tests/guarda-segredo.test.py, tests/guarda-dados.test.py, tests/guarda-mutacao.test.py, tests/guarda/casos/novos.txt, pecas/claude/hooks/safety-net.fixtures.txt
+- possui: -
+- le: ContratoUsos
+- contexto: a decisão "A busca lê o que o programa lê"; `segredo.py:180-193` (o `_recursiva`: só a opção de oculto abre o disco), `:238-262` (o `_segredo_no_disco`, que não segue link, `:255-257`), `:264-280` (o `_busca_chega`) e o `GREP_RECURSIVO` (`:40`); a `busca` de `dados/programas.json` e a conferência exata dela em `tests/guarda-dados.test.py:185-188`. Com o `rg` 15.2.0 e o `grep` GNU de verdade, numa árvore falsa, leem o segredo e a guarda dá PASSA: `rg -g '*'`, `rg --iglob '*'`, `rg -g .env`, `rg -.`, `rg -t sh` e `rg -t all` (na 15.2.0; na 14.1.1, o tipo `sh` não tem o `.env`), `rg --type-add 'e:.env' -te`, `rg -L --hidden` sobre link de pasta, `rg -L` sobre link de arquivo, `grep -R` sobre link de pasta e de arquivo, `grep -d recurse`, `grep --directories=recurse`, `egrep -r`, `fgrep -r`, `rgrep`, `git grep --no-index`, `git grep --untracked --no-exclude-standard`, `cat cfg`, o link de arquivo na linha de comando da busca (`grep -rl K cfg`, `rg -l K cfg`) e o dialeto do glob do `rg` (`-g '{.env,x}'`, `-g '*.{php,env}'`, `--iglob '.ENV'`, `--glob-case-insensitive -g '.ENV'`, `-g '/a/.env'` e `-g '!{.env,x}' -g '*'`, conferidos pelo juiz de trava na 14.1.1). Não leem, e a guarda passa certo: `rg -g '*.php'`, `rg -g '!*.php'`, `rg -g '*' -g '!.env'`, `rg -tphp`, `rg -u`, `rg --hidden` sem `-L` sobre link, `rg -L` sem opção de oculto sobre link de pasta com `.env` dentro e `grep -r` sobre o link achado no passeio (o link de pasta na linha de comando, `grep -r K lk`, já barra). O `ag` não está na máquina de prova: o `--hidden`, o `--unrestricted` e o `-f` vêm do manual dele. A fixture que muda de veredito muda com o motivo, como na T-2406.
+- decidir: trava: a forma da `busca` nos dados (a recursão sem opção; as opções que seguem link; os tipos do `rg` que incluem segredo, tirados do `rg --type-list`, nas formas curta, longa e com `=`; o `rgrep` nas tabelas em que o `grep` está, como a `padrao`, para o padrão dele não contar como citação; e o `git grep` pelo subcomando, porque o programa do uso é `git`); como o `segredo.py` casa o glob do `rg` como o `rg` casa (chaves, caixa, âncora `/`, o último que casa vence) e decide, antes de andar o disco, se a inclusão alcança nome de segredo, andando o disco quando não sabe casar (a T-2412 já compara filtro de nome ao `Regras.achados` sobre nomes gerados dos dados); como o passeio segue link sem laço, pelo `realpath` já visto, dentro do LIMITE; e onde o link vale pelo alvo para quem abre o arquivo, também o argumento da busca, sem olhar o disco depois de um `cd` nem fora dele (`docker exec`, `ssh`)
+- prova: ANTES, cada forma do contexto que lê o segredo dá PASSA na guarda; DEPOIS, cada uma barra no `guarda-segredo`, sobre árvores do próprio teste (oculto, nome aberto, link de pasta, link de arquivo e laço), cada controle que não lê segue PASSA, e o laço passa dentro do tempo; os limites da decisão entram como `L` em `tests/guarda/casos/novos.txt`; a mutação dá 0 sobreviventes com as entradas novas; os casos do portão seguem com 0 errados; e a fixture que muda vai de PASSA para BLOQUEIA, com o motivo, e nenhuma vai ao contrário
+- verifica: python3 tests/guarda-segredo.test.py && python3 tests/guarda-dados.test.py && python3 tests/guarda-mutacao.test.py && python3 tests/guarda-tempo.test.py && python3 tests/guarda-usos.test.py && python3 tests/guarda-codigo-morto.test.py && sh pecas/claude/hooks/safety-net.test.sh && node pecas/opencode/plugins/safety-net.test.mjs
+- executor: pleno
+- justificativa_pleno: resta decisão de trava (como a inclusão se decide sem andar o disco e como o link se segue sem laço), e os dados e os testes mudam junto com o código que os lê
 ```
 
 ## Rollback
@@ -611,3 +638,12 @@ Nota do juiz, sem ação: `cat <modelo>.bak` passa como modelo (decisão do dono
 Rebatidos: nenhum.
 Ao dono: as três lacunas acima, que são de desenho do `segredo.py` e dos dados (T-2403 e T-2401, concluídas), e não de código da tarefa; a execução da etapa 9 espera.
 MONTAGEM: nova · o `segredo.py` só olha o disco na busca recursiva quando há opção de oculto, mas o glob positivo do `rg` (`-g`, `--iglob`) lê arquivo oculto sem ela; o `grep -R` segue link e a guarda confere só o nome do link; o nome citado dentro do `echo` de uma substituição não conta como lido · pecas/claude/hooks/guarda/segredo.py:181-193 e :252-256 · plano 161226-2, T-2403 e T-2401
+
+Emenda de 17/12/2026, depois da rodada de trava (as três lacunas): a sessão provou a família das lacunas 1 e 2 com o `rg` 15.2.0 e o `grep` GNU de verdade, numa árvore falsa fora do repositório, e achou 17 formas que leem o segredo com PASSA na guarda, uma delas comum (`rg -t sh`). A T-2414 entra na etapa 9 e fecha a família pela decisão "A busca lê o que o programa lê", e a T-2408 passa a depender dela. A lacuna 3 fica como `L`: a trava de hoje também a deixa passar, e calcular a saída de `echo` e `printf` fica de candidata à F2.
+Painel: 2 juízes, os do validador para a T-2414 · coerência e execução · trava e segurança
+coerência e execução · juiz-medio · 0 BLOQUEIA, 1 CORRIGE, 2 NOTA · não fecha
+trava e segurança · juiz-medio · 0 BLOQUEIA, 4 CORRIGE, 3 NOTA · não fecha, com LIMITE
+Aceitos (provas dos juízes, pelo `rg` e pelo `grep` de verdade em árvores falsas): o `rg -L` sem opção de oculto não lê o `.env` dentro do link de pasta, e o AC-2402 cobraria BLOQUEIA dele; o link de arquivo na linha de comando da busca (`grep -rl K cfg`, `rg -l K cfg`) lê o segredo e passa; o glob do `rg` com chaves, caixa e âncora `/` lê o segredo e passa, e o `fnmatch` do `_excluido` não casa como o `rg`; o `git grep --untracked --no-exclude-standard` lê; o limite do `rg` sem opção de oculto era maior que o escrito, porque fora de repositório git o `rg` não aplica o `.gitignore`; o `rgrep` nas tabelas do `grep` e o `git grep` pelo subcomando; o `find -exec` entre os limites; os tipos do `rg` tirados do `--type-list` (o `-t all` também lê); a árvore no AC-2400. Corrigidos na decisão, no AC-2400, no AC-2402, no ContratoDados e no contexto e no `decidir` da T-2414.
+Rebatidos: nenhum. Dispensados: o aviso escreve-sem-o-teste da T-2414, porque o `testar-saida.test.sh`, o `atualizar-caracterizacao.test.py`, o `manifesto.test.py` e o `safety-net-sobras.test.sh` leem os caminhos só como texto de lista ou de fixture falsa, e os que leem o conteúdo estão no `verifica`; a T-2408 e a T-2409, coerentes com a ordem nova.
+Para depois da etapa 9: a rodada de trava sobre o diff da T-2414, `juiz-forte` (autor no `pleno`), orçamento 12, como painel; fechamento só se ela trouxer BLOQUEIA.
+Ao dono: o LIMITE do juiz de trava: o `ag` e o `ack` não estão nas máquinas de prova, então o `ag` fica com o manual e com o veredito da guarda nos testes; o `git grep` sobre o segredo já versionado não foi conferido e fica como `L`. E uma classe nova, fora da busca: os que percorrem a pasta para copiar, empacotar, comparar ou enviar (`tar czf`, `zip -r`, `rsync -a`, `scp -r`, `cp -r`, `diff -r`, `git diff --no-index`) levam o `.env` e dão PASSA na guarda (conferido pelo `julga` sobre uma pasta com `.env`; a trava de hoje não foi conferida). Recomendação: um plano próprio logo depois da F1, com o mesmo passeio no disco da T-2414; até lá, é limite fora da F1.
