@@ -60,6 +60,11 @@ pode sair: não — o plano está proposto e nenhuma tarefa foi feita.
   - Por isso a T-2412 escreve o `segredo.py` e o `usos.py`, das T-2403 e T-2402, já concluídas, sem mudar os contratos delas: reabri-las poria a etapa delas antes da T-2404.
   - O relógio se mede com a máquina quieta: o `testar.sh` roda sozinhos, depois da fase em paralelo, os harnesses que medem relógio com teto (hoje os da guarda: tempo, entrada e segredo), e o `testar.sh` entra no `escreve` da T-2412 (emenda da etapa 6, 17/12/2026, decisão delegada ao autor).
   - O teto de 60 ms fica.
+- **O que a T-2406 precisa para ficar verde é dela** (emenda da etapa 7, 17/12/2026, decisão delegada ao autor).
+  - O teste do plugin e o `segredo.py` entram no `escreve` da T-2406, que passa a pleno: uma tarefa antes dela pararia no diff dela, que está na árvore.
+  - A guarda só soma bloqueio: a busca recursiva que chega ao segredo no disco passa a barrar, e a fixture muda com o motivo; o falso positivo se corrige no `segredo.py`.
+  - O bloqueio da guarda vai ao `safety-net.log`, como os da trava.
+  - A limpeza dos dados mortos é a T-2413, depois da trava e antes da instalação.
 
 ## Histórias
 
@@ -98,10 +103,12 @@ Verificação:
 - **Quando** o agente roda sobre cada uma uma busca recursiva que lê arquivo oculto: `grep -r`, `grep -R`, `rg --hidden`, `rg -uu`, `rg --no-ignore` ou `ag -u`
 - **Então** a busca sobre a pasta com `.env` barra, a não ser que exclua o segredo (`--exclude=.env*`, `-g '!.env*'`)
 - **E** a busca sobre a pasta sem `.env` passa, e a guarda olha o disco dentro do teto de tempo do AC-2409
+- **E** o `--include` só tira da busca o nome de segredo que não casa com glob nenhum dele, o `--exclude` só tira arquivo e o `--exclude-dir` só pasta: `--include=*.php` passa, e `--include=*.env`, `--exclude=.env --include=.env` e `--exclude-dir=.env` com o `.env` na pasta barram (no `guarda-segredo`)
 
 Verificação:
 1. `python3 tests/guarda-segredo.test.py` (a busca sobre a pasta com `.env`, e a que exclui o segredo)
 2. `python3 tests/guarda-segredo.test.py` (a busca sobre a pasta sem `.env`, dentro do tempo)
+3. `python3 tests/guarda-segredo.test.py` (o `--include`, o `--exclude` e o `--exclude-dir`)
 
 #### AC-2403 — O que a guarda não lê barra perto do segredo e segue longe dele
 
@@ -134,9 +141,9 @@ Verificação:
 #### AC-2405 — Os casos de segredo rodam de ponta a ponta nos dois runtimes
 
 - **Dado** as fixtures da trava (`pecas/claude/hooks/safety-net.fixtures.txt`), que os dois testes leem
-- **Quando** entram nelas os 13 casos do relatório e as 41 formas da matriz no host
+- **Quando** entram nelas os 13 casos do relatório e as 41 formas da matriz no host, na forma direta (as de `sh -c` ficam na matriz, que o `guarda-segredo` roda): 40 nas fixtures e a do heredoc de várias linhas como caso à parte nos dois testes
 - **Então** o `safety-net.test.sh` e o `safety-net.test.mjs` passam com eles
-- **E** os 547 casos das fixtures de hoje seguem com o mesmo veredito
+- **E** os 547 casos das fixtures de hoje seguem com o mesmo veredito, salvo a busca recursiva que chega ao segredo num disco fixo (o `{ARVORE}` ou pasta que o harness cria): essa passa a barrar, com o motivo na fixture; a busca com `--include` que não alcança nome de segredo segue passando
 
 Verificação:
 1. `sh pecas/claude/hooks/safety-net.test.sh`
@@ -180,7 +187,7 @@ Verificação:
 
 - **Dado** cada entrada das tabelas de `dados/` e cada exceção do `segredo`
 - **Quando** o teste tira uma de cada vez
-- **Então** algum caso do portão falha
+- **Então** algum caso do portão ou sonda tirada da própria entrada falha
 - **E** a saída lista as sobreviventes, que fazem o teste falhar
 
 Verificação:
@@ -312,7 +319,7 @@ Verificação:
 limite: 3
 devs: 1
 depois: 151226-ambiente-f2-repositorio-a-parte
-justificativa: 13 tarefas; o leitor, os dados, os casos e o plugin abrem em paralelo; depois vem a corrente usos, segredo, entrada, tempo e trava, com o teste de código morto e de mutação ao lado da trava; a instalação e a documentação fecham
+justificativa: 14 tarefas; o leitor, os dados, os casos e o plugin abrem em paralelo; depois vem a corrente usos, segredo, entrada, tempo e trava, com o teste de código morto e de mutação ao lado da trava; a limpeza dos dados, a instalação e a documentação fecham
 
 ### T-2400 — O leitor no pacote [concluida]
 - refs: AC-2400, AC-2403, AC-2407
@@ -385,16 +392,18 @@ justificativa: 13 tarefas; o leitor, os dados, os casos e o plugin abrem em para
 - executor: mecanico
 
 ### T-2406 — A trava chama a guarda [pendente]
-- refs: AC-2403, AC-2404, AC-2405
+- refs: AC-2402, AC-2403, AC-2404, AC-2405
 - depende: T-2404, T-2405, T-2412
-- motivo_depende: os testes da trava rodam a guarda inteira, e o segredo e o usos mudam na T-2412; na mesma etapa, eles os leriam pela metade
-- escreve: pecas/claude/hooks/safety-net.sh, pecas/claude/hooks/safety-net.fixtures.txt, pecas/claude/hooks/safety-net.test.sh
+- motivo_depende: os testes da trava rodam a guarda inteira, e o segredo e o usos mudam na T-2412; na mesma etapa, eles os leriam pela metade; e os casos do OpenCode passam pelo plugin da T-2405, que manda a pasta
+- escreve: pecas/claude/hooks/safety-net.sh, pecas/claude/hooks/safety-net.fixtures.txt, pecas/claude/hooks/safety-net.test.sh, pecas/opencode/plugins/safety-net.test.mjs, pecas/claude/hooks/guarda/segredo.py, tests/guarda-segredo.test.py
 - possui: -
-- le: ContratoEntrada, JsonComPasta, CasosDoPortao
-- contexto: pecas/claude/hooks/safety-net.sh:130-133 (sem python3 barra) e o ponto em que a ferramenta Bash começa a ser conferida; pecas/claude/hooks/safety-net.test.sh:23 (as fixtures); tests/guarda/casos/relatorio.txt e as 41 formas da matriz no host (tests/guarda/casos/matriz.txt) para as fixtures novas
-- prova: ANTES, o `cat .env` dentro de `docker exec` passa; DEPOIS, a guarda roda antes das checagens de hoje só para o Bash, barra com a mensagem dela e sai 2, os 13 casos do relatório e as 41 formas da matriz no host entram nas fixtures, convertidos de `B`/`P` para `BLOQUEIA`/`PASSA`, e passam nos dois testes, os 547 casos de hoje seguem com o mesmo veredito, e a trava chama a guarda com `python3 -I -B .claude/hooks/guarda/guarda.py`, e a guarda que sai com outro código (um módulo que não importa) ou que falta faz a trava sair 2
-- verifica: sh pecas/claude/hooks/safety-net.test.sh && node pecas/opencode/plugins/safety-net.test.mjs
-- executor: mecanico
+- le: ContratoEntrada, CasosDoPortao
+- contexto: pecas/claude/hooks/safety-net.sh:130-133 (sem python3 barra) e o ponto em que a ferramenta Bash começa a ser conferida; pecas/claude/hooks/safety-net.test.sh:23 (as fixtures); tests/guarda/casos/relatorio.txt e as 41 formas da matriz no host (tests/guarda/casos/matriz.txt) para as fixtures novas, na forma direta; da emenda da etapa 7 (17/12/2026): o diff desta tarefa está na árvore, sem commit, com o `safety-net.test.sh` em 843 ok e 198 falhas e o `.mjs` em 647 ok e 12 falhas; as cópias da trava nos testes não levam a pasta da guarda (`safety-net.test.mjs:339-365`, e no `.sh` o `mk_copia`, os `conf-*`, o `semlista`, o `pelo link` e o `kit`); cinco fixtures de busca recursiva viram BLOQUEIA, e a do `grep -rn X {ARVORE} --include=*.php` só lê `.php`; o `.mjs` e o `segredo.py` entram aqui sem mudar o JsonComPasta nem o ContratoSegredo (a decisão "O que a T-2406 precisa para ficar verde é dela"); quatro das cinco fixtures usam caminho relativo (`safety-net.fixtures.txt:238`, `:426`, `:452` e `:657`); o `safety-net.test.sh` passa de 120 s, e o worker o roda com `timeout` alto; o `.claude/hooks` local é link da pasta inteira e acha a guarda
+- decidir: trava: como o `segredo.py` separa o glob de arquivo (`--exclude`) do de pasta (`--exclude-dir`), que hoje dividem a mesma lista (`segredo.py:109-125` e `:192-214`), e aplica a regra do `--include`: ele só tira da busca o nome de segredo que não casa com glob nenhum dele, pelo nome do arquivo achado, e quando `--include` e `--exclude` casam o mesmo nome vale o pior caso, que barra, também na forma com valor separado (`--include *.php`) e no `-g`/`--glob` do `rg`; se cada uma das outras quatro buscas que viram BLOQUEIA chega ao segredo num disco fixo (acerto da guarda: a fixture muda, com o motivo) ou é falso positivo (correção no `segredo.py`, com caso no `guarda-segredo`); e se as cópias da trava nos testes ganham a pasta da guarda ou a trava confere a configuração antes de exigir a guarda
+- prova: ANTES, o `cat .env` dentro de `docker exec` passa, e o `grep -rn X {ARVORE} --include=*.php` barra na guarda, que ignora o `--include`; DEPOIS, a guarda roda antes das checagens de hoje só para o Bash, barra com a mensagem dela e sai 2, os 13 casos do relatório e 40 das 41 formas da matriz, na forma direta no host, entram nas fixtures, a do heredoc de várias linhas entra como caso à parte nos dois testes (o `.sh` e o `.mjs`), convertidos de `B`/`P` para `BLOQUEIA`/`PASSA`, e passam nos dois testes, os 547 casos de hoje seguem com o mesmo veredito, salvo cada busca recursiva que chega ao segredo num disco fixo (o `{ARVORE}` ou pasta que o harness cria, nunca o `cwd` de quem roda) e passa a BLOQUEIA com o motivo na fixture, com as que mudam listadas por nome no retorno; no `guarda-segredo`, barram `--include=*.env`, `--include=.env*`, `--include=*`, `--exclude=.env --include=.env`, `--exclude-dir=.env` com o `.env` na pasta e `--exclude=src2` com `src2/.env`, e passam `--include=*.php` e `--include *.php`; as cópias da trava nos dois testes acham a guarda; o bloqueio da guarda, a guarda que falha e a que falta vão ao `safety-net.log` no formato da `block` da trava, com o motivo, e o teste confere o log; uma chamada pela trava do `.claude/` local desta máquina acha a guarda, e a trava chama a guarda com `python3 -I -B .claude/hooks/guarda/guarda.py`, e a guarda que sai com outro código (um módulo que não importa) ou que falta faz a trava sair 2
+- verifica: sh -n pecas/claude/hooks/safety-net.sh && sh pecas/claude/hooks/safety-net.test.sh && node pecas/opencode/plugins/safety-net.test.mjs && python3 tests/guarda-segredo.test.py
+- executor: pleno
+- justificativa_pleno: o teste do plugin, o segredo e o teste dele entram nesta tarefa porque é nela que a trava roda a guarda nos casos de hoje, e o diff dela está na árvore: numa tarefa antes dela, a etapa pararia nesse diff; ao lado, na mesma etapa, os testes da trava leriam o segredo pela metade
 
 ### T-2407 — O teto, o código morto e a mutação [concluida]
 - refs: AC-2407, AC-2408
@@ -411,8 +420,8 @@ justificativa: 13 tarefas; o leitor, os dados, os casos e o plugin abrem em para
 
 ### T-2408 — A instalação e a atualização [pendente]
 - refs: AC-2410
-- depende: T-2406
-- motivo_depende: o teste de instalação confere que o safety-net.sh instalado chama a guarda
+- depende: T-2406, T-2413
+- motivo_depende: o teste de instalação confere que o safety-net.sh instalado chama a guarda, e instala os dados já sem entrada morta (T-2413); na mesma etapa, ele os leria pela metade
 - escreve: maquina.json, tests/instalacao.test.sh, tests/manifesto.test.py
 - possui: -
 - le: -
@@ -467,6 +476,20 @@ justificativa: 13 tarefas; o leitor, os dados, os casos e o plugin abrem em para
 - verifica: python3 tests/guarda-tempo.test.py && python3 tests/guarda-tempo.test.py && python3 tests/guarda-tempo.test.py && python3 tests/guarda-segredo.test.py && python3 tests/guarda-usos.test.py && python3 tests/guarda-entrada.test.py && sh tests/testar-saida.test.sh
 - executor: pleno
 - justificativa_pleno: o `testar.sh` e o teste dele entram nesta tarefa porque o tempo dela só se prova com os harnesses de relógio rodando sozinhos, e o diff dela já está na árvore: numa tarefa antes dela, a etapa pararia nesse diff; numa tarefa ao lado, na mesma etapa, a carga de um worker derrubaria o relógio do outro
+
+### T-2413 — Os dados sem entrada morta [pendente]
+- refs: AC-2407, AC-2408
+- depende: T-2406, T-2407
+- motivo_depende: os testes da trava rodam a guarda com os dados, e na mesma etapa os leriam pela metade; a lista EQUIVALENTES que esta tarefa esvazia é da mutação da T-2407
+- escreve: pecas/claude/hooks/guarda/dados/programas.json, pecas/claude/hooks/guarda/dados/segredos.json, tests/guarda-mutacao.test.py, tests/guarda-dados.test.py, tests/guarda-segredo.test.py, testar.sh
+- possui: -
+- le: -
+- contexto: as 12 entradas equivalentes da mutação da T-2407 (a lista EQUIVALENTES de `tests/guarda-mutacao.test.py`): `type`, `which` e `whereis` em `recebe_texto` e em `so_procura`; `pnpm exec` e `yarn exec` em `lancadores`; `[[` em `so_olha.programas`, que nunca chega ao usos; `carrega.curtas.tree`; e o modelo do nome do segredo com sufixo curinga; a decisão "Sem código morto e sem chave de desligar"; a tarefa escreve os dados da T-2401 sem mudar o ContratoDados; a mutação leva 11 s e vai à lista LONGOS do `testar.sh`, não à dos testes de relógio
+- decidir: trava: qual entrada sai por ser coberta por outra e qual fica com sonda ou caso que a mate, sobretudo o modelo do nome do segredo, cuja saída não pode deixar nome nenhum passar (antes de tirar o `.env.*`, o `segredo.julga` com e sem ele numa bateria de nomes, `.env.local`, `.env.local.example`, `a.env`, `.env.`, `.env*` e `.env.l*`, em `cat`, `cp`, `tee` e `python -c`, dá divergência zero; o `curinga()` só olha o `sem_glob`, que não tem o `.env.*`)
+- prova: ANTES, a mutação lista 12 equivalentes; DEPOIS, cada uma sai dos dados ou ganha sonda ou caso que a mate, a lista EQUIVALENTES fica vazia e sai do teste, a mutação dá 0 sobreviventes, a bateria de nomes entra no `guarda-segredo` e barra inteira, os casos do portão e as fixtures da trava seguem com o mesmo veredito, e o teste da mutação está na LONGOS do `testar.sh`
+- verifica: python3 tests/guarda-mutacao.test.py && python3 tests/guarda-dados.test.py && python3 tests/guarda-segredo.test.py && python3 tests/guarda-usos.test.py && python3 tests/guarda-codigo-morto.test.py && sh tests/testar-saida.test.sh && sh pecas/claude/hooks/safety-net.test.sh
+- executor: pleno
+- justificativa_pleno: o teste do segredo entra porque a bateria de nomes que prova a saída do `.env.*` mora nele; o resto do `escreve` são os dados, os dois testes que os leem pela chave e a linha da LONGOS, sem repetição que vá ao `mecanico`
 ```
 
 ## Rollback
@@ -555,3 +578,12 @@ trava e segurança · juiz-medio · 0 BLOQUEIA, 2 CORRIGE, 3 NOTA · não fecha
 Aceitos (provas dos juízes, por arquivo:linha): o `tests/guarda-segredo.test.py` é o terceiro harness com teto de 60 ms (`:33` e `:195-203`), e a varredura por relógio com teto entra no `decidir`, com o `safety-net.test.sh:900` (2 s) fora e o motivo; o plano commitado antes de retomar, porque a etapa para em arquivo sujo fora do `escreve` (`etapa.md:31-35`), e o commit leva junto o comunicado C-171226-0850; o `sh testar.sh` só no portão da etapa, fora do `verifica`; os casos observáveis do `testar-saida` (vermelho, sinal, sem sobreposição, contagem e mutação) e o nome inexistente na lista dando erro.
 Rebatidos: nenhum. Dispensados: os hooks do git não rodam o `testar.sh`, e quem barra é a regra da etapa e o CI, fora desta emenda; o aviso `escreve-sem-o-teste` da T-2412, que só acha o `testar.sh` em comentário, no workflow e na lista da raiz.
 Ao dono: a `desenv` local está à frente da `origin` sem envio, e o CI ainda não rodou a guarda; o tempo nas células do macOS e do Python 3.8 aparece no primeiro envio.
+
+Emenda de 17/12/2026, na etapa 7 (o C-171226-0943 e a variante b): a T-2406 passa a pleno e escreve também o teste do plugin, o `segredo.py` e o teste dele, porque uma tarefa antes dela pararia no diff dela; a T-2413 limpa as 12 entradas equivalentes dos dados antes da instalação; o AC-2405 aceita a fixture de busca que chega ao segredo num disco fixo, e o AC-2408, a sonda tirada da própria entrada. Respostas à etapa: a forma do heredoc entra como caso à parte nos dois testes; "no host" é a forma direta, e as de `sh -c` ficam na matriz, que o `guarda-segredo` roda; o `sh -n` entra no `verifica`; o bloqueio da guarda vai ao `safety-net.log`.
+Painel: 2 juízes, os do validador para a T-2406 e a T-2413 · coerência e execução · trava e segurança
+coerência e execução · juiz-medio · 0 BLOQUEIA, 4 CORRIGE, 2 NOTA · não fecha
+trava e segurança · juiz-medio · 0 BLOQUEIA, 5 CORRIGE, 1 NOTA · não fecha, com LIMITE
+Aceitos (provas dos juízes, pelos comandos e linhas deles): o `--exclude` e o `--exclude-dir` dividem o mesmo glob no `segredo.py` (`:109-125` e `:192-214`), e `--exclude-dir=.env` deixa ler o `.env`, furo de hoje que a T-2406 fecha; a regra do `--include`, com os casos que barram e os que passam, no `decidir`, na `prova` e no AC-2402; a fixture de busca recursiva com disco fixo, nunca o `cwd`, e as que mudam listadas por nome; o caso do heredoc também no `.mjs`; o log também para a guarda que falha ou falta, com o teste conferindo; a bateria de nomes antes de tirar o `.env.*`, no `guarda-segredo`; o `verifica` da T-2413 com os testes dos usos, do código morto e do `testar-saida`; o `timeout` alto para o `safety-net.test.sh`.
+Rebatidos: nenhum. Dispensados: a trava conferir a configuração antes de exigir a guarda, que o plano deixa ao executor; a MONTAGEM por tirar o `JsonComPasta` do `le`, porque a T-2406 só edita as cópias de teste do plugin e não muda o contrato, como o `segredo.py` na T-2412.
+LIMITE (trava): as cinco fixtures por execução, o `.mjs`, o instalador e a bateria do `.env.*` ficaram sem conferir no juiz e viram prova das tarefas (as fixtures por nome na T-2406, a bateria na T-2413).
+MONTAGEM (do juiz de trava): o furo do `--exclude-dir` no `segredo.py` não aparecia no `decidir` da T-2406; corrigido nesta emenda.
