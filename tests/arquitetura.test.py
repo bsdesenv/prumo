@@ -5,7 +5,8 @@ Seis regras, lidas pelo AST e pela contagem de linhas, sem importar nada do kit:
   1. o nucleo/ só importa o nucleo/ e a biblioteca padrão;
   2. o nucleo/ não toca o disco nem a tela (open, print, input, subprocess, os além de os.sep e
      das funções de caminho que só calculam, sys.stdin/stdout/stderr);
-  3. nenhum módulo do instalador/ nem entrada da raiz passa de 600 linhas, salvo os da LISTA datada;
+  3. nenhum módulo do instalador/, da guarda (pecas/claude/hooks/guarda/, inclusive o leitor/) nem entrada da
+     raiz passa de 600 linhas, salvo os da LISTA datada;
   4. a LISTA só encolhe: arquivo dela com 600 linhas ou menos reprova, e entrada com data depois de
      04/12/2026 também;
   5. módulo de camada (nucleo/, borda/, tela/) abre com docstring que não cita plano;
@@ -32,6 +33,7 @@ FALHAS = []
 TETO = 600
 DATA_LIMITE = date(2026, 12, 4)
 CAMADAS = ("nucleo", "borda", "tela")
+GUARDA = "pecas/claude/hooks/guarda"
 
 # A lista datada: o que ainda passa de 600 linhas. Só encolhe: sai quando o arquivo chega a 600 linhas
 # ou menos, e nada entra com data depois de DATA_LIMITE. Cada entrada: caminho (a partir da raiz do
@@ -123,10 +125,10 @@ def modulos_da_camada(raiz, camada):
 
 
 def arquivos_do_teto(raiz):
-    """As entradas da raiz (*.py) e todos os módulos do instalador/."""
+    """As entradas da raiz (*.py), todos os módulos do instalador/ e todo .py do pacote da guarda."""
     achados = sorted(n for n in os.listdir(raiz)
                      if n.endswith(".py") and os.path.isfile(os.path.join(raiz, n)))
-    return achados + py_sob(raiz, "instalador")
+    return achados + py_sob(raiz, "instalador") + py_sob(raiz, GUARDA)
 
 
 def ler(raiz, caminho):
@@ -274,7 +276,7 @@ def regra_es(raiz):
 
 
 def regra_teto(raiz, lista):
-    """3. Nenhum módulo do instalador/ nem entrada da raiz passa de 600 linhas, salvo os da lista."""
+    """3. Nenhum módulo do instalador/, da guarda nem entrada da raiz passa de 600 linhas, salvo os da lista."""
     na_lista = set(e[0] for e in lista)
     violacoes = []
     for caminho in arquivos_do_teto(raiz):
@@ -384,7 +386,7 @@ REGRAS = {
 TITULOS = {
     1: "o nucleo só importa o nucleo e a biblioteca padrão",
     2: "o nucleo não toca o disco nem a tela",
-    3: "nenhum módulo passa de %d linhas, salvo a lista datada" % TETO,
+    3: "nenhum módulo do instalador/ nem da guarda passa de %d linhas, salvo a lista datada" % TETO,
     4: "a lista datada só encolhe",
     5: "módulo de camada abre com docstring que não cita plano",
     6: "a borda não importa a tela, e a tela importa da borda só o instalador.borda.fonte",
@@ -420,8 +422,10 @@ LINHA_BASE = "    base = os.path.join(a, b)\n"
 
 
 def copiar_arvore(destino):
-    """O instalador/ e os .py da raiz, sem o que o Python gera."""
+    """O instalador/, o pacote da guarda e os .py da raiz, sem o que o Python gera."""
     shutil.copytree(os.path.join(AQUI, "instalador"), os.path.join(destino, "instalador"),
+                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    shutil.copytree(os.path.join(AQUI, *GUARDA.split("/")), os.path.join(destino, *GUARDA.split("/")),
                     ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     for nome in os.listdir(AQUI):
         if nome.endswith(".py") and os.path.isfile(os.path.join(AQUI, nome)):
@@ -595,6 +599,12 @@ def main():
             [("criar", "novo.py", "#\n" * (TETO + 1))], "novo.py")
     mutante(3, "módulo de camada que passa de 600 linhas",
             [("acrescentar", SEMENTE, "#\n" * TETO)], SEMENTE)
+    mutante(3, "módulo da guarda que passa de 600 linhas",
+            [("acrescentar", GUARDA + "/segredo.py", "#\n" * TETO)], GUARDA + "/segredo.py")
+    mutante(3, "módulo do leitor/ da guarda que passa de 600 linhas",
+            [("acrescentar", GUARDA + "/leitor/lexico.py", "#\n" * TETO)], GUARDA + "/leitor/lexico.py")
+    controle(3, "módulo da guarda com exatamente 600 linhas passa",
+             [("criar", GUARDA + "/seiscentas.py", "#\n" * TETO)])
     mutante(3, "arquivo da lista tirado dela", [], "instalar.py", lista_troca=("sem", "instalar.py"))
     controle(3, "módulo com exatamente 600 linhas passa",
              [("criar", "instalador/seiscentas.py", "#\n" * TETO)])
