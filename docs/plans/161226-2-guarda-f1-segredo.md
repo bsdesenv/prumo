@@ -60,6 +60,11 @@ pode sair: não — o CI do macOS está vermelho pelo teto de tempo do AC-2409, 
   - Por isso a T-2412 escreve o `segredo.py` e o `usos.py`, das T-2403 e T-2402, já concluídas, sem mudar os contratos delas: reabri-las poria a etapa delas antes da T-2404.
   - O relógio se mede com a máquina quieta: o `testar.sh` roda sozinhos, depois da fase em paralelo, os harnesses que medem relógio com teto (hoje os da guarda: tempo, entrada e segredo), e o `testar.sh` entra no `escreve` da T-2412 (emenda da etapa 6, 17/12/2026, decisão delegada ao autor).
   - O teto de 60 ms fica.
+  - Substituído em 18/12/2026 pela decisão "O tempo se mede contra o Python vazio": o teto absoluto saiu.
+- **O tempo se mede contra o Python vazio** (emenda de 18/12/2026, decisão do dono, T-2415).
+  - O relógio absoluto depende da máquina: no 5f7c75c (rodada 50342319715), o Linux com 3.8 e com 3.12 e o macOS reprovaram, no Linux de 61,8 a 77,4 ms. O AC-2409 passa a medir a razão entre a guarda e o `python3 -I -B -c pass`, na mesma rodada.
+  - O LIMITE de entradas sobe a 100.000: com 20.000, a busca recursiva barrava em projeto que a 1.6.2 deixava passar.
+  - Só o `tests/guarda-tempo.test.py` mede o tempo contra o AC, e é o único em `SERIAIS`. O relógio do `tests/guarda-segredo.test.py` só pega explosão.
 - **O que a T-2406 precisa para ficar verde é dela** (emenda da etapa 7, 17/12/2026, decisão delegada ao autor).
   - O teste do plugin e o `segredo.py` entram no `escreve` da T-2406, que passa a pleno: uma tarefa antes dela pararia no diff dela, que está na árvore.
   - A guarda só soma bloqueio: a busca recursiva que chega ao segredo no disco passa a barrar, e a fixture muda com o motivo; o falso positivo se corrige no `segredo.py`.
@@ -115,19 +120,23 @@ Verificação:
 - **Dado** uma pasta com um `.env` e outra sem
 - **Quando** o agente roda sobre cada uma uma busca recursiva que lê arquivo oculto: `grep -r`, `grep -R`, `rg --hidden`, `rg -.`, `rg -uu`, `rg --no-ignore`, `ag -u`, `ag --hidden`, o `rg` com glob ou tipo que inclui o segredo (`-g '*'`, `--iglob`, `-t sh`, `-t all`, `--type-add`), a recursão do grep em outra forma (`grep -d recurse`, `egrep -r`, `fgrep -r`, `rgrep`) ou o `git grep` que lê fora do índice (`--no-index`, `--no-exclude-standard`)
 - **Então** a busca sobre a pasta com `.env` barra, a não ser que exclua o segredo (`--exclude=.env*`, `-g '!.env*'`)
-- **E** a busca sobre a pasta sem `.env` passa, e a guarda olha o disco dentro do teto de tempo do AC-2409
+- **E** a busca sobre a pasta sem `.env` passa, e a guarda olha o disco dentro do múltiplo de tempo do AC-2409
+- **E** numa pasta de 30 mil entradas sem segredo, `grep -rn x . --include=*.php` passa, como na 1.6.2
+- **E** a mensagem de pasta grande demais sugere pasta menor ou `--exclude-dir=node_modules` (no `rg`, a forma equivalente), e o comando que segue a sugestão é julgado sem a pasta excluída
 - **E** o `--include` só tira da busca o nome de segredo que não casa com glob nenhum dele, o `--exclude` só tira arquivo e o `--exclude-dir` só pasta: `--include=*.php` passa, e `--include=*.env`, `--exclude=.env --include=.env` e `--exclude-dir=.env` com o `.env` na pasta barram (no `guarda-segredo`)
 - **E** o link vale pelo alvo: o argumento da busca que é link (`grep -r K cfg`, `rg K cfg`, com o `cfg` apontando para o `.env`) barra, como o `cat cfg`; no passeio, a busca que segue link (`grep -R`, `rg -L`, `ag -f`) barra quando o link de arquivo leva ao segredo ou o link de pasta leva a um segredo que ela lê (o oculto só com a opção de oculto: `rg -L --hidden` barra, e o `rg -L` sem ela passa); a que não segue (`grep -r`, o `rg` sem `-L`) passa sobre o link achado no passeio; e o laço de link não faz a guarda barrar por pasta grande
 - **E** o glob do `rg` casa com chaves e caixa (`--iglob`, `--glob-case-insensitive`): `rg -g '*.{php,env}'`, `rg --iglob '.ENV'` e `rg -g '{.env,x}'` barram, e, sem opção de oculto, `rg -g '*' -g '!.env'` passa numa pasta só com o `.env`, porque a exclusão que casa o segredo o tira em qualquer ordem; a ordem dos globs que devolve o segredo sem opção de oculto (`rg -g '!.env' -g '*'`, `rg -g '!{.env,x}' -g '*'`), a âncora `/` (`rg -g '/a/.env'`), o `git grep --untracked` sozinho e o link lido atrás de `ssh` ou `sudo` ficam como limite `L`, fora deste AC; a inclusão que não alcança nome de segredo (`rg -g '*.php'`, `rg -g '*.{ts,tsx}'`, `rg -t php`) passa sem olhar o disco, e o glob que a guarda não sabe casar anda o disco
-- **E** a opção de oculto (`--hidden`, `-.`, `-uu`, `--unrestricted` repetido, `--no-ignore`) faz o passeio ser o do HEAD, e a inclusão que casa o segredo vence a exclusão do mesmo nome: `rg --hidden -g '*.php' K` barra sobre a pasta grande (41.002 entradas na prova do juiz) e passa sobre a pasta só com o `.env`; `rg --hidden -g '!.env' -g '*' K .` sobre a pasta só com o `.env` barra; e a opção repetida (`--unrestricted --unrestricted`) conta dobrada
+- **E** a opção de oculto (`--hidden`, `-.`, `-uu`, `--unrestricted` repetido, `--no-ignore`) faz o passeio ser o do HEAD, e a inclusão que casa o segredo vence a exclusão do mesmo nome: `rg --hidden -g '*.php' K` barra sobre a pasta acima do limite e passa sobre a pasta só com o `.env`; `rg --hidden -g '!.env' -g '*' K .` sobre a pasta só com o `.env` barra; e a opção repetida (`--unrestricted --unrestricted`) conta dobrada
 
 Verificação:
 1. `python3 tests/guarda-segredo.test.py` (a busca sobre a pasta com `.env`, e a que exclui o segredo)
-2. `python3 tests/guarda-segredo.test.py` (a busca sobre a pasta sem `.env`, dentro do tempo)
+2. `python3 tests/guarda-tempo.test.py` (a busca sobre a pasta sem `.env`, dentro do múltiplo do AC-2409)
 3. `python3 tests/guarda-segredo.test.py` (o `--include`, o `--exclude` e o `--exclude-dir`)
 4. `python3 tests/guarda-segredo.test.py` (o link na linha de comando e no passeio, com e sem a opção que segue link e a de oculto, e o laço)
 5. `python3 tests/guarda-segredo.test.py` (o dialeto do glob do `rg`, com chaves e caixa, a inclusão que não alcança o segredo sem olhar o disco, e a exclusão que casa o segredo em qualquer ordem)
-6. `python3 tests/guarda-segredo.test.py` (a opção de oculto: `rg --hidden -g '*.php' K` sobre a pasta com `.env` barra, e a pasta sem `.env` passa)
+6. `python3 tests/guarda-segredo.test.py` (a opção de oculto: `rg --hidden -g '*.php' K` barra sobre a pasta acima do limite e passa sobre a pasta só com o `.env`)
+7. `python3 tests/guarda-segredo.test.py` (as 30 mil entradas sem segredo)
+8. `python3 tests/guarda-segredo.test.py` (a mensagem de pasta grande e o comando que a segue)
 
 #### AC-2403 — O que a guarda não lê barra perto do segredo e segue longe dele
 
@@ -162,7 +171,7 @@ Verificação:
 - **Dado** as fixtures da trava (`pecas/claude/hooks/safety-net.fixtures.txt`), que os dois testes leem
 - **Quando** entram nelas os 13 casos do relatório e as 41 formas da matriz no host, na forma direta (as de `sh -c` ficam na matriz, que o `guarda-segredo` roda): 40 nas fixtures e a do heredoc de várias linhas como caso à parte nos dois testes
 - **Então** o `safety-net.test.sh` e o `safety-net.test.mjs` passam com eles
-- **E** os 547 casos das fixtures de hoje seguem com o mesmo veredito, salvo a busca recursiva que chega ao segredo num disco fixo (o `{ARVORE}` ou pasta que o harness cria): essa passa a barrar, com o motivo na fixture; a busca com `--include` que não alcança nome de segredo segue passando
+- **E** os 547 casos das fixtures de hoje seguem com o mesmo veredito, salvo a busca recursiva que chega ao segredo num disco fixo (o `{ARVORE}` ou pasta que o harness cria): essa passa a barrar, com o motivo na fixture; a busca com `--include` que não alcança nome de segredo segue passando. A outra exceção é o `cd {REPO} && git grep --no-index -n X -- ':!.env'`, que vai de PASSA a BLOQUEIA: depois do `cd` a pasta é desconhecida, e o `:!` não tira nada
 
 Verificação:
 1. `sh pecas/claude/hooks/safety-net.test.sh`
@@ -216,13 +225,17 @@ Verificação:
 #### AC-2409 — O tempo
 
 - **Dado** os três comandos de tempo do protótipo e uma pasta de prova com 10 mil arquivos
-- **Quando** cada um passa pela guarda como processo, 20 vezes, e o `grep -r SENHA .` roda na pasta de prova, com um `.env` lá dentro e sem ele
-- **Então** a mediana dos três comandos fica abaixo de 60 ms
-- **E** a mediana do `grep -r` na pasta de 10 mil arquivos fica abaixo de 60 ms, barrando com o `.env` e passando sem ele
+- **Quando** cada um passa pela guarda como processo, 20 vezes, alternado na mesma rodada com o Python vazio (`python3 -I -B -c pass`), e o `grep -r SENHA .` roda na pasta de prova, com um `.env` lá dentro e sem ele
+- **Então** a mediana de cada um dos três comandos fica até 6x a mediana do Python vazio, em todas as células do CI
+- **E** a mediana do `grep -r` na pasta de 10 mil arquivos fica até 6x a do Python vazio, barrando com o `.env` e passando sem ele
+- **E** o teste imprime, para cada caso, os ms e a razão
+- **E** célula que passa de 6x não muda o número: as medidas voltam ao dono
 
 Verificação:
-1. `python3 tests/guarda-entrada.test.py` (o caso do tempo)
+1. `python3 tests/guarda-tempo.test.py` (os três comandos)
 2. `python3 tests/guarda-tempo.test.py` (a busca recursiva em 10 mil arquivos)
+3. `python3 tests/guarda-tempo.test.py` (os ms e a razão impressos)
+4. `python3 tests/guarda-tempo.test.py` (o teto de 6x no teste, que não muda para uma célula passar)
 
 #### AC-2412 — O protótipo sai
 
@@ -272,7 +285,7 @@ Verificação:
 
 Verificação:
 1. `python3 tests/doc-comandos.test.py` (a DOCUMENTACAO.md)
-2. `git diff --stat -- README.md` (o README só muda se a primeira leitura precisar)
+2. `git log --oneline c734214..HEAD -- README.md` sai vazio (o README só muda se a primeira leitura precisar)
 3. `node -p "require('./package.json').version"` segue em 1.6.2, e o topo do CHANGELOG.md é `## Não lançado`, com a guarda
 
 #### AC-2414 — O pacote cabe no teto
@@ -328,7 +341,7 @@ Verificação:
 | ID | Suposição | Status | Resolução |
 |---|---|---|---|
 | S-2400 | O leitor do protótipo roda no Python 3.8 (a máquina de prova só tem o 3.12) | aberta | o CI na célula 3.8 (Fecho, item 2) |
-| S-2401 | Olhar o disco na busca recursiva cabe nos 60 ms numa pasta grande | aberta | o caso de tempo do AC-2409, com uma pasta de 10 mil arquivos; em 17/12/2026, sem otimizar, de 57,9 a 62,9 ms, e a T-2412 corta o percurso e o import |
+| S-2401 | Olhar o disco na busca recursiva cabe nos 60 ms numa pasta grande | substituída | em 18/12/2026 o teto absoluto saiu do AC-2409, que mede a razão contra o Python vazio (T-2415) |
 
 ## Perguntas em aberto
 
@@ -340,7 +353,7 @@ Verificação:
 limite: 3
 devs: 1
 depois: 151226-ambiente-f2-repositorio-a-parte
-justificativa: 15 tarefas; o leitor, os dados, os casos e o plugin abrem em paralelo; depois vem a corrente usos, segredo, entrada, tempo e trava, com o teste de código morto e de mutação ao lado da trava; a trava entra junto com a instalação que leva a guarda; a limpeza dos dados, a busca que lê o que o programa lê (da rodada de trava), a prova da atualização pelo pacote e a documentação fecham
+justificativa: 16 tarefas; o leitor, os dados, os casos e o plugin abrem em paralelo; depois vem a corrente usos, segredo, entrada, tempo e trava, com o teste de código morto e de mutação ao lado da trava; a trava entra junto com a instalação que leva a guarda; a limpeza dos dados, a busca que lê o que o programa lê (da rodada de trava), a prova da atualização pelo pacote e a documentação fecham; a T-2415 é a emenda do fecho (o tempo relativo e o LIMITE)
 
 ### T-2400 — O leitor no pacote [concluida]
 - refs: AC-2400, AC-2403, AC-2407
@@ -525,6 +538,20 @@ justificativa: 15 tarefas; o leitor, os dados, os casos e o plugin abrem em para
 - verifica: python3 tests/guarda-segredo.test.py && python3 tests/guarda-dados.test.py && python3 tests/guarda-mutacao.test.py && python3 tests/guarda-tempo.test.py && python3 tests/guarda-usos.test.py && python3 tests/guarda-codigo-morto.test.py && sh pecas/claude/hooks/safety-net.test.sh && node pecas/opencode/plugins/safety-net.test.mjs
 - executor: pleno
 - justificativa_pleno: resta decisão de trava (como a inclusão se decide sem andar o disco e como o link se segue sem laço), e os dados e os testes mudam junto com o código que os lê
+
+### T-2415 — O tempo relativo e o limite de 100 mil [pendente]
+- refs: AC-2402, AC-2405, AC-2409
+- depende: T-2414, T-2409
+- motivo_depende: muda o segredo, que a T-2414 escreveu por último, e a documentação, que é da T-2409
+- escreve: pecas/claude/hooks/guarda/segredo.py, pecas/claude/hooks/guarda/dados/programas.json, tests/guarda-tempo.test.py, tests/guarda-entrada.test.py, tests/guarda-segredo.test.py, tests/guarda-mutacao.test.py, tests/guarda-dados.test.py, testar.sh, tests/testar-saida.test.sh, docs/DOCUMENTACAO.md, CHANGELOG.md
+- possui: -
+- le: -
+- contexto: a decisão "O tempo se mede contra o Python vazio", o AC-2409 e o AC-2402; `segredo.py:37` (o LIMITE e o comentário com o teto antigo), `:439` e `:519` (onde o limite se conta) e `:494-498` (a mensagem de pasta grande, com o `--exclude=.env*`, que não resolve acima do limite); `tests/guarda-tempo.test.py:26` (o TETO_MS), `:78-95` (os casos perto do limite) e `:96-102` (os 250 curingas), que saem, porque o limite por comando já se prova no `tests/guarda-segredo.test.py:511-529` com o LIMITE baixo; `tests/guarda-entrada.test.py:29` e `:166-175` (o TETO_MS e os três comandos de tempo), que vão ao guarda-tempo; `tests/guarda-segredo.test.py:33` (o TEMPO), `:265-275` e `:316` (a conta presa aos 60 ms); `testar.sh:53-65` (o comentário e as listas SERIAIS e LONGOS) e `tests/testar-saida.test.sh:6` e `:35` (os harnesses de relógio que ele monta)
+- decidir: trava: a forma do `rg` equivalente ao `--exclude-dir=node_modules` que a guarda de fato honra sem andar a pasta excluída, conferida com o `rg` de verdade, e como a mensagem escolhe a forma pelo programa; e como a mutação prova que o relógio de 1 s pega explosão, num subprocesso com timeout
+- prova: ANTES, o teto é de 60 ms absolutos, o LIMITE é 20.000, só o `tests/guarda-segredo.test.py`, o `guarda-entrada` e o `guarda-tempo` juntos rodam em SERIAIS, e a mensagem de pasta grande sugere `--exclude=.env*`; DEPOIS, o `guarda-tempo` mede, em 20 chamadas alternadas com o `python3 -I -B -c pass` na mesma rodada, os três comandos e o `grep -r` em 10 mil arquivos com e sem `.env`, imprime ms e razão e falha acima de 6x; o LIMITE é 100.000; os casos perto do limite e o dos 250 curingas saíram; o `guarda-entrada` não mede tempo; só o `guarda-tempo` está em SERIAIS; o TEMPO do `guarda-segredo` é 1 s, e a mutação prova, num subprocesso com timeout, que a explosão o derruba; 30 mil entradas sem segredo com `grep -rn x . --include=*.php` passam; a mensagem de pasta grande sugere pasta menor ou `--exclude-dir=node_modules` (no `rg`, a forma conferida), e o teste roda o comando que a segue; nenhuma sobra do teto antigo em código, comentário ou documentação (`docs/DOCUMENTACAO.md`, `CHANGELOG.md` sob `## Não lançado`); os demais casos seguem com o mesmo veredito
+- verifica: python3 tests/guarda-tempo.test.py && python3 tests/guarda-segredo.test.py && python3 tests/guarda-entrada.test.py && python3 tests/guarda-mutacao.test.py && python3 tests/guarda-dados.test.py && sh tests/testar-saida.test.sh && sh pecas/claude/hooks/safety-net.test.sh && python3 tests/doc-comandos.test.py
+- executor: pleno
+- justificativa_pleno: resta decisão de trava (a forma do `rg` e a prova por mutação), e o limite, a mensagem e os testes que os medem mudam juntos
 ```
 
 ## Rollback
@@ -695,3 +722,13 @@ Dispensados do juiz: o `git grep` sem `--no-index` sobre segredo versionado à f
 Para depois, de propósito: a NOTA 6 (`COM_VALOR*` e `VALOR_SEPARADO` são dado de programa no código; mover para a `busca` do programas.json pede chaves novas em 7 programas, validação no dados.py e sonda de mutação por entrada), no corpo do commit 31b974b.
 Ao dono: o veredito "não fecha" do juiz de fechamento, sem segunda rodada, como manda o juiz.md; a decisão de fechar a T-2414 sobre o veredito é do dono. LIMITE do juiz: o `ag` não está instalado, e ele não rodou o `sh testar.sh` (o executor rodou: 131 harnesses verdes, rc=0, depois do commit 31b974b).
 Decisão do dono (18/12/2026, delegada à sessão): a T-2414 fecha. O CORRIGE a foi aceito e corrigido no 8a7213c, com caso no teste e na fixture. O CORRIGE b é o `L` declarado em `tests/guarda/casos/novos.txt:129` pela emenda de 17/12/2026, e, pela conferência do executor, o HEAD também o deixa passar. Prova da sessão: `sh testar.sh` no d9ad93c, 131 harnesses verdes em 331s, rc=0. Ficam aceitos: a regra da inclusão (com opção de oculto, a inclusão vence; sem ela, a exclusão tira em qualquer ordem), porque cumpre o "sem regressão"; o `git grep --untracked` sozinho como `L`, porque fechá-lo pede imitar o ignore do git e o HEAD também não o barrava; e a fixture do `cd {REPO} && git grep --no-index` de PASSA a BLOQUEIA, porque com a pasta desconhecida vale o pior caso, e nenhuma fixture foi no sentido contrário. A NOTA 6 e os dois "Para depois" da emenda foram ao índice (`docs/plans/README.md`), para não se perderem no fim da F1. A sobra de teste não pede ação: ao começar, o `safety-net.test.sh` apaga a árvore com mais de duas horas (`tests/safety-net-sobras.test.sh`). A execução segue na etapa 10 (T-2408).
+
+## Emenda 4 (18/12/2026, o fecho): o tempo relativo e o limite
+
+Decisão do dono, em 18/12/2026, sobre o fecho: não se aplica a proposta de tratar só o macOS, porque no 5f7c75c (rodada 50342319715) o Linux com 3.8 e com 3.12 também reprovou, de 61,8 a 77,4 ms. A T-2415 leva a decisão "O tempo se mede contra o Python vazio". Três erros de montagem saem junto, corrigidos pelo dono:
+
+- MONTAGEM no AC-2402: preso ao número da prova de um juiz (41.002 entradas), e a Verificação 6 pedia outra coisa que o `E` da opção de oculto. Agora dizem "pasta acima do limite".
+- MONTAGEM no AC-2405: pedia o mesmo veredito das fixtures e não previa o `cd {REPO} && git grep --no-index ... ':!.env'`, que vai de PASSA a BLOQUEIA. A exceção entrou no AC.
+- MONTAGEM no AC-2411: a verificação 2 usava a base d2fe927, que traz 5 linhas do README do c734214, de outro plano. Passa a `git log --oneline c734214..HEAD -- README.md` vazio.
+
+Painel: por decisão do dono, uma rodada de `juiz-forte` sobre o 1370049 e o diff da T-2415; se não fechar, volta ao dono. Fora da emenda: o `cat *` com `prod.env` segue na F2; sem tag e sem publicação.
