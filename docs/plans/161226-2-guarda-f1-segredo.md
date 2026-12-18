@@ -732,3 +732,16 @@ Decisão do dono, em 18/12/2026, sobre o fecho: não se aplica a proposta de tra
 - MONTAGEM no AC-2411: a verificação 2 usava a base d2fe927, que traz 5 linhas do README do c734214, de outro plano. Passa a `git log --oneline c734214..HEAD -- README.md` vazio.
 
 Painel: por decisão do dono, uma rodada de `juiz-forte` sobre o 1370049 e o diff da T-2415; se não fechar, volta ao dono. Fora da emenda: o `cat *` com `prod.env` segue na F2; sem tag e sem publicação.
+
+## Conferência da emenda 4 (18/12/2026, sobre o 1370049 e o bb87dc7)
+
+Painel: por decisão do dono, 1 `juiz-forte`, lente trava e segurança, autor no `pleno`; uma rodada.
+trava e segurança · juiz-forte · 0 BLOQUEIA, 2 CORRIGE, 2 NOTA · não fecha
+Aceitos (provas reproduzidas pela sessão):
+- (CORRIGE) o custo por comando não tem teto: o `segredo.py` conta entradas, e cada glob roda em cada pasta. Numa árvore de 90.300 pastas, `rg --hidden` com 1 exclusão de 250 formas leva 11,3 s, e com 4, 42,9 s, e os dois passam.
+- (CORRIGE) o 1370049 ficou incompleto: com o curinga fora da pasta do comando (`grep -r x <abs>/fora/*`, com `prod.env` e uma pasta lá), a guarda anda a pasta do comando, e não a do achado, e passa; do pai, com o caminho relativo, barra. No 0262437, antes do 1370049, as três formas passavam: não é regressão.
+- (NOTA) depois de um `cd`, o `:!` não tira nada, e a sugestão `-- ':!node_modules'` do `git grep` não resolve a pasta grande; falha fechada.
+- (NOTA) o `guarda-tempo` deixou de conferir o `stderr` vazio no caso sem `.env`.
+
+Rebatido em parte: a premissa do primeiro CORRIGE. O prazo padrão do hook `command` é de 600 s, e não de 60 s (documentação de hooks do Claude Code), e o hook da trava não define outro (`pecas/claude/settings.json:161`). No estouro, o comando passa. As medidas ficam muito abaixo dos 600 s, e chegar lá pede dezenas de globs de 250 formas; o teto continua faltando.
+Ao dono: o veredito; o envio, o CI e a linha `pode sair:` esperam. O CI do bb87dc7 não rodou, e o limite de 6x nas três células segue sem medida.
