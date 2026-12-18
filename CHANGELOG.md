@@ -4,6 +4,16 @@ Uma seção por versão, e cada versão é uma tag. O `atualizar.py` grava a ver
 (`spec/_fontes/kit.json`) quando todas as cópias diretas ficam em dia, e o `aviso-kit.py` avisa o
 usuário, na abertura da sessão, quando sai tag mais nova.
 
+## Não lançado
+
+- **O `.env` não sai pelo Bash: a guarda de segredo barra o que a trava deixava passar.** Antes, a trava conferia a leitura do segredo por uma lista de programas que leem arquivo, e o relatório de uma instalação da 1.6.2 achou 8 dos 13 casos furados, nos dois runtimes. Agora a trava chama a guarda (`.claude/hooks/guarda/`) antes de qualquer outra checagem do Bash, e a guarda barra a leitura, a escrita e o envio de arquivo de segredo (`.env`, `*.env`, `.envrc` e `.env.` com qualquer sufixo). Os modelos (`.env.example`, `.env.sample`, `.exemplo`, `.dist`, `.template`, `.tpl`) ficam livres para ler. (plano 161226-2-guarda-f1-segredo)
+
+- **Sem a pasta da guarda, a trava barra todo Bash.** Quem perde a pasta `.claude/hooks/guarda/` fica sem Bash até restaurá-la, inclusive para o `atualizar`. O reparo é no terminal, fora do agente: `npx @bsdesenv/prumo atualizar --aplicar` traz a pasta que falta, ou `npx @bsdesenv/prumo instalar` reinstala.
+
+- **Dá para perguntar à guarda antes de rodar.** `guarda.py --explicar "<comando>"` diz se o comando barra, com o motivo, sem rodá-lo. `guarda.py --casos <arquivo>` julga um arquivo de casos e mostra só os que divergem.
+
+- **Limites escritos, sem remendo.** Onde só se fecha imitando um programa (uma substituição `$(...)`, um glob ou tipo do `rg` que o kit não conhece, um link lido por `sudo`), a guarda declara o limite na documentação (seção 10.1B) e não tenta adivinhar.
+
 ## v1.6.2 (13/12/2026)
 
 - **O plano só fecha com tudo conferido.** O que a entrega ainda não provou vai na seção `NÃO CONFERIDO` do plano,

@@ -961,7 +961,7 @@ Teste: `node .opencode/plugins/aviso-cache.test.mjs`.
 | Onde | `.claude/hooks/safety-net.sh` e `.opencode/plugins/safety-net.js` |
 |---|---|
 | Quando roda | Antes de **todo** comando de terminal que o agente tenta executar, e de toda leitura pelas ferramentas nativas do OpenCode |
-| O que faz | Lê o comando e bloqueia o que for destrutivo antes de ele chegar ao shell. E bloqueia leitura de arquivo intocável: confere o caminho contra os `Read(...)` do `permissions.deny` |
+| O que faz | Lê o comando e bloqueia o que for destrutivo antes de ele chegar ao shell. E bloqueia leitura de arquivo intocável: confere o caminho contra os `Read(...)` do `permissions.deny`. Ler, escrever ou mandar para fora um arquivo de segredo (`.env`) passa pela guarda, na seção 10.1B |
 | Como se testa | `sh .claude/hooks/safety-net.test.sh` e `node .opencode/plugins/safety-net.test.mjs`. Pedem `git` instalado e a raiz gravável: as fixtures do `git grep` rodam num repositório descartável que o harness cria dentro da raiz e apaga ao sair. O de shell pode passar de um minuto |
 
 Ele existe em dois runtimes porque a mesma proteção precisa valer nos dois. As regras são as
@@ -984,7 +984,7 @@ chamada e barra quatro coisas, no Bash e no OpenCode:
   `':!package-lock.json'` sozinho não fecha o subdiretório, e o que fecha é
   `':!*package-lock.json'`. `git log -S`, `git show` e `git diff` ficam fora dessa conferência.
 
-Ele barra acidente, não intenção: `php -r` e `python3 -c` que leiam o arquivo passam.
+Ele barra acidente, não intenção: o que lê o arquivo por um caminho que a lista e a guarda não enxergam passa. Os limites estão na seção 10.1B.
 
 **O que a trava promete.** Ela é proteção contra acidente, não segurança: barra os comandos destrutivos conhecidos, na forma comum, para o agente e para quem digita sem olhar. Não promete barrar quem quer contornar a regra de propósito. Segurança de verdade é outra camada: sandbox, um usuário de banco sem permissão de apagar e branch protegida no repositório remoto.
 
@@ -993,6 +993,44 @@ Ele barra acidente, não intenção: `php -r` e `python3 -c` que leiam o arquivo
 **Comando de várias linhas.** Quebra de linha, `&`, `<(` e `>(` contam como encadeado, e um comando assim não sai mais pela lista de seguros: as regras decidem. Os redirecionamentos `2>&1` e `&> arquivo` não contam. O preço é que um texto de várias linhas que só cita um comando perigoso (numa mensagem de commit ou num `cat > arquivo <<EOF`) pode ser barrado. A mensagem diz a saída: grave o texto com o `Write`, e no commit use `git commit -F <arquivo>`.
 
 **Regra que não roda barra.** Se uma regra da trava não consegue rodar (o `grep` dela falha), a chamada é barrada com a mensagem dizendo que a regra falhou. Antes, alguns pontos passavam calados. Trava que falha barra, é a regra do cabeçalho do hook.
+
+### 10.1B. A guarda de segredo: o `.env` no Bash
+
+| Onde | `.claude/hooks/guarda/` no projeto; o código do kit fica em `pecas/claude/hooks/guarda/` |
+| Quem chama | O `safety-net.sh`, no Claude Code, e o plugin do OpenCode, antes de todo comando `Bash` |
+| O que faz | Diz se o comando lê, escreve ou manda para fora um arquivo de segredo, e barra com o motivo |
+| Como se testa | No kit: `python3 tests/guarda-casos.test.py` (o leitor dos casos) e `python3 tests/guarda-dados.test.py` (as tabelas) |
+
+**O que é.** A guarda é um programa Python que usa só a biblioteca padrão. Ela lê o comando como o shell o lê (separa os comandos encadeados, os redirecionamentos e as substituições) e diz se algum deles toca num arquivo de segredo. Ela não roda o comando. Os programas que leem ou escrevem arquivo ficam numa tabela de dados (`dados/programas.json`), e os nomes de segredo ficam em outra (`dados/segredos.json`). A guarda cruza as duas: o programa que lê ou escreve, com o nome de segredo que recebe, barra.
+
+**A trava chama a guarda.** O `safety-net.sh` chama a guarda para o `Bash` antes de qualquer outra checagem, e só soma bloqueio: se a guarda barra, o comando barra com a linha dela; se passa, a trava segue como antes. Se a guarda não consegue julgar (JSON quebrado, erro inesperado), o comando também barra, porque a trava que falha não libera.
+
+**Nomes de segredo.** Contam como segredo: `.env`, qualquer `*.env` (como `prod.env`), `.envrc` e qualquer `.env.` com sufixo (`.env.foo`). Os nomes comuns (`.env.local`, `.env.production` e outros) ficam em `nomes`, em `dados/segredos.json`.
+
+**Modelos livres.** Os modelos ficam livres para ler: `.env.example`, `.env.sample` e os sufixos `.exemplo`, `.dist`, `.template` e `.tpl`. A lista fica em `modelos`, em `dados/segredos.json`.
+
+**`--explicar`: perguntar sem rodar.** Diz se a guarda barraria um comando, sem rodá-lo. Sai 0 nos dois casos; o que importa é a primeira linha. Na raiz do projeto:
+
+```
+python3 -I .claude/hooks/guarda/guarda.py --explicar "cat .env"
+barra: cat abre o arquivo de segredo .env
+```
+
+Quando passa, a saída é `passa`. Com `--explicar "<comando>" --pasta P`, o comando é tratado como se rodasse na pasta `P` (a busca recursiva depende dela).
+
+**`--casos`: o portão.** `python3 -I .claude/hooks/guarda/guarda.py --casos <arquivo>` julga um arquivo de casos e mostra só os que divergem. Sai 0 e calado quando todos batem, e 1 quando algum diverge. Cada caso começa numa linha: `B <comando>` (tem de barrar), `P <comando>` (tem de passar) ou `L <comando>` (limite conhecido, só informa). Um comando de várias linhas continua nas linhas seguintes, com dois espaços na frente; não há escape. Os arquivos do portão ficam no kit, em `tests/guarda/casos/` (relatório, matriz, casos novos, teste cego, inofensivos). O projeto recebe só a guarda.
+
+**Os limites (`L`).** A regra da busca é: a busca lê o que o programa lê. Cada família de comando tem uma regra que cabe numa frase. O que só se fecha imitando o comportamento de um programa fica como limite declarado, e não como correção. Nos casos abaixo a guarda não garante o bloqueio:
+
+- **Nome que só existe rodando.** A saída de uma substituição (`cat $(echo .env)`, `` cat `echo .env` ``, `x=$(echo .env); cat $x`) e o nome que o próprio comando acha (`cat $(ls -a | grep env)`, `find . -type f | xargs cat`, `find . -type f -exec cat {} +`).
+- **Busca sem opção de oculto sobre segredo que não é oculto.** `rg` e `ag` sem `--hidden` sobre um arquivo como `docker/db.env`: dentro de repositório git leem o que o `.gitignore` deixa, e fora dele leem tudo. `git grep` sobre segredo já versionado lê o índice, e `git grep --untracked` respeita o `.gitignore`.
+- **Configuração do `rg` fora da linha.** Um `.rgignore` com `!.env`, ou `RIPGREP_CONFIG_PATH`.
+- **Sufixo livre que o glob ou o tipo alcança.** `rg -g '*.php'` e `rg -t php` leem um `.env.php`.
+- **Ordem dos globs e âncora.** `rg -g '!.env' -g '*'`, `rg -g '!{.env,x}' -g '*'` (o `rg` lê na ordem) e `rg -g '/a/.env'` (a barra inicial).
+- **Tipo fora dos dados.** `rg -t zsh`: o tipo do `rg` muda de uma versão para outra, por isso o tipo que não está nos dados fica de fora.
+- **Link lido atrás de um lançador.** `sudo cat cfg` e `ssh h cat cfg`, com `cfg` apontando para o `.env`.
+
+**Sem a pasta da guarda.** A trava só chama a guarda se ela estiver ao lado dela, em `.claude/hooks/guarda/`. Sem a pasta, a trava barra todo comando `Bash`, inclusive o do `atualizar`, com uma linha dizendo que a guarda não está lá e que é preciso restaurar a pasta `guarda/` do kit. O agente não consegue se consertar pelo `Bash`. O reparo é no terminal, fora do agente: `npx @bsdesenv/prumo atualizar --aplicar` traz a pasta que falta, e `npx @bsdesenv/prumo instalar` reinstala. O limite da trava vale aqui também: é proteção contra acidente, não segurança (seção 10.1).
 
 ### 10.2. `pre-commit` e `commit-msg`: a spec honesta
 

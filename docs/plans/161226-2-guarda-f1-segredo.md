@@ -451,7 +451,7 @@ justificativa: 15 tarefas; o leitor, os dados, os casos e o plugin abrem em para
 - verifica: sh tests/atualizacao-pacote.test.sh
 - executor: mecanico
 
-### T-2409 — A documentação, a versão e a saída do protótipo [pendente]
+### T-2409 — A documentação, a versão e a saída do protótipo [concluida]
 - refs: AC-2411, AC-2412
 - depende: T-2406, T-2408
 - motivo_depende: a documentação descreve a guarda já chamada pela trava, levada pela instalação (T-2406) e pela atualização (T-2408), com os nomes de segredo dos dados já sem entrada morta (a T-2408 vem depois da T-2413); o protótipo só sai depois que o código e os casos tirados dele estão no kit

@@ -5,7 +5,7 @@
 > - O relatório de uma instalação da 1.6.2 num projeto com Docker, com seis itens. O primeiro, de prioridade alta, diz que a trava deixa ler e escrever o `.env`.
 > - O pedido do dono em 16/12/2026: estudar como os frameworks tratam a trava e dar uma solução "limpa, segura, clean code, componentizada e definitiva", porque "toda vez precisamos fazer uma gambiarra".
 >
-> É um parecer, sem grafo: cada fase vira um plano próprio. Ele substitui o 141226-3 (o leitor único), e a F1 reaproveita o leitor daquele plano. As provas estão em `161226-guarda-de-comandos/provas/`: o protótipo, os casos e a saída da prova. Nada do kit foi alterado para medir. Elas saem na última tarefa da F1, quando o protótipo já virou código e os casos já viraram testes; o git as guarda para a F2, que lê dali o destrutivo e as regras.
+> É um parecer, sem grafo: cada fase vira um plano próprio. Ele substitui o 141226-3 (o leitor único), e a F1 reaproveita o leitor daquele plano. As provas saíram na F1 e ficam no git no commit 7a118c6. Eram o protótipo, os casos e a saída da prova. Nada do kit foi alterado para medir. Elas saíram na última tarefa da F1, quando o protótipo já virou código e os casos já viraram testes; o git as guarda para a F2, que lê dali o destrutivo e as regras.
 
 ## Decisões do dono (16/12/2026)
 
