@@ -1,19 +1,26 @@
 #!/usr/bin/env python3
-"""Harness da mutação da guarda: tira uma entrada das tabelas de dados/ de cada vez e confere que algum caso falha.
+"""Harness da mutação da guarda: tira de cada vez uma entrada das tabelas de dados/ e uma exceção do código do segredo, e
+confere que algum caso falha.
 
 Uso:  python3 tests/guarda-mutacao.test.py   (de qualquer diretório)
 
 A mutação é em memória: o teste carrega as duas tabelas (dados.carregar), copia, tira uma entrada da cópia e passa a cópia
 ao segredo.julga, que aceita as tabelas como argumento. O arquivo do kit nunca é editado. Entrada é cada texto de cada
 lista (`nomes`, `modelos`, `objetos_de_codigo`, `so_texto.*`, `padrao`, `lancadores`, `carrega.*`, `busca`, ...), e cada
-programa de um mapa (`so_texto.opcoes`, `carrega.curtas`, `busca`, `lancadores`). O filtro de nome da busca recursiva
-(`Regras.pode_citar`) sai dos mesmos dados, e a mutação tira a entrada do filtro e do `achados` de uma vez.
+programa de um mapa (`so_texto.opcoes`, `carrega.curtas`, `busca`, `lancadores`). Fora de lista, entrada é o booleano ligado
+e o número maior que zero (`busca.*.sempre`, `lancadores.*.soltos`), que a mutação desliga e zera. O filtro de nome da busca
+recursiva (`Regras.pode_citar`) sai dos mesmos dados, e a mutação tira a entrada do filtro e do `achados` de uma vez.
+
+A exceção do código (EXCECOES) é um trecho do segredo.py que perdoa uma citação: o campo de código, o `\\.env` de regex, o
+caminho firme. O mutante é o módulo compilado em memória sem o trecho. O trecho que não aparece exatamente uma vez reprova: o
+código mudou, e o mutante tem de acompanhar.
 
 Os casos que têm de matar são os do portão (tests/guarda/casos/*.txt, na pasta limpa) e as sondas: um caso por entrada,
 montado da própria entrada (`sudo echo .env` passa por causa do `sudo` em `lancadores`; `rg --hidden SENHA .` barra na
-pasta com .env por causa do `--hidden` em `busca`). A sonda passa antes na tabela inteira, e a sonda que não passa reprova
-o teste. Mutação sem caso que falhe é sobrevivente: a saída a lista, e ela reprova o teste. Não há lista de sobreviventes
-aceitos: a entrada que não muda o que a guarda faz sai dos dados, ou ganha a sonda ou o caso que a mate.
+pasta com .env por causa do `--hidden` em `busca`). A sonda dá antes o veredito dela na tabela inteira e no código inteiro, e
+a que não dá reprova o teste, com o comando na saída: nenhuma é descartada. Mutação sem caso que falhe é sobrevivente: a
+saída a lista, e ela reprova o teste. Não há lista de sobreviventes aceitos: o que não muda o que a guarda faz sai dos dados
+ou do código, ou ganha a sonda ou o caso que o mate.
 """
 import copy
 import glob
@@ -22,6 +29,7 @@ import shutil
 import sys
 import tempfile
 import time
+import types
 
 sys.dont_write_bytecode = True
 
@@ -60,11 +68,17 @@ PASTAS = {"limpa": pasta("limpa", "README.md", ".env.example", "src/app.php", ".
 pasta("alvo", ".env")
 PASTAS["link"] = pasta("link", "f.php")
 os.symlink(os.path.join(RAIZ, "alvo", ".env"), os.path.join(PASTAS["link"], "cfg"))
+# as das exceções do código: o segredo numa subpasta, dentro do .git, e um link para ele numa pasta oculta
+PASTAS["fundo"] = pasta("fundo", "backend/.env")
+PASTAS["no git"] = pasta("no-git", ".git/.env")
+PASTAS["oculta"] = pasta("oculta", ".o/f.txt")
+os.symlink(os.path.join(RAIZ, "alvo", ".env"), os.path.join(PASTAS["oculta"], ".o", "so-oculto"))
 
 
 # ---- as entradas
 def entradas(tabelas, apenas=None):
-    """(tabela, caminho) de cada entrada: o índice de cada texto de lista e a chave de cada programa de um mapa."""
+    """(tabela, caminho) de cada entrada: o índice de cada texto de lista, a chave de cada programa de um mapa e a chave de cada
+    booleano ligado ou número maior que zero."""
     achadas = []
 
     def anda(tabela, valor, caminho):
@@ -75,6 +89,8 @@ def entradas(tabelas, apenas=None):
                 if caminho in MAPAS:
                     achadas.append((tabela, caminho + (chave,)))
                 anda(tabela, filho, caminho + (chave,))
+        elif isinstance(valor, int) and valor:       # o bool também é int
+            achadas.append((tabela, caminho))
 
     for tabela in ("programas", "segredos"):
         anda(tabela, tabelas[tabela], ())
@@ -97,12 +113,16 @@ def nome(tabelas, entrada):
 
 
 def sem(tabelas, entrada):
-    """Uma cópia das tabelas sem a entrada."""
+    """Uma cópia das tabelas sem a entrada: o texto e o programa saem, o booleano vira False e o número vira 0."""
     copia = copy.deepcopy(tabelas)
     alvo = copia[entrada[0]]
     for p in entrada[1][:-1]:
         alvo = alvo[p]
-    del alvo[entrada[1][-1]]
+    ultimo = entrada[1][-1]
+    if isinstance(alvo, dict) and isinstance(alvo[ultimo], int):
+        alvo[ultimo] = type(alvo[ultimo])()
+    else:
+        del alvo[ultimo]
     return copia
 
 
@@ -145,18 +165,24 @@ def sondas(tabelas):
         alvos = " alvo" * regra["soltos"]
         antes = "nice " if prog == "time" else ""             # o `time` sozinho, no começo, é palavra reservada do leitor
         de("programas", ("lancadores", prog), "P", "%s%s%s echo .env" % (antes, prog, alvos))
+        if regra["soltos"]:
+            de("programas", ("lancadores", prog, "soltos"), "P", "%s%s echo .env" % (prog, alvos))
         for i, x in enumerate(regra["com_valor"]):
             de("programas", ("lancadores", prog, "com_valor", i), "P", "%s%s %s alvo%s echo .env" % (antes, prog, x, alvos))
     for i, x in enumerate(p["roda_texto"]):
         de("programas", ("roda_texto", i), "P", "%s 'echo .env'" % x)
     for i, x in enumerate(p["shells"]):
         de("programas", ("shells", i), "P", "%s -c 'echo .env'" % x)
-    # o programa de texto não abre o shell que vem nos argumentos: com ele fora da lista, o `echo .env` de dentro passa
-    # (quem não é só_olha barra pelo texto citado) e o `cat .env` de dentro barra (quem é só_olha passa pelo programa)
+    # o programa de texto não abre o shell que vem nos argumentos, e o que mostra isso depende de como o programa passa:
+    # quem só olha passa pelo programa, quem só imprime (so_texto.tudo) passa pelo texto, e o resto barra pelo texto citado
     for lista in ("recebe_texto", "so_procura"):
         for i, x in enumerate(p[lista]):
-            de("programas", (lista, i), "B", "%s sh -c 'echo .env'" % x)
-            de("programas", (lista, i), "P", "%s sh -c 'cat .env'" % x, "%s sh -c .env" % x)
+            if x in p["so_olha"]["programas"]:
+                de("programas", (lista, i), "P", "%s sh -c .env" % x)
+            elif x in p["so_texto"]["tudo"]:
+                de("programas", (lista, i), "P", "%s sh -c 'cat .env'" % x, "%s sh -c .env" % x)
+            else:
+                de("programas", (lista, i), "B", "%s sh -c 'echo .env'" % x)
     for i, x in enumerate(p["so_olha"]["programas"]):
         de("programas", ("so_olha", "programas", i), "P", "%s .env" % x)
     for i, x in enumerate(p["so_olha"]["git"]):
@@ -172,6 +198,8 @@ def sondas(tabelas):
     for prog, regra in p["busca"].items():
         de("programas", ("busca", prog), "B", "%s %s SENHA ." % (prog, regra.get("abre", [""])[0].replace("=", " ")),
            pasta="com")
+        if regra.get("sempre"):
+            de("programas", ("busca", prog, "sempre"), "B", "%s SENHA ." % prog, pasta="com")
         for i, x in enumerate(regra.get("abre", ())):
             de("programas", ("busca", prog, "abre", i), "B", "%s %s SENHA ." % (prog, x.replace("=", " ")), pasta="com")
         for i, x in enumerate(regra.get("segue", ())):
@@ -181,8 +209,59 @@ def sondas(tabelas):
     return achadas
 
 
-def veredito(comando, onde, tabelas):
-    return segredo.julga(comando, PASTAS[onde], tabelas["programas"], tabelas["segredos"]) is not None
+# ---- as exceções do código
+# (nome, trecho do segredo.py, o que fica no lugar, sonda). Tirar a exceção deixa o juiz mais duro, e um caso P tem de falhar.
+# A sonda (comando que passa, pasta) é da exceção que pede disco: o portão roda na pasta limpa.
+EXCECOES = [
+    ("campo de código", 'self.campo.sub("", EXCLUI.sub("", texto))', 'EXCLUI.sub("", texto)', None),
+    ("pathspec que exclui não cita", 'self.campo.sub("", EXCLUI.sub("", texto))', 'self.campo.sub("", texto)', None),
+    ("`\\.env` de regex não cita", r'''r"(?<![\w.\\!)\]^])(?:"''', r'''r"(?<![\w.!)\]^])(?:"''', None),
+    ("nome de campo sem arquivo", "abre_arquivo or not fraca or (pasta", "True or (pasta", None),
+    ("curinga sem ponto não alcança o oculto", 'return ultima.startswith(".") and any(', "return any(", None),
+    ("curinga do caminho não pega o oculto", '(parte.startswith(".") or not e.name.startswith("."))', "True",
+     ("cat */so-oculto", "oculta")),
+    ("GLOB_EXCLUIDO", "excluido = GLOB_EXCLUIDO.match(p)", "excluido = None", None),
+    ("o carregado não é citação", "if i not in carregadas and toca(p, abre, pasta)", "if toca(p, abre, pasta)", None),
+    ("quem só olha passa", 'conferidas = [] if _so_olha(uso, programas["so_olha"]) else uso.conferidas()',
+     "conferidas = uso.conferidas()", None),
+    ("find sem ação só olha", 'return not set(so_olha["find"]).intersection(ps)', "return False", None),
+    ("git rm --cached só olha", ' or (sub == "rm" and "--cached" in ps)', "", None),
+    ("git log sem patch só olha", 'sub == "log" and not any(PATCH.fullmatch(p) for p in ps)', "False", None),
+    ("programa de texto que só procura",
+     "if achados and (CHAMA.search(texto) or any(ANTES_DO_NOME.search(texto[:m.start()]) for m in achados)):",
+     "if achados:", None),
+    ("caminho firme", "return alvos or ([] if firmes else [pasta])", "return alvos or [pasta]",
+     ("grep -rn X nao-existe", "com")),
+    ("pulo do .git", "if citado or e.name == VCS or not le(", "if citado or not le(", ("grep -r SENHA .", "no git")),
+    ("link não vale atrás de lançador nem depois de cd", "neste_disco = not (mudou or uso.inicio)", "neste_disco = True",
+     ("sudo cat cfg", "link")),
+    ("a busca pelo link não entra no oculto", 'if so_link and e.name.startswith("."):', "if False:", ("rg -L K", "oculta")),
+    ("--exclude-dir poda a pasta", "return not _excluido(nome, relativo, pastas)", "return True",
+     ("grep -r SENHA --exclude-dir=backend .", "fundo")),
+    ("--exclude tira o arquivo", "else not _excluido(nome, relativo, arquivos)", "else True",
+     ("grep -r SENHA --exclude=.env* .", "com")),
+    ("--include estreita", "if incluidos else", "if False else", ("grep -r SENHA --include=*.php .", "com")),
+    ("-g '!GLOB' do rg tira", "return entra and not any(g.casa(nome, relativo, eh_pasta) for g in exclusoes)", "return entra",
+     ("rg --hidden SENHA -g '!.env'", "com")),
+    ("-g GLOB do rg estreita", "entra = eh_pasta or not inclusoes or any(", "entra = True or any(",
+     ("rg --hidden SENHA -g '*.php'", "com")),
+    (":! do git grep tira", "tira = [] if solto else [", "tira = [] if True else [", ("git grep --no-index K -- ':!.env'", "com")),
+    ("pathspec com curinga estreita o git grep", "eh_pasta or not so or any(", "True or any(",
+     ("git grep --no-index K -- '*.php'", "com")),
+]
+
+
+def mutante(fonte, trecho, troca):
+    """O julga do segredo.py sem o trecho, compilado em memória, ou None se o trecho não aparece exatamente uma vez."""
+    if fonte.count(trecho) != 1:
+        return None
+    modulo = types.ModuleType("segredo_mutado")
+    exec(compile(fonte.replace(trecho, troca), "segredo_mutado.py", "exec"), modulo.__dict__)
+    return modulo.julga
+
+
+def veredito(comando, onde, tabelas, julga=segredo.julga):
+    return julga(comando, PASTAS[onde], tabelas["programas"], tabelas["segredos"]) is not None
 
 
 def ler_portao():
@@ -194,17 +273,22 @@ def ler_portao():
     return achados
 
 
-def matar(tabelas, fila):
+def invalidas(fila, tabelas):
+    """As sondas que não dão o veredito delas na tabela e no código inteiros: cada uma mataria qualquer mutação, de graça."""
+    return [x for x in fila if veredito(x[1], x[2], tabelas) != (x[0] == "B")]
+
+
+def matar(tabelas, fila, julga=segredo.julga):
     """O primeiro caso da fila que a tabela dá por errado, ou None. A fila é (sentido, comando, pasta, rótulo)."""
     for i, (sentido, comando, onde, rotulo) in enumerate(fila):
-        if veredito(comando, onde, tabelas) != (sentido == "B"):
+        if veredito(comando, onde, tabelas, julga) != (sentido == "B"):
             fila.insert(0, fila.pop(i))             # o que matou vai à frente: a próxima mutação costuma morrer nele
             return rotulo
     return None
 
 
 def aprova(vivas):
-    """O critério do teste: nenhuma entrada sobrevive."""
+    """O critério do teste: nada sobrevive."""
     return not vivas
 
 
@@ -216,17 +300,38 @@ def rodar(tabelas, fila, apenas=None):
     return mortas, vivas
 
 
+def rodar_codigo(tabelas, excecoes, fonte, fila):
+    """Tira cada exceção do código, uma de cada vez, e devolve (mortas, sobreviventes, sem trecho), como nomes."""
+    mortas, vivas, velhas = [], [], []
+    for rotulo, trecho, troca, sonda in excecoes:
+        julga = mutante(fonte, trecho, troca)
+        if julga is None:
+            velhas.append(rotulo)
+            continue
+        propria = [("P",) + sonda + (rotulo,)] if sonda else []
+        (mortas if matar(tabelas, propria + fila, julga) else vivas).append(rotulo)
+    return mortas, vivas, velhas
+
+
+def lista(titulo, itens):
+    return "".join("\n         %s: %s" % (titulo, x) for x in itens)
+
+
 try:
     TABELAS = dict(zip(("programas", "segredos"), dados.carregar()))
     PORTAO = [(s, c, "limpa", r) for s, c, r in ler_portao()]
     SONDAS = [(s, c, onde, "sonda de %s" % nome(TABELAS, e)) for s, c, onde, e in sondas(TABELAS)]
     conferir("o portão tem casos (%d)" % len(PORTAO), len(PORTAO) > 1000)
 
-    # a sonda vale só se dá o veredito esperado na tabela inteira: a que não dá mataria qualquer mutação, de graça, e sai.
-    # Algumas entradas têm duas sondas, de sentidos opostos, para formas diferentes de depender da entrada; só uma vale.
-    TODAS = len(SONDAS)
-    SONDAS = [x for x in SONDAS if veredito(x[1], x[2], TABELAS) == (x[0] == "B")]
-    conferir("as sondas valem na tabela inteira (%d de %d)" % (len(SONDAS), TODAS), len(SONDAS) > TODAS // 2)
+    # nenhuma sonda é descartada calada: a inválida reprova. Ela sai da fila para não matar de graça na conta que vem depois
+    ruins = invalidas(SONDAS, TABELAS)
+    conferir("as sondas dão o veredito delas na tabela inteira (%d, %d inválidas)%s" % (
+        len(SONDAS), len(ruins), lista("inválida", ["%s %r, %s" % (s, c, r) for s, c, _, r in ruins])), not ruins)
+    SONDAS = [x for x in SONDAS if x not in ruins]
+    posta = ("B", "echo oi", "limpa", "sonda posta")
+    conferir("a sonda posta de propósito, que não vale, é acusada", invalidas(SONDAS[:1] + [posta], TABELAS) == [posta])
+    sem_sonda = [nome(TABELAS, e) for e in entradas(TABELAS) if e not in {x[3] for x in sondas(TABELAS)}]
+    conferir("cada entrada tem sonda%s" % lista("sem sonda", sem_sonda), not sem_sonda)
 
     # a mutação: as sondas na frente, que são rápidas e matam quase tudo, e o portão atrás
     inicio = time.time()
@@ -234,8 +339,28 @@ try:
     mortas, vivas = rodar(TABELAS, fila)
     gasto = time.time() - inicio
     conferir("cada entrada tirada faz algum caso falhar: %d entradas, %d mortas, %d sobreviventes (%.1f s)%s" % (
-        len(mortas) + len(vivas), len(mortas), len(vivas), gasto, "".join("\n         sobrevive: " + v for v in vivas)),
-             aprova(vivas))
+        len(mortas) + len(vivas), len(mortas), len(vivas), gasto, lista("sobrevive", vivas)), aprova(vivas))
+    escalares = [n for n in mortas if n.endswith(("[sempre]", "[soltos]"))]
+    conferir("o booleano e o número entram na conta: %d mortos, com `rgrep` sempre e `ssh` soltos" % len(escalares),
+             {"programas.busca.rgrep[sempre]", "programas.lancadores.ssh[soltos]"} <= set(escalares))
+
+    # as exceções do código
+    with open(os.path.join(PACOTE, "segredo.py"), encoding="utf-8") as f:
+        FONTE = f.read()
+    proprias = [("P",) + s + (n,) for n, _, _, s in EXCECOES if s]
+    ruins = invalidas(proprias, TABELAS)
+    conferir("as sondas das exceções passam no código inteiro (%d)%s" % (
+        len(proprias), lista("inválida", ["%r, %s" % (c, r) for _, c, _, r in ruins])), not ruins)
+    mortas_cod, vivas_cod, velhas = rodar_codigo(TABELAS, [e for e in EXCECOES if e[0] not in {x[3] for x in ruins}], FONTE, fila)
+    conferir("cada exceção tirada faz algum caso falhar: %d exceções, %d mortas, %d sobreviventes, %d sem trecho%s%s" % (
+        len(EXCECOES), len(mortas_cod), len(vivas_cod), len(velhas), lista("sobrevive", vivas_cod),
+        lista("trecho não aparece uma vez", velhas)), aprova(vivas_cod + velhas))
+    # o mutante que não muda o veredito sobrevive, e o trecho que não existe é acusado
+    postas_cod = [("zz mensagem", 'NAO_LI = "não', 'NAO_LI = "zz não', None), ("zz trecho", "zz-nao-ha", "", None)]
+    mortas_postas, vivas_postas, velhas = rodar_codigo(TABELAS, postas_cod, FONTE, fila)
+    conferir("o mutante posto de propósito sobrevive e o trecho que não existe é acusado, e os dois reprovam",
+             (mortas_postas, vivas_postas, velhas) == ([], ["zz mensagem"], ["zz trecho"])
+             and not aprova(vivas_postas) and not aprova(velhas))
 
     # a sobrevivente posta de propósito: uma entrada que nenhum caso toca aparece na lista e faria o teste falhar
     postas = copy.deepcopy(TABELAS)

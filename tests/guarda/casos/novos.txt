@@ -140,3 +140,8 @@ L rg -t zsh SENHA
 # (`ssh h 'cat cfg'`) ou depois do lançador (`ssh h x; cat cfg`) a guarda lê como `cat cfg` e barra.
 L sudo cat cfg
 L ssh h cat cfg
+# As exceções do segredo que a mutação tira: o campo de código que o programa abriria, o `\.env` de regex em quem não tem padrão
+# e o `!` colado a um curinga, que só o GLOB_EXCLUIDO livra.
+P cat process.env.HOME
+P php -r 'preg_match("/\.env/", $x);'
+P rg TODO -g '!*.env'

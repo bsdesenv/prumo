@@ -430,6 +430,12 @@ for forma in ("grep -R K .", "rg -L --hidden K", "rg -L K", "ag -f K"):
     inicio = time.perf_counter()
     motivo = julga(forma, LACO)
     conferir("o laço de link passa dentro do tempo: %s" % forma, motivo is None and time.perf_counter() - inicio < TEMPO)
+# o segredo só alcançado por link dentro de pasta oculta, e o que mora dentro do .git: a busca não entra
+OCULTO_LINK = pasta("oculto-link", ".o/f.txt")
+ligar(os.path.join(ALVO, ".env"), os.path.join(OCULTO_LINK, ".o", "cfg"))
+conferir("o `rg -L` sem a opção de oculto não entra na pasta oculta atrás do link, e com ela entra",
+         passa("rg -L K", OCULTO_LINK) and barra("rg -L --hidden K", OCULTO_LINK))
+conferir("o segredo dentro do .git não conta para a busca", passa("grep -r SENHA .", pasta("no-git", ".git/.env")))
 PROPRIO = pasta("laco-segredo", ".env")
 ligar("eu", os.path.join(PROPRIO, "eu"))
 conferir("o link que aponta para si mesmo não esconde o resto da pasta", barra("grep -R K .", PROPRIO))
