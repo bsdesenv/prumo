@@ -111,8 +111,7 @@ for i in .claude/skills/spec-analyze/SKILL.md spec/_fontes/feature.md spec/_font
   .opencode/agents/juiz-medio.md spec/_fontes/juiz.md \
   opencode.json spec/_fontes/verificar-entrega.sh .claude/medir-mcp.py \
   .claude/hooks/trava-aprovacao.py .claude/hooks/trava-frente.py .claude/hooks/prumo_frente/regra.py .claude/hooks/prumo_frente/__init__.py \
-  .claude/hooks/prumo_frente/descascar.py .claude/hooks/guarda/guarda.py .claude/hooks/guarda/leitor/lexico.py \
-  .claude/hooks/guarda/dados/segredos.json spec/_fontes/frentes.sh spec/_fontes/frentes/indice.sh \
+  .claude/hooks/prumo_frente/descascar.py spec/_fontes/frentes.sh spec/_fontes/frentes/indice.sh \
   spec/_fontes/frentes/trailer.sh spec/_fontes/frentes/readme.sh spec/_fontes/frentes/prompts.sh \
   spec/_fontes/frentes/assumir.sh spec/_fontes/hooks/frente-commit spec/_fontes/hooks/frente-trailer; do
   [ -f "$A/$i" ]
@@ -120,8 +119,46 @@ for i in .claude/skills/spec-analyze/SKILL.md spec/_fontes/feature.md spec/_font
 done
 find "$A/.claude/hooks/guarda" -name __pycache__ > "$T/pyc"
 conferir "a instalação não leva __pycache__ da guarda" 0 "$(wc -l < "$T/pyc" | tr -d ' ')"
+# A pasta guarda/ instalada é a do kit, arquivo a arquivo (o __pycache__ fica de fora): um arquivo que a instalação
+# deixe de levar, ou troque, reprova aqui.
+diff -r -x __pycache__ "$P/prumo/pecas/claude/hooks/guarda" "$A/.claude/hooks/guarda" > "$T/guarda.diff" 2>&1
+conferir "a pasta guarda/ instalada é a do kit, arquivo a arquivo (sem __pycache__)" 0 $?
 grep -c 'Agent(claude)' "$A/.claude/settings.json" > "$T/n"
 conferir "o embutido caro fica negado (Agent(claude) no deny)" 1 "$(cat "$T/n")"
+
+# O runtime sozinho (--runtimes opencode): num projeto de fixture à parte, com o mesmo Laravel mínimo. Sai 0, leva o
+# .opencode e, no .claude, só o que o plugin do OpenCode chama ou lê (o sinal runtime do maquina.json): as travas, a
+# guarda, o settings.json da lista e os casos. Nada só do Claude Code (skills, agentes, avisos, settings.local.json).
+B="$P/loja-opencode"
+mkdir -p "$B/app/Models" "$B/routes" "$B/frontend/src/pages"
+printf '<?php\n' > "$B/artisan"
+printf '{"require": {"laravel/framework": "^11.0"}}\n' > "$B/composer.json"
+printf '<?php\nnamespace App\\Models;\nclass Pedido {}\n' > "$B/app/Models/Pedido.php"
+printf '<?php\n' > "$B/routes/web.php"
+printf '{"dependencies": {"quasar": "^2.0", "vue": "^3.0"}}\n' > "$B/frontend/package.json"
+(cd "$B" && git init -q && git add -A && git commit -q -m "projeto")
+printf 'spec/\n.opencode\nCLAUDE.md\nAGENTS.md\nopencode.json\n' >> "$B/.git/info/exclude"
+mkdir -p "$B/spec/_fontes"
+printf '{"runtimes": ["opencode"], "opcionais": {"custo": true, "release": false}}\n' > "$B/spec/_fontes/kit.json"
+(cd "$B" && python3 "$P/prumo/instalar.py" --projeto "$B" --etapa ignorar --ignorar maquina --sem-perguntas) \
+  > "$T/instalar-oc-ignorar.out" 2>&1
+(cd "$B" && python3 "$P/prumo/instalar.py" --projeto "$B" --etapa maquina --runtimes opencode --sem-perguntas \
+  --opcional custo=sim --opcional release=nao) > "$T/instalar-oc-maquina.out" 2>&1
+r=$?
+conferir "o --runtimes opencode sozinho: a etapa maquina do instalar sai 0" 0 "$r"
+[ -f "$B/.opencode/agents/mecanico.md" ]
+conferir "o --runtimes opencode sozinho: leva o .opencode/agents/mecanico.md" 0 $?
+(cd "$B/.claude" && find . -type f ! -path './hooks/guarda/*' ! -path './hooks/prumo_frente/*' | LC_ALL=C sort) \
+  > "$T/oc.claude"
+printf './%s\n' hooks/safety-net.fixtures.txt hooks/safety-net.sh hooks/safety-net.test.sh hooks/trava-aprovacao.py \
+  hooks/trava-aprovacao.test.py hooks/trava-frente.py hooks/trava-pleno.py hooks/trava-pleno.test.py settings.json \
+  > "$T/oc.esperado"
+diff "$T/oc.esperado" "$T/oc.claude" > "$T/oc.diff" 2>&1
+r=$?
+conferir "o --runtimes opencode sozinho: o .claude leva só as travas, a lista e os casos" 0 "$r"
+[ "$r" -eq 0 ] || sed 's/^/       /' "$T/oc.diff"
+diff -r -x __pycache__ "$P/prumo/pecas/claude/hooks/guarda" "$B/.claude/hooks/guarda" > "$T/oc-guarda.diff" 2>&1
+conferir "o --runtimes opencode sozinho: a pasta guarda/ instalada é a do kit, arquivo a arquivo" 0 $?
 
 # 2. O diagnóstico do atualizar.py, logo depois da instalação: nenhuma cópia direta fora de dia.
 (cd "$A" && python3 "$P/prumo/atualizar.py") > "$T/diag.out" 2>&1

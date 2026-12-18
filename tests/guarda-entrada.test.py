@@ -123,14 +123,18 @@ for comando in ("echo oi $((", "cat README.md $((", "cat .env.example $(("):
 
 # ---- AC-2406: o --explicar
 r = guarda(["--explicar", "cat .env"], cwd=COM)
-conferir("--explicar de um comando que barra diz `barra:` com o motivo e `em vez disso:`",
-         r.returncode == 0 and r.stdout.startswith("barra: ") and "segredo" in r.stdout
+conferir("--explicar de um comando que barra diz `barra:` com o motivo exato e `em vez disso:`",
+         r.returncode == 0 and r.stdout.startswith("barra: cat abre o arquivo de segredo .env\n")
          and "\nem vez disso: " in r.stdout)
 r = guarda(["--explicar", "ls"], cwd=COM)
 conferir("--explicar de um comando que passa diz `passa` e sai 0", r.returncode == 0 and r.stdout == "passa\n")
 conferir("--explicar com --pasta julga na pasta dada: a busca barra na pasta com .env e passa na limpa",
          "barra:" in guarda(["--explicar", "grep -r SENHA .", "--pasta", COM], cwd=LIMPA).stdout
          and guarda(["--explicar", "grep -r SENHA .", "--pasta", LIMPA], cwd=COM).stdout == "passa\n")
+marca_pasta = pasta("explicar-sem-rodar")
+r = guarda(["--explicar", "touch marca"], cwd=marca_pasta)
+conferir("--explicar não roda o comando: `touch marca` passa e não cria a marca",
+         r.stdout == "passa\n" and not os.path.exists(os.path.join(marca_pasta, "marca")))
 r = guarda(["--explicar"])
 conferir("argumento que falta sai 1 com o uso", r.returncode == 1 and "uso:" in r.stderr)
 
@@ -145,6 +149,13 @@ r = guarda(["--casos", ARQUIVO_CASOS, "--pasta", LIMPA])
 linhas = r.stdout.splitlines()
 conferir("--casos com uma divergência mostra só ela e sai 1",
          r.returncode == 1 and len(linhas) == 1 and linhas[0] == "%s:3 esperado B, deu passa: ls" % ARQUIVO_CASOS)
+with open(ARQUIVO_CASOS, "w", encoding="utf-8") as f:
+    f.write("P cat .env\n")
+r = guarda(["--casos", ARQUIVO_CASOS, "--pasta", LIMPA])
+linhas = r.stdout.splitlines()
+conferir("--casos de um P que barra mostra a divergência e sai 1",
+         r.returncode == 1 and len(linhas) == 1
+         and linhas[0] == "%s:1 esperado P, deu cat abre o arquivo de segredo .env: cat .env" % ARQUIVO_CASOS)
 for arquivo in sorted(glob.glob(os.path.join(CASOS, "*.txt"))):
     r = guarda(["--casos", arquivo, "--pasta", LIMPA])
     conferir("--casos sobre %s, com pasta limpa, sai 0 sem divergência" % os.path.basename(arquivo),

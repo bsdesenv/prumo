@@ -551,7 +551,7 @@ FORA="$(mktemp -d)"
 # bootstrap/cache (Laravel) sem quebrar o caso.
 RAIZ2="$(mktemp -d)"
 DENTRO="$(mktemp -d "$RAIZ/.safety-net-arvore.XXXXXX")"
-trap 'rm -f "$LOG_TMP" "$LINK_DIR/raiz" "$LINK_DIR/raiz2" "$LINK_DIR/sub" "$DENTRO/.env" "$DENTRO/ext"; rmdir "$LINK_DIR" "$DENTRO" 2>/dev/null; rm -rf "$ARVORE" "$REPO" "$FORA" "$RAIZ2" "$KIT_TMP"' EXIT
+trap 'rm -f "$LOG_TMP" "$LINK_DIR/raiz" "$LINK_DIR/raiz2" "$LINK_DIR/raiz3" "$LINK_DIR/sub" "$DENTRO/.env" "$DENTRO/ext"; rmdir "$LINK_DIR" "$DENTRO" 2>/dev/null; rm -rf "$ARVORE" "$REPO" "$FORA" "$RAIZ2" "${RAIZ3:-}" "$KIT_TMP"' EXIT
 ln -s "$RAIZ" "$LINK_DIR/raiz"
 ln -s "$DENTRO" "$LINK_DIR/sub"
 L="$LINK_DIR/raiz"
@@ -585,7 +585,7 @@ print(json.dumps({"tool_name": f, "cwd": os.environ["CWD"], "tool_input": dados}
     # Barrar pelo motivo certo: erro interno do juiz tambem sai 2, e nao prova a lista.
     # O Bash que cita o arquivo de segredo cai antes na guarda (T-2406), que barra pelo nome com o motivo dela: os dois barram.
     if [ "$2" = BLOQUEIA ] && [ "$codigo_real" -eq 2 ] && { printf '%s' "$motivo" | grep -q 'arquivo intocavel' \
-            || { [ "$3" = Bash ] && printf '%s' "$motivo" | grep -q 'arquivo de segredo'; }; }; then
+            || { [ -z "${SO_LISTA:-}" ] && [ "$3" = Bash ] && printf '%s' "$motivo" | grep -q 'arquivo de segredo'; }; }; then
         PASSOU=$((PASSOU + 1))
     elif [ "$2" = PASSA ] && [ "$codigo_real" -eq 0 ]; then
         PASSOU=$((PASSOU + 1))
@@ -598,6 +598,25 @@ print(json.dumps({"tool_name": f, "cwd": os.environ["CWD"], "tool_input": dados}
 por_raiz "$L" BLOQUEIA Bash "cat $L/$ARVORE_REL/.env"
 por_raiz "$L" BLOQUEIA Bash "grep -rn X $L/$ARVORE_REL"
 por_raiz "$L" BLOQUEIA Bash "grep -rn X $ARVORE_REL"
+# Os tres casos acima de .env por link passam pela guarda, que barra o nome antes da lista (T-2406): sozinhos, nao provam
+# a lista. Aqui a guarda vira um stub que sai 0 e o caso so passa barrado com 'arquivo intocavel'. O stub mora numa raiz
+# propria, com o settings.json vizinho e o .env dela, porque a lista se ancora na raiz do hook, e os outros casos seguem
+# com a guarda de verdade. O caso que passa prova que a lista foi lida: a lista ilegivel tambem sai 'arquivo intocavel'.
+RAIZ3="$(mktemp -d)"
+mkdir -p "$RAIZ3/$HOOK_REL" "$RAIZ3/arvore"
+copia_trava "$RAIZ3/$HOOK_REL"
+cp "$DIR/../settings.json" "$RAIZ3/$HOOK_REL/../settings.json"
+printf 'import sys\nsys.exit(0)\n' > "$RAIZ3/$HOOK_REL/guarda/guarda.py"
+printf 'X=1\n' > "$RAIZ3/arvore/.env"
+printf 'X\n' > "$RAIZ3/arvore/livre.txt"
+ln -s "$RAIZ3" "$LINK_DIR/raiz3"
+S="$LINK_DIR/raiz3"
+SO_LISTA=1
+por_raiz "$S" BLOQUEIA Bash "cat $S/arvore/.env"
+por_raiz "$S" BLOQUEIA Bash "grep -rn X $S/arvore"
+por_raiz "$S" BLOQUEIA Bash "grep -rn X arvore"
+por_raiz "$S" PASSA Bash "cat $S/arvore/livre.txt"
+unset SO_LISTA
 por_raiz "$L" BLOQUEIA Bash "cd $L/$REPO_REL && git grep -n X"
 por_raiz "$L" BLOQUEIA Bash "git -C $L/$REPO_REL grep --no-index -n X"
 por_raiz "$L" BLOQUEIA Bash "cd $L/$REPO_REL && git grep --untracked --no-exclude-standard -n X -- ':!*.lock' ':!*package-lock.json' ':!pnpm-lock.yaml'"
@@ -645,8 +664,8 @@ print(json.dumps({"tool_name": f, "cwd": os.environ["CWD"], "tool_input": dados}
 done
 # Atalho de fora para uma pasta do projeto: o .env dela e o mesmo de dentro.
 por_raiz "$RAIZ" BLOQUEIA Bash "cat $LINK_DIR/sub/.env"
-rm -f "$L" "$LINK_DIR/raiz2" "$LINK_DIR/sub" "$DENTRO/.env" "$DENTRO/ext"
-rmdir "$LINK_DIR" "$DENTRO"; rm -rf "$FORA" "$RAIZ2"
+rm -f "$L" "$LINK_DIR/raiz2" "$LINK_DIR/raiz3" "$LINK_DIR/sub" "$DENTRO/.env" "$DENTRO/ext"
+rmdir "$LINK_DIR" "$DENTRO"; rm -rf "$FORA" "$RAIZ2" "$RAIZ3"
 
 # ============================================
 # Copia do kit (D2): numa copia do kit o safety-net recusa o git que pula ou troca a trava (ganchos,
