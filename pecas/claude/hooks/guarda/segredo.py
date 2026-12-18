@@ -279,7 +279,7 @@ def _pastas(uso, carregadas, pasta, so_neste_disco, programas, regras):
                 entregue = True
     dadas = [uso.palavras[i] for i in _caminhos(uso, carregadas, programas)] if so_neste_disco else []
     firmes = bool(dadas) and not entregue and not any(NAO_FIRME.search(str(p)) for p in dadas)    # o glob resolvido é firme
-    return alvos or ([] if firmes else [pasta])
+    return alvos + [pasta] if entregue else (alvos or ([] if firmes else [pasta]))
 
 
 def _excluido(nome, relativo, globs):

@@ -242,6 +242,12 @@ for forma in ("grep -r x *.md", "grep -r x /nao-existe/*.md", "grep -r x a.md", 
 VISIVEL = pasta("curinga-em-arquivo", "prod.env", "a.md")        # o * do shell entrega o prod.env ao grep
 conferir("o curinga que acha um arquivo de segredo não é firme: `grep -r x *` barra, e passa se a busca o exclui",
          barra("grep -r x *", VISIVEL) and passa("grep -r x --exclude=*.env *", VISIVEL))
+# o curinga que entrega um segredo e também uma pasta: a pasta dada ao lado não tira a busca da pasta onde o segredo está
+SEGREDO_E_PASTA = pasta("curinga-segredo-e-pasta", "prod.env", "src/a.php")
+SO_PASTA = pasta("curinga-so-pasta", "src/a.php")
+conferir("o curinga que entrega um segredo e uma pasta anda a pasta também: `grep -r x *` e `grep -r x * src` barram com prod.env, e passam sem ele",
+         barra("grep -r x *", SEGREDO_E_PASTA) and barra("grep -r x * src", SEGREDO_E_PASTA)
+         and passa("grep -r x *", SO_PASTA) and passa("grep -r x * src", SO_PASTA))
 conferir("o curinga que acha a pasta anda nela: `grep -r x *` e `grep -r x d*` com d/.env barram",
          barra("grep -r x *", EM_D) and barra("grep -r x d*", EM_D))
 conferir("a classe que o glob do Python não lê como o shell não é firme: `grep -r x [[:alpha:]]*` barra",
