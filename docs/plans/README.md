@@ -70,7 +70,7 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
 | 14/12/2026 | [O leitor único do shell: a trava confere o que o shell rodaria, e não o texto que foi escrito](141226-3-o-leitor-unico-do-shell.md) | substituído em 16/12/2026 pelo [161226-guarda-de-comandos](161226-guarda-de-comandos.md): a F1 reaproveita o leitor dele |
 | 15/12/2026 | [Ambiente F2: o repositório à parte, o comando `ambiente` e a ponte](151226-ambiente-f2-repositorio-a-parte.md) | concluído em 16/12/2026; sai como 1.7.0 |
 | 16/12/2026 | [A guarda de comandos: um motor que entende o comando, com regras em dado](161226-guarda-de-comandos.md) | decidido em 16/12/2026: aprovado pelo dono; a F1 é o 161226-2 |
-| 16/12/2026 | [Guarda F1: o segredo, no Bash dos dois runtimes](161226-2-guarda-f1-segredo.md) | aprovado em 16/12/2026, depois da conferência de direção |
+| 16/12/2026 | [Guarda F1: o segredo, no Bash dos dois runtimes](161226-2-guarda-f1-segredo.md) | aprovado em 16/12/2026, depois da conferência de direção; as 11 etapas feitas; o fecho espera a decisão do dono sobre o teto de tempo no macOS |
 
 ## Em andamento
 
@@ -90,6 +90,7 @@ Candidato, sem plano aberto:
 - ideias da guarda deixadas para depois na emenda de 17/12/2026 do [161226-2](161226-2-guarda-f1-segredo.md), sem fase: perguntar ao próprio `rg` o que ele lê (`rg --files` com os mesmos filtros; uma sonda bateu em 22 de 22 casos no `rg` 15.0 e no 15.2), o que fecharia o `L` da ordem dos globs se a guarda achar o mesmo `rg` que o comando usa; e o `sh x.sh "texto que cita .env"`, que segue como antes.
 - pendência menor da guarda: o `tests/guarda-tempo.test.py` não tem folga sob carga. No portão da etapa 10 do [161226-2](161226-2-guarda-f1-segredo.md) a mediana deu 60,9 ms contra o teto de 60 com a suíte inteira rodando; sozinho, 46,3 ms; a segunda rodada da suíte passou.
 - as duas classes novas do catálogo de montagem (`pecas/spec/templates/erros-de-montagem.md`) achadas no [161226-2](161226-2-guarda-f1-segredo.md), cada uma como checagem do `verificar-plano.sh` com fixture e teste, num plano próprio e pequeno: o `escreve` que cita caminho que não existe e que a tarefa não cria (C-181226-0853: o `DOCUMENTACAO.md` na raiz, com a documentação em `docs/`); e a prova que mede um teto gasto em código fora do `escreve` da tarefa (C-171226-0758). Fica para desenhar com juízes como o validador sabe que a tarefa cria o caminho. Decisão delegada pelo dono em 18/12/2026.
+- pendências da guarda, do [161226-2](161226-2-guarda-f1-segredo.md): `cat *` não barra `prod.env` casado pelo curinga (anterior à feature); chaves com mais de 256 combinações em `{.,}env{a,b}…` passam; com nullglob, `grep -r x *.md` sem .md busca a pasta atual e passa; o teste de código morto casa uso por nome e chave por texto, sem caso de else/finally.
 
 Um plano ativo por vez: o validador recusa um segundo plano `aprovado` ou `em-implementacao` na mesma pasta (b90797b, e9bbd46). A ideia nova fica numa linha deste índice até chegar a vez dela.
 

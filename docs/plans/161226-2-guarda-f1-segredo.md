@@ -4,7 +4,7 @@
 > Executa a F1 do parecer `docs/plans/161226-guarda-de-comandos.md`, que o dono aprovou em 16/12/2026 ("Aprovo", "Limpo e claro cada função", "Não deixe código morto"). O porquê, o estudo, a prova do protótipo e as decisões do dono estão no parecer e não se repetem aqui. As linhas citadas são do desenv em 16/12/2026. O plano espera na fila, e o juiz de direção roda quando ele chegar à frente.
 > Linha de base: `sh testar.sh` verde no commit em que o plano for aprovado; a contagem de harnesses vai na seção Execução.
 
-pode sair: não — o plano está proposto e nenhuma tarefa foi feita.
+pode sair: não — o CI do macOS está vermelho pelo teto de tempo do AC-2409, e o dono decide.
 
 ## Contexto
 
@@ -553,7 +553,8 @@ No fim da fase:
 | Item | Destino | Prova que fecha |
 |---|---|---|
 | Funciona no macOS e no Python 3.8 (a máquina de prova é Linux com 3.12) | Fecho, item 2 | o CI com as três células verdes |
-| A instalação e a atualização pela porta npm | Fecho, item 4 | a saída do roteiro do item 4, colada na Execução |
+
+Conferido no fechamento (18/12/2026): a instalação e a atualização pela porta npm (Fecho, item 4), com a saída resumida na Execução: `npm pack` com saída 0 e tarball de 11 arquivos em `guarda/`; instalação nova e atualização a partir da 1.6.2 barram o `cat .env` dentro de `docker compose exec` e passam o `cat leiame.txt`; o `--explicar` diz o motivo nos quatro casos.
 
 ## Comunicados
 
@@ -570,6 +571,18 @@ No fim da fase:
 - **C-181226-0916-161226-2-guarda-f1-segredo → 161226-2-guarda-f1-segredo:** @d2fe927 MONTAGEM nova: a T-2409 (AC-2411) sobe o package.json a 1.8.0 e dá à seção do CHANGELOG o título v1.8.0, mas no kit a versão só muda no commit de lançamento (chore(release) 5a96158: 11 arquivos, e o título sai de "## Não lançado"). Com o package.json em 1.8.0 e o escreve da T-2409, o `sh testar.sh` sai 1: manutencao/verificar-versao.sh acusa 109 divergências (prumo@1.6.2 em PROBLEMAS.md, docs/site/index.html, README.md, docs/DOCUMENTACAO.md, ATUALIZAR.md, bin/prumo.mjs, skills/ambiente-ia/SKILL.md, COMO-REPLICAR.md, e o docs/site/img/instalador.png), e tests/problemas.test.py (4) e tests/atualizar-instancias.test.py (1) falham pelo mesmo motivo; e o pecas/scripts/frentes/pode-sair.sh:162 recusa "CHANGELOG.md: título v1.8.0 sem tag". Corrigir sai do escreve e é o lançamento, que é do dono. A correção da origem: a T-2409 deixa o package.json em 1.6.2 e escreve a seção como "## Não lançado" (a 1.8.0 vem no lançamento do dono), com o AC-2411 ajustado; ou o escreve ganha os arquivos do lançamento, por decisão do dono. O diff parcial (docs, CHANGELOG, package.json, parecer e a saída das provas) fica na árvore. Plano 161226-2, etapa 11, T-2409. Corrigido pela sessão em 18/12/2026, com a decisão delegada pelo dono: a 1.8.0 segue como a versão da guarda, e o número só sobe no lançamento; a decisão "A versão", o AC-2411, a verificação 3 e a prova da T-2409 passam ao `## Não lançado`, com o package.json em 1.6.2.
 
 ## Execução
+
+- Etapa 11 (T-2409): commit 27f9ed5.
+- Item 3 do Fecho, `medir-consumo` (Claude Code, histórico inteiro, 18/12/2026): 19.222 chamadas, US$ 1.153,13. Contexto por chamada: média 107k, mediana 75k. LOTE com 1 ferramenta: 80,7% (meta < 60%, violada). DELEGACAO: 74,3% (meta 50%).
+- Item 4 do Fecho, porta npm (HEAD 27f9ed5; OpenCode 1.19.5, Claude Code 2.1.322, Python 3.12.3, Linux; HOME de prova):
+  - `npm pack` com `prepack`: saída 0, tarball com 11 arquivos em `guarda/`.
+  - Acionamento por `claude -p` e `opencode run` contra API local falsa, pedindo `docker compose exec app cat .env` (A) e `docker compose exec app cat leiame.txt` (B), com docker de mentira.
+  - Instalação nova (um repositório por runtime): `guarda/` e `safety-net.sh` iguais aos do tarball; A barrado com "cat abre o arquivo de segredo .env"; B passou.
+  - Atualização a partir da 1.6.2 publicada: antes, A e B passavam e não havia `guarda/`; depois do `atualizar --aplicar`, A barrado e B passou.
+  - Nos quatro casos, `guarda.py --explicar` diz o motivo.
+  - Não exercitado: modelo real, interface interativa, contêiner real, atualização da 1.7.0 (não saiu), projeto com os dois runtimes.
+- CI de 27f9ed5 (rodada 50320959107): 3.12/ubuntu e 3.8/ubuntu verdes. macOS vermelho só nos tetos de 60 ms (guarda-entrada ~70 ms; guarda-tempo 103,7 ms na pasta de 10 mil). O teto é do AC-2409 e não se mexe sem o dono.
+- Correções do fechamento: 745ecff, f44e363, 4668a3b, fd26ba2, de6e426, 0262437, 1370049. O LIMITE de entradas ficou em 20000: com 40000, a mediana passa do teto (59 a 62 ms). O efeito é barrar busca recursiva em projeto de mais de 20 mil entradas, e somar as duas buscas do mesmo comando.
 
 ## Conferência
 
@@ -660,6 +673,13 @@ Emenda de 17/12/2026, depois da rodada de trava da T-2414 (decisão do dono): a 
 Para depois, (a): perguntar ao próprio `rg` o que ele lê (`rg --files` com os mesmos filtros); uma sonda bateu em 22 de 22 casos no `rg` 15.0 e no 15.2; a ideia depende de a guarda achar o mesmo `rg` que o comando usa.
 Para depois, (b): o `sh x.sh "texto que cita .env"`, como antes.
 Ajuste do escreve da T-2414 (17/12/2026, a sessão, a pedido da MONTAGEM do executor do plano): `pecas/claude/hooks/guarda/dados/segredos.json` entra no `escreve`, porque a decisão do dono manda os nomes da lista `variantes` para a fonte que define o segredo. Uma separação do `segredo.py` em módulos, se a decisão 3 a fizer, leva os arquivos novos ao `escreve` pela mesma via.
+
+## Conferência do fechamento (18/12/2026)
+
+Revisão por cláusula, em 4 partes, pelo pleno.
+Juiz-forte sobre 18 achados: 17 confirmados; 1 mutante dispensado por não reproduzido. Veredito: não fecha.
+Rodada de trava sobre f44e363..4668a3b: 1 BLOQUEIA (curinga firme com dotglob/GLOBIGNORE), 1 CORRIGE (custo sem teto por comando), 2 NOTA. Corrigidos no 0262437.
+Fechamento: os três fechados, sem BLOQUEIA novo. Ficou 1 CORRIGE anterior (`grep -r x *` com `prod.env` e pasta), corrigido no 1370049 sem nova rodada. O juiz deu "não fecha" por esse CORRIGE.
 
 ## Conferência da emenda 3 (rodada de trava da T-2414)
 
