@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Harness do tempo da busca recursiva (T-2412): a guarda, como processo, pela entrada, no `grep -r SENHA .` de uma pasta
-de 10 mil arquivos.
+de 10 mil arquivos e de outra perto do LIMITE de entradas da guarda, com e sem o segredo.
 
 Mede a mediana de 20 chamadas (`python3 -I -B guarda.py`, com o JSON do hook na entrada padrão) e confere que fica abaixo
 do teto de 60 ms do AC-2409, que não se afrouxa. Depois põe um `.env` no fundo da pasta: a busca tem de barrar, e sem ele
@@ -21,6 +21,8 @@ sys.dont_write_bytecode = True                  # rodar o teste não pode deixar
 
 KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GUARDA = os.path.join(KIT, "pecas", "claude", "hooks", "guarda", "guarda.py")
+sys.path.insert(0, os.path.dirname(GUARDA))
+import segredo  # noqa: E402
 TETO_MS = 60                                    # o teto de tempo do AC-2409; não se afrouxa
 RAIZ = tempfile.mkdtemp(prefix="guarda-tempo-")
 GRANDE = os.path.join(RAIZ, "grande")
@@ -72,6 +74,22 @@ conferir("com o .env no fundo da pasta grande, a busca barra: sai 2 com a mensag
 os.remove(FUNDO)
 sem = guarda(ENTRADA, GRANDE)
 conferir("sem o .env, a mesma busca passa: sai 0 e não diz nada", sem.returncode == 0 and sem.stderr == "")
+
+# perto do LIMITE, o pior caso que a busca ainda lê inteiro: 100 pastas, e sobram 100 entradas de folga para o .env
+CHEIA = os.path.join(RAIZ, "cheia")
+POR_PASTA = segredo.LIMITE // 100 - 2
+for d in range(100):
+    os.makedirs(os.path.join(CHEIA, "d%d" % d))
+    for f in range(POR_PASTA):
+        open(os.path.join(CHEIA, "d%d" % d, "f%d.txt" % f), "w").close()
+ENTRADA_CHEIA = hook_claude("grep -r SENHA .", CHEIA)
+for rotulo, quer in (("sem .env", 0), ("com .env", 2)):
+    if quer:
+        open(os.path.join(CHEIA, "d99", ".env"), "w").close()
+    mediana, codigos = mediana_ms(ENTRADA_CHEIA, CHEIA)
+    conferir("grep -r perto do limite (%d entradas), %s: mediana abaixo de %d ms e sai %d (%.1f ms)"
+             % (100 * (POR_PASTA + 1), rotulo, TETO_MS, quer, mediana), mediana < TETO_MS and codigos == {quer})
+    print("  mediana grep -r SENHA . (%d entradas, %s): %.1f ms" % (100 * (POR_PASTA + 1), rotulo, mediana))
 
 shutil.rmtree(RAIZ, ignore_errors=True)
 falhas = [n for n, ok in casos if not ok]

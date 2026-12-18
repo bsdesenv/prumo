@@ -32,7 +32,7 @@ import dados
 import usos as lei
 from leitor import NaoLi
 
-LIMITE = 40000                  # entradas do disco que a busca e o curinga podem ver
+LIMITE = 20000                  # entradas do disco que a busca e o curinga podem ver: ~15 ms; 40 mil (~33 ms) estouravam 60
 VCS = ".git"                    # a busca não tem segredo por nome lá dentro, e a pasta é a maior de todas
 EXCLUI = re.compile(r"(?<!\S):[!^]\S*|:\(exclude\)\S*")      # pathspec do git que exclui: ':!.env'
 GLOB_EXCLUIDO = re.compile(r"^(?:-\w|--[\w-]+=)?!(.+)$")     # -g '!.env*', --glob=!.env*: o `!` exclui
