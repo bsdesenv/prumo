@@ -439,7 +439,7 @@ justificativa: 15 tarefas; o leitor, os dados, os casos e o plugin abrem em para
 - verifica: python3 tests/arquitetura.test.py && python3 tests/guarda-codigo-morto.test.py && python3 tests/guarda-mutacao.test.py
 - executor: pleno
 
-### T-2408 — A atualização pelo pacote traz a guarda [pendente]
+### T-2408 — A atualização pelo pacote traz a guarda [concluida]
 - refs: AC-2410
 - depende: T-2406, T-2414
 - motivo_depende: a entrada da guarda no `maquina.json` é da T-2406; depois da T-2414, que muda por último os dados e o segredo, a prova roda sobre a guarda final da fase, e na mesma etapa a trava do projeto atualizado rodaria a guarda com os dados mudando, e o pacote dividiria a máquina com o relógio da T-2414

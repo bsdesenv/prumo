@@ -12,6 +12,9 @@
 # atualizado, nos dois runtimes. Depois se apaga cada instância que não é trava, validador nem receita
 # (backup.sh, settings.local.json, .mcp.json e opencode.json): o diagnóstico a acusa (sai 1), o
 # --aplicar a traz igual à da instalação nova, com o bit de execução, e o diagnóstico seguinte sai 0.
+# A guarda do segredo (a pasta .claude/hooks/guarda) entra na comparação arquivo por arquivo, e a falta
+# de um arquivo que a instalação nova tem é acusada; a trava do projeto deixa passar o ls e barra o cat
+# do .env dentro de docker exec (sai 2, com a mensagem da guarda).
 #
 # Sem a tag anterior o harness não some calado: num clone raso (CI sem fetch-depth 0) falha; na
 # primeira versão, sem tag antes dela, avisa que pulou e sai 0. No CI o checkout usa fetch-depth 0.
@@ -131,10 +134,12 @@ tar -xzf "$TAR_NOVO" -C "$T/pacote-novo"
 conferir "o tarball novo foi aberto para a comparacao das pecas" 0 "$?"
 
 # O que o projeto tem de igual ao pacote novo: cada peça do maquina.json do kit (o do HEAD, que o
-# pacote novo também leva) que existe no projeto e tem arquivo de origem. Imprime "n diferentes: ..."
-# e sai 1 se alguma difere ou se nenhuma foi comparada.
+# pacote novo também leva) que tem origem no pacote. Uma pasta conta arquivo por arquivo, sem o
+# __pycache__. Arquivo que a instalação nova ($2, do mesmo runtime) tem e o projeto não tem sai como
+# "falta no projeto"; o que nem a instalação nova tem (outro runtime, opcional) não conta. Imprime
+# "n comparadas, d diferentes" e sai 1 se alguma difere ou se menos de 10 foram comparadas.
 comparar() {
-  python3 - "$KIT/maquina.json" "$T/pacote-novo/package" "$1" <<'PY'
+  python3 - "$KIT/maquina.json" "$T/pacote-novo/package" "$1" "$2" <<'PY'
 import filecmp
 import json
 import os
@@ -142,16 +147,37 @@ import sys
 
 with open(sys.argv[1], encoding="utf-8") as f:
     pecas = json.load(f)["pecas"]
-pacote, projeto = sys.argv[2], sys.argv[3]
+pacote, projeto, nova = sys.argv[2], sys.argv[3], sys.argv[4]
+
+
+def arquivos(pasta):
+    """Os caminhos relativos dos arquivos da pasta, sem o __pycache__."""
+    achados = []
+    for raiz, pastas, nomes in os.walk(pasta):
+        pastas[:] = [x for x in pastas if x != "__pycache__"]
+        achados += [os.path.relpath(os.path.join(raiz, n), pasta) for n in nomes]
+    return achados
+
+
+def pares(peca):
+    """(origem, destino relativo) de cada arquivo da peça: a própria, ou cada um da pasta."""
+    origem = os.path.join(pacote, peca["origem"])
+    if os.path.isfile(origem):
+        return [(origem, peca["destino"])]
+    if os.path.isdir(origem):
+        return [(os.path.join(origem, r), os.path.join(peca["destino"], r)) for r in arquivos(origem)]
+    return []
+
+
 comparadas, diferentes = 0, []
 for p in pecas:
-    origem = os.path.join(pacote, p["origem"])
-    destino = os.path.join(projeto, p["destino"])
-    if not (os.path.isfile(origem) and os.path.isfile(destino)):
-        continue
-    comparadas += 1
-    if not filecmp.cmp(origem, destino, shallow=False):
-        diferentes.append(p["destino"])
+    for origem, destino in pares(p):
+        if os.path.isfile(os.path.join(projeto, destino)):
+            comparadas += 1
+            if not filecmp.cmp(origem, os.path.join(projeto, destino), shallow=False):
+                diferentes.append(destino)
+        elif os.path.isfile(os.path.join(nova, destino)):
+            diferentes.append("%s (falta no projeto)" % destino)
 print("%d comparadas, %d diferentes" % (comparadas, len(diferentes)))
 for d in diferentes:
     print("  difere: " + d)
@@ -242,10 +268,6 @@ for runtimes in claude opencode claude,opencode; do
     tail -20 "$T/depois-$runtimes.out" | sed 's/^/       /'
   fi
 
-  comparar "$P" > "$T/cmp-$runtimes.out" 2>&1
-  conferir "[$runtimes] as pecas do projeto ficam iguais as do pacote novo ($(head -1 "$T/cmp-$runtimes.out"))" 0 "$?"
-  grep '^  difere' "$T/cmp-$runtimes.out" | sed 's/^/       /'
-
   # As instâncias: a instalação nova do pacote novo e o projeto atualizado têm as mesmas.
   N="$T/n-$runtimes"
   mkdir -p "$N"
@@ -261,6 +283,32 @@ for runtimes in claude opencode claude,opencode; do
   comparar_instancias "$N" "$P" > "$T/cmp-inst-$runtimes.out" 2>&1
   conferir "[$runtimes] as instancias do projeto atualizado sao as da instalacao nova ($(head -1 "$T/cmp-inst-$runtimes.out"))" 0 "$?"
   grep '^  difere' "$T/cmp-inst-$runtimes.out" | sed 's/^/       /'
+
+  comparar "$P" "$N" > "$T/cmp-$runtimes.out" 2>&1
+  conferir "[$runtimes] as pecas do projeto ficam iguais as do pacote novo ($(head -1 "$T/cmp-$runtimes.out"))" 0 "$?"
+  grep '^  difere' "$T/cmp-$runtimes.out" | sed 's/^/       /'
+
+  # A guarda: a pasta do projeto atualizado é a do pacote novo; a trava dele deixa passar o ls e barra
+  # o cat do .env dentro de docker exec (o caso da T-2406), com a mensagem da guarda, saindo 2.
+  diff -rq -x __pycache__ "$T/pacote-novo/package/pecas/claude/hooks/guarda" "$P/.claude/hooks/guarda" > /dev/null
+  conferir "[$runtimes] a .claude/hooks/guarda do projeto atualizado e igual a do pacote novo" 0 "$?"
+  (cd "$P" && printf '%s' '{"tool_name": "Bash", "tool_input": {"command": "ls"}}' | bash .claude/hooks/safety-net.sh) \
+    > "$T/trava-ls-$runtimes.out" 2>&1
+  conferir "[$runtimes] a trava do projeto atualizado deixa passar ls (sai 0)" 0 "$?"
+  (cd "$P" && printf '%s' '{"tool_name": "Bash", "tool_input": {"command": "docker exec -w /srv/app/backend php cat .env"}}' | bash .claude/hooks/safety-net.sh) \
+    > "$T/trava-env-$runtimes.out" 2>&1
+  conferir "[$runtimes] a trava do projeto atualizado barra o cat do .env dentro de docker exec (sai 2)" 2 "$?"
+  grep -Fq "safety-net: comando bloqueado" "$T/trava-env-$runtimes.out" && grep -Fq "arquivo de segredo" "$T/trava-env-$runtimes.out"
+  conferir "[$runtimes] o bloqueio traz a mensagem da guarda (arquivo de segredo)" 0 "$?"
+
+  # Uma cópia do projeto sem o guarda.py: o comparar acusa a falta (o P segue igual, para as outras provas).
+  rm -rf "$T/copia-$runtimes"
+  cp -R "$P" "$T/copia-$runtimes"
+  rm -f "$T/copia-$runtimes/.claude/hooks/guarda/guarda.py"
+  comparar "$T/copia-$runtimes" "$N" > "$T/cmp-falta-$runtimes.out" 2>&1
+  conferir "[$runtimes] sem o guarda.py na copia, o comparar sai 1" 1 "$?"
+  grep -Eq '^  difere: \.claude/hooks/guarda/guarda\.py \(falta no projeto\)' "$T/cmp-falta-$runtimes.out"
+  conferir "[$runtimes] o comparar acusa a falta do .claude/hooks/guarda/guarda.py" 0 "$?"
 
   # Cada instância que não é trava, validador nem receita, apagada: acusada, trazida igual, em dia.
   apagadas=""
