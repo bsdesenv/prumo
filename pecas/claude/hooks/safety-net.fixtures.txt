@@ -352,7 +352,10 @@ BLOQUEIA cd {REPO} && git grep --untracked --no-exclude-standard -n X -- ':!*.lo
 BLOQUEIA git -C {REPO} grep --no-index -n X
 BLOQUEIA cd {REPO} && git grep --no-index -n X
 BLOQUEIA cd {REPO} && git grep --no-index -n X -- ':!.env'
-PASSA cd {REPO} && git grep --no-index -n X -- ':!.env' ':!*.lock' ':!*package-lock.json' ':!pnpm-lock.yaml'
+# Depois do cd a pasta do git e desconhecida e o ':!.env' nao tira nada (o pior caso da exclusao: de um
+# subdiretorio ele nao tira o sub/.env nem o sub/deeper/.env). Aqui o git de fato leria so a raiz, e o .env
+# dela sai, mas a guarda nao sabe disso e barra pelo pior caso.
+BLOQUEIA cd {REPO} && git grep --no-index -n X -- ':!.env' ':!*.lock' ':!*package-lock.json' ':!pnpm-lock.yaml'
 PASSA cd {REPO} && git grep --no-index -n X -- '*.js'
 
 # --- arquivo intocavel: ruido gerado e listagem recursiva ---

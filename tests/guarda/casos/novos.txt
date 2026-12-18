@@ -128,6 +128,10 @@ L rg -t php SENHA
 # casa, em qualquer ordem; com ela, a inclusão que casa vence a exclusão (`rg --hidden -g '!.env' -g '*'` barra).
 L rg -g '!.env' -g '*' SENHA
 L rg -g '!{.env,x}' -g '*' SENHA
+# Com a pasta do git desconhecida (depois do `cd`, atrás de um lançador) o `:!` não tira nada, e o `sub/deeper/.env` é lido: o
+# portão roda numa árvore sem segredo, então aqui só passa o que não chega a nenhum (o que barra está em guarda-segredo.test.py).
+P cd sub && git grep --no-index SENHA -- ':!.env'
+P bash -c "cd sub && git grep --no-index SENHA -- ':!.env'"
 # A âncora `/` do glob: a guarda casa o nome e o caminho desde a raiz da busca, sem a barra do começo.
 L rg -g '/a/.env' SENHA
 # O tipo fora dos dados: o tipo do rg muda entre versões (o `sh` da 15.2.0 inclui o .env, o da 14.1.1 não).

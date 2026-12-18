@@ -284,7 +284,8 @@ def _filtro(filtros):
 
 def _casa_caminho(relativo, pathspec, solto):
     """O pathspec do git casa o caminho desde a raiz, inteiro ou como a pasta que o abre, e o `*` vale também pela barra.
-    Com `solto` (depois de um `cd`, atrás de um lançador) a pasta onde o git roda é desconhecida, e vale desde qualquer pasta."""
+    Com `solto` (depois de um `cd`, atrás de um lançador) a pasta onde o git roda é desconhecida, e vale desde qualquer pasta:
+    é o pior caso da inclusão com curinga, que então alcança mais. O `:!` não usa `solto`, porque nele o pior caso é o oposto."""
     pathspec = pathspec.rstrip("/")
     partes = relativo.split("/")
     desde = ["/".join(partes[i:]) for i in range(len(partes) if solto else 1)]
@@ -293,8 +294,10 @@ def _casa_caminho(relativo, pathspec, solto):
 
 def _pathspec(palavras, solto):
     """`le(nome, relativo, eh_pasta)` do git grep: o `:!` tira o que casa o caminho e, quando todo pathspec depois do `--` tem
-    curinga, só entra o que casa algum deles. O pathspec sem curinga (pasta, arquivo ou `:/`) vale por tudo."""
-    tira = [m.group(1) for m in map(PATHSPEC_EXCLUIDO.match, palavras) if m]
+    curinga, só entra o que casa algum deles. O pathspec sem curinga (pasta, arquivo ou `:/`) vale por tudo.
+    Regra da pasta desconhecida (`solto`): o `:!` não tira nada (o pior caso da exclusão), e a inclusão com curinga segue
+    casando desde qualquer pasta (o pior caso da inclusão)."""
+    tira = [] if solto else [m.group(1) for m in map(PATHSPEC_EXCLUIDO.match, palavras) if m]
     dados = [p for p in palavras[palavras.index("--") + 1:] if not PATHSPEC_EXCLUIDO.match(p)] if "--" in palavras else []
     so = dados if dados and all(re.search(r"[*?\[]", p) and not p.startswith(":") for p in dados) else []
     return lambda nome, relativo, eh_pasta: not any(_casa_caminho(relativo, g, solto) for g in tira) and (

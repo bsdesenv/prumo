@@ -345,10 +345,14 @@ for forma in ("git grep --no-index K -- ':!x'", "git grep --no-index K -- '*.php
     conferir("o git grep que lê o segredo barra: %s" % forma, "segredo" in (julga(forma, ABERTO) or ""))
 conferir("o `:!.env` casa a raiz e não o `a/.env`: o git o lista, e a guarda barra",
          barra("git grep --no-index K -- ':!.env'", ABERTO) and passa("git grep --no-index K -- ':!.env'", SO_ENV))
-conferir("depois do `cd` ou atrás de um lançador a pasta do git é desconhecida: o pathspec casa desde qualquer pasta",
-         passa("cd x && git grep --no-index K -- ':!.env'", ABERTO) and passa("sudo git grep --no-index K -- ':!.env'", ABERTO)
-         and passa("cd x && git grep --no-index K -- ':!a/.env'", ABERTO)
-         and barra("cd x && git grep --no-index K -- ':!b/.env'", ABERTO) and barra("sudo git grep --no-index K -- ':!x'", ABERTO))
+SUBFUNDO = pasta("sub-fundo", "sub/.env", "sub/deeper/.env")
+conferir("com a pasta do git desconhecida (depois do `cd`, atrás de um lançador) o `:!` não tira nada, e a inclusão com curinga casa desde qualquer pasta",
+         barra("cd sub && git grep --no-index K -- ':!.env'", SUBFUNDO)
+         and barra("bash -c \"cd sub && git grep --no-index K -- ':!.env'\"", SUBFUNDO)
+         and barra("cd x && git grep --no-index K -- ':!.env'", ABERTO) and barra("sudo git grep --no-index K -- ':!.env'", ABERTO)
+         and barra("cd x && git grep --no-index K -- ':!a/.env'", ABERTO) and barra("cd x && git grep --no-index K -- ':!b/.env'", ABERTO)
+         and barra("sudo git grep --no-index K -- ':!x'", ABERTO) and barra("cd x && git grep --no-index K -- '*' ':!*.env'", ABERTO)
+         and passa("git grep --no-index K -- ':!.env'", SO_ENV) and passa("cd x && git grep --no-index K -- '*.php'", ABERTO))
 conferir("o `*` do pathspec vale pela barra e o `**/` pede uma pasta antes: `:!**/.env` não tira o `.env` da raiz",
          barra("git grep --no-index K -- ':!**/.env'", SO_ENV) and passa("git grep --no-index K -- ':!**/.env'", ABERTO))
 
