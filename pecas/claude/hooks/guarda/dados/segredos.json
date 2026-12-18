@@ -2,7 +2,19 @@
   "nomes": [
     ".env",
     "*.env",
-    ".envrc"
+    ".envrc",
+    ".env.local",
+    ".env.bak",
+    ".env.old",
+    ".env.backup",
+    ".env.prod",
+    ".env.production",
+    ".env.dev",
+    ".env.development",
+    ".env.test",
+    ".env.testing",
+    ".env.staging",
+    ".env~"
   ],
   "modelos": [
     "example",

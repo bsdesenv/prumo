@@ -102,3 +102,33 @@ P echo "o .env existe? $(test -f .env && echo sim)"
 P npx vite build --mode staging
 P sh -c 'test -f .env || echo falta'
 P for f in .env .env.local; do test -f "$f" && echo "$f"; done
+# Limites da busca que lê o disco (T-2414): a guarda não roda comando, e estes leem o segredo sem a linha dizer.
+# A saída de uma substituição e o nome que só existe rodando.
+L cat $(echo .env)
+L cat `echo .env`
+L x=$(echo .env); cat $x
+L cat $(ls -a | grep env)
+L find . -type f | xargs cat
+L find . -type f -exec cat {} +
+# Sem opção de oculto, o rg e o ag leem o nome de segredo que não é oculto (docker/db.env).
+L rg SENHA
+L ag SENHA
+# O git grep sem opção lê o índice, e o segredo já versionado está nele.
+L git grep SENHA
+# O git grep --untracked lê o que o .gitignore deixa: o segredo fora dele, como o do rg sem opção de oculto.
+L git grep --untracked SENHA
+# A configuração do rg fora da linha: o .rgignore com `!.env` e o RIPGREP_CONFIG_PATH.
+L RIPGREP_CONFIG_PATH=.ripgreprc rg SENHA
+# O segredo de sufixo livre (.env.php) que o glob ou o tipo alcança: o alcance lê só os nomes fixos de segredos.json.
+L rg -g '*.php' SENHA
+L rg -t php SENHA
+# A ordem dos globs que devolve o segredo (o último que casa vence no rg; a guarda tira o que a exclusão casa, em qualquer ordem).
+L rg -g '!.env' -g '*' SENHA
+L rg -g '!{.env,x}' -g '*' SENHA
+# A âncora `/` do glob: a guarda casa o nome e o caminho desde a raiz da busca, sem a barra do começo.
+L rg -g '/a/.env' SENHA
+# O tipo fora dos dados: o tipo do rg muda entre versões (o `sh` da 15.2.0 inclui o .env, o da 14.1.1 não).
+L rg -t zsh SENHA
+# O link lido por quem roda o programa por outro caminho: o lançador que a guarda não abre.
+L sudo cat cfg
+L ssh h cat cfg

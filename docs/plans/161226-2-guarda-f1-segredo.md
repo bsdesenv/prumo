@@ -511,7 +511,7 @@ justificativa: 15 tarefas; o leitor, os dados, os casos e o plugin abrem em para
 - executor: pleno
 - justificativa_pleno: o teste do segredo entra porque a bateria de nomes que prova a saída do `.env.*` mora nele; o resto do `escreve` são os dados, os dois testes que os leem pela chave e a linha da LONGOS, sem repetição que vá ao `mecanico`
 
-### T-2414 — A busca lê o que o programa lê [pendente]
+### T-2414 — A busca lê o que o programa lê [concluida]
 - refs: AC-2400, AC-2402, AC-2409
 - depende: T-2413
 - motivo_depende: a T-2413 escreveu por último os dados, o `guarda-segredo` e a mutação, que esta tarefa reescreve

@@ -63,6 +63,7 @@
       "printf",
       "rev",
       "rg",
+      "rgrep",
       "sed",
       "sort",
       "tail",
@@ -85,6 +86,7 @@
     "grep",
     "jq",
     "rg",
+    "rgrep",
     "sed",
     "yq",
     "zgrep"
@@ -563,19 +565,87 @@
     }
   },
   "busca": {
-    "grep": [
-      "-r",
-      "-R",
-      "--recursive",
-      "--dereference-recursive"
-    ],
-    "rg": [
-      "--hidden",
-      "-uu",
-      "--no-ignore"
-    ],
-    "ag": [
-      "-u"
-    ]
+    "grep": {
+      "abre": [
+        "-r",
+        "-R",
+        "--recursive",
+        "--dereference-recursive",
+        "--directories=recurse",
+        "-d=recurse"
+      ],
+      "segue": [
+        "-R",
+        "--dereference-recursive"
+      ]
+    },
+    "egrep": {
+      "abre": [
+        "-r",
+        "-R",
+        "--recursive",
+        "--dereference-recursive",
+        "--directories=recurse",
+        "-d=recurse"
+      ],
+      "segue": [
+        "-R",
+        "--dereference-recursive"
+      ]
+    },
+    "fgrep": {
+      "abre": [
+        "-r",
+        "-R",
+        "--recursive",
+        "--dereference-recursive",
+        "--directories=recurse",
+        "-d=recurse"
+      ],
+      "segue": [
+        "-R",
+        "--dereference-recursive"
+      ]
+    },
+    "rgrep": {
+      "sempre": true,
+      "segue": [
+        "-R",
+        "--dereference-recursive"
+      ]
+    },
+    "rg": {
+      "abre": [
+        "--hidden",
+        "-.",
+        "-uu",
+        "--no-ignore"
+      ],
+      "segue": [
+        "-L",
+        "--follow"
+      ],
+      "tipos": [
+        "all:.env",
+        "sh:.env"
+      ]
+    },
+    "ag": {
+      "abre": [
+        "-u",
+        "--unrestricted",
+        "--hidden"
+      ],
+      "segue": [
+        "-f",
+        "--follow"
+      ]
+    },
+    "git grep": {
+      "abre": [
+        "--no-index",
+        "--no-exclude-standard"
+      ]
+    }
   }
 }

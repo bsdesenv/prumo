@@ -13,6 +13,9 @@ PASTA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dados")
 CHAVES_PROGRAMAS = ("so_texto", "padrao", "da_o_padrao", "da_arquivo", "git_le_mensagem", "lancadores", "roda_texto",
                     "shells", "recebe_texto", "so_procura", "so_olha", "carrega", "busca")
 CHAVES_SEGREDOS = ("nomes", "modelos", "objetos_de_codigo")
+# Por programa de busca: as opções que o fazem ler o oculto, a recursão que não pede opção, as que seguem link e, do rg, os
+# tipos que leem o oculto, na forma do `--type-add` (`tipo:glob`). Que nome é segredo não mora aqui: vem de segredos.json.
+CHAVES_BUSCA = ("abre", "sempre", "segue", "tipos")
 # Um programa não pode estar nos dois lados: o que só mostra não roda, o que roda não é só texto, e o shell, que executa o
 # texto que recebe, não é só texto nem só olha. O `so_texto` é o do usos (o que o programa mostra) e o `recebe_texto`, o
 # do leitor (o que não tem shell no argumento): são duas listas, de duas perguntas.
@@ -73,6 +76,23 @@ def _lancadores(valor):
             raise ErroDados("%s: com_valor deve ser lista de texto (pode ser vazia)" % onde)
 
 
+def _busca(valor):
+    if not isinstance(valor, dict) or not valor:
+        raise ErroDados("busca: deve ser um objeto não vazio")
+    for programa, regra in valor.items():
+        onde = "busca.%s" % programa
+        if not isinstance(regra, dict) or not ("abre" in regra or "sempre" in regra):
+            raise ErroDados("%s: deve ser um objeto com abre ou sempre" % onde)
+        desconhecidas = sorted(set(regra) - set(CHAVES_BUSCA))
+        if desconhecidas:
+            raise ErroDados("%s: chave desconhecida %s" % (onde, ", ".join(desconhecidas)))
+        for chave, v in regra.items():
+            if chave != "sempre":
+                _textos(v, "%s.%s" % (onde, chave))
+            elif v is not True:
+                raise ErroDados("%s: sempre só pode ser true" % onde)
+
+
 def _quem(d):
     """Os programas de cada lista que a exclusão olha."""
     return {
@@ -102,7 +122,7 @@ def _programas(d):
     carrega = _chaves(d["carrega"], ("longas", "curtas"), "programas.json carrega")
     _textos(carrega["longas"], "carrega.longas")
     _mapa(carrega["curtas"], "carrega.curtas")
-    _mapa(d["busca"], "busca")
+    _busca(d["busca"])
     quem = _quem(d)
     for a, b in EXCLUEM:
         dividem = sorted(quem[a] & quem[b])

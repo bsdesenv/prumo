@@ -46,7 +46,7 @@ def conferir(nome, condicao):
 
 def pasta(nome, *arquivos):
     raiz = os.path.join(RAIZ, nome)
-    os.makedirs(raiz)
+    os.makedirs(raiz, exist_ok=True)
     for a in arquivos:
         alvo = os.path.join(raiz, a)
         os.makedirs(os.path.dirname(alvo), exist_ok=True)
@@ -56,6 +56,10 @@ def pasta(nome, *arquivos):
 
 PASTAS = {"limpa": pasta("limpa", "README.md", ".env.example", "src/app.php", ".git/objects/ab/cd"),
           "com": pasta("com", ".env", "src/app.php")}
+# a pasta do link: o segredo mora fora dela, e só quem segue o link de arquivo (`cfg`) chega a ele
+pasta("alvo", ".env")
+PASTAS["link"] = pasta("link", "f.php")
+os.symlink(os.path.join(RAIZ, "alvo", ".env"), os.path.join(PASTAS["link"], "cfg"))
 
 
 # ---- as entradas
@@ -114,6 +118,9 @@ def sondas(tabelas):
 
     for i, x in enumerate(s["nomes"]):
         de("segredos", ("nomes", i), "B", "cat %s" % x.replace("*", "x"))
+        if not any(c in x for c in "*?["):          # o nome fixo também é o que o glob do rg alcança: `*nv.local`
+            PASTAS["fixo " + x] = pasta("fixo%d" % i, x)
+            de("segredos", ("nomes", i), "B", "rg -g '*%s' SENHA ." % x[2:], pasta="fixo " + x)
     for i, x in enumerate(s["modelos"]):
         de("segredos", ("modelos", i), "P", "cat .env.%s" % x)
     for i, x in enumerate(s["objetos_de_codigo"]):
@@ -162,10 +169,15 @@ def sondas(tabelas):
         de("programas", ("carrega", "curtas", prog), "P", "%s %s .env" % (prog, lista[0]))
         for i, x in enumerate(lista):
             de("programas", ("carrega", "curtas", prog, i), "P", "%s %s .env" % (prog, x))
-    for prog, lista in p["busca"].items():
-        de("programas", ("busca", prog), "B", "%s %s SENHA ." % (prog, lista[0]), pasta="com")
-        for i, x in enumerate(lista):
-            de("programas", ("busca", prog, i), "B", "%s %s SENHA ." % (prog, x), pasta="com")
+    for prog, regra in p["busca"].items():
+        de("programas", ("busca", prog), "B", "%s %s SENHA ." % (prog, regra.get("abre", [""])[0].replace("=", " ")),
+           pasta="com")
+        for i, x in enumerate(regra.get("abre", ())):
+            de("programas", ("busca", prog, "abre", i), "B", "%s %s SENHA ." % (prog, x.replace("=", " ")), pasta="com")
+        for i, x in enumerate(regra.get("segue", ())):
+            de("programas", ("busca", prog, "segue", i), "B", "%s %s SENHA ." % (prog, x), pasta="link")
+        for i, x in enumerate(regra.get("tipos", ())):
+            de("programas", ("busca", prog, "tipos", i), "B", "%s -t %s SENHA ." % (prog, x.split(":")[0]), pasta="com")
     return achadas
 
 

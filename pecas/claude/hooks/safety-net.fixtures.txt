@@ -254,6 +254,16 @@ BLOQUEIA grep -rn X {ARVORE} --exclude=.env
 BLOQUEIA cd {ARVORE} && grep -rn X
 BLOQUEIA rg -uu X {ARVORE}
 BLOQUEIA rg --hidden X {ARVORE}
+# A busca le o que o programa le (T-2414): o glob e o tipo do rg que incluem o .env, a recursao do grep em outra forma e o
+# rgrep leem o oculto sem a opcao de oculto. Eram PASSA; barram com o motivo "chega ao arquivo de segredo".
+BLOQUEIA rg -g '*' X {ARVORE}
+BLOQUEIA rg --iglob '.ENV' X {ARVORE}
+BLOQUEIA rg -t sh X {ARVORE}
+BLOQUEIA egrep -r X {ARVORE}
+BLOQUEIA grep --directories=recurse X {ARVORE}
+BLOQUEIA rgrep X {ARVORE}
+PASSA rg -g '*' -g '!.env' X {ARVORE} --iglob '!composer.lock'
+PASSA rg -g '*.php' X {ARVORE}
 PASSA grep -rn X {ARVORE} --exclude=.env --exclude=composer.lock
 PASSA grep -rn X {ARVORE} --include=*.php
 PASSA rg X {ARVORE}
