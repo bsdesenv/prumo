@@ -34,7 +34,7 @@ import dados
 import usos as lei
 from leitor import NaoLi
 
-LIMITE = 20000                  # entradas do disco que um comando faz a guarda ver: ~15 ms; 40 mil (~33 ms) estouravam 60
+LIMITE = 100000                 # entradas do disco que um comando faz a guarda ver
 VCS = ".git"                    # a busca não tem segredo por nome lá dentro, e a pasta é a maior de todas
 EXCLUI = re.compile(r"(?<!\S):[!^]\S*|:\(exclude\)\S*")      # pathspec do git que exclui: ':!.env'
 GLOB_EXCLUIDO = re.compile(r"^(?:-\w|--[\w-]+=)?!(.+)$")     # -g '!.env*', --glob=!.env*: o `!` exclui
@@ -69,7 +69,7 @@ NAO_LI = "não li o comando e ele cita um arquivo de segredo: escreva-o em parte
 
 
 class PastaGrande(Exception):
-    """A busca percorre mais do que a guarda consegue olhar no tempo dela."""
+    """A busca ou o curinga passa do LIMITE de entradas."""
 
 
 class Regras:
@@ -462,6 +462,15 @@ def _segredo_no_disco(raizes, regras, le, segue, so_link, desde=None):
     return None
 
 
+def _sem_pasta(programa):
+    """A opção do programa que tira o node_modules da busca, na forma que a guarda honra sem andar a pasta."""
+    if programa == "rg":
+        return "-g '!node_modules'"
+    if programa == "ag":
+        return "--ignore node_modules"
+    return "-- ':!node_modules'" if programa == "git grep" else "--exclude-dir=node_modules"
+
+
 def _busca_chega(uso, regras, programas, pasta, mudou=False):
     """O motivo se a busca recursiva do uso chega a um segredo que ela não exclui, senão None."""
     programa = uso.programa
@@ -492,8 +501,8 @@ def _busca_chega(uso, regras, programas, pasta, mudou=False):
         achou = _segredo_no_disco(_pastas(uso, nao_sao_caminho, pasta, direto, programas, regras), regras, le, bool(segue), not aberta,
                                   pasta if programa == "git grep" else None)
     except PastaGrande:
-        return "%s percorre uma pasta grande demais para a guarda conferir se há arquivo de segredo: diga a pasta ou exclua " \
-               "o segredo (--exclude=.env*)" % chamada
+        return "%s percorre uma pasta grande demais para a guarda conferir se há arquivo de segredo: diga uma pasta menor " \
+               "ou exclua a pasta pesada (%s)" % (chamada, _sem_pasta(programa))
     if achou:
         return "%s chega ao arquivo de segredo %s: exclua-o da busca (--exclude=.env*)" % (chamada, os.path.normpath(achou))
     return None

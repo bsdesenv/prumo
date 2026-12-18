@@ -3,7 +3,7 @@
 
 Cobre os conjuntos de tests/guarda/casos/ (B barra, P passa, L só informa), os cinco furos do teste cego, os nomes e os
 modelos livres, o campo de código (`process.env.X`, `import.meta.env[...]`) e o nome que o parece (`app.env`), a busca
-recursiva que olha o disco (com e sem segredo, com exclusão, dentro do tempo e sobre pasta grande demais), o "não li", o
+recursiva que olha o disco (com e sem segredo, com exclusão, sem explodir no tempo e sobre pasta grande demais), o "não li", o
 programa de texto que abre arquivo (`awk`, `sed`, `yq`) e que nenhuma lista de nome mora em código: tudo vem dos dados.
 Confere também o teto de 600 linhas, a sintaxe do Python 3.8 e que o módulo não carrega o que o protótipo tinha sem chamador.
 """
@@ -12,6 +12,7 @@ import copy
 import glob
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -30,7 +31,7 @@ from leitor import NaoLi  # noqa: E402
 
 PROGRAMAS, SEGREDOS = dados.carregar()
 TETO = 600
-TEMPO = 0.060                                   # o teto de tempo da guarda inteira, do AC-2409
+TEMPO = 1.0                                     # este relógio só pega explosão; o tempo do AC-2409 é do guarda-tempo
 casos = []
 RAIZ = tempfile.mkdtemp(prefix="guarda-segredo-")
 
@@ -262,16 +263,45 @@ for forma, onde in (("shopt -s dotglob; grep -r x *", MD), ("GLOBIGNORE=x; grep 
 conferir("a inclusão repetida vale inteira: `--include=*.php --include=*v` alcança o .env",
          barra("grep -r K --include=*.php --include=*v .", COM) and passa("grep -r K --include=*.php --include=*v .", LIMPA))
 
-# o tempo e o limite: 100 pastas de 100 arquivos, sem segredo, passam dentro dos 60 ms; com o segredo no fundo, barram
+# o tempo e o limite: 100 pastas de 100 arquivos, sem segredo, passam; com o segredo no fundo, barram
 GRANDE = pasta("grande", *["d%d/f%d.txt" % (d, f) for d in range(100) for f in range(100)])
-medidas = []
-for _ in range(3):
-    inicio = time.perf_counter()
-    motivo = julga("grep -rn SENHA .", GRANDE)
-    medidas.append(time.perf_counter() - inicio)
-conferir("pasta de 10 mil arquivos sem segredo: a busca passa", motivo is None)
-conferir("pasta de 10 mil arquivos: olhar o disco cabe nos %d ms (melhor de 3: %.1f ms)" % (TEMPO * 1000, min(medidas) * 1000),
-         min(medidas) < TEMPO)
+conferir("pasta de 10 mil arquivos sem segredo: a busca passa", julga("grep -rn SENHA .", GRANDE) is None)
+
+
+def prazo(pacote_dir):
+    """A busca nas 10 mil pelo segredo.py de `pacote_dir`, num subprocesso com timeout: "no prazo", "explodiu" (passou de
+    TEMPO), "travou" (não voltou) ou a saída de erro."""
+    codigo = ("import sys, time\nsys.path.insert(0, sys.argv[1])\nimport segredo\ninicio = time.perf_counter()\n"
+              "motivo = segredo.julga('grep -rn SENHA .', sys.argv[2])\n"
+              "sys.exit(motivo if motivo else 3 if time.perf_counter() - inicio >= float(sys.argv[3]) else 0)\n")
+    try:
+        r = subprocess.run([sys.executable, "-I", "-B", "-c", codigo, pacote_dir, GRANDE, str(TEMPO)], capture_output=True,
+                           encoding="utf-8", timeout=5 * TEMPO)
+    except subprocess.TimeoutExpired:
+        return "travou"
+    return {0: "no prazo", 3: "explodiu"}.get(r.returncode, r.stderr)
+
+
+def explosiva(nome, antes_do_passeio):
+    """Uma cópia do pacote com o código posto no começo do passeio pelo disco."""
+    copia = os.path.join(RAIZ, nome)
+    shutil.copytree(PACOTE, copia, ignore=shutil.ignore_patterns("__pycache__"))
+    with open(os.path.join(copia, "segredo.py"), encoding="utf-8") as f:
+        fonte = f.read()
+    trecho = "    fila = collections.deque("
+    assert fonte.count(trecho) == 1, "o passeio mudou: a mutação do tempo tem de acompanhar"
+    with open(os.path.join(copia, "segredo.py"), "w", encoding="utf-8") as f:
+        f.write(fonte.replace(trecho, antes_do_passeio + trecho))
+    return copia
+
+
+for rotulo, pacote_dir, quer in (
+        ("a guarda de hoje não explode", PACOTE, "no prazo"),
+        ("a que demora mais que o teto reprova",
+         explosiva("mutante-demora", "    __import__('time').sleep(%s)\n" % (1.2 * TEMPO)), "explodiu"),
+        ("a que não termina reprova", explosiva("mutante-laco", "    while True:\n        pass\n"), "travou")):
+    deu = prazo(pacote_dir)
+    conferir("a busca nas 10 mil, com o relógio de %d s: %s (%s)" % (TEMPO, rotulo, deu), deu == quer)
 
 # ---- T-2412: o filtro barato do nome não recusa nome que o achados acha, e cada nome segue barrando no fundo
 REGRAS = pacote.Regras(SEGREDOS)
@@ -313,7 +343,32 @@ conferir("passou do limite de entradas sem achar o segredo, a busca barra, porqu
          grande is not None and "grande demais" in grande)
 conferir("abaixo do limite a mesma busca passa", pequena is None)
 conferir("o .git não entra na conta: 100 arquivos nele, com o limite em 50, e a busca passa", com_git is None)
-conferir("o limite do disco cabe nos 60 ms: %d entradas a 3 ms por 10 mil" % limite, limite <= 100000)
+
+# o LIMITE de verdade cobre o projeto de 30 mil entradas, que a 1.6.2 deixava passar
+TRINTA_MIL = pasta("trinta-mil", *["d%d/f%d.php" % (d, f) for d in range(100) for f in range(300)])
+conferir("30 mil entradas sem segredo: `grep -rn x . --include=*.php` passa", passa("grep -rn x . --include=*.php", TRINTA_MIL))
+
+# a mensagem de pasta grande sugere o que resolve: o comando que a segue é julgado sem a pasta excluída
+EXCESSO = ["node_modules/pkg/f%d.js" % f for f in range(100)]
+PESADA = pasta("pesada", "src/app.php", *EXCESSO)
+DENTRO = pasta("pesada-dentro", "src/app.php", "node_modules/.env", *EXCESSO)     # o segredo na pasta excluída
+COM_FORA = pasta("pesada-fora", "src/.env", "node_modules/.env", *EXCESSO)
+limite = pacote.LIMITE
+pacote.LIMITE = 50
+try:
+    for busca, quer in (("grep -r K .", "--exclude-dir=node_modules"), ("rg --hidden K .", "-g '!node_modules'"),
+                        ("ag -u K .", "--ignore node_modules"), ("git grep --no-index K", "-- ':!node_modules'")):
+        motivo = julga(busca, PESADA) or ""
+        sugestao = motivo[motivo.rfind("(") + 1:-1]
+        conferir("a pasta grande barra e sugere pasta menor ou excluir a pesada: %s -> %s" % (busca, sugestao),
+                 "grande demais" in motivo and "pasta menor" in motivo and sugestao == quer)
+        segue = "%s %s" % (busca, sugestao)
+        conferir("o comando que segue a sugestão não anda a pasta excluída e passa: %s" % segue,
+                 passa(segue, PESADA) and passa(segue, DENTRO))
+        conferir("e segue barrando o segredo fora dela: %s" % segue,
+                 "chega ao arquivo de segredo" in (julga(segue, COM_FORA) or ""))
+finally:
+    pacote.LIMITE = limite
 
 # ---- T-2414: a busca lê o que o programa lê (AC-2400 e AC-2402)
 def ligar(alvo, link):

@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Harness da entrada da guarda (guarda.py e adaptador.py): o JSON do hook, o --explicar, o --casos, o tempo e a sobra.
+"""Harness da entrada da guarda (guarda.py e adaptador.py): o JSON do hook, o --explicar, o --casos e a sobra.
 
 Roda a guarda como processo, do jeito que o hook e o dev rodam: `python3 -I -B guarda.py` com o JSON na entrada padrão, e
 `--explicar` e `--casos` com e sem `-I`/`-B`. Confere que o JSON do Claude Code e o do plugin dão o mesmo veredito, que
 o que não é Bash passa, que o JSON quebrado barra, que o "não li" que cita segredo barra, que o --explicar e o --casos
-mostram o que a tarefa pede, que a mediana de 20 chamadas de cada comando de tempo fica abaixo de 60 ms, que o
-`grep -r` pela entrada barra com .env e passa sem ele, e que rodar a guarda não deixa __pycache__. As pastas de prova
-ficam em tempfile e saem no fim.
+mostram o que a tarefa pede, que o `grep -r` pela entrada barra com .env e passa sem ele, e que rodar a guarda não deixa
+__pycache__. O tempo é do guarda-tempo. As pastas de prova ficam em tempfile e saem no fim.
 
 Uso:  python3 tests/guarda-entrada.test.py   (de qualquer diretório)
 """
@@ -14,11 +13,9 @@ import json
 import glob
 import os
 import shutil
-import statistics
 import subprocess
 import sys
 import tempfile
-import time
 
 sys.dont_write_bytecode = True                  # rodar o teste não pode deixar __pycache__ no pacote
 
@@ -26,7 +23,6 @@ KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PACOTE = os.path.join(KIT, "pecas", "claude", "hooks", "guarda")
 GUARDA = os.path.join(PACOTE, "guarda.py")
 CASOS = os.path.join(KIT, "tests", "guarda", "casos")
-TETO_MS = 60                                    # o teto de tempo do AC-2409; não se afrouxa
 RAIZ = tempfile.mkdtemp(prefix="guarda-entrada-")
 casos = []
 
@@ -66,16 +62,6 @@ def hook_plugin(comando, cwd):
     return json.dumps({"tool_name": "Bash", "tool_input": {"command": comando}, "cwd": cwd})
 
 
-def mediana_ms(entrada, cwd, n=20):
-    """A mediana de n chamadas da guarda como processo, pela entrada padrão, em milissegundos; e os códigos de saída."""
-    tempos, codigos = [], set()
-    for _ in range(n):
-        inicio = time.perf_counter()
-        codigos.add(guarda([], entrada, cwd=cwd).returncode)
-        tempos.append((time.perf_counter() - inicio) * 1000)
-    return statistics.median(tempos), codigos
-
-
 LIMPA = pasta("limpa", "README.md", ".env.example", "src/app.php", ".git/objects/ab/cd")
 COM = pasta("com", ".env", "src/app.php")
 ARQUIVO_CASOS = os.path.join(RAIZ, "casos.txt")
@@ -105,7 +91,7 @@ quebrado = guarda([], "{isto nao e json")
 conferir("JSON quebrado sai 2 com a linha de falha da guarda (JSONDecodeError)",
          quebrado.returncode == 2 and "safety-net: a guarda falhou (JSONDecodeError) e a chamada fica barrada" in quebrado.stderr)
 
-# ---- o grep -r pela entrada, numa pasta pequena: barra com o .env e passa sem ele (não mede tempo)
+# ---- o grep -r pela entrada, numa pasta pequena: barra com o .env e passa sem ele
 r = guarda([], hook_claude("grep -r SENHA .", COM))
 conferir("grep -r SENHA . pela entrada, com .env na pasta, barra: sai 2 e a mensagem sai na saída de erro",
          r.returncode == 2 and r.stderr.startswith("safety-net: comando bloqueado\n") and r.stdout == "")
@@ -162,17 +148,6 @@ for arquivo in sorted(glob.glob(os.path.join(CASOS, "*.txt"))):
              r.returncode == 0 and r.stdout == "")
 r = guarda(["--casos", os.path.join(RAIZ, "nao-existe.txt")])
 conferir("--casos de arquivo que não existe sai 1 com a mensagem", r.returncode == 1 and r.stderr != "")
-
-# ---- AC-2409: o tempo, como processo pela entrada padrão, 20 vezes
-TEMPOS = {}
-for comando in ("npm test", "git status && git log -3", "docker compose exec app test -f .env"):
-    mediana, codigos = mediana_ms(hook_claude(comando, LIMPA), LIMPA)
-    TEMPOS[comando] = mediana
-    conferir("mediana de 20 chamadas abaixo de %d ms, passa (%s): %.1f ms" % (TETO_MS, comando, mediana),
-             mediana < TETO_MS and codigos == {0})
-
-for nome, valor in TEMPOS.items():
-    print("  mediana %-40s %.1f ms" % (nome, valor))
 
 # ---- AC-2413: rodar a guarda não deixa sobra
 COPIA = os.path.join(RAIZ, "copia", "guarda")

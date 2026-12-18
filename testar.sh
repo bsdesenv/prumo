@@ -50,18 +50,17 @@ codigo() {
 # Os mais longos entram primeiro na fila, para não sobrarem sozinhos na cauda; nome que não existe é ignorado.
 # A fila só muda a ordem de execução: a impressão segue a ordem da lista.
 #
-# Os que medem o relógio com teto de 60 ms (SERIAIS) não rodam na fase em paralelo: sob a carga de 8 harnesses
-# o relógio passa do teto. Rodam depois dela, sozinhos, um por vez, na ordem de SERIAIS, e contam como os
-# demais. Aqui o nome que não está na lista é erro: o harness de relógio que sai do portão sem aviso não passa.
-# O safety-net.test.sh (teto de 2 s, com folga) e os de prazo de espera ficam na fase em paralelo.
+# Os que medem o tempo contra um teto (SERIAIS) não rodam na fase em paralelo: a carga de 8 harnesses mexe no
+# relógio. Rodam depois dela, sozinhos, um por vez, na ordem de SERIAIS, e contam como os demais. Aqui o nome que
+# não está na lista é erro: o harness de relógio que sai do portão sem aviso não passa. O safety-net.test.sh (teto
+# de 2 s, com folga), o guarda-segredo (o relógio dele só pega explosão) e os de prazo de espera ficam na fase em
+# paralelo.
 LONGOS='tests/instalacao.test.sh
 tests/guarda-mutacao.test.py
 pecas/claude/hooks/safety-net.test.sh
 tests/safety-net-sobras.test.sh
 pecas/opencode/plugins/safety-net.test.mjs'
-SERIAIS='tests/guarda-tempo.test.py
-tests/guarda-entrada.test.py
-tests/guarda-segredo.test.py'
+SERIAIS='tests/guarda-tempo.test.py'
 INICIO=$(date +%s)
 T=$(mktemp -d) || exit 1
 trap 'rm -rf "$T"' EXIT

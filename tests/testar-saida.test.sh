@@ -4,7 +4,7 @@
 # repositório git temporário, com harnesses falsos e um manutencao/verificar-versao.sh falso.
 # A falha diz o código de saída (AC-1904): com sinal, o número e o sinal; sem nenhuma saída, a linha (saída vazia).
 # Os harnesses de relógio (a lista SERIAIS do testar.sh) rodam sozinhos depois da fase em paralelo: cada repositório
-# temporário traz os três nomes reais, com harnesses falsos, e os casos 11 a 15 observam a fase.
+# temporário traz o nome real, com um harness falso, e os casos 11 a 15 observam a fase.
 #
 # Uso (de qualquer diretório): sh tests/testar-saida.test.sh
 
@@ -31,13 +31,11 @@ confere() {
   fi
 }
 
-# base DIR: repositório git com a cópia do testar.sh, o verificar-versao e o package.json falsos e os três
-# harnesses de relógio que a lista SERIAIS do testar.sh exige, verdes
+# base DIR: repositório git com a cópia do testar.sh, o verificar-versao e o package.json falsos e o harness de
+# relógio que a lista SERIAIS do testar.sh exige, verde
 base() {
   mkdir -p "$1/manutencao" "$1/tests" || exit 1
-  for n in tempo entrada segredo; do
-    printf 'print("guarda-%s: 1 caso")\n' "$n" > "$1/tests/guarda-$n.test.py"
-  done
+  printf 'print("guarda-tempo: 1 caso")\n' > "$1/tests/guarda-tempo.test.py"
   git init -q "$1" || exit 1
   cp "$ROOT/testar.sh" "$1/testar.sh" || exit 1
   printf '{"version": "9.9.9"}\n' > "$1/package.json"
@@ -99,9 +97,9 @@ EOF
 # 1. rodada verde sem -v: só o resumo
 roda "$V" "$TMP/s1"; c=$?
 cat > "$TMP/e1" <<'EOF'
-testar: 6 harnesses verdes
+testar: 4 harnesses verdes
 EOF
-if [ "$c" -eq 0 ] && sem_tempo "$TMP/s1" | cmp -s - "$TMP/e1" && grep -qE '^testar: 6 harnesses verdes em [0-9]+s$' "$TMP/s1"; then r=0; else r=1; fi
+if [ "$c" -eq 0 ] && sem_tempo "$TMP/s1" | cmp -s - "$TMP/e1" && grep -qE '^testar: 4 harnesses verdes em [0-9]+s$' "$TMP/s1"; then r=0; else r=1; fi
 confere "verde sem -v: só o resumo" "$r" "$TMP/s1"
 
 # 2. rodada vermelha sem -v: a falha como hoje, com o código de saída
@@ -111,7 +109,7 @@ FALHA  vermelho.test.sh (código 1)
      ! FALHA caso 2: esperado 3, veio 4
        caso 1 ok
        FALHA caso 2: esperado 3, veio 4
-testar: 5 verdes, falharam: vermelho.test.sh
+testar: 3 verdes, falharam: vermelho.test.sh
 EOF
 if [ "$c" -eq 1 ] && cmp -s "$TMP/s2" "$TMP/e2"; then r=0; else r=1; fi
 confere "vermelha sem -v: falha como hoje, com o código" "$r" "$TMP/s2"
@@ -119,22 +117,18 @@ confere "vermelha sem -v: falha como hoje, com o código" "$r" "$TMP/s2"
 # 3. rodada verde com -v: a saída de hoje, byte a byte
 roda "$V" "$TMP/s3" -v; c=$?
 cat > "$TMP/e3" <<'EOF'
-ok     tests/guarda-entrada.test.py: guarda-entrada: 1 caso
-ok     tests/guarda-segredo.test.py: guarda-segredo: 1 caso
 ok     tests/guarda-tempo.test.py: guarda-tempo: 1 caso
 ok     verde.test.sh: verde: 1 caso
 ok     verde2.test.sh: verde2: 2 casos
 ok     manutencao/verificar-versao.sh: versao: v9.9.9 confere
-testar: 6 harnesses verdes
+testar: 4 harnesses verdes
 EOF
-if [ "$c" -eq 0 ] && sem_tempo "$TMP/s3" | cmp -s - "$TMP/e3" && grep -qE '^testar: 6 harnesses verdes em [0-9]+s$' "$TMP/s3"; then r=0; else r=1; fi
+if [ "$c" -eq 0 ] && sem_tempo "$TMP/s3" | cmp -s - "$TMP/e3" && grep -qE '^testar: 4 harnesses verdes em [0-9]+s$' "$TMP/s3"; then r=0; else r=1; fi
 confere "verde com -v: saída de hoje" "$r" "$TMP/s3"
 
 # 4. rodada vermelha com -v: a saída de hoje, com o código na linha FALHA
 roda "$M" "$TMP/s4" -v; c=$?
 cat > "$TMP/e4" <<'EOF'
-ok     tests/guarda-entrada.test.py: guarda-entrada: 1 caso
-ok     tests/guarda-segredo.test.py: guarda-segredo: 1 caso
 ok     tests/guarda-tempo.test.py: guarda-tempo: 1 caso
 ok     verde.test.sh: verde: 1 caso
 FALHA  vermelho.test.sh (código 1)
@@ -142,7 +136,7 @@ FALHA  vermelho.test.sh (código 1)
        caso 1 ok
        FALHA caso 2: esperado 3, veio 4
 ok     manutencao/verificar-versao.sh: versao: v9.9.9 confere
-testar: 5 verdes, falharam: vermelho.test.sh
+testar: 3 verdes, falharam: vermelho.test.sh
 EOF
 if [ "$c" -eq 1 ] && cmp -s "$TMP/s4" "$TMP/e4"; then r=0; else r=1; fi
 confere "vermelha com -v: saída de hoje, com o código" "$r" "$TMP/s4"
@@ -158,7 +152,7 @@ roda "$S" "$TMP/s5"; c=$?
 cat > "$TMP/e5" <<'EOF'
 FALHA  vazio.test.sh (código 1)
        (saída vazia)
-testar: 5 verdes, falharam: vazio.test.sh
+testar: 3 verdes, falharam: vazio.test.sh
 EOF
 if [ "$c" -eq 1 ] && cmp -s "$TMP/s5" "$TMP/e5"; then r=0; else r=1; fi
 confere "saída vazia: código 1 e a linha (saída vazia)" "$r" "$TMP/s5"
@@ -177,7 +171,7 @@ grep -v -E 'Killed|Terminated' "$TMP/s6" > "$TMP/s6b"; mv "$TMP/s6b" "$TMP/s6"
 cat > "$TMP/e6" <<'EOF'
 FALHA  morto.test.sh (código 137: morto pelo sinal 9)
        (saída vazia)
-testar: 5 verdes, falharam: morto.test.sh
+testar: 3 verdes, falharam: morto.test.sh
 EOF
 if [ "$c" -eq 1 ] && cmp -s "$TMP/s6" "$TMP/e6"; then r=0; else r=1; fi
 confere "morto por sinal 9: código 137, sinal 9, saída vazia" "$r" "$TMP/s6"
@@ -197,7 +191,7 @@ FALHA  saiu3.test.sh (código 3)
      ! FALHA caso 2: esperado 3, veio 4
        caso 1 ok
        FALHA caso 2: esperado 3, veio 4
-testar: 5 verdes, falharam: saiu3.test.sh
+testar: 3 verdes, falharam: saiu3.test.sh
 EOF
 if [ "$c" -eq 1 ] && cmp -s "$TMP/s7" "$TMP/e7"; then r=0; else r=1; fi
 confere "saiu 3 com saída: código 3 e as linhas de hoje" "$r" "$TMP/s7"
@@ -222,7 +216,7 @@ cat > "$TMP/e8" <<'EOF'
 FALHA  x/y_z.test.sh (código 1)
      ! FALHA colide
        FALHA colide
-testar: 5 verdes, falharam: x/y_z.test.sh
+testar: 3 verdes, falharam: x/y_z.test.sh
 EOF
 if [ "$c" -eq 1 ] && cmp -s "$TMP/s8" "$TMP/e8"; then r=0; else r=1; fi
 confere "caminhos x/y_z e x_y/z não colidem: a falha sai vermelha" "$r" "$TMP/s8"
@@ -255,11 +249,9 @@ FALHA  fail's name.test.sh (código 1)
      ! FALHA fail
        FALHA fail
 ok     it's ok.test.sh: it: 1 caso
-ok     tests/guarda-entrada.test.py: guarda-entrada: 1 caso
-ok     tests/guarda-segredo.test.py: guarda-segredo: 1 caso
 ok     tests/guarda-tempo.test.py: guarda-tempo: 1 caso
 ok     manutencao/verificar-versao.sh: versao: v9.9.9 confere
-testar: 7 verdes, falharam: fail's name.test.sh
+testar: 5 verdes, falharam: fail's name.test.sh
 EOF
 if [ "$c" -eq 1 ] && cmp -s "$TMP/s9" "$TMP/e9"; then r=0; else r=1; fi
 confere "aspa, espaço e barra invertida no caminho: intactos, na ordem da lista" "$r" "$TMP/s9"
@@ -280,7 +272,7 @@ grep -v -i 'xargs' "$TMP/s10" > "$TMP/s10b"
 cat > "$TMP/e10" <<'EOF'
 FALHA  matador.test.sh (não rodou)
        caso 1 ok
-testar: 4 verdes, falharam: matador.test.sh
+testar: 2 verdes, falharam: matador.test.sh
 EOF
 if [ "$c" -eq 1 ] && [ "$ruido" -eq 0 ] && cmp -s "$TMP/s10b" "$TMP/e10"; then r=0; else r=1; fi
 confere "runner morto sem código: (não rodou), falha e sem ruído" "$r" "$TMP/s10"
@@ -288,7 +280,7 @@ confere "runner morto sem código: (não rodou), falha e sem ruído" "$r" "$TMP/
 # 11. harness de relógio vermelho: a linha FALHA com o código, e o portão sai 1
 R=$TMP/relogio-vermelho
 base "$R"
-cat > "$R/tests/guarda-segredo.test.py" <<'EOF'
+cat > "$R/tests/guarda-tempo.test.py" <<'EOF'
 import sys
 print("caso 1 ok")
 print("FALHA caso 2: esperado 3, veio 4")
@@ -296,11 +288,11 @@ sys.exit(1)
 EOF
 roda "$R" "$TMP/s11"; c=$?
 cat > "$TMP/e11" <<'EOF'
-FALHA  tests/guarda-segredo.test.py (código 1)
+FALHA  tests/guarda-tempo.test.py (código 1)
      ! FALHA caso 2: esperado 3, veio 4
        caso 1 ok
        FALHA caso 2: esperado 3, veio 4
-testar: 3 verdes, falharam: tests/guarda-segredo.test.py
+testar: 1 verdes, falharam: tests/guarda-tempo.test.py
 EOF
 if [ "$c" -eq 1 ] && cmp -s "$TMP/s11" "$TMP/e11"; then r=0; else r=1; fi
 confere "harness de relógio vermelho: linha FALHA com o código e o portão sai 1" "$r" "$TMP/s11"
@@ -317,7 +309,7 @@ grep -v -E 'Killed|Terminated' "$TMP/s12" > "$TMP/s12b"; mv "$TMP/s12b" "$TMP/s1
 cat > "$TMP/e12" <<'EOF'
 FALHA  tests/guarda-tempo.test.py (código 137: morto pelo sinal 9)
        (saída vazia)
-testar: 3 verdes, falharam: tests/guarda-tempo.test.py
+testar: 1 verdes, falharam: tests/guarda-tempo.test.py
 EOF
 if [ "$c" -eq 1 ] && cmp -s "$TMP/s12" "$TMP/e12"; then r=0; else r=1; fi
 confere "harness de relógio morto por sinal 9: a linha com o código 137" "$r" "$TMP/s12"
@@ -328,6 +320,10 @@ confere "harness de relógio morto por sinal 9: a linha com o código 137" "$r" 
 # nem a execução em fila única (uma CPU) deixe os de relógio depois dele.
 O=$TMP/relogio-ordem
 base "$O"
+# a lista tem um nome só: a cópia do testar.sh ganha um segundo, para a prova do um por vez
+awk -v q="'" '$0 == "SERIAIS=" q "tests/guarda-tempo.test.py" q {
+  print "SERIAIS=" q "tests/guarda-tempo.test.py"; print "tests/relogio-dois.test.py" q; next } { print }' \
+  "$ROOT/testar.sh" > "$O/testar.sh"
 cat > "$O/z-dorme.test.sh" <<'EOF'
 #!/bin/sh
 sleep 2
@@ -339,30 +335,30 @@ open("tempo.ini", "w").write(str(int(time.time())))
 time.sleep(2)
 open("tempo.fim", "w").write(str(int(time.time())))
 EOF
-cat > "$O/tests/guarda-entrada.test.py" <<'EOF'
+cat > "$O/tests/relogio-dois.test.py" <<'EOF'
 import time
-open("entrada.ini", "w").write(str(int(time.time())))
+open("dois.ini", "w").write(str(int(time.time())))
 EOF
 roda "$O" "$TMP/s13"; c=$?
 if [ "$c" -eq 0 ] && [ "$(cat "$O/tempo.ini")" -ge "$(cat "$O/dorme.fim")" ] \
-  && [ "$(cat "$O/entrada.ini")" -ge "$(cat "$O/tempo.fim")" ]; then r=0; else r=1; fi
+  && [ "$(cat "$O/dois.ini")" -ge "$(cat "$O/tempo.fim")" ]; then r=0; else r=1; fi
 confere "relógio depois da fase em paralelo e um por vez, sem sobreposição" "$r" "$TMP/s13"
 
-# 14. o harness de relógio conta no total de verdes: o falso em paralelo, os três de relógio e o verificar-versao
-if grep -qE '^testar: 5 harnesses verdes em [0-9]+s$' "$TMP/s13"; then r=0; else r=1; fi
+# 14. o harness de relógio conta no total de verdes: o falso em paralelo, os dois de relógio e o verificar-versao
+if grep -qE '^testar: 4 harnesses verdes em [0-9]+s$' "$TMP/s13"; then r=0; else r=1; fi
 confere "harness de relógio conta no N harnesses verdes" "$r" "$TMP/s13"
 
 # 15. nome da lista que não está nos harnesses: erro e o portão sai 1, sem rodar nenhum harness
 X=$TMP/relogio-falta
 base "$X"
-rm "$X/tests/guarda-entrada.test.py"
+rm "$X/tests/guarda-tempo.test.py"
 cat > "$X/marca.test.sh" <<'EOF'
 #!/bin/sh
 echo rodou > rodou
 EOF
 roda "$X" "$TMP/s15"; c=$?
 cat > "$TMP/e15" <<'EOF'
-testar: harness de relógio fora da lista: tests/guarda-entrada.test.py
+testar: harness de relógio fora da lista: tests/guarda-tempo.test.py
 EOF
 if [ "$c" -eq 1 ] && cmp -s "$TMP/s15" "$TMP/e15" && [ ! -e "$X/rodou" ]; then r=0; else r=1; fi
 confere "nome da lista de relógio que não existe: erro e o portão sai 1" "$r" "$TMP/s15"

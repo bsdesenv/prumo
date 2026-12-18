@@ -539,7 +539,7 @@ justificativa: 16 tarefas; o leitor, os dados, os casos e o plugin abrem em para
 - executor: pleno
 - justificativa_pleno: resta decisão de trava (como a inclusão se decide sem andar o disco e como o link se segue sem laço), e os dados e os testes mudam junto com o código que os lê
 
-### T-2415 — O tempo relativo e o limite de 100 mil [pendente]
+### T-2415 — O tempo relativo e o limite de 100 mil [concluida]
 - refs: AC-2402, AC-2405, AC-2409
 - depende: T-2414, T-2409
 - motivo_depende: muda o segredo, que a T-2414 escreveu por último, e a documentação, que é da T-2409
