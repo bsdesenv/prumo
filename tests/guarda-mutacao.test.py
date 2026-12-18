@@ -218,7 +218,7 @@ EXCECOES = [
     ("`\\.env` de regex não cita", r'''r"(?<![\w.\\!)\]^])(?:"''', r'''r"(?<![\w.!)\]^])(?:"''', None),
     ("nome de campo sem arquivo", "abre_arquivo or not fraca or (pasta", "True or (pasta", None),
     ("curinga sem ponto não alcança o oculto", 'return ultima.startswith(".") and any(', "return any(", None),
-    ("curinga do caminho não pega o oculto", '(parte.startswith(".") or not e.name.startswith("."))', "True",
+    ("curinga do caminho não pega o oculto", '(e.name.startswith(".") and not parte.startswith("."))', "False",
      ("cat */so-oculto", "oculta")),
     ("GLOB_EXCLUIDO", "excluido = GLOB_EXCLUIDO.match(p)", "excluido = None", None),
     ("o carregado não é citação", "if i not in carregadas and toca(p, abre, pasta)", "if toca(p, abre, pasta)", None),

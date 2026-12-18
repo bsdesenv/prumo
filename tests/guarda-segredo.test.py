@@ -247,6 +247,12 @@ conferir("o curinga que acha a pasta anda nela: `grep -r x *` e `grep -r x d*` c
 conferir("a classe que o glob do Python não lê como o shell não é firme: `grep -r x [[:alpha:]]*` barra",
          barra("grep -r x [[:alpha:]]*", EM_D) and barra("grep -r x [^z]*", EM_D))
 conferir("a pasta da sessão com `[` no nome não apaga o que o curinga acha", barra("grep -r x *", pasta("p [v1]", "d/.env")))
+# o dotglob e o GLOBIGNORE dão o oculto ao `*`: o curinga que o alcança, segredo ou pasta, não é firme
+PASTA_OCULTA = pasta("curinga-pasta-oculta", "a.md", ".conf/.env")
+for forma, onde in (("shopt -s dotglob; grep -r x *", MD), ("GLOBIGNORE=x; grep -r x *", MD),
+                    ("shopt -s dotglob && grep -r x *.md *", MD), ("grep -r x [.]e*", MD), ("shopt -s dotglob; grep -r x *", PASTA_OCULTA)):
+    conferir("o curinga que, com o oculto, alcança o segredo não é firme: %s (%s)" % (forma, os.path.basename(onde)),
+             "segredo" in (julga(forma, onde) or ""))
 conferir("a inclusão repetida vale inteira: `--include=*.php --include=*v` alcança o .env",
          barra("grep -r K --include=*.php --include=*v .", COM) and passa("grep -r K --include=*.php --include=*v .", LIMPA))
 
@@ -473,6 +479,16 @@ for forma in ("grep -r K --include=*.{php,env} .", "grep -r K --include={.e*,x} 
 inicio = time.perf_counter()
 muitas = julga("cat {" + "a," * 20000 + "a}" + "x" * 20000)
 conferir("chaves com milhares de itens não custam tempo", muitas is None and time.perf_counter() - inicio < TEMPO)
+VIRGULAS, ITENS = "," * 300, ",".join("a%d" % i for i in range(300))
+for forma in ("cat .e{n,}v{%s}" % VIRGULAS, "cat .e{n,}v{,%s}" % ITENS, "cat {.,}env{,%s}" % ITENS,
+              "cat .e{,%s}{n,}v" % ITENS, "cat .e{n,}v" + "{,x}" * 9, "cat {%s,x}.env" % ITENS):
+    conferir("a chave que não cabe no teto vale `*`, e a palavra que assim cita o segredo barra: %s" % forma[:40],
+             "segredo" in (julga(forma) or ""))
+for forma in ("cat src/{%s}.php" % ITENS, "cat {%s}" % ITENS, "cat f" + "{a,b}" * 12):
+    conferir("a chave que não cabe no teto e não chega ao segredo passa: %s" % forma[:40], passa(forma, COM))
+inicio = time.perf_counter()
+julga("cat " + "{a,b}" * 2000)
+conferir("milhares de chaves na mesma palavra não custam tempo", time.perf_counter() - inicio < TEMPO)
 
 CFG = pasta("curinga-link", "f.php", "d/f.txt", ".o/f.txt")
 ligar(os.path.join(ALVO, ".env"), os.path.join(CFG, "cfg"))
@@ -492,6 +508,17 @@ try:
     conferir("o curinga que passa do limite de entradas barra, porque não deu para conferir",
              "grande demais" in (julga("cat */nada", CFG) or ""))
     conferir("o que só olha não expande o curinga: `ls */nada` passa mesmo acima do limite", passa("ls */nada", CFG))
+finally:
+    pacote.LIMITE = limite
+PLANA = pasta("plana", *["f%d.md" % f for f in range(30)])
+pacote.LIMITE = 50
+try:
+    conferir("o limite é do comando inteiro: um curinga passa, e três expansões, ou duas buscas, somam e barram",
+             passa("cat a*/x", PLANA) and passa("grep -r K .", PLANA)
+             and all("grande demais" in (julga(c, PLANA) or "") for c in ("cat {a,b,c}*/x", "cat a*/x b*/x",
+                                                                          "grep -r K .; grep -r L .")))
+    conferir("o mesmo curinga do mesmo comando conta uma vez: `grep -r x *` e `cat a*/x a*/x` passam",
+             passa("grep -r x *", PLANA) and passa("cat a*/x a*/x", PLANA))
 finally:
     pacote.LIMITE = limite
 

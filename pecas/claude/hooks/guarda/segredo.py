@@ -14,17 +14,19 @@ explica barra, e o que a guarda não consegue ler também, se o texto cita o seg
   não responde pela nova, e o nome conta.
 - A busca recursiva olha o disco pelo que o programa lê: a opção de oculto, o glob ou o tipo do `rg` que alcança um nome
   fixo de segredo (os de `segredos`) e a opção que segue link. Com a opção de oculto, anda o disco com
-  o filtro. Anda a pasta que ela percorre, em largura, até LIMITE entradas. Achou segredo que a busca não exclui, barra.
-  Passou do limite sem achar, barra também, porque não deu para conferir. A inclusão do `rg` que não alcança nome fixo
-  não olha o disco, e o glob que a guarda não sabe casar olha. A exclusão que casa o segredo o tira, em qualquer ordem.
-- As chaves de cada palavra valem abertas, como o shell as abre (`.e{n,}v`).
+  o filtro. Anda a pasta que ela percorre, em largura. Achou segredo que a busca não exclui, barra. A inclusão do `rg`
+  que não alcança nome fixo não olha o disco, e o glob que a guarda não sabe casar olha. A exclusão que casa o segredo o
+  tira, em qualquer ordem.
+- As chaves de cada palavra valem abertas, como o shell as abre (`.e{n,}v`), e a que não cabe no teto de alternativas vale
+  `*`.
 - O link vale pelo alvo para quem abre o arquivo, só neste disco: atrás de um lançador (`docker exec`, `ssh`) ou depois
-  de um `cd`, a guarda não olha. O curinga é expandido em qualquer nome do caminho, até LIMITE entradas.
+  de um `cd`, a guarda não olha. O curinga é expandido em qualquer nome do caminho.
+- O LIMITE é das entradas do disco que um comando faz a guarda ver, somadas as buscas e os curingas. Passou, barra, porque
+  não deu para conferir.
 - Programa de texto que abre arquivo (`getline`, `system`, `r`, `w`, `load`) é conferido pelo texto do programa.
 """
 import collections
 import fnmatch
-import glob
 import os
 import re
 
@@ -32,7 +34,7 @@ import dados
 import usos as lei
 from leitor import NaoLi
 
-LIMITE = 20000                  # entradas do disco que a busca e o curinga podem ver: ~15 ms; 40 mil (~33 ms) estouravam 60
+LIMITE = 20000                  # entradas do disco que um comando faz a guarda ver: ~15 ms; 40 mil (~33 ms) estouravam 60
 VCS = ".git"                    # a busca não tem segredo por nome lá dentro, e a pasta é a maior de todas
 EXCLUI = re.compile(r"(?<!\S):[!^]\S*|:\(exclude\)\S*")      # pathspec do git que exclui: ':!.env'
 GLOB_EXCLUIDO = re.compile(r"^(?:-\w|--[\w-]+=)?!(.+)$")     # -g '!.env*', --glob=!.env*: o `!` exclui
@@ -55,6 +57,7 @@ PATHSPEC_EXCLUIDO = re.compile(r"^:(?:!|\^|\(exclude\))(.*)$")  # git grep -- ':
 SO_NUMERO = re.compile(r"\d+")
 PATCH = re.compile(r"-[pu]|--patch|-[SGL].*")                # git log que mostra o conteúdo: o diff e a busca nele
 CURINGA = re.compile(r"[*?\[]")                              # o que faz o shell trocar o nome pelos que há no disco
+CHAVE = re.compile(r"\{([^{}]*)\}")                          # a chave mais de dentro
 # O caminho que o shell expande e o glob daqui não: variável, crase, barra, chave e as classes `[^a]` e `[[:alpha:]]`.
 NAO_FIRME = re.compile(r"[$`\\{]|\[[\[^]")
 # O que abre arquivo no programa de texto: awk (`getline < "x"`, `"cmd" | getline`, `print > "x"`, `system("cmd")`), sed
@@ -93,6 +96,7 @@ class Regras:
         self.fraca = re.compile(r"(?:%s)(?:%s)" % (objetos, pares))
         self.sem_glob = [n for n in segredos["nomes"] if not any(c in n for c in "*?[")]
         self.miolos = tuple(m for m in set(miolos) if not any(o != m and o in m for o in miolos))   # o que já contém outro sai
+        self.vistas, self.expansoes = 0, {}     # do comando: o que ele fez a guarda ver no disco, e o curinga já expandido
 
     def pode_citar(self, nome):
         """Filtro barato, antes do achados: a regex só acha o nome que tem o miolo de algum segredo, e o resto não passa."""
@@ -257,15 +261,22 @@ def _pastas(uso, carregadas, pasta, so_neste_disco, programas, regras):
     """As pastas que a busca percorre: os argumentos que são pasta, ou a pasta onde ela roda se nenhum é. Num grep que roda
     direto neste disco, o caminho dado que não é pasta (não existe, ou é arquivo) não manda a busca para a pasta atual:
     ela lê só o que o caminho aponta. Fora disso (`docker exec`, `cd` antes) o caminho pode existir noutro lugar, e cai nela.
-    Cai nela também quando o curinga entrega à busca um arquivo de segredo: a busca na pasta diz se ela o exclui."""
+    Cai nela também quando o curinga, contando o oculto (dotglob, GLOBIGNORE), alcança um arquivo de segredo ou uma pasta
+    oculta: a busca na pasta diz se ela o exclui. Limite: com nullglob e nada casado, o grep busca a pasta atual, e o
+    curinga aqui segue firme."""
     alvos, entregue = [], False
     for i, p in enumerate(uso.palavras[uso.inicio + 1:], uso.inicio + 1):
         if p.startswith("-") or i in uso.so_texto or i in carregadas or SO_NUMERO.fullmatch(p):
             continue
         caminho = _expandida(p)
-        achados = glob.glob(os.path.join(glob.escape(pasta), caminho)) if CURINGA.search(caminho) else [os.path.join(pasta, caminho)]
-        alvos += [a for a in achados if os.path.isdir(a)]
-        entregue = entregue or any(regras.achados(os.path.basename(a)) for a in achados if os.path.isfile(a))
+        for a, oculto in _expandidos(caminho, pasta, regras) if CURINGA.search(caminho) else [(os.path.join(pasta, caminho), False)]:
+            if os.path.isdir(a):
+                if oculto:
+                    entregue = True
+                else:
+                    alvos.append(a)
+            elif regras.achados(os.path.basename(a)) and os.path.isfile(a):
+                entregue = True
     dadas = [uso.palavras[i] for i in _caminhos(uso, carregadas, programas)] if so_neste_disco else []
     firmes = bool(dadas) and not entregue and not any(NAO_FIRME.search(str(p)) for p in dadas)    # o glob resolvido é firme
     return alvos or ([] if firmes else [pasta])
@@ -316,16 +327,23 @@ def _pathspec(palavras, solto):
         eh_pasta or not so or any(_casa_caminho(relativo, g, solto) for g in so))
 
 
-def _sem_chaves(glob_rg):
-    """As formas do glob sem `{a,b}`, ou None quando a guarda não sabe abrir."""
+def _sem_chaves(glob_rg, demais=None):
+    """As formas do glob sem `{a,b}`, ou None quando a guarda não sabe abrir. A chave que não cabe no teto de alternativas
+    vale `demais`; sem ele, o glob não se abre."""
     fila, formas = [glob_rg], []
     while fila:
         forma = fila.pop()
-        chave = re.search(r"\{([^{}]*)\}", forma)
+        chave = CHAVE.search(forma)
         if chave:
             itens = chave.group(1).split(",")
             if len(fila) + len(formas) + len(itens) > lei.ALTERNATIVAS:     # antes de montar: milhares de itens custam caro
-                return None
+                if demais is None:
+                    return None
+                if len(itens) <= lei.ALTERNATIVAS:          # são muitas chaves juntas: a palavra fica só com `demais`
+                    while CHAVE.search(glob_rg):
+                        glob_rg = CHAVE.sub(demais, glob_rg)
+                    return [re.sub(r"\*+", "*", glob_rg)]     # um `*` só: muitos seguidos travam o fnmatch do Python 3.8
+                itens = [demais]                            # esta sozinha passa do teto, e as outras ainda se abrem
             fila += [forma[:chave.start()] + a + forma[chave.end():] for a in itens]
         elif "{" in forma or "}" in forma:
             return None
@@ -338,8 +356,8 @@ def _sem_chaves(glob_rg):
 
 def _formas(palavra):
     """A palavra como está e as formas que o shell abre das chaves de cada pedaço dela (`.e{n,}v` vale `.env` e `.ev`). O
-    pedaço que a guarda não sabe abrir fica só como está."""
-    return [palavra] + [f for p in palavra.split() if "{" in p and "," in p for f in _sem_chaves(p) or ()]
+    pedaço que a guarda não sabe abrir fica só como está, e a chave que não cabe no teto vale `*`."""
+    return [palavra] + [f for p in palavra.split() if "{" in p and "," in p for f in _sem_chaves(p, "*") or ()]
 
 
 class Glob:
@@ -411,14 +429,14 @@ def _segredo_no_disco(raizes, regras, le, segue, so_link, desde=None):
     o laço para no alvo já visto. Com `so_link`, a busca só chega ao segredo por link: não entra no oculto e não conta o que
     se acha direto. O caminho que o filtro casa vale desde a raiz que a busca anda, ou desde `desde` (a pasta do git grep)."""
     fila = collections.deque((r, _desde(r, desde), False) for r in raizes)
-    vistas, visitadas = 0, {os.path.realpath(r) for r in raizes} if segue else set()
+    visitadas = {os.path.realpath(r) for r in raizes} if segue else set()
     while fila:
         pasta, relativo, por_link = fila.popleft()
         try:
             with os.scandir(pasta) as entradas:
                 for e in entradas:
-                    vistas += 1
-                    if vistas > LIMITE:
+                    regras.vistas += 1
+                    if regras.vistas > LIMITE:
                         raise PastaGrande()
                     if so_link and e.name.startswith("."):
                         continue
@@ -481,27 +499,31 @@ def _busca_chega(uso, regras, programas, pasta, mudou=False):
     return None
 
 
-def _expandidos(caminho, pasta):
-    """Os caminhos que o curinga alcança, em qualquer nome, como no shell: sem o ponto no curinga, o oculto fica de fora.
-    Levanta PastaGrande."""
-    alvos, vistas = [os.sep if os.path.isabs(caminho) else pasta], 0
+def _expandidos(caminho, pasta, regras):
+    """(caminho, só no oculto) do que o curinga alcança, em qualquer nome. `só no oculto` é o que o shell só entrega com o
+    dotglob: o nome com ponto que o curinga sem ponto casa. Cada curinga se expande uma vez no comando. Levanta PastaGrande."""
+    chave = (caminho, pasta)
+    if chave in regras.expansoes:
+        return regras.expansoes[chave]
+    alvos = [(os.sep if os.path.isabs(caminho) else pasta, False)]
     for parte in filter(None, caminho.split(os.sep)):
         if not CURINGA.search(parte):
-            alvos = [os.path.join(a, parte) for a in alvos]
+            alvos = [(os.path.join(a, parte), oculto) for a, oculto in alvos]
             continue
         achados = []
-        for a in alvos:
+        for a, oculto in alvos:
             try:
                 with os.scandir(a) as entradas:
                     for e in entradas:
-                        vistas += 1
-                        if vistas > LIMITE:
+                        regras.vistas += 1
+                        if regras.vistas > LIMITE:
                             raise PastaGrande()
-                        if (parte.startswith(".") or not e.name.startswith(".")) and fnmatch.fnmatchcase(e.name, parte):
-                            achados.append(e.path)
+                        if fnmatch.fnmatchcase(e.name, parte):
+                            achados.append((e.path, oculto or (e.name.startswith(".") and not parte.startswith("."))))
             except (OSError, ValueError):
                 continue
         alvos = achados
+    regras.expansoes[chave] = alvos
     return alvos
 
 
@@ -510,7 +532,7 @@ def _leva_ao_segredo(palavra, pasta, regras):
     caminho = _expandida(palavra)
     try:
         if CURINGA.search(caminho) and not re.search(r"\s", caminho):
-            alvos = _expandidos(caminho, pasta)
+            alvos = [a for a, oculto in _expandidos(caminho, pasta, regras) if not oculto]
         else:
             alvos = [os.path.join(pasta, caminho)]
         return any(os.path.islink(a) and regras.achados(os.path.basename(os.path.realpath(a))) for a in alvos)

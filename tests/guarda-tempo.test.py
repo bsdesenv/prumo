@@ -91,6 +91,16 @@ for rotulo, quer in (("sem .env", 0), ("com .env", 2)):
              % (100 * (POR_PASTA + 1), rotulo, TETO_MS, quer, mediana), mediana < TETO_MS and codigos == {quer})
     print("  mediana grep -r SENHA . (%d entradas, %s): %.1f ms" % (100 * (POR_PASTA + 1), rotulo, mediana))
 
+# o limite é do comando: 250 curingas sobre uma pasta plana perto dele param no limite, e não olham a pasta 250 vezes
+PLANA = os.path.join(RAIZ, "plana")
+os.makedirs(PLANA)
+for f in range(segredo.LIMITE - 1000):
+    open(os.path.join(PLANA, "f%d.txt" % f), "w").close()
+mediana, codigos = mediana_ms(hook_claude("cat {%s}*/x" % ",".join("a%d" % i for i in range(250)), PLANA), PLANA)
+conferir("250 curingas numa pasta plana de %d entradas: barra, com a mediana abaixo de %d ms (%.1f ms)"
+         % (segredo.LIMITE - 1000, TETO_MS, mediana), mediana < TETO_MS and codigos == {2})
+print("  mediana 250 curingas (%d entradas): %.1f ms" % (segredo.LIMITE - 1000, mediana))
+
 shutil.rmtree(RAIZ, ignore_errors=True)
 falhas = [n for n, ok in casos if not ok]
 for n, ok in casos:
