@@ -1001,11 +1001,11 @@ Ele barra acidente, não intenção: o que lê o arquivo por um caminho que a li
 | O que faz | Diz se o comando lê, escreve ou manda para fora um arquivo de segredo, e barra com o motivo |
 | Como se testa | No kit: `python3 tests/guarda-casos.test.py` (o leitor dos casos) e `python3 tests/guarda-dados.test.py` (as tabelas) |
 
-**O que é.** A guarda é um programa Python que usa só a biblioteca padrão. Ela lê o comando como o shell o lê (separa os comandos encadeados, os redirecionamentos e as substituições) e diz se algum deles toca num arquivo de segredo. Ela não roda o comando. Os programas que leem ou escrevem arquivo ficam numa tabela de dados (`dados/programas.json`), e os nomes de segredo ficam em outra (`dados/segredos.json`). A guarda cruza as duas: o programa que lê ou escreve, com o nome de segredo que recebe, barra.
+**O que é.** A guarda é um programa Python que usa só a biblioteca padrão. Ela lê o comando como o shell o lê (separa os comandos encadeados, os redirecionamentos e as substituições) e diz se algum deles toca num arquivo de segredo. Ela não roda o comando. Ela não lista programa perigoso, container nem linguagem: lista só quem recebe texto sem executar nem abrir (o `echo`, o padrão do `grep`, a mensagem do `commit`), e essa lista fica na tabela `dados/programas.json`. Todo o resto é conferido: se o comando abre um nome de segredo, barra. Programa novo já nasce coberto, e o erro que sobra é barrar a mais, nunca de menos. Os nomes de segredo ficam em `dados/segredos.json`.
 
 **A trava chama a guarda.** O `safety-net.sh` chama a guarda para o `Bash` antes de qualquer outra checagem, e só soma bloqueio: se a guarda barra, o comando barra com a linha dela; se passa, a trava segue como antes. Se a guarda não consegue julgar (JSON quebrado, erro inesperado), o comando também barra, porque a trava que falha não libera.
 
-**Nomes de segredo.** Contam como segredo: `.env`, qualquer `*.env` (como `prod.env`), `.envrc` e qualquer `.env.` com sufixo (`.env.foo`). Os nomes comuns (`.env.local`, `.env.production` e outros) ficam em `nomes`, em `dados/segredos.json`.
+**Nomes de segredo.** Contam como segredo: `.env`, qualquer `*.env` (como `prod.env`), `.envrc` e qualquer `.env.` com sufixo (`.env.foo`). Os nomes fixos ficam em `nomes`, em `dados/segredos.json`: `.env.local`, `.env.bak`, `.env.old`, `.env.backup`, `.env.prod`, `.env.production`, `.env.dev`, `.env.development`, `.env.test`, `.env.testing`, `.env.staging` e `.env~`.
 
 **Modelos livres.** Os modelos ficam livres para ler: `.env.example`, `.env.sample` e os sufixos `.exemplo`, `.dist`, `.template` e `.tpl`. A lista fica em `modelos`, em `dados/segredos.json`.
 
@@ -1029,6 +1029,8 @@ Quando passa, a saída é `passa`. Com `--explicar "<comando>" --pasta P`, o com
 - **Ordem dos globs e âncora.** `rg -g '!.env' -g '*'`, `rg -g '!{.env,x}' -g '*'` (o `rg` lê na ordem) e `rg -g '/a/.env'` (a barra inicial).
 - **Tipo fora dos dados.** `rg -t zsh`: o tipo do `rg` muda de uma versão para outra, por isso o tipo que não está nos dados fica de fora.
 - **Link lido atrás de um lançador.** `sudo cat cfg` e `ssh h cat cfg`, com `cfg` apontando para o `.env`.
+
+**Campo de código com nome de objeto.** Um campo como `process.env.DB` passa, porque `process` é um dos objetos que a guarda conhece (a lista está em `dados/segredos.json`, na chave `objetos_de_codigo`, junto de `this`, `self`, `config`, `app`, `meta`, `Bun` e `Deno`). Um objeto fora dessa lista faz o mesmo formato barrar como se fosse o arquivo de segredo: `node -e "console.log(c.env.DB)"` e `ruby -e 'puts Rails.env.test?'` barram com `abre o arquivo de segredo`. Isso é barrar a mais, e não um limite. Para conferir: `python3 -I .claude/hooks/guarda/guarda.py --explicar 'node -e "console.log(process.env.DB)"'` diz `passa`.
 
 **Sem a pasta da guarda.** A trava só chama a guarda se ela estiver ao lado dela, em `.claude/hooks/guarda/`. Sem a pasta, a trava barra todo comando `Bash`, inclusive o do `atualizar`, com uma linha dizendo que a guarda não está lá e que é preciso restaurar a pasta `guarda/` do kit. O agente não consegue se consertar pelo `Bash`. O reparo é no terminal, fora do agente: `npx @bsdesenv/prumo atualizar --aplicar` traz a pasta que falta, e `npx @bsdesenv/prumo instalar` reinstala. O limite da trava vale aqui também: é proteção contra acidente, não segurança (seção 10.1).
 

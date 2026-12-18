@@ -7,6 +7,7 @@ aparecer em texto versionado do kit: fora de docs/plans (histórico) e dos dois 
 provar a ausência (este e o do catálogo). Uso: python3 tests/doc-comandos.test.py [RAIZ]; sem RAIZ, testa o kit em que o
 teste está.
 """
+import json
 import os
 import re
 import subprocess
@@ -95,6 +96,29 @@ for rel in ("PROBLEMAS.md", "bin/prumo.mjs"):
 citam_antigo = [rel for rel, texto in textos_do_kit() if ANTIGO in texto]
 conferir(f"`{ANTIGO}` não aparece em texto do kit: {', '.join(citam_antigo) or 'nenhum'}",
          not citam_antigo)
+
+# A seção da guarda de segredo na documentação cita o que a guarda tem: os modos de conferir, os nomes e os
+# modelos de dados/segredos.json (que a própria guarda lê) e os limites. Se a seção sumir, o teste reprova.
+GUARDA_SEGREDOS = os.path.join(RAIZ, "pecas", "claude", "hooks", "guarda", "dados", "segredos.json")
+DOC = lidos.get("docs/DOCUMENTACAO.md", "")
+inicio = DOC.find("### 10.1B.")
+fim = DOC.find("### 10.2.", inicio) if inicio >= 0 else -1
+secao = DOC[inicio:fim] if inicio >= 0 and fim > inicio else ""
+conferir("docs/DOCUMENTACAO.md tem a seção 10.1B (a guarda de segredo)", bool(secao))
+conferir("a seção da guarda cita `--explicar`", "--explicar" in secao)
+conferir("a seção da guarda cita `--casos`", "--casos" in secao)
+conferir("a seção da guarda cita os limites", "Os limites" in secao)
+try:
+    with open(GUARDA_SEGREDOS, encoding="utf-8") as f:
+        segredos = json.load(f)
+except (OSError, ValueError):
+    segredos = {"nomes": [], "modelos": []}
+    conferir(f"{GUARDA_SEGREDOS} existe e é JSON", False)
+conferir("a lista de segredos tem nomes e modelos", bool(segredos["nomes"]) and bool(segredos["modelos"]))
+for nome in segredos["nomes"]:
+    conferir(f"a seção da guarda cita o nome de segredo `{nome}`", nome.lstrip("*") in secao)
+for modelo in segredos["modelos"]:
+    conferir(f"a seção da guarda cita o modelo livre `.{modelo}`", f".{modelo}" in secao)
 
 print(f"doc-comandos: {TOTAL - len(FALHAS)} passaram, {len(FALHAS)} falharam")
 sys.exit(1 if FALHAS else 0)
