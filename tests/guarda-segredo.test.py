@@ -306,7 +306,10 @@ for forma in ("rg -g '*' K", "rg --iglob '*' K", "rg -g .env K", "rg -. K",
               "ag --unrestricted K", "grep -d recurse K", "grep -drecurse K", "grep -d recurse -e K", "grep --directories=recurse K",
               "grep --directories recurse K", "grep -rA3 K", "egrep -r K", "fgrep -r K", "rgrep K", "egrep -R K .",
               "git grep --no-index K", "git grep --untracked --no-exclude-standard K", "git -C . grep --no-index K",
-              "git grep --no-index -e K -- ."):
+              "git grep --no-index -e K -- .", "rg --unrestricted --unrestricted K", "rg --hidden --hidden K",
+              "rg --hidden -g '!.env' -g '*' K", "rg --hidden -g '*' -g '!.env' K", "rg -uu -g '!.env' -g '*' K",
+              "rg --no-ignore -g '!.env' -g '*' K", "rg -. -g '!.env' -g '*' K", "rg --hidden -g '*' -g '!.env' -g '!*.php' K",
+              "git grep --no-index K -- ':!**/.env'"):
     conferir("a forma que lê o segredo barra: %s" % forma, "segredo" in (julga(forma, SO_ENV) or ""))
     conferir("a mesma forma passa sem segredo na pasta: %s" % forma, passa(forma, LIMPA))
 # o valor colado e o -g ao lado de -t citam o nome: barram pela citação, com ou sem o segredo na pasta
@@ -325,18 +328,33 @@ conferir("o oculto pela inclusão alcança a pasta oculta: `rg -g '*'`", barra("
 conferir("o rgrep não cita pelo padrão: `rgrep '/.env/' src` passa", passa("rgrep '/.env/' src", COM))
 conferir("o valor de opção não é pasta da busca: `rg -t sh` com a pasta `sh` ao lado do segredo barra",
          barra("rg -t sh K", pasta("nome-de-tipo", ".env", "sh/x.txt")))
-# o git grep: o pathspec `:!` que casa o segredo o tira da busca, e só ele
-for forma in ("git grep --no-index K -- ':!.env'", "git grep --untracked --no-exclude-standard K -- . ':!*.env'", "git grep --no-index K -- ':(exclude)a'",
-              "git grep --no-index K -- ':^.env'"):
-    conferir("o git grep que exclui o segredo passa: %s" % forma, passa(forma, ABERTO))
+# o git grep: o pathspec casa o caminho desde a raiz (o `*` vale também pela barra), o `:!` tira o que casa e só ele
+for forma, onde in (("git grep --no-index K -- ':!.env'", SO_ENV), ("git grep --no-index K -- ':^.env'", SO_ENV),
+                    ("git grep --no-index K -- ':(exclude).env'", SO_ENV), ("git grep --no-index K -- ':!*.env'", ABERTO),
+                    ("git grep --untracked --no-exclude-standard K -- . ':!*.env'", ABERTO),
+                    ("git grep --no-index K -- ':(exclude)a'", ABERTO), ("git grep --no-index K -- ':!a'", ABERTO),
+                    ("git grep --no-index K -- ':!a/'", ABERTO), ("git grep --no-index K -- ':!a/.env'", ABERTO),
+                    ("git grep --no-index K -- ':!**/.env'", ABERTO), ("git grep --no-index K -- '*' ':!a/.env'", ABERTO),
+                    ("git grep --no-index K -- a ':!a/.env'", ABERTO), ("git grep --no-index K -- . ':!.env'", SO_ENV)):
+    conferir("o git grep que exclui o segredo passa: %s" % forma, passa(forma, onde))
 for forma in ("git grep --no-index K -- ':!x'", "git grep --no-index K -- '*.php' .", "git grep --no-index K -- '*.php' ':/'",
               "git grep --no-index K -- '*' ':!f.php'", "cd x && git grep --no-index K",
-              "cd x && git grep --untracked --no-exclude-standard K", "git grep --untracked --no-exclude-standard K"):
+              "cd x && git grep --untracked --no-exclude-standard K", "git grep --untracked --no-exclude-standard K",
+              "git grep --no-index K -- ':!.env'", "git grep --no-index K -- ':^.env'", "git grep --no-index K -- ':!b/.env'",
+              "git grep --no-index K -- 'a*'", "git grep --no-index K -- 'a' ':!.env'", "git grep --no-index K -- . ':!.env'"):
     conferir("o git grep que lê o segredo barra: %s" % forma, "segredo" in (julga(forma, ABERTO) or ""))
+conferir("o `:!.env` casa a raiz e não o `a/.env`: o git o lista, e a guarda barra",
+         barra("git grep --no-index K -- ':!.env'", ABERTO) and passa("git grep --no-index K -- ':!.env'", SO_ENV))
+conferir("depois do `cd` ou atrás de um lançador a pasta do git é desconhecida: o pathspec casa desde qualquer pasta",
+         passa("cd x && git grep --no-index K -- ':!.env'", ABERTO) and passa("sudo git grep --no-index K -- ':!.env'", ABERTO)
+         and passa("cd x && git grep --no-index K -- ':!a/.env'", ABERTO)
+         and barra("cd x && git grep --no-index K -- ':!b/.env'", ABERTO) and barra("sudo git grep --no-index K -- ':!x'", ABERTO))
+conferir("o `*` do pathspec vale pela barra e o `**/` pede uma pasta antes: `:!**/.env` não tira o `.env` da raiz",
+         barra("git grep --no-index K -- ':!**/.env'", SO_ENV) and passa("git grep --no-index K -- ':!**/.env'", ABERTO))
 
 # o pathspec com curinga é o que a busca lê: `'*.php'` e `'f*'` não chegam ao `a/.env`, e `'*' ':!*.env'` o tira
 for forma in ("git grep --no-index K -- '*.php'", "git grep --no-index K -- '*.php' 'b/*'", "git grep --no-index K -- 'f*'",
-              "git grep --untracked K", "git grep --untracked K -- '*' ':!*.env'", "git grep --no-index K -- '*' ':!.env'"):
+              "git grep --untracked K", "git grep --untracked K -- '*' ':!*.env'"):
     conferir("o git grep que não chega ao segredo passa: %s" % forma, passa(forma, ABERTO))
 
 # os controles que não leem
@@ -395,14 +413,27 @@ for forma in ("grep -R K .", "rg -L --hidden K", "rg -L K", "ag -f K"):
 PROPRIO = pasta("laco-segredo", ".env")
 ligar("eu", os.path.join(PROPRIO, "eu"))
 conferir("o link que aponta para si mesmo não esconde o resto da pasta", barra("grep -R K .", PROPRIO))
+# o link com nome de segredo que a busca segue conta como o segredo antes de virar pasta: `.env -> conf/` com `conf/x`
+NOME_ENV = pasta("nome-env", "conf/x")
+ligar("conf", os.path.join(NOME_ENV, ".env"))
+for forma in ("grep -R K .", "grep -R K", "grep --dereference-recursive K .", "rgrep -R K", "rg -L --hidden K", "ag -f --hidden K",
+              "grep -r K .", "grep -R K --exclude-dir=conf ."):
+    conferir("o link `.env` para uma pasta é o segredo: %s" % forma, "segredo" in (julga(forma, NOME_ENV) or ""))
+for forma in ("grep -R K --exclude=.env .", "grep -R K --exclude=.env* .", "rg -L --hidden K -g '!.env'", "rg -L K", "grep -R K src"):
+    conferir("o link `.env` que a busca exclui, não lê ou não alcança passa: %s" % forma, passa(forma, NOME_ENV))
 
 # o link vale pelo alvo para quem abre o arquivo e para o argumento da busca, só neste disco
 for forma in ("cat cfg", "cat ./cfg", "head -1 %s/cfg" % LINK, "cat c*", "wc -l < cfg", "echo A=1 > cfg", "cp cfg /tmp/x",
               "grep -r K cfg", "grep -rl K cfg", "rg K cfg", "rg -l K cfg", "grep K cfg", "ssh h ls && cat cfg"):
     conferir("o link abre o segredo: %s" % forma, "segredo" in (julga(forma, LINK) or ""))
-for forma in ("ls -la cfg", "cat f.php", "docker exec app cat cfg", "ssh h cat cfg", "ssh h 'cat cfg'",
-              "docker exec app sh -c 'cat cfg'", "cd x && cat cfg", "docker run --env-file cfg img", "test -f cfg"):
+for forma in ("ls -la cfg", "cat f.php", "docker exec app cat cfg", "ssh h cat cfg", "sudo cat cfg",
+              "cd x && cat cfg", "docker run --env-file cfg img", "test -f cfg"):
     conferir("fora do disco, depois do `cd` ou só olhando, o link não conta: %s" % forma, passa(forma, LINK))
+# o texto que o lançador leva é lido como comando, e o `cat cfg` dele barra como o `cat cfg` sozinho; o que vem depois do
+# lançador, depois do `;`, também: o link não depende do que veio antes
+for forma in ("ssh h 'cat cfg'", "docker exec app sh -c 'cat cfg'", "ssh h 'cat cfg'; cat cfg", "ssh h cat cfg; cat cfg",
+              "sudo cat cfg; cat cfg", "docker exec app cat cfg && cat cfg", "ssh h 'echo cat cfg'; cat cfg"):
+    conferir("o `cat cfg` solto barra como sozinho, com ou sem lançador antes: %s" % forma, "segredo" in (julga(forma, LINK) or ""))
 
 # ---- AC-2403: o que a guarda não lê barra perto do segredo e passa longe dele
 def nao_leu(texto):

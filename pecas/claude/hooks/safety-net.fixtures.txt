@@ -262,6 +262,11 @@ BLOQUEIA rg -t sh X {ARVORE}
 BLOQUEIA egrep -r X {ARVORE}
 BLOQUEIA grep --directories=recurse X {ARVORE}
 BLOQUEIA rgrep X {ARVORE}
+# Com a opcao de oculto a inclusao que casa o .env vence a exclusao do mesmo nome, em qualquer ordem, e a opcao repetida
+# vale tambem na forma longa. Barravam antes da T-2414 e passaram no primeiro commit dela; barram de novo.
+BLOQUEIA rg --hidden -g '!.env' -g '*' X {ARVORE}
+BLOQUEIA rg --hidden -g '*' -g '!.env' X {ARVORE}
+BLOQUEIA rg --unrestricted --unrestricted X {ARVORE}
 PASSA rg -g '*' -g '!.env' X {ARVORE} --iglob '!composer.lock'
 PASSA rg -g '*.php' X {ARVORE}
 PASSA grep -rn X {ARVORE} --exclude=.env --exclude=composer.lock

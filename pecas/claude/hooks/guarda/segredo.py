@@ -218,11 +218,11 @@ def _argumentos(uso, programa):
 
 
 def _dadas(argumentos):
-    """As opções dadas, também na forma `opção=valor`, e a letra repetida como `-uu`."""
+    """As opções dadas, também na forma `opção=valor`, e a opção repetida, curta ou longa, como `opção opção`."""
     dadas = set()
     for _, opcao, valor in argumentos:
-        if opcao in dadas and len(opcao) == 2:
-            dadas.add(opcao + opcao[1])
+        if opcao in dadas:
+            dadas.add(opcao + " " + opcao)
         dadas.add(opcao)
         if valor:
             dadas.add(opcao + "=" + valor)
@@ -282,13 +282,23 @@ def _filtro(filtros):
     return le
 
 
-def _pathspec(palavras):
-    """`le(nome, relativo, eh_pasta)` do git grep: o `:!` tira o que casa e, quando todo pathspec depois do `--` tem curinga,
-    só entra o que casa algum deles. O pathspec sem curinga (pasta, arquivo ou `:/`) vale por tudo."""
-    tira = _filtro([(AMBOS, m.group(1)) for m in map(PATHSPEC_EXCLUIDO.match, palavras) if m])
+def _casa_caminho(relativo, pathspec, solto):
+    """O pathspec do git casa o caminho desde a raiz, inteiro ou como a pasta que o abre, e o `*` vale também pela barra.
+    Com `solto` (depois de um `cd`, atrás de um lançador) a pasta onde o git roda é desconhecida, e vale desde qualquer pasta."""
+    pathspec = pathspec.rstrip("/")
+    partes = relativo.split("/")
+    desde = ["/".join(partes[i:]) for i in range(len(partes) if solto else 1)]
+    return any(fnmatch.fnmatchcase(r, pathspec) or r.startswith(pathspec + "/") for r in desde)
+
+
+def _pathspec(palavras, solto):
+    """`le(nome, relativo, eh_pasta)` do git grep: o `:!` tira o que casa o caminho e, quando todo pathspec depois do `--` tem
+    curinga, só entra o que casa algum deles. O pathspec sem curinga (pasta, arquivo ou `:/`) vale por tudo."""
+    tira = [m.group(1) for m in map(PATHSPEC_EXCLUIDO.match, palavras) if m]
     dados = [p for p in palavras[palavras.index("--") + 1:] if not PATHSPEC_EXCLUIDO.match(p)] if "--" in palavras else []
     so = dados if dados and all(re.search(r"[*?\[]", p) and not p.startswith(":") for p in dados) else []
-    return lambda nome, relativo, eh_pasta: tira(nome, relativo, eh_pasta) and (eh_pasta or not so or _excluido(nome, relativo, so))
+    return lambda nome, relativo, eh_pasta: not any(_casa_caminho(relativo, g, solto) for g in tira) and (
+        eh_pasta or not so or any(_casa_caminho(relativo, g, solto) for g in so))
 
 
 def _sem_chaves(glob_rg):
@@ -348,26 +358,35 @@ def _globs_do_tipo(argumentos, regra):
             for g in tipos.get(valor, ())]
 
 
-def _filtro_rg(argumentos, regra):
+def _filtro_rg(argumentos, regra, oculto):
     """(`le(nome, relativo, eh_pasta)` do rg, as inclusões). Entra o arquivo que casa alguma inclusão (qualquer, se não há) e
-    nenhuma exclusão, em qualquer ordem. O glob dado vale sozinho, e sem ele valem os globs do tipo."""
+    nenhuma exclusão, em qualquer ordem. Com a opção de oculto, o `-g` que casa o arquivo vence a exclusão do mesmo nome (o
+    pior caso, como no grep). O glob dado vale sozinho, e sem ele valem os globs do tipo."""
     sem_caixa = any(o == "--glob-case-insensitive" for _, o, _ in argumentos)
     globs = [Glob(v, sem_caixa or o == "--iglob") for _, o, v in argumentos if GLOB_RG.fullmatch(o) and v]
-    inclusoes = [g for g in globs if g.inclui] or _globs_do_tipo(argumentos, regra)
+    dadas = [g for g in globs if g.inclui]
+    inclusoes = dadas or _globs_do_tipo(argumentos, regra)
     exclusoes = [g for g in globs if not g.inclui]
 
     def le(nome, relativo, eh_pasta):
-        if any(g.casa(nome, relativo, eh_pasta) for g in exclusoes):
-            return False
-        return eh_pasta or not inclusoes or any(g.casa(nome, relativo, False) for g in inclusoes)
+        entra = eh_pasta or not inclusoes or any(g.casa(nome, relativo, False) for g in inclusoes)
+        if oculto and dadas and not eh_pasta:
+            return entra
+        return entra and not any(g.casa(nome, relativo, eh_pasta) for g in exclusoes)
     return le, inclusoes
 
 
-def _segredo_no_disco(raizes, regras, le, segue, so_link):
+def _desde(raiz, base):
+    """O caminho da raiz da busca desde `base`, vazio quando é a própria `base` ou quando não há `base`."""
+    relativo = os.path.relpath(raiz, base) if base else "."
+    return "" if relativo == "." else relativo
+
+
+def _segredo_no_disco(raizes, regras, le, segue, so_link, desde=None):
     """O primeiro arquivo de segredo que a busca alcança, ou None. Levanta PastaGrande. Com `segue`, o link vale pelo alvo, e
     o laço para no alvo já visto. Com `so_link`, a busca só chega ao segredo por link: não entra no oculto e não conta o que
-    se acha direto."""
-    fila = collections.deque((r, "", False) for r in raizes)
+    se acha direto. O caminho que o filtro casa vale desde a raiz que a busca anda, ou desde `desde` (a pasta do git grep)."""
+    fila = collections.deque((r, _desde(r, desde), False) for r in raizes)
     vistas, visitadas = 0, {os.path.realpath(r) for r in raizes} if segue else set()
     while fila:
         pasta, relativo, por_link = fila.popleft()
@@ -382,7 +401,8 @@ def _segredo_no_disco(raizes, regras, le, segue, so_link):
                     link = segue and e.is_symlink()
                     citado = regras.pode_citar(e.name) and regras.achados(e.name)
                     # o isdir do link em laço dá False; o is_dir do scandir levantaria e largaria o resto da pasta
-                    if os.path.isdir(e.path) if link else e.is_dir(follow_symlinks=False):
+                    eh_pasta = os.path.isdir(e.path) if link else e.is_dir(follow_symlinks=False)
+                    if eh_pasta and not (link and citado):          # o link com nome de segredo é o segredo, antes de virar pasta
                         rel = os.path.join(relativo, e.name)
                         if citado or e.name == VCS or not le(e.name, rel, True):
                             continue
@@ -415,10 +435,10 @@ def _busca_chega(uso, regras, programas, pasta, mudou=False):
     carregadas = _carregadas(uso, programas["carrega"])
     nao_sao_caminho = set(carregadas) | {i for i, o, _ in argumentos if i is not None and VALOR_SEPARADO.fullmatch(o)}
     if programa == "rg":
-        le, inclusoes = _filtro_rg(argumentos, regra)
+        le, inclusoes = _filtro_rg(argumentos, regra, bool(abre))
         abre = abre or next((g.rotulo for g in inclusoes if g.alcanca(regras.sem_glob)), "")
     elif programa == "git grep":
-        le = _pathspec(uso.palavras)
+        le = _pathspec(uso.palavras, bool(mudou or uso.inicio))
     else:
         le = _filtro(list(carregadas.values()))
     aberta = bool(abre) or regra.get("sempre", False)
@@ -427,7 +447,8 @@ def _busca_chega(uso, regras, programas, pasta, mudou=False):
     chamada = " ".join(x for x in (programa, abre or segue) if x)
     try:
         direto = uso.inicio == 0 and not mudou and uso.programa.endswith("grep")
-        achou = _segredo_no_disco(_pastas(uso, nao_sao_caminho, pasta, direto, programas), regras, le, bool(segue), not aberta)
+        achou = _segredo_no_disco(_pastas(uso, nao_sao_caminho, pasta, direto, programas), regras, le, bool(segue), not aberta,
+                                  pasta if programa == "git grep" else None)
     except PastaGrande:
         return "%s percorre uma pasta grande demais para a guarda conferir se há arquivo de segredo: diga a pasta ou exclua " \
                "o segredo (--exclude=.env*)" % chamada
@@ -448,9 +469,9 @@ def _leva_ao_segredo(palavra, pasta, regras):
         return False
 
 
-def _julga_uso(uso, regras, programas, pasta, mudou=False, atras=False):
+def _julga_uso(uso, regras, programas, pasta, mudou=False):
     def toca(palavra, abre_arquivo=True, onde=None):
-        neste_disco = not (mudou or atras or uso.inicio)
+        neste_disco = not (mudou or uso.inicio)
         return regras.cita_palavra(palavra, abre_arquivo, onde) or (neste_disco and _leva_ao_segredo(palavra, pasta, regras))
 
     for a in uso.escreve:
@@ -482,13 +503,10 @@ def julga(texto, pasta, programas=None, segredos=None):
         lidos = lei.usos(texto, pasta, programas)
     except (NaoLi, RecursionError):
         return NAO_LI if regras.cita_texto(texto) else None
-    mudou, entregues = False, []        # o texto entre aspas que um lançador leva (`ssh h 'cat x'`) roda noutro lugar
+    mudou = False
     for uso in lidos:
-        atras = any(all(str(p) in t for p in uso.palavras) for t in entregues)
-        motivo = _julga_uso(uso, regras, programas, pasta or os.getcwd(), mudou, atras)
+        motivo = _julga_uso(uso, regras, programas, pasta or os.getcwd(), mudou)
         if motivo:
             return motivo
         mudou = mudou or MUDA_PASTA.fullmatch(uso.programa)
-        if uso.inicio:
-            entregues += [str(p) for i, p in enumerate(uso.palavras) if i in uso.so_texto and re.search(r"\s", p)]
     return None

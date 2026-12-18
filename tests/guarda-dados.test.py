@@ -196,7 +196,7 @@ try:
              and busca["rg"]["segue"] == ["-L", "--follow"] and busca["ag"]["segue"] == ["-f", "--follow"]
              and "segue" not in busca["git grep"])
     conferir("busca: o que faz o rg, o ag e o git grep lerem o oculto",
-             busca["rg"]["abre"] == ["--hidden", "-.", "-uu", "--no-ignore"]
+             busca["rg"]["abre"] == ["--hidden", "-.", "-u -u", "--unrestricted --unrestricted", "--no-ignore"]
              and busca["ag"]["abre"] == ["-u", "--unrestricted", "--hidden"]
              and busca["git grep"]["abre"] == ["--no-index", "--no-exclude-standard"])
     conferir("busca: os tipos do rg que leem o oculto, na forma do --type-add, com o glob de cada um (rg --type-list da 15), "

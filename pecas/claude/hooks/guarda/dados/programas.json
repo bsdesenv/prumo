@@ -618,7 +618,8 @@
       "abre": [
         "--hidden",
         "-.",
-        "-uu",
+        "-u -u",
+        "--unrestricted --unrestricted",
         "--no-ignore"
       ],
       "segue": [
