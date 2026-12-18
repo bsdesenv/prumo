@@ -228,11 +228,27 @@ conferir("grep -r sem caminho, ou com padrão e valor de opção, segue na pasta
          all(barra(c, COM) for c in ("grep -r -C 2 SENHA", "grep -rf padroes", "grep -r -e A -e B", "grep -rn X",
                                      "grep -r --max-count 5 SENHA", "FOO=1 grep -rn X")))
 conferir("o caminho que o shell expande ou que mora noutro disco segue na pasta atual e barra",
-         all(barra(c, COM) for c in ("grep -rn X $ALVO", "grep -rn X $(pwd)/nao-existe", "grep -rn X nao-*",
+         all(barra(c, COM) for c in ("grep -rn X $ALVO", "grep -rn X $(pwd)/nao-existe", "grep -rn X {nao,x}-existe",
                                      "docker exec app grep -rn X nao-existe", "sudo grep -rn X nao-existe",
                                      "cd src && grep -rn X nao-existe", "rg --hidden -t php SENHA", "rg --hidden SENHA nao-existe")))
 conferir("o caminho que existe e é pasta vale: `grep -r X src` na pasta com `.env` na raiz passa, e `grep -r X .` barra",
          passa("grep -rn X src", COM) and barra("grep -rn X .", COM) and passa("grep -rn X src nao-existe", COM))
+
+# o curinga que o glob resolveu é firme: o grep direto só anda a pasta achada
+MD = pasta("curinga-grep", ".env", "a.md")
+EM_D = pasta("curinga-em-d", "d/.env")
+for forma in ("grep -r x *.md", "grep -r x /nao-existe/*.md", "grep -r x a.md", "grep -rn x nao-*", "grep -r x ?.md"):
+    conferir("o curinga que só acha arquivo, ou nada, não manda a busca para a pasta atual: %s" % forma, passa(forma, MD))
+VISIVEL = pasta("curinga-em-arquivo", "prod.env", "a.md")        # o * do shell entrega o prod.env ao grep
+conferir("o curinga que acha um arquivo de segredo não é firme: `grep -r x *` barra, e passa se a busca o exclui",
+         barra("grep -r x *", VISIVEL) and passa("grep -r x --exclude=*.env *", VISIVEL))
+conferir("o curinga que acha a pasta anda nela: `grep -r x *` e `grep -r x d*` com d/.env barram",
+         barra("grep -r x *", EM_D) and barra("grep -r x d*", EM_D))
+conferir("a classe que o glob do Python não lê como o shell não é firme: `grep -r x [[:alpha:]]*` barra",
+         barra("grep -r x [[:alpha:]]*", EM_D) and barra("grep -r x [^z]*", EM_D))
+conferir("a pasta da sessão com `[` no nome não apaga o que o curinga acha", barra("grep -r x *", pasta("p [v1]", "d/.env")))
+conferir("a inclusão repetida vale inteira: `--include=*.php --include=*v` alcança o .env",
+         barra("grep -r K --include=*.php --include=*v .", COM) and passa("grep -r K --include=*.php --include=*v .", LIMPA))
 
 # o tempo e o limite: 100 pastas de 100 arquivos, sem segredo, passam dentro dos 60 ms; com o segredo no fundo, barram
 GRANDE = pasta("grande", *["d%d/f%d.txt" % (d, f) for d in range(100) for f in range(100)])
@@ -297,8 +313,7 @@ ABERTO = pasta("aberto", "a/.env", "f.php")                       # o nome casa 
 OCULTA = pasta("oculta", ".oculta/.env")
 for forma in ("rg -g '*' K", "rg --iglob '*' K", "rg -g .env K", "rg -. K",
               "rg -.l K", "rg -l -u -u K", "rg -t sh K", "rg -tsh K", "rg --type sh K", "rg --type=sh K", "rg -t all K",
-              "rg -tall K", "rg --type-add 'e:.env' -te K", "rg --type-add='e:*.{env,x}' --type=e K",
-              "rg --type-add 'e:include:sh,php' -te K", "rg --type-add 'php:.env' -t php K",
+              "rg -tall K", "rg --type-add 'e:.env' -te K", "rg --type-add 'e:include:sh,php' -te K", "rg --type-add 'php:.env' -t php K",
               "rg -g '{.env,x}' K", "rg -g '*.{php,env}' K", "rg --iglob '.ENV' K", "rg --glob-case-insensitive -g '.ENV' K",
               "rg -g '[.]env' K", "rg -g '.e?v' K", "rg -g '**/.env' K",
               "rg -g '\\.env' K", "rg -g '{*,{a,b}}' K", "rg -g '*env' K",
@@ -313,7 +328,8 @@ for forma in ("rg -g '*' K", "rg --iglob '*' K", "rg -g .env K", "rg -. K",
     conferir("a forma que lê o segredo barra: %s" % forma, "segredo" in (julga(forma, SO_ENV) or ""))
     conferir("a mesma forma passa sem segredo na pasta: %s" % forma, passa(forma, LIMPA))
 # o valor colado e o -g ao lado de -t citam o nome: barram pela citação, com ou sem o segredo na pasta
-for forma in ("rg -g.env K", "rg -lg.env K", "rg -g=.env K", "rg -t php -g '.env' K"):
+for forma in ("rg -g.env K", "rg -lg.env K", "rg -g=.env K", "rg -t php -g '.env' K",
+              "rg --type-add='e:*.{env,x}' --type=e K"):
     conferir("o glob que nomeia o segredo barra: %s" % forma, "segredo" in (julga(forma, SO_ENV) or ""))
 for forma, arquivo in (("rg -g '*rc' K", ".envrc"), ("rg -g '*.local' K", ".env.local")):
     onde = pasta("so-" + arquivo, arquivo)
@@ -439,6 +455,40 @@ for forma in ("ssh h 'cat cfg'", "docker exec app sh -c 'cat cfg'", "ssh h 'cat 
               "sudo cat cfg; cat cfg", "docker exec app cat cfg && cat cfg", "ssh h 'echo cat cfg'; cat cfg"):
     conferir("o `cat cfg` solto barra como sozinho, com ou sem lançador antes: %s" % forma, "segredo" in (julga(forma, LINK) or ""))
 
+# ---- as chaves que o shell abre, e o curinga em qualquer nome do caminho
+for forma in ("cat .e{n,}v", "cat .{env,x}", "cat {.,}env", "cat {x,{.,}env}", "for f in .e .x; do cat ${f}{n,}v; done"):
+    conferir("as chaves abertas citam o segredo: %s" % forma, "segredo" in (julga(forma) or ""))
+for forma in ("echo {a,b}", "cat {a,b}", "curl -d '{\"a\":1,\"b\":2}' URL", "ls .e{n,}v"):
+    conferir("as chaves que não chegam ao segredo, ou só se olha, passam: %s" % forma, passa(forma, COM))
+for forma in ("grep -r K --include=*.{php,env} .", "grep -r K --include={.e*,x} .", "git grep --no-index K -- *.{php,e*}"):
+    conferir("a inclusão com chaves alcança o segredo: %s" % forma, "segredo" in (julga(forma, COM) or ""))
+    conferir("a mesma inclusão passa sem o segredo no disco, ou o cita: %s" % forma,
+             passa(forma, LIMPA) or "abre o arquivo" in julga(forma, LIMPA))
+inicio = time.perf_counter()
+muitas = julga("cat {" + "a," * 20000 + "a}" + "x" * 20000)
+conferir("chaves com milhares de itens não custam tempo", muitas is None and time.perf_counter() - inicio < TEMPO)
+
+CFG = pasta("curinga-link", "f.php", "d/f.txt", ".o/f.txt")
+ligar(os.path.join(ALVO, ".env"), os.path.join(CFG, "cfg"))
+ligar(os.path.join(ALVO, ".env"), os.path.join(CFG, "d", "cfg"))
+ligar(os.path.join(ALVO, ".env"), os.path.join(CFG, ".o", "so-oculto"))
+for forma in ("cat */cfg", "cat d*/cfg", "cat {cfg,f.php}", "cat d/c*", "cat ?/cfg", "cat .*/so-oculto", "cat %s/*/cfg" % CFG,
+              "cat */../cfg", "wc -l < d*/cfg"):
+    conferir("o curinga e as chaves chegam ao link: %s" % forma, "segredo" in (julga(forma, CFG) or ""))
+for forma in ("cat */so-oculto", "cat */nada", "cat d*/f.txt", "ls */cfg"):
+    conferir("o curinga que não chega ao link, como no shell, ou só se olha, passa: %s" % forma, passa(forma, CFG))
+COLCHETE = pasta("link [v1]", "d/f.txt")
+ligar(os.path.join(ALVO, ".env"), os.path.join(COLCHETE, "d", "cfg"))
+conferir("a pasta da sessão com `[` no nome não esconde o link", barra("cat */cfg", COLCHETE))
+limite = pacote.LIMITE
+pacote.LIMITE = 1
+try:
+    conferir("o curinga que passa do limite de entradas barra, porque não deu para conferir",
+             "grande demais" in (julga("cat */nada", CFG) or ""))
+    conferir("o que só olha não expande o curinga: `ls */nada` passa mesmo acima do limite", passa("ls */nada", CFG))
+finally:
+    pacote.LIMITE = limite
+
 # ---- AC-2403: o que a guarda não lê barra perto do segredo e passa longe dele
 def nao_leu(texto):
     try:
@@ -453,6 +503,11 @@ conferir("não li e cita o segredo: barra com o motivo `não li`", "não li" in 
 conferir("não li e cita o segredo escrito de outro jeito: aspas, barra, curinga",
          all("não li" in (julga(c) or "") for c in ('cat .en""v $((', "cat \\.env $((", "cat .e* $((", "cat '.env' $((",
                                                      "grep '\\.env' x $((")))
+conferir("não li: a barra invertida e as chaves também saem do nome, e a continuação de linha",
+         all("não li" in (julga(c) or "") for c in ("cat .en\\v $((", "cat .en\\\nv $((", "cat .e{n,}v $((",
+                                                     "cat {.,}env $((", "grep 'x\\.envrc' f $((")))
+conferir("o comando aninhado fundo demais, que estoura a recursão, barra como não lido",
+         "não li" in (julga("cat .env " + "${a:-" * 3000 + "}" * 3000) or ""))
 conferir("não li e não cita o segredo: passa (a trava de hoje decide)", passa("echo oi $((") and passa("cat README.md $(("))
 conferir("não li e só cita o modelo: passa", passa("cat .env.example $(("))
 conferir("não li e cita só campo de código: passa", passa("cat process.env.HOME $(("))
@@ -475,9 +530,8 @@ conferir("dados: um nome novo de segredo barra, e o antigo segue barrando", barr
          and passa("cat prod.chave") and barra("cat .env", segredos=mudado))
 mudado = copy.deepcopy(SEGREDOS)
 mudado["nomes"].append(".segredo")
-mudado["nomes"].append(".segredo.*")
-conferir("dados: nome com e sem sufixo livre", barra("cat .segredo.local", segredos=mudado) and barra("cat .segredo", segredos=mudado)
-         and passa("cat .segredo.local"))
+conferir("dados: um nome fixo novo barra, e com ponto e mais nome também", barra("cat .segredo.local", segredos=mudado)
+         and barra("cat .segredo", segredos=mudado) and passa("cat .segredo.local"))
 mudado = copy.deepcopy(SEGREDOS)
 mudado["modelos"].append("modelo")
 conferir("dados: um modelo novo é livre, e o antigo segue livre", passa("cat .env.modelo", segredos=mudado)
