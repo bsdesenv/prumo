@@ -1,0 +1,74 @@
+Uso: npx @bsdesenv/prumo@VERSAO instalar [opções]
+
+Instala o ambiente de IA no projeto. Pergunta só o que você ainda não
+respondeu, nas opções ou numa instalação anterior.
+
+Exemplos:
+  npx @bsdesenv/prumo@VERSAO instalar --projeto ../meu-projeto --runtimes claude
+  npx @bsdesenv/prumo@VERSAO instalar --runtimes claude,opencode --opcional release=nao
+  npx @bsdesenv/prumo@VERSAO instalar --etapa ignorar --ignorar maquina
+  npx @bsdesenv/prumo@VERSAO instalar --etapa modelos --modelo claude:leve=haiku --modelo opencode:principal=google/gemini-x
+  npx @bsdesenv/prumo@VERSAO instalar --recomendado
+  npx @bsdesenv/prumo@VERSAO instalar --simular --sem-perguntas --runtimes claude
+
+O que instalar:
+  --projeto DIR
+      A pasta do projeto. Sem esta opção, usa a pasta atual.
+  --runtimes LISTA
+      Escolhe para quais assistentes de IA instalar: claude (Claude Code),
+      opencode (OpenCode) ou os dois, separados por vírgula.
+  --etapa {ignorar,maquina,modelos,trava}
+      Roda só uma parte da instalação. Pode repetir. Sem ela, roda as quatro.
+      ignorar: o que o git ignora. maquina: copia os arquivos do ambiente.
+      modelos: os modelos de cada assistente. trava: as travas de commit.
+  --opcional CHAVE=sim|nao
+      Liga ou desliga um extra da lista no fim desta ajuda. Pode repetir.
+
+O que fica no git:
+  --ambiente {junto,spec,maquina,aparte}
+      Diz onde fica o ambiente de IA. junto: tudo com o projeto. spec: só a
+      spec com o projeto. maquina: tudo só neste computador. aparte: a spec
+      num repositório à parte, fora do projeto. Não vale junto com --ignorar
+      nem com --versionar.
+  --destino ITEM=projeto|maquina|aparte
+      Troca onde fica um item do ambiente: spec, planos, agente ou instrucoes.
+      Vale sobre o --ambiente ou sobre o que já está gravado. Pode repetir.
+  --ignorar {maquina,time,nao}
+      Diz como o git ignora o material de IA. maquina: só neste computador.
+      time: para toda a equipe, no .gitignore. nao: não ignora.
+  --versionar {nenhum,spec,docs,ambos}
+      Diz o que vai para o repositório: nenhum, spec (a pasta spec/), docs (a
+      pasta docs/) ou ambos.
+  --trava {sim,nao}
+      Liga ou desliga as travas de commit deste clone.
+
+Modelos:
+  --modelo ASSISTENTE:PAPEL=MODELO
+      Escolhe o modelo de um papel num assistente. Os papéis são principal,
+      pleno e leve. Pode repetir.
+
+Como rodar:
+  --recomendado
+      Instala com os padrões, sem perguntar: os extras padrão, os modelos do
+      Claude (opus, sonnet, haiku) e o git (os arquivos de IA só neste
+      computador, a spec/ no git, trava ligada). O resumo mostra cada valor.
+  --simular
+      Mostra o que faria, sem escrever nada e sem perguntar.
+  --sem-perguntas
+      Nunca pergunta no terminal. O que faltar vira passo para você no fim.
+  --reconfigurar
+      Abre de novo as escolhas gravadas. Pergunta tudo outra vez, com a
+      resposta de hoje como padrão.
+  --anterior {resolvido}
+      Avisa que você já distribuiu o material de IA que o projeto tinha antes
+      do prumo.
+  -h, --help
+      Mostra esta ajuda e sai.
+
+Extras que o --opcional liga:
+  custo              mostra quanto cada conversa gasta e avisa quando o gasto
+                     sobe
+  release            confere o padrão das mensagens de commit antes de enviar
+                     o código
+  verificar-entrega  confere o trabalho no fim de cada tarefa, antes de
+                     entregar
