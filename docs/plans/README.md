@@ -71,7 +71,7 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
 | 15/12/2026 | [Ambiente F2: o repositório à parte, o comando `ambiente` e a ponte](151226-ambiente-f2-repositorio-a-parte.md) | concluído em 16/12/2026; sai como 1.7.0 |
 | 16/12/2026 | [A guarda de comandos: um motor que entende o comando, com regras em dado](161226-guarda-de-comandos.md) | decidido em 16/12/2026: aprovado pelo dono; a F1 é o 161226-2 |
 | 16/12/2026 | [Guarda F1: o segredo, no Bash dos dois runtimes](161226-2-guarda-f1-segredo.md) | concluído em 20/12/2026; sai como 1.8.0 |
-| 20/12/2026 | [O instalador sem dúvida: um fim só, o Recomendado num Enter e tudo em português](201226-instalador-sem-duvida.md) | proposto em 20/12/2026; entra na 1.7.0 |
+| 20/12/2026 | [O instalador sem dúvida: um fim só, o Recomendado num Enter e tudo em português](201226-instalador-sem-duvida.md) | aprovado em 20/12/2026; entra na 1.7.0 |
 
 ## Em andamento
 

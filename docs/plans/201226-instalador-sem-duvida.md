@@ -1,10 +1,10 @@
 # O instalador sem dúvida: um fim só, o Recomendado num Enter e tudo em português
 
-> 20/12/2026 · kit `prumo` · arquivo vivo · status: proposto · devs: 1 ·
+> 20/12/2026 · kit `prumo` · arquivo vivo · status: aprovado em 20/12/2026 · devs: 1 ·
 > Nasce do pedido do dono em 20/12/2026: "o instalador é um facilitador, um layout onde ninguém precisa ter dúvida nenhuma; todos os passos o dev deve conseguir entender através do instalador sem precisar ir na documentação. Estude instaladores de NPX e faça com a melhor UX e UI." Entra na 1.7.0, que é a versão do ambiente de IA, por decisão do dono: o ambiente sai como 1.7.0 e a guarda como 1.8.0, para isolar o risco. O estudo de 15 padrões e 5 antipadrões (create-vite, create-next-app, create-astro, clack, shadcn e o clig.dev) e a auditoria das telas de hoje estão em `docs/plans/201226-instalador-sem-duvida/provas/` (a sessão os copia ao commitar o plano); as referências `A1` a `C` das decisões são dessa auditoria, no formato `<cenário>:<linha>` da saída limpa. O código auditado é o do 86a1eac e o do HEAD 0231ad3 (`git diff --stat 86a1eac HEAD -- instalador bin instalar.py atualizar.py remover.py ambiente.py problemas.py` sai vazio).
 > Linha de base: `sh testar.sh` verde no commit em que o plano for aprovado; a contagem de harnesses vai na seção Execução.
 
-pode sair: não — proposto; nenhuma tarefa começou. Quando fechar, sai na 1.7.0 pelo cherry-pick dos commits dele no ramo `lancamento/1.7.0`, e o commit de versão é o último e é do dono.
+pode sair: não — aprovado em 20/12/2026; nenhuma tarefa começou. Quando fechar, sai na 1.7.0 pelo cherry-pick dos commits dele no ramo `lancamento/1.7.0`, e o commit de versão é o último e é do dono.
 
 ## Contexto
 
