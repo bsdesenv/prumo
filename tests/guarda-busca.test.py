@@ -20,7 +20,7 @@ import guarda  # noqa: E402
 import segredo  # noqa: E402
 
 PROGRAMAS, SEGREDOS = dados.carregar()
-RAIZ = tempfile.mkdtemp(prefix="guarda-busca-")
+RAIZ = os.path.realpath(tempfile.mkdtemp(prefix="guarda-busca-"))     # o link do /tmp (macOS) dobraria as pastas do `cd`
 NOMES = [n.replace("*", "x") for n in SEGREDOS["nomes"]] + ["x.env.local", "prod.env"]
 # nome: arquivos (`link=>alvo` é um link, escrito como o ln -s o escreve)
 ARVORES = {
@@ -30,6 +30,8 @@ ARVORES = {
     "valor": [".env", "sub/x.txt"], "md": [".env", "a.md"], "prod": ["prod.env", "a.md"], "d": ["d/.env"],
     "colchete": ["c[id]/.env"], "sessao": ["d/.env"], "sub-fundo": ["sub/.env", "sub/deeper/.env"], "alvo": [".env", "t.txt"],
     "link": ["f.php", "cfg=>../alvo/.env"], "link-pasta": ["f.php", "lk=>../alvo"], "nome-env": ["conf/x", ".env=>conf"],
+    "sem-sub": ["leiame.md", "sub/x.txt"], "com-sub": [".env", "leiame.md", "sub/x.txt"], "so-sub": ["leiame.md", "sub/.env"],
+    "cadeia": ["a/" * 16 + "x.txt"], "volta": ["a/lk=>../../volta-s/s/sub"], "volta-s": ["s/.env", "s/sub/x.txt"],
     "trinta-mil": ["d%d/f%d.php" % (d, f) for d in range(100) for f in range(300)],
 }
 ARVORES.update({"nome%d" % n: [x] for n, x in enumerate(NOMES)})
@@ -44,6 +46,7 @@ for nome, itens in ARVORES.items():
             os.symlink(destino, os.path.join(raiz, alvo))
         else:
             open(os.path.join(raiz, alvo), "w").close()
+PASTA["RAIZ"] = RAIZ                    # `<RAIZ>` num comando é a pasta que guarda todas as árvores
 casos = []
 
 
@@ -181,12 +184,12 @@ B fundo grep -r SENHA backend
 B limpa grep -r SENHA <fundo>
 # o grep que só recebe caminho que não existe lê nada
 P com grep -rn X nao-existe
+P com cd src && grep -rn X nao-existe
 P com grep -rf padroes nao-existe
 B com grep -rn X
 B com grep -r -C 2 SENHA
 B com grep -rn X $NAO_EXISTE_NO_AMBIENTE
 B com docker exec app grep -rn X nao-existe
-B com cd src && grep -rn X nao-existe
 B com rg --hidden SENHA nao-existe
 # o valor de uma opção não é pasta
 B valor grep -r -C sub SENHA
@@ -214,6 +217,8 @@ L nome-env grep -r K .
 L md shopt -s dotglob; grep -r x *
 L md GLOBIGNORE=x; grep -r x *
 L md grep -r x [.]e*
+# limite: o CDPATH faz o `cd alvo` abrir a pasta `alvo` da raiz, que a guarda não anda (ela anda só o caminho escrito)
+L sem-sub export CDPATH=<RAIZ>; cd alvo && grep -r x .
 # limite: a opção que muda a caixa do glob do rg
 L so-env rg --glob-case-insensitive -g '.ENV' K
 # limite: o que o rg, o ag e o git leem sem a linha dizer
@@ -251,6 +256,94 @@ tabela("disco: o `~`, a variável e a palavra longa na busca", "B limpa grep -r 
        "B com rg --hidden K %s\nP com grep -r K %s" % (LONGA, LONGA))
 os.environ["HOME"] = PASTA["limpa"]
 tabela("disco: o `~` de uma casa sem segredo passa", "P com grep -r K ~")
+os.environ["HOME"] = CASA or ""
+
+# ---- a pasta depois do `cd`: a de origem, que nunca sai (o leitor não diz se o `cd` rodou), e a de cada `cd` com caminho escrito
+NAO_EXISTE = "cd nao1; cd nao2; cd nao3; cd nao4; cd nao5; cd nao6; "
+os.environ["HOME"], os.environ["VAR_DO_CD"] = PASTA["limpa"], PASTA["alvo"]
+secoes(r"""
+# a pasta do `cd` soma à de origem: a busca sem operando, com `.` ou com curinga anda as duas, e `-P` e `--` não são o caminho
+B sem-sub cd <alvo>; grep -r x .
+B sem-sub cd <alvo> && grep -r x .
+B sem-sub cd <alvo>; grep -r x
+B sem-sub cd <alvo>*; grep -r x .
+B sem-sub cd -P <alvo>; grep -r x .
+B sem-sub cd -- <alvo>; grep -r x .
+B sem-sub pushd <alvo> && grep -r x .
+B sem-sub (cd <alvo>); grep -r x .
+B sem-sub cd $VAR_DO_CD; grep -r x .
+P sem-sub echo <alvo>; grep -r x .
+# a origem nunca sai: o leitor não diz se o `cd` rodou
+B com-sub cd sub && grep -r x .
+B com-sub (cd sub); grep -r x .
+B com-sub cd nao-existe; grep -r x .
+B com-sub cd <alvo>; grep -r x .
+# o operando vale em cada pasta possível: o arquivo não é pasta em nenhuma, e a busca não anda nada
+P com-sub cd <com-sub>; grep -rn x leiame.md
+P com-sub cd sub; grep -rn x ../leiame.md
+P sem-sub cd <alvo>; grep -rn x leiame.md
+P sem-sub cd $VAR_DO_CD; grep -rn x leiame.md
+B sem-sub cd <alvo>; grep -rn x <alvo>
+B sem-sub cd sub; grep -rn x <alvo>
+# o `cd` que falha não soma nada, nem acumulado
+P sem-sub cd nao-existe; grep -r x .
+P sem-sub cd leiame.md; grep -r x .
+# o `pathspec` do git grep casa o caminho a partir da pasta do `cd`
+P sem-sub cd <alvo>; git grep --no-index K -- ':!.env'
+B sem-sub cd <alvo>; git grep --no-index K -- ':!x'
+B sem-sub cd <alvo>; git grep --no-index K
+# o lançador anda as mesmas pastas: o local (`sudo`, `timeout`) roda na do shell, e o remoto, numa que a guarda não vê
+B sem-sub cd <alvo>; sudo grep -r x .
+B sem-sub cd <alvo>; env grep -r x .
+B sem-sub cd <alvo>; timeout 5 grep -r x .
+B sem-sub cd <alvo>; docker exec app grep -r x .
+B com-sub cd sub; docker exec app grep -r x .
+B sem-sub cd -; sudo grep -r x .
+B sem-sub cd -; timeout 5 grep -r x .
+P sem-sub cd -; sudo grep -r x <limpa>
+P sem-sub sudo grep -r x leiame.md
+# o `cd -P` e o `set -P` seguem o link no `..`, e o texto o tira: a pasta vale as duas leituras
+B sem-sub cd -P <volta>/a/lk/..; grep -r x .
+B sem-sub cd <volta>/a/lk/..; grep -r x .
+B sem-sub cd <volta>/a/lk; grep -r x ..
+P sem-sub cd <volta>/a; grep -r x .
+# a pasta que a guarda não sabe barra a busca recursiva que não escreve o caminho inteiro
+B sem-sub cd - && grep -r x .
+B sem-sub popd; grep -r x .
+B sem-sub pushd; grep -r x .
+B sem-sub pushd +1; grep -r x .
+B sem-sub cd "$SEM_VALOR_NO_AMBIENTE" && grep -r x .
+B sem-sub cd $(echo x); grep -r x .
+B sem-sub cd - && rg --hidden K
+B sem-sub cd -; grep -r x src
+B sem-sub cd -; grep -rn x leiame.md
+B sem-sub cd -; grep -r x <alvo>
+B sem-sub cd -; grep -r x <limpa> src
+B sem-sub cd -; grep -r x <limpa> $SEM_VALOR_NO_AMBIENTE
+P sem-sub cd -; grep -r x <limpa>
+P sem-sub cd -; rg --hidden K <limpa>
+P sem-sub cd -; grep -r x /nao-existe
+B sem-sub cd -; grep -rn x
+# a pasta desconhecida não volta a ser conhecida por um `cd` depois dela
+B sem-sub cd -; cd <limpa>; grep -r x .
+# a busca que não é recursiva não anda pasta nenhuma
+P sem-sub cd -; grep x leiame.md
+""" + "\n".join((
+    "B cadeia %s grep -r x ." % ("cd a; " * 16),
+    "P cadeia %s grep -r x ." % ("cd a; " * 15),
+    "P sem-sub %s grep -r x ." % NAO_EXISTE,
+    "P sem-sub %s grep -r x ." % ("cd .; " * 6),
+    "B sem-sub %s cd <alvo>; grep -r x ." % NAO_EXISTE)))
+os.environ["HOME"] = PASTA["so-sub"]
+secoes(r"""
+# `cd` sozinho e `~` valem o HOME
+B sem-sub cd; grep -r x .
+B sem-sub cd ~; grep -r x .
+B sem-sub cd ~/sub; grep -r x .
+B sem-sub pushd ~/sub; grep -r x .
+P com-sub cd; grep -rn x leiame.md
+P sem-sub cd ~/nao-existe; grep -r x .
+""")
 os.environ["HOME"] = CASA or ""
 
 

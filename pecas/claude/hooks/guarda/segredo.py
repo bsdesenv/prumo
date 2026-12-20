@@ -14,7 +14,8 @@ explica barra, e o que a guarda não consegue ler também, se o texto cita o seg
   não responde pela nova, e o nome conta.
 - A palavra vale como o shell a abre (disco.py): as chaves, o curinga e o link, que vale pelo alvo. O disco só responde pelo
   comando que roda nele: atrás de um lançador (`docker exec`, `ssh`) ou depois de um `cd`, a guarda só olha o nome.
-- A busca recursiva é do busca.py.
+- A busca recursiva é do busca.py, e não depende do `direto` da citação: ela anda as pastas possíveis. A de origem nunca sai,
+  porque o leitor não diz se o `cd` rodou; a de cada `cd` com caminho escrito soma, e a que a guarda não resolve barra.
 - Programa de texto que abre arquivo (`getline`, `system`, `r`, `w`, `load`) é conferido pelo texto do programa.
 """
 import fnmatch
@@ -34,7 +35,6 @@ PATCH = re.compile(r"-[pu]|--patch|-[SGL].*")                # git log que mostr
 # (`r x`, `1r x`, `w x`, `s/a/b/w x`, `e cmd`) e yq (`load("x")`).
 CHAMA = re.compile(r"\b(?:getline|system)\b")
 ANTES_DO_NOME = re.compile(r"(?:[<>|]|(?<![A-Za-z])[rRwW])\s*[\"']?$|(?<![A-Za-z])e\s+[^\"';\n]*$|\(\s*[\"'][^\"']*$")
-MUDA_PASTA = re.compile(r"cd|pushd|popd")                       # builtins do shell que trocam a pasta: depois deles, `pasta` já não vale
 NAO_LI = "não li o comando e ele cita um arquivo de segredo: escreva-o em partes mais simples"
 
 
@@ -152,7 +152,7 @@ def _e_o_arquivo(caminho, regras):
         regras.nomeia(os.path.basename(c)) for c in (caminho, os.path.realpath(caminho)))
 
 
-def _julga_uso(uso, regras, programas, pasta, direto):
+def _julga_uso(uso, regras, programas, pasta, direto, pastas):
     def toca(palavra, abre_arquivo=True, onde=None):
         return any(regras.cita_palavra(f, abre_arquivo, onde) for f in disco.formas(palavra)) or (
             direto and any(_e_o_arquivo(c, regras) for c in disco.caminhos(palavra, pasta)))
@@ -173,7 +173,7 @@ def _julga_uso(uso, regras, programas, pasta, direto):
     citada = next((p for i, p in conferidas if i not in carregadas and toca(p, abre, pasta)), None)
     if citada is not None:
         return "%s abre o arquivo de segredo %s" % (uso.programa or os.path.basename(uso.palavras[0]), _original(citada))
-    return _programa_abre(uso, regras, programas) or busca.chega(uso, regras, programas, pasta, direto)
+    return _programa_abre(uso, regras, programas) or busca.chega(uso, regras, programas, pastas)
 
 
 def julga(texto, pasta, programas=None, segredos=None):
@@ -187,10 +187,12 @@ def julga(texto, pasta, programas=None, segredos=None):
         lidos = lei.usos(texto, pasta, programas)
     except (NaoLi, RecursionError):
         return NAO_LI if regras.cita_texto(texto) else None
-    mudou = False
+    pasta, mudou = pasta or os.getcwd(), False
+    pastas = [pasta]
     for uso in lidos:
-        motivo = _julga_uso(uso, regras, programas, pasta or os.getcwd(), not (mudou or uso.inicio))
+        motivo = _julga_uso(uso, regras, programas, pasta, not (mudou or uso.inicio), pastas)
         if motivo:
             return motivo
-        mudou = mudou or MUDA_PASTA.fullmatch(uso.programa)
+        mudou = mudou or disco.MUDA_PASTA.fullmatch(uso.programa)
+        pastas = disco.depois_do_cd(uso, pastas)
     return None

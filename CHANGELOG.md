@@ -12,6 +12,8 @@ usuário, na abertura da sessão, quando sai tag mais nova.
 
 - **A busca recursiva que chega ao segredo barra, e diz como excluí-lo.** `grep -r`, `rg --hidden`, `ag -u` e `git grep --no-index` barram quando há um `.env` na pasta que percorrem, e passam quando o comando o exclui (`--exclude='*.env*'` no `grep`, `-g '!*.env*'` no `rg`). O que a guarda não confere em 5 segundos barra.
 
+- **A busca recursiva anda a pasta do `cd`.** Depois de um `cd` ou `pushd`, a busca anda a pasta de origem e a do `cd`, porque a guarda não sabe se o `cd` rodou. `cd <pasta com .env>; grep -r x .` barra numa origem limpa, e `cd sub; grep -rn x leiame.md` passa numa origem com `.env`, porque o arquivo não é pasta em nenhuma das pastas possíveis. O `cd` que passa por um link (`cd -P link/..`) vale as duas leituras, a do texto e a do disco, e o lançador (`sudo`, `timeout`, `docker exec`) anda as mesmas pastas. O `cd` que a guarda não resolve (`cd -`, `popd`, `cd "$X"`) faz a busca recursiva sem caminho escrito barrar, pedindo o caminho da pasta. O `CDPATH` fica entre os limites declarados.
+
 - **Dá para perguntar à guarda antes de rodar.** `guarda.py --explicar "<comando>"` diz se o comando barra, com o motivo, sem rodá-lo. `guarda.py --casos <arquivo>` julga um arquivo de casos e mostra só os que divergem.
 
 - **Limites escritos, sem remendo.** Onde só se fecha imitando um programa (uma substituição `$(...)`, o link que a busca segue, um link lido por `sudo`), a guarda declara o limite na documentação (seção 10.1B) e não tenta adivinhar.

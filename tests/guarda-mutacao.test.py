@@ -52,7 +52,7 @@ import segredo  # noqa: E402
 MAPAS = {("so_texto", "opcoes"), ("carrega", "curtas"), ("busca",), ("lancadores",)}
 
 resultados = []
-RAIZ = tempfile.mkdtemp(prefix="guarda-mutacao-")
+RAIZ = os.path.realpath(tempfile.mkdtemp(prefix="guarda-mutacao-"))     # o link do /tmp (macOS) dobraria as pastas do `cd`
 
 
 def conferir(nome, condicao):
@@ -72,7 +72,7 @@ def pasta(nome, *arquivos):
 PASTAS = {"limpa": pasta("limpa", "README.md", ".env.example", "src/app.php", ".git/objects/ab/cd"),
           "com": pasta("com", ".env", "src/app.php")}
 # a pasta do link: o segredo mora fora dela, e só quem segue o link de arquivo (`cfg`) chega a ele
-pasta("alvo", ".env")
+PASTAS["alvo"] = pasta("alvo", ".env")
 PASTAS["link"] = pasta("link", "f.php")
 os.symlink(os.path.join(RAIZ, "alvo", ".env"), os.path.join(PASTAS["link"], "cfg"))
 # as do código: o segredo numa subpasta, dentro do .git, e o link numa pasta que tem colchete no nome (o curinga da pasta)
@@ -80,6 +80,11 @@ PASTAS["fundo"] = pasta("fundo", "backend/.env")
 PASTAS["no git"] = pasta("no-git", ".git/.env")
 PASTAS["colchete"] = pasta("a[1]", "f.php")
 os.symlink(os.path.join(RAIZ, "alvo", ".env"), os.path.join(PASTAS["colchete"], "cfg"))
+# a cadeia de pastas que o `cd a` desce, uma a uma, e o que passa do LIMITE das pastas possíveis
+PASTAS["cadeia"] = pasta("cadeia", "a/" * 16 + "x.txt")
+# a pasta do link no `..`: o texto de `volta/a/lk/..` é `volta/a`, e o disco, a pasta acima do alvo do link
+PASTAS["volta"] = pasta("volta", "a/x.txt")
+os.symlink(PASTAS["alvo"], os.path.join(PASTAS["volta"], "a", "lk"))
 # o que o shell abre antes de a guarda ver: o `~` e a variável do ambiente, postos para a pasta do link
 os.environ["HOME"] = PASTAS["link"]
 os.environ["GUARDA_MUTACAO_LINK"] = PASTAS["link"]
@@ -239,6 +244,7 @@ def sondas(tabelas):
 # ---- os trechos do código
 # (nome, módulo, trecho, o que fica no lugar, sonda). Trocar o trecho deixa a guarda mais dura ou mais frouxa, e a sonda
 # (sentido e comando que o código inteiro dá, e a pasta) tem de mudar. Sem sonda, é o portão ou as das entradas que matam.
+ALVO = PASTAS["alvo"]
 TROCAS = [
     ("campo de código", "segredo", 'self.campo.sub("", EXCLUI.sub("", texto))', 'EXCLUI.sub("", texto)', None),
     ("pathspec que exclui não cita", "segredo", 'self.campo.sub("", EXCLUI.sub("", texto))', 'self.campo.sub("", texto)', None),
@@ -258,10 +264,12 @@ TROCAS = [
      "if achados and (CHAMA.search(texto) or any(ANTES_DO_NOME.search(texto[:m.start()]) for m in achados)):",
      "if achados:", None),
     # onde o disco responde: só pelo comando que roda nele, e o link vale pelo alvo
-    ("o disco não responde atrás de lançador", "segredo", "not (mudou or uso.inicio))", "not mudou)",
+    ("o disco não responde atrás de lançador", "segredo", "not (mudou or uso.inicio),", "not mudou,",
      ("P", "sudo cat cfg", "link")),
-    ("o disco não responde depois de cd", "segredo", "not (mudou or uso.inicio))", "not uso.inicio)",
+    ("o disco não responde depois de cd", "segredo", "not (mudou or uso.inicio),", "not uso.inicio,",
      ("P", "cd . && cat cfg", "link")),
+    ("o `cd` marca que o disco já não responde", "segredo", "mudou = mudou or disco.MUDA_PASTA.fullmatch(uso.programa)",
+     "mudou = False", ("P", "cd . && cat cfg", "link")),
     ("o link vale pelo alvo", "segredo", "(caminho, os.path.realpath(caminho))", "(caminho,)", ("B", "cat cfg", "link")),
     # o filtro de nome da busca: com inclusão, só entra o que casa uma; sem ela, só sai o que casa uma exclusão
     ("sem inclusão, a exclusão tira o arquivo", "busca", "return not any(fnmatchcase(nome, g) for g in self.exclui)",
@@ -327,14 +335,68 @@ TROCAS = [
     ("o `=` do valor curto cai", "busca", '.lstrip("=")', "", ("B", "grep -d=recurse SENHA .", "com")),
     ("a opção repetida pede todas as vezes", "busca", ">= len(opcao.split())", ">= 1", ("P", "rg -u SENHA .", "com")),
     # onde a busca anda
-    ("a pasta dada é onde a busca anda", "busca", "if pastas:", "if False:", ("P", "rg --hidden SENHA src", "com")),
-    ("o grep que só recebe caminho que não é pasta não anda", "busca",
-     "return [] if dados and not any(SO_O_SHELL_ABRE.search(p) for p in dados) else [pasta]", "return [pasta]",
+    ("a pasta dada é onde a busca anda", "busca", "for c in dadas or ([] if nada else [pasta])]", "for c in [pasta]]",
+     ("P", "rg --hidden SENHA src", "com")),
+    ("o grep que só recebe caminho que não é pasta não anda", "busca", "([] if nada else [pasta])", "[pasta]",
      ("P", "grep -r SENHA nao-existe", "com")),
-    ("o que só o shell abre vale a pasta toda", "busca", "dados and not any(SO_O_SHELL_ABRE.search(p) for p in dados)", "dados",
+    ("o que só o shell abre vale a pasta toda", "busca", " and not any(disco.SO_O_SHELL_ABRE.search(p) for p in dados)", "",
      ("B", "grep -r SENHA '$d'", "com")),
-    ("atrás de lançador a pasta é outra", "busca", 'if direto and uso.programa.endswith("grep") else []',
-     'if uso.programa.endswith("grep") else []', ("B", "sudo grep -r SENHA nao-existe", "com")),
+    ("atrás de lançador a pasta é outra", "busca", " and not uso.inicio and uso.programa", " and uso.programa",
+     ("B", "sudo grep -r SENHA nao-existe", "com")),
+    # a pasta depois do `cd`: a de origem nunca sai, a do `cd` soma, e a que a guarda não sabe barra
+    ("o `cd` soma a pasta dele", "disco", "pastas + novas", "pastas", ("B", "cd %s; grep -r SENHA ." % ALVO, "limpa")),
+    ("a origem nunca sai", "disco", "pastas + novas", "novas", ("B", "cd src; grep -r SENHA .", "com")),
+    ("a busca anda cada pasta possível", "busca", "for pasta in pastas:", "for pasta in pastas[:1]:",
+     ("B", "cd %s; grep -r SENHA ." % ALVO, "limpa")),
+    ("a pasta de partida do pathspec é a do `cd`", "busca", "raizes += [(c, pasta) for c", "raizes += [(c, pastas[0]) for c",
+     ("P", "cd %s; git grep --no-index SENHA -- ':!.env'" % ALVO, "limpa")),
+    ("o `cd` que falha não soma", "disco", "for c in caminhos(palavra, base) if os.path.isdir(c)]",
+     "for c in caminhos(palavra, base)]", ("P", "cd nao1; cd nao2; cd nao3; cd nao4; cd nao5; grep -r SENHA .", "limpa")),
+    ("a pasta repetida não conta duas vezes", "disco", "list(dict.fromkeys(pastas + novas))", "pastas + novas",
+     ("P", "cd . ; " * 6 + "grep -r SENHA .", "limpa")),
+    ("a pasta do `cd` vale normalizada", "disco", "os.path.normpath(c)", "c", ("P", "cd . ; " * 17 + "grep -r SENHA .", "limpa")),
+    ("a pasta do `cd` vale também pelo disco", "disco", "os.path.realpath(c)", "os.path.normpath(c)",
+     ("B", "cd %s/a/lk/..; grep -r SENHA ." % PASTAS["volta"], "limpa")),
+    ("o `cd` vale o que o shell abre", "disco", "for c in caminhos(palavra, base) if", "for c in [os.path.join(base, palavra)] if",
+     ("B", "cd %s*; grep -r SENHA ." % ALVO, "limpa")),
+    ("as pastas acima do LIMITE são desconhecidas", "disco", "LIMITE = 16", "LIMITE = 17",
+     ("B", "cd a; " * 16 + "grep -r SENHA .", "cadeia")),
+    ("até o LIMITE as pastas são conhecidas", "disco", "LIMITE = 16", "LIMITE = 15",
+     ("P", "cd a; " * 15 + "grep -r SENHA .", "cadeia")),
+    ("passou do LIMITE, a pasta é desconhecida", "disco", "return pastas if len(pastas) <= LIMITE else None", "return pastas",
+     ("B", "cd a; " * 16 + "grep -r SENHA .", "cadeia")),
+    ("só o `cd`, o `pushd` e o `popd` trocam a pasta", "disco", "if pastas is None or not MUDA_PASTA.fullmatch(uso.programa):",
+     "if pastas is None:", ("P", "echo %s; grep -r SENHA ." % ALVO, "limpa")),
+    ("o `pushd` troca a pasta", "disco", 'r"cd|pushd|popd"', 'r"cd|popd"', ("B", "pushd %s && grep -r SENHA ." % ALVO, "limpa")),
+    ("o `popd` deixa a pasta desconhecida", "disco", 'r"cd|pushd|popd"', 'r"cd|pushd"', ("B", "popd; grep -r SENHA .", "limpa")),
+    ("a opção do `cd` não é o caminho", "disco", 'or not p.startswith("-")]', "or True]",
+     ("B", "cd -P %s; grep -r SENHA ." % ALVO, "limpa")),
+    ("o `-` é o caminho do `cd`", "disco", 'p == "-" or', "", ("B", "cd - && grep -r SENHA .", "limpa")),
+    ("o `cd -` deixa a pasta desconhecida", "disco", r'r"^(?:-|[+-]\d+)$|"', r'r"^(?:[+-]\d+)$|"',
+     ("B", "cd - && grep -r SENHA .", "limpa")),
+    ("o `pushd +1` deixa a pasta desconhecida", "disco", r'r"^(?:-|[+-]\d+)$|"', r'r"^(?:-)$|"',
+     ("B", "pushd +1; grep -r SENHA .", "limpa")),
+    ("o que só o shell abre deixa a pasta desconhecida", "disco", " + SO_O_SHELL_ABRE.pattern", ' + "(?!)"',
+     ("B", "cd $SEM_VALOR_NO_AMBIENTE; grep -r SENHA .", "limpa")),
+    ("a variável do `cd` se abre", "disco", "NAO_SEI.search(aberta(caminho))",
+     "NAO_SEI.search(caminho)", ("P", "cd $GUARDA_MUTACAO_LINK; grep -rn SENHA README.md", "limpa")),
+    ("o `cd` sozinho vai ao HOME", "disco", '"~" if uso.programa == "cd" else "-"', '"-"',
+     ("P", "cd; grep -r SENHA .", "limpa")),
+    ("o `pushd` sozinho não vai ao HOME", "disco", '"~" if uso.programa == "cd" else "-"', '"~"',
+     ("B", "pushd; grep -r SENHA .", "limpa")),
+    ("a pasta desconhecida fica desconhecida", "disco", "if pastas is None or not", "if not",
+     ("P", "cd -; cd %s; grep -r SENHA %s" % (PASTAS["limpa"], PASTAS["limpa"]), "limpa")),
+    ("na pasta desconhecida, o caminho escrito inteiro vale", "busca", "all(os.path.isabs(", "any(os.path.isabs(",
+     ("B", "cd -; grep -r SENHA %s src" % PASTAS["limpa"], "limpa")),
+    ("na pasta desconhecida, sem caminho a busca barra", "busca", "if not (dados and all(os.path.isabs(disco.aberta(p)) for p in dados)):",
+     "if not all(os.path.isabs(disco.aberta(p)) for p in dados):",
+     ("B", "cd -; grep -rn SENHA", "limpa")),
+    ("na pasta desconhecida, o caminho abre como no shell", "busca", "os.path.isabs(disco.aberta(p))",
+     "os.path.isabs(p)", ("P", "cd -; grep -r SENHA $GUARDA_MUTACAO_LINK", "limpa")),
+    ("na pasta desconhecida, o caminho vale a partir da raiz", "busca", 'disco.diretorios(p, ["/"])', "disco.diretorios(p, [pasta])",
+     ("P", "cd -; grep -r SENHA %s" % PASTAS["limpa"], "limpa")),
+    ("o `cd` muda a pasta da busca", "segredo", "pastas = disco.depois_do_cd(uso, pastas)", "pass",
+     ("B", "cd %s; grep -r SENHA ." % ALVO, "limpa")),
     ("o primeiro termo solto é o padrão, não o caminho", "busca", "soltas[1:]", "soltas", ("B", "grep -r SENHA", "com")),
     ("`-e` dá o padrão", "busca", "if explicito else", "if False else", ("B", "grep -r '$d' -e A", "com")),
     ("`-f` dá o padrão", "busca", "explicito = bool(com_f) or any(", "explicito = any(",
@@ -344,8 +406,8 @@ TROCAS = [
     ("o caminho escrito vale a partir da pasta", "disco", "achados.append(os.path.join(pasta, caminho))",
      "achados.append(caminho)", ("B", "cat cfg", "link")),
     ("o curinga vale na pasta, que pode ter colchete", "disco", "glob.escape(pasta)", "pasta", ("B", "cat cf*", "colchete")),
-    ("o `~` abre", "disco", "os.path.expanduser(forma)", "forma", ("B", "cat ~/cfg", "link")),
-    ("a variável do ambiente abre", "disco", "os.path.expandvars(os.path.expanduser(forma))", "os.path.expanduser(forma)",
+    ("o `~` abre", "disco", "os.path.expanduser(palavra)", "palavra", ("B", "cat ~/cfg", "link")),
+    ("a variável do ambiente abre", "disco", "os.path.expandvars(os.path.expanduser(palavra))", "os.path.expanduser(palavra)",
      ("B", "cat $GUARDA_MUTACAO_LINK/cfg", "link")),
 ]
 

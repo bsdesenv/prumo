@@ -252,6 +252,17 @@ BLOQUEIA grep --recursive -n X {ARVORE}
 BLOQUEIA grep -r -d recurse X {ARVORE}
 BLOQUEIA grep -rn X {ARVORE} --exclude=.env
 BLOQUEIA cd {ARVORE} && grep -rn X
+# A busca anda a pasta de origem e a de cada cd com caminho escrito (o leitor nao diz se o cd rodou); o cd que a guarda nao
+# resolve (cd -, popd, $X sem valor) deixa a pasta desconhecida, e o arquivo que a busca recebe nao e pasta em pasta nenhuma.
+BLOQUEIA cd {ARVORE} ; grep -rn X .
+BLOQUEIA pushd {ARVORE} && grep -rn X .
+BLOQUEIA cd {ARVORE}/sub && grep -rn X ..
+BLOQUEIA cd - && grep -rn X .
+BLOQUEIA popd; grep -rn X .
+BLOQUEIA cd "$X" && grep -rn X .
+PASSA cd {ARVORE} && grep -rn X README.md
+PASSA cd {ARVORE}/sub && grep -rn X ../README.md
+PASSA cd - && grep -rn X /nao-existe
 BLOQUEIA rg -uu X {ARVORE}
 BLOQUEIA rg --hidden X {ARVORE}
 # A busca le o que o programa le (T-2414): o glob e o tipo do rg que incluem o .env, a recursao do grep em outra forma e o

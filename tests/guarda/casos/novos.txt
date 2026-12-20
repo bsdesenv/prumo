@@ -149,3 +149,14 @@ P php -r 'preg_match("/\.env/", $x);'
 P rg TODO -g '!*.env'
 # A opção longa abreviada, que o getopt do GNU aceita (`--recur` vale `--recursive`): a guarda só conhece a forma inteira.
 L grep --recur SENHA .
+# O `cd` que a guarda não resolve (`cd -`, `popd`, `pushd` sem caminho, `$X` sem valor) deixa a pasta desconhecida: a busca
+# recursiva que não escreve o caminho inteiro da pasta barra.
+B cd - && grep -r SENHA .
+B popd; grep -r SENHA .
+B pushd && grep -r SENHA .
+B cd "$PASTA_SEM_VALOR" && grep -r SENHA .
+B cd - && rg --hidden SENHA
+# O caminho escrito inteiro resolve a busca mesmo depois deles, e o arquivo que a busca recebe não é pasta em pasta nenhuma.
+P cd - && grep -r SENHA /nao-existe
+P cd sub && grep -rn SENHA leiame.md
+P cd /nao-existe; grep -rn SENHA leiame.md
