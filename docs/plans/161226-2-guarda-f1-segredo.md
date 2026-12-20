@@ -4,7 +4,7 @@
 > Executa a F1 do parecer `docs/plans/161226-guarda-de-comandos.md`, que o dono aprovou em 16/12/2026 ("Aprovo", "Limpo e claro cada função", "Não deixe código morto"). O porquê, o estudo, a prova do protótipo e as decisões do dono estão no parecer e não se repetem aqui. As linhas citadas são do desenv em 16/12/2026. O plano espera na fila, e o juiz de direção roda quando ele chegar à frente.
 > Linha de base: `sh testar.sh` verde no commit em que o plano for aprovado; a contagem de harnesses vai na seção Execução.
 
-pode sair: não — falta a T-2417 (a pasta da busca depois do `cd`), com o juiz, o portão e o CI das três células.
+pode sair: não — falta o portão e o CI das três células sobre a T-2417.
 
 ## Contexto
 
@@ -564,11 +564,11 @@ justificativa: 18 tarefas; o leitor, os dados, os casos e o plugin abrem em para
 - executor: pleno
 - justificativa_pleno: resta decisão de teste (a divisão, as mutações e a prova do prazo)
 
-### T-2417 — A pasta da busca depois do `cd` [pendente]
+### T-2417 — A pasta da busca depois do `cd` [concluida]
 - refs: AC-2402
 - depende: T-2416
 - motivo_depende: muda a busca que a T-2416 escreveu
-- escreve: pecas/claude/hooks/guarda/segredo.py, pecas/claude/hooks/guarda/busca.py, pecas/claude/hooks/safety-net.fixtures.txt, tests/guarda-busca.test.py, tests/guarda-mutacao.test.py, tests/guarda/casos/novos.txt, docs/DOCUMENTACAO.md, CHANGELOG.md
+- escreve: pecas/claude/hooks/guarda/segredo.py, pecas/claude/hooks/guarda/busca.py, pecas/claude/hooks/guarda/disco.py, pecas/claude/hooks/safety-net.fixtures.txt, tests/guarda-busca.test.py, tests/guarda-mutacao.test.py, tests/guarda/casos/novos.txt, docs/DOCUMENTACAO.md, CHANGELOG.md
 - possui: -
 - le: -
 - contexto: a decisão "A busca tem uma regra só", com a pasta que ela anda, e o AC-2402; a emenda 6
@@ -808,4 +808,23 @@ Achado em uso pela sessão, depois do CI verde do 45884eb: `cd <raiz do projeto>
 Decisão do dono, em 20/12/2026: corrigir agora, para subir junto com a F1. A regra está na decisão "A busca tem uma regra só": a busca anda a pasta de origem e a de cada `cd` com caminho escrito, e o `cd` que a guarda não resolve faz a busca barrar. Ela segue conservadora porque o leitor não diz se o `cd` rodou: `cd sub && grep -r x .` segue barrando com um `.env` na origem, como hoje.
 
 Painel: como na emenda 5, 1 `juiz-forte`, lente trava e segurança, sobre o diff da T-2417. Volta ao dono só se algo que a v1.6.2 barrava passar a passar, ou se o CI reprovar.
+
+## Conferência da emenda 6 (20/12/2026, sobre o diff da T-2417)
+
+Painel: como na emenda 5, 1 `juiz-forte`, lente trava e segurança; uma rodada.
+trava e segurança · juiz-forte (Opus) · 0 BLOQUEIA, 2 CORRIGE, 3 NOTA · não fecha
+Conferido pelo juiz sem achado: a trava inteira da v1.6.2, a do 0231ad3 e a da árvore, cada uma instalada numa árvore falsa com o `settings.json` da versão, em 82 comandos (`cd`, `pushd`, `popd`, `cd -`, `cd "$X"`, `cd ~`, `cd` sem caminho, `cd ..`, `cd` encadeado, subshell, cano, `&&`, `||`, `sh -c`, `eval`, função, `xargs`, `find -exec`, `docker exec`, `sudo`, `env`, `timeout`, `builtin cd`, curinga e link no `cd`, `git grep`, `rg`, `ag`): nenhum comando que a v1.6.2 barrava passa. Os vereditos de barra a passa só recebem arquivo ou caminho que não existe em nenhuma pasta possível, e nenhum lê o segredo.
+Aceito (prova do juiz, reproduzida pela sessão): (CORRIGE) o lançador local (`sudo`, `env`, `timeout`, `nice`) andava só a origem: `cd -; sudo grep -r X .` passava. Corrigido sem ramo novo: todo uso recebe as mesmas pastas, e o lançador remoto (`docker exec`, `ssh`) fica só mais conservador.
+Aceito: (CORRIGE) `cd -P <pasta>/lk/..; grep -r X .` passava, porque o `..` se resolvia pelo texto e o `-P` o resolve pelo disco. Corrigido: a pasta do `cd` soma as duas leituras.
+Aceito: (NOTA) o CHANGELOG dizia que comandos "barravam", e eles passavam na v1.6.2; a entrada agora diz só o que a versão faz. (NOTA) o `busca.py` fechou com 200 linhas, com sinais de aperto; a pasta que a palavra do `cd` abre foi ao `disco.py`, que trata a palavra como o shell a abre.
+NOTA sem mudança: `cd <S> && grep -rn X *` com um `prod.env` em S passa; o curinga depois do `cd` é citação, já nos limites.
+Dispensado: o limite de 16 pastas possíveis, a exceção dos operandos absolutos e a pasta desconhecida que voltaria a ser conhecida; o juiz provou que nenhum abre caminho ao segredo.
+Ao dono: nada. O juiz.md pede rodada de fechamento só com `BLOQUEIA`.
+
+## Execução da emenda 6
+
+- T-2417: a sonda da emenda dá 10 casos certos de 10 (eram 7 errados). O `busca.py` tem 186 linhas, o `segredo.py` 198 e o `disco.py` 80.
+- Trava inteira, pela árvore: `safety-net.test.sh` 1.067 casos e `safety-net.test.mjs` 680, sem falha. Nenhuma fixture antiga mudou; as novas, com `cd`, barram o que lê o segredo e passam o que só lê um arquivo.
+- `guarda-busca` 51 casos; `guarda-segredo` 266; `guarda-mutacao` sem sobrevivente; `guarda-codigo-morto` 24. No Python 3.8, `guarda-busca`, `guarda-segredo` e `guarda-mutacao` passam.
+- A sonda do juiz, depois das correções: os dois CORRIGE barram, e o filtro "a v1.6.2 barra e a árvore passa" segue vazio.
 
