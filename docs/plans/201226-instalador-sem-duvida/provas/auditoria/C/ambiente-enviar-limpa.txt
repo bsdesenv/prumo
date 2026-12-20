@@ -1,0 +1,2 @@
+recusado: o sobreposto não tem remoto; quem escolhe o remoto é o dev, com `prumo ambiente remoto <url>` num terminal
+codigo=1

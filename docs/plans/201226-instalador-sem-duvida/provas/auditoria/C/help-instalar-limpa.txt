@@ -1,0 +1,72 @@
+usage: prumo instalar [-h] [--projeto DIR]
+                      [--etapa {ignorar,maquina,modelos,trava}]
+                      [--runtimes LISTA] [--modelo HARNESS:PAPEL=ID]
+                      [--opcional CHAVE=sim|nao]
+                      [--ignorar {maquina,time,nao}]
+                      [--versionar {nenhum,spec,docs,ambos}]
+                      [--ambiente {junto,spec,maquina,aparte}]
+                      [--destino GRUPO=projeto|maquina|aparte]
+                      [--trava {sim,nao}] [--reconfigurar]
+                      [--anterior {resolvido}] [--simular] [--sem-perguntas]
+                      [--recomendado]
+
+Instala o ambiente de IA no projeto. Pergunta só o que a flag e o kit.json não responderam.
+
+options:
+  -h, --help            show this help message and exit
+  --projeto DIR         pasta do projeto; padrão: a atual
+  --etapa {ignorar,maquina,modelos,trava}
+                        ignorar, maquina, modelos ou trava; repetível; padrão:
+                        as quatro
+  --runtimes LISTA      claude, OpenCode (opencode) ou os dois, separados por
+                        vírgula
+  --modelo HARNESS:PAPEL=ID
+                        o modelo de um papel num harness (principal, leve ou
+                        pleno); repetível
+  --opcional CHAVE=sim|nao
+                        liga ou desliga uma chave do catálogo; repetível
+  --ignorar {maquina,time,nao}
+                        como ignorar o material de IA no git
+  --versionar {nenhum,spec,docs,ambos}
+                        o que vai ao repositório: nenhum, spec (spec/), docs
+                        (docs/) ou ambos
+  --ambiente {junto,spec,maquina,aparte}
+                        onde fica o ambiente de IA: junto (tudo com o
+                        projeto), spec (só a spec com o projeto), maquina
+                        (tudo só nesta máquina) ou aparte (a spec num
+                        repositório à parte, fora do projeto); não vale junto
+                        com --ignorar nem --versionar
+  --destino GRUPO=projeto|maquina|aparte
+                        troca o destino de um grupo (spec, planos, agente ou
+                        instrucoes) sobre o --ambiente ou sobre o gravado;
+                        repetível
+  --trava {sim,nao}     ativa ou não a trava do commit
+  --reconfigurar        reabre as escolhas gravadas: pergunta de novo, com a
+                        resposta atual como padrão
+  --anterior {resolvido}
+                        o ambiente anterior já foi redistribuído
+  --simular             não escreve nada e nunca pergunta
+  --sem-perguntas       nunca pergunta no terminal
+  --recomendado         instala o recomendado sem perguntar: os extras padrão,
+                        os modelos do Claude (opus, sonnet, haiku) e o git
+                        (configuração da IA só nesta máquina, spec/ no git,
+                        trava ligada); o resumo imprime os valores
+
+exemplos:
+  npx @bsdesenv/prumo@1.6.2 instalar --projeto ../meu-projeto --runtimes claude
+  npx @bsdesenv/prumo@1.6.2 instalar --runtimes claude,opencode --opcional release=nao
+  npx @bsdesenv/prumo@1.6.2 instalar --etapa ignorar --ignorar maquina
+  npx @bsdesenv/prumo@1.6.2 instalar --etapa modelos --modelo claude:leve=haiku --modelo opencode:principal=google/gemini-x
+  npx @bsdesenv/prumo@1.6.2 instalar --recomendado
+  npx @bsdesenv/prumo@1.6.2 instalar --simular --sem-perguntas --runtimes claude
+
+chaves de --opcional, com o que liga:
+  custo                   mostra quanto cada conversa gasta e avisa quando o gasto sobe
+  rodape                  linha embaixo da tela com o custo e quanto da conversa já foi usado
+  release                 confere o padrão das mensagens de commit e a versão antes do push
+  verificar-comentarios   reprova comentário que virou artigo; só onde o código tem docblock e //
+  verificar-documentacao  confronta docs/dev e docs/uso com o código; só onde as duas pastas existem
+  verificar-template      reprova expressão de template que só funciona no script; só com template declarativo
+  verificar-entrega       portão do fim da tarefa: lint, formatador e verificadores
+  navegador               agente navegador nos dois runtimes; só com MCP de navegador e a skill de QA
+codigo=0

@@ -1,0 +1,9 @@
+ligação: ok, em <home de prova>/.prumo/ambientes/proj-5ad88def
+remoto: sem remoto
+pela última busca: sem remoto
+não enviado: sem remoto
+sem salvar: 0 novo(s), 0 mudado(s) ou apagado(s)
+termos: 0 em <home de prova>/.prumo/ambientes/proj-5ad88def/prumo/termos
+aceitos em vigor: nenhum
+ALERTA: a lista de termos está vazia (<home de prova>/.prumo/ambientes/proj-5ad88def/prumo/termos): a varredura só acha segredo. Ponha ali os termos do projeto
+codigo=0

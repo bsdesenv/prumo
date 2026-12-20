@@ -1,0 +1,26 @@
+ [o] prumo 1.6.2 · regras, processo e travas para Claude Code e OpenCode
+
+  Uso       npx @bsdesenv/prumo@1.6.2 <comando> [opções]
+
+  Comandos
+    instalar     instala no projeto da pasta atual, com perguntas
+    atualizar    mostra o que mudou; --aplicar traz o que é novo
+    remover      tira o que é do prumo, com backup antes
+    problemas    problemas conhecidos e como resolver cada um
+    ambiente     o sobreposto: iniciar, clonar, estado, salvar, enviar, receber, remoto
+    caminho      mostra onde está a pasta do kit
+    --version    mostra a versão do pacote
+
+  Exemplos
+    npx @bsdesenv/prumo@1.6.2 instalar                  pergunta o que precisa
+    npx @bsdesenv/prumo@1.6.2 instalar --recomendado    o recomendado, sem perguntas
+    npx @bsdesenv/prumo@1.6.2 instalar --simular        mostra o plano sem escrever nada
+    npx @bsdesenv/prumo@1.6.2 atualizar --aplicar       traz a versão nova
+    npx @bsdesenv/prumo@1.6.2 problemas editada         um problema, com a saída
+
+  Ajuda de um comando: npx @bsdesenv/prumo@1.6.2 instalar --help
+  --opcional CHAVE=sim|nao
+    chaves: custo, rodape, release, verificar-comentarios, verificar-documentacao, verificar-template, verificar-entrega, navegador
+
+  MIT · <titular> · github.com/bsdesenv/prumo
+codigo=0

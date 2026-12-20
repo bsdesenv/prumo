@@ -1,0 +1,137 @@
+prumo v1.6.2 · instalação
+  projeto   <scratch>/auditoria-instalador/B2/proj
+  runtime   claude
++- Resumo ---------------------------------------------------------------------+
+| agentes   claude                                                             |
+| módulos   custo sim · rodapé sim · release pendente                          |
+| git       Num repositório à parte · trava pendente                           |
+| modelos   claude: principal pendente leve=haiku pleno=sonnet                 |
++------------------------------------------------------------------------------+
+Instalando
+  ✓ linha  .git/info/exclude: spec/
+  ✓ linha  .git/info/exclude: docs/plans/
+  ✓ linha  .git/info/exclude: .claude
+  ✓ linha  .git/info/exclude: .opencode
+  ✓ linha  .git/info/exclude: .mcp.json
+  ✓ linha  .git/info/exclude: opencode.json
+  ✓ linha  .git/info/exclude: CLAUDE.md
+  ✓ linha  .git/info/exclude: AGENTS.md
+  ✓ kit.json:  mescla runtimes, git
+  ✓ pasta  spec/features
+  ✓ pasta  docs/plans
+  ✓ copia  .claude/skills/spec-analyze/SKILL.md ---------- 1/23
+  ✓ copia  spec/_fontes/feature.md #--------- 2/23
+  ✓ copia  spec/_fontes/erros-de-montagem.md #--------- 3/23
+  ✓ copia  spec/_fontes/revisao-fechamento.md ##-------- 4/23
+  ✓ copia  spec/_fontes/juiz.md ##-------- 5/23
+  ✓ copia  spec/_fontes/backup.sh ###------- 6/23
+  ✓ copia  spec/_fontes/verificar-inventario.sh ###------- 7/23
+  ✓ copia  spec/_fontes/hooks/spec-acompanha ###------- 8/23
+  ✓ copia  spec/_fontes/hooks/frente-commit ####------ 9/23
+  ✓ copia  spec/_fontes/hooks/frente-trailer ####------ 10/23
+  ✓ copia  spec/_fontes/hooks/post-commit #####----- 11/23
+  ✓ copia  spec/_fontes/hooks/post-rewrite #####----- 12/23
+  ✓ copia  .claude/settings.json ######---- 13/23
+  ✓ copia  .claude/settings.local.json ######---- 14/23
+  ✓ copia  .claude/hooks/safety-net.fixtures.txt #######--- 15/23
+  ✓ copia  .claude/agents/mecanico.md #######--- 16/23
+  ✓ copia  .claude/agents/pleno.md #######--- 17/23
+  ✓ copia  .claude/agents/condutor.md ########-- 18/23
+  ✓ copia  .claude/agents/etapa.md ########-- 19/23
+  ✓ copia  .claude/agents/juiz-forte.md #########- 20/23
+  ✓ copia  .claude/agents/juiz-medio.md #########- 21/23
+  ✓ copia  .claude/agents/levantamento.md ########## 22/23
+  ✓ copia  .mcp.json ########## 23/23
+  ✓ peças do kit  207 arquivo(s)
+  ✓ modelos:  claude: leve=haiku pleno=sonnet
+      .claude/agents/mecanico.md: model haiku
+      .claude/agents/levantamento.md: model haiku
+      .claude/agents/pleno.md: model sonnet
+      .claude/agents/condutor.md: model sonnet
+      .claude/agents/juiz-medio.md: model sonnet
+      .claude/agents/navegador.md: ainda não existe
+  ✓ ambiente à parte  ~/.prumo/ambientes/proj-c13de050
++- Instalação concluída ---------------------------------------------------------------------------------------------+
+| ✓ 35 ação(ões) aplicadas, peças do kit: 207 arquivo(s) aplicados                                                   |
+| ! 26 pendência(s) para o agente:                                                                                   |
+| 1. agente  spec/produto.md: escreva spec/produto.md com o que é do projeto                                         |
+| 2. agente  spec/_fontes/review.md                                                                                  |
+|    escreva spec/_fontes/review.md com o que é do projeto                                                           |
+| 3. agente  CLAUDE.md: escreva CLAUDE.md com o que é do projeto                                                     |
+| 4. agente  spec/_IAdoc/AMBIENTE-IA.md                                                                              |
+|    escreva spec/_IAdoc/AMBIENTE-IA.md com o que é do projeto                                                       |
+| 5. memória  ~/.claude/projects/                                                                                    |
+| <scratch>-auditoria-instalador-B2-proj/ |
+|    memory/spec-e-a-fonte-de-verdade.md                                                                             |
+|    escreva spec-e-a-fonte-de-verdade.md na memória do projeto                                                      |
+| 6. memória  ~/.claude/projects/                                                                                    |
+| <scratch>-auditoria-instalador-B2-proj/ |
+|    memory/MEMORY.md                                                                                                |
+|    escreva MEMORY.md na memória do projeto                                                                         |
+| 7. agente  .claude/skills/spec-analyze/SKILL.md:29                                                                 |
+|    preencha <CAMINHO_DOS_MODELS>, <DECLARACAO_SEM_TABELA>, <EXTENSAO>,                                             |
+|    <COMO_EXTRAIR_O_NOME_DA_TABELA_DO_ARQUIVO>,                                                                     |
+|    <FALLBACK_QUANDO_O_NOME_E_IMPLICITO>, <PADRAO_DE_LINHA_COMENTADA>,                                              |
+|    <ARQUIVO_DE_ROTAS>, <PADRAO_DE_NOME_DE_ROTA>, <LIMPEZA>,                                                        |
+|    <REFERENCIA_DE_FRONT_DO_INVENTARIO>, <caminho do front>, <ext>, <SKILL.md                                       |
+|    do inventário>, <referências do inventário>, <PADRAO_DE_PERFIL_NA_ROTA>                                         |
+|    com o que é do projeto                                                                                          |
+| 8. agente  spec/_fontes/verificar-inventario.sh:37                                                                 |
+|    preencha <caminho da skill de inventário, ex.:                                                                  |
+|    .claude/skills/meu-projeto>, <caminho dos controllers>, <ext>, <caminho                                         |
+|    das validações>, <ext do front>, <caminho do front>, <seção de rotas>,                                          |
+|    <arquivo de rotas do front> com o que é do projeto                                                              |
+| 9. agente  .claude/settings.json:2                                                                                 |
+|    preencha __FRONT_BUILD_DIRS__, __COMANDOS_DE_VERIFICACAO__ com o que é do                                       |
+|    projeto                                                                                                         |
+| 10. agente  .claude/agents/mecanico.md:3                                                                           |
+|     preencha <NOME DO PROJETO> com o que é do projeto                                                              |
+| 11. agente  .claude/agents/pleno.md:3                                                                              |
+|     preencha <NOME DO PROJETO> com o que é do projeto                                                              |
+| 12. agente  .claude/agents/condutor.md:3                                                                           |
+|     preencha <NOME DO PROJETO> com o que é do projeto                                                              |
+| 13. agente  .claude/agents/etapa.md:3                                                                              |
+|     preencha <NOME DO PROJETO> com o que é do projeto                                                              |
+| 14. agente  .claude/agents/juiz-forte.md:3                                                                         |
+|     preencha <NOME DO PROJETO> com o que é do projeto                                                              |
+| 15. agente  .claude/agents/juiz-medio.md:3                                                                         |
+|     preencha <NOME DO PROJETO> com o que é do projeto                                                              |
+| 16. agente  .claude/agents/levantamento.md:3                                                                       |
+|     preencha <NOME DO PROJETO>, <projeto> com o que é do projeto                                                   |
+| 17. agente  .mcp.json:2                                                                                            |
+|     preencha <CAMINHO_ABSOLUTO_ARTISAN> com o que é do projeto                                                     |
+| 18. modelo  .claude/agents/etapa.md:3                                                                              |
+|     modelo principal do claude sem resposta: rode npx @bsdesenv/prumo@1.6.2                                        |
+|     instalar --etapa modelos --modelo claude:principal=ID                                                          |
+| 19. módulo  decida o opcional release (confere o padrão das mensagens de                                           |
+|     commit e a versão antes do push): rode com --opcional release=sim ou                                           |
+|     release=nao                                                                                                    |
+| 20. módulo  decida o opcional verificar-comentarios (reprova comentário que                                        |
+|     virou artigo; só onde o código tem docblock e //): rode com --opcional                                         |
+|     verificar-comentarios=sim ou verificar-comentarios=nao                                                         |
+| 21. módulo  decida o opcional verificar-documentacao (confronta docs/dev e                                         |
+|     docs/uso com o código; só onde as duas pastas existem): rode com                                               |
+|     --opcional verificar-documentacao=sim ou verificar-documentacao=nao                                            |
+| 22. módulo  decida o opcional verificar-template (reprova expressão de                                             |
+|     template que só funciona no script; só com template declarativo): rode                                         |
+|     com --opcional verificar-template=sim ou verificar-template=nao                                                |
+| 23. módulo  decida o opcional verificar-entrega (portão do fim da tarefa:                                          |
+|     lint, formatador e verificadores): rode com --opcional                                                         |
+|     verificar-entrega=sim ou verificar-entrega=nao                                                                 |
+| 24. módulo  decida o opcional navegador (agente navegador nos dois runtimes;                                       |
+|     só com MCP de navegador e a skill de QA): rode com --opcional                                                  |
+|     navegador=sim ou navegador=nao                                                                                 |
+| 25. agente  .claude/precos.json                                                                                    |
+|     ausente, com o custo ligado; escreva o preço de cada modelo pela página                                        |
+|     do provedor, na seção 0 da skill consumo                                                                       |
+| 26. trava  trava                                                                                                   |
+|     Sem resposta sobre a trava. Com `--trava sim` o instalar roda `git                                             |
+|     config core.hooksPath spec/_fontes/hooks` (só neste clone). Responda com                                       |
+|     `--trava sim` ou `--trava nao`.                                                                                |
+| npmjs.com/package/@bsdesenv/prumo · MIT · <titular>                                                             |
++--------------------------------------------------------------------------------------------------------------------+
+  roteiro: npx @bsdesenv/prumo@1.6.2 problemas
+           ids: modelo-pendente, opcional-pendente, precos-ausente, hooks-path
+Próximo passo — cole no agente:
+  Continue a instalação do ambiente de IA. O kit: npx @bsdesenv/prumo@1.6.2 caminho
+codigo=0

@@ -1,0 +1,469 @@
+  •  prumo v1.6.2 · instalação do ambiente de IA
+
+  │
+
+  ◇  Projeto conferido  /…/scratchpad/auditoria-instalador/A3/proj
+
+  │  ✓ git na raiz, Node 22, Python 3.12
+
+  │  ✓ Claude Code e OpenCode encontrados nesta máquina
+
+  │
+
+  ◆  Quais assistentes de IA você usa neste projeto?
+
+  │  Pode ser um ou os dois.
+
+  │  ❯ [✓] Claude Code  encontrado nesta máquina
+
+  │    [✓] OpenCode     encontrado nesta máquina
+
+  │
+
+  │  2 de 2 · ↑↓ mover · espaço marcar · enter confirmar · esc cancelar
+
+
+<<<ENVIO:''>>>
+  ◇  Agentes  Claude Code, OpenCode
+
+  ◆  Como você quer instalar?
+
+  │  ❯ Recomendado   pronto num Enter
+
+  │    Personalizar  escolher extras, modelos e git
+
+  │
+
+  │  O recomendado faz isto:
+
+  │  extras    custo e rodapé
+
+  │  modelos   opus na sessão · sonnet no pleno · haiku no leve
+
+  │            OpenCode: você escolhe na lista desta máquina
+
+  │  git       configuração da IA fora do git, só nesta máquina
+
+  │            spec/ vai ao git; docs/ fica fora
+
+  │            travas de commit neste clone: material de IA fora
+
+  │            do commit; código não entra sem a spec
+
+  │
+
+  │  ↑↓ mover · enter confirmar · esc cancelar · ← voltar
+
+
+<<<ENVIO:'\x1b[B'>>>
+  ◆  Como você quer instalar?
+
+  │    Recomendado   pronto num Enter
+
+  │  ❯ Personalizar  escolher extras, modelos e git
+
+  │
+
+  │  Cada tela já vem com o recomendado marcado: troque o que quiser.
+
+  │
+
+  │  ↑↓ mover · enter confirmar · esc cancelar · ← voltar
+
+  ◇  Instalação  Personalizar
+
+  ◆  Quais extras ligar?
+
+  │  Dá para ligar ou desligar depois.
+
+  │  ❯ [✓] custo    mostra quanto cada conversa gasta e avisa quando o gasto s…
+
+  │    [✓] rodapé   linha embaixo da tela com o custo e quanto da conversa já …
+
+  │    [ ] commits  confere o padrão das mensagens de commit e a versão antes …
+
+  │
+
+  │  2 de 3 · ↑↓ mover · espaço marcar · enter confirmar · esc cancelar · ←
+
+  │  voltar
+
+
+<<<ENVIO:''>>>
+  ◇  Extras  custo, rodapé
+
+  ◆  Modelos do Claude Code
+
+  │  A tarefa sobe do leve para o pleno, e do pleno para a sessão: três modelos
+
+  │  diferentes mantêm os três degraus.
+
+  │  ❯ sessão  ‹ opus ›
+
+  │    pleno     sonnet
+
+  │    leve      haiku
+
+  │
+
+  │  As conversas com você: o modelo que você escolhe no /model. O prumo só
+
+  │  anota.
+
+  │
+
+  │  ↑↓ item · ←→ trocar · enter confirmar · esc cancelar · ⌫ voltar
+
+
+<<<ENVIO:''>>>
+  ◇  Modelos do Claude  sessão opus · pleno sonnet · leve haiku
+
+  ◆  Qual modelo você usa no OpenCode?
+
+  │  Só aparecem os modelos que o OpenCode desta máquina tem.
+
+  │  No OpenCode a tarefa sobe do leve para a sessão, e da sessão para o pleno:
+
+  │  três modelos diferentes mantêm os três degraus.
+
+  │  ❯ decidir depois
+
+  │  opencode
+
+  │    beam-free
+
+  │    big-pickle
+
+  │    deepseek-v4.1-flash-free
+
+  │    flint-40b-free
+
+  │    glm-5.3-flash-free
+
+  │    mimo-v2.6-flash-free
+
+  │    nemotron-3-ultra-free
+
+  │    nemotron-3.5-lightning-free
+
+  │    nemotron-3.5-super-vl-free
+
+  │
+
+  │  ↑↓ mover · enter confirmar · esc cancelar · ← voltar
+
+
+<<<ENVIO:''>>>
+  ◇  OpenCode, sessão  decidir depois
+
+  ◆  Modelo para tarefas simples no OpenCode?
+
+  │  Editar, ler e navegar: um modelo mais barato basta.
+
+  │  Só aparecem os modelos que o OpenCode desta máquina tem.
+
+  │  ❯ decidir depois
+
+  │  opencode
+
+  │    beam-free
+
+  │    big-pickle
+
+  │    deepseek-v4.1-flash-free
+
+  │    flint-40b-free
+
+  │    glm-5.3-flash-free
+
+  │    mimo-v2.6-flash-free
+
+  │    nemotron-3-ultra-free
+
+  │    nemotron-3.5-lightning-free
+
+  │    nemotron-3.5-super-vl-free
+
+  │
+
+  │  ↑↓ mover · enter confirmar · esc cancelar · ← voltar
+
+
+<<<ENVIO:''>>>
+  ◇  OpenCode, leve  decidir depois
+
+  ◆  Modelo para tarefas difíceis no OpenCode?
+
+  │  Quando ainda há o que decidir no código: um modelo mais forte.
+
+  │  Só aparecem os modelos que o OpenCode desta máquina tem.
+
+  │  ❯ decidir depois
+
+  │  opencode
+
+  │    beam-free
+
+  │    big-pickle
+
+  │    deepseek-v4.1-flash-free
+
+  │    flint-40b-free
+
+  │    glm-5.3-flash-free
+
+  │    mimo-v2.6-flash-free
+
+  │    nemotron-3-ultra-free
+
+  │    nemotron-3.5-lightning-free
+
+  │    nemotron-3.5-super-vl-free
+
+  │
+
+  │  ↑↓ mover · enter confirmar · esc cancelar · ← voltar
+
+
+<<<ENVIO:''>>>
+  ◇  OpenCode, pleno  decidir depois
+
+  ◆  Onde fica o ambiente de IA deste projeto?
+
+  │    Tudo junto com o projeto  um repositório só
+
+  │  ❯ A spec junto, o resto só nesta máquina  recomendado
+
+  │    Tudo só nesta máquina     nada vai ao git
+
+  │    Num repositório à parte   sem remoto; enviar é saída de dado
+
+  │    Personalizado             um destino por grupo
+
+  │    decidir depois
+
+  │
+
+  │  Entra nos commits: só a spec/.
+
+  │  A equipe vê: só a spec. O resto fica com você.
+
+  │  Frentes com outro dev: não serve (os planos não chegam a ele).
+
+  │  Para desfazer: o instalar com --ambiente junto.
+
+  │
+
+  │  ↑↓ mover · enter confirmar · esc cancelar · ← voltar
+
+
+<<<ENVIO:'\x1b[B\x1b[B'>>>
+  ◆  Onde fica o ambiente de IA deste projeto?
+
+  │    Tudo junto com o projeto  um repositório só
+
+  │    A spec junto, o resto só nesta máquina  recomendado
+
+  │  ❯ Tudo só nesta máquina     nada vai ao git
+
+  │    Num repositório à parte   sem remoto; enviar é saída de dado
+
+  │    Personalizado             um destino por grupo
+
+  │    decidir depois
+
+  │
+
+  │  Entra nos commits: nada do ambiente de IA.
+
+  │  A equipe vê: nada. Tudo fica só nesta máquina.
+
+  │  Frentes com outro dev: não serve (ele não recebe nada).
+
+  │  Para desfazer: o instalar com --ambiente junto.
+
+  │
+
+  │  ↑↓ mover · enter confirmar · esc cancelar · ← voltar
+
+  ◆  Onde fica o ambiente de IA deste projeto?
+
+  │    Tudo junto com o projeto  um repositório só
+
+  │    A spec junto, o resto só nesta máquina  recomendado
+
+  │    Tudo só nesta máquina     nada vai ao git
+
+  │  ❯ Num repositório à parte   sem remoto; enviar é saída de dado
+
+  │    Personalizado             um destino por grupo
+
+  │    decidir depois
+
+  │
+
+  │  Entra nos commits: nada. Frentes com outro dev: não servem ainda.
+
+  │  O plano e a spec vão a um repositório à parte, sem remoto.
+
+  │  Mandar a outro servidor é saída de dado: decisão da equipe.
+
+  │
+
+  │  ↑↓ mover · enter confirmar · esc cancelar · ← voltar
+
+  ◇  Ambiente  Num repositório à parte
+
+  ◆  Ligar as travas de commit neste clone?
+
+  │  Antes de cada commit, barram o material de IA (.claude/, CLAUDE.md e o que
+
+  │  você listar no kit.json) e o commit de código que a spec/ descreve sem a
+
+  │  spec/ junto. Com commitlint no projeto, conferem também a mensagem.
+
+  │    decidir depois
+
+  │  ❯ sim
+
+  │    não
+
+  │
+
+  │  ↑↓ mover · enter confirmar · esc cancelar · ← voltar
+
+
+<<<ENVIO:''>>>
+  ◇  Trava de commit  sim
+
+  ◇  Resumo
+
+  │  agentes   Claude Code, OpenCode
+
+  │  extras    custo e rodapé
+
+  │  modelos   Claude Code: opus na sessão · sonnet no pleno · haiku no leve
+
+  │            OpenCode: sessão: decidir depois · pleno: decidir depois · leve:
+
+  │            decidir depois
+
+  │  git       Num repositório à parte · trava ligada
+
+  │
+
+  │  vai escrever  241 arquivos no projeto, 2 na memória do agente
+
+  │                nada do que já existe é sobrescrito
+
+  │
+
+  ◆  Instalar agora?
+
+  │  ❯ Instalar           escreve o que está no resumo
+
+  │    Ver os arquivos    a lista, agrupada por pasta
+
+  │    Voltar e corrigir  refaz as perguntas, com as suas respostas
+
+  │    Cancelar           sai sem escrever nada
+
+  │
+
+  │  ↑↓ mover · enter confirmar · esc cancelar
+
+
+<<<ENVIO:''>>>
+  ◇  Instalar agora  Instalar
+
+  ◆  Instalando
+
+
+  │  ◒ ignore do git         ░░░░░░░░░░  0/8
+  │  ◒ ignore do git         █░░░░░░░░░  1/8
+  │  ◒ ignore do git         ██░░░░░░░░  2/8
+  │  ◒ ignore do git         ████░░░░░░  3/8
+  │  ◒ ignore do git         █████░░░░░  4/8
+  │  ◒ ignore do git         ██████░░░░  5/8
+  │  ◒ ignore do git         ████████░░  6/8
+  │  ◒ ignore do git         █████████░  7/8
+  │  ✓ ignore do git         .git/info/exclude
+
+
+  │  ◒ arquivos do projeto   ░░░░░░░░░░  0/33
+  │  ◒ arquivos do projeto   ░░░░░░░░░░  1/33
+  │  ◒ arquivos do projeto   █░░░░░░░░░  2/33
+  │  ◒ arquivos do projeto   █░░░░░░░░░  3/33
+  │  ◒ arquivos do projeto   █░░░░░░░░░  4/33
+  │  ◒ arquivos do projeto   ██░░░░░░░░  5/33
+  │  ◒ arquivos do projeto   ██░░░░░░░░  6/33
+  │  ◒ arquivos do projeto   ██░░░░░░░░  7/33
+  │  ◒ arquivos do projeto   ██░░░░░░░░  8/33
+  │  ◒ arquivos do projeto   ███░░░░░░░  9/33
+  │  ◒ arquivos do projeto   ███░░░░░░░  10/33
+  │  ◒ arquivos do projeto   ███░░░░░░░  11/33
+  │  ◒ arquivos do projeto   ████░░░░░░  12/33
+  │  ◒ arquivos do projeto   ████░░░░░░  13/33
+  │  ◒ arquivos do projeto   ████░░░░░░  14/33
+  │  ◒ arquivos do projeto   █████░░░░░  15/33
+  │  ◒ arquivos do projeto   █████░░░░░  16/33
+  │  ◒ arquivos do projeto   █████░░░░░  17/33
+  │  ◒ arquivos do projeto   █████░░░░░  18/33
+  │  ◒ arquivos do projeto   ██████░░░░  19/33
+  │  ◒ arquivos do projeto   ██████░░░░  20/33
+  │  ◒ arquivos do projeto   ██████░░░░  21/33
+  │  ◒ arquivos do projeto   ███████░░░  22/33
+  │  ◒ arquivos do projeto   ███████░░░  23/33
+  │  ◒ arquivos do projeto   ███████░░░  24/33
+  │  ◒ arquivos do projeto   ████████░░  25/33
+  │  ◒ arquivos do projeto   ████████░░  26/33
+  │  ◒ arquivos do projeto   ████████░░  27/33
+  │  ◒ arquivos do projeto   ████████░░  28/33
+  │  ◒ arquivos do projeto   █████████░  29/33
+  │  ◒ arquivos do projeto   █████████░  30/33
+  │  ◒ arquivos do projeto   █████████░  31/33
+  │  ◒ arquivos do projeto   ██████████  32/33
+  │  ✓ arquivos do projeto   kit.json e 30 instâncias
+
+
+  │  peças do kit           ⠋ 
+  │  peças do kit           ⠙ 
+  │  peças do kit           ⠹ 
+  │  peças do kit           ⠸ 
+
+  │  ✓ peças do kit          212 arquivos
+
+
+  │  ✓ modelos dos agentes   haiku · opus · sonnet
+
+
+  │  ✓ trava de commit       core.hooksPath
+
+  │  ✓ ambiente à parte      ~/.prumo/ambientes/proj-5ad88def
+
+  │
+
+  ◇  Instalado em 0,6 s  243 arquivos, nada sobrescrito
+
+  │
+
+  │  O agente termina lendo o seu projeto:
+
+  │    escreve a spec/ e o CLAUDE.md      5 documentos
+
+  │    preenche o que só o projeto sabe   18 arquivos
+
+  │    decide os módulos do projeto       5 módulos
+
+  │    anota a memória e os preços        3 itens
+
+  │    cuida do resto do roteiro          4 tarefas
+
+  │
+
+  o  Abra o Claude Code ou o OpenCode nesta pasta e cole:
+
+     Continue a instalação do ambiente de IA. O kit: npx @bsdesenv/prumo@1.6.2 caminho
+
+
+<<<FIM codigo=0>>>
