@@ -242,6 +242,8 @@ conferir("disco: as chaves abrem como no shell, simples e aninhadas, e a sem ví
          and disco.formas("{a}") == ["{a}"] and disco.formas("a{b,c") == ["a{b,c"])
 conferir("disco: o byte nulo e a palavra maior que MAIOR_CAMINHO não são caminho",
          disco.caminhos("a\0b", "/x") == [] and disco.caminhos("a" * (disco.MAIOR_CAMINHO + 1), "/x") == [])
+conferir("disco: o curinga com faixa invertida (`[6-5]`) não casa nada, também no Python 3.8",
+         disco.caminhos("x[041226-5]", PASTA["com"]) == [])
 LONGA = "x" * (disco.MAIOR_CAMINHO + 1)
 os.environ["VAR_DA_BUSCA"], CASA = PASTA["com"], os.environ.get("HOME")
 os.environ["HOME"] = PASTA["com"]

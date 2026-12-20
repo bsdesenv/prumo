@@ -37,7 +37,10 @@ def caminhos(palavra, pasta):
         if "\0" in caminho or len(caminho) > MAIOR_CAMINHO:
             continue
         if CURINGA.search(caminho):
-            achados += glob.glob(os.path.join(glob.escape(pasta), caminho))
+            try:
+                achados += glob.glob(os.path.join(glob.escape(pasta), caminho))
+            except re.error:            # a faixa invertida (`[6-5]`): o Python 3.8 recusa, e do 3.9 em diante não casa nada
+                continue
         else:
             achados.append(os.path.join(pasta, caminho))
     return achados

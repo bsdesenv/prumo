@@ -146,8 +146,8 @@ printf '{"runtimes": ["opencode"], "opcionais": {"custo": true, "release": false
   --opcional custo=sim --opcional release=nao) > "$T/instalar-oc-maquina.out" 2>&1
 r=$?
 conferir "o --runtimes opencode sozinho: a etapa maquina do instalar sai 0" 0 "$r"
-[ -f "$B/.opencode/agents/mecanico.md" ]
-conferir "o --runtimes opencode sozinho: leva o .opencode/agents/mecanico.md" 0 $?
+r=0; [ -f "$B/.opencode/agents/mecanico.md" ] || r=1
+conferir "o --runtimes opencode sozinho: leva o .opencode/agents/mecanico.md" 0 "$r"
 (cd "$B/.claude" && find . -type f ! -path './hooks/guarda/*' ! -path './hooks/prumo_frente/*' | LC_ALL=C sort) \
   > "$T/oc.claude"
 printf './%s\n' hooks/safety-net.fixtures.txt hooks/safety-net.sh hooks/safety-net.test.sh hooks/trava-aprovacao.py \
