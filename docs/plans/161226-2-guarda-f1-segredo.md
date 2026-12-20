@@ -1,10 +1,10 @@
 # Guarda F1: o segredo, no Bash dos dois runtimes
 
-> 16/12/2026 · kit `prumo` · arquivo vivo · status: concluído em 20/12/2026 (as tarefas T-2400 a T-2416 entregues; o CI verde nas três células em 45884eb) · devs: 1 ·
+> 16/12/2026 · kit `prumo` · arquivo vivo · status: aprovado pelo dono em 16/12/2026; a emenda 6 (T-2417) aprovada pelo dono em 20/12/2026 · devs: 1 ·
 > Executa a F1 do parecer `docs/plans/161226-guarda-de-comandos.md`, que o dono aprovou em 16/12/2026 ("Aprovo", "Limpo e claro cada função", "Não deixe código morto"). O porquê, o estudo, a prova do protótipo e as decisões do dono estão no parecer e não se repetem aqui. As linhas citadas são do desenv em 16/12/2026. O plano espera na fila, e o juiz de direção roda quando ele chegar à frente.
 > Linha de base: `sh testar.sh` verde no commit em que o plano for aprovado; a contagem de harnesses vai na seção Execução.
 
-pode sair: sim — a F1 está entregue, o portão verde num clone limpo do 7d98ce0 e as três células do CI verdes em 45884eb (rodada 50627413878); a rodada do pull_request se confere antes da tag, que é do dono.
+pode sair: não — falta a T-2417 (a pasta da busca depois do `cd`), com o juiz, o portão e o CI das três células.
 
 ## Contexto
 
@@ -75,6 +75,7 @@ pode sair: sim — a F1 está entregue, o portão verde num clone limpo do 7d98c
 - **A busca tem uma regra só** (emenda 5, 18/12/2026, decisão do dono, T-2416; substitui "A busca lê o que o programa lê", da T-2414).
   - Princípio (decisão do dono, 17/12/2026): um script fixo não prevê tudo o que existe no mundo. A guarda assegura o básico de forma profissional: sem remendos, limpa, escalável e ajustável. O que só se fecha imitando o comportamento de um programa vira limite declarado (`L`), não correção.
   - A regra: a busca que lê arquivo oculto barra quando há segredo na pasta que ela anda, a não ser que o filtro dela o tire pelo nome.
+  - A pasta que ela anda (emenda 6, 20/12/2026, decisão do dono, T-2417): a de origem e a de cada `cd` ou `pushd` com caminho escrito, porque o leitor não diz se o `cd` rodou (`;`, `&&`, subshell e cano dão a mesma lista). O `cd` que a guarda não resolve (`cd "$X"`, `cd -`, `popd`) faz a busca recursiva barrar. O operando da busca vale em cada uma dessas pastas.
   - O filtro também é um só, para todos os programas: com inclusão, só entra o nome que casa uma; sem ela, só sai o nome que casa uma exclusão. O glob que não casa pelo nome não tira nada.
   - Cada programa de busca é uma entrada em `busca`, no `programas.json`. Programa novo é dado, sem código.
   - A palavra se abre como o shell a abre (chaves, `~`, variável e curinga) num lugar só, o `disco.py`. O link vale pelo alvo quando está escrito na linha (`cat cfg`, `grep K cfg`).
@@ -124,6 +125,7 @@ Verificação:
 - **E** o `--exclude` só tira arquivo, o `--exclude-dir` só pasta, e a inclusão que casa o segredo vence a exclusão dele
 - **E** o curinga da linha vale o que o shell entrega: `grep -r x *` e `cat *` barram quando um `prod.env` está na pasta, com o caminho relativo ou o absoluto
 - **E** o comando que a guarda não confere em 5 segundos barra, e a mensagem pede uma pasta menor
+- **E** depois de um `cd`, a busca anda a pasta de origem e a do `cd`: `cd <pasta com .env>; grep -r x .` barra numa origem sem segredo, `cd <origem>; grep -rn x leiame.md` passa numa origem com segredo, e `cd "$X" && grep -r x .` barra
 
 Verificação:
 1. `python3 tests/guarda-busca.test.py` (cada programa sobre a pasta com o segredo, e o filtro que o tira)
@@ -131,6 +133,7 @@ Verificação:
 3. `python3 tests/guarda-busca.test.py` (o `--exclude`, o `--exclude-dir` e a inclusão que vence)
 4. `python3 tests/guarda-busca.test.py` (o curinga da linha, relativo e absoluto)
 5. `python3 tests/guarda-entrada.test.py` (o prazo)
+6. `python3 tests/guarda-busca.test.py` (a pasta depois do `cd`)
 
 #### AC-2403 — O que a guarda não lê barra perto do segredo e segue longe dele
 
@@ -347,7 +350,7 @@ Verificação:
 limite: 3
 devs: 1
 depois: 151226-ambiente-f2-repositorio-a-parte
-justificativa: 17 tarefas; o leitor, os dados, os casos e o plugin abrem em paralelo; depois vem a corrente usos, segredo, entrada, tempo e trava, com o teste de código morto e de mutação ao lado da trava; a trava entra junto com a instalação que leva a guarda; a limpeza dos dados, a busca que lê o que o programa lê (da rodada de trava), a prova da atualização pelo pacote e a documentação fecham; a T-2415 é a emenda do fecho (o tempo relativo e o LIMITE)
+justificativa: 18 tarefas; o leitor, os dados, os casos e o plugin abrem em paralelo; depois vem a corrente usos, segredo, entrada, tempo e trava, com o teste de código morto e de mutação ao lado da trava; a trava entra junto com a instalação que leva a guarda; a limpeza dos dados, a busca que lê o que o programa lê (da rodada de trava), a prova da atualização pelo pacote e a documentação fecham; a T-2415 é a emenda do fecho (o tempo relativo e o LIMITE); a T-2416 e a T-2417 são as emendas 5 e 6 (a busca com uma regra só, e a pasta dela depois do `cd`)
 
 ### T-2400 — O leitor no pacote [concluida]
 - refs: AC-2400, AC-2403, AC-2407
@@ -560,6 +563,20 @@ justificativa: 17 tarefas; o leitor, os dados, os casos e o plugin abrem em para
 - verifica: python3 tests/guarda-busca.test.py && python3 tests/guarda-segredo.test.py && python3 tests/guarda-dados.test.py && python3 tests/guarda-entrada.test.py && python3 tests/guarda-mutacao.test.py && python3 tests/guarda-codigo-morto.test.py && python3 tests/guarda-tempo.test.py && sh pecas/claude/hooks/safety-net.test.sh && node pecas/opencode/plugins/safety-net.test.mjs && python3 tests/doc-comandos.test.py
 - executor: pleno
 - justificativa_pleno: resta decisão de teste (a divisão, as mutações e a prova do prazo)
+
+### T-2417 — A pasta da busca depois do `cd` [pendente]
+- refs: AC-2402
+- depende: T-2416
+- motivo_depende: muda a busca que a T-2416 escreveu
+- escreve: pecas/claude/hooks/guarda/segredo.py, pecas/claude/hooks/guarda/busca.py, pecas/claude/hooks/safety-net.fixtures.txt, tests/guarda-busca.test.py, tests/guarda-mutacao.test.py, tests/guarda/casos/novos.txt, docs/DOCUMENTACAO.md, CHANGELOG.md
+- possui: -
+- le: -
+- contexto: a decisão "A busca tem uma regra só", com a pasta que ela anda, e o AC-2402; a emenda 6
+- decidir: trava: como levar as pastas possíveis do `julga` à busca sem segundo conceito ao lado do `direto` (o que diz se o disco responde pela citação, que não muda), e quais mutações provam a regra
+- prova: ANTES, numa sonda com árvores falsas, a busca depois de um `cd` erra 7 de 10 casos: `cd <pasta com .env>; grep -r x .` passa numa origem sem segredo, com `;`, com `&&` e sem operando; `cd "$X" && grep -r x .` e `cd - && grep -r x .` passam; `cd <origem>; grep -rn x leiame.md` e `cd sub; grep -rn x ../leiame.md` barram numa origem com segredo. DEPOIS, os 10 dão o veredito da regra, e as fixtures da v1.6.2 dão o mesmo veredito nos dois runtimes
+- verifica: python3 tests/guarda-busca.test.py && python3 tests/guarda-segredo.test.py && python3 tests/guarda-mutacao.test.py && python3 tests/guarda-codigo-morto.test.py && sh pecas/claude/hooks/safety-net.test.sh && node pecas/opencode/plugins/safety-net.test.mjs && python3 tests/doc-comandos.test.py
+- executor: pleno
+- justificativa_pleno: resta decisão de trava (como as pastas chegam à busca) e de teste (as mutações)
 ```
 
 ## Rollback
@@ -588,7 +605,7 @@ No fim da fase:
 | Item | Destino | Prova que fecha |
 |---|---|---|
 
-Conferido em 20/12/2026: o macOS e o Python 3.8 (Fecho, item 2), pelo CI do 45884eb, rodada 50627413878, com as três células verdes.
+Conferido em 20/12/2026: o macOS e o Python 3.8 (Fecho, item 2), pelo CI do 45884eb, rodada 50627413878, com as três células verdes. A T-2417 pede o CI de novo.
 
 Conferido no fechamento (18/12/2026): a instalação e a atualização pela porta npm (Fecho, item 4), com a saída resumida na Execução: `npm pack` com saída 0 e tarball de 11 arquivos em `guarda/`; instalação nova e atualização a partir da 1.6.2 barram o `cat .env` dentro de `docker compose exec` e passam o `cat leiame.txt`; o `--explicar` diz o motivo nos quatro casos.
 
@@ -783,3 +800,12 @@ Ao dono: nada. O juiz.md pede rodada de fechamento só com `BLOQUEIA`.
 - CI do 7d98ce0 (rodada 50623588884): macOS verde. Os dois Linux vermelhos, sem relação com o tempo: no Python 3.8, o `fnmatch` recusa a faixa invertida de um curinga (`[041226-5]`) com `re.error`, e o 3.9 em diante não casa nada; e o shellcheck 0.11.0 acusou o SC2319 no `tests/instalacao.test.sh`, que lia o `$?` de um `[ -f ]`. Corrigidos no 45884eb: o `disco.py` trata a faixa invertida como o 3.9 (não casa nada), com caso no `guarda-busca`, e o teste de instalação guarda o resultado sem o `$?`. Conferidos num Python 3.8.20 (os seis arquivos de casos, `guarda-busca`, `guarda-segredo`, `guarda-dados`, `guarda-usos`, `guarda-leitor` e `guarda-mutacao`) e no mesmo shellcheck do CI, sem aviso novo.
 - CI do 45884eb (rodada 50627413878): verde nas três células (3.12/macos-15, 3.12/ubuntu-24.04, 3.8/ubuntu-22.04).
 - Item 3 do Fecho, `medir-consumo` de novo no fim da emenda (Claude Code, histórico inteiro, 20/12/2026): 19.869 chamadas, US$ 1.195,02. Contexto por chamada: média 108k, mediana 76k. LOTE com 1 ferramenta: 80,5% (meta < 60%, violada). DELEGACAO: 73,9% (meta 50%).
+
+## Emenda 6 (20/12/2026): a pasta da busca depois do `cd`
+
+Achado em uso pela sessão, depois do CI verde do 45884eb: `cd <raiz do projeto>; grep -rn X arquivo.md` barrou por um `.env` de uma sobra de teste na raiz, embora só leia um arquivo. Depois de um `cd`, a busca andava a pasta de origem, e não a do `cd`. O erro vai aos dois lados: barra o que não chega ao segredo e deixa passar o que chega (`cd /etc; grep -r SENHA .`). A guarda de antes da T-2416 dava os mesmos vereditos, e a v1.6.2 também deixava passar; não é regressão, e não estava nos limites declarados.
+
+Decisão do dono, em 20/12/2026: corrigir agora, para subir junto com a F1. A regra está na decisão "A busca tem uma regra só": a busca anda a pasta de origem e a de cada `cd` com caminho escrito, e o `cd` que a guarda não resolve faz a busca barrar. Ela segue conservadora porque o leitor não diz se o `cd` rodou: `cd sub && grep -r x .` segue barrando com um `.env` na origem, como hoje.
+
+Painel: como na emenda 5, 1 `juiz-forte`, lente trava e segurança, sobre o diff da T-2417. Volta ao dono só se algo que a v1.6.2 barrava passar a passar, ou se o CI reprovar.
+

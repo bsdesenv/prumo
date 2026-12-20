@@ -1,6 +1,6 @@
 # A guarda de comandos: um motor que entende o comando, com regras em dado
 
-> 16/12/2026 · kit `prumo` · parecer · status: decidido em 16/12/2026: aprovado pelo dono ("Aprovo", "Limpo e claro cada função", "Não deixe código morto"); a F1 é o plano 161226-2-guarda-f1-segredo, concluído em 20/12/2026 · devs: 1 ·
+> 16/12/2026 · kit `prumo` · parecer · status: decidido em 16/12/2026: aprovado pelo dono ("Aprovo", "Limpo e claro cada função", "Não deixe código morto"); a F1 é o plano 161226-2-guarda-f1-segredo · devs: 1 ·
 > Este parecer nasce de duas coisas:
 > - O relatório de uma instalação da 1.6.2 num projeto com Docker, com seis itens. O primeiro, de prioridade alta, diz que a trava deixa ler e escrever o `.env`.
 > - O pedido do dono em 16/12/2026: estudar como os frameworks tratam a trava e dar uma solução "limpa, segura, clean code, componentizada e definitiva", porque "toda vez precisamos fazer uma gambiarra".
