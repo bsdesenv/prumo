@@ -1,8 +1,9 @@
 #!/bin/sh
 # O roteiro do agente chamando o motor: prova que o Passo 6 não copia mais do kit, que toda chamada
 # do instalar nos Passos 2, 6 e 7 e na seção Retomar, extraída do próprio COMO-REPLICAR.md, roda com
-# --simular sem sair 2, que a regra de consentimento continua escrita e que o item 11 do Passo 4
-# aponta para o catálogo. A mutação (uma flag inventada no documento) deixa o teste vermelho.
+# --simular sem sair 2, que a regra de consentimento continua escrita, que o passo 6B propõe o que a
+# stack pede só com o sim do dev e que o item 11 do Passo 4 aponta para o catálogo. A mutação (uma flag
+# inventada no documento, ou a frase "só grava com o sim" tirada dele) deixa o teste vermelho.
 #
 # Uso: sh roteiro.test.sh
 #      ROTEIRO_DOC=/caminho/COMO-REPLICAR.md sh roteiro.test.sh   # para a mutação
@@ -87,6 +88,25 @@ case "$item11" in *Co-Authored-By*) c=1 ;; *) c=0 ;; esac
 conferir "o item 11 mantém a nota do Co-Authored-By" 1 "$c"
 case "$item11" in *safety-net*) s=1 ;; *) s=0 ;; esac
 conferir "o item 11 mantém a nota do safety-net não opcional" 1 "$s"
+
+# 3B. O passo 6B propõe o que a stack pede, e só grava com o sim. A mesma checagem roda sobre uma cópia
+# do passo sem a frase, e sobre outra sem o agent.pleno do OpenCode: a mutação tem de reprovar.
+passo6b=$(secao "Passo 6B")
+tem() { printf '%s\n' "$1" | grep -F -- "$2" >/dev/null && echo 1 || echo 0; }
+conferir "o passo 6B existe e se chama Propor o que a stack pede" 1 "$(grep -c '^## Passo 6B — Propor o que a stack pede$' "$DOC")"
+conferir "o passo 6B diz que só grava com o sim" 1 "$(tem "$passo6b" 'só grava com o sim')"
+conferir "a mutação sem a frase do sim reprova" 0 "$(tem "$(printf '%s\n' "$passo6b" | sed 's/só grava com o sim/grava/g')" 'só grava com o sim')"
+for termo in 'mcp.<nome>' 'permission' 'agent.pleno' 'mcpServers.<nome>' 'mcp__<nome>' 'enabledMcpjsonServers' 'a sessão e o `pleno`'; do
+  conferir "o passo 6B cita $termo" 1 "$(tem "$passo6b" "$termo")"
+done
+conferir "a mutação sem o agent.pleno do OpenCode reprova" 0 "$(tem "$(printf '%s\n' "$passo6b" | sed 's/agent\.pleno/agente/g')" 'agent.pleno')"
+linha_pleno=$(grep -F '| `.claude/agents/pleno.md` | A lista `mcp__*`' "$DOC")
+conferir "a linha do pleno remete ao passo 6B" 1 "$(tem "$linha_pleno" 'passo 6B')"
+if printf '%s\n' "$passo6b" | grep -F 'cp "$K/' >/dev/null; then
+  conferir "o passo 6B não tem cp do kit" 0 1
+else
+  conferir "o passo 6B não tem cp do kit" 0 0
+fi
 
 # 4. Cada seção tem chamada, e toda chamada extraída roda com --simular sem sair 2.
 : > "$T/chamadas"
