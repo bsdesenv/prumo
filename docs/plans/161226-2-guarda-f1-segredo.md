@@ -1,10 +1,10 @@
 # Guarda F1: o segredo, no Bash dos dois runtimes
 
-> 16/12/2026 · kit `prumo` · arquivo vivo · status: aprovado pelo dono em 16/12/2026 · devs: 1 ·
+> 16/12/2026 · kit `prumo` · arquivo vivo · status: concluído em 20/12/2026 (as tarefas T-2400 a T-2416 entregues; o CI verde nas três células em 45884eb) · devs: 1 ·
 > Executa a F1 do parecer `docs/plans/161226-guarda-de-comandos.md`, que o dono aprovou em 16/12/2026 ("Aprovo", "Limpo e claro cada função", "Não deixe código morto"). O porquê, o estudo, a prova do protótipo e as decisões do dono estão no parecer e não se repetem aqui. As linhas citadas são do desenv em 16/12/2026. O plano espera na fila, e o juiz de direção roda quando ele chegar à frente.
 > Linha de base: `sh testar.sh` verde no commit em que o plano for aprovado; a contagem de harnesses vai na seção Execução.
 
-pode sair: não — falta o CI das três células sobre a T-2416.
+pode sair: sim — a F1 está entregue, o portão verde num clone limpo do 7d98ce0 e as três células do CI verdes em 45884eb (rodada 50627413878); a rodada do pull_request se confere antes da tag, que é do dono.
 
 ## Contexto
 
@@ -587,7 +587,8 @@ No fim da fase:
 
 | Item | Destino | Prova que fecha |
 |---|---|---|
-| Funciona no macOS e no Python 3.8 (a máquina de prova é Linux com 3.12) | Fecho, item 2 | o CI com as três células verdes |
+
+Conferido em 20/12/2026: o macOS e o Python 3.8 (Fecho, item 2), pelo CI do 45884eb, rodada 50627413878, com as três células verdes.
 
 Conferido no fechamento (18/12/2026): a instalação e a atualização pela porta npm (Fecho, item 4), com a saída resumida na Execução: `npm pack` com saída 0 e tarball de 11 arquivos em `guarda/`; instalação nova e atualização a partir da 1.6.2 barram o `cat .env` dentro de `docker compose exec` e passam o `cat leiame.txt`; o `--explicar` diz o motivo nos quatro casos.
 
@@ -778,3 +779,7 @@ Ao dono: nada. O juiz.md pede rodada de fechamento só com `BLOQUEIA`.
 - Trava inteira, pela árvore: `safety-net.test.sh` 1.058 casos e `safety-net.test.mjs` 671, sem falha. Uma fixture muda de propósito: `rg -g '*' -g '!.env' X {ARVORE} --iglob '!composer.lock'`, de PASSA a BLOQUEIA.
 - Mutação: 508 entradas de dado, 58 trechos de código e 5 do prazo, todos mortos. Saíram dos dados o `-e` de quatro programas e o `-m` do `git grep`: o `usos` já marca esses valores como texto, e eles nunca chegavam à busca.
 - Tempo (Linux, 3.12): a guarda custa de 3,5 a 4,8 vezes o Python vazio, contra o teto de 6.
+- Portão num clone limpo do 7d98ce0: `testar: 132 harnesses verdes em 500s`.
+- CI do 7d98ce0 (rodada 50623588884): macOS verde. Os dois Linux vermelhos, sem relação com o tempo: no Python 3.8, o `fnmatch` recusa a faixa invertida de um curinga (`[041226-5]`) com `re.error`, e o 3.9 em diante não casa nada; e o shellcheck 0.11.0 acusou o SC2319 no `tests/instalacao.test.sh`, que lia o `$?` de um `[ -f ]`. Corrigidos no 45884eb: o `disco.py` trata a faixa invertida como o 3.9 (não casa nada), com caso no `guarda-busca`, e o teste de instalação guarda o resultado sem o `$?`. Conferidos num Python 3.8.20 (os seis arquivos de casos, `guarda-busca`, `guarda-segredo`, `guarda-dados`, `guarda-usos`, `guarda-leitor` e `guarda-mutacao`) e no mesmo shellcheck do CI, sem aviso novo.
+- CI do 45884eb (rodada 50627413878): verde nas três células (3.12/macos-15, 3.12/ubuntu-24.04, 3.8/ubuntu-22.04).
+- Item 3 do Fecho, `medir-consumo` de novo no fim da emenda (Claude Code, histórico inteiro, 20/12/2026): 19.869 chamadas, US$ 1.195,02. Contexto por chamada: média 108k, mediana 76k. LOTE com 1 ferramenta: 80,5% (meta < 60%, violada). DELEGACAO: 73,9% (meta 50%).
