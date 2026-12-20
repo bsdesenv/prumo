@@ -770,7 +770,7 @@ Nenhum.
 
 ## Execução
 
-Plano proposto; nenhuma tarefa começou.
+- Linha de base (20/12/2026, no 5b5cf48, antes da primeira tarefa): `sh testar.sh` deu `testar: 132 harnesses verdes em 318s`, saída 0.
 
 ## Conferência
 
