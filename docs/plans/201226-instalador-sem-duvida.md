@@ -496,7 +496,7 @@ limite: 5
 devs: 1
 justificativa: 19 tarefas; a medida, os passos do ambiente à parte, a ajuda, o Recomendado e o segundo passo da stack abrem em paralelo (cinco áreas sem arquivo em comum); o gargalo é a corrente passos do ambiente, passos do dev, fim, fio do instalar e portão (uma tarefa por etapa, porque cada uma lê o contrato da anterior); as mensagens do ambiente esperam os passos do ambiente (usam o mesmo texto), o kit sem stack espera o segundo passo que a propõe, o aviso do projeto antigo espera o kit sem stack e os passos do dev, e as outras ajudas esperam a classe da ajuda; a documentação e o rascunho do CHANGELOG fecham depois do portão, o teste contra o nome de uma stack só depois de tudo o que ele lê, e o site e a conferência das telas na documentação por último, porque leem o que a documentação passou a citar
 
-### T-2500 — A auditoria repetível [pendente]
+### T-2500 — A auditoria repetível [concluida]
 - refs: AC-2506, AC-2510, AC-2513
 - depende: -
 - escreve: tests/instalar-auditoria/driver.py, tests/instalar-auditoria/medir.py, tests/instalar-auditoria/termos.txt, tests/instalar-auditoria.test.py
@@ -508,7 +508,7 @@ justificativa: 19 tarefas; a medida, os passos do ambiente à parte, a ajuda, o 
 - executor: pleno
 - decidir: código não lido: o drv.py da auditoria e o cena_pty (tests/instalar-perguntas.test.py:92), para o driver mandar a tecla por nome (Enter, Esc, seta, Ctrl-C), esperar cada tela e valer no Python 3.8 e no macOS
 
-### T-2501 — Os passos do ambiente à parte [pendente]
+### T-2501 — Os passos do ambiente à parte [concluida]
 - refs: AC-2502
 - depende: -
 - escreve: instalador/passos_ambiente.py, tests/instalar-passos-ambiente.test.py
@@ -519,7 +519,7 @@ justificativa: 19 tarefas; a medida, os passos do ambiente à parte, a ajuda, o 
 - verifica: python3 tests/instalar-passos-ambiente.test.py
 - executor: mecanico
 
-### T-2502 — A ajuda em português [pendente]
+### T-2502 — A ajuda em português [concluida]
 - refs: AC-2507, AC-2513
 - depende: -
 - escreve: instalador/ajuda.py, tests/instalar-ajuda.test.py, tests/fixtures/instalar-ajuda.txt
@@ -543,7 +543,7 @@ justificativa: 19 tarefas; a medida, os passos do ambiente à parte, a ajuda, o 
 - executor: pleno
 - decidir: código não lido: as pendências que o git.py e o pendencias.py geram (categoria, texto e onde), para ligar cada uma ao passo certo sem pôr o texto de agente na tela do dev
 
-### T-2504 — O Recomendado num Enter [pendente]
+### T-2504 — O Recomendado num Enter [concluida]
 - refs: AC-2504, AC-2505, AC-2506
 - depende: -
 - escreve: instalador/perguntas.py, instalador/item_destinos.py, tests/instalar-perguntas.test.py, tests/instalar.test.py
@@ -643,7 +643,7 @@ justificativa: 19 tarefas; a medida, os passos do ambiente à parte, a ajuda, o 
 - decidir: pergunta: a lista de trocas mora em manutencao/gerar-demonstracoes.py e o doc-telas a importa | mora num módulo próprio em manutencao/, que os dois importam
 - justificativa_pleno: o gerador, o doc-telas, a lista de trocas e as mutações de cada troca formam um desenho só, e o site, a imagem e a lista de frases aposentadas são o que ele grava; separar a repetição em outra tarefa deixaria duas tarefas a mexer no mesmo contrato de normalização
 
-### T-2512 — O segundo passo propõe o que a stack pede [pendente]
+### T-2512 — O segundo passo propõe o que a stack pede [concluida]
 - refs: AC-2515
 - depende: -
 - escreve: COMO-REPLICAR.md, tests/roteiro.test.sh
@@ -771,6 +771,7 @@ Nenhum.
 ## Execução
 
 - Linha de base (20/12/2026, no 5b5cf48, antes da primeira tarefa): `sh testar.sh` deu `testar: 132 harnesses verdes em 318s`, saída 0.
+- Etapa 1 (20/12/2026): T-2500 (0183aa1), T-2501 (f323bc5), T-2502 (cb7c9e4), T-2504 (c96900d) e T-2512 (9492fc1). Portão antes dos commits: `sh testar.sh` deu `testar: 135 harnesses verdes em 305s`, saída 0. A medição contra o 86a1eac dá 6 telas no A1, 3 linhas em inglês no C4, 36 pendências no B1 e 39 linhas com termo sem explicação nos 11 cenários (a contagem definitiva; a provisória era 36).
 
 ## Conferência
 
