@@ -70,7 +70,7 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
 | 14/12/2026 | [O leitor único do shell: a trava confere o que o shell rodaria, e não o texto que foi escrito](141226-3-o-leitor-unico-do-shell.md) | substituído em 16/12/2026 pelo [161226-guarda-de-comandos](161226-guarda-de-comandos.md): a F1 reaproveita o leitor dele |
 | 15/12/2026 | [Ambiente F2: o repositório à parte, o comando `ambiente` e a ponte](151226-ambiente-f2-repositorio-a-parte.md) | concluído em 16/12/2026; sai como 1.7.0 |
 | 16/12/2026 | [A guarda de comandos: um motor que entende o comando, com regras em dado](161226-guarda-de-comandos.md) | decidido em 16/12/2026: aprovado pelo dono; a F1 é o 161226-2 |
-| 16/12/2026 | [Guarda F1: o segredo, no Bash dos dois runtimes](161226-2-guarda-f1-segredo.md) | aprovado em 16/12/2026; a emenda 6 (T-2417, a pasta da busca depois do `cd`) em andamento |
+| 16/12/2026 | [Guarda F1: o segredo, no Bash dos dois runtimes](161226-2-guarda-f1-segredo.md) | concluído em 20/12/2026; sai como 1.8.0 |
 
 ## Em andamento
 
@@ -89,6 +89,8 @@ Candidato, sem plano aberto:
 - ideias da guarda deixadas para depois na emenda de 17/12/2026 do [161226-2](161226-2-guarda-f1-segredo.md), sem fase: perguntar ao próprio `rg` o que ele lê (`rg --files` com os mesmos filtros; uma sonda bateu em 22 de 22 casos no `rg` 15.0 e no 15.2), o que fecharia o `L` da ordem dos globs se a guarda achar o mesmo `rg` que o comando usa; e o `sh x.sh "texto que cita .env"`, que segue como antes.
 - as duas classes novas do catálogo de montagem (`pecas/spec/templates/erros-de-montagem.md`) achadas no [161226-2](161226-2-guarda-f1-segredo.md), cada uma como checagem do `verificar-plano.sh` com fixture e teste, num plano próprio e pequeno: o `escreve` que cita caminho que não existe e que a tarefa não cria (C-181226-0853: o `DOCUMENTACAO.md` na raiz, com a documentação em `docs/`); e a prova que mede um teto gasto em código fora do `escreve` da tarefa (C-171226-0758). Fica para desenhar com juízes como o validador sabe que a tarefa cria o caminho. Decisão delegada pelo dono em 18/12/2026.
 - pendências da guarda, do [161226-2](161226-2-guarda-f1-segredo.md): o `usos.py` toma o valor de `-A 3` e de `-m 1` como o padrão do grep (o `busca.py` compensa com o `_dados_ao_grep`, e o `grep -A 3 .env src` barra a mais); chaves com mais de 256 combinações em `{.,}env{a,b}…` passam; com nullglob, `grep -r x *.md` sem .md busca a pasta atual e passa; o teste de código morto casa uso por nome e chave por texto, sem caso de else/finally.
+- prioridade, o teste instável das frentes: o `pecas/scripts/frentes/assumir.test.sh` falhou 2 vezes em 3 rodadas do CI em 20/12/2026, cada vez num caso e numa célula (rodada 50630441247, `mesmo-nome-outro-email` no 3.8; rodada 50638423162, `assume-de-novo` no 3.12, onde o `git worktree add` do `assumir` falha sem mensagem) e passou na re-execução. O primeiro `assumir` do caso não confere a própria saída. Achar a causa, não rodar de novo até passar.
+- o portão local igual ao CI, por decisão do dono em 20/12/2026, depois da F3 e da F4 do ambiente: o `testar.sh` roda também no Python 3.8 (pelo `uv`) e o shellcheck 0.11 pinado, e uma checagem pega as armadilhas de portabilidade do macOS. Desde 10/12/2026, 14 de 42 rodadas do CI falharam, quase todas por ambiente (3.8, macOS ou shellcheck), e não pela lógica.
 
 Um plano ativo por vez: o validador recusa um segundo plano `aprovado` ou `em-implementacao` na mesma pasta (b90797b, e9bbd46). A ideia nova fica numa linha deste índice até chegar a vez dela.
 

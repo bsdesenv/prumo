@@ -1,10 +1,10 @@
 # Guarda F1: o segredo, no Bash dos dois runtimes
 
-> 16/12/2026 · kit `prumo` · arquivo vivo · status: aprovado pelo dono em 16/12/2026; a emenda 6 (T-2417) aprovada pelo dono em 20/12/2026 · devs: 1 ·
+> 16/12/2026 · kit `prumo` · arquivo vivo · status: concluído em 20/12/2026 (as tarefas T-2400 a T-2417 entregues; o CI verde nas três células em 22c3341) · devs: 1 ·
 > Executa a F1 do parecer `docs/plans/161226-guarda-de-comandos.md`, que o dono aprovou em 16/12/2026 ("Aprovo", "Limpo e claro cada função", "Não deixe código morto"). O porquê, o estudo, a prova do protótipo e as decisões do dono estão no parecer e não se repetem aqui. As linhas citadas são do desenv em 16/12/2026. O plano espera na fila, e o juiz de direção roda quando ele chegar à frente.
 > Linha de base: `sh testar.sh` verde no commit em que o plano for aprovado; a contagem de harnesses vai na seção Execução.
 
-pode sair: não — falta o portão e o CI das três células sobre a T-2417.
+pode sair: sim — a F1 está entregue: o portão verde num clone limpo do 22c3341 e as três células do CI verdes em 22c3341 (rodada 50638423162); a rodada do pull_request se confere antes da tag, que é do dono.
 
 ## Contexto
 
@@ -605,7 +605,7 @@ No fim da fase:
 | Item | Destino | Prova que fecha |
 |---|---|---|
 
-Conferido em 20/12/2026: o macOS e o Python 3.8 (Fecho, item 2), pelo CI do 45884eb, rodada 50627413878, com as três células verdes. A T-2417 pede o CI de novo.
+Conferido em 20/12/2026: o macOS e o Python 3.8 (Fecho, item 2), pelo CI do 45884eb, rodada 50627413878, com as três células verdes, e de novo no 22c3341, rodada 50638423162, depois da T-2417.
 
 Conferido no fechamento (18/12/2026): a instalação e a atualização pela porta npm (Fecho, item 4), com a saída resumida na Execução: `npm pack` com saída 0 e tarball de 11 arquivos em `guarda/`; instalação nova e atualização a partir da 1.6.2 barram o `cat .env` dentro de `docker compose exec` e passam o `cat leiame.txt`; o `--explicar` diz o motivo nos quatro casos.
 
@@ -827,4 +827,6 @@ Ao dono: nada. O juiz.md pede rodada de fechamento só com `BLOQUEIA`.
 - Trava inteira, pela árvore: `safety-net.test.sh` 1.067 casos e `safety-net.test.mjs` 680, sem falha. Nenhuma fixture antiga mudou; as novas, com `cd`, barram o que lê o segredo e passam o que só lê um arquivo.
 - `guarda-busca` 51 casos; `guarda-segredo` 266; `guarda-mutacao` sem sobrevivente; `guarda-codigo-morto` 24. No Python 3.8, `guarda-busca`, `guarda-segredo` e `guarda-mutacao` passam.
 - A sonda do juiz, depois das correções: os dois CORRIGE barram, e o filtro "a v1.6.2 barra e a árvore passa" segue vazio.
+- Portão num clone limpo do 22c3341: `testar: 132 harnesses verdes em 311s`.
+- CI do 22c3341 (rodada 50638423162): verde nas três células. O job 3.12/ubuntu-24.04 falhou antes no `assumir.test.sh` instalado (caso `assume-de-novo`: o git não montou o worktree temporário e não disse por quê) e passou na re-execução. O teste é das frentes, sem relação com a guarda, e já falhou 2 vezes em 3 rodadas: a causa vai ao índice.
 
