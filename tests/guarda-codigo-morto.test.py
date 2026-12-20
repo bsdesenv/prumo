@@ -181,7 +181,8 @@ def examinar(pacote):
 
 # ---- o pacote do kit
 morto, sem_leitor, inalcancaveis = examinar(PACOTE)
-conferir("o pacote lê (%d módulos)" % len(py_do_pacote(PACOTE)), len(py_do_pacote(PACOTE)) >= 8)
+conferir("o pacote lê (%d módulos), a busca e o disco entre eles" % len(py_do_pacote(PACOTE)),
+         len(py_do_pacote(PACOTE)) >= 8 and {"busca.py", "disco.py"} <= set(py_do_pacote(PACOTE)))
 conferir("toda função, classe e constante tem quem a use (%s)" % morto, not morto)
 conferir("toda chave de dados/*.json é lida pelo código (%s)" % sem_leitor, not sem_leitor)
 conferir("nenhum código vem depois de return ou raise no mesmo bloco (%s)" % inalcancaveis, not inalcancaveis)
@@ -218,10 +219,13 @@ try:
     sobra = examinar(copia("nome", acrescentar={
         "segredo.py": "def sobrando(): return 1\n\n\nclass Sobra:\n    def metodo_sobrando(self): return 2\n\n\nSOBRA = 3\n",
         "leitor/lexico.py": "def sobra_do_leitor(): return 4\n",
+        "busca.py": "def sobra_da_busca(): return 7\n",
+        "disco.py": "SOBRA_DO_DISCO = 8\n",
         "adaptador.py": "def pai():\n    def filha(): return 5\n    return 6\n"}))[0]
-    for nome in ("sobrando", "Sobra", "metodo_sobrando", "SOBRA", "sobra_do_leitor", "pai", "filha"):
+    for nome in ("sobrando", "Sobra", "metodo_sobrando", "SOBRA", "sobra_do_leitor", "sobra_da_busca",
+                 "SOBRA_DO_DISCO", "pai", "filha"):
         conferir("o nome sem uso `%s` faz o teste falhar" % nome, any(s.endswith(" " + nome) for s in sobra))
-    conferir("o nome sem uso só acusa o que foi posto (%d)" % len(sobra), len(sobra) == 7)
+    conferir("o nome sem uso só acusa o que foi posto (%d)" % len(sobra), len(sobra) == 9)
 
     recursiva = examinar(copia("recursiva", acrescentar={"segredo.py": "def gira(n):\n    return gira(n - 1)\n"}))[0]
     conferir("a função que só chama a si mesma não conta como usada", any(s.endswith(" gira") for s in recursiva))

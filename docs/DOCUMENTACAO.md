@@ -1020,17 +1020,29 @@ Quando passa, a saída é `passa`. Com `--explicar "<comando>" --pasta P`, o com
 
 **`--casos`: o portão.** `python3 -I .claude/hooks/guarda/guarda.py --casos <arquivo>` julga um arquivo de casos e mostra só os que divergem. Sai 0 e calado quando todos batem, e 1 quando algum diverge. Cada caso começa numa linha: `B <comando>` (tem de barrar), `P <comando>` (tem de passar) ou `L <comando>` (limite conhecido, só informa). Um comando de várias linhas continua nas linhas seguintes, com dois espaços na frente; não há escape. Os arquivos do portão ficam no kit, em `tests/guarda/casos/` (relatório, matriz, casos novos, teste cego, inofensivos). O projeto recebe só a guarda.
 
-**Os limites (`L`).** A regra da busca é: a busca lê o que o programa lê. Cada família de comando tem uma regra que cabe numa frase. O que só se fecha imitando o comportamento de um programa fica como limite declarado, e não como correção. Nos casos abaixo a guarda não garante o bloqueio:
+**A busca recursiva.** A regra é uma só: a busca que lê arquivo oculto barra quando há segredo na pasta que ela percorre, a não ser que o comando o exclua pelo nome. Com inclusão, só entra o arquivo que casa uma delas (`--include='*.php'` passa); sem inclusão, só sai o que casa uma exclusão. Para excluir o segredo:
 
-- **Nome que só existe rodando.** A saída de uma substituição (`cat $(echo .env)`, `` cat `echo .env` ``, `x=$(echo .env); cat $x`) e o nome que o próprio comando acha (`cat $(ls -a | grep env)`, `find . -type f | xargs cat`, `find . -type f -exec cat {} +`).
-- **Busca sem opção de oculto sobre segredo que não é oculto.** `rg` e `ag` sem `--hidden` sobre um arquivo como `docker/db.env`: dentro de repositório git leem o que o `.gitignore` deixa, e fora dele leem tudo. `git grep` sobre segredo já versionado lê o índice, e `git grep --untracked` respeita o `.gitignore`.
-- **Configuração do `rg` fora da linha.** Um `.rgignore` com `!.env`, ou `RIPGREP_CONFIG_PATH`.
-- **Sufixo livre que o glob ou o tipo alcança.** `rg -g '*.php'` e `rg -t php` leem um `.env.php`.
-- **Ordem dos globs e âncora.** `rg -g '!.env' -g '*'`, `rg -g '!{.env,x}' -g '*'` (o `rg` lê na ordem) e `rg -g '/a/.env'` (a barra inicial).
-- **Tipo fora dos dados.** `rg -t zsh`: o tipo do `rg` muda de uma versão para outra, por isso o tipo que não está nos dados fica de fora.
-- **Link lido atrás de um lançador.** `sudo cat cfg` e `ssh h cat cfg`, com `cfg` apontando para o `.env`.
+| Programa | Exclusão |
+|---|---|
+| `grep -r` | `--exclude='*.env*'` |
+| `rg --hidden` | `-g '!*.env*'` |
+| `ag -u` | `--ignore '*.env*'` |
+| `git grep --no-index` | `-- ':!*.env*'` |
 
-**Pasta grande.** A guarda olha até 100 mil entradas do disco por comando, somadas as buscas recursivas e os curingas. Passou disso, o comando barra, porque não deu para conferir. A mensagem da busca pede uma pasta menor ou a exclusão da pasta pesada, que a guarda então não anda: `--exclude-dir=node_modules` no `grep`, `-g '!node_modules'` no `rg`, `--ignore node_modules` no `ag` e `-- ':!node_modules'` no `git grep` (que tira só a da raiz). A do curinga pede o caminho escrito.
+Busca sem opção de oculto (`rg SENHA`) não lê o `.env` e passa. O glob do `rg` que casa um nome de segredo (`-g '*'`) lê o oculto mesmo sem a opção, e barra. O curinga da linha vale o que o shell entrega: `cat *` e `grep -r x *` barram quando um `prod.env` está na pasta. Cada programa de busca é uma entrada em `busca`, no `dados/programas.json`, e programa novo entra por ali, sem código.
+
+**O prazo.** A guarda tem 5 segundos para conferir cada comando. O que ela não confere nesse tempo barra, e a mensagem pede uma pasta menor.
+
+**Os limites (`L`).** O que só se fecha imitando o comportamento de um programa fica como limite declarado, e não como correção. Nos casos abaixo, a guarda não garante o bloqueio:
+
+- **Nome que só existe rodando.** A saída de uma substituição (`cat $(echo .env)`, `x=$(echo .env); cat $x`) e o nome que o próprio comando acha (`find . -type f | xargs cat`).
+- **Link achado durante a busca.** `grep -R`, `rg -L` e `ag -f` seguem link, e a guarda não. O link escrito na linha barra: `cat cfg` e `grep -r K cfg`, com `cfg` apontando para o `.env`.
+- **Link lido atrás de um lançador.** `sudo cat cfg` e `ssh h cat cfg`.
+- **O que muda o curinga no shell.** `shopt -s dotglob` e `GLOBIGNORE` fazem o `*` alcançar o oculto.
+- **Caixa e tipo do `rg`.** `--glob-case-insensitive -g '.ENV'`, e o tipo ou o glob que alcança um sufixo livre: `rg -t php` e `rg -g '*.php'` leem um `.env.php`.
+- **Segredo que não é oculto.** `rg` e `ag` sem `--hidden` sobre um arquivo como `docker/db.env`. O `git grep` sobre segredo já versionado, e o `git grep --untracked`.
+- **Configuração do `rg` fora da linha.** Um `.rgignore` com `!.env`, ou o `RIPGREP_CONFIG_PATH`.
+- **Opção longa abreviada.** O `grep` do GNU aceita `--recur` no lugar de `--recursive`, e a guarda só conhece a forma inteira.
 
 **Campo de código com nome de objeto.** Um campo como `process.env.DB` passa, porque `process` é um dos objetos que a guarda conhece (a lista está em `dados/segredos.json`, na chave `objetos_de_codigo`, junto de `this`, `self`, `config`, `app`, `meta`, `Bun` e `Deno`). Um objeto fora dessa lista faz o mesmo formato barrar como se fosse o arquivo de segredo: `node -e "console.log(c.env.DB)"` e `ruby -e 'puts Rails.env.test?'` barram com `abre o arquivo de segredo`. Isso é barrar a mais, e não um limite. Para conferir: `python3 -I .claude/hooks/guarda/guarda.py --explicar 'node -e "console.log(process.env.DB)"'` diz `passa`.
 

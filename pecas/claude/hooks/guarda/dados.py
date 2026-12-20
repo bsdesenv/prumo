@@ -13,9 +13,10 @@ PASTA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dados")
 CHAVES_PROGRAMAS = ("so_texto", "padrao", "da_o_padrao", "da_arquivo", "git_le_mensagem", "lancadores", "roda_texto",
                     "shells", "recebe_texto", "so_procura", "so_olha", "carrega", "busca")
 CHAVES_SEGREDOS = ("nomes", "modelos", "objetos_de_codigo")
-# Por programa de busca: as opções que o fazem ler o oculto, a recursão que não pede opção, as que seguem link e, do rg, os
-# tipos que leem o oculto, na forma do `--type-add` (`tipo:glob`). Que nome é segredo não mora aqui: vem de segredos.json.
-CHAVES_BUSCA = ("abre", "sempre", "segue", "tipos")
+# O que cada chave de um programa de busca quer dizer está no busca.py. Que nome é segredo não mora aqui: vem de segredos.json.
+BUSCA_LISTAS = ("abre", "com_valor", "inclui", "exclui", "poda", "globs")
+BUSCA_SINAIS = ("sempre", "pathspec")
+BUSCA_TEXTO = "exclusao"
 # Um programa não pode estar nos dois lados: o que só mostra não roda, o que roda não é só texto, e o shell, que executa o
 # texto que recebe, não é só texto nem só olha. O `so_texto` é o do usos (o que o programa mostra) e o `recebe_texto`, o
 # do leitor (o que não tem shell no argumento): são duas listas, de duas perguntas.
@@ -81,16 +82,25 @@ def _busca(valor):
         raise ErroDados("busca: deve ser um objeto não vazio")
     for programa, regra in valor.items():
         onde = "busca.%s" % programa
+        if isinstance(regra, str):
+            if not isinstance(valor.get(regra), dict):
+                raise ErroDados("%s: %s não é um programa com as próprias opções" % (onde, regra))
+            continue
         if not isinstance(regra, dict) or not ("abre" in regra or "sempre" in regra):
             raise ErroDados("%s: deve ser um objeto com abre ou sempre" % onde)
-        desconhecidas = sorted(set(regra) - set(CHAVES_BUSCA))
+        faltam = [c for c in ("com_valor", BUSCA_TEXTO) if c not in regra]
+        if faltam:
+            raise ErroDados("%s: falta %s" % (onde, ", ".join(faltam)))
+        desconhecidas = sorted(set(regra) - set(BUSCA_LISTAS + BUSCA_SINAIS + (BUSCA_TEXTO,)))
         if desconhecidas:
             raise ErroDados("%s: chave desconhecida %s" % (onde, ", ".join(desconhecidas)))
         for chave, v in regra.items():
-            if chave != "sempre":
+            if chave in BUSCA_LISTAS:
                 _textos(v, "%s.%s" % (onde, chave))
-            elif v is not True:
-                raise ErroDados("%s: sempre só pode ser true" % onde)
+            elif chave in BUSCA_SINAIS and v is not True:
+                raise ErroDados("%s: %s só pode ser true" % (onde, chave))
+            elif chave == BUSCA_TEXTO and not (isinstance(v, str) and v):
+                raise ErroDados("%s: %s deve ser texto não vazio" % (onde, chave))
 
 
 def _quem(d):

@@ -574,45 +574,57 @@
         "--directories=recurse",
         "-d=recurse"
       ],
-      "segue": [
-        "-R",
-        "--dereference-recursive"
-      ]
-    },
-    "egrep": {
-      "abre": [
-        "-r",
-        "-R",
-        "--recursive",
-        "--dereference-recursive",
-        "--directories=recurse",
-        "-d=recurse"
+      "com_valor": [
+        "-A",
+        "-B",
+        "-C",
+        "-D",
+        "-d",
+        "-f",
+        "-m",
+        "--directories",
+        "--include",
+        "--exclude",
+        "--exclude-dir"
       ],
-      "segue": [
-        "-R",
-        "--dereference-recursive"
-      ]
-    },
-    "fgrep": {
-      "abre": [
-        "-r",
-        "-R",
-        "--recursive",
-        "--dereference-recursive",
-        "--directories=recurse",
-        "-d=recurse"
+      "inclui": [
+        "--include"
       ],
-      "segue": [
-        "-R",
-        "--dereference-recursive"
-      ]
+      "exclui": [
+        "--exclude"
+      ],
+      "poda": [
+        "--exclude-dir"
+      ],
+      "exclusao": "--exclude='*.env*'"
     },
+    "egrep": "grep",
+    "fgrep": "grep",
     "rgrep": {
       "sempre": true,
-      "segue": [
-        "-R",
-        "--dereference-recursive"
-      ]
+      "com_valor": [
+        "-A",
+        "-B",
+        "-C",
+        "-D",
+        "-d",
+        "-f",
+        "-m",
+        "--directories",
+        "--include",
+        "--exclude",
+        "--exclude-dir"
+      ],
+      "inclui": [
+        "--include"
+      ],
+      "exclui": [
+        "--exclude"
+      ],
+      "poda": [
+        "--exclude-dir"
+      ],
+      "exclusao": "--exclude='*.env*'"
     },
     "rg": {
       "abre": [
@@ -620,16 +632,39 @@
         "-.",
         "-u -u",
         "--unrestricted --unrestricted",
-        "--no-ignore"
+        "--no-ignore",
+        "-t=all",
+        "--type=all",
+        "-t=sh",
+        "--type=sh",
+        "--type-add"
       ],
-      "segue": [
-        "-L",
-        "--follow"
+      "com_valor": [
+        "-A",
+        "-B",
+        "-C",
+        "-E",
+        "-M",
+        "-T",
+        "-d",
+        "-f",
+        "-g",
+        "-j",
+        "-m",
+        "-r",
+        "-t",
+        "--glob",
+        "--iglob",
+        "--type",
+        "--type-add",
+        "--type-not"
       ],
-      "tipos": [
-        "all:.env",
-        "sh:.env"
-      ]
+      "globs": [
+        "-g",
+        "--glob",
+        "--iglob"
+      ],
+      "exclusao": "-g '!*.env*'"
     },
     "ag": {
       "abre": [
@@ -637,16 +672,35 @@
         "--unrestricted",
         "--hidden"
       ],
-      "segue": [
-        "-f",
-        "--follow"
-      ]
+      "com_valor": [
+        "-A",
+        "-B",
+        "-C",
+        "-G",
+        "-g",
+        "-m",
+        "--ignore"
+      ],
+      "exclui": [
+        "--ignore"
+      ],
+      "poda": [
+        "--ignore"
+      ],
+      "exclusao": "--ignore '*.env*'"
     },
     "git grep": {
       "abre": [
         "--no-index",
         "--no-exclude-standard"
-      ]
+      ],
+      "com_valor": [
+        "-A",
+        "-B",
+        "-f"
+      ],
+      "pathspec": true,
+      "exclusao": "':!*.env*'"
     }
   }
 }

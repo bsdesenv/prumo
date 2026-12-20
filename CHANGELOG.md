@@ -10,11 +10,11 @@ usuário, na abertura da sessão, quando sai tag mais nova.
 
 - **Sem a pasta da guarda, a trava barra todo Bash.** Quem perde a pasta `.claude/hooks/guarda/` fica sem Bash até restaurá-la, inclusive para o `atualizar`. O reparo é no terminal, fora do agente: `npx @bsdesenv/prumo atualizar --aplicar` traz a pasta que falta, ou `npx @bsdesenv/prumo instalar` reinstala.
 
-- **Busca em pasta com mais de 100 mil entradas barra e diz o que fazer.** A guarda não confere além disso, somadas as buscas e os curingas do comando. A mensagem da busca pede uma pasta menor ou a exclusão da pasta pesada (no `grep`, `--exclude-dir=node_modules`).
+- **A busca recursiva que chega ao segredo barra, e diz como excluí-lo.** `grep -r`, `rg --hidden`, `ag -u` e `git grep --no-index` barram quando há um `.env` na pasta que percorrem, e passam quando o comando o exclui (`--exclude='*.env*'` no `grep`, `-g '!*.env*'` no `rg`). O que a guarda não confere em 5 segundos barra.
 
 - **Dá para perguntar à guarda antes de rodar.** `guarda.py --explicar "<comando>"` diz se o comando barra, com o motivo, sem rodá-lo. `guarda.py --casos <arquivo>` julga um arquivo de casos e mostra só os que divergem.
 
-- **Limites escritos, sem remendo.** Onde só se fecha imitando um programa (uma substituição `$(...)`, um glob ou tipo do `rg` que o kit não conhece, um link lido por `sudo`), a guarda declara o limite na documentação (seção 10.1B) e não tenta adivinhar.
+- **Limites escritos, sem remendo.** Onde só se fecha imitando um programa (uma substituição `$(...)`, o link que a busca segue, um link lido por `sudo`), a guarda declara o limite na documentação (seção 10.1B) e não tenta adivinhar.
 
 ## v1.6.2 (13/12/2026)
 

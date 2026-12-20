@@ -4,7 +4,7 @@
 Uso:  python3 tests/guarda-dados.test.py   (de qualquer diretório)
 
 Confere que os nomes e os modelos de segredo são os da decisão do dono (parecer 161226-guarda-de-comandos), que a
-busca recursiva e oculta está gravada, e que as tabelas do protótipo estão nos JSON, com as listas que estavam em código
+busca recursiva (um programa por entrada, com os aliases) está gravada, e que as tabelas do protótipo estão nos JSON, com as listas que estavam em código
 (os shells, os que só recebem texto e os que só procuram o nome, do leitor; o que dá o padrão, o que dá arquivo e o que
 lê mensagem, do usos; os objetos de código da citação do segredo) com os mesmos nomes de antes. Confere também que a
 carga lê os JSON de verdade de qualquer pasta, que toda chave é lida (esvaziada, a carga recusa e nomeia a chave) e
@@ -188,21 +188,23 @@ try:
     conferir("busca: a família do grep, o rgrep, o rg, o ag e o git grep",
              set(busca) == {"grep", "egrep", "fgrep", "rgrep", "rg", "ag", "git grep"})
     recursao = ["-r", "-R", "--recursive", "--dereference-recursive", "--directories=recurse", "-d=recurse"]
-    conferir("busca: grep, egrep e fgrep pedem a recursão, e o rgrep não pede",
-             all(busca[p]["abre"] == recursao for p in ("grep", "egrep", "fgrep")) and busca["rgrep"]["sempre"] is True
+    conferir("busca: o grep pede a recursão, e o rgrep não pede",
+             busca["grep"]["abre"] == recursao and busca["rgrep"]["sempre"] is True
              and "abre" not in busca["rgrep"])
-    conferir("busca: as opções que seguem link",
-             all(busca[p]["segue"] == ["-R", "--dereference-recursive"] for p in ("grep", "egrep", "fgrep", "rgrep"))
-             and busca["rg"]["segue"] == ["-L", "--follow"] and busca["ag"]["segue"] == ["-f", "--follow"]
-             and "segue" not in busca["git grep"])
     conferir("busca: o que faz o rg, o ag e o git grep lerem o oculto",
-             busca["rg"]["abre"] == ["--hidden", "-.", "-u -u", "--unrestricted --unrestricted", "--no-ignore"]
+             busca["rg"]["abre"] == ["--hidden", "-.", "-u -u", "--unrestricted --unrestricted", "--no-ignore", "-t=all",
+                                     "--type=all", "-t=sh", "--type=sh", "--type-add"]
              and busca["ag"]["abre"] == ["-u", "--unrestricted", "--hidden"]
              and busca["git grep"]["abre"] == ["--no-index", "--no-exclude-standard"])
-    conferir("busca: os tipos do rg que leem o oculto, na forma do --type-add, com o glob de cada um (rg --type-list da 15), "
-             "e nenhum nome de segredo à parte",
-             busca["rg"]["tipos"] == ["all:.env", "sh:.env"]
-             and all("variantes" not in regra and set(regra) <= set(dados.CHAVES_BUSCA) for regra in busca.values()))
+    conferir("busca: egrep e fgrep são o grep, e os aliases apontam para quem tem as próprias opções",
+             busca["egrep"] == "grep" and busca["fgrep"] == "grep"
+             and all(isinstance(r, dict) for p, r in busca.items() if p not in ("egrep", "fgrep")))
+    conferir("busca: cada filtro vem da opção do programa (inclui, exclui, poda, globs, pathspec)",
+             busca["grep"]["inclui"] == ["--include"] and busca["grep"]["exclui"] == ["--exclude"]
+             and busca["grep"]["poda"] == ["--exclude-dir"] and busca["rg"]["globs"] == ["-g", "--glob", "--iglob"]
+             and busca["ag"]["exclui"] == ["--ignore"] and busca["git grep"]["pathspec"] is True)
+    conferir("busca: toda regra ensina a exclusão e diz as opções com valor",
+             all(r["exclusao"] and r["com_valor"] for r in busca.values() if isinstance(r, dict)))
     conferir("o rgrep está onde o grep está: em padrao e em so_texto.entrada",
              all("rgrep" in lista for lista in (programas["padrao"], programas["so_texto"]["entrada"])))
 
@@ -247,13 +249,33 @@ try:
             d["busca"] = dict(d["busca"], **{programa: regra})
         return editado("programas.json", editar)
 
-    recusa("busca sem o que abra o disco", na_busca("rg", {"segue": ["-L"]}), "busca.rg: deve ser um objeto com abre ou sempre")
+    def valida(**mudanca):
+        """O `rg` de verdade, com as chaves trocadas (o valor None tira a chave)."""
+        def editar(d):
+            regra = dict(d["busca"]["rg"], **mudanca)
+            d["busca"]["rg"] = {c: v for c, v in regra.items() if v is not None}
+        return editado("programas.json", editar)
+
+    recusa("busca sem o que abra o disco", na_busca("rg", {"com_valor": ["-g"], "exclusao": "x"}),
+           "busca.rg: deve ser um objeto com abre ou sempre")
     recusa("busca em forma de lista", na_busca("rg", ["--hidden"]), "busca.rg: deve ser um objeto")
-    recusa("busca com chave desconhecida", na_busca("rg", {"abre": ["-."], "outra": ["x"]}), "busca.rg: chave desconhecida outra")
-    recusa("busca com lista vazia", na_busca("rg", {"abre": ["-."], "tipos": []}), "busca.rg.tipos: deve ser uma lista não vazia")
-    recusa("a variante saiu do programas.json: ela é do segredos.json", na_busca("rg", {"abre": ["-."], "variantes": [".local"]}),
+    recusa("alias de programa que não existe", na_busca("egrep", "nao-existe"),
+           "busca.egrep: nao-existe não é um programa com as próprias opções")
+    recusa("alias de outro alias", na_busca("egrep", "fgrep"), "busca.egrep: fgrep não é um programa com as próprias opções")
+    recusa("busca sem com_valor", valida(com_valor=None), "busca.rg: falta com_valor")
+    recusa("busca sem exclusao", valida(exclusao=None), "busca.rg: falta exclusao")
+    recusa("busca com chave desconhecida", valida(outra=["x"]), "busca.rg: chave desconhecida outra")
+    recusa("busca com a chave antiga que saiu (segue)", valida(segue=["-L"]), "busca.rg: chave desconhecida segue")
+    recusa("busca com lista vazia", valida(globs=[]), "busca.rg.globs: deve ser uma lista não vazia")
+    recusa("busca com com_valor vazio", valida(com_valor=[]), "busca.rg.com_valor: deve ser uma lista não vazia")
+    recusa("a variante saiu do programas.json: ela é do segredos.json", valida(variantes=[".local"]),
            "busca.rg: chave desconhecida variantes")
-    recusa("sempre que não é true", na_busca("rgrep", {"sempre": "sim"}), "busca.rgrep: sempre só pode ser true")
+    recusa("sempre que não é true", na_busca("rgrep", dict(programas["busca"]["rgrep"], sempre="sim")),
+           "busca.rgrep: sempre só pode ser true")
+    recusa("pathspec que não é true", na_busca("git grep", dict(programas["busca"]["git grep"], pathspec=False)),
+           "busca.git grep: pathspec só pode ser true")
+    recusa("exclusao vazia", valida(exclusao=""), "busca.rg: exclusao deve ser texto não vazio")
+    recusa("exclusao que não é texto", valida(exclusao=["-g"]), "busca.rg: exclusao deve ser texto não vazio")
     recusa("chave desconhecida em segredos.json", editado("segredos.json", segredo_extra),
            "chave desconhecida extra")
     recusa("nomes vazio em segredos.json", editado("segredos.json", segredo_vazio), "nomes: deve ser")

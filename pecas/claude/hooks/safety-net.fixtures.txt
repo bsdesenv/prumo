@@ -267,7 +267,8 @@ BLOQUEIA rgrep X {ARVORE}
 BLOQUEIA rg --hidden -g '!.env' -g '*' X {ARVORE}
 BLOQUEIA rg --hidden -g '*' -g '!.env' X {ARVORE}
 BLOQUEIA rg --unrestricted --unrestricted X {ARVORE}
-PASSA rg -g '*' -g '!.env' X {ARVORE} --iglob '!composer.lock'
+# Com inclusao so entra o nome que casa uma: o '*' entra o .env, e o '!.env' nao o tira. O --iglob de outro nome nao muda isso.
+BLOQUEIA rg -g '*' -g '!.env' X {ARVORE} --iglob '!composer.lock'
 PASSA rg -g '*.php' X {ARVORE}
 PASSA grep -rn X {ARVORE} --exclude=.env --exclude=composer.lock
 PASSA grep -rn X {ARVORE} --include=*.php
@@ -352,9 +353,9 @@ BLOQUEIA cd {REPO} && git grep --untracked --no-exclude-standard -n X -- ':!*.lo
 BLOQUEIA git -C {REPO} grep --no-index -n X
 BLOQUEIA cd {REPO} && git grep --no-index -n X
 BLOQUEIA cd {REPO} && git grep --no-index -n X -- ':!.env'
-# Depois do cd a pasta do git e desconhecida e o ':!.env' nao tira nada (o pior caso da exclusao: de um
-# subdiretorio ele nao tira o sub/.env nem o sub/deeper/.env). Aqui o git de fato leria so a raiz, e o .env
-# dela sai, mas a guarda nao sabe disso e barra pelo pior caso.
+# A guarda nao segue o cd: ela anda a pasta onde o comando roda, e o ':!.env' casa o caminho a partir dela. O .env do
+# repositorio fica numa subpasta (repo/.env), que o ':!.env' nao alcanca. O git de fato leria so a raiz do repositorio, e
+# o .env dela sai, mas a guarda nao sabe disso e barra.
 BLOQUEIA cd {REPO} && git grep --no-index -n X -- ':!.env' ':!*.lock' ':!*package-lock.json' ':!pnpm-lock.yaml'
 PASSA cd {REPO} && git grep --no-index -n X -- '*.js'
 

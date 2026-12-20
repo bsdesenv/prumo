@@ -76,7 +76,9 @@ for d in range(100):
     os.makedirs(os.path.join(GRANDE, "d%d" % d))
     for f in range(100):
         open(os.path.join(GRANDE, "d%d" % d, "f%d.txt" % f), "w").close()
-medir("grep -r SENHA . (10 mil arquivos, sem .env)", "grep -r SENHA .", GRANDE, 0)
+sem = medir("grep -r SENHA . (10 mil arquivos, sem .env)", "grep -r SENHA .", GRANDE, 0)
+conferir("sem o .env, a mesma busca passa e não diz nada, nem na saída de erro nem na padrão",
+         sem.stderr == "" and sem.stdout == "")
 open(os.path.join(GRANDE, "d99", ".env"), "w").close()
 com = medir("grep -r SENHA . (10 mil arquivos, com .env)", "grep -r SENHA .", GRANDE, 2)
 conferir("com o .env no fundo, o bloqueio sai com a mensagem na saída de erro e nada na padrão",

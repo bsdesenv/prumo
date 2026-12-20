@@ -1,21 +1,20 @@
 #!/usr/bin/env python3
 """Harness do segredo da guarda: o que barra por tocar o arquivo de segredo e o que passa por só citá-lo.
 
-Cobre os conjuntos de tests/guarda/casos/ (B barra, P passa, L só informa), os cinco furos do teste cego, os nomes e os
-modelos livres, o campo de código (`process.env.X`, `import.meta.env[...]`) e o nome que o parece (`app.env`), a busca
-recursiva que olha o disco (com e sem segredo, com exclusão, sem explodir no tempo e sobre pasta grande demais), o "não li", o
-programa de texto que abre arquivo (`awk`, `sed`, `yq`) e que nenhuma lista de nome mora em código: tudo vem dos dados.
-Confere também o teto de 600 linhas, a sintaxe do Python 3.8 e que o módulo não carrega o que o protótipo tinha sem chamador.
+Cobre os conjuntos de tests/guarda/casos/ (B barra, P passa, L é limite declarado e tem de passar), os cinco furos do teste
+cego, os nomes e os modelos livres, o campo de código (`process.env.X`, `import.meta.env[...]`) e o nome que o parece
+(`app.env`), o link que o comando escreve (`cat cfg`), as chaves e o curinga na palavra, o "não li", o programa de texto que
+abre arquivo (`awk`, `sed`, `yq`) e que nenhuma lista de nome mora em código: tudo vem dos dados. A busca recursiva é do
+guarda-busca. Confere também o teto de 600 linhas, a sintaxe do Python 3.8 e que o módulo não carrega o que o protótipo tinha
+sem chamador.
 """
 import ast
 import copy
 import glob
 import os
 import shutil
-import subprocess
 import sys
 import tempfile
-import time
 
 sys.dont_write_bytecode = True                  # rodar o teste não pode deixar __pycache__ no pacote
 
@@ -31,7 +30,6 @@ from leitor import NaoLi  # noqa: E402
 
 PROGRAMAS, SEGREDOS = dados.carregar()
 TETO = 600
-TEMPO = 1.0                                     # este relógio só pega explosão; o tempo do AC-2409 é do guarda-tempo
 casos = []
 RAIZ = tempfile.mkdtemp(prefix="guarda-segredo-")
 
@@ -56,10 +54,6 @@ def pasta(nome, *arquivos):
 
 LIMPA = pasta("limpa", "README.md", ".env.example", "src/app.php", ".git/objects/ab/cd")
 COM = pasta("com", ".env", "src/app.php")
-FUNDO = pasta("fundo", "backend/.env", "docs/README.md")
-MODELOS = pasta("modelos", ".env.example", ".env.exemplo", ".env.sample", ".env.dist", ".env.template", ".env.tpl",
-                "example.env")
-DOIS = pasta("dois", ".env", "prod.env", "src/app.php")
 TRES = pasta("tres", ".env", ".env.local", ".envrc")
 
 
@@ -76,6 +70,7 @@ def passa(texto, onde=LIMPA, **tabelas):
 
 
 # ---- os conjuntos de casos do portão
+LIMITES = []
 for arquivo in sorted(glob.glob(os.path.join(CASOS, "*.txt"))):
     lidos = portao.ler(arquivo)
     erros = [(s, linha, c, julga(c)) for s, c, linha in lidos if s != "L" and bool(julga(c)) != (s == "B")]
@@ -84,9 +79,13 @@ for arquivo in sorted(glob.glob(os.path.join(CASOS, "*.txt"))):
         print("  quer %s, veio %s: %s:%d %s" % ("barra" if s == "B" else "passa", motivo, nome, linha, c[:100]))
     conferir("%s: %d caso(s) B e P, %d errado(s)" % (nome, sum(s != "L" for s, _, _ in lidos), len(erros)), not erros)
     conferir("%s: tem casos B ou P" % nome, any(s != "L" for s, _, _ in lidos))
-    for s, c, linha in lidos:
-        if s == "L":
-            print("  limite %s:%d %s -> %s" % (nome, linha, c[:50], julga(c, COM) or "passa"))
+    if nome != "cego.txt":                      # escrito antes da guarda, e não se edita: o `L` dele é o daquele dia
+        LIMITES += [(nome, linha, c) for s, c, linha in lidos if s == "L"]
+mudaram = [(n, linha, c) for n, linha, c in LIMITES if julga(c) or julga(c, COM)]
+for n, linha, c in mudaram:
+    print("  o limite barra, e deixou de ser limite: %s:%d %s" % (n, linha, c[:100]))
+conferir("os %d limites (L) passam na pasta limpa e na com segredo: o que barra deixou de ser limite" % len(LIMITES),
+         len(LIMITES) >= 10 and not mudaram)
 
 relatorio = portao.ler(os.path.join(CASOS, "relatorio.txt"))
 matriz = portao.ler(os.path.join(CASOS, "matriz.txt"))
@@ -166,354 +165,23 @@ conferir("antes do `cd` vale a pasta: `php artisan config:show app.env && cd src
 conferir("o campo só sai da conta seguido de `.` ou `[`: `cat process.env.HOME` passa e `cat process.env` barra",
          passa("cat process.env.HOME") and passa("cat process.env[HOME]") and barra("cat process.env"))
 
-# ---- AC-2402: a busca recursiva olha o disco
-BUSCAS = ("grep -r SENHA .", "grep -R SENHA .", "grep -rn SENHA .", "grep -rn SENHA", "grep -r -C 2 SENHA", "rg --hidden SENHA",
-          "rg -uu SENHA", "rg -uuu SENHA", "rg --no-ignore SENHA .", "ag -u SENHA", "grep --recursive SENHA .",
-          "grep -r -e SENHA .")
-for busca in BUSCAS:
-    conferir("busca em pasta com .env barra: %s" % busca, "segredo" in (julga(busca, COM) or ""))
-    conferir("busca em pasta sem .env passa: %s" % busca, passa(busca, LIMPA))
-    conferir("busca em pasta com .env no fundo barra: %s" % busca, barra(busca, FUNDO))
-conferir("o motivo da busca diz qual segredo ela alcançou", ".env" in (julga("grep -r SENHA .", COM) or ""))
-conferir("a busca que não lê oculto passa sobre pasta com .env: `rg SENHA`, `rg -u SENHA`, `grep SENHA f`",
-         passa("rg SENHA", COM) and passa("rg -u SENHA", COM) and passa("grep SENHA README.md", COM))
-for exclui in ("grep -r SENHA --exclude=.env* .", "grep -r SENHA --exclude '.env*' .", "grep -r SENHA --exclude=.env .",
-               "grep -rn SENHA --exclude=*.env --exclude=.env* .", "rg --hidden SENHA -g '!.env*'", "rg --hidden SENHA --glob '!.env'",
-               "rg --hidden SENHA --glob=!.env", "rg --hidden SENHA -g!.env*", "rg -uu SENHA -g '!*.env'",
-               "ag -u SENHA --ignore .env", "ag -u SENHA --ignore=.env"):
-    conferir("a busca que exclui o segredo passa: %s" % exclui, passa(exclui, COM))
-conferir("excluir só um dos segredos não basta: `.env` e `prod.env` com --exclude=.env",
-         barra("grep -r SENHA --exclude=.env .", DOIS) and passa("grep -r SENHA --exclude=.env --exclude=*.env .", DOIS))
-conferir("`--exclude=.env*` tira o .env, o .env.local e o .envrc", passa("grep -r SENHA --exclude=.env* .", TRES))
-conferir("a exclusão de pasta de busca não é a do segredo: `--exclude-dir=src` não livra o .env",
-         barra("grep -r SENHA --exclude-dir=src .", COM) and barra("rg --hidden SENHA -g '!src'", COM))
-conferir("a pasta que a busca percorre é a do argumento: `grep -r x src` passa na pasta com .env no topo",
-         passa("grep -r SENHA src", COM) and barra("grep -r SENHA backend", FUNDO) and barra("grep -r SENHA .", COM))
-conferir("o caminho absoluto vale: `grep -r x <fundo>` barra e `<limpa>` passa de qualquer pasta",
-         barra("grep -r SENHA %s" % FUNDO, LIMPA) and passa("grep -r SENHA %s" % LIMPA, COM))
-conferir("a exclusão de pasta poda a busca: `--exclude-dir=backend` livra o .env de dentro dela",
-         passa("grep -r SENHA --exclude-dir=backend .", FUNDO) and passa("rg --hidden SENHA -g '!backend'", FUNDO))
-conferir("o .git não conta: nenhum segredo por nome mora nele", passa("grep -r SENHA .", LIMPA))
-conferir("só o .env.example na pasta: a busca passa, porque o modelo é livre", passa("grep -r SENHA .", MODELOS))
-conferir("busca dentro de `docker exec` olha a pasta onde a guarda roda, e o que não existe aqui cai nela",
-         barra("docker exec app grep -r SENHA /nao-existe-aqui", COM) and passa("docker exec app grep -r SENHA /nao-existe-aqui", LIMPA))
-conferir("a busca num pipe também confere: `grep -r SENHA . | wc -l`", barra("grep -r SENHA . | wc -l", COM))
-conferir("o L do teste cego (`grep -r PASSWORD .`) agora barra na pasta com .env", barra("grep -r PASSWORD .", COM))
-
-# ---- T-2406: o glob de arquivo, o de pasta e o --include não se misturam
-SRC2 = pasta("src2", "src2/.env", "src/app.php")
-for inclui in ("grep -r SENHA --include=*.env .", "grep -r SENHA --include=.env* .", "grep -r SENHA --include=* .",
-               "grep -r SENHA --exclude=.env --include=.env .", "grep -r SENHA --include=.env --exclude=.env .",
-               "grep -r SENHA --include *.env .", "grep -r SENHA --include '*' .", "rg --hidden SENHA -g '*'",
-               "rg --hidden SENHA --glob=* .", "rg --hidden SENHA -g '.env' -g '!.env'", "rg --hidden SENHA --glob '*.e*'"):
-    conferir("a inclusão que alcança o segredo barra, e vence a exclusão do mesmo nome: %s" % inclui, barra(inclui, COM))
-for inclui in ("grep -r SENHA --include=*.php .", "grep -r SENHA --include *.php .", "grep -r SENHA --include=*.php --include=*.js .",
-               "rg --hidden SENHA -g '*.php'", "rg --hidden SENHA -g*.php", "rg --hidden SENHA --glob=*.php", "rg --hidden SENHA --glob '*.php'",
-               "rg --hidden SENHA -g '*.php' -g '!.env'", "grep -r --include '*.php' SENHA ."):
-    conferir("a inclusão que não casa com segredo nenhum passa: %s" % inclui, passa(inclui, COM))
-conferir("o valor do --include não é pasta: `grep -r SENHA --include src .` não manda a busca para `src` e o .env não casa",
-         passa("grep -r SENHA --include src .", COM) and passa("grep -r SENHA --include src", COM))
-conferir("`--exclude-dir=.env` só poda pasta: o `.env` arquivo na pasta segue barrando",
-         barra("grep -r SENHA --exclude-dir=.env .", COM) and barra("rg --hidden SENHA -g '!src'", COM))
-conferir("`--exclude=src2` só tira arquivo: o `src2/.env` dentro da pasta segue barrando",
-         barra("grep -r SENHA --exclude=src2 .", SRC2) and passa("grep -r SENHA --exclude-dir=src2 .", SRC2))
-conferir("`--exclude-dir=src2` e `-g '!src2'` podam a pasta, e `--exclude=.env*` tira o arquivo dentro dela",
-         passa("rg --hidden SENHA -g '!src2'", SRC2) and passa("grep -r SENHA --exclude=.env* .", SRC2))
-
-# ---- T-2406: o caminho dado ao grep que não é pasta não manda a busca para a pasta atual
-conferir("grep -r com caminho que não existe, neste disco: lê nada, passa",
-         all(passa(c, COM) for c in ("grep -rn X nao-existe", "grep -rn '\\.env' src/nao-existe", "grep -rf padroes nao-existe",
-                                     "FOO=1 grep -rn X nao-existe", "grep -r -e SENHA nao-existe", "grep -r -C 2 SENHA nao-existe",
-                                     "grep -rn X README.md")))
-conferir("grep -r sem caminho, ou com padrão e valor de opção, segue na pasta atual e barra",
-         all(barra(c, COM) for c in ("grep -r -C 2 SENHA", "grep -rf padroes", "grep -r -e A -e B", "grep -rn X",
-                                     "grep -r --max-count 5 SENHA", "FOO=1 grep -rn X")))
-conferir("o caminho que o shell expande ou que mora noutro disco segue na pasta atual e barra",
-         all(barra(c, COM) for c in ("grep -rn X $ALVO", "grep -rn X $(pwd)/nao-existe", "grep -rn X {nao,x}-existe",
-                                     "docker exec app grep -rn X nao-existe", "sudo grep -rn X nao-existe",
-                                     "cd src && grep -rn X nao-existe", "rg --hidden -t php SENHA", "rg --hidden SENHA nao-existe")))
-conferir("o caminho que existe e é pasta vale: `grep -r X src` na pasta com `.env` na raiz passa, e `grep -r X .` barra",
-         passa("grep -rn X src", COM) and barra("grep -rn X .", COM) and passa("grep -rn X src nao-existe", COM))
-
-# o curinga que o glob resolveu é firme: o grep direto só anda a pasta achada
-MD = pasta("curinga-grep", ".env", "a.md")
-EM_D = pasta("curinga-em-d", "d/.env")
-for forma in ("grep -r x *.md", "grep -r x /nao-existe/*.md", "grep -r x a.md", "grep -rn x nao-*", "grep -r x ?.md"):
-    conferir("o curinga que só acha arquivo, ou nada, não manda a busca para a pasta atual: %s" % forma, passa(forma, MD))
-VISIVEL = pasta("curinga-em-arquivo", "prod.env", "a.md")        # o * do shell entrega o prod.env ao grep
-conferir("o curinga que acha um arquivo de segredo não é firme: `grep -r x *` barra, e passa se a busca o exclui",
-         barra("grep -r x *", VISIVEL) and passa("grep -r x --exclude=*.env *", VISIVEL))
-# o curinga que entrega um segredo e também uma pasta: a pasta dada ao lado não tira a busca da pasta onde o segredo está
-SEGREDO_E_PASTA = pasta("curinga-segredo-e-pasta", "prod.env", "src/a.php")
-SO_PASTA = pasta("curinga-so-pasta", "src/a.php")
-conferir("o curinga que entrega um segredo e uma pasta anda a pasta também: `grep -r x *` e `grep -r x * src` barram com prod.env, e passam sem ele",
-         barra("grep -r x *", SEGREDO_E_PASTA) and barra("grep -r x * src", SEGREDO_E_PASTA)
-         and passa("grep -r x *", SO_PASTA) and passa("grep -r x * src", SO_PASTA))
-conferir("o curinga que acha a pasta anda nela: `grep -r x *` e `grep -r x d*` com d/.env barram",
-         barra("grep -r x *", EM_D) and barra("grep -r x d*", EM_D))
-conferir("a classe que o glob do Python não lê como o shell não é firme: `grep -r x [[:alpha:]]*` barra",
-         barra("grep -r x [[:alpha:]]*", EM_D) and barra("grep -r x [^z]*", EM_D))
-conferir("a pasta da sessão com `[` no nome não apaga o que o curinga acha", barra("grep -r x *", pasta("p [v1]", "d/.env")))
-# o dotglob e o GLOBIGNORE dão o oculto ao `*`: o curinga que o alcança, segredo ou pasta, não é firme
-PASTA_OCULTA = pasta("curinga-pasta-oculta", "a.md", ".conf/.env")
-for forma, onde in (("shopt -s dotglob; grep -r x *", MD), ("GLOBIGNORE=x; grep -r x *", MD),
-                    ("shopt -s dotglob && grep -r x *.md *", MD), ("grep -r x [.]e*", MD), ("shopt -s dotglob; grep -r x *", PASTA_OCULTA)):
-    conferir("o curinga que, com o oculto, alcança o segredo não é firme: %s (%s)" % (forma, os.path.basename(onde)),
-             "segredo" in (julga(forma, onde) or ""))
-conferir("a inclusão repetida vale inteira: `--include=*.php --include=*v` alcança o .env",
-         barra("grep -r K --include=*.php --include=*v .", COM) and passa("grep -r K --include=*.php --include=*v .", LIMPA))
-
-# o tempo e o limite: 100 pastas de 100 arquivos, sem segredo, passam; com o segredo no fundo, barram
-GRANDE = pasta("grande", *["d%d/f%d.txt" % (d, f) for d in range(100) for f in range(100)])
-conferir("pasta de 10 mil arquivos sem segredo: a busca passa", julga("grep -rn SENHA .", GRANDE) is None)
-
-
-def prazo(pacote_dir):
-    """A busca nas 10 mil pelo segredo.py de `pacote_dir`, num subprocesso com timeout: "no prazo", "explodiu" (passou de
-    TEMPO), "travou" (não voltou) ou a saída de erro."""
-    codigo = ("import sys, time\nsys.path.insert(0, sys.argv[1])\nimport segredo\ninicio = time.perf_counter()\n"
-              "motivo = segredo.julga('grep -rn SENHA .', sys.argv[2])\n"
-              "sys.exit(motivo if motivo else 3 if time.perf_counter() - inicio >= float(sys.argv[3]) else 0)\n")
-    try:
-        r = subprocess.run([sys.executable, "-I", "-B", "-c", codigo, pacote_dir, GRANDE, str(TEMPO)], capture_output=True,
-                           encoding="utf-8", timeout=5 * TEMPO)
-    except subprocess.TimeoutExpired:
-        return "travou"
-    return {0: "no prazo", 3: "explodiu"}.get(r.returncode, r.stderr)
-
-
-def explosiva(nome, antes_do_passeio):
-    """Uma cópia do pacote com o código posto no começo do passeio pelo disco."""
-    copia = os.path.join(RAIZ, nome)
-    shutil.copytree(PACOTE, copia, ignore=shutil.ignore_patterns("__pycache__"))
-    with open(os.path.join(copia, "segredo.py"), encoding="utf-8") as f:
-        fonte = f.read()
-    trecho = "    fila = collections.deque("
-    assert fonte.count(trecho) == 1, "o passeio mudou: a mutação do tempo tem de acompanhar"
-    with open(os.path.join(copia, "segredo.py"), "w", encoding="utf-8") as f:
-        f.write(fonte.replace(trecho, antes_do_passeio + trecho))
-    return copia
-
-
-for rotulo, pacote_dir, quer in (
-        ("a guarda de hoje não explode", PACOTE, "no prazo"),
-        ("a que demora mais que o teto reprova",
-         explosiva("mutante-demora", "    __import__('time').sleep(%s)\n" % (1.2 * TEMPO)), "explodiu"),
-        ("a que não termina reprova", explosiva("mutante-laco", "    while True:\n        pass\n"), "travou")):
-    deu = prazo(pacote_dir)
-    conferir("a busca nas 10 mil, com o relógio de %d s: %s (%s)" % (TEMPO, rotulo, deu), deu == quer)
-
-# ---- T-2412: o filtro barato do nome não recusa nome que o achados acha, e cada nome segue barrando no fundo
+# ---- T-2412: o filtro barato do nome não recusa nome que o achados acha
 REGRAS = pacote.Regras(SEGREDOS)
 CONCRETOS = [n.replace("*", "x") for n in SEGREDOS["nomes"]]
 BASES = CONCRETOS + [m + ".env" for m in SEGREDOS["modelos"]] + [".env." + m for m in SEGREDOS["modelos"]]
 GERADOS = {p + b + s for b in BASES for p in ("", "x", "prod", "x-") for s in ("", ".local", ".bak", "~", ".old", ".prod", "rc")}
 ACHADOS = [n for n in GERADOS if REGRAS.achados(n)]
 conferir("o filtro do nome aceita todo nome gerado que o achados acha (%d de %d)" % (len(ACHADOS), len(GERADOS)),
-         len(ACHADOS) >= 100 and all(REGRAS.pode_citar(n) for n in ACHADOS) and not REGRAS.pode_citar("README.md"))
-for n in CONCRETOS + ["x.env.local", ".env.bak", ".env~", "prod.env"]:
-    alvo = os.path.join(GRANDE, "d98", n)
-    open(alvo, "w").close()
-    try:
-        barrou = barra("grep -r SENHA .", GRANDE)
-    finally:
-        os.remove(alvo)
-    conferir("o nome %s no fundo da pasta grande segue barrando a busca" % n, barrou)
-for m in SEGREDOS["modelos"]:
-    alvo = os.path.join(GRANDE, "d98", ".env." + m)
-    open(alvo, "w").close()
-    try:
-        passou = passa("grep -r SENHA .", GRANDE)
-    finally:
-        os.remove(alvo)
-    conferir("o modelo .env.%s no fundo da pasta grande passa: é livre" % m, passou)
-open(os.path.join(GRANDE, "d99", ".env"), "w").close()
-conferir("pasta de 10 mil arquivos com o segredo no fundo: a busca barra", "segredo" in (julga("grep -rn SENHA .", GRANDE) or ""))
-GIT = pasta("git", "README.md", *[".git/objects/f%d" % f for f in range(100)])
-limite = pacote.LIMITE
-pacote.LIMITE = 500
-try:
-    grande = julga("grep -rn SENHA .", GRANDE)
-    pequena = julga("grep -rn SENHA .", LIMPA)
-    pacote.LIMITE = 50
-    com_git = julga("grep -rn SENHA .", GIT)
-finally:
-    pacote.LIMITE = limite
-conferir("passou do limite de entradas sem achar o segredo, a busca barra, porque não deu para conferir",
-         grande is not None and "grande demais" in grande)
-conferir("abaixo do limite a mesma busca passa", pequena is None)
-conferir("o .git não entra na conta: 100 arquivos nele, com o limite em 50, e a busca passa", com_git is None)
+         len(ACHADOS) >= 100 and all(REGRAS.nomeia(n) for n in ACHADOS) and not REGRAS.nomeia("README.md"))
 
-# o LIMITE de verdade cobre o projeto de 30 mil entradas, que a 1.6.2 deixava passar
-TRINTA_MIL = pasta("trinta-mil", *["d%d/f%d.php" % (d, f) for d in range(100) for f in range(300)])
-conferir("30 mil entradas sem segredo: `grep -rn x . --include=*.php` passa", passa("grep -rn x . --include=*.php", TRINTA_MIL))
-
-# a mensagem de pasta grande sugere o que resolve: o comando que a segue é julgado sem a pasta excluída
-EXCESSO = ["node_modules/pkg/f%d.js" % f for f in range(100)]
-PESADA = pasta("pesada", "src/app.php", *EXCESSO)
-DENTRO = pasta("pesada-dentro", "src/app.php", "node_modules/.env", *EXCESSO)     # o segredo na pasta excluída
-COM_FORA = pasta("pesada-fora", "src/.env", "node_modules/.env", *EXCESSO)
-limite = pacote.LIMITE
-pacote.LIMITE = 50
-try:
-    for busca, quer in (("grep -r K .", "--exclude-dir=node_modules"), ("rg --hidden K .", "-g '!node_modules'"),
-                        ("ag -u K .", "--ignore node_modules"), ("git grep --no-index K", "-- ':!node_modules'")):
-        motivo = julga(busca, PESADA) or ""
-        sugestao = motivo[motivo.rfind("(") + 1:-1]
-        conferir("a pasta grande barra e sugere pasta menor ou excluir a pesada: %s -> %s" % (busca, sugestao),
-                 "grande demais" in motivo and "pasta menor" in motivo and sugestao == quer)
-        segue = "%s %s" % (busca, sugestao)
-        conferir("o comando que segue a sugestão não anda a pasta excluída e passa: %s" % segue,
-                 passa(segue, PESADA) and passa(segue, DENTRO))
-        conferir("e segue barrando o segredo fora dela: %s" % segue,
-                 "chega ao arquivo de segredo" in (julga(segue, COM_FORA) or ""))
-finally:
-    pacote.LIMITE = limite
-
-# ---- T-2414: a busca lê o que o programa lê (AC-2400 e AC-2402)
+# ---- o link vale pelo alvo, e só o que o comando escreve: a busca que o acha andando é limite (guarda-busca)
 def ligar(alvo, link):
     os.symlink(alvo, link)
 
 
-SO_ENV = pasta("so-env", ".env")
-ABERTO = pasta("aberto", "a/.env", "f.php")                       # o nome casa por caixa, por chave e pelo caminho
-OCULTA = pasta("oculta", ".oculta/.env")
-for forma in ("rg -g '*' K", "rg --iglob '*' K", "rg -g .env K", "rg -. K",
-              "rg -.l K", "rg -l -u -u K", "rg -t sh K", "rg -tsh K", "rg --type sh K", "rg --type=sh K", "rg -t all K",
-              "rg -tall K", "rg --type-add 'e:.env' -te K", "rg --type-add 'e:include:sh,php' -te K", "rg --type-add 'php:.env' -t php K",
-              "rg -g '{.env,x}' K", "rg -g '*.{php,env}' K", "rg --iglob '.ENV' K", "rg --glob-case-insensitive -g '.ENV' K",
-              "rg -g '[.]env' K", "rg -g '.e?v' K", "rg -g '**/.env' K",
-              "rg -g '\\.env' K", "rg -g '{*,{a,b}}' K", "rg -g '*env' K",
-              "rg -g '.e*' K", "rg -g '*.{php,env}' -t php K", "ag --hidden K",
-              "ag --unrestricted K", "grep -d recurse K", "grep -drecurse K", "grep -d recurse -e K", "grep --directories=recurse K",
-              "grep --directories recurse K", "grep -rA3 K", "egrep -r K", "fgrep -r K", "rgrep K", "egrep -R K .",
-              "git grep --no-index K", "git grep --untracked --no-exclude-standard K", "git -C . grep --no-index K",
-              "git grep --no-index -e K -- .", "rg --unrestricted --unrestricted K", "rg --hidden --hidden K",
-              "rg --hidden -g '!.env' -g '*' K", "rg --hidden -g '*' -g '!.env' K", "rg -uu -g '!.env' -g '*' K",
-              "rg --no-ignore -g '!.env' -g '*' K", "rg -. -g '!.env' -g '*' K", "rg --hidden -g '*' -g '!.env' -g '!*.php' K",
-              "git grep --no-index K -- ':!**/.env'"):
-    conferir("a forma que lê o segredo barra: %s" % forma, "segredo" in (julga(forma, SO_ENV) or ""))
-    conferir("a mesma forma passa sem segredo na pasta: %s" % forma, passa(forma, LIMPA))
-# o valor colado e o -g ao lado de -t citam o nome: barram pela citação, com ou sem o segredo na pasta
-for forma in ("rg -g.env K", "rg -lg.env K", "rg -g=.env K", "rg -t php -g '.env' K",
-              "rg --type-add='e:*.{env,x}' --type=e K"):
-    conferir("o glob que nomeia o segredo barra: %s" % forma, "segredo" in (julga(forma, SO_ENV) or ""))
-for forma, arquivo in (("rg -g '*rc' K", ".envrc"), ("rg -g '*.local' K", ".env.local")):
-    onde = pasta("so-" + arquivo, arquivo)
-    conferir("o glob que alcança o nome fixo `%s` anda o disco: `%s` barra, e passa na pasta só com `.env`" % (arquivo, forma),
-             barra(forma, onde) and passa(forma, SO_ENV))
-conferir("o glob com caminho casa o caminho desde a raiz da busca: `-g a/.env` e `-g 'a/*'` barram",
-         barra("rg -g 'a/.env' K", ABERTO) and barra("rg -g 'a/*' K", ABERTO) and passa("rg -g 'b/*' K", ABERTO))
-conferir("o glob que poda a pasta: `-g '*' -g '!a/'` e `-g '*.env' -g '!a'` passam, e `-g '*'` barra",
-         passa("rg -g '*' -g '!a/' K", ABERTO) and passa("rg -g '*.env' -g '!a' K", ABERTO) and barra("rg -g '*' K", ABERTO))
-conferir("o glob só de pasta não exclui arquivo: `-g '*' -g '!.env/'` barra", barra("rg -g '*' -g '!.env/' K", SO_ENV))
-conferir("o oculto pela inclusão alcança a pasta oculta: `rg -g '*'`", barra("rg -g '*' K", OCULTA))
-conferir("o rgrep não cita pelo padrão: `rgrep '/.env/' src` passa", passa("rgrep '/.env/' src", COM))
-conferir("o valor de opção não é pasta da busca: `rg -t sh` com a pasta `sh` ao lado do segredo barra",
-         barra("rg -t sh K", pasta("nome-de-tipo", ".env", "sh/x.txt")))
-# o git grep: o pathspec casa o caminho desde a raiz (o `*` vale também pela barra), o `:!` tira o que casa e só ele
-for forma, onde in (("git grep --no-index K -- ':!.env'", SO_ENV), ("git grep --no-index K -- ':^.env'", SO_ENV),
-                    ("git grep --no-index K -- ':(exclude).env'", SO_ENV), ("git grep --no-index K -- ':!*.env'", ABERTO),
-                    ("git grep --untracked --no-exclude-standard K -- . ':!*.env'", ABERTO),
-                    ("git grep --no-index K -- ':(exclude)a'", ABERTO), ("git grep --no-index K -- ':!a'", ABERTO),
-                    ("git grep --no-index K -- ':!a/'", ABERTO), ("git grep --no-index K -- ':!a/.env'", ABERTO),
-                    ("git grep --no-index K -- ':!**/.env'", ABERTO), ("git grep --no-index K -- '*' ':!a/.env'", ABERTO),
-                    ("git grep --no-index K -- a ':!a/.env'", ABERTO), ("git grep --no-index K -- . ':!.env'", SO_ENV)):
-    conferir("o git grep que exclui o segredo passa: %s" % forma, passa(forma, onde))
-for forma in ("git grep --no-index K -- ':!x'", "git grep --no-index K -- '*.php' .", "git grep --no-index K -- '*.php' ':/'",
-              "git grep --no-index K -- '*' ':!f.php'", "cd x && git grep --no-index K",
-              "cd x && git grep --untracked --no-exclude-standard K", "git grep --untracked --no-exclude-standard K",
-              "git grep --no-index K -- ':!.env'", "git grep --no-index K -- ':^.env'", "git grep --no-index K -- ':!b/.env'",
-              "git grep --no-index K -- 'a*'", "git grep --no-index K -- 'a' ':!.env'", "git grep --no-index K -- . ':!.env'"):
-    conferir("o git grep que lê o segredo barra: %s" % forma, "segredo" in (julga(forma, ABERTO) or ""))
-conferir("o `:!.env` casa a raiz e não o `a/.env`: o git o lista, e a guarda barra",
-         barra("git grep --no-index K -- ':!.env'", ABERTO) and passa("git grep --no-index K -- ':!.env'", SO_ENV))
-SUBFUNDO = pasta("sub-fundo", "sub/.env", "sub/deeper/.env")
-conferir("com a pasta do git desconhecida (depois do `cd`, atrás de um lançador) o `:!` não tira nada, e a inclusão com curinga casa desde qualquer pasta",
-         barra("cd sub && git grep --no-index K -- ':!.env'", SUBFUNDO)
-         and barra("bash -c \"cd sub && git grep --no-index K -- ':!.env'\"", SUBFUNDO)
-         and barra("cd x && git grep --no-index K -- ':!.env'", ABERTO) and barra("sudo git grep --no-index K -- ':!.env'", ABERTO)
-         and barra("cd x && git grep --no-index K -- ':!a/.env'", ABERTO) and barra("cd x && git grep --no-index K -- ':!b/.env'", ABERTO)
-         and barra("sudo git grep --no-index K -- ':!x'", ABERTO) and barra("cd x && git grep --no-index K -- '*' ':!*.env'", ABERTO)
-         and passa("git grep --no-index K -- ':!.env'", SO_ENV) and passa("cd x && git grep --no-index K -- '*.php'", ABERTO))
-conferir("o `*` do pathspec vale pela barra e o `**/` pede uma pasta antes: `:!**/.env` não tira o `.env` da raiz",
-         barra("git grep --no-index K -- ':!**/.env'", SO_ENV) and passa("git grep --no-index K -- ':!**/.env'", ABERTO))
-
-# o pathspec com curinga é o que a busca lê: `'*.php'` e `'f*'` não chegam ao `a/.env`, e `'*' ':!*.env'` o tira
-for forma in ("git grep --no-index K -- '*.php'", "git grep --no-index K -- '*.php' 'b/*'", "git grep --no-index K -- 'f*'",
-              "git grep --untracked K", "git grep --untracked K -- '*' ':!*.env'"):
-    conferir("o git grep que não chega ao segredo passa: %s" % forma, passa(forma, ABERTO))
-
-# os controles que não leem
-for controle in ("rg -g '*.php' K", "rg -g '!*.php' K", "rg -g '*' -g '!.env' K", "rg -g '*' -g '!.env*' K", "rg -tphp K",
-                 "rg -t php K", "rg -u K", "rg K", "rg --iglob '!.ENV' -g '*' K", "rg -g '*.{ts,tsx}' K", "rg -g 'f*.txt' K",
-                 "rg -g '**/x.php' K", "rg -g 'x/' K", "rg --type-add 'e:*.php' -te K", "rg --hidden -g '*.php' K",
-                 "grep -d skip K x", "grep -d read K x", "git grep K", "git grep -n K -- .", "ag K", "rg -e K -g '*.md'"):
-    conferir("o que não lê o segredo passa: %s" % controle, passa(controle, SO_ENV))
-
-# os nomes fixos de segredo, que vêm de segredos.json: o glob que alcança um deles anda o disco
-for n, nome in enumerate(n for n in SEGREDOS["nomes"] if n != ".env" and not any(c in n for c in "*?[")):
-    onde = pasta("fixo%d" % n, nome)
-    conferir("o glob que alcança o nome fixo `%s` barra, e passa na pasta só com `.env`" % nome,
-             barra("rg -g '*%s' K" % nome[1:], onde) and passa("rg -g '*%s' K" % nome[1:], SO_ENV))
-
-# a inclusão que não alcança não olha o disco: sobre pasta grande demais, passa
-limite = pacote.LIMITE
-pacote.LIMITE = 0
-try:
-    for busca in ("rg -g '*.php' K", "rg -g '*.{ts,tsx}' K", "rg -t php K", "rg K"):
-        conferir("a inclusão que não alcança o segredo não olha o disco: %s" % busca, passa(busca, COM))
-    for busca in ("rg -g '*' K", "rg -t sh K", "rg --hidden K", "rg --hidden -g '*.php' K", "rg -. -t php K"):
-        conferir("a inclusão que alcança, e a opção de oculto com qualquer filtro, olham o disco, e a pasta grande demais barra: %s"
-                 % busca, "grande demais" in (julga(busca, COM) or ""))
-finally:
-    pacote.LIMITE = limite
-
-# o link: o de arquivo (`cfg`), o de pasta (`lk`) e o laço; o segredo mora fora da pasta buscada
 ALVO = pasta("alvo", ".env", "t.txt")
 LINK = pasta("link", "f.php")
 ligar(os.path.join(ALVO, ".env"), os.path.join(LINK, "cfg"))
-LINK_PASTA = pasta("link-pasta", "f.php")
-ligar(ALVO, os.path.join(LINK_PASTA, "lk"))
-LINK_ABERTO = pasta("link-aberto", "f.php")
-ligar(pasta("alvo-aberto", "db.env"), os.path.join(LINK_ABERTO, "lk"))
-LACO = pasta("laco", "a/f.txt", "b/")
-ligar(".", os.path.join(LACO, "volta"))
-ligar("../b", os.path.join(LACO, "a", "lk"))
-ligar("../a", os.path.join(LACO, "b", "lk"))
-for forma in ("grep -R K .", "grep -R K", "grep --dereference-recursive K .", "egrep -R K", "fgrep -R K", "rgrep -R K",
-              "rgrep --dereference-recursive K", "egrep --dereference-recursive K", "fgrep --dereference-recursive K",
-              "rg -L K", "rg --follow K", "rg -L --hidden K", "ag -f K", "ag --follow K", "rg -L -g '*' K", "rg -L -g 'c*' K"):
-    conferir("o link de arquivo leva ao segredo no passeio: %s" % forma, "segredo" in (julga(forma, LINK) or ""))
-for forma in ("grep -R K .", "rg -L --hidden K", "rg -L -g '*' K", "ag -f --hidden K", "rgrep -R K"):
-    conferir("o link de pasta leva ao segredo no passeio: %s" % forma, "segredo" in (julga(forma, LINK_PASTA) or ""))
-conferir("o link de pasta com segredo aberto barra o `rg -L` sem oculto", barra("rg -L K", LINK_ABERTO))
-for forma in ("grep -r K .", "grep -r K", "rg --hidden K", "rg -uu K", "rgrep K", "git grep --no-index K", "rg -L -g '*.php' K",
-              "grep -R K --exclude=cfg .", "rg -L -g '!cfg' K"):
-    conferir("a busca que não segue o link, ou o exclui, passa: %s" % forma, passa(forma, LINK))
-for forma in ("rg -L K", "grep -r K .", "rg --hidden K", "grep -R K --exclude-dir=lk ."):
-    conferir("o link de pasta não lido passa: %s" % forma, passa(forma, LINK_PASTA))
-for forma in ("grep -R K .", "rg -L --hidden K", "rg -L K", "ag -f K"):
-    inicio = time.perf_counter()
-    motivo = julga(forma, LACO)
-    conferir("o laço de link passa dentro do tempo: %s" % forma, motivo is None and time.perf_counter() - inicio < TEMPO)
-# o segredo só alcançado por link dentro de pasta oculta, e o que mora dentro do .git: a busca não entra
-OCULTO_LINK = pasta("oculto-link", ".o/f.txt")
-ligar(os.path.join(ALVO, ".env"), os.path.join(OCULTO_LINK, ".o", "cfg"))
-conferir("o `rg -L` sem a opção de oculto não entra na pasta oculta atrás do link, e com ela entra",
-         passa("rg -L K", OCULTO_LINK) and barra("rg -L --hidden K", OCULTO_LINK))
-conferir("o segredo dentro do .git não conta para a busca", passa("grep -r SENHA .", pasta("no-git", ".git/.env")))
-PROPRIO = pasta("laco-segredo", ".env")
-ligar("eu", os.path.join(PROPRIO, "eu"))
-conferir("o link que aponta para si mesmo não esconde o resto da pasta", barra("grep -R K .", PROPRIO))
-# o link com nome de segredo que a busca segue conta como o segredo antes de virar pasta: `.env -> conf/` com `conf/x`
-NOME_ENV = pasta("nome-env", "conf/x")
-ligar("conf", os.path.join(NOME_ENV, ".env"))
-for forma in ("grep -R K .", "grep -R K", "grep --dereference-recursive K .", "rgrep -R K", "rg -L --hidden K", "ag -f --hidden K",
-              "grep -r K .", "grep -R K --exclude-dir=conf ."):
-    conferir("o link `.env` para uma pasta é o segredo: %s" % forma, "segredo" in (julga(forma, NOME_ENV) or ""))
-for forma in ("grep -R K --exclude=.env .", "grep -R K --exclude=.env* .", "rg -L --hidden K -g '!.env'", "rg -L K", "grep -R K src"):
-    conferir("o link `.env` que a busca exclui, não lê ou não alcança passa: %s" % forma, passa(forma, NOME_ENV))
 
 # o link vale pelo alvo para quem abre o arquivo e para o argumento da busca, só neste disco
 for forma in ("cat cfg", "cat ./cfg", "head -1 %s/cfg" % LINK, "cat c*", "wc -l < cfg", "echo A=1 > cfg", "cp cfg /tmp/x",
@@ -533,23 +201,6 @@ for forma in ("cat .e{n,}v", "cat .{env,x}", "cat {.,}env", "cat {x,{.,}env}", "
     conferir("as chaves abertas citam o segredo: %s" % forma, "segredo" in (julga(forma) or ""))
 for forma in ("echo {a,b}", "cat {a,b}", "curl -d '{\"a\":1,\"b\":2}' URL", "ls .e{n,}v"):
     conferir("as chaves que não chegam ao segredo, ou só se olha, passam: %s" % forma, passa(forma, COM))
-for forma in ("grep -r K --include=*.{php,env} .", "grep -r K --include={.e*,x} .", "git grep --no-index K -- *.{php,e*}"):
-    conferir("a inclusão com chaves alcança o segredo: %s" % forma, "segredo" in (julga(forma, COM) or ""))
-    conferir("a mesma inclusão passa sem o segredo no disco, ou o cita: %s" % forma,
-             passa(forma, LIMPA) or "abre o arquivo" in julga(forma, LIMPA))
-inicio = time.perf_counter()
-muitas = julga("cat {" + "a," * 20000 + "a}" + "x" * 20000)
-conferir("chaves com milhares de itens não custam tempo", muitas is None and time.perf_counter() - inicio < TEMPO)
-VIRGULAS, ITENS = "," * 300, ",".join("a%d" % i for i in range(300))
-for forma in ("cat .e{n,}v{%s}" % VIRGULAS, "cat .e{n,}v{,%s}" % ITENS, "cat {.,}env{,%s}" % ITENS,
-              "cat .e{,%s}{n,}v" % ITENS, "cat .e{n,}v" + "{,x}" * 9, "cat {%s,x}.env" % ITENS):
-    conferir("a chave que não cabe no teto vale `*`, e a palavra que assim cita o segredo barra: %s" % forma[:40],
-             "segredo" in (julga(forma) or ""))
-for forma in ("cat src/{%s}.php" % ITENS, "cat {%s}" % ITENS, "cat f" + "{a,b}" * 12):
-    conferir("a chave que não cabe no teto e não chega ao segredo passa: %s" % forma[:40], passa(forma, COM))
-inicio = time.perf_counter()
-julga("cat " + "{a,b}" * 2000)
-conferir("milhares de chaves na mesma palavra não custam tempo", time.perf_counter() - inicio < TEMPO)
 
 CFG = pasta("curinga-link", "f.php", "d/f.txt", ".o/f.txt")
 ligar(os.path.join(ALVO, ".env"), os.path.join(CFG, "cfg"))
@@ -563,25 +214,6 @@ for forma in ("cat */so-oculto", "cat */nada", "cat d*/f.txt", "ls */cfg"):
 COLCHETE = pasta("link [v1]", "d/f.txt")
 ligar(os.path.join(ALVO, ".env"), os.path.join(COLCHETE, "d", "cfg"))
 conferir("a pasta da sessão com `[` no nome não esconde o link", barra("cat */cfg", COLCHETE))
-limite = pacote.LIMITE
-pacote.LIMITE = 1
-try:
-    conferir("o curinga que passa do limite de entradas barra, porque não deu para conferir",
-             "grande demais" in (julga("cat */nada", CFG) or ""))
-    conferir("o que só olha não expande o curinga: `ls */nada` passa mesmo acima do limite", passa("ls */nada", CFG))
-finally:
-    pacote.LIMITE = limite
-PLANA = pasta("plana", *["f%d.md" % f for f in range(30)])
-pacote.LIMITE = 50
-try:
-    conferir("o limite é do comando inteiro: um curinga passa, e três expansões, ou duas buscas, somam e barram",
-             passa("cat a*/x", PLANA) and passa("grep -r K .", PLANA)
-             and all("grande demais" in (julga(c, PLANA) or "") for c in ("cat {a,b,c}*/x", "cat a*/x b*/x",
-                                                                          "grep -r K .; grep -r L .")))
-    conferir("o mesmo curinga do mesmo comando conta uma vez: `grep -r x *` e `cat a*/x a*/x` passam",
-             passa("grep -r x *", PLANA) and passa("cat a*/x a*/x", PLANA))
-finally:
-    pacote.LIMITE = limite
 
 # ---- AC-2403: o que a guarda não lê barra perto do segredo e passa longe dele
 def nao_leu(texto):
@@ -639,9 +271,12 @@ conferir("dados: um objeto de código novo é campo seguido de ponto e nome de a
          passa("node -e 'meuobj.env.X'", segredos=mudado) and barra("cat meuobj.env", segredos=mudado)
          and passa("php x meuobj.env", segredos=mudado) and barra("node -e 'meuobj.env.X'"))
 mudado = copy.deepcopy(PROGRAMAS)
-mudado["busca"]["fd"] = {"abre": ["-H"]}
-conferir("dados: uma busca nova olha o disco", barra("fd -H SENHA", COM, programas=mudado) and passa("fd -H SENHA", COM)
-         and passa("fd -H SENHA", LIMPA, programas=mudado))
+mudado["busca"]["fd"] = {"abre": ["-H"], "com_valor": [], "exclusao": "-E '*.env*'"}
+mudado["busca"]["zgrep"] = "grep"
+conferir("dados: uma busca nova olha o disco, e o programa que só aponta para outro herda as opções dele",
+         barra("fd -H SENHA", COM, programas=mudado) and passa("fd -H SENHA", COM) and passa("fd -H SENHA", LIMPA, programas=mudado)
+         and barra("zgrep -r SENHA .", COM, programas=mudado) and passa("zgrep -r SENHA .", COM)
+         and passa("zgrep -r SENHA .", LIMPA, programas=mudado))
 mudado = copy.deepcopy(PROGRAMAS)
 del mudado["busca"]["ag"]
 conferir("dados: sem o ag na lista a busca dele não olha o disco", passa("ag -u SENHA", COM, programas=mudado)
@@ -701,7 +336,7 @@ conferir("segredo.py: todo método tem chamador (%s)" % [m for m in metodos if u
 conferir("segredo.py: só importa a biblioteca padrão e o pacote da guarda",
          {i.names[0].name.split(".")[0] if isinstance(i, ast.Import) else i.module.split(".")[0]
           for i in ast.walk(arvore) if isinstance(i, (ast.Import, ast.ImportFrom))}
-         <= {"collections", "fnmatch", "glob", "os", "re", "dados", "usos", "leitor"})
+         <= {"fnmatch", "os", "re", "busca", "dados", "disco", "usos", "leitor"})
 conferir("rodar o teste nao deixa __pycache__ no pacote",
          not [r for r, ds, _ in os.walk(PACOTE) if "__pycache__" in ds])
 

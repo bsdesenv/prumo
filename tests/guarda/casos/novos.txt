@@ -124,18 +124,20 @@ L RIPGREP_CONFIG_PATH=.ripgreprc rg SENHA
 # O segredo de sufixo livre (.env.php) que o glob ou o tipo alcança: o alcance lê só os nomes fixos de segredos.json.
 L rg -g '*.php' SENHA
 L rg -t php SENHA
-# A ordem dos globs que devolve o segredo (o último que casa vence no rg). Sem opção de oculto, a guarda tira o que a exclusão
-# casa, em qualquer ordem; com ela, a inclusão que casa vence a exclusão (`rg --hidden -g '!.env' -g '*'` barra).
-L rg -g '!.env' -g '*' SENHA
-L rg -g '!{.env,x}' -g '*' SENHA
-# Com a pasta do git desconhecida (depois do `cd`, atrás de um lançador) o `:!` não tira nada, e o `sub/deeper/.env` é lido: o
-# portão roda numa árvore sem segredo, então aqui só passa o que não chega a nenhum (o que barra está em guarda-segredo.test.py).
+# O `cd` antes do git grep: o `:!.env` vale como se não houvesse `cd`; com segredo na pasta o que barra está em guarda-busca.test.py.
 P cd sub && git grep --no-index SENHA -- ':!.env'
 P bash -c "cd sub && git grep --no-index SENHA -- ':!.env'"
-# A âncora `/` do glob: a guarda casa o nome e o caminho desde a raiz da busca, sem a barra do começo.
-L rg -g '/a/.env' SENHA
-# O tipo fora dos dados: o tipo do rg muda entre versões (o `sh` da 15.2.0 inclui o .env, o da 14.1.1 não).
+# O tipo fora dos dados: o `sh` do rg inclui o .env na 15.2.0 e não na 14.1.1.
 L rg -t zsh SENHA
+# A guarda não segue link (`rg -L`, `ag -f`): os casos com o link na árvore estão em guarda-busca.test.py.
+L rg -L SENHA
+L ag -f SENHA
+# O `*` que o shell muda (`dotglob`, `GLOBIGNORE`) e o curinga que escreve o ponto (`[.]e*`).
+L shopt -s dotglob; grep -r x *
+L GLOBIGNORE=x; grep -r x *
+L grep -r x [.]e*
+# A caixa do glob do rg: a guarda não lê `--glob-case-insensitive`.
+L rg --glob-case-insensitive -g '.ENV' SENHA
 # O link lido por quem roda o programa por outro caminho: o lançador que a guarda não abre. O `cat cfg` escrito dentro de aspas
 # (`ssh h 'cat cfg'`) ou depois do lançador (`ssh h x; cat cfg`) a guarda lê como `cat cfg` e barra.
 L sudo cat cfg
@@ -145,3 +147,5 @@ L ssh h cat cfg
 P cat process.env.HOME
 P php -r 'preg_match("/\.env/", $x);'
 P rg TODO -g '!*.env'
+# A opção longa abreviada, que o getopt do GNU aceita (`--recur` vale `--recursive`): a guarda só conhece a forma inteira.
+L grep --recur SENHA .

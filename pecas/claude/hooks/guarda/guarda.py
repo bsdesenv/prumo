@@ -12,6 +12,7 @@ Este arquivo é o ponto de entrada, rodado como arquivo e não como pasta, para 
 resto, ele põe a própria pasta no sys.path: do Python 3.11 em diante, o `-I` não a põe sozinho.
 """
 import os
+import signal
 import sys
 
 sys.dont_write_bytecode = True
@@ -22,9 +23,35 @@ import casos  # noqa: E402
 import dados  # noqa: E402
 import segredo  # noqa: E402
 
+PRAZO = 5                       # segundos: o comando que a guarda não confere nesse tempo barra
+DEMOROU = "não deu para conferir em %d segundos se o comando chega a um arquivo de segredo: diga uma pasta menor" % PRAZO
 USO = ('uso: guarda.py                                  (o hook: o JSON na entrada padrão)\n'
        '     guarda.py --explicar "<comando>" [--pasta P]\n'
        '     guarda.py --casos <arquivo> [--pasta P]\n')
+
+
+class PassouDoPrazo(Exception):
+    """Não é um TimeoutError: esse é um OSError, e o os.walk e o glob o engolem."""
+
+
+def julgar(comando, pasta):
+    """O veredito dentro do PRAZO. Passado o prazo, é DEMOROU, mesmo que um trecho engula o sinal; e o sinal se repete a cada
+    segundo, para a guarda sair logo do trecho que o engoliu."""
+    estourou = []
+
+    def passou(*_):
+        estourou.append(True)
+        raise PassouDoPrazo()
+
+    signal.signal(signal.SIGALRM, passou)
+    signal.setitimer(signal.ITIMER_REAL, PRAZO, 1)
+    try:
+        motivo = segredo.julga(comando, pasta)
+    except PassouDoPrazo:
+        return DEMOROU
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+    return DEMOROU if estourou else motivo
 
 
 def hook():
@@ -33,7 +60,7 @@ def hook():
         ferramenta, comando, pasta = adaptador.ler(sys.stdin.read())
         if ferramenta != "Bash" or not comando:
             return 0
-        motivo = segredo.julga(comando, pasta)
+        motivo = julgar(comando, pasta)
     except Exception as erro:
         sys.stderr.write(adaptador.falha(erro))
         return adaptador.BARRA
@@ -44,7 +71,7 @@ def hook():
 
 def explicar(comando, pasta):
     """Diz se o comando barra (com o motivo e o que fazer em vez disso) ou passa. Não roda o comando."""
-    motivo = segredo.julga(comando, pasta)
+    motivo = julgar(comando, pasta)
     print("passa" if motivo is None else adaptador.explicacao(motivo))
     return 0
 
