@@ -275,9 +275,10 @@ def _efeitos_git():
         "docs:git": "Os planos e documentos da docs/ vão ao repositório.",
         "docs:fora": "A docs/ fica fora do repositório; com a configuração da IA fora do git, ela entra "
                      "no .gitignore, que pede um commit seu.",
-        "trava:sim": "Antes de cada commit, barram o material de IA (e o que você listar no kit.json) e o "
-                     "commit de código que a spec/ descreve sem a spec/ junto. Com commitlint no projeto, "
-                     "conferem também a mensagem. Só neste clone (core.hooksPath).",
+        "trava:sim": "Antes de cada commit, as travas barram o material de IA e o código sem a spec/ que o "
+                     "descreve. Com commitlint no projeto, conferem também a mensagem. Valem só neste clone "
+                     "(git config core.hooksPath). Para barrar outros arquivos, use o registro das suas "
+                     "escolhas (spec/_fontes/kit.json).",
         "trava:nao": "Os hooks do git ficam como estão.",
     }
 
@@ -325,7 +326,7 @@ def _previa_recomendado(mods, claude, opencode, git, rec, saida):
         modelos_txt.append(" · ".join("%s %s %s" % (por[p], ARTIGO_PAPEL[p], NOME_PAPEL[p])
                                       for p in ESCADA_CLAUDE if por.get(p)))
     if opencode:
-        modelos_txt.append("OpenCode: você escolhe na lista desta máquina")
+        modelos_txt.append("OpenCode: o modelo fica para o passo do fim")
     for n, txt in enumerate(modelos_txt):
         linhas.append(("modelos   " if n == 0 else "          ") + txt)
     git_txt = []
@@ -342,11 +343,11 @@ def _previa_recomendado(mods, claude, opencode, git, rec, saida):
 
 
 def _entrada(mods, claude, opencode, git, rec, entrada, saida, pode, atual):
-    """"Como você quer instalar?": Recomendado, num Enter, ou Personalizar. A prévia diz linha por linha
+    """"Como você quer instalar?": Recomendado, que usa os padrões, ou Personalizar. A prévia diz linha por linha
     o que o recomendado faz, git incluído: escolher Recomendado vale como resposta a cada linha."""
     assuntos = [nome for nome, tem in (("extras", mods is not None), ("modelos", bool(claude or opencode)),
                                        ("git", bool(git))) if tem]
-    opcoes = [{"valor": "recomendado", "rotulo": "Recomendado", "dica": "pronto num Enter"},
+    opcoes = [{"valor": "recomendado", "rotulo": "Recomendado", "dica": "usa os padrões, sem mais perguntas"},
               {"valor": "personalizar", "rotulo": "Personalizar", "dica": "escolher " + _lista(assuntos)}]
     previa = {"recomendado": _previa_recomendado(mods, claude, opencode, git, rec, saida),
               "personalizar": [ui.fraco("Cada tela já vem com o recomendado marcado: troque o que quiser.",
@@ -456,8 +457,8 @@ def _uma(item, atual, respostas, entrada, saida, pode):
 
 def _tela(itens, entrada, saida):
     """O lote depois dos agentes, no terminal. Numa instalação nova, a entrada: o recomendado responde
-    tudo o que tem recomendado (e o OpenCode, que não tem, segue nas listas); o personalizar abre os
-    extras, os modelos do Claude, os do OpenCode e o git, já com o recomendado marcado. ← volta um
+    tudo o que tem recomendado e termina ali, com o modelo do OpenCode sem resposta, para o passo do fim; o
+    personalizar abre os extras, os modelos do Claude, os do OpenCode e o git, já com o recomendado marcado. ← volta um
     passo; no primeiro, sobe como Voltar para quem chamou refazer os agentes."""
     por = {it["chave"]: it for it in itens}
     mods = por.get("modulos")
@@ -486,11 +487,9 @@ def _tela(itens, entrada, saida):
         passos = ["entrada"] if com_entrada else []
         if escolha != "recomendado":
             passos += (["modulos"] if mods is not None else []) + (["claude"] if claude else [])
-        passos += ["opencode:%d" % n for n in range(len(opencode))]
-        if escolha != "recomendado" and ambiente:
-            passos.append("ambiente")
-        if escolha != "recomendado" and git_resto:
-            passos.append("git")
+            passos += ["opencode:%d" % n for n in range(len(opencode))]
+            passos += ["ambiente"] if ambiente else []
+            passos += ["git"] if git_resto else []
         return passos
 
     n = 0
@@ -501,7 +500,7 @@ def _tela(itens, entrada, saida):
             if passo == "entrada":
                 escolha = _entrada(mods, claude, opencode, git, rec, entrada, saida, pode, escolha)
                 if escolha == "recomendado":
-                    respostas.pop("destinos", None)  # o recomendado responde pelo par legado
+                    respostas.clear()  # o que o personalizar respondeu antes não sobra: o OpenCode fica em aberto
                     respostas.update(rec)
             elif passo == "modulos":
                 item = dict(mods, padrao=atual("modulos"), _pode_voltar=pode)

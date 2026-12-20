@@ -925,20 +925,38 @@ def provas():
              faltou is None and codigo == 0 and AMBIENTE in tela
              and all(r in tela for r in ("Tudo junto com o projeto", "A spec junto, o resto só nesta máquina",
                                          "Tudo só nesta máquina", "Num repositório à parte", "Personalizado"))
-             and "saída de dado" in tela
+             and "fica só neste computador, sem servidor" in tela and "saída de dado" not in tela
              and "O que vai ao git?" not in tela and "Guardar a spec/ e a docs/" not in tela
              and "Deixar a configuração da IA fora do git?" not in tela)
-    conferir("cada atalho diz o que entra nos commits, o que a equipe vê e se serve para frentes com outro dev",
+    conferir("cada atalho diz o que entra nos commits, o que a equipe vê e se serve para dividir o trabalho com outro dev",
              all(t in tela for t in (
-                 "Entra nos commits: spec, planos, config do agente e instruções.", "Frentes com outro dev: serve.",
+                 "Entra nos commits: spec, planos, config do agente e instruções.", "Dividir com outro dev (frentes): serve.",
                  "Entra nos commits: só a spec/.", "A equipe vê: só a spec. O resto fica com você.",
-                 "Frentes com outro dev: não serve (os planos não chegam a ele).",
+                 "Dividir com outro dev (frentes): não serve, os planos não chegam a ele.",
                  "Entra nos commits: nada do ambiente de IA.", "A equipe vê: nada. Tudo fica só nesta máquina.",
-                 "Frentes com outro dev: não serve (ele não recebe nada).",
-                 "Mandar a outro servidor é saída de dado")))
+                 "Dividir com outro dev (frentes): não serve, ele não recebe nada.",
+                 "Enviar a um servidor leva o ambiente para fora daqui: a equipe decide.")))
     conferir("o atalho escolhido chega ao resumo, junto da trava, e cancelar não escreve nada",
              "git Tudo junto com o projeto · trava ligada" in tela and "instalação cancelada: nada foi escrito" in tela
              and foto(pamb) == antes_amb)
+
+    # --- o recomendado com os dois assistentes: três telas, sem modelo do OpenCode, nada escrito ---
+    prec = projeto("pty-recomendado")
+    antes_rec = foto(prec)
+    codigo, saida, faltou = pty_roteiro(prec, [
+        ("Quais assistentes", b" \x1b[B \r"),                  # claude e opencode
+        ("Como você quer instalar?", b"\r"),                   # recomendado
+        ("Instalar agora?", b"\x1b[B\x1b[B\x1b[B\r"),          # cancelar
+    ])
+    tela_rec = texto_da_tela(saida)
+    telas = ("Quais assistentes", "Como você quer instalar?", "Instalar agora?")  # as respostas dadas: ◇ de cada uma
+    conferir("o recomendado com o Claude Code e o OpenCode faz três perguntas, sem modelo do OpenCode",
+             faltou is None and codigo == 0 and all(t in tela_rec for t in telas)
+             and re.findall(r"◇ (\w+)", tela_rec) == ["Projeto", "Agentes", "Instalação", "Resumo", "Instalar"]
+             and not any(t in tela_rec for t in ("você usa no OpenCode", "tarefas simples no OpenCode",
+                                                 "tarefas difíceis no OpenCode", "Quais extras ligar?",
+                                                 "Modelos do Claude Code", "Ligar as travas de commit"))
+             and "instalação cancelada: nada foi escrito" in tela_rec and foto(prec) == antes_rec)
 
     ppers = projeto("pty-ambiente-personalizado")
     codigo, saida, faltou = pty_roteiro(ppers, ate_o_ambiente + [

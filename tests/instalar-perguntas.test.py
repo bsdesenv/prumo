@@ -9,6 +9,7 @@ import io
 import json
 import os
 import pty
+import re
 import select
 import signal
 import sys
@@ -58,7 +59,7 @@ elif cena in ("tela", "tela-oc"):  # o lote depois dos agentes numa instalação
              respostas.item("ignorar", "escolha", None, True, list(respostas.IGNORAR)),
              item_destinos.item(),
              respostas.item("trava", "simnao", None, True)]
-    if cena == "tela-oc":  # com o OpenCode, o recomendado ainda pergunta o modelo dele: dá para voltar
+    if cena == "tela-oc":  # com o OpenCode: o recomendado não pergunta o modelo dele, o personalizar pergunta
         itens.append(respostas.item_modelo("opencode", "principal", ["google/x", "google/y"]))
 else:
     itens = [{{"chave": "modulos", "titulo": "Quais extras ligar?",
@@ -411,7 +412,13 @@ def main():
     codigo, resultado, saida = cena_pty("tela", b"\r")
     conferir("tela: Enter na entrada responde o recomendado, git incluído, e a prévia diz o que ele faz",
              codigo == 0 and json.loads(resultado) == recomendado and "O recomendado faz isto:" in saida
-             and "opus na sessão" in saida)
+             and "opus na sessão" in saida and "OpenCode" not in saida)
+    conferir("tela: a opção Recomendado diz que usa os padrões, sem mais perguntas, e não promete um Enter",
+             "usa os padrões, sem mais perguntas" in saida and "pronto num Enter" not in saida)
+    conferir("tela: o sim marcado na trava do recomendado é o do recomendado do git",
+             recomendado["trava"] is respostas.RECOMENDADO_GIT["trava"]
+             and perguntas._recomendado(None, [], [respostas.item("trava", "simnao", None, True)])["trava"]
+             is respostas.RECOMENDADO_GIT["trava"])
     sem_par = {k: v for k, v in recomendado.items() if k not in ("ignorar", "versionar")}
     codigo, resultado, saida = cena_pty_passos("tela", [("Como você quer instalar?", b"\x1b[B\r"),
                                                         ("Quais extras", b"\r"),
@@ -429,18 +436,33 @@ def main():
     conferir("tela: o personalizado abre um destino por grupo, e ← põe os planos no projeto",
              codigo == 0 and json.loads(resultado) == dict(sem_par, destinos=dict(D.ATALHOS["spec"], planos=D.PROJETO)))
 
-    codigo, resultado, saida = cena_pty_passos("tela-oc", [("Como você quer instalar?", b"\r"),
-                                                           ("você usa no OpenCode", b"\x1b[D"),
-                                                           ("Como você quer instalar?", b"\x1b[B\r"),
+    codigo, resultado, saida = cena_pty("tela-oc", b"\r")
+    conferir("tela com o OpenCode: o recomendado termina na entrada, sem tela de modelo do OpenCode, e diz que "
+             "o modelo fica para o fim",
+             codigo == 0 and json.loads(resultado) == recomendado
+             and "modelo.opencode.principal" not in resultado and "você usa no OpenCode" not in saida
+             and "OpenCode: o modelo fica para o passo do fim" in saida)
+    codigo, resultado, saida = cena_pty_passos("tela-oc", [("Como você quer instalar?", b"\x1b[B\r"),
                                                            ("Quais extras", b"\r"),
                                                            ("Modelos do Claude Code", b"\r"),
-                                                           ("você usa no OpenCode", b"\r"),
+                                                           ("você usa no OpenCode", b"\x1b[B\r"),
                                                            ("Onde fica o ambiente de IA deste projeto?",
                                                             b"\x1b[B\x1b[B\x1b[B\x1b[B\r"),
                                                            ("Ligar as travas", b"\r")])
-    conferir("tela: depois do recomendado, voltar e deixar o ambiente para depois não herda o recomendado",
-             codigo == 0 and not {"ignorar", "versionar", "destinos"} & set(json.loads(resultado))
-             and json.loads(resultado).get("trava") is True)
+    conferir("tela com o OpenCode: o personalizar segue com a tela do modelo do OpenCode e a resposta vale",
+             codigo == 0 and json.loads(resultado).get("modelo.opencode.principal") == "google/x"
+             and not {"ignorar", "versionar", "destinos"} & set(json.loads(resultado)))
+    codigo, resultado, saida = cena_pty_passos("tela-oc", [("Como você quer instalar?", b"\x1b[B\r"),
+                                                           ("Quais extras", b"\r"),
+                                                           ("Modelos do Claude Code", b"\r"),
+                                                           ("você usa no OpenCode", b"\x1b[B\r"),
+                                                           ("Onde fica o ambiente de IA deste projeto?", b"\x1b[D"),
+                                                           ("você usa no OpenCode", b"\x1b[D"),
+                                                           ("Modelos do Claude Code", b"\x7f"),  # no formulário, ← troca o modelo: ⌫ volta
+                                                           ("Quais extras", b"\x1b[D"),
+                                                           ("Como você quer instalar?", b"\x1b[A\r")])
+    conferir("tela com o OpenCode: voltar do personalizar ao recomendado não leva a resposta do OpenCode junto",
+             codigo == 0 and json.loads(resultado) == recomendado)
 
     # sem terminal o item destinos não é perguntado: quem responde é a linha legada, e o resultado não o traz
     resp, linhas = rodar([respostas.item("versionar", "escolha", None, True, list(respostas.VERSIONAR)),
@@ -452,9 +474,23 @@ def main():
              padrao_gravado["tipo"] == "destinos" and padrao_gravado["padrao"] == D.ATALHOS["maquina"]
              and padrao_gravado["titulo"] == "Onde fica o ambiente de IA deste projeto?"
              and all(len(item_destinos.PREVIA[n]) == 3 for n in D.ATALHOS))
-    conferir("o 4 (aparte): a prévia diz que mandar a outro servidor é saída de dado, e a dica diz o mesmo",
-             "saída de dado" in " ".join(item_destinos.PREVIA["aparte"])
-             and "saída de dado" in item_destinos.DICA["aparte"])
+    conferir("o 4 (aparte): a prévia e a dica dizem em português simples que fica neste computador, sem servidor",
+             "Enviar a um servidor leva o ambiente para fora daqui: a equipe decide."
+             in item_destinos.PREVIA["aparte"]
+             and item_destinos.DICA["aparte"] == "fica só neste computador, sem servidor"
+             and "saída de dado" not in " ".join(item_destinos.PREVIA["aparte"] + [item_destinos.DICA["aparte"]]))
+    textos = [item_destinos.TITULO] + item_destinos.AJUDA + list(item_destinos.DICA.values())
+    textos += [t for linhas in item_destinos.PREVIA.values() for t in linhas] + list(perguntas._efeitos_git().values())
+    textos += perguntas._previa_recomendado(None, [], [respostas.item_modelo("opencode", "leve", ["a/b"])], [], {},
+                                            io.StringIO())
+    conferir("as linhas da prévia do ambiente cabem em 74 caracteres: a tela corta o que passa em 80 colunas",
+             all(len(l) <= 74 for linhas in item_destinos.PREVIA.values() for l in linhas))
+    frases = [f for t in textos for f in re.split(r"(?<=[.!?])\s+", t)]
+    conferir("as perguntas e as opções de ambiente e git: nenhuma frase passa de 25 palavras",
+             all(len(f.split()) <= 25 for f in frases))
+    conferir("o texto da trava e o da prévia do ambiente não trazem o nome interno solto",
+             all(t not in " ".join(textos).replace("(git config core.hooksPath)", "").replace("(spec/_fontes/kit.json)", "")
+                 for t in ("kit.json", "hooksPath", "Frentes com outro dev")))
 
     codigo, resultado, saida = cena_pty("modelo", b"\x1b[B\x1b[B\r",
                                         primeiro=b"Qual modelo")
