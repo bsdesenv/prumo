@@ -1,0 +1,41 @@
+# Os termos internos que o dev não deve ler sem explicação. Um por linha; `#` comenta.
+# Termo todo em maiúsculas (ID, GRUPO, HARNESS) vale só em maiúsculas; os outros, sem diferença de caixa.
+# O termo fora de parênteses e fora de comando copiável é contado; o nome simples vem primeiro, e o interno,
+# entre parênteses, quando o dev vai procurá-lo.
+
+# O vocabulário do kit
+sobreposto
+kit.json
+etapa
+etapas
+opcional
+opcionais
+harness
+harnesses
+hooksPath
+_fontes
+_IAdoc
+ponte
+mescla
+docblock
+precos.json
+
+# Os ids do roteiro de problemas
+modelo-pendente
+opcional-pendente
+precos-ausente
+opencode-npm
+hooks-path
+
+# Os marcadores de lugar da ajuda
+ID
+GRUPO
+HARNESS
+
+# Expressões de oficina
+saída de dado
+consentimento
+varredura
+instância
+instâncias
+roteiro
