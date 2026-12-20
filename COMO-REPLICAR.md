@@ -104,23 +104,23 @@ Investigar, **não perguntar antes de olhar**. A estrutura sai de busca no proje
 da lembrança de outro projeto da mesma pasta:
 
 ```bash
-find . -maxdepth 3 \( -name artisan -o -name composer.json -o -name package.json \
-  -o -name 'quasar.conf*.js' -o -name 'quasar.config.*' \) -not -path '*/vendor/*' -not -path '*/node_modules/*'
+find . -maxdepth 3 \( -name package.json -o -name composer.json -o -name pyproject.toml \
+  -o -name go.mod -o -name Cargo.toml -o -name Gemfile -o -name pom.xml \) -not -path '*/vendor/*' -not -path '*/node_modules/*'
 ```
 
 | O que descobrir | Onde olhar |
 |---|---|
-| Framework de frontend | O arquivo de configuração onde a busca achar, na raiz ou em subpasta: `quasar.config.*` ou o antigo `quasar.conf.js`, outro `*.config.js`, o `package.json` ao lado dele, ou `resources/views/**/*.blade.php` se for template server-side. A pasta desse arquivo é a raiz do front |
+| Framework de frontend | O arquivo de configuração do front onde a busca achar, na raiz ou em subpasta, e o manifesto ao lado dele (o `package.json`, por exemplo). Se o template for do servidor, os arquivos de template. A pasta desse arquivo é a raiz do front |
 | Diretórios de build do front | O que o framework gera e nunca deve ser lido: entra no marcador `__FRONT_BUILD_DIRS__` do `settings.json` |
-| Banco | `config/database.php`, chave `default` e a conexão correspondente |
+| Banco | O arquivo de configuração do banco onde a busca achar, com a conexão padrão e a conexão correspondente |
 | Versão do banco | Perguntar. O arquivo de config raramente diz, e a versão define o que é sintaxe proibida |
-| Versão do framework backend | `composer.json` |
-| Caminho do `artisan` | Onde a busca achar, na raiz ou em subpasta de qualquer nome. A pasta dele é a raiz do backend, e `app/`, `routes/` e `config/` saem dela |
-| Runner de teste e de lint | `composer.json`, `package.json`, `phpunit.xml` |
-| Rotas | `routes/api.php`, `routes/web.php` |
+| Versão do framework backend | O manifesto do backend, o que a busca achou: `composer.json`, `pyproject.toml`, `go.mod`, `Gemfile`, `pom.xml` ou `Cargo.toml` |
+| Raiz do backend | A pasta do manifesto do backend, onde a busca achar, na raiz ou em subpasta de qualquer nome. Os diretórios de código, de rota e de configuração saem dela |
+| Runner de teste e de lint | O runner que o manifesto declara (os scripts do `package.json`, o `composer.json`, o `pyproject.toml`, o `Makefile`) e o arquivo de configuração dele |
+| Rotas | Os arquivos de rota, onde a busca achar |
 | Já existe instrução de agente? | `CLAUDE.md`, `AGENTS.md`, `.claude/`, `.opencode/` |
 | Documentação fora da `spec/` | `docs/`, `documentation/`, wiki no repositório, ou ajuda dentro do próprio produto. Decide se o `verificar-documentacao.sh` entra |
-| Template declarativo no front | Componente de arquivo único, `*.blade.php`, `*.twig`, JSX. Decide se o `verificar-template.sh` entra, e quais globais o framework injeta |
+| Template declarativo no front | Componente de arquivo único, `*.twig`, JSX ou template do servidor. Decide se o `verificar-template.sh` entra, e quais globais o framework injeta |
 | Estilo de comentário das linguagens do projeto | `/** */` e `//`, ou `#`. Decide o `verificar-comentarios.sh`, que hoje só lê o primeiro par |
 | Convenção de nome e de pasta **deste** projeto | Como o projeto já organiza o que tem. `app/` ou `application/`, `src/` ou `assets/js/`, módulo por feature ou por camada |
 
@@ -224,10 +224,10 @@ Este é o passo que torna a adoção viável num projeto que já existe. Levanta
 
 | Seção | Como derivar |
 |---|---|
-| Módulos | Agrupar as rotas de `routes/api.php` e `routes/web.php` por prefixo e por controller. Cada grupo coeso é um módulo candidato |
-| Entidades e prefixos | Ler `app/Models/*.php`: `$table`, `$primaryKey`, `$fillable`. O prefixo de coluna aparece sozinho |
+| Módulos | Agrupar as rotas do projeto por prefixo e por controller. Cada grupo coeso é um módulo candidato |
+| Entidades e prefixos | Ler as rotas e os models ou o schema do projeto: nome da tabela, chave primária e colunas. O prefixo de coluna aparece sozinho |
 | Perfis | Procurar middleware de autorização, enum de perfil, tabela de papéis, constantes |
-| Ambiente | `composer.json`, `package.json`, `config/database.php` |
+| Ambiente | Os manifestos de pacote e o arquivo de configuração do banco |
 | Autenticação | Middleware das rotas, config de guard, boot do frontend |
 | Glossário candidato | Nomes de model, de rota e de tabela que não são autoexplicativos |
 
@@ -335,7 +335,7 @@ Depois resolver as lacunas, todas do passo 1:
 | `.opencode/agents/mecanico.md`, `etapa.md`, `navegador.md` e `pleno.md` | `<NOME DO PROJETO>` (a `etapa` também tem `<MODELO_PRINCIPAL>`, lacuna de papel principal do `maquina.json`) e, no navegador, `<projeto>` da skill de QA. O `model` de cada agente o `instalar` gravou com as respostas do passo de modelos |
 | `.claude/agents/juiz-forte.md` e `juiz-medio.md` | `<NOME DO PROJETO>` e o modelo de cada juiz, que o `instalar` grava com as respostas do passo de modelos |
 | `.claude/agents/navegador.md` e `levantamento.md` | `<NOME DO PROJETO>` e `<projeto>` da skill de QA; o `model` o `instalar` gravou. O `navegador` só entra com MCP de navegador |
-| `.claude/agents/pleno.md` | A lista `mcp__*` do `tools:` acompanha os servers que ficaram no `.mcp.json` |
+| `.claude/agents/pleno.md` | A lista `mcp__*` do `tools:` acompanha os servers que ficaram no `.mcp.json`. O que a stack pede entra pelo passo 6B, com o sim do dev |
 | `.claude/settings.json` | Os valores do `env` (auto-compact em 200000 e saída do Bash em 15000) e o `deny` dos quatro agentes embutidos (`Explore`, `Plan`, `general-purpose` e `claude`) vêm prontos e são ajustáveis. Não acrescentar ferramenta comum nem `Skill(...)` ao `deny` para encurtar o preâmbulo: em 07/10/2026 só o `Agent(...)` saiu da lista que o modelo recebe |
 | `~/.claude/settings.json`, que é da máquina e não do projeto | `effortLevel` em `high`, uma vez por máquina: é o esforço padrão da sessão principal que o `roteamento.md` descreve, com `xhigh` só para plano, arquitetura e debug não óbvio. O roteiro não escreve nas configurações do usuário: conferir com `grep effortLevel ~/.claude/settings.json` e, se faltar, dizer ao usuário o que pôr |
 | `.claude/agents/mecanico.md`, `etapa.md` e `pleno.md` | `<NOME DO PROJETO>` (a `etapa` também tem `<MODELO_PRINCIPAL>`; o `model` de cada agente o `instalar` gravou com as respostas do passo de modelos). **Conferir que os arquivos existem antes de escrever a tabela de `roteamento.md`:** nomear tier sem instanciar agente faz toda tarefa trivial rodar no principal, e o sintoma não aparece, só a fatura |
@@ -398,6 +398,20 @@ Só três nascem aqui: `spec` (o pipeline), `spec-analyze` (a auditoria) e, se v
 
 - **Skill é procedimento**, um passo a passo que se executa. Regra, domínio e convenção **não** entram: o lugar delas é a `spec/`, que tem quem a mantenha verdadeira (o `pre-commit`, o ciclo de aprovação, a leitura no início de toda tarefa). Regra dentro de skill é regra sem manutenção.
 - **Skill de conselho genérico não entra.** Já custou caro uma vez: uma skill de design vinda pronta de outro lugar tinha `description` que disparava em toda tarefa de frontend, e o conselho dela contradizia a regra de "use o design system, CSS custom é dívida" da `convencoes.md`. Peso morto que fica quieto é caro; peso morto que se convida e argumenta contra a regra é pior.
+
+## Passo 6B — Propor o que a stack pede
+
+O kit não traz servidor MCP, caminho nem comando de uma stack só. Isso o agente descobre aqui, depois do passo 6, e o dev decide.
+
+1. **Descobrir.** Procure o servidor MCP que a stack oferece. Olhe as dependências de desenvolvimento, a documentação da stack e o `.mcp.json` que já existir. O nome do servidor sai do projeto, nunca da lembrança.
+2. **Propor, um de cada vez.** Uma frase de até 25 palavras por servidor. Ela diz o que ele faz, o que roda na máquina (o comando do `.mcp.json`) e de onde vem (o pacote e o publicador). Diga também quais agentes o recebem: a sessão e o `pleno`. O sim de um servidor não vale para outro.
+3. **O agente só grava com o sim do dev.** Servidor MCP roda código na máquina, e o `.mcp.json` o liga a cada sessão. Por isso o consentimento é item a item, dado na conversa.
+4. **Onde gravar, no Claude Code.** O servidor vai ao `mcpServers.<nome>` do `.mcp.json`, com `type`, `command` e `args`. Depois acrescente `mcp__<nome>` à linha `tools:` do `.claude/agents/pleno.md`: só o `pleno` lista a ferramenta.
+5. **Onde gravar, no OpenCode.** O servidor vai ao `mcp.<nome>` do `opencode.json`, com `type: "local"` e `command`. Grave também as duas permissões, para que só o `pleno` o alcance. A `permission` do nível de cima nega `<nome>*`, e a `permission` do `agent.pleno` o permite. Sem elas, os juízes e o `mecanico` também o alcançariam.
+6. **Não gravar em `enabledMcpjsonServers`.** Esse campo aprova o servidor antes da confiança da pasta. O agente não o alarga: o kit o deixa só com os servidores dos modelos.
+7. **Sem o sim, ou sem resposta, não grave nada.** Anote no `AMBIENTE-IA.md` o que foi proposto e ficou de fora, para a próxima sessão retomar.
+
+O mesmo vale para o que o passo 1 achou: caminhos, comandos de teste e de lint e convenções. O agente propõe cada item e só grava com o sim.
 
 ## Passo 7 — Ativar a trava do commit
 
