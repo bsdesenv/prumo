@@ -470,7 +470,7 @@ Verificação:
   Onde entram: `README.md:78` (a linha "Projeto") e `:229-234` (a pergunta vira "O prumo serve para a minha stack?", com as cinco frases); `docs/site/index.html:536` (a mesma pergunta e as cinco) e `:449` (a oração "O prumo nasceu em Laravel + Quasar, mas se ajusta a outros" vira a frase 1); `docs/LEIA-ME.md:10-11` (as frases 1 e 5); `docs/DOCUMENTACAO.md:49-53` (as cinco, no tom técnico de lá) e `:2250-2251` (sai a frase que diz que Laravel e Quasar aparecem porque o kit nasceu neles).
 - **A conferência dos arquivos da guarda** (AC-2511) se roda por tarefa, no commit dela, com a lista gravada antes da primeira tarefa; só passam o `docs/DOCUMENTACAO.md` (nas seções da T-2509 e fora dos trechos da guarda), o `README.md` (T-2516), o bloco do instalador do `docs/site/index.html` (T-2511) e as linhas 449 e 536 dele (T-2516), as duas linhas de lacuna e a chave nova do `maquina.json` (T-2514 e T-2515) e o `tests/instalacao.test.sh` em volta da linha 101 e na linha 54, o laço que copia o `pecas/mcp` ao clone (T-2514).
 - **O pty no CI.** O Ubuntu 22.04 com Python 3.8 e o macOS 15 com Python 3.12 rodam `pty.fork`; o driver não usa `os.waitstatus_to_exitcode` (só do Python 3.9), e fecha o filho no fim de cada cenário.
-- **Os avisos `escreve-sem-o-teste` do validador** (T-2504, T-2506, T-2507, T-2509, T-2511, T-2512, T-2513, T-2514, T-2515 e T-2516) são de testes que citam o arquivo da tarefa sem conferir o texto que ela muda (os `tests/escolhas.test.py`, `tests/atualizar-*.test.py`, `tests/doc-comandos.test.py`, `tests/raiz.test.py` e outros); os que rodam o `instalar` ou o `ambiente` entraram no `verifica` da T-2506 e da T-2507, e o portão do fim da etapa roda o resto. Os testes da guarda que o validador cita (`tests/guarda/casos/inofensivos.txt`, `tests/guarda-busca.test.py`) só citam o arquivo, e não se tocam. O juiz de coerência confere os que restam.
+- **Os avisos `escreve-sem-o-teste` do validador** (T-2504, T-2506, T-2507, T-2509, T-2511, T-2512, T-2513, T-2514, T-2515, T-2516, T-2519 e T-2520) são de testes que citam o arquivo da tarefa sem conferir o texto que ela muda (os `tests/escolhas.test.py`, `tests/atualizar-*.test.py`, `tests/doc-comandos.test.py`, `tests/raiz.test.py`, o `tests/remocao.test.py` da T-2520 e outros); os que rodam o `instalar` ou o `ambiente` entraram no `verifica` da T-2506 e da T-2507, e o portão do fim da etapa roda o resto. Os testes da guarda que o validador cita (`tests/guarda/casos/inofensivos.txt`, `tests/guarda-busca.test.py`) só citam o arquivo, e não se tocam. O juiz de coerência confere os que restam.
 - O `testar.sh` acha sozinho todo `*.test.py` (`testar.sh:62`); os testes novos não precisam de registro. A pasta `tests/instalar-auditoria/` não tem `*.test.*` dentro, e o teste dela é `tests/instalar-auditoria.test.py`.
 
 ## Suposições
@@ -495,7 +495,7 @@ Verificação:
 ```plano
 limite: 5
 devs: 1
-justificativa: 20 tarefas; a medida, os passos do ambiente à parte, a ajuda, o Recomendado e o segundo passo da stack abrem em paralelo (cinco áreas sem arquivo em comum); o gargalo é a corrente passos do ambiente, passos do dev, fim, fio do instalar e portão (uma tarefa por etapa, porque cada uma lê o contrato da anterior); as mensagens do ambiente esperam os passos do ambiente (usam o mesmo texto), o kit sem stack espera o segundo passo que a propõe, o aviso do projeto antigo espera o kit sem stack e os passos do dev, e as outras ajudas esperam a classe da ajuda; as frases que sobraram (a varredura do ambiente e o título dos modelos) esperam o fim único e as mensagens do ambiente, e fecham antes do aviso do projeto antigo, que escreve o mesmo `passos.py`, e do portão da experiência, que mede o título; a documentação e o rascunho do CHANGELOG fecham depois do portão, o teste contra o nome de uma stack só depois de tudo o que ele lê, e o site e a conferência das telas na documentação por último, porque leem o que a documentação passou a citar
+justificativa: 21 tarefas; a medida, os passos do ambiente à parte, a ajuda, o Recomendado e o segundo passo da stack abrem em paralelo (cinco áreas sem arquivo em comum); o gargalo é a corrente passos do ambiente, passos do dev, fim, fio do instalar e portão (uma tarefa por etapa, porque cada uma lê o contrato da anterior); as mensagens do ambiente esperam os passos do ambiente (usam o mesmo texto), o kit sem stack espera o segundo passo que a propõe, o aviso do projeto antigo espera o kit sem stack e os passos do dev, e as outras ajudas esperam a classe da ajuda; as frases que sobraram (a varredura do ambiente e o título dos modelos, e depois as outras oito com "sobreposto") esperam o fim único e as mensagens do ambiente, e fecham antes do aviso do projeto antigo, que escreve o mesmo `passos.py`, e do portão da experiência, que mede o título; a documentação e o rascunho do CHANGELOG fecham depois do portão, o teste contra o nome de uma stack só depois de tudo o que ele lê, e o site e a conferência das telas na documentação por último, porque leem o que a documentação passou a citar
 
 ### T-2500 — A auditoria repetível [concluida]
 - refs: AC-2506, AC-2510, AC-2513
@@ -742,6 +742,18 @@ justificativa: 20 tarefas; a medida, os passos do ambiente à parte, a ajuda, o 
 - executor: pleno
 - decidir: pergunta: o título do passo dos modelos nomeia o assistente de cada modelo que falta e explica o OpenCode só quando ele entra | o título fica genérico, sem nomear o assistente, e a explicação do OpenCode vai numa linha de apoio do passo
 
+### T-2520 — As outras mensagens que ainda dizem "sobreposto" [pendente]
+- refs: AC-2506
+- depende: T-2519
+- motivo_depende: o `verifica` varre o `instalador/` inteiro atrás da palavra e só passa depois que a T-2519 tira as três recusas da varredura
+- escreve: instalador/tela/escolhas.py, instalador/remocao.py, tests/escolhas.test.py, tests/atualizar-ambiente.test.py, tests/atualizar-sem-escrita.test.py
+- possui: -
+- le: -
+- contexto: a D8 (sobreposto vira "o repositório do ambiente"); instalador/tela/escolhas.py:130, :133, :136 e :140 (a prévia da troca de lugar do ambiente), :185 ("o sobreposto não foi acertado"), :198 ("o sobreposto ... não foi regravado") e :201 ("info/exclude do sobreposto regravados"); instalador/remocao.py:119 ("sobreposto desligado, sem apagar") e :504 ("a ligação ao sobreposto; o sobreposto fica"); os testes que congelam as frases: tests/escolhas.test.py:287, :309, :321 e :346, tests/atualizar-ambiente.test.py:146 e tests/atualizar-sem-escrita.test.py:230; só o texto que o dev vê muda, e nenhum nome de função, de variável ou de arquivo (o módulo `sobreposto.py` e os comentários ficam)
+- prova: ANTES, o `atualizar`, o `remover` e a prévia da troca de lugar do ambiente dizem "sobreposto" ao dev em oito frases fora da varredura; DEPOIS, as oito dizem "o repositório do ambiente", e os cinco pontos dos três testes conferem a frase nova; nenhuma outra mensagem do `atualizar` e do `remover` muda (o Fora de escopo segue como está: esta tarefa só troca o termo que a D8 renomeia, para a classe fechar inteira)
+- verifica: python3 tests/escolhas.test.py && python3 tests/atualizar-ambiente.test.py && python3 tests/atualizar-sem-escrita.test.py && python3 tests/remocao.test.py && python3 tests/remocao-sobras.test.py && python3 tests/remover.test.py && ! git grep -nE '(print|return f?"|imprimir[a-z_]*\().{0,100}sobreposto' -- instalador && ! (git grep -nE '"([^"]*[^_a-z])?sobreposto([^_a-z(][^"]*)?"' -- instalador | grep -vE ':[0-9]+:\s*(#|""")')
+- executor: mecanico
+
 ```
 
 ## Rollback
@@ -749,7 +761,7 @@ justificativa: 20 tarefas; a medida, os passos do ambiente à parte, a ajuda, o 
 - Reverter os commits da fase na ordem inversa. O instalador não escreve nada novo nos projetos (mudam as telas, os textos, a ajuda e os passos), então um projeto instalado com o fim novo não precisa de migração: o `atualizar` e o `instalar` seguintes funcionam como antes.
 - A saída do `instalar` volta ao fim de dois códigos, com a caixa em pipe. O `COMO-REPLICAR.md` continua certo nos dois casos, porque lê o `--simular`.
 - Esta fase não deixa código morto: o `fechamento_tela`, o `imprimir_resumo` e o resto que o `fim.py` substitui saem na T-2506.
-- A stack (D16): cada tarefa dela (T-2512, T-2514, T-2515, T-2516, T-2517 e T-2518; a T-2519 é de linguagem e também se reverte sozinha) tem o seu commit e se reverte sozinha. Reverter a T-2514 devolve o servidor de uma stack e a lacuna aos modelos, com o `maquina.json` e as linhas 332-333 do roteiro no mesmo commit; reverter a T-2512 sozinha só devolve o roteiro antigo, e o projeto que o agente já configurou não muda. O projeto já instalado não é trocado: o `.mcp.json`, o `opencode.json`, o `pleno.md` e o `settings.local.json` dele são dele, e o `atualizar` nunca os troca (AC-2517).
+- A stack (D16): cada tarefa dela (T-2512, T-2514, T-2515, T-2516, T-2517 e T-2518; a T-2519 e a T-2520 são de linguagem e também se revertem sozinhas) tem o seu commit e se reverte sozinha. Reverter a T-2514 devolve o servidor de uma stack e a lacuna aos modelos, com o `maquina.json` e as linhas 332-333 do roteiro no mesmo commit; reverter a T-2512 sozinha só devolve o roteiro antigo, e o projeto que o agente já configurou não muda. O projeto já instalado não é trocado: o `.mcp.json`, o `opencode.json`, o `pleno.md` e o `settings.local.json` dele são dele, e o `atualizar` nunca os troca (AC-2517).
 
 ## Fecho
 
@@ -784,6 +796,11 @@ No fim da fase:
 - **C-211226-0741-201226-instalador-sem-duvida → 201226-instalador-sem-duvida:** @e369b6e MONTAGEM nova: o `instalador/respostas.py:76-77` diz `kit.json` solto na ajuda da pergunta da trava, termo que a D8 manda trocar e que o AC-2506 mede (meta de 0), e nenhuma tarefa escreve o arquivo; a T-2506, dona das frases do fio do `instalar`, o recebe no `escreve` pela emenda 1 (E2).
 - **C-211226-0742-201226-instalador-sem-duvida → 201226-instalador-sem-duvida:** @e369b6e MONTAGEM nova: o `instalador/ambiente/varredura.py:297`, `:306` e `:323` dizem "sobreposto" ao dev, palavra que a D8 manda trocar, e a T-2507 não escreve o arquivo; o `instalador/passos.py:37` (T_MODELOS) mostra o título do OpenCode quando faltam também modelos do Claude Code; nenhuma tarefa cobre os dois, e a emenda 1 (E3) cria a T-2519 com os testes que conferem cada um.
 - **C-211226-0743-201226-instalador-sem-duvida → 201226-instalador-sem-duvida:** @e369b6e MONTAGEM nova: o desenho das Notas técnicas (docs/plans/201226-instalador-sem-duvida.md:409) diz "opcional: sem isto ele fica só neste computador" e não pede "dê um nome" no GitHub e no GitLab, e a D4 (:49) e o código da T-2501 (`instalador/passos_ambiente.py:11` e `:18`) dizem ", com histórico" e "dê um nome"; a emenda 1 (E4) alinha o desenho à D4.
+- **C-211226-0744-201226-instalador-sem-duvida → 201226-instalador-sem-duvida:** @605c0ca MONTAGEM nova: oito frases que a D8 manda trocar ("sobreposto") não têm tarefa: `instalador/tela/escolhas.py:185` ("o sobreposto não foi acertado"), `:201` ("info/exclude do sobreposto regravados", congelada em `tests/atualizar-ambiente.test.py:146` e `tests/atualizar-sem-escrita.test.py:230`) e `instalador/remocao.py:119` ("sobreposto desligado, sem apagar"), mais `escolhas.py:130`, `:133`, `:136`, `:140` e `:198` e `remocao.py:504`, que o grep do juiz não pegou (a frase não começa por `print` nem por `return`); a emenda 1 (E8) cria a T-2520 e o fecha: fechado pela emenda 1 (E8), sem hash, porque o commit não cita o próprio.
+- **fechado: C-211226-0740-201226-instalador-sem-duvida · 21/12/2026:** @605c0ca
+- **fechado: C-211226-0741-201226-instalador-sem-duvida · 21/12/2026:** @605c0ca
+- **fechado: C-211226-0742-201226-instalador-sem-duvida · 21/12/2026:** @605c0ca
+- **fechado: C-211226-0743-201226-instalador-sem-duvida · 21/12/2026:** @605c0ca
 
 ## Execução
 
@@ -843,8 +860,16 @@ Ao dono: registrar a linha 54 do `tests/instalacao.test.sh` como exceção na D1
 - **E4. O desenho das Notas técnicas** segue a D4: o título do item 4 ganha ", com histórico", e as letras do GitHub e do GitLab pedem "dê um nome", como a T-2501 entregou.
 - **E5. A linha 54 do `tests/instalacao.test.sh`** (o laço que copia o `pecas/mcp` ao clone da prova) entra como exceção na D12, no AC-2511 e na nota das Notas técnicas. A prova é a da rodada 4: o `git am` dos oito commits de código aplica no 86a1eac sem `-C1`, e lá o `tests/instalacao.test.sh` dá 93 ok e o `tests/modelos.test.py`, 0 falhas. Isso responde ao CORRIGE da rodada 4.
 - **E6. A cláusula E do AC-2517** (outro servidor ligado no segundo passo) ganha a verificação 3, que roda: os quatro lugares são instância e não peça no `maquina.json`. A T-2509 passa a cobrir o quadro dos atalhos (`docs/DOCUMENTACAO.md:393-398`) e confere, no `verifica`, que as linhas 49-53 e 2250-2251 não trazem mais o nome de uma stack, salvo a frase do limite da trava (D20).
+- **E8. A tarefa nova T-2520** (etapa 5, mecanico) tira "sobreposto" de toda mensagem que o dev vê e a T-2519 e a T-2507 não cobrem: as três frases que o juiz achou (`escolhas.py:185` e `:201`, `remocao.py:119`) e as outras cinco que o grep dele não pegou (`escolhas.py:130`, `:133`, `:136`, `:140` e `:198`, e `remocao.py:504`), com os três testes que congelam duas delas e o `tests/escolhas.test.py`, que congela as da prévia. Ela depende da T-2519, porque o `verifica` varre o `instalador/` inteiro. Isto não abre o "Fora de escopo" das outras mensagens do `atualizar` e do `remover`: só troca o termo que a D8 renomeia, para a classe fechar inteira.
 - **E7. O `## Comunicados`** registra os quatro casos de montagem à mão, porque o `comunicar` recusou com "sem frente gravada" num plano com `devs: 1`. A pendência de fazê-lo aceitar o plano de um dev só está no `docs/plans/README.md`.
 
 ## Conferência da emenda 1
 
-(a preencher pelo juiz)
+### Rodada 1 (21/12/2026, sobre a emenda 1, commit 605c0ca)
+
+Painel do `verificar-plano.sh`: 1 juiz · coerência e execução.
+coerência e execução · juiz-forte · 0 BLOQUEIA, 1 CORRIGE, 1 NOTA
+Conferido sem achado: o `verificar-plano.sh` com saída 0; a etapa 4 (T-2506 e T-2519) sem caminho em comum; o `python3 -c` da AC-2517 com saída 0; as duas verificações negadas (a da T-2506, sobre `listar no kit.json`, e a da T-2519, sobre `sobreposto` na varredura) vermelhas hoje, como devem estar; o `verifica` da T-2509 com saída 1, o esperado antes da tarefa; o `tests/versao.test.py` vermelho, coberto pela E1; fora do `escreve` da T-2513, só o `medir.py` cita `usage:`, e só para medir.
+Dispensado: refazer o `git am` da E5 no 86a1eac, porque a rodada 4 já o fez.
+Aceitos: o CORRIGE (frases da D8 com "sobreposto" sem tarefa), como E8 e T-2520, e a NOTA (a T-2519 e a T-2520 entram na nota dos avisos `escreve-sem-o-teste`).
+Fecho: nenhum BLOQUEIA, sem rodada de fecho. A sessão confere os consertos por contagem.
