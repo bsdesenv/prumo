@@ -46,12 +46,12 @@ Ele não é um programa nem um serviço: é texto, mais scripts de shell e de Py
 git chamam nos momentos certos. Quem faz o trabalho é o próprio assistente de IA, lendo esses
 arquivos. Da máquina, pede pouco: git, `python3` e o runtime (seção 5.1).
 
-Nasceu em projetos Laravel + Quasar, e é neles que cada peça foi provada. O núcleo não depende de
-stack: em Node, TypeScript ou outro, a instalação detecta o stack, confirma com você e preenche as
-lacunas com os caminhos, os comandos e as convenções de lá. Duas peças ainda só conhecem Laravel: a
-trava de comando destrutivo reconhece os comandos de banco do `artisan`, e não os de um ORM de Node
-(como o `prisma migrate reset`); e o MCP `laravel-boost`, que a instalação tira onde não serve. Um
-`DROP` em SQL é barrado em qualquer stack.
+O prumo serve a qualquer stack: ele não depende de uma linguagem nem de um framework.
+No segundo passo da instalação, o agente lê o seu projeto e propõe o que a sua stack pede.
+Ele propõe os caminhos, os comandos de teste e de lint, as convenções e os servidores MCP, um de cada vez.
+Servidor MCP roda um programa na sua máquina, e por isso o agente só grava o que você aceitar.
+A trava de comandos ainda traz os que apagam o banco no Laravel, e não os de outras stacks.
+Um `DROP` em SQL é barrado em qualquer stack.
 
 Depois de instalado, um projeto ganha três coisas:
 
@@ -1556,8 +1556,9 @@ runtime escolhido e marca a trava e as cópias de que ela precisa: `safety-net.s
 com `true`, as peças cujo hook barra, com `onFailure: block`; o `grupo` junta as peças que só
 funcionam juntas, como um harness e o que ele testa, e que por isso atualizam juntas ou nenhuma; o
 `opcional` liga a peça a uma chave do catálogo (`custo`, `release`, `verificar-*` e `navegador`;
-seção 16B.5); e o `core` marca trava, validador ou receita, que não aceita adaptação local. O
-`COMO-REPLICAR` e o `ATUALIZAR` apontam para ele, sem lista própria.
+seção 16B.5); e o `core` marca trava, validador ou receita, que não aceita adaptação local. O `COMO-REPLICAR` e o `ATUALIZAR` apontam para ele, sem lista própria.
+
+A chave `lacunas_aposentadas` (uma lista) guarda o que uma versão velha do kit deixou no projeto e que o kit não apaga. Cada entrada traz o `marcador` (o texto que ficou no arquivo), os `arquivos` onde procurá-lo, o nome da entrada (`entrada`) e a `frase` do aviso, em que `{destino}`, `{entrada}` e `{marcador}` ficam no lugar dos valores reais. Quando o marcador ainda está num desses arquivos, o `instalar` e o `atualizar` avisam, na categoria `servidor`; o arquivo é do dev, e o kit não o mexe.
 
 **O estado de cada peça sai do histórico, não de uma versão gravada.** O `atualizar.py` compara a
 cópia do projeto com todas as versões da origem no git do kit:
@@ -1665,6 +1666,7 @@ prumo caminho
 prumo --help | --version
 ```
 
+- A ajuda (`--help`) de todos os comandos sai em português, com os exemplos primeiro. Flag fora da lista sai com `2`, diz os valores aceitos e dá um exemplo do que digitar.
 - `--projeto` padrão é a pasta atual, que tem de existir. Igual ao kit, ou dentro dele: saída 1.
 - `--reconfigurar` reabre as escolhas já gravadas: pergunta de novo, com a resposta atual como padrão
   (o Enter mantém), e quem não responde fica com o que estava. Sem terminal, não pergunta nada. É o
@@ -1684,6 +1686,7 @@ prumo --help | --version
   com `--sem-perguntas`, `--runtimes` é obrigatório quando a etapa `maquina` roda e o `kit.json`
   não tem `runtimes`; sem ele, saída 2, com a mensagem nomeando a flag. As etapas `ignorar` e
   `trava` não pedem runtimes.
+- `--sem-perguntas` não assume padrão. O que ficou sem resposta (a trava, os destinos e os modelos) vira passo do dev no fim, com o comando que responde, como `instalar --trava sim`. Para responder tudo com o padrão, use `--recomendado`.
 - `--opcional` com chave fora do catálogo sai 2, listando as válidas. Valor fora de `sim|nao`,
   runtime ou etapa desconhecidos também saem 2.
 - `--modelo HARNESS:PAPEL=ID` responde o modelo de um papel (`principal`, `leve` ou `pleno`) num
@@ -1773,14 +1776,7 @@ nome (Backspace apaga o filtro antes de voltar). O `opencode models` só roda de
 escolhe o OpenCode. Sem TTY vale o modo linha, com o passo `(n/total)` antes de cada título.
 
 Numa instalação nova no terminal, depois dos agentes vem a entrada: "Como você quer instalar?".
-**Recomendado** responde num Enter tudo o que tem recomendado, e a prévia sob as opções diz, linha por
-linha, o que ele faz: os extras ligados por padrão, os modelos do Claude (opus na sessão, sonnet no
-pleno, haiku no leve) e o git (a configuração da IA só nesta máquina, a `spec/` no git, a `docs/` fora
-e a trava ligada). Escolher o recomendado vale como resposta a cada linha, git incluído, porque a tela
-mostra cada mudança antes do Enter. A prévia segue as condições das perguntas: custo e rodapé só com o
-Claude, commits pelo sinal do projeto, o git só na raiz e a trava só sem hook próprio. O OpenCode não
-tem recomendado, porque a lista é a da máquina: as perguntas de modelo dele aparecem nos dois
-caminhos, e a ajuda explica a escada dele (do leve para a sessão, e da sessão para o pleno).
+**Recomendado** usa os padrões e é pronto em três telas: os assistentes, a entrada e "Instalar agora?". Ele não pergunta mais nada: os extras ligados por padrão, os modelos do Claude (opus na sessão, sonnet no pleno, haiku no leve) e o git (a configuração da IA só nesta máquina, a `spec/` no git, a `docs/` fora e a trava ligada). A tela mostra cada valor antes do Enter, e o Enter vale como resposta a cada um deles, git incluído. Os modelos do OpenCode não entram no Recomendado, porque a lista é a desta máquina: os três papéis dele ficam sem resposta, e o fim traz o passo "Escolher os modelos que ficaram sem resposta", que pergunta só isso. A prévia segue as condições das perguntas: custo e rodapé só com o Claude, commits pelo sinal do projeto, o git só na raiz e a trava só sem hook próprio.
 **Personalizar** abre os extras, os modelos do Claude numa tela (sessão, pleno e leve, na ordem da
 escada, `←/→` trocando o modelo e um aviso quando dois papéis ficam com o mesmo), os do OpenCode nas
 listas e o git numa tela (a configuração da IA, a `spec/`, a `docs/` e a trava, cada valor com o que
@@ -1796,15 +1792,85 @@ da máquina.
 
 No terminal, o resumo diz em português o que vai acontecer, com os nomes das perguntas, e quantos
 arquivos vão ser escritos no projeto e na memória do agente; "Instalar agora?" oferece instalar, ver
-os arquivos agrupados por pasta, voltar e corrigir, ou cancelar. O fim conta as tarefas do agente por
-tipo (os documentos que ele escreve, os arquivos que preenche, os módulos que decide, a memória e os
-preços) e lista só o que é do usuário, com o comando: decidir o que ficou para depois
-(`npx @bsdesenv/prumo@1.6.2 instalar`, que pergunta só isso) e o commit do `.gitignore` que ganhou as
-linhas do kit. A lista inteira fica para o agente, no `--simular`. O erro conhecido mostra, no próprio
+os arquivos agrupados por pasta, voltar e corrigir, ou cancelar. O fim tem três blocos, nesta ordem: uma linha do que foi feito; "Falta você", com só os passos do dev, cada um com uma frase e o comando que o responde; e a frase para colar no agente. Os passos do agente não entram nessa lista: o fim conta as tarefas dele por tipo (os documentos que ele escreve, os arquivos que preenche, os módulos que decide, a memória e os preços) e diz, em duas linhas, onde fica a lista inteira: o rótulo e, embaixo, o comando. Os passos do ambiente à parte (criar o repositório, ligar o servidor e enviar) entram no "Falta você" com as suas letras. Sem passo do dev, o bloco diz "Não falta nada para você: o resto é do agente." O rodapé fecha o fim, numa linha cinza, igual nos dois modos. O erro conhecido mostra, no próprio
 erro, o caso do catálogo de problemas (a causa e os passos, com os comandos no amarelo); em pipe, a
 mensagem e a linha `roteiro:`. Pelo clone, a frase de passagem traz o caminho do kit; pelo npm, traz
 `O kit: npx @bsdesenv/prumo@1.6.2 caminho`, que acha o kit mesmo depois de o npm limpar o cache onde o
 npx o pôs.
+
+Um fim de instalação com passos do dev, no pipe e sem cor:
+
+```tela
+Instalado  231 arquivos, nada sobrescrito
+
+O agente termina lendo o seu projeto:
+  escreve a spec/ e o CLAUDE.md             4 documentos
+  preenche o que só o projeto sabe          10 arquivos
+  decide os extras que dependem do código   6 módulos
+  anota a memória e os preços               3 itens
+  A lista inteira, sem escrever nada:
+    npx @bsdesenv/prumo@1.6.2 instalar --simular
+
+Falta você
+1. Ligar as travas de commit deste clone, que barram no commit o que
+   deve ficar fora do git.
+     npx @bsdesenv/prumo@1.6.2 instalar --trava sim
+2. Escolher os modelos que ficaram sem resposta (Claude Code).
+     npx @bsdesenv/prumo@1.6.2 instalar
+3. Levar o ambiente a um servidor (opcional: sem isto ele fica só neste
+   computador, com histórico)
+     a) Crie um repositório novo, privado e vazio (sem README, sem
+        .gitignore e sem licença).
+        Copie o endereço dele, que termina em .git, como
+        https://servidor/equipe/ambiente.git.
+        Em qualquer servidor git é assim.
+        No GitHub: botão "+" no alto da página, "New repository", dê um
+        nome, marque "Private" e deixe o README desmarcado.
+        Clique em "Create repository" e copie o endereço HTTPS.
+        No GitLab: botão "+" no alto, "New project/repository", "Create
+        blank project", dê um nome, marque "Private".
+        Desmarque "Initialize repository with a README", clique "Create
+        project", depois no botão "Code" e copie o "Clone with HTTPS".
+        Os nomes dos botões são os dos sites e podem mudar.
+     b) Ligar o ambiente ao servidor. O comando mostra o que vai sair e
+        pede o seu "sim".
+          npx @bsdesenv/prumo@1.6.2 ambiente remoto <URL>
+     c) Enviar leva o ambiente para fora deste computador. O passo b
+        pede o seu "sim" antes.
+          npx @bsdesenv/prumo@1.6.2 ambiente enviar
+     d) Noutro computador, na raiz do mesmo projeto:
+          npx @bsdesenv/prumo@1.6.2 ambiente clonar <URL>
+
+Para responder tudo com o padrão, rode de novo com --recomendado:
+     npx @bsdesenv/prumo@1.6.2 instalar --recomendado
+
+Abra o Claude Code nesta pasta e cole:
+Continue a instalação do ambiente de IA. O kit: npx @bsdesenv/prumo@1.6.2 caminho
+```
+
+Embaixo vem o rodapé, numa linha: o endereço do pacote, a licença e o autor.
+
+Sem servidor, `ambiente enviar` não envia nada: sai com `1` e diz o passo a passo para criar o repositório:
+
+```tela
+recusado: o ambiente ainda não tem servidor, e quem escolhe o servidor é você. Para ligar um:
+a) Crie um repositório novo, privado e vazio (sem README, sem .gitignore e sem licença).
+Copie o endereço dele, que termina em .git, como https://servidor/equipe/ambiente.git.
+Em qualquer servidor git é assim.
+No GitHub: botão "+" no alto da página, "New repository", dê um nome, marque "Private" e deixe o README desmarcado.
+Clique em "Create repository" e copie o endereço HTTPS.
+No GitLab: botão "+" no alto, "New project/repository", "Create blank project", dê um nome, marque "Private".
+Desmarque "Initialize repository with a README", clique "Create project", depois no botão "Code" e copie o "Clone with HTTPS".
+Os nomes dos botões são os dos sites e podem mudar.
+b) Ligar o ambiente ao servidor. O comando mostra o que vai sair e pede o seu "sim".
+   prumo ambiente remoto <URL>
+c) Enviar leva o ambiente para fora deste computador. O passo b pede o seu "sim" antes.
+   prumo ambiente enviar
+d) Noutro computador, na raiz do mesmo projeto:
+   prumo ambiente clonar <URL>
+```
+
+O segundo passo é do agente: ele lê o projeto, propõe o que a stack pede e só grava o que o dev aceitar.
 
 O `instalar` faz o que é determinístico ou o que o usuário consentiu de forma explícita. O
 julgamento fica com o agente.
@@ -1864,6 +1930,7 @@ não responderam.
 | 10 | `trava` | Ligar as travas de commit neste clone? Grava `core.hooksPath = spec/_fontes/hooks` no `.git/config` deste clone: o `pre-commit` barra o material de IA (e o que o projeto listar no `naoversionar` do `kit.json`), e o `commit-msg` barra o commit de código que a `spec/` descreve sem a `spec/` junto, mais o commitlint quando o projeto o tem. Segredo como o `.env` só é barrado se o projeto o listar | nenhum: Enter decide depois | etapa `trava`, com git na raiz, sem hook próprio e sem outro `core.hooksPath` |
 
 - Enter aceita o padrão mostrado, e isso conta como resposta.
+- Com `--sem-perguntas`, nenhuma pergunta aparece e nenhum padrão vale: o que ficou sem resposta vira passo do dev no fim (seção 16B.2).
 - As perguntas de consentimento (`destinos` e `trava`) não têm padrão: Enter deixa
   pendente, sem gravar. As de modelo sem padrão também ficam pendentes. No terminal, o recomendado e a
   tela do git trazem os valores recomendados marcados e à vista: ali, o Enter é a resposta.
@@ -2047,8 +2114,9 @@ para trás.
   sobrou.
 - A apresentação é a do instalador: cabeçalho, etapas com `✓` e pendências numeradas, cada uma
   com a categoria em palavra (`memória`, `editado`, `git`, `spec`; no `instalar`, `agente`,
-  `modelo`, `módulo`, `sobra`, `git`, `trava`, `atualização`) e o caminho com `~`; cor só em
+  `modelo`, `módulo`, `sobra`, `git`, `trava`, `atualização`, `servidor`) e o caminho com `~`; cor só em
   terminal, com `NO_COLOR` e `TERM=dumb` respeitados.
+- No relatório do `atualizar`, o rótulo `servidor` fica ao lado do `ajuste`: é onde o kit só avisa, sem mexer, porque o arquivo do servidor é do dev.
 - As cores são as do site (`instalador/ui.py`): a tinta do próprio terminal, cinza na corda do fio
   e no secundário, a placa amarela com o `o` do logo no fim do fio, o peso, e o amarelo de segurança
   `#ffe600` como único acento (o `◆` da pergunta da vez, o ponteiro dos seletores, a barra e a frase
@@ -2188,8 +2256,7 @@ chamada de todos.
 
 **Nada de outro projeto nem dado pessoal entra no kit.** Nem nome de sistema, de cliente, de
 entidade, de método ou de tabela, nem e-mail ou caminho de uma máquina. O que é específico de um
-projeto vira lacuna a preencher na instalação. Laravel e Quasar aparecem porque o kit nasceu neles
-e é neles que foi provado.
+projeto vira lacuna a preencher na instalação.
 
 Quem segura a regra é a trava de genérico, o `verificar-generico.sh`, que só existe no kit: roda no
 commit e no push, pelos hooks de `.githooks/`, e no CI, a cada push, sobre a árvore de cada commit novo. Sem lista, e também no CI, ela acusa

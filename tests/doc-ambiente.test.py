@@ -169,5 +169,63 @@ conferir_frases("SKILL", ler(SKILL), COMMIT_FRASES)
 for etapa in ETAPAS:
     conferir_frases(etapa, ler(etapa), COMMIT_FRASES)
 
+# A documentação do instalador e do ambiente: as frases sem stack, os blocos de tela e as chaves novas.
+FRASES_SEM_STACK = [
+    "O prumo serve a qualquer stack: ele não depende de uma linguagem nem de um framework.",
+    "No segundo passo da instalação, o agente lê o seu projeto e propõe o que a sua stack pede.",
+    "Ele propõe os caminhos, os comandos de teste e de lint, as convenções e os servidores MCP, um de cada vez.",
+    "Servidor MCP roda um programa na sua máquina, e por isso o agente só grava o que você aceitar.",
+    "A trava de comandos ainda traz os que apagam o banco no Laravel, e não os de outras stacks.",
+]
+CRU = open(os.path.join(RAIZ, DOC), encoding="utf-8").read()
+LINHAS = CRU.split("\n")
+for frase in FRASES_SEM_STACK:
+    conferir(f"DOCUMENTACAO: a frase '{frase[:36]}' numa linha só", any(frase in linha for linha in LINHAS))
+conferir("DOCUMENTACAO: só a linha do limite cita a stack (Laravel, Quasar, artisan, laravel-boost)",
+         all("A trava de comandos ainda traz" in linha for linha in LINHAS
+             if any(p in linha for p in ("Laravel", "Quasar", "artisan", "laravel-boost"))))
+
+
+def blocos_tela(texto):
+    blocos, atual = [], None
+    for linha in texto.split("\n"):
+        if atual is None and linha.strip() == "```tela":
+            atual = []
+        elif atual is not None and linha.strip() == "```":
+            blocos.append(atual)
+            atual = None
+        elif atual is not None:
+            atual.append(linha)
+    return blocos
+
+
+BLOCOS = blocos_tela(CRU)
+
+
+def lista_inteira_em_duas_linhas(bloco):
+    return any(
+        linha.strip() == "A lista inteira, sem escrever nada:" and i + 1 < len(bloco)
+        and bloco[i + 1].startswith("    npx ") and bloco[i + 1].rstrip().endswith("instalar --simular")
+        for i, linha in enumerate(bloco))
+
+
+conferir("DOCUMENTACAO: o fim está num bloco tela, com as três partes", any(
+    "Falta você" in "\n".join(b) and "Abra o Claude Code nesta pasta e cole:" in "\n".join(b) for b in BLOCOS))
+conferir("DOCUMENTACAO: a lista inteira do fim tem o rótulo e o comando recuado, em duas linhas",
+         any(lista_inteira_em_duas_linhas(b) for b in BLOCOS))
+conferir("DOCUMENTACAO: o ambiente enviar sem servidor está num bloco tela", any(
+    "ainda não tem servidor" in "\n".join(b) and "ambiente clonar <URL>" in "\n".join(b) for b in BLOCOS))
+conferir("DOCUMENTACAO: os blocos tela não trazem caminho desta máquina", not any(
+    "/var/www" in linha or "/tmp/" in linha or "/home/" in linha for b in BLOCOS for linha in b))
+conferir_frases("DOCUMENTACAO", doc, [
+    ("a chave lacunas_aposentadas", "`lacunas_aposentadas`"),
+    ("a categoria servidor, ao lado de atualização", "`atualização`, `servidor`"),
+    ("o rótulo servidor do atualizar, ao lado do ajuste", "o rótulo `servidor` fica ao lado do `ajuste`"),
+    ("o Recomendado em três telas", "pronto em três telas"),
+    ("o fim em três blocos", "O fim tem três blocos"),
+    ("o --sem-perguntas sem padrão", "`--sem-perguntas` não assume padrão"),
+    ("a ajuda em português", "sai em português, com os exemplos primeiro"),
+])
+
 print(f"doc-ambiente: {TOTAL - len(FALHAS)} passaram, {len(FALHAS)} falharam")
 sys.exit(1 if FALHAS else 0)
