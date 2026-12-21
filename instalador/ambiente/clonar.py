@@ -98,10 +98,10 @@ class _Clonagem:
             raise _Recusa(C.SAIDA_RECUSADO, f"{self.real} não é a raiz de um repositório git: rode o clonar na "
                           "raiz do projeto clonado da forja")
         if S.ligado(self.real):
-            raise _Recusa(C.SAIDA_RECUSADO, "este projeto já tem o sobreposto ligado: rode `prumo ambiente "
+            raise _Recusa(C.SAIDA_RECUSADO, "este projeto já tem o repositório do ambiente ligado: rode `prumo ambiente "
                           "estado` para ver a situação; o clonar não troca um ambiente que já existe")
         if os.path.lexists(self.gitdir):
-            raise _Recusa(C.SAIDA_RECUSADO, f"já existe um sobreposto deste projeto, desligado, em {self.gitdir}: "
+            raise _Recusa(C.SAIDA_RECUSADO, f"já existe um repositório do ambiente deste projeto, desligado, em {self.gitdir}: "
                           "`prumo ambiente iniciar` o liga de novo, e o clonar não o sobrescreve; para "
                           "clonar do servidor, apague essa pasta à mão")
 
@@ -111,8 +111,8 @@ class _Clonagem:
         self.criou_gitdir = True
         r = subprocess.run(["git", "init", "--bare", "-q", self.gitdir], env=_env_limpo(), capture_output=True,
                            text=True, check=False)
-        self.exigir(r, "não deu para criar o sobreposto")
-        self.exigir(self.sob("symbolic-ref", "HEAD", REF_LOCAL), "não deu para pôr o ramo no sobreposto")
+        self.exigir(r, "não deu para criar o repositório do ambiente")
+        self.exigir(self.sob("symbolic-ref", "HEAD", REF_LOCAL), "não deu para pôr o ramo no repositório do ambiente")
         self.exigir(self.sob("remote", "add", C.REMOTO, self.url), "não deu para gravar o servidor")
         r = self.sob("fetch", "-q", "--no-tags", C.REMOTO)
         self.exigir(r, "o servidor não respondeu", C.SAIDA_SERVIDOR_FORA)
@@ -234,7 +234,7 @@ class _Clonagem:
             else:
                 diferem.append(caminho)
         if diferem:
-            raise _Recusa(C.SAIDA_RECUSADO, "o projeto já tem arquivo do ambiente com conteúdo diferente, e o "
+            raise _Recusa(C.SAIDA_RECUSADO, "o projeto tem arquivo do ambiente com conteúdo diferente, e o "
                           "clonar não o sobrescreve (mova-o, ou iguale-o ao do ambiente, e rode de novo):\n"
                           + self.lista(diferem))
         return faltam, iguais
@@ -333,7 +333,7 @@ class _Clonagem:
             print(f"recusado: {_limpo(e)}", file=self.erro)
             return C.SAIDA_RECUSADO
         self.dizer(f"ambiente clonado de {host}: {len(faltam)} arquivo(s) novo(s), {len(iguais)} já igual(is); "
-                   f"sobreposto ligado em {self.gitdir}")
+                   f"repositório do ambiente ligado em {self.gitdir}")
         return C.SAIDA_FEITO
 
 

@@ -284,18 +284,27 @@ def caso_estado():
     escrever(os.path.join(p, "docs", "plans", "novo.md"), "novo\n")
     rc, saida = rodar(["estado"], p)
     conferir("o estado sai 0 e conta o arquivo novo do caso limpo",
-             rc == 0 and "1 novo(s)" in saida and "remoto: sem remoto" in saida)
+             rc == 0 and "1 novo(s)" in saida and "Servidor: nenhum" in saida)
+    conferir("com mudança não salva, o próximo passo manda salvar",
+             "Próximo passo: rode `prumo ambiente salvar`" in saida)
     conferir("o caso limpo não tem alerta", "ALERTA" not in saida)
     conferir("os aceitos em vigor saem um por linha", "  impressao-aceita" in saida)
     os.remove(os.path.join(gitdir, C.ARQ_TERMOS))
     _, saida = rodar(["estado"], p)
-    conferir("a lista de termos vazia sai em alerta", "ALERTA: a lista de termos está vazia" in saida)
+    conferir("a lista de termos vazia sai em alerta", "ALERTA: Antes de enviar" in saida and "A lista está vazia" in saida)
     kit_caminho = os.path.join(p, S.ARQ_KIT)
     kit = json.loads(ler(kit_caminho))
     kit["git"]["resumo"] = "frase errada"
     escrever(kit_caminho, json.dumps(kit))
     _, saida = rodar(["estado"], p)
     conferir("o resumo que não bate com o ambiente sai em alerta", "ALERTA: o git.resumo" in saida)
+    conferir("o próximo passo sai pelo caminho: salvar, servidor, confirmar, buscar, enviar, em dia",
+             L._proximo_passo(1, True, True, 0).startswith("rode `prumo ambiente salvar`")
+             and L._proximo_passo(0, False, False, None).startswith("crie o repositório")
+             and L._proximo_passo(0, True, False, 0).startswith("confirme o servidor")
+             and L._proximo_passo(0, True, True, None).startswith("rode `prumo ambiente receber`")
+             and L._proximo_passo(0, True, True, 2).startswith("rode `prumo ambiente enviar`")
+             and L._proximo_passo(0, True, True, 0) == "nada a fazer, o ambiente está em dia.")
 
 
 def caso_tres_alertas():
@@ -342,7 +351,7 @@ def caso_remoto_pty():
     gitdir = S.ligado(p)
     rc, antes, texto = remoto_pty(p, URL, "s")
     conferir("o remoto pelo terminal sai 0 depois da confirmação", rc == 0)
-    conferir("o aviso de saída de dado aparece antes da confirmação", "Saída de dado" in antes)
+    conferir("o aviso de saída de dado aparece antes da confirmação", "para fora deste computador" in antes)
     conferir("a credencial não aparece em nenhuma saída", USUARIO not in texto and SENHA not in texto)
     conferir("o remoto ambiente guarda a URL", gsob(gitdir, p, "remote", "get-url", C.REMOTO).stdout.strip() == URL)
     confirmado = ler(os.path.join(gitdir, C.ARQ_REMOTO_CONFIRMADO))

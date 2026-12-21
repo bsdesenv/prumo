@@ -96,9 +96,9 @@ def _iniciar(gitdir, real):
     os.makedirs(os.path.dirname(gitdir), exist_ok=True)
     r = subprocess.run(["git", "init", "--bare", "-q", gitdir], env=_env_limpo(), capture_output=True,
                        text=True, check=False)
-    _conferir(r, "não deu para criar o sobreposto")
+    _conferir(r, "não deu para criar o repositório do ambiente")
     _conferir(C.git_sobreposto(gitdir, real, "symbolic-ref", "HEAD", "refs/heads/" + C.RAMO),
-              "não deu para pôr o ramo no sobreposto")
+              "não deu para pôr o ramo no repositório do ambiente")
 
 
 def _configurar(gitdir, real):

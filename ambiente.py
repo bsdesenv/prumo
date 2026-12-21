@@ -26,6 +26,19 @@ USO = ("uso: prumo ambiente iniciar | clonar <url> | estado | salvar | enviar [-
        "remoto <url>")
 
 
+AJUDA = """prumo ambiente: guarda o ambiente de IA deste projeto num repositório à parte, fora do código.
+Rode os comandos na raiz do projeto.
+
+  iniciar             cria o repositório do ambiente e liga o projeto a ele.
+  clonar <url>        traz o ambiente de um servidor, num segundo computador.
+  estado              mostra a ligação, o servidor, o que falta salvar ou enviar, e o próximo passo.
+  salvar              grava no repositório as mudanças dos arquivos do ambiente.
+  enviar [--aceitar]  leva ao servidor o que já foi salvo. Antes, procura segredos e termos proibidos.
+                      --aceitar deixa passar um achado, só num terminal e com a sua confirmação.
+  receber             traz do servidor o que chegou lá, sem enviar nada.
+  remoto <url>        escolhe o servidor do ambiente, com aviso e a sua confirmação num terminal."""
+
+
 def _forma_ok(cmd, resto):
     """Se os argumentos depois do subcomando são os que ele aceita."""
     if cmd in ("iniciar", "estado", "salvar", "receber"):
@@ -38,6 +51,9 @@ def _forma_ok(cmd, resto):
 def despachar(argv, projeto):
     """Manda o subcomando à função dele e devolve o código. argv são os argumentos depois de `prumo ambiente`."""
     cmd, resto = (argv[0], argv[1:]) if argv else ("", [])
+    if cmd in ("--help", "-h") or resto in (["--help"], ["-h"]):
+        print(AJUDA)
+        return C.SAIDA_FEITO
     if cmd not in SUBCOMANDOS or not _forma_ok(cmd, resto):
         print(USO, file=sys.stderr)
         return C.SAIDA_USO

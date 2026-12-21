@@ -94,7 +94,7 @@ export function uso(stream = process.stdout) {
     ${negrito("atualizar")}    mostra o que mudou; --aplicar traz o que é novo
     ${negrito("remover")}      tira o que é do prumo, com backup antes
     ${negrito("problemas")}    problemas conhecidos e como resolver cada um
-    ${negrito("ambiente")}     o sobreposto: iniciar, clonar, estado, salvar, enviar, receber, remoto
+    ${negrito("ambiente")}     guarda o ambiente de IA num repositório à parte: iniciar, clonar, estado, salvar, enviar, receber, remoto
     ${negrito("caminho")}      mostra onde está a pasta do kit
     ${negrito("--version")}    mostra a versão do pacote
 

@@ -255,7 +255,9 @@ caso("files tem as pastas da 4.11 e as origens da raiz do manifesto", () => {
 })
 
 caso("ambiente: a ajuda lista o comando; ele chega ao ambiente.py, e o uso errado sai 2", () => {
-  assert.match(rodar(SHIM, ["--help"]).stdout, /ambiente\s+o sobreposto/)
+  const ajuda = rodar(SHIM, ["--help"]).stdout
+  assert.match(ajuda, /ambiente\s+guarda o ambiente de IA num repositório à parte/)
+  assert.ok(!/sobreposto/.test(ajuda))
   const proj = join(TMP, "projeto-sem-ambiente")
   const casa = join(TMP, "casa-do-ambiente")
   fs.mkdirSync(proj)
