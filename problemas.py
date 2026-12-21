@@ -8,27 +8,28 @@ Uso:
 
 Saídas: 0 deu certo; 1 id desconhecido ou PROBLEMAS.md desatualizado; 2 uso errado.
 """
-import argparse
 import os
 import sys
 
 KIT = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, KIT)  # o instalador/ é do kit, mesmo quando o script é chamado por link
 from instalador import problemas  # noqa: E402
+from instalador.ajuda import AnalisadorPt  # noqa: E402
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(
-        prog="prumo problemas",
-        description="Lista os problemas de instalar, atualizar e remover, com causa e comando.",
-        epilog="exemplos:\n"
-               f"  {problemas.NPX} problemas\n"
-               f"  {problemas.NPX} problemas editada\n"
-               f"  {problemas.NPX} problemas --verificar",
-        formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("id", nargs="?", help="o id do problema; sem ele, a lista")
-    ap.add_argument("--markdown", action="store_true", help="imprime o PROBLEMAS.md gerado")
-    ap.add_argument("--verificar", action="store_true", help="confere o PROBLEMAS.md em disco")
+    comando = problemas.NPX + " problemas"
+    ap = AnalisadorPt(
+        "prumo problemas",
+        "Lista os problemas de instalar, atualizar e remover, com a causa e o que fazer.",
+        comando=comando,
+        exemplos=(comando, comando + " editada", comando + " --verificar"))
+    ap.add_argument("id", nargs="?",
+                    help="O código do problema, para ver como resolver. Sem ele, mostra a lista toda.")
+    ap.add_argument("--markdown", action="store_true",
+                    help="Imprime a lista toda, no formato do arquivo PROBLEMAS.md.")
+    ap.add_argument("--verificar", action="store_true",
+                    help="Confere se o arquivo PROBLEMAS.md está em dia com a lista.")
     a = ap.parse_args(argv)
 
     if a.markdown:

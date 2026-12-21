@@ -582,9 +582,22 @@ def main():
             os.chmod(segunda, 0o700)
         shutil.rmtree(base, ignore_errors=True)
 
+    provar_ajuda()
     provar_sobreposto()
     print("remover: %d falha(s)   (%d ok)" % (len(FALHAS), len(RESULTADOS) - len(FALHAS)))
     return 1 if FALHAS else 0
+
+
+def provar_ajuda():
+    """O --help do remover sai em português, sem o texto do argparse, e a flag desconhecida sai 2."""
+    script = os.path.join(AQUI, "remover.py")
+    r = subprocess.run([sys.executable, script, "--help"], capture_output=True, text=True)
+    conferir("remover --help sai 0 em português, sem usage: nem options:",
+             r.returncode == 0 and "Uso:" in r.stdout
+             and not any(t in r.stdout for t in ("usage:", "options:", "show this help")))
+    r = subprocess.run([sys.executable, script, "--nao-existe"], capture_output=True, text=True)
+    conferir("remover: a flag desconhecida sai 2 em português",
+             r.returncode == 2 and "não conheço" in r.stderr and "usage:" not in r.stderr)
 
 
 if __name__ == "__main__":

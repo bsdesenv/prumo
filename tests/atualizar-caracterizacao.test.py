@@ -798,7 +798,8 @@ c("--trocar do que nao e editada nem sobra", estados, [p("--trocar", "spec/_font
 c("--trocar, com o backup que nao pode ser gravado: nada se troca", estados, [p("--trocar", "spec/_fontes/a.test.sh")],
   ve=("nao pôde ser gravado",), pre_home=lambda h: esc(h, "backups-ia", "um arquivo, nao uma pasta\n"))
 c("--escolhas e --aplicar sem terminal", estados, [p("--escolhas"), p("--escolhas", "--aplicar")])
-c("a ajuda e a flag invalida", lambda pr, h: None, [p("--ajuda"), p("-h"), p("--nao-existe")], ve=("usage:",))
+c("a ajuda e a flag invalida", lambda pr, h: None, [p("--ajuda"), p("-h"), p("--nao-existe")],
+  ve=("Uso:", "não conheço: --nao-existe"), sai=(2, 0, 2), sem_texto=True)
 
 # --- kit sujo, git que falha e as formas do pacote ---
 c("kit sujo: mudanca nao commitada em peca do manifesto recusa o --aplicar", dia_completo,
@@ -1024,8 +1025,14 @@ def executar(raiz):
                 continue
             velho, atual = resultados[ks[0]], resultados[ks[1]]
             codigos.update(passo["codigo"] for passo in velho)
-            achados, detalhe = diferencas(velho, atual)
-            texto = "".join(passo["saida"] + passo["erro"] for passo in velho)
+            # sem_texto: a ajuda muda de proposito; compara o codigo e a arvore, e o texto que o cenario prova e o da atual
+            if cen.get("sem_texto"):
+                velho_cmp = [dict(x, saida="", erro="") for x in velho]
+                atual_cmp = [dict(x, saida="", erro="") for x in atual]
+            else:
+                velho_cmp, atual_cmp = velho, atual
+            achados, detalhe = diferencas(velho_cmp, atual_cmp)
+            texto = "".join(passo["saida"] + passo["erro"] for passo in (atual if cen.get("sem_texto") else velho))
             faltou = [t for t in cen["ve"] if t not in texto]
             if cen["sai"] is not None and [passo["codigo"] for passo in velho] != list(cen["sai"]):
                 faltou.append("saida %s" % (list(cen["sai"]),))

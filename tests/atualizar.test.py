@@ -1360,7 +1360,8 @@ sys.path.insert(0, AQUI)
 _ajuda = subprocess.run([sys.executable, os.path.join(AQUI, "atualizar.py"), "--help"],
                         capture_output=True, text=True).stdout
 conferir("escolhas: o help não promete deixar as cópias de fora",
-         "sem aplicar as copias" not in _ajuda and "aplica o que a resposta muda" in " ".join(_ajuda.split()))
+         "Uso:" in _ajuda and "sem aplicar as copias" not in _ajuda and "aplica o que mudou" in " ".join(_ajuda.split())
+         and "vêm junto" in " ".join(_ajuda.split()))
 
 # --- onde mora: cada nome movido está em vars() do módulo da tabela, a função tem nele o seu
 # __module__, e o atualizar.py não define o nome no topo (pelo AST), salvo o KIT e o GIT do kit da carga ---
