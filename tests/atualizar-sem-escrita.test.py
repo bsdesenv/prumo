@@ -227,7 +227,7 @@ if r.returncode == 0 and len(sobre) == 1:
              foto(proj_ap) == antes_proj and foto(gitdir) == antes_sobre and "atualizar: kit" in r.stdout)
     r = atualizar(proj_ap, "--aplicar")
     conferir("aparte: o --aplicar do mesmo projeto muda o sobreposto (a fotografia enxerga a regravação)",
-             foto(gitdir) != antes_sobre and "velho" not in open(gancho).read() and "sobreposto regravados" in r.stdout)
+             foto(gitdir) != antes_sobre and "velho" not in open(gancho).read() and "repositório do ambiente regravados" in r.stdout)
 
 if falhas:
     print(f"\n{len(falhas)} falha(s)")

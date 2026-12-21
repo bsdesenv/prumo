@@ -127,17 +127,17 @@ def _previa_do_sobreposto(proj, antes, novo):
     if tera:
         gitdir = _sobreposto_do_projeto(proj)
         if gitdir:
-            linhas.append(f"O sobreposto já existe em {gitdir}: é religado, e o salvar leva a ele o que entra.")
+            linhas.append(f"O repositório do ambiente já existe em {gitdir}: é religado, e o salvar leva a ele o que entra.")
         else:
             caminho = os.path.join(ContratoAmbiente.BASE, ContratoAmbiente.nome_do_sobreposto(proj))
-            linhas.append(f"O sobreposto nasce em {caminho}, fora da pasta do projeto, "
+            linhas.append(f"O repositório do ambiente nasce em {caminho}, fora da pasta do projeto, "
                           "e o primeiro salvar leva o ambiente a ele, sem remoto.")
     elif tinha:
-        linhas.append("O sobreposto fica como está, com o que foi salvo nele, e nada dele é apagado. "
+        linhas.append("O repositório do ambiente fica como está, com o que foi salvo nele, e nada dele é apagado. "
                       "Ele sai da ligação do projeto: trocar de volta para o repositório à parte o religa.")
     voltam = _grupos_que_voltam(antes, novo)
     if voltam and _sobreposto_vivo(proj):
-        linhas.append("Saem do índice do sobreposto, porque voltam ao projeto: "
+        linhas.append("Saem do índice do repositório do ambiente, porque voltam ao projeto: "
                       + ", ".join(D.ROTULOS_GRUPOS[g] for g in voltam) + ". Os commits dele ficam.")
     return linhas
 
@@ -182,7 +182,7 @@ def sair_do_sobreposto(proj, antes, novo):
         if not ficam:
             sobreposto_mod.desligar(proj)
     except (sobreposto_mod.ErroSobreposto, OSError) as erro:
-        print(f"  ambiente  o sobreposto não foi acertado: {erro}")
+        print(f"  ambiente  o repositório do ambiente não foi acertado: {erro}")
 
 
 def regravar_ambiente(proj, gravado, aplicar, avisos, ui_mod):
@@ -195,10 +195,10 @@ def regravar_ambiente(proj, gravado, aplicar, avisos, ui_mod):
     try:
         sobreposto_mod.regravar(gitdir, destinos)
     except (sobreposto_mod.ErroSobreposto, D.ErroDestinos, OSError) as erro:
-        avisos.append(f"o sobreposto {gitdir} não foi regravado: {erro}")
+        avisos.append(f"o repositório do ambiente {gitdir} não foi regravado: {erro}")
         imprimir_detalhe("  erro      ", avisos[-1], ui_mod)
         return
-    imprimir_detalhe("  ajuste    ", "ambiente: ganchos, varredura e info/exclude do sobreposto regravados", ui_mod)
+    imprimir_detalhe("  ajuste    ", "ambiente: ganchos, varredura e info/exclude do repositório do ambiente regravados", ui_mod)
 
 
 def atalho_atual(gravado):

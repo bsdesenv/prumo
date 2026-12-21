@@ -284,7 +284,7 @@ with tempfile.TemporaryDirectory() as _ta:
         _r = rodar(_esc, "aparte", True, kit_do(_p), _p, real=True)
         _vista = _r["perguntas"][0][1] if _r["perguntas"] else ""
         conferir("troca 4: para o atalho 4, a prévia diz antes do sim o sobreposto que nasce, o que sai do índice e o histórico",
-                 ("O sobreposto nasce em " + _gitdir) in _vista and "Saem do projeto: a spec" in _vista
+                 ("O repositório do ambiente nasce em " + _gitdir) in _vista and "Saem do projeto: a spec" in _vista
                  and PREVIA_MUDA in _vista and HISTORICO in _vista and not _existia)
         _gravado4 = kit_do(_p)["git"]
         conferir("troca 4: com o sim, o sobreposto nasce, fica ligado ao projeto e tem o primeiro salvar",
@@ -306,7 +306,7 @@ with tempfile.TemporaryDirectory() as _ta:
         _r = rodar(_esc, "maquina", True, kit_do(_p), _p, real=True)
         _vista = _r["perguntas"][0][1] if _r["perguntas"] else ""
         conferir("troca 4: do 4 para o 3, a prévia diz que o sobreposto fica, sem apagar nada, e não diz que nasce",
-                 "O sobreposto fica como está" in _vista and "nada dele é apagado" in _vista and "nasce" not in _vista)
+                 "O repositório do ambiente fica como está" in _vista and "nada dele é apagado" in _vista and "nasce" not in _vista)
         conferir("troca 4: do 4 para o 3, o sobreposto fica intacto (mesmo commit, mesmo índice) e desligado",
                  _r["aplicou"] and S.ligado(_p) is None and os.path.isfile(os.path.join(_gitdir, "HEAD"))
                  and git_de(_gitdir, _p, "rev-parse", "HEAD") == _cabeca and git_de(_gitdir, _p, "ls-files") == _indice
@@ -318,7 +318,7 @@ with tempfile.TemporaryDirectory() as _ta:
         _r = rodar(_esc, "aparte", True, kit_do(_p), _p, real=True)
         _vista = _r["perguntas"][0][1] if _r["perguntas"] else ""
         conferir("troca 4: de volta ao 4, a prévia diz que o sobreposto já existe e o instalar o religa sem commit novo",
-                 ("O sobreposto já existe em " + _gitdir) in _vista and "nasce" not in _vista
+                 ("O repositório do ambiente já existe em " + _gitdir) in _vista and "nasce" not in _vista
                  and S.ligado(_p) == _gitdir and git_de(_gitdir, _p, "rev-parse", "HEAD") == _cabeca)
 
         # o grupo que vai de à parte ao projeto sai do índice do sobreposto, que segue ligado se resta grupo à parte
@@ -343,7 +343,7 @@ with tempfile.TemporaryDirectory() as _ta:
         _vista = _r["perguntas"][0][1] if _r["perguntas"] else ""
         _depois = git_de(_gitdir, _p, "ls-files")
         conferir("troca 4: do 4 para o 2, a prévia diz o que sai do índice do sobreposto, e ele fica desligado e com o histórico",
-                 "Saem do índice do sobreposto, porque voltam ao projeto: a spec" in _vista
+                 "Saem do índice do repositório do ambiente, porque voltam ao projeto: a spec" in _vista
                  and S.ligado(_p) is None and "spec/a.md" not in _depois and "docs/plans/p.md" in _depois
                  and git_de(_gitdir, _p, "rev-parse", "HEAD") == _cabeca)
 
@@ -353,7 +353,7 @@ with tempfile.TemporaryDirectory() as _ta:
             _r = rodar(_m, "aparte", False, kit_do(_p), _p)
             _vista = _r["perguntas"][0][1] if _r["perguntas"] else ""
             conferir("mutação: sem o trecho do sobreposto na prévia, ela não diz o que nasce ou fica (a checagem falha)",
-                     "O sobreposto" not in _vista)
+                     "O repositório do ambiente" not in _vista)
     finally:
         os.environ.clear()
         os.environ.update(_env_antes)
