@@ -129,7 +129,7 @@ try:
     with open(os.path.join(proj, "opencode.json"), "w", encoding="utf-8") as f:
         json.dump({"$schema": "x", "model": "<MODELO_PRINCIPAL>", "small_model": "<MODELO_LEVE>",
                    "agent": {"explore": {"model": "<MODELO_PRINCIPAL>"}},
-                   "mcp": {"laravel-boost": {"command": ["php", "<CAMINHO_ABSOLUTO_ARTISAN>"]}}}, f)
+                   "mcp": {"servidor-exemplo": {"command": ["servidor", "<CAMINHO_DO_SERVIDOR>"]}}}, f)
 
     escolhas = {"claude": {"leve": "haiku", "pleno": "sonnet"},
                 "opencode": {"principal": "google/gemini-x", "leve": "opencode-go/mimo-v2.6-flash",
@@ -197,7 +197,10 @@ try:
              oc["model"] == "google/gemini-x" and oc["small_model"] == "opencode-go/mimo-v2.6-flash"
              and oc["agent"]["explore"]["model"] == "google/gemini-x")
     conferir("aplicar: o resto do opencode.json fica como estava",
-             oc["$schema"] == "x" and oc["mcp"]["laravel-boost"]["command"][1] == "<CAMINHO_ABSOLUTO_ARTISAN>")
+             oc["$schema"] == "x" and oc["mcp"]["servidor-exemplo"]["command"][1] == "<CAMINHO_DO_SERVIDOR>")
+    # D16: o opencode.json que o kit traz não tem o bloco mcp: o servidor de stack é do segundo passo.
+    modelo_oc = json.load(open(os.path.join(os.path.dirname(AQUI), "pecas", "mcp", "opencode.json"), encoding="utf-8"))
+    conferir("pecas/mcp/opencode.json: sem o bloco mcp (D16)", "mcp" not in modelo_oc)
     # sem escolha para o opencode, o opencode.json e os agentes do opencode não são tocados
     so_claude = os.path.join(tmp, "so-claude")
     os.makedirs(os.path.join(so_claude, ".opencode/agents"))

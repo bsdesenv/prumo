@@ -70,11 +70,11 @@ FORMATADOR=${ENTREGA_FORMATADOR-"<formatador do back>"}
 
 # Prefixos de pasta cujos arquivos o formatador recebe, no formato de LINT_PASTAS (ex.: `backend`).
 # O formatador CORRIGE no lugar, e fixture é entrada dos verificadores: as de spec/_fontes/fixtures
-# não se formatam, e as de PHP, por exemplo, entrariam na lista só pela extensão. Diferente de
+# não se formatam, e as de `php`, `py` ou `rb`, por exemplo, entrariam na lista só pela extensão. Diferente de
 # LINT_PASTAS, vazio NÃO pula a etapa: tira o filtro e vale para todas as pastas.
 FORMATADOR_PASTAS=${ENTREGA_FORMATADOR_PASTAS-"<pastas do back>"}
 
-# Extensões dos arquivos que o formatador recebe, no formato de LINT_EXTENSOES (ex.: `php`).
+# Extensões dos arquivos que o formatador recebe, no formato de LINT_EXTENSOES (ex.: `php`, `py`, `rb`).
 FORMATADOR_EXTENSOES=${ENTREGA_FORMATADOR_EXTENSOES-"<extensoes do back>"}
 
 # Os três verificadores de spec/_fontes. Vazio: etapa desligada, pulada. Script ausente: o do

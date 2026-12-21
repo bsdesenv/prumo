@@ -21,7 +21,7 @@ Não repetida aqui, porque duplicata deriva em silêncio. Ler antes de executar:
 Nome exato de classe, componente ou rota: derivar do código primeiro (a tabela "considere derivar do código" da skill de inventário); não bastando, ler só a referência da camada que o diff toca.
 
 <!--so claude-->
-Os MCPs da lista `tools:` são os do template `pecas/mcp/mcp.json`; ajustar aos MCPs que o projeto mantiver.
+Os MCPs da lista `tools:` são o `context7` e os servidores que o dev aceitou no segundo passo da instalação; ajustar aos MCPs que o projeto mantiver.
 <!--/so claude-->
 
 ## Regras de execução

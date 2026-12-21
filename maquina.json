@@ -618,14 +618,14 @@
    "destino": ".mcp.json",
    "sinal": "claude",
    "executavel": false,
-   "lacunas": ["<CAMINHO_ABSOLUTO_ARTISAN>"]
+   "lacunas": []
   },
   {
    "origem": "pecas/mcp/opencode.json",
    "destino": "opencode.json",
    "sinal": "opencode",
    "executavel": false,
-   "lacunas": ["<CAMINHO_ABSOLUTO_ARTISAN>", "<MODELO_PRINCIPAL>", "<MODELO_LEVE>"]
+   "lacunas": ["<MODELO_PRINCIPAL>", "<MODELO_LEVE>"]
   },
   {
    "origem": "pecas/scripts/verificar-comentarios.sh",
