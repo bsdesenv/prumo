@@ -260,7 +260,10 @@ def provas(base):
     conferir("--help lista as chaves de --opcional do catálogo",
              r.returncode == 0 and all(c in r.stdout for c in CATALOGO))
     conferir("--help traz a descrição de cada chave e exemplos",
-             all(v["descricao"] in r.stdout for v in CATALOGO.values()) and "exemplos" in r.stdout)
+             all(v["descricao"] in r.stdout for v in CATALOGO.values()) and "Exemplos:" in r.stdout)
+    conferir("--help sai em português, começa pelo uso e não imprime usage: nem options:",
+             r.stdout.startswith("Uso: ") and "usage:" not in r.stdout and "options:" not in r.stdout
+             and "show this help" not in r.stdout)
 
     proj_cli = projeto(base, "cli")
     r = cli(kit, "--projeto", proj_cli, "--opcional", "xyz=sim")
@@ -272,6 +275,9 @@ def provas(base):
     conferir("runtime desconhecido sai 2", r.returncode == 2)
     r = cli(kit, "--projeto", proj_cli, "--etapa", "deploy")
     conferir("etapa desconhecida sai 2", r.returncode == 2)
+    conferir("o erro de flag sai em português, com os valores aceitos e um exemplo, e sem usage:",
+             "o valor 'deploy' não vale para --etapa." in r.stderr and "Valores aceitos:" in r.stderr
+             and "Exemplo: " in r.stderr and "usage:" not in r.stderr and "error:" not in r.stderr)
     r = cli(kit, "--projeto", proj_cli, "--etapa", "maquina")
     conferir("sem TTY e sem runtimes, com a etapa maquina, sai 2 nomeando --runtimes",
              r.returncode == 2 and "--runtimes" in r.stderr)
@@ -532,8 +538,9 @@ def provas(base):
     sem = cli(kit, "--projeto", p_pa, "--runtimes", "claude", "--sem-perguntas", "--etapa", "ignorar",
               "--pelo-atualizar")
     conferir("--pelo-atualizar cala a frase do agente, e o resto da saída fica",
-             com.returncode == 0 and sem.returncode == 0 and "cole no agente" in com.stdout
-             and "cole no agente" not in sem.stdout and "Instalação concluída" in sem.stdout)
+             com.returncode == 0 and sem.returncode == 0 and "nesta pasta e cole:" in com.stdout
+             and "cole no agente" not in sem.stdout and "nesta pasta e cole:" not in sem.stdout
+             and "nesta pasta e cole:" in com.stdout and "O agente termina lendo o seu projeto" in sem.stdout)
     conferir("--pelo-atualizar não aparece no --help: é do atualizar, não de quem instala",
              "--pelo-atualizar" not in cli(kit, "--help").stdout)
 
@@ -724,7 +731,7 @@ def provas(base):
     com_flag = cli_pty(kit, "--projeto", p_sp1, *base_args, "--sem-perguntas")
     conferir("--sem-perguntas, mesmo num terminal, instala sem pergunta e grava o kit.json",
              com_flag[0] == 0 and not com_flag[3] and PERGUNTA.decode() not in com_flag[2]
-             and "Instalação concluída" in com_flag[1] and os.path.isfile(os.path.join(p_sp1, ARV)))
+             and "Instalado" in com_flag[1] and os.path.isfile(os.path.join(p_sp1, ARV)))
 
     # --recomendado: num terminal, sem a flag o instalar pergunta; com ela, instala o recomendado
     p_rc0 = projeto(base, "flag-recomendado-sem", git=True)
@@ -837,7 +844,7 @@ def provas(base):
     ajuda = cli(kit, "--help")
     conferir("o --help lista --ambiente e --destino",
              ajuda.returncode == 0 and "--ambiente {junto,spec,maquina,aparte}" in ajuda.stdout
-             and "--destino GRUPO=projeto|maquina|aparte" in ajuda.stdout)
+             and "--destino ITEM=projeto|maquina|aparte" in ajuda.stdout)
 
     # --ambiente maquina grava destinos, fora e mensagem neutra, e apaga ignorar e versionar legados
     p_am = projeto(base, "ambiente-maquina", git=True,

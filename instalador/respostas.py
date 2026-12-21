@@ -73,8 +73,9 @@ TEXTOS = {
                 "dicas": {"maquina": "ninguém mais é afetado", "time": "muda o .gitignore; você faz o commit",
                           "nao": "eles podem ir ao repositório"}},
     "trava": {"titulo": "Ligar as travas de commit neste clone?",
-              "ajuda": ["Antes de cada commit, barram o material de IA (.claude/, CLAUDE.md e o que você "
-                        "listar no kit.json) e o commit de código que a spec/ descreve sem a spec/ junto. "
+              "ajuda": ["Antes de cada commit, barram o material de IA: .claude/, CLAUDE.md e o que você "
+                        "listar no registro das suas escolhas (kit.json). Barram também o código que a spec/ "
+                        "descreve, se a spec/ não vai junto. "
                         "Com commitlint no projeto, conferem também a mensagem."]},
     "modelo.claude.principal": {"titulo": "Qual modelo você usa no Claude Code?",
                                 "ajuda": ["É o das suas conversas, que você escolhe no /model. O kit só anota."]},

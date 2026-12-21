@@ -7,7 +7,6 @@ passagem para o agente. O texto que ele mostra mora em instalador/tela/instalaca
 é do instalador/ui.py: cor só em TTY, fora dele a mesma árvore sem ANSI — a saída de máquina segue legível.
 """
 
-import argparse
 import importlib.util
 import json
 import os
@@ -17,65 +16,19 @@ import time
 
 KIT = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, KIT)  # o instalador/ é do kit, mesmo quando o script é chamado por link
-from instalador import acoes as acoes_mod, destinos, modelos, perguntas, problemas, respostas, terminal, ui, versao  # noqa: E402
+from instalador import acoes as acoes_mod, ajuda, destinos, modelos, perguntas, problemas, respostas, terminal, ui, versao  # noqa: E402
+from instalador.ambiente import sobreposto, varredura  # noqa: E402
 from instalador.borda.fonte import ler_manifesto  # noqa: E402
 from instalador.borda.projeto import aviso_opencode_2, opencode_2, sinais  # noqa: E402
 from instalador.nucleo.caminhos import caminho_mem  # noqa: E402
 # O texto que a instalação mostra mora na tela; o dica_pendencias fica aqui também, porque o teste o chama.
+from instalador.tela.fim import aplicadas_do_kit, frase, imprimir_fim  # noqa: E402
 from instalador.tela.instalacao import (  # noqa: E402
-    NOMES_AGENTE, aplicadas_do_kit, arquivos_agrupados, contador_copias, dica_pendencias, falha, frase,
-    fechamento_tela, imprimir_falha, imprimir_plano, imprimir_resumo, linha_de_etapa, mostrar_pendencias,
-    pendencias_do_atualizar, resumo_escolhas, resumo_tela, rotulo_destino, simular_tela, valor_fase)
+    NOMES_AGENTE, arquivos_agrupados, contador_copias, dica_pendencias, falha, imprimir_falha, imprimir_plano,
+    linha_de_etapa, mostrar_pendencias, pendencias_do_atualizar, resumo_escolhas, resumo_tela, rotulo_destino,
+    simular_tela, valor_fase)
 
 SIM_NAO = {"sim": True, "nao": False}
-EXEMPLOS = f"""exemplos:
-  {problemas.NPX} instalar --projeto ../meu-projeto --runtimes claude
-  {problemas.NPX} instalar --runtimes claude,opencode --opcional release=nao
-  {problemas.NPX} instalar --etapa ignorar --ignorar maquina
-  {problemas.NPX} instalar --etapa modelos --modelo claude:leve=haiku --modelo opencode:principal=google/gemini-x
-  {problemas.NPX} instalar --recomendado
-  {problemas.NPX} instalar --simular --sem-perguntas --runtimes claude
-"""
-
-
-def montar_parser(catalogo):
-    chaves = "\n".join(f"  {chave:<24}{info.get('descricao', '')}" for chave, info in catalogo.items())
-    p = argparse.ArgumentParser(
-        prog="prumo instalar",
-        description="Instala o ambiente de IA no projeto. Pergunta só o que a flag e o kit.json não responderam.",
-        epilog=f"{EXEMPLOS}\nchaves de --opcional, com o que liga:\n{chaves}",
-        formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--projeto", default=".", metavar="DIR", help="pasta do projeto; padrão: a atual")
-    p.add_argument("--etapa", action="append", choices=respostas.ETAPAS,
-                   help="ignorar, maquina, modelos ou trava; repetível; padrão: as quatro")
-    p.add_argument("--runtimes", metavar="LISTA", help="claude, OpenCode (opencode) ou os dois, separados por vírgula")
-    p.add_argument("--modelo", action="append", metavar="HARNESS:PAPEL=ID",
-                   help="o modelo de um papel num harness (principal, leve ou pleno); repetível")
-    p.add_argument("--opcional", action="append", metavar="CHAVE=sim|nao",
-                   help="liga ou desliga uma chave do catálogo; repetível")
-    p.add_argument("--ignorar", choices=respostas.IGNORAR, help="como ignorar o material de IA no git")
-    p.add_argument("--versionar", choices=respostas.VERSIONAR,
-                   help="o que vai ao repositório: nenhum, spec (spec/), docs (docs/) ou ambos")
-    p.add_argument("--ambiente", choices=tuple(destinos.ATALHOS),
-                   help="onde fica o ambiente de IA: junto (tudo com o projeto), spec (só a spec com o projeto), "
-                        "maquina (tudo só nesta máquina) ou aparte (a spec num repositório à parte, fora do projeto); "
-                        "não vale junto com --ignorar nem --versionar")
-    p.add_argument("--destino", action="append", metavar="GRUPO=projeto|maquina|aparte",
-                   help="troca o destino de um grupo (spec, planos, agente ou instrucoes) sobre o --ambiente "
-                        "ou sobre o gravado; repetível")
-    p.add_argument("--trava", choices=("sim", "nao"), help="ativa ou não a trava do commit")
-    p.add_argument("--reconfigurar", action="store_true",
-                   help="reabre as escolhas gravadas: pergunta de novo, com a resposta atual como padrão")
-    p.add_argument("--anterior", choices=("resolvido",), help="o ambiente anterior já foi redistribuído")
-    p.add_argument("--simular", action="store_true", help="não escreve nada e nunca pergunta")
-    p.add_argument("--sem-perguntas", action="store_true", help="nunca pergunta no terminal")
-    p.add_argument("--recomendado", action="store_true",
-                   help="instala o recomendado sem perguntar: os extras padrão, os modelos do Claude "
-                        "(opus, sonnet, haiku) e o git (configuração da IA só nesta máquina, spec/ no git, "
-                        "trava ligada); o resumo imprime os valores")
-    # O atualizar reabre as escolhas por aqui: a frase de passagem para o agente não cabe no meio dele.
-    p.add_argument("--pelo-atualizar", action="store_true", help=argparse.SUPPRESS)
-    return p
 
 
 def tem_terminal():
@@ -369,12 +322,15 @@ def perguntar_instalar(acoes, proj, embutido=False):
     Chamado pelo atualizar, a pergunta é aplicar as escolhas."""
     titulo, rotulo = ("Aplicar as escolhas?", "Aplicar") if embutido else ("Instalar agora?", "Instalar")
     while True:
-        escolha = terminal.selecionar(titulo, [
-            {"valor": "seguir", "rotulo": rotulo, "dica": "escreve o que está no resumo"},
-            {"valor": "ver", "rotulo": "Ver os arquivos", "dica": "a lista, agrupada por pasta"},
-            {"valor": "voltar", "rotulo": "Voltar e corrigir", "dica": "refaz as perguntas, com as suas respostas"},
-            {"valor": "cancelar", "rotulo": "Cancelar", "dica": "sai sem escrever nada"}], 0,
-            rotulo_feito=titulo.rstrip("?"))
+        try:  # ← vale como "Voltar e corrigir": o resumo do recomendado manda voltar por ele
+            escolha = terminal.selecionar(titulo, [
+                {"valor": "seguir", "rotulo": rotulo, "dica": "escreve o que está no resumo"},
+                {"valor": "ver", "rotulo": "Ver os arquivos", "dica": "a lista, agrupada por pasta"},
+                {"valor": "voltar", "rotulo": "Voltar e corrigir", "dica": "refaz as perguntas, com as suas respostas"},
+                {"valor": "cancelar", "rotulo": "Cancelar", "dica": "sai sem escrever nada"}], 0,
+                pode_voltar=True, rotulo_feito=titulo.rstrip("?"))
+        except terminal.Voltar:
+            return "voltar"
         if escolha != "ver":
             return escolha
         for linha in arquivos_agrupados(acoes, proj, completo=True):
@@ -383,10 +339,10 @@ def perguntar_instalar(acoes, proj, embutido=False):
         sys.stdout.flush()
 
 
-# As fases da instalação, na ordem das etapas: o ignore do git primeiro, a trava por último.
-FASES = (("ignore do git", ("linha", "linha-fora")),
+# As fases da instalação, na ordem das etapas: o que o git ignora primeiro, a trava por último.
+FASES = (("o que o git ignora", ("linha", "linha-fora")),
          ("arquivos do projeto", ("kitjson", "pasta", "copia")),
-         ("peças do kit", ("atualizar",)),
+         ("arquivos do kit", ("atualizar",)),
          ("modelos dos agentes", ("modelos",)),
          ("trava de commit", ("git-config",)))
 LARGURA_FASE = 22
@@ -441,7 +397,7 @@ def executar_tela(acoes, motor, proj):
             viva.fim(ui.trilho(ui.aviso("■") + " " + rotulo + ui.fraco("interrompido")))
             return resultado
         atualizar = resultado.get("atualizar") or {}
-        if nome == "peças do kit" and atualizar.get("codigo") not in (0, None):
+        if nome == "arquivos do kit" and atualizar.get("codigo") not in (0, None):
             viva.fim(ui.trilho(ui.aviso("!") + " " + rotulo + ui.fraco("o atualizar deixou pendência")))
             continue
         valor = valor_fase(nome, grupo, feitos, proj, resultado)
@@ -652,7 +608,7 @@ def _simular(acoes, motor, ctx, proj, kit, tela):
 def main(argv=None):
     manifesto = ler_manifesto(KIT)
     catalogo = (manifesto or {}).get("opcionais") or {}
-    a = montar_parser(catalogo).parse_args(argv)
+    a = ajuda.montar(catalogo).parse_args(argv)
     if manifesto is None:
         return falha(f"maquina.json do kit não lido em {KIT}: confira se o kit está inteiro", 1, "kit-incompleto")
 
@@ -709,7 +665,7 @@ def _resolver_e_planejar(r, a, etapas, kit, proj, manifesto, tty, interativo, av
     v2 = opencode_2(sinais(proj, r["valor"]))
     aviso_oc = aviso_opencode_2(v2) if v2 else None
     if tela:  # a árvore suja já saiu na verificação; os avisos de modelo e o do OpenCode, no resumo
-        for linha in resumo_tela(r, acoes, proj, modelos_resolvidos(r["valor"]), aviso_oc):
+        for linha in resumo_tela(r, acoes, proj, modelos_resolvidos(r["valor"]), aviso_oc, interativo):
             print(linha)
         print(ui.trilho())
         return ctx, acoes, motor
@@ -735,6 +691,15 @@ def _ligar_ambiente(a, ctx, proj, tela):
     print(ui.trilho(ui.ok("✓") + " " + rotulo.ljust(LARGURA_FASE) + ui.fraco(ui.curto(valor))) if tela
           else "  " + ui.etapas([{"tipo": "ok", "rotulo": rotulo, "valor": ui.curto(valor)}])[0])
     return None
+
+
+def _host_do_ambiente(proj, destinos_do_ambiente):
+    """O servidor que o dev já confirmou para o ambiente à parte, ou None: sem grupo à parte, sem ligação
+    ou sem servidor. O fim só manda ligá-lo quando falta."""
+    if not any(destinos_do_ambiente.get(g) == destinos.APARTE for g in destinos.GRUPOS_PADRAO):
+        return None
+    gitdir = sobreposto.ligado(proj)
+    return varredura.host_confirmado(gitdir) if gitdir else None
 
 
 def _executar_tela(a, acoes, motor, ctx, proj, kit):
@@ -763,9 +728,10 @@ def _executar_tela(a, acoes, motor, ctx, proj, kit):
     atualizar = resultado.get("atualizar")
     if atualizar is not None and atualizar.get("codigo") not in (0, None):
         pendencias.extend(pendencias_do_atualizar(atualizar))
+    valor = ctx["respostas"]["valor"]
     print(ui.trilho())
-    fechamento_tela(resultado, pendencias, kit, ctx["respostas"]["valor"].get("runtimes"),
-                    time.monotonic() - inicio)
+    imprimir_fim(resultado, pendencias, kit, valor.get("runtimes"), time.monotonic() - inicio,
+                 valor.get("destinos") or {}, _host_do_ambiente(proj, valor.get("destinos") or {}), True, True)
     return 0
 
 
@@ -791,7 +757,9 @@ def _executar(a, acoes, motor, ctx, proj, kit, tela=False):
         print(f"aviso: o atualizar.py --aplicar saiu {codigo}; a instalação segue com a pendência.",
               file=sys.stderr)
         pendencias.extend(pendencias_do_atualizar(atualizar))
-    imprimir_resumo(resultado, pendencias, kit, com_frase=not a.pelo_atualizar)
+    valor = ctx["respostas"]["valor"]
+    imprimir_fim(resultado, pendencias, kit, valor.get("runtimes"), 0.0, valor.get("destinos") or {},
+                 _host_do_ambiente(proj, valor.get("destinos") or {}), False, not a.pelo_atualizar)
     return 0
 
 
