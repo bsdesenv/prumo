@@ -34,7 +34,9 @@ T_DESLIGAR_TRAVA = "Desligar as travas de commit deste clone, já que você diss
 T_TROCAR_TRAVA = "Usar as travas do kit neste clone, no lugar das que ele já usa."
 T_MOVER_HOOKS = ("Mover os hooks que você já usa para a pasta das travas (spec/_fontes/hooks) "
                  "e depois ligar as travas.")
-T_MODELOS = "Escolher os modelos que ficaram sem resposta{quem}: o OpenCode não tem modelo recomendado."
+T_MODELOS = "Escolher os modelos que ficaram sem resposta ({quem})"
+T_SEM_RECOMENDADO = ": o OpenCode não tem modelo recomendado."
+ASSISTENTES = (("claude", "Claude Code"), ("opencode", "OpenCode"))
 T_NPM = "Instalar a dependência do plugin do OpenCode, que precisa de rede."
 COMANDO_NPM = "cd .opencode && npm install"
 
@@ -124,8 +126,9 @@ def separar(pendencias, destinos, runtimes, npx, remoto):
         passos.append(_passo(T_LIGAR_TRAVA, npx + " instalar --trava sim"))
     passos += trava
     if modelos:
-        so_opencode = all("do opencode" in texto for texto in modelos)
-        passos.append(_passo(T_MODELOS.format(quem=" (OpenCode)" if so_opencode else ""), npx + " instalar"))
+        nomes = [nome for sinal, nome in ASSISTENTES if any("do %s sem" % sinal in texto for texto in modelos)]
+        titulo = T_MODELOS.format(quem=" e ".join(nomes))
+        passos.append(_passo(titulo + (T_SEM_RECOMENDADO if "OpenCode" in nomes else "."), npx + " instalar"))
     if npm:
         passos.append(_passo(T_NPM, COMANDO_NPM))
     return contagem, passos + passos_ambiente.passos_do_ambiente(destinos, npx, remoto)
