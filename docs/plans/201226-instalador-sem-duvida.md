@@ -656,7 +656,7 @@ justificativa: 21 tarefas; a medida, os passos do ambiente à parte, a ajuda, o 
 - executor: pleno
 - decidir: código não lido: o tests/roteiro.test.sh (o que ele extrai do COMO-REPLICAR.md e a regra do consentimento) e os passos 1, 3 e 6, para reescrever a descoberta sem nome de stack e pôr o passo 6B sem quebrar as chamadas do `instalar` que o teste extrai
 
-### T-2513 — A ajuda dos outros comandos em português [em-andamento]
+### T-2513 — A ajuda dos outros comandos em português [concluida]
 - refs: AC-2513
 - depende: T-2502, T-2507
 - motivo_depende: usa a classe AnalisadorPt da T-2502 e muda o bin/prumo.test.mjs depois da T-2507, que também o escreve
@@ -807,7 +807,7 @@ No fim da fase:
 - Linha de base (20/12/2026, no 5b5cf48, antes da primeira tarefa): `sh testar.sh` deu `testar: 132 harnesses verdes em 318s`, saída 0.
 - Etapa 1 (20/12/2026): T-2500 (0183aa1), T-2501 (f323bc5), T-2502 (cb7c9e4), T-2504 (c96900d) e T-2512 (9492fc1). Portão antes dos commits: `sh testar.sh` deu `testar: 135 harnesses verdes em 305s`, saída 0. A medição contra o 86a1eac dá 6 telas no A1, 3 linhas em inglês no C4, 36 pendências no B1 e 39 linhas com termo sem explicação nos 11 cenários (a contagem definitiva; a provisória era 36).
 - Etapa 2 (21/12/2026): T-2503 (033384d), T-2507 (9708ff3) e T-2514 (aeabf6a). Portão: `sh testar.sh` deu `testar: 136 harnesses verdes em 321s`, saída 0.
-- Etapa 3 (21/12/2026): T-2505 (68896ba), T-2516 (af7e0da) e T-2518 (fb40bef). Portão antes dos commits, com o diff da T-2513 na árvore: `sh testar.sh` deu `testar: 137 verdes, falharam: tests/versao.test.py`, saída 1; a falha é só da T-2513 (o `tests/versao.test.py:84-86` congela o `usage: prumo atualizar`, e ele não está no escreve dela: erro de montagem `escreve-sem-o-teste`). A T-2513 fica em andamento, com o diff na árvore, e o portão verde da etapa 3 fica para depois dela: a emenda 1 (E1) pôs o `tests/versao.test.py` no escreve e no verifica dela.
+- Etapa 3 (21/12/2026): T-2505 (68896ba), T-2516 (af7e0da), T-2518 (fb40bef) e T-2513 (4d0f2f2). Portão: `sh testar.sh` deu `testar: 138 harnesses verdes em 335s`, saída 0. Uma rodada anterior, antes do commit da T-2513, deu `137 verdes, falharam: tests/versao.test.py`: o teste congelava o `usage: prumo atualizar` e estava fora do escreve dela (erro de montagem `escreve-sem-o-teste`), e a emenda 1 (E1) o pôs no escreve e no verifica da T-2513.
 
 ## Conferência
 
