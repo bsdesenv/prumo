@@ -20,6 +20,7 @@ AQUI = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 sys.path.insert(0, AQUI)
 
 from instalador import destinos as D  # noqa: E402
+from instalador.ambiente import local as L  # noqa: E402
 from instalador.ambiente import sobreposto as S  # noqa: E402
 from instalador.ambiente import troca as T  # noqa: E402
 from instalador.ambiente.contrato import ContratoAmbiente as C  # noqa: E402
@@ -234,6 +235,11 @@ def provas_do_receber(tmp):
     c = ambiente(tmp, "sem_remoto", remoto=False)
     rc, texto = chamar(T.AmbienteTroca.receber, c["projeto"])
     conferir("receber sem remoto sai 0 com aviso", rc == 0 and "sem remoto" in texto)
+    rc, texto = chamar(T.AmbienteTroca.enviar, c["projeto"])
+    conferir("enviar sem servidor sai 1 e traz o passo a passo do GitHub e do GitLab, o remoto, o enviar e o clonar",
+             rc == 1 and "o ambiente ainda não tem servidor" in texto and "GitHub" in texto and "GitLab" in texto
+             and "prumo ambiente remoto <URL>" in texto and "prumo ambiente enviar" in texto
+             and "prumo ambiente clonar <URL>" in texto and "não tem remoto" not in texto)
 
     # servidor fora: o remoto aponta para um caminho que não existe
     d = ambiente(tmp, "fora")
@@ -300,6 +306,8 @@ def provas_do_enviar_recusas(tmp):
 def provas_do_enviar_aceite(tmp):
     a = ambiente(tmp, "aceite")
     salvar(a, PLANO, f"chave = {AWS}\n".encode())
+    _, texto_e = chamar(L.estado, a["projeto"])
+    conferir("com commit salvo e não enviado, o estado manda enviar ou receber", "Próximo passo: rode `prumo ambiente" in texto_e)
     saida = enviar_sem_terminal(a["projeto"])
     conferir("aceitar sem terminal recusa (saída 1, nada enviado)", "só vale num terminal" in saida
              and "RESULT:1" in saida and ref_do(a["srv"], "refs/heads/main") == "")
@@ -315,6 +323,9 @@ def provas_do_enviar_aceite(tmp):
     conferir("o servidor recebe o main depois do aceite", ref_do(a["srv"], "refs/heads/main") == head(a["gitdir"], a["projeto"]))
     conferir("o aviso do envio lista os aceitos em vigor", "aceitos em vigor:" in texto and PLANO in texto)
 
+    _, texto_e = chamar(L.estado, a["projeto"])
+    conferir("com a busca feita e tudo enviado, o estado diz 0 commits por enviar",
+             "Commits salvos que não foram enviados: 0." in texto_e)
     rc, texto = chamar(T.AmbienteTroca.enviar, a["projeto"])
     conferir("enviar sem commit novo sai 0", rc == 0 and "nada a enviar" in texto)
 

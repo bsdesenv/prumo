@@ -23,10 +23,10 @@ RESPOSTAS_SIM = ("s", "sim")
 SEM_ATALHO = ("o projeto não tem grupo à parte, então não há ambiente: escolha o atalho 4 (Num repositório "
               "à parte) no instalar ou no `atualizar --escolhas`, e rode de novo.")
 SEM_LIGACAO = "o ambiente ainda não foi iniciado: rode `prumo ambiente iniciar`."
-AVISO = ("Saída de dado: enviar o ambiente deste projeto a {host} leva a esse servidor os commits do sobreposto,\n"
-         "com a ponte e o que estiver salvo. Cada envio passa pela varredura de segredos e de termos, e o que ela\n"
-         "achar recusa. Quem escolhe o servidor é você. A URL com credencial não é impressa: para senha, use o\n"
-         "gerenciador de credenciais do git.")
+AVISO = ("Enviar para {host} leva o ambiente deste projeto para fora deste computador, com o histórico e o que\n"
+         "estiver salvo. Antes de enviar, o prumo procura segredos e os termos da lista (nomes que não podem sair do\n"
+         "projeto). Se achar algo, recusa. Quem escolhe o servidor é você. A URL com credencial não é impressa: para\n"
+         "senha, use o gerenciador de credenciais do git.")
 
 
 def _ambiente_limpo():
@@ -186,19 +186,19 @@ def salvar(projeto):
 
 
 def _estado_remoto(real, gitdir, alertas):
-    """Mostra o host do remoto de envio, e alerta quando ele não é o confirmado. Devolve se há remoto."""
+    """Mostra o servidor do envio, e alerta quando ele não é o confirmado. Devolve (há servidor, está confirmado)."""
     r = _git(gitdir, real, "remote", "get-url", "--push", C.REMOTO)
     if r.returncode:
-        print("remoto: sem remoto")
-        return False
+        print("Servidor: nenhum, o ambiente está só neste computador.")
+        return False, False
     host = V.host_da_url(_txt(r))
     if V.host_confirmado(gitdir) == host:
-        print(f"remoto: {host}, confirmado")
-    else:
-        print(f"remoto: {host}, não confirmado")
-        alertas.append(f"o remoto {host} não está confirmado: o enviar recusa. Confirme com "
-                       "`prumo ambiente remoto <url>` num terminal")
-    return True
+        print(f"Servidor: {host}, confirmado por você.")
+        return True, True
+    print(f"Servidor: {host}, ainda não confirmado por você.")
+    alertas.append(f"o remoto {host} não está confirmado: o enviar recusa. Confirme com "
+                   "`prumo ambiente remoto <url>` num terminal")
+    return True, False
 
 
 def _data_da_busca(gitdir):
@@ -209,30 +209,36 @@ def _data_da_busca(gitdir):
 
 
 def _estado_sincronia(real, gitdir, tem_remoto):
-    """À frente e atrás pela última busca, e o que não foi enviado."""
+    """O que o servidor tem e não chegou aqui, e o que não foi enviado, pela última busca.
+    Devolve os commits não enviados, ou None sem busca."""
     if not tem_remoto:
-        print("pela última busca: sem remoto")
-        print("não enviado: sem remoto")
-        return
+        print("Última busca no servidor: não há servidor.")
+        print("Commits salvos que não foram enviados: não há servidor para enviar.")
+        return None
     ref = f"refs/remotes/{C.REMOTO}/{C.RAMO}"
     r = _git(gitdir, real, "rev-list", "--left-right", "--count", f"refs/heads/{C.RAMO}...{ref}")
     if r.returncode:
-        print("pela última busca: sem busca do remoto ainda")
-        print("não enviado: sem busca do remoto ainda")
-        return
+        print("Última busca no servidor: nenhuma ainda.")
+        print("Commits salvos que não foram enviados: não dá para saber antes da primeira busca.")
+        return None
     a_frente, atras = (int(n) for n in _txt(r).split())
-    print(f"pela última busca ({_data_da_busca(gitdir)}): {a_frente} à frente, {atras} atrás")
-    print(f"não enviado: {a_frente} commit(s)")
+    print(f"Última busca no servidor ({_data_da_busca(gitdir)}): "
+          f"{atras} commit(s) do servidor ainda não chegaram aqui.")
+    print(f"Commits salvos que não foram enviados: {a_frente}.")
+    return a_frente
 
 
 def _estado_arquivos(real, gitdir):
+    """Os arquivos do ambiente que ainda não foram salvos. Devolve quantos são."""
     novos, mudados = _arquivos(gitdir, real)
-    print(f"sem salvar: {len(novos)} novo(s), {len(mudados)} mudado(s) ou apagado(s)")
+    print(f"Mudanças que ainda não foram salvas: {len(novos) + len(mudados)} "
+          f"({len(novos)} novo(s), {len(mudados)} mudado(s) ou apagado(s)).")
     nomes = [n.decode("utf-8", "replace") for n in (novos + mudados)]
     for nome in nomes[:MAX_LISTA]:
         print("  " + nome)
     if len(nomes) > MAX_LISTA:
         print(f"  mais {len(nomes) - MAX_LISTA}")
+    return len(nomes)
 
 
 def _mapa_do_ambiente(real):
@@ -251,7 +257,7 @@ def _alertas_do_ambiente(real, gitdir):
     hooks = _txt(_git_do_projeto(real, "config", "--global", "--get", "core.hooksPath"))
     if hooks:
         alertas.append(f"core.hooksPath global ligado ({hooks}): o git sem o comando roda os ganchos dali, e "
-                       "o ambiente não os vê. O salvar e o enviar forçam os do sobreposto")
+                       "o ambiente não os vê. O salvar e o enviar usam os ganchos do repositório do ambiente")
     dono = _txt(_git(gitdir, real, "config", "--get", C.CHAVE_PROJETO))
     if dono and dono != real:
         alertas.append(f"o projeto mudou de pasta: o ambiente ainda aponta para {dono}. Rode "
@@ -278,34 +284,54 @@ def _alertas_do_ambiente(real, gitdir):
     return alertas
 
 
+def _proximo_passo(sem_salvar, tem_remoto, confirmado, a_frente):
+    """A última linha do estado: o que fazer agora, na ordem do caminho até o servidor."""
+    if sem_salvar:
+        return "rode `prumo ambiente salvar` para gravar as mudanças."
+    if not tem_remoto:
+        return "crie o repositório, que o `prumo ambiente enviar` explica como, e rode `prumo ambiente remoto <URL>`."
+    if not confirmado:
+        return "confirme o servidor com `prumo ambiente remoto <URL>`."
+    if a_frente is None:
+        return "rode `prumo ambiente receber` para buscar o que está no servidor."
+    if a_frente:
+        return "rode `prumo ambiente enviar` para levar ao servidor o que está salvo."
+    return "nada a fazer, o ambiente está em dia."
+
+
 def estado(projeto):
-    """Mostra a ligação, o remoto, o que não foi salvo nem enviado, os termos e os alertas. Sai sempre 0."""
+    """Mostra a ligação, o servidor, o que não foi salvo nem enviado, os termos, os alertas e o próximo passo.
+    Sai sempre 0."""
     real = os.path.realpath(projeto)
     gitdir = S.ligado(real)
     if not gitdir:
         print("ligação: este projeto não tem ambiente")
         return C.SAIDA_FEITO
     if not _tem_head(gitdir):
-        print(f"ligação: quebrada, o sobreposto {gitdir} não existe. Rode `prumo ambiente iniciar`")
+        print(f"O ambiente deste projeto está ligado a um repositório que não existe mais ({gitdir}). "
+              "Rode `prumo ambiente iniciar` para criá-lo de novo.")
         return C.SAIDA_FEITO
-    print(f"ligação: ok, em {gitdir}")
+    print(f"ligação: ok, o ambiente deste projeto fica em {gitdir}")
     alertas = []
-    tem_remoto = _estado_remoto(real, gitdir, alertas)
-    _estado_sincronia(real, gitdir, tem_remoto)
-    _estado_arquivos(real, gitdir)
+    tem_remoto, confirmado = _estado_remoto(real, gitdir, alertas)
+    a_frente = _estado_sincronia(real, gitdir, tem_remoto)
+    sem_salvar = _estado_arquivos(real, gitdir)
     termos = V.termos_do_projeto(gitdir)
     caminho_termos = os.path.join(gitdir, C.ARQ_TERMOS)
-    print(f"termos: {len(termos)} em {caminho_termos}")
+    print(f"Termos proibidos de sair do projeto: {len(termos) or 'nenhum'} (a lista fica em {caminho_termos})")
     if not termos:
-        alertas.append(f"a lista de termos está vazia ({caminho_termos}): a varredura só acha segredo. Ponha ali "
-                       "os termos do projeto")
+        alertas.append("Antes de enviar, o prumo procura segredos e também os termos desta lista (nomes de clientes, "
+                       "sistemas ou pessoas que não podem sair do projeto). A lista está vazia: ponha um termo por "
+                       f"linha em {caminho_termos}.")
     aceitos = sorted(V.aceitos(gitdir))
-    print("aceitos em vigor:" if aceitos else "aceitos em vigor: nenhum")
+    print("Envios aceitos por você apesar do alerta:" if aceitos
+          else "Envios aceitos por você apesar do alerta: nenhum")
     for impressao in aceitos:
         print("  " + impressao)
     alertas += _alertas_do_ambiente(real, gitdir)
     for alerta in alertas:
         print("ALERTA: " + alerta)
+    print("Próximo passo: " + _proximo_passo(sem_salvar, tem_remoto, confirmado, a_frente))
     return C.SAIDA_FEITO
 
 

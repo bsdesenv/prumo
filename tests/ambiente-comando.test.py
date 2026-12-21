@@ -153,6 +153,10 @@ def caso_real():
     r = rodar_ambiente(["clonar", os.path.join(TMP, "nao-existe", "ambiente.git")], PROJ)
     conferir(f"clonar de servidor que não responde sai {C.SAIDA_SERVIDOR_FORA}",
              r.returncode == C.SAIDA_SERVIDOR_FORA)
+    r = rodar_ambiente(["--help"], PROJ)
+    conferir("ambiente --help sai 0, lista os sete subcomandos e não tem o inglês do argparse",
+             r.returncode == C.SAIDA_FEITO and all(p in r.stdout for p in ("iniciar", "clonar", "estado", "salvar", "enviar", "receber", "remoto"))
+             and "usage" not in r.stdout and "options:" not in r.stdout and "show this help" not in r.stdout)
     r = rodar_ambiente(["fazer-algo"], PROJ)
     conferir("subcomando desconhecido, no processo real, sai 2 com o uso",
              r.returncode == C.SAIDA_USO and "uso: prumo ambiente" in r.stderr)

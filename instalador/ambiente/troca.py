@@ -14,6 +14,7 @@ import re
 import sys
 
 from instalador.ambiente import sobreposto as S
+from instalador.passos_ambiente import como_criar_o_repositorio
 from instalador.ambiente import varredura as V
 from instalador.ambiente.contrato import ContratoAmbiente as C
 
@@ -236,13 +237,14 @@ def _enviar(gitdir, projeto, aceitar):
         return C.SAIDA_RECUSADO
     url = _url(gitdir, projeto, push=True)
     if not url:
-        print("recusado: o sobreposto não tem remoto; quem escolhe o remoto é o dev, com "
-              "`prumo ambiente remoto <url>` num terminal")
+        print("recusado: o ambiente ainda não tem servidor, e quem escolhe o servidor é você. Para ligar um:")
+        for linha in como_criar_o_repositorio("prumo"):
+            print(linha)
         return C.SAIDA_RECUSADO
     host = V.host_da_url(url)
     confirmado = V.host_confirmado(gitdir)
     if confirmado is None:
-        print(f"recusado: o remoto {host} não está confirmado neste sobreposto; confirme com "
+        print(f"recusado: o servidor {host} não está confirmado neste ambiente; confirme com "
               "`prumo ambiente remoto <url>` num terminal")
         return C.SAIDA_RECUSADO
     if confirmado != host:
@@ -252,7 +254,7 @@ def _enviar(gitdir, projeto, aceitar):
     base = _busca_main(gitdir, projeto, url)
     head = _head(gitdir, projeto)
     if head is None:
-        print("nada a enviar: o sobreposto ainda não tem commit")
+        print("nada a enviar: o ambiente ainda não foi salvo (rode `prumo ambiente salvar`)")
         return C.SAIDA_FEITO
     commits = V.commits_da_faixa(gitdir, base, head)
     if not commits:
@@ -264,8 +266,8 @@ def _enviar(gitdir, projeto, aceitar):
         return C.SAIDA_OUTRO_ANDOU
     fora = V.caminhos_fora_da_faixa(gitdir, base, head)
     for commit, caminho in fora:
-        print(f"recusado: {caminho} no commit {commit[:12]} não pode sair do sobreposto "
-              "(fora de prumo/caminhos, ou negado)")
+        print(f"recusado: {caminho} no commit {commit[:12]} não pode sair do ambiente "
+              "(está fora da lista de caminhos, prumo/caminhos, ou é proibido)")
     if fora:
         return C.SAIDA_RECUSADO
     achados = V.achados_da_faixa(gitdir, base, head)
