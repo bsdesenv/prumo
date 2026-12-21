@@ -4,14 +4,16 @@ separar(pendencias, destinos, runtimes, npx, remoto) devolve (contagem, passos):
 
 - contagem: as tarefas do agente por tipo, com as chaves documentos, arquivos, modulos, memoria e resto;
 - passos: o que falta ao dev, na ordem: o commit, onde fica o ambiente, a trava de commit, os modelos,
-  o npm install do OpenCode e o ambiente à parte. Sem passo, a lista vem vazia.
+  o servidor com marcador sem preencher, o npm install do OpenCode e o ambiente à parte. Sem passo, a lista
+  vem vazia.
 
 Um passo é um dicionário com titulo, comando (ou None) e sub (a lista de passos com letra), a mesma forma
 do passos_ambiente. O título diz o que fazer e por quê, em português simples; o comando sai pronto para colar.
 
 É do dev o que depende dele: o que o git pede (categoria git), a trava (trava), o modelo que ficou sem
-resposta (modelo) e o npm install do plugin do OpenCode (opencode, só com o OpenCode instalado). O resto é
-do agente. Função pura: não lê disco e não imprime.
+resposta (modelo), o servidor com marcador que nunca foi preenchido (servidor) e o npm install do plugin
+do OpenCode (opencode, só com o OpenCode instalado). O resto é do agente.
+Função pura: não lê disco e não imprime.
 """
 
 import re
@@ -97,7 +99,7 @@ def _contar(contagem, pend):
 def separar(pendencias, destinos, runtimes, npx, remoto):
     """Devolve (contagem do agente por tipo, passos do dev na ordem do módulo)."""
     contagem = {"documentos": 0, "arquivos": 0, "modulos": 0, "memoria": 0, "resto": 0}
-    commits, trava, modelos = [], [], []
+    commits, trava, modelos, servidor = [], [], [], []
     onde_fica = sem_resposta_de_trava = npm = False
     for pend in pendencias:
         categoria, onde = pend.get("categoria"), pend.get("onde") or ""
@@ -115,6 +117,8 @@ def separar(pendencias, destinos, runtimes, npx, remoto):
             _somar(trava, _da_trava(onde, comando))
         elif categoria == "modelo":
             modelos.append(texto)
+        elif categoria == "servidor":
+            _somar(servidor, _passo(texto))
         elif categoria == "opencode" and "opencode" in (runtimes or []):
             npm = True
         else:
@@ -129,6 +133,7 @@ def separar(pendencias, destinos, runtimes, npx, remoto):
         nomes = [nome for sinal, nome in ASSISTENTES if any("do %s sem" % sinal in texto for texto in modelos)]
         titulo = T_MODELOS.format(quem=" e ".join(nomes))
         passos.append(_passo(titulo + (T_SEM_RECOMENDADO if "OpenCode" in nomes else "."), npx + " instalar"))
+    passos += servidor
     if npm:
         passos.append(_passo(T_NPM, COMANDO_NPM))
     return contagem, passos + passos_ambiente.passos_do_ambiente(destinos, npx, remoto)

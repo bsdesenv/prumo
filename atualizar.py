@@ -82,6 +82,7 @@ sys.path.insert(0, KIT)  # o instalador/ é do kit, mesmo quando o script é cha
 from instalador import acoes as acoes_mod  # noqa: E402
 from instalador.ajuda import AnalisadorPt  # noqa: E402
 from instalador import copias as copias_mod  # noqa: E402
+from instalador import pendencias as pendencias_mod  # noqa: E402
 from instalador import problemas as problemas_mod  # noqa: E402
 from instalador import versao as versao_mod  # noqa: E402
 from instalador.borda.diagnostico import copiar, dentro_do_projeto, diagnosticar, fazer_backup  # noqa: E402,F401
@@ -455,6 +456,8 @@ def conferir_ambiente(a, proj, gravado, avisos, ui_mod):
                          ui_mod)
         if atr != "aplicada":
             avisos.append(atr)
+    for p in pendencias_mod.lacunas_aposentadas(fonte.ler_manifesto(fonte.KIT), proj):
+        imprimir_detalhe("  falta     ", p["texto"], ui_mod)  # o arquivo é do dev: o kit não o mexe
     precos = precos_do_projeto(proj, gravado)
     if precos:
         imprimir_detalhe("  agente    ", f"{precos['onde']}: {precos['texto']}", ui_mod)
