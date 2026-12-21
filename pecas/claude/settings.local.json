@@ -8,7 +8,6 @@
     ]
   },
   "enabledMcpjsonServers": [
-    "laravel-boost",
     "chrome-devtools-mcp",
     "context7"
   ]

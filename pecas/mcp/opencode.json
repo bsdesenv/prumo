@@ -11,11 +11,5 @@
     "auto": true,
     "prune": true,
     "reserved": 10000
-  },
-  "mcp": {
-    "laravel-boost": {
-      "type": "local",
-      "command": ["php", "<CAMINHO_ABSOLUTO_ARTISAN>", "boost:mcp", "--quiet"]
-    }
   }
 }

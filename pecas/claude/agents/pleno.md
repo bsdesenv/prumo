@@ -4,7 +4,7 @@ description: Executor pleno do <NOME DO PROJETO>. Use quando resta decisão téc
 model: <MODELO_PLENO>
 effort: high
 maxTurns: 60
-tools: Read, Edit, Write, Grep, Glob, Bash, Agent, Skill, WebFetch, mcp__laravel-boost, mcp__context7
+tools: Read, Edit, Write, Grep, Glob, Bash, Agent, Skill, WebFetch, mcp__context7
 ---
 
 <!-- Gerado por manutencao/gerar-agentes.py a partir de manutencao/agentes/. Editar a fonte, não esta cópia. -->
@@ -26,7 +26,7 @@ Não repetida aqui, porque duplicata deriva em silêncio. Ler antes de executar:
 
 Nome exato de classe, componente ou rota: derivar do código primeiro (a tabela "considere derivar do código" da skill de inventário); não bastando, ler só a referência da camada que o diff toca.
 
-Os MCPs da lista `tools:` são os do template `pecas/mcp/mcp.json`; ajustar aos MCPs que o projeto mantiver.
+Os MCPs da lista `tools:` são o `context7` e os servidores que o dev aceitou no segundo passo da instalação; ajustar aos MCPs que o projeto mantiver.
 
 ## Regras de execução
 

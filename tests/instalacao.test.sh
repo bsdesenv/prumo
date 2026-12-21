@@ -51,7 +51,7 @@ git clone -q "$KIT" "$P/prumo"
 for f in instalar.py atualizar.py maquina.json pecas/claude/settings.json; do cp "$KIT/$f" "$P/prumo/$f"; done
 rm -rf "$P/prumo/instalador"
 cp -R "$KIT/instalador" "$P/prumo/instalador"
-for d in pecas/scripts pecas/claude/hooks pecas/opencode/plugins; do rm -rf "$P/prumo/$d" && cp -R "$KIT/$d" "$P/prumo/$d"; done
+for d in pecas/scripts pecas/claude/hooks pecas/opencode/plugins pecas/mcp; do rm -rf "$P/prumo/$d" && cp -R "$KIT/$d" "$P/prumo/$d"; done
 rm -rf "$P/prumo/instalador/__pycache__"
 # O clone passa a ter o working tree do kit como commit: a instalação recusa kit sujo em peça do
 # manifesto, e o que este harness copia é a versão que ele quer testar.
@@ -98,7 +98,14 @@ for f in "$A"/.claude/agents/*.md "$A"/.opencode/agents/*.md "$A/opencode.json";
 done
 sed -i.bak 's#"__COMANDOS_DE_VERIFICACAO__"#"Bash(php artisan test:*)"#; s#__FRONT_BUILD_DIRS__#frontend/dist#g' "$A/.claude/settings.json" \
   && rm "$A/.claude/settings.json.bak"
-sed -i.bak "s#<CAMINHO_ABSOLUTO_ARTISAN>#$A/artisan#g" "$A/.mcp.json" && rm "$A/.mcp.json.bak"
+# D19: o projeto de teste é Laravel (tem artisan), e a instalação não leva servidor de stack: o .mcp.json
+# tem só os dois servidores gerais, e o opencode.json não tem o bloco mcp.
+[ -f "$A/artisan" ] && [ -f "$A/composer.json" ]
+conferir "o projeto de teste tem artisan e composer.json (D19)" 0 $?
+conferir ".mcp.json instalado leva só os servidores gerais (D19)" "chrome-devtools-mcp,context7" \
+  "$(python3 -c 'import json,sys; print(",".join(sorted(json.load(open(sys.argv[1]))["mcpServers"])))' "$A/.mcp.json")"
+conferir "opencode.json instalado não tem o bloco mcp (D19)" "False" \
+  "$(python3 -c 'import json,sys; print("mcp" in json.load(open(sys.argv[1])))' "$A/opencode.json")"
 
 # 1. As instâncias que a instalação tem de produzir: a lista é deste harness, não do roteiro.
 for i in .claude/skills/spec-analyze/SKILL.md spec/_fontes/feature.md spec/_fontes/backup.sh \

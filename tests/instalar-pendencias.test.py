@@ -52,7 +52,7 @@ MANIFESTO = {
         {"origem": "oc.md", "destino": ".opencode/agents/pleno.md", "sinal": "opencode",
          "lacunas": ["<MODELO>"]},
         {"origem": "oc2.json", "destino": "opencode.json", "sinal": "opencode",
-         "lacunas": ["<CAMINHO_ABSOLUTO_ARTISAN>", "<MODELO_PRINCIPAL>", "<MODELO_LEVE>"]},
+         "lacunas": ["<CAMINHO_DO_SERVIDOR>", "<MODELO_PRINCIPAL>", "<MODELO_LEVE>"]},
         {"origem": "v.sh", "destino": "spec/_fontes/verificar-x.sh", "sinal": "spec",
          "opcional": "verificar-x", "lacunas": ["<ext>"]},
     ],

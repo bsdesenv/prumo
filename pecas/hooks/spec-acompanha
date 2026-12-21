@@ -40,15 +40,8 @@ set -u
 # commit de release) fica de fora de proposito: entrar aqui barraria todo release.
 GATILHOS=(
   # Preenchido pelo COMO-REPLICAR, passo 1, com os caminhos reais deste projeto.
-  # Exemplos de forma (apagar e substituir):
-  #   "app/Models/|spec/produto.md|entidades|A"
-  #   "database/migrations/|spec/produto.md|entidades, colunas e schema|A"
-  #   "app/Http/Controllers/|spec/produto.md|mapa de modulos|A"
-  #   "app/Policies/|spec/regras.md spec/produto.md|perfis e camadas de autorizacao|*"
-  #   "app/Http/Middleware/|spec/regras.md spec/produto.md|camadas de autorizacao|*"
-  #   "routes/|spec/produto.md|mapa de modulos e endpoints|*"
-  #   "composer.json|spec/produto.md|dependencia|*"
-  #   "src/router/routes.js|spec/produto.md|mapa de telas e perfis|*"
+  # Forma (apagar e substituir), com marcadores: "<pasta>/|<doc da spec>|<o que o doc cobre>|<A ou *>"
+  #   "<pasta dos models>/|spec/produto.md|entidades|A"
 )
 
 # Tamanho minimo do motivo do trailer: "ok" ou "x" nao e motivo.
