@@ -531,7 +531,7 @@ justificativa: 19 tarefas; a medida, os passos do ambiente à parte, a ajuda, o 
 - executor: pleno
 - decidir: portabilidade: o texto da ajuda e a mensagem de erro do parser sem depender das frases do argparse, que mudam entre o Python 3.8 (optional arguments) e o 3.12 (options)
 
-### T-2503 — Os passos do dev [pendente]
+### T-2503 — Os passos do dev [concluida]
 - refs: AC-2501, AC-2503
 - depende: T-2501
 - escreve: instalador/passos.py, tests/instalar-passos.test.py
@@ -580,7 +580,7 @@ justificativa: 19 tarefas; a medida, os passos do ambiente à parte, a ajuda, o 
 - executor: pleno
 - decidir: pergunta: o Resumo sabe que o Recomendado foi usado pelo args["recomendado"] e pela marca que o _tela deixa nas respostas | pela comparação dos valores com RECOMENDADO_MODELO e RECOMENDADO_GIT
 
-### T-2507 — O ambiente em linguagem simples [pendente]
+### T-2507 — O ambiente em linguagem simples [concluida]
 - refs: AC-2506, AC-2508, AC-2513
 - depende: T-2501
 - motivo_depende: o enviar sem servidor imprime o texto de como criar o repositório que a T-2501 escreve, de uma função só
@@ -667,7 +667,7 @@ justificativa: 19 tarefas; a medida, os passos do ambiente à parte, a ajuda, o 
 - verifica: python3 tests/atualizar.test.py && python3 tests/atualizar-caracterizacao.test.py && python3 tests/remover.test.py && python3 tests/problemas.test.py && node bin/prumo.test.mjs && python3 tests/instalar-ajuda.test.py
 - executor: mecanico
 
-### T-2514 — O kit sem stack [pendente]
+### T-2514 — O kit sem stack [concluida]
 - refs: AC-2514
 - depende: T-2512
 - escreve: pecas/mcp/mcp.json, pecas/mcp/opencode.json, manutencao/agentes/frontmatter/claude/pleno.yml, manutencao/agentes/pleno.md, pecas/claude/agents/pleno.md, pecas/claude/settings.local.json, maquina.json, COMO-REPLICAR.md, ATUALIZAR.md, pecas/spec/analyze/SKILL.md, pecas/hooks/spec-acompanha, pecas/scripts/verificar-entrega.sh, tests/instalacao.test.sh, tests/instalar-pendencias.test.py, tests/modelos.test.py
