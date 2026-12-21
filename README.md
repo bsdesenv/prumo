@@ -75,8 +75,7 @@ regras velhas.
 - **Sistema:** Linux, macOS ou WSL2 no Windows
 - **Ferramentas:** git, bash, `python3` 3.8+ e Node 22+
 - **Agente:** [Claude Code](https://code.claude.com) 2.1.295+ ou [OpenCode](https://opencode.ai) 1.x
-- **Projeto:** nasceu em Laravel + Quasar; em Node, TypeScript ou outro stack, a instalação ajusta o
-  prumo ao seu projeto
+- **Projeto:** serve a qualquer stack: no segundo passo da instalação, o agente propõe o que a sua stack pede.
 
 O instalador confere o Node, o Python e o git antes de perguntar, e diz o que falta.
 
@@ -221,13 +220,14 @@ e mostra onde cortar.
 </details>
 
 <details>
-<summary>Meu projeto não é Laravel + Quasar. Serve?</summary>
+<summary>O prumo serve para a minha stack?</summary>
 <br>
-Serve. O prumo nasceu e foi testado em Laravel + Quasar, mas não depende deles. Na instalação, o
-agente lê o seu projeto, seja Node, TypeScript ou outro stack, confere com você o que achou e ajusta o
-prumo a ele: os caminhos, os comandos de teste e de lint e o jeito de escrever código da casa. Uma
-parte ainda só conhece o Laravel: a trava reconhece os comandos de banco do <code>artisan</code>, mas
-não os de um ORM de Node. O detalhe de cada stack está na
+O prumo serve a qualquer stack: ele não depende de uma linguagem nem de um framework.
+No segundo passo da instalação, o agente lê o seu projeto e propõe o que a sua stack pede.
+Ele propõe os caminhos, os comandos de teste e de lint, as convenções e os servidores MCP, um de cada vez.
+Servidor MCP roda um programa na sua máquina, e por isso o agente só grava o que você aceitar.
+A trava de comandos ainda traz os que apagam o banco no Laravel, e não os de outras stacks.
+O detalhe de cada stack está na
 <a href="docs/DOCUMENTACAO.md#1-o-que-é-o-prumo">documentação técnica</a>.
 </details>
 
