@@ -569,7 +569,7 @@ justificativa: 22 tarefas; a medida, os passos do ambiente à parte, a ajuda, o 
 - executor: pleno
 - decidir: pergunta: o pipe imprime o mesmo desenho do fio, sem o ◇ e o │ | imprime só as linhas do texto, com o número e a letra do passo como único recuo
 
-### T-2506 — O fio do instalar usa o fim e fala português [em-andamento]
+### T-2506 — O fio do instalar usa o fim e fala português [concluida]
 - refs: AC-2500, AC-2502, AC-2503, AC-2505, AC-2506, AC-2507, AC-2509
 - depende: T-2502, T-2504, T-2505
 - motivo_depende: a linha do OpenCode do Resumo repete a que a prévia do Recomendado (T-2504) escreve, e os dois jogos de texto têm de bater
@@ -755,7 +755,7 @@ justificativa: 22 tarefas; a medida, os passos do ambiente à parte, a ajuda, o 
 - verifica: python3 tests/escolhas.test.py && python3 tests/atualizar-ambiente.test.py && python3 tests/atualizar-sem-escrita.test.py && python3 tests/remocao.test.py && python3 tests/remocao-sobras.test.py && python3 tests/remover.test.py && ! git grep -nE '(print|return f?"|imprimir[a-z_]*\().{0,100}sobreposto' -- instalador && ! (git grep -nE '"([^"]*[^_a-z])?sobreposto([^_a-z(][^"]*)?"' -- instalador | grep -vE ':[0-9]+:\s*(#|""")')
 - executor: mecanico
 
-### T-2521 — Os três testes que congelam o fim e a ajuda antigos [pendente]
+### T-2521 — Os três testes que congelam o fim e a ajuda antigos [em-andamento]
 - refs: AC-2500, AC-2507
 - depende: T-2502, T-2504, T-2505
 - motivo_depende: os três testes são das tarefas que os escreveram (a T-2504 o `tests/instalar.test.py`, a T-2502 o `tests/instalar-ajuda.test.py`), e o fim novo que eles passam a pedir é o da T-2505; as três estão concluídas
@@ -815,6 +815,7 @@ No fim da fase:
 - **fechado: C-211226-0741-201226-instalador-sem-duvida · 21/12/2026:** @605c0ca
 - **fechado: C-211226-0742-201226-instalador-sem-duvida · 21/12/2026:** @605c0ca
 - **fechado: C-211226-0743-201226-instalador-sem-duvida · 21/12/2026:** @605c0ca
+- **C-211226-0838-201226-instalador-sem-duvida → 201226-instalador-sem-duvida:** @78ca886 MONTAGEM nova: a linha `(a lista inteira, sem escrever nada: <comando>)` do `instalador/tela/fim.py:69` (o LISTA_INTEIRA de :15, da T-2505) passa de 80 colunas em pipe (89 com o caminho do kit no clone), e o `tests/instalar.test.py:519-521` ("em pipe, nenhuma linha passa de 80 colunas") a barra; o `verifica` da T-2521 não fecha sem mudar o `fim.py`, fora do `escreve` dela; o comando vai a uma linha à parte, como no "Falta você", com o `tests/instalar-fim.test.py`, que confere o fim.
 
 ## Execução
 
@@ -822,7 +823,7 @@ No fim da fase:
 - Etapa 1 (20/12/2026): T-2500 (0183aa1), T-2501 (f323bc5), T-2502 (cb7c9e4), T-2504 (c96900d) e T-2512 (9492fc1). Portão antes dos commits: `sh testar.sh` deu `testar: 135 harnesses verdes em 305s`, saída 0. A medição contra o 86a1eac dá 6 telas no A1, 3 linhas em inglês no C4, 36 pendências no B1 e 39 linhas com termo sem explicação nos 11 cenários (a contagem definitiva; a provisória era 36).
 - Etapa 2 (21/12/2026): T-2503 (033384d), T-2507 (9708ff3) e T-2514 (aeabf6a). Portão: `sh testar.sh` deu `testar: 136 harnesses verdes em 321s`, saída 0.
 - Etapa 3 (21/12/2026): T-2505 (68896ba), T-2516 (af7e0da), T-2518 (fb40bef) e T-2513 (4d0f2f2). Portão: `sh testar.sh` deu `testar: 138 harnesses verdes em 335s`, saída 0. Uma rodada anterior, antes do commit da T-2513, deu `137 verdes, falharam: tests/versao.test.py`: o teste congelava o `usage: prumo atualizar` e estava fora do escreve dela (erro de montagem `escreve-sem-o-teste`), e a emenda 1 (E1) o pôs no escreve e no verifica da T-2513.
-- Etapa 4 (21/12/2026): T-2519 (5bf079d). Portão com o diff da T-2506 na árvore: `sh testar.sh` deu `testar: 133 verdes, falharam: tests/atualizar-sem-escrita.test.py tests/instalar-ajuda.test.py tests/instalar-cli.test.py tests/instalar.test.py tests/modelos-coerencia.test.py`, saída 1; todas são da T-2506. Três testes fora do escreve dela congelam o que ela troca (erro de montagem `escreve-sem-o-teste`): o `tests/instalar.test.py:511-521`, `:554` e `:653` (a contagem "peças do kit: N arquivo(s) aplicados", os caminhos da memória no resumo e o "Instalação concluída" do fim antigo), o `tests/instalar-ajuda.test.py` (chama `instalar.montar_parser`, que sai para o `ajuda.py`) e o `tests/modelos-coerencia.test.py:110` (lê a ajuda do `--recomendado` no `instalar.py`). O `tests/atualizar-sem-escrita.test.py` cai só com o diff fora do commit (o clone do HEAD leva o `instalar.py` velho com o `instalador/` novo), e o `tests/instalar-cli.test.py` (2 falhas) está no escreve. A T-2506 fica em andamento, com o diff na árvore; a emenda 2 (E9) pôs os três testes na T-2521, e o portão da etapa roda com as duas commitadas.
+- Etapa 4 (21/12/2026): T-2519 (5bf079d) e T-2506 (78ca886); depois do commit da T-2506, o `tests/atualizar-sem-escrita.test.py` sai 0. A T-2521 fica em andamento, com o diff na árvore: o `tests/instalar-ajuda.test.py` e o `tests/modelos-coerencia.test.py` saem 0, e o `tests/instalar.test.py` tem 1 falha de 89, a linha da lista inteira do `fim.py:69` com mais de 80 colunas, fora do `escreve` dela (caso C-211226-0838). Portão com o diff da T-2521 na árvore: `sh testar.sh` deu `testar: 137 verdes, falharam: tests/instalar.test.py`, saída 1, em 445 s.
 
 ## Conferência
 
