@@ -595,7 +595,7 @@ justificativa: 23 tarefas; a medida, os passos do ambiente à parte, a ajuda, o 
 - verifica: python3 tests/ambiente-local.test.py && python3 tests/ambiente-troca.test.py && python3 tests/ambiente-clonar.test.py && python3 tests/ambiente-sobreposto.test.py && python3 tests/ambiente-comando.test.py && node bin/prumo.test.mjs && python3 tests/doc-comandos.test.py && python3 tests/raiz.test.py
 - executor: mecanico
 
-### T-2508 — O portão da experiência [pendente]
+### T-2508 — O portão da experiência [em-andamento]
 - refs: AC-2500, AC-2501, AC-2502, AC-2503, AC-2504, AC-2506, AC-2509, AC-2510, AC-2513
 - depende: T-2500, T-2504, T-2506, T-2507, T-2513, T-2519
 - motivo_depende: o portão mede o que as seis tarefas entregam (as telas do Recomendado, o fim, as mensagens do ambiente, as ajudas e o título do passo dos modelos) e sai vermelho se uma faltar
@@ -681,7 +681,7 @@ justificativa: 23 tarefas; a medida, os passos do ambiente à parte, a ajuda, o 
 - verifica: python3 manutencao/gerar-agentes.py --verificar && python3 tests/agentes.test.py && sh tests/instalacao.test.sh && python3 tests/instalar-pendencias.test.py && python3 tests/modelos.test.py && sh tests/roteiro.test.sh && python3 tests/manifesto.test.py && python3 tests/skill-spec.test.py && python3 tests/instalar-copias.test.py && ! git grep -niE 'laravel|artisan|boost' -- pecas/mcp pecas/claude/agents pecas/claude/settings.local.json manutencao/agentes pecas/spec pecas/hooks COMO-REPLICAR.md ATUALIZAR.md
 - executor: mecanico
 
-### T-2515 — O projeto antigo que guardou o marcador recebe o aviso [pendente]
+### T-2515 — O projeto antigo que guardou o marcador recebe o aviso [concluida]
 - refs: AC-2516
 - depende: T-2503, T-2513, T-2514, T-2519
 - motivo_depende: o passo entra no `passos.py` que a T-2503 escreve e a T-2519 acerta (as duas não o escrevem ao mesmo tempo), o `atualizar.py` é também da T-2513, e o marcador só sai da lista de lacunas depois da T-2514
@@ -744,7 +744,7 @@ justificativa: 23 tarefas; a medida, os passos do ambiente à parte, a ajuda, o 
 - executor: pleno
 - decidir: pergunta: o título do passo dos modelos nomeia o assistente de cada modelo que falta e explica o OpenCode só quando ele entra | o título fica genérico, sem nomear o assistente, e a explicação do OpenCode vai numa linha de apoio do passo
 
-### T-2520 — As outras mensagens que ainda dizem "sobreposto" [pendente]
+### T-2520 — As outras mensagens que ainda dizem "sobreposto" [concluida]
 - refs: AC-2506
 - depende: T-2519
 - motivo_depende: o `verifica` varre o `instalador/` inteiro atrás da palavra e só passa depois que a T-2519 tira as três recusas da varredura
@@ -831,6 +831,7 @@ No fim da fase:
 - **fechado: C-211226-0743-201226-instalador-sem-duvida · 21/12/2026:** @605c0ca
 - **C-211226-0838-201226-instalador-sem-duvida → 201226-instalador-sem-duvida:** @78ca886 MONTAGEM nova: a linha `(a lista inteira, sem escrever nada: <comando>)` do `instalador/tela/fim.py:69` (o LISTA_INTEIRA de :15, da T-2505) passa de 80 colunas em pipe (89 com o caminho do kit no clone), e o `tests/instalar.test.py:519-521` ("em pipe, nenhuma linha passa de 80 colunas") a barra; o `verifica` da T-2521 não fecha sem mudar o `fim.py`, fora do `escreve` dela; o comando vai a uma linha à parte, como no "Falta você", com o `tests/instalar-fim.test.py`, que confere o fim. A emenda 3 (E10) põe o `fim.py` e o `tests/instalar-fim.test.py` na T-2521 e o fecha: fechado pela emenda 3 (E10), sem hash, porque o commit não cita o próprio.
 - **C-211226-0855-201226-instalador-sem-duvida → 201226-instalador-sem-duvida:** @8b11765 MONTAGEM escreve-sem-o-teste: achado pela conferência de antemão da emenda 3 (E11): o `tests/instalar-saida.test.py:243`, `:283`, `:459`, `:506`, `:555` e `:600` congelam a linha `(a lista inteira, sem escrever nada: <comando>)` que a T-2521 troca no `fim.py`, e o teste é da T-2506, fora do `escreve` da T-2521 (que já está nos 5 caminhos do pleno); a emenda 3 (E10) cria a T-2522 e fecha o caso: fechado pela emenda 3 (E10), sem hash, porque o commit não cita o próprio.
+- **C-211226-1259-201226-instalador-sem-duvida → 201226-instalador-sem-duvida:** @4afdc31 MONTAGEM nova: o portão da T-2508 (`tests/instalar-linguagem.test.py`, sem commit, na árvore) dá `112/118 provas ok; falharam: 6`, saída 1, em 16 s: dois achados fora do `escreve` dela, nos três jogos de runtimes. (1) O C1 (`ambiente estado`) imprime "ALERTA: Antes de enviar, o prumo procura segredos e também os termos desta lista (nomes de clientes, sistemas ou pessoas que não podem sair do projeto)." (26 palavras com o rótulo ALERTA), a frase que a D10 fixa ao pé da letra (`instalador/ambiente/local.py:323`, da T-2507, concluída), contra a medida do AC-2506 (até 25 palavras). (2) O C4 (`instalar --help`) mostra o termo "docblock" sem explicação (`tests/instalar-auditoria/termos.txt:20`), que vem da descrição de um opcional em `maquina.json:689` ("só onde o código tem docblock e //"), linha que nenhuma tarefa escreve. A T-2508 parou sem commit; corrigir a D10 ou a medida, e dar dono à linha do `maquina.json`, é da sessão.
 
 ## Execução
 
@@ -839,6 +840,7 @@ No fim da fase:
 - Etapa 2 (21/12/2026): T-2503 (033384d), T-2507 (9708ff3) e T-2514 (aeabf6a). Portão: `sh testar.sh` deu `testar: 136 harnesses verdes em 321s`, saída 0.
 - Etapa 3 (21/12/2026): T-2505 (68896ba), T-2516 (af7e0da), T-2518 (fb40bef) e T-2513 (4d0f2f2). Portão: `sh testar.sh` deu `testar: 138 harnesses verdes em 335s`, saída 0. Uma rodada anterior, antes do commit da T-2513, deu `137 verdes, falharam: tests/versao.test.py`: o teste congelava o `usage: prumo atualizar` e estava fora do escreve dela (erro de montagem `escreve-sem-o-teste`), e a emenda 1 (E1) o pôs no escreve e no verifica da T-2513.
 - Etapa 4 (21/12/2026): T-2519 (5bf079d) e T-2506 (78ca886); depois do commit da T-2506, o `tests/atualizar-sem-escrita.test.py` sai 0. A T-2521 fica em andamento, com o diff na árvore: o `tests/instalar-ajuda.test.py` e o `tests/modelos-coerencia.test.py` saem 0, e o `tests/instalar.test.py` tem 1 falha de 89, a linha da lista inteira do `fim.py:69` com mais de 80 colunas, fora do `escreve` dela (caso C-211226-0838). Uma rodada do portão com o diff da T-2521 na árvore deu `testar: 137 verdes, falharam: tests/instalar.test.py`, saída 1, em 445 s. A emenda 3 pôs o `fim.py` e o `tests/instalar-fim.test.py` na T-2521, que passou a pleno, e criou a T-2522 para o `tests/instalar-saida.test.py`. A etapa fecha com a T-2521 (fb35c77) e a T-2522 (f1f7c6f), que roda aqui, logo depois da T-2521: o validador a lista na etapa 5 só pela ordem do `depende`, e o portão da etapa 4 só fica verde com ela. Portão com as três commitadas (T-2506, T-2521 e T-2522): `sh testar.sh` deu `testar: 138 harnesses verdes em 461s`, saída 0. A etapa 5 fica com a T-2508, a T-2515 e a T-2520.
+- Etapa 5 (21/12/2026, parada na T-2508): T-2520 (95c3834) e T-2515 (4afdc31, e 0de1597: o aviso do `atualizar` saía com o rótulo "falta", que o `tests/atualizacao-pacote.test.sh` lê como peça faltando, e passou ao rótulo "servidor"). A T-2508 fica em andamento, com o `tests/instalar-linguagem.test.py` na árvore, sem commit: `112/118 provas ok; falharam: 6`, saída 1, em 16 s, por dois achados fora do `escreve` dela (caso C-211226-1259). Portão com a T-2520 e a T-2515 commitadas e o teste da T-2508 na árvore: `sh testar.sh` deu `testar: 138 verdes, falharam: tests/instalar-linguagem.test.py`, saída 1, em 324 s; uma rodada anterior, antes do 0de1597, deu também `tests/atualizacao-pacote.test.sh` vermelho.
 
 ## Conferência
 
