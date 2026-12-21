@@ -7,8 +7,8 @@ O kit tem repositório **próprio**, `github.com/bsdesenv/prumo`, com histórico
 versão. Mora fora do repositório de qualquer projeto, e cada projeto recebe só o resultado da
 instalação: é o que impede o material do kit de entrar no commit de quem o usa.
 
-É calibrado para Laravel + Quasar, e é neles que cada peça foi provada. Em outros stacks pode não
-haver suporte.
+O prumo serve a qualquer stack: ele não depende de uma linguagem nem de um framework.
+A trava de comandos ainda traz os que apagam o banco no Laravel, e não os de outras stacks.
 
 ## A regra que sustenta o kit
 
