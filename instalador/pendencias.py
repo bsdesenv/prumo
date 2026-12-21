@@ -17,6 +17,8 @@ Como cada pendencia sai do estado:
   (o atualizar cobra o mesmo, por precos_pendente).
 - lacuna de modelo (<MODELO_PRINCIPAL>, <MODELO_LEVE>, <MODELO_PLENO>): uma pendencia por papel e runtime, com o comando do instalar que responde e
   grava; quem grava e o instalador, nunca a IA.
+- servidor: o marcador que uma versao velha do kit instalou e ainda esta no .mcp.json ou no opencode.json do
+  projeto (chave lacunas_aposentadas do manifesto); e passo do dev, o kit nao mexe no arquivo.
 """
 import glob
 import json
@@ -115,6 +117,26 @@ def _lacuna(inst, ctx, copias):
     return f"{destino}:{primeira}", achados
 
 
+def lacunas_aposentadas(manifesto, proj):
+    """Uma pendência (categoria servidor) por arquivo do projeto que ainda traz um marcador que uma versão
+    velha do kit instalou. A chave lacunas_aposentadas do manifesto guarda o marcador, os arquivos onde
+    procurá-lo, o nome da entrada e a frase (com {destino}, {entrada} e {marcador}). O kit não mexe no arquivo:
+    quem decide é o dev. A entrada malformada não conta, e o arquivo ilegível ou sem o marcador fica de fora."""
+    declaradas = (manifesto or {}).get("lacunas_aposentadas")
+    out = []
+    for dado in declaradas if isinstance(declaradas, list) else []:
+        if not isinstance(dado, dict) or not all(isinstance(dado.get(k), str) for k in ("marcador", "entrada", "frase")) \
+                or not isinstance(dado.get("arquivos"), list):
+            continue
+        for destino in dado["arquivos"]:
+            texto = _ler(os.path.join(proj, destino)) if isinstance(destino, str) else None
+            if texto is not None and dado["marcador"] in texto:
+                out.append({"categoria": "servidor", "onde": destino,
+                            "texto": dado["frase"].format(destino=destino, entrada=dado["entrada"],
+                                                          marcador=dado["marcador"])})
+    return out
+
+
 def deduzir(ctx, acoes):
     proj, mem, man = ctx["proj"], ctx["mem"], ctx["manifesto"]
     valor = ctx["respostas"]["valor"]
@@ -167,6 +189,8 @@ def deduzir(ctx, acoes):
     for (sinal, papel), onde in modelo_pendente.items():
         add("modelo", onde, "modelo %s do %s sem resposta: rode %s instalar --etapa modelos "
                        "--modelo %s:%s=ID" % (papel, sinal, problemas_mod.NPX, sinal, papel))
+
+    out.extend(lacunas_aposentadas(man, proj))
 
     for chave in man.get("opcionais", {}):
         if origem.get(OPC + chave) == "pendente":

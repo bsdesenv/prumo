@@ -5,13 +5,16 @@ Kit e projeto falsos em pasta temporaria; deduzir() so le. Sai 1 se alguma prova
 import importlib.util
 import json
 import os
+import re
 import shutil
+import subprocess
 import sys
 import tempfile
 
 ORIGEM = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 sys.path.insert(0, ORIGEM)
 from instalador import pendencias  # noqa: E402
+from instalador import passos  # noqa: E402
 
 falhas = []
 total = [0]
@@ -317,6 +320,132 @@ conferir("a copia do verificar-template, preenchida, nao ganha pendencia pelo co
 escrever(os.path.join(PROJ, "spec/_fontes/verificar-inventario.sh"),
          copia_do_projeto("pecas/scripts/verificar-inventario.sh", INV["lacunas"]))
 conferir("lacuna da skill preenchida: as duas copias somem da lista", deduzir(SO_BASE, manifesto=SO) == [])
+
+# lacunas_aposentadas: o marcador que uma versao velha instalou e nunca foi preenchido. O manifesto aqui
+# e o real: o dado mora na chave dele, e o codigo so le a chave.
+MARCADOR = "<CAMINHO_ABSOLUTO_ARTISAN>"
+FRASE = ("O `%s` ainda tem o servidor `laravel-boost` com o marcador `" + MARCADOR + "`, que nunca foi "
+         "preenchido: apague a entrada ou ponha o caminho certo.")
+DADO = REAL.get("lacunas_aposentadas")
+conferir("o maquina.json tem a chave lacunas_aposentadas, com uma entrada",
+         isinstance(DADO, list) and len(DADO) == 1)
+ENTRADA = DADO[0] if isinstance(DADO, list) and DADO else {}
+conferir("a entrada guarda o marcador, os arquivos, o nome da entrada e a frase com {destino}",
+         ENTRADA.get("marcador") == MARCADOR and ENTRADA.get("arquivos") == [".mcp.json", "opencode.json"]
+         and ENTRADA.get("entrada") == "laravel-boost" and "{destino}" in ENTRADA.get("frase", ""))
+sem_chave = {k: v for k, v in REAL.items() if k != "lacunas_aposentadas"}
+with open(os.path.join(ORIGEM, "maquina.json"), encoding="utf-8") as f:
+    fora_da_chave = json.dumps(sem_chave, ensure_ascii=False).lower()
+conferir("fora dessa chave, o maquina.json nao cita o nome do servidor nem do artisan",
+         "laravel" not in fora_da_chave and "artisan" not in fora_da_chave)
+pecas_do_instalador = [os.path.join(raiz, a) for raiz, _, arqs in os.walk(os.path.join(ORIGEM, "instalador"))
+                       for a in arqs if a.endswith(".py")] + [os.path.join(ORIGEM, "instalar.py"),
+                                                              os.path.join(ORIGEM, "atualizar.py")]
+conferir("nenhum arquivo do instalador cita o nome: ele so vem do dado",
+         not [p for p in pecas_do_instalador
+              if re.search("laravel|artisan", open(p, encoding="utf-8").read(), re.IGNORECASE)])
+conferir("o kit nao entrega mais o marcador: nenhuma origem do mcp o traz",
+         not any(MARCADOR in lido(o) for o in ("pecas/mcp/mcp.json", "pecas/mcp/opencode.json")))
+
+COM_MARCADOR = '{"mcpServers": {"laravel-boost": {"command": "php", "args": ["%s", "boost:mcp"]}}}\n' % MARCADOR
+PREENCHIDO = COM_MARCADOR.replace(MARCADOR, "/srv/app/artisan")
+com_real = {"lacunas_aposentadas": DADO}
+
+
+def servidor(manifesto=None):
+    return com(deduzir(manifesto=manifesto or com_real), "servidor")
+
+
+for arquivo in ENTRADA.get("arquivos", []):
+    novo()
+    escrever(os.path.join(PROJ, arquivo), COM_MARCADOR)
+    antes = open(os.path.join(PROJ, arquivo), "rb").read()
+    r = servidor()
+    conferir(f"{arquivo} com o marcador: uma pendencia do servidor, com a frase exata",
+             len(r) == 1 and r[0]["onde"] == arquivo and r[0]["texto"] == FRASE % arquivo)
+    conferir(f"{arquivo}: a frase tem 25 palavras ou menos",
+             len(r[0]["texto"].replace("`", "").split()) <= 25)
+    contagem, lista = passos.separar(r, {}, ["claude", "opencode"], "npx x", None)
+    conferir(f"{arquivo}: o 'Falta voce' ganha um passo com a frase, sem comando, e nada vai ao agente",
+             [p["titulo"] for p in lista] == [FRASE % arquivo] and lista[0]["comando"] is None
+             and sum(contagem.values()) == 0)
+    conferir(f"{arquivo}: o kit nao mexe no arquivo (igual antes e depois)",
+             open(os.path.join(PROJ, arquivo), "rb").read() == antes)
+    escrever(os.path.join(PROJ, arquivo), PREENCHIDO)
+    conferir(f"{arquivo} com o servidor preenchido: nada", servidor() == [])
+    # mutacao: o teste nao passa no vazio
+    escrever(os.path.join(PROJ, arquivo), COM_MARCADOR)
+    conferir(f"mutacao: sem a chave no manifesto, o passo de {arquivo} some",
+             servidor({"opcionais": {}}) == []
+             and passos.separar(servidor({"opcionais": {}}), {}, [], "npx x",
+                                None)[1] == [])
+    outra = [dict(ENTRADA, marcador="<OUTRO>")]
+    conferir(f"mutacao: com outro marcador no dado, {arquivo} nao recebe nada",
+             servidor({"lacunas_aposentadas": outra}) == [])
+    conferir(f"mutacao: a entrada malformada nao quebra e nao avisa",
+             servidor({"lacunas_aposentadas": [{"marcador": MARCADOR}, "x", None]}) == []
+             and servidor({"lacunas_aposentadas": "x"}) == [])
+novo()
+conferir("projeto sem o .mcp.json nem o opencode.json: nada", servidor() == [])
+escrever(os.path.join(PROJ, ".mcp.json"), COM_MARCADOR)
+escrever(os.path.join(PROJ, "opencode.json"), COM_MARCADOR)
+conferir("os dois runtimes com o marcador: um passo por arquivo, o .mcp.json primeiro",
+         [p["onde"] for p in servidor()] == [".mcp.json", "opencode.json"])
+conferir("o deduzir do manifesto real tambem traz a pendencia (um codigo so)",
+         len(com(deduzir(manifesto=REAL), "servidor")) == 2)
+
+
+# de ponta a ponta: o instalar e o atualizar de verdade, num projeto que ficou com o marcador
+def rodar(env, *comando):
+    return subprocess.run([sys.executable, *comando], env=env, capture_output=True, text=True,
+                          cwd=env["HOME"], stdin=subprocess.DEVNULL)
+
+
+E2E = os.path.join(TMP, "e2e")
+HOME_E2E = os.path.join(E2E, "home")
+os.makedirs(HOME_E2E)
+CFG = os.path.join(E2E, "gitconfig")
+open(CFG, "w").close()
+ENV = {**os.environ, "HOME": HOME_E2E, "GIT_CONFIG_GLOBAL": CFG, "GIT_CONFIG_NOSYSTEM": "1", "PRUMO_SEM_DETECCAO": "1"}
+for var in ("PRUMO_SO_PADROES", "GITHUB_ACTIONS", "GITHUB_EVENT_NAME", "NO_COLOR"):
+    ENV.pop(var, None)
+PROJ_E2E = os.path.join(E2E, "proj")
+os.makedirs(PROJ_E2E)
+subprocess.run(["git", "init", "-q", PROJ_E2E], env=ENV, check=True, capture_output=True)
+ARGS_INSTALAR = ["--projeto", PROJ_E2E, "--runtimes", "claude,opencode", "--ignorar", "nao", "--versionar",
+                 "nenhum", "--trava", "nao", "--sem-perguntas"]
+primeira = rodar(ENV, os.path.join(ORIGEM, "instalar.py"), *ARGS_INSTALAR)
+conferir("o preparo do projeto de ponta a ponta instalou", primeira.returncode == 0)
+
+
+def uma_linha(texto):
+    return " ".join(texto.split())
+
+
+limpo = uma_linha(rodar(ENV, os.path.join(ORIGEM, "atualizar.py"), "--projeto", PROJ_E2E).stdout
+                  + rodar(ENV, os.path.join(ORIGEM, "instalar.py"), *ARGS_INSTALAR).stdout)
+conferir("projeto novo, sem marcador: nem o atualizar nem o instalar falam do servidor",
+         MARCADOR not in limpo and "nunca foi preenchido" not in limpo)
+escrever(os.path.join(PROJ_E2E, ".mcp.json"), COM_MARCADOR)
+escrever(os.path.join(PROJ_E2E, "opencode.json"), COM_MARCADOR)
+antes = {a: open(os.path.join(PROJ_E2E, a), "rb").read() for a in (".mcp.json", "opencode.json")}
+saida_atualizar = uma_linha(rodar(ENV, os.path.join(ORIGEM, "atualizar.py"), "--projeto", PROJ_E2E).stdout)
+saida_aplicar = uma_linha(rodar(ENV, os.path.join(ORIGEM, "atualizar.py"), "--projeto", PROJ_E2E, "--aplicar").stdout)
+saida_instalar = uma_linha(rodar(ENV, os.path.join(ORIGEM, "instalar.py"), *ARGS_INSTALAR).stdout)
+for arquivo in (".mcp.json", "opencode.json"):
+    frase = FRASE % arquivo
+    conferir(f"o atualizar (diagnostico) diz a frase do {arquivo}", frase in saida_atualizar)
+    conferir(f"o atualizar --aplicar diz a frase do {arquivo}", frase in saida_aplicar)
+    conferir(f"o 'Falta voce' do instalar traz a frase do {arquivo}",
+             frase in saida_instalar.split("Falta você", 1)[-1])
+conferir("depois do instalar e do atualizar --aplicar, os dois arquivos ficam como estavam",
+         all(open(os.path.join(PROJ_E2E, a), "rb").read() == b for a, b in antes.items()))
+for arquivo in (".mcp.json", "opencode.json"):
+    escrever(os.path.join(PROJ_E2E, arquivo), PREENCHIDO)
+preenchido = uma_linha(rodar(ENV, os.path.join(ORIGEM, "atualizar.py"), "--projeto", PROJ_E2E).stdout
+                       + rodar(ENV, os.path.join(ORIGEM, "instalar.py"), *ARGS_INSTALAR).stdout)
+conferir("servidor preenchido nos dois arquivos: nem o atualizar nem o instalar avisam",
+         "nunca foi preenchido" not in preenchido)
 
 shutil.rmtree(TMP, ignore_errors=True)
 print(f"\n{total[0] - len(falhas)}/{total[0]} provas ok" + (f"; falharam: {', '.join(falhas)}" if falhas else ""))
