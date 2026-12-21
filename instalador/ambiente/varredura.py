@@ -294,7 +294,7 @@ def pre_commit(gitdir, worktree, indice=None):
     """A conferência dos caminhos do índice (AC-2311). O índice é o que o git passou ao gancho, quando passou."""
     fora = caminhos_fora(gitdir, arquivos_do_indice(gitdir, worktree, indice))
     for caminho in fora:
-        print(f"recusado: {caminho} não pode entrar no sobreposto (fora de prumo/caminhos, ou negado)")
+        print(f"recusado: {caminho} não pode entrar no repositório do ambiente (fora de prumo/caminhos, ou negado)")
     return 1 if fora else 0
 
 
@@ -303,7 +303,7 @@ def pre_push(gitdir, url, linhas):
     host = host_da_url(url)
     confirmado = host_confirmado(gitdir)
     if confirmado is None:
-        print(f"recusado: o remoto {host} não está confirmado neste sobreposto; quem escolhe o remoto é o dev, "
+        print(f"recusado: o remoto {host} não está confirmado neste repositório do ambiente; quem escolhe o remoto é o dev, "
               "com `prumo ambiente remoto <url>` num terminal.")
         return 1
     if confirmado != host:
@@ -320,7 +320,7 @@ def pre_push(gitdir, url, linhas):
             continue
         base = None if _zero(sha_remoto) or not _existe(gitdir, sha_remoto) else sha_remoto
         for sha, caminho in caminhos_fora_da_faixa(gitdir, base, sha_local):
-            print(f"recusado: {caminho} no commit {sha[:12]} não pode sair do sobreposto "
+            print(f"recusado: {caminho} no commit {sha[:12]} não pode sair do repositório do ambiente "
                   "(fora de prumo/caminhos, ou negado)")
             recusas += 1
         for achado in achados_da_faixa(gitdir, base, sha_local):

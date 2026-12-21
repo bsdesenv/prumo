@@ -190,7 +190,7 @@ def provas_de_recusa(projeto, gitdir):
     for rel in ("app.py", ".claude/settings.local.json", ".claude/hooks/safety-net.log"):
         sob(gitdir, projeto, "add", "-f", rel)
         r = sob(gitdir, projeto, "-c", f"core.hooksPath={gitdir}/hooks", "commit", "-q", "-m", "prova: recusa")
-        recusados.append(r.returncode != 0 and "não pode entrar no sobreposto" in r.stdout + r.stderr)
+        recusados.append(r.returncode != 0 and "não pode entrar no repositório do ambiente" in r.stdout + r.stderr)
         sob(gitdir, projeto, "rm", "-q", "--cached", rel)
     conferir("o pre-commit recusa o add -f de app.py, de settings.local.json e de safety-net.log",
              recusados == [True, True, True])

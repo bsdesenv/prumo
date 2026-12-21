@@ -262,6 +262,9 @@ def provas_do_pre_commit(tmp):
         r = git(g, w, "commit", "-q", "-m", "Tenta")
         conferir(f"o pre-commit recusa {nome}, dizendo o caminho",
                  r.returncode != 0 and caminho in r.stdout + r.stderr)
+        conferir(f"a recusa de {nome} diz o repositório do ambiente, sem a palavra interna",
+                 "não pode entrar no repositório do ambiente" in r.stdout + r.stderr
+                 and "sobreposto" not in r.stdout + r.stderr)
 
     g, w, _ = sobreposto(tmp, "pc-ok")
     escreve(os.path.join(w, "docs", "ok.md"), "ok\n")
@@ -292,6 +295,9 @@ def provas_do_pre_push(tmp):
     rc = git(g, w, "push", "-q", "ambiente", "main")
     conferir("sem remoto confirmado, o pre-push recusa e o servidor não recebe nada",
              rc.returncode != 0 and not servidor_tem(r))
+    conferir("a recusa sem remoto diz o repositório do ambiente, sem a palavra interna",
+             "não está confirmado neste repositório do ambiente" in rc.stdout + rc.stderr
+             and "sobreposto" not in rc.stdout + rc.stderr)
 
     g, w, r = sobreposto(tmp, "pp-outro-host", confirmado="outro.exemplo")
     escreve(os.path.join(w, "docs", "ok.md"), "ok\n")
@@ -315,6 +321,9 @@ def provas_do_pre_push(tmp):
     rc = git(g, w, "push", "-q", "ambiente", "main")
     conferir("um caminho fora, commitado com o hook desligado, é recusado no push",
              rc.returncode != 0 and not servidor_tem(r) and "codigo.py" in rc.stdout + rc.stderr)
+    conferir("a recusa no push diz o repositório do ambiente, sem a palavra interna",
+             "não pode sair do repositório do ambiente" in rc.stdout + rc.stderr
+             and "sobreposto" not in rc.stdout + rc.stderr)
 
     g, w, r = sobreposto(tmp, "pp-aceito", confirmado="local")
     escreve(os.path.join(w, "docs", "nota.txt"), "oi\n" + linha_tok + "\n")

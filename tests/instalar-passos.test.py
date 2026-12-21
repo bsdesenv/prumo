@@ -176,15 +176,20 @@ conferir("hooks em uso: o comando é o da pendência, e a pasta vem entre parên
          "git config core.hooksPath spec/_fontes/hooks" and "(spec/_fontes/hooks)" in passos[0]["titulo"])
 
 _, passos = separar([P_MODELO_O])
-conferir("modelo do OpenCode: o instalar, com (OpenCode) no título",
+conferir("modelo só do OpenCode: o instalar, com o OpenCode no título e a explicação dele",
          len(passos) == 1 and passos[0]["comando"] == NPX + " instalar"
-         and passos[0]["titulo"].startswith("Escolher os modelos que ficaram sem resposta (OpenCode)"))
+         and passos[0]["titulo"] == "Escolher os modelos que ficaram sem resposta (OpenCode): "
+                                    "o OpenCode não tem modelo recomendado.")
 _, passos = separar([P_MODELO_O, P_MODELO_O2])
 conferir("modelo: vários papéis sem resposta dão um passo só", len(passos) == 1)
 _, passos = separar([P_MODELO_O, P_MODELO_C])
-conferir("modelo dos dois assistentes: um passo, sem (OpenCode) no título",
-         len(passos) == 1 and "(OpenCode)" not in passos[0]["titulo"] and passos[0]["titulo"].startswith(
-             "Escolher os modelos que ficaram sem resposta:"))
+conferir("modelo dos dois assistentes: um passo, com os dois no título e a explicação do OpenCode",
+         len(passos) == 1 and passos[0]["titulo"] == "Escolher os modelos que ficaram sem resposta "
+         "(Claude Code e OpenCode): o OpenCode não tem modelo recomendado.")
+_, passos = separar([P_MODELO_C])
+conferir("modelo só do Claude Code: o Claude Code no título, sem explicar o OpenCode",
+         len(passos) == 1 and passos[0]["titulo"] == "Escolher os modelos que ficaram sem resposta (Claude Code)."
+         and "OpenCode" not in passos[0]["titulo"])
 
 _, passos = separar([P_NPM])
 conferir("npm install do plugin: cd .opencode && npm install",
