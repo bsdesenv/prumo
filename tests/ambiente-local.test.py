@@ -291,7 +291,7 @@ def caso_estado():
     conferir("os aceitos em vigor saem um por linha", "  impressao-aceita" in saida)
     os.remove(os.path.join(gitdir, C.ARQ_TERMOS))
     _, saida = rodar(["estado"], p)
-    conferir("a lista de termos vazia sai em alerta", "ALERTA: Antes de enviar" in saida and "A lista está vazia" in saida)
+    conferir("a lista de termos vazia sai em alerta", "ALERTA: antes de enviar" in saida and "A lista está vazia" in saida)
     kit_caminho = os.path.join(p, S.ARQ_KIT)
     kit = json.loads(ler(kit_caminho))
     kit["git"]["resumo"] = "frase errada"
