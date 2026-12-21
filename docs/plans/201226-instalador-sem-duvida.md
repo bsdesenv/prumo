@@ -756,7 +756,7 @@ justificativa: 23 tarefas; a medida, os passos do ambiente à parte, a ajuda, o 
 - verifica: python3 tests/escolhas.test.py && python3 tests/atualizar-ambiente.test.py && python3 tests/atualizar-sem-escrita.test.py && python3 tests/remocao.test.py && python3 tests/remocao-sobras.test.py && python3 tests/remover.test.py && ! git grep -nE '(print|return f?"|imprimir[a-z_]*\().{0,100}sobreposto' -- instalador && ! (git grep -nE '"([^"]*[^_a-z])?sobreposto([^_a-z(][^"]*)?"' -- instalador | grep -vE ':[0-9]+:\s*(#|""")')
 - executor: mecanico
 
-### T-2521 — Os testes que congelam o fim e a ajuda antigos, e a linha da lista inteira [em-andamento]
+### T-2521 — Os testes que congelam o fim e a ajuda antigos, e a linha da lista inteira [concluida]
 - refs: AC-2500, AC-2507
 - depende: T-2502, T-2504, T-2505
 - motivo_depende: os testes são das tarefas que os escreveram (a T-2504 o `tests/instalar.test.py`, a T-2502 o `tests/instalar-ajuda.test.py`, a T-2505 o `fim.py` e o `tests/instalar-fim.test.py`), e o fim novo que eles passam a pedir é o da T-2505; as três estão concluídas
@@ -769,7 +769,7 @@ justificativa: 23 tarefas; a medida, os passos do ambiente à parte, a ajuda, o 
 - executor: pleno
 - decidir: pergunta: a linha da lista inteira vira o rótulo "A lista inteira, sem escrever nada:" sem parênteses e, embaixo, o comando recuado, como no passo do "Falta você", e cada teste pede a frase inteira do fim novo | o rótulo fica entre parênteses como hoje e só o comando desce, e cada teste pede só o rótulo e o número
 
-### T-2522 — A linha da lista inteira nas saídas congeladas [pendente]
+### T-2522 — A linha da lista inteira nas saídas congeladas [concluida]
 - refs: AC-2500
 - depende: T-2506, T-2521
 - motivo_depende: o `tests/instalar-saida.test.py` é da T-2506, e a linha nova que ele passa a pedir é a que a T-2521 escreve no `fim.py`
@@ -838,7 +838,7 @@ No fim da fase:
 - Etapa 1 (20/12/2026): T-2500 (0183aa1), T-2501 (f323bc5), T-2502 (cb7c9e4), T-2504 (c96900d) e T-2512 (9492fc1). Portão antes dos commits: `sh testar.sh` deu `testar: 135 harnesses verdes em 305s`, saída 0. A medição contra o 86a1eac dá 6 telas no A1, 3 linhas em inglês no C4, 36 pendências no B1 e 39 linhas com termo sem explicação nos 11 cenários (a contagem definitiva; a provisória era 36).
 - Etapa 2 (21/12/2026): T-2503 (033384d), T-2507 (9708ff3) e T-2514 (aeabf6a). Portão: `sh testar.sh` deu `testar: 136 harnesses verdes em 321s`, saída 0.
 - Etapa 3 (21/12/2026): T-2505 (68896ba), T-2516 (af7e0da), T-2518 (fb40bef) e T-2513 (4d0f2f2). Portão: `sh testar.sh` deu `testar: 138 harnesses verdes em 335s`, saída 0. Uma rodada anterior, antes do commit da T-2513, deu `137 verdes, falharam: tests/versao.test.py`: o teste congelava o `usage: prumo atualizar` e estava fora do escreve dela (erro de montagem `escreve-sem-o-teste`), e a emenda 1 (E1) o pôs no escreve e no verifica da T-2513.
-- Etapa 4 (21/12/2026): T-2519 (5bf079d) e T-2506 (78ca886); depois do commit da T-2506, o `tests/atualizar-sem-escrita.test.py` sai 0. A T-2521 fica em andamento, com o diff na árvore: o `tests/instalar-ajuda.test.py` e o `tests/modelos-coerencia.test.py` saem 0, e o `tests/instalar.test.py` tem 1 falha de 89, a linha da lista inteira do `fim.py:69` com mais de 80 colunas, fora do `escreve` dela (caso C-211226-0838). Portão com o diff da T-2521 na árvore: `sh testar.sh` deu `testar: 137 verdes, falharam: tests/instalar.test.py`, saída 1, em 445 s. A emenda 3 pôs o `fim.py` e o `tests/instalar-fim.test.py` na T-2521, que passou a pleno, e criou a T-2522 para o `tests/instalar-saida.test.py`.
+- Etapa 4 (21/12/2026): T-2519 (5bf079d) e T-2506 (78ca886); depois do commit da T-2506, o `tests/atualizar-sem-escrita.test.py` sai 0. A T-2521 fica em andamento, com o diff na árvore: o `tests/instalar-ajuda.test.py` e o `tests/modelos-coerencia.test.py` saem 0, e o `tests/instalar.test.py` tem 1 falha de 89, a linha da lista inteira do `fim.py:69` com mais de 80 colunas, fora do `escreve` dela (caso C-211226-0838). Uma rodada do portão com o diff da T-2521 na árvore deu `testar: 137 verdes, falharam: tests/instalar.test.py`, saída 1, em 445 s. A emenda 3 pôs o `fim.py` e o `tests/instalar-fim.test.py` na T-2521, que passou a pleno, e criou a T-2522 para o `tests/instalar-saida.test.py`. A etapa fecha com a T-2521 (fb35c77) e a T-2522 (f1f7c6f), que roda aqui, logo depois da T-2521: o validador a lista na etapa 5 só pela ordem do `depende`, e o portão da etapa 4 só fica verde com ela. Portão com as três commitadas (T-2506, T-2521 e T-2522): `sh testar.sh` deu `testar: 138 harnesses verdes em 461s`, saída 0. A etapa 5 fica com a T-2508, a T-2515 e a T-2520.
 
 ## Conferência
 
