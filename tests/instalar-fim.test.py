@@ -1,0 +1,361 @@
+#!/usr/bin/env python3
+"""Prova instalador/tela/fim.py: o fim da instalação, no terminal e em pipe, nos dois assistentes.
+
+Chama imprimir_fim() com resultados e pendências montados à mão, captura a saída e confere: os três blocos
+e a ordem, o mesmo texto no terminal (sem fio, cor e tempo) e em pipe, a contagem do agente por tipo com
+a linha da lista inteira, o "Falta você" numerado com o comando em linha própria, a frase para o agente, o
+rodapé de uma linha, o fim sem a frase (quando o atualizar chama o instalar) e a linguagem (frases de até
+25 palavras, nenhum termo da lista fora de parênteses e de comando). Cada item tirado do fim, na mutação,
+reprova a conferência. Sai 1 se algo falhou.
+"""
+import io
+import os
+import re
+import sys
+import tempfile
+from contextlib import redirect_stdout
+
+ORIGEM = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+sys.path.insert(0, ORIGEM)
+from instalador import destinos as D  # noqa: E402
+from instalador import problemas, ui  # noqa: E402
+from instalador.tela import fim  # noqa: E402
+
+falhas = []
+total = [0]
+
+
+def conferir(nome, ok):
+    total[0] += 1
+    print(("ok     " if ok else "FALHA  ") + nome)
+    if not ok:
+        falhas.append(nome)
+
+
+problemas.CLONE = False  # o comando sai pelo npx, como em quem instala pelo npm; o clone tem a prova própria
+NPX = problemas.NPX
+SEM_APARTE = D.ATALHOS["junto"]
+APARTE = D.ATALHOS["aparte"]
+RUNTIMES = {"claude": ["claude"], "opencode": ["opencode"], "ambos": ["claude", "opencode"]}
+RODAPE = ui.PAGINA + " · MIT · Fulana de Tal"
+
+TERMOS_ARQ = os.path.join(ORIGEM, "tests", "instalar-auditoria", "termos.txt")
+with open(TERMOS_ARQ, encoding="utf-8") as f:
+    TERMOS = [linha.strip() for linha in f if linha.strip() and not linha.lstrip().startswith("#")]
+REGEX_TERMOS = {t: re.compile(r"(?<!\w)" + re.escape(t) + r"(?!\w)", 0 if t.isupper() else re.IGNORECASE)
+                for t in TERMOS}
+CITA_PLANO = re.compile(r"\bplanos?\b|docs/plans|\bT-\d+|\bAC-\d+|\bD\d+\b|\bF\d\b|\b\d{6}-\d"
+                        r"|\bfrente [AB]\b", re.IGNORECASE)
+
+
+def pend(categoria, onde, texto):
+    return {"categoria": categoria, "onde": onde, "texto": texto}
+
+
+P_COMMIT = pend("git", ".gitignore", 'O .gitignore mudou: `git add .gitignore && git commit -m "chore: ignora"`.')
+P_ONDE = pend("git", "ignorar", "Sem resposta sobre o ignore. Responda com `--ignorar maquina`.")
+P_TRAVA = pend("trava", "trava", "Sem resposta sobre a trava. Com `--trava sim` o instalar liga a trava.")
+P_MODELO = pend("modelo", "opencode.json:3", "modelo pleno do opencode sem resposta: rode npx x instalar")
+P_NPM = pend("opencode", ".opencode/node_modules", "rode npm install em .opencode")
+P_DOC = pend("agente", "spec/produto.md", "escreva spec/produto.md com o que é do projeto")
+P_ARQ = pend("agente", "spec/estado.md:1", "preencha <PROJETO> com o que é do projeto")
+P_MODULO = pend("módulo", None, "decida o opcional release: rode com --opcional release=sim")
+P_MEMORIA = pend("memória", "mem/MEMORY.md", "escreva MEMORY.md na memória do projeto")
+P_RESTO = pend("kit", "spec/_fontes/kit.json", "o projeto já tinha material de IA antes do kit")
+DO_AGENTE = [P_DOC, P_DOC, P_ARQ, P_MODULO, P_MEMORIA, P_RESTO]
+DO_DEV = [P_COMMIT, P_ONDE, P_TRAVA, P_MODELO, P_NPM]
+
+RESULTADO = {"feito": ["copia a", "copia b", "kit.json: x"], "pulado": [], "atualizar": {"aplicadas": 240}}
+VAZIO = {"feito": [], "pulado": ["copia a"], "atualizar": None}
+
+KIT = tempfile.mkdtemp()
+with open(os.path.join(KIT, "LICENSE"), "w", encoding="utf-8") as f:
+    f.write("MIT License\n\nCopyright (c) 2026 Fulana de Tal\n")
+
+
+def imprimir(resultado=RESULTADO, pendencias=(), runtimes="ambos", destinos=SEM_APARTE, remoto=None, tela=False,
+             com_frase=True, segundos=0.8):
+    saida = io.StringIO()
+    with redirect_stdout(saida):
+        fim.imprimir_fim(resultado, list(pendencias), KIT, RUNTIMES[runtimes], segundos, destinos, remoto, tela,
+                         com_frase)
+    return saida.getvalue()
+
+
+def linhas_de(texto):
+    return texto.rstrip("\n").split("\n")
+
+
+def pipe_da_tela(texto):
+    """A tela sem o fio, o ◇, o peso e o tempo: o que tem de ser igual ao pipe. Depois do peso, a frase e o
+    rodapé andam o recuo da corda."""
+    saida, depois_do_peso = [], False
+    for linha in linhas_de(texto):
+        if re.match(r"^ \[o\] ", linha):
+            depois_do_peso = True
+            linha = linha[5:]
+        elif depois_do_peso:
+            linha = linha[5:]
+        else:
+            linha = re.sub(r"^  ◇  ", "", linha)
+            linha = re.sub(r"^  │(?:  )?", "", linha)
+        saida.append(re.sub(r"^(Instalado) em \d+,\d s", r"\1", linha))
+    return saida
+
+
+def sem_comando(linhas):
+    """As linhas de prosa, em blocos que um comando ou a frase para o agente interrompe."""
+    return [l for l in linhas if not re.match(r"\s*(npx |cd |git |python3 |Continue a instalação|npmjs)", l)
+            and not re.search(r"npx @", l)]
+
+
+# --- o desenho de cada fim ------------------------------------------------------------------------------
+TODOS = imprimir(pendencias=DO_AGENTE + DO_DEV, destinos=APARTE)
+TELA = imprimir(pendencias=DO_AGENTE + DO_DEV, destinos=APARTE, tela=True)
+
+
+def indice(texto, marca):
+    for n, linha in enumerate(linhas_de(texto)):
+        if marca in linha:
+            return n
+    return -1
+
+
+def tres_blocos(texto):
+    """Os três blocos e o rodapé, nesta ordem, e só uma vez cada."""
+    marcas = ["Instalado", "O agente termina lendo o seu projeto:", "Falta você", "nesta pasta e cole:",
+              "Continue a instalação do ambiente de IA.", ui.PAGINA]
+    posicoes = [indice(texto, m) for m in marcas]
+    return all(p >= 0 for p in posicoes) and posicoes == sorted(posicoes) and len(set(posicoes)) == len(posicoes)
+
+
+conferir("pipe: os três blocos e o rodapé, nesta ordem", tres_blocos(TODOS))
+conferir("terminal: os três blocos e o rodapé, nesta ordem", tres_blocos(TELA))
+conferir("o terminal e o pipe trazem o mesmo texto, sem o fio, o peso e o tempo", pipe_da_tela(TELA) == linhas_de(TODOS))
+conferir("o terminal leva o fio, o ◇, o tempo e o peso", TELA.startswith("  ◇  Instalado em 0,8 s  ")
+         and "  │  Falta você" in TELA and "\n [o] Abra o Claude Code ou o OpenCode nesta pasta e cole:" in TELA)
+conferir("o pipe não leva o fio, o ◇, o peso, o tempo nem cor",
+         not re.search(r"[│◇◆]|\[o\]|\x1b|\d,\d s", TODOS) and TODOS.startswith("Instalado  "))
+conferir("a primeira linha diz o que foi feito: os arquivos e nada sobrescrito",
+         linhas_de(TODOS)[0] == "Instalado  243 arquivos, nada sobrescrito")
+conferir("sem nada escrito, a primeira linha diz que está tudo em dia",
+         linhas_de(imprimir(VAZIO))[0] == "Tudo em dia  nada foi escrito"
+         and linhas_de(imprimir(VAZIO, tela=True))[0] == "  ◇  Tudo em dia  nada foi escrito")
+conferir("o tempo é o dado, com vírgula", imprimir(segundos=12.34, tela=True).startswith("  ◇  Instalado em 12,3 s"))
+
+# --- a cor: só tira, nunca troca o texto ----------------------------------------------------------------
+
+
+class Terminal(io.StringIO):
+    def isatty(self):
+        return True
+
+
+antes = {k: os.environ.get(k) for k in ("NO_COLOR", "TERM", "COLORTERM")}
+os.environ.pop("NO_COLOR", None)
+os.environ["TERM"] = "xterm-256color"
+os.environ["COLORTERM"] = "truecolor"
+colorida = Terminal()
+real = sys.stdout
+sys.stdout = colorida
+try:
+    fim.imprimir_fim(RESULTADO, DO_AGENTE + DO_DEV, KIT, RUNTIMES["ambos"], 0.8, APARTE, None, True, True)
+finally:
+    sys.stdout = real
+    for k, v in antes.items():
+        if v is None:
+            os.environ.pop(k, None)
+        else:
+            os.environ[k] = v
+conferir("no terminal com cor, o texto sem os códigos é o da tela sem cor (a placa do peso é o único traço)",
+         "\x1b[" in colorida.getvalue()
+         and ui.sem_ansi(colorida.getvalue()).replace("  o  Abra", " [o] Abra") == TELA)
+
+# --- a contagem do agente -------------------------------------------------------------------------------
+conferir("a contagem por tipo, uma linha por tipo, com o plural certo",
+         all(re.search(r"^  " + rotulo + r"\s+" + n + "$", TODOS, re.M) for rotulo, n in (
+             ("escreve a spec/ e o CLAUDE.md", "2 documentos"), ("preenche o que só o projeto sabe", "1 arquivo"),
+             ("decide os extras que dependem do código", "1 módulo"), ("anota a memória e os preços", "1 item"),
+             ("cuida do restante", "1 tarefa"))))
+conferir("a linha da lista inteira diz o --simular, com o comando",
+         "  (a lista inteira, sem escrever nada: " + NPX + " instalar --simular)" in TODOS)
+conferir("nenhuma pendência do agente aparece numerada ou com o texto dela",
+         "spec/produto.md" not in TODOS and "<PROJETO>" not in TODOS and "MEMORY.md" not in TODOS
+         and "release" not in TODOS)
+SEM_AGENTE = imprimir(pendencias=DO_DEV)
+conferir("sem tarefa do agente, o bloco do agente e a linha da lista inteira somem",
+         "O agente termina" not in SEM_AGENTE and "--simular" not in SEM_AGENTE)
+conferir("o tipo sem tarefa não aparece", "documento" not in imprimir(pendencias=[P_ARQ]) and
+         "arquivo" in imprimir(pendencias=[P_ARQ]))
+conferir("no pipe, o rótulo dos documentos acompanha o assistente: CLAUDE.md com o Claude Code, AGENTS.md sem ele",
+         "a spec/ e o CLAUDE.md" in imprimir(pendencias=[P_DOC], runtimes="claude")
+         and "a spec/ e o CLAUDE.md" in imprimir(pendencias=[P_DOC], runtimes="ambos")
+         and "a spec/ e o AGENTS.md" in imprimir(pendencias=[P_DOC], runtimes="opencode"))
+
+# --- o "Falta você" -------------------------------------------------------------------------------------
+L = linhas_de(TODOS)
+conferir("cada passo é numerado, em ordem, e o comando vem em linha própria, logo depois",
+         all(re.search(r"^%d\. " % n, "\n".join(L), re.M) for n in range(1, 7))
+         and L[[i for i, l in enumerate(L) if l.startswith("1. ")][0] + 2].strip().startswith("git add .gitignore"))
+conferir("os passos do dev: commit, onde fica, trava, modelos, npm e o ambiente, nesta ordem",
+         [indice(TODOS, m) for m in ("Guardar no git", "Escolher onde fica", "Ligar as travas",
+                                     "Escolher os modelos", "Instalar a dependência", "Levar o ambiente")]
+         == sorted(indice(TODOS, m) for m in ("Guardar no git", "Escolher onde fica", "Ligar as travas",
+                                              "Escolher os modelos", "Instalar a dependência", "Levar o ambiente"))
+         and indice(TODOS, "Guardar no git") > indice(TODOS, "Falta você"))
+conferir("o comando copiável de cada passo sai inteiro numa linha só",
+         "     git add .gitignore && git commit -m \"chore: ignora\"" in TODOS
+         and "     " + NPX + " instalar --trava sim" in TODOS and "     cd .opencode && npm install" in TODOS
+         and "          " + NPX + " ambiente remoto <URL>" in TODOS)
+conferir("o ambiente à parte traz as quatro letras e o exemplo de endereço",
+         all(("     " + letra + ") ") in TODOS for letra in "abcd") and "https://servidor/equipe/ambiente.git" in TODOS
+         and 'pede o seu "sim"' in TODOS)
+conferir("sem grupo à parte, o item do ambiente não aparece", "Levar o ambiente" not in imprimir(
+    pendencias=DO_DEV, destinos=SEM_APARTE))
+COM_SERVIDOR = imprimir(pendencias=[], destinos=APARTE, remoto="servidor.exemplo")
+conferir("com o servidor já ligado, só enviar e clonar, com o servidor dito",
+         "servidor.exemplo" in COM_SERVIDOR and "ambiente enviar" in COM_SERVIDOR
+         and "ambiente remoto" not in COM_SERVIDOR and "Crie um repositório" not in COM_SERVIDOR)
+SEM_PASSO = imprimir(pendencias=DO_AGENTE)
+conferir("sem passo do dev, o bloco diz que não falta nada",
+         "Não falta nada para você: o resto é do agente." in SEM_PASSO and "Falta você" not in SEM_PASSO
+         and "1. " not in SEM_PASSO
+         and 0 < indice(SEM_PASSO, "O agente termina") < indice(SEM_PASSO, "Não falta nada") < indice(
+             SEM_PASSO, "nesta pasta e cole:") < indice(SEM_PASSO, ui.PAGINA))
+conferir("sem passo do dev, o texto é igual no terminal e em pipe",
+         pipe_da_tela(imprimir(pendencias=DO_AGENTE, tela=True)) == linhas_de(SEM_PASSO))
+conferir("com a pendência do dev, o bloco não diz que não falta nada", "Não falta nada" not in TODOS)
+
+# --- a linha do --recomendado ---------------------------------------------------------------------------
+REC = "Para responder tudo com o padrão, rode de novo com --recomendado:"
+conferir("com passo por falta de resposta (onde fica ou trava), traz a linha do --recomendado e o comando",
+         REC in TODOS and "     " + NPX + " instalar --recomendado" in TODOS
+         and REC in imprimir(pendencias=[P_TRAVA]) and REC in imprimir(pendencias=[P_ONDE]))
+conferir("sem passo por falta de resposta, a linha não aparece",
+         "--recomendado" not in imprimir(pendencias=[P_COMMIT, P_NPM]) and "--recomendado" not in SEM_PASSO)
+conferir("os modelos sem resposta do OpenCode não pedem o --recomendado, que não os responde",
+         "--recomendado" not in imprimir(pendencias=[P_MODELO]))
+conferir("o terminal e o pipe trazem a mesma linha do --recomendado",
+         pipe_da_tela(imprimir(pendencias=DO_DEV, tela=True)) == linhas_de(imprimir(pendencias=DO_DEV)))
+
+# --- os dois assistentes --------------------------------------------------------------------------------
+CLAUDE = imprimir(pendencias=DO_AGENTE + DO_DEV, runtimes="claude")
+OPEN = imprimir(pendencias=DO_AGENTE + DO_DEV, runtimes="opencode")
+conferir("Claude Code: sem o npm install do OpenCode, e a chamada nomeia o Claude Code",
+         "npm install" not in CLAUDE and "Abra o Claude Code nesta pasta e cole:" in CLAUDE
+         and "o CLAUDE.md" in CLAUDE and "Claude Code ou o OpenCode" not in CLAUDE)
+conferir("OpenCode: com o npm install, o AGENTS.md e a chamada nomeia o OpenCode",
+         "cd .opencode && npm install" in OPEN and "Abra o OpenCode nesta pasta e cole:" in OPEN
+         and "o AGENTS.md" in OPEN and "CLAUDE.md" not in OPEN)
+conferir("os dois: a chamada nomeia os dois", "Abra o Claude Code ou o OpenCode nesta pasta e cole:" in TODOS)
+conferir("cada assistente fecha com os três blocos, em pipe e no terminal",
+         all(tres_blocos(imprimir(pendencias=DO_AGENTE + DO_DEV, runtimes=r, tela=t))
+             for r in RUNTIMES for t in (False, True)))
+conferir("cada assistente traz o mesmo texto no terminal e em pipe",
+         all(pipe_da_tela(imprimir(pendencias=DO_AGENTE + DO_DEV, runtimes=r, tela=True))
+             == linhas_de(imprimir(pendencias=DO_AGENTE + DO_DEV, runtimes=r)) for r in RUNTIMES))
+
+# --- a frase para o agente ------------------------------------------------------------------------------
+try:
+    pelo_npm = fim.texto_frase("/kit")
+    problemas.CLONE = True
+    pelo_clone = fim.texto_frase("/kit")
+    comando_clone = imprimir(pendencias=[P_ONDE, P_DOC])
+finally:
+    problemas.CLONE = False
+conferir("a frase pelo npm é a de sempre", pelo_npm == "Continue a instalação do ambiente de IA. O kit: "
+         + NPX + " caminho")
+conferir("pelo clone, o comando de cada passo roda pelo python3 do kit, não pelo npx",
+         "     python3 " in comando_clone and "instalar.py --simular)" in comando_clone
+         and NPX + " instalar" not in comando_clone)
+conferir("a frase pelo clone traz o caminho do kit", pelo_clone == "Continue a instalação do ambiente de IA. "
+         "O kit está em /kit")
+conferir("a frase sai no fim, colável: em linha própria e inteira",
+         L[-2] == fim.texto_frase(KIT) and L[-3].startswith("Abra "))
+saida = io.StringIO()
+with redirect_stdout(saida):
+    fim.frase("/kit")
+conferir("a frase em destaque do --simular mora no fim.py, com o texto de antes",
+         saida.getvalue() == "Próximo passo — cole no agente:\n  " + fim.texto_frase("/kit") + "\n")
+
+# --- o fim sem a frase (o atualizar chama o instalar) ---------------------------------------------------
+SEM_FRASE = imprimir(pendencias=DO_AGENTE + DO_DEV, com_frase=False)
+SEM_FRASE_TELA = imprimir(pendencias=DO_AGENTE + DO_DEV, com_frase=False, tela=True)
+conferir("sem a frase: nem a chamada nem a frase, mas o rodapé e o resto do fim ficam",
+         "Continue a instalação" not in SEM_FRASE and "cole:" not in SEM_FRASE and ui.PAGINA in SEM_FRASE
+         and "Falta você" in SEM_FRASE and "O agente termina" in SEM_FRASE
+         and "Continue a instalação" not in SEM_FRASE_TELA and "[o]" not in SEM_FRASE_TELA)
+conferir("sem a frase, o terminal e o pipe trazem o mesmo texto",
+         pipe_da_tela(SEM_FRASE_TELA) == linhas_de(SEM_FRASE) and linhas_de(SEM_FRASE)[-1] == RODAPE)
+
+# --- o rodapé -------------------------------------------------------------------------------------------
+conferir("o rodapé é uma linha: a página do pacote, MIT e o titular do LICENSE, igual nos dois modos",
+         L[-1] == RODAPE and TELA.rstrip("\n").split("\n")[-1] == "     " + RODAPE and TODOS.count(ui.PAGINA) == 1
+         and TELA.count(ui.PAGINA) == 1)
+sem_licenca = io.StringIO()
+with redirect_stdout(sem_licenca):
+    fim.imprimir_fim(RESULTADO, [], tempfile.mkdtemp(), ["claude"], 1, SEM_APARTE, None, False, True)
+conferir("sem LICENSE, o titular é prumo", sem_licenca.getvalue().rstrip("\n").endswith(ui.PAGINA + " · MIT · prumo"))
+
+# --- a linguagem ----------------------------------------------------------------------------------------
+TUDO = "\n".join([TODOS, COM_SERVIDOR, SEM_PASSO, CLAUDE, OPEN, SEM_FRASE])
+prosa = []  # um parágrafo por item: o passo, a letra, a linha da contagem ou o texto solto
+for texto in (TODOS, COM_SERVIDOR, SEM_PASSO, CLAUDE, OPEN):
+    paragrafo = []
+    for linha in sem_comando(linhas_de(texto)) + [""]:
+        if linha.strip() and paragrafo and not re.match(r"^(\d+\. | *[a-d]\) |  \S)", linha):
+            paragrafo.append(linha.strip())
+            continue
+        if paragrafo:
+            prosa.append(" ".join(paragrafo))
+        paragrafo = [linha.strip()] if linha.strip() else []
+frases = [f for p in prosa for f in re.split(r"(?<=[.!?:;])\s+(?=[A-ZÁÉÍÓÚ(0-9])", p)]
+longas = [f for f in frases if len(f.split()) > 25]
+conferir("nenhuma frase passa de 25 palavras (%d frases)" % len(frases), len(frases) > 20 and not longas)
+sem_parenteses = re.sub(r"\([^()]*\)", "", "\n".join(sem_comando(linhas_de(TUDO))))
+achados = sorted(t for t, r in REGEX_TERMOS.items() if r.search(sem_parenteses))
+conferir("nenhum termo da lista fora de parênteses e de comando: " + (", ".join(achados) or "nenhum"), not achados)
+conferir("o texto não nomeia stack", not re.search(r"laravel|artisan|quasar|php|composer", TUDO, re.IGNORECASE))
+conferir("sem caminho desta máquina no texto", not re.search(r"/home/|/var/|/Users/|[A-Za-z]:\\", TUDO))
+
+# --- o fonte --------------------------------------------------------------------------------------------
+with open(os.path.join(ORIGEM, "instalador", "tela", "fim.py"), encoding="utf-8") as f:
+    fonte = f.read()
+conferir("o fim.py não cita plano, tarefa nem critério", not CITA_PLANO.search(fonte))
+conferir("o fim.py não nomeia stack", not re.search(r"laravel|artisan|quasar", fonte, re.IGNORECASE))
+conferir("o fim.py não importa a tela de instalação (a frase mora nele, e a instalação vai chamá-lo)",
+         not re.search(r"^\s*(from|import) .*\binstalacao\b", fonte, re.M))
+conferir("nenhum caminho absoluto desta máquina no fonte", not re.search(r"/home/|/var/|/Users/|/tmp/", fonte))
+
+# --- a mutação: cada item tirado do fim reprova ---------------------------------------------------------
+
+
+def completo(texto):
+    """A conferência do fim inteiro: tudo o que o fim tem de trazer, para a mutação tirar um item por vez."""
+    itens = ["Instalado  243 arquivos, nada sobrescrito", "O agente termina lendo o seu projeto:",
+             "  escreve a spec/ e o CLAUDE.md", "2 documentos", "  (a lista inteira, sem escrever nada: " + NPX
+             + " instalar --simular)", "Falta você", "1. Guardar no git", "     git add .gitignore",
+             "2. Escolher onde fica", "3. Ligar as travas", "4. Escolher os modelos", "5. Instalar a dependência",
+             "     cd .opencode && npm install", "6. Levar o ambiente", "     a) Crie", "     d) Noutro", REC,
+             "Abra o Claude Code ou o OpenCode nesta pasta e cole:", fim.texto_frase(KIT), RODAPE]
+    return all(i in texto for i in itens)
+
+
+def sem(texto, trecho):
+    return "\n".join(l for l in linhas_de(texto) if trecho not in l)
+
+
+conferir("a conferência passa com o fim inteiro", completo(TODOS))
+for tirado in ("Instalado", "O agente termina", "escreve a spec/", "(a lista inteira", "Falta você", "1. Guardar",
+               "git add .gitignore", "2. Escolher onde", "3. Ligar", "4. Escolher os modelos", "5. Instalar",
+               "cd .opencode", "6. Levar", "a) Crie", "d) Noutro", "--recomendado", "nesta pasta e cole",
+               "Continue a instalação", ui.PAGINA):
+    conferir("mutação: sem '%s', o fim reprova" % tirado, not completo(sem(TODOS, tirado)))
+conferir("mutação: o fim com a frase trocada reprova", not completo(TODOS.replace("Continue a instalação",
+                                                                                "Prossiga a instalação")))
+conferir("mutação: o fim com o fio no pipe reprova a igualdade com a tela",
+         pipe_da_tela(TELA) != ["  │  " + l for l in linhas_de(TODOS)])
+conferir("mutação: o fim sem o rodapé reprova o rodapé", not (sem(TODOS, ui.PAGINA).splitlines()[-1] == RODAPE))
+
+print("\n%d/%d provas ok" % (total[0] - len(falhas), total[0]) + ("; falharam: " + ", ".join(falhas) if falhas else ""))
+sys.exit(1 if falhas else 0)
