@@ -457,7 +457,7 @@ def conferir_ambiente(a, proj, gravado, avisos, ui_mod):
         if atr != "aplicada":
             avisos.append(atr)
     for p in pendencias_mod.lacunas_aposentadas(fonte.ler_manifesto(fonte.KIT), proj):
-        imprimir_detalhe("  falta     ", p["texto"], ui_mod)  # o arquivo é do dev: o kit não o mexe
+        imprimir_detalhe("  servidor  ", p["texto"], ui_mod)  # o arquivo é do dev: o kit não o mexe
     precos = precos_do_projeto(proj, gravado)
     if precos:
         imprimir_detalhe("  agente    ", f"{precos['onde']}: {precos['texto']}", ui_mod)
