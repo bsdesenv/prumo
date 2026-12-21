@@ -82,8 +82,8 @@ def main():
     r = subprocess.run([sys.executable, os.path.join(KIT, "atualizar.py"), "--help"],
                        capture_output=True, text=True)
     conferir("atualizar --help se apresenta como prumo atualizar, com acento",
-             r.returncode == 0 and r.stdout.startswith("usage: prumo atualizar")
-             and "peça" in r.stdout and "atualizar.py" not in r.stdout)
+             r.returncode == 0 and r.stdout.startswith("Uso: ") and " atualizar [opções]" in r.stdout
+             and "você editou" in r.stdout and "atualizar.py" not in r.stdout)
 
     print("versao: %d falha(s)   (%d ok)" % (len(FALHAS), TOTAL - len(FALHAS)))
     return 1 if FALHAS else 0

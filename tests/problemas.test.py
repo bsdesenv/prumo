@@ -94,7 +94,12 @@ conferir("--verificar confere o PROBLEMAS.md em disco", r.returncode == 0 and "e
 r = rodar("--markdown")
 conferir("--markdown imprime o documento inteiro", r.returncode == 0 and r.stdout == doc)
 r = rodar("--help")
-conferir("--help sai 0 e mostra o uso", r.returncode == 0 and "prumo problemas" in r.stdout)
+conferir("--help sai 0 e mostra o uso em português, sem usage: nem options:",
+         r.returncode == 0 and "Uso:" in r.stdout and "usage:" not in r.stdout and "options:" not in r.stdout
+         and "show this help" not in r.stdout)
+r = rodar("--nao-existe")
+conferir("a flag desconhecida sai 2 em português", r.returncode == 2 and "não conheço" in r.stderr
+         and "usage:" not in r.stderr)
 
 if FALHAS:
     print("problemas: %d falha(s): %s" % (len(FALHAS), ", ".join(FALHAS)))

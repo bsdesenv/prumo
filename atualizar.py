@@ -72,7 +72,6 @@ e sai 1, mas nao segura a versao: senao um settings.json de formato proprio pren
 sempre, e o aviso-kit dizia "versao desconhecida" em toda sessao de um projeto em dia.
 Sai 0 quando nada ficou pendente; 1 quando ha o que aplicar (no diagnostico) ou resolver a mao.
 """
-import argparse
 import datetime as dt
 import json
 import os
@@ -81,6 +80,7 @@ import sys
 KIT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, KIT)  # o instalador/ é do kit, mesmo quando o script é chamado por link
 from instalador import acoes as acoes_mod  # noqa: E402
+from instalador.ajuda import AnalisadorPt  # noqa: E402
 from instalador import copias as copias_mod  # noqa: E402
 from instalador import problemas as problemas_mod  # noqa: E402
 from instalador import versao as versao_mod  # noqa: E402
@@ -195,20 +195,26 @@ def kit_json_invalido(caminho):
 
 def ler_argumentos(argv):
     """Os argumentos da linha de comando; --trocar e --aceitar ligam o --aplicar."""
-    ap = argparse.ArgumentParser(
-        prog="prumo atualizar",
-        description="Compara as peças do kit no projeto com as do kit e, com --aplicar, traz as novas. "
-                    "Peça que você editou só é trocada se você aceitar.")
+    comando = problemas_mod.NPX + " atualizar"
+    ap = AnalisadorPt(
+        "prumo atualizar",
+        "Compara os arquivos do prumo no projeto com os da versão nova. Um arquivo que você editou "
+        "só é trocado se você aceitar.",
+        comando=comando,
+        exemplos=(comando, comando + " --aplicar", comando + " --aceitar"))
     ap.add_argument("--aplicar", action="store_true",
-                    help="traz as peças novas; num terminal, pergunta peça por peça o que você editou")
-    ap.add_argument("--projeto", default=".", metavar="DIR", help="pasta do projeto; padrão: a atual")
+                    help="Traz os arquivos novos. Num terminal, pergunta arquivo por arquivo o que você editou.")
+    ap.add_argument("--projeto", default=".", metavar="DIR",
+                    help="A pasta do projeto. Sem esta opção, usa a pasta atual.")
     ap.add_argument("--trocar", action="append", default=[], metavar="CAMINHO",
-                    help="troca esta peça editada pela do kit (ou apaga esta sobra), sem perguntar; já aplica")
+                    help="Troca este arquivo editado pela versão do prumo, sem perguntar. "
+                         "Se ele sobrou, apaga. Já aplica.")
     ap.add_argument("--aceitar", action="store_true",
-                    help="troca toda peça editada pela do kit e apaga as sobras, sem perguntar; já aplica")
+                    help="Troca todo arquivo editado pela versão do prumo e apaga os que sobraram, "
+                         "sem perguntar. Já aplica.")
     ap.add_argument("--escolhas", action="store_true",
-                    help="num terminal, pergunta a escolha nova e reabre as anteriores pelo instalar, que "
-                         "aplica o que a resposta muda (agentes e módulos trazem as cópias deles)")
+                    help="Num terminal, pergunta de novo as escolhas da instalação e aplica o que mudou. "
+                         "As cópias dos agentes e dos módulos vêm junto.")
     a = ap.parse_args(argv)
     if a.trocar or a.aceitar:  # escolher trocar ja e escolher escrever
         a.aplicar = True

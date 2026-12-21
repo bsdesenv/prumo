@@ -132,13 +132,15 @@ caso("instalar real: --opcional com chave fora do catálogo sai 2", () => {
 caso("atualizar real: --help sai 0", () => {
   const r = rodar(SHIM, ["atualizar", "--help"], { cwd: VAZIO })
   assert.equal(r.status, 0, r.stderr)
-  assert.match(r.stdout, /usage: prumo atualizar/)
+  assert.match(r.stdout, /Uso: .*atualizar \[opções\]/)
+  assert.ok(!/usage:|options:|show this help/.test(r.stdout))
 })
 
 caso("remover real: --help sai 0 e o --help do shim lista os três verbos", () => {
   const r = rodar(SHIM, ["remover", "--help"], { cwd: VAZIO })
   assert.equal(r.status, 0, r.stderr)
-  assert.match(r.stdout, /usage: prumo remover/)
+  assert.match(r.stdout, /Uso: .*remover \[opções\]/)
+  assert.ok(!/usage:|options:|show this help/.test(r.stdout))
   const uso = rodar(SHIM, ["--help"]).stdout
   assert.match(uso, /instalar/)
   assert.match(uso, /atualizar/)

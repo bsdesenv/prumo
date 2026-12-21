@@ -12,7 +12,6 @@ Uso:
 Saídas: 0 deu certo, com ou sem pendência; 1 falhou; 2 uso errado (sem TTY e sem --sem-perguntas,
 por exemplo); 130 interrompido na confirmação, sem nada apagado.
 """
-import argparse
 import os
 import re
 import shutil
@@ -24,6 +23,7 @@ import time
 KIT = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, KIT)  # o instalador/ é do kit, mesmo quando o script é chamado por link
 from instalador import acoes, problemas, remocao, respostas, terminal, ui, versao  # noqa: E402
+from instalador.ajuda import AnalisadorPt  # noqa: E402
 from instalador.borda.fonte import ler_manifesto  # noqa: E402
 from instalador.nucleo.caminhos import caminho_mem  # noqa: E402
 
@@ -308,15 +308,20 @@ def mostrar(acoes_l, pend, proj):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(
-        prog="prumo remover",
-        description="Remove do projeto o que é do kit, com backup antes. O que você editou fica.")
-    ap.add_argument("--projeto", default=".", metavar="DIR", help="pasta do projeto; padrão: a atual")
-    ap.add_argument("--simular", action="store_true", help="não apaga nada nem grava backup")
-    ap.add_argument("--sem-perguntas", action="store_true", help="não pede confirmação")
-    ap.add_argument("--spec", action="store_true", help="apaga a pasta spec/ inteira, com backup")
+    comando = problemas.NPX + " remover"
+    ap = AnalisadorPt(
+        "prumo remover",
+        "Remove do projeto o que é do prumo, com backup antes. O que você editou fica.",
+        comando=comando,
+        exemplos=(comando + " --simular", comando + " --sem-perguntas"))
+    ap.add_argument("--projeto", default=".", metavar="DIR",
+                    help="A pasta do projeto. Sem esta opção, usa a pasta atual.")
+    ap.add_argument("--simular", action="store_true",
+                    help="Mostra o que faria, sem apagar nada e sem gravar backup.")
+    ap.add_argument("--sem-perguntas", action="store_true", help="Não pede confirmação antes de apagar.")
+    ap.add_argument("--spec", action="store_true", help="Apaga também a pasta spec/ inteira, com backup.")
     ap.add_argument("--memoria", action="store_true",
-                    help="leva junto a memória do runtime (~/.claude/projects/...)")
+                    help="Apaga também a memória do assistente de IA (em ~/.claude/projects/...).")
     a = ap.parse_args(argv)
 
     manifesto = ler_manifesto(KIT)
