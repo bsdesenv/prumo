@@ -555,7 +555,7 @@ justificativa: 19 tarefas; a medida, os passos do ambiente à parte, a ajuda, o 
 - executor: pleno
 - decidir: código não lido: a sequencia e o estado das respostas em _tela (perguntas.py:457-545) e as cenas pty que contam as telas do Recomendado, para tirar os passos do OpenCode sem mexer no Personalizar nem no "voltar"
 
-### T-2505 — O fim único [pendente]
+### T-2505 — O fim único [concluida]
 - refs: AC-2500, AC-2501, AC-2502
 - depende: T-2503
 - escreve: instalador/tela/fim.py, tests/instalar-fim.test.py
@@ -655,7 +655,7 @@ justificativa: 19 tarefas; a medida, os passos do ambiente à parte, a ajuda, o 
 - executor: pleno
 - decidir: código não lido: o tests/roteiro.test.sh (o que ele extrai do COMO-REPLICAR.md e a regra do consentimento) e os passos 1, 3 e 6, para reescrever a descoberta sem nome de stack e pôr o passo 6B sem quebrar as chamadas do `instalar` que o teste extrai
 
-### T-2513 — A ajuda dos outros comandos em português [pendente]
+### T-2513 — A ajuda dos outros comandos em português [em-andamento]
 - refs: AC-2513
 - depende: T-2502, T-2507
 - motivo_depende: usa a classe AnalisadorPt da T-2502 e muda o bin/prumo.test.mjs depois da T-2507, que também o escreve
@@ -691,7 +691,7 @@ justificativa: 19 tarefas; a medida, os passos do ambiente à parte, a ajuda, o 
 - executor: pleno
 - decidir: código não lido: por onde o atualizar lista as pendências (atualizar.py:485-505) e como o manifesto é lido (instalador/nucleo), para a chave nova chegar ao "Falta você" do instalar e ao relatório do atualizar por um código só
 
-### T-2516 — A porta de entrada serve a qualquer stack [pendente]
+### T-2516 — A porta de entrada serve a qualquer stack [concluida]
 - refs: AC-2518
 - depende: T-2514
 - motivo_depende: a porta de entrada descreve o que o kit instala sem servidor de stack, e não o que ainda pode mudar
@@ -715,7 +715,7 @@ justificativa: 19 tarefas; a medida, os passos do ambiente à parte, a ajuda, o 
 - verifica: python3 tests/sem-stack.test.py
 - executor: pleno
 - decidir: código não lido: o maquina.json (a lista do que o instalador copia) e o molde de tests/manifesto.test.py, para montar o escopo sem varrer o repositório inteiro e sem pegar o que as exclusões do contexto tiram
-### T-2518 — O projeto da 1.6.x segue com o que tinha [pendente]
+### T-2518 — O projeto da 1.6.x segue com o que tinha [concluida]
 - refs: AC-2517
 - depende: T-2514
 - motivo_depende: a prova é de que a troca dos modelos (T-2514) não mexe no projeto já instalado
@@ -772,6 +772,8 @@ Nenhum.
 
 - Linha de base (20/12/2026, no 5b5cf48, antes da primeira tarefa): `sh testar.sh` deu `testar: 132 harnesses verdes em 318s`, saída 0.
 - Etapa 1 (20/12/2026): T-2500 (0183aa1), T-2501 (f323bc5), T-2502 (cb7c9e4), T-2504 (c96900d) e T-2512 (9492fc1). Portão antes dos commits: `sh testar.sh` deu `testar: 135 harnesses verdes em 305s`, saída 0. A medição contra o 86a1eac dá 6 telas no A1, 3 linhas em inglês no C4, 36 pendências no B1 e 39 linhas com termo sem explicação nos 11 cenários (a contagem definitiva; a provisória era 36).
+- Etapa 2 (21/12/2026): T-2503 (033384d), T-2507 (9708ff3) e T-2514 (aeabf6a). Portão: `sh testar.sh` deu `testar: 136 harnesses verdes em 321s`, saída 0.
+- Etapa 3 (21/12/2026): T-2505 (68896ba), T-2516 (af7e0da) e T-2518 (fb40bef). Portão antes dos commits, com o diff da T-2513 na árvore: `sh testar.sh` deu `testar: 137 verdes, falharam: tests/versao.test.py`, saída 1; a falha é só da T-2513 (o `tests/versao.test.py:84-86` congela o `usage: prumo atualizar`, e ele não está no escreve dela: erro de montagem `escreve-sem-o-teste`). A T-2513 fica em andamento, com o diff na árvore, até o plano pôr o teste no escreve dela.
 
 ## Conferência
 
@@ -806,3 +808,10 @@ Conferido pelos juízes sem achado: as linhas citadas, na fonte; o `-C1` do site
 Aceito (coerência e execução): (CORRIGE, C1) a chave `lacunas_aposentadas` do `maquina.json` entra como a exclusão 7 da D19, com a mutação do termo fora da chave (D19, linha 66; AC-2519, linhas 374-380; T-2517, linha 706); (CORRIGE, C2) quem confere a forma da chave é o `tests/instalar-pendencias.test.py`, e não o `tests/manifesto.test.py`, que é da guarda (contrato, linha 431; AC-2516, item 4, linha 348); (CORRIGE, C3) o `verifica` da T-2516 (linha 703) e da T-2509 (linha 617) confere as cinco frases com `git grep -F`, cada uma numa linha só (AC-2518, item 3, linha 372; Notas, linha 462); (NOTA, N1) o `tests/portabilidade.test.sh` entra no `verifica` da T-2512 (linha 654); (NOTA, N3) a contagem do ANTES é 41 linhas em 13 arquivos (AC-2519, linha 378, e T-2517).
 Aceito (trava e segurança): (CORRIGE, C4) a cópia da F2 leva toda regra que sai do kit, levantada no código, e o projeto novo fica sem as regras do ambiente até o segundo passo (parecer 161226, linhas 116 e 178); (CORRIGE, C5) a lista do ambiente é protegida contra a escrita do agente, e as regras do kit e as copiadas são o piso, como requisito da F2 (parecer, linha 179); (CORRIGE, C6) no OpenCode só o `pleno` alcança o servidor, por `permission` no `opencode.json` (negada no nível de cima e permitida em `agent.pleno`), igual ao Claude Code (D18, linha 64; T-2512, linha 646; AC-2515, linha 318; NÃO CONFERIDO, linha 764); (NOTA, N2) a F2 troca a `safety-net.conf` pela lista do ambiente e entrega as instruções do COMO-REPLICAR (parecer, linhas 183 e 184); (NOTA, N4) o aviso no Stop para servidor gravado sem o sim vai às pendências da trava (`docs/plans/README.md`, linha 90).
 Nenhum BLOQUEIA: sem rodada de fecho. A sessão confere os consertos por contagem.
+
+### Rodada 4 (21/12/2026, sobre o commit da T-2514)
+
+Painel do `verificar-plano.sh`: 2 juízes · coerência e execução · trava e segurança (T-2514).
+trava e segurança · juiz-forte · 0 BLOQUEIA, 1 CORRIGE, 1 NOTA
+Aceitos: a linha 54 do `tests/instalacao.test.sh` (o laço que copia o `pecas/mcp` ao clone), tocada fora do "em volta da linha 101", como desvio necessário da T-2514, sem outra mudança de código: o `git am` aplica sem `-C1`, e `sh tests/instalacao.test.sh` deu 93 ok.
+Ao dono: registrar a linha 54 do `tests/instalacao.test.sh` como exceção na D12, no AC-2511 e na nota da linha 470.
