@@ -1,9 +1,9 @@
 """O fim da instalação: o que foi feito, o que falta ao dev e a frase para colar no agente.
 
 Um código só imprime o fim, no terminal e em pipe. São três blocos, nesta ordem: uma linha do que foi
-feito (com a contagem do que o agente faz e onde está a lista inteira), o "Falta você" (só os passos do
-dev, numerados, cada um com o comando em linha própria) e a frase de passagem para o agente. Fecha com o
-rodapé do kit, numa linha só.
+feito (com a contagem do que o agente faz e, em duas linhas, onde está a lista inteira), o "Falta você"
+(só os passos do dev, numerados, cada um com o comando em linha própria) e a frase de passagem para o
+agente. Fecha com o rodapé do kit, numa linha só.
 
 No terminal o texto anda no fio e leva cor e o tempo; em pipe sai o mesmo texto, sem o fio, sem cor e sem
 o tempo. O que o dev faz e o que o agente faz vêm separados por instalador/passos.py (função pura); aqui
@@ -12,7 +12,7 @@ só se imprime.
 from instalador import passos, problemas, ui
 
 AGENTE_TITULO = "O agente termina lendo o seu projeto:"
-LISTA_INTEIRA = "(a lista inteira, sem escrever nada: {comando})"
+LISTA_INTEIRA = "A lista inteira, sem escrever nada:"
 NADA_FALTA = "Não falta nada para você: o resto é do agente."
 FALTA_VOCE = "Falta você"
 RECOMENDADO = "Para responder tudo com o padrão, rode de novo com --recomendado:"
@@ -53,7 +53,8 @@ def _feito(resultado, segundos, tela):
 
 
 def _agente(contagem, runtimes):
-    """O que o agente faz, contado por tipo, e a linha da lista inteira. Vazio sem tarefa do agente."""
+    """O que o agente faz, contado por tipo, e a lista inteira: o rótulo numa linha e, na de baixo, o comando
+    recuado (como nos passos do "Falta você"). Vazio sem tarefa do agente."""
     itens = [("escreve a spec/ e o " + ("CLAUDE.md" if "claude" in (runtimes or []) else "AGENTS.md"),
               contagem["documentos"], ("documento", "documentos")),
              ("preenche o que só o projeto sabe", contagem["arquivos"], ("arquivo", "arquivos")),
@@ -66,7 +67,8 @@ def _agente(contagem, runtimes):
     largura = max(len(i[0]) for i in itens) + 3
     linhas = ["", AGENTE_TITULO]
     linhas += ["  %-*s%s" % (largura, rotulo, ui.fraco(ui.plural(n, *formas))) for rotulo, n, formas in itens]
-    linhas.append("  " + LISTA_INTEIRA.format(comando=ui.acento(problemas.comando(problemas.NPX + " instalar --simular"))))
+    linhas.append("  " + LISTA_INTEIRA)
+    linhas.append("    " + ui.acento(problemas.comando(problemas.NPX + " instalar --simular")))
     return linhas
 
 

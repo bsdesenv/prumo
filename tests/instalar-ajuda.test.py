@@ -4,7 +4,7 @@
 Prova que a ajuda do instalar traz o uso, os exemplos, as opções por assunto e uma frase por opção
 (igual à fixture, com a versão trocada), sem `usage:`, `options:` nem linha em inglês, com os termos
 da lista só entre parênteses e frases de até 25 palavras; que o parser aceita as mesmas opções,
-valores e padrões do `montar_parser` do instalar.py; que o valor fora da lista, a opção desconhecida
+valores e padrões do parser que o instalar tinha antes (o gabarito está gravado aqui); que o valor fora da lista, a opção desconhecida
 e o valor que falta saem 2 em português; que o texto é o mesmo quando o gettext do argparse devolve
 outra coisa (o que muda entre o Python 3.8 e o 3.12); e que um parser pequeno, feito com a mesma
 classe, imprime a ajuda e o erro no mesmo desenho.
@@ -13,7 +13,6 @@ Sem argumento, compara a ajuda com tests/fixtures/instalar-ajuda.txt. Com --grav
 """
 import argparse
 import contextlib
-import importlib.util
 import io
 import json
 import os
@@ -70,21 +69,48 @@ def sem_comandos(texto):
     return re.sub(r"--[\w-]+", "", re.sub(r"\([^)]*\)", "", "\n".join(linhas)))
 
 
-def carregar_instalar():
-    spec = importlib.util.spec_from_file_location("instalar_do_kit", os.path.join(AQUI, "instalar.py"))
-    modulo = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modulo)
-    return modulo
-
-
 def assinatura(parser):
-    return {tuple(a.option_strings): (type(a).__name__, a.dest, a.default, a.choices, a.nargs, a.const,
-                                      a.metavar is None)
+    return {tuple(a.option_strings): (type(a).__name__, a.dest, a.default, a.choices, a.nargs, a.const)
             for a in parser._actions if a.option_strings != ["-h", "--help"]}
 
 
-def assinatura_sem_metavar(parser):
-    return {k: v[:-1] for k, v in assinatura(parser).items()}
+# O parser do instalar de antes de o fim e a ajuda irem para instalador/ (o montar_parser do instalar.py,
+# até o commit 78ca886^), tirado dele: opção, (tipo, destino, padrão, valores, nargs, const).
+ASSINATURA_ANTIGA = {
+    ("--ambiente",): ("_StoreAction", "ambiente", None, ("junto", "spec", "maquina", "aparte"), None, None),
+    ("--anterior",): ("_StoreAction", "anterior", None, ("resolvido",), None, None),
+    ("--destino",): ("_AppendAction", "destino", None, None, None, None),
+    ("--etapa",): ("_AppendAction", "etapa", None, ("ignorar", "maquina", "modelos", "trava"), None, None),
+    ("--ignorar",): ("_StoreAction", "ignorar", None, ("maquina", "time", "nao"), None, None),
+    ("--modelo",): ("_AppendAction", "modelo", None, None, None, None),
+    ("--opcional",): ("_AppendAction", "opcional", None, None, None, None),
+    ("--pelo-atualizar",): ("_StoreTrueAction", "pelo_atualizar", False, None, 0, True),
+    ("--projeto",): ("_StoreAction", "projeto", ".", None, None, None),
+    ("--recomendado",): ("_StoreTrueAction", "recomendado", False, None, 0, True),
+    ("--reconfigurar",): ("_StoreTrueAction", "reconfigurar", False, None, 0, True),
+    ("--runtimes",): ("_StoreAction", "runtimes", None, None, None, None),
+    ("--sem-perguntas",): ("_StoreTrueAction", "sem_perguntas", False, None, 0, True),
+    ("--simular",): ("_StoreTrueAction", "simular", False, None, 0, True),
+    ("--trava",): ("_StoreAction", "trava", None, ("sim", "nao"), None, None),
+    ("--versionar",): ("_StoreAction", "versionar", None, ("nenhum", "spec", "docs", "ambos"), None, None),
+}
+# O que o parser antigo devolvia para cada linha de comando: o padrão de cada opção, trocado pelo que a
+# linha dá.
+PADROES_ANTIGOS = {dest: padrao for _, dest, padrao, _, _, _ in ASSINATURA_ANTIGA.values()}
+AMOSTRAS_ANTIGAS = [
+    ([], {}),
+    (["--projeto", "x", "--runtimes", "claude,opencode", "--opcional", "custo=sim", "--opcional", "release=nao"],
+     {"projeto": "x", "runtimes": "claude,opencode", "opcional": ["custo=sim", "release=nao"]}),
+    (["--etapa", "ignorar", "--etapa", "trava", "--ignorar", "time", "--versionar", "ambos", "--trava", "nao"],
+     {"etapa": ["ignorar", "trava"], "ignorar": "time", "versionar": "ambos", "trava": "nao"}),
+    (["--ambiente", "aparte", "--destino", "spec=maquina", "--modelo", "claude:leve=haiku"],
+     {"ambiente": "aparte", "destino": ["spec=maquina"], "modelo": ["claude:leve=haiku"]}),
+    (["--recomendado", "--simular", "--sem-perguntas", "--reconfigurar", "--anterior", "resolvido",
+      "--pelo-atualizar"],
+     {"recomendado": True, "simular": True, "sem_perguntas": True, "reconfigurar": True,
+      "anterior": "resolvido", "pelo_atualizar": True}),
+    (["--sem", "--proj=p"], {"sem_perguntas": True, "projeto": "p"}),
+]
 
 
 novo = ajuda.montar(CATALOGO)
@@ -130,21 +156,11 @@ for linha in re.split(r"[.;:!?]\s", re.sub(r"\s+", " ", solto.split("Extras que 
         longas.append(linha)
 conferir("nenhuma frase do texto fixo passa de 25 palavras (os extras vêm do catálogo)", not longas)
 
-# --- as mesmas opções, valores e padrões do instalar de hoje ---
-antigo = carregar_instalar().montar_parser(CATALOGO)
-conferir("as opções, os destinos, os valores aceitos e os padrões são os do montar_parser de hoje",
-         assinatura_sem_metavar(novo) == assinatura_sem_metavar(antigo))
-amostras = [
-    [],
-    ["--projeto", "x", "--runtimes", "claude,opencode", "--opcional", "custo=sim", "--opcional", "release=nao"],
-    ["--etapa", "ignorar", "--etapa", "trava", "--ignorar", "time", "--versionar", "ambos", "--trava", "nao"],
-    ["--ambiente", "aparte", "--destino", "spec=maquina", "--modelo", "claude:leve=haiku"],
-    ["--recomendado", "--simular", "--sem-perguntas", "--reconfigurar", "--anterior", "resolvido",
-     "--pelo-atualizar"],
-    ["--sem", "--proj=p"],
-]
-conferir("as mesmas linhas de comando dão o mesmo resultado nos dois parsers",
-         all(vars(novo.parse_args(a)) == vars(antigo.parse_args(a)) for a in amostras))
+# --- as mesmas opções, valores e padrões do instalar de antes ---
+conferir("as opções, os destinos, os valores aceitos e os padrões são os do parser de antes",
+         assinatura(novo) == ASSINATURA_ANTIGA)
+conferir("as mesmas linhas de comando dão o mesmo resultado que o parser de antes dava",
+         all(vars(novo.parse_args(a)) == {**PADROES_ANTIGOS, **esperado} for a, esperado in AMOSTRAS_ANTIGAS))
 
 # --- o erro de uso ---
 def erro_de(parser, argv):

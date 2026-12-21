@@ -267,6 +267,25 @@ def fake_kit(nome, atualizar):
     return kit
 
 
+def tarefas_do_agente(saida):
+    """Quantas tarefas "do restante" o fim conta para o agente (as pendências que não são do dev)."""
+    achou = re.search(r"cuida do restante\s+(\d+) tarefa", saida)
+    return int(achou.group(1)) if achou else 0
+
+
+def pendencias_do_atualizar_de(proj, kit):
+    """As pendências que o instalar monta do resultado do atualizar do kit neste projeto (o fim só as conta;
+    a lista inteira não sai em pipe). Roda o atualizar do próprio kit, num processo à parte."""
+    codigo = ("import json, sys\n"
+              "import atualizar\n"
+              "from instalador.tela.instalacao import pendencias_do_atualizar\n"
+              "resultado = {}\n"
+              "resultado['codigo'] = atualizar.main(['--aplicar', '--projeto', sys.argv[1]], resultado=resultado)\n"
+              "print(json.dumps(pendencias_do_atualizar(resultado), ensure_ascii=False))\n")
+    r = subprocess.run([sys.executable, "-c", codigo, proj], cwd=kit, capture_output=True, text=True, env=ENV)
+    return json.loads(r.stdout.strip().splitlines()[-1]) if r.returncode == 0 and r.stdout.strip() else []
+
+
 def pty_rodar(proj, ctrl_c=False, prazo=30):
     pid, fd = pty.fork()
     if pid == 0:
@@ -510,16 +529,16 @@ def provas():
              and not any(l.strip().startswith("✓") for l in linhas_plano) and "#---" not in plano_saida)
     conferir("o plano e o resumo contam as peças do kit na mesma unidade, arquivos",
              re.search(r"○ peças do kit\s+(\d+) arquivo", plano_saida) is not None
-             and re.search(r"peças do kit: (\d+) arquivo\(s\) aplicados", r.stdout) is not None
+             and re.search(r"✓ peças do kit\s+(\d+) arquivo\(s\)", r.stdout) is not None
              and re.search(r"○ peças do kit\s+(\d+)", plano_saida).group(1)
-             == re.search(r"peças do kit: (\d+) arquivo", r.stdout).group(1))
+             == re.search(r"✓ peças do kit\s+(\d+) arquivo", r.stdout).group(1))
     conferir("a cópia mostra a contagem uma vez só",
              not any(re.search(r"copia \d+/\d+", l) for l in r.stdout.splitlines()))
-    # A frase do agente sai inteira, para ser copiada; o resto cabe nas 80 colunas do pipe, com as
-    # pendências da memória do Claude, que são caminhos absolutos sob a pasta pessoal.
+    # A frase do agente sai inteira, para ser copiada; o resto cabe nas 80 colunas do pipe, com a linha
+    # da memória que o fim imprime (os caminhos da memória só saem no --simular).
     largas = [l for l in r.stdout.splitlines() if len(l) > 80 and "Continue a instalação" not in l]
-    conferir("em pipe, nenhuma linha passa de 80 colunas, nem a caixa com as pendências da memória",
-             not largas and "~/.claude/projects/" in r.stdout)
+    conferir("em pipe, nenhuma linha passa de 80 colunas, nem a linha da memória do agente",
+             not largas and "anota a memória e os preços" in r.stdout)
     conferir("o cabeçalho traz versão, projeto e runtime",
              " · instalação" in r.stdout and "runtime   claude, opencode" in r.stdout)
     conferir("em pipe, o painel dá lugar a uma linha com a versão e a operação",
@@ -551,10 +570,10 @@ def provas():
     r2 = rodar(p, *ARGS)
     conferir("a segunda execução sai 0 e não escreve nada",
              r2.returncode == 0 and foto(p) == antes)
-    execucao = r2.stdout[r2.stdout.index("Instalando"):r2.stdout.index("Instalação concluída")].splitlines()[1:-1]
+    execucao = r2.stdout[r2.stdout.index("Instalando"):r2.stdout.index("Tudo em dia")].splitlines()[1:]
     conferir("a segunda execução vira uma linha esmaecida, sem ! de pendência",
              len(execucao) == 1 and execucao[0].strip().startswith("· ")
-             and "já estavam no lugar" in execucao[0] and "✓ tudo em dia: nada foi escrito" in r2.stdout)
+             and "já estavam no lugar" in execucao[0] and "Tudo em dia  nada foi escrito" in r2.stdout)
 
     antes_sim = foto(p)
     rs = rodar(p, *ARGS, "--simular")
@@ -585,8 +604,10 @@ def provas():
              and "docs/" in ler(os.path.join(pi, ".gitignore")).splitlines())
     pip = projeto("ignorar-sem-resposta")
     rip = rodar(pip, "--etapa", "ignorar", "--sem-perguntas")
+    rip_lista = rodar(pip, "--etapa", "ignorar", "--sem-perguntas", "--simular")
     conferir("--etapa ignorar sem resposta sai 0 com a pendência",
-             rip.returncode == 0 and "Sem resposta sobre o ignore" in rip.stdout)
+             rip.returncode == 0 and "1. Escolher onde fica o ambiente de IA" in rip.stdout
+             and rip_lista.returncode == 0 and "Sem resposta sobre o ignore" in rip_lista.stdout)
 
     pv = projeto("versionar")
     rv2 = rodar(pv, "--etapa", "ignorar", "--ignorar", "time", "--versionar", "ambos", "--sem-perguntas")
@@ -619,15 +640,18 @@ def provas():
 
     # --- peça do kit editada no projeto: a pendência cita o caminho dela, pelo resultado do atualizar ---
     ped = projeto("peca-editada")
-    rodar(ped, *ARGS)
+    antes_edicao = rodar(ped, *ARGS)
     editavel = next(pc["destino"] for pc in MANIFESTO["pecas"]
                     if pc["destino"].startswith("spec/_fontes/") and os.path.isfile(os.path.join(ped, pc["destino"])))
     with open(os.path.join(ped, editavel), "a", encoding="utf-8") as f:
         f.write("\n# edição local\n")
     red = rodar(ped, *ARGS)
+    editada = pendencias_do_atualizar_de(ped, KIT)
     conferir("peça editada: o instalar sai 0 e a pendência cita o caminho dela, não o cabeçalho do atualizar",
-             red.returncode == 0 and ("atualização  " + editavel) in red.stdout
-             and "pergunta se troca pela do kit" in " ".join(red.stdout.split())
+             red.returncode == 0 and tarefas_do_agente(red.stdout) == tarefas_do_agente(antes_edicao.stdout) + 1
+             and any(l.strip().startswith("! peças do kit") for l in red.stdout.splitlines())
+             and [(i["onde"], i.get("problema")) for i in editada] == [(editavel, "editada")]
+             and "pergunta se troca pela do kit" in " ".join(editada[0]["texto"].split())
              and "atualizar: kit" not in red.stdout)
 
     # --- falha no meio: ✗ com o motivo, o resumo do que foi aplicado, o roteiro do tipo e saída 1 ---
@@ -650,7 +674,7 @@ def provas():
                  os.path.isfile(os.path.join(pf, "spec", "_fontes", "kit.json")))
         rf2 = rodar(pf, *ARGS)
         conferir("falha no meio: resolvido o motivo, rodar de novo termina a instalação",
-                 rf2.returncode == 0 and "Instalação concluída" in rf2.stdout)
+                 rf2.returncode == 0 and "Instalado" in rf2.stdout)
 
     # --- os modelos respondidos por flag: o instalador grava exatamente o que foi respondido ---
     pm = projeto("modelos")
@@ -820,11 +844,12 @@ def provas():
     fake = fake_kit("um", FAKE_UM)
     pu = projeto("atualizar-um")
     ru = rodar(pu, "--etapa", "maquina", "--runtimes", "claude", "--sem-perguntas", kit=fake)
+    pend_um = pendencias_do_atualizar_de(pu, fake)
     conferir("retorno 1 do atualizar vira pendência da atualização com o caminho da peça, e o instalar sai 0",
-             ru.returncode == 0 and "atualização  spec/_fontes/editada.md" in ru.stdout
-             and "pergunta se troca pela do kit" in " ".join(ru.stdout.split()) and "atualizar: kit v0" not in ru.stdout
-             and "editada" in ru.stdout.split("ids:")[-1].splitlines()[0]
-             and "npx @bsdesenv/prumo@" in ru.stdout and " atualizar" in ru.stdout)
+             ru.returncode == 0 and tarefas_do_agente(ru.stdout) == 1 and "atualizar: kit v0" not in ru.stdout
+             and [(i["onde"], i.get("problema")) for i in pend_um] == [("spec/_fontes/editada.md", "editada")]
+             and "pergunta se troca pela do kit" in " ".join(pend_um[0]["texto"].split())
+             and "atualizar" in pend_um[0]["texto"])
     conferir("o retorno 1 do atualizar avisa no stderr", "aviso:" in ru.stderr and "saiu 1" in ru.stderr)
     conferir("o atualizar com retorno 1 aparece com ! na execução",
              any(l.strip().startswith("! peças do kit") for l in ru.stdout.splitlines()))
