@@ -320,8 +320,8 @@ def estado(projeto):
     caminho_termos = os.path.join(gitdir, C.ARQ_TERMOS)
     print(f"Termos proibidos de sair do projeto: {len(termos) or 'nenhum'} (a lista fica em {caminho_termos})")
     if not termos:
-        alertas.append("Antes de enviar, o prumo procura segredos e também os termos desta lista (nomes de clientes, "
-                       "sistemas ou pessoas que não podem sair do projeto). A lista está vazia: ponha um termo por "
+        alertas.append("antes de enviar, o prumo procura segredos e os nomes desta lista: clientes, sistemas ou "
+                       "pessoas que não podem sair do projeto. A lista está vazia: ponha um termo por "
                        f"linha em {caminho_termos}.")
     aceitos = sorted(V.aceitos(gitdir))
     print("Envios aceitos por você apesar do alerta:" if aceitos

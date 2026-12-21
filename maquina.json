@@ -686,7 +686,7 @@
   "verificar-comentarios": {
    "padrao": null,
    "decide": "agente",
-   "descricao": "reprova comentário que virou artigo; só onde o código tem docblock e //"
+   "descricao": "reprova comentário que virou artigo; só onde o código tem o comentário que documenta uma função (docblock) e //"
   },
   "verificar-documentacao": {
    "padrao": null,
