@@ -107,7 +107,7 @@ ruins = ["%s: --modelo %s:%s=%s" % (arq, h, p, v) for arq, h, p, v in exemplos
          and v not in modelos.SO_AGENTE and not v.startswith("claude-")]
 conferir("todo exemplo de --modelo usa harness, papel e (no Claude) alias que existem",
          exemplos and not ruins, "; ".join(ruins))
-ajuda = re.search(r"os modelos do Claude \"\n\s+\"\(([^)]*)\)", ler("instalar.py"))
+ajuda = re.search(r"os modelos do Claude \"\n\s+\"\(([^)]*)\)", ler("instalador", "ajuda.py"))
 conferir("a ajuda do --recomendado lista os modelos do RECOMENDADO_MODELO",
          ajuda is not None and sorted(x.strip() for x in ajuda.group(1).split(",")) == sorted(rec.values()))
 

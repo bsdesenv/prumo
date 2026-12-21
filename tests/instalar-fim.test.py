@@ -3,7 +3,7 @@
 
 Chama imprimir_fim() com resultados e pendências montados à mão, captura a saída e confere: os três blocos
 e a ordem, o mesmo texto no terminal (sem fio, cor e tempo) e em pipe, a contagem do agente por tipo com
-a linha da lista inteira, o "Falta você" numerado com o comando em linha própria, a frase para o agente, o
+a lista inteira em duas linhas, o "Falta você" numerado com o comando em linha própria, a frase para o agente, o
 rodapé de uma linha, o fim sem a frase (quando o atualizar chama o instalar) e a linguagem (frases de até
 25 palavras, nenhum termo da lista fora de parênteses e de comando). Cada item tirado do fim, na mutação,
 reprova a conferência. Sai 1 se algo falhou.
@@ -177,13 +177,13 @@ conferir("a contagem por tipo, uma linha por tipo, com o plural certo",
              ("escreve a spec/ e o CLAUDE.md", "2 documentos"), ("preenche o que só o projeto sabe", "1 arquivo"),
              ("decide os extras que dependem do código", "1 módulo"), ("anota a memória e os preços", "1 item"),
              ("cuida do restante", "1 tarefa"))))
-conferir("a linha da lista inteira diz o --simular, com o comando",
-         "  (a lista inteira, sem escrever nada: " + NPX + " instalar --simular)" in TODOS)
+conferir("a lista inteira: o rótulo numa linha e, na de baixo, o comando do --simular recuado",
+         "\n  A lista inteira, sem escrever nada:\n    " + NPX + " instalar --simular\n" in TODOS + "\n")
 conferir("nenhuma pendência do agente aparece numerada ou com o texto dela",
          "spec/produto.md" not in TODOS and "<PROJETO>" not in TODOS and "MEMORY.md" not in TODOS
          and "release" not in TODOS)
 SEM_AGENTE = imprimir(pendencias=DO_DEV)
-conferir("sem tarefa do agente, o bloco do agente e a linha da lista inteira somem",
+conferir("sem tarefa do agente, o bloco do agente e a lista inteira somem",
          "O agente termina" not in SEM_AGENTE and "--simular" not in SEM_AGENTE)
 conferir("o tipo sem tarefa não aparece", "documento" not in imprimir(pendencias=[P_ARQ]) and
          "arquivo" in imprimir(pendencias=[P_ARQ]))
@@ -266,7 +266,9 @@ finally:
 conferir("a frase pelo npm é a de sempre", pelo_npm == "Continue a instalação do ambiente de IA. O kit: "
          + NPX + " caminho")
 conferir("pelo clone, o comando de cada passo roda pelo python3 do kit, não pelo npx",
-         "     python3 " in comando_clone and "instalar.py --simular)" in comando_clone
+         "     python3 " in comando_clone
+         and re.search(r"^  A lista inteira, sem escrever nada:\n    python3 \S*instalar\.py --simular$",
+                       comando_clone, re.M) is not None
          and NPX + " instalar" not in comando_clone)
 conferir("a frase pelo clone traz o caminho do kit", pelo_clone == "Continue a instalação do ambiente de IA. "
          "O kit está em /kit")
@@ -333,8 +335,8 @@ conferir("nenhum caminho absoluto desta máquina no fonte", not re.search(r"/hom
 def completo(texto):
     """A conferência do fim inteiro: tudo o que o fim tem de trazer, para a mutação tirar um item por vez."""
     itens = ["Instalado  243 arquivos, nada sobrescrito", "O agente termina lendo o seu projeto:",
-             "  escreve a spec/ e o CLAUDE.md", "2 documentos", "  (a lista inteira, sem escrever nada: " + NPX
-             + " instalar --simular)", "Falta você", "1. Guardar no git", "     git add .gitignore",
+             "  escreve a spec/ e o CLAUDE.md", "2 documentos", "  A lista inteira, sem escrever nada:\n    "
+             + NPX + " instalar --simular\n", "Falta você", "1. Guardar no git", "     git add .gitignore",
              "2. Escolher onde fica", "3. Ligar as travas", "4. Escolher os modelos", "5. Instalar a dependência",
              "     cd .opencode && npm install", "6. Levar o ambiente", "     a) Crie", "     d) Noutro", REC,
              "Abra o Claude Code ou o OpenCode nesta pasta e cole:", fim.texto_frase(KIT), RODAPE]
@@ -346,7 +348,7 @@ def sem(texto, trecho):
 
 
 conferir("a conferência passa com o fim inteiro", completo(TODOS))
-for tirado in ("Instalado", "O agente termina", "escreve a spec/", "(a lista inteira", "Falta você", "1. Guardar",
+for tirado in ("Instalado", "O agente termina", "escreve a spec/", "A lista inteira", "instalar --simular", "Falta você", "1. Guardar",
                "git add .gitignore", "2. Escolher onde", "3. Ligar", "4. Escolher os modelos", "5. Instalar",
                "cd .opencode", "6. Levar", "a) Crie", "d) Noutro", "--recomendado", "nesta pasta e cole",
                "Continue a instalação", ui.PAGINA):
