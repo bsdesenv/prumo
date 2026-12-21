@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Grava no site a saída real das peças que a página mostra: a trava de comando, o commit barrado
-pela spec, o portão de entrega, o validador do plano e o medidor de consumo.
+pela spec, o portão de entrega, o validador do plano, o medidor de consumo e o instalador.
 
 Cada cenário monta um projeto descartável num diretório temporário, roda a peça do kit (pecas/) como
 o projeto a rodaria e grava o que ela imprimiu no <pre data-demo="NOME"> do docs/site/index.html.
@@ -8,12 +8,19 @@ Nada vem de sessão ou projeto real: o plano é uma fixture do verificador e o c
 sintética, com a tabela de preço do harness do medidor. Assim a página não mostra saída escrita à mão,
 e a saída que mudar no kit muda no site.
 
+O instalador roda num terminal (pty), numa cópia do kit como o npm a entrega, e a saída passa pela lista
+fechada de trocas (TROCAS, a D17 do plano do instalador): o que muda de máquina para máquina vira um
+marcador (@V, Python X.Y, Node X, N s, <projeto>, <titular>), e o site mostra o marcador preenchido com o
+valor de vitrine. O tests/doc-telas.test.py importa a mesma lista para conferir a documentação.
+
 Uso: python3 manutencao/gerar-demonstracoes.py             # regrava o site
      python3 manutencao/gerar-demonstracoes.py --conferir  # sai 1 se o site divergir (tests/site.test.sh)
      python3 manutencao/gerar-demonstracoes.py --help      # imprime este uso e sai 0, sem gravar (também -h)
 Argumento desconhecido sai 2, sem gravar.
 """
 import datetime as dt
+import fnmatch
+import hashlib
 import html
 import json
 import os
@@ -55,6 +62,117 @@ def escrever(raiz, caminho, texto):
     os.makedirs(os.path.dirname(arq), exist_ok=True)
     with open(arq, "w", encoding="utf-8") as f:
         f.write(texto)
+
+
+def historico_do_pacote(kit):
+    """O historico/pecas.json do pacote, no que o instalador lê dele: cada arquivo do manifesto com o blob
+    atual e só ele no histórico. O do prepack (manutencao/gerar-historico.py) lê o git, o kit descartável
+    não tem git, e o historico/ do clone é gerado e fica velho. Sem ele, o instalador recusa o kit por
+    "sujo"."""
+    with open(os.path.join(kit, "maquina.json"), encoding="utf-8") as f:
+        dados = json.load(f)
+    pecas = {}
+    for origem in [p["origem"] for p in dados["pecas"] + dados.get("instancias", [])]:
+        caminho = os.path.join(kit, origem)
+        arquivos = [os.path.relpath(os.path.join(d, a), kit) for d, _, nomes in os.walk(caminho)
+                    for a in nomes if "__pycache__" not in d] if os.path.isdir(caminho) else [origem]
+        for arquivo in arquivos:
+            with open(os.path.join(kit, arquivo), "rb") as f:
+                miolo = f.read()
+            atual = hashlib.sha1(b"blob %d\0" % len(miolo) + miolo).hexdigest()
+            pecas[arquivo] = {"atual": atual, "historico": [atual]}
+    escrever(kit, os.path.join("historico", "pecas.json"), json.dumps({"formato": 1, "pecas": pecas}))
+
+
+def kit_do_npm(destino):
+    """O kit como o npm o entrega: o package.json, o LICENSE e o que o campo "files" lista, sem o que ele
+    nega e sem .git, com o historico/ de um pacote sem git. É a forma do pacote: no clone o instalador
+    mostra o caminho do kit na frase de passagem, e pelo npm mostra o comando que o acha."""
+    with open(os.path.join(RAIZ, "package.json"), encoding="utf-8") as f:
+        itens = json.load(f)["files"]
+    negados = [i[1:].replace("**/", "").rstrip("/") for i in itens if i.startswith("!")]
+
+    def fora(rel):
+        return any(fnmatch.fnmatch(rel, n if "/" in n else "*/" + n) or fnmatch.fnmatch(os.path.basename(rel), n)
+                   for n in negados)
+
+    def ignorar(pasta, nomes):
+        rel = os.path.relpath(pasta, RAIZ)
+        return [n for n in nomes if fora(os.path.normpath(os.path.join(rel, n)))]
+
+    os.makedirs(destino)
+    for item in ["package.json", "LICENSE"] + [i.rstrip("/") for i in itens if not i.startswith("!")]:
+        if item == "historico":
+            continue  # o historico do pacote sai de historico_do_pacote, abaixo
+        origem = os.path.join(RAIZ, item)
+        alvo = os.path.join(destino, item)
+        os.makedirs(os.path.dirname(alvo), exist_ok=True)
+        if os.path.isdir(origem):
+            shutil.copytree(origem, alvo, ignore=ignorar)
+        else:
+            shutil.copy(origem, alvo)
+    historico_do_pacote(destino)
+    return destino
+
+
+def titular():
+    """O titular do copyright, lido do LICENSE como o instalador o lê (a abertura e o rodapé o citam)."""
+    with open(os.path.join(RAIZ, "LICENSE"), encoding="utf-8") as f:
+        achado = re.search(r"Copyright \(c\) \d{4} (.+)", f.read())
+    return achado.group(1).strip() if achado else "prumo"
+
+
+def versao():
+    with open(os.path.join(RAIZ, "package.json"), encoding="utf-8") as f:
+        return json.load(f)["version"]
+
+
+# A lista fechada de trocas (D17): o que a saída real traz e muda de máquina para máquina ou de versão
+# para versão vira um marcador, para a comparação não depender de quem rodou nem de quando. Um lugar só:
+# o gerador do site e o tests/doc-telas.test.py usam esta lista. Cada troca tem a sua mutação em
+# tests/gerar-demonstracoes.test.py. Cada item: (nome, [(padrão, marcador)]).
+VERSAO_DO_PACOTE = r"\d+\.\d+\.\d+(?:-\d+-g[0-9a-f]+)?(?:-dirty)?"
+TROCAS = (
+    ("versão do pacote", [(r"(?<=@)" + VERSAO_DO_PACOTE, "V"), (r"(?<=prumo v)" + VERSAO_DO_PACOTE, "@V")]),
+    ("versões da máquina", [(r"Python \d+\.\d+", "Python X.Y"), (r"Node \d+", "Node X")]),
+    ("duração", [(r"\d+,\d+ s\b", "N s")]),
+)
+
+
+def trocas(pastas=(), dono=""):
+    """A lista de trocas com o que depende da corrida: as pastas do projeto (cada forma, a absoluta, a com
+    ~ e a que o agente usa no nome da memória, com os "/" em "-") e o titular do LICENSE."""
+    formas = []
+    for p in pastas:
+        formas += [p, p.replace(os.sep, "-")] if p.startswith(os.sep) else [p]
+    formas = sorted(set(formas), key=len, reverse=True)  # a mais longa primeiro: a pasta antes da que a contém
+    lista = list(TROCAS)
+    lista.append(("pasta do projeto", [(re.escape(f), "<projeto>") for f in formas]))
+    lista.append(("titular", [(re.escape(dono), "<titular>")] if dono else []))
+    return lista
+
+
+def normalizar(texto, lista):
+    """O texto com cada troca da lista aplicada."""
+    for _, pares in lista:
+        for padrao, marcador in pares:
+            texto = re.sub(padrao, lambda _m, marcador=marcador: marcador, texto)
+    return texto
+
+
+# O valor que o site mostra no lugar de cada marcador. A versão e o titular são os de verdade (o portão
+# de versão confere a do site); o resto é o de uma máquina de exemplo, fixo, para a página não mudar a
+# cada corrida.
+PASTA_DA_VITRINE = "~/projetos/loja"
+
+
+def vitrine(texto):
+    """O texto normalizado com cada marcador no valor da página."""
+    for marcador, valor in (("v@V", "v" + versao()), ("@V", "@" + versao()), ("Python X.Y", "Python 3.12"),
+                            ("Node X", "Node 22"), ("N s", "2,3 s"), ("<projeto>", PASTA_DA_VITRINE),
+                            ("<titular>", titular())):
+        texto = texto.replace(marcador, valor)
+    return texto
 
 
 def trava(tmp):
@@ -169,14 +287,81 @@ def consumo(tmp):
     return "$ python3 .claude/medir-consumo.py", "\n".join(linhas)
 
 
-CENARIOS = {"trava": trava, "commit": commit, "entrega": entrega, "plano": plano, "consumo": consumo}
+def corrida_do_instalador(tmp, colunas=80):
+    """O instalar --simular --recomendado num terminal (pty) de `colunas`, num projeto de nome fixo sob uma
+    casa descartável (o instalador abrevia a casa em "~") e com o Claude Code falso (o PRUMO_CLAUDE, como no
+    instalador/acoes.py:na_maquina): a saída não depende do que a máquina tem. Devolve (saída com as cores,
+    as pastas e o titular que a normalização troca)."""
+    sys.path.insert(0, os.path.join(RAIZ, "tests", "instalar-auditoria"))
+    import driver
+    tmp = os.path.realpath(tmp)
+    kit = kit_do_npm(os.path.join(tmp, "kit"))
+    casa = os.path.join(tmp, "casa")
+    raiz = projeto(casa, os.path.join("projetos", "loja"))
+    falso = os.path.join(tmp, "claude-falso")
+    escrever(tmp, "claude-falso", "#!/bin/sh\nexit 0\n")
+    os.chmod(falso, 0o755)
+    env = {k: os.environ[k] for k in ("PATH", "LANG") if k in os.environ}
+    env.update(HOME=casa, TERM="xterm-256color", COLORTERM="truecolor", PYTHONUTF8="1", PYTHONDONTWRITEBYTECODE="1",
+               PRUMO_NODE="v22.0.0", PRUMO_CLAUDE=falso, PRUMO_OPENCODE=os.path.join(tmp, "sem-opencode"))
+    corrida = driver.rodar(["python3", os.path.join(kit, "instalar.py"), "--simular", "--recomendado"],
+                           env, raiz, None, colunas=colunas)
+    if corrida["codigo"] != 0 or corrida["travou"]:
+        sys.exit("gerar-demonstracoes: o instalar --simular --recomendado saiu com %s:\n%s"
+                 % (corrida["codigo"], driver.limpar(corrida["bruto"])))
+    saida = corrida["bruto"].decode("utf-8").replace("\r\n", "\n")
+    return saida, [raiz, "~" + raiz[len(casa):]]
 
 
-def em_html(prompt, saida):
-    """Escapa, troca o vermelho ANSI pela classe do site e tira o resto das cores."""
+def instalador(tmp):
+    """O instalador, na simulação do Recomendado. A lista de pendências do meio é cortada: a página mostra
+    o começo e o fim, e a legenda diz que ela vem cortada."""
+    saida, pastas = corrida_do_instalador(tmp)
+    saida = vitrine(normalizar(saida, trocas(pastas, titular())))
+    linhas = saida.rstrip("\n").split("\n")
+    inicio = next((i for i, l in enumerate(linhas) if "pendências para o agente:" in l), None)
+    if inicio is None:
+        sys.exit("gerar-demonstracoes: o instalador não imprimiu a lista de pendências:\n" + saida)
+    fim = next((i for i in range(inicio + 1, len(linhas)) if "roteiro:" in linhas[i]), None)
+    if fim is None:
+        sys.exit("gerar-demonstracoes: o instalador não imprimiu a linha do roteiro:\n" + saida)
+    fio = re.match(r"\s*\x1b\[[0-9;]*m│\x1b\[0m", linhas[inicio + 1])
+    if not fio:
+        sys.exit("gerar-demonstracoes: a lista de pendências do instalador não começa no fio:\n" + saida)
+    linhas[inicio + 1:fim] = [fio.group(0) + "    \x00…"]
+    return "$ npx @bsdesenv/prumo@%s instalar --simular --recomendado" % versao(), "\n".join(linhas)
+
+
+CENARIOS = {"trava": trava, "commit": commit, "entrega": entrega, "plano": plano, "consumo": consumo,
+            "instalador": instalador}
+
+
+def paleta_do_instalador():
+    """Do código de cor de cada papel do instalador (instalador/ui.py, no perfil truecolor) à classe do site."""
+    sys.path.insert(0, RAIZ)
+    from instalador import ui
+    classes = {"marca": "k", "acento": "a", "destaque": "b", "ok": "g", "aviso": "w", "erro": "r", "fraco": "d"}
+    return {ui._CORES[papel]["truecolor"]: classe for papel, classe in classes.items()}
+
+
+PALETAS = {"instalador": paleta_do_instalador}  # as outras peças só pintam de vermelho (31)
+
+
+def em_html(prompt, saida, paleta=None):
+    """Escapa, troca a cor ANSI pela classe do site e tira o resto das cores. O vermelho (31) vale sempre; a
+    `paleta` ({código: classe}) soma as cores de quem tem as suas."""
+    cores = {"31": "r", **(paleta or {})}
+    aberto = False
+
+    def cor(m):
+        nonlocal aberto
+        codigo = m.group(1)
+        fecha = "</span>" if aberto else ""
+        aberto = codigo in cores
+        return fecha + (f'<span class="{cores[codigo]}">' if aberto else "")
+
     corpo = html.escape(saida, quote=False)
-    corpo = corpo.replace("\x1b[31m", '<span class="r">').replace("\x1b[0m", "</span>")
-    corpo = re.sub(r"\x1b\[[0-9;]*m", "", corpo)
+    corpo = re.sub(r"\x1b\[([0-9;]*)m", cor, corpo) + ("</span>" if aberto else "")
     corpo = corpo.replace("\x00…", '<span class="d">…</span>')
     if prompt.startswith("#"):
         topo = f'<span class="d">{html.escape(prompt, quote=False)}</span>'
@@ -203,8 +388,9 @@ def main(argv):
             prompt, saida = cenario(tmp)
         if not saida:
             sys.exit(f"gerar-demonstracoes: o cenário {nome} não imprimiu nada")
+        paleta = PALETAS[nome]() if nome in PALETAS else None
         nova, n = re.subn(rf'(<pre data-demo="{nome}"[^>]*>)(.*?)(</pre>)',
-                          lambda m: m.group(1) + em_html(prompt, saida) + m.group(3), nova, count=1, flags=re.S)
+                          lambda m: m.group(1) + em_html(prompt, saida, paleta) + m.group(3), nova, count=1, flags=re.S)
         if n != 1:
             sys.exit(f'gerar-demonstracoes: o site não tem <pre data-demo="{nome}">')
     if conferir:

@@ -1,0 +1,18 @@
+# As frases que o prumo deixou de dizer. Nenhuma pode voltar a aparecer no README, na documentação, no
+# COMO-REPLICAR, no ATUALIZAR nem no site (tests/doc-telas.test.py). Uma por linha; a busca não diferencia
+# maiúscula de minúscula; "#" no começo comenta.
+# A tela que o prumo passou a dizer de outro jeito entra aqui no mesmo commit da mudança.
+
+# O fim e o resumo da instalação antes do instalador sem dúvida (plano 201226).
+pronto num Enter
+decidir o que ficou para depois
+26 pendências
+
+# A mensagem do ambiente que citava o termo interno.
+o sobreposto não tem remoto
+
+# A ajuda em inglês que o argparse escrevia; hoje os comandos dizem tudo em português.
+usage:
+show this help message and exit
+positional arguments:
+optional arguments:
