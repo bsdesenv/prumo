@@ -100,8 +100,9 @@ sed -i.bak 's#"__COMANDOS_DE_VERIFICACAO__"#"Bash(php artisan test:*)"#; s#__FRO
   && rm "$A/.claude/settings.json.bak"
 # D19: o projeto de teste é Laravel (tem artisan), e a instalação não leva servidor de stack: o .mcp.json
 # tem só os dois servidores gerais, e o opencode.json não tem o bloco mcp.
-[ -f "$A/artisan" ] && [ -f "$A/composer.json" ]
-conferir "o projeto de teste tem artisan e composer.json (D19)" 0 $?
+r=1
+[ -f "$A/artisan" ] && [ -f "$A/composer.json" ] && r=0
+conferir "o projeto de teste tem artisan e composer.json (D19)" 0 "$r"
 conferir ".mcp.json instalado leva só os servidores gerais (D19)" "chrome-devtools-mcp,context7" \
   "$(python3 -c 'import json,sys; print(",".join(sorted(json.load(open(sys.argv[1]))["mcpServers"])))' "$A/.mcp.json")"
 conferir "opencode.json instalado não tem o bloco mcp (D19)" "False" \
