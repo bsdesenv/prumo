@@ -138,12 +138,12 @@ sobre, projf = foto(g4), foto(p4)
 r = atualizar(p4)
 conferir("sem --aplicar, o atualizar não muda nenhum byte do sobreposto nem do projeto",
          foto(g4) == sobre and foto(p4) == projf and "atualizar: kit" in r.stdout)
-conferir("sem --aplicar, o atualizar não diz que regravou o sobreposto", "sobreposto" not in r.stdout)
+conferir("sem --aplicar, o atualizar não diz que regravou o sobreposto", "repositório do ambiente" not in r.stdout)
 
 # com --aplicar: quem continua no 4 tem os ganchos, a varredura, o exclude e os caminhos de volta
 r = atualizar(p4, "--aplicar")
 conferir("com --aplicar, o atualizar regrava os ganchos, a varredura, o exclude e os caminhos do sobreposto",
-         regravado(p4, g4) and "ambiente: ganchos, varredura e info/exclude do sobreposto regravados" in r.stdout)
+         regravado(p4, g4) and "ambiente: ganchos, varredura e info/exclude do repositório do ambiente regravados" in r.stdout)
 conferir("com --aplicar, a ligação e o histórico do sobreposto ficam como estavam",
          S.ligado(p4) == g4 and rodar("git", "--git-dir", g4, "rev-list", "--count", "HEAD").stdout.strip() == "1")
 
@@ -153,13 +153,13 @@ estragar(g4)
 sobre = foto(g4)
 r = atualizar(p4, "--aplicar")
 conferir("o sobreposto desligado não é regravado nem religado pelo atualizar --aplicar",
-         foto(g4) == sobre and S.ligado(p4) is None and "sobreposto" not in r.stdout)
+         foto(g4) == sobre and S.ligado(p4) is None and "repositório do ambiente" not in r.stdout)
 
 # um projeto fora do 4 não ganha sobreposto nem linha
 p3, g3 = projeto("no-tres", "maquina")
 r = atualizar(p3, "--aplicar")
 conferir("um projeto sem grupo à parte não ganha sobreposto nem linha do ambiente",
-         not os.path.exists(g3) and S.ligado(p3) is None and "sobreposto" not in r.stdout)
+         not os.path.exists(g3) and S.ligado(p3) is None and "repositório do ambiente" not in r.stdout)
 
 # mutação 1: a função que ignora o --aplicar muda o sobreposto sem ele (a checagem do diagnóstico falha)
 p5, g5 = projeto("mutacao-funcao", "aparte")

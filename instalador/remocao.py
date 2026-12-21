@@ -116,7 +116,7 @@ def _texto_sobreposto(proj, gitdir):
         r = C.git_sobreposto(gitdir, proj, *args)
         n = r.stdout.strip() if r.returncode == 0 else "0"
         estado = "1 commit não enviado" if n == "1" else "%s commits não enviados" % n
-    return "sobreposto desligado, sem apagar: %s. Para apagar à mão: rm -rf %s" % (estado, shlex.quote(gitdir))
+    return "repositório do ambiente desligado, sem apagar: %s. Para apagar à mão: rm -rf %s" % (estado, shlex.quote(gitdir))
 
 
 def planejar(ctx, opcoes):
@@ -501,7 +501,7 @@ def resumo(proj, acoes):
         elif chave[0] == "reescrever":
             valor = "%s (tira o que é do kit; o original vai ao backup)" % chave[1]
         elif chave[0] == "desfazer" and chave[1] == C.CHAVE_AMBIENTE:
-            valor = "%s (a ligação ao sobreposto; o sobreposto fica)" % chave[1]
+            valor = "%s (a ligação ao repositório do ambiente; ele fica)" % chave[1]
         else:
             valor = "%s (a trava de commit que o kit ligou)" % chave[1]
         saida.append({"rotulo": g["rotulo"], "valor": valor, "indices": g["indices"]})
