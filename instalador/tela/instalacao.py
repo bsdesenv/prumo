@@ -1,18 +1,18 @@
 """Tela da instalação: o texto que o instalar mostra, montado e impresso.
 
-O resumo das escolhas, a lista de arquivos, a linha de cada etapa, as caixas do fim, as pendências e a
-frase de passagem para o agente. O que depende do estado do instalar (o kit, o motor das etapas, as
+O resumo das escolhas, a lista de arquivos, a linha de cada etapa, a caixa da instalação que parou e as
+pendências do --simular. O fim da instalação mora em fim.py. O que depende do estado do instalar (o kit, o motor das etapas, as
 respostas já resolvidas, o que o git do projeto diz) chega por parâmetro; quem executa a ação, pergunta
 à pessoa ou decide continua no instalar.py. A pergunta do ambiente (onde ficam a spec, a configuração do
 agente e o resto) é só tela e mora aqui: o fluxo das perguntas segue em perguntas.py, que a chama.
 """
 import os
-import re
 import sys
 
 from instalador import destinos as D
 from instalador import item_destinos as ID
 from instalador import modelos, perguntas, problemas, respostas, terminal, ui
+from instalador.tela.fim import aplicadas_do_kit, texto_frase
 
 
 def falha(msg, codigo, problema=None):
@@ -35,6 +35,26 @@ def uma_linha(texto):
 
 
 NOMES_AGENTE = {"claude": "Claude Code", "opencode": "OpenCode"}
+TROCAR_NA_TELA = "Quer trocar algo? Volte com ← e escolha Personalizar."
+TROCAR_NAS_FLAGS = ("Quer trocar algo? Rode de novo com a flag da linha: --opcional, --modelo, --ambiente ou "
+                    "--trava (instalar --help explica cada uma).")
+SEM_MODELO = "o modelo fica para o passo do fim"
+
+
+def usou_o_recomendado(r):
+    """True quando o que o dev deu, no terminal ou por flag, é o recomendado: algum item dele foi respondido,
+    e nenhum com outro valor. O que ficou no padrão, no kit.json ou sem resposta (o OpenCode, o git fora
+    da raiz) não conta nem desfaz. r é o que o resolver devolve."""
+    esperado = {respostas.MODELO + "claude." + papel: v
+                for papel, v in respostas.RECOMENDADO_MODELO["claude"].items()}
+    esperado.update(respostas.RECOMENDADO_GIT)
+    dadas = [k for k in esperado if r["origem"].get(k) in ("tty", "flag") and r["valor"].get(k) is not None]
+    return bool(dadas) and all(r["valor"][k] == esperado[k] for k in dadas)
+
+
+def sem_modelo(valor, runtime):
+    """True quando nenhum dos três papéis do assistente tem modelo: o fim diz como escolher."""
+    return not any(valor.get(respostas.MODELO + runtime + "." + papel) for papel in modelos.PAPEIS)
 
 
 def resumo_escolhas(r):
@@ -74,8 +94,11 @@ def resumo_escolhas(r):
         for papel in modelos.PAPEIS:
             v = valor.get(respostas.MODELO + runtime + "." + papel)
             por.append("%s=%s" % (papel, v) if isinstance(v, str) and v else papel + " pendente")
-        partes_modelos.append(runtime + ": " + " ".join(por))
+        partes_modelos.append(runtime + ": " + (SEM_MODELO if runtime == "opencode" and sem_modelo(valor, runtime)
+                                                else " ".join(por)))
     linhas.append("modelos   " + (" · ".join(partes_modelos) if partes_modelos else "pendente"))
+    if usou_o_recomendado(r):
+        linhas.append(TROCAR_NAS_FLAGS)
     return ui.caixa("Resumo", linhas)
 
 
@@ -168,11 +191,6 @@ def contador_copias(acoes):
 ESTADOS = {"feito": "ok", "ja": "ja", "pendente": "aviso", "plano": "plano", "erro": "erro"}
 
 
-def aplicadas_do_kit(atualizar):
-    """Quantos arquivos o atualizar aplicou, do resultado que o main dele preenche."""
-    return (atualizar or {}).get("aplicadas") or 0
-
-
 LIMITE_PECAS = 8  # peças pendentes do atualizar listadas uma a uma; o resto vira uma linha
 
 
@@ -237,21 +255,6 @@ def imprimir_plano(acoes, motor, proj):
                 print("      " + destino)
 
 
-def texto_frase(kit):
-    """A frase de passagem. Pelo clone, com o caminho do kit. Pelo npm, com o comando que acha o kit,
-    que vale mesmo depois de o npm limpar o cache onde o npx o pôs."""
-    base = "Continue a instalação do ambiente de IA. "
-    if problemas.CLONE:
-        return base + "O kit está em " + kit
-    return base + "O kit: " + problemas.NPX + " caminho"
-
-
-def frase(kit):
-    """A passagem para o agente, em destaque."""
-    print(ui.destaque("Próximo passo — cole no agente:"))
-    print("  " + ui.acento(texto_frase(kit)))
-
-
 def dica_pendencias(pendencias):
     """O roteiro do primeiro caso reconhecível; sem caso conhecido, a lista inteira."""
     mapa = [
@@ -280,41 +283,6 @@ def dica_pendencias(pendencias):
     if len(ids) == 1:
         return problemas.dica(ids[0])
     return problemas.dica() + "\n           ids: " + ", ".join(ids)  # como no remover: duas linhas curtas
-
-
-def imprimir_resumo(resultado, pendencias, kit, com_frase=True):
-    """A caixa final: o que ficou pronto, o que falta, a frase e a assinatura do kit."""
-    linhas = []
-    feitas, puladas = len(resultado["feito"]), len(resultado["pulado"])
-    atualizar = resultado.get("atualizar")
-    do_kit = aplicadas_do_kit(atualizar)
-    partes = []
-    if feitas:
-        partes.append("%d ação(ões) aplicadas" % feitas)
-    if do_kit:
-        partes.append("peças do kit: %d arquivo(s) aplicados" % do_kit)
-    if partes:
-        item = ", ".join(partes)
-        if puladas:
-            item += "; %d já estavam no lugar (nada sobrescrito)" % puladas
-        linhas.append(ui.ok("✓ " + item))
-    else:
-        linhas.append(ui.ok("✓ tudo em dia: nada foi escrito"))
-    if atualizar is not None and atualizar.get("codigo") not in (0, None):
-        linhas.append(ui.aviso("! peças do kit: o atualizar deixou pendência (na lista abaixo)"))
-    if pendencias:
-        linhas.append(ui.aviso("! %d pendência(s) para o agente:" % len(pendencias)))
-        largura_pend = max(20, ui.largura() - 4)
-        linhas += [ui.aviso(l) for l in ui.pendencias(pendencias, largura=largura_pend)]
-    else:
-        linhas.append(ui.ok("✓ nada pendente"))
-    linhas.append(ui.fraco(ui.PAGINA + " · MIT · " + ui.autor(kit)))
-    for linha in ui.caixa("Instalação concluída", linhas):
-        print(linha)
-    if pendencias:
-        print(ui.fraco("  roteiro: " + dica_pendencias(pendencias)))
-    if com_frase:
-        frase(kit)  # fora da caixa: a frase precisa ser copiada inteira
 
 
 def imprimir_falha(resultado, kit):
@@ -395,11 +363,12 @@ def arquivos_agrupados(acoes, proj, completo=False):
     return linhas
 
 
-def resumo_tela(r, acoes, proj, resolvidos, aviso_opencode):
+def resumo_tela(r, acoes, proj, resolvidos, aviso_opencode, pergunta=False):
     """O que vai acontecer, em português: agentes, extras, modelos e git, com os nomes das perguntas,
     e quantos arquivos vão ser escritos. O que ficou para depois diz "decidir depois". Os modelos
     resolvidos (a forma que a ação modelos leva) e o aviso do OpenCode 2.x, pronto ou None, vêm do
-    instalar, que os calcula."""
+    instalar, que os calcula. Com o recomendado, fecha com a linha de como trocar: pergunta diz se quem
+    lê ainda pode voltar às perguntas."""
     valor = r["valor"]
     rts = valor.get("runtimes") or []
     col = max(20, ui.largura() - ui.RECUO - 10)
@@ -420,7 +389,8 @@ def resumo_tela(r, acoes, proj, resolvidos, aviso_opencode):
             v = valor.get(respostas.MODELO + runtime + "." + papel)
             partes.append("%s %s %s" % (v, perguntas.ARTIGO_PAPEL[papel], perguntas.NOME_PAPEL[papel]) if v
                           else "%s: decidir depois" % perguntas.NOME_PAPEL[papel])
-        campo("modelos" if n == 0 else "", NOMES_AGENTE[runtime] + ": " + " · ".join(partes))
+        texto = SEM_MODELO if runtime == "opencode" and sem_modelo(valor, runtime) else " · ".join(partes)
+        campo("modelos" if n == 0 else "", NOMES_AGENTE[runtime] + ": " + texto)
     if respostas.raiz_git(proj) == proj:
         trava = valor.get("trava") if valor.get("trava") is not None else "pendente"
         if valor.get("destinos"):  # a escolha por grupo manda: o destino de cada grupo, e a trava à parte
@@ -444,103 +414,32 @@ def resumo_tela(r, acoes, proj, resolvidos, aviso_opencode):
         linhas.append(ui.trilho(ui.aviso("! " + aviso_modelo)))
     if aviso_opencode:
         linhas.append(ui.trilho(ui.aviso("! " + aviso_opencode)))
+    if usou_o_recomendado(r):
+        linhas.extend(ui.trilho(ui.fraco(q)) for q in ui.envolver(TROCAR_NA_TELA if pergunta else TROCAR_NAS_FLAGS,
+                                                                  largura=col + 10))
     return linhas
 
 
 def valor_fase(nome, grupo, feitos, proj, resultado):
     """O que a fase deixou pronto, em poucas palavras; vazio quando nada foi escrito."""
-    if nome == "ignore do git":
+    if nome == "o que o git ignora":
         arquivos = sorted({".git/info/exclude" if a.get("arquivo", "").endswith(os.sep + "exclude")
                            else rotulo_destino(a.get("arquivo", ""), proj) for a in feitos})
         return " · ".join(arquivos)
     if nome == "arquivos do projeto":
-        partes = ["kit.json"] if any(a["tipo"] == "kitjson" for a in feitos) else []
+        partes = ["o registro das escolhas (kit.json)"] if any(a["tipo"] == "kitjson" for a in feitos) else []
         n = sum(1 for a in feitos if a["tipo"] == "copia")
         if n:
-            partes.append(ui.plural(n, "instância", "instâncias"))
+            partes.append(ui.plural(n, "arquivo"))
         return " e ".join(partes)
-    if nome == "peças do kit":
+    if nome == "arquivos do kit":
         n = aplicadas_do_kit(resultado.get("atualizar"))
         return ui.plural(n, "arquivo") if n else ""
     if nome == "modelos dos agentes":
         linhas = (resultado.get("modelos") or {}).get("feito") or []
         nomes = sorted({l.rsplit(" ", 1)[-1] for l in linhas if ": model " in l})
         return " · ".join(nomes)
-    return "core.hooksPath" if feitos else ""
-
-
-def agrupar_pendencias(pendencias):
-    """As pendências em dois grupos: as tarefas do agente, contadas por tipo, e as do usuário (git e
-    trava), que aparecem uma a uma, com o comando."""
-    tipos = {"documentos": 0, "arquivos": 0, "modulos": 0, "memoria": 0, "outras": 0}
-    do_usuario = []
-    for p in pendencias:
-        categoria, texto, onde = p.get("categoria"), p.get("texto") or "", p.get("onde") or ""
-        if categoria in ("git", "trava"):
-            do_usuario.append(p)
-        elif categoria == "módulo":
-            tipos["modulos"] += 1
-        elif categoria == "memória" or onde.endswith("precos.json"):
-            tipos["memoria"] += 1
-        elif categoria == "agente" and texto.startswith("escreva"):
-            tipos["documentos"] += 1
-        elif categoria == "agente" and texto.startswith("preencha"):
-            tipos["arquivos"] += 1
-        else:
-            tipos["outras"] += 1
-    return tipos, do_usuario
-
-
-def fechamento_tela(resultado, pendencias, kit, runtimes, segundos):
-    """O fim do fio: o que ficou pronto, o que o agente vai fazer (contado por tipo), o que é do usuário
-    (com o comando) e, por último, o peso com a frase para colar no agente."""
-    escritos = (sum(1 for t in resultado["feito"] if t.split(" ", 1)[0] in ("copia", "kit.json:"))
-                + aplicadas_do_kit(resultado.get("atualizar")))
-    tempo = ("%.1f s" % segundos).replace(".", ",")
-    if resultado["feito"]:
-        linhas = [ui.passo_feito("Instalado em " + tempo, ui.plural(escritos, "arquivo") + ", nada sobrescrito"
-                                 if escritos else "nada sobrescrito")]
-    else:
-        linhas = [ui.passo_feito("Tudo em dia", "nada foi escrito")]
-    tipos, do_usuario = agrupar_pendencias(pendencias)
-    itens = [("escreve a spec/ e o " + ("CLAUDE.md" if "claude" in (runtimes or []) else "AGENTS.md"),
-              tipos["documentos"], ("documento", "documentos")),
-             ("preenche o que só o projeto sabe", tipos["arquivos"], ("arquivo", "arquivos")),
-             ("decide os módulos do projeto", tipos["modulos"], ("módulo", "módulos")),
-             ("anota a memória e os preços", tipos["memoria"], ("item", "itens")),
-             ("cuida do resto do roteiro", tipos["outras"], ("tarefa", "tarefas"))]
-    itens = [i for i in itens if i[1]]
-    if itens:
-        linhas += [ui.trilho(), ui.trilho("O agente termina lendo o seu projeto:")]
-        largura_item = max(len(i[0]) for i in itens) + 3
-        linhas += [ui.trilho("  %-*s%s" % (largura_item, rotulo, ui.fraco(ui.plural(n, *formas))))
-                   for rotulo, n, formas in itens]
-    if do_usuario:
-        linhas += [ui.trilho(), ui.trilho("Falta você")]
-        adiadas = [p for p in do_usuario if (p.get("texto") or "").startswith("Sem resposta")]
-        if adiadas:
-            linhas.append(ui.trilho(ui.aviso("!") + " decidir o que ficou para depois"))
-            linhas.append(ui.trilho("  " + ui.acento(problemas.comando(problemas.NPX + " instalar"))
-                                    + ui.fraco("  pergunta só isso")))
-        col = max(20, ui.largura() - ui.RECUO - 2)
-        for p in do_usuario:
-            if p in adiadas:
-                continue
-            texto = " ".join((p.get("texto") or "").split())
-            comando_git = re.search(r"`(git add [^`]+)`", texto)
-            if comando_git:
-                linhas.append(ui.trilho(ui.aviso("!") + " commitar o .gitignore, que ganhou as linhas do kit"))
-                linhas.append(ui.trilho("  " + ui.acento(comando_git.group(1))))
-                continue
-            quebras = ui.envolver(texto, recuo=2, largura=col)
-            linhas.append(ui.trilho(ui.aviso("!") + " " + ui._comandos_em_destaque(quebras[0])))
-            linhas += [ui.trilho(ui._comandos_em_destaque(q)) for q in quebras[1:]]
-    agente = ("o Claude Code ou o OpenCode" if {"claude", "opencode"} <= set(runtimes or [])
-              else "o OpenCode" if "opencode" in (runtimes or []) else "o Claude Code")
-    linhas += [ui.trilho(), ui.peso(ui.destaque("Abra %s nesta pasta e cole:" % agente)),
-               " " * ui.RECUO + ui.acento(texto_frase(kit))]
-    for linha in linhas:
-        print(linha)
+    return "ligada neste clone (core.hooksPath)" if feitos else ""
 
 
 def simular_tela(acoes, proj, pend, kit):
