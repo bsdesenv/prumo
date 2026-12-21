@@ -76,14 +76,12 @@ pecas/scripts/verificar.test.sh	SC2034	2230b05f6cb7
 pecas/scripts/verificar.test.sh	SC2034	2f15580c2d95
 pecas/scripts/verificar.test.sh	SC2034	b85138f1f076
 pecas/scripts/verificar.test.sh	SC2164	48f3179abdb9
-testar.sh	SC2209	644480ad11a8
 tests/empacotamento.test.sh	SC2010	3d6a400b21ce
 tests/empacotamento.test.sh	SC2319	ee36ff59608e
 tests/fluxo-opcionais.test.sh	SC2319	643fed94f308
 tests/fluxo-opcionais.test.sh	SC2319	e9d42a72790e
 tests/frentes-cenario.test.sh	SC1007	b78776e5d75e
 tests/frentes-cenario.test.sh	SC1007	c3cd280e9355
-tests/instalacao.test.sh	SC2209	740367a91685
 tests/instalacao.test.sh	SC2319	0e51ce9ec42a
 tests/instalacao.test.sh	SC2319	3356733d20c8
 tests/instalacao.test.sh	SC2319	c95574d5b3b0
