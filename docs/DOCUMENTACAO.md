@@ -650,6 +650,7 @@ sem gravar nada, quando:
 - a frente já tem outro dono (`frente <frente> está com <nome>`): a troca, com `--de`, só depois de a pessoa confirmar;
 - a árvore está suja;
 - o plano não está no git, não está em execução, ou a frente 0 ainda tem tarefa aberta;
+- falta no plano a orientação de uma das frentes, e o prompt não pode ser gerado;
 - a integração é `main` ou `master`: o nome entra por PR.
 
 Cada frente tem o seu worktree. Quem grava a frente da sessão é a própria sessão do dev: no Claude Code, a
