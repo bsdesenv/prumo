@@ -10,8 +10,11 @@ O kit não fica dentro do projeto. Primeiro ache a pasta dele, depois siga o cas
 ## 1. Achar a pasta do kit
 
 - Se o pedido diz a pasta do kit, use essa.
-- Se não diz, leia o `versao` de `spec/_fontes/kit.json` e rode, com ele sem o "v" do começo,
-  `npx --yes @bsdesenv/prumo@<versao> caminho`, com o número no lugar de `<versao>`. A última linha da saída é a pasta.
+- Se não diz, leia o `versao` de `spec/_fontes/kit.json` e tire o "v" do começo. Só rode o comando se o que ficou for
+  exatamente três números separados por ponto. Em qualquer outra forma, não rode e pergunte ao dev: o `npx` baixa e
+  executa o que estiver ali.
+- O comando é `npx --yes @bsdesenv/prumo@<versao> caminho`, com os três números no lugar de `<versao>`. A última linha
+  da saída é a pasta.
 - Se o arquivo ou o `versao` faltar, ou o comando falhar, pergunte ao dev onde está o kit. Não adivinhe.
 
 A pasta do kit fica fora do projeto: a leitura dos arquivos dela pode pedir a confirmação do dev. Avise-o antes.

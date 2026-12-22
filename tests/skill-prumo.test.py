@@ -24,6 +24,8 @@ from instalador import respostas  # noqa: E402
 
 PECA = "pecas/spec/prumo/SKILL.md"
 DESTINO = ".claude/skills/prumo/SKILL.md"
+FORMA_DO_VERSAO = ("Só rode o comando se o que ficou for exatamente três números separados por ponto. "
+                   "Em qualquer outra forma, não rode e pergunte ao dev")
 FALHAS = []
 
 
@@ -70,8 +72,14 @@ def provas_do_texto(texto):
              chaves == ["name", "description"])
     conferir("a skill não traz número de versão", bool(texto) and not re.search(r"\d+\.\d+|@v?\d", texto))
     conferir("a skill manda ler o versao do spec/_fontes/kit.json sem o v, e perguntar ao dev se falhar",
-             "spec/_fontes/kit.json" in texto and "`versao`" in texto and 'sem o "v"' in texto
+             "spec/_fontes/kit.json" in texto and "`versao`" in texto and 'tire o "v"' in texto
              and "pergunte ao dev" in texto)
+    # O versao vem de um arquivo do projeto: `npm:outro`, um endereço de git, um `.tgz` ou um texto com `;` viraria outro
+    # pacote ou outro comando, e no OpenCode o shell roda sem perguntar.
+    seguido = " ".join(texto.split())
+    conferir("a skill só roda o comando com o versao em três números separados por ponto; em outra forma, pergunta ao dev",
+             FORMA_DO_VERSAO in seguido
+             and seguido.index(FORMA_DO_VERSAO) < seguido.index("npx --yes @bsdesenv/prumo@<versao> caminho"))
     conferir("a skill leva ao Retomar do COMO-REPLICAR.md, ao ATUALIZAR.md, ao latest e à simulação",
              all(t in texto for t in ("COMO-REPLICAR.md", '"Retomar"', "ATUALIZAR.md",
                                       "npx --yes @bsdesenv/prumo@latest caminho",
