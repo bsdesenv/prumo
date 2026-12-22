@@ -1,6 +1,7 @@
 """Modelos por harness: o que o instalar valida e grava. Quem grava é o instalador, nunca a IA.
 
 Três papéis por harness. O nome do papel não muda: a trava do pleno e os roteiros dependem dele.
+A pessoa não lê o papel, e sim o degrau dele (forte, médio, leve), que muda de harness: ver ESCADA.
 - principal: a sessão. No Claude Code o kit só registra, porque quem escolhe é o dev (/model). No
   opencode é a chave model do opencode.json, e o explore usa o mesmo modelo.
 - leve: o mecanico, o navegador e a leitura (levantamento no Claude; small_model no opencode).
@@ -35,7 +36,11 @@ import subprocess
 from instalador.borda import gravacao
 
 RUNTIMES = ("claude", "opencode")
-PAPEIS = ("principal", "leve", "pleno")
+PAPEIS = ("principal", "leve", "pleno")  # a ordem dos dados (kit.json e flags), que não muda
+# A escada de cada assistente, do forte ao leve: é a ordem em que tudo o que a pessoa lê mostra os papéis.
+ESCADA = {"claude": ("principal", "pleno", "leve"), "opencode": ("pleno", "principal", "leve")}
+NOMES_DEGRAU = ("forte", "médio", "leve")
+NOMES = {"claude": "Claude Code", "opencode": "OpenCode"}  # o assistente, como a pessoa lê
 ALIAS_CLAUDE = ("haiku", "sonnet", "opus", "fable")  # o que o seletor oferece, nos três papéis
 SO_AGENTE = ("inherit",)  # o modelo de quem chamou: não existe na sessão
 SO_SESSAO = ("best", "opusplan", "default")  # /model e settings; o agente não os documenta
@@ -72,6 +77,20 @@ AGENTES_POR_PAPEL = {
 }
 # Os juízes seguem a D10 de 051226-7: o juiz-forte fica no papel do modelo forte de cada harness (o
 # principal no Claude, o pleno no opencode); o juiz-medio, no outro papel.
+
+
+def nome_degrau(runtime, papel):
+    """O nome que a pessoa lê para o papel: a posição dele na escada do assistente."""
+    return NOMES_DEGRAU[ESCADA[runtime].index(papel)]
+
+
+def dicas_ja_escolhidos(runtime, papel, escolhidos):
+    """{modelo: "já é o forte"} com o que foi escolhido nos degraus acima do papel; escolhidos é {papel: modelo}."""
+    por = {}
+    for acima in ESCADA[runtime][:ESCADA[runtime].index(papel)]:
+        if escolhidos.get(acima):
+            por.setdefault(escolhidos[acima], []).append("o " + nome_degrau(runtime, acima))
+    return {modelo: "já é " + " e ".join(nomes) for modelo, nomes in por.items()}
 
 
 def binario_opencode():
@@ -117,9 +136,9 @@ def recusa_claude(valor, papel=None):
     if not isinstance(valor, str) or not RE_NOME_CLAUDE.fullmatch(valor):
         return "não é nome de modelo (sem espaço, aspas nem ponto e vírgula)"
     if papel == "principal" and valor in SO_AGENTE:
-        return "inherit é o modelo de quem chamou e só vale no leve e no pleno"
+        return "inherit é o modelo de quem chamou e só vale no médio (pleno) e no leve"
     if papel != "principal" and valor in SO_SESSAO:
-        return "%s só vale na sessão principal; no agente use haiku, sonnet, opus, fable ou inherit" % valor
+        return "%s só vale no forte (principal), a sua sessão; no médio e no leve use haiku, sonnet, opus, fable ou inherit" % valor
     if not conhecido_claude(valor, papel) and not valor.startswith("claude-"):
         parecido = difflib.get_close_matches(valor.lower(), ALIAS_CLAUDE + SO_AGENTE + SO_SESSAO, 1, 0.75)
         if parecido:
@@ -148,43 +167,55 @@ def _degrau_claude(valor):
     return None
 
 
-def avisos(por_runtime):
-    """Os avisos dos modelos resolvidos, sem bloquear, uma frase por achado, com o comando de
-    correção: degrau invertido no Claude (o tier do leve acima do do pleno, legível no próprio
-    nome), degraus fundidos (o mesmo id no leve e no pleno) e juízes fundidos (o mesmo id no
-    principal e no pleno: o juiz-forte e o juiz-medio ficam iguais, D13). Entre provedores o kit
-    não tem tabela de força e não avisa o que não sabe: as respostas ficam lado a lado no resumo,
-    e quem decide é o dev. Frases sem prefixo; quem imprime colore."""
+def avisos(por_runtime, volta=False):
+    """Os avisos dos modelos resolvidos, sem bloquear, uma frase por achado: degrau invertido no
+    Claude (o tier do leve acima do do pleno, legível no próprio nome), degraus fundidos (o mesmo id
+    no leve e no pleno) e juízes fundidos (o mesmo id no principal e no pleno: o juiz-forte e o
+    juiz-medio ficam iguais, D13). Entre provedores o kit não tem tabela de força e não avisa o que
+    não sabe: as respostas ficam lado a lado no resumo, e quem decide é o dev.
+    Com volta (a pessoa ainda está diante das perguntas), o fim manda voltar; sem ela, traz o comando,
+    numa linha própria. Frases sem prefixo; quem imprime põe o prefixo, quebra e colore."""
+    def fim(comando, na_tela="Para trocar, volte com ←.", rotulo="Para trocar"):
+        return " " + na_tela if volta else "\n%s: %s" % (rotulo, comando)
+
     avisos = []
-    for papel, valor in sorted((por_runtime.get("claude") or {}).items()):
+    claude = por_runtime.get("claude") or {}
+    do_claude = [(papel, claude[papel]) for papel in ESCADA["claude"] if papel in claude]
+    for papel, valor in do_claude:
         if isinstance(valor, str) and valor and not conhecido_claude(valor, papel):
-            avisos.append("aviso: claude:%s: %s não é alias nem id claude-...: vale se for o nome do "
-                          "modelo no seu provedor ou gateway (ARN do Bedrock, implantação do Foundry); "
-                          "confira, porque o Claude Code só acusa na primeira chamada" % (papel, valor))
-    for papel, valor in sorted((por_runtime.get("claude") or {}).items()):
+            avisos.append("No Claude Code, o prumo não conhece o nome do modelo %s (%s). Ele vale se for o "
+                          "nome no seu provedor ou gateway (ARN do Bedrock, implantação do Foundry). Confira: "
+                          "o Claude Code só acusa na primeira chamada."
+                          % (nome_degrau("claude", papel), valor)
+                          + fim("--modelo claude:%s=ID" % papel))
+    for papel, valor in do_claude:
         if valor == "fable":
-            avisos.append("aviso: claude:%s: o fable depende do plano; sem ele o kit usa o opus nesse papel em "
-                          "tempo de uso. Para fixar o opus: --modelo claude:%s=opus" % (papel, papel))
+            avisos.append("No Claude Code, o modelo %s é o fable, que depende do plano. Sem ele, o prumo "
+                          "usa o opus no lugar, na hora de rodar." % nome_degrau("claude", papel)
+                          + fim("--modelo claude:%s=opus" % papel, "Para fixar o opus, volte com ←.",
+                                "Para fixar o opus"))
     for runtime, escolhas in por_runtime.items():
         principal, pleno = escolhas.get("principal"), escolhas.get("pleno")
         if principal and principal == pleno:
-            avisos.append("aviso: %s: o mesmo modelo no principal e no pleno (%s): o juiz-forte e o juiz-medio "
-                          "ficam iguais, e o juiz roda no modelo do autor; corrigir com --modelo "
-                          "%s:principal=ID ou --modelo %s:pleno=ID" % (runtime, principal, runtime, runtime))
+            avisos.append("No %s, o modelo forte e o médio são o mesmo (%s). Funciona, mas quem confere o "
+                          "trabalho usa o mesmo modelo de quem o fez." % (NOMES[runtime], principal)
+                          + fim("--modelo %s:principal=ID ou --modelo %s:pleno=ID" % (runtime, runtime)))
         leve = escolhas.get("leve")
         if not (leve and pleno):
             continue
+        do_pleno = nome_degrau(runtime, "pleno")
         if leve == pleno:
-            avisos.append("aviso: %s: o mesmo modelo no leve e no pleno (%s): os degraus se "
-                          "fundiram, e o mecanico paga preço de pleno; corrigir com --modelo "
-                          "%s:leve=ID ou --modelo %s:pleno=ID" % (runtime, leve, runtime, runtime))
+            avisos.append("No %s, o modelo %s e o leve são o mesmo (%s). Funciona, mas os dois degraus viram "
+                          "um, e as tarefas simples pagam o preço do %s." % (NOMES[runtime], do_pleno, leve, do_pleno)
+                          + fim("--modelo %s:pleno=ID ou --modelo %s:leve=ID" % (runtime, runtime)))
             continue
         if runtime == "claude":
             d_leve, d_pleno = _degrau_claude(leve), _degrau_claude(pleno)
             if d_leve is not None and d_pleno is not None and d_leve > d_pleno:
-                avisos.append("aviso: claude: o leve (%s) é degrau acima do pleno (%s): corrigir "
-                              "trocando os dois com --modelo claude:leve=%s --modelo "
-                              "claude:pleno=%s" % (leve, pleno, pleno, leve))
+                avisos.append("No Claude Code, o modelo leve (%s) é mais forte que o médio (%s). Funciona, mas "
+                              "as tarefas simples saem mais caras que as difíceis." % (leve, pleno)
+                              + fim("--modelo claude:pleno=%s --modelo claude:leve=%s" % (leve, pleno),
+                                    "Para trocar os dois, volte com ←.", "Para trocar os dois"))
     return avisos
 
 

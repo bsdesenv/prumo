@@ -327,8 +327,8 @@ def pty_rodar(proj, ctrl_c=False, prazo=30):
             ler_ate("Quais extras")
             os.write(fd, b"\r")  # custo e rodapé no padrão
             ler_ate("Modelos do Claude Code")
-            os.write(fd, b"\r")  # sessão, pleno e leve no recomendado
-            for titulo in ("você usa no OpenCode", "tarefas simples no OpenCode", "tarefas difíceis no OpenCode"):
+            os.write(fd, b"\r")  # forte, médio e leve no recomendado
+            for titulo in ("modelo forte no OpenCode", "modelo médio no OpenCode", "modelo leve no OpenCode"):
                 ler_ate(titulo)
                 os.write(fd, b"\r")  # opencode: pendente
             ler_ate("Onde fica o ambiente de IA deste projeto?")
@@ -475,13 +475,13 @@ def pty_rodar_confirmar(proj, prazo=45):
         ler_ate("Quais extras")
         os.write(fd, b"\r")
         ler_ate("Modelos do Claude Code")
-        os.write(fd, b"\r")  # opus na sessão, sonnet no pleno, haiku no leve
-        ler_ate("você usa no OpenCode")
+        os.write(fd, b"\r")  # forte opus, médio sonnet, leve haiku
+        ler_ate("modelo forte no OpenCode")
         os.write(fd, b"\x1b[B\x1b[B\r")  # pendente, gemini-mini, gemini-x
-        ler_ate("tarefas simples no OpenCode")
-        os.write(fd, b"\x1b[B\r")  # gemini-mini
-        ler_ate("tarefas difíceis no OpenCode")
+        ler_ate("já é o forte")  # a lista do médio marca o que o forte levou
         os.write(fd, b"\x1b[B\x1b[B\r")  # gemini-x
+        ler_ate("já é o forte e o médio")
+        os.write(fd, b"\x1b[B\r")  # gemini-mini
         ler_ate("Onde fica o ambiente de IA deste projeto?")
         os.write(fd, b"\x1b[B\x1b[B\x1b[B\x1b[B\r")  # o ambiente para depois, como o teste sempre fez
         ler_ate("Ligar as travas de commit")
@@ -741,7 +741,7 @@ def provas():
     rpi = rodar(projeto("principal-inherit"), "--etapa", "modelos", "--runtimes", "claude", "--sem-perguntas",
                 "--modelo", "claude:principal=inherit", "--simular")
     conferir("--modelo claude:principal=inherit sai 2, dizendo onde inherit vale",
-             rpi.returncode == 2 and "só vale no leve e no pleno" in rpi.stderr)
+             rpi.returncode == 2 and "só vale no médio (pleno) e no leve" in rpi.stderr)
     rdg = rodar(projeto("digitacao"), "--etapa", "modelos", "--runtimes", "claude", "--sem-perguntas",
                 "--modelo", "claude:pleno=sonet", "--simular")
     conferir("--modelo com erro de digitação sai 2 com a sugestão",
@@ -753,14 +753,14 @@ def provas():
              rarn.returncode == 0 and "provedor ou gateway" in rarn.stdout)
     ri = rodar(projeto("degraus"), *ARGS, "--modelo", "claude:leve=sonnet", "--modelo", "claude:pleno=haiku")
     conferir("o degrau invertido no Claude vira aviso no stdout, com o comando de correção",
-             ri.returncode == 0 and "aviso: claude: o leve (sonnet) é degrau acima do pleno (haiku)"
-             in ri.stdout and "--modelo claude:pleno=sonnet" in ri.stdout)
+             ri.returncode == 0 and "aviso: No Claude Code, o modelo leve (sonnet) é mais forte que o médio (haiku)."
+             in " ".join(ri.stdout.split()) and "--modelo claude:pleno=sonnet" in ri.stdout)
     rf = rodar(projeto("fundidos"), *ARGS, "--modelo", "opencode:leve=google/gemini-x",
                "--modelo", "opencode:pleno=google/gemini-x")
     conferir("o mesmo id no leve e no pleno vira aviso de degraus fundidos",
-             rf.returncode == 0 and "os degraus se fundiram" in rf.stdout
+             rf.returncode == 0 and "os dois degraus viram um" in " ".join(rf.stdout.split())
              and "opencode:leve=ID" in rf.stdout)
-    conferir("a escada correta não gera aviso de degrau", "degrau" not in rm.stdout)
+    conferir("a escada correta não gera aviso de degrau", "degraus" not in rm.stdout and "mais forte que" not in rm.stdout)
 
     # --- o plano não trunca um valor comprido: a continuação aparece na linha seguinte ---
     pl = projeto("plano-longo")
@@ -903,7 +903,7 @@ def provas():
     conferir("no pseudo-terminal as perguntas saem, o resumo aparece e n sai 0 sem escrever",
              codigo == 0 and "Quais assistentes" in saida and "Como você quer instalar?" in saida
              and "Quais extras ligar?" in saida and "Modelos do Claude Code" in saida
-             and "tarefas simples no OpenCode" in saida
+             and "modelo leve no OpenCode" in saida
              and "Onde fica o ambiente de IA deste projeto?" in saida
              and "Ligar as travas de commit" in saida and "Resumo" in saida and "arquivos no projeto" in saida
              and "Instalar agora?" in saida and "instalação cancelada: nada foi escrito" in saida
@@ -978,10 +978,12 @@ def provas():
     conferir("o recomendado com o Claude Code e o OpenCode faz três perguntas, sem modelo do OpenCode",
              faltou is None and codigo == 0 and all(t in tela_rec for t in telas)
              and re.findall(r"◇ (\w+)", tela_rec) == ["Projeto", "Agentes", "Instalação", "Resumo", "Instalar"]
-             and not any(t in tela_rec for t in ("você usa no OpenCode", "tarefas simples no OpenCode",
-                                                 "tarefas difíceis no OpenCode", "Quais extras ligar?",
+             and not any(t in tela_rec for t in ("modelo forte no OpenCode", "modelo médio no OpenCode",
+                                                 "modelo leve no OpenCode", "Quais extras ligar?",
                                                  "Modelos do Claude Code", "Ligar as travas de commit"))
              and "instalação cancelada: nada foi escrito" in tela_rec and foto(prec) == antes_rec)
+    conferir("quem veio do Recomendado é mandado voltar e escolher Personalizar",
+             "Volte com ← e escolha Personalizar." in tela_rec)
 
     ppers = projeto("pty-ambiente-personalizado")
     codigo, saida, faltou = pty_roteiro(ppers, ate_o_ambiente + [

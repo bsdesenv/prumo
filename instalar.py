@@ -85,7 +85,7 @@ def modelos_resolvidos(valor):
         if runtime not in rts:
             continue
         por = {}
-        for papel in modelos.PAPEIS:
+        for papel in modelos.ESCADA[runtime]:
             v = valor.get(respostas.MODELO + runtime + "." + papel)
             if isinstance(v, str) and v:
                 por[papel] = v
@@ -458,7 +458,7 @@ def _ler_modelos(a):
             return falha(f"--modelo {par!r}: {harness!r} não é harness; use claude ou opencode", 2, "uso-invalido")
         if papel not in modelos.PAPEIS:
             return falha(f"--modelo {par!r}: {papel!r} não é papel; os papéis são: "
-                         + ", ".join(modelos.PAPEIS), 2, "uso-invalido")
+                         + ", ".join(modelos.ESCADA[harness]), 2, "uso-invalido")
         if harness == "claude" and modelos.recusa_claude(valor, papel):
             return falha(f"--modelo claude:{papel}: {valor!r} não vale: {modelos.recusa_claude(valor, papel)}",
                          2, "uso-invalido")
@@ -682,7 +682,8 @@ def _resolver_e_planejar(r, a, etapas, kit, proj, manifesto, tty, interativo, av
     for linha in resumo_escolhas(r):
         print(linha)
     for linha in modelos.avisos(modelos_resolvidos(r["valor"])):
-        print(ui.aviso(linha))
+        for pedaco in ui.envolver("aviso: " + linha, recuo=2, largura=ui.largura()):
+            print(ui.aviso(pedaco))
     if aviso_oc:
         print(ui.aviso(aviso_oc))
     return ctx, acoes, motor

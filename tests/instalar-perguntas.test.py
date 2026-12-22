@@ -412,7 +412,7 @@ def main():
     codigo, resultado, saida = cena_pty("tela", b"\r")
     conferir("tela: Enter na entrada responde o recomendado, git incluído, e a prévia diz o que ele faz",
              codigo == 0 and json.loads(resultado) == recomendado and "O recomendado faz isto:" in saida
-             and "opus na sessão" in saida and "OpenCode" not in saida)
+             and "forte opus · médio sonnet · leve haiku" in saida and "OpenCode" not in saida)
     conferir("tela: a opção Recomendado diz que usa os padrões, sem mais perguntas, e não promete um Enter",
              "usa os padrões, sem mais perguntas" in saida and "pronto num Enter" not in saida)
     conferir("tela: o sim marcado na trava do recomendado é o do recomendado do git",
@@ -440,12 +440,12 @@ def main():
     conferir("tela com o OpenCode: o recomendado termina na entrada, sem tela de modelo do OpenCode, e diz que "
              "ele usa o modelo que a pessoa já usa",
              codigo == 0 and json.loads(resultado) == recomendado
-             and "modelo.opencode.principal" not in resultado and "você usa no OpenCode" not in saida
+             and "modelo.opencode.principal" not in resultado and "no OpenCode?" not in saida
              and "OpenCode: o modelo que você já usa" in saida)
     codigo, resultado, saida = cena_pty_passos("tela-oc", [("Como você quer instalar?", b"\x1b[B\r"),
                                                            ("Quais extras", b"\r"),
                                                            ("Modelos do Claude Code", b"\r"),
-                                                           ("você usa no OpenCode", b"\x1b[B\r"),
+                                                           ("modelo médio no OpenCode", b"\x1b[B\r"),
                                                            ("Onde fica o ambiente de IA deste projeto?",
                                                             b"\x1b[B\x1b[B\x1b[B\x1b[B\r"),
                                                            ("Ligar as travas", b"\r")])
@@ -455,9 +455,9 @@ def main():
     codigo, resultado, saida = cena_pty_passos("tela-oc", [("Como você quer instalar?", b"\x1b[B\r"),
                                                            ("Quais extras", b"\r"),
                                                            ("Modelos do Claude Code", b"\r"),
-                                                           ("você usa no OpenCode", b"\x1b[B\r"),
+                                                           ("modelo médio no OpenCode", b"\x1b[B\r"),
                                                            ("Onde fica o ambiente de IA deste projeto?", b"\x1b[D"),
-                                                           ("você usa no OpenCode", b"\x1b[D"),
+                                                           ("modelo médio no OpenCode", b"\x1b[D"),
                                                            ("Modelos do Claude Code", b"\x7f"),  # no formulário, ← troca o modelo: ⌫ volta
                                                            ("Quais extras", b"\x1b[D"),
                                                            ("Como você quer instalar?", b"\x1b[A\r")])
@@ -493,7 +493,7 @@ def main():
                  for t in ("kit.json", "hooksPath", "Frentes com outro dev")))
 
     codigo, resultado, saida = cena_pty("modelo", b"\x1b[B\x1b[B\r",
-                                        primeiro=b"Qual modelo")
+                                        primeiro="Qual é o modelo".encode())
     conferir("pty modelo: é seletor, e as setas escolhem o alias",
              codigo == 0 and json.loads(resultado) == {"modelo.claude.principal": "sonnet"}
              and "◇" in saida and "decidir depois" in saida

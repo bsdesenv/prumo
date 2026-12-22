@@ -248,6 +248,7 @@ def provas(base):
     kit = montar_kit(base)
     sys.path.insert(0, kit)
     from instalador import respostas as R  # o do kit falso, não o instalador do repositório
+    from instalador import perguntas
     from instalador import destinos as D
 
     manifesto = {"pecas": [{"origem": "a", "destino": ".claude/skills/spec/SKILL.md", "sinal": "claude"},
@@ -488,7 +489,7 @@ def provas(base):
     conferir("modelos: os itens de modelo vão na segunda chamada, depois dos módulos",
              chaves_por_chamada(perg_t) == [["runtimes"],
                                             ["modulos", "modelo.claude.principal",
-                                             "modelo.claude.leve", "modelo.claude.pleno"]])
+                                             "modelo.claude.pleno", "modelo.claude.leve"]])
     it = perg_t.chamadas[1][1]
     conferir("o item de modelo é do tipo modelo, com runtime, lista de opções e consentimento",
              it["tipo"] == "modelo" and it["runtime"] == "claude"
@@ -520,6 +521,23 @@ def provas(base):
     conferir("o item do opencode carrega a lista desta máquina e diz quantos existem",
              itens_o and itens_o[0]["lista"] == ["google/gemini-mini", "google/gemini-x"]
              and "2 nesta máquina" in itens_o[0]["validas"])
+
+    pe = projeto(base, "modelos-escada")
+    perg_e = Pergunta({"modelo.%s.%s" % (r, p): v for r, v in (("claude", "opus"), ("opencode", "google/gemini-x"))
+                       for p in ("principal", "leve", "pleno")})
+    re_ = resolve(pe, perg_e, etapas=["modelos"], runtimes=["claude", "opencode"])
+    itens_e = [i for c in perg_e.chamadas for i in c if i["tipo"] == "modelo"]
+    conferir("escada: os dois assistentes perguntam do forte ao leve, cada tela diz o degrau e conta nessa ordem",
+             [(i["runtime"], i["papel"], i["titulo"], perguntas.CURTOS[i["chave"]], i["passo"][0]) for i in itens_e]
+             == [("claude", "principal", "Qual é o modelo forte no Claude Code?", "Claude, forte", 1),
+                 ("claude", "pleno", "Qual é o modelo médio no Claude Code?", "Claude, médio", 2),
+                 ("claude", "leve", "Qual é o modelo leve no Claude Code?", "Claude, leve", 3),
+                 ("opencode", "pleno", "Qual é o modelo forte no OpenCode?", "OpenCode, forte", 4),
+                 ("opencode", "principal", "Qual é o modelo médio no OpenCode?", "OpenCode, médio", 5),
+                 ("opencode", "leve", "Qual é o modelo leve no OpenCode?", "OpenCode, leve", 6)])
+    conferir("escada: o que vai ao kit.json segue a ordem dos papéis, como antes",
+             [(r, list(por)) for r, por in R.gravaveis(re_)["modelos"].items()]
+             == [("claude", ["principal", "leve", "pleno"]), ("opencode", ["principal", "leve", "pleno"])])
 
     os.environ["PRUMO_OPENCODE"] = os.path.join(base, "sem-opencode")
     pn = projeto(base, "modelos-sem-opencode")
@@ -588,8 +606,8 @@ def provas(base):
     resolve(pmr, perg_mr, reconfigurar=True, etapas=["modelos"])
     pedidas = [i for c in perg_mr.chamadas for i in c]
     conferir("reconfigurar só os modelos: as três perguntas saem, com o gravado como padrão",
-             [i["chave"] for i in pedidas] == ["modelo.claude.principal", "modelo.claude.leve", "modelo.claude.pleno"]
-             and [i.get("padrao") for i in pedidas] == ["opus", "haiku", "sonnet"])
+             [i["chave"] for i in pedidas] == ["modelo.claude.principal", "modelo.claude.pleno", "modelo.claude.leve"]
+             and [i.get("padrao") for i in pedidas] == ["opus", "sonnet", "haiku"])
     conferir("reconfigurar só os modelos: a numeração começa em 1 e não salta",
              [i.get("passo") for i in pedidas] == [(1, 3), (2, 3), (3, 3)])
     perg_mi = Pergunta({})
@@ -749,7 +767,7 @@ def provas(base):
     rc_com = cli_pty(kit, "--projeto", p_rc1, "--runtimes", "claude", "--recomendado")
     conferir("--recomendado instala o recomendado, sem pergunta, e o resumo imprime os valores",
              rc_com[0] == 0 and not rc_com[3] and PERGUNTA.decode() not in rc_com[2]
-             and "modelos   claude: principal=opus leve=haiku pleno=sonnet" in rc_com[1]
+             and "modelos   claude: principal=opus pleno=sonnet leve=haiku" in rc_com[1]
              and "ignorar maquina · versionar spec · trava sim" in rc_com[1])
     p_rc2 = projeto(base, "flag-recomendado-sem-agente")
     r = cli(kit, "--projeto", p_rc2, "--recomendado")

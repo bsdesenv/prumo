@@ -78,20 +78,21 @@ TEXTOS = {
                         "listar no registro das suas escolhas (kit.json). Barram também o código que a spec/ "
                         "descreve, se a spec/ não vai junto. "
                         "Com commitlint no projeto, conferem também a mensagem."]},
-    "modelo.claude.principal": {"titulo": "Qual modelo você usa no Claude Code?",
-                                "ajuda": ["É o das suas conversas, que você escolhe no /model. O kit só anota."]},
-    "modelo.claude.leve": {"titulo": "Modelo para tarefas simples no Claude Code?",
-                           "ajuda": ["Editar, ler e navegar: um modelo mais barato basta."]},
-    "modelo.claude.pleno": {"titulo": "Modelo para tarefas difíceis no Claude Code?",
-                            "ajuda": ["Quando ainda há o que decidir no código: um modelo mais forte."]},
-    "modelo.opencode.principal": {"titulo": "Qual modelo você usa no OpenCode?",
-                                  "ajuda": ["Só aparecem os modelos que o OpenCode desta máquina tem."]},
-    "modelo.opencode.leve": {"titulo": "Modelo para tarefas simples no OpenCode?",
-                             "ajuda": ["Editar, ler e navegar: um modelo mais barato basta.",
-                                       "Só aparecem os modelos que o OpenCode desta máquina tem."]},
-    "modelo.opencode.pleno": {"titulo": "Modelo para tarefas difíceis no OpenCode?",
-                              "ajuda": ["Quando ainda há o que decidir no código: um modelo mais forte.",
+    "modelo.claude.principal": {"titulo": "Qual é o modelo forte no Claude Code?",
+                                "ajuda": ["É o das suas conversas, que você escolhe no /model. O prumo só anota."]},
+    "modelo.claude.pleno": {"titulo": "Qual é o modelo médio no Claude Code?",
+                            "ajuda": ["Para quando ainda há o que decidir no código."]},
+    "modelo.claude.leve": {"titulo": "Qual é o modelo leve no Claude Code?",
+                           "ajuda": ["Para as tarefas simples: editar, ler e navegar. Um mais barato basta."]},
+    "modelo.opencode.pleno": {"titulo": "Qual é o modelo forte no OpenCode?",
+                              "ajuda": ["Para as tarefas difíceis, quando ainda há o que decidir no código.",
                                         "Só aparecem os modelos que o OpenCode desta máquina tem."]},
+    "modelo.opencode.principal": {"titulo": "Qual é o modelo médio no OpenCode?",
+                                  "ajuda": ["É o das suas conversas, o do dia a dia.",
+                                            "Só aparecem os modelos que o OpenCode desta máquina tem."]},
+    "modelo.opencode.leve": {"titulo": "Qual é o modelo leve no OpenCode?",
+                             "ajuda": ["Para as tarefas simples: editar, ler e navegar. Um mais barato basta.",
+                                       "Só aparecem os modelos que o OpenCode desta máquina tem."]},
     "modulos": {"titulo": "Quais extras ligar?",
                 "ajuda": ["Dá para ligar ou desligar depois."]},
 }
@@ -320,6 +321,7 @@ def resolver(proj, manifesto, args, perguntar=None):
     padroes = args.get("padroes") if isinstance(args.get("padroes"), dict) else {}
     anteriores.update(padroes)
     valor, origem = {}, {}
+    pelo_recomendado = False  # respondeu "Recomendado" na entrada da tela
 
     def fixa(chave, v, o):
         valor[chave], origem[chave] = v, o
@@ -445,7 +447,7 @@ def resolver(proj, manifesto, args, perguntar=None):
                         continue
                     if runtime == "opencode" and not lista_opencode():
                         continue
-                    previstas += [MODELO + runtime + "." + papel for papel in PAPEIS
+                    previstas += [MODELO + runtime + "." + papel for papel in modelos_mod.ESCADA[runtime]
                                   if MODELO + runtime + "." + papel not in origem]
             previstas += [c for c in ("versionar", "ignorar") if pergunta_legada(c)]
             if "trava" in etapas and "trava" not in origem and na_raiz_git(proj) and trava_livre(proj):
@@ -491,7 +493,7 @@ def resolver(proj, manifesto, args, perguntar=None):
                         lista = lista_opencode() if runtime == "opencode" else None
                         if runtime == "opencode" and not lista:
                             continue
-                        for papel in PAPEIS:
+                        for papel in modelos_mod.ESCADA[runtime]:
                             chave = MODELO + runtime + "." + papel
                             if chave in origem:
                                 continue
@@ -499,6 +501,9 @@ def resolver(proj, manifesto, args, perguntar=None):
                                 PADRAO_MODELO.get(runtime, {}).get(papel)
                             itens.append(item_modelo(runtime, papel, lista, padrao,
                                                      passo=passos.get(chave)))
+                            if runtime == "opencode":  # o que flag ou kit.json já fixou marca a lista
+                                itens[-1]["fixos"] = {p: valor[MODELO + runtime + "." + p] for p in PAPEIS
+                                                      if valor.get(MODELO + runtime + "." + p)}
             for chave, opcoes in (("versionar", VERSIONAR), ("ignorar", IGNORAR)):
                 if pergunta_legada(chave):
                     itens.append(item(chave, "escolha", anteriores.get(chave), True, list(opcoes), passo=passos[chave]))
@@ -518,6 +523,7 @@ def resolver(proj, manifesto, args, perguntar=None):
                 padrao_runtimes = valor.pop("runtimes", None)
                 origem.pop("runtimes", None)
                 continue
+            pelo_recomendado = any(it.get("_recomendado") for it in itens)
             break
 
     if reconf:  # quem não respondeu, ou não foi perguntado, fica com o que estava gravado
@@ -561,7 +567,8 @@ def resolver(proj, manifesto, args, perguntar=None):
              + [MODELO + r + "." + p for r in RUNTIMES for p in PAPEIS]
              + ["ignorar", "versionar", "trava"] + (["destinos"] if "destinos" in valor else [])
              + ["anterior"])
-    return {"valor": {k: valor[k] for k in ordem}, "origem": {k: origem[k] for k in ordem}}
+    return {"valor": {k: valor[k] for k in ordem}, "origem": {k: origem[k] for k in ordem},
+            "pelo_recomendado": pelo_recomendado}
 
 
 def gravaveis(respostas, grupos=None):

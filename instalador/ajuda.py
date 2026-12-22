@@ -204,8 +204,8 @@ def montar(catalogo, npx=problemas.NPX):
 
     modelos = p.add_argument_group("Modelos")
     modelos.add_argument("--modelo", action="append", metavar="ASSISTENTE:PAPEL=MODELO",
-                         help="Escolhe o modelo de um papel num assistente. Os papéis são principal, "
-                              "pleno e leve. Pode repetir.")
+                         help="Escolhe o modelo de um papel num assistente. Do forte ao leve: no Claude "
+                              "Code, principal, pleno e leve; no OpenCode, pleno, principal e leve. Pode repetir.")
 
     rodar = p.add_argument_group(COMO_RODAR)
     rodar.add_argument("--recomendado", action="store_true",

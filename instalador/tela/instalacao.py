@@ -34,8 +34,9 @@ def uma_linha(texto):
     return " ".join(str(texto).split())
 
 
-NOMES_AGENTE = {"claude": "Claude Code", "opencode": "OpenCode"}
-TROCAR_NA_TELA = "Quer trocar algo? Volte com ← e escolha Personalizar."
+NOMES_AGENTE = modelos.NOMES
+TROCAR_NA_TELA = "Quer trocar algo? Volte com ←."
+TROCAR_DO_RECOMENDADO = "Quer trocar algo? Volte com ← e escolha Personalizar."
 TROCAR_NAS_FLAGS = ("Quer trocar algo? Rode de novo com a opção: --opcional, --modelo, --ambiente ou "
                     "--trava (instalar --help explica cada uma).")
 SEM_MODELO = "o modelo que você já usa"
@@ -91,7 +92,7 @@ def resumo_escolhas(r):
         if rts and runtime not in rts:
             continue
         por = []
-        for papel in modelos.PAPEIS:
+        for papel in modelos.ESCADA[runtime]:
             v = valor.get(respostas.MODELO + runtime + "." + papel)
             sem = "=o que você já usa" if runtime == "opencode" else " pendente"
             por.append("%s=%s" % (papel, v) if isinstance(v, str) and v else papel + sem)
@@ -396,11 +397,11 @@ def resumo_tela(r, acoes, proj, resolvidos, aviso_opencode, pergunta=False):
     campo("extras", perguntas._lista(extras))
     for n, runtime in enumerate(x for x in respostas.RUNTIMES if x in rts):
         partes = []
-        for papel in perguntas.ESCADA_CLAUDE:
+        for papel in modelos.ESCADA[runtime]:
             v = valor.get(respostas.MODELO + runtime + "." + papel)
-            partes.append("%s %s %s" % (v, perguntas.ARTIGO_PAPEL[papel], perguntas.NOME_PAPEL[papel]) if v
-                          else "%s: %s" % (perguntas.NOME_PAPEL[papel],
-                                           "o que você já usa" if runtime == "opencode" else "decidir depois"))
+            degrau = modelos.nome_degrau(runtime, papel)
+            partes.append("%s %s" % (degrau, v) if v else
+                          "%s: %s" % (degrau, "o que você já usa" if runtime == "opencode" else "decidir depois"))
         texto = SEM_MODELO if runtime == "opencode" and sem_modelo(valor, runtime) else " · ".join(partes)
         campo("modelos" if n == 0 else "", NOMES_AGENTE[runtime] + ": " + texto)
     if respostas.raiz_git(proj) == proj:
@@ -427,12 +428,17 @@ def resumo_tela(r, acoes, proj, resolvidos, aviso_opencode, pergunta=False):
     if resto:
         linhas.extend(ui.trilho(" " * 14 + ui.fraco(q))
                       for q in ui.envolver(resto, largura=max(20, ui.largura() - ui.RECUO - 14)))
-    for aviso_modelo in modelos.avisos(resolvidos):
-        linhas.append(ui.trilho(ui.aviso("! " + aviso_modelo)))
+    # ← só troca o que foi perguntado: com algum modelo vindo de flag ou do kit.json, o aviso traz o comando
+    volta = pergunta and not any(r["origem"].get(respostas.MODELO + runtime + "." + papel) in ("flag", "kit.json")
+                                 for runtime, por in resolvidos.items() for papel in por)
+    for aviso_modelo in modelos.avisos(resolvidos, volta):
+        linhas.extend(ui.trilho(ui.aviso(q))
+                      for q in ui.envolver("! " + aviso_modelo, recuo=2, largura=col + 10))
     if aviso_opencode:
         linhas.append(ui.trilho(ui.aviso("! " + aviso_opencode)))
     if usou_o_recomendado(r):
-        linhas.extend(ui.trilho(ui.fraco(q)) for q in ui.envolver(TROCAR_NA_TELA if pergunta else TROCAR_NAS_FLAGS,
+        na_tela = TROCAR_DO_RECOMENDADO if r.get("pelo_recomendado") else TROCAR_NA_TELA
+        linhas.extend(ui.trilho(ui.fraco(q)) for q in ui.envolver(na_tela if pergunta else TROCAR_NAS_FLAGS,
                                                                   largura=col + 10))
     return linhas
 

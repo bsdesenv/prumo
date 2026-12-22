@@ -221,7 +221,7 @@ GABARITO = {
             "| agentes   claude                                                             |",
             "| módulos   custo sim · rodapé sim · release pendente                          |",
             "| git       Tudo só nesta máquina · trava nao                                  |",
-            "| modelos   claude: principal pendente leve=haiku pleno=sonnet                 |",
+            "| modelos   claude: principal pendente pleno=sonnet leve=haiku                 |",
             "+------------------------------------------------------------------------------+",
             "Instalando",
             "  ✓ linha  .git/info/exclude: spec/",
@@ -265,7 +265,7 @@ GABARITO = {
             "  \u001b[2m◇\u001b[0m  Resumo\r",
             "  \u001b[2m│\u001b[0m  agentes   Claude Code\r",
             "  \u001b[2m│\u001b[0m  extras    custo e rodapé\r",
-            "  \u001b[2m│\u001b[0m  modelos   Claude Code: sessão: decidir depois · sonnet no pleno · haiku no leve\r",
+            "  \u001b[2m│\u001b[0m  modelos   Claude Code: forte: decidir depois · médio sonnet · leve haiku\r",
             "  \u001b[2m│\u001b[0m  git       Tudo só nesta máquina · trava desligada\r",
             "  \u001b[2m│\u001b[0m\r",
             "  \u001b[2m│\u001b[0m  \u001b[2mvai escrever  \u001b[0m3 arquivos no projeto\r",
@@ -309,7 +309,7 @@ GABARITO = {
             "| agentes   claude                                                             |",
             "| módulos   custo sim · rodapé sim · release pendente                          |",
             "| git       ignorar nao · versionar pendente · trava nao                       |",
-            "| modelos   claude: principal pendente leve=haiku pleno=sonnet                 |",
+            "| modelos   claude: principal pendente pleno=sonnet leve=haiku                 |",
             "+------------------------------------------------------------------------------+",
             "Instalando",
             "  ✗ peças do kit  1 arquivo(s)",
@@ -340,7 +340,7 @@ GABARITO = {
             "  \u001b[2m◇\u001b[0m  Resumo\r",
             "  \u001b[2m│\u001b[0m  agentes   Claude Code\r",
             "  \u001b[2m│\u001b[0m  extras    custo e rodapé\r",
-            "  \u001b[2m│\u001b[0m  modelos   Claude Code: sessão: decidir depois · sonnet no pleno · haiku no leve\r",
+            "  \u001b[2m│\u001b[0m  modelos   Claude Code: forte: decidir depois · médio sonnet · leve haiku\r",
             "  \u001b[2m│\u001b[0m  git       configuração da IA no git · spec/ e docs/: decidir depois · trava desligada\r",
             "  \u001b[2m│\u001b[0m\r",
             "  \u001b[2m│\u001b[0m  \u001b[2mvai escrever  \u001b[0m1 arquivo no projeto\r",
@@ -377,7 +377,7 @@ GABARITO = {
             "| agentes   claude                                                             |",
             "| módulos   custo sim · rodapé sim · release pendente                          |",
             "| git       ignorar nao · versionar pendente · trava nao                       |",
-            "| modelos   claude: principal pendente leve=haiku pleno=sonnet                 |",
+            "| modelos   claude: principal pendente pleno=sonnet leve=haiku                 |",
             "+------------------------------------------------------------------------------+",
             "Instalando",
             "  ✓ kit.json:  mescla runtimes, git",
@@ -409,7 +409,7 @@ GABARITO = {
             "  \u001b[2m◇\u001b[0m  Resumo\r",
             "  \u001b[2m│\u001b[0m  agentes   Claude Code\r",
             "  \u001b[2m│\u001b[0m  extras    custo e rodapé\r",
-            "  \u001b[2m│\u001b[0m  modelos   Claude Code: sessão: decidir depois · sonnet no pleno · haiku no leve\r",
+            "  \u001b[2m│\u001b[0m  modelos   Claude Code: forte: decidir depois · médio sonnet · leve haiku\r",
             "  \u001b[2m│\u001b[0m  git       configuração da IA no git · spec/ e docs/: decidir depois · trava desligada\r",
             "  \u001b[2m│\u001b[0m\r",
             "  \u001b[2m│\u001b[0m  \u001b[2mvai escrever  \u001b[0m3 arquivos no projeto\r",
@@ -445,7 +445,7 @@ GABARITO = {
             "| agentes   claude                                                             |",
             "| módulos   custo sim · rodapé sim · release pendente                          |",
             "| git       ignorar nao · versionar pendente · trava nao                       |",
-            "| modelos   claude: principal pendente leve=haiku pleno=sonnet                 |",
+            "| modelos   claude: principal pendente pleno=sonnet leve=haiku                 |",
             "+------------------------------------------------------------------------------+",
             "Instalando",
             "  ✓ kit.json:  mescla runtimes, git",
@@ -489,7 +489,7 @@ GABARITO = {
             "  \u001b[2m◇\u001b[0m  Resumo\r",
             "  \u001b[2m│\u001b[0m  agentes   Claude Code\r",
             "  \u001b[2m│\u001b[0m  extras    custo e rodapé\r",
-            "  \u001b[2m│\u001b[0m  modelos   Claude Code: sessão: decidir depois · sonnet no pleno · haiku no leve\r",
+            "  \u001b[2m│\u001b[0m  modelos   Claude Code: forte: decidir depois · médio sonnet · leve haiku\r",
             "  \u001b[2m│\u001b[0m  git       configuração da IA no git · spec/ e docs/: decidir depois · trava desligada\r",
             "  \u001b[2m│\u001b[0m\r",
             "  \u001b[2m│\u001b[0m  \u001b[2mvai escrever  \u001b[0m3 arquivos no projeto\r",
@@ -538,7 +538,7 @@ GABARITO = {
             "| agentes   claude                                                             |",
             "| módulos   custo sim · rodapé sim · release nao                               |",
             "| git       ignorar maquina · versionar spec · trava sim                       |",
-            "| modelos   claude: principal=opus leve=haiku pleno=sonnet                     |",
+            "| modelos   claude: principal=opus pleno=sonnet leve=haiku                     |",
             "| Quer trocar algo? Rode de novo com a opção: --opcional, --modelo, --ambiente |",
             "| ou --trava (instalar --help explica cada uma).                               |",
             "+------------------------------------------------------------------------------+",
@@ -580,7 +580,7 @@ GABARITO = {
             "  \u001b[2m◇\u001b[0m  Resumo\r",
             "  \u001b[2m│\u001b[0m  agentes   Claude Code\r",
             "  \u001b[2m│\u001b[0m  extras    custo e rodapé\r",
-            "  \u001b[2m│\u001b[0m  modelos   Claude Code: opus na sessão · sonnet no pleno · haiku no leve\r",
+            "  \u001b[2m│\u001b[0m  modelos   Claude Code: forte opus · médio sonnet · leve haiku\r",
             "  \u001b[2m│\u001b[0m  git       configuração da IA só nesta máquina · spec/ no git · docs/ fora · trava ligada\r",
             "  \u001b[2m│\u001b[0m\r",
             "  \u001b[2m│\u001b[0m  \u001b[2mvai escrever  \u001b[0m3 arquivos no projeto\r",
@@ -626,7 +626,7 @@ GABARITO = {
             "| agentes   claude                                                             |",
             "| módulos   custo sim · rodapé sim · release pendente                          |",
             "| git       ignorar nao · versionar pendente · trava nao                       |",
-            "| modelos   claude: principal pendente leve=haiku pleno=sonnet                 |",
+            "| modelos   claude: principal pendente pleno=sonnet leve=haiku                 |",
             "+------------------------------------------------------------------------------+",
             "Plano",
             "  ○ kit.json:  mescla runtimes, git",
@@ -634,7 +634,7 @@ GABARITO = {
             "  ○ copia  .claude/agents/pleno.md",
             "  ○ peças do kit  1 arquivo(s)",
             "      .claude/hooks/a.py",
-            "  ○ modelos:  claude: leve=haiku pleno=sonnet",
+            "  ○ modelos:  claude: pleno=sonnet leve=haiku",
             "  ! 5 pendência(s) para o agente:",
             "  1. agente  spec/produto.md: escreva spec/produto.md com o que é do projeto",
             "  2. agente  spec/_fontes/review.md",
@@ -669,7 +669,7 @@ GABARITO = {
             "  \u001b[2m◇\u001b[0m  Resumo\r",
             "  \u001b[2m│\u001b[0m  agentes   Claude Code\r",
             "  \u001b[2m│\u001b[0m  extras    custo e rodapé\r",
-            "  \u001b[2m│\u001b[0m  modelos   Claude Code: sessão: decidir depois · sonnet no pleno · haiku no leve\r",
+            "  \u001b[2m│\u001b[0m  modelos   Claude Code: forte: decidir depois · médio sonnet · leve haiku\r",
             "  \u001b[2m│\u001b[0m  git       configuração da IA no git · spec/ e docs/: decidir depois · trava desligada\r",
             "  \u001b[2m│\u001b[0m\r",
             "  \u001b[2m│\u001b[0m  \u001b[2mvai escrever  \u001b[0m3 arquivos no projeto\r",
@@ -779,17 +779,20 @@ def caso_resumo_do_recomendado():
         return " ".join(re.sub(r"\x1b\[[0-9;]*m|[|│]", " ", "\n".join(linhas)).split())
 
     with tempfile.TemporaryDirectory() as proj:
-        rec = texto(I.resumo_tela(resposta("tty"), [], proj, {}, None, True))
+        rec = texto(I.resumo_tela(dict(resposta("tty"), pelo_recomendado=True), [], proj, {}, None, True))
+        personalizado = texto(I.resumo_tela(resposta("tty"), [], proj, {}, None, True))
         flags = texto(I.resumo_tela(resposta("flag"), [], proj, {}, None, False))
         outro = texto(I.resumo_tela(resposta("tty", **{R.MODELO + "claude.leve": "sonnet"}), [], proj, {}, None, True))
         padrao = texto(I.resumo_tela(resposta("padrao"), [], proj, {}, None, True))
         conferir("o resumo do recomendado na tela fecha mandando voltar com ← e escolher Personalizar",
                  rec.rstrip().endswith("Quer trocar algo? Volte com ← e escolha Personalizar."))
+        conferir("quem veio do Personalizar não é mandado escolher Personalizar",
+                 personalizado.rstrip().endswith("Quer trocar algo? Volte com ←."))
         conferir("sem a pergunta (--recomendado), a linha manda rodar de novo com a opção",
                  "Quer trocar algo? Rode de novo com a opção: --opcional, --modelo, --ambiente ou"
                  in flags and "--trava (instalar --help explica cada uma)." in flags and "Volte com" not in flags)
         conferir("a linha do OpenCode diz em português que ele usa o modelo que a pessoa já usa",
-                 "OpenCode: o modelo que você já usa" in rec and "pleno: decidir depois" not in rec)
+                 "OpenCode: o modelo que você já usa" in rec and "médio: decidir depois" not in rec)
         conferir("com um modelo diferente do recomendado, ou só com os padrões, não há linha de como trocar",
                  "Quer trocar" not in outro and "Quer trocar" not in padrao)
         caixa = texto(I.resumo_escolhas(resposta("flag")))
@@ -798,6 +801,39 @@ def caso_resumo_do_recomendado():
                  and "opencode: o modelo que você já usa" in caixa)
         conferir("o resumo das flags sem o recomendado não traz a linha",
                  "Quer trocar" not in texto(I.resumo_escolhas(resposta("flag", trava=False))))
+
+
+def caso_resumo_com_avisos_de_modelo():
+    """Os avisos de modelo quebram dentro do trilho em 80 colunas; o fim manda voltar só a quem respondeu na tela."""
+    from instalador import respostas as R
+    from instalador.tela import instalacao as I
+    resolvidos = {"claude": {"principal": "claude-opus-4-6", "pleno": "claude-haiku-4-5",
+                             "leve": "claude-sonnet-5-5"},
+                  "opencode": {p: "opencode-go/glm-5.3" for p in ("pleno", "principal", "leve")}}
+    valor = {"runtimes": ["claude", "opencode"], "trava": True}
+    for runtime, por in resolvidos.items():
+        valor.update({R.MODELO + runtime + "." + p: v for p, v in por.items()})
+
+    def resumo(origem, pergunta):
+        with tempfile.TemporaryDirectory() as proj:
+            r = {"valor": valor, "origem": {k: origem for k in valor}}
+            return [re.sub(r"\x1b\[[0-9;]*m", "", l) for l in I.resumo_tela(r, [], proj, resolvidos, None, pergunta)]
+
+    def corrido(linhas):
+        return " ".join(" ".join(linhas).replace("│", " ").split())
+
+    casos = {"na tela": resumo("tty", True), "sem pergunta": resumo("tty", False), "por flag": resumo("flag", True)}
+    compridas = [l for linhas in casos.values() for l in linhas if len(l) > 80]
+    conferir("com os avisos de modelo, toda linha do resumo cabe em 80 colunas e segue o trilho",
+             not compridas and all(l.lstrip().startswith(("│", "◇")) for ls in casos.values() for l in ls))
+    mesmo = ("No OpenCode, o modelo forte e o médio são o mesmo (opencode-go/glm-5.3). Funciona, mas quem confere "
+             "o trabalho usa o mesmo modelo de quem o fez.")
+    conferir("o aviso na tela diz o problema em palavras simples e manda voltar",
+             mesmo + " Para trocar, volte com ←." in corrido(casos["na tela"])
+             and "--modelo" not in corrido(casos["na tela"]))
+    conferir("sem a pergunta, ou com o modelo vindo de flag, o mesmo começo fecha com o comando",
+             all(mesmo + " Para trocar: --modelo opencode:principal=ID ou --modelo opencode:pleno=ID"
+                 in corrido(casos[n]) for n in ("sem pergunta", "por flag")))
 
 
 def caso_resumo_conta_o_que_falta():
@@ -887,6 +923,7 @@ def main():
     caso_terminal_fechado()
     caso_resumo_conta_o_que_falta()
     caso_resumo_do_recomendado()
+    caso_resumo_com_avisos_de_modelo()
     print("\n%d provas, %d falhas" % (len(RESULTADOS), len(FALHAS)))
     return 1 if FALHAS else 0
 

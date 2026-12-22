@@ -68,13 +68,13 @@ try:
              all(modelos.aceita("claude", v, papel=p) for v in ("fable", "inherit") for p in ("leve", "pleno")))
     conferir("claude: inherit não vale na sessão principal, e o motivo diz onde vale",
              not modelos.aceita("claude", "inherit", papel="principal")
-             and "leve e no pleno" in modelos.recusa_claude("inherit", "principal"))
+             and "no médio (pleno) e no leve" in modelos.recusa_claude("inherit", "principal"))
     conferir("claude: best, opusplan, default e [1m] valem na sessão principal",
              all(modelos.aceita("claude", v, papel="principal")
                  for v in ("best", "opusplan", "default", "sonnet[1m]", "opus[1m]", "claude-opus-4-6[1m]")))
     conferir("claude: opusplan não vale no agente",
              not modelos.aceita("claude", "opusplan", papel="leve")
-             and "sessão principal" in modelos.recusa_claude("opusplan", "leve"))
+             and "só vale no forte (principal)" in modelos.recusa_claude("opusplan", "leve"))
     conferir("claude: erro de digitação de alias é recusado com a sugestão",
              not modelos.aceita("claude", "sonet", papel="pleno")
              and "sonnet" in modelos.recusa_claude("sonet", "pleno"))
@@ -83,18 +83,18 @@ try:
              modelos.aceita("claude", arn, papel="pleno") and modelos.aceita("claude", "gemini-x", papel="leve")
              and any(arn in a and "provedor" in a for a in modelos.avisos({"claude": {"pleno": arn}})))
     conferir("claude: o que o Claude Code documenta não gera aviso de nome",
-             not any("não é alias" in a for a in modelos.avisos(
+             not any("não conhece o nome" in a for a in modelos.avisos(
                  {"claude": {"principal": "opusplan", "leve": "haiku", "pleno": "fable"}})))
     # O fable está no degrau do opus (decisão do dono, 09/12/2026); inherit não tem degrau
     conferir("claude: o fable fica no degrau do opus, no alias e no id",
              modelos.DEGRAU["fable"] == modelos.DEGRAU["opus"]
              and modelos._degrau_claude("claude-fable-5-2") == modelos.DEGRAU["opus"])
     conferir("claude: leve=fable com pleno=sonnet é degrau invertido, como leve=opus",
-             any("degrau acima" in a for a in modelos.avisos({"claude": {"leve": "fable", "pleno": "sonnet"}}))
-             and any("degrau acima" in a for a in modelos.avisos({"claude": {"leve": "opus", "pleno": "sonnet"}})))
+             any("é mais forte que o médio" in a for a in modelos.avisos({"claude": {"leve": "fable", "pleno": "sonnet"}}))
+             and any("é mais forte que o médio" in a for a in modelos.avisos({"claude": {"leve": "opus", "pleno": "sonnet"}})))
     conferir("claude: fable e opus no mesmo degrau não geram aviso de degrau, e inherit não tem degrau",
-             not any("degrau acima" in a for a in modelos.avisos({"claude": {"leve": "opus", "pleno": "fable"}}))
-             and not any("degrau acima" in a for a in modelos.avisos({"claude": {"leve": "opus", "pleno": "inherit"}})))
+             not any("é mais forte" in a for a in modelos.avisos({"claude": {"leve": "opus", "pleno": "fable"}}))
+             and not any("é mais forte" in a for a in modelos.avisos({"claude": {"leve": "opus", "pleno": "inherit"}})))
     av_fable = modelos.avisos({"claude": {"pleno": "fable"}})
     conferir("claude: escolher o fable avisa que depende do plano, que o kit usa o opus e como fixar o opus",
              len(av_fable) == 1 and "depende do plano" in av_fable[0] and "opus" in av_fable[0]
@@ -301,16 +301,36 @@ try:
              and modelos._degrau_claude("claude-3-7") is None)
     conferir("avisos: leve acima do pleno vira aviso com a troca no comando",
              modelos.avisos({"claude": {"leve": "sonnet", "pleno": "haiku"}})
-             == ["aviso: claude: o leve (sonnet) é degrau acima do pleno (haiku): corrigir "
-                 "trocando os dois com --modelo claude:leve=haiku --modelo claude:pleno=sonnet"])
+             == ["No Claude Code, o modelo leve (sonnet) é mais forte que o médio (haiku). Funciona, mas as tarefas "
+                 "simples saem mais caras que as difíceis.\nPara trocar os dois: --modelo claude:pleno=sonnet "
+                 "--modelo claude:leve=haiku"])
     conferir("avisos: a inversão vale pelo id claude-<tier>-... também",
              len(modelos.avisos({"claude": {"leve": "claude-sonnet-5-5", "pleno": "claude-haiku-4-5"}})) == 1)
-    conferir("avisos: o mesmo id no leve e no pleno funde os degraus, em qualquer runtime",
-             [a.split(":")[0] for a in modelos.avisos({"claude": {"leve": "haiku", "pleno": "haiku"},
-                                                       "opencode": {"leve": "google/gemini-x",
-                                                                    "pleno": "google/gemini-x"}})]
-             == ["aviso", "aviso"] and all("os degraus se fundiram" in a for a in
-                                           modelos.avisos({"claude": {"leve": "haiku", "pleno": "haiku"}})))
+    conferir("já escolhido: a lista marca o modelo dos degraus acima, e junta os dois quando é o mesmo",
+             modelos.dicas_ja_escolhidos("opencode", "pleno", {"pleno": "p/a", "principal": "p/b"}) == {}
+             and modelos.dicas_ja_escolhidos("opencode", "principal", {"pleno": "p/a", "principal": "p/b"})
+             == {"p/a": "já é o forte"}
+             and modelos.dicas_ja_escolhidos("opencode", "leve", {"pleno": "p/a", "principal": "p/b"})
+             == {"p/a": "já é o forte", "p/b": "já é o médio"}
+             and modelos.dicas_ja_escolhidos("opencode", "leve", {"pleno": "p/a", "principal": "p/a"})
+             == {"p/a": "já é o forte e o médio"})
+    fundidos = modelos.avisos({"claude": {"leve": "haiku", "pleno": "haiku"},
+                               "opencode": {"leve": "p/a", "pleno": "p/a"}})
+    conferir("avisos: o mesmo id no leve e no pleno funde os degraus, com o nome deles em cada assistente",
+             fundidos == ["No %s, o modelo %s e o leve são o mesmo (%s). Funciona, mas os dois degraus viram um, e as "
+                          "tarefas simples pagam o preço do %s.\nPara trocar: --modelo %s:pleno=ID ou --modelo "
+                          "%s:leve=ID" % (nome, degrau, modelo, degrau, rt, rt)
+                          for nome, degrau, modelo, rt in (("Claude Code", "médio", "haiku", "claude"),
+                                                           ("OpenCode", "forte", "p/a", "opencode"))])
+    na_tela = modelos.avisos({"claude": {"leve": "sonnet", "pleno": "haiku", "principal": "haiku"},
+                              "opencode": {"leve": "p/a", "pleno": "p/a"}}, True)
+    conferir("avisos: diante das perguntas, o fim manda voltar, sem comando",
+             len(na_tela) == 3 and all(a.endswith("volte com ←.") and "--modelo" not in a for a in na_tela))
+    conferir("avisos: nenhum traz o nome interno do papel nem do agente fora do comando",
+             not any(nome in a.split("\nPara ")[0] for a in modelos.avisos(
+                 {"claude": {"principal": "x y", "pleno": "fable", "leve": "fable"},
+                  "opencode": {"principal": "p/a", "pleno": "p/a", "leve": "p/a"}})
+                 for nome in ("principal", "pleno", "mecanico", "juiz", "aviso:")))
     conferir("avisos: escada correta e provedores distintos não avisam",
              modelos.avisos({"claude": {"leve": "haiku", "pleno": "sonnet"},
                              "opencode": {"leve": "google/gemini-mini", "pleno": "google/gemini-x"}}) == [])
@@ -323,9 +343,9 @@ try:
     modelos.aplicar(igual, {"claude": {"principal": "opus", "pleno": "opus"}})
     conferir("aviso: o mesmo modelo no principal e no pleno iguala os juízes",
              modelos.avisos({"claude": {"principal": "opus", "pleno": "opus"}}) == [
-                 "aviso: claude: o mesmo modelo no principal e no pleno (opus): o juiz-forte e o juiz-medio "
-                 "ficam iguais, e o juiz roda no modelo do autor; corrigir com --modelo "
-                 "claude:principal=ID ou --modelo claude:pleno=ID"]
+                 "No Claude Code, o modelo forte e o médio são o mesmo (opus). Funciona, mas quem confere o trabalho "
+                 "usa o mesmo modelo de quem o fez.\nPara trocar: --modelo claude:principal=ID ou --modelo "
+                 "claude:pleno=ID"]
              and modelos.avisos({"claude": {"principal": "opus", "pleno": "sonnet"}}) == []
              and modelo_em(igual, ".claude/agents/juiz-forte.md") == modelo_em(igual, ".claude/agents/juiz-medio.md")
              == "opus")

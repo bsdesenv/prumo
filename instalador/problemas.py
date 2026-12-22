@@ -247,9 +247,9 @@ CATALOGO = [
             "No OpenCode não precisa escolher: a mesma etapa tira o marcador, e ele usa o modelo que você já usa.",
         ],
         "comandos": [
-            f"{NPX} instalar --etapa modelos --modelo claude:principal=opus --modelo claude:leve=haiku --modelo claude:pleno=sonnet",
+            f"{NPX} instalar --etapa modelos --modelo claude:principal=opus --modelo claude:pleno=sonnet --modelo claude:leve=haiku",
             f"{NPX} instalar --etapa modelos",
-            f"{NPX} instalar --etapa modelos --modelo opencode:principal=<id> --modelo opencode:leve=<id> --modelo opencode:pleno=<id>",
+            f"{NPX} instalar --etapa modelos --modelo opencode:pleno=<id> --modelo opencode:principal=<id> --modelo opencode:leve=<id>",
         ],
     },
     {
