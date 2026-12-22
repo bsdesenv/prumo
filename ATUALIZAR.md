@@ -341,10 +341,14 @@ E **remover** a linha `"instructions": ["CLAUDE.md"]` do `opencode.json`, se hou
 Nenhuma atualização conta como pronta sem isto:
 
 ```bash
-sh .claude/hooks/safety-net.test.sh            # tem que sair com zero falhas; pode passar de um minuto
-sh spec/_fontes/hooks/versionamento.test.sh    # idem, depois do --aplicar: o pre-commit já é o do kit, e as listas do projeto estão no kit.json
-node .opencode/plugins/safety-net.test.mjs     # idem, se o projeto usa opencode
-node .opencode/plugins/aviso-cache.test.mjs    # idem, o aviso de cache do opencode
+echo '{"tool_name":"Bash","tool_input":{"command":"cat conferencia-da-trava.log"}}' | bash .claude/hooks/safety-net.sh; echo "saída $?"
+                                               # saída 2, com "arquivo intocavel": a trava barra
+echo '{"tool_name":"Bash","tool_input":{"command":"git status"}}' | bash .claude/hooks/safety-net.sh; echo "saída $?"
+                                               # saída 0: a trava deixa passar
+# Trava editada neste projeto: rode a bateria inteira, em segundo plano, porque leva vários minutos:
+#   sh .claude/hooks/safety-net.test.sh e, com o OpenCode, node .opencode/plugins/safety-net.test.mjs
+sh spec/_fontes/hooks/versionamento.test.sh    # zero falhas, depois do --aplicar: o pre-commit já é o do kit, e as listas do projeto estão no kit.json
+node .opencode/plugins/aviso-cache.test.mjs    # zero falhas, se o projeto usa opencode: o aviso de cache
 sh spec/_fontes/verificar-inventario.sh        # sem nenhuma FALHA, se o projeto tem inventário
 sh spec/_fontes/verificar-plano.sh             # zero falhas em spec/features; sem grafo, diz que nao ha o que validar
 sh spec/_fontes/verificar.test.sh              # zero falhas: inclui o bloco fixtures/plano
