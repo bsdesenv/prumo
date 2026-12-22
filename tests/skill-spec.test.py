@@ -843,11 +843,11 @@ def tudo_conferido_na_skill(p, modelo):
 
 
 def ciclo_dos_prompts(p):
-    """A frente 0 gera e confere os prompts, commita e envia; a linha de conferência leva o hash; plano mudado pede de novo."""
+    """A frente 0 gera e confere os prompts, commita e envia, sem hash; o `assumir` gera o prompt na hora e não recusa o salvo velho."""
     return ("sh spec/_fontes/frentes.sh prompts <plano>" in p and "gerados, conferidos, commitados e enviados" in p
-            and "leitor em contexto novo" in p and "Prompts conferidos: <dd/mm/aaaa> · <hash> · <resultado>" in p
-            and "frentes.sh prompts --hash <plano>" in p
-            and "Plano mudado depois disso pede gerar e conferir de novo" in p and "o `assumir` recusa" in p)
+            and "leitor em contexto novo" in p and "sem hash e sem linha de conferência" in p
+            and "gera o prompt na hora" in p and "Prompts conferidos" not in p and "prompts --hash" not in p
+            and "Plano mudado depois disso" in p and "não trava nenhuma frente" in p)
 
 
 def comunica_bloqueie_ou_nao(p, t):
@@ -887,7 +887,7 @@ conferir("T-921 depois: o plano em execução com depois: <plano> espera enquant
          depois_na_skill(DEPOIS))
 conferir("T-1918 tudo conferido: o NÃO CONFERIDO aberto barra o fechamento, e o feature.md traz a seção",
          tudo_conferido_na_skill(CONFERIDO, FEATURE))
-conferir("T-921 ciclo: a frente 0 gera, confere com leitor em contexto novo, commita e envia; a linha leva o hash",
+conferir("T-921 ciclo: a frente 0 gera, confere com leitor em contexto novo, commita e envia; o assumir gera na hora, sem hash",
          ciclo_dos_prompts(PASTA))
 conferir("T-921 comunica-bloqueie-ou-nao: todo achado que toca arquivo, contrato ou regra de outra frente",
          comunica_bloqueie_ou_nao(COMUNICADOS, SKILL))
@@ -923,6 +923,8 @@ conferir("mutação T-1918: sem a seção no feature.md, o tudo conferido reprov
          not tudo_conferido_na_skill(CONFERIDO, FEATURE.replace("### NÃO CONFERIDO", "### Pendências")))
 conferir("mutação T-921: sem o leitor em contexto novo, o ciclo dos prompts reprova",
          not ciclo_dos_prompts(PASTA.replace("leitor em contexto novo", "revisor")))
+conferir("mutação T-921: o hash de volta no assumir, o ciclo dos prompts reprova",
+         not ciclo_dos_prompts(PASTA.replace("gera o prompt na hora", "confere o hash dos prompts salvos")))
 conferir("mutação comunica-bloqueie-ou-nao: sem \"bloqueie ou não\", reprova",
          not comunica_bloqueie_ou_nao(COMUNICADOS.replace("bloqueie ou não", "se bloqueia"), SKILL))
 conferir("mutação comunica-bloqueie-ou-nao: o critério antigo de volta, reprova",

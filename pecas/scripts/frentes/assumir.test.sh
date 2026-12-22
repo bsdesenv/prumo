@@ -179,7 +179,7 @@ configurar() {
 }
 
 # semear <dir> <bare> <ignorar>: repositório com os scripts em spec/_fontes/, o plano com a fundação
-# concluída, os prompts, o README e a linha `Prompts conferidos:`, enviado ao bare (branch desenv).
+# concluída, os prompts e o README, enviado ao bare (branch desenv).
 # Com <ignorar> 1, spec/_fontes/ fica fora do git (o .gitignore o lista).
 semear() {
   rm -rf "$1" "$2"
@@ -194,8 +194,6 @@ semear() {
   printf 'leia-me\n' > "$1/LEIA.txt"
   plano_md > "$1/$PLANO"
   frentes "$1" prompts "$P" > /dev/null
-  h=$(frentes "$1" prompts --hash "$P")
-  printf 'Prompts conferidos: 06/12/2026 · %s · sem dúvida aberta\n' "$h" >> "$1/$PLANO"
   git -C "$1" add -A
   git -C "$1" commit -q -m "plano com prompts"
   git init -q --bare "$2"
@@ -206,7 +204,6 @@ semear() {
 SEM=$T/semente
 BASE=$T/base.git
 semear "$SEM" "$BASE" 0
-HASH0=$(frentes "$SEM" prompts --hash "$P")
 
 # ---- trocar-linha-multilinha: o auxiliar do teste troca uma linha por duas, com o awk de qualquer SO ----
 printf 'a\ndevs: 2\nb\n' > "$T/tl.txt"
@@ -279,8 +276,6 @@ confere assume-gera-readme "$PLANO
 $PASTA/README.md" "$(git -C "$O" show --name-only --format= "$depois")"
 contem assume-gera-readme "Ana" "$(git -C "$O" show "$depois:$PASTA/README.md")"
 nao_contem assume-gera-readme "Ana" "$(git -C "$O" show "$antes:$PASTA/README.md")"
-# ---- assume-hash-igual: o hash dos prompts não muda, e a conferência segue valendo ----
-confere assume-hash-igual "$HASH0" "$(frentes "$C" prompts --hash "$P")"
 # ---- assume-trailers: o commit leva o Plano: e o Frente:, e o git log --grep acha ----
 msg=$(git -C "$O" log -1 --format=%B "$depois")
 contem assume-trailers "docs(plans): Ana assume a frente $P.1" "$msg"
@@ -289,8 +284,8 @@ Plano: $P
 Frente: $P.1" "$msg"
 confere assume-trailers "$depois" "$(git -C "$O" log --grep "^Frente: $P.1\$" --format=%H)"
 confere assume-trailers "ana@exemplo.test" "$(git -C "$O" log -1 --format=%ae "$depois")"
-# A conferência dos prompts segue verde depois do assumir.
-confere assume-hash-igual 0 "$(
+# A conferência dos prompts e do README segue verde depois do assumir.
+confere assume-conferir-verde 0 "$(
   frentes "$C" prompts --conferir "$P" > /dev/null
   echo $?
 )"
@@ -302,7 +297,6 @@ confere assume-de-novo 0 "$cod"
 contem assume-de-novo "# Prompt da frente $P.1" "$saida"
 confere assume-de-novo "$depois" "$(sha_de "$O")"
 confere assume-de-novo "" "$(vazio_tmp)"
-confere assume-hash-igual "$HASH0" "$(frentes "$C" prompts --hash "$P")"
 # ---- assume-de-novo-arvore-suja: a árvore suja não impede a conferência ----
 printf 'sujo\n' >> "$C/LEIA.txt"
 saida=$(assumir "$C" "$P.1")
@@ -310,21 +304,6 @@ cod=$?
 confere assume-de-novo-arvore-suja 0 "$cod"
 contem assume-de-novo-arvore-suja "# Prompt da frente $P.1" "$saida"
 confere assume-de-novo-arvore-suja "$depois" "$(sha_de "$O")"
-# ---- assume-de-novo-conferencia-velha: prompt regerado sem nova avaliação é recusado ----
-titulo_novo() {
-  trocar_linha "$1/$PLANO" "### T-002 — Criar [pendente]" "### T-002 — Criar o pedido [pendente]"
-  frentes "$1" prompts "$P" > /dev/null
-}
-mudar_origin "$O" "muda o título da T-002 e regera os prompts" titulo_novo
-mudado=$(sha_de "$O")
-saida=$(assumir "$C" "$P.1")
-cod=$?
-confere assume-de-novo-conferencia-velha 1 "$cod"
-contem assume-de-novo-conferencia-velha "hash de outro conteúdo" "$saida"
-nao_contem assume-de-novo-conferencia-velha "# Prompt da frente" "$saida"
-confere assume-de-novo-conferencia-velha "$mudado" "$(sha_de "$O")"
-confere assume-de-novo-conferencia-velha "" "$(vazio_tmp)"
-
 # ---- assume-readme-velho-passa: o dev_1 gravado por PR (sem regerar o README) não impede ----
 caso readme Ana ana@exemplo.test
 pr_do_dev() { trocar_linha "$1/$PLANO" "devs: 2" "devs: 2
@@ -481,40 +460,29 @@ confere plano-ignorado 1 "$?"
 contem plano-ignorado "versionada" "$saida"
 sem_rastro plano-ignorado "$C" "$O" "$antes" "$wts"
 
-# ---- prompt-velho: o plano mudou depois de gerado ----
+# ---- assume-prompt-salvo-velho: o plano mudou depois de gerado; o prompt entregue é o gerado na hora ----
 caso velho Ana ana@exemplo.test
 envelhece() { trocar_linha "$1/$PLANO" "### T-002 — Criar [pendente]" "### T-002 — Criar o pedido [pendente]"; }
 mudar_origin "$O" "muda o título sem regerar" envelhece
 antes=$(sha_de "$O")
-wts=$(wts_de "$C")
 saida=$(assumir "$C" "$P.1")
-confere prompt-velho 1 "$?"
-contem prompt-velho "prompt velho" "$saida"
-sem_rastro prompt-velho "$C" "$O" "$antes" "$wts"
+confere assume-prompt-salvo-velho 0 "$?"
+contem assume-prompt-salvo-velho "etapa 2 · Criar o pedido" "$saida"
+nao_contem assume-prompt-salvo-velho "prompt velho" "$saida"
+# O commit leva só o plano e o README: os prompts regerados não entram nele.
+confere assume-prompt-salvo-velho "$PLANO
+$PASTA/README.md" "$(git -C "$O" diff --name-only "$antes" "$(sha_de "$O")")"
+nao_contem assume-prompt-salvo-velho "etapa 2 · Criar o pedido" "$(git -C "$O" show "refs/heads/desenv:$PASTA/frente-1/prompt.md")"
+confere assume-prompt-salvo-velho "" "$(vazio_tmp)"
 
-# ---- sem-conferencia: sem a linha Prompts conferidos ----
-caso semconf Ana ana@exemplo.test
-sem_linha() { tirar_linha "$1/$PLANO" "Prompts conferidos:"; }
-mudar_origin "$O" "tira a linha da conferência" sem_linha
-antes=$(sha_de "$O")
-wts=$(wts_de "$C")
+# ---- assume-linha-antiga: a linha `Prompts conferidos:` de um plano antigo não pesa, com o hash que for ----
+caso antiga Ana ana@exemplo.test
+linha_antiga() { printf 'Prompts conferidos: 01/12/2026 · 0000000000000000000000000000000000000000 · antiga\n' >> "$1/$PLANO"; }
+mudar_origin "$O" "a linha de um plano antigo" linha_antiga
 saida=$(assumir "$C" "$P.1")
-confere sem-conferencia 1 "$?"
-contem sem-conferencia "Prompts conferidos" "$saida"
-sem_rastro sem-conferencia "$C" "$O" "$antes" "$wts"
-
-# ---- conferencia-velha: o hash da linha é de outro conteúdo ----
-caso confvelha Ana ana@exemplo.test
-hash_velho() {
-  awk -v h=0000000000000000000000000000000000000000 '/^Prompts conferidos: / { print "Prompts conferidos: 01/12/2026 · " h " · velha"; next } { print }' "$1/$PLANO" > "$1/$PLANO.novo" && mv "$1/$PLANO.novo" "$1/$PLANO"
-}
-mudar_origin "$O" "hash de outro conteúdo" hash_velho
-antes=$(sha_de "$O")
-wts=$(wts_de "$C")
-saida=$(assumir "$C" "$P.1")
-confere conferencia-velha 1 "$?"
-contem conferencia-velha "hash de outro conteúdo" "$saida"
-sem_rastro conferencia-velha "$C" "$O" "$antes" "$wts"
+confere assume-linha-antiga 0 "$?"
+contem assume-linha-antiga "# Prompt da frente $P.1" "$saida"
+contem assume-linha-antiga "Prompts conferidos: 01/12/2026" "$(git -C "$O" show "refs/heads/desenv:$PLANO")"
 
 # ---- sem-remoto ----
 rm -rf "$T/sem-remoto"
@@ -682,6 +650,27 @@ confere corrida-outra-frente 2 "$(wc -l < "$T/corrida-passou" | tr -d ' ')"
 confere corrida-outra-frente "frente/$P.1" "$(branch_de "$C")"
 confere corrida-outra-frente "" "$(vazio_tmp)"
 
+# ---- corrida-na-trava-da-ref: o origin recusa o envio com `(failed to update ref)` e o assumir tenta de novo ----
+# É o que o origin diz quando dois envios chegam no mesmo instante: a trava da ref está tomada. O hook do
+# origin toma a trava no primeiro envio e a solta logo depois.
+caso trava Ana ana@exemplo.test
+cat > "$O/hooks/pre-receive" <<EOF
+#!/bin/sh
+if [ ! -f "$T/trava-feita" ]; then
+  : > "$T/trava-feita"
+  : > "$O/refs/heads/desenv.lock"
+  (sleep 0.3; rm -f "$O/refs/heads/desenv.lock") > /dev/null 2>&1 &
+fi
+exit 0
+EOF
+chmod +x "$O/hooks/pre-receive"
+saida=$(assumir "$C" "$P.1")
+confere corrida-na-trava-da-ref 0 "$?"
+[ -f "$T/trava-feita" ] && ok || falha corrida-na-trava-da-ref "o hook não tomou a trava"
+contem corrida-na-trava-da-ref "dev_1: Ana" "$(git -C "$O" show "refs/heads/desenv:$PLANO")"
+confere corrida-na-trava-da-ref "frente/$P.1" "$(branch_de "$C")"
+confere corrida-na-trava-da-ref "" "$(vazio_tmp)"
+
 # ---- sigterm-sem-worktree: o SIGTERM no meio do commit não deixa worktree nem envia ----
 caso sigterm Ana ana@exemplo.test
 mkdir -p "$T/hk-sinal"
@@ -762,13 +751,16 @@ confere alvo-ambiguo 2 "$?"
 
 # ---- scripts-fora-do-git: origin não tem os scripts; o worktree recebe os do checkout ----
 semear "$T/semente2" "$T/base2.git" 1
-rm -rf "$T/foradogit"
-git clone -q "$T/base2.git" "$T/foradogit" 2> /dev/null
-configurar "$T/foradogit" Ana ana@exemplo.test
-mkdir -p "$T/foradogit/spec/_fontes"
-cp "$SCRIPTS/frentes.sh" "$SCRIPTS/verificar-plano.sh" "$T/foradogit/spec/_fontes/"
-cp -R "$SCRIPTS/frentes" "$T/foradogit/spec/_fontes/frentes"
-rm -f "$T/foradogit"/spec/_fontes/frentes/*.test.sh
+# clone_sem_scripts <origin> <dir> <user.name> <user.email>: o clone de um projeto que não versiona os
+# scripts: eles estão só na pasta de trabalho, cópia do kit instalado.
+clone_sem_scripts() {
+  clone_de "$1" "$2" "$3" "$4"
+  mkdir -p "$2/spec/_fontes"
+  cp "$SCRIPTS/frentes.sh" "$SCRIPTS/verificar-plano.sh" "$2/spec/_fontes/"
+  cp -R "$SCRIPTS/frentes" "$2/spec/_fontes/frentes"
+  rm -f "$2"/spec/_fontes/frentes/*.test.sh
+}
+clone_sem_scripts "$T/base2.git" "$T/foradogit" Ana ana@exemplo.test
 saida=$(assumir "$T/foradogit" "$P.1")
 confere scripts-fora-do-git 0 "$?"
 contem scripts-fora-do-git "# Prompt da frente $P.1" "$saida"
@@ -789,6 +781,92 @@ contem tmpdir-por-link "dev_1: Ana" "$(git -C "$O" show "refs/heads/desenv:$PLAN
 confere tmpdir-por-link "frente/$P.1" "$(branch_de "$C")"
 confere tmpdir-por-link "" "$(vazio_tmp)"
 rm -f "$T/tmp-link"
+
+# A base3 é nova: nenhum caso anterior assumiu nela (na base2, a Ana já é dona da frente 1).
+semear "$T/semente3" "$T/base3.git" 1
+# O molde do prompt: a linha que o teste troca, no prompts.sh de quem a recebe.
+LINHA_MOLDE='- Dúvida que o plano não responde: pergunte ao dev, não escolha por conta própria.'
+molde_novo() { trocar_linha "$1/spec/_fontes/frentes/prompts.sh" "$LINHA_MOLDE" "$LINHA_MOLDE Molde novo."; }
+emenda() {
+  trocar_linha "$1/$PLANO" "objetivo: Criar o pedido." "objetivo: Criar e gravar o pedido."
+  trocar_linha "$1/$PLANO" "objetivo: O relatório do pedido." "objetivo: O relatório novo do pedido."
+}
+
+# ---- emenda-no-meio: os dois já assumiram; uma emenda muda o plano sem regerar os prompts; os dois repetem e saem 0 ----
+caso emenda Ana ana@exemplo.test
+assumir "$C" "$P.1" > /dev/null
+clone_de "$O" "$T/emenda-bia" Bia bia@exemplo.test
+assumir "$T/emenda-bia" "$P.2" > /dev/null
+mudar_origin "$O" "emenda os objetivos, sem regerar os prompts" emenda
+antes=$(sha_de "$O")
+saida=$(assumir "$C" "$P.1")
+confere emenda-no-meio 0 "$?"
+contem emenda-no-meio "Criar e gravar o pedido." "$saida"
+saida=$(assumir "$T/emenda-bia" "$P.2")
+confere emenda-no-meio 0 "$?"
+contem emenda-no-meio "O relatório novo do pedido." "$saida"
+confere emenda-no-meio "$antes" "$(sha_de "$O")"
+confere emenda-no-meio "" "$(vazio_tmp)"
+
+# ---- molde-trocado: o kit atualizado troca o molde; quem já assumiu repete e recebe o prompt novo ----
+caso molde Ana ana@exemplo.test
+assumir "$C" "$P.1" > /dev/null
+clone_de "$O" "$T/molde-bia" Bia bia@exemplo.test
+assumir "$T/molde-bia" "$P.2" > /dev/null
+mudar_origin "$O" "o kit troca o molde do prompt" molde_novo
+antes=$(sha_de "$O")
+saida=$(assumir "$C" "$P.1")
+confere molde-trocado 0 "$?"
+contem molde-trocado "Molde novo." "$saida"
+saida=$(assumir "$T/molde-bia" "$P.2")
+confere molde-trocado 0 "$?"
+contem molde-trocado "Molde novo." "$saida"
+confere molde-trocado "$antes" "$(sha_de "$O")"
+confere molde-trocado "" "$(vazio_tmp)"
+
+# ---- molde-local: o kit só na pasta de trabalho, atualizado: o prompt sai com o molde dessa pasta ----
+clone_sem_scripts "$T/base2.git" "$T/molde-local" Ana ana@exemplo.test
+molde_novo "$T/molde-local"
+saida=$(assumir "$T/molde-local" "$P.1")
+confere molde-local 0 "$?"
+contem molde-local "Molde novo." "$saida"
+confere molde-local "" "$(vazio_tmp)"
+
+# ---- assumem-juntos: os dois assumem AO MESMO TEMPO, com a emenda no plano e o kit de cada um diferente ----
+# Ana tem o kit do base, Bia o kit com o molde novo. Os prompts salvos estão velhos para as duas. Nenhum
+# commit leva prompt: só o plano e o README, os mesmos dois arquivos nos dois commits, e a rodada de
+# repetição do assumir (o `[rejected]`) refaz o commit de quem perdeu, sem conflito.
+O=$T/juntos-origin.git
+rm -rf "$O"
+cp -R "$T/base3.git" "$O"
+mudar_origin "$O" "emenda os objetivos, sem regerar os prompts" emenda
+clone_sem_scripts "$O" "$T/juntos-ana" Ana ana@exemplo.test
+clone_sem_scripts "$O" "$T/juntos-bia" Bia bia@exemplo.test
+molde_novo "$T/juntos-bia"
+antes=$(sha_de "$O")
+(cd "$T/juntos-ana" && exec sh spec/_fontes/frentes.sh assumir "$P.1" > "$T/juntos-ana.out" 2>&1) &
+pa=$!
+(cd "$T/juntos-bia" && exec sh spec/_fontes/frentes.sh assumir "$P.2" > "$T/juntos-bia.out" 2>&1) &
+pb=$!
+wait "$pa"
+confere assumem-juntos 0 "$?"
+wait "$pb"
+confere assumem-juntos 0 "$?"
+depois=$(sha_de "$O")
+confere assumem-juntos 2 "$(git -C "$O" rev-list --count "$antes..$depois")"
+confere assumem-juntos "$PLANO
+$PASTA/README.md" "$(git -C "$O" diff --name-only "$antes" "$depois")"
+plano_final=$(git -C "$O" show "refs/heads/desenv:$PLANO")
+contem assumem-juntos "dev_1: Ana" "$plano_final"
+contem assumem-juntos "dev_2: Bia" "$plano_final"
+contem assumem-juntos "Criar e gravar o pedido." "$(cat "$T/juntos-ana.out")"
+nao_contem assumem-juntos "Molde novo." "$(cat "$T/juntos-ana.out")"
+contem assumem-juntos "O relatório novo do pedido." "$(cat "$T/juntos-bia.out")"
+contem assumem-juntos "Molde novo." "$(cat "$T/juntos-bia.out")"
+confere assumem-juntos "frente/$P.1" "$(branch_de "$T/juntos-ana")"
+confere assumem-juntos "frente/$P.2" "$(branch_de "$T/juntos-bia")"
+confere assumem-juntos "" "$(vazio_tmp)"
+rm -f "$T/juntos-ana.out" "$T/juntos-bia.out"
 
 printf '%d caso(s): %d passaram, %d falharam\n' "$((passou + falhou))" "$passou" "$falhou"
 [ "$falhou" -eq 0 ] && exit 0

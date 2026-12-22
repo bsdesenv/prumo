@@ -1488,18 +1488,17 @@ cod=$?
 confere pode-sair-faixa-barra 1 "$cod"
 contem pode-sair-faixa-barra "faixa: src/relatorio/relatorio.ts" "$saida"
 
-# ---- prompt-velho-nao-sai: frente 0 concluída e um prompt velho recusa, com a linha do conferir ----
+# ---- pode-sair-prompt-velho-passa: prompt e README salvos velhos não recusam, nem no plano aprovado nem no proposto ----
 R=$T/ps-velho
 montar_frente0 "$R"
 awk '{ sub(/objetivo: Criar o pedido\./, "objetivo: Criar e gravar o pedido."); print }' "$R/docs/plans/$P.md" > "$T/ps-velho.md"
 mv "$T/ps-velho.md" "$R/docs/plans/$P.md"
-commitar "$R" "prova do T-002"
+printf 'README velho, sem o dev_1 de agora\n' > "$R/docs/plans/$P/README.md"
+commitar "$R" "prompt e README velhos"
 saida=$(pode_sair "$R")
 cod=$?
-confere prompt-velho-nao-sai 1 "$cod"
-contem prompt-velho-nao-sai "prompt velho: " "$saida"
-
-# ---- prompt-velho-proposto-nao-sai: o plano proposto também confere (a frente 0 concluída), e o prompt velho recusa ----
+confere pode-sair-prompt-velho-passa 0 "$cod"
+nao_contem pode-sair-prompt-velho-passa "velho" "$saida"
 R=$T/ps-velho-proposto
 montar_frente0 "$R"
 awk '{ sub(/objetivo: Criar o pedido\./, "objetivo: Criar e gravar o pedido."); if ($0 == "> status: aprovado") $0 = "> status: proposto"; print }' "$R/docs/plans/$P.md" > "$T/ps-velho-proposto.md"
@@ -1507,10 +1506,10 @@ mv "$T/ps-velho-proposto.md" "$R/docs/plans/$P.md"
 commitar "$R" "proposto com prompt velho"
 saida=$(pode_sair "$R")
 cod=$?
-confere prompt-velho-proposto-nao-sai 1 "$cod"
-contem prompt-velho-proposto-nao-sai "prompt velho: " "$saida"
+confere pode-sair-prompt-velho-passa 0 "$cod"
+nao_contem pode-sair-prompt-velho-passa "velho" "$saida"
 
-# ---- pode-sair-plano-ignorado: o plano que o git ignora não recusa (o prompts --conferir sai 0) ----
+# ---- pode-sair-plano-ignorado: o plano que o git ignora não recusa ----
 R=$T/ps-ignorado
 novo_repo "$R" Ana
 printf 'docs/plans/%s.md\n' "$P" > "$R/.gitignore"
@@ -1521,24 +1520,6 @@ saida=$(pode_sair "$R")
 cod=$?
 confere pode-sair-plano-ignorado 0 "$cod"
 nao_contem pode-sair-plano-ignorado "falta" "$saida"
-
-# ---- pode-sair-readme-velho-passa: o README velho não recusa, o --so-prompts não o confere (D20) ----
-R=$T/ps-readme
-montar_frente0 "$R"
-printf 'README velho, sem o dev_1 de agora\n' > "$R/docs/plans/$P/README.md"
-commitar "$R" "README velho"
-saida=$(pode_sair "$R")
-cod=$?
-confere pode-sair-readme-velho-passa 0 "$cod"
-nao_contem pode-sair-readme-velho-passa "README" "$saida"
-
-# ---- pode-sair-frente0-aberta: com a frente 0 aberta o prompt não é conferido, e o caso passa ----
-R=$T/ps-frente0
-montar_pode "$R" 2 sim pendente pendente pendente
-saida=$(pode_sair "$R")
-cod=$?
-confere pode-sair-frente0-aberta 0 "$cod"
-nao_contem pode-sair-frente0-aberta "falta" "$saida"
 
 # ---- pode-sair-exemplo-em-cerca: o bloco plano só dentro de uma cerca ```` (exemplo) não é plano; o de exemplo não recusa ----
 R=$T/ps-exemplo
