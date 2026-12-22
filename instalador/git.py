@@ -7,11 +7,13 @@ estado atual (um .gitignore com mudança não commitada, por exemplo).
 ctx: "git" é a raiz do repositório, ou None; "manifesto"["ignorar"] tem "time" e "escolha";
 "respostas"["valor"]["ignorar"] é maquina, time, nao ou None, ["versionar"] é nenhum, spec, docs, ambos
 ou None (sem resposta, spec/ e docs/ ficam fora, e a pendência pede a escolha), e ["trava"] é True,
-False ou None.
+False ou None. Com a instalação terminada (há spec/produto.md), o que foi escolhido para o git e ainda não
+está nele vira uma pendência com o git add e o commit.
 Pendência: {"categoria", "onde", "texto"}; categoria "git" no ignorar e "trava" na trava.
 Sem resposta não há ação: a pendência mostra o que seria escrito e o comando para responder.
 """
 import os
+import shlex
 
 from instalador import destinos as D
 from instalador.respostas import IGNORAR, VERSIONAR, hooks_proprios, ler_kit_json
@@ -19,6 +21,8 @@ from instalador.respostas import git as _git
 
 HOOKS_PATH = "spec/_fontes/hooks"
 GITIGNORE = ".gitignore"
+PRODUTO = "spec/produto.md"  # o roteiro a escreve: é o sinal de que a instalação terminou
+MENSAGEM_DO_AMBIENTE = "chore: ambiente de IA"
 # Formas (ver _forma) que a escolha de versionar tira do ignore.
 VERSIONADOS = {"spec": {"spec"}, "docs": {"docs"}, "ambos": {"spec", "docs"}}
 
@@ -142,6 +146,33 @@ def _sai(proj, antes, desejados):
             if c not in desejados.get(arquivo, []) and c in _linhas_exatas(proj, arquivo)]
 
 
+def _guardar(proj, escolhidos, gitignore):
+    """A pendência que pede para guardar no git o que foi escolhido para ele, ou None. Só com a instalação
+    terminada, e só o que ainda não tem arquivo versionado e tem o que guardar. gitignore: a mudança dele vai no
+    mesmo comando. O que é só desta máquina (D.SEMPRE_NA_MAQUINA) fica fora do git add."""
+    if not os.path.exists(os.path.join(proj, PRODUTO)):
+        return None
+    caminhos, pessoais = [], []
+    for c in escolhidos:
+        code, versionados = _git(proj, "ls-files", "--", c)
+        if code != 0 or versionados:
+            continue
+        _, saida = _git(proj, "ls-files", "-z", "--others", "--exclude-standard", "--", c)
+        novos = [n for n in saida.split("\0") if n]
+        daqui = [n for n in novos if n in D.SEMPRE_NA_MAQUINA or os.path.basename(n) in D.ARTEFATOS_EXECUCAO]
+        if len(novos) > len(daqui):
+            caminhos.append(c)
+            pessoais += daqui
+    if not caminhos:
+        return None
+    alvos = ([GITIGNORE] if gitignore else []) + [c.rstrip("/") for c in caminhos]
+    alvos += [":(exclude)" + n for n in pessoais]
+    comando = 'git add %s && git commit -m "%s"' % (" ".join(map(shlex.quote, alvos)), MENSAGEM_DO_AMBIENTE)
+    return {"categoria": "git", "onde": ", ".join(caminhos), "caminhos": caminhos, "gitignore": gitignore,
+            "comando": comando,
+            "texto": f"Ainda fora do git, e a sua escolha é guardar no projeto: `{comando}`."}
+
+
 def _ignorar_destinos(ctx, destinos):
     """O destino por grupo: o info/exclude recebe as linhas do destinos.py, e o .gitignore não ganha linha.
     As linhas que o kit escreveu antes (a escolha legada ou os destinos anteriores) saem por linha exata,
@@ -172,6 +203,11 @@ def _ignorar_destinos(ctx, destinos):
                          "texto": f"{c} está no ignore, mas o git ainda rastreia arquivos dele. "
                                   f"`git rm --cached -r {c}` tira do índice, e o commit remove "
                                   f"para todo mundo que atualizar."})
+
+    liberar, apesar = D.liberar(destinos, grupos)  # os caminhos dos grupos que vão com o projeto
+    guardar = _guardar(proj, liberar + apesar, False)
+    if guardar:
+        pend.append(guardar)
     return acoes, pend
 
 
@@ -268,12 +304,20 @@ def _ignorar(ctx):
                                       f"para todo mundo que atualizar."})
 
     # .gitignore com a linha do kit e mudança ainda não commitada
+    mudou = False
     if no_ignore & {_forma(c) for c in time + escolha}:
         code, st = _git(proj, "status", "--porcelain", "--", GITIGNORE)
-        if code == 0 and st:
-            pend.append({"categoria": "git", "onde": GITIGNORE,
-                         "texto": "O .gitignore mudou e só vale para o time depois do commit: "
-                                  "`git add .gitignore && git commit -m \"chore: ignora material de IA\"`."})
+        mudou = code == 0 and bool(st)
+
+    # o que a escolha de versionar manda ao git; quando falta, um comando só leva também o .gitignore
+    guardar = _guardar(proj, [c for c in man["escolha"] + man["time"]
+                              if _forma(c) in VERSIONADOS.get(versao, set())], mudou)
+    if guardar:
+        pend.append(guardar)
+    elif mudou:
+        pend.append({"categoria": "git", "onde": GITIGNORE,
+                     "texto": "O .gitignore mudou e só vale para o time depois do commit: "
+                              "`git add .gitignore && git commit -m \"chore: ignora material de IA\"`."})
     return acoes, pend
 
 

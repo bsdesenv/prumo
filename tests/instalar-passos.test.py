@@ -158,6 +158,17 @@ _, passos = separar([P_COMMIT])
 conferir("commit: um passo, com o comando extraído da pendência",
          len(passos) == 1 and passos[0]["comando"] == 'git add .gitignore && git commit -m "chore: ignora '
          'material de IA"' and "Guardar no git a mudança do .gitignore" in passos[0]["titulo"])
+for caminhos, ignore, titulo in (
+        (["spec/"], True, "Guardar no git a spec/ e a mudança do .gitignore, para valerem para o time todo."),
+        (["spec/"], False, "Guardar no git a spec/, para valer para o time todo."),
+        (["CLAUDE.md"], False, "Guardar no git o CLAUDE.md, para valer para o time todo."),
+        (["spec/", "docs/"], True,
+         "Guardar no git a spec/, a docs/ e a mudança do .gitignore, para valerem para o time todo."),
+        (["spec/", ".claude/", "CLAUDE.md"], False, "Guardar no git o ambiente de IA, para valer para o time todo.")):
+    _, novos = separar([dict(pend("git", ", ".join(caminhos), "x"), caminhos=caminhos, gitignore=ignore,
+                             comando='git add x && git commit -m "a  b"')])
+    conferir("guardar (%s, .gitignore %s): o título diz o que é, com o comando inteiro" % (caminhos, ignore),
+             novos == [{"titulo": titulo, "comando": 'git add x && git commit -m "a  b"', "sub": []}])
 conferir("o passo tem titulo, comando e sub (lista vazia)",
          set(passos[0]) == {"titulo", "comando", "sub"} and passos[0]["sub"] == [])
 _, passos = separar([P_RM])
