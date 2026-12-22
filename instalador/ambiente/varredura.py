@@ -30,6 +30,9 @@ import re
 import subprocess
 import sys
 
+# Sem versão: o gancho fica no projeto depois de o kit mudar de versão, e o comando tem de valer ainda.
+COMANDO = "npx @bsdesenv/prumo ambiente"
+
 # Os arquivos do git-dir. Os quatro primeiros são os de contrato.py (o teste confere); o remoto confirmado ainda
 # não está no contrato.
 ARQ_CAMINHOS = "prumo/caminhos"
@@ -304,11 +307,11 @@ def pre_push(gitdir, url, linhas):
     confirmado = host_confirmado(gitdir)
     if confirmado is None:
         print(f"recusado: o remoto {host} não está confirmado neste repositório do ambiente; quem escolhe o remoto é o dev, "
-              "com `prumo ambiente remoto <url>` num terminal.")
+              f"com `{COMANDO} remoto <url>` num terminal.")
         return 1
     if confirmado != host:
         print(f"recusado: o envio iria a {host}, e o confirmado é {confirmado}; confirme de novo com "
-              "`prumo ambiente remoto <url>`.")
+              f"`{COMANDO} remoto <url>`.")
         return 1
     recusas = 0
     for linha in linhas:
@@ -327,7 +330,7 @@ def pre_push(gitdir, url, linhas):
             print("recusado: " + _linha(achado))
             recusas += 1
     if recusas:
-        print("para aceitar um achado, rode `prumo ambiente enviar --aceitar` num terminal")
+        print(f"para aceitar um achado, rode `{COMANDO} enviar --aceitar` num terminal")
     return 1 if recusas else 0
 
 

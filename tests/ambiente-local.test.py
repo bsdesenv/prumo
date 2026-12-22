@@ -22,6 +22,7 @@ import time
 AQUI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, AQUI)
 
+from instalador import problemas as PB
 from instalador import destinos as D  # noqa: E402
 from instalador.ambiente import local as L  # noqa: E402
 from instalador.ambiente import sobreposto as S  # noqa: E402
@@ -286,7 +287,7 @@ def caso_estado():
     conferir("o estado sai 0 e conta o arquivo novo do caso limpo",
              rc == 0 and "1 novo(s)" in saida and "Servidor: nenhum" in saida)
     conferir("com mudança não salva, o próximo passo manda salvar",
-             "Próximo passo: rode `prumo ambiente salvar`" in saida)
+             f"Próximo passo: rode `{PB.AMBIENTE} salvar`" in saida)
     conferir("o caso limpo não tem alerta", "ALERTA" not in saida)
     conferir("os aceitos em vigor saem um por linha", "  impressao-aceita" in saida)
     os.remove(os.path.join(gitdir, C.ARQ_TERMOS))
@@ -299,11 +300,11 @@ def caso_estado():
     _, saida = rodar(["estado"], p)
     conferir("o resumo que não bate com o ambiente sai em alerta", "ALERTA: o git.resumo" in saida)
     conferir("o próximo passo sai pelo caminho: salvar, servidor, confirmar, buscar, enviar, em dia",
-             L._proximo_passo(1, True, True, 0).startswith("rode `prumo ambiente salvar`")
+             L._proximo_passo(1, True, True, 0).startswith(f"rode `{PB.AMBIENTE} salvar`")
              and L._proximo_passo(0, False, False, None).startswith("crie o repositório")
              and L._proximo_passo(0, True, False, 0).startswith("confirme o servidor")
-             and L._proximo_passo(0, True, True, None).startswith("rode `prumo ambiente receber`")
-             and L._proximo_passo(0, True, True, 2).startswith("rode `prumo ambiente enviar`")
+             and L._proximo_passo(0, True, True, None).startswith(f"rode `{PB.AMBIENTE} receber`")
+             and L._proximo_passo(0, True, True, 2).startswith(f"rode `{PB.AMBIENTE} enviar`")
              and L._proximo_passo(0, True, True, 0) == "nada a fazer, o ambiente está em dia.")
 
 

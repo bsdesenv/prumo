@@ -11,6 +11,7 @@ import sys
 import time
 import urllib.parse
 
+from instalador import problemas as P
 from instalador import destinos as D
 from instalador.ambiente import sobreposto as S
 from instalador.ambiente import varredura as V
@@ -22,7 +23,7 @@ MAX_LISTA = 20
 RESPOSTAS_SIM = ("s", "sim")
 SEM_ATALHO = ("o projeto não tem grupo à parte, então não há ambiente: escolha o atalho 4 (Num repositório "
               "à parte) no instalar ou no `atualizar --escolhas`, e rode de novo.")
-SEM_LIGACAO = "o ambiente ainda não foi iniciado: rode `prumo ambiente iniciar`."
+SEM_LIGACAO = f"o ambiente ainda não foi iniciado: rode `{P.AMBIENTE} iniciar`."
 AVISO = ("Enviar para {host} leva o ambiente deste projeto para fora deste computador, com o histórico e o que\n"
          "estiver salvo. Antes de enviar, o prumo procura segredos e os termos da lista (nomes que não podem sair do\n"
          "projeto). Se achar algo, recusa. Quem escolhe o servidor é você. A URL com credencial não é impressa: para\n"
@@ -197,7 +198,7 @@ def _estado_remoto(real, gitdir, alertas):
         return True, True
     print(f"Servidor: {host}, ainda não confirmado por você.")
     alertas.append(f"o remoto {host} não está confirmado: o enviar recusa. Confirme com "
-                   "`prumo ambiente remoto <url>` num terminal")
+                   f"`{P.AMBIENTE} remoto <url>` num terminal")
     return True, False
 
 
@@ -261,7 +262,7 @@ def _alertas_do_ambiente(real, gitdir):
     dono = _txt(_git(gitdir, real, "config", "--get", C.CHAVE_PROJETO))
     if dono and dono != real:
         alertas.append(f"o projeto mudou de pasta: o ambiente ainda aponta para {dono}. Rode "
-                       "`prumo ambiente iniciar` para religar")
+                       f"`{P.AMBIENTE} iniciar` para religar")
     log = _git(gitdir, real, "log", "-1", "--format=%B")
     sha = _trailer(_txt(log), C.TRAILER_HEAD) if log.returncode == 0 else ""
     if sha and not SHA_RE.fullmatch(sha):
@@ -279,7 +280,7 @@ def _alertas_do_ambiente(real, gitdir):
         except D.ErroDestinos:
             esperado = None
         if esperado is not None and kit.get("resumo") != esperado:
-            alertas.append("o git.resumo do kit.json não bate com o ambiente: rode `prumo ambiente remoto <url>` "
+            alertas.append(f"o git.resumo do kit.json não bate com o ambiente: rode `{P.AMBIENTE} remoto <url>` "
                            "ou o `atualizar --escolhas` para regravar")
     return alertas
 
@@ -287,15 +288,15 @@ def _alertas_do_ambiente(real, gitdir):
 def _proximo_passo(sem_salvar, tem_remoto, confirmado, a_frente):
     """A última linha do estado: o que fazer agora, na ordem do caminho até o servidor."""
     if sem_salvar:
-        return "rode `prumo ambiente salvar` para gravar as mudanças."
+        return f"rode `{P.AMBIENTE} salvar` para gravar as mudanças."
     if not tem_remoto:
-        return "crie o repositório, que o `prumo ambiente enviar` explica como, e rode `prumo ambiente remoto <URL>`."
+        return f"crie o repositório, que o `{P.AMBIENTE} enviar` explica como, e rode `{P.AMBIENTE} remoto <URL>`."
     if not confirmado:
-        return "confirme o servidor com `prumo ambiente remoto <URL>`."
+        return f"confirme o servidor com `{P.AMBIENTE} remoto <URL>`."
     if a_frente is None:
-        return "rode `prumo ambiente receber` para buscar o que está no servidor."
+        return f"rode `{P.AMBIENTE} receber` para buscar o que está no servidor."
     if a_frente:
-        return "rode `prumo ambiente enviar` para levar ao servidor o que está salvo."
+        return f"rode `{P.AMBIENTE} enviar` para levar ao servidor o que está salvo."
     return "nada a fazer, o ambiente está em dia."
 
 
@@ -309,7 +310,7 @@ def estado(projeto):
         return C.SAIDA_FEITO
     if not _tem_head(gitdir):
         print(f"O ambiente deste projeto está ligado a um repositório que não existe mais ({gitdir}). "
-              "Rode `prumo ambiente iniciar` para criá-lo de novo.")
+              f"Rode `{P.AMBIENTE} iniciar` para criá-lo de novo.")
         return C.SAIDA_FEITO
     print(f"ligação: ok, o ambiente deste projeto fica em {gitdir}")
     alertas = []
@@ -390,10 +391,10 @@ def remoto(projeto, url):
     url = (url or "").strip()
     host = V.host_da_url(url)
     if not _host_de_remoto(url, host):
-        print("uso: `prumo ambiente remoto <url>`, com uma URL de servidor com host, um caminho local ou file://")
+        print(f"uso: `{P.AMBIENTE} remoto <url>`, com uma URL de servidor com host, um caminho local ou file://")
         return C.SAIDA_USO
     if not sys.stdin.isatty():
-        print("sem terminal: quem escolhe o remoto é o dev, com `prumo ambiente remoto <url>` num terminal. "
+        print(f"sem terminal: quem escolhe o remoto é o dev, com `{P.AMBIENTE} remoto <url>` num terminal. "
               "Nada foi gravado.")
         return C.SAIDA_RECUSADO
     print(AVISO.format(host=host))
@@ -422,5 +423,5 @@ def main(argv, projeto=None):
     except (S.ErroSobreposto, D.ErroDestinos) as erro:
         print(f"recusado: {erro}")
         return C.SAIDA_RECUSADO
-    print("uso: prumo ambiente iniciar | salvar | estado | remoto <url>")
+    print(f"uso: {P.AMBIENTE} iniciar | salvar | estado | remoto <url>")
     return C.SAIDA_USO

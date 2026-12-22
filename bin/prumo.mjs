@@ -68,14 +68,6 @@ function autor() {
 }
 
 export function uso(stream = process.stdout) {
-  // As chaves de --opcional vêm do catálogo do maquina.json, para não virarem lista à mão.
-  let chaves = []
-  try {
-    chaves = Object.keys(lerJson("maquina.json").opcionais || {})
-  } catch {
-    // Kit sem catálogo: o uso sai sem as chaves.
-  }
-  const lista = chaves.length ? `\n    chaves: ${chaves.join(", ")}` : ""
   let versao = ""
   try {
     versao = lerJson("package.json").version
@@ -106,7 +98,6 @@ export function uso(stream = process.stdout) {
     npx @bsdesenv/prumo@1.6.2 problemas editada         ${fraco("um problema, com a saída")}
 
   ${fraco("Ajuda de um comando:")} npx @bsdesenv/prumo@1.6.2 instalar --help
-  ${fraco("--opcional CHAVE=sim|nao" + lista)}
 
   ${fraco("MIT · " + autor() + " · github.com/bsdesenv/prumo")}
 `

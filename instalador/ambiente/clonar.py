@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import sys
 
+from instalador import problemas as P
 from instalador import acoes as acoes_mod
 from instalador import destinos as D
 from instalador import git as git_do_kit
@@ -98,11 +99,11 @@ class _Clonagem:
             raise _Recusa(C.SAIDA_RECUSADO, f"{self.real} não é a raiz de um repositório git: rode o clonar na "
                           "raiz do projeto clonado da forja")
         if S.ligado(self.real):
-            raise _Recusa(C.SAIDA_RECUSADO, "este projeto já tem o repositório do ambiente ligado: rode `prumo ambiente "
+            raise _Recusa(C.SAIDA_RECUSADO, f"este projeto já tem o repositório do ambiente ligado: rode `{P.AMBIENTE} "
                           "estado` para ver a situação; o clonar não troca um ambiente que já existe")
         if os.path.lexists(self.gitdir):
             raise _Recusa(C.SAIDA_RECUSADO, f"já existe um repositório do ambiente deste projeto, desligado, em {self.gitdir}: "
-                          "`prumo ambiente iniciar` o liga de novo, e o clonar não o sobrescreve; para "
+                          f"`{P.AMBIENTE} iniciar` o liga de novo, e o clonar não o sobrescreve; para "
                           "clonar do servidor, apague essa pasta à mão")
 
     def buscar(self):
@@ -347,7 +348,7 @@ class AmbienteClonar:
         saida, erro = saida or sys.stdout, erro or sys.stderr
         url = (url or "").strip()
         if not url or url.startswith("-"):
-            print("uso: prumo ambiente clonar <url do servidor do ambiente>", file=erro)
+            print(f"uso: {P.AMBIENTE} clonar <url do servidor do ambiente>", file=erro)
             return C.SAIDA_USO
         if os.path.isdir(url):  # um servidor local dado por caminho relativo vale de qualquer pasta
             url = os.path.realpath(url)

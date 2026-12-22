@@ -15,9 +15,8 @@ LETRA_A = (
     "a) Crie um repositório novo, privado e vazio (sem README, sem .gitignore e sem licença).",
     "Copie o endereço dele, que termina em .git, como https://servidor/equipe/ambiente.git.",
     "Em qualquer servidor git é assim.",
-    'No GitHub: botão "+" no alto da página, "New repository", dê um nome, marque "Private" e deixe o README '
-    'desmarcado.',
-    'Clique em "Create repository" e copie o endereço HTTPS.',
+    'No GitHub: botão "+" no alto da página, "New repository", dê um nome e troque "Public" por "Private".',
+    'Deixe "Add README" desligado, clique em "Create repository" e copie o endereço HTTPS, no alto da página que abre.',
     'No GitLab: botão "+" no alto, "New project/repository", "Create blank project", dê um nome, marque "Private".',
     'Desmarque "Initialize repository with a README", clique "Create project", depois no botão "Code" '
     'e copie o "Clone with HTTPS".',

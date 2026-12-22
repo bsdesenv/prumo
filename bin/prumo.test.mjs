@@ -70,15 +70,17 @@ function caso(nome, teste) {
   }
 }
 
-caso("--help, -h e sem argumento mostram o uso com as chaves do catálogo", () => {
+caso("--help, -h e sem argumento mostram o uso sem as chaves; o instalar --help as traz", () => {
   const chaves = Object.keys(lerJson(join(KIT, "maquina.json")).opcionais)
   for (const args of [["--help"], ["-h"], []]) {
     const r = rodar(SHIM, args)
     assert.equal(r.status, 0, `${args.join(" ") || "(sem argumento)"} saiu ${r.status}`)
     assert.match(r.stdout, /^ \[o\] prumo .*regras, processo e travas/)
     assert.match(r.stdout, new RegExp("Uso\\s+npx @bsdesenv/prumo@\\S+ <comando>"))
-    for (const chave of chaves) assert.ok(r.stdout.includes(chave), `falta a chave ${chave}`)
+    for (const chave of chaves) assert.ok(!r.stdout.includes(chave), `o uso traz a chave ${chave}`)
   }
+  const ajuda = rodar(SHIM, ["instalar", "--help"])
+  for (const chave of chaves) assert.ok(ajuda.stdout.includes(chave), `falta a chave ${chave} no instalar --help`)
 })
 
 caso("--version imprime a versão do package.json", () => {
@@ -270,7 +272,7 @@ caso("ambiente: a ajuda lista o comando; ele chega ao ambiente.py, e o uso errad
   assert.match(estado.stdout, /ligação: este projeto não tem ambiente/)
   const errado = rodar(SHIM, ["ambiente", "fazer-algo"], opcoes)
   assert.equal(errado.status, 2)
-  assert.match(errado.stderr, /uso: prumo ambiente iniciar/)
+  assert.match(errado.stderr, /uso: (npx \S+ ambiente|python3 \S+) iniciar/)
 })
 
 const total = passou + falhas.length

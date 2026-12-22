@@ -28,7 +28,7 @@ NPX_YES = "npx --yes @bsdesenv/prumo@" + _versao()
 # O kit rodando de um clone (o .git é pasta, ou arquivo num worktree). Ali o npx da versão pode nem
 # estar publicado ainda: o comando que a pessoa consegue rodar é o python3 do próprio clone.
 CLONE = os.path.exists(os.path.join(AQUI, ".git"))
-_NPX_CMD = re.compile(r"npx (?:--yes )?@bsdesenv/prumo@\S+ (instalar|atualizar|remover|problemas)\b")
+_NPX_CMD = re.compile(r"npx (?:--yes )?@bsdesenv/prumo@\S+ (instalar|atualizar|remover|problemas|ambiente)\b")
 
 
 def comando(texto):
@@ -36,6 +36,10 @@ def comando(texto):
     if not CLONE:
         return texto
     return _NPX_CMD.sub(lambda m: "python3 " + os.path.join(AQUI, m.group(1) + ".py"), texto)
+
+
+# O comando do ambiente nas frases que ele imprime: o npx, ou o python3 do clone.
+AMBIENTE = comando(NPX + " ambiente")
 
 
 CATALOGO = [

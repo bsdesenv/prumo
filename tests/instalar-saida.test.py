@@ -539,8 +539,8 @@ GABARITO = {
             "| módulos   custo sim · rodapé sim · release nao                               |",
             "| git       ignorar maquina · versionar spec · trava sim                       |",
             "| modelos   claude: principal=opus leve=haiku pleno=sonnet                     |",
-            "| Quer trocar algo? Rode de novo com a flag da linha: --opcional, --modelo,    |",
-            "| --ambiente ou --trava (instalar --help explica cada uma).                    |",
+            "| Quer trocar algo? Rode de novo com a opção: --opcional, --modelo, --ambiente |",
+            "| ou --trava (instalar --help explica cada uma).                               |",
             "+------------------------------------------------------------------------------+",
             "Instalando",
             "  ✓ linha  .gitignore: .claude/hooks/",
@@ -586,7 +586,7 @@ GABARITO = {
             "  \u001b[2m│\u001b[0m\r",
             "  \u001b[2m│\u001b[0m  \u001b[2mvai escrever  \u001b[0m3 arquivos no projeto\r",
             "  \u001b[2m│\u001b[0m                \u001b[2mnada do que já existe é sobrescrito\u001b[0m\r",
-            "  \u001b[2m│\u001b[0m  \u001b[2mQuer trocar algo? Rode de novo com a flag da linha: --opcional, --modelo, --ambiente ou --trava\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m  \u001b[2mQuer trocar algo? Rode de novo com a opção: --opcional, --modelo, --ambiente ou --trava\u001b[0m\r",
             "  \u001b[2m│\u001b[0m  \u001b[2m(instalar --help explica cada uma).\u001b[0m\r",
             "  \u001b[2m│\u001b[0m\r",
             "  \u001b[33m◆\u001b[0m  \u001b[1mInstalando\u001b[0m\r",
@@ -794,8 +794,8 @@ def caso_resumo_do_recomendado():
         padrao = texto(I.resumo_tela(resposta("padrao"), [], proj, {}, None, True))
         conferir("o resumo do recomendado na tela fecha mandando voltar com ← e escolher Personalizar",
                  rec.rstrip().endswith("Quer trocar algo? Volte com ← e escolha Personalizar."))
-        conferir("sem a pergunta (--recomendado), a linha manda rodar de novo com a flag da linha",
-                 "Quer trocar algo? Rode de novo com a flag da linha: --opcional, --modelo, --ambiente ou"
+        conferir("sem a pergunta (--recomendado), a linha manda rodar de novo com a opção",
+                 "Quer trocar algo? Rode de novo com a opção: --opcional, --modelo, --ambiente ou"
                  in flags and "--trava (instalar --help explica cada uma)." in flags and "Volte com" not in flags)
         conferir("a linha do OpenCode diz em português que o modelo fica para o passo do fim",
                  "OpenCode: o modelo fica para o passo do fim" in rec and "pleno: decidir depois" not in rec)
@@ -803,7 +803,7 @@ def caso_resumo_do_recomendado():
                  "Quer trocar" not in outro and "Quer trocar" not in padrao)
         caixa = texto(I.resumo_escolhas(resposta("flag")))
         conferir("o resumo das flags traz a linha de como trocar e a do OpenCode",
-                 "Quer trocar algo? Rode de novo com a flag da linha" in caixa
+                 "Quer trocar algo? Rode de novo com a opção" in caixa
                  and "opencode: o modelo fica para o passo do fim" in caixa)
         conferir("o resumo das flags sem o recomendado não traz a linha",
                  "Quer trocar" not in texto(I.resumo_escolhas(resposta("flag", trava=False))))

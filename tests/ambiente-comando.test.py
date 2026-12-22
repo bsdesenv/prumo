@@ -18,6 +18,7 @@ AQUI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, AQUI)
 
 import ambiente as A  # noqa: E402
+from instalador import problemas as PB
 from instalador.ambiente import local as L  # noqa: E402
 from instalador.ambiente.clonar import AmbienteClonar  # noqa: E402
 from instalador.ambiente.contrato import ContratoAmbiente as C  # noqa: E402
@@ -159,7 +160,7 @@ def caso_real():
              and "usage" not in r.stdout and "options:" not in r.stdout and "show this help" not in r.stdout)
     r = rodar_ambiente(["fazer-algo"], PROJ)
     conferir("subcomando desconhecido, no processo real, sai 2 com o uso",
-             r.returncode == C.SAIDA_USO and "uso: prumo ambiente" in r.stderr)
+             r.returncode == C.SAIDA_USO and f"uso: {PB.AMBIENTE} iniciar" in r.stderr)
 
 
 def main():
