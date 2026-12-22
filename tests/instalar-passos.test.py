@@ -92,12 +92,11 @@ P_DOC = pend("agente", "spec/produto.md", "escreva spec/produto.md com o que é 
 P_ARQ = pend("agente", "spec/estado.md:1", "preencha <PROJETO> com o que é do projeto")
 P_MODULO = pend("módulo", None, "decida o opcional release (x): rode com --opcional release=sim ou release=nao")
 P_MEMORIA = pend("memória", "mem/MEMORY.md", "escreva MEMORY.md na memória do projeto")
-P_PRECOS = pend("agente", ".claude/precos.json", "ausente, com o custo ligado; escreva o preço de cada modelo")
 P_QA = pend("agente", ".claude/skills/", "navegador ligado: escreva a skill de QA")
 P_SOBRA = pend("sobra", "x", "x é do runtime opencode, fora de --runtimes: apague o arquivo")
 P_KIT = pend("kit", "spec/_fontes/kit.json", "o projeto já tinha material de IA antes do kit")
 
-DO_AGENTE = [P_DOC, P_ARQ, P_MODULO, P_MEMORIA, P_PRECOS, P_QA, P_SOBRA, P_KIT]
+DO_AGENTE = [P_DOC, P_ARQ, P_MODULO, P_MEMORIA, P_QA, P_SOBRA, P_KIT]
 DO_DEV = [P_COMMIT, P_RM, P_ECHO, P_TIRAR, P_VERSIONAR, P_VERSIONADO, P_IGNORAR, P_DESTINOS, P_TRAVA, P_TRAVA_OFF,
           P_TRAVA_OUTRA, P_HOOKS, P_SEM_GIT_G, P_SEM_GIT_T, P_MODELO_C]
 
@@ -117,9 +116,7 @@ def comandos(passos):
 # --- a contagem do agente ---------------------------------------------------------------------------
 contagem, passos = separar(DO_AGENTE)
 conferir("a contagem do agente: documentos, arquivos, módulos, memória e resto",
-         contagem == {"documentos": 1, "arquivos": 1, "modulos": 1, "memoria": 2, "resto": 3})
-conferir("o precos.json é memória, e a skill de QA, a sobra e o kit são o resto",
-         contagem["memoria"] == 2 and contagem["resto"] == 3)
+         contagem == {"documentos": 1, "arquivos": 1, "modulos": 1, "memoria": 1, "resto": 3})
 conferir("só tarefas do agente: nenhum passo do dev", passos == [])
 
 # --- a lista vazia ----------------------------------------------------------------------------------

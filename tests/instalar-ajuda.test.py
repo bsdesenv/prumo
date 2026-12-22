@@ -33,7 +33,7 @@ CATALOGO = {
 # Os termos que a ajuda não pode usar soltos (só entre parênteses ou no nome de uma opção).
 TERMOS = ("sobreposto", "kit.json", "etapa", "opcional", "harness", "hooksPath", "_fontes", "_IAdoc",
           "ponte", "mescla", "docblock", "precos.json", "modelo-pendente", "opcional-pendente",
-          "precos-ausente", "hooks-path", "saída de dado", "consentimento", "varredura",
+          "hooks-path", "saída de dado", "consentimento", "varredura",
           "instância", "roteiro")
 PLACEHOLDERS = ("ID", "GRUPO", "HARNESS")
 INGLES = re.compile(r"\b(usage|options?|arguments?|invalid|choice|choose|expected|unrecognized|"

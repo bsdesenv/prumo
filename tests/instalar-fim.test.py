@@ -178,7 +178,7 @@ conferir("no terminal com cor, o texto sem os códigos é o da tela sem cor (a p
 conferir("a contagem por tipo, uma linha por tipo, com o plural certo",
          all(re.search(r"^  " + rotulo + r"\s+" + n + "$", TODOS, re.M) for rotulo, n in (
              ("escreve a spec/ e o CLAUDE.md", "2 documentos"), ("preenche o que só o projeto sabe", "1 arquivo"),
-             ("decide os extras que dependem do código", "1 módulo"), ("anota a memória e os preços", "1 item"),
+             ("decide os extras que dependem do código", "1 módulo"), ("anota a memória", "1 item"),
              ("cuida do restante", "1 tarefa"))))
 conferir("a lista inteira: o rótulo numa linha e, na de baixo, o comando do --simular recuado",
          "\n  A lista inteira, sem escrever nada:\n    " + NPX + " instalar --simular\n" in TODOS + "\n")

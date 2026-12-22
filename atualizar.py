@@ -92,7 +92,7 @@ from instalador.borda import fonte  # noqa: E402
 from instalador.borda import gravacao  # noqa: E402
 from instalador.borda.fonte import alteradas, blob, executavel, historico, sujas, texto_do_blob  # noqa: E402,F401
 from instalador.borda.migracao import VALIDADOR, base_do_hook, ler_texto, migravel_hook, migrar_features, migrar_hook, sem_devs  # noqa: E402,F401
-from instalador.borda.projeto import MEDIDOR, OCULTA, atribuicao, aviso_opencode_2, opencode_2, precos_do_projeto, sinais  # noqa: E402,F401
+from instalador.borda.projeto import OCULTA, atribuicao, aviso_opencode_2, opencode_2, sinais  # noqa: E402,F401
 from instalador.borda.settings import acertar_allows, allows_devidos, hooks_devidos, hooks_orfaos, ligar_hooks, trocar_orfaos  # noqa: E402
 from instalador.nucleo.caminhos import citadas, nome  # noqa: E402,F401
 from instalador.nucleo.estado import desligada, problema_de  # noqa: E402,F401
@@ -450,7 +450,7 @@ def ajustar_pecas(a, proj, itens, gravado, pendente, avisos, ui_mod):
 
 
 def conferir_ambiente(a, proj, gravado, avisos, ui_mod):
-    """OpenCode 2.x, atribuicao e preco dos modelos; devolve o preco que falta, ou None."""
+    """OpenCode 2.x, atribuicao e as lacunas aposentadas."""
     v2 = opencode_2(sinais(proj, gravado))
     if v2:
         imprimir_detalhe("  ambiente  ", aviso_opencode_2(v2), ui_mod)
@@ -463,11 +463,6 @@ def conferir_ambiente(a, proj, gravado, avisos, ui_mod):
             avisos.append(atr)
     for p in pendencias_mod.lacunas_aposentadas(fonte.ler_manifesto(fonte.KIT), proj):
         imprimir_detalhe(f"  {p['rotulo']:<8}  ", p["texto"], ui_mod)  # o arquivo é do dev: o kit não o mexe
-    precos = precos_do_projeto(proj, gravado)
-    if precos:
-        imprimir_detalhe("  agente    ", f"{precos['onde']}: {precos['texto']}", ui_mod)
-        imprimir_detalhe("  roteiro   ", problemas_mod.dica("precos-ausente"), ui_mod)
-    return precos
 
 
 def gravar_kit_json(a, arq_versao, versao, gravado, antes, pendente, enfeita, ui_mod):
@@ -496,23 +491,21 @@ def gravar_kit_json(a, arq_versao, versao, gravado, antes, pendente, enfeita, ui
         gravacao.gravar_texto(arq_versao, json.dumps(gravado, indent=1, ensure_ascii=False) + "\n")
 
 
-def fechar_relatorio(a, proj, itens, pendente, avisos, lacunas, precos, feitos, enfeita, ui_mod, resultado):
+def fechar_relatorio(a, proj, itens, pendente, avisos, lacunas, feitos, enfeita, ui_mod, resultado):
     """O que so a IA faz, o fim do fio e o resultado para quem chama no mesmo processo; devolve o codigo."""
-    # O que so a IA faz (a lacuna da peca trocada, a tabela de preco): o fim diz o que colar
+    # O que so a IA faz (a lacuna da peca trocada ou que voltou): o fim diz o que colar
     de_peca = [i for i in lacunas if not i.get("instancia")]
     de_volta = [i for i in lacunas if i.get("instancia")]
     trabalho = (["%d peça(s) trocada(s) têm lacunas para a IA preencher" % len(de_peca)] if de_peca else []) + (
-        ["%d arquivo(s) que voltaram têm lacunas para a IA preencher" % len(de_volta)] if de_volta else []) + (
-        ["o preço dos modelos falta em " + precos["onde"]] if precos else [])
+        ["%d arquivo(s) que voltaram têm lacunas para a IA preencher" % len(de_volta)] if de_volta else [])
     frase = frase_de_atualizacao(proj)
     if enfeita and ui_mod is not None:
         trabalho_tty = ([ui_mod.plural(len(de_peca), "peça trocada tem", "peças trocadas têm")
                          + " lacunas para a IA preencher"] if de_peca else []) + (
             [ui_mod.plural(len(de_volta), "arquivo que voltou tem", "arquivos que voltaram têm")
-             + " lacunas para a IA preencher"] if de_volta else []) + (
-            ["o preço dos modelos em " + precos["onde"]] if precos else [])
+             + " lacunas para a IA preencher"] if de_volta else [])
         imprimir_final_tty(ui_mod, itens, pendente, avisos, feitos if a.aplicar else 0, a.aplicar,
-                           agente=[precos["onde"]] if precos else [], trabalho=trabalho_tty, frase=frase)
+                           trabalho=trabalho_tty, frase=frase)
     elif trabalho:
         print("Próximo passo — %s; cole no agente:" % " e ".join(trabalho))
         print("  " + frase)
@@ -550,9 +543,9 @@ def main(argv=None, resultado=None):
     relatar_estados(a, proj, itens, parados, feitos, enfeita, ui_mod)
     ajustar_pecas(a, proj, itens, gravado, pendente, avisos, ui_mod)
     regravar_ambiente(proj, gravado, a.aplicar, avisos, ui_mod)  # o sobreposto ligado, só com --aplicar
-    precos = conferir_ambiente(a, proj, gravado, avisos, ui_mod)
+    conferir_ambiente(a, proj, gravado, avisos, ui_mod)
     gravar_kit_json(a, arq_versao, versao, gravado, antes, pendente, enfeita, ui_mod)
-    return fechar_relatorio(a, proj, itens, pendente, avisos, lacunas, precos, feitos, enfeita, ui_mod,
+    return fechar_relatorio(a, proj, itens, pendente, avisos, lacunas, feitos, enfeita, ui_mod,
                             resultado)
 
 

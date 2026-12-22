@@ -245,11 +245,11 @@ with tempfile.TemporaryDirectory() as tmp:
     velha_b = tabela_de_teste((hoje - dt.timedelta(days=31)).isoformat(), tmp)
     preco_b = PRECO_CONFERIR.format("tabela de preço conferida há 31 dias")
 
-    def sinal_b(com_cache):
+    def sinal_b(com_cache, tabela=velha_b):
         if com_cache:
             with open(cache_b, "w") as f:
                 json.dump({"dia": "2000-01-01", "analise": hoje.isoformat(), "precos": None}, f)
-        env = dict(os.environ, HOME=home_b, CLAUDE_PROJECT_DIR=proj_b, PRUMO_PRECOS=velha_b)
+        env = dict(os.environ, HOME=home_b, CLAUDE_PROJECT_DIR=proj_b, PRUMO_PRECOS=tabela)
         p = subprocess.run([sys.executable, HOOK], input="{}", capture_output=True, text=True, env=env, cwd=proj_b)
         registrar(p.stdout)
         return p.returncode, (json.loads(p.stdout) if p.stdout.strip() else {})
@@ -262,6 +262,10 @@ with tempfile.TemporaryDirectory() as tmp:
     codigo_b, dados_b = sinal_b(True)
     conferir("kit.json com produto.md (instalação terminou): o sinal sai como hoje",
              codigo_b == 0 and dados_b.get("systemMessage") == preco_b)
+    os.remove(cache_b)
+    codigo_b, dados_b = sinal_b(False, os.path.join(tmp, "sem-tabela.json"))
+    conferir("instalação terminada e sem tabela: a primeira conversa manda escrevê-la",
+             codigo_b == 0 and dados_b.get("systemMessage") == PRECO_CONFERIR.format("tabela de preço ausente"))
     os.remove(kit_json)
     os.remove(produto)
     os.remove(cache_b)

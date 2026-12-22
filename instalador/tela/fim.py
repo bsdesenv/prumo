@@ -76,7 +76,7 @@ def _agente(contagem, runtimes):
               contagem["documentos"], ("documento", "documentos")),
              ("preenche o que só o projeto sabe", contagem["arquivos"], ("arquivo", "arquivos")),
              ("decide os extras que dependem do código", contagem["modulos"], ("módulo", "módulos")),
-             ("anota a memória e os preços", contagem["memoria"], ("item", "itens")),
+             ("anota a memória", contagem["memoria"], ("item", "itens")),
              ("cuida do restante", contagem["resto"], ("tarefa", "tarefas"))]
     itens = [i for i in itens if i[1]]
     if not itens:

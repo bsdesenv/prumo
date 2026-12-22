@@ -23,7 +23,6 @@ precos.json
 # Os ids do roteiro de problemas
 modelo-pendente
 opcional-pendente
-precos-ausente
 hooks-path
 
 # Os marcadores de lugar da ajuda

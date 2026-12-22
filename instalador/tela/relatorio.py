@@ -61,9 +61,8 @@ def imprimir_resumo_tty(ui_mod, itens, aplicadas, aplicar):
     for linha in linhas:
         print(ui_mod.trilho(linha))
 
-def imprimir_final_tty(ui_mod, itens, pendentes, avisos, aplicadas, aplicar, agente=(), trabalho=(), frase=""):
-    """O fim do fio: o peso com o veredito e, embaixo, o que fazer. agente: os arquivos que só a IA
-    escreve e ainda faltam; trabalho e frase: o que colar no agente, quando há."""
+def imprimir_final_tty(ui_mod, itens, pendentes, avisos, aplicadas, aplicar, trabalho=(), frase=""):
+    """O fim do fio: o peso com o veredito e, embaixo, o que fazer. trabalho e frase: o que colar no agente, quando há."""
     total_pendencias = len(pendentes) + len(avisos)
     disponiveis = _conta(itens, ("defasada", "falta", "modo", "aposentada"))
     revisao = _conta(itens, ("editada", "sobra"))
@@ -82,10 +81,9 @@ def imprimir_final_tty(ui_mod, itens, pendentes, avisos, aplicadas, aplicar, age
     else:
         titulo = "Atualização concluída" if aplicar else "Diagnóstico concluído"
         if aplicar and aplicadas:
-            resumo = ui_mod.plural(aplicadas, "peça aplicada", "peças aplicadas") + ", " + (
-                "as peças estão em dia" if agente else "nada pendente")
+            resumo = ui_mod.plural(aplicadas, "peça aplicada", "peças aplicadas") + ", nada pendente"
         else:
-            resumo = "as peças estão em dia" if agente else "nada pendente para os agentes detectados"
+            resumo = "nada pendente para os agentes detectados"
     if trabalho:
         abaixo.append("Falta o trabalho do agente: %s. Abra o agente nesta pasta e cole:" % " e ".join(trabalho))
     print(ui_mod.trilho())

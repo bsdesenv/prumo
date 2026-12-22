@@ -258,7 +258,7 @@ try:
     # ------------------------------------------------------------ 3. o termos.txt
     lista = [termo for termo, _ in termos]
     da_d8 = ["sobreposto", "kit.json", "etapa", "opcional", "harness", "hooksPath", "_fontes", "_IAdoc", "ponte",
-             "mescla", "docblock", "precos.json", "modelo-pendente", "opcional-pendente", "precos-ausente",
+             "mescla", "docblock", "precos.json", "modelo-pendente", "opcional-pendente",
              "hooks-path", "ID", "GRUPO", "HARNESS", "saída de dado", "consentimento",
              "varredura", "instância", "roteiro"]
     faltam = [t for t in da_d8 if t not in lista]
