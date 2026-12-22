@@ -284,6 +284,15 @@ justificativa: 6 tarefas em 3 etapas; a skill, o OpenCode sem passo a mais e a d
 - decidir: pergunta: até onde a demonstração do site vai, sem inventar saída que não foi capturada: termina na pergunta do fim | mostra também a linha da volta, capturada com o assistente falso dos testes
 ```
 
+## Emenda 1
+
+> 22/12/2026 · decisões da sessão, que não mudam AC nem decisão do plano · nasce da 1ª rodada da prova real, que passou nos seis casos e mostrou quatro pontos que atrapalham a pessoa. Conferida pela sessão, sem juiz: a prova é o portão.
+
+- **E1. O sinal de consumo espera a instalação terminar** (9843e43). Na primeira conversa do Claude Code num projeto recém-instalado, o aviso do começo da sessão lançava um subagente para conferir a tabela de preço antes de tudo: US$ 0,20 dos US$ 0,23 da sessão. Com o `spec/_fontes/kit.json` e sem o `spec/produto.md`, ele fica calado e volta na conversa seguinte à instalação.
+- **E2. A pessoa sabe de antemão que o assistente vai pedir para ler o kit** (14521c6). Os dois assistentes pedem licença para ler a pasta do kit, que fica fora do projeto. A pergunta do fim avisa que pode aceitar, e a skill manda avisar antes da primeira leitura.
+- **E3. Nenhuma palavra cortada nas telas do `ambiente`** (77f22fe). A recusa do `ambiente enviar` sem servidor e o `ambiente --help` passavam de 80 colunas.
+- **E4. Sem nenhum dos dois, o fim fala do assistente que a pessoa usa** (8bba255). Ele dizia que não achou o Claude Code nem o OpenCode e, na linha seguinte, mandava abrir um deles.
+
 ## Rollback
 
 - Cada tarefa tem o seu commit e se reverte sozinha, na ordem inversa. Reverter a T-2703 devolve a lista e a frase longa; a skill pode ficar, porque só age quando chamada.
@@ -312,6 +321,10 @@ Nenhum caso até agora.
 ## Execução
 
 - Linha de base (22/12/2026, no 72b9848, antes da primeira tarefa): `testar: 142 harnesses verdes em 420s`, saída 0.
+- As seis tarefas (22/12/2026), um commit por tarefa: T-2700 (9536de4, com a correção do juiz no 8cefa20), T-2701 (10e265d), T-2702 (08c8d67), T-2704 (edbd52b), T-2703 (04fecc8) e T-2705 (da57ad3). A fase parou duas vezes no limite de uso da conta e foi retomada pela linha `retomar`, com a árvore suja, sem refazer nada.
+- CI no da57ad3 (rodada 51093940832): Ubuntu 24.04 verde; Ubuntu 22.04 vermelho só no `assumir.test.sh`; macOS cancelado por causa dele. A causa não é deste plano: desde o git 2.54, a manutenção automática que o `fetch` e o `commit` disparam apaga worktree órfão, e corria contra o worktree temporário do `assumir`. Conserto no 359004d, com caso no harness, e portão nele: `testar: 145 harnesses verdes em 523s`, saída 0.
+- Prova real (Fecho, item 3), 1ª rodada, no da57ad3, com o kit instalado pelo pacote, o Claude Code 2.1.322 e o OpenCode 1.19.5: seis casos de seis. Nos dois assistentes, o Enter abriu com a frase, a skill achou o kit e leu o roteiro, e a volta disse que ele fechou antes de terminar; o ambiente chegou sem `npm_*` nem `INIT_CWD`, e o terminal voltou igual. O assistente travado voltou com o Ctrl+C, com a frase já na tela. No editor não houve pergunta; sem nenhum dos dois saiu a frase completa; e o servidor que o OpenCode usa no navegador respondeu 200 sem modelo no pedido. Custo: US$ 0,27.
+- Portão no 77f22fe, com o conserto do CI e a Emenda 1: `testar: 145 harnesses verdes em 626s`, saída 0, com a prova real rodando na mesma máquina.
 
 ## Conferência
 
