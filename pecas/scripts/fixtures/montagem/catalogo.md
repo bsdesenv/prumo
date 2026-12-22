@@ -5,3 +5,6 @@
 
 ### ciclo-de-depois
 - Checagem: `depois-ciclo-reprova`
+
+### escreve-sem-o-teste
+- Checagem: `montagem-classe-do-catalogo-passa`

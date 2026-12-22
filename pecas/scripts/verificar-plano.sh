@@ -15,9 +15,9 @@
 # Checagens por classe de montagem, com a classe no fim da mensagem, `(<classe>)`: FALHA
 # verifica-impossivel-no-kit (a verificacao executa modelo de projeto: arquivo sob pecas/, fora de
 # `*.test.*`, com linha que comeca por `# TEMPLATE` nas cinco primeiras) e verificacao-casa-consigo
-# (procura no proprio plano o que sempre acha); AVISO linha-citada-defasada (tarefa pendente cita
-# `arquivo:N` de arquivo que mudou no git depois do plano); AVISO escreve-sem-o-teste (teste versionado que
-# cita o caminho exato de um arquivo do `escreve` de tarefa nao concluida, fora do `escreve` das tarefas nao concluidas).
+# (procura no proprio plano o que sempre acha) e uso-entre-frentes (com devs 2 ou mais, arquivo do `escreve` de
+# uma frente que importa arquivo do `escreve` de outra); AVISO linha-citada-defasada (tarefa pendente cita
+# `arquivo:N` de arquivo que mudou no git depois do plano).
 # O `--montagem` le o `## Comunicados` dos planos de docs/plans e spec/features, pela data do nome (o
 # formato de `docs/plans/<...>-` no spec/convencoes-processo.md, DDMMAA sem ele), e imprime:
 #   montagem <plano> <total> <classe>=<n>...      uma por plano com caso
@@ -642,11 +642,6 @@ function confere_linhas_citadas(i,   resto, s, f, n, lista, ja, sem_git) {
   if (n > 0)
     aviso_classe("linha-citada-defasada", tid[i] ": cita linha de arquivo que mudou depois do último commit do plano: " lista (n > 3 ? " (" n " no total)" : "") "; cite o texto, não o número")
 }
-# escreve-sem-o-teste: o teste versionado (`*.test.*` ou sob `tests/`, do git) que traz o caminho exato de um
-# arquivo do `escreve` de uma tarefa NAO CONCLUIDA (pendente ou em-andamento), e que nao esta no `escreve` de
-# nenhuma tarefa nao concluida. Uma linha por tarefa,
-# com ate 3 testes, os que citam menos arquivos do git primeiro (empate: ordem do git), e o total. Pasta no
-# `escreve` nao casa: so o arquivo. Fora do git, o `ls-files` sai vazio.
 # ache_caminho: o caminho p aparece em s inteiro, nao como pedaco de outro nome; `./` na frente conta.
 function ache_caminho(s, p,   off, pos, antes, c, lb, r, rb) {
   off = 0
@@ -665,52 +660,92 @@ function ache_caminho(s, p,   off, pos, antes, c, lb, r, rb) {
   }
   return 0
 }
-function confere_escreve_sem_teste(   cmd, t, b, i, x, j, m, q, k, p, s, l, c, dentro, key, narq, arqp, arqt, ja, lf, nlf, tn, tc, ntl, ord, lista) {
-  narq = 0
-  for (i = 1; i <= nt; i++) for (x = 1; x <= nw[i]; x++) {
-    p = w[i, x]
-    if (status[i] == "concluida" || p == "" || p == "-" || ehdir(p)) continue
-    arqp[++narq] = p; arqt[narq] = i
+function dirde(p) { if (!sub(/\/[^\/]*$/, "", p)) return ""; return p }
+function nomede(p) { sub(/^.*\//, "", p); return p }
+function sem_ext(p) { sub(/\.[A-Za-z0-9]+$/, "", p); return p }
+function resolve(p,   n, i, k, parts, out, r) {
+  n = split(p, parts, "/"); k = 0
+  for (i = 1; i <= n; i++) {
+    if (parts[i] == "" || parts[i] == ".") continue
+    if (parts[i] == "..") { if (k == 0) return ""; k--; continue }
+    out[++k] = parts[i]
   }
-  if (narq == 0) return
-  cmd = "unset GIT_DIR GIT_WORK_TREE; git -C " aspas(base) " ls-files 2>/dev/null"
-  nlf = 0
-  while ((cmd | getline t) > 0) lf[++nlf] = t
-  close(cmd)
-  for (j = 1; j <= nlf; j++) {
-    t = lf[j]
-    b = t; sub(/^.*\//, "", b)
-    if (b !~ /\.test\./ && t !~ /(^|\/)tests\//) continue
-    dentro = 0
-    for (i = 1; i <= nt && !dentro; i++)
-      for (x = 1; x <= nw[i] && !dentro; x++)
-        if (status[i] != "concluida" && w[i, x] != "" && overlap(w[i, x], t)) dentro = 1
-    if (dentro) continue
-    s = ""
-    while ((getline l < (base "/" t)) > 0) s = s "\n" l
-    close(base "/" t)
-    c = -1
-    for (k = 1; k <= narq; k++) {
-      key = arqt[k] SUBSEP t
-      if ((key in ja) || !ache_caminho(s, arqp[k])) continue
-      ja[key] = 1
-      # a conta do teste: quantos caminhos do git ele cita, nao so os do escreve
-      if (c < 0) { c = 0; for (m = 1; m <= nlf; m++) if (ache_caminho(s, lf[m])) c++ }
-      i = arqt[k]
-      ntl[i]++; tn[i, ntl[i]] = t; tc[i, ntl[i]] = c
-    }
+  r = ""
+  for (i = 1; i <= k; i++) r = r (i > 1 ? "/" : "") out[i]
+  return r
+}
+# o token t em s, sem letra, digito, `_` ou `-` colado de cada lado
+function ache_tok(s, t,   off, pos, antes, depois) {
+  off = 0
+  while ((pos = index(substr(s, off + 1), t)) > 0) {
+    pos += off
+    off = pos
+    antes = (pos > 1) ? substr(s, pos - 1, 1) : ""
+    depois = substr(s, pos + length(t), 1)
+    if ((antes == "" || antes !~ /[A-Za-z0-9_-]/) && (depois == "" || depois !~ /[A-Za-z0-9_-]/)) return 1
   }
+  return 0
+}
+# Uso entre frentes: regra de montagem. Enquanto toda tarefa das frentes 1 em diante esta `pendente`, o arquivo
+# do `escreve` de uma frente que importa o arquivo que outra frente escreve reprova o plano (uso-entre-frentes).
+# Plano ja comecado nao reprova por ela. So a linha de import (import, from, require, use, include, load,
+# source), sem comentario, e so o arquivo que ja existe. Regras de casamento: o caminho inteiro; o import relativo
+# entre aspas, com ou sem extensao (`./criar.service`, `./api.js` para `api.ts`); o caminho com `.` ou `\` no
+# lugar de `/` (`pedidos.criar`, `App\Pedidos\Criar`); `from pacote import modulo`; `index` e `__init__` pela
+# pasta. Limite declarado: alias de caminho (`@/`), Go, `import pacote` da raiz, `use X\{A, B}`, import
+# dinamico, arquivo novo e teste que ninguem escreve.
+function usa_linha(linha, a, f,   b0, d, nm, n, resto, q, m, r, pos, pat) {
+  if (linha !~ /(^|[^A-Za-z0-9_])(import|from|require|require_relative|use|using|include|load|source)([^A-Za-z0-9_]|$)/) return 0
+  if (linha ~ /^[ \t]*(\/\/|#|\*|\/\*)/) return 0
+  if (ache_caminho(linha, f)) return 1
+  b0 = sem_ext(f); nm = nomede(b0)
+  if (nm == "index" || nm == "__init__") { b0 = dirde(b0); nm = nomede(b0) }
+  if (b0 == "") return 0
+  q = sprintf("%c", 39)
+  resto = linha
+  while (match(resto, "[\"" q "]\\.\\.?/[^\"" q "]*[\"" q "]")) {
+    m = substr(resto, RSTART + 1, RLENGTH - 2)
+    resto = substr(resto, RSTART + RLENGTH)
+    r = resolve(dirde(a) "/" m)
+    if (r != "" && (r == b0 || r == f || sem_ext(r) == b0)) return 1
+  }
+  d = dirde(b0)
+  if (d == "") return 0
+  n = tolower(linha); gsub(/\\/, "/", n); gsub(/\./, "/", n)
+  b0 = tolower(b0); gsub(/\./, "/", b0); d = tolower(d); gsub(/\./, "/", d)
+  if (ache_tok(n, b0)) return 1
+  pat = "from " d " import"
+  pos = index(n, pat)
+  if (pos > 0 && (pos == 1 || substr(n, pos - 1, 1) !~ /[A-Za-z0-9_-]/) && ache_tok(substr(n, pos + length(pat)), tolower(nm))) return 1
+  return 0
+}
+function confere_uso_entre_frentes(   i, j, x, y, a, f, n, k, l, achou, ja, nl, ln) {
+  for (i = 1; i <= nt; i++) if (fr[i] > 0 && status[i] != "pendente") return
   for (i = 1; i <= nt; i++) {
-    if (ntl[i] == 0) continue
-    # ordem crescente da conta; insercao estavel, o empate fica na ordem do git
-    for (q = 1; q <= ntl[i]; q++) {
-      m = q - 1
-      while (m >= 1 && tc[i, ord[m]] > tc[i, q]) { ord[m + 1] = ord[m]; m-- }
-      ord[m + 1] = q
+    if (fr[i] == 0) continue
+    for (x = 1; x <= nw[i]; x++) {
+      a = w[i, x]
+      if (a == "" || a == "-" || substr(a, length(a), 1) == "/" || a ~ /\.(md|txt|csv)$/) continue
+      if (!(a in lido)) {
+        nl = 0
+        while ((getline l < (base "/" a)) > 0) ln[a, ++nl] = l
+        close(base "/" a)
+        lido[a] = nl
+      }
+      if (lido[a] == 0) continue
+      for (j = 1; j <= nt; j++) {
+        if (j == i || fr[j] == 0 || fr[j] == fr[i]) continue
+        for (y = 1; y <= nw[j]; y++) {
+          f = w[j, y]
+          if (f == "" || f == "-" || substr(f, length(f), 1) == "/" || f == a || (a SUBSEP f) in ja) continue
+          achou = 0
+          for (n = 1; n <= lido[a] && !achou; n++) if (usa_linha(ln[a, n], a, f)) achou = n
+          if (!achou) continue
+          ja[a, f] = 1
+          erro(tid[i] " (frente " fr[i] ") e " tid[j] " (frente " fr[j] "): " a ":" achou " usa " f ", que a frente " fr[j] " escreve; leve o que as duas usam para a frente 0, ou junte as tarefas na mesma frente (uso-entre-frentes)")
+        }
+      }
     }
-    lista = ""
-    for (q = 1; q <= ntl[i] && q <= 3; q++) lista = lista (q == 1 ? "" : ", ") tn[i, ord[q]]
-    aviso_classe("escreve-sem-o-teste", tid[i] ": teste fora do escreve das tarefas abertas cita arquivo do escreve: " lista (ntl[i] > 3 ? " (" ntl[i] " no total)" : "") "; inclua o teste no escreve da tarefa ou confira que ele segue valendo")
   }
 }
 function flush(   i, n, p, c, x, fonte, achou) {
@@ -1337,7 +1372,7 @@ END {
   nome = arquivo; sub(/^.*\//, "", nome)
   if (nerros == 0)
     for (i = 1; i <= nt; i++) if (status[i] == "pendente") confere_linhas_citadas(i)
-  if (nerros == 0) confere_escreve_sem_teste()
+  if (devs_n >= 2) confere_uso_entre_frentes()
   if (nerros > 0) {
     for (e = 1; e <= nerros; e++) print "FALHA  " nome ": " erros[e]
     print "plano vermelho: " nerros " falha(s) em " nome
