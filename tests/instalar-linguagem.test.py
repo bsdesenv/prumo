@@ -69,7 +69,7 @@ TIPOS = {
     "commit": (r"Guardar no git a mudança do \.gitignore",
                [r'git add \.gitignore && git commit -m "chore: ignora material de IA"']),
     "onde": (r"Escolher onde fica o ambiente de IA", [PREF_INSTALAR]),
-    "trava": (r"Ligar as travas de commit deste clone", [PREF_INSTALAR + r" --trava sim"]),
+    "trava": (r"Ligar a trava de commit, que barra", [PREF_INSTALAR + r" --trava sim"]),
     "modelos": (r"Escolher os modelos que ficaram sem resposta \(([^)]+)\)", [PREF_INSTALAR]),
     "ambiente": (r"Levar o ambiente a um servidor",
                  [PREF_AMBIENTE + r" remoto <URL>", PREF_AMBIENTE + r" enviar", PREF_AMBIENTE + r" clonar <URL>"]),

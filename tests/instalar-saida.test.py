@@ -593,7 +593,7 @@ GABARITO = {
             "\r  \u001b[2m│\u001b[0m  \u001b[33m◒\u001b[0m arquivos do projeto   \u001b[33m░░░░░░░░░░\u001b[0m  0/3\u001b[K\r  \u001b[2m│\u001b[0m  \u001b[33m◒\u001b[0m arquivos do projeto   \u001b[33m███░░░░░░░\u001b[0m  1/3\u001b[K\r  \u001b[2m│\u001b[0m  \u001b[33m◒\u001b[0m arquivos do projeto   \u001b[33m███████░░░\u001b[0m  2/3\u001b[K\r  \u001b[2m│\u001b[0m  \u001b[32m✓\u001b[0m arquivos do projeto   \u001b[2mo registro das escolhas (kit.json) e 1 arquivo\u001b[0m\u001b[K\r",
             "\r\u001b[K\r  \u001b[2m│\u001b[0m  \u001b[33m!\u001b[0m arquivos do kit       \u001b[2mo atualizar deixou pendência\u001b[0m\u001b[K\r",
             "\r  \u001b[2m│\u001b[0m  \u001b[2m· modelos dos agentes   em dia\u001b[0m\u001b[K\r",
-            "\r  \u001b[2m│\u001b[0m  \u001b[32m✓\u001b[0m trava de commit       \u001b[2mligada neste clone (core.hooksPath)\u001b[0m\u001b[K\r",
+            "\r  \u001b[2m│\u001b[0m  \u001b[32m✓\u001b[0m trava de commit       \u001b[2mligada nesta máquina (core.hooksPath)\u001b[0m\u001b[K\r",
             "  \u001b[2m│\u001b[0m\r",
             "  \u001b[2m◇\u001b[0m  Instalado em <T> s  \u001b[2m5 arquivos, nada sobrescrito\u001b[0m\r",
             "  \u001b[2m│\u001b[0m\r",
@@ -834,6 +834,14 @@ def caso_resumo_com_avisos_de_modelo():
     conferir("sem a pergunta, ou com o modelo vindo de flag, o mesmo começo fecha com o comando",
              all(mesmo + " Para trocar: --modelo opencode:principal=ID ou --modelo opencode:pleno=ID"
                  in corrido(casos[n]) for n in ("sem pergunta", "por flag")))
+    from instalador.borda.projeto import aviso_opencode_2
+    with tempfile.TemporaryDirectory() as proj:
+        linhas = [re.sub(r"\x1b\[[0-9;]*m", "", l) for l in I.resumo_tela(
+            {"valor": valor, "origem": {k: "tty" for k in valor}}, [], proj, {}, aviso_opencode_2("2.3.0"), True)]
+    conferir("o aviso do OpenCode 2.x cabe em 80 colunas, no trilho, com acento e o que fazer",
+             all(len(l) <= 80 and l.lstrip().startswith(("│", "◇")) for l in linhas)
+             and "OpenCode 2.3.0: o prumo é feito para o OpenCode 1.x. No 2.x, a trava de segurança e os avisos "
+             "não carregam, e nenhum erro aparece na tela. Volte para a versão 1.19.5." in corrido(linhas))
 
 
 def caso_resumo_conta_o_que_falta():

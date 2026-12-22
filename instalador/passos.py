@@ -35,11 +35,11 @@ T_POR_NO_IGNORE = "Pôr {onde} no .gitignore e guardar a mudança no git."
 T_TIRAR_DO_IGNORE = ("Tirar {onde} do .gitignore e de .git/info/exclude, e guardar a mudança no git: "
                      "você escolheu versionar.")
 T_ONDE_FICA = "Escolher onde fica o ambiente de IA (no git do projeto, só neste computador ou à parte)."
-T_LIGAR_TRAVA = "Ligar as travas de commit deste clone, que barram no commit o que deve ficar fora do git."
-T_DESLIGAR_TRAVA = "Desligar as travas de commit deste clone, já que você disse que não as quer."
-T_TROCAR_TRAVA = "Usar as travas do kit neste clone, no lugar das que ele já usa."
-T_MOVER_HOOKS = ("Mover os hooks que você já usa para a pasta das travas (spec/_fontes/hooks) "
-                 "e depois ligar as travas.")
+T_LIGAR_TRAVA = "Ligar a trava de commit, que barra arquivo da IA e código sem a spec/."
+T_DESLIGAR_TRAVA = "Desligar a trava de commit, já que você disse que não a quer."
+T_TROCAR_TRAVA = "Usar a trava do kit, no lugar da que este projeto já usa."
+T_MOVER_HOOKS = ("Mover os hooks que você já usa para a pasta da trava (spec/_fontes/hooks) "
+                 "e depois ligar a trava.")
 T_MODELOS = "Escolher os modelos que ficaram sem resposta (Claude Code)."
 
 _CRASES = re.compile(r"`([^`]+)`")

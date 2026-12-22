@@ -1877,8 +1877,8 @@ O agente termina lendo o seu projeto:
     npx @bsdesenv/prumo@1.6.2 instalar --simular
 
 Falta você
-1. Ligar as travas de commit deste clone, que barram no commit o que
-   deve ficar fora do git.
+1. Ligar a trava de commit, que barra arquivo da IA e código sem a
+   spec/.
      npx @bsdesenv/prumo@1.6.2 instalar --trava sim
 2. Escolher os modelos que ficaram sem resposta (Claude Code).
      npx @bsdesenv/prumo@1.6.2 instalar
@@ -1992,13 +1992,13 @@ não responderam.
 | 2 | `módulos` | Quais extras ligar? `custo`, `rodapé` e `release` (rótulo "commits") | `custo` e `rodapé` ligados; `release` pelo sinal | etapa `maquina`; `custo` e `rodapé` só com `claude` na lista final de runtimes |
 | 3–8 | `modelo.HARNESS.PAPEL` | Qual é o modelo forte, o médio e o leve, nessa ordem, em cada runtime escolhido? No Claude Code são `principal`, `pleno` e `leve`; no OpenCode, `pleno`, `principal` e `leve`. É seletor com os aliases do Claude ou a lista de `opencode models`; um id `claude-...` fora dos aliases entra por `--modelo` | no Claude, `haiku` no leve e `sonnet` no pleno, e a sessão fica pendente; no OpenCode, sem escolha vale o modelo que a pessoa já usa. No terminal, o recomendado e a tela dos modelos marcam também `opus` no forte | etapa `modelos`; no OpenCode, só com a lista de `opencode models` |
 | 9 | `destinos` | Onde fica o ambiente de IA deste projeto? Cada grupo (`spec`, `planos`, `agente`, `instrucoes`) vai com o projeto ou fica só nesta máquina, pelos atalhos `junto`, `spec` e `maquina`, ou pelo Personalizado | nenhum: Enter decide depois | etapa `ignorar`, com git na raiz do projeto; sem terminal, a flag `--ambiente` ou o par `--ignorar` e `--versionar` |
-| 10 | `trava` | Ligar as travas de commit neste clone? Grava `core.hooksPath = spec/_fontes/hooks` no `.git/config` deste clone: o `pre-commit` barra o material de IA (e o que o projeto listar no `naoversionar` do `kit.json`), e o `commit-msg` barra o commit de código que a `spec/` descreve sem a `spec/` junto, mais o commitlint quando o projeto o tem. Segredo como o `.env` só é barrado se o projeto o listar | nenhum: Enter decide depois | etapa `trava`, com git na raiz, sem hook próprio e sem outro `core.hooksPath` |
+| 10 | `trava` | Ligar a trava de commit? (sim, recomendado; não; decidir depois) Grava `core.hooksPath = spec/_fontes/hooks` no `.git/config` deste clone: o `pre-commit` barra o material de IA (e o que o projeto listar no `naoversionar` do `kit.json`), e o `commit-msg` barra o commit de código que a `spec/` descreve sem a `spec/` junto, mais o commitlint quando o projeto o tem. Segredo como o `.env` só é barrado se o projeto o listar | nenhum: Enter decide depois | etapa `trava`, com git na raiz, sem hook próprio e sem outro `core.hooksPath` |
 
 - Enter aceita o padrão mostrado, e isso conta como resposta.
 - Com `--sem-perguntas`, nenhuma pergunta aparece e nenhum padrão vale: o que ficou sem resposta vira passo do dev no fim (seção 16B.2).
-- As perguntas de consentimento (`destinos` e `trava`) não têm padrão: Enter deixa
-  pendente, sem gravar. A do modelo da sessão do Claude Code também fica pendente; as do OpenCode, não. No terminal, o recomendado e a
-  tela do git trazem os valores recomendados marcados e à vista: ali, o Enter é a resposta.
+- As perguntas de consentimento (`destinos` e `trava`): no modo de texto não têm padrão, e Enter deixa
+  pendente, sem gravar. Na tela com setas, o cursor já está no recomendado (na trava, `sim`) e o Enter o
+  aceita. A do modelo da sessão do Claude Code fica pendente sem resposta; as do OpenCode, não.
 - Aceita `s`, `sim`, `n`, `nao` e `não`, sem diferença de caixa. Resposta inválida repete a pergunta
   com as opções válidas.
 - Depois das perguntas vem o resumo do que vai ser feito, com o mesmo texto do `--simular`, e

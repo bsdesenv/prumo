@@ -20,7 +20,7 @@ O que instalar:
   --etapa {ignorar,maquina,modelos,trava}
       Roda só uma parte da instalação. Pode repetir. Sem ela, roda as quatro.
       ignorar: o que o git ignora. maquina: copia os arquivos do ambiente.
-      modelos: os modelos de cada assistente. trava: as travas de commit.
+      modelos: os modelos de cada assistente. trava: a trava de commit.
   --opcional CHAVE=sim|nao
       Liga ou desliga um extra da lista no fim desta ajuda. Pode repetir.
 
@@ -40,7 +40,7 @@ O que fica no git:
       Diz o que vai para o repositório: nenhum, spec (a pasta spec/), docs (a
       pasta docs/) ou ambos.
   --trava {sim,nao}
-      Liga ou desliga as travas de commit deste clone.
+      Liga ou desliga a trava de commit nesta máquina.
 
 Modelos:
   --modelo ASSISTENTE:PAPEL=MODELO

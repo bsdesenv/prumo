@@ -180,7 +180,7 @@ def montar(catalogo, npx=problemas.NPX):
     instalar.add_argument("--etapa", action="append", choices=respostas.ETAPAS,
                           help="Roda só uma parte da instalação. Pode repetir. Sem ela, roda as quatro. "
                                "ignorar: o que o git ignora. maquina: copia os arquivos do ambiente. "
-                               "modelos: os modelos de cada assistente. trava: as travas de commit.")
+                               "modelos: os modelos de cada assistente. trava: a trava de commit.")
     instalar.add_argument("--opcional", action="append", metavar="CHAVE=sim|nao",
                           help="Liga ou desliga um extra da lista no fim desta ajuda. Pode repetir.")
 
@@ -200,7 +200,7 @@ def montar(catalogo, npx=problemas.NPX):
                      help="Diz o que vai para o repositório: nenhum, spec (a pasta spec/), "
                           "docs (a pasta docs/) ou ambos.")
     git.add_argument("--trava", choices=("sim", "nao"),
-                     help="Liga ou desliga as travas de commit deste clone.")
+                     help="Liga ou desliga a trava de commit nesta máquina.")
 
     modelos = p.add_argument_group("Modelos")
     modelos.add_argument("--modelo", action="append", metavar="ASSISTENTE:PAPEL=MODELO",

@@ -366,7 +366,7 @@ def _trava(ctx):
     if resp is None:
         return [], [{"categoria": "trava", "onde": "trava",
                      "texto": f"Sem resposta sobre a trava. Com `--trava sim` o instalar roda "
-                              f"`git config core.hooksPath {HOOKS_PATH}` (só neste clone). "
+                              f"`git config core.hooksPath {HOOKS_PATH}` (só nesta máquina). "
                               f"Responda com `--trava sim` ou `--trava nao`."}]
     if resp is False:
         if atual == HOOKS_PATH:

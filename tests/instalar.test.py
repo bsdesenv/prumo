@@ -333,8 +333,8 @@ def pty_rodar(proj, ctrl_c=False, prazo=30):
                 os.write(fd, b"\r")  # opencode: pendente
             ler_ate("Onde fica o ambiente de IA deste projeto?")
             os.write(fd, b"\x1b[B\x1b[B\x1b[B\x1b[B\r")  # decidir depois: a última, depois do Personalizado
-            ler_ate("Ligar as travas de commit")
-            os.write(fd, b"\x1b[A\r")  # decidir depois: a primeira
+            ler_ate("Ligar a trava de commit")
+            os.write(fd, b"\x1b[B\x1b[B\r")  # decidir depois: a última
             ler_ate("Instalar agora?")
             os.write(fd, b"\x1b[B\x1b[B\x1b[B\r")  # instalar, ver, voltar e corrigir, cancelar: três setas
         while True:
@@ -484,8 +484,8 @@ def pty_rodar_confirmar(proj, prazo=45):
         os.write(fd, b"\x1b[B\r")  # gemini-mini
         ler_ate("Onde fica o ambiente de IA deste projeto?")
         os.write(fd, b"\x1b[B\x1b[B\x1b[B\x1b[B\r")  # o ambiente para depois, como o teste sempre fez
-        ler_ate("Ligar as travas de commit")
-        os.write(fd, b"\x1b[A\r")  # a trava para depois
+        ler_ate("Ligar a trava de commit")
+        os.write(fd, b"\x1b[B\x1b[B\r")  # a trava para depois
         ler_ate("Instalar agora?")
         os.write(fd, b"\r")  # instalar (o padrão)
         while True:
@@ -905,7 +905,7 @@ def provas():
              and "Quais extras ligar?" in saida and "Modelos do Claude Code" in saida
              and "modelo leve no OpenCode" in saida
              and "Onde fica o ambiente de IA deste projeto?" in saida
-             and "Ligar as travas de commit" in saida and "Resumo" in saida and "arquivos no projeto" in saida
+             and "Ligar a trava de commit" in saida and "Resumo" in saida and "arquivos no projeto" in saida
              and "Instalar agora?" in saida and "instalação cancelada: nada foi escrito" in saida
              and foto(ppt) == antes_pty
              and foto(HOME) == antes_home_pty)
@@ -921,7 +921,7 @@ def provas():
         ("Quais extras", b"\r"),
         ("Modelos do Claude Code", b"\r"),
         ("Onde fica o ambiente de IA deste projeto?", b"\r"),   # o atalho marcado
-        ("Ligar as travas de commit", b"\r"),
+        ("Ligar a trava de commit", b"\r"),
         ("Instalar agora?", b"\x1b[B\x1b[B\r"),     # voltar e corrigir
         ("Quais assistentes", b"\x1b"),               # as perguntas recomeçam; Esc cancela
     ])
@@ -944,7 +944,7 @@ def provas():
     antes_amb = foto(pamb)
     # ↓↓ e ↑↑↑: o cursor passa pelos quatro atalhos (o 4 mostra a prévia com o aviso) e termina no primeiro
     codigo, saida, faltou = pty_roteiro(pamb, ate_o_ambiente + [
-        (AMBIENTE, b"\x1b[B\x1b[B\x1b[A\x1b[A\x1b[A\r"), ("Ligar as travas de commit", b"\r"), cancelar])
+        (AMBIENTE, b"\x1b[B\x1b[B\x1b[A\x1b[A\x1b[A\r"), ("Ligar a trava de commit", b"\r"), cancelar])
     tela = texto_da_tela(saida)
     conferir("a tela pergunta onde fica o ambiente, com os quatro atalhos e o Personalizado",
              faltou is None and codigo == 0 and AMBIENTE in tela
@@ -980,22 +980,33 @@ def provas():
              and re.findall(r"◇ (\w+)", tela_rec) == ["Projeto", "Agentes", "Instalação", "Resumo", "Instalar"]
              and not any(t in tela_rec for t in ("modelo forte no OpenCode", "modelo médio no OpenCode",
                                                  "modelo leve no OpenCode", "Quais extras ligar?",
-                                                 "Modelos do Claude Code", "Ligar as travas de commit"))
+                                                 "Modelos do Claude Code", "Ligar a trava de commit"))
              and "instalação cancelada: nada foi escrito" in tela_rec and foto(prec) == antes_rec)
     conferir("quem veio do Recomendado é mandado voltar e escolher Personalizar",
              "Volte com ← e escolha Personalizar." in tela_rec)
 
+    pajuda = projeto("pty-ambiente-ajuda")
+    codigo, saida, faltou = pty_roteiro(pajuda, ate_o_ambiente + [(AMBIENTE, b"\x1b")])
+    visto = texto_da_tela(saida)
+    conferir("a pergunta do ambiente explica o que é, diz como mudar depois e o que o Personalizado faz",
+             faltou is None and "O ambiente de IA" in visto
+             and "Dá para mudar depois: o instalar com --reconfigurar." in visto
+             and "você escolhe parte por parte" in visto and "Para desfazer" not in visto)
+    with open(os.path.join(KIT, "instalador", "tela", "instalacao.py"), encoding="utf-8") as f:
+        conferir("o ambiente à parte diz que ganha um git próprio e que enviar é escolha da pessoa",
+                 "ganha um git próprio, fora do projeto; enviar é escolha sua." in f.read())
+
     ppers = projeto("pty-ambiente-personalizado")
     codigo, saida, faltou = pty_roteiro(ppers, ate_o_ambiente + [
         (AMBIENTE, b"\x1b[B\x1b[B\x1b[B\r"),                    # Personalizado
-        ("Ambiente de IA, grupo por grupo", b"\x1b[C\x1b[B\x1b[D"),   # a spec só aqui, os planos no projeto
+        ("Ambiente de IA, parte por parte", b"\x1b[C\x1b[B\x1b[D"),   # a spec só aqui, os planos no projeto
         ("com os planos no projeto não existe", b"\r"),        # a combinação recusada não passa
         ("combinação recusada: escolha de novo", b""),
-        ("Ambiente de IA, grupo por grupo", b"\x1b[D\r"),     # a spec volta ao projeto
-        ("Ligar as travas de commit", b"\r"), cancelar])
+        ("Ambiente de IA, parte por parte", b"\x1b[D\r"),     # a spec volta ao projeto
+        ("Ligar a trava de commit", b"\r"), cancelar])
     tela = texto_da_tela(saida)
     conferir("o Personalizado abre um destino por grupo, e a combinação recusada mostra a mensagem e não passa",
-             faltou is None and codigo == 0 and "Ambiente de IA, grupo por grupo" in tela
+             faltou is None and codigo == 0 and "Ambiente de IA, parte por parte" in tela
              and all(g in tela for g in ("a spec", "os planos e o estado", "a configuração do agente", "as instruções"))
              and "spec só nesta máquina com os planos no projeto não existe" in tela
              and "combinação recusada: escolha de novo" in tela)
@@ -1008,8 +1019,8 @@ def provas():
     antes_tres = foto(ptres)
     codigo, saida, faltou = pty_roteiro(ptres, ate_o_ambiente + [
         (AMBIENTE, b"\x1b[B\x1b[B\x1b[B\r"),                    # Personalizado
-        ("Ambiente de IA, grupo por grupo", b"\x1b[C\x1b[C\x1b[B\x1b[C\r"),  # a spec e os planos à parte
-        ("Ligar as travas de commit", b"\r"), cancelar])
+        ("Ambiente de IA, parte por parte", b"\x1b[C\x1b[C\x1b[B\x1b[C\r"),  # a spec e os planos à parte
+        ("Ligar a trava de commit", b"\r"), cancelar])
     tela = texto_da_tela(saida)
     conferir("o Personalizado oferece o repositório à parte para cada grupo, e cancelar não grava nada",
              faltou is None and codigo == 0 and "num repositório à parte" in tela
@@ -1030,7 +1041,7 @@ def provas():
     plega2 = projeto("pty-ambiente-legado-pers")
     escrever(os.path.join(plega2, "spec", "_fontes", "kit.json"), json.dumps(legado))
     antes_lega2 = foto(plega2)
-    codigo, saida, faltou = pty_roteiro(plega2, [(AMBIENTE, b"\r"), ("Ambiente de IA, grupo por grupo", b"\x03")],
+    codigo, saida, faltou = pty_roteiro(plega2, [(AMBIENTE, b"\r"), ("Ambiente de IA, parte por parte", b"\x03")],
                                         argumentos=("--etapa", "ignorar", "--reconfigurar"))
     tela = texto_da_tela(saida)
     conferir("o kit.json legado que nenhum atalho cobre aparece como Personalizado: ..., sem regravar",
@@ -1043,7 +1054,7 @@ def provas():
     pgrava = projeto("pty-ambiente-grava")
     codigo, saida, faltou = pty_roteiro(pgrava, ate_o_ambiente + [
         (AMBIENTE, b"\x1b[B\r"),                              # Tudo só nesta máquina
-        ("Ligar as travas de commit", b"\r"), ("Instalar agora?", b"\r")], prazo=45)
+        ("Ligar a trava de commit", b"\r"), ("Instalar agora?", b"\r")], prazo=45)
     git_gravado = ler_json(os.path.join(pgrava, "spec", "_fontes", "kit.json")).get("git", {})
     conferir("escolher o atalho na tela grava git.destinos, git.fora e git.mensagem, e nenhum ignorar nem versionar",
              faltou is None and codigo == 0

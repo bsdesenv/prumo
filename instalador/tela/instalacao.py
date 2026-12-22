@@ -123,8 +123,7 @@ def _form_personalizado(inicio, entrada, saida):
                                   {"valor": D.MAQUINA, "rotulo": "só nesta máquina",
                                    "efeito": "%s fica fora do git, só nesta máquina." % lista},
                                   {"valor": D.APARTE, "rotulo": "num repositório à parte",
-                                   "efeito": "%s vai a um repositório à parte, sem remoto até você escolher."
-                                   % lista}]})
+                                   "efeito": "%s ganha um git próprio, fora do projeto; enviar é escolha sua." % lista}]})
 
     def aviso(v):
         if v["spec"] == D.MAQUINA and v["planos"] == D.PROJETO:
@@ -137,7 +136,7 @@ def _form_personalizado(inicio, entrada, saida):
         return "combinação recusada: escolha de novo" if aviso(v) else D.rotulo(v)
 
     while True:
-        v = terminal.formulario("Ambiente de IA, grupo por grupo", linhas, entrada, saida, pode_voltar=True,
+        v = terminal.formulario("Ambiente de IA, parte por parte", linhas, entrada, saida, pode_voltar=True,
                                 aviso=aviso, resumo=resumo, rotulo_feito="Ambiente")
         if not aviso(v):
             return v
@@ -156,18 +155,17 @@ def perguntar_ambiente(ignorar, versionar, entrada, saida, pode, anterior=None):
     atalho = next((n for n in D.ATALHOS if D.ROTULOS[n] == legado), None)
     previa = {n: list(ID.PREVIA[n]) for n in ID.PREVIA}
     previa[DEPOIS] = [perguntas.DEPOIS]
-    for n in ("spec", "maquina"):
-        previa[n].append("Para desfazer: o instalar com --ambiente junto.")
     opcoes = [{"valor": n, "rotulo": D.ROTULOS[n], "dica": ID.DICA[n]} for n in D.ATALHOS]
     opcoes += [{"valor": PERSONALIZADO, "rotulo": "Personalizado",
-                "dica": legado if legado and not atalho else "um destino por grupo",
+                "dica": legado if legado and not atalho else "você escolhe parte por parte",
                 "resposta": legado if legado and not atalho else "Personalizado"},
                {"valor": DEPOIS, "rotulo": "decidir depois"}]
     valores = [o["valor"] for o in opcoes]
     indice = valores.index(atalho or (PERSONALIZADO if legado else "spec"))
+    ajuda = ID.AJUDA + ["Dá para mudar depois: o instalar com --reconfigurar."]
     while True:
-        escolha = terminal.selecionar(ID.TITULO, opcoes, indice, entrada, saida, pode_voltar=pode, previa=previa,
-                                      rotulo_feito="Ambiente")
+        escolha = terminal.selecionar(ID.TITULO, opcoes, indice, entrada, saida, ajuda, pode_voltar=pode,
+                                      previa=previa, rotulo_feito="Ambiente")
         if escolha in D.ATALHOS:
             return dict(D.ATALHOS[escolha])
         if escolha != PERSONALIZADO:
@@ -435,7 +433,7 @@ def resumo_tela(r, acoes, proj, resolvidos, aviso_opencode, pergunta=False):
         linhas.extend(ui.trilho(ui.aviso(q))
                       for q in ui.envolver("! " + aviso_modelo, recuo=2, largura=col + 10))
     if aviso_opencode:
-        linhas.append(ui.trilho(ui.aviso("! " + aviso_opencode)))
+        linhas.extend(ui.trilho(ui.aviso(q)) for q in ui.envolver("! " + aviso_opencode, recuo=2, largura=col + 10))
     if usou_o_recomendado(r):
         na_tela = TROCAR_DO_RECOMENDADO if r.get("pelo_recomendado") else TROCAR_NA_TELA
         linhas.extend(ui.trilho(ui.fraco(q)) for q in ui.envolver(na_tela if pergunta else TROCAR_NAS_FLAGS,
@@ -462,7 +460,7 @@ def valor_fase(nome, grupo, feitos, proj, resultado):
         linhas = (resultado.get("modelos") or {}).get("feito") or []
         nomes = sorted({l.rsplit(" ", 1)[-1] for l in linhas if ": model " in l})
         return " · ".join(nomes)
-    return "ligada neste clone (core.hooksPath)" if feitos else ""
+    return "ligada nesta máquina (core.hooksPath)" if feitos else ""
 
 
 def simular_tela(acoes, proj, pend, kit, runtimes):
