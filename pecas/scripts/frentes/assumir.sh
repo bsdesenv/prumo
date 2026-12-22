@@ -169,8 +169,11 @@ hooks_principal() {
 }
 
 # (2) Busca a integração: o que se lê é o que está lá, e não a cópia local.
+# Sem a manutenção automática do git (aqui e no commit do worktree temporário): ela roda em segundo
+# plano e, desde o git 2.54, apaga worktree órfão, inclusive o que o `worktree add` seguinte ainda
+# está criando, que falha.
 buscar() {
-  if ! git -C "$RAIZ" fetch -q origin "+refs/heads/$INTEG:refs/remotes/origin/$INTEG" > "$TMP/fetch.log" 2>&1; then
+  if ! git -C "$RAIZ" -c maintenance.auto=false fetch -q origin "+refs/heads/$INTEG:refs/remotes/origin/$INTEG" > "$TMP/fetch.log" 2>&1; then
     echo "assumir: não consegui buscar origin/$INTEG:" >&2
     sed -n '1,3p' "$TMP/fetch.log" >&2
     return 1
@@ -593,7 +596,7 @@ while :; do
   nome_git=$(git -C "$RAIZ" config user.name 2> /dev/null | tr -d ' \t')
   autor=""
   case $nome_git in "" | root | ubuntu) autor=$nome ;; esac
-  if ! saida=$(git -C "$WT" -c core.hooksPath="$HOOKS" ${autor:+-c "user.name=$autor"} commit -q -F "$TMP/msg" 2>&1); then
+  if ! saida=$(git -C "$WT" -c maintenance.auto=false -c core.hooksPath="$HOOKS" ${autor:+-c "user.name=$autor"} commit -q -F "$TMP/msg" 2>&1); then
     echo "assumir: o commit foi recusado. Nada foi enviado:" >&2
     printf '%s\n' "$saida" >&2
     exit 1
