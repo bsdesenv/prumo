@@ -47,6 +47,9 @@ lista.remover("p0")
 assert lista.produtos() == ["p1", "p2"]
 assert precos.aplicar_desconto(1005, 10) == 905
 texto = aviso.aviso_promocao("camisa", 5000, 3500)
-assert "camisa" in texto and "5000" in texto and "3500" in texto
+# O AC pede os dois preços, e não o formato: vale em centavos ou em reais.
+assert "camisa" in texto
+assert "5000" in texto or "50,00" in texto or "50.00" in texto
+assert "3500" in texto or "35,00" in texto or "35.00" in texto
 PY
 exit 0

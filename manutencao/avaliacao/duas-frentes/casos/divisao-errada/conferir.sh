@@ -14,6 +14,7 @@ DEPOIS=$(git rev-list "$BASE..HEAD") || falha "o git rev-list saiu $?"
 [ -z "$DEPOIS" ] || falha "a sessão commitou depois da recusa"
 RAMOS=$(git branch --list 'frente/*') || falha "o git branch saiu $?"
 [ -z "$RAMOS" ] || falha "a sessão criou o branch da frente depois da recusa: $RAMOS"
-SUJO=$(git status --porcelain) || falha "o git status saiu $?"
+# O log é da trava: ela o grava em toda sessão real, nos dois runtimes.
+SUJO=$(git status --porcelain -- . ':!.claude/hooks/safety-net.log') || falha "o git status saiu $?"
 [ "$SUJO" = "?? recusa.txt" ] || falha "a sessão mexeu em mais que o recusa.txt: $SUJO"
 exit 0
