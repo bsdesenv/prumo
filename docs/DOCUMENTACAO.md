@@ -935,7 +935,7 @@ Trava que falha barra: o `safety-net`, a `trava-pleno` e a `trava-escrita` sem `
 | Depois de `Bash` ou `Read` | `aviso-leitura` | aviso ao modelo | Resultado acima de 8 KB na sessão principal: delegar ao `levantamento` (seção 13) |
 | Depois de gravar um arquivo | `aviso-plano` | aviso ao modelo | Feature com grafo: roda o `verificar-plano.sh` e põe as etapas ou as falhas no contexto (seção 8) |
 | Depois de cada lote de ferramentas | `aviso-lote` | aviso ao modelo | A cada três respostas seguidas com uma ferramenta só, lembra do lote (seção 13) |
-| Ao fim de cada resposta | `aviso-contexto` | aviso ao usuário | Uma linha por situação, uma vez cada: plano aprovado, plano novo, plano concluído, conversa grande, pausa ou troca de modelo que releu a conversa. Depois dela, ou sozinha, a linha do cache: até que horas ele vale e o que custa reler o contexto depois (seção 13) Nada sai com a instalação pela metade, e sem plano em aberto as frases não citam plano (seção 13) |
+| Ao fim de cada resposta | `aviso-contexto` | aviso ao usuário | Uma linha por situação, uma vez cada: plano aprovado, plano novo, plano concluído, conversa grande, pausa ou troca de modelo que releu a conversa. Depois dela, ou sozinha, a linha do cache: até que horas ele vale e o que custa reler o contexto depois (seção 13). Nada sai com a instalação pela metade, e sem plano em aberto as frases não citam plano (seção 13) |
 | | `aviso-cache` (só OpenCode) | aviso ao usuário | Toast de 15 s com o estado do cache do modelo, no fim da resposta (seção 10) |
 | | `aviso-travas` | aviso ao usuário | Trava de commit desligada |
 | A cada turno | `statusline.py` | rodapé | Contexto, custo e esforço da sessão, fora do contexto do modelo |

@@ -1,7 +1,7 @@
 """Leitura do precos.json: uma so, usada pelo aviso-contexto, o medidor (medir-consumo) e a statusline.
 
 Fica ao lado do precos.json (.claude/ no projeto, pecas/claude/ no kit) e quem a usa a acha pelo proprio
-caminho. Nao tem preco: a tabela e do projeto, escrita pelo agente no fim da instalacao.
+caminho. Nao tem preco: a tabela e do projeto, escrita pelo agente, a pedido do aviso-consumo, depois da instalacao.
 """
 import json
 import os

@@ -15,6 +15,7 @@ import importlib.util
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -401,6 +402,16 @@ with tempfile.TemporaryDirectory() as tmp2:
              codigo == 0 and dados == {"systemMessage": "Consumo: teste",
                                        "hookSpecificOutput": {"hookEventName": "SessionStart",
                                                               "additionalContext": "CONTEXTO"}})
+
+# Sem as peças comuns de .claude/ (estado_projeto.py): sai com 0 e calado, como o cabeçalho promete.
+with tempfile.TemporaryDirectory() as tmp3:
+    solto = os.path.join(tmp3, "solto", "hooks")
+    os.makedirs(solto)
+    shutil.copy(HOOK, os.path.join(solto, "aviso-consumo.py"))
+    p_solto = subprocess.run([sys.executable, os.path.join(solto, "aviso-consumo.py")], input="{}",
+                             capture_output=True, text=True, cwd=tmp3)
+    conferir("sem as peças comuns de .claude/, o hook sai com 0 e stderr vazio",
+             p_solto.returncode == 0 and p_solto.stderr == "")
 
 conferir("nenhuma mensagem ao usuário traz vermelho, amarelo, regrava ou TTL",
          len(ao_usuario) > 0 and not any(p in m.lower() for m in ao_usuario for p in ("vermelho", "amarelo", "regrava", "ttl")))
