@@ -161,7 +161,8 @@ if [ -n "$INTRUSOS" ]; then
   aviso "Staged indevidamente:"
   printf '%s' "$INTRUSOS" >&2
   aviso "Tirar do commit:"
-  aviso "  git restore --staged <arquivo>"
+  # reset, e nao restore: a trava do kit barra o restore de caminho comecado por ponto (.claude/, .mcp.json).
+  aviso "  git reset -q -- <arquivo>"
   # O titulo so sai com comando embaixo: sozinho, parecia saida cortada.
   COBRIR=""
   for proibido in "${NAO_VERSIONAR[@]}"; do

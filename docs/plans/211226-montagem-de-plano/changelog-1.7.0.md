@@ -24,6 +24,8 @@ Rascunho para o dono aprovar no lançamento. O número, a data e o `CHANGELOG.md
 
 - **O prompt da frente diz o que vai no commit da tarefa.** A marca `[concluida]` e a linha da `## Execução` vão no mesmo commit do código. Antes o prompt não dizia, e na prova real uma sessão fez um commit do código e outro só do plano: se ela caísse entre os dois, o código estaria integrado e o plano ainda diria pendente. (plano 211226-montagem-de-plano)
 
+- **O pre-commit ensina um comando que a trava deixa passar.** Ao recusar um arquivo que o projeto não versiona, ele mandava tirá-lo do stage com um `git restore` que a própria trava barra quando o caminho começa por ponto, o caso de `.claude/`, `.opencode/` e `.mcp.json`. O agente ficava preso entre os dois. Agora ensina `git reset -q -- <arquivo>`, e um teste tira o comando da mensagem, roda e o entrega à trava. (plano 211226-montagem-de-plano)
+
 ### O que muda para um plano de 2 devs em andamento
 
 - **Nada reprova de repente.** A regra do uso entre frentes só vale enquanto toda tarefa das frentes 1 em diante está `pendente`. O plano que já começou segue como está, e o aviso `escreve-sem-o-teste`, que saiu, não aparece mais.
