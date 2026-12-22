@@ -664,7 +664,9 @@ duas ou mais frentes abertas, o arquivo que tem dono é recusado e a mensagem ma
 ainda as ferramentas de arquivo (`Edit`, `Write`, `MultiEdit`, `NotebookEdit`). Arquivo compartilhado e arquivo
 sem dono passam. Durante merge, rebase ou cherry-pick não há conferência, porque o índice já traz o que a outra
 frente commitou; o `merge --squash` é conferido como commit, e a recusa manda integrar com `git merge`. A lista dos donos (`verificar-plano.sh --donos`) deixa de fora o plano
-que reprova sozinho, como o que a conferência conjunta reprova, e os dois dizem a causa no stderr.
+que reprova sozinho, como o que a conferência conjunta reprova, e os dois dizem a causa no stderr. O plano que
+reprova só pelo uso entre frentes segue na lista: essa regra lê o código, que muda enquanto a frente trabalha, e
+tirar o plano dali soltaria a trava.
 
 **Faixa não enviada.** Antes de cada push, `sh spec/_fontes/frentes.sh faixa` confere os commits que ainda não
 subiram (`HEAD --not origin/<integração>`, depois de `git fetch`) contra o dono das outras frentes, e sai 1 com
