@@ -12,27 +12,27 @@ from instalador import destinos as D
 CHAVE = "destinos"
 TITULO = "Onde fica o ambiente de IA deste projeto?"
 PERSONALIZADO = "personalizado"
-AJUDA = ["O ambiente de IA é a spec, os planos, a configuração do agente e as instruções (CLAUDE.md)."]
+AJUDA = ["São as regras do projeto (spec/), os planos e a configuração do agente."]
 
 # Embaixo de cada atalho: o que entra nos commits, o que a equipe vê e se serve para dividir o trabalho com
 # outro dev (as frentes só rodam com tudo junto, até as frentes aprenderem o resto).
 PREVIA = {
     "junto": ["Entra nos commits: spec, planos, config do agente e instruções.",
               "A equipe vê: tudo, ao receber o projeto pelo git.",
-              "Dividir com outro dev (frentes): serve."],
+              "Dois devs no mesmo plano: funciona."],
     "spec": ["Entra nos commits: só a spec/.",
              "A equipe vê: só a spec. O resto fica com você.",
-             "Dividir com outro dev (frentes): não serve, os planos não chegam a ele."],
+             "Dois devs no mesmo plano: não funciona, os planos não chegam ao outro."],
     "maquina": ["Entra nos commits: nada do ambiente de IA.",
                 "A equipe vê: nada. Tudo fica só nesta máquina.",
-                "Dividir com outro dev (frentes): não serve, ele não recebe nada."],
-    "aparte": ["Entra nos commits: nada. Dividir com outro dev (frentes): não serve.",
-               "O plano e a spec vão a um repositório à parte, sem servidor.",
-               "Enviar a um servidor leva o ambiente para fora daqui: a equipe decide."],
-    PERSONALIZADO: ["Você escolhe, grupo por grupo, o que vai com o projeto e o que fica aqui."],
+                "Dois devs no mesmo plano: não funciona, o outro não recebe nada."],
+    "aparte": ["Entra nos commits: nada. Dois devs no mesmo plano: não funciona.",
+               "O plano e a spec ganham um git próprio, que começa só nesta máquina.",
+               "Depois o assistente ajuda a ligá-lo ao GitHub, GitLab ou outro servidor."],
+    PERSONALIZADO: ["Você escolhe, parte por parte, o que vai com o projeto e o que fica aqui."],
 }
 DICA = {"junto": "um repositório só", "spec": "recomendado", "maquina": "nada vai ao git",
-        "aparte": "fica só neste computador, sem servidor"}
+        "aparte": "separado do projeto; enviar é escolha sua"}
 
 
 def item(padrao=None):

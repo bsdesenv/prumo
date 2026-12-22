@@ -20,6 +20,7 @@ from instalador import destinos as D  # noqa: E402
 from instalador import git as G  # noqa: E402
 from instalador import passos as P  # noqa: E402
 from instalador import passos_ambiente as PA  # noqa: E402
+from instalador import problemas  # noqa: E402
 from instalador.tela import instalacao as I  # noqa: E402
 
 falhas = []
@@ -124,11 +125,11 @@ conferir("repartir: o mesmo corte do separar (o do dev vira passo, o do agente v
 conferir("repartir: o servidor é do dev", P.repartir([pend("servidor", ".mcp.json", "troque o marcador")])[0] == [])
 
 
-def simulado(pendencias):
+def simulado(pendencias, opcional=None):
     """O que o --simular em pipe imprime das pendências."""
     saida = io.StringIO()
     with contextlib.redirect_stdout(saida):
-        I.mostrar_pendencias(pendencias)
+        I.mostrar_pendencias(pendencias, opcional)
     return re.sub(r"\x1b\[[0-9;]*m", "", saida.getvalue())
 
 
@@ -140,6 +141,23 @@ conferir("--simular só com pendência do agente: um grupo, sem o do dev",
 ambos = simulado([P_TRAVA, P_DOC])
 conferir("--simular com os dois: o do agente antes, o do dev depois, um roteiro só",
          ambos.index("para o agente:") < ambos.index("para o dev:") and ambos.count("roteiro:") == 1)
+
+# --- o opcional do ambiente à parte: fora das pendências ------------------------------------------------
+opcional = PA.opcional_do_ambiente(APARTE, NPX, None)
+enviar = problemas.comando(NPX + " ambiente enviar")  # num clone, o comando sai pelo python3
+sozinho = simulado([], opcional).splitlines()
+conferir("--simular sem outra pendência: nada pendente e, depois, a linha opcional",
+         len(sozinho) == 4 and sozinho[0] == "  ✓ nada pendente" and sozinho[1].startswith("  ○ opcional: ")
+         and sozinho[-1] == "      " + enviar)
+saida = io.StringIO()
+with tempfile.TemporaryDirectory() as vazio, contextlib.redirect_stdout(saida):
+    I.simular_tela([], vazio, [], ORIGEM, ["claude"], opcional)
+tela = re.sub(r"\x1b\[[0-9;]*m", "", saida.getvalue()).splitlines()
+marca = [n for n, x in enumerate(tela) if "○ opcional: " in x]
+conferir("--simular no terminal: a linha opcional no fio, logo depois de nada pendente, em até 80 colunas",
+         len(marca) == 1 and tela[marca[0] - 1].endswith("✓ nada pendente")
+         and tela[marca[0] + 2].strip(" │|") == enviar
+         and all(len(x) <= 80 for x in tela[marca[0]:marca[0] + 2]))
 
 # --- a contagem do agente ---------------------------------------------------------------------------
 contagem, passos = separar(DO_AGENTE)

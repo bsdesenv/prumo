@@ -136,6 +136,11 @@ def _item(frente, passo, base, col, recuo):
     return linhas
 
 
+def linhas_do_opcional(passo, base, col):
+    """O que é opcional, fora das pendências: a marca ○, o texto e o comando em linha própria."""
+    return _item("○ ", passo, base, col, len("○ "))
+
+
 def _falta(lista, col):
     """O "Falta você": os passos numerados, ou a linha que diz que nada falta."""
     if not lista:

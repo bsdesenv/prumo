@@ -12,7 +12,7 @@ import sys
 from instalador import destinos as D
 from instalador import item_destinos as ID
 from instalador import modelos, passos, perguntas, problemas, respostas, terminal, ui
-from instalador.tela.fim import aplicadas_do_kit, imprimir_passagem, passagem, sem_assistente
+from instalador.tela.fim import aplicadas_do_kit, imprimir_passagem, linhas_do_opcional, passagem, sem_assistente
 
 
 def falha(msg, codigo, problema=None):
@@ -303,8 +303,9 @@ def grupos_de_pendencias(pendencias, dev):
     return [(quem, lista) for quem, lista in (("o agente", do_agente), (dev, do_dev)) if lista]
 
 
-def mostrar_pendencias(pendencias):
-    """Só as pendências, para o --simular. Em pipe quem lê é o agente: o outro grupo é "o dev"."""
+def mostrar_pendencias(pendencias, opcional=None):
+    """As pendências e, depois delas, o opcional, para o --simular. Em pipe quem lê é o agente: o outro
+    grupo é "o dev"."""
     if pendencias:
         for quem, lista in grupos_de_pendencias(pendencias, "o dev"):
             print("  " + ui.aviso("! %d pendência(s) para %s:" % (len(lista), quem)))
@@ -313,6 +314,9 @@ def mostrar_pendencias(pendencias):
         print(ui.fraco("  roteiro: " + dica_pendencias(pendencias)))
     else:
         print("  " + ui.ok("✓ nada pendente"))
+    if opcional:
+        for linha in linhas_do_opcional(opcional, 2, ui.largura()):
+            print(linha)
 
 
 # --- O terminal: o fio do resumo ao peso ----------------------------------------------------------
@@ -463,7 +467,7 @@ def valor_fase(nome, grupo, feitos, proj, resultado):
     return "ligada nesta máquina (core.hooksPath)" if feitos else ""
 
 
-def simular_tela(acoes, proj, pend, kit, runtimes):
+def simular_tela(acoes, proj, pend, kit, runtimes, opcional=None):
     """O --simular no terminal: os arquivos por pasta, as pendências inteiras (é o diagnóstico) e a
     frase no peso. As pendências (`pend`) vêm do instalar, que as deduz do estado do projeto."""
     for linha in arquivos_agrupados(acoes, proj):
@@ -480,6 +484,9 @@ def simular_tela(acoes, proj, pend, kit, runtimes):
             print(ui.trilho(ui.fraco("         " + parte)))
     else:
         print(ui.trilho(ui.ok("✓") + " nada pendente"))
+    if opcional:
+        for linha in linhas_do_opcional(opcional, 0, ui.largura() - ui.RECUO):
+            print(ui.trilho(linha))
     print(ui.trilho())
     imprimir_passagem(*passagem(proj, "Para o agente continuar, cole:", kit, True,
                                 completa=sem_assistente(runtimes)))

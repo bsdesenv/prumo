@@ -252,5 +252,16 @@ M8="$T/mut-passo10.md"
 sed 's/^## Passo 10 — Oferecer ao dev o que ficou com ele$/## Passo 10 — Oferecer/' "$DOC" > "$M8"
 conferir "a mutação sem o título do Passo 10 reprova" 0 "$([ "$(grep -c '^## Passo 10 — Oferecer ao dev o que ficou com ele$' "$M8")" -ge 1 ] && echo 1 || echo 0)"
 
+# 9. O Passo 10 leva o ambiente à parte ao servidor: o assistente pergunta, mostra os passos pelo enviar e
+# deixa a confirmação do servidor com o dev.
+passo10=$(secao "Passo 10")
+for termo in 'O ambiente num repositório à parte, ainda sem servidor.' 'ele aparece na linha "opcional"' 'Quer ligar este repositório a um servidor seu (GitHub, GitLab ou outro)?' \
+  'pergunte qual servidor, se o dev não disse' 'que servem para qualquer servidor git' 'Só quando a escolha for o GitHub' 'ambiente enviar`: sem servidor, ele não envia nada' \
+  'gh repo create <nome> --private' 'O `ambiente remoto <URL>` quem roda é o dev, num terminal'; do
+  conferir "o Passo 10 traz: $termo" 1 "$(tem "$passo10" "$termo")"
+  conferir "a mutação sem o parágrafo reprova: $termo" 0 \
+    "$(tem "$(printf '%s\n' "$passo10" | grep -v '^\*\*O ambiente num repositório à parte')" "$termo")"
+done
+
 printf 'roteiro: %s ok, %s falha(s)\n' "$ok" "$falhas"
 [ "$falhas" -eq 0 ]

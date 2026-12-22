@@ -548,6 +548,8 @@ Depois, para cada item que ainda aparece, um de cada vez:
 3. Para gravar, use a chamada que o item pede nos Passos 2, 6 ou 7, com a resposta do dev.
 4. O que só o dev pode fazer, como criar o repositório privado ou confirmar o endereço, o assistente mostra como, na hora, e espera ele terminar.
 
+**O ambiente num repositório à parte, ainda sem servidor.** No `--simular`, ele aparece na linha "opcional", depois das pendências e fora da contagem. Ele está só neste computador. Pergunte ao dev: "Quer ligar este repositório a um servidor seu (GitHub, GitLab ou outro)?" e diga que serve para ter cópia e abrir o ambiente em outra máquina. Com o sim, pergunte qual servidor, se o dev não disse, e rode `npx @bsdesenv/prumo@1.6.2 ambiente enviar`: sem servidor, ele não envia nada e mostra os passos, que servem para qualquer servidor git e que você passa um por vez. Só quando a escolha for o GitHub e o `gh` já estiver logado nesta máquina, ofereça criar o repositório por ele, privado e vazio (`gh repo create <nome> --private`). O `ambiente remoto <URL>` quem roda é o dev, num terminal, porque pede o "sim" dele. Depois disso, o `ambiente enviar` você pode rodar.
+
 No OpenCode, ofereça também um modelo mais barato para as tarefas simples: o papel `leve`, com `--modelo opencode:leve=<id>` (o id tem de constar em `opencode models` desta máquina). Diga que, sem escolha, o OpenCode segue com o modelo que a pessoa já usa.
 
 ---

@@ -3,6 +3,8 @@
 Sem grupo à parte, não há item. Com ele, o item traz as letras a, b, c e d. Com o host de um servidor
 já confirmado, traz só as letras c e d. Quem lê o host é o chamador, que o passa como parâmetro.
 
+O --simular leva, no lugar das letras, uma linha opcional, enquanto não há servidor confirmado.
+
 Função pura: não lê disco e não imprime.
 """
 
@@ -26,6 +28,12 @@ LETRA_B = 'b) Ligar o ambiente ao servidor. O comando mostra o que vai sair e pe
 LETRA_C = 'c) Enviar leva o ambiente para fora deste computador. O passo b pede o seu "sim" antes.'
 LETRA_C_COM_SERVIDOR = "c) Enviar leva o ambiente para fora deste computador."
 LETRA_D = "d) Noutro computador, na raiz do mesmo projeto:"
+SEM_SERVIDOR = ("opcional: o ambiente de IA está só neste computador. Para ligá-lo ao GitHub, GitLab "
+                "ou outro servidor, veja os passos:")
+
+
+def _ha_aparte(destinos):
+    return any(destinos.get(g) == D.APARTE for g in D.GRUPOS_PADRAO)
 
 
 def _passo(titulo, comando=None, sub=()):
@@ -49,13 +57,20 @@ def passos_do_ambiente(destinos, npx, remoto):
     destinos é o dict de grupos (como em instalador/destinos.py). npx é o comando com a versão do pacote.
     remoto é o host do servidor já confirmado, ou None.
     """
-    if not any(destinos.get(g) == D.APARTE for g in D.GRUPOS_PADRAO):
+    if not _ha_aparte(destinos):
         return []
     if remoto:
         titulo = TITULO_COM_SERVIDOR.format(host=remoto)
     else:
         titulo = TITULO
     return [_passo(titulo, sub=_letras(npx, remoto))]
+
+
+def opcional_do_ambiente(destinos, npx, remoto):
+    """O que o --simular oferece fora das pendências: None sem grupo aparte ou com servidor."""
+    if remoto or not _ha_aparte(destinos):
+        return None
+    return _passo(SEM_SERVIDOR, npx + " ambiente enviar")
 
 
 def como_criar_o_repositorio(npx):

@@ -8,6 +8,7 @@ com um perguntar falso que grava o que recebe. Sai 1 se alguma prova falhou.
 import json
 import os
 os.environ.setdefault("PRUMO_SEM_DETECCAO", "1")  # a máquina não marca agentes: o teste é o mesmo em toda máquina
+import re
 import select
 import shutil
 import signal
@@ -17,6 +18,7 @@ import tempfile
 import time
 
 ORIGEM = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+AMBIENTE_DO_KIT = "npx @bsdesenv/prumo@latest ambiente"  # o kit falso não é clone nem tem package.json
 RESULTADOS = []
 FALHAS = []
 
@@ -1022,6 +1024,38 @@ def provas(base):
              r.returncode == 0 and git_do(gitdir_ap, "rev-parse", "HEAD") == cabeca
              and git_do(gitdir_ap, "rev-list", "--count", "HEAD") == "1")
 
+    # o --simular, que o segundo passo lê, oferece levar o ambiente ao servidor enquanto não há um confirmado
+    def simulado(nome, p):
+        """(código, linhas do --simular em pipe, linhas do opcional)."""
+        _, r = com_home(nome, "--projeto", p, "--runtimes", "claude", "--sem-perguntas", "--simular")
+        linhas, opcional = r.stdout.splitlines(), []
+        for n, linha in enumerate(linhas):
+            if linha.startswith("  ○ opcional: "):
+                opcional = [linha]
+                for seguinte in linhas[n + 1:]:
+                    if not seguinte.startswith("    "):
+                        break
+                    opcional.append(seguinte)
+        return r.returncode, linhas, opcional
+
+    codigo, sem_servidor, opcional = simulado("aparte", p_ap)
+    conferir("--simular com o ambiente à parte sem servidor: a linha opcional, com o comando em linha própria",
+             codigo == 0 and len(opcional) == 3
+             and " ".join(x.strip() for x in opcional[:-1]) == (
+                 "○ opcional: o ambiente de IA está só neste computador. Para ligá-lo ao GitHub, GitLab "
+                 "ou outro servidor, veja os passos:")
+             and opcional[-1].strip() == AMBIENTE_DO_KIT + " enviar")
+    conferir("a linha opcional não passa de 80 colunas", opcional != [] and all(len(x) <= 80 for x in opcional))
+    toca(gitdir_ap, CA.ARQ_REMOTO_CONFIRMADO)
+    with open(os.path.join(gitdir_ap, CA.ARQ_REMOTO_CONFIRMADO), "w", encoding="utf-8") as f:
+        f.write("servidor.exemplo\n")
+    codigo, com_servidor, nada = simulado("aparte", p_ap)
+    conferir("--simular com o servidor confirmado não traz a linha opcional", codigo == 0 and nada == [])
+    conferir("o opcional não conta como pendência: fora dele, a saída é a mesma, até a última linha",
+             any("pendência(s) para" in x for x in com_servidor)
+             and [x for x in sem_servidor if x not in opcional] == com_servidor)
+    os.remove(os.path.join(gitdir_ap, CA.ARQ_REMOTO_CONFIRMADO))
+
     # --destino planos=aparte vale: o grupo à parte chega ao git.destinos e ao sobreposto
     p_pa = projeto(base, "ambiente-planos-aparte", git=True)
     home_pa, r = com_home("planos-aparte", "--projeto", p_pa, "--etapa", "ignorar", "--sem-perguntas",
@@ -1046,6 +1080,8 @@ def provas(base):
     home_sa, r = com_home("sem-aparte", "--projeto", p_sa, "--etapa", "ignorar", "--sem-perguntas",
                           "--ambiente", "junto")
     git_sa = ler_kj(p_sa).get("git", {})
+    codigo, _, nada = simulado("sem-aparte", p_sa)
+    conferir("--simular sem grupo à parte não traz a linha opcional", codigo == 0 and nada == [])
     conferir("sem grupo à parte não há sobreposto nem prumo.ambiente, e o resumo é o rótulo do atalho",
              r.returncode == 0 and not os.path.exists(os.path.join(home_sa, ".prumo"))
              and sh_git(p_sa, "config", "--local", "--get", "prumo.ambiente").returncode != 0
