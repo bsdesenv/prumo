@@ -452,7 +452,8 @@ apaga_prompts() {
   printf '%s/\n' "$PASTA" >> "$1/.gitignore"
 }
 mudar_origin "$O" "tira os prompts do git" apaga_prompts
-git -C "$C" pull -q origin desenv 2> /dev/null
+# Sem a manutenção em segundo plano deste pull, que correria contra o `worktree add` do assumir abaixo.
+git -C "$C" -c maintenance.auto=false pull -q origin desenv 2> /dev/null
 antes=$(sha_de "$O")
 wts=$(wts_de "$C")
 saida=$(assumir "$C" "$P.1")
@@ -595,6 +596,19 @@ case $marca in
 esac
 contem hook-em-pasta-ignorada "dev_1: Ana" "$(git -C "$O" show "refs/heads/desenv:$PLANO")"
 confere hook-em-pasta-ignorada "" "$(vazio_tmp)"
+
+# ---- sem-manutencao-em-segundo-plano: nem o fetch nem o commit do assumir disparam a manutenção do git ----
+# Ela correria contra o `worktree add` seguinte. A corrida não se repete à vontade: o que se confere é o
+# rastro do git, que mostra o disparo em qualquer versão. O origin não faz a dele, que sairia no mesmo rastro.
+caso manut Ana ana@exemplo.test
+git -C "$O" config receive.autogc false
+saida=$(cd "$C" && GIT_TRACE="$T/rastro" sh spec/_fontes/frentes.sh assumir "$P.1" 2>&1)
+confere sem-manutencao-em-segundo-plano 0 "$?"
+rastro=$(sed -n 's/.*trace: //p' "$T/rastro")
+# O rastro tem de trazer os dois comandos: vazio, ele não provaria nada.
+contem sem-manutencao-em-segundo-plano "built-in: git fetch " "$rastro"
+contem sem-manutencao-em-segundo-plano "built-in: git commit " "$rastro"
+confere sem-manutencao-em-segundo-plano "" "$(printf '%s\n' "$rastro" | grep -E 'maintenance run|gc --auto')"
 
 # ---- corrida: o push do outro entra entre a leitura e o push; só um nome fica ----
 caso corrida Bia bia@exemplo.test
