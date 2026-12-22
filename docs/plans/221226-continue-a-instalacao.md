@@ -230,7 +230,7 @@ justificativa: 6 tarefas em 3 etapas; a skill, o OpenCode sem passo a mais e a d
 - executor: pleno
 - decidir: pergunta: onde a linha entra no cabeçalho do agente quando a escolha vem depois: logo abaixo do `mode` | no fim do cabeçalho
 
-### T-2702 — O instalador reconhece os assistentes e onde a pessoa trabalha [pendente]
+### T-2702 — O instalador reconhece os assistentes e onde a pessoa trabalha [concluida]
 - refs: AC-2704, AC-2705
 - depende: -
 - escreve: instalador/acoes.py, instalador/assistentes.py, instalador/borda/projeto.py, instalador/respostas.py, tests/arquitetura.test.py, tests/assistentes.test.py

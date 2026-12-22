@@ -6,9 +6,8 @@ desligada é do núcleo, em `nucleo/estado.py`.
 """
 import json
 import os
-import re
-import subprocess
 
+from instalador import assistentes
 from instalador import copias as copias_mod
 from instalador import respostas as respostas_mod
 from instalador.borda import fonte
@@ -81,12 +80,8 @@ def opencode_2(tem):
     """A versao do CLI do opencode quando e 2.x ou mais nova, onde o opencode vale; senao None."""
     if not tem["opencode"]:
         return None
-    try:
-        r = subprocess.run(["opencode", "--version"], capture_output=True, text=True, timeout=15)
-    except (OSError, subprocess.SubprocessError):
-        return None
-    m = re.match(r"\s*v?(\d+)\.", r.stdout)
-    return r.stdout.strip() if m and int(m.group(1)) >= 2 else None
+    v = assistentes.versao("opencode")
+    return v if assistentes.opencode_2x(v) else None
 
 
 def aviso_opencode_2(versao):

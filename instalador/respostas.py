@@ -28,6 +28,7 @@ import os
 import subprocess
 
 from instalador import acoes as acoes_mod
+from instalador import assistentes
 from instalador import item_destinos
 from instalador import modelos as modelos_mod
 from instalador.terminal import Voltar
@@ -180,7 +181,7 @@ def sinal_release(proj):
     return code == 0 and bool(tags)
 
 
-na_maquina = acoes_mod.na_maquina  # mora no acoes.py: o teto de linhas deste arquivo não a comporta
+na_maquina = assistentes.na_maquina  # mora no assistentes.py: o teto de linhas deste arquivo não a comporta
 
 
 ARTEFATOS_RUNTIME = ("safety-net.log", "safety-net.log.tmp", ".DS_Store")

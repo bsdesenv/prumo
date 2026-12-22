@@ -140,7 +140,13 @@ def opencode_falso(base, versao):
     with open(caminho, "w", encoding="utf-8") as f:
         f.write(f"#!/bin/sh\necho {versao}\n")
     os.chmod(caminho, 0o755)
-    return {**os.environ, "PATH": pasta + os.pathsep + os.environ["PATH"]}
+    env = {**os.environ, "PATH": pasta + os.pathsep + os.environ["PATH"]}
+    # a versão é lida de verdade: o PRUMO_SEM_DETECCAO a zera (o aviso da 2.x depende dela). O opencode é
+    # este falso, mesmo que o PRUMO_OPENCODE herdado aponte para outro; o claude fica fora da primeira tela.
+    env.pop("PRUMO_SEM_DETECCAO", None)
+    env["PRUMO_OPENCODE"] = caminho
+    env["PRUMO_CLAUDE"] = os.path.join(base, "sem-claude")
+    return env
 
 
 PERGUNTA = "\u25c6".encode("utf-8")  # o ◆ que abre cada pergunta do terminal
