@@ -307,6 +307,13 @@ def _opencode_json(proj, escolhas, feito, pulado, origens=None):
         if escolhas.get(papel) and papel not in efetivas and limpos.get(chave) not in (None, ""):
             pulado.append("opencode.json: modelo próprio preservado (%s %s)" % (chave, dados[chave]))
     novo = com_modelos_opencode(limpos, efetivas)
+    agente = limpos.get("agent")
+    explore = agente.get("explore") if isinstance(agente, dict) else None
+    proprio = explore.get("model") if isinstance(explore, dict) else None
+    principal = efetivas.get("principal")
+    if principal and proprio and not _pode_gravar(proprio, principal, (origens or {}).get("principal")):
+        novo["agent"]["explore"]["model"] = proprio
+        pulado.append("opencode.json: modelo próprio preservado (agent.explore.model %s)" % proprio)
     if novo == dados:
         if not any(chave in dados for chave in ("model", "small_model")):
             pulado.append("opencode.json: sem modelo, o OpenCode usa o que você já usa")
@@ -318,27 +325,32 @@ def _opencode_json(proj, escolhas, feito, pulado, origens=None):
                  if efetivas else "opencode.json: linha do modelo tirada")
 
 
-def ha_lacuna_opencode(proj, copiados=()):
-    """Há lacuna de modelo do opencode a tirar? O arquivo que as cópias vão criar (copiados) traz a
-    do kit; o que já está no projeto é lido."""
+def lacunas_opencode(proj, copiados=()):
+    """(com, ilegiveis): os arquivos do opencode com lacuna de modelo a tirar, e (arquivo, motivo) dos que
+    não se leem. O arquivo que as cópias vão criar (copiados) traz a do kit; o que já está é lido."""
+    com, ilegiveis = [], []
     for rel in list(AGENTES_POR_PAPEL["opencode"]) + ["opencode.json"]:
         caminho = os.path.join(proj, rel)
         if not os.path.isfile(caminho):
             if rel in copiados:
-                return True
+                com.append(rel)
             continue
         try:
             texto = _ler(caminho)
             if rel != "opencode.json":
                 if tirar_lacuna(texto) != texto:
-                    return True
+                    com.append(rel)
                 continue
             dados = json.loads(texto)
-        except (OSError, ValueError):
+        except OSError:
+            ilegiveis.append((rel, "não se lê"))
+            continue
+        except ValueError:
+            ilegiveis.append((rel, "não é JSON válido" if rel == "opencode.json" else "não é texto UTF-8"))
             continue
         if isinstance(dados, dict) and sem_lacuna_opencode(dados) != dados:
-            return True
-    return False
+            com.append(rel)
+    return com, ilegiveis
 
 
 def aplicar(proj, modelos, origens=None, so=None):

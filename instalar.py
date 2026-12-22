@@ -121,7 +121,7 @@ def planejar(ctx, etapas, motor):
         escolhidos = modelos_resolvidos(ctx["respostas"]["valor"]) if "modelos" in etapas else {}
         copiados = {a["destino"] for a in acoes if a["tipo"] == "copia"}
         if "opencode" in (ctx["respostas"]["valor"].get("runtimes") or []) and "opencode" not in escolhidos \
-                and modelos.ha_lacuna_opencode(ctx["proj"], copiados):
+                and modelos.lacunas_opencode(ctx["proj"], copiados)[0]:
             escolhidos["opencode"] = modelos.SEM_ESCOLHA  # com a lacuna o OpenCode não começa
         if escolhidos:
             acoes.append({"tipo": "modelos", "modelos": escolhidos,

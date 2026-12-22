@@ -1660,6 +1660,13 @@ coisas, todas pelas peças que o projeto tem: o hook do kit ligado no evento cer
 `Bash(python3:*)`, ou se o projeto o puser no `ask` ou no `deny`. Nenhuma regra sai. O `--aplicar` regrava só quando o resto do arquivo fica igual byte a byte. Com formato
 próprio, a pendência traz o trecho exato a colar, e não segura a versão.
 
+**O modelo do OpenCode que ficou sem preencher se acerta.** Com `<MODELO_PRINCIPAL>`, `<MODELO_LEVE>`
+ou `<MODELO_PLENO>` no `opencode.json` ou num agente de `.opencode/agents/`, o OpenCode não começa.
+O `--aplicar` faz o mesmo que a etapa `modelos` do `instalar`, pela mesma função: grava o modelo que
+o `kit.json` guarda para o papel, ou tira a linha, e o OpenCode usa o que a pessoa já usa. O modelo
+que a pessoa escreveu fica. Sem `--aplicar`, sai uma linha `modelo` por arquivo, e o código é 1. O
+arquivo que não se lê, ou o `opencode.json` que não é JSON, vira aviso e não muda o código.
+
 Como o reconhecimento é pelo histórico, atualiza também o projeto que nunca gravou versão. Com o
 kit sujo em peça do manifesto, o `--aplicar`, o `--trocar` e o `--aceitar` recusam: cópia sem commit
 não bate com versão nenhuma e viraria `editada` no projeto.
