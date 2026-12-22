@@ -712,6 +712,63 @@ saida=$(sh "$SCRIPTS/verificar-plano.sh" "$U/docs/plans/$P1.md" 2>&1)
 conferir "um-dev-so: o validador passa" 0 "$?"
 nao_contem "um-dev-so: o validador não avisa id repetido" "ids repetidos" "$saida"
 
+# ======================================================================================================
+# execucao-livre: o `escreve` é previsão. Arquivo que ninguém previu passa na trava, no commit e na faixa; os
+# dois no mesmo arquivo não previsto dão conflito visível no rebase; o arquivo da outra frente segue barrado;
+# a retomada com a árvore suja (arquivo que não é da tarefa) integra com `rebase --autostash`.
+# ======================================================================================================
+A=$T/e-a
+B=$T/e-b
+novo_repo "$A" Ana
+plano_p - > "$A/docs/plans/$P.md"
+for a in src/types/pedido.ts src/pedidos/criar.ts src/relatorio/relatorio.ts src/livre.ts src/solto.ts; do
+  mkdir -p "$(dirname -- "$A/$a")"
+  printf 'original de %s\n' "$a" > "$A/$a"
+done
+printf '# Changelog\n\n## Não lançado\n\n- teste\n' > "$A/CHANGELOG.md"
+printf 'x\n' > "$A/src/comum.ts"
+commitar "$A" "plano"
+origin_de "$A"
+ligar_hooks "$A"
+worktree_de "$A" "$B" frente-e
+frentes "$A" frente "$P" 1 > /dev/null
+frentes "$B" frente "$P" 2 > /dev/null
+# 1. o arquivo que ninguém previu: trava, commit e faixa passam
+saida=$(trava "$A" Edit src/livre.ts)
+conferir "execucao-livre: a trava deixa o arquivo que ninguém previu" "0|" "$?|$saida"
+printf 'frente 1\n' > "$A/src/livre.ts"
+printf 'criar\n' >> "$A/src/pedidos/criar.ts"
+git -C "$A" add -- src/livre.ts src/pedidos/criar.ts
+saida=$(cd "$A" && git commit -q -m "feat: T-002 criar e o ajuste que o AC pediu" 2>&1)
+conferir "execucao-livre: o commit leva o arquivo que ninguém previu" "0|" "$?|$saida"
+saida=$(frentes "$A" faixa)
+conferir "execucao-livre: a faixa deixa o arquivo que ninguém previu" "0|" "$?|$saida"
+git -C "$A" push -q origin HEAD:desenv 2> /dev/null
+# 2. a outra frente muda o mesmo arquivo não previsto: o conflito aparece no rebase, e não passa calado
+printf 'frente 2\n' > "$B/src/livre.ts"
+printf 'relatorio\n' >> "$B/src/relatorio/relatorio.ts"
+git -C "$B" add -- src/livre.ts src/relatorio/relatorio.ts
+saida=$(cd "$B" && git commit -q -m "feat: T-003 relatorio e o ajuste que o AC pediu" 2>&1)
+conferir "execucao-livre: o commit da outra frente passa" "0|" "$?|$saida"
+git -C "$B" fetch -q origin 2> /dev/null
+saida=$(git -C "$B" rebase origin/desenv 2>&1)
+conferir "execucao-livre: o mesmo arquivo não previsto conflita no rebase" 1 "$?"
+contem "execucao-livre: o conflito nomeia o arquivo" "src/livre.ts" "$saida"
+git -C "$B" rebase --abort > /dev/null 2>&1
+# 3. o arquivo da outra frente segue barrado
+saida=$(trava "$A" Edit src/relatorio/relatorio.ts)
+conferir "execucao-livre: a trava segue barrando o arquivo da outra frente" 2 "$?"
+# 4. a retomada com a árvore suja: o arquivo que não é da tarefa fica intocado e o rebase --autostash integra
+git -C "$B" reset -q --hard HEAD~1
+printf 'relatorio\n' >> "$B/src/relatorio/relatorio.ts"
+printf 'meio feito\n' > "$B/src/solto.ts"
+git -C "$B" add -- src/relatorio/relatorio.ts
+saida=$(cd "$B" && git commit -q -m "feat: T-003 relatorio" 2>&1)
+conferir "execucao-livre: o commit por caminho com a árvore suja" "0|" "$?|$saida"
+saida=$(git -C "$B" rebase --autostash origin/desenv 2>&1)
+conferir "execucao-livre: o rebase --autostash com a árvore suja sai 0" 0 "$?"
+conferir "execucao-livre: o arquivo sujo continua sujo e intocado" "meio feito" "$(tail -1 "$B/src/solto.ts")"
+
 # ---- morto-por-sinal ----
 # O teste morto por HUP, INT ou TERM diz o sinal, já tinha dito que começou, sai com 128 mais o sinal e
 # não deixa a pasta temporária. A cópia roda no modo PRUMO_CENARIO_AUTOSINAL (lá em cima), com o TMPDIR

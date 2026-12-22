@@ -298,11 +298,11 @@ O contrato do pedido, em src/types/pedido.ts.
 - escreve: src/pedidos/quarta.ts
 
 ## Regras
-- Escreva só no que suas tarefas listam em `escreve`, nos compartilhados (-) na sua própria entrada, e, no plano, no status das suas tarefas e na sua subseção `### Frente 1`. O commit recusa arquivo de outra frente.
+- O `escreve` é previsão. Mude também o arquivo de fora dele que o AC ou o teste pedir, e diga no retorno. Não toque no arquivo de outra frente, no de tarefa que roda ao mesmo tempo, nem no de trava; o commit recusa arquivo de outra frente. AC, contrato e decisão do plano não mudam na execução. Nos compartilhados (-) escreva só na sua própria entrada, e, no plano, só no status das suas tarefas e na sua subseção `### Frente 1`.
 - Um commit por tarefa, com o `T-NNN` na mensagem, só com a `prova` e o `verifica` dela verdes. O rodapé `Plano:` e `Frente:` o hook do commit-msg grava: não o digite.
 - Achou algo que toca arquivo, contrato ou regra de outra frente, bloqueie ou não: comunicar, com `sh spec/_fontes/frentes.sh comunicar <frente|todas> "<achado com arquivo:linha, ou comando e saída>"` (o comando grava o `@<commit-base>` antes do texto, e o `arquivo:linha` vale nesse commit). Se o subcomando sair com o uso (ainda não existe), grave à mão no formato que o `Cuidado` traz, com o `@` da base, `git rev-parse --short "$(git merge-base HEAD origin/desenv)"` depois de `git fetch origin desenv`. Não conserte o arquivo dela.
-- No começo de cada etapa: `git fetch`, rebase na `origin/desenv` e `sh spec/_fontes/frentes.sh comunicados`. Se o subcomando sair com o uso (ainda não existe), leia só a seção `## Comunicados` do plano, como está em `origin/desenv`.
-- No fim de cada etapa e logo depois de cada comunicado: `git fetch`, rebase na `origin/desenv`, portão do projeto verde e `git push origin HEAD:desenv`, nunca `--force`. Conflito em arquivo que não é seu: pare e pergunte.
+- No começo de cada etapa: `git fetch`, `git rebase --autostash` na `origin/desenv` e `sh spec/_fontes/frentes.sh comunicados`. Se o subcomando sair com o uso (ainda não existe), leia só a seção `## Comunicados` do plano, como está em `origin/desenv`.
+- No fim de cada etapa e logo depois de cada comunicado: `git fetch`, `git rebase --autostash` na `origin/desenv`, portão do projeto verde e `git push origin HEAD:desenv`, nunca `--force`. Conflito no rebase: quem integra junta as duas mudanças e roda a suíte. Se elas se contradizem, ou o arquivo é da outra frente, registre em `## Comunicados` e siga com outra tarefa.
 - Dependência da fundação que ainda não está em `origin/desenv`: não faça a tarefa, siga nas que não dependem dela e diga ao dev o que espera.
 - Merge na `main`, tag, publicação e mudança no que `## Contratos`, um `AC-` ou uma decisão `D` fixam são do dono: pare e pergunte.
 - Dúvida que o plano não responde: pergunte ao dev, não escolha por conta própria.
@@ -670,7 +670,7 @@ for b in main master; do
   contem molde-integracao-main "o trabalho está num PR para \`$b\`" "$pb"
   nao_contem molde-integracao-main "git push origin HEAD:" "$pb"
   nao_contem molde-integracao-main "o trabalho está em \`origin/$b\`" "$pb"
-  contem molde-integracao-main "rebase na \`origin/$b\`" "$pb"
+  contem molde-integracao-main "\`git rebase --autostash\` na \`origin/$b\`" "$pb"
 done
 # Só duas linhas do molde mudam entre desenv e main (o nome da branch normalizado).
 gera_com_integ main

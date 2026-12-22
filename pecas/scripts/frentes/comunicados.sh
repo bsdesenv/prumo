@@ -253,8 +253,16 @@ fi
 
 # ---- comunicar ----
 sessao_ler || {
-  echo "sem frente gravada. Grave a sua: frentes.sh frente <plano> [<n>]." >&2
-  exit 1
+  # Um dev só e exatamente um plano aberto: a frente é o plano, e não há registro a exigir.
+  contar_abertas
+  if [ "$NABERTAS" -eq 1 ] && ! grep -q '\.' "$TMP/abertas"; then
+    R_FRENTE=$(sed -n 1p "$TMP/abertas")
+    for f in docs/plans spec/features; do [ -f "$RAIZ/$f/$R_FRENTE.md" ] && R_PLANO="$f/$R_FRENTE.md"; done
+  fi
+  [ -n "$R_PLANO" ] || {
+    echo "sem frente gravada. Grave a sua: frentes.sh frente <plano> [<n>]." >&2
+    exit 1
+  }
 }
 PLANO_ABS="$RAIZ/$R_PLANO"
 [ -f "$PLANO_ABS" ] || {
