@@ -24,8 +24,9 @@
 #       um comunicado da troca na `### Frente <n>`, roda o validador, commita só o plano e o README, com os
 #       hooks do checkout principal (`git -c core.hooksPath=<absoluto>`; os prompts regerados não entram no
 #       commit, para os dois devs não disputarem os mesmos arquivos), e envia
-#       com `git push --porcelain` (nunca --force). `[rejected]` e `(failed to update ref)` (o envio de
-#       outro dev no mesmo instante, que o origin recusa na trava da ref) voltam ao (2), até três vezes;
+#       com `git push --porcelain` (nunca --force). `[rejected]` e `cannot lock ref` (o envio de outro dev
+#       no mesmo instante, que o origin recusa na trava da ref; o motivo entre parênteses muda com a versão
+#       do git, essa frase não) voltam ao (2), até três vezes;
 #   (9) troca para `frente/<frente>` (criado de origin/<i>; se já existe, só troca), grava o registro pelo
 #       `frentes.sh frente` e imprime o prompt, saída 0.
 # Nunca --force, --no-verify, reset ou stash. O worktree temporário e a pasta de trabalho saem por trap
@@ -603,7 +604,7 @@ while :; do
     break
   fi
   case $saida in
-    *'[rejected]'* | *'(failed to update ref)'*)
+    *'[rejected]'* | *'cannot lock ref'*)
       if [ "$tent" -lt 3 ]; then
         continue
       fi

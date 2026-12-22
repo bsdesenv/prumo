@@ -650,7 +650,7 @@ confere corrida-outra-frente 2 "$(wc -l < "$T/corrida-passou" | tr -d ' ')"
 confere corrida-outra-frente "frente/$P.1" "$(branch_de "$C")"
 confere corrida-outra-frente "" "$(vazio_tmp)"
 
-# ---- corrida-na-trava-da-ref: o origin recusa o envio com `(failed to update ref)` e o assumir tenta de novo ----
+# ---- corrida-na-trava-da-ref: o origin recusa o envio na trava da ref e o assumir tenta de novo ----
 # É o que o origin diz quando dois envios chegam no mesmo instante: a trava da ref está tomada. O hook do
 # origin toma a trava no primeiro envio e a solta logo depois.
 caso trava Ana ana@exemplo.test
@@ -680,6 +680,49 @@ contem trava-presa "o origin não gravou origin/desenv nas três tentativas" "$s
 contem trava-presa "cannot lock ref" "$saida"
 nao_contem trava-presa "mudou nas três tentativas" "$saida"
 confere trava-presa "" "$(vazio_tmp)"
+
+# ---- recusa-por-versao: a mesma recusa nas palavras de cada git; só a de branch protegido não se repete ----
+# O git do teste recusa o primeiro envio com o texto da vez e passa todo o resto ao git de verdade. Com
+# $T/chega, o envio chega ao origin antes da recusa: o GitHub às vezes responde assim.
+GIT_DE_VERDADE=$(command -v git)
+mkdir -p "$T/git-recusa"
+cat > "$T/git-recusa/git" <<EOF
+#!/bin/sh
+for a in "\$@"; do
+  if [ "\$a" = push ]; then
+    echo x >> "$T/envios"
+    if [ "\$(wc -l < "$T/envios")" -eq 1 ]; then
+      [ ! -f "$T/chega" ] || "$GIT_DE_VERDADE" "\$@" > /dev/null 2>&1
+      cat "$T/recusa.txt"
+      exit 1
+    fi
+  fi
+done
+exec "$GIT_DE_VERDADE" "\$@"
+EOF
+chmod +x "$T/git-recusa/git"
+# recusa <rótulo> <esperado> <motivo entre parênteses> [linha do remote]
+recusa() {
+  caso recusa Ana ana@exemplo.test
+  rm -f "$T/envios"
+  antes=$(sha_de "$O")
+  printf '%s\n!\tHEAD:refs/heads/desenv\t[remote rejected] (%s)\n' "${4-}" "$3" > "$T/recusa.txt"
+  saida=$(cd "$C" && PATH="$T/git-recusa:$PATH" sh spec/_fontes/frentes.sh assumir "$P.1" 2>&1)
+  cod=$?
+  confere "recusa-por-versao ($1)" "$2" "saída $cod; envios $(wc -l < "$T/envios" | tr -d ' '); commits $(git -C "$O" rev-list --count "$antes..refs/heads/desenv"); em $(branch_de "$C")"
+  confere "recusa-por-versao ($1)" "" "$(vazio_tmp)"
+}
+TRAVA="remote: error: cannot lock ref 'refs/heads/desenv':"
+DE_NOVO="saída 0; envios 2; commits 1; em frente/$P.1"
+recusa "git 2.43" "$DE_NOVO" "failed to update ref" "$TRAVA is at 1a but expected 2b"
+recusa "git 2.56, o valor mudou" "$DE_NOVO" "incorrect old value provided" "$TRAVA is at 1a but expected 2b"
+recusa "git 2.56, a trava tomada" "$DE_NOVO" "reference already exists" "$TRAVA Unable to create 'desenv.lock': File exists."
+recusa "GitHub" "$DE_NOVO" "cannot lock ref 'refs/heads/desenv': is at 1a but expected 2b"
+: > "$T/chega"
+recusa "GitHub, com o commit já gravado" "saída 0; envios 1; commits 1; em frente/$P.1" "cannot lock ref 'refs/heads/desenv': is at 1a but expected 2b"
+rm -f "$T/chega"
+recusa "branch protegido" "saída 1; envios 1; commits 0; em desenv" "protected branch hook declined" "remote: error: GH006: Protected branch update failed"
+contem recusa-por-versao "o envio para origin/desenv falhou (branch protegido?" "$saida"
 
 # ---- sigterm-sem-worktree: o SIGTERM no meio do commit não deixa worktree nem envia ----
 caso sigterm Ana ana@exemplo.test
