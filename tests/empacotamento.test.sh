@@ -353,18 +353,18 @@ for f in "$KIT"/tests/*.test.* "$KIT"/scripts/*/*.test.*; do
 done
 
 tamanho=$(wc -c < "$TARBALL" | tr -d ' ')
-# Teto de 5 MiB, subido em 16/12/2026. Motivo: o historico/ guarda o texto de cada commit
+# Teto de 6 MiB, subido em 22/12/2026. Motivo: o historico/ guarda o texto de cada commit
 # (a base de quem adaptou a partir de um clone fora de tag, gerar-historico.py), então
-# soma o texto de cada commit de peça; é a segunda vez que o teto sobe por esse motivo.
+# soma o texto de cada commit de peça; é a quarta vez que o teto sobe por esse motivo.
 # O candidato "o historico/ que para de crescer" (texto só nas tags ou diferenças entre
 # versões) o devolve; ele está em docs/plans/README.md e é plano próprio.
-limite=$((5 * 1024 * 1024))
+limite=$((6 * 1024 * 1024))
 if [ "$tamanho" -lt "$limite" ]; then
   r=0
 else
   r=1
 fi
-conferir "tarball abaixo de 5 MB ($tamanho bytes)" 0 "$r"
+conferir "tarball abaixo de 6 MB ($tamanho bytes)" 0 "$r"
 
 objetos_esperados=$(sed -n '3p' "$T/contagens.txt")
 objetos_tarball=$(grep -c '^historico/objetos/' "$T/lista.txt")
