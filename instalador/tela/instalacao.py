@@ -11,7 +11,7 @@ import sys
 
 from instalador import destinos as D
 from instalador import item_destinos as ID
-from instalador import modelos, perguntas, problemas, respostas, terminal, ui
+from instalador import modelos, passos, perguntas, problemas, respostas, terminal, ui
 from instalador.tela.fim import aplicadas_do_kit, sem_assistente, texto_frase
 
 
@@ -298,12 +298,19 @@ def imprimir_falha(resultado, kit):
     print(ui.fraco("  roteiro: " + problemas.dica(problemas.da_falha(falha_acao))))
 
 
+def grupos_de_pendencias(pendencias, dev):
+    """(de quem, pendências) dos grupos que têm item: o do agente e o do dev, chamado como `dev`."""
+    do_agente, do_dev = passos.repartir(pendencias)
+    return [(quem, lista) for quem, lista in (("o agente", do_agente), (dev, do_dev)) if lista]
+
+
 def mostrar_pendencias(pendencias):
-    """Só as pendências, para o --simular."""
+    """Só as pendências, para o --simular. Em pipe quem lê é o agente: o outro grupo é "o dev"."""
     if pendencias:
-        print("  " + ui.aviso("! %d pendência(s) para o agente:" % len(pendencias)))
-        for linha in ui.pendencias(pendencias, largura=max(20, ui.largura() - 2)):
-            print("  " + ui.aviso(linha))
+        for quem, lista in grupos_de_pendencias(pendencias, "o dev"):
+            print("  " + ui.aviso("! %d pendência(s) para %s:" % (len(lista), quem)))
+            for linha in ui.pendencias(lista, largura=max(20, ui.largura() - 2)):
+                print("  " + ui.aviso(linha))
         print(ui.fraco("  roteiro: " + dica_pendencias(pendencias)))
     else:
         print("  " + ui.ok("✓ nada pendente"))
@@ -449,9 +456,10 @@ def simular_tela(acoes, proj, pend, kit, runtimes):
         print(linha)
     print(ui.trilho())
     if pend:
-        print(ui.trilho(ui.aviso("! " + ui.plural(len(pend), "pendência") + " para o agente:")))
-        for linha in ui.pendencias(pend, largura=max(20, ui.largura() - ui.RECUO - 2)):
-            print(ui.trilho("  " + linha))
+        for quem, lista in grupos_de_pendencias(pend, "você"):
+            print(ui.trilho(ui.aviso("! " + ui.plural(len(lista), "pendência") + " para %s:" % quem)))
+            for linha in ui.pendencias(lista, largura=max(20, ui.largura() - ui.RECUO - 2)):
+                print(ui.trilho("  " + linha))
         primeira, *resto = [p.strip() for p in dica_pendencias(pend).split("\n")]
         print(ui.trilho(ui.fraco("roteiro: " + primeira)))
         for parte in resto:  # os ids vão na corda também, cada linha pintada por inteiro

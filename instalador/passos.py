@@ -9,6 +9,8 @@ separar(pendencias, destinos, runtimes, npx, remoto) devolve (contagem, passos):
 Um passo é um dicionário com titulo, comando (ou None) e sub (a lista de passos com letra), a mesma forma
 do passos_ambiente. O título diz o que fazer e por quê, em português simples; o comando sai pronto para colar.
 
+repartir(pendencias) devolve (do agente, do dev), para quem lista as pendências inteiras (o --simular).
+
 É do dev o que depende dele: o que o git pede (categoria git), a trava (trava), o modelo que ficou sem
 resposta (modelo, só do Claude Code) e o servidor com marcador que nunca foi preenchido (servidor). O resto
 é do agente.
@@ -21,6 +23,8 @@ from instalador import passos_ambiente
 
 # O "onde" das pendências de git que só uma nova resposta sobre o ambiente resolve: o instalar pergunta.
 ONDE_DO_AMBIENTE = ("versionar", "ignorar", "destinos")
+# Os grupos de passos do dev, na ordem em que aparecem.
+GRUPOS_DO_DEV = ("commits", "onde", "resposta", "trava", "modelos", "servidor")
 
 T_SEM_REPOSITORIO = "Criar o repositório git na raiz do projeto e rodar a instalação de novo."
 T_COMMIT_IGNORE = "Guardar no git a mudança do .gitignore, para ela valer para o time todo."
@@ -91,38 +95,45 @@ def _contar(contagem, pend):
     contagem[tipo] += 1
 
 
+def _do_dev(pend, npx):
+    """(grupo, passo) que a pendência pede ao dev, ou None quando ela é do agente. É a regra de quem faz o quê."""
+    categoria, onde = pend.get("categoria"), pend.get("onde") or ""
+    texto = " ".join((pend.get("texto") or "").split())
+    comando = _comando(texto)
+    if categoria in ("git", "trava") and onde == ".git":
+        return "commits", _passo(T_SEM_REPOSITORIO, comando)
+    if categoria == "git" and onde in ONDE_DO_AMBIENTE:
+        return "onde", _passo(T_ONDE_FICA, npx + " instalar")
+    if categoria == "git":
+        return "commits", _do_git(onde, comando)
+    if categoria == "trava" and onde == "trava":
+        return "resposta", _passo(T_LIGAR_TRAVA, npx + " instalar --trava sim")
+    if categoria == "trava":
+        return "trava", _da_trava(onde, comando)
+    if categoria == "modelo":
+        return "modelos", _passo(T_MODELOS, npx + " instalar")
+    if categoria == "servidor":
+        return "servidor", _passo(texto)
+    return None
+
+
+def repartir(pendencias):
+    """(do agente, do dev): as mesmas pendências, na ordem recebida, pela regra do separar."""
+    do_agente, do_dev = [], []
+    for pend in pendencias:
+        (do_agente if _do_dev(pend, "") is None else do_dev).append(pend)
+    return do_agente, do_dev
+
+
 def separar(pendencias, destinos, npx, remoto):
     """Devolve (contagem do agente por tipo, passos do dev na ordem do módulo)."""
     contagem = {"documentos": 0, "arquivos": 0, "modulos": 0, "memoria": 0, "resto": 0}
-    commits, trava, servidor = [], [], []
-    onde_fica = sem_resposta_de_trava = modelos = False
+    grupos = {nome: [] for nome in GRUPOS_DO_DEV}
     for pend in pendencias:
-        categoria, onde = pend.get("categoria"), pend.get("onde") or ""
-        texto = " ".join((pend.get("texto") or "").split())
-        comando = _comando(texto)
-        if categoria in ("git", "trava") and onde == ".git":
-            _somar(commits, _passo(T_SEM_REPOSITORIO, comando))
-        elif categoria == "git" and onde in ONDE_DO_AMBIENTE:
-            onde_fica = True
-        elif categoria == "git":
-            _somar(commits, _do_git(onde, comando))
-        elif categoria == "trava" and onde == "trava":
-            sem_resposta_de_trava = True
-        elif categoria == "trava":
-            _somar(trava, _da_trava(onde, comando))
-        elif categoria == "modelo":
-            modelos = True
-        elif categoria == "servidor":
-            _somar(servidor, _passo(texto))
-        else:
+        do_dev = _do_dev(pend, npx)
+        if do_dev is None:
             _contar(contagem, pend)
-    passos = list(commits)
-    if onde_fica:
-        passos.append(_passo(T_ONDE_FICA, npx + " instalar"))
-    if sem_resposta_de_trava:
-        passos.append(_passo(T_LIGAR_TRAVA, npx + " instalar --trava sim"))
-    passos += trava
-    if modelos:
-        passos.append(_passo(T_MODELOS, npx + " instalar"))
-    passos += servidor
+        else:
+            _somar(grupos[do_dev[0]], do_dev[1])
+    passos = [passo for nome in GRUPOS_DO_DEV for passo in grupos[nome]]
     return contagem, passos + passos_ambiente.passos_do_ambiente(destinos, npx, remoto)

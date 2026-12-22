@@ -210,8 +210,8 @@ def falta_voce(texto):
 
 def pendencias(texto):
     """As pendências que a saída lista: {"total": n, "por_categoria": {...}, "itens": [...]}. total é None
-    quando a saída não traz a contagem."""
-    achou = RE_PENDENCIAS.search(texto)
+    quando a saída não traz a contagem. O --simular lista dois grupos (o do agente e o do dev): o total soma."""
+    achou = [int(n) for n in RE_PENDENCIAS.findall(texto)]
     itens = []
     for bruta in texto.splitlines():
         item = RE_ITEM.match(bruta.strip(" │|").strip())
@@ -221,7 +221,7 @@ def pendencias(texto):
     for item in itens:
         categoria = item.split(". ", 1)[1].split()[0]
         categorias[categoria] = categorias.get(categoria, 0) + 1
-    return {"total": int(achou.group(1)) if achou else None, "por_categoria": categorias, "itens": itens}
+    return {"total": sum(achou) if achou else None, "por_categoria": categorias, "itens": itens}
 
 
 def fim_do(texto):
