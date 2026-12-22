@@ -573,7 +573,7 @@ def _montar_args(a, etapas, flags, tela_interativa):
             "ignorar": a.ignorar, "versionar": a.versionar, "destinos": flags["destinos"],
             "trava": None if a.trava is None else a.trava == "sim",
             "anterior": a.anterior, "reconfigurar": a.reconfigurar, "modelos": flags["modelos"],
-            "recomendado": a.recomendado, "tela": tela_interativa}
+            "recomendado": a.recomendado, "tela": tela_interativa, "depois": set()}
 
 
 @terminal.conversa()
@@ -621,8 +621,10 @@ def _simular(acoes, motor, ctx, proj, kit, tela):
     """O --simular: descreve o plano e as pendências, sem escrever nada."""
     # fora das pendências, que ligar o servidor é opcional; no fim, o "Falta você" já traz os passos
     destinos_dados = ctx["respostas"]["valor"].get("destinos") or {}
-    opcional = passos_ambiente.opcional_do_ambiente(destinos_dados, problemas.NPX,
-                                                    _host_do_ambiente(proj, destinos_dados))
+    opcional = None  # antes de o ambiente existir, o comando da linha seria recusado
+    if sobreposto.ligado(proj):
+        opcional = passos_ambiente.opcional_do_ambiente(destinos_dados, problemas.NPX,
+                                                        _host_do_ambiente(proj, destinos_dados))
     if tela:
         simular_tela(acoes, proj, pendencias_do_estado(ctx, acoes, motor), kit,
                      ctx["respostas"]["valor"].get("runtimes"), opcional)

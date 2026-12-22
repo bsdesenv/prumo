@@ -983,8 +983,8 @@ def provas():
                                                  "modelo leve no OpenCode", "Quais extras ligar?",
                                                  "Modelos do Claude Code", "Ligar a trava de commit"))
              and "instalação cancelada: nada foi escrito" in tela_rec and foto(prec) == antes_rec)
-    conferir("quem veio do Recomendado é mandado voltar e escolher Personalizar",
-             "Volte com ← e escolha Personalizar." in tela_rec)
+    conferir("quem veio do Recomendado é mandado voltar, sem citar tela que não reaparece",
+             "Volte com ←." in tela_rec and "escolha Personalizar" not in tela_rec)
 
     pajuda = projeto("pty-ambiente-ajuda")
     codigo, saida, faltou = pty_roteiro(pajuda, ate_o_ambiente + [(AMBIENTE, b"\x1b")])

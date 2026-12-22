@@ -36,7 +36,6 @@ def uma_linha(texto):
 
 NOMES_AGENTE = modelos.NOMES
 TROCAR_NA_TELA = "Quer trocar algo? Volte com ←."
-TROCAR_DO_RECOMENDADO = "Quer trocar algo? Volte com ← e escolha Personalizar."
 TROCAR_NAS_FLAGS = ("Quer trocar algo? Rode de novo com a opção: --opcional, --modelo, --ambiente ou "
                     "--trava (instalar --help explica cada uma).")
 SEM_MODELO = "o modelo que você já usa"
@@ -144,24 +143,27 @@ def _form_personalizado(inicio, entrada, saida):
             linha["indice"] = ordem.index(v[linha["chave"]])
 
 
-def perguntar_ambiente(ignorar, versionar, entrada, saida, pode, anterior=None):
+def perguntar_ambiente(ignorar, versionar, entrada, saida, pode, anterior=None, item=None):
     """"Onde fica o ambiente de IA deste projeto?": os quatro atalhos, o Personalizado e decidir depois.
     ignorar e versionar são o par legado (o gravado ao reabrir, ou o recomendado): ele escolhe onde o
     seletor começa, e um par que nenhum atalho cobre aparece como "Personalizado: ...". anterior são os
-    destinos que a pessoa já deu nesta rodada (voltou até aqui): valem mais que o par. Devolve
+    destinos que a pessoa já deu nesta rodada (voltou até aqui): valem mais que o par. item é o da
+    pergunta: diz se ela ficou para depois e se há destino gravado. Devolve
     {grupo: destino}, ou None se a pessoa deixa para depois; ← levanta terminal.Voltar."""
     legado = (D.rotulo(anterior) if anterior else D.do_legado(ignorar, versionar, None, [])
               if ignorar in respostas.IGNORAR and versionar in respostas.VERSIONAR else None)
     atalho = next((n for n in D.ATALHOS if D.ROTULOS[n] == legado), None)
     previa = {n: list(ID.PREVIA[n]) for n in ID.PREVIA}
-    previa[DEPOIS] = [perguntas.DEPOIS]
+    item = item or {}
+    previa[DEPOIS] = [perguntas.FICA if item.get("gravado") else perguntas.DEPOIS]
     opcoes = [{"valor": n, "rotulo": D.ROTULOS[n], "dica": ID.DICA[n]} for n in D.ATALHOS]
     opcoes += [{"valor": PERSONALIZADO, "rotulo": "Personalizado",
                 "dica": legado if legado and not atalho else "você escolhe parte por parte",
                 "resposta": legado if legado and not atalho else "Personalizado"},
                {"valor": DEPOIS, "rotulo": "decidir depois"}]
     valores = [o["valor"] for o in opcoes]
-    indice = valores.index(atalho or (PERSONALIZADO if legado else "spec"))
+    adiado = item.get("chave") in item.get("depois", ())
+    indice = valores.index(DEPOIS if adiado else atalho or (PERSONALIZADO if legado else "spec"))
     ajuda = ID.AJUDA + ["Dá para mudar depois: o instalar com --reconfigurar."]
     while True:
         antes = terminal.marca()
@@ -441,8 +443,7 @@ def resumo_tela(r, acoes, proj, resolvidos, aviso_opencode, pergunta=False):
     if aviso_opencode:
         linhas.extend(ui.trilho(ui.aviso(q)) for q in ui.envolver("! " + aviso_opencode, recuo=2, largura=col + 10))
     if usou_o_recomendado(r):
-        na_tela = TROCAR_DO_RECOMENDADO if r.get("pelo_recomendado") else TROCAR_NA_TELA
-        linhas.extend(ui.trilho(ui.fraco(q)) for q in ui.envolver(na_tela if pergunta else TROCAR_NAS_FLAGS,
+        linhas.extend(ui.trilho(ui.fraco(q)) for q in ui.envolver(TROCAR_NA_TELA if pergunta else TROCAR_NAS_FLAGS,
                                                                   largura=col + 10))
     return linhas
 

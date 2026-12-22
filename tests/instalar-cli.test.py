@@ -1038,6 +1038,12 @@ def provas(base):
                     opcional.append(seguinte)
         return r.returncode, linhas, opcional
 
+    p_nl = projeto(base, "ambiente-nao-ligado", git=True)
+    _, r = com_home("nao-ligado", "--projeto", p_nl, "--runtimes", "claude", "--sem-perguntas", "--simular",
+                    "--ambiente", "aparte")
+    conferir("--simular antes de o ambiente existir não mostra o opcional, cujo comando seria recusado",
+             r.returncode == 0 and "opcional:" not in r.stdout)
+
     codigo, sem_servidor, opcional = simulado("aparte", p_ap)
     conferir("--simular com o ambiente à parte sem servidor: a linha opcional, com o comando em linha própria",
              codigo == 0 and len(opcional) == 3

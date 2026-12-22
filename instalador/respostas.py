@@ -273,11 +273,11 @@ def resolver(proj, manifesto, args, perguntar=None):
         for papel, v in por_kj.items():
             if papel in PAPEIS and isinstance(v, str) and v:
                 anteriores[MODELO + runtime + "." + papel] = v
+    gravados = dict(anteriores)
     # "voltar e corrigir" na confirmação: as respostas dadas no terminal voltam como padrão
     padroes = args.get("padroes") if isinstance(args.get("padroes"), dict) else {}
     anteriores.update(padroes)
     valor, origem = {}, {}
-    pelo_recomendado = False  # respondeu "Recomendado" na entrada da tela
 
     def fixa(chave, v, o):
         valor[chave], origem[chave] = v, o
@@ -467,6 +467,11 @@ def resolver(proj, manifesto, args, perguntar=None):
                 itens.append(item_destinos.item(anteriores.get("destinos")))
             if "trava" in etapas and "trava" not in origem and na_raiz_git(proj) and trava_livre(proj):
                 itens.append(item("trava", "simnao", anteriores.get("trava"), True, passo=passos["trava"]))
+            for it in itens:
+                if it["chave"] in ("destinos", "trava"):  # o "decidir depois" que a volta tem de reabrir
+                    it["depois"] = args.get("depois", set())
+                    chaves = ("trava",) if it["chave"] == "trava" else ("destinos", "ignorar", "versionar")
+                    it["gravado"] = reconf and any(c in gravados for c in chaves)
             if itens and perguntou_runtimes:
                 itens[0]["voltar_antes"] = True  # ← na primeira deste lote volta à pergunta de agentes
             if reconf or padroes:  # reabrir ou corrigir: direto às escolhas, sem a pergunta de entrada
@@ -479,11 +484,10 @@ def resolver(proj, manifesto, args, perguntar=None):
                 padrao_runtimes = valor.pop("runtimes", None)
                 origem.pop("runtimes", None)
                 continue
-            pelo_recomendado = any(it.get("_recomendado") for it in itens)
             break
 
     if reconf:  # quem não respondeu, ou não foi perguntado, fica com o que estava gravado
-        for chave, v in anteriores.items():
+        for chave, v in gravados.items():  # a resposta trocada por "decidir depois" não fica
             if chave == "destinos" and ("ignorar" in origem or "versionar" in origem):
                 continue  # a resposta legada desta rodada desfaz o gravado por grupo
             if chave not in origem:
@@ -523,8 +527,7 @@ def resolver(proj, manifesto, args, perguntar=None):
              + [MODELO + r + "." + p for r in RUNTIMES for p in PAPEIS]
              + ["ignorar", "versionar", "trava"] + (["destinos"] if "destinos" in valor else [])
              + ["anterior"])
-    return {"valor": {k: valor[k] for k in ordem}, "origem": {k: origem[k] for k in ordem},
-            "pelo_recomendado": pelo_recomendado}
+    return {"valor": {k: valor[k] for k in ordem}, "origem": {k: origem[k] for k in ordem}}
 
 
 def gravaveis(respostas, grupos=None):
