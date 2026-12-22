@@ -79,14 +79,15 @@ def binario_opencode():
     return os.environ.get("PRUMO_OPENCODE") or shutil.which("opencode")
 
 
-def listar_opencode(binario=None):
-    """Os ids que `opencode models` lista nesta máquina, em ordem. None se não há binário, se o
+def listar_opencode(proj, binario=None):
+    """Os ids que `opencode models` lista para este projeto, em ordem: o opencode.json dele pode somar modelo. None se não há binário, se o
     comando falha ou se a lista vem vazia: nesses casos o opencode não está configurado."""
     b = binario or binario_opencode()
     if not b:
         return None
     try:
-        r = subprocess.run([b, "models"], capture_output=True, text=True, timeout=TIMEOUT_LISTA)
+        r = subprocess.run([b, "models"], cwd=proj, env=dict(os.environ, PWD=proj), capture_output=True, text=True,
+                           timeout=TIMEOUT_LISTA)
     except (OSError, subprocess.SubprocessError):
         return None
     if r.returncode != 0:

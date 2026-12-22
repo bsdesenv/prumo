@@ -463,7 +463,7 @@ def _ler_modelos(a):
             return falha(f"--modelo claude:{papel}: {valor!r} não vale: {modelos.recusa_claude(valor, papel)}",
                          2, "uso-invalido")
         if harness == "opencode":
-            lista = modelos.listar_opencode()
+            lista = modelos.listar_opencode(os.path.realpath(a.projeto))
             if lista is None:
                 return falha("--modelo opencode: o opencode desta máquina não lista modelos "
                              "(PRUMO_OPENCODE troca o binário): configure o opencode e rode de novo",
@@ -621,15 +621,15 @@ def main(argv=None):
         return falha(f"maquina.json do kit não lido em {KIT}: confira se o kit está inteiro", 1, "kit-incompleto")
 
     etapas = [e for e in respostas.ETAPAS if e in (a.etapa or respostas.ETAPAS)]
+    proj = os.path.realpath(a.projeto)
+    kit = os.path.realpath(KIT)
+    codigo = _conferir_projeto(a, proj, kit)  # antes das flags: a lista de modelos sai da pasta do projeto
+    if codigo is not None:
+        return codigo
     flags = _ler_flags(a, catalogo)
     if isinstance(flags, int):
         return flags
-
-    proj = os.path.realpath(a.projeto)
-    kit = os.path.realpath(KIT)
-    codigo = _conferir_projeto(a, proj, kit)
-    if codigo is None:
-        codigo = _conferir_kit_limpo(a, etapas)
+    codigo = _conferir_kit_limpo(a, etapas)
     if codigo is not None:
         return codigo
 

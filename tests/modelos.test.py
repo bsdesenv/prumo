@@ -39,17 +39,27 @@ try:
                 "exit 2\n")
     os.chmod(binario, os.stat(binario).st_mode | stat.S_IEXEC)
 
-    lista = modelos.listar_opencode(binario)
+    lista = modelos.listar_opencode(tmp, binario)
     conferir("listar: traz só os ids provedor/modelo, sem a linha de log",
              lista == ["google/gemini-x", "opencode-go/mimo-v2.6-flash"])
     conferir("listar: sem binário, devolve None (opencode não configurado)",
-             modelos.listar_opencode(os.path.join(tmp, "nao-existe")) is None)
+             modelos.listar_opencode(tmp, os.path.join(tmp, "nao-existe")) is None)
 
     sem_lista = os.path.join(tmp, "opencode-falha")
     with open(sem_lista, "w", encoding="utf-8") as f:
         f.write("#!/bin/sh\nexit 1\n")
     os.chmod(sem_lista, os.stat(sem_lista).st_mode | stat.S_IEXEC)
-    conferir("listar: comando que falha devolve None", modelos.listar_opencode(sem_lista) is None)
+    conferir("listar: comando que falha devolve None", modelos.listar_opencode(tmp, sem_lista) is None)
+
+    onde = os.path.join(tmp, "opencode-onde")  # o OpenCode lê o opencode.json da pasta que o PWD diz
+    with open(onde, "w", encoding="utf-8") as f:
+        f.write('#!/usr/bin/env python3\nimport os\nprint("pwd/" + os.path.basename(os.environ["PWD"]))\n'
+                'print("cwd/" + os.path.basename(os.getcwd()))\n')
+    os.chmod(onde, 0o755)
+    outro = os.path.join(tmp, "outro-projeto")
+    os.makedirs(outro)
+    conferir("listar: na pasta do projeto, e não na do comando",
+             modelos.listar_opencode(outro, onde) == ["cwd/outro-projeto", "pwd/outro-projeto"])
 
     # Claude: o que o Claude Code documenta por papel; o nome de provedor entra com aviso
     conferir("claude aceita alias haiku", modelos.aceita("claude", "haiku"))

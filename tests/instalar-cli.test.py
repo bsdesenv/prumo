@@ -836,6 +836,12 @@ def provas(base):
              r.returncode == 0 and kj.get("git") == {"ignorar": "time", "versionar": "docs", "trava": False}
              and kj.get("modelos") == {"claude": {"leve": "sonnet"}} and kj.get("anterior") == "resolvido")
 
+    # a pasta que não existe é dita antes das opções: a lista de modelos do OpenCode sai dela
+    r = cli(kit, "--projeto", os.path.join(base, "nao-existe"), "--runtimes", "opencode",
+            "--modelo", "opencode:leve=google/x", "--sem-perguntas")
+    conferir("--projeto sem pasta diz a pasta, e não culpa o OpenCode",
+             r.returncode == 1 and "nao-existe não existe" in r.stdout + r.stderr and "lista modelos" not in r.stdout + r.stderr)
+
     # --- o ambiente por grupo: --ambiente e --destino (T-2110, AC-2104) ---
     from instalador import destinos as DD  # o do kit falso
 
