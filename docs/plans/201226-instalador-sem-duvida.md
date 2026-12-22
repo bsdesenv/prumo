@@ -4,7 +4,7 @@
 > Nasce do pedido do dono em 20/12/2026: "o instalador é um facilitador, um layout onde ninguém precisa ter dúvida nenhuma; todos os passos o dev deve conseguir entender através do instalador sem precisar ir na documentação. Estude instaladores de NPX e faça com a melhor UX e UI." Entra na 1.7.0, que é a versão do ambiente de IA, por decisão do dono: o ambiente sai como 1.7.0 e a guarda como 1.8.0, para isolar o risco. O estudo de 15 padrões e 5 antipadrões (create-vite, create-next-app, create-astro, clack, shadcn e o clig.dev) e a auditoria das telas de hoje estão em `docs/plans/201226-instalador-sem-duvida/provas/` (a sessão os copia ao commitar o plano); as referências `A1` a `C` das decisões são dessa auditoria, no formato `<cenário>:<linha>` da saída limpa. O código auditado é o do 86a1eac e o do HEAD 0231ad3 (`git diff --stat 86a1eac HEAD -- instalador bin instalar.py atualizar.py remover.py ambiente.py problemas.py` sai vazio).
 > Linha de base: `sh testar.sh` verde no commit em que o plano for aprovado; a contagem de harnesses vai na seção Execução.
 
-pode sair: não — aprovado em 20/12/2026; nenhuma tarefa começou. Quando fechar, sai na 1.7.0 pelo cherry-pick dos commits dele no ramo `lancamento/1.7.0`, e o commit de versão é o último e é do dono.
+pode sair: não — as tarefas estão concluídas; faltam o dono ler as telas (Fecho, item 7) e o ramo `lancamento/1.7.0` avançar com o portão verde. Quando fechar, sai na 1.7.0 pelo cherry-pick dos commits dele no ramo `lancamento/1.7.0`, e o commit de versão é o último e é do dono.
 
 ## Contexto
 
@@ -818,17 +818,20 @@ No fim da fase:
 6. Nada diverge: `python3 manutencao/gerar-demonstracoes.py --conferir` e `python3 tests/doc-telas.test.py` verdes, e a imagem `docs/site/img/instalador.png` da versão (`sh manutencao/verificar-versao.sh v<versão>`, que o `testar.sh:136` roda e que a barra se for de outra).
 7. A tela, lida por um olho de fora: o dono lê as telas coladas na Execução (o Recomendado, o fim com os passos do ambiente à parte, o `ambiente enviar` sem servidor e os cinco `--help`) e o passo novo do `COMO-REPLICAR.md` que propõe a stack e diz se a frase é simples.
 
+### Conferido
+
+- **O driver pty e o texto da ajuda no Python 3.8 e no macOS (AC-2507):** o CI saiu verde nas três células (Ubuntu 22.04 com o Python 3.8, Ubuntu 24.04 e macOS 15), nas rodadas 50976561689 (e4ad2d2) e 50981283103 (4cfdcaa).
+- **O OpenCode pela porta npm (AC-2510):** medido em 22/12/2026 com o opencode 1.19.5 e os dois pacotes, o de antes e o de agora. O Recomendado foi de 6 para 3 telas; o inglês na ajuda, de 9 trechos para 0; os termos sem explicação, de 39 (Claude Code) e 47 (OpenCode) para 7, que são os nomes das opções `--opcional` e `--etapa`; o `ambiente --help` passou da saída 2 para a 0; e o fim é o mesmo nas três combinações de assistente.
+- **`mcp__<servidor>` na forma curta, no Claude Code (AC-2515, AC-2517):** sessão real em 22/12/2026 (2.1.322, US$ 0,0034), com um servidor de prova. O agente com a forma curta e o com `__*` chamaram a ferramenta; o agente sem ela não a tinha.
+- **No OpenCode, só o `pleno` alcança o servidor (AC-2515, AC-2517):** sessão real em 22/12/2026 (1.19.5), com as peças do kit. O servidor registrou só a chamada do `pleno`; o `juiz-medio`, o `mecanico` e o agente principal responderam que não têm a ferramenta.
+- **Os botões do GitHub e do GitLab (AC-2502, AC-2508):** conferidos em 22/12/2026. No GitHub, na página real: a visibilidade é um menu que vem em "Public", "Add README" vem desligado, e o endereço HTTPS aparece no alto da página que abre; a frase da tela foi corrigida por isso. No GitLab, pela ajuda oficial e por uma página pública: o botão "Code" e a linha "Clone with HTTPS". A tela de criação do GitLab não foi vista, porque pede login.
+
 ### NÃO CONFERIDO
 
 | Item | Destino | Prova que fecha |
 |---|---|---|
-| O driver pty e o texto da ajuda no Python 3.8 e no macOS | AC-2507 | o CI com as três células verdes (Fecho, item 2) |
-| O OpenCode pela porta npm (a máquina de prova pode ter a 2.x) | AC-2510 | `opencode --version` na 1.x e a medição do Fecho, item 3, com `--runtimes opencode` |
-| O cherry-pick dos commits de código do plano no ramo da 1.7.0 | AC-2511 | o worktree do `lancamento/1.7.0` sem conflito (Fecho, item 5) |
+| O cherry-pick dos commits de código do plano no ramo da 1.7.0: ensaiado em 22/12/2026 num worktree, 40 de 40 commits sem conflito e nenhum arquivo da guarda; falta o ramo avançar | AC-2511 | o portão verde no ensaio e o `lancamento/1.7.0` nele (Fecho, item 5) |
 | Se a frase é mesmo simples: a máquina confere a lista de termos e as 25 palavras, não o entendimento | AC-2506 | o dono lê as telas coladas na Execução (Fecho, item 7) |
-| Se `mcp__<servidor>`, sem `__*`, vale na linha `tools:` do `pleno` do Claude Code (a página dá `mcp__<servidor>__*` para o servidor inteiro, e o kit usa a forma curta no `mcp__context7`) | AC-2515, AC-2517 | uma sessão real: o `pleno` chama uma ferramenta de um servidor que o agente ligou |
-| Se, no OpenCode, o `pleno` alcança o servidor que o agente ligou e os outros agentes (um juiz, o `mecanico`) não: a página da 1.19.5 diz que a regra do agente vence a global, mas só mostra o override de `deny` para `ask`, e não diz se o `agent.pleno` do `opencode.json` soma ao `pleno.md` do kit | AC-2515, AC-2517 | uma sessão real no `opencode` 1.x: o `pleno` chama uma ferramenta do servidor, e um juiz não a vê |
-| O ponto exato onde o GitHub e o GitLab mostram o endereço, e os nomes dos botões de hoje (as páginas de ajuda dos dois dão os cliques, mas não dizem onde está o endereço) | AC-2502, AC-2508 | o dono cria um repositório de teste em cada um e segue o texto da tela, antes da tag |
 
 ## Comunicados
 
