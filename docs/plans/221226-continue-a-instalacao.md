@@ -30,7 +30,7 @@ O que foi medido em 22/12/2026, em projetos de teste com o kit 1.6.2 e um protó
 
 ## Decisões
 
-- **D1. A frase curta.** Para o Claude Code e o OpenCode, a frase é "continue a instalação"; no fim do `atualizar`, "continue a atualização". Em pipe sai sempre a curta, para o texto não mudar de uma máquina para outra. A frase completa só sai no terminal, quando nenhum dos assistentes escolhidos foi achado: "Continue a instalação do ambiente de IA deste projeto. Para achar o kit, rode: npx @bsdesenv/prumo@<versão> caminho", e a mesma forma para a atualização. Pelo clone, a frase segue com a pasta do kit, porque o caminho é de cada máquina e não fica gravado no projeto.
+- **D1. A frase curta.** Para o Claude Code e o OpenCode, a frase é "continue a instalação do prumo"; no fim do `atualizar`, "continue a atualização do prumo" (texto da E17). Em pipe sai sempre a curta, para o texto não mudar de uma máquina para outra. A frase completa só sai no terminal, quando nenhum dos assistentes escolhidos foi achado: "Continue a instalação do prumo: leia .claude/skills/prumo/SKILL.md e siga.", e a mesma forma para a atualização. Pelo clone, a frase segue com a pasta do kit, porque o caminho é de cada máquina e não fica gravado no projeto.
 - **D2. A skill `prumo`.** Uma peça só, `pecas/spec/prumo/SKILL.md`, com destino `.claude/skills/prumo/SKILL.md` e sinal `runtime`: entra com qualquer um dos dois assistentes. Ela continua a instalação e a atualização, atualiza para a versão nova e diz o que falta. A versão não vai escrita nela: a skill lê o `spec/_fontes/kit.json`, e assim o arquivo tem os mesmos bytes em todo projeto. A skill não dispensa confirmação nenhuma, por segurança: o curinga na versão do `npx` aprovaria outro pacote, e a permissão de pasta do OpenCode vale também para editar. Ela avisa antes que o assistente vai pedir.
 - **D3. O fim no terminal mostra uma coisa só.** Com pessoa no terminal e assistente achado, a lista "Falta você" dá lugar à pergunta: "Falta o assistente ler o seu projeto e terminar a instalação. Abrir agora?". Cada assistente escolhido e achado é uma opção, a primeira já marcada, e a última é "Eu abro depois". O texto avisa: se o Claude Code perguntar se você confia na pasta, escolha "Yes". Antes de perguntar, o instalador testa cada assistente achado com `--version`, com limite de 10 s: o que não responde não é oferecido, e o fim diz isso e mostra a frase.
 - **D4. Ninguém fica sem a mensagem.** Abrir não conta como terminar. A frase vai para a tela antes de o assistente abrir, com a saída: "Se ele não aparecer, aperte Ctrl+C, abra-o nesta pasta e escreva: continue a instalação". Quando ele fecha, o instalador confere de novo os arquivos do projeto. Se a parte do assistente acabou, diz "Pronto: a instalação terminou." e mostra o que sobrou para o dev, se sobrou. Em todo outro caso (não abriu, saiu com erro, travou e voltou com o Ctrl+C, ou fechou antes do fim), diz em uma linha o que houve e mostra a frase. O código de saída segue 0, porque a instalação dos arquivos deu certo.
@@ -62,7 +62,7 @@ Verificação:
 
 - **Dado** o fim do `instalar`, o fim do `atualizar`, o README, o site, a documentação e o `COMO-REPLICAR.md`
 - **Quando** alguém procura o que dizer ao assistente
-- **Então** lê "continue a instalação" ou "continue a atualização", em pipe sempre assim, e o comando com `caminho` só aparece no terminal de quem não tem nenhum dos assistentes escolhidos
+- **Então** lê "continue a instalação do prumo" ou "continue a atualização do prumo", em pipe sempre assim, e a frase completa, com o arquivo da skill, só aparece no terminal de quem não tem nenhum dos assistentes escolhidos
 - **E** pelo clone a frase traz a pasta do kit
 
 Verificação:
@@ -293,6 +293,25 @@ justificativa: 6 tarefas em 3 etapas; a skill, o OpenCode sem passo a mais e a d
 - **E3. Nenhuma palavra cortada nas telas do `ambiente`** (77f22fe). A recusa do `ambiente enviar` sem servidor e o `ambiente --help` passavam de 80 colunas.
 - **E4. Sem nenhum dos dois, o fim fala do assistente que a pessoa usa** (8bba255). Ele dizia que não achou o Claude Code nem o OpenCode e, na linha seguinte, mandava abrir um deles.
 
+## Emenda 2
+
+> 22/12/2026 · decisões da sessão, que não mudam AC nem decisão do plano, menos a E17, que o dono pediu e aprovou e que muda a D1 e o AC-2701 · nasce de duas provas: a instalação até o fim com o Claude Code real e a atualização de quem usa a 1.6.2 publicada. O dono pediu "deixar tudo pronto, com certeza de funcionamento". Os juízes estão em `## Conferência da emenda 2`.
+
+- **E5. "Pronto" sai quando a instalação de fato terminou** (0126825, 525e0c3 e d49aba0). A lista de lacunas procurava o marcador em qualquer linha, e o comentário do `settings.json` e um texto do `spec-analyze` o citavam: quem seguia o roteiro à letra nunca zerava a conta. A lacuna passa a ser o marcador com as aspas do lugar de preencher, o que vale também para a cópia de quem já instalou, que o `atualizar` não troca.
+- **E6. O roteiro confere o que o instalador confere** (4a4685b e c6ba25c). Três linhas do `COMO-REPLICAR.md` mandavam deixar tudo fora do git, contra o Recomendado, e procuravam só um dos marcadores. A conferência passa a ser o `--simular`, a mesma conta que decide o "Pronto".
+- **E7. O aviso de conversa grande espera a instalação e só cita plano que existe** (5dc6ac5, a3c8ca7 e e29e03d). A regra "a instalação está pela metade" mora numa peça só, `.claude/estado_projeto.py`, usada pelos dois avisos de custo; no OpenCode, o `aviso-cache` tem a mesma regra.
+- **E8. A tabela de preço sai da instalação e da atualização** (641d3c0). Ela depende de uma página da internet, e a conta do assistente nunca zeraria numa rede que não a alcança. O `aviso-consumo` já a escreve na primeira conversa depois da instalação.
+- **E9. O `--simular` separa o que é do agente do que é do dev** (1ab4ac2), pela mesma regra que conta o fim.
+- **E10. A atualização tira do OpenCode a lacuna de modelo da 1.6.2** (ece6ab4, 1b137fa, aab3ae7 e 84ed4e1). Com o marcador, o OpenCode responde erro 500. Muda só a linha do modelo, grava de forma atômica e nunca toca no modelo que a pessoa escreveu.
+- **E11. As frases do fim dizem o que aconteceu** (e9c6204, 96d706d, 27dd0a2 e c05f049): sem "nada pendente" abaixo de aviso, sem "traz de volta" para peça nova, e o resumo de um projeto já instalado conta só o que falta.
+- **E12. Os 29 avisos da abertura do Claude Code saem** (b4aa54d). O Claude Code ignora a regra `Write(...)` do `deny` e avisa uma a uma; a `Edit(...)` ao lado já protege. Quem já instalou lê o que apagar.
+- **E13. A conversa da instalação fica sem aviso de custo até o fim** (09fd642 e 05ef185), porque a `spec/produto.md` nasce no meio dela. Só a frase inteira do instalador cala os avisos.
+- **E14. O passo final guarda no git também a `spec/`** (4d80acc, 2d00529 e bd966da), quando a escolha foi essa. O comando leva só o que a tela mostrou: nem o que a pessoa já tinha separado para o commit, nem segredo, log ou backup, nem repositório dentro da pasta.
+- **E15. A tela diz como escolher "Yes"** (c84b050) na pergunta de confiança do Claude Code, que abre com o cursor em "No, exit".
+- **E16. A conferência da trava leva segundos e é feita na própria conversa** (4ba36f1, 013baef e 41de1a2). O roteiro mandava rodar todos os harnesses, e a pessoa esperava mais de sete minutos. Agora o assistente tenta um comando que a trava tem de barrar: se ela estiver desligada, o comando passa, e isso aparece. A bateria inteira já roda no CI do kit a cada versão.
+- **E17. A frase diz "do prumo", e a completa aponta um arquivo do projeto** (3b3d314 e 08b349e). O dono leu "continue a instalação" e perguntou se o agente não ficaria perdido; e, na completa, `caminho` parecia um campo que o dev tem de preencher. A curta vira "continue a instalação do prumo". A completa vira "Continue a instalação do prumo: leia .claude/skills/prumo/SKILL.md e siga.", que cabe numa linha. O comando `caminho` sai das tabelas do README e do site, porque quem o usa é o assistente; o nome dele fica, porque a skill chama a versão do kit gravada no projeto, e a 1.6.2 só conhece esse. As duas só saem com a skill no projeto; sem ela (o `--simular` num projeto novo, por exemplo), a tela manda rodar o `instalar`. E a skill continua a atualização pelo kit mais novo, porque o `kit.json` diz a versão antiga enquanto há peça pendente.
+- **E18. O assistente abre com o `PWD` do projeto** (f3f1459). Com `--projeto` apontando para outra pasta, o OpenCode abria a pasta em que o comando foi rodado, e a lista de modelos vinha dela. O ambiente do assistente só perde o que o npx pôs: o `NPM_TOKEN` da pessoa fica. Achado na prova com o OpenCode real.
+
 ## Rollback
 
 - Cada tarefa tem o seu commit e se reverte sozinha, na ordem inversa. Reverter a T-2703 devolve a lista e a frase longa; a skill pode ficar, porque só age quando chamada.
@@ -326,6 +345,14 @@ Nenhum caso até agora.
 - Prova real (Fecho, item 3), 1ª rodada, no da57ad3, com o kit instalado pelo pacote, o Claude Code 2.1.322 e o OpenCode 1.19.5: seis casos de seis. Nos dois assistentes, o Enter abriu com a frase, a skill achou o kit e leu o roteiro, e a volta disse que ele fechou antes de terminar; o ambiente chegou sem `npm_*` nem `INIT_CWD`, e o terminal voltou igual. O assistente travado voltou com o Ctrl+C, com a frase já na tela. No editor não houve pergunta; sem nenhum dos dois saiu a frase completa; e o servidor que o OpenCode usa no navegador respondeu 200 sem modelo no pedido. Custo: US$ 0,27.
 - Portão no 77f22fe, com o conserto do CI e a Emenda 1: `testar: 145 harnesses verdes em 626s`, saída 0, com a prova real rodando na mesma máquina.
 
+- Prova real, 2ª rodada (instalação até o fim, Claude Code 2.1.355 com o Sonnet, no 77f22fe): **não chegou ao fim**. Parei pelo teto de gasto: uns 23 min úteis num projeto de 4 arquivos, 163 mil tokens de contexto, 7 subagentes e US$ 2,87. Ela mostrou os itens E5 a E9 da Emenda 2.
+- Prova real, 3ª rodada (a mesma instalação retomada quase no fim, pelo pacote do c6ba25c): **"Pronto: a instalação terminou."** depois do `/exit`, com o commit do `.gitignore` como único passo do dev. 9 min 41 s, 18 chamadas, 122 mil tokens de contexto, US$ 0,78. Ela mostrou os itens E12 a E16.
+- Prova da atualização, da 1.6.2 do npm para o pacote do c6ba25c, num projeto com HOME isolado: diagnóstico com saída 1, `--aplicar` com 0 (57 peças, 5 aposentadas), segunda rodada em dia; `src`, `README.md` e `package.json` iguais; os dois avisos rodam sem erro; o `remover` não deixa nada em `.claude/`. Ela mostrou os itens E10 e E11.
+- Gasto das provas reais com o Claude: US$ 0,27, US$ 2,87 e US$ 0,78, ao todo US$ 3,92 (o dono aprovou US$ 3 e depois mais US$ 1).
+- CI no 1bffa25 (rodada 51108828643): Ubuntu 22.04 e 24.04 verdes. O macOS não rodou, nas duas tentativas: "The job was not acquired by Runner", falta de máquina no GitHub.
+- Prova real, 4ª rodada (só a frase nova, com o Haiku, pelo pacote do E17, parando quando o assistente abre o roteiro): **três casos de três**. O Claude Code com a curta, em 10 s; o Claude Code sem a ferramenta de skill, com a completa, em 13 s; e o OpenCode 1.19.5 com a curta, em 16 s, até pedir a leitura do roteiro, que o modo sem tela recusa sozinho. A primeira tentativa do OpenCode falhou por erro da bancada (o `PWD` de outra pasta), e mostrou a E18. Custo: US$ 0,01 no OpenCode, dito por ele, e menos de US$ 0,15 no Claude Code, estimado pelos tokens, porque a rodada para antes de ele dizer o custo (o dono aprovou US$ 0,30).
+- Portão do conjunto no 08b349e: `testar: 148 harnesses verdes em 494s`, saída 0. Portão da linha da 1.7.0 (`lancamento/1.7.0`, no 7082bd0): `testar: 138 harnesses verdes em 461s`, saída 0, com o pacote em 4.957.917 bytes.
+
 ## Conferência
 
 Painel do plano, antes da aprovação (22/12/2026). O validador pede 2 juízes: coerência e execução, sobre o plano, e trava e segurança, sobre o diff da T-2700 depois da etapa 1.
@@ -345,3 +372,25 @@ Juiz de trava, sobre o diff da T-2700 (9536de4), depois da etapa 1 e antes da 2 
 - Ao dono: a NOTA 1. A D2 ainda diz que a skill dispensa a confirmação do `caminho` e da leitura da pasta do kit, e a `prova` da T-2700 cita "a permissão nova do OpenCode"; a entrega não tem nenhuma das duas. Resolvido em 22/12/2026: a sessão alinhou a D2 e a `prova` à entrega, pelo motivo de segurança, e avisou o dono.
 - LIMITE: o juiz não rodou o `tests/skill-prumo.test.py`, porque o modo automático negou o comando de clone na pasta temporária. O teste roda no portão.
 - Fechamento: não há, porque não houve BLOQUEIA.
+
+## Conferência da emenda 2
+
+Cinco juízes, um por lente (22/12/2026): quatro do degrau forte (opus), sobre o que o médio escreveu, e um do médio (sonnet), sobre o que o forte escreveu. Os achados e os consertos entraram antes do portão final.
+
+- regressão e promessa cumprida (E5 a E9) · opus · 0 BLOQUEIA, 0 CORRIGE, 4 NOTA
+- Aceitos: as quatro, no e29e03d. A peça comum que falta não derruba mais o aviso, a frase do plano não cita pasta, e dois textos.
+- o arquivo da pessoa e a frase verdadeira (E10 e E11) · opus · 1 BLOQUEIA, 4 CORRIGE, 3 NOTA
+- Aceitos: os oito, no 1b137fa, no aab3ae7 e no 84ed4e1. O BLOQUEIA: com um escape solto no JSON, a gravação deixava o `opencode.json` da pessoa com 0 bytes; agora ela é atômica e muda só a linha do modelo.
+- Fechamento: opus · fecharam o BLOQUEIA, três CORRIGE e as NOTAS do marcador; sobraram dois CORRIGE de frase que podia ser falsa ("nada sobrescrito" num projeto já instalado e "nenhuma peça do kit foi trocada" depois do `instalar`), corrigidos no 27dd0a2 com prova.
+- Rebatidos: a NOTA da chave repetida no `opencode.json`, que some quando o arquivo é regravado inteiro: o OpenCode já lê só a última, e é ela que fica.
+- a pessoa faz o que a tela manda, e a proteção não diminui (E12 a E16) · opus · 0 BLOQUEIA, 4 CORRIGE, 2 NOTA
+- E12 e E15 sem achado: a lista da trava é a mesma antes e depois (84 chamadas, 0 diferenças).
+- Aceitos: os seis, no 41de1a2, no 2d00529 e no 05ef185. O commit sugerido levava o que a pessoa já tinha separado e podia levar segredo, log e backup da pasta escolhida; a conferência rápida dava "ok" com a trava desligada; e a leitura do primeiro pedido ficava lenta num texto com muitas marcas.
+- Fechamento: opus · fecharam os seis, com o comando sugerido colado em cinco projetos descartáveis; as duas frases do 27dd0a2 são verdadeiras em todos os pontos em que aparecem. 2 NOTA: a conta das peças trocadas não incluía a migrada (aceita no c05f049, com prova); e a frase com a pasta do kit seguida de outro pedido, na mesma linha, ainda cala os avisos de custo, e fica como limite, porque caminho com espaço é válido.
+- a frase leva ao roteiro, e nada ficou dizendo a frase velha (E17) · opus · 0 BLOQUEIA, 4 CORRIGE, 2 NOTA
+- Aceitos: os quatro CORRIGE e a NOTA da versão velha, no 08b349e. A frase saía em quatro usos em que a skill ainda não estava no projeto, e o `COMO-REPLICAR.md` citava uma frase que não existe. A NOTA da frase do clone seguida de outro pedido já era limite declarado.
+- Fechamento: opus · fecharam os quatro, em 16 rodadas de 16 (com e sem assistente, no terminal e em pipe), e rodar o `instalar` resolve sem laço. 3 NOTA: a tela passa a dizer "na pasta do projeto" e a linha longa quebrou (aceitas, no 08b349e); em pipe e sem os assistentes escolhidos, o `instalar` sugerido ainda pede o `--runtimes`, e fica assim, porque ele diz o que falta.
+- o assistente abre na pasta do projeto (E18 e o teto do pacote) · sonnet · 0 BLOQUEIA, 3 CORRIGE, 1 NOTA
+- Aceitos: os três, no f3f1459 e no 4115edf. A lista de modelos do OpenCode saía da pasta do comando, o ambiente perdia o `NPM_TOKEN` da pessoa, e o comentário do teto contava errado.
+- Fechamento: sonnet · fecharam os três; sete erros de flag dão a mesma saída e o mesmo código de antes.
+- Ao dono: nenhum.
