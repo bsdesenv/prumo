@@ -67,7 +67,7 @@ PREF_AMBIENTE = r"(?:npx @bsdesenv/prumo@\S+ ambiente|python3 \S*ambiente\.py)"
 # tipo: (começo do título, o comando de cada linha que ele traz). O comando é a linha inteira.
 TIPOS = {
     "commit": (r"Guardar no git a mudança do \.gitignore",
-               [r'git add \.gitignore && git commit -m "chore: ignora material de IA"']),
+               [r'git add \.gitignore && git commit -m "chore: ignora material de IA" -- .gitignore']),
     "onde": (r"Escolher onde fica o ambiente de IA", [PREF_INSTALAR]),
     "trava": (r"Ligar as travas de commit deste clone", [PREF_INSTALAR + r" --trava sim"]),
     "modelos": (r"Escolher os modelos que ficaram sem resposta \(([^)]+)\)", [PREF_INSTALAR]),
