@@ -34,13 +34,14 @@ for h in pre-commit commit-msg spec-acompanha pre-push frente-commit frente-trai
 done
 if [ -f "$hooks/pre-commit" ]; then
   # $1 = o unico caminho da VERSIONAR_APESAR; vazio deixa a lista sem elemento, que e o que o kit
-  # distribui. A NAO_VERSIONAR tem sempre o prefixo backend/.env e a pasta pasta-local/.
+  # distribui. A NAO_VERSIONAR tem sempre o prefixo backend/.env e as pastas pasta-local/ e .claude/.
   fixture_precommit() {
     awk -v apesar="$1" '
       /^NAO_VERSIONAR=\($/ {
         print "NAO_VERSIONAR=("
         print "  \"backend/.env\""
         print "  \"pasta-local/\""
+        print "  \".claude/\""
         print ")"
         pula = 1
         next
@@ -112,8 +113,8 @@ empurrar() {
 
 # --- pre-commit ---
 
-# A copia $hooks/pre-commit leva a config de fixture: NAO_VERSIONAR com o prefixo backend/.env e a
-# pasta pasta-local/, e VERSIONAR_APESAR com o backend/.env.example, que o prefixo barraria. A
+# A copia $hooks/pre-commit leva a config de fixture: NAO_VERSIONAR com o prefixo backend/.env e as
+# pastas pasta-local/ e .claude/, e VERSIONAR_APESAR com o backend/.env.example, que o prefixo barraria. A
 # $hooks/pre-commit-sem-apesar e a mesma com a VERSIONAR_APESAR sem elemento. Os nomes sao de
 # arquivo vazio: so o caminho conta.
 if [ -f "$hooks/pre-commit" ]; then
@@ -213,6 +214,52 @@ if [ -f "$hooks/pre-commit" ] && [ -f "$hooks/frente-commit" ]; then
   conferir "pre-commit mostra o que a frente-commit recusou" 0 $?
 else
   echo "pulado: casos do frente-commit (nao ha pre-commit e frente-commit ao lado do harness)"
+fi
+
+# --- pre-commit: o comando que a recusa ensina funciona, e a trava o deixa passar ---
+# O comando sai da propria mensagem do hook. O caminho comeca por ponto, que e onde a trava e mais
+# dura. Repo proprio, com um commit: sem HEAD, comando que depende dele falharia por outro motivo.
+if [ -f "$hooks/pre-commit" ]; then
+  en="$tmp/en"
+  mkdir -p "$en/.claude"
+  (
+    cd "$en" || exit 1
+    git init -q .
+    git config user.email harness@exemplo.invalid
+    git config user.name harness
+    git config commit.gpgsign false
+    git commit -q --no-verify --allow-empty -m base
+    : >comum.txt
+    : >.claude/nota.txt
+    git add -f comum.txt .claude/nota.txt
+  ) >/dev/null 2>&1
+  recusa() { (cd "$en" && sh "$hooks/pre-commit" >/dev/null 2>"$tmp/err"); }
+  recusa
+  conferir "pre-commit barra o proibido comecado por ponto junto de um arquivo comum" 1 $?
+  ensinado=$(sed -n 's/^  \(git .*<arquivo>.*\)$/\1/p' "$tmp/err" | sed 's|<arquivo>|.claude/nota.txt|')
+  [ -n "$ensinado" ]
+  # shellcheck disable=SC2319 # o codigo da condicao e o que se confere
+  conferir "pre-commit: a recusa ensina um comando git com <arquivo>" 0 $?
+  (cd "$en" && sh -c "$ensinado") >/dev/null 2>&1
+  conferir "pre-commit: o comando ensinado roda sem erro" 0 $?
+  [ "$(git -C "$en" diff --cached --name-only)" = comum.txt ]
+  # shellcheck disable=SC2319 # o codigo da condicao e o que se confere
+  conferir "pre-commit: o comando ensinado tira o proibido do stage e deixa o comum" 0 $?
+  recusa
+  conferir "pre-commit: depois do comando ensinado, o commit passa" 0 $?
+
+  # A trava do kit, no kit ou no projeto instalado. So com o OpenCode, nao ha o script.
+  trava="$orig/../claude/hooks/safety-net.sh"
+  [ -f "$trava" ] || trava="$raiz/.claude/hooks/safety-net.sh"
+  if [ -f "$trava" ]; then
+    python3 -c 'import json, sys; print(json.dumps({"tool_name": "Bash", "tool_input": {"command": sys.argv[1]}}))' "$ensinado" |
+      (cd "$en" && SAFETY_NET_LOG="$tmp/safety-net.log" bash "$trava") >/dev/null 2>&1
+    conferir "pre-commit: a trava deixa passar o comando ensinado" 0 $?
+  else
+    echo "pulado: o comando ensinado contra a trava (nao ha safety-net.sh no kit nem em .claude/hooks/)"
+  fi
+else
+  echo "pulado: casos do comando ensinado (nao ha pre-commit ao lado do harness)"
 fi
 
 # --- pre-commit com a escolha de versionar (spec/_fontes/kit.json, git.versionar) ---
