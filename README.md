@@ -103,8 +103,8 @@ Há também o **Personalizado**, que escolhe grupo por grupo. O que cada escolha
 
 **2.** Aperte Enter. No fim, o instalador pergunta se deve abrir o assistente, e o Enter abre o
 Claude Code ou o OpenCode na pasta do projeto, já com o pedido escrito. Se o Claude Code perguntar se
-você confia na pasta, escolha "Yes". Quando você fecha o assistente, o instalador confere e diz se a
-instalação terminou.
+você confia na pasta, desça até "Yes" com a seta e dê Enter. Quando você fecha o assistente, o
+instalador confere e diz se a instalação terminou.
 
 - **No terminal do VS Code ou do Cursor, com a extensão do Claude Code:** o instalador não pergunta.
   Abra uma conversa nova pelo ícone do Claude Code e escreva `continue a instalação`.

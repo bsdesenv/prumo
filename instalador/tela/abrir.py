@@ -21,7 +21,7 @@ except ImportError:  # sem termios o seletor não abre, e nada daqui roda
 
 NOMES = {"claude": "Claude Code", "opencode": "OpenCode"}
 PERGUNTA = "Falta o assistente ler o seu projeto e terminar a instalação. Abrir agora?"
-CONFIA = 'Se o Claude Code perguntar se você confia na pasta, escolha "Yes".'
+CONFIA = 'Se o Claude Code perguntar se você confia na pasta, desça até "Yes" com a seta e dê Enter.'
 LEITURA = "Se ele pedir para ler a pasta do kit, fora do projeto, pode aceitar."
 ABRA_O_SEU = "Abra o seu assistente nesta pasta e cole:"
 DEPOIS = "depois"

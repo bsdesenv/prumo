@@ -145,7 +145,8 @@ pergunta = visivel.rfind("◆")
 aberta = visivel[pergunta:]
 conferir("o bloco do instalador termina na pergunta do fim, aberta, com as duas opções e o aviso do Yes",
          aberta.startswith("◆  Falta o assistente") and "❯ Abrir o Claude Code" in aberta
-         and "Eu abro depois" in aberta and 'escolha "Yes"' in " ".join(aberta.replace("│", " ").split()))
+         and "Eu abro depois" in aberta
+         and 'desça até "Yes" com a seta e dê Enter.' in " ".join(aberta.replace("│", " ").split()))
 conferir("depois da pergunta nada aparece: nenhum assistente foi aberto na captura", "Abrindo" not in visivel)
 conferir("nada é cortado do bloco do instalador",
          bool(visivel) and not any(l.strip(" │") == "…" for l in visivel.split("\n")))

@@ -318,7 +318,8 @@ def um_assistente():
                  bool(abertos) and abertos[0]["cwd"] == c.proj and "FICA" in env and "INIT_CWD" not in env
                  and not [k for k in env if k.lower().startswith("npm_")], str(env))
         conferir(nome + " (%s): o aviso do Yes só com o Claude Code" % runtime,
-                 ('escolha "Yes"' in t) == (runtime == "claude"), t)
+                 ('se você confia na pasta, desça até "Yes" com a seta e dê Enter.'
+                  in " ".join(p for p in t.split() if p != "│")) == (runtime == "claude"), t)
         conferir(nome + " (%s): o aviso da leitura da pasta do kit, nos dois" % runtime,
                  "Se ele pedir para ler a pasta do kit, fora do projeto, pode aceitar." in " ".join(t.split()), t)
         conferir(nome + " (%s): código 0 e terminal como antes" % runtime, fim_limpo(c, t) and terminal_igual(c), t)
