@@ -23,6 +23,7 @@ NOMES = {"claude": "Claude Code", "opencode": "OpenCode"}
 PERGUNTA = "Falta o assistente ler o seu projeto e terminar a instalação. Abrir agora?"
 CONFIA = 'Se o Claude Code perguntar se você confia na pasta, escolha "Yes".'
 LEITURA = "Se ele pedir para ler a pasta do kit, fora do projeto, pode aceitar."
+ABRA_O_SEU = "Abra o seu assistente nesta pasta e cole:"
 DEPOIS = "depois"
 CONFERINDO = "Conferindo se o assistente responde…"
 PRONTO = "Pronto: a instalação terminou."
@@ -106,9 +107,9 @@ def _sem_editor(lista_de_hoje, escolhidos, proj, conferir):
     elif avisos:  # só o OpenCode 2.x: os outros escolhidos não estão na máquina
         faltam = _nao_achei(assistentes.nao_achados(escolhidos))
         fim.imprimir_fim(*lista_de_hoje, avisos=faltam + avisos,
-                         chamada="Abra o seu assistente nesta pasta e cole:", completa=True)
+                         chamada=ABRA_O_SEU, completa=True)
     else:
-        fim.imprimir_fim(*lista_de_hoje, avisos=_nao_achei(escolhidos), completa=True)
+        fim.imprimir_fim(*lista_de_hoje, avisos=_nao_achei(escolhidos), chamada=ABRA_O_SEU, completa=True)
 
 
 def _nao_achei(runtimes):
