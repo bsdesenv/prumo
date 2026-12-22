@@ -80,6 +80,9 @@ def _perguntar_versao(caminho):
         except subprocess.TimeoutExpired:
             _matar_grupo(p)
             return None
+        except BaseException:  # o Ctrl+C na espera não deixa o processo para trás
+            _matar_grupo(p)
+            raise
         saida.seek(0)
         texto = saida.read().decode("utf-8", "replace").strip()
     return texto if codigo == 0 else None

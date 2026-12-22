@@ -180,7 +180,7 @@ with tempfile.TemporaryDirectory() as t:
                  for d in (AGENTE, FONTE))
              and all(linha(saida, "voltou", d) == PORQUE for d in (AGENTE, FONTE)), "rc=%d\n%s" % (rc, saida))
     conferir("instancia de lacuna: volta e e listada para a IA preencher; a sem lacuna, nao",
-             "1 arquivo(s) que voltaram têm lacunas para a IA preencher" in saida and "Continue a atualização" in saida,
+             "1 arquivo(s) que voltaram têm lacunas para a IA preencher" in saida and "\n  continue a atualização" in saida,
              saida)
     conferir("instancia que voltou: a saida fecha em 0 e o diagnostico seguinte nao acha falta",
              rc == 0 and rodar(env, proj)[0] == 0, "rc=%d" % rc)

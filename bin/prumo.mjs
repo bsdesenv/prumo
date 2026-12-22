@@ -189,15 +189,23 @@ function principal(argv) {
   }
   // Lista de argumentos e sem shell: argumento com espaço ou $(...) chega ao motor literal.
   // A versão do Node vai ao motor para a verificação do terminal mostrar o que a máquina tem.
+  // O instalar abre o assistente no mesmo grupo de processos, e um Ctrl+C antes de ele entrar em modo cru
+  // chega a todos. Sem tratador o node morre, o shell volta, e a mensagem do instalar sai depois do prompt.
+  const instalando = comando === "instalar"
+  const esperaOMotor = () => {}
+  if (instalando) process.on("SIGINT", esperaOMotor)
   const r = spawnSync("python3", ["-E", "-s", join(KIT, `${comando}.py`), ...resto], {
     stdio: "inherit",
     env: { ...process.env, PRUMO_NODE: process.version },
   })
+  process.removeListener("SIGINT", esperaOMotor)
   if (r.error) {
     process.stderr.write(`prumo: não consegui rodar o python3: ${r.error.message}\n`)
     return 1
   }
-  // Sinal (o processo morreu) sai como 1: o código de saída nunca fica nulo.
+  // Sinal (o processo morreu) sai como 1: o código de saída nunca fica nulo. No instalar, o Ctrl+C sai como 130,
+  // o código que o shell dava quando o node morria junto.
+  if (instalando && r.signal === "SIGINT") return 130
   return r.status === null ? 1 : r.status
 }
 

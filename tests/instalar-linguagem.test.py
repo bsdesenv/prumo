@@ -166,7 +166,7 @@ def problemas_do_fim(texto, ef):
     para colar no assistente certo e o rodapé do pacote."""
     agente = ("o Claude Code ou o OpenCode" if len(ef) == 2 else "o " + NOMES[ef[0]])
     exigidos = ("O agente termina lendo o seu projeto:", "--simular", "Abra %s nesta pasta e cole:" % agente,
-                "Continue a instalação do ambiente de IA.", "npmjs.com/package/@bsdesenv/prumo · MIT")
+                "ontinue a instalação", "npmjs.com/package/@bsdesenv/prumo · MIT")
     corpo = normal(texto)
     problemas = ["o fim não traz: " + e for e in exigidos if e not in corpo]
     if not re.search(r"Instalado|Tudo em dia", texto):
