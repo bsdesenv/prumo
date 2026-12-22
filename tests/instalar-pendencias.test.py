@@ -316,6 +316,56 @@ escrever(os.path.join(PROJ, "spec/_fontes/verificar-inventario.sh"),
          copia_do_projeto("pecas/scripts/verificar-inventario.sh", INV["lacunas"]))
 conferir("lacuna da skill preenchida: as duas copias somem da lista", deduzir(SO_BASE, manifesto=SO) == [])
 
+# O roteiro manda preencher so o lugar da lacuna: as duas entradas do settings.json e os comandos das
+# checagens do spec-analyze. Citado fora dali, o marcador fica na copia, e o instalador nunca diz que terminou.
+def da_peca(origem):
+    return next(i for i in REAL["instancias"] if i["origem"] == origem)
+
+
+def cobradas(inst, texto):
+    novo()
+    escrever(os.path.join(PROJ, inst["destino"]), texto)
+    return deduzir(manifesto={"pecas": [], "instancias": [inst], "opcionais": {}})
+
+
+SET = da_peca("pecas/claude/settings.json")
+conferir("settings.json como veio: uma pendencia de lacuna", len(com(cobradas(SET, lido(SET["origem"])), "agente")) == 1)
+trocado = (lido(SET["origem"]).replace('"__FRONT_BUILD_DIRS__"', '"Read(dist/**)"')
+           .replace('"__COMANDOS_DE_VERIFICACAO__"', '"Bash(make test:*)"'))
+r = cobradas(SET, trocado)
+conferir("settings.json com so as duas entradas trocadas: a pendencia some" + (f" ({r[0]['onde']})" if r else ""), r == [])
+
+AN = da_peca("pecas/spec/analyze/SKILL.md")
+
+
+def preencher_bloco(achado):
+    bloco = achado.group(0)
+    for lacuna in AN["lacunas"]:
+        bloco = bloco.replace(lacuna, "preenchido")
+    return bloco
+
+
+r = cobradas(AN, re.sub(r"(?ms)^```bash$.*?^```$", preencher_bloco, lido(AN["origem"])))
+conferir("spec-analyze com so os comandos preenchidos: a pendencia some" + (f" ({r[0]['onde']})" if r else ""), r == [])
+
+
+def comentarios(rel):
+    """O texto de toda chave _comentario* do JSON, em qualquer nivel."""
+    vistos = []
+
+    def guardar(pares):
+        vistos.extend(json.dumps(v, ensure_ascii=False) for k, v in pares if k.startswith("_comentario"))
+        return dict(pares)
+    json.loads(lido(rel), object_pairs_hook=guardar)
+    return vistos
+
+
+JSONS = [i for i in REAL["pecas"] + REAL["instancias"] if i["origem"].endswith(".json") and i.get("lacunas")]
+conferir("ha JSON com lacuna e com _comentario para olhar", any(comentarios(i["origem"]) for i in JSONS))
+citados = [f"{i['origem']}: {m}" for i in JSONS for m in i["lacunas"] if any(m in c for c in comentarios(i["origem"]))]
+conferir("nenhum _comentario de peca JSON cita marcador da propria peca" + (f" ({citados})" if citados else ""),
+         not citados)
+
 # lacunas_aposentadas: o marcador que uma versao velha instalou e nunca foi preenchido. O manifesto aqui
 # e o real: o dado mora na chave dele, e o codigo so le a chave.
 MARCADOR = "<CAMINHO_ABSOLUTO_ARTISAN>"
