@@ -415,11 +415,16 @@ conferir("fora da raiz: nada escrito", not os.path.exists(os.path.join(sub, ".gi
 
 # A instalação terminada (spec/produto.md): o que foi escolhido para o git e ainda não está nele pede um
 # comando só, e o comando colado num terminal passa pelas travas do kit.
-ANTIGO = 'git add .gitignore && git commit -m "chore: ignora material de IA"'
-NOVO = ' && git commit -m "chore: ambiente de IA"'
+ANTIGO = 'git add .gitignore && git commit -m "chore: ignora material de IA" -- .gitignore'
 
 
-def terminado(escolha, produto=True):
+def novo(alvos):
+    """O comando de guardar: o git add e o commit com os mesmos caminhos."""
+    return 'git add %s && git commit -m "chore: ambiente de IA" -- %s' % (alvos, alvos)
+
+
+
+def terminado(escolha, produto=True, inicio=True):
     """Um projeto com o material do kit escrito, a escolha no kit.json e as travas de commit ligadas."""
     p = repo()
     for rel in ("app.py", "spec/convencoes.md", "docs/LEIA.md", "CLAUDE.md", ".claude/settings.json",
@@ -433,7 +438,8 @@ def terminado(escolha, produto=True):
         os.chmod(os.path.join(p, HP, nome), 0o755)
     g(p, "config", "core.hooksPath", HP)
     g(p, "add", "app.py")
-    g(p, "commit", "-qm", "chore: inicio")
+    if inicio:
+        g(p, "commit", "-qm", "chore: inicio")
     return p
 
 
@@ -457,7 +463,7 @@ conferir("guardar: antes de a instalação terminar, só o .gitignore, como semp
 escrever(p, "spec/produto.md", "# Produto\n")
 pedidos = commits(p, **RECOMENDADO)
 conferir("guardar: terminada, um comando só leva o .gitignore e a spec/",
-         pedidos == ["git add .gitignore spec" + NOVO])
+         pedidos == [novo(".gitignore spec")])
 ok, no_git = colar(p, pedidos[0])
 conferir("guardar: o comando passa pelas travas, e a spec/ entra no git sem o resto",
          ok and "spec/produto.md" in no_git and ".gitignore" in no_git
@@ -472,7 +478,7 @@ escrever(p, ".gitignore", "docs/\n")
 g(p, "add", ".gitignore")
 g(p, "commit", "-qm", "chore: ignore")
 pedidos = commits(p, **RECOMENDADO)
-conferir("guardar: com o .gitignore já no git, o comando leva só a spec/", pedidos == ["git add spec" + NOVO])
+conferir("guardar: com o .gitignore já no git, o comando leva só a spec/", pedidos == [novo("spec")])
 ok, no_git = colar(p, pedidos[0])
 conferir("guardar: e passa", ok and "spec/produto.md" in no_git and commits(p, **RECOMENDADO) == [])
 
@@ -484,7 +490,8 @@ escrever(p, "spec/pasta d'agua  dois/.DS_Store", "x\n")
 escrever(p, "spec/pasta d'agua  dois/nota.md", "x\n")
 pedidos = commits(p, destinos=JUNTO["destinos"])
 conferir("guardar: todo grupo que vai com o projeto entra no comando",
-         len(pedidos) == 1 and pedidos[0].startswith("git add spec .claude CLAUDE.md ") and pedidos[0].endswith(NOVO))
+         len(pedidos) == 1 and pedidos[0].startswith("git add spec .claude CLAUDE.md ")
+         and ' && git commit -m "chore: ambiente de IA" -- spec .claude CLAUDE.md ' in pedidos[0])
 ok, no_git = colar(p, pedidos[0])
 conferir("guardar: nome com espaço e aspas não quebra o comando, e o que é desta máquina fica fora",
          ok and "spec/pasta d'agua  dois/nota.md" in no_git and ".claude/settings.json" in no_git
@@ -495,7 +502,7 @@ SO_SPEC = dict(exec_acoes.D.ATALHOS["spec"])
 p = terminado({"destinos": SO_SPEC, **exec_acoes.git_dos_destinos(SO_SPEC)["_somar"],
                "fora": exec_acoes.git_dos_destinos(SO_SPEC)["fora"]})
 pedidos = commits(p, destinos=SO_SPEC)
-conferir("guardar: a spec junto e o resto na máquina pede só a spec/", pedidos == ["git add spec" + NOVO])
+conferir("guardar: a spec junto e o resto na máquina pede só a spec/", pedidos == [novo("spec")])
 ok, no_git = colar(p, pedidos[0])
 conferir("guardar: e passa, sem o resto", ok and "spec/produto.md" in no_git and "CLAUDE.md" not in no_git)
 
@@ -505,7 +512,95 @@ conferir("guardar: tudo só nesta máquina não pede nada", commits(p, destinos=
 
 p = terminado({"ignorar": "maquina", "versionar": "docs"})
 conferir("guardar: versionar docs pede o .gitignore só quando ele muda, e a docs/",
-         commits(p, ignorar="maquina", versionar="docs") == ["git add docs" + NOVO])
+         commits(p, ignorar="maquina", versionar="docs") == [novo("docs")])
+
+
+def no_commit(p):
+    return set(g(p, "show", "--name-only", "--format=", "HEAD").splitlines())
+
+
+def no_indice(p):
+    return set(g(p, "diff", "--cached", "--name-only").splitlines())
+
+
+MODOS = (("recomendado", RECOMENDADO, RECOMENDADO), ("junto", JUNTO, {"destinos": JUNTO["destinos"]}))
+
+# o que a pessoa já tinha no índice fica lá, e fora do commit
+for modo, escolha, kw, produto in [m + (True,) for m in MODOS] + [MODOS[0] + (False,)]:
+    p = terminado(escolha, produto=produto)
+    escrever(p, "meio-pronto.py", "x\n")
+    g(p, "add", "meio-pronto.py")
+    ok, _ = colar(p, commits(p, **kw)[0])
+    conferir(f"guardar ({modo}, terminada={produto}): o arquivo em stage continua em stage e fora do commit",
+             ok and "meio-pronto.py" not in no_commit(p) and no_indice(p) == {"meio-pronto.py"})
+
+# o arquivo intocável, o backup e o repositório embutido ficam fora, pelo padrão e não pelo nome
+SEGREDOS = ("spec/.env", "spec/x.log", "spec/kit.bak", "spec/nota~", "spec/a b/.env.local")
+DO_CLAUDE = (".claude/.env", ".claude/x.log")
+DEPOIS = ("spec/sub/outro.log", "spec/sub/outro.bak", "spec/sub/.env")  # nascem entre a tela e o colar
+
+
+def embutido(p, rel):
+    d = os.path.join(p, rel)
+    os.makedirs(d)
+    g(d, "init", "-q")
+    escrever(d, "a.txt", "x\n")
+    g(d, "add", "a.txt")
+    g(d, "commit", "-qm", "chore: a")
+
+
+def barrado(nome):
+    base = os.path.basename(nome)
+    return (nome.endswith((".log", ".bak", "~", "settings.local.json")) or base.startswith(".env")
+            or base in ("tarefa", "rep"))
+
+
+for modo, escolha, kw in MODOS:
+    p = terminado(escolha)
+    for rel in SEGREDOS + DO_CLAUDE:
+        escrever(p, rel, "x\n")
+    escrever(p, "spec/pasta d'agua  dois/nota.md", "x\n")
+    embutido(p, ".claude/worktrees/tarefa")
+    embutido(p, "spec/pasta d'agua  dois/rep")
+    pedidos = commits(p, **kw)
+    for rel in DEPOIS:
+        escrever(p, rel, "x\n")
+    ok, no_git = colar(p, pedidos[0])
+    conferir(f"guardar ({modo}): segredo, log, backup e repositório embutido ficam fora, e o resto entra",
+             ok and not [n for n in no_git if barrado(n)] and "spec/pasta d'agua  dois/nota.md" in no_git
+             and "spec/convencoes.md" in no_git and (".claude/settings.json" in no_git) == (modo == "junto"))
+    conferir(f"guardar ({modo}): o padrão sai uma vez no add e uma no commit, sem o nome de cada arquivo",
+             pedidos[0].count(":(exclude,glob)**/*.log") == 2 and "x.log" not in pedidos[0])
+    conferir(f"guardar ({modo}): e a rodada seguinte não pede mais nada", commits(p, **kw) == [])
+
+# tirando o que fica fora, nada sobra
+p = repo()
+for rel in ("spec/produto.md", "spec/.env", "spec/x.log", "spec/y.bak"):
+    escrever(p, rel, "x\n")
+escrever(p, ".git/info/exclude", "spec/produto.md\n")
+conferir("guardar: tirando o que fica fora, nada sobra, e só o .gitignore é pedido", commits(p, **RECOMENDADO) == [ANTIGO])
+
+# o commit que falhou deixa tudo no índice: quem decide é o HEAD
+for quando, com_commit in (("com commit", True), ("sem commit nenhum", False)):
+    for modo, escolha, kw in MODOS:
+        p = terminado(escolha, inicio=com_commit)
+        escrever(p, "spec/x.log", "x\n")
+        primeiro = commits(p, **kw)[0]
+        sem_nome = dict(os.environ, GIT_AUTHOR_NAME="", GIT_COMMITTER_NAME="")
+        falhou = subprocess.run(["sh", "-c", primeiro], cwd=p, capture_output=True, env=sem_nome).returncode != 0
+        conferir(f"guardar ({modo}, {quando}): o commit que falhou deixa o passo na rodada seguinte",
+                 falhou and "spec/produto.md" in no_indice(p) and commits(p, **kw) == [primeiro])
+        ok, no_git = colar(p, primeiro)
+        conferir(f"guardar ({modo}, {quando}): e o comando colado de novo passa",
+                 ok and "spec/produto.md" in no_git and "spec/x.log" not in no_git and commits(p, **kw) == [])
+
+# a regra que o projeto somou ao deny dele vale junto com a do kit
+p = terminado(RECOMENDADO)
+escrever(p, ".claude/settings.json", json.dumps({"permissions": {"deny": ["Read(**/*.pfx)", "Read(~/x)"]}}))
+escrever(p, "spec/cert.pfx", "x\n")
+ok, no_git = colar(p, commits(p, **RECOMENDADO)[0])
+conferir("guardar: a regra do deny do projeto também vale", ok and "spec/cert.pfx" not in no_git
+         and "spec/produto.md" in no_git)
 
 print()
 print(f"{len(falhas)} falha(s)" if falhas else "tudo ok")

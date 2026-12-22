@@ -114,7 +114,7 @@ def ler_kit_json(proj):
 def git(proj, *args):
     """Roda git no projeto. Sem git instalado, devolve (1, "")."""
     try:
-        r = subprocess.run(["git", "-C", proj, *args], capture_output=True, text=True)
+        r = subprocess.run(["git", "-C", proj, *args], capture_output=True, text=True, errors="replace")
     except OSError:
         return 1, ""
     return r.returncode, r.stdout.strip()

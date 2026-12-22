@@ -13,9 +13,11 @@ Pendência: {"categoria", "onde", "texto"}; categoria "git" no ignorar e "trava"
 Sem resposta não há ação: a pendência mostra o que seria escrito e o comando para responder.
 """
 import os
+import re
 import shlex
 
 from instalador import destinos as D
+from instalador.borda.settings import ler_settings
 from instalador.respostas import IGNORAR, VERSIONAR, hooks_proprios, ler_kit_json
 from instalador.respostas import git as _git
 
@@ -146,28 +148,58 @@ def _sai(proj, antes, desejados):
             if c not in desejados.get(arquivo, []) and c in _linhas_exatas(proj, arquivo)]
 
 
-def _guardar(proj, escolhidos, gitignore):
+def _intocaveis(kit, proj):
+    """Os padrões de arquivo intocável, na forma do pathspec glob do git: as regras Read(...) do deny do
+    settings.json do kit e as que o projeto somou ao dele. A de fora da raiz (//x, ~/x) não vale aqui."""
+    padroes = []
+    for caminho in (os.path.join(kit, "pecas", "claude", "settings.json"),
+                    os.path.join(proj, ".claude", "settings.json")):
+        permissoes = (ler_settings(caminho) or {}).get("permissions")
+        regras = permissoes.get("deny") if isinstance(permissoes, dict) else None
+        for regra in regras if isinstance(regras, list) else []:
+            achou = re.fullmatch(r"Read\((?!//|~)/?(.+)\)", str(regra))
+            if achou and achou.group(1) not in padroes:
+                padroes.append(achou.group(1))
+    return padroes
+
+
+def _no_git_add(proj, pathspec):
+    """O que um git add do pathspec deixaria para o commit: o que está no índice e o que ainda não está, sem o
+    ignorado. O repositório embutido vem como a pasta, com a barra no fim."""
+    _, saida = _git(proj, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", pathspec)
+    return {n for n in saida.split("\0") if n}
+
+
+def _guardar(proj, kit, escolhidos, gitignore):
     """A pendência que pede para guardar no git o que foi escolhido para ele, ou None. Só com a instalação
-    terminada, e só o que ainda não tem arquivo versionado e tem o que guardar. gitignore: a mudança dele vai no
-    mesmo comando. O que é só desta máquina (D.SEMPRE_NA_MAQUINA) fica fora do git add."""
+    terminada, e só o que ainda não tem nada no HEAD. gitignore: a mudança dele vai no mesmo comando. Ficam fora
+    o arquivo intocável, o que é só desta máquina e o repositório embutido, pelo padrão e não pelo nome: vale
+    também para o que nascer antes de o comando ser colado. O commit repete os caminhos, para não levar o que a
+    pessoa já tinha no índice."""
     if not os.path.exists(os.path.join(proj, PRODUTO)):
         return None
-    caminhos, pessoais = [], []
+    novos = {}
     for c in escolhidos:
-        code, versionados = _git(proj, "ls-files", "--", c)
-        if code != 0 or versionados:
-            continue
-        _, saida = _git(proj, "ls-files", "-z", "--others", "--exclude-standard", "--", c)
-        novos = [n for n in saida.split("\0") if n]
-        daqui = [n for n in novos if n in D.SEMPRE_NA_MAQUINA or os.path.basename(n) in D.ARTEFATOS_EXECUCAO]
-        if len(novos) > len(daqui):
-            caminhos.append(c)
-            pessoais += daqui
+        if not _git(proj, "ls-tree", "-r", "HEAD", "--", c)[1]:  # sem commit nenhum, o ls-tree não dá nada
+            novos[c] = _no_git_add(proj, c)
+    todos = set().union(*novos.values()) if novos else set()
+    if not todos:
+        return None
+    exclusoes = [(":(exclude,glob)" + p, _no_git_add(proj, ":(glob)" + p))
+                 for p in _intocaveis(kit, proj) + list(D.SEMPRE_NA_MAQUINA)]
+    exclusoes += [(":(exclude,literal)" + n.rstrip("/"), {n}) for n in sorted(todos) if n.endswith("/")]
+    excluidos = set().union(*(tira for _, tira in exclusoes))
+    caminhos = [c for c, achados in novos.items() if achados - excluidos]
     if not caminhos:
         return None
-    alvos = ([GITIGNORE] if gitignore else []) + [c.rstrip("/") for c in caminhos]
-    alvos += [":(exclude)" + n for n in pessoais]
-    comando = 'git add %s && git commit -m "%s"' % (" ".join(map(shlex.quote, alvos)), MENSAGEM_DO_AMBIENTE)
+    falta, fora = set().union(*(novos[c] for c in caminhos)), []
+    for pathspec, tira in exclusoes:  # só as que tiram alguma coisa daqui, e uma vez
+        if tira & falta:
+            fora.append(pathspec)
+            falta -= tira
+    alvos = ([GITIGNORE] if gitignore else []) + [c.rstrip("/") for c in caminhos] + fora
+    lista = " ".join(map(shlex.quote, alvos))
+    comando = 'git add %s && git commit -m "%s" -- %s' % (lista, MENSAGEM_DO_AMBIENTE, lista)
     return {"categoria": "git", "onde": ", ".join(caminhos), "caminhos": caminhos, "gitignore": gitignore,
             "comando": comando,
             "texto": f"Ainda fora do git, e a sua escolha é guardar no projeto: `{comando}`."}
@@ -205,7 +237,7 @@ def _ignorar_destinos(ctx, destinos):
                                   f"para todo mundo que atualizar."})
 
     liberar, apesar = D.liberar(destinos, grupos)  # os caminhos dos grupos que vão com o projeto
-    guardar = _guardar(proj, liberar + apesar, False)
+    guardar = _guardar(proj, ctx["kit"], liberar + apesar, False)
     if guardar:
         pend.append(guardar)
     return acoes, pend
@@ -310,14 +342,14 @@ def _ignorar(ctx):
         mudou = code == 0 and bool(st)
 
     # o que a escolha de versionar manda ao git; quando falta, um comando só leva também o .gitignore
-    guardar = _guardar(proj, [c for c in man["escolha"] + man["time"]
-                              if _forma(c) in VERSIONADOS.get(versao, set())], mudou)
+    guardar = _guardar(proj, ctx["kit"], [c for c in man["escolha"] + man["time"]
+                                          if _forma(c) in VERSIONADOS.get(versao, set())], mudou)
     if guardar:
         pend.append(guardar)
     elif mudou:
         pend.append({"categoria": "git", "onde": GITIGNORE,
                      "texto": "O .gitignore mudou e só vale para o time depois do commit: "
-                              "`git add .gitignore && git commit -m \"chore: ignora material de IA\"`."})
+                              "`git add .gitignore && git commit -m \"chore: ignora material de IA\" -- .gitignore`."})
     return acoes, pend
 
 
