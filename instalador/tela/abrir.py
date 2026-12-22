@@ -170,9 +170,11 @@ def _o_que_houve(nome, codigo, interrompido):
     return "O %s fechou antes de terminar a instalação." % nome
 
 
-def _ambiente():
-    """O ambiente sem o que o npx pôs para o próprio pacote."""
-    return {k: v for k, v in os.environ.items() if not k.lower().startswith("npm_") and k != "INIT_CWD"}
+def _ambiente(proj):
+    """O ambiente sem o que o npx pôs para o próprio pacote (o npm_* em minúsculas: o NPM_TOKEN é da pessoa), e
+    com o PWD do projeto: é ele, e não a pasta do processo, que o OpenCode abre."""
+    limpo = {k: v for k, v in os.environ.items() if not k.startswith("npm_") and k != "INIT_CWD"}
+    return dict(limpo, PWD=proj)
 
 
 def _abrir(runtime, proj, texto):
@@ -190,7 +192,7 @@ def _abrir(runtime, proj, texto):
     antes = signal.signal(signal.SIGINT, lambda *_: recebido.append(True))
     codigo = None
     try:
-        processo = subprocess.Popen(args, cwd=proj, env=_ambiente())
+        processo = subprocess.Popen(args, cwd=proj, env=_ambiente(proj))
         codigo = processo.returncode = _esperar(processo.pid, fd, modo, grupo)
     finally:
         _devolver(fd, modo, grupo, repor=codigo != 0)

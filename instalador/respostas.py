@@ -416,7 +416,7 @@ def resolver(proj, manifesto, args, perguntar=None):
         def lista_opencode():
             """A lista do opencode, uma vez só: ler opencode models custa subprocesso."""
             if not lista_oc:
-                lista_oc.append(modelos_mod.listar_opencode())
+                lista_oc.append(modelos_mod.listar_opencode(proj))
             return lista_oc[0]
 
         def modulos_de(rts):

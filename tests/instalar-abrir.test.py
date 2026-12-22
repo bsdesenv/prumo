@@ -67,7 +67,7 @@ if sys.argv[1:2] == ["models"]:  # a lista de modelos que as telas do começo pe
 
 with open(os.environ["FALSO_LOG"], "a") as f:
     f.write(json.dumps({"nome": NOME, "args": sys.argv[1:], "cwd": os.getcwd(), "env": sorted(os.environ),
-                        "pid": os.getpid()}) + "\n")
+                        "pwd": os.environ.get("PWD"), "pid": os.getpid()}) + "\n")
 
 
 def completar():
@@ -302,7 +302,7 @@ def sem_pergunta(caso, t):
 def um_assistente():
     nome = "um assistente: argumento, pasta e ambiente"
     for runtime, args in (("claude", [FRASE]), ("opencode", ["--prompt", FRASE])):
-        c = Caso(npm_config_cache="/x", NPM_TOKEN="y", npm_lifecycle_event="npx", INIT_CWD="/x", FICA="sim")
+        c = Caso(npm_config_cache="/x", NPM_TOKEN="y", npm_lifecycle_event="npx", INIT_CWD="/x", FICA="sim", PWD="/")
         with c.sessao(runtime) as s:
             ok = ate_a_pergunta(s)
             linhas = opcoes(s.quadro_atual())
@@ -314,9 +314,11 @@ def um_assistente():
                  ok and len(linhas) == 2 and linhas[0][0] and linhas[-1][1] == "Eu abro depois", t)
         conferir(nome + " (%s): a frase num argumento só" % runtime,
                  len(abertos) == 1 and abertos[0]["args"] == args, str(abertos) + t)
-        conferir(nome + " (%s): na pasta do projeto, sem npm_* nem INIT_CWD" % runtime,
-                 bool(abertos) and abertos[0]["cwd"] == c.proj and "FICA" in env and "INIT_CWD" not in env
-                 and not [k for k in env if k.lower().startswith("npm_")], str(env))
+        conferir(nome + " (%s): na pasta do projeto, sem o npm_* nem o INIT_CWD do npx, e com o que é da pessoa" % runtime,
+                 bool(abertos) and abertos[0]["cwd"] == c.proj and {"FICA", "NPM_TOKEN"} <= set(env)
+                 and "INIT_CWD" not in env and not [k for k in env if k.startswith("npm_")], str(env))
+        conferir(nome + " (%s): o PWD é o do projeto, porque o OpenCode abre a pasta que ele diz" % runtime,
+                 bool(abertos) and abertos[0]["pwd"] == c.proj, str(abertos))
         conferir(nome + " (%s): o aviso do Yes só com o Claude Code" % runtime,
                  ('se você confia na pasta, desça até "Yes" com a seta e dê Enter.'
                   in " ".join(p for p in t.split() if p != "│")) == (runtime == "claude"), t)

@@ -314,7 +314,7 @@ def main():
     listagens, perguntas_feitas = [], []
     original = respostas.modelos_mod.listar_opencode
 
-    def lista_falsa(binario=None):
+    def lista_falsa(proj):
         listagens.append(len(perguntas_feitas))
         return ["google/gemini-x"]
 
