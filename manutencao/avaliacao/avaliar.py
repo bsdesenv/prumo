@@ -10,7 +10,8 @@ Uso (de qualquer diretório):
       O custo da rodada antes de gastar: o teto pelo orçamento dos casos e, com --anterior, o medido.
   python3 avaliar.py rodar <suite> [--runtime ...] [--repeticoes 3] [--casos ...] [--paralelo N]
                        [--modelo M] [--esforco E] [--agente NOME] [--rotulo braco] [--saida r.json] [--manter]
-      A rodada paga. Grava o resultado em <suite>/resultados/ (ou --saida) e imprime o veredito.
+      A rodada paga. Grava o resultado em <suite>/resultados/ (ou --saida) e imprime o veredito. Sai 1 se algum
+      caso e runtime não tem o veredito passa.
   python3 avaliar.py comparar <a.json> <b.json>
       Par a par, caso a caso. Sai 0 quando todo caso tem o mesmo veredito nas duas rodadas.
 
@@ -20,6 +21,12 @@ caso.json ({"orcamento_usd": 1.5, "tempo_s": 900}). <suite>/suite.json, opcional
 esforço da sessão do Claude Code e traz argumentos extras por runtime:
 {"modelo": "opus", "esforco": "xhigh", "claude_args": [...], "opencode_args": [...]}. O juiz e a solução rodam na raiz
 do projeto montado, com CASO (pasta do caso) e BASE (commit do estado inicial) no ambiente.
+
+Caso com mais de uma sessão (dois devs, cada um no seu clone): caso.json traz
+"sessoes": [{"tarefa": "tarefa.md", "pasta": ""}, {"tarefa": "tarefa-beto.md", "pasta": ".beto"}]. Cada sessão
+roda ao mesmo tempo que as outras, na pasta do projeto montado com o sufixo `pasta` (o montar.sh cria a irmã), com
+o prompt do arquivo dela: a prova é de dois devs juntos, e uma depois da outra esconderia a corrida. O custo e os turnos somam, e o erro é o da primeira sessão que errou. Sem "sessoes", é uma sessão só, com
+tarefa.md na raiz do projeto.
 
 O Claude Code roda sem as configurações do usuário, menos o modelo e o esforço da sessão: valem
 --modelo e --esforco (é como se compara um braço com outro), senão os do suite.json, senão os do
@@ -85,7 +92,10 @@ def carregar_casos(suite, filtro):
         cfg = json.load(open(cfg_f, encoding="utf-8")) if os.path.isfile(cfg_f) else {}
         with open(os.path.join(d, "tarefa.md"), encoding="utf-8") as f:
             tarefa = f.read().strip()
-        casos.append({"id": i, "dir": d, "tarefa": tarefa,
+        sessoes = [{"tarefa": tarefa, "pasta": ""}] if "sessoes" not in cfg else [
+            {"tarefa": open(os.path.join(d, x["tarefa"]), encoding="utf-8").read().strip(), "pasta": x.get("pasta", "")}
+            for x in cfg["sessoes"]]
+        casos.append({"id": i, "dir": d, "sessoes": sessoes,
                       "orcamento": float(cfg.get("orcamento_usd", ORCAMENTO)), "tempo": int(cfg.get("tempo_s", TEMPO))})
     if not casos:
         sys.exit(f"nenhum caso em {raiz}")
@@ -168,10 +178,10 @@ def ambiente(caso):
     return env
 
 
-def agente_claude(caso, dest, extra):
+def agente_claude(caso, dest, extra, tarefa):
     cmd = [os.environ.get("AVALIAR_CLAUDE", "claude"), "-p", "--output-format", "json",
            "--max-budget-usd", f"{caso['orcamento']:g}", "--setting-sources", "project,local",
-           "--strict-mcp-config", "--permission-mode", "bypassPermissions", *extra, caso["tarefa"]]
+           "--strict-mcp-config", "--permission-mode", "bypassPermissions", *extra, tarefa]
     r = subprocess.run(cmd, cwd=dest, env=ambiente(caso), capture_output=True, text=True, timeout=caso["tempo"])
     try:
         o = json.loads(r.stdout.strip().splitlines()[-1])
@@ -185,8 +195,8 @@ def agente_claude(caso, dest, extra):
             "resposta": (o.get("result") or "")[-400:], "erro": erro}
 
 
-def agente_opencode(caso, dest, extra):
-    cmd = [os.environ.get("AVALIAR_OPENCODE", "opencode"), "run", "--dir", dest, "--auto", *extra, caso["tarefa"]]
+def agente_opencode(caso, dest, extra, tarefa):
+    cmd = [os.environ.get("AVALIAR_OPENCODE", "opencode"), "run", "--dir", dest, "--auto", *extra, tarefa]
     r = subprocess.run(cmd, cwd=dest, env=ambiente(caso), capture_output=True, text=True, timeout=caso["tempo"])
     return {"custo": None, "turnos": None, "modelos": [],
             "erro": f"saiu {r.returncode}: {r.stderr.strip()[-200:]}" if r.returncode else None}
@@ -214,6 +224,17 @@ def medir(dest, runtime):
     return {k: m[k] for k in chaves if k in m}
 
 
+def juntar(saidas):
+    """O resultado de um caso com várias sessões: custo e turnos somam, os modelos se juntam, a resposta é a da
+    última sessão e o erro, o da primeira que errou."""
+    def soma(chave):
+        valores = [s[chave] for s in saidas if s.get(chave) is not None]
+        return sum(valores) if valores else None
+    return {**saidas[-1], "custo": soma("custo"), "turnos": soma("turnos"),
+            "modelos": sorted({m for s in saidas for m in s["modelos"]}),
+            "erro": next((s["erro"] for s in saidas if s["erro"]), None)}
+
+
 def pasta_transcripts(dest):
     return os.path.expanduser("~/.claude/projects/" + re.sub(r"[^A-Za-z0-9]", "-", dest))
 
@@ -228,7 +249,9 @@ def executar(suite, caso, runtime, rep, extra, base_dir, manter, agente=None):
         antes = arquivos(dest)
         inicio = dt.datetime.now()
         try:
-            e.update(AGENTES[runtime](caso, dest, extra))
+            with concurrent.futures.ThreadPoolExecutor(len(caso["sessoes"])) as pool:
+                e.update(juntar(list(pool.map(
+                    lambda s: AGENTES[runtime](caso, dest + s["pasta"], extra, s["tarefa"]), caso["sessoes"]))))
         except subprocess.TimeoutExpired:
             e.update({"custo": None, "turnos": None, "modelos": [], "erro": f"tempo esgotado ({caso['tempo']} s)"})
         e["duracao_s"] = round((dt.datetime.now() - inicio).total_seconds(), 1)
@@ -242,7 +265,8 @@ def executar(suite, caso, runtime, rep, extra, base_dir, manter, agente=None):
     finally:
         if dest and not manter:
             shutil.rmtree(dest, ignore_errors=True)
-            shutil.rmtree(pasta_transcripts(dest), ignore_errors=True)
+            for s in caso["sessoes"]:
+                shutil.rmtree(pasta_transcripts(dest + s["pasta"]), ignore_errors=True)
     if manter and dest:
         e["pasta"] = dest
     return e
@@ -324,7 +348,7 @@ def cmd_rodar(a):
         json.dump(resultado, f, indent=1, ensure_ascii=False)
     resumo(resultado)
     print(f"resultado: {saida}")
-    return 0
+    return 0 if all(v == "passa" for v in resultado["veredito"].values()) else 1
 
 
 def resumo(r):

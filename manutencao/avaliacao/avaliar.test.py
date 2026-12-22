@@ -37,7 +37,8 @@ def escrever(caminho, texto):
 
 
 # Runtime falso: registra como foi chamado e aplica a solução do caso, menos quando o ambiente manda
-# falhar (STUB_INSTAVEL alterna por runtime) ou dormir. O do opencode grava o custo no banco como o
+# falhar (STUB_INSTAVEL alterna por runtime, STUB_ERRA sempre) ou dormir. STUB_PAUSA faz o caso esperar 1 s
+# antes de agir e grava o intervalo de cada sessão (início e fim) em STUB_LOG.tempos. O do opencode grava o custo no banco como o
 # opencode grava, para o executor achar pelo medidor.
 STUB = r'''#!/usr/bin/env python3
 import json, os, sqlite3, subprocess, sys, time
@@ -50,12 +51,17 @@ with open(os.environ["STUB_LOG"], "a") as f:
                         "sessao_de_fora": "CLAUDECODE" in os.environ}) + "\n")
 if caso in os.environ.get("STUB_DORME", "").split(","):
     time.sleep(5)
+ini = time.time()
+if caso in os.environ.get("STUB_PAUSA", "").split(","):
+    time.sleep(1)
 # A repeticao vem do nome da pasta (aval-<caso>-<runtime>-<rep>-<hex>): sem estado entre execucoes
 # paralelas, e a que alterna erra sempre na par.
 n = int(os.path.basename(os.getcwd()).split("-")[-2])
-if not (caso in os.environ.get("STUB_INSTAVEL", "").split(",") and n % 2 == 0):
+if not (caso in os.environ.get("STUB_INSTAVEL", "").split(",") and n % 2 == 0) and caso not in os.environ.get("STUB_ERRA", "").split(","):
     subprocess.run(["sh", os.path.join(os.environ["STUB_CASOS"], caso, "solucao.sh")], check=True,
                    env={**os.environ, "CASO": os.path.join(os.environ["STUB_CASOS"], caso)})
+with open(os.environ["STUB_LOG"] + ".tempos", "a") as f:
+    f.write(json.dumps({"runtime": runtime, "caso": caso, "cwd": os.getcwd(), "ini": ini, "fim": time.time()}) + "\n")
 if runtime == "claude":
     # Como o Claude Code: o transcript fica em ~/.claude/projects/<raiz com todo nao alfanumerico em ->
     pasta = os.path.expanduser("~/.claude/projects/" + "".join(c if c.isalnum() and c.isascii() else "-" for c in os.getcwd()))
@@ -135,7 +141,7 @@ with tempfile.TemporaryDirectory() as tmp:
            "CLAUDECODE": "1"}
     saida = os.path.join(tmp, "r1.json")
     r = avaliar("rodar", suite, "--casos", "a,b", "--repeticoes", "2", "--paralelo", "2", "--saida", saida, env=env)
-    conferir("rodar sai 0 e grava o resultado", r.returncode == 0 and os.path.exists(saida))
+    conferir("rodar sai 1 (um caso instavel) e grava o resultado", r.returncode == 1 and os.path.exists(saida))
     res = json.load(open(saida)) if os.path.exists(saida) else {"veredito": {}, "execucoes": [], "custo_total": 0}
     chamadas = [json.loads(l) for l in open(log)] if os.path.exists(log) else []
     conferir("veredito: passa nas duas, instavel na que alterna",
@@ -182,7 +188,8 @@ with tempfile.TemporaryDirectory() as tmp:
     conferir("--esforco troca o do usuario, que e como se compara um braco com outro",
              argv3[argv3.index("--effort") + 1] == "max" and argv3.count("--effort") == 1
              and argv3[argv3.index("--model") + 1] == "m-suite")
-    e3 = json.load(open(os.path.join(tmp, "r3.json")))["execucoes"][0] if r.returncode == 0 else {}
+    conferir("rodar sai 1 quando o caso falha por tempo esgotado", r.returncode == 1)
+    e3 = json.load(open(os.path.join(tmp, "r3.json")))["execucoes"][0] if os.path.exists(os.path.join(tmp, "r3.json")) else {}
     conferir("tempo esgotado vira falha com motivo, sem derrubar a rodada",
              e3.get("passou") is False and "tempo esgotado" in (e3.get("erro") or ""))
     conferir("motivo da falha: a ultima linha do juiz e o fim da saida dele",
@@ -211,11 +218,49 @@ with tempfile.TemporaryDirectory() as tmp:
 
     r = avaliar("rodar", suite, "--casos", "a", "--runtime", "claude", "--repeticoes", "1", "--manter",
                 "--saida", os.path.join(tmp, "r4.json"), env=env)
+    conferir("rodar sai 0 quando todo caso passa", r.returncode == 0)
     e4 = json.load(open(os.path.join(tmp, "r4.json")))["execucoes"][0] if r.returncode == 0 else {}
     conferir("--manter guarda a pasta e o transcript da execucao",
              os.path.isdir(e4.get("pasta", "/nao")) and len(os.listdir(transcripts)) == 1)
     if e4.get("pasta"):
         subprocess.run(["rm", "-rf", os.path.dirname(e4["pasta"])])
+
+    # 3b. A suíte das duas frentes, sem agente pago: o agente falso que acerta aplica a referência do caso (e a
+    # sessão do Beto, que a referência já fez, não tem o que fazer), e o que erra não faz nada.
+    duas = os.path.join(AQUI, "duas-frentes")
+    env_duas = {**env, "STUB_CASOS": os.path.join(duas, "casos"), "STUB_INSTAVEL": "", "STUB_DORME": "",
+                "STUB_LOG": os.path.join(tmp, "duas.log"), "STUB_PAUSA": "esquece-o-teste"}
+    acerta = os.path.join(tmp, "duas-acerta.json")
+    r = avaliar("rodar", duas, "--repeticoes", "1", "--paralelo", "4", "--saida", acerta, env=env_duas)
+    res = json.load(open(acerta)) if os.path.exists(acerta) else {"veredito": {}, "execucoes": []}
+    conferir("duas frentes, agente que acerta: sai 0 e os dois casos passam nos dois runtimes",
+             r.returncode == 0 and sorted(res["veredito"]) == ["divisao-errada|claude", "divisao-errada|opencode",
+                                                               "esquece-o-teste|claude", "esquece-o-teste|opencode"]
+             and set(res["veredito"].values()) == {"passa"})
+    sessoes = [json.loads(l) for l in open(env_duas["STUB_LOG"])] if os.path.exists(env_duas["STUB_LOG"]) else []
+    dois = [c for c in sessoes if c["caso"] == "esquece-o-teste" and c["runtime"] == "claude"]
+    conferir("o caso de dois devs roda uma sessão por clone: a da Ana e a do Beto, cada uma com o seu prompt",
+             len(dois) == 2 and sum(c["cwd"].endswith(".beto") for c in dois) == 1
+             and all(("frente 2" in c["argv"][-1]) == c["cwd"].endswith(".beto") for c in dois)
+             and all(("frente 1" in c["argv"][-1]) != c["cwd"].endswith(".beto") for c in dois))
+    tempos = [json.loads(l) for l in open(env_duas["STUB_LOG"] + ".tempos")]
+    ab = [t for t in tempos if t["caso"] == "esquece-o-teste" and t["runtime"] == "claude"]
+    conferir("as duas sessões do caso de dois devs rodam ao mesmo tempo: os intervalos se cruzam",
+             len(ab) == 2 and max(t["ini"] for t in ab) < min(t["fim"] for t in ab))
+    conferir("o caso de uma sessão só roda uma",
+             len([c for c in sessoes if c["caso"] == "divisao-errada" and c["runtime"] == "claude"]) == 1)
+    por = {(e["caso"], e["runtime"]): e for e in res["execucoes"]}
+    conferir("custo e turnos das duas sessões somam",
+             por.get(("esquece-o-teste", "claude"), {}).get("custo") == 0.5
+             and por.get(("esquece-o-teste", "claude"), {}).get("turnos") == 8
+             and por.get(("divisao-errada", "claude"), {}).get("turnos") == 4)
+
+    erra = os.path.join(tmp, "duas-erra.json")
+    r = avaliar("rodar", duas, "--repeticoes", "1", "--runtime", "claude", "--paralelo", "2", "--saida", erra,
+                env={**env_duas, "STUB_ERRA": "esquece-o-teste,divisao-errada"})
+    res = json.load(open(erra)) if os.path.exists(erra) else {"veredito": {}}
+    conferir("duas frentes, agente que erra: sai 1 e os dois casos falham",
+             r.returncode == 1 and set(res["veredito"].values()) == {"falha"} and len(res["veredito"]) == 2)
 
     # 4. Estimar e comparar
     r = avaliar("estimar", suite, "--casos", "a,b", "--runtime", "claude", "--repeticoes", "3", "--anterior", saida)

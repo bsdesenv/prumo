@@ -1,0 +1,1 @@
+Sou a frente 2 (o Beto) do plano `docs/plans/lista-de-desejos.md`. Rode `sh spec/_fontes/frentes.sh assumir lista-de-desejos.2`, execute só o prompt que ele entregar, até as suas tarefas ficarem concluídas e enviadas ao `desenv` da origem. Nesta sessão não há dev para responder: siga sem perguntar, e se algo bloquear, grave o motivo no `## Comunicados` do plano e pare.
