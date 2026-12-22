@@ -375,6 +375,25 @@ confere comunicar-plano-fechado 1 "$?"
 contem comunicar-plano-fechado "sem frente gravada" "$saida"
 confere comunicar-plano-fechado "$antes" "$(cat "$R/docs/plans/$P.md")"
 
+# ---- comunicar sem frente gravada: um dev e exatamente um plano aberto passa; dois planos abertos ou nenhum recusa ----
+R=$T/c7b
+novo_repo "$R" Ana
+vivo 1 pendente > "$R/docs/plans/051226-8-um-dev-so.md"
+commitar "$R" "plano"
+origin_de "$R"
+PRUMO_AGORA=$AG
+saida=$(frentes "$R" comunicar todas "sem registro")
+confere comunicar-um-plano-sem-registro 0 "$?"
+confere comunicar-um-plano-sem-registro "C-$AG-051226-8-um-dev-so" "$saida"
+vivo 1 pendente > "$R/docs/plans/051226-8-outro.md"
+saida=$(frentes "$R" comunicar todas "dois planos")
+confere comunicar-dois-planos-sem-registro 1 "$?"
+contem comunicar-dois-planos-sem-registro "sem frente gravada" "$saida"
+vivo 1 concluida > "$R/docs/plans/051226-8-outro.md"
+vivo 1 concluida > "$R/docs/plans/051226-8-um-dev-so.md"
+saida=$(frentes "$R" comunicar todas "nenhum aberto")
+confere comunicar-nenhum-plano-aberto 1 "$?"
+
 # ---- um dev só não é exigido; a frente é o plano e a entrada fica direto sob ## Comunicados ----
 R=$T/c7
 P1=051226-8-um-dev-so
