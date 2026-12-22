@@ -61,6 +61,7 @@ Se o pull trouxe commit, releia este arquivo do começo: o roteiro pode ter muda
 | `.claude/skills/spec/SKILL.md` | `pecas/spec/SKILL.md` | Cópia direta |
 | `.claude/skills/spec-analyze/SKILL.md` | `pecas/spec/analyze/SKILL.md` | Instância, checagens 1 a 4 com os comandos do projeto |
 | `.claude/skills/consumo/SKILL.md` | `pecas/spec/consumo/SKILL.md` | Cópia direta |
+| `.claude/skills/prumo/SKILL.md` | `pecas/spec/prumo/SKILL.md` | Cópia direta, com qualquer um dos dois assistentes |
 | `.claude/skills/<projeto>/SKILL.md` mais `references/backend.md` e `references/frontend.md` | `pecas/spec/templates/inventario.md` | Instância, **três arquivos**. Quase sempre |
 | `.claude/skills/<projeto>-qa/SKILL.md` | `pecas/spec/templates/qa.md` | Instância. Só com MCP de navegador |
 | `~/.claude/projects/<slug>/memory/` | `pecas/memory/` | Duas cópias diretas, duas instâncias |

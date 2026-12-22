@@ -159,11 +159,11 @@ conferir "o --runtimes opencode sozinho: leva o .opencode/agents/mecanico.md" 0 
 (cd "$B/.claude" && find . -type f ! -path './hooks/guarda/*' ! -path './hooks/prumo_frente/*' | LC_ALL=C sort) \
   > "$T/oc.claude"
 printf './%s\n' hooks/safety-net.fixtures.txt hooks/safety-net.sh hooks/safety-net.test.sh hooks/trava-aprovacao.py \
-  hooks/trava-aprovacao.test.py hooks/trava-frente.py hooks/trava-pleno.py hooks/trava-pleno.test.py settings.json \
+  hooks/trava-aprovacao.test.py hooks/trava-frente.py hooks/trava-pleno.py hooks/trava-pleno.test.py settings.json skills/prumo/SKILL.md \
   > "$T/oc.esperado"
 diff "$T/oc.esperado" "$T/oc.claude" > "$T/oc.diff" 2>&1
 r=$?
-conferir "o --runtimes opencode sozinho: o .claude leva só as travas, a lista e os casos" 0 "$r"
+conferir "o --runtimes opencode sozinho: o .claude leva só as travas, a lista, os casos e a skill prumo" 0 "$r"
 [ "$r" -eq 0 ] || sed 's/^/       /' "$T/oc.diff"
 diff -r -x __pycache__ "$P/prumo/pecas/claude/hooks/guarda" "$B/.claude/hooks/guarda" > "$T/oc-guarda.diff" 2>&1
 conferir "o --runtimes opencode sozinho: a pasta guarda/ instalada é a do kit, arquivo a arquivo" 0 $?

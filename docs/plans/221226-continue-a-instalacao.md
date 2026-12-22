@@ -204,7 +204,7 @@ limite: 3
 devs: 1
 justificativa: 6 tarefas em 3 etapas; a skill, o OpenCode sem passo a mais e a detecção têm arquivos que não se cruzam e abrem juntos; o fim que abre o assistente precisa da skill e da detecção, e o roteiro precisa do que o OpenCode deixou de pedir; os textos de quem chega fecham a fase, com as telas reais
 
-### T-2700 — A skill `prumo` acha o kit com a frase curta [pendente]
+### T-2700 — A skill `prumo` acha o kit com a frase curta [concluida]
 - refs: AC-2700
 - depende: -
 - escreve: docs/DOCUMENTACAO.md, docs/site/index.html, maquina.json, pecas/mcp/opencode.json, pecas/spec/prumo/SKILL.md, tests/skill-prumo.test.py

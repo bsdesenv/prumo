@@ -162,7 +162,7 @@ quanto contexto ela custa:
 | Camada | Peças | Quando age | Custo de contexto |
 |---|---|---|---|
 | Instrução permanente | O `CLAUDE.md`, e o `AGENTS.md` que aponta para ele | Em toda chamada, de todo agente | Pago em toda chamada; por isso curto |
-| Conhecimento sob demanda | A `spec/` e as skills (`spec`, `spec-analyze`, `consumo`, inventário, QA) | Quando a tarefa pede | Só o que se lê, e a classificação da tarefa decide quanto |
+| Conhecimento sob demanda | A `spec/` e as skills (`spec`, `spec-analyze`, `consumo`, `prumo`, inventário, QA) | Quando a tarefa pede | Só o que se lê, e a classificação da tarefa decide quanto |
 | Execução delegada | Os subagentes `levantamento`, `mecanico`, `pleno`, `navegador`, `review`, `etapa` (o condutor de uma etapa da fase) e os juízes `juiz-forte` e `juiz-medio` (o painel do validador) | Quando a sessão principal delega | Contexto próprio, que começa vazio; a sessão recebe só o resultado |
 | Hooks do runtime | `safety-net`, `trava-pleno`, `trava-escrita`, `trava-frente`, `trava-aprovacao` e nove avisos | Em eventos da sessão: antes e depois de uma ferramenta, ao receber o pedido, ao fim da resposta, na abertura | Nenhum enquanto calados; o aviso é uma linha |
 | Hooks do git | `pre-commit` (que chama a peça `frente-commit` das frentes), `commit-msg` e, nos projetos que versionam pelo commit, `pre-push` | No commit e no push, seja do agente, seja seu | Nenhum: rodam fora da sessão |
@@ -343,7 +343,7 @@ meu-projeto/
 │   └── _IAdoc/AMBIENTE-IA.md  # a documentação de boas-vindas do projeto
 ├── .claude/                   # tudo do runtime Claude Code. NÃO vai para o git
 │   ├── settings.json          # permissões (com os embutidos caros negados), rodapé de custo, hook de segurança
-│   ├── skills/                # spec, spec-analyze, consumo, inventário, QA
+│   ├── skills/                # spec, spec-analyze, consumo, prumo, inventário, QA
 │   ├── agents/                # mecanico, pleno, navegador, levantamento, review, etapa, juiz-forte, juiz-medio
 │   ├── hooks/safety-net.sh    # trava de comando perigoso e de arquivo intocável
 │   ├── hooks/aviso-lote.py    # aviso de respostas seguidas com uma ferramenta só
@@ -1568,7 +1568,7 @@ A fronteira do kit não é *genérico contra específico*. É **template contra 
 | `pecas/claude/settings.json` com marcador | `.claude/settings.json` resolvido |
 | `pecas/mcp/mcp.json` com lacuna | `.mcp.json` com o caminho real |
 
-Cópia direta, sem instanciação: `pecas/spec/SKILL.md`, `pecas/spec/consumo/SKILL.md`, `instalar-review.sh`, `verificar-plano.sh`, `verificar-preambulo.sh`, `verificar.test.sh`, `verificar-entrega.test.sh` e quatro das cinco memórias (`planos-em-docs-plans`, `executor-nome-modelo-runtime`, `estruturar-resposta-em-passos` e `buscar-o-padrao-antes-de-decidir`), que valem iguais em todo projeto.
+Cópia direta, sem instanciação: `pecas/spec/SKILL.md`, `pecas/spec/consumo/SKILL.md`, `pecas/spec/prumo/SKILL.md` (a skill que continua a instalação e a atualização pela frase curta, nos dois assistentes), `instalar-review.sh`, `verificar-plano.sh`, `verificar-preambulo.sh`, `verificar.test.sh`, `verificar-entrega.test.sh` e quatro das cinco memórias (`planos-em-docs-plans`, `executor-nome-modelo-runtime`, `estruturar-resposta-em-passos` e `buscar-o-padrao-antes-de-decidir`), que valem iguais em todo projeto.
 
 **Duas instalam condicionalmente.** `qa.md` só entra se houver MCP de navegador: skill de QA num projeto sem navegador descreve um procedimento impossível, e não instalar é a resposta certa. `inventario.md` entra quase sempre, porque a checagem 3 do `spec-analyze` audita exatamente esse arquivo e sem ele nasce sem alvo; junto dele entra o `verificar-inventario.sh`, que é o que impede o inventário de mentir.
 
@@ -1866,7 +1866,7 @@ npx o pôs.
 Um fim de instalação com passos do dev, no pipe e sem cor:
 
 ```tela
-Instalado  227 arquivos, nada sobrescrito
+Instalado  228 arquivos, nada sobrescrito
 
 O agente termina lendo o seu projeto:
   escreve a spec/ e o CLAUDE.md             4 documentos

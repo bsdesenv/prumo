@@ -188,20 +188,20 @@ ARTEFATOS_RUNTIME = ("safety-net.log", "safety-net.log.tmp", ".DS_Store")
 
 def tem_claude(proj, manifesto):
     """O projeto usa o Claude Code: o CLAUDE.md da raiz (o kit só o escreve com o claude nos runtimes), ou
-    qualquer arquivo sob .claude/ que não seja destino de item de sinal runtime nem artefato que a trava gera
-    (safety-net.log, __pycache__, .pyc, .safety-net-*). O .claude/ só com as cópias de sinal runtime, que
+    qualquer arquivo sob .claude/ fora dos destinos de sinal runtime (o arquivo, ou a pasta) e do que a trava
+    gera (safety-net.log, __pycache__, .pyc, .safety-net-*). O .claude/ só com as cópias de sinal runtime, que
     o projeto só com OpenCode também recebe (a trava, o settings.json), não é Claude. Uma regra para o
     instalar e para o atualizar.sinais."""
     if os.path.isfile(os.path.join(proj, "CLAUDE.md")):
         return True
     m = manifesto if isinstance(manifesto, dict) else {}
-    runtime = {e["destino"] for chave in ("pecas", "instancias") for e in (m.get(chave) or [])
-               if isinstance(e, dict) and e.get("sinal") == "runtime" and isinstance(e.get("destino"), str)}
+    runtime = tuple(e["destino"] + "/" for chave in ("pecas", "instancias") for e in (m.get(chave) or [])
+                    if isinstance(e, dict) and e.get("sinal") == "runtime" and isinstance(e.get("destino"), str))
     for raiz, dirs, arqs in os.walk(os.path.join(proj, ".claude")):
         dirs[:] = [d for d in dirs if d != "__pycache__" and not d.startswith(".safety-net-")]
         for a in arqs:
             rel = os.path.relpath(os.path.join(raiz, a), proj).replace(os.sep, "/")
-            if rel not in runtime and a not in ARTEFATOS_RUNTIME and not a.endswith(".pyc") \
+            if not (rel + "/").startswith(runtime) and a not in ARTEFATOS_RUNTIME and not a.endswith(".pyc") \
                     and not a.startswith(".safety-net-"):
                 return True
     return False
