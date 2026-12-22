@@ -239,13 +239,16 @@ CATALOGO = [
         "id": "modelo-pendente",
         "etapas": ["instalar"],
         "sintoma": "Ficou um marcador `<MODELO_...>` num agente ou no `opencode.json`.",
-        "causa": "O modelo daquele papel não foi respondido; o instalador não grava palpite.",
+        "causa": "No Claude Code, o modelo daquele papel não foi respondido, e o instalador não grava palpite. No "
+                 "OpenCode, sobra de instalação antiga: com o marcador ele não começa.",
         "resolver": [
             "Responda pela flag `--modelo HARNESS:PAPEL=ID`.",
             "Rode só a etapa `modelos`: ela regrava os agentes que já existem, sem reinstalar.",
+            "No OpenCode não precisa escolher: a mesma etapa tira o marcador, e ele usa o modelo que você já usa.",
         ],
         "comandos": [
             f"{NPX} instalar --etapa modelos --modelo claude:principal=opus --modelo claude:leve=haiku --modelo claude:pleno=sonnet",
+            f"{NPX} instalar --etapa modelos",
             f"{NPX} instalar --etapa modelos --modelo opencode:principal=<id> --modelo opencode:leve=<id> --modelo opencode:pleno=<id>",
         ],
     },
@@ -276,20 +279,6 @@ CATALOGO = [
             f"{NPX} atualizar --aplicar",
             f"{NPX} atualizar --trocar <caminho>",
             f"{NPX} instalar --opcional <chave>=sim",
-        ],
-    },
-    {
-        "id": "opencode-npm",
-        "etapas": ["instalar"],
-        "sintoma": "Falta `.opencode/node_modules`.",
-        "causa": "A dependência do plugin do OpenCode não foi instalada.",
-        "resolver": [
-            "Rode `npm install` dentro de `.opencode`.",
-            "Rode o instalador de novo para conferir que a pendência sumiu.",
-        ],
-        "comandos": [
-            "cd .opencode && npm install",
-            f"{NPX} instalar",
         ],
     },
     {

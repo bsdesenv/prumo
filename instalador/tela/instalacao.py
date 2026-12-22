@@ -38,7 +38,7 @@ NOMES_AGENTE = {"claude": "Claude Code", "opencode": "OpenCode"}
 TROCAR_NA_TELA = "Quer trocar algo? Volte com ← e escolha Personalizar."
 TROCAR_NAS_FLAGS = ("Quer trocar algo? Rode de novo com a opção: --opcional, --modelo, --ambiente ou "
                     "--trava (instalar --help explica cada uma).")
-SEM_MODELO = "o modelo fica para o passo do fim"
+SEM_MODELO = "o modelo que você já usa"
 
 
 def usou_o_recomendado(r):
@@ -53,7 +53,7 @@ def usou_o_recomendado(r):
 
 
 def sem_modelo(valor, runtime):
-    """True quando nenhum dos três papéis do assistente tem modelo: o fim diz como escolher."""
+    """True quando nenhum dos três papéis do assistente tem modelo."""
     return not any(valor.get(respostas.MODELO + runtime + "." + papel) for papel in modelos.PAPEIS)
 
 
@@ -93,7 +93,8 @@ def resumo_escolhas(r):
         por = []
         for papel in modelos.PAPEIS:
             v = valor.get(respostas.MODELO + runtime + "." + papel)
-            por.append("%s=%s" % (papel, v) if isinstance(v, str) and v else papel + " pendente")
+            sem = "=o que você já usa" if runtime == "opencode" else " pendente"
+            por.append("%s=%s" % (papel, v) if isinstance(v, str) and v else papel + sem)
         partes_modelos.append(runtime + ": " + (SEM_MODELO if runtime == "opencode" and sem_modelo(valor, runtime)
                                                 else " ".join(por)))
     linhas.append("modelos   " + (" · ".join(partes_modelos) if partes_modelos else "pendente"))
@@ -261,7 +262,6 @@ def dica_pendencias(pendencias):
         ("--etapa modelos", "modelo-pendente"),
         ("--modelo ", "modelo-pendente"),
         ("--opcional", "opcional-pendente"),
-        ("npm install em .opencode", "opencode-npm"),
         ("preço de cada modelo", "precos-ausente"),
         ("--anterior", "anterior"),
         ("git init", "git-init"),
@@ -388,7 +388,8 @@ def resumo_tela(r, acoes, proj, resolvidos, aviso_opencode, pergunta=False):
         for papel in perguntas.ESCADA_CLAUDE:
             v = valor.get(respostas.MODELO + runtime + "." + papel)
             partes.append("%s %s %s" % (v, perguntas.ARTIGO_PAPEL[papel], perguntas.NOME_PAPEL[papel]) if v
-                          else "%s: decidir depois" % perguntas.NOME_PAPEL[papel])
+                          else "%s: %s" % (perguntas.NOME_PAPEL[papel],
+                                           "o que você já usa" if runtime == "opencode" else "decidir depois"))
         texto = SEM_MODELO if runtime == "opencode" and sem_modelo(valor, runtime) else " · ".join(partes)
         campo("modelos" if n == 0 else "", NOMES_AGENTE[runtime] + ": " + texto)
     if respostas.raiz_git(proj) == proj:

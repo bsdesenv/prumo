@@ -86,13 +86,8 @@ P_HOOKS = pend("trava", "hooks", "Já há hook em uso (pre-commit) e o core.hook
 P_SEM_GIT_G = pend("git", ".git", "O projeto não é a raiz de um repositório git: rode `git init` na raiz, "
                    "ou use --projeto com a raiz, e rode o instalar de novo.")
 P_SEM_GIT_T = pend("trava", ".git", P_SEM_GIT_G["texto"])
-P_MODELO_O = pend("modelo", "opencode.json:3", "modelo leve do opencode sem resposta: rode npx x instalar "
-                  "--etapa modelos --modelo opencode:leve=ID")
-P_MODELO_O2 = pend("modelo", "opencode.json:4", "modelo pleno do opencode sem resposta: rode npx x instalar")
 P_MODELO_C = pend("modelo", ".claude/agents/pleno.md:2", "modelo pleno do claude sem resposta: rode npx x "
                   "instalar --etapa modelos --modelo claude:pleno=ID")
-P_NPM = pend("opencode", ".opencode/node_modules", "rode npm install em .opencode (dependência do plugin "
-             "do OpenCode)")
 P_DOC = pend("agente", "spec/produto.md", "escreva spec/produto.md com o que é do projeto")
 P_ARQ = pend("agente", "spec/estado.md:1", "preencha <PROJETO> com o que é do projeto")
 P_MODULO = pend("módulo", None, "decida o opcional release (x): rode com --opcional release=sim ou release=nao")
@@ -104,11 +99,11 @@ P_KIT = pend("kit", "spec/_fontes/kit.json", "o projeto já tinha material de IA
 
 DO_AGENTE = [P_DOC, P_ARQ, P_MODULO, P_MEMORIA, P_PRECOS, P_QA, P_SOBRA, P_KIT]
 DO_DEV = [P_COMMIT, P_RM, P_ECHO, P_TIRAR, P_VERSIONAR, P_VERSIONADO, P_IGNORAR, P_DESTINOS, P_TRAVA, P_TRAVA_OFF,
-          P_TRAVA_OUTRA, P_HOOKS, P_SEM_GIT_G, P_SEM_GIT_T, P_MODELO_O, P_MODELO_C, P_NPM]
+          P_TRAVA_OUTRA, P_HOOKS, P_SEM_GIT_G, P_SEM_GIT_T, P_MODELO_C]
 
 
-def separar(pendencias, destinos=SEM_APARTE, runtimes=("claude", "opencode"), remoto=None):
-    return P.separar(list(pendencias), destinos, list(runtimes), NPX, remoto)
+def separar(pendencias, destinos=SEM_APARTE, remoto=None):
+    return P.separar(list(pendencias), destinos, NPX, remoto)
 
 
 def titulos(passos):
@@ -175,25 +170,13 @@ _, passos = separar([P_HOOKS])
 conferir("hooks em uso: o comando é o da pendência, e a pasta vem entre parênteses", passos[0]["comando"] ==
          "git config core.hooksPath spec/_fontes/hooks" and "(spec/_fontes/hooks)" in passos[0]["titulo"])
 
-_, passos = separar([P_MODELO_O])
-conferir("modelo só do OpenCode: o instalar, com o OpenCode no título e a explicação dele",
-         len(passos) == 1 and passos[0]["comando"] == NPX + " instalar"
-         and passos[0]["titulo"] == "Escolher os modelos que ficaram sem resposta (OpenCode): "
-                                    "o OpenCode não tem modelo recomendado.")
-_, passos = separar([P_MODELO_O, P_MODELO_O2])
+P_MODELO_P = pend("modelo", ".claude/agents/etapa.md:4", "modelo principal do claude sem resposta: rode npx x")
+_, passos = separar([P_MODELO_C, P_MODELO_P])
 conferir("modelo: vários papéis sem resposta dão um passo só", len(passos) == 1)
-_, passos = separar([P_MODELO_O, P_MODELO_C])
-conferir("modelo dos dois assistentes: um passo, com os dois no título e a explicação do OpenCode",
-         len(passos) == 1 and passos[0]["titulo"] == "Escolher os modelos que ficaram sem resposta "
-         "(Claude Code e OpenCode): o OpenCode não tem modelo recomendado.")
 _, passos = separar([P_MODELO_C])
 conferir("modelo só do Claude Code: o Claude Code no título, sem explicar o OpenCode",
          len(passos) == 1 and passos[0]["titulo"] == "Escolher os modelos que ficaram sem resposta (Claude Code)."
          and "OpenCode" not in passos[0]["titulo"])
-
-_, passos = separar([P_NPM])
-conferir("npm install do plugin: cd .opencode && npm install",
-         len(passos) == 1 and passos[0]["comando"] == "cd .opencode && npm install")
 
 # --- o ambiente à parte --------------------------------------------------------------------------------
 _, passos = separar([], APARTE)
@@ -206,32 +189,20 @@ conferir("com o servidor: o remoto recebido vai ao passos_ambiente (só as letra
 _, passos = separar([], SEM_APARTE)
 conferir("sem o grupo aparte: nenhum passo do ambiente", passos == [])
 
-# --- os runtimes ----------------------------------------------------------------------------------------
-for runtimes, tem_npm in (("claude", False), ("opencode", True), ("claude,opencode", True)):
-    contagem, passos = separar([P_NPM], runtimes=runtimes.split(","))
-    conferir("runtimes %s: o npm install %s" % (runtimes, "entra" if tem_npm else "não entra"),
-             (comandos(passos) == ["cd .opencode && npm install"]) == tem_npm
-             and (contagem["resto"] == 0) == tem_npm)
-conferir("sem runtimes: a pendência do npm não vira passo, e conta no resto",
-         separar([P_NPM], runtimes=[])[1] == [] and separar([P_NPM], runtimes=[])[0]["resto"] == 1)
-conferir("runtimes None: não quebra", P.separar([P_NPM], SEM_APARTE, None, NPX, None)[1] == [])
-conferir("modelo do Claude Code também é do dev",
-         len(separar([P_MODELO_C], runtimes=["claude"])[1]) == 1)
-
 # --- a ordem --------------------------------------------------------------------------------------------
-todas = [P_NPM, P_MODELO_O, P_TRAVA, P_IGNORAR, P_COMMIT] + DO_AGENTE
+todas = [P_MODELO_C, P_TRAVA, P_IGNORAR, P_COMMIT] + DO_AGENTE
 contagem, passos = separar(todas, APARTE)
-conferir("a ordem: commit, onde fica o ambiente, trava, modelos, npm install, ambiente à parte",
-         [p["comando"] for p in passos[:5]] == [
+conferir("a ordem: commit, onde fica o ambiente, trava, modelos, ambiente à parte",
+         [p["comando"] for p in passos[:4]] == [
              'git add .gitignore && git commit -m "chore: ignora material de IA"', NPX + " instalar",
-             NPX + " instalar --trava sim", NPX + " instalar", "cd .opencode && npm install"]
-         and passos[5]["titulo"].startswith("Levar o ambiente a um servidor") and len(passos) == 6)
+             NPX + " instalar --trava sim", NPX + " instalar"]
+         and passos[4]["titulo"].startswith("Levar o ambiente a um servidor") and len(passos) == 5)
 conferir("a ordem não depende da ordem das pendências",
          separar(list(reversed(todas)), APARTE)[1] == passos)
 conferir("a contagem do agente sai junto dos passos", contagem["documentos"] == 1 and contagem["resto"] == 3)
-_, passos = separar([P_SEM_GIT_G, P_COMMIT, P_VERSIONAR, P_TRAVA_OFF, P_MODELO_C, P_NPM])
+_, passos = separar([P_SEM_GIT_G, P_COMMIT, P_VERSIONAR, P_TRAVA_OFF, P_MODELO_C])
 conferir("git init e commit na ordem de chegada, e a trava com resposta fica depois de onde fica o ambiente",
-         comandos(passos)[0] == "git init" and passos[-3]["comando"] == "git config --unset core.hooksPath")
+         comandos(passos)[0] == "git init" and passos[-2]["comando"] == "git config --unset core.hooksPath")
 conferir("DO_DEV inteiro: nenhuma pendência do dev vira contagem do agente",
          set(separar(DO_DEV)[0].values()) == {0})
 

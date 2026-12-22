@@ -4,15 +4,14 @@ separar(pendencias, destinos, runtimes, npx, remoto) devolve (contagem, passos):
 
 - contagem: as tarefas do agente por tipo, com as chaves documentos, arquivos, modulos, memoria e resto;
 - passos: o que falta ao dev, na ordem: o commit, onde fica o ambiente, a trava de commit, os modelos,
-  o servidor com marcador sem preencher, o npm install do OpenCode e o ambiente à parte. Sem passo, a lista
-  vem vazia.
+  o servidor com marcador sem preencher e o ambiente à parte. Sem passo, a lista vem vazia.
 
 Um passo é um dicionário com titulo, comando (ou None) e sub (a lista de passos com letra), a mesma forma
 do passos_ambiente. O título diz o que fazer e por quê, em português simples; o comando sai pronto para colar.
 
 É do dev o que depende dele: o que o git pede (categoria git), a trava (trava), o modelo que ficou sem
-resposta (modelo), o servidor com marcador que nunca foi preenchido (servidor) e o npm install do plugin
-do OpenCode (opencode, só com o OpenCode instalado). O resto é do agente.
+resposta (modelo, só do Claude Code) e o servidor com marcador que nunca foi preenchido (servidor). O resto
+é do agente.
 Função pura: não lê disco e não imprime.
 """
 
@@ -36,11 +35,7 @@ T_DESLIGAR_TRAVA = "Desligar as travas de commit deste clone, já que você diss
 T_TROCAR_TRAVA = "Usar as travas do kit neste clone, no lugar das que ele já usa."
 T_MOVER_HOOKS = ("Mover os hooks que você já usa para a pasta das travas (spec/_fontes/hooks) "
                  "e depois ligar as travas.")
-T_MODELOS = "Escolher os modelos que ficaram sem resposta ({quem})"
-T_SEM_RECOMENDADO = ": o OpenCode não tem modelo recomendado."
-ASSISTENTES = (("claude", "Claude Code"), ("opencode", "OpenCode"))
-T_NPM = "Instalar a dependência do plugin do OpenCode, que precisa de rede."
-COMANDO_NPM = "cd .opencode && npm install"
+T_MODELOS = "Escolher os modelos que ficaram sem resposta (Claude Code)."
 
 _CRASES = re.compile(r"`([^`]+)`")
 
@@ -96,11 +91,11 @@ def _contar(contagem, pend):
     contagem[tipo] += 1
 
 
-def separar(pendencias, destinos, runtimes, npx, remoto):
+def separar(pendencias, destinos, npx, remoto):
     """Devolve (contagem do agente por tipo, passos do dev na ordem do módulo)."""
     contagem = {"documentos": 0, "arquivos": 0, "modulos": 0, "memoria": 0, "resto": 0}
-    commits, trava, modelos, servidor = [], [], [], []
-    onde_fica = sem_resposta_de_trava = npm = False
+    commits, trava, servidor = [], [], []
+    onde_fica = sem_resposta_de_trava = modelos = False
     for pend in pendencias:
         categoria, onde = pend.get("categoria"), pend.get("onde") or ""
         texto = " ".join((pend.get("texto") or "").split())
@@ -116,11 +111,9 @@ def separar(pendencias, destinos, runtimes, npx, remoto):
         elif categoria == "trava":
             _somar(trava, _da_trava(onde, comando))
         elif categoria == "modelo":
-            modelos.append(texto)
+            modelos = True
         elif categoria == "servidor":
             _somar(servidor, _passo(texto))
-        elif categoria == "opencode" and "opencode" in (runtimes or []):
-            npm = True
         else:
             _contar(contagem, pend)
     passos = list(commits)
@@ -130,10 +123,6 @@ def separar(pendencias, destinos, runtimes, npx, remoto):
         passos.append(_passo(T_LIGAR_TRAVA, npx + " instalar --trava sim"))
     passos += trava
     if modelos:
-        nomes = [nome for sinal, nome in ASSISTENTES if any("do %s sem" % sinal in texto for texto in modelos)]
-        titulo = T_MODELOS.format(quem=" e ".join(nomes))
-        passos.append(_passo(titulo + (T_SEM_RECOMENDADO if "OpenCode" in nomes else "."), npx + " instalar"))
+        passos.append(_passo(T_MODELOS, npx + " instalar"))
     passos += servidor
-    if npm:
-        passos.append(_passo(T_NPM, COMANDO_NPM))
     return contagem, passos + passos_ambiente.passos_do_ambiente(destinos, npx, remoto)

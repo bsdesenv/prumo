@@ -217,7 +217,7 @@ justificativa: 6 tarefas em 3 etapas; a skill, o OpenCode sem passo a mais e a d
 - executor: pleno
 - decidir: pergunta: que confirmação a skill dispensa em cada assistente: só o comando `caminho` | o comando e a leitura da pasta do kit | nenhuma, com o motivo no retorno, se a dispensa não funcionar no assistente real
 
-### T-2701 — O OpenCode funciona sem escolher modelo e sem `npm install` [pendente]
+### T-2701 — O OpenCode funciona sem escolher modelo e sem `npm install` [concluida]
 - refs: AC-2707, AC-2708
 - depende: -
 - escreve: PROBLEMAS.md, instalador/modelos.py, instalador/passos.py, instalador/pendencias.py, instalador/perguntas.py, instalador/problemas.py, instalador/remocao.py, instalador/tela/instalacao.py, instalar.py, tests/instalar-fim.test.py, tests/instalar-linguagem.test.py, tests/instalar-passos.test.py, tests/instalar-pendencias.test.py, tests/modelos.test.py, tests/problemas.test.py, tests/remocao.test.py

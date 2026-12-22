@@ -18,6 +18,10 @@ não está configurado e o modelo não é aceito: não há como saber se a API r
 
 O que se grava é só o campo model do cabeçalho de cada agente de instância e as chaves do
 opencode.json. O resto do arquivo é da instância e não se mexe.
+
+No opencode, o papel sem modelo escolhido fica sem a linha: o opencode usa o modelo que a pessoa já
+usa. A lacuna que a peça do kit traz (<MODELO_...>) diz o papel de cada agente; com ela no projeto o
+opencode não começa, então quem grava a tira. Quando alguém escolhe um modelo, a linha entra.
 """
 import difflib
 import json
@@ -43,6 +47,10 @@ TIMEOUT_LISTA = 30
 # projeto escreveu é dele, e resposta sem flag ou terminal não tem poder de sobrescrever.
 MARCADORES_MODELO = ("<MODELO_PRINCIPAL>", "<MODELO_LEVE>", "<MODELO_PLENO>")
 ORIGENS_EXPLICITAS = ("flag", "tty")
+RE_LINHA_LACUNA = re.compile(r"(?m)^model:[ \t]*(?:%s)[ \t]*\n" % "|".join(MARCADORES_MODELO))
+# A entrada do opencode na ação modelos quando ninguém escolheu modelo: nenhum papel, só a lacuna a
+# tirar. A chave não é papel, e o plano da instalação a mostra como está escrita.
+SEM_ESCOLHA = {"modelo": "o que já usa"}
 
 # Qual papel cada agente de instância recebe, por harness. O navegador só existe com o opcional.
 AGENTES_POR_PAPEL = {
@@ -172,29 +180,49 @@ def avisos(por_runtime):
     return avisos
 
 
-def trocar_model(texto, valor):
-    """O texto do agente com o campo model do cabeçalho trocado por valor. None se o arquivo não
-    tem cabeçalho ou não tem campo model: nesse caso não há o que trocar, e o instalador avisa."""
+def _partes(texto):
+    """(cabeçalho, resto) do agente, ou None se o arquivo não tem cabeçalho."""
     if not texto.startswith("---\n"):
         return None
     fim = texto.find("\n---\n", 4)
     if fim < 0:
         return None
-    cabecalho, corpo = texto[:fim + 1], texto[fim + 1:]
+    return texto[:fim + 1], texto[fim + 1:]
+
+
+def trocar_model(texto, valor, incluir=False):
+    """O texto do agente com o campo model do cabeçalho trocado por valor. None se o arquivo não
+    tem cabeçalho ou não tem campo model: nesse caso não há o que trocar, e o instalador avisa.
+    Com incluir (o opencode), a linha que falta entra logo abaixo do mode, o lugar onde a peça do
+    kit a traz; sem mode, no fim do cabeçalho."""
+    partes = _partes(texto)
+    if partes is None:
+        return None
+    cabecalho, corpo = partes
     novo, n = re.subn(r"(?m)^model:[ \t]*.*$", "model: " + valor, cabecalho, count=1)
     if n == 0:
-        return None
+        if not incluir:
+            return None
+        modo = re.search(r"(?m)^mode:.*\n", cabecalho)
+        onde = modo.end() if modo else len(cabecalho)
+        novo = cabecalho[:onde] + "model: " + valor + "\n" + cabecalho[onde:]
     return novo + corpo
+
+
+def tirar_lacuna(texto):
+    """O agente sem a linha model que ainda traz a lacuna do kit; o resto, como está."""
+    partes = _partes(texto)
+    if partes is None:
+        return texto
+    return RE_LINHA_LACUNA.sub("", partes[0], count=1) + partes[1]
 
 
 def modelo_do_cabecalho(texto):
     """O valor do campo model do cabeçalho do agente, ou None. Só o cabeçalho conta."""
-    if not texto.startswith("---\n"):
+    partes = _partes(texto)
+    if partes is None:
         return None
-    fim = texto.find("\n---\n", 4)
-    if fim < 0:
-        return None
-    achado = re.search(r"(?m)^model:[ \t]*(.*)$", texto[:fim + 1])
+    achado = re.search(r"(?m)^model:[ \t]*(.*)$", partes[0])
     return achado.group(1).strip() if achado else None
 
 
@@ -213,6 +241,22 @@ def _ler(caminho):
 def _gravar(caminho, texto):
     with open(caminho, "w", encoding="utf-8") as f:
         f.write(texto)
+
+
+def sem_lacuna_opencode(dados):
+    """O dict do opencode.json sem as chaves de modelo que ainda trazem a lacuna do kit. O explore
+    existe só por causa do modelo: sem ele, sai, e o agent vazio também. Puro, como o de baixo."""
+    novo = {k: v for k, v in dados.items() if not (k in ("model", "small_model") and v in MARCADORES_MODELO)}
+    agente = novo.get("agent")
+    explore = agente.get("explore") if isinstance(agente, dict) else None
+    if isinstance(explore, dict) and explore.get("model") in MARCADORES_MODELO:
+        agente = dict(agente, explore={k: v for k, v in explore.items() if k != "model"})
+        if not agente["explore"]:
+            del agente["explore"]
+        novo["agent"] = agente
+        if not agente:
+            del novo["agent"]
+    return novo
 
 
 def com_modelos_opencode(dados, escolhas):
@@ -257,47 +301,81 @@ def _opencode_json(proj, escolhas, feito, pulado, origens=None):
     except ValueError:
         pulado.append("opencode.json: não é JSON válido, nada gravado")
         return
-    efetivas = _opencode_efetivas(dados, escolhas, origens)
+    limpos = sem_lacuna_opencode(dados)
+    efetivas = _opencode_efetivas(limpos, escolhas, origens)
     for papel, chave in (("principal", "model"), ("leve", "small_model")):
-        if escolhas.get(papel) and papel not in efetivas and dados.get(chave) not in (None, ""):
+        if escolhas.get(papel) and papel not in efetivas and limpos.get(chave) not in (None, ""):
             pulado.append("opencode.json: modelo próprio preservado (%s %s)" % (chave, dados[chave]))
-    novo = com_modelos_opencode(dados, efetivas)
+    novo = com_modelos_opencode(limpos, efetivas)
     if novo == dados:
         if not any(chave in dados for chave in ("model", "small_model")):
-            pulado.append("opencode.json: ainda não tem modelo")
+            pulado.append("opencode.json: sem modelo, o OpenCode usa o que você já usa")
         else:
             pulado.append("opencode.json: os modelos já estão gravados")
         return
     _gravar(caminho, json.dumps(novo, indent=2, ensure_ascii=False) + "\n")
-    feito.append("opencode.json: model %s, small_model %s" % (efetivas.get("principal", "-"),
-                                                              efetivas.get("leve", "-")))
+    feito.append("opencode.json: model %s, small_model %s" % (efetivas.get("principal", "-"), efetivas.get("leve", "-"))
+                 if efetivas else "opencode.json: linha do modelo tirada")
 
 
-def aplicar(proj, modelos, origens=None):
+def ha_lacuna_opencode(proj, copiados=()):
+    """Há lacuna de modelo do opencode a tirar? O arquivo que as cópias vão criar (copiados) traz a
+    do kit; o que já está no projeto é lido."""
+    for rel in list(AGENTES_POR_PAPEL["opencode"]) + ["opencode.json"]:
+        caminho = os.path.join(proj, rel)
+        if not os.path.isfile(caminho):
+            if rel in copiados:
+                return True
+            continue
+        try:
+            texto = _ler(caminho)
+            if rel != "opencode.json":
+                if tirar_lacuna(texto) != texto:
+                    return True
+                continue
+            dados = json.loads(texto)
+        except (OSError, ValueError):
+            continue
+        if isinstance(dados, dict) and sem_lacuna_opencode(dados) != dados:
+            return True
+    return False
+
+
+def aplicar(proj, modelos, origens=None, so=None):
     """Grava os modelos escolhidos nos agentes e no opencode.json do projeto. modelos é
-    {runtime: {papel: valor}}; papel sem valor fica como está (pendente). origens é a fonte de cada
+    {runtime: {papel: valor}}; no Claude, papel sem valor fica como está (pendente); no opencode,
+    perde a lacuna do kit (SEM_ESCOLHA quando nenhum papel tem valor). origens é a fonte de cada
     valor (flag, tty, kit.json, padrao): fora de flag/tty, o padrão só troca placeholder conhecido.
+    so limita a gravação a esses arquivos (o atualizar, na instância que acabou de trazer).
     Devolve o que gravou e o que não precisou gravar, com o motivo."""
     feito, pulado = [], []
     for runtime in RUNTIMES:
         escolhas = modelos.get(runtime) or {}
         if not escolhas:
             continue
+        opencode = runtime == "opencode"
         por_origem = (origens or {}).get(runtime) or {}
         for rel, papel in AGENTES_POR_PAPEL[runtime].items():
             valor = escolhas.get(papel)
-            if not valor:
+            if (so is not None and rel not in so) or not (valor or opencode):
                 continue
             caminho = os.path.join(proj, rel)
             if not os.path.isfile(caminho):
-                pulado.append(f"{rel}: ainda não existe")
+                if valor:
+                    pulado.append(f"{rel}: ainda não existe")
                 continue
             texto = _ler(caminho)
+            if not valor:
+                novo = tirar_lacuna(texto)
+                if novo != texto:
+                    _gravar(caminho, novo)
+                    feito.append(f"{rel}: linha do modelo tirada")
+                continue
             atual = modelo_do_cabecalho(texto)
             if not _pode_gravar(atual, valor, por_origem.get(papel)):
                 pulado.append(f"{rel}: model próprio preservado ({atual})")
                 continue
-            novo = trocar_model(texto, valor)
+            novo = trocar_model(texto, valor, incluir=opencode)
             if novo is None:
                 pulado.append(f"{rel}: sem campo model no cabeçalho")
             elif novo == texto:
@@ -305,6 +383,6 @@ def aplicar(proj, modelos, origens=None):
             else:
                 _gravar(caminho, novo)
                 feito.append(f"{rel}: model {valor}")
-        if runtime == "opencode":
+        if opencode and (so is None or "opencode.json" in so):
             _opencode_json(proj, escolhas, feito, pulado, por_origem)
     return {"feito": feito, "pulado": pulado}

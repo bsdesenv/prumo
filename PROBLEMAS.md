@@ -25,7 +25,6 @@ npx @bsdesenv/prumo@1.6.2 problemas editada
 | instalar | `modelo-pendente` | Ficou um marcador `<MODELO_...>` num agente ou no `opencode.json`. |
 | instalar | `opcional-pendente` | Um módulo do catálogo ficou sem decisão. |
 | instalar, atualizar | `sobra` | Arquivo numa pasta do kit que o kit não tem mais, ou de módulo e runtime desligados. |
-| instalar | `opencode-npm` | Falta `.opencode/node_modules`. |
 | instalar, atualizar | `precos-ausente` | Com o módulo `custo` ligado, o `.claude/precos.json` falta, não se lê ou não tem modelo. |
 | instalar | `anterior` | O `kit.json` acusa material de IA anterior ao kit. |
 | instalar | `git-init` | O projeto não é a raiz de um repositório git. |
@@ -198,17 +197,19 @@ npx @bsdesenv/prumo@1.6.2 instalar
 
 Ficou um marcador `<MODELO_...>` num agente ou no `opencode.json`.
 
-**Causa:** O modelo daquele papel não foi respondido; o instalador não grava palpite.
+**Causa:** No Claude Code, o modelo daquele papel não foi respondido, e o instalador não grava palpite. No OpenCode, sobra de instalação antiga: com o marcador ele não começa.
 
 **Como resolver:**
 
 1. Responda pela flag `--modelo HARNESS:PAPEL=ID`.
 2. Rode só a etapa `modelos`: ela regrava os agentes que já existem, sem reinstalar.
+3. No OpenCode não precisa escolher: a mesma etapa tira o marcador, e ele usa o modelo que você já usa.
 
 **Comandos:**
 
 ```sh
 npx @bsdesenv/prumo@1.6.2 instalar --etapa modelos --modelo claude:principal=opus --modelo claude:leve=haiku --modelo claude:pleno=sonnet
+npx @bsdesenv/prumo@1.6.2 instalar --etapa modelos
 npx @bsdesenv/prumo@1.6.2 instalar --etapa modelos --modelo opencode:principal=<id> --modelo opencode:leve=<id> --modelo opencode:pleno=<id>
 ```
 
@@ -228,24 +229,6 @@ Um módulo do catálogo ficou sem decisão.
 ```sh
 npx @bsdesenv/prumo@1.6.2 instalar --opcional release=nao
 npx @bsdesenv/prumo@1.6.2 instalar --help
-```
-
-### opencode-npm
-
-Falta `.opencode/node_modules`.
-
-**Causa:** A dependência do plugin do OpenCode não foi instalada.
-
-**Como resolver:**
-
-1. Rode `npm install` dentro de `.opencode`.
-2. Rode o instalador de novo para conferir que a pendência sumiu.
-
-**Comandos:**
-
-```sh
-cd .opencode && npm install
-npx @bsdesenv/prumo@1.6.2 instalar
 ```
 
 ### anterior

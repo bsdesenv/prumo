@@ -225,16 +225,24 @@ def planejar(ctx, opcoes):
         if destino == "opencode.json":
             try:
                 dados_proj = json.loads(texto_proj)
-                return any(dados_proj == modelos_mod.com_modelos_opencode(json.loads(t), escolhas)
-                           for t in modelos_do_kit if _json_dict(t))
+                return any(dados_proj == modelos_mod.com_modelos_opencode(base, escolhas)
+                           for t in modelos_do_kit if _json_dict(t)
+                           for base in (json.loads(t), modelos_mod.sem_lacuna_opencode(json.loads(t))))
             except ValueError:
                 return False
         papel = modelos_mod.AGENTES_POR_PAPEL.get(runtime, {}).get(destino)
-        if not papel or not escolhas.get(papel):
+        if not papel:
             return False
+        valor, opencode = escolhas.get(papel), runtime == "opencode"
         for t in modelos_do_kit:
-            esperado = modelos_mod.trocar_model(t, escolhas[papel])
-            if esperado is not None and texto_proj == esperado:
+            if not valor:  # o papel sem escolha: no opencode, o arquivo do kit sem a lacuna
+                esperados = [modelos_mod.tirar_lacuna(t)] if opencode else []
+            elif opencode:  # gravado sobre a lacuna, ou incluído depois no arquivo já sem ela
+                esperados = [modelos_mod.trocar_model(t, valor),
+                             modelos_mod.trocar_model(modelos_mod.tirar_lacuna(t), valor, incluir=True)]
+            else:
+                esperados = [modelos_mod.trocar_model(t, valor)]
+            if texto_proj in esperados:
                 return True
         return False
 

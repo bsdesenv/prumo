@@ -55,15 +55,14 @@ def pend(categoria, onde, texto):
 P_COMMIT = pend("git", ".gitignore", 'O .gitignore mudou: `git add .gitignore && git commit -m "chore: ignora"`.')
 P_ONDE = pend("git", "ignorar", "Sem resposta sobre o ignore. Responda com `--ignorar maquina`.")
 P_TRAVA = pend("trava", "trava", "Sem resposta sobre a trava. Com `--trava sim` o instalar liga a trava.")
-P_MODELO = pend("modelo", "opencode.json:3", "modelo pleno do opencode sem resposta: rode npx x instalar")
-P_NPM = pend("opencode", ".opencode/node_modules", "rode npm install em .opencode")
+P_MODELO = pend("modelo", ".claude/agents/etapa.md:4", "modelo principal do claude sem resposta: rode npx x instalar")
 P_DOC = pend("agente", "spec/produto.md", "escreva spec/produto.md com o que é do projeto")
 P_ARQ = pend("agente", "spec/estado.md:1", "preencha <PROJETO> com o que é do projeto")
 P_MODULO = pend("módulo", None, "decida o opcional release: rode com --opcional release=sim")
 P_MEMORIA = pend("memória", "mem/MEMORY.md", "escreva MEMORY.md na memória do projeto")
 P_RESTO = pend("kit", "spec/_fontes/kit.json", "o projeto já tinha material de IA antes do kit")
 DO_AGENTE = [P_DOC, P_DOC, P_ARQ, P_MODULO, P_MEMORIA, P_RESTO]
-DO_DEV = [P_COMMIT, P_ONDE, P_TRAVA, P_MODELO, P_NPM]
+DO_DEV = [P_COMMIT, P_ONDE, P_TRAVA, P_MODELO]
 
 RESULTADO = {"feito": ["copia a", "copia b", "kit.json: x"], "pulado": [], "atualizar": {"aplicadas": 240}}
 VAZIO = {"feito": [], "pulado": ["copia a"], "atualizar": None}
@@ -195,17 +194,17 @@ conferir("no pipe, o rótulo dos documentos acompanha o assistente: CLAUDE.md co
 # --- o "Falta você" -------------------------------------------------------------------------------------
 L = linhas_de(TODOS)
 conferir("cada passo é numerado, em ordem, e o comando vem em linha própria, logo depois",
-         all(re.search(r"^%d\. " % n, "\n".join(L), re.M) for n in range(1, 7))
+         all(re.search(r"^%d\. " % n, "\n".join(L), re.M) for n in range(1, 6))
          and L[[i for i, l in enumerate(L) if l.startswith("1. ")][0] + 2].strip().startswith("git add .gitignore"))
-conferir("os passos do dev: commit, onde fica, trava, modelos, npm e o ambiente, nesta ordem",
+conferir("os passos do dev: commit, onde fica, trava, modelos e o ambiente, nesta ordem",
          [indice(TODOS, m) for m in ("Guardar no git", "Escolher onde fica", "Ligar as travas",
-                                     "Escolher os modelos", "Instalar a dependência", "Levar o ambiente")]
+                                     "Escolher os modelos", "Levar o ambiente")]
          == sorted(indice(TODOS, m) for m in ("Guardar no git", "Escolher onde fica", "Ligar as travas",
-                                              "Escolher os modelos", "Instalar a dependência", "Levar o ambiente"))
+                                              "Escolher os modelos", "Levar o ambiente"))
          and indice(TODOS, "Guardar no git") > indice(TODOS, "Falta você"))
 conferir("o comando copiável de cada passo sai inteiro numa linha só",
          "     git add .gitignore && git commit -m \"chore: ignora\"" in TODOS
-         and "     " + NPX + " instalar --trava sim" in TODOS and "     cd .opencode && npm install" in TODOS
+         and "     " + NPX + " instalar --trava sim" in TODOS
          and "          " + NPX + " ambiente remoto <URL>" in TODOS)
 conferir("o ambiente à parte traz as quatro letras e o exemplo de endereço",
          all(("     " + letra + ") ") in TODOS for letra in "abcd") and "https://servidor/equipe/ambiente.git" in TODOS
@@ -232,8 +231,8 @@ conferir("com passo por falta de resposta (onde fica ou trava), traz a linha do 
          REC in TODOS and "     " + NPX + " instalar --recomendado" in TODOS
          and REC in imprimir(pendencias=[P_TRAVA]) and REC in imprimir(pendencias=[P_ONDE]))
 conferir("sem passo por falta de resposta, a linha não aparece",
-         "--recomendado" not in imprimir(pendencias=[P_COMMIT, P_NPM]) and "--recomendado" not in SEM_PASSO)
-conferir("os modelos sem resposta do OpenCode não pedem o --recomendado, que não os responde",
+         "--recomendado" not in imprimir(pendencias=[P_COMMIT]) and "--recomendado" not in SEM_PASSO)
+conferir("os modelos sem resposta não pedem o --recomendado, que não os responde",
          "--recomendado" not in imprimir(pendencias=[P_MODELO]))
 conferir("o terminal e o pipe trazem a mesma linha do --recomendado",
          pipe_da_tela(imprimir(pendencias=DO_DEV, tela=True)) == linhas_de(imprimir(pendencias=DO_DEV)))
@@ -241,11 +240,11 @@ conferir("o terminal e o pipe trazem a mesma linha do --recomendado",
 # --- os dois assistentes --------------------------------------------------------------------------------
 CLAUDE = imprimir(pendencias=DO_AGENTE + DO_DEV, runtimes="claude")
 OPEN = imprimir(pendencias=DO_AGENTE + DO_DEV, runtimes="opencode")
-conferir("Claude Code: sem o npm install do OpenCode, e a chamada nomeia o Claude Code",
+conferir("Claude Code: a chamada nomeia o Claude Code",
          "npm install" not in CLAUDE and "Abra o Claude Code nesta pasta e cole:" in CLAUDE
          and "o CLAUDE.md" in CLAUDE and "Claude Code ou o OpenCode" not in CLAUDE)
-conferir("OpenCode: com o npm install, o AGENTS.md e a chamada nomeia o OpenCode",
-         "cd .opencode && npm install" in OPEN and "Abra o OpenCode nesta pasta e cole:" in OPEN
+conferir("OpenCode: sem npm install, com o AGENTS.md, e a chamada nomeia o OpenCode",
+         "npm install" not in OPEN and "Abra o OpenCode nesta pasta e cole:" in OPEN
          and "o AGENTS.md" in OPEN and "CLAUDE.md" not in OPEN)
 conferir("os dois: a chamada nomeia os dois", "Abra o Claude Code ou o OpenCode nesta pasta e cole:" in TODOS)
 conferir("cada assistente fecha com os três blocos, em pipe e no terminal",
@@ -337,8 +336,7 @@ def completo(texto):
     itens = ["Instalado  243 arquivos, nada sobrescrito", "O agente termina lendo o seu projeto:",
              "  escreve a spec/ e o CLAUDE.md", "2 documentos", "  A lista inteira, sem escrever nada:\n    "
              + NPX + " instalar --simular\n", "Falta você", "1. Guardar no git", "     git add .gitignore",
-             "2. Escolher onde fica", "3. Ligar as travas", "4. Escolher os modelos", "5. Instalar a dependência",
-             "     cd .opencode && npm install", "6. Levar o ambiente", "     a) Crie", "     d) Noutro", REC,
+             "2. Escolher onde fica", "3. Ligar as travas", "4. Escolher os modelos", "5. Levar o ambiente", "     a) Crie", "     d) Noutro", REC,
              "Abra o Claude Code ou o OpenCode nesta pasta e cole:", fim.texto_frase(KIT), RODAPE]
     return all(i in texto for i in itens)
 
@@ -349,8 +347,7 @@ def sem(texto, trecho):
 
 conferir("a conferência passa com o fim inteiro", completo(TODOS))
 for tirado in ("Instalado", "O agente termina", "escreve a spec/", "A lista inteira", "instalar --simular", "Falta você", "1. Guardar",
-               "git add .gitignore", "2. Escolher onde", "3. Ligar", "4. Escolher os modelos", "5. Instalar",
-               "cd .opencode", "6. Levar", "a) Crie", "d) Noutro", "--recomendado", "nesta pasta e cole",
+               "git add .gitignore", "2. Escolher onde", "3. Ligar", "4. Escolher os modelos", "5. Levar", "a) Crie", "d) Noutro", "--recomendado", "nesta pasta e cole",
                "Continue a instalação", ui.PAGINA):
     conferir("mutação: sem '%s', o fim reprova" % tirado, not completo(sem(TODOS, tirado)))
 conferir("mutação: o fim com a frase trocada reprova", not completo(TODOS.replace("Continue a instalação",

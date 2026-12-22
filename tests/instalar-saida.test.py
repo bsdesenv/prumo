@@ -797,14 +797,14 @@ def caso_resumo_do_recomendado():
         conferir("sem a pergunta (--recomendado), a linha manda rodar de novo com a opção",
                  "Quer trocar algo? Rode de novo com a opção: --opcional, --modelo, --ambiente ou"
                  in flags and "--trava (instalar --help explica cada uma)." in flags and "Volte com" not in flags)
-        conferir("a linha do OpenCode diz em português que o modelo fica para o passo do fim",
-                 "OpenCode: o modelo fica para o passo do fim" in rec and "pleno: decidir depois" not in rec)
+        conferir("a linha do OpenCode diz em português que ele usa o modelo que a pessoa já usa",
+                 "OpenCode: o modelo que você já usa" in rec and "pleno: decidir depois" not in rec)
         conferir("com um modelo diferente do recomendado, ou só com os padrões, não há linha de como trocar",
                  "Quer trocar" not in outro and "Quer trocar" not in padrao)
         caixa = texto(I.resumo_escolhas(resposta("flag")))
         conferir("o resumo das flags traz a linha de como trocar e a do OpenCode",
                  "Quer trocar algo? Rode de novo com a opção" in caixa
-                 and "opencode: o modelo fica para o passo do fim" in caixa)
+                 and "opencode: o modelo que você já usa" in caixa)
         conferir("o resumo das flags sem o recomendado não traz a linha",
                  "Quer trocar" not in texto(I.resumo_escolhas(resposta("flag", trava=False))))
 
