@@ -29,13 +29,14 @@ executar(acoes, proj) aplica na ordem e devolve:
    "atualizar": None ou {"codigo", "aplicadas", "pendentes": [{"estado", "caminho"}], "avisos",
                          "motivo", "saida"}: o resultado que o atualizar.main preenche, e o texto
                          que ele imprimiu,
-   "modelos": None ou {"feito": [linha], "pulado": [linha]}}
+   "modelos": None ou {"feito": [linha], "pulado": [linha], "falhou": [linha]}}
   pulado e o que nao precisou escrever (pasta ja existe, linha ja esta, git config ja com o valor,
   kit.json ja igual, apaga sem o arquivo, desconfig sem a chave ou com valor alheio, linha-fora
   sem a linha, pasta-fora com conteudo, reescreve sem nada a tirar): rodar de novo, sem resposta nova, nao escreve nada.
   A acao atualizar nao vai a feito nem a pulado: o resultado dela e o campo "atualizar".
   A acao modelos vai com uma linha so a feito (gravou algo) ou a pulado (nada gravado), e o
-  detalhe por arquivo fica no campo "modelos", com o motivo de cada pulado.
+  detalhe por arquivo fica no campo "modelos", com o motivo de cada pulado e de cada falho. O arquivo
+  de modelo que falha não para os outros; acertados todos, a ação entra em falhou.
   A acao que falha (permissao negada, disco cheio, git que recusa, arquivo ilegivel) para a
   execucao: entra em falhou, com a excecao e o motivo numa linha, e as seguintes nao rodam. O que
   veio antes fica em feito e pulado: quem chama relata o estado parcial, nunca um traceback. Erro de
@@ -486,6 +487,10 @@ def executar(acoes, proj):
                 elif parte["pulado"]:
                     resultado["pulado"].append(texto)
                 resultado["modelos"] = parte
+                if parte["falhou"]:  # os outros arquivos já foram acertados; a falha segura a saída
+                    resultado["falhou"].append({"acao": a, "texto": texto, "erro": None,
+                                                "motivo": "; ".join(parte["falhou"])})
+                    break
             elif _APLICA[a["tipo"]](a, proj):
                 resultado["feito"].append(texto)
             else:

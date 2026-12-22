@@ -375,7 +375,8 @@ def arquivos_agrupados(acoes, proj, completo=False):
 
 def resumo_tela(r, acoes, proj, resolvidos, aviso_opencode, pergunta=False):
     """O que vai acontecer, em português: agentes, extras, modelos e git, com os nomes das perguntas,
-    e quantos arquivos novos vão ser escritos. O que ficou para depois diz "decidir depois". Os modelos
+    e quantos arquivos novos vão ser escritos. No projeto já instalado, diz o que acontece com as peças do
+    kit que estão lá. O que ficou para depois diz "decidir depois". Os modelos
     resolvidos (a forma que a ação modelos leva) e o aviso do OpenCode 2.x, pronto ou None, vêm do
     instalar, que os calcula. Com o recomendado, fecha com a linha de como trocar: pergunta diz se quem
     lê ainda pode voltar às perguntas."""
@@ -417,10 +418,15 @@ def resumo_tela(r, acoes, proj, resolvidos, aviso_opencode, pergunta=False):
         texto = ui.plural(_soma(no_projeto), "arquivo") + " no projeto" if no_projeto else "nada novo no projeto"
         if fora:
             texto += ", " + ui.plural(_soma(fora), "arquivo").split(" ", 1)[0] + " na memória do agente"
-        linhas.append(ui.trilho(ui.fraco("vai escrever  ") + texto))
-        linhas.append(ui.trilho(" " * 14 + ui.fraco("nada do que já existe é sobrescrito")))
+        resto = "nada do que já existe é sobrescrito"
     else:
-        linhas.append(ui.trilho(ui.fraco("vai escrever  ") + "nada novo no projeto"))
+        texto, resto = "nada novo no projeto", ""
+    if os.path.lexists(respostas.kit_json_path(proj)):  # já instalado: o atualizar mexe nas peças do kit
+        resto = "as peças antigas do kit são atualizadas ou saem; o que você editou fica"
+    linhas.append(ui.trilho(ui.fraco("vai escrever  ") + texto))
+    if resto:
+        linhas.extend(ui.trilho(" " * 14 + ui.fraco(q))
+                      for q in ui.envolver(resto, largura=max(20, ui.largura() - ui.RECUO - 14)))
     for aviso_modelo in modelos.avisos(resolvidos):
         linhas.append(ui.trilho(ui.aviso("! " + aviso_modelo)))
     if aviso_opencode:

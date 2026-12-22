@@ -34,11 +34,22 @@ def em_terminal():
     return sys.stdin.isatty() and sys.stdout.isatty()
 
 
+def cancelado_nas_perguntas(enfeita, ui_mod, resultado):
+    """Ctrl-C ou Esc numa pergunta: quem atualiza quer sair, antes de qualquer troca. Diz, e devolve 130."""
+    frase = "atualizar: cancelado nas perguntas; nada foi trocado"
+    if enfeita and ui_mod is not None:
+        print(ui_mod.MARGEM + ui_mod.fraco("■", sys.stderr, sys.stderr) + "  " + frase, file=sys.stderr)
+    else:
+        print("\n" + frase, file=sys.stderr)
+    resultado.update(codigo=130, motivo="cancelado nas perguntas")
+    return 130
+
+
 def perguntar_sim_nao(texto, padrao):
-    """Pergunta de terminal: Enter vale o padrão, e fim de entrada ou Ctrl-C vale não."""
+    """Pergunta de terminal: Enter vale o padrão, e fim de entrada vale não. Ctrl-C sobe, e cancela."""
     try:
         resposta = input(f"{texto} [{'S/n' if padrao else 's/N'}] ").strip().lower()
-    except (EOFError, KeyboardInterrupt):
+    except EOFError:
         print("")
         return False
     return padrao if resposta == "" else resposta.startswith("s")
@@ -85,8 +96,8 @@ def trocar_ambiente(proj, gravado):
 
 
 def pergunta_ambiente(atual):
-    """O ambiente no seletor do fio (junto, spec ou maquina), com o atual marcado. Sem seletor, ou com Esc ou
-    Ctrl-C, devolve None: nada muda. Com um Personalizado, o primeiro (junto) vem marcado."""
+    """O ambiente no seletor do fio (junto, spec ou maquina), com o atual marcado. Sem seletor, devolve None:
+    nada muda. Esc e Ctrl-C sobem, e cancelam. Com um Personalizado, o primeiro (junto) vem marcado."""
     try:
         sys.path.insert(0, fonte.KIT)
         from instalador import terminal
@@ -96,8 +107,6 @@ def pergunta_ambiente(atual):
         indice = list(D.ATALHOS).index(atual) if atual else 0
         return terminal.selecionar("Onde fica o ambiente de IA?", opcoes, indice)
     except ImportError:
-        return None
-    except KeyboardInterrupt:
         return None
 
 
@@ -228,15 +237,12 @@ def _rotulo_gravado(gravado):
 
 def confirmar_no_fio(texto, padrao):
     """Sim ou não no seletor do fio, quando há terminal para ele; senão, a linha [S/n]. Esc e Ctrl-C
-    valem não, como na linha."""
+    sobem, e cancelam, como na linha."""
     try:
         sys.path.insert(0, fonte.KIT)
         from instalador import terminal
         if terminal.disponivel():
-            try:
-                resposta = terminal.confirmar(texto, padrao)
-            except KeyboardInterrupt:
-                return False
+            resposta = terminal.confirmar(texto, padrao)
             if resposta is not None:
                 return resposta
     except ImportError:

@@ -10,23 +10,32 @@ O projeto é instalado de verdade, com HOME e git isolados, e volta ao estado da
 trazem os marcadores. Uso: MODELOS_KIT=<raiz de um kit> python3 tests/atualizar-modelos.test.py (o padrão é este
 kit; a prova de mutação aponta para uma cópia mutada).
 
-Fecha com o fim do terminal: com aviso na tela, ele não diz "nada pendente", e conta os avisos.
+Só as linhas do marcador mudam, byte a byte, em LF e CRLF; a gravação nunca esvazia o arquivo; o arquivo que
+falha não para os outros; o marcador entre aspas, com comentário ou em arquivo com BOM também é visto; e Ctrl+C
+numa pergunta cancela com 130. Fecha com o fim do terminal: com aviso na tela, ele não diz "nada pendente", e
+conta os avisos.
 """
+import builtins
 import contextlib
+import fcntl
 import io
 import json
 import os
 import re
+import select
 import shutil
 import subprocess
 import sys
 import tempfile
+import termios
+import time
 
 AQUI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KIT = os.environ.get("MODELOS_KIT") or AQUI
 tempfile.tempdir = os.path.realpath("/tmp") if os.path.isdir("/tmp") else os.path.realpath(tempfile.gettempdir())
 sys.path.insert(0, KIT)
 from instalador import modelos, ui  # noqa: E402
+from instalador.tela.escolhas import perguntar_sim_nao  # noqa: E402
 from instalador.tela.relatorio import imprimir_final_tty  # noqa: E402
 
 AGENTES = sorted(modelos.AGENTES_POR_PAPEL["opencode"])
@@ -54,7 +63,8 @@ def ambiente(base):
     os.makedirs(home)
     cfg = os.path.join(base, "gitconfig")
     escrever(cfg, "")
-    env = {**os.environ, "HOME": home, "GIT_CONFIG_GLOBAL": cfg, "GIT_CONFIG_NOSYSTEM": "1", "PRUMO_SEM_DETECCAO": "1"}
+    env = {**os.environ, "HOME": home, "GIT_CONFIG_GLOBAL": cfg, "GIT_CONFIG_NOSYSTEM": "1", "PRUMO_SEM_DETECCAO": "1",
+           "PRUMO_OPENCODE": "/bin/false"}  # o opencode de verdade nunca é chamado
     for var in ("PRUMO_SO_PADROES", "GITHUB_ACTIONS", "GITHUB_EVENT_NAME", "NO_COLOR"):
         env.pop(var, None)
     return env
@@ -113,15 +123,27 @@ def sem_cor(texto):
     return " ".join(re.sub(r"\x1b\[[0-9;]*m", "", texto).split())
 
 
-def no_terminal(env, proj):
-    """O diagnóstico do atualizar num pseudo-terminal, que sem --aplicar não pergunta nada."""
+def no_terminal(env, proj, *args, teclas=()):
+    """O atualizar num pseudo-terminal, que sem --aplicar não pergunta nada. teclas são pares (texto esperado
+    na tela, bytes a digitar), na ordem."""
     mestre, escravo = os.openpty()
-    processo = subprocess.Popen([sys.executable, os.path.join(KIT, "atualizar.py"), "--projeto", proj],
+
+    def controlar():  # o terminal do processo, para o Ctrl+C chegar como chega a uma pessoa
+        os.setsid()
+        fcntl.ioctl(0, termios.TIOCSCTTY, 0)
+
+    processo = subprocess.Popen([sys.executable, os.path.join(KIT, "atualizar.py"), "--projeto", proj, *args],
                                 env=dict(env, TERM="xterm", COLUMNS="80"), cwd=env["HOME"], stdin=escravo,
-                                stdout=escravo, stderr=escravo, close_fds=True)
+                                stdout=escravo, stderr=escravo, close_fds=True, preexec_fn=controlar)
     os.close(escravo)
-    lido = bytearray()
+    lido, faltam = bytearray(), list(teclas)
     while True:
+        if faltam and faltam[0][0] in sem_cor(lido.decode("utf-8", "replace")):
+            time.sleep(0.3)  # a pergunta acabou de se desenhar: o modo cru já está ligado
+            os.write(mestre, faltam.pop(0)[1])
+        if not select.select([mestre], [], [], 30)[0]:
+            processo.kill()
+            break
         try:
             bloco = os.read(mestre, 4096)
         except OSError:
@@ -132,6 +154,25 @@ def no_terminal(env, proj):
     os.close(mestre)
     processo.wait(timeout=60)
     return processo.returncode, sem_cor(lido.decode("utf-8", "replace"))
+
+
+def ler_bytes(caminho):
+    with open(caminho, "rb") as f:
+        return f.read()
+
+
+def escrever_bytes(caminho, dados):
+    with open(caminho, "wb") as f:
+        f.write(dados)
+
+
+def so_opencode_json(base, texto, escolhas):
+    """(bytes depois, resultado) do aplicar num projeto que só tem o opencode.json dado."""
+    with tempfile.TemporaryDirectory(dir=base) as proj:
+        caminho = os.path.join(proj, "opencode.json")
+        escrever_bytes(caminho, texto)
+        r = modelos.aplicar(proj, {"opencode": escolhas or modelos.SEM_ESCOLHA})
+        return ler_bytes(caminho), r
 
 
 def fim(notas, aplicadas, aplicar):
@@ -236,10 +277,25 @@ with tempfile.TemporaryDirectory() as t:
         proj = projeto("so-leitura")
         os.chmod(os.path.join(proj, ".opencode/agents/mecanico.md"), 0o444)
         rc, saida = rodar(env, "atualizar.py", proj, "--aplicar")
-        conferir("arquivo que não se grava: avisa e sai 1, sem derrubar",
+        preso = ".opencode/agents/mecanico.md"
+        outros = [rel for rel in arquivos(proj) if rel != preso]
+        conferir("arquivo que não se grava: avisa o motivo e sai 1, sem derrubar",
                  rc == 1 and "Traceback" not in saida
-                 and any(l.startswith("  modelo    modelo do opencode não gravado: ") for l in linhas_de_modelo(saida)),
-                 "rc=%d\n%s" % (rc, saida))
+                 and any(l.startswith("  modelo    modelo do opencode não gravado: %s: não foi acertado (" % preso)
+                         for l in linhas_de_modelo(saida)), "rc=%d\n%s" % (rc, saida))
+        conferir("os outros arquivos são acertados, cada um com a sua linha",
+                 com_marcador(proj) == [preso]
+                 and all("  modelo    %s: linha do modelo tirada" % rel in saida for rel in outros),
+                 "%s\n%s" % (com_marcador(proj), saida))
+
+        proj = projeto("so-leitura-instalar")
+        os.chmod(os.path.join(proj, preso), 0o444)
+        codigo, saida = rodar(env, "instalar.py", proj, "--runtimes", "claude,opencode", "--ignorar", "nao",
+                              "--versionar", "nenhum", "--trava", "nao", "--sem-perguntas")
+        conferir("no instalar também: os outros são acertados, o que falhou é dito e a saída não é 0",
+                 codigo != 0 and "Traceback" not in saida and com_marcador(proj) == [preso]
+                 and "%s: não foi acertado (" % preso in " ".join(saida.split())
+                 and ".opencode/agents/pleno.md: linha do modelo tirada" in saida, "rc=%d\n%s" % (codigo, saida))
 
     # --- só o Claude Code: nada muda ---------------------------------------------------------------------------
     so_claude = os.path.join(t, "so-claude")
@@ -250,6 +306,134 @@ with tempfile.TemporaryDirectory() as t:
     conferir("projeto só com Claude Code: o opencode.json da pessoa fica, sem linha de modelo",
              linhas_de_modelo(saida) == []
              and ler(os.path.join(so_claude, "opencode.json")) == '{"model": "<MODELO_PRINCIPAL>"}\n', saida)
+
+    # --- a gravação nunca esvazia o arquivo --------------------------------------------------------------------
+    proj = projeto("escape-solto")
+    caminho = os.path.join(proj, "opencode.json")
+    solto = b'{"model": "<MODELO_PRINCIPAL>", "username": "x\\ud83d"}\n'
+    escrever_bytes(caminho, solto)
+    rc, saida = rodar(env, "atualizar.py", proj, "--aplicar")
+    conferir("escape solto no JSON: a linha do marcador sai e o resto fica como a pessoa escreveu",
+             rc == 0 and ler_bytes(caminho) == b'{"username": "x\\ud83d"}\n', "rc=%d %r\n%s" % (
+                 rc, ler_bytes(caminho), saida))
+    escrever_bytes(caminho, solto)
+    kit_json(proj, "modelos", {"opencode": {"principal": "p/principal"}})  # o explore é chave a criar
+    rc, saida = rodar(env, "atualizar.py", proj, "--aplicar")
+    conferir("JSON que não se grava em UTF-8: o arquivo fica inteiro, com aviso e sem traceback",
+             rc == 1 and "Traceback" not in saida and ler_bytes(caminho) == solto
+             and "opencode.json: não foi acertado (tem um caractere que não se grava em UTF-8)" in saida
+             and not [n for n in os.listdir(proj) if n.startswith(".prumo-")], "rc=%d %r\n%s" % (
+                 rc, ler_bytes(caminho), saida))
+
+    # --- só as linhas do marcador mudam, byte a byte -----------------------------------------------------------
+    da_162 = ler_bytes(os.path.join(KIT, "pecas", "mcp", "opencode.json")).replace(b"\r\n", b"\n")
+    sem_162 = da_162.replace(b'  "model": "<MODELO_PRINCIPAL>",\n  "small_model": "<MODELO_LEVE>",\n'
+                             b'  "agent": {\n    "explore": {\n      "model": "<MODELO_PRINCIPAL>"\n    }\n'
+                             b'  },\n', b"")
+    com_162 = da_162.replace(b"<MODELO_PRINCIPAL>", b"p/principal").replace(b"<MODELO_LEVE>", b"p/leve")
+    minha = ('{\n    "username": "Jo\u00e3o \\u00e9",\n    "model":   "<MODELO_PRINCIPAL>",\n'
+             '    "instructions": ["a.md", "b.md"],\n    "agent": {"meu": {"tools": []},\n'
+             '              "explore": {"prompt": "oi, {tudo}", "model": "<MODELO_PRINCIPAL>"}},\n'
+             '    "small_model": "<MODELO_LEVE>"\n}').encode()
+    sem_minha = ('{\n    "username": "Jo\u00e3o \\u00e9",\n    "instructions": ["a.md", "b.md"],\n'
+                 '    "agent": {"meu": {"tools": []},\n              "explore": {"prompt": "oi, {tudo}"}}\n}').encode()
+    com_minha = minha.replace(b"<MODELO_PRINCIPAL>", b"p/principal").replace(b"<MODELO_LEVE>", b"p/leve")
+    escolhas = {"principal": "p/principal", "leve": "p/leve"}
+    for nome, antes, escolha, esperado in (
+            ("da 1.6.2, sem modelo", da_162, {}, sem_162), ("da 1.6.2, com modelo", da_162, escolhas, com_162),
+            ("da pessoa, sem modelo", minha, {}, sem_minha), ("da pessoa, com modelo", minha, escolhas, com_minha),
+            ("com o marcador como única chave", b'{\n  "model": "<MODELO_PRINCIPAL>"\n}\n', {}, b"{}\n"),
+            ("com o agent só do marcador no meio", b'{"a": 1, "agent": {"explore": {"model": "<MODELO_LEVE>"}}, '
+             b'"b": [2]}', {}, b'{"a": 1, "b": [2]}')):
+        for quebra in (b"\n", b"\r\n"):
+            entrada = antes.replace(b"\n", quebra)
+            depois, r = so_opencode_json(t, entrada, escolha)
+            conferir("opencode.json %s, %s: só as linhas do marcador mudam" % (nome, "LF" if quebra == b"\n" else "CRLF"),
+                     depois == esperado.replace(b"\n", quebra) and not r.get("falhou"), "%r %s" % (depois, r))
+    dupla = b'{"model": "<MODELO_PRINCIPAL>", "model": "<MODELO_PRINCIPAL>"}\n'
+    depois, r = so_opencode_json(t, dupla, {})
+    conferir("chave repetida, em que trocar a linha não dá o esperado: não grava e avisa",
+             depois == dupla and r["feito"] == [] and r.get("falhou", [])[:1] != []
+             and r["falhou"][0].startswith("opencode.json: não foi acertado"), "%r %s" % (depois, r))
+
+    pleno_162 = ler_bytes(os.path.join(KIT, "pecas", "opencode", "agents", "pleno.md")).replace(b"\r\n", b"\n")
+    linha = b"model: <MODELO_PLENO>\n"
+    for nome, antes in (
+            ("em CRLF", pleno_162.replace(b"\n", b"\r\n")),
+            ("com o marcador entre aspas", pleno_162.replace(b"<MODELO_PLENO>", b'"<MODELO_PLENO>"')),
+            ("com o marcador entre aspas simples", pleno_162.replace(b"<MODELO_PLENO>", b"'<MODELO_PLENO>'")),
+            ("com comentário na linha", pleno_162.replace(b"<MODELO_PLENO>", b"<MODELO_PLENO> # troque")),
+            ("com BOM, em CRLF", b"\xef\xbb\xbf" + pleno_162.replace(b"\n", b"\r\n"))):
+        quebra = b"\r\n" if b"\r\n" in antes else b"\n"
+        a_linha = [x for x in antes.splitlines(keepends=True) if x.startswith(b"model:")][0]
+        for escolha, esperado in (({}, antes.replace(a_linha, b"")),
+                                  ({"pleno": "p/pleno"}, antes.replace(a_linha, b"model: p/pleno" + quebra))):
+            proj = projeto("agente", antigo=False)
+            caminho = os.path.join(proj, ".opencode/agents/pleno.md")
+            escrever_bytes(caminho, antes)
+            kit_json(proj, "modelos", {"opencode": escolha})
+            rc, saida = rodar(env, "atualizar.py", proj, "--aplicar")
+            conferir("agente %s, %s: só a linha do modelo muda" % (nome, "com modelo" if escolha else "sem modelo"),
+                     linha in pleno_162 and rc == 0 and ler_bytes(caminho) == esperado,
+                     "rc=%d %r\n%s" % (rc, ler_bytes(caminho)[:250], saida))
+            shutil.rmtree(proj)
+
+    # --- o que é da pessoa e o marcador no kit.json ------------------------------------------------------------
+    proj = projeto("explore-texto")
+    caminho = os.path.join(proj, "opencode.json")
+    for nome, antes in (("explore", b'{"model": "<MODELO_PRINCIPAL>", "agent": {"explore": "x"}}\n'),
+                        ("agent", b'{"model": "<MODELO_PRINCIPAL>", "agent": "x"}\n')):
+        escrever_bytes(caminho, antes)
+        kit_json(proj, "modelos", {"opencode": {"principal": "p/principal"}})
+        rc, saida = rodar(env, "atualizar.py", proj, "--aplicar")
+        conferir("%s que não é objeto é da pessoa: fica, sem traceback, e o model entra" % nome,
+                 rc == 0 and "Traceback" not in saida
+                 and ler_bytes(caminho) == antes.replace(b"<MODELO_PRINCIPAL>", b"p/principal"),
+                 "rc=%d %r\n%s" % (rc, ler_bytes(caminho), saida))
+
+    proj = projeto("marcador-no-kit-json")
+    kit_json(proj, "modelos", {"opencode": {"principal": "<MODELO_PRINCIPAL>", "leve": "<MODELO_LEVE>",
+                                            "pleno": "<MODELO_PLENO>"}})
+    rc, saida = rodar(env, "atualizar.py", proj)
+    conferir("marcador no kit.json não é modelo: o diagnóstico diz que tira a linha",
+             rc == 1 and linhas_de_modelo(saida)
+             and all("(o --aplicar tira a linha)" in l for l in linhas_de_modelo(saida)), saida)
+    rc, saida = rodar(env, "atualizar.py", proj, "--aplicar")
+    conferir("marcador no kit.json: o --aplicar não o grava de volta", rc == 0 and com_marcador(proj) == [],
+             "rc=%d %s\n%s" % (rc, com_marcador(proj), saida))
+    como_na_1_6_2(proj)
+    codigo, saida = rodar(env, "instalar.py", proj, "--runtimes", "claude,opencode", "--ignorar", "nao",
+                          "--versionar", "nenhum", "--trava", "nao", "--sem-perguntas")
+    conferir("marcador no kit.json: o instalar também não o grava de volta",
+             codigo == 0 and com_marcador(proj) == [], "rc=%d %s\n%s" % (codigo, com_marcador(proj), saida))
+
+    # --- Ctrl+C numa pergunta cancela --------------------------------------------------------------------------
+    for nome, destinos, pergunta in (
+            ("na primeira pergunta", None, "Mudar alguma escolha anterior"),
+            ("no seletor do ambiente", {"spec": "projeto", "planos": "projeto", "agente": "projeto",
+                                        "instrucoes": "projeto"}, "Onde fica o ambiente de IA?")):
+        proj = projeto("ctrl-c-" + nome.split()[-1])
+        if destinos:
+            kit_json(proj, "git", {"destinos": destinos, "fora": [], "mensagem": "kit"})
+        antes = arquivos(proj)
+        rc, saida = no_terminal(env, proj, "--aplicar", teclas=[(pergunta, b"\x03")])
+        conferir("Ctrl+C %s: cancela com 130, diz e não muda nada" % nome,
+                 rc == 130 and "cancelado nas perguntas" in saida and "Traceback" not in saida
+                 and arquivos(proj) == antes, "rc=%s\n%s" % (rc, saida[-800:]))
+
+    def interrompe(*_):
+        raise KeyboardInterrupt
+
+    original, builtins.input = builtins.input, interrompe
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            perguntar_sim_nao("Trocar?", False)
+        subiu = False
+    except KeyboardInterrupt:
+        subiu = True
+    finally:
+        builtins.input = original
+    conferir("Ctrl+C na pergunta de linha, sem seletor, sobe para cancelar", subiu)
 
     # --- o fim do terminal, com aviso na tela ------------------------------------------------------------------
     proj = projeto("avisos", antigo=False)

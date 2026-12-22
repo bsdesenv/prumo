@@ -292,6 +292,9 @@ def resolver(proj, manifesto, args, perguntar=None):
         flags["rodape"] = flags["custo"]
     kj_git = kj["git"] if isinstance(kj.get("git"), dict) else {}
     kj_modelos = kj["modelos"] if isinstance(kj.get("modelos"), dict) else {}
+    # o marcador do kit guardado como se fosse modelo não é escolha: descartado ao ler, para não voltar aos agentes
+    kj_modelos = {r: {p: v for p, v in por.items() if v not in modelos_mod.MARCADORES_MODELO}
+                  for r, por in kj_modelos.items() if isinstance(por, dict)}
     # Reabrir as escolhas (--reconfigurar): o que já está gravado não fixa o valor. Vira o padrão da
     # pergunta, e quem não responde (Enter, ou deixar pendente) fica com o que estava.
     reconf = bool(args.get("reconfigurar"))
@@ -310,10 +313,9 @@ def resolver(proj, manifesto, args, perguntar=None):
     if kj_destinos:
         anteriores["destinos"] = kj_destinos
     for runtime, por_kj in kj_modelos.items():
-        if isinstance(por_kj, dict):
-            for papel, v in por_kj.items():
-                if papel in PAPEIS and isinstance(v, str) and v:
-                    anteriores[MODELO + runtime + "." + papel] = v
+        for papel, v in por_kj.items():
+            if papel in PAPEIS and isinstance(v, str) and v:
+                anteriores[MODELO + runtime + "." + papel] = v
     # "voltar e corrigir" na confirmação: as respostas dadas no terminal voltam como padrão
     padroes = args.get("padroes") if isinstance(args.get("padroes"), dict) else {}
     anteriores.update(padroes)

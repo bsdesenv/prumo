@@ -98,7 +98,7 @@ from instalador.nucleo.caminhos import citadas, nome  # noqa: E402,F401
 from instalador.nucleo.estado import desligada, problema_de  # noqa: E402,F401
 from instalador.nucleo.features import inserir_devs  # noqa: E402,F401
 from instalador.nucleo.pre_commit import HOOK_ORIGEM, LISTAS_HOOK, listas_do_hook, migracao_do_hook  # noqa: E402,F401
-from instalador.tela.escolhas import decidir, em_terminal, em_tty, escolhas_na_atualizacao, linha_escolhas, regravar_ambiente  # noqa: E402
+from instalador.tela.escolhas import cancelado_nas_perguntas, decidir, em_terminal, em_tty, escolhas_na_atualizacao, linha_escolhas, regravar_ambiente  # noqa: E402
 from instalador.tela.relatorio import frase_de_atualizacao, imprimir_detalhe, imprimir_final_tty, imprimir_resumo_tty  # noqa: E402,F401
 
 GIT = fonte.usar(KIT)  # o kit desta carga: o fonte guarda o KIT e o GIT, e o instalar lê o GIT daqui
@@ -170,10 +170,13 @@ def aplicar(proj, itens, gravado, ui_mod=None):
 
 
 def modelos_do_kit_json(gravado):
-    """Os modelos do opencode que o kit.json guarda, por papel; o que não é texto fica de fora."""
+    """Os modelos do opencode que o kit.json guarda, por papel; fica de fora o que não é texto e o marcador
+    do kit, que não é modelo."""
     por = gravado.get("modelos")
     por = por.get("opencode") if isinstance(por, dict) else None
-    return {p: v for p, v in por.items() if isinstance(v, str) and v} if isinstance(por, dict) else {}
+    if not isinstance(por, dict):
+        return {}
+    return {p: v for p, v in por.items() if isinstance(v, str) and v and v not in modelos_mod.MARCADORES_MODELO}
 
 
 def acertar_modelos_opencode(a, proj, gravado, avisos, ui_mod):
@@ -197,15 +200,13 @@ def acertar_modelos_opencode(a, proj, gravado, avisos, ui_mod):
                                              f"(o --aplicar {faz})", ui_mod)
             avisos.append(f"{rel}: modelo sem preencher")
         return len(ilegiveis)
-    try:
-        feito = modelos_mod.aplicar(proj, {"opencode": escolhas or modelos_mod.SEM_ESCOLHA},
-                                    {"opencode": dict.fromkeys(escolhas, "kit.json")}, so=com)["feito"]
-    except OSError as e:
-        avisos.append(f"modelo do opencode não gravado: {acoes_mod.motivo(e)}")
-        imprimir_detalhe("  modelo    ", avisos[-1], ui_mod)
-        return len(ilegiveis)
-    for linha in feito:
+    parte = modelos_mod.aplicar(proj, {"opencode": escolhas or modelos_mod.SEM_ESCOLHA},
+                                {"opencode": dict.fromkeys(escolhas, "kit.json")}, so=com)
+    for linha in parte["feito"]:
         imprimir_detalhe("  modelo    ", linha, ui_mod)
+    for linha in parte["falhou"]:
+        avisos.append("modelo do opencode não gravado: " + linha)
+        imprimir_detalhe("  modelo    ", avisos[-1], ui_mod)
     return len(ilegiveis)
 
 
@@ -378,13 +379,7 @@ def decidir_e_aplicar(a, proj, itens, parados, gravado, avisos, enfeita, ui_mod,
         try:
             decidir(proj, itens, a.aceitar, a.trocar)
         except KeyboardInterrupt:
-            if enfeita and ui_mod is not None:
-                print(ui_mod.MARGEM + ui_mod.fraco("■", sys.stderr, sys.stderr)
-                      + "  atualizar: cancelado nas perguntas; nada foi trocado", file=sys.stderr)
-            else:
-                print("\natualizar: cancelado nas perguntas; nada foi trocado", file=sys.stderr)
-            resultado.update(codigo=130, motivo="cancelado nas perguntas")
-            return 130, feitos, parados, escritos
+            return cancelado_nas_perguntas(enfeita, ui_mod, resultado), feitos, parados, escritos
         feitos, parados, _, escritos = aplicar(proj, itens, gravado, ui_mod)
         resultado["aplicadas"] = feitos
         if not (enfeita and ui_mod is not None):  # no fio, o diagnóstico já conta as aplicadas
@@ -572,7 +567,10 @@ def main(argv=None, resultado=None):
         return codigo
     gravado = kit_json_lido(arq_versao)
     enfeita, ui_mod = em_tty()
-    gravado = abrir_fio(a, proj, arq_versao, versao, gravado, enfeita, ui_mod)
+    try:
+        gravado = abrir_fio(a, proj, arq_versao, versao, gravado, enfeita, ui_mod)
+    except KeyboardInterrupt:
+        return cancelado_nas_perguntas(enfeita, ui_mod, resultado)
     antes, itens, parados = diagnosticar_projeto(a, proj, arq_versao, versao, gravado, enfeita, ui_mod)
     codigo = barrar_kit_sujo(a, resultado, ui_mod)
     if codigo:
