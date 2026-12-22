@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
 """Grava no site a saída real das peças que a página mostra: a trava de comando, o commit barrado
-pela spec, o portão de entrega, o validador do plano, o medidor de consumo e o instalador.
+pela spec, o portão de entrega, o validador do plano e o instalador.
 
 Cada cenário monta um projeto descartável num diretório temporário, roda a peça do kit (pecas/) como
 o projeto a rodaria e grava o que ela imprimiu no <pre data-demo="NOME"> do docs/site/index.html.
-Nada vem de sessão ou projeto real: o plano é uma fixture do verificador e o consumo é uma sessão
-sintética, com a tabela de preço do harness do medidor. Assim a página não mostra saída escrita à mão,
-e a saída que mudar no kit muda no site.
+Nada vem de sessão ou projeto real: o plano é uma fixture do verificador. Assim a página não mostra
+saída escrita à mão, e a saída que mudar no kit muda no site.
 
 O instalador roda num terminal (pty), numa cópia do kit como o npm a entrega. A página mostra a tela como
 ela fica na pergunta do fim, sem abrir assistente nenhum, e essa saída passa pela lista
@@ -19,7 +18,6 @@ Uso: python3 manutencao/gerar-demonstracoes.py             # regrava o site
      python3 manutencao/gerar-demonstracoes.py --help      # imprime este uso e sai 0, sem gravar (também -h)
 Argumento desconhecido sai 2, sem gravar.
 """
-import datetime as dt
 import fnmatch
 import hashlib
 import html
@@ -243,51 +241,6 @@ def plano(tmp):
     return "$ sh spec/_fontes/verificar-plano.sh spec/features/pedidos.md", rodar(cmd, raiz)
 
 
-CONSUMO_LINHAS = ("== CLAUDE CODE", "chamadas de API", "COMPOSICAO DO CUSTO", "SAIDA por agente", "DELEGACAO")
-
-
-def consumo(tmp):
-    """Uma sessão sintética: doze chamadas da sessão principal e oito de um subagente leve."""
-    raiz = projeto(tmp)
-    casa = os.path.join(tmp, "casa")
-    pasta = os.path.join(casa, ".claude", "projects", re.sub(r"[^A-Za-z0-9]", "-", os.path.realpath(raiz)))
-    os.makedirs(os.path.join(pasta, "sessao-1", "subagents"))
-
-    def linha(mid, modelo, lido, gravado, saida, hora, lateral, esforco):
-        o = {"type": "assistant", "timestamp": f"2026-11-20T{hora}Z", "effort": esforco,
-             "message": {"id": mid, "model": modelo, "content": [{"type": "text", "text": "ok"}],
-                         "usage": {"cache_read_input_tokens": lido, "cache_creation_input_tokens": gravado,
-                                   "input_tokens": 10, "output_tokens": saida}}}
-        if lateral:
-            o["isSidechain"] = True
-        return json.dumps(o)
-
-    principal = [linha(f"m{n}", "claude-opus-5-5", 40000 + n * 6000, 3000, 1500, f"12:{n:02d}:00", False, "high")
-                 for n in range(12)]
-    sub = [linha(f"s{n}", "claude-haiku-5-5", 9000 + n * 2000, 1500, 800, f"12:{n:02d}:30", True, "medium")
-           for n in range(8)]
-    escrever(pasta, "sessao-1.jsonl", "\n".join(principal) + "\n")
-    escrever(pasta, "sessao-1/subagents/agent-a1.jsonl", "\n".join(sub) + "\n")
-    precos = {"fonte": "https://platform.claude.com/docs/en/about-claude/pricing",
-              "conferido_em": dt.date.today().isoformat(), "unidade": "US$ por milhão de tokens",
-              "gravacao": {"5m": 1.25, "1h": 2.0},
-              "modelos": {"claude-opus-5-5": {"entrada": 4, "saida": 20, "leitura": 0.2},
-                          "claude-haiku-5-5": {"entrada": 0.1, "saida": 0.5, "leitura": 0.01}}}
-    escrever(tmp, "precos.json", json.dumps(precos))
-    saida = rodar(["python3", os.path.join(PECAS, "claude", "medir-consumo.py")], raiz,
-                  env={"HOME": casa, "PRUMO_PRECOS": os.path.join(tmp, "precos.json")})
-    linhas, anterior = [], -1
-    for i, l in enumerate(saida.splitlines()):
-        if l.startswith(CONSUMO_LINHAS):
-            if linhas and i != anterior + 1:
-                linhas.append("\x00…")  # trecho: as linhas puladas viram uma reticência
-            linhas.append(l)
-            anterior = i
-    if len(linhas) < len(CONSUMO_LINHAS):
-        sys.exit("gerar-demonstracoes: o medidor não imprimiu as linhas esperadas:\n" + saida)
-    return "$ python3 .claude/medir-consumo.py", "\n".join(linhas)
-
-
 def tela_do_terminal(bruto):
     """O que fica na tela depois que o terminal aplica os redesenhos: a pergunta respondida vira uma linha e
     a barra de progresso some no lugar. Só as cores ficam. Sabe os códigos que o instalador usa; outro
@@ -357,8 +310,7 @@ def instalador(tmp):
     return "$ npx @bsdesenv/prumo@%s instalar" % versao(), saida
 
 
-CENARIOS = {"trava": trava, "commit": commit, "entrega": entrega, "plano": plano, "consumo": consumo,
-            "instalador": instalador}
+CENARIOS = {"trava": trava, "commit": commit, "entrega": entrega, "plano": plano, "instalador": instalador}
 
 
 def paleta_do_instalador():
@@ -387,7 +339,6 @@ def em_html(prompt, saida, paleta=None):
 
     corpo = html.escape(saida, quote=False)
     corpo = re.sub(r"\x1b\[([0-9;]*)m", cor, corpo) + ("</span>" if aberto else "")
-    corpo = corpo.replace("\x00…", '<span class="d">…</span>')
     if prompt.startswith("#"):
         topo = f'<span class="d">{html.escape(prompt, quote=False)}</span>'
     else:

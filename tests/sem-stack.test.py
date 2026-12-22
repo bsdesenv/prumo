@@ -52,7 +52,7 @@ ARQUIVOS_EXCLUIDOS = (
 )
 # (4) o exemplo de varios ecossistemas, pelo trecho exato (o numero da linha anda; o trecho nao).
 EXEMPLO_DE_ECOSSISTEMAS = "ex.: *.vue, *.svelte, *.blade.php"
-# (5) a frase do limite da trava (D20), pelo trecho exato, nos quatro documentos que a dizem: so o trecho sai da
+# (5) a frase do limite da trava (D20), pelo trecho exato, nos três documentos que a dizem: so o trecho sai da
 # linha, e o resto da linha passa de novo pela busca.
 FRASE_DO_LIMITE = "A trava de comandos ainda traz os que apagam o banco no Laravel, e não os de outras stacks."
 TRECHOS_EXCLUIDOS = {
@@ -61,7 +61,6 @@ TRECHOS_EXCLUIDOS = {
     "README.md": [FRASE_DO_LIMITE],
     "docs/DOCUMENTACAO.md": [FRASE_DO_LIMITE],
     "docs/LEIA-ME.md": [FRASE_DO_LIMITE],
-    "docs/site/index.html": [FRASE_DO_LIMITE],
 }
 # (7) a chave lacunas_aposentadas do maquina.json, pela chave: guarda o nome da entrada e do marcador que uma
 # versao velha instalou, para o atualizar os reconhecer (T-2515). O mesmo termo fora da chave reprova.
