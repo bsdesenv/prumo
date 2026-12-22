@@ -404,7 +404,7 @@
    "destino": ".claude/skills/spec-analyze/SKILL.md",
    "sinal": "claude",
    "executavel": false,
-   "lacunas": ["<CAMINHO_DOS_MODELS>", "<DECLARACAO_SEM_TABELA>", "<EXTENSAO>", "<COMO_EXTRAIR_O_NOME_DA_TABELA_DO_ARQUIVO>", "<FALLBACK_QUANDO_O_NOME_E_IMPLICITO>", "<PADRAO_DE_LINHA_COMENTADA>", "<ARQUIVO_DE_ROTAS>", "<PADRAO_DE_NOME_DE_ROTA>", "<LIMPEZA>", "<REFERENCIA_DE_FRONT_DO_INVENTARIO>", "<caminho do front>", "<ext>", "<SKILL.md do inventário>", "<referências do inventário>", "<PADRAO_DE_PERFIL_NA_ROTA>"]
+   "lacunas": ["<CAMINHO_DOS_MODELS>", "'<DECLARACAO_SEM_TABELA>'", "<EXTENSAO>", "<COMO_EXTRAIR_O_NOME_DA_TABELA_DO_ARQUIVO>", "<FALLBACK_QUANDO_O_NOME_E_IMPLICITO>", "<PADRAO_DE_LINHA_COMENTADA>", "<ARQUIVO_DE_ROTAS>", "<PADRAO_DE_NOME_DE_ROTA>", "<LIMPEZA>", "<REFERENCIA_DE_FRONT_DO_INVENTARIO>", "<caminho do front>", "<ext>", "<SKILL.md do inventário>", "<referências do inventário>", "<PADRAO_DE_PERFIL_NA_ROTA>"]
   },
   {
    "origem": "pecas/spec/templates/feature.md",
@@ -497,7 +497,7 @@
    "destino": ".claude/settings.json",
    "sinal": "runtime",
    "executavel": false,
-   "lacunas": ["__FRONT_BUILD_DIRS__", "__COMANDOS_DE_VERIFICACAO__"]
+   "lacunas": ["\"__FRONT_BUILD_DIRS__\"", "\"__COMANDOS_DE_VERIFICACAO__\""]
   },
   {
    "origem": "pecas/claude/settings.local.json",
