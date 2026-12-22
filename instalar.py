@@ -685,7 +685,8 @@ def _resolver_e_planejar(r, a, etapas, kit, proj, manifesto, tty, interativo, av
         for pedaco in ui.envolver("aviso: " + linha, recuo=2, largura=ui.largura()):
             print(ui.aviso(pedaco))
     if aviso_oc:
-        print(ui.aviso(aviso_oc))
+        for pedaco in ui.envolver("aviso: " + aviso_oc, recuo=2, largura=ui.largura()):
+            print(ui.aviso(pedaco))
     return ctx, acoes, motor
 
 

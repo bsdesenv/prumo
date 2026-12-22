@@ -685,17 +685,17 @@
   "custo": {
    "padrao": true,
    "decide": "usuario",
-   "descricao": "mostra quanto cada conversa gasta e avisa quando o gasto sobe"
+   "descricao": "mostra quanto cada conversa gasta e avisa se subir"
   },
   "rodape": {
    "padrao": true,
    "decide": "usuario",
-   "descricao": "linha embaixo da tela com o custo e quanto da conversa já foi usado"
+   "descricao": "mostra, embaixo da tela, o gasto e o tamanho da conversa"
   },
   "release": {
    "padrao": "sinal",
    "decide": "usuario",
-   "descricao": "confere o padrão das mensagens de commit e a versão antes do push"
+   "descricao": "confere a mensagem do commit e a versão antes do envio"
   },
   "verificar-comentarios": {
    "padrao": null,

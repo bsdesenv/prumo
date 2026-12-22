@@ -213,9 +213,9 @@ conferir("cada passo é numerado, em ordem, e o comando vem em linha própria, l
          all(re.search(r"^%d\. " % n, "\n".join(L), re.M) for n in range(1, 6))
          and L[[i for i, l in enumerate(L) if l.startswith("1. ")][0] + 2].strip().startswith("git add .gitignore"))
 conferir("os passos do dev: commit, onde fica, trava, modelos e o ambiente, nesta ordem",
-         [indice(TODOS, m) for m in ("Guardar no git", "Escolher onde fica", "Ligar as travas",
+         [indice(TODOS, m) for m in ("Guardar no git", "Escolher onde fica", "Ligar a trava",
                                      "Escolher os modelos", "Levar o ambiente")]
-         == sorted(indice(TODOS, m) for m in ("Guardar no git", "Escolher onde fica", "Ligar as travas",
+         == sorted(indice(TODOS, m) for m in ("Guardar no git", "Escolher onde fica", "Ligar a trava",
                                               "Escolher os modelos", "Levar o ambiente"))
          and indice(TODOS, "Guardar no git") > indice(TODOS, "Falta você"))
 conferir("o comando copiável de cada passo sai inteiro numa linha só",
@@ -485,7 +485,7 @@ def completo(texto):
     itens = ["Instalado  243 arquivos, nada sobrescrito", "O agente termina lendo o seu projeto:",
              "  escreve a spec/ e o CLAUDE.md", "2 documentos", "  A lista inteira, sem escrever nada:\n    "
              + NPX + " instalar --simular\n", "Falta você", "1. Guardar no git", "     git add .gitignore",
-             "2. Escolher onde fica", "3. Ligar as travas", "4. Escolher os modelos", "5. Levar o ambiente", "     a) Crie", "     d) Noutro", REC,
+             "2. Escolher onde fica", "3. Ligar a trava", "4. Escolher os modelos", "5. Levar o ambiente", "     a) Crie", "     d) Noutro", REC,
              "Abra o Claude Code ou o OpenCode nesta pasta e cole:", fim.texto_frase(KIT), RODAPE]
     return all(i in texto for i in itens)
 

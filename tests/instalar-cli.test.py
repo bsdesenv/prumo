@@ -497,7 +497,7 @@ def provas(base):
              and it["validas"] == "haiku, sonnet, opus, fable, um id claude-... ou o nome no seu provedor"
              and it["consentimento"] is True and it["papel"] == "principal"
              and it["opcoes"] == ["haiku", "sonnet", "opus", "fable"]
-             and it["dicas"] == {"haiku": "leve", "sonnet": "equilibrado", "opus": "forte", "fable": "depende do plano; sem ele, o kit usa o opus"})
+             and it["dicas"] == {"haiku": "leve", "sonnet": "médio", "opus": "forte", "fable": "depende do plano; sem ele, o kit usa o opus"})
 
     pi = projeto(base, "modelo-invalido")
     perg_i = Pergunta({"modelo.claude.leve": "opusplan"})  # só vale na sessão principal
@@ -578,7 +578,7 @@ def provas(base):
     sem_oc = cli(kit, "--projeto", projeto(base, "opencode-2-sem-runtime", git=True), "--runtimes", "claude",
                  "--sem-perguntas", env=opencode_falso(base, "2.3.0"))
     conferir("instalar com OpenCode 2.x na máquina avisa como o atualizar, e o código de saída é o de sem aviso",
-             "OpenCode 2.3.0: o kit e da linha 1.x" in com_v2.stdout and com_v2.returncode == com_v1.returncode)
+             "OpenCode 2.3.0: o prumo é feito" in com_v2.stdout and com_v2.returncode == com_v1.returncode)
     conferir("instalar com OpenCode 1.x na máquina: calado", "OpenCode 1.19.5:" not in com_v1.stdout)
     conferir("instalar sem o OpenCode nos runtimes: calado, mesmo com a 2.x na máquina",
              "OpenCode 2.3.0:" not in sem_oc.stdout)
@@ -587,7 +587,7 @@ def provas(base):
     tela_v2 = cli_tela(kit, "--projeto", projeto(base, "opencode-2-tela", git=True), "--runtimes", "claude,opencode",
                        "--sem-perguntas", env=opencode_falso(base, "2.3.0"))
     conferir("instalar no terminal com OpenCode 2.x: o aviso sai no resumo da tela",
-             tela_v2[0] == 0 and "OpenCode 2.3.0: o kit e da linha 1.x" in tela_v2[1])
+             tela_v2[0] == 0 and "OpenCode 2.3.0: o prumo é feito" in tela_v2[1])
 
     # --- o resumo não promete custo e rodapé sem o Claude ---
     p_oc = projeto(base, "resumo-so-opencode", git=True)

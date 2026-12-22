@@ -18,7 +18,7 @@ import time
 AQUI = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 sys.path.insert(0, AQUI)
 
-from instalador import destinos as D, item_destinos, perguntas, respostas  # noqa: E402
+from instalador import destinos as D, item_destinos, perguntas, respostas, terminal  # noqa: E402
 
 RESULTADOS = []
 FALHAS = []
@@ -163,9 +163,9 @@ def main():
     r, linhas = rodar([SIMNAO], "\n")
     conferir("sim/não: responde o padrão com Enter", r == {"trava": True})
     conferir("sim/não: o título é a linha de pergunta",
-             any("(2/5) Ligar as travas de commit neste clone?" in l for l in linhas))
+             any("(2/5) Ligar a trava de commit?" in l for l in linhas))
     conferir("sim/não: a ajuda sai indentada em linha própria",
-             any(l.startswith("      Antes de cada commit") for l in linhas))
+             any(l.startswith("      A cada commit") for l in linhas))
     conferir("sim/não: o prompt traz a dica e o símbolo",
              any("› [S/n, Enter aceita: sim]:" in l for l in linhas))
     conferir("sim/não: nenhuma linha passa de 80", all(len(l) <= 80 for l in linhas))
@@ -395,10 +395,10 @@ def main():
              codigo == 0 and json.loads(resultado) == {"ignorar": "time"}
              and "ninguém mais é afetado" in saida and "muda o .gitignore" in saida)
 
-    codigo, resultado, saida = cena_pty("trava", b"\x1b[B\r")
+    codigo, resultado, saida = cena_pty("trava", b"\x1b[B\x1b[A\r")
     conferir("pty consentimento: seta para sim, Enter devolve verdadeiro, com a ajuda",
              codigo == 0 and json.loads(resultado) == {"trava": True}
-             and "barram" in saida and "kit.json" in saida)
+             and "barra dois enganos" in saida and "nenhum commit é conferido" in saida)
 
     codigo, resultado, saida = cena_pty("modulos", b" \r")
     conferir("pty módulos: espaço desmarca o custo e Enter devolve o rodapé",
@@ -424,7 +424,7 @@ def main():
                                                         ("Quais extras", b"\r"),
                                                         ("Modelos do Claude Code", b"\r"),
                                                         ("Onde fica o ambiente de IA deste projeto?", b"\x1b[B\r"),
-                                                        ("Ligar as travas", b"\r")])
+                                                        ("Ligar a trava", b"\r")])
     conferir("tela: personalizar abre a pergunta do ambiente, e ↓ troca o atalho (o recomendado marcado é a spec)",
              codigo == 0 and json.loads(resultado) == dict(sem_par, destinos=D.ATALHOS["maquina"]))
     codigo, resultado, saida = cena_pty_passos("tela", [("Como você quer instalar?", b"\x1b[B\r"),
@@ -432,7 +432,7 @@ def main():
                                                         ("Modelos do Claude Code", b"\r"),
                                                         ("Onde fica o ambiente de IA deste projeto?", b"\x1b[B\x1b[B\x1b[B\r"),
                                                         ("as instruções", b"\x1b[B\x1b[D\r"),
-                                                        ("Ligar as travas", b"\r")])
+                                                        ("Ligar a trava", b"\r")])
     conferir("tela: o personalizado abre um destino por grupo, e ← põe os planos no projeto",
              codigo == 0 and json.loads(resultado) == dict(sem_par, destinos=dict(D.ATALHOS["spec"], planos=D.PROJETO)))
 
@@ -448,7 +448,7 @@ def main():
                                                            ("modelo médio no OpenCode", b"\x1b[B\r"),
                                                            ("Onde fica o ambiente de IA deste projeto?",
                                                             b"\x1b[B\x1b[B\x1b[B\x1b[B\r"),
-                                                           ("Ligar as travas", b"\r")])
+                                                           ("Ligar a trava", b"\r")])
     conferir("tela com o OpenCode: o personalizar segue com a tela do modelo do OpenCode e a resposta vale",
              codigo == 0 and json.loads(resultado).get("modelo.opencode.principal") == "google/x"
              and not {"ignorar", "versionar", "destinos"} & set(json.loads(resultado)))
@@ -491,6 +491,48 @@ def main():
     conferir("o texto da trava e o da prévia do ambiente não trazem o nome interno solto",
              all(t not in " ".join(textos).replace("(git config core.hooksPath)", "").replace("(spec/_fontes/kit.json)", "")
                  for t in ("kit.json", "hooksPath", "Frentes com outro dev")))
+
+    # os textos das perguntas cabem em 80 colunas e dizem o que cada opção faz
+    with open(os.path.join(AQUI, "maquina.json"), encoding="utf-8") as f:
+        catalogo = json.load(f)["opcionais"]
+    extras = ["custo", "rodape", "release"]
+    modulos = respostas.item("modulos", "modulos", extras, opcoes=extras,
+                             rotulos={"custo": "custo", "rodape": "rodapé", "release": "commits"},
+                             dicas={k: catalogo[k]["descricao"] for k in extras})
+    tela = terminal._linhas(modulos["titulo"], perguntas._opcoes_terminal(modulos), 0, set(extras), True, "", 80,
+                            io.StringIO())
+    conferir("extras: em 80 colunas a explicação dos três sai inteira, sem corte",
+             not any("…" in l for l in tela)
+             and all(any(catalogo[k]["descricao"] in l for l in tela) for k in extras))
+    git_todo = [respostas.item(c, "escolha", None, True, ["x"]) for c in ("versionar", "ignorar")]
+    git_todo.append(respostas.item("trava", "simnao", None, True))
+
+    def cartao(mods_extras, git_lote):
+        return perguntas._previa_recomendado({"padrao": mods_extras}, [], [], git_lote,
+                                             {"modulos": mods_extras}, io.StringIO())[1:]
+    conferir("cartão do Recomendado: diz o que os extras e o git fazem, em linhas de até 74",
+             cartao(["custo", "rodape"], git_todo) == [
+                 "extras    custo e rodapé: mostram quanto cada conversa gasta",
+                 "git       a spec/, com as regras do projeto, vai ao git",
+                 "          o resto do ambiente de IA fica só nesta máquina",
+                 "          a trava de commit barra arquivo da IA e código sem a spec/"]
+             and all(len(l) <= 74 for l in cartao(extras, git_todo)))
+    conferir("cartão do Recomendado: cada linha só sai quando o lote pergunta o assunto",
+             cartao(["release"], git_todo[2:]) == [
+                 "extras    commits: confere a mensagem do commit e a versão",
+                 "git       a trava de commit barra arquivo da IA e código sem a spec/"])
+    conferir("OpenCode: decidir depois diz que segue com o modelo que a pessoa já usa",
+             perguntas._opcoes_terminal(respostas.item_modelo("opencode", "leve", ["a/b"]))[0].get("dica")
+             == "segue com o modelo que você já usa"
+             and "dica" not in perguntas._opcoes_terminal(respostas.item_modelo("claude", "leve", None))[0])
+    trava = respostas.item("trava", "simnao", None, True)
+    opcoes = perguntas._opcoes_terminal(trava)
+    conferir("trava: sim, não e decidir depois, com o cursor no sim e cada uma com a sua dica",
+             trava["titulo"] == "Ligar a trava de commit?" and perguntas._indice_padrao(trava, opcoes) == 0
+             and [(o["valor"], o["dica"]) for o in opcoes]
+             == [("sim", "recomendado"), ("nao", "nenhum commit é conferido"),
+                 ("pendente", "o instalar pergunta de novo na próxima vez")])
+    conferir("trava no modo linha: Enter continua sem ligar", rodar([trava], "\n")[0] == {})
 
     codigo, resultado, saida = cena_pty("modelo", b"\x1b[B\x1b[B\r",
                                         primeiro="Qual é o modelo".encode())

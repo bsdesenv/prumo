@@ -195,13 +195,13 @@ conferir("onde fica o ambiente: vários sem resposta dão um passo só", len(pas
 _, passos = separar([P_TRAVA])
 conferir("trava sem resposta: instalar --trava sim",
          len(passos) == 1 and passos[0]["comando"] == NPX + " instalar --trava sim"
-         and passos[0]["titulo"].startswith("Ligar as travas de commit deste clone"))
+         and passos[0]["titulo"].startswith("Ligar a trava de commit"))
 _, passos = separar([P_TRAVA_OFF])
 conferir("trava ligada e a resposta foi não: o comando é o da pendência (--unset)",
          passos[0]["comando"] == "git config --unset core.hooksPath" and "Desligar" in passos[0]["titulo"])
 _, passos = separar([P_TRAVA_OUTRA])
 conferir("trava de outro caminho: o comando é o da pendência", passos[0]["comando"] ==
-         "git config core.hooksPath spec/_fontes/hooks" and "Usar as travas do kit" in passos[0]["titulo"])
+         "git config core.hooksPath spec/_fontes/hooks" and "Usar a trava do kit" in passos[0]["titulo"])
 _, passos = separar([P_HOOKS])
 conferir("hooks em uso: o comando é o da pendência, e a pasta vem entre parênteses", passos[0]["comando"] ==
          "git config core.hooksPath spec/_fontes/hooks" and "(spec/_fontes/hooks)" in passos[0]["titulo"])

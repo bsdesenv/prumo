@@ -156,8 +156,10 @@ def _opcoes_terminal(item):
         return [{"valor": v, "rotulo": rotulos.get(v, v), "dica": dicas.get(v, "")}
                 for v in item["opcoes"]]
     opcoes = []
-    if item.get("consentimento"):
+    if item.get("consentimento") and tipo != "simnao":
         opcoes.append({"valor": "pendente", "rotulo": "decidir depois", "fixa": True})
+        if tipo == "modelo" and item.get("runtime") == "opencode":
+            opcoes[0]["dica"] = "segue com o modelo que você já usa"
     if tipo == "modelo":
         dicas = item.get("dicas") or {}
         if item.get("runtime") == "opencode":  # provedor/modelo: o provedor vira o cabeçalho do grupo
@@ -171,8 +173,11 @@ def _opcoes_terminal(item):
     if tipo == "escolha":
         rotulos, dicas = item.get("rotulos") or {}, item.get("dicas") or {}
         opcoes += [{"valor": v, "rotulo": rotulos.get(v, v), "dica": dicas.get(v, "")} for v in item["opcoes"]]
-    else:
-        opcoes += [{"valor": "sim", "rotulo": "sim"}, {"valor": "nao", "rotulo": "não"}]
+    else:  # decidir depois fica por último: o cursor começa no sim
+        dicas = item.get("dicas") or {}
+        opcoes += [{"valor": v, "rotulo": r, "dica": dicas.get(v, "")} for v, r in (("sim", "sim"), ("nao", "não"))]
+        if item.get("consentimento"):
+            opcoes.append({"valor": "pendente", "rotulo": "decidir depois", "dica": dicas.get("pendente", "")})
     return opcoes
 
 
@@ -267,11 +272,9 @@ def _efeitos_git():
         "docs:git": "Os planos e documentos da docs/ vão ao repositório.",
         "docs:fora": "A docs/ fica fora do repositório; com a configuração da IA fora do git, ela entra "
                      "no .gitignore, que pede um commit seu.",
-        "trava:sim": "Antes de cada commit, as travas barram o material de IA e o código sem a spec/ que o "
-                     "descreve. Com commitlint no projeto, conferem também a mensagem. Valem só neste clone "
-                     "(git config core.hooksPath). Para barrar outros arquivos, use o registro das suas "
-                     "escolhas (spec/_fontes/kit.json).",
-        "trava:nao": "Os hooks do git ficam como estão.",
+        "trava:sim": "A cada commit, ela barra dois enganos: arquivo da IA que devia ficar fora do git, e "
+                     "código sem a spec/ que o descreve. Vale só nesta máquina.",
+        "trava:nao": "Nenhum commit é conferido.",
     }
 
 
@@ -311,7 +314,16 @@ def _previa_recomendado(mods, claude, opencode, git, rec, saida):
     """As linhas de "O recomendado faz isto:", uma por assunto, só do que o lote pergunta."""
     linhas = [ui.fraco("O recomendado faz isto:", saida, saida)]
     if mods is not None:
-        linhas.append("extras    " + _lista([ROTULO_EXTRA.get(k, k) for k in rec.get("modulos", [])]))
+        extras = rec.get("modulos", [])
+        gasto = [ROTULO_EXTRA[k] for k in ("custo", "rodape") if k in extras]
+        extras_txt = []
+        if gasto:
+            extras_txt.append(_lista(gasto) + (": mostram" if len(gasto) > 1 else ": mostra")
+                              + " quanto cada conversa gasta")
+        if "release" in extras:
+            extras_txt.append("commits: confere a mensagem do commit e a versão")
+        for n, txt in enumerate(extras_txt or ["nenhum"]):
+            linhas.append(("extras    " if n == 0 else "          ") + txt)
     modelos_txt = []
     if claude:
         por = {it.get("papel"): rec.get(it["chave"]) for it in claude}
@@ -323,12 +335,13 @@ def _previa_recomendado(mods, claude, opencode, git, rec, saida):
         linhas.append(("modelos   " if n == 0 else "          ") + txt)
     git_txt = []
     chaves = {it["chave"] for it in git}
-    if "ignorar" in chaves:
-        git_txt.append("configuração da IA fora do git, só nesta máquina")
     if "versionar" in chaves:
-        git_txt.append("spec/ vai ao git; docs/ fica fora")
+        git_txt.append("a spec/, com as regras do projeto, vai ao git")
+    if "ignorar" in chaves:
+        resto = "o resto do" if "versionar" in chaves else "o"
+        git_txt.append(resto + " ambiente de IA fica só nesta máquina")
     if "trava" in chaves:
-        git_txt += ["travas de commit neste clone: material de IA fora", "do commit; código não entra sem a spec"]
+        git_txt.append("a trava de commit barra arquivo da IA e código sem a spec/")
     for n, txt in enumerate(git_txt):
         linhas.append(("git       " if n == 0 else "          ") + txt)
     return linhas

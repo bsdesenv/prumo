@@ -53,7 +53,7 @@ CENARIOS = {
     "A4": dict(titulo="Personalizar, ambiente junto", args=["instalar"],
                respostas=[PERSONALIZAR, (r"Onde fica o ambiente", [("ir", "Tudo junto"), "enter"])]),
     "A5": dict(titulo="Personalizar, trava para decidir depois", args=["instalar"],
-               respostas=[PERSONALIZAR, (r"travas de commit", [("ir", "decidir depois"), "enter"])]),
+               respostas=[PERSONALIZAR, (r"a trava de commit", [("ir", "decidir depois"), "enter"])]),
     "B1": dict(titulo="--recomendado", args=["instalar", "--recomendado"], respostas=None, pipe=True),
     "B2": dict(titulo="--ambiente aparte --sem-perguntas", args=APARTE, respostas=None, rt="primeiro", pipe=True),
     "B3": dict(titulo="--ambiente maquina --sem-perguntas",

@@ -83,9 +83,9 @@ def opencode_2(tem):
 
 
 def aviso_opencode_2(versao):
-    """O aviso da versao 2.x do opencode: o kit e da linha 1.x, e o que ele usa some sem erro na 2.x."""
-    return (f"OpenCode {versao}: o kit e da linha 1.x (o safety-net.js e da API de plugin da 1.x e, na 2.x, "
-            "some sem erro); voltar a 1.19.5")
+    """O aviso da versão 2.x do opencode: o kit é da linha 1.x, e o que ele usa some sem erro na 2.x."""
+    return (f"OpenCode {versao}: o prumo é feito para o OpenCode 1.x. No 2.x, a trava de segurança e os avisos "
+            "não carregam, e nenhum erro aparece na tela. Volte para a versão 1.19.5.")
 
 
 def pecas(proj):
