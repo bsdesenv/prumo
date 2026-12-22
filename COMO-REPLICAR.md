@@ -328,7 +328,7 @@ Depois resolver as lacunas, todas do passo 1:
 
 | Arquivo | Lacuna |
 |---|---|
-| `.claude/settings.json` | Trocar `"__FRONT_BUILD_DIRS__"` pelas entradas `Read/Edit/Write` dos diretórios de build do front. Se não houver, remover a linha |
+| `.claude/settings.json` | Trocar `"__FRONT_BUILD_DIRS__"` pelas entradas `Read/Edit` dos diretórios de build do front. Se não houver, remover a linha |
 | `.claude/settings.json` | Trocar `"__COMANDOS_DE_VERIFICACAO__"` pelos comandos de verificação obrigatória deste stack (linter, formatador, suíte), no formato `"Bash(<comando>:*)"`. **Só o que não escreve fora do próprio artefato de build.** Sem isso, cada lint pedido pelo checklist gasta um turno de permissão, e turno negado paga o contexto inteiro sem produzir nada |
 | `.claude/statusline.py`, `.claude/medir-consumo.py` e `.claude/medir-mcp.py` | Rodar `python3 .claude/medir-mcp.py` depois de resolver o `.mcp.json` e anotar o total no `AMBIENTE-IA.md`: é o custo fixo que cada server cobra em toda chamada, e sem o número alguém desliga o server errado. Fora isso, nada a preencher: os três descobrem o projeto sozinhos. A tabela de preço (`.claude/precos.json`, opcional `custo`) o `aviso-consumo` escreve na primeira conversa depois da instalação, pela seção 0 da skill `consumo`: durante a instalação não se mexe nela. Conferir que o rodapé aparece, com `echo '{"model":{"display_name":"x"},"transcript_path":""}' \| python3 .claude/statusline.py` |
 | `.mcp.json` | Remover servidor que o projeto não usa. O `browserUrl` vem preenchido com `127.0.0.1:9222`, a porta de depuração de costume: apontar para um navegador aberto com `--remote-debugging-port=9222`, ou trocar a porta |
