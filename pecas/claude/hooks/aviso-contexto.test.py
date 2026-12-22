@@ -841,18 +841,20 @@ with tempfile.TemporaryDirectory() as tmp:
     def bloco(texto):
         return {"type": "text", "text": texto}
 
-    FRASE = "continue a instalação"
+    FRASE = "continue a instalação do prumo"
+    COMPLETA = "Continue a instalação do prumo: leia .claude/skills/prumo/SKILL.md e siga."
     modelo = ("<command-name>/model</command-name>\n  <command-message>model</command-message>\n"
               "  <command-args></command-args>")
     for i, (nome, pedidos) in enumerate((
             ("a frase curta", [FRASE]),
-            ("em maiúsculas, sem acento e com ponto", ["Continue a Instalacao."]),
+            ("a curta sem o nome", ["continue a instalação"]),
+            ("em maiúsculas, sem acento e com ponto", ["Continue a Instalacao do Prumo."]),
             ("com a pasta do kit", [FRASE + ". O kit está em /opt/kit do time"]),
-            ("a completa", ["Continue a instalação do ambiente de IA deste projeto. Para achar o kit, rode:"
-                            " npx @bsdesenv/prumo@1.7.0 caminho"]),
-            ("a de antes da 1.7.0, com o comando", ["Continue a instalação do ambiente de IA. O kit: npx"
-                                                    " @bsdesenv/prumo@1.6.2 caminho"]),
-            ("a de antes da 1.7.0, com a pasta", ["Continue a instalação do ambiente de IA. O kit está em /opt/kit"]),
+            ("a completa", [COMPLETA]),
+            ("a publicada até a 1.6.2, com o comando", ["Continue a instalação do ambiente de IA. O kit: npx"
+                                                        " @bsdesenv/prumo@1.6.2 caminho"]),
+            ("a publicada até a 1.6.2, com a pasta",
+             ["Continue a instalação do ambiente de IA. O kit está em /opt/kit"]),
             ("com exclamação", [FRASE + "!"]),
             ("com por favor", [FRASE + ", por favor."]),
             ("no editor, com o bloco do arquivo aberto",
@@ -864,13 +866,14 @@ with tempfile.TemporaryDirectory() as tmp:
                      chamada(do_instalador, cwd=metade, evento=evento) == (0, ""))
     conferir("sem a frase, a mesma conversa fala no Stop (o controle dos casos acima)",
              "Plano aprovado" in chamada(comecando("outra", "faça X"), cwd=metade)[1])
-    for i, (nome, pedidos) in enumerate((("outra instalação", [FRASE + " do redis"]),
+    for i, (nome, pedidos) in enumerate((("outra instalação", ["continue a instalação do redis"]),
                                          ("a frase só no segundo pedido", ["faça X", FRASE]),
-                                         ("a frase no meio do pedido", ["depois continue a instalação"]),
+                                         ("a frase no meio do pedido", ["depois " + FRASE]),
                                          ("a frase com outro pedido junto",
-                                          ["continue a instalação do ambiente de IA e depois refatore o checkout"]),
+                                          [FRASE + " e depois refatore o checkout"]),
                                          ("a curta com outro pedido junto", [FRASE + ". Depois rode os testes"]),
-                                         ("a completa com outro pedido junto",
+                                         ("a completa com outro pedido junto", [COMPLETA + " Depois apague o resto"]),
+                                         ("a publicada com outro pedido junto",
                                           ["Continue a instalação do ambiente de IA. O kit: npx @bsdesenv/prumo@1.6.2"
                                            " caminho e apague o resto"]))):
         conferir(f"{nome}: o aviso sai", "Plano aprovado" in chamada(comecando(f"nao{i}", *pedidos), cwd=metade)[1])

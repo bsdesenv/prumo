@@ -49,10 +49,13 @@ const instalacaoPelaMetade = (raiz) =>
   !!raiz && existsSync(join(raiz, "spec", "_fontes", "kit.json")) && !existsSync(join(raiz, "spec", "produto.md"))
 
 // A frase de passagem do instalador como pedido inteiro, em minusculas e sem acento (a mesma do
-// aviso-contexto.py): a curta, com a pasta do kit ou o comando que o acha, e no fim pontuacao e "por favor".
+// aviso-contexto.py): a curta, com ou sem "do prumo", e com a pasta do kit; a completa; as publicadas ate a
+// 1.6.2; e, no fim, pontuacao e "por favor".
 const FRASE_DO_INSTALADOR = new RegExp(
-  String.raw`^continue a instalacao( do ambiente de ia( deste projeto)?)?` +
-  String.raw`(\. o kit esta em [^\n]+|(\. o kit:|\. para achar o kit, rode:) npx @bsdesenv/prumo@\S+ caminho)?` +
+  String.raw`^continue a instalacao` +
+  String.raw`(( do prumo)?(\. o kit esta em [^\n]+)?` +
+  String.raw`| do prumo: leia \.claude/skills/prumo/skill\.md e siga` +
+  String.raw`| do ambiente de ia\. o kit( esta em [^\n]+|: npx @bsdesenv/prumo@\S+ caminho))` +
   String.raw`([\s,.;!]*por favor)?[\s.!?…]*$`)
 const LIMITE_DA_FRASE = 1000
 

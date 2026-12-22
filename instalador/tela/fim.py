@@ -19,7 +19,6 @@ RECOMENDADO = "Para responder tudo com o padrão, rode de novo com --recomendado
 # Os passos que existem porque o dev não respondeu à pergunta: o --recomendado os responde.
 SEM_RESPOSTA = (passos.T_ONDE_FICA, passos.T_LIGAR_TRAVA)
 
-
 PELO_ICONE = "No editor, abra uma conversa nova pelo ícone do Claude Code e escreva:"
 
 
@@ -34,15 +33,14 @@ def sem_assistente(runtimes):
 
 
 def texto_frase(kit, operacao="instalação", completa=False):
-    """A frase de passagem. A curta basta para o assistente, que tem a skill no projeto. A completa, para
-    quem não tem nenhum dos escolhidos, leva o comando que acha o kit. Pelo clone o caminho do kit segue a
-    curta, porque é de cada máquina e não fica gravado no projeto."""
-    curta = "continue a " + operacao
+    """A frase de passagem. A curta diz que é do prumo e basta para o assistente, que tem a skill no projeto.
+    A completa, para quem não tem nenhum dos assistentes escolhidos, aponta a skill que o instalador deixou no
+    projeto. Pelo clone o caminho do kit segue a curta, porque é de cada máquina e não fica gravado no projeto."""
+    curta = "continue a %s do prumo" % operacao
     if problemas.CLONE:
         return curta + ". O kit está em " + kit
     if completa:
-        return ("Continue a %s do ambiente de IA deste projeto. Para achar o kit, rode: %s caminho"
-                % (operacao, problemas.NPX))
+        return "Continue a %s do prumo: leia .claude/skills/prumo/SKILL.md e siga." % operacao
     return curta
 
 

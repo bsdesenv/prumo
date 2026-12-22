@@ -107,8 +107,8 @@ você confia na pasta, desça até "Yes" com a seta e dê Enter. Quando você fe
 instalador confere e diz se a instalação terminou.
 
 - **No terminal do VS Code ou do Cursor, com a extensão do Claude Code:** o instalador não pergunta.
-  Abra uma conversa nova pelo ícone do Claude Code e escreva `continue a instalação`.
-- **Se você deixar para depois:** abra o assistente na pasta do projeto e escreva `continue a instalação`.
+  Abra uma conversa nova pelo ícone do Claude Code e escreva `continue a instalação do prumo`.
+- **Se você deixar para depois:** abra o assistente na pasta do projeto e escreva `continue a instalação do prumo`.
 - **Sem Claude Code nem OpenCode nesta máquina:** o instalador mostra uma frase mais completa. Copie
   e cole no assistente.
 
@@ -145,7 +145,7 @@ O fim é o mesmo. A frase para o agente leva também a pasta do clone, que muda 
 | No fim da tarefa | `sh spec/_fontes/verificar-entrega.sh` confere lint, formatador e documentação de uma vez |
 | As regras parecem velhas | `/spec-analyze` compara a `spec/` com o código. Só relata, não muda nada |
 | A conta subiu | `/consumo` mede o gasto real e sugere economias |
-| Saiu versão nova | `npx @bsdesenv/prumo@1.6.2 atualizar --aplicar`; se o fim pedir, escreva ao agente `continue a atualização` |
+| Saiu versão nova | `npx @bsdesenv/prumo@1.6.2 atualizar --aplicar`; se o fim pedir, escreva ao agente `continue a atualização do prumo` |
 
 ## Comandos
 
@@ -156,7 +156,6 @@ O fim é o mesmo. A frase para o agente leva também a pasta do clone, que muda 
 | `npx @bsdesenv/prumo@1.6.2 atualizar --aplicar` | Traz o que é novo; o que você editou só é trocado se você aceitar |
 | `npx @bsdesenv/prumo@1.6.2 remover` | Tira o que é do prumo, com backup antes |
 | `npx @bsdesenv/prumo@1.6.2 problemas` | Lista os problemas conhecidos e como resolver cada um |
-| `npx @bsdesenv/prumo@1.6.2 caminho` | Mostra a pasta do prumo na máquina; o agente usa este comando para achá-lo |
 
 <details>
 <summary>Opções</summary>

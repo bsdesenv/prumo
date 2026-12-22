@@ -9,6 +9,7 @@ rodapé de uma linha, o fim sem a frase (quando o atualizar chama o instalar) e 
 reprova a conferência. Sai 1 se algo falhou.
 """
 import io
+import json
 import os
 import re
 import sys
@@ -108,7 +109,7 @@ def pipe_da_tela(texto):
 
 def sem_comando(linhas):
     """As linhas de prosa, em blocos que um comando ou a frase para o agente interrompe."""
-    return [l for l in linhas if not re.match(r"\s*(npx |cd |git |python3 |continue a instalação|npmjs)", l)
+    return [l for l in linhas if not re.match(r"\s*(npx |cd |git |python3 |continue a instalação do prumo|npmjs)", l)
             and not re.search(r"npx @", l)]
 
 
@@ -127,7 +128,7 @@ def indice(texto, marca):
 def tres_blocos(texto):
     """Os três blocos e o rodapé, nesta ordem, e só uma vez cada."""
     marcas = ["Instalado", "O agente termina lendo o seu projeto:", "Falta você", "nesta pasta e cole:",
-              "continue a instalação", ui.PAGINA]
+              "continue a instalação do prumo", ui.PAGINA]
     posicoes = [indice(texto, m) for m in marcas]
     return all(p >= 0 for p in posicoes) and posicoes == sorted(posicoes) and len(set(posicoes)) == len(posicoes)
 
@@ -269,22 +270,29 @@ try:
     comando_clone = imprimir(pendencias=[P_ONDE, P_DOC])
 finally:
     problemas.CLONE = False
-conferir("a frase pelo npm é a curta", pelo_npm == "continue a instalação")
-conferir("a frase completa, pelo npm, traz o comando que acha o kit, na instalação e na atualização",
-         all(fim.texto_frase("/kit", o, True) == "Continue a %s do ambiente de IA deste projeto. Para achar o kit, "
-             "rode: %s caminho" % (o, NPX) for o in ("instalação", "atualização")))
+conferir("a frase pelo npm é a curta", pelo_npm == "continue a instalação do prumo")
+OPERACOES = ("instalação", "atualização")
+SKILL = ".claude/skills/prumo/SKILL.md"
+with open(os.path.join(ORIGEM, "maquina.json"), encoding="utf-8") as f:
+    DESTINOS_DA_SKILL = [p["destino"] for p in json.load(f)["pecas"] if p.get("origem") == "pecas/spec/prumo/SKILL.md"]
+conferir("a frase completa aponta a skill do projeto, na instalação e na atualização",
+         all(fim.texto_frase("/kit", o, True) == "Continue a %s do prumo: leia %s e siga." % (o, SKILL)
+             for o in OPERACOES))
+conferir("o arquivo que a frase completa cita é o destino da skill no maquina.json", DESTINOS_DA_SKILL == [SKILL])
+conferir("a frase completa, com o recuo da tela, cabe em 80 colunas nas duas operações",
+         all(ui.RECUO + len(fim.texto_frase("/kit", o, True)) <= 80 for o in OPERACOES))
 os.environ["PRUMO_CLAUDE"] = os.environ["PRUMO_OPENCODE"] = "/nao/existe"
 SOZINHO, SOZINHO_PIPE = imprimir(tela=True), imprimir()
 os.environ["PRUMO_CLAUDE"] = os.environ["PRUMO_OPENCODE"] = sys.executable
 conferir("sem nenhum dos escolhidos na máquina: a completa no terminal e a curta em pipe",
-         fim.texto_frase("/kit", completa=True) in SOZINHO and "\ncontinue a instalação\n" in SOZINHO_PIPE
-         and "Para achar o kit" not in SOZINHO_PIPE)
+         fim.texto_frase("/kit", completa=True) in SOZINHO and "\ncontinue a instalação do prumo\n" in SOZINHO_PIPE
+         and SKILL not in SOZINHO_PIPE)
 conferir("pelo clone, o comando de cada passo roda pelo python3 do kit, não pelo npx",
          "     python3 " in comando_clone
          and re.search(r"^  A lista inteira, sem escrever nada:\n    python3 \S*instalar\.py --simular$",
                        comando_clone, re.M) is not None
          and NPX + " instalar" not in comando_clone)
-conferir("a frase pelo clone traz o caminho do kit", pelo_clone == "continue a instalação. O kit está em /kit")
+conferir("a frase pelo clone traz o caminho do kit", pelo_clone == "continue a instalação do prumo. O kit está em /kit")
 conferir("a frase sai no fim, colável: em linha própria e inteira",
          L[-2] == fim.texto_frase(KIT) and L[-3].startswith("Abra "))
 saida = io.StringIO()
@@ -362,9 +370,9 @@ def sem(texto, trecho):
 conferir("a conferência passa com o fim inteiro", completo(TODOS))
 for tirado in ("Instalado", "O agente termina", "escreve a spec/", "A lista inteira", "instalar --simular", "Falta você", "1. Guardar",
                "git add .gitignore", "2. Escolher onde", "3. Ligar", "4. Escolher os modelos", "5. Levar", "a) Crie", "d) Noutro", "--recomendado", "nesta pasta e cole",
-               "continue a instalação", ui.PAGINA):
+               "continue a instalação do prumo", ui.PAGINA):
     conferir("mutação: sem '%s', o fim reprova" % tirado, not completo(sem(TODOS, tirado)))
-conferir("mutação: o fim com a frase trocada reprova", not completo(TODOS.replace("continue a instalação",
+conferir("mutação: o fim com a frase trocada reprova", not completo(TODOS.replace("continue a instalação do prumo",
                                                                                 "prossiga a instalação")))
 conferir("mutação: o fim com o fio no pipe reprova a igualdade com a tela",
          pipe_da_tela(TELA) != ["  │  " + l for l in linhas_de(TODOS)])

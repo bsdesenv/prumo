@@ -1463,7 +1463,7 @@ MCP mínimo)
 | `.claude/tabela_precos.py` (`requer: ["custo", "rodape"]`: entra enquanto um dos dois opcionais não estiver desligado) | Leitura única do `precos.json`, usada pelo `aviso-contexto`, pelo `medir-consumo` e pela `statusline`. Não tem preço: a tabela é do projeto. Arquivo ausente ou com defeito vira tabela vazia, sem derrubar quem a lê |
 | `.claude/estado_projeto.py` (opcional `custo`) | Leitura única do estado do projeto: a instalação pela metade, que cala o `aviso-contexto` e o sinal do `aviso-consumo`, e se há plano em aberto, que o `aviso-contexto` consulta antes de citar plano (só o cabeçalho de cada um) |
 | `aviso-consumo` (`SessionStart`) | Lê `~/.claude/settings.json`, `.claude/settings.json`, `.claude/settings.local.json` e o ambiente. Com cache desligado, tool search desligado ou `opusplan`, põe uma linha para o humano, só em `systemMessage`. Configuração limpa: nada |
-| `aviso-contexto` (`Stop`) | Diz quanto custa voltar de uma pausa maior que o tempo do cache (5 minutos ou 1 hora, pela última chamada que gravou cache), pelo `precos.json`; sem preço, diz só o que fazer. Toda resposta termina com a linha do cache, em linguagem simples: `Cache ativo até 14:32. Depois desse horário, use /clear: outra mensagem faria o agente reler todo o contexto (150 mil tokens, ~US$ 1,48).` (sem preço, `(150 mil tokens).`). O horário é o início do último pedido ao modelo mais o tempo do cache, no fuso da máquina: conta do início, e não da gravação da resposta, porque o tempo de geração já gasta o cache. O `Stop` não traz o vencimento que o Claude Code sabe (só o rodapé o recebe, no campo `prompt_cache`), então o horário é estimado pelo transcript e pode diferir em segundos do rodapé. Sem horário no transcript ou sem nenhum cache na conversa, a linha não sai. Quando as últimas 50 chamadas principais distintas (por `message.id`) estão todas em esforço `max`, a saída termina com `Esforço max há N respostas: /effort high se a decisão de rumo acabou.` (N cresce a cada chamada distinta; chamada sem o campo `effort` herda o último conhecido, como o rodapé; sai também sem cache). A frase só avisa, não troca o esforço Com a instalação pela metade (há `spec/_fontes/kit.json` e ainda falta `spec/produto.md`), o hook não diz nada, nem no pedido nem no fim da resposta. A conversa que começa pela frase do instalador (`continue a instalação`, também com a pasta do kit, ou a completa de antes da 1.7.0) fica sem aviso até o fim, mesmo depois de a `spec/produto.md` ser escrita. As frases só mandam retomar pelo plano quando há um em aberto em `docs/plans/` ou `spec/features/` (rascunho, proposto, pronta, aprovado ou em-implementacao; `README.md` não conta); sem ele, pedem o `/clear` sem citar plano. |
+| `aviso-contexto` (`Stop`) | Diz quanto custa voltar de uma pausa maior que o tempo do cache (5 minutos ou 1 hora, pela última chamada que gravou cache), pelo `precos.json`; sem preço, diz só o que fazer. Toda resposta termina com a linha do cache, em linguagem simples: `Cache ativo até 14:32. Depois desse horário, use /clear: outra mensagem faria o agente reler todo o contexto (150 mil tokens, ~US$ 1,48).` (sem preço, `(150 mil tokens).`). O horário é o início do último pedido ao modelo mais o tempo do cache, no fuso da máquina: conta do início, e não da gravação da resposta, porque o tempo de geração já gasta o cache. O `Stop` não traz o vencimento que o Claude Code sabe (só o rodapé o recebe, no campo `prompt_cache`), então o horário é estimado pelo transcript e pode diferir em segundos do rodapé. Sem horário no transcript ou sem nenhum cache na conversa, a linha não sai. Quando as últimas 50 chamadas principais distintas (por `message.id`) estão todas em esforço `max`, a saída termina com `Esforço max há N respostas: /effort high se a decisão de rumo acabou.` (N cresce a cada chamada distinta; chamada sem o campo `effort` herda o último conhecido, como o rodapé; sai também sem cache). A frase só avisa, não troca o esforço Com a instalação pela metade (há `spec/_fontes/kit.json` e ainda falta `spec/produto.md`), o hook não diz nada, nem no pedido nem no fim da resposta. A conversa que começa pela frase do instalador (`continue a instalação do prumo`, também sem o nome ou com a pasta do kit, a completa, ou as publicadas até a 1.6.2) fica sem aviso até o fim, mesmo depois de a `spec/produto.md` ser escrita. As frases só mandam retomar pelo plano quando há um em aberto em `docs/plans/` ou `spec/features/` (rascunho, proposto, pronta, aprovado ou em-implementacao; `README.md` não conta); sem ele, pedem o `/clear` sem citar plano. |
 | `statusline` | Custo de `cost.total_cost_usd`, contexto de `context_window.current_usage` e o segmento `cache 91% até 14:32`, ou `cache frio` em amarelo quando venceu. O campo `prompt_cache` exige Claude Code 2.1.251 ou mais novo; sem ele, cai no cálculo pelo `precos.json`. Depois de `/compact`, o contexto fica zerado até a próxima chamada |
 | `medir-consumo` | Taxa de acerto da principal e dos subagentes, por dia; as dez regravações mais caras com causa e prova; `TTL recomendado` por balde (abaixo) |
 | `verificar-preambulo.sh` (etapa `PREAMBULO` do portão) | Orçamento da camada 1: `CLAUDE.md` mais `@imports` (fora de crase e de bloco cercado), `AGENTS.md` quando não é link, `description` de agente, skill e comando, corpo de agente (10240 bytes cada, porque o `etapa` tem 9,7 KB); `model:` em skill ou comando reprova. Os orçamentos são variáveis de ambiente no topo do script |
@@ -1650,7 +1650,7 @@ antes a um `tgz` em `~/backups-ia`, e o caminho sai na tela antes de escrever. N
 trocado, as listas do projeto passam antes ao `kit.json`, também com o resto da cópia editado. A
 peça mantida fica desatualizada, a versão gravada não avança, e o grupo dela espera junto. O
 `--trocar` e o `--aceitar` já aplicam. Peça com `lacunas` no manifesto que o `--aplicar` escreve e
-ainda tem marcador faz o fim mandar dizer ao agente "continue a atualização". O registro `adaptadas` de versões
+ainda tem marcador faz o fim mandar dizer ao agente "continue a atualização do prumo". O registro `adaptadas` de versões
 antigas é ignorado e sai no `--aplicar`.
 
 **O `settings.json` é instância, mas o que ele deve ao kit se confere.** Copiado uma vez na
@@ -1816,7 +1816,7 @@ prumo --help | --version
 - Resultado no stdout; perguntas e avisos no stderr; sem cor, em português.
 - `atualizar` repassa as flags de hoje sem mudar o comportamento. A saída 1 com pendência continua
   como está.
-- `caminho` imprime a pasta do kit. `--help` traz exemplos e as chaves de `--opcional`, lidas do
+- `caminho` mostra a pasta do kit nesta máquina, para o assistente ler o roteiro. `--help` traz exemplos e as chaves de `--opcional`, lidas do
   catálogo.
 
 Os códigos de saída: o que cada comando devolve ao shell e ao script que o chama.
@@ -1844,7 +1844,7 @@ conferido (no `atualizar`, a versão instalada e a do kit), as perguntas no sele
 kit, reabrir as escolhas, trocar ou manter a peça editada, apagar ou manter a sobra e a confirmação
 da remoção, em que Enter vale não), o diagnóstico contado por estado ou o plano do que sai e do que
 fica, e o fim no peso: o veredito, com o que fazer embaixo e, quando há trabalho do agente, a frase
-"continue a atualização"; no `remover`, o caminho do backup e como instalar de novo. Com aviso na tela que
+"continue a atualização do prumo"; no `remover`, o caminho do backup e como instalar de novo. Com aviso na tela que
 não segura a saída, o veredito do `atualizar` conta os avisos ("com 2 avisos acima"), e não diz que nada
 está pendente. Chamado pelo `atualizar`, o
 `instalar` corre no mesmo fio, sem repetir a abertura, e fecha com "Escolhas aplicadas". Em pipe,
@@ -1886,11 +1886,12 @@ instalador não pergunta se abre o assistente (abaixo), nesta ordem: uma linha d
 erro, o caso do catálogo de problemas (a causa e os passos, com os comandos no amarelo); em pipe, a
 mensagem e a linha `roteiro:`.
 
-A frase de passagem é "continue a instalação", e no fim do `atualizar`, "continue a atualização": a skill
-`prumo` do projeto acha o kit. Pelo clone, ela segue com a pasta do kit ("O kit está em ..."). No
-terminal de quem não tem nenhum dos assistentes escolhidos, sai a completa, "Continue a instalação do
-ambiente de IA deste projeto. Para achar o kit, rode: npx @bsdesenv/prumo@1.6.2 caminho". Em pipe sai
-sempre a curta.
+A frase de passagem é "continue a instalação do prumo", e no fim do `atualizar`, "continue a atualização
+do prumo": a skill `prumo` do projeto acha o kit. Pelo clone, ela segue com a pasta do kit ("O kit está em
+..."). No terminal de quem não tem nenhum dos assistentes escolhidos, sai a completa, "Continue a instalação
+do prumo: leia .claude/skills/prumo/SKILL.md e siga." (no `atualizar`, "Continue a atualização do prumo:
+..."). Ela aponta a skill que o instalador deixou no projeto, que qualquer assistente lê, e é a skill que
+manda rodar o `caminho`, o comando que mostra a pasta do kit nesta máquina. Em pipe sai sempre a curta.
 
 Com a instalação terminada (há `spec/produto.md`), o "Falta você" também pede para guardar no git o que
 você escolheu para o projeto e que ainda não tem nenhum arquivo versionado, como a `spec/`: um `git add`
@@ -1963,7 +1964,7 @@ Para responder tudo com o padrão, rode de novo com --recomendado:
      npx @bsdesenv/prumo@1.6.2 instalar --recomendado
 
 Abra o Claude Code nesta pasta e cole:
-continue a instalação
+continue a instalação do prumo
 ```
 
 Embaixo vem o rodapé, numa linha: o endereço do pacote, a licença e o autor.
@@ -2023,7 +2024,7 @@ nao` e `--trava nao` ficam gravados, para não voltarem como pendência.
 
 O `instalar` não guarda progresso: olha o projeto e deduz o que falta. Cada pendência diz o passo,
 o lugar e o que fazer. O `--simular` as lista junto com a frase pronta para colar no agente, "continue a
-instalação". A retomada, com o que cada pendência
+instalação do prumo". A retomada, com o que cada pendência
 aponta, está na seção "Retomar" do [`COMO-REPLICAR.md`](../COMO-REPLICAR.md). Na primeira rodada sem
 `kit.json`, se o projeto já tem `CLAUDE.md`, `AGENTS.md`, `.claude/`, `.opencode/`, `opencode.json`
 ou `.mcp.json`, o `instalar` grava a lista em `anterior`; a pendência do Passo 1B fica até o agente

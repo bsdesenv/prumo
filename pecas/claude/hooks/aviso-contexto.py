@@ -126,11 +126,13 @@ def pedido_do_usuario(d):
 
 
 # A frase de passagem do instalador (texto_frase, em instalador/tela/fim.py) como pedido inteiro, em minusculas e
-# sem acento: a curta; com a pasta do kit ou o comando que o acha, como o instalador os escreve (os de antes da
-# 1.7.0 inclusive); e, no fim, pontuacao e "por favor".
+# sem acento: a curta, com ou sem "do prumo", e com a pasta do kit; a completa; as publicadas ate a 1.6.2; e,
+# no fim, pontuacao e "por favor".
 FRASE_DO_INSTALADOR = re.compile(
-    r"continue a instalacao( do ambiente de ia( deste projeto)?)?"
-    r"(\. o kit esta em [^\n]+|(\. o kit:|\. para achar o kit, rode:) npx @bsdesenv/prumo@\S+ caminho)?"
+    r"continue a instalacao"
+    r"(( do prumo)?(\. o kit esta em [^\n]+)?"
+    r"| do prumo: leia \.claude/skills/prumo/skill\.md e siga"
+    r"| do ambiente de ia\. o kit( esta em [^\n]+|: npx @bsdesenv/prumo@\S+ caminho))"
     r"([\s,.;!]*por favor)?[\s.!?…]*")
 LIMITE_DA_FRASE = 1000  # pedido maior que isto nao e a frase, mesmo com o caminho do kit
 # O que o editor e o Claude Code poem antes do que a pessoa escreve (<ide_opened_file>, <command-name>).

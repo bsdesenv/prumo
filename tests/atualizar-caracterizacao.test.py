@@ -255,7 +255,7 @@ MASCARA = ("o caminho do kit, do projeto e do HOME de cada lado", "o valor de ve
            "a frase do cancelamento", "a conta das peças trocadas, chave nova do resultado")
 DESLIGADOS = re.compile(r" · desligados [a-z-]+(?:, [a-z-]+)*|\. Para ligar um dos desligados: .*")
 # A frase nova (curta, pelo clone ou completa) e a da base; o texto de cada uma se prova em atualizar.test.py.
-FRASE = re.compile(r'[Cc]ontinue a atualização(?:(?: do ambiente de IA|\. O kit está em )[^\r\n\x1b\\"]*)?')
+FRASE = re.compile(r'[Cc]ontinue a atualização(?:(?: do prumo| do ambiente de IA|\. O kit está em )[^\r\n\x1b\\"]*)?')
 HORA_DO_BACKUP = re.compile(r"(prumo-atualizacao-[A-Za-z0-9-]+-)\d{8}-\d{6}(\.tgz)")
 # A frase do cancelamento mudou: o instalar chamado pelo atualizar pode ter gravado antes do Ctrl-C.
 CANCELADO = re.compile(r"cancelado(?: nas perguntas; nada foi trocado|; rodar de novo faz só o que falta)")
