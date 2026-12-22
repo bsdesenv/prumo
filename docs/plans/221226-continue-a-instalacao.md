@@ -322,3 +322,12 @@ Painel do plano, antes da aprovação (22/12/2026). O validador pede 2 juízes: 
 - Ao dono: nenhum.
 - Do dono, ao ler o resumo: o instalador podia achar que abriu e deixar a pessoa parada, sem mensagem. A D3, a D4 e o AC-2703 passaram a cobrir isso.
 - Fechamento: sonnet · os seis fecharam, e ele achou 1 CORRIGE novo (o `PROBLEMAS.md`, gerado do `problemas.py`, fora do `escreve` da T-2701) e 1 NOTA (um comentário do `gerar-demonstracoes.py`). Os dois estão corrigidos, sem segunda rodada.
+
+Juiz de trava, sobre o diff da T-2700 (9536de4), depois da etapa 1 e antes da 2 (22/12/2026).
+
+- trava e segurança · opus · 0 BLOQUEIA, 1 CORRIGE, 2 NOTA
+- Aceitos: o CORRIGE, no 8cefa20. A skill punha o `versao` do `spec/_fontes/kit.json` no `npx` sem conferir a forma: outro pacote, um endereço de git, um `.tgz` remoto ou um texto com `;` iriam direto ao comando, e no OpenCode o shell roda sem perguntar. Agora ela só roda com três números separados por ponto; em outra forma, pergunta ao dev. O caso novo do `tests/skill-prumo.test.py` falha sem a frase. Efeito aceito: a versão de clone (`v1.6.2-3-g...`) passa a perguntar direto.
+- Rebatidos: a NOTA 2, porque a pasta dita no pedido vem do próprio dev, e aceitá-la como está não é achado.
+- Ao dono: a NOTA 1. A D2 ainda diz que a skill dispensa a confirmação do `caminho` e da leitura da pasta do kit, e a `prova` da T-2700 cita "a permissão nova do OpenCode"; a entrega não tem nenhuma das duas. Fica como emenda a decidir.
+- LIMITE: o juiz não rodou o `tests/skill-prumo.test.py`, porque o modo automático negou o comando de clone na pasta temporária. O teste roda no portão.
+- Fechamento: não há, porque não houve BLOQUEIA.
