@@ -24,6 +24,9 @@ gravacao sai calada, e o hook segue sem ela. partir() (D3) separa o que veio ant
 da resposta que acabou de sair; planos_escritos() tira dela os planos que a resposta escreveu, e regravacao()
 as chamadas que regravaram a conversa (D5).
 
+Com a instalacao pela metade (estado_projeto.py), o hook nao diz nada, em nenhum dos dois eventos. Sem plano
+aberto no projeto, as frases nao citam plano.
+
 Avisa, nunca bloqueia: sem decision, e toda falha sai com 0 e em silencio.
 """
 
@@ -40,9 +43,10 @@ TEMPO = {"5m": "5 minutos", "1h": "1 hora"}
 TTL_MINUTOS = {"5m": 5, "1h": 60}  # o TTL do cache em minutos: a pausa é maior que isto (D5)
 
 
-PASTA_CLAUDE = str(Path(__file__).resolve().parent.parent)  # a peca comum e o precos.json ficam em .claude/
+PASTA_CLAUDE = str(Path(__file__).resolve().parent.parent)  # as pecas comuns e o precos.json ficam em .claude/
 sys.dont_write_bytecode = True  # a peca comum nao deixa __pycache__ em .claude/: o remover do kit o deixaria
 sys.path.insert(0, PASTA_CLAUDE)
+from estado_projeto import instalacao_pela_metade, plano_aberto  # noqa: E402
 from tabela_precos import caminho_precos, carregar_precos as _carregar_precos  # noqa: E402
 
 
@@ -262,15 +266,18 @@ def dinheiro(valor):
     return f"{valor:.2f}".replace(".", ",")
 
 
-def texto_conversa(tamanho, n, tempo, valor):
-    """Texto A (D2 item 6). Sem preco (valor None), a frase do custo vira a da releitura, sem valor."""
+def texto_conversa(tamanho, n, tempo, valor, tem_plano):
+    """Texto A (D2 item 6). Sem preco (valor None), a frase do custo vira a da releitura, sem valor. Sem plano
+    aberto, nao cita plano."""
     if valor is None:
         volta = "A volta relê a conversa inteira a preço cheio."
     else:
         v = f"{valor:.2f}".replace(".", ",")
         volta = f"A volta custa ~US$ {v} (a conversa inteira é relida a preço cheio)."
-    return (f"Conversa {tamanho} ({n} mil tokens). Tarefa nova? /clear e retome pelo plano em docs/plans/."
-            f" Vai parar mais de {tempo}? {volta} Para não pagar: /clear antes de sair e, ao voltar, retome pelo plano.")
+    nova = "/clear e retome pelo plano em docs/plans/." if tem_plano else "Dê /clear antes de começar."
+    sair = ("Para não pagar: /clear antes de sair e, ao voltar, retome pelo plano." if tem_plano
+            else "Se a tarefa acabou, dê /clear antes de sair.")
+    return f"Conversa {tamanho} ({n} mil tokens). Tarefa nova? {nova} Vai parar mais de {tempo}? {volta} {sair}"
 
 
 def texto_aprovado(plano, ctx, modelo, ttl, acima):
@@ -395,16 +402,18 @@ def frase_max(chamadas):
     return f"Esforço max há {n} respostas: /effort high se a decisão de rumo acabou."
 
 
-def texto_pausa(minutos, r, tempo, valor):
-    """Texto F (D5). Sem preco (valor None), o valor sai da frase."""
+def texto_pausa(minutos, r, tempo, valor, tem_plano):
+    """Texto F (D5). Sem preco (valor None), o valor sai da frase. Sem plano aberto, nao cita plano."""
+    sair = ("/clear antes de sair e, ao voltar, retome pelo plano." if tem_plano
+            else "Se a tarefa acabou, dê /clear antes de sair.")
     sem = "" if valor is None else f" (~US$ {dinheiro(valor)})"
     return (f"A pausa de {minutos} min fez esta resposta reler {r} mil tokens a preço cheio{sem}."
-            f" Vai parar mais de {tempo} de novo? /clear antes de sair e, ao voltar, retome pelo plano.")
+            f" Vai parar mais de {tempo} de novo? {sair}")
 
 
-def texto_troca(novo, r, valor, contexto, modelo_ant, modelo_novo):
+def texto_troca(novo, r, valor, contexto, modelo_ant, modelo_novo, raiz):
     """Texto G (D6). Com preço e leitura do modelo novo estritamente mais barata, diz em quantas respostas a
-    economia paga a troca. Nos outros casos, a outra forma, sem conta."""
+    economia paga a troca. Nos outros casos, a outra forma, sem conta, que cita o plano so se houver um aberto."""
     la = preco_entrada(modelo_ant, contexto, "leitura")
     ln = preco_entrada(modelo_novo, contexto, "leitura")
     if valor is not None and la is not None and ln is not None and ln < la:
@@ -412,11 +421,12 @@ def texto_troca(novo, r, valor, contexto, modelo_ant, modelo_novo):
         return (f"A troca para o {novo} releu {r} mil tokens a preço cheio (~US$ {dinheiro(valor)}). Compensa se"
                 f" a conversa seguir por mais ~{k} respostas; se não, troque depois de um /clear.")
     sem = "" if valor is None else f" (~US$ {dinheiro(valor)})"
+    retome = " e retome pelo plano" if plano_aberto(raiz) else ""
     return (f"A troca para o {novo} releu {r} mil tokens a preço cheio{sem}. Com a conversa grande, troque depois"
-            " de um /clear e retome pelo plano.")
+            f" de um /clear{retome}.")
 
 
-def regravacao(antes, depois, amarelo):
+def regravacao(antes, depois, amarelo, raiz):
     """D5: a pausa (F) ou a troca de modelo (G) que regravou a conversa grande nesta resposta, como (chave, texto),
     ou None. Compara a primeira chamada da resposta com a ultima antes do pedido, como o medidor
     (medir-consumo.py:440-456): regravado = gravacao - max(0, contexto - contexto anterior). O contexto que vale
@@ -440,18 +450,20 @@ def regravacao(antes, depois, amarelo):
     ttl = ttl_ate(ant)
     valor = custo(rew, b["modelo"], ttl, b["ctx"])
     if intervalo > TTL_MINUTOS[ttl] * 60:
-        return f"pausa:{b['ts']}", texto_pausa(int(intervalo) // 60, rew // 1000, TEMPO[ttl], valor)
+        return (f"pausa:{b['ts']}",
+                texto_pausa(int(intervalo) // 60, rew // 1000, TEMPO[ttl], valor, plano_aberto(raiz)))
     novo = familia(b["modelo"])
     if a["modelo"] == b["modelo"] or novo is None:
         return None
     return (f"troca:{b['ts']}",
-            texto_troca(novo.capitalize(), rew // 1000, valor, b["ctx"], a["modelo"], b["modelo"]))
+            texto_troca(novo.capitalize(), rew // 1000, valor, b["ctx"], a["modelo"], b["modelo"], raiz))
 
 
-def situacoes(regrava, planos, ctx, modelo, ttl, amarelo, vermelho):
+def situacoes(regrava, planos, ctx, modelo, ttl, amarelo, vermelho, raiz):
     """D2 itens 1 a 6, na ordem do D2. Devolve grupos de (chave, texto): cada grupo e uma situacao, com um item
     por plano na ordem da primeira aparicao. O chamador fica com o primeiro item cuja chave ainda nao foi
-    mostrada. Abaixo do primeiro limite so valem o item 3 (B) e o 4 (D); o 1 e o 2 (G e F) vêm de regravacao()."""
+    mostrada. Abaixo do primeiro limite so valem o item 3 (B) e o 4 (D); o 1 e o 2 (G e F) vêm de regravacao().
+    O texto do item 6 e uma funcao: as pastas de plano so sao lidas quando e ele que sai."""
     acima = ctx > amarelo
     fam = familia(modelo)
     n = ctx // 1000
@@ -470,7 +482,9 @@ def situacoes(regrava, planos, ctx, modelo, ttl, amarelo, vermelho):
                        if d["status"].startswith("concluíd") and "status: concluíd" in d["texto"]])
         grande = ctx <= vermelho
         tamanho = "grande" if grande else "muito grande"
-        texto = texto_conversa(tamanho, n, TEMPO[ttl], custo(ctx, modelo, ttl))
+        def texto():
+            return texto_conversa(tamanho, n, TEMPO[ttl], custo(ctx, modelo, ttl), plano_aberto(raiz))
+
         grupos.append([("faixa:grande" if grande else "faixa:muito-grande", texto)])
     return grupos
 
@@ -481,22 +495,27 @@ def main():
     tp = e.get("transcript_path") or ""
     if evento not in ("Stop", "UserPromptSubmit") or not tp or not os.path.exists(tp):
         return
+    cwd = e.get("cwd") if isinstance(e.get("cwd"), str) and e.get("cwd") else os.getcwd()
+    raiz = os.environ.get("CLAUDE_PROJECT_DIR") or cwd
+    if instalacao_pela_metade(raiz):
+        return
     ctx, modelo, ttl = ler(tp)
     amarelo, vermelho = faixas()
     if evento == "Stop":
         sessao = e.get("session_id")
-        cwd = e.get("cwd") if isinstance(e.get("cwd"), str) and e.get("cwd") else os.getcwd()
         ja = mostrado(sessao)
         linhas = carregar(tp)
         antes, depois = partir(linhas)
-        regrava = regravacao(antes, depois, amarelo)
+        regrava = regravacao(antes, depois, amarelo, raiz)
         planos = planos_escritos(depois, cwd)
         partes = []
-        for grupo in situacoes(regrava, planos, ctx, modelo, ttl, amarelo, vermelho):
+        for grupo in situacoes(regrava, planos, ctx, modelo, ttl, amarelo, vermelho, raiz):
             achou = next(((chave, texto) for chave, texto in grupo if chave not in ja), None)
             if achou:
-                gravar_mostrado(sessao, ja + [achou[0]])
-                partes.append(achou[1])
+                chave, texto = achou
+                texto = texto() if callable(texto) else texto
+                gravar_mostrado(sessao, ja + [chave])
+                partes.append(texto)
                 break
         try:
             chamadas = chamadas_principais(linhas)

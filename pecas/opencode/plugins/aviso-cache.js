@@ -25,8 +25,14 @@
 // - Mensagem com tokens zerados e "uso nao gravado", nao "sem cache": sem dado, nada e dito. O dado vem
 //   das partes step-finish quando a mensagem veio zerada.
 //
+// Com a instalacao pela metade (ha spec/_fontes/kit.json e ainda falta spec/produto.md), nenhum toast: a
+// mesma regra do estado_projeto.py, do lado do Claude Code.
+//
 // Nunca lanca erro nem atrasa o opencode: tudo em try/catch, e toast que falhar e ignorado.
 // O comando de conversa nova no opencode 1.19.5 e /new, com /clear de apelido (tui/src/app.tsx:570-576).
+
+import { existsSync } from "node:fs"
+import { join } from "node:path"
 
 const TOAST_MS = 15_000
 const PRAZO_MS = 5 * 60_000
@@ -37,6 +43,9 @@ const MIN_CACHEAVEL = 4096
 // Leu menos que isto do contexto anterior depois da pausa: o cache se perdeu.
 const FRACAO_PERDA = 0.5
 const COMANDO_NOVA = "/new"
+
+const instalacaoPelaMetade = (raiz) =>
+  !!raiz && existsSync(join(raiz, "spec", "_fontes", "kit.json")) && !existsSync(join(raiz, "spec", "produto.md"))
 
 const contexto = (t) => (t.input || 0) + (t.cache?.read || 0) + (t.cache?.write || 0)
 const temDado = (t) => !!t && contexto(t) > 0
@@ -98,7 +107,7 @@ function precoSemCache(custo, tokens, fixo) {
   return escrita ? custo.cache.write : custo.input
 }
 
-export const AvisoCache = async ({ client }) => {
+export const AvisoCache = async ({ client, directory }) => {
   // Lista de provedores: so se guarda resposta valida (com data e nao vazia). O SDK nao rejeita em erro
   // HTTP, devolve {error} sem data: guardar isso prenderia a sessao inteira sem preco. Provedor ou modelo
   // fora da lista guardada (um /connect depois) busca de novo, uma vez por provedor/modelo.
@@ -128,6 +137,7 @@ export const AvisoCache = async ({ client }) => {
   }
 
   async function avisar(sessionID) {
+    if (instalacaoPelaMetade(directory)) return
     const sess = await client.session.get({ path: { id: sessionID } })
     // Erro HTTP volta como {error} sem data, sem rejeitar: sem a sessao nao ha como saber se e filha. Calar.
     const dados = sess?.data
