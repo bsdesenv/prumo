@@ -116,6 +116,12 @@ def _escrever_bloco(item, saida):
     saida.flush()
 
 
+def _adiar(item, adiou):
+    """Marca, ou desmarca, o "decidir depois" do item: a volta reabre no que a pessoa escolheu."""
+    if item and item.get("depois") is not None:
+        (item["depois"].add if adiou else item["depois"].discard)(item["chave"])
+
+
 def _pergunta(item, entrada, saida):
     """Pergunta ate ter resposta. Devolve o valor, ou None se o consentimento ficou pendente."""
     while True:
@@ -178,7 +184,8 @@ def _opcoes_terminal(item):
         dicas = item.get("dicas") or {}
         opcoes += [{"valor": v, "rotulo": r, "dica": dicas.get(v, "")} for v, r in (("sim", "sim"), ("nao", "não"))]
         if item.get("consentimento"):
-            opcoes.append({"valor": "pendente", "rotulo": "decidir depois", "dica": dicas.get("pendente", "")})
+            dica = "fica como está" if item.get("gravado") else dicas.get("pendente", "")
+            opcoes.append({"valor": "pendente", "rotulo": "decidir depois", "dica": dica})
     return opcoes
 
 
@@ -192,7 +199,7 @@ def _indice_padrao(item, opcoes):
     if p is None:
         return 0
     if item["tipo"] == "simnao":
-        alvo = "sim" if p else "nao"
+        alvo = p if p == "pendente" else "sim" if p else "nao"
     elif item["tipo"] in ("escolha", "modelo"):
         alvo = p
     else:
@@ -222,8 +229,10 @@ def _interativa(item, entrada, saida):
             titulo, opcoes, marcados=item.get("padrao") or [],
             minimo=1 if item["tipo"] == "runtimes" else 0,
             entrada=entrada, saida=saida, ajuda=ajuda, pode_voltar=pode, rotulo_feito=curto)
-    escolha = terminal.selecionar(titulo, opcoes, _indice_padrao(item, opcoes), entrada, saida, ajuda,
+    indice = _indice_padrao(dict(item, padrao="pendente") if item["chave"] in item.get("depois", ()) else item, opcoes)
+    escolha = terminal.selecionar(titulo, opcoes, indice, entrada, saida, ajuda,
                                   pode_voltar=pode, filtro=len(opcoes) > LISTA_LONGA, rotulo_feito=curto)
+    _adiar(item, escolha == "pendente")
     if escolha is None or escolha == "pendente":
         return None
     return escolha == "sim" if item["tipo"] == "simnao" else escolha
@@ -237,9 +246,10 @@ EXPLICA_PAPEL = {  # os três papéis do Claude Code, na tela de três linhas
     "pleno": "Para quando ainda há o que decidir no código.",
     "leve": "Para as tarefas simples: editar, ler e navegar. Um mais barato basta.",
 }
-FRASE_ESCADA = ("A tarefa sobe do leve para o médio, e do médio para o forte: três modelos diferentes mantêm os "
-                "três degraus.")
+FRASE_ESCADA = ("Cada tarefa vai ao mais barato que dá conta e só sobe se precisar. Por isso, escolha três "
+                "modelos diferentes.")
 DEPOIS = "Fica para depois: o instalar pergunta de novo na próxima vez."
+FICA = "Fica como está."  # no --reconfigurar, sem resposta vale o que estava gravado
 ROTULO_EXTRA = {"custo": "custo", "rodape": "rodapé", "release": "commits"}
 
 
@@ -295,6 +305,10 @@ def _texto_git(ignorar, versionar, trava):
 def _previa_recomendado(mods, claude, opencode, git, rec, saida):
     """As linhas de "O recomendado faz isto:", uma por assunto, só do que o lote pergunta."""
     linhas = [ui.fraco("O recomendado faz isto:", saida, saida)]
+    col = ui.largura(saida) - ui.RECUO - 11  # sem a corda, o nome do assunto e a última coluna
+    def campo(nome, textos):
+        quebras = [q for texto in textos for q in ui.envolver(texto, largura=col)]
+        linhas.extend("%-10s%s" % ("" if n else nome, q) for n, q in enumerate(quebras))
     if mods is not None:
         extras = rec.get("modulos", [])
         gasto = [ROTULO_EXTRA[k] for k in ("custo", "rodape") if k in extras]
@@ -304,8 +318,7 @@ def _previa_recomendado(mods, claude, opencode, git, rec, saida):
                               + " quanto cada conversa gasta")
         if "release" in extras:
             extras_txt.append("commits: confere a mensagem do commit e a versão")
-        for n, txt in enumerate(extras_txt or ["nenhum"]):
-            linhas.append(("extras    " if n == 0 else "          ") + txt)
+        campo("extras", extras_txt or ["nenhum"])
     modelos_txt = []
     if claude:
         por = {it.get("papel"): rec.get(it["chave"]) for it in claude}
@@ -313,8 +326,7 @@ def _previa_recomendado(mods, claude, opencode, git, rec, saida):
                                       for p in modelos.ESCADA["claude"] if por.get(p)))
     if opencode:
         modelos_txt.append("OpenCode: o modelo que você já usa")
-    for n, txt in enumerate(modelos_txt):
-        linhas.append(("modelos   " if n == 0 else "          ") + txt)
+    campo("modelos", modelos_txt)
     git_txt = []
     chaves = {it["chave"] for it in git}
     if "versionar" in chaves:
@@ -324,8 +336,7 @@ def _previa_recomendado(mods, claude, opencode, git, rec, saida):
         git_txt.append(resto + " ambiente de IA fica só nesta máquina")
     if "trava" in chaves:
         git_txt.append("a trava de commit barra arquivo da IA e código sem a spec/")
-    for n, txt in enumerate(git_txt):
-        linhas.append(("git       " if n == 0 else "          ") + txt)
+    campo("git", git_txt)
     return linhas
 
 
@@ -407,9 +418,10 @@ def _form_git(git, atual, entrada, saida, pode):
                            "indice": indice(opcoes, valor)})
     if "trava" in chaves:
         t = atual("trava")
+        depois = FICA if any(it.get("gravado") for it in git if it["chave"] == "trava") else DEPOIS
         opcoes = [{"valor": "sim", "rotulo": "ligada", "efeito": efeitos["trava:sim"]},
                   {"valor": "nao", "rotulo": "desligada", "efeito": efeitos["trava:nao"]},
-                  {"valor": "pendente", "rotulo": "decidir depois", "efeito": DEPOIS}]
+                  {"valor": "pendente", "rotulo": "decidir depois", "efeito": depois}]
         linhas.append({"chave": "trava", "rotulo": "trava de commit", "opcoes": opcoes,
                        "indice": indice(opcoes, "sim" if t is True else "nao" if t is False else "pendente")})
 
@@ -477,7 +489,9 @@ def _tela(itens, entrada, saida):
     respostas, escolha = {}, None
 
     def atual(chave):
-        """O valor inicial de cada tela: o já respondido, senão o padrão do item, senão o recomendado."""
+        """O valor inicial de cada tela: o adiado, o já respondido, o padrão do item ou o recomendado."""
+        if chave in por.get(chave, {}).get("depois", ()):
+            return "pendente"
         if chave in respostas:
             return respostas[chave]
         padrao = por[chave].get("padrao") if chave in por else None
@@ -503,6 +517,8 @@ def _tela(itens, entrada, saida):
                 if escolha == "recomendado":
                     respostas.clear()  # o que o personalizar respondeu antes não sobra: o OpenCode fica em aberto
                     respostas.update(rec)
+                    for it in itens:
+                        _adiar(it, False)
             elif passo == "modulos":
                 item = dict(mods, padrao=atual("modulos"), _pode_voltar=pode)
                 respostas["modulos"] = _interativa(item, entrada, saida) or []
@@ -525,7 +541,9 @@ def _tela(itens, entrada, saida):
             elif passo == "ambiente":
                 from instalador.tela import instalacao  # a tela importa as perguntas: o import fica aqui
                 d = instalacao.perguntar_ambiente(atual("ignorar"), atual("versionar"), entrada, saida, pode,
-                                                respostas.get("destinos") or por["destinos"]["padrao"])
+                                                respostas.get("destinos") or por["destinos"]["padrao"],
+                                                por["destinos"])
+                _adiar(por["destinos"], not d)
                 for chave in ("ignorar", "versionar", "destinos"):  # decidir depois não herda o recomendado
                     respostas.pop(chave, None)
                 if d:
@@ -537,6 +555,7 @@ def _tela(itens, entrada, saida):
                 for it in git_resto:  # idem: o que ficou para depois não herda o recomendado de antes
                     respostas.pop(it["chave"], None)
                 respostas.update(novas)
+                _adiar(por.get("trava"), "trava" not in novas)
         except terminal.Voltar:
             if n == 0:
                 raise
@@ -544,9 +563,6 @@ def _tela(itens, entrada, saida):
             terminal.apagar_desde(marcas[n])  # a resposta anterior sai: a pergunta dela reabre ali
             continue
         n += 1
-    if com_entrada:  # o resumo só manda escolher Personalizar a quem veio do Recomendado
-        for it in itens:
-            it["_recomendado"] = escolha == "recomendado"
     return respostas
 
 

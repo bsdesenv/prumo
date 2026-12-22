@@ -10,6 +10,7 @@ Mutações que o deixam vermelho: o apagar_desde do terminal.py vira nada; a con
 import fcntl
 import os
 import struct
+import subprocess
 import sys
 import termios
 import time
@@ -17,9 +18,11 @@ import time
 AQUI = os.path.dirname(os.path.abspath(__file__))
 KIT = os.path.dirname(AQUI)
 sys.path.insert(0, os.path.join(AQUI, "instalar-auditoria"))
+sys.path.insert(0, KIT)
 
 import driver  # noqa: E402
 import medir  # noqa: E402
+from instalador import terminal  # noqa: E402
 
 FALHAS, TOTAL = [], []
 ANTES = "antes-do-prumo"  # o que a pessoa já tinha no terminal
@@ -94,12 +97,16 @@ class Corrida:
         return tela
 
 
-def instalador(runtimes, cena, linhas=60, colunas=80, **ambiente):
-    """Roda `cena(corrida)` sobre o instalar, num projeto novo."""
+def instalador(runtimes, cena, linhas=60, colunas=80, instalado=False, **ambiente):
+    """Roda `cena(corrida)` sobre o instalar, num projeto novo; instalado, sobre o --reconfigurar dele."""
     with medir.corrida_nova(runtimes) as (_, repo, env):
         env.update(ambiente)
-        corrida = Corrida([sys.executable, os.path.join(KIT, "instalar.py"), "--projeto", repo], env, repo,
-                          linhas, colunas)
+        comando = [sys.executable, os.path.join(KIT, "instalar.py"), "--projeto", repo]
+        if instalado:
+            subprocess.run(comando + ["--runtimes", runtimes, "--recomendado", "--sem-perguntas"], env=env,
+                           check=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
+            comando.append("--reconfigurar")
+        corrida = Corrida(comando, env, repo, linhas, colunas)
         with corrida.sessao:
             cena(corrida)
 
@@ -200,6 +207,61 @@ def largura(c):
     conferir("largura mudada no meio: fica como está", "◇  Instalação" in acima(tela), tela)
 
 
+def marcado(tela):
+    """A linha do cursor na pergunta da vez."""
+    return [linha for linha in tela.splitlines() if "❯" in linha][-1]
+
+
+def ate_o_ambiente(c, *antes):
+    for titulo in (AGENTES,) + antes + (EXTRAS, CLAUDE):
+        c.responder(titulo, *(("baixo", "enter") if titulo == ENTRADA else ("enter",)))
+
+
+def adiado(c):
+    """O "decidir depois" do ambiente e da trava volta marcado, pelo ← e pelo Voltar e corrigir."""
+    depois = ("ir", "decidir depois")
+    ate_o_ambiente(c, ENTRADA)
+    c.responder(AMBIENTE, depois, "enter")
+    c.responder(TRAVA, "esquerda")
+    tela = c.responder(AMBIENTE, "enter")
+    conferir("← reabre o ambiente no decidir depois", "decidir depois" in marcado(tela), tela)
+    c.responder(TRAVA, depois, "enter")
+    c.responder(INSTALAR, *VOLTAR_E_CORRIGIR)
+    ate_o_ambiente(c)
+    tela = c.responder(AMBIENTE, "enter")
+    conferir("Voltar e corrigir reabre o ambiente no decidir depois", "decidir depois" in marcado(tela), tela)
+    tela = c.em(TRAVA)
+    conferir("Voltar e corrigir reabre a trava no decidir depois", "decidir depois" in marcado(tela), tela)
+
+
+def reconfigurar(c):
+    """Com resposta gravada, decidir depois fica com ela, e a tela diz isso."""
+    ate_o_ambiente(c)
+    c.responder(AMBIENTE, "enter")
+    c.responder(TRAVA, ("ir", "não"), "enter")
+    c.responder(INSTALAR, *VOLTAR_E_CORRIGIR)
+    ate_o_ambiente(c)
+    c.responder(AMBIENTE, ("ir", "decidir depois"))
+    tela = c.responder(AMBIENTE, "enter")
+    conferir("no --reconfigurar o decidir depois do ambiente diz que fica como está",
+             "Fica como está." in tela and "pergunta de novo" not in tela[tela.rindex("◆"):], tela)
+    c.responder(TRAVA, ("ir", "decidir depois"))
+    tela = c.responder(TRAVA, "enter")
+    conferir("no --reconfigurar o decidir depois da trava diz que fica como está",
+             "fica como está" in marcado(tela), tela)
+    tela = c.em(INSTALAR)
+    conferir("e fica: vale a trava gravada, não o não que a pessoa deu antes de voltar",
+             "trava ligada" in tela and "trava desligada" not in tela, tela)
+
+
+def estreito(c):
+    c.responder(AGENTES, "enter")
+    tela = c.em(ENTRADA)
+    previa = " ".join(tela[tela.index("O recomendado faz isto"):].replace("│", " ").split())
+    conferir("em 60 colunas a prévia do Recomendado sai inteira",
+             "…" not in previa and "código sem a spec/" in previa, tela)
+
+
 def dumb(c):
     """Sem mover o cursor, a volta é a do modo de linha, com <, e nada se apaga."""
     def perguntas(n):
@@ -238,7 +300,20 @@ def main():
     instalador("ambos", do_instalar, linhas=600)
     instalador("claude", baixo, linhas=12)
     instalador("claude", largura)
+    instalador("claude", adiado)
+    instalador("claude", reconfigurar, instalado=True)
+    instalador("ambos", estreito, colunas=60)
     instalador("claude", dumb, TERM="dumb")
+
+    antes = sys.stdout, sys.stderr
+    try:
+        with terminal.conversa():
+            raise KeyError("no meio da conversa")
+    except KeyError:
+        pass
+    desfeita = (sys.stdout, sys.stderr) == antes
+    sys.stdout, sys.stderr = antes
+    conferir("exceção dentro da conversa: a vigia do stdout e do stderr é desfeita", desfeita)
 
     apagou, tela = filho("limpa")
     conferir("sem nada no meio, a resposta sai", apagou, tela)

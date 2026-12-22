@@ -779,15 +779,12 @@ def caso_resumo_do_recomendado():
         return " ".join(re.sub(r"\x1b\[[0-9;]*m|[|│]", " ", "\n".join(linhas)).split())
 
     with tempfile.TemporaryDirectory() as proj:
-        rec = texto(I.resumo_tela(dict(resposta("tty"), pelo_recomendado=True), [], proj, {}, None, True))
-        personalizado = texto(I.resumo_tela(resposta("tty"), [], proj, {}, None, True))
+        rec = texto(I.resumo_tela(resposta("tty"), [], proj, {}, None, True))
         flags = texto(I.resumo_tela(resposta("flag"), [], proj, {}, None, False))
         outro = texto(I.resumo_tela(resposta("tty", **{R.MODELO + "claude.leve": "sonnet"}), [], proj, {}, None, True))
         padrao = texto(I.resumo_tela(resposta("padrao"), [], proj, {}, None, True))
-        conferir("o resumo do recomendado na tela fecha mandando voltar com ← e escolher Personalizar",
-                 rec.rstrip().endswith("Quer trocar algo? Volte com ← e escolha Personalizar."))
-        conferir("quem veio do Personalizar não é mandado escolher Personalizar",
-                 personalizado.rstrip().endswith("Quer trocar algo? Volte com ←."))
+        conferir("o resumo do recomendado na tela fecha mandando voltar com ←",
+                 rec.rstrip().endswith("Quer trocar algo? Volte com ←."))
         conferir("sem a pergunta (--recomendado), a linha manda rodar de novo com a opção",
                  "Quer trocar algo? Rode de novo com a opção: --opcional, --modelo, --ambiente ou"
                  in flags and "--trava (instalar --help explica cada uma)." in flags and "Volte com" not in flags)

@@ -271,7 +271,7 @@ O roteiro tem nove passos. Você participa dos passos 1 a 5, principalmente:
 | **4** | Entrevista as lacunas que o código não responde (10 perguntas) | **Responde.** É o passo que decide a qualidade de tudo |
 | **5** | Escreve os arquivos da `spec/` | Aprova |
 | **6** | Instala a "máquina": skills, subagentes, hooks, verificadores, portão de entrega, MCPs, medidores | Nada, além de conferir |
-| **7** | Ativa as travas de commit | Aprova o `git config core.hooksPath spec/_fontes/hooks`, que o agente roda depois de conferir os hooks em uso — e o `npm install` e o `push.followTags`, se o projeto versiona pelo commit |
+| **7** | Ativa a trava de commit | Aprova o `git config core.hooksPath spec/_fontes/hooks`, que o agente roda depois de conferir os hooks em uso — e o `npm install` e o `push.followTags`, se o projeto versiona pelo commit |
 | **8** | Escreve ou reorganiza o `CLAUDE.md`, enxuto (ele entra em toda chamada de todo agente: a tabela de travas e a medição vão para o `AMBIENTE-IA.md`), e cria o `AGENTS.md` como link para ele | Aprova item a item |
 | **9** | Gera `spec/_IAdoc/AMBIENTE-IA.md`, a documentação de boas-vindas daquele projeto | Lê e confere |
 
@@ -1031,7 +1031,7 @@ cada dispensa: escape que não deixa rastro vira o caminho de sempre. A regra 1 
 
 Depois das regras dele, o pre-commit roda cada arquivo de `spec/_fontes/hooks/pre-commit.d/`, em ordem alfabética: é onde o projeto, ou um módulo dele, põe a trava própria, sem editar o hook do kit. Código diferente de 0 barra o commit; arquivo sem permissão de execução também barra, com a mensagem, porque trava que não roda não é trava. Sem a pasta, nada muda.
 
-As travas de commit são as mais importantes do kit porque o commit é o único ponto por onde todo
+A trava de commit é a mais importante do kit porque o commit é o único ponto por onde todo
 mundo passa: os dois runtimes, e a pessoa também. Por isso o `commit-msg` entra em todo projeto,
 versione ele pelo commit ou não: sem config do commitlint, só a parte do versionamento sai da
 frente.
@@ -1646,7 +1646,7 @@ nas seções [5.1](#51-requisitos) e
 estados de cada peça e a versão, na
 [seção 16](#16-atualizando-um-projeto-que-já-tem-o-ambiente) e no
 [`ATUALIZAR.md`](../ATUALIZAR.md); a fronteira entre template e instância, na
-[seção 15](#15-template-contra-instância-a-regra-que-evita-o-desastre); as travas de commit, na
+[seção 15](#15-template-contra-instância-a-regra-que-evita-o-desastre); a trava de commit, na
 [seção 10.2](#102-pre-commit-e-commit-msg-a-spec-honesta); e o custo e a delegação, nas seções
 [9](#9-quem-executa-cada-tarefa-e-por-que-isso-é-dinheiro) e
 [13](#13-custo-por-que-cada-conversa-custa-dinheiro).
@@ -2050,7 +2050,7 @@ depois da instalação, e o mantém em dia é o `aviso-consumo` (seção 13). O 
 rodapé.
 
 `release` ligado sem o `spec/_fontes/hooks/pre-push`, e `navegador` ligado sem a skill de QA, são
-pendências do agente, não do `instalar`. A trava de comando (`safety-net`) e as travas de commit não
+pendências do agente, não do `instalar`. A trava de comando (`safety-net`) e a trava de commit não
 estão no catálogo: entram pelo manifesto e pelas etapas, não por opcional.
 
 ### 16B.6. O `kit.json`
@@ -2251,7 +2251,7 @@ O `pecas/opencode/package.json` não tem import: ele é só o pino do `@opencode
 | Trava de comando destrutivo | Hook `safety-net` | Plugin, que também barra ler e gravar arquivo intocável (`read`, `edit`, `write`, `apply_patch`) | Não |
 | `pleno` sem decisão desviado ao `mecanico` | Hook `trava-pleno` | O plugin chama a mesma `trava-pleno`, e o `permission.task` barra subir de degrau | Não |
 | Subagente que escreve arquivo do projeto pelo `Bash` | Hook `trava-escrita` | Não: o plugin não sabe se quem chama é subagente | Não |
-| Travas de commit e de push | Sim | Sim | Sim: são do git, não do agente |
+| Trava de commit e trava de push | Sim | Sim | Sim: são do git, não do agente |
 | Verificadores e portão de entrega | Por comando, e o do plano também pelo hook `aviso-plano` | Por comando | Por comando |
 | Medidor de consumo, por comando | Sim | Sim: lê as sessões do banco do OpenCode | Não |
 | Medição diária e parecer automático | Sim (`aviso-consumo`) | Não | Não |
@@ -2264,7 +2264,7 @@ Por que o OpenCode fica na 1.x: na 2.x, o plugin do `safety-net` não carrega, e
 `conferir-maquina.sh` e o `aviso-travas` apontam a versão.
 
 Gemini CLI e Codex não são suportados: o kit não instala nada para eles. O que vale lá é o que não
-depende do agente. As travas de commit rodam em todo `git commit`, de qualquer ferramenta. O Codex
+depende do agente. A trava de commit roda em todo `git commit`, de qualquer ferramenta. O Codex
 lê o `AGENTS.md`, e com ele as regras do projeto. O Gemini CLI só o lê se ele estiver listado em
 `context.fileName`, nas configurações dele; e a página oficial avisa que, para contas gratuitas e do
 Google One, ele foi substituído pelo Antigravity CLI em 18/06/2026, que o kit não conferiu. Fontes,
