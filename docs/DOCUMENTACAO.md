@@ -2014,7 +2014,9 @@ não responderam.
 - Depois das perguntas vem o resumo do que vai ser feito, com o mesmo texto do `--simular`, e
   "Seguir com a instalação?": seguir, voltar e corrigir (refaz as perguntas com as respostas dadas
   como padrão, e o que veio por flag continua fixo) ou cancelar, que sai 0 sem escrever. No modo
-  linha, `Seguir? [S/n, v para voltar e corrigir]`.
+  linha, `Seguir? [S/n, v para voltar e corrigir]`. Num terminal simples (`TERM=dumb`), sem as
+  setas, a pergunta é `Instalar agora? [S/n, v para voltar e corrigir, a para ver os arquivos]`
+  (`Aplicar as escolhas?` quando quem chama é o `atualizar`), e nada é gravado antes da resposta.
 - Ctrl-C ou fim da entrada durante as perguntas: saída 130, sem nada escrito.
 - Não viram pergunta os opcionais que o agente decide e o ambiente anterior. Saem como pendência.
 

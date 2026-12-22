@@ -300,14 +300,21 @@ def cancelada():
 
 def perguntar_seguir():
     """Seguir, voltar e corrigir, ou cancelar: "seguir", "voltar" ou "cancelar". Setas no TTY; fora
-    dele, a linha, com v para voltar."""
+    dele, a linha."""
     if terminal.disponivel():
         return terminal.selecionar("Seguir com a instalação?", [
             {"valor": "seguir", "rotulo": "seguir", "dica": "instala o que está no plano acima"},
             {"valor": "voltar", "rotulo": "voltar e corrigir", "dica": "refaz as perguntas, com as suas respostas"},
             {"valor": "cancelar", "rotulo": "cancelar", "dica": "sai sem escrever nada"}], 0)
+    return perguntar_na_linha("Seguir?")
+
+
+def perguntar_na_linha(pergunta, ver=None):
+    """A pergunta antes de gravar numa linha, onde não há seletor: s, n ou v para voltar. Com ver, o a
+    mostra os arquivos e pergunta de novo."""
+    extra, validas = (", a para ver os arquivos", "s, n, v ou a") if ver else ("", "s, n ou v")
     while True:
-        print("Seguir? [S/n, v para voltar e corrigir]: ", end="", file=sys.stderr, flush=True)
+        print("%s [S/n, v para voltar e corrigir%s]: " % (pergunta, extra), end="", file=sys.stderr, flush=True)
         linha = sys.stdin.readline()
         if linha == "":  # fim da entrada: vale como cancelar, e o cancelada() quebra a linha
             raise KeyboardInterrupt
@@ -318,7 +325,10 @@ def perguntar_seguir():
             return "cancelar"
         if resposta in ("v", "voltar"):
             return "voltar"
-        print("Responda s, n ou v.", file=sys.stderr)
+        if ver and resposta == "a":
+            ver()
+            continue
+        print("Responda %s." % validas, file=sys.stderr)
 
 
 # --- O terminal: o fio do resumo ao peso ----------------------------------------------------------
@@ -328,6 +338,12 @@ def perguntar_instalar(acoes, proj, embutido=False):
     """"Instalar agora?": instalar, ver os arquivos (e perguntar de novo), voltar e corrigir, ou cancelar.
     Chamado pelo atualizar, a pergunta é aplicar as escolhas."""
     titulo, rotulo = ("Aplicar as escolhas?", "Aplicar") if embutido else ("Instalar agora?", "Instalar")
+
+    def ver():
+        terminal.mostrar(arquivos_agrupados(acoes, proj, completo=True) + [ui.trilho()])
+
+    if not terminal.disponivel():  # o seletor devolveria None, e a instalação seguiria sem pergunta
+        return perguntar_na_linha(titulo, ver)
     while True:
         try:  # ← vale como "Voltar e corrigir": o resumo do recomendado manda voltar por ele
             escolha = terminal.selecionar(titulo, [
@@ -340,7 +356,7 @@ def perguntar_instalar(acoes, proj, embutido=False):
             return "voltar"
         if escolha != "ver":
             return escolha
-        terminal.mostrar(arquivos_agrupados(acoes, proj, completo=True) + [ui.trilho()])
+        ver()
 
 
 # As fases da instalação, na ordem das etapas: o que o git ignora primeiro, a trava por último.
@@ -677,7 +693,8 @@ def _resolver_e_planejar(r, a, etapas, kit, proj, manifesto, tty, interativo, av
     v2 = opencode_2(sinais(proj, r["valor"]))
     aviso_oc = aviso_opencode_2(v2) if v2 else None
     if tela:  # a árvore suja já saiu na verificação; os avisos de modelo e o do OpenCode, no resumo
-        resumo = resumo_tela(r, acoes, proj, modelos_resolvidos(r["valor"]), aviso_oc, interativo)
+        com_volta = interativo and terminal.disponivel()  # sem seletor não há ← a oferecer
+        resumo = resumo_tela(r, acoes, proj, modelos_resolvidos(r["valor"]), aviso_oc, com_volta)
         terminal.mostrar(resumo + [ui.trilho()])
         return ctx, acoes, motor
     if not avisou:

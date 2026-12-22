@@ -360,13 +360,13 @@ def pty_rodar(proj, ctrl_c=False, prazo=30):
     return codigo, bytes(lido).decode("utf-8", "replace")
 
 
-def pty_roteiro(proj, passos, prazo=30, argumentos=()):
+def pty_roteiro(proj, passos, prazo=30, argumentos=(), kit=None, env=None):
     """Roda o instalar num pseudo-terminal seguindo o roteiro [(texto esperado, teclas)]: espera cada
     texto aparecer depois do anterior e manda as teclas. Devolve (código, saída, o que faltou)."""
     pid, fd = pty.fork()
     if pid == 0:
-        os.execve(sys.executable, [sys.executable, os.path.join(KIT, "instalar.py"), "--projeto", proj,
-                                   *argumentos], ENV)
+        os.execve(sys.executable, [sys.executable, os.path.join(kit or KIT, "instalar.py"), "--projeto", proj,
+                                   *argumentos], env or ENV)
     lido, visto, faltou = bytearray(), 0, None
 
     def ler(limite):
@@ -1081,6 +1081,37 @@ def provas():
              and ler_json(os.path.join(pconf, "opencode.json")).get("small_model")
              == "google/gemini-mini"
              and "model: google/gemini-x" in ler(os.path.join(pconf, ".opencode/agents/pleno.md")))
+
+    # sem cursor não há seletor: a confirmação é uma linha, e sem o sim nada é gravado
+    simples = dict(ENV, TERM="dumb")
+    so_arquivos = ("--runtimes", "claude", "--etapa", "maquina")
+    extras, gravar = ("Enter aceita: custo, rodape]: ", b"\n"), "Instalar agora? [S/n"
+
+    def no_simples(nome, passos, kit=None):
+        proj = projeto("pty-dumb-" + nome)
+        antes = foto(proj)
+        codigo, saida, faltou = pty_roteiro(proj, passos, argumentos=so_arquivos, kit=kit, env=simples)
+        return codigo, saida, faltou, foto(proj) != antes
+
+    codigo, saida, faltou, gravou = no_simples("nao", [extras, (gravar, b"n\n")])
+    conferir("TERM=dumb: o instalar pergunta numa linha antes de gravar, e o não sai sem escrever",
+             faltou is None and codigo == 0 and not gravou and "\x1b[" not in saida, saida)
+    codigo, saida, faltou, gravou = no_simples("eof", [extras, (gravar, b"\x04")])
+    conferir("TERM=dumb: fim da entrada na confirmação cancela com 130 e não grava",
+             faltou is None and codigo == 130 and not gravou and "nada foi escrito" in saida, saida)
+    codigo, saida, faltou, gravou = no_simples("ver", [
+        extras, (gravar, b"a\n"), (".claude/settings.json", b""), (gravar, b"v\n"), extras, (gravar, b"n\n")])
+    conferir("TERM=dumb: a mostra os arquivos e v volta às perguntas, sem gravar",
+             faltou is None and codigo == 0 and not gravou, saida)
+    codigo, saida, faltou, gravou = no_simples("sim", [extras, (gravar, b"s\n")])
+    conferir("TERM=dumb: o s na confirmação grava", faltou is None and codigo == 0 and gravou, saida)
+    sem_linha = fake_kit("sem-a-linha", ler(os.path.join(KIT, "atualizar.py")))
+    fonte = ler(os.path.join(sem_linha, "instalar.py"))
+    mutado = fonte.replace("if not terminal.disponivel():  # o seletor", "if False:  # o seletor")
+    escrever(os.path.join(sem_linha, "instalar.py"), mutado)
+    codigo, saida, faltou, gravou = no_simples("mutado", [extras], kit=sem_linha)
+    conferir("mutação: sem a forma de linha, o terminal simples grava sem perguntar",
+             mutado != fonte and gravar not in saida and gravou, saida)
 
     pctrl = projeto("pty-ctrl")
     antes_ctrl = foto(pctrl)
