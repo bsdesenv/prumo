@@ -289,8 +289,8 @@ final passar.
 O roteiro traz quinze conferências. As seis que mais pegam problema:
 
 ```bash
-# 1. Nenhuma lacuna esquecida (não pode achar nada)
-grep -rn "<[A-Z_]\{4,\}>\|__FRONT_BUILD_DIRS__" .claude/ .opencode/ spec/ .mcp.json opencode.json
+# 1. Nenhuma lacuna esquecida (não pode listar nenhum item "agente")
+npx @bsdesenv/prumo@1.6.2 instalar --simular
 
 # 2. As travas funcionam (o harness de shell do safety-net pode passar de um minuto)
 sh .claude/hooks/safety-net.test.sh
@@ -314,7 +314,7 @@ python3 .claude/hooks/trava-escrita.test.py
 ls .claude/agents/ .opencode/agents/
 grep -c 'Agent(claude)' .claude/settings.json   # tem que devolver 1
 
-# 4. Nada de IA entrando no git
+# 4. No git, só o que foi escolhido
 git status --porcelain
 
 # 5. O inventário não mente
