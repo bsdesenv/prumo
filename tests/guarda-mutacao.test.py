@@ -402,7 +402,7 @@ TROCAS = [
     ("`-f` dá o padrão", "busca", "explicito = bool(com_f) or any(", "explicito = any(",
      ("P", "grep -r -f pats nao-existe", "com")),
     # a palavra como o shell a abre
-    ("as chaves da palavra abrem", "disco", "chave = CHAVE.search(forma)", "chave = None", ("B", "cat c{f,x}g", "link")),
+    ("as chaves da palavra abrem", "disco", "trecho = CHAVE.search(forma)", "trecho = None", ("B", "cat c{f,x}g", "link")),
     ("o caminho escrito vale a partir da pasta", "disco", "achados.append(os.path.join(pasta, caminho))",
      "achados.append(caminho)", ("B", "cat cfg", "link")),
     ("o curinga vale na pasta, que pode ter colchete", "disco", "glob.escape(pasta)", "pasta", ("B", "cat cf*", "colchete")),

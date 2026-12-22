@@ -28,12 +28,12 @@ def formas(palavra):
     prontas, fila = [], [str(palavra)]
     while fila and len(prontas) < ALTERNATIVAS:
         forma = fila.pop()
-        chave = CHAVE.search(forma)
-        if not chave:
+        trecho = CHAVE.search(forma)
+        if not trecho:
             prontas.append(forma)
             continue
-        itens = chave.group(1).split(",")[:ALTERNATIVAS]
-        fila += [forma[:chave.start()] + item + forma[chave.end():] for item in reversed(itens)]
+        itens = trecho.group(1).split(",")[:ALTERNATIVAS]
+        fila += [forma[:trecho.start()] + item + forma[trecho.end():] for item in reversed(itens)]
     return prontas
 
 
