@@ -1558,7 +1558,7 @@ funcionam juntas, como um harness e o que ele testa, e que por isso atualizam ju
 `opcional` liga a peça a uma chave do catálogo (`custo`, `release`, `verificar-*` e `navegador`;
 seção 16B.5); e o `core` marca trava, validador ou receita, que não aceita adaptação local. O `COMO-REPLICAR` e o `ATUALIZAR` apontam para ele, sem lista própria.
 
-A chave `lacunas_aposentadas` (uma lista) guarda o que uma versão velha do kit deixou no projeto e que o kit não apaga. Cada entrada traz o `marcador` (o texto que ficou no arquivo), os `arquivos` onde procurá-lo, o nome da entrada (`entrada`) e a `frase` do aviso, em que `{destino}`, `{entrada}` e `{marcador}` ficam no lugar dos valores reais. Quando o marcador ainda está num desses arquivos, o `instalar` e o `atualizar` avisam, na categoria `servidor`; o arquivo é do dev, e o kit não o mexe.
+A chave `lacunas_aposentadas` (uma lista) guarda o que uma versão velha do kit deixou no projeto e que o kit não apaga. Cada entrada traz o `marcador` (o texto que ficou no arquivo), os `arquivos` onde procurá-lo, o nome da entrada (`entrada`), a `frase` do aviso e, opcional, o `rotulo` com que o `atualizar` a imprime (o padrão é `servidor`; a `etapa` antiga usa `etapa`), em que `{destino}`, `{entrada}` e `{marcador}` ficam no lugar dos valores reais. Quando o marcador ainda está num desses arquivos, o `instalar` e o `atualizar` avisam, na categoria `servidor`; o arquivo é do dev, e o kit não o mexe.
 
 **O estado de cada peça sai do histórico, não de uma versão gravada.** O `atualizar.py` compara a
 cópia do projeto com todas as versões da origem no git do kit:

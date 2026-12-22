@@ -327,8 +327,9 @@ MARCADOR = "<CAMINHO_ABSOLUTO_ARTISAN>"
 FRASE = ("O `%s` ainda tem o servidor `laravel-boost` com o marcador `" + MARCADOR + "`, que nunca foi "
          "preenchido: apague a entrada ou ponha o caminho certo.")
 DADO = REAL.get("lacunas_aposentadas")
-conferir("o maquina.json tem a chave lacunas_aposentadas, com uma entrada",
-         isinstance(DADO, list) and len(DADO) == 1)
+conferir("o maquina.json tem a chave lacunas_aposentadas, com a entrada do servidor e a da etapa antiga",
+         isinstance(DADO, list) and [d.get("entrada") for d in DADO] == ["laravel-boost", "etapa"]
+         and "rotulo" not in DADO[0] and DADO[1].get("rotulo") == "etapa")
 ENTRADA = DADO[0] if isinstance(DADO, list) and DADO else {}
 conferir("a entrada guarda o marcador, os arquivos, o nome da entrada e a frase com {destino}",
          ENTRADA.get("marcador") == MARCADOR and ENTRADA.get("arquivos") == [".mcp.json", "opencode.json"]
@@ -349,7 +350,7 @@ conferir("o kit nao entrega mais o marcador: nenhuma origem do mcp o traz",
 
 COM_MARCADOR = '{"mcpServers": {"laravel-boost": {"command": "php", "args": ["%s", "boost:mcp"]}}}\n' % MARCADOR
 PREENCHIDO = COM_MARCADOR.replace(MARCADOR, "/srv/app/artisan")
-com_real = {"lacunas_aposentadas": DADO}
+com_real = {"lacunas_aposentadas": DADO[:1]}
 
 
 def servidor(manifesto=None):

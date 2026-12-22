@@ -767,6 +767,13 @@
    "arquivos": [".mcp.json", "opencode.json"],
    "entrada": "laravel-boost",
    "frase": "O `{destino}` ainda tem o servidor `{entrada}` com o marcador `{marcador}`, que nunca foi preenchido: apague a entrada ou ponha o caminho certo."
+  },
+  {
+   "marcador": "devolver `STATUS: bloqueado` nomeando os arquivos, porque são de outra sessão ou de outro dev",
+   "arquivos": [".claude/agents/etapa.md", ".opencode/agents/etapa.md"],
+   "entrada": "etapa",
+   "rotulo": "etapa",
+   "frase": "O `{destino}` é a `etapa` antiga, que para a fase por arquivo fora do `escreve`: troque pela nova (Passo 4 do ATUALIZAR.md)."
   }
  ]
 }

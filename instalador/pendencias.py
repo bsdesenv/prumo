@@ -120,7 +120,8 @@ def _lacuna(inst, ctx, copias):
 def lacunas_aposentadas(manifesto, proj):
     """Uma pendência (categoria servidor) por arquivo do projeto que ainda traz um marcador que uma versão
     velha do kit instalou. A chave lacunas_aposentadas do manifesto guarda o marcador, os arquivos onde
-    procurá-lo, o nome da entrada e a frase (com {destino}, {entrada} e {marcador}). O kit não mexe no arquivo:
+    procurá-lo, o nome da entrada, a frase (com {destino}, {entrada} e {marcador}) e, opcional, o rótulo com que o
+    atualizar a imprime (o padrão é "servidor"). O kit não mexe no arquivo:
     quem decide é o dev. A entrada malformada não conta, e o arquivo ilegível ou sem o marcador fica de fora."""
     declaradas = (manifesto or {}).get("lacunas_aposentadas")
     out = []
@@ -132,6 +133,7 @@ def lacunas_aposentadas(manifesto, proj):
             texto = _ler(os.path.join(proj, destino)) if isinstance(destino, str) else None
             if texto is not None and dado["marcador"] in texto:
                 out.append({"categoria": "servidor", "onde": destino,
+                            "rotulo": dado["rotulo"] if isinstance(dado.get("rotulo"), str) else "servidor",
                             "texto": dado["frase"].format(destino=destino, entrada=dado["entrada"],
                                                           marcador=dado["marcador"])})
     return out
