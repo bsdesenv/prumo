@@ -22,6 +22,7 @@ except ImportError:  # sem termios o seletor não abre, e nada daqui roda
 NOMES = {"claude": "Claude Code", "opencode": "OpenCode"}
 PERGUNTA = "Falta o assistente ler o seu projeto e terminar a instalação. Abrir agora?"
 CONFIA = 'Se o Claude Code perguntar se você confia na pasta, escolha "Yes".'
+LEITURA = "Se ele pedir para ler a pasta do kit, fora do projeto, pode aceitar."
 DEPOIS = "depois"
 CONFERINDO = "Conferindo se o assistente responde…"
 PRONTO = "Pronto: a instalação terminou."
@@ -124,7 +125,7 @@ def _perguntar(resultado, segundos, abrir, avisos, kit, proj, conferir):
     sys.stdout.flush()
     opcoes = [{"valor": r, "rotulo": "Abrir o " + NOMES[r]} for r in abrir]
     opcoes.append({"valor": DEPOIS, "rotulo": "Eu abro depois"})
-    escolha = terminal.selecionar(PERGUNTA, opcoes, ajuda=[CONFIA] if "claude" in abrir else None,
+    escolha = terminal.selecionar(PERGUNTA, opcoes, ajuda=[CONFIA, LEITURA] if "claude" in abrir else [LEITURA],
                                   rotulo_feito="Abrir agora?")
     if escolha == DEPOIS:
         _passagem("Quando quiser, abra o assistente nesta pasta e escreva:", kit)
