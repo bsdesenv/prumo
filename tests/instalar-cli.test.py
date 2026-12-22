@@ -304,7 +304,7 @@ def provas(base):
     conferir("stdout traz as ações executadas e a frase de passagem; em pipe, a curta, sem o comando do kit",
              r.returncode == 0 and "Instalando" in r.stdout
              and "já estavam no lugar" in r.stdout  # o atualizar vazio não escreveu nada
-             and "\ncontinue a instalação\n" in r.stdout
+             and "\ncontinue a instalação do prumo\n" in r.stdout
              and " caminho" not in r.stdout)
 
     # --- precedência, chave a chave ---

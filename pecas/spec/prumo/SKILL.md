@@ -1,6 +1,6 @@
 ---
 name: prumo
-description: "Continua a instalação ou a atualização do prumo, o ambiente de IA deste projeto. Usar quando o pedido for \"continue a instalação\", \"continue a atualização\", atualizar o prumo para a versão nova ou saber o que falta configurar. Não serve para instalar biblioteca nem programa."
+description: "Continua a instalação ou a atualização do prumo, o ambiente de IA deste projeto. Usar quando o pedido for \"continue a instalação do prumo\" ou \"continue a atualização do prumo\" (vale também sem o nome, como em \"continue a instalação\"), atualizar o prumo para a versão nova ou saber o que falta configurar. Não serve para instalar biblioteca nem programa."
 ---
 
 # Prumo: continuar, atualizar e dizer o que falta
@@ -20,7 +20,6 @@ O kit não fica dentro do projeto. Primeiro ache a pasta dele, depois siga o cas
 A pasta do kit fica fora do projeto, e a leitura pode pedir a confirmação do dev. Antes de ler o primeiro
 arquivo dela, escreva ao dev: "Vou ler o roteiro do prumo, que fica fora do projeto. Se aparecer um pedido
 para permitir essa leitura, pode aceitar." Nada ali é para editar.
-Nada ali é para editar.
 
 ## 2. Continuar a instalação
 

@@ -29,7 +29,7 @@ KIT = os.path.join(BASE, "kit")
 PRAZO = 90  # folga para o CI lento e para o portão, que roda muita coisa junta
 NODE = shutil.which("node")
 BASH = shutil.which("bash")
-FRASE = "continue a instalação"
+FRASE = "continue a instalação do prumo"
 PERGUNTA = "Falta o assistente"
 falhas = []
 CONTADOR = [0]
@@ -490,11 +490,11 @@ def no_editor():
     t = c.rodar("claude")
     conferir("só a extensão, fora do editor: manda abrir pelo ícone, com a lista e a frase curta",
              sem_pergunta(c, t) and "pelo ícone do Claude Code" in t and "Não achei" not in t
-             and "O agente termina" in t and FRASE in t and "Continue a instalação do ambiente" not in t, t)
+             and "O agente termina" in t and FRASE in t and "Continue a instalação" not in t, t)
 
 
 def sem_o_que_abrir():
-    completa = "Continue a instalação do ambiente de IA deste projeto. Para achar o kit, rode: npx @bsdesenv/prumo@"
+    completa = "Continue a instalação do prumo: leia .claude/skills/prumo/SKILL.md e siga."
     for rotulo, runtimes, extra, dito in (
             ("só o Claude Code escolhido e ausente", "claude", {"PRUMO_CLAUDE": "/nao/existe"},
              "Não achei o Claude Code nesta máquina."),

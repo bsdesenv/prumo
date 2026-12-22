@@ -5,7 +5,7 @@
 > **Uso:** abrir o agente na raiz do projeto e dizer:
 > *"Instale o ambiente de IA a partir do projeto prumo."* A mesma frase serve aqui: o teste abaixo decide.
 >
-> Se a atualização ficou no meio, a frase é *"continue a atualização"*: no Claude Code e no OpenCode, a skill `prumo` acha o kit. Sem nenhum dos dois, o terminal mostra a frase completa.
+> Se a atualização ficou no meio, a frase é *"continue a atualização do prumo"*: no Claude Code e no OpenCode, a skill `prumo` acha o kit. Sem nenhum dos dois, o terminal mostra a frase completa.
 >
 > A atualização roda pelo npx, com a versão fixada, ou pelo clone. O npx dispensa o kit clonado:
 > `npx @bsdesenv/prumo@1.6.2 atualizar` só diagnostica, e `--aplicar` escreve. Pelo clone, os

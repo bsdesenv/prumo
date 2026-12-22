@@ -63,7 +63,8 @@ def provas_do_texto(texto):
     chaves = re.findall(r"^([A-Za-z][\w-]*):", cabecalho, re.M)
     descricao = (re.findall(r"^description:(.*)$", cabecalho, re.M) or [""])[0]
     conferir("o nome é prumo e a descrição cita a frase curta",
-             "name: prumo\n" in cabecalho and "continue a instalação" in descricao)
+             "name: prumo\n" in cabecalho and all(f in descricao for f in (
+                 "continue a instalação do prumo", "continue a atualização do prumo", "continue a instalação")))
     conferir("a descrição diz que não serve para instalar biblioteca nem programa",
              "Não serve para instalar biblioteca" in descricao and "programa" in descricao)
     # A pergunta do fim diz que o assistente pode pedir a leitura da pasta do kit: a skill tem de avisar antes.

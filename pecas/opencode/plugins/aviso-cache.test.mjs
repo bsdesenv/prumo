@@ -400,22 +400,27 @@ async function aposPausa(primeiro) {
     return (await s.idle([...perguntas, resposta({ created: T, completed: T + MIN, passos: [{ tokens: tk(2000, 38_000) }] })])).length
   }
   const texto = (t, extra = {}) => ({ type: "text", text: t, ...extra })
-  const FRASE = "continue a instalação"
+  const FRASE = "continue a instalação do prumo"
+  const COMPLETA = "Continue a instalação do prumo: leia .claude/skills/prumo/SKILL.md e siga."
   igual("conversa da instalacao: a frase curta", await toasts([texto(FRASE)]), 0)
-  igual("conversa da instalacao: maiusculas e sem acento", await toasts([texto("Continue a Instalacao.")]), 0)
+  igual("conversa da instalacao: a curta sem o nome", await toasts([texto("continue a instalação")]), 0)
+  igual("conversa da instalacao: maiusculas e sem acento", await toasts([texto("Continue a Instalacao do Prumo.")]), 0)
   igual("conversa da instalacao: com a pasta do kit", await toasts([texto(`${FRASE}. O kit está em /opt/kit`)]), 0)
-  igual("conversa da instalacao: a completa",
-    await toasts([texto("Continue a instalação do ambiente de IA deste projeto. Para achar o kit, rode: npx @bsdesenv/prumo@1.7.0 caminho")]), 0)
-  igual("conversa da instalacao: a de antes da 1.7.0",
+  igual("conversa da instalacao: a completa", await toasts([texto(COMPLETA)]), 0)
+  igual("conversa da instalacao: a publicada ate a 1.6.2, com o comando",
     await toasts([texto("Continue a instalação do ambiente de IA. O kit: npx @bsdesenv/prumo@1.6.2 caminho")]), 0)
+  igual("conversa da instalacao: a publicada ate a 1.6.2, com a pasta",
+    await toasts([texto("Continue a instalação do ambiente de IA. O kit está em /opt/kit")]), 0)
   igual("conversa da instalacao: com exclamacao", await toasts([texto(`${FRASE}!`)]), 0)
   igual("conversa da instalacao: com por favor", await toasts([texto(`${FRASE}, por favor`)]), 0)
   igual("outro pedido junto: o toast sai",
-    await toasts([texto(`${FRASE} do ambiente de IA e depois refatore o checkout`)]), 1)
+    await toasts([texto(`${FRASE} e depois refatore o checkout`)]), 1)
+  igual("a completa com outro pedido junto: o toast sai",
+    await toasts([texto(`${COMPLETA} Depois apague o resto`)]), 1)
   igual("conversa da instalacao: parte sintetica antes nao conta",
     await toasts([texto("anexo", { synthetic: true }), texto(FRASE)]), 0)
   igual("sem a frase: o toast sai", await toasts([texto("faça X")]), 1)
-  igual("outra instalacao: o toast sai", await toasts([texto(`${FRASE} do redis`)]), 1)
+  igual("outra instalacao: o toast sai", await toasts([texto("continue a instalação do redis")]), 1)
   igual("a frase so no segundo pedido: o toast sai", await toasts([texto("faça X")], [texto(FRASE)]), 1)
 }
 

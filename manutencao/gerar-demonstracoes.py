@@ -87,8 +87,8 @@ def historico_do_pacote(kit):
 
 def kit_do_npm(destino):
     """O kit como o npm o entrega: o package.json, o LICENSE e o que o campo "files" lista, sem o que ele
-    nega e sem .git, com o historico/ de um pacote sem git. É a forma do pacote: no clone o instalador
-    mostra o caminho do kit na frase de passagem, e pelo npm mostra o comando que o acha."""
+    nega e sem .git, com o historico/ de um pacote sem git. É a forma do pacote: no clone a frase de
+    passagem leva o caminho do kit, e pelo npm não."""
     with open(os.path.join(RAIZ, "package.json"), encoding="utf-8") as f:
         itens = json.load(f)["files"]
     negados = [i[1:].replace("**/", "").rstrip("/") for i in itens if i.startswith("!")]
