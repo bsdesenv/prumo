@@ -1,0 +1,36 @@
+---
+name: prumo
+description: "Continua a instalação ou a atualização do prumo, o ambiente de IA deste projeto. Usar quando o pedido for \"continue a instalação\", \"continue a atualização\", atualizar o prumo para a versão nova ou saber o que falta configurar. Não serve para instalar biblioteca nem programa."
+---
+
+# Prumo: continuar, atualizar e dizer o que falta
+
+O kit não fica dentro do projeto. Primeiro ache a pasta dele, depois siga o caso do pedido.
+
+## 1. Achar a pasta do kit
+
+- Se o pedido diz a pasta do kit, use essa.
+- Se não diz, leia o `versao` de `spec/_fontes/kit.json` e rode, com ele sem o "v" do começo,
+  `npx --yes @bsdesenv/prumo@<versao> caminho`, com o número no lugar de `<versao>`. A última linha da saída é a pasta.
+- Se o arquivo ou o `versao` faltar, ou o comando falhar, pergunte ao dev onde está o kit. Não adivinhe.
+
+A pasta do kit fica fora do projeto: a leitura dos arquivos dela pode pedir a confirmação do dev. Avise-o antes.
+Nada ali é para editar.
+
+## 2. Continuar a instalação
+
+Leia o `COMO-REPLICAR.md` da pasta do kit e siga a partir de "Retomar".
+
+## 3. Continuar a atualização
+
+Leia o `ATUALIZAR.md` da pasta do kit e siga o roteiro.
+
+## 4. Atualizar para a versão nova
+
+Ache a pasta do kit novo com `npx --yes @bsdesenv/prumo@latest caminho` e siga o `ATUALIZAR.md` dessa pasta.
+
+## 5. Dizer o que falta
+
+Na raiz do projeto, rode `python3 <pasta do kit>/instalar.py --projeto . --simular`, que não escreve nada. Se o
+`spec/_fontes/kit.json` ainda não tem `runtimes`, acrescente `--runtimes` com os assistentes do projeto. Conte o que
+ficou pendente em linguagem simples, um item por linha, dizendo o que o dev precisa decidir.

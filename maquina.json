@@ -34,6 +34,13 @@
    "core": true
   },
   {
+   "origem": "pecas/spec/prumo/SKILL.md",
+   "destino": ".claude/skills/prumo/SKILL.md",
+   "sinal": "runtime",
+   "grupo": "pecas/spec/prumo/SKILL.md",
+   "core": true
+  },
+  {
    "origem": "pecas/scripts/instalar-review.sh",
    "destino": "spec/_fontes/instalar-review.sh",
    "sinal": "spec",
