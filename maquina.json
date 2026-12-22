@@ -131,6 +131,13 @@
    "requer": ["custo", "rodape"]
   },
   {
+   "origem": "pecas/claude/estado_projeto.py",
+   "destino": ".claude/estado_projeto.py",
+   "sinal": "claude",
+   "grupo": "estado-projeto",
+   "opcional": "custo"
+  },
+  {
    "origem": "pecas/claude/hooks/aviso-contexto.py",
    "destino": ".claude/hooks/aviso-contexto.py",
    "sinal": "claude",

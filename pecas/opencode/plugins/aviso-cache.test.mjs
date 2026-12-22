@@ -8,6 +8,8 @@
 
 process.env.TZ = "UTC"
 
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -55,7 +57,7 @@ function resposta({ created, completed, prov = "openai", modelo = "gpt-x", passo
 }
 
 // Uma sessao simulada: idle(msgs) dispara o evento com essa lista de mensagens e devolve os toasts novos.
-async function sessao({ filha = false, provedores = PROVEDORES, falhaToast = false, sessaoComErro = false, listas } = {}) {
+async function sessao({ filha = false, provedores = PROVEDORES, falhaToast = false, sessaoComErro = false, listas, directory = "/x" } = {}) {
   const toasts = []
   let atuais = []
   let chamadasToast = 0
@@ -79,7 +81,7 @@ async function sessao({ filha = false, provedores = PROVEDORES, falhaToast = fal
       },
     },
   }
-  const hooks = await AvisoCache({ client, directory: "/x", worktree: "/x" })
+  const hooks = await AvisoCache({ client, directory, worktree: directory })
   return {
     toasts,
     chamadas: () => chamadasToast,
@@ -372,6 +374,22 @@ async function aposPausa(primeiro) {
     await s2.idle(msgs)
   }
   igual("(E) modelo ausente: lista buscada 2 vezes no total (1a + 1 retentativa)", s2.chamadasLista(), 2)
+}
+
+// Instalacao pela metade (kit.json sem produto.md): nenhum toast; com o produto.md, o aviso de sempre.
+{
+  const raiz = mkdtempSync(join(tmpdir(), "aviso-cache-"))
+  try {
+    mkdirSync(join(raiz, "spec", "_fontes"), { recursive: true })
+    writeFileSync(join(raiz, "spec", "_fontes", "kit.json"), "{}")
+    const msgs = [usuario(T), resposta({ created: T, completed: T + MIN, passos: [{ tokens: tk(2000, 38_000) }] })]
+    const s = await sessao({ directory: raiz })
+    igual("instalacao pela metade: nenhum toast", (await s.idle(msgs)).length, 0)
+    writeFileSync(join(raiz, "spec", "produto.md"), "# Produto\n")
+    igual("instalacao terminada: o toast da mesma resposta sai", (await s.idle(msgs)).length, 1)
+  } finally {
+    rmSync(raiz, { recursive: true, force: true })
+  }
 }
 
 if (falhas.length) {

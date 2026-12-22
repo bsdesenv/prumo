@@ -21,6 +21,10 @@ import os
 import sys
 from pathlib import Path
 
+sys.dont_write_bytecode = True  # a peca comum nao deixa __pycache__ em .claude/: o remover do kit o deixaria
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # as pecas comuns ficam em .claude/
+from estado_projeto import instalacao_pela_metade  # noqa: E402
+
 JANELA_DIAS = 7
 MINIMO_CHAMADAS = 100
 # Valores ainda não calibrados: o segundo parecer do primeiro projeto que os usar confere (plano 021126 do kit, seção 2.4).
@@ -234,14 +238,6 @@ def tabela_de_preco(med, agora, hoje, caminho=None):
     return f"{n} modelo{'s' if n > 1 else ''} em uso sem preço" if n else None
 
 
-def instalacao_pela_metade():
-    """Sim quando o kit já está no projeto e o roteiro não terminou (falta spec/produto.md). A conferência
-    da tabela seria um subagente a mais no meio da instalação: o sinal espera a próxima conversa."""
-    raiz = os.getcwd()
-    return (os.path.exists(os.path.join(raiz, "spec", "_fontes", "kit.json"))
-            and not os.path.exists(os.path.join(raiz, "spec", "produto.md")))
-
-
 def sinal_de_consumo():
     """Saída do sinal diário de consumo (dict de hook), ou None quando não há o que dizer hoje. Dois
     sinais: a análise (pela piora ou pelos 7 dias) e a tabela de preço. Quando os dois vencem juntos,
@@ -249,7 +245,8 @@ def sinal_de_consumo():
     med = medidor()
     if med is None:
         return None
-    if instalacao_pela_metade():
+    # A conferência da tabela seria um subagente a mais no meio da instalação: o sinal espera a próxima conversa.
+    if instalacao_pela_metade(os.getcwd()):
         return None
     hoje = dt.date.today()
     cache = os.path.join(med.DIR, "consumo-sinal.json")

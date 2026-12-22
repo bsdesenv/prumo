@@ -73,10 +73,11 @@ def ha(minutos):
     return (datetime.now(timezone.utc) - timedelta(minutes=minutos)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
 
 
-def chamada(caminho=None, entrada=None, janela=None, evento="Stop", sessao=None, temp=None, cwd=None, prompt="x"):
+def chamada(caminho=None, entrada=None, janela=None, evento="Stop", sessao=None, temp=None, cwd=None, prompt="x",
+            projeto=None):
     """Uma chamada do hook. Cada caso ganha a sua conversa (session_id único), salvo quando passa `sessao`
     para repetir a mesma. O TMPDIR é um diretório do teste: a memória do hook não toca o /tmp real. O cwd do
-    evento é o diretório do teste (sem docs/plans), salvo quando passa `cwd`."""
+    evento é o diretório do teste (com um plano aberto), salvo quando passa `cwd`. `projeto` é o CLAUDE_PROJECT_DIR."""
     e = {"session_id": sessao or uuid.uuid4().hex, "hook_event_name": evento, "cwd": cwd or TEMP}
     if evento == "UserPromptSubmit":
         e["prompt"] = prompt
@@ -84,15 +85,28 @@ def chamada(caminho=None, entrada=None, janela=None, evento="Stop", sessao=None,
         del e["hook_event_name"]
     if caminho is not None:
         e["transcript_path"] = caminho
-    ambiente = {k: v for k, v in os.environ.items() if k not in (VAR, "TMPDIR")}  # ambiente controlado
+    ambiente = {k: v for k, v in os.environ.items() if k not in (VAR, "TMPDIR", "CLAUDE_PROJECT_DIR")}  # controlado
     ambiente["TMPDIR"] = temp or TEMP
     ambiente["TZ"] = "BRT3"  # fuso fixo, UTC-3 sem horário de verão (POSIX, sem tzdata): o HH:MM da linha do cache
     if janela is not None:
         ambiente[VAR] = janela
+    if projeto is not None:
+        ambiente["CLAUDE_PROJECT_DIR"] = projeto
     p = subprocess.run([sys.executable, HOOK], input=entrada if entrada is not None else json.dumps(e),
                        capture_output=True, text=True, env=ambiente)
     saidas.append(p.stdout)
     return p.returncode, p.stdout
+
+
+def gravar(raiz, rel, texto):
+    """Grava raiz/rel, criando as pastas."""
+    caminho = os.path.join(raiz, rel)
+    os.makedirs(os.path.dirname(caminho), exist_ok=True)
+    with open(caminho, "w", encoding="utf-8") as f:
+        f.write(texto)
+
+
+ABERTO = "# Plano\n\n> plano · status: aprovado\n"
 
 
 def sai(r):
@@ -120,6 +134,7 @@ def sem_decisao(j):
 with tempfile.TemporaryDirectory() as tmp:
     TEMP = os.path.join(tmp, "temp")  # TMPDIR de todas as chamadas: a memória do hook fica aqui
     os.makedirs(TEMP)
+    gravar(TEMP, "docs/plans/aberto.md", ABERTO)  # os textos que citam plano pedem um plano aberto no projeto
 
     # Stop: uma linha ao usuário, na conversa grande, uma vez por faixa
     conferir("Stop: verde cala", chamada(transcript(tmp, "v", 100_000)) == (0, ""))
@@ -278,6 +293,7 @@ with tempfile.TemporaryDirectory() as tmp:
     # D2 (T-802): os planos que a resposta escreveu, com o status no disco; o cwd do evento é o projeto de teste
     proj = os.path.join(tmp, "proj")
     os.makedirs(os.path.join(proj, "docs", "plans"))
+    gravar(proj, "docs/plans/aberto.md", ABERTO)
     PLANO = "docs/plans/x.md"
 
     def plano(status, nome="x.md"):
@@ -715,6 +731,101 @@ with tempfile.TemporaryDirectory() as tmp:
     conferir("max (k): exceção no cálculo da frase, a linha do cache segue",
              com_max("mx-k", *[chm(f"m{i}") for i in range(49)], chm(["id", "quebrado"]))
              == {"systemMessage": LINHA_MAX})
+
+# Instalação pela metade e projeto sem plano aberto: as três frases (conversa grande, pausa e troca de modelo)
+with tempfile.TemporaryDirectory() as tmp:
+    TEMP = os.path.join(tmp, "temp")
+    os.makedirs(TEMP)
+    ANT, DEZ, UM = "2026-12-05T10:00:00.000Z", "2026-12-05T10:10:00.000Z", "2026-12-05T10:01:00.000Z"
+
+    def resposta(nome, ts, modelo, antes="claude-sonnet-5-5", itens=()):
+        """Transcript de uma conversa de 200 mil que a segunda resposta releu inteira."""
+        def linha(quando, m, cc, conteudo):
+            u = {"input_tokens": 5, "cache_read_input_tokens": 200_000 - cc, "cache_creation_input_tokens": cc}
+            return {"type": "assistant", "timestamp": quando, "message": {"model": m, "usage": u, "content": conteudo}}
+        p = os.path.join(tmp, nome)
+        with open(p, "w") as f:
+            for r in (linha(ANT, antes, 1000, []), {"type": "user", "message": {"role": "user", "content": "x"}},
+                      linha(ts, modelo, 200_000, list(itens))):
+                f.write(json.dumps(r) + "\n")
+        return p
+
+    grande = transcript(tmp, "grande", 200_000)
+    pausa = resposta("pausa", DEZ, "claude-sonnet-5-5")
+    troca = resposta("troca", UM, "claude-opus-5-5")
+
+    def situacao(caminho, raiz, **kw):
+        return (sai(sem_cache(chamada(caminho, cwd=raiz, **kw))) or {}).get("systemMessage", "")
+
+    CONVERSA = "Conversa grande (200 mil tokens). Tarefa nova? "
+    VOLTA = " Vai parar mais de 5 minutos? A volta custa ~US$ 0,50 (a conversa inteira é relida a preço cheio). "
+    PAUSA = ("A pausa de 10 min fez esta resposta reler 200 mil tokens a preço cheio (~US$ 0,50). Vai parar mais de"
+             " 5 minutos de novo? ")
+    TROCA = "A troca para o Opus releu 200 mil tokens a preço cheio (~US$ 1,00). Com a conversa grande, troque depois"
+    SEM = (CONVERSA + "Dê /clear antes de começar." + VOLTA + "Se a tarefa acabou, dê /clear antes de sair.",
+           PAUSA + "Se a tarefa acabou, dê /clear antes de sair.",
+           TROCA + " de um /clear.")
+    COM = (CONVERSA + "/clear e retome pelo plano em docs/plans/." + VOLTA
+           + "Para não pagar: /clear antes de sair e, ao voltar, retome pelo plano.",
+           PAUSA + "/clear antes de sair e, ao voltar, retome pelo plano.",
+           TROCA + " de um /clear e retome pelo plano.")
+
+    def tres(raiz, **kw):
+        return tuple(situacao(c, raiz, **kw) for c in (grande, pausa, troca))
+
+    def projeto(nome, *arquivos):
+        raiz = os.path.join(tmp, nome)
+        os.makedirs(raiz)
+        for rel, texto in arquivos:
+            gravar(raiz, rel, texto)
+        return raiz
+
+    def com_status(status):
+        return f"# Plano\n\n> plano · status: {status}\n"
+
+    conferir("sem plano: projeto sem docs/plans nem spec/features, as três frases não citam plano",
+             tres(projeto("vazio")) == SEM)
+    fechados = projeto("fechados", ("docs/plans/README.md", ABERTO),
+                       ("docs/plans/velho.md", com_status("concluído")),
+                       ("docs/plans/outro.md", com_status("arquivado")),
+                       ("spec/features/f.md", com_status("implementada")),
+                       ("docs/plans/corpo.md", "# Plano\n\n## Tarefas\n\n> status: aprovado\n"),
+                       ("docs/plans/fundo/x.md", ABERTO),
+                       ("docs/plans/rascunho.txt", ABERTO))
+    conferir("sem plano: README.md, concluído, arquivado, implementada, status fora do cabeçalho, subpasta e"
+             " arquivo que não é .md não contam", tres(fechados) == SEM)
+    for i, (pasta, status) in enumerate((("docs/plans", "rascunho"), ("docs/plans", "proposto"),
+                                         ("docs/plans", "aprovado"), ("spec/features", "rascunho"),
+                                         ("spec/features", "pronta"), ("spec/features", "em-implementacao"))):
+        conferir(f"com plano: {status} em {pasta}, as três frases de sempre",
+                 tres(projeto(f"aberto{i}", (f"{pasta}/p.md", com_status(status)))) == COM)
+    conferir("com plano: cabeçalho sem o > (status: na linha própria) também conta",
+             situacao(grande, projeto("solto", ("docs/plans/p.md", "# Plano\n\nstatus: aprovado\n"))) == COM[0])
+    ilegivel = projeto("ilegivel")
+    os.makedirs(os.path.join(ilegivel, "docs", "plans", "pasta.md"))
+    conferir("plano que não se lê: sem plano, e o aviso sai", situacao(grande, ilegivel) == SEM[0])
+    trancada = projeto("trancada", ("docs/plans/p.md", ABERTO))
+    os.chmod(os.path.join(trancada, "docs", "plans"), 0)
+    if not os.access(os.path.join(trancada, "docs", "plans"), os.R_OK):  # como root o chmod não tranca nada
+        conferir("pasta de planos que não se lê: sem plano, e o aviso sai", situacao(grande, trancada) == SEM[0])
+    os.chmod(os.path.join(trancada, "docs", "plans"), 0o755)
+    conferir("o projeto é o CLAUDE_PROJECT_DIR, mesmo com a resposta numa subpasta",
+             situacao(grande, projeto("fora"), projeto=projeto("raiz", ("docs/plans/p.md", ABERTO))) == COM[0])
+
+    # Instalação pela metade: kit.json sem produto.md. Nada sai, em nenhum texto, e nada entra na memória.
+    metade = projeto("metade", ("spec/_fontes/kit.json", "{}"), ("docs/plans/p.md", ABERTO))
+    plano_md = "docs/plans/p.md"
+    aprovado = resposta("aprovado", UM, "claude-opus-5-5", antes="claude-opus-5-5", itens=[
+        {"type": "tool_use", "name": "Edit", "input": {"file_path": plano_md, "new_string": "status: aprovado"}}])
+    for nome, caminho, kw in (("conversa grande", grande, {"sessao": "metade"}), ("pausa", pausa, {}),
+                              ("troca de modelo", troca, {}), ("plano aprovado e linha do cache", aprovado, {}),
+                              ("UserPromptSubmit", grande, {"evento": "UserPromptSubmit"})):
+        conferir(f"instalação pela metade: {nome}, nada sai", chamada(caminho, cwd=metade, **kw) == (0, ""))
+    conferir("instalação pela metade: vale pelo CLAUDE_PROJECT_DIR",
+             chamada(grande, cwd=projeto("sub"), projeto=metade) == (0, ""))
+    gravar(metade, "spec/produto.md", "# Produto\n")
+    conferir("instalação terminou (produto.md): o aviso calado sai na mesma conversa",
+             situacao(grande, metade, sessao="metade") == COM[0])
 
 conferir("nenhuma mensagem ao usuário dos casos tem amarelo, vermelho nem regrava",
          not any(p in s for s in saidas for p in ("amarelo", "vermelho", "regrava")))
