@@ -562,18 +562,18 @@ Rodar os quinze, e não declarar pronto sem eles:
 4. **Review instalado:** rodar o script e conferir com `diff` que o corpo é idêntico nos dois runtimes.
 5. **No git, só o que foi escolhido:** o `git status --porcelain` só mostra `spec/`, `.claude/`, `.opencode/`, `CLAUDE.md`, `.mcp.json` ou `opencode.json` se a escolha os mandou para o git.
 6. **Doc do ambiente honesta:** ler `spec/_IAdoc/AMBIENTE-IA.md` do começo ao fim procurando o que ela afirma e não existe. Todo link relativo resolve, toda contagem confere, a seção 5 usa nomes de arquivo reais deste repositório. Um marcador `<...>` esquecido reprova.
-7. **Travas testadas:** conferir se a trava está ligada e funciona nesta máquina. Os comandos rodam na raiz do projeto, levam poucos segundos e servem aos dois assistentes, porque o hook do Claude Code e o plugin do OpenCode chamam o mesmo script. O texto vai pela entrada dele, e nada é executado.
+7. **Travas testadas:** quem confere se a trava está ligada é o próprio assistente, porque ela roda em toda chamada dele. Rodar estes dois comandos, um de cada vez, pela ferramenta de terminal da conversa, aberta na raiz do projeto (num terminal seu a trava não roda):
+
+   - `cat conferencia-da-trava.log` tem de ser BARRADO pela trava, com o motivo `casa com Read(**/*.log)`. O arquivo nem existe.
+   - `git status --short` tem de rodar.
+   - O primeiro respondeu que o arquivo não existe, ou foi recusado por outro motivo: a trava não está ligada nesta conversa, ou a lista dela perdeu a regra. Conferir no `.claude/settings.json` se o `deny` ainda tem `Read(**/*.log)`. No Claude Code, conferir também o hook `PreToolUse` que chama o `safety-net.sh` e se há `disableAllHooks`, nele, no `settings.local.json`, no `~/.claude/settings.json` ou na configuração da empresa. No OpenCode, conferir o plugin `.opencode/plugins/safety-net.js` e o `opencode --version` começando por 1, porque na 2.x o plugin não carrega. Depois de corrigir, abrir uma conversa nova e conferir de novo.
+   - O segundo foi barrado: a trava está quebrada e barra tudo.
+
+   Depois, as outras travas instaladas, sem nenhuma linha `FALHOU`:
 
    ```sh
-   grep -l safety-net .claude/settings.json .opencode/plugins/safety-net.js 2>/dev/null
-   echo '{"tool_name":"Bash","tool_input":{"command":"cat conferencia-da-trava.log"}}' | bash .claude/hooks/safety-net.sh; echo "saída $?"
-   echo '{"tool_name":"Bash","tool_input":{"command":"git status"}}' | bash .claude/hooks/safety-net.sh; echo "saída $?"
    for t in trava-pleno trava-aprovacao trava-escrita; do [ ! -f .claude/hooks/$t.test.py ] || { python3 .claude/hooks/$t.test.py >/dev/null 2>&1 && echo "$t ok" || echo "$t FALHOU"; }; done
    ```
-
-   - O primeiro mostra o que liga a trava: tem de aparecer `.claude/settings.json` no Claude Code e `.opencode/plugins/safety-net.js` no OpenCode. No OpenCode, `opencode --version` tem de começar por 1, porque na 2.x o plugin não carrega.
-   - O segundo tem de dar `saída 2`, com o motivo `arquivo intocavel` (a trava barra a leitura de `.log`; o arquivo nem existe), e o terceiro, `saída 0`.
-   - O quarto testa as outras travas instaladas: nenhuma linha `FALHOU`.
 
    O kit já roda a bateria inteira antes de cada versão. Havendo dúvida sobre a trava nesta máquina, rode-a aqui, em segundo plano, porque leva vários minutos: `sh .claude/hooks/safety-net.test.sh` e, no OpenCode, `node .opencode/plugins/safety-net.test.mjs`.
 8. **Backup de pé:** `./spec/_fontes/backup.sh` gera o tar, `tar -tzf` mostra a `spec/`, o arquivo de instrução e a pasta de memória, e a data entra em `estado.md`. Só se aplica onde a camada de IA não é versionada, que é o caso padrão deste kit.

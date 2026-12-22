@@ -340,11 +340,18 @@ E **remover** a linha `"instructions": ["CLAUDE.md"]` do `opencode.json`, se hou
 
 Nenhuma atualização conta como pronta sem isto:
 
+Primeiro a trava, conferida pelo próprio assistente. Rodar estes dois comandos, um de cada vez, pela ferramenta de terminal da conversa, aberta na raiz do projeto (num terminal seu a trava não roda):
+
+- `cat conferencia-da-trava.log` tem de ser BARRADO pela trava, com o motivo `casa com Read(**/*.log)`. O arquivo nem existe.
+- `git status --short` tem de rodar.
+- O primeiro respondeu que o arquivo não existe, ou foi recusado por outro motivo: a trava não está ligada nesta conversa, ou a lista dela perdeu a regra. Conferir no `.claude/settings.json` se o `deny` ainda tem `Read(**/*.log)`. No Claude Code, conferir também o hook `PreToolUse` que chama o `safety-net.sh` e se há `disableAllHooks`, nele, no `settings.local.json`, no `~/.claude/settings.json` ou na configuração da empresa. No OpenCode, conferir o plugin `.opencode/plugins/safety-net.js` e o `opencode --version` começando por 1, porque na 2.x o plugin não carrega. Depois de corrigir, abrir uma conversa nova e conferir de novo.
+- O segundo foi barrado: a trava está quebrada e barra tudo.
+
+Depois, o bloco:
+
 ```bash
-echo '{"tool_name":"Bash","tool_input":{"command":"cat conferencia-da-trava.log"}}' | bash .claude/hooks/safety-net.sh; echo "saída $?"
-                                               # saída 2, com "arquivo intocavel": a trava barra
-echo '{"tool_name":"Bash","tool_input":{"command":"git status"}}' | bash .claude/hooks/safety-net.sh; echo "saída $?"
-                                               # saída 0: a trava deixa passar
+for t in trava-pleno trava-aprovacao trava-escrita; do [ ! -f .claude/hooks/$t.test.py ] || { python3 .claude/hooks/$t.test.py >/dev/null 2>&1 && echo "$t ok" || echo "$t FALHOU"; }; done
+                                               # nenhuma linha FALHOU
 # Trava editada neste projeto: rode a bateria inteira, em segundo plano, porque leva vários minutos:
 #   sh .claude/hooks/safety-net.test.sh e, com o OpenCode, node .opencode/plugins/safety-net.test.mjs
 sh spec/_fontes/hooks/versionamento.test.sh    # zero falhas, depois do --aplicar: o pre-commit já é o do kit, e as listas do projeto estão no kit.json

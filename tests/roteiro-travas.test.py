@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Os comandos do item 7 do roteiro dão, num projeto instalado, as saídas que o item diz.
+"""A conferência da trava, feita na conversa (item 7 do roteiro), dá o que o texto diz.
 
-Instala o kit só com cada assistente, tira o bloco do COMO-REPLICAR.md, roda linha por linha e confere
-também que a trava do projeto deixa o assistente digitar cada uma. A documentação repete o mesmo bloco.
+Lê os comandos dos três documentos e, num projeto instalado com cada assistente, passa cada um pela trava como
+o assistente passa: no Claude Code, pelos hooks PreToolUse do settings.json instalado; no OpenCode, pelo plugin
+instalado. Uso: python3 tests/roteiro-travas.test.py
 """
 import json
 import os
@@ -10,9 +11,19 @@ import re
 import subprocess
 import sys
 import tempfile
-import time
 
 AQUI = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+DOCUMENTOS = ("COMO-REPLICAR.md", "docs/DOCUMENTACAO.md", "ATUALIZAR.md")
+# o que os três repetem: os dois comandos, o que fazer quando não sai assim e o laço das outras travas
+COMUNS = ("- `cat conferencia-da-trava.log`", "- `git status --short`", "- O primeiro respondeu",
+          "- O segundo foi barrado", "for t in trava-pleno")
+MOTIVO = "casa com Read(**/*.log)"
+PLUGIN = """
+const { SafetyNet } = await import(process.argv[1])
+const trava = await SafetyNet({ directory: process.argv[2] })
+try { await trava["tool.execute.before"]({ tool: "bash" }, { args: { command: process.argv[3] } }) }
+catch (erro) { console.error(erro.message); process.exit(2) }
+"""
 FALHAS = []
 
 
@@ -24,20 +35,42 @@ def conferir(nome, ok, detalhe=""):
             print("       " + detalhe.strip().replace("\n", "\n       ")[-600:])
 
 
-def ler(rel):
+def comuns(rel):
     with open(os.path.join(AQUI, rel), encoding="utf-8") as f:
-        return f.read()
+        linhas = [ln.strip() for ln in f]
+    return [ln for comeco in COMUNS for ln in linhas if ln.startswith(comeco)]
 
 
-item = re.search(r"(?ms)^7\. \*\*Travas testadas:\*\*(.*?)^8\. ", ler("COMO-REPLICAR.md"))
-bloco = re.search(r"(?ms)^ *```sh\n(.*?)^ *```", item.group(1) if item else "")
-LINHAS = [ln.strip() for ln in bloco.group(1).splitlines()] if bloco else []
-conferir("o item 7 tem um bloco de quatro comandos", len(LINHAS) == 4)
-doc = ler("docs/DOCUMENTACAO.md").splitlines()
-conferir("a seção 5.5 da documentação repete os mesmos comandos", all(ln in doc for ln in LINHAS))
+TEXTO = comuns(DOCUMENTOS[0])
+conferir("o roteiro traz os dois comandos, o que fazer e o laço", len(TEXTO) == len(COMUNS))
+for rel in DOCUMENTOS[1:]:
+    conferir(f"{rel} repete o mesmo texto", comuns(rel) == TEXTO)
+for trecho in (MOTIVO, "disableAllHooks", "começando por 1"):
+    conferir(f"o texto diz {trecho}", trecho in "\n".join(TEXTO))
 
-LIGA = {"claude": ".claude/settings.json", "opencode": ".opencode/plugins/safety-net.js"}
-for runtime in ("claude", "opencode") if len(LINHAS) == 4 else ():
+
+def claude(proj, env, comando):
+    """(saída, mensagem) dos hooks PreToolUse do Bash, como o Claude Code os roda: a 2 de um deles barra."""
+    with open(os.path.join(proj, ".claude", "settings.json"), encoding="utf-8") as f:
+        grupos = json.load(f)["hooks"]["PreToolUse"]
+    entrada = json.dumps({"tool_name": "Bash", "tool_input": {"command": comando}, "cwd": proj})
+    rodados = [subprocess.run(["sh", "-c", h["command"]], input=entrada, capture_output=True, text=True, cwd=proj,
+                              env={**env, "CLAUDE_PROJECT_DIR": proj}, timeout=60)
+               for g in grupos if re.fullmatch(g.get("matcher") or ".*", "Bash") for h in g["hooks"]]
+    saidas = [r.returncode for r in rodados]
+    return (2 if 2 in saidas else max(saidas, default=0)), "".join(r.stderr for r in rodados)
+
+
+def opencode(proj, env, comando):
+    """(saída, mensagem) do plugin instalado antes de o OpenCode rodar o comando."""
+    plugin = os.path.join(proj, ".opencode", "plugins", "safety-net.js")
+    r = subprocess.run(["node", "--input-type=module", "-e", PLUGIN, plugin, proj, comando], capture_output=True,
+                       text=True, cwd=proj, env=env, timeout=60)
+    return r.returncode, r.stderr
+
+
+for runtime, passar in (("claude", claude), ("opencode", opencode)) if len(TEXTO) == len(COMUNS) else ():
+    barrado, livre = [re.match(r"- `([^`]+)`", ln).group(1) for ln in TEXTO[:2]]
     with tempfile.TemporaryDirectory() as base:
         proj = os.path.join(os.path.realpath(base), "p")
         cfg = os.path.join(base, "gitconfig")
@@ -50,32 +83,18 @@ for runtime in ("claude", "opencode") if len(LINHAS) == 4 else ():
                             "--sem-perguntas"], env=env, capture_output=True, text=True, cwd=proj,
                            stdin=subprocess.DEVNULL)
         conferir(f"{runtime}: o preparo instalou", r.returncode == 0, r.stdout + r.stderr)
-
-        def rodar(comando):
-            return subprocess.run(["sh", "-c", comando], cwd=proj, env=env, capture_output=True, text=True,
-                                  stdin=subprocess.DEVNULL, timeout=120)
-
-        inicio = time.monotonic()
-        liga, barra, passa, outras = [rodar(ln) for ln in LINHAS]
-        gasto = time.monotonic() - inicio
-        conferir(f"{runtime}: o primeiro mostra o que liga a trava", LIGA[runtime] in liga.stdout.split(),
-                 liga.stdout)
-        conferir(f"{runtime}: o segundo é barrado, saída 2, pela lista de arquivo intocável",
-                 barra.stdout.strip() == "saída 2" and "arquivo intocavel" in barra.stderr,
-                 barra.stdout + barra.stderr)
-        conferir(f"{runtime}: o terceiro passa, saída 0", passa.stdout.strip() == "saída 0",
-                 passa.stdout + passa.stderr)
-        linhas = outras.stdout.splitlines()
-        conferir(f"{runtime}: o quarto testa as travas instaladas, todas ok",
-                 len(linhas) >= 2 and all(ln.endswith(" ok") for ln in linhas), outras.stdout)
-        print(f"       {runtime}: os quatro em {gasto:.1f} s")
-        for n, ln in enumerate(LINHAS, 1):
-            hook = subprocess.run(["bash", os.path.join(proj, ".claude", "hooks", "safety-net.sh")], cwd=proj,
-                                  env=env, capture_output=True, text=True, timeout=60,
-                                  input=json.dumps({"tool_name": "Bash", "tool_input": {"command": ln},
-                                                    "cwd": proj}))
-            conferir(f"{runtime}: a trava deixa o assistente digitar o comando {n}", hook.returncode == 0,
-                     hook.stderr)
+        codigo, erro = passar(proj, env, barrado)
+        conferir(f"{runtime}: o primeiro comando é barrado, com o motivo do texto", codigo == 2 and MOTIVO in erro,
+                 f"saída {codigo}: {erro}")
+        codigo, erro = passar(proj, env, livre)
+        conferir(f"{runtime}: o segundo passa pela trava", codigo == 0, f"saída {codigo}: {erro}")
+        codigo, erro = passar(proj, env, TEXTO[-1])
+        conferir(f"{runtime}: a trava deixa o assistente rodar o laço", codigo == 0, f"saída {codigo}: {erro}")
+        laco = subprocess.run(["sh", "-c", TEXTO[-1]], cwd=proj, env=env, capture_output=True, text=True,
+                              stdin=subprocess.DEVNULL, timeout=120)
+        linhas = laco.stdout.splitlines()
+        conferir(f"{runtime}: o laço testa as travas instaladas, todas ok",
+                 len(linhas) >= 2 and all(ln.endswith(" ok") for ln in linhas), laco.stdout)
 
 print(f"roteiro-travas: {len(FALHAS)} falha(s)")
 sys.exit(1 if FALHAS else 0)
