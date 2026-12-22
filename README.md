@@ -143,9 +143,12 @@ O fim é o mesmo. A frase para o agente leva também a pasta do clone, que muda 
 |---|---|
 | Qualquer tarefa | Peça do seu jeito. O prumo vê o tamanho da tarefa e conduz o trabalho |
 | No fim da tarefa | `sh spec/_fontes/verificar-entrega.sh` confere lint, formatador e documentação de uma vez |
+| Não sabe onde fica algo | `/<nome-do-projeto>` é o mapa do projeto: onde fica cada coisa e como cada parte do código é escrita |
 | As regras parecem velhas | `/spec-analyze` compara a `spec/` com o código. Só relata, não muda nada |
-| A conta subiu | `/consumo` mede o gasto real e sugere economias |
+| A conta subiu | `/consumo` mede o gasto real, pelos registros que o agente já guarda na sua máquina, e sugere até cinco economias, para você aprovar |
 | Saiu versão nova | `npx @bsdesenv/prumo@1.6.2 atualizar --aplicar`; se o fim pedir, escreva ao agente `continue a atualização do prumo` |
+
+Os comandos com barra são do Claude Code. No OpenCode, peça pelo nome.
 
 ## Comandos
 
@@ -154,7 +157,7 @@ O fim é o mesmo. A frase para o agente leva também a pasta do clone, que muda 
 | `npx @bsdesenv/prumo@1.6.2 instalar` | Instala no projeto, com perguntas |
 | `npx @bsdesenv/prumo@1.6.2 atualizar` | Mostra o que ficou velho e o que você editou, sem mudar nada |
 | `npx @bsdesenv/prumo@1.6.2 atualizar --aplicar` | Traz o que é novo; o que você editou só é trocado se você aceitar |
-| `npx @bsdesenv/prumo@1.6.2 remover` | Tira o que é do prumo, com backup antes |
+| `npx @bsdesenv/prumo@1.6.2 remover` | Tira o que é do prumo, com backup antes; só apaga se você disser sim |
 | `npx @bsdesenv/prumo@1.6.2 problemas` | Lista os problemas conhecidos e como resolver cada um |
 
 <details>
@@ -207,7 +210,7 @@ commit, o prumo não mexe nelas e avisa. Quem altera o código é o agente, quan
 <br>
 Pelo prumo, não. Ele não tem servidor nem telemetria, e seu código continua indo só para onde o
 agente já manda, o provedor do modelo. O prumo usa a internet para quatro coisas: ver se há versão
-nova, uma vez por dia; consultar documentação de bibliotecas pelo context7, que vem configurado;
+nova, uma vez por dia; consultar documentação de bibliotecas pelo context7, que vem configurado e você pode tirar;
 nas frentes de dev, falar com o repositório remoto (git fetch e git push) e ler o resultado do CI
 pelo gh, a ferramenta de linha de comando do GitHub; e, com o ambiente de IA num repositório à parte,
 enviar e receber esse ambiente, e trazê-lo a outra máquina (`enviar`, `receber` e `clonar`), só com o
@@ -226,6 +229,13 @@ Se você guardar o ambiente de IA (planos, regras e instruções do agente) num 
 <br>
 Nada: é código aberto, licença MIT. Você continua pagando só o seu agente, e o prumo mede esse gasto
 e mostra onde cortar.
+</details>
+
+<details>
+<summary>Serve para projeto pequeno?</summary>
+<br>
+Serve. O processo acompanha o tamanho da tarefa: uma correção de três linhas vai direto, sem plano;
+só a feature ganha plano e partes.
 </details>
 
 <details>
@@ -252,6 +262,22 @@ fique na 1.x.
 </details>
 
 <details>
+<summary>O próprio prumo pesa no contexto?</summary>
+<br>
+Pouco, e medido. O que o agente carrega em toda chamada é curto por regra, e o comando do fim de
+cada tarefa confere se esse texto passou do limite. As regras do projeto e as instruções do prumo só
+entram quando a tarefa pede.
+</details>
+
+<details>
+<summary>Já uso spec no projeto. Por que o prumo?</summary>
+<br>
+A spec é a parte que outros métodos também têm. O prumo acrescenta o que faz ela valer: travas
+testadas, conferência no fim de cada tarefa, o commit barrado quando a spec fica velha e a medição do
+que tudo isso custa.
+</details>
+
+<details>
 <summary>Como o time divide uma feature?</summary>
 <br>
 Na hora do plano, o agente pergunta quantos devs vão trabalhar na feature. Com dois ou mais, cada
@@ -266,6 +292,13 @@ quem está em qual. O detalhe está na
 <br>
 <code>npx @bsdesenv/prumo@1.6.2 remover</code> tira só o que é do prumo, com um backup antes. O que
 você editou fica no projeto e aparece listado no fim.
+</details>
+
+<details>
+<summary>Ele atualiza sozinho?</summary>
+<br>
+Não sem você. No Claude Code, uma linha avisa quando sai versão nova; a atualização faz backup e
+pergunta antes de trocar o que você ajustou.
 </details>
 
 ## Documentação
