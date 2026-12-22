@@ -164,6 +164,7 @@ def perguntar_ambiente(ignorar, versionar, entrada, saida, pode, anterior=None):
     indice = valores.index(atalho or (PERSONALIZADO if legado else "spec"))
     ajuda = ID.AJUDA + ["Dá para mudar depois: o instalar com --reconfigurar."]
     while True:
+        antes = terminal.marca()
         escolha = terminal.selecionar(ID.TITULO, opcoes, indice, entrada, saida, ajuda, pode_voltar=pode,
                                       previa=previa, rotulo_feito="Ambiente")
         if escolha in D.ATALHOS:
@@ -173,6 +174,7 @@ def perguntar_ambiente(ignorar, versionar, entrada, saida, pode, anterior=None):
         try:
             return _form_personalizado(anterior or D.ATALHOS[atalho or "spec"], entrada, saida)
         except terminal.Voltar:  # ← na tela do personalizado volta aos atalhos, no Personalizado
+            terminal.apagar_desde(antes)
             indice = valores.index(PERSONALIZADO)
 
 

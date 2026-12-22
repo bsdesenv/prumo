@@ -26,10 +26,16 @@ Teclas: ↑/↓ e k/j movem, espaço alterna no múltiplo, `a` alterna todos, 1.
 Enter confirma, Esc e Ctrl-C cancelam com KeyboardInterrupt (o chamador decide a saída 130). Com
 pode_voltar, ← e Backspace levantam Voltar: quem pergunta volta à pergunta anterior. Fora
 de TTY, disponivel() é falso e nada é escrito — o chamador cai no modo linha.
+
+Na volta, o que a conversa escreveu sai da tela, para cada pergunta aparecer uma vez: dentro de
+conversa(), marca() guarda o ponto antes da pergunta, mostrar() escreve o que vai entre elas (o
+resumo, a lista dos arquivos) e apagar_desde(marca) tira da tela o que veio depois.
 """
+import contextlib
 import os
 import shutil
 import sys
+import unicodedata
 
 from instalador import ui
 
@@ -71,8 +77,96 @@ def disponivel(entrada=None, saida=None):
 
 
 def _escrever(saida, texto):
+    saida = getattr(saida, "crua", saida)  # o que a conversa escreve não passa pelo vigia
     saida.write(texto)
     saida.flush()
+
+
+# --- A conta do que a conversa pôs na tela ---------------------------------------------------------
+
+# Na conversa em curso, (linhas de tela, colunas) de cada escrita dela, na ordem. None é o que não se
+# sabe contar: daquele ponto para cima nada se apaga. Fora de uma conversa, não há conta.
+_conta = None
+
+
+class _Vigia:
+    """sys.stdout ou sys.stderr durante a conversa: o que sair por aqui (aviso, comando, pergunta do
+    modo linha) não está na conta."""
+
+    def __init__(self, crua):
+        self.crua = crua
+
+    def write(self, texto):
+        if texto and _conta is not None:
+            _conta.append(None)
+        return self.crua.write(texto)
+
+    def __getattr__(self, nome):
+        return getattr(self.crua, nome)
+
+
+@contextlib.contextmanager
+def conversa():
+    """As perguntas e o que sai entre elas: só aqui dentro a volta apaga."""
+    global _conta
+    antes = sys.stdout, sys.stderr
+    sys.stdout, sys.stderr = _Vigia(antes[0]), _Vigia(antes[1])
+    _conta = []
+    try:
+        yield
+    finally:
+        sys.stdout, sys.stderr = antes
+        _conta = None
+
+
+def _colunas(saida):
+    """A largura real da tela; 0 quando a saída não aceita mover o cursor."""
+    if os.environ.get("TERM") == "dumb":
+        return 0
+    try:
+        return os.get_terminal_size(saida.fileno()).columns
+    except (AttributeError, ValueError, OSError):
+        return 0
+
+
+def _anotar(saida, texto):
+    """Escreve linhas inteiras da conversa e conta quantas da tela elas ocupam, com a quebra."""
+    _escrever(saida, texto)
+    if _conta is None:
+        return
+    colunas = _colunas(saida)
+    if not colunas:
+        _conta.append(None)
+        return
+    # O acento solto não ocupa coluna. O caractere largo conta um: contar de menos só deixa sobra.
+    larguras = [sum(unicodedata.category(c) not in ("Mn", "Me", "Cf") for c in ui.sem_ansi(linha))
+                for linha in texto.splitlines()]
+    _conta.append((sum(max(1, -(-n // colunas)) for n in larguras), colunas))
+
+
+def mostrar(linhas):
+    """Linhas que saem entre as perguntas e saem de novo depois da volta: entram na conta."""
+    _anotar(sys.stdout, "".join(linha + "\n" for linha in linhas))
+
+
+def marca():
+    """O ponto da conversa em que se está, para o apagar_desde."""
+    return len(_conta or ())
+
+
+def apagar_desde(ponto):
+    """Tira da tela o que a conversa escreveu depois do ponto. Só apaga o que sabe contar: com algo
+    alheio no meio, ou a largura mudada, fica como está. O cursor não sobe além do topo da tela, então
+    o que já rolou para fora fica, e nada acima do ponto é apagado."""
+    if not _conta:
+        return
+    trecho = _conta[ponto:]
+    del _conta[ponto:]
+    colunas = _colunas(sys.stderr)
+    if any(item is None or item[1] != colunas for item in trecho):
+        _conta.append(None)
+    elif trecho:
+        _escrever(sys.stderr, "\x1b[%dA\x1b[J" % sum(linhas for linhas, _ in trecho))
 
 
 def _proximo(fd):
@@ -277,9 +371,8 @@ class _Tela:
             self.linhas = 0
 
     def fim(self, linha):
-        if self.linhas:
-            _escrever(self.saida, "\x1b[%dA\x1b[J" % self.linhas)
-        _escrever(self.saida, linha + "\r\n")
+        self.limpar()
+        _anotar(self.saida, linha + "\r\n")
 
     def __exit__(self, *exc):
         termios.tcsetattr(self.fd, termios.TCSADRAIN, self.antigo)

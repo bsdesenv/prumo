@@ -1,7 +1,9 @@
 """Os textos das perguntas do instalar: o título, a ajuda, o rótulo e a dica de cada opção.
 
-Dado puro. Quem monta o item com eles é o respostas.py.
+Só texto. Quem monta o item com eles é o respostas.py, e quem mostra o efeito do git é o perguntas.py.
 """
+
+from instalador import problemas
 
 DICA_MODELO = {"claude": "haiku/sonnet/opus/fable",
                "opencode": "um id de `opencode models`"}
@@ -46,3 +48,22 @@ TEXTOS = {
     "modulos": {"titulo": "Quais extras ligar?",
                 "ajuda": ["Dá para ligar ou desligar depois."]},
 }
+
+
+def efeitos_git():
+    """O que cada valor da tela do git faz, com o comando que desfaz: o consentimento é sobre o fato."""
+    desfaz = problemas.comando(problemas.NPX + " instalar --ignorar nao")
+    return {
+        "maquina": ".claude/, .opencode/, CLAUDE.md, AGENTS.md, .mcp.json e opencode.json entram no "
+                   ".git/info/exclude: só esta máquina é afetada. Para desfazer: " + desfaz,
+        "time": "Os mesmos arquivos entram no .gitignore, que vale para o time e pede um commit seu.",
+        "nao": "Nada é ignorado: a configuração da IA pode ir ao repositório.",
+        "spec:git": "A spec/ vai ao repositório: o time recebe as especificações pelo git pull.",
+        "spec:fora": "A spec/ fica só nesta máquina.",
+        "docs:git": "Os planos e documentos da docs/ vão ao repositório.",
+        "docs:fora": "A docs/ fica fora do repositório; com a configuração da IA fora do git, ela entra "
+                     "no .gitignore, que pede um commit seu.",
+        "trava:sim": "A cada commit, ela barra dois enganos: arquivo da IA que devia ficar fora do git, e "
+                     "código sem a spec/ que o descreve. Vale só nesta máquina.",
+        "trava:nao": "Nenhum commit é conferido.",
+    }

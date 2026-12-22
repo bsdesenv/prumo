@@ -340,10 +340,7 @@ def perguntar_instalar(acoes, proj, embutido=False):
             return "voltar"
         if escolha != "ver":
             return escolha
-        for linha in arquivos_agrupados(acoes, proj, completo=True):
-            print(linha)
-        print(ui.trilho())
-        sys.stdout.flush()
+        terminal.mostrar(arquivos_agrupados(acoes, proj, completo=True) + [ui.trilho()])
 
 
 # As fases da instalação, na ordem das etapas: o que o git ignora primeiro, a trava por último.
@@ -563,11 +560,13 @@ def _montar_args(a, etapas, flags, tela_interativa):
             "recomendado": a.recomendado, "tela": tela_interativa}
 
 
+@terminal.conversa()
 def _perguntar_e_planejar(a, args, etapas, manifesto, proj, kit, tty, interativo, tela):
     """Resolve as respostas, planeja e, no terminal, mostra o plano e pede o de acordo. Devolve
     (ctx, acoes, motor), ou o código de saída: Esc ou Ctrl-C (130), cancelar (0) ou o que falta."""
     perguntar = perguntas.perguntar if interativo else None
     padroes, avisou = {}, False
+    inicio = terminal.marca()
     while True:  # "voltar e corrigir" na confirmação refaz as perguntas com as respostas dadas
         try:
             r = respostas.resolver(proj, manifesto, dict(args, padroes=padroes), perguntar=perguntar)
@@ -591,6 +590,7 @@ def _perguntar_e_planejar(a, args, etapas, manifesto, proj, kit, tty, interativo
             return 130
         if escolha == "voltar":
             padroes = {k: v for k, v in r["valor"].items() if r["origem"].get(k) == "tty"}
+            terminal.apagar_desde(inicio)  # as perguntas e o resumo vão sair de novo
             continue
         if escolha == "cancelar":
             if tela:
@@ -677,9 +677,8 @@ def _resolver_e_planejar(r, a, etapas, kit, proj, manifesto, tty, interativo, av
     v2 = opencode_2(sinais(proj, r["valor"]))
     aviso_oc = aviso_opencode_2(v2) if v2 else None
     if tela:  # a árvore suja já saiu na verificação; os avisos de modelo e o do OpenCode, no resumo
-        for linha in resumo_tela(r, acoes, proj, modelos_resolvidos(r["valor"]), aviso_oc, interativo):
-            print(linha)
-        print(ui.trilho())
+        resumo = resumo_tela(r, acoes, proj, modelos_resolvidos(r["valor"]), aviso_oc, interativo)
+        terminal.mostrar(resumo + [ui.trilho()])
         return ctx, acoes, motor
     if not avisou:
         avisar_arvore_suja(proj)
