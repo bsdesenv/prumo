@@ -692,8 +692,9 @@ function ache_tok(s, t,   off, pos, antes, depois) {
 # source), sem comentario, e so o arquivo que ja existe. Regras de casamento: o caminho inteiro; o import relativo
 # entre aspas, com ou sem extensao (`./criar.service`, `./api.js` para `api.ts`); o caminho com `.` ou `\` no
 # lugar de `/` (`pedidos.criar`, `App\Pedidos\Criar`); `from pacote import modulo`; `index` e `__init__` pela
-# pasta. Limite declarado: alias de caminho (`@/`), Go, `import pacote` da raiz, `use X\{A, B}`, import
-# dinamico, arquivo novo e teste que ninguem escreve.
+# pasta. O que ela nao reconhece passa calado: alias de caminho (`@/`), import relativo do Python (`from ..x
+# import y`), pacote cuja raiz nao e a do projeto (o `src/` do Python e do PHP, Java), Go, Rust, `import pacote`
+# da raiz, `use X\{A, B}`, caminho montado na hora, pasta no `escreve`, arquivo novo e teste que ninguem escreve.
 function usa_linha(linha, a, f,   b0, d, nm, n, resto, q, m, r, pos, pat) {
   if (linha !~ /(^|[^A-Za-z0-9_])(import|from|require|require_relative|use|using|include|load|source)([^A-Za-z0-9_]|$)/) return 0
   if (linha ~ /^[ \t]*(\/\/|#|\*|\/\*)/) return 0
@@ -725,7 +726,8 @@ function confere_uso_entre_frentes(   i, j, x, y, a, f, n, k, l, achou, ja, nl, 
     if (fr[i] == 0) continue
     for (x = 1; x <= nw[i]; x++) {
       a = w[i, x]
-      if (a == "" || a == "-" || substr(a, length(a), 1) == "/" || a ~ /\.(md|txt|csv)$/) continue
+      # O mawk aborta ao ler pasta, e o `escreve` aceita pasta sem a barra no fim.
+      if (a == "" || a == "-" || a ~ /\.(md|txt|csv)$/ || ehdir(a)) continue
       if (!(a in lido)) {
         nl = 0
         while ((getline l < (base "/" a)) > 0) ln[a, ++nl] = l

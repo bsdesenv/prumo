@@ -1114,6 +1114,17 @@ plano vermelho: 3 falha(s)" 1
   ue_caso passa internal/pedidos/criar.go internal/relatorio/gerar.go 'import "ex.com/app/internal/pedidos"'
   ue_caso passa pedidos/__init__.py relatorio/gerar.py "import pedidos"
   ue_caso passa app/Pedidos/Criar.php app/Relatorio/Gerar.php '<?php\nuse App\\Pedidos\\{Criar, Apagar};'
+  ue_caso passa src/pedidos/criar.py src/relatorio/gerar.py "from ..pedidos.criar import criar"
+  ue_caso passa src/pedidos/criar.py src/relatorio/gerar.py "from pedidos.criar import criar"
+  ue_caso passa src/main/java/ex/pedidos/Criar.java src/main/java/ex/relatorio/Gerar.java "import ex.pedidos.Criar;"
+  # pasta no `escreve`, sem a barra no fim: o mawk aborta ao ler pasta, entao ela nao e lida, e o plano segue
+  mg_novo uso-entre-frentes
+  sed "s#^- escreve: src/pedidos/criar.ts, src/lista/index.ts#- escreve: src/pedidos#" \
+    "$DIR/fixtures/montagem/uso-entre-frentes.md" > "$mg_f"
+  mkdir -p "$mg_d/src/pedidos" "$mg_d/src/relatorio"
+  echo "import { criar } from '../pedidos/criar'" > "$mg_d/src/relatorio/relatorio.ts"
+  mg_conf "plano ok: uso-entre-frentes.md" 0 "read error"
+  mg_fim
   # plano ja comecado (uma tarefa das frentes 1 em diante fora de pendente) nao reprova pela regra
   UE_ANDA=1 ue_caso passa src/pedidos/criar.ts src/relatorio/relatorio.ts "import { criar } from '../pedidos/criar'"
 
