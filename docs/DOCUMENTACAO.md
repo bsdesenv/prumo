@@ -1458,7 +1458,7 @@ MCP mínimo)
 
 | Peça | O que faz |
 |---|---|
-| `.claude/precos.json` (opcional `custo`) | Tabela única de preço por modelo, com `fonte` e `conferido_em`. Preço muda aqui e em mais nenhum lugar. Busca por ID exato, sem o sufixo de data nem o `[1m]`. Modelo fora da tabela fica sem preço (`SEM PRECO` no medidor, `US$ ?` no rodapé; o aviso de fim de resposta sai sem valor): nunca recebe o preço de um vizinho. O Haiku 5.5 tem uma faixa de preço acima de 100k tokens de prompt. Formato, em US$ por milhão de tokens: `{"fonte": "<url>", "conferido_em": "AAAA-MM-DD", "gravacao": {"5m": 1.25, "1h": 2.0}, "modelos": {"<id>": {"entrada": 0, "saida": 0, "leitura": 0}}}`, e a faixa é `"acima_de": <tokens>` com um bloco `"acima"` de mesmo formato. Arquivo que falta, não se lê ou não tem modelo vira a pendência `precos-ausente`. Escrever e manter a tabela é do agente (skill `consumo`, seção 0), e o `aviso-consumo` lança a conferência quando ela vence (30 dias) |
+| `.claude/precos.json` (opcional `custo`) | Tabela única de preço por modelo, com `fonte` e `conferido_em`. Preço muda aqui e em mais nenhum lugar. Busca por ID exato, sem o sufixo de data nem o `[1m]`. Modelo fora da tabela fica sem preço (`SEM PRECO` no medidor, `US$ ?` no rodapé; o aviso de fim de resposta sai sem valor): nunca recebe o preço de um vizinho. O Haiku 5.5 tem uma faixa de preço acima de 100k tokens de prompt. Formato, em US$ por milhão de tokens: `{"fonte": "<url>", "conferido_em": "AAAA-MM-DD", "gravacao": {"5m": 1.25, "1h": 2.0}, "modelos": {"<id>": {"entrada": 0, "saida": 0, "leitura": 0}}}`, e a faixa é `"acima_de": <tokens>` com um bloco `"acima"` de mesmo formato. Escrever e manter a tabela é do agente (skill `consumo`, seção 0), e o `aviso-consumo` lança a conferência quando o arquivo falta, não se lê ou não tem modelo, e quando vence (30 dias) |
 | `.claude/tabela_precos.py` (`requer: ["custo", "rodape"]`: entra enquanto um dos dois opcionais não estiver desligado) | Leitura única do `precos.json`, usada pelo `aviso-contexto`, pelo `medir-consumo` e pela `statusline`. Não tem preço: a tabela é do projeto. Arquivo ausente ou com defeito vira tabela vazia, sem derrubar quem a lê |
 | `.claude/estado_projeto.py` (opcional `custo`) | Leitura única do estado do projeto: a instalação pela metade, que cala o `aviso-contexto` e o sinal do `aviso-consumo`, e se há plano em aberto, que o `aviso-contexto` consulta antes de citar plano (só o cabeçalho de cada um) |
 | `aviso-consumo` (`SessionStart`) | Lê `~/.claude/settings.json`, `.claude/settings.json`, `.claude/settings.local.json` e o ambiente. Com cache desligado, tool search desligado ou `opusplan`, põe uma linha para o humano, só em `systemMessage`. Configuração limpa: nada |
@@ -1865,7 +1865,7 @@ por causa da máquina.
 No terminal, o resumo diz em português o que vai acontecer, com os nomes das perguntas, e quantos
 arquivos vão ser escritos no projeto e na memória do agente; "Instalar agora?" oferece instalar, ver
 os arquivos agrupados por pasta, voltar e corrigir, ou cancelar. O fim tem três blocos quando o
-instalador não pergunta se abre o assistente (abaixo), nesta ordem: uma linha do que foi feito; "Falta você", com só os passos do dev, cada um com uma frase e o comando que o responde; e a frase para o agente. Os passos do agente não entram nessa lista: o fim conta as tarefas dele por tipo (os documentos que ele escreve, os arquivos que preenche, os módulos que decide, a memória e os preços) e diz, em duas linhas, onde fica a lista inteira: o rótulo e, embaixo, o comando. Os passos do ambiente à parte (criar o repositório, ligar o servidor e enviar) entram no "Falta você" com as suas letras. Sem passo do dev, o bloco diz "Não falta nada para você: o resto é do agente." O rodapé fecha o fim, numa linha cinza, igual nos dois modos. O erro conhecido mostra, no próprio
+instalador não pergunta se abre o assistente (abaixo), nesta ordem: uma linha do que foi feito; "Falta você", com só os passos do dev, cada um com uma frase e o comando que o responde; e a frase para o agente. Os passos do agente não entram nessa lista: o fim conta as tarefas dele por tipo (os documentos que ele escreve, os arquivos que preenche, os módulos que decide, a memória que anota) e diz, em duas linhas, onde fica a lista inteira: o rótulo e, embaixo, o comando. Os passos do ambiente à parte (criar o repositório, ligar o servidor e enviar) entram no "Falta você" com as suas letras. Sem passo do dev, o bloco diz "Não falta nada para você: o resto é do agente." O rodapé fecha o fim, numa linha cinza, igual nos dois modos. O erro conhecido mostra, no próprio
 erro, o caso do catálogo de problemas (a causa e os passos, com os comandos no amarelo); em pipe, a
 mensagem e a linha `roteiro:`.
 
@@ -1901,7 +1901,7 @@ O agente termina lendo o seu projeto:
   escreve a spec/ e o CLAUDE.md             4 documentos
   preenche o que só o projeto sabe          10 arquivos
   decide os extras que dependem do código   6 módulos
-  anota a memória e os preços               3 itens
+  anota a memória                           2 itens
   A lista inteira, sem escrever nada:
     npx @bsdesenv/prumo@1.6.2 instalar --simular
 
@@ -2060,11 +2060,10 @@ preenche, ou quando depende de MCP e de skill que o agente escreve; essas chaves
 no terminal. Sem resposta, a peça não é copiada e a pendência fica; `nao` deixa a peça fora, e o que
 já está no projeto vira sobra com o comando para apagar ou religar.
 
-O `precos.json` **não é peça do kit**: é arquivo do projeto, escrito pela IA depois da instalação
-com os preços dos modelos escolhidos. Enquanto ele falta, não se lê ou não tem modelo, com o
-`custo` ligado no Claude Code, o `instalar` o lista como pendência do agente, e o `atualizar` (onde
-o medidor está no projeto) o cobra no fim, com a frase para colar, sem mudar o código de saída:
-roteiro `precos-ausente`. Depois, quem a mantém em dia é o `aviso-consumo` (seção 13). O `custo` antigo de um `kit.json`, sem `rodape`, migra o valor para o
+O `precos.json` **não é peça do kit**: é arquivo do projeto, com os preços dos modelos
+escolhidos. A instalação e a atualização não o cobram, porque ele depende da página de preços do
+provedor e uma rede que não a alcança não pode segurar o fim: quem o escreve, na primeira conversa
+depois da instalação, e o mantém em dia é o `aviso-consumo` (seção 13). O `custo` antigo de um `kit.json`, sem `rodape`, migra o valor para o
 rodapé.
 
 `release` ligado sem o `spec/_fontes/hooks/pre-push`, e `navegador` ligado sem a skill de QA, são

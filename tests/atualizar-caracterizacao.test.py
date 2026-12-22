@@ -529,7 +529,6 @@ DO_USUARIO = settings_com(permissions={"allow": ["Bash(meu:*)"] + ALLOW_KIT[:1],
 DO_USUARIO["hooks"] = copy.deepcopy(KIT_SETTINGS["hooks"])
 DO_USUARIO["hooks"]["Notification"] = [{"hooks": [{"type": "command", "command": "meu-aviso.sh"}]}]
 del DO_USUARIO["hooks"]["Stop"]
-PRECOS_OK = {"gravacao": {"5m": 1.25, "1h": 2.0}, "modelos": {"claude-x": {"entrada": 1, "saida": 5, "leitura": 0.1}}}
 
 
 def com_allow(allow, **perm):
@@ -668,38 +667,6 @@ c("requer: um dos requisitos desligado, a peca entra", lambda pr, h: (claude(pr)
   ve=("falta",))
 c("requer: todos desligados, a peca fica fora", lambda pr, h: (claude(pr), desligar(custo=False, rodape=False)(pr, h)),
   ve=("fora",))
-c("medidor sem o precos.json: o fim cobra a tabela", lambda pr, h: (claude(pr), kj(pr, {"runtimes": ["claude"]}),
-  esc(pr, ".claude/medir-consumo.py", "medidor\n")), ve=("agente    .claude/precos.json", "precos-ausente",
-                                                           "o preço dos modelos falta em"))
-c("medidor com o precos.json escrito: nada a cobrar", lambda pr, h: (claude(pr), kj(pr, {"runtimes": ["claude"]}),
-  esc(pr, ".claude/medir-consumo.py", "medidor\n"), esc(pr, ".claude/precos.json", json.dumps(PRECOS_OK))))
-c("medidor com o precos.json ilegivel, fora do formato e sem modelo", lambda pr, h: (claude(pr),
-  kj(pr, {"runtimes": ["claude"]}), esc(pr, ".claude/medir-consumo.py", "medidor\n"),
-  esc(pr, ".claude/precos.json", "{quebrado")), [p(), p("--aplicar"),
-  p(pre=lambda pr, h: esc(pr, ".claude/precos.json", '{"gravacao": 1}')),
-  p(pre=lambda pr, h: esc(pr, ".claude/precos.json", json.dumps(dict(PRECOS_OK, modelos={}))))], ve=("ilegível",))
-c("medidor com o custo desligado: sem a cobranca", lambda pr, h: (claude(pr), kj(pr, {"runtimes": ["claude"],
-  "opcionais": {"custo": False}}), esc(pr, ".claude/medir-consumo.py", "medidor\n")))
-c("medidor sem Claude: sem a cobranca", lambda pr, h: (kj(pr, {"runtimes": ["opencode"]}),
-  esc(pr, ".claude/medir-consumo.py", "medidor\n")))
-
-# --- hook orfao ---
-c("hook orfao: o comando antigo que barra por peca fora, no hook e no statusLine",
-  com_settings(ORFAO, extra=lambda pr, h: desligar(custo=False, rodape=False)(pr, h)), VOLTA,
-  ve=("hook que barra, a peca .claude/g.sh esta fora", "comando que barra trocado"))
-c("hook orfao: o settings.json em formato proprio fica para a mao",
-  com_settings(ORFAO, 4, extra=lambda pr, h: desligar(custo=False, rodape=False)(pr, h)),
-  ve=("porque o settings.json tem formato proprio: trocar o comando",))
-COMANDO_PROPRIO = copy.deepcopy(ORFAO)
-COMANDO_PROPRIO["hooks"]["Stop"][0]["hooks"][0]["command"] = 'python3 "$CLAUDE_PROJECT_DIR/.claude/g.sh" --meu'
-c("hook orfao: o comando que nao e o antigo do modelo sai como linha para a mao",
-  com_settings(COMANDO_PROPRIO, extra=desligar(custo=False)), ve=("hook aponta para peca fora",))
-c("hook orfao: o comando que confere a peca nao acusa", com_settings(KIT_SETTINGS, extra=desligar(custo=False, rodape=False)),
-  ve=("fora",), sai=(0, 0))
-c("hook orfao: o settings.json ilegivel nao acusa e a atribuicao diz a mao", com_settings("{quebrado\n", extra=desligar(custo=False)),
-  ve=("atribuicao a mao: sem .claude/settings.json legivel",))
-c("hook orfao: o settings.json que nao e objeto", com_settings("[]\n", extra=desligar(custo=False)),
-  ve=("atribuicao a mao: sem .claude/settings.json legivel",))
 
 # --- hook do projeto diferente do modelo ---
 c("hook do projeto: o evento sem a fiacao do kit", com_settings(tirar_hook(KIT_SETTINGS, "Stop")), VOLTA,

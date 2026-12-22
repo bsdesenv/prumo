@@ -2,7 +2,6 @@
 
 Kit e projeto falsos em pasta temporaria; deduzir() so le. Sai 1 se alguma prova falhou.
 """
-import importlib.util
 import json
 import os
 import re
@@ -191,31 +190,10 @@ conferir("navegador sem claude: sem a cobranca da skill", com(deduzir({"runtimes
 escrever(os.path.join(PROJ, ".claude/skills/loja-qa/SKILL.md"))
 conferir("navegador com a skill de QA: some", com(deduzir(NAV), texto="QA") == [])
 
-# custo ligado sem a tabela de preço: o medidor não compara custo, e nada cobrava o arquivo
+# a tabela de preço não é da instalação: quem a escreve é o aviso-consumo, na primeira conversa depois dela
 novo()
-PRECOS = os.path.join(PROJ, ".claude/precos.json")
-os.remove(PRECOS)
-r = com(deduzir(), "agente", ".claude/precos.json")
-conferir("custo ligado sem precos.json: pendência do agente, que diz o que escrever",
-         len(r) == 1 and "ausente" in r[0]["texto"] and "preço de cada modelo" in r[0]["texto"])
-conferir("custo desligado: sem a cobrança do precos.json",
-         com(deduzir({"opcionais.custo": False}), onde=".claude/precos.json") == [])
-conferir("sem claude: sem a cobrança do precos.json",
-         com(deduzir({"runtimes": ["opencode"]}), onde=".claude/precos.json") == [])
-for conteudo, motivo in (("{", "ilegível"), ('{"modelos": {}}', "fora do formato"),
-                         ('{"gravacao": {"5m": 1.25, "1h": 2}, "modelos": {}}', "sem modelo"),
-                         ('{"gravacao": {"5m": 1.25, "1h": 2}, "modelos": []}', "sem modelo")):
-    escrever(PRECOS, conteudo)
-    r = com(deduzir(), "agente", ".claude/precos.json")
-    conferir(f"precos.json {motivo} ({conteudo}): a mesma pendência, com o motivo",
-             len(r) == 1 and motivo in r[0]["texto"])
-_spec = importlib.util.spec_from_file_location("instalar_kit", os.path.join(ORIGEM, "instalar.py"))
-instalar_mod = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(instalar_mod)
-conferir("o fim do instalar aponta o roteiro precos-ausente",
-         instalar_mod.dica_pendencias(com(deduzir(), onde=".claude/precos.json")).endswith(" precos-ausente"))
-escrever(PRECOS, PRECOS_OK)
-conferir("precos.json escrito: some", com(deduzir(), onde=".claude/precos.json") == [] and deduzir() == [])
+os.remove(os.path.join(PROJ, ".claude/precos.json"))
+conferir("custo ligado sem precos.json: nenhuma pendência", deduzir() == [])
 
 # o npm install do OpenCode não é pedido: ele cria o .opencode/node_modules sozinho
 novo()

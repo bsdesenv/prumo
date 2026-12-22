@@ -262,7 +262,6 @@ def dica_pendencias(pendencias):
         ("--etapa modelos", "modelo-pendente"),
         ("--modelo ", "modelo-pendente"),
         ("--opcional", "opcional-pendente"),
-        ("preço de cada modelo", "precos-ausente"),
         ("--anterior", "anterior"),
         ("git init", "git-init"),
         ("core.hooksPath", "hooks-path"),

@@ -538,7 +538,7 @@ def provas():
     # da memória que o fim imprime (os caminhos da memória só saem no --simular).
     largas = [l for l in r.stdout.splitlines() if len(l) > 80 and "Continue a instalação" not in l]
     conferir("em pipe, nenhuma linha passa de 80 colunas, nem a linha da memória do agente",
-             not largas and "anota a memória e os preços" in r.stdout)
+             not largas and "anota a memória" in r.stdout)
     conferir("o cabeçalho traz versão, projeto e runtime",
              " · instalação" in r.stdout and "runtime   claude, opencode" in r.stdout)
     conferir("em pipe, o painel dá lugar a uma linha com a versão e a operação",

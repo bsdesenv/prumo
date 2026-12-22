@@ -1,8 +1,7 @@
 """Projeto: o que o projeto tem para cada sinal valer, a marca do Claude Code escondida no settings.json, a
-versão do opencode, a pendência do medidor de custo e as peças do manifesto com o destino resolvido.
+versão do opencode e as peças do manifesto com o destino resolvido.
 
-Lê o projeto e o kit. O kit vem de `fonte.KIT` na hora da chamada, nunca por import de nome. A regra de peça
-desligada é do núcleo, em `nucleo/estado.py`.
+Lê o projeto e o kit. O kit vem de `fonte.KIT` na hora da chamada, nunca por import de nome.
 """
 import json
 import os
@@ -14,7 +13,6 @@ from instalador.borda import fonte
 from instalador.borda import gravacao
 from instalador.nucleo.aposentadas import declaradas
 from instalador.nucleo.caminhos import caminho_mem
-from instalador.nucleo.estado import desligada
 
 
 def sinais(proj, respostas):
@@ -88,20 +86,6 @@ def aviso_opencode_2(versao):
     """O aviso da versao 2.x do opencode: o kit e da linha 1.x, e o que ele usa some sem erro na 2.x."""
     return (f"OpenCode {versao}: o kit e da linha 1.x (o safety-net.js e da API de plugin da 1.x e, na 2.x, "
             "some sem erro); voltar a 1.19.5")
-
-
-MEDIDOR = ".claude/medir-consumo.py"
-
-
-def precos_do_projeto(proj, gravado):
-    """A pendência do .claude/precos.json (a regra é a do instalar, em instalador/pendencias.py), ou
-    None. Vale onde o medidor está no projeto e o custo não foi desligado. É trabalho do agente, como
-    a lacuna: sai no fim, com a frase para colar, e não muda o código de saída, que é o das peças."""
-    if not sinais(proj, gravado)["claude"] or desligada({"opcional": "custo"}, gravado) \
-            or not os.path.exists(os.path.join(proj, MEDIDOR)):
-        return None
-    from instalador import pendencias as pendencias_mod
-    return pendencias_mod.precos_pendente(proj)
 
 
 def pecas(proj):

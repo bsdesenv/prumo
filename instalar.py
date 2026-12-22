@@ -21,11 +21,11 @@ from instalador.ambiente import sobreposto, varredura  # noqa: E402
 from instalador.borda.fonte import ler_manifesto  # noqa: E402
 from instalador.borda.projeto import aviso_opencode_2, opencode_2, sinais  # noqa: E402
 from instalador.nucleo.caminhos import caminho_mem  # noqa: E402
-# O texto que a instalação mostra mora na tela; o dica_pendencias fica aqui também, porque o teste o chama.
+# O texto que a instalação mostra mora na tela.
 from instalador.tela import abrir  # noqa: E402
 from instalador.tela.fim import aplicadas_do_kit, frase, imprimir_fim  # noqa: E402
 from instalador.tela.instalacao import (  # noqa: E402
-    NOMES_AGENTE, arquivos_agrupados, contador_copias, dica_pendencias, falha, imprimir_falha, imprimir_plano,
+    NOMES_AGENTE, arquivos_agrupados, contador_copias, falha, imprimir_falha, imprimir_plano,
     linha_de_etapa, mostrar_pendencias, pendencias_do_atualizar, resumo_escolhas, resumo_tela, rotulo_destino,
     simular_tela, valor_fase)
 

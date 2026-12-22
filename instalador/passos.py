@@ -77,10 +77,10 @@ def _da_trava(onde, comando):
 
 def _contar(contagem, pend):
     """Soma a tarefa do agente no tipo dela."""
-    categoria, texto, onde = pend.get("categoria"), pend.get("texto") or "", pend.get("onde") or ""
+    categoria, texto = pend.get("categoria"), pend.get("texto") or ""
     if categoria == "módulo":
         tipo = "modulos"
-    elif categoria == "memória" or onde.endswith("precos.json"):
+    elif categoria == "memória":
         tipo = "memoria"
     elif categoria == "agente" and texto.startswith("escreva"):
         tipo = "documentos"
