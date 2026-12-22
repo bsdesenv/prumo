@@ -269,7 +269,7 @@ justificativa: 6 tarefas em 3 etapas; a skill, o OpenCode sem passo a mais e a d
 - executor: mecanico
 - decidir: -
 
-### T-2705 — README, site, documentação e o rascunho do CHANGELOG [pendente]
+### T-2705 — README, site, documentação e o rascunho do CHANGELOG [concluida]
 - refs: AC-2701, AC-2710
 - depende: T-2703, T-2704
 - motivo_depende: T-2703 as telas de exemplo são a saída real do fim novo, e as duas escrevem a documentação e o site; T-2704 a documentação descreve o roteiro novo

@@ -334,7 +334,7 @@ meu-projeto/
 ├── CLAUDE.md                  # instruções que o agente carrega SEMPRE. ~150 linhas
 ├── AGENTS.md                  # link simbólico para o CLAUDE.md (o OpenCode procura este nome)
 ├── .mcp.json                  # servidores MCP do Claude Code
-├── opencode.json              # o equivalente do OpenCode, com o modelo médio da sessão, o leve do small_model e a compactação
+├── opencode.json              # o equivalente do OpenCode, com a compactação e, se alguém os escolher, o modelo da sessão e o leve
 ├── spec/                      # a fonte de verdade. NÃO vai para o git
 │   ├── produto.md regras.md convencoes.md convencoes-processo.md
 │   ├── roteamento.md glossario.md estado.md README.md
@@ -1645,7 +1645,7 @@ antes a um `tgz` em `~/backups-ia`, e o caminho sai na tela antes de escrever. N
 trocado, as listas do projeto passam antes ao `kit.json`, também com o resto da cópia editado. A
 peça mantida fica desatualizada, a versão gravada não avança, e o grupo dela espera junto. O
 `--trocar` e o `--aceitar` já aplicam. Peça com `lacunas` no manifesto que o `--aplicar` escreve e
-ainda tem marcador faz o fim dizer a frase para colar no agente. O registro `adaptadas` de versões
+ainda tem marcador faz o fim mandar dizer ao agente "continue a atualização". O registro `adaptadas` de versões
 antigas é ignorado e sai no `--aplicar`.
 
 **O `settings.json` é instância, mas o que ele deve ao kit se confere.** Copiado uma vez na
@@ -1751,7 +1751,7 @@ prumo --help | --version
   com `--sem-perguntas`, `--runtimes` é obrigatório quando a etapa `maquina` roda e o `kit.json`
   não tem `runtimes`; sem ele, saída 2, com a mensagem nomeando a flag. As etapas `ignorar` e
   `trava` não pedem runtimes.
-- `--sem-perguntas` não assume padrão. O que ficou sem resposta (a trava, os destinos e os modelos) vira passo do dev no fim, com o comando que responde, como `instalar --trava sim`. Para responder tudo com o padrão, use `--recomendado`.
+- `--sem-perguntas` não assume padrão. O que ficou sem resposta (a trava, os destinos e os modelos do Claude Code) vira passo do dev no fim, com o comando que responde, como `instalar --trava sim`. Para responder tudo com o padrão, use `--recomendado`.
 - `--opcional` com chave fora do catálogo sai 2, listando as válidas. Valor fora de `sim|nao`,
   runtime ou etapa desconhecidos também saem 2.
 - `--modelo HARNESS:PAPEL=ID` responde o modelo de um papel (`principal`, `leve` ou `pleno`) num
@@ -1769,12 +1769,13 @@ prumo --help | --version
   projeto ou desta máquina, os extras ligados por padrão (custo e rodapé só com o Claude; commits pelo
   sinal do projeto), os modelos do Claude (opus na sessão, sonnet no pleno, haiku no leve) e o git
   (`--ambiente spec`, ou o legado `--ignorar maquina` com `--versionar spec`; e `--trava sim`), com as condições das perguntas: o git só
-  na raiz, a trava só sem hook próprio. O OpenCode não tem recomendado e fica pendente. O resumo
-  imprime cada valor. Sem agente no projeto nem na máquina, e sem `--runtimes`, sai 2.
+  na raiz, a trava só sem hook próprio. O OpenCode não tem recomendado: sem escolha, usa o modelo que
+  a pessoa já usa, e nada fica pendente. O resumo imprime cada valor. Sem agente no projeto nem na máquina, e sem `--runtimes`, sai 2.
 - Nunca sobrescreve. Arquivo que já existe fica e entra na lista do que foi pulado. A exceção é o
   campo `model:` dos agentes e as chaves de modelo do `opencode.json`: só resposta explícita (`--modelo`
   ou pergunta no TTY) troca o modelo que o projeto escreveu; o padrão aplicado só preenche
-  placeholder do kit (`<MODELO_LEVE>`, `<MODELO_PLENO>` ou `<MODELO_PRINCIPAL>`).
+  placeholder do kit (`<MODELO_LEVE>`, `<MODELO_PLENO>` ou `<MODELO_PRINCIPAL>`). No OpenCode, sem
+  escolha, a linha com o placeholder sai.
 - Nunca desfaz. Resposta nova que desliga um opcional, um runtime ou a trava não apaga nada: o que
   sobrou vira pendência, com o comando para desfazer.
 - Rodar de novo, sem resposta nova, não escreve nada.
@@ -1817,14 +1818,14 @@ Num terminal, o `instalar` corre num fio só, o fio de prumo da marca. Abre com 
 (`•  prumo vX.Y.Z · instalação do ambiente de IA`) e confere o projeto antes de perguntar: o git na
 raiz, as versões do Node e do Python, os agentes instalados nesta máquina, a árvore suja e o ambiente
 anterior. O que pede atenção aparece ali, quando ainda ajuda a decidir. Depois vêm as perguntas, o
-resumo, a instalação com uma linha por fase e o fim, no "o" amarelo, o peso, com a frase para colar no
-agente como última linha. A pergunta da vez tem `◆` no amarelo; a respondida vira `◇  Agentes  Claude
+resumo, a instalação com uma linha por fase e o fim: a pergunta de abrir o assistente ou, quando ela
+não sai, a frase para o agente no "o" amarelo, o peso. A pergunta da vez tem `◆` no amarelo; a respondida vira `◇  Agentes  Claude
 Code`, que fica no histórico. O `atualizar` e o `remover` correm no mesmo fio: o topo, o projeto
 conferido (no `atualizar`, a versão instalada e a do kit), as perguntas no seletor (a escolha nova do
 kit, reabrir as escolhas, trocar ou manter a peça editada, apagar ou manter a sobra e a confirmação
 da remoção, em que Enter vale não), o diagnóstico contado por estado ou o plano do que sai e do que
 fica, e o fim no peso: o veredito, com o que fazer embaixo e, quando há trabalho do agente, a frase
-pela porta; no `remover`, o caminho do backup e como instalar de novo. Chamado pelo `atualizar`, o
+"continue a atualização"; no `remover`, o caminho do backup e como instalar de novo. Chamado pelo `atualizar`, o
 `instalar` corre no mesmo fio, sem repetir a abertura, e fecha com "Escolhas aplicadas". Em pipe,
 chamado pelo `atualizar`, e no `--simular` sem terminal, a saída é a de sempre: a linha
 `prumo vX.Y.Z · instalação`, o projeto, o resumo em caixa, o plano, a lista inteira das pendências e a
@@ -1859,7 +1860,8 @@ por causa da máquina.
 
 No terminal, o resumo diz em português o que vai acontecer, com os nomes das perguntas, e quantos
 arquivos vão ser escritos no projeto e na memória do agente; "Instalar agora?" oferece instalar, ver
-os arquivos agrupados por pasta, voltar e corrigir, ou cancelar. O fim tem três blocos, nesta ordem: uma linha do que foi feito; "Falta você", com só os passos do dev, cada um com uma frase e o comando que o responde; e a frase para colar no agente. Os passos do agente não entram nessa lista: o fim conta as tarefas dele por tipo (os documentos que ele escreve, os arquivos que preenche, os módulos que decide, a memória e os preços) e diz, em duas linhas, onde fica a lista inteira: o rótulo e, embaixo, o comando. Os passos do ambiente à parte (criar o repositório, ligar o servidor e enviar) entram no "Falta você" com as suas letras. Sem passo do dev, o bloco diz "Não falta nada para você: o resto é do agente." O rodapé fecha o fim, numa linha cinza, igual nos dois modos. O erro conhecido mostra, no próprio
+os arquivos agrupados por pasta, voltar e corrigir, ou cancelar. O fim tem três blocos quando o
+instalador não pergunta se abre o assistente (abaixo), nesta ordem: uma linha do que foi feito; "Falta você", com só os passos do dev, cada um com uma frase e o comando que o responde; e a frase para o agente. Os passos do agente não entram nessa lista: o fim conta as tarefas dele por tipo (os documentos que ele escreve, os arquivos que preenche, os módulos que decide, a memória e os preços) e diz, em duas linhas, onde fica a lista inteira: o rótulo e, embaixo, o comando. Os passos do ambiente à parte (criar o repositório, ligar o servidor e enviar) entram no "Falta você" com as suas letras. Sem passo do dev, o bloco diz "Não falta nada para você: o resto é do agente." O rodapé fecha o fim, numa linha cinza, igual nos dois modos. O erro conhecido mostra, no próprio
 erro, o caso do catálogo de problemas (a causa e os passos, com os comandos no amarelo); em pipe, a
 mensagem e a linha `roteiro:`.
 
@@ -1881,8 +1883,10 @@ mostra uma coisa só:
 - **No terminal do editor, com a extensão do Claude Code:** não há pergunta. O fim manda abrir uma
   conversa nova pelo ícone do Claude Code e escrever a frase.
 - **Nada falta ao assistente:** sai "Pronto: a instalação terminou." e a lista do que é seu, se sobrou.
-- **Nada para abrir** (assistente não achado, que não responde, OpenCode 2.x, só a extensão fora do
-  editor ou terminal sem seletor): o fim diz o motivo e mostra a frase com a lista.
+- **Nada para abrir** (assistente não achado, que não responde, OpenCode 2.x ou só a extensão fora do
+  editor): o fim diz o motivo e mostra a frase com a lista. Sem nenhum dos assistentes escolhidos, a
+  frase é a completa.
+- **Terminal sem seletor:** sai a lista com a frase, como em pipe.
 
 Um fim de instalação com passos do dev, no pipe e sem cor:
 
@@ -1967,7 +1971,7 @@ julgamento fica com o agente.
 | `versionar` (passo 2) | Grava `git.versionar` no kit.json, tira do ignore o que vai ao repositório (`spec/` com `spec` ou `ambos`, `docs/` com `docs` ou `ambos`) e, ao mudar uma escolha gravada, remove do `.gitignore` e do `.git/info/exclude` as linhas exatas que o kit escreveu antes. Sem resposta, deixa pendência e o hook trata os dois como fora do git | Pergunta ao usuário, escolhe `nenhum`, `spec`, `docs` ou `ambos`, responde com `--versionar` | etapa `ignorar`, com git na raiz do projeto |
 | `ignorar` (passo 2) | Escreve `.git/info/exclude` ou `.gitignore` só com resposta explícita; não repete linha; avisa o que o git ainda rastreia, menos o `spec/` e o `docs/` que o projeto já versiona sem resposta de versionar, que ficam fora do ignore e viram pendência pedindo `--versionar`; deixa pendência quando o `.gitignore` não foi commitado, não há git na raiz ou o projeto não é a raiz | Pergunta ao usuário, escolhe `maquina`, `time` ou `nao`, responde com `--ignorar` e avisa que o `.gitignore` do time precisa do commit do usuário |
 | `maquina` (passo 6) | Cria `spec/features` e `docs/plans`, copia as instâncias, dá permissão, grava o `kit.json` e chama o `atualizar.py --aplicar` para as peças do manifesto e a memória. Com o kit sujo em peça do manifesto ou template de instância, para antes de copiar | Lê o projeto, escreve a prosa e a `spec/`, preenche lacunas, decide os opcionais que dependem do projeto, instala dependência, instancia a memória e escreve o `MEMORY.md`; faz review, inventário e QA |
-| `modelos` (passo 6) | Depois das cópias, grava o `model:` dos agentes e as chaves `model`/`small_model`/`agent.explore` do `opencode.json` com as respostas. Só troca modelo que o projeto escreveu com `--modelo` ou pergunta respondida; placeholder recebe o padrão | Responde os modelos de cada papel por runtime no passo de modelos, ou corrige depois com `--etapa modelos --modelo HARNESS:PAPEL=ID` |
+| `modelos` (passo 6) | Depois das cópias, grava o `model:` dos agentes e as chaves `model`/`small_model`/`agent.explore` do `opencode.json` com as respostas. Só troca modelo que o projeto escreveu com `--modelo` ou pergunta respondida; placeholder recebe o padrão e, no OpenCode sem escolha, sai | Responde os modelos de cada papel por runtime no passo de modelos, ou corrige depois com `--etapa modelos --modelo HARNESS:PAPEL=ID` |
 | `trava` (passo 7) | Com `sim`, roda `git config core.hooksPath spec/_fontes/hooks`; com hook próprio ou outro `core.hooksPath`, não mexe e lista; com `nao` e o valor do kit, aponta o `git config --unset core.hooksPath` | Aprova com o usuário e responde `--trava sim\|nao`; instala `npm install` e `push.followTags` se o projeto versiona pelo commit |
 
 **O que é determinístico do `instalar`:** criar pastas, copiar, dar permissão, gravar respostas no
@@ -2011,14 +2015,14 @@ não responderam.
 |---|---|---|---|---|
 | 1 | `runtimes` | Quais assistentes de IA você usa neste projeto? `claude`, `opencode` ou os dois | os detectados: `CLAUDE.md` ou um arquivo de `.claude/` que não seja cópia da trava dá `claude` (uma `.claude/` só com a trava não conta); `.opencode/` ou `opencode.json` dá `opencode`; no terminal, sem pasta, os instalados nesta máquina. Sem detecção, não há padrão, e Enter repete | etapa `maquina` |
 | 2 | `módulos` | Quais extras ligar? `custo`, `rodapé` e `release` (rótulo "commits") | `custo` e `rodapé` ligados; `release` pelo sinal | etapa `maquina`; `custo` e `rodapé` só com `claude` na lista final de runtimes |
-| 3–8 | `modelo.HARNESS.PAPEL` | Qual modelo você usa (`principal`), o modelo para tarefas simples (`leve`) e para tarefas difíceis (`pleno`), em cada runtime escolhido? É seletor com os aliases do Claude ou a lista de `opencode models`; um id `claude-...` fora dos aliases entra por `--modelo` | no Claude, `haiku` no leve e `sonnet` no pleno; a sessão e o OpenCode ficam pendentes. No terminal, o recomendado e a tela dos modelos marcam também `opus` na sessão | etapa `modelos`; no OpenCode, só com a lista de `opencode models` |
+| 3–8 | `modelo.HARNESS.PAPEL` | Qual modelo você usa (`principal`), o modelo para tarefas simples (`leve`) e para tarefas difíceis (`pleno`), em cada runtime escolhido? É seletor com os aliases do Claude ou a lista de `opencode models`; um id `claude-...` fora dos aliases entra por `--modelo` | no Claude, `haiku` no leve e `sonnet` no pleno, e a sessão fica pendente; no OpenCode, sem escolha vale o modelo que a pessoa já usa. No terminal, o recomendado e a tela dos modelos marcam também `opus` na sessão | etapa `modelos`; no OpenCode, só com a lista de `opencode models` |
 | 9 | `destinos` | Onde fica o ambiente de IA deste projeto? Cada grupo (`spec`, `planos`, `agente`, `instrucoes`) vai com o projeto ou fica só nesta máquina, pelos atalhos `junto`, `spec` e `maquina`, ou pelo Personalizado | nenhum: Enter decide depois | etapa `ignorar`, com git na raiz do projeto; sem terminal, a flag `--ambiente` ou o par `--ignorar` e `--versionar` |
 | 10 | `trava` | Ligar as travas de commit neste clone? Grava `core.hooksPath = spec/_fontes/hooks` no `.git/config` deste clone: o `pre-commit` barra o material de IA (e o que o projeto listar no `naoversionar` do `kit.json`), e o `commit-msg` barra o commit de código que a `spec/` descreve sem a `spec/` junto, mais o commitlint quando o projeto o tem. Segredo como o `.env` só é barrado se o projeto o listar | nenhum: Enter decide depois | etapa `trava`, com git na raiz, sem hook próprio e sem outro `core.hooksPath` |
 
 - Enter aceita o padrão mostrado, e isso conta como resposta.
 - Com `--sem-perguntas`, nenhuma pergunta aparece e nenhum padrão vale: o que ficou sem resposta vira passo do dev no fim (seção 16B.2).
 - As perguntas de consentimento (`destinos` e `trava`) não têm padrão: Enter deixa
-  pendente, sem gravar. As de modelo sem padrão também ficam pendentes. No terminal, o recomendado e a
+  pendente, sem gravar. A do modelo da sessão do Claude Code também fica pendente; as do OpenCode, não. No terminal, o recomendado e a
   tela do git trazem os valores recomendados marcados e à vista: ali, o Enter é a resposta.
 - Aceita `s`, `sim`, `n`, `nao` e `não`, sem diferença de caixa. Resposta inválida repete a pergunta
   com as opções válidas.

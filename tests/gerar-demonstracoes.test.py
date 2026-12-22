@@ -11,6 +11,7 @@ quando ele diverge e dá a mesma saída em duas corridas, a legenda não leva n�
 da lista fechada (TROCAS) tem a sua mutação: o valor de verdade sem trocar reprova a comparação, o trocado
 passa, e a lista sem a troca reprova de novo.
 """
+import html
 import importlib.util
 import os
 import re
@@ -137,6 +138,36 @@ conferir("o bloco do instalador mostra os valores da vitrine: nenhum marcador da
          and "prumo@" + gerador.versao() in pre.group(1) and gerador.PASTA_DA_VITRINE in pre.group(1))
 conferir("o bloco do instalador não traz caminho desta máquina nem de quem rodou",
          pre is not None and not re.search(r"/(?:tmp|var|home|Users|private)/", pre.group(1)))
+visivel = html.unescape(re.sub(r"<[^>]*>", "", pre.group(1))) if pre else ""
+conferir("o bloco do instalador é uma instalação, não uma simulação",
+         visivel.startswith("$ npx @bsdesenv/prumo@%s instalar\n" % gerador.versao()) and "simulação" not in visivel)
+pergunta = visivel.rfind("◆")
+aberta = visivel[pergunta:]
+conferir("o bloco do instalador termina na pergunta do fim, aberta, com as duas opções e o aviso do Yes",
+         aberta.startswith("◆  Falta o assistente") and "❯ Abrir o Claude Code" in aberta
+         and "Eu abro depois" in aberta and 'escolha "Yes"' in " ".join(aberta.replace("│", " ").split()))
+conferir("depois da pergunta nada aparece: nenhum assistente foi aberto na captura", "Abrindo" not in visivel)
+conferir("nada é cortado do bloco do instalador",
+         bool(visivel) and not any(l.strip(" │") == "…" for l in visivel.split("\n")))
+conferir("nenhum código de controle do terminal vaza para a página",
+         pre is not None and "\x1b" not in pre.group(1) and "\r" not in pre.group(1))
+legenda = terminal.group(1) if terminal else ""
+conferir("a legenda diz o que a captura é: uma instalação, sem falar em simulação nem em corte",
+         "instalando" in legenda and "imula" not in legenda and "cortada" not in legenda)
+
+# ---- a tela que sobra no terminal: o que foi redesenhado não fica ----
+
+conferir("a tela aplica o redesenho: sobe e apaga o bloco anterior",
+         gerador.tela_do_terminal("a\r\nb\r\nc\r\n\x1b[2A\x1b[Jd\r\n") == "a\nd")
+conferir("a tela aplica a linha reescrita no lugar e tira o cursor escondido, sem perder a cor",
+         gerador.tela_do_terminal("\x1b[?25l\rum\x1b[K\r\x1b[Kdois\x1b[K\r\r\n\x1b[31mtres\x1b[0m\r\n\x1b[?25h")
+         == "dois\n\x1b[31mtres\x1b[0m")
+try:
+    gerador.tela_do_terminal("\x1b[2Jlimpa tudo")
+    recusou = False
+except SystemExit:
+    recusou = True
+conferir("a tela recusa o código de controle que ela não sabe aplicar", recusou)
 
 # ---- o mesmo resultado em duas corridas, e nas versões de Python que a máquina tem ----
 

@@ -8,7 +8,8 @@ Nada vem de sessão ou projeto real: o plano é uma fixture do verificador e o c
 sintética, com a tabela de preço do harness do medidor. Assim a página não mostra saída escrita à mão,
 e a saída que mudar no kit muda no site.
 
-O instalador roda num terminal (pty), numa cópia do kit como o npm a entrega, e a saída passa pela lista
+O instalador roda num terminal (pty), numa cópia do kit como o npm a entrega. A página mostra a tela como
+ela fica na pergunta do fim, sem abrir assistente nenhum, e essa saída passa pela lista
 fechada de trocas (TROCAS, a D17 do plano do instalador): o que muda de máquina para máquina vira um
 marcador (@V, Python X.Y, Node X, N s, <projeto>, <titular>), e o site mostra o marcador preenchido com o
 valor de vitrine. O tests/doc-telas.test.py importa a mesma lista para conferir a documentação.
@@ -287,11 +288,39 @@ def consumo(tmp):
     return "$ python3 .claude/medir-consumo.py", "\n".join(linhas)
 
 
+def tela_do_terminal(bruto):
+    """O que fica na tela depois que o terminal aplica os redesenhos: a pergunta respondida vira uma linha e
+    a barra de progresso some no lugar. Só as cores ficam. Sabe os códigos que o instalador usa; outro
+    código de controle para o gerador, para não sair na página uma tela que o terminal não mostraria."""
+    linhas, atual = [""], 0
+    for pedaco in re.split(r"(\x1b\[[0-9;?]*[A-Za-ln-z]|\r*\n|\r)", bruto):
+        sobe = re.fullmatch(r"\x1b\[(\d*)A", pedaco)
+        if sobe:
+            atual = max(0, atual - int(sobe.group(1) or 1))
+        elif pedaco == "\x1b[J":
+            del linhas[atual:]
+            linhas.append("")
+        elif pedaco.endswith("\n"):
+            atual += 1
+            if atual == len(linhas):
+                linhas.append("")
+        elif pedaco == "\r":
+            linhas[atual] = ""  # o instalador só volta ao começo para escrever a linha inteira de novo
+        elif pedaco in ("\x1b[K", "\x1b[?25l", "\x1b[?25h"):
+            continue
+        elif re.fullmatch(r"\x1b\[[0-9;?]*[A-Za-ln-z]", pedaco):
+            sys.exit("gerar-demonstracoes: o instalador mandou um código de terminal desconhecido: %r" % pedaco)
+        else:
+            linhas[atual] += pedaco
+    return "\n".join(linhas).rstrip("\n")
+
+
 def corrida_do_instalador(tmp, colunas=80):
-    """O instalar --simular --recomendado num terminal (pty) de `colunas`, num projeto de nome fixo sob uma
-    casa descartável (o instalador abrevia a casa em "~") e com o Claude Code falso (o PRUMO_CLAUDE, como no
-    instalador/acoes.py:na_maquina): a saída não depende do que a máquina tem. Devolve (saída com as cores,
-    as pastas e o titular que a normalização troca)."""
+    """O instalar num terminal (pty) de `colunas`, com Enter em cada pergunta, parado na última, a de abrir o
+    assistente. O projeto tem nome fixo, sob uma casa descartável (o instalador abrevia a casa em "~"), e o
+    Claude Code é falso (o PRUMO_CLAUDE, como no instalador/assistentes.py:na_maquina): a saída não depende
+    do que a máquina tem, e nada é aberto. Devolve (a saída até a pergunta, com as cores, e as pastas que a
+    normalização troca)."""
     sys.path.insert(0, os.path.join(RAIZ, "tests", "instalar-auditoria"))
     import driver
     tmp = os.path.realpath(tmp)
@@ -299,37 +328,33 @@ def corrida_do_instalador(tmp, colunas=80):
     casa = os.path.join(tmp, "casa")
     raiz = projeto(casa, os.path.join("projetos", "loja"))
     falso = os.path.join(tmp, "claude-falso")
-    escrever(tmp, "claude-falso", "#!/bin/sh\nexit 0\n")
+    escrever(tmp, "claude-falso", '#!/bin/sh\n[ "$1" = --version ] && echo 2.1.295\nexit 0\n')
     os.chmod(falso, 0o755)
     env = {k: os.environ[k] for k in ("PATH", "LANG") if k in os.environ}
     env.update(HOME=casa, TERM="xterm-256color", COLORTERM="truecolor", PYTHONUTF8="1", PYTHONDONTWRITEBYTECODE="1",
-               PRUMO_NODE="v22.0.0", PRUMO_CLAUDE=falso, PRUMO_OPENCODE=os.path.join(tmp, "sem-opencode"))
-    corrida = driver.rodar(["python3", os.path.join(kit, "instalar.py"), "--simular", "--recomendado"],
-                           env, raiz, None, colunas=colunas)
-    if corrida["codigo"] != 0 or corrida["travou"]:
-        sys.exit("gerar-demonstracoes: o instalar --simular --recomendado saiu com %s:\n%s"
-                 % (corrida["codigo"], driver.limpar(corrida["bruto"])))
-    saida = corrida["bruto"].decode("utf-8").replace("\r\n", "\n")
-    return saida, [raiz, "~" + raiz[len(casa):]]
+               GIT_CONFIG_NOSYSTEM="1", PRUMO_NODE="v22.0.0", PRUMO_CLAUDE=falso,
+               PRUMO_OPENCODE=os.path.join(tmp, "sem-opencode"))
+    with driver.Sessao(["python3", os.path.join(kit, "instalar.py")], env, raiz, colunas=colunas) as sessao:
+        for _ in range(20):
+            if not sessao.esperar_tela(60) or sessao.titulo().startswith("Falta o assistente"):
+                break
+            sessao.enviar("enter")
+        bruto = bytes(sessao.bruto)
+        if not sessao.titulo().startswith("Falta o assistente"):
+            sys.exit("gerar-demonstracoes: o instalar não chegou à pergunta do fim:\n" + driver.limpar(bruto))
+        sessao.enviar(("ir", "Eu abro depois"), "enter")
+        acabou = sessao.ler_ate_o_fim(60)
+        codigo = sessao.fechar()
+    if codigo != 0 or not acabou:
+        sys.exit("gerar-demonstracoes: o instalar saiu com %s:\n%s" % (codigo, driver.limpar(bytes(sessao.bruto))))
+    return bruto.decode("utf-8"), [raiz, "~" + raiz[len(casa):]]
 
 
 def instalador(tmp):
-    """O instalador, na simulação do Recomendado. A lista de pendências do meio é cortada: a página mostra
-    o começo e o fim, e a legenda diz que ela vem cortada."""
-    saida, pastas = corrida_do_instalador(tmp)
-    saida = vitrine(normalizar(saida, trocas(pastas, titular())))
-    linhas = saida.rstrip("\n").split("\n")
-    inicio = next((i for i, l in enumerate(linhas) if "pendências para o agente:" in l), None)
-    if inicio is None:
-        sys.exit("gerar-demonstracoes: o instalador não imprimiu a lista de pendências:\n" + saida)
-    fim = next((i for i in range(inicio + 1, len(linhas)) if "roteiro:" in linhas[i]), None)
-    if fim is None:
-        sys.exit("gerar-demonstracoes: o instalador não imprimiu a linha do roteiro:\n" + saida)
-    fio = re.match(r"\s*\x1b\[[0-9;]*m│\x1b\[0m", linhas[inicio + 1])
-    if not fio:
-        sys.exit("gerar-demonstracoes: a lista de pendências do instalador não começa no fio:\n" + saida)
-    linhas[inicio + 1:fim] = [fio.group(0) + "    \x00…"]
-    return "$ npx @bsdesenv/prumo@%s instalar --simular --recomendado" % versao(), "\n".join(linhas)
+    """O instalador, do começo até a pergunta do fim: a tela como o terminal a mostra, sem cortar nada."""
+    bruto, pastas = corrida_do_instalador(tmp)
+    saida = vitrine(normalizar(tela_do_terminal(bruto), trocas(pastas, titular())))
+    return "$ npx @bsdesenv/prumo@%s instalar" % versao(), saida
 
 
 CENARIOS = {"trava": trava, "commit": commit, "entrega": entrega, "plano": plano, "consumo": consumo,
