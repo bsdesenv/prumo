@@ -177,8 +177,12 @@ vizinhos_fora() {
   python3 - "$base" "$raiz" > "$tmp/vizinhos" 2> "$tmp/err" <<'PY' || falhar "os vizinhos não se leram: $(cat "$tmp/err")"
 import json, os, re, subprocess, sys
 base, kit = sys.argv[1], os.path.realpath(sys.argv[2])
+# O hook de um worktree ligado traz GIT_DIR e afins: sem eles, cada git lê a pasta que se confere, não a do kit.
+SEM_GIT = {k: v for k, v in os.environ.items()
+           if k not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "GIT_COMMON_DIR")}
 # Os worktrees do mesmo repositório são o kit em outra pasta, não vizinho: saem da lista.
-wt = subprocess.run(["git", "-C", kit, "worktree", "list", "--porcelain"], capture_output=True, text=True)
+wt = subprocess.run(["git", "-C", kit, "worktree", "list", "--porcelain"], capture_output=True, text=True,
+                    env=SEM_GIT)
 if wt.returncode != 0:
     sys.exit("git worktree list não rodou: " + wt.stderr.strip())
 trabalhos = {os.path.realpath(l[len("worktree "):]) for l in wt.stdout.splitlines() if l.startswith("worktree ")}
@@ -191,7 +195,7 @@ for d in sorted(os.listdir(base)):
     nomes.add(d)
     if os.path.exists(os.path.join(p, ".git")):
         r = subprocess.run(["git", "-C", p, "config", "--get-regexp", r"^remote\..*\.url$"],
-                           capture_output=True, text=True)
+                           capture_output=True, text=True, env=SEM_GIT)
         for linha in r.stdout.splitlines():
             url = linha.split(None, 1)[-1]
             caminho = re.sub(r"^[a-z][a-z0-9+.-]*://([^@/]+@)?[^/]+/|^[^@/]+@[^:/]+:", "", url)

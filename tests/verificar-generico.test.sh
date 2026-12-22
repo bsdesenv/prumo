@@ -289,6 +289,16 @@ git init -q "$W/outro"
 conferir "vizinhos: pasta que não é worktree continua barrada" 1 "$(arvore)"
 grep -qxF '(vizinhos): projeto vizinho fora da lista local: outro' "$T/out" && ! grep -q 'kit-trabalho' "$T/out"
 conferir "vizinhos: e a acusação sai só para ela, não para o worktree" 0 $?
+# No hook de um worktree ligado o git exporta GIT_DIR: sem tirá-lo, o git de cada vizinho lia o remote do kit e o acusava.
+git -C "$W/kit" remote add origin https://exemplo.test/prumo.git
+GD=$(git -C "$W/kit-trabalho" rev-parse --git-dir)
+lista 'termo-qualquer'
+(cd "$W/kit-trabalho" && GIT_DIR="$GD" GIT_INDEX_FILE="$GD/index" sh verificar-generico.sh > "$T/out" 2> "$T/err")
+grep -q 'local: prumo$' "$T/out"
+conferir "vizinhos: com GIT_DIR de worktree ligado, o remote do kit não é acusado como vizinho" 1 $?
+grep -qxF '(vizinhos): projeto vizinho fora da lista local: outro' "$T/out"
+conferir "vizinhos: com GIT_DIR de worktree ligado, o vizinho que não é worktree continua acusado" 0 $?
+git -C "$W/kit" remote remove origin
 sem_lista
 
 # --- trava que falha barra
