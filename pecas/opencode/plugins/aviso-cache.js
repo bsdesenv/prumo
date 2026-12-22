@@ -26,7 +26,8 @@
 //   das partes step-finish quando a mensagem veio zerada.
 //
 // Com a instalacao pela metade (ha spec/_fontes/kit.json e ainda falta spec/produto.md), nenhum toast: a
-// mesma regra do estado_projeto.py, do lado do Claude Code.
+// mesma regra do estado_projeto.py, do lado do Claude Code. E na conversa que comeca pela frase do instalador
+// nenhum toast, mesmo depois do produto.md: a mesma regra do aviso-contexto.py.
 //
 // Nunca lanca erro nem atrasa o opencode: tudo em try/catch, e toast que falhar e ignorado.
 // O comando de conversa nova no opencode 1.19.5 e /new, com /clear de apelido (tui/src/app.tsx:570-576).
@@ -46,6 +47,17 @@ const COMANDO_NOVA = "/new"
 
 const instalacaoPelaMetade = (raiz) =>
   !!raiz && existsSync(join(raiz, "spec", "_fontes", "kit.json")) && !existsSync(join(raiz, "spec", "produto.md"))
+
+// A frase de passagem do instalador, em minusculas e sem acento (a mesma do aviso-contexto.py).
+const FRASE_DO_INSTALADOR = /^continue a instalacao(\.?$|\. o kit esta em | do ambiente de ia\b)/
+
+// O primeiro pedido escrito pela pessoa e a frase? Parte sintetica (anexo, compactacao) nao e escrita dela.
+function conversaDaInstalacao(msgs) {
+  const escrito = (m) =>
+    (m.parts ?? []).filter((p) => p.type === "text" && !p.synthetic).map((p) => p.text ?? "").join("").trim()
+  const primeiro = msgs.filter((m) => m.info?.role === "user").map(escrito).find(Boolean) ?? ""
+  return FRASE_DO_INSTALADOR.test(primeiro.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase())
+}
 
 const contexto = (t) => (t.input || 0) + (t.cache?.read || 0) + (t.cache?.write || 0)
 const temDado = (t) => !!t && contexto(t) > 0
@@ -145,7 +157,7 @@ export const AvisoCache = async ({ client, directory }) => {
 
     const r = await client.session.messages({ path: { id: sessionID } })
     const msgs = r?.data
-    if (!Array.isArray(msgs)) return
+    if (!Array.isArray(msgs) || conversaDaInstalacao(msgs)) return
     let iu = -1
     msgs.forEach((m, i) => { if (m.info?.role === "user") iu = i })
     const assistente = (m) => m.info?.role === "assistant"

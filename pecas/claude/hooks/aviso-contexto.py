@@ -24,7 +24,8 @@ gravacao sai calada, e o hook segue sem ela. partir() (D3) separa o que veio ant
 da resposta que acabou de sair; planos_escritos() tira dela os planos que a resposta escreveu, e regravacao()
 as chamadas que regravaram a conversa (D5).
 
-Com a instalacao pela metade (estado_projeto.py), o hook nao diz nada, em nenhum dos dois eventos. Sem plano
+Com a instalacao pela metade (estado_projeto.py), e na conversa que comeca pela frase do instalador
+(conversa_da_instalacao()), o hook nao diz nada, em nenhum dos dois eventos. Sem plano
 aberto no projeto, as frases nao citam plano.
 
 Avisa, nunca bloqueia: sem decision, e toda falha sai com 0 e em silencio.
@@ -36,7 +37,9 @@ import os
 import re
 import sys
 import tempfile
+import unicodedata
 from datetime import datetime, timedelta
+from itertools import islice
 from pathlib import Path
 
 TEMPO = {"5m": "5 minutos", "1h": "1 hora"}
@@ -99,22 +102,56 @@ def ler(caminho):
     return ctx, modelo, ttl
 
 
-def pedido_do_usuario(d):
-    """D3: a linha e um pedido real do usuario: sem isSidechain nem isMeta, content texto ou lista sem
-    tool_result, e o texto nao comeca com <task-notification> (retorno de subagente em segundo plano)."""
+def texto_do_pedido(d):
+    """D3: o texto de um pedido real do usuario: sem isSidechain nem isMeta, content texto ou lista sem
+    tool_result, e o texto nao comeca com <task-notification> (retorno de subagente em segundo plano). None
+    quando a linha nao e pedido."""
     if d.get("type") != "user" or d.get("isSidechain") or d.get("isMeta"):
-        return False
+        return None
     m = d.get("message")
     conteudo = m.get("content") if isinstance(m, dict) else None
     if isinstance(conteudo, str):
         texto = conteudo
     elif isinstance(conteudo, list):
         if any(isinstance(i, dict) and i.get("type") == "tool_result" for i in conteudo):
-            return False
+            return None
         texto = "".join(i.get("text") or "" for i in conteudo if isinstance(i, dict) and i.get("type") == "text")
     else:
-        return False
-    return not texto.startswith("<task-notification>")
+        return None
+    return None if texto.startswith("<task-notification>") else texto
+
+
+def pedido_do_usuario(d):
+    return texto_do_pedido(d) is not None
+
+
+# A frase de passagem do instalador (texto_frase, em instalador/tela/fim.py): a curta, com ou sem o caminho do
+# kit, e a completa, que ate a 1.7.0 era a unica. Comparada em minusculas e sem acento.
+FRASE_DO_INSTALADOR = re.compile(r"continue a instalacao(\.?$|\. o kit esta em | do ambiente de ia\b)")
+# O que o editor e o Claude Code poem em volta do que a pessoa escreve (<ide_opened_file>, <command-name>).
+BLOCO_DA_FERRAMENTA = re.compile(r"<([a-z][\w-]*)>.*?</\1>", re.S)
+LINHAS_DO_COMECO = 200
+
+
+def conversa_da_instalacao(caminho):
+    """O primeiro pedido da pessoa nesta conversa e a frase do instalador? Le so o comeco do transcript; linha
+    so com blocos da ferramenta (um /model antes) nao e o pedido. Falha de leitura vale como nao."""
+    try:
+        with open(caminho, errors="replace", encoding="utf-8") as f:
+            for linha in islice(f, LINHAS_DO_COMECO):
+                try:
+                    d = json.loads(linha)
+                except ValueError:
+                    continue
+                texto = texto_do_pedido(d) if isinstance(d, dict) else None
+                pedido = BLOCO_DA_FERRAMENTA.sub("", texto or "").strip().lower()
+                if pedido:
+                    sem_acento = "".join(c for c in unicodedata.normalize("NFD", pedido)
+                                         if not unicodedata.combining(c))
+                    return bool(FRASE_DO_INSTALADOR.match(sem_acento))
+    except Exception:
+        pass
+    return False
 
 
 def carregar(caminho):
@@ -500,7 +537,7 @@ def main():
         return
     cwd = e.get("cwd") if isinstance(e.get("cwd"), str) and e.get("cwd") else os.getcwd()
     raiz = os.environ.get("CLAUDE_PROJECT_DIR") or cwd
-    if instalacao_pela_metade(raiz):
+    if instalacao_pela_metade(raiz) or conversa_da_instalacao(tp):
         return
     ctx, modelo, ttl = ler(tp)
     amarelo, vermelho = faixas()
