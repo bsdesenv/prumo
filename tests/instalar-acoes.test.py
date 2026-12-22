@@ -390,8 +390,15 @@ with tempfile.TemporaryDirectory() as tmp:
              ler(os.path.join(proj_atu, "spec/_fontes/a.txt")) == "peca v1\n")
     conferir("atualizar: devolve o resultado que o main preenche, sem ler o texto",
              res["atualizar"] is not None and res["atualizar"]["codigo"] == 0
-             and res["atualizar"]["aplicadas"] == 1 and res["atualizar"]["pendentes"] == []
+             and res["atualizar"]["aplicadas"] == 1 and res["atualizar"]["trocadas"] == 0
+             and res["atualizar"]["pendentes"] == []
              and res["atualizar"]["avisos"] == [] and "atualizar: kit" in res["atualizar"]["saida"])
+    escrever(os.path.join(kit, "a.txt"), "peca v2\n")
+    git(kit, "commit", "-qam", "v2")
+    res = acoes.executar([{"tipo": "atualizar", "kit": kit, "previstas": ["spec/_fontes/a.txt"]}], proj_atu)
+    conferir("atualizar: a peça antiga que o projeto tinha conta como trocada, e o fim não diz que nada mudou",
+             ler(os.path.join(proj_atu, "spec/_fontes/a.txt")) == "peca v2\n"
+             and res["atualizar"]["aplicadas"] == 1 and res["atualizar"]["trocadas"] == 1)
     escrever(os.path.join(proj_atu, "spec/_fontes/a.txt"), "editada no projeto\n")
     res = acoes.executar([{"tipo": "atualizar", "kit": kit, "previstas": ["spec/_fontes/a.txt"]}], proj_atu)
     conferir("atualizar: a peça editada volta no resultado, com o estado e o caminho",

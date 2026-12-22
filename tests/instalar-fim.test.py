@@ -141,6 +141,9 @@ conferir("o pipe não leva o fio, o ◇, o peso, o tempo nem cor",
          not re.search(r"[│◇◆]|\[o\]|\x1b|\d,\d s", TODOS) and TODOS.startswith("Instalado  "))
 conferir("a primeira linha diz o que foi feito: os arquivos e nada sobrescrito",
          linhas_de(TODOS)[0] == "Instalado  243 arquivos, nada sobrescrito")
+conferir("com peça antiga trocada, a primeira linha promete só o que a pessoa editou",
+         fim.feito(dict(RESULTADO, atualizar={"aplicadas": 240, "trocadas": 41}), 0.8, False)
+         == "Instalado  243 arquivos, e o que você editou ficou")
 conferir("sem nada escrito, a primeira linha diz que está tudo em dia",
          linhas_de(imprimir(VAZIO))[0] == "Tudo em dia  nada foi escrito"
          and linhas_de(imprimir(VAZIO, tela=True))[0] == "  ◇  Tudo em dia  nada foi escrito")

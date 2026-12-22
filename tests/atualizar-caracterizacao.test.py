@@ -252,13 +252,15 @@ def copiar_kit(modelo, destino, atualizar):
 MASCARA = ("o caminho do kit, do projeto e do HOME de cada lado", "o valor de versao no kit.json",
            "o valor de atualizado_em no kit.json", "a hora no nome do backup",
            "o que a linha escolhas acrescenta quando ha opcional desligado", "a frase para o assistente",
-           "a frase do cancelamento")
+           "a frase do cancelamento", "a conta das peças trocadas, chave nova do resultado")
 DESLIGADOS = re.compile(r" · desligados [a-z-]+(?:, [a-z-]+)*|\. Para ligar um dos desligados: .*")
 # A frase nova (curta, pelo clone ou completa) e a da base; o texto de cada uma se prova em atualizar.test.py.
 FRASE = re.compile(r'[Cc]ontinue a atualização(?:(?: do ambiente de IA|\. O kit está em )[^\r\n\x1b\\"]*)?')
 HORA_DO_BACKUP = re.compile(r"(prumo-atualizacao-[A-Za-z0-9-]+-)\d{8}-\d{6}(\.tgz)")
 # A frase do cancelamento mudou: o instalar chamado pelo atualizar pode ter gravado antes do Ctrl-C.
-CANCELADO = re.compile(r"cancelado(?: nas perguntas; nada foi trocado|; nenhuma peça do kit foi trocada)")
+CANCELADO = re.compile(r"cancelado(?: nas perguntas; nada foi trocado|; rodar de novo faz só o que falta)")
+# O resultado que o main preenche ganhou a conta do que ja estava no projeto, para o fim do instalar.
+TROCADAS = re.compile(r', "trocadas": \d+|"trocadas": \d+, ')
 CAMPO_DO_KIT_JSON = re.compile(r'("(?:versao|atualizado_em)":\s*)"[^"]*"')
 
 
@@ -269,7 +271,7 @@ def mascarar(texto, lado, arquivo=None):
                            ("<HOME>", lado["home"])):
         texto = texto.replace(caminho, marca)
     texto = FRASE.sub("<FRASE>", DESLIGADOS.sub("", HORA_DO_BACKUP.sub(r"\1<HORA>\2", texto)))
-    texto = CANCELADO.sub("<CANCELADO>", texto)
+    texto = TROCADAS.sub("", CANCELADO.sub("<CANCELADO>", texto))
     if arquivo == "kit.json":
         texto = CAMPO_DO_KIT_JSON.sub(r'\1"<MASCARADO>"', texto)
     return texto
@@ -1087,7 +1089,7 @@ def mascara():
     texto_a = modelo % (a["kit"], a["proj"], a["home"], "20261204-101500", "-x-v-proj")
     texto_b = modelo % (b["kit"], b["proj"], b["home"], "20261204-102233", "-x-a-proj")
     kit_json = '{"versao": "%s", "atualizado_em": "%s", "porta": "clone"}'
-    conferir("mascara: so tem os sete itens da lista fechada (o quinto entrou com a instancia, o sexto com a frase curta, o setimo com a do cancelamento)", len(MASCARA) == 7)
+    conferir("mascara: so tem os oito itens da lista fechada (o quinto entrou com a instancia, o sexto com a frase curta, o setimo com a do cancelamento, o oitavo com a conta das trocadas)", len(MASCARA) == 8)
     conferir("mascara: o caminho do kit, do projeto e do HOME, a memoria em slug e a hora do backup nao contam",
              mascarar(texto_a, a) == mascarar(texto_b, b))
     conferir("mascara: o versao e o atualizado_em do kit.json nao contam",
