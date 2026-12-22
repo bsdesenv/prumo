@@ -245,6 +245,8 @@ def _executar_uma(acao, motor, proj, copias, resultado):
             print("  " + linha)
         for n, linha in enumerate(ui.envolver(falha["motivo"], recuo=6, largura=ui.largura())):
             print(ui.erro(linha if n else " " * 6 + linha))  # o envolver já recua as continuações
+        for linha in (parte.get("modelos") or {}).get("feito", []):  # o que a falha de um não parou
+            print("      " + linha)
         return False
     estado = "feito" if parte["feito"] else "ja"
     if acao["tipo"] == "atualizar":

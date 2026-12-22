@@ -1664,8 +1664,12 @@ próprio, a pendência traz o trecho exato a colar, e não segura a versão.
 ou `<MODELO_PLENO>` no `opencode.json` ou num agente de `.opencode/agents/`, o OpenCode não começa.
 O `--aplicar` faz o mesmo que a etapa `modelos` do `instalar`, pela mesma função: grava o modelo que
 o `kit.json` guarda para o papel, ou tira a linha, e o OpenCode usa o que a pessoa já usa. O modelo
-que a pessoa escreveu fica. Sem `--aplicar`, sai uma linha `modelo` por arquivo, e o código é 1. O
-arquivo que não se lê, ou o `opencode.json` que não é JSON, vira aviso e não muda o código.
+que a pessoa escreveu fica. Só a linha do modelo muda; o `opencode.json` é reescrito inteiro apenas
+quando falta a chave de um modelo escolhido. Sem `--aplicar`, sai uma linha `modelo` por arquivo, e o
+código é 1. O arquivo que não se lê, ou o `opencode.json` que não é JSON, vira aviso e não muda o
+código. O que não se grava fica como estava, os outros são acertados, e o código é 1.
+
+`Ctrl-C` ou `Esc` numa pergunta do `atualizar` sai 130, sem nada trocado.
 
 Como o reconhecimento é pelo histórico, atualiza também o projeto que nunca gravou versão. Com o
 kit sujo em peça do manifesto, o `--aplicar`, o `--trocar` e o `--aceitar` recusam: cópia sem commit
@@ -1802,7 +1806,8 @@ prumo --help | --version
   `○` ainda no plano, que sai sem barra. O que já estava no lugar vira uma linha só, `· N ação(ões)
   já estavam no lugar`: o projeto em dia não parece pendente. O plano e o resumo contam as peças do
   kit na mesma unidade, arquivos. O "vai escrever" do resumo conta só o que ainda não existe no
-  projeto; sem nada a criar, diz "nada novo no projeto".
+  projeto; sem nada a criar, diz "nada novo no projeto". No projeto já instalado, ele diz também que as
+  peças antigas do kit são atualizadas ou saem, e que o que a pessoa editou fica.
 - O `instalar` lê o resultado do `atualizar`, não o texto: o `main(argv, resultado)` devolve as
   aplicadas, as pendentes por estado e caminho, os avisos e o motivo. A pendência que o `atualizar`
   deixa sai por peça, com o caminho e o estado, que é o id do roteiro quando o catálogo o tem.

@@ -340,7 +340,7 @@ GABARITO = {
             "  \u001b[2m│\u001b[0m  git       configuração da IA no git · spec/ e docs/: decidir depois · trava desligada\r",
             "  \u001b[2m│\u001b[0m\r",
             "  \u001b[2m│\u001b[0m  \u001b[2mvai escrever  \u001b[0m1 arquivo no projeto\r",
-            "  \u001b[2m│\u001b[0m                \u001b[2mnada do que já existe é sobrescrito\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m                \u001b[2mas peças antigas do kit são atualizadas ou saem; o que você editou fica\u001b[0m\r",
             "  \u001b[2m│\u001b[0m\r",
             "  \u001b[33m◆\u001b[0m  \u001b[1mInstalando\u001b[0m\r",
             "\r  \u001b[2m│\u001b[0m  \u001b[33m◒\u001b[0m arquivos do projeto   \u001b[33m░░░░░░░░░░\u001b[0m  0/3\u001b[K\r  \u001b[2m│\u001b[0m  \u001b[33m◒\u001b[0m arquivos do projeto   \u001b[33m███░░░░░░░\u001b[0m  1/3\u001b[K\r  \u001b[2m│\u001b[0m  \u001b[33m◒\u001b[0m arquivos do projeto   \u001b[33m███████░░░\u001b[0m  2/3\u001b[K\r  \u001b[2m│\u001b[0m  \u001b[2m· arquivos do projeto   em dia\u001b[0m\u001b[K\r",
@@ -830,10 +830,15 @@ def caso_resumo_conta_o_que_falta():
         def resumo():
             return texto(I.resumo_tela(r, plano(), proj, {}, None, False))
 
+        fica = ("as peças antigas do kit são atualizadas ou saem; o que você editou fica")
         conferir("projeto novo: o resumo conta todos os arquivos", "vai escrever 5 arquivos no projeto" in resumo())
+        conferir("projeto novo: o resumo diz que nada do que existe é sobrescrito",
+                 "nada do que já existe é sobrescrito" in resumo() and fica not in resumo())
         for nome in ("instancia.md", "spec/pasta/um.md", "spec/_fontes/kit.json"):
             escrever(proj, nome)
         conferir("com parte no lugar, o resumo conta só o que falta", "vai escrever 2 arquivos no projeto" in resumo())
+        conferir("no projeto já instalado, o resumo diz o que acontece com as peças que estão lá",
+                 fica in resumo() and "nada do que já existe é sobrescrito" not in resumo())
         lista = texto(I.arquivos_agrupados(plano(), proj, completo=True))
         conferir("a lista dos arquivos também só traz o que falta",
                  "peca.md" in lista and "spec/pasta" in lista and "instancia.md" not in lista
@@ -843,6 +848,7 @@ def caso_resumo_conta_o_que_falta():
         cheio = resumo()
         conferir("com nada a criar, o resumo diz que não há nada novo no projeto",
                  "vai escrever nada novo no projeto" in cheio and "0 arquivo" not in cheio)
+        conferir("com nada a criar, o já instalado também diz que as peças antigas são atualizadas", fica in cheio)
 
 
 def main():
