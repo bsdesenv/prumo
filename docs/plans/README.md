@@ -72,7 +72,7 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
 | 16/12/2026 | [A guarda de comandos: um motor que entende o comando, com regras em dado](161226-guarda-de-comandos.md) | decidido em 16/12/2026: aprovado pelo dono; a F1 é o 161226-2 |
 | 16/12/2026 | [Guarda F1: o segredo, no Bash dos dois runtimes](161226-2-guarda-f1-segredo.md) | concluído em 20/12/2026; sai como 1.8.0 |
 | 20/12/2026 | [O instalador sem dúvida: um fim só, o Recomendado num Enter e tudo em português](201226-instalador-sem-duvida.md) | aprovado em 20/12/2026; entra na 1.7.0 |
-| 21/12/2026 | [A execução livre dentro da frente e a montagem que barra o uso entre frentes](211226-montagem-de-plano.md) | aprovado em 21/12/2026; as 7 tarefas concluídas em 22/12/2026, com a prova real nos dois runtimes; falta o CI; entra na 1.7.0, junto com o 201226 |
+| 21/12/2026 | [A execução livre dentro da frente e a montagem que barra o uso entre frentes](211226-montagem-de-plano.md) | concluído em 22/12/2026; sai na 1.7.0, junto com o 201226 |
 
 ## Em andamento
 

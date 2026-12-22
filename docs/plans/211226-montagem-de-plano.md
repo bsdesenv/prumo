@@ -1,10 +1,10 @@
 # A execução livre dentro da frente e a montagem que barra o uso entre frentes
 
-> 21/12/2026 · kit `prumo` · arquivo vivo · status: aprovado em 21/12/2026 · devs: 1 ·
+> 21/12/2026 · kit `prumo` · arquivo vivo · status: concluído em 22/12/2026 (o CI das três células verde no e4ad2d2) · devs: 1 ·
 > Nasce do pedido do dono em 21/12/2026, depois que a fase do plano `201226-instalador-sem-duvida` parou 9 vezes por erro de montagem. Refaz do zero os desenhos anteriores, que editavam o plano na execução. Sai na 1.7.0, junto com o da 201226.
 > Linha de base: `sh testar.sh` verde no commit em que o plano for aprovado.
 
-pode sair: não — as sete tarefas estão concluídas e a prova real passou (22/12/2026); falta o CI das três células no `desenv`. Quando fechar, sai na 1.7.0 pelo cherry-pick dos commits de código, depois dos da 201226; o commit de versão é do dono.
+pode sair: sim — as sete tarefas estão concluídas, a prova real passou nos dois runtimes e as três células do CI estão verdes no e4ad2d2 (rodada 50976561689). Sai na 1.7.0 pelo cherry-pick dos commits de código, depois dos da 201226; o commit de versão é do dono.
 
 ## Contexto
 
@@ -329,13 +329,12 @@ No fim da fase:
 - O validador do projeto e o do ensaio leem este plano sem FALHA.
 - `sh testar.sh` com as sete tarefas (142 harnesses verdes em 389 s) e no commit da T-2606 (142 em 413 s), no ensaio, e no código final, no `desenv` (`## Execução`).
 - A prova paga da T-2604, nos dois runtimes (`## Execução`).
+- O CI das três células verde no e4ad2d2 (rodada 50976561689): Ubuntu 24.04, Ubuntu 22.04 com o Python 3.8 e macOS 15. O casamento da regra roda no `awk` do macOS, e o `assumir` tenta de novo com o git 2.56.1.
 - O cherry-pick dos commits de código no ramo da 1.7.0 é passo do lançamento, do dono, depois que este plano fecha: está na linha `pode sair`, e não prende o fecho.
 
 ### NÃO CONFERIDO
 
-| Item | Destino | Prova que fecha |
-|---|---|---|
-| O casamento da regra roda no `awk` do macOS e o kit roda no Python 3.8, como no CI (a máquina de prova só tem o `mawk` e o Python mais novo) | dono | o CI das três células verde, conferido por `sh pecas/scripts/frentes.sh ci --fechar` depois do push |
+Nada em aberto.
 
 ## Comunicados
 
