@@ -82,6 +82,7 @@ sys.path.insert(0, KIT)  # o instalador/ é do kit, mesmo quando o script é cha
 from instalador import acoes as acoes_mod  # noqa: E402
 from instalador.ajuda import AnalisadorPt  # noqa: E402
 from instalador import copias as copias_mod  # noqa: E402
+from instalador import modelos as modelos_mod  # noqa: E402
 from instalador import pendencias as pendencias_mod  # noqa: E402
 from instalador import problemas as problemas_mod  # noqa: E402
 from instalador import versao as versao_mod  # noqa: E402
@@ -155,6 +156,10 @@ def aplicar(proj, itens, gravado, ui_mod=None):
         if i.get("instancia"):  # a instancia volta pela acao de copia do instalar, que nao toca no que existe
             if acoes_mod.executar([copias_mod.acao_de_copia(KIT, i)], proj)["falhou"]:
                 continue
+            if i["sinal"] == "opencode":  # a peça do kit traz a lacuna do modelo, e com ela o OpenCode não começa
+                escolhas = gravado["modelos"].get("opencode") if isinstance(gravado.get("modelos"), dict) else None
+                modelos_mod.aplicar(proj, {"opencode": escolhas or modelos_mod.SEM_ESCOLHA},
+                                    so=[os.path.relpath(i["destino"], proj)])
             escritos.append(i)
         elif i["estado"] != "modo":
             copiar(i)

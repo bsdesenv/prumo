@@ -117,6 +117,33 @@ try:
     conferir("trocar_model: é idempotente",
              modelos.trocar_model(novo, "sonnet") == novo)
 
+    # OpenCode sem modelo: a linha da lacuna sai, e volta no mesmo lugar quando alguém escolhe
+    conferir("incluir: a linha entra logo abaixo do mode",
+             modelos.trocar_model("---\nmode: subagent\nsteps: 3\n---\nc\n", "p/x", incluir=True)
+             == "---\nmode: subagent\nmodel: p/x\nsteps: 3\n---\nc\n")
+    conferir("incluir: sem mode, a linha entra no fim do cabeçalho; sem cabeçalho, nada",
+             modelos.trocar_model("---\nname: x\n---\nc\n", "p/x", incluir=True) == "---\nname: x\nmodel: p/x\n---\nc\n"
+             and modelos.trocar_model("# corpo\n", "p/x", incluir=True) is None)
+    conferir("tirar_lacuna: o modelo que a pessoa escreveu fica, e a lacuna no corpo também",
+             modelos.tirar_lacuna("---\nmodel: meu/modelo\n---\nmodel: <MODELO_LEVE>\n")
+             == "---\nmodel: meu/modelo\n---\nmodel: <MODELO_LEVE>\n")
+    pasta_pecas = os.path.join(os.path.dirname(AQUI), "pecas", "opencode", "agents")
+    for nome in sorted(os.listdir(pasta_pecas)):
+        with open(os.path.join(pasta_pecas, nome), encoding="utf-8") as f:
+            peca = f.read()
+        sem = modelos.tirar_lacuna(peca)
+        conferir("peça %s: sem a linha não sobra modelo, e incluir depois dá o mesmo que trocar no lugar" % nome,
+                 modelos.modelo_do_cabecalho(sem) is None and "<MODELO_" not in sem.split("\n---\n")[0]
+                 and modelos.trocar_model(sem, "p/x", incluir=True) == modelos.trocar_model(peca, "p/x"))
+    lacunas = {"model": "<MODELO_PRINCIPAL>", "small_model": "<MODELO_LEVE>", "outra": {"a": 1},
+               "agent": {"explore": {"model": "<MODELO_PRINCIPAL>"}}}
+    conferir("opencode.json sem a lacuna: sem as chaves de modelo e sem objeto vazio, o resto igual",
+             modelos.sem_lacuna_opencode(lacunas) == {"outra": {"a": 1}})
+    conferir("opencode.json sem a lacuna: o que a pessoa escreveu fica, no explore e nos outros agentes",
+             modelos.sem_lacuna_opencode({"model": "meu/m", "agent": {"explore": {"model": "<MODELO_PRINCIPAL>",
+                                                                                  "steps": 2}, "outro": {}}})
+             == {"model": "meu/m", "agent": {"explore": {"steps": 2}, "outro": {}}})
+
     # aplicar: grava nos agentes e no opencode.json, e não toca no que não é do modelo
     proj = os.path.join(tmp, "projeto")
     for pasta in (".claude/agents", ".opencode/agents"):

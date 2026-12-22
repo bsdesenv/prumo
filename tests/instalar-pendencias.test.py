@@ -217,13 +217,11 @@ conferir("o fim do instalar aponta o roteiro precos-ausente",
 escrever(PRECOS, PRECOS_OK)
 conferir("precos.json escrito: some", com(deduzir(), onde=".claude/precos.json") == [] and deduzir() == [])
 
-# dependencia do opencode
+# o npm install do OpenCode não é pedido: ele cria o .opencode/node_modules sozinho
 novo()
 escrever(os.path.join(PROJ, ".opencode/agents/pleno.md"), "pronto\n")
 escrever(os.path.join(PROJ, "AGENTS.md"))
-conferir("opencode sem node_modules", len(com(deduzir(OC), "opencode", ".opencode/node_modules")) == 1)
-os.makedirs(os.path.join(PROJ, ".opencode/node_modules"))
-conferir("opencode com node_modules: some", deduzir(OC) == [])
+conferir("opencode sem node_modules: nenhuma pendência", deduzir(OC) == [])
 
 # sobra de resposta que desligou
 novo()
@@ -259,12 +257,9 @@ conferir("peca de $MEM de runtime que saiu: sobra",
 
 # lacuna de modelo: a pendência aponta para o comando do instalar, nunca para a mão
 novo()
-os.makedirs(os.path.join(PROJ, ".opencode/node_modules"))
 escrever(os.path.join(PROJ, "opencode.json"), '{"model": "<MODELO_PRINCIPAL>"}\n')
-r = com(deduzir(OC), "modelo", texto="--etapa modelos")
-conferir("modelo do opencode sem resposta: a pendência traz o comando do papel",
-         len(r) == 1 and "--modelo opencode:principal=ID" in r[0]["texto"]
-         and r[0]["onde"] == "opencode.json:1")
+conferir("modelo do opencode sem resposta não é pendência: a etapa modelos tira a linha",
+         com(deduzir(OC), "modelo") == [])
 
 novo()
 escrever(os.path.join(PROJ, ".claude/agents/levantamento.md"),
@@ -366,7 +361,7 @@ for arquivo in ENTRADA.get("arquivos", []):
              len(r) == 1 and r[0]["onde"] == arquivo and r[0]["texto"] == FRASE % arquivo)
     conferir(f"{arquivo}: a frase tem 25 palavras ou menos",
              len(r[0]["texto"].replace("`", "").split()) <= 25)
-    contagem, lista = passos.separar(r, {}, ["claude", "opencode"], "npx x", None)
+    contagem, lista = passos.separar(r, {}, "npx x", None)
     conferir(f"{arquivo}: o 'Falta voce' ganha um passo com a frase, sem comando, e nada vai ao agente",
              [p["titulo"] for p in lista] == [FRASE % arquivo] and lista[0]["comando"] is None
              and sum(contagem.values()) == 0)
@@ -378,8 +373,7 @@ for arquivo in ENTRADA.get("arquivos", []):
     escrever(os.path.join(PROJ, arquivo), COM_MARCADOR)
     conferir(f"mutacao: sem a chave no manifesto, o passo de {arquivo} some",
              servidor({"opcionais": {}}) == []
-             and passos.separar(servidor({"opcionais": {}}), {}, [], "npx x",
-                                None)[1] == [])
+             and passos.separar(servidor({"opcionais": {}}), {}, "npx x", None)[1] == [])
     outra = [dict(ENTRADA, marcador="<OUTRO>")]
     conferir(f"mutacao: com outro marcador no dado, {arquivo} nao recebe nada",
              servidor({"lacunas_aposentadas": outra}) == [])
@@ -447,6 +441,155 @@ preenchido = uma_linha(rodar(ENV, os.path.join(ORIGEM, "atualizar.py"), "--proje
                        + rodar(ENV, os.path.join(ORIGEM, "instalar.py"), *ARGS_INSTALAR).stdout)
 conferir("servidor preenchido nos dois arquivos: nem o atualizar nem o instalar avisam",
          "nunca foi preenchido" not in preenchido)
+
+
+# de ponta a ponta: o OpenCode sem modelo escolhido funciona, sem lacuna e sem npm install
+from instalador import modelos as modelos_oc  # noqa: E402
+
+FALSO = os.path.join(E2E, "opencode-falso")
+escrever(FALSO, "#!/bin/sh\necho p/principal\necho p/leve\necho p/pleno\necho p/outro\n")
+os.chmod(FALSO, 0o755)
+ENV_OC = dict(ENV, PRUMO_OPENCODE=FALSO)
+AGENTES_OC = sorted(modelos_oc.AGENTES_POR_PAPEL["opencode"])
+
+
+def projeto_oc(nome):
+    pasta = os.path.join(E2E, nome)
+    os.makedirs(pasta)
+    subprocess.run(["git", "init", "-q", pasta], env=ENV, check=True, capture_output=True)
+    return pasta
+
+
+def instalar_oc(pasta, *extra):
+    r = rodar(ENV_OC, os.path.join(ORIGEM, "instalar.py"), "--projeto", pasta, "--runtimes", "opencode", "--ignorar",
+              "nao", "--versionar", "nenhum", "--trava", "nao", "--sem-perguntas", *extra)
+    return r.returncode, r.stdout + r.stderr
+
+
+def lidos(pasta):
+    """Os agentes do OpenCode e o opencode.json do projeto, por caminho."""
+    out = {}
+    for rel in AGENTES_OC + ["opencode.json"]:
+        caminho = os.path.join(pasta, rel)
+        if os.path.isfile(caminho):
+            with open(caminho, encoding="utf-8") as f:
+                out[rel] = f.read()
+    return out
+
+
+def modelos_de(pasta):
+    """{arquivo: modelo} só dos arquivos com linha ou chave de modelo."""
+    out = {}
+    for rel, texto in lidos(pasta).items():
+        if rel == "opencode.json":
+            dados = json.loads(texto)
+            achados = (dados.get("model"), dados.get("small_model"),
+                       ((dados.get("agent") or {}).get("explore") or {}).get("model"))
+            if any(achados):
+                out[rel] = achados
+        elif modelos_oc.modelo_do_cabecalho(texto):
+            out[rel] = modelos_oc.modelo_do_cabecalho(texto)
+    return out
+
+
+def sem_pedido(saida):
+    texto = uma_linha(saida)
+    return not any(t in texto for t in ("npm install", "modelo recomendado", "sem resposta", "<MODELO",
+                                        "Escolher os modelos"))
+
+
+def arvore(pasta):
+    return sorted(os.path.join(r, n) for r, ds, ns in os.walk(pasta) if ".git" not in r.split(os.sep) for n in ns)
+
+
+with open(os.path.join(ORIGEM, "pecas", "mcp", "opencode.json"), encoding="utf-8") as f:
+    KIT_OC = json.load(f)
+SEM_MODELO_OC = {k: v for k, v in KIT_OC.items() if k not in ("model", "small_model", "agent")}
+
+NOVO_OC = projeto_oc("oc")
+codigo, saida = instalar_oc(NOVO_OC, "--simular")
+conferir("oc --simular: não escreve nada e não pede modelo nem npm install",
+         codigo == 0 and arvore(NOVO_OC) == [] and sem_pedido(saida))
+codigo, saida = instalar_oc(NOVO_OC)
+feitos = lidos(NOVO_OC)
+conferir("oc sem modelo: instala, sem lacuna e sem linha de modelo",
+         codigo == 0 and len(feitos) >= 7 and modelos_de(NOVO_OC) == {}
+         and not any("<MODELO_" in t for t in feitos.values()))
+conferir("oc sem modelo: o opencode.json é o do kit sem as chaves de modelo, sem objeto vazio",
+         json.loads(feitos.get("opencode.json", "{}")) == SEM_MODELO_OC)
+conferir("oc sem modelo: o fim não pede modelo nem npm install", sem_pedido(saida))
+codigo, saida = instalar_oc(NOVO_OC)
+conferir("oc rodar de novo: nada muda e nada é pedido",
+         codigo == 0 and lidos(NOVO_OC) == feitos and sem_pedido(saida) and "linha do modelo" not in saida)
+
+codigo, saida = instalar_oc(NOVO_OC, "--etapa", "modelos", "--modelo", "opencode:leve=p/leve")
+conferir("oc escolher o leve depois: a linha entra só nos arquivos do leve",
+         codigo == 0 and modelos_de(NOVO_OC) == {".opencode/agents/mecanico.md": "p/leve",
+                                                 "opencode.json": (None, "p/leve", None)})
+leve = lidos(NOVO_OC)
+instalar_oc(NOVO_OC, "--etapa", "modelos", "--modelo", "opencode:leve=p/leve")
+conferir("oc a mesma escolha de novo não muda nada", lidos(NOVO_OC) == leve)
+instalar_oc(NOVO_OC, "--etapa", "modelos", "--modelo", "opencode:leve=p/outro")
+conferir("oc trocar o modelo já escolhido segue funcionando",
+         modelos_de(NOVO_OC).get(".opencode/agents/mecanico.md") == "p/outro")
+instalar_oc(NOVO_OC, "--etapa", "modelos", "--modelo", "opencode:principal=p/principal")
+conferir("oc o principal depois: etapa, juiz-medio, model e explore; o pleno segue sem linha e sem lacuna",
+         modelos_de(NOVO_OC) == {".opencode/agents/mecanico.md": "p/outro",
+                                 ".opencode/agents/etapa.md": "p/principal",
+                                 ".opencode/agents/juiz-medio.md": "p/principal",
+                                 "opencode.json": ("p/principal", "p/outro", "p/principal")}
+         and not any("<MODELO_" in t for t in lidos(NOVO_OC).values()))
+
+
+def removidos(pasta):
+    """O que o remover --simular diz que apaga, dentre os arquivos do OpenCode."""
+    texto = rodar(ENV_OC, os.path.join(ORIGEM, "remover.py"), "--projeto", pasta, "--simular").stdout
+    from instalador import remocao, respostas  # noqa: E402
+    with open(os.path.join(ORIGEM, "maquina.json"), encoding="utf-8") as f:
+        ctx = {"kit": ORIGEM, "proj": pasta, "manifesto": json.load(f), "mem": os.path.join(E2E, "mem"),
+               "git": respostas.raiz_git(pasta)}
+    acoes = remocao.planejar(ctx, {"spec": False, "memoria": False})[0]
+    return texto, {a["destino"] for a in acoes if a["tipo"] == "apaga"}
+
+
+_, apaga = removidos(NOVO_OC)
+conferir("oc remover: os arquivos com e sem a linha são do kit", set(lidos(NOVO_OC)) <= apaga)
+MEXIDO = os.path.join(NOVO_OC, ".opencode/agents/pleno.md")
+original = lidos(NOVO_OC)[".opencode/agents/pleno.md"]
+escrever(MEXIDO, original + "regra do projeto\n")
+_, apaga = removidos(NOVO_OC)
+conferir("oc remover: o agente editado pelo dev segue editado", ".opencode/agents/pleno.md" not in apaga)
+
+os.remove(MEXIDO)
+os.remove(os.path.join(NOVO_OC, ".opencode/agents/mecanico.md"))
+r = rodar(ENV_OC, os.path.join(ORIGEM, "atualizar.py"), "--projeto", NOVO_OC, "--aplicar")
+voltaram = lidos(NOVO_OC)
+conferir("oc atualizar: a instância que volta vem sem lacuna, e com o modelo escolhido para o papel dela",
+         ".opencode/agents/pleno.md" in voltaram and "<MODELO_" not in voltaram[".opencode/agents/pleno.md"]
+         and voltaram[".opencode/agents/pleno.md"] == original
+         and modelos_de(NOVO_OC).get(".opencode/agents/mecanico.md") == "p/outro")
+_, apaga = removidos(NOVO_OC)
+conferir("oc depois do atualizar, o remover os trata como do kit", set(voltaram) <= apaga)
+
+VELHO_OC = projeto_oc("oc-velho")
+instalar_oc(VELHO_OC)
+for rel in AGENTES_OC:
+    if os.path.isfile(os.path.join(VELHO_OC, rel)):
+        with open(os.path.join(ORIGEM, "pecas", "opencode", "agents", os.path.basename(rel)), encoding="utf-8") as f:
+            escrever(os.path.join(VELHO_OC, rel), f.read())
+escrever(os.path.join(VELHO_OC, "opencode.json"), json.dumps(KIT_OC))
+proprio = os.path.join(VELHO_OC, ".opencode/agents/pleno.md")
+escrever(proprio, lidos(VELHO_OC)[".opencode/agents/pleno.md"].replace("<MODELO_PLENO>", "meu/modelo"))
+codigo, saida = instalar_oc(VELHO_OC, "--etapa", "modelos")
+conferir("oc projeto antigo com a lacuna: a etapa modelos a tira, e o modelo da pessoa fica",
+         codigo == 0 and modelos_de(VELHO_OC) == {".opencode/agents/pleno.md": "meu/modelo"}
+         and not any("<MODELO_" in t for t in lidos(VELHO_OC).values())
+         and json.loads(lidos(VELHO_OC)["opencode.json"]) == SEM_MODELO_OC)
+
+SO_MAQUINA = projeto_oc("oc-maquina")
+instalar_oc(SO_MAQUINA, "--etapa", "maquina")
+conferir("oc só a etapa maquina: os arquivos também não ficam com a lacuna",
+         len(lidos(SO_MAQUINA)) >= 7 and not any("<MODELO_" in t for t in lidos(SO_MAQUINA).values()))
 
 shutil.rmtree(TMP, ignore_errors=True)
 print(f"\n{total[0] - len(falhas)}/{total[0]} provas ok" + (f"; falharam: {', '.join(falhas)}" if falhas else ""))

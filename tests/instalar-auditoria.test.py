@@ -259,7 +259,7 @@ try:
     lista = [termo for termo, _ in termos]
     da_d8 = ["sobreposto", "kit.json", "etapa", "opcional", "harness", "hooksPath", "_fontes", "_IAdoc", "ponte",
              "mescla", "docblock", "precos.json", "modelo-pendente", "opcional-pendente", "precos-ausente",
-             "opencode-npm", "hooks-path", "ID", "GRUPO", "HARNESS", "saída de dado", "consentimento",
+             "hooks-path", "ID", "GRUPO", "HARNESS", "saída de dado", "consentimento",
              "varredura", "instância", "roteiro"]
     faltam = [t for t in da_d8 if t not in lista]
     conferir("o termos.txt traz a lista da D8%s" % (": faltam %s" % faltam if faltam else ""), not faltam)

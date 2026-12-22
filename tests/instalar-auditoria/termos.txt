@@ -24,7 +24,6 @@ precos.json
 modelo-pendente
 opcional-pendente
 precos-ausente
-opencode-npm
 hooks-path
 
 # Os marcadores de lugar da ajuda

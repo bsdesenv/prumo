@@ -103,7 +103,7 @@ def _falta(lista, col):
 def imprimir_fim(resultado, pendencias, kit, runtimes, segundos, destinos, remoto, tela, com_frase):
     """Imprime o fim. tela: no terminal, com o fio, a cor e o tempo; sem ela, o mesmo texto em pipe.
     com_frase é falso quando o atualizar chama o instalar e fecha ele mesmo."""
-    contagem, lista = passos.separar(pendencias, destinos, runtimes, problemas.NPX, remoto)
+    contagem, lista = passos.separar(pendencias, destinos, problemas.NPX, remoto)
     col = max(20, ui.largura() - ui.RECUO)
     corpo = _agente(contagem, runtimes) + _falta(lista, col)
     rodape = ui.fraco(ui.PAGINA + " · MIT · " + ui.autor(kit))

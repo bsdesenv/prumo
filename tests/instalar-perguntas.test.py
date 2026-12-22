@@ -438,10 +438,10 @@ def main():
 
     codigo, resultado, saida = cena_pty("tela-oc", b"\r")
     conferir("tela com o OpenCode: o recomendado termina na entrada, sem tela de modelo do OpenCode, e diz que "
-             "o modelo fica para o fim",
+             "ele usa o modelo que a pessoa já usa",
              codigo == 0 and json.loads(resultado) == recomendado
              and "modelo.opencode.principal" not in resultado and "você usa no OpenCode" not in saida
-             and "OpenCode: o modelo fica para o passo do fim" in saida)
+             and "OpenCode: o modelo que você já usa" in saida)
     codigo, resultado, saida = cena_pty_passos("tela-oc", [("Como você quer instalar?", b"\x1b[B\r"),
                                                            ("Quais extras", b"\r"),
                                                            ("Modelos do Claude Code", b"\r"),

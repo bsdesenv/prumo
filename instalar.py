@@ -116,8 +116,12 @@ def planejar(ctx, etapas, motor):
         acoes.append({"tipo": "kitjson", "dados": dados})
     if "maquina" in etapas:
         acoes.extend(copias.planejar(ctx))
-    if "modelos" in etapas:  # depois das cópias: os agentes têm de existir para receber o model
-        escolhidos = modelos_resolvidos(ctx["respostas"]["valor"])
+    if "maquina" in etapas or "modelos" in etapas:  # depois das cópias: os agentes têm de existir para receber o model
+        escolhidos = modelos_resolvidos(ctx["respostas"]["valor"]) if "modelos" in etapas else {}
+        copiados = {a["destino"] for a in acoes if a["tipo"] == "copia"}
+        if "opencode" in (ctx["respostas"]["valor"].get("runtimes") or []) and "opencode" not in escolhidos \
+                and modelos.ha_lacuna_opencode(ctx["proj"], copiados):
+            escolhidos["opencode"] = modelos.SEM_ESCOLHA  # com a lacuna o OpenCode não começa
         if escolhidos:
             acoes.append({"tipo": "modelos", "modelos": escolhidos,
                           "origens": origens_dos_modelos(ctx["respostas"]["origem"], escolhidos)})

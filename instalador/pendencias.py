@@ -15,8 +15,9 @@ Como cada pendencia sai do estado:
 - opcional ligado sem o trabalho do agente: release sem hooks/pre-push; navegador, com claude,
   sem .claude/skills/*-qa/SKILL.md; custo, com claude, sem um .claude/precos.json que o medidor leia
   (o atualizar cobra o mesmo, por precos_pendente).
-- lacuna de modelo (<MODELO_PRINCIPAL>, <MODELO_LEVE>, <MODELO_PLENO>): uma pendencia por papel e runtime, com o comando do instalar que responde e
-  grava; quem grava e o instalador, nunca a IA.
+- lacuna de modelo do Claude Code (<MODELO_PRINCIPAL>, <MODELO_LEVE>, <MODELO_PLENO>): uma pendencia por papel,
+  com o comando do instalar que responde e grava; quem grava e o instalador, nunca a IA. No OpenCode a lacuna
+  não é pendência: a etapa modelos a tira, e sem modelo escolhido ele usa o que a pessoa já usa.
 - servidor: o marcador que uma versao velha do kit instalou e ainda esta no .mcp.json ou no opencode.json do
   projeto (chave lacunas_aposentadas do manifesto); e passo do dev, o kit nao mexe no arquivo.
 """
@@ -182,15 +183,14 @@ def deduzir(ctx, acoes):
         nomes = [m for m in achados if m not in MARCADOR_MODELO]
         if nomes:
             add("agente", onde, "preencha " + ", ".join(nomes) + " com o que é do projeto")
-        sinal = inst.get("sinal")
-        if sinal in RUNTIMES:
+        if inst.get("sinal") == "claude":
             for m in achados:
                 papel = MARCADOR_MODELO.get(m)
                 if papel:
-                    modelo_pendente.setdefault((sinal, papel), onde)
-    for (sinal, papel), onde in modelo_pendente.items():
-        add("modelo", onde, "modelo %s do %s sem resposta: rode %s instalar --etapa modelos "
-                       "--modelo %s:%s=ID" % (papel, sinal, problemas_mod.NPX, sinal, papel))
+                    modelo_pendente.setdefault(papel, onde)
+    for papel, onde in modelo_pendente.items():
+        add("modelo", onde, "modelo %s do claude sem resposta: rode %s instalar --etapa modelos "
+                       "--modelo claude:%s=ID" % (papel, problemas_mod.NPX, papel))
 
     out.extend(lacunas_aposentadas(man, proj))
 
@@ -208,9 +208,6 @@ def deduzir(ctx, acoes):
         precos = precos_pendente(proj)
         if precos:
             out.append(precos)
-
-    if "opencode" in runtimes and not os.path.isdir(os.path.join(proj, ".opencode", "node_modules")):
-        add("opencode", ".opencode/node_modules", "rode npm install em .opencode (dependência do plugin do OpenCode)")
 
     # sobra: o que a resposta desligou e ainda está no projeto
     for item in list(man.get("pecas", [])) + list(man.get("instancias", [])):

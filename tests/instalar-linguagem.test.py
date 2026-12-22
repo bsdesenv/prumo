@@ -71,7 +71,6 @@ TIPOS = {
     "onde": (r"Escolher onde fica o ambiente de IA", [PREF_INSTALAR]),
     "trava": (r"Ligar as travas de commit deste clone", [PREF_INSTALAR + r" --trava sim"]),
     "modelos": (r"Escolher os modelos que ficaram sem resposta \(([^)]+)\)", [PREF_INSTALAR]),
-    "npm": (r"Instalar a dependência do plugin do OpenCode", [r"cd \.opencode && npm install"]),
     "ambiente": (r"Levar o ambiente a um servidor",
                  [PREF_AMBIENTE + r" remoto <URL>", PREF_AMBIENTE + r" enviar", PREF_AMBIENTE + r" clonar <URL>"]),
     "servidor": (r"Enviar o ambiente ao servidor (\S+)",
@@ -79,8 +78,8 @@ TIPOS = {
     "recomendado": (r"Para responder tudo com o padrão, rode de novo com --recomendado:",
                     [PREF_INSTALAR + r" --recomendado"]),
 }
-# A ordem do contrato dos passos: o commit, onde fica o ambiente, a trava, os modelos, o npm install e o ambiente.
-ORDEM = ("commit", "onde", "trava", "modelos", "npm", "ambiente", "servidor", "recomendado")
+# A ordem do contrato dos passos: o commit, onde fica o ambiente, a trava, os modelos e o ambiente.
+ORDEM = ("commit", "onde", "trava", "modelos", "ambiente", "servidor", "recomendado")
 LETRAS_DO_AMBIENTE = ("a) Crie um repositório novo, privado e vazio", "b) Ligar o ambiente ao servidor",
                       "c) Enviar leva o ambiente para fora deste computador", "d) Noutro computador")
 LETRAS_DO_SERVIDOR = ("c) Enviar leva o ambiente para fora deste computador", "d) Noutro computador")
@@ -337,7 +336,7 @@ def _opencode_com_tres_modelos(env):
 
 
 def t_continuacao(rt):
-    """O Recomendado deixa os modelos do OpenCode em aberto; o instalar seguinte pergunta só eles e os grava."""
+    """O Recomendado deixa o OpenCode no modelo que a pessoa já usa; o instalar seguinte pergunta só esses e os grava."""
     with medir.corrida_nova(rt) as (_, repo, env):
         _opencode_com_tres_modelos(env)
         primeiro = _medida(driver.rodar(PRUMO_ARGV + ["instalar"], env, repo, []))
@@ -428,27 +427,21 @@ def esperado(ident, rt):
     if ident in ("A5", "B2", "B3", "B5"):
         passos["trava"] = True
         passos["recomendado"] = True
-    if ident in ("B2", "B3"):
-        passos["modelos"] = " e ".join(NOMES[r] for r in ef)
-    elif "opencode" in ef:
-        passos["modelos"] = NOMES["opencode"]
-    if "opencode" in ef:
-        passos["npm"] = True
+    if ident in ("B2", "B3") and "claude" in ef:  # o OpenCode sem modelo não é passo: usa o que a pessoa já usa
+        passos["modelos"] = NOMES["claude"]
     if ident in ("A3", "B2", "B4"):
         passos["ambiente"] = True
     return passos
 
 
 def esperado_sem_resposta(rt, servidor=None, trava=True):
-    """O "Falta você" de um `instalar --sem-perguntas` num projeto novo: a trava, os modelos de todos os assistentes,
-    o npm do OpenCode e, com servidor ligado, o item que só leva e traz."""
+    """O "Falta você" de um `instalar --sem-perguntas` num projeto novo: a trava, os modelos do Claude Code e, com
+    servidor ligado, o item que só leva e traz."""
     ef = medir.CONJUNTOS[rt]
-    passos = {"modelos": " e ".join(NOMES[r] for r in ef)}
+    passos = {"modelos": NOMES["claude"]} if "claude" in ef else {}
     if trava:
         passos["trava"] = True
         passos["recomendado"] = True
-    if "opencode" in ef:
-        passos["npm"] = True
     if servidor:
         passos["servidor"] = servidor
     return passos
@@ -500,8 +493,8 @@ def tem_modelos(medida):
 
 
 def problemas_da_continuacao(rt, c):
-    """O Recomendado deixa os modelos do OpenCode em aberto; o instalar seguinte pergunta só eles, os grava, e o
-    fim seguinte não os pede mais. Sem OpenCode, nada disso se pergunta."""
+    """O Recomendado não pede os modelos do OpenCode e diz que ele usa o que a pessoa já usa; o instalar seguinte
+    pergunta só eles e os grava. Sem OpenCode, nada disso se pergunta."""
     if c.get("excecao"):
         return ["a corrida quebrou: " + c["excecao"]]
     p, s, t = c["primeiro"], c["segundo"], c["terceiro"]
@@ -510,8 +503,10 @@ def problemas_da_continuacao(rt, c):
     if "opencode" not in medir.CONJUNTOS[rt]:
         return problemas + (["sem OpenCode, o segundo instalar perguntou %s" % s["telas"]]
                             if [x for x in s["telas"] if "OpenCode" in x or x.startswith("Quais assistentes")] else [])
-    if not tem_modelos(p):
-        problemas.append("o primeiro instalar devia deixar os modelos do OpenCode como passo")
+    if tem_modelos(p):
+        problemas.append("o primeiro instalar não devia pedir modelo")
+    if "o modelo que você já usa" not in normal(p["texto"]):
+        problemas.append("a tela do Recomendado não diz que o OpenCode usa o modelo que a pessoa já usa")
     if s["telas"] != MODELOS_DO_OPENCODE + ["Instalar agora?"]:
         problemas.append("o segundo instalar perguntou %s" % s["telas"])
     if "já instalado: pergunta só o que ficou em aberto" not in normal(s["texto"]):
@@ -649,9 +644,6 @@ a1 = R[("cenario", "ambos", "A1")]
 DOIS = ("claude", "opencode")
 fiel = problemas_do_falta(a3["falta_voce"], a3["texto"], esperado("A3", "ambos"))
 conferir("a regra do Falta você passa na saída de verdade (A3, os dois assistentes)", not fiel, fiel)
-sem_npm = [x for x in a3["falta_voce"] if "npm install" not in x]
-conferir("sem o comando do npm install, o passo reprova",
-         problemas_do_falta(sem_npm, a3["texto"], esperado("A3", "ambos")) != [])
 sem_letra_b = [x for x in a3["falta_voce"] if not x.strip().startswith("b) Ligar")]
 conferir("sem a letra b do ambiente, o passo reprova",
          problemas_do_falta(sem_letra_b, a3["texto"], esperado("A3", "ambos")) != [])
@@ -691,7 +683,9 @@ conferir("a continuação reprova se o registro não grava, se pergunta de mais 
          and problemas_da_continuacao("ambos", dict(continuacao, modelos={})) != []
          and problemas_da_continuacao("ambos", dict(continuacao, segundo=dict(
              continuacao["segundo"], telas=["Instalar agora?"]))) != []
-         and problemas_da_continuacao("ambos", dict(continuacao, terceiro=continuacao["primeiro"])) != [])
+         and problemas_da_continuacao("ambos", dict(continuacao, terceiro=dict(
+             continuacao["terceiro"], falta_voce=b2["falta_voce"]))) != []
+         and problemas_da_continuacao("ambos", dict(continuacao, primeiro=dict(continuacao["primeiro"], texto=""))) != [])
 conferir("o cancelar reprova se sai 0, se escreve ou se não diz como recomeçar",
          problemas_do_cancelar(cancelar) == [] and problemas_do_cancelar(dict(cancelar, codigo=0)) != []
          and problemas_do_cancelar(dict(cancelar, mudou=["spec/x"])) != []

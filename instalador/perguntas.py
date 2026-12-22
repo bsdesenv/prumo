@@ -326,7 +326,7 @@ def _previa_recomendado(mods, claude, opencode, git, rec, saida):
         modelos_txt.append(" · ".join("%s %s %s" % (por[p], ARTIGO_PAPEL[p], NOME_PAPEL[p])
                                       for p in ESCADA_CLAUDE if por.get(p)))
     if opencode:
-        modelos_txt.append("OpenCode: o modelo fica para o passo do fim")
+        modelos_txt.append("OpenCode: o modelo que você já usa")
     for n, txt in enumerate(modelos_txt):
         linhas.append(("modelos   " if n == 0 else "          ") + txt)
     git_txt = []
@@ -457,7 +457,7 @@ def _uma(item, atual, respostas, entrada, saida, pode):
 
 def _tela(itens, entrada, saida):
     """O lote depois dos agentes, no terminal. Numa instalação nova, a entrada: o recomendado responde
-    tudo o que tem recomendado e termina ali, com o modelo do OpenCode sem resposta, para o passo do fim; o
+    tudo o que tem recomendado e termina ali, com o OpenCode no modelo que a pessoa já usa; o
     personalizar abre os extras, os modelos do Claude, os do OpenCode e o git, já com o recomendado marcado. ← volta um
     passo; no primeiro, sobe como Voltar para quem chamou refazer os agentes."""
     por = {it["chave"]: it for it in itens}
