@@ -23,7 +23,7 @@
 # Portabilidade (Linux e macOS): POSIX sh e awk, LC_ALL=C (a ordem do sort e o awk iguais nos dois),
 # valores passados ao awk por ENVIRON e por arquivo (o -v interpreta barras), a substituição do molde
 # é literal (sem gsub, que trata & e \), sem `sed -i`, sem `readlink -f`, `mktemp` com molde, caminhos
-# físicos (`pwd -P`) e o hash pelo `git hash-object`.
+# físicos (`pwd -P`).
 set -u
 LC_ALL=C
 export LC_ALL

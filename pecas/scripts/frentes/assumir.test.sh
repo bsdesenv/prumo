@@ -671,6 +671,16 @@ contem corrida-na-trava-da-ref "dev_1: Ana" "$(git -C "$O" show "refs/heads/dese
 confere corrida-na-trava-da-ref "frente/$P.1" "$(branch_de "$C")"
 confere corrida-na-trava-da-ref "" "$(vazio_tmp)"
 
+# ---- trava-presa: a trava da ref não solta; a terceira recusa mostra a causa e não diz que o origin mudou ----
+caso presa Ana ana@exemplo.test
+: > "$O/refs/heads/desenv.lock"
+saida=$(assumir "$C" "$P.1")
+confere trava-presa 1 "$?"
+contem trava-presa "o origin não gravou origin/desenv nas três tentativas" "$saida"
+contem trava-presa "cannot lock ref" "$saida"
+nao_contem trava-presa "mudou nas três tentativas" "$saida"
+confere trava-presa "" "$(vazio_tmp)"
+
 # ---- sigterm-sem-worktree: o SIGTERM no meio do commit não deixa worktree nem envia ----
 caso sigterm Ana ana@exemplo.test
 mkdir -p "$T/hk-sinal"

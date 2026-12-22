@@ -607,7 +607,11 @@ while :; do
       if [ "$tent" -lt 3 ]; then
         continue
       fi
-      echo "assumir: origin/$INTEG mudou nas três tentativas; rode de novo." >&2
+      case $saida in
+        *'[rejected]'*) echo "assumir: origin/$INTEG mudou nas três tentativas; rode de novo:" >&2 ;;
+        *) echo "assumir: o origin não gravou origin/$INTEG nas três tentativas. Se outra pessoa enviava no mesmo instante, rode de novo; se repetir, a causa está abaixo:" >&2 ;;
+      esac
+      printf '%s\n' "$saida" >&2
       exit 1
       ;;
   esac
