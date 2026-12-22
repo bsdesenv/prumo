@@ -674,7 +674,7 @@ function resolve(p,   n, i, k, parts, out, r) {
   for (i = 1; i <= k; i++) r = r (i > 1 ? "/" : "") out[i]
   return r
 }
-# o token t em s, sem letra, digito, `_` ou `-` colado de cada lado
+# o token t em s inteiro: sem letra, digito, `_`, `-` ou `/` colado de cada lado
 function ache_tok(s, t,   off, pos, antes, depois) {
   off = 0
   while ((pos = index(substr(s, off + 1), t)) > 0) {
@@ -682,69 +682,101 @@ function ache_tok(s, t,   off, pos, antes, depois) {
     off = pos
     antes = (pos > 1) ? substr(s, pos - 1, 1) : ""
     depois = substr(s, pos + length(t), 1)
-    if ((antes == "" || antes !~ /[A-Za-z0-9_-]/) && (depois == "" || depois !~ /[A-Za-z0-9_-]/)) return 1
+    if ((antes == "" || antes !~ /[A-Za-z0-9_\/-]/) && (depois == "" || depois !~ /[A-Za-z0-9_\/-]/)) return 1
   }
   return 0
 }
 # Uso entre frentes: regra de montagem. Enquanto toda tarefa das frentes 1 em diante esta `pendente`, o arquivo
 # do `escreve` de uma frente que importa o arquivo que outra frente escreve reprova o plano (uso-entre-frentes).
 # Plano ja comecado nao reprova por ela. So a linha de import (import, from, require, use, include, load,
-# source), sem comentario, e so o arquivo que ja existe. Regras de casamento: o caminho inteiro; o import relativo
-# entre aspas, com ou sem extensao (`./criar.service`, `./api.js` para `api.ts`); o caminho com `.` ou `\` no
-# lugar de `/` (`pedidos.criar`, `App\Pedidos\Criar`); `from pacote import modulo`; `index` e `__init__` pela
-# pasta. O que ela nao reconhece passa calado: alias de caminho (`@/`), import relativo do Python (`from ..x
-# import y`), pacote cuja raiz nao e a do projeto (o `src/` do Python e do PHP, Java), Go, Rust, `import pacote`
-# da raiz, `use X\{A, B}`, caminho montado na hora, pasta no `escreve`, arquivo novo e teste que ninguem escreve.
-function usa_linha(linha, a, f,   b0, d, nm, n, resto, q, m, r, pos, pat) {
-  if (linha !~ /(^|[^A-Za-z0-9_])(import|from|require|require_relative|use|using|include|load|source)([^A-Za-z0-9_]|$)/) return 0
-  if (linha ~ /^[ \t]*(\/\/|#|\*|\/\*)/) return 0
-  if (ache_caminho(linha, f)) return 1
-  b0 = sem_ext(f); nm = nomede(b0)
-  if (nm == "index" || nm == "__init__") { b0 = dirde(b0); nm = nomede(b0) }
-  if (b0 == "") return 0
-  q = sprintf("%c", 39)
-  resto = linha
-  while (match(resto, "[\"" q "]\\.\\.?/[^\"" q "]*[\"" q "]")) {
-    m = substr(resto, RSTART + 1, RLENGTH - 2)
-    resto = substr(resto, RSTART + RLENGTH)
-    r = resolve(dirde(a) "/" m)
-    if (r != "" && (r == b0 || r == f || sem_ext(r) == b0)) return 1
-  }
-  d = dirde(b0)
-  if (d == "") return 0
-  n = tolower(linha); gsub(/\\/, "/", n); gsub(/\./, "/", n)
-  b0 = tolower(b0); gsub(/\./, "/", b0); d = tolower(d); gsub(/\./, "/", d)
-  if (ache_tok(n, b0)) return 1
-  pat = "from " d " import"
-  pos = index(n, pat)
-  if (pos > 0 && (pos == 1 || substr(n, pos - 1, 1) !~ /[A-Za-z0-9_-]/) && ache_tok(substr(n, pos + length(pat)), tolower(nm))) return 1
-  return 0
+# source), sem o comentario, e so o arquivo que ja existe. Entre aspas e caminho; fora delas, nome de modulo. Nos
+# dois so vale o caminho inteiro: o `./api/client` do proprio modulo nao e o `api/client.ts` da outra frente.
+# O que ela nao reconhece passa calado: alias de caminho (`@/`), pacote cuja raiz nao e a do projeto (o `src/` do
+# Python e do PHP, Java), Go, Rust, `import pacote` da raiz, `use X\{A, B}`, `from pacote import (` com o nome na
+# linha de baixo, caminho montado com variavel, pasta no `escreve`, arquivo novo e teste que ninguem escreve.
+#
+# so_import: a linha l sem o comentario, ou "" quando ela nao importa nada. O `#include` do C nao e comentario.
+function so_import(l) {
+  if (l ~ /^[ \t]*(\/\/|\*|\/\*)/) return ""
+  if (l !~ /^[ \t]*#/) sub(/[ \t]#.*$/, "", l)
+  else if (l !~ /^[ \t]*#[ \t]*include[^A-Za-z0-9_]/) return ""
+  sub(/[ \t]\/[\/*].*$/, "", l)
+  return (l ~ /(^|[^A-Za-z0-9_])(import|from|require|require_relative|use|using|include|load|source)([^A-Za-z0-9_]|$)/) ? l : ""
 }
-function confere_uso_entre_frentes(   i, j, x, y, a, f, n, k, l, achou, ja, nl, ln) {
+# mesmo_arquivo: o caminho r, ja resolvido, e o de f. b1 e o f sem a extensao, e b0 a pasta, no `index` e no
+# `__init__`. O `./api.js` vale para o `api.ts`; o `./api.css`, nao.
+function mesmo_arquivo(r, f, b1, b0) {
+  if (r == "") return 0
+  if (r == f || r == b1 || r == b0) return 1
+  return f ~ /\.[cm]?tsx?$/ && sub(/\.[cm]?jsx?$/, "", r) && r == b1
+}
+# importa: a linha de import l, do arquivo a, traz o arquivo f. O caminho entre aspas parte da pasta de a quando
+# comeca por `./` ou `../` (o `/../` do `__DIR__` tambem) e no `#include`; senao, da raiz do projeto.
+function importa(l, a, f,   b0, b1, d, nm, q, m, r, resto, pos, pat) {
+  b1 = sem_ext(f); b0 = b1
+  if (nomede(b1) == "index" || nomede(b1) == "__init__") b0 = dirde(b1)
+  nm = nomede(b0); d = dirde(b0)
+  q = sprintf("%c", 39)
+  while (match(l, "\"[^\"]*\"|" q "[^" q "]*" q)) {
+    m = substr(l, RSTART + 1, RLENGTH - 2)
+    l = substr(l, 1, RSTART - 1) " " substr(l, RSTART + RLENGTH)
+    sub(/\?.*$/, "", m)
+    if (m ~ /^\/?\.\.?(\/|$)/) {
+      if (mesmo_arquivo(resolve(dirde(a) "/" m), f, b1, b0)) return 1
+      continue
+    }
+    if (m == f || (m ~ /\// && mesmo_arquivo(resolve(m), f, b1, b0))) return 1
+    if (l ~ /^[ \t]*#/ && resolve(dirde(a) "/" m) == f) return 1
+    if (d != "" && m !~ /\//) { gsub(/\./, "/", m); if (m == b0) return 1 }
+  }
+  if (ache_caminho(l, f)) return 1
+  # o `from` com pontos do Python: um ponto e a pasta de a, e cada ponto a mais sobe uma
+  if (match(l, /(^|[ \t])from[ \t]+\.[A-Za-z0-9_.]*[ \t]+import/)) {
+    m = substr(l, RSTART, RLENGTH); resto = substr(l, RSTART + RLENGTH)
+    sub(/^[ \t]*from[ \t]+\./, "", m); sub(/[ \t]+import$/, "", m)
+    r = dirde(a)
+    while (sub(/^\./, "", m)) r = dirde(r)
+    gsub(/\./, "/", m)
+    r = resolve(r "/" m)
+    return r != "" && (r == b0 || (r == d && ache_tok(resto, nm)))
+  }
+  if (d == "") return 0
+  # `from x` sem o `import` nao e import: e a consulta de SQL, numa linha dela
+  if (l ~ /(^|[ \t])from[ \t]/ && l !~ /[ \t]import([^A-Za-z0-9_]|$)/) return 0
+  sub(/use[ \t]+\\/, "use ", l)
+  l = tolower(l); gsub(/[\\.]/, "/", l)
+  b0 = tolower(b0); gsub(/\./, "/", b0); d = tolower(d); gsub(/\./, "/", d)
+  if (ache_tok(l, b0)) return 1
+  pat = "from " d " import"
+  pos = index(l, pat)
+  return pos > 0 && ache_tok(substr(l, pos + length(pat)), tolower(nm))
+}
+function confere_uso_entre_frentes(   i, j, x, y, a, f, n, l, nl, ni, imp, txt, num, ja) {
   for (i = 1; i <= nt; i++) if (fr[i] > 0 && status[i] != "pendente") return
   for (i = 1; i <= nt; i++) {
     if (fr[i] == 0) continue
     for (x = 1; x <= nw[i]; x++) {
       a = w[i, x]
-      # O mawk aborta ao ler pasta, e o `escreve` aceita pasta sem a barra no fim.
-      if (a == "" || a == "-" || a ~ /\.(md|txt|csv)$/ || ehdir(a)) continue
-      if (!(a in lido)) {
-        nl = 0
-        while ((getline l < (base "/" a)) > 0) ln[a, ++nl] = l
+      # JSON e texto nao importam nada; pasta, com ou sem a barra no fim, faz o mawk abortar na leitura.
+      if (a == "" || a == "-" || a ~ /\.(md|txt|csv|json)$/ || ehdir(a)) continue
+      if (!(a in imp)) {
+        nl = ni = 0
+        while ((getline l < (base "/" a)) > 0) {
+          nl++
+          if ((l = so_import(l)) != "") { txt[a, ++ni] = l; num[a, ni] = nl }
+        }
         close(base "/" a)
-        lido[a] = nl
+        imp[a] = ni
       }
-      if (lido[a] == 0) continue
       for (j = 1; j <= nt; j++) {
         if (j == i || fr[j] == 0 || fr[j] == fr[i]) continue
         for (y = 1; y <= nw[j]; y++) {
-          f = w[j, y]
+          f = w[j, y]; sub(/^(\.\/)+/, "", f)
           if (f == "" || f == "-" || substr(f, length(f), 1) == "/" || f == a || (a SUBSEP f) in ja) continue
-          achou = 0
-          for (n = 1; n <= lido[a] && !achou; n++) if (usa_linha(ln[a, n], a, f)) achou = n
-          if (!achou) continue
+          for (n = 1; n <= imp[a]; n++) if (importa(txt[a, n], a, f)) break
+          if (n > imp[a]) continue
           ja[a, f] = 1
-          erro(tid[i] " (frente " fr[i] ") e " tid[j] " (frente " fr[j] "): " a ":" achou " usa " f ", que a frente " fr[j] " escreve; leve o que as duas usam para a frente 0, ou junte as tarefas na mesma frente (uso-entre-frentes)")
+          erro(tid[i] " (frente " fr[i] ") e " tid[j] " (frente " fr[j] "): " a ":" num[a, n] " usa " f ", que a frente " fr[j] " escreve; leve o que as duas usam para a frente 0, ou junte as tarefas na mesma frente (uso-entre-frentes)")
         }
       }
     }
@@ -1374,6 +1406,8 @@ END {
   nome = arquivo; sub(/^.*\//, "", nome)
   if (nerros == 0)
     for (i = 1; i <= nt; i++) if (status[i] == "pendente") confere_linhas_citadas(i)
+  # Fora do --registro, de proposito: a regra le o codigo da arvore, e a frente que acabou de digitar o import
+  # sairia do --donos, com a trava solta para ela.
   if (devs_n >= 2) confere_uso_entre_frentes()
   if (nerros > 0) {
     for (e = 1; e <= nerros; e++) print "FALHA  " nome ": " erros[e]

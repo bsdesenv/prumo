@@ -1077,56 +1077,116 @@ plano vermelho: 3 falha(s)" 1
   fi
 
   # uso-entre-frentes, em tabela. ue_caso <esperado> <arquivo da frente 1> <arquivo da frente 2> <conteudo do da frente 2>:
-  # FALHA se o da frente 2 importa o da frente 1; passa se nao importa (o limite declarado tambem passa).
+  # FALHA se o da frente 2 importa o da frente 1; passa se nao importa (o limite declarado tambem passa). Cada linha
+  # prende uma condicao da regra: quem tirar a condicao derruba a linha.
   ue_caso() {
     mg_novo uso-entre-frentes
     sed -e "s#^- escreve: src/pedidos/criar.ts, src/lista/index.ts#- escreve: $2#" \
         -e "s#^- escreve: src/relatorio/relatorio.ts, tests/relatorio.test.ts#- escreve: $3#" \
-        -e "${UE_ANDA:+s|^\\(### T-003 .*\\)\\[pendente\\]|\\1[em-andamento]|}" "$DIR/fixtures/montagem/uso-entre-frentes.md" > "$mg_f"
+        "$DIR/fixtures/montagem/uso-entre-frentes.md" > "$mg_f"
     for ue_a in "$2" "$3" src/types.ts; do mkdir -p "$mg_d/$(dirname "$ue_a")"; echo "// $ue_a" > "$mg_d/$ue_a"; done
     printf '%b\n' "$4" > "$mg_d/$3"
     if [ "$1" = FALHA ]; then mg_conf "FALHA  uso-entre-frentes.md: T-003 (frente 2) e T-002 (frente 1): $3:" 1 "plano ok"
     else mg_conf "plano ok: uso-entre-frentes.md" 0 "(uso-entre-frentes)"; fi
     mg_fim
   }
-  ue_caso passa src/pedidos/criar.ts src/relatorio/relatorio.ts "// relatorio"
+  # entre aspas e caminho, relativo ao arquivo ou a partir da raiz
   ue_caso FALHA src/pedidos/criar.ts src/relatorio/relatorio.ts "import { criar } from './../pedidos/criar'"
   ue_caso FALHA src/pedidos/criar.ts src/relatorio/relatorio.ts "import {\n  criar,\n} from '../pedidos/criar.js'"
+  ue_caso FALHA src/pedidos/criar.mts src/relatorio/relatorio.ts "import { criar } from '../pedidos/criar.mjs'"
   ue_caso FALHA src/pedidos/criar.service.ts src/relatorio/relatorio.ts "import { C } from '../pedidos/criar.service'"
-  ue_caso FALHA src/pedidos/criar.ts tests/relatorio.test.ts "import x from 'src/pedidos/criar.ts'"
   ue_caso FALHA src/pedidos/criar.service.ts src/relatorio/relatorio.ts "import { C } from 'src/pedidos/criar.service'"
+  ue_caso FALHA src/pedidos/criar.ts tests/relatorio.test.ts "import x from 'src/pedidos/criar.ts'"
+  ue_caso FALHA src/pedidos/criar.ts tests/relatorio.test.ts "import x from '../src/pedidos/criar.ts?raw'"
   ue_caso FALHA src/pedidos/criar.ts tests/relatorio.test.ts "const x = require('../src/pedidos/criar')"
+  ue_caso FALHA ./src/pedidos/criar.ts src/relatorio/relatorio.ts "import { criar } from '../pedidos/criar'"
   ue_caso FALHA src/lista/index.ts src/relatorio/relatorio.ts "import x from '../lista'"
+  ue_caso FALHA src/lista/index.ts src/relatorio/relatorio.ts "import x from '../lista/index'"
+  ue_caso FALHA src/lista/index.ts src/lista/item/item.ts "import x from '..'"
+  ue_caso FALHA config.php app/relatorio.php '<?php\nrequire "config.php";'
+  ue_caso FALHA app/pedidos/criar.php app/relatorio/gerar.php '<?php\nrequire __DIR__ . "/../pedidos/criar.php";'
+  ue_caso FALHA src/pedidos/criar.h src/relatorio/gerar.c '#include "../pedidos/criar.h"'
+  ue_caso FALHA src/pedidos/criar.h src/relatorio/gerar.c '#include "src/pedidos/criar.h"'
+  ue_caso FALHA src/pedidos/criar.h src/pedidos/gerar.c '#include "criar.h"'
+  ue_caso FALHA pedidos/criar.lua relatorio/gerar.lua "local c = require('pedidos.criar')"
+  # fora das aspas, o caminho solto e o nome de modulo
+  ue_caso FALHA bin/pedidos.mk bin/relatorio.mk "include bin/pedidos.mk"
   ue_caso FALHA pedidos/criar.py relatorio/gerar.py "from pedidos.criar import criar"
   ue_caso FALHA pedidos/criar.py relatorio/gerar.py "from pedidos import criar"
   ue_caso FALHA pedidos/models.py relatorio/views.py "from pedidos import models as pm"
+  ue_caso FALHA src/pedidos/criar.py src/relatorio/gerar.py "from ..pedidos.criar import criar"
+  ue_caso FALHA loja/pedidos/__init__.py loja/relatorio/gerar.py "from .. import pedidos"
   ue_caso FALHA app/Pedidos/Criar.php app/Relatorio/Gerar.php '<?php\nuse App\\Pedidos\\Criar;'
+  ue_caso FALHA app/Pedidos/Criar.php app/Relatorio/Gerar.php '<?php\nuse \\App\\Pedidos\\Criar as C;'
+  # comentario e texto que citam o arquivo
   ue_caso passa src/pedidos/criar.ts src/relatorio/relatorio.ts "// os dados vem from src/pedidos/criar.ts"
   ue_caso passa src/pedidos/criar.ts src/relatorio/relatorio.ts "// TODO: use pedidos.criar"
+  ue_caso passa src/pedidos/criar.ts src/relatorio/relatorio.ts "const a = 1 // import de src/pedidos/criar.ts"
+  ue_caso passa src/pedidos/criar.ts src/relatorio/relatorio.ts "import a from './a' /* antes, src/pedidos/criar.ts */"
+  ue_caso passa src/pedidos/criar.ts src/relatorio/gerar.py "x = 1  # use src/pedidos/criar.ts"
+  ue_caso passa pedidos/criar.py relatorio/gerar.py "  # from pedidos import criar"
   ue_caso passa src/pedidos/criar.ts src/relatorio/relatorio.ts "const f = 'src/pedidos/criar.ts'"
+  ue_caso passa src/pedidos/criar.ts src/relatorio/relatorio.ts "throw new Error('use src/pedidos/criar.ts')"
+  ue_caso passa src/pedidos/criar.ts package.json '{ "source": "src/pedidos/criar.ts" }'
+  ue_caso passa pedidos/itens.py relatorio/gerar.py 'SQL = """\nselect *\n  from pedidos.itens i\n"""'
+  # o arquivo de nome parecido, do proprio modulo ou de outra pasta
+  ue_caso passa src/pedidos/criar.ts src/relatorio/relatorio.ts "import { T } from '../types'"
   ue_caso passa src/pedidos/dto/criar.dto.ts src/relatorio/relatorio.ts "import { D } from './dto/criar.dto'"
   ue_caso passa src/features/pedidos/api/client.ts src/features/relatorio/Tela.tsx "import { get } from './api/client'"
+  ue_caso passa api/client.ts web/src/App.ts "import { get } from './api/client'"
+  ue_caso passa src/user/user.ts src/user/user.controller.ts "import { U } from './user.service'"
+  ue_caso passa src/ui/Botao.ts src/ui/Tela.ts "import './Botao.css'"
+  ue_caso passa src/ui/Botao.css src/ui/Tela.ts "import { B } from './Botao.js'"
+  ue_caso passa config.ts src/relatorio.ts "import x from 'config'"
+  ue_caso passa .eslintrc src/relatorio.ts "import x from '..'"
+  ue_caso passa .eslintrc relatorio.py "from . import gerar"
   ue_caso passa apps/pedidos/api/views.py apps/relatorio/urls.py "from .api.views import Lista"
+  ue_caso passa pedidos/criar.py app/relatorio/gerar.py "from app.pedidos.criar import criar"
+  ue_caso passa src/pedidos/criar.py src/relatorio/gerar.py "from ..pedidos import apagar"
   ue_caso passa app/Modules/Pedidos/Models/Item.php app/Modules/Relatorio/Gerar.php '<?php\nuse App\\Modules\\Relatorio\\Models\\Item;'
-  ue_caso passa src/pedidos/criar.ts src/relatorio/relatorio.ts "import { T } from '../types'"
-  # limites declarados: passam calados
+  ue_caso passa app/Pedidos/Criar.php app/Relatorio/Gerar.php '<?php\nuse App\\Pedidos\\Criar\\Item;'
+  # limites declarados: e uso, e passa calado
   ue_caso passa src/pedidos/criar.ts src/relatorio/relatorio.ts "import { criar } from '@/pedidos/criar'"
   ue_caso passa internal/pedidos/criar.go internal/relatorio/gerar.go 'import "ex.com/app/internal/pedidos"'
   ue_caso passa pedidos/__init__.py relatorio/gerar.py "import pedidos"
+  ue_caso passa pedidos/criar.py relatorio/gerar.py "from pedidos import (\n    criar,\n)"
   ue_caso passa app/Pedidos/Criar.php app/Relatorio/Gerar.php '<?php\nuse App\\Pedidos\\{Criar, Apagar};'
-  ue_caso passa src/pedidos/criar.py src/relatorio/gerar.py "from ..pedidos.criar import criar"
   ue_caso passa src/pedidos/criar.py src/relatorio/gerar.py "from pedidos.criar import criar"
   ue_caso passa src/main/java/ex/pedidos/Criar.java src/main/java/ex/relatorio/Gerar.java "import ex.pedidos.Criar;"
+  ue_caso passa bin/pedidos.sh bin/relatorio.sh 'source "$AQUI/pedidos.sh"'
+
+  # ue_plano <sed do plano> <conteudo do relatorio.ts>: a fixture, com o criar.ts da frente 1 e o relatorio.ts da frente 2.
+  ue_plano() {
+    mg_novo uso-entre-frentes
+    sed -e "$1" "$DIR/fixtures/montagem/uso-entre-frentes.md" > "$mg_f"
+    mkdir -p "$mg_d/src/pedidos" "$mg_d/src/relatorio"
+    : > "$mg_d/src/pedidos/criar.ts"
+    printf '%b\n' "$2" > "$mg_d/src/relatorio/relatorio.ts"
+  }
+  ue_imp="import { criar } from '../pedidos/criar'"
+  # a mensagem inteira, com a linha do arquivo, e uma vez so, com o arquivo repetido no `escreve`
+  ue_plano "s#src/lista/index.ts#src/pedidos/criar.ts#" "const a = 1\n\n$ue_imp"
+  mg_conf "FALHA  uso-entre-frentes.md: T-003 (frente 2) e T-002 (frente 1): src/relatorio/relatorio.ts:3 usa src/pedidos/criar.ts, que a frente 1 escreve; leve o que as duas usam para a frente 0, ou junte as tarefas na mesma frente (uso-entre-frentes)
+plano vermelho: 1 falha(s)" 1
+  mg_fim
+  # as duas tarefas na mesma frente: o plano reprova por falta da frente 2, nunca pelo uso
+  ue_plano 's/^- frente: 2/- frente: 1/' "$ue_imp"
+  mg_conf "FALHA  uso-entre-frentes.md: " 1 "(uso-entre-frentes)"
+  mg_fim
   # pasta no `escreve`, sem a barra no fim: o mawk aborta ao ler pasta, entao ela nao e lida, e o plano segue
-  mg_novo uso-entre-frentes
-  sed "s#^- escreve: src/pedidos/criar.ts, src/lista/index.ts#- escreve: src/pedidos#" \
-    "$DIR/fixtures/montagem/uso-entre-frentes.md" > "$mg_f"
-  mkdir -p "$mg_d/src/pedidos" "$mg_d/src/relatorio"
-  echo "import { criar } from '../pedidos/criar'" > "$mg_d/src/relatorio/relatorio.ts"
+  ue_plano "s#src/pedidos/criar.ts, src/lista/index.ts#src/pedidos#" "$ue_imp"
   mg_conf "plano ok: uso-entre-frentes.md" 0 "read error"
   mg_fim
   # plano ja comecado (uma tarefa das frentes 1 em diante fora de pendente) nao reprova pela regra
-  UE_ANDA=1 ue_caso passa src/pedidos/criar.ts src/relatorio/relatorio.ts "import { criar } from '../pedidos/criar'"
+  ue_plano 's|^\(### T-003 .*\)\[pendente\]|\1[em-andamento]|' "$ue_imp"
+  mg_conf "plano ok: uso-entre-frentes.md" 0 "(uso-entre-frentes)"
+  mg_fim
+  # a regra le o codigo da arvore e fica fora do --donos: a frente 2, que acabou de digitar o import, segue barrada no
+  # arquivo da frente 1
+  ue_plano "" "$ue_imp"
+  ab_igual uso-entre-frentes-donos "$(printf 'src/pedidos/criar.ts\tuso-entre-frentes\tT-002\tuso-entre-frentes.1')" \
+    "$(sh "$DIR"/verificar-plano.sh --donos "$mg_d/docs/plans" 2>&1 | grep '^src/pedidos/criar.ts')"
+  mg_fim
 
   rm -r "$ISOLADO"
 else

@@ -40,7 +40,7 @@ Erro de montagem é o erro ou conflito na montagem de um plano, de uma frente, d
 
 ### uso-entre-frentes
 - O que é: o arquivo do `escreve` de uma frente importa o arquivo que outra frente escreve, e as duas mudam no mesmo tempo. A saída é levar o que as duas usam para a frente 0, ou juntar as tarefas na mesma frente.
-- Limite: a checagem reconhece o caminho inteiro, o import relativo entre aspas e o `pasta.nome` a partir da raiz do projeto. O resto passa calado, e quem monta o plano confere à mão: o atalho `@/`, o import relativo do Python, o pacote com raiz em `src/`, Java, Go, Rust e pasta no `escreve`.
+- Limite: a checagem lê a linha de import, sem o comentário: o caminho entre aspas, o nome do módulo a partir da raiz do projeto e o `from ..x` do Python. O resto passa calado, e quem monta o plano confere à mão: o atalho `@/`, o pacote com raiz em `src/`, Java, Go, Rust, `import pacote` da raiz, `use X\{A, B}`, `from pacote import (` com o nome na linha de baixo, o caminho montado com variável e a pasta no `escreve`.
 - Checagem: `uso-entre-frentes`
 - Caso: `uso-entre-frentes` em `pecas/scripts/verificar.test.sh`
 - Exemplo: `src/relatorio/relatorio.ts` da frente 2 importa `src/pedidos/criar.ts` da frente 1.
