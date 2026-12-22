@@ -1,0 +1,8 @@
+{
+  "orcamento_usd": 3,
+  "tempo_s": 900,
+  "sessoes": [
+    {"tarefa": "tarefa.md", "pasta": ""},
+    {"tarefa": "tarefa-beto.md", "pasta": ".beto"}
+  ]
+}
