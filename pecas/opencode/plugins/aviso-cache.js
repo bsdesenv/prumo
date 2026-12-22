@@ -48,15 +48,21 @@ const COMANDO_NOVA = "/new"
 const instalacaoPelaMetade = (raiz) =>
   !!raiz && existsSync(join(raiz, "spec", "_fontes", "kit.json")) && !existsSync(join(raiz, "spec", "produto.md"))
 
-// A frase de passagem do instalador, em minusculas e sem acento (a mesma do aviso-contexto.py).
-const FRASE_DO_INSTALADOR = /^continue a instalacao(\.?$|\. o kit esta em | do ambiente de ia\b)/
+// A frase de passagem do instalador como pedido inteiro, em minusculas e sem acento (a mesma do
+// aviso-contexto.py): a curta, com a pasta do kit ou o comando que o acha, e no fim pontuacao e "por favor".
+const FRASE_DO_INSTALADOR = new RegExp(
+  String.raw`^continue a instalacao( do ambiente de ia( deste projeto)?)?` +
+  String.raw`(\. o kit esta em [^\n]+|(\. o kit:|\. para achar o kit, rode:) npx @bsdesenv/prumo@\S+ caminho)?` +
+  String.raw`([\s,.;!]*por favor)?[\s.!?…]*$`)
+const LIMITE_DA_FRASE = 1000
 
 // O primeiro pedido escrito pela pessoa e a frase? Parte sintetica (anexo, compactacao) nao e escrita dela.
 function conversaDaInstalacao(msgs) {
   const escrito = (m) =>
     (m.parts ?? []).filter((p) => p.type === "text" && !p.synthetic).map((p) => p.text ?? "").join("").trim()
   const primeiro = msgs.filter((m) => m.info?.role === "user").map(escrito).find(Boolean) ?? ""
-  return FRASE_DO_INSTALADOR.test(primeiro.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase())
+  return primeiro.length <= LIMITE_DA_FRASE &&
+    FRASE_DO_INSTALADOR.test(primeiro.toLowerCase().normalize("NFD").replace(/\p{M}/gu, ""))
 }
 
 const contexto = (t) => (t.input || 0) + (t.cache?.read || 0) + (t.cache?.write || 0)

@@ -23,6 +23,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -847,8 +848,13 @@ with tempfile.TemporaryDirectory() as tmp:
             ("a frase curta", [FRASE]),
             ("em maiúsculas, sem acento e com ponto", ["Continue a Instalacao."]),
             ("com a pasta do kit", [FRASE + ". O kit está em /opt/kit do time"]),
-            ("a completa, de antes da 1.7.0", ["Continue a instalação do ambiente de IA deste projeto. Para achar"
-                                                " o kit, rode: npx @bsdesenv/prumo@1.6.0 caminho"]),
+            ("a completa", ["Continue a instalação do ambiente de IA deste projeto. Para achar o kit, rode:"
+                            " npx @bsdesenv/prumo@1.7.0 caminho"]),
+            ("a de antes da 1.7.0, com o comando", ["Continue a instalação do ambiente de IA. O kit: npx"
+                                                    " @bsdesenv/prumo@1.6.2 caminho"]),
+            ("a de antes da 1.7.0, com a pasta", ["Continue a instalação do ambiente de IA. O kit está em /opt/kit"]),
+            ("com exclamação", [FRASE + "!"]),
+            ("com por favor", [FRASE + ", por favor."]),
             ("no editor, com o bloco do arquivo aberto",
              [[bloco("<ide_opened_file>O arquivo a.py está aberto.</ide_opened_file>"), bloco(FRASE)]]),
             ("com um /model antes", [modelo, "<local-command-stdout>Set model</local-command-stdout>", FRASE]))):
@@ -860,8 +866,22 @@ with tempfile.TemporaryDirectory() as tmp:
              "Plano aprovado" in chamada(comecando("outra", "faça X"), cwd=metade)[1])
     for i, (nome, pedidos) in enumerate((("outra instalação", [FRASE + " do redis"]),
                                          ("a frase só no segundo pedido", ["faça X", FRASE]),
-                                         ("a frase no meio do pedido", ["depois continue a instalação"]))):
+                                         ("a frase no meio do pedido", ["depois continue a instalação"]),
+                                         ("a frase com outro pedido junto",
+                                          ["continue a instalação do ambiente de IA e depois refatore o checkout"]),
+                                         ("a curta com outro pedido junto", [FRASE + ". Depois rode os testes"]),
+                                         ("a completa com outro pedido junto",
+                                          ["Continue a instalação do ambiente de IA. O kit: npx @bsdesenv/prumo@1.6.2"
+                                           " caminho e apague o resto"]))):
         conferir(f"{nome}: o aviso sai", "Plano aprovado" in chamada(comecando(f"nao{i}", *pedidos), cwd=metade)[1])
+
+    # Primeiro pedido grande, com tags sem fechar: a regra olha cada uma vez, e não a cada tentativa.
+    grande_sem_fechar = comecando("sem-fechar", "<br>texto " * 15_000)
+    inicio = time.monotonic()
+    saida = chamada(grande_sem_fechar, cwd=metade)[1]
+    gasto = time.monotonic() - inicio
+    conferir(f"146 KB com tags sem fechar no primeiro pedido: o aviso sai, sem demora ({gasto:.2f} s)",
+             "Plano aprovado" in saida and gasto < 2)
 
 # Sem as peças comuns de .claude/ (estado_projeto.py, tabela_precos.py): sai com 0 e calado, como o cabeçalho promete.
 with tempfile.TemporaryDirectory() as tmp:

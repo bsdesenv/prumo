@@ -125,17 +125,33 @@ def pedido_do_usuario(d):
     return texto_do_pedido(d) is not None
 
 
-# A frase de passagem do instalador (texto_frase, em instalador/tela/fim.py): a curta, com ou sem o caminho do
-# kit, e a completa, que ate a 1.7.0 era a unica. Comparada em minusculas e sem acento.
-FRASE_DO_INSTALADOR = re.compile(r"continue a instalacao(\.?$|\. o kit esta em | do ambiente de ia\b)")
-# O que o editor e o Claude Code poem em volta do que a pessoa escreve (<ide_opened_file>, <command-name>).
-BLOCO_DA_FERRAMENTA = re.compile(r"<([a-z][\w-]*)>.*?</\1>", re.S)
+# A frase de passagem do instalador (texto_frase, em instalador/tela/fim.py) como pedido inteiro, em minusculas e
+# sem acento: a curta; com a pasta do kit ou o comando que o acha, como o instalador os escreve (os de antes da
+# 1.7.0 inclusive); e, no fim, pontuacao e "por favor".
+FRASE_DO_INSTALADOR = re.compile(
+    r"continue a instalacao( do ambiente de ia( deste projeto)?)?"
+    r"(\. o kit esta em [^\n]+|(\. o kit:|\. para achar o kit, rode:) npx @bsdesenv/prumo@\S+ caminho)?"
+    r"([\s,.;!]*por favor)?[\s.!?…]*")
+LIMITE_DA_FRASE = 1000  # pedido maior que isto nao e a frase, mesmo com o caminho do kit
+# O que o editor e o Claude Code poem antes do que a pessoa escreve (<ide_opened_file>, <command-name>).
+BLOCO_DA_FERRAMENTA = re.compile(r"\s*<([a-z][\w-]*)>.*?</\1>", re.S)
 LINHAS_DO_COMECO = 200
 
 
+def sem_os_blocos_do_comeco(texto):
+    """O pedido sem os blocos da ferramenta que vem antes dele. A regex e ancorada: tag sem fechar custa uma
+    passada so pelo texto."""
+    fim = 0
+    while True:
+        bloco = BLOCO_DA_FERRAMENTA.match(texto, fim)
+        if not bloco:
+            return texto[fim:].strip()
+        fim = bloco.end()
+
+
 def conversa_da_instalacao(caminho):
-    """O primeiro pedido da pessoa nesta conversa e a frase do instalador? Le so o comeco do transcript; linha
-    so com blocos da ferramenta (um /model antes) nao e o pedido. Falha de leitura vale como nao."""
+    """O primeiro pedido da pessoa nesta conversa e a frase do instalador, e so ela? Le so o comeco do transcript;
+    linha so com blocos da ferramenta (um /model antes) nao e o pedido. Falha de leitura vale como nao."""
     try:
         with open(caminho, errors="replace", encoding="utf-8") as f:
             for linha in islice(f, LINHAS_DO_COMECO):
@@ -144,11 +160,13 @@ def conversa_da_instalacao(caminho):
                 except ValueError:
                     continue
                 texto = texto_do_pedido(d) if isinstance(d, dict) else None
-                pedido = BLOCO_DA_FERRAMENTA.sub("", texto or "").strip().lower()
+                pedido = sem_os_blocos_do_comeco(texto or "")
                 if pedido:
-                    sem_acento = "".join(c for c in unicodedata.normalize("NFD", pedido)
+                    if len(pedido) > LIMITE_DA_FRASE:
+                        return False
+                    sem_acento = "".join(c for c in unicodedata.normalize("NFD", pedido.lower())
                                          if not unicodedata.combining(c))
-                    return bool(FRASE_DO_INSTALADOR.match(sem_acento))
+                    return bool(FRASE_DO_INSTALADOR.fullmatch(sem_acento))
     except Exception:
         pass
     return False

@@ -404,8 +404,14 @@ async function aposPausa(primeiro) {
   igual("conversa da instalacao: a frase curta", await toasts([texto(FRASE)]), 0)
   igual("conversa da instalacao: maiusculas e sem acento", await toasts([texto("Continue a Instalacao.")]), 0)
   igual("conversa da instalacao: com a pasta do kit", await toasts([texto(`${FRASE}. O kit está em /opt/kit`)]), 0)
-  igual("conversa da instalacao: a completa, de antes da 1.7.0",
-    await toasts([texto("Continue a instalação do ambiente de IA deste projeto. Para achar o kit, rode: x")]), 0)
+  igual("conversa da instalacao: a completa",
+    await toasts([texto("Continue a instalação do ambiente de IA deste projeto. Para achar o kit, rode: npx @bsdesenv/prumo@1.7.0 caminho")]), 0)
+  igual("conversa da instalacao: a de antes da 1.7.0",
+    await toasts([texto("Continue a instalação do ambiente de IA. O kit: npx @bsdesenv/prumo@1.6.2 caminho")]), 0)
+  igual("conversa da instalacao: com exclamacao", await toasts([texto(`${FRASE}!`)]), 0)
+  igual("conversa da instalacao: com por favor", await toasts([texto(`${FRASE}, por favor`)]), 0)
+  igual("outro pedido junto: o toast sai",
+    await toasts([texto(`${FRASE} do ambiente de IA e depois refatore o checkout`)]), 1)
   igual("conversa da instalacao: parte sintetica antes nao conta",
     await toasts([texto("anexo", { synthetic: true }), texto(FRASE)]), 0)
   igual("sem a frase: o toast sai", await toasts([texto("faça X")]), 1)
