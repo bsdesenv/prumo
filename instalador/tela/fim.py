@@ -7,9 +7,9 @@ agente. Fecha com o rodapé do kit, numa linha só.
 
 No terminal o texto anda no fio e leva cor e o tempo; em pipe sai o mesmo texto, sem o fio, sem cor e sem
 o tempo. O que o dev faz e o que o agente faz vêm separados por instalador/passos.py (função pura); aqui
-só se imprime.
+só se imprime. A frase de passagem para o agente, do instalar, do --simular e do atualizar, é montada aqui.
 """
-from instalador import passos, problemas, ui
+from instalador import assistentes, passos, problemas, ui
 
 AGENTE_TITULO = "O agente termina lendo o seu projeto:"
 LISTA_INTEIRA = "A lista inteira, sem escrever nada:"
@@ -20,13 +20,30 @@ RECOMENDADO = "Para responder tudo com o padrão, rode de novo com --recomendado
 SEM_RESPOSTA = (passos.T_ONDE_FICA, passos.T_LIGAR_TRAVA)
 
 
-def texto_frase(kit):
-    """A frase de passagem. Pelo clone, com o caminho do kit. Pelo npm, com o comando que acha o kit,
-    que vale mesmo depois de o npm limpar o cache onde o npx o pôs."""
-    base = "Continue a instalação do ambiente de IA. "
+PELO_ICONE = "No editor, abra uma conversa nova pelo ícone do Claude Code e escreva:"
+
+
+def escolhidos(runtimes):
+    """Os assistentes escolhidos, na ordem de sempre; sem escolha, os dois."""
+    return [r for r in ("claude", "opencode") if r in (runtimes or ())] or ["claude", "opencode"]
+
+
+def sem_assistente(runtimes):
+    """Nenhum dos escolhidos está nesta máquina."""
+    return not set(assistentes.na_maquina()) & set(escolhidos(runtimes))
+
+
+def texto_frase(kit, operacao="instalação", completa=False):
+    """A frase de passagem. A curta basta para o assistente, que tem a skill no projeto. A completa, para
+    quem não tem nenhum dos escolhidos, leva o comando que acha o kit. Pelo clone o caminho do kit segue a
+    curta, porque é de cada máquina e não fica gravado no projeto."""
+    curta = "continue a " + operacao
     if problemas.CLONE:
-        return base + "O kit está em " + kit
-    return base + "O kit: " + problemas.NPX + " caminho"
+        return curta + ". O kit está em " + kit
+    if completa:
+        return ("Continue a %s do ambiente de IA deste projeto. Para achar o kit, rode: %s caminho"
+                % (operacao, problemas.NPX))
+    return curta
 
 
 def frase(kit):
@@ -40,7 +57,7 @@ def aplicadas_do_kit(atualizar):
     return (atualizar or {}).get("aplicadas") or 0
 
 
-def _feito(resultado, segundos, tela):
+def feito(resultado, segundos, tela):
     """A linha do que foi feito. O tempo só no terminal."""
     escritos = (sum(1 for t in resultado["feito"] if t.split(" ", 1)[0] in ("copia", "kit.json:"))
                 + aplicadas_do_kit(resultado.get("atualizar")))
@@ -100,29 +117,45 @@ def _falta(lista, col):
     return linhas
 
 
-def imprimir_fim(resultado, pendencias, kit, runtimes, segundos, destinos, remoto, tela, com_frase):
+def falta(lista):
+    """As linhas do "Falta você", na largura do terminal."""
+    return _falta(lista, max(20, ui.largura() - ui.RECUO))
+
+
+def rodape(kit):
+    return ui.fraco(ui.PAGINA + " · MIT · " + ui.autor(kit))
+
+
+def imprimir_fim(resultado, pendencias, kit, runtimes, segundos, destinos, remoto, tela, com_frase, avisos=(),
+                 chamada=None, completa=None):
     """Imprime o fim. tela: no terminal, com o fio, a cor e o tempo; sem ela, o mesmo texto em pipe.
-    com_frase é falso quando o atualizar chama o instalar e fecha ele mesmo."""
+    com_frase é falso quando o atualizar chama o instalar e fecha ele mesmo. avisos são as linhas antes da
+    chamada; chamada e completa trocam a chamada e a forma da frase, que sem isso é a curta em pipe e, no
+    terminal, a completa só quando nenhum dos escolhidos está na máquina."""
     contagem, lista = passos.separar(pendencias, destinos, problemas.NPX, remoto)
-    col = max(20, ui.largura() - ui.RECUO)
-    corpo = _agente(contagem, runtimes) + _falta(lista, col)
-    rodape = ui.fraco(ui.PAGINA + " · MIT · " + ui.autor(kit))
-    print(_feito(resultado, segundos, tela))
+    corpo = _agente(contagem, runtimes) + falta(lista)
+    print(feito(resultado, segundos, tela))
     for linha in corpo:
         print(ui.trilho(linha) if tela else linha)
     if not com_frase:
         print(ui.trilho() if tela else "")
-        print(ui.trilho(rodape) if tela else rodape)
+        print(ui.trilho(rodape(kit)) if tela else rodape(kit))
         return
-    agente = ("o Claude Code ou o OpenCode" if {"claude", "opencode"} <= set(runtimes or [])
-              else "o OpenCode" if "opencode" in (runtimes or []) else "o Claude Code")
-    chamada = "Abra %s nesta pasta e cole:" % agente
+    if chamada is None:
+        agente = ("o Claude Code ou o OpenCode" if {"claude", "opencode"} <= set(runtimes or [])
+                  else "o OpenCode" if "opencode" in (runtimes or []) else "o Claude Code")
+        chamada = "Abra %s nesta pasta e cole:" % agente
+    if completa is None:
+        completa = tela and sem_assistente(runtimes)
+    texto = texto_frase(kit, completa=completa)
+    print(ui.trilho() if tela else "")
+    for aviso in avisos:
+        print(ui.trilho(aviso))
     if tela:
-        print(ui.trilho())
         print(ui.peso(ui.destaque(chamada)))
-        print(" " * ui.RECUO + ui.acento(texto_frase(kit)))
-        print(" " * ui.RECUO + rodape)
+        print(" " * ui.RECUO + ui.acento(texto))
+        print(" " * ui.RECUO + rodape(kit))
     else:
-        print("\n" + ui.destaque(chamada))
-        print(ui.acento(texto_frase(kit)))
-        print(rodape)
+        print(ui.destaque(chamada))
+        print(ui.acento(texto))
+        print(rodape(kit))

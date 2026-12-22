@@ -12,7 +12,7 @@ import sys
 from instalador import destinos as D
 from instalador import item_destinos as ID
 from instalador import modelos, perguntas, problemas, respostas, terminal, ui
-from instalador.tela.fim import aplicadas_do_kit, texto_frase
+from instalador.tela.fim import aplicadas_do_kit, sem_assistente, texto_frase
 
 
 def falha(msg, codigo, problema=None):
@@ -443,7 +443,7 @@ def valor_fase(nome, grupo, feitos, proj, resultado):
     return "ligada neste clone (core.hooksPath)" if feitos else ""
 
 
-def simular_tela(acoes, proj, pend, kit):
+def simular_tela(acoes, proj, pend, kit, runtimes):
     """O --simular no terminal: os arquivos por pasta, as pendências inteiras (é o diagnóstico) e a
     frase no peso. As pendências (`pend`) vêm do instalar, que as deduz do estado do projeto."""
     for linha in arquivos_agrupados(acoes, proj):
@@ -461,4 +461,4 @@ def simular_tela(acoes, proj, pend, kit):
         print(ui.trilho(ui.ok("✓") + " nada pendente"))
     print(ui.trilho())
     print(ui.peso(ui.destaque("Para o agente continuar, cole:")))
-    print(" " * ui.RECUO + ui.acento(texto_frase(kit)))
+    print(" " * ui.RECUO + ui.acento(texto_frase(kit, completa=sem_assistente(runtimes))))

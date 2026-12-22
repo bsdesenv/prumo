@@ -242,7 +242,7 @@ justificativa: 6 tarefas em 3 etapas; a skill, o OpenCode sem passo a mais e a d
 - executor: mecanico
 - decidir: -
 
-### T-2703 — O fim pergunta, abre o assistente e confere na volta [pendente]
+### T-2703 — O fim pergunta, abre o assistente e confere na volta [concluida]
 - refs: AC-2701, AC-2702, AC-2703, AC-2704, AC-2705, AC-2706
 - depende: T-2700, T-2701, T-2702
 - motivo_depende: T-2700 a frase curta só vale com a skill no projeto; T-2701 as duas escrevem o instalar.py, o instalador/tela/instalacao.py e os testes do fim; T-2702 a pergunta usa o que o módulo de assistentes responde
@@ -307,6 +307,7 @@ No fim da fase:
 ## Comunicados
 
 Nenhum caso até agora.
+- **C-221226-1141-221226-continue-a-instalacao → 221226-continue-a-instalacao:** @4cfdcaa MONTAGEM escreve-sem-o-teste: o escreve da T-2703 lista tests/atualizar-caracterizacao/base.py, que é congelado por blob e não muda, e não lista bin/prumo.mjs, instalador/assistentes.py, tests/atualizar-caracterizacao.test.py, tests/atualizar-instancias.test.py, tests/instalar.test.py e tests/instalar-auditoria/medir.py, que conferiam a frase antiga ou a cadeia do npx; os dois testes também faltam no verifica
 
 ## Execução
 

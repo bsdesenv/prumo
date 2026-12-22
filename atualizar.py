@@ -504,7 +504,7 @@ def fechar_relatorio(a, proj, itens, pendente, avisos, lacunas, precos, feitos, 
     trabalho = (["%d peça(s) trocada(s) têm lacunas para a IA preencher" % len(de_peca)] if de_peca else []) + (
         ["%d arquivo(s) que voltaram têm lacunas para a IA preencher" % len(de_volta)] if de_volta else []) + (
         ["o preço dos modelos falta em " + precos["onde"]] if precos else [])
-    frase = frase_de_atualizacao()
+    frase = frase_de_atualizacao(proj)
     if enfeita and ui_mod is not None:
         trabalho_tty = ([ui_mod.plural(len(de_peca), "peça trocada tem", "peças trocadas têm")
                          + " lacunas para a IA preencher"] if de_peca else []) + (

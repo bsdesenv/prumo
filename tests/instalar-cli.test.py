@@ -301,11 +301,11 @@ def provas(base):
 
     r = cli(kit, "--projeto", proj_cli, "--runtimes", "claude", "--opcional", "custo=nao",
             "--ignorar", "maquina", "--etapa", "maquina", "--etapa", "ignorar")
-    conferir("stdout traz as ações executadas e a frase de passagem; sem .git, a do npm, com o caminho",
+    conferir("stdout traz as ações executadas e a frase de passagem; em pipe, a curta, sem o comando do kit",
              r.returncode == 0 and "Instalando" in r.stdout
              and "já estavam no lugar" in r.stdout  # o atualizar vazio não escreveu nada
-             and "Continue a instalação do ambiente de IA. O kit: npx @bsdesenv/prumo@" in r.stdout
-             and " caminho" in r.stdout)
+             and "\ncontinue a instalação\n" in r.stdout
+             and " caminho" not in r.stdout)
 
     # --- precedência, chave a chave ---
     p1 = projeto(base, "precedencia", git=True,

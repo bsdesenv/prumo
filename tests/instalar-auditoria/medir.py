@@ -236,9 +236,12 @@ def fim_do(texto):
 
 
 def normalizar(linhas, bases):
-    """O fim sem o que muda de corrida para corrida: a pasta de cada corrida, o tempo e o código do ambiente."""
+    """O fim sem o que muda de corrida para corrida: a pasta de cada corrida, o tempo e o código do ambiente.
+    Sai também o aviso do assistente que não respondeu, que só a tela dá: a flag não testa o assistente."""
     saida = []
     for linha in linhas:
+        if linha.endswith("não respondeu ao --version."):
+            continue
         for base in bases:
             for forma in (base, base.replace(os.sep, "-")):
                 linha = linha.replace(forma, "<pasta>")
@@ -282,7 +285,8 @@ def montar_ambiente(runtimes):
         os.makedirs(pasta)
     gitconfig = os.path.join(base, "gitconfig")
     _escrever(gitconfig, "[user]\n\tname = Teste\n\temail = teste@example.com\n[init]\n\tdefaultBranch = main\n")
-    _escrever(os.path.join(bin_, "claude-falso"), "#!/bin/sh\nexit 0\n", 0o755)
+    # não responde ao --version: o fim não pergunta se é para abrir, e a corrida mede a lista inteira
+    _escrever(os.path.join(bin_, "claude-falso"), '#!/bin/sh\n[ "$1" = --version ] && exit 1\nexit 0\n', 0o755)
     _escrever(os.path.join(bin_, "opencode-falso"),
               "#!/bin/sh\nif [ \"$1\" = models ]; then\n  echo 'google/gemini-x'\n  echo 'google/gemini-mini'\n"
               "  exit 0\nfi\nexit 2\n", 0o755)

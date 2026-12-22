@@ -519,7 +519,7 @@ def provas():
     conferir("a árvore inteira do manifesto é criada", not faltam)
     conferir("stdout traz o resultado, uma ação e a frase com o kit absoluto",
              "Instalando" in r.stdout and "settings.json" in r.stdout
-             and ("Continue a instalação do ambiente de IA. O kit está em "
+             and ("continue a instalação. O kit está em "
                   + os.path.realpath(KIT)) in r.stdout)
     conferir("fora de TTY a saída não tem ANSI", "\x1b" not in r.stdout)
     plano_saida = rodar(projeto("plano-glifos"), *ARGS, "--simular").stdout
@@ -594,7 +594,7 @@ def provas():
              rv.returncode == 0 and foto(ps) == antes_vazio and foto(HOME) == antes_home)
     conferir("--simular num projeto vazio lista ações, pendências e a frase",
              "settings.json" in rv.stdout and "pendência" in rv.stdout
-             and "Continue a instalação do ambiente de IA. O kit está em " in rv.stdout)
+             and "continue a instalação. O kit está em " in rv.stdout)
 
     pi = projeto("ignorar")
     ri = rodar(pi, "--etapa", "ignorar", "--ignorar", "maquina", "--sem-perguntas")

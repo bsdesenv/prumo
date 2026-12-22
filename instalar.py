@@ -22,6 +22,7 @@ from instalador.borda.fonte import ler_manifesto  # noqa: E402
 from instalador.borda.projeto import aviso_opencode_2, opencode_2, sinais  # noqa: E402
 from instalador.nucleo.caminhos import caminho_mem  # noqa: E402
 # O texto que a instalação mostra mora na tela; o dica_pendencias fica aqui também, porque o teste o chama.
+from instalador.tela import abrir  # noqa: E402
 from instalador.tela.fim import aplicadas_do_kit, frase, imprimir_fim  # noqa: E402
 from instalador.tela.instalacao import (  # noqa: E402
     NOMES_AGENTE, arquivos_agrupados, contador_copias, dica_pendencias, falha, imprimir_falha, imprimir_plano,
@@ -601,7 +602,8 @@ def _perguntar_e_planejar(a, args, etapas, manifesto, proj, kit, tty, interativo
 def _simular(acoes, motor, ctx, proj, kit, tela):
     """O --simular: descreve o plano e as pendências, sem escrever nada."""
     if tela:
-        simular_tela(acoes, proj, pendencias_do_estado(ctx, acoes, motor), kit)
+        simular_tela(acoes, proj, pendencias_do_estado(ctx, acoes, motor), kit,
+                     ctx["respostas"]["valor"].get("runtimes"))
         return 0
     imprimir_plano(acoes, motor, proj)
     mostrar_pendencias(pendencias_do_estado(ctx, acoes, motor))
@@ -642,7 +644,7 @@ def main(argv=None):
 
     if a.simular:
         return _simular(acoes, motor, ctx, proj, kit, tela)
-    return _executar(a, acoes, motor, ctx, proj, kit, tela)
+    return _executar(a, acoes, motor, ctx, proj, kit, tela, interativo)
 
 
 def _resolver_e_planejar(r, a, etapas, kit, proj, manifesto, tty, interativo, avisou, tela=False):
@@ -706,7 +708,7 @@ def _host_do_ambiente(proj, destinos_do_ambiente):
     return varredura.host_confirmado(gitdir) if gitdir else None
 
 
-def _executar_tela(a, acoes, motor, ctx, proj, kit):
+def _executar_tela(a, acoes, motor, ctx, proj, kit, interativo):
     """A execução no terminal: as fases, o erro com o caso do catálogo e o fechamento com o peso."""
     inicio = time.monotonic()
     resultado = executar_tela(acoes, motor, proj)
@@ -728,21 +730,42 @@ def _executar_tela(a, acoes, motor, ctx, proj, kit):
     if a.pelo_atualizar:  # o atualizar continua o fio e fecha no peso dele
         print(ui.passo_feito("Escolhas aplicadas", "a atualização segue"))
         return 0
-    pendencias = pendencias_do_estado(ctx, acoes, motor)
     atualizar = resultado.get("atualizar")
-    if atualizar is not None and atualizar.get("codigo") not in (0, None):
-        pendencias.extend(pendencias_do_atualizar(atualizar))
+    do_atualizar = (pendencias_do_atualizar(atualizar)
+                    if atualizar is not None and atualizar.get("codigo") not in (0, None) else [])
     valor = ctx["respostas"]["valor"]
+    destinos_dados = valor.get("destinos") or {}
+    fim_de = (resultado, pendencias_do_estado(ctx, acoes, motor) + do_atualizar, kit, valor.get("runtimes"),
+              time.monotonic() - inicio, destinos_dados, _host_do_ambiente(proj, destinos_dados))
     print(ui.trilho())
-    imprimir_fim(resultado, pendencias, kit, valor.get("runtimes"), time.monotonic() - inicio,
-                 valor.get("destinos") or {}, _host_do_ambiente(proj, valor.get("destinos") or {}), True, True)
+    if interativo:  # com pessoa para responder, o fim oferece abrir o assistente
+        abrir.encerrar(*fim_de, proj, lambda: _conferir_de_novo(ctx, acoes, motor, do_atualizar))
+    else:
+        imprimir_fim(*fim_de, True, True)
     return 0
 
 
-def _executar(a, acoes, motor, ctx, proj, kit, tela=False):
+def _conferir_de_novo(ctx, acoes, motor, do_atualizar):
+    """Depois do assistente: (pendências, destinos, host) lidos do disco de agora. A resposta que o
+    kit.json passou a ter vale sobre a de antes. ValueError quando o kit.json não se lê."""
+    proj = ctx["proj"]
+    if kit_json_ilegivel(proj):
+        raise ValueError("kit.json ilegível")
+    novo = respostas.resolver(proj, ctx["manifesto"], {})
+    valor, origem = dict(ctx["respostas"]["valor"]), dict(ctx["respostas"]["origem"])
+    for chave, de_onde in novo["origem"].items():
+        if de_onde == "kit.json":
+            valor[chave], origem[chave] = novo["valor"][chave], de_onde
+    agora = montar_ctx(ctx["kit"], proj, ctx["manifesto"], dict(ctx["respostas"], valor=valor, origem=origem))
+    destinos_dados = valor.get("destinos") or {}
+    return (pendencias_do_estado(agora, acoes, motor) + do_atualizar, destinos_dados,
+            _host_do_ambiente(proj, destinos_dados))
+
+
+def _executar(a, acoes, motor, ctx, proj, kit, tela=False, interativo=False):
     """Escreve o plano, relata e devolve o código de saída."""
     if tela:
-        return _executar_tela(a, acoes, motor, ctx, proj, kit)
+        return _executar_tela(a, acoes, motor, ctx, proj, kit, interativo)
     resultado = imprimir_execucao(acoes, motor, proj)
     if resultado["interrompido"]:
         return falha("instalar: interrompido com %d ação(ões) aplicadas; o que foi aplicado fica, e "

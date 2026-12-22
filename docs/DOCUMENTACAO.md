@@ -1850,18 +1850,39 @@ troca o valor, Enter confirma e Backspace volta. Pergunta solta, como numa reexe
 a trava, continua seletor simples. `--reconfigurar` e "voltar e corrigir" vão direto às escolhas, sem
 a entrada, e `--recomendado` faz o caminho do Enter sem perguntar.
 
-Os agentes instalados nesta máquina (`claude` e `opencode` no PATH; `PRUMO_CLAUDE` e `PRUMO_OPENCODE`
-trocam o binário, e `PRUMO_SEM_DETECCAO` desliga a busca) só marcam a pergunta de agentes no terminal.
-No modo linha, o padrão continua o das pastas do projeto: script e CI não mudam de resposta por causa
-da máquina.
+Os agentes desta máquina são `claude` e `opencode` no PATH e, para o Claude Code, também a extensão do
+editor (`~/.<editor>/extensions/anthropic.claude-code-*`). `PRUMO_CLAUDE` e `PRUMO_OPENCODE` trocam o
+binário, e `PRUMO_SEM_DETECCAO` desliga a busca. No começo, essa busca só marca a pergunta de agentes no
+terminal; no fim, o que foi achado ainda precisa responder ao `--version` em 10 segundos para ser
+oferecido. No modo linha, o padrão continua o das pastas do projeto: script e CI não mudam de resposta
+por causa da máquina.
 
 No terminal, o resumo diz em português o que vai acontecer, com os nomes das perguntas, e quantos
 arquivos vão ser escritos no projeto e na memória do agente; "Instalar agora?" oferece instalar, ver
 os arquivos agrupados por pasta, voltar e corrigir, ou cancelar. O fim tem três blocos, nesta ordem: uma linha do que foi feito; "Falta você", com só os passos do dev, cada um com uma frase e o comando que o responde; e a frase para colar no agente. Os passos do agente não entram nessa lista: o fim conta as tarefas dele por tipo (os documentos que ele escreve, os arquivos que preenche, os módulos que decide, a memória e os preços) e diz, em duas linhas, onde fica a lista inteira: o rótulo e, embaixo, o comando. Os passos do ambiente à parte (criar o repositório, ligar o servidor e enviar) entram no "Falta você" com as suas letras. Sem passo do dev, o bloco diz "Não falta nada para você: o resto é do agente." O rodapé fecha o fim, numa linha cinza, igual nos dois modos. O erro conhecido mostra, no próprio
 erro, o caso do catálogo de problemas (a causa e os passos, com os comandos no amarelo); em pipe, a
-mensagem e a linha `roteiro:`. Pelo clone, a frase de passagem traz o caminho do kit; pelo npm, traz
-`O kit: npx @bsdesenv/prumo@1.6.2 caminho`, que acha o kit mesmo depois de o npm limpar o cache onde o
-npx o pôs.
+mensagem e a linha `roteiro:`.
+
+A frase de passagem é "continue a instalação", e no fim do `atualizar`, "continue a atualização": a skill
+`prumo` do projeto acha o kit. Pelo clone, ela segue com a pasta do kit ("O kit está em ..."). No
+terminal de quem não tem nenhum dos assistentes escolhidos, sai a completa, "Continue a instalação do
+ambiente de IA deste projeto. Para achar o kit, rode: npx @bsdesenv/prumo@1.6.2 caminho". Em pipe sai
+sempre a curta.
+
+Com pessoa no terminal para responder (sem `--recomendado`, `--sem-perguntas` nem `--simular`), o fim
+mostra uma coisa só:
+
+- **Assistente achado:** no lugar da lista vem a pergunta "Falta o assistente ler o seu projeto e terminar
+  a instalação. Abrir agora?", com uma opção por assistente e "Eu abro depois". O Enter abre o
+  assistente no mesmo terminal, na pasta do projeto, com a frase já enviada. A frase vai para a tela
+  antes, com a saída: se ele não aparecer, Ctrl+C. Quando ele fecha, o instalador lê o projeto de novo:
+  diz "Pronto: a instalação terminou." só se nada falta ao assistente; senão, diz em uma linha o que
+  houve e mostra a frase. O código de saída continua `0`.
+- **No terminal do editor, com a extensão do Claude Code:** não há pergunta. O fim manda abrir uma
+  conversa nova pelo ícone do Claude Code e escrever a frase.
+- **Nada falta ao assistente:** sai "Pronto: a instalação terminou." e a lista do que é seu, se sobrou.
+- **Nada para abrir** (assistente não achado, que não responde, OpenCode 2.x, só a extensão fora do
+  editor ou terminal sem seletor): o fim diz o motivo e mostra a frase com a lista.
 
 Um fim de instalação com passos do dev, no pipe e sem cor:
 
@@ -1911,7 +1932,7 @@ Para responder tudo com o padrão, rode de novo com --recomendado:
      npx @bsdesenv/prumo@1.6.2 instalar --recomendado
 
 Abra o Claude Code nesta pasta e cole:
-Continue a instalação do ambiente de IA. O kit: npx @bsdesenv/prumo@1.6.2 caminho
+continue a instalação
 ```
 
 Embaixo vem o rodapé, numa linha: o endereço do pacote, a licença e o autor.
@@ -1970,9 +1991,8 @@ time, mesmo quando a escolha é `maquina`: a cobertura de time do `docs/` não �
 nao` e `--trava nao` ficam gravados, para não voltarem como pendência.
 
 O `instalar` não guarda progresso: olha o projeto e deduz o que falta. Cada pendência diz o passo,
-o lugar e o que fazer. O `--simular` as lista junto com a frase pronta para colar no agente:
-"Continue a instalação do ambiente de IA. O kit está em ..." (pelo npm, "O kit: npx
-@bsdesenv/prumo@1.6.2 caminho"). A retomada, com o que cada pendência
+o lugar e o que fazer. O `--simular` as lista junto com a frase pronta para colar no agente, "continue a
+instalação". A retomada, com o que cada pendência
 aponta, está na seção "Retomar" do [`COMO-REPLICAR.md`](../COMO-REPLICAR.md). Na primeira rodada sem
 `kit.json`, se o projeto já tem `CLAUDE.md`, `AGENTS.md`, `.claude/`, `.opencode/`, `opencode.json`
 ou `.mcp.json`, o `instalar` grava a lista em `anterior`; a pendência do Passo 1B fica até o agente

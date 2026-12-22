@@ -5,8 +5,11 @@ O terminal e a caixa vêm pelo `ui_mod`, que quem chama passa; sem terminal, o d
 saída de máquina. O kit vem de `fonte.KIT` na hora da chamada, nunca por import de nome. A decisão de cada
 estado fica no núcleo: aqui se conta e se escreve.
 """
-from instalador import problemas as problemas_mod
+import sys
+
+from instalador import respostas, ui
 from instalador.borda import fonte
+from instalador.tela import fim
 
 
 def _conta(itens, estados):
@@ -94,8 +97,9 @@ def imprimir_final_tty(ui_mod, itens, pendentes, avisos, aplicadas, aplicar, age
     if trabalho and frase:
         print(recuo + ui_mod.acento(frase))
 
-def frase_de_atualizacao():
-    """A frase para o agente continuar. Pelo clone, com o caminho do kit; pelo npm, com o comando que
-    acha o kit mesmo depois de o npm limpar o cache, como a do instalar."""
-    base = "Continue a atualização do ambiente de IA. "
-    return base + ("O kit está em " + fonte.KIT if problemas_mod.CLONE else "O kit: " + problemas_mod.NPX + " caminho")
+def frase_de_atualizacao(proj):
+    """A frase para o agente continuar, a mesma do instalar: no terminal de quem não tem nenhum dos
+    assistentes do projeto, a completa."""
+    runtimes = respostas.ler_kit_json(proj).get("runtimes")
+    completa = ui.em_terminal(sys.stdout) and fim.sem_assistente(runtimes if isinstance(runtimes, list) else None)
+    return fim.texto_frase(fonte.KIT, "atualização", completa)
