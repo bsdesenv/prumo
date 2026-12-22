@@ -291,16 +291,24 @@ O roteiro traz quinze conferências. As seis que mais pegam problema:
 ```bash
 # 1. Nenhuma lacuna esquecida (não pode sobrar pendência para o agente)
 npx @bsdesenv/prumo@1.6.2 instalar --simular
+```
 
-# 2. A trava está ligada e funciona nesta máquina (poucos segundos; o texto não é executado)
-grep -l safety-net .claude/settings.json .opencode/plugins/safety-net.js 2>/dev/null
-echo '{"tool_name":"Bash","tool_input":{"command":"cat conferencia-da-trava.log"}}' | bash .claude/hooks/safety-net.sh; echo "saída $?"
-echo '{"tool_name":"Bash","tool_input":{"command":"git status"}}' | bash .claude/hooks/safety-net.sh; echo "saída $?"
+**A trava (conferência 2).** Quem confere é o assistente, na conversa: peça a ele que rode os dois comandos abaixo, um de cada vez, pela ferramenta de terminal da conversa, aberta na raiz do projeto. No seu terminal a trava não roda, e o resultado não prova nada.
+
+- `cat conferencia-da-trava.log` tem de ser BARRADO pela trava, com o motivo `casa com Read(**/*.log)`. O arquivo nem existe.
+- `git status --short` tem de rodar.
+- O primeiro respondeu que o arquivo não existe, ou foi recusado por outro motivo: a trava não está ligada nesta conversa, ou a lista dela perdeu a regra. Conferir no `.claude/settings.json` se o `deny` ainda tem `Read(**/*.log)`. No Claude Code, conferir também o hook `PreToolUse` que chama o `safety-net.sh` e se há `disableAllHooks`, nele, no `settings.local.json`, no `~/.claude/settings.json` ou na configuração da empresa. No OpenCode, conferir o plugin `.opencode/plugins/safety-net.js` e o `opencode --version` começando por 1, porque na 2.x o plugin não carrega. Depois de corrigir, abrir uma conversa nova e conferir de novo.
+- O segundo foi barrado: a trava está quebrada e barra tudo.
+
+Depois, as outras travas instaladas, sem nenhuma linha `FALHOU`:
+
+```sh
 for t in trava-pleno trava-aprovacao trava-escrita; do [ ! -f .claude/hooks/$t.test.py ] || { python3 .claude/hooks/$t.test.py >/dev/null 2>&1 && echo "$t ok" || echo "$t FALHOU"; }; done
-# na 1ª aparece o que liga a trava; a 2ª dá saída 2, a 3ª saída 0; na 4ª, nada de FALHOU.
-# Havendo dúvida sobre a trava aqui, a bateria inteira (vários minutos): sh .claude/hooks/safety-net.test.sh
-# e, no OpenCode, node .opencode/plugins/safety-net.test.mjs
+```
 
+O kit já roda a bateria inteira antes de cada versão. Havendo dúvida sobre a trava nesta máquina, rode-a aqui, em segundo plano, porque leva vários minutos: `sh .claude/hooks/safety-net.test.sh` e, no OpenCode, `node .opencode/plugins/safety-net.test.mjs`.
+
+```bash
 # 3. Os executores existem de verdade (a tabela de roteamento promete estes nomes;
 #    o explore do OpenCode não tem arquivo, é declarado no OpenCode.json),
 #    e o embutido que herdaria o modelo caro está negado
