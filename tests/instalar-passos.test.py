@@ -20,6 +20,7 @@ from instalador import destinos as D  # noqa: E402
 from instalador import git as G  # noqa: E402
 from instalador import passos as P  # noqa: E402
 from instalador import passos_ambiente as PA  # noqa: E402
+from instalador.tela import instalacao as I  # noqa: E402
 
 falhas = []
 total = [0]
@@ -112,6 +113,33 @@ def titulos(passos):
 def comandos(passos):
     return [p["comando"] for p in passos]
 
+
+# --- quem faz: o agente ou o dev, pela mesma regra do separar ------------------------------------------
+do_agente, do_dev = P.repartir(DO_DEV + DO_AGENTE)
+conferir("repartir: cada pendência vai para o grupo de quem faz, na ordem recebida",
+         do_agente == DO_AGENTE and do_dev == DO_DEV)
+conferir("repartir: o mesmo corte do separar (o do dev vira passo, o do agente vira contagem)",
+         separar(do_dev) == separar(DO_DEV) and set(separar(do_dev)[0].values()) == {0}
+         and separar(do_agente)[1] == [] and sum(separar(do_agente)[0].values()) == len(do_agente))
+conferir("repartir: o servidor é do dev", P.repartir([pend("servidor", ".mcp.json", "troque o marcador")])[0] == [])
+
+
+def simulado(pendencias):
+    """O que o --simular em pipe imprime das pendências."""
+    saida = io.StringIO()
+    with contextlib.redirect_stdout(saida):
+        I.mostrar_pendencias(pendencias)
+    return re.sub(r"\x1b\[[0-9;]*m", "", saida.getvalue())
+
+
+so_dev, so_agente = simulado([P_TRAVA]), simulado([P_DOC])
+conferir("--simular só com pendência do dev: um grupo, sem o do agente",
+         "! 1 pendência(s) para o dev:" in so_dev and "para o agente" not in so_dev and "você:" not in so_dev)
+conferir("--simular só com pendência do agente: um grupo, sem o do dev",
+         "! 1 pendência(s) para o agente:" in so_agente and "para o dev" not in so_agente)
+ambos = simulado([P_TRAVA, P_DOC])
+conferir("--simular com os dois: o do agente antes, o do dev depois, um roteiro só",
+         ambos.index("para o agente:") < ambos.index("para o dev:") and ambos.count("roteiro:") == 1)
 
 # --- a contagem do agente ---------------------------------------------------------------------------
 contagem, passos = separar(DO_AGENTE)

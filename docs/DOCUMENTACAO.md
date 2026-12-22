@@ -1707,7 +1707,7 @@ prumo --help | --version
   conhece, mas pode ser o do provedor ou do gateway (ARN do Bedrock, implantação do Foundry), entra
   com aviso, porque o Claude Code também só o acusa na primeira chamada. No OpenCode, só um id que
   apareça em `opencode models` desta máquina. Flag inválida sai 2.
-- `--simular` não escreve e nunca pergunta. Mostra as ações, as pendências e a frase de passagem.
+- `--simular` não escreve e nunca pergunta. Mostra as ações, as pendências (em dois grupos: as do agente e as do dev) e a frase de passagem.
   Por não perguntar, a etapa `maquina` sem `--runtimes` sai 2, também no terminal.
 - `--recomendado` instala o recomendado sem perguntar: o caminho do Enter na entrada do terminal
   (seção 16B.3). Responde, como flag, o que a flag e o `kit.json` não responderam: os agentes do
@@ -1773,8 +1773,8 @@ fica, e o fim no peso: o veredito, com o que fazer embaixo e, quando há trabalh
 "continue a atualização"; no `remover`, o caminho do backup e como instalar de novo. Chamado pelo `atualizar`, o
 `instalar` corre no mesmo fio, sem repetir a abertura, e fecha com "Escolhas aplicadas". Em pipe,
 chamado pelo `atualizar`, e no `--simular` sem terminal, a saída é a de sempre: a linha
-`prumo vX.Y.Z · instalação`, o projeto, o resumo em caixa, o plano, a lista inteira das pendências e a
-frase. É dali que o roteiro do agente lê o que falta.
+`prumo vX.Y.Z · instalação`, o projeto, o resumo em caixa, o plano, a lista inteira das pendências (as do
+agente e, à parte, as do dev) e a frase. É dali que o roteiro do agente lê o que falta.
 
 As perguntas são menus: `↑/↓` move, espaço marca (`runtimes` e módulos), Enter confirma, `←` ou
 Backspace volta à pergunta anterior (com a resposta dada como padrão; no modo linha, `<`), Esc/Ctrl-C

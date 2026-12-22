@@ -223,6 +223,9 @@ try:
              pend["por_categoria"] == {"agente": 2, "m\u00f3dulo": 1})
     conferir("sem a contagem, o total é None e não há itens",
              medir.pendencias("1. agente  x") == {"total": None, "por_categoria": {}, "itens": []})
+    conferir("as pendências em dois grupos: o total soma os dois",
+             medir.pendencias("! 1 pendência(s) para o agente:\n1. agente  x\n! 2 pendência(s) para o dev:\n"
+                              "1. git  y\n2. git  z")["total"] == 3)
 
     conferir("dois fins iguais: sem diferença", medir.comparar(["a", "b"], ["a", "b"]) == [])
     diferenca = medir.comparar(["a", "5 m\u00f3dulos"], ["a", "6 m\u00f3dulos"])
