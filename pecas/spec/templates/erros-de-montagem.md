@@ -33,10 +33,16 @@ Erro de montagem é o erro ou conflito na montagem de um plano, de uma frente, d
 - Exemplo: item 4 de `## Contratos` contra o AC-912 (`comunicados` sem frente gravada), e o `decidir` da T-913, que reabria o commit que o CI lê; corrigido em 3cca3aa nos itens 4 e 11 e no AC-942 (comunicado C-061226-1903-051226-2-frentes-sem-brecha.1).
 
 ### escreve-sem-o-teste
-- O que é: o `escreve` de uma tarefa não inclui o teste que a mudança dela quebra, ou o teste que ela mesma vira.
-- Checagem: `escreve-sem-o-teste` (aviso)
-- Caso: `escreve-sem-o-teste` em `pecas/scripts/verificar.test.sh`
+- O que é: o `escreve` de uma tarefa não inclui o teste que a mudança dela quebra, ou o teste que ela mesma vira. Aposentada na 1.7.0: o `escreve` é previsão, e quem executa muda o teste que o AC pediu. A classe fica no catálogo porque comunicados antigos a citam, e o histórico não reprova.
+- Checagem: `montagem-classe-do-catalogo-passa`
+- Caso: `montagem-classe-do-catalogo-passa` em `pecas/scripts/verificar.test.sh`
 - Exemplo: a T-902 mexeu em `tests/agentes.test.py` (da T-908) e em `tests/atualizar.test.py` (da T-927); o caso provisório da T-922 foi virado pela T-923.
+
+### uso-entre-frentes
+- O que é: o arquivo do `escreve` de uma frente importa o arquivo que outra frente escreve, e as duas mudam no mesmo tempo. A saída é levar o que as duas usam para a frente 0, ou juntar as tarefas na mesma frente.
+- Checagem: `uso-entre-frentes`
+- Caso: `uso-entre-frentes` em `pecas/scripts/verificar.test.sh`
+- Exemplo: `src/relatorio/relatorio.ts` da frente 2 importa `src/pedidos/criar.ts` da frente 1.
 
 ### aposentadoria-faltando
 - O que é: um arquivo já entregue aos projetos é renomeado sem rota de aposentadoria, e o projeto fica com a cópia velha.

@@ -1076,66 +1076,46 @@ plano vermelho: 3 falha(s)" 1
     done
   fi
 
-  # escreve-sem-o-teste: o teste versionado que traz o caminho exato de um arquivo do escreve, fora do escreve das
-  # tarefas abertas. Fora do git nao sai; com o git, uma linha por tarefa, com ate 3 testes e o total. Pasta nao casa.
-  mg_novo escreve-sem-o-teste
-  mkdir -p "$mg_d/src/dir" "$mg_d/tests"
-  echo um > "$mg_d/src/a.sh"; echo um > "$mg_d/src/b.sh"; echo um > "$mg_d/src/c.sh"
-  echo 'sh src/a.sh' > "$mg_d/tests/a.test.sh"
-  echo 'sh src/b.sh' > "$mg_d/tests/b.test.sh"
-  for ec in 1 2 3 4; do echo 'sh src/c.sh' > "$mg_d/tests/c$ec.test.sh"; done
-  echo 'sh src/dir/x.sh' > "$mg_d/tests/d.test.sh"
-  mg_conf "plano ok: escreve-sem-o-teste.md" 0 "(escreve-sem-o-teste)"
-  rmdir "$mg_d/.git"; lc_git init -q; lc_git add -A; lc_git commit -qm plano
-  mg_conf "AVISO  escreve-sem-o-teste.md: T-001: teste fora do escreve das tarefas abertas cita arquivo do escreve: tests/a.test.sh; inclua o teste no escreve da tarefa ou confira que ele segue valendo (escreve-sem-o-teste)
-AVISO  escreve-sem-o-teste.md: T-003: teste fora do escreve das tarefas abertas cita arquivo do escreve: tests/c1.test.sh, tests/c2.test.sh, tests/c3.test.sh (4 no total); inclua o teste no escreve da tarefa ou confira que ele segue valendo (escreve-sem-o-teste)" 0 "T-002: teste fora"
-  mg_conf "plano ok: escreve-sem-o-teste.md" 0 "T-004: teste fora"
-  mg_fim
-
-  # escreve-sem-o-teste-estreito-primeiro: o teste que cita menos arquivos do git vem primeiro, mesmo que o
-  # alfabeto o ponha depois. Os tres de inventario citam os tres src; o estreito cita so src/a.sh. Sem a ordem,
-  # os tres de inventario enchem as 3 vagas e o estreito some.
-  mg_novo escreve-sem-o-teste-estreito-primeiro
-  mkdir -p "$mg_d/src" "$mg_d/tests"
-  echo um > "$mg_d/src/a.sh"; echo um > "$mg_d/src/b.sh"; echo um > "$mg_d/src/c.sh"
-  for ia in 1 2 3; do echo 'sh src/a.sh; sh src/b.sh; sh src/c.sh' > "$mg_d/tests/a-inventario-$ia.test.sh"; done
-  echo 'sh src/a.sh' > "$mg_d/tests/z-estreito.test.sh"
-  mg_conf "plano ok: escreve-sem-o-teste-estreito-primeiro.md" 0 "(escreve-sem-o-teste)"
-  rmdir "$mg_d/.git"; lc_git init -q; lc_git add -A; lc_git commit -qm plano
-  mg_conf "AVISO  escreve-sem-o-teste-estreito-primeiro.md: T-001: teste fora do escreve das tarefas abertas cita arquivo do escreve: tests/z-estreito.test.sh, tests/a-inventario-1.test.sh, tests/a-inventario-2.test.sh (4 no total); inclua o teste no escreve da tarefa ou confira que ele segue valendo (escreve-sem-o-teste)" 0 "a-inventario-3"
-  mg_fim
-
-  # escreve-sem-o-teste-concluida-cala: so a tarefa pendente avisa. T-001 esta concluida e tem teste que cita o
-  # seu escreve: cala. T-002 esta pendente e tem teste assim: avisa.
-  mg_novo escreve-sem-o-teste-concluida-cala
-  mkdir -p "$mg_d/src" "$mg_d/tests"
-  echo um > "$mg_d/src/a.sh"; echo um > "$mg_d/src/b.sh"
-  echo 'sh src/a.sh' > "$mg_d/tests/a-cita.test.sh"
-  echo 'sh src/b.sh' > "$mg_d/tests/b-cita.test.sh"
-  rmdir "$mg_d/.git"; lc_git init -q; lc_git add -A; lc_git commit -qm plano
-  mg_conf "AVISO  escreve-sem-o-teste-concluida-cala.md: T-002: teste fora do escreve das tarefas abertas cita arquivo do escreve: tests/b-cita.test.sh; inclua o teste no escreve da tarefa ou confira que ele segue valendo (escreve-sem-o-teste)" 0 "T-001: teste fora"
-  mg_fim
-
-  # escreve-sem-o-teste-em-andamento-avisa: a tarefa em-andamento avisa, como a pendente; a concluida cala. T-001
-  # esta em-andamento e tem teste que cita o seu escreve: avisa. T-002 esta concluida e tem teste assim: cala.
-  mg_novo escreve-sem-o-teste-em-andamento-avisa
-  mkdir -p "$mg_d/src" "$mg_d/tests"
-  echo um > "$mg_d/src/a.sh"; echo um > "$mg_d/src/b.sh"
-  echo 'sh src/a.sh' > "$mg_d/tests/a-cita.test.sh"
-  echo 'sh src/b.sh' > "$mg_d/tests/b-cita.test.sh"
-  rmdir "$mg_d/.git"; lc_git init -q; lc_git add -A; lc_git commit -qm plano
-  mg_conf "AVISO  escreve-sem-o-teste-em-andamento-avisa.md: T-001: teste fora do escreve das tarefas abertas cita arquivo do escreve: tests/a-cita.test.sh; inclua o teste no escreve da tarefa ou confira que ele segue valendo (escreve-sem-o-teste)" 0 "T-002: teste fora"
-  mg_fim
-
-  # escreve-sem-o-teste-teste-de-concluida-avisa: o teste que so uma tarefa concluida escreve nao cobre a tarefa
-  # aberta. T-001 esta concluida e escreve o teste que cita o escreve de T-002, pendente: T-002 avisa.
-  mg_novo escreve-sem-o-teste-teste-de-concluida-avisa
-  mkdir -p "$mg_d/src" "$mg_d/tests"
-  echo um > "$mg_d/src/a.sh"
-  echo 'sh src/a.sh' > "$mg_d/tests/a.test.sh"
-  rmdir "$mg_d/.git"; lc_git init -q; lc_git add -A; lc_git commit -qm plano
-  mg_conf "AVISO  escreve-sem-o-teste-teste-de-concluida-avisa.md: T-002: teste fora do escreve das tarefas abertas cita arquivo do escreve: tests/a.test.sh; inclua o teste no escreve da tarefa ou confira que ele segue valendo (escreve-sem-o-teste)" 0 "T-001: teste fora"
-  mg_fim
+  # uso-entre-frentes, em tabela. ue_caso <esperado> <arquivo da frente 1> <arquivo da frente 2> <conteudo do da frente 2>:
+  # FALHA se o da frente 2 importa o da frente 1; passa se nao importa (o limite declarado tambem passa).
+  ue_caso() {
+    mg_novo uso-entre-frentes
+    sed -e "s#^- escreve: src/pedidos/criar.ts, src/lista/index.ts#- escreve: $2#" \
+        -e "s#^- escreve: src/relatorio/relatorio.ts, tests/relatorio.test.ts#- escreve: $3#" \
+        -e "${UE_ANDA:+s|^\\(### T-003 .*\\)\\[pendente\\]|\\1[em-andamento]|}" "$DIR/fixtures/montagem/uso-entre-frentes.md" > "$mg_f"
+    for ue_a in "$2" "$3" src/types.ts; do mkdir -p "$mg_d/$(dirname "$ue_a")"; echo "// $ue_a" > "$mg_d/$ue_a"; done
+    printf '%b\n' "$4" > "$mg_d/$3"
+    if [ "$1" = FALHA ]; then mg_conf "FALHA  uso-entre-frentes.md: T-003 (frente 2) e T-002 (frente 1): $3:" 1 "plano ok"
+    else mg_conf "plano ok: uso-entre-frentes.md" 0 "(uso-entre-frentes)"; fi
+    mg_fim
+  }
+  ue_caso passa src/pedidos/criar.ts src/relatorio/relatorio.ts "// relatorio"
+  ue_caso FALHA src/pedidos/criar.ts src/relatorio/relatorio.ts "import { criar } from './../pedidos/criar'"
+  ue_caso FALHA src/pedidos/criar.ts src/relatorio/relatorio.ts "import {\n  criar,\n} from '../pedidos/criar.js'"
+  ue_caso FALHA src/pedidos/criar.service.ts src/relatorio/relatorio.ts "import { C } from '../pedidos/criar.service'"
+  ue_caso FALHA src/pedidos/criar.ts tests/relatorio.test.ts "import x from 'src/pedidos/criar.ts'"
+  ue_caso FALHA src/pedidos/criar.service.ts src/relatorio/relatorio.ts "import { C } from 'src/pedidos/criar.service'"
+  ue_caso FALHA src/pedidos/criar.ts tests/relatorio.test.ts "const x = require('../src/pedidos/criar')"
+  ue_caso FALHA src/lista/index.ts src/relatorio/relatorio.ts "import x from '../lista'"
+  ue_caso FALHA pedidos/criar.py relatorio/gerar.py "from pedidos.criar import criar"
+  ue_caso FALHA pedidos/criar.py relatorio/gerar.py "from pedidos import criar"
+  ue_caso FALHA pedidos/models.py relatorio/views.py "from pedidos import models as pm"
+  ue_caso FALHA app/Pedidos/Criar.php app/Relatorio/Gerar.php '<?php\nuse App\\Pedidos\\Criar;'
+  ue_caso passa src/pedidos/criar.ts src/relatorio/relatorio.ts "// os dados vem from src/pedidos/criar.ts"
+  ue_caso passa src/pedidos/criar.ts src/relatorio/relatorio.ts "// TODO: use pedidos.criar"
+  ue_caso passa src/pedidos/criar.ts src/relatorio/relatorio.ts "const f = 'src/pedidos/criar.ts'"
+  ue_caso passa src/pedidos/dto/criar.dto.ts src/relatorio/relatorio.ts "import { D } from './dto/criar.dto'"
+  ue_caso passa src/features/pedidos/api/client.ts src/features/relatorio/Tela.tsx "import { get } from './api/client'"
+  ue_caso passa apps/pedidos/api/views.py apps/relatorio/urls.py "from .api.views import Lista"
+  ue_caso passa app/Modules/Pedidos/Models/Item.php app/Modules/Relatorio/Gerar.php '<?php\nuse App\\Modules\\Relatorio\\Models\\Item;'
+  ue_caso passa src/pedidos/criar.ts src/relatorio/relatorio.ts "import { T } from '../types'"
+  # limites declarados: passam calados
+  ue_caso passa src/pedidos/criar.ts src/relatorio/relatorio.ts "import { criar } from '@/pedidos/criar'"
+  ue_caso passa internal/pedidos/criar.go internal/relatorio/gerar.go 'import "ex.com/app/internal/pedidos"'
+  ue_caso passa pedidos/__init__.py relatorio/gerar.py "import pedidos"
+  ue_caso passa app/Pedidos/Criar.php app/Relatorio/Gerar.php '<?php\nuse App\\Pedidos\\{Criar, Apagar};'
+  # plano ja comecado (uma tarefa das frentes 1 em diante fora de pendente) nao reprova pela regra
+  UE_ANDA=1 ue_caso passa src/pedidos/criar.ts src/relatorio/relatorio.ts "import { criar } from '../pedidos/criar'"
 
   rm -r "$ISOLADO"
 else

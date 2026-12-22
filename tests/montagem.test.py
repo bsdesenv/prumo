@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Harness do erro de montagem: a linha MONTAGEM: está nas peças dos executores, no manifesto, na skill e no
 roteamento; a skill manda rodar a conferência conjunta antes de gravar status aprovado; e o catálogo
-erros-de-montagem.md tem as dez classes, e toda `Checagem:` é um caso que existe no arquivo do `Caso:` (ou `juiz`,
+erros-de-montagem.md tem as onze classes, e toda `Checagem:` é um caso que existe no arquivo do `Caso:` (ou `juiz`,
 que aponta para o corpo do juiz). Nenhuma classe diz `sem checagem` (AC-1609).
 
 Os casos ficam em casos(raiz), para rodar igual no kit real e nas cópias dos mutantes. Os mutantes provam
@@ -35,7 +35,7 @@ JUIZ_CORPO = "manutencao/agentes/juiz.md"
 APOSENTADORIA = "tests/aposentadoria.test.py"
 CLASSES = ("escreve-sem-depois", "depois-so-na-prosa", "ciclo-de-depois", "verifica-impossivel-no-kit",
            "contrato-diverge-do-ac", "escreve-sem-o-teste", "aposentadoria-faltando", "linha-citada-defasada",
-           "verificacao-casa-consigo", "peca-contradiz-ac")
+           "verificacao-casa-consigo", "peca-contradiz-ac", "uso-entre-frentes")
 # Tudo o que os casos leem: é o que a cópia de cada mutante leva, no mesmo caminho relativo. Inclui os arquivos
 # dos Caso: do catálogo (o validador e a aposentadoria).
 LIDOS = (FONTES + PECAS_CLAUDE + PECAS_OPENCODE + JUIZ + [CATALOGO, SKILL, ROTEAMENTO, MANIFESTO, APOSENTADORIA]

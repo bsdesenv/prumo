@@ -724,6 +724,41 @@
     "b80b3a30f234c801a3bd25a8d64fe720462f8ad0"
    ],
    "motivo": "renomeado para passa-dev-em-duas-frentes.md"
+  },
+  {
+   "destino": "spec/_fontes/fixtures/montagem/escreve-sem-o-teste-concluida-cala.md",
+   "entregues": [
+    "d7a85e37b431c22bb1cd3a282fbf0cfcdbc439f4"
+   ],
+   "motivo": "o aviso escreve-sem-o-teste saiu"
+  },
+  {
+   "destino": "spec/_fontes/fixtures/montagem/escreve-sem-o-teste-em-andamento-avisa.md",
+   "entregues": [
+    "0204b0c9f5c44bf60d4491ba4861761a56c2c740"
+   ],
+   "motivo": "o aviso escreve-sem-o-teste saiu"
+  },
+  {
+   "destino": "spec/_fontes/fixtures/montagem/escreve-sem-o-teste-estreito-primeiro.md",
+   "entregues": [
+    "cae74e97399d50a0845ce73af828a2d6ae1a1413"
+   ],
+   "motivo": "o aviso escreve-sem-o-teste saiu"
+  },
+  {
+   "destino": "spec/_fontes/fixtures/montagem/escreve-sem-o-teste-teste-de-concluida-avisa.md",
+   "entregues": [
+    "8fd05928ea413253f53deec94ca762a2b85361e4"
+   ],
+   "motivo": "o aviso escreve-sem-o-teste saiu"
+  },
+  {
+   "destino": "spec/_fontes/fixtures/montagem/escreve-sem-o-teste.md",
+   "entregues": [
+    "49973d8ad7c9ad0192bb664db91ac0ca75abf5c2"
+   ],
+   "motivo": "o aviso escreve-sem-o-teste saiu"
   }
  ],
  "lacunas_aposentadas": [

@@ -39,6 +39,7 @@ motivo_serial: uma tarefa só
 ## Comunicados
 
 - **C-071226-0900-montagem-classe-do-catalogo-passa → todas:** @1a2b3c4 MONTAGEM escreve-sem-depois: T-001 e T-101 escrevem `src/a.ts`.
+- **C-071226-0905-montagem-classe-do-catalogo-passa → todas:** @1a2b3c4 MONTAGEM escreve-sem-o-teste: a classe aposentada segue no catálogo, e o comunicado antigo que a cita passa.
 - **C-071226-0901-montagem-classe-do-catalogo-passa → todas:** @1a2b3c4 MONTAGEM nova: classe que o catálogo ainda não tem.
 - **C-071226-0902-montagem-classe-do-catalogo-passa → todas:** @1a2b3c4 achado comum, sem o prefixo.
 - **C-071226-0903-montagem-classe-do-catalogo-passa → todas:** @1a2b3c4 MONTAGEM: a linha do executor, sem classe, não é o prefixo.
