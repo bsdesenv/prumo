@@ -158,6 +158,7 @@ def caso_real():
     conferir("ambiente --help sai 0, lista os sete subcomandos e não tem o inglês do argparse",
              r.returncode == C.SAIDA_FEITO and all(p in r.stdout for p in ("iniciar", "clonar", "estado", "salvar", "enviar", "receber", "remoto"))
              and "usage" not in r.stdout and "options:" not in r.stdout and "show this help" not in r.stdout)
+    conferir("ambiente --help: nenhuma linha passa de 80 colunas", all(len(l) <= 80 for l in r.stdout.split("\n")))
     r = rodar_ambiente(["fazer-algo"], PROJ)
     conferir("subcomando desconhecido, no processo real, sai 2 com o uso",
              r.returncode == C.SAIDA_USO and f"uso: {PB.AMBIENTE} iniciar" in r.stderr)

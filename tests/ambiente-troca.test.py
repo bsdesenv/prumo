@@ -179,6 +179,27 @@ def enviar_no_pty(projeto):
     return codigo, texto, (os.WEXITSTATUS(status) if os.WIFEXITED(status) else -1)
 
 
+def recusa_no_terminal(projeto):
+    """O enviar sem servidor, num terminal de 80 colunas: o que a tela mostra, sem o retorno de carro."""
+    pid, fd = pty.fork()
+    if pid == 0:
+        os.chdir(projeto)
+        os.execve(sys.executable, [sys.executable, os.path.join(AQUI, "ambiente.py"), "enviar"],
+                  dict(os.environ, COLUMNS="80"))
+    saida = b""
+    while True:
+        try:
+            pedaco = os.read(fd, 4096)
+        except OSError:
+            break
+        if not pedaco:
+            break
+        saida += pedaco
+    os.waitpid(pid, 0)
+    os.close(fd)
+    return saida.decode("utf-8", "replace").replace("\r", "")
+
+
 def enviar_sem_terminal(projeto):
     """O enviar --aceitar com a entrada fechada, como um pipe: tem de recusar (1)."""
     r = subprocess.run([sys.executable, "-c", CODIGO.format(kit=AQUI), projeto], stdin=subprocess.DEVNULL,
@@ -241,6 +262,19 @@ def provas_do_receber(tmp):
              rc == 1 and "o ambiente ainda não tem servidor" in texto and "GitHub" in texto and "GitLab" in texto
              and f"{PB.AMBIENTE} remoto <URL>" in texto and f"{PB.AMBIENTE} enviar" in texto
              and f"{PB.AMBIENTE} clonar <URL>" in texto and "não tem remoto" not in texto)
+
+    # No terminal de 80 colunas, a recusa quebra entre palavras: nenhuma linha passa de 80 e a frase fica inteira.
+    d = ambiente(tmp, "sem-servidor-tela", remoto=False)
+    # O comando fica inteiro na linha dele, e pelo clone o caminho do kit pode passar de 80.
+    tela = recusa_no_terminal(d["projeto"])
+    frases = [l for l in tela.split("\n") if not l.startswith("   ")]
+    conferir("enviar sem servidor num terminal de 80 colunas: nenhuma frase passa de 80 e nenhuma palavra corta",
+             all(len(l) <= 80 for l in frases)
+             and "o ambiente ainda não tem servidor, e quem escolhe o servidor é você. Para ligar um:"
+             in " ".join(l.strip() for l in frases))
+    conferir("e o comando de ligar o servidor sai inteiro, numa linha só",
+             any(l.startswith("   ") and l.endswith(("ambiente remoto <URL>", "ambiente.py remoto <URL>"))
+                 for l in tela.split("\n")))
 
     # servidor fora: o remoto aponta para um caminho que não existe
     d = ambiente(tmp, "fora")

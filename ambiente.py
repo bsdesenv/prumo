@@ -29,17 +29,22 @@ USO = (f"uso: {P.AMBIENTE} iniciar | clonar <url> | estado | salvar | enviar [--
 
 AJUDA = f"""Uso: {P.NPX} ambiente <ação>
 
-Guarda o ambiente de IA deste projeto num repositório à parte, fora do código.
+Guarda o ambiente de IA deste projeto num repositório à parte,
+fora do código.
 Rode os comandos na raiz do projeto.
 
   iniciar             cria o repositório do ambiente e liga o projeto a ele.
   clonar <url>        traz o ambiente de um servidor, num segundo computador.
-  estado              mostra a ligação, o servidor, o que falta salvar ou enviar, e o próximo passo.
-  salvar              grava no repositório as mudanças dos arquivos do ambiente.
-  enviar [--aceitar]  leva ao servidor o que já foi salvo. Antes, procura segredos e termos proibidos.
-                      --aceitar deixa passar um achado, só num terminal e com a sua confirmação.
+  estado              mostra a ligação, o servidor, o que falta salvar ou
+                      enviar, e o próximo passo.
+  salvar              grava no repositório as mudanças dos arquivos do
+                      ambiente.
+  enviar [--aceitar]  leva ao servidor o que já foi salvo. Antes, procura
+                      segredos e termos proibidos. --aceitar deixa passar um
+                      achado, só num terminal e com a sua confirmação.
   receber             traz do servidor o que chegou lá, sem enviar nada.
-  remoto <url>        escolhe o servidor do ambiente, com aviso e a sua confirmação num terminal."""
+  remoto <url>        escolhe o servidor do ambiente, com aviso e a sua
+                      confirmação num terminal."""
 
 
 def _forma_ok(cmd, resto):
