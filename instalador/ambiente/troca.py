@@ -14,6 +14,7 @@ import re
 import sys
 
 from instalador import problemas as P
+from instalador import ui
 from instalador.ambiente import sobreposto as S
 from instalador.passos_ambiente import como_criar_o_repositorio
 from instalador.ambiente import varredura as V
@@ -30,6 +31,17 @@ class _ServidorFora(Exception):
 
 class _Recusa(Exception):
     """Uma leitura do git falhou e sem ela não há prova: saída 1."""
+
+
+def _frases_no_terminal(linhas):
+    """No terminal, a frase quebra entre palavras na largura da tela; a linha com recuo (o comando) fica inteira.
+    Em pipe, sai como está."""
+    if not sys.stdout.isatty():
+        return linhas
+    saida = []
+    for linha in linhas:
+        saida.extend([linha] if linha.startswith(" ") else ui.envolver(linha, largura=ui.largura()))
+    return saida
 
 
 def _sem_credencial(texto):
@@ -238,8 +250,8 @@ def _enviar(gitdir, projeto, aceitar):
         return C.SAIDA_RECUSADO
     url = _url(gitdir, projeto, push=True)
     if not url:
-        print("recusado: o ambiente ainda não tem servidor, e quem escolhe o servidor é você. Para ligar um:")
-        for linha in como_criar_o_repositorio(P.NPX):
+        linhas = ["recusado: o ambiente ainda não tem servidor, e quem escolhe o servidor é você. Para ligar um:"]
+        for linha in _frases_no_terminal(linhas + como_criar_o_repositorio(P.NPX)):
             print(P.comando(linha))
         return C.SAIDA_RECUSADO
     host = V.host_da_url(url)
