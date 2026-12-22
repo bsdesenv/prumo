@@ -691,16 +691,18 @@ function ache_tok(s, t,   off, pos, antes, depois) {
 # Plano ja comecado nao reprova por ela. So a linha de import (import, from, require, use, include, load,
 # source), sem o comentario, e so o arquivo que ja existe. Entre aspas e caminho; fora delas, nome de modulo. Nos
 # dois so vale o caminho inteiro: o `./api/client` do proprio modulo nao e o `api/client.ts` da outra frente.
-# O que ela nao reconhece passa calado: alias de caminho (`@/`), pacote cuja raiz nao e a do projeto (o `src/` do
-# Python e do PHP, Java), Go, Rust, `import pacote` da raiz, `use X\{A, B}`, `from pacote import (` com o nome na
-# linha de baixo, caminho montado com variavel, pasta no `escreve`, arquivo novo e teste que ninguem escreve.
+# O que ela nao reconhece passa calado: atalho de caminho (`@/`, ou `/` para a raiz), pacote cuja raiz nao e a do
+# projeto (o `src/` do Python e do PHP, Java), Go, Rust, `import pacote` da raiz, `use X\{A, B}`, o nome ou o
+# caminho na linha de baixo (`from pacote import (`), caminho montado com variavel, pasta no `escreve`, arquivo novo
+# e teste que ninguem escreve.
 #
 # so_import: a linha l sem o comentario, ou "" quando ela nao importa nada. O `#include` do C nao e comentario.
 function so_import(l) {
-  if (l ~ /^[ \t]*(\/\/|\*|\/\*)/) return ""
+  gsub(/\/\*[^*]*\*+([^\/*][^*]*\*+)*\//, " ", l)
+  if (l ~ /^[ \t]*(\/\/|\*|\/\*|--|<!--)/) return ""
   if (l !~ /^[ \t]*#/) sub(/[ \t]#.*$/, "", l)
   else if (l !~ /^[ \t]*#[ \t]*include[^A-Za-z0-9_]/) return ""
-  sub(/[ \t]\/[\/*].*$/, "", l)
+  sub(/[ \t]\/\/.*$/, "", l)
   return (l ~ /(^|[^A-Za-z0-9_])(import|from|require|require_relative|use|using|include|load|source)([^A-Za-z0-9_]|$)/) ? l : ""
 }
 # mesmo_arquivo: o caminho r, ja resolvido, e o de f. b1 e o f sem a extensao, e b0 a pasta, no `index` e no
@@ -711,7 +713,8 @@ function mesmo_arquivo(r, f, b1, b0) {
   return f ~ /\.[cm]?tsx?$/ && sub(/\.[cm]?jsx?$/, "", r) && r == b1
 }
 # importa: a linha de import l, do arquivo a, traz o arquivo f. O caminho entre aspas parte da pasta de a quando
-# comeca por `./` ou `../` (o `/../` do `__DIR__` tambem) e no `#include`; senao, da raiz do projeto.
+# comeca por `./` ou `../` (o `/../` do `__DIR__` tambem) e no `#include`; senao, da raiz do projeto. O que comeca
+# por `/` e rota (`app.use("/pedidos", ...)`).
 function importa(l, a, f,   b0, b1, d, nm, q, m, r, resto, pos, pat) {
   b1 = sem_ext(f); b0 = b1
   if (nomede(b1) == "index" || nomede(b1) == "__init__") b0 = dirde(b1)
@@ -725,7 +728,7 @@ function importa(l, a, f,   b0, b1, d, nm, q, m, r, resto, pos, pat) {
       if (mesmo_arquivo(resolve(dirde(a) "/" m), f, b1, b0)) return 1
       continue
     }
-    if (m == f || (m ~ /\// && mesmo_arquivo(resolve(m), f, b1, b0))) return 1
+    if (m == f || (m ~ /^[^\/].*\// && mesmo_arquivo(resolve(m), f, b1, b0))) return 1
     if (l ~ /^[ \t]*#/ && resolve(dirde(a) "/" m) == f) return 1
     if (d != "" && m !~ /\//) { gsub(/\./, "/", m); if (m == b0) return 1 }
   }

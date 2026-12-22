@@ -1109,6 +1109,7 @@ plano vermelho: 3 falha(s)" 1
   ue_caso FALHA src/pedidos/criar.h src/relatorio/gerar.c '#include "src/pedidos/criar.h"'
   ue_caso FALHA src/pedidos/criar.h src/pedidos/gerar.c '#include "criar.h"'
   ue_caso FALHA pedidos/criar.lua relatorio/gerar.lua "local c = require('pedidos.criar')"
+  ue_caso FALHA src/pedidos/criar.ts src/relatorio/relatorio.ts "/* eslint-disable */ import { criar } from '../pedidos/criar'"
   # fora das aspas, o caminho solto e o nome de modulo
   ue_caso FALHA bin/pedidos.mk bin/relatorio.mk "include bin/pedidos.mk"
   ue_caso FALHA pedidos/criar.py relatorio/gerar.py "from pedidos.criar import criar"
@@ -1125,6 +1126,8 @@ plano vermelho: 3 falha(s)" 1
   ue_caso passa src/pedidos/criar.ts src/relatorio/relatorio.ts "import a from './a' /* antes, src/pedidos/criar.ts */"
   ue_caso passa src/pedidos/criar.ts src/relatorio/gerar.py "x = 1  # use src/pedidos/criar.ts"
   ue_caso passa pedidos/criar.py relatorio/gerar.py "  # from pedidos import criar"
+  ue_caso passa pedidos/criar.lua relatorio/gerar.lua "-- local c = require('pedidos.criar')"
+  ue_caso passa src/pedidos/Criar.vue src/relatorio/Gerar.vue "<!-- import Criar from '../pedidos/Criar.vue' -->"
   ue_caso passa src/pedidos/criar.ts src/relatorio/relatorio.ts "const f = 'src/pedidos/criar.ts'"
   ue_caso passa src/pedidos/criar.ts src/relatorio/relatorio.ts "throw new Error('use src/pedidos/criar.ts')"
   ue_caso passa src/pedidos/criar.ts package.json '{ "source": "src/pedidos/criar.ts" }'
@@ -1138,6 +1141,7 @@ plano vermelho: 3 falha(s)" 1
   ue_caso passa src/ui/Botao.ts src/ui/Tela.ts "import './Botao.css'"
   ue_caso passa src/ui/Botao.css src/ui/Tela.ts "import { B } from './Botao.js'"
   ue_caso passa config.ts src/relatorio.ts "import x from 'config'"
+  ue_caso passa api/pedidos.js web/app.js "app.use('/api/pedidos', rota)"
   ue_caso passa .eslintrc src/relatorio.ts "import x from '..'"
   ue_caso passa .eslintrc relatorio.py "from . import gerar"
   ue_caso passa apps/pedidos/api/views.py apps/relatorio/urls.py "from .api.views import Lista"
