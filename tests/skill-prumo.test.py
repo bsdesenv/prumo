@@ -89,6 +89,16 @@ def provas_do_texto(texto):
              all(t in texto for t in ("COMO-REPLICAR.md", '"Retomar"', "ATUALIZAR.md",
                                       "npx --yes @bsdesenv/prumo@latest caminho",
                                       "instalar.py --projeto . --simular")))
+    # Com peça pendente o kit.json fica na versão antiga: continuar a atualização por ela levaria ao roteiro velho.
+    secoes = {t: " ".join(c.split()) for t, c in re.findall(r"^## \d+\. ([^\n]+)\n(.*?)(?=^## |\Z)", texto, re.M | re.S)}
+    atualizacao = secoes.get("Continuar a atualização, ou atualizar para a versão nova", "")
+    conferir("a atualização, continuada ou nova, acha o kit pelo latest, salvo a pasta que o pedido diz",
+             list(secoes) == ["Achar a pasta do kit", "Continuar a instalação",
+                              "Continuar a atualização, ou atualizar para a versão nova", "Dizer o que falta"]
+             and "Se o pedido diz a pasta do kit, use essa." in atualizacao
+             and "npx --yes @bsdesenv/prumo@latest caminho" in atualizacao
+             and "o `kit.json` pode ainda dizer a versão antiga" in atualizacao
+             and "@<versao>" not in atualizacao)
     # No OpenCode o external_directory também vale para editar e para o shell, com o edit liberado por padrão; e uma
     # chave em objeto no projeto troca o "deny" em texto do usuário. Por isso o kit não põe permissão nenhuma.
     mcp = json.loads(ler(os.path.join(AQUI, "pecas/mcp/opencode.json")))

@@ -65,7 +65,10 @@ def encerrar(resultado, pendencias, kit, runtimes, segundos, destinos, remoto, p
     de saída da instalação não muda: aqui só se escreve e se abre."""
     contagem, lista = passos.separar(pendencias, destinos, problemas.NPX, remoto)
     escolhidos = fim.escolhidos(runtimes)
-    lista_de_hoje = (resultado, pendencias, kit, runtimes, segundos, destinos, remoto, True, True)
+    lista_de_hoje = (resultado, pendencias, kit, runtimes, segundos, destinos, remoto, True, True, proj)
+    if sum(contagem.values()) and not fim.tem_instrucao(proj):  # o assistente abriria sem saber do kit
+        fim.imprimir_fim(*lista_de_hoje)
+        return
     try:
         if not sum(contagem.values()):
             print(fim.feito(resultado, segundos, True))

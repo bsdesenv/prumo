@@ -49,6 +49,10 @@ def alteradas():
 def main(argv=None, resultado=None):
     if os.path.exists(os.path.join(argv[argv.index("--projeto") + 1], "falhar-atualizar")):
         raise ValueError("o atualizar falso parou")
+    # como o de verdade, deixa no projeto a skill do prumo, que é o que faz a frase sair
+    skill = os.path.join(argv[argv.index("--projeto") + 1], ".claude", "skills", "prumo")
+    os.makedirs(skill, exist_ok=True)
+    open(os.path.join(skill, "SKILL.md"), "w").close()
     resultado.update({"aplicadas": 3, "pendentes": [{"estado": "editada", "caminho": ".claude/hooks/a.py"}],
                       "avisos": []})
     return 1
@@ -649,8 +653,7 @@ GABARITO = {
             "     .claude/hooks/ não está no .gitignore, e a cobertura de time dele não é",
             "     escolha: `echo '.claude/hooks/' >> .gitignore` e commite.",
             "  roteiro: npx @bsdesenv/prumo@latest problemas opcional-pendente",
-            "Próximo passo — cole no agente:",
-            "  continue a instalação do prumo",
+            "  Antes de o assistente continuar, instale o prumo. Rode na pasta do projeto: npx @bsdesenv/prumo@latest instalar",
             "",
         ],
     },
@@ -692,8 +695,8 @@ GABARITO = {
             "  \u001b[2m│\u001b[0m       '.claude/hooks/' >> .gitignore` e commite.\r",
             "  \u001b[2m│\u001b[0m  \u001b[2mroteiro: npx @bsdesenv/prumo@latest problemas opcional-pendente\u001b[0m\r",
             "  \u001b[2m│\u001b[0m\r",
-            " \u001b[1;30;43m o \u001b[0m \u001b[1mPara o agente continuar, cole:\u001b[0m\r",
-            "     \u001b[33mContinue a instalação do prumo: leia .claude/skills/prumo/SKILL.md e siga.\u001b[0m\r",
+            " \u001b[1;30;43m o \u001b[0m \u001b[1mAntes de o assistente continuar, instale o prumo. Rode na pasta do projeto:\u001b[0m\r",
+            "     \u001b[33mnpx @bsdesenv/prumo@latest instalar\u001b[0m\r",
             "",
         ],
     },

@@ -534,8 +534,9 @@ def fechar_relatorio(a, proj, itens, pendente, avisos, escritos, feitos, notas, 
     de_volta = [i for i in lacunas if i.get("instancia")]
     trabalho = (["%d peça(s) trocada(s) têm lacunas para a IA preencher" % len(de_peca)] if de_peca else []) + (
         ["%d arquivo(s) que voltaram têm lacunas para a IA preencher" % len(de_volta)] if de_volta else [])
-    frase = frase_de_atualizacao(proj)
-    if enfeita and ui_mod is not None:
+    tty = enfeita and ui_mod is not None
+    frase = frase_de_atualizacao(proj, "Abra o agente nesta pasta e cole:" if tty else "cole no agente:", tty)
+    if tty:
         trabalho_tty = ([ui_mod.plural(len(de_peca), "peça trocada tem", "peças trocadas têm")
                          + " lacunas para a IA preencher"] if de_peca else []) + (
             [ui_mod.plural(len(de_volta), "arquivo que voltou tem", "arquivos que voltaram têm")
@@ -543,8 +544,9 @@ def fechar_relatorio(a, proj, itens, pendente, avisos, escritos, feitos, notas, 
         imprimir_final_tty(ui_mod, itens, pendente, avisos, feitos if a.aplicar else 0, a.aplicar,
                            trabalho=trabalho_tty, frase=frase, notas=notas)
     elif trabalho:
-        print("Próximo passo — %s; cole no agente:" % " e ".join(trabalho))
-        print("  " + frase)
+        chamada, texto = frase
+        print("Próximo passo — %s%s" % (" e ".join(trabalho), "; " + chamada if chamada else "."))
+        print("  " + texto)
     resultado["lacunas"] = [nome(proj, i["destino"]) for i in lacunas]
     resultado.update(codigo=1 if pendente or avisos else 0, avisos=[str(x) for x in avisos],
                      pendentes=[{"estado": i["estado"], "caminho": nome(proj, i["destino"])} for i in pendente])

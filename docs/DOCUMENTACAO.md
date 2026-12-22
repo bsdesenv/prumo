@@ -1835,6 +1835,8 @@ do prumo": a skill `prumo` do projeto acha o kit. Pelo clone, ela segue com a pa
 do prumo: leia .claude/skills/prumo/SKILL.md e siga." (no `atualizar`, "Continue a atualização do prumo:
 ..."). Ela aponta a skill que o instalador deixou no projeto, que qualquer assistente lê, e é a skill que
 manda rodar o `caminho`, o comando que mostra a pasta do kit nesta máquina. Em pipe sai sempre a curta.
+As duas dependem dessa skill: sem o `.claude/skills/prumo/SKILL.md` no projeto, e fora do clone, no lugar da
+frase sai o pedido para rodar o `instalar`, e a pergunta se abre o assistente não aparece.
 
 Com a instalação terminada (há `spec/produto.md`), o "Falta você" também pede para guardar no git o que
 você escolheu para o projeto e que ainda não tem nenhum arquivo versionado, como a `spec/`: um `git add`

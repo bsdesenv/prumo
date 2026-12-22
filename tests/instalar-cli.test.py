@@ -299,6 +299,7 @@ def provas(base):
     r = cli(kit, "--projeto", os.path.join(base, "nao-existe"), "--runtimes", "claude")
     conferir("--projeto inexistente sai 1", r.returncode == 1)
 
+    toca(proj_cli, ".claude/skills/prumo/SKILL.md")  # sem a skill, no lugar da frase sai o pedido para instalar
     r = cli(kit, "--projeto", proj_cli, "--runtimes", "claude", "--opcional", "custo=nao",
             "--ignorar", "maquina", "--etapa", "maquina", "--etapa", "ignorar")
     conferir("stdout traz as ações executadas e a frase de passagem; em pipe, a curta, sem o comando do kit",
@@ -540,6 +541,7 @@ def provas(base):
 
     # --- chamado pelo atualizar, o instalar não imprime a frase de passagem para o agente ---
     p_pa = projeto(base, "pelo-atualizar", git=True)
+    toca(p_pa, ".claude/skills/prumo/SKILL.md")
     com = cli(kit, "--projeto", p_pa, "--runtimes", "claude", "--sem-perguntas", "--etapa", "ignorar")
     sem = cli(kit, "--projeto", p_pa, "--runtimes", "claude", "--sem-perguntas", "--etapa", "ignorar",
               "--pelo-atualizar")

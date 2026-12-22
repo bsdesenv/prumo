@@ -271,8 +271,11 @@ with tempfile.TemporaryDirectory() as tmp:
     conferir("aplicar: o modo e corrigido sem mudar o conteudo",
              os.access(f"{proj}/spec/_fontes/e.sh", os.X_OK) and ler(f"{proj}/spec/_fontes/e.sh") == "e\n")
     conferir("aplicar: peca fora nao entra", not os.path.exists(f"{proj}/.opencode/c.js"))
-    conferir("aplicar: a peca com lacuna escrita agora traz a frase para colar no agente",
-             "lacunas para a IA preencher" in r.stdout and "\n  continue a atualização do prumo" in r.stdout)
+    # este projeto não tem a skill do prumo: pelo pacote, no lugar da frase sai o pedido para instalar
+    dito = ("\n  Antes de o assistente continuar, instale o prumo. Rode na pasta do projeto: npx @bsdesenv/prumo@"
+            if PACOTE else "\n  continue a atualização do prumo")
+    conferir("aplicar: a peca com lacuna escrita agora traz a passagem para o agente",
+             "lacunas para a IA preencher" in r.stdout and dito in r.stdout)
     pendente_kj = json.loads(ler(f"{proj}/spec/_fontes/kit.json") or "{}")
     conferir("aplicar com pendencia nao grava versao, mas grava a porta", "versao" not in pendente_kj
              and pendente_kj.get("porta") == ("npm" if PACOTE else "clone") and "versao fica em nenhuma" in r.stdout)

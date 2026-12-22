@@ -12,7 +12,7 @@ import sys
 from instalador import destinos as D
 from instalador import item_destinos as ID
 from instalador import modelos, passos, perguntas, problemas, respostas, terminal, ui
-from instalador.tela.fim import aplicadas_do_kit, sem_assistente, texto_frase
+from instalador.tela.fim import aplicadas_do_kit, imprimir_passagem, passagem, sem_assistente
 
 
 def falha(msg, codigo, problema=None):
@@ -477,5 +477,5 @@ def simular_tela(acoes, proj, pend, kit, runtimes):
     else:
         print(ui.trilho(ui.ok("✓") + " nada pendente"))
     print(ui.trilho())
-    print(ui.peso(ui.destaque("Para o agente continuar, cole:")))
-    print(" " * ui.RECUO + ui.acento(texto_frase(kit, completa=sem_assistente(runtimes))))
+    imprimir_passagem(*passagem(proj, "Para o agente continuar, cole:", kit, True,
+                                completa=sem_assistente(runtimes)))

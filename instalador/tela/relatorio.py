@@ -61,8 +61,9 @@ def imprimir_resumo_tty(ui_mod, itens, aplicadas, aplicar):
     for linha in linhas:
         print(ui_mod.trilho(linha))
 
-def imprimir_final_tty(ui_mod, itens, pendentes, avisos, aplicadas, aplicar, trabalho=(), frase="", notas=0):
-    """O fim do fio: o peso com o veredito e, embaixo, o que fazer. trabalho e frase: o que colar no agente, quando há.
+def imprimir_final_tty(ui_mod, itens, pendentes, avisos, aplicadas, aplicar, trabalho=(), frase=("", ""), notas=0):
+    """O fim do fio: o peso com o veredito e, embaixo, o que fazer. trabalho e frase: o trabalho do agente, quando há,
+    e o par de frase_de_atualizacao.
     notas: os avisos que saíram na tela e não seguram a saída; com eles, o fim não diz "nada pendente"."""
     total_pendencias = len(pendentes) + len(avisos)
     disponiveis = _conta(itens, ("defasada", "falta", "modo", "aposentada"))
@@ -88,19 +89,19 @@ def imprimir_final_tty(ui_mod, itens, pendentes, avisos, aplicadas, aplicar, tra
         else:
             resumo = "as peças estão em dia, " + sobre_avisos if notas else "nada pendente para os agentes detectados"
     if trabalho:
-        abaixo.append("Falta o trabalho do agente: %s. Abra o agente nesta pasta e cole:" % " e ".join(trabalho))
+        abaixo.append("Falta o trabalho do agente: %s. %s" % (" e ".join(trabalho), frase[0]))
     print(ui_mod.trilho())
     print(ui_mod.peso(ui_mod.destaque(titulo) + "  " + ui_mod.fraco(resumo)))
     recuo = " " * ui_mod.RECUO
     for texto in abaixo:
         for linha in ui_mod.envolver(texto, largura=max(20, ui_mod.largura() - ui_mod.RECUO)):
             print(recuo + linha)
-    if trabalho and frase:
-        print(recuo + ui_mod.acento(frase))
+    if trabalho:
+        print(recuo + ui_mod.acento(frase[1]))
 
-def frase_de_atualizacao(proj):
-    """A frase para o agente continuar, a mesma do instalar: no terminal de quem não tem nenhum dos
-    assistentes do projeto, a completa."""
+def frase_de_atualizacao(proj, chamada, tela):
+    """A passagem para o agente continuar, o mesmo par do instalar: no terminal de quem não tem nenhum dos
+    assistentes do projeto, a frase completa."""
     runtimes = respostas.ler_kit_json(proj).get("runtimes")
     completa = ui.em_terminal(sys.stdout) and fim.sem_assistente(runtimes if isinstance(runtimes, list) else None)
-    return fim.texto_frase(fonte.KIT, "atualização", completa)
+    return fim.passagem(proj, chamada, fonte.KIT, tela, "atualização", completa)

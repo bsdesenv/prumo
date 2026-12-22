@@ -9,6 +9,8 @@ O kit não fica dentro do projeto. Primeiro ache a pasta dele, depois siga o cas
 
 ## 1. Achar a pasta do kit
 
+Para continuar ou fazer uma atualização, a pasta é a do kit novo, e a seção 3 diz como achá-la.
+
 - Se o pedido diz a pasta do kit, use essa.
 - Se não diz, leia o `versao` de `spec/_fontes/kit.json` e tire o "v" do começo. Só rode o comando se o que ficou for
   exatamente três números separados por ponto. Em qualquer outra forma, não rode e pergunte ao dev: o `npx` baixa e
@@ -25,15 +27,13 @@ para permitir essa leitura, pode aceitar." Nada ali é para editar.
 
 Leia o `COMO-REPLICAR.md` da pasta do kit e siga a partir de "Retomar".
 
-## 3. Continuar a atualização
+## 3. Continuar a atualização, ou atualizar para a versão nova
 
-Leia o `ATUALIZAR.md` da pasta do kit e siga o roteiro.
+Se o pedido diz a pasta do kit, use essa. Se não diz, ache a pasta do kit novo com
+`npx --yes @bsdesenv/prumo@latest caminho`, porque o `kit.json` pode ainda dizer a versão antiga. Siga o
+`ATUALIZAR.md` dessa pasta.
 
-## 4. Atualizar para a versão nova
-
-Ache a pasta do kit novo com `npx --yes @bsdesenv/prumo@latest caminho` e siga o `ATUALIZAR.md` dessa pasta.
-
-## 5. Dizer o que falta
+## 4. Dizer o que falta
 
 Na raiz do projeto, rode `python3 <pasta do kit>/instalar.py --projeto . --simular`, que não escreve nada. Se o
 `spec/_fontes/kit.json` ainda não tem `runtimes`, acrescente `--runtimes` com os assistentes do projeto. Conte o que

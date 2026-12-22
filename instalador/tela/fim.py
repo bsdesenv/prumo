@@ -7,8 +7,11 @@ agente. Fecha com o rodapé do kit, numa linha só.
 
 No terminal o texto anda no fio e leva cor e o tempo; em pipe sai o mesmo texto, sem o fio, sem cor e sem
 o tempo. O que o dev faz e o que o agente faz vêm separados por instalador/passos.py (função pura); aqui
-só se imprime. A frase de passagem para o agente, do instalar, do --simular e do atualizar, é montada aqui.
+só se imprime. A frase de passagem para o agente, do instalar, do --simular e do atualizar, é montada aqui, e
+só sai quando o assistente tem como atendê-la (a função passagem).
 """
+import os
+
 from instalador import assistentes, passos, problemas, ui
 
 AGENTE_TITULO = "O agente termina lendo o seu projeto:"
@@ -19,6 +22,9 @@ RECOMENDADO = "Para responder tudo com o padrão, rode de novo com --recomendado
 # Os passos que existem porque o dev não respondeu à pergunta: o --recomendado os responde.
 SEM_RESPOSTA = (passos.T_ONDE_FICA, passos.T_LIGAR_TRAVA)
 
+# A instrução que o instalar deixa no projeto, e o que sai no lugar da frase quando ela falta.
+SKILL = os.path.join(".claude", "skills", "prumo", "SKILL.md")
+SEM_INSTRUCAO = "Antes de o assistente continuar, instale o prumo. Rode na pasta do projeto:"
 PELO_ICONE = "No editor, abra uma conversa nova pelo ícone do Claude Code e escreva:"
 
 
@@ -44,10 +50,36 @@ def texto_frase(kit, operacao="instalação", completa=False):
     return curta
 
 
-def frase(kit):
+def tem_instrucao(proj):
+    """O assistente tem como atender a frase: pelo clone ela leva a pasta do kit; senão, ele precisa da skill no
+    projeto."""
+    return problemas.CLONE or os.path.isfile(os.path.join(proj, SKILL))
+
+
+def passagem(proj, chamada, kit, tela, operacao="instalação", completa=False):
+    """(a chamada, a linha de baixo): a chamada recebida e a frase para colar ou, sem a instrução no projeto, o
+    que fazer antes. Ali, no terminal o comando fica na linha dele; em pipe é uma linha só, sem chamada."""
+    if tem_instrucao(proj):
+        return chamada, texto_frase(kit, operacao, completa)
+    comando = problemas.comando(problemas.NPX + " instalar")
+    return (SEM_INSTRUCAO, comando) if tela else (None, SEM_INSTRUCAO + " " + comando)
+
+
+def imprimir_passagem(chamada, texto):
+    """No terminal: a chamada no peso, quebrada na largura, e embaixo o que colar ou rodar."""
+    primeira, *resto = ui.envolver(chamada, largura=max(20, ui.largura() - ui.RECUO))
+    print(ui.peso(ui.destaque(primeira)))
+    for linha in resto:
+        print(" " * ui.RECUO + ui.destaque(linha))
+    print(" " * ui.RECUO + ui.acento(texto))
+
+
+def frase(proj, kit):
     """A passagem para o agente, em destaque."""
-    print(ui.destaque("Próximo passo — cole no agente:"))
-    print("  " + ui.acento(texto_frase(kit)))
+    chamada, texto = passagem(proj, "Próximo passo — cole no agente:", kit, False)
+    if chamada:
+        print(ui.destaque(chamada))
+    print("  " + ui.acento(texto))
 
 
 def aplicadas_do_kit(atualizar):
@@ -127,8 +159,8 @@ def rodape(kit):
     return ui.fraco(ui.PAGINA + " · MIT · " + ui.autor(kit))
 
 
-def imprimir_fim(resultado, pendencias, kit, runtimes, segundos, destinos, remoto, tela, com_frase, avisos=(),
-                 chamada=None, completa=None):
+def imprimir_fim(resultado, pendencias, kit, runtimes, segundos, destinos, remoto, tela, com_frase, proj,
+                 avisos=(), chamada=None, completa=None):
     """Imprime o fim. tela: no terminal, com o fio, a cor e o tempo; sem ela, o mesmo texto em pipe.
     com_frase é falso quando o atualizar chama o instalar e fecha ele mesmo. avisos são as linhas antes da
     chamada; chamada e completa trocam a chamada e a forma da frase, que sem isso é a curta em pipe e, no
@@ -148,15 +180,15 @@ def imprimir_fim(resultado, pendencias, kit, runtimes, segundos, destinos, remot
         chamada = "Abra %s nesta pasta e cole:" % agente
     if completa is None:
         completa = tela and sem_assistente(runtimes)
-    texto = texto_frase(kit, completa=completa)
+    chamada, texto = passagem(proj, chamada, kit, tela, completa=completa)
     print(ui.trilho() if tela else "")
     for aviso in avisos:
         print(ui.trilho(aviso))
     if tela:
-        print(ui.peso(ui.destaque(chamada)))
-        print(" " * ui.RECUO + ui.acento(texto))
+        imprimir_passagem(chamada, texto)
         print(" " * ui.RECUO + rodape(kit))
     else:
-        print(ui.destaque(chamada))
+        if chamada:
+            print(ui.destaque(chamada))
         print(ui.acento(texto))
         print(rodape(kit))
