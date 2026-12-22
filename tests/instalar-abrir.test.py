@@ -506,6 +506,10 @@ def sem_o_que_abrir():
         t = c.rodar(runtimes)
         conferir(rotulo + ": o motivo, a frase completa e a lista",
                  sem_pergunta(c, t) and dito in t and completa in t and "O agente termina" in t, t)
+    c = Caso(PRUMO_CLAUDE="/nao/existe", PRUMO_OPENCODE="/nao/existe")
+    t = " ".join(c.rodar("claude,opencode").split())
+    conferir("sem nenhum dos dois: o fim fala do assistente que a pessoa usa, e não manda abrir o Claude Code",
+             "Abra o seu assistente nesta pasta e cole:" in t and "Abra o Claude Code" not in t, t)
     c = Caso(VERSAO_OPENCODE="2.0.1")
     with c.sessao("claude,opencode") as s:
         ate_a_pergunta(s)
