@@ -1,10 +1,10 @@
 # A execução livre dentro da frente e a montagem que barra o uso entre frentes
 
-> 21/12/2026 · kit `prumo` · arquivo vivo · status: proposto · devs: 1 ·
+> 21/12/2026 · kit `prumo` · arquivo vivo · status: aprovado em 21/12/2026 · devs: 1 ·
 > Nasce do pedido do dono em 21/12/2026, depois que a fase do plano `201226-instalador-sem-duvida` parou 9 vezes por erro de montagem. Refaz do zero os desenhos anteriores, que editavam o plano na execução. Sai na 1.7.0, junto com o da 201226.
 > Linha de base: `sh testar.sh` verde no commit em que o plano for aprovado.
 
-pode sair: não — proposto; nenhuma tarefa começou. Quando fechar, sai na 1.7.0 pelo cherry-pick dos commits de código, depois dos da 201226; o commit de versão é do dono.
+pode sair: não — aprovado em 21/12/2026; nenhuma tarefa começou. Quando fechar, sai na 1.7.0 pelo cherry-pick dos commits de código, depois dos da 201226; o commit de versão é do dono.
 
 ## Contexto
 
