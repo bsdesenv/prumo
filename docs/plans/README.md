@@ -73,6 +73,7 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
 | 16/12/2026 | [Guarda F1: o segredo, no Bash dos dois runtimes](161226-2-guarda-f1-segredo.md) | concluído em 20/12/2026; sai como 1.8.0 |
 | 20/12/2026 | [O instalador sem dúvida: um fim só, o Recomendado num Enter e tudo em português](201226-instalador-sem-duvida.md) | aprovado em 20/12/2026; entra na 1.7.0 |
 | 21/12/2026 | [A execução livre dentro da frente e a montagem que barra o uso entre frentes](211226-montagem-de-plano.md) | concluído em 22/12/2026; sai na 1.7.0, junto com o 201226 |
+| 22/12/2026 | [Continue a instalação: o fim do instalador abre o assistente, e a frase vira três palavras](221226-continue-a-instalacao.md) | aprovado em 22/12/2026; entra na 1.7.0 |
 
 ## Em andamento
 
@@ -89,7 +90,6 @@ Candidato, sem plano aberto:
 - o `atualizar` que não troca nem avisa a peça personalizada (item 2 do relatório de instalação da 1.6.2) e o detector que acusa o comentário do `settings.json` (item 4), num plano próprio e pequeno: o desenho está na seção "Os outros itens do relatório" do [161226-guarda-de-comandos](161226-guarda-de-comandos.md).
 - pendência da guarda, para a F2 do [161226-guarda-de-comandos](161226-guarda-de-comandos.md): `-S` e `-G` em `so_texto.opcoes.git` do `programas.json`, com um caso `P` para cada (`git log -S.env`, `git log -G.env`). O valor é texto de busca, como o `--grep`, e esses comandos passam na trava de hoje; com o valor de opção colado conferido, a guarda da F1 os barra (falso positivo, achado na T-2402, decisão do dono em 16/12/2026)
 - pendência da trava, do [201226](201226-instalador-sem-duvida.md): avaliar um aviso no Stop quando o `.mcp.json` ou o `opencode.json` ganha servidor: com `enableAllProjectMcpServers: true`, o servidor gravado sem o sim liga na próxima sessão (NOTA da rodada 3 do plano 201226)
-- pendência do validador, do [211226](211226-montagem-de-plano.md): a regra `uso-entre-frentes` não reconhece o pacote com raiz em `src/` (Python, PHP e Java) nem o atalho `@/`. A raiz está escrita num arquivo do projeto (`pyproject.toml`, `composer.json`, `tsconfig.json`): avaliar se vale lê-la dali
 - pendência da trava, do [211226](211226-montagem-de-plano.md): ela barra `git restore` com `--staged` em todo caminho que começa por ponto (`.claude/x`, `.github/x`), e esse comando só tira do stage. O pre-commit já não o ensina; avaliar se a regra separa o `.` sozinho do caminho que começa por ponto
 - pendência do pre-commit, do [211226](211226-montagem-de-plano.md): num projeto que libera a pasta `.claude/` inteira na `versionar_apesar`, o `safety-net.log` passa no commit (medido em 22/12/2026). Avaliar deixar o log e o `settings.local.json` sempre fora, como já é no ambiente à parte
 - pendência do medidor: o `medir-consumo.py` não tem o preço do `claude-opus-5-6` e do `claude-sonnet-5-6`, e o custo sai parcial (22/12/2026)
