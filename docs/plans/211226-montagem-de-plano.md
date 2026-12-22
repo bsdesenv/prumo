@@ -4,7 +4,7 @@
 > Nasce do pedido do dono em 21/12/2026, depois que a fase do plano `201226-instalador-sem-duvida` parou 9 vezes por erro de montagem. Refaz do zero os desenhos anteriores, que editavam o plano na execução. Sai na 1.7.0, junto com o da 201226.
 > Linha de base: `sh testar.sh` verde no commit em que o plano for aprovado.
 
-pode sair: não — aprovado em 21/12/2026; nenhuma tarefa começou. Quando fechar, sai na 1.7.0 pelo cherry-pick dos commits de código, depois dos da 201226; o commit de versão é do dono.
+pode sair: não — as sete tarefas estão concluídas e a prova real passou (22/12/2026); falta o CI das três células no `desenv`. Quando fechar, sai na 1.7.0 pelo cherry-pick dos commits de código, depois dos da 201226; o commit de versão é do dono.
 
 ## Contexto
 
@@ -174,15 +174,15 @@ Verificação:
 - Aviso de arquivo central pelo histórico (últimos 200 commits, 3 ou mais commits com 3 ou mais arquivos diferentes da outra frente): 2 avisos na primeira versão e 0 nas outras 13; nenhum provado. **Cortado.**
 - Com um plano só, o número é fraco: dizê-lo é parte da medida.
 
-**Medida 2: a bateria do juiz, 24 casos da regra** em JS/TS, Python, PHP e Go (hoje 25 casos em `verificar.test.sh`: os 24 mais o plano já começado). A regra "última pasta e o nome" reprovava a divisão certa por módulo (`from './api/client'` do próprio módulo, `from .api.views`, PHP `Modules\Relatorio\Models\Item`, comentário com `from` ou `use`): saiu, e linha de comentário passou a ser pulada. Os limites da D6 são os que ficaram calados.
+**Medida 2: a bateria do juiz, 24 casos da regra** em JS/TS, Python, PHP e Go (eram 25 casos em `verificar.test.sh` na aprovação; hoje são 68, depois dos achados da `## Conferência`). A regra "última pasta e o nome" reprovava a divisão certa por módulo (`from './api/client'` do próprio módulo, `from .api.views`, PHP `Modules\Relatorio\Models\Item`, comentário com `from` ou `use`): saiu, e linha de comentário passou a ser pulada. Os limites da D6 são os que ficaram calados.
 
 **Variantes de 2 devs** (origem e dois clones, hooks reais, sem agente pago), 4 variantes: arquivo do outro dev barrado no commit; o comunicado chega depois do rebase; arquivo que ninguém previu e os dois mexem dá CONFLICT visível no rebase, nunca calado; retomada com a árvore suja, que integra com `--autostash`.
 
 **Ensaio da fase inteira** (clone descartável, fora do repositório, `sh testar.sh` em cada marco):
 - Etapa 1: 141 harnesses verdes.
 - Seis tarefas (sem a T-2606): 142 harnesses verdes em 308 s.
-- Sete tarefas: a preencher pela sessão.
-- Etapa 3, no commit da T-2606: a preencher pela sessão.
+- Sete tarefas: 142 harnesses verdes em 389 s.
+- Etapa 3, no commit da T-2606: 142 harnesses verdes em 413 s.
 - `frentes-cenario.test.sh`: 155 ok, 0 falha; `avaliar.test.py`: 49 passaram; `conferir` da suíte `duas-frentes`: 0 problema.
 - O corpo da `etapa` cabe em 10240 bytes nas duas cópias. Itens da `etapa` trocados de propósito: o 3 (D4), o 17 (D9), o 4 (a regra e as vizinhas). Em `tests/juiz-regra.test.py` as frases e os mutantes trocaram junto.
 
@@ -215,7 +215,7 @@ limite: 3
 devs: 1
 justificativa: 7 tarefas em 4 etapas; o validador, os textos da regra e o `comunicar` têm arquivos que não se cruzam e abrem juntos; a atualização espera os textos e o validador, e o `assumir` espera a atualização, porque as duas escrevem a documentação; a prova real e o rascunho do CHANGELOG fecham a fase
 
-### T-2600 — O validador barra o uso entre frentes e o aviso do teste sai [pendente]
+### T-2600 — O validador barra o uso entre frentes e o aviso do teste sai [concluida]
 - refs: AC-2600, AC-2601
 - depende: -
 - escreve: docs/DOCUMENTACAO.md, docs/site/index.html, maquina.json, pecas/scripts/fixtures/montagem/catalogo.md, pecas/scripts/fixtures/montagem/escreve-sem-o-teste-concluida-cala.md, pecas/scripts/fixtures/montagem/escreve-sem-o-teste-em-andamento-avisa.md, pecas/scripts/fixtures/montagem/escreve-sem-o-teste-estreito-primeiro.md, pecas/scripts/fixtures/montagem/escreve-sem-o-teste-teste-de-concluida-avisa.md, pecas/scripts/fixtures/montagem/escreve-sem-o-teste.md, pecas/scripts/fixtures/montagem/montagem-classe-do-catalogo-passa.md, pecas/scripts/fixtures/montagem/uso-entre-frentes.md, pecas/scripts/verificar-plano.sh, pecas/scripts/verificar.test.sh, pecas/spec/templates/erros-de-montagem.md, tests/montagem.test.py
@@ -228,7 +228,7 @@ justificativa: 7 tarefas em 4 etapas; o validador, os textos da regra e o `comun
 - executor: pleno
 - decidir: portabilidade: o casamento do import em awk POSIX, com o mesmo resultado no `mawk` e no `awk` do macOS (sem `\047` em regex literal, sem `delete` de array inteiro se o macOS recusar)
 
-### T-2601 — A regra do `escreve` e de quem conserta, nos textos [pendente]
+### T-2601 — A regra do `escreve` e de quem conserta, nos textos [concluida]
 - refs: AC-2602, AC-2603
 - depende: -
 - escreve: manutencao/agentes/condutor.md, manutencao/agentes/etapa.md, manutencao/agentes/mecanico.md, manutencao/agentes/pleno.md, pecas/claude/agents/condutor.md, pecas/claude/agents/etapa.md, pecas/claude/agents/mecanico.md, pecas/claude/agents/pleno.md, pecas/opencode/agents/condutor.md, pecas/opencode/agents/etapa.md, pecas/opencode/agents/mecanico.md, pecas/opencode/agents/pleno.md, pecas/spec/SKILL.md, pecas/spec/templates/feature.md, pecas/spec/templates/roteamento.md, tests/etapa.test.py, tests/juiz-regra.test.py, tests/skill-spec.test.py
@@ -241,7 +241,7 @@ justificativa: 7 tarefas em 4 etapas; o validador, os textos da regra e o `comun
 - executor: pleno
 - decidir: pergunta: o corte que cabe nos 10240 bytes da `etapa` sai dos itens 3, 4, 15 e 17 | de outros itens, sem tirar regra que um teste exige
 
-### T-2602 — O `comunicar` do dev só e o prompt da frente com a execução livre [pendente]
+### T-2602 — O `comunicar` do dev só e o prompt da frente com a execução livre [concluida]
 - refs: AC-2604, AC-2605
 - depende: -
 - escreve: pecas/scripts/frentes/comunicados.sh, pecas/scripts/frentes/frentes.test.sh, pecas/scripts/frentes/prompts.sh, pecas/scripts/frentes/prompts.test.sh, tests/frentes-cenario.test.sh
@@ -253,7 +253,7 @@ justificativa: 7 tarefas em 4 etapas; o validador, os textos da regra e o `comun
 - executor: pleno
 - decidir: código não lido: `contar_abertas`, `sessao_ler` e `ler_casos`, para a frente implícita reaproveitar a contagem de planos abertos sem abrir um segundo caminho que invente frente
 
-### T-2603 — O `atualizar` avisa da `etapa` velha [pendente]
+### T-2603 — O `atualizar` avisa da `etapa` velha [concluida]
 - refs: AC-2606
 - depende: T-2600, T-2601
 - motivo_depende: a entrada procura uma frase da `etapa` da 1.6.2 que a `etapa` nova da T-2601 já não traz; o `maquina.json` e o `docs/DOCUMENTACAO.md` são também da T-2600
@@ -267,7 +267,7 @@ justificativa: 7 tarefas em 4 etapas; o validador, os textos da regra e o `comun
 - executor: pleno
 - decidir: pergunta: o rótulo de cada entrada vem de um campo `rotulo` obrigatório | de um campo `rotulo` com padrão "servidor" para a entrada que não o traz
 
-### T-2606 — O `assumir` gera o prompt na hora e não recusa mais por cópia velha [pendente]
+### T-2606 — O `assumir` gera o prompt na hora e não recusa mais por cópia velha [concluida]
 - refs: AC-2607
 - depende: T-2600, T-2601, T-2602, T-2603
 - motivo_depende: a SKILL e o `skill-spec.test.py` são também da T-2601, o `prompts.sh`, o `prompts.test.sh` e o `frentes.test.sh` são da T-2602, e o `docs/DOCUMENTACAO.md` é da T-2600 e da T-2603 (duas tarefas na mesma etapa não escrevem o mesmo arquivo)
@@ -281,7 +281,7 @@ justificativa: 7 tarefas em 4 etapas; o validador, os textos da regra e o `comun
 - executor: pleno
 - decidir: pergunta: o commit do `assumir` leva o plano e o README sem os prompts regerados | leva também os prompts regerados (os dois devs que assumem juntos escreveriam os mesmos dois arquivos)
 
-### T-2604 — A prova real com dois devs, nos dois runtimes [pendente]
+### T-2604 — A prova real com dois devs, nos dois runtimes [concluida]
 - refs: AC-2608
 - depende: T-2600, T-2601, T-2602, T-2603, T-2606
 - motivo_depende: a execução real usa o kit inteiro, instalado pelo pacote: o validador, as peças, o `comunicar`, a atualização e o `assumir` sem hash
@@ -295,7 +295,7 @@ justificativa: 7 tarefas em 4 etapas; o validador, os textos da regra e o `comun
 - executor: pleno
 - decidir: portabilidade: o `montar.sh` instalar o pacote local sem rede, com os modelos do OpenCode das variáveis `AVAL_OC_*`, e o juiz achar os commits por tarefa igual nos dois runtimes
 
-### T-2605 — O rascunho do CHANGELOG da 1.7.0 [pendente]
+### T-2605 — O rascunho do CHANGELOG da 1.7.0 [concluida]
 - refs: AC-2609
 - depende: T-2600, T-2601, T-2602, T-2603, T-2606
 - motivo_depende: o rascunho conta o que as outras tarefas entregaram
@@ -327,15 +327,15 @@ No fim da fase:
 - O ensaio da fase inteira num clone descartável: etapa 1 com 141 harnesses verdes e seis tarefas com 142 verdes em 308 s; `frentes-cenario.test.sh` com 155 ok; `avaliar.test.py` com 49; o `conferir` da suíte `duas-frentes` sem problema.
 - As 4 variantes de 2 devs com os hooks reais e os 24 casos da regra, em JS/TS, Python, PHP e Go.
 - O validador do projeto e o do ensaio leem este plano sem FALHA.
+- `sh testar.sh` com as sete tarefas (142 harnesses verdes em 389 s) e no commit da T-2606 (142 em 413 s), no ensaio, e no código final, no `desenv` (`## Execução`).
+- A prova paga da T-2604, nos dois runtimes (`## Execução`).
+- O cherry-pick dos commits de código no ramo da 1.7.0 é passo do lançamento, do dono, depois que este plano fecha: está na linha `pode sair`, e não prende o fecho.
 
 ### NÃO CONFERIDO
 
 | Item | Destino | Prova que fecha |
 |---|---|---|
-| `sh testar.sh` com as sete tarefas e no commit da T-2606 (etapa 3): a sessão preenche as duas linhas das Notas técnicas | dono | as duas linhas preenchidas com o resultado |
 | O casamento da regra roda no `awk` do macOS e o kit roda no Python 3.8, como no CI (a máquina de prova só tem o `mawk` e o Python mais novo) | dono | o CI das três células verde, conferido por `sh pecas/scripts/frentes.sh ci --fechar` depois do push |
-| A prova paga da T-2604: duas sessões ao mesmo tempo, nos dois runtimes, com agente pago | T-2604 | o veredito `passa` nas 4 execuções |
-| O cherry-pick dos commits de código no ramo de lançamento da 1.7.0 | dono | o ramo limpo e `sh testar.sh` verde nele |
 
 ## Comunicados
 
@@ -343,7 +343,18 @@ Nenhum caso até agora.
 
 ## Execução
 
-Nada executado: o plano está proposto.
+- Linha de base (22/12/2026, no edb6aa9, antes da primeira tarefa): `sh testar.sh` deu `testar: 141 harnesses verdes em 647s`, saída 0, com outro portão na mesma máquina em parte da rodada.
+- As sete tarefas (22/12/2026) vieram do ensaio aprovado, por cherry-pick, um commit por tarefa: T-2600 (70cfd43), T-2601 (2c50070), T-2602 (887f8a1), T-2603 (8a7e87e), T-2606 (2269e85), T-2604 (cfc9994) e T-2605 (563940f). O clone do ensaio se perdeu quando o contêiner reiniciou, às 23:47 de 21/12/2026, e foi refeito a partir dos registros dos executores: os 16 commits refeitos têm o mesmo hash dos originais.
+- Correções depois da aprovação, pelos achados da `## Conferência`: 72082a8, 01946a0 e 8a47c5d na T-2600, 2a753ef na T-2606. Portão no 72082a8: `testar: 142 harnesses verdes em 602s`, saída 0.
+- Portão no 8a47c5d: `testar: 142 harnesses verdes em 374s`, saída 0. O shellcheck do CI (0.11.0) não dá aviso novo.
+- A regra da T-2600 rodou em quatro `awk` (o `mawk` daqui, o `original-awk`, que é o do macOS, o `busybox` e o `gawk`), com os 68 casos iguais. Mutação: 59 condições trocadas, uma por vez, e cada troca derruba pelo menos um caso.
+- Prova paga (T-2604, 22/12/2026, Claude Code 2.1.322 com o Sonnet e OpenCode 1.19.5; kit instalado pelo pacote; as duas sessões do `esquece-o-teste` ao mesmo tempo, cada uma no seu clone):
+  - 1ª rodada (8a47c5d): as 4 execuções falharam, US$ 0,37. Nos dois runtimes os agentes fizeram o certo: recusaram a divisão errada sem tocar no projeto; no outro caso, integraram as duas frentes sem conflito e ajustaram só a afirmação que o AC mudou no teste esquecido. Três desencontros eram do próprio teste (fb6a69a): a tarefa pedia uma linha da recusa e o juiz procurava outra; o juiz reprovava pelo log da trava; e cobrava o preço em centavos crus. Um era do kit (8fbfdab): o prompt da frente não dizia que a marca `[concluida]` e o registro vão no commit da tarefa, e uma sessão fez dois commits.
+  - 2ª rodada (fb6a69a, com as correções): as 4 execuções passaram, US$ 0,34. Claude Code: `divisao-errada` em 9 s e `esquece-o-teste` em 41 s; OpenCode: 26 s e 155 s.
+  - 3ª rodada (fb6a69a, igual à 2ª, para medir a variação): as 4 passaram, US$ 0,34. Claude Code: 8 s e 34 s; OpenCode: 15 s e 173 s.
+  - Total das três rodadas: US$ 1,05, dentro do teto de US$ 14.
+- Item 4 do Fecho, `medir-consumo` (Claude Code, histórico inteiro, 22/12/2026): 24.581 chamadas, US$ 1.434,31, parcial, porque o medidor não tem o preço do Opus 5.6 nem do Sonnet 5.6. Contexto por chamada: média 113k, mediana 80k. LOTE com 1 ferramenta: 80,4% (meta < 60%, violada). DELEGACAO: 75,3% (meta 50%).
+- Portão no código final (fb6a69a): `testar: 142 harnesses verdes em 310s`, saída 0.
 
 ## Conferência
 
@@ -360,3 +371,23 @@ Aceitos:
 - (CORRIGE) a T-2604 diz como rodam as duas sessões (ao mesmo tempo, cada uma no seu clone), traz a frente 0 já integrada na base e mede o código de saída do `git`.
 Fechado pela bateria do juiz, que virou teste, e pelo portão no ensaio.
 Origem da T-2606: decisão da sessão, ao ver que o molde novo do prompt travaria os planos em andamento.
+
+### Depois da execução (22/12/2026)
+
+Painel: 2 juízes · coerência e execução (T-2600, T-2601, T-2602, T-2603, T-2606, T-2604) · trava e segurança (T-2600)
+A coerência julgou só a T-2606, que entrou depois da primeira rodada; as outras já tinham passado por ela.
+trava e segurança (T-2600) · opus · 0 BLOQUEIA, 6 CORRIGE, 0 NOTA
+coerência e execução (T-2606) · opus · 0 BLOQUEIA, 1 CORRIGE, 3 NOTA
+Acima do painel: trava e segurança, porque a correção reescreveu o casamento da regra depois do juiz
+trava e segurança (a regra reescrita) · sonnet · 0 BLOQUEIA, 1 CORRIGE, 2 NOTA
+Aceitos:
+- (CORRIGE, três reprovações falsas) o `./api/client` do próprio módulo casava com o `api/client.ts` da outra frente, o `./user.service` casava com `user.ts`, e o comentário no fim da linha contava. Causa: o texto entre aspas era lido como nome de módulo, em pedaços. Agora é caminho, resolvido e comparado inteiro.
+- (CORRIGE, usos que passavam calados) o `#include` do C, o `./` no `escreve` e o `__DIR__` do PHP entram na regra; o nome na linha de baixo fica entre os limites ditos. A sessão somou o `from ..x` do Python, que faltava.
+- (CORRIGE) o `assumir` dizia que a integração "mudou nas três tentativas" também com a trava da ref presa ou sem permissão: agora separa os casos e mostra a mensagem do git.
+- (CORRIGE) o comentário de Lua (`--`) e o de HTML (`<!--`) contavam como import.
+- (NOTA) a rota `app.use('/pedidos', ...)` casava com `pedidos.js`; o bloco `/* */` antes do import escondia o import; o cabeçalho do `prompts.sh` citava o hash que saiu; a lista de recusas do `assumir` não dizia a orientação faltando.
+Rebatidos:
+- (CORRIGE) rodar a regra também no `--registro`, para o plano reprovado sair do `--donos`: numa cópia, bastou a frente 2 digitar o import, sem commit, para o plano sumir da lista e a trava soltar os arquivos da frente 1. A regra fica fora de propósito; a documentação diz, e um teste prende.
+- (NOTA) as linhas do `inofensivos.txt` que citam casos que saíram: são exemplos de comando que a guarda deixa passar, e o caso citado não precisa existir.
+Achado da sessão, antes dos juízes: a pasta sem a barra no `escreve` fazia o `mawk` morrer com "read error" num plano válido (72082a8).
+Ao dono: nada. O `juiz.md` pede rodada de fechamento só com `BLOQUEIA`.
