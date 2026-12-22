@@ -28,6 +28,7 @@ GRUPOS_DO_DEV = ("commits", "onde", "resposta", "trava", "modelos", "servidor")
 
 T_SEM_REPOSITORIO = "Criar o repositório git na raiz do projeto e rodar a instalação de novo."
 T_COMMIT_IGNORE = "Guardar no git a mudança do .gitignore, para ela valer para o time todo."
+T_GUARDAR = "Guardar no git {o_que}, para {valer} para o time todo."
 T_TIRAR_DO_GIT = ("Tirar do git os arquivos de {onde}, que agora ficam fora dele. "
                   "Depois, guarde a mudança com um commit.")
 T_POR_NO_IGNORE = "Pôr {onde} no .gitignore e guardar a mudança no git."
@@ -70,6 +71,18 @@ def _do_git(onde, comando):
     return _passo(T_TIRAR_DO_IGNORE.format(onde=onde), comando)
 
 
+def _titulo_de_guardar(caminhos, gitignore):
+    """O que o comando guarda, pelo nome: até dois caminhos; mais que isso, "o ambiente de IA"."""
+    # arquivo (tem ponto depois do começo do nome) leva "o"; pasta leva "a"
+    nomes = [("o " if "." in c.rstrip("/").split("/")[-1].lstrip(".") else "a ") + c for c in caminhos]
+    if len(nomes) > 2:
+        nomes = ["o ambiente de IA"]
+    if gitignore:
+        nomes.append("a mudança do .gitignore")
+    o_que = " e ".join(filter(None, [", ".join(nomes[:-1]), nomes[-1]]))
+    return T_GUARDAR.format(o_que=o_que, valer="valerem" if len(nomes) > 1 else "valer")
+
+
 def _da_trava(onde, comando):
     """O passo de uma pendência da trava de commit. O comando vem do texto, menos o do "sem resposta"."""
     if onde == "hooks":
@@ -104,6 +117,8 @@ def _do_dev(pend, npx):
         return "commits", _passo(T_SEM_REPOSITORIO, comando)
     if categoria == "git" and onde in ONDE_DO_AMBIENTE:
         return "onde", _passo(T_ONDE_FICA, npx + " instalar")
+    if categoria == "git" and "caminhos" in pend:  # o que foi escolhido para o git e ainda não está nele
+        return "commits", _passo(_titulo_de_guardar(pend["caminhos"], pend["gitignore"]), pend["comando"])
     if categoria == "git":
         return "commits", _do_git(onde, comando)
     if categoria == "trava" and onde == "trava":

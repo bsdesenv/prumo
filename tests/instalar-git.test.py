@@ -413,6 +413,100 @@ for etapa, categoria in (("ignorar", "git"), ("trava", "trava")):
     conferir(f"fora da raiz: {etapa} so pendencia", a == [] and len(pp) == 1 and pp[0]["categoria"] == categoria)
 conferir("fora da raiz: nada escrito", not os.path.exists(os.path.join(sub, ".gitignore")))
 
+# A instalação terminada (spec/produto.md): o que foi escolhido para o git e ainda não está nele pede um
+# comando só, e o comando colado num terminal passa pelas travas do kit.
+ANTIGO = 'git add .gitignore && git commit -m "chore: ignora material de IA"'
+NOVO = ' && git commit -m "chore: ambiente de IA"'
+
+
+def terminado(escolha, produto=True):
+    """Um projeto com o material do kit escrito, a escolha no kit.json e as travas de commit ligadas."""
+    p = repo()
+    for rel in ("app.py", "spec/convencoes.md", "docs/LEIA.md", "CLAUDE.md", ".claude/settings.json",
+                ".claude/settings.local.json", ".claude/hooks/safety-net.log"):
+        escrever(p, rel, "x\n")
+    if produto:
+        escrever(p, "spec/produto.md", "# Produto\n")
+    escrever(p, "spec/_fontes/kit.json", json.dumps({"git": escolha}))
+    for nome in ("pre-commit", "commit-msg", "spec-acompanha"):
+        escrever(p, HP + "/" + nome, open(os.path.join(AQUI, "pecas", "hooks", nome), encoding="utf-8").read())
+        os.chmod(os.path.join(p, HP, nome), 0o755)
+    g(p, "config", "core.hooksPath", HP)
+    g(p, "add", "app.py")
+    g(p, "commit", "-qm", "chore: inicio")
+    return p
+
+
+def commits(p, **kw):
+    """Os comandos de git que a etapa pede, depois de escrever o que ela escreve."""
+    pendentes = rodar(p, "ignorar", **kw)[3]
+    return [x.get("comando") or x["texto"].split("`")[1] for x in pendentes if "git commit" in x["texto"]]
+
+
+def colar(p, comando):
+    r = subprocess.run(["sh", "-c", comando], cwd=p, capture_output=True, text=True)
+    if r.returncode != 0:
+        print(r.stdout + r.stderr)
+    return r.returncode == 0, g(p, "ls-files").splitlines()
+
+
+RECOMENDADO = {"ignorar": "maquina", "versionar": "spec"}
+p = terminado(RECOMENDADO, produto=False)
+conferir("guardar: antes de a instalação terminar, só o .gitignore, como sempre",
+         commits(p, **RECOMENDADO) == [ANTIGO])
+escrever(p, "spec/produto.md", "# Produto\n")
+pedidos = commits(p, **RECOMENDADO)
+conferir("guardar: terminada, um comando só leva o .gitignore e a spec/",
+         pedidos == ["git add .gitignore spec" + NOVO])
+ok, no_git = colar(p, pedidos[0])
+conferir("guardar: o comando passa pelas travas, e a spec/ entra no git sem o resto",
+         ok and "spec/produto.md" in no_git and ".gitignore" in no_git
+         and not any(n.startswith((".claude", "CLAUDE", "docs/")) for n in no_git))
+escrever(p, "spec/convencoes.md", "mudou\n")
+escrever(p, "spec/nova.md", "nova\n")
+conferir("guardar: a spec/ já versionada não ganha passo por arquivo novo nem modificado",
+         commits(p, **RECOMENDADO) == [])
+
+p = terminado(RECOMENDADO)
+escrever(p, ".gitignore", "docs/\n")
+g(p, "add", ".gitignore")
+g(p, "commit", "-qm", "chore: ignore")
+pedidos = commits(p, **RECOMENDADO)
+conferir("guardar: com o .gitignore já no git, o comando leva só a spec/", pedidos == ["git add spec" + NOVO])
+ok, no_git = colar(p, pedidos[0])
+conferir("guardar: e passa", ok and "spec/produto.md" in no_git and commits(p, **RECOMENDADO) == [])
+
+JUNTO = {"destinos": dict(exec_acoes.D.ATALHOS["junto"]),
+         **{k: v for k, v in exec_acoes.git_dos_destinos(exec_acoes.D.ATALHOS["junto"]).items() if k != "_somar"},
+         **exec_acoes.git_dos_destinos(exec_acoes.D.ATALHOS["junto"])["_somar"]}
+p = terminado(JUNTO)
+escrever(p, "spec/pasta d'agua  dois/.DS_Store", "x\n")
+escrever(p, "spec/pasta d'agua  dois/nota.md", "x\n")
+pedidos = commits(p, destinos=JUNTO["destinos"])
+conferir("guardar: todo grupo que vai com o projeto entra no comando",
+         len(pedidos) == 1 and pedidos[0].startswith("git add spec .claude CLAUDE.md ") and pedidos[0].endswith(NOVO))
+ok, no_git = colar(p, pedidos[0])
+conferir("guardar: nome com espaço e aspas não quebra o comando, e o que é desta máquina fica fora",
+         ok and "spec/pasta d'agua  dois/nota.md" in no_git and ".claude/settings.json" in no_git
+         and "CLAUDE.md" in no_git
+         and not any(n.endswith(("settings.local.json", "safety-net.log", ".DS_Store")) for n in no_git))
+
+SO_SPEC = dict(exec_acoes.D.ATALHOS["spec"])
+p = terminado({"destinos": SO_SPEC, **exec_acoes.git_dos_destinos(SO_SPEC)["_somar"],
+               "fora": exec_acoes.git_dos_destinos(SO_SPEC)["fora"]})
+pedidos = commits(p, destinos=SO_SPEC)
+conferir("guardar: a spec junto e o resto na máquina pede só a spec/", pedidos == ["git add spec" + NOVO])
+ok, no_git = colar(p, pedidos[0])
+conferir("guardar: e passa, sem o resto", ok and "spec/produto.md" in no_git and "CLAUDE.md" not in no_git)
+
+NA_MAQUINA = dict(exec_acoes.D.ATALHOS["maquina"])
+p = terminado({"destinos": NA_MAQUINA})
+conferir("guardar: tudo só nesta máquina não pede nada", commits(p, destinos=NA_MAQUINA) == [])
+
+p = terminado({"ignorar": "maquina", "versionar": "docs"})
+conferir("guardar: versionar docs pede o .gitignore só quando ele muda, e a docs/",
+         commits(p, ignorar="maquina", versionar="docs") == ["git add docs" + NOVO])
+
 print()
 print(f"{len(falhas)} falha(s)" if falhas else "tudo ok")
 sys.exit(1 if falhas else 0)

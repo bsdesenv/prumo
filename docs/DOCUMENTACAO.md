@@ -1826,6 +1826,12 @@ terminal de quem não tem nenhum dos assistentes escolhidos, sai a completa, "Co
 ambiente de IA deste projeto. Para achar o kit, rode: npx @bsdesenv/prumo@1.6.2 caminho". Em pipe sai
 sempre a curta.
 
+Com a instalação terminada (há `spec/produto.md`), o "Falta você" também pede para guardar no git o que
+você escolheu para o projeto e que ainda não tem nenhum arquivo versionado, como a `spec/`: um `git add`
+só, que leva a mudança do `.gitignore` quando houver, e o commit `chore: ambiente de IA`. O que é só desta
+máquina (`.claude/settings.local.json`, o registro da trava e o `.DS_Store`) fica fora do comando. Quem já
+versiona a `spec/` não ganha passo por arquivo modificado.
+
 Com pessoa no terminal para responder (sem `--recomendado`, `--sem-perguntas` nem `--simular`), o fim
 mostra uma coisa só:
 
