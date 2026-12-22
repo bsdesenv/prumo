@@ -23,7 +23,10 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True  # a peca comum nao deixa __pycache__ em .claude/: o remover do kit o deixaria
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # as pecas comuns ficam em .claude/
-from estado_projeto import instalacao_pela_metade  # noqa: E402
+try:
+    from estado_projeto import instalacao_pela_metade  # noqa: E402
+except ImportError:  # sem peça comum em .claude/, sai com 0 e calado, como o cabeçalho promete (sem isto, traceback e 1)
+    sys.exit(0)
 
 JANELA_DIAS = 7
 MINIMO_CHAMADAS = 100

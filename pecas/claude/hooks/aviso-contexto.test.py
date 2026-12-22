@@ -19,6 +19,7 @@ de zero, decision ou permissionDecision.
 import json
 import math
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -146,8 +147,8 @@ with tempfile.TemporaryDirectory() as tmp:
              verm[0] == 0 and "Conversa muito grande (350 mil tokens)" in verm[1])
     j = sai(amar)
     msg = (j or {}).get("systemMessage", "")
-    conferir("Stop: systemMessage com /clear, docs/plans/ e a volta em 5 minutos com preço",
-             "/clear" in msg and "docs/plans/" in msg and "Vai parar mais de 5 minutos?" in msg
+    conferir("Stop: systemMessage com /clear, retome pelo plano sem pasta e a volta em 5 minutos com preço",
+             "/clear e retome pelo plano. " in msg and "docs/plans/" not in msg and "Vai parar mais de 5 minutos?" in msg
              and "A volta custa ~US$ 0,50 (a conversa inteira é relida a preço cheio)." in msg)
     conferir("Stop: sem hookSpecificOutput (o evento não leva additionalContext)",
              j is not None and "hookSpecificOutput" not in j)
@@ -564,12 +565,12 @@ with tempfile.TemporaryDirectory() as tmp:
     # (9) ctx:268: texto A inteiro, com preço e sem preço (a frase "Para não pagar" faz parte dele)
     a_com = msg_stop(seq("a-com-9", uso(1000)))
     conferir("(9) texto A inteiro, com preço",
-             a_com == "Conversa grande (200 mil tokens). Tarefa nova? /clear e retome pelo plano em docs/plans/."
+             a_com == "Conversa grande (200 mil tokens). Tarefa nova? /clear e retome pelo plano."
                       " Vai parar mais de 5 minutos? A volta custa ~US$ 0,50 (a conversa inteira é relida a preço"
                       " cheio). Para não pagar: /clear antes de sair e, ao voltar, retome pelo plano.")
     a_sem = msg_stop(seq("a-sem-9", uso(1000, modelo=OPUS6)))
     conferir("(9) texto A inteiro, sem preço",
-             a_sem == "Conversa grande (200 mil tokens). Tarefa nova? /clear e retome pelo plano em docs/plans/."
+             a_sem == "Conversa grande (200 mil tokens). Tarefa nova? /clear e retome pelo plano."
                       " Vai parar mais de 5 minutos? A volta relê a conversa inteira a preço cheio. Para não pagar:"
                       " /clear antes de sair e, ao voltar, retome pelo plano.")
 
@@ -765,7 +766,7 @@ with tempfile.TemporaryDirectory() as tmp:
     SEM = (CONVERSA + "Dê /clear antes de começar." + VOLTA + "Se a tarefa acabou, dê /clear antes de sair.",
            PAUSA + "Se a tarefa acabou, dê /clear antes de sair.",
            TROCA + " de um /clear.")
-    COM = (CONVERSA + "/clear e retome pelo plano em docs/plans/." + VOLTA
+    COM = (CONVERSA + "/clear e retome pelo plano." + VOLTA
            + "Para não pagar: /clear antes de sair e, ao voltar, retome pelo plano.",
            PAUSA + "/clear antes de sair e, ao voltar, retome pelo plano.",
            TROCA + " de um /clear e retome pelo plano.")
@@ -826,6 +827,17 @@ with tempfile.TemporaryDirectory() as tmp:
     gravar(metade, "spec/produto.md", "# Produto\n")
     conferir("instalação terminou (produto.md): o aviso calado sai na mesma conversa",
              situacao(grande, metade, sessao="metade") == COM[0])
+
+# Sem as peças comuns de .claude/ (estado_projeto.py, tabela_precos.py): sai com 0 e calado, como o cabeçalho promete.
+with tempfile.TemporaryDirectory() as tmp:
+    solto = os.path.join(tmp, "solto", "hooks")
+    os.makedirs(solto)
+    shutil.copy(HOOK, os.path.join(solto, "aviso-contexto.py"))
+    evento_solto = json.dumps({"session_id": "solto", "hook_event_name": "Stop", "cwd": tmp})
+    p_solto = subprocess.run([sys.executable, os.path.join(solto, "aviso-contexto.py")], input=evento_solto,
+                             capture_output=True, text=True, cwd=tmp)
+    conferir("sem as peças comuns de .claude/, o hook sai com 0 e stderr vazio",
+             p_solto.returncode == 0 and p_solto.stderr == "")
 
 conferir("nenhuma mensagem ao usuário dos casos tem amarelo, vermelho nem regrava",
          not any(p in s for s in saidas for p in ("amarelo", "vermelho", "regrava")))

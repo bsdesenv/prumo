@@ -46,8 +46,11 @@ TTL_MINUTOS = {"5m": 5, "1h": 60}  # o TTL do cache em minutos: a pausa é maior
 PASTA_CLAUDE = str(Path(__file__).resolve().parent.parent)  # as pecas comuns e o precos.json ficam em .claude/
 sys.dont_write_bytecode = True  # a peca comum nao deixa __pycache__ em .claude/: o remover do kit o deixaria
 sys.path.insert(0, PASTA_CLAUDE)
-from estado_projeto import instalacao_pela_metade, plano_aberto  # noqa: E402
-from tabela_precos import caminho_precos, carregar_precos as _carregar_precos  # noqa: E402
+try:
+    from estado_projeto import instalacao_pela_metade, plano_aberto  # noqa: E402
+    from tabela_precos import caminho_precos, carregar_precos as _carregar_precos  # noqa: E402
+except ImportError:  # sem peça comum em .claude/, sai com 0 e calado, como o cabeçalho promete (sem isto, traceback e 1)
+    sys.exit(0)
 
 
 def carregar_precos():
@@ -274,7 +277,7 @@ def texto_conversa(tamanho, n, tempo, valor, tem_plano):
     else:
         v = f"{valor:.2f}".replace(".", ",")
         volta = f"A volta custa ~US$ {v} (a conversa inteira é relida a preço cheio)."
-    nova = "/clear e retome pelo plano em docs/plans/." if tem_plano else "Dê /clear antes de começar."
+    nova = "/clear e retome pelo plano." if tem_plano else "Dê /clear antes de começar."
     sair = ("Para não pagar: /clear antes de sair e, ao voltar, retome pelo plano." if tem_plano
             else "Se a tarefa acabou, dê /clear antes de sair.")
     return f"Conversa {tamanho} ({n} mil tokens). Tarefa nova? {nova} Vai parar mais de {tempo}? {volta} {sair}"
