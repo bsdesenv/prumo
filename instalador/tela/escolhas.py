@@ -26,7 +26,7 @@ DICAS_AMBIENTE = {
     "junto": "tudo vai ao git do projeto",
     "spec": "só a spec vai ao git; o resto fica nesta máquina",
     "maquina": "nada do ambiente vai ao git",
-    "aparte": "o plano e a spec vão a um repositório à parte, sem remoto",
+    "aparte": "o plano e a spec ganham um git próprio; enviar é escolha sua",
 }
 
 

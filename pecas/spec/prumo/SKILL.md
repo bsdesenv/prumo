@@ -37,4 +37,4 @@ Se o pedido diz a pasta do kit, use essa. Se não diz, ache a pasta do kit novo 
 
 Na raiz do projeto, rode `python3 <pasta do kit>/instalar.py --projeto . --simular`, que não escreve nada. Se o
 `spec/_fontes/kit.json` ainda não tem `runtimes`, acrescente `--runtimes` com os assistentes do projeto. Conte o que
-ficou pendente em linguagem simples, um item por linha, dizendo o que o dev precisa decidir.
+ficou pendente em linguagem simples, um item por linha, dizendo o que o dev precisa decidir. A linha "opcional", se houver, conte também, dita como opcional.

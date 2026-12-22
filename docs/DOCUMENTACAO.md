@@ -383,7 +383,7 @@ Pela escolha do ambiente, o grupo `planos` leva só `docs/plans/` (e o `spec/est
 
 ### O ambiente de IA: o que vai com o projeto
 
-A pergunta **Onde fica o ambiente de IA deste projeto?** decide, grupo por grupo, o que vai ao git com o projeto (`projeto`) e o que fica só nesta máquina (`maquina`, fora do git). Os grupos e os caminhos:
+A pergunta **Onde fica o ambiente de IA deste projeto?** decide, parte por parte, o que vai ao git com o projeto (`projeto`) e o que fica só nesta máquina (`maquina`, fora do git). Os grupos e os caminhos:
 
 - `spec`: a `spec/`.
 - `planos`: `docs/plans/` e `spec/estado.md`.
@@ -1725,6 +1725,9 @@ prumo --help | --version
   com aviso, porque o Claude Code também só o acusa na primeira chamada. No OpenCode, só um id que
   apareça em `opencode models` desta máquina. Flag inválida sai 2.
 - `--simular` não escreve e nunca pergunta. Mostra as ações, as pendências (em dois grupos: as do agente e as do dev) e a frase de passagem.
+  Com o ambiente num repositório à parte e nenhum servidor confirmado, vem depois uma linha `opcional`, fora
+  das pendências: levá-lo a um servidor é escolha do dev, e o `prumo ambiente enviar` mostra os passos. Ela não
+  muda o código de saída nem entra no fim da instalação, que já traz os passos no "Falta você".
   Por não perguntar, a etapa `maquina` sem `--runtimes` sai 2, também no terminal.
 - `--recomendado` instala o recomendado sem perguntar: o caminho do Enter na entrada do terminal
   (seção 16B.3). Responde, como flag, o que a flag e o `kit.json` não responderam: os agentes do

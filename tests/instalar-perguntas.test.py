@@ -474,10 +474,10 @@ def main():
              padrao_gravado["tipo"] == "destinos" and padrao_gravado["padrao"] == D.ATALHOS["maquina"]
              and padrao_gravado["titulo"] == "Onde fica o ambiente de IA deste projeto?"
              and all(len(item_destinos.PREVIA[n]) == 3 for n in D.ATALHOS))
-    conferir("o 4 (aparte): a prévia e a dica dizem em português simples que fica neste computador, sem servidor",
-             "Enviar a um servidor leva o ambiente para fora daqui: a equipe decide."
+    conferir("o 4 (aparte): a prévia e a dica dizem em português simples que começa aqui e que enviar é escolha",
+             "Depois o assistente ajuda a ligá-lo ao GitHub, GitLab ou outro servidor."
              in item_destinos.PREVIA["aparte"]
-             and item_destinos.DICA["aparte"] == "fica só neste computador, sem servidor"
+             and item_destinos.DICA["aparte"] == "separado do projeto; enviar é escolha sua"
              and "saída de dado" not in " ".join(item_destinos.PREVIA["aparte"] + [item_destinos.DICA["aparte"]]))
     textos = [item_destinos.TITULO] + item_destinos.AJUDA + list(item_destinos.DICA.values())
     textos += [t for linhas in item_destinos.PREVIA.values() for t in linhas] + list(perguntas._efeitos_git().values())

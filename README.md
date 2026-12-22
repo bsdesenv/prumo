@@ -99,7 +99,7 @@ Na hora das perguntas, o instalador pergunta **Onde fica o ambiente de IA deste 
 - **Tudo só nesta máquina:** nada do ambiente entra nos commits, e a equipe não vê nada. Não serve para outro dev.
 - **Num repositório à parte (`aparte`):** o ambiente de IA fica num repositório separado, guardado fora da pasta do projeto e fora dos commits dele. Nada sai desta máquina sem você escolher o servidor, e o que sai é só o ambiente de IA, nunca o código. Serve para outro dev, que recebe o ambiente pelo mesmo servidor.
 
-Há também o **Personalizado**, que escolhe grupo por grupo. O que cada escolha grava e o que se perde ao trocar estão na [documentação](docs/DOCUMENTACAO.md), seção 6.
+Há também o **Personalizado**, que escolhe parte por parte. O que cada escolha grava e o que se perde ao trocar estão na [documentação](docs/DOCUMENTACAO.md), seção 6.
 
 **2.** Aperte Enter. No fim, o instalador pergunta se deve abrir o assistente, e o Enter abre o
 Claude Code ou o OpenCode na pasta do projeto, já com o pedido escrito. Se o Claude Code perguntar se
@@ -213,7 +213,7 @@ pelo gh, a ferramenta de linha de comando do GitHub; e, com o ambiente de IA num
 enviar e receber esse ambiente, e trazê-lo a outra máquina (`enviar`, `receber` e `clonar`), só com o
 servidor que você escolheu.
 
-Para levar o ambiente a outro dev ou a outra máquina, crie um repositório vazio no seu servidor (GitHub, GitLab ou outro), com o nome que quiser, e ligue-o ao ambiente pelo comando que a [documentação técnica](docs/DOCUMENTACAO.md#o-repositório-à-parte-o-comando-prumo-ambiente) mostra. Ele pede sua confirmação, e só a partir daí algo sai da máquina. Quem chega depois traz o ambiente pelo mesmo servidor.
+Para levar o ambiente a outro dev ou a outra máquina, crie um repositório privado e vazio no seu servidor (GitHub, GitLab ou outro), com o nome que quiser. Depois, na pasta do projeto, ligue-o ao ambiente com `npx @bsdesenv/prumo@1.6.2 ambiente remoto <endereço>`, num terminal, que pede sua confirmação, e envie com `npx @bsdesenv/prumo@1.6.2 ambiente enviar`; só a partir daí algo sai da máquina. O assistente também leva você passo a passo, e a [documentação técnica](docs/DOCUMENTACAO.md#o-repositório-à-parte-o-comando-prumo-ambiente) traz o resto. Quem chega depois traz o ambiente pelo mesmo servidor.
 
 A medição de custo não busca nada: ela só compara a data da tabela de preços e, quando a data vence,
 é o agente que confere a tabela na página do provedor.

@@ -16,7 +16,7 @@ import time
 
 KIT = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, KIT)  # o instalador/ é do kit, mesmo quando o script é chamado por link
-from instalador import acoes as acoes_mod, ajuda, destinos, modelos, perguntas, problemas, respostas, terminal, ui, versao  # noqa: E402
+from instalador import acoes as acoes_mod, ajuda, destinos, modelos, passos_ambiente, perguntas, problemas, respostas, terminal, ui, versao  # noqa: E402
 from instalador.ambiente import sobreposto, varredura  # noqa: E402
 from instalador.borda.fonte import ler_manifesto  # noqa: E402
 from instalador.borda.projeto import aviso_opencode_2, opencode_2, sinais  # noqa: E402
@@ -603,12 +603,16 @@ def _perguntar_e_planejar(a, args, etapas, manifesto, proj, kit, tty, interativo
 
 def _simular(acoes, motor, ctx, proj, kit, tela):
     """O --simular: descreve o plano e as pendências, sem escrever nada."""
+    # fora das pendências, que ligar o servidor é opcional; no fim, o "Falta você" já traz os passos
+    destinos_dados = ctx["respostas"]["valor"].get("destinos") or {}
+    opcional = passos_ambiente.opcional_do_ambiente(destinos_dados, problemas.NPX,
+                                                    _host_do_ambiente(proj, destinos_dados))
     if tela:
         simular_tela(acoes, proj, pendencias_do_estado(ctx, acoes, motor), kit,
-                     ctx["respostas"]["valor"].get("runtimes"))
+                     ctx["respostas"]["valor"].get("runtimes"), opcional)
         return 0
     imprimir_plano(acoes, motor, proj)
-    mostrar_pendencias(pendencias_do_estado(ctx, acoes, motor))
+    mostrar_pendencias(pendencias_do_estado(ctx, acoes, motor), opcional)
     frase(proj, kit)
     return 0
 
