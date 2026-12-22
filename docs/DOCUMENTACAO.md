@@ -1801,7 +1801,8 @@ prumo --help | --version
 - Na tela, cada ação leva um glifo: `✓` escrita agora, `!` só a pendência de verdade, `✗` falhou e
   `○` ainda no plano, que sai sem barra. O que já estava no lugar vira uma linha só, `· N ação(ões)
   já estavam no lugar`: o projeto em dia não parece pendente. O plano e o resumo contam as peças do
-  kit na mesma unidade, arquivos.
+  kit na mesma unidade, arquivos. O "vai escrever" do resumo conta só o que ainda não existe no
+  projeto; sem nada a criar, diz "nada novo no projeto".
 - O `instalar` lê o resultado do `atualizar`, não o texto: o `main(argv, resultado)` devolve as
   aplicadas, as pendentes por estado e caminho, os avisos e o motivo. A pendência que o `atualizar`
   deixa sai por peça, com o caminho e o estado, que é o id do roteiro quando o catálogo o tem.
@@ -1836,7 +1837,9 @@ conferido (no `atualizar`, a versão instalada e a do kit), as perguntas no sele
 kit, reabrir as escolhas, trocar ou manter a peça editada, apagar ou manter a sobra e a confirmação
 da remoção, em que Enter vale não), o diagnóstico contado por estado ou o plano do que sai e do que
 fica, e o fim no peso: o veredito, com o que fazer embaixo e, quando há trabalho do agente, a frase
-"continue a atualização"; no `remover`, o caminho do backup e como instalar de novo. Chamado pelo `atualizar`, o
+"continue a atualização"; no `remover`, o caminho do backup e como instalar de novo. Com aviso na tela que
+não segura a saída, o veredito do `atualizar` conta os avisos ("com 2 avisos acima"), e não diz que nada
+está pendente. Chamado pelo `atualizar`, o
 `instalar` corre no mesmo fio, sem repetir a abertura, e fecha com "Escolhas aplicadas". Em pipe,
 chamado pelo `atualizar`, e no `--simular` sem terminal, a saída é a de sempre: a linha
 `prumo vX.Y.Z · instalação`, o projeto, o resumo em caixa, o plano, a lista inteira das pendências (as do

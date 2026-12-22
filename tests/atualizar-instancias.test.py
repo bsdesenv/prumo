@@ -170,7 +170,7 @@ with tempfile.TemporaryDirectory() as t:
     antes = ler(os.path.join(proj, "spec/_fontes/kit.json"))
     rc, saida = rodar(env, proj)
     conferir("instancia que falta: o diagnostico a lista como falta, diz por que e sai 1",
-             rc == 1 and all(linha(saida, "falta", d) == PORQUE + "; o --aplicar o traz de volta" for d in (AGENTE, FONTE)),
+             rc == 1 and all(linha(saida, "falta", d) == PORQUE + "; o --aplicar o põe" for d in (AGENTE, FONTE)),
              "rc=%d\n%s" % (rc, saida))
     conferir("instancia que falta: o diagnostico nao escreve", not existe(proj, AGENTE) and not existe(proj, FONTE)
              and ler(os.path.join(proj, "spec/_fontes/kit.json")) == antes)

@@ -9,9 +9,14 @@ que vai fazer e sai 1. Só vale para o OpenCode.
 O projeto é instalado de verdade, com HOME e git isolados, e volta ao estado da 1.6.2 com as peças do kit, que
 trazem os marcadores. Uso: MODELOS_KIT=<raiz de um kit> python3 tests/atualizar-modelos.test.py (o padrão é este
 kit; a prova de mutação aponta para uma cópia mutada).
+
+Fecha com o fim do terminal: com aviso na tela, ele não diz "nada pendente", e conta os avisos.
 """
+import contextlib
+import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -21,7 +26,8 @@ AQUI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KIT = os.environ.get("MODELOS_KIT") or AQUI
 tempfile.tempdir = os.path.realpath("/tmp") if os.path.isdir("/tmp") else os.path.realpath(tempfile.gettempdir())
 sys.path.insert(0, KIT)
-from instalador import modelos  # noqa: E402
+from instalador import modelos, ui  # noqa: E402
+from instalador.tela.relatorio import imprimir_final_tty  # noqa: E402
 
 AGENTES = sorted(modelos.AGENTES_POR_PAPEL["opencode"])
 falhas = []
@@ -101,6 +107,38 @@ def kit_json(proj, chave, valor):
 
 def linhas_de_modelo(saida):
     return [l for l in saida.splitlines() if l.startswith("  modelo ")]
+
+
+def sem_cor(texto):
+    return " ".join(re.sub(r"\x1b\[[0-9;]*m", "", texto).split())
+
+
+def no_terminal(env, proj):
+    """O diagnóstico do atualizar num pseudo-terminal, que sem --aplicar não pergunta nada."""
+    mestre, escravo = os.openpty()
+    processo = subprocess.Popen([sys.executable, os.path.join(KIT, "atualizar.py"), "--projeto", proj],
+                                env=dict(env, TERM="xterm", COLUMNS="80"), cwd=env["HOME"], stdin=escravo,
+                                stdout=escravo, stderr=escravo, close_fds=True)
+    os.close(escravo)
+    lido = bytearray()
+    while True:
+        try:
+            bloco = os.read(mestre, 4096)
+        except OSError:
+            break
+        if not bloco:
+            break
+        lido.extend(bloco)
+    os.close(mestre)
+    processo.wait(timeout=60)
+    return processo.returncode, sem_cor(lido.decode("utf-8", "replace"))
+
+
+def fim(notas, aplicadas, aplicar):
+    saida = io.StringIO()
+    with contextlib.redirect_stdout(saida):
+        imprimir_final_tty(ui, [], [], [], aplicadas, aplicar, notas=notas)
+    return sem_cor(saida.getvalue())
 
 
 with tempfile.TemporaryDirectory() as t:
@@ -213,6 +251,20 @@ with tempfile.TemporaryDirectory() as t:
              linhas_de_modelo(saida) == []
              and ler(os.path.join(so_claude, "opencode.json")) == '{"model": "<MODELO_PRINCIPAL>"}\n', saida)
 
+    # --- o fim do terminal, com aviso na tela ------------------------------------------------------------------
+    proj = projeto("avisos", antigo=False)
+    rc, saida = no_terminal(env, proj)
+    conferir("sem aviso, o fim diz que nada está pendente",
+             rc == 0 and "nada pendente para os agentes detectados" in saida, saida)
+    with open(os.path.join(KIT, "maquina.json"), encoding="utf-8") as f:
+        velha = json.load(f)["lacunas_aposentadas"][0]
+    escrever(os.path.join(proj, velha["arquivos"][0]), velha["marcador"] + "\n")
+    escrever(os.path.join(proj, "opencode.json"), "{")
+    rc, saida = no_terminal(env, proj)
+    conferir("com aviso na tela, o fim conta os avisos e não diz nada pendente",
+             rc == 0 and "as peças estão em dia, com 2 avisos acima" in saida and "nada pendente" not in saida,
+             "rc=%d\n%s" % (rc, saida))
+
     # --- o instalar continua dizendo o que a etapa modelos fez --------------------------------------------------
     proj = projeto("pelo-instalar")
     codigo, saida = rodar(env, "instalar.py", proj, "--runtimes", "claude,opencode", "--ignorar", "nao",
@@ -221,6 +273,16 @@ with tempfile.TemporaryDirectory() as t:
              codigo == 0 and com_marcador(proj) == []
              and ".opencode/agents/etapa.md: linha do modelo tirada" in saida
              and "opencode.json: linha do modelo tirada" in saida, "rc=%d\n%s" % (codigo, saida))
+
+for notas, aplicadas, aplicar, frase in (
+        (0, 57, True, "57 peças aplicadas, nada pendente"),
+        (4, 57, True, "57 peças aplicadas, com 4 avisos acima"),
+        (1, 1, True, "1 peça aplicada, com 1 aviso acima"),
+        (1, 0, True, "as peças estão em dia, com 1 aviso acima"),
+        (0, 0, False, "nada pendente para os agentes detectados"),
+        (2, 0, False, "as peças estão em dia, com 2 avisos acima")):
+    saida = fim(notas, aplicadas, aplicar)
+    conferir("fim com %d aviso(s) e %d peça(s): %s" % (notas, aplicadas, frase), saida.endswith(frase), saida)
 
 print("\n%d falha(s)" % len(falhas) if falhas else "\ntodas as provas ok")
 sys.exit(1 if falhas else 0)

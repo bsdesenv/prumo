@@ -61,8 +61,9 @@ def imprimir_resumo_tty(ui_mod, itens, aplicadas, aplicar):
     for linha in linhas:
         print(ui_mod.trilho(linha))
 
-def imprimir_final_tty(ui_mod, itens, pendentes, avisos, aplicadas, aplicar, trabalho=(), frase=""):
-    """O fim do fio: o peso com o veredito e, embaixo, o que fazer. trabalho e frase: o que colar no agente, quando há."""
+def imprimir_final_tty(ui_mod, itens, pendentes, avisos, aplicadas, aplicar, trabalho=(), frase="", notas=0):
+    """O fim do fio: o peso com o veredito e, embaixo, o que fazer. trabalho e frase: o que colar no agente, quando há.
+    notas: os avisos que saíram na tela e não seguram a saída; com eles, o fim não diz "nada pendente"."""
     total_pendencias = len(pendentes) + len(avisos)
     disponiveis = _conta(itens, ("defasada", "falta", "modo", "aposentada"))
     revisao = _conta(itens, ("editada", "sobra"))
@@ -80,10 +81,12 @@ def imprimir_final_tty(ui_mod, itens, pendentes, avisos, aplicadas, aplicar, tra
             abaixo.append("O detalhe acima diz o que restou e como resolver.")
     else:
         titulo = "Atualização concluída" if aplicar else "Diagnóstico concluído"
+        sobre_avisos = "com %s acima" % ui_mod.plural(notas, "aviso", "avisos")
         if aplicar and aplicadas:
-            resumo = ui_mod.plural(aplicadas, "peça aplicada", "peças aplicadas") + ", nada pendente"
+            resumo = ui_mod.plural(aplicadas, "peça aplicada", "peças aplicadas") + ", " + (
+                sobre_avisos if notas else "nada pendente")
         else:
-            resumo = "nada pendente para os agentes detectados"
+            resumo = "as peças estão em dia, " + sobre_avisos if notas else "nada pendente para os agentes detectados"
     if trabalho:
         abaixo.append("Falta o trabalho do agente: %s. Abra o agente nesta pasta e cole:" % " e ".join(trabalho))
     print(ui_mod.trilho())

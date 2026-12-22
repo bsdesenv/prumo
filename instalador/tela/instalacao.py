@@ -329,19 +329,23 @@ def rotulo_destino(destino, proj):
 
 
 def destinos(acoes, proj):
-    """(projeto, memoria): o que o plano escreve no projeto e fora dele (a memória do agente), como
-    pares (destino, arquivos); a peça que é pasta conta os arquivos dela."""
+    """(projeto, memoria): o que o plano cria no projeto e fora dele (a memória do agente), como pares
+    (destino, arquivos). Só conta o que ainda não existe; a peça que é pasta conta os arquivos dela."""
     no_projeto, fora = [], []
     for a in acoes:
         if a["tipo"] == "copia":
-            no_projeto.append((rotulo_destino(a["destino"], proj), 1))
+            if not os.path.lexists(os.path.join(proj, a["destino"])):
+                no_projeto.append((rotulo_destino(a["destino"], proj), 1))
         elif a["tipo"] == "kitjson":
-            no_projeto.append((os.path.relpath(respostas.kit_json_path(proj), proj), 1))
+            caminho = respostas.kit_json_path(proj)
+            if not os.path.lexists(caminho):
+                no_projeto.append((os.path.relpath(caminho, proj), 1))
         elif a["tipo"] == "atualizar":
-            contagens = a.get("contagens") or {}
+            faltam = a.get("faltam") or {}
             for d in a.get("previstas", []):
-                par = (rotulo_destino(d, proj), contagens.get(d, 1))
-                (fora if os.path.isabs(d) and not d.startswith(proj + os.sep) else no_projeto).append(par)
+                par = (rotulo_destino(d, proj), faltam.get(d, 1))
+                if par[1]:
+                    (fora if os.path.isabs(d) and not d.startswith(proj + os.sep) else no_projeto).append(par)
     return no_projeto, fora
 
 
@@ -371,7 +375,7 @@ def arquivos_agrupados(acoes, proj, completo=False):
 
 def resumo_tela(r, acoes, proj, resolvidos, aviso_opencode, pergunta=False):
     """O que vai acontecer, em português: agentes, extras, modelos e git, com os nomes das perguntas,
-    e quantos arquivos vão ser escritos. O que ficou para depois diz "decidir depois". Os modelos
+    e quantos arquivos novos vão ser escritos. O que ficou para depois diz "decidir depois". Os modelos
     resolvidos (a forma que a ação modelos leva) e o aviso do OpenCode 2.x, pronto ou None, vêm do
     instalar, que os calcula. Com o recomendado, fecha com a linha de como trocar: pergunta diz se quem
     lê ainda pode voltar às perguntas."""
@@ -410,13 +414,13 @@ def resumo_tela(r, acoes, proj, resolvidos, aviso_opencode, pergunta=False):
     no_projeto, fora = destinos(acoes, proj)
     linhas.append(ui.trilho())
     if no_projeto or fora:
-        texto = ui.plural(_soma(no_projeto), "arquivo") + " no projeto"
+        texto = ui.plural(_soma(no_projeto), "arquivo") + " no projeto" if no_projeto else "nada novo no projeto"
         if fora:
             texto += ", " + ui.plural(_soma(fora), "arquivo").split(" ", 1)[0] + " na memória do agente"
         linhas.append(ui.trilho(ui.fraco("vai escrever  ") + texto))
         linhas.append(ui.trilho(" " * 14 + ui.fraco("nada do que já existe é sobrescrito")))
     else:
-        linhas.append(ui.trilho(ui.fraco("nada a escrever: o projeto está em dia")))
+        linhas.append(ui.trilho(ui.fraco("vai escrever  ") + "nada novo no projeto"))
     for aviso_modelo in modelos.avisos(resolvidos):
         linhas.append(ui.trilho(ui.aviso("! " + aviso_modelo)))
     if aviso_opencode:
