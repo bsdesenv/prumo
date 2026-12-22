@@ -289,7 +289,7 @@ final passar.
 O roteiro traz quinze conferências. As seis que mais pegam problema:
 
 ```bash
-# 1. Nenhuma lacuna esquecida (não pode listar nenhum item "agente")
+# 1. Nenhuma lacuna esquecida (não pode sobrar pendência para o agente)
 npx @bsdesenv/prumo@1.6.2 instalar --simular
 
 # 2. As travas funcionam (o harness de shell do safety-net pode passar de um minuto)
