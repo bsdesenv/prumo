@@ -446,7 +446,7 @@ DELEGACAO 40.0% das chamadas em subagente (8/20), meta 50% VIOLADA: tarefa fecha
         <div>
           <ol class="passos">
             <li><span class="n">1</span><h3>Instale na raiz do projeto</h3><p>O instalador confere o projeto e já marca os agentes que achar na máquina. Depois, escolha: <b>Recomendado</b> responde o resto com um Enter e mostra antes o que vai fazer; <b>Personalizar</b> deixa você escolher os extras, os modelos e o que vai para o git.</p></li>
-            <li><span class="n">2</span><h3>Cole a frase do fim no agente</h3><p>O agente lê o código, confere com você as tecnologias e os comandos, e faz algumas perguntas sobre o que o código não mostra. O prumo serve a qualquer stack: ele não depende de uma linguagem nem de um framework. Caminhos, testes e lint passam a ser os do seu projeto.<span class="frase">Continue a instalação do ambiente de IA. O kit: npx @bsdesenv/prumo@1.6.2 caminho</span></p></li>
+            <li><span class="n">2</span><h3>Aperte Enter para o agente terminar</h3><p>No fim, o instalador pergunta se deve abrir o Claude Code ou o OpenCode, e o Enter abre já com o pedido escrito. No terminal do VS Code ou do Cursor, com a extensão do Claude Code, abra uma conversa nova pelo ícone e escreva a frase abaixo. Sem nenhum dos dois na máquina, o instalador mostra uma frase mais completa para copiar. O agente lê o código, confere com você as tecnologias e os comandos, e faz algumas perguntas sobre o que o código não mostra. O prumo serve a qualquer stack: ele não depende de uma linguagem nem de um framework. Caminhos, testes e lint passam a ser os do seu projeto.<span class="frase">continue a instalação</span></p></li>
             <li><span class="n">3</span><h3>Trabalhe normalmente</h3><p>Peça as tarefas como pediria a alguém do time. O processo certo começa sozinho, e no fim de cada tarefa um comando confere o resultado.</p></li>
           </ol>
           <p class="req"><b>Precisa de:</b> Linux, macOS ou WSL2 no Windows, git, bash, <code>python3</code> 3.8 ou mais novo, Node 22 ou mais novo, e o Claude Code ou o OpenCode 1.x. O macOS ainda não foi testado. O instalador confere o Node, o Python e o git antes de perguntar, e diz o que falta.</p>
@@ -454,14 +454,15 @@ DELEGACAO 40.0% das chamadas em subagente (8/20), meta 50% VIOLADA: tarefa fecha
         <figure style="margin:0">
 <div class="term" data-term="instalador">
             <div class="barra"><i></i><i></i><i></i><span>~/projetos/loja</span></div>
-<pre data-demo="instalador"><span class="p"><b>$</b> npx @bsdesenv/prumo@1.6.2 instalar --simular --recomendado</span>
+<pre data-demo="instalador"><span class="p"><b>$</b> npx @bsdesenv/prumo@1.6.2 instalar</span>
   <span class="b">•</span>  <span class="b">prumo</span><span class="d"> v1.6.2 · instalação do ambiente de IA</span>
   <span class="d">│</span>
   <span class="d">◇</span>  Projeto conferido  <span class="d">~/projetos/loja</span>
   <span class="d">│</span>  <span class="g">✓</span> git na raiz, Node 22, Python 3.12
   <span class="d">│</span>  <span class="g">✓</span> Claude Code encontrado nesta máquina
-  <span class="d">│</span>  <span class="d">· simulação: nada é escrito</span>
   <span class="d">│</span>
+  <span class="d">◇</span>  Agentes  <span class="d">Claude Code</span>
+  <span class="d">◇</span>  Instalação  <span class="d">Recomendado</span>
   <span class="d">◇</span>  Resumo
   <span class="d">│</span>  agentes   Claude Code
   <span class="d">│</span>  extras    custo e rodapé
@@ -471,23 +472,27 @@ DELEGACAO 40.0% das chamadas em subagente (8/20), meta 50% VIOLADA: tarefa fecha
   <span class="d">│</span>
   <span class="d">│</span>  <span class="d">vai escrever  </span>226 arquivos no projeto, 2 na memória do agente
   <span class="d">│</span>                <span class="d">nada do que já existe é sobrescrito</span>
-  <span class="d">│</span>  <span class="d">Quer trocar algo? Rode de novo com a opção: --opcional, --modelo,</span>
-  <span class="d">│</span>  <span class="d">--ambiente ou --trava (instalar --help explica cada uma).</span>
+  <span class="d">│</span>  <span class="d">Quer trocar algo? Volte com ← e escolha Personalizar.</span>
   <span class="d">│</span>
-  <span class="d">│</span>  .claude/           <span class="d">65 arquivos</span>
-  <span class="d">│</span>  .mcp.json          <span class="d">1 arquivo</span>
-  <span class="d">│</span>  spec/              <span class="d">160 arquivos</span>
-  <span class="d">│</span>  memória do agente  <span class="d">2 arquivos</span>
+  <span class="d">◇</span>  Instalar agora  <span class="d">Instalar</span>
+  <span class="a">◆</span>  <span class="b">Instalando</span>
+  <span class="d">│</span>  <span class="g">✓</span> o que o git ignora    <span class="d">.git/info/exclude · .gitignore</span>
+  <span class="d">│</span>  <span class="g">✓</span> arquivos do projeto   <span class="d">o registro das escolhas (kit.json) e 23 arquivos</span>
+  <span class="d">│</span>  <span class="g">✓</span> arquivos do kit       <span class="d">204 arquivos</span>
+  <span class="d">│</span>  <span class="g">✓</span> modelos dos agentes   <span class="d">haiku · opus · sonnet</span>
+  <span class="d">│</span>  <span class="g">✓</span> trava de commit       <span class="d">ligada neste clone (core.hooksPath)</span>
   <span class="d">│</span>
-  <span class="d">│</span>  <span class="w">! 25 pendências para o agente:</span>
-  <span class="d">│</span>    <span class="d">…</span>
-  <span class="d">│</span>  <span class="d">roteiro: npx @bsdesenv/prumo@1.6.2 problemas</span>
-  <span class="d">│</span>  <span class="d">         ids: modelo-pendente, opcional-pendente, precos-ausente</span>
+  <span class="d">│</span>  <span class="d">Conferindo se o assistente responde…</span>
+  <span class="d">◇</span>  Instalado em 2,3 s  <span class="d">228 arquivos, nada sobrescrito</span>
   <span class="d">│</span>
- <span class="k"> o </span> <span class="b">Para o agente continuar, cole:</span>
-     <span class="a">continue a instalação</span></pre>
+  <span class="a">◆</span>  <span class="b">Falta o assistente ler o seu projeto e terminar a instalação. Abrir agora?</span>
+  <span class="d">│</span>  <span class="d">Se o Claude Code perguntar se você confia na pasta, escolha "Yes".</span>
+  <span class="d">│</span>  <span class="a">❯</span> <span class="a">Abrir o Claude Code</span>
+  <span class="d">│</span>    Eu abro depois
+  <span class="d">│</span>
+  <span class="d">│</span>  <span class="d">↑↓ mover · enter confirmar · esc cancelar</span></pre>
           </div>
-          <figcaption class="nota">Saída real do instalador, numa simulação do Recomendado: nada é gravado. A lista do meio, cortada aqui, é o que fica para o agente: ele a recebe pela frase do fim.</figcaption>
+          <figcaption class="nota">Saída real do instalador, instalando num projeto de exemplo, com um Enter em cada pergunta. A tela está na última delas: ali, o Enter abre o Claude Code.</figcaption>
         </figure>
       </div>
       <details class="todos" id="comandos">
@@ -498,10 +503,10 @@ DELEGACAO 40.0% das chamadas em subagente (8/20), meta 50% VIOLADA: tarefa fecha
           <div class="scroll"><table class="cmds"><tbody>
             <tr><td><code>npx @bsdesenv/prumo@1.6.2 instalar</code></td><td>Instala no projeto da pasta atual, com perguntas. Com <code>--recomendado</code>, instala sem perguntar; com <code>--simular</code>, só mostra o que faria</td></tr>
             <tr><td><code>npx @bsdesenv/prumo@1.6.2 atualizar</code></td><td>Só mostra o que está em dia, o que ficou velho e o que você editou. Não muda nada</td></tr>
-            <tr><td><code>npx @bsdesenv/prumo@1.6.2 <span class="junto">atualizar --aplicar</span></code></td><td>Traz o que é novo. Arquivo que você editou só é trocado se você aceitar</td></tr>
+            <tr><td><code>npx @bsdesenv/prumo@1.6.2 <span class="junto">atualizar --aplicar</span></code></td><td>Traz o que é novo. Arquivo que você editou só é trocado se você aceitar. Se sobrar trabalho para o agente, o fim diz para escrever “continue a atualização”</td></tr>
             <tr><td><code>npx @bsdesenv/prumo@1.6.2 remover</code></td><td>Tira do projeto o que é do prumo, com backup antes. Só apaga se você disser sim</td></tr>
             <tr><td><code>npx @bsdesenv/prumo@1.6.2 problemas</code></td><td>Lista os problemas conhecidos, com a causa e o comando que resolve cada um</td></tr>
-            <tr><td><code>npx @bsdesenv/prumo@1.6.2 caminho</code></td><td>Mostra a pasta do prumo na máquina. A frase do fim usa este comando para o agente achar o prumo</td></tr>
+            <tr><td><code>npx @bsdesenv/prumo@1.6.2 caminho</code></td><td>Mostra a pasta do prumo na máquina. O agente usa este comando para achar o prumo</td></tr>
           </tbody></table></div>
         </div>
         <div class="grupo">

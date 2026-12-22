@@ -101,11 +101,16 @@ Na hora das perguntas, o instalador pergunta **Onde fica o ambiente de IA deste 
 
 Há também o **Personalizado**, que escolhe grupo por grupo. O que cada escolha grava e o que se perde ao trocar estão na [documentação](docs/DOCUMENTACAO.md), seção 6.
 
-**2.** Abra o agente no projeto e cole a frase que o instalador mostra no fim:
+**2.** Aperte Enter. No fim, o instalador pergunta se deve abrir o assistente, e o Enter abre o
+Claude Code ou o OpenCode na pasta do projeto, já com o pedido escrito. Se o Claude Code perguntar se
+você confia na pasta, escolha "Yes". Quando você fecha o assistente, o instalador confere e diz se a
+instalação terminou.
 
-```text
-Continue a instalação do ambiente de IA. O kit: npx @bsdesenv/prumo@1.6.2 caminho
-```
+- **No terminal do VS Code ou do Cursor, com a extensão do Claude Code:** o instalador não pergunta.
+  Abra uma conversa nova pelo ícone do Claude Code e escreva `continue a instalação`.
+- **Se você deixar para depois:** abra o assistente na pasta do projeto e escreva `continue a instalação`.
+- **Sem Claude Code nem OpenCode nesta máquina:** o instalador mostra uma frase mais completa. Copie
+  e cole no assistente.
 
 O agente lê o código, confere com você as tecnologias e os comandos e faz algumas perguntas sobre o
 que o código não mostra.
@@ -115,7 +120,7 @@ que o código não mostra.
 <details>
 <summary>Como fica no terminal</summary>
 <br>
-<img src="docs/site/img/instalador.png" alt="Saída real do instalador numa simulação do Recomendado: o projeto conferido, o resumo das escolhas, o que seria gravado e a frase para colar no agente" width="680">
+<img src="docs/site/img/instalador.png" alt="Saída real do instalador no Recomendado: o projeto conferido, o resumo das escolhas, o que foi instalado e a pergunta para abrir o Claude Code" width="680">
 </details>
 
 <details>
@@ -128,7 +133,7 @@ git clone https://github.com/bsdesenv/prumo.git
 python3 prumo/instalar.py --projeto meu-projeto
 ```
 
-A frase do fim já leva o caminho do clone para o agente.
+O fim é o mesmo. A frase para o agente leva também a pasta do clone, que muda de máquina para máquina.
 
 </details>
 
@@ -140,7 +145,7 @@ A frase do fim já leva o caminho do clone para o agente.
 | No fim da tarefa | `sh spec/_fontes/verificar-entrega.sh` confere lint, formatador e documentação de uma vez |
 | As regras parecem velhas | `/spec-analyze` compara a `spec/` com o código. Só relata, não muda nada |
 | A conta subiu | `/consumo` mede o gasto real e sugere economias |
-| Saiu versão nova | `npx @bsdesenv/prumo@1.6.2 atualizar --aplicar` |
+| Saiu versão nova | `npx @bsdesenv/prumo@1.6.2 atualizar --aplicar`; se o fim pedir, escreva ao agente `continue a atualização` |
 
 ## Comandos
 
@@ -151,7 +156,7 @@ A frase do fim já leva o caminho do clone para o agente.
 | `npx @bsdesenv/prumo@1.6.2 atualizar --aplicar` | Traz o que é novo; o que você editou só é trocado se você aceitar |
 | `npx @bsdesenv/prumo@1.6.2 remover` | Tira o que é do prumo, com backup antes |
 | `npx @bsdesenv/prumo@1.6.2 problemas` | Lista os problemas conhecidos e como resolver cada um |
-| `npx @bsdesenv/prumo@1.6.2 caminho` | Mostra a pasta do prumo na máquina; a frase do fim usa este comando |
+| `npx @bsdesenv/prumo@1.6.2 caminho` | Mostra a pasta do prumo na máquina; o agente usa este comando para achá-lo |
 
 <details>
 <summary>Opções</summary>
