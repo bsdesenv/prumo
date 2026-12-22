@@ -292,21 +292,14 @@ O roteiro traz quinze conferências. As seis que mais pegam problema:
 # 1. Nenhuma lacuna esquecida (não pode sobrar pendência para o agente)
 npx @bsdesenv/prumo@1.6.2 instalar --simular
 
-# 2. As travas funcionam (o harness de shell do safety-net pode passar de um minuto)
-sh .claude/hooks/safety-net.test.sh
-node .opencode/plugins/safety-net.test.mjs
-node .opencode/plugins/aviso-cache.test.mjs
-python3 .claude/hooks/aviso-lote.test.py
-python3 .claude/hooks/aviso-delegacao.test.py
-python3 .claude/hooks/aviso-contexto.test.py
-python3 .claude/statusline.test.py
-python3 .claude/hooks/aviso-leitura.test.py
-python3 .claude/hooks/aviso-plano.test.py
-python3 .claude/hooks/aviso-consumo.test.py
-python3 .claude/hooks/aviso-kit.test.py
-python3 .claude/hooks/aviso-travas.test.py
-python3 .claude/hooks/trava-pleno.test.py
-python3 .claude/hooks/trava-escrita.test.py
+# 2. A trava está ligada e funciona nesta máquina (poucos segundos; o texto não é executado)
+grep -l safety-net .claude/settings.json .opencode/plugins/safety-net.js 2>/dev/null
+echo '{"tool_name":"Bash","tool_input":{"command":"cat conferencia-da-trava.log"}}' | bash .claude/hooks/safety-net.sh; echo "saída $?"
+echo '{"tool_name":"Bash","tool_input":{"command":"git status"}}' | bash .claude/hooks/safety-net.sh; echo "saída $?"
+for t in trava-pleno trava-aprovacao trava-escrita; do [ ! -f .claude/hooks/$t.test.py ] || { python3 .claude/hooks/$t.test.py >/dev/null 2>&1 && echo "$t ok" || echo "$t FALHOU"; }; done
+# na 1ª aparece o que liga a trava; a 2ª dá saída 2, a 3ª saída 0; na 4ª, nada de FALHOU.
+# Havendo dúvida sobre a trava aqui, a bateria inteira (vários minutos): sh .claude/hooks/safety-net.test.sh
+# e, no OpenCode, node .opencode/plugins/safety-net.test.mjs
 
 # 3. Os executores existem de verdade (a tabela de roteamento promete estes nomes;
 #    o explore do OpenCode não tem arquivo, é declarado no OpenCode.json),

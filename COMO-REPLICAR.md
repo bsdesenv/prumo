@@ -312,17 +312,9 @@ Depois de preencher as lacunas de cada um, `sh spec/_fontes/verificar.test.sh` t
 
 Com o `opencode` nos runtimes, o `instalar` cria `.opencode/plugins` ao copiar o plugin. O OpenCode cria sozinho o `.opencode/node_modules` ao abrir, então não há `npm install` a rodar. O kit fica na 1.x do OpenCode, porque o `safety-net.js` é da API de plugin da 1.x, e na 2.x a trava some sem erro; o `atualizar.py` acusa o CLI na 2.x.
 
-**Rodar os três harness antes de seguir**, porque trava que ninguém testou não é trava:
+**Conferir a trava antes de seguir**, porque trava que ninguém testou não é trava: rodar os comandos do item 7 de [Como saber se deu certo](#como-saber-se-deu-certo), que dizem também quando rodar a bateria inteira. Se o projeto não usa opencode, apagar o plugin e o teste dele em vez de deixá-los quebrados.
 
-```bash
-sh .claude/hooks/safety-net.test.sh            # as regras
-node .opencode/plugins/safety-net.test.mjs     # a ponte do OpenCode
-node .opencode/plugins/aviso-cache.test.mjs    # o aviso de cache do OpenCode
-```
-
-Os dois têm que sair com zero falhas. Se o projeto não usa opencode, apagar o plugin e o teste dele em vez de deixá-los quebrados.
-
-Os dois pedem `git` instalado e a raiz do projeto gravável: as fixtures do `git grep` rodam num repositório descartável que o harness cria dentro da raiz e apaga ao sair, e sem `git` ou sem permissão de escrita ele aborta com `nao consegui montar o repositorio descartavel`. O de shell pode passar de um minuto, então rodar com timeout longo ou em segundo plano. Os dois harnesses vão sempre junto com as fixtures, porque só eles entendem o marcador `{REPO}`.
+A bateria inteira pede `git` instalado e a raiz do projeto gravável: as fixtures do `git grep` rodam num repositório descartável que o harness cria dentro da raiz e apaga ao sair, e sem `git` ou sem permissão de escrita ele aborta com `nao consegui montar o repositorio descartavel`. Os dois harnesses vão sempre junto com as fixtures, porque só eles entendem o marcador `{REPO}`.
 
 Depois resolver as lacunas, todas do passo 1:
 
@@ -570,7 +562,20 @@ Rodar os quinze, e não declarar pronto sem eles:
 4. **Review instalado:** rodar o script e conferir com `diff` que o corpo é idêntico nos dois runtimes.
 5. **No git, só o que foi escolhido:** o `git status --porcelain` só mostra `spec/`, `.claude/`, `.opencode/`, `CLAUDE.md`, `.mcp.json` ou `opencode.json` se a escolha os mandou para o git.
 6. **Doc do ambiente honesta:** ler `spec/_IAdoc/AMBIENTE-IA.md` do começo ao fim procurando o que ela afirma e não existe. Todo link relativo resolve, toda contagem confere, a seção 5 usa nomes de arquivo reais deste repositório. Um marcador `<...>` esquecido reprova.
-7. **Travas testadas:** `sh .claude/hooks/safety-net.test.sh`, `node .opencode/plugins/safety-net.test.mjs`, `node .opencode/plugins/aviso-cache.test.mjs`, `python3 .claude/hooks/aviso-lote.test.py`, `python3 .claude/hooks/aviso-delegacao.test.py`, `python3 .claude/hooks/aviso-contexto.test.py`, `python3 .claude/hooks/aviso-leitura.test.py`, `python3 .claude/hooks/aviso-plano.test.py`, `python3 .claude/hooks/aviso-consumo.test.py`, `python3 .claude/hooks/aviso-kit.test.py`, `python3 .claude/hooks/aviso-travas.test.py` e `python3 .claude/hooks/trava-pleno.test.py` e `python3 .claude/hooks/trava-escrita.test.py`, todos com zero falhas (o do `aviso-contexto` cobre também a linha do cache, com o fuso fixado), o de shell do `safety-net` com timeout longo (pode passar de um minuto). Trava que ninguém rodou não conta como instalada.
+7. **Travas testadas:** conferir se a trava está ligada e funciona nesta máquina. Os comandos rodam na raiz do projeto, levam poucos segundos e servem aos dois assistentes, porque o hook do Claude Code e o plugin do OpenCode chamam o mesmo script. O texto vai pela entrada dele, e nada é executado.
+
+   ```sh
+   grep -l safety-net .claude/settings.json .opencode/plugins/safety-net.js 2>/dev/null
+   echo '{"tool_name":"Bash","tool_input":{"command":"cat conferencia-da-trava.log"}}' | bash .claude/hooks/safety-net.sh; echo "saída $?"
+   echo '{"tool_name":"Bash","tool_input":{"command":"git status"}}' | bash .claude/hooks/safety-net.sh; echo "saída $?"
+   for t in trava-pleno trava-aprovacao trava-escrita; do [ ! -f .claude/hooks/$t.test.py ] || { python3 .claude/hooks/$t.test.py >/dev/null 2>&1 && echo "$t ok" || echo "$t FALHOU"; }; done
+   ```
+
+   - O primeiro mostra o que liga a trava: tem de aparecer `.claude/settings.json` no Claude Code e `.opencode/plugins/safety-net.js` no OpenCode. No OpenCode, `opencode --version` tem de começar por 1, porque na 2.x o plugin não carrega.
+   - O segundo tem de dar `saída 2`, com o motivo `arquivo intocavel` (a trava barra a leitura de `.log`; o arquivo nem existe), e o terceiro, `saída 0`.
+   - O quarto testa as outras travas instaladas: nenhuma linha `FALHOU`.
+
+   O kit já roda a bateria inteira antes de cada versão. Havendo dúvida sobre a trava nesta máquina, rode-a aqui, em segundo plano, porque leva vários minutos: `sh .claude/hooks/safety-net.test.sh` e, no OpenCode, `node .opencode/plugins/safety-net.test.mjs`.
 8. **Backup de pé:** `./spec/_fontes/backup.sh` gera o tar, `tar -tzf` mostra a `spec/`, o arquivo de instrução e a pasta de memória, e a data entra em `estado.md`. Só se aplica onde a camada de IA não é versionada, que é o caso padrão deste kit.
 9. **Executor existe de verdade:** para cada tier nomeado na tabela de `spec/roteamento.md`, conferir que o arquivo do agente está no disco (`ls .claude/agents/ .opencode/agents/`). O `explore` do OpenCode não tem arquivo: é declarado no `opencode.json`, e se confere com `grep explore opencode.json`. Tabela que promete executor barato inexistente faz toda tarefa trivial rodar no modelo principal, e isso não gera erro nenhum: só fatura. Foi o defeito mais caro e mais invisível que este kit já produziu.
 10. **Inventário não mente:** `sh spec/_fontes/verificar-inventario.sh` sem nenhuma `FALHA`. Se o projeto não tem inventário, esta e a anterior sobre inventário não se aplicam, e o `spec-analyze` reporta `N/A` na checagem 3.
