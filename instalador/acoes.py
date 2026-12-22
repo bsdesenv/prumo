@@ -437,7 +437,8 @@ def _atualizar(a, proj):
     spec = importlib.util.spec_from_file_location("atualizar_kit", os.path.join(a["kit"], "atualizar.py"))
     modulo = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(modulo)
-    saida_antiga, captura, resultado = sys.stdout, io.StringIO(), {}
+    # o modelo do opencode é da ação modelos, que vem depois e diz o que fez
+    saida_antiga, captura, resultado = sys.stdout, io.StringIO(), {"modelos_com_quem_chama": True}
     try:
         sys.stdout = captura  # o diagnostico em texto e do atualizar; o instalar le o resultado
         codigo = modulo.main(["--aplicar", "--projeto", proj], resultado=resultado)

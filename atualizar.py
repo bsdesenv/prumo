@@ -156,10 +156,6 @@ def aplicar(proj, itens, gravado, ui_mod=None):
         if i.get("instancia"):  # a instancia volta pela acao de copia do instalar, que nao toca no que existe
             if acoes_mod.executar([copias_mod.acao_de_copia(KIT, i)], proj)["falhou"]:
                 continue
-            if i["sinal"] == "opencode":  # a peça do kit traz a lacuna do modelo, e com ela o OpenCode não começa
-                escolhas = gravado["modelos"].get("opencode") if isinstance(gravado.get("modelos"), dict) else None
-                modelos_mod.aplicar(proj, {"opencode": escolhas or modelos_mod.SEM_ESCOLHA},
-                                    so=[os.path.relpath(i["destino"], proj)])
             escritos.append(i)
         elif i["estado"] != "modo":
             copiar(i)
@@ -171,6 +167,44 @@ def aplicar(proj, itens, gravado, ui_mod=None):
         feitos += 1
     gravado.pop("adaptadas", None)  # o registro de adaptacao do modelo antigo nao vale mais
     return feitos, parados, backup, escritos
+
+
+def modelos_do_kit_json(gravado):
+    """Os modelos do opencode que o kit.json guarda, por papel; o que não é texto fica de fora."""
+    por = gravado.get("modelos")
+    por = por.get("opencode") if isinstance(por, dict) else None
+    return {p: v for p, v in por.items() if isinstance(v, str) and v} if isinstance(por, dict) else {}
+
+
+def acertar_modelos_opencode(a, proj, gravado, avisos, ui_mod):
+    """Com o marcador do kit no lugar do modelo, o OpenCode não começa: a linha sai, ou ganha o modelo do
+    kit.json, pela mesma função da etapa modelos do instalar. O que a pessoa escreveu fica."""
+    if not sinais(proj, gravado)["opencode"]:
+        return
+    com, ilegiveis = modelos_mod.lacunas_opencode(proj)
+    for rel, motivo in ilegiveis:  # o arquivo é de quem usa: avisa, e não segura a saída
+        imprimir_detalhe("  modelo    ", f"{rel}: {motivo}; o modelo dele não foi conferido", ui_mod)
+    if not com:
+        return
+    escolhas = modelos_do_kit_json(gravado)
+    if not a.aplicar:
+        papeis = modelos_mod.AGENTES_POR_PAPEL["opencode"]
+        for rel in com:
+            usados = [papeis[rel]] if rel in papeis else ["principal", "leve"]  # sem papel, é o opencode.json
+            faz = "grava o modelo do kit.json" if any(p in escolhas for p in usados) else "tira a linha"
+            imprimir_detalhe("  modelo    ", f"{rel}: modelo sem preencher, e o OpenCode não começa assim "
+                                             f"(o --aplicar {faz})", ui_mod)
+            avisos.append(f"{rel}: modelo sem preencher")
+        return
+    try:
+        feito = modelos_mod.aplicar(proj, {"opencode": escolhas or modelos_mod.SEM_ESCOLHA},
+                                    {"opencode": dict.fromkeys(escolhas, "kit.json")}, so=com)["feito"]
+    except OSError as e:
+        avisos.append(f"modelo do opencode não gravado: {acoes_mod.motivo(e)}")
+        imprimir_detalhe("  modelo    ", avisos[-1], ui_mod)
+        return
+    for linha in feito:
+        imprimir_detalhe("  modelo    ", linha, ui_mod)
 
 
 def com_lacunas(escritos):
@@ -329,14 +363,14 @@ def barrar_kit_sujo(a, resultado, ui_mod):
 
 
 def decidir_e_aplicar(a, proj, itens, parados, gravado, avisos, enfeita, ui_mod, resultado):
-    """(codigo, feitos, parados, lacunas): a escolha de cada editada e sobra e, com --aplicar, a troca; 130 se cancelado."""
+    """(codigo, feitos, parados, escritos): a escolha de cada editada e sobra e, com --aplicar, a troca; 130 se cancelado."""
     escolhiveis = {nome(proj, i["destino"]) for i in itens if i["estado"] in ("editada", "sobra")}
     for dado in a.trocar:
         if nome(proj, os.path.normpath(os.path.join(proj, os.path.expanduser(dado)))) not in escolhiveis \
                 and next(iter(citadas(proj, [dado]))) not in escolhiveis:
             avisos.append(f"--trocar {dado}: não é peça editada nem sobra do kit neste projeto")
             imprimir_detalhe("  erro      ", avisos[-1], ui_mod)
-    lacunas = []
+    escritos = []
     feitos = 0
     if a.aplicar:
         try:
@@ -348,13 +382,12 @@ def decidir_e_aplicar(a, proj, itens, parados, gravado, avisos, enfeita, ui_mod,
             else:
                 print("\natualizar: cancelado nas perguntas; nada foi trocado", file=sys.stderr)
             resultado.update(codigo=130, motivo="cancelado nas perguntas")
-            return 130, feitos, parados, lacunas
+            return 130, feitos, parados, escritos
         feitos, parados, _, escritos = aplicar(proj, itens, gravado, ui_mod)
-        lacunas = com_lacunas(escritos)
         resultado["aplicadas"] = feitos
         if not (enfeita and ui_mod is not None):  # no fio, o diagnóstico já conta as aplicadas
             imprimir_detalhe("  aplicado: ", f"{feitos} peca(s)", ui_mod)
-    return None, feitos, parados, lacunas
+    return None, feitos, parados, escritos
 
 
 def relatar_estados(a, proj, itens, parados, feitos, enfeita, ui_mod):
@@ -491,9 +524,11 @@ def gravar_kit_json(a, arq_versao, versao, gravado, antes, pendente, enfeita, ui
         gravacao.gravar_texto(arq_versao, json.dumps(gravado, indent=1, ensure_ascii=False) + "\n")
 
 
-def fechar_relatorio(a, proj, itens, pendente, avisos, lacunas, feitos, enfeita, ui_mod, resultado):
+def fechar_relatorio(a, proj, itens, pendente, avisos, escritos, feitos, enfeita, ui_mod, resultado):
     """O que so a IA faz, o fim do fio e o resultado para quem chama no mesmo processo; devolve o codigo."""
-    # O que so a IA faz (a lacuna da peca trocada ou que voltou): o fim diz o que colar
+    # O que so a IA faz (a lacuna da peca trocada ou que voltou): o fim diz o que colar. Lidas so agora, depois
+    # do modelo do opencode: a lacuna que o atualizar acertou nao e trabalho de ninguem
+    lacunas = com_lacunas(escritos)
     de_peca = [i for i in lacunas if not i.get("instancia")]
     de_volta = [i for i in lacunas if i.get("instancia")]
     trabalho = (["%d peça(s) trocada(s) têm lacunas para a IA preencher" % len(de_peca)] if de_peca else []) + (
@@ -518,9 +553,11 @@ def fechar_relatorio(a, proj, itens, pendente, avisos, lacunas, feitos, enfeita,
 def main(argv=None, resultado=None):
     """argv como o da linha de comando (None: sys.argv). Quem chama no mesmo processo, como o
     instalar, passa um dict em resultado, e o main o preenche com o que a saida diz em texto:
-    {"codigo", "aplicadas", "pendentes": [{"estado", "caminho"}], "avisos": [str], "motivo"}."""
+    {"codigo", "aplicadas", "pendentes": [{"estado", "caminho"}], "avisos": [str], "motivo"}.
+    Com "modelos_com_quem_chama" no dict, o modelo do opencode fica para a etapa modelos de quem chama."""
     if resultado is None:
         resultado = {}
+    modelos_depois = resultado.pop("modelos_com_quem_chama", False)
     resultado.update(codigo=1, aplicadas=0, pendentes=[], avisos=[], motivo=None)
     a = ler_argumentos(argv)
     proj = os.path.realpath(a.projeto)
@@ -536,16 +573,18 @@ def main(argv=None, resultado=None):
     if codigo:
         return codigo
     pendente, avisos = [], []
-    codigo, feitos, parados, lacunas = decidir_e_aplicar(a, proj, itens, parados, gravado, avisos,
-                                                         enfeita, ui_mod, resultado)
+    codigo, feitos, parados, escritos = decidir_e_aplicar(a, proj, itens, parados, gravado, avisos,
+                                                          enfeita, ui_mod, resultado)
     if codigo:
         return codigo
     relatar_estados(a, proj, itens, parados, feitos, enfeita, ui_mod)
     ajustar_pecas(a, proj, itens, gravado, pendente, avisos, ui_mod)
     regravar_ambiente(proj, gravado, a.aplicar, avisos, ui_mod)  # o sobreposto ligado, só com --aplicar
     conferir_ambiente(a, proj, gravado, avisos, ui_mod)
+    if not modelos_depois:
+        acertar_modelos_opencode(a, proj, gravado, avisos, ui_mod)
     gravar_kit_json(a, arq_versao, versao, gravado, antes, pendente, enfeita, ui_mod)
-    return fechar_relatorio(a, proj, itens, pendente, avisos, lacunas, feitos, enfeita, ui_mod,
+    return fechar_relatorio(a, proj, itens, pendente, avisos, escritos, feitos, enfeita, ui_mod,
                             resultado)
 
 
