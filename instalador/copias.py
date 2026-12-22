@@ -45,15 +45,16 @@ def _requer_vale(p, valor):
     return not req or any(valor.get("opcionais." + k) is not False for k in req)
 
 
-def _arquivos(origem):
-    """Quantos arquivos a origem dá: pasta abre em arquivos, sem __pycache__, como no atualizar.py."""
+def _arquivos(origem, destino):
+    """Os destinos dos arquivos que a origem dá: o próprio ou, se é pasta, um por arquivo dela, sem
+    __pycache__, como no atualizar.py."""
     if not os.path.isdir(origem):
-        return 1
-    total = 0
-    for _, dirs, arqs in os.walk(origem):
+        return [destino]
+    saida = []
+    for base, dirs, arqs in os.walk(origem):
         dirs[:] = [d for d in dirs if d != "__pycache__"]
-        total += len(arqs)
-    return total
+        saida += [os.path.join(destino, os.path.relpath(os.path.join(base, a), origem)) for a in arqs]
+    return saida
 
 
 def planejar(ctx):
@@ -71,7 +72,7 @@ def planejar(ctx):
         acoes.append(acao_de_copia(ctx["kit"], i))
 
     # a peca so sai com o opcional False: None e True entram, como no atualizar.py
-    previstas, arquivos, contagens = [], 0, {}
+    previstas, arquivos, faltam = [], 0, {}
     for p in manifesto["pecas"]:
         if not _vale(p["sinal"], runtimes):
             continue
@@ -83,11 +84,12 @@ def planejar(ctx):
         if destino.startswith("$MEM/"):  # a memoria do Claude Code fica fora do projeto
             destino = ctx["mem"] + "/" + destino[len("$MEM/"):]
         previstas.append(destino)
-        contagens[destino] = _arquivos(os.path.join(ctx["kit"], p["origem"]))
-        arquivos += contagens[destino]
+        dentro = _arquivos(os.path.join(ctx["kit"], p["origem"]), os.path.join(ctx["proj"], destino))
+        faltam[destino] = sum(1 for d in dentro if not os.path.lexists(d))
+        arquivos += len(dentro)
 
-    # arquivos: a mesma unidade do resumo, que conta o que o atualizar aplicou arquivo por arquivo; a
-    # peça que é pasta conta os arquivos dela, e contagens diz quantos por peça
+    # arquivos: a mesma unidade do fim, que conta o que o atualizar aplicou arquivo por arquivo (a peça
+    # que é pasta conta os arquivos dela); faltam diz, por peça, quantos ainda não existem no projeto
     acoes.append({"tipo": "atualizar", "kit": ctx["kit"], "previstas": previstas, "arquivos": arquivos,
-                  "contagens": contagens})
+                  "faltam": faltam})
     return acoes

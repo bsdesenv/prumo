@@ -89,7 +89,7 @@ que o histórico não conhece. O kit é soberano nas peças dele: o Passo 3 troc
 segunda só com o sim de quem atualiza. Cada estado tem roteiro em `npx @bsdesenv/prumo@1.6.2 problemas` (a lista inteira está em
 `PROBLEMAS.md`).
 
-As **instâncias que faltam** (entraram no kit depois da instalação, ou alguém as apagou) não têm lista aqui: o `atualizar.py` as lê do `maquina.json`, acusa cada uma como `falta`, com o motivo, e o `--aplicar` do Passo 3 as traz de volta e imprime `voltou`. Só conta a que a instalação traria para as escolhas deste projeto: o agente que ele usa e o opcional ligado. Leia essas linhas; não refaça a conferência à mão. O executor que falta é o que mais custa (`PROMETIDO E INEXISTENTE`, abaixo).
+As **instâncias que faltam** (entraram no kit depois da instalação, ou alguém as apagou) não têm lista aqui: o `atualizar.py` as lê do `maquina.json`, acusa cada uma como `falta`, com o motivo, e o `--aplicar` do Passo 3 as põe no projeto e imprime `voltou`. Só conta a que a instalação traria para as escolhas deste projeto: o agente que ele usa e o opcional ligado. Leia essas linhas; não refaça a conferência à mão. O executor que falta é o que mais custa (`PROMETIDO E INEXISTENTE`, abaixo).
 
 O que o `atualizar.py` não vê é o **conteúdo** das instâncias que existem. Estas conferências ficam:
 

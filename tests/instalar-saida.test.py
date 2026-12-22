@@ -339,7 +339,7 @@ GABARITO = {
             "  \u001b[2m│\u001b[0m  modelos   Claude Code: sessão: decidir depois · sonnet no pleno · haiku no leve\r",
             "  \u001b[2m│\u001b[0m  git       configuração da IA no git · spec/ e docs/: decidir depois · trava desligada\r",
             "  \u001b[2m│\u001b[0m\r",
-            "  \u001b[2m│\u001b[0m  \u001b[2mvai escrever  \u001b[0m3 arquivos no projeto\r",
+            "  \u001b[2m│\u001b[0m  \u001b[2mvai escrever  \u001b[0m1 arquivo no projeto\r",
             "  \u001b[2m│\u001b[0m                \u001b[2mnada do que já existe é sobrescrito\u001b[0m\r",
             "  \u001b[2m│\u001b[0m\r",
             "  \u001b[33m◆\u001b[0m  \u001b[1mInstalando\u001b[0m\r",
@@ -797,6 +797,54 @@ def caso_resumo_do_recomendado():
                  "Quer trocar" not in texto(I.resumo_escolhas(resposta("flag", trava=False))))
 
 
+def caso_resumo_conta_o_que_falta():
+    """O resumo e a lista dos arquivos contam só o que ainda não existe no projeto."""
+    sys.path.insert(0, ORIGEM)
+    from instalador import copias
+    from instalador.tela import instalacao as I
+
+    def texto(linhas):
+        return " ".join(re.sub(r"\x1b\[[0-9;]*m|[|│]", " ", "\n".join(linhas)).split())
+
+    def escrever(*partes):
+        caminho = os.path.join(*partes)
+        os.makedirs(os.path.dirname(caminho), exist_ok=True)
+        with open(caminho, "w", encoding="utf-8") as f:
+            f.write("x\n")
+
+    with tempfile.TemporaryDirectory() as base:
+        kit, proj = os.path.join(base, "kit"), os.path.join(base, "proj")
+        os.makedirs(proj)
+        for nome in ("instancia.md", "peca.md", "pasta/um.md", "pasta/dois.md"):
+            escrever(kit, nome)
+        manifesto = {"pastas": [], "instancias": [{"origem": "instancia.md", "destino": "instancia.md",
+                                                   "sinal": "spec", "executavel": False}],
+                     "pecas": [{"origem": "peca.md", "destino": "peca.md", "sinal": "spec"},
+                               {"origem": "pasta", "destino": "spec/pasta", "sinal": "spec"}]}
+        r = {"valor": {"runtimes": ["claude"]}, "origem": {"runtimes": "flag"}}
+
+        def plano():
+            ctx = {"kit": kit, "proj": proj, "manifesto": manifesto, "respostas": r, "mem": os.path.join(base, "mem")}
+            return copias.planejar(ctx) + [{"tipo": "kitjson", "dados": {"runtimes": ["claude"]}}]
+
+        def resumo():
+            return texto(I.resumo_tela(r, plano(), proj, {}, None, False))
+
+        conferir("projeto novo: o resumo conta todos os arquivos", "vai escrever 5 arquivos no projeto" in resumo())
+        for nome in ("instancia.md", "spec/pasta/um.md", "spec/_fontes/kit.json"):
+            escrever(proj, nome)
+        conferir("com parte no lugar, o resumo conta só o que falta", "vai escrever 2 arquivos no projeto" in resumo())
+        lista = texto(I.arquivos_agrupados(plano(), proj, completo=True))
+        conferir("a lista dos arquivos também só traz o que falta",
+                 "peca.md" in lista and "spec/pasta" in lista and "instancia.md" not in lista
+                 and "kit.json" not in lista)
+        for nome in ("peca.md", "spec/pasta/dois.md"):
+            escrever(proj, nome)
+        cheio = resumo()
+        conferir("com nada a criar, o resumo diz que não há nada novo no projeto",
+                 "vai escrever nada novo no projeto" in cheio and "0 arquivo" not in cheio)
+
+
 def main():
     saidas = coletar()
     if "--mostrar" in sys.argv:
@@ -828,6 +876,7 @@ def main():
     conferir("--simular no terminal: o grupo da pessoa diz para você",
              "para o agente:" in terminal and "para você:" in terminal and "para o dev" not in terminal)
     caso_terminal_fechado()
+    caso_resumo_conta_o_que_falta()
     caso_resumo_do_recomendado()
     print("\n%d provas, %d falhas" % (len(RESULTADOS), len(FALHAS)))
     return 1 if FALHAS else 0

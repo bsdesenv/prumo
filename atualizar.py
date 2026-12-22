@@ -178,14 +178,15 @@ def modelos_do_kit_json(gravado):
 
 def acertar_modelos_opencode(a, proj, gravado, avisos, ui_mod):
     """Com o marcador do kit no lugar do modelo, o OpenCode não começa: a linha sai, ou ganha o modelo do
-    kit.json, pela mesma função da etapa modelos do instalar. O que a pessoa escreveu fica."""
+    kit.json, pela mesma função da etapa modelos do instalar. O que a pessoa escreveu fica. Devolve
+    quantos avisos saíram que não seguram a saída."""
     if not sinais(proj, gravado)["opencode"]:
-        return
+        return 0
     com, ilegiveis = modelos_mod.lacunas_opencode(proj)
     for rel, motivo in ilegiveis:  # o arquivo é de quem usa: avisa, e não segura a saída
         imprimir_detalhe("  modelo    ", f"{rel}: {motivo}; o modelo dele não foi conferido", ui_mod)
     if not com:
-        return
+        return len(ilegiveis)
     escolhas = modelos_do_kit_json(gravado)
     if not a.aplicar:
         papeis = modelos_mod.AGENTES_POR_PAPEL["opencode"]
@@ -195,16 +196,17 @@ def acertar_modelos_opencode(a, proj, gravado, avisos, ui_mod):
             imprimir_detalhe("  modelo    ", f"{rel}: modelo sem preencher, e o OpenCode não começa assim "
                                              f"(o --aplicar {faz})", ui_mod)
             avisos.append(f"{rel}: modelo sem preencher")
-        return
+        return len(ilegiveis)
     try:
         feito = modelos_mod.aplicar(proj, {"opencode": escolhas or modelos_mod.SEM_ESCOLHA},
                                     {"opencode": dict.fromkeys(escolhas, "kit.json")}, so=com)["feito"]
     except OSError as e:
         avisos.append(f"modelo do opencode não gravado: {acoes_mod.motivo(e)}")
         imprimir_detalhe("  modelo    ", avisos[-1], ui_mod)
-        return
+        return len(ilegiveis)
     for linha in feito:
         imprimir_detalhe("  modelo    ", linha, ui_mod)
+    return len(ilegiveis)
 
 
 def com_lacunas(escritos):
@@ -416,7 +418,7 @@ def relatar_estados(a, proj, itens, parados, feitos, enfeita, ui_mod):
                     nota = "  (as listas do projeto viram git.naoversionar, git.liberar e git.versionar_apesar " \
                            "no kit.json; a cópia do kit entra)"
                 elif i.get("instancia"):
-                    nota = f"  ({i['porque']}; o --aplicar o traz de volta)"
+                    nota = f"  ({i['porque']}; o --aplicar o põe)"
                 elif i["grupo"] in parados:
                     nota = f"  (espera o grupo {i['grupo']})"
                 if enfeita and ui_mod is not None:
@@ -483,7 +485,8 @@ def ajustar_pecas(a, proj, itens, gravado, pendente, avisos, ui_mod):
 
 
 def conferir_ambiente(a, proj, gravado, avisos, ui_mod):
-    """OpenCode 2.x, atribuicao e as lacunas aposentadas."""
+    """OpenCode 2.x, atribuicao e as lacunas aposentadas. Devolve quantas linhas destas saíram: não seguram
+    a saída, e o fim as conta."""
     v2 = opencode_2(sinais(proj, gravado))
     if v2:
         imprimir_detalhe("  ambiente  ", aviso_opencode_2(v2), ui_mod)
@@ -494,8 +497,10 @@ def conferir_ambiente(a, proj, gravado, avisos, ui_mod):
                          ui_mod)
         if atr != "aplicada":
             avisos.append(atr)
-    for p in pendencias_mod.lacunas_aposentadas(fonte.ler_manifesto(fonte.KIT), proj):
+    velhas = pendencias_mod.lacunas_aposentadas(fonte.ler_manifesto(fonte.KIT), proj)
+    for p in velhas:
         imprimir_detalhe(f"  {p['rotulo']:<8}  ", p["texto"], ui_mod)  # o arquivo é do dev: o kit não o mexe
+    return len(velhas)
 
 
 def gravar_kit_json(a, arq_versao, versao, gravado, antes, pendente, enfeita, ui_mod):
@@ -524,7 +529,7 @@ def gravar_kit_json(a, arq_versao, versao, gravado, antes, pendente, enfeita, ui
         gravacao.gravar_texto(arq_versao, json.dumps(gravado, indent=1, ensure_ascii=False) + "\n")
 
 
-def fechar_relatorio(a, proj, itens, pendente, avisos, escritos, feitos, enfeita, ui_mod, resultado):
+def fechar_relatorio(a, proj, itens, pendente, avisos, escritos, feitos, notas, enfeita, ui_mod, resultado):
     """O que so a IA faz, o fim do fio e o resultado para quem chama no mesmo processo; devolve o codigo."""
     # O que so a IA faz (a lacuna da peca trocada ou que voltou): o fim diz o que colar. Lidas so agora, depois
     # do modelo do opencode: a lacuna que o atualizar acertou nao e trabalho de ninguem
@@ -540,7 +545,7 @@ def fechar_relatorio(a, proj, itens, pendente, avisos, escritos, feitos, enfeita
             [ui_mod.plural(len(de_volta), "arquivo que voltou tem", "arquivos que voltaram têm")
              + " lacunas para a IA preencher"] if de_volta else [])
         imprimir_final_tty(ui_mod, itens, pendente, avisos, feitos if a.aplicar else 0, a.aplicar,
-                           trabalho=trabalho_tty, frase=frase)
+                           trabalho=trabalho_tty, frase=frase, notas=notas)
     elif trabalho:
         print("Próximo passo — %s; cole no agente:" % " e ".join(trabalho))
         print("  " + frase)
@@ -580,11 +585,11 @@ def main(argv=None, resultado=None):
     relatar_estados(a, proj, itens, parados, feitos, enfeita, ui_mod)
     ajustar_pecas(a, proj, itens, gravado, pendente, avisos, ui_mod)
     regravar_ambiente(proj, gravado, a.aplicar, avisos, ui_mod)  # o sobreposto ligado, só com --aplicar
-    conferir_ambiente(a, proj, gravado, avisos, ui_mod)
+    notas = conferir_ambiente(a, proj, gravado, avisos, ui_mod)
     if not modelos_depois:
-        acertar_modelos_opencode(a, proj, gravado, avisos, ui_mod)
+        notas += acertar_modelos_opencode(a, proj, gravado, avisos, ui_mod)
     gravar_kit_json(a, arq_versao, versao, gravado, antes, pendente, enfeita, ui_mod)
-    return fechar_relatorio(a, proj, itens, pendente, avisos, escritos, feitos, enfeita, ui_mod,
+    return fechar_relatorio(a, proj, itens, pendente, avisos, escritos, feitos, notas, enfeita, ui_mod,
                             resultado)
 
 
