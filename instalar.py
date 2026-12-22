@@ -609,7 +609,7 @@ def _simular(acoes, motor, ctx, proj, kit, tela):
         return 0
     imprimir_plano(acoes, motor, proj)
     mostrar_pendencias(pendencias_do_estado(ctx, acoes, motor))
-    frase(kit)
+    frase(proj, kit)
     return 0
 
 
@@ -743,7 +743,7 @@ def _executar_tela(a, acoes, motor, ctx, proj, kit, interativo):
     if interativo:  # com pessoa para responder, o fim oferece abrir o assistente
         abrir.encerrar(*fim_de, proj, lambda: _conferir_de_novo(ctx, acoes, motor, do_atualizar))
     else:
-        imprimir_fim(*fim_de, True, True)
+        imprimir_fim(*fim_de, True, True, proj)
     return 0
 
 
@@ -788,7 +788,7 @@ def _executar(a, acoes, motor, ctx, proj, kit, tela=False, interativo=False):
         pendencias.extend(pendencias_do_atualizar(atualizar))
     valor = ctx["respostas"]["valor"]
     imprimir_fim(resultado, pendencias, kit, valor.get("runtimes"), 0.0, valor.get("destinos") or {},
-                 _host_do_ambiente(proj, valor.get("destinos") or {}), False, not a.pelo_atualizar)
+                 _host_do_ambiente(proj, valor.get("destinos") or {}), False, not a.pelo_atualizar, proj)
     return 0
 
 

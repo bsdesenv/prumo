@@ -166,6 +166,9 @@ PECAS = [
          grupo="safety-net", core=True, trava=True, exe=True, textos=v("trava\n")),
     dict(origem="pecas/claude/hooks/safety-net.test.sh", destino=".claude/hooks/safety-net.test.sh", sinal="runtime",
          grupo="safety-net", core=True, textos=v("teste da trava\n")),
+    # a skill do prumo, como no kit de verdade: sem ela no projeto a frase para o assistente não sai
+    dict(origem="pecas/spec/prumo/SKILL.md", destino=".claude/skills/prumo/SKILL.md", sinal="runtime",
+         grupo="prumo", core=True, textos=v("skill\n")),
 ]
 # O atualizar passou a trazer toda instancia que falta, e a base de 9c3af29 so trazia a de
 # sinal runtime, com outro texto: as de runtime sairam do kit falso (sao provadas em tests/atualizar.test.py e em
@@ -252,10 +255,14 @@ def copiar_kit(modelo, destino, atualizar):
 MASCARA = ("o caminho do kit, do projeto e do HOME de cada lado", "o valor de versao no kit.json",
            "o valor de atualizado_em no kit.json", "a hora no nome do backup",
            "o que a linha escolhas acrescenta quando ha opcional desligado", "a frase para o assistente",
-           "a frase do cancelamento", "a conta das peças trocadas, chave nova do resultado")
+           "a frase do cancelamento", "a conta das peças trocadas, chave nova do resultado",
+           "sem a skill do prumo no projeto, o pedido para instalar no lugar da frase")
 DESLIGADOS = re.compile(r" · desligados [a-z-]+(?:, [a-z-]+)*|\. Para ligar um dos desligados: .*")
 # A frase nova (curta, pelo clone ou completa) e a da base; o texto de cada uma se prova em atualizar.test.py.
 FRASE = re.compile(r'[Cc]ontinue a atualização(?:(?: do prumo| do ambiente de IA|\. O kit está em )[^\r\n\x1b\\"]*)?')
+# A frase só sai com a skill no projeto: com os runtimes vazios ela fica fora, e pelo pacote o atual pede o instalar.
+SEM_SKILL = re.compile(r"\.\n  Antes de o assistente continuar, instale o prumo\. "
+                       r"Rode na pasta do projeto: npx @bsdesenv/prumo@[\w.-]+ instalar")
 HORA_DO_BACKUP = re.compile(r"(prumo-atualizacao-[A-Za-z0-9-]+-)\d{8}-\d{6}(\.tgz)")
 # A frase do cancelamento mudou: o instalar chamado pelo atualizar pode ter gravado antes do Ctrl-C.
 CANCELADO = re.compile(r"cancelado(?: nas perguntas; nada foi trocado|; rodar de novo faz só o que falta)")
@@ -272,6 +279,7 @@ def mascarar(texto, lado, arquivo=None):
         texto = texto.replace(caminho, marca)
     texto = FRASE.sub("<FRASE>", DESLIGADOS.sub("", HORA_DO_BACKUP.sub(r"\1<HORA>\2", texto)))
     texto = TROCADAS.sub("", CANCELADO.sub("<CANCELADO>", texto))
+    texto = SEM_SKILL.sub("; cole no agente:\n  <FRASE>", texto)
     if arquivo == "kit.json":
         texto = CAMPO_DO_KIT_JSON.sub(r'\1"<MASCARADO>"', texto)
     return texto
@@ -1089,7 +1097,7 @@ def mascara():
     texto_a = modelo % (a["kit"], a["proj"], a["home"], "20261204-101500", "-x-v-proj")
     texto_b = modelo % (b["kit"], b["proj"], b["home"], "20261204-102233", "-x-a-proj")
     kit_json = '{"versao": "%s", "atualizado_em": "%s", "porta": "clone"}'
-    conferir("mascara: so tem os oito itens da lista fechada (o quinto entrou com a instancia, o sexto com a frase curta, o setimo com a do cancelamento, o oitavo com a conta das trocadas)", len(MASCARA) == 8)
+    conferir("mascara: so tem os nove itens da lista fechada (o quinto entrou com a instancia, o sexto com a frase curta, o setimo com a do cancelamento, o oitavo com a conta das trocadas, o nono com o pedido para instalar)", len(MASCARA) == 9)
     conferir("mascara: o caminho do kit, do projeto e do HOME, a memoria em slug e a hora do backup nao contam",
              mascarar(texto_a, a) == mascarar(texto_b, b))
     conferir("mascara: o versao e o atualizado_em do kit.json nao contam",

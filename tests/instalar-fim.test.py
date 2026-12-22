@@ -8,10 +8,13 @@ rodapé de uma linha, o fim sem a frase (quando o atualizar chama o instalar) e 
 25 palavras, nenhum termo da lista fora de parênteses e de comando). Cada item tirado do fim, na mutação,
 reprova a conferência. Sai 1 se algo falhou.
 """
+import importlib.util
 import io
 import json
 import os
 import re
+import select
+import subprocess
 import sys
 import tempfile
 from contextlib import redirect_stdout
@@ -20,7 +23,7 @@ ORIGEM = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 sys.path.insert(0, ORIGEM)
 from instalador import destinos as D  # noqa: E402
 from instalador import problemas, ui  # noqa: E402
-from instalador.tela import fim  # noqa: E402
+from instalador.tela import abrir, fim  # noqa: E402
 
 falhas = []
 total = [0]
@@ -76,13 +79,18 @@ KIT = tempfile.mkdtemp()
 with open(os.path.join(KIT, "LICENSE"), "w", encoding="utf-8") as f:
     f.write("MIT License\n\nCopyright (c) 2026 Fulana de Tal\n")
 
+# O projeto instalado, com a instrução do prumo: é a que faz a frase sair (os casos sem ela vêm no fim).
+PROJ = tempfile.mkdtemp()
+os.makedirs(os.path.dirname(os.path.join(PROJ, fim.SKILL)))
+open(os.path.join(PROJ, fim.SKILL), "w").close()
+
 
 def imprimir(resultado=RESULTADO, pendencias=(), runtimes="ambos", destinos=SEM_APARTE, remoto=None, tela=False,
              com_frase=True, segundos=0.8):
     saida = io.StringIO()
     with redirect_stdout(saida):
         fim.imprimir_fim(resultado, list(pendencias), KIT, RUNTIMES[runtimes], segundos, destinos, remoto, tela,
-                         com_frase)
+                         com_frase, PROJ)
     return saida.getvalue()
 
 
@@ -166,7 +174,7 @@ colorida = Terminal()
 real = sys.stdout
 sys.stdout = colorida
 try:
-    fim.imprimir_fim(RESULTADO, DO_AGENTE + DO_DEV, KIT, RUNTIMES["ambos"], 0.8, APARTE, None, True, True)
+    fim.imprimir_fim(RESULTADO, DO_AGENTE + DO_DEV, KIT, RUNTIMES["ambos"], 0.8, APARTE, None, True, True, PROJ)
 finally:
     sys.stdout = real
     for k, v in antes.items():
@@ -297,7 +305,7 @@ conferir("a frase sai no fim, colável: em linha própria e inteira",
          L[-2] == fim.texto_frase(KIT) and L[-3].startswith("Abra "))
 saida = io.StringIO()
 with redirect_stdout(saida):
-    fim.frase("/kit")
+    fim.frase(PROJ, "/kit")
 conferir("a frase em destaque do --simular mora no fim.py, com o texto de antes",
          saida.getvalue() == "Próximo passo — cole no agente:\n  " + fim.texto_frase("/kit") + "\n")
 
@@ -317,8 +325,127 @@ conferir("o rodapé é uma linha: a página do pacote, MIT e o titular do LICENS
          and TELA.count(ui.PAGINA) == 1)
 sem_licenca = io.StringIO()
 with redirect_stdout(sem_licenca):
-    fim.imprimir_fim(RESULTADO, [], tempfile.mkdtemp(), ["claude"], 1, SEM_APARTE, None, False, True)
+    fim.imprimir_fim(RESULTADO, [], tempfile.mkdtemp(), ["claude"], 1, SEM_APARTE, None, False, True, PROJ)
 conferir("sem LICENSE, o titular é prumo", sem_licenca.getvalue().rstrip("\n").endswith(ui.PAGINA + " · MIT · prumo"))
+
+# --- sem a instrução do prumo no projeto a frase não sai ------------------------------------------------
+SEM_KIT = "Antes de o assistente continuar, instale o prumo. Rode na pasta do projeto: " + NPX + " instalar"
+SEM_SKILL_PROJ = tempfile.mkdtemp()
+
+
+def corrido(texto):
+    """O texto em uma linha, sem a cor nem o fio: o que se lê, onde quer que a tela quebre."""
+    return " ".join(re.sub(r"\x1b\[[0-9;?]*[a-zA-Z]|[│◇]", " ", texto).split())
+
+
+def sem_a_frase(texto):
+    return SEM_KIT in corrido(texto) and not re.search(r"[Cc]ontinue a (instalação|atualização)", texto)
+
+
+def capturado(funcao, *args):
+    saida = io.StringIO()
+    with redirect_stdout(saida):
+        funcao(*args)
+    return saida.getvalue()
+
+
+conferir("sem a skill, a frase do --simular em pipe vira uma linha só com o comando",
+         capturado(fim.frase, SEM_SKILL_PROJ, "/kit") == "  " + SEM_KIT + "\n")
+NO_TERMINAL = capturado(fim.imprimir_passagem, *fim.passagem(SEM_SKILL_PROJ, "cole:", "/kit", True, completa=True))
+conferir("sem a skill, no terminal o comando sai na linha dele, e nenhuma linha passa de 80 colunas",
+         linhas_de(NO_TERMINAL)[-1].strip() == NPX + " instalar" and sem_a_frase(NO_TERMINAL)
+         and all(len(l) <= 80 for l in linhas_de(NO_TERMINAL)))
+try:
+    problemas.CLONE = True
+    do_clone = fim.passagem(SEM_SKILL_PROJ, "cole:", "/kit", False)
+finally:
+    problemas.CLONE = False
+conferir("pelo clone, sem a skill, a frase sai com a pasta do kit",
+         do_clone == ("cole:", "continue a instalação do prumo. O kit está em /kit"))
+
+
+def sem_perguntar(*_args, **_kwargs):
+    raise AssertionError("perguntou se abre o assistente sem a skill no projeto")
+
+
+antes = (abrir.terminal.disponivel, abrir.terminal.selecionar)
+abrir.terminal.disponivel, abrir.terminal.selecionar = (lambda: True), sem_perguntar
+try:
+    SEM_PERGUNTA = capturado(abrir.encerrar, RESULTADO, DO_AGENTE, KIT, ["claude"], 1, SEM_APARTE, None,
+                             SEM_SKILL_PROJ, None)
+except AssertionError:
+    SEM_PERGUNTA = ""
+finally:
+    abrir.terminal.disponivel, abrir.terminal.selecionar = antes
+conferir("sem a skill, o fim não pergunta se abre o assistente e diz o que rodar", sem_a_frase(SEM_PERGUNTA))
+
+
+# De ponta a ponta, com o kit como o npm o entrega (sem .git): é nele que a frase não leva a pasta do kit.
+def novo(base, nome):
+    p = os.path.join(base, nome)
+    os.makedirs(p)
+    return p
+
+
+def no_projeto(kit, script, proj, *args, tty=False, com_assistente=True):
+    env = dict(os.environ, HOME=os.path.dirname(proj), TERM="xterm", COLUMNS="80")
+    env["PRUMO_CLAUDE"] = env["PRUMO_OPENCODE"] = sys.executable if com_assistente else "/nao/existe"
+    cmd = [sys.executable, os.path.join(kit, script), "--projeto", proj, *args]
+    if not tty:
+        return subprocess.run(cmd, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True).stdout
+    mestre, escravo = os.openpty()
+    proc = subprocess.Popen(cmd, env=env, stdin=escravo, stdout=escravo, stderr=escravo, start_new_session=True)
+    os.close(escravo)
+    lido = bytearray()
+    while select.select([mestre], [], [], 60)[0]:
+        try:
+            parte = os.read(mestre, 4096)
+        except OSError:
+            break
+        if not parte:
+            break
+        lido += parte
+    proc.wait(timeout=60)
+    os.close(mestre)
+    return lido.decode("utf-8", "replace").replace("\r", "")
+
+
+SIMULAR = ("--runtimes", "claude", "--ignorar", "nao", "--trava", "nao", "--simular")
+ETAPAS = (("ignorar", ("--etapa", "ignorar", "--ignorar", "maquina", "--runtimes", "claude")),
+          ("trava", ("--etapa", "trava", "--trava", "sim", "--runtimes", "claude", "--sem-perguntas")))
+spec_demos = importlib.util.spec_from_file_location("demos",
+                                                    os.path.join(ORIGEM, "manutencao", "gerar-demonstracoes.py"))
+demos = importlib.util.module_from_spec(spec_demos)
+spec_demos.loader.exec_module(demos)
+with tempfile.TemporaryDirectory() as base:
+    npm = demos.kit_do_npm(os.path.join(base, "kit"))
+    p_novo = novo(base, "novo")
+    for tty in (False, True):
+        for com in (True, False):
+            t = no_projeto(npm, "instalar.py", p_novo, *SIMULAR, tty=tty, com_assistente=com)
+            conferir("--simular em projeto novo (%s, %s assistente): pede o instalar, sem a frase"
+                     % ("terminal" if tty else "pipe", "com" if com else "sem"), sem_a_frase(t))
+    for nome, args in ETAPAS:
+        p = novo(base, "etapa-" + nome)
+        subprocess.run(["git", "init", "-q", p], check=True)
+        conferir("--etapa %s em projeto sem o kit: pede o instalar, sem a frase" % nome,
+                 sem_a_frase(no_projeto(npm, "instalar.py", p, *args)))
+    p_sem_agente = novo(base, "sem-agente")
+    os.makedirs(os.path.join(p_sem_agente, "spec", "_fontes"))
+    with open(os.path.join(p_sem_agente, "spec", "_fontes", "kit.json"), "w", encoding="utf-8") as f:
+        f.write("{}\n")
+    t = no_projeto(npm, "atualizar.py", p_sem_agente, "--aplicar")
+    conferir("atualizar --aplicar sem runtimes e sem marca de assistente: pede o instalar, sem a frase",
+             "lacunas para a IA preencher" in t and sem_a_frase(t))
+    p_instalado = novo(base, "instalado")
+    no_projeto(npm, "instalar.py", p_instalado, "--runtimes", "claude", "--recomendado", "--sem-perguntas")
+    t = no_projeto(npm, "instalar.py", p_instalado, *SIMULAR)
+    conferir("--simular em projeto instalado continua com a frase",
+             os.path.isfile(os.path.join(p_instalado, fim.SKILL)) and "\n  continue a instalação do prumo\n" in t)
+with open(os.path.join(ORIGEM, "COMO-REPLICAR.md"), encoding="utf-8") as f:
+    CITADAS = re.findall(r'"(Continue a [^"]*)"', f.read())
+conferir("o COMO-REPLICAR.md cita a frase completa exatamente como o texto_frase a escreve",
+         CITADAS == [fim.texto_frase("/kit", "instalação", True)])
 
 # --- a linguagem ----------------------------------------------------------------------------------------
 TUDO = "\n".join([TODOS, COM_SERVIDOR, SEM_PASSO, CLAUDE, OPEN, SEM_FRASE])

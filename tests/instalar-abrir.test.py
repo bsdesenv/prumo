@@ -556,8 +556,10 @@ def sem_pessoa():
     for flags in (["--recomendado"], ["--sem-perguntas"], ["--simular"]):
         c = Caso()
         t = c.rodar("claude", *flags)
-        conferir("%s no terminal: nada pergunta, nada abre, frase curta" % flags[0],
-                 sem_pergunta(c, t) and FRASE in t and "Conferindo se" not in t, t)
+        # o projeto novo do --simular ainda não tem a skill: no lugar da frase sai o pedido para instalar
+        dito = "instale o prumo. Rode na pasta do projeto" if flags == ["--simular"] else FRASE
+        conferir("%s no terminal: nada pergunta, nada abre, frase curta ou o pedido para instalar" % flags[0],
+                 sem_pergunta(c, t) and dito in t and "Conferindo se" not in t, t)
     c = Caso()
     c.rodar("claude", "--sem-perguntas")
     with Sessao([sys.executable, os.path.join(KIT, "atualizar.py"), "--projeto", c.proj, "--aplicar"], c.env,
