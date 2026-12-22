@@ -35,8 +35,9 @@ def em_terminal():
 
 
 def cancelado_nas_perguntas(enfeita, ui_mod, resultado):
-    """Ctrl-C ou Esc numa pergunta: quem atualiza quer sair, antes de qualquer troca. Diz, e devolve 130."""
-    frase = "atualizar: cancelado nas perguntas; nada foi trocado"
+    """Ctrl-C ou Esc numa pergunta, daqui ou do instalar chamado daqui: quem atualiza quer sair, antes de o
+    atualizar trocar peça. Diz, e devolve 130."""
+    frase = "atualizar: cancelado; nenhuma peça do kit foi trocada"
     if enfeita and ui_mod is not None:
         print(ui_mod.MARGEM + ui_mod.fraco("■", sys.stderr, sys.stderr) + "  " + frase, file=sys.stderr)
     else:
@@ -55,12 +56,25 @@ def perguntar_sim_nao(texto, padrao):
     return padrao if resposta == "" else resposta.startswith("s")
 
 
+def chamar_instalar(proj, *args):
+    """Roda o instalar para aplicar uma escolha. O 130 dele (Ctrl-C ou Esc lá dentro) cancela a atualização;
+    outra falha vira uma linha, e a atualização segue. Devolve True quando ele saiu 0."""
+    feito = subprocess.run([sys.executable, os.path.join(fonte.KIT, "instalar.py"), "--projeto", proj, *args,
+                            "--pelo-atualizar"])
+    codigo = getattr(feito, "returncode", 1)
+    if codigo == 130:
+        raise KeyboardInterrupt
+    if codigo:
+        print("atualizar: o instalar saiu %d e a escolha pode não ter sido aplicada; a atualização segue" % codigo,
+              file=sys.stderr)
+    return codigo == 0
+
+
 def escolhas_na_atualizacao(proj, gravado):
     """Em terminal, a atualização oferece o que o kit trouxe de escolha nova e reabre as anteriores. Na raiz de um
     repositório, a primeira pergunta é o ambiente: se a pessoa troca, a prévia sai antes e só o sim chama o instalar
     com --ambiente. O instalar grava o kit.json, por isso quem chama relê o arquivo depois. Fora da raiz de um
     repositório (o git decide, também num worktree, em que o .git é arquivo) não há escolha de git."""
-    instalar = os.path.join(fonte.KIT, "instalar.py")
     git = _git(gravado)
     if respostas_mod.na_raiz_git(proj):
         if trocar_ambiente(proj, gravado):
@@ -68,9 +82,9 @@ def escolhas_na_atualizacao(proj, gravado):
         # com git.destinos válido, a escolha por grupo manda: a pergunta legada do versionar não sai
         if _destinos_gravados(gravado) is None and "versionar" not in git \
                 and confirmar_no_fio("Escolha nova do kit: versionar spec/ e docs/ no git. Responder agora?", True):
-            subprocess.run([sys.executable, instalar, "--projeto", proj, "--etapa", "ignorar", "--pelo-atualizar"])
+            chamar_instalar(proj, "--etapa", "ignorar")
     if confirmar_no_fio("Mudar alguma escolha anterior (agentes, módulos, ignore, versionar, trava)?", False):
-        subprocess.run([sys.executable, instalar, "--projeto", proj, "--reconfigurar", "--pelo-atualizar"])
+        chamar_instalar(proj, "--reconfigurar")
 
 
 def trocar_ambiente(proj, gravado):
@@ -88,9 +102,7 @@ def trocar_ambiente(proj, gravado):
     previa_da_troca(_rotulo_gravado(gravado) or "sem escolha gravada", antes, escolhido, proj)
     if not perguntar_sim_nao(f"Trocar o ambiente para {D.ROTULOS[escolhido]}?", False):
         return False
-    feito = subprocess.run([sys.executable, os.path.join(fonte.KIT, "instalar.py"), "--projeto", proj,
-                            "--ambiente", escolhido, "--pelo-atualizar"])
-    if getattr(feito, "returncode", 1) == 0:  # o instalar cria ou religa o sobreposto; o que sai dele é daqui
+    if chamar_instalar(proj, "--ambiente", escolhido):  # o instalar cria ou religa o sobreposto; o que sai é daqui
         sair_do_sobreposto(proj, antes, D.ATALHOS[escolhido])
     return True
 

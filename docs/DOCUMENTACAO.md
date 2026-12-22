@@ -1605,7 +1605,8 @@ quando falta a chave de um modelo escolhido. Sem `--aplicar`, sai uma linha `mod
 código é 1. O arquivo que não se lê, ou o `opencode.json` que não é JSON, vira aviso e não muda o
 código. O que não se grava fica como estava, os outros são acertados, e o código é 1.
 
-`Ctrl-C` ou `Esc` numa pergunta do `atualizar` sai 130, sem nada trocado.
+`Ctrl-C` ou `Esc` numa pergunta do `atualizar`, ou do `instalar` que ele chama, sai 130 sem trocar peça do
+kit. Outra falha desse `instalar` vira uma linha, e a atualização segue.
 
 Como o reconhecimento é pelo histórico, atualiza também o projeto que nunca gravou versão. Com o
 kit sujo em peça do manifesto, o `--aplicar`, o `--trocar` e o `--aceitar` recusam: cópia sem commit
