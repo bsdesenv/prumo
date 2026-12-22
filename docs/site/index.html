@@ -101,7 +101,7 @@ nav a:hover{color:var(--ink)}
 .dor h2{font-size:clamp(34px,4.2vw,56px);max-width:24ch}
 .frase-h{display:block}
 .numero{display:flex;align-items:center;gap:clamp(18px,2vw,28px);margin-top:clamp(36px,4vw,52px)}
-.numero>b{font-size:clamp(88px,10vw,148px);font-weight:500;letter-spacing:-.055em;line-height:.8}
+.numero>b{font-size:clamp(88px,10vw,148px);font-weight:500;letter-spacing:.02em;line-height:.8}
 .numero p{margin:0;font-size:clamp(17px,1.6vw,20px);line-height:1.35;max-width:24ch}
 .numero a{display:block;margin-top:8px;font:12.5px/1.45 "JetBrains Mono",monospace;color:var(--suave)}
 .tese{margin:clamp(32px,4vw,48px) 0 0;padding-top:22px;border-top:2px solid var(--linha);font-size:clamp(21px,2.3vw,28px);font-weight:500;letter-spacing:-.015em;line-height:1.25;text-wrap:balance}
@@ -170,7 +170,7 @@ html:not(.com-js) .painel+.painel{margin-top:40px}
 .mini .doc{transform-origin:194px 62px}
 
 .rota{list-style:none;margin:clamp(28px,3vw,40px) 0 0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));position:relative}
-.rota::before{content:"";position:absolute;left:0;right:0;top:15px;height:6px;background:var(--linha)}
+.rota::before{content:"";position:absolute;left:0;right:calc(100% / 6 - 20px);top:15px;height:6px;background:var(--linha)}
 .rota li{position:relative;padding:48px 12px 0 0}
 .rota li::before{content:"";position:absolute;top:-2px;left:0;width:40px;height:40px;border-radius:50%;background:var(--bg);border:6px solid var(--linha)}
 .rota li:last-child::before{background:linear-gradient(var(--o1),var(--o2))}
@@ -410,7 +410,7 @@ summary{font-size:17px;padding:16px 0}
           <g class="lin" style="--n:1;--x:17px;--r:1.1deg"><rect class="t1" x="66" y="319" width="112" height="21" rx="7"/><rect class="t2" x="185" y="319" width="64" height="21" rx="7"/><rect class="t1" x="256" y="319" width="150" height="21" rx="7"/></g>
           <g class="lin" style="--n:0;--x:9px;--r:0.5deg"><rect class="t2" x="66" y="357" width="92" height="21" rx="7"/><rect class="t1" x="165" y="357" width="170" height="21" rx="7"/></g>
           <g class="prumo"><g class="balanco"><rect x="62.6" y="14" width="2.8" height="392" fill="currentColor"/><circle cx="64" cy="14" r="6" fill="currentColor"/><use href="#peso" transform="translate(64 403) scale(0.09) translate(-2733.5 -265.9)"/></g></g>
-          <text class="torto" x="116" y="443">torto</text>
+          <text class="torto" x="178" y="443">torto</text>
           <g class="certo"><rect x="106" y="420" width="102" height="34" rx="6"/><text x="116" y="443">no prumo</text></g>
         </svg>
       </div>
@@ -509,7 +509,7 @@ Duas saidas:
         </article>
         <article class="bloco meio">
           <h3>Cada tarefa no modelo certo.</h3>
-          <p>O simples vai para o modelo leve, o difícil para o forte.</p>
+          <p>O simples vai para o modelo leve, o difícil para um mais forte.</p>
           <div class="ondas">
             <div class="onda"><b>etapa 1</b><div><span>o contrato dos campos <em class="medio">médio</em></span></div></div>
             <div class="onda"><b>etapa 2</b><div><span>a consulta <em>leve</em></span><span>a tela <em>leve</em></span><span>a exportação <em>leve</em></span></div></div>
