@@ -197,11 +197,10 @@ def _indice_padrao(item, opcoes):
 
 # A linha de histórico da pergunta respondida, curta: "◇  Agentes  Claude Code".
 CURTOS = {"runtimes": "Agentes", "modulos": "Extras", "versionar": "spec/ e docs/ no git",
-          "ignorar": "Configuração da IA", "trava": "Trava de commit",
-          "modelo.opencode.principal": "OpenCode, sessão", "modelo.opencode.leve": "OpenCode, leve",
-          "modelo.opencode.pleno": "OpenCode, pleno",
-          "modelo.claude.principal": "Claude, sessão", "modelo.claude.leve": "Claude, leve",
-          "modelo.claude.pleno": "Claude, pleno"}
+          "ignorar": "Configuração da IA", "trava": "Trava de commit"}
+CURTOS.update({"modelo.%s.%s" % (runtime, papel): "%s, %s" % (nome, modelos.nome_degrau(runtime, papel))
+               for runtime, nome in (("opencode", "OpenCode"), ("claude", "Claude"))
+               for papel in modelos.ESCADA[runtime]})
 
 
 def _interativa(item, entrada, saida):
@@ -227,20 +226,13 @@ def _interativa(item, entrada, saida):
 # --- O fluxo do terminal: a entrada, os modelos do Claude numa tela e o git numa tela --------------
 
 GIT = ("ignorar", "versionar", "trava")
-ESCADA_CLAUDE = ("principal", "pleno", "leve")  # a escada do Claude, de cima para baixo
-NOME_PAPEL = {"principal": "sessão", "pleno": "pleno", "leve": "leve"}
-ARTIGO_PAPEL = {"principal": "na", "pleno": "no", "leve": "no"}  # "opus na sessão", "haiku no leve"
-EXPLICA_PAPEL = {
+EXPLICA_PAPEL = {  # os três papéis do Claude Code, na tela de três linhas
     "principal": "As conversas com você: o modelo que você escolhe no /model. O prumo só anota.",
-    "pleno": "O executor de quando ainda há o que decidir no código.",
-    "leve": "O executor do que já está desenhado: editar, ler, navegar. Um modelo mais barato basta.",
+    "pleno": "Para quando ainda há o que decidir no código.",
+    "leve": "Para as tarefas simples: editar, ler e navegar. Um mais barato basta.",
 }
-ESCADA = {
-    "claude": "A tarefa sobe do leve para o pleno, e do pleno para a sessão: três modelos diferentes "
-              "mantêm os três degraus.",
-    "opencode": "No OpenCode a tarefa sobe do leve para a sessão, e da sessão para o pleno: três modelos "
-                "diferentes mantêm os três degraus.",
-}
+FRASE_ESCADA = ("A tarefa sobe do leve para o médio, e do médio para o forte: três modelos diferentes mantêm os "
+                "três degraus.")
 DEPOIS = "Fica para depois: o instalar pergunta de novo na próxima vez."
 ROTULO_EXTRA = {"custo": "custo", "rodape": "rodapé", "release": "commits"}
 
@@ -323,8 +315,8 @@ def _previa_recomendado(mods, claude, opencode, git, rec, saida):
     modelos_txt = []
     if claude:
         por = {it.get("papel"): rec.get(it["chave"]) for it in claude}
-        modelos_txt.append(" · ".join("%s %s %s" % (por[p], ARTIGO_PAPEL[p], NOME_PAPEL[p])
-                                      for p in ESCADA_CLAUDE if por.get(p)))
+        modelos_txt.append(" · ".join("%s %s" % (modelos.nome_degrau("claude", p), por[p])
+                                      for p in modelos.ESCADA["claude"] if por.get(p)))
     if opencode:
         modelos_txt.append("OpenCode: o modelo que você já usa")
     for n, txt in enumerate(modelos_txt):
@@ -357,9 +349,12 @@ def _entrada(mods, claude, opencode, git, rec, entrada, saida, pode, atual):
 
 
 def _form_claude(claude, atual, entrada, saida, pode):
-    """Os três papéis do Claude numa tela, na ordem da escada; ←→ troca o modelo de cada um."""
+    """Os três papéis do Claude numa tela, do forte ao leve; ←→ troca o modelo de cada um."""
+    def degrau(chave):
+        return modelos.nome_degrau("claude", chave.rsplit(".", 1)[1])
+
     linhas = []
-    for papel in ESCADA_CLAUDE:
+    for papel in modelos.ESCADA["claude"]:
         it = next((i for i in claude if i.get("papel") == papel), None)
         if it is None:
             continue
@@ -367,12 +362,12 @@ def _form_claude(claude, atual, entrada, saida, pode):
         if it.get("consentimento"):
             opcoes.append({"valor": "pendente", "rotulo": "decidir depois", "efeito": DEPOIS})
         valores = [o["valor"] for o in opcoes]
-        linhas.append({"chave": it["chave"], "rotulo": NOME_PAPEL[papel], "opcoes": opcoes,
+        linhas.append({"chave": it["chave"], "rotulo": modelos.nome_degrau("claude", papel), "opcoes": opcoes,
                        "efeito": EXPLICA_PAPEL[papel],
                        "indice": valores.index(atual(it["chave"])) if atual(it["chave"]) in valores else 0})
 
     def aviso(v):
-        escolhidos = [(NOME_PAPEL[k.rsplit(".", 1)[1]], m) for k, m in v.items() if m != "pendente"]
+        escolhidos = [(degrau(k), m) for k, m in v.items() if m != "pendente"]
         repetidos = [(a, b) for n, (a, ma) in enumerate(escolhidos) for b, mb in escolhidos[n + 1:] if ma == mb]
         if not repetidos:
             return ""
@@ -380,10 +375,10 @@ def _form_claude(claude, atual, entrada, saida, pode):
         return "%s e %s com o mesmo modelo: subir de degrau entre eles não muda nada." % (a.capitalize(), b)
 
     def resumo(v):
-        return " · ".join("%s %s" % (NOME_PAPEL[k.rsplit(".", 1)[1]], m if m != "pendente" else "depois")
+        return " · ".join("%s %s" % (degrau(k), m if m != "pendente" else "depois")
                           for k, m in v.items())
 
-    v = terminal.formulario("Modelos do Claude Code", linhas, entrada, saida, ajuda=[ESCADA["claude"]],
+    v = terminal.formulario("Modelos do Claude Code", linhas, entrada, saida, ajuda=[FRASE_ESCADA],
                             pode_voltar=pode, aviso=aviso, resumo=resumo, rotulo_feito="Modelos do Claude")
     return {k: m for k, m in v.items() if m != "pendente"}
 
@@ -455,6 +450,16 @@ def _uma(item, atual, respostas, entrada, saida, pode):
         respostas[item["chave"]] = valor
 
 
+def _com_ja_escolhidos(item, itens, respostas):
+    """No OpenCode, o modelo já escolhido num degrau acima sai na lista com "já é o forte": continua podendo
+    ser escolhido."""
+    if item.get("runtime") != "opencode":
+        return item
+    escolhidos = dict(item.get("fixos") or {}, **{o["papel"]: respostas[o["chave"]] for o in itens
+                                                  if o.get("runtime") == "opencode" and o["chave"] in respostas})
+    return dict(item, dicas=modelos.dicas_ja_escolhidos("opencode", item["papel"], escolhidos))
+
+
 def _tela(itens, entrada, saida):
     """O lote depois dos agentes, no terminal. Numa instalação nova, a entrada: o recomendado responde
     tudo o que tem recomendado e termina ali, com o OpenCode no modelo que a pessoa já usa; o
@@ -514,9 +519,9 @@ def _tela(itens, entrada, saida):
                 respostas.update(novas)
             elif passo.startswith("opencode:"):
                 it = opencode[int(passo.split(":")[1])]
-                ajuda = list(it.get("ajuda") or []) + ([ESCADA["opencode"]] if it is opencode[0] else [])
-                valor = _interativa(dict(it, ajuda=ajuda, padrao=atual(it["chave"]), _pode_voltar=pode),
-                                    entrada, saida)
+                ajuda = list(it.get("ajuda") or []) + ([FRASE_ESCADA] if it is opencode[0] else [])
+                valor = _interativa(dict(_com_ja_escolhidos(it, opencode, respostas), ajuda=ajuda,
+                                         padrao=atual(it["chave"]), _pode_voltar=pode), entrada, saida)
                 if valor is None:
                     respostas.pop(it["chave"], None)
                 else:
@@ -542,6 +547,9 @@ def _tela(itens, entrada, saida):
             n -= 1
             continue
         n += 1
+    if com_entrada:  # o resumo só manda escolher Personalizar a quem veio do Recomendado
+        for it in itens:
+            it["_recomendado"] = escolha == "recomendado"
     return respostas
 
 
@@ -562,6 +570,7 @@ def perguntar(itens, entrada=None, saida=None):
         item = dict(itens[n], _pode_voltar=n > 0 or voltar_antes)
         if item["chave"] in respostas:  # voltou até aqui: a resposta dada vira o padrão
             item["padrao"] = respostas[item["chave"]]
+        item = _com_ja_escolhidos(item, itens, respostas)
         try:
             valor = _interativa(item, entrada, saida) if com_setas else _pergunta(item, entrada, saida)
         except terminal.Voltar:

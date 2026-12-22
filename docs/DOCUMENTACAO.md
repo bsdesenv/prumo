@@ -1772,7 +1772,9 @@ prumo --help | --version
 - `--opcional` com chave fora do catálogo sai 2, listando as válidas. Valor fora de `sim|nao`,
   runtime ou etapa desconhecidos também saem 2.
 - `--modelo HARNESS:PAPEL=ID` responde o modelo de um papel (`principal`, `leve` ou `pleno`) num
-  harness; é repetível. No Claude vale o que o Claude Code documenta para o papel. No leve e no
+  harness; é repetível. Na tela, o papel aparece pelo degrau, do forte ao leve: no Claude Code, forte é
+  `principal`, médio é `pleno` e leve é `leve`; no OpenCode, forte é `pleno`, médio é `principal` e
+  leve é `leve`. No Claude vale o que o Claude Code documenta para o papel. No leve e no
   pleno: `haiku`, `sonnet`, `opus`, `fable`, `inherit` ou um id `claude-...`. Na sessão principal: os
   mesmos aliases e ids, mais `best`, `opusplan`, `default` e as variantes `[1m]`. O valor do outro
   papel e o erro de digitação de um alias saem 2, com o motivo e a sugestão. O nome que o kit não
@@ -1784,7 +1786,7 @@ prumo --help | --version
 - `--recomendado` instala o recomendado sem perguntar: o caminho do Enter na entrada do terminal
   (seção 16B.3). Responde, como flag, o que a flag e o `kit.json` não responderam: os agentes do
   projeto ou desta máquina, os extras ligados por padrão (custo e rodapé só com o Claude; commits pelo
-  sinal do projeto), os modelos do Claude (opus na sessão, sonnet no pleno, haiku no leve) e o git
+  sinal do projeto), os modelos do Claude (forte opus, médio sonnet, leve haiku) e o git
   (`--ambiente spec`, ou o legado `--ignorar maquina` com `--versionar spec`; e `--trava sim`), com as condições das perguntas: o git só
   na raiz, a trava só sem hook próprio. O OpenCode não tem recomendado: sem escolha, usa o modelo que
   a pessoa já usa, e nada fica pendente. O resumo imprime cada valor. Sem agente no projeto nem na máquina, e sem `--runtimes`, sai 2.
@@ -1863,10 +1865,10 @@ nome (Backspace apaga o filtro antes de voltar). O `opencode models` só roda de
 escolhe o OpenCode. Sem TTY vale o modo linha, com o passo `(n/total)` antes de cada título.
 
 Numa instalação nova no terminal, depois dos agentes vem a entrada: "Como você quer instalar?".
-**Recomendado** usa os padrões e é pronto em três telas: os assistentes, a entrada e "Instalar agora?". Ele não pergunta mais nada: os extras ligados por padrão, os modelos do Claude (opus na sessão, sonnet no pleno, haiku no leve) e o git (a configuração da IA só nesta máquina, a `spec/` no git, a `docs/` fora e a trava ligada). A tela mostra cada valor antes do Enter, e o Enter vale como resposta a cada um deles, git incluído. Os modelos do OpenCode não entram no Recomendado, porque a lista é a desta máquina: os três papéis dele ficam sem resposta, e o fim traz o passo "Escolher os modelos que ficaram sem resposta", que pergunta só isso. A prévia segue as condições das perguntas: custo e rodapé só com o Claude, commits pelo sinal do projeto, o git só na raiz e a trava só sem hook próprio.
-**Personalizar** abre os extras, os modelos do Claude numa tela (sessão, pleno e leve, na ordem da
-escada, `←/→` trocando o modelo e um aviso quando dois papéis ficam com o mesmo), os do OpenCode nas
-listas e o git numa tela (a configuração da IA, a `spec/`, a `docs/` e a trava, cada valor com o que
+**Recomendado** usa os padrões e é pronto em três telas: os assistentes, a entrada e "Instalar agora?". Ele não pergunta mais nada: os extras ligados por padrão, os modelos do Claude (forte opus, médio sonnet, leve haiku) e o git (a configuração da IA só nesta máquina, a `spec/` no git, a `docs/` fora e a trava ligada). A tela mostra cada valor antes do Enter, e o Enter vale como resposta a cada um deles, git incluído. Os modelos do OpenCode não entram no Recomendado, porque a lista é a desta máquina: os três papéis dele ficam sem resposta, e o fim traz o passo "Escolher os modelos que ficaram sem resposta", que pergunta só isso. A prévia segue as condições das perguntas: custo e rodapé só com o Claude, commits pelo sinal do projeto, o git só na raiz e a trava só sem hook próprio.
+**Personalizar** abre os extras, os modelos do Claude numa tela (forte, médio e leve, nessa
+ordem, `←/→` trocando o modelo e um aviso quando dois papéis ficam com o mesmo), os do OpenCode nas
+listas, também do forte ao leve, com "já é o forte" ou "já é o médio" ao lado do modelo já escolhido e o git numa tela (a configuração da IA, a `spec/`, a `docs/` e a trava, cada valor com o que
 faz e como desfazer), todos com o recomendado já marcado. Na tela, `↑/↓` escolhe a linha, `←/→`
 troca o valor, Enter confirma e Backspace volta. Pergunta solta, como numa reexecução que só pergunta
 a trava, continua seletor simples. `--reconfigurar` e "voltar e corrigir" vão direto às escolhas, sem
@@ -2045,7 +2047,7 @@ não responderam.
 |---|---|---|---|---|
 | 1 | `runtimes` | Quais assistentes de IA você usa neste projeto? `claude`, `opencode` ou os dois | os detectados: `CLAUDE.md` ou um arquivo de `.claude/` que não seja cópia da trava dá `claude` (uma `.claude/` só com a trava não conta); `.opencode/` ou `opencode.json` dá `opencode`; no terminal, sem pasta, os instalados nesta máquina. Sem detecção, não há padrão, e Enter repete | etapa `maquina` |
 | 2 | `módulos` | Quais extras ligar? `custo`, `rodapé` e `release` (rótulo "commits") | `custo` e `rodapé` ligados; `release` pelo sinal | etapa `maquina`; `custo` e `rodapé` só com `claude` na lista final de runtimes |
-| 3–8 | `modelo.HARNESS.PAPEL` | Qual modelo você usa (`principal`), o modelo para tarefas simples (`leve`) e para tarefas difíceis (`pleno`), em cada runtime escolhido? É seletor com os aliases do Claude ou a lista de `opencode models`; um id `claude-...` fora dos aliases entra por `--modelo` | no Claude, `haiku` no leve e `sonnet` no pleno, e a sessão fica pendente; no OpenCode, sem escolha vale o modelo que a pessoa já usa. No terminal, o recomendado e a tela dos modelos marcam também `opus` na sessão | etapa `modelos`; no OpenCode, só com a lista de `opencode models` |
+| 3–8 | `modelo.HARNESS.PAPEL` | Qual é o modelo forte, o médio e o leve, nessa ordem, em cada runtime escolhido? No Claude Code são `principal`, `pleno` e `leve`; no OpenCode, `pleno`, `principal` e `leve`. É seletor com os aliases do Claude ou a lista de `opencode models`; um id `claude-...` fora dos aliases entra por `--modelo` | no Claude, `haiku` no leve e `sonnet` no pleno, e a sessão fica pendente; no OpenCode, sem escolha vale o modelo que a pessoa já usa. No terminal, o recomendado e a tela dos modelos marcam também `opus` no forte | etapa `modelos`; no OpenCode, só com a lista de `opencode models` |
 | 9 | `destinos` | Onde fica o ambiente de IA deste projeto? Cada grupo (`spec`, `planos`, `agente`, `instrucoes`) vai com o projeto ou fica só nesta máquina, pelos atalhos `junto`, `spec` e `maquina`, ou pelo Personalizado | nenhum: Enter decide depois | etapa `ignorar`, com git na raiz do projeto; sem terminal, a flag `--ambiente` ou o par `--ignorar` e `--versionar` |
 | 10 | `trava` | Ligar as travas de commit neste clone? Grava `core.hooksPath = spec/_fontes/hooks` no `.git/config` deste clone: o `pre-commit` barra o material de IA (e o que o projeto listar no `naoversionar` do `kit.json`), e o `commit-msg` barra o commit de código que a `spec/` descreve sem a `spec/` junto, mais o commitlint quando o projeto o tem. Segredo como o `.env` só é barrado se o projeto o listar | nenhum: Enter decide depois | etapa `trava`, com git na raiz, sem hook próprio e sem outro `core.hooksPath` |
 

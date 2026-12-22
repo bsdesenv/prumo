@@ -153,9 +153,13 @@ def deduzir(ctx, acoes):
                 papel = MARCADOR_MODELO.get(m)
                 if papel:
                     modelo_pendente.setdefault(papel, onde)
-    for papel, onde in modelo_pendente.items():
-        add("modelo", onde, "modelo %s do claude sem resposta: rode %s instalar --etapa modelos "
-                       "--modelo claude:%s=ID" % (papel, problemas_mod.NPX, papel))
+    for papel in modelos_mod.ESCADA["claude"]:
+        if papel not in modelo_pendente:
+            continue
+        degrau = modelos_mod.nome_degrau("claude", papel)
+        nome = degrau if degrau == papel else "%s (%s)" % (degrau, papel)
+        add("modelo", modelo_pendente[papel], "modelo %s do claude sem resposta: rode %s instalar --etapa modelos "
+                       "--modelo claude:%s=ID" % (nome, problemas_mod.NPX, papel))
 
     out.extend(lacunas_aposentadas(man, proj))
 

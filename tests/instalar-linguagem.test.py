@@ -340,9 +340,9 @@ def t_continuacao(rt):
     with medir.corrida_nova(rt) as (_, repo, env):
         _opencode_com_tres_modelos(env)
         primeiro = _medida(driver.rodar(PRUMO_ARGV + ["instalar"], env, repo, []))
-        respostas = [(r"^Qual modelo", [("ir", "gemini-x"), "enter"]),
-                     (r"tarefas simples", [("ir", "gemini-mini"), "enter"]),
-                     (r"tarefas difíceis", [("ir", "gemini-pro"), "enter"])]
+        respostas = [(r"modelo forte no OpenCode", [("ir", "gemini-pro"), "enter"]),
+                     (r"modelo médio no OpenCode", [("ir", "gemini-x"), "enter"]),
+                     (r"modelo leve no OpenCode", [("ir", "gemini-mini"), "enter"])]
         segundo = _medida(driver.rodar(PRUMO_ARGV + ["instalar"], env, repo, respostas))
         terceiro = _medida(driver.rodar(PRUMO_ARGV + ["instalar"], env, repo, []))
         with open(os.path.join(repo, "spec", "_fontes", "kit.json"), encoding="utf-8") as f:
@@ -354,7 +354,7 @@ def t_continuacao(rt):
 TELAS_DO_CANCELAR = {
     "assistentes": (r"^Quais assistentes", []),
     "como instalar": (r"^Como você quer instalar", []),
-    "modelo do OpenCode": (r"^Qual modelo você usa no OpenCode", [medir.PERSONALIZAR]),
+    "modelo do OpenCode": (r"^Qual é o modelo forte no OpenCode", [medir.PERSONALIZAR]),
     "instalar agora": (r"^Instalar agora", []),
 }
 
@@ -483,8 +483,8 @@ def mostrar(nome, problemas):
     conferir(nome, not problemas, problemas)
 
 
-MODELOS_DO_OPENCODE = ["Qual modelo você usa no OpenCode?", "Modelo para tarefas simples no OpenCode?",
-                       "Modelo para tarefas difíceis no OpenCode?"]
+MODELOS_DO_OPENCODE = ["Qual é o modelo forte no OpenCode?", "Qual é o modelo médio no OpenCode?",
+                       "Qual é o modelo leve no OpenCode?"]
 ESCOLHIDOS = {"principal": "google/gemini-x", "leve": "google/gemini-mini", "pleno": "google/gemini-pro"}
 
 
@@ -509,6 +509,8 @@ def problemas_da_continuacao(rt, c):
         problemas.append("a tela do Recomendado não diz que o OpenCode usa o modelo que a pessoa já usa")
     if s["telas"] != MODELOS_DO_OPENCODE + ["Instalar agora?"]:
         problemas.append("o segundo instalar perguntou %s" % s["telas"])
+    if not ("já é o forte" in normal(s["texto"]) and "já é o médio" in normal(s["texto"])):
+        problemas.append("a lista do OpenCode não marca o modelo já escolhido num degrau acima")
     if "já instalado: pergunta só o que ficou em aberto" not in normal(s["texto"]):
         problemas.append("a tela não diz que só pergunta o que ficou em aberto")
     if c["modelos"].get("opencode") != ESCOLHIDOS:
@@ -659,7 +661,7 @@ conferir("o fim sem o rodapé reprova",
          problemas_do_fim(a1["texto"].replace("npmjs.com/package/@bsdesenv/prumo", ""), DOIS) != []
          and problemas_do_fim(a1["texto"], DOIS) == [])
 conferir("o fim que chama o assistente errado reprova", problemas_do_fim(a1["texto"], ("claude",)) != [])
-conferir("uma quarta tela no Recomendado reprova", not telas_do_recomendado(a1["telas"] + ["Qual modelo você usa?"])
+conferir("uma quarta tela no Recomendado reprova", not telas_do_recomendado(a1["telas"] + ["Qual é o modelo forte no OpenCode?"])
          and not telas_do_recomendado(a1["telas"][:2]))
 conferir("a palavra sobreposto em qualquer tela reprova",
          problemas_do_texto(dict(a1, texto=a1["texto"] + "\no sobreposto não tem remoto")) != []

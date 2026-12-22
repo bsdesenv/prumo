@@ -207,9 +207,9 @@ Ficou um marcador `<MODELO_...>` num agente ou no `opencode.json`.
 **Comandos:**
 
 ```sh
-npx @bsdesenv/prumo@1.6.2 instalar --etapa modelos --modelo claude:principal=opus --modelo claude:leve=haiku --modelo claude:pleno=sonnet
+npx @bsdesenv/prumo@1.6.2 instalar --etapa modelos --modelo claude:principal=opus --modelo claude:pleno=sonnet --modelo claude:leve=haiku
 npx @bsdesenv/prumo@1.6.2 instalar --etapa modelos
-npx @bsdesenv/prumo@1.6.2 instalar --etapa modelos --modelo opencode:principal=<id> --modelo opencode:leve=<id> --modelo opencode:pleno=<id>
+npx @bsdesenv/prumo@1.6.2 instalar --etapa modelos --modelo opencode:pleno=<id> --modelo opencode:principal=<id> --modelo opencode:leve=<id>
 ```
 
 ### opcional-pendente

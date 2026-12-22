@@ -44,8 +44,9 @@ O que fica no git:
 
 Modelos:
   --modelo ASSISTENTE:PAPEL=MODELO
-      Escolhe o modelo de um papel num assistente. Os papéis são principal,
-      pleno e leve. Pode repetir.
+      Escolhe o modelo de um papel num assistente. Do forte ao leve: no Claude
+      Code, principal, pleno e leve; no OpenCode, pleno, principal e leve.
+      Pode repetir.
 
 Como rodar:
   --recomendado
