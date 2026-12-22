@@ -83,8 +83,9 @@ def completar():
         if os.path.isfile(rel) and item.get("lacunas"):
             with open(rel, encoding="utf-8") as f:
                 texto = f.read()
-            for marcador in item["lacunas"]:
-                texto = texto.replace(marcador, "x")
+            for marcador in item["lacunas"]:  # as aspas do lugar de preencher ficam
+                aspas = marcador[0] if marcador[0] in "\"'" else ""
+                texto = texto.replace(marcador, aspas + "x" + aspas)
             escreve(rel, texto)
     for rel in ("spec/produto.md", "spec/_fontes/review.md", "CLAUDE.md", "AGENTS.md",
                 "spec/_IAdoc/AMBIENTE-IA.md", "spec/_fontes/hooks/pre-push", ".claude/skills/x-qa/SKILL.md"):
@@ -93,7 +94,6 @@ def completar():
     mem = caminho_mem(os.getcwd())
     escreve(os.path.join(mem, "MEMORY.md"))
     escreve(os.path.join(mem, "spec-e-a-fonte-de-verdade.md"))
-    escreve(".claude/precos.json", json.dumps({"gravacao": {"5m": 1, "1h": 2}, "modelos": {"x": {}}}))
     # os módulos sem resposta o assistente decide pelo próprio instalar, que grava no kit.json
     nao = []
     for chave in ("verificar-comentarios", "verificar-documentacao", "verificar-template", "verificar-entrega",
