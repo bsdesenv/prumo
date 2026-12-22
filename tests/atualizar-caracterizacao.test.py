@@ -302,6 +302,9 @@ def ambiente(home, opencode):
     env = {k: val for k, val in os.environ.items() if k not in ("PRUMO", "NO_COLOR", "COLUMNS", "LINES")}
     env.update(HOME=home, PRUMO_SEM_DETECCAO="1", PYTHONDONTWRITEBYTECODE="1", PYTHONUTF8="1", TERM="xterm",
                PATH=SHIMS[opencode] + os.pathsep + os.environ.get("PATH", ""))
+    if opencode.startswith("2."):  # o aviso da 2.x le a versao, que o PRUMO_SEM_DETECCAO zera: so o shim e achado
+        del env["PRUMO_SEM_DETECCAO"]
+        env.update(PRUMO_OPENCODE=os.path.join(SHIMS[opencode], "opencode"), PRUMO_CLAUDE=os.path.join(home, "sem-claude"))
     return env
 
 

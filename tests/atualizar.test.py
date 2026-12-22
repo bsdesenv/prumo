@@ -561,6 +561,7 @@ with tempfile.TemporaryDirectory() as tmp:
     fb = os.path.join(tmp, "bin")
     escrever(f"{fb}/opencode", "#!/bin/sh\necho 2.3.0\n", exe=True)
     env_bin = {**env, "PATH": fb + os.pathsep + env["PATH"]}
+    env_bin.pop("PRUMO_SEM_DETECCAO", None)  # a versão do opencode é lida de verdade; o PRUMO_SEM_DETECCAO a zera
     rodar3 = lambda: subprocess.run([sys.executable, os.path.join(kit, "atualizar.py")], cwd=p2, env=env_bin,
                                     capture_output=True, text=True)
     escrever(f"{p2}/spec/_fontes/kit.json", json.dumps({"runtimes": ["claude", "opencode"]}))
