@@ -9,7 +9,8 @@ muda pecas, manifesto ou modulos do instalador/ nao quebra o teste, porque os do
 
 So diferem os itens da MASCARA, uma lista fechada: o caminho do kit, do projeto e do HOME de cada lado, o
 valor do `versao` e do `atualizado_em` no kit.json, a hora no nome do backup, o que a linha `escolhas` acrescenta
-quando ha opcional desligado (a base nao o cita) e a frase para o assistente, que encurtou. Nada alem dela.
+quando ha opcional desligado (a base nao o cita), a frase para o assistente, que encurtou, e a do
+cancelamento, que mudou. Nada alem dela.
 
 Cobre cada estado do ORDEM, cada sinal que o `sinais` le, kit clone e pacote, projeto Claude, so OpenCode e os
 dois, peca opcional desligada, hook orfao, hook diferente do modelo, allow devido, settings do usuario, pre-commit
@@ -250,11 +251,14 @@ def copiar_kit(modelo, destino, atualizar):
 # A lista fechada do que pode diferir entre a base e o atual. O resto da saida e da arvore tem de ser igual.
 MASCARA = ("o caminho do kit, do projeto e do HOME de cada lado", "o valor de versao no kit.json",
            "o valor de atualizado_em no kit.json", "a hora no nome do backup",
-           "o que a linha escolhas acrescenta quando ha opcional desligado", "a frase para o assistente")
+           "o que a linha escolhas acrescenta quando ha opcional desligado", "a frase para o assistente",
+           "a frase do cancelamento")
 DESLIGADOS = re.compile(r" · desligados [a-z-]+(?:, [a-z-]+)*|\. Para ligar um dos desligados: .*")
 # A frase nova (curta, pelo clone ou completa) e a da base; o texto de cada uma se prova em atualizar.test.py.
 FRASE = re.compile(r'[Cc]ontinue a atualização(?:(?: do ambiente de IA|\. O kit está em )[^\r\n\x1b\\"]*)?')
 HORA_DO_BACKUP = re.compile(r"(prumo-atualizacao-[A-Za-z0-9-]+-)\d{8}-\d{6}(\.tgz)")
+# A frase do cancelamento mudou: o instalar chamado pelo atualizar pode ter gravado antes do Ctrl-C.
+CANCELADO = re.compile(r"cancelado(?: nas perguntas; nada foi trocado|; nenhuma peça do kit foi trocada)")
 CAMPO_DO_KIT_JSON = re.compile(r'("(?:versao|atualizado_em)":\s*)"[^"]*"')
 
 
@@ -265,6 +269,7 @@ def mascarar(texto, lado, arquivo=None):
                            ("<HOME>", lado["home"])):
         texto = texto.replace(caminho, marca)
     texto = FRASE.sub("<FRASE>", DESLIGADOS.sub("", HORA_DO_BACKUP.sub(r"\1<HORA>\2", texto)))
+    texto = CANCELADO.sub("<CANCELADO>", texto)
     if arquivo == "kit.json":
         texto = CAMPO_DO_KIT_JSON.sub(r'\1"<MASCARADO>"', texto)
     return texto
@@ -821,7 +826,7 @@ c("terminal: o --aplicar pergunta peca por peca, troca uma, mantem outra e apaga
   [p("--aplicar", roteiro=[ESCOLHAS, ("Trocar spec/_fontes/o.txt", b"\x1b[B\r"), ("Trocar .claude/n.sh", b"\r"),
                            ("Apagar spec/_fontes/fx/velho.txt", b"\r")])], ve=("manter a minha", "peças aplicadas", "Revisão necessária"))
 c("terminal: Ctrl-C na pergunta cancela, sai 130 e nada se troca", para_o_terminal,
-  [p("--aplicar", roteiro=[ESCOLHAS, ("Trocar spec/_fontes/o.txt", b"\x03")])], ve=("cancelado nas perguntas",))
+  [p("--aplicar", roteiro=[ESCOLHAS, ("Trocar spec/_fontes/o.txt", b"\x03")])], ve=("atualizar: <CANCELADO>",))
 c("terminal: o --aceitar nao pergunta peca", para_o_terminal, [p("--aceitar", roteiro=[ESCOLHAS])])
 c("terminal: o --trocar de uma peca, as outras perguntam", para_o_terminal,
   [p("--trocar", ".claude/n.sh", roteiro=[ESCOLHAS, ("Trocar spec/_fontes/o.txt", b"\r"),
@@ -1082,7 +1087,7 @@ def mascara():
     texto_a = modelo % (a["kit"], a["proj"], a["home"], "20261204-101500", "-x-v-proj")
     texto_b = modelo % (b["kit"], b["proj"], b["home"], "20261204-102233", "-x-a-proj")
     kit_json = '{"versao": "%s", "atualizado_em": "%s", "porta": "clone"}'
-    conferir("mascara: so tem os seis itens da lista fechada (o quinto entrou com a instancia, o sexto com a frase curta)", len(MASCARA) == 6)
+    conferir("mascara: so tem os sete itens da lista fechada (o quinto entrou com a instancia, o sexto com a frase curta, o setimo com a do cancelamento)", len(MASCARA) == 7)
     conferir("mascara: o caminho do kit, do projeto e do HOME, a memoria em slug e a hora do backup nao contam",
              mascarar(texto_a, a) == mascarar(texto_b, b))
     conferir("mascara: o versao e o atualizado_em do kit.json nao contam",

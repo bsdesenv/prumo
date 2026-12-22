@@ -12,7 +12,8 @@ kit; a prova de mutação aponta para uma cópia mutada).
 
 Só as linhas do marcador mudam, byte a byte, em LF e CRLF; a gravação nunca esvazia o arquivo; o arquivo que
 falha não para os outros; o marcador entre aspas, com comentário ou em arquivo com BOM também é visto; e Ctrl+C
-numa pergunta cancela com 130. Fecha com o fim do terminal: com aviso na tela, ele não diz "nada pendente", e
+numa pergunta, do atualizar ou do instalar que ele chama, cancela
+com 130. Fecha com o fim do terminal: com aviso na tela, ele não diz "nada pendente", e
 conta os avisos.
 """
 import builtins
@@ -35,7 +36,8 @@ KIT = os.environ.get("MODELOS_KIT") or AQUI
 tempfile.tempdir = os.path.realpath("/tmp") if os.path.isdir("/tmp") else os.path.realpath(tempfile.gettempdir())
 sys.path.insert(0, KIT)
 from instalador import modelos, ui  # noqa: E402
-from instalador.tela.escolhas import perguntar_sim_nao  # noqa: E402
+from instalador.borda import fonte  # noqa: E402
+from instalador.tela import escolhas as tela_escolhas  # noqa: E402
 from instalador.tela.relatorio import imprimir_final_tty  # noqa: E402
 
 AGENTES = sorted(modelos.AGENTES_POR_PAPEL["opencode"])
@@ -164,6 +166,17 @@ def ler_bytes(caminho):
 def escrever_bytes(caminho, dados):
     with open(caminho, "wb") as f:
         f.write(dados)
+
+
+def arvore(proj):
+    """Os bytes de cada arquivo do projeto, fora o .git."""
+    saida = {}
+    for pasta, subpastas, nomes in os.walk(proj):
+        subpastas[:] = [d for d in subpastas if d not in (".git", "__pycache__")]
+        for nome in nomes:
+            caminho = os.path.join(pasta, nome)
+            saida[os.path.relpath(caminho, proj)] = ler_bytes(caminho)
+    return saida
 
 
 def so_opencode_json(base, texto, escolhas):
@@ -418,8 +431,32 @@ with tempfile.TemporaryDirectory() as t:
         antes = arquivos(proj)
         rc, saida = no_terminal(env, proj, "--aplicar", teclas=[(pergunta, b"\x03")])
         conferir("Ctrl+C %s: cancela com 130, diz e não muda nada" % nome,
-                 rc == 130 and "cancelado nas perguntas" in saida and "Traceback" not in saida
+                 rc == 130 and "cancelado; nenhuma peça do kit foi trocada" in saida and "Traceback" not in saida
                  and arquivos(proj) == antes, "rc=%s\n%s" % (rc, saida[-800:]))
+
+    proj = projeto("ctrl-c-no-instalar")
+    antes = arvore(proj)
+    rc, saida = no_terminal(env, proj, "--aplicar", teclas=[
+        ("Mudar alguma escolha anterior", b"\x1b[B\r"), ("Quais assistentes de IA você usa", b"\x03")])
+    conferir("Ctrl+C no instalar que o atualizar chama: cancela com 130 e o projeto fica igual byte a byte",
+             rc == 130 and "cancelado; nenhuma peça do kit foi trocada" in saida and "Traceback" not in saida
+             and arvore(proj) == antes, "rc=%s mudou=%s\n%s" % (
+                 rc, sorted(k for k in set(antes) | set(arvore(proj)) if antes.get(k) != arvore(proj).get(k))[:6],
+                 saida[-900:]))
+
+    falso = os.path.join(t, "kit-com-instalar-que-falha")
+    os.makedirs(falso)
+    escrever(os.path.join(falso, "instalar.py"), "import sys\nsys.exit(1)\n")
+    kit_de_verdade, fonte.KIT = fonte.KIT, falso
+    erros = io.StringIO()
+    try:
+        with contextlib.redirect_stderr(erros):
+            saiu_bem = tela_escolhas.chamar_instalar(proj, "--reconfigurar")
+    finally:
+        fonte.KIT = kit_de_verdade
+    conferir("instalar que falha: o atualizar avisa em uma linha e segue",
+             saiu_bem is False and erros.getvalue().count("\n") == 1 and "o instalar saiu 1" in erros.getvalue(),
+             erros.getvalue())
 
     def interrompe(*_):
         raise KeyboardInterrupt
@@ -427,7 +464,7 @@ with tempfile.TemporaryDirectory() as t:
     original, builtins.input = builtins.input, interrompe
     try:
         with contextlib.redirect_stdout(io.StringIO()):
-            perguntar_sim_nao("Trocar?", False)
+            tela_escolhas.perguntar_sim_nao("Trocar?", False)
         subiu = False
     except KeyboardInterrupt:
         subiu = True
