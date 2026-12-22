@@ -20,7 +20,7 @@ if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/p
 python3 "$K/instalar.py" --projeto . --simular
 ```
 
-Leia as **pendências** e a última linha, a frase de passagem ("Continue a instalação do ambiente de IA. O kit está em ...", pelo clone; "... O kit: npx @bsdesenv/prumo@X caminho", pelo npm, que é a mesma rota da segunda linha acima), e siga os passos deste roteiro que elas apontam. A frase basta sozinha: o agente não precisa da skill instalada. O `--simular` não escreve e não pergunta; para aplicar, siga para as chamadas por etapa dos Passos 2, 6 e 7, com as respostas que faltam.
+Leia as **pendências** e a última linha, que é a frase de passagem, e siga os passos deste roteiro que elas apontam. A frase de quem retoma é **"continue a instalação"**: no Claude Code e no OpenCode, a skill `prumo` (`.claude/skills/prumo/SKILL.md`, já no projeto) acha o kit, e pelo clone a frase traz a pasta do kit. Sem nenhum dos dois assistentes na máquina, o instalador mostra no terminal a frase completa: "Continue a instalação do ambiente de IA deste projeto. Para achar o kit, rode: npx @bsdesenv/prumo@<versão> caminho". A frase basta sozinha: o agente não precisa da skill instalada. O `--simular` não escreve e não pergunta; para aplicar, siga para as chamadas por etapa dos Passos 2, 6 e 7, com as respostas que faltam.
 
 Se o `spec/_fontes/kit.json` ainda não tem `runtimes` (a interrupção foi antes do Passo 6), acrescente `--runtimes` à chamada com os runtimes do projeto: sem TTY, o `--simular` precisa deles para simular a etapa `maquina`.
 
@@ -36,12 +36,17 @@ Esta seção vale para retomar uma instalação que ficou no meio **neste roteir
 
 **Se o projeto já tem o ambiente, pare aqui e siga o [`ATUALIZAR.md`](ATUALIZAR.md), qualquer que seja a palavra do pedido.** "Instalar", "refazer" e "padronizar" não querem dizer instalação nova. Este roteiro escreve a `spec/` do zero e copia por cima o que foi calibrado para o projeto: o `spec-analyze` com os caminhos dele, as fixtures com os nomes reais de tabela e de branch, e a `spec/` que descreve aquele produto. Nada disso está no git, então não há como recuperar.
 
-**Depois, traga o kit em dia e confira a máquina**, antes de ler o resto:
+**Depois, traga o kit em dia e confira a máquina**, antes de ler o resto. Trazer o kit em dia só vale pelo clone: com o clone, o bloco faz o pull; sem clone, ele usa o pacote do npx, e a versão é a do pacote.
 
 ```bash
 K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do [ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}
-[ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos, ou export PRUMO=<caminho do kit>"; exit 1; }
-if [ -z "$(git -C "$K" status --porcelain --untracked-files=no)" ]; then GIT_TERMINAL_PROMPT=0 git -C "$K" pull --ff-only --quiet || echo "kit: o pull não avançou; segue com o kit como está"; else echo "kit: há mudança local no kit; segue sem pull"; fi
+if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.6.2 caminho 2>/dev/null) || K=; fi
+[ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos (ou export PRUMO=<caminho do kit>), ou instale o Node para usar o npx"; exit 1; }
+if [ -d "$K/.git" ]; then
+  if [ -z "$(git -C "$K" status --porcelain --untracked-files=no)" ]; then GIT_TERMINAL_PROMPT=0 git -C "$K" pull --ff-only --quiet || echo "kit: o pull não avançou; segue com o kit como está"; else echo "kit: há mudança local no kit; segue sem pull"; fi
+else
+  echo "kit: pacote npm, sem pull; a versão é a do pacote"
+fi
 sh "$K/conferir-maquina.sh"
 ```
 
@@ -83,8 +88,8 @@ Se o pull trouxe commit, releia este arquivo do começo: o roteiro pode ter muda
 | `spec/_fontes/verificar-entrega.sh` | `verificar-entrega.sh` | Instância: o bloco de variáveis do topo, com o lint do front e o formatador do back do projeto. É o portão do fim da tarefa, que encadeia o lint, o formatador, o inventário e a documentação. Quase sempre |
 | `spec/_fontes/verificar-entrega.test.sh` | `verificar-entrega.test.sh` | Cópia direta, junto do portão. Sobrepõe a instância toda por `ENTREGA_*`, então roda igual em qualquer projeto |
 | `.claude/agents/review.md` e `.opencode/agents/review.md` | Gerados pelo `instalar-review.sh` | Cópia |
-| `.opencode/agents/juiz-forte.md` `juiz-medio.md` | `pecas/opencode/agents/` | Instância, lacunas preenchidas: `<NOME DO PROJETO>` e o modelo de cada juiz (`<MODELO_PLENO>` no forte, `<MODELO_PRINCIPAL>` no médio), que o `instalar` grava no passo de modelos |
-| `.opencode/agents/mecanico.md` `etapa.md` `navegador.md` `pleno.md` | `pecas/opencode/agents/` | Instância, lacunas preenchidas. A `etapa` é o condutor da fase: lacunas `<NOME DO PROJETO>` e `<MODELO_PRINCIPAL>`, e o `model` o `instalar` grava no passo de modelos. O `navegador.md` é **condicional**: só com MCP de navegador e a skill `<projeto>-qa` instalada |
+| `.opencode/agents/juiz-forte.md` `juiz-medio.md` | `pecas/opencode/agents/` | Instância, lacunas preenchidas: `<NOME DO PROJETO>`. O modelo de cada juiz (`<MODELO_PLENO>` no forte, `<MODELO_PRINCIPAL>` no médio) o `instalar` grava no passo de modelos; sem escolha, a linha do modelo não entra e o OpenCode usa o que a pessoa já usa |
+| `.opencode/agents/mecanico.md` `etapa.md` `navegador.md` `pleno.md` | `pecas/opencode/agents/` | Instância, lacunas preenchidas. A `etapa` é o condutor da fase: lacunas `<NOME DO PROJETO>` e `<MODELO_PRINCIPAL>`, e o `model` o `instalar` grava no passo de modelos; sem escolha, a linha do `model` não entra e o OpenCode usa o que a pessoa já usa. O `navegador.md` é **condicional**: só com MCP de navegador e a skill `<projeto>-qa` instalada |
 | `.claude/agents/navegador.md` | `pecas/claude/agents/` | Instância, **condicional**: só com MCP de navegador e a skill `<projeto>-qa` instalada |
 | `.claude/agents/levantamento.md` | `pecas/claude/agents/` | Instância, lacunas preenchidas |
 | `.claude/agents/juiz-forte.md` `juiz-medio.md` | `pecas/claude/agents/` | Instância, lacunas preenchidas: `<NOME DO PROJETO>` e o modelo de cada juiz (`<MODELO_PRINCIPAL>` no forte, `<MODELO_PLENO>` no médio), que o `instalar` grava no passo de modelos |
@@ -189,7 +194,8 @@ Se não estiver coberta, perguntar ao usuário qual dos dois mecanismos da tabel
 
 ```bash
 K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do [ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}
-[ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos, ou export PRUMO=<caminho do kit>"; exit 1; }
+if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.6.2 caminho 2>/dev/null) || K=; fi
+[ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos (ou export PRUMO=<caminho do kit>), ou instale o Node para usar o npx"; exit 1; }
 python3 "$K/instalar.py" --projeto . --etapa ignorar --ignorar maquina
 ```
 
@@ -283,7 +289,8 @@ Vai no `README.md` do item 7, quase literal. Serve para duas coisas: quem já co
 
 ```bash
 K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do [ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}
-[ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos, ou export PRUMO=<caminho do kit>"; exit 1; }
+if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.6.2 caminho 2>/dev/null) || K=; fi
+[ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos (ou export PRUMO=<caminho do kit>), ou instale o Node para usar o npx"; exit 1; }
 
 MEM=~/.claude/projects/$(pwd | sed 's/[^A-Za-z0-9]/-/g')/memory
 python3 "$K/instalar.py" --projeto . --etapa maquina --etapa modelos --runtimes claude,opencode --opcional custo=sim --opcional release=nao --opcional verificar-entrega=sim --opcional navegador=nao
@@ -291,7 +298,7 @@ python3 "$K/instalar.py" --projeto . --etapa maquina --etapa modelos --runtimes 
 
 **Os juízes** são `juiz-forte` e `juiz-medio`, nos dois runtimes, e são o painel do validador: o `painel:` que o `verificar-plano.sh` imprime, pelos caminhos de risco do projeto em `spec/trava.txt`, diz quando rodam. Têm orçamento de turnos, o cruzado só entra no achado contestado e o registro é `## Conferência` no plano (ver `docs/DOCUMENTACAO.md`). Sem o juiz instalado, o painel não tem quem julgue.
 
-**O `instalar` também pergunta o modelo de cada papel em cada runtime** — a sessão principal, o leve (`mecanico`, `navegador` e a leitura) e o pleno. O modelo é resposta do usuário, não decisão do agente: ele sabe o que tem assinado e configurado. No terminal a pergunta é um seletor com os aliases do Claude (haiku, sonnet, opus, fable) ou a lista de `opencode models`. O fable depende do plano e nunca é padrão: quem o escolhe sem tê-lo cai para o opus em tempo de uso (o hook `aviso-fable`, só no Claude Code; no OpenCode não há queda, e o seletor oferece o que a máquina lista); no pipe/CI, passe `--modelo HARNESS:PAPEL=ID` por resposta. Sem resposta, o padrão do Claude entra (`haiku` no leve, `sonnet` no pleno) e o resto fica pendente, listado no fim com o comando. No Claude Code o `model` da sessão não se impõe (quem escolhe é o dev no `/model`): o kit só registra. No OpenCode, o id tem de constar em `opencode models` desta máquina — id fora da lista o `instalar` recusa, porque fora da lista não é API configurada — e é gravado no `model` e no `small_model` do `opencode.json`, com o `explore` seguindo o principal. As respostas vão para o bloco `modelos` do `spec/_fontes/kit.json`, e quem grava nos arquivos é o `instalar`, nunca a IA.
+**O `instalar` também pergunta o modelo de cada papel em cada runtime** — a sessão principal, o leve (`mecanico`, `navegador` e a leitura) e o pleno. O modelo é resposta do usuário, não decisão do agente: ele sabe o que tem assinado e configurado. No terminal a pergunta é um seletor com os aliases do Claude (haiku, sonnet, opus, fable) ou a lista de `opencode models`. O fable depende do plano e nunca é padrão: quem o escolhe sem tê-lo cai para o opus em tempo de uso (o hook `aviso-fable`, só no Claude Code; no OpenCode não há queda, e o seletor oferece o que a máquina lista); no pipe/CI, passe `--modelo HARNESS:PAPEL=ID` por resposta. Sem resposta, o padrão do Claude entra (`haiku` no leve, `sonnet` no pleno) e o resto fica pendente, listado no fim com o comando. No OpenCode não há padrão: sem resposta, a linha do modelo não entra e o OpenCode usa o que a pessoa já usa, sem nada pendente. No Claude Code o `model` da sessão não se impõe (quem escolhe é o dev no `/model`): o kit só registra. No OpenCode, o id tem de constar em `opencode models` desta máquina — id fora da lista o `instalar` recusa, porque fora da lista não é API configurada — e é gravado no `model` e no `small_model` do `opencode.json`, com o `explore` seguindo o principal. As respostas vão para o bloco `modelos` do `spec/_fontes/kit.json`, e quem grava nos arquivos é o `instalar`, nunca a IA.
 
 O `instalar` cria as pastas vazias, copia as instâncias, dá permissão de execução, grava as respostas no `spec/_fontes/kit.json` e chama o `atualizar.py --aplicar` para as peças do manifesto, a memória do runtime inclusive. **Não chame o `atualizar.py` à mão.** O que já existe não é sobrescrito; entra na lista do que foi pulado. A memória do projeto é `$MEM`; a tabela abaixo instancia nela só o que é do projeto.
 
@@ -303,13 +310,7 @@ O `instalar` cria as pastas vazias, copia as instâncias, dá permissão de exec
 
 Depois de preencher as lacunas de cada um, `sh spec/_fontes/verificar.test.sh` tem de sair com zero falhas — é a mesma regra do `safety-net`: régua sem fixture nos dois sentidos não é régua. O harness pula com aviso o bloco cujo verificador não foi instalado; não é preciso apagar bloco nem fixture. O mesmo vale para `sh spec/_fontes/verificar-entrega.test.sh`, a régua do portão, que não tem nada a apagar: ela troca cada etapa por `ENTREGA_*` num repositório temporário.
 
-Com o `opencode` nos runtimes, o `instalar` cria `.opencode/plugins` ao copiar o plugin. Instale a dependência dele, uma vez:
-
-```bash
-cd .opencode && npm install && cd ..
-```
-
-Sem nome de pacote, o `npm install` instala a versão que o `package.json` do kit fixa: a última da linha 1.x do OpenCode. O kit fica na 1.x porque o `safety-net.js` é da API de plugin da 1.x, e na 2.x a trava some sem erro; o `atualizar.py` acusa o CLI na 2.x. Com o nome do pacote, o npm buscaria a mais nova.
+Com o `opencode` nos runtimes, o `instalar` cria `.opencode/plugins` ao copiar o plugin. O OpenCode cria sozinho o `.opencode/node_modules` ao abrir, então não há `npm install` a rodar. O kit fica na 1.x do OpenCode, porque o `safety-net.js` é da API de plugin da 1.x, e na 2.x a trava some sem erro; o `atualizar.py` acusa o CLI na 2.x.
 
 **Rodar os três harness antes de seguir**, porque trava que ninguém testou não é trava:
 
@@ -331,9 +332,9 @@ Depois resolver as lacunas, todas do passo 1:
 | `.claude/settings.json` | Trocar `"__COMANDOS_DE_VERIFICACAO__"` pelos comandos de verificação obrigatória deste stack (linter, formatador, suíte), no formato `"Bash(<comando>:*)"`. **Só o que não escreve fora do próprio artefato de build.** Sem isso, cada lint pedido pelo checklist gasta um turno de permissão, e turno negado paga o contexto inteiro sem produzir nada |
 | `.claude/statusline.py`, `.claude/medir-consumo.py` e `.claude/medir-mcp.py` | Rodar `python3 .claude/medir-mcp.py` depois de resolver o `.mcp.json` e anotar o total no `AMBIENTE-IA.md`: é o custo fixo que cada server cobra em toda chamada, e sem o número alguém desliga o server errado. Fora isso, nada a preencher: os três descobrem o projeto sozinhos. O `.claude/precos.json` (opcional `custo`) quem escreve é você, por último, com o preço de cada modelo registrado no bloco `modelos` do `spec/_fontes/kit.json`, buscado na página de preços do provedor, no formato do `DOCUMENTACAO.md` (capítulo "O cache de contexto"): modelo sem preço fica `SEM PRECO` no medidor e `US$ ?` no rodapé, e o medidor não compara o custo com a linha de base. Enquanto ele falta, o `instalar` o lista como pendência `precos-ausente`. O passo a passo está na seção 0 da skill `consumo`, e depois da instalação quem mantém a tabela em dia é o `aviso-consumo`. Conferir que o rodapé aparece, com `echo '{"model":{"display_name":"x"},"transcript_path":""}' \| python3 .claude/statusline.py` |
 | `.mcp.json` | Remover servidor que o projeto não usa. O `browserUrl` vem preenchido com `127.0.0.1:9222`, a porta de depuração de costume: apontar para um navegador aberto com `--remote-debugging-port=9222`, ou trocar a porta |
-| `opencode.json` | O `model` da sessão, o `small_model` e o `model` do `agent.explore` o `instalar` gravou com as respostas do passo de modelos (sem resposta, ficam pendentes e o `instalar` lista o comando): a sessão é a que você escolheu, e o kit recomenda o degrau forte; o `mecanico`/`navegador` são o leve e o `pleno` é o topo. O bloco `compaction` (`auto`, `prune` e `reserved: 10000`: compacta sozinho, poda resultado antigo de ferramenta e reserva espaço para a compactação) vem pronto e é ajustável |
-| `.opencode/agents/juiz-forte.md` e `juiz-medio.md` | `<NOME DO PROJETO>` e o modelo de cada juiz, que o `instalar` grava com as respostas do passo de modelos |
-| `.opencode/agents/mecanico.md`, `etapa.md`, `navegador.md` e `pleno.md` | `<NOME DO PROJETO>` (a `etapa` também tem `<MODELO_PRINCIPAL>`, lacuna de papel principal do `maquina.json`) e, no navegador, `<projeto>` da skill de QA. O `model` de cada agente o `instalar` gravou com as respostas do passo de modelos |
+| `opencode.json` | O `model` da sessão, o `small_model` e o `model` do `agent.explore` o `instalar` gravou com as respostas do passo de modelos (sem resposta, a linha não entra e o OpenCode usa o modelo que a pessoa já usa, sem nada pendente): a sessão é a que você escolheu, e o kit recomenda o degrau forte; o `mecanico`/`navegador` são o leve e o `pleno` é o topo. O bloco `compaction` (`auto`, `prune` e `reserved: 10000`: compacta sozinho, poda resultado antigo de ferramenta e reserva espaço para a compactação) vem pronto e é ajustável |
+| `.opencode/agents/juiz-forte.md` e `juiz-medio.md` | `<NOME DO PROJETO>` e o modelo de cada juiz, que o `instalar` grava com as respostas do passo de modelos; sem resposta, a linha sai e o OpenCode usa o que a pessoa já usa |
+| `.opencode/agents/mecanico.md`, `etapa.md`, `navegador.md` e `pleno.md` | `<NOME DO PROJETO>` (a `etapa` também tem `<MODELO_PRINCIPAL>`, lacuna de papel principal do `maquina.json`) e, no navegador, `<projeto>` da skill de QA. O `model` de cada agente o `instalar` gravou com as respostas do passo de modelos; sem resposta, a linha sai e o OpenCode usa o que a pessoa já usa |
 | `.claude/agents/juiz-forte.md` e `juiz-medio.md` | `<NOME DO PROJETO>` e o modelo de cada juiz, que o `instalar` grava com as respostas do passo de modelos |
 | `.claude/agents/navegador.md` e `levantamento.md` | `<NOME DO PROJETO>` e `<projeto>` da skill de QA; o `model` o `instalar` gravou. O `navegador` só entra com MCP de navegador |
 | `.claude/agents/pleno.md` | A lista `mcp__*` do `tools:` acompanha os servers que ficaram no `.mcp.json`. O que a stack pede entra pelo passo 6B, com o sim do dev |
@@ -430,7 +431,8 @@ Se listar algo, **perguntar antes**: o `core.hooksPath` faz esses hooks pararem 
 
 ```bash
 K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do [ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}
-[ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos, ou export PRUMO=<caminho do kit>"; exit 1; }
+if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.6.2 caminho 2>/dev/null) || K=; fi
+[ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos (ou export PRUMO=<caminho do kit>), ou instale o Node para usar o npx"; exit 1; }
 python3 "$K/instalar.py" --projeto . --etapa trava --trava sim
 ```
 
@@ -508,7 +510,7 @@ Conferir que `AGENTS.md` está coberto pelo ignore junto com o resto (passo 2) e
 
 ## Passo 9 — Gerar a documentação do ambiente
 
-**Sempre por último.** Este documento descreve o que foi realmente instalado, então só dá para escrever depois que tudo existe.
+**Depois de tudo, menos do Passo 10.** Este documento descreve o que foi realmente instalado, então só dá para escrever depois que tudo existe.
 
 Gerar `spec/_IAdoc/AMBIENTE-IA.md` a partir de `pecas/spec/templates/ambiente-ia.md`. É a porta de entrada de quem chega ao projeto: um arquivo só, explicando MCPs, `spec/`, skills, agentes, travas e como tudo se amarra num fluxo. Não passa do tamanho do modelo: o que não couber vira link para o arquivo que já diz aquilo, e quem delegar a escrita dá o teto no prompt.
 
@@ -533,6 +535,28 @@ cd spec/_IAdoc && grep -o '](\.\./[^)]*)' AMBIENTE-IA.md | sed 's|^](||; s|)$||'
   [ -e "$f" ] && echo "OK        $f" || echo "QUEBRADO  $f"
 done
 ```
+
+---
+
+## Passo 10 — Oferecer ao dev o que ficou com ele
+
+O `--simular` lista o que ainda falta. Quem decide é o dev, não o assistente. Rode a simulação com o kit, pelo clone ou pelo npx:
+
+```bash
+K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do [ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}
+if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.6.2 caminho 2>/dev/null) || K=; fi
+[ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos (ou export PRUMO=<caminho do kit>), ou instale o Node para usar o npx"; exit 1; }
+python3 "$K/instalar.py" --projeto . --simular
+```
+
+Depois, para cada item que ainda aparece, um de cada vez:
+
+1. Explique o item em linguagem simples: o que é e o que muda se o dev aceitar. Faça uma pergunta de sim ou não.
+2. Só faça o que o dev aceitar, com o sim dele. Com não, ou sem resposta, não grave nada e siga para o próximo item.
+3. Para gravar, use a chamada que o item pede nos Passos 2, 6 ou 7, com a resposta do dev.
+4. O que só o dev pode fazer, como criar o repositório privado ou confirmar o endereço, o assistente mostra como, na hora, e espera ele terminar.
+
+No OpenCode, ofereça também um modelo mais barato para as tarefas simples: o papel `leve`, com `--modelo opencode:leve=<id>` (o id tem de constar em `opencode models` desta máquina). Diga que, sem escolha, o OpenCode segue com o modelo que a pessoa já usa.
 
 ---
 

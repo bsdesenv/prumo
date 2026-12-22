@@ -256,7 +256,7 @@ justificativa: 6 tarefas em 3 etapas; a skill, o OpenCode sem passo a mais e a d
 - executor: pleno
 - decidir: pergunta: o que o instalador faz com o Ctrl+Z do assistente, medido no terminal de mentira pela cadeia do npx: para junto com ele (`WUNTRACED`) | nada, se o shell voltar sozinho
 
-### T-2704 — O roteiro funciona pelo npm e o assistente oferece o que falta [pendente]
+### T-2704 — O roteiro funciona pelo npm e o assistente oferece o que falta [concluida]
 - refs: AC-2708, AC-2709
 - depende: T-2700, T-2701
 - motivo_depende: T-2700 o "Retomar" cita a skill; T-2701 o roteiro deixa de pedir o modelo do OpenCode e o `npm install`
