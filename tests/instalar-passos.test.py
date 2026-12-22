@@ -61,7 +61,7 @@ def pend(categoria, onde, texto):
 
 # As pendências, com o texto que o git.py, o pendencias.py e o instalar.py geram.
 GIT_ADD = ('O .gitignore mudou e só vale para o time depois do commit: '
-           '`git add .gitignore && git commit -m "chore: ignora material de IA" -- .gitignore`.')
+           '`git add .gitignore && git commit -m "chore: ignora material de IA"`.')
 P_COMMIT = pend("git", ".gitignore", GIT_ADD)
 P_RM = pend("git", "docs/", "docs/ está no ignore, mas o git ainda rastreia arquivos dele. "
             "`git rm --cached -r docs/` tira do índice, e o commit remove para todo mundo que atualizar.")
@@ -157,7 +157,7 @@ conferir("os passos são uma lista", isinstance(passos, list))
 _, passos = separar([P_COMMIT])
 conferir("commit: um passo, com o comando extraído da pendência",
          len(passos) == 1 and passos[0]["comando"] == 'git add .gitignore && git commit -m "chore: ignora '
-         'material de IA" -- .gitignore' and "Guardar no git a mudança do .gitignore" in passos[0]["titulo"])
+         'material de IA"' and "Guardar no git a mudança do .gitignore" in passos[0]["titulo"])
 for caminhos, ignore, titulo in (
         (["spec/"], True, "Guardar no git a spec/ e a mudança do .gitignore, para valerem para o time todo."),
         (["spec/"], False, "Guardar no git a spec/, para valer para o time todo."),
@@ -230,7 +230,7 @@ todas = [P_MODELO_C, P_TRAVA, P_IGNORAR, P_COMMIT] + DO_AGENTE
 contagem, passos = separar(todas, APARTE)
 conferir("a ordem: commit, onde fica o ambiente, trava, modelos, ambiente à parte",
          [p["comando"] for p in passos[:4]] == [
-             'git add .gitignore && git commit -m "chore: ignora material de IA" -- .gitignore', NPX + " instalar",
+             'git add .gitignore && git commit -m "chore: ignora material de IA"', NPX + " instalar",
              NPX + " instalar --trava sim", NPX + " instalar"]
          and passos[4]["titulo"].startswith("Levar o ambiente a um servidor") and len(passos) == 5)
 conferir("a ordem não depende da ordem das pendências",

@@ -415,13 +415,12 @@ conferir("fora da raiz: nada escrito", not os.path.exists(os.path.join(sub, ".gi
 
 # A instalação terminada (spec/produto.md): o que foi escolhido para o git e ainda não está nele pede um
 # comando só, e o comando colado num terminal passa pelas travas do kit.
-ANTIGO = 'git add .gitignore && git commit -m "chore: ignora material de IA" -- .gitignore'
+ANTIGO = 'git add .gitignore && git commit -m "chore: ignora material de IA"'
 
 
 def novo(alvos):
-    """O comando de guardar: o git add e o commit com os mesmos caminhos."""
-    return 'git add %s && git commit -m "chore: ambiente de IA" -- %s' % (alvos, alvos)
-
+    """O comando de guardar sem nada separado no índice: o curto, que cabe na tela."""
+    return 'git add %s && git commit -m "chore: ambiente de IA"' % alvos
 
 
 def terminado(escolha, produto=True, inicio=True):
@@ -491,7 +490,7 @@ escrever(p, "spec/pasta d'agua  dois/nota.md", "x\n")
 pedidos = commits(p, destinos=JUNTO["destinos"])
 conferir("guardar: todo grupo que vai com o projeto entra no comando",
          len(pedidos) == 1 and pedidos[0].startswith("git add spec .claude CLAUDE.md ")
-         and ' && git commit -m "chore: ambiente de IA" -- spec .claude CLAUDE.md ' in pedidos[0])
+         and pedidos[0].endswith(' && git commit -m "chore: ambiente de IA"'))
 ok, no_git = colar(p, pedidos[0])
 conferir("guardar: nome com espaço e aspas não quebra o comando, e o que é desta máquina fica fora",
          ok and "spec/pasta d'agua  dois/nota.md" in no_git and ".claude/settings.json" in no_git
@@ -569,8 +568,8 @@ for modo, escolha, kw in MODOS:
     conferir(f"guardar ({modo}): segredo, log, backup e repositório embutido ficam fora, e o resto entra",
              ok and not [n for n in no_git if barrado(n)] and "spec/pasta d'agua  dois/nota.md" in no_git
              and "spec/convencoes.md" in no_git and (".claude/settings.json" in no_git) == (modo == "junto"))
-    conferir(f"guardar ({modo}): o padrão sai uma vez no add e uma no commit, sem o nome de cada arquivo",
-             pedidos[0].count(":(exclude,glob)**/*.log") == 2 and "x.log" not in pedidos[0])
+    conferir(f"guardar ({modo}): o padrão sai uma vez, sem o nome de cada arquivo",
+             pedidos[0].count(":(exclude,glob)**/*.log") == 1 and "x.log" not in pedidos[0])
     conferir(f"guardar ({modo}): e a rodada seguinte não pede mais nada", commits(p, **kw) == [])
 
 # tirando o que fica fora, nada sobra
@@ -588,10 +587,12 @@ for quando, com_commit in (("com commit", True), ("sem commit nenhum", False)):
         primeiro = commits(p, **kw)[0]
         sem_nome = dict(os.environ, GIT_AUTHOR_NAME="", GIT_COMMITTER_NAME="")
         falhou = subprocess.run(["sh", "-c", primeiro], cwd=p, capture_output=True, env=sem_nome).returncode != 0
+        segundo = commits(p, **kw)  # agora há o que separar no índice, e o commit repete os caminhos
         conferir(f"guardar ({modo}, {quando}): o commit que falhou deixa o passo na rodada seguinte",
-                 falhou and "spec/produto.md" in no_indice(p) and commits(p, **kw) == [primeiro])
-        ok, no_git = colar(p, primeiro)
-        conferir(f"guardar ({modo}, {quando}): e o comando colado de novo passa",
+                 falhou and "spec/produto.md" in no_indice(p) and len(segundo) == 1 and " -- " in segundo[0]
+                 and segundo[0].split(" -- ")[0] == primeiro.split(" -- ")[0])
+        ok, no_git = colar(p, segundo[0])
+        conferir(f"guardar ({modo}, {quando}): e o comando da rodada seguinte passa",
                  ok and "spec/produto.md" in no_git and "spec/x.log" not in no_git and commits(p, **kw) == [])
 
 # a regra que o projeto somou ao deny dele vale junto com a do kit
