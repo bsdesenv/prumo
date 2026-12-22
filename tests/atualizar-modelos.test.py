@@ -439,7 +439,8 @@ with tempfile.TemporaryDirectory() as t:
     rc, saida = no_terminal(env, proj, "--aplicar", teclas=[
         ("Mudar alguma escolha anterior", b"\x1b[B\r"), ("Quais assistentes de IA você usa", b"\x03")])
     conferir("Ctrl+C no instalar que o atualizar chama: cancela com 130 e o projeto fica igual byte a byte",
-             rc == 130 and "cancelado; nenhuma peça do kit foi trocada" in saida and "Traceback" not in saida
+             rc == 130 and "nada foi escrito" in saida and "atualizar: cancelado" in saida
+             and "nenhuma peça do kit foi trocada" not in saida and "Traceback" not in saida
              and arvore(proj) == antes, "rc=%s mudou=%s\n%s" % (
                  rc, sorted(k for k in set(antes) | set(arvore(proj)) if antes.get(k) != arvore(proj).get(k))[:6],
                  saida[-900:]))

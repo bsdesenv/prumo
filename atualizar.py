@@ -378,8 +378,8 @@ def decidir_e_aplicar(a, proj, itens, parados, gravado, avisos, enfeita, ui_mod,
     if a.aplicar:
         try:
             decidir(proj, itens, a.aceitar, a.trocar)
-        except KeyboardInterrupt:
-            return cancelado_nas_perguntas(enfeita, ui_mod, resultado), feitos, parados, escritos
+        except KeyboardInterrupt as parou:
+            return cancelado_nas_perguntas(enfeita, ui_mod, resultado, parou), feitos, parados, escritos
         feitos, parados, _, escritos = aplicar(proj, itens, gravado, ui_mod)
         resultado["aplicadas"] = feitos
         if not (enfeita and ui_mod is not None):  # no fio, o diagnóstico já conta as aplicadas
@@ -569,8 +569,8 @@ def main(argv=None, resultado=None):
     enfeita, ui_mod = em_tty()
     try:
         gravado = abrir_fio(a, proj, arq_versao, versao, gravado, enfeita, ui_mod)
-    except KeyboardInterrupt:
-        return cancelado_nas_perguntas(enfeita, ui_mod, resultado)
+    except KeyboardInterrupt as parou:
+        return cancelado_nas_perguntas(enfeita, ui_mod, resultado, parou)
     antes, itens, parados = diagnosticar_projeto(a, proj, arq_versao, versao, gravado, enfeita, ui_mod)
     codigo = barrar_kit_sujo(a, resultado, ui_mod)
     if codigo:

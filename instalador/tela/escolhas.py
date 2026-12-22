@@ -34,10 +34,11 @@ def em_terminal():
     return sys.stdin.isatty() and sys.stdout.isatty()
 
 
-def cancelado_nas_perguntas(enfeita, ui_mod, resultado):
-    """Ctrl-C ou Esc numa pergunta, daqui ou do instalar chamado daqui: quem atualiza quer sair, antes de o
-    atualizar trocar peça. Diz, e devolve 130."""
-    frase = "atualizar: cancelado; nenhuma peça do kit foi trocada"
+def cancelado_nas_perguntas(enfeita, ui_mod, resultado, parou):
+    """Ctrl-C ou Esc numa pergunta: quem atualiza quer sair, antes de o atualizar trocar peça. Diz, e devolve
+    130. Quando quem parou foi o instalar chamado daqui (a interrupção traz argumento), diz só que cancelou: o
+    que ele chegou a aplicar, ele mesmo já disse."""
+    frase = "atualizar: cancelado" + ("" if parou.args else "; nenhuma peça do kit foi trocada")
     if enfeita and ui_mod is not None:
         print(ui_mod.MARGEM + ui_mod.fraco("■", sys.stderr, sys.stderr) + "  " + frase, file=sys.stderr)
     else:
@@ -63,7 +64,7 @@ def chamar_instalar(proj, *args):
                             "--pelo-atualizar"])
     codigo = getattr(feito, "returncode", 1)
     if codigo == 130:
-        raise KeyboardInterrupt
+        raise KeyboardInterrupt("no instalar")
     if codigo:
         print("atualizar: o instalar saiu %d e a escolha pode não ter sido aplicada; a atualização segue" % codigo,
               file=sys.stderr)
