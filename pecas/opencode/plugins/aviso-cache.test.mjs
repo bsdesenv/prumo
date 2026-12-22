@@ -392,6 +392,27 @@ async function aposPausa(primeiro) {
   }
 }
 
+// A conversa que comeca pela frase do instalador e a da instalacao: nenhum toast nela.
+{
+  const toasts = async (...pedidos) => {
+    const perguntas = pedidos.map((partes) => ({ ...usuario(T), parts: partes }))
+    const s = await sessao()
+    return (await s.idle([...perguntas, resposta({ created: T, completed: T + MIN, passos: [{ tokens: tk(2000, 38_000) }] })])).length
+  }
+  const texto = (t, extra = {}) => ({ type: "text", text: t, ...extra })
+  const FRASE = "continue a instalação"
+  igual("conversa da instalacao: a frase curta", await toasts([texto(FRASE)]), 0)
+  igual("conversa da instalacao: maiusculas e sem acento", await toasts([texto("Continue a Instalacao.")]), 0)
+  igual("conversa da instalacao: com a pasta do kit", await toasts([texto(`${FRASE}. O kit está em /opt/kit`)]), 0)
+  igual("conversa da instalacao: a completa, de antes da 1.7.0",
+    await toasts([texto("Continue a instalação do ambiente de IA deste projeto. Para achar o kit, rode: x")]), 0)
+  igual("conversa da instalacao: parte sintetica antes nao conta",
+    await toasts([texto("anexo", { synthetic: true }), texto(FRASE)]), 0)
+  igual("sem a frase: o toast sai", await toasts([texto("faça X")]), 1)
+  igual("outra instalacao: o toast sai", await toasts([texto(`${FRASE} do redis`)]), 1)
+  igual("a frase so no segundo pedido: o toast sai", await toasts([texto("faça X")], [texto(FRASE)]), 1)
+}
+
 if (falhas.length) {
   for (const f of falhas) console.log(`FALHA  ${f}`)
   console.log(`aviso-cache: ${passou} verificacoes verdes, ${falhas.length} falharam`)

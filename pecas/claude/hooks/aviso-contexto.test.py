@@ -828,6 +828,41 @@ with tempfile.TemporaryDirectory() as tmp:
     conferir("instalação terminou (produto.md): o aviso calado sai na mesma conversa",
              situacao(grande, metade, sessao="metade") == COM[0])
 
+    # A conversa que começa pela frase do instalador é a da instalação: nada sai nela, com a spec/produto.md escrita.
+    def comecando(nome, *pedidos, base=aprovado):
+        p = os.path.join(tmp, nome)
+        with open(p, "w", encoding="utf-8") as f, open(base, encoding="utf-8") as antigo:
+            for conteudo in pedidos:
+                f.write(json.dumps({"type": "user", "message": {"role": "user", "content": conteudo}}) + "\n")
+            f.write(antigo.read())
+        return p
+
+    def bloco(texto):
+        return {"type": "text", "text": texto}
+
+    FRASE = "continue a instalação"
+    modelo = ("<command-name>/model</command-name>\n  <command-message>model</command-message>\n"
+              "  <command-args></command-args>")
+    for i, (nome, pedidos) in enumerate((
+            ("a frase curta", [FRASE]),
+            ("em maiúsculas, sem acento e com ponto", ["Continue a Instalacao."]),
+            ("com a pasta do kit", [FRASE + ". O kit está em /opt/kit do time"]),
+            ("a completa, de antes da 1.7.0", ["Continue a instalação do ambiente de IA deste projeto. Para achar"
+                                                " o kit, rode: npx @bsdesenv/prumo@1.6.0 caminho"]),
+            ("no editor, com o bloco do arquivo aberto",
+             [[bloco("<ide_opened_file>O arquivo a.py está aberto.</ide_opened_file>"), bloco(FRASE)]]),
+            ("com um /model antes", [modelo, "<local-command-stdout>Set model</local-command-stdout>", FRASE]))):
+        do_instalador = comecando(f"instalador{i}", *pedidos)
+        for evento in ("Stop", "UserPromptSubmit"):
+            conferir(f"conversa da instalação, {nome}: nada sai no {evento}",
+                     chamada(do_instalador, cwd=metade, evento=evento) == (0, ""))
+    conferir("sem a frase, a mesma conversa fala no Stop (o controle dos casos acima)",
+             "Plano aprovado" in chamada(comecando("outra", "faça X"), cwd=metade)[1])
+    for i, (nome, pedidos) in enumerate((("outra instalação", [FRASE + " do redis"]),
+                                         ("a frase só no segundo pedido", ["faça X", FRASE]),
+                                         ("a frase no meio do pedido", ["depois continue a instalação"]))):
+        conferir(f"{nome}: o aviso sai", "Plano aprovado" in chamada(comecando(f"nao{i}", *pedidos), cwd=metade)[1])
+
 # Sem as peças comuns de .claude/ (estado_projeto.py, tabela_precos.py): sai com 0 e calado, como o cabeçalho promete.
 with tempfile.TemporaryDirectory() as tmp:
     solto = os.path.join(tmp, "solto", "hooks")
