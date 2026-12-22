@@ -40,7 +40,7 @@ Erro de montagem é o erro ou conflito na montagem de um plano, de uma frente, d
 
 ### uso-entre-frentes
 - O que é: o arquivo do `escreve` de uma frente importa o arquivo que outra frente escreve, e as duas mudam no mesmo tempo. A saída é levar o que as duas usam para a frente 0, ou juntar as tarefas na mesma frente.
-- Limite: a checagem lê a linha de import, sem o comentário: o caminho entre aspas, o nome do módulo a partir da raiz do projeto e o `from ..x` do Python. O resto passa calado, e quem monta o plano confere à mão: o atalho de caminho (`@/`, ou `/` para a raiz), o pacote com raiz em `src/`, Java, Go, Rust, `import pacote` da raiz, `use X\{A, B}`, o nome ou o caminho na linha de baixo (`from pacote import (`), o caminho montado com variável e a pasta no `escreve`.
+- Limite: a checagem lê a linha de import, sem o comentário: o caminho entre aspas, o nome do módulo e o `from ..x` do Python. O caminho que não é relativo parte de uma pasta que contém os dois arquivos; o atalho (`@/`, `~/`) parte do `src` de quem importa; e o teste fora do `src` usa o `src` ao lado. O resto passa calado, e quem monta o plano confere à mão: o `/` para a raiz, o namespace que troca o nome da pasta (o `App\` do PHP em `src/`), o `src/main` visto do `src/test`, Go, Rust, `import pacote` da raiz, `use X\{A, B}`, o nome ou o caminho na linha de baixo (`from pacote import (`), o caminho montado com variável e a pasta no `escreve`.
 - Checagem: `uso-entre-frentes`
 - Caso: `uso-entre-frentes` em `pecas/scripts/verificar.test.sh`
 - Exemplo: `src/relatorio/relatorio.ts` da frente 2 importa `src/pedidos/criar.ts` da frente 1.

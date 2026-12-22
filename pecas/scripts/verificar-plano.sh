@@ -691,10 +691,12 @@ function ache_tok(s, t,   off, pos, antes, depois) {
 # Plano ja comecado nao reprova por ela. So a linha de import (import, from, require, use, include, load,
 # source), sem o comentario, e so o arquivo que ja existe. Entre aspas e caminho; fora delas, nome de modulo. Nos
 # dois so vale o caminho inteiro: o `./api/client` do proprio modulo nao e o `api/client.ts` da outra frente.
-# O que ela nao reconhece passa calado: atalho de caminho (`@/`, ou `/` para a raiz), pacote cuja raiz nao e a do
-# projeto (o `src/` do Python e do PHP, Java), Go, Rust, `import pacote` da raiz, `use X\{A, B}`, o nome ou o
-# caminho na linha de baixo (`from pacote import (`), caminho montado com variavel, pasta no `escreve`, arquivo novo
-# e teste que ninguem escreve.
+# O caminho que nao e relativo parte de uma pasta que tem os dois arquivos; o atalho (`@/`, `~/`) parte do `src`
+# de quem importa; e o teste fora do `src` usa o `src` ao lado.
+# O que ela nao reconhece passa calado: o `/` para a raiz, o namespace que troca o nome da pasta (o `App\` do PHP em
+# `src/`), o `src/main` visto do `src/test`, Go, Rust, `import pacote` da raiz, `use X\{A, B}`, o nome ou o caminho
+# na linha de baixo (`from pacote import (`), caminho montado com variavel, pasta no `escreve`, arquivo novo e teste
+# que ninguem escreve.
 #
 # so_import: a linha l sem o comentario, ou "" quando ela nao importa nada. O `#include` do C nao e comentario.
 function so_import(l) {
@@ -712,10 +714,33 @@ function mesmo_arquivo(r, f, b1, b0) {
   if (r == f || r == b1 || r == b0) return 1
   return f ~ /\.[cm]?tsx?$/ && sub(/\.[cm]?jsx?$/, "", r) && r == b1
 }
+# src_de: a pasta `src` mais perto acima de p, com a barra no fim; sem ela, "". Sem `match`: o one-true-awk, base do
+# awk do macOS, erra o RLENGTH desta busca de vez em quando.
+function src_de(p,   n, i, x, s, r) {
+  n = split(p, x, "/")
+  for (i = 1; i < n; i++) { s = s x[i] "/"; if (x[i] == "src") r = s }
+  return r
+}
+# raizes: enche R com as pastas de onde o caminho que nao e relativo pode partir, e devolve quantas: o projeto,
+# cada pasta de f que tambem tem a e, com a fora de todo `src`, o `src` de f, se a pasta dele tem a.
+function raizes(a, f, R,   i, n, nx, x, p, s) {
+  R[n = 1] = ""
+  nx = split(f, x, "/")
+  for (i = 1; i < nx; i++) {
+    p = p x[i] "/"
+    if (substr(a, 1, length(p)) == p) R[++n] = p
+  }
+  s = src_de(f); p = substr(s, 1, length(s) - 4)
+  if (s != "" && src_de(a) == "" && substr(a, 1, length(p)) == p) R[++n] = s
+  return n
+}
 # importa: a linha de import l, do arquivo a, traz o arquivo f. O caminho entre aspas parte da pasta de a quando
-# comeca por `./` ou `../` (o `/../` do `__DIR__` tambem) e no `#include`; senao, da raiz do projeto. O que comeca
-# por `/` e rota (`app.use("/pedidos", ...)`).
-function importa(l, a, f,   b0, b1, d, nm, q, m, r, resto, pos, pat) {
+# comeca por `./` ou `../` (o `/../` do `__DIR__` tambem) e no `#include`; senao, de uma das raizes. Com o atalho
+# (`@/`, `~/`), a dentro de um `src` so parte dele; fora, a raiz e um `src` ou o nome tem barra. O que comeca por
+# `/` e rota (`app.use("/pedidos", ...)`).
+function importa(l, a, f,   b0, b1, d, nm, q, m, r, resto, pos, pat, sa, R, nr, k, n, atalho, barra) {
+  sub(/^(\.\/)+/, "", a)
+  sa = src_de(a); nr = raizes(a, f, R)
   b1 = sem_ext(f); b0 = b1
   if (nomede(b1) == "index" || nomede(b1) == "__init__") b0 = dirde(b1)
   nm = nomede(b0); d = dirde(b0)
@@ -728,9 +753,19 @@ function importa(l, a, f,   b0, b1, d, nm, q, m, r, resto, pos, pat) {
       if (mesmo_arquivo(resolve(dirde(a) "/" m), f, b1, b0)) return 1
       continue
     }
-    if (m == f || (m ~ /^[^\/].*\// && mesmo_arquivo(resolve(m), f, b1, b0))) return 1
-    if (l ~ /^[ \t]*#/ && resolve(dirde(a) "/" m) == f) return 1
-    if (d != "" && m !~ /\//) { gsub(/\./, "/", m); if (m == b0) return 1 }
+    if (m == f || (l ~ /^[ \t]*#/ && resolve(dirde(a) "/" m) == f)) return 1
+    atalho = sub(/^[@~#$]\/?/, "", m)
+    barra = (m ~ /^[^\/].*\//)
+    for (k = 1; k <= nr; k++) {
+      if (atalho && sa != "") { if (R[k] != sa) continue }
+      else if (!barra && !(atalho && R[k] ~ /(^|\/)src\/$/)) continue
+      if (mesmo_arquivo(resolve(R[k] m), f, b1, b0)) return 1
+    }
+    # o nome com pontos do Lua
+    if (m !~ /\// && index(m, ".")) {
+      gsub(/\./, "/", m)
+      for (k = 1; k <= nr; k++) if (R[k] m == b0) return 1
+    }
   }
   if (ache_caminho(l, f)) return 1
   # o `from` com pontos do Python: um ponto e a pasta de a, e cada ponto a mais sobe uma
@@ -743,16 +778,21 @@ function importa(l, a, f,   b0, b1, d, nm, q, m, r, resto, pos, pat) {
     r = resolve(r "/" m)
     return r != "" && (r == b0 || (r == d && ache_tok(resto, nm)))
   }
-  if (d == "") return 0
   # `from x` sem o `import` nao e import: e a consulta de SQL, numa linha dela
   if (l ~ /(^|[ \t])from[ \t]/ && l !~ /[ \t]import([^A-Za-z0-9_]|$)/) return 0
   sub(/use[ \t]+\\/, "use ", l)
   l = tolower(l); gsub(/[\\.]/, "/", l)
-  b0 = tolower(b0); gsub(/\./, "/", b0); d = tolower(d); gsub(/\./, "/", d)
-  if (ache_tok(l, b0)) return 1
-  pat = "from " d " import"
-  pos = index(l, pat)
-  return pos > 0 && ache_tok(substr(l, pos + length(pat)), tolower(nm))
+  b0 = tolower(b0); gsub(/\./, "/", b0); d = tolower(d); gsub(/\./, "/", d); nm = tolower(nm)
+  for (k = 1; k <= nr; k++) {
+    n = length(R[k])
+    # sem pasta depois da raiz sobra um nome solto, e nome solto e pacote
+    if (length(d) <= n) continue
+    if (ache_tok(l, substr(b0, n + 1))) return 1
+    pat = "from " substr(d, n + 1) " import"
+    pos = index(l, pat)
+    if (pos > 0 && ache_tok(substr(l, pos + length(pat)), nm)) return 1
+  }
+  return 0
 }
 function confere_uso_entre_frentes(   i, j, x, y, a, f, n, l, nl, ni, imp, txt, num, ja) {
   for (i = 1; i <= nt; i++) if (fr[i] > 0 && status[i] != "pendente") return
