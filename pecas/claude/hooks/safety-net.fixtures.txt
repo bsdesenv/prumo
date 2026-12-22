@@ -197,7 +197,7 @@ PASSA glob:src/**/*.vue
 PASSA list:src
 
 # --- arquivo intocavel: ferramenta de escrita do opencode ---
-# O Claude Code aplica sozinho os Edit(...) e Write(...) do permissions.deny; o opencode nao, e
+# O Claude Code aplica sozinho os Edit(...) do permissions.deny; o opencode nao, e
 # ate 13/11/2026 o edit, o write e o apply_patch dele escreviam no .env, no vendor e nos seeders.
 # apply_patch:<de>><para> edita <de> e o renomeia para <para>. Projeto que tirou seeders ou
 # factories do deny troca essas linhas para PASSA.

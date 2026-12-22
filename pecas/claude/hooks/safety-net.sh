@@ -723,8 +723,8 @@ def para_regex(padrao):
             r, i = r + re.escape(corpo[i]), i + 1
     return re.compile(re.escape(base) + r)
 
-# Escrita confere os Edit(...) e os Write(...) juntos: no Claude Code a regra Edit vale para
-# toda ferramenta que edita, e as duas listas da base sao a mesma.
+# Escrita confere os Edit(...), que no Claude Code valem para toda ferramenta que edita, e a
+# base so tem eles. O Write(...) do projeto, que o Claude Code ignora, conta aqui tambem.
 padroes = {"Read": [], "Edit": []}
 try:
     with open(os.environ["SETTINGS"]) as f:

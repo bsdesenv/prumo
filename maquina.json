@@ -795,6 +795,13 @@
    "entrada": "etapa",
    "rotulo": "etapa",
    "frase": "O `{destino}` é a `etapa` antiga, que para a fase por arquivo fora do `escreve`: troque pela nova (Passo 4 do ATUALIZAR.md)."
+  },
+  {
+   "marcador": "Write(**/.idea/**)",
+   "arquivos": [".claude/settings.json"],
+   "entrada": "Write",
+   "rotulo": "deny",
+   "frase": "O `{destino}` ainda tem regras `{entrada}(...)` no `deny`, que o Claude Code ignora e avisa uma a uma ao abrir: apague essas linhas, porque as `Edit(...)` iguais ao lado já protegem (a que não tiver uma igual, troque por `Edit(...)`)."
   }
  ]
 }
