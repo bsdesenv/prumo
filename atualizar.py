@@ -378,8 +378,9 @@ def decidir_e_aplicar(a, proj, itens, parados, gravado, avisos, enfeita, ui_mod,
     if a.aplicar:
         try:
             decidir(proj, itens, a.aceitar, a.trocar)
-        except KeyboardInterrupt as parou:
-            return cancelado_nas_perguntas(enfeita, ui_mod, resultado, parou), feitos, parados, escritos
+        except KeyboardInterrupt:
+            return cancelado_nas_perguntas(enfeita, ui_mod, resultado), feitos, parados, escritos
+        resultado["trocadas"] = sum(1 for i in itens if i["estado"] in ("defasada", "modo", "aposentada"))
         feitos, parados, _, escritos = aplicar(proj, itens, gravado, ui_mod)
         resultado["aplicadas"] = feitos
         if not (enfeita and ui_mod is not None):  # no fio, o diagnóstico já conta as aplicadas
@@ -553,7 +554,8 @@ def fechar_relatorio(a, proj, itens, pendente, avisos, escritos, feitos, notas, 
 def main(argv=None, resultado=None):
     """argv como o da linha de comando (None: sys.argv). Quem chama no mesmo processo, como o
     instalar, passa um dict em resultado, e o main o preenche com o que a saida diz em texto:
-    {"codigo", "aplicadas", "pendentes": [{"estado", "caminho"}], "avisos": [str], "motivo"}.
+    {"codigo", "aplicadas", "trocadas" (as que já estavam no projeto, em versão antiga), "pendentes":
+    [{"estado", "caminho"}], "avisos": [str], "motivo"}.
     Com "modelos_com_quem_chama" no dict, o modelo do opencode fica para a etapa modelos de quem chama."""
     if resultado is None:
         resultado = {}
@@ -569,8 +571,8 @@ def main(argv=None, resultado=None):
     enfeita, ui_mod = em_tty()
     try:
         gravado = abrir_fio(a, proj, arq_versao, versao, gravado, enfeita, ui_mod)
-    except KeyboardInterrupt as parou:
-        return cancelado_nas_perguntas(enfeita, ui_mod, resultado, parou)
+    except KeyboardInterrupt:
+        return cancelado_nas_perguntas(enfeita, ui_mod, resultado)
     antes, itens, parados = diagnosticar_projeto(a, proj, arq_versao, versao, gravado, enfeita, ui_mod)
     codigo = barrar_kit_sujo(a, resultado, ui_mod)
     if codigo:
