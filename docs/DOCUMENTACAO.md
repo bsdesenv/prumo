@@ -1867,6 +1867,13 @@ máquina. A lista do OpenCode sai agrupada pelo provedor e, com mais de 10 opç�
 nome (Backspace apaga o filtro antes de voltar). O `opencode models` só roda depois que a pessoa
 escolhe o OpenCode. Sem TTY vale o modo linha, com o passo `(n/total)` antes de cada título.
 
+Na volta, a linha da resposta antiga sai da tela e a pergunta reabre no lugar dela; no "voltar e
+corrigir", saem também as respostas, o resumo e a lista dos arquivos. Cada pergunta aparece uma vez. O
+`terminal.py` conta as linhas de tela que a conversa escreveu, com a quebra pela largura, e só apaga o
+que sabe contar: se outra coisa foi escrita no meio, se a largura mudou, ou sem cursor para mover (modo
+linha, `TERM=dumb`, pipe), a tela fica como está. O que já rolou para fora dela fica no histórico do
+terminal, e nada escrito antes das perguntas é apagado.
+
 Numa instalação nova no terminal, depois dos agentes vem a entrada: "Como você quer instalar?".
 **Recomendado** usa os padrões e é pronto em três telas: os assistentes, a entrada e "Instalar agora?". Ele não pergunta mais nada: os extras ligados por padrão, os modelos do Claude (forte opus, médio sonnet, leve haiku) e o git (a configuração da IA só nesta máquina, a `spec/` no git, a `docs/` fora e a trava ligada). A tela mostra cada valor antes do Enter, e o Enter vale como resposta a cada um deles, git incluído. Os modelos do OpenCode não entram no Recomendado, porque a lista é a desta máquina: os três papéis dele ficam sem resposta, e o fim traz o passo "Escolher os modelos que ficaram sem resposta", que pergunta só isso. A prévia segue as condições das perguntas: custo e rodapé só com o Claude, commits pelo sinal do projeto, o git só na raiz e a trava só sem hook próprio.
 **Personalizar** abre os extras, os modelos do Claude numa tela (forte, médio e leve, nessa

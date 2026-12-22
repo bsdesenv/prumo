@@ -55,6 +55,37 @@ def quadros(bruto):
     return saida
 
 
+def tela(bruto, linhas=40, colunas=100):
+    """O texto que sobra visível, com a rolagem e a tela no fim, como um terminal de `linhas` por `colunas`
+    o deixaria: aplica a quebra automática, o retorno de carro, o subir do cursor e o apagar dali para baixo."""
+    texto = bruto.decode("utf-8", "replace") if isinstance(bruto, (bytes, bytearray)) else bruto
+    grade, topo, y, x = [[]], 0, 0, 0  # topo é a primeira linha da tela: acima dela é a rolagem
+
+    def descer(y):
+        if y + 1 == len(grade):
+            grade.append([])
+        return y + 1
+
+    for achou in re.finditer(r"\x1b\[([0-9;?]*)([ -/]*[@-~])|(.)", texto, re.S):
+        numero, comando, c = achou.groups()
+        if comando == "A":
+            y = max(topo, y - max(1, int(numero or 1)))
+        elif comando == "J":
+            del grade[y][x:]
+            del grade[y + 1:]
+        elif c == "\r":
+            x = 0
+        elif c == "\n":
+            y = descer(y)
+        elif c is not None and c >= " ":
+            if x >= colunas:
+                y, x = descer(y), 0
+            grade[y][x:x + 1] = [c]
+            x += 1
+        topo = max(topo, y - linhas + 1)
+    return "\n".join("".join(linha).rstrip() for linha in grade)
+
+
 def telas(bruto):
     """Os títulos das telas de pergunta, na ordem e sem repetir, fora a barra de "Instalando"."""
     vistos = []

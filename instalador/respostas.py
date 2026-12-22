@@ -31,7 +31,7 @@ from instalador import acoes as acoes_mod
 from instalador import assistentes
 from instalador import item_destinos
 from instalador import modelos as modelos_mod
-from instalador.terminal import Voltar
+from instalador.terminal import Voltar, apagar_desde, marca
 from instalador.textos_perguntas import AJUDA_FABLE, DICA_MODELO, TEXTOS
 
 RUNTIMES = ("claude", "opencode")
@@ -410,7 +410,7 @@ def resolver(proj, manifesto, args, perguntar=None):
                 previstas.append("trava")
             return previstas
 
-        padrao_runtimes = None
+        padrao_runtimes, antes_dos_agentes = None, marca()
         while True:  # a volta da primeira pergunta deste lote refaz a de agentes
             # primeira chamada: runtimes, sem total; a resposta dá o total das outras perguntas
             perguntou_runtimes = maquina and "runtimes" not in origem
@@ -475,7 +475,7 @@ def resolver(proj, manifesto, args, perguntar=None):
             try:
                 ouve(itens)
             except Voltar:
-                # desfaz a resposta de agentes e refaz o lote: a resposta dada volta como padrão
+                apagar_desde(antes_dos_agentes)  # desfaz a resposta de agentes e refaz o lote: a dada vira padrão
                 padrao_runtimes = valor.pop("runtimes", None)
                 origem.pop("runtimes", None)
                 continue

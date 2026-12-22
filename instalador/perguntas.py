@@ -15,7 +15,8 @@ mudou com o fluxo do terminal.
 """
 import sys
 
-from instalador import modelos, problemas, terminal, ui
+from instalador import modelos, terminal, ui
+from instalador.textos_perguntas import efeitos_git as _efeitos_git
 
 SIM = ("s", "sim")
 NAO = ("n", "nao", "não")
@@ -259,25 +260,6 @@ def _lista(nomes):
     return nomes[0] if len(nomes) == 1 else ", ".join(nomes[:-1]) + " e " + nomes[-1]
 
 
-def _efeitos_git():
-    """O que cada valor da tela do git faz, com o comando que desfaz: o consentimento é sobre o fato."""
-    desfaz = problemas.comando(problemas.NPX + " instalar --ignorar nao")
-    return {
-        "maquina": ".claude/, .opencode/, CLAUDE.md, AGENTS.md, .mcp.json e opencode.json entram no "
-                   ".git/info/exclude: só esta máquina é afetada. Para desfazer: " + desfaz,
-        "time": "Os mesmos arquivos entram no .gitignore, que vale para o time e pede um commit seu.",
-        "nao": "Nada é ignorado: a configuração da IA pode ir ao repositório.",
-        "spec:git": "A spec/ vai ao repositório: o time recebe as especificações pelo git pull.",
-        "spec:fora": "A spec/ fica só nesta máquina.",
-        "docs:git": "Os planos e documentos da docs/ vão ao repositório.",
-        "docs:fora": "A docs/ fica fora do repositório; com a configuração da IA fora do git, ela entra "
-                     "no .gitignore, que pede um commit seu.",
-        "trava:sim": "A cada commit, ela barra dois enganos: arquivo da IA que devia ficar fora do git, e "
-                     "código sem a spec/ que o descreve. Vale só nesta máquina.",
-        "trava:nao": "Nenhum commit é conferido.",
-    }
-
-
 def _recomendado(mods, claude, git):
     """{chave: valor} do recomendado, só para o que o lote pergunta: os extras ligados por padrão, os
     três papéis do Claude e o git que o dono escolheu."""
@@ -510,10 +492,11 @@ def _tela(itens, entrada, saida):
             passos += ["git"] if git_resto else []
         return passos
 
-    n = 0
+    n, marcas = 0, {}
     while n < len(sequencia()):
         passo = sequencia()[n]
         pode = n > 0 or voltar_antes
+        marcas[n] = terminal.marca()
         try:
             if passo == "entrada":
                 escolha = _entrada(mods, claude, opencode, git, rec, entrada, saida, pode, escolha)
@@ -558,6 +541,7 @@ def _tela(itens, entrada, saida):
             if n == 0:
                 raise
             n -= 1
+            terminal.apagar_desde(marcas[n])  # a resposta anterior sai: a pergunta dela reabre ali
             continue
         n += 1
     if com_entrada:  # o resumo só manda escolher Personalizar a quem veio do Recomendado
@@ -578,9 +562,10 @@ def perguntar(itens, entrada=None, saida=None):
         return _tela(itens, entrada, saida)
     itens = [it for it in itens if it["tipo"] != "destinos"]  # sem a tela, quem responde é a linha legada ou a flag
     voltar_antes = bool(itens and itens[0].get("voltar_antes"))
-    respostas, n = {}, 0
+    respostas, n, marcas = {}, 0, {}
     while n < len(itens):
         item = dict(itens[n], _pode_voltar=n > 0 or voltar_antes)
+        marcas[n] = terminal.marca()
         if item["chave"] in respostas:  # voltou até aqui: a resposta dada vira o padrão
             item["padrao"] = respostas[item["chave"]]
         item = _com_ja_escolhidos(item, itens, respostas)
@@ -590,6 +575,7 @@ def perguntar(itens, entrada=None, saida=None):
             if n == 0:
                 raise
             n -= 1
+            terminal.apagar_desde(marcas[n])
             continue
         respostas.pop(item["chave"], None)
         if valor is not None:
