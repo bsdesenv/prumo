@@ -66,6 +66,10 @@ def provas_do_texto(texto):
              "name: prumo\n" in cabecalho and "continue a instalação" in descricao)
     conferir("a descrição diz que não serve para instalar biblioteca nem programa",
              "Não serve para instalar biblioteca" in descricao and "programa" in descricao)
+    # A pergunta do fim diz que o assistente pode pedir a leitura da pasta do kit: a skill tem de avisar antes.
+    conferir("a skill avisa ao dev, antes de ler a pasta do kit, que a leitura pode pedir confirmação",
+             "Vou ler o roteiro do prumo, que fica fora do projeto. Se aparecer um pedido para permitir essa leitura, "
+             "pode aceitar." in " ".join(texto.split()))
     # O `*` de uma regra Bash casa qualquer texto, com espaço: no lugar da versão ele aprovaria `npm:outro` ou um
     # endereço de git, que o npx baixa e roda. E skill com allowed-tools passa a pedir confirmação para ser usada.
     conferir("a skill não dispensa confirmação nenhuma: o cabeçalho só tem name e description",

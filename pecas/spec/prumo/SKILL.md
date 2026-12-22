@@ -17,7 +17,9 @@ O kit não fica dentro do projeto. Primeiro ache a pasta dele, depois siga o cas
   da saída é a pasta.
 - Se o arquivo ou o `versao` faltar, ou o comando falhar, pergunte ao dev onde está o kit. Não adivinhe.
 
-A pasta do kit fica fora do projeto: a leitura dos arquivos dela pode pedir a confirmação do dev. Avise-o antes.
+A pasta do kit fica fora do projeto, e a leitura pode pedir a confirmação do dev. Antes de ler o primeiro
+arquivo dela, escreva ao dev: "Vou ler o roteiro do prumo, que fica fora do projeto. Se aparecer um pedido
+para permitir essa leitura, pode aceitar." Nada ali é para editar.
 Nada ali é para editar.
 
 ## 2. Continuar a instalação
