@@ -170,12 +170,19 @@ def _no_git_add(proj, pathspec):
     return {n for n in saida.split("\0") if n}
 
 
+def _comando(proj, alvos, mensagem):
+    """O git add e o commit que a tela mostra. Com outra coisa já separada no índice, o commit repete os caminhos,
+    para não a levar junto; sem nada separado fica curto, e cabe na tela."""
+    lista = " ".join(map(shlex.quote, alvos))
+    so_isto = " -- " + lista if _git(proj, "diff", "--cached", "--name-only")[1] else ""
+    return 'git add %s && git commit -m "%s"%s' % (lista, mensagem, so_isto)
+
+
 def _guardar(proj, kit, escolhidos, gitignore):
     """A pendência que pede para guardar no git o que foi escolhido para ele, ou None. Só com a instalação
     terminada, e só o que ainda não tem nada no HEAD. gitignore: a mudança dele vai no mesmo comando. Ficam fora
     o arquivo intocável, o que é só desta máquina e o repositório embutido, pelo padrão e não pelo nome: vale
-    também para o que nascer antes de o comando ser colado. O commit repete os caminhos, para não levar o que a
-    pessoa já tinha no índice."""
+    também para o que nascer antes de o comando ser colado."""
     if not os.path.exists(os.path.join(proj, PRODUTO)):
         return None
     novos = {}
@@ -198,8 +205,7 @@ def _guardar(proj, kit, escolhidos, gitignore):
             fora.append(pathspec)
             falta -= tira
     alvos = ([GITIGNORE] if gitignore else []) + [c.rstrip("/") for c in caminhos] + fora
-    lista = " ".join(map(shlex.quote, alvos))
-    comando = 'git add %s && git commit -m "%s" -- %s' % (lista, MENSAGEM_DO_AMBIENTE, lista)
+    comando = _comando(proj, alvos, MENSAGEM_DO_AMBIENTE)
     return {"categoria": "git", "onde": ", ".join(caminhos), "caminhos": caminhos, "gitignore": gitignore,
             "comando": comando,
             "texto": f"Ainda fora do git, e a sua escolha é guardar no projeto: `{comando}`."}
@@ -349,7 +355,7 @@ def _ignorar(ctx):
     elif mudou:
         pend.append({"categoria": "git", "onde": GITIGNORE,
                      "texto": "O .gitignore mudou e só vale para o time depois do commit: "
-                              "`git add .gitignore && git commit -m \"chore: ignora material de IA\" -- .gitignore`."})
+                              "`%s`." % _comando(proj, [GITIGNORE], "chore: ignora material de IA")})
     return acoes, pend
 
 
