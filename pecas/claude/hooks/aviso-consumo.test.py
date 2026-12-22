@@ -233,6 +233,42 @@ with tempfile.TemporaryDirectory() as tmp:
              "tabela de preço ausente" in sinal(os.path.join(tmp, "nao-existe.json"))[1].get("systemMessage", ""))
     conferir("tabela em dia: calado", sinal(tabela_de_teste(hoje.isoformat(), tmp))[1] == {})
 
+    # A instalação pela metade (kit.json sem produto.md): o sinal espera a próxima conversa, sem gravar nada.
+    home_b = os.path.join(tmp, "home-b")
+    proj_b = os.path.realpath(os.path.join(tmp, "instalando"))
+    pasta_b = os.path.join(home_b, ".claude", "projects", re.sub(r"[^A-Za-z0-9]", "-", proj_b))
+    os.makedirs(pasta_b)
+    os.makedirs(os.path.join(proj_b, "spec", "_fontes"))
+    kit_json = os.path.join(proj_b, "spec", "_fontes", "kit.json")
+    produto = os.path.join(proj_b, "spec", "produto.md")
+    cache_b = os.path.join(pasta_b, "consumo-sinal.json")
+    velha_b = tabela_de_teste((hoje - dt.timedelta(days=31)).isoformat(), tmp)
+    preco_b = PRECO_CONFERIR.format("tabela de preço conferida há 31 dias")
+
+    def sinal_b(com_cache):
+        if com_cache:
+            with open(cache_b, "w") as f:
+                json.dump({"dia": "2000-01-01", "analise": hoje.isoformat(), "precos": None}, f)
+        env = dict(os.environ, HOME=home_b, CLAUDE_PROJECT_DIR=proj_b, PRUMO_PRECOS=velha_b)
+        p = subprocess.run([sys.executable, HOOK], input="{}", capture_output=True, text=True, env=env, cwd=proj_b)
+        registrar(p.stdout)
+        return p.returncode, (json.loads(p.stdout) if p.stdout.strip() else {})
+
+    open(kit_json, "w").close()
+    codigo_b, dados_b = sinal_b(False)
+    conferir("kit.json sem produto.md (instalação pela metade): silêncio e nenhum consumo-sinal.json",
+             codigo_b == 0 and dados_b == {} and not os.path.exists(cache_b))
+    open(produto, "w").close()
+    codigo_b, dados_b = sinal_b(True)
+    conferir("kit.json com produto.md (instalação terminou): o sinal sai como hoje",
+             codigo_b == 0 and dados_b.get("systemMessage") == preco_b)
+    os.remove(kit_json)
+    os.remove(produto)
+    os.remove(cache_b)
+    codigo_b, dados_b = sinal_b(True)
+    conferir("sem kit.json (o caso do kit): o sinal sai como hoje, sem produto.md",
+             codigo_b == 0 and dados_b.get("systemMessage") == preco_b)
+
 med_teste = hook.medidor()
 fresca = os.environ["PRUMO_PRECOS"]
 conferir("tabela em dia e todo modelo em uso com preço: nada a conferir",
