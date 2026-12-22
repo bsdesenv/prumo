@@ -98,7 +98,10 @@ Regras que o grafo precisa cumprir:
 - **Contrato primeiro.** Se duas tarefas compartilham uma interface, o tipo, o schema ou o
   endpoint nasce numa tarefa da etapa 1. O consumidor depende dela e só lê o contrato.
 - **Um dono por arquivo.** `escreve:` lista caminhos exatos, ou uma pasta com `/` no fim. Dois
-  donos só convivem se um depender do outro. Não use glob para "reservar" uma área.
+  donos só convivem se um depender do outro. Não use glob para "reservar" uma área. O `escreve` é
+  previsão: na execução, quem executa muda também o arquivo de fora dele que o AC ou o teste pedir,
+  e o diz no retorno. Entre frentes, o arquivo de uma que importa o arquivo da outra reprova o plano:
+  o que as duas usam vai para a frente 0, ou as tarefas ficam na mesma frente.
 - **Um dono por contrato.** `possui:` é de uma tarefa só; `le:` é de quem consome. Contrato que já
   existe fora do plano entra como `@Nome` e não tem dono aqui.
 - **Paralelismo é o default da etapa 1.** O grafo começa com o maior número de tarefas
@@ -183,7 +186,7 @@ Campos do cabeçalho:
 | `devs` | Quantos devs trabalham nesta frente de trabalho. Obrigatório, e perguntado no TASKS quando a pessoa não disse. `1` quer dizer sem frentes: as tarefas não levam `frente` |
 | `dev_<n>` | Opcional. Nome do dev da frente `n` (`dev_0` é quem faz a fundação). Gravado quando o dev diz a frente, com o nome do `git config user.name` dele, e lido nas próximas sessões; o validador confere o índice (0 a `devs`), nome vazio, lacuna e frente repetida (a fundação pode repetir). Um dev pode ter várias frentes: o mesmo nome em duas ou mais frentes passa |
 | `hubs` | Opcional. Arquivos centrais (rotas, menu, permissões, dependências) que só a frente 0 edita. Caminho exato ou pasta com `/` no fim, sem glob |
-| `compartilhados` | Opcional. Linha `compartilhados: <caminho>, <caminho>`: arquivos que mais de uma frente escreve. Caminhos exatos, sem glob |
+| `compartilhados` | Opcional. Linha `compartilhados: <caminho>, <caminho>`: arquivos que mais de um plano escreve; dentro do plano, nenhum arquivo fica em duas frentes. Caminhos exatos, sem glob |
 | `depois` | Opcional. Linha `depois: <plano>`: o id do plano (o nome do arquivo sem `.md`) que este plano espera |
 | `justificativa` | Por que esse limite, e não outro. Uma linha, com o número de tarefas e o gargalo |
 | `parada` | Opcional. Só quando a feature para por algo além da regra geral, que já está na skill `spec` (etapa vermelha, segunda falha, contrato alterado) e no teto de turnos do agente |

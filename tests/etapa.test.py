@@ -58,10 +58,10 @@ def retoma_pela_linha(t):
 
 
 def trata_arvore_suja(t):
-    """Retomando com a árvore suja: confere pelo `escreve`, mantém o diff parcial, bloqueia o que é alheio."""
+    """Retomando com a árvore suja: confere pelo `escreve`, mantém o diff parcial, e o que é alheio fica intocado e nomeado em `RESTA`."""
     return ("árvore suja" in t and "git status --short" in t and "diff parcial" in t
             and re.search(r"fora de (?:todo|qualquer) `escreve`", t) is not None
-            and "STATUS: bloqueado" in t
+            and "fica intocado e vai nomeado em `RESTA`" in t
             and re.search(r"Nunca `git checkout`", t) is not None
             and re.search(r"por caminho", t) is not None)
 
@@ -254,7 +254,7 @@ conferir("o prompt da revisão por cláusula está no manifesto, em spec/_fontes
 # --- o contrato da etapa, nos dois runtimes
 CONTRATO = (("o retorno traz STATUS: concluído | bloqueado | limite", retorno_com_limite),
             ("retoma pela linha `retomar` e para entre tarefas no limite", retoma_pela_linha),
-            ("na retomada com árvore suja, confere pelo `escreve`, mantém o diff parcial e bloqueia o alheio",
+            ("na retomada com árvore suja, confere pelo `escreve`, mantém o diff parcial e nomeia o alheio em `RESTA`",
              trata_arvore_suja),
             ("espera os retornos dos workers antes de fechar", espera_os_retornos),
             ("o portão é por script, e o `retomar` vem do validador", portao_por_script),

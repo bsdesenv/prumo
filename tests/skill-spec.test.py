@@ -249,12 +249,12 @@ D10 = {
     "branch da frente, saído da `desenv`": [r"`frente/<id>`, saído da `desenv`"],
     "um commit por tarefa verde": [r"um commit por tarefa verde"],
     "fim de etapa: fetch, rebase na origin/desenv, suíte verde e o push": [
-        r"`git fetch`", r"rebase na `origin/desenv`", r"suíte verde", r"`git push origin HEAD:desenv`"],
+        r"`git fetch`", r"`git rebase --autostash` na `origin/desenv`", r"suíte verde", r"`git push origin HEAD:desenv`"],
     "a frente 0 entra antes": [r"frente 0, quando houver, entra antes das outras"],
     "a entrada do CHANGELOG é da frente": [r"entrada do CHANGELOG"],
     "um worktree por frente no mesmo computador": [r"mesmo computador, cada frente tem o seu worktree"],
-    "conflito em arquivo da outra frente para a etapa e vai ao dono": [
-        r"conflito[^.]*arquivo da outra frente[^.]*para[^.]*dono[^.]*recorte errou"],
+    "conflito no rebase: quem integra junta as duas mudanças; o que se contradiz vai a `## Comunicados`": [
+        r"Conflito no rebase: quem integra junta as duas mudanças e roda a suíte[^.]*contradizem[^.]*outra frente[^.]*Comunicados[^.]*segue com outra tarefa"],
 }
 
 LISTA_PROIBIDA = ["dado pessoal", "nome de pessoa", "instituição", "outro projeto", "caminho local",

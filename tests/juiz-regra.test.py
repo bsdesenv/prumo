@@ -128,23 +128,22 @@ conferir("skill: sem triagem, cruzado nem registro", sem_triagem_cruzado_nem_reg
 
 def regra_sinaliza(texto):
     """Achado no plano (juiz, etapa ou sessão) se sinaliza com a linha MONTAGEM: e a correção em texto ao dono, que
-    corrige o plano; quem executa não edita Contratos, AC, escreve, depende nem decisões do plano."""
+    emenda o plano; quem executa não edita o plano durante a execução."""
     return ("Achado no **plano**, de juiz, `etapa` ou sessão, se sinaliza, não se corrige" in texto
-            and "a linha `MONTAGEM:` e a correção proposta, em texto, vão ao dono, que corrige o plano" in texto
-            and "quem executa não edita Contratos, AC, `escreve`, `depende` nem decisões do plano" in texto)
+            and "a linha `MONTAGEM:` e a correção proposta, em texto, vão à sessão, que emenda o plano" in texto
+            and "quem executa não edita o plano durante a execução, salvo o status, os registros e a emenda da sessão" in texto)
 
 
 def regra_bloqueio(texto):
     """O bloqueio para a tarefa afetada e avisa o humano; no projeto instalado, vai à spec."""
-    return ("Se o achado bloqueia, a tarefa afetada para e o humano é avisado" in texto
+    return ("Se o achado muda AC, contrato, decisão ou entrega, a tarefa afetada para e o dono é avisado" in texto
             and "em projeto instalado, o bloqueante vai também à spec "
                 "(`## Comunicados` do arquivo vivo e `spec/estado.md`)" in texto)
 
 
 def regra_codigo_contra_plano(texto):
     """"Corrija antes de seguir" vale para o código da tarefa, dentro do escopo; o plano vai ao dono."""
-    return ("\"Corrija antes de seguir\" vale para o achado no **código** da tarefa, dentro do escopo dela; "
-            "achado no plano vai ao dono" in texto)
+    return "\"Corrija antes de seguir\" vale para o achado no **código** da tarefa, dentro do escopo dela." in texto
 
 
 def regra_registro(texto):
@@ -154,7 +153,7 @@ def regra_registro(texto):
 
 def regra_leva_ao_dono(texto):
     """A sessão leva ao dono, que corrige a origem; "a sessão corrige a origem" sai."""
-    return ("a sessão leva ao dono, que corrige a origem" in texto
+    return ("a sessão corrige o plano por emenda, registra e segue" in texto
             and "a sessão corrige a origem" not in texto
             and "Quem corrige a origem é a sessão" not in texto)
 
@@ -169,15 +168,15 @@ def regra_quem_corrige_no_bullet(skill):
         and regra_registro(b[0])
 
 
-conferir("regra: achado no plano é sinalizado ao dono, e o executor não edita contrato, AC, escreve, depende nem decisão",
+conferir("regra: achado no plano é sinalizado à sessão, e o executor não edita o plano durante a execução",
          nos_dois(regra_sinaliza, MONTAGEM_SKILL, MONTAGEM_ROT) and regra_quem_corrige_no_bullet(MONTAGEM_SKILL))
-conferir("regra: o bloqueio para a tarefa, avisa o humano e vai à spec do projeto instalado",
+conferir("regra: o que muda AC, contrato, decisão ou entrega para a tarefa, avisa o dono e vai à spec do projeto instalado",
          nos_dois(regra_bloqueio, MONTAGEM_SKILL, MONTAGEM_ROT))
-conferir("regra: corrija antes de seguir vale para o código da tarefa, e o plano vai ao dono",
+conferir("regra: corrija antes de seguir vale para o código da tarefa",
          nos_dois(regra_codigo_contra_plano, MONTAGEM_SKILL, MONTAGEM_ROT))
 conferir("regra: Conferência e Execução seguem como escrita de registro",
          nos_dois(regra_registro, MONTAGEM_SKILL, MONTAGEM_ROT))
-conferir("regra: a sessão leva ao dono, que corrige a origem",
+conferir("regra: a sessão corrige o plano por emenda, registra e segue",
          nos_dois(regra_leva_ao_dono, MONTAGEM_SKILL, MONTAGEM_ROT))
 
 # ---------------------------------------------------------------- o que a edição não tira (tests/montagem.test.py)
@@ -211,13 +210,13 @@ conferir("mutação: a frase \"Sem segunda opinião\" antiga na skill reprova",
          not segunda_opiniao_aponta_os_juizes(
              REVISAO.replace("em **Os juízes**", "do nível da tarefa"), TEMPLATE))
 
-SEM_DONO = "ao dono, que corrige o plano"
-SEM_PROIBICAO = "quem executa não edita Contratos, AC, `escreve`, `depende` nem decisões do plano"
-SEM_BLOQUEIO = "Se o achado bloqueia, a tarefa afetada para e o humano é avisado"
+SEM_DONO = "à sessão, que emenda o plano"
+SEM_PROIBICAO = "quem executa não edita o plano durante a execução, salvo o status, os registros e a emenda da sessão"
+SEM_BLOQUEIO = "Se o achado muda AC, contrato, decisão ou entrega, a tarefa afetada para e o dono é avisado"
 SEM_SPEC = "em projeto instalado, o bloqueante vai também à spec (`## Comunicados` do arquivo vivo e `spec/estado.md`)"
-SEM_RESSALVA = "\"Corrija antes de seguir\" vale para o achado no **código** da tarefa, dentro do escopo dela; "
+SEM_RESSALVA = "\"Corrija antes de seguir\" vale para o achado no **código** da tarefa, dentro do escopo dela. "
 SEM_REGISTRO = "Registrar `## Conferência` e `## Execução` é escrita de registro e segue permitida"
-LEVA = "a sessão leva ao dono, que corrige a origem"
+LEVA = "a sessão corrige o plano por emenda, registra e segue"
 
 
 def regra_inteira(skill, rot):
@@ -235,12 +234,12 @@ def mutante_regra(nome, antigo, novo):
              ok_skill and sem_na_skill and sem_no_rot)
 
 
-mutante_regra("sem \"dono corrige\"", SEM_DONO, "ao dono")
+mutante_regra("sem \"a sessão emenda\"", SEM_DONO, "ao dono")
 mutante_regra("sem \"não edita Contratos, AC, `escreve`, `depende` nem decisões\"", SEM_PROIBICAO,
-              "quem executa corrige o plano")
-mutante_regra("sem o bloqueio e o aviso ao humano", SEM_BLOQUEIO, "Se o achado bloqueia, a tarefa segue")
+              "quem executa corrige o plano na execução")
+mutante_regra("sem o bloqueio e o aviso ao humano", SEM_BLOQUEIO, "Se o achado muda AC, a tarefa segue")
 mutante_regra("sem a spec do projeto instalado", SEM_SPEC, "em projeto instalado, nada mais")
-mutante_regra("sem a ressalva do código", SEM_RESSALVA, "\"Corrija antes de seguir\" vale para tudo; ")
+mutante_regra("sem a ressalva do código", SEM_RESSALVA, "\"Corrija antes de seguir\" vale para tudo. ")
 mutante_regra("sem a escrita de registro", SEM_REGISTRO, "Registrar `## Conferência` e `## Execução` é proibido")
 mutante_regra("com \"a sessão corrige a origem\" de volta", LEVA, "a sessão corrige a origem")
 
@@ -316,6 +315,18 @@ conferir("CLAUDE.md: aponta o painel do validador e a peça", claude_aponta_pain
 conferir("mutação: sem o painel do validador no CLAUDE.md, o caso reprova",
          not claude_aponta_painel_e_peca(CLAUDE_MD.replace("o painel é o que `verificar-plano.sh` imprime",
                                                            "o painel é o da cabeça")))
+
+# ---------------------------------------------------------------- a regra do `escreve` (execução livre dentro da frente)
+REGRA_A = "O `escreve` é previsão. Quem executa muda também o arquivo de fora dele que o AC ou o teste pedir, e o diz no retorno. Não toca no arquivo de outra frente, no de tarefa que roda ao mesmo tempo, nem no de trava. AC, contrato e decisão do plano não mudam na execução. No teste, muda só a afirmação que o AC mudou: nada se apaga, pula nem afrouxa."
+PECAS_REGRA_A = ["pecas/claude/agents/etapa.md", "pecas/opencode/agents/etapa.md", "pecas/claude/agents/pleno.md",
+                 "pecas/opencode/agents/pleno.md", "pecas/claude/agents/mecanico.md", "pecas/opencode/agents/mecanico.md",
+                 "pecas/spec/SKILL.md", "pecas/spec/templates/roteamento.md"]
+sem_regra_a = [f for f in PECAS_REGRA_A if REGRA_A not in ler(f)]
+conferir("regra A: a frase inteira está na etapa, no pleno, no mecanico (nos dois runtimes), na SKILL e no roteamento"
+         + (": falta em " + ", ".join(sem_regra_a) if sem_regra_a else ""), not sem_regra_a)
+for trecho in ("nada se apaga, pula nem afrouxa", "AC, contrato e decisão do plano não mudam na execução"):
+    conferir("mutação: a regra A sem \"" + trecho + "\" reprova",
+             REGRA_A.replace(trecho, "") != REGRA_A and all(REGRA_A.replace(trecho, "") not in ler(f) for f in PECAS_REGRA_A))
 
 if falhas:
     print(f"\n{len(falhas)} falha(s)")
