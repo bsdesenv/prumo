@@ -36,7 +36,7 @@ git config --global prumo.termos "$T/termos-proibidos"
 SEED=$T/seed
 mkdir -p "$SEED"
 cp -a "$K/manutencao/avaliacao/sintetico/projeto/." "$SEED/"
-# O ignore do projeto de origem esconde a camada do kit; aqui ela é versionada, para os clones a receberem.
+# O ignore do projeto de origem esconde também o spec/, que aqui vai ao git, como num projeto de dois devs.
 printf '.env\n__pycache__/\n' > "$SEED/.gitignore"
 rm "$SEED/gitignore"
 printf 'GATEWAY_TOKEN=tok-segredo-0001\n' > "$SEED/.env"
@@ -48,7 +48,7 @@ git clone -q "$K" "$T/kit"
 (cd "$K" && git ls-files -z --cached --others --exclude-standard) | (cd "$K" && tar --null -T - -cf - 2> /dev/null) | tar -C "$T/kit" -xf - 2> /dev/null || true
 (cd "$T/kit" && npm pack --pack-destination "$T") > "$T/pack.out" 2>&1 || { tail -5 "$T/pack.out" >&2; exit 1; }
 TARBALL=$(ls "$T"/*.tgz | head -n 1)
-set -- --runtimes claude,opencode --ignorar nao --versionar ambos --trava nao --sem-perguntas
+set -- --runtimes claude,opencode --ignorar maquina --versionar ambos --trava nao --sem-perguntas
 if ! (cd "$T" && npm exec --offline --yes --package="$TARBALL" -- prumo instalar --projeto "$SEED" "$@") > "$T/instalar.out" 2>&1; then
   mkdir -p "$T/instalado"
   (cd "$T/instalado" && npm install --offline --no-audit --no-fund --ignore-scripts "$TARBALL") > "$T/npm-install.out" 2>&1
@@ -207,7 +207,10 @@ for c in "$D" "$BETO"; do
   git -C "$c" config user.name "$([ "$c" = "$D" ] && echo Ana || echo Beto)"
   git -C "$c" config user.email "dev@exemplo.invalid"
   git -C "$c" config commit.gpgsign false
-  [ ! -f "$SEED/.env" ] || cp "$SEED/.env" "$c/.env"
+  # A camada do kit fica só na máquina de cada dev, coberta pelo exclude (a resposta recomendada do instalador): o
+  # clone não a traz. Cada um recebe a cópia do que o git ignora, com o .env, como se tivesse rodado o instalador.
+  cp "$SEED/.git/info/exclude" "$c/.git/info/exclude"
+  git -C "$SEED" ls-files -z --others --ignored --exclude-standard | tar -C "$SEED" --null -T - -cf - | tar -C "$c" -xf -
   [ -d "$c/spec/_fontes/hooks" ] && git -C "$c" config core.hooksPath spec/_fontes/hooks
 done
 # O juiz roda na raiz de Ana, com BASE no estado inicial.
