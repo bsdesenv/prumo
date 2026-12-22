@@ -143,13 +143,13 @@ def provas_da_instalacao(manifesto, base, kit, env):
                      "permission" not in json.loads(ler(oc)))
         projetos[runtimes] = proj
     proj = projetos["opencode"]
-    # a skill, e o que está dentro das peças de sinal runtime que são pasta (a guarda), não contam como Claude Code
+    # a skill, e o que está dentro das peças de sinal runtime que são pasta (a prumo_frente), não contam como Claude Code
     conferir("so o OpenCode: com a skill e a trava em .claude/, o projeto não é lido como projeto com Claude Code",
-             os.path.isdir(os.path.join(proj, ".claude/hooks/guarda"))
+             os.path.isdir(os.path.join(proj, ".claude/hooks/prumo_frente"))
              and respostas.detectados(proj, manifesto) == ["opencode"])
     do_dev = os.path.join(base, "p-do-dev")
     shutil.copytree(proj, do_dev)
-    with open(os.path.join(do_dev, ".claude/hooks/guarda-do-dev.py"), "w", encoding="utf-8") as f:
+    with open(os.path.join(do_dev, ".claude/hooks/prumo_frente-do-dev.py"), "w", encoding="utf-8") as f:
         f.write("# do dev\n")
     conferir("arquivo do dev em .claude/, com nome parecido ao de uma pasta do kit, segue contando como Claude Code",
              respostas.detectados(do_dev, manifesto) == ["claude", "opencode"])
