@@ -52,7 +52,7 @@ def instaladas(manifesto, runtimes, opcionais):
     """Destinos que a combinacao instala, pela regra do instalador (copias.planejar)."""
     valor = {"runtimes": list(runtimes)}
     valor.update({"opcionais." + k: v for k, v in opcionais.items()})
-    ctx = {"respostas": {"valor": valor}, "manifesto": manifesto, "kit": AQUI, "mem": "/mem"}
+    ctx = {"respostas": {"valor": valor}, "manifesto": manifesto, "kit": AQUI, "mem": "/mem", "proj": "/projeto-que-nao-existe"}
     destinos = set()
     for a in copias.planejar(ctx):
         if a["tipo"] == "atualizar":
