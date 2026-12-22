@@ -349,22 +349,15 @@ r = cobradas(AN, re.sub(r"(?ms)^```bash$.*?^```$", preencher_bloco, lido(AN["ori
 conferir("spec-analyze com so os comandos preenchidos: a pendencia some" + (f" ({r[0]['onde']})" if r else ""), r == [])
 
 
-def comentarios(rel):
-    """O texto de toda chave _comentario* do JSON, em qualquer nivel."""
-    vistos = []
-
-    def guardar(pares):
-        vistos.extend(json.dumps(v, ensure_ascii=False) for k, v in pares if k.startswith("_comentario"))
-        return dict(pares)
-    json.loads(lido(rel), object_pairs_hook=guardar)
-    return vistos
-
-
-JSONS = [i for i in REAL["pecas"] + REAL["instancias"] if i["origem"].endswith(".json") and i.get("lacunas")]
-conferir("ha JSON com lacuna e com _comentario para olhar", any(comentarios(i["origem"]) for i in JSONS))
-citados = [f"{i['origem']}: {m}" for i in JSONS for m in i["lacunas"] if any(m in c for c in comentarios(i["origem"]))]
-conferir("nenhum _comentario de peca JSON cita marcador da propria peca" + (f" ({citados})" if citados else ""),
-         not citados)
+# Quem instalou ate a 1.6.2 guarda a copia com o marcador citado na explicacao, sem as aspas do lugar de
+# preencher: a copia e do projeto, o atualizar nao a troca, e a citacao nao pode segurar a instalacao.
+antigo = trocado.replace('"_comentario": "', '"_comentario": "Entram no marcador __FRONT_BUILD_DIRS__ e no __COMANDOS_DE_VERIFICACAO__. ', 1)
+conferir("a copia antiga do settings.json cita os marcadores", antigo.count("__FRONT_BUILD_DIRS__") == 1)
+r = cobradas(SET, antigo)
+conferir("settings.json antigo, preenchido: a citacao do comentario nao conta" + (f" ({r[0]['onde']})" if r else ""), r == [])
+r = cobradas(AN, re.sub(r"(?ms)^```bash$.*?^```$", preencher_bloco, lido(AN["origem"]))
+             + "\nNa linguagem do projeto, `<DECLARACAO_SEM_TABELA>` acha a declaracao.\n")
+conferir("spec-analyze antigo, preenchido: a citacao do texto nao conta" + (f" ({r[0]['onde']})" if r else ""), r == [])
 
 # lacunas_aposentadas: o marcador que uma versao velha instalou e nunca foi preenchido. O manifesto aqui
 # e o real: o dado mora na chave dele, e o codigo so le a chave.
