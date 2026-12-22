@@ -566,7 +566,7 @@ Rodar os quinze, e não declarar pronto sem eles:
 
 1. **Contexto:** abrir sessão nova e pedir uma tarefa de tamanho médio. O agente tem que achar sozinho o padrão de referência, a regra de autorização e o executor certo. Se ele perguntar o básico, o passo 4 foi raso.
 2. **Sem duplicata:** escolher três regras e fazer `grep -rn` por elas em `CLAUDE.md`, `spec/`, `.claude/` e `.opencode/`. Cada uma em **um** lugar normativo, o resto ponteiro.
-3. **Sem lacuna esquecida:** o `--simular` do Passo 10 não lista nenhum item `agente`. É a mesma conta que o instalador faz antes de dizer que terminou.
+3. **Sem lacuna esquecida:** o `--simular` do Passo 10 não mostra pendência para o agente. É a mesma conta que o instalador faz antes de dizer que terminou.
 4. **Review instalado:** rodar o script e conferir com `diff` que o corpo é idêntico nos dois runtimes.
 5. **No git, só o que foi escolhido:** o `git status --porcelain` só mostra `spec/`, `.claude/`, `.opencode/`, `CLAUDE.md`, `.mcp.json` ou `opencode.json` se a escolha os mandou para o git.
 6. **Doc do ambiente honesta:** ler `spec/_IAdoc/AMBIENTE-IA.md` do começo ao fim procurando o que ela afirma e não existe. Todo link relativo resolve, toda contagem confere, a seção 5 usa nomes de arquivo reais deste repositório. Um marcador `<...>` esquecido reprova.
