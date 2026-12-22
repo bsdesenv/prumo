@@ -223,7 +223,7 @@ Para o **resto** (`spec/`, `.claude`, `.opencode`, `CLAUDE.md`, `AGENTS.md`, `.m
 2. **Padrão de conteúdo não é padrão de diretório.** `**/docs/*` cobre tudo dentro de `docs/` sem casar com o diretório em si. Ler o `.gitignore` de olho e concluir que falta cobertura é erro fácil.
 3. **`git check-ignore` esconde a cobertura de time quando existe entrada local.** Se o `exclude` casa no diretório, o git para ali e nunca reporta o `.gitignore`. Conferir com a checagem 6B do `spec-analyze`, que trata os dois casos, em vez de olhar a saída crua.
 
-Conferir no fim com `git status --porcelain`, que precisa sair vazio de qualquer material de IA.
+Conferir no fim com `git status --porcelain`: do material de IA, só aparece o que a escolha de versionar pôs no git.
 
 ## Passo 3 — Rascunhar `produto.md` a partir do código
 
@@ -566,9 +566,9 @@ Rodar os quinze, e não declarar pronto sem eles:
 
 1. **Contexto:** abrir sessão nova e pedir uma tarefa de tamanho médio. O agente tem que achar sozinho o padrão de referência, a regra de autorização e o executor certo. Se ele perguntar o básico, o passo 4 foi raso.
 2. **Sem duplicata:** escolher três regras e fazer `grep -rn` por elas em `CLAUDE.md`, `spec/`, `.claude/` e `.opencode/`. Cada uma em **um** lugar normativo, o resto ponteiro.
-3. **Sem lacuna esquecida:** `grep -rn "<[A-Z_]\{4,\}>\|__FRONT_BUILD_DIRS__" .claude/ .opencode/ spec/ .mcp.json opencode.json` sem nenhum acerto.
+3. **Sem lacuna esquecida:** o `--simular` do Passo 10 não lista nenhum item `agente`. É a mesma conta que o instalador faz antes de dizer que terminou.
 4. **Review instalado:** rodar o script e conferir com `diff` que o corpo é idêntico nos dois runtimes.
-5. **Nada versionado:** `git status --porcelain` sem linha de `spec/`, `.claude/`, `.opencode/`, `CLAUDE.md`, `.mcp.json` ou `opencode.json`.
+5. **No git, só o que foi escolhido:** o `git status --porcelain` só mostra `spec/`, `.claude/`, `.opencode/`, `CLAUDE.md`, `.mcp.json` ou `opencode.json` se a escolha os mandou para o git.
 6. **Doc do ambiente honesta:** ler `spec/_IAdoc/AMBIENTE-IA.md` do começo ao fim procurando o que ela afirma e não existe. Todo link relativo resolve, toda contagem confere, a seção 5 usa nomes de arquivo reais deste repositório. Um marcador `<...>` esquecido reprova.
 7. **Travas testadas:** `sh .claude/hooks/safety-net.test.sh`, `node .opencode/plugins/safety-net.test.mjs`, `node .opencode/plugins/aviso-cache.test.mjs`, `python3 .claude/hooks/aviso-lote.test.py`, `python3 .claude/hooks/aviso-delegacao.test.py`, `python3 .claude/hooks/aviso-contexto.test.py`, `python3 .claude/hooks/aviso-leitura.test.py`, `python3 .claude/hooks/aviso-plano.test.py`, `python3 .claude/hooks/aviso-consumo.test.py`, `python3 .claude/hooks/aviso-kit.test.py`, `python3 .claude/hooks/aviso-travas.test.py` e `python3 .claude/hooks/trava-pleno.test.py` e `python3 .claude/hooks/trava-escrita.test.py`, todos com zero falhas (o do `aviso-contexto` cobre também a linha do cache, com o fuso fixado), o de shell do `safety-net` com timeout longo (pode passar de um minuto). Trava que ninguém rodou não conta como instalada.
 8. **Backup de pé:** `./spec/_fontes/backup.sh` gera o tar, `tar -tzf` mostra a `spec/`, o arquivo de instrução e a pasta de memória, e a data entra em `estado.md`. Só se aplica onde a camada de IA não é versionada, que é o caso padrão deste kit.
