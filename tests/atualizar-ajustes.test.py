@@ -13,6 +13,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import unittest.mock
 
 AQUI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, AQUI)
@@ -108,6 +109,13 @@ conferir("a troca aceita leva as listas mesmo com o resto editado, sem o coment�
          delta is not None and delta["naoversionar"] == ["dados-reais"])
 conferir("migrar: a peça fica ok", item["estado"] == "ok")
 conferir("migrar: a peça já ok não é migrada de novo", not at.migravel_hook(item))
+# No comando inteiro, a peça migrada conta entre as que já estavam no projeto e foram trocadas
+inteiro, res = os.path.join(tmp, "inteiro"), {}
+escrever(os.path.join(inteiro, "spec", "_fontes", "hooks", "pre-commit"), copia)
+escrever(os.path.join(inteiro, "spec", "_fontes", "kit.json"), json.dumps({"git": {"ignorar": "time"}}))
+with unittest.mock.patch.dict(os.environ, HOME=os.path.join(tmp, "casa")), contextlib.redirect_stdout(io.StringIO()):
+    at.main(["--projeto", inteiro, "--aplicar"], res)  # o backup vai para o HOME de mentira
+conferir("migrar: a peça migrada conta como trocada no resultado", res.get("trocadas") == 1)
 
 # A cópia que veio de uma versão antiga do kit: o pre-commit do kit de hoje tem código a mais, e a
 # migração tem de achar a versão de que a cópia saiu, no histórico do git. Se o histórico não tem uma

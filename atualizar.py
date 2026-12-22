@@ -380,7 +380,7 @@ def decidir_e_aplicar(a, proj, itens, parados, gravado, avisos, enfeita, ui_mod,
             decidir(proj, itens, a.aceitar, a.trocar)
         except KeyboardInterrupt:
             return cancelado_nas_perguntas(enfeita, ui_mod, resultado), feitos, parados, escritos
-        resultado["trocadas"] = sum(1 for i in itens if i["estado"] in ("defasada", "modo", "aposentada"))
+        resultado["trocadas"] = sum(1 for i in itens if i["estado"] in ("migrar", "defasada", "modo", "aposentada"))
         feitos, parados, _, escritos = aplicar(proj, itens, gravado, ui_mod)
         resultado["aplicadas"] = feitos
         if not (enfeita and ui_mod is not None):  # no fio, o diagnóstico já conta as aplicadas
