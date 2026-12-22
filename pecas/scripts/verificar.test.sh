@@ -1119,6 +1119,27 @@ plano vermelho: 3 falha(s)" 1
   ue_caso FALHA loja/pedidos/__init__.py loja/relatorio/gerar.py "from .. import pedidos"
   ue_caso FALHA app/Pedidos/Criar.php app/Relatorio/Gerar.php '<?php\nuse App\\Pedidos\\Criar;'
   ue_caso FALHA app/Pedidos/Criar.php app/Relatorio/Gerar.php '<?php\nuse \\App\\Pedidos\\Criar as C;'
+  # a raiz que nao e a do projeto e o atalho: a pasta que tem os dois arquivos, e o src de quem importa
+  ue_caso FALHA src/pedidos/criar.ts src/relatorio/relatorio.ts "import { criar } from '@/pedidos/criar'"
+  ue_caso FALHA web/src/pedidos/criar.ts web/src/relatorio/relatorio.ts "import { criar } from '@/pedidos/criar'"
+  ue_caso FALHA src/web/src/pedidos/criar.ts src/web/src/relatorio/relatorio.ts "import { criar } from '@/pedidos/criar'"
+  ue_caso FALHA src/pedidos/criar.ts ./src/relatorio/relatorio.ts "import { criar } from '@/pedidos/criar'"
+  ue_caso FALHA src/config.ts src/relatorio/relatorio.ts "import c from '@/config'"
+  ue_caso FALHA src/components/Botao.vue src/pages/Relatorio.vue "import B from '@components/Botao.vue'"
+  ue_caso FALHA src/components/Botao.vue src/pages/Relatorio.vue "import B from '~/components/Botao.vue'"
+  ue_caso FALHA src/lib/pedidos.ts src/routes/relatorio.ts "import { p } from '\$lib/pedidos'"
+  ue_caso FALHA src/pages/Pedidos.vue src/router/rotas.ts "{ component: () => import('@/pages/Pedidos.vue') }"
+  ue_caso FALHA src/stores/pedidos.ts src/pages/Relatorio.vue "import { usePedidos } from 'stores/pedidos'"
+  ue_caso FALHA src/pedidos/criar.ts tests/relatorio.test.ts "import { criar } from '@/pedidos/criar'"
+  ue_caso FALHA src/config.ts tests/relatorio.test.ts "import c from '@/config'"
+  ue_caso FALHA web/src/pedidos/criar.ts web/tests/relatorio.test.ts "import { criar } from '@/pedidos/criar'"
+  ue_caso FALHA resources/js/Components/Botao.vue resources/js/Pages/Relatorio.vue "import B from '@/Components/Botao.vue'"
+  ue_caso FALHA src/pedidos/criar.lua src/relatorio/gerar.lua "local c = require('pedidos.criar')"
+  ue_caso FALHA src/pedidos/criar.py src/relatorio/gerar.py "from pedidos.criar import criar"
+  ue_caso FALHA src/pedidos/criar.py src/relatorio/gerar.py "from pedidos import criar"
+  ue_caso FALHA src/pedidos/criar.py tests/test_gerar.py "from pedidos.criar import criar"
+  ue_caso FALHA backend/app/pedidos/criar.py backend/app/relatorio/gerar.py "from app.pedidos.criar import criar"
+  ue_caso FALHA src/main/java/ex/pedidos/Criar.java src/main/java/ex/relatorio/Gerar.java "import ex.pedidos.Criar;"
   # comentario e texto que citam o arquivo
   ue_caso passa src/pedidos/criar.ts src/relatorio/relatorio.ts "// os dados vem from src/pedidos/criar.ts"
   ue_caso passa src/pedidos/criar.ts src/relatorio/relatorio.ts "// TODO: use pedidos.criar"
@@ -1149,14 +1170,24 @@ plano vermelho: 3 falha(s)" 1
   ue_caso passa src/pedidos/criar.py src/relatorio/gerar.py "from ..pedidos import apagar"
   ue_caso passa app/Modules/Pedidos/Models/Item.php app/Modules/Relatorio/Gerar.php '<?php\nuse App\\Modules\\Relatorio\\Models\\Item;'
   ue_caso passa app/Pedidos/Criar.php app/Relatorio/Gerar.php '<?php\nuse App\\Pedidos\\Criar\\Item;'
+  # o mesmo nome em outra raiz, o pacote e o nome solto
+  ue_caso passa api/client.ts web/src/App.ts "import { get } from '@/api/client'"
+  ue_caso passa apps/admin/src/api/client.ts apps/loja/src/App.ts "import { get } from '@/api/client'"
+  ue_caso passa src/ui/types.ts src/ui/Tela.ts "import { T } from '@/types'"
+  ue_caso passa resources/js/Pages/types.ts resources/js/Pages/Index.vue "import { T } from '@/types'"
+  ue_caso passa src/api/client.ts web/src/App.ts "import { get } from 'api/client'"
+  ue_caso passa web/src/pedidos/criar.ts tests/x.test.ts "import { criar } from '@/pedidos/criar'"
+  ue_caso passa src/core.ts src/ui/Tela.ts "import { C } from '@angular/core'"
+  ue_caso passa src/config.ts src/relatorio/relatorio.ts "import x from 'config'"
+  ue_caso passa servico_a/app/models.py servico_b/app/gerar.py "from app.models import Pedido"
+  ue_caso passa src/criar.py src/relatorio/gerar.py "import criar"
   # limites declarados: e uso, e passa calado
-  ue_caso passa src/pedidos/criar.ts src/relatorio/relatorio.ts "import { criar } from '@/pedidos/criar'"
+  ue_caso passa src/Pedidos/Criar.php src/Relatorio/Gerar.php '<?php\nuse App\\Pedidos\\Criar;'
+  ue_caso passa src/main/java/ex/pedidos/Criar.java src/test/java/ex/relatorio/GerarTest.java "import ex.pedidos.Criar;"
   ue_caso passa internal/pedidos/criar.go internal/relatorio/gerar.go 'import "ex.com/app/internal/pedidos"'
   ue_caso passa pedidos/__init__.py relatorio/gerar.py "import pedidos"
   ue_caso passa pedidos/criar.py relatorio/gerar.py "from pedidos import (\n    criar,\n)"
   ue_caso passa app/Pedidos/Criar.php app/Relatorio/Gerar.php '<?php\nuse App\\Pedidos\\{Criar, Apagar};'
-  ue_caso passa src/pedidos/criar.py src/relatorio/gerar.py "from pedidos.criar import criar"
-  ue_caso passa src/main/java/ex/pedidos/Criar.java src/main/java/ex/relatorio/Gerar.java "import ex.pedidos.Criar;"
   ue_caso passa bin/pedidos.sh bin/relatorio.sh 'source "$AQUI/pedidos.sh"'
 
   # ue_plano <sed do plano> <conteudo do relatorio.ts>: a fixture, com o criar.ts da frente 1 e o relatorio.ts da frente 2.
