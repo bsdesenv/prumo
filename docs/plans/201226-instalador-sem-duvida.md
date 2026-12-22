@@ -1,10 +1,10 @@
 # O instalador sem dúvida: um fim só, o Recomendado num Enter e tudo em português
 
-> 20/12/2026 · kit `prumo` · arquivo vivo · status: aprovado em 20/12/2026 · devs: 1 ·
+> 20/12/2026 · kit `prumo` · arquivo vivo · status: concluído em 22/12/2026 (o CI das três células verde no 4cfdcaa) · devs: 1 ·
 > Nasce do pedido do dono em 20/12/2026: "o instalador é um facilitador, um layout onde ninguém precisa ter dúvida nenhuma; todos os passos o dev deve conseguir entender através do instalador sem precisar ir na documentação. Estude instaladores de NPX e faça com a melhor UX e UI." Entra na 1.7.0, que é a versão do ambiente de IA, por decisão do dono: o ambiente sai como 1.7.0 e a guarda como 1.8.0, para isolar o risco. O estudo de 15 padrões e 5 antipadrões (create-vite, create-next-app, create-astro, clack, shadcn e o clig.dev) e a auditoria das telas de hoje estão em `docs/plans/201226-instalador-sem-duvida/provas/` (a sessão os copia ao commitar o plano); as referências `A1` a `C` das decisões são dessa auditoria, no formato `<cenário>:<linha>` da saída limpa. O código auditado é o do 86a1eac e o do HEAD 0231ad3 (`git diff --stat 86a1eac HEAD -- instalador bin instalar.py atualizar.py remover.py ambiente.py problemas.py` sai vazio).
 > Linha de base: `sh testar.sh` verde no commit em que o plano for aprovado; a contagem de harnesses vai na seção Execução.
 
-pode sair: não — as tarefas estão concluídas; faltam o dono ler as telas (Fecho, item 7) e o ramo `lancamento/1.7.0` avançar com o portão verde. Quando fechar, sai na 1.7.0 pelo cherry-pick dos commits dele no ramo `lancamento/1.7.0`, e o commit de versão é o último e é do dono.
+pode sair: sim — as 24 tarefas estão concluídas e as provas estão em `### Conferido`. Só sai junto com o 221226, que muda o fim da instalação e leva a leitura das telas pelo dono. Quando fechar, sai na 1.7.0 pelo cherry-pick dos commits dele no ramo `lancamento/1.7.0`, e o commit de versão é o último e é do dono.
 
 ## Contexto
 
@@ -825,13 +825,11 @@ No fim da fase:
 - **`mcp__<servidor>` na forma curta, no Claude Code (AC-2515, AC-2517):** sessão real em 22/12/2026 (2.1.322, US$ 0,0034), com um servidor de prova. O agente com a forma curta e o com `__*` chamaram a ferramenta; o agente sem ela não a tinha.
 - **No OpenCode, só o `pleno` alcança o servidor (AC-2515, AC-2517):** sessão real em 22/12/2026 (1.19.5), com as peças do kit. O servidor registrou só a chamada do `pleno`; o `juiz-medio`, o `mecanico` e o agente principal responderam que não têm a ferramenta.
 - **Os botões do GitHub e do GitLab (AC-2502, AC-2508):** conferidos em 22/12/2026. No GitHub, na página real: a visibilidade é um menu que vem em "Public", "Add README" vem desligado, e o endereço HTTPS aparece no alto da página que abre; a frase da tela foi corrigida por isso. No GitLab, pela ajuda oficial e por uma página pública: o botão "Code" e a linha "Clone with HTTPS". A tela de criação do GitLab não foi vista, porque pede login.
+- O cherry-pick dos commits de código no ramo da 1.7.0 (AC-2511) é passo do lançamento, depois que os planos da versão fecham: está na linha `pode sair`, e não prende o fecho. Ensaiado em 22/12/2026 num worktree: 40 de 40 commits sem conflito e nenhum arquivo da guarda.
 
 ### NÃO CONFERIDO
 
-| Item | Destino | Prova que fecha |
-|---|---|---|
-| O cherry-pick dos commits de código do plano no ramo da 1.7.0: ensaiado em 22/12/2026 num worktree, 40 de 40 commits sem conflito e nenhum arquivo da guarda; falta o ramo avançar | AC-2511 | o portão verde no ensaio e o `lancamento/1.7.0` nele (Fecho, item 5) |
-| Se a frase é mesmo simples: a máquina confere a lista de termos e as 25 palavras, não o entendimento | AC-2506 | o dono lê as telas coladas na Execução (Fecho, item 7) |
+Nada em aberto aqui. A leitura das telas pelo dono (Fecho, item 7, AC-2506) passou ao Fecho do `221226-continue-a-instalacao`, item 4, porque ele muda o fim da instalação e as telas seriam lidas duas vezes. A 1.7.0 não sai sem ela.
 
 ## Comunicados
 
