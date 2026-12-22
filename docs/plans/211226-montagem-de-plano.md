@@ -12,39 +12,39 @@ A régua é a de outros frameworks: separar os assuntos para dois devs irem tare
 
 O que foi rodado, em clones e pastas descartáveis (nada na árvore do repositório):
 
-- **Arquivo fora do `escreve` de todos não barra nada**, com 1 ou 2 devs: o hook, o commit, a `faixa`, o push, o `pode-sair` e os dois `assumir` passam. Quem para a fase é só o texto: SKILL, a `etapa` (itens 3, 9 e 17) e o roteamento.
+- **Arquivo fora do `escreve` de todos não barra nada**, com 1 ou 2 devs: o hook, o commit, a `faixa`, o push, o `pode-sair` e os dois `assumir` passam. Quem para a fase é só o texto: SKILL, a `etapa` (itens 3, 9 e 17), o roteamento e o prompt que o `assumir` entrega.
 - **Arquivo da outra frente barra**, no hook, no commit, na `faixa` e no `pode-sair`. Isso fica como está.
-- **Editar o plano no meio da execução deixa o prompt da frente velho e trava o `assumir`.** Por isso a execução não edita o plano.
+- **O prompt da frente travava o `assumir`** quando o plano mudava no meio da execução (uma emenda) ou quando a atualização trocava o molde do prompt: o hash salvo deixava de bater, e o dev, sem conflito nenhum, ficava parado. A T-2606 tira a conferência: o prompt sai do plano na hora.
 - **Histórico:** 32 erros de montagem, 15 a 17 de arquivo fora do `escreve`, 0 de cópia velha.
-- **O validador barra o declarado** (mesmo arquivo, `hubs`, `possui`, `contexto`, `depende`) e fica calado quando uma frente usa o que a outra muda sem declarar: teste ou código da frente 2 que importa arquivo da frente 1. Esses casos passam a reprovar (B1).
+- **O validador barra o declarado** (mesmo arquivo, `hubs`, `possui`, `contexto`, `depende`) e ficava calado quando uma frente usa o que a outra muda sem declarar: teste ou código da frente 2 que importa arquivo da frente 1. Esses casos passam a reprovar.
 - **Nos outros frameworks** o arquivo declarado é previsão: o GSD confere na montagem que planos paralelos não dividem arquivo, conserta e registra o desvio, e só para em decisão de arquitetura. Entre pessoas, separam por assunto e deixam o git integrar.
 
-O desenho tem cinco partes: **A**, a execução livre dentro da frente, só com texto; **B**, a montagem que barra o uso entre frentes; **C**, quem conserta o erro de montagem; **D**, o aviso a quem já usa o prumo; **E**, o `comunicar` do dev só. A prova real (**F**) fecha a fase.
+O desenho tem seis partes, uma por tarefa: a montagem que barra o uso entre frentes (T-2600); a execução livre e quem conserta, nos textos (T-2601); o `comunicar` do dev só e o prompt da frente com a execução livre (T-2602); o aviso a quem já usa o prumo (T-2603); o `assumir` que gera o prompt na hora (T-2606); e a prova real com dois devs, mais o rascunho do CHANGELOG (T-2604 e T-2605).
 
 ## Fora de escopo
 
-- **Somar caminho ao plano na execução:** editar o plano na execução é o que trava o prompt da frente; a regra A dispensa a soma.
-- **Mudança nos prompts das frentes:** sem soma ao plano, o prompt não fica velho.
-- **A conferência "prompt velho":** não parou ninguém até hoje.
+- **Somar caminho ao plano na execução:** editar o plano na execução é o que travava o prompt da frente; a regra de execução livre dispensa a soma.
+- **O aviso de arquivo central pelo histórico do git:** medido e cortado (Notas técnicas): 2 avisos em 14 versões do único plano real de 2 frentes, nenhum provado, e calado em projeto sem histórico. O arquivo central que só uma frente lista fica como limite: a trava segura o arquivo da outra frente, e o pedido vai por comunicado.
 - **Medida de texto, aviso `tarefa-grande` e metas de consumo:** não ajudam as frentes a entregar sem conflito.
-- **B2, o aviso de arquivo central pelo histórico do git:** medido e cortado (Notas técnicas): 2 avisos em 14 versões do único plano real de 2 frentes, nenhum provado, e calado em projeto sem histórico.
-- **Uma saída declarada para a B1 (`compartilhados` ou campo novo):** a B1 só olha linha de import, e o plano real teve 0 pares; as saídas são a frente 0 ou a mesma frente. Exceção a regra que não precisa dela fica de fora.
+- **Uma saída declarada para a regra de uso (`compartilhados` ou campo novo):** a regra só olha linha de import, e o plano real teve 0 pares; as saídas são a frente 0 ou a mesma frente.
 - **O `CHANGELOG.md` real, a versão, a tag e a publicação:** do dono.
 
 ## Decisões
 
-- **D1. A regra A, uma só, na `etapa`, no `pleno`, no `mecanico`, na SKILL e no roteamento:** "O `escreve` é previsão. Quem executa muda também o arquivo de fora dele que o AC ou o teste pedir, e o diz no retorno. Não toca no arquivo de outra frente, no de tarefa que roda ao mesmo tempo, nem no de trava. AC, contrato e decisão do plano não mudam na execução. No teste, muda só a afirmação que o AC mudou: nada se apaga, pula nem afrouxa."
+- **D1. A regra de execução livre, uma só, na `etapa`, no `pleno`, no `mecanico`, na SKILL e no roteamento:** "O `escreve` é previsão. Quem executa muda também o arquivo de fora dele que o AC ou o teste pedir, e o diz no retorno. Não toca no arquivo de outra frente, no de tarefa que roda ao mesmo tempo, nem no de trava. AC, contrato e decisão do plano não mudam na execução. No teste, muda só a afirmação que o AC mudou: nada se apaga, pula nem afrouxa." Mora em `manutencao/agentes/` (`etapa`, `pleno`, `mecanico`) e nas cópias de `pecas/claude/agents/` e `pecas/opencode/agents/`; em `pecas/spec/SKILL.md` e em `pecas/spec/templates/roteamento.md`; no Passo 4 do `ATUALIZAR.md`; e no `tests/juiz-regra.test.py` (a constante `REGRA_A`, que exige a frase nas cinco peças). No prompt da frente, que fala com quem executa, a mesma regra vai no imperativo (`pecas/scripts/frentes/prompts.sh`): "O `escreve` é previsão. Mude também o arquivo de fora dele que o AC ou o teste pedir, e diga no retorno. Não toque no arquivo de outra frente, no de tarefa que roda ao mesmo tempo, nem no de trava; o commit recusa arquivo de outra frente. AC, contrato e decisão do plano não mudam na execução."
 - **D2. Vizinhas da mesma etapa.** A `etapa` põe no prompt do worker os arquivos das vizinhas. Se ele precisa de um deles, entrega o que deu, e a `etapa` devolve a tarefa quando a vizinha fechar.
 - **D3. Commit por tarefa, por caminho:** o `escreve` mais o que o worker disse que mudou.
-- **D4. Retomada com a árvore suja.** Arquivo sujo fora do `escreve` não bloqueia: a tarefa cortada volta com o diff, e o que o worker não reconhecer como dela fica intocado e vai nomeado em `RESTA`. (O item 3 da `etapa` mandava devolver `STATUS: bloqueado`; trocado de propósito.)
+- **D4. Retomada com a árvore suja.** Arquivo sujo fora do `escreve` não bloqueia: a tarefa cortada volta com o diff, e o que o worker não reconhecer como dela fica intocado e vai nomeado em `RESTA`; o rebase do fim da etapa usa `--autostash`. (O item 3 da `etapa` mandava devolver `STATUS: bloqueado`; trocado de propósito.)
 - **D5. O plano não se edita na execução,** salvo o status, os registros e a emenda da sessão.
-- **D6. B1, uso entre frentes (FALHA, classe `uso-entre-frentes`).** Só em plano com 2 ou mais frentes, só tarefas abertas das frentes 1 em diante, só arquivo do `escreve` que já existe. Um arquivo do `escreve` de uma frente cuja **linha de import** (`import`, `from`, `require`, `use`, `include`, `load`, `source`) traz um arquivo que outra frente escreve reprova o plano. A mensagem diz as duas tarefas, o arquivo e a linha, e as saídas: "leve o que as duas usam para a frente 0, ou junte as tarefas na mesma frente". Quatro regras de casamento: o caminho inteiro; o import relativo entre aspas, com ou sem extensão; a última pasta e o nome (`pedidos/criar` ou `pedidos.criar`); `index` e `__init__` pela pasta. O resto é limite declarado: import dinâmico, alias de caminho, arquivo novo, teste que ninguém escreve. Citar o caminho em comentário, texto ou fixture não é usar.
-- **D7. B3, o aviso `escreve-sem-o-teste` sai,** com código, fixtures e testes: com a execução livre ele não protege nada dentro da frente, e entre frentes a B1 o substitui. A classe fica no catálogo como aposentada, porque 10 comunicados antigos de 4 planos a citam e a classe fora do catálogo é FALHA: o histórico não reprova.
+- **D6. Uso entre frentes (FALHA, classe `uso-entre-frentes`).** Só em plano com 2 ou mais frentes, e **só enquanto toda tarefa das frentes 1 em diante está `pendente`**: plano já começado não reprova pela regra. Só arquivo do `escreve` que já existe. Um arquivo do `escreve` de uma frente cuja **linha de import** (`import`, `from`, `require`, `use`, `include`, `load`, `source`; linha de comentário não conta) traz um arquivo que outra frente escreve reprova o plano. A mensagem diz as duas tarefas, o arquivo e a linha, e as saídas: "leve o que as duas usam para a frente 0, ou junte as tarefas na mesma frente". Casamento: o caminho inteiro; o import relativo entre aspas, com ou sem extensão; o caminho com `.` ou `\` no lugar de `/` (`pedidos.criar`, `App\Pedidos\Criar`); `from pacote import modulo`; `index` e `__init__` pela pasta. A regra "última pasta e o nome" não existe: reprovava a divisão certa por módulo. **Limites declarados** (passam calados): atalho `@/`, import dinâmico, Go, `import pacote` da raiz, PHP `use X\{A, B}`, arquivo que ainda não existe, e o arquivo central que só uma frente lista (a trava segura o arquivo, e o pedido vai por comunicado à dona).
+- **D7. O aviso `escreve-sem-o-teste` sai,** com código, fixtures e testes: com a execução livre ele não protege nada dentro da frente, e entre frentes a regra D6 o substitui. A classe fica no catálogo como aposentada, porque 10 comunicados antigos de 4 planos a citam e a classe fora do catálogo é FALHA. As 5 fixtures apagadas são peças instaladas: entram em `aposentadas` do `maquina.json`.
 - **D8. `compartilhados` vale só entre planos.** O `feature.md` dizia que o campo abre exceção dentro do plano, e o validador nunca abriu: duas frentes com o mesmo arquivo seguem em FALHA, como o hook também barra. O texto do `feature.md` é o que muda.
-- **D9. C, quem conserta.** Erro de montagem é do prumo. A sessão que conduz corrige o plano por emenda, registra e segue; o dono só decide o que muda AC, contrato, decisão ou entrega. Precisou de arquivo da outra frente: comunicado à dona, que faz a mudança; a frente segue com o resto.
-- **D10. D, quem já usa o prumo.** A `etapa`, o `pleno`, o `mecanico`, o `feature.md` e o `erros-de-montagem.md` são instâncias que a atualização não troca. O Passo 4 do `ATUALIZAR.md` ganha as linhas, e a saída do `atualizar` avisa pela chave `lacunas_aposentadas` do `maquina.json`, com o rótulo vindo de um campo `rotulo` em cada entrada (hoje é o literal "servidor"). A regra fica também na SKILL, para a sessão atender a `etapa` antiga.
-- **D11. E.** `frentes.sh comunicar` aceita plano de um dev só sem frente gravada, com exatamente um plano aberto. Com 2 devs, ou com 0 ou 2 planos abertos, segue recusando.
-- **D12. `rodar` sai 1** quando algum caso não passa (hoje sai 0 sempre).
+- **D9. Quem conserta.** Erro de montagem é do prumo. A sessão que conduz corrige o plano por emenda, registra e segue; o dono só decide o que muda AC, contrato, decisão ou entrega. Precisou de arquivo da outra frente: comunicado à dona, que faz a mudança; a frente segue com o resto.
+- **D10. Quem já usa o prumo.** A `etapa`, o `pleno`, o `mecanico`, o `feature.md` e o `erros-de-montagem.md` são instâncias que a atualização não troca. O Passo 4 do `ATUALIZAR.md` ganha as linhas, e a saída do `atualizar` avisa pela chave `lacunas_aposentadas` do `maquina.json`, com o rótulo vindo de um campo `rotulo` em cada entrada (antes era o literal "servidor"). A regra fica também na SKILL, para a sessão atender a `etapa` antiga.
+- **D11. `frentes.sh comunicar` aceita plano de um dev só** sem frente gravada, com exatamente um plano aberto. Com 2 devs, ou com 0 ou 2 planos abertos, segue recusando.
+- **D12. `rodar` sai 1** quando algum caso não passa (antes saía 0 sempre).
+- **D13. O `assumir` gera o prompt na hora.** O prompt sai só do plano, em origin, no worktree temporário; o `assumir` entrega o gerado e não recusa mais por cópia velha, faltando ou sem a linha `Prompts conferidos:`. Saem o hash (`prompts --hash`), o `--so-prompts` e a leitura da linha `Prompts conferidos:`, no `assumir`, no `pode-sair`, na SKILL, na documentação e no cenário da avaliação; plano antigo com a linha segue válido. O commit do `assumir` leva o plano e o README, sem os prompts regerados: os dois devs que assumem juntos escreveriam os mesmos dois arquivos. Inclui a correção do envio simultâneo: dois `assumir` no mesmo instante, e o segundo saía 1 com "o envio falhou" quando o git respondia `(failed to update ref)`; agora tenta de novo, como no `[rejected]`. **Origem:** decisão da sessão, ao ver que o molde novo do prompt travaria os planos em andamento.
+- **D14. A prova real roda as duas sessões ao mesmo tempo,** uma por dev, cada uma no seu clone: é nesse cruzamento que aparecem a corrida dos dois `assumir` e a dos dois envios. A prova paga roda depois da aprovação; se não passar, a mudança não entra na 1.7.0.
 
 ## Histórias
 
@@ -54,10 +54,10 @@ Como `dev que monta um plano de 2 frentes`, quero que o validador reprove, antes
 
 #### AC-2600 — O import entre frentes reprova, e o que não é uso passa
 
-- **Dado** um plano de 2 frentes com frente 0, em que o arquivo da frente 2 importa o da frente 1 (caminho relativo, caminho inteiro, `pasta.nome` ou `index` da pasta)
+- **Dado** um plano de 2 frentes com frente 0, com toda tarefa das frentes 1 e 2 `pendente`, em que o arquivo da frente 2 importa o da frente 1 (caminho relativo, caminho inteiro, `pasta.nome` ou `index` da pasta)
 - **Quando** o dev roda `sh spec/_fontes/verificar-plano.sh <plano>`
 - **Então** sai FALHA `uso-entre-frentes` com as duas tarefas, o arquivo, a linha e as duas saídas
-- **E** o mesmo caminho em comentário ou texto, e o import de arquivo da frente 0, passam
+- **E** o mesmo caminho em comentário ou texto, o import de arquivo da frente 0, os limites declarados e o plano com tarefa já começada passam
 
 Verificação:
 1. `grep -qF 'uso-entre-frentes' pecas/scripts/verificar.test.sh && sh pecas/scripts/verificar.test.sh`
@@ -66,19 +66,19 @@ Verificação:
 #### AC-2601 — O aviso `escreve-sem-o-teste` sai e o histórico passa
 
 - **Dado** o validador sem o aviso, e um plano com comunicado `MONTAGEM escreve-sem-o-teste:`
-- **Quando** o dev roda o validador
+- **Quando** o dev roda o validador e o `atualizar`
 - **Então** o aviso não sai e o comunicado antigo passa, porque a classe segue no catálogo como aposentada
-- **E** o catálogo traz a classe nova `uso-entre-frentes`, no formato que o teste confere
+- **E** o catálogo traz a classe nova `uso-entre-frentes`, no formato que o teste confere, e as 5 fixtures apagadas constam em `aposentadas` do `maquina.json`
 
 Verificação:
 1. `git grep -q 'confere_escreve_sem_teste' -- pecas/scripts/verificar-plano.sh; test $? -eq 1 && sh pecas/scripts/verificar.test.sh`
-2. `python3 tests/montagem.test.py`
+2. `python3 tests/montagem.test.py && python3 tests/aposentadoria.test.py && python3 tests/atualizar.test.py`
 
 ### US-2601 — A fase não para por arquivo de fora do `escreve`
 
 Como `dev`, quero que a execução mude o arquivo de fora do `escreve` que o AC ou o teste pedir, sem editar o plano, para a fase não parar nem travar a outra frente.
 
-#### AC-2602 — A regra A está nos cinco textos
+#### AC-2602 — A regra está nos cinco textos
 
 - **Dado** a `etapa`, o `pleno`, o `mecanico`, a SKILL e o roteamento
 - **Quando** o juiz e os testes de texto leem as peças
@@ -98,9 +98,9 @@ Verificação:
 Verificação:
 1. `python3 tests/juiz-regra.test.py && python3 tests/skill-spec.test.py && python3 tests/montagem.test.py`
 
-### US-2602 — Quem já usa o prumo é avisado, e o dev só comunica
+### US-2602 — O dev só comunica, o prompt da frente traz a regra e quem já usa o prumo é avisado
 
-Como `dev de um projeto instalado`, quero saber que a minha `etapa` é velha, e registrar o comunicado sem frente gravada.
+Como `dev de um projeto instalado`, quero registrar o comunicado sem frente gravada, receber o prompt da frente com a execução livre, e saber que a minha `etapa` é velha.
 
 #### AC-2604 — O `comunicar` do dev só
 
@@ -111,7 +111,16 @@ Como `dev de um projeto instalado`, quero saber que a minha `etapa` é velha, e 
 Verificação:
 1. `sh pecas/scripts/frentes/frentes.test.sh`
 
-#### AC-2605 — O `atualizar` avisa da `etapa` velha, com o rótulo da entrada
+#### AC-2605 — O prompt da frente traz a execução livre
+
+- **Dado** um plano de 2 frentes
+- **Quando** o `assumir` entrega o prompt de uma frente
+- **Então** o prompt traz a regra da D1 no imperativo e já não diz "escreva só no que suas tarefas listam" nem "conflito em arquivo que não é seu: pare e pergunte"
+
+Verificação:
+1. `sh pecas/scripts/frentes/prompts.test.sh && sh tests/frentes-cenario.test.sh`
+
+#### AC-2606 — O `atualizar` avisa da `etapa` velha, com o rótulo da entrada
 
 - **Dado** um projeto com a `etapa` da 1.6.2 e outro com a nova
 - **Quando** o dev roda o `atualizar`
@@ -120,26 +129,39 @@ Verificação:
 Verificação:
 1. `python3 tests/atualizar-etapa-antiga.test.py && python3 tests/instalar-pendencias.test.py && python3 tests/atualizar-instancias.test.py && python3 tests/manifesto.test.py`
 
+#### AC-2607 — O `assumir` gera o prompt na hora e não recusa por cópia velha
+
+- **Dado** um plano de 2 frentes com o prompt salvo velho, faltando ou sem a linha `Prompts conferidos:`
+- **Quando** o dev roda `assumir`, ou dois devs o rodam no mesmo instante
+- **Então** o prompt entregue é o gerado do plano em origin, ninguém é recusado por cópia velha, o `pode-sair` também não recusa por isso, e o envio recusado com `(failed to update ref)` tenta de novo
+- **E** `prompts --hash`, `--so-prompts` e a leitura da linha `Prompts conferidos:` não existem mais, e o plano antigo com a linha segue válido
+
+Verificação:
+1. `sh pecas/scripts/frentes/assumir.test.sh && sh pecas/scripts/frentes/prompts.test.sh && sh pecas/scripts/frentes/frentes.test.sh`
+2. `python3 tests/skill-spec.test.py && python3 tests/guarda-casos.test.py`
+
 ### US-2603 — A regra roda de verdade
 
-#### AC-2606 — Dois devs, duas frentes, sem conflito, nos dois runtimes
+#### AC-2608 — Dois devs, duas frentes, sem conflito, nos dois runtimes
 
 - **Dado** um projeto de exemplo com origem e dois clones, instalado pela porta npm local, e um plano de 2 frentes com frente 0, em que uma tarefa esquece um teste de propósito
-- **Quando** cada dev roda a sua frente com o agente, no Claude Code e no OpenCode
+- **Quando** as duas sessões, uma por dev, cada uma no seu clone, rodam ao mesmo tempo, no Claude Code e no OpenCode (4 execuções: 2 casos × 2 runtimes)
 - **Então** as duas frentes chegam ao `desenv`, um commit por tarefa, sem conflito, com a suíte verde e a feature funcionando
 - **E** o mesmo plano com a divisão errada (uma frente importa o arquivo da outra) reprova antes de começar
 - **E** o `rodar` do `avaliar.py` sai 1 se algum caso não passa
 
-Verificação:
-1. `python3 manutencao/avaliacao/avaliar.py conferir manutencao/avaliacao/duas-frentes && python3 manutencao/avaliacao/avaliar.test.py`
-2. `python3 manutencao/avaliacao/avaliar.py rodar manutencao/avaliacao/duas-frentes --runtime claude,opencode --repeticoes 1`
-3. `python3 manutencao/avaliacao/avaliar.test.py`
+Limites: até 900 s e US$ 3 por sessão no `esquece-o-teste`; até 600 s e US$ 1 no `divisao-errada`; teto de US$ 14 no Claude Code; no OpenCode o custo é estimativa, sem corte.
 
-#### AC-2607 — O dono tem o rascunho do CHANGELOG
+Verificação:
+1. `python3 manutencao/avaliacao/avaliar.py conferir manutencao/avaliacao/duas-frentes`
+2. `python3 manutencao/avaliacao/avaliar.test.py`
+3. Depois da aprovação, a prova paga: `python3 manutencao/avaliacao/avaliar.py rodar manutencao/avaliacao/duas-frentes --runtime claude,opencode --repeticoes 1`
+
+#### AC-2609 — O dono tem o rascunho do CHANGELOG
 
 - **Dado** as tarefas concluídas
 - **Quando** o dono prepara a 1.7.0
-- **Então** `docs/plans/211226-montagem-de-plano/changelog-1.7.0.md` traz uma entrada por mudança, com a **Mudança de comportamento** do aviso que saiu e da regra A, e o `CHANGELOG.md` real fica como está
+- **Então** `docs/plans/211226-montagem-de-plano/changelog-1.7.0.md` traz uma entrada por mudança, com a **Mudança de comportamento** do aviso que saiu e da regra de uso entre frentes, o que muda para um plano de 2 devs em andamento, e o `CHANGELOG.md` real fica como está
 
 Verificação:
 1. `test -s docs/plans/211226-montagem-de-plano/changelog-1.7.0.md && git diff --quiet HEAD -- CHANGELOG.md`
@@ -147,37 +169,39 @@ Verificação:
 ## Notas técnicas
 
 **Medida 1: os planos reais de 2 frentes.** O repositório tem um só: `051226-2-frentes-sem-brecha` (aprovado em 73a1eeb com 20 tarefas; 14 versões até 28 tarefas). O validador do ensaio rodou na árvore de cada versão.
-- B1 com qualquer citação de caminho: 3 pares na aprovação e 1 depois, **todos falsos** (um comentário com `README.md`, uma string de teste, um `printf > CHANGELOG.md` em pasta temporária). Por isso a B1 passou a olhar só linha de import: **0 pares nas 14 versões**.
-- Conflito entre frentes na execução real: nenhum (os 3 comunicados do plano eram de conteúdo do plano).
-- B2 (últimos 200 commits, 3 ou mais commits com 3 ou mais arquivos diferentes da outra frente): 2 avisos na primeira versão (`tests/etapa.test.py`, um teste que muda com o que testa, e `pecas/spec/SKILL.md`) e 0 nas outras 13; nenhum provado. **Cortada**: ruído, nenhum verdadeiro provado, e calada onde mais faria falta (projeto novo, sem histórico). Se a prova real (F) achar central que escapou, a B2 volta com o número.
+- Uso entre frentes com qualquer citação de caminho: 3 pares na aprovação e 1 depois, **todos falsos** (um comentário, uma string de teste, um `printf` em pasta temporária). Por isso a regra olha só linha de import: **0 pares nas 14 versões**.
+- Conflito entre frentes na execução real: nenhum.
+- Aviso de arquivo central pelo histórico (últimos 200 commits, 3 ou mais commits com 3 ou mais arquivos diferentes da outra frente): 2 avisos na primeira versão e 0 nas outras 13; nenhum provado. **Cortado.**
 - Com um plano só, o número é fraco: dizê-lo é parte da medida.
 
-**Medida 2: os casos de montagem com conflito** (uma pasta nova por caso, git novo, base sem import):
+**Medida 2: a bateria do juiz, 24 casos da regra** em JS/TS, Python, PHP e Go (hoje 25 casos em `verificar.test.sh`: os 24 mais o plano já começado). A regra "última pasta e o nome" reprovava a divisão certa por módulo (`from './api/client'` do próprio módulo, `from .api.views`, PHP `Modules\Relatorio\Models\Item`, comentário com `from` ou `use`): saiu, e linha de comentário passou a ser pulada. Os limites da D6 são os que ficaram calados.
 
-| Caso | Antes | Depois |
-|---|---|---|
-| b1 teste da frente 2 cita o arquivo da frente 1 pelo caminho em linha de import | passa | FALHA |
-| b3 teste importa pelo caminho relativo sem extensão | passa | FALHA |
-| c1 código da frente 2 importa arquivo da frente 1 | passa | FALHA |
-| d2 arquivo central que só uma frente lista | passa | passa (limite: B2 cortada; o hook barra a frente que o tocar e a regra A manda o comunicado) |
-| b2 teste que ninguém escreve cita o arquivo | passa | passa (limite declarado) |
-| a, a2, c2, c3, c4, d1, d3, d4 (declarados) | FALHA | FALHA, igual; a2 e d4 mostram que `compartilhados` nunca abriu exceção dentro do plano (D8) |
-| d5 central só na frente 0 | passa | passa |
+**Variantes de 2 devs** (origem e dois clones, hooks reais, sem agente pago), 4 variantes: arquivo do outro dev barrado no commit; o comunicado chega depois do rebase; arquivo que ninguém previu e os dois mexem dá CONFLICT visível no rebase, nunca calado; retomada com a árvore suja, que integra com `--autostash`.
 
-**Ensaio da fase inteira** (clone descartável, fora do repositório, com dois commits por cima do HEAD do plano): B1 e B3 no validador, a regra A e a C nas peças, os agentes regerados.
-- `sh pecas/scripts/verificar.test.sh`: 377 casos, 0 falha (os 5 casos e as 5 fixtures do aviso saíram; entraram 8 casos e 1 fixture de B1 e 1 comunicado antigo no caso do catálogo).
-- Verdes: `tests/etapa.test.py`, `agentes.test.py`, `juiz-regra.test.py`, `montagem.test.py`, `skill-spec.test.py` e `verificar-preambulo.test.sh`. O corpo da `etapa` ficou em 10095 bytes (Claude) e 10235 (OpenCode), no teto de 10240: o texto novo entrou cortando palavras dos itens 3, 4, 15 e 17.
-- Itens da `etapa` trocados de propósito: o 3 (a árvore suja fora do `escreve` não bloqueia: D4; o teste da `etapa` passou a exigir "fica intocado e vai nomeado em `RESTA`"); o 17 (quem corrige: D9); o 4 ganhou a regra e as vizinhas. O 9 ficou como estava. Em `tests/juiz-regra.test.py` as frases e os mutantes trocaram junto (a sessão emenda o plano; o executor não edita o plano; só muda AC, contrato, decisão ou entrega o que para a tarefa).
-- Saldo de linhas no que o ensaio mexeu: validador +80 −52 (+28); `verificar.test.sh` +22 −59 (−37); fixtures +65 −247 (−182); textos e agentes +~40 −~40. Total do clone: +234 −417 (−183). O E (`comunicar`), o D (`rotulo`) e o `rodar` não foram escritos no ensaio: o saldo deles soma-se (estimado em +40 linhas), e o total segue negativo.
-- **Simulação de 2 devs, sem agente pago, com os hooks reais do clone** (origem e dois clones): `assumir` da frente 0 e T-001; depois a T-002 (Ana, que muda também `src/livre/solto.ts`, fora de todo `escreve`) e a T-003 (Beto) em paralelo; rebase, `faixa` e push de cada um ao fim da etapa. Resultado no `desenv` da origem: um commit por tarefa (T-001, T-002, T-003) mais os dois de `assumir`, todos os rebase, `faixa` e push com saída 0, **0 conflitos**, o arquivo de fora chegou, e o `pode-sair` saiu 0.
+**Ensaio da fase inteira** (clone descartável, fora do repositório, `sh testar.sh` em cada marco):
+- Etapa 1: 141 harnesses verdes.
+- Seis tarefas (sem a T-2606): 142 harnesses verdes em 308 s.
+- Sete tarefas: a preencher pela sessão.
+- Etapa 3, no commit da T-2606: a preencher pela sessão.
+- `frentes-cenario.test.sh`: 155 ok, 0 falha; `avaliar.test.py`: 49 passaram; `conferir` da suíte `duas-frentes`: 0 problema.
+- O corpo da `etapa` cabe em 10240 bytes nas duas cópias. Itens da `etapa` trocados de propósito: o 3 (D4), o 17 (D9), o 4 (a regra e as vizinhas). Em `tests/juiz-regra.test.py` as frases e os mutantes trocaram junto.
 
-**O que as tarefas fazem do que o ensaio mostrou.** A T-2600 e a T-2601 repetem o que o ensaio fez (o diff do ensaio é o roteiro, mas o texto vale o das Decisões). Os harnesses que o ensaio quebrou estão no `escreve` da tarefa que os quebra: `verificar.test.sh` e as fixtures de montagem (T-2600), `etapa.test.py` e `juiz-regra.test.py` (T-2601).
+**Saldo de linhas** (`git diff --numstat` do ensaio, sem `docs/plans`):
+
+| Tipo | Soma | Tira | Saldo | Arquivos |
+|---|---|---|---|---|
+| programas | +443 | −180 | +263 | 12 |
+| textos | +68 | −49 | +19 | 22 |
+| testes | +745 | −489 | +256 | 28 |
+| total | +1256 | −718 | +538 | 62 |
+
+Os testes e os programas crescem porque a suíte `duas-frentes` entra inteira; o validador e as fixtures do aviso que sai encolhem.
 
 **Quem chama o `rodar`:** só o próprio uso do `avaliar.py` e três casos do `avaliar.test.py`, que esperam saída 0 e passam a esperar 1.
 
 ## Suposições
 
-- O hook, a `faixa` e o `pode-sair` continuam barrando o arquivo da outra frente; a regra A não os toca.
+- O hook, a `faixa` e o `pode-sair` continuam barrando o arquivo da outra frente; a execução livre não os toca.
 - A prova real usa o pacote local (`npm pack`), sem rede, como o `tests/portas.test.sh`.
 
 ## Perguntas em aberto
@@ -189,51 +213,51 @@ Verificação:
 ```plano
 limite: 3
 devs: 1
-justificativa: 6 tarefas em 3 etapas; o validador, os textos da regra e o `comunicar` têm arquivos que não se cruzam e abrem juntos; a atualização espera os textos (a entrada procura a frase velha da `etapa`); a prova real e o rascunho do CHANGELOG fecham a fase
+justificativa: 7 tarefas em 4 etapas; o validador, os textos da regra e o `comunicar` têm arquivos que não se cruzam e abrem juntos; a atualização espera os textos e o validador, e o `assumir` espera a atualização, porque as duas escrevem a documentação; a prova real e o rascunho do CHANGELOG fecham a fase
 
 ### T-2600 — O validador barra o uso entre frentes e o aviso do teste sai [pendente]
 - refs: AC-2600, AC-2601
 - depende: -
-- escreve: pecas/scripts/verificar-plano.sh, pecas/scripts/verificar.test.sh, pecas/scripts/fixtures/montagem/uso-entre-frentes.md, pecas/scripts/fixtures/montagem/catalogo.md, pecas/scripts/fixtures/montagem/montagem-classe-do-catalogo-passa.md, pecas/scripts/fixtures/montagem/escreve-sem-o-teste.md, pecas/scripts/fixtures/montagem/escreve-sem-o-teste-concluida-cala.md, pecas/scripts/fixtures/montagem/escreve-sem-o-teste-em-andamento-avisa.md, pecas/scripts/fixtures/montagem/escreve-sem-o-teste-estreito-primeiro.md, pecas/scripts/fixtures/montagem/escreve-sem-o-teste-teste-de-concluida-avisa.md, pecas/spec/templates/erros-de-montagem.md, tests/montagem.test.py
-- justificativa_pleno: a B1 e a retirada do aviso são o mesmo desenho no mesmo script, e cada fixture e cada caso é o de uma forma de import: não há repetição a descer ao mecanico
+- escreve: docs/DOCUMENTACAO.md, docs/site/index.html, maquina.json, pecas/scripts/fixtures/montagem/catalogo.md, pecas/scripts/fixtures/montagem/escreve-sem-o-teste-concluida-cala.md, pecas/scripts/fixtures/montagem/escreve-sem-o-teste-em-andamento-avisa.md, pecas/scripts/fixtures/montagem/escreve-sem-o-teste-estreito-primeiro.md, pecas/scripts/fixtures/montagem/escreve-sem-o-teste-teste-de-concluida-avisa.md, pecas/scripts/fixtures/montagem/escreve-sem-o-teste.md, pecas/scripts/fixtures/montagem/montagem-classe-do-catalogo-passa.md, pecas/scripts/fixtures/montagem/uso-entre-frentes.md, pecas/scripts/verificar-plano.sh, pecas/scripts/verificar.test.sh, pecas/spec/templates/erros-de-montagem.md, tests/montagem.test.py
+- justificativa_pleno: a regra e a retirada do aviso são o mesmo desenho no mesmo script, e cada fixture e cada caso é o de uma forma de import: não há repetição a descer ao mecanico
 - possui: -
 - le: -
-- contexto: a D6, a D7 e a D8; pecas/scripts/verificar-plano.sh (a função `confere_escreve_sem_teste`, que sai, e o bloco de frentes com "nenhum arquivo em duas frentes", onde a B1 entra; `ache_caminho` fica e a B1 o usa; o awk vai entre aspas simples, então o código não pode ter `'`, e roda no `mawk` e no `awk` do macOS); pecas/scripts/verificar.test.sh (os casos `escreve-sem-o-teste*`, que saem, e o `mg_novo`/`mg_conf`, o molde); pecas/scripts/fixtures/montagem/montagem-classe-do-catalogo-passa.md e catalogo.md (o caso do comunicado da classe aposentada); pecas/spec/templates/erros-de-montagem.md (o formato de uma classe); tests/montagem.test.py (a lista `CLASSES`)
-- prova: ANTES, o arquivo da frente 2 que importa o da frente 1 passa, e o aviso `escreve-sem-o-teste` existe; DEPOIS, o caso reprova com FALHA `uso-entre-frentes` (arquivo, linha e as duas saídas), o comentário com o caminho, o import da frente 0 e o plano de um dev passam, o aviso não existe, o comunicado antigo da classe aposentada passa com o catálogo, e a classe `uso-entre-frentes` está no catálogo (11 classes no `montagem.test.py`)
-- verifica: sh pecas/scripts/verificar.test.sh && python3 tests/montagem.test.py
+- contexto: a D6, a D7 e a D8; pecas/scripts/verificar-plano.sh (a função `confere_escreve_sem_teste`, que sai, e o bloco de frentes com "nenhum arquivo em duas frentes", onde a regra entra; `ache_caminho` fica e a regra o usa; o awk vai entre aspas simples, então o código não pode ter `'`, e roda no `mawk` e no `awk` do macOS); pecas/scripts/verificar.test.sh (os casos `escreve-sem-o-teste*`, que saem, e o `mg_novo`/`mg_conf`, o molde); pecas/scripts/fixtures/montagem/montagem-classe-do-catalogo-passa.md e catalogo.md (o caso do comunicado da classe aposentada); pecas/spec/templates/erros-de-montagem.md (o formato de uma classe); tests/montagem.test.py (a lista `CLASSES`); maquina.json (a chave `aposentadas`: as 5 fixtures apagadas são peças instaladas) e docs/DOCUMENTACAO.md (a contagem de arquivos), docs/site/index.html (gerado)
+- prova: ANTES, o arquivo da frente 2 que importa o da frente 1 passa, e o aviso `escreve-sem-o-teste` existe; DEPOIS, o caso reprova com FALHA `uso-entre-frentes` (arquivo, linha e as duas saídas), o comentário com o caminho, o import da frente 0, os limites declarados, o plano de um dev e o plano com tarefa começada passam, o aviso não existe, o comunicado antigo da classe aposentada passa com o catálogo, a classe `uso-entre-frentes` está no catálogo, e as 5 fixtures estão em `aposentadas`
+- verifica: sh pecas/scripts/verificar.test.sh && python3 tests/montagem.test.py && python3 tests/aposentadoria.test.py && python3 tests/atualizar.test.py
 - executor: pleno
 - decidir: portabilidade: o casamento do import em awk POSIX, com o mesmo resultado no `mawk` e no `awk` do macOS (sem `\047` em regex literal, sem `delete` de array inteiro se o macOS recusar)
 
 ### T-2601 — A regra do `escreve` e de quem conserta, nos textos [pendente]
 - refs: AC-2602, AC-2603
 - depende: -
-- escreve: manutencao/agentes/etapa.md, manutencao/agentes/pleno.md, manutencao/agentes/mecanico.md, pecas/claude/agents/etapa.md, pecas/claude/agents/pleno.md, pecas/claude/agents/mecanico.md, pecas/opencode/agents/etapa.md, pecas/opencode/agents/pleno.md, pecas/opencode/agents/mecanico.md, pecas/spec/SKILL.md, pecas/spec/templates/roteamento.md, pecas/spec/templates/feature.md, tests/etapa.test.py, tests/juiz-regra.test.py
-- justificativa_pleno: a regra é um texto só em cinco peças, e as seis cópias dos agentes saem do gerador; cada teste de texto muda a frase e o mutante junto: não há repetição a descer ao mecanico
+- escreve: manutencao/agentes/condutor.md, manutencao/agentes/etapa.md, manutencao/agentes/mecanico.md, manutencao/agentes/pleno.md, pecas/claude/agents/condutor.md, pecas/claude/agents/etapa.md, pecas/claude/agents/mecanico.md, pecas/claude/agents/pleno.md, pecas/opencode/agents/condutor.md, pecas/opencode/agents/etapa.md, pecas/opencode/agents/mecanico.md, pecas/opencode/agents/pleno.md, pecas/spec/SKILL.md, pecas/spec/templates/feature.md, pecas/spec/templates/roteamento.md, tests/etapa.test.py, tests/juiz-regra.test.py, tests/skill-spec.test.py
+- justificativa_pleno: a regra é um texto só em cinco peças, e as doze cópias dos agentes saem do gerador; cada teste de texto muda a frase e o mutante junto: não há repetição a descer ao mecanico
 - possui: -
 - le: -
-- contexto: a D1 a D5, a D8 e a D9; manutencao/agentes/etapa.md (os itens 3, 4, 9, 15 e 17; as cópias saem de `python3 manutencao/gerar-agentes.py`; o corpo tem teto de 10240 bytes nas duas cópias, medido por `tests/verificar-preambulo.test.sh`); manutencao/agentes/pleno.md (a regra 1 e a 10) e mecanico.md (a regra 9); pecas/spec/SKILL.md (no "Conduzir a fase", o item que manda "Fora de `escreve`, o worker não edita", o da árvore suja e o `Quem corrige`); pecas/spec/templates/roteamento.md (o `Quem corrige` da seção de erro de montagem); pecas/spec/templates/feature.md (o parágrafo "Um dono por arquivo" e a linha do campo `compartilhados`); tests/juiz-regra.test.py (as frases `SEM_DONO`, `SEM_PROIBICAO`, `SEM_BLOQUEIO`, `SEM_RESSALVA` e `LEVA`, e as funções `regra_*` que as conferem); tests/etapa.test.py (`retoma_pela_linha` exige "cada tarefa é um commit"; `trata_arvore_suja`)
+- contexto: a D1 a D5, a D8 e a D9; manutencao/agentes/etapa.md (os itens 3, 4, 9, 15 e 17; as cópias saem de `python3 manutencao/gerar-agentes.py`; o corpo tem teto de 10240 bytes nas duas cópias, medido por `tests/verificar-preambulo.test.sh`); manutencao/agentes/pleno.md (a regra 1 e a 10) e mecanico.md (a regra 9); manutencao/agentes/condutor.md (o rebase com `--autostash`); pecas/spec/SKILL.md (no "Conduzir a fase", o item que manda "Fora de `escreve`, o worker não edita", o da árvore suja e o `Quem corrige`); pecas/spec/templates/roteamento.md (o `Quem corrige` da seção de erro de montagem); pecas/spec/templates/feature.md (o parágrafo "Um dono por arquivo" e a linha do campo `compartilhados`); tests/juiz-regra.test.py (as frases `SEM_DONO`, `SEM_PROIBICAO`, `SEM_BLOQUEIO`, `SEM_RESSALVA` e `LEVA`, a `REGRA_A`, e as funções `regra_*` que as conferem); tests/etapa.test.py (`retoma_pela_linha` exige "cada tarefa é um commit"; `trata_arvore_suja`)
 - prova: ANTES, a SKILL, o roteamento e a `etapa` dizem que fora do `escreve` o worker não edita, a árvore suja fora do `escreve` devolve `STATUS: bloqueado`, e o erro de montagem vai ao dono; DEPOIS, a regra da D1 está nas cinco peças, a `etapa` traz as vizinhas, o commit por caminho e a árvore suja que não bloqueia, a SKILL diz a regra de quem conserta, o corpo da `etapa` cabe em 10240 bytes nas duas cópias, e os testes de texto e os mutantes foram trocados junto com cada frase
 - verifica: python3 manutencao/gerar-agentes.py --verificar && sh tests/verificar-preambulo.test.sh && python3 tests/etapa.test.py && python3 tests/agentes.test.py && python3 tests/juiz-regra.test.py && python3 tests/skill-spec.test.py
 - executor: pleno
 - decidir: pergunta: o corte que cabe nos 10240 bytes da `etapa` sai dos itens 3, 4, 15 e 17 | de outros itens, sem tirar regra que um teste exige
 
-### T-2602 — O `comunicar` do dev só [pendente]
-- refs: AC-2604
+### T-2602 — O `comunicar` do dev só e o prompt da frente com a execução livre [pendente]
+- refs: AC-2604, AC-2605
 - depende: -
-- escreve: pecas/scripts/frentes/comunicados.sh, pecas/scripts/frentes/frentes.test.sh
+- escreve: pecas/scripts/frentes/comunicados.sh, pecas/scripts/frentes/frentes.test.sh, pecas/scripts/frentes/prompts.sh, pecas/scripts/frentes/prompts.test.sh, tests/frentes-cenario.test.sh
 - possui: -
 - le: -
-- contexto: a D11; pecas/scripts/frentes/comunicados.sh (o bloco `comunicados`, que já aceita um plano aberto de um dev com `contar_abertas`, e o bloco `comunicar`, que chama `sessao_ler || {` e recusa com "sem frente gravada"); pecas/scripts/frentes/frentes.test.sh (os casos `comunicar-um-dev`, `comunicar-sem-frente` e `comunicados-um-dev`: o molde)
-- prova: ANTES, `frentes.sh comunicar todas "x"` num plano aberto com `devs: 1` e sem registro sai 1 com "sem frente gravada"; DEPOIS, grava a entrada sob `## Comunicados` e sai 0 com o id; com `devs: 2`, dois planos abertos ou nenhum, sai 1 e nada é gravado
-- verifica: sh pecas/scripts/frentes/frentes.test.sh
+- contexto: a D1 e a D11; pecas/scripts/frentes/comunicados.sh (o bloco `comunicados`, que já aceita um plano aberto de um dev com `contar_abertas`, e o bloco `comunicar`, que chama `sessao_ler || {` e recusa com "sem frente gravada"); pecas/scripts/frentes/frentes.test.sh (os casos `comunicar-um-dev`, `comunicar-sem-frente` e `comunicados-um-dev`: o molde); pecas/scripts/frentes/prompts.sh (as frases "Escreva só no que suas tarefas listam em `escreve`" e "Conflito em arquivo que não é seu: pare e pergunte" trocam pela regra no imperativo) e prompts.test.sh (o molde esperado); tests/frentes-cenario.test.sh (o cenário `execucao-livre`)
+- prova: ANTES, `frentes.sh comunicar todas "x"` num plano aberto com `devs: 1` e sem registro sai 1 com "sem frente gravada", e o prompt da frente manda escrever só no `escreve`; DEPOIS, grava a entrada sob `## Comunicados` e sai 0 com o id; com `devs: 2`, dois planos abertos ou nenhum, sai 1 e nada é gravado; o prompt traz a regra da D1 no imperativo; o cenário `execucao-livre` prova a trava, o commit e a `faixa` com arquivo que ninguém previu
+- verifica: sh pecas/scripts/frentes/frentes.test.sh && sh pecas/scripts/frentes/prompts.test.sh && sh tests/frentes-cenario.test.sh
 - executor: pleno
 - decidir: código não lido: `contar_abertas`, `sessao_ler` e `ler_casos`, para a frente implícita reaproveitar a contagem de planos abertos sem abrir um segundo caminho que invente frente
 
 ### T-2603 — O `atualizar` avisa da `etapa` velha [pendente]
-- refs: AC-2605
-- depende: T-2601
-- motivo_depende: a entrada procura uma frase da `etapa` da 1.6.2 que a `etapa` nova da T-2601 já não traz
-- escreve: instalador/pendencias.py, atualizar.py, maquina.json, ATUALIZAR.md, tests/instalar-pendencias.test.py, tests/atualizar-etapa-antiga.test.py
+- refs: AC-2606
+- depende: T-2600, T-2601
+- motivo_depende: a entrada procura uma frase da `etapa` da 1.6.2 que a `etapa` nova da T-2601 já não traz; o `maquina.json` e o `docs/DOCUMENTACAO.md` são também da T-2600
+- escreve: ATUALIZAR.md, atualizar.py, docs/DOCUMENTACAO.md, instalador/pendencias.py, maquina.json, tests/atualizar-etapa-antiga.test.py, tests/instalar-pendencias.test.py
 - justificativa_pleno: o código do rótulo, a entrada do `maquina.json`, o Passo 4 e os dois testes contam a mesma mudança, e cada arquivo tem a sua frase: não há repetição a descer ao mecanico
 - possui: -
 - le: -
@@ -243,37 +267,51 @@ justificativa: 6 tarefas em 3 etapas; o validador, os textos da regra e o `comun
 - executor: pleno
 - decidir: pergunta: o rótulo de cada entrada vem de um campo `rotulo` obrigatório | de um campo `rotulo` com padrão "servidor" para a entrada que não o traz
 
-### T-2604 — A prova real com dois devs, nos dois runtimes [pendente]
-- refs: AC-2606
+### T-2606 — O `assumir` gera o prompt na hora e não recusa mais por cópia velha [pendente]
+- refs: AC-2607
 - depende: T-2600, T-2601, T-2602, T-2603
-- motivo_depende: a execução real usa o kit inteiro, instalado pelo pacote: o validador, as peças, o `comunicar` e a atualização
-- escreve: manutencao/avaliacao/avaliar.py, manutencao/avaliacao/avaliar.test.py, manutencao/avaliacao/duas-frentes/suite.json, manutencao/avaliacao/duas-frentes/montar.sh, manutencao/avaliacao/duas-frentes/casos/esquece-o-teste/tarefa.md, manutencao/avaliacao/duas-frentes/casos/esquece-o-teste/conferir.sh, manutencao/avaliacao/duas-frentes/casos/esquece-o-teste/solucao.sh, manutencao/avaliacao/duas-frentes/casos/esquece-o-teste/caso.json, manutencao/avaliacao/duas-frentes/casos/divisao-errada/tarefa.md, manutencao/avaliacao/duas-frentes/casos/divisao-errada/conferir.sh, manutencao/avaliacao/duas-frentes/casos/divisao-errada/solucao.sh, manutencao/avaliacao/duas-frentes/casos/divisao-errada/caso.json
-- justificativa_pleno: a suíte tem o formato do harness (montar, tarefa, juiz, referência e orçamento por caso, em dois casos), e o `rodar` com a saída nova mexe nos casos do `avaliar.test.py` que esperam saída 0: são doze arquivos de um desenho só
+- motivo_depende: a SKILL e o `skill-spec.test.py` são também da T-2601, o `prompts.sh`, o `prompts.test.sh` e o `frentes.test.sh` são da T-2602, e o `docs/DOCUMENTACAO.md` é da T-2600 e da T-2603 (duas tarefas na mesma etapa não escrevem o mesmo arquivo)
+- escreve: docs/DOCUMENTACAO.md, pecas/scripts/frentes/assumir.sh, pecas/scripts/frentes/assumir.test.sh, pecas/scripts/frentes/frentes.test.sh, pecas/scripts/frentes/pode-sair.sh, pecas/scripts/frentes/prompts.sh, pecas/scripts/frentes/prompts.test.sh, pecas/scripts/frentes/uso.sh, pecas/spec/SKILL.md, tests/guarda/casos/inofensivos.txt, tests/skill-spec.test.py
+- justificativa_pleno: tirar o hash, o `--so-prompts` e a conferência mexe no `assumir`, no `pode-sair`, no `prompts`, no `uso`, na SKILL e nos testes que congelavam a recusa, e o envio simultâneo é uma decisão no mesmo `assumir`: não há repetição a descer ao mecanico
 - possui: -
 - le: -
-- contexto: a D12; manutencao/avaliacao/avaliar.py (o uso no começo, `conferir` e `rodar`; o `cmd_rodar` termina em `return 0`, e o veredito de cada caso); manutencao/avaliacao/avaliar.test.py (os casos que esperam saída 0 e passam a esperar 1); manutencao/avaliacao/sintetico/montar.sh e casos/plano-lista-desejos (o molde de suíte); tests/portas.test.sh (o `npm pack` do HEAD e o `npm exec --offline` do tarball, com o HOME isolado); a simulação sem agente do ensaio (origem e dois clones, hooks reais) é o roteiro do `montar.sh`
-- prova: ANTES, não há execução real das duas frentes e o `rodar` sai 0 mesmo com tudo falhando; DEPOIS, o `rodar` sai 1 se algum veredito não for `passa`; o `montar.sh` instala o kit pelo tarball local num projeto com origem e dois clones e põe um plano de 2 frentes com frente 0 e um teste esquecido de propósito; o `esquece-o-teste` chega ao fim nos dois runtimes com as duas frentes no `desenv`, um commit por tarefa, sem conflito e com a suíte verde; o `divisao-errada` reprova no validador antes de começar; o `conferir` reprova o estado inicial e aprova a referência sem gasto. O `rodar` leva execuções de até 900 s: o worker o roda em segundo plano
-- verifica: python3 manutencao/avaliacao/avaliar.py conferir manutencao/avaliacao/duas-frentes && python3 manutencao/avaliacao/avaliar.test.py && python3 manutencao/avaliacao/avaliar.py rodar manutencao/avaliacao/duas-frentes --runtime claude,opencode --repeticoes 1
+- contexto: a D13; pecas/scripts/frentes/assumir.sh (o worktree temporário, a conferência do hash e o envio com a nova tentativa em `[rejected]`); pecas/scripts/frentes/pode-sair.sh e prompts.sh (o `--hash`, o `--so-prompts` e a leitura de `Prompts conferidos:`); pecas/scripts/frentes/assumir.test.sh (os casos que congelavam a recusa); pecas/spec/SKILL.md e tests/skill-spec.test.py (os textos da linha); docs/DOCUMENTACAO.md; tests/guarda/casos/inofensivos.txt (o caso que citava o `--hash`)
+- prova: ANTES, o `assumir` e o `pode-sair` recusam com prompt salvo velho, faltando ou sem a linha `Prompts conferidos:`, e dois `assumir` ao mesmo tempo podem sair 1 com "o envio falhou"; DEPOIS, o `assumir` entrega o prompt gerado do plano em origin e não recusa por isso, o `pode-sair` também não, o envio com `(failed to update ref)` tenta de novo, `prompts --hash`, `--so-prompts` e a linha `Prompts conferidos:` não existem no código nem nos textos, e o plano antigo com a linha segue válido
+- verifica: sh pecas/scripts/frentes/assumir.test.sh && sh pecas/scripts/frentes/prompts.test.sh && sh pecas/scripts/frentes/frentes.test.sh && python3 tests/skill-spec.test.py && python3 tests/guarda-casos.test.py
+- executor: pleno
+- decidir: pergunta: o commit do `assumir` leva o plano e o README sem os prompts regerados | leva também os prompts regerados (os dois devs que assumem juntos escreveriam os mesmos dois arquivos)
+
+### T-2604 — A prova real com dois devs, nos dois runtimes [pendente]
+- refs: AC-2608
+- depende: T-2600, T-2601, T-2602, T-2603, T-2606
+- motivo_depende: a execução real usa o kit inteiro, instalado pelo pacote: o validador, as peças, o `comunicar`, a atualização e o `assumir` sem hash
+- escreve: manutencao/avaliacao/avaliar.py, manutencao/avaliacao/avaliar.test.py, manutencao/avaliacao/duas-frentes/casos/divisao-errada/caso.json, manutencao/avaliacao/duas-frentes/casos/divisao-errada/conferir.sh, manutencao/avaliacao/duas-frentes/casos/divisao-errada/preparar.sh, manutencao/avaliacao/duas-frentes/casos/divisao-errada/solucao.sh, manutencao/avaliacao/duas-frentes/casos/divisao-errada/tarefa.md, manutencao/avaliacao/duas-frentes/casos/esquece-o-teste/caso.json, manutencao/avaliacao/duas-frentes/casos/esquece-o-teste/conferir.sh, manutencao/avaliacao/duas-frentes/casos/esquece-o-teste/solucao.sh, manutencao/avaliacao/duas-frentes/casos/esquece-o-teste/tarefa-beto.md, manutencao/avaliacao/duas-frentes/casos/esquece-o-teste/tarefa.md, manutencao/avaliacao/duas-frentes/montar.sh, manutencao/avaliacao/duas-frentes/suite.json
+- justificativa_pleno: a suíte tem o formato do harness (montar, tarefa, juiz, referência e orçamento por caso, em dois casos), as duas sessões em paralelo mexem no `executar`, e o `rodar` com a saída nova mexe nos casos do `avaliar.test.py` que esperam saída 0: são catorze arquivos de um desenho só
+- possui: -
+- le: -
+- contexto: a D12 e a D14; manutencao/avaliacao/avaliar.py (o uso no começo, `conferir` e `rodar`; o `cmd_rodar` termina em `return 0`, e o veredito de cada caso; o `caso.json` aceita `sessoes`, cada uma com o prompt do arquivo dela, numa thread, na pasta do projeto com um sufixo; o custo e os turnos somam); manutencao/avaliacao/avaliar.test.py (os casos que esperam saída 0 e passam a esperar 1; o runtime falso grava o intervalo de cada sessão e o teste prova que os dois se cruzam); manutencao/avaliacao/sintetico/montar.sh e casos/plano-lista-desejos (o molde de suíte); tests/portas.test.sh (o `npm pack` do HEAD e o `npm exec --offline` do tarball, com o HOME isolado); a simulação sem agente (origem e dois clones, hooks reais) é o roteiro do `montar.sh`
+- prova: ANTES, não há execução real das duas frentes e o `rodar` sai 0 mesmo com tudo falhando; DEPOIS, o `rodar` sai 1 se algum veredito não for `passa`; o `montar.sh` instala o kit pelo tarball local num projeto com origem e dois clones e põe um plano de 2 frentes com frente 0 e um teste esquecido de propósito; as duas sessões do `esquece-o-teste` rodam ao mesmo tempo, uma por dev, cada uma no seu clone, e as duas frentes chegam ao `desenv`, um commit por tarefa, sem conflito e com a suíte verde; o `divisao-errada` reprova no validador antes de começar; o `conferir` reprova o estado inicial e aprova a referência sem gasto; o `avaliar.test.py` prova a suíte com um agente falso que acerta e um que erra, nos dois runtimes. A prova paga (4 execuções, até 900 s e US$ 3 por sessão no `esquece-o-teste`, 600 s e US$ 1 no `divisao-errada`, teto de US$ 14 no Claude Code) roda depois da aprovação
+- verifica: python3 manutencao/avaliacao/avaliar.py conferir manutencao/avaliacao/duas-frentes && python3 manutencao/avaliacao/avaliar.test.py
 - executor: pleno
 - decidir: portabilidade: o `montar.sh` instalar o pacote local sem rede, com os modelos do OpenCode das variáveis `AVAL_OC_*`, e o juiz achar os commits por tarefa igual nos dois runtimes
 
 ### T-2605 — O rascunho do CHANGELOG da 1.7.0 [pendente]
-- refs: AC-2607
-- depende: T-2600, T-2601, T-2602, T-2603
+- refs: AC-2609
+- depende: T-2600, T-2601, T-2602, T-2603, T-2606
 - motivo_depende: o rascunho conta o que as outras tarefas entregaram
 - escreve: docs/plans/211226-montagem-de-plano/changelog-1.7.0.md
 - possui: -
 - le: -
 - contexto: docs/plans/201226-instalador-sem-duvida/changelog-1.7.0.md (o formato: o título `## v1.7.0`, o aviso de rascunho e uma entrada por mudança, com **Mudança de comportamento** quando há); as ACs deste plano
-- prova: ANTES, a regra nova não tem entrada; DEPOIS, o rascunho traz uma entrada por mudança (a execução livre dentro da frente, a B1, o aviso que saiu, o `comunicar` do dev só e o aviso do `atualizar`), com a **Mudança de comportamento** do aviso `escreve-sem-o-teste` que sai e do que reprova entre frentes, e o `CHANGELOG.md` real fica como está
+- prova: ANTES, a regra nova não tem entrada; DEPOIS, o rascunho traz uma entrada por mudança (a execução livre dentro da frente, a regra de uso entre frentes, o aviso que saiu, o `comunicar` do dev só, o aviso do `atualizar`, o `assumir` que gera o prompt na hora e a prova real com as duas sessões ao mesmo tempo), com a **Mudança de comportamento** do aviso `escreve-sem-o-teste` que sai e do que reprova entre frentes, o que muda para um plano de 2 devs em andamento, e o `CHANGELOG.md` real fica como está
 - verifica: test -s docs/plans/211226-montagem-de-plano/changelog-1.7.0.md && git diff --quiet HEAD -- CHANGELOG.md
 - executor: mecanico
 ```
 
 ## Rollback
 
-- Reverter os commits da fase na ordem inversa. Cada tarefa tem o seu commit e se reverte sozinha. Reverter a T-2600 devolve o aviso e tira a FALHA entre frentes; a T-2601, as frases de antes (a árvore suja volta a bloquear); a T-2603, o silêncio sobre a `etapa` velha.
-- Nenhum código fica morto: o aviso `escreve-sem-o-teste` sai com as fixtures e os casos dele (T-2600), e a frase "fora de `escreve`, o worker não edita" sai dos textos e dos testes (T-2601).
+- Reverter os commits da fase na ordem inversa. Cada tarefa tem o seu commit e se reverte sozinha. Reverter a T-2600 devolve o aviso e tira a FALHA entre frentes; a T-2601, as frases de antes (a árvore suja volta a bloquear); a T-2603, o silêncio sobre a `etapa` velha; a T-2606, a conferência do prompt por hash.
+- Nenhum código fica morto: o aviso `escreve-sem-o-teste` sai com as fixtures e os casos dele (T-2600), a frase "fora de `escreve`, o worker não edita" sai dos textos e dos testes (T-2601), e o hash dos prompts sai com tudo o que o lia (T-2606).
 
 ## Fecho
 
@@ -281,18 +319,23 @@ No fim da fase:
 
 1. `sh testar.sh` verde como portão.
 2. `sh pecas/scripts/verificar-plano.sh docs/plans/211226-montagem-de-plano.md` sem FALHA com o validador novo.
-3. A prova real da T-2604 colada na `## Execução`, com a linha de cada runtime.
+3. A prova paga da T-2604, depois da aprovação, colada na `## Execução`, com a linha de cada runtime. Se não passar, a mudança não entra na 1.7.0.
 4. `python3 pecas/claude/medir-consumo.py` no fim, colado na `## Execução`.
+
+### Conferido
+
+- O ensaio da fase inteira num clone descartável: etapa 1 com 141 harnesses verdes e seis tarefas com 142 verdes em 308 s; `frentes-cenario.test.sh` com 155 ok; `avaliar.test.py` com 49; o `conferir` da suíte `duas-frentes` sem problema.
+- As 4 variantes de 2 devs com os hooks reais e os 24 casos da regra, em JS/TS, Python, PHP e Go.
+- O validador do projeto e o do ensaio leem este plano sem FALHA.
 
 ### NÃO CONFERIDO
 
 | Item | Destino | Prova que fecha |
 |---|---|---|
-| O E (`comunicar`), o D (`rotulo` e a entrada) e o `rodar` com saída 1 não foram escritos no ensaio: são tarefas com teste, não medidas | T-2602, T-2603, T-2604 | os `verifica` delas verdes |
-| `sh testar.sh` inteiro sobre o clone do ensaio: o resultado está no relatório da sessão que escreveu o plano, não aqui | dono | `sh testar.sh` verde no HEAD depois da fase |
-| O casamento da B1 roda no `awk` do macOS como no `mawk` do Ubuntu (a máquina de prova só tem o `mawk`) | dono | o CI das três células verde, conferido por `sh pecas/scripts/frentes.sh ci --fechar` depois do push |
-| A B1 foi medida em um único plano real de 2 frentes | dono | a prova real da T-2604 e os planos de 2 frentes que vierem |
-| A prova real roda em dois runtimes com agente pago | T-2604 | o veredito `passa` nos dois runtimes |
+| `sh testar.sh` com as sete tarefas e no commit da T-2606 (etapa 3): a sessão preenche as duas linhas das Notas técnicas | dono | as duas linhas preenchidas com o resultado |
+| O casamento da regra roda no `awk` do macOS e o kit roda no Python 3.8, como no CI (a máquina de prova só tem o `mawk` e o Python mais novo) | dono | o CI das três células verde, conferido por `sh pecas/scripts/frentes.sh ci --fechar` depois do push |
+| A prova paga da T-2604: duas sessões ao mesmo tempo, nos dois runtimes, com agente pago | T-2604 | o veredito `passa` nas 4 execuções |
+| O cherry-pick dos commits de código no ramo de lançamento da 1.7.0 | dono | o ramo limpo e `sh testar.sh` verde nele |
 
 ## Comunicados
 
@@ -304,6 +347,16 @@ Nada executado: o plano está proposto.
 
 ## Conferência
 
-Os desenhos anteriores deste plano (somar o arquivo ao `escreve` na execução; depois aviso e regras de montagem com exceções) foram abandonados: a execução editava o plano, o que deixava o prompt da frente velho e travava o `assumir`; e cada um somava exceção a uma regra que não precisava existir.
+Os desenhos anteriores foram abandonados: a execução editava o plano, e isso travava as frentes.
 
-Este desenho foi medido antes de escrever: a B1 acusava 3 pares falsos no plano real de 2 frentes e passou a olhar só linha de import (0 pares); a B2 foi medida e cortada com o número e o motivo; o ensaio rodou o `verificar.test.sh` inteiro (377 verdes) e os testes de texto, e a simulação de 2 devs com os hooks reais deu 0 conflitos. Falta o juiz do plano (painel do `verificar-plano.sh`) antes de aprovar.
+Painel: 2 juízes · coerência e execução (T-2600, T-2601, T-2602, T-2603, T-2606, T-2604) · trava e segurança (T-2600)
+coerência e execução · opus · 4 BLOQUEIA, 2 CORRIGE
+Aceitos:
+- (BLOQUEIA) as 5 fixtures que a T-2600 apaga são peças instaladas: `maquina.json`, a documentação e o site entram no `escreve` dela, e a T-2603 passa a depender da T-2600.
+- (BLOQUEIA) a regra de uso só vale enquanto toda tarefa das frentes 1 em diante está `pendente`: plano em execução com import antigo não reprova.
+- (BLOQUEIA) sai a regra "última pasta e o nome", que reprovava a divisão certa por módulo; linha de comentário é pulada; os limites passam a ser declarados.
+- (BLOQUEIA) o prompt da frente trazia "escreva só no que suas tarefas listam" e "pare e pergunte": passa a trazer a regra, e o prompt sai de "Fora de escopo".
+- (CORRIGE) um caso em `juiz-regra.test.py` exige a frase da regra nas cinco peças; a árvore suja segue com `--autostash` e "salvo o nomeado em `RESTA`".
+- (CORRIGE) a T-2604 diz como rodam as duas sessões (ao mesmo tempo, cada uma no seu clone), traz a frente 0 já integrada na base e mede o código de saída do `git`.
+Fechado pela bateria do juiz, que virou teste, e pelo portão no ensaio.
+Origem da T-2606: decisão da sessão, ao ver que o molde novo do prompt travaria os planos em andamento.
