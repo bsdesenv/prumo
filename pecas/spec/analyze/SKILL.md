@@ -37,7 +37,7 @@ done
 
 **Procurar pelo nome da tabela, nunca pelo da classe.** A spec é escrita em nome de tabela e no idioma do domínio, então buscar `MinhaClasseTemp` acusa ausente o que está lá como `minha_classe_temp`. Esse erro derrubou a primeira versão desta checagem: seis models corretos foram reprovados, e uma auditoria que erra na primeira rodada nunca mais é usada.
 
-**Pular o que mora entre os models e não tem tabela.** Interface, trait, enum e classe abstrata costumam ficar na mesma pasta, e sem o pulo o fallback inventa uma tabela a partir do nome e a acusa ausente: a interface `DonoDoDisc` virou `dono_do_discs`. Na linguagem do projeto, `<DECLARACAO_SEM_TABELA>` é a expressão que acha a declaração de interface, trait, enum ou classe abstrata: o agente a escreve e a confere com `grep -E` num arquivo do projeto. Pular pela declaração, nunca por lista de nomes, que envelhece na próxima interface.
+**Pular o que mora entre os models e não tem tabela.** Interface, trait, enum e classe abstrata costumam ficar na mesma pasta, e sem o pulo o fallback inventa uma tabela a partir do nome e a acusa ausente: a interface `DonoDoDisc` virou `dono_do_discs`. O `grep -qE` do bloco acima leva a expressão que acha, na linguagem do projeto, a declaração de interface, trait, enum ou classe abstrata: o agente a escreve e a confere com `grep -E` num arquivo do projeto. Pular pela declaração, nunca por lista de nomes, que envelhece na próxima interface.
 
 **Passa quando `produto.md` tem uma opinião sobre toda tabela**, e não só quando lista todas. Tabela deliberadamente fora do domínio (log, auditoria) passa se estiver excluída **com justificativa** em algum lugar do arquivo. Tabela sem menção nenhuma reprova.
 

@@ -1,5 +1,5 @@
 {
-  "_comentario": "Base generica. As entradas de build do framework de front entram no marcador __FRONT_BUILD_DIRS__, e os comandos de verificacao obrigatoria deste stack no marcador __COMANDOS_DE_VERIFICACAO__ (ver docs/LEIA-ME.md). O allow so tem leitura e verificacao: nada que escreva, mova ou apague. O hook PreToolUse roda mesmo no que esta liberado, entao a trava de comando destrutivo segue cobrindo. Sem esse allow, cada lint, cada git diff e cada sed custa um turno inteiro de permissao, e turno negado paga o contexto inteiro sem produzir nada.",
+  "_comentario": "Base generica. As linhas de build do framework de front entram no lugar marcado do deny, e os comandos de verificacao obrigatoria deste stack no lugar marcado do allow (ver docs/LEIA-ME.md). O allow so tem leitura e verificacao: nada que escreva, mova ou apague. O hook PreToolUse roda mesmo no que esta liberado, entao a trava de comando destrutivo segue cobrindo. Sem esse allow, cada lint, cada git diff e cada sed custa um turno inteiro de permissao, e turno negado paga o contexto inteiro sem produzir nada.",
   "enableAllProjectMcpServers": true,
   "_comentario_esforco": "A sessao abre em high (F1, 13/11/2026): em xhigh, o raciocinio da principal era 22% do custo. Subir com /effort xhigh quando a tarefa pedir. O settings do projeto vence o do usuario.",
   "effortLevel": "high",
