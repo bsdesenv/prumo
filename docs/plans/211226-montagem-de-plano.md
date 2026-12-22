@@ -352,9 +352,13 @@ Nenhum caso até agora.
   - 1ª rodada (8a47c5d): as 4 execuções falharam, US$ 0,37. Nos dois runtimes os agentes fizeram o certo: recusaram a divisão errada sem tocar no projeto; no outro caso, integraram as duas frentes sem conflito e ajustaram só a afirmação que o AC mudou no teste esquecido. Três desencontros eram do próprio teste (fb6a69a): a tarefa pedia uma linha da recusa e o juiz procurava outra; o juiz reprovava pelo log da trava; e cobrava o preço em centavos crus. Um era do kit (8fbfdab): o prompt da frente não dizia que a marca `[concluida]` e o registro vão no commit da tarefa, e uma sessão fez dois commits.
   - 2ª rodada (fb6a69a, com as correções): as 4 execuções passaram, US$ 0,34. Claude Code: `divisao-errada` em 9 s e `esquece-o-teste` em 41 s; OpenCode: 26 s e 155 s.
   - 3ª rodada (fb6a69a, igual à 2ª, para medir a variação): as 4 passaram, US$ 0,34. Claude Code: 8 s e 34 s; OpenCode: 15 s e 173 s.
-  - Total das três rodadas: US$ 1,05, dentro do teto de US$ 14.
+  - 4ª rodada (9d2978b, repetida porque o `assumir.sh` mudou): 3 de 4, US$ 0,36. No Claude Code, a T-003 do `esquece-o-teste` saiu em dois commits. A causa não era o agente, e sim dois desencontros: a suíte punha o `.claude/` no git do projeto, e o log da trava ia no `git add -A` (60424a5); e o pre-commit, ao recusá-lo, ensinava um comando que a própria trava barra (7b00c3f). Na 1ª rodada, a sessão tinha feito o juiz ignorar esse log, o que escondeu a causa; a exceção saiu.
+  - 5ª rodada (60424a5, com as duas correções e duas repetições de cada caso): 8 de 8, US$ 0,65. Claude Code: `divisao-errada` em 9 s e `esquece-o-teste` em 36 e 39 s; OpenCode: 18 e 26 s, 142 e 168 s. Um commit por tarefa, árvore limpa e nenhuma recusa do pre-commit.
+  - Total das cinco rodadas: US$ 2,06, dentro do teto de US$ 14.
 - Item 4 do Fecho, `medir-consumo` (Claude Code, histórico inteiro, 22/12/2026): 24.581 chamadas, US$ 1.434,31, parcial, porque o medidor não tem o preço do Opus 5.6 nem do Sonnet 5.6. Contexto por chamada: média 113k, mediana 80k. LOTE com 1 ferramenta: 80,4% (meta < 60%, violada). DELEGACAO: 75,3% (meta 50%).
-- Portão no código final (fb6a69a): `testar: 142 harnesses verdes em 310s`, saída 0.
+- Portão no fb6a69a, o código do primeiro envio: `testar: 142 harnesses verdes em 310s`, saída 0.
+- CI no 01d0a3d (rodada 50970108915): as três células reprovaram pela mesma causa, com 140 harnesses verdes e dois vermelhos, o `assumir.test.sh` e o `instalacao.test.sh`, que roda a cópia instalada do primeiro. O git 2.56.1 do CI mudou o motivo entre parênteses da recusa na trava da ref, de `(failed to update ref)` para `(incorrect old value provided)` e `(reference already exists)`, e o `assumir` só conhecia o do git 2.43 daqui. Corrigido em 9d2978b: a chave é `cannot lock ref`, que as duas versões e o GitHub escrevem, e uma tabela no teste prende as quatro formas. Mutação: cinco defeitos plantados, cinco pegos. Portão no 9d2978b: `testar: 142 harnesses verdes em 309s`, saída 0.
+- Portão no código final (60424a5): `testar: 142 harnesses verdes em 309s`, saída 0.
 
 ## Conferência
 
