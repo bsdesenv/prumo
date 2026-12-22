@@ -36,7 +36,7 @@ def uma_linha(texto):
 
 NOMES_AGENTE = {"claude": "Claude Code", "opencode": "OpenCode"}
 TROCAR_NA_TELA = "Quer trocar algo? Volte com ← e escolha Personalizar."
-TROCAR_NAS_FLAGS = ("Quer trocar algo? Rode de novo com a flag da linha: --opcional, --modelo, --ambiente ou "
+TROCAR_NAS_FLAGS = ("Quer trocar algo? Rode de novo com a opção: --opcional, --modelo, --ambiente ou "
                     "--trava (instalar --help explica cada uma).")
 SEM_MODELO = "o modelo fica para o passo do fim"
 

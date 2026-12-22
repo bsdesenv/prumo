@@ -13,6 +13,7 @@ import os
 import re
 import sys
 
+from instalador import problemas as P
 from instalador.ambiente import sobreposto as S
 from instalador.passos_ambiente import como_criar_o_repositorio
 from instalador.ambiente import varredura as V
@@ -106,7 +107,7 @@ def _lados(gitdir, projeto, head, sha):
 def _gitdir(projeto):
     gitdir = S.ligado(projeto)
     if not gitdir:
-        print("recusado: o projeto não tem ambiente ligado; rode `prumo ambiente iniciar` antes")
+        print(f"recusado: o projeto não tem ambiente ligado; rode `{P.AMBIENTE} iniciar` antes")
     return gitdir
 
 
@@ -128,7 +129,7 @@ def _executar(fn, projeto):
 
 def _receber(gitdir, projeto):
     if not _url(gitdir, projeto):
-        print("sem remoto: nada a receber. Quem escolhe o remoto é o dev, com `prumo ambiente remoto <url>` "
+        print(f"sem remoto: nada a receber. Quem escolhe o remoto é o dev, com `{P.AMBIENTE} remoto <url>` "
               "num terminal.")
         return C.SAIDA_FEITO
     sha = _busca_main(gitdir, projeto, C.REMOTO)
@@ -238,23 +239,23 @@ def _enviar(gitdir, projeto, aceitar):
     url = _url(gitdir, projeto, push=True)
     if not url:
         print("recusado: o ambiente ainda não tem servidor, e quem escolhe o servidor é você. Para ligar um:")
-        for linha in como_criar_o_repositorio("prumo"):
-            print(linha)
+        for linha in como_criar_o_repositorio(P.NPX):
+            print(P.comando(linha))
         return C.SAIDA_RECUSADO
     host = V.host_da_url(url)
     confirmado = V.host_confirmado(gitdir)
     if confirmado is None:
         print(f"recusado: o servidor {host} não está confirmado neste ambiente; confirme com "
-              "`prumo ambiente remoto <url>` num terminal")
+              f"`{P.AMBIENTE} remoto <url>` num terminal")
         return C.SAIDA_RECUSADO
     if confirmado != host:
         print(f"recusado: o envio iria a {host}, e o confirmado é {confirmado}; confirme de novo com "
-              "`prumo ambiente remoto <url>`")
+              f"`{P.AMBIENTE} remoto <url>`")
         return C.SAIDA_RECUSADO
     base = _busca_main(gitdir, projeto, url)
     head = _head(gitdir, projeto)
     if head is None:
-        print("nada a enviar: o ambiente ainda não foi salvo (rode `prumo ambiente salvar`)")
+        print(f"nada a enviar: o ambiente ainda não foi salvo (rode `{P.AMBIENTE} salvar`)")
         return C.SAIDA_FEITO
     commits = V.commits_da_faixa(gitdir, base, head)
     if not commits:
@@ -262,7 +263,7 @@ def _enviar(gitdir, projeto, aceitar):
         return C.SAIDA_FEITO
     if base and not _ancestral(gitdir, projeto, base, head):
         print("não enviei: o servidor tem commit que não está aqui, e o envio não seria avanço. Rode "
-              "`prumo ambiente receber` e depois o enviar")
+              f"`{P.AMBIENTE} receber` e depois o enviar")
         return C.SAIDA_OUTRO_ANDOU
     fora = V.caminhos_fora_da_faixa(gitdir, base, head)
     for commit, caminho in fora:
@@ -274,7 +275,7 @@ def _enviar(gitdir, projeto, aceitar):
     if achados and not aceitar:
         for achado in achados:
             print("recusado: " + _linha(achado))
-        print("para aceitar um achado, rode `prumo ambiente enviar --aceitar` num terminal")
+        print(f"para aceitar um achado, rode `{P.AMBIENTE} enviar --aceitar` num terminal")
         return C.SAIDA_RECUSADO
     if achados and not _aceitar(gitdir, achados):
         return C.SAIDA_RECUSADO
@@ -294,7 +295,7 @@ def _enviar(gitdir, projeto, aceitar):
         print(saida)
         return C.SAIDA_RECUSADO
     if "[rejected]" in saida or "non-fast-forward" in saida or "fetch first" in saida:
-        print("recusado pelo servidor: o envio não é avanço. Rode `prumo ambiente receber` e depois o enviar")
+        print(f"recusado pelo servidor: o envio não é avanço. Rode `{P.AMBIENTE} receber` e depois o enviar")
         return C.SAIDA_OUTRO_ANDOU
     print(f"o servidor não respondeu ao envio: {saida}")
     return C.SAIDA_SERVIDOR_FORA

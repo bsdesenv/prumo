@@ -1831,8 +1831,9 @@ Falta você
         https://servidor/equipe/ambiente.git.
         Em qualquer servidor git é assim.
         No GitHub: botão "+" no alto da página, "New repository", dê um
-        nome, marque "Private" e deixe o README desmarcado.
-        Clique em "Create repository" e copie o endereço HTTPS.
+        nome e troque "Public" por "Private".
+        Deixe "Add README" desligado, clique em "Create repository" e copie
+        o endereço HTTPS, no alto da página que abre.
         No GitLab: botão "+" no alto, "New project/repository", "Create
         blank project", dê um nome, marque "Private".
         Desmarque "Initialize repository with a README", clique "Create
@@ -1863,17 +1864,17 @@ recusado: o ambiente ainda não tem servidor, e quem escolhe o servidor é você
 a) Crie um repositório novo, privado e vazio (sem README, sem .gitignore e sem licença).
 Copie o endereço dele, que termina em .git, como https://servidor/equipe/ambiente.git.
 Em qualquer servidor git é assim.
-No GitHub: botão "+" no alto da página, "New repository", dê um nome, marque "Private" e deixe o README desmarcado.
-Clique em "Create repository" e copie o endereço HTTPS.
+No GitHub: botão "+" no alto da página, "New repository", dê um nome e troque "Public" por "Private".
+Deixe "Add README" desligado, clique em "Create repository" e copie o endereço HTTPS, no alto da página que abre.
 No GitLab: botão "+" no alto, "New project/repository", "Create blank project", dê um nome, marque "Private".
 Desmarque "Initialize repository with a README", clique "Create project", depois no botão "Code" e copie o "Clone with HTTPS".
 Os nomes dos botões são os dos sites e podem mudar.
 b) Ligar o ambiente ao servidor. O comando mostra o que vai sair e pede o seu "sim".
-   prumo ambiente remoto <URL>
+   npx @bsdesenv/prumo@1.6.2 ambiente remoto <URL>
 c) Enviar leva o ambiente para fora deste computador. O passo b pede o seu "sim" antes.
-   prumo ambiente enviar
+   npx @bsdesenv/prumo@1.6.2 ambiente enviar
 d) Noutro computador, na raiz do mesmo projeto:
-   prumo ambiente clonar <URL>
+   npx @bsdesenv/prumo@1.6.2 ambiente clonar <URL>
 ```
 
 O segundo passo é do agente: ele lê o projeto, propõe o que a stack pede e só grava o que o dev aceitar.

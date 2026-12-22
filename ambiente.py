@@ -15,6 +15,7 @@ import sys
 KIT = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, KIT)  # o instalador/ é do kit, mesmo quando o script é chamado por link
 from instalador import destinos as D  # noqa: E402
+from instalador import problemas as P  # noqa: E402
 from instalador.ambiente import local as L  # noqa: E402
 from instalador.ambiente import sobreposto as S  # noqa: E402
 from instalador.ambiente.clonar import AmbienteClonar  # noqa: E402
@@ -22,11 +23,13 @@ from instalador.ambiente.contrato import ContratoAmbiente as C  # noqa: E402
 from instalador.ambiente.troca import AmbienteTroca  # noqa: E402
 
 SUBCOMANDOS = ("iniciar", "clonar", "estado", "salvar", "enviar", "receber", "remoto")
-USO = ("uso: prumo ambiente iniciar | clonar <url> | estado | salvar | enviar [--aceitar] | receber | "
+USO = (f"uso: {P.AMBIENTE} iniciar | clonar <url> | estado | salvar | enviar [--aceitar] | receber | "
        "remoto <url>")
 
 
-AJUDA = """prumo ambiente: guarda o ambiente de IA deste projeto num repositório à parte, fora do código.
+AJUDA = f"""Uso: {P.NPX} ambiente <ação>
+
+Guarda o ambiente de IA deste projeto num repositório à parte, fora do código.
 Rode os comandos na raiz do projeto.
 
   iniciar             cria o repositório do ambiente e liga o projeto a ele.
