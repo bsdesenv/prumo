@@ -6,12 +6,9 @@
 #                                          <pasta do plano>/README.md (frentes/readme.sh), apaga o prompt
 #                                          órfão e imprime os caminhos dos prompts; com devs 1,
 #                                          "um dev só: sem prompt" e saída 0
-#   prompts --conferir [--so-prompts] <plano>
-#                                          não grava: 0 quando os prompts e o README são iguais ao gerado,
+#   prompts --conferir <plano>             não grava: 0 quando os prompts e o README são iguais ao gerado,
 #                                          1 com uma linha por falha (prompt falta|velho|órfão, README
-#                                          falta|velho); --so-prompts não olha o README
-#   prompts --hash <plano>                 git hash-object --stdin dos prompts salvos, na ordem das frentes
-#                                          (só os prompts: o README, que traz o dev_<n>, não entra)
+#                                          falta|velho)
 #   prompt <alvo>                          imprime o prompt salvo; alvo: <plano>.<n>, T-NNN ou <n>
 #
 # Entradas do prompt, e só elas (item 13 de ## Contratos): o `verificar-plano.sh --dados` (devs,
@@ -20,7 +17,8 @@
 # Status, dev_<n>, comunicados e relógio não entram: a mesma entrada dá o mesmo byte.
 #
 # O README da pasta do plano (D20) sai do frentes/readme.sh, da mesma pasta, só do `--dados`: traz o
-# dev_<n>, e por isso o `assumir` o gera de novo sem mexer no hash dos prompts.
+# dev_<n>, e por isso o `assumir` o gera de novo. O `assumir` também gera os prompts na hora e não
+# confere os salvos: este `--conferir` é da montagem do plano.
 #
 # Portabilidade (Linux e macOS): POSIX sh e awk, LC_ALL=C (a ordem do sort e o awk iguais nos dois),
 # valores passados ao awk por ENVIRON e por arquivo (o -v interpreta barras), a substituição do molde
@@ -47,22 +45,19 @@ sub=${1:-}
 [ $# -gt 0 ] && shift
 
 uso() {
-  echo "uso: frentes.sh prompts [--conferir [--so-prompts] | --hash] <plano>" >&2
+  echo "uso: frentes.sh prompts [--conferir] <plano>" >&2
   echo "     frentes.sh prompt <alvo>   (alvo: <plano>.<n>, T-NNN ou <n>)" >&2
   exit 2
 }
 
 # ---- argumentos ----
 acao=gerar
-so_prompts=0
 alvo=""
 case $sub in
   prompts)
     while [ $# -gt 0 ]; do
       case $1 in
         --conferir) acao=conferir ;;
-        --hash) acao=hash ;;
-        --so-prompts) so_prompts=1 ;;
         -*) uso ;;
         *)
           [ -z "$alvo" ] || uso
@@ -440,7 +435,7 @@ if [ "$acao" = "mostrar" ]; then
   exit 2
 fi
 
-# ---- prompts <plano> [--conferir | --hash] ----
+# ---- prompts <plano> [--conferir] ----
 if [ -n "$arg_plano" ]; then
   planof=$arg_plano
 else
@@ -469,20 +464,6 @@ if plano_ignorado; then
 fi
 
 case $acao in
-  hash)
-    i=1
-    : > "$TMP/todos"
-    while [ "$i" -le "$DEVS" ]; do
-      if [ ! -f "$RAIZ/$PASTA_REL/frente-$i/prompt.md" ]; then
-        echo "prompt falta: $PASTA_REL/frente-$i/prompt.md. Rode: $FRENTES_REL prompts $PLANO" >&2
-        exit 1
-      fi
-      cat "$RAIZ/$PASTA_REL/frente-$i/prompt.md" >> "$TMP/todos"
-      i=$((i + 1))
-    done
-    git -C "$RAIZ" hash-object --stdin < "$TMP/todos"
-    exit $?
-    ;;
   conferir)
     gerar_todos || exit 1
     falhas=0
@@ -504,16 +485,14 @@ case $acao in
       echo "prompt órfão: $(rel "$o"). Rode: $FRENTES_REL prompts $PLANO"
       falhas=1
     done < "$TMP/orfaos"
-    if [ "$so_prompts" -eq 0 ]; then
-      gerar_readme || exit 1
-      salvo="$PASTA_REL/README.md"
-      if [ ! -f "$RAIZ/$salvo" ]; then
-        echo "README falta: $salvo. Rode: $FRENTES_REL prompts $PLANO"
-        falhas=1
-      elif ! cmp -s "$TMP/ger/README.md" "$RAIZ/$salvo"; then
-        echo "README velho: $salvo. Rode: $FRENTES_REL prompts $PLANO"
-        falhas=1
-      fi
+    gerar_readme || exit 1
+    salvo="$PASTA_REL/README.md"
+    if [ ! -f "$RAIZ/$salvo" ]; then
+      echo "README falta: $salvo. Rode: $FRENTES_REL prompts $PLANO"
+      falhas=1
+    elif ! cmp -s "$TMP/ger/README.md" "$RAIZ/$salvo"; then
+      echo "README velho: $salvo. Rode: $FRENTES_REL prompts $PLANO"
+      falhas=1
     fi
     exit "$falhas"
     ;;

@@ -8,17 +8,13 @@
 #               cada título de versão MAIOR que a maior tag `v*` e sem a tag (título igual ou abaixo dela é
 #               história e não se confere; sem tag `v*`, confere todos); `ci: <resultado>` quando o ci não é
 #               verde nem `sem CI` (vermelho, pendente, sem gh, sem run e sem conferência recusam); `faixa: <arquivo>` por
-#               arquivo de outra frente na faixa não enviada; e a saída do `prompts --conferir
-#               --so-prompts` de cada plano aberto com devs 2 ou mais e a frente 0 concluída.
+#               arquivo de outra frente na faixa não enviada.
 #               Sai 0 se nada recusa; 1 nos demais casos.
 #
-# A frente 0 está concluída quando nenhuma tarefa dela está fora de `concluida`: as tarefas da frente 0
-# vêm do `--dados`, e o status, do `[status]` do título de cada `### T-NNN` do próprio plano (o `--dados`
-# não o traz). Sem tarefa da frente 0, conta como concluída. Entram todos os planos abertos (proposto ou
-# em execução, inclusive o inválido em conflito ou esperando `depois:`). O plano fora do git (ignorado e
-# nunca commitado) tem a linha lida da árvore, com o aviso de que a mudança desde a tag não foi conferida;
-# e o `prompts --conferir` dele sai 0 (fora do git). O README velho não recusa: o
-# `--so-prompts` não o confere (D20).
+# Entram todos os planos abertos (proposto ou em execução, inclusive o inválido em conflito ou esperando
+# `depois:`). O plano fora do git (ignorado e nunca commitado) tem a linha lida da árvore, com o aviso de
+# que a mudança desde a tag não foi conferida. Prompt e README salvos velhos não recusam: o `assumir` gera
+# o prompt na hora.
 #
 # Portabilidade (Linux e macOS): POSIX sh e awk, LC_ALL=C, sem `sed -i`, sem `readlink -f`, sem `jq`,
 # `mktemp` com molde (pelo indice.sh, que este módulo carrega), e a rede só na faixa (git fetch).
@@ -92,7 +88,6 @@ for f in "$RAIZ"/docs/plans/*.md "$RAIZ"/spec/features/*.md; do
     continue
   }
   [ "$(printf '%s\n' "$dados" | awk -F'\t' '$1 == "aberto" { print $2 }')" = sim ] || continue
-  devs=$(printf '%s\n' "$dados" | awk -F'\t' '$1 == "devs" { print $2 }')
 
   # A linha de decisão, só se o plano tem commit no intervalo (o plano e a pasta dele), ou se ele está fora do
   # git (AC-2111): aí a linha sai da árvore, com o aviso de que a mudança desde a tag não foi conferida.
@@ -115,24 +110,6 @@ for f in "$RAIZ"/docs/plans/*.md "$RAIZ"/spec/features/*.md; do
     fi
     if [ "$fora" -eq 1 ]; then
       printf '%s\n' "$nome: mudança desde a tag não conferida: o plano não está no git" >> "$SAIDA"
-    fi
-  fi
-
-  # Frente 0 concluída (D9): com devs 2 ou mais e nenhuma tarefa da frente 0 fora de `concluida`, o prompt
-  # confere. Molde do assumir.sh: o status vem do próprio plano, e a frente 0 vem do --dados.
-  if [ "$devs" -ge 2 ]; then
-    awk '/^### T-[0-9]+ / { id = $2; s = $0; if (match(s, /\[[a-z-]+\][ \t\r]*$/)) { s = substr(s, RSTART + 1); sub(/\].*$/, "", s); print id "\t" s } }' \
-      "$f" > "$TMP/status.tsv"
-    printf '%s\n' "$dados" > "$TMP/dados.plano"
-    abertas0=$(awk -F'\t' '
-      NR == FNR { st[$1] = $2; next }
-      $1 == "tarefa" && $5 == "0" && st[$2] != "concluida" { c++ }
-      END { print c + 0 }' "$TMP/status.tsv" "$TMP/dados.plano")
-    if [ "$abertas0" -eq 0 ]; then
-      if ! pc=$(sh "$AQUI/prompts.sh" prompts --conferir --so-prompts "$nome" 2>&1); then
-        printf '%s\n' "$pc" >> "$SAIDA"
-        FALHOU=1
-      fi
     fi
   fi
 done

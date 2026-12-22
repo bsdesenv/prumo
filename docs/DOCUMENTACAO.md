@@ -636,19 +636,22 @@ tarefas e o comando que o gerou. Quem edita essa linha à mão faz o `--conferir
 do grafo e da seção `## Orientação por frente` do plano. O modelo não redige o prompt, então ele não diverge
 do plano, e o prompt não traz status nem nome de dev. `prompts --conferir <plano>` não grava nada e acusa
 prompt faltando, velho ou órfão; `prompt <alvo>` imprime o prompt salvo. Antes do push que encerra a frente 0,
-um leitor em contexto novo confere os prompts, e a linha `Prompts conferidos:` de `### Frente 0` leva o
-hash que `prompts --hash <plano>` imprime. Sem ela, ou com o hash de outro conteúdo, o `assumir` recusa.
+um leitor em contexto novo confere os prompts, sem hash e sem linha no plano: a leitura não barra ninguém. O
+`assumir` não confere o prompt salvo; gera o prompt na hora, do plano em `origin/<integração>`, e entrega o gerado,
+então uma emenda no plano, ou o molde trocado pela atualização do kit, não trava nenhuma frente. Um plano antigo
+com a linha `Prompts conferidos:` segue válido, e a linha não pesa.
 
 **Assumir a frente.** O dev diz a frente, e a sessão dele roda `sh spec/_fontes/frentes.sh assumir <frente>`.
 O comando confere o dono em `origin/<integração>`, não na cópia local; grava `dev_<n>: <nome>`, gera o README
 de novo, commita com os hooks do checkout, envia sem `--force`, troca para `frente/<frente>` e grava o registro
-da frente, fora da árvore e fora do git. Quem já é o dono só confere e recebe o prompt de novo. Ele recusa,
+da frente, fora da árvore e fora do git. Quem já é o dono só confere e recebe o prompt de novo. O commit leva
+só o plano e o README, não os prompts regerados, para os dois devs não disputarem os mesmos arquivos. Ele recusa,
 sem gravar nada, quando:
 
 - o nome é vazio ou genérico (`root`, `ubuntu`): pede `--nome`;
 - a frente já tem outro dono (`frente <frente> está com <nome>`): a troca, com `--de`, só depois de a pessoa confirmar;
 - a árvore está suja;
-- o plano não está no git, ou os prompts não estão conferidos com o hash certo;
+- o plano não está no git, não está em execução, ou a frente 0 ainda tem tarefa aberta;
 - a integração é `main` ou `master`: o nome entra por PR.
 
 Cada frente tem o seu worktree. Quem grava a frente da sessão é a própria sessão do dev: no Claude Code, a

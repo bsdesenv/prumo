@@ -16,7 +16,7 @@ uso: frentes.sh <subcomando> [argumentos]
   ci [--esperar | --fechar]                   linha do CI do commit
   faixa                                       arquivos do que vai ao push que são de outra frente
   pode-sair                                   o portão do lançamento
-  prompts [--conferir [--so-prompts]] <plano> e prompts --hash <plano>; prompt <alvo>
+  prompts [--conferir] <plano>; prompt <alvo>
   assumir <alvo> [--nome <nome>] [--de <nome atual>]
   dono <arquivo>                              de qual plano e frente é o arquivo
   indice                                      confere o índice do git contra a frente gravada

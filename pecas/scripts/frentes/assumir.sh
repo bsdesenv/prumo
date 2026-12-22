@@ -9,21 +9,23 @@
 # ordem, e toda recusa sai sem gravar nada (nem no remoto, nem no registro, nem worktree que sobre):
 #   (1) o nome: --nome ou `git config user.name`; vazio, root ou ubuntu, saída 2 pedindo --nome;
 #   (2) `git worktree prune`; sem origin, saída 1; `git fetch origin +refs/heads/<i>:refs/remotes/origin/<i>`,
-#       e o plano e os prompts são lidos de lá, de um worktree temporário em origin/<i>;
-#   (3) quem já é o dono e tem esta pasta registrada nesta frente só confere (plano em execução, prompts
-#       iguais, o hash da linha `Prompts conferidos:` igual ao de `prompts --hash`) e imprime o prompt,
-#       sem exigir árvore limpa;
+#       e o plano é lido de lá, e os prompts gerados dele, num worktree temporário em origin/<i>;
+#   (3) quem já é o dono e tem esta pasta registrada nesta frente só confere (plano em execução) e
+#       imprime o prompt, gerado na hora do plano de origin, sem exigir árvore limpa;
 #   (4) árvore suja, ou registro de outra frente com tarefa aberta, saída 1;
-#   (5) o plano: fora do git ou ausente em origin/<i>; fora de execução; frente 0 aberta; sem a linha
-#       `Prompts conferidos:` ou com o hash de outro conteúdo; prompt falta|velho|órfão;
+#   (5) o plano: fora do git ou ausente em origin/<i>; fora de execução; frente 0 aberta; prompts que o
+#       plano não deixa gerar (falta a orientação de uma frente). O prompt salvo no repositório não é
+#       conferido: o que se entrega é o gerado na hora, do plano de origin;
 #   (6) o dono: `dev_<n>` com outro nome (sem --de igual a ele) ou o mesmo nome com outro e-mail,
 #       saída 1 com `frente <frente> está com <nome>`;
 #   (7) o branch `frente` livre, `frente/<frente>` fora de outro worktree, e integração main ou master
 #       manda gravar o `dev_<n>` por PR;
-#   (8) no worktree temporário: grava `dev_<n>: <nome>`, gera o README de novo (o `quem pegou`; os prompts
-#       já estão iguais e o hash não muda), com --de um comunicado da troca na `### Frente <n>`, roda o
-#       validador, commita com os hooks do checkout principal (`git -c core.hooksPath=<absoluto>`) e envia
-#       com `git push --porcelain` (nunca --force). `[rejected]` volta ao (2), até três vezes;
+#   (8) no worktree temporário: grava `dev_<n>: <nome>`, gera o README de novo (o `quem pegou`), com --de
+#       um comunicado da troca na `### Frente <n>`, roda o validador, commita só o plano e o README, com os
+#       hooks do checkout principal (`git -c core.hooksPath=<absoluto>`; os prompts regerados não entram no
+#       commit, para os dois devs não disputarem os mesmos arquivos), e envia
+#       com `git push --porcelain` (nunca --force). `[rejected]` e `(failed to update ref)` (o envio de
+#       outro dev no mesmo instante, que o origin recusa na trava da ref) voltam ao (2), até três vezes;
 #   (9) troca para `frente/<frente>` (criado de origin/<i>; se já existe, só troca), grava o registro pelo
 #       `frentes.sh frente` e imprime o prompt, saída 0.
 # Nunca --force, --no-verify, reset ou stash. O worktree temporário e a pasta de trabalho saem por trap
@@ -186,7 +188,7 @@ monta_wt() {
     return 1
   fi
   # Os scripts, no mesmo caminho relativo de onde este está: o caminho entra no texto dos prompts e
-  # do README, e com outro caminho os bytes (e o hash) mudariam. Se origin os tem, vale o de origin.
+  # do README, e é o que o prompt manda rodar. Se origin os tem, vale o de origin.
   if [ -n "$SREL" ]; then
     GER="$WT/$SREL/frentes.sh"
     if [ ! -f "$GER" ]; then
@@ -340,35 +342,18 @@ confere_execucao() {
   fi
 }
 
-# Os prompts iguais ao plano e o hash da linha `Prompts conferidos:` igual ao dos prompts salvos.
-# Só os prompts: o README traz o dev_<n> e não bloqueia (D20). Sai 1 com o motivo.
-confere_prompts() {
-  if ! saida=$(cd "$WT" && sh "$GER" prompts --conferir --so-prompts "$PLANO" 2>&1); then
-    echo "assumir: os prompts de $PLANO não estão iguais ao plano:" >&2
-    printf '%s\n' "$saida" >&2
+# Gera os prompts no worktree temporário, do plano de origin, e guarda o da frente antes de o
+# worktree sair: o prompt entregue é sempre o gerado na hora, e a cópia salva no repositório pode estar
+# velha (uma emenda no plano, o molde trocado pela atualização do kit) sem recusar ninguém. Sai 1 com o
+# motivo quando o plano não deixa gerar.
+gera_prompts() {
+  if ! (cd "$WT" && sh "$GER" prompts "$PLANO" > /dev/null 2> "$TMP/prompts.err"); then
+    echo "assumir: não consegui gerar os prompts de $PLANO:" >&2
+    sed -n '1,3p' "$TMP/prompts.err" >&2
     exit 1
   fi
-  if ! atual=$(cd "$WT" && sh "$GER" prompts --hash "$PLANO" 2> "$TMP/hash.err"); then
-    echo "assumir: não consegui o hash dos prompts de $PLANO:" >&2
-    sed -n '1,3p' "$TMP/hash.err" >&2
-    exit 1
-  fi
-  linha=$(awk '/^Prompts conferidos: / { n = split($0, p, " · "); if (n >= 2) print p[2]; exit }' "$WT/$PLANO_REL")
-  if [ -z "$linha" ]; then
-    echo "assumir: falta a linha \"Prompts conferidos:\" em ### Frente 0 de ## Execução: os prompts ainda não foram avaliados." >&2
-    exit 1
-  fi
-  if [ "$linha" != "$atual" ]; then
-    echo "assumir: a linha \"Prompts conferidos:\" tem o hash de outro conteúdo ($linha, e os prompts dão $atual): os prompts mudaram sem nova avaliação." >&2
-    exit 1
-  fi
-  HASH=$atual
-}
-
-# O prompt de origin, guardado antes de o worktree sair.
-guarda_prompt() {
   cat "$WT/$PASTA_REL/frente-$N/prompt.md" > "$TMP/prompt.md" 2> /dev/null || {
-    echo "assumir: falta o prompt: $PASTA_REL/frente-$N/prompt.md em origin/$INTEG." >&2
+    echo "assumir: o prompt da frente $N não saiu em $PASTA_REL." >&2
     exit 1
   }
 }
@@ -499,8 +484,7 @@ while :; do
   dono=$?
   if [ "$dono" -eq 0 ] && registro_atual && [ "$R_FRENTE" = "$FRENTE" ] && [ "$R_DEV" = "$nome" ]; then
     confere_execucao
-    confere_prompts
-    guarda_prompt
+    gera_prompts
     cat "$TMP/prompt.md"
     exit 0
   fi
@@ -533,8 +517,7 @@ while :; do
     echo "assumir: a frente 0 (a fundação) de $PLANO ainda tem $abertas0 tarefa(s) aberta(s): as frentes só abrem com a fundação concluída." >&2
     exit 1
   fi
-  confere_prompts
-  guarda_prompt
+  gera_prompts
 
   # (6) O dono.
   gravar=1
@@ -593,11 +576,6 @@ while :; do
     sed -n '1,3p' "$TMP/prompts.err" >&2
     exit 1
   fi
-  novo=$(cd "$WT" && sh "$GER" prompts --hash "$PLANO" 2> /dev/null) || novo=""
-  if [ "$novo" != "$HASH" ]; then
-    echo "assumir: os prompts mudaram ao gerar o README; o hash da conferência deixaria de valer. Nada foi enviado." >&2
-    exit 1
-  fi
   if ! val=$(cd "$WT" && sh "$VALIDADOR" "$PLANO_REL" 2>&1); then
     echo "assumir: o validador reprovou o plano com dev_$N: $nome. Nada foi enviado:" >&2
     printf '%s\n' "$val" | sed -n '1,8p' >&2
@@ -625,7 +603,7 @@ while :; do
     break
   fi
   case $saida in
-    *'[rejected]'*)
+    *'[rejected]'* | *'(failed to update ref)'*)
       if [ "$tent" -lt 3 ]; then
         continue
       fi
