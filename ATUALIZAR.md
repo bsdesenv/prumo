@@ -5,6 +5,8 @@
 > **Uso:** abrir o agente na raiz do projeto e dizer:
 > *"Instale o ambiente de IA a partir do projeto prumo."* A mesma frase serve aqui: o teste abaixo decide.
 >
+> Se a atualização ficou no meio, a frase é *"continue a atualização"*: no Claude Code e no OpenCode, a skill `prumo` acha o kit. Sem nenhum dos dois, o terminal mostra a frase completa.
+>
 > A atualização roda pelo npx, com a versão fixada, ou pelo clone. O npx dispensa o kit clonado:
 > `npx @bsdesenv/prumo@1.6.2 atualizar` só diagnostica, e `--aplicar` escreve. Pelo clone, os
 > mesmos comandos são `python3 "$K/atualizar.py"` e `python3 "$K/atualizar.py" --aplicar`. O `git` e
@@ -160,8 +162,8 @@ E as que **não** se compara assim, porque foram escritas para este projeto:
 | `.claude/skills/spec-analyze/SKILL.md` | As checagens 1 a 4 com os comandos que rodam aqui |
 | `.claude/skills/<projeto>/SKILL.md` e as `references/` | O inventário |
 | `.claude/skills/<projeto>-qa/SKILL.md` | O procedimento de QA |
-| `.claude/agents/mecanico.md` `pleno.md` `navegador.md` `levantamento.md` `etapa.md` e `.opencode/agents/mecanico.md` `navegador.md` `pleno.md` `etapa.md` | O nome do projeto. O modelo é do instalador: placeholder (`<MODELO_LEVE>`, `<MODELO_PLENO>`, `<MODELO_PRINCIPAL>`) vira pendência, e `prumo instalar --etapa modelos --modelo HARNESS:PAPEL=ID` grava o valor. |
-| `.claude/agents/juiz-forte.md` `juiz-medio.md` e `.opencode/agents/juiz-forte.md` `juiz-medio.md` | O nome do projeto. O modelo de cada juiz é do instalador: `<MODELO_PRINCIPAL>` no `juiz-forte` do Claude Code e no `juiz-medio` do OpenCode, `<MODELO_PLENO>` no `juiz-medio` do Claude Code e no `juiz-forte` do OpenCode. `prumo instalar --etapa modelos --modelo HARNESS:PAPEL=ID` grava o valor, e o placeholder vira pendência. |
+| `.claude/agents/mecanico.md` `pleno.md` `navegador.md` `levantamento.md` `etapa.md` e `.opencode/agents/mecanico.md` `navegador.md` `pleno.md` `etapa.md` | O nome do projeto. O modelo é do instalador: placeholder (`<MODELO_LEVE>`, `<MODELO_PLENO>`, `<MODELO_PRINCIPAL>`) vira pendência no Claude Code; no OpenCode, sem escolha, a linha do modelo sai e nada fica pendente. `prumo instalar --etapa modelos --modelo HARNESS:PAPEL=ID` grava o valor. |
+| `.claude/agents/juiz-forte.md` `juiz-medio.md` e `.opencode/agents/juiz-forte.md` `juiz-medio.md` | O nome do projeto. O modelo de cada juiz é do instalador: `<MODELO_PRINCIPAL>` no `juiz-forte` do Claude Code e no `juiz-medio` do OpenCode, `<MODELO_PLENO>` no `juiz-medio` do Claude Code e no `juiz-forte` do OpenCode. `prumo instalar --etapa modelos --modelo HARNESS:PAPEL=ID` grava o valor, e o placeholder vira pendência no Claude Code; no OpenCode, sem escolha, a linha sai e o juiz usa o que a pessoa já usa. |
 | `spec/_fontes/verificar-inventario.sh` | Os caminhos e as categorias de nome deste stack |
 | `spec/_fontes/verificar-documentacao.sh` `verificar-comentarios.sh` `verificar-template.sh` | Os caminhos, as extensões e os arquivos de menu e de rota deste stack |
 | `spec/_fontes/verificar-entrega.sh` | O bloco de variáveis do topo: o lint, as pastas e extensões do front, o formatador do back e as pastas e extensões dele |
@@ -227,14 +229,13 @@ O `atualizar.py` também aplica as respostas do `spec/_fontes/kit.json` que são
 
 Peça nova de cópia direta entra no `maquina.json`, nunca numa lista deste arquivo.
 
-Se `.opencode/plugins/` não existir, criar e instalar a dependência:
+Se `.opencode/plugins/` não existir, criar a pasta:
 
 ```bash
 mkdir -p .opencode/plugins
-cd .opencode && npm install && cd ..
 ```
 
-Sem nome de pacote, o `npm install` instala a versão que o `package.json` do kit fixa: a última da linha 1.x do OpenCode. O kit fica na 1.x porque o `safety-net.js` é da API de plugin da 1.x, e na 2.x a trava some sem erro; o `atualizar.py` acusa o CLI na 2.x. Com o nome do pacote, o npm buscaria a mais nova.
+O OpenCode cria sozinho o `.opencode/node_modules` ao abrir, então não há `npm install` a rodar. O kit é da linha 1.x do OpenCode, porque o `safety-net.js` é da API de plugin da 1.x, e na 2.x a trava some sem erro; o `atualizar.py` acusa o CLI na 2.x.
 
 ## Passo 4 — Portar à mão o que é instância
 
@@ -304,7 +305,7 @@ Para cada item abaixo, **conferir se já existe antes de acrescentar**. Projeto 
 | `CLAUDE.md` e `spec/_IAdoc/AMBIENTE-IA.md` | **Tirar do `CLAUDE.md` o que não muda decisão.** Ele entra em toda chamada de todo agente. Se ainda traz a tabela completa de travas (cada uma, quando dispara e o que faz) e a medição que sustenta as regras, mover a primeira para a seção 3.7 do `AMBIENTE-IA.md` e a segunda para a 3.10, que é nova, e deixar no `CLAUDE.md` só as travas que mudam decisão, com os comandos dos harnesses. No projeto de origem foi de 18 para 13 KB, uns 1,4k tokens a menos por chamada. Se a 3.10 já existe, conferir só os números |
 | `spec/roteamento.md` | O `claude` entre os embutidos que nunca se usam, ao lado de `Explore`, `Plan` e `general-purpose`, e o parágrafo **"Esforço de raciocínio"**: sessão em `high`, `xhigh` para plano, arquitetura e debug não óbvio, e por que o esforço não se escolhe por disparo. Modelo em `pecas/spec/templates/roteamento.md` |
 | `spec/regras.md` | Na regra dos arquivos intocáveis: a frase que estende o `safety-net` ao `git grep` cujo pathspec alcança arquivo rastreado da lista. O `safety-net.sh` novo e os dois harnesses vêm pelo Passo 3 e as fixtures pela linha delas acima. No texto da regra de delegar, o `claude` entre os embutidos negados. Modelo em `pecas/spec/templates/regras.md` |
-| `opencode.json` | O `model` e o `small_model` de hoje usam os placeholders `<MODELO_PRINCIPAL>` e `<MODELO_LEVE>`, e o `explore` segue o principal; o instalador grava as respostas do bloco `modelos` do `kit.json`. O bloco **`compaction`** com `auto`, `prune` e `reserved: 10000`: o `auto` compacta sozinho quando o contexto enche, o `prune` descarta resultado antigo de ferramenta e o `reserved` é o buffer de tokens que a compactação usa. Modelo em `pecas/mcp/opencode.json` do kit |
+| `opencode.json` | O `model` e o `small_model` de hoje usam os placeholders `<MODELO_PRINCIPAL>` e `<MODELO_LEVE>`, e o `explore` segue o principal; o instalador grava as respostas do bloco `modelos` do `kit.json`. Sem resposta, a linha do modelo não entra e o OpenCode usa o que a pessoa já usa. O bloco **`compaction`** com `auto`, `prune` e `reserved: 10000`: o `auto` compacta sozinho quando o contexto enche, o `prune` descarta resultado antigo de ferramenta e o `reserved` é o buffer de tokens que a compactação usa. Modelo em `pecas/mcp/opencode.json` do kit |
 | `~/.claude/settings.json`, que é da máquina e não do projeto | `effortLevel` em `high`, uma vez por máquina. Este roteiro não escreve nas configurações do usuário: conferir com `grep effortLevel ~/.claude/settings.json` e, se faltar, dizer ao usuário o que pôr |
 | `.claude/skills/spec-analyze/SKILL.md` | Na checagem **9B**: a nota de que as linhas `COMPOSICAO DO CUSTO`, `SAIDA`, `PREAMBULO`, `RACIOCINIO`, `GRAVACAO` e `CUSTO POR ENTREGA` do medidor entram no relatório com o número, sem reprovar sozinhas. Modelo em `pecas/spec/analyze/SKILL.md` |
 | `spec/_fontes/verificar-entrega.sh` | A variável **`FORMATADOR_PASTAS`**: os prefixos de pasta cujos arquivos o formatador recebe, no formato de `LINT_PASTAS` (ex.: `backend`). Sem ela o formatador recebe todo arquivo alterado com a extensão certa, de qualquer pasta, e reescreve no lugar até as fixtures de `spec/_fontes/fixtures/`, que são a entrada dos verificadores. Conferir com `grep -q FORMATADOR_PASTAS spec/_fontes/verificar-entrega.sh`; se faltar, guardar os valores das outras cinco variáveis, copiar o do kit por cima, repô-los no bloco do topo e preencher a nova com as pastas do back. Vazia, ela **não** pula a etapa: tira o filtro e vale para todas as pastas, como era antes da variável. O `verificar-entrega.test.sh` (cópia direta, que o Passo 3 traz) exercita este arquivo vizinho, e com a instância antiga os casos do formatador falham: rodá-lo só depois deste porte, até zero falhas, e então o portão no projeto |
@@ -387,7 +388,8 @@ Relatar: o que foi substituído, o que foi portado à mão, o que ficou pendente
 
 ```bash
 K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do [ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}
-[ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos, ou export PRUMO=<caminho do kit>"; exit 1; }
+if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.6.2 caminho 2>/dev/null) || K=; fi
+[ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos (ou export PRUMO=<caminho do kit>), ou instale o Node para usar o npx"; exit 1; }
 DESDE=$(python3 -c "import json; print(json.load(open('.claude/consumo-baseline.json'))['data'])" 2>/dev/null || date -d '-14 days' +%F 2>/dev/null || date -v-14d +%F)
 { echo "# kit $(git -C "$K" rev-parse --short HEAD) em $(date +%F): commits de peca de consumo desde $DESDE"
   git -C "$K" log --since="$DESDE" --format='%h %ad %s' --date=short -- \

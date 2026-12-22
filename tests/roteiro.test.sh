@@ -1,9 +1,12 @@
 #!/bin/sh
 # O roteiro do agente chamando o motor: prova que o Passo 6 não copia mais do kit, que toda chamada
-# do instalar nos Passos 2, 6 e 7 e na seção Retomar, extraída do próprio COMO-REPLICAR.md, roda com
+# do instalar nos Passos 2, 6, 7 e 10 e na seção Retomar, extraída do próprio COMO-REPLICAR.md, roda com
 # --simular sem sair 2, que a regra de consentimento continua escrita, que o passo 6B propõe o que a
-# stack pede só com o sim do dev e que o item 11 do Passo 4 aponta para o catálogo. A mutação (uma flag
-# inventada no documento, ou a frase "só grava com o sim" tirada dele) deixa o teste vermelho.
+# stack pede só com o sim do dev e que o item 11 do Passo 4 aponta para o catálogo. Também prova que,
+# sem clone, todo bloco que procura o kit o acha pelo npx; que nenhum roteiro pede o npm install do
+# OpenCode; e que o último passo oferece ao dev o que ficou com ele. A mutação (uma flag inventada no
+# documento, a frase "só grava com o sim" tirada dele, uma linha do npx ou o título do Passo 10
+# tirados) deixa o teste vermelho.
 #
 # Uso: sh roteiro.test.sh
 #      ROTEIRO_DOC=/caminho/COMO-REPLICAR.md sh roteiro.test.sh   # para a mutação
@@ -11,6 +14,7 @@
 set -u
 KIT=$(cd "$(dirname "$0")/.." && pwd)
 DOC=${ROTEIRO_DOC:-$KIT/COMO-REPLICAR.md}
+ATU=$KIT/ATUALIZAR.md
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 export HOME="$T/home" GIT_CONFIG_GLOBAL="$T/gitconfig" GIT_CONFIG_NOSYSTEM=1
@@ -110,10 +114,10 @@ fi
 
 # 4. Cada seção tem chamada, e toda chamada extraída roda com --simular sem sair 2.
 : > "$T/chamadas"
-for s in "Passo 2" "Passo 6" "Passo 7" "Retomar"; do
+for s in "Passo 2" "Passo 6" "Passo 7" "Passo 10" "Retomar"; do
   chamadas "$s" | awk -v s="$s" '{ print s "\t" $0 }' >> "$T/chamadas"
 done
-for s in "Passo 2" "Passo 6" "Passo 7" "Retomar"; do
+for s in "Passo 2" "Passo 6" "Passo 7" "Passo 10" "Retomar"; do
   n=$(chamadas "$s" | grep -c .)
   if [ "$n" -ge 1 ]; then r=1; else r=0; fi
   conferir "$s tem chamada do instalar no documento" 1 "$r"
@@ -141,6 +145,112 @@ while IFS="$(printf '\t')" read -r s c; do
   [ "$r" -eq 0 ] || tail -8 "$T/saida" | sed 's/^/       /'
 done < "$T/chamadas"
 conferir "as chamadas extraídas do documento foram executadas" 1 "$([ "$n" -ge 4 ] && echo 1 || echo 0)"
+
+# 5. Sem clone, todo bloco acha o kit pelo npx. Os blocos que procuram o kit (começam com K=${PRUMO:-)
+# saem de cada documento, um arquivo por bloco. O kit é uma pasta falsa sem .git; o npx falso só aceita
+# --yes @bsdesenv/prumo@<versão> caminho e imprime essa pasta.
+extrai_blocos() {
+  awk -v dir="$2" '
+    /^```bash$/ { dentro = 1; buf = ""; tem = 0; next }
+    dentro && /^```$/ {
+      dentro = 0
+      if (tem) { n++; arq = dir "/bloco-" n ".sh"; printf "%s", buf > arq; close(arq) }
+      next
+    }
+    dentro { buf = buf $0 "\n"; if (index($0, "K=${PRUMO:-") == 1) tem = 1 }
+    END { print n + 0 }
+  ' "$1"
+}
+
+# Quantos blocos extraídos de DIR não têm a linha do npx.
+sem_npx() {
+  s=0
+  for f in "$1"/bloco-*.sh; do
+    [ -f "$f" ] || continue
+    grep -qF 'if [ -z "$K" ] && command -v npx' "$f" || s=$((s + 1))
+  done
+  echo "$s"
+}
+
+KF="$T/kit-npx"
+mkdir -p "$KF" "$T/bin"
+printf 'echo "conferir falso: ok"\n' > "$KF/conferir-maquina.sh"
+cat > "$T/bin/npx" <<'FIM'
+#!/bin/sh
+# npx falso: só aceita --yes @bsdesenv/prumo@<versão> caminho, e imprime a pasta do kit
+[ "$#" -eq 3 ] && [ "$1" = --yes ] && [ "$3" = caminho ] || exit 1
+case "$2" in @bsdesenv/prumo@[0-9]*.[0-9]*.[0-9]*) ;; *) exit 1 ;; esac
+echo "$KIT_FALSO"
+FIM
+printf '#!/bin/sh\n# git que anota cada chamada: o pull não pode aparecer no registro\necho "$*" >> "$GIT_CHAMADAS"\nexec "$REAL_GIT" "$@"\n' > "$T/bin/git"
+chmod +x "$T/bin/npx" "$T/bin/git"
+REAL_GIT=$(command -v git)
+export KIT_FALSO="$KF" REAL_GIT GIT_CHAMADAS="$T/git-chamadas"
+
+# Para cada bloco de DIR: o bloco que confere a máquina roda inteiro, sem clone, e não chama pull; as
+# linhas de achar o kit (até o [ -n "$K" ]) dão a pasta do kit falso.
+acha_kit() {
+  i=0
+  for f in "$1"/bloco-*.sh; do
+    [ -f "$f" ] || continue
+    i=$((i + 1))
+    if grep -qF 'conferir-maquina.sh' "$f"; then
+      : > "$GIT_CHAMADAS"
+      out=$(cd "$P" && PATH="$T/bin:$PATH" sh "$f" 2>&1); r=$?
+      conferir "sem clone, todo bloco acha o kit pelo npx: $2, bloco $i roda inteiro" 0 "$r"
+      case "$out" in *"kit: pacote npm, sem pull"*) s=1 ;; *) s=0 ;; esac
+      conferir "sem clone, todo bloco acha o kit pelo npx: $2, bloco $i diz pacote npm, sem pull" 1 "$s"
+      conferir "sem clone, todo bloco acha o kit pelo npx: $2, bloco $i não chama pull" 0 "$(grep -c pull "$GIT_CHAMADAS")"
+    fi
+    awk '{ print } index($0, "[ -n \"$K\" ]") == 1 { exit }' "$f" > "$f.k"
+    echo 'echo "KIT=$K"' >> "$f.k"
+    out=$(cd "$P" && PATH="$T/bin:$PATH" sh "$f.k" 2>/dev/null | tail -1)
+    conferir "sem clone, todo bloco acha o kit pelo npx: $2, bloco $i: \$K é a pasta do kit" "KIT=$KF" "$out"
+  done
+}
+
+DC=$(mktemp -d "$T/blocos.XXXXXX")
+DA=$(mktemp -d "$T/blocos.XXXXXX")
+nk_doc=$(awk 'index($0, "K=${PRUMO:-") == 1 { n++ } END { print n + 0 }' "$DOC")
+nk_atu=$(awk 'index($0, "K=${PRUMO:-") == 1 { n++ } END { print n + 0 }' "$ATU")
+nk_c=$(extrai_blocos "$DOC" "$DC")
+nk_a=$(extrai_blocos "$ATU" "$DA")
+conferir "sem clone, todo bloco acha o kit pelo npx: o COMO-REPLICAR.md tem pelo menos 5 blocos" 1 "$([ "$nk_doc" -ge 5 ] && echo 1 || echo 0)"
+conferir "sem clone, todo bloco acha o kit pelo npx: todo bloco do COMO-REPLICAR.md foi extraído" "$nk_doc" "$nk_c"
+conferir "sem clone, todo bloco acha o kit pelo npx: todo bloco do ATUALIZAR.md foi extraído" "$nk_atu" "$nk_a"
+acha_kit "$DC" COMO-REPLICAR.md
+acha_kit "$DA" ATUALIZAR.md
+
+# 6. Um bloco que perde a linha do npx reprova: a mutação tira essa linha de um bloco de uma cópia.
+conferir "todo bloco que procura o kit tem a linha do npx: COMO-REPLICAR.md" 1 "$([ "$(sem_npx "$DC")" -eq 0 ] && echo 1 || echo 0)"
+conferir "todo bloco que procura o kit tem a linha do npx: ATUALIZAR.md" 1 "$([ "$(sem_npx "$DA")" -eq 0 ] && echo 1 || echo 0)"
+MUT="$T/mut-npx.md"
+awk 'index($0, "if [ -z \"$K\" ] && command -v npx") == 1 && n++ == 1 { next } { print }' "$DOC" > "$MUT"
+DM=$(mktemp -d "$T/blocos.XXXXXX")
+extrai_blocos "$MUT" "$DM" > /dev/null
+conferir "a mutação que tira a linha do npx de um bloco reprova" 0 "$([ "$(sem_npx "$DM")" -eq 0 ] && echo 1 || echo 0)"
+
+# 7. Nenhum roteiro pede o npm install do OpenCode; o COMO-REPLICAR.md mantém o do commitlint.
+velhos() {
+  cat "$@" | grep -cF -e 'cd .opencode && npm install' -e 'npm install em .opencode' -e 'opencode-npm' -e 'O kit: npx' -e '"O kit: "'
+}
+conferir "nenhum roteiro tem o npm install do OpenCode nem a frase velha do kit" 1 "$([ "$(velhos "$DOC" "$ATU")" -eq 0 ] && echo 1 || echo 0)"
+conferir "o COMO-REPLICAR.md ainda tem o npm install do commitlint" 1 "$([ "$(grep -cx 'npm install' "$DOC")" -ge 1 ] && echo 1 || echo 0)"
+M7="$T/mut-opencode.md"
+cat "$DOC" > "$M7"
+echo 'cd .opencode && npm install' >> "$M7"
+conferir "a mutação com o npm install do OpenCode reprova" 0 "$([ "$(velhos "$M7" "$ATU")" -eq 0 ] && echo 1 || echo 0)"
+M7B="$T/mut-commitlint.md"
+grep -vx 'npm install' "$DOC" > "$M7B"
+conferir "a mutação sem o npm install do commitlint reprova" 0 "$([ "$(grep -cx 'npm install' "$M7B")" -ge 1 ] && echo 1 || echo 0)"
+
+# 8. A seção Oferecer ao dev o que ficou com ele existe e é o último passo; as chamadas dela entram no
+# laço das chamadas com --simular (seção 4).
+conferir "o Passo 10 existe com o título Oferecer ao dev o que ficou com ele" 1 "$(grep -c '^## Passo 10 — Oferecer ao dev o que ficou com ele$' "$DOC")"
+conferir "o Passo 10 é o último passo do roteiro" "## Passo 10 — Oferecer ao dev o que ficou com ele" "$(grep '^## Passo ' "$DOC" | tail -1)"
+M8="$T/mut-passo10.md"
+sed 's/^## Passo 10 — Oferecer ao dev o que ficou com ele$/## Passo 10 — Oferecer/' "$DOC" > "$M8"
+conferir "a mutação sem o título do Passo 10 reprova" 0 "$([ "$(grep -c '^## Passo 10 — Oferecer ao dev o que ficou com ele$' "$M8")" -ge 1 ] && echo 1 || echo 0)"
 
 printf 'roteiro: %s ok, %s falha(s)\n' "$ok" "$falhas"
 [ "$falhas" -eq 0 ]
