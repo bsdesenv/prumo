@@ -14,6 +14,7 @@ import urllib.parse
 from instalador import problemas as P
 from instalador import destinos as D
 from instalador import ui
+from instalador.ambiente import do_codigo as G
 from instalador.ambiente import junta as J
 from instalador.ambiente import sobreposto as S
 from instalador.ambiente import varredura as V
@@ -123,10 +124,9 @@ def _arquivos(gitdir, real):
     que o ambiente não guarda). Pelo pathspec de prumo/caminhos, com as negadas fora. Os novos saem pelo
     info/exclude, e não pelo .gitignore do projeto."""
     linhas = _linhas(os.path.join(gitdir, C.ARQ_CAMINHOS))
-    permitidos = [n for n in linhas if not n.startswith("!")]
-    if not permitidos:
+    if all(n.startswith("!") for n in linhas):
         return [], [], []
-    spec = [*permitidos, *[":(exclude)" + n[1:] for n in linhas if n.startswith("!")]]
+    spec = G.especificacao(linhas)
     excl = os.path.join(gitdir, "info", "exclude")
     novos = _nomes(_ou_erro(_git(gitdir, real, "ls-files", "-z", "-o", "-X", excl, "--", *spec),
                             "não deu para listar os arquivos novos"))
@@ -445,6 +445,7 @@ def estado(projeto, por_terminar=None):
         return C.SAIDA_FEITO
     print(f"ligação: ok, o ambiente deste projeto fica em {gitdir}")
     S.garantir_bytes(gitdir, real)
+    S.completar_regra(gitdir)
     alertas = []
     tem_remoto, confirmado, chamar = _estado_remoto(real, gitdir, alertas, por_terminar)
     a_frente = _estado_sincronia(real, gitdir, tem_remoto)

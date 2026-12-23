@@ -434,6 +434,8 @@ Cada escape grava a data, a chave e o motivo em `prumo/escapes`, dentro do `git-
 
 O atalho `aparte` põe os quatro grupos num repositório git à parte, o **sobreposto**, que mora em `$HOME/.prumo/ambientes/<nome>.git`, fora da pasta do projeto. O `<nome>` é o nome da pasta do projeto, um hífen e 8 hexadecimais do caminho real: duas cópias do mesmo projeto na mesma máquina têm ambientes diferentes. A ligação mora nos dois lados, e nenhum `.git` novo entra na pasta do projeto: no `.git/config` do projeto (`prumo.ambiente`) e no sobreposto (`core.worktree`, `core.bare`, `status.showUntrackedFiles` e `prumo.projeto`).
 
+**O que o assistente cria para si não vai.** Ficam só na máquina toda pasta `node_modules/`, o `package-lock.json`, o `bun.lock` e o `.gitignore` que o OpenCode gera em `.opencode/`, e o `.claude/worktrees/`, o `.claude/agent-memory-local/` e o `.claude/scheduled_tasks.json` do Claude Code. O `.opencode/package.json` vai, porque é peça do kit. O que você mesmo põe nessas pastas (agente, comando, plugin) vai.
+
 **Ligar o servidor.** O repositório à parte nasce sem remoto: nada sai da máquina até você escolher. Para mandá-lo a um servidor, crie lá um repositório vazio, com o nome que quiser, e rode `prumo ambiente remoto <url>` na raiz do projeto, num terminal. Na máquina, o remoto se chama sempre `ambiente` e o ramo é sempre `main`: os nomes são do kit, e o ramo `main` é o que aparece no servidor. A URL com usuário e senha embutidos é aceita. Quem chega depois, outro dev ou outra máquina, usa o instalar (abaixo); sem terminal, roda `prumo ambiente clonar <url>` na raiz do projeto.
 
 **O caminho da equipe.** A Ana começa o projeto, guarda o ambiente no repositório à parte e o envia. O primeiro envio a um servidor vazio marca que falta chamar a equipe, e o primeiro envio com a instalação pronta termina com a mensagem, uma vez só:
@@ -1926,7 +1928,8 @@ frase sai o pedido para rodar o `instalar`, e a pergunta se abre o assistente n�
 Com a instalação terminada (há `spec/produto.md`), o "Falta você" também pede para guardar no git o que
 você escolheu para o projeto e que ainda não tem nenhum arquivo versionado, como a `spec/`: um `git add`
 só, que leva a mudança do `.gitignore` quando houver, e o commit `chore: ambiente de IA`. O que é só desta
-máquina (`.claude/settings.local.json`, o registro da trava e o `.DS_Store`) fica fora do comando. Quem já
+máquina (`.claude/settings.local.json`, o registro da trava, o `.DS_Store` e o que o assistente cria para si)
+fica fora do comando. Quem já
 versiona a `spec/` não ganha passo por arquivo modificado.
 
 Com pessoa no terminal para responder (sem `--recomendado`, `--sem-perguntas` nem `--simular`), o fim

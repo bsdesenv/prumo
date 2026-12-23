@@ -114,7 +114,7 @@ class Dev:
 class Mesa:
     """O servidor do código, o do ambiente e os devs: a Ana cria o ambiente, os outros clonam."""
 
-    def __init__(self, tmp, nome, devs=("ana", "beto")):
+    def __init__(self, tmp, nome, devs=("ana", "beto"), destinos=None):
         self.raiz = os.path.join(tmp, nome)
         os.makedirs(self.raiz)
         self.origem = os.path.join(self.raiz, "origem.git")
@@ -128,7 +128,7 @@ class Mesa:
         ana.git("add", "-A")
         ana.git("commit", "-qm", "inicio")
         ana.git("push", "-q", "origin", "HEAD")
-        destinos = {"spec": "aparte", "planos": "aparte", "agente": "maquina", "instrucoes": "maquina"}
+        destinos = destinos or {"spec": "aparte", "planos": "aparte", "agente": "maquina", "instrucoes": "maquina"}
         ana.escrever("spec/_fontes/kit.json", json.dumps({"git": {"destinos": destinos}}, indent=1) + "\n")
         for rel in (PRODUTO, ESTADO, PLANO):
             ana.escrever(rel, TEXTO)

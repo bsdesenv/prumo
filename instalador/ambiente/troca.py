@@ -129,10 +129,12 @@ def _busca_main(gitdir, projeto, origem):
 def _sem_salvar(gitdir, projeto, head):
     """Os arquivos do ambiente que não estão salvos: mudados ou apagados, no índice ou não, e os novos."""
     excluir = os.path.join(gitdir, "info", "exclude")
-    mudados = _lista(gitdir, projeto, "ls-files", "-z", "-m", "-d")
+    fora = G.especificacao([n for n in K._lista_daqui(gitdir) if n.startswith("!")])  # o salvar não os leva
+    mudados = _lista(gitdir, projeto, "ls-files", "-z", "-m", "-d", "--", *fora)
     novos = _lista(gitdir, projeto, "ls-files", "-z", "-o", "-X", excluir)
     if head:
-        mudados += _lista(gitdir, projeto, "diff", "--cached", "--name-only", "-z", "--no-renames", "HEAD")
+        mudados += _lista(gitdir, projeto, "diff", "--cached", "--name-only", "-z", "--no-renames", "HEAD", "--",
+                          *fora)
     return sorted(set(mudados) | {n for n in novos if not n.endswith("/")})  # a pasta com git próprio não vai
 
 

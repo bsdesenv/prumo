@@ -185,6 +185,21 @@ def regravar(gitdir, destinos, grupos=None):
     _escrever(os.path.join(gitdir, C.ARQ_CAMINHOS), caminhos.encode("utf-8"), MODO_TEXTO)
 
 
+def completar_regra(gitdir):
+    """O ambiente criado com uma lista menor de D.SEMPRE_NA_MAQUINA ganha as linhas que faltam, no fim do
+    info/exclude e do prumo/caminhos. Não lê o kit.json, que numa junção parada pode estar marcado."""
+    for relativo, sinal in (("info/exclude", ""), (C.ARQ_CAMINHOS, "!")):
+        caminho = os.path.join(gitdir, relativo)
+        if not os.path.isfile(caminho):
+            continue
+        with open(caminho, "rb") as f:
+            dados = f.read()
+        tem = dados.splitlines()
+        faltam = [linha for linha in ((sinal + s).encode("utf-8") for s in D.SEMPRE_NA_MAQUINA) if linha not in tem]
+        if faltam:
+            _escrever(caminho, dados + b"".join(linha + b"\n" for linha in faltam), MODO_TEXTO)
+
+
 def criar(projeto, destinos, grupos=None):
     """Cria ou religa o sobreposto do projeto e devolve o git-dir. Idempotente: de novo, não recria o git-dir,
     confere e conserta a ligação (o projeto que mudou de pasta) e grava os ganchos de novo."""
