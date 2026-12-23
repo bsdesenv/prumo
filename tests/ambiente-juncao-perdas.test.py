@@ -214,8 +214,11 @@ def caso_parada_sem_explicar(tmp):
     ana.escrever(ESTADO, "mexi depois de morrer\n")
     rc, saida = ana.amb("salvar")
     conferir("avanço com arquivo mexido depois da parada: o salvar diz e não salva por cima",
-             rc == 3 and ESTADO + ": ficou como você deixou" in saida and ana.head() == mesa.topo()
-             and ana.ler(ESTADO) == "mexi depois de morrer\n", saida)
+             rc == 3 and "ficou como você deixou" in saida and "a versão que chegava está em" in saida
+             and ana.head() != mesa.topo() and ana.ler(ESTADO) == "mexi depois de morrer\n", saida)
+    rc, saida = ana.amb("salvar")
+    conferir("e o salvar seguinte fecha com o que a pessoa deixou",
+             rc == 0 and ana.sob("show", "HEAD:" + ESTADO) == "mexi depois de morrer", saida)
 
 
 def caso_desistir_nao_grava_por_cima(tmp):
@@ -357,9 +360,9 @@ def caso_nome_do_servidor(tmp):
     remoto("git@servidor.example:org/ambiente.git")
     kit, head = ana.ler("spec/_fontes/kit.json"), ana.head()
     rc, saida = remoto("git@apelido:org/ambiente.git")
-    conferir("outro nome para o servidor não regrava o kit.json nem faz commit",
-             rc == 0 and "enviado a servidor.example" in kit and ana.ler("spec/_fontes/kit.json") == kit
-             and ana.head() == head, saida)
+    conferir("o remoto é um ato da pessoa: o kit.json passa a dizer o nome novo, num commit",
+             rc == 0 and "enviado a servidor.example" in kit and "enviado a apelido" in ana.ler("spec/_fontes/kit.json")
+             and ana.head() != head, saida)
     rc, saida = ana.amb("estado")
     conferir("e o estado não alerta o resumo", "git.resumo" not in saida, saida)
     dados = json.loads(kit)

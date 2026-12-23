@@ -13,14 +13,17 @@ import os
 import re
 import sys
 
+from instalador import destinos as D
 from instalador import problemas as P
 from instalador import ui
 from instalador.ambiente import junta as J
+from instalador.ambiente import clonar as K
 from instalador.ambiente import sobreposto as S
 from instalador.passos_ambiente import como_criar_o_repositorio
 from instalador.ambiente import varredura as V
 from instalador.ambiente.contrato import ContratoAmbiente as C
 from instalador.ambiente.ponte import Ponte
+from instalador.ambiente.vez import vez
 
 REF_MAIN = f"refs/heads/{C.RAMO}"
 REF_RASTREIO = f"refs/remotes/{C.REMOTO}/{C.RAMO}"
@@ -95,10 +98,8 @@ def _conferir_reescrita(gitdir, projeto, sha):
         return
     comuns = _g(gitdir, projeto, "merge-base", "--all", antigo.stdout.strip(), head).stdout.split()
     if not all(_ancestral(gitdir, projeto, comum, sha) for comum in comuns):
-        raise _Recusa("o histórico do servidor foi refeito por fora. Não juntei, para não trazer de volta o que alguém "
-                      "tirou; fale com quem cuida do servidor. Nada mudou no projeto. Se o time combinou ficar com o que "
-                      "está no servidor, siga \"Servidor com o histórico refeito\" em "
-                      "https://github.com/bsdesenv/prumo/blob/main/docs/DOCUMENTACAO.md")
+        _anexar(os.path.join(gitdir, S.ARQ_REFEITO), [sha])  # o estado diz o mesmo que esta recusa
+        raise _Recusa(S.HISTORICO_REFEITO)
 
 
 def _busca_main(gitdir, projeto, origem):
@@ -116,6 +117,8 @@ def _busca_main(gitdir, projeto, origem):
     if f.returncode:
         raise _ServidorFora(_saida(f))
     _conferir_reescrita(gitdir, projeto, shas[0])
+    if os.path.isfile(os.path.join(gitdir, S.ARQ_REFEITO)):
+        os.remove(os.path.join(gitdir, S.ARQ_REFEITO))
     _g(gitdir, projeto, "update-ref", REF_RASTREIO, shas[0])
     return shas[0]
 
@@ -127,7 +130,7 @@ def _sem_salvar(gitdir, projeto, head):
     novos = _lista(gitdir, projeto, "ls-files", "-z", "-o", "-X", excluir)
     if head:
         mudados += _lista(gitdir, projeto, "diff", "--cached", "--name-only", "-z", "--no-renames", "HEAD")
-    return sorted(set(mudados) | set(novos))
+    return sorted(set(mudados) | {n for n in novos if not n.endswith("/")})  # a pasta com git próprio não vai
 
 
 def _lados(gitdir, projeto, head, sha):
@@ -153,11 +156,12 @@ def _executar(fn, projeto):
     if not gitdir:
         return C.SAIDA_RECUSADO
     try:
-        return fn(gitdir, projeto)
+        with vez(gitdir, projeto):
+            return fn(gitdir, projeto)
     except _ServidorFora as erro:
         print(f"o servidor não respondeu: {erro}")
         return C.SAIDA_SERVIDOR_FORA
-    except (_Recusa, J.ErroJuncao, V.ErroVarredura) as erro:
+    except (_Recusa, S.ErroSobreposto, D.ErroDestinos, V.ErroVarredura) as erro:
         print(f"recusado: {erro}")
         return C.SAIDA_RECUSADO
     except OSError as erro:
@@ -187,21 +191,39 @@ def _barrado_por_sujo(gitdir, projeto, head, sha, difs, comando):
     return True
 
 
+def _conferir_chegada(gitdir, projeto, head, sha):
+    """O que chega é conferido com a lista daqui e com a do kit.json que chega, lida como o clonar a lê. Devolve a
+    lista que cresceu, para aplicar depois dos arquivos, ou None; e os avisos da conferência."""
+    nova = K.lista_que_cresceu(gitdir, projeto, sha)
+    linhas = D.caminhos_aparte(nova[0], nova[2]) if nova else ()
+    avisos = J.conferir_chegada(gitdir, projeto, head, sha, linhas)
+    if nova:
+        chegam = [d[-1] for d in J.diferencas(gitdir, projeto, head, sha) if d[1] != "000000"]
+        no_codigo = K.no_git_do_codigo(projeto, chegam)
+        if no_codigo:
+            raise _Recusa("o ambiente passou a guardar arquivo que nesta cópia ainda está no git do código, e não "
+                          "mexi em nada:\n" + "\n".join("  " + c for c in no_codigo)
+                          + f"\nAtualize o código (`git pull`) e rode `{P.AMBIENTE} receber` de novo.")
+    return nova, avisos
+
+
 def _juntar(gitdir, projeto, head, sha, comando):
     """Junta o main do servidor com o daqui. 0 juntou; 3 há arquivo sem salvar no caminho, ou arquivo mudado nos
     dois lados para a pessoa olhar."""
-    J.conferir_chegada(gitdir, projeto, head, sha)
+    nova, quebrados = _conferir_chegada(gitdir, projeto, head, sha)
     commits = len(V.commits_da_faixa(gitdir, head, sha))
     junta, marcados, inteiros, avisos = J.calcular(gitdir, projeto, head, sha)
+    avisos += quebrados
     difs = J.diferencas(gitdir, projeto, head, junta)
     if _barrado_por_sujo(gitdir, projeto, head, sha, difs, comando):
         return C.SAIDA_OUTRO_ANDOU
-    J.comecar(gitdir, projeto, head, sha, junta, marcados, inteiros)
+    espera = J.comecar(gitdir, projeto, head, sha, junta, marcados, inteiros, avisos)
+    K.aplicar_lista(gitdir, projeto, nova)
     print(f"Juntei o que o servidor tinha ({ui.plural(commits, 'commit')}, {ui.plural(len({d[-1] for d in difs} | set(inteiros)), 'arquivo')}) "
           "com o que você mudou.")
     for aviso in avisos:
         print(aviso)
-    if marcados or inteiros:
+    if espera:
         J.explicar(gitdir, J.ler(gitdir))
         return C.SAIDA_OUTRO_ANDOU
     return C.SAIDA_FEITO
@@ -209,6 +231,7 @@ def _juntar(gitdir, projeto, head, sha, comando):
 
 def _falta_terminar(gitdir, projeto, comando):
     estado, parou = J.pendente(gitdir, projeto)
+    K.completar_lista(gitdir, projeto, estado["junta"] if estado else "HEAD")
     if parou or not estado:
         return parou
     print(f"não {comando}: falta terminar a junção com o servidor.")
@@ -234,10 +257,16 @@ def _receber(gitdir, projeto):
         return C.SAIDA_FEITO
     if head and not _ancestral(gitdir, projeto, head, sha):
         return _juntar(gitdir, projeto, head, sha, "receber")
-    J.conferir_chegada(gitdir, projeto, head, sha)
+    nova, avisos = _conferir_chegada(gitdir, projeto, head, sha)
     if _barrado_por_sujo(gitdir, projeto, head, sha, J.diferencas(gitdir, projeto, head, sha), "receber"):
         return C.SAIDA_OUTRO_ANDOU
-    J.comecar(gitdir, projeto, head, sha, sha)
+    espera = J.comecar(gitdir, projeto, head, sha, sha, avisos=avisos)
+    K.aplicar_lista(gitdir, projeto, nova)
+    for aviso in avisos:
+        print(aviso)
+    if espera:
+        J.explicar(gitdir, J.ler(gitdir))
+        return C.SAIDA_OUTRO_ANDOU
     print(f"recebido: o ambiente está em {sha[:12]}")
     return C.SAIDA_FEITO
 

@@ -161,14 +161,14 @@ def _casa(padrao, caminho):
     return caminho == padrao or caminho.startswith(padrao + "/")
 
 
-def _permitido(caminho, permitidos, negados):
+def permitido(caminho, permitidos, negados):
     return any(_casa(p, caminho) for p in permitidos) and not any(_casa(n, caminho) for n in negados)
 
 
 def caminhos_fora(gitdir, caminhos):
     """Os caminhos que não podem sair ou entrar: fora de prumo/caminhos, ou negados. Sem o arquivo, tudo fica fora."""
     permitidos, negados = caminhos_do_projeto(gitdir)
-    return [c for c in caminhos if not _permitido(c, permitidos, negados)]
+    return [c for c in caminhos if not permitido(c, permitidos, negados)]
 
 
 def commits_da_faixa(gitdir, base, topo):
