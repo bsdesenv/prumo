@@ -214,9 +214,9 @@ conferir("cada passo é numerado, em ordem, e o comando vem em linha própria, l
          and L[[i for i, l in enumerate(L) if l.startswith("1. ")][0] + 2].strip().startswith("git add .gitignore"))
 conferir("os passos do dev: commit, onde fica, trava, modelos e o ambiente, nesta ordem",
          [indice(TODOS, m) for m in ("Guardar no git", "Escolher onde fica", "Ligar a trava",
-                                     "Escolher os modelos", "Levar o ambiente")]
+                                     "Escolher os modelos", "evar o ambiente a um")]
          == sorted(indice(TODOS, m) for m in ("Guardar no git", "Escolher onde fica", "Ligar a trava",
-                                              "Escolher os modelos", "Levar o ambiente"))
+                                              "Escolher os modelos", "evar o ambiente a um"))
          and indice(TODOS, "Guardar no git") > indice(TODOS, "Falta você"))
 conferir("o comando copiável de cada passo sai inteiro numa linha só",
          "     git add .gitignore && git commit -m \"chore: ignora\"" in TODOS
@@ -499,7 +499,7 @@ def completo(texto):
     itens = ["Instalado  243 arquivos, nada sobrescrito", "O agente termina lendo o seu projeto:",
              "  escreve a spec/ e o CLAUDE.md", "2 documentos", "  A lista inteira, sem escrever nada:\n    "
              + NPX + " instalar --simular\n", "Falta você", "1. Guardar no git", "     git add .gitignore",
-             "2. Escolher onde fica", "3. Ligar a trava", "4. Escolher os modelos", "5. Levar o ambiente", "     a) Crie", "     d) Noutro", REC,
+             "2. Escolher onde fica", "3. Ligar a trava", "4. Escolher os modelos", "5. Depois de terminar com o assistente: levar", "     a) Crie", "     d) Noutro", REC,
              "Abra o Claude Code ou o OpenCode nesta pasta e cole:", fim.texto_frase(KIT), RODAPE]
     return all(i in texto for i in itens)
 
@@ -510,7 +510,7 @@ def sem(texto, trecho):
 
 conferir("a conferência passa com o fim inteiro", completo(TODOS))
 for tirado in ("Instalado", "O agente termina", "escreve a spec/", "A lista inteira", "instalar --simular", "Falta você", "1. Guardar",
-               "git add .gitignore", "2. Escolher onde", "3. Ligar", "4. Escolher os modelos", "5. Levar", "a) Crie", "d) Noutro", "--recomendado", "nesta pasta e cole",
+               "git add .gitignore", "2. Escolher onde", "3. Ligar", "4. Escolher os modelos", "5. Depois de terminar com o assistente: levar", "a) Crie", "d) Noutro", "--recomendado", "nesta pasta e cole",
                "continue a instalação do prumo", ui.PAGINA):
     conferir("mutação: sem '%s', o fim reprova" % tirado, not completo(sem(TODOS, tirado)))
 conferir("mutação: o fim com a frase trocada reprova", not completo(TODOS.replace("continue a instalação do prumo",

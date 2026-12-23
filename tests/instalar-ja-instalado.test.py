@@ -232,6 +232,12 @@ conferir("versão antiga: diz de que versão para que versão e quantos arquivos
          and "vai escrever" not in tela and "peças antigas" not in tela, tela)
 conferir("versão antiga: cancelar fala em atualização e não escreve nada",
          codigo == 130 and "atualização cancelada: nada foi escrito" in tela and foto(antigo) == antes, tela)
+codigo, tela, faltou = rodar(antigo, [("Atualizar agora?", "baixo,enter"), ("Atualizar agora?", "ctrl-c")])
+junta = " ".join(x.strip().lstrip("|│").strip() for x in tela.splitlines())
+conferir("Ver os arquivos numa atualização: as peças que mudam e as novas, com os números do resumo",
+         not faltou and "atualizar 3 arquivos" in junta and "criar 1 arquivo" in junta
+         and all(p["destino"] in tela for p in soltas[:4]) and soltas[4]["destino"] not in tela
+         and foto(antigo) == antes, tela)
 antes = foto(antigo)
 codigo, tela, faltou = rodar(antigo, [("Atualizar agora?", "enter")])
 conferir("aplicar: o fim diz Atualizado, com os mesmos 4 arquivos e o registro da versão, à parte",
@@ -294,6 +300,19 @@ codigo_diag, diag = atualizar(antigo)
 conferir("sem arquivo nenhum: a tela diz que só anota a versão nova",
          not faltou and "nenhum arquivo do kit muda; vai anotar a v9.3.0 no projeto" in tela and codigo_diag == 0
          and ler_json(os.path.join(antigo, "spec", "_fontes", "kit.json"))["versao"] == "v9.3.0", tela + diag)
+
+# --- a peça que saiu do kit aparece em "Ver os arquivos" como apagada ---
+aposentada = soltas[2]
+novo_manifesto = ler_json(os.path.join(KITV, "maquina.json"))
+novo_manifesto["pecas"] = [p for p in novo_manifesto["pecas"] if p["destino"] != aposentada["destino"]]
+novo_manifesto["aposentadas"].append({"destino": aposentada["destino"], "motivo": "saiu do kit",
+                                      "entregues": [git(antigo, "hash-object", "--", aposentada["destino"]).strip()]})
+escrever(os.path.join(KITV, "maquina.json"), json.dumps(novo_manifesto, ensure_ascii=False, indent=1) + "\n")
+marcar(KITV, "v9.4.0")
+codigo, tela, faltou = rodar(antigo, [("Atualizar agora?", "baixo,enter"), ("Atualizar agora?", "ctrl-c")])
+junta = " ".join(x.strip().lstrip("|│").strip() for x in tela.splitlines())
+conferir("Ver os arquivos: a peça que sai do kit aparece em apagar, com o mesmo número do resumo",
+         not faltou and "apagar 1 arquivo" in junta and aposentada["destino"] in tela and "apagar 1 arquivo do kit" in junta, tela)
 
 shutil.rmtree(BASE, ignore_errors=True)
 print("já instalado: %d falha(s)   (%d ok)" % (len(FALHAS), len(TOTAL) - len(FALHAS)))

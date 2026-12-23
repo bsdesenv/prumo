@@ -45,6 +45,9 @@ T_MODELOS = "Escolher os modelos que ficaram sem resposta (Claude Code)."
 _CRASES = re.compile(r"`([^`]+)`")
 
 
+DEPOIS_DO_ASSISTENTE = "Depois de terminar com o assistente: "
+
+
 def _passo(titulo, comando=None):
     return {"titulo": titulo, "comando": comando, "sub": []}
 
@@ -140,6 +143,11 @@ def repartir(pendencias):
     return do_agente, do_dev
 
 
+def por_terminar(contagem):
+    """O assistente ainda tem o que fazer. A memória, que é de cada computador, não conta."""
+    return sum(contagem.values()) - contagem["memoria"] > 0
+
+
 def separar(pendencias, destinos, npx, envio):
     """Devolve (contagem do agente por tipo, passos do dev na ordem do módulo)."""
     contagem = {"documentos": 0, "arquivos": 0, "modulos": 0, "memoria": 0, "resto": 0}
@@ -151,4 +159,7 @@ def separar(pendencias, destinos, npx, envio):
         else:
             _somar(grupos[do_dev[0]], do_dev[1])
     passos = [passo for nome in GRUPOS_DO_DEV for passo in grupos[nome]]
-    return contagem, passos + passos_ambiente.passos_do_ambiente(destinos, npx, envio)
+    ambiente = passos_ambiente.passos_do_ambiente(destinos, npx, envio)
+    if por_terminar(contagem):  # o que o assistente escreve ainda vai junto: o servidor vem depois
+        ambiente = [dict(p, titulo=DEPOIS_DO_ASSISTENTE + p["titulo"][0].lower() + p["titulo"][1:]) for p in ambiente]
+    return contagem, passos + ambiente

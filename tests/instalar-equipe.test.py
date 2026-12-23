@@ -282,8 +282,11 @@ def caminho_inteiro(tmp):
              all(t in junto for t in ("Para a equipe usar o mesmo ambiente:",
                                       "Dê a cada pessoa acesso ao repositório", "npx @bsdesenv/prumo instalar",
                                       'Escolha "%s"' % OPCAO, mesa.srv)), convite)
-    conferir("Ana: a mensagem termina dizendo o que fazer onde o prumo já está",
-             "Se este projeto já tem o prumo aí, rode antes: npx @bsdesenv/prumo remover" in junto, convite)
+    conferir("Ana: quem já tem o prumo lê o remover antes do instalar",
+             "Se este projeto já tem o prumo aí, rode antes: npx @bsdesenv/prumo remover Depois rode: "
+             "npx @bsdesenv/prumo instalar" in junto, convite)
+    conferir("Ana: o aviso diz de que projeto é o ambiente, sem falar em ramo",
+             "Este é o ambiente do projeto que está em " + mesa.origem in junto and "ramo" not in junto, convite)
     ana.escrever("spec/estado.md", "# Estado\n\nsegundo envio\n")
     ana.amb("salvar")
     rc, saida = ana.amb("enviar")
@@ -321,7 +324,7 @@ def caminho_inteiro(tmp):
              "Pronto: o ambiente da equipe está neste projeto." in junto
              and "Abra o Claude Code nesta pasta e peça a primeira tarefa." in junto
              and "continue a instalação" not in junto and "combine com a equipe" not in junto
-             and "Levar o ambiente" not in junto and "Enviar o ambiente ao servidor" not in junto
+             and "evar o ambiente" not in junto and "Enviar o ambiente ao servidor" not in junto
              and "Sem resposta sobre a trava" not in junto and "Ligar a trava" not in junto, saida)
     conferir("Beto: a trava que a equipe ligou vale no computador dele, sem perguntar",
              beto.git("config", "--get", "core.hooksPath") == "spec/_fontes/hooks", saida)
@@ -371,13 +374,36 @@ def por_terminar_e_assistente_a_mais(tmp):
     conferir("quem começou não terminou: o fim de sempre, com a linha de combinar com a equipe",
              codigo == 0 and "combine com a equipe quem faz essa parte" in junto
              and "continue a instalação do prumo" in junto and "Pronto: o ambiente" not in junto
-             and "Levar o ambiente" not in junto and "Enviar o ambiente ao servidor" not in junto, saida)
+             and "evar o ambiente" not in junto and "Enviar o ambiente ao servidor" not in junto, saida)
     conferir("o assistente que o Beto marcou e a equipe não tem: uma linha com o comando que o inclui",
              "O ambiente da equipe não tem o OpenCode. Para incluir, rode:" in junto
              and "--runtimes claude,opencode" in junto, saida)
     rc, saida = beto.instalar("--runtimes", "claude,opencode")
     conferir("o comando da linha inclui o assistente no ambiente recebido",
              rc == 0 and os.path.isdir(os.path.join(beto.projeto, ".opencode")), saida)
+
+    espera = corrido(mesa.primeiro_envio)
+    conferir("Ana por terminar: o envio sai e, no lugar da mensagem, diz o que falta e quando ela aparece",
+             "Enviado" in espera and "Antes de chamar a equipe, termine a instalação com o assistente. "
+             "A mensagem para a equipe aparece no próximo envio." in espera
+             and "Para a equipe usar" not in espera and OPCAO not in espera, mesa.primeiro_envio)
+    conferir("Ana por terminar: o estado dá o endereço",
+             "Endereço para a equipe: " + mesa.srv in mesa.ana.amb("estado")[1])
+    outro = mesa.beto("beto-que-envia")  # sem o assistente a mais, que deixaria a Ana com o que terminar
+    rc, saida = outro.amb("clonar", mesa.srv)
+    assert rc == 0, saida
+    outro.escrever("spec/do-beto.md", "do Beto\n")
+    outro.amb("salvar")
+    rc, saida = outro.amb("enviar")
+    assert rc == 0, saida
+    mesa.assistente_termina()  # o envio da Ana agora junta com o que o Beto mandou
+    rc, saida = mesa.ana.amb("enviar")
+    conferir("Ana pronta: o próximo envio, que junta o do Beto, traz a mensagem", rc == 0
+             and mesa.ana.ler("spec/do-beto.md") == "do Beto\n" and "Para a equipe usar" in saida, saida)
+    mesa.ana.escrever("spec/estado.md", "# Estado\n\nmais um\n")
+    mesa.ana.amb("salvar")
+    rc, saida = mesa.ana.amb("enviar")
+    conferir("Ana pronta: a mensagem sai uma vez só", rc == 0 and "Para a equipe usar" not in saida, saida)
 
 
 def endereco_errado_e_depois_o_certo(tmp, mesa):
@@ -452,7 +478,7 @@ def arquivo_diferente(tmp, mesa):
         s.enviar(("ir", "Cancelar"), "enter")
         codigo, saida = terminar(s)
     conferir("arquivo do projeto diferente: a pergunta lista o arquivo e as duas escolhas, com o que cada uma faz",
-             "Estes arquivos daqui são diferentes dos da equipe:" in quadro and "CLAUDE.md" in quadro
+             "Estes arquivos daqui são diferentes dos da equipe, ou só existem aqui:" in quadro and "CLAUDE.md" in quadro
              and "Guardar os meus e usar os da equipe" in quadro
              and "os seus vão para uma pasta fora do projeto" in quadro and "nada muda" in quadro, quadro)
     conferir("Cancelar: nada muda no projeto, nada é guardado e nada fica no computador",
@@ -467,17 +493,131 @@ def arquivo_diferente(tmp, mesa):
              and "Os seus arquivos ficaram guardados em ~/.prumo/guardados/beto-diferente-" in junto.replace("/ ", "/"),
              saida)
 
-    beto = mesa.beto("beto-no-codigo")
-    beto.escrever("CLAUDE.md", "o do time de código\n")
-    beto.git("add", "CLAUDE.md")
+
+
+def so_aqui_e_guardar_que_nao_da(tmp, mesa):
+    """O que só o Beto tem não vai à equipe sem ele saber; e o que o impede é dito antes de mexer em algo."""
+    meus = {"spec/meu-rascunho.md": "rascunho\n", "docs/plans/meu-plano.md": "plano\n"}
+    beto = mesa.beto("beto-so-aqui")
+    for rel, conteudo in meus.items():
+        beto.escrever(rel, conteudo)
+    with beto.sessao() as s:
+        ate_o_endereco(s)
+        digitar(s, mesa.srv + "\r")
+        assert s.esperar_tela(60), driver.limpar(s.bruto)
+        quadro = corrido(s.quadro_atual())
+        s.enviar("enter")
+        codigo, saida = terminar(s)
+    junto = corrido(saida)
+    conferir("só os que a equipe não tem: a pergunta aparece e lista o que é dele",
+             "ou só existem aqui:" in quadro and "spec/meu-rascunho.md" in quadro and "docs/plans" in quadro, quadro)
+    conferir("guardar: os dele saem do projeto, ficam inteiros na pasta de fora e a tela diz como levar",
+             codigo == 0 and guardados(beto) == meus and all(beto.ler(r) is None for r in meus)
+             and "Para levar algum à equipe, copie-o de volta." in junto, saida + str(guardados(beto)))
+    conferir("depois de trazer, nada fica por salvar",
+             "Mudanças que ainda não foram salvas: 0" in beto.amb("estado")[1], beto.amb("estado")[1])
+
+    beto = mesa.beto("beto-clonar")
+    beto.escrever("spec/meu-rascunho.md", "rascunho\n")
+    rc, saida = beto.amb("clonar", mesa.srv)
+    conferir("o clonar, que não pergunta, avisa o que só existe aqui e vai à equipe no próximo salvar",
+             rc == 0 and "o próximo salvar os leva à equipe" in saida and "spec/meu-rascunho.md" in saida, saida)
+
+    beto = mesa.beto("beto-agents")
+    beto.escrever("CLAUDE.md", "o meu\n")
+    os.symlink("CLAUDE.md", os.path.join(beto.projeto, "AGENTS.md"))
+    codigo, saida = entrar_com(beto, mesa.srv, depois=[("enter",)])
+    atalho = os.path.join(beto.projeto, "AGENTS.md")
+    conferir("guardar os meus com o AGENTS.md ligado ao CLAUDE.md: o ambiente entra e nada fica por salvar",
+             codigo == 0 and "Pronto: o ambiente" in corrido(saida) and guardados(beto).get("CLAUDE.md") == "o meu\n"
+             and beto.ler("CLAUDE.md") == mesa.ana.ler("CLAUDE.md")
+             and os.path.lexists(atalho) == os.path.lexists(os.path.join(mesa.ana.projeto, "AGENTS.md"))
+             and "Mudanças que ainda não foram salvas: 0" in beto.amb("estado")[1], saida + beto.amb("estado")[1])
+
+    beto = mesa.beto("beto-sem-espaco")
+    beto.escrever("CLAUDE.md", "o meu\n")
+    beto.escrever(os.path.join(beto.casa, ".prumo", "guardados"), "não é pasta\n")
+    antes = beto.arvore()
+    codigo, saida = entrar_com(beto, mesa.srv, depois=[("enter",)])
+    junto = corrido(saida)
+    conferir("guardar que não dá: diz o arquivo e o motivo, e os dele continuam no lugar",
+             codigo == 1 and "não consegui guardar CLAUDE.md: sem espaço, ou a pasta não deixa escrever. "
+             "Os seus continuam no lugar." in junto.lower().replace("claude.md", "CLAUDE.md").replace(
+                 "os seus", "Os seus") and beto.arvore() == antes and not beto.ambientes()
+             and "Traceback" not in saida, saida)
+
+    beto = mesa.beto("beto-link")
+    fora = os.path.join(mesa.raiz, "fora-do-beto")
+    os.makedirs(fora)
+    os.symlink(fora, os.path.join(beto.projeto, "spec"))
+    codigo, saida = entrar_com(beto, mesa.srv)
+    junto = corrido(saida)
+    conferir("pasta do ambiente que aqui é um link: recusa clara, sem escrever por ele",
+             codigo == 1 and "a pasta spec daqui é um link para outro lugar" in junto.replace("A pasta", "a pasta")
+             and "Troque o link por uma pasta de verdade e rode de novo." in junto and not os.listdir(fora)
+             and os.path.islink(os.path.join(beto.projeto, "spec")) and not beto.ambientes(), saida)
+
+
+def comando_da_tela(saida):
+    """A linha do git rm que a tela mandou rodar, como a pessoa a copia."""
+    linhas = [l.strip().lstrip("│").strip() for l in saida.splitlines()]
+    return shlex.split(next((l for l in linhas if l.startswith("git rm ")), "false"))
+
+
+def no_codigo(tmp):
+    """O arquivo do ambiente que está no git do código, posto pelo Beto e posto pela Ana: só o que a tela manda."""
+    mesa = Mesa(tmp, "no-codigo")
+    beto = mesa.beto("beto-pos")
+    beto.escrever("CLAUDE.md", "o do Beto\n")
+    beto.git("add", "-f", "CLAUDE.md")
     beto.git("commit", "-qm", "claude")
     antes = beto.arvore()
     codigo, saida = entrar_com(beto, mesa.srv)
     junto = corrido(saida)
-    conferir("arquivo nos commits do código: não é tocado, e a tela diz qual é e o que pedir a quem começou",
-             codigo == 1 and "estão no git do código" in junto and "CLAUDE.md" in junto
-             and "Peça a quem começou o projeto" in junto and beto.arvore() == antes and not guardados(beto)
-             and not beto.ambientes() and "Estes arquivos daqui são diferentes" not in junto, saida)
+    conferir("no git do código: nada muda, e a tela traz os dois passos e como rodar de novo",
+             codigo == 1 and "Estes arquivos estão no git do código, e a equipe os guarda no ambiente à parte:"
+             in junto and "CLAUDE.md" in junto and "1. Atualize o código: git pull" in junto
+             and "2. Se eles continuarem no git, tire-os de lá (o arquivo fica no disco):" in junto
+             and "e faça um commit." in junto and "Depois, rode de novo:" in junto
+             and "Peça a quem começou" not in junto and "Nada foi mudado" not in junto
+             and beto.arvore() == antes and not beto.ambientes(), saida)
+    assert beto.rodar(["git", "pull", "-q"])[0] == 0
+    rc, saida_rm = beto.rodar(comando_da_tela(saida))
+    assert beto.rodar(["git", "commit", "-qm", "chore: tira do git"])[0] == 0
+    conferir("posto pelo Beto: o comando da tela tira do git e o arquivo fica no disco",
+             rc == 0 and beto.ler("CLAUDE.md") == "o do Beto\n" and not beto.git("ls-files", "CLAUDE.md"), saida_rm)
+    codigo, saida = entrar_com(beto, mesa.srv, depois=[("enter",)])
+    conferir("posto pelo Beto: depois dos passos, o ambiente da equipe entra",
+             codigo == 0 and "Pronto: o ambiente" in corrido(saida) and beto.ler("CLAUDE.md") == mesa.ana.ler(
+                 "CLAUDE.md") and guardados(beto).get("CLAUDE.md") == "o do Beto\n", saida)
+
+    mesa = Mesa(tmp, "da-ana", enviar=False)
+    ana = mesa.ana
+    ana.git("add", "-f", "CLAUDE.md", "spec/produto.md")
+    ana.git("commit", "--no-verify", "-qm", "o ambiente no codigo")  # posto antes de a trava barrar
+    assert ana.rodar(["git", "push", "--no-verify", "-q", "origin", "HEAD"])[0] == 0
+    beto = mesa.beto()
+    mesa.enviar_primeiro()
+    convite = mesa.primeiro_envio
+    junto = corrido(convite)
+    conferir("Ana: antes da mensagem da equipe, o que ainda está no git do código e o comando",
+             0 <= junto.find("Antes de chamar a equipe: estes arquivos ainda estão no git do código")
+             < junto.find("Para a equipe usar") and "e envie o código, antes de chamar a equipe." in junto, convite)
+    rc, saida_rm = ana.rodar(comando_da_tela(convite))
+    commit, saida_commit = ana.rodar(["git", "commit", "-qm", "chore: tira o ambiente do git"])
+    envio, saida_envio = ana.rodar(["git", "push", "-q", "origin", "HEAD"])
+    conferir("Ana: o comando da tela, o commit e o envio passam com a trava ligada",
+             commit == 0 and envio == 0, saida_commit + saida_envio)
+    conferir("Ana: os arquivos ficam no disco dela",
+             rc == 0 and ana.ler("CLAUDE.md") and ana.ler("spec/produto.md")
+             and not ana.git("ls-files", "CLAUDE.md", "spec"), saida_rm)
+    codigo, saida = entrar_com(beto, mesa.srv)
+    conferir("posto pela Ana, o Beto com o código antigo: a mesma tela", codigo == 1
+             and "1. Atualize o código: git pull" in corrido(saida), saida)
+    assert beto.rodar(["git", "pull", "-q"])[0] == 0
+    codigo, saida = entrar_com(beto, mesa.srv)
+    conferir("posto pela Ana: o git pull basta", codigo == 0 and "Pronto: o ambiente" in corrido(saida)
+             and beto.ler("CLAUDE.md") == ana.ler("CLAUDE.md"), saida)
 
 
 def removeu_e_voltou(tmp, mesa):
@@ -516,7 +656,12 @@ def instalou_sozinho_e_entrou(tmp, mesa):
     conferir("quem já tem o prumo só neste computador vê, no fim, o caminho até o ambiente da equipe",
              rc == 0 and linhas[0] == "Recebeu da equipe o endereço do ambiente?"
              and linhas[1].startswith("Rode ") and "remover" in linhas[1]
-             and linhas[2].startswith("e depois ") and "instalar" in linhas[2], saida)
+             and linhas[2].startswith("e depois ") and "instalar" in linhas[2]
+             and "guarda uma cópia" in linhas[1], saida)
+    os.rename(os.path.join(beto.projeto, ".claude", "agents", "mecanico.md"), os.path.join(tmp, "mecanico-fora.md"))
+    rc, saida = beto.instalar("--sem-perguntas")
+    conferir("com algo a atualizar, a linha da equipe não aparece",
+             rc == 0 and "Recebeu da equipe" not in saida, saida)
     with beto.sessao() as s:
         codigo, saida = ate_o_fim_com_enter(s)
     conferir("a mesma linha no terminal", codigo == 0 and "Recebeu da equipe o endereço do ambiente?" in saida, saida)
@@ -541,8 +686,8 @@ def instalou_sozinho_e_entrou(tmp, mesa):
     junto = mesa.beto("beto-nos-commits")
     junto.instalar("--runtimes", "claude", "--ambiente", "junto", "--recomendado")
     rc, saida = junto.instalar("--sem-perguntas")
-    conferir("com o ambiente nos commits do projeto, a linha da equipe não aparece",
-             rc == 0 and "Recebeu da equipe" not in saida, saida)
+    conferir("em dia e sem servidor, a linha aparece também com o ambiente nos commits do projeto",
+             rc == 0 and "Recebeu da equipe o endereço do ambiente?" in saida, saida)
 
 
 def so_opencode(tmp, mesa):
@@ -574,15 +719,15 @@ def o_envio_no_fim(tmp, mesa):
 
     saida = reabrir()
     conferir("quem está em dia com o servidor não vê passo de envio nem a linha da equipe",
-             "Enviar ao servidor" not in saida and "Recebeu da equipe" not in saida, saida)
+             "nviar ao servidor" not in saida and "Recebeu da equipe" not in saida, saida)
     ana.escrever("spec/estado.md", "# Estado\n\nmudei\n")
     saida = reabrir()  # o instalar que executa salva o ambiente antes do fim: falta só o enviar
     conferir("com mudança não enviada: o passo de enviar, com o título e o comando",
-             "Enviar ao servidor o que você mudou" in saida and "ambiente.py enviar" in saida
+             "nviar ao servidor o que você mudou" in corrido(saida) and "ambiente.py enviar" in saida
              and "Recebeu da equipe" not in saida, saida)
     ana.amb("enviar")
     saida = reabrir()
-    conferir("depois de enviar, o passo some", "Enviar ao servidor" not in saida, saida)
+    conferir("depois de enviar, o passo some", "nviar ao servidor" not in saida, saida)
 
 
 def aviso_do_servidor_estreito(tmp, mesa):
@@ -595,6 +740,8 @@ def aviso_do_servidor_estreito(tmp, mesa):
     longas = [l for l in aviso.splitlines() if len(l.rstrip()) > 60 and mesa.srv not in l]
     conferir("o aviso do remoto, a 60 colunas, quebra entre palavras",
              not longas and "para fora deste computador" in " ".join(aviso.split()), aviso)
+    conferir("o aviso do remoto diz, em palavras simples, que a senha não aparece",
+             "Se o endereço tiver senha ou token, eles não aparecem na tela." in " ".join(aviso.split()), aviso)
     with mesa.ana.sessao("remoto", 'git clone "%s"' % mesa.srv, script="ambiente.py") as s:
         assert ate(s, "[s/N]"), driver.limpar(s.bruto)
         digitar(s, "s\r")
@@ -702,12 +849,11 @@ def senha_no_terminal(tmp, mesa):
     conferir("senha errada não deixa a pessoa parada: diz o que houve e pergunta o endereço de novo",
              voltou and codigo == 130 and "Permission denied" in saida and not beto.ambientes(), saida)
     junto = corrido(saida)
-    conferir("acesso recusado: explica o acesso e a chave, e a linha do git pula o aviso",
-             "O servidor não aceitou o seu acesso." in junto and "use uma chave de acesso (token)" in junto
+    conferir("chave ssh recusada: manda cadastrar a chave ou usar o https, sem falar em token",
+             "Este endereço usa uma chave ssh. Cadastre a sua no site do servidor, ou peça o endereço que começa "
+             "com https." in junto and "token" not in junto
              and "O git respondeu: Permission denied" in junto and "O git respondeu: Warning" not in junto
              and "se você já tem acesso ao repositório" not in junto, saida)
-    conferir("o aviso de antes da busca já fala da chave de acesso",
-             "é uma chave de acesso (token), não a do site" in junto, saida)
 
     beto = mesa.beto("beto-espera")
     with beto.sessao(extra=ssh_falso(mesa, pergunta=False, trava_de_vez=True)) as s:
@@ -747,6 +893,9 @@ def credencial_nunca_aparece(tmp):
         conferir("Beto, endereço com senha (%s): ela não aparece em tela nenhuma" % nome,
                  codigo == fim and SEGREDO not in saida and SEGREDO.encode() not in bytes(s.bruto)
                  and "Endereço" in saida, saida)
+        if fim:
+            conferir("endereço https: o aviso de antes da busca já fala da chave de acesso",
+                     "é uma chave de acesso (token), não a do site" in corrido(saida), saida)
 
 
 def sem_terminal_e_sem_git(tmp, mesa):
@@ -865,7 +1014,7 @@ def mutacoes(tmp):
     conferir("mutação: sem olhar se o servidor estava vazio, a mensagem repete",
              "Para a equipe" in mesa.ana.amb("enviar")[1])
 
-    kit = mutante(tmp, "memoria-conta", "instalador/tela/equipe.py", ' - contagem["memoria"]:', ":")
+    kit = mutante(tmp, "memoria-conta", "instalador/passos.py", ' - contagem["memoria"] > 0', " > 0")
     mesa = Mesa(tmp, "m-memoria", kit=kit)
     codigo, saida = entrar_com(mesa.beto(), mesa.srv)
     conferir("mutação: contando a memória, o ambiente pronto parece por terminar",
@@ -885,7 +1034,7 @@ def mutacoes(tmp):
              "ficou guardado em" not in saida, saida)
 
     kit = mutante(tmp, "mexe-no-codigo", "instalador/ambiente/clonar.py",
-                  "do_codigo = [c for c in ocupados if self.no_codigo(c)]", "do_codigo = []")
+                  "            self.conferir_git_do_codigo(destinos, grupos)\n", "")
     mesa = Mesa(tmp, "m-codigo", kit=kit)
     beto = mesa.beto()
     beto.escrever("CLAUDE.md", "o do time de código\n")
@@ -899,7 +1048,7 @@ def mutacoes(tmp):
                   "if not ha_aparte(destinos) or envio == EM_DIA:", "if not ha_aparte(destinos):")
     mesa = Mesa(tmp, "m-envio", kit=kit)
     conferir("mutação: sem olhar se há o que enviar, o passo aparece para quem está em dia",
-             "Enviar ao servidor" in mesa.ana.instalar("--sem-perguntas")[1])
+             "nviar ao servidor" in mesa.ana.instalar("--sem-perguntas")[1])
 
     kit = mutante(tmp, "pronto-sem-o-meu", "instalador/tela/equipe.py",
                   "if da_equipe and runtimes and not set(runtimes) & set(da_equipe):", "if False:")
@@ -916,6 +1065,43 @@ def mutacoes(tmp):
              "Pronto:" in saida and "Falta um passo" not in corrido(saida), saida)
 
 
+def mutacoes_do_que_e_do_beto(tmp):
+    kit = mutante(tmp, "so-os-diferentes", "instalador/ambiente/clonar.py",
+                  "ocupados = {self.no_lugar(c) for c in diferem} | set(so_aqui)",
+                  "ocupados = {self.no_lugar(c) for c in diferem}")
+    mesa = Mesa(tmp, "m-so-aqui", kit=kit)
+    beto = mesa.beto()
+    beto.escrever("spec/meu-rascunho.md", "rascunho\n")
+    codigo, saida = entrar_com(beto, mesa.srv)
+    conferir("mutação: sem contar o que só há aqui, ele fica no projeto para ir à equipe sem pergunta",
+             beto.ler("spec/meu-rascunho.md") is not None and not guardados(beto), saida)
+
+    kit = mutante(tmp, "convite-cedo", "instalador/ambiente/troca.py", "    if por_terminar and por_terminar():",
+                  "    if False:")
+    mesa = Mesa(tmp, "m-cedo", kit=kit, pronta=False)
+    conferir("mutação: sem olhar o assistente, a mensagem sai antes da hora",
+             "Para a equipe usar" in mesa.primeiro_envio, mesa.primeiro_envio)
+
+    kit = mutante(tmp, "sem-aviso-do-codigo", "instalador/ambiente/troca.py",
+                  "    _avisar_do_codigo(gitdir, projeto)\n    url", "    url")
+    mesa = Mesa(tmp, "m-aviso", kit=kit, enviar=False)
+    mesa.ana.git("add", "-f", "CLAUDE.md")
+    mesa.ana.git("commit", "-qm", "claude")
+    mesa.enviar_primeiro()
+    conferir("mutação: sem o aviso, a Ana chama a equipe com o arquivo ainda no git do código",
+             "ainda estão no git do código" not in mesa.primeiro_envio, mesa.primeiro_envio)
+
+    kit = mutante(tmp, "copia-pela-metade", "instalador/ambiente/guardados.py", "            shutil.move(de, para)\n",
+                  '            open(para, "w").close()\n            raise OSError(28, "sem lugar")\n')
+    mesa = Mesa(tmp, "m-metade", kit=kit)
+    beto = mesa.beto()
+    beto.escrever("CLAUDE.md", "o meu\n")
+    codigo, saida = entrar_com(beto, mesa.srv, depois=[("enter",)])
+    conferir("falha no meio da cópia: a incompleta sai e o original fica",
+             codigo == 1 and not guardados(beto) and beto.ler("CLAUDE.md") == "o meu\n"
+             and "consegui guardar CLAUDE.md" in corrido(saida), saida)
+
+
 def main():
     provas_do_endereco()
     with tempfile.TemporaryDirectory() as tmp:
@@ -924,6 +1110,8 @@ def main():
         por_terminar_e_assistente_a_mais(tmp)
         endereco_errado_e_depois_o_certo(tmp, mesa)
         arquivo_diferente(tmp, mesa)
+        so_aqui_e_guardar_que_nao_da(tmp, mesa)
+        no_codigo(tmp)
         removeu_e_voltou(tmp, mesa)
         instalou_sozinho_e_entrou(tmp, mesa)
         so_opencode(tmp, mesa)
@@ -937,6 +1125,7 @@ def main():
         trava_sem_resposta(tmp)
         credencial_nunca_aparece(tmp)
         mutacoes(tmp)
+        mutacoes_do_que_e_do_beto(tmp)
     print("equipe: %d falha(s)   (%d ok)" % (len(FALHAS), TOTAL[0] - len(FALHAS)))
     return 1 if FALHAS else 0
 

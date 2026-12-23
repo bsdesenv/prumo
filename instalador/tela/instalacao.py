@@ -362,13 +362,26 @@ def _soma(pares):
     return sum(n for _, n in pares)
 
 
-def arquivos_agrupados(acoes, proj, completo=False, anota=False):
+def _da_previsao(previsao, proj):
+    """"Ver os arquivos" num projeto que já tem o prumo: o que o resumo conta, pelas mesmas listas."""
+    linhas = []
+    registro = [os.path.relpath(respostas.kit_json_path(proj), proj).replace(os.sep, "/")] if previsao["anota"] else []
+    secoes = [(verbo, previsao["arquivos"][chave]) for chave, verbo in
+              (("mudam", "atualizar"), ("novos", "criar"), ("saem", "apagar"))] + [("anotar a versão", registro)]
+    for verbo, caminhos in secoes:
+        if caminhos:
+            linhas.append(ui.trilho("%s  %s" % (verbo, ui.fraco(ui.plural(len(caminhos), "arquivo")))))
+            linhas += [ui.trilho("  " + ui.fraco(rotulo_destino(c, proj))) for c in caminhos]
+    return linhas or [ui.trilho("nenhum arquivo do kit muda")]
+
+
+def arquivos_agrupados(acoes, proj, completo=False, previsao=None):
     """Os arquivos do plano por pasta de cima, com a contagem; completo, com cada um embaixo (a peça
-    que é pasta aparece uma vez, com quantos arquivos leva). anota: o kit.json que já existe vai mudar para
-    guardar a versão, e entra na lista."""
+    que é pasta aparece uma vez, com quantos arquivos leva). Com a previsao de um projeto já instalado, a lista
+    completa é a dela."""
+    if completo and previsao:
+        return _da_previsao(previsao, proj)
     no_projeto, fora = destinos(acoes, proj)
-    if anota:
-        no_projeto.append((os.path.relpath(respostas.kit_json_path(proj), proj).replace(os.sep, "/"), 1))
     grupos = {}
     for d, n in no_projeto:
         cabeca = d.split("/", 1)[0] + ("/" if "/" in d else "")

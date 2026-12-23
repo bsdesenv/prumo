@@ -16,6 +16,7 @@ import sys
 from instalador import destinos as D
 from instalador import problemas as P
 from instalador import ui
+from instalador.ambiente import do_codigo as G
 from instalador.ambiente import junta as J
 from instalador.ambiente import clonar as K
 from instalador.ambiente import sobreposto as S
@@ -28,6 +29,7 @@ from instalador.ambiente.vez import vez
 REF_MAIN = f"refs/heads/{C.RAMO}"
 REF_RASTREIO = f"refs/remotes/{C.REMOTO}/{C.RAMO}"
 LIMITE_LISTA = 20  # os arquivos do aviso e os commits de cada lado, até este número
+CONVITE_PENDENTE = os.path.join("prumo", "convite-pendente")  # no git-dir: a mensagem da equipe ainda não saiu
 TENTATIVAS = 3  # quantas vezes o enviar junta de novo quando o servidor anda no meio do envio
 
 
@@ -374,8 +376,7 @@ def _aviso(gitdir, projeto, host, head, commits):
         for linha in aceitos:
             print("  " + linha)
     if ponte[C.TRAILER_ORIGEM]:
-        ramo = ponte[C.TRAILER_INTEGRACAO]
-        print(f"Este ambiente acompanha {ponte[C.TRAILER_ORIGEM]}" + (f", no ramo {ramo}." if ramo else "."))
+        print(f"Este é o ambiente do projeto que está em {ponte[C.TRAILER_ORIGEM]}")
     n = len(_sem_salvar(gitdir, projeto, head))
     if n:
         ficaram = ("1 arquivo mudou depois do último salvar e não vai" if n == 1
@@ -383,22 +384,50 @@ def _aviso(gitdir, projeto, host, head, commits):
         print(f"{ficaram} agora. Para levar, rode `{P.AMBIENTE} salvar` e envie de novo.")
 
 
-def _convidar(url):
-    """A mensagem pronta para a equipe, com o endereço sem usuário, senha nem token."""
+def _avisar_do_codigo(gitdir, projeto):
+    """Antes de chamar a equipe: o arquivo do ambiente que ainda está no git do código barraria quem chegar."""
+    no_ambiente = set(_g(gitdir, projeto, "ls-tree", "-r", "-z", "--name-only", "HEAD").stdout.split("\0"))
+    todos = G.no_git(projeto)
+    achados = [c for c in todos if c in no_ambiente]
+    if not achados:
+        return
+    lista = G.resumir(todos, achados)
+    linhas = ["", "Antes de chamar a equipe: estes arquivos ainda estão no git do código, e o ambiente à parte "
+              "também os guarda:", *("  " + c for c in lista), "Tire-os de lá (o arquivo fica no disco):",
+              "  " + G.comando(lista), "Faça um commit e envie o código, antes de chamar a equipe."]
+    for linha in _frases_no_terminal(linhas):
+        print(linha)
+
+
+def _convidar(gitdir, projeto, por_terminar):
+    """A mensagem pronta para a equipe, uma vez só, no primeiro envio com a instalação pronta; o endereço sai sem
+    usuário, senha nem token. por_terminar() diz se o assistente ainda tem o que fazer."""
+    marca = os.path.join(gitdir, CONVITE_PENDENTE)
+    if not os.path.isfile(marca):
+        return
+    if por_terminar and por_terminar():
+        for linha in _frases_no_terminal(["", "Antes de chamar a equipe, termine a instalação com o assistente. "
+                                          "A mensagem para a equipe aparece no próximo envio."]):
+            print(linha)
+        return
+    _avisar_do_codigo(gitdir, projeto)
+    url = _url(gitdir, projeto, push=True)
     linhas = ["", "Para a equipe usar o mesmo ambiente:",
               "1. Dê a cada pessoa acesso ao repositório, no site do servidor.",
               "2. Mande a ela a mensagem abaixo (é só copiar):", "",
               "   O ambiente de IA do projeto está num repositório",
-              "   à parte. Baixe o código do projeto, abra o terminal",
-              "   na pasta dele e rode:",
+              "   à parte. Baixe o código do projeto e abra o",
+              "   terminal na pasta dele.",
+              "   Se este projeto já tem o prumo aí, rode antes:",
+              "     npx @bsdesenv/prumo remover",
+              "   Depois rode:",
               "     npx @bsdesenv/prumo instalar",
               '   Escolha "Usar o ambiente da equipe" e cole este',
               "   endereço:",
-              "     " + V.endereco_para_equipe(url),
-              "   Se este projeto já tem o prumo aí, rode antes:",
-              "     npx @bsdesenv/prumo remover"]
+              "     " + V.endereco_para_equipe(url)]
     for linha in _frases_no_terminal(linhas):
         print(linha)
+    os.remove(marca)
 
 
 def _enviar(gitdir, projeto, aceitar):
@@ -478,7 +507,7 @@ def _tentar_envio(gitdir, projeto, url, host, aceitar):
         _g(gitdir, projeto, "update-ref", REF_RASTREIO, head)
         print(f"Enviado: {ui.plural(len(commits), 'commit')} a {host}.")
         if base is None:  # o primeiro envio: o servidor não tinha nada, e a equipe ainda não sabe
-            _convidar(url)
+            _anexar(os.path.join(gitdir, CONVITE_PENDENTE), [host])
         return C.SAIDA_FEITO
     if "recusado:" in saida:
         print(saida)
@@ -503,6 +532,13 @@ class AmbienteTroca:
         return _executar(_desistir, projeto)
 
     @staticmethod
-    def enviar(projeto, aceitar=False):
-        """Devolve o código do contrato. aceitar=True grava os achados aceitos, e só vale num terminal."""
-        return _executar(lambda gitdir, real: _enviar(gitdir, real, aceitar), projeto)
+    def enviar(projeto, aceitar=False, por_terminar=None):
+        """Devolve o código do contrato. aceitar=True grava os achados aceitos, e só vale num terminal.
+        por_terminar() diz se a instalação ainda está com o assistente: a mensagem da equipe espera."""
+        def agir(gitdir, real):
+            codigo = _enviar(gitdir, real, aceitar)
+            if codigo == C.SAIDA_FEITO:
+                _convidar(gitdir, real, por_terminar)
+            return codigo
+
+        return _executar(agir, projeto)

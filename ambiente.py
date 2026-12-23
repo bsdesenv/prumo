@@ -64,6 +64,11 @@ def _forma_ok(cmd, resto):
     return resto in ([], ["--aceitar"])  # enviar
 
 
+def _por_terminar(projeto):
+    import instalar  # só quando há a mensagem da equipe por sair: o instalador inteiro não se carrega à toa
+    return instalar.por_terminar(projeto)
+
+
 def despachar(argv, projeto):
     """Manda o subcomando à função dele e devolve o código. argv são os argumentos depois de `prumo ambiente`."""
     cmd, resto = (argv[0], argv[1:]) if argv else ("", [])
@@ -81,7 +86,7 @@ def despachar(argv, projeto):
         if cmd == "clonar":
             return AmbienteClonar.clonar(projeto, resto[0])
         if cmd == "enviar":
-            return AmbienteTroca.enviar(projeto, aceitar=bool(resto))
+            return AmbienteTroca.enviar(projeto, aceitar=bool(resto), por_terminar=lambda: _por_terminar(projeto))
         return AmbienteTroca.desistir(projeto) if resto else AmbienteTroca.receber(projeto)
     except (S.ErroSobreposto, D.ErroDestinos) as erro:
         print(f"recusado: {erro}")
