@@ -493,9 +493,8 @@ Não duplicar as regras nos arquivos de agent: cópia inline é a duplicação q
 ```markdown
 ## Ambiente à parte
 
-O ambiente de IA tem um repositório só dele, separado do código. Quem roda estes comandos é a sessão que fala com a pessoa, nunca subagente.
-- Ficam nele, e não no commit do código, as pastas do ambiente deste projeto, como `spec/`, `docs/plans/` e a configuração da IA. Quem guarda isso é o `salvar`, nunca `git add -f`.
-- Cada comando roda sozinho, escrito como está: assim ele tem permissão no `settings.json`. Com `; echo` ou `2>&1`, o Claude Code pede licença à pessoa.
+O ambiente de IA tem um repositório só dele, separado do código. Quem roda estes comandos é a sessão que fala com a pessoa, nunca subagente. Cada comando roda sozinho, escrito como está.
+- Quando o git do código ignora um arquivo do ambiente (uma spec, um plano, a configuração da IA), quem o guarda é o `salvar`, nunca `git add -f`.
 - No começo da conversa, antes da primeira tarefa: `npx @bsdesenv/prumo ambiente receber`.
 - Ao fechar a tarefa, depois do commit do código: `npx @bsdesenv/prumo ambiente salvar` e em seguida `npx @bsdesenv/prumo ambiente enviar`. Se ele mostrar a mensagem para a equipe, mostre-a inteira à pessoa. Sem servidor ligado (o `receber` avisa), só o `salvar`.
 - Falhou: diga à pessoa numa frase o que aconteceu e siga com o código.
