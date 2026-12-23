@@ -92,7 +92,9 @@ depois que você confirma:
 npx @bsdesenv/prumo@1.6.2 instalar
 ```
 
-Na hora das perguntas, o instalador pergunta **Onde fica o ambiente de IA deste projeto?** O ambiente de IA são as regras do projeto (a spec), os planos, a configuração do agente e as instruções. São quatro atalhos, e cada um diz o que entra nos commits do projeto, o que a equipe vê e se serve para trabalhar com outro dev:
+O instalador pergunta **Como você quer instalar?**. No **Recomendado**, não há mais o que escolher: a spec vai junto com o projeto e o resto do ambiente fica só nesta máquina. Quem chega a um projeto cuja equipe guardou o ambiente num repositório à parte escolhe **Usar o ambiente da equipe**.
+
+No **Personalizar**, o instalador pergunta **Onde fica o ambiente de IA deste projeto?** O ambiente de IA são as regras do projeto (a spec), os planos, a configuração do agente e as instruções. São quatro atalhos. Para cada um, o que entra nos commits do projeto, o que a equipe vê e se serve para trabalhar com outro dev:
 
 - **Tudo junto com o projeto:** tudo entra nos commits do projeto, e a equipe vê tudo. É a opção para dois devs dividirem um mesmo plano.
 - **A spec junto, o resto só nesta máquina:** só a spec (a pasta `spec/`) entra nos commits do projeto, e a equipe vê só ela. Não serve para dividir um plano com outro dev, porque os planos não chegam a ele.
@@ -216,12 +218,22 @@ pelo gh, a ferramenta de linha de comando do GitHub; e, com o ambiente de IA num
 enviar e receber esse ambiente, e trazê-lo a outra máquina (`enviar`, `receber` e `clonar`, que o
 instalar também usa), só com o servidor que você escolheu.
 
-**Dois devs, um ambiente.** A Ana começa o projeto e guarda o ambiente num repositório à parte. Ela cria um repositório privado e vazio no servidor (GitHub, GitLab ou outro) e, na pasta do projeto, roda `npx @bsdesenv/prumo@1.6.2 ambiente remoto <endereço>`, num terminal, que pede a confirmação dela, e depois `npx @bsdesenv/prumo@1.6.2 ambiente enviar`; só a partir daí algo sai da máquina. O primeiro envio mostra a mensagem pronta para mandar à equipe. O Beto, na pasta do projeto, roda `npx @bsdesenv/prumo@1.6.2 instalar`, escolhe "Usar o ambiente da equipe" e cola o endereço. Daí em diante os dois mudam o que precisarem: o assistente recebe no começo da conversa e envia ao fechar a tarefa, e o prumo junta o que os dois mudaram. Se os dois mudaram o mesmo trecho de um texto, o assistente mostra as duas versões e a pessoa escolhe. A [documentação técnica](docs/DOCUMENTACAO.md#o-repositório-à-parte-o-comando-prumo-ambiente) traz o resto.
-
 A medição de custo não busca nada: ela só compara a data da tabela de preços e, quando a data vence,
 é o agente que confere a tabela na página do provedor.
 
 Se você guardar o ambiente de IA (planos, regras e instruções do agente) num repositório à parte, ele nasce sem servidor: nada sai da máquina até você escolher um servidor e confirmar, num terminal. Para outro dev ou outra máquina, o ambiente chega por esse servidor, pela opção "Usar o ambiente da equipe".
+</details>
+
+<details>
+<summary>A equipe usa junto?</summary>
+<br>
+Sim. Com tudo junto com o projeto, o colega recebe o ambiente junto com o código. Ele também pode ficar num repositório só dele, como neste exemplo.
+
+A Ana começa o projeto e guarda o ambiente num repositório à parte. Ela cria um repositório privado e vazio no servidor (GitHub, GitLab ou outro) e, na pasta do projeto, roda `npx @bsdesenv/prumo@1.6.2 ambiente remoto <endereço>`, num terminal, que pede a confirmação dela, e depois `npx @bsdesenv/prumo@1.6.2 ambiente enviar`; só a partir daí algo sai da máquina. O primeiro envio mostra a mensagem pronta para mandar à equipe.
+
+O Beto, na pasta do projeto, roda `npx @bsdesenv/prumo@1.6.2 instalar`, escolhe "Usar o ambiente da equipe" e cola o endereço.
+
+Daí em diante os dois mudam o que precisarem: o assistente recebe no começo da conversa e envia ao fechar a tarefa, e o prumo junta o que os dois mudaram. Se os dois mudaram o mesmo trecho de um texto, o assistente mostra as duas versões e a pessoa escolhe. A [documentação técnica](docs/DOCUMENTACAO.md#o-repositório-à-parte-o-comando-prumo-ambiente) traz o resto.
 </details>
 
 <details>
