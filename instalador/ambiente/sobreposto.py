@@ -87,7 +87,7 @@ def _escrever(caminho, dados, modo=None):
     os.makedirs(os.path.dirname(caminho), exist_ok=True)
     if modo is None:
         modo = stat.S_IMODE(os.stat(caminho).st_mode) if os.path.exists(caminho) else MODO_TEXTO
-    tmp = caminho + ".tmp"
+    tmp = f"{caminho}.{os.getpid()}.tmp"  # um por processo: o estado grava sem a vez
     with open(tmp, "wb") as f:
         f.write(dados)
     os.chmod(tmp, modo)
@@ -197,6 +197,8 @@ def completar_regra(gitdir):
         tem = dados.splitlines()
         faltam = [linha for linha in ((sinal + s).encode("utf-8") for s in D.SEMPRE_NA_MAQUINA) if linha not in tem]
         if faltam:
+            if dados and not dados.endswith(b"\n"):
+                dados += b"\n"  # senão a primeira linha nova se cola na última da pessoa
             _escrever(caminho, dados + b"".join(linha + b"\n" for linha in faltam), MODO_TEXTO)
 
 

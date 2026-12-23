@@ -193,7 +193,7 @@ def _guardar(proj, kit, escolhidos, gitignore):
     if not todos:
         return None
     exclusoes = [(":(exclude,glob)" + p, _no_git_add(proj, ":(glob)" + p))
-                 for p in _intocaveis(kit, proj) + list(D.SEMPRE_NA_MAQUINA)]
+                 for p in _intocaveis(kit, proj) + list(D.DA_MAQUINA)]
     exclusoes += [(":(exclude,literal)" + n.rstrip("/"), {n}) for n in sorted(todos) if n.endswith("/")]
     excluidos = set().union(*(tira for _, tira in exclusoes))
     caminhos = [c for c, achados in novos.items() if achados - excluidos]

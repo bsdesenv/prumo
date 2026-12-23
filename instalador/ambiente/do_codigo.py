@@ -11,8 +11,16 @@ from instalador.ambiente.contrato import VARIAVEIS_DO_PROJETO
 
 
 def especificacao(caminhos):
-    """Os caminhos de prumo/caminhos como pathspec do git; a linha com "!" é a negada."""
-    return [":(exclude,glob)" + c[1:] if c.startswith("!") else ":(literal)" + c for c in caminhos]
+    """Os caminhos de prumo/caminhos como pathspec do git; a linha com "!" é a negada, e vale como no info/exclude:
+    com barra no fim, o que está dentro da pasta; sem barra, o próprio nome e o que está dentro dele."""
+    saida = []
+    for c in caminhos:
+        if not c.startswith("!"):
+            saida.append(":(literal)" + c)
+            continue
+        nomes = [c[1:] + "**"] if c.endswith("/") else [c[1:], c[1:] + "/**"]
+        saida += [":(exclude,glob)" + n for n in nomes]
+    return saida
 
 
 def no_git(projeto, pathspec=()):
