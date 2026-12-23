@@ -42,15 +42,20 @@ Rode os comandos na raiz do projeto.
   enviar [--aceitar]  leva ao servidor o que já foi salvo. Antes, procura
                       segredos e termos proibidos. --aceitar deixa passar um
                       achado, só num terminal e com a sua confirmação.
-  receber             traz do servidor o que chegou lá, sem enviar nada.
+  receber [--desistir]
+                      traz do servidor o que chegou lá, sem enviar nada, e junta
+                      com o que você mudou. --desistir volta atrás uma junção
+                      não terminada.
   remoto <url>        escolhe o servidor do ambiente, com aviso e a sua
                       confirmação num terminal."""
 
 
 def _forma_ok(cmd, resto):
     """Se os argumentos depois do subcomando são os que ele aceita."""
-    if cmd in ("iniciar", "estado", "salvar", "receber"):
+    if cmd in ("iniciar", "estado", "salvar"):
         return not resto
+    if cmd == "receber":
+        return resto in ([], ["--desistir"])
     if cmd in ("clonar", "remoto"):
         return len(resto) == 1
     return resto in ([], ["--aceitar"])  # enviar
@@ -72,7 +77,7 @@ def despachar(argv, projeto):
             return AmbienteClonar.clonar(projeto, resto[0])
         if cmd == "enviar":
             return AmbienteTroca.enviar(projeto, aceitar=bool(resto))
-        return AmbienteTroca.receber(projeto)
+        return AmbienteTroca.desistir(projeto) if resto else AmbienteTroca.receber(projeto)
     except (S.ErroSobreposto, D.ErroDestinos) as erro:
         print(f"recusado: {erro}")
         return C.SAIDA_RECUSADO
