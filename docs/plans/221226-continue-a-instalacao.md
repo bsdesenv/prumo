@@ -354,12 +354,13 @@ O dono testou o pacote 1.6.100 num projeto que já tinha o prumo e num novo. Est
 
 | Item | O que a pessoa vê | Como se prova | Estado |
 |---|---|---|---|
-| E28 | Quem já tem o prumo vê a versão instalada e a nova, quantos arquivos do kit mudam e a pergunta "Atualizar agora?". Sem nada a mudar, "em dia". | Rodar num projeto com versão anterior e num projeto em dia. | em execução |
-| E29 | A pergunta "Onde fica o ambiente" diz, em cada opção, de que commits fala. Nenhuma explicação sai cortada numa janela de 60 colunas para cima. | Ler a pergunta inteira em janelas a partir de 60 colunas. | em execução |
-| E30 | No `instalar`, o segundo dev escolhe "Usar o ambiente da equipe", informa o endereço e recebe tudo. Quando o primeiro envia, vê a mensagem pronta para mandar aos outros. Quem ia criar um segundo ambiente sem perceber é avisado. | Duas cópias do projeto e um servidor de teste: uma envia, a outra aponta e recebe. | em execução |
-| E31 | Os dois mudam, e o prumo junta: `enviar` busca, junta e envia; `receber` junta. No mesmo trecho, as duas versões ficam marcadas ("a sua versão", "a versão do servidor"), nada some e dá para desistir. | Duas cópias mudam, também o mesmo trecho; conferir as duas versões e a desistência. | em execução |
-| E32 | O assistente recebe o ambiente no começo da conversa e o envia ao fechar a tarefa. Se falhar, avisa e segue. A regra fica no `CLAUDE.md` só de quem usa o ambiente à parte. | A conferência do instalador cobra essa seção. | em execução |
-| E33 | Nenhuma tela muda. A sessão de terminal dos testes deixa de esperar para sempre, e o portão encerra e nomeia o teste que trava. | A suíte trava no macOS: no 42cb8e4, o CI rodou o macOS em seis tentativas, e as seis foram cortadas aos 60 minutos, com um processo Python preso. No 0c6840d, terminava em 31. | em execução |
+| E28 | Quem já tem o prumo vê a versão instalada e a nova, quantos arquivos do kit mudam e a pergunta "Atualizar agora?". Sem nada a mudar, "em dia". | `tests/instalar-ja-instalado.test.py` | feito (fc904b2) |
+| E29 | A pergunta "Onde fica o ambiente" diz, em cada opção, de que commits fala. Nenhuma explicação sai cortada numa janela de 60 colunas para cima. | `tests/instalar-perguntas.test.py` e `tests/terminal.test.py` | feito (344a533) |
+| E30 | No `instalar`, o segundo dev escolhe "Usar o ambiente da equipe", informa o endereço e recebe tudo; se o projeto dele já tem o prumo, roda o `remover` antes. O primeiro dev vê a mensagem pronta para mandar aos outros, e o `ambiente estado` a repete. Quem ia criar um segundo ambiente sem perceber é avisado. | `tests/instalar-equipe.test.py` | feito (b023744, efe7cda, 681a8b9, f652b7d, bec216b e 10aa88b) |
+| E31 | Os dois mudam, e o prumo junta: `enviar` busca, junta e envia; `receber` junta. No mesmo trecho de um documento, ficam marcadas "a sua versão" e "a versão do servidor", e dá para desistir. Em instrução do assistente, script e configuração, fica a sua, e a do servidor é guardada. | `tests/ambiente-dois-devs.test.py`, `tests/ambiente-juncao.test.py`, `tests/ambiente-juncao-perdas.test.py`, `tests/ambiente-chegada.test.py`, `tests/ambiente-uma-vez.test.py`, `tests/ambiente-segredo-que-saiu.test.py` e `tests/ambiente-tempo.test.py` | feito (fe7d842, ea79789, 7b25ff9, 66bf912 e f08f815) |
+| E32 | O assistente recebe o ambiente no começo da conversa e o envia ao fechar a tarefa. Se falhar, avisa e segue. A regra fica no `CLAUDE.md` só de quem usa o ambiente à parte. | `tests/instalar-pendencias.test.py`, `tests/settings.test.py`, `tests/atualizar.test.py` e `tests/roteiro.test.sh` | feito (09e7b9d) |
+| E33 | Nenhuma tela muda. A sessão de terminal dos testes deixa de esperar para sempre, e o portão encerra e nomeia o teste que trava. | `tests/instalar-auditoria.test.py` (a regra do macOS) e `tests/testar-saida.test.sh` | feito (c183905 e 623a3fd) |
+| E34 | A página responde pela equipe, e as telas são as de agora. | Os geradores rodaram de novo, e as telas e a imagem do instalador saíram iguais byte a byte. | feito (ed781e1) |
 
 Fica para a versão seguinte, nesta ordem:
 
@@ -375,7 +376,7 @@ Fica para a versão seguinte, nesta ordem:
 
 Falta para fechar a fase:
 
-1. Os itens E28 a E33 prontos, e o macOS verde no CI do commit final.
+1. O portão e o CI do conjunto final verdes, com o macOS.
 2. O dono vê a página no navegador.
 3. `python3 pecas/claude/medir-consumo.py`, colado na `## Execução`.
 4. O resto do teste do dono no VS Code, com o pacote de teste novo: a extensão, o terminal do editor e as telas que o 201226 deixou para cá (Fecho dele, item 7): o Recomendado, o fim, o `ambiente enviar` sem servidor, os cinco `--help` e o passo do `COMO-REPLICAR.md` que propõe a stack.
@@ -410,7 +411,14 @@ Nenhum caso até agora.
 - CI no 0c6840d (rodada 51187249636): Ubuntu 22.04 e 24.04 verdes. O macOS só conseguiu máquina na quarta tentativa: 147 verdes e 1 vermelho, `tests/instalar-abrir.test.py`, com nove falhas. O defeito era da prova: ela comparava o `stty -g` inteiro, e o kernel do macOS liga sozinho o bit `PENDIN` ao voltar ao modo canônico. O terminal estava certo. Corrigido no c696f82.
 - Portão do conjunto final, no c696f82 (o último commit de código): 151 verdes em 341 s.
 - Portão da linha da 1.7.0, no 046b0ea: 141 verdes em 408 s.
-- CI no 42cb8e4: o macOS não fechou. Três tentativas ficaram sem máquina, e seis rodaram e travaram (E33).
+- CI no 42cb8e4: o macOS não fechou. Três tentativas ficaram sem máquina, e seis rodaram e foram cortadas aos 60 minutos, com um processo Python preso; no 0c6840d, ele terminava em 31.
+- A causa (E33): no macOS, o processo que sai com saída que ninguém leu no pseudoterminal só termina quando alguém lê a saída ou fecha o terminal, e os testes esperavam sem prazo. Consertado no c183905; no 623a3fd, o portão passa a encerrar e nomear o teste que trava.
+- CI no 623a3fd (rodada 51296080282): Ubuntu 22.04 e 24.04 verdes, e o macOS verde, 151 harnesses em 1792 s, depois de três pedidos sem máquina.
+- Portão no 623a3fd: 151 verdes em 313 s.
+- Portão no f08f815, ainda sem a entrada da equipe: 159 verdes em 310 s.
+- Portão do conjunto final da terceira rodada: a preencher.
+- Portão da linha da 1.7.0 com a terceira rodada: a preencher.
+- CI do conjunto final: a preencher.
 
 ## Conferência
 
@@ -466,3 +474,27 @@ Juízes sobre os itens E19 a E27 e a página (22/12/2026).
 - Aceitos: o CORRIGE de texto (no OpenCode, o extra de custo também traz o `aviso-cache.js`) e três NOTA, em db24c74 e 4189fcc. A quarta, o que o `remover` deixa, foi para o [índice](README.md).
 - verdade do texto da página · médio · 4 BLOQUEIA, 3 CORRIGE, 3 NOTA · não fecha
 - Fechamento: médio · fechou.
+
+### Terceira rodada
+
+Duas lentes de juiz, com três rodadas cada (22 e 23/12/2026).
+
+- a junção (E31) · rodada 1 · 5 BLOQUEIA, 3 CORRIGE
+- a junção · rodada 2 · 3 BLOQUEIA, 5 CORRIGE, com os 8 da anterior fechados
+- a junção · rodada 3 · 0 BLOQUEIA, 2 CORRIGE, 4 NOTA, com os 8 da anterior fechados · passa
+- as telas · rodada 1 · 5 BLOQUEIA, 5 CORRIGE
+- as telas · rodada 2 · 4 BLOQUEIA, 3 CORRIGE, 1 NOTA
+- as telas · rodada 3 · 0 BLOQUEIA, 1 CORRIGE, 2 NOTA, com 10 fechados · passa; o CORRIGE, a mensagem para a equipe que sumia, foi consertado no 10aa88b
+
+O que os juízes pegaram, e como ficou:
+
+- Os dois renomeiam o mesmo arquivo: a junção não tenta adivinhar o que foi renomeado.
+- Repositório git dentro da pasta: o que chega nunca é gravado por cima dele.
+- Configuração do git da pessoa: a junção não a usa.
+- Dois comandos ao mesmo tempo: roda um por vez.
+- Fim de linha do Windows: o ambiente guarda cada arquivo byte a byte.
+- Link do `AGENTS.md` para o `CLAUDE.md`: passa; link para fora do ambiente é recusado.
+- O Beto que já tinha o prumo: as telas e a mensagem dizem o caminho.
+- Os planos particulares do Beto: entram na pergunta antes de ir à equipe.
+- Arquivo do ambiente que está no git do código: o prumo para antes de mexer e diz os passos.
+- Segredo num commit que ainda não saiu, já tirado do arquivo: os commits não enviados viram um só, sem ele.
