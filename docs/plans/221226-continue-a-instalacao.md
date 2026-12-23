@@ -295,7 +295,7 @@ justificativa: 6 tarefas em 3 etapas; a skill, o OpenCode sem passo a mais e a d
 
 ## Emenda 2
 
-> 22/12/2026 · decisões da sessão, que não mudam AC nem decisão do plano, menos a E17, que o dono pediu e aprovou e que muda a D1 e o AC-2701 · nasce de duas provas: a instalação até o fim com o Claude Code real e a atualização de quem usa a 1.6.2 publicada. O dono pediu "deixar tudo pronto, com certeza de funcionamento". Os juízes estão em `## Conferência da emenda 2`.
+> 22/12/2026 · decisões da sessão, que não mudam AC nem decisão do plano, menos a E17, que o dono pediu e aprovou e que muda a D1 e o AC-2701 · a primeira rodada nasce de duas provas: a instalação até o fim com o Claude Code real e a atualização de quem usa a 1.6.2 publicada. O dono pediu "deixar tudo pronto, com certeza de funcionamento". Os juízes estão em `## Conferência da emenda 2`.
 
 - **E5. "Pronto" sai quando a instalação de fato terminou** (0126825, 525e0c3 e d49aba0). A lista de lacunas procurava o marcador em qualquer linha, e o comentário do `settings.json` e um texto do `spec-analyze` o citavam: quem seguia o roteiro à letra nunca zerava a conta. A lacuna passa a ser o marcador com as aspas do lugar de preencher, o que vale também para a cópia de quem já instalou, que o `atualizar` não troca.
 - **E6. O roteiro confere o que o instalador confere** (4a4685b e c6ba25c). Três linhas do `COMO-REPLICAR.md` mandavam deixar tudo fora do git, contra o Recomendado, e procuravam só um dos marcadores. A conferência passa a ser o `--simular`, a mesma conta que decide o "Pronto".
@@ -312,6 +312,40 @@ justificativa: 6 tarefas em 3 etapas; a skill, o OpenCode sem passo a mais e a d
 - **E17. A frase diz "do prumo", e a completa aponta um arquivo do projeto** (3b3d314 e 08b349e). O dono leu "continue a instalação" e perguntou se o agente não ficaria perdido; e, na completa, `caminho` parecia um campo que o dev tem de preencher. A curta vira "continue a instalação do prumo". A completa vira "Continue a instalação do prumo: leia .claude/skills/prumo/SKILL.md e siga.", que cabe numa linha. O comando `caminho` sai das tabelas do README e do site, porque quem o usa é o assistente; o nome dele fica, porque a skill chama a versão do kit gravada no projeto, e a 1.6.2 só conhece esse. As duas só saem com a skill no projeto; sem ela (o `--simular` num projeto novo, por exemplo), a tela manda rodar o `instalar`. E a skill continua a atualização pelo kit mais novo, porque o `kit.json` diz a versão antiga enquanto há peça pendente.
 - **E18. O assistente abre com o `PWD` do projeto** (f3f1459). Com `--projeto` apontando para outra pasta, o OpenCode abria a pasta em que o comando foi rodado, e a lista de modelos vinha dela. O ambiente do assistente só perde o que o npx pôs: o `NPM_TOKEN` da pessoa fica. Achado na prova com o OpenCode real.
 
+### Segunda rodada: o teste do dono
+
+O dono instalou o pacote de teste 1.6.98 num projeto novo, no VS Code (Personalizar, com o ambiente num repositório à parte), e pediu a ordem forte, médio e leve, o caminho para ligar o ambiente a um servidor, a documentação inteira em dia e que "nenhuma pergunta" deixe dúvida.
+
+- **E19. As telas de modelo vão do forte ao leve** (2edf430), nos dois assistentes, com o degrau no título. O aviso de modelo repetido fala em linguagem simples.
+- **E20. A instalação oferece ligar o ambiente à parte a um servidor** (1ec444f), porque alguém precisa ensinar o caminho, e não só o do GitHub. O `--simular` mostra a linha "opcional" com o comando dos passos, o Passo 10 do `COMO-REPLICAR.md` pergunta "Quer ligar este repositório a um servidor seu (GitHub, GitLab ou outro)?", e o README traz os dois comandos.
+- **E21. Voltar com ← tira da tela a resposta antiga** (9d8c9bf). A prova é o `tests/terminal-volta.test.py`.
+- **E22. As perguntas dizem o que cada opção faz** (bc3b27a): os extras, o cartão do Recomendado, o ambiente e a trava ("Ligar a trava de commit?"). Os textos foram para o `instalador/textos_perguntas.py`, pelo teto de 600 linhas.
+- **E23. Num terminal simples (`TERM=dumb`), o `instalar` pergunta em linha antes de gravar** (78f3098). O fim da entrada sai 130, sem gravar.
+- **E24. O primeiro `ambiente enviar` chega ao servidor** (93abe65 e 7e228ef). A varredura do próprio kit o recusava: uma variável chamada `chave`, no `guarda/disco.py`, era lida como segredo. O juiz trouxe mais oito acertos: a linha opcional só com o ambiente ligado, "fica como está" no `--reconfigurar`, a volta que reabre no "decidir depois", a prévia que quebra em 60 colunas, a frase única "Volte com ←", a prova da vigia, "a trava de commit" na documentação e a frase da escada de modelos. O `tests/ambiente-aparte-inteiro.test.py` prova o caminho inteiro: instalar, `remoto`, `enviar` e `clonar`.
+- **E25. As mensagens das travas saem com acento** (8b3e1b4, f6e9743 e 4189fcc), sem mudar regra: tirando os acentos, as peças antigas e as novas são iguais. A trava de comandos fixa `PYTHONUTF8=1`, porque o acento dentro do `python3 -c` barrava tudo com `LC_ALL=C` e `PYTHONUTF8=0`.
+- **E26. Quem instala só para o OpenCode recebe o processo e o medidor** (ca17efc, 056d109 e db24c74): as skills `spec`, `spec-analyze` e `consumo` e o medidor, que a seção 17.1 da DOCUMENTACAO já prometia. No `maquina.json`, o sinal das seis peças passa de `claude` a `runtime`. Arquivos instalados: só Claude Code, 229 antes e depois; só OpenCode, de 202 para 208; os dois, 241 antes e depois. Sem o Claude Code, o medidor fala só do OpenCode, e o extra de custo tem frase própria (chave nova `descricao_sem_claude`).
+- **E27. O primeiro envio leva tudo** (9e5ab20): o `ambiente remoto` salva sozinho o `kit.json`. As frases de `remoto`, `enviar` e `clonar` perdem os termos internos, e o modelo em "decidir depois" reabre nele ao voltar.
+
+### A página
+
+A página e o README foram refeitos (3d16153, 151fea1, 2b4c81e, cba7964 e dca0121). O dono pediu que a página de venda não fosse "um lugar de despejar toda informação, e sim uma visão de marketing e negocio": "Estude sobre marketing (...) não faça no achismo".
+
+O estudo, antes do texto:
+
+- Stack Overflow, pesquisa de 2026 (https://survey.stackoverflow.co/2026/ai/data/ai-trust, 14.304 respostas): 48,0% dizem "I trust it when I can easily verify the output", e 6,6% confiam na IA em decisão importante.
+- Nielsen Norman: 74% do tempo de leitura fica nas duas primeiras telas (2018, 120 pessoas), e o texto conciso, varrível e objetivo é 124% mais usável (51 pessoas).
+- Evil Martians, mais de 100 páginas de ferramentas de desenvolvimento (2025): partir do problema; a lista de funções é o bloco mais fraco.
+- Nove produtos do segmento: nenhum promete impedir a IA de errar, dois mostram o produto e dois mostram resultado medido.
+- Treze ferramentas que vendem bem: 11 usam de 3 a 7 blocos, e 12 terminam com uma chamada. Limite: nenhuma delas é aberta e pouco conhecida como o prumo.
+
+Decisões do dono: aprovou a proposta, com o desenho, os fluxogramas e as imagens mantidos, e recusou a frase dos 547 comandos, que virou "Pedir no prompt é torcer para a IA obedecer. O prumo não torce: barra."
+
+Resultado: sete seções no lugar de um texto três vezes maior, com 719 palavras visíveis ao abrir; as perguntas que saíram foram ao README. Sem rolagem lateral de 360 a 1600 px, contraste AA, e a auditoria do navegador simulando celular deu 100 em acessibilidade, boas práticas, busca e navegação por agentes (57 aprovadas, 0 falhas).
+
+Depois da conferência frase a frase no produto, nove frases foram trocadas. Entre elas, "Só termina quando teste, lint e documentação passam" virou "Antes do “terminei”, um comando confere a entrega". A frase da página sobre o OpenCode pediu o E26, para o produto cumpri-la.
+
+**Condição:** publicar a página só junto da 1.7.0 no npm. O pino da versão muda no commit de lançamento.
+
 ## Rollback
 
 - Cada tarefa tem o seu commit e se reverte sozinha, na ordem inversa. Reverter a T-2703 devolve a lista e a frase longa; a skill pode ficar, porque só age quando chamada.
@@ -319,13 +353,13 @@ justificativa: 6 tarefas em 3 etapas; a skill, o OpenCode sem passo a mais e a d
 
 ## Fecho
 
-No fim da fase:
+Falta para fechar a fase:
 
-1. `sh testar.sh` verde como portão, e o CI das três células verde: o terminal de mentira muda no Python 3.8 e no macOS.
-2. `sh pecas/scripts/verificar-plano.sh docs/plans/221226-continue-a-instalacao.md` sem FALHA.
-3. A prova real, nos dois assistentes, com o kit instalado pelo pacote (`npm pack`) e um `npx` de apoio que troca a versão publicada pelo pacote: instalar com o Recomendado, dar Enter, ver o assistente abrir, achar o kit e ler o roteiro, fechar e ler a linha da volta. E a frase curta no servidor que o OpenCode usa no navegador. Teto de US$ 3.
-4. O dono testa pela extensão do VS Code, no terminal do editor, e lê as telas que o 201226 deixou para cá (Fecho dele, item 7): o Recomendado, o fim, o `ambiente enviar` sem servidor, os cinco `--help` e o passo do `COMO-REPLICAR.md` que propõe a stack.
-5. `python3 pecas/claude/medir-consumo.py`, colado na `## Execução`.
+1. O macOS verde no CI do commit final: o terminal de mentira muda nele.
+2. O dono vê a página no navegador.
+3. `python3 pecas/claude/medir-consumo.py`, colado na `## Execução`.
+4. O resto do teste do dono no VS Code, com o pacote de teste novo: a extensão, o terminal do editor e as telas que o 201226 deixou para cá (Fecho dele, item 7): o Recomendado, o fim, o `ambiente enviar` sem servidor, os cinco `--help` e o passo do `COMO-REPLICAR.md` que propõe a stack.
+5. A versão, a tag, a `main`, o npm e o site, que são do dono.
 
 ### NÃO CONFERIDO
 
@@ -342,7 +376,7 @@ Nenhum caso até agora.
 - Linha de base (22/12/2026, no 72b9848, antes da primeira tarefa): `testar: 142 harnesses verdes em 420s`, saída 0.
 - As seis tarefas (22/12/2026), um commit por tarefa: T-2700 (9536de4, com a correção do juiz no 8cefa20), T-2701 (10e265d), T-2702 (08c8d67), T-2704 (edbd52b), T-2703 (04fecc8) e T-2705 (da57ad3). A fase parou duas vezes no limite de uso da conta e foi retomada pela linha `retomar`, com a árvore suja, sem refazer nada.
 - CI no da57ad3 (rodada 51093940832): Ubuntu 24.04 verde; Ubuntu 22.04 vermelho só no `assumir.test.sh`; macOS cancelado por causa dele. A causa não é deste plano: desde o git 2.54, a manutenção automática que o `fetch` e o `commit` disparam apaga worktree órfão, e corria contra o worktree temporário do `assumir`. Conserto no 359004d, com caso no harness, e portão nele: `testar: 145 harnesses verdes em 523s`, saída 0.
-- Prova real (Fecho, item 3), 1ª rodada, no da57ad3, com o kit instalado pelo pacote, o Claude Code 2.1.322 e o OpenCode 1.19.5: seis casos de seis. Nos dois assistentes, o Enter abriu com a frase, a skill achou o kit e leu o roteiro, e a volta disse que ele fechou antes de terminar; o ambiente chegou sem `npm_*` nem `INIT_CWD`, e o terminal voltou igual. O assistente travado voltou com o Ctrl+C, com a frase já na tela. No editor não houve pergunta; sem nenhum dos dois saiu a frase completa; e o servidor que o OpenCode usa no navegador respondeu 200 sem modelo no pedido. Custo: US$ 0,27.
+- Prova real, 1ª rodada, no da57ad3, com o kit instalado pelo pacote, o Claude Code 2.1.322 e o OpenCode 1.19.5: seis casos de seis. Nos dois assistentes, o Enter abriu com a frase, a skill achou o kit e leu o roteiro, e a volta disse que ele fechou antes de terminar; o ambiente chegou sem `npm_*` nem `INIT_CWD`, e o terminal voltou igual. O assistente travado voltou com o Ctrl+C, com a frase já na tela. No editor não houve pergunta; sem nenhum dos dois saiu a frase completa; e o servidor que o OpenCode usa no navegador respondeu 200 sem modelo no pedido. Custo: US$ 0,27.
 - Portão no 77f22fe, com o conserto do CI e a Emenda 1: `testar: 145 harnesses verdes em 626s`, saída 0, com a prova real rodando na mesma máquina.
 
 - Prova real, 2ª rodada (instalação até o fim, Claude Code 2.1.355 com o Sonnet, no 77f22fe): **não chegou ao fim**. Parei pelo teto de gasto: uns 23 min úteis num projeto de 4 arquivos, 163 mil tokens de contexto, 7 subagentes e US$ 2,87. Ela mostrou os itens E5 a E9 da Emenda 2.
@@ -352,6 +386,11 @@ Nenhum caso até agora.
 - CI no 1bffa25 (rodada 51108828643): Ubuntu 22.04 e 24.04 verdes. O macOS não rodou, nas duas tentativas: "The job was not acquired by Runner", falta de máquina no GitHub.
 - Prova real, 4ª rodada (só a frase nova, com o Haiku, pelo pacote do E17, parando quando o assistente abre o roteiro): **três casos de três**. O Claude Code com a curta, em 10 s; o Claude Code sem a ferramenta de skill, com a completa, em 13 s; e o OpenCode 1.19.5 com a curta, em 16 s, até pedir a leitura do roteiro, que o modo sem tela recusa sozinho. A primeira tentativa do OpenCode falhou por erro da bancada (o `PWD` de outra pasta), e mostrou a E18. Custo: US$ 0,01 no OpenCode, dito por ele, e menos de US$ 0,15 no Claude Code, estimado pelos tokens, porque a rodada para antes de ele dizer o custo (o dono aprovou US$ 0,30).
 - Portão do conjunto no 08b349e: `testar: 148 harnesses verdes em 494s`, saída 0. Portão da linha da 1.7.0 (`lancamento/1.7.0`, no 7082bd0): `testar: 138 harnesses verdes em 461s`, saída 0, com o pacote em 4.957.917 bytes.
+- Portão do conjunto no fbf7ced, na segunda rodada da Emenda 2: 150 verdes e 1 vermelho. O `tests/guarda-entrada.test.py` esperava a mensagem sem acento; corrigido dentro do 8b3e1b4.
+- CI no 0c6840d (rodada 51187249636): Ubuntu 22.04 e 24.04 verdes. O macOS só conseguiu máquina na quarta tentativa: 147 verdes e 1 vermelho, `tests/instalar-abrir.test.py`, com nove falhas. O defeito era da prova: ela comparava o `stty -g` inteiro, e o kernel do macOS liga sozinho o bit `PENDIN` ao voltar ao modo canônico. O terminal estava certo. Corrigido no c696f82.
+- Portão do conjunto final, no c696f82 (o último commit de código): 151 verdes em 341 s.
+- Portão da linha da 1.7.0: roda em seguida.
+- CI do conjunto final: roda no envio deste commit.
 
 ## Conferência
 
@@ -394,3 +433,16 @@ Cinco juízes, um por lente (22/12/2026): quatro do degrau forte (opus), sobre o
 - Aceitos: os três, no f3f1459 e no 4115edf. A lista de modelos do OpenCode saía da pasta do comando, o ambiente perdia o `NPM_TOKEN` da pessoa, e o comentário do teto contava errado.
 - Fechamento: sonnet · fecharam os três; sete erros de flag dão a mesma saída e o mesmo código de antes.
 - Ao dono: nenhum.
+
+### Segunda rodada
+
+Juízes sobre os itens E19 a E27 e a página (22/12/2026).
+
+- E19 a E23 · forte · 1 BLOQUEIA, 2 CORRIGE, 5 NOTA · não passa, só pelo E20
+- Aceitos: tudo, no E24. O BLOQUEIA é o envio recusado.
+- E24 · forte · 0 BLOQUEIA, 1 CORRIGE, 2 NOTA · passa, com o envio provado em duas ordens e o `kit.json` igual ao de antes em 6 roteiros
+- Aceitos: o CORRIGE (a página com a frase antiga), regerada no dca0121, e as duas NOTA, fechadas no E27.
+- E25 a E27 · forte · 0 BLOQUEIA, 1 CORRIGE, 4 NOTA
+- Aceitos: o CORRIGE de texto (no OpenCode, o extra de custo também traz o `aviso-cache.js`) e três NOTA, em db24c74 e 4189fcc. A quarta, o que o `remover` deixa, foi para o [índice](README.md).
+- verdade do texto da página · médio · 4 BLOQUEIA, 3 CORRIGE, 3 NOTA · não fecha
+- Fechamento: médio · fechou.

@@ -26,8 +26,21 @@ Rascunho para o dono aprovar no lançamento. O número, a data e o `CHANGELOG.md
 
 - **A atualização diz o que aconteceu, e o Ctrl+C cancela.** O `atualizar --aplicar` tira o marcador de modelo do OpenCode, ou grava o modelo já escolhido, mudando só a linha dele e sem tocar no modelo que a pessoa escreveu. Com aviso na tela, o fim não diz mais "nada pendente", e a peça nova não é mais dita "de volta". **Mudança de comportamento: antes, o Ctrl+C na primeira pergunta valia "não" e a atualização seguia; agora ela para, com a saída 130, e rodar de novo faz só o que falta.** (plano 221226-continue-a-instalacao)
 
+- **As perguntas dizem o que cada opção faz.** As telas de modelo vão do forte ao leve, nos dois assistentes, com o degrau no título, e o aviso de modelo repetido fala em linguagem simples. Os extras, o Recomendado, o ambiente de IA e a trava de commit explicam o que muda com cada resposta. (plano 221226-continue-a-instalacao)
+
+- **Dá para ligar o ambiente à parte a um servidor seu.** Serve para ter cópia e abrir o ambiente em outra máquina, no GitHub, no GitLab ou em outro servidor git. Os passos: crie um repositório privado e vazio; num terminal, na pasta do projeto, rode `ambiente remoto <endereço>` e confirme; depois rode `ambiente enviar`. O `--simular` lembra disso numa linha "opcional", o assistente pergunta se você quer e o README traz os comandos. (plano 221226-continue-a-instalacao)
+
+- **Voltar limpa a tela.** Com ←, a resposta antiga sai da tela. O que ficou em "decidir depois" reabre nessa opção. (plano 221226-continue-a-instalacao)
+
+- **As mensagens das travas saem com acento.** Nenhuma regra mudou. (plano 221226-continue-a-instalacao)
+
+- **Quem usa só o OpenCode recebe o processo e o medidor de gasto.** Entram as skills `spec`, `spec-analyze` e `consumo` e o medidor, que num projeto assim fala só do OpenCode. (plano 221226-continue-a-instalacao)
+
+- **Página e README novos.** A página ficou com um terço do texto: o problema, a prova e seis ganhos. As perguntas que saíram dela estão no README. (plano 221226-continue-a-instalacao)
+
 ### O que muda para quem já instalou
 
+- **Só com OpenCode.** O `atualizar --aplicar` leva o processo e o medidor ao projeto.
 - **Traga a skill.** Rode `atualizar --aplicar`. Sem a skill, "continue a instalação do prumo" não diz ao assistente onde está o kit.
 - **OpenCode com marcador de modelo no projeto.** O `atualizar --aplicar` tira a linha do marcador, sem perguntar nada.
 - **Regras `Write(...)` no `deny` do `.claude/settings.json`.** O `atualizar` avisa quando elas estão lá. Apague essas linhas: o Claude Code as ignora e avisa uma a uma ao abrir, e as `Edit(...)` iguais já protegem.
