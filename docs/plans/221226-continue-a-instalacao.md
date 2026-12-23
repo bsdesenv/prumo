@@ -346,6 +346,26 @@ Depois da conferência frase a frase no produto, nove frases foram trocadas. Ent
 
 **Condição:** publicar a página só junto da 1.7.0 no npm. O pino da versão muda no commit de lançamento.
 
+### Terceira rodada: o ambiente que a equipe usa (22 e 23/12/2026)
+
+O dono testou o pacote 1.6.100 num projeto que já tinha o prumo e num novo. Estranhou a frase "Entra nos commits: nada. Dois devs no mesmo plano: não funciona." A regra de produto dele: dois devs usam o mesmo ambiente de IA da mesma forma que se ele tivesse sido commitado com o projeto. Um dev começa, sobe o ambiente para um repositório à parte e avisa os demais para apontar o prumo para lá.
+
+**Decisão do dono, em 22/12/2026:** a 1.7.0 leva E28 a E32 e não espera pelo resto. O E33 entrou depois, em 23/12/2026: é defeito achado no CI, e sem o macOS verde a versão não sai.
+
+| Item | O que a pessoa vê | Como se prova | Estado |
+|---|---|---|---|
+| E28 | Quem já tem o prumo vê a versão instalada e a nova, quantos arquivos do kit mudam e a pergunta "Atualizar agora?". Sem nada a mudar, "em dia". | Rodar num projeto com versão anterior e num projeto em dia. | em execução |
+| E29 | A pergunta "Onde fica o ambiente" diz, em cada opção, de que commits fala. Nenhuma explicação sai cortada numa janela de 60 colunas para cima. | Ler a pergunta inteira em janelas a partir de 60 colunas. | em execução |
+| E30 | No `instalar`, o segundo dev escolhe "Usar o ambiente da equipe", informa o endereço e recebe tudo. Quando o primeiro envia, vê a mensagem pronta para mandar aos outros. Quem ia criar um segundo ambiente sem perceber é avisado. | Duas cópias do projeto e um servidor de teste: uma envia, a outra aponta e recebe. | em execução |
+| E31 | Os dois mudam, e o prumo junta: `enviar` busca, junta e envia; `receber` junta. No mesmo trecho, as duas versões ficam marcadas ("a sua versão", "a versão do servidor"), nada some e dá para desistir. | Duas cópias mudam, também o mesmo trecho; conferir as duas versões e a desistência. | em execução |
+| E32 | O assistente recebe o ambiente no começo da conversa e o envia ao fechar a tarefa. Se falhar, avisa e segue. A regra fica no `CLAUDE.md` só de quem usa o ambiente à parte. | A conferência do instalador cobra essa seção. | em execução |
+| E33 | Nenhuma tela muda. A sessão de terminal dos testes deixa de esperar para sempre, e o portão encerra e nomeia o teste que trava. | A suíte trava no macOS: no 42cb8e4, o CI rodou o macOS em seis tentativas, e as seis foram cortadas aos 60 minutos, com um processo Python preso. No 0c6840d, terminava em 31. | em execução |
+
+Fica para a versão seguinte, nesta ordem:
+
+1. Dois devs dividindo um mesmo plano com o ambiente à parte ([101226](101226-ambiente-fora-do-repositorio.md)).
+2. Enviar e receber sozinhos junto do `push` e do `pull` do código, se ainda fizer falta.
+
 ## Rollback
 
 - Cada tarefa tem o seu commit e se reverte sozinha, na ordem inversa. Reverter a T-2703 devolve a lista e a frase longa; a skill pode ficar, porque só age quando chamada.
@@ -355,7 +375,7 @@ Depois da conferência frase a frase no produto, nove frases foram trocadas. Ent
 
 Falta para fechar a fase:
 
-1. O macOS verde no CI do commit final: o terminal de mentira muda nele.
+1. Os itens E28 a E33 prontos, e o macOS verde no CI do commit final.
 2. O dono vê a página no navegador.
 3. `python3 pecas/claude/medir-consumo.py`, colado na `## Execução`.
 4. O resto do teste do dono no VS Code, com o pacote de teste novo: a extensão, o terminal do editor e as telas que o 201226 deixou para cá (Fecho dele, item 7): o Recomendado, o fim, o `ambiente enviar` sem servidor, os cinco `--help` e o passo do `COMO-REPLICAR.md` que propõe a stack.
@@ -389,8 +409,8 @@ Nenhum caso até agora.
 - Portão do conjunto no fbf7ced, na segunda rodada da Emenda 2: 150 verdes e 1 vermelho. O `tests/guarda-entrada.test.py` esperava a mensagem sem acento; corrigido dentro do 8b3e1b4.
 - CI no 0c6840d (rodada 51187249636): Ubuntu 22.04 e 24.04 verdes. O macOS só conseguiu máquina na quarta tentativa: 147 verdes e 1 vermelho, `tests/instalar-abrir.test.py`, com nove falhas. O defeito era da prova: ela comparava o `stty -g` inteiro, e o kernel do macOS liga sozinho o bit `PENDIN` ao voltar ao modo canônico. O terminal estava certo. Corrigido no c696f82.
 - Portão do conjunto final, no c696f82 (o último commit de código): 151 verdes em 341 s.
-- Portão da linha da 1.7.0: roda em seguida.
-- CI do conjunto final: roda no envio deste commit.
+- Portão da linha da 1.7.0, no 046b0ea: 141 verdes em 408 s.
+- CI no 42cb8e4: o macOS não fechou. Três tentativas ficaram sem máquina, e seis rodaram e travaram (E33).
 
 ## Conferência
 

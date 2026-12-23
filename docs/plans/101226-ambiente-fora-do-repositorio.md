@@ -255,6 +255,8 @@ Dois repositórios "servidor" locais (como o `trava-frente.test.py:282-291` já 
 | F3 | O kit passa a usar o cenário 4: os testes adaptados, a migração das duas máquinas, os commits neutros | Só o repositório do prumo; o CI público verde sem `docs/plans` |
 | F4 | As frentes no cenário 4: os dois canais e a função única do `comum.sh`, o `receber` automático no `assumir` e no início da etapa (dentro de `buscar()` e `comunicados.sh:295`), o aviso de dono não confirmado (alerta, nunca portão), o `enviar` com refaz em worktree que move o ramo local à ponta enviada, o `--force-with-lease` da frente, a prova do squash, um arquivo de comunicados por frente, a troca do mapa no squash e no `rebase --onto`, o adaptador de forja | O cenário de 2 devs de hoje com o mesmo resultado; um cenário novo de 2 devs com um servidor só git (sem `gh` nem `glab`) e sobreposto, nos três sistemas |
 
+> 22/12/2026 · por decisão do dono, a F4 é a primeira da versão seguinte à 1.7.0. Para dois devs, a 1.7.0 já leva três coisas ([221226](221226-continue-a-instalacao.md), E30 a E32, em execução): o segundo dev aponta para o ambiente da equipe, o prumo junta o que os dois mudaram, e o assistente recebe no começo da conversa e envia ao fechar a tarefa. Falta os dois dividirem um mesmo plano.
+
 **Ordem recomendada: F1 → F2 → F3 → F4.** O kit adota o cenário 4 antes das frentes. É o primeiro usuário, e acha o defeito antes de quem instala. As frentes, que são o caso guia, vêm por cima de um sobreposto já em uso.
 
 ### O cruzamento com o 091226-qualidade-estrutural (levantamento de 10/12/2026)
