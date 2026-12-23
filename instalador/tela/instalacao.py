@@ -155,6 +155,8 @@ def perguntar_ambiente(ignorar, versionar, entrada, saida, pode, anterior=None, 
     atalho = next((n for n in D.ATALHOS if D.ROTULOS[n] == legado), None)
     previa = {n: list(ID.PREVIA[n]) for n in ID.PREVIA}
     item = item or {}
+    if item.get("equipe") and not item.get("_sem_entrada"):
+        previa["aparte"].append(ID.JA_CRIADO)
     previa[DEPOIS] = [perguntas.FICA if item.get("gravado") else perguntas.DEPOIS]
     opcoes = [{"valor": n, "rotulo": D.ROTULOS[n], "dica": ID.DICA[n]} for n in D.ATALHOS]
     opcoes += [{"valor": PERSONALIZADO, "rotulo": "Personalizado",

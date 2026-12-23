@@ -23,6 +23,7 @@ Formas:
   tty, padrao, sinal, deteccao e pendente. O kit.json guarda os modelos no bloco "modelos".
 """
 
+import functools
 import json
 import os
 import subprocess
@@ -456,6 +457,8 @@ def resolver(proj, manifesto, args, perguntar=None):
                 itens.append(item("modulos", "modulos", padrao_mods, opcoes=mods,
                                   passo=passos.get("modulos"), rotulos=rotulos, dicas=dicas))
                 itens[-1]["sem_claude"] = "claude" not in rts_finais
+                if args.get("equipe"):  # a terceira entrada, com os assistentes já respondidos
+                    itens[-1]["equipe"] = functools.partial(args["equipe"], rts_finais)
             if "modelos" in etapas:
                 if rts_modelos:  # sem runtimes, nenhum modelo se pergunta
                     for runtime in RUNTIMES:
@@ -479,7 +482,7 @@ def resolver(proj, manifesto, args, perguntar=None):
                 if pergunta_legada(chave):
                     itens.append(item(chave, "escolha", anteriores.get(chave), True, list(opcoes), passo=passos[chave]))
             if all(pergunta_legada(c) for c in ("ignorar", "versionar")):  # a tela troca o par pela pergunta do ambiente
-                itens.append(item_destinos.item(anteriores.get("destinos")))
+                itens.append(item_destinos.item(anteriores.get("destinos"), bool(args.get("equipe"))))
             if "trava" in etapas and "trava" not in origem and na_raiz_git(proj) and trava_livre(proj):
                 itens.append(item("trava", "simnao", anteriores.get("trava"), True, passo=passos["trava"]))
             for it in itens:

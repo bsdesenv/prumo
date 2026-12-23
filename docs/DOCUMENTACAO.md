@@ -2007,8 +2007,9 @@ Falta você
      c) Enviar leva o ambiente para fora deste computador. O passo b
         pede o seu "sim" antes.
           npx @bsdesenv/prumo@1.6.2 ambiente enviar
-     d) Noutro computador, na raiz do mesmo projeto:
-          npx @bsdesenv/prumo@1.6.2 ambiente clonar <URL>
+     d) Noutro computador: rode o instalar na pasta do projeto, escolha
+        "Usar o ambiente da equipe" e cole o endereço.
+          npx @bsdesenv/prumo@1.6.2 instalar
 
 Para responder tudo com o padrão, rode de novo com --recomendado:
      npx @bsdesenv/prumo@1.6.2 instalar --recomendado
@@ -2035,8 +2036,8 @@ b) Ligar o ambiente ao servidor. O comando mostra o que vai sair e pede o seu "s
    npx @bsdesenv/prumo@1.6.2 ambiente remoto <URL>
 c) Enviar leva o ambiente para fora deste computador. O passo b pede o seu "sim" antes.
    npx @bsdesenv/prumo@1.6.2 ambiente enviar
-d) Noutro computador, na raiz do mesmo projeto:
-   npx @bsdesenv/prumo@1.6.2 ambiente clonar <URL>
+d) Noutro computador: rode o instalar na pasta do projeto, escolha "Usar o ambiente da equipe" e cole o endereço.
+   npx @bsdesenv/prumo@1.6.2 instalar
 ```
 
 O segundo passo é do agente: ele lê o projeto, propõe o que a stack pede e só grava o que o dev aceitar.

@@ -27,7 +27,8 @@ LETRA_A = (
 LETRA_B = 'b) Ligar o ambiente ao servidor. O comando mostra o que vai sair e pede o seu "sim".'
 LETRA_C = 'c) Enviar leva o ambiente para fora deste computador. O passo b pede o seu "sim" antes.'
 LETRA_C_COM_SERVIDOR = "c) Enviar leva o ambiente para fora deste computador."
-LETRA_D = "d) Noutro computador, na raiz do mesmo projeto:"
+LETRA_D = ('d) Noutro computador: rode o instalar na pasta do projeto, escolha "Usar o ambiente da equipe" '
+           'e cole o endereço.')
 SEM_SERVIDOR = ("opcional: o ambiente de IA está só neste computador. Para ligá-lo ao GitHub, GitLab "
                 "ou outro servidor, veja os passos:")
 
@@ -44,11 +45,11 @@ def _letras(npx, remoto):
     """As letras do item: a e b só sem servidor; c e d sempre. O texto de c muda com o servidor."""
     if remoto:
         return [_passo(LETRA_C_COM_SERVIDOR, npx + " ambiente enviar"),
-                _passo(LETRA_D, npx + " ambiente clonar <URL>")]
+                _passo(LETRA_D, npx + " instalar")]
     return [_passo("\n".join(LETRA_A)),
             _passo(LETRA_B, npx + " ambiente remoto <URL>"),
             _passo(LETRA_C, npx + " ambiente enviar"),
-            _passo(LETRA_D, npx + " ambiente clonar <URL>")]
+            _passo(LETRA_D, npx + " instalar")]
 
 
 def passos_do_ambiente(destinos, npx, remoto):

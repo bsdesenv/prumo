@@ -214,7 +214,7 @@ conferir("DOCUMENTACAO: o fim está num bloco tela, com as três partes", any(
 conferir("DOCUMENTACAO: a lista inteira do fim tem o rótulo e o comando recuado, em duas linhas",
          any(lista_inteira_em_duas_linhas(b) for b in BLOCOS))
 conferir("DOCUMENTACAO: o ambiente enviar sem servidor está num bloco tela", any(
-    "ainda não tem servidor" in "\n".join(b) and "ambiente clonar <URL>" in "\n".join(b) for b in BLOCOS))
+    "ainda não tem servidor" in "\n".join(b) and "Usar o ambiente da equipe" in "\n".join(b) for b in BLOCOS))
 conferir("DOCUMENTACAO: os blocos tela não trazem caminho desta máquina", not any(
     "/var/www" in linha or "/tmp/" in linha or "/home/" in linha for b in BLOCOS for linha in b))
 conferir_frases("DOCUMENTACAO", doc, [

@@ -39,6 +39,8 @@ REF_LOCAL = "refs/heads/" + C.RAMO
 REF_REMOTA = f"refs/remotes/{C.REMOTO}/{C.RAMO}"
 LOTE = 200  # caminhos por checkout-index: a linha de comando não cresce com o ambiente
 LISTADOS = 20
+NAO_E_AMBIENTE = "não é um ambiente do prumo"  # o instalar reconhece a recusa do endereço errado por estes dois
+OUTRO_PROJETO = "não é o mesmo projeto"
 
 
 class _Recusa(S.ErroSobreposto):
@@ -74,11 +76,11 @@ def ler_recebido(bruto):
     git = dados.get("git") if isinstance(dados, dict) else None
     destinos = acoes_mod.destinos_validos(git.get("destinos")) if isinstance(git, dict) else None
     if destinos is None:
-        raise _Recusa(C.SAIDA_RECUSADO, "o kit.json recebido não tem git.destinos válidos: não é um "
-                      "ambiente do prumo")
+        raise _Recusa(C.SAIDA_RECUSADO, "o kit.json recebido não tem git.destinos válidos: "
+                      + NAO_E_AMBIENTE)
     if D.APARTE not in destinos.values():
-        raise _Recusa(C.SAIDA_RECUSADO, "o kit.json recebido não tem nenhum grupo à parte: não é um "
-                      "ambiente do prumo")
+        raise _Recusa(C.SAIDA_RECUSADO, "o kit.json recebido não tem nenhum grupo à parte: "
+                      + NAO_E_AMBIENTE)
     trava = git.get("trava") if isinstance(git.get("trava"), bool) else None
     manifesto = ler_manifesto(KIT) or {}
     return destinos, trava, manifesto.get("grupos") or D.GRUPOS_PADRAO
@@ -205,11 +207,11 @@ class _Clonagem:
                           "raiz do projeto clonado da forja")
         if S.ligado(self.real):
             raise _Recusa(C.SAIDA_RECUSADO, f"este projeto já tem o repositório do ambiente ligado: rode `{P.AMBIENTE} "
-                          "estado` para ver a situação; o clonar não troca um ambiente que já existe")
+                          "estado` para ver a situação; o prumo não troca um ambiente que já existe")
         if os.path.lexists(self.gitdir):
             raise _Recusa(C.SAIDA_RECUSADO, f"já existe um repositório do ambiente deste projeto, desligado, em {self.gitdir}: "
-                          f"`{P.AMBIENTE} iniciar` o liga de novo, e o clonar não o sobrescreve; para "
-                          "clonar do servidor, apague essa pasta à mão")
+                          f"`{P.AMBIENTE} iniciar` o liga de novo, e o prumo não o substitui; para "
+                          "trazer o do servidor, apague essa pasta à mão")
 
     def buscar(self):
         """init, remoto e fetch no git-dir novo, sem árvore. Servidor que não responde sai 4."""
@@ -225,8 +227,8 @@ class _Clonagem:
         self.exigir(r, "o servidor não respondeu", C.SAIDA_SERVIDOR_FORA)
         topo = self.sob("rev-parse", "--verify", "-q", REF_REMOTA + "^{commit}")
         if topo.returncode or not topo.stdout.strip():
-            raise _Recusa(C.SAIDA_RECUSADO, f"o servidor respondeu, mas não tem o ramo {C.RAMO}: não é um "
-                          "ambiente do prumo")
+            raise _Recusa(C.SAIDA_RECUSADO, f"o servidor respondeu, mas não tem o ramo {C.RAMO}: "
+                          + NAO_E_AMBIENTE)
         self.exigir(self.sob("update-ref", REF_LOCAL, topo.stdout.strip()), "não deu para criar o ramo local")
         self.exigir(self.sob("branch", "-q", f"--set-upstream-to={C.REMOTO}/{C.RAMO}", C.RAMO),
                     "não deu para ligar o ramo ao servidor")
@@ -242,7 +244,7 @@ class _Clonagem:
         gravada, atual = self.trailer(C.TRAILER_ORIGEM), Ponte.codigo_origem(self.real)
         if gravada and atual and gravada != atual:
             raise _Recusa(C.SAIDA_RECUSADO, f"o ambiente é do código em {_limpo(gravada)}, e o origin deste "
-                          f"projeto é {atual}: não é o mesmo projeto")
+                          f"projeto é {atual}: " + OUTRO_PROJETO)
         if not gravada or not atual:
             lado = "o ambiente não grava" if not gravada else "este projeto não tem"
             self.avisar(f"não deu para conferir que o ambiente é deste projeto: {lado} a origem do código; segue")
@@ -265,8 +267,8 @@ class _Clonagem:
             with open(caminho, encoding="utf-8", errors="replace") as f:
                 bruto = f.read()
         if bruto is None:
-            raise _Recusa(C.SAIDA_RECUSADO, "sem spec/_fontes/kit.json no servidor nem no projeto: não é um "
-                          "ambiente do prumo")
+            raise _Recusa(C.SAIDA_RECUSADO, "sem spec/_fontes/kit.json no servidor nem no projeto: "
+                          + NAO_E_AMBIENTE)
         return ler_recebido(bruto)
 
     def entradas(self, destinos, grupos):
@@ -346,7 +348,7 @@ class _Clonagem:
                 diferem.append(caminho)
         if diferem:
             raise _Recusa(C.SAIDA_RECUSADO, "o projeto tem arquivo do ambiente com conteúdo diferente, e o "
-                          "clonar não o sobrescreve (mova-o, ou iguale-o ao do ambiente, e rode de novo):\n"
+                          "prumo não passa por cima dele (mova-o, ou iguale-o ao do ambiente, e rode de novo):\n"
                           + self.lista(diferem))
         return faltam, iguais
 
@@ -424,6 +426,9 @@ class _Clonagem:
             self.desfazer()
             print(f"recusado: {_limpo(e)}", file=self.erro)
             return C.SAIDA_RECUSADO
+        except BaseException:  # Ctrl+C numa busca demorada: sem isto o git-dir fica e a próxima tentativa recusa
+            self.desfazer()
+            raise
         self.dizer(f"Ambiente trazido de {host}: {ui.plural(len(faltam), 'arquivo novo', 'arquivos novos')}, "
                    f"{ui.plural(len(iguais), 'já igual', 'já iguais')}.")
         self.dizer(f"O histórico dele fica em {self.gitdir}, fora do projeto.")

@@ -3,20 +3,18 @@
 perguntar(itens, entrada=None, saida=None) devolve {chave: valor} só das chaves respondidas. A que
 ficou sem resposta fica de fora, pendente. As formas dos itens estão na docstring de respostas.py.
 
-Com TTY, todo item é seletor: setas movem, espaço marca (runtimes e módulos), Enter confirma,
-Esc/Ctrl-C cancela. O modelo também é lista de opções válidas, com "deixar pendente" quando o
-consentimento permite. Depois dos agentes, o lote que traz extras, modelos do Claude ou git corre no
-fluxo do terminal (_tela): numa instalação nova, a entrada "Como você quer instalar?" (Recomendado ou
-Personalizar); no personalizar, os extras, os modelos do Claude numa tela, os do OpenCode nas listas e
-o git numa tela (com o ignorar e o versionar perguntados juntos, no lugar deles vem a pergunta do
-ambiente, que devolve os destinos por grupo). Sem TTY (pipe/CI), a resposta vem da linha do prompt,
-validada; inválida repete com as opções, e fim da entrada levanta KeyboardInterrupt. O modo linha não
-mudou com o fluxo do terminal.
+Com TTY, todo item é seletor: setas movem, espaço marca (runtimes e módulos), Enter confirma, Esc/Ctrl-C
+cancela. O modelo também é lista de opções válidas, com "deixar pendente" quando o consentimento permite.
+Depois dos agentes, o lote que traz extras, modelos do Claude ou git corre no fluxo do terminal (_tela): numa
+instalação nova, a entrada "Como você quer instalar?"; no personalizar, os extras, os modelos do Claude numa
+tela, os do OpenCode nas listas e o git numa tela (com o ignorar e o versionar perguntados juntos, vem no
+lugar a pergunta do ambiente, que devolve os destinos por grupo). Sem TTY (pipe/CI), a resposta vem da linha
+do prompt, validada; inválida repete com as opções, e fim da entrada levanta KeyboardInterrupt.
 """
 import sys
 
 from instalador import modelos, terminal, ui
-from instalador.textos_perguntas import DEPOIS, FICA, efeitos_git as _efeitos_git
+from instalador.textos_perguntas import DEPOIS, FICA, OPCAO_EQUIPE, PREVIA_EQUIPE, efeitos_git as _efeitos_git
 
 SIM = ("s", "sim")
 NAO = ("n", "nao", "não")
@@ -254,9 +252,8 @@ ROTULO_EXTRA = {"custo": "custo", "rodape": "rodapé", "release": "commits"}
 
 
 def _usa_tela(itens):
-    """O lote vai ao fluxo do terminal quando traz perguntas que se decidem juntas: os extras e mais
-    alguma coisa, ou duas ou mais do git, ou dois ou mais papéis do Claude. Pergunta solta (só a trava,
-    numa reexecução) continua seletor simples: formulário de uma linha só atrapalha."""
+    """O lote vai ao fluxo do terminal quando traz perguntas que se decidem juntas: os extras e mais alguma
+    coisa, duas ou mais do git, ou dois ou mais papéis do Claude. Pergunta solta segue seletor simples."""
     git = sum(1 for it in itens if it["chave"] in GIT)
     claude = sum(1 for it in itens if it["tipo"] == "modelo" and it.get("runtime") == "claude")
     mods = any(it["chave"] == "modulos" for it in itens)
@@ -343,17 +340,19 @@ def _previa_recomendado(mods, claude, opencode, git, rec, saida):
 
 
 def _entrada(mods, claude, opencode, git, rec, entrada, saida, pode, atual):
-    """"Como você quer instalar?": Recomendado, que usa os padrões, ou Personalizar. A prévia diz linha por linha
-    o que o recomendado faz, git incluído: escolher Recomendado vale como resposta a cada linha."""
-    assuntos = [nome for nome, tem in (("extras", mods is not None), ("modelos", bool(claude or opencode)),
-                                       ("git", bool(git))) if tem]
+    """"Como você quer instalar?": Recomendado, Personalizar ou, sem o prumo no projeto, o ambiente da equipe.
+    A prévia do recomendado diz o que ele faz, git incluído: escolhê-lo responde cada linha."""
+    assuntos = [nome for nome, tem in (("extras", mods), ("modelos", claude or opencode), ("git", git)) if tem]
     opcoes = [{"valor": "recomendado", "rotulo": "Recomendado", "dica": "usa os padrões, sem mais perguntas"},
               {"valor": "personalizar", "rotulo": "Personalizar", "dica": "escolher " + _lista(assuntos)}]
-    previa = {"recomendado": _previa_recomendado(mods, claude, opencode, git, rec, saida),
-              "personalizar": [ui.fraco("Cada tela já vem com o recomendado marcado: troque o que quiser.",
-                                        saida, saida)]}
-    return terminal.selecionar("Como você quer instalar?", opcoes, 1 if atual == "personalizar" else 0,
-                               entrada, saida, pode_voltar=pode, previa=previa, rotulo_feito="Instalação")
+    previa = {"recomendado": _previa_recomendado(mods, claude, opencode, git, rec, saida), "personalizar": [
+        ui.fraco("Cada tela já vem com o recomendado marcado: troque o que quiser.", saida, saida)]}
+    if mods and mods.get("equipe"):
+        opcoes.append(OPCAO_EQUIPE)
+        previa["equipe"] = [ui.fraco(PREVIA_EQUIPE, saida, saida)]
+    indice = [o["valor"] for o in opcoes].index(atual or "recomendado")
+    return terminal.selecionar("Como você quer instalar?", opcoes, indice, entrada, saida, pode_voltar=pode,
+                               previa=previa, rotulo_feito="Instalação")
 
 
 def _form_claude(claude, atual, entrada, saida, pode):
@@ -470,18 +469,16 @@ def _com_ja_escolhidos(item, itens, respostas):
 
 
 def _tela(itens, entrada, saida):
-    """O lote depois dos agentes, no terminal. Numa instalação nova, a entrada: o recomendado responde
-    tudo o que tem recomendado e termina ali, com o OpenCode no modelo que a pessoa já usa; o
-    personalizar abre os extras, os modelos do Claude, os do OpenCode e o git, já com o recomendado marcado. ← volta um
-    passo; no primeiro, sobe como Voltar para quem chamou refazer os agentes."""
+    """O lote depois dos agentes, no terminal. Numa instalação nova, a entrada: o recomendado responde tudo o
+    que tem recomendado e termina ali, com o OpenCode no modelo que a pessoa já usa; o personalizar abre os
+    extras, os modelos e o git, já com o recomendado marcado. ← volta um passo; no primeiro, sobe como Voltar."""
     por = {it["chave"]: it for it in itens}
     mods = por.get("modulos")
     claude = [it for it in itens if it["tipo"] == "modelo" and it.get("runtime") == "claude"]
     opencode = [it for it in itens if it["tipo"] == "modelo" and it.get("runtime") == "opencode"]
     git = [por[c] for c in GIT if c in por]
-    # Ignorar e versionar perguntados juntos viram a pergunta do ambiente (os destinos por grupo); só a trava
-    # e o que veio por flag seguem como eram. O item destinos (instalador/item_destinos.py) traz a chave e o
-    # padrão; a resposta só entra quando a pessoa a deu, e o resolver a lê por ele.
+    # Ignorar e versionar juntos viram a pergunta do ambiente (os destinos por grupo); a trava e o que veio por
+    # flag seguem como eram. O item destinos traz a chave e o padrão, e a resposta só entra quando foi dada.
     ambiente = "ignorar" in por and "versionar" in por and "destinos" in por
     git_resto = [it for it in git if not (ambiente and it["chave"] in ("ignorar", "versionar"))]
     voltar_antes = bool(itens[0].get("voltar_antes"))
@@ -501,6 +498,8 @@ def _tela(itens, entrada, saida):
 
     def sequencia():
         passos = ["entrada"] if com_entrada else []
+        if escolha == "equipe":
+            return passos + ["equipe"]
         if escolha != "recomendado":
             passos += (["modulos"] if mods is not None else []) + (["claude"] if claude else [])
             passos += ["opencode:%d" % n for n in range(len(opencode))]
@@ -521,6 +520,8 @@ def _tela(itens, entrada, saida):
                     respostas.update(rec)
                     for it in itens:
                         _adiar(it, False)
+            elif passo == "equipe":
+                mods["equipe"](entrada, saida)  # não devolve: termina a instalação, ou pede a volta
             elif passo == "modulos":
                 item = dict(mods, padrao=atual("modulos"), _pode_voltar=pode)
                 respostas["modulos"] = _interativa(item, entrada, saida) or []

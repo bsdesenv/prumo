@@ -14,6 +14,7 @@ O que o enviar (T-2306) usa, de dentro do processo:
   commits_da_faixa(gitdir, base, topo), arquivos_do_commit(gitdir, sha)
   arquivos_do_indice(gitdir, worktree, indice=None)
   host_da_url(url)                             -> o host normalizado, sem usuário, senha, porta nem caminho
+  endereco_para_equipe(url)                    -> o endereço sem usuário, senha nem token
   mascara(valor)                               -> os 4 primeiros caracteres e ***
 
 Linha de comando, usada pelos ganchos (saída 0 passa; 1 recusa, com o motivo na saída; 2 é uso):
@@ -114,6 +115,24 @@ _HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 
 _OPCOES_DIFF = ("--no-color", "--no-ext-diff", "--no-textconv", "--no-renames",
                 "--src-prefix=a/", "--dst-prefix=b/")
+
+
+def endereco_para_equipe(url):
+    """O endereço do servidor como se passa a outra pessoa: sem usuário, senha nem token. Só o usuário git do
+    ssh fica: é a conta de serviço do servidor, não de alguém, e sem ele o endereço não abre."""
+    u = url.strip()
+    if u.lower().startswith("file://"):
+        return u
+    if "://" in u:
+        esquema, resto = u.split("://", 1)
+        usuario, arroba, resto = resto.rpartition("@")
+        if esquema.lower() in ("http", "https"):
+            resto = re.split(r"[?#]", resto, maxsplit=1)[0]
+        elif arroba and usuario.split(":")[0] == "git":
+            resto = "git@" + resto
+        return f"{esquema}://{resto}"
+    scp = None if u.startswith(("/", ".", "~")) else re.match(r"([^@/\s]+)@([^/\s:]+:.*)$", u)
+    return scp.group(2) if scp and scp.group(1) != "git" else u
 
 
 def mascara(valor):

@@ -27,13 +27,16 @@ PREVIA = {
                "Para a equipe usar também, o assistente ajuda a ligá-lo ao GitHub, GitLab ou outro servidor."],
     PERSONALIZADO: ["Você escolhe, parte por parte, o que vai com o projeto e o que fica aqui."],
 }
+# Na opção do repositório à parte, quando a tela anterior oferece o da equipe: sem isto nasce um segundo.
+JA_CRIADO = 'Se alguém da equipe já criou um, volte e escolha "Usar o ambiente da equipe".'
 DICA = {"junto": "um repositório só", "spec": "recomendado", "maquina": "nada vai ao git",
         "aparte": "o ambiente tem o próprio git, separado do código"}
 
 
-def item(padrao=None):
+def item(padrao=None, equipe=False):
     """O item destinos. padrao são os destinos já dados ({grupo: destino}: o gravado no --reconfigurar, ou
-    o que a pessoa deu antes de voltar), ou None. Com consentimento: sem resposta, fica para decidir depois."""
+    o que a pessoa deu antes de voltar), ou None. equipe: a entrada oferece o ambiente da equipe, e a opção do
+    repositório à parte avisa. Com consentimento: sem resposta, fica para decidir depois."""
     return {"chave": CHAVE, "titulo": TITULO, "ajuda": list(AJUDA), "tipo": "destinos",
-            "opcoes": list(D.ATALHOS) + [PERSONALIZADO], "padrao": padrao, "consentimento": True,
+            "opcoes": list(D.ATALHOS) + [PERSONALIZADO], "padrao": padrao, "consentimento": True, "equipe": equipe,
             "rotulos": dict(D.ROTULOS, **{PERSONALIZADO: "Personalizado"}), "dicas": dict(DICA)}

@@ -7,6 +7,7 @@ passagem para o agente. O texto que ele mostra mora em instalador/tela/instalaca
 é do instalador/ui.py: cor só em TTY, fora dele a mesma árvore sem ANSI — a saída de máquina segue legível.
 """
 
+import functools
 import importlib.util
 import json
 import os
@@ -23,7 +24,7 @@ from instalador.borda.fonte import ler_manifesto  # noqa: E402
 from instalador.borda.projeto import aviso_opencode_2, opencode_2, sinais  # noqa: E402
 from instalador.nucleo.caminhos import caminho_mem  # noqa: E402
 # O texto que a instalação mostra mora na tela.
-from instalador.tela import abrir  # noqa: E402
+from instalador.tela import abrir, equipe  # noqa: E402
 from instalador.tela.fim import aplicadas_do_kit, frase, imprimir_fim  # noqa: E402
 from instalador.tela.instalacao import (  # noqa: E402
     NOMES_AGENTE, arquivos_agrupados, contador_copias, falha, imprimir_falha, imprimir_plano,
@@ -516,6 +517,19 @@ def _ler_flags(a, catalogo):
     return {"runtimes": runtimes, "opcionais": opcionais, "modelos": modelos_flag}
 
 
+def _da_equipe(a, proj, kit, manifesto, oferece):
+    """A entrada "Usar o ambiente da equipe": None quando não se oferece (sem pergunta no terminal, ou o projeto já
+    tem o prumo); senão, o que a roda, com o que o fim lê do projeto depois de o ambiente chegar."""
+    if not oferece or a.pelo_atualizar or os.path.exists(respostas.kit_json_path(proj)):
+        return None
+
+    def conferir():
+        ctx = montar_ctx(kit, proj, manifesto, respostas.resolver(proj, manifesto, {}))
+        return _conferir_de_novo(ctx, [], modulos_do_motor(), [])
+
+    return functools.partial(equipe.entrar, kit, proj, conferir)
+
+
 def _ler_destinos(a, proj):
     """O --ambiente e o --destino como destinos por grupo, sobre o git.destinos gravado quando só veio
     --destino; None quando nenhum veio. Devolve o código de saída quando a flag não vale: par mal formado,
@@ -580,9 +594,9 @@ def _abrir_a_saida(a, proj):
     return tela, tty, interativo
 
 
-def _montar_args(a, etapas, flags, tela_interativa):
+def _montar_args(a, etapas, flags, tela_interativa, da_equipe=None):
     """O que o resolver recebe: as flags já conferidas e as de escolha, como vieram."""
-    return {"etapas": etapas, "runtimes": flags["runtimes"], "opcionais": flags["opcionais"],
+    return {"equipe": da_equipe, "etapas": etapas, "runtimes": flags["runtimes"], "opcionais": flags["opcionais"],
             "ignorar": a.ignorar, "versionar": a.versionar, "destinos": flags["destinos"],
             "trava": None if a.trava is None else a.trava == "sim",
             "anterior": a.anterior, "reconfigurar": a.reconfigurar, "modelos": flags["modelos"],
@@ -602,6 +616,8 @@ def _perguntar_e_planejar(a, args, etapas, manifesto, proj, kit, tty, interativo
         except KeyboardInterrupt:  # Esc ou Ctrl-C nas perguntas: nada foi escrito, e a pessoa fica sabendo
             cancelada()
             return 130
+        except equipe.Encerrar as encerrada:  # o ambiente da equipe tem o próprio fim
+            return encerrada.codigo
         r_plano = _resolver_e_planejar(r, a, etapas, kit, proj, manifesto, tty, interativo, avisou, tela)
         if isinstance(r_plano, int):
             return r_plano
@@ -680,7 +696,8 @@ def main(argv=None):
         return flags["destinos"]
 
     tela, tty, interativo = _abrir_a_saida(a, proj)
-    args = _montar_args(a, etapas, flags, tela and interativo)
+    args = _montar_args(a, etapas, flags, tela and interativo,
+                        _da_equipe(a, proj, kit, manifesto, tela and interativo))
     plano = _perguntar_e_planejar(a, args, etapas, manifesto, proj, kit, tty, interativo, tela)
     if isinstance(plano, int):
         return plano
@@ -701,8 +718,11 @@ def _resolver_e_planejar(r, a, etapas, kit, proj, manifesto, tty, interativo, av
         motivo = ("o --recomendado não achou agente no projeto nem nesta máquina" if a.recomendado
                   else "o --simular não pergunta" if a.simular and tty
                   else "sem terminal para perguntar")
+        da_equipe = "" if os.path.exists(respostas.kit_json_path(proj)) else (
+            ". Para usar o ambiente que a equipe já guardou num repositório à parte, rode "
+            + problemas.comando(problemas.NPX + " ambiente clonar <url>"))
         return falha(motivo + ", e a etapa maquina precisa dos runtimes: "
-                     "passe --runtimes claude, opencode ou os dois", 2, "sem-terminal")
+                     "passe --runtimes claude, opencode ou os dois" + da_equipe, 2, "sem-terminal")
 
     try:
         motor = modulos_do_motor()

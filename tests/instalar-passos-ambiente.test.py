@@ -76,7 +76,9 @@ conferir("a letra a não tem comando e não tem sub", letras[0]["comando"] is No
 conferir("b, c e d trazem o comando com o NPX da versão",
          letras[1]["comando"] == NPX + " ambiente remoto <URL>"
          and letras[2]["comando"] == NPX + " ambiente enviar"
-         and letras[3]["comando"] == NPX + " ambiente clonar <URL>")
+         and letras[3]["comando"] == NPX + " instalar")
+conferir("d manda rodar o instalar e escolher o ambiente da equipe",
+         'escolha "Usar o ambiente da equipe"' in letras[3]["titulo"] and "endereço" in letras[3]["titulo"])
 a = letras[0]["titulo"]
 conferir("a diz privado, vazio, sem README, sem .gitignore e sem licença",
          all(t in a for t in ("privado", "vazio", "sem README", "sem .gitignore", "sem licença")))
@@ -99,8 +101,8 @@ com_host = P.passos_do_ambiente(D.ATALHOS["aparte"], NPX, HOST)
 conferir("com servidor: um item, com o host dito no título", len(com_host) == 1 and HOST in com_host[0]["titulo"])
 so_cd = com_host[0]["sub"]
 conferir("com servidor: só as letras c e d", [x["titulo"][:3] for x in so_cd] == ["c) ", "d) "])
-conferir("com servidor: c e d com os comandos enviar e clonar, com o NPX",
-         so_cd[0]["comando"] == NPX + " ambiente enviar" and so_cd[1]["comando"] == NPX + " ambiente clonar <URL>")
+conferir("com servidor: c e d com os comandos enviar e instalar, com o NPX",
+         so_cd[0]["comando"] == NPX + " ambiente enviar" and so_cd[1]["comando"] == NPX + " instalar")
 conferir("com servidor: nenhum comando remoto", not any("ambiente remoto" in (x["comando"] or "") for x in so_cd))
 
 # --- como_criar_o_repositorio -------------------------------------------------------------------
@@ -110,7 +112,7 @@ conferir("como_criar: começa pelas linhas da letra a",
 conferir("como_criar: as letras b, c e d na ordem, cada uma com o seu comando",
          [x[:3] for x in linhas if re.match(r"^[bcd]\) ", x)] == ["b) ", "c) ", "d) "]
          and [x.strip() for x in linhas if x.startswith("   ")] == [
-             NPX + " ambiente remoto <URL>", NPX + " ambiente enviar", NPX + " ambiente clonar <URL>"])
+             NPX + " ambiente remoto <URL>", NPX + " ambiente enviar", NPX + " instalar"])
 conferir("como_criar: o NPX é o que foi passado, sem outra versão",
          "9.9.9" in linhas[-1] and not any("@bsdesenv/prumo@" in x and "9.9.9" not in x for x in linhas))
 

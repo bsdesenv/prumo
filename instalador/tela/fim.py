@@ -18,6 +18,7 @@ AGENTE_TITULO = "O agente termina lendo o seu projeto:"
 LISTA_INTEIRA = "A lista inteira, sem escrever nada:"
 NADA_FALTA = "Não falta nada para você: o resto é do agente."
 FALTA_VOCE = "Falta você"
+NA_EQUIPE = "Ambiente da equipe no projeto"
 RECOMENDADO = "Para responder tudo com o padrão, rode de novo com --recomendado:"
 # Os passos que existem porque o dev não respondeu à pergunta: o --recomendado os responde.
 SEM_RESPOSTA = (passos.T_ONDE_FICA, passos.T_LIGAR_TRAVA)
@@ -90,6 +91,8 @@ def aplicadas_do_kit(atualizar):
 def feito(resultado, segundos, tela):
     """A linha do que foi feito. O tempo só no terminal. Num projeto que já tinha o kit, as peças antigas foram
     trocadas, e a promessa que vale é a do que a pessoa editou."""
+    if resultado.get("equipe"):  # o ambiente veio do repositório da equipe: nada foi gerado aqui
+        return ui.passo_feito(NA_EQUIPE) if tela else NA_EQUIPE
     do_kit = resultado.get("atualizar") or {}
     escritos = (sum(1 for t in resultado["feito"] if t.split(" ", 1)[0] in ("copia", "kit.json:"))
                 + aplicadas_do_kit(do_kit))
