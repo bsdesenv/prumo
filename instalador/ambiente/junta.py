@@ -5,6 +5,7 @@ arquivo por arquivo e por troca. Antes do primeiro arquivo, prumo/juncao grava d
 o que era da pessoa já está num commit, e o que parou no meio o comando seguinte termina ou desfaz.
 """
 
+import hashlib
 import json
 import os
 import subprocess
@@ -25,12 +26,11 @@ SUA, DO_SERVIDOR = "a sua versão", "a versão do servidor"
 MARCA_INICIO, MARCA_MEIO, MARCA_FIM = "<<<<<<< " + SUA, "=======", ">>>>>>> " + DO_SERVIDOR
 NENHUM = "0" * 40
 REGULARES = ("100644", "100755")
+LINK = "120000"
 NOMES_PROIBIDOS = ("", ".", "..", ".git", "git~1")
 SUFIXO_TMP = ".prumo-tmp"
 # As pastas do que um programa lê: ali nem o .md e o .txt levam marca, que o estragaria.
 PASTAS_DE_PROGRAMA = {"agents", "agent", "commands", "command", "skills", "skill", "hooks", "fixtures"}
-# No cálculo, nenhum atributo do ambiente vale: nem driver de junção, nem filtro, nem troca de fim de linha.
-ATRIBUTOS = "* -text -ident !eol !filter !merge !working-tree-encoding !conflict-marker-size\n"
 
 
 class ErroJuncao(S.ErroSobreposto):
@@ -80,26 +80,51 @@ def _legivel(caminho):
     return "".join(x if x.isprintable() else repr(x)[1:-1] for x in texto)
 
 
-def conferir_chegada(gitdir, projeto, antes, depois):
-    """Do servidor só entra arquivo comum, dentro do que o ambiente pode ter: ele não põe código no projeto."""
-    chegam = [(modo, c) for _, modo, _, _, c in diferencas(gitdir, projeto, antes, depois) if modo != "000000"]
-    ruins = {c for modo, c in chegam if modo not in REGULARES or _passa_por_link(projeto, c)
+def conferir_chegada(gitdir, projeto, antes, depois, tambem=()):
+    """Do servidor só entra arquivo comum, ou link para um deles, dentro do que o ambiente pode ter: ele não põe código
+    no projeto. `tambem` são as linhas de prumo/caminhos da lista que está chegando. Devolve os avisos: o link cujo
+    alvo não existe mais entra, e é dito."""
+    chegam = [(modo, sha, c) for _, modo, _, sha, c in diferencas(gitdir, projeto, antes, depois) if modo != "000000"]
+    todos = _arvore(gitdir, projeto, depois)
+    arquivos = {c for c, (modo, _) in todos.items() if modo in REGULARES}
+    permitidos = [n for n in tambem if not n.startswith("!")]
+    negados = [n[1:] for n in tambem if n.startswith("!")]
+    avisos = []
+
+    def fora(caminhos):
+        return [c for c in V.caminhos_fora(gitdir, caminhos) if not V.permitido(c, permitidos, negados)]
+
+    def ruim(modo, sha, c):
+        if modo != LINK:
+            return modo not in REGULARES
+        destino = S.destino_do_link(c, os.fsdecode(_git(gitdir, projeto, "cat-file", "blob", sha)))
+        if destino is None or fora([destino]):
+            return True
+        if destino in arquivos:
+            return False
+        if destino in todos or any(n.startswith(destino + "/") for n in todos):  # outro link, ou uma pasta
+            return True
+        avisos.append(S.aviso_de_link(c, destino))
+        return False
+
+    ruins = {c for modo, sha, c in chegam if ruim(modo, sha, c) or _passa_por_link(projeto, c)
              or any(parte.lower() in NOMES_PROIBIDOS for parte in c.split("/"))}
-    ruins.update(V.caminhos_fora(gitdir, [c for _, c in chegam]))
-    tortos = [c for _, c in chegam if any("\udc80" <= x <= "\udcff" for x in c)]  # o byte que não é UTF-8
+    ruins.update(fora([c for _, _, c in chegam]))
+    tortos = [c for _, _, c in chegam if any("\udc80" <= x <= "\udcff" for x in c)]  # o byte que não é UTF-8
     if tortos:
         raise ErroJuncao("o servidor traz arquivo com nome que não é UTF-8, e não mexi em nada. Quem o enviou dá "
                          "outro nome:\n" + "\n".join("  " + _legivel(c) for c in sorted(tortos)))
     if ruins:
-        raise ErroJuncao("o servidor traz arquivo que o ambiente não pode ter (fora da lista dele, ou um link):\n"
+        raise ErroJuncao("o servidor traz arquivo que o ambiente não pode ter (fora da lista dele, ou um link para fora dele):\n"
                          + "\n".join("  " + _legivel(c) for c in sorted(ruins)))
+    return avisos
 
 
 def _commit(gitdir, projeto, arvore, pais):
-    """O commit de dois pais, com a ponte, no nome da pessoa: o único passo que lê a configuração dela. O commit-tree
+    """O commit dos pais dados, com a ponte, no nome da pessoa: o único passo que lê a configuração dela. O commit-tree
     não assina nem roda gancho."""
     linhas = ["ambiente: juntar", "", *(f"{chave}: {valor}" for chave, valor in Ponte.trailers(projeto).items())]
-    return _sha(_git(gitdir, projeto, "commit-tree", arvore, "-p", pais[0], "-p", pais[1],
+    return _sha(_git(gitdir, projeto, "commit-tree", arvore, *(x for p in pais if p for x in ("-p", p)),
                      entrada=("\n".join(linhas) + "\n").encode("utf-8"),
                      env={k: v for k, v in os.environ.items() if k not in VARIAVEIS_DO_PROJETO}))
 
@@ -150,7 +175,7 @@ def calcular(gitdir, projeto, nosso, deles):
         subprocess.run(["git", "init", "-q", "--bare", repo], env=env, capture_output=True, check=True)
         os.makedirs(os.path.join(repo, "info"), exist_ok=True)
         with open(os.path.join(repo, "info", "attributes"), "w", encoding="ascii") as f:
-            f.write(ATRIBUTOS)
+            f.write(S.ATRIBUTOS)
         env.update({"GIT_OBJECT_DIRECTORY": os.path.join(gitdir, "objects"), "GITHEAD_" + nosso: SUA,
                     "GITHEAD_" + deles: DO_SERVIDOR})
 
@@ -171,14 +196,16 @@ def calcular(gitdir, projeto, nosso, deles):
         chocam = (nomes - set(meus) - set(dele)) | {c for c in conflitos if any(n.startswith(c + "/") for n in nomes)}
         if chocam:
             raise ErroJuncao("o mesmo nome é arquivo num lado e pasta no outro: "
-                             + ", ".join(_legivel(n) for n in sorted(chocam)))
+                             + ", ".join(_legivel(n) for n in sorted(chocam))
+                             + f". Nada mudou no projeto. Dê outro nome ao seu, rode `{P.AMBIENTE} salvar` e depois "
+                             f"`{P.AMBIENTE} receber`.")
         marcados, inteiros, avisos, escolhas = [], [], [], []
         for caminho in sorted(conflitos):
             # a versão que fica sai do commit, nunca do disco: ali o nome que só muda maiúscula pode ser outro
             modo, sha = meus.get(caminho) or dele[caminho]
             if caminho not in meus or caminho not in dele:
                 avisos.append(f"{caminho}: um lado apagou e o outro mudou; ficou a versão mudada.")
-            elif _para_gente(caminho) and _marcado(os.path.join(arvore, caminho)):
+            elif modo != LINK and _para_gente(caminho) and _marcado(os.path.join(arvore, caminho)):
                 sha = _sha(git("hash-object", "-w", "--no-filters", "--", caminho))
                 marcados.append(caminho)
             else:
@@ -206,7 +233,7 @@ def no_caminho(projeto, difs):
         return (os.lstat(destino).st_dev, os.lstat(destino).st_ino) in saem
 
     achados = set()
-    for modo_antes, _, _, _, caminho in difs:
+    for modo_antes, modo, _, sha, caminho in difs:
         if modo_antes != "000000":
             continue
         partes = caminho.split("/")
@@ -215,18 +242,27 @@ def no_caminho(projeto, difs):
             destino = os.path.join(projeto, parte)
             if n < len(partes) and os.path.isdir(destino):
                 continue
-            if os.path.lexists(destino) and not some(destino):
+            if os.path.lexists(destino) and not some(destino) and not (parte == caminho
+                                                                     and _tem(projeto, caminho, sha, modo)):
                 achados.add(parte)
             break
     return sorted(achados)
 
 
-def _tem(gitdir, projeto, caminho, sha):
-    """O arquivo do projeto é o desta versão, byte a byte (NENHUM: não há arquivo ali; pasta não conta)."""
+def _tem(projeto, caminho, sha, modo):
+    """O que há no projeto é o desta versão, byte a byte (NENHUM: não há arquivo ali; pasta não conta)."""
     destino = os.path.join(projeto, caminho)
     if sha == NENHUM:
         return not os.path.lexists(destino) or (os.path.isdir(destino) and not os.path.islink(destino))
-    return os.path.isfile(destino) and _sha(_git(gitdir, projeto, "hash-object", "--no-filters", "--", caminho)) == sha
+    if os.path.islink(destino) != (modo == LINK) or not (modo == LINK or os.path.isfile(destino)):
+        return False
+    if modo == LINK:
+        dados = os.fsencode(os.readlink(destino))
+    else:
+        with open(destino, "rb") as f:
+            dados = f.read()
+    resumo = hashlib.sha1 if len(sha) == len(NENHUM) else hashlib.sha256
+    return resumo(b"blob %d\0" % len(dados) + dados).hexdigest() == sha
 
 
 def _cabe(projeto, caminho):
@@ -244,15 +280,21 @@ def _tirar_vazias(pasta):
             os.rmdir(raiz)
 
 
-def _gravar(destino, dados, modo=0o666, novo=False):
+def _gravar(destino, dados, modo=0o666, novo=False, link=False):
     """Por troca: o arquivo fica inteiro numa versão ou na outra, mesmo com o processo morto no meio. Com `novo`,
     nada que já esteja no destino é pisado."""
     os.makedirs(os.path.dirname(destino), exist_ok=True)
     tmp = destino + SUFIXO_TMP
     if os.path.lexists(tmp):
         os.remove(tmp)
-    with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, modo), "wb") as f:
-        f.write(dados)
+    if link and novo:
+        os.symlink(os.fsdecode(dados), destino)  # falha se o destino existe
+        return
+    if link:
+        os.symlink(os.fsdecode(dados), tmp)
+    else:
+        with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, modo), "wb") as f:
+            f.write(dados)
     if novo:
         try:
             os.link(tmp, destino)  # falha se o destino existe
@@ -276,31 +318,35 @@ def _apagar(projeto, destino):
         pai = os.path.dirname(pai)
 
 
-def _levar(gitdir, projeto, antes, depois, retomando=False, por_cima=False):
-    """Leva o projeto e o índice de um commit ao outro, e o que já está como deve ficar não é tocado. Retomando, o
-    arquivo que já não é o de `antes` fica como está: a pessoa mexeu nele depois da interrupção, e esses são
-    devolvidos. Na volta (por_cima), o que ela escreveu já foi copiado."""
+def _levar(gitdir, projeto, antes, depois, guardar=None):
+    """Leva o projeto e o índice de um commit ao outro, e o que já está como deve ficar não é tocado. Antes de cada
+    troca o arquivo ainda tem de ser o de `antes`: o que já não é, alguém escreveu, fica como está e é devolvido, com
+    a versão que chegava. Com `guardar`, na volta, ele é copiado e então trocado."""
     indice, mexidos = [], []
     # apagar antes de escrever: a pasta de um lado pode ser o arquivo do outro
     for modo_antes, modo, sha_antes, sha, caminho in sorted(diferencas(gitdir, projeto, antes, depois),
                                                             key=lambda d: d[1] != "000000"):
         destino = os.path.join(projeto, caminho)
         indice.append(f"{modo if modo != '000000' else '0'} {sha}\t".encode("ascii") + os.fsencode(caminho) + b"\0")
-        if sha != sha_antes and _tem(gitdir, projeto, caminho, sha):
+        if sha != sha_antes and _tem(projeto, caminho, sha, modo):
             continue
         if modo != "000000":
             _tirar_vazias(destino)
+        dados = _git(gitdir, projeto, "cat-file", "blob", sha) if modo != "000000" else None
         cabe = modo == "000000" or _cabe(projeto, caminho)
-        if retomando and not (cabe and _tem(gitdir, projeto, caminho, sha_antes)):
-            mexidos.append(caminho)
-            continue
+        if not (cabe and _tem(projeto, caminho, sha_antes, modo_antes)):
+            if not guardar:
+                mexidos.append((caminho, dados))
+                continue
+            if os.path.isfile(destino):
+                guardar(caminho)
         if not cabe:
             raise ErroJuncao(f"há coisa sua no lugar de {_legivel(caminho)}: tire de lá e rode de novo")
         if modo == "000000":
             _apagar(projeto, destino)
         else:
-            _gravar(destino, _git(gitdir, projeto, "cat-file", "blob", sha), 0o777 if modo == "100755" else 0o666,
-                    modo_antes == "000000" and not por_cima)
+            _gravar(destino, dados, 0o777 if modo == "100755" else 0o666, modo_antes == "000000" and not guardar,
+                    modo == LINK)
     _git(gitdir, projeto, "update-index", "-z", "--index-info", entrada=b"".join(indice))
     _git(gitdir, projeto, "update-index", "-q", "--refresh", aceita=(0, 1))
     return mexidos
@@ -324,23 +370,37 @@ def _esquecer(gitdir, projeto):
     _git(gitdir, projeto, "update-ref", "-d", REF_JUNCAO)
 
 
-def _aplicar(gitdir, projeto, estado, retomando=False):
-    """Leva os arquivos. Sem arquivo para a pessoa olhar, o ramo anda; com algum, a anotação fica."""
-    mexidos = _levar(gitdir, projeto, estado["nosso"], estado["junta"], retomando)
-    if not (estado["marcados"] or estado["inteiros"]):
+def _aplicar(gitdir, projeto, estado):
+    """Leva os arquivos. Sem arquivo para a pessoa olhar, o ramo anda; com algum, a anotação fica. Devolve o estado."""
+    mexidos = _levar(gitdir, projeto, estado["nosso"], estado["junta"])
+    for caminho, dados in mexidos:
+        copia = "" if dados is None else _copia(gitdir, estado["deles"], caminho)
+        if copia:
+            _gravar(copia, dados)
+        estado["mexidos"][caminho] = copia
+    if estado["marcados"] or estado["inteiros"] or estado["mexidos"]:
+        _anotar(gitdir, estado)
+    else:
         _git(gitdir, projeto, "update-ref", REF_MAIN, estado["junta"], estado["nosso"] or "")
         _esquecer(gitdir, projeto)
-    return mexidos
+    return estado
 
 
-def comecar(gitdir, projeto, nosso, deles, junta, marcados=(), inteiros=()):
+def _head(gitdir, projeto):
+    return _git(gitdir, projeto, "rev-parse", "--verify", "-q", "HEAD", aceita=(0, 1)).decode("ascii").strip()
+
+
+def comecar(gitdir, projeto, nosso, deles, junta, marcados=(), inteiros=(), avisos=()):
     """Anota a chegada e a leva ao projeto. No avanço simples, `junta` é o próprio commit do servidor. Sem arquivo
-    para a pessoa olhar, o ramo já anda; com algum, quem chamou a explica."""
+    para a pessoa olhar, o ramo já anda; com algum, devolve True, e quem chamou a explica."""
+    if _head(gitdir, projeto) != (nosso or ""):
+        raise ErroJuncao("o ambiente mudou enquanto eu calculava o que chegava, e não mexi em nada. Rode de novo.")
     estado = {"nosso": nosso, "deles": deles, "junta": junta, "marcados": list(marcados),
-              "inteiros": list(inteiros), "aplicada": False}
+              "inteiros": list(inteiros), "avisos": list(avisos), "mexidos": {}, "aplicada": False}
     _git(gitdir, projeto, "update-ref", REF_JUNCAO, junta)
     _anotar(gitdir, estado)
-    _aplicar(gitdir, projeto, estado)
+    estado = _aplicar(gitdir, projeto, estado)
+    return bool(estado["marcados"] or estado["inteiros"] or estado["mexidos"])
 
 
 def pendente(gitdir, projeto):
@@ -348,8 +408,7 @@ def pendente(gitdir, projeto):
     estado = ler(gitdir)
     if not estado:
         return None, False
-    head = _git(gitdir, projeto, "rev-parse", "--verify", "-q", "HEAD", aceita=(0, 1)).decode("ascii").strip()
-    if head != (estado["nosso"] or ""):  # o ramo já andou: terminou antes de a anotação sair
+    if _head(gitdir, projeto) != (estado["nosso"] or ""):  # o ramo já andou: terminou antes de a anotação sair
         _esquecer(gitdir, projeto)
         return None, False
     if estado.get("desistindo"):
@@ -359,16 +418,14 @@ def pendente(gitdir, projeto):
         return None, bool(guardados)
     if estado["aplicada"]:
         return estado, False
-    mexidos = _aplicar(gitdir, projeto, estado, retomando=True)
+    estado = _aplicar(gitdir, projeto, estado)
     print("Terminei o que tinha parado no meio.")
-    for caminho in mexidos:
-        print(f"{caminho}: ficou como você deixou depois da parada, e a versão que chegava está no histórico.")
-    if estado["marcados"] or estado["inteiros"]:
+    for aviso in estado["avisos"]:
+        print(aviso)
+    if estado["marcados"] or estado["inteiros"] or estado["mexidos"]:
         explicar(gitdir, estado)
         return ler(gitdir), True
-    if mexidos:
-        print("Confira antes de salvar.")
-    return None, bool(mexidos)
+    return None, False
 
 
 def marcas(gitdir, projeto, estado):
@@ -393,6 +450,9 @@ def marcas(gitdir, projeto, estado):
 def _ficaram_inteiros(gitdir, estado):
     linhas = [f"{c}: mudou nos dois lados; ficou a sua versão; a do servidor está em "
               f"{_copia(gitdir, estado['deles'], c)}" for c in estado["inteiros"]]
+    linhas += [f"{_legivel(c)}: mudou enquanto o que chegava era gravado; ficou como você deixou; "
+               + (f"a versão que chegava está em {copia}" if copia else "no servidor ele foi apagado")
+               for c, copia in estado["mexidos"].items()]
     return linhas + ["Se quiser algo de lá, traga para o arquivo."] if linhas else []
 
 
@@ -419,11 +479,12 @@ def o_que_falta(gitdir, projeto, estado):
     if not estado["aplicada"]:
         return [f"Ela parou no meio: rode `{P.AMBIENTE} receber` para terminar."]
     sobras = marcas(gitdir, projeto, estado)
-    linhas = ["Ainda há marca da junção em:", *("  " + s for s in sobras)] if sobras else []
+    linhas = list(estado["avisos"])
+    linhas += ["Ainda há marca da junção em:", *("  " + s for s in sobras)] if sobras else []
     linhas += _ficaram_inteiros(gitdir, estado)
     if sobras:
         linhas.append(f"Deixe o que vale, apague as marcas e rode `{P.AMBIENTE} salvar`.")
-    elif estado["inteiros"]:
+    elif estado["inteiros"] or estado["mexidos"]:
         linhas.append(f"Para terminar a junção, rode `{P.AMBIENTE} salvar`.")
     else:
         linhas.append(f"As marcas já saíram: rode `{P.AMBIENTE} salvar` para terminar a junção.")
@@ -441,21 +502,31 @@ def concluir(gitdir, projeto, estado):
 def desistir(gitdir, projeto, estado):
     """Volta ao commit de antes o que a chegada mudaria. O que a pessoa escreveu depois é copiado antes para uma pasta
     nova em prumo/desistido, e nada ali é gravado por cima. Devolve as cópias, também as de uma tentativa parada."""
-    guardados = list(estado.get("guardados", []))
-    meus = [c for _, _, antes, depois, c in diferencas(gitdir, projeto, estado["nosso"], estado["junta"])
-            if os.path.isfile(os.path.join(projeto, c))
-            and not any(_tem(gitdir, projeto, c, x) for x in (antes, depois))]
-    if meus:
-        raiz = os.path.join(gitdir, PASTA_DESISTIDO)
-        os.makedirs(raiz, exist_ok=True)
-        pasta = tempfile.mkdtemp(prefix=estado["junta"][:12] + "-", dir=raiz)
-        for caminho in meus:
-            with open(os.path.join(projeto, caminho), "rb") as f:
-                _gravar(os.path.join(pasta, caminho), f.read())
-            guardados.append(os.path.join(pasta, caminho))
+    guardados, pasta, feitos = list(estado.get("guardados", [])), [""], {}
     # parado no meio, o comando seguinte termina de desistir, e ainda diz o que foi copiado
-    _anotar(gitdir, dict(estado, desistindo=True, guardados=guardados))
-    _levar(gitdir, projeto, estado["junta"], estado["nosso"], por_cima=True)
+    anotado = dict(estado, desistindo=True, guardados=guardados)
+
+    def guardar(caminho):
+        with open(os.path.join(projeto, caminho), "rb") as f:
+            dados = f.read()
+        if feitos.get(caminho) == dados:
+            return
+        if not pasta[0] or os.path.lexists(os.path.join(pasta[0], caminho)):
+            raiz = os.path.join(gitdir, PASTA_DESISTIDO)
+            os.makedirs(raiz, exist_ok=True)
+            pasta[0] = tempfile.mkdtemp(prefix=estado["junta"][:12] + "-", dir=raiz)
+        _gravar(os.path.join(pasta[0], caminho), dados)
+        feitos[caminho] = dados
+        guardados.append(os.path.join(pasta[0], caminho))
+        _anotar(gitdir, anotado)
+
+    # tudo o que já mudou é copiado antes do primeiro arquivo, e o que mudar depois, antes da troca dele
+    for modo_a, modo_d, antes, depois, c in diferencas(gitdir, projeto, estado["nosso"], estado["junta"]):
+        if os.path.isfile(os.path.join(projeto, c)) and not (_tem(projeto, c, antes, modo_a)
+                                                            or _tem(projeto, c, depois, modo_d)):
+            guardar(c)
+    _anotar(gitdir, anotado)
+    _levar(gitdir, projeto, estado["junta"], estado["nosso"], guardar)
     _esquecer(gitdir, projeto)
     return guardados
 

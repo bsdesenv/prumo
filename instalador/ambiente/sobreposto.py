@@ -12,10 +12,12 @@ regravar copia os ganchos e a varredura do pacote para o git-dir, com +x.
 
 import json
 import os
+import posixpath
 import stat
 import subprocess
 
 from instalador import destinos as D
+from instalador import problemas as P
 from instalador.ambiente.contrato import ContratoAmbiente, VARIAVEIS_DO_PROJETO
 
 C = ContratoAmbiente
@@ -29,6 +31,13 @@ CHAVE_RESUMO = "resumo"
 MODO_EXECUTAVEL = 0o755
 MODO_TEXTO = 0o644
 SAIDA_SEM_CHAVE = 5  # git config --unset de uma chave que não existe
+# Acima de todo .gitattributes (o da raiz do projeto também vale para o ambiente): disco e histórico têm os mesmos bytes.
+ATRIBUTOS = "* -text -ident !eol !filter !merge !working-tree-encoding !conflict-marker-size\n"
+ARQ_REFEITO = "prumo/historico-refeito"
+HISTORICO_REFEITO = (
+    "o histórico do servidor foi refeito por fora. Não juntei, para não trazer de volta o que alguém tirou; fale com "
+    "quem cuida do servidor. Nada mudou no projeto. Se o time combinou ficar com o que está no servidor, siga "
+    "\"Servidor com o histórico refeito\" em https://github.com/bsdesenv/prumo/blob/main/docs/DOCUMENTACAO.md")
 
 
 class ErroSobreposto(ValueError):
@@ -124,6 +133,41 @@ def _gitdir_para(projeto, real):
     return os.path.join(C.BASE, C.nome_do_sobreposto(projeto))
 
 
+def garantir_bytes(gitdir, projeto):
+    """O ambiente guarda cada arquivo byte a byte: nem fim de linha, nem filtro, de ninguém."""
+    caminho = os.path.join(gitdir, "info", "attributes")
+    dados = ATRIBUTOS.encode("ascii")
+    if os.path.isfile(caminho):
+        with open(caminho, "rb") as f:
+            if f.read() == dados:
+                return
+    # o índice diria "igual" pela hora e pelo tamanho: refeito do último commit, compara os bytes
+    if C.git_sobreposto(gitdir, projeto, "diff-index", "--cached", "--quiet", "HEAD").returncode == 0:
+        C.git_sobreposto(gitdir, projeto, "read-tree", "HEAD")
+    _escrever(caminho, dados, MODO_TEXTO)
+
+
+def destino_do_link(caminho, alvo):
+    """Onde o link cai dentro do projeto, ou None: alvo absoluto, que sai dele, ou com ".." depois de um nome, que o
+    sistema resolveria por onde o nome levar."""
+    partes = alvo.split("/")
+    while partes and partes[0] in ("..", "."):
+        partes = partes[1:]
+    destino = posixpath.normpath(posixpath.join(posixpath.dirname(caminho), alvo))
+    fora = not alvo or alvo.startswith("/") or ".." in partes or destino == ".." or destino.startswith("../")
+    return None if fora else destino
+
+
+def link_ruim(caminho, alvo, arquivos):
+    """Link só entra no ambiente se o alvo é relativo e cai num arquivo dele (`arquivos`, os comuns)."""
+    return destino_do_link(caminho, alvo) not in arquivos
+
+
+def aviso_de_link(caminho, destino):
+    return (f"{caminho} é um link para {destino}, que não existe mais. Aponte-o para o arquivo certo, ou apague-o, e "
+            f"rode `{P.AMBIENTE} salvar`.")
+
+
 def copiar_ganchos(gitdir):
     """Os dois ganchos e a varredura, do pacote para o git-dir."""
     for nome in GANCHOS_COPIADOS:
@@ -155,6 +199,7 @@ def criar(projeto, destinos, grupos=None):
         _iniciar(gitdir, real)
     _configurar(gitdir, real)
     regravar(gitdir, destinos, grupos)
+    garantir_bytes(gitdir, real)
     _conferir(_git_do_projeto(projeto, "config", "--local", C.CHAVE_AMBIENTE, gitdir), "a ligação não gravou")
     return gitdir
 
@@ -200,10 +245,10 @@ def _com_resumo(git, frase):
     return saida
 
 
-def gravar_resumo(projeto):
+def gravar_resumo(projeto, renomear=False):
     """Reescreve só git.resumo do kit.json, a partir do git.destinos e do remoto confirmado. Sem kit.json, sem
     git.destinos (o legado) ou com o resumo que já confere, não toca no arquivo: outro nome para o mesmo servidor não
-    regrava o que é de todos. Devolve True quando gravou."""
+    regrava o que é de todos, salvo com `renomear`, quando quem o trocou foi a pessoa. Devolve True quando gravou."""
     caminho = os.path.join(projeto, ARQ_KIT)
     if not os.path.isfile(caminho):
         return False
@@ -216,7 +261,7 @@ def gravar_resumo(projeto):
     if not isinstance(git, dict) or not isinstance(git.get(CHAVE_DESTINOS), dict):
         return False
     host = _host_confirmado(projeto)
-    if D.resumo_confere(git[CHAVE_DESTINOS], D.GRUPOS_PADRAO, host is not None, git.get(CHAVE_RESUMO)):
+    if not renomear and D.resumo_confere(git[CHAVE_DESTINOS], D.GRUPOS_PADRAO, host is not None, git.get(CHAVE_RESUMO)):
         return False
     frase = D.resumo(git[CHAVE_DESTINOS], D.GRUPOS_PADRAO, host)
     dados["git"] = _com_resumo(git, frase)

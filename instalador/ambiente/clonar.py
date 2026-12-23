@@ -26,6 +26,7 @@ from instalador import git as git_do_kit
 from instalador import respostas
 from instalador import ui
 from instalador.ambiente import sobreposto as S
+from instalador.ambiente import varredura as V
 from instalador.ambiente.contrato import ContratoAmbiente, VARIAVEIS_DO_PROJETO
 from instalador.ambiente.ponte import SHA_RE, Ponte
 from instalador.ambiente.varredura import host_da_url
@@ -40,8 +41,9 @@ LOTE = 200  # caminhos por checkout-index: a linha de comando não cresce com o 
 LISTADOS = 20
 
 
-class _Recusa(Exception):
-    """A recusa, com o código de saída e o motivo. Quem a levanta já sabe que nada fica pela metade."""
+class _Recusa(S.ErroSobreposto):
+    """A recusa, com o código de saída e o motivo. Quem a levanta já sabe que nada fica pela metade. É uma recusa do
+    sobreposto: quem usa as funções daqui fora do clonar a apanha como as outras."""
 
     def __init__(self, codigo, texto):
         super().__init__(texto)
@@ -61,6 +63,107 @@ def _env_limpo():
 def _git_do_projeto(projeto, *args):
     return subprocess.run(["git", "-C", projeto, *args], env=_env_limpo(), capture_output=True, text=True,
                           check=False)
+
+
+def ler_recebido(bruto):
+    """(destinos, trava, grupos) do texto de um kit.json que veio do servidor; _Recusa quando não é um ambiente."""
+    try:
+        dados = json.loads(bruto)
+    except ValueError:
+        dados = None
+    git = dados.get("git") if isinstance(dados, dict) else None
+    destinos = acoes_mod.destinos_validos(git.get("destinos")) if isinstance(git, dict) else None
+    if destinos is None:
+        raise _Recusa(C.SAIDA_RECUSADO, "o kit.json recebido não tem git.destinos válidos: não é um "
+                      "ambiente do prumo")
+    if D.APARTE not in destinos.values():
+        raise _Recusa(C.SAIDA_RECUSADO, "o kit.json recebido não tem nenhum grupo à parte: não é um "
+                      "ambiente do prumo")
+    trava = git.get("trava") if isinstance(git.get("trava"), bool) else None
+    manifesto = ler_manifesto(KIT) or {}
+    return destinos, trava, manifesto.get("grupos") or D.GRUPOS_PADRAO
+
+
+def lista_que_cresceu(gitdir, projeto, commit):
+    """(destinos, trava, grupos) quando o kit.json que chega põe no repositório à parte um caminho que aqui ainda não
+    vai; senão, None. Um grupo daqui não sai da lista."""
+    r = C.git_sobreposto(gitdir, projeto, "cat-file", "-p", f"{commit}:{ARQ_KIT_GIT}")
+    if r.returncode:
+        return None
+    try:
+        destinos, trava, grupos = ler_recebido(r.stdout)
+        with open(os.path.join(projeto, ARQ_KIT_GIT), encoding="utf-8") as f:
+            _, _, _ = locais = ler_recebido(f.read())
+        destinos = dict(destinos, **{g: D.APARTE for g, v in locais[0].items() if v == D.APARTE})
+        cresce = set(D.caminhos_aparte(destinos, grupos)) - set(_lista_daqui(gitdir))
+    except (_Recusa, OSError, ValueError):
+        return None  # sem uma lista que se leia, vale a daqui
+    return (destinos, trava, grupos) if cresce else None
+
+
+def _lista_daqui(gitdir):
+    """As linhas de prumo/caminhos."""
+    try:
+        with open(os.path.join(gitdir, C.ARQ_CAMINHOS), encoding="utf-8") as f:
+            return [x.strip() for x in f if x.strip()]
+    except OSError:
+        return []
+
+
+def completar_lista(gitdir, projeto, commit):
+    """A chegada que aumentou a lista e parou no meio: o que o kit.json daqui e o do commit já põem à parte, e ainda
+    não está na lista, passa a valer. O que só um deles diz é decisão que ainda não foi salva, ou já foi desfeita."""
+    r = C.git_sobreposto(gitdir, projeto, "cat-file", "-p", f"{commit}:{ARQ_KIT_GIT}")
+    try:
+        do_commit = ler_recebido(r.stdout)[0]
+        with open(os.path.join(projeto, ARQ_KIT_GIT), encoding="utf-8") as f:
+            destinos, trava, grupos = ler_recebido(f.read())
+    except (_Recusa, OSError, ValueError):
+        return
+    dos_dois = {g: D.APARTE if do_commit.get(g) == destinos.get(g) == D.APARTE else D.MAQUINA for g in grupos}
+    if set(D.caminhos_aparte(dos_dois, grupos)) - set(_lista_daqui(gitdir)):
+        aplicar_lista(gitdir, projeto, (destinos, trava, grupos))
+
+
+def aplicar_lista(gitdir, projeto, nova):
+    """A lista que cresceu passa a valer aqui: os caminhos do ambiente, o exclude e a trava do projeto. Diz o que
+    entrou, porque pode ser o que o assistente roda."""
+    if not nova:
+        return
+    destinos, trava, grupos = nova
+    antes = [n for n in _lista_daqui(gitdir) if not n.startswith("!")]
+    S.regravar(gitdir, destinos, grupos)
+    aplicar_no_projeto(projeto, destinos, trava, grupos, lambda texto: print("aviso: " + texto))
+    novos = [g for g in grupos if destinos.get(g) == D.APARTE
+             and not all(V.permitido(c, antes, []) for c in grupos[g])]
+    if novos:
+        print("A equipe passou a guardar também " + " e ".join(D.ROTULOS_GRUPOS.get(g, g) for g in novos)
+              + (", com ganchos e configurações que o assistente roda." if "agente" in novos else "."))
+
+
+def no_git_do_codigo(projeto, caminhos):
+    """Os caminhos que o git do código ainda versiona nesta cópia."""
+    r = _git_do_projeto(projeto, "--literal-pathspecs", "ls-files", "-z", "--", *caminhos) if caminhos else None
+    return sorted(filter(None, r.stdout.split("\0"))) if r and not r.returncode else []
+
+
+def aplicar_no_projeto(real, destinos, trava, grupos, avisar):
+    """O exclude e a trava do projeto, pelo planejar do instalador, com as respostas do kit.json recebido.
+    Sem pergunta, e só estas duas etapas. O que o planejar deixa como pendência vira aviso."""
+    manifesto = dict(ler_manifesto(KIT) or {})
+    if not isinstance(manifesto.get("ignorar"), dict):
+        manifesto["ignorar"] = {"time": [], "escolha": []}
+    manifesto["grupos"] = grupos
+    ctx = {"kit": KIT, "proj": real, "manifesto": manifesto, "git": respostas.raiz_git(real),
+           "respostas": {"valor": {"destinos": destinos, "trava": trava}, "origem": {}}}
+    acoes = git_do_kit.planejar(ctx, "ignorar")[0] + git_do_kit.planejar(ctx, "trava")[0]
+    feito = acoes_mod.executar(acoes, real)
+    if feito["falhou"]:
+        raise _Recusa(C.SAIDA_RECUSADO, "não deu para aplicar o exclude e a trava no projeto: "
+                      + "; ".join(f["texto"] for f in feito["falhou"]))
+    for etapa in ("ignorar", "trava"):  # as pendências valem as da segunda chamada, como no instalar
+        for pend in git_do_kit.planejar(ctx, etapa)[1]:
+            avisar(pend["texto"])
 
 
 class _Clonagem:
@@ -116,6 +219,7 @@ class _Clonagem:
                            text=True, check=False)
         self.exigir(r, "não deu para criar o repositório do ambiente")
         self.exigir(self.sob("symbolic-ref", "HEAD", REF_LOCAL), "não deu para pôr o ramo no repositório do ambiente")
+        S.garantir_bytes(self.gitdir, self.real)  # antes do checkout: os bytes chegam como estão no servidor
         self.exigir(self.sob("remote", "add", C.REMOTO, self.url), "não deu para gravar o servidor")
         r = self.sob("fetch", "-q", "--no-tags", C.REMOTO)
         self.exigir(r, "o servidor não respondeu", C.SAIDA_SERVIDOR_FORA)
@@ -163,21 +267,7 @@ class _Clonagem:
         if bruto is None:
             raise _Recusa(C.SAIDA_RECUSADO, "sem spec/_fontes/kit.json no servidor nem no projeto: não é um "
                           "ambiente do prumo")
-        try:
-            dados = json.loads(bruto)
-        except ValueError:
-            dados = None
-        git = dados.get("git") if isinstance(dados, dict) else None
-        destinos = acoes_mod.destinos_validos(git.get("destinos")) if isinstance(git, dict) else None
-        if destinos is None:
-            raise _Recusa(C.SAIDA_RECUSADO, "o kit.json recebido não tem git.destinos válidos: não é um "
-                          "ambiente do prumo")
-        if D.APARTE not in destinos.values():
-            raise _Recusa(C.SAIDA_RECUSADO, "o kit.json recebido não tem nenhum grupo à parte: não é um "
-                          "ambiente do prumo")
-        trava = git.get("trava") if isinstance(git.get("trava"), bool) else None
-        manifesto = ler_manifesto(KIT) or {}
-        return destinos, trava, manifesto.get("grupos") or D.GRUPOS_PADRAO
+        return ler_recebido(bruto)
 
     def entradas(self, destinos, grupos):
         """As entradas (modo, sha, caminho) da árvore, já no índice. Arquivo fora do que o ambiente pode ter
@@ -195,7 +285,25 @@ class _Clonagem:
         dentro = self.sob("ls-files", "-z", "--", *pathspec)
         self.exigir(dentro, "não deu para conferir os caminhos do ambiente")
         permitidos = set(dentro.stdout.split("\0"))
-        fora = [c for _, _, c in todas if c not in permitidos]
+        arquivos = {c for modo, _, c in todas if modo in ("100644", "100755")}
+        aparte = D.caminhos_aparte(destinos, grupos)
+        todos = {c for _, _, c in todas}
+
+        def ruim(modo, sha, c):
+            if modo != "120000":
+                return modo == "160000"
+            destino = S.destino_do_link(c, self.sob("cat-file", "blob", sha).stdout)
+            if destino is None or not V.permitido(destino, [n for n in aparte if not n.startswith("!")],
+                                                  [n[1:] for n in aparte if n.startswith("!")]):
+                return True
+            if destino in arquivos:
+                return False
+            if destino in todos or any(n.startswith(destino + "/") for n in todos):  # outro link, ou uma pasta
+                return True
+            self.avisar(S.aviso_de_link(c, destino))
+            return False
+
+        fora = [c for modo, sha, c in todas if c not in permitidos or ruim(modo, sha, c)]
         if fora:
             raise _Recusa(C.SAIDA_RECUSADO, "o servidor traz arquivo que o ambiente não pode ter (fora do que o "
                           "kit.json recebido manda ao repositório à parte):\n" + self.lista(fora))
@@ -268,24 +376,6 @@ class _Clonagem:
         if gitdir != self.gitdir:
             raise _Recusa(C.SAIDA_RECUSADO, "a ligação apontou para outro git-dir que o clonado")
 
-    def aplicar_no_projeto(self, destinos, trava, grupos):
-        """O exclude e a trava do projeto, pelo planejar do instalador, com as respostas do kit.json recebido.
-        Sem pergunta, e só estas duas etapas. O que o planejar deixa como pendência vira aviso."""
-        manifesto = dict(ler_manifesto(KIT) or {})
-        if not isinstance(manifesto.get("ignorar"), dict):
-            manifesto["ignorar"] = {"time": [], "escolha": []}
-        manifesto["grupos"] = grupos
-        ctx = {"kit": KIT, "proj": self.real, "manifesto": manifesto, "git": respostas.raiz_git(self.real),
-               "respostas": {"valor": {"destinos": destinos, "trava": trava}, "origem": {}}}
-        acoes = git_do_kit.planejar(ctx, "ignorar")[0] + git_do_kit.planejar(ctx, "trava")[0]
-        feito = acoes_mod.executar(acoes, self.real)
-        if feito["falhou"]:
-            raise _Recusa(C.SAIDA_RECUSADO, "não deu para aplicar o exclude e a trava no projeto: "
-                          + "; ".join(f["texto"] for f in feito["falhou"]))
-        for etapa in ("ignorar", "trava"):  # as pendências valem as da segunda chamada, como no instalar
-            for pend in git_do_kit.planejar(ctx, etapa)[1]:
-                self.avisar(pend["texto"])
-
     def gravar_host(self):
         """O host de onde clonou, numa linha só: o sobreposto e a varredura leem esse arquivo."""
         caminho = os.path.join(self.gitdir, C.ARQ_REMOTO_CONFIRMADO)
@@ -325,7 +415,7 @@ class _Clonagem:
             self.por_a_arvore(faltam)
             self.ligar(destinos, grupos)
             host = self.gravar_host()
-            self.aplicar_no_projeto(destinos, trava, grupos)  # por último: a trava num caminho que sumiu desligaria os hooks
+            aplicar_no_projeto(self.real, destinos, trava, grupos, self.avisar)  # por último: a trava num caminho que sumiu desligaria os hooks
         except _Recusa as r:
             self.desfazer()
             print("recusado: " + r.texto, file=self.erro)

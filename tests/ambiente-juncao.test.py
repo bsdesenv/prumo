@@ -119,7 +119,7 @@ def caso_interrompida(tmp):
     rc, saida = ana.amb("receber")
     conferir("o que a pessoa mexeu depois da parada fica, e a mensagem diz",
              ana.ler(ESTADO) == "mexi depois de morrer\n" and ana.ler(PLANO) == "plano do beto\n"
-             and ESTADO + ": ficou como você deixou" in saida, saida)
+             and rc == 3 and ESTADO + ": mudou enquanto" in saida and "ficou como você deixou" in saida, saida)
 
     mesa = Mesa(tmp, "morto-desistindo")
     ana, beto = mesa.devs

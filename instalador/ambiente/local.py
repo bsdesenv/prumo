@@ -16,6 +16,7 @@ from instalador import destinos as D
 from instalador.ambiente import junta as J
 from instalador.ambiente import sobreposto as S
 from instalador.ambiente import varredura as V
+from instalador.ambiente.vez import vez
 from instalador.ambiente.contrato import VARIAVEIS_DO_PROJETO, ContratoAmbiente as C
 from instalador.ambiente.ponte import SHA_RE, TAREFA_RE, Ponte
 
@@ -117,19 +118,52 @@ def _existe_no_codigo(real, sha):
 
 
 def _arquivos(gitdir, real):
-    """Os arquivos do ambiente ainda não salvos, em bytes: (novos, mudados ou apagados). Pelo pathspec de
-    prumo/caminhos, com as negadas fora. Os novos saem pelo info/exclude, e não pelo .gitignore do projeto."""
+    """Os arquivos do ambiente ainda não salvos, em bytes: (novos, mudados ou apagados, pastas com um git próprio,
+    que o ambiente não guarda). Pelo pathspec de prumo/caminhos, com as negadas fora. Os novos saem pelo
+    info/exclude, e não pelo .gitignore do projeto."""
     linhas = _linhas(os.path.join(gitdir, C.ARQ_CAMINHOS))
     permitidos = [n for n in linhas if not n.startswith("!")]
     if not permitidos:
-        return [], []
+        return [], [], []
     spec = [*permitidos, *[":(exclude)" + n[1:] for n in linhas if n.startswith("!")]]
     excl = os.path.join(gitdir, "info", "exclude")
     novos = _nomes(_ou_erro(_git(gitdir, real, "ls-files", "-z", "-o", "-X", excl, "--", *spec),
                             "não deu para listar os arquivos novos"))
     mudados = _nomes(_ou_erro(_git(gitdir, real, "ls-files", "-z", "-m", "-d", "--", *spec),
                               "não deu para listar os arquivos mudados"))
-    return novos, mudados
+    dentro = [n for n in novos if n.endswith(b"/")]  # o ls-files dá a pasta, e não os arquivos dela
+    return [n for n in novos if n not in dentro], mudados, dentro
+
+
+def _quebrou_depois(gitdir, real, caminho, alvo, destino):
+    """O link já salvo como está, para um lugar da lista onde não há mais nada: o alvo saiu, e isso é só aviso."""
+    if destino is None or os.path.lexists(os.path.join(real, destino)) or V.caminhos_fora(gitdir, [destino]):
+        return False
+    r = _git(gitdir, real, "--literal-pathspecs", "ls-tree", "HEAD", "--", caminho)
+    partes = r.stdout.split()
+    return (r.returncode == 0 and partes[:1] == [b"120000"]
+            and _git(gitdir, real, "cat-file", "blob", partes[2].decode("ascii")).stdout == os.fsencode(alvo))
+
+
+def _conferir_links(gitdir, real, novos):
+    """O link que o ambiente não pode ter é recusado na saída, e não na máquina de quem recebe."""
+    no_indice = _nomes(_ou_erro(_git(gitdir, real, "ls-files", "-z"), "não deu para ler o índice do ambiente"))
+    caminhos = [os.fsdecode(n) for n in {*no_indice, *novos}]
+    cheios = {c: os.path.join(real, c) for c in caminhos}
+    arquivos = {c for c, p in cheios.items() if os.path.isfile(p) and not os.path.islink(p)}
+    ruins = []
+    for c, p in sorted(cheios.items()):
+        if not (os.path.islink(p) and S.link_ruim(c, os.readlink(p), arquivos)):
+            continue
+        destino = S.destino_do_link(c, os.readlink(p))
+        if _quebrou_depois(gitdir, real, c, os.readlink(p), destino):
+            print(S.aviso_de_link(c, destino))
+        else:
+            ruins.append(c)
+    if ruins:
+        raise S.ErroSobreposto("não salvei: " + ", ".join(ruins) + " é um link para o que o ambiente não guarda. "
+                               "Troque o link pelo arquivo, ou aponte-o, com caminho relativo, para um arquivo do "
+                               f"ambiente, e rode `{P.AMBIENTE} salvar` de novo.")
 
 
 def _adicionar(gitdir, real, opcao, nomes):
@@ -158,9 +192,18 @@ def _commit(gitdir, real, trailers, *so):
 def _por_no_indice(gitdir, real):
     """Primeiro o que mudou ou saiu, depois o novo: a pasta que virou arquivo, ou o contrário, ainda está no índice no
     lugar do novo, e pôr o novo antes deixaria o git sem achar o que saiu."""
-    novos, mudados = _arquivos(gitdir, real)
+    novos, mudados, dentro = _arquivos(gitdir, real)
+    _conferir_links(gitdir, real, novos)
     _adicionar(gitdir, real, "-u", mudados)
     _adicionar(gitdir, real, "-f", novos)
+    _dizer_repositorios(dentro)
+
+
+def _dizer_repositorios(dentro):
+    for pasta in dentro:
+        nome = pasta.decode("utf-8", "replace")
+        print(f"{nome} tem um git próprio e ficou de fora: o ambiente não guarda um repositório dentro do outro. Para "
+              f"levar os arquivos, tire a pasta .git de dentro dela e rode `{P.AMBIENTE} salvar` de novo.")
 
 
 def _salvar(real, gitdir, planos_aparte):
@@ -201,6 +244,13 @@ def _salvar_kit(real, gitdir):
         pass
 
 
+def _completar_lista(gitdir, projeto, juncao):
+    """A lista que a chegada aumentou e não chegou a aplicar."""
+    from instalador.ambiente import clonar  # aqui dentro: o clonar carrega o instalador, que carrega este módulo
+
+    clonar.completar_lista(gitdir, projeto, juncao["junta"] if juncao else "HEAD")
+
+
 def iniciar(projeto):
     destinos = _destinos(projeto)
     if not _tem_aparte(destinos):
@@ -208,30 +258,44 @@ def iniciar(projeto):
         return C.SAIDA_RECUSADO
     gitdir = S.criar(projeto, destinos)
     print(f"iniciar: ambiente em {gitdir}")
-    juncao, parou = J.pendente(gitdir, projeto)
-    if parou:
-        return C.SAIDA_OUTRO_ANDOU
-    if juncao:
-        return _concluir(projeto, gitdir, juncao)
-    return _salvar(projeto, gitdir, destinos.get("planos") == D.APARTE)
+    with vez(gitdir, projeto):
+        juncao, parou = J.pendente(gitdir, projeto)
+        _completar_lista(gitdir, projeto, juncao)
+        if parou:
+            return C.SAIDA_OUTRO_ANDOU
+        if juncao:
+            return _concluir(projeto, gitdir, juncao)
+        return _salvar(projeto, gitdir, destinos.get("planos") == D.APARTE)
 
 
 def salvar(projeto):
-    # antes dos destinos: o kit.json pode ser um dos arquivos marcados, e então não lê
     gitdir = _ligacao(projeto)
-    juncao, parou = J.pendente(gitdir, projeto) if gitdir else (None, False)
-    if parou:
-        return C.SAIDA_OUTRO_ANDOU
-    if juncao:
-        return _concluir(projeto, gitdir, juncao)
-    destinos = _destinos(projeto)
-    if not _tem_aparte(destinos):
-        print(SEM_ATALHO)
-        return C.SAIDA_RECUSADO
     if not gitdir:
-        print(SEM_LIGACAO)
+        if not _tem_aparte(_destinos(projeto)):
+            print(SEM_ATALHO)
+        else:
+            print(SEM_LIGACAO)
         return C.SAIDA_RECUSADO
-    return _salvar(projeto, gitdir, destinos.get("planos") == D.APARTE)
+    with vez(gitdir, projeto) as esperou:
+        # antes dos destinos: o kit.json pode ser um dos arquivos marcados, e então não lê
+        juncao, parou = J.pendente(gitdir, projeto)
+        _completar_lista(gitdir, projeto, juncao)
+        if parou:
+            return C.SAIDA_OUTRO_ANDOU
+        if juncao and esperou:
+            # este salvar foi pedido antes de a junção parar: quem a fecha é um salvar de quem já a viu
+            print("salvar: não salvei, porque o comando que terminou agora deixou uma junção com o servidor para você "
+                  "olhar.")
+            for linha in J.o_que_falta(gitdir, projeto, juncao):
+                print(linha)
+            return C.SAIDA_OUTRO_ANDOU
+        if juncao:
+            return _concluir(projeto, gitdir, juncao)
+        destinos = _destinos(projeto)
+        if not _tem_aparte(destinos):
+            print(SEM_ATALHO)
+            return C.SAIDA_RECUSADO
+        return _salvar(projeto, gitdir, destinos.get("planos") == D.APARTE)
 
 
 def _estado_remoto(real, gitdir, alertas):
@@ -279,7 +343,7 @@ def _estado_sincronia(real, gitdir, tem_remoto):
 
 def _estado_arquivos(real, gitdir):
     """Os arquivos do ambiente que ainda não foram salvos. Devolve quantos são."""
-    novos, mudados = _arquivos(gitdir, real)
+    novos, mudados, dentro = _arquivos(gitdir, real)
     print(f"Mudanças que ainda não foram salvas: {len(novos) + len(mudados)} "
           f"({len(novos)} novo(s), {len(mudados)} mudado(s) ou apagado(s)).")
     nomes = [n.decode("utf-8", "replace") for n in (novos + mudados)]
@@ -287,6 +351,7 @@ def _estado_arquivos(real, gitdir):
         print("  " + nome)
     if len(nomes) > MAX_LISTA:
         print(f"  mais {len(nomes) - MAX_LISTA}")
+    _dizer_repositorios(dentro)
     return len(nomes)
 
 
@@ -362,6 +427,7 @@ def estado(projeto):
               f"Rode `{P.AMBIENTE} iniciar` para criá-lo de novo.")
         return C.SAIDA_FEITO
     print(f"ligação: ok, o ambiente deste projeto fica em {gitdir}")
+    S.garantir_bytes(gitdir, real)
     alertas = []
     tem_remoto, confirmado = _estado_remoto(real, gitdir, alertas)
     a_frente = _estado_sincronia(real, gitdir, tem_remoto)
@@ -379,12 +445,17 @@ def estado(projeto):
     for impressao in aceitos:
         print("  " + impressao)
     alertas += _alertas_do_ambiente(real, gitdir)
+    refeito = os.path.isfile(os.path.join(gitdir, S.ARQ_REFEITO))
+    if refeito:
+        alertas.append(S.HISTORICO_REFEITO)
     juncao = J.ler(gitdir)
     if juncao:
         alertas.append("junção com o servidor não terminada. " + "\n".join(J.o_que_falta(gitdir, real, juncao)))
     for alerta in alertas:
         print("ALERTA: " + alerta)
-    if not juncao:
+    if refeito:
+        passo = 'siga "Servidor com o histórico refeito", no alerta acima; até lá, não há o que enviar nem receber.'
+    elif not juncao:
         passo = _proximo_passo(sem_salvar, tem_remoto, confirmado, a_frente)
     elif juncao["aplicada"]:
         passo = f"termine a junção, com `{P.AMBIENTE} salvar`, ou volte com `{P.AMBIENTE} receber --desistir`."
@@ -429,6 +500,8 @@ def _aplicar_remoto(real, gitdir, url, host):
     if atual.returncode == 0:
         if _txt(atual) != url:
             _apagar_rastreio(real, gitdir)
+            if os.path.isfile(os.path.join(gitdir, S.ARQ_REFEITO)):
+                os.remove(os.path.join(gitdir, S.ARQ_REFEITO))
             _ou_erro(_git(gitdir, real, "remote", "set-url", C.REMOTO, url), "não deu para trocar o remoto")
     else:
         _ou_erro(_git(gitdir, real, "remote", "add", C.REMOTO, url), "não deu para pôr o remoto")
@@ -459,9 +532,10 @@ def remoto(projeto, url):
     if _resposta(f"Ligar o ambiente ao servidor {host}? [s/N] ") not in RESPOSTAS_SIM:
         print("Nada foi gravado: o servidor não foi ligado.")
         return C.SAIDA_RECUSADO
-    _aplicar_remoto(real, gitdir, url, host)
-    if S.gravar_resumo(real):
-        _salvar_kit(real, gitdir)
+    with vez(gitdir, real):
+        _aplicar_remoto(real, gitdir, url, host)
+        if S.gravar_resumo(real, renomear=True):
+            _salvar_kit(real, gitdir)
     print(f"Servidor ligado: {host}. Nada foi enviado ainda: para levar, rode `{P.AMBIENTE} enviar`.")
     return C.SAIDA_FEITO
 
