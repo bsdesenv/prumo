@@ -146,7 +146,8 @@ def provas_de_fonte():
     fonte = open(os.path.join(AMBIENTE, "varredura.py"), encoding="utf-8").read()
     imports = re.findall(r"^(?:import|from)\s+([A-Za-z_][\w.]*)", fonte, re.M)
     conferir("a varredura usa só a biblioteca padrão e não importa o instalador",
-             set(imports) <= {"collections", "fnmatch", "os", "re", "subprocess", "sys"})
+             set(imports) <= {"collections", "contextlib", "fnmatch", "functools", "os", "re", "subprocess", "sys",
+                              "threading", "time"})
     conferir("os nomes repetidos do git-dir batem com o contrato",
              (V.ARQ_CAMINHOS, V.ARQ_TERMOS, V.ARQ_ACEITOS, V.ARQ_ESCAPES)
              == (C.ARQ_CAMINHOS, C.ARQ_TERMOS, C.ARQ_ACEITOS, C.ARQ_ESCAPES))

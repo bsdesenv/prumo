@@ -164,6 +164,12 @@ def _copia(gitdir, deles, caminho):
 
 
 def calcular(gitdir, projeto, nosso, deles):
+    """(commit da junção, os marcados, os inteiros, os avisos), dizendo o que faz quando demora."""
+    with V.dizendo("Juntando o que os dois mudaram..."):
+        return _calcular(gitdir, projeto, nosso, deles)
+
+
+def _calcular(gitdir, projeto, nosso, deles):
     """(commit da junção, os arquivos marcados, os que ficaram inteiros na versão daqui, os avisos). Não toca no
     projeto. O cálculo roda num repositório vazio, só dele, que grava os objetos no do ambiente: ali não há config,
     atributo nem gancho de ninguém. Renomear conta como apagar um arquivo e criar outro."""
@@ -372,7 +378,8 @@ def _esquecer(gitdir, projeto):
 
 def _aplicar(gitdir, projeto, estado):
     """Leva os arquivos. Sem arquivo para a pessoa olhar, o ramo anda; com algum, a anotação fica. Devolve o estado."""
-    mexidos = _levar(gitdir, projeto, estado["nosso"], estado["junta"])
+    with V.dizendo("Gravando no projeto o que chegou do servidor..."):
+        mexidos = _levar(gitdir, projeto, estado["nosso"], estado["junta"])
     for caminho, dados in mexidos:
         copia = "" if dados is None else _copia(gitdir, estado["deles"], caminho)
         if copia:
