@@ -40,7 +40,23 @@ conferir() {
   if [ "$2" = "$3" ]; then ok "$1"; else falha "$1" "esperado [$2], obtido [$3]"; fi
 }
 
-# Repositorio com a mensagem pedida ($2: neutra, kit ou nada) e um commit inicial sem hook.
+# plano <repo> <caminho> <status> <status de cada tarefa...>: plano com o cabecalho e o bloco do grafo.
+plano() {
+  p_arq="$1/$2" p_status=$3 p_n=0
+  shift 3
+  mkdir -p "${p_arq%/*}"
+  {
+    printf '# Plano\n\n> criado: 2026-01-01 | status: %s\n\n## Grafo de execução\n\n```plano\nlimite: 1\n\n' "$p_status"
+    for p_t in "$@"; do
+      p_n=$((p_n + 1))
+      printf '### T-00%s — Tarefa [%s]\n- prova: x\n\n' "$p_n" "$p_t"
+    done
+    printf '```\n'
+  } >"$p_arq"
+}
+
+# Repositorio com a mensagem pedida ($2: neutra, kit ou nada) e um commit inicial sem hook. $3 "sem" nao
+# cria o plano aprovado com tarefa aberta, que e o que faz o commit sem tarefa avisar.
 novo_repo() {
   r="$tmp/$1"
   git init -q -b main "$r"
@@ -53,6 +69,7 @@ novo_repo() {
     kit) printf '{"git":{"mensagem":"kit"}}\n' >"$r/spec/_fontes/kit.json" ;;
     *) printf '{}\n' >"$r/spec/_fontes/kit.json" ;;
   esac
+  [ "${3:-}" = sem ] || plano "$r" docs/plans/p.md aprovado concluida pendente
   echo base >"$r/a.txt"
   git -C "$r" add -A
   git -C "$r" commit -q -m base
@@ -89,7 +106,7 @@ conferir "o mesmo sha e a mesma tarefa nao duplicam" 1 "$(contagem "$m")"
 conferir "outra tarefa no mesmo sha soma a linha" 2 "$(contagem "$m")"
 
 commitar "$r" f2.txt ""
-conferir "sem a variavel, o aviso sai" 1 "$(grep -c 'sem tarefa' "$tmp/err")"
+conferir "sem a variavel, o aviso sai" 1 "$(grep -c 'não diz de que tarefa' "$tmp/err")"
 conferir "sem a variavel, nada e gravado" 2 "$(contagem "$m")"
 sha2=$(git -C "$r" rev-parse HEAD)
 conferir "o aviso nomeia o commit" 1 "$(grep -c "${sha2%"${sha2#???????}"}" "$tmp/err")"
@@ -104,7 +121,66 @@ conferir "o hook sai 0 com tarefa" 0 "$?"
 (cd "$r" && env -u PRUMO_TAREFA "$hooks/post-commit") 2>/dev/null
 conferir "o hook sai 0 sem tarefa" 0 "$?"
 
+echo "o aviso so sai com plano aprovado e tarefa aberta"
+r=$(novo_repo aviso neutra sem)
+m=$(mapa_de "$r")
+# rodar <tarefa ou vazio>: o hook direto no HEAD, com o stderr em "$tmp/err"
+rodar() {
+  if [ -n "$1" ]; then
+    (cd "$r" && PRUMO_TAREFA=$1 "$hooks/post-commit") 2>"$tmp/err"
+  else
+    (cd "$r" && env -u PRUMO_TAREFA "$hooks/post-commit") 2>"$tmp/err"
+  fi
+}
+calado() {
+  rodar ""
+  conferir "$1: sai 0" 0 "$?"
+  conferir "$1: sem aviso" "" "$(cat "$tmp/err")"
+}
+sha=$(git -C "$r" rev-parse HEAD)
+frase="prumo: o commit ${sha%"${sha#???????}"} não diz de que tarefa do plano ele é. No próximo, use PRUMO_TAREFA=T-NNN git commit ..., com o número da tarefa."
+avisa() {
+  rodar ""
+  conferir "$1: sai 0" 0 "$?"
+  conferir "$1: avisa" "$frase" "$(cat "$tmp/err")"
+}
+
+calado "sem docs/plans"
+rodar "T-12a"
+conferir "T-12a sem plano avisa" "$frase" "$(cat "$tmp/err")"
+conferir "T-12a nao e gravada" 0 "$(contagem "$m")"
+plano "$r" docs/plans/p.md rascunho pendente
+calado "plano em rascunho"
+plano "$r" docs/plans/p.md proposto pendente
+calado "plano proposto"
+plano "$r" docs/plans/p.md concluido pendente
+calado "plano concluido"
+plano "$r" docs/plans/p.md aprovado pendente
+avisa "plano aprovado com tarefa pendente"
+plano "$r" docs/plans/p.md aprovado concluida em-andamento
+avisa "plano aprovado com tarefa em andamento"
+plano "$r" docs/plans/p.md aprovado concluida concluida
+calado "plano aprovado com todas concluidas"
+# O status e o de cada arquivo: o rascunho ao lado do aprovado fechado nao herda o status dele.
+plano "$r" docs/plans/q.md rascunho pendente
+calado "aprovado fechado ao lado de rascunho aberto"
+plano "$r" docs/plans/README.md aprovado pendente
+calado "README.md nao e plano"
+# Tarefa fora do bloco plano e exemplo em texto, nao tarefa.
+printf '# Plano\n\n> status: aprovado\n\n### T-009 — Exemplo [pendente]\n' >"$r/docs/plans/q.md"
+calado "tarefa fora do bloco plano"
+plano "$r" "docs/plans/revisão do ano.md" aprovado pendente
+avisa "nome com espaco e acento"
+rm "$r/docs/plans/revisão do ano.md"
+plano "$r" spec/features/f.md aprovado pendente
+avisa "feature aprovada com tarefa aberta"
+plano "$r" spec/features/f.md em-implementacao pendente
+avisa "feature em implementacao com tarefa aberta"
+plano "$r" spec/features/f.md aprovado concluida
+calado "feature aprovada com todas concluidas"
+
 echo "durante o rebase e o git am, sem aviso"
+r="$tmp/neutra"
 mkdir "$r/.git/rebase-merge"
 (cd "$r" && env -u PRUMO_TAREFA "$hooks/post-commit") 2>"$tmp/err"
 conferir "rebase-merge cala o aviso" "" "$(cat "$tmp/err")"
@@ -114,7 +190,7 @@ mkdir "$r/.git/rebase-apply"
 conferir "rebase-apply cala o aviso" "" "$(cat "$tmp/err")"
 rmdir "$r/.git/rebase-apply"
 (cd "$r" && env -u PRUMO_TAREFA "$hooks/post-commit") 2>"$tmp/err"
-conferir "fora do rebase o aviso volta" 1 "$(grep -c 'sem tarefa' "$tmp/err")"
+conferir "fora do rebase o aviso volta" 1 "$(grep -c 'não diz de que tarefa' "$tmp/err")"
 
 # Rebase de verdade, com conflito: o commit da resolucao roda o post-commit dentro do rebase.
 r=$(novo_repo rebase neutra)
@@ -137,7 +213,7 @@ echo resolvido >"$r/a.txt"
 git -C "$r" add a.txt
 env -u PRUMO_TAREFA GIT_EDITOR=true git -C "$r" rebase --continue >/dev/null 2>"$tmp/err"
 conferir "o rebase termina" 0 "$(git -C "$r" rev-parse --verify -q REBASE_HEAD >/dev/null; echo $((1 - $?)))"
-conferir "o commit da resolucao, dentro do rebase, nao avisa" 0 "$(grep -c 'sem tarefa' "$tmp/err")"
+conferir "o commit da resolucao, dentro do rebase, nao avisa" 0 "$(grep -c 'não diz de que tarefa' "$tmp/err")"
 depois=$(git -C "$r" rev-parse HEAD~2 HEAD~1 HEAD | sort | tr '\n' ' ')
 presentes=0
 for s in $(git -C "$r" rev-parse HEAD~2 HEAD~1 HEAD); do
