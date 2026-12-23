@@ -380,10 +380,43 @@ def arquivos_agrupados(acoes, proj, completo=False):
     return linhas
 
 
-def resumo_tela(r, acoes, proj, resolvidos, aviso_opencode, pergunta=False):
+def _o_que_muda(previsao):
+    """(o que vai acontecer com o prumo que já está no projeto, o que fica como está)."""
+    para = previsao["para"]
+    if not previsao["escreve"]:
+        if previsao["ficam"] or previsao["esperam"]:
+            return ("o prumo não tem o que atualizar: o que difere da %s você editou, e fica como está" % para), []
+        return "o prumo já está em dia, na %s" % para, []
+    partes = []
+    for chave, verbo in (("mudam", "atualizar"), ("novos", "criar"), ("saem", "apagar")):
+        n = previsao[chave]
+        if n:  # só a primeira parte diz o que se conta
+            quantos = ui.plural(n, "arquivo") + " do kit" if not partes else str(n)
+            if chave == "saem":
+                quantos += " que saiu" if n == 1 else " que saíram"
+            partes.append(verbo + " " + quantos)
+    de = previsao["de"]
+    versoes = "" if de == para else (", da %s para a %s" % (de, para) if de else ", para a %s" % para)
+    if partes:
+        texto = "vai " + perguntas._lista(partes) + versoes
+    elif previsao["atualiza"]:
+        texto = "nenhum arquivo do kit muda; vai anotar a %s no projeto" % para
+    else:
+        texto = "nenhum arquivo do kit muda; vai gravar o que falta das escolhas e da configuração"
+    mexe = previsao["mudam"] or previsao["saem"] or previsao["ficam"]
+    fica = ["o que você editou fica como está" if mexe else "nada do que já existe é sobrescrito"]
+    if previsao["esperam"]:
+        n = previsao["esperam"]
+        fica.append("%s junto, por %s a um que você editou"
+                    % (ui.plural(n, "arquivo espera", "arquivos esperam"), "estar ligado" if n == 1 else "estarem ligados"))
+    return texto, fica
+
+
+def resumo_tela(r, acoes, proj, resolvidos, aviso_opencode, pergunta=False, previsao=None):
     """O que vai acontecer, em português: agentes, extras, modelos e git, com os nomes das perguntas,
-    e quantos arquivos novos vão ser escritos. No projeto já instalado, diz o que acontece com as peças do
-    kit que estão lá. O que ficou para depois diz "decidir depois". Os modelos
+    e quantos arquivos novos vão ser escritos. No projeto já instalado, previsao (de previsao.prever) traz
+    os números: o que muda no kit que está lá, ou que ele já está em dia. O que ficou para depois diz
+    "decidir depois". Os modelos
     resolvidos (a forma que a ação modelos leva) e o aviso do OpenCode 2.x, pronto ou None, vêm do
     instalar, que os calcula. Com o recomendado, fecha com a linha de como trocar: pergunta diz se quem
     lê ainda pode voltar às perguntas."""
@@ -419,23 +452,27 @@ def resumo_tela(r, acoes, proj, resolvidos, aviso_opencode, pergunta=False):
                                               trava))
     else:
         campo("git", "sem repositório na raiz: fica para depois")
-    no_projeto, fora = destinos(acoes, proj)
     linhas.append(ui.trilho())
-    if no_projeto or fora:
-        texto = ui.plural(_soma(no_projeto), "arquivo") + " no projeto" if no_projeto else "nada novo no projeto"
-        if fora:
-            texto += ", " + ui.plural(_soma(fora), "arquivo").split(" ", 1)[0] + " na memória do agente"
-        resto = "nada do que já existe é sobrescrito"
+    largura_fim = max(20, ui.largura() - ui.RECUO)
+    if previsao:
+        texto, fica = _o_que_muda(previsao)
+        linhas.extend(ui.trilho(q) for q in ui.envolver(texto, largura=largura_fim))
+        linhas.extend(ui.trilho(ui.fraco(q)) for f in fica for q in ui.envolver(f, largura=largura_fim))
     else:
-        texto, resto = "nada novo no projeto", ""
-    if os.path.lexists(respostas.kit_json_path(proj)):  # já instalado: o atualizar mexe nas peças do kit
-        resto = "as peças antigas do kit são atualizadas ou saem; o que você editou fica"
-    linhas.append(ui.trilho(ui.fraco("vai escrever  ") + texto))
-    if resto:
-        linhas.extend(ui.trilho(" " * 14 + ui.fraco(q))
-                      for q in ui.envolver(resto, largura=max(20, ui.largura() - ui.RECUO - 14)))
-    # ← só troca o que foi perguntado: com algum modelo vindo de flag ou do kit.json, o aviso traz o comando
-    volta = pergunta and not any(r["origem"].get(respostas.MODELO + runtime + "." + papel) in ("flag", "kit.json")
+        no_projeto, fora = destinos(acoes, proj)
+        if no_projeto or fora:
+            texto = ui.plural(_soma(no_projeto), "arquivo") + " no projeto" if no_projeto else "nada novo no projeto"
+            if fora:
+                texto += ", " + ui.plural(_soma(fora), "arquivo").split(" ", 1)[0] + " na memória do agente"
+            resto = "nada do que já existe é sobrescrito"
+        else:
+            texto, resto = "nada novo no projeto", ""
+        linhas.append(ui.trilho(ui.fraco("vai escrever  ") + texto))
+        if resto:
+            linhas.extend(ui.trilho(" " * 14 + ui.fraco(q))
+                          for q in ui.envolver(resto, largura=max(20, ui.largura() - ui.RECUO - 14)))
+    # "Voltar e corrigir" só troca o que se pergunta: com algum modelo vindo de flag, o aviso traz o comando
+    volta = pergunta and not any(r["origem"].get(respostas.MODELO + runtime + "." + papel) == "flag"
                                  for runtime, por in resolvidos.items() for papel in por)
     for aviso_modelo in modelos.avisos(resolvidos, volta):
         linhas.extend(ui.trilho(ui.aviso(q))

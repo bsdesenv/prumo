@@ -43,6 +43,11 @@ executar(acoes, proj) aplica na ordem e devolve:
   programacao (TypeError, KeyError...) continua subindo, menos no atualizar, que e um programa
   inteiro: qualquer excecao dele e falha da acao. Ele restaura sys.argv e sys.stdout antes. Ctrl-C tambem para, com "interrompido": True no resultado.
 
+escreveria(acao, proj) diz se a ação da instalação (pasta, copia, linha, linha-fora, git-config, kitjson,
+modelos)
+mudaria algo, pela mesma regra do pulado, sem escrever. diagnosticar_kit(kit, proj, kit_json) roda o
+atualizar em modo diagnóstico, com aquele kit.json, e devolve o resultado dele.
+
 descrever(acoes) devolve uma linha por acao, sem escrever nada. As linhas de feito e pulado
 usam o mesmo texto.
 """
@@ -109,19 +114,23 @@ def _texto(a):
     raise ValueError(f"acao desconhecida: {t}")
 
 
-def _pasta(a, proj):
+def _pasta(a, proj, so_ver=False):
     caminho = os.path.join(proj, a["destino"])
     if os.path.isdir(caminho):
         return False
+    if so_ver:
+        return True
     os.makedirs(caminho)
     return True
 
 
-def _copia(a, proj):
+def _copia(a, proj, so_ver=False):
     destino = os.path.join(proj, a["destino"])
     # lexists e nao exists: um link quebrado ja ocupa o nome, e o copyfile escreveria no alvo dele
     if os.path.lexists(destino):
         return False
+    if so_ver:
+        return True
     os.makedirs(os.path.dirname(destino), exist_ok=True)
     shutil.copyfile(a["origem"], destino)  # copyfile nao leva o modo: o x vem so da acao
     if a["executavel"]:
@@ -129,11 +138,13 @@ def _copia(a, proj):
     return True
 
 
-def _linha(a, proj):
+def _linha(a, proj, so_ver=False):
     caminho = os.path.join(proj, a["arquivo"])
     atual = _ler(caminho)
     if a["texto"] in atual.splitlines():  # linha inteira: um "in" no texto casaria prefixo
         return False
+    if so_ver:
+        return True
     os.makedirs(os.path.dirname(caminho), exist_ok=True)
     with open(caminho, "a", encoding="utf-8") as f:
         if atual and not atual.endswith("\n"):  # sem isso a linha nova colaria na ultima
@@ -142,12 +153,14 @@ def _linha(a, proj):
     return True
 
 
-def _git_config(a, proj):
+def _git_config(a, proj, so_ver=False):
     # --local: o valor que vale aqui e o deste clone; regravar o mesmo seria escrita sem mudanca
     atual = subprocess.run(["git", "-C", proj, "config", "--local", "--get", a["chave"]],
                            capture_output=True, text=True)
     if atual.returncode == 0 and atual.stdout.strip() == a["valor"]:
         return False
+    if so_ver:
+        return True
     subprocess.run(["git", "-C", proj, "config", a["chave"], a["valor"]], check=True, capture_output=True)
     return True
 
@@ -281,18 +294,26 @@ def ligar_ambiente(proj):
     return 0, sobreposto_mod.ligado(proj)
 
 
-def _kitjson(a, proj):
-    caminho = os.path.join(proj, "spec", "_fontes", "kit.json")
-    texto = _ler(caminho)
-    antigo = json.loads(texto) if texto.strip() else {}  # arquivo que nao le: erro, nao sobrescreve
+def kitjson_novo(antigo, dados):
+    """O kit.json que a ação kitjson deixaria, sobre o antigo."""
     novo = dict(antigo)
-    for chave, valor in a["dados"].items():
+    for chave, valor in dados.items():
         if chave == "git" and isinstance(valor, dict):
             novo[chave] = _git_ambiente(antigo.get(chave), valor)
         else:
             novo[chave] = _mesclar(antigo.get(chave), valor) if chave in SUBCHAVES else valor
+    return novo
+
+
+def _kitjson(a, proj, so_ver=False):
+    caminho = os.path.join(proj, "spec", "_fontes", "kit.json")
+    texto = _ler(caminho)
+    antigo = json.loads(texto) if texto.strip() else {}  # arquivo que nao le: erro, nao sobrescreve
+    novo = kitjson_novo(antigo, a["dados"])
     if novo == antigo:
         return False
+    if so_ver:
+        return True
     os.makedirs(os.path.dirname(caminho), exist_ok=True)
     gravacao.gravar_texto(caminho, json.dumps(novo, indent=1, ensure_ascii=False) + "\n")  # mesmo formato do atualizar.py
     return True
@@ -317,7 +338,7 @@ def _desconfig(a, proj):
     return True
 
 
-def _linha_fora(a, proj):
+def _linha_fora(a, proj, so_ver=False):
     caminho = os.path.join(proj, a["arquivo"])
     try:
         # newline="": sem traduzir quebra na leitura nem na escrita, o resto sai byte a byte
@@ -331,6 +352,8 @@ def _linha_fora(a, proj):
     restam = [p for p in pedacos if p.rstrip("\r\n") != a["texto"]]
     if len(restam) == len(pedacos):
         return False
+    if so_ver:
+        return True
     gravacao.gravar_texto(caminho, "".join(restam), newline="")
     return True
 
@@ -433,19 +456,37 @@ def _reescreve(a, proj):
     return True
 
 
-def _atualizar(a, proj):
+def _rodar_atualizar(kit, argv, resultado):
+    """atualizar.main no mesmo processo; devolve o resultado dele, com o código e o que ele imprimiu."""
     # modulo novo a cada chamada: nenhum estado de uma execucao vaza para a seguinte
-    spec = importlib.util.spec_from_file_location("atualizar_kit", os.path.join(a["kit"], "atualizar.py"))
+    spec = importlib.util.spec_from_file_location("atualizar_kit", os.path.join(kit, "atualizar.py"))
     modulo = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(modulo)
-    # o modelo do opencode é da ação modelos, que vem depois e diz o que fez
-    saida_antiga, captura, resultado = sys.stdout, io.StringIO(), {"modelos_com_quem_chama": True}
+    saida_antiga, captura = sys.stdout, io.StringIO()
     try:
         sys.stdout = captura  # o diagnostico em texto e do atualizar; o instalar le o resultado
-        codigo = modulo.main(["--aplicar", "--projeto", proj], resultado=resultado)
+        codigo = modulo.main(argv, resultado=resultado)
     finally:  # se o main levanta, sobe a excecao, mas o processo volta como estava
         sys.stdout = saida_antiga
     return dict(resultado, codigo=codigo, saida=captura.getvalue())
+
+
+def _atualizar(a, proj):
+    # o modelo do opencode é da ação modelos, que vem depois e diz o que fez
+    return _rodar_atualizar(a["kit"], ["--aplicar", "--projeto", proj], {"modelos_com_quem_chama": True})
+
+
+def diagnosticar_kit(kit, proj, kit_json):
+    try:
+        return _rodar_atualizar(kit, ["--projeto", proj], {"modelos_com_quem_chama": True, "kit_json": kit_json})
+    except Exception as e:  # noqa: BLE001  é um programa inteiro: a falha dele sai com o caso, ao aplicar
+        return {"motivo": motivo(e)}
+
+
+def escreveria(a, proj):
+    if a["tipo"] == "modelos":
+        return bool(modelos.aplicar(proj, a["modelos"], a.get("origens"), gravar=lambda *_: None)["feito"])
+    return _APLICA[a["tipo"]](a, proj, True)
 
 
 def _modelos(a, proj):

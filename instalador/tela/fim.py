@@ -97,7 +97,7 @@ def feito(resultado, segundos, tela):
     if not resultado["feito"] and not aplicadas_do_kit(do_kit):
         rotulo, valor = "Tudo em dia", "nada foi escrito"
     else:
-        rotulo = "Instalado" + ((" em " + ("%.1f s" % segundos).replace(".", ",")) if tela else "")
+        rotulo = ("Atualizado" if resultado.get("atualizacao") else "Instalado") + ((" em " + ("%.1f s" % segundos).replace(".", ",")) if tela else "")
         valor = ui.plural(escritos, "arquivo") + ", " + ficou if escritos else "nada sobrescrito"
     return ui.passo_feito(rotulo, valor) if tela else rotulo + "  " + ui.fraco(valor)
 

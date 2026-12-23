@@ -10,7 +10,7 @@ muda pecas, manifesto ou modulos do instalador/ nao quebra o teste, porque os do
 So diferem os itens da MASCARA, uma lista fechada: o caminho do kit, do projeto e do HOME de cada lado, o
 valor do `versao` e do `atualizado_em` no kit.json, a hora no nome do backup, o que a linha `escolhas` acrescenta
 quando ha opcional desligado (a base nao o cita), a frase para o assistente, que encurtou, e a do
-cancelamento, que mudou. Nada alem dela.
+cancelamento, que mudou, e a chave das peças paradas no resultado. Nada alem dela.
 
 Cobre cada estado do ORDEM, cada sinal que o `sinais` le, kit clone e pacote, projeto Claude, so OpenCode e os
 dois, peca opcional desligada, hook orfao, hook diferente do modelo, allow devido, settings do usuario, pre-commit
@@ -257,7 +257,7 @@ MASCARA = ("o caminho do kit, do projeto e do HOME de cada lado", "o valor de ve
            "o que a linha escolhas acrescenta quando ha opcional desligado", "a frase para o assistente",
            "a frase do cancelamento", "a conta das peças trocadas, chave nova do resultado",
            "sem a skill do prumo no projeto, o pedido para instalar no lugar da frase",
-           "o texto do aviso do OpenCode 2.x")
+           "o texto do aviso do OpenCode 2.x", "as peças paradas pelo grupo, chave nova do resultado")
 DESLIGADOS = re.compile(r" · desligados [a-z-]+(?:, [a-z-]+)*|\. Para ligar um dos desligados: .*")
 # A frase nova (curta, pelo clone ou completa) e a da base; o texto de cada uma se prova em atualizar.test.py.
 FRASE = re.compile(r'[Cc]ontinue a atualização(?:(?: do prumo| do ambiente de IA|\. O kit está em )[^\r\n\x1b\\"]*)?')
@@ -269,6 +269,8 @@ HORA_DO_BACKUP = re.compile(r"(prumo-atualizacao-[A-Za-z0-9-]+-)\d{8}-\d{6}(\.tg
 CANCELADO = re.compile(r"cancelado(?: nas perguntas; nada foi trocado|; rodar de novo faz só o que falta)")
 # O resultado que o main preenche ganhou a conta do que ja estava no projeto, para o fim do instalar.
 TROCADAS = re.compile(r', "trocadas": \d+|"trocadas": \d+, ')
+# O resultado ganhou também as peças que um arquivo editado do grupo segura, para o instalar não as contar.
+ESPERAM = re.compile(r', "esperam": \[[^\]]*\]|"esperam": \[[^\]]*\], ')
 # O aviso do OpenCode 2.x foi reescrito em palavras do dev; o texto novo se prova no instalar-saida.test.py.
 AVISO_OPENCODE_2 = re.compile(r"(OpenCode [0-9][\w.-]*: )(?:o kit e da linha 1\.x|o prumo é feito)[^\r\n]*?1\.19\.5\.?")
 CAMPO_DO_KIT_JSON = re.compile(r'("(?:versao|atualizado_em)":\s*)"[^"]*"')
@@ -281,7 +283,7 @@ def mascarar(texto, lado, arquivo=None):
                            ("<HOME>", lado["home"])):
         texto = texto.replace(caminho, marca)
     texto = FRASE.sub("<FRASE>", DESLIGADOS.sub("", HORA_DO_BACKUP.sub(r"\1<HORA>\2", texto)))
-    texto = TROCADAS.sub("", CANCELADO.sub("<CANCELADO>", texto))
+    texto = ESPERAM.sub("", TROCADAS.sub("", CANCELADO.sub("<CANCELADO>", texto)))
     texto = SEM_SKILL.sub("; cole no agente:\n  <FRASE>", texto)
     texto = AVISO_OPENCODE_2.sub(r"\1<AVISO>", texto)
     if arquivo == "kit.json":
@@ -1101,7 +1103,7 @@ def mascara():
     texto_a = modelo % (a["kit"], a["proj"], a["home"], "20261204-101500", "-x-v-proj")
     texto_b = modelo % (b["kit"], b["proj"], b["home"], "20261204-102233", "-x-a-proj")
     kit_json = '{"versao": "%s", "atualizado_em": "%s", "porta": "clone"}'
-    conferir("mascara: so tem os dez itens da lista fechada (o quinto entrou com a instancia, o sexto com a frase curta, o setimo com a do cancelamento, o oitavo com a conta das trocadas, o nono com o pedido para instalar, o decimo com o aviso do OpenCode 2.x)", len(MASCARA) == 10)
+    conferir("mascara: so tem os onze itens da lista fechada (o quinto entrou com a instancia, o sexto com a frase curta, o setimo com a do cancelamento, o oitavo com a conta das trocadas, o nono com o pedido para instalar, o decimo com o aviso do OpenCode 2.x, o decimo primeiro com as peças paradas)", len(MASCARA) == 11)
     conferir("mascara: o caminho do kit, do projeto e do HOME, a memoria em slug e a hora do backup nao contam",
              mascarar(texto_a, a) == mascarar(texto_b, b))
     conferir("mascara: o versao e o atualizado_em do kit.json nao contam",
