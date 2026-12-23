@@ -172,6 +172,7 @@ MAX_REGRAVACOES = 10  # regravacoes inteiras listadas, as de maior custo
 # A conta do TTL (§4.4 do plano de cache): 1 h paga 0,75 x n a mais por turno e cada pausa de 5 a 60 min
 # que ele cobre poupa ~1,2 x C; compensa quando ha uma pausa dessas a cada 1,6 x C / n turnos.
 K_TTL = 1.6
+MIN_TURNOS_TIPO = 100  # turnos de um tipo de subagente para ganhar linha de TTL
 SEM_ESFORCO = "sem esforco"  # a linha do assistant sem o campo effort
 # toolDenialKind: o que o usuario recusou ou interrompeu e qualidade; o resto e a trava do ambiente
 NEGACAO_USUARIO = {"user-rejected", "interrupted"}
@@ -613,14 +614,16 @@ def medir_claude(desde, so_sessao=None):
                         modelo, ver)
                     tarifa = pi * mult_gravacao(cc, cc1h) / 1e6  # US$ por token gravado
                     ct = d["cache_tok"]
-                    ct[(grupo, "t_chamadas")] += 1
-                    ct[(grupo, "t_ctx")] += cr + cc + inp
-                    ct[(grupo, "novos")] += inc
-                    if anterior and quando[mid] and anterior[1] and mesmo_lado:
-                        if TTL_5M < (quando[mid] - anterior[1]).total_seconds() / 60 <= TTL_1H:
-                            ct[(grupo, "pausas_5_60")] += 1
-                    d["grav_tok"][(grupo, "total")] += cc
-                    d["grav_tok"][(grupo, "1h")] += min(max(cc1h, 0), cc)
+                    pausa = bool(anterior and quando[mid] and anterior[1] and mesmo_lado
+                                 and TTL_5M < (quando[mid] - anterior[1]).total_seconds() / 60 <= TTL_1H)
+                    # O subagente soma tambem no tipo dele: o TTL se ajusta por agente
+                    for g in (grupo, agente) if sub else (grupo,):
+                        ct[(g, "t_chamadas")] += 1
+                        ct[(g, "t_ctx")] += cr + cc + inp
+                        ct[(g, "novos")] += inc
+                        ct[(g, "pausas_5_60")] += pausa
+                        d["grav_tok"][(g, "total")] += cc
+                        d["grav_tok"][(g, "1h")] += min(max(cc1h, 0), cc)
                     for cat, n in (("inicio", ini), ("incremento", inc), ("regravacao", rew)):
                         if n:
                             d["grav"][(grupo, cat)] += n * tarifa
@@ -1048,6 +1051,23 @@ def recomendar_ttl(d, grupo):
     return f"1 h ({achado})" if k <= limite else f"5 min ({achado})"
 
 
+def recomendacoes_ttl(d):
+    """(grupo, recomendacao) da principal e de cada tipo de subagente com MIN_TURNOS_TIPO turnos ou mais,
+    do maior numero de turnos para o menor; a linha do tipo diz quanto da gravacao ja e de 1 h."""
+    ct, grav = d["cache_tok"], d["grav_tok"]
+    rec = recomendar_ttl(d, "principal")
+    saida = [("principal", rec)] if rec else []
+    fora = ("principal", "subagentes", "subagente")
+    tipos = [g for g, chave in ct if chave == "t_chamadas" and g not in fora and ct[(g, chave)] >= MIN_TURNOS_TIPO]
+    for g in sorted(tipos, key=lambda g: (-ct[(g, "t_chamadas")], g)):
+        rec = recomendar_ttl(d, g)
+        if rec:
+            total = grav[(g, "total")]
+            uso = 100 * grav[(g, "1h")] / total if total else 0.0
+            saida.append((g, f"{rec}, em uso: 1 h em {uso:.0f}% da gravação"))
+    return saida
+
+
 def linha_skills(skills):
     """A linha SKILLS: as cargas pela ferramenta Skill, o total com a divisao principal e subagentes e,
     por skill, a mesma divisao. Sem carga, diz 0: a ausencia da linha confundiria com o runtime que nao
@@ -1202,7 +1222,7 @@ def calcular_resumo(titulo, d, dias):
         if d["eventos"]:
             eventos = sorted(d["eventos"], key=lambda e: -e[0])
             eventos_total, eventos_caros = len(eventos), eventos[:MAX_REGRAVACOES]
-        ttl = [(g, rec) for g, rec in ((g, recomendar_ttl(d, g)) for g in ("principal", "subagentes")) if rec]
+        ttl = recomendacoes_ttl(d)
     saida_media = d["saida"] // n
     # Principal e subagente separados: o esforco mexe na saida da principal, e a media junta dilui isso
     principais = n - d["sub"]

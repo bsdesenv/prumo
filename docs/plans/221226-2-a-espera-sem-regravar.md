@@ -176,7 +176,7 @@ justificativa: 3 tarefas numa etapa só, sem arquivo em comum; o CHANGELOG das t
 - executor: mecanico
 - decidir: -
 
-### T-2800 — O medidor recomenda o prazo por tipo de agente [pendente]
+### T-2800 — O medidor recomenda o prazo por tipo de agente [concluida]
 - refs: AC-2801, AC-2805
 - depende: -
 - escreve: CHANGELOG.md, docs/DOCUMENTACAO.md, docs/site/index.html, pecas/claude/medir-consumo.py, pecas/claude/medir-consumo.test.py, pecas/spec/consumo/SKILL.md

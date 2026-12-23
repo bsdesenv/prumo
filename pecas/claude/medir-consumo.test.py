@@ -267,6 +267,23 @@ def montar_ttl_curto(home, raiz):
     sessao_em(home, raiz, "7", [linha(f"f{i}", "claude-sonnet-5-5", uso(0, 1000, 0, 10), vazio, ts=None) for i in range(2)])
 
 
+def montar_ttl_tipos(home, raiz, agentes):
+    """Um subagente por item (tipo ou None, turnos, minutos entre turnos, grava em 1 h): abre com 20k e cresce 1k."""
+    vazio = {"type": "text", "text": ""}
+    sid = "99999999-0000-0000-0000-000000000000"
+    pasta = os.path.join(home, ".claude", "projects", raiz.replace("/", "-"), sid, "subagents")
+    os.makedirs(pasta)
+    for n, (tipo, turnos, passo, em_1h) in enumerate(agentes):
+        with open(os.path.join(pasta, f"agent-{n}.jsonl"), "w") as f:
+            for i in range(turnos):
+                cr, cc = (20_000 + i * 1000, 1000) if i else (0, 20_000)
+                f.write(linha(f"k{n}-{i}", "claude-sonnet-5-5", uso(cr, cc, 0, 10, cc1h=cc if em_1h else 0), vazio,
+                              lateral=True, ts=agora(minutos=(turnos - i) * passo)) + "\n")
+        if tipo:
+            with open(os.path.join(pasta, f"agent-{n}.meta.json"), "w") as f:
+                json.dump({"agentType": tipo}, f)
+
+
 def montar_taxa(home, raiz, nome, chamadas, leitura, entrada):
     """`chamadas` da principal em sequência de 1 min, cada uma lendo `leitura` do cache e pagando
     `entrada` sem cache, sem gravar nada."""
@@ -1170,7 +1187,7 @@ with tempfile.TemporaryDirectory() as tmp:
     l_taxa = next((l for l in g12.splitlines() if l.startswith("TAXA DE ACERTO do cache")), "")
     l_ev = next((l for l in g12.splitlines() if l.startswith("REGRAVACOES inteiras")), "")
     l_ttl = {g: next((l for l in g12.splitlines() if l.startswith(f"TTL recomendado {g}")), "")
-             for g in ("principal", "subagentes")}
+             for g in ("principal",)}
     conferir("cinco causas: pausa, troca de modelo, troca de versão, compactação pelo marcador e desconhecida",
              all(f"{c} US$" in l_c12 for c in ("pausa", "troca de modelo", "troca de versao", "compactacao", "desconhecida"))
              and "outra" not in l_c12)
@@ -1196,12 +1213,26 @@ with tempfile.TemporaryDirectory() as tmp:
                  (l for l in g8.splitlines() if l.startswith("REGRAVACOES inteiras")), ""))
     conferir("TTL: uma pausa de 5 a 60 min em 8 turnos, abaixo do limite de 1,6 x C / n, recomenda 1 h",
              l_ttl["principal"].startswith("TTL recomendado principal: 1 h (pausas de 5 a 60 min: 1 em 8 turnos"))
-    conferir("TTL do subagente sem pausa: 5 min", l_ttl["subagentes"].startswith("TTL recomendado subagentes: 5 min (nenhuma pausa"))
     rodar(home12, raiz12, "--dias", "7", "--gravar-baseline")
     m12 = ler_json(os.path.join(raiz12, ".claude", "consumo-baseline.json"))["runtimes"]["claude"]
     conferir("linha de base guarda a taxa de acerto dos dois baldes, e o delta a compara",
              m12.get("acerto_principal") == 19.4 and m12.get("acerto_subagentes") == 63.6
              and "taxa de acerto da principal 19.4% -> 19.4%" in medidor.delta(m12, m12))
+    saidas_tipo = {}
+    for nome_t, agentes in (("dois", (("etapa", 100, 6, True), ("pleno", 101, 1, False))),
+                            ("poucos", (("etapa", 99, 6, False), (None, 120, 6, False)))):
+        h_t = os.path.join(tmp, "home-tipo-" + nome_t)
+        r_t = os.path.realpath(os.path.join(tmp, "tipo-" + nome_t))
+        os.makedirs(r_t)
+        montar_ttl_tipos(h_t, r_t, agentes)
+        saidas_tipo[nome_t] = rodar(h_t, r_t, "--dias", "7")
+    ls = [l for l in saidas_tipo["dois"].splitlines() if l.startswith("TTL recomendado")]
+    conferir("TTL por tipo: etapa 1 h, pleno 5 min, com o em uso",
+             len(ls) == 2 and ls[0].startswith("TTL recomendado pleno: 5 min")
+             and ls[0].endswith("em uso: 1 h em 0% da gravação") and ls[1].startswith("TTL recomendado etapa: 1 h")
+             and ls[1].endswith("em uso: 1 h em 100% da gravação"))
+    conferir("TTL: a linha que somava os subagentes saiu", "TTL recomendado subagentes" not in saidas_tipo["dois"] + g12)
+    conferir("TTL por tipo: 99 turnos ou sem tipo, nenhuma linha", "TTL recomendado" not in saidas_tipo["poucos"])
     home13 = os.path.join(tmp, "home13")
     raiz13 = os.path.realpath(os.path.join(tmp, "ttl_curto"))
     os.makedirs(raiz13)
@@ -1820,7 +1851,6 @@ GRAVACAO regravacao por causa: pausa US$ 0.40 (8.2%, 2 chamadas) | compactacao (
 TAXA DE ACERTO do cache, leitura / (leitura + gravacao + entrada): principal 91.3% (n=32) | subagentes 96.6% (n=12)
 REGRAVACOES inteiras 5, as 5 mais caras (UTC): 2026-09-02 03:40 principal 11111111 70k US$ 0.28 pausa (98 min, TTL de 60 min) | 2026-09-02 07:00 principal 22222222 60k US$ 0.15 compactacao (deduzida) | 2026-09-02 04:00 principal 11111111 25k US$ 0.12 pausa (18 min, TTL de 5 min) | 2026-09-02 03:41 principal 11111111 20k US$ 0.05 compactacao | 2026-09-02 02:02 principal 11111111 10k US$ 0.04 desconhecida
 TTL recomendado principal: 1 h (pausas de 5 a 60 min: 1 em 31 turnos, 1 a cada 31; C 127k, n 1.0k, limite 1 pausa a cada 196 turnos)
-TTL recomendado subagentes: 5 min (nenhuma pausa de 5 a 60 min em 12 turnos; C 37k, n 0.2k, limite 1 pausa a cada 354 turnos)
 SAIDA media de 4949 tokens por chamada | principal 4927 | subagente 5008 | piso em 7 respostas: usage gravado abaixo do escrito, sem o raciocinio
 SAIDA por agente: principal 4927 (n=32) | mecanico 10 (n=6) | levantamento 10 (n=4) | navegador 40000 (n=1) | pleno 20000 (n=1)
 RACIOCINIO da principal US$ 2.29 (46.2%), a saida cobrada menos o escrito: sem esforco 21 chamadas, 104.3 mUS$ por chamada, US$ 2.19 | xhigh 5 chamadas, 5.0 mUS$ por chamada, US$ 0.03 | max 3 chamadas, 13.4 mUS$ por chamada, US$ 0.04 | high 2 chamadas, 15.0 mUS$ por chamada, US$ 0.03

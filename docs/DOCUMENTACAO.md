@@ -1502,8 +1502,11 @@ balde: a conversa principal tem pausa humana e costuma sair com 1 h, o subagente
 costuma sair com 5 min. O kit **não** grava `promptCacheTtl` nem `subagentPromptCacheTtl`. A
 gravação de 1 h custa mais que a de 5 min (os multiplicadores estão no topo do `.claude/precos.json`).
 Com C tokens de contexto e n tokens novos gravados por turno, 1 h compensa quando há uma pausa de 5 a
-60 min a cada 1,6 × C ÷ n turnos, ou menos. A linha `TTL recomendado` do medidor faz essa conta por
-balde e é conta, não ordem: mudar o TTL é decisão sua, no seu `settings.json`. O TTL que a linha do cache do `aviso-contexto` usa é o da última gravação da conversa principal.
+60 min a cada 1,6 × C ÷ n turnos, ou menos. A linha `TTL recomendado` do medidor faz essa conta,
+uma para a principal e uma por tipo de subagente com 100 turnos ou mais, e é conta, não ordem: mudar o
+TTL é decisão sua. O da principal fica no seu `settings.json`; o de um tipo, no cabeçalho do agente
+(`experimental:` com `cacheTtl: 1h`). Se a espera é de teste ou portão acima de 5 minutos, encurte-o
+primeiro: sem a espera, 1 h só custa mais. O TTL que a linha do cache do `aviso-contexto` usa é o da última gravação da conversa principal.
 
 **O que quebra o cache**
 
@@ -1532,7 +1535,7 @@ MCP mínimo)
 | `aviso-consumo` (`SessionStart`) | Lê `~/.claude/settings.json`, `.claude/settings.json`, `.claude/settings.local.json` e o ambiente. Com cache desligado, tool search desligado ou `opusplan`, põe uma linha para o humano, só em `systemMessage`. Configuração limpa: nada |
 | `aviso-contexto` (`Stop`) | Diz quanto custa voltar de uma pausa maior que o tempo do cache (5 minutos ou 1 hora, pela última chamada que gravou cache), pelo `precos.json`; sem preço, diz só o que fazer. Toda resposta termina com a linha do cache, em linguagem simples: `Cache ativo até 14:32. Depois desse horário, use /clear: outra mensagem faria o agente reler todo o contexto (150 mil tokens, ~US$ 1,48).` (sem preço, `(150 mil tokens).`). O horário é o início do último pedido ao modelo mais o tempo do cache, no fuso da máquina: conta do início, e não da gravação da resposta, porque o tempo de geração já gasta o cache. O `Stop` não traz o vencimento que o Claude Code sabe (só o rodapé o recebe, no campo `prompt_cache`), então o horário é estimado pelo transcript e pode diferir em segundos do rodapé. Sem horário no transcript ou sem nenhum cache na conversa, a linha não sai. Quando as últimas 50 chamadas principais distintas (por `message.id`) estão todas em esforço `max`, a saída termina com `Esforço max há N respostas: /effort high se a decisão de rumo acabou.` (N cresce a cada chamada distinta; chamada sem o campo `effort` herda o último conhecido, como o rodapé; sai também sem cache). A frase só avisa, não troca o esforço Com a instalação pela metade (há `spec/_fontes/kit.json` e ainda falta `spec/produto.md`), o hook não diz nada, nem no pedido nem no fim da resposta. A conversa que começa pela frase do instalador (`continue a instalação do prumo`, também sem o nome ou com a pasta do kit, a completa, ou as publicadas até a 1.6.2) fica sem aviso até o fim, mesmo depois de a `spec/produto.md` ser escrita. As frases só mandam retomar pelo plano quando há um em aberto em `docs/plans/` ou `spec/features/` (rascunho, proposto, pronta, aprovado ou em-implementacao; `README.md` não conta); sem ele, pedem o `/clear` sem citar plano. |
 | `statusline` | Custo de `cost.total_cost_usd`, contexto de `context_window.current_usage` e o segmento `cache 91% até 14:32`, ou `cache frio` em amarelo quando venceu. O campo `prompt_cache` exige Claude Code 2.1.251 ou mais novo; sem ele, cai no cálculo pelo `precos.json`. Depois de `/compact`, o contexto fica zerado até a próxima chamada |
-| `medir-consumo` | Taxa de acerto da principal e dos subagentes, por dia; as dez regravações mais caras com causa e prova; `TTL recomendado` por balde (abaixo) |
+| `medir-consumo` | Taxa de acerto da principal e dos subagentes, por dia; as dez regravações mais caras com causa e prova; `TTL recomendado` da principal e por tipo de subagente (abaixo) |
 | `verificar-preambulo.sh` (etapa `PREAMBULO` do portão) | Orçamento da camada 1: `CLAUDE.md` mais `@imports` (fora de crase e de bloco cercado), `AGENTS.md` quando não é link, `description` de agente, skill e comando, corpo de agente (10240 bytes cada, porque o `etapa` tem 9,7 KB); `model:` em skill ou comando reprova. Os orçamentos são variáveis de ambiente no topo do script |
 
 Fora do Claude Code, quem faz esse papel é o `aviso-cache` do OpenCode: um toast de 15 s no fim de cada resposta, com o horário de vencimento só nos modelos Claude e, nos outros provedores, quanto do contexto veio do cache e o que custa se ele cair (seção 10).
@@ -1545,7 +1548,8 @@ Fora do Claude Code, quem faz esse papel é o `aviso-cache` do OpenCode: um toas
 - `REGRAVACOES inteiras`: as dez mais caras, cada uma com a causa e a prova. Causas, em ordem de
   precedência: compactação, pequena, pausa (vence a troca que veio junto), troca de modelo, troca de
   versão, sem horário, desconhecida.
-- `TTL recomendado <balde>`: a conta de cima.
+- `TTL recomendado <principal ou tipo de subagente>`: a conta de cima. A do tipo termina com
+  `em uso: 1 h em N% da gravação`, que diz se o ajuste pegou.
 - A linha de base ganha `acerto_principal` e `acerto_subagentes`. Base gravada antes dessa versão
   não tem os campos: regravar depois de atualizar o kit.
 
@@ -2570,7 +2574,9 @@ manutencao/                 # só de quem mantém o kit; nada daqui vai ao pacot
 ```
 
 **O portão do kit.** `sh testar.sh` roda todos os harnesses. Verde, imprime só o resumo (`testar: N harnesses
-verdes`); com `sh testar.sh -v`, cada harness verde ganha a sua linha. A falha aparece igual nos dois modos, e a
+verdes`); com `sh testar.sh -v`, cada harness verde ganha a sua linha. Com testes nos argumentos (`sh testar.sh
+<testes>`), só eles rodam, ao mesmo tempo, sem exigir os ganchos nem a lista de termos: é a verificação de uma tarefa,
+e a última linha diz `parcial`. O portão é sem argumentos. A falha aparece igual nos dois modos, e a
 linha dela diz como o harness saiu: `FALHA  <arquivo> (código N)` ou, com código acima de 128,
 `FALHA  <arquivo> (código N: morto pelo sinal N-128)`. Abaixo vêm os casos que falharam e o fim da saída, ou
 `(saída vazia)` quando o harness não imprimiu nada.
