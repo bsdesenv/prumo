@@ -85,18 +85,37 @@ def _url(gitdir, projeto, push=False):
     return r.stdout.strip() if r.returncode == 0 else ""
 
 
+def _conferir_reescrita(gitdir, projeto, sha):
+    """O prumo nunca reescreve o histórico: se o que o servidor tinha, e está aqui, saiu dele, foi alguém. Juntar ou
+    enviar traria de volta o que foi tirado."""
+    antigo = _g(gitdir, projeto, "rev-parse", "--verify", "-q", REF_RASTREIO)
+    head = _head(gitdir, projeto)
+    if antigo.returncode or not head:
+        return
+    comuns = _g(gitdir, projeto, "merge-base", "--all", antigo.stdout.strip(), head).stdout.split()
+    if not all(_ancestral(gitdir, projeto, comum, sha) for comum in comuns):
+        raise _Recusa("o histórico do servidor foi refeito por fora. Não juntei, para não trazer de volta o que alguém "
+                      "tirou; fale com quem cuida do servidor. Nada mudou no projeto. Se o time combinou ficar com o que "
+                      "está no servidor, siga \"Servidor com o histórico refeito\" em "
+                      "https://github.com/bsdesenv/prumo/blob/main/docs/DOCUMENTACAO.md")
+
+
 def _busca_main(gitdir, projeto, origem):
     """Busca o main do servidor para o rastreio e devolve o sha dele, ou None quando o servidor não tem o ramo.
-    Só lê o servidor: nada é mandado. Servidor que não responde levanta _ServidorFora."""
+    Só lê o servidor: nada é mandado. Servidor que não responde levanta _ServidorFora. O histórico refeito por fora
+    recusa, e o rastreio fica na última versão aceita."""
     r = _g(gitdir, projeto, "ls-remote", origem, REF_MAIN)
     if r.returncode:
         raise _ServidorFora(_saida(r))
     shas = [linha.split()[0] for linha in r.stdout.splitlines() if linha.split()[1:] == [REF_MAIN]]
     if not shas:
         return None
-    f = _g(gitdir, projeto, "fetch", "--quiet", origem, f"+{REF_MAIN}:{REF_RASTREIO}")
+    # --refmap vazio: a busca não move o rastreio antes da conferência
+    f = _g(gitdir, projeto, "fetch", "--quiet", "--refmap=", origem, REF_MAIN)
     if f.returncode:
         raise _ServidorFora(_saida(f))
+    _conferir_reescrita(gitdir, projeto, shas[0])
+    _g(gitdir, projeto, "update-ref", REF_RASTREIO, shas[0])
     return shas[0]
 
 
@@ -146,12 +165,18 @@ def _executar(fn, projeto):
 
 
 def _barrado_por_sujo(gitdir, projeto, head, sha, difs, comando):
-    """Arquivo com mudança não salva no caminho: nada é mexido."""
-    # o arquivo solto onde o que chega quer uma pasta, ou o contrário, também está no caminho
-    sujos = [s for s in _sem_salvar(gitdir, projeto, head)
-             if any(s == d[-1] or s.startswith(d[-1] + "/") or d[-1].startswith(s + "/") for d in difs)]
+    """Arquivo com mudança não salva no caminho, ou coisa da pessoa onde um arquivo chega: nada é mexido."""
+    caminhos = {d[-1] for d in difs}
+    sujos = [s for s in _sem_salvar(gitdir, projeto, head) if s in caminhos]
+    # o que o salvar não leva (está noutro repositório) ou não resolve (está onde chega uma pasta, ou o contrário)
+    presos = [c for c in J.no_caminho(projeto, difs) if c not in sujos]
+    if presos:
+        print("não mexi em nada: chegaria um arquivo onde já há coisa sua, e o salvar não resolve:")
+        for caminho in presos:
+            print("  " + caminho)
+        print(f"Tire o que está ali (mova ou renomeie) e rode `{P.AMBIENTE} {comando}` de novo.")
     if not sujos:
-        return False
+        return bool(presos)
     print("não mexi em nada: chegaria mudança em arquivo que você mudou e ainda não salvou:")
     for caminho in sujos:
         print("  " + caminho)
@@ -182,9 +207,9 @@ def _juntar(gitdir, projeto, head, sha, comando):
 
 
 def _falta_terminar(gitdir, projeto, comando):
-    estado = J.pendente(gitdir, projeto)
-    if not estado:
-        return False
+    estado, parou = J.pendente(gitdir, projeto)
+    if parou or not estado:
+        return parou
     print(f"não {comando}: falta terminar a junção com o servidor.")
     for linha in J.o_que_falta(gitdir, projeto, estado):
         print(linha)
@@ -221,12 +246,9 @@ def _desistir(gitdir, projeto):
     if not estado or _head(gitdir, projeto) != estado["nosso"]:
         print("não há junção para desistir")
         return C.SAIDA_FEITO
-    pasta, guardados = J.desistir(gitdir, projeto, estado)
+    guardados = J.desistir(gitdir, projeto, estado)
     print("Desisti da junção: o ambiente voltou ao que você tinha salvo, e o servidor não mudou.")
-    if guardados:
-        print(f"O que você tinha escrito depois da junção ficou em {pasta}:")
-        for caminho in guardados:
-            print("  " + caminho)
+    J.contar_guardados(guardados)
     return C.SAIDA_FEITO
 
 

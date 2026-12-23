@@ -13,6 +13,8 @@ pre-commit não tem exceção. As funções que tiram caminhos (linhas_exclude, 
 ErroDestinos; mensagem e rotulo só descrevem.
 """
 
+import re
+
 PROJETO = "projeto"
 MAQUINA = "maquina"
 APARTE = "aparte"  # o grupo vai a um repositório à parte (o sobreposto do ambiente, F2 do 151226)
@@ -219,6 +221,15 @@ def resumo(destinos, grupos, host):
     if _atalho(destinos) == "aparte":
         return f"{rotulo(destinos)}, {remoto}"
     return _descreve(destinos, remoto)
+
+
+def resumo_confere(destinos, grupos, tem_servidor, frase):
+    """A frase diz o que os destinos dizem e se há servidor. O nome do servidor não conta: cada máquina pode chamar o
+    mesmo de um jeito, e o kit.json é de todos."""
+    if not tem_servidor:
+        return frase == resumo(destinos, grupos, None)
+    modelo = resumo(destinos, grupos, "servidor.invalid")
+    return re.fullmatch(".+".join(map(re.escape, modelo.split("servidor.invalid"))), str(frase)) is not None
 
 
 def _descreve(destinos, remoto=None):

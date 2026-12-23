@@ -206,8 +206,8 @@ def caso_sem_conflito(tmp):
     beto.amb("salvar")
     beto.amb("enviar")
     ana.manda(PLANO, ana.ler(PLANO) + "mais da ana\n")
-    conferir("a mudança de um segue o arquivo que o outro renomeou",
-             ana.ler(PLANO) is None and "mais da ana" in (ana.ler("docs/plans/151226-renomeado.md") or ""))
+    conferir("renomear conta como apagar e criar: o que um mudou e o que o outro renomeou ficam os dois",
+             "mais da ana" in (ana.ler(PLANO) or "") and ana.ler("docs/plans/151226-renomeado.md") is not None)
     em_dia(mesa, "renomeado")
 
 

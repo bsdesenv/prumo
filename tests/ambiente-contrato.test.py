@@ -88,7 +88,8 @@ def provas(tmp, home):
     argv = roda.call_args.args[0]
     env = roda.call_args.kwargs.get("env")
     conferir("o comando leva --git-dir e --work-tree do sobreposto antes do subcomando",
-             argv == ["git", "--git-dir", gitdir, "--work-tree", projeto_a, "status", "--short"])
+             argv == ["git", "--git-dir", gitdir, "--work-tree", projeto_a, "-c", "core.fsmonitor=false",
+                      "status", "--short"])
     conferir("o ambiente do processo filho não traz GIT_DIR, GIT_WORK_TREE nem GIT_INDEX_FILE",
              env is not None and not any(v in env for v in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")))
     conferir("o ambiente do processo filho mantém as outras variáveis",

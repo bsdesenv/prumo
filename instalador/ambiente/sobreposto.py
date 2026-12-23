@@ -202,7 +202,8 @@ def _com_resumo(git, frase):
 
 def gravar_resumo(projeto):
     """Reescreve só git.resumo do kit.json, a partir do git.destinos e do remoto confirmado. Sem kit.json, sem
-    git.destinos (o legado) ou com o resumo já igual, não toca no arquivo. Devolve True quando gravou."""
+    git.destinos (o legado) ou com o resumo que já confere, não toca no arquivo: outro nome para o mesmo servidor não
+    regrava o que é de todos. Devolve True quando gravou."""
     caminho = os.path.join(projeto, ARQ_KIT)
     if not os.path.isfile(caminho):
         return False
@@ -214,7 +215,10 @@ def gravar_resumo(projeto):
     git = dados.get("git") if isinstance(dados, dict) else None
     if not isinstance(git, dict) or not isinstance(git.get(CHAVE_DESTINOS), dict):
         return False
-    frase = D.resumo(git[CHAVE_DESTINOS], D.GRUPOS_PADRAO, _host_confirmado(projeto))
+    host = _host_confirmado(projeto)
+    if D.resumo_confere(git[CHAVE_DESTINOS], D.GRUPOS_PADRAO, host is not None, git.get(CHAVE_RESUMO)):
+        return False
+    frase = D.resumo(git[CHAVE_DESTINOS], D.GRUPOS_PADRAO, host)
     dados["git"] = _com_resumo(git, frase)
     novo = (json.dumps(dados, indent=1, ensure_ascii=False) + "\n").encode("utf-8")  # o formato do acoes.py
     if novo == bruto:
