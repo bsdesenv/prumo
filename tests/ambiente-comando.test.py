@@ -88,7 +88,7 @@ def caso_despacho():
     esperado = [
         (["iniciar"], "iniciar", (PROJ,), {}),
         (["salvar"], "salvar", (PROJ,), {}),
-        (["estado"], "estado", (PROJ,), {}),
+        (["estado"], "estado", (PROJ,), {"por_terminar": _QualquerFuncao()}),
         (["remoto", URL], "remoto", (PROJ, URL), {}),
         (["clonar", URL], "clonar", (PROJ, URL), {}),
         (["enviar"], "enviar", (PROJ,), {"aceitar": False, "por_terminar": _QualquerFuncao()}),

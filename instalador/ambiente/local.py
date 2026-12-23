@@ -299,21 +299,24 @@ def salvar(projeto):
         return _salvar(projeto, gitdir, destinos.get("planos") == D.APARTE)
 
 
-def _estado_remoto(real, gitdir, alertas):
-    """Mostra o servidor do envio, e alerta quando ele não é o confirmado. Devolve (há servidor, está confirmado)."""
+def _estado_remoto(real, gitdir, alertas, por_terminar):
+    """Mostra o servidor do envio, e alerta quando ele não é o confirmado. Devolve (há servidor, está confirmado,
+    dá para chamar a equipe). Sem dar, o endereço sai numa linha; dando, vai dentro da mensagem, no fim."""
     r = _git(gitdir, real, "remote", "get-url", "--push", C.REMOTO)
     if r.returncode:
         print("Servidor: nenhum, o ambiente está só neste computador.")
-        return False, False
+        return False, False, False
     host = V.host_da_url(_txt(r))
     confirmado = V.host_confirmado(gitdir) == host
     print(f"Servidor: {host}, " + ("confirmado por você." if confirmado else "ainda não confirmado por você."))
-    print(f"Endereço para a equipe: {V.endereco_para_equipe(_txt(r))}")
+    chamar = confirmado and por_terminar is not None and not por_terminar()
+    if not chamar:
+        print(f"Endereço para a equipe: {V.endereco_para_equipe(_txt(r))}")
     if confirmado:
-        return True, True
+        return True, True, chamar
     alertas.append(f"o remoto {host} não está confirmado: o enviar recusa. Confirme com "
                    f"`{P.AMBIENTE} remoto <url>` num terminal")
-    return True, False
+    return True, False, False
 
 
 def _data_da_busca(gitdir):
@@ -428,7 +431,7 @@ def _proximo_passo(sem_salvar, tem_remoto, confirmado, a_frente):
     return "nada a fazer, o ambiente está em dia."
 
 
-def estado(projeto):
+def estado(projeto, por_terminar=None):
     """Mostra a ligação, o servidor, o que não foi salvo nem enviado, os termos, os alertas e o próximo passo.
     Sai sempre 0."""
     real = os.path.realpath(projeto)
@@ -443,7 +446,7 @@ def estado(projeto):
     print(f"ligação: ok, o ambiente deste projeto fica em {gitdir}")
     S.garantir_bytes(gitdir, real)
     alertas = []
-    tem_remoto, confirmado = _estado_remoto(real, gitdir, alertas)
+    tem_remoto, confirmado, chamar = _estado_remoto(real, gitdir, alertas, por_terminar)
     a_frente = _estado_sincronia(real, gitdir, tem_remoto)
     sem_salvar = _estado_arquivos(real, gitdir)
     termos = V.termos_do_projeto(gitdir)
@@ -476,6 +479,10 @@ def estado(projeto):
     else:
         passo = f"rode `{P.AMBIENTE} receber` para terminar o que parou no meio."
     print("Próximo passo: " + passo)
+    if chamar:
+        from instalador.ambiente import troca  # aqui dentro: a troca carrega o clonar, que carrega este módulo
+
+        troca.mensagem_da_equipe(gitdir, real, "Para chamar alguém da equipe:")
     return C.SAIDA_FEITO
 
 
@@ -557,7 +564,7 @@ def remoto(projeto, url):
     return C.SAIDA_FEITO
 
 
-def main(argv, projeto=None):
+def main(argv, projeto=None, por_terminar=None):
     """O despacho dos quatro subcomandos deste módulo; argv são os argumentos depois de `prumo ambiente`."""
     real = os.path.realpath(projeto or os.getcwd())
     cmd, resto = (argv[0], argv[1:]) if argv else ("", [])
@@ -567,7 +574,7 @@ def main(argv, projeto=None):
         if cmd == "salvar" and not resto:
             return salvar(real)
         if cmd == "estado" and not resto:
-            return estado(real)
+            return estado(real, por_terminar=por_terminar)
         if cmd == "remoto" and len(resto) == 1:
             return remoto(real, resto[0])
     except (S.ErroSobreposto, D.ErroDestinos, OSError) as erro:

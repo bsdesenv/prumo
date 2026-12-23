@@ -394,7 +394,8 @@ def _avisar_do_codigo(gitdir, projeto):
     lista = G.resumir(todos, achados)
     linhas = ["", "Antes de chamar a equipe: estes arquivos ainda estão no git do código, e o ambiente à parte "
               "também os guarda:", *("  " + c for c in lista), "Tire-os de lá (o arquivo fica no disco):",
-              "  " + G.comando(lista), "Faça um commit e envie o código, antes de chamar a equipe."]
+              "  " + G.comando(lista), "Faça um commit e envie o código, antes de chamar a equipe.",
+              "Se não tirar agora, o seu próximo git pull pode parar."]
     for linha in _frases_no_terminal(linhas):
         print(linha)
 
@@ -410,9 +411,16 @@ def _convidar(gitdir, projeto, por_terminar):
                                           "A mensagem para a equipe aparece no próximo envio."]):
             print(linha)
         return
+    mensagem_da_equipe(gitdir, projeto, "Para a equipe usar o mesmo ambiente:")
+    os.remove(marca)
+
+
+def mensagem_da_equipe(gitdir, projeto, titulo):
+    """A mensagem pronta, depois do que ainda está no git do código; o endereço sai sem usuário, senha nem token.
+    O enviar a mostra uma vez; o estado, sempre que a instalação está pronta: ela não se perde."""
     _avisar_do_codigo(gitdir, projeto)
     url = _url(gitdir, projeto, push=True)
-    linhas = ["", "Para a equipe usar o mesmo ambiente:",
+    linhas = ["", titulo,
               "1. Dê a cada pessoa acesso ao repositório, no site do servidor.",
               "2. Mande a ela a mensagem abaixo (é só copiar):", "",
               "   O ambiente de IA do projeto está num repositório",
@@ -427,7 +435,6 @@ def _convidar(gitdir, projeto, por_terminar):
               "     " + V.endereco_para_equipe(url)]
     for linha in _frases_no_terminal(linhas):
         print(linha)
-    os.remove(marca)
 
 
 def _enviar(gitdir, projeto, aceitar):

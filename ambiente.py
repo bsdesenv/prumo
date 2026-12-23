@@ -65,7 +65,7 @@ def _forma_ok(cmd, resto):
 
 
 def _por_terminar(projeto):
-    import instalar  # só quando há a mensagem da equipe por sair: o instalador inteiro não se carrega à toa
+    import instalar  # só quando a mensagem da equipe pode sair: o instalador inteiro não se carrega à toa
     return instalar.por_terminar(projeto)
 
 
@@ -82,7 +82,7 @@ def despachar(argv, projeto):
         resto = [endereco_colado(resto[0])]
     try:
         if cmd in ("iniciar", "salvar", "estado", "remoto"):
-            return L.main([cmd, *resto], projeto=projeto)
+            return L.main([cmd, *resto], projeto=projeto, por_terminar=lambda: _por_terminar(projeto))
         if cmd == "clonar":
             return AmbienteClonar.clonar(projeto, resto[0])
         if cmd == "enviar":

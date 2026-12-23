@@ -295,7 +295,10 @@ def caminho_inteiro(tmp):
     conferir("Ana: o envio seguinte não repete a mensagem", rc == 0 and "Enviado" in saida
              and "Para a equipe" not in saida and OPCAO not in saida, saida)
     rc, saida = ana.amb("estado")
-    conferir("Ana: o estado traz o endereço numa linha", "Endereço para a equipe: " + mesa.srv in saida.splitlines(),
+    mensagem = saida[saida.find("Para chamar alguém da equipe:"):]
+    conferir("Ana: o estado, com a instalação pronta, traz a mensagem inteira de novo, com o endereço dentro dela",
+             "Para chamar alguém da equipe:" in saida and "Endereço para a equipe:" not in saida
+             and mensagem.split("\n", 1)[1].strip() == convite.split("Para a equipe usar o mesmo ambiente:\n")[1].strip(),
              saida)
 
     beto = mesa.beto()
@@ -391,6 +394,8 @@ def por_terminar_e_assistente_a_mais(tmp):
              and "Para a equipe usar" not in espera and OPCAO not in espera, mesa.primeiro_envio)
     conferir("Ana por terminar: o estado dá o endereço",
              "Endereço para a equipe: " + mesa.srv in mesa.ana.amb("estado")[1])
+    conferir("Ana por terminar: o estado não traz a mensagem",
+             "Para chamar alguém" not in mesa.ana.amb("estado")[1])
     outro = mesa.beto("beto-que-envia")  # sem o assistente a mais, que deixaria a Ana com o que terminar
     rc, saida = outro.amb("clonar", mesa.srv)
     assert rc == 0, saida
@@ -604,7 +609,10 @@ def no_codigo(tmp):
     junto = corrido(convite)
     conferir("Ana: antes da mensagem da equipe, o que ainda está no git do código e o comando",
              0 <= junto.find("Antes de chamar a equipe: estes arquivos ainda estão no git do código")
-             < junto.find("Para a equipe usar") and "e envie o código, antes de chamar a equipe." in junto, convite)
+             < junto.find("Para a equipe usar") and "e envie o código, antes de chamar a equipe. Se não tirar agora, o seu próximo git pull pode parar." in junto, convite)
+    rc, saida = ana.amb("estado")
+    conferir("Ana: o estado traz o mesmo aviso do git do código antes da mensagem", 0 <= corrido(saida).find(
+        "ainda estão no git do código") < corrido(saida).find("Para chamar alguém da equipe:"), saida)
     rc, saida_rm = ana.rodar(comando_da_tela(convite))
     commit, saida_commit = ana.rodar(["git", "commit", "-qm", "chore: tira o ambiente do git"])
     envio, saida_envio = ana.rodar(["git", "push", "-q", "origin", "HEAD"])
@@ -757,7 +765,7 @@ def aviso_do_servidor_estreito(tmp, mesa):
         codigo, saida = terminar(s)
     estado = mesa.ana.amb("estado")[1].splitlines()
     conferir("o remoto com o endereço colado entre aspas e git clone grava só o endereço",
-             codigo == 0 and "Endereço para a equipe: " + mesa.srv in estado, saida + "\n".join(estado))
+             codigo == 0 and "     " + mesa.srv in estado, saida + "\n".join(estado))
 
 
 def terminal_simples(tmp, mesa):
@@ -1074,7 +1082,48 @@ def mutacoes(tmp):
              "Pronto:" in saida and "Falta um passo" not in corrido(saida), saida)
 
 
+def veio_com_o_codigo(tmp, mesa):
+    """A spec/ veio no git do código e ninguém instalou aqui: a tela manda rodar o remover, e a equipe aparece."""
+    origem = mesa.bare("com-spec.git")
+    dono = mesa.beto("dono-do-codigo")
+    dono.instalar("--runtimes", "claude", "--ambiente", "maquina", "--recomendado")
+    dono.git("add", "-f", "spec/_fontes/kit.json")
+    dono.git("commit", "--no-verify", "-qm", "kit no codigo")
+    assert dono.rodar(["git", "push", "--no-verify", "-q", origem, "HEAD:main"])[0] == 0
+    beto = mesa.beto("beto-clone-com-spec")
+    assert beto.rodar(["git", "pull", "-q", "--no-rebase", origem, "main"])[0] == 0
+    with beto.sessao() as s:
+        assert s.esperar_tela()
+        antes = corrido(driver.limpar(s.bruto))
+        s.enviar("esc")
+        terminar(s)
+    conferir("spec que veio com o código: o resumo diz de onde veio e o que fazer com o endereço da equipe",
+             "O prumo daqui veio com o código. Recebeu um endereço da equipe? Rode antes:" in antes
+             and "remover.py" in antes, antes)
+    rc, saida = beto.rodar([sys.executable, os.path.join(mesa.kit, "remover.py"), "--projeto", beto.projeto,
+                            "--sem-perguntas"])
+    with beto.sessao() as s:
+        assert s.esperar_tela()
+        s.enviar("enter")
+        assert s.esperar_tela()
+        entrada = corrido(s.quadro_atual())
+        s.enviar("esc")
+        terminar(s)
+    conferir("depois do remover, a entrada da equipe aparece", rc == 0 and OPCAO in entrada, saida + entrada)
+    with dono.sessao() as s:
+        _, saida = ate_o_fim_com_enter(s)
+    tela = corrido(saida)
+    conferir("quem instalou nesta máquina não lê a linha",
+             "prumo já instalado" in tela and "veio com o código" not in tela, tela)
+
+
 def mutacoes_do_que_e_do_beto(tmp):
+    kit = mutante(tmp, "estado-so-endereco", "instalador/ambiente/local.py",
+                  '        troca.mensagem_da_equipe(gitdir, real, "Para chamar alguém da equipe:")\n', "        pass\n")
+    mesa = Mesa(tmp, "m-estado", kit=kit)
+    conferir("mutação: sem a mensagem no estado, quem não a viu no envio fica sem ela",
+             "Para chamar alguém" not in mesa.ana.amb("estado")[1])
+
     kit = mutante(tmp, "so-os-diferentes", "instalador/ambiente/clonar.py",
                   "ocupados = {self.no_lugar(c) for c in diferem} | set(so_aqui)",
                   "ocupados = {self.no_lugar(c) for c in diferem}")
@@ -1121,6 +1170,7 @@ def main():
         arquivo_diferente(tmp, mesa)
         so_aqui_e_guardar_que_nao_da(tmp, mesa)
         no_codigo(tmp)
+        veio_com_o_codigo(tmp, mesa)
         removeu_e_voltou(tmp, mesa)
         instalou_sozinho_e_entrou(tmp, mesa)
         so_opencode(tmp, mesa)
