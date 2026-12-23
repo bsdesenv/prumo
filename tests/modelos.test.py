@@ -325,7 +325,7 @@ try:
     na_tela = modelos.avisos({"claude": {"leve": "sonnet", "pleno": "haiku", "principal": "haiku"},
                               "opencode": {"leve": "p/a", "pleno": "p/a"}}, True)
     conferir("avisos: diante das perguntas, o fim manda voltar, sem comando",
-             len(na_tela) == 3 and all(a.endswith("volte com ←.") and "--modelo" not in a for a in na_tela))
+             len(na_tela) == 3 and all(a.endswith("escolha Voltar e corrigir.") and "--modelo" not in a for a in na_tela))
     conferir("avisos: nenhum traz o nome interno do papel nem do agente fora do comando",
              not any(nome in a.split("\nPara ")[0] for a in modelos.avisos(
                  {"claude": {"principal": "x y", "pleno": "fable", "leve": "fable"},

@@ -511,7 +511,7 @@ def problemas_da_continuacao(rt, c):
         problemas.append("o segundo instalar perguntou %s" % s["telas"])
     if not ("já é o forte" in normal(s["texto"]) and "já é o médio" in normal(s["texto"])):
         problemas.append("a lista do OpenCode não marca o modelo já escolhido num degrau acima")
-    if "já instalado: pergunta só o que ficou em aberto" not in normal(s["texto"]):
+    if "suas respostas valem: só pergunto o que ficou em aberto" not in normal(s["texto"]):
         problemas.append("a tela não diz que só pergunta o que ficou em aberto")
     if c["modelos"].get("opencode") != ESCOLHIDOS:
         problemas.append("o registro ficou com %s" % c["modelos"].get("opencode"))

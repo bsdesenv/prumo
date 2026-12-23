@@ -175,7 +175,7 @@ def avisos(por_runtime, volta=False):
     não sabe: as respostas ficam lado a lado no resumo, e quem decide é o dev.
     Com volta (a pessoa ainda está diante das perguntas), o fim manda voltar; sem ela, traz o comando,
     numa linha própria. Frases sem prefixo; quem imprime põe o prefixo, quebra e colore."""
-    def fim(comando, na_tela="Para trocar, volte com ←.", rotulo="Para trocar"):
+    def fim(comando, na_tela="Para trocar, escolha Voltar e corrigir.", rotulo="Para trocar"):
         return " " + na_tela if volta else "\n%s: %s" % (rotulo, comando)
 
     avisos = []
@@ -192,7 +192,7 @@ def avisos(por_runtime, volta=False):
         if valor == "fable":
             avisos.append("No Claude Code, o modelo %s é o fable, que depende do plano. Sem ele, o prumo "
                           "usa o opus no lugar, na hora de rodar." % nome_degrau("claude", papel)
-                          + fim("--modelo claude:%s=opus" % papel, "Para fixar o opus, volte com ←.",
+                          + fim("--modelo claude:%s=opus" % papel, "Para fixar o opus, escolha Voltar e corrigir.",
                                 "Para fixar o opus"))
     for runtime, escolhas in por_runtime.items():
         principal, pleno = escolhas.get("principal"), escolhas.get("pleno")
@@ -215,7 +215,7 @@ def avisos(por_runtime, volta=False):
                 avisos.append("No Claude Code, o modelo leve (%s) é mais forte que o médio (%s). Funciona, mas "
                               "as tarefas simples saem mais caras que as difíceis." % (leve, pleno)
                               + fim("--modelo claude:pleno=%s --modelo claude:leve=%s" % (leve, pleno),
-                                    "Para trocar os dois, volte com ←.", "Para trocar os dois"))
+                                    "Para trocar os dois, escolha Voltar e corrigir.", "Para trocar os dois"))
     return avisos
 
 
@@ -413,7 +413,7 @@ def _opencode_efetivas(dados, escolhas, origens):
     return efetivas
 
 
-def _opencode_json(proj, escolhas, feito, pulado, falhou, origens=None):
+def _opencode_json(proj, escolhas, feito, pulado, falhou, origens, gravar):
     """model e small_model do opencode.json; o explore segue o principal. Só grava se mudou.
     Com origem não explícita, o model que o projeto escreveu não é trocado pelo padrão."""
     caminho = os.path.join(proj, "opencode.json")
@@ -453,7 +453,7 @@ def _opencode_json(proj, escolhas, feito, pulado, falhou, origens=None):
         falhou.append("opencode.json: não foi acertado (trocar só a linha não daria o resultado esperado; "
                       "veja se há chave repetida)")
         return
-    _gravar(caminho, texto)
+    gravar(caminho, texto)
     feito.append("opencode.json: model %s, small_model %s" % (efetivas.get("principal", "-"), efetivas.get("leve", "-"))
                  if efetivas else "opencode.json: linha do modelo tirada")
 
@@ -486,13 +486,13 @@ def lacunas_opencode(proj, copiados=()):
     return com, ilegiveis
 
 
-def _agente(caminho, rel, valor, origem, incluir, feito, pulado):
+def _agente(caminho, rel, valor, origem, incluir, feito, pulado, gravar):
     """Um agente: grava o valor no model do cabeçalho; sem valor, tira a lacuna do kit."""
     texto = _ler(caminho)
     if not valor:
         novo = tirar_lacuna(texto)
         if novo != texto:
-            _gravar(caminho, novo)
+            gravar(caminho, novo)
             feito.append(f"{rel}: linha do modelo tirada")
         return
     atual = modelo_do_cabecalho(texto)
@@ -505,16 +505,17 @@ def _agente(caminho, rel, valor, origem, incluir, feito, pulado):
     elif novo == texto:
         pulado.append(f"{rel}: model já é {valor}")
     else:
-        _gravar(caminho, novo)
+        gravar(caminho, novo)
         feito.append(f"{rel}: model {valor}")
 
 
-def aplicar(proj, modelos, origens=None, so=None):
+def aplicar(proj, modelos, origens=None, so=None, gravar=_gravar):
     """Grava os modelos escolhidos nos agentes e no opencode.json do projeto. modelos é
     {runtime: {papel: valor}}; no Claude, papel sem valor fica como está (pendente); no opencode,
     perde a lacuna do kit (SEM_ESCOLHA quando nenhum papel tem valor). origens é a fonte de cada
     valor (flag, tty, kit.json, padrao): fora de flag/tty, o padrão só troca placeholder conhecido.
-    so limita a gravação a esses arquivos (o atualizar, na instância que acabou de trazer).
+    so limita a gravação a esses arquivos (o atualizar, na instância que acabou de trazer). gravar troca
+    quem escreve: com um que não escreve, o feito diz o que mudaria.
     Devolve o que gravou, o que não precisou gravar, com o motivo, e o que falhou: o arquivo que
     falha fica como estava, e os outros seguem."""
     feito, pulado, falhou = [], [], []
@@ -534,12 +535,12 @@ def aplicar(proj, modelos, origens=None, so=None):
                     pulado.append(f"{rel}: ainda não existe")
                 continue
             try:
-                _agente(caminho, rel, valor, por_origem.get(papel), opencode, feito, pulado)
+                _agente(caminho, rel, valor, por_origem.get(papel), opencode, feito, pulado, gravar)
             except (OSError, ValueError) as e:
                 falhou.append(f"{rel}: não foi acertado ({_motivo(e)})")
         if opencode and (so is None or "opencode.json" in so):
             try:
-                _opencode_json(proj, escolhas, feito, pulado, falhou, por_origem)
+                _opencode_json(proj, escolhas, feito, pulado, falhou, por_origem, gravar)
             except (OSError, ValueError) as e:
                 falhou.append(f"opencode.json: não foi acertado ({_motivo(e)})")
     return {"feito": feito, "pulado": pulado, "falhou": falhou}

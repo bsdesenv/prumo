@@ -335,7 +335,8 @@ GABARITO = {
             "  \u001b[2m◇\u001b[0m  Projeto conferido  \u001b[2m<PROJ>\u001b[0m\r",
             "  \u001b[2m│\u001b[0m  \u001b[32m✓\u001b[0m git na raiz, Python <V>\r",
             "  \u001b[2m│\u001b[0m  \u001b[33m!\u001b[0m 3 arquivos não commitados\u001b[2m · o prumo não mexe neles\u001b[0m\r",
-            "  \u001b[2m│\u001b[0m  \u001b[2m· já instalado: pergunta só o que ficou em aberto\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m  · prumo já instalado\r",
+            "  \u001b[2m│\u001b[0m  \u001b[2m· suas respostas valem: só pergunto o que ficou em aberto\u001b[0m\r",
             "  \u001b[2m│\u001b[0m\r",
             "  \u001b[2m◇\u001b[0m  Resumo\r",
             "  \u001b[2m│\u001b[0m  agentes   Claude Code\r",
@@ -344,7 +345,7 @@ GABARITO = {
             "  \u001b[2m│\u001b[0m  git       configuração da IA no git · spec/ e docs/: decidir depois · trava desligada\r",
             "  \u001b[2m│\u001b[0m\r",
             "  \u001b[2m│\u001b[0m  \u001b[2mvai escrever  \u001b[0m1 arquivo no projeto\r",
-            "  \u001b[2m│\u001b[0m                \u001b[2mas peças antigas do kit são atualizadas ou saem; o que você editou fica\u001b[0m\r",
+            "  \u001b[2m│\u001b[0m                \u001b[2mnada do que já existe é sobrescrito\u001b[0m\r",
             "  \u001b[2m│\u001b[0m\r",
             "  \u001b[33m◆\u001b[0m  \u001b[1mInstalando\u001b[0m\r",
             "\r  \u001b[2m│\u001b[0m  \u001b[33m◒\u001b[0m arquivos do projeto   \u001b[33m░░░░░░░░░░\u001b[0m  0/3\u001b[K\r  \u001b[2m│\u001b[0m  \u001b[33m◒\u001b[0m arquivos do projeto   \u001b[33m███░░░░░░░\u001b[0m  1/3\u001b[K\r  \u001b[2m│\u001b[0m  \u001b[33m◒\u001b[0m arquivos do projeto   \u001b[33m███████░░░\u001b[0m  2/3\u001b[K\r  \u001b[2m│\u001b[0m  \u001b[2m· arquivos do projeto   em dia\u001b[0m\u001b[K\r",
@@ -826,7 +827,7 @@ def caso_resumo_com_avisos_de_modelo():
     mesmo = ("No OpenCode, o modelo forte e o médio são o mesmo (opencode-go/glm-5.3). Funciona, mas quem confere "
              "o trabalho usa o mesmo modelo de quem o fez.")
     conferir("o aviso na tela diz o problema em palavras simples e manda voltar",
-             mesmo + " Para trocar, volte com ←." in corrido(casos["na tela"])
+             mesmo + " Para trocar, escolha Voltar e corrigir." in corrido(casos["na tela"])
              and "--modelo" not in corrido(casos["na tela"]))
     conferir("sem a pergunta, ou com o modelo vindo de flag, o mesmo começo fecha com o comando",
              all(mesmo + " Para trocar: --modelo opencode:principal=ID ou --modelo opencode:pleno=ID"
@@ -871,18 +872,15 @@ def caso_resumo_conta_o_que_falta():
             ctx = {"kit": kit, "proj": proj, "manifesto": manifesto, "respostas": r, "mem": os.path.join(base, "mem")}
             return copias.planejar(ctx) + [{"tipo": "kitjson", "dados": {"runtimes": ["claude"]}}]
 
-        def resumo():
-            return texto(I.resumo_tela(r, plano(), proj, {}, None, False))
+        def resumo(previsao=None):
+            return texto(I.resumo_tela(r, plano(), proj, {}, None, False, previsao))
 
-        fica = ("as peças antigas do kit são atualizadas ou saem; o que você editou fica")
         conferir("projeto novo: o resumo conta todos os arquivos", "vai escrever 5 arquivos no projeto" in resumo())
         conferir("projeto novo: o resumo diz que nada do que existe é sobrescrito",
-                 "nada do que já existe é sobrescrito" in resumo() and fica not in resumo())
+                 "nada do que já existe é sobrescrito" in resumo())
         for nome in ("instancia.md", "spec/pasta/um.md", "spec/_fontes/kit.json"):
             escrever(proj, nome)
         conferir("com parte no lugar, o resumo conta só o que falta", "vai escrever 2 arquivos no projeto" in resumo())
-        conferir("no projeto já instalado, o resumo diz o que acontece com as peças que estão lá",
-                 fica in resumo() and "nada do que já existe é sobrescrito" not in resumo())
         lista = texto(I.arquivos_agrupados(plano(), proj, completo=True))
         conferir("a lista dos arquivos também só traz o que falta",
                  "peca.md" in lista and "spec/pasta" in lista and "instancia.md" not in lista
@@ -892,7 +890,18 @@ def caso_resumo_conta_o_que_falta():
         cheio = resumo()
         conferir("com nada a criar, o resumo diz que não há nada novo no projeto",
                  "vai escrever nada novo no projeto" in cheio and "0 arquivo" not in cheio)
-        conferir("com nada a criar, o já instalado também diz que as peças antigas são atualizadas", fica in cheio)
+        conta = {"de": "v1.6.98", "para": "v1.6.100", "mudam": 13, "novos": 0, "saem": 0, "esperam": 0,
+                 "ficam": 0, "atualiza": True, "escreve": True}
+        so = resumo(conta)
+        conferir("já instalado: diz quantos arquivos mudam, de que versão para que versão",
+                 "vai atualizar 13 arquivos do kit, da v1.6.98 para a v1.6.100" in so
+                 and "o que você editou fica como está" in so and "vai escrever" not in so)
+        tudo = resumo(dict(conta, novos=2, saem=1, esperam=2))
+        conferir("já instalado: o novo, o que sai e o que espera entram na frase, com número",
+                 "vai atualizar 13 arquivos do kit, criar 2 e apagar 1 que saiu, da v1.6.98 para a v1.6.100" in tudo
+                 and "2 arquivos esperam junto, por estarem ligados a um que você editou" in tudo)
+        conferir("já instalado sem nada a gravar: diz que está em dia, naquela versão",
+                 "o prumo já está em dia, na v1.6.100" in resumo(dict(conta, mudam=0, atualiza=False, escreve=False)))
 
 
 def main():

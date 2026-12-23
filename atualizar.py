@@ -442,8 +442,7 @@ def relatar_estados(a, proj, itens, parados, feitos, enfeita, ui_mod):
         if pid and pid not in ids:
             ids.append(pid)
     if ids:
-        imprimir_detalhe("  roteiro   ",
-                         problemas_mod.dica(ids[0] if len(ids) == 1 else None), ui_mod)
+        imprimir_detalhe("  roteiro   ", problemas_mod.dica(ids[0] if len(ids) == 1 else None), ui_mod)
         if len(ids) > 1:
             imprimir_detalhe("            ", "ids: " + ", ".join(ids), ui_mod)
 
@@ -469,8 +468,7 @@ def ajustar_pecas(a, proj, itens, gravado, pendente, avisos, ui_mod):
     if devidos:
         linhas, pendentes = ligar_hooks(proj, devidos, a.aplicar)
         for linha in linhas:
-            imprimir_detalhe("  ajuste    ", f".claude/settings.json: {linha}",
-                             ui_mod)
+            imprimir_detalhe("  ajuste    ", f".claude/settings.json: {linha}", ui_mod)
         avisos += pendentes
     allows = allows_devidos(proj, itens, gravado)
     if allows:
@@ -489,8 +487,7 @@ def conferir_ambiente(a, proj, gravado, avisos, ui_mod):
         avisos.append(v2)
     atr = atribuicao(proj, a.aplicar) if sinais(proj, gravado)["claude"] else None
     if atr and atr != "ok":
-        imprimir_detalhe("  ajuste    ", f".claude/settings.json: atribuicao {atr}",
-                         ui_mod)
+        imprimir_detalhe("  ajuste    ", f".claude/settings.json: atribuicao {atr}", ui_mod)
         if atr != "aplicada":
             avisos.append(atr)
     velhas = pendencias_mod.lacunas_aposentadas(fonte.ler_manifesto(fonte.KIT), proj)
@@ -557,7 +554,8 @@ def main(argv=None, resultado=None):
     """argv como o da linha de comando (None: sys.argv). Quem chama no mesmo processo, como o
     instalar, passa um dict em resultado, e o main o preenche com o que a saida diz em texto:
     {"codigo", "aplicadas", "trocadas" (as que já estavam no projeto, em versão antiga), "pendentes":
-    [{"estado", "caminho"}], "avisos": [str], "motivo"}.
+    [{"estado", "caminho"}], "esperam": [caminho], "avisos": [str], "motivo"}. Um "kit_json" no dict vale no
+    lugar do gravado no projeto.
     Com "modelos_com_quem_chama" no dict, o modelo do opencode fica para a etapa modelos de quem chama."""
     if resultado is None:
         resultado = {}
@@ -569,7 +567,7 @@ def main(argv=None, resultado=None):
     codigo, versao = validar_entrada(arq_versao, resultado)
     if codigo:
         return codigo
-    gravado = kit_json_lido(arq_versao)
+    gravado = resultado.pop("kit_json", None) or kit_json_lido(arq_versao)  # o instalar manda o que vai gravar
     enfeita, ui_mod = em_tty()
     try:
         gravado = abrir_fio(a, proj, arq_versao, versao, gravado, enfeita, ui_mod)
@@ -588,6 +586,8 @@ def main(argv=None, resultado=None):
     ajustar_pecas(a, proj, itens, gravado, pendente, avisos, ui_mod)
     regravar_ambiente(proj, gravado, a.aplicar, avisos, ui_mod)  # o sobreposto ligado, só com --aplicar
     notas = conferir_ambiente(a, proj, gravado, avisos, ui_mod)
+    resultado["esperam"] = [nome(proj, i["destino"]) for i in pendente  # paradas pela editada do mesmo grupo
+                            if i["estado"] in ("migrar", "defasada", "falta", "modo") and i["grupo"] in parados]
     if not modelos_depois:
         notas += acertar_modelos_opencode(a, proj, gravado, avisos, ui_mod)
     gravar_kit_json(a, arq_versao, versao, gravado, antes, pendente, enfeita, ui_mod)

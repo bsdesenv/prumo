@@ -1755,9 +1755,16 @@ prumo --help | --version
 - Na tela, cada ação leva um glifo: `✓` escrita agora, `!` só a pendência de verdade, `✗` falhou e
   `○` ainda no plano, que sai sem barra. O que já estava no lugar vira uma linha só, `· N ação(ões)
   já estavam no lugar`: o projeto em dia não parece pendente. O plano e o resumo contam as peças do
-  kit na mesma unidade, arquivos. O "vai escrever" do resumo conta só o que ainda não existe no
-  projeto; sem nada a criar, diz "nada novo no projeto". No projeto já instalado, ele diz também que as
-  peças antigas do kit são atualizadas ou saem, e que o que a pessoa editou fica.
+  kit na mesma unidade, arquivos. Na primeira instalação, o "vai escrever" do resumo conta só o que
+  ainda não existe no projeto; sem nada a criar, diz "nada novo no projeto".
+- Num projeto que já tem o prumo, o "Projeto conferido" diz a versão instalada e a do pacote, e o
+  resumo diz o que muda, com os números do diagnóstico do `atualizar`: "vai atualizar N arquivos do
+  kit, criar N e apagar N que saíram, da vA para a vB", o que a pessoa editou fica como está, e o que
+  espera por estar no grupo de um arquivo editado. A pergunta é "Atualizar agora?" e o fim diz
+  "Atualizado". Sem nada a gravar, a tela diz que o prumo já está em dia e não pergunta; quem reabriu
+  as escolhas (`--reconfigurar` ou "Voltar e corrigir") lê "Nada mudou. Concluir?", com Concluir,
+  Voltar e corrigir e Cancelar. Nesse projeto, "Voltar e
+  corrigir" reabre todas as escolhas, também as gravadas.
 - O `instalar` lê o resultado do `atualizar`, não o texto: o `main(argv, resultado)` devolve as
   aplicadas, as pendentes por estado e caminho, os avisos e o motivo. A pendência que o `atualizar`
   deixa sai por peça, com o caminho e o estado, que é o id do roteiro quando o catálogo o tem.

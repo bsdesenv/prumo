@@ -257,7 +257,7 @@ def reconfigurar(c):
     tela = c.responder(TRAVA, "enter")
     conferir("no --reconfigurar o decidir depois da trava diz que fica como está",
              "fica como está" in marcado(tela), tela)
-    tela = c.em(INSTALAR)
+    tela = c.em("Nada mudou. Concluir")  # voltou e ficou com o gravado: não há o que instalar
     conferir("e fica: vale a trava gravada, não o não que a pessoa deu antes de voltar",
              "trava ligada" in tela and "trava desligada" not in tela, tela)
 

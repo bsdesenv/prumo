@@ -17,6 +17,7 @@ import time
 KIT = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, KIT)  # o instalador/ é do kit, mesmo quando o script é chamado por link
 from instalador import acoes as acoes_mod, ajuda, destinos, modelos, passos_ambiente, perguntas, problemas, respostas, terminal, ui, versao  # noqa: E402
+from instalador import previsao as previsao_mod  # noqa: E402
 from instalador.ambiente import sobreposto, varredura  # noqa: E402
 from instalador.borda.fonte import ler_manifesto  # noqa: E402
 from instalador.borda.projeto import aviso_opencode_2, opencode_2, sinais  # noqa: E402
@@ -186,8 +187,16 @@ def verificar_projeto(proj, simular, reconfigurar=False):
                                 + ("s" if sujos > 1 else "") + ui.fraco(" · o prumo não mexe neles" if sujos > 1
                                                                        else " · o prumo não mexe nele")))
     if os.path.exists(respostas.kit_json_path(proj)):
-        linhas.append(ui.trilho(ui.fraco("· já instalado: " + ("reabre as escolhas" if reconfigurar
-                                                              else "pergunta só o que ficou em aberto"))))
+        de, para = respostas.ler_kit_json(proj).get("versao"), versao.do_kit(KIT)
+        ditas = ["· prumo já instalado" + (", na %s" % de if de else "")]
+        if para and de != para:  # pacote sem versão não tem o que dizer
+            ditas.append("· esta é a " + para)
+        ditas.append("· " + ("pergunto tudo de novo, com as suas respostas marcadas" if reconfigurar
+                             else "suas respostas valem: só pergunto o que ficou em aberto"))
+        largura = max(20, ui.largura() - ui.RECUO)
+        for n, dita in enumerate(ditas):  # a última, a explicação, sai esmaecida
+            pintar = ui.fraco if n == len(ditas) - 1 else str
+            linhas.extend(ui.trilho(pintar(q)) for q in ui.envolver(dita, recuo=2, largura=largura))
     else:
         anteriores = [p for p in respostas.SINAIS_ANTERIOR if os.path.exists(os.path.join(proj, p))]
         if anteriores:
@@ -285,17 +294,17 @@ def avisar_arvore_suja(proj):
         print("  roteiro: " + problemas.dica("arvore-suja"), file=sys.stderr)
 
 
-def cancelada():
+def cancelada(atualizacao=False):
     """Esc ou Ctrl-C antes de escrever: a pessoa fica sabendo que nada foi escrito e como recomeçar. O
     seletor já deixa o cursor no começo da linha; no modo linha, a pergunta ficou aberta e precisa da
     quebra."""
+    frase = ("atualização" if atualizacao else "instalação") + " cancelada: nada foi escrito"
     if terminal.disponivel():
-        print(ui.MARGEM + ui.fraco("■", sys.stderr, sys.stderr) + "  instalação cancelada: nada foi escrito",
-              file=sys.stderr)
+        print(ui.MARGEM + ui.fraco("■", sys.stderr, sys.stderr) + "  " + frase, file=sys.stderr)
         print(" " * ui.RECUO + ui.fraco("Para recomeçar: " + problemas.comando(problemas.NPX + " instalar"),
                                         sys.stderr, sys.stderr), file=sys.stderr)
         return
-    print("\ninstalação cancelada: nada foi escrito", file=sys.stderr)
+    print("\n" + frase, file=sys.stderr)
 
 
 def perguntar_seguir():
@@ -334,24 +343,28 @@ def perguntar_na_linha(pergunta, ver=None):
 # --- O terminal: o fio do resumo ao peso ----------------------------------------------------------
 # O texto de cada passo mora em instalador/tela/instalacao.py; aqui ficam as perguntas e a execução.
 
-def perguntar_instalar(acoes, proj, embutido=False):
+def perguntar_instalar(acoes, proj, embutido=False, atualizacao=False, nada=False):
     """"Instalar agora?": instalar, ver os arquivos (e perguntar de novo), voltar e corrigir, ou cancelar.
-    Chamado pelo atualizar, a pergunta é aplicar as escolhas."""
-    titulo, rotulo = ("Aplicar as escolhas?", "Aplicar") if embutido else ("Instalar agora?", "Instalar")
+    Chamado pelo atualizar, a pergunta é aplicar as escolhas. Com nada a gravar, é concluir, sem a lista."""
+    titulo, rotulo = (("Aplicar as escolhas?", "Aplicar") if embutido else
+                      ("Atualizar agora?", "Atualizar") if atualizacao else ("Instalar agora?", "Instalar"))
+    faz, feito = "escreve o que está no resumo", titulo.rstrip("?")
+    if nada:
+        titulo, rotulo, faz, feito = "Nada mudou. Concluir?", "Concluir", "termina e mostra o que falta", "Nada mudou"
 
     def ver():
         terminal.mostrar(arquivos_agrupados(acoes, proj, completo=True) + [ui.trilho()])
 
     if not terminal.disponivel():  # o seletor devolveria None, e a instalação seguiria sem pergunta
-        return perguntar_na_linha(titulo, ver)
+        return perguntar_na_linha(titulo, None if nada else ver)
+    opcoes = [{"valor": "seguir", "rotulo": rotulo, "dica": faz},
+              {"valor": "ver", "rotulo": "Ver os arquivos", "dica": "a lista, agrupada por pasta"},
+              {"valor": "voltar", "rotulo": "Voltar e corrigir", "dica": "refaz as perguntas, com as suas respostas"},
+              {"valor": "cancelar", "rotulo": "Cancelar", "dica": "sai sem escrever nada"}]
     while True:
         try:  # ← vale como "Voltar e corrigir": o resumo do recomendado manda voltar por ele
-            escolha = terminal.selecionar(titulo, [
-                {"valor": "seguir", "rotulo": rotulo, "dica": "escreve o que está no resumo"},
-                {"valor": "ver", "rotulo": "Ver os arquivos", "dica": "a lista, agrupada por pasta"},
-                {"valor": "voltar", "rotulo": "Voltar e corrigir", "dica": "refaz as perguntas, com as suas respostas"},
-                {"valor": "cancelar", "rotulo": "Cancelar", "dica": "sai sem escrever nada"}], 0,
-                pode_voltar=True, rotulo_feito=titulo.rstrip("?"))
+            escolha = terminal.selecionar(titulo, [o for o in opcoes if not (nada and o["valor"] == "ver")], 0,
+                                          pode_voltar=True, rotulo_feito=feito)
         except terminal.Voltar:
             return "voltar"
         if escolha != "ver":
@@ -368,14 +381,14 @@ FASES = (("o que o git ignora", ("linha", "linha-fora")),
 LARGURA_FASE = 22
 
 
-def executar_tela(acoes, motor, proj):
+def executar_tela(acoes, motor, proj, atualizacao=False):
     """Uma linha por fase, reescrita no lugar com a contagem, e ✓ com o que ficou pronto no fim dela.
     A fase que falha para tudo com ✗; o que já estava no lugar sai como · e "em dia"."""
     resultado = {"feito": [], "pulado": [], "falhou": [], "atualizar": None, "modelos": None,
                  "interrompido": False, "ja": 0}
     if not acoes:
         return resultado
-    print(ui.passo_ativo("Instalando"))
+    print(ui.passo_ativo("Atualizando" if atualizacao else "Instalando"))
     sys.stdout.flush()
     for nome, tipos in FASES:
         grupo = [a for a in acoes if a["tipo"] in tipos]
@@ -594,26 +607,33 @@ def _perguntar_e_planejar(a, args, etapas, manifesto, proj, kit, tty, interativo
             return r_plano
         ctx, acoes, motor = r_plano
         avisou = True
-        if not interativo:
-            return ctx, acoes, motor
+        previsao = ctx.get("previsao") or {}
+        # nada a gravar num projeto que já tem o prumo: quem reabriu as escolhas só conclui ou volta
+        nada = previsao.get("escreve") is False and not a.pelo_atualizar
+        if not interativo or ctx.get("em_dia"):
+            return ctx, acoes, motor  # em dia: não há o que confirmar
         if not tela:
             imprimir_plano(acoes, motor, proj)
         sys.stdout.flush()
         try:
-            escolha = perguntar_instalar(acoes, proj, a.pelo_atualizar) if tela else perguntar_seguir()
+            escolha = (perguntar_instalar(acoes, proj, a.pelo_atualizar, previsao.get("atualiza"), nada) if tela
+                       else perguntar_seguir())
         except KeyboardInterrupt:
-            cancelada()
+            cancelada(previsao.get("atualiza"))
             return 130
         if escolha == "voltar":
             padroes = {k: v for k, v in r["valor"].items() if r["origem"].get(k) == "tty"}
             terminal.apagar_desde(inicio)  # as perguntas e o resumo vão sair de novo
+            if previsao:  # já instalado: o gravado também volta à pergunta, senão não haveria o que corrigir
+                a.reconfigurar, args = True, dict(args, reconfigurar=True)
             continue
         if escolha == "cancelar":
             if tela:
-                cancelada()
+                cancelada(previsao.get("atualiza"))
             else:
                 print("instalação cancelada: nada foi escrito", file=sys.stderr)
             return 0
+        ctx["em_dia"] = nada  # concluir termina como o em dia: nada se executa
         return ctx, acoes, motor
 
 
@@ -696,7 +716,13 @@ def _resolver_e_planejar(r, a, etapas, kit, proj, manifesto, tty, interativo, av
     aviso_oc = aviso_opencode_2(v2) if v2 else None
     if tela:  # a árvore suja já saiu na verificação; os avisos de modelo e o do OpenCode, no resumo
         com_volta = interativo and terminal.disponivel()  # sem seletor não há ← a oferecer
-        resumo = resumo_tela(r, acoes, proj, modelos_resolvidos(r["valor"]), aviso_oc, com_volta)
+        if os.path.exists(respostas.kit_json_path(proj)):
+            ctx["previsao"] = previsao_mod.prever(kit, proj, acoes, r["valor"].get("destinos"))
+        previsao = ctx.get("previsao")
+        # quem reabriu as escolhas confirma mesmo sem nada a gravar: ainda pode voltar e trocar
+        ctx["em_dia"] = bool(previsao) and not (previsao["escreve"] or a.reconfigurar or a.pelo_atualizar)
+        resumo = resumo_tela(r, acoes, proj, modelos_resolvidos(r["valor"]), aviso_oc,
+                             com_volta and not ctx["em_dia"], previsao)
         terminal.mostrar(resumo + [ui.trilho()])
         return ctx, acoes, motor
     if not avisou:
@@ -737,7 +763,10 @@ def _host_do_ambiente(proj, destinos_do_ambiente):
 def _executar_tela(a, acoes, motor, ctx, proj, kit, interativo):
     """A execução no terminal: as fases, o erro com o caso do catálogo e o fechamento com o peso."""
     inicio = time.monotonic()
-    resultado = executar_tela(acoes, motor, proj)
+    previsao, em_dia = ctx.get("previsao") or {}, ctx.get("em_dia")
+    # em dia, nada se executa: o fim diz que está em dia e o que ainda falta fazer
+    resultado = executar_tela([] if em_dia else acoes, motor, proj, previsao.get("atualiza"))
+    resultado["atualizacao"] = previsao.get("atualiza")
     if resultado["interrompido"]:
         return falha("instalar: interrompido com %s; o que foi aplicado fica, e rodar de novo refaz só "
                      "o que falta" % ui.plural(len(resultado["feito"]), "ação aplicada", "ações aplicadas"), 130)
@@ -750,7 +779,7 @@ def _executar_tela(a, acoes, motor, ctx, proj, kit, interativo):
                                    problemas.dica(pid)):
             print(linha)
         return 1
-    codigo = _ligar_ambiente(a, ctx, proj, True)
+    codigo = None if em_dia else _ligar_ambiente(a, ctx, proj, True)
     if codigo:
         return codigo
     if a.pelo_atualizar:  # o atualizar continua o fio e fecha no peso dele
