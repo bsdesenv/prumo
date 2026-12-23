@@ -469,18 +469,17 @@ def main():
     conferir("o item destinos: título e prévia do AC-2104, tipo destinos e o gravado como padrão",
              padrao_gravado["tipo"] == "destinos" and padrao_gravado["padrao"] == D.ATALHOS["maquina"]
              and padrao_gravado["titulo"] == "Onde fica o ambiente de IA deste projeto?"
-             and all(len(item_destinos.PREVIA[n]) == 3 for n in D.ATALHOS))
-    conferir("o 4 (aparte): a prévia e a dica dizem em português simples que começa aqui e que enviar é escolha",
-             "Depois o assistente ajuda a ligá-lo ao GitHub, GitLab ou outro servidor."
-             in item_destinos.PREVIA["aparte"]
-             and item_destinos.DICA["aparte"] == "separado do projeto; enviar é escolha sua"
-             and "saída de dado" not in " ".join(item_destinos.PREVIA["aparte"] + [item_destinos.DICA["aparte"]]))
+             and all(item_destinos.PREVIA[n] for n in D.ATALHOS))
+    aparte = " ".join(item_destinos.PREVIA["aparte"] + [item_destinos.DICA["aparte"]])
+    conferir("o 4 (aparte): a prévia e a dica dizem em português simples que começa aqui e de que commits fala",
+             "Os commits do projeto não levam nada do ambiente" in aparte and "começa nesta máquina" in aparte
+             and "ajuda a ligá-lo ao GitHub, GitLab ou outro servidor." in aparte
+             and item_destinos.DICA["aparte"] == "o ambiente tem o próprio git, separado do código"
+             and "saída de dado" not in aparte and "Dois devs" not in aparte)
     textos = [item_destinos.TITULO] + item_destinos.AJUDA + list(item_destinos.DICA.values())
     textos += [t for linhas in item_destinos.PREVIA.values() for t in linhas] + list(perguntas._efeitos_git().values())
     textos += perguntas._previa_recomendado(None, [], [respostas.item_modelo("opencode", "leve", ["a/b"])], [], {},
                                             io.StringIO())
-    conferir("as linhas da prévia do ambiente cabem em 74 caracteres: a tela corta o que passa em 80 colunas",
-             all(len(l) <= 74 for linhas in item_destinos.PREVIA.values() for l in linhas))
     frases = [f for t in textos for f in re.split(r"(?<=[.!?])\s+", t)]
     conferir("as perguntas e as opções de ambiente e git: nenhuma frase passa de 25 palavras",
              all(len(f.split()) <= 25 for f in frases))

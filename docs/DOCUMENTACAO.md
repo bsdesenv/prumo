@@ -392,12 +392,12 @@ A pergunta **Onde fica o ambiente de IA deste projeto?** decide, parte por parte
 
 Os atalhos da tela são quatro, e o Personalizado escolhe o destino de cada grupo:
 
-| Atalho | Destinos | Entra nos commits | A equipe vê | Frentes com outro dev |
+| Atalho | Destinos | Entra nos commits do projeto | A equipe vê | Frentes com outro dev |
 |---|---|---|---|---|
 | Tudo junto com o projeto (`junto`) | os quatro grupos em `projeto` | o ambiente inteiro | tudo, ao receber o projeto pelo git | serve |
 | A spec junto, o resto só nesta máquina (`spec`) | `spec` em `projeto`; o resto em `maquina` | só a `spec/` | só a spec | não serve: os planos não chegam ao outro dev |
 | Tudo só nesta máquina (`maquina`) | os quatro grupos em `maquina` | nada | nada | não serve |
-| Num repositório à parte (`aparte`) | os quatro grupos em `aparte`, num repositório fora do projeto | nada do projeto: o ambiente fica fora dos commits | só quem recebe o ambiente do servidor que você escolheu | serve, pelo `prumo ambiente clonar` na outra máquina |
+| Num repositório à parte (`aparte`) | os quatro grupos em `aparte`, num repositório fora do projeto | nada do projeto: o ambiente fica fora dos commits | só quem recebe o ambiente do servidor que você escolheu | não serve: o plano fica fora do git do projeto, e `frentes.sh assumir` o recusa. O outro dev recebe o ambiente pelo `prumo ambiente clonar` |
 
 A combinação "spec só nesta máquina com os planos no projeto" é recusada: o `spec/` barrado barraria o `spec/estado.md`, e o pre-commit não tem exceção. Pela flag, `--ambiente junto|spec|maquina|aparte` escolhe o atalho, e `--destino GRUPO=projeto|maquina|aparte` troca o destino de um grupo sobre ele. O `--ambiente aparte` e o `--destino GRUPO=aparte` criam o sobreposto em `$HOME/.prumo/ambientes/<nome>.git` e recusam com a saída `2` fora da raiz git. Nenhuma das duas vale junto com `--ignorar` ou `--versionar`, que seguem valendo como antes e não gravam o `git.destinos`.
 
