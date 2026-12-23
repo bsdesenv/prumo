@@ -1,10 +1,10 @@
 # Continue a instalação: o fim do instalador abre o assistente, e a frase vira três palavras
 
-> 22/12/2026 · kit `prumo` · arquivo vivo · status: aprovado em 22/12/2026 · devs: 1 ·
+> 22/12/2026 · kit `prumo` · arquivo vivo · status: aprovado em 22/12/2026 (publicado na 1.7.0 em 23/12/2026; falta só o Fecho) · devs: 1 ·
 > Nasce do pedido do dono em 22/12/2026, ao ler o fim da instalação: a palavra "caminho", no fim da frase que se cola no assistente, confunde. Nas palavras dele, "o usuário tem que fazer o mínimo possível, pensar o mínimo possível". Entra na 1.7.0, junto com o 201226 e o 211226.
 > Linha de base: `sh testar.sh` verde no commit em que o plano for aprovado.
 
-pode sair: não — aprovado em 22/12/2026; sai na 1.7.0, depois dos commits do 201226 e do 211226.
+pode sair: sim — saiu na 1.7.0, em 23/12/2026, junto com o 201226 e o 211226.
 
 ## Contexto
 
@@ -379,16 +379,13 @@ Fica para a versão seguinte, nesta ordem:
 
 Falta para fechar a fase:
 
-1. O dono leva a versão à `main`: `git push origin lancamento/1.7.0:main`. A sessão não pode: o `.claude/settings.local.json` nega esse envio, e ele não se contorna.
-2. Com a `main` na 1.7.0, a sessão cria a tag anotada `v1.7.0`, o `publicar.yml` prepara o pacote e o dono aprova no npm. O site vai ao ar sozinho.
-3. A 1.7.0 volta ao `desenv`: `git merge --no-ff ensaio/volta-1.7.0`, com os conflitos já resolvidos e os testes passados.
-4. O resto do teste do dono no VS Code, se ele quiser: a extensão, o terminal do editor e as telas que o 201226 deixou para cá (Fecho dele, item 7). O teste da equipe ele dispensou em 23/12/2026, com as provas da Ana e do Beto feitas aqui e no GitHub.
+1. O resto do teste do dono no VS Code, se ele quiser: a extensão, o terminal do editor e as telas que o 201226 deixou para cá (Fecho dele, item 7). O teste da equipe ele dispensou em 23/12/2026, com as provas da Ana e do Beto feitas aqui e no GitHub.
 
-Feitos: o portão e o CI do conjunto final e do ramo do lançamento, com o macOS, e a medição de consumo, na `## Execução`. O dono viu a página e disse que ela sobe junto com a versão (23/12/2026).
+Feitos: o portão e o CI do conjunto final e do ramo do lançamento, com o macOS, e a medição de consumo, na `## Execução`. O dono viu a página e disse que ela sobe junto com a versão (23/12/2026). A versão, a tag, a `main`, o npm, o site e a volta ao `desenv` também estão feitos.
 
 ### NÃO CONFERIDO
 
-- A extensão do Claude Code usada pela interface do VS Code: foi testado o binário dela, e não a janela (item 4 do Fecho).
+- A extensão do Claude Code usada pela interface do VS Code: foi testado o binário dela, e não a janela (item 1 do Fecho).
 - O OpenCode aberto no navegador: foi testado o servidor que ele usa, e não a página.
 
 ## Comunicados
@@ -436,6 +433,10 @@ Nenhum caso até agora.
 - Portão do que será publicado, no 0715a60: 151 verdes em 368 s. Depois dele só mudou texto, no 7fddbc3 (7 linhas do `CHANGELOG.md` e do `ATUALIZAR.md`), com os testes de documentação verdes e o do pacote com 164 conferências e 5.220.080 bytes.
 - CI do ramo do lançamento: verde nas três máquinas no 0715a60 (rodada 51379407303) e no 7fddbc3 (rodada 51381273164), que é o que será publicado. O macOS do 7fddbc3 rodou em 34 min, no terceiro pedido de máquina.
 - A volta da 1.7.0 ao `desenv`, ensaiada no ramo local `ensaio/volta-1.7.0`: no 8d73631, 161 verdes em 690 s. No 99479e0, com o E37, 158 verdes e 3 vermelhos por tempo esgotado, com a carga da máquina perto de 50; repetidos, passaram os três, o `instalar-equipe` só na segunda vez, sozinho e com a máquina calma.
+- Lançamento (23/12/2026): o dono levou o 7fddbc3 à `main`, a tag `v1.7.0` foi criada nele, o `publicar.yml` (rodada 51404740434) saiu verde e o dono aprovou o pacote no npm. O `latest` é a 1.7.0, com 1.051 arquivos e proveniência, e o shasum é igual ao do pacote montado aqui a partir da tag.
+- Provas com esse pacote: a equipe, 33 conferências; a atualização da 1.6.2, 24; a chegada pelo npm público, numa casa limpa, 12. Nenhuma falha. A página no ar é igual à da versão, e os links dela respondem.
+- CI da `main` no 7fddbc3 (rodada 51404251404): verde nas três máquinas, com o macOS em 31 min.
+- A volta ao `desenv`: 3bfe8a9, com o programa igual ao do 99479e0.
 
 ## Conferência
 
