@@ -19,7 +19,7 @@ KIT = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, KIT)  # o instalador/ é do kit, mesmo quando o script é chamado por link
 from instalador import acoes as acoes_mod, ajuda, destinos, modelos, passos, passos_ambiente, perguntas, problemas, respostas, terminal, ui, versao  # noqa: E402
 from instalador import previsao as previsao_mod  # noqa: E402
-from instalador.ambiente import sobreposto, varredura  # noqa: E402
+from instalador.ambiente import do_codigo, sobreposto, varredura  # noqa: E402
 from instalador.ambiente.local import por_enviar  # noqa: E402
 from instalador.borda.fonte import ler_manifesto  # noqa: E402
 from instalador.borda.projeto import aviso_opencode_2, opencode_2, sinais  # noqa: E402
@@ -163,6 +163,13 @@ def _sujos(proj):
     return len([l for l in r.stdout.splitlines() if l.strip()]) if r.returncode == 0 else 0
 
 
+def _veio_com_o_codigo(proj):
+    """O kit.json está no git do código e não há aqui pasta de nenhum assistente: ninguém instalou nesta máquina."""
+    if any(os.path.isdir(os.path.join(proj, p)) for p in (".claude", ".opencode")):
+        return False
+    return bool(do_codigo.no_git(proj, [":(literal)spec/_fontes/kit.json"]))
+
+
 def verificar_projeto(proj, simular, reconfigurar=False):
     """A verificação do terminal, antes de perguntar: o git, as versões, os agentes desta máquina, a
     árvore suja e o ambiente anterior. O que pede atenção aparece aqui, quando ainda ajuda a decidir."""
@@ -199,6 +206,10 @@ def verificar_projeto(proj, simular, reconfigurar=False):
         for n, dita in enumerate(ditas):  # a última, a explicação, sai esmaecida
             pintar = ui.fraco if n == len(ditas) - 1 else str
             linhas.extend(ui.trilho(pintar(q)) for q in ui.envolver(dita, recuo=2, largura=largura))
+        if _veio_com_o_codigo(proj):
+            aviso = "O prumo daqui veio com o código. Recebeu um endereço da equipe? Rode antes:"
+            linhas.extend(ui.trilho(q) for q in ui.envolver(aviso, largura=largura))
+            linhas.append(ui.trilho("  " + problemas.comando(problemas.NPX + " remover")))
     else:
         anteriores = [p for p in respostas.SINAIS_ANTERIOR if os.path.exists(os.path.join(proj, p))]
         if anteriores:
