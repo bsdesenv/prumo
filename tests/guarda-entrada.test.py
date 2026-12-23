@@ -75,7 +75,7 @@ for comando, esperado in (("cat .env", 2), ("ls", 0)):
 barrado = guarda([], hook_claude("cat .env", COM))
 conferir("o bloqueio sai na forma do safety-net.sh: cabeçalho, Motivo, Comando e a linha do usuário",
          barrado.stderr.startswith("safety-net: comando bloqueado\nMotivo: ") and "\nComando: cat .env\n" in barrado.stderr
-         and "peca ao usuario para rodar manualmente" in barrado.stderr and barrado.stdout == "")
+         and "peça ao usuário para rodar manualmente" in barrado.stderr and barrado.stdout == "")
 multilinha = guarda([], hook_claude("cat .env\necho oi", COM))
 conferir("o bloqueio de comando com quebra de linha traz a linha do Write e do git commit -F",
          "git commit -F <arquivo>" in multilinha.stderr and multilinha.returncode == 2)

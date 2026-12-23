@@ -27,9 +27,9 @@ def codigo(motivo):
 def bloqueio(motivo, comando):
     """A mensagem de bloqueio do safety-net.sh, na saída de erro."""
     linhas = ["safety-net: comando bloqueado", "Motivo: %s" % motivo, "Comando: %s" % comando,
-              "Se a acao e intencional, peca ao usuario para rodar manualmente."]
+              "Se a ação é intencional, peça ao usuário para rodar manualmente."]
     if "\n" in comando:
-        linhas.append("Se o texto so cita o comando, grave-o com o Write (no commit, git commit -F <arquivo>).")
+        linhas.append("Se o texto só cita o comando, grave-o com o Write (no commit, git commit -F <arquivo>).")
     return "\n".join(linhas) + "\n"
 
 
@@ -40,5 +40,5 @@ def explicacao(motivo):
 
 def falha(erro):
     """A linha que o hook dá quando a guarda não conseguiu julgar: a chamada fica barrada."""
-    return ("safety-net: a guarda falhou (%s) e a chamada fica barrada; rodar o harness dela e levar a correcao ao prumo.\n"
+    return ("safety-net: a guarda falhou (%s) e a chamada fica barrada; rodar o harness dela e levar a correção ao prumo.\n"
             % type(erro).__name__)

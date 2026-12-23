@@ -96,7 +96,7 @@ if [ "$NEUTRA" -eq 1 ]; then
     [ -n "$marca" ] || marca=$(printf '%s\n' "$TEXTO" | grep -oE '(^|[^[:alnum:]_-])T-[0-9]+' | grep -oE 'T-[0-9]+' | head -n 1)
     if [ -n "$marca" ]; then
       if [ -z "${MENSAGEM_OK:-}" ]; then
-        echo "commit-msg: a mensagem leva \"$marca\", e o projeto usa mensagem neutra (git.mensagem no spec/_fontes/kit.json): plano, frente, tarefa e aprovacao da spec nao vao no texto do commit." >&2
+        echo "commit-msg: a mensagem leva \"$marca\", e o projeto usa mensagem neutra (git.mensagem no spec/_fontes/kit.json): plano, frente, tarefa e aprovação da spec não vão no texto do commit." >&2
         echo "  Tire a linha. A tarefa vai pelo ambiente: PRUMO_TAREFA=T-NNN git commit ..." >&2
         echo "  Se a marca precisa ficar: MENSAGEM_OK=\"<motivo, 10 caracteres ou mais>\" git commit ..." >&2
         exit 1
@@ -106,11 +106,11 @@ if [ "$NEUTRA" -eq 1 ]; then
       APARADO="${APARADO#"${APARADO%%[![:space:]]*}"}"
       APARADO="${APARADO%"${APARADO##*[![:space:]]}"}"
       if [ "${#APARADO}" -lt 10 ]; then
-        echo "commit-msg: MENSAGEM_OK com motivo curto: tem ${#APARADO} caracteres e o minimo e 10. Diga por que a marca fica." >&2
+        echo "commit-msg: MENSAGEM_OK com motivo curto: tem ${#APARADO} caracteres e o mínimo é 10. Diga por que a marca fica." >&2
         exit 1
       fi
       registrar_escape MENSAGEM_OK "$APARADO" || {
-        echo "commit-msg: MENSAGEM_OK nao foi gravado em prumo/escapes do repositorio; sem o registro, o commit nao passa." >&2
+        echo "commit-msg: MENSAGEM_OK não foi gravado em prumo/escapes do repositório; sem o registro, o commit não passa." >&2
         exit 1
       }
     fi
@@ -127,7 +127,7 @@ fi
 # commit para dizendo o que falta: passar calado tiraria a cobranca sem ninguem ver, e "not found"
 # nao diz o que fazer. O atualizar traz de volta a instancia que falta.
 if [ ! -f "$(dirname "$0")/spec-acompanha" ]; then
-  echo "commit-msg: falta $(dirname "$0")/spec-acompanha, a peca que confere se a spec acompanha o codigo. Para traze-la de volta: npx @bsdesenv/prumo atualizar --aplicar" >&2
+  echo "commit-msg: falta $(dirname "$0")/spec-acompanha, a peça que confere se a spec acompanha o código. Para trazê-la de volta: npx @bsdesenv/prumo atualizar --aplicar" >&2
   exit 1
 fi
 "$(dirname "$0")/spec-acompanha" "$1" || exit 1
@@ -146,7 +146,7 @@ tem_config || exit 0
 
 # Clone sem `npm install`: o `npx --no` falharia com um erro que nao diz o que fazer.
 if [ ! -x node_modules/.bin/commitlint ]; then
-  echo "commit-msg: o projeto usa commitlint e ele nao esta instalado. Rode: npm install" >&2
+  echo "commit-msg: o projeto usa commitlint e ele não está instalado. Rode: npm install" >&2
   exit 1
 fi
 

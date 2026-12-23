@@ -497,7 +497,7 @@ mig=backend/database/migrations/2026_10_04_000000_cria_x.php
 
 acompanha m-nenhuma "$mig"
 conferir "spec-acompanha: migration nova sem spec reprova" 1 $?
-head -n 1 "$tmp/err" | grep -q '^.\{0,10\}commit-msg: este commit toca codigo que a spec/ descreve e nao traz a spec/ junto\.'
+head -n 1 "$tmp/err" | grep -q '^.\{0,10\}commit-msg: este commit toca código que a spec/ descreve e não traz a spec/ junto\.'
 conferir "spec-acompanha: a primeira linha e a decisao" 0 $?
 acompanha m-nenhuma "$mig" spec/produto.md
 conferir "spec-acompanha: migration nova com spec/produto.md passa" 0 $?
@@ -581,7 +581,7 @@ acompanha_mtime() {
 envelhecer
 acompanha_mtime m-nenhuma "$mig"
 conferir "spec-acompanha mtime: migration nova com a spec velha reprova" 1 $?
-head -n 1 "$tmp/err" | grep -q 'commit-msg: este commit toca codigo que a spec/ descreve'
+head -n 1 "$tmp/err" | grep -q 'commit-msg: este commit toca código que a spec/ descreve'
 conferir "spec-acompanha mtime: a primeira linha e a decisao" 0 $?
 grep -q 'atualizar o doc aceito' "$tmp/err"
 conferir "spec-acompanha mtime: a saida 1 pede atualizar o doc aceito" 0 $?
