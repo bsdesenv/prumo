@@ -1,9 +1,9 @@
 # A espera mais curta: o teste da trava em partes, os de uma tarefa juntos e o prazo do cache por agente
 
-> 22/12/2026 · kit `prumo` · arquivo vivo · status: proposto · devs: 1 · depois: 221226
+> 22/12/2026 · kit `prumo` · arquivo vivo · status: aprovado em 23/12/2026 · devs: 1 · depois: 221226
 > Lema: máxima economia de tokens mantendo a qualidade. Nasce da pergunta do dono em 22/12/2026 (um `pleno` chama o Haiku no meio da tarefa?).
 > Linha de base: `sh testar.sh` verde no commit em que o plano for aprovado.
-> Atualizado em 23/12/2026 sobre o desenv `cceeed7`, que já tem a 1.7.0 publicada e a guarda de comandos. O código das três tarefas está pronto no ramo local `ensaio/221226-2`, um commit por tarefa: T-2804 em `5d7d956`, T-2803 em `55678e7` e T-2800 em `8206511`. Falta conferir e trazer. O `guardado/221226-2-testes-rapidos` é a versão de 22/12, só para consulta.
+> Atualizado em 23/12/2026 sobre o desenv `cceeed7`, que já tem a 1.7.0 publicada e a guarda de comandos. O código das três tarefas está pronto no ramo local `ensaio/221226-2`, um commit por tarefa: T-2804 em `5d7d956`, T-2803 em `55678e7` e T-2800 em `8206511`. Trazido ao desenv depois da aprovação (`## Execução`). O `guardado/221226-2-testes-rapidos` é a versão de 22/12, só para consulta.
 
 pode sair: sim — não muda contrato nem formato de arquivo. Os dois testes da trava, o medidor e a skill `consumo` chegam ao projeto instalado pelo `atualizar`; o `testar.sh` é só deste repositório. Sai na versão seguinte à 1.7.0.
 
@@ -203,6 +203,9 @@ Reverter os três commits, em qualquer ordem. Nada fica no projeto instalado al�
 ## Comunicados
 
 ## Execução
+
+- Aprovado pelo dono em 23/12/2026, com o pedido de cuidado total. O 221226 foi fechado antes, porque só cabe um plano ativo.
+- Linha de base (23/12/2026, no `cceeed7`, que tem o mesmo código do commit da aprovação): `sh testar.sh` deu `testar: 161 harnesses verdes em 490s`, saída 0.
 
 ## Conferência
 

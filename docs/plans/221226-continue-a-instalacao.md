@@ -1,6 +1,6 @@
 # Continue a instalação: o fim do instalador abre o assistente, e a frase vira três palavras
 
-> 22/12/2026 · kit `prumo` · arquivo vivo · status: aprovado em 22/12/2026 (publicado na 1.7.0 em 23/12/2026; falta só o Fecho) · devs: 1 ·
+> 22/12/2026 · kit `prumo` · arquivo vivo · status: concluído em 23/12/2026 (aprovado em 22/12/2026, publicado na 1.7.0) · devs: 1 ·
 > Nasce do pedido do dono em 22/12/2026, ao ler o fim da instalação: a palavra "caminho", no fim da frase que se cola no assistente, confunde. Nas palavras dele, "o usuário tem que fazer o mínimo possível, pensar o mínimo possível". Entra na 1.7.0, junto com o 201226 e o 211226.
 > Linha de base: `sh testar.sh` verde no commit em que o plano for aprovado.
 
@@ -377,7 +377,7 @@ Fica para a versão seguinte, nesta ordem:
 
 ## Fecho
 
-Falta para fechar a fase:
+Fechado em 23/12/2026, com a 1.7.0 publicada, para dar lugar ao 221226-2 (um plano ativo por vez). Este item não prende o plano: está na lista de pendências do índice.
 
 1. O resto do teste do dono no VS Code, se ele quiser: a extensão, o terminal do editor e as telas que o 201226 deixou para cá (Fecho dele, item 7). O teste da equipe ele dispensou em 23/12/2026, com as provas da Ana e do Beto feitas aqui e no GitHub.
 

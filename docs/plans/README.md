@@ -73,12 +73,12 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
 | 16/12/2026 | [Guarda F1: o segredo, no Bash dos dois runtimes](161226-2-guarda-f1-segredo.md) | concluído em 20/12/2026; sai como 1.8.0 |
 | 20/12/2026 | [O instalador sem dúvida: um fim só, o Recomendado num Enter e tudo em português](201226-instalador-sem-duvida.md) | concluído em 22/12/2026; saiu na 1.7.0, junto com o 221226, que leva a leitura das telas pelo dono |
 | 21/12/2026 | [A execução livre dentro da frente e a montagem que barra o uso entre frentes](211226-montagem-de-plano.md) | concluído em 22/12/2026; saiu na 1.7.0, junto com o 201226 |
-| 22/12/2026 | [Continue a instalação: o fim do instalador abre o assistente, e a frase vira três palavras](221226-continue-a-instalacao.md) | aprovado em 22/12/2026; tarefas e três rodadas da Emenda 2 feitas, com o portão e o CI verdes, macOS incluído; **publicado na 1.7.0 em 23/12/2026**; falta só o resto do teste do dono no VS Code, se ele quiser (Fecho do plano) |
-| 22/12/2026 | [A espera mais curta: o teste da trava em partes, os de uma tarefa juntos e o prazo do cache por agente](221226-2-a-espera-sem-regravar.md) | proposto em 22/12/2026 e atualizado em 23/12/2026; à espera da aprovação do dono |
+| 22/12/2026 | [Continue a instalação: o fim do instalador abre o assistente, e a frase vira três palavras](221226-continue-a-instalacao.md) | concluído em 23/12/2026; saiu na 1.7.0; o resto do teste do dono no VS Code, se ele quiser, está na lista abaixo |
+| 22/12/2026 | [A espera mais curta: o teste da trava em partes, os de uma tarefa juntos e o prazo do cache por agente](221226-2-a-espera-sem-regravar.md) | aprovado em 23/12/2026; em andamento |
 
 ## Em andamento
 
-- nenhum
+- o [221226-2](221226-2-a-espera-sem-regravar.md), a espera mais curta: aprovado pelo dono em 23/12/2026
 
 Candidato, sem plano aberto:
 
@@ -93,13 +93,14 @@ Candidato, sem plano aberto:
 - pendência da trava, do [201226](201226-instalador-sem-duvida.md): avaliar um aviso no Stop quando o `.mcp.json` ou o `opencode.json` ganha servidor: com `enableAllProjectMcpServers: true`, o servidor gravado sem o sim liga na próxima sessão (NOTA da rodada 3 do plano 201226)
 - pendência da trava, do [211226](211226-montagem-de-plano.md): ela barra `git restore` com `--staged` em todo caminho que começa por ponto (`.claude/x`, `.github/x`), e esse comando só tira do stage. O pre-commit já não o ensina; avaliar se a regra separa o `.` sozinho do caminho que começa por ponto
 - pendência do pre-commit, do [211226](211226-montagem-de-plano.md): num projeto que libera a pasta `.claude/` inteira na `versionar_apesar`, o `safety-net.log` passa no commit (medido em 22/12/2026). Avaliar deixar o log e o `settings.local.json` sempre fora, como já é no ambiente à parte
-- **versão seguinte à 1.7.0, 1º** (decisão do dono em 23/12/2026): o [221226-2](221226-2-a-espera-sem-regravar.md), a espera mais curta. O código está pronto no ramo local `ensaio/221226-2`, à espera da aprovação e da conferência.
+- **versão seguinte à 1.7.0, 1º** (decisão do dono em 23/12/2026): o [221226-2](221226-2-a-espera-sem-regravar.md), a espera mais curta, em andamento.
 - **versão seguinte à 1.7.0, 2º** (mesma decisão): dois devs dividindo um mesmo plano com o ambiente à parte, a F4 do [101226](101226-ambiente-fora-do-repositorio.md). É o que falta para a equipe.
 - **versão seguinte à 1.7.0, 3º** (decisão do dono em 22/12/2026): enviar e receber sozinhos junto do `push` e do `pull` do código, se ainda fizer falta. Na 1.7.0, quem faz isso é o assistente.
 - **recomendada, à espera do lugar na fila, a instalação leve** (achado do [221226](221226-continue-a-instalacao.md), nas provas com o Claude Code real em 22/12/2026): num projeto de 4 arquivos, a instalação inteira levou mais de 23 minutos, 163 mil tokens de contexto e US$ 2,87, sem terminar; só o `COMO-REPLICAR.md` pesa uns 27 mil tokens, relidos em toda chamada. Já era assim na 1.6.2. Desenho a avaliar: preencher por script o que é mecânico, partir o roteiro por passo e pedir ao assistente só o que depende de ler o projeto
 - o `instalador/ambiente/ponte.py` regrava o mapa de tarefas do projeto sem gravação atômica: disco cheio ou interrupção podem deixar o arquivo cortado (achado do 221226, E10, em 22/12/2026)
 - pendência da trava, do [221226](221226-continue-a-instalacao.md): a `trava-aprovacao` só olha a edição por `Edit` e `Write`. O `status: aprovado` gravado por um script no `Bash` passa mesmo com FALHA no validador (aconteceu em 22/12/2026, com outro plano ainda ativo). Avaliar a mesma conferência no commit, que pega qualquer caminho de escrita.
 - pendência da trava, do lançamento da 1.7.0 (23/12/2026): ela barra também o `git branch -d`, que só apaga ramo já juntado, e a mensagem fala do `-D`. A regra não olha a maiúscula (`pecas/claude/hooks/safety-net.sh`), e os casos de teste só têm o `-D`. Avaliar: deixar passar o `-d`, com caso nos dois sentidos.
+- pendência do dono, do [221226](221226-continue-a-instalacao.md), se ele quiser: o resto do teste no VS Code (a extensão, o terminal do editor e as telas do 201226) e o OpenCode aberto no navegador, de que só o servidor foi testado
 - pendência do medidor: o `medir-consumo.py` não tem o preço do `claude-opus-5-6` e do `claude-sonnet-5-6`, e o custo sai parcial (22/12/2026)
 - pendência do `remover`, do [221226](221226-continue-a-instalacao.md): ele não diz o que deixa. Ficam o `.claude/precos.json`, o `consumo-baseline.json` e o `consumo-kit`, gravados pelo uso, e, depois de o OpenCode rodar, o `.opencode/node_modules`, o `package-lock.json` e o `.gitignore`, criados por ele (achado dos juízes, em 22/12/2026)
 - pendência do texto sem acento, do [221226](221226-continue-a-instalacao.md): o medidor de consumo, os `verificar-*.sh`, o `aviso-travas.py`, o `post-commit` e os `release-*.yml` ainda falam sem acento; as travas já foram acertadas (E25)
