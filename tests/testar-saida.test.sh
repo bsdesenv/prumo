@@ -468,12 +468,23 @@ confere "lista: roda sem ganchos e sem lista de termos" "$c" "$TMP/l4"
 TESTAR_PRAZO=2 roda "$TMP/preso" "$TMP/l6" trava.test.sh; c=$?
 if [ "$c" -eq 1 ] && grep -qx 'FALHA  trava.test.sh (passou de 2 s: encerrado)' "$TMP/l6"; then r=0; else r=1; fi
 confere "lista: o teste que trava é encerrado no prazo" "$r" "$TMP/l6"
+D=$TMP/repetido
+base "$D"
+printf '#!/bin/sh\necho rodou >> vezes\n' > "$D/um.test.sh"
+roda "$D" "$TMP/l8" um.test.sh um.test.sh; c=$?
+if [ "$c" -eq 0 ] && [ "$(wc -l < "$D/vezes")" -eq 1 ] && tail -1 "$TMP/l8" | grep -q 'parcial, 1 harnesses'; then r=0; else r=1; fi
+confere "lista: teste repetido roda uma vez só" "$r" "$TMP/l8"
 ( unset GITHUB_ACTIONS; export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1; roda "$L" "$TMP/l5" ); c=$?
-if [ "$c" -eq 1 ] && grep -q 'ganchos do kit' "$TMP/l5"; then r=0; else r=1; fi
-confere "sem argumentos: o portão inteiro, com as exigências" "$r" "$TMP/l5"
+G=$TMP/sem-termos
+base "$G"
+printf '#!/bin/sh\nexit 2\n' > "$G/manutencao/verificar-generico.sh"
+git -C "$G" config core.hooksPath .githooks
+( unset GITHUB_ACTIONS; export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1; roda "$G" "$TMP/l7" ); d=$?
+if [ "$c" -eq 1 ] && grep -q 'ganchos do kit' "$TMP/l5" && [ "$d" -eq 1 ] && grep -q 'lista de termos' "$TMP/l7"; then r=0; else r=1; fi
+confere "sem argumentos: o portão inteiro, com as exigências" "$r" "$TMP/l7"
 
 if [ "$falhas" -eq 0 ]; then
-  echo "testar-saida: 25 casos verdes"
+  echo "testar-saida: 26 casos verdes"
   exit 0
 fi
 echo "testar-saida: $falhas caso(s) falharam"

@@ -92,12 +92,12 @@ JOBS=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
 git ls-files -z --cached --others --exclude-standard '*.test.py' '*.test.sh' '*.test.mjs' | tr '\0' '\n' > "$T/lista"
 printf '%s\n' "$LONGOS" > "$T/longos"
 printf '%s\n' "$SERIAIS" > "$T/seriais"
-# Com harnesses nos argumentos, só eles rodam, juntos: é a verificação de uma tarefa, e não o portão.
+# Com harnesses nos argumentos, só eles rodam, juntos: é a verificação de uma tarefa, e não o portão. Nome repetido conta uma vez.
 if [ $# -gt 0 ]; then
   for h in "$@"; do
     grep -qxF -- "$h" "$T/lista" || { echo "testar: não é harness do kit: $h" >&2; exit 2; }
   done
-  printf '%s\n' "$@" > "$T/lista"
+  printf '%s\n' "$@" | awk '!v[$0]++' > "$T/lista"
   grep -xF -f "$T/lista" "$T/seriais" > "$T/pedidos"; mv "$T/pedidos" "$T/seriais"
 fi
 # Nome de SERIAIS fora da lista: erro antes de rodar qualquer harness.
