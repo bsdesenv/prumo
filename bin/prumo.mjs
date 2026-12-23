@@ -79,7 +79,7 @@ export function uso(stream = process.stdout) {
   const placa = comCor(stream) ? pintar(stream, "1;38;5;16;48;5;220", " o ") : "[o]"
   return ` ${placa} ${negrito("prumo")} ${versao} ${fraco("· regras, processo e travas para Claude Code e OpenCode")}
 
-  ${fraco("Uso")}       npx @bsdesenv/prumo@1.6.2 <comando> [opções]
+  ${fraco("Uso")}       npx @bsdesenv/prumo@1.7.0 <comando> [opções]
 
   ${fraco("Comandos")}
     ${negrito("instalar")}     instala no projeto da pasta atual, com perguntas
@@ -91,13 +91,13 @@ export function uso(stream = process.stdout) {
     ${negrito("--version")}    mostra a versão do pacote
 
   ${fraco("Exemplos")}
-    npx @bsdesenv/prumo@1.6.2 instalar                  ${fraco("pergunta o que precisa")}
-    npx @bsdesenv/prumo@1.6.2 instalar --recomendado    ${fraco("o recomendado, sem perguntas")}
-    npx @bsdesenv/prumo@1.6.2 instalar --simular        ${fraco("mostra o plano sem escrever nada")}
-    npx @bsdesenv/prumo@1.6.2 atualizar --aplicar       ${fraco("traz a versão nova")}
-    npx @bsdesenv/prumo@1.6.2 problemas editada         ${fraco("um problema, com a saída")}
+    npx @bsdesenv/prumo@1.7.0 instalar                  ${fraco("pergunta o que precisa")}
+    npx @bsdesenv/prumo@1.7.0 instalar --recomendado    ${fraco("o recomendado, sem perguntas")}
+    npx @bsdesenv/prumo@1.7.0 instalar --simular        ${fraco("mostra o plano sem escrever nada")}
+    npx @bsdesenv/prumo@1.7.0 atualizar --aplicar       ${fraco("traz a versão nova")}
+    npx @bsdesenv/prumo@1.7.0 problemas editada         ${fraco("um problema, com a saída")}
 
-  ${fraco("Ajuda de um comando:")} npx @bsdesenv/prumo@1.6.2 instalar --help
+  ${fraco("Ajuda de um comando:")} npx @bsdesenv/prumo@1.7.0 instalar --help
 
   ${fraco("MIT · " + autor() + " · github.com/bsdesenv/prumo")}
 `
