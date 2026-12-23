@@ -220,6 +220,48 @@ def envolver(txt, recuo=0, largura=None):
     return linhas
 
 
+def envolver_na_cor(linha, largura):
+    """A linha que cabe fica como está; a que não cabe quebra entre palavras, cada pedaço na cor dela."""
+    puro = sem_ansi(linha)
+    if len(puro) <= largura:
+        return [linha]
+    antes, meio, depois = linha.partition(puro)
+    return [antes + p + depois if meio else p for p in envolver(puro, largura=largura)]
+
+
+def dica_envolta(dica, coluna, recuo, util):
+    """A dica de uma opção, quebrada entre palavras: (o pedaço ao lado do rótulo, as linhas de baixo,
+    já com o recuo). coluna é onde o rótulo acaba. Se a maior palavra cabe ao lado, as linhas de baixo
+    alinham ali; senão, a dica vai inteira para baixo, recuada em relação ao rótulo."""
+    if not dica:
+        return "", []
+    onde = coluna + 2  # dois espaços antes da dica
+    ao_lado = max(10, max(len(p) for p in dica.split())) <= util - onde
+    if not ao_lado:
+        onde = recuo + 2
+    pedacos = envolver(dica, largura=util - onde)
+    primeiro = pedacos.pop(0) if ao_lado else ""
+    return primeiro, [" " * onde + p for p in pedacos]
+
+
+def janela(opcoes, alturas, cursor, maximo):
+    """O pedaço da lista em volta do cursor que cabe em maximo linhas, contando a altura de cada opção
+    e o cabeçalho de cada grupo que aparece."""
+    total = len(opcoes)
+    inicio = 0 if total <= maximo else max(0, min(cursor - maximo + 1, total - maximo))
+    fim = min(total, inicio + maximo)
+
+    def altura(i, f):
+        return sum(alturas[i:f]) + len({opcoes[k]["grupo"] for k in range(i, f) if opcoes[k].get("grupo")})
+
+    while altura(inicio, fim) > maximo and fim - inicio > 1:
+        if cursor - inicio > fim - 1 - cursor:
+            inicio += 1
+        else:
+            fim -= 1
+    return inicio, fim
+
+
 def _pedacos_de_caminho(caminho):
     """O caminho em pedaços que terminam em /: os pontos onde ele pode quebrar sem perder nada."""
     return re.findall(r"[^/]*/|[^/]+", caminho) or [caminho]

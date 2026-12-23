@@ -283,6 +283,9 @@ def main():
         def isatty(self):
             return False
 
+    def tty_de_cor():
+        return type("Tty", (), {"isatty": lambda self: True})()
+
     opcoes = [{"valor": "claude", "rotulo": "Claude Code", "dica": "custo medidor e rodapé"},
               {"valor": "opencode", "rotulo": "OpenCode"},
               {"valor": "longo", "rotulo": "rótulo " + "comprido " * 8, "dica": "dica que não cabe"}]
@@ -352,6 +355,55 @@ def main():
     conferir("desenho com cor: na única, a opção do cursor sai no amarelo do kit, e as outras não",
              _ui.acento("OpenCode", tty, tty) in unica_cor[-1]
              and _ui.acento("Claude Code", tty, tty) not in unica_cor[0])
+
+    # --- a explicação nunca sai cortada: quebra entre palavras, e nada pula ao mover o cursor ---
+    import json
+    from instalador import destinos as D, item_destinos as ID
+
+    def junto(bloco):
+        return " ".join(" ".join(bloco).replace("│", " ").split())
+
+    ambiente = [{"valor": n, "rotulo": D.ROTULOS[n], "dica": ID.DICA[n]} for n in D.ATALHOS]
+    telas = {w: [terminal._linhas(ID.TITULO, ambiente, i, set(), False, "", w - 1, Sem(), previa=ID.PREVIA)
+                 for i in range(len(ambiente))] for w in (60, 73, 100)}
+    for w, blocos in telas.items():
+        conferir("ambiente em %d colunas: a dica e a prévia de cada atalho saem inteiras, sem …" % w,
+                 all("…" not in junto(b) and all(len(l) < w for l in b)
+                     and all(p in junto(b) for p in ID.PREVIA[op["valor"]])
+                     and junto(b).count("separado do") == 1 and "código" in junto(b)
+                     for op, b in zip(ambiente, blocos)))
+        conferir("ambiente em %d colunas: a tela tem a mesma altura com o cursor em qualquer opção" % w,
+                 len({len(b) for b in blocos}) == 1)
+    with open(os.path.join(AQUI, "maquina.json"), encoding="utf-8") as f:
+        catalogo = json.load(f)["opcionais"]
+    extras = [{"valor": k, "rotulo": k, "dica": catalogo[k]["descricao"]} for k in ("custo", "rodape", "release")]
+    bloco = terminal._linhas("Quais extras?", extras, 0, set(), True, "", 59, Sem())
+    conferir("extras em 60 colunas: a dica quebra entre palavras, sem …",
+             "…" not in junto(bloco) and all(len(l) < 60 for l in bloco)
+             and all(palavra in junto(bloco).split() for e in extras for palavra in e["dica"].split()))
+    longo = [{"valor": "a", "rotulo": "rótulo " * 6, "dica": "incompatibilidade, só isso"},
+             {"valor": "b", "rotulo": "B", "dica": "curta"}]
+    bloco = terminal._linhas("T", longo, 0, set(), False, "", 59, Sem())
+    conferir("dica cuja maior palavra não cabe ao lado do rótulo desce inteira, recuada",
+             "  │      incompatibilidade, só isso" in bloco)
+    os.environ["LINES"] = "16"
+    muitas = [{"valor": str(n), "rotulo": "opção %d" % n, "dica": "palavra " * 12} for n in range(12)]
+    bloco = terminal._linhas("T", muitas, 7, set(), False, "", 59, Sem())
+    del os.environ["LINES"]
+    conferir("lista com dicas quebradas: a janela conta a altura delas e cabe na tela",
+             len(bloco) <= 16 and any("❯ opção 7" in l for l in bloco))
+    formulario = [{"chave": "a", "rotulo": "a", "opcoes": [
+        {"valor": 1, "rotulo": "um", "efeito": "curto"},
+        {"valor": 2, "rotulo": "dois", "efeito": "palavra " * 20}]}, {"chave": "b", "rotulo": "b", "opcoes": [
+            {"valor": 1, "rotulo": "um"}]}]
+    alturas = {len(terminal._linhas_formulario("F", formulario, idx, cur, 59, Sem(), (), "", False, (), False))
+               for idx, cur in (([0, 0], 0), ([1, 0], 0), ([0, 0], 1))}
+    conferir("formulário: a altura não muda com o efeito do valor escolhido", len(alturas) == 1)
+    pintada = terminal._linhas("T", longo, 0, set(), False, "", 59, tty_de_cor(),
+                               previa={"a": ["\x1b[2m" + "palavra " * 12 + "\x1b[0m"], "b": []})
+    das_pintadas = [l for l in pintada if "palavra" in l]
+    conferir("prévia pintada que quebra mantém a cor em cada pedaço",
+             len(das_pintadas) == 2 and all("\x1b[2m" in l and l.endswith("\x1b[0m") for l in das_pintadas))
 
     # --- o formulário, a explicação do ? e a prévia que segue o cursor ---
     codigo, saida = cena("formulario", b"\x1b[C\x1b[B\x1b[C\r")

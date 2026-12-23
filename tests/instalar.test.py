@@ -950,18 +950,19 @@ def provas():
              faltou is None and codigo == 0 and AMBIENTE in tela
              and all(r in tela for r in ("Tudo junto com o projeto", "A spec junto, o resto só nesta máquina",
                                          "Tudo só nesta máquina", "Num repositório à parte", "Personalizado"))
-             and "separado do projeto; enviar é escolha sua" in tela and "saída de dado" not in tela
+             and "o ambiente tem o próprio git" in tela and "saída de dado" not in tela
              and "O que vai ao git?" not in tela and "Guardar a spec/ e a docs/" not in tela
              and "Deixar a configuração da IA fora do git?" not in tela)
-    conferir("cada atalho diz o que entra nos commits, o que a equipe vê e se serve para dividir o trabalho com outro dev",
+    conferir("cada atalho diz o que vai nos commits do projeto e se serve para dois devs no mesmo plano",
              all(t in tela for t in (
-                 "Entra nos commits: spec, planos, config do agente e instruções.", "Dois devs no mesmo plano: funciona.",
-                 "Entra nos commits: só a spec/.", "A equipe vê: só a spec. O resto fica com você.",
-                 "Dois devs no mesmo plano: não funciona, os planos não chegam ao outro.",
-                 "Entra nos commits: nada do ambiente de IA.", "A equipe vê: nada. Tudo fica só nesta máquina.",
-                 "Dois devs no mesmo plano: não funciona, o outro não recebe nada.",
-                 "O plano e a spec ganham um git próprio, que começa só nesta máquina.",
-                 "Depois o assistente ajuda a ligá-lo ao GitHub, GitLab ou outro servidor.")))
+                 "Tudo vai nos commits do projeto: a spec, os planos, a configuração e as instruções.",
+                 "É a opção para dividir um mesmo plano entre dois devs.",
+                 "Só a spec/ vai nos commits do projeto, e a equipe a recebe junto com o código.",
+                 "Os planos e a configuração do agente ficam só nesta máquina.",
+                 "Nada vai nos commits do projeto. Tudo fica só nesta máquina, e a equipe não recebe nada.",
+                 "Os commits do projeto não levam nada do ambiente: ele tem os próprios commits, num repositório só dele, que começa nesta máquina.",
+                 "Para a equipe usar também, o assistente ajuda a ligá-lo ao GitHub, GitLab ou outro servidor.",
+                 "o ambiente tem o próprio git, separado do código")))
     conferir("o atalho escolhido chega ao resumo, junto da trava, e cancelar não escreve nada",
              "git Tudo junto com o projeto · trava ligada" in tela and "instalação cancelada: nada foi escrito" in tela
              and foto(pamb) == antes_amb)
@@ -1035,8 +1036,8 @@ def provas():
     codigo, saida, faltou = pty_roteiro(plega, [(AMBIENTE, b"\x03")], argumentos=("--etapa", "ignorar", "--reconfigurar"))
     tela = texto_da_tela(saida)
     conferir("o kit.json legado ignorar maquina e versionar nenhum aparece como o atalho Tudo só nesta máquina",
-             faltou is None and codigo == 130 and "Entra nos commits: nada do ambiente de IA." in tela
-             and "Entra nos commits: só a spec/." not in tela and foto(plega) == antes_lega
+             faltou is None and codigo == 130 and "Nada vai nos commits do projeto." in tela
+             and "Só a spec/ vai nos commits do projeto" not in tela and foto(plega) == antes_lega
              and ler_json(os.path.join(plega, "spec", "_fontes", "kit.json")) == legado)
     legado = {"runtimes": ["claude"], "git": {"ignorar": "time", "versionar": "docs", "trava": True}}
     plega2 = projeto("pty-ambiente-legado-pers")

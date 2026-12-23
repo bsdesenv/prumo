@@ -242,31 +242,13 @@ def _rodape(base, pode_voltar, tem_ajuda, voltar=_DICA_VOLTAR):
     return base + (voltar if pode_voltar else "") + (_DICA_AJUDA if tem_ajuda else "")
 
 
-def _janela(opcoes, cursor, maximo):
-    """O pedaço da lista em volta do cursor que cabe em maximo linhas, contando o cabeçalho de cada
-    grupo que aparece."""
-    total = len(opcoes)
-    inicio = 0 if total <= maximo else max(0, min(cursor - maximo + 1, total - maximo))
-    fim = min(total, inicio + maximo)
-
-    def altura(i, f):
-        return (f - i) + len({opcoes[k]["grupo"] for k in range(i, f) if opcoes[k].get("grupo")})
-
-    while altura(inicio, fim) > maximo and fim - inicio > 1:
-        if cursor - inicio > fim - 1 - cursor:
-            inicio += 1
-        else:
-            fim -= 1
-    return inicio, fim
-
-
 def _linhas(titulo, opcoes, cursor, marcados, multipla, aviso, largura, saida, ajuda=(), pode_voltar=False,
             busca=None, explicacao=(), mostrar_explicacao=False, previa=()):
-    """As linhas do bloco na largura do terminal. A linha de opção nunca é envolvida: o envolver
-    juntaria os espaços e tiraria o rótulo da coluna, e a lista pularia ao mover. O que não cabe é
-    cortado com "…". Lista maior que a tela mostra uma janela em volta do cursor, com quantas
-    opções ficaram acima e abaixo. opcoes é a lista visível; busca, quando não é None, é o filtro
-    digitado, que aparece sob o título. previa é o bloco que vai sob as opções."""
+    """As linhas do bloco na largura do terminal. O rótulo fica na coluna dele e só ele é cortado com
+    "…"; a dica e a prévia quebram entre palavras. Lista maior que a tela mostra uma janela em volta do
+    cursor, com quantas opções ficaram acima e abaixo. opcoes é a lista visível; busca, quando não é
+    None, é o filtro digitado, que aparece sob o título. previa é {valor: [linhas]}: sob as opções vai o
+    bloco da opção do cursor, na altura do mais longo, para nada pular ao mover."""
     total = len(opcoes)
     altura = shutil.get_terminal_size((80, 24)).lines or 24  # tty sem tamanho: o 3.8 devolve 0
     util = largura - len(_CORDA)  # o que sobra depois da margem e da corda
@@ -281,16 +263,22 @@ def _linhas(titulo, opcoes, cursor, marcados, multipla, aviso, largura, saida, a
                            else ui.trilho(ui.fraco("filtro: digite parte do nome", saida, saida), saida, saida))
     bloco_previa = []
     if previa:
-        bloco_previa.append(ui.trilho("", saida, saida))
-        bloco_previa += [ui.trilho(_cortar_ansi(l, util), saida, saida) for l in previa]
-    maximo = max(5, altura - 6 - len(bloco_ajuda) - len(bloco_previa))
-    inicio, fim = _janela(opcoes, cursor, maximo)
-    linhas = _titulo(titulo, largura, saida) + bloco_ajuda
-    if inicio:
-        linhas.append(ui.trilho(ui.fraco("↑ %d acima" % inicio, saida, saida), saida, saida))
+        blocos = {v: [q for l in texto for q in ui.envolver_na_cor(l, util)] for v, texto in previa.items()}
+        atual = blocos.get(opcoes[cursor]["valor"], [])
+        sobra = max(len(b) for b in blocos.values()) - len(atual)
+        bloco_previa = [ui.trilho(l, saida, saida) for l in [""] + atual + [""] * sobra]
     # A dica começa na mesma coluna em todas as opções, pela lista inteira (a coluna não pula ao
     # rolar); o rótulo maior que um terço da largura não empurra a coluna, só leva os dois espaços.
     coluna = max([len(op["rotulo"]) for op in opcoes if len(op["rotulo"]) <= util // 3] or [0])
+    antes = 6 if multipla else 2  # o que vem antes do rótulo: o ponteiro e a caixa
+    rotulos = [_cortar(op["rotulo"], max(1, util - antes)) for op in opcoes]
+    dicas = [ui.dica_envolta(op.get("dica"), antes + max(len(r), coluna), antes, util)
+             for op, r in zip(opcoes, rotulos)]
+    maximo = max(5, altura - 6 - len(bloco_ajuda) - len(bloco_previa))
+    inicio, fim = ui.janela(opcoes, [1 + len(resto) for _, resto in dicas], cursor, maximo)
+    linhas = _titulo(titulo, largura, saida) + bloco_ajuda
+    if inicio:
+        linhas.append(ui.trilho(ui.fraco("↑ %d acima" % inicio, saida, saida), saida, saida))
     grupo = None
     for i in range(inicio, fim):
         op = opcoes[i]
@@ -302,22 +290,19 @@ def _linhas(titulo, opcoes, cursor, marcados, multipla, aviso, largura, saida, a
         # Na múltipla, caixa com o check: o vazio [ ] mostra o desmarcado de relance, mesmo sem cor.
         # Na única não há marca: bolinha parece caixa de marcar; o ❯ e o destaque bastam.
         marca = ("[✓] " if marcado else "[ ] ") if multipla else ""
-        prefixo = "%s %s" % (ponteiro, marca)
-        rotulo = _cortar(op["rotulo"], max(1, util - len(prefixo)))
+        rotulo, (ao_lado, resto) = rotulos[i], dicas[i]
         recheio = " " * max(0, coluna - len(rotulo))
-        sobra = util - len(prefixo) - len(rotulo) - len(recheio) - 2  # dois espaços antes da dica
         if marcado:  # o marcado em verde; o desmarcado esmaecido, menos o que está sob o cursor
             marca = ui.ok(marca[:-1], saida, saida) + " "
         elif multipla and i != cursor:
             rotulo = ui.fraco(rotulo, saida, saida)
         elif i == cursor:  # a opção sob o cursor em destaque, no amarelo do kit
             rotulo = ui.acento(rotulo, saida, saida)
-        dica = ""
-        if op.get("dica") and sobra >= 2:
-            dica = recheio + "  " + ui.fraco(_cortar(op["dica"], sobra), saida, saida)
+        dica = recheio + "  " + ui.fraco(ao_lado, saida, saida) if ao_lado else ""
         if i == cursor:  # o ponteiro no amarelo do kit, o único acento da paleta
             ponteiro = ui.acento(ponteiro, saida, saida)
         linhas.append(ui.trilho("%s %s%s%s" % (ponteiro, marca, rotulo, dica), saida, saida))
+        linhas += [ui.trilho(ui.fraco(l, saida, saida), saida, saida) for l in resto]
     if fim < total:
         linhas.append(ui.trilho(ui.fraco("↓ %d abaixo" % (total - fim), saida, saida), saida, saida))
     linhas += bloco_previa
@@ -400,10 +385,9 @@ def _interagir(titulo, opcoes, cursor, marcados, multipla, minimo, entrada, said
         lista = [opcoes[i] for i in vis]
         pos = vis.index(cursor) if cursor in vis else 0
         nada = busca and not any(not o.get("fixa") for o in lista)
-        bloco = (previa or {}).get(opcoes[cursor]["valor"], ()) if opcoes else ()
         return _linhas(titulo, lista, pos, marcados, multipla,
                        aviso or ("nenhuma opção com “%s”: apague com Backspace" % busca if nada else ""),
-                       largura, saida, ajuda, pode_voltar, busca, explicacao, mostrar, bloco)
+                       largura, saida, ajuda, pode_voltar, busca, explicacao, mostrar, previa)
 
     with _Tela(entrada, saida) as tela:
         tela.desenhar(desenho())
@@ -493,7 +477,8 @@ def multiselecionar(titulo, opcoes, marcados=None, minimo=0, entrada=None, saida
 def _linhas_formulario(titulo, linhas, indices, cursor, largura, saida, ajuda, aviso, pode_voltar,
                        explicacao, mostrar):
     """O formulário: uma linha por item, o rótulo alinhado e o valor; a linha do cursor com ‹ › no
-    amarelo. Embaixo, o efeito do valor escolhido na linha do cursor e o aviso, quando há."""
+    amarelo. Embaixo, o efeito do valor escolhido na linha do cursor (na altura do mais longo, para nada
+    pular ao mover) e o aviso, quando há."""
     util = largura - len(_CORDA)
     saida_linhas = _titulo(titulo, largura, saida)
     for linha in ajuda or ():
@@ -511,10 +496,13 @@ def _linhas_formulario(titulo, linhas, indices, cursor, largura, saida, ajuda, a
         else:
             texto = "  %s    %s" % (rotulo, valor)
         saida_linhas.append(ui.trilho(_cortar_ansi(texto, util), saida, saida))
-    efeito = linhas[cursor]["opcoes"][indices[cursor]].get("efeito") or linhas[cursor].get("efeito") or ""
-    if efeito:
-        saida_linhas.append(ui.trilho("", saida, saida))
-        saida_linhas += _prosa(efeito, largura, ui.fraco, saida)
+    efeitos = [[o.get("efeito") or item.get("efeito") or "" for o in item["opcoes"]] for item in linhas]
+    prosas = [[_prosa(t, largura, ui.fraco, saida) if t else [] for t in textos] for textos in efeitos]
+    altura = max(len(p) for textos in prosas for p in textos)
+    if altura:
+        atual = prosas[cursor][indices[cursor]]
+        vazia = ui.trilho("", saida, saida)
+        saida_linhas += [vazia] + atual + [vazia] * (altura - len(atual))
     if aviso:
         saida_linhas.append(ui.trilho("", saida, saida))
         saida_linhas += _prosa(aviso, largura, ui.aviso, saida)
