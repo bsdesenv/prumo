@@ -1788,7 +1788,7 @@ prumo --help | --version
   Por não perguntar, a etapa `maquina` sem `--runtimes` sai 2, também no terminal.
 - `--recomendado` instala o recomendado sem perguntar: o caminho do Enter na entrada do terminal
   (seção 16B.3). Responde, como flag, o que a flag e o `kit.json` não responderam: os agentes do
-  projeto ou desta máquina, os extras ligados por padrão (custo e rodapé só com o Claude; commits pelo
+  projeto ou desta máquina, os extras ligados por padrão (o rodapé só com o Claude; commits pelo
   sinal do projeto), os modelos do Claude (forte opus, médio sonnet, leve haiku) e o git
   (`--ambiente spec`, ou o legado `--ignorar maquina` com `--versionar spec`; e `--trava sim`), com as condições das perguntas: o git só
   na raiz, a trava só sem hook próprio. O OpenCode não tem recomendado: sem escolha, usa o modelo que
@@ -2056,7 +2056,7 @@ não responderam.
 | # | Chave | Pergunta, no stderr | Padrão mostrado | Quando aparece |
 |---|---|---|---|---|
 | 1 | `runtimes` | Quais assistentes de IA você usa neste projeto? `claude`, `opencode` ou os dois | os detectados: `CLAUDE.md` ou um arquivo de `.claude/` que não seja cópia da trava dá `claude` (uma `.claude/` só com a trava não conta); `.opencode/` ou `opencode.json` dá `opencode`; no terminal, sem pasta, os instalados nesta máquina. Sem detecção, não há padrão, e Enter repete | etapa `maquina` |
-| 2 | `módulos` | Quais extras ligar? `custo`, `rodapé` e `release` (rótulo "commits") | `custo` e `rodapé` ligados; `release` pelo sinal | etapa `maquina`; `custo` e `rodapé` só com `claude` na lista final de runtimes |
+| 2 | `módulos` | Quais extras ligar? `custo`, `rodapé` e `release` (rótulo "commits") | `custo` e `rodapé` ligados; `release` pelo sinal | etapa `maquina`; `rodapé` só com `claude` na lista final de runtimes. Sem ele, o `custo` diz que a medição é a pedido, sem aviso |
 | 3–8 | `modelo.HARNESS.PAPEL` | Qual é o modelo forte, o médio e o leve, nessa ordem, em cada runtime escolhido? No Claude Code são `principal`, `pleno` e `leve`; no OpenCode, `pleno`, `principal` e `leve`. É seletor com os aliases do Claude ou a lista de `opencode models`; um id `claude-...` fora dos aliases entra por `--modelo` | no Claude, `haiku` no leve e `sonnet` no pleno, e a sessão fica pendente; no OpenCode, sem escolha vale o modelo que a pessoa já usa. No terminal, o recomendado e a tela dos modelos marcam também `opus` no forte | etapa `modelos`; no OpenCode, só com a lista de `opencode models` |
 | 9 | `destinos` | Onde fica o ambiente de IA deste projeto? Cada grupo (`spec`, `planos`, `agente`, `instrucoes`) vai com o projeto ou fica só nesta máquina, pelos atalhos `junto`, `spec` e `maquina`, ou pelo Personalizado | nenhum: Enter decide depois | etapa `ignorar`, com git na raiz do projeto; sem terminal, a flag `--ambiente` ou o par `--ignorar` e `--versionar` |
 | 10 | `trava` | Ligar a trava de commit? (sim, recomendado; não; decidir depois) Grava `core.hooksPath = spec/_fontes/hooks` no `.git/config` deste clone: o `pre-commit` barra o material de IA (e o que o projeto listar no `naoversionar` do `kit.json`), e o `commit-msg` barra o commit de código que a `spec/` descreve sem a `spec/` junto, mais o commitlint quando o projeto o tem. Segredo como o `.env` só é barrado se o projeto o listar | nenhum: Enter decide depois | etapa `trava`, com git na raiz, sem hook próprio e sem outro `core.hooksPath` |

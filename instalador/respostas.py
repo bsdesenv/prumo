@@ -142,6 +142,8 @@ na_maquina = assistentes.na_maquina  # mora no assistentes.py: o teto de linhas 
 
 
 ARTEFATOS_RUNTIME = ("safety-net.log", "safety-net.log.tmp", ".DS_Store")
+# os dados do consumo nascem do medidor e da skill consumo, que o projeto só com OpenCode também tem
+DADOS_DO_CONSUMO = ("precos.json", "consumo-baseline.json", "consumo-kit", "consumo-correcoes.txt")
 
 
 def tem_claude(proj, manifesto):
@@ -159,7 +161,7 @@ def tem_claude(proj, manifesto):
         dirs[:] = [d for d in dirs if d != "__pycache__" and not d.startswith(".safety-net-")]
         for a in arqs:
             rel = os.path.relpath(os.path.join(raiz, a), proj).replace(os.sep, "/")
-            if not (rel + "/").startswith(runtime) and a not in ARTEFATOS_RUNTIME and not a.endswith(".pyc") \
+            if not (rel + "/").startswith(runtime) and a not in ARTEFATOS_RUNTIME + DADOS_DO_CONSUMO and not a.endswith(".pyc") \
                     and not a.startswith(".safety-net-"):
                 return True
     return False
@@ -175,6 +177,12 @@ def detectados(proj, manifesto=None):
     if any(os.path.exists(os.path.join(proj, p)) for p in (".opencode", "opencode.json")):
         achados.append("opencode")
     return achados
+
+
+def descricao_do_extra(cfg, runtimes):
+    """A frase do extra para os assistentes escolhidos: sem o Claude Code não há aviso nem rodapé."""
+    sem_claude = bool(runtimes) and "claude" not in runtimes
+    return (sem_claude and cfg.get("descricao_sem_claude")) or cfg.get("descricao", "")
 
 
 def padrao_do_catalogo(cfg, sinal):
@@ -293,6 +301,9 @@ def resolver(proj, manifesto, args, perguntar=None):
             if it["chave"] == "modulos":
                 for chave in it["opcoes"]:
                     fixa(OPC + chave, chave in v, "tty")
+                # sem o Claude Code o rodapé não se pergunta: segue o custo, como na flag
+                if "custo" in it["opcoes"] and "rodape" in catalogo and OPC + "rodape" not in origem:
+                    fixa(OPC + "rodape", "custo" in v, "tty")
             elif it["tipo"] == "modelo":
                 # o terminal já validou; quem manda valor inválido (falsos de teste) deixa pendente
                 if modelos_mod.aceita(it.get("runtime"), v, it.get("lista"), papel=it.get("papel")):
@@ -341,7 +352,7 @@ def resolver(proj, manifesto, args, perguntar=None):
     if args.get("recomendado"):
         # --recomendado: o caminho do Enter, sem perguntas. Vale como resposta (origem flag), porque é a
         # escolha explícita de quem chamou, e o resumo imprime os valores por extenso. Segue as mesmas
-        # condições das perguntas: custo e rodapé só com o Claude, o git só na raiz, a trava só livre.
+        # condições das perguntas: o rodapé só com o Claude, o git só na raiz, a trava só livre.
         if maquina and "runtimes" not in origem:
             achados = detectados(proj, manifesto) or na_maquina()
             if achados:
@@ -351,7 +362,7 @@ def resolver(proj, manifesto, args, perguntar=None):
             for chave in ("custo", "rodape", "release"):
                 if chave not in catalogo or OPC + chave in origem:
                     continue
-                if chave != "release" and "claude" not in rts_rec:
+                if chave == "custo" and not rts_rec or chave == "rodape" and "claude" not in rts_rec:
                     continue
                 fixa(OPC + chave, padrao_do_catalogo(catalogo[chave], sinal)[0] is True, "flag")
         if "modelos" in etapas and "claude" in rts_rec:
@@ -381,8 +392,8 @@ def resolver(proj, manifesto, args, perguntar=None):
             """Os módulos que faltam perguntar para esta lista de runtimes."""
             mods = []
             if maquina:
-                if "claude" in rts:
-                    mods += [k for k in ("custo", "rodape") if k in catalogo and OPC + k not in origem]
+                do_assistente = ("custo", "rodape") if "claude" in rts else ("custo",) if rts else ()
+                mods += [k for k in do_assistente if k in catalogo and OPC + k not in origem]
                 if "release" in catalogo and OPC + "release" not in origem:
                     mods.append("release")
             return mods
@@ -438,9 +449,10 @@ def resolver(proj, manifesto, args, perguntar=None):
                 padrao_mods = [k for k in mods if (anteriores[OPC + k] if OPC + k in anteriores
                                                    else padrao_do_catalogo(catalogo[k], sinal)[0]) is True]
                 rotulos = {"custo": "custo", "rodape": "rodapé", "release": "commits"}
-                dicas = {k: catalogo[k].get("descricao", "") for k in mods}
+                dicas = {k: descricao_do_extra(catalogo[k], rts_finais) for k in mods}
                 itens.append(item("modulos", "modulos", padrao_mods, opcoes=mods,
                                   passo=passos.get("modulos"), rotulos=rotulos, dicas=dicas))
+                itens[-1]["sem_claude"] = "claude" not in rts_finais
             if "modelos" in etapas:
                 if rts_modelos:  # sem runtimes, nenhum modelo se pergunta
                     for runtime in RUNTIMES:

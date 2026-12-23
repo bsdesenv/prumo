@@ -135,8 +135,9 @@ grep -c 'Agent(claude)' "$A/.claude/settings.json" > "$T/n"
 conferir "o embutido caro fica negado (Agent(claude) no deny)" 1 "$(cat "$T/n")"
 
 # O runtime sozinho (--runtimes opencode): num projeto de fixture à parte, com o mesmo Laravel mínimo. Sai 0, leva o
-# .opencode e, no .claude, só o que o plugin do OpenCode chama ou lê (o sinal runtime do maquina.json): as travas, a
-# guarda, o settings.json da lista e os casos. Nada só do Claude Code (skills, agentes, avisos, settings.local.json).
+# .opencode e, no .claude, só o que o OpenCode também usa (o sinal runtime do maquina.json): as travas, a guarda, o
+# settings.json da lista, os casos, as skills do processo e o medidor de gasto. Nada só do Claude Code (agentes,
+# avisos, rodapé, settings.local.json).
 B="$P/loja-opencode"
 mkdir -p "$B/app/Models" "$B/routes" "$B/frontend/src/pages"
 printf '<?php\n' > "$B/artisan"
@@ -158,12 +159,13 @@ r=0; [ -f "$B/.opencode/agents/mecanico.md" ] || r=1
 conferir "o --runtimes opencode sozinho: leva o .opencode/agents/mecanico.md" 0 "$r"
 (cd "$B/.claude" && find . -type f ! -path './hooks/guarda/*' ! -path './hooks/prumo_frente/*' | LC_ALL=C sort) \
   > "$T/oc.claude"
-printf './%s\n' hooks/safety-net.fixtures.txt hooks/safety-net.sh hooks/safety-net.test.sh hooks/trava-aprovacao.py \
-  hooks/trava-aprovacao.test.py hooks/trava-frente.py hooks/trava-pleno.py hooks/trava-pleno.test.py settings.json skills/prumo/SKILL.md \
-  > "$T/oc.esperado"
+printf './%s\n' medir-consumo.py medir-consumo.test.py tabela_precos.py hooks/safety-net.fixtures.txt hooks/safety-net.sh hooks/safety-net.test.sh hooks/trava-aprovacao.py \
+  hooks/trava-aprovacao.test.py hooks/trava-frente.py hooks/trava-pleno.py hooks/trava-pleno.test.py settings.json \
+  skills/consumo/SKILL.md skills/prumo/SKILL.md skills/spec-analyze/SKILL.md skills/spec/SKILL.md \
+  | LC_ALL=C sort > "$T/oc.esperado"
 diff "$T/oc.esperado" "$T/oc.claude" > "$T/oc.diff" 2>&1
 r=$?
-conferir "o --runtimes opencode sozinho: o .claude leva só as travas, a lista, os casos e a skill prumo" 0 "$r"
+conferir "o --runtimes opencode sozinho: o .claude leva só as travas, a lista, os casos, o processo e o medidor" 0 "$r"
 [ "$r" -eq 0 ] || sed 's/^/       /' "$T/oc.diff"
 diff -r -x __pycache__ "$P/prumo/pecas/claude/hooks/guarda" "$B/.claude/hooks/guarda" > "$T/oc-guarda.diff" 2>&1
 conferir "o --runtimes opencode sozinho: a pasta guarda/ instalada é a do kit, arquivo a arquivo" 0 $?

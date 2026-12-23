@@ -25,7 +25,7 @@ import os
 
 from instalador import modelos as modelos_mod
 from instalador import problemas as problemas_mod
-from instalador.respostas import ler_kit_json, OPC
+from instalador.respostas import descricao_do_extra, ler_kit_json, OPC
 
 RUNTIMES = ("claude", "opencode")
 SOBRA_FLAG = "--opcional {c}=sim"
@@ -165,7 +165,7 @@ def deduzir(ctx, acoes):
 
     for chave in man.get("opcionais", {}):
         if origem.get(OPC + chave) == "pendente":
-            desc = man["opcionais"][chave].get("descricao", "")
+            desc = descricao_do_extra(man["opcionais"][chave], runtimes)
             add("módulo", None, f"decida o opcional {chave} ({desc}): rode com --opcional {chave}=sim ou {chave}=nao")
 
     if valor.get(OPC + "release") is True and not existe("spec/_fontes/hooks/pre-push"):

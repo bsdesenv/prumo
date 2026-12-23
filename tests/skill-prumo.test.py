@@ -169,7 +169,7 @@ def provas_da_instalacao(manifesto, base, kit, env):
     conferir("so o OpenCode: a segunda rodada segue só com o OpenCode",
              r.returncode == 0 and kit_json.get("runtimes") == ["opencode"]
              and not os.path.exists(os.path.join(proj, "CLAUDE.md"))
-             and not os.path.exists(os.path.join(proj, ".claude/skills/spec")))
+             and not os.path.exists(os.path.join(proj, ".claude/statusline.py")))
     return projetos
 
 
@@ -209,7 +209,7 @@ def provas_do_atualizar_e_remover(manifesto, kit, env, proj):
     conferir("atualizar de novo: o projeto segue só com o OpenCode, sem peça do Claude Code",
              r.returncode == 0 and respostas.detectados(proj, manifesto) == ["opencode"]
              and not os.path.exists(os.path.join(proj, "CLAUDE.md"))
-             and not os.path.exists(os.path.join(proj, ".claude/skills/spec")))
+             and not os.path.exists(os.path.join(proj, ".claude/statusline.py")))
     r = rodar(kit, env, "remover.py", proj, "--sem-perguntas")
     conferir("remover tira a skill e a pasta dela, e não deixa o projeto com cara de Claude Code",
              r.returncode == 0 and not os.path.exists(pasta)

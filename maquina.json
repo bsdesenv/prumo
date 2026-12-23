@@ -5,14 +5,14 @@
   "grupo: pecas que so funcionam juntas (o harness e o que ele testa) atualizam juntas, ou nenhuma.",
   "sinal: o que o projeto tem para a peca valer. claude: .claude/; opencode: .opencode/ ou opencode.json;",
   "spec: spec/_fontes/; hooks: spec/_fontes/hooks/. $MEM e a pasta de memoria do Claude Code do projeto.",
-  "runtime: vale com qualquer runtime escolhido, e marca o que o plugin do OpenCode usa (a trava e a lista de casos). O Claude Code se detecta pelo CLAUDE.md da raiz ou por arquivo sob .claude/ que nao seja deste sinal.",
+  "runtime: vale com qualquer runtime escolhido, e marca o que o OpenCode tambem usa (a trava, a lista de casos, o processo e o medidor de gasto). O Claude Code se detecta pelo CLAUDE.md da raiz ou por arquivo sob .claude/ que nao seja deste sinal.",
   "opcional: o modulo da instalacao (custo, release); com a resposta false no kit.json, a peca fica fora.",
   "trava: o hook do modelo com onFailure block. Com a peca ausente o comando sai com 2 e diz o que instalar; o aviso sai com 0.",
   "requer: a peca de uso comum de modulos (lista de opcionais): entra enquanto um deles nao estiver desligado, e sai so quando todos estiverem. A tabela_precos.py serve o custo e o rodape.",
   "core: trava, validador ou receita. Nao tem adaptacao local (--portada recusa, registro antigo vira fork):",
   "peculiaridade de projeto entra pela instancia que o core le, e mecanismo novo se muda no prumo.",
   "instancias: o que o Passo 6 copia e o atualizar nunca troca (o conteudo e do projeto); sinal, executavel, opcional e lacunas por entrada. O atualizar.py le o conteudo so das pecas; da instancia, so se ela existe: a que a instalacao traria (pelo sinal e pelo opcional ligado) e falta volta sempre, e a de sinal runtime so com a trava instalada.",
-  "opcionais: o catalogo das escolhas. padrao (true, sinal ou null, que e pendente), decide (usuario ou agente) e descricao.",
+  "opcionais: o catalogo das escolhas. padrao (true, sinal ou null, que e pendente), decide (usuario ou agente), descricao e, quando muda sem o Claude Code, descricao_sem_claude.",
   "ignorar: os caminhos do Passo 2 (time e escolha). O COMO-REPLICAR.md aponta para ca, sem lista propria.",
   "pastas: as pastas vazias do Passo 6, com o sinal que as faz valer.",
   "aposentadas: o arquivo que o kit entregou e deixou de ter, ou renomeou. destino no projeto; entregues: o blob do git (git hash-object, ou git log --follow --raw --no-abbrev) de todo conteudo que o kit deu a esse caminho; motivo. A atualizacao apaga o arquivo que esta como o kit o entregou; o editado fica, e a pessoa decide. Caminho de peca de hoje nunca vale aqui."
@@ -21,14 +21,14 @@
   {
    "origem": "pecas/spec/SKILL.md",
    "destino": ".claude/skills/spec/SKILL.md",
-   "sinal": "claude",
+   "sinal": "runtime",
    "grupo": "pecas/spec/SKILL.md",
    "core": true
   },
   {
    "origem": "pecas/spec/consumo/SKILL.md",
    "destino": ".claude/skills/consumo/SKILL.md",
-   "sinal": "claude",
+   "sinal": "runtime",
    "grupo": "pecas/spec/consumo/SKILL.md",
    "opcional": "custo",
    "core": true
@@ -126,7 +126,7 @@
   {
    "origem": "pecas/claude/tabela_precos.py",
    "destino": ".claude/tabela_precos.py",
-   "sinal": "claude",
+   "sinal": "runtime",
    "grupo": "tabela-precos",
    "requer": ["custo", "rodape"]
   },
@@ -313,14 +313,14 @@
   {
    "origem": "pecas/claude/medir-consumo.py",
    "destino": ".claude/medir-consumo.py",
-   "sinal": "claude",
+   "sinal": "runtime",
    "grupo": "medidor",
    "opcional": "custo"
   },
   {
    "origem": "pecas/claude/medir-consumo.test.py",
    "destino": ".claude/medir-consumo.test.py",
-   "sinal": "claude",
+   "sinal": "runtime",
    "grupo": "medidor",
    "opcional": "custo"
   },
@@ -416,7 +416,7 @@
   {
    "origem": "pecas/spec/analyze/SKILL.md",
    "destino": ".claude/skills/spec-analyze/SKILL.md",
-   "sinal": "claude",
+   "sinal": "runtime",
    "executavel": false,
    "lacunas": ["<CAMINHO_DOS_MODELS>", "'<DECLARACAO_SEM_TABELA>'", "<EXTENSAO>", "<COMO_EXTRAIR_O_NOME_DA_TABELA_DO_ARQUIVO>", "<FALLBACK_QUANDO_O_NOME_E_IMPLICITO>", "<PADRAO_DE_LINHA_COMENTADA>", "<ARQUIVO_DE_ROTAS>", "<PADRAO_DE_NOME_DE_ROTA>", "<LIMPEZA>", "<REFERENCIA_DE_FRONT_DO_INVENTARIO>", "<caminho do front>", "<ext>", "<SKILL.md do inventário>", "<referências do inventário>", "<PADRAO_DE_PERFIL_NA_ROTA>"]
   },
@@ -685,7 +685,8 @@
   "custo": {
    "padrao": true,
    "decide": "usuario",
-   "descricao": "mostra quanto cada conversa gasta e avisa se subir"
+   "descricao": "mostra quanto cada conversa gasta e avisa se subir",
+   "descricao_sem_claude": "mede quanto a IA gastou e onde cortar, quando você pedir"
   },
   "rodape": {
    "padrao": true,

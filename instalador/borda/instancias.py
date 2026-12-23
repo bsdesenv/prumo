@@ -2,8 +2,8 @@
 
 Instância é arquivo que o kit copia uma vez e nunca troca, porque o conteúdo é do projeto. A existência é do
 kit: a que a instalação traria para as escolhas do projeto (o sinal vale, e o opcional dela, se tem, está
-ligado) e não está no projeto volta sempre. A de sinal runtime (o settings.json e a lista de casos da trava)
-só conta com a trava instalada. O opcional desligado, ou ainda pendente, não volta e não é cobrado.
+ligado) e não está no projeto volta sempre. A que a trava lê (o settings.json e a lista de casos, de sinal
+runtime e fora de skills/) só conta com a trava instalada. O opcional desligado, ou ainda pendente, não volta e não é cobrado.
 
 Lê o projeto e o kit. O kit vem de `fonte.KIT` na hora da chamada, nunca por import de nome.
 """
@@ -36,7 +36,8 @@ def faltantes(proj, itens, parados, kit_json, aplicando):
     faltam = []
     for i in copias_mod.instancias_que_valem(manifesto, lambda s: tem[s], opcionais):
         destino = os.path.join(proj, i["destino"])
-        if os.path.lexists(destino) or (i["sinal"] == "runtime" and not trava):
+        da_trava = i["sinal"] == "runtime" and "/skills/" not in i["destino"]
+        if os.path.lexists(destino) or (da_trava and not trava):
             continue
         faltam.append(dict(i, destino=destino, grupo=None, sozinha=True, instancia=True, estado="falta",
                            porque="o kit instala este arquivo, e ele não está no projeto"))
