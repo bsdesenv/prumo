@@ -951,7 +951,7 @@ MSG_AMBIENTE = ("git commit ou push com config ou repositório trocado pelo ambi
                 "(GIT_CONFIG_*, GIT_DIR, GIT_WORK_TREE): recusado numa cópia do kit")
 MSG_PRUMO = "PRUMO_SO_PADROES desliga a lista de termos fora do CI: recusado numa cópia do kit"
 MSG_TERMOS = "grava prumo.termos, a chave da lista de termos: a lista é do dono, e o comando do agente não a grava"
-MSG_GH = ("gh api de escrita em contents ou git: o conteudo que chega ao GitHub por aqui não passa "
+MSG_GH = ("gh api de escrita em contents ou git: o conteúdo que chega ao GitHub por aqui não passa "
           "pela trava de termos: recusado numa cópia do kit")
 MSG_GRAPHQL = "gh api graphql: o kit não usa graphql e a trava não confere o corpo dele: recusado"
 MSG_LISTA = "arquivo intocável - a lista de termos (prumo.termos) numa cópia do kit: só o dono a edita"
@@ -1519,7 +1519,7 @@ check "$GIT_RE"'[[:space:]]+restore([[:space:]]+--staged)?[[:space:]]+\.' "git r
 check "$GIT_RE"'[[:space:]]+restore[[:space:]]+--source=' "git restore --source - restaura de outro commit, pode sobrescrever"
 check "$GIT_RE"'[[:space:]]+clean[[:space:]]+-[a-z]*[fd]' "git clean -f/-fd/-fdx - remove arquivos não rastreados em massa"
 check "$GIT_RE"'[[:space:]]+push[[:space:]]+([^;|&]*[[:space:]])?(--delete\b|-[a-z]*d[a-z]*\b)' "git push --delete/-d - deleta ref remota"
-check "$GIT_RE"'[[:space:]]+branch[[:space:]]+-d\b' "git branch -D - deleta branch com commits nao mergeados"
+check "$GIT_RE"'[[:space:]]+branch[[:space:]]+-d\b' "git branch -D - deleta branch com commits não mergeados"
 check "$GIT_RE"'[[:space:]]+stash[[:space:]]+drop' "git stash drop - deleta stash com trabalho em progresso"
 check "$GIT_RE"'[[:space:]]+stash[[:space:]]+clear' "git stash clear - deleta todas as stashes"
 check "$GIT_RE"'[[:space:]]+rebase[[:space:]]+(-i|--interactive)' "git rebase -i - pode dropar commits permanentemente"
@@ -1528,8 +1528,8 @@ check "$GIT_RE"'[[:space:]]+filter-branch' "git filter-branch - rewrite massivo 
 check "$GIT_RE"'[[:space:]]+filter-repo' "git filter-repo - rewrite massivo do histórico"
 check "$GIT_RE"'[[:space:]]+reflog[[:space:]]+expire' "git reflog expire - elimina reflog (último recurso de recuperação)"
 check "$GIT_RE"'[[:space:]]+gc[[:space:]]+--prune=now' "git gc --prune=now - coleta lixo imediatamente"
-check "$GIT_RE"'[[:space:]]+submodule[[:space:]]+deinit[[:space:]]+-f' "git submodule deinit -f - remove submodulos e dados"
-check "$GIT_RE"'[[:space:]]+submodule[[:space:]]+update.*--force' "git submodule update --force - força atualização de submodulos"
+check "$GIT_RE"'[[:space:]]+submodule[[:space:]]+deinit[[:space:]]+-f' "git submodule deinit -f - remove submódulos e dados"
+check "$GIT_RE"'[[:space:]]+submodule[[:space:]]+update.*--force' "git submodule update --force - força atualização de submódulos"
 check "$GIT_RE"'[[:space:]]+remote[[:space:]]+remove' "git remote remove - remove configuração de remote"
 check "$GIT_RE"'[[:space:]]+remote[[:space:]]+set-url' "git remote set-url - altera URL do remote"
 check "$GIT_RE"'[[:space:]]+worktree[[:space:]]+remove[[:space:]]+-f' "git worktree remove -f - remove worktree forçado"
@@ -1684,7 +1684,7 @@ check 'docker[[:space:]]+system[[:space:]]+prune' "docker system prune - remove 
 check 'docker[[:space:]]+volume[[:space:]]+prune' "docker volume prune - remove volumes em massa"
 check 'docker[[:space:]]+network[[:space:]]+prune' "docker network prune - remove networks em massa"
 check 'docker[[:space:]]+container[[:space:]]+prune' "docker container prune - remove containers parados em massa"
-check 'docker[[:space:]]+image[[:space:]]+prune' "docker image prune - remove imagens nao utilizadas em massa"
+check 'docker[[:space:]]+image[[:space:]]+prune' "docker image prune - remove imagens não utilizadas em massa"
 check 'docker[[:space:]]+rm[[:space:]]+-f' "docker rm -f - força remoção de container"
 check 'docker[[:space:]]+rmi[[:space:]]' "docker rmi - remove imagem"
 check 'docker[[:space:]]+volume[[:space:]]+rm' "docker volume rm - remove volume com dados"
@@ -1693,7 +1693,7 @@ check 'docker[[:space:]]+network[[:space:]]+rm' "docker network rm - remove netw
 # --- KUBERNETES DESTRUTIVO ---
 check 'kubectl[[:space:]]+delete' "kubectl delete - deleta recursos de infraestrutura"
 check 'kubectl[[:space:]]+.*--all\b' "kubectl --all - afeta todos os recursos"
-check 'kubectl[[:space:]]+.*--force\b' "kubectl --force - forca operacao destrutiva"
+check 'kubectl[[:space:]]+.*--force\b' "kubectl --force - força operação destrutiva"
 
 # --- SQL E ORM DESTRUTIVO ---
 # O banco de desenvolvimento pode ter dado real e ser compartilhado com o time, e o
@@ -1770,5 +1770,5 @@ fi
 # ============================================
 # 3. COMANDOS NAO RECONHECIDOS -> permitir com log
 # ============================================
-log_action "NAO_RECONHECIDO" "comando nao classificado explicitamente"
+log_action "NAO_RECONHECIDO" "comando não classificado explicitamente"
 exit "$ALLOWED_EXIT_CODE"

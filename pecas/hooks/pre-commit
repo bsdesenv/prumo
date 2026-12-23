@@ -156,7 +156,7 @@ while IFS= read -r arquivo; do
 done <<< "$STAGED"
 
 if [ -n "$INTRUSOS" ]; then
-  vermelho "pre-commit: este material nao e versionado neste projeto."
+  vermelho "pre-commit: este material não é versionado neste projeto."
   aviso ""
   aviso "Staged indevidamente:"
   printf '%s' "$INTRUSOS" >&2
@@ -188,8 +188,8 @@ if [ -d "$EXT" ]; then
   for t in "$EXT"/*; do
     [ -f "$t" ] || continue
     if [ ! -x "$t" ]; then
-      vermelho "pre-commit: $t nao tem permissao de execucao."
-      aviso "Trava que nao roda nao barra nada. Rode: chmod +x $t"
+      vermelho "pre-commit: $t não tem permissão de execução."
+      aviso "Trava que não roda não barra nada. Rode: chmod +x $t"
       exit 1
     fi
     if ! "$t"; then

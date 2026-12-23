@@ -422,12 +422,12 @@ for (const [nome, conf] of [["conf-exit", "exit 1\n"], ["conf-sintaxe", "if then
 const DUAS_LINHAS = join(FALSO, "duas-linhas")
 copiaTrava(DUAS_LINHAS)
 await falhando("BLOQUEIA", DUAS_LINHAS, [{ tool: "bash" }, { args: { command: "cd x\ngit reset --hard origin/main" } }], "git reset --hard", "comando em duas linhas barra o destrutivo da segunda")
-await falhando("BLOQUEIA", join(FALSO, "um"), BASH, "saida 1", "safety-net.sh sai 1")
+await falhando("BLOQUEIA", join(FALSO, "um"), BASH, "saída 1", "safety-net.sh sai 1")
 await falhando("BLOQUEIA", join(FALSO, "um"), [{ tool: "read" }, { args: { filePath: "a" } }], "quebrado", "read com o safety-net.sh saindo 1")
-await falhando("BLOQUEIA", join(FALSO, "um"), TASK(), "saida 1", "trava-pleno.py sai 1")
+await falhando("BLOQUEIA", join(FALSO, "um"), TASK(), "saída 1", "trava-pleno.py sai 1")
 await falhando("BLOQUEIA", join(FALSO, "json"), TASK(), "JSON quebrado", "trava-pleno.py devolve JSON quebrado")
-await falhando("BLOQUEIA", join(FALSO, "zero"), TASK(), "nao rodou", "trava-pleno sem python3 no PATH", SEM_PY)
-await falhando("BLOQUEIA", join(FALSO, "zero"), BASH, "nao rodou", "safety-net sem bash no PATH", join(FALSO, "vazio"))
+await falhando("BLOQUEIA", join(FALSO, "zero"), TASK(), "não rodou", "trava-pleno sem python3 no PATH", SEM_PY)
+await falhando("BLOQUEIA", join(FALSO, "zero"), BASH, "não rodou", "safety-net sem bash no PATH", join(FALSO, "vazio"))
 await falhando("BLOQUEIA", RAIZ, BASH, "falta o python3", "safety-net de verdade sem python3 no PATH", SEM_PY)
 await falhando("PASSA", join(FALSO, "zero"), BASH, "", "safety-net.sh sai 0")
 await falhando("PASSA", join(FALSO, "zero"), TASK(), "", "trava-pleno.py sai 0 com texto solto")
@@ -436,8 +436,8 @@ await falhando("PASSA", join(FALSO, "zero"), TASK(), "", "trava-pleno.py sai 0 c
 const EDIT = [{ tool: "edit" }, { args: { filePath: "src/a.js", oldString: "x", newString: "y" } }]
 await falhando("BLOQUEIA", join(FALSO, "zero"), EDIT, COMANDO, "trava-frente ausente diz o comando")
 await falhando("BLOQUEIA", join(FALSO, "zero"), EDIT, "trava-frente.py", "trava-frente ausente diz qual peca")
-await falhando("BLOQUEIA", join(FALSO, "frente-um"), EDIT, "saida 1", "trava-frente sai 1")
-await falhando("BLOQUEIA", join(FALSO, "frente-zero"), EDIT, "nao rodou", "trava-frente sem python3 no PATH", SEM_PY)
+await falhando("BLOQUEIA", join(FALSO, "frente-um"), EDIT, "saída 1", "trava-frente sai 1")
+await falhando("BLOQUEIA", join(FALSO, "frente-zero"), EDIT, "não rodou", "trava-frente sem python3 no PATH", SEM_PY)
 await falhando("PASSA", join(FALSO, "frente-zero"), EDIT, "", "trava-frente sai 0")
 // A casca de verdade num projeto sem o miolo: sai 2 com a mensagem que manda reinstalar, e o plugin
 // barra com ela. Ela mora em pecas/claude/hooks no kit e em .claude/hooks no projeto instalado. No kit
@@ -455,7 +455,7 @@ if (CASCA) {
 // A trava-aprovacao, depois da trava-frente, em toda ferramenta de escrita: ausente, saindo 1 e a de verdade num
 // projeto descartavel, que nega o plano vermelho com as linhas FALHA e deixa gravar o que passa.
 await falhando("BLOQUEIA", join(FALSO, "sem-aprovacao"), EDIT, "trava-aprovacao.py", "trava-aprovacao ausente diz qual peca")
-await falhando("BLOQUEIA", join(FALSO, "aprovacao-um"), EDIT, "saida 1", "trava-aprovacao sai 1")
+await falhando("BLOQUEIA", join(FALSO, "aprovacao-um"), EDIT, "saída 1", "trava-aprovacao sai 1")
 await falhando("BLOQUEIA", join(FALSO, "sem-aprovacao"), [{ tool: "apply_patch" }, { args: { patchText: patch("*** Add File: src/a.js\n+x") } }], "trava-aprovacao.py", "apply_patch sem a trava-aprovacao diz qual peca")
 
 // No kit a trava mora em pecas/claude/hooks e o validador em pecas/scripts; no projeto, em .claude/hooks

@@ -116,8 +116,8 @@ export const SafetyNet = async ({ directory }) => {
       throw new Error(stderr.trim() || `safety-net: bloqueado: ${input.tool}`)
     }
     if (codigo !== 0) {
-      throw new Error(`safety-net: a trava falhou (${codigo === null ? "nao rodou" : `saida ${codigo}`}) e a `
-        + `chamada fica barrada; rodar o harness dela e levar a correcao ao prumo. ${stderr.trim()}`)
+      throw new Error(`safety-net: a trava falhou (${codigo === null ? "não rodou" : `saída ${codigo}`}) e a `
+        + `chamada fica barrada; rodar o harness dela e levar a correção ao prumo. ${stderr.trim()}`)
     }
 
     // Texto solto no stdout nao e decisao; JSON quebrado e trava que falhou.
@@ -151,8 +151,8 @@ export const SafetyNet = async ({ directory }) => {
       throw new Error(stderr.trim() || `${nome}: bloqueado: ${input.tool}`)
     }
     if (codigo !== 0) {
-      throw new Error(`${nome}: a trava falhou (${codigo === null ? "nao rodou" : `saida ${codigo}`}) e a `
-        + `chamada fica barrada; rodar o harness dela e levar a correcao ao prumo. ${stderr.trim()}`)
+      throw new Error(`${nome}: a trava falhou (${codigo === null ? "não rodou" : `saída ${codigo}`}) e a `
+        + `chamada fica barrada; rodar o harness dela e levar a correção ao prumo. ${stderr.trim()}`)
     }
   }
 

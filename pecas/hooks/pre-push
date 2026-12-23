@@ -82,12 +82,12 @@ verificar_doc() {
   falhas="${falhas# }"
 
   if ha_terminal; then
-    echo "pre-push: a doc ou o inventario divergem do codigo ($falhas). Para ver: sh ${falhas%% *}" >&2
+    echo "pre-push: a doc ou o inventário divergem do código ($falhas). Para ver: sh ${falhas%% *}" >&2
     return 0
   fi
 
   echo "$sha" >"$marca"
-  echo "pre-push: a doc ou o inventario divergem do codigo; rode sh ${falhas%% *}. Sincronizar de novo sobe assim mesmo." >&2
+  echo "pre-push: a doc ou o inventário divergem do código; rode sh ${falhas%% *}. Sincronizar de novo sobe assim mesmo." >&2
   echo "  Falhou: $falhas. O aviso vale uma vez por commit; commit novo, aviso novo." >&2
   return 1
 }
@@ -140,7 +140,7 @@ avisar_release() {
     esac
 
     if ! git diff --quiet || ! git diff --cached --quiet; then
-      echo "pre-push: ha alteracao rastreada nao commitada; o package.json alterado entraria no commit da release." >&2
+      echo "pre-push: há alteração rastreada não commitada; o package.json alterado entraria no commit da release." >&2
       echo "  Commite ou guarde (git stash) e tente de novo." >&2
       return 1
     fi
@@ -174,7 +174,7 @@ while read -r _ref_local sha_local ref_remota _sha_remota; do
   case "$sha_local" in *[!0]*) ;; *) continue ;; esac
 
   if [ -z "$(git tag --points-at "$sha_local" --list 'v*')" ]; then
-    echo "pre-push: o commit $(git rev-parse --short "$sha_local") vai para $BRANCH_DEPLOY sem tag de versao." >&2
+    echo "pre-push: o commit $(git rev-parse --short "$sha_local") vai para $BRANCH_DEPLOY sem tag de versão." >&2
     echo "  $COMANDO_RELEASE" >&2
     echo "  git push --follow-tags   # commit e tag no mesmo push" >&2
     exit 1
