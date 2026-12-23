@@ -67,7 +67,10 @@ TMPDIR="$T/tmp-curta" sh "$C/.claude/hooks/safety-net.test.sh" > /dev/null 2>&1 
 pid=$!
 i=0
 while [ -z "$(find "$C" -maxdepth 1 -name '.safety-net-arvore.*-dentro')" ] && [ $i -lt 2400 ]; do sleep 0.05; i=$((i + 1)); done
-vivas=$(ps -A -o ppid= | awk -v p="$pid" '$1 == p' | wc -l | tr -d ' ')
+# Espera as fatias acabarem, em vez de olhar uma vez só: numa máquina cheia, elas podem atrasar.
+while vivas=$(ps -A -o ppid= | awk -v p="$pid" '$1 == p' | wc -l | tr -d ' ') && [ "$vivas" -gt 2 ] && [ $i -lt 2400 ]; do
+  sleep 0.05; i=$((i + 1))
+done
 conferir "as fatias terminam antes dos demais blocos" sim "$([ "$vivas" -ge 1 ] && [ "$vivas" -le 2 ] && echo sim)"
 kill -TERM "$pid" 2> /dev/null
 wait "$pid" 2> /dev/null
