@@ -73,7 +73,7 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
 | 16/12/2026 | [Guarda F1: o segredo, no Bash dos dois runtimes](161226-2-guarda-f1-segredo.md) | concluído em 20/12/2026; sai como 1.8.0 |
 | 20/12/2026 | [O instalador sem dúvida: um fim só, o Recomendado num Enter e tudo em português](201226-instalador-sem-duvida.md) | concluído em 22/12/2026; sai na 1.7.0, junto com o 221226, que leva a leitura das telas pelo dono |
 | 21/12/2026 | [A execução livre dentro da frente e a montagem que barra o uso entre frentes](211226-montagem-de-plano.md) | concluído em 22/12/2026; sai na 1.7.0, junto com o 201226 |
-| 22/12/2026 | [Continue a instalação: o fim do instalador abre o assistente, e a frase vira três palavras](221226-continue-a-instalacao.md) | aprovado em 22/12/2026; tarefas e três rodadas da Emenda 2 feitas; faltam o macOS no CI do conjunto final, a medição de consumo e o teste do dono; entra na 1.7.0 |
+| 22/12/2026 | [Continue a instalação: o fim do instalador abre o assistente, e a frase vira três palavras](221226-continue-a-instalacao.md) | aprovado em 22/12/2026; tarefas e três rodadas da Emenda 2 feitas, com o portão e o CI verdes, macOS incluído; faltam o parecer do dono sobre a página e o lançamento; entra na 1.7.0 |
 
 ## Em andamento
 

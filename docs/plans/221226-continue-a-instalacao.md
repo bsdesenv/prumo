@@ -378,11 +378,12 @@ Fica para a versão seguinte, nesta ordem:
 
 Falta para fechar a fase:
 
-1. O portão e o CI do conjunto final verdes, com o macOS.
-2. O dono vê a página no navegador.
-3. `python3 pecas/claude/medir-consumo.py`, colado na `## Execução`.
-4. O resto do teste do dono no VS Code, com o pacote de teste novo: a extensão, o terminal do editor e as telas que o 201226 deixou para cá (Fecho dele, item 7): o Recomendado, o fim, o `ambiente enviar` sem servidor, os cinco `--help` e o passo do `COMO-REPLICAR.md` que propõe a stack.
-5. A versão, a tag, a `main`, o npm e o site, que são do dono.
+1. O dono vê a página no navegador.
+2. O resto do teste do dono no VS Code, se ele quiser: a extensão, o terminal do editor e as telas que o 201226 deixou para cá (Fecho dele, item 7). O teste da equipe ele dispensou em 23/12/2026, com as provas da Ana e do Beto feitas aqui e no GitHub.
+3. O CI do ramo do lançamento, com o número 1.7.0: é a linha sem a peça que fica para a 1.8.0, e ela só rodou nesta máquina.
+4. A versão, a tag, a `main`, o npm e o site, que são do dono.
+
+Feitos: o portão e o CI do conjunto final, com o macOS, e a medição de consumo, os dois na `## Execução`.
 
 ### NÃO CONFERIDO
 
@@ -419,12 +420,15 @@ Nenhum caso até agora.
 - Portão no 623a3fd: 151 verdes em 313 s.
 - Portão no f08f815, ainda sem a entrada da equipe: 159 verdes em 310 s.
 - Portão do conjunto final da terceira rodada, no 10aa88b, o último commit de código: 160 verdes em 309 s. O ed781e1 só muda a página e o README, e os testes deles passaram.
-- Portão do conjunto com o E35, no c80e146: 161 verdes em 653 s.
+- Portão do conjunto com o E35 e o E36, no 1506943: 161 verdes em 891 s, com a máquina ocupada por outro trabalho. O 40c2824 só muda o gancho e uma frase do roteiro, e os testes deles passaram.
 - Portão da linha da 1.7.0 com a terceira rodada, no 8004b82: 150 verdes em 542 s. O pacote tem 5.207.543 bytes, a 35 KB do teto da linha (5 MiB).
 - Prova pela porta do npm, com o pacote do 8004b82 e o número de teste 1.6.101: a Ana e o Beto, 33 conferências, nenhuma falha; quem está na 1.6.2 publicada e atualiza, com o Claude Code, com o OpenCode e com os dois, 24 conferências, nenhuma falha. Depois do `remover`, só ficam os arquivos da pessoa.
 - Prova com o GitHub de verdade, no mesmo pacote e num repositório privado de teste: a Ana envia, o Beto erra o endereço, lê o motivo, acerta e recebe tudo; os dois mudam lugares diferentes, a mesma linha e enviam no mesmo instante. 15 conferências, nenhuma falha. Cada `enviar` levou de 8 a 14 s, e cada `receber`, de 2 a 12 s.
-- Ensaio do lançamento: o commit da 1.7.0 numa cópia descartável, com o número e as novidades. `verificar-versao.sh v1.7.0` em 0. Portão: 148 verdes em 861 s, com a máquina em carga 55 por outro trabalho; `instalar-abrir` e `instalar-equipe` estouraram o prazo e, repetidos com a máquina livre, passaram. O pacote do ensaio tem 5.211.027 bytes.
+- Portão do que será publicado, no ensaio do lançamento sobre o 065aea0 (a linha com o E35 e o E36, mais o número e as novidades): 151 verdes em 613 s, `verificar-versao.sh v1.7.0` em 0 e pacote de 5.217.660 bytes, a 25 KB do teto.
+- Prova pela porta do npm repetida com o pacote do 065aea0: a equipe, 33 conferências; a atualização, 24; o Claude Code e o OpenCode de verdade, cinco de cinco cada um. Nenhuma falha.
+- Consumo medido em 23/12/2026, de todas as sessões do dia: 4.626 chamadas, 741 milhões de tokens lidos e US$ 350,84 equivalentes; contexto por chamada com média de 160 mil e mediana de 149 mil; 69,1% das chamadas em subagente (a meta é 50%); retrabalho de 76,5% (65 de 85) e US$ 4,13 por entrega.
 - CI no 15cb11d (rodada 51325614861): Ubuntu 22.04 e 24.04 verdes, e o macOS verde, 160 harnesses em 1988 s, depois de um pedido sem máquina.
+- CI no 6f6b918 (rodada 51350408780), o conjunto com o E35 e o E36: verde nas três máquinas, com 161 harnesses em cada uma. Ubuntu 22.04 em 575 s, Ubuntu 24.04 em 1016 s e macOS em 2338 s. É a prova que faltava do gancho no `awk` do macOS.
 - Prova com o assistente de verdade (o dono aprovou, com teto de US$ 1): uma tarefa comum, sem que o pedido fale do ambiente, no Haiku. O Claude Code recebeu antes de mexer em arquivo, commitou, salvou e enviou, e a Ana recebeu a mudança: cinco conferências de cinco, US$ 0,006. O OpenCode recebeu e salvou, mas o envio foi recusado (E35), US$ 0,016. Com o conserto, no 1506943: o Claude Code, três vezes seguidas, cinco de cinco em todas, com o `receber` como primeiro comando e o `enviar` como último; o OpenCode, cinco de cinco. Todas as provas do dia custaram menos de US$ 0,10.
 - O que a bancada ensinou: o Claude Code ignora o `CLAUDE.md` dentro da pasta temporária dele, e lá uma das provas falhou por isso. Numa pasta comum ele o carrega. Sem tela, numa pasta em que a pessoa nunca aceitou a confiança, ele também ignora as permissões do projeto; no terminal e na extensão do VS Code, ele pergunta antes da primeira conversa.
 
