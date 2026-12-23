@@ -18,6 +18,103 @@ usuário, na abertura da sessão, quando sai tag mais nova.
 
 - **Limites escritos, sem remendo.** Onde só se fecha imitando um programa (uma substituição `$(...)`, o link que a busca segue, um link lido por `sudo`), a guarda declara o limite na documentação (seção 10.1B) e não tenta adivinhar.
 
+## v1.7.0 (23/12/2026)
+
+### Instalar e atualizar
+
+- **Basta dizer "continue a instalação do prumo".** O projeto ganha a skill `prumo` (`.claude/skills/prumo/SKILL.md`), nos dois assistentes. Ela acha o kit pelo `npx`, segue o roteiro, continua ou faz a atualização e diz o que falta. Só roda o `npx` se a versão do `kit.json` são três números com ponto; em outra forma, pergunta, e nenhuma confirmação do assistente é dispensada. Os blocos do `COMO-REPLICAR.md` também acham o kit sem o clone, e no fim o assistente oferece, um de cada vez, o que é decisão sua. **Mudança de comportamento: antes, a frase do fim era longa e trazia o comando ou o caminho do kit para copiar. Agora é a curta; pelo clone ela ainda traz a pasta, e sem nenhum dos assistentes no computador sai uma frase completa, que aponta a skill.** (plano 221226-continue-a-instalacao)
+
+- **O fim oferece abrir o assistente.** Se falta algo a ele, num terminal com o Claude Code ou o OpenCode vem "Abrir agora?": o Enter abre o assistente no projeto, já com a frase, que aparece na tela antes. Quando ele fecha, o instalador só diz "Pronto" se nada falta ao assistente. Sem essa pergunta, o fim mostra o que foi feito, a lista "Falta você" (só os seus passos, numerados, com o comando para copiar) e a frase. **Mudança de comportamento: antes, o fim só mostrava a lista e a frase. Sem terminal, ou com `--recomendado`, `--sem-perguntas` ou `--simular`, nada pergunta e nada abre.** (planos 201226-instalador-sem-duvida e 221226-continue-a-instalacao)
+
+- **Quem trabalha pelo editor abre a conversa pelo ícone.** No terminal do VS Code ou do Cursor, com a extensão do Claude Code, o fim manda abrir uma conversa nova pelo ícone e escrever a frase. A extensão passa a contar como Claude Code neste computador. (plano 221226-continue-a-instalacao)
+
+- **Com o Recomendado, são três perguntas até instalar.** Os assistentes, "Como você quer instalar?" e "Instalar agora?". O resumo diz o que foi assumido e como trocar. **Mudança de comportamento: antes, com o OpenCode, o Recomendado ainda perguntava os três modelos dele.** (plano 201226-instalador-sem-duvida)
+
+- **O OpenCode funciona sem escolher modelo nem rodar `npm install`.** Sem escolha, ele usa o modelo que você já usa, e nada fica pendente. O OpenCode cria sozinho o que precisa ao abrir; o `npm install` da conferência da mensagem de commit continua. **Mudança de comportamento: antes, o modelo ficava na lista do que faltava, e o marcador no arquivo impedia o OpenCode de começar. O problema `opencode-npm` saiu do `problemas`.** (plano 221226-continue-a-instalacao)
+
+- **A instalação não traz mais servidor MCP de uma stack só.** O `.mcp.json` traz o `chrome-devtools-mcp` e o `context7`, e o `opencode.json` não traz mais o bloco `mcp`. Depois, o assistente propõe o servidor que a sua stack pede, um de cada vez, dizendo o que ele faz, o que roda na máquina e de onde vem, e só grava com o seu sim. **Mudança de comportamento: antes, o projeto recebia um servidor de PHP com o caminho por preencher. O que você já configurou fica como está.** (plano 201226-instalador-sem-duvida)
+
+- **"Pronto" sai quando a instalação terminou de verdade.** Um comentário do `settings.json` e um texto do `spec-analyze` não contam mais como pendência, e a tabela de preço sai da instalação e da atualização: o `aviso-consumo` cuida dela na primeira conversa depois. **Mudança de comportamento: o problema `precos-ausente` saiu do `problemas`.** (plano 221226-continue-a-instalacao)
+
+- **A instalação não segura a pessoa.** O Claude Code abre sem os 29 avisos de regras `Write(...)`, que saíram do `deny` porque a `Edit(...)` igual já protege. A conferência da trava nos roteiros leva segundos, não minutos, e mostra quando ela está desligada. A conversa da instalação fica sem os avisos de custo, nos dois assistentes, e a tela diz como chegar ao "Yes" na pergunta de confiança do Claude Code. (plano 221226-continue-a-instalacao)
+
+- **O passo final guarda no git também a `spec/`.** Se o que você escolheu pôr no git ainda não está lá, o comando do fim leva a `spec/` junto do `.gitignore`, e só o que a tela mostrou. **Mudança de comportamento: antes, só o `.gitignore` era pedido.** (plano 221226-continue-a-instalacao)
+
+- **Quem já tem o prumo vê o que vai mudar.** A tela mostra a versão instalada, a nova e quantos arquivos do kit mudam, depois pergunta "Atualizar agora?", com a opção de ver a lista. Sem nada a mudar, diz que o prumo está em dia. (plano 221226-continue-a-instalacao)
+
+- **A atualização diz o que aconteceu, e o Ctrl+C cancela.** Com aviso na tela, o fim não diz mais "nada pendente". O `--aplicar` acerta a linha de modelo do OpenCode, sem tocar no modelo que você escreveu. **Mudança de comportamento: antes, o Ctrl+C na primeira pergunta valia "não" e a atualização seguia; agora ela para, com a saída 130.** (plano 221226-continue-a-instalacao)
+
+- **Tudo em português simples.** As perguntas dizem o que cada opção faz, os modelos vão do forte ao leve, e o ← apaga a resposta antiga da tela. A ajuda do `instalar`, do `atualizar`, do `remover` e do `problemas` traz exemplos logo no começo, e uma opção que não existe sai com o conserto e saída 2. O `--simular` separa o que é do assistente do que é seu. **Mudança de comportamento: antes, a ajuda misturava inglês ("usage:", "options:").** (planos 201226-instalador-sem-duvida e 221226-continue-a-instalacao)
+
+- **Quem usa só o OpenCode recebe o processo e o medidor de gasto.** Entram as skills `spec`, `spec-analyze` e `consumo` e o medidor, que ali fala só do OpenCode. (plano 221226-continue-a-instalacao)
+
+- **Correções do instalador.** Avisa quem tem o OpenCode 2.x, onde a trava e os plugins do kit não carregam (antes, só o `atualizar` avisava). Num terminal simples (`TERM=dumb`), pergunta antes de gravar; num que informa tamanho zero, não corta as linhas. Com `--projeto` apontando para outra pasta, os modelos do OpenCode vêm da pasta do projeto. (planos 201226-instalador-sem-duvida e 221226-continue-a-instalacao)
+
+- **Página e README novos.** A página ficou com um terço do texto: o problema, a prova e seis ganhos. As perguntas que saíram dela estão no README. (plano 221226-continue-a-instalacao)
+
+### O ambiente de IA: no projeto, só na máquina ou num repositório à parte
+
+- **Uma pergunta só para o ambiente de IA.** No Personalizar e no `--reconfigurar`, "Onde fica o ambiente de IA deste projeto?" tem quatro atalhos, o Personalizado (parte por parte) e decidir depois, e cada um diz o que entra nos commits e o que a equipe vê. Quem escolhe aqui, ou com `--ambiente` e `--destino`, tem as linhas no `.git/info/exclude`, que vale só nesta máquina. O `.gitignore` não ganha linha, e as que o prumo tinha posto nele saem. Para dois devs dividirem um mesmo plano, a opção é "Tudo junto com o projeto". **Mudança de comportamento: antes, a tela perguntava em separado o que ignorar e o que versionar. `--ignorar`, `--versionar` e o Recomendado seguem como eram.** (planos 141226-2-ambiente-f1-escolha-por-grupo e 221226-continue-a-instalacao)
+
+- **Num repositório à parte: o ambiente ganha um git próprio.** Ele mora numa pasta sua, fora do projeto, sem servidor até você escolher, e o `git status` do projeto não o mostra. Só vale na raiz de um repositório git. (plano 151226-ambiente-f2-repositorio-a-parte)
+
+- **Trocar mostra antes, e nada se perde.** No `atualizar` de quem já fez a escolha nova, uma prévia diz o que sai do git do projeto, e o commit que isso deixa no histórico, e só o seu sim aplica. Sair do repositório à parte o deixa intacto, só desligado. O `remover` também não o apaga: tira as linhas que o kit escreveu no `info/exclude`, diz o que não foi enviado e dá o comando para apagar à mão. (planos 141226-2-ambiente-f1-escolha-por-grupo e 151226-ambiente-f2-repositorio-a-parte)
+
+- **O comando `prumo ambiente`.** `iniciar`, `clonar`, `estado`, `salvar`, `remoto`, `enviar` e `receber`, chamados por `npx @bsdesenv/prumo ambiente <ação>`, sem mexer no git do código. O `estado` mostra o que falta salvar ou enviar, os alertas e o "Próximo passo". (planos 151226-ambiente-f2-repositorio-a-parte e 201226-instalador-sem-duvida)
+
+- **O servidor é escolha sua.** Para ter cópia ou abrir o ambiente em outra máquina, crie um repositório privado e vazio (no GitHub, no GitLab ou em outro servidor git) e rode, na pasta do projeto, `ambiente remoto <endereço>` e depois `ambiente enviar`. O `remoto` pede a sua confirmação num terminal, e o envio a um servidor não confirmado é recusado. A tela e o assistente lembram disso como passo opcional. (planos 151226-ambiente-f2-repositorio-a-parte, 201226-instalador-sem-duvida e 221226-continue-a-instalacao)
+
+- **O envio procura segredos antes de sair.** O `enviar` procura segredos, termos da sua lista e arquivos binários no que o servidor ainda não tem. Se achar, recusa e mostra onde, com o valor escondido: tire do arquivo, rode `ambiente salvar` e envie de novo. Os commits que ainda não saíram viram um só, sem o segredo. Só num terminal, o `--aceitar` deixa passar um alarme falso, com o motivo. (planos 151226-ambiente-f2-repositorio-a-parte e 221226-continue-a-instalacao)
+
+- **A equipe inteira usa o mesmo ambiente.** Quem começa envia; o prumo dá a mensagem pronta para os outros, e o `ambiente estado` a repete. Cada um roda `instalar`, escolhe "Usar o ambiente da equipe" e cola o endereço (quem já tem o prumo no projeto roda `remover` antes). Arquivo seu que seja diferente, ou que só você tenha, vai para uma pasta fora do projeto depois do seu sim. Se o código é de outro `origin`, ou um arquivo do ambiente está no git do código, o prumo para antes de mexer. (planos 151226-ambiente-f2-repositorio-a-parte e 221226-continue-a-instalacao)
+
+- **Dois devs mudam o ambiente ao mesmo tempo, e o prumo junta.** `ambiente enviar` busca, junta e envia; `ambiente receber` busca e junta. No mesmo trecho de um documento (`.md` ou `.txt`), ficam marcadas "a sua versão" e "a versão do servidor": deixe o que vale e rode `ambiente salvar`, ou volte com `ambiente receber --desistir`. Nos agentes, comandos e skills, nos scripts e nas configurações, fica a sua, a do servidor é guardada fora do projeto e a tela diz onde. Arquivo mudado e não salvo não é trocado. (plano 221226-continue-a-instalacao)
+
+- **O assistente recebe e envia por você.** Ele recebe no começo da conversa e, ao fechar a tarefa, salva e envia. A regra fica no `CLAUDE.md` (ou no `AGENTS.md`) só de quem usa o ambiente à parte; num projeto já instalado que passar a usá-lo, diga "continue a instalação do prumo", e o assistente a escreve. Se falhar, ele avisa e segue com o código. (plano 221226-continue-a-instalacao)
+
+### Commits e travas
+
+- **Commit sem marca do kit, quando os planos ficam fora do projeto.** A mensagem passa a ser neutra: o commit recusa `Plano:`, `Frente:`, `Spec-OK:`, `Doc-OK:` e `T-NNN`, inclusive o do agente. A tarefa vai por `PRUMO_TAREFA=T-NNN git commit ...`, e os escapes por `SPEC_OK="<motivo>"` ou `MENSAGEM_OK=` (10 caracteres ou mais). O `MENSAGEM_OK` só vale no commit que você faz: o do agente com a marca é barrado. Se o git não usa os hooks do kit, o aviso de travas diz no Claude Code que a guarda só vale pela trava de comandos, e como religar. Com os planos no projeto, ou com a escolha antiga, nada muda. (plano 141226-2-ambiente-f1-escolha-por-grupo)
+
+- **A tarefa de cada commit fica num mapa local.** Na mensagem neutra, os ganchos `post-commit` e `post-rewrite` guardam qual commit é de qual tarefa, também depois de rebase e `--amend`, e o medidor conta o retrabalho por ali (sem o mapa, diz "não medido" e o motivo). Faltou o `PRUMO_TAREFA` num plano em execução? O commit sai, com um aviso. (plano 141226-2-ambiente-f1-escolha-por-grupo)
+
+- **A trava de commit acompanha a sua escolha.** O que você deixou fora do projeto ela também barra. Com os planos fora, ela barra `docs/plans/`, e o resto de `docs/` passa a ser aceito. (plano 141226-2-ambiente-f1-escolha-por-grupo)
+
+- **A recusa do commit ensina um comando que passa.** Antes, ela mandava usar um `git restore` que a própria trava barrava em `.claude/`, `.opencode/` e `.mcp.json`. Agora ensina `git reset -q -- <arquivo>`. (plano 211226-montagem-de-plano)
+
+- **As mensagens das travas saem com acento.** Nenhuma regra mudou por isso. (plano 221226-continue-a-instalacao)
+
+### Plano com dois devs
+
+- **A execução é livre dentro da frente.** O `escreve` de uma tarefa passa a ser uma previsão: quem executa muda também o arquivo de fora dele que o critério de aceite ou o teste pedir, e diz no retorno. Não toca no arquivo de outra frente, de tarefa que roda ao mesmo tempo, nem de trava. Critério, contrato e decisão não mudam, e nenhum teste se apaga, pula ou afrouxa. **Mudança de comportamento: antes, a fase parava com `STATUS: bloqueado` quando a tarefa precisava de outro arquivo, ou ao retomar com um arquivo sujo fora do `escreve`; agora ela segue.** (plano 211226-montagem-de-plano)
+
+- **O validador barra o uso entre frentes.** Com 2 ou mais devs, reprova o plano em que um arquivo de uma frente importa o que outra escreve, e diz a linha e a saída: levar o que as duas usam para a frente 0, ou juntar as tarefas. Alguns imports ele não reconhece (Go e Rust, por exemplo; a lista está no `erros-de-montagem.md`). O aviso `escreve-sem-o-teste` sai. **Mudança de comportamento: um plano que passava calado agora pode reprovar antes de começar; o já começado não reprova.** (plano 211226-montagem-de-plano)
+
+- **O `assumir` gera o prompt na hora.** Ele usa o plano do servidor, grava só o plano e o README, tenta de novo quando o outro dev envia no mesmo instante e não falha mais por causa da manutenção automática do git. **Mudança de comportamento: antes, o `assumir` e o `pode-sair` recusavam prompt salvo diferente do plano, e uma emenda travava as duas frentes. Saem `prompts --hash` e `--so-prompts`.** (plano 211226-montagem-de-plano)
+
+- **Erro na divisão do plano não para mais o dono.** A sessão que conduz corrige o plano, registra e segue; o dono só decide o que muda critério, contrato, decisão ou entrega. Arquivo da outra frente é pedido à dona por comunicado. (plano 211226-montagem-de-plano)
+
+- **O `comunicar` serve ao dev que trabalha só.** Com um dev e um único plano aberto, ele grava o comunicado sem frente registrada. **Mudança de comportamento: antes, saía 1 com "sem frente gravada".** (plano 211226-montagem-de-plano)
+
+### Medidor e avisos
+
+- **Aviso de esforço no máximo.** No Claude Code, depois de 50 respostas seguidas em `max`, o aviso sugere `/effort high`. (plano 141226-consumo-tres-melhorias)
+
+- **Linha nova no medidor: Bash por tamanho.** Conta os resultados grandes de comando, por agente, e diz o teto em vigor. (plano 141226-consumo-tres-melhorias)
+
+- **O aviso de conversa grande só cita plano quando há um aberto.** Sem plano, diz só quando dar `/clear`. (plano 221226-continue-a-instalacao)
+
+- **Plano fora do git do projeto não passa mais calado.** O validador avisa "linha citada não conferida", e o `pode-sair` o lê do disco, com aviso. No repositório à parte, a linha citada é conferida pelo commit do código que o ambiente anotou. **Mudança de comportamento: antes, não havia aviso, e o `pode-sair` pulava o plano.** (planos 141226-2-ambiente-f1-escolha-por-grupo e 151226-ambiente-f2-repositorio-a-parte)
+
+### O que muda para quem já instalou
+
+- **Rode `atualizar --aplicar`.** Ele traz a skill `prumo`, sem a qual a frase curta não diz onde está o kit, e os ganchos `post-commit` e `post-rewrite`. Só com OpenCode, traz também o processo e o medidor. No OpenCode, tira a linha do marcador de modelo.
+- **Onde fica o ambiente não muda sozinho.** Para escolher de novo, rode `instalar --reconfigurar`. Se na nova escolha os planos ficam fora do projeto, mesmo que já estivessem, copie também o `spec-acompanha` novo do kit, repondo o seu bloco `GATILHOS`: o antigo pede o `Spec-OK:`, que o commit passa a recusar. O `atualizar` avisa na tela. Se algo que está no git passar a ficar fora, o fim mostra o `git rm --cached` de cada pasta ou arquivo, para você rodar e fazer o commit. As linhas que o prumo tinha posto no `.gitignore` saem: confira com `git diff .gitignore` antes do commit, porque, para a equipe, esses arquivos deixam de ser ignorados.
+- **Regras `Write(...)` no `deny` do `.claude/settings.json`.** O `atualizar` avisa. Apague essas linhas: as `Edit(...)` iguais já protegem.
+- **Servidor MCP com o caminho nunca preenchido.** O `atualizar` avisa: apague a entrada ou ponha o caminho certo.
+- **Troque as peças antigas.** O `atualizar` não sobrescreve `etapa`, `condutor`, `pleno`, `mecanico`, `feature.md` e `erros-de-montagem.md`; ele só avisa da `etapa` e do `condutor`. O Passo 4 do `ATUALIZAR.md` diz o que trocar. As duas frentes de um plano trocam juntas.
+- **Plano de 2 devs em andamento.** Nada reprova de repente e ninguém regera prompt. Num conflito de rebase, quem integra junta as duas mudanças e roda a suíte; se elas se contradizem, ou o arquivo é da outra frente, registra um comunicado e segue.
+
 ## v1.6.2 (13/12/2026)
 
 - **O plano só fecha com tudo conferido.** O que a entrega ainda não provou vai na seção `NÃO CONFERIDO` do plano,

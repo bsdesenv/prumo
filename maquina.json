@@ -795,7 +795,7 @@
    "arquivos": [".claude/agents/etapa.md", ".opencode/agents/etapa.md"],
    "entrada": "etapa",
    "rotulo": "etapa",
-   "frase": "O `{destino}` é a `etapa` antiga, que para a fase por arquivo fora do `escreve`: troque pela nova (Passo 4 do ATUALIZAR.md)."
+   "frase": "O `{destino}` é a `etapa` antiga, que para por arquivo fora do `escreve`: troque pela nova, e o `condutor` junto (Passo 4 do ATUALIZAR.md)."
   },
   {
    "marcador": "Write(**/.idea/**)",
@@ -803,6 +803,13 @@
    "entrada": "Write",
    "rotulo": "deny",
    "frase": "O `{destino}` ainda tem regras `{entrada}(...)` no `deny`, que o Claude Code ignora e avisa uma a uma ao abrir: apague essas linhas, porque as `Edit(...)` iguais ao lado já protegem (a que não tiver uma igual, troque por `Edit(...)`)."
+  },
+  {
+   "marcador": "acrescentar uma linha de trailer a mensagem",
+   "arquivos": ["spec/_fontes/hooks/spec-acompanha"],
+   "entrada": "spec-acompanha",
+   "rotulo": "gancho",
+   "frase": "O `{destino}` é o antigo: com a mensagem de commit neutra, ele pede uma linha que o commit recusa. Copie o novo do kit e reponha o seu `GATILHOS` (Passo 4 do ATUALIZAR.md)."
   }
  ]
 }

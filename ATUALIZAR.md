@@ -8,7 +8,7 @@
 > Se a atualização ficou no meio, a frase é *"continue a atualização do prumo"*: no Claude Code e no OpenCode, a skill `prumo` acha o kit. Sem nenhum dos dois, o terminal mostra a frase completa.
 >
 > A atualização roda pelo npx, com a versão fixada, ou pelo clone. O npx dispensa o kit clonado:
-> `npx @bsdesenv/prumo@1.6.2 atualizar` só diagnostica, e `--aplicar` escreve. Pelo clone, os
+> `npx @bsdesenv/prumo@1.7.0 atualizar` só diagnostica, e `--aplicar` escreve. Pelo clone, os
 > mesmos comandos são `python3 "$K/atualizar.py"` e `python3 "$K/atualizar.py" --aplicar`. O `git` e
 > o `python3` continuam requisitos nos dois caminhos.
 
@@ -34,7 +34,7 @@
 
 ```bash
 K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do [ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}
-if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.6.2 caminho 2>/dev/null) || K=; fi
+if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.7.0 caminho 2>/dev/null) || K=; fi
 [ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos (ou export PRUMO=<caminho do kit>), ou instale o Node para usar o npx"; exit 1; }
 if [ -d "$K/.git" ]; then
   if [ -z "$(git -C "$K" status --porcelain --untracked-files=no)" ]; then GIT_TERMINAL_PROMPT=0 git -C "$K" pull --ff-only --quiet || echo "kit: o pull não avançou; segue com o kit como está"; else echo "kit: há mudança local no kit; segue sem pull"; fi
@@ -54,7 +54,7 @@ Inegociável, e é o primeiro passo porque, onde a camada de IA não é versiona
 
 ```bash
 K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do [ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}
-if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.6.2 caminho 2>/dev/null) || K=; fi
+if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.7.0 caminho 2>/dev/null) || K=; fi
 [ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos (ou export PRUMO=<caminho do kit>), ou instale o Node para usar o npx"; exit 1; }
 bash "$K/backup.sh"
 ```
@@ -71,7 +71,7 @@ As **cópias diretas** estão no `maquina.json` do kit, e o `atualizar.py` diz o
 
 ```bash
 K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do [ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}
-if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.6.2 caminho 2>/dev/null) || K=; fi
+if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.7.0 caminho 2>/dev/null) || K=; fi
 [ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos (ou export PRUMO=<caminho do kit>), ou instale o Node para usar o npx"; exit 1; }
 MEM=~/.claude/projects/$(pwd | sed 's/[^A-Za-z0-9]/-/g')/memory
 python3 "$K/atualizar.py"   # so diagnostica: ok, modo, defasada, falta, editada, migrar, fora e sobra
@@ -80,13 +80,13 @@ python3 "$K/atualizar.py"   # so diagnostica: ok, modo, defasada, falta, editada
 Sem o kit clonado, o mesmo diagnóstico sai pelo npx — e ele também não escreve nada:
 
 ```bash
-npx @bsdesenv/prumo@1.6.2 atualizar
+npx @bsdesenv/prumo@1.7.0 atualizar
 ```
 
 A cópia sem edição se reconhece pelo histórico do git do kit: `defasada` é igual a uma versão antiga
 da origem, e `editada` é diferente de todas — pode ser edição local ou cópia de instalação antiga
 que o histórico não conhece. O kit é soberano nas peças dele: o Passo 3 troca a primeira sozinho, e a
-segunda só com o sim de quem atualiza. Cada estado tem roteiro em `npx @bsdesenv/prumo@1.6.2 problemas` (a lista inteira está em
+segunda só com o sim de quem atualiza. Cada estado tem roteiro em `npx @bsdesenv/prumo@1.7.0 problemas` (a lista inteira está em
 `PROBLEMAS.md`).
 
 As **instâncias que faltam** (entraram no kit depois da instalação, ou alguém as apagou) não têm lista aqui: o `atualizar.py` as lê do `maquina.json`, acusa cada uma como `falta`, com o motivo, e o `--aplicar` do Passo 3 as põe no projeto e imprime `voltou`. Só conta a que a instalação traria para as escolhas deste projeto: o agente que ele usa e o opcional ligado. Leia essas linhas; não refaça a conferência à mão. O executor que falta é o que mais custa (`PROMETIDO E INEXISTENTE`, abaixo).
@@ -174,9 +174,9 @@ E as que **não** se compara assim, porque foram escritas para este projeto:
 | `CLAUDE.md` | Tudo |
 | A pasta do módulo de vídeo em `docs/` e a skill dele em `.claude/skills/` | O módulo de vídeo saiu do kit em 13/11/2026: instâncias e cópias diretas dele se atualizam pelo README do repositório próprio do módulo |
 
-**Nessas, a novidade do kit entra por edição pontual, nunca por `cp`.** O passo 4 lista o que procurar em cada uma.
+**Nessas, a novidade do kit entra por edição pontual, nunca por `cp`.** O passo 4 lista o que procurar em cada uma. A exceção é a linha do Passo 4 que manda copiar.
 
-**Escolhas.** Em terminal, o `--aplicar` pergunta a escolha nova que o kit trouxe (hoje, versionar `spec/` e `docs/`) e oferece reabrir as anteriores (agentes, módulos, ignore, versionar, trava), com a resposta atual como padrão. Quem não está em terminal lê a linha `escolhas` do diagnóstico, que diz o gravado e o comando, que é o da linha: `npx @bsdesenv/prumo@1.6.2 instalar --projeto . --reconfigurar` (com o kit clonado, `python3 "$K/instalar.py" --projeto . --reconfigurar`). Escolha não se muda por edição de arquivo.
+**Escolhas.** Em terminal, o `--aplicar` pergunta a escolha nova que o kit trouxe (hoje, versionar `spec/` e `docs/`) e oferece reabrir as anteriores (agentes, módulos, ignore, versionar, trava), com a resposta atual como padrão. Quem não está em terminal lê a linha `escolhas` do diagnóstico, que diz o gravado e o comando, que é o da linha: `npx @bsdesenv/prumo@1.7.0 instalar --projeto . --reconfigurar` (com o kit clonado, `python3 "$K/instalar.py" --projeto . --reconfigurar`). Escolha não se muda por edição de arquivo.
 
 ## Passo 3 — Trazer as cópias diretas
 
@@ -187,7 +187,7 @@ python3 "$K/atualizar.py" --aplicar
 Sem o kit clonado, o mesmo `--aplicar` pelo npx:
 
 ```bash
-npx @bsdesenv/prumo@1.6.2 atualizar --aplicar
+npx @bsdesenv/prumo@1.7.0 atualizar --aplicar
 ```
 
 O diagnóstico do Passo 2 não escreve; é o `--aplicar` que escreve. Ele copia o que está `defasada`,
@@ -244,7 +244,7 @@ Para cada item abaixo, **conferir se já existe antes de acrescentar**. Projeto 
 | Onde | O que procurar, e acrescentar se faltar |
 |---|---|
 | `.claude/agents/` e `.opencode/agents/` | Os executores **`mecanico`** e **`pleno`**, os mesmos papéis no OpenCode, mais o **`levantamento`**, o **`navegador`** (este só com MCP de navegador e skill de QA instalada) e o condutor **`etapa`**, que conduz a fase aprovada etapa por etapa, nos dois runtimes (o `explore` do OpenCode não tem arquivo, é declarado no `opencode.json`). Os juízes **`juiz-forte`** e **`juiz-medio`**, nos dois runtimes, são o painel que o `verificar-plano.sh` imprime: o procedimento, com orçamento de turnos, cruzado e registro `## Conferência`, está em `spec/_fontes/juiz.md`. No OpenCode, os arquivos são `mecanico.md`, `navegador.md` e `pleno.md`; o `navegador.md` também é condicional ao MCP de navegador. Copiar do kit, preencher o nome do projeto e deixar o modelo para o instalador. **É a correção de maior retorno deste roteiro**: sem eles a tabela de `roteamento.md` promete executor barato que não existe |
-| `.claude/agents/` e `.opencode/agents/` | A regra do `escreve` na **`etapa`**, no **`pleno`** e no **`mecanico`** (modelos em `pecas/*/agents/`): "O `escreve` é previsão. Quem executa muda também o arquivo de fora dele que o AC ou o teste pedir, e o diz no retorno. Não toca no arquivo de outra frente, no de tarefa que roda ao mesmo tempo, nem no de trava. AC, contrato e decisão do plano não mudam na execução. No teste, muda só a afirmação que o AC mudou: nada se apaga, pula nem afrouxa." Na `etapa`, o item da árvore suja deixa de bloquear por arquivo fora do `escreve`. O `atualizar` acusa a `etapa` antiga pela linha `etapa` da saída; as outras duas, confira a frase |
+| `.claude/agents/` e `.opencode/agents/` | A regra do `escreve` na **`etapa`**, no **`pleno`** e no **`mecanico`** (modelos em `pecas/*/agents/`): "O `escreve` é previsão. Quem executa muda também o arquivo de fora dele que o AC ou o teste pedir, e o diz no retorno. Não toca no arquivo de outra frente, no de tarefa que roda ao mesmo tempo, nem no de trava. AC, contrato e decisão do plano não mudam na execução. No teste, muda só a afirmação que o AC mudou: nada se apaga, pula nem afrouxa." Na `etapa`, o item da árvore suja deixa de bloquear por arquivo fora do `escreve`. No **`condutor`**, trazer do modelo o "Depois de cada retorno": ele segue com a árvore limpa, salvo o que a `etapa` nomeou em `RESTA`. O `atualizar` acusa a `etapa` antiga pela linha `etapa` da saída; as outras, confira a frase |
 | `spec/_fontes/feature.md` e `spec/_fontes/erros-de-montagem.md` | No `feature.md`, o `escreve` é previsão e o arquivo de uma frente que importa o de outra reprova o plano (`compartilhados` vale só entre planos). No catálogo, a classe `uso-entre-frentes` e a `escreve-sem-o-teste` como aposentada (o aviso saiu da 1.7.0) |
 | `spec/roteamento.md` | A tabela de decisão nomeando **subagente**, não modelo solto, mais a segunda tabela dizendo onde cada nome é declarado nos dois runtimes. Modelo em `pecas/spec/templates/roteamento.md` |
 | `spec/roteamento.md` | Na delegação: o gatilho do `review` restrito a **3 ou 4 fases ou antes de fechar feature**. Se estiver escrito "qualquer tarefa de subagente", trocar: o revisor relê a spec inteira a cada chamada |
@@ -270,7 +270,7 @@ Para cada item abaixo, **conferir se já existe antes de acrescentar**. Projeto 
 | `spec/_fontes/review.md` | O item **5B (Teste)** na checklist do revisor, e a extensão do item 5 (Banco) para remoção e dado sensível. Modelo em `pecas/spec/templates/review.md`. Reinstalar com `./spec/_fontes/instalar-review.sh` |
 | `.claude/skills/spec/SKILL.md` | Cópia direta, já cobre o passo de teste no IMPLEMENT e a spec aprovada com o plano e atualizada antes do commit |
 | `spec/_fontes/hooks/` | **Se o `pre-commit` ainda tem a regra da spec** (bloco `GATILHOS` e escape `SPEC_OK=1`): copiar `spec-acompanha` do kit e levar para ele as linhas do `GATILHOS` antigo, acrescentando os docs aceitos e o quarto campo, o modo (`A` ou `*`); copiar o `pre-commit` novo e repor o `NAO_VERSIONAR` deste projeto; copiar o `commit-msg`, que passa a valer **mesmo sem versionamento pelo commit**, porque é ele que chama o `spec-acompanha`. Sem o `commit-msg` ativo, a regra da spec deixa de existir. Com o `pre-commit` novo no lugar, copiar o `versionamento.test.sh` do kit (o passo 3 o deixa para este ponto) e rodar |
-| `CLAUDE.md`, `spec/README.md`, `spec/convencoes.md`, `spec/_IAdoc/AMBIENTE-IA.md` | Toda menção a `SPEC_OK=1` vira a linha `Spec-OK: <motivo>` na mensagem, e "o `pre-commit` cobra a spec" vira o `commit-msg`. `grep -rn 'SPEC_OK' CLAUDE.md spec/` tem que sair vazio. Na tabela de travas do `CLAUDE.md`, a linha do `pre-push` ganha o aviso de release e de doc no push da branch de trabalho |
+| `CLAUDE.md`, `spec/README.md`, `spec/convencoes.md`, `spec/_IAdoc/AMBIENTE-IA.md` | Toda menção a `SPEC_OK=1` vira a linha `Spec-OK: <motivo>` na mensagem, e "o `pre-commit` cobra a spec" vira o `commit-msg`. `grep -sn 'SPEC_OK=1' CLAUDE.md spec/README.md spec/convencoes.md spec/_IAdoc/AMBIENTE-IA.md` tem que sair vazio (o `SPEC_OK="<motivo>"` da mensagem neutra é outro, e fica). Na tabela de travas do `CLAUDE.md`, a linha do `pre-push` ganha o aviso de release e de doc no push da branch de trabalho |
 | `CLAUDE.md` | Item da checklist sobre os dois destinos de plano, e a nota do `AGENTS.md` no cabeçalho |
 | `docs/plans/README.md` | Criar o índice, se não existir. Preencher com `desconhecido` o que não der para justificar |
 | `spec/convencoes.md` | Seção **"Documentação: o que muda junto com o código"**, se o projeto tiver doc fora da `spec/`: a tabela de gatilho, o contrato `cobre:` e as regras de escrita. Modelo em `pecas/spec/templates/convencoes.md`. **Sem o `cobre:` não há como saber que uma página envelheceu**, e doc que ensina errado custa mais que doc que não existe |
@@ -319,7 +319,7 @@ Para cada item abaixo, **conferir se já existe antes de acrescentar**. Projeto 
 | `CLAUDE.md` | `consumo` na lista de harnesses de aviso, onde ela existir |
 | `.claude/consumo-baseline.json` | Regravar depois da atualização, porque a base antiga não tem as chaves de qualidade (`custo_chamada`, `pct_erros`, `git.pct_retrabalho`) nem as da taxa de acerto do cache (`acerto_principal`, `acerto_subagentes`). Usar só a janela posterior à atualização e esperar 100 chamadas: `python3 .claude/medir-consumo.py --dias <n> --gravar-baseline` |
 | `.claude/skills/spec-analyze/SKILL.md` | Na checagem **1**: a linha que pula o que não é tabela, logo depois do `for`, e o parágrafo que a explica, depois de "Procurar pelo nome da tabela". Com a expressão que o projeto já usa na checagem 1: `grep -qE '<DECLARACAO_SEM_TABELA>' "$f" && continue`. Sem ela, interface, trait, enum ou classe abstrata na pasta dos models sai como entidade ausente, e o relatório passa a ter falso positivo. Conferir com `sed -n '/### 1\./,/### 2\./p' .claude/skills/spec-analyze/SKILL.md | grep -c continue`: 0 é o que falta. Rodar o comando antes de gravar. Modelo em `pecas/spec/analyze/SKILL.md` |
-| `spec/_fontes/hooks/spec-acompanha` | A função **`mtime`**, que lê a data do arquivo pelo `stat -c %Y` do GNU e, no macOS, pelo `stat -f %m` do BSD: sem ela, no macOS, todo doc parecia de 1970 e o commit era barrado com a spec em dia. Pôr a função acima do `mtime_do_doc` e trocar nele as duas chamadas `stat -c %Y ... \|\| echo 0` por `mtime`, **sem tocar no bloco `GATILHOS`**. Modelo em `pecas/hooks/spec-acompanha` do kit. Conferir com `grep -c 'stat -f %m' spec/_fontes/hooks/spec-acompanha`: 1. O `versionamento.test.sh` novo tem o caso do macOS e falha até este porte |
+| `spec/_fontes/hooks/spec-acompanha` | A função **`mtime`**, que lê a data do arquivo pelo `stat -c %Y` do GNU e, no macOS, pelo `stat -f %m` do BSD: sem ela, no macOS, todo doc parecia de 1970 e o commit era barrado com a spec em dia. Pôr a função acima do `mtime_do_doc` e trocar nele as duas chamadas `stat -c %Y ... \|\| echo 0` por `mtime`, **sem tocar no bloco `GATILHOS`**. Modelo em `pecas/hooks/spec-acompanha` do kit. Conferir com `grep -c 'stat -f %m' spec/_fontes/hooks/spec-acompanha`: 1. O `versionamento.test.sh` novo tem o caso do macOS e falha até este porte. Com a **mensagem neutra** (`git.mensagem` `neutra` no `spec/_fontes/kit.json`), o `commit-msg` recusa o `Spec-OK:` e o escape vira `SPEC_OK="<motivo>"` no ambiente, que a cópia antiga não lê: copiar o `spec-acompanha` novo do kit e repor o bloco `GATILHOS` deste projeto. O `atualizar` acusa a cópia antiga pela linha `gancho` da saída |
 | `spec/_fontes/verificar-inventario.sh` | Trocar o `-printf '%f\n'` dos exemplos que o projeto manteve por `\| sed 's#.*/##'`: o `-printf` do `find` não existe no macOS, e o achador que o usa falha lá. Onde o exemplo já tem `\| sed 's/\.<ext>//'`, o `sed` novo entra antes dele. Conferir com `grep -c -e '-printf' spec/_fontes/verificar-inventario.sh`: 0. Modelo em `pecas/scripts/verificar-inventario.sh` do kit, que também reprova o achador que escreve em stderr; copiar o `conferir` dele junto |
 | `.claude/skills/spec-analyze/SKILL.md` | Dois comandos que só o GNU tem. Na **3** (o exemplo da omissão), o `-printf` troca como no inventário: `\| sed 's#.*/##'`. Na **7B** (backup), acrescentar `\|\| stat -f %m "$b"` depois do `stat -c %Y "$b" 2>/dev/null`, a alternativa do macOS. Conferir com `grep -c -e '-printf' .claude/skills/spec-analyze/SKILL.md`: 0, e `grep -c 'stat -f %m' .claude/skills/spec-analyze/SKILL.md`: 1. Modelo da 7B em `pecas/spec/analyze/SKILL.md` |
 | `spec/_fontes/feature.md`, `spec/roteamento.md`, `spec/convencoes-processo.md` e `.claude/skills/spec-analyze/SKILL.md` | **"Onda" virou "etapa".** O grupo de tarefas que rodam juntas se chama etapa, como no `verificar-plano.sh` novo ("2 etapas", "retomar na etapa 2"). Trocar onda por etapa e ondas por etapas onde a palavra nomeia esse grupo; a frase fica de pé, porque as duas são femininas. Projeto já portado não tem "onda". A feature antiga segue válida: nenhum campo muda. No `AMBIENTE-IA.md`, a mesma troca entra na reescrita da linha abaixo. Modelos em `pecas/spec/templates/` e `pecas/spec/analyze/SKILL.md` |
@@ -399,7 +399,7 @@ Relatar: o que foi substituído, o que foi portado à mão, o que ficou pendente
 
 ```bash
 K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do [ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}
-if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.6.2 caminho 2>/dev/null) || K=; fi
+if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.7.0 caminho 2>/dev/null) || K=; fi
 [ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos (ou export PRUMO=<caminho do kit>), ou instale o Node para usar o npx"; exit 1; }
 DESDE=$(python3 -c "import json; print(json.load(open('.claude/consumo-baseline.json'))['data'])" 2>/dev/null || date -d '-14 days' +%F 2>/dev/null || date -v-14d +%F)
 { echo "# kit $(git -C "$K" rev-parse --short HEAD) em $(date +%F): commits de peca de consumo desde $DESDE"
