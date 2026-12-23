@@ -305,10 +305,11 @@ def _estado_remoto(real, gitdir, alertas):
         print("Servidor: nenhum, o ambiente está só neste computador.")
         return False, False
     host = V.host_da_url(_txt(r))
-    if V.host_confirmado(gitdir) == host:
-        print(f"Servidor: {host}, confirmado por você.")
+    confirmado = V.host_confirmado(gitdir) == host
+    print(f"Servidor: {host}, " + ("confirmado por você." if confirmado else "ainda não confirmado por você."))
+    print(f"Endereço para a equipe: {V.endereco_para_equipe(_txt(r))}")
+    if confirmado:
         return True, True
-    print(f"Servidor: {host}, ainda não confirmado por você.")
     alertas.append(f"o remoto {host} não está confirmado: o enviar recusa. Confirme com "
                    f"`{P.AMBIENTE} remoto <url>` num terminal")
     return True, False

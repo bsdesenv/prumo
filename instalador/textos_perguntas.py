@@ -71,3 +71,8 @@ def efeitos_git():
                      "código sem a spec/ que o descreve. Vale só nesta máquina.",
         "trava:nao": "Nenhum commit é conferido.",
     }
+
+# A terceira opção de "Como você quer instalar?", só em projeto que ainda não tem o prumo.
+OPCAO_EQUIPE = {"valor": "equipe", "rotulo": "Usar o ambiente da equipe",
+                "dica": "alguém já o guardou num repositório à parte"}
+PREVIA_EQUIPE = "Você só cola o endereço: o resto o ambiente da equipe já traz."

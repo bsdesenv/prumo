@@ -249,10 +249,10 @@ def provas_do_receber(tmp):
     rc, texto = chamar(T.AmbienteTroca.receber, c["projeto"])
     conferir("receber sem remoto sai 0 com aviso", rc == 0 and "sem remoto" in texto)
     rc, texto = chamar(T.AmbienteTroca.enviar, c["projeto"])
-    conferir("enviar sem servidor sai 1 e traz o passo a passo do GitHub e do GitLab, o remoto, o enviar e o clonar",
+    conferir("enviar sem servidor sai 1 e traz o passo a passo do GitHub e do GitLab, o remoto, o enviar e o instalar",
              rc == 1 and "o ambiente ainda não tem servidor" in texto and "GitHub" in texto and "GitLab" in texto
              and f"{PB.AMBIENTE} remoto <URL>" in texto and f"{PB.AMBIENTE} enviar" in texto
-             and f"{PB.AMBIENTE} clonar <URL>" in texto and "não tem remoto" not in texto)
+             and "Usar o ambiente da equipe" in texto and PB.comando(PB.NPX + " instalar") in texto and "não tem remoto" not in texto)
 
     # No terminal de 80 colunas, a recusa quebra entre palavras: nenhuma linha passa de 80 e a frase fica inteira.
     d = ambiente(tmp, "sem-servidor-tela", remoto=False)

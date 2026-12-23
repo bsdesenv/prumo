@@ -383,6 +383,20 @@ def _aviso(gitdir, projeto, host, head, commits):
         print(f"{ficaram} agora. Para levar, rode `{P.AMBIENTE} salvar` e envie de novo.")
 
 
+def _convidar(url):
+    """A mensagem pronta para a equipe, com o endereço sem usuário, senha nem token."""
+    linhas = ["", "Para a equipe usar o mesmo ambiente:",
+              "1. Dê a cada pessoa acesso ao repositório, no site do servidor.",
+              "2. Mande a ela a mensagem abaixo (é só copiar):", "",
+              "   O ambiente de IA do projeto está num repositório à parte.",
+              "   Baixe o código do projeto, abra o terminal na pasta dele e rode:",
+              "     npx @bsdesenv/prumo instalar",
+              '   Escolha "Usar o ambiente da equipe" e cole este endereço:',
+              "     " + V.endereco_para_equipe(url)]
+    for linha in _frases_no_terminal(linhas):
+        print(linha)
+
+
 def _enviar(gitdir, projeto, aceitar):
     if aceitar and not sys.stdin.isatty():
         print("recusado: o --aceitar só vale num terminal; nada foi enviado")
@@ -459,6 +473,8 @@ def _tentar_envio(gitdir, projeto, url, host, aceitar):
     if r.returncode == 0:
         _g(gitdir, projeto, "update-ref", REF_RASTREIO, head)
         print(f"Enviado: {ui.plural(len(commits), 'commit')} a {host}.")
+        if base is None:  # o primeiro envio: o servidor não tinha nada, e a equipe ainda não sabe
+            _convidar(url)
         return C.SAIDA_FEITO
     if "recusado:" in saida:
         print(saida)

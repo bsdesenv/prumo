@@ -72,9 +72,9 @@ TIPOS = {
     "trava": (r"Ligar a trava de commit, que barra", [PREF_INSTALAR + r" --trava sim"]),
     "modelos": (r"Escolher os modelos que ficaram sem resposta \(([^)]+)\)", [PREF_INSTALAR]),
     "ambiente": (r"Levar o ambiente a um servidor",
-                 [PREF_AMBIENTE + r" remoto <URL>", PREF_AMBIENTE + r" enviar", PREF_AMBIENTE + r" clonar <URL>"]),
+                 [PREF_AMBIENTE + r" remoto <URL>", PREF_AMBIENTE + r" enviar", PREF_INSTALAR]),
     "servidor": (r"Enviar o ambiente ao servidor (\S+)",
-                 [PREF_AMBIENTE + r" enviar", PREF_AMBIENTE + r" clonar <URL>"]),
+                 [PREF_AMBIENTE + r" enviar", PREF_INSTALAR]),
     "recomendado": (r"Para responder tudo com o padrão, rode de novo com --recomendado:",
                     [PREF_INSTALAR + r" --recomendado"]),
 }
