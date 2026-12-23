@@ -4,8 +4,10 @@ worktrees, a memória local e as tarefas agendadas do Claude Code. O que a pesso
 
 A mesa é a de ambiente-dois-devs.test.py, com a configuração do agente também no ambiente.
 """
+import contextlib
 import importlib.util
 import os
+import subprocess
 import sys
 
 _spec = importlib.util.spec_from_file_location(
@@ -16,12 +18,14 @@ KIT, AWS, Mesa, Dev, conferir, rodar = D.KIT, D.AWS, D.Mesa, D.Dev, D.conferir, 
 
 sys.path.insert(0, KIT)
 from instalador import destinos  # noqa: E402
+from instalador import git as git_do_kit  # noqa: E402
+from instalador.ambiente import do_codigo  # noqa: E402
 
 APARTE = {"spec": "aparte", "planos": "aparte", "agente": "aparte", "instrucoes": "maquina"}
 # o que a pessoa (ou o kit) pôs: tem de ir
 DA_PESSOA = {".opencode/agents/meu.md": "agente\n", ".opencode/plugins/meu.js": "export default 1\n",
              ".opencode/package.json": '{"type": "module"}\n', ".claude/agents/meu.md": "agente\n",
-             ".claude/agent-memory/revisor/MEMORY.md": "da equipe\n"}
+             ".claude/agent-memory/revisor/MEMORY.md": "da equipe\n", ".claude/routines/minha.md": "rotina\n"}
 # como o OpenCode e o Claude Code deixam as pastas; uma biblioteca traz um exemplo com cara de segredo
 DO_ASSISTENTE = {".opencode/.gitignore": "node_modules\npackage.json\npackage-lock.json\nbun.lock\n.gitignore",
                  ".opencode/package-lock.json": "{}\n", ".opencode/bun.lock": "{}\n",
@@ -29,7 +33,13 @@ DO_ASSISTENTE = {".opencode/.gitignore": "node_modules\npackage.json\npackage-lo
                  ".opencode/node_modules/aws/index.js": "1\n",
                  ".claude/skills/x/node_modules/y.js": "1\n", "spec/node_modules/z.js": "1\n",
                  ".claude/agent-memory-local/revisor/MEMORY.md": "só minha\n",
-                 ".claude/scheduled_tasks.json": "[]\n", ".claude/scheduled_tasks.lock": "1\n"}
+                 ".claude/scheduled_tasks.json": "[]\n", ".claude/scheduled_tasks.lock": "1\n",
+                 ".claude/routines/.state/r.json": "{}\n", ".claude/checkpoints/c/1": "1\n",
+                 ".claude/mailbox/m.json": "{}\n", ".claude/agent-registry.json": "{}\n", ".claude/first-run": "1\n",
+                 ".claude/assistant-daemon-state.json": "{}\n",
+                 # em qualquer nível, e o agent-memory-local também quando é arquivo
+                 "spec/.claude/first-run": "1\n", "spec/.claude/checkpoints/z": "1\n",
+                 "spec/.claude/agent-memory-local": "1\n"}
 NAO_SALVO = "Mudanças que ainda não foram salvas: %d "
 
 
@@ -95,22 +105,124 @@ def sem_a_regra(dev):
 
 
 def caso_ja_enviado(tmp):
-    """O ambiente que já mandou um arquivo do assistente antes da regra: a mudança dele não fica por salvar."""
+    """O ambiente que já mandou arquivos do assistente antes da regra: a mudança deles não fica por salvar."""
     mesa = Mesa(tmp, "enviado", devs=("ana",), destinos=APARTE)
     ana = mesa.devs[0]
     sem_a_regra(ana)
-    lock = ".opencode/package-lock.json"
-    ana.escrever(lock, "{}\n")
-    ana.sob("add", "-f", lock)
+    antigos = [c for c in DO_ASSISTENTE if "node_modules" not in c]
+    for rel in antigos:
+        ana.escrever(rel, "1\n")
+    ana.sob("add", "-f", *antigos)
     ana.sob("commit", "-qm", "antes da regra")
     ana.sob("push", "-q", "ambiente", "main")
-    assert lock in mesa.no_servidor("ls-tree", "-r", "--name-only", "main"), "o lock não chegou ao servidor"
-    ana.escrever(lock, '{"outra": 1}\n')
+    no_servidor = mesa.no_servidor("ls-tree", "-r", "--name-only", "main").splitlines()
+    assert all(c in no_servidor for c in antigos), no_servidor
+    for rel in antigos:
+        ana.escrever(rel, "outra\n")
     ana.escrever(D.PLANO, "# outro\n")
     ana.amb("salvar")
     rc, saida = ana.amb("enviar")
     conferir("já enviado: o que o assistente mudou não conta como por salvar",
              rc == 0 and "Enviado:" in saida and "depois do último salvar" not in saida, saida)
+
+
+def caso_exclude_e_pathspec(tmp):
+    """A lista lida como info/exclude e como pathspec esconde os mesmos arquivos, o worktree com .git dentro junto."""
+    mesa = Mesa(tmp, "dois-modos", devs=("ana",), destinos=APARTE)
+    ana = mesa.devs[0]
+    pasta_usada(ana)
+    excluir = os.path.join(mesa.raiz, "excluir")
+    with open(excluir, "w", encoding="utf-8") as f:
+        f.write("".join(linha + "\n" for linha in destinos.DO_ASSISTENTE))
+    todos = set(ana.sob("ls-files", "-o").splitlines())
+    pelo_exclude = set(ana.sob("ls-files", "-o", "-X", excluir).splitlines())
+    negadas = do_codigo.especificacao(["!" + linha for linha in destinos.DO_ASSISTENTE])
+    pelo_pathspec = set(ana.sob("ls-files", "-o", "--", *negadas).splitlines())
+    conferir("dois modos: o info/exclude e o pathspec escondem os mesmos", pelo_exclude == pelo_pathspec,
+             "\n".join(sorted(pelo_exclude ^ pelo_pathspec)))
+    conferir("dois modos: os dois escondem o que é do assistente, e só isso",
+             ".claude/worktrees/x/" in todos and junto(ana, pelo_pathspec) == []
+             and all(c in pelo_pathspec for c in DA_PESSOA), "\n".join(sorted(pelo_pathspec)))
+
+
+def caso_exclusao_da_pessoa(tmp):
+    """A exclusão que a pessoa pôs no fim do info/exclude, sem fim de linha, não se cola na regra."""
+    mesa = Mesa(tmp, "pessoa", devs=("ana",), destinos=APARTE)
+    ana = mesa.devs[0]
+    sem_a_regra(ana)
+    with open(os.path.join(ana.gitdir(), "info", "exclude"), "a", encoding="utf-8") as f:
+        f.write("/docs/plans/rascunho-*")
+    rascunho = "docs/plans/rascunho-meu.md"
+    ana.escrever(rascunho, "privado\n")
+    rc, saida = ana.amb("salvar")
+    conferir("exclusão da pessoa: continua valendo depois que a regra entra",
+             rc == 0 and rascunho not in ana.sob("ls-tree", "-r", "--name-only", "HEAD").splitlines(), saida)
+
+
+# Um processo que só troca o arquivo depois que o outro também escreveu o temporário dele.
+JUNTOS = r"""
+import os, sys, time
+sys.path.insert(0, {kit!r})
+from instalador.ambiente import sobreposto
+troca = os.replace
+def espera(origem, destino):
+    marca = os.path.join({marcas!r}, os.path.basename(destino))
+    open(marca + "." + str(os.getpid()), "w").close()
+    ate = time.monotonic() + 20
+    while sum(n.startswith(os.path.basename(destino) + ".") for n in os.listdir({marcas!r})) < 2:
+        assert time.monotonic() < ate, "o outro não chegou"
+        time.sleep(0.01)
+    troca(origem, destino)
+os.replace = espera
+sobreposto.completar_regra({gitdir!r})
+"""
+
+
+def caso_dois_ao_mesmo_tempo(tmp):
+    """Dois estado juntos num ambiente de antes: cada processo grava o temporário dele."""
+    gitdir, marcas = os.path.join(tmp, "junto", "git"), os.path.join(tmp, "junto", "marcas")
+    for pasta in (os.path.join(gitdir, "info"), os.path.join(gitdir, "prumo"), marcas):
+        os.makedirs(pasta)
+    for rel in ("info/exclude", "prumo/caminhos"):
+        with open(os.path.join(gitdir, rel), "w", encoding="utf-8") as f:
+            f.write("spec/\n")
+    codigo = JUNTOS.format(kit=KIT, marcas=marcas, gitdir=gitdir)
+    dois = [subprocess.Popen([sys.executable, "-c", codigo], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                             universal_newlines=True) for _ in range(2)]
+    saidas = [(p.communicate(timeout=60)[0], p.returncode) for p in dois]
+    conferir("dois ao mesmo tempo: nenhum perde o temporário do outro", all(rc == 0 for _, rc in saidas),
+             "".join(s for s, _ in saidas))
+
+
+def caso_no_git_do_codigo(tmp):
+    """No git do código a lista é só a da máquina: o .opencode/.gitignore que a pessoa escreveu vai no comando."""
+    mesa = Mesa(tmp, "codigo", devs=("ana",), destinos=APARTE)
+    ana = mesa.devs[0]
+    ana.projeto = os.path.join(mesa.raiz, "junto")
+    rodar(["git", "init", "-q", ana.projeto], mesa.raiz, ana.env)
+    for rel, texto in (("spec/produto.md", "x\n"), (".opencode/.gitignore", "node_modules\n"),
+                       (".opencode/node_modules/a/i.js", "1\n"), (".opencode/agents/a.md", "a\n")):
+        ana.escrever(rel, texto)
+    with ambiente_do(ana):
+        pendencia = git_do_kit._guardar(ana.projeto, KIT, [".opencode/"], False)
+    assert pendencia, "sem comando"
+    rc, saida = rodar(["sh", "-c", pendencia["comando"]], ana.projeto, ana.env)
+    conferir("no git do código: o .gitignore da pessoa é guardado, e as bibliotecas não",
+             rc == 0 and ana.git("ls-files", ".opencode").splitlines() == [".opencode/.gitignore", ".opencode/agents/a.md"],
+             pendencia["comando"] + "\n" + saida)
+
+
+@contextlib.contextmanager
+def ambiente_do(dev):
+    """O git rodado neste processo lê a configuração do dev, e não a da máquina."""
+    antes = dict(os.environ)
+    os.environ.clear()
+    os.environ.update(dev.env)
+    try:
+        yield
+    finally:
+        os.environ.clear()
+        os.environ.update(antes)
 
 
 def caso_ambiente_de_antes(tmp):
@@ -130,4 +242,5 @@ def caso_ambiente_de_antes(tmp):
 
 
 if __name__ == "__main__":
-    sys.exit(D.provar("ambiente-assistente", (caso_pasta_usada, caso_ambiente_de_antes, caso_ja_enviado)))
+    sys.exit(D.provar("ambiente-assistente", (caso_pasta_usada, caso_ambiente_de_antes, caso_ja_enviado, caso_exclude_e_pathspec,
+                                              caso_exclusao_da_pessoa, caso_dois_ao_mesmo_tempo, caso_no_git_do_codigo)))

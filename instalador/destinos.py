@@ -23,22 +23,24 @@ APARTE = "aparte"  # o grupo vai a um repositório à parte (o sobreposto do amb
 # do respostas aqui fecharia um ciclo com o acoes).
 ARTEFATOS_EXECUCAO = ("safety-net.log", "safety-net.log.tmp", ".DS_Store")
 
-# O que o assistente cria sozinho para si. Cada linha diz a fonte.
+# O que é desta máquina e fica fora do git em qualquer destino. settings.local.json é de cada dev
+# (instalador/borda/settings.py:52).
+DA_MAQUINA = (".claude/settings.local.json", ".claude/hooks/safety-net.log") + tuple(
+    "**/" + a for a in ARTEFATOS_EXECUCAO)
+
+# O que o assistente cria sozinho para si. Só o ambiente à parte precisa da lista: no git do código o próprio
+# assistente se exclui.
 DO_ASSISTENTE = (
-    # as bibliotecas instaladas: o arquivo ou link com esse nome, e tudo o que está dentro da pasta
-    "**/node_modules", "**/node_modules/**",
+    "**/node_modules",  # as bibliotecas instaladas
     # OpenCode 1.19.5, Npm.install e Config.ensureGitignore. O package.json fica: é peça do kit (maquina.json)
     ".opencode/package-lock.json", ".opencode/bun.lock", ".opencode/.gitignore",
-    ".claude/worktrees/",  # code.claude.com/docs/en/worktrees
-    ".claude/agent-memory-local/",  # code.claude.com/docs/en/sub-agents, escopo local
-    ".claude/scheduled_tasks.json",  # code.claude.com/docs/en/scheduled-tasks
-    ".claude/scheduled_tasks.lock",  # Claude Code 2.1.355: a sessão que cuida das tarefas agendadas
-)
+) + tuple("**/.claude/" + c for c in (  # o bloco claude-code-runtime que o Claude Code grava no info/exclude
+    "scheduled_tasks.lock", "scheduled_tasks.json", "routines/.state/", "worktrees/", "checkpoints/", "mailbox/",
+    "agent-registry.json", "agent-memory-local", "first-run", "assistant-daemon-state.json"))
 
-# O que é desta máquina e nunca vai ao repositório à parte: a negação o tira do sobreposto, e a
-# negação com ! o tira do prumo/caminhos. settings.local.json é de cada dev (instalador/borda/settings.py:52).
-SEMPRE_NA_MAQUINA = (".claude/settings.local.json", ".claude/hooks/safety-net.log") + tuple(
-    "**/" + a for a in ARTEFATOS_EXECUCAO) + DO_ASSISTENTE
+# O que nunca vai ao repositório à parte: a negação o tira do sobreposto, e a negação com ! o tira do
+# prumo/caminhos.
+SEMPRE_NA_MAQUINA = DA_MAQUINA + DO_ASSISTENTE
 
 # Os grupos, com os caminhos que cada um cobre. O estado da spec fica no grupo planos; o spec/ cobre
 # o estado quando a spec é só desta máquina, e o dedupe de _sem_cobertos tira a linha repetida.
