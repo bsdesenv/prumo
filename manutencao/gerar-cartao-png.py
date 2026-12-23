@@ -57,7 +57,7 @@ def main():
         "</style></head><body>"
         f'<div class="logo">{logo}</div>'
         '<div class="cartao"><h1>Sua IA no prumo.</h1>'
-        "<p>Regras da casa, um processo do tamanho de cada tarefa e travas<br>que barram o erro antes do commit. Para Claude Code e OpenCode.</p></div>"
+        "<p>Dá à IA as regras da sua casa, barra o comando que destrói<br>e confere cada entrega. Para Claude Code e OpenCode.</p></div>"
         '<div class="pe"><div class="faixa"></div><div><span>prumo.bsdesenv.com.br</span><span>código aberto · MIT</span></div></div>'
         "</body></html>"
     )
