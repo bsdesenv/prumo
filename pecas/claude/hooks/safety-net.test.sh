@@ -48,6 +48,8 @@ find "$RAIZ" -maxdepth 1 -type d \( -name '.safety-net-arvore.*' -o -name '.safe
 # e um composer.lock. Nasce dentro da raiz porque a lista e relativa a ela, e assim o caso
 # nao depende de o projeto ter .env nem backend/.
 ARVORE="$(mktemp -d "$RAIZ/.safety-net-arvore.XXXXXX")"
+# So o nome: demais_blocos cria a pasta, e quem a apaga e a rodada, mesmo se a parte morrer sem limpar.
+DENTRO="$ARVORE-dentro"
 printf 'X=1\n' > "$ARVORE/.env"
 mkdir "$ARVORE/sub" && : > "$ARVORE/sub/composer.lock"
 
@@ -57,11 +59,14 @@ mkdir "$ARVORE/sub" && : > "$ARVORE/sub/composer.lock"
 # dentro da raiz pelo mesmo motivo da arvore, e o conteudo e ficticio: o caso nao depende dos
 # lock files nem do .gitignore do projeto. O commit existe para o HEAD resolver como revisao.
 REPO="$(mktemp -d "$RAIZ/.safety-net-repo.XXXXXX")"
-trap 'rm -f "$LOG_TMP"; rm -rf "$ARVORE" "$REPO" "$KIT_TMP"' EXIT
+# As partes (no fim do arquivo) saem com a rodada: cada uma termina o caso em curso antes de as pastas sumirem.
+FILHOS=""
+trap '[ -z "$FILHOS" ] || { kill $FILHOS 2>/dev/null; wait; }; rm -f "$LOG_TMP"; rm -rf "$ARVORE" "$DENTRO" "$REPO" "$KIT_TMP"' EXIT
 # Interrompida (Ctrl+C, kill), a rodada sai pelo trap acima e leva as fixtures junto.
 trap 'exit 130' INT
 trap 'exit 143' TERM
-trap 'exit 129' HUP
+# O HUP no grupo chega mais de uma vez (o bash da trava, ao cair, repassa): o segundo cortaria a limpeza.
+trap 'trap "" HUP; exit 129' HUP
 mkdir "$REPO/sub" "$REPO/src"
 printf '.env\n' > "$REPO/.gitignore"
 for f in composer.lock package-lock.json sub/package-lock.json src/app.js README.md; do
@@ -79,10 +84,17 @@ PASSOU=0
 FALHOU=0
 FALHAS=""
 
+# As partes desta rodada correm ao mesmo tempo, cada uma num processo proprio: a tabela, em fatias, a calibracao e
+# os demais blocos. Cada uma deixa a conta na pasta descartavel, e a soma sai no fim do arquivo.
+# A fatia julga os casos da tabela que caem na sua vez.
+fatia() {  # <vez>
+n=0
 while IFS= read -r linha; do
     case "$linha" in
         ''|'#'*) continue ;;
     esac
+    n=$((n + 1))
+    [ $((n % FATIAS)) -eq "$1" ] || continue
 
     esperado="${linha%% *}"
     comando="${linha#* }"
@@ -141,6 +153,13 @@ else:
 "
     fi
 done < "$FIXTURES"
+}
+
+# A trava chama a guarda que mora ao lado dela (guarda/guarda.py, T-2406): a copia da trava leva a pasta da guarda, e
+# sem ela toda chamada de Bash na copia barraria com "a guarda não está".
+copia_trava() {  # <pasta da copia>
+    cp "$HOOK" "$1/safety-net.sh" && cp -R "$DIR/guarda" "$1/guarda" && rm -rf "$1/guarda/__pycache__"
+}
 
 # ============================================
 # A calibracao BANCO_NASCE_DE_MIGRATION: o safety-net.conf ao lado do hook libera migrate e
@@ -149,12 +168,8 @@ done < "$FIXTURES"
 # A conf e DADO (D4 a D7 do 101226-2): vale inteira ou nao vale, nada dela se executa, e a que nao vale
 # nao libera nada, nao barra o inofensivo e avisa. A variavel do ambiente tambem nao libera.
 # ============================================
-CONF_DIR="$(mktemp -d)"
-# A trava chama a guarda que mora ao lado dela (guarda/guarda.py, T-2406): a copia da trava leva a pasta da guarda, e
-# sem ela toda chamada de Bash na copia barraria com "a guarda não está".
-copia_trava() {  # <pasta da copia>
-    cp "$HOOK" "$1/safety-net.sh" && cp -R "$DIR/guarda" "$1/guarda" && rm -rf "$1/guarda/__pycache__"
-}
+calibracao() {
+CONF_DIR="$(mktemp -d "$TMP_PARTE/XXXXXX")"
 copia_trava "$CONF_DIR"
 CONF="$CONF_DIR/safety-net.conf"
 MARCA="$CONF_DIR/marca"
@@ -466,15 +481,17 @@ else
 fi
 chmod -R u+rwx "$CONF_DIR" 2>/dev/null
 rm -rf "$CONF_DIR"
+}
 
 # ============================================
 # Trava que falha barra: sem python3 no PATH, e com entrada que não é um JSON com tool_name, sai 2
 # com o motivo. A chamada valida de cada ferramenta segue nas fixtures acima. O PATH sem python3 tem
 # so o que o script usa antes de barrar.
 # ============================================
+demais_blocos() {
 BASH_BIN="$(command -v bash)"
-ERR_TMP="$(mktemp)"
-SEM_PY="$(mktemp -d)"
+ERR_TMP="$(mktemp "$TMP_PARTE/XXXXXX")"
+SEM_PY="$(mktemp -d "$TMP_PARTE/XXXXXX")"
 for f in cat dirname wc tail mv date; do
     alvo="$(command -v "$f")" && ln -s "$alvo" "$SEM_PY/$f"
 done
@@ -495,7 +512,7 @@ barra_caso "Bash sem python3 no PATH" "$BASH_VALIDO" "$SEM_PY" "falta o python3"
 barra_caso "Read sem python3 no PATH" '{"tool_name": "Read", "tool_input": {"file_path": "README.md"}}' "$SEM_PY" "falta o python3"
 # Primeiro bloqueio do projeto, sem log ainda: o motivo comeca pela trava, nao por erro de
 # redirecionamento. A sessao real de 19/11/2026 mostrou o "safety-net.log: No such file" no topo.
-LOG_NOVO="$(mktemp -d)"
+LOG_NOVO="$(mktemp -d "$TMP_PARTE/XXXXXX")"
 printf '%s' "$BASH_VALIDO" | PATH="$SEM_PY" SAFETY_NET_LOG="$LOG_NOVO/safety-net.log" "$BASH_BIN" "$HOOK" >/dev/null 2>"$ERR_TMP"
 if [ "$(head -n 1 "$ERR_TMP")" = "safety-net: comando bloqueado" ] && [ -s "$LOG_NOVO/safety-net.log" ]; then
     PASSOU=$((PASSOU + 1))
@@ -544,14 +561,13 @@ fi
 # se barra: hook, cwd, arvore e repositorio vao pelo link, e os casos de link de dentro para fora (o
 # .env guardado fora do repositorio, uma pasta ext) rodam aberto direto e pelo link, com o mesmo
 # resultado. Os casos que passam provam que a conferencia a mais nao barra o que ja passava.
-LINK_DIR="$(mktemp -d)"
-FORA="$(mktemp -d)"
+LINK_DIR="$(mktemp -d "$TMP_PARTE/XXXXXX")"
+FORA="$(mktemp -d "$TMP_PARTE/XXXXXX")"
 # Raiz propria dos casos da poda: o hook copiado e um settings.json de duas linhas, a pasta generica
 # (pasta/interna) e o .env. A negacao e do harness e nao do projeto, que pode tirar a de
 # bootstrap/cache (Laravel) sem quebrar o caso.
-RAIZ2="$(mktemp -d)"
-DENTRO="$(mktemp -d "$RAIZ/.safety-net-arvore.XXXXXX")"
-trap 'rm -f "$LOG_TMP" "$LINK_DIR/raiz" "$LINK_DIR/raiz2" "$LINK_DIR/raiz3" "$LINK_DIR/sub" "$DENTRO/.env" "$DENTRO/ext"; rmdir "$LINK_DIR" "$DENTRO" 2>/dev/null; rm -rf "$ARVORE" "$REPO" "$FORA" "$RAIZ2" "${RAIZ3:-}" "$KIT_TMP"' EXIT
+RAIZ2="$(mktemp -d "$TMP_PARTE/XXXXXX")"
+mkdir "$DENTRO"
 ln -s "$RAIZ" "$LINK_DIR/raiz"
 ln -s "$DENTRO" "$LINK_DIR/sub"
 L="$LINK_DIR/raiz"
@@ -602,7 +618,7 @@ por_raiz "$L" BLOQUEIA Bash "grep -rn X $ARVORE_REL"
 # a lista. Aqui a guarda vira um stub que sai 0 e o caso so passa barrado com 'arquivo intocavel'. O stub mora numa raiz
 # propria, com o settings.json vizinho e o .env dela, porque a lista se ancora na raiz do hook, e os outros casos seguem
 # com a guarda de verdade. O caso que passa prova que a lista foi lida: a lista ilegivel tambem sai 'arquivo intocavel'.
-RAIZ3="$(mktemp -d)"
+RAIZ3="$(mktemp -d "$TMP_PARTE/XXXXXX")"
 mkdir -p "$RAIZ3/$HOOK_REL" "$RAIZ3/arvore"
 copia_trava "$RAIZ3/$HOOK_REL"
 cp "$DIR/../settings.json" "$RAIZ3/$HOOK_REL/../settings.json"
@@ -975,38 +991,6 @@ trava_guarda "heredoc de varias linhas que escreve no .env" "$DIR" BLOQUEIA "$(j
     "Se o texto só cita o comando, grave-o com o Write" "escreve no arquivo de segredo" "cd backend && cat > .env <<'F'"
 
 # ============================================
-# Tempo do POSICAO_PY (juiz de trava do 091226): com duas leituras do mesmo token no embrulho (A=1 era atrib e
-# \S+=\S*), o env com 40 A=1 antes de um comando que nao e o rm voltava atras 2^40 vezes, o hook estourava o
-# timeout e o comando passava. Aqui o caso tem de barrar em menos de 2 s; o teto de 10 s so poe fim a rodada.
-# ============================================
-if tempo_msg="$(HOOK="$HOOK" HOME="$HOME_GANCHOS" SAFETY_NET_LOG="$LOG_TMP" python3 -c '
-import json, os, signal, subprocess, sys, time
-comando = "env " + "A=1 " * 40 + "ls; r" + "m -r" + "f x"
-pedido = json.dumps({"tool_name": "Bash", "tool_input": {"command": comando}})
-inicio = time.monotonic()
-# Sessao propria: no teto, o grupo inteiro morre, ate o python3 que o hook chamou e que segura o pipe.
-hook = subprocess.Popen(["bash", os.environ["HOOK"]], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
-                        stderr=subprocess.DEVNULL, text=True, start_new_session=True)
-try:
-    hook.communicate(pedido, timeout=10)
-    codigo = hook.returncode
-except subprocess.TimeoutExpired:
-    os.killpg(hook.pid, signal.SIGKILL)
-    hook.wait()
-    codigo = "timeout"
-gasto = time.monotonic() - inicio
-if codigo != 2 or gasto >= 2:
-    print("env com 40 A=1 antes do rm: esperado exit 2 em menos de 2 s, veio exit %s em %.1f s" % (codigo, gasto))
-    sys.exit(1)
-')"; then
-    PASSOU=$((PASSOU + 1))
-else
-    FALHOU=$((FALHOU + 1))
-    FALHAS="$FALHAS$(printf '  %s\n' "$tempo_msg")
-"
-fi
-
-# ============================================
 # T-2000: o comando de varias linhas e o & solto que encadeiam; o <( e o >( que tambem encadeiam; a palavra
 # que so comeca como comando seguro (psql, difftool) nao sai pela lista; a regra que falha barra; e o
 # comando inofensivo de 200 KB passa. Cada caso roda o hook de verdade, com o log descartavel: o JSON sai
@@ -1284,6 +1268,89 @@ registra "$e25_ok" "locale C sem UTF-8: o ls -la devia sair 0, saiu $e25_cod_ls"
 e25_ok=1
 if [ "$e25_cod_rm" -eq 2 ] && printf '%s\n' "$e25_motivo" | grep -qF "remove diretório inteiro"; then e25_ok=0; fi
 registra "$e25_ok" "locale C sem UTF-8: a remoção recursiva e forçada devia sair 2 com 'remove diretório inteiro', saiu $e25_cod_rm: $e25_motivo"
+}
+
+parte() {  # <nome> <funcao> [argumento]
+    PARTES="$PARTES $1"
+    (
+        trap 'exit 143' TERM
+        trap 'exit 129' HUP
+        nome=$1; shift
+        TMP_PARTE="$KIT_TMP/tmp-$nome"; mkdir "$TMP_PARTE"
+        "$@"
+        printf '%s' "$FALHAS" > "$KIT_TMP/falhas-$nome"
+        printf '%s %s\n' "$PASSOU" "$FALHOU" > "$KIT_TMP/conta-$nome"
+    ) &
+    FILHOS="$FILHOS $!"
+}
+# Duas fatias: a tabela acaba junto com os demais blocos (uns 80 s cada, em 23/12/2026). Mais fatias nao encurtam a
+# rodada, porque os demais blocos sao um processo so, e so disputam a maquina com os outros testes do portao.
+FATIAS=2
+PARTES=""
+parte calibracao calibracao
+parte demais demais_blocos
+vez=0
+while [ "$vez" -lt "$FATIAS" ]; do parte "fatia-$vez" fatia "$vez"; vez=$((vez + 1)); done
+wait
+FILHOS=""
+
+# Parte sem conta morreu no meio, e a tabela tem de ter todos os casos do arquivo julgados: nada some calado.
+julgados=0
+for nome in $PARTES; do
+    if ! read -r ok nok 2>/dev/null < "$KIT_TMP/conta-$nome"; then
+        FALHOU=$((FALHOU + 1))
+        FALHAS="$FALHAS  a parte $nome morreu antes do fim
+"
+        continue
+    fi
+    PASSOU=$((PASSOU + ok)); FALHOU=$((FALHOU + nok))
+    case "$nome" in fatia-*) julgados=$((julgados + ok + nok)) ;; esac
+    [ -s "$KIT_TMP/falhas-$nome" ] && FALHAS="$FALHAS$(cat "$KIT_TMP/falhas-$nome")
+"
+done
+TOTAL=$(grep -cvE '^(#|$)' "$FIXTURES")
+if [ "$julgados" -ne "$TOTAL" ]; then
+    FALHOU=$((FALHOU + 1))
+    FALHAS="$FALHAS  a tabela tem $TOTAL casos, e foram julgados $julgados
+"
+fi
+
+# Daqui em diante so a soma e o relogio: caso novo vai em demais_blocos, acima. Escrito aqui, ele chamaria funcao que
+# so existe dentro da parte e sumiria calado; com o set -e, ele derruba a rodada.
+set -e
+
+# ============================================
+# Este mede o relogio: roda sozinho, depois das partes.
+# Tempo do POSICAO_PY (juiz de trava do 091226): com duas leituras do mesmo token no embrulho (A=1 era atrib e
+# \S+=\S*), o env com 40 A=1 antes de um comando que nao e o rm voltava atras 2^40 vezes, o hook estourava o
+# timeout e o comando passava. Aqui o caso tem de barrar em menos de 2 s; o teto de 10 s so poe fim a rodada.
+# ============================================
+if tempo_msg="$(HOOK="$HOOK" HOME="$HOME_GANCHOS" SAFETY_NET_LOG="$LOG_TMP" python3 -c '
+import json, os, signal, subprocess, sys, time
+comando = "env " + "A=1 " * 40 + "ls; r" + "m -r" + "f x"
+pedido = json.dumps({"tool_name": "Bash", "tool_input": {"command": comando}})
+inicio = time.monotonic()
+# Sessao propria: no teto, o grupo inteiro morre, ate o python3 que o hook chamou e que segura o pipe.
+hook = subprocess.Popen(["bash", os.environ["HOOK"]], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL, text=True, start_new_session=True)
+try:
+    hook.communicate(pedido, timeout=10)
+    codigo = hook.returncode
+except subprocess.TimeoutExpired:
+    os.killpg(hook.pid, signal.SIGKILL)
+    hook.wait()
+    codigo = "timeout"
+gasto = time.monotonic() - inicio
+if codigo != 2 or gasto >= 2:
+    print("env com 40 A=1 antes do rm: esperado exit 2 em menos de 2 s, veio exit %s em %.1f s" % (codigo, gasto))
+    sys.exit(1)
+')"; then
+    PASSOU=$((PASSOU + 1))
+else
+    FALHOU=$((FALHOU + 1))
+    FALHAS="$FALHAS$(printf '  %s\n' "$tempo_msg")
+"
+fi
 
 echo "safety-net: $PASSOU passaram, $FALHOU falharam"
 

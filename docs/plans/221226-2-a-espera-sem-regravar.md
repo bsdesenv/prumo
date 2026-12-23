@@ -152,7 +152,7 @@ devs: 1
 depois: 221226-continue-a-instalacao
 justificativa: 3 tarefas numa etapa só, sem arquivo em comum; o CHANGELOG das três fica com a T-2800
 
-### T-2804 — O teste da trava roda em partes ao mesmo tempo [pendente]
+### T-2804 — O teste da trava roda em partes ao mesmo tempo [concluida]
 - refs: AC-2804
 - depende: -
 - escreve: pecas/claude/hooks/safety-net.test.sh, pecas/opencode/plugins/safety-net.test.mjs, tests/safety-net-sobras.test.sh

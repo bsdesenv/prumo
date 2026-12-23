@@ -39,6 +39,51 @@ kill -TERM "$pid" 2> /dev/null
 wait "$pid" 2> /dev/null
 conferir "interrompida por TERM, nada fica na raiz" 0 "$(sobras)"
 
+# Interrompida com as partes no meio: elas saem com a rodada, e o temporário vai junto.
+mkdir "$T/tmp"
+TMPDIR="$T/tmp" sh "$R/.claude/hooks/safety-net.test.sh" > /dev/null 2>&1 &
+pid=$!
+i=0
+while [ "$(sobras)" -lt 2 ] && [ $i -lt 200 ]; do sleep 0.05; i=$((i + 1)); done
+sleep 3
+filhos=$(ps -A -o pid=,ppid= | awk -v p="$pid" '$2 == p { print $1 }')
+conferir "as partes rodam em processos filhos" sim "$([ -n "$filhos" ] && echo sim)"
+kill -TERM "$pid" 2> /dev/null
+wait "$pid" 2> /dev/null
+vivos=0
+for f in $filhos; do kill -0 "$f" 2> /dev/null && vivos=$((vivos + 1)); done
+conferir "interrompida no meio, nenhuma parte fica viva" 0 "$vivos"
+conferir "e nada fica no temporário" 0 "$(ls -A "$T/tmp" | wc -l | tr -d ' ')"
+
+# Terminal fechado: o HUP chega ao grupo inteiro de uma vez, e a parte pode morrer sem limpar. O grupo próprio vem
+# do python3 (setsid e killpg), que age igual no dash e no sh do macOS. O HUP volta ao padrão porque o sh não arma
+# trap de sinal que já chegou ignorado (nohup).
+mkdir "$T/tmp-hup"
+TMPDIR="$T/tmp-hup" python3 -c 'import os, signal, sys
+os.setsid()
+signal.signal(signal.SIGHUP, signal.SIG_DFL)
+os.execvp("sh", ["sh", sys.argv[1]])' "$R/.claude/hooks/safety-net.test.sh" > /dev/null 2>&1 &
+pid=$!
+dentro() { find "$R" -maxdepth 1 -name '.safety-net-arvore.*-dentro' | wc -l | tr -d ' '; }
+i=0
+while [ "$(dentro)" -eq 0 ] && [ $i -lt 2400 ]; do sleep 0.05; i=$((i + 1)); done
+conferir "a pasta de dentro nasce na raiz" 1 "$(dentro)"
+filhos=$(ps -A -o pid=,ppid= | awk -v p="$pid" '$2 == p { print $1 }')
+# Repetido por até 5 s: o bash da trava, ao cair, repassa o HUP ao grupo, e o segundo não pode cortar a limpeza.
+python3 -c 'import os, signal, sys, time
+try:
+    for _ in range(500):
+        os.killpg(int(sys.argv[1]), signal.SIGHUP)
+        time.sleep(0.01)
+except OSError:
+    pass' "$pid"
+wait "$pid" 2> /dev/null
+vivos=0
+for f in $filhos; do kill -0 "$f" 2> /dev/null && vivos=$((vivos + 1)); done
+conferir "HUP no grupo, nada fica na raiz" 0 "$(sobras)"
+conferir "HUP no grupo, nada fica no temporário" 0 "$(ls -A "$T/tmp-hup" | wc -l | tr -d ' ')"
+conferir "HUP no grupo, nenhuma parte fica viva" 0 "$vivos"
+
 # Morta sem limpar: a sobra de duas horas sai na rodada seguinte; a recente, de outra rodada, fica.
 mkdir "$R/.safety-net-arvore.velha" "$R/.safety-net-repo.recente"
 # Pelo python3, porque o touch do macOS nao aceita data relativa ('2 hours ago').

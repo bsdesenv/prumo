@@ -12,7 +12,7 @@
 
 import { execFileSync } from "node:child_process"
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
+import { availableParallelism, tmpdir } from "node:os"
 import { basename, dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -194,10 +194,20 @@ mkdirSync(HOME_GANCHOS)
 writeFileSync(join(HOME_GANCHOS, ".gitconfig"), "[core]\n\thooksPath = .githooks\n")
 const HOME_ORIGINAL = process.env.HOME
 process.env.HOME = HOME_GANCHOS
-for (const linha of linhas) {
-  const corte = linha.indexOf(" ")
-  const comando = linha.slice(corte + 1)
-  await conferir(linha.slice(0, corte), chamada(comando), comando)
+// Os casos rodam em fila com várias vagas: o plugin chama a trava num processo próprio, e um caso não depende do outro.
+// Metade dos núcleos, de 1 a 4.
+const vagas = Math.min(4, Math.max(1, Math.floor(availableParallelism() / 2)))
+const fila = [...linhas]
+await Promise.all(Array.from({ length: vagas }, async () => {
+  for (let linha = fila.shift(); linha !== undefined; linha = fila.shift()) {
+    const corte = linha.indexOf(" ")
+    const comando = linha.slice(corte + 1)
+    await conferir(linha.slice(0, corte), chamada(comando), comando)
+  }
+}))
+if (passou + falhou !== linhas.length) {
+  falhou++
+  falhas.push(`  a tabela tem ${linhas.length} casos e foram julgados ${passou + falhou - 1}`)
 }
 if (HOME_ORIGINAL === undefined) delete process.env.HOME
 else process.env.HOME = HOME_ORIGINAL
