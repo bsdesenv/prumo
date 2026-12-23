@@ -39,7 +39,8 @@ def _git(gitdir, real, *args, entrada=None):
     """O git do sobreposto, com a pasta do projeto como árvore e só os ganchos do ambiente. Devolve o
     CompletedProcess, em bytes."""
     hooks = os.path.join(gitdir, "hooks")
-    cmd = ["git", "--git-dir", gitdir, "--work-tree", real, "-c", f"core.hooksPath={hooks}", *args]
+    cmd = ["git", "--git-dir", gitdir, "--work-tree", real, "-c", f"core.hooksPath={hooks}",
+           "-c", "core.fsmonitor=false", *args]
     return subprocess.run(cmd, env=_ambiente_limpo(), cwd=real, input=entrada, capture_output=True, check=False)
 
 
@@ -154,11 +155,17 @@ def _commit(gitdir, real, trailers, *so):
              "o commit do ambiente foi recusado")
 
 
+def _por_no_indice(gitdir, real):
+    """Primeiro o que mudou ou saiu, depois o novo: a pasta que virou arquivo, ou o contrário, ainda está no índice no
+    lugar do novo, e pôr o novo antes deixaria o git sem achar o que saiu."""
+    novos, mudados = _arquivos(gitdir, real)
+    _adicionar(gitdir, real, "-u", mudados)
+    _adicionar(gitdir, real, "-f", novos)
+
+
 def _salvar(real, gitdir, planos_aparte):
     Ponte.publicar_mapa(real, planos_aparte)
-    novos, mudados = _arquivos(gitdir, real)
-    _adicionar(gitdir, real, "-f", novos)
-    _adicionar(gitdir, real, "-u", mudados)
+    _por_no_indice(gitdir, real)
     if not _ha_no_indice(gitdir, real):
         print("salvar: nada novo para salvar")
         return C.SAIDA_FEITO
@@ -175,9 +182,7 @@ def _concluir(real, gitdir, juncao):
             print(linha)
         return C.SAIDA_RECUSADO
     Ponte.publicar_mapa(real, _destinos(real).get("planos") == D.APARTE)
-    novos, mudados = _arquivos(gitdir, real)
-    _adicionar(gitdir, real, "-f", novos)
-    _adicionar(gitdir, real, "-u", mudados)
+    _por_no_indice(gitdir, real)
     J.concluir(gitdir, real, juncao)
     print(f"salvar: junção terminada. Para levar ao servidor, rode `{P.AMBIENTE} enviar`.")
     return C.SAIDA_FEITO
@@ -203,7 +208,9 @@ def iniciar(projeto):
         return C.SAIDA_RECUSADO
     gitdir = S.criar(projeto, destinos)
     print(f"iniciar: ambiente em {gitdir}")
-    juncao = J.pendente(gitdir, projeto)
+    juncao, parou = J.pendente(gitdir, projeto)
+    if parou:
+        return C.SAIDA_OUTRO_ANDOU
     if juncao:
         return _concluir(projeto, gitdir, juncao)
     return _salvar(projeto, gitdir, destinos.get("planos") == D.APARTE)
@@ -212,7 +219,9 @@ def iniciar(projeto):
 def salvar(projeto):
     # antes dos destinos: o kit.json pode ser um dos arquivos marcados, e então não lê
     gitdir = _ligacao(projeto)
-    juncao = J.pendente(gitdir, projeto) if gitdir else None
+    juncao, parou = J.pendente(gitdir, projeto) if gitdir else (None, False)
+    if parou:
+        return C.SAIDA_OUTRO_ANDOU
     if juncao:
         return _concluir(projeto, gitdir, juncao)
     destinos = _destinos(projeto)
@@ -315,10 +324,11 @@ def _alertas_do_ambiente(real, gitdir):
     kit = _kit_git(real)
     if isinstance(kit.get("destinos"), dict):
         try:
-            esperado = D.resumo(kit["destinos"], D.GRUPOS_PADRAO, V.host_confirmado(gitdir))
+            confere = D.resumo_confere(kit["destinos"], D.GRUPOS_PADRAO, V.host_confirmado(gitdir) is not None,
+                                       kit.get("resumo"))
         except D.ErroDestinos:
-            esperado = None
-        if esperado is not None and kit.get("resumo") != esperado:
+            confere = True
+        if not confere:
             alertas.append(f"o git.resumo do kit.json não bate com o ambiente: rode `{P.AMBIENTE} remoto <url>` "
                            "ou o `atualizar --escolhas` para regravar")
     return alertas
@@ -469,7 +479,7 @@ def main(argv, projeto=None):
             return estado(real)
         if cmd == "remoto" and len(resto) == 1:
             return remoto(real, resto[0])
-    except (S.ErroSobreposto, D.ErroDestinos) as erro:
+    except (S.ErroSobreposto, D.ErroDestinos, OSError) as erro:
         print(f"recusado: {erro}")
         return C.SAIDA_RECUSADO
     print(f"uso: {P.AMBIENTE} iniciar | salvar | estado | remoto <url>")

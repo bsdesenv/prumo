@@ -236,18 +236,43 @@ def _sem_repetidos(achados):
     return saida
 
 
+def _da_juncao(gitdir, sha, pais):
+    """(adicionadas, binarios) da junção: a linha do arquivo resultante que nenhum pai tem, lida do próprio conteúdo,
+    porque um pai que o git chama de binário faz o diff não mostrar linha nenhuma."""
+    por_pai = []
+    for pai in pais:
+        partes = _git(gitdir, "diff-tree", "-r", "-z", "--no-renames", pai, sha).stdout.split("\0")
+        por_pai.append({nome: meta.split()[2:4] for meta, nome in zip(partes[::2], partes[1::2])})
+    adicionadas, binarios = [], []
+    for nome in sorted(set.intersection(*(set(p) for p in por_pai))):
+        novo = por_pai[0][nome][1]
+        if _zero(novo):  # apagado
+            continue
+        texto = _git(gitdir, "cat-file", "blob", novo).stdout
+        if "\0" in texto:
+            binarios.append(nome)
+            continue
+        antigas = set()
+        for antigo, _ in (p[nome] for p in por_pai):
+            if not _zero(antigo):
+                antigas.update(_git(gitdir, "cat-file", "blob", antigo).stdout.split("\n"))
+        adicionadas += [(nome, n, linha) for n, linha in enumerate(texto.split("\n"), 1) if linha not in antigas]
+    return adicionadas, binarios
+
+
 def achados_do_commit(gitdir, sha, termos):
     """Os achados de um commit: a mensagem (com os trailers), as linhas somadas e os binários. Na junção, a linha
-    somada contra todos os pais: o que a pessoa escreveu ao resolver."""
+    que nenhum pai tem: o que a pessoa escreveu ao resolver."""
     achados = []
     mensagem = _git(gitdir, "log", "-1", "--no-show-signature", "--format=%B", sha).stdout
     for n, linha in enumerate(mensagem.split("\n"), 1):
         achados += [Achado(sha, "mensagem", n, tipo, mascara(v)) for tipo, v in achados_da_linha(linha, termos)]
-    revs = [(p, sha) for p in _pais(gitdir, sha)] or [(sha,)]
-    por_pai = [_do_diff(_git(gitdir, "diff-tree", "--root", "-r", "-p", "--no-commit-id", *_OPCOES_DIFF,
-                             *rev).stdout) for rev in revs]
-    adicionadas = sorted(set.intersection(*(set(a) for a, _ in por_pai)))
-    binarios = sorted(set.intersection(*(set(b) for _, b in por_pai)))
+    pais = _pais(gitdir, sha)
+    if len(pais) > 1:
+        adicionadas, binarios = _da_juncao(gitdir, sha, pais)
+    else:
+        adicionadas, binarios = _do_diff(_git(gitdir, "diff-tree", "--root", "-r", "-p", "--no-commit-id",
+                                              *_OPCOES_DIFF, *(pais + [sha])).stdout)
     for arquivo, n, linha in adicionadas:
         achados += [Achado(sha, arquivo, n, tipo, mascara(v)) for tipo, v in achados_da_linha(linha, termos)]
     achados += [Achado(sha, arquivo, 0, "binario", "") for arquivo in binarios]

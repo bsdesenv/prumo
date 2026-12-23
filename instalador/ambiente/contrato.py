@@ -71,9 +71,11 @@ class ContratoAmbiente:
     def git_sobreposto(cls, gitdir, projeto, *args):
         """Roda o git no sobreposto, com --git-dir e --work-tree explícitos e o ambiente limpo. Devolve o CompletedProcess."""
         return subprocess.run(
-            ["git", "--git-dir", gitdir, "--work-tree", projeto, *args],
+            # o monitor de arquivos da pessoa não roda, nem decide o que mudou
+            ["git", "--git-dir", gitdir, "--work-tree", projeto, "-c", "core.fsmonitor=false", *args],
             env=_ambiente_limpo(),
             capture_output=True,
             text=True,
+            errors="surrogateescape",  # nome de arquivo que não é UTF-8 não derruba o comando
             check=False,
         )
