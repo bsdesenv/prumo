@@ -132,12 +132,44 @@ for nome in ("spec-e-a-fonte-de-verdade.md", "MEMORY.md"):
              com(deduzir({"runtimes": []}), onde=os.path.join(MEM, nome)) == [])
     escrever(os.path.join(MEM, nome))
     conferir(f"com {nome} em MEM: some", com(deduzir(), onde=os.path.join(MEM, nome)) == [])
+# o ambiente à parte: o CLAUDE.md leva a seção que manda receber e enviar (Passo 8 do roteiro)
+SECAO = "a seção do ambiente à parte (Passo 8)"
+NO_PROJETO = {g: "projeto" for g in ("spec", "planos", "agente", "instrucoes")}
+APARTE = {g: "aparte" for g in NO_PROJETO}
+with open(os.path.join(ORIGEM, "COMO-REPLICAR.md"), encoding="utf-8") as f:
+    achado = re.search(r"^```markdown\n(## Ambiente à parte\n.*?)^```$", f.read(), re.M | re.S)
+BLOCO = achado.group(1) if achado else ""
+conferir("o Passo 8 traz o bloco do ambiente à parte", bool(BLOCO))
+
+
+def secao(destinos):
+    return com(deduzir({"destinos": destinos}), "agente", texto=SECAO)
+
+
+novo()
+conferir("à parte, CLAUDE.md sem a seção: pendencia do agente no CLAUDE.md",
+         [(p["onde"], p["texto"]) for p in secao(APARTE)] == [("CLAUDE.md", "escreva em CLAUDE.md " + SECAO)])
+conferir("um grupo à parte só já cobra", len(secao(dict(NO_PROJETO, planos="aparte"))) == 1)
+conferir("sem grupo à parte: nada", secao(NO_PROJETO) == [] and secao({g: "maquina" for g in NO_PROJETO}) == [])
+conferir("sem escolha por grupo: nada", com(deduzir(), texto=SECAO) == [])
+for forma, texto in (("o bloco do Passo 8", BLOCO),
+                     ("a forma do kit clonado", "rode `python3 /opt/prumo/ambiente.py receber`\n"),
+                     ("o caminho entre aspas", 'python3 "$K/ambiente.py" receber\n')):
+    escrever(os.path.join(PROJ, "CLAUDE.md"), texto)
+    conferir(f"com {forma}: some", secao(APARTE) == [])
+os.remove(os.path.join(PROJ, "CLAUDE.md"))
+conferir("sem CLAUDE.md nem AGENTS.md: só o pedido de escrever o arquivo", secao(APARTE) == [])
+escrever(os.path.join(PROJ, "AGENTS.md"), "regras\n")
+conferir("só o AGENTS.md, sem a seção: a pendencia aponta para ele", [p["onde"] for p in secao(APARTE)] == ["AGENTS.md"])
+escrever(os.path.join(PROJ, "AGENTS.md"), BLOCO)
+conferir("só o AGENTS.md, com a seção: nada", secao(APARTE) == [])
 novo()
 OC = {"runtimes": ["claude", "opencode"]}
 os.makedirs(os.path.join(PROJ, ".opencode/node_modules"))
 escrever(os.path.join(PROJ, ".opencode/agents/pleno.md"), "pronto\n")
 conferir("AGENTS.md falta com opencode", len(com(deduzir(OC), "agente", "AGENTS.md")) == 1)
 conferir("AGENTS.md so e cobrado com opencode", com(deduzir(), onde="AGENTS.md") == [])
+
 os.symlink("CLAUDE.md", os.path.join(PROJ, "AGENTS.md"))
 conferir("AGENTS.md presente: some", com(deduzir(OC), onde="AGENTS.md") == [])
 
@@ -462,6 +494,29 @@ preenchido = uma_linha(rodar(ENV, os.path.join(ORIGEM, "atualizar.py"), "--proje
                        + rodar(ENV, os.path.join(ORIGEM, "instalar.py"), *ARGS_INSTALAR).stdout)
 conferir("servidor preenchido nos dois arquivos: nem o atualizar nem o instalar avisam",
          "nunca foi preenchido" not in preenchido)
+
+
+# de ponta a ponta: o projeto instalado com o ambiente à parte só fica sem a pendencia com a seção colada
+PROJ_AP = os.path.join(E2E, "aparte")
+os.makedirs(PROJ_AP)
+subprocess.run(["git", "init", "-q", PROJ_AP], env=ENV, check=True, capture_output=True)
+# o ambiente à parte faz um commit próprio, e o ENV isolado não tem identidade
+ENV_AP = dict(ENV, **{"GIT_%s_%s" % (p, c): "t@t" for p in ("AUTHOR", "COMMITTER") for c in ("NAME", "EMAIL")})
+ARGS_AP = ["--projeto", PROJ_AP, "--runtimes", "claude,opencode", "--ambiente", "aparte", "--sem-perguntas"]
+conferir("o preparo do projeto à parte instalou",
+         rodar(ENV_AP, os.path.join(ORIGEM, "instalar.py"), *ARGS_AP).returncode == 0)
+
+
+def simulado():
+    return uma_linha(rodar(ENV_AP, os.path.join(ORIGEM, "instalar.py"), "--projeto", PROJ_AP, "--simular").stdout)
+
+
+escrever(os.path.join(PROJ_AP, "CLAUDE.md"), "# Projeto\n")
+conferir("à parte, sem a seção: o --simular mostra a pendencia", "escreva em CLAUDE.md " + SECAO in simulado())
+escrever(os.path.join(PROJ_AP, "CLAUDE.md"), "# Projeto\n\n" + BLOCO)
+com_a_secao = simulado()
+conferir("com o bloco do Passo 8 colado, o --simular deixa de mostrar",
+         SECAO not in com_a_secao and "spec/produto.md" in com_a_secao)
 
 
 # de ponta a ponta: o OpenCode sem modelo escolhido funciona, sem lacuna e sem npm install

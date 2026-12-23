@@ -1022,9 +1022,15 @@ CONTEUDO = {"spec/produto.md": "# Produto calibrado\n", "CLAUDE.md": "# Projeto\
             ".claude/settings.json": json.dumps(SETTINGS, indent=2, ensure_ascii=False) + "\n",
             "spec/_fontes/kit.json": '{"rastreador": "nenhum"}\n'}
 EDITADA = ".claude/skills/spec/SKILL.md"
-for no_git in (True, False):
-    for dois in (False, True):
-        cenario = f"camada {'no git' if no_git else 'fora do git'}, {'dois runtimes' if dois else 'so Claude Code'}"
+# As regras do ambiente à parte só entram em projeto com grupo à parte: o último cenário é o dele.
+DO_AMBIENTE = "Bash(npx @bsdesenv/prumo ambiente "
+KIT_APARTE = json.dumps({"rastreador": "nenhum", "git": {"destinos": {g: "aparte" for g in (
+    "spec", "planos", "agente", "instrucoes")}}}) + "\n"
+for no_git, aparte in ((True, False), (False, False), (False, True)):
+    for dois in ((True,) if aparte else (False, True)):
+        cenario = f"camada {'no git' if no_git else 'fora do git'}, {'dois runtimes' if dois else 'so Claude Code'}" \
+            + (", ambiente à parte" if aparte else "")
+        conteudo = dict(CONTEUDO, **{"spec/_fontes/kit.json": KIT_APARTE}) if aparte else CONTEUDO
         if anterior is None:
             break
         with tempfile.TemporaryDirectory() as tmp:
@@ -1040,7 +1046,7 @@ for no_git in (True, False):
                     with open(destino, "wb") as f:
                         f.write(dados)
                     os.chmod(destino, 0o755 if exe else 0o644)
-            for c, texto in CONTEUDO.items():
+            for c, texto in conteudo.items():
                 escrever(os.path.join(proj, c), texto)
             escrever(os.path.join(proj, EDITADA), ler(os.path.join(KITEXP, "pecas/spec/SKILL.md")) + "convencao do projeto\n")
             editada = ler(os.path.join(proj, EDITADA))
@@ -1061,7 +1067,7 @@ for no_git in (True, False):
                      em_dia and aplicadas > 0)
             final = json.loads(ler(os.path.join(proj, ".claude/settings.json")))
             conferir(f"{cenario}: o conteudo calibrado nao muda, e o settings.json ganha so o attribution vazio, os hooks e os allows do kit",
-                     all(ler(os.path.join(proj, c)) == t for c, t in CONTEUDO.items()
+                     all(ler(os.path.join(proj, c)) == t for c, t in conteudo.items()
                          if c not in ("spec/_fontes/kit.json", ".claude/settings.json"))
                      and {k: v for k, v in final.items() if k not in ("hooks", "permissions")}
                      == {"x": 1, "attribution": {"commit": "", "pr": ""}}
@@ -1071,7 +1077,12 @@ for no_git in (True, False):
             # nenhuma regra sai, nem a da instancia que a simulacao nao copia
             # e os que o kit ganhou depois da tag entram atras deles, so com o runtime da peca presente
             depois = [r for r in ALLOW_DEPOIS
-                      if dois or not any(p["sinal"] == "opencode" and p["destino"] in r for p in reais)]
+                      if (dois or not any(p["sinal"] == "opencode" and p["destino"] in r for p in reais))
+                      and (aparte or not r.startswith(DO_AMBIENTE))]
+            if aparte:
+                conferir(f"{cenario}: os quatro comandos do ambiente entram no allow",
+                         sorted(r for r in allow if r.startswith(DO_AMBIENTE))
+                         == sorted(DO_AMBIENTE + c + ")" for c in ("receber", "salvar", "enviar", "estado")))
             conferir(f"{cenario}: os allows do medidor, que faltavam com as pecas no projeto, entram, e nada sai",
                      len(CUSTO) == 3 and allow == ALLOW_ANT + CUSTO + depois
                      and r.stdout.count("allow do kit posto") == len(CUSTO) + len(depois)
@@ -1088,7 +1099,7 @@ for no_git in (True, False):
             conferir(f"{cenario}: a editada fica e aparece, e a versao nao e gravada",
                      ler(os.path.join(proj, EDITADA)) == editada and r.returncode == 1 and f"editada   {EDITADA}" in r.stdout
                      and {k: v for k, v in json.loads(ler(os.path.join(proj, "spec/_fontes/kit.json"))).items()
-                          if k != "porta"} == json.loads(CONTEUDO["spec/_fontes/kit.json"])
+                          if k != "porta"} == json.loads(conteudo["spec/_fontes/kit.json"])
                      and json.loads(ler(os.path.join(proj, "spec/_fontes/kit.json"))).get("porta")
                      == ("npm" if PACOTE else "clone"))
             conferir(f"{cenario}: runtime ausente nao ganha peca", dois or not os.path.exists(os.path.join(proj, ".opencode")))

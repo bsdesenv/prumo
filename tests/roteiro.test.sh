@@ -36,7 +36,8 @@ conferir() {
 }
 
 secao() {
-  awk -v t="$1" 'index($0, "## " t) == 1 { d = 1; next } d && /^## / { exit } d' "$DOC"
+  # título dentro de bloco cercado (a seção que o Passo 8 manda colar) não abre nem fecha seção
+  awk -v t="$1" '/^```/ { c = !c } !c && index($0, "## " t) == 1 { d = 1; next } d && !c && /^## / { exit } d' "$DOC"
 }
 
 # As chamadas saem do documento, nunca de uma lista à mão. A continuação com "\" é juntada.
@@ -262,6 +263,21 @@ for termo in 'O ambiente num repositório à parte, ainda sem servidor.' 'ele ap
   conferir "a mutação sem o parágrafo reprova: $termo" 0 \
     "$(tem "$(printf '%s\n' "$passo10" | grep -v '^\*\*O ambiente num repositório à parte')" "$termo")"
 done
+
+# 10. O Passo 8 manda o CLAUDE.md do ambiente à parte levar a seção e traz o bloco pronto, curto. A
+# mutação tira o bloco de uma cópia do passo e tem de reprovar.
+passo8=$(secao "Passo 8")
+bloco8() { printf '%s\n' "$1" | awk '/^```markdown$/ { d = 1; next } d && /^```$/ { exit } d && NF'; }
+b8=$(bloco8 "$passo8")
+conferir "o Passo 8 diz quando o CLAUDE.md leva a seção" 1 "$(tem "$passo8" 'Com o ambiente à parte, o `CLAUDE.md` leva esta seção')"
+conferir "o bloco do Passo 8 tem de 1 a 8 linhas" 1 "$(printf '%s\n' "$b8" | awk 'NF { n++ } END { print (n >= 1 && n <= 8) ? 1 : 0 }')"
+for termo in '## Ambiente à parte' 'ambiente receber' 'ambiente salvar' 'ambiente enviar' 'nunca subagente' 'só o `salvar`' \
+  'siga com o código' 'mostre as duas versões à pessoa'; do
+  conferir "o bloco do Passo 8 traz: $termo" 1 "$(tem "$b8" "$termo")"
+done
+conferir "o Passo 8 diz a forma do kit clonado" 1 "$(tem "$passo8" 'python3 <caminho do kit>/ambiente.py')"
+conferir "a mutação sem o bloco reprova" 0 \
+  "$(tem "$(bloco8 "$(printf '%s\n' "$passo8" | sed 's/^```markdown$/```text/')")" 'ambiente receber')"
 
 printf 'roteiro: %s ok, %s falha(s)\n' "$ok" "$falhas"
 [ "$falhas" -eq 0 ]

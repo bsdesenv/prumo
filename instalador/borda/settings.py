@@ -13,6 +13,10 @@ from instalador.borda import gravacao
 from instalador.nucleo.allows import citados, cobre
 from instalador.nucleo.estado import desligada
 from instalador.nucleo.hooks import confere, entradas
+from instalador.passos_ambiente import ha_aparte
+
+# A regra do comando do ambiente à parte: ele vai pelo npx e não cita peça, e só quem tem grupo à parte a deve.
+ALLOW_AMBIENTE = "Bash(npx @bsdesenv/prumo ambiente "
 
 
 def ler_settings(caminho):
@@ -51,7 +55,9 @@ def allows_devidos(proj, itens, respostas):
     copiado uma vez e nunca atualizado). A que o projeto pos em ask ou deny e escolha dele. O
     settings.local.json nao conta: e de cada dev, e o allow do time mora no settings.json. Peca fora
     (opcional desligado, runtime ausente) nao deve allow, nem a instancia de opcional desligado; a
-    peca que falta e o --aplicar traz conta na mesma volta, como na fiacao. A regra do kit cuja peca
+    peca que falta e o --aplicar traz conta na mesma volta, como na fiacao. A regra do ambiente à parte
+    (ALLOW_AMBIENTE) nao cita peca: e devida quando o kit.json (respostas, git.destinos) tem grupo à parte,
+    pela mesma conta do que o projeto ja tem. A regra do kit cuja peca
     nao existe fica: tirar regravaria o settings.json de toda instalacao nova, e o opcional que o
     agente decide depois perderia o allow."""
     kit = ler_settings(os.path.join(fonte.KIT, "pecas", "claude", "settings.json"))
@@ -67,8 +73,12 @@ def allows_devidos(proj, itens, respostas):
         instancias = {i["destino"]: i for i in json.load(f).get("instancias", []) if not i["destino"].startswith("$MEM/")}
     destinos = set(estado) | set(instancias)
     locais = regras(cfg, "allow") + regras(cfg, "ask") + regras(cfg, "deny")
+    git = respostas.get("git") if isinstance(respostas.get("git"), dict) else {}
+    aparte = ha_aparte(git["destinos"] if isinstance(git.get("destinos"), dict) else {})
     devidos = []
     for r in regras(kit, "allow"):
+        if aparte and r.startswith(ALLOW_AMBIENTE) and not any(cobre(x, r, destinos, proj) for x in locais):
+            devidos.append((r, "o ambiente à parte"))
         for d in citados(r, destinos):
             dentro = estado[d] not in ("fora", "falta", "sobra") if d in estado else not desligada(instancias[d], respostas)
             if dentro and os.path.exists(os.path.join(proj, d)) and (r, d) not in devidos \

@@ -486,6 +486,20 @@ A seção **Operação barata** não se escreve do zero: colar de `pecas/spec/te
 
 Não duplicar as regras nos arquivos de agent: cópia inline é a duplicação que mais deriva, porque ninguém a audita.
 
+### O ambiente à parte
+
+**Com o ambiente à parte, o `CLAUDE.md` leva esta seção**, escrito agora ou já existente, para o assistente receber e enviar o ambiente sem ninguém lembrar de comando. Sem repositório à parte, ela não entra. Cole o bloco como está. Com o kit clonado, troque em cada comando `npx @bsdesenv/prumo ambiente` por `python3 <caminho do kit>/ambiente.py`. O `--simular` do Passo 10 mostra a pendência enquanto a seção faltar.
+
+```markdown
+## Ambiente à parte
+
+O ambiente de IA tem um repositório só dele, separado do código. Quem roda estes comandos é a sessão que fala com a pessoa, nunca subagente.
+- No começo da conversa, antes da primeira tarefa: `npx @bsdesenv/prumo ambiente receber`.
+- Ao fechar a tarefa, depois do commit do código: `npx @bsdesenv/prumo ambiente salvar` e em seguida `npx @bsdesenv/prumo ambiente enviar`. Sem servidor ligado (o `receber` avisa), só o `salvar`.
+- Falhou: diga à pessoa numa frase o que aconteceu e siga com o código.
+- O comando disse que os dois lados mudaram o mesmo trecho: mostre as duas versões à pessoa, deixe uma só e rode `salvar` e `enviar` de novo.
+```
+
 ### O `AGENTS.md`
 
 Criar como **symlink** para o `CLAUDE.md`, sempre, mesmo em projeto que hoje só usa o Claude Code:
