@@ -3,6 +3,7 @@
 # se prova que nada fica ali: interrompido por sinal, ele limpa ao sair; morto sem chance de limpar,
 # a rodada seguinte apaga a sobra com mais de uma hora e não toca na de uma rodada em curso. Tudo
 # numa raiz falsa, com cópias do hook, para não mexer na raiz do kit.
+# Prova também que caso escrito fora das partes derruba a rodada, em vez de sumir calado.
 #
 # Uso: sh safety-net-sobras.test.sh
 
@@ -54,6 +55,32 @@ vivos=0
 for f in $filhos; do kill -0 "$f" 2> /dev/null && vivos=$((vivos + 1)); done
 conferir "interrompida no meio, nenhuma parte fica viva" 0 "$vivos"
 conferir "e nada fica no temporário" 0 "$(ls -A "$T/tmp" | wc -l | tr -d ' ')"
+
+# Interrompida com partes já terminadas: o kill que não acha mais o processo não pode cortar a limpeza. A raiz é outra,
+# com um caso só na tabela, para as fatias acabarem logo; os outros casos daqui seguem com a tabela inteira.
+C="$T/curta"
+mkdir -p "$C/.claude/hooks" "$T/tmp-curta"
+cp "$KIT/pecas/claude/hooks/safety-net.sh" "$KIT/pecas/claude/hooks/safety-net.test.sh" "$C/.claude/hooks/"
+echo 'PASSA ls' > "$C/.claude/hooks/safety-net.fixtures.txt"
+sobras_curta() { find "$C" -maxdepth 1 -name '.safety-net-*' | wc -l | tr -d ' '; }
+TMPDIR="$T/tmp-curta" sh "$C/.claude/hooks/safety-net.test.sh" > /dev/null 2>&1 &
+pid=$!
+i=0
+while [ -z "$(find "$C" -maxdepth 1 -name '.safety-net-arvore.*-dentro')" ] && [ $i -lt 2400 ]; do sleep 0.05; i=$((i + 1)); done
+vivas=$(ps -A -o ppid= | awk -v p="$pid" '$1 == p' | wc -l | tr -d ' ')
+conferir "as fatias terminam antes dos demais blocos" sim "$([ "$vivas" -ge 1 ] && [ "$vivas" -le 2 ] && echo sim)"
+kill -TERM "$pid" 2> /dev/null
+wait "$pid" 2> /dev/null
+conferir "interrompida com partes já terminadas, nada fica na raiz" 0 "$(sobras_curta)"
+conferir "e nada no temporário dela" 0 "$(ls -A "$T/tmp-curta" | wc -l | tr -d ' ')"
+
+# Caso escrito fora das partes: a função que o conta só existe dentro delas. A rodada tem de parar ali, sem chegar ao
+# resumo. Só o código de saída não diria: nesta raiz falsa, sem a pasta da guarda, a rodada inteira sempre reprova.
+awk '/^parte\(\) \{/ { print "registra 1 \"caso fora das partes\"" } { print }' \
+  "$KIT/pecas/claude/hooks/safety-net.test.sh" > "$C/.claude/hooks/safety-net.test.sh"
+fora=$(sh "$C/.claude/hooks/safety-net.test.sh" 2>&1); c=$?
+if [ "$c" -ne 0 ] && ! printf '%s\n' "$fora" | grep -q 'passaram'; then r=parou; else r=seguiu; fi
+conferir "caso escrito fora das partes derruba a rodada" parou "$r"
 
 # Terminal fechado: o HUP chega ao grupo inteiro de uma vez, e a parte pode morrer sem limpar. O grupo próprio vem
 # do python3 (setsid e killpg), que age igual no dash e no sh do macOS. O HUP volta ao padrão porque o sh não arma

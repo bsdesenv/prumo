@@ -60,8 +60,9 @@ mkdir "$ARVORE/sub" && : > "$ARVORE/sub/composer.lock"
 # lock files nem do .gitignore do projeto. O commit existe para o HEAD resolver como revisao.
 REPO="$(mktemp -d "$RAIZ/.safety-net-repo.XXXXXX")"
 # As partes (no fim do arquivo) saem com a rodada: cada uma termina o caso em curso antes de as pastas sumirem.
+# O set +e: o kill de parte que ja terminou falha, e nao pode cortar a limpeza.
 FILHOS=""
-trap '[ -z "$FILHOS" ] || { kill $FILHOS 2>/dev/null; wait; }; rm -f "$LOG_TMP"; rm -rf "$ARVORE" "$DENTRO" "$REPO" "$KIT_TMP"' EXIT
+trap 'set +e; [ -z "$FILHOS" ] || { kill $FILHOS 2>/dev/null; wait; }; rm -f "$LOG_TMP"; rm -rf "$ARVORE" "$DENTRO" "$REPO" "$KIT_TMP"' EXIT
 # Interrompida (Ctrl+C, kill), a rodada sai pelo trap acima e leva as fixtures junto.
 trap 'exit 130' INT
 trap 'exit 143' TERM
@@ -83,6 +84,10 @@ printf 'X=1\n' > "$REPO/.env"
 PASSOU=0
 FALHOU=0
 FALHAS=""
+
+# Fora das partes so rodam a soma e o relogio, no fim do arquivo. Caso novo vai em demais_blocos: escrito fora dela, ele
+# chamaria funcao que so existe dentro da parte e sumiria calado. Com o set -e, ele derruba a rodada. As partes o desligam.
+set -e
 
 # As partes desta rodada correm ao mesmo tempo, cada uma num processo proprio: a tabela, em fatias, a calibracao e
 # os demais blocos. Cada uma deixa a conta na pasta descartavel, e a soma sai no fim do arquivo.
@@ -1270,9 +1275,12 @@ if [ "$e25_cod_rm" -eq 2 ] && printf '%s\n' "$e25_motivo" | grep -qF "remove dir
 registra "$e25_ok" "locale C sem UTF-8: a remoção recursiva e forçada devia sair 2 com 'remove diretório inteiro', saiu $e25_cod_rm: $e25_motivo"
 }
 
+# No dash, o que roda com & ignora o SIGINT, e a trava chamada dali tambem: a trava que se matasse com SIGINT num caso so
+# nao seria pega. No bash 5, que e o do portao no Linux, nao ha diferenca.
 parte() {  # <nome> <funcao> [argumento]
     PARTES="$PARTES $1"
     (
+        set +e
         trap 'exit 143' TERM
         trap 'exit 129' HUP
         nome=$1; shift
@@ -1305,8 +1313,10 @@ for nome in $PARTES; do
     fi
     PASSOU=$((PASSOU + ok)); FALHOU=$((FALHOU + nok))
     case "$nome" in fatia-*) julgados=$((julgados + ok + nok)) ;; esac
-    [ -s "$KIT_TMP/falhas-$nome" ] && FALHAS="$FALHAS$(cat "$KIT_TMP/falhas-$nome")
+    if [ -s "$KIT_TMP/falhas-$nome" ]; then
+        FALHAS="$FALHAS$(cat "$KIT_TMP/falhas-$nome")
 "
+    fi
 done
 TOTAL=$(grep -cvE '^(#|$)' "$FIXTURES")
 if [ "$julgados" -ne "$TOTAL" ]; then
@@ -1314,10 +1324,6 @@ if [ "$julgados" -ne "$TOTAL" ]; then
     FALHAS="$FALHAS  a tabela tem $TOTAL casos, e foram julgados $julgados
 "
 fi
-
-# Daqui em diante so a soma e o relogio: caso novo vai em demais_blocos, acima. Escrito aqui, ele chamaria funcao que
-# so existe dentro da parte e sumiria calado; com o set -e, ele derruba a rodada.
-set -e
 
 # ============================================
 # Este mede o relogio: roda sozinho, depois das partes.
