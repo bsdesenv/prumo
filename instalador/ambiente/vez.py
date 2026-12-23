@@ -67,6 +67,7 @@ def vez(gitdir, projeto):
         V.SINAIS.add(caminho)
         try:
             S.garantir_bytes(gitdir, projeto)
+            S.completar_regra(gitdir)
             yield esperou
         finally:
             _minhas.discard(caminho)
