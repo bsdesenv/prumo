@@ -8,6 +8,7 @@ porta fechada. O ambiente do processo é restaurado no fim.
 """
 import contextlib
 import io
+import glob
 import json
 import os
 import shutil
@@ -121,6 +122,11 @@ def gitdir_de(projeto):
     return os.path.join(C.BASE, C.nome_do_sobreposto(projeto))
 
 
+def sem_rastro_fora(projeto):
+    """Sem o git-dir e sem a ligação: o arquivo que a pessoa já tinha fica."""
+    return not os.path.lexists(gitdir_de(projeto)) and S.ligado(projeto) is None
+
+
 def sem_rastro(projeto):
     """Nada ficou: o git-dir, a ligação e os arquivos do ambiente."""
     return (not os.path.lexists(gitdir_de(projeto)) and S.ligado(projeto) is None
@@ -178,11 +184,21 @@ def provas_de_sucesso(tmp):
              codigo == 1 and "estado" in erro and S.ligado(projeto) == gitdir and os.path.isfile(os.path.join(gitdir, "HEAD"))
              and ler(alvo) == antes)
 
-    # desligado (como o remover deixa), o git-dir existe: o clonar não o sobrescreve nem o apaga
+    # desligado (como o remover deixa), o git-dir muda de nome, ao lado, e o clonar segue
     S.desligar(projeto)
+    with open(os.path.join(gitdir, "marca-do-antigo"), "w", encoding="utf-8") as f:
+        f.write("x")
+    antes_dos_antigos = set(glob.glob(gitdir + "-antigo-*"))
+    codigo, saida, erro = rodar(projeto, "file://" + servidor + "-nao-existe")
+    conferir("o desligado que sobrou: a busca que falha (4) o deixa no mesmo nome",
+             codigo == 4 and os.path.isfile(os.path.join(gitdir, "marca-do-antigo"))
+             and set(glob.glob(gitdir + "-antigo-*")) == antes_dos_antigos)
     codigo, saida, erro = rodar(projeto, "file://" + servidor)
-    conferir("o sobreposto desligado que ainda existe recusa (1), manda ao iniciar e não é apagado",
-             codigo == 1 and "iniciar" in erro and os.path.isfile(os.path.join(gitdir, "HEAD")) and S.ligado(projeto) is None)
+    antigos = sorted(set(glob.glob(gitdir + "-antigo-*")) - antes_dos_antigos)
+    conferir("o desligado que sobrou muda de nome, nada dele some, e o clonar segue (0) dizendo onde ficou",
+             codigo == 0 and len(antigos) == 1 and os.path.isfile(os.path.join(antigos[0], "marca-do-antigo"))
+             and S.ligado(projeto) == gitdir and not os.path.exists(os.path.join(gitdir, "marca-do-antigo"))
+             and "tinha antes ficou guardado em " in saida and os.path.basename(antigos[0]) in saida)
 
 
 def provas_de_origem(tmp):
@@ -260,6 +276,31 @@ def provas_de_arquivos(tmp):
     conferir("a falha depois de ligar desfaz tudo: arquivos, ligação e git-dir saem (1)",
              codigo == 1 and "não lê" in erro and sem_rastro(projeto)
              and git("config", "--local", "--get", "core.hooksPath", cwd=projeto).returncode != 0)
+
+    pede = novo_clone(tmp, "app-guardar")
+    meu = os.path.join(pede, "docs/plans/151226-x.md")
+    escrever(meu, "o meu\n")
+    base = os.path.join(os.path.expanduser("~"), ".prumo", "guardados")
+    original = K._Clonagem.gravar_host
+    pedidos = []
+    K._Clonagem.gravar_host = falha
+    try:
+        codigo = K.clonar(pede, servidor, io.StringIO(), io.StringIO(), pedidos.append)
+    finally:
+        K._Clonagem.gravar_host = original
+    conferir("guardou e falhou depois: o arquivo da pessoa volta ao lugar, e a pasta dos guardados some",
+             codigo == 1 and pedidos == [["docs/plans/151226-x.md"]] and ler(meu) == "o meu\n"
+             and not glob.glob(os.path.join(base, "app-guardar-*")) and sem_rastro_fora(pede))
+
+    do_codigo = novo_clone(tmp, "app-do-codigo")
+    meu = os.path.join(do_codigo, "docs/plans/151226-x.md")
+    escrever(meu, "o do código\n")
+    git("add", "docs/plans/151226-x.md", cwd=do_codigo)
+    pedidos, erro = [], io.StringIO()
+    codigo = K.clonar(do_codigo, servidor, io.StringIO(), erro, pedidos.append)
+    conferir("o arquivo que está no git do código recusa sem perguntar e fica como está",
+             codigo == 1 and not pedidos and ler(meu) == "o do código\n" and "git do código" in erro.getvalue()
+             and sem_rastro_fora(do_codigo))
 
 
 def provas_do_kit(tmp):

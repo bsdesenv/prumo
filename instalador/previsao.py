@@ -20,6 +20,7 @@ FICA = ("editada", "sobra")
 
 def prever(kit, proj, acoes, destinos_escolhidos):
     """{"de", "para": as versões; "mudam", "novos", "saem", "esperam", "ficam": quantos arquivos do kit;
+    "anota": a versão será anotada no kit.json;
     "atualiza": é atualização; "escreve": a instalação gravaria algo}. None quando o diagnóstico não roda."""
     gravado = respostas.ler_kit_json(proj)
     novo = gravado
@@ -48,4 +49,4 @@ def prever(kit, proj, acoes, destinos_escolhidos):
                    or any(acoes_mod.escreveria(a, proj) for a in acoes if a["tipo"] not in ("atualizar", "copia"))
                    or (acoes_mod.aparte_pedido(None, destinos_escolhidos) and not sobreposto.ligado(proj)))
     atualiza = bool(conta["mudam"] or conta["saem"] or (de and de != para and escreve))
-    return dict(conta, de=de, para=para, atualiza=atualiza, escreve=escreve)
+    return dict(conta, de=de, para=para, anota=anota, atualiza=atualiza, escreve=escreve)

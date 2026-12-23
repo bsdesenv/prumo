@@ -97,13 +97,19 @@ conferir("c diz que enviar leva o ambiente para fora e que o passo b pede o sim"
          and "passo b pede o seu" in letras[2]["titulo"] and '"sim"' in letras[2]["titulo"])
 
 # --- com o servidor já ligado -------------------------------------------------------------------
-com_host = P.passos_do_ambiente(D.ATALHOS["aparte"], NPX, HOST)
-conferir("com servidor: um item, com o host dito no título", len(com_host) == 1 and HOST in com_host[0]["titulo"])
-so_cd = com_host[0]["sub"]
-conferir("com servidor: só as letras c e d", [x["titulo"][:3] for x in so_cd] == ["c) ", "d) "])
-conferir("com servidor: c e d com os comandos enviar e instalar, com o NPX",
-         so_cd[0]["comando"] == NPX + " ambiente enviar" and so_cd[1]["comando"] == NPX + " instalar")
-conferir("com servidor: nenhum comando remoto", not any("ambiente remoto" in (x["comando"] or "") for x in so_cd))
+com_host = P.passos_do_ambiente(D.ATALHOS["aparte"], NPX, P.A_ENVIAR)
+conferir("com servidor e commit por enviar: um item, com o comando enviar, sem letras",
+         [(x["titulo"], x["comando"], x["sub"]) for x in com_host]
+         == [("Enviar ao servidor o que você mudou", NPX + " ambiente enviar", [])])
+a_salvar = P.passos_do_ambiente(D.ATALHOS["aparte"], NPX, P.A_SALVAR)
+conferir("com servidor e arquivo por salvar: o mesmo item, com salvar antes de enviar",
+         [x["titulo"] for x in a_salvar] == ["Enviar ao servidor o que você mudou"]
+         and [x["comando"] for x in a_salvar[0]["sub"]] == [NPX + " ambiente salvar", NPX + " ambiente enviar"])
+conferir("com servidor e tudo enviado: nenhum item", P.passos_do_ambiente(D.ATALHOS["aparte"], NPX, P.EM_DIA) == [])
+conferir("com servidor: nenhum comando remoto, e o opcional do --simular some",
+         not any("ambiente remoto" in (x["comando"] or "") for x in com_host + a_salvar[0]["sub"])
+         and P.opcional_do_ambiente(D.ATALHOS["aparte"], NPX, P.EM_DIA) is None
+         and P.opcional_do_ambiente(D.ATALHOS["aparte"], NPX, P.A_ENVIAR) is None)
 
 # --- como_criar_o_repositorio -------------------------------------------------------------------
 linhas = P.como_criar_o_repositorio(NPX)
@@ -117,7 +123,7 @@ conferir("como_criar: o NPX é o que foi passado, sem outra versão",
          "9.9.9" in linhas[-1] and not any("@bsdesenv/prumo@" in x and "9.9.9" not in x for x in linhas))
 
 # --- texto: frases de até 25 palavras e termos só entre parênteses ------------------------------
-textos = titulos(item["sub"]) + [item["titulo"]] + titulos(com_host[0]["sub"]) + [com_host[0]["titulo"]]
+textos = titulos(item["sub"]) + [item["titulo"]] + titulos(a_salvar[0]["sub"]) + [a_salvar[0]["titulo"]]
 textos += [x for x in linhas if not x.startswith("   ")]
 todas = [f for t in textos for f in frases(t)]
 conferir(f"o texto tem frases para conferir ({len(todas)})", len(todas) > 10)

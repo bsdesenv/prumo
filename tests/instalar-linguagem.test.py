@@ -73,8 +73,7 @@ TIPOS = {
     "modelos": (r"Escolher os modelos que ficaram sem resposta \(([^)]+)\)", [PREF_INSTALAR]),
     "ambiente": (r"Levar o ambiente a um servidor",
                  [PREF_AMBIENTE + r" remoto <URL>", PREF_AMBIENTE + r" enviar", PREF_INSTALAR]),
-    "servidor": (r"Enviar o ambiente ao servidor (\S+)",
-                 [PREF_AMBIENTE + r" enviar", PREF_INSTALAR]),
+    "servidor": (r"Enviar ao servidor o que você mudou", [PREF_AMBIENTE + r" enviar"]),
     "recomendado": (r"Para responder tudo com o padrão, rode de novo com --recomendado:",
                     [PREF_INSTALAR + r" --recomendado"]),
 }
@@ -82,7 +81,6 @@ TIPOS = {
 ORDEM = ("commit", "onde", "trava", "modelos", "ambiente", "servidor", "recomendado")
 LETRAS_DO_AMBIENTE = ("a) Crie um repositório novo, privado e vazio", "b) Ligar o ambiente ao servidor",
                       "c) Enviar leva o ambiente para fora deste computador", "d) Noutro computador")
-LETRAS_DO_SERVIDOR = ("c) Enviar leva o ambiente para fora deste computador", "d) Noutro computador")
 EXEMPLOS_DO_AMBIENTE = ('"New repository"', '"Create blank project"', "No GitHub", "No GitLab",
                         "https://servidor/equipe/ambiente.git")
 
@@ -149,13 +147,12 @@ def problemas_do_falta(bloco, texto, esperado):
         for comando in TIPOS[tipo][1]:
             if not any(re.fullmatch(comando, linha.strip()) for linha in linhas):
                 problemas.append("o passo %s não traz o comando %s em linha própria" % (tipo, comando))
-        if tipo in ("modelos", "servidor") and quem != esperado[tipo]:
+        if tipo == "modelos" and quem != esperado[tipo]:
             problemas.append("o passo %s cita %r, e devia citar %r" % (tipo, quem, esperado[tipo]))
         corpo = normal(" ".join(linhas))
         if tipo == "ambiente":
             problemas += ["o ambiente não traz " + t for t in LETRAS_DO_AMBIENTE + EXEMPLOS_DO_AMBIENTE if t not in corpo]
         if tipo == "servidor":
-            problemas += ["o servidor já ligado não traz " + t for t in LETRAS_DO_SERVIDOR if t not in corpo]
             problemas += ["o servidor já ligado ainda traz " + t for t in ("a) Crie", "b) Ligar", " remoto <URL>")
                           if t in corpo]
     return problemas
@@ -598,7 +595,7 @@ for rt in RUNTIMES:
             avaliar(R[("spec", rt)], esperado_sem_resposta(rt)))
 
     m = R[("servidor", rt)]
-    mostrar("o à parte com o servidor ligado traz só as letras c e d, com o host [%s]" % rt,
+    mostrar("o à parte com o servidor ligado e o que enviar traz só o passo de enviar [%s]" % rt,
             avaliar(m, esperado_sem_resposta(rt, "local"))
             + ([] if m.get("excecao") or (m["preparo"], m["remoto"]) == (0, 0)
                else ["o preparo saiu %s e o remoto %s" % (m["preparo"], m["remoto"])]))

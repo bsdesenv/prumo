@@ -60,12 +60,12 @@ def _pronto(lista, kit):
     print(ui.trilho(fim.rodape(kit)))
 
 
-def encerrar(resultado, pendencias, kit, runtimes, segundos, destinos, remoto, proj, conferir):
-    """O fim no terminal com perguntas. conferir() relê o projeto e devolve (pendências, remoto). O código
+def encerrar(resultado, pendencias, kit, runtimes, segundos, destinos, envio, proj, conferir):
+    """O fim no terminal com perguntas. conferir() relê o projeto e devolve (pendências, envio). O código
     de saída da instalação não muda: aqui só se escreve e se abre."""
-    contagem, lista = passos.separar(pendencias, destinos, problemas.NPX, remoto)
+    contagem, lista = passos.separar(pendencias, destinos, problemas.NPX, envio)
     escolhidos = fim.escolhidos(runtimes)
-    lista_de_hoje = (resultado, pendencias, kit, runtimes, segundos, destinos, remoto, True, True, proj)
+    lista_de_hoje = (resultado, pendencias, kit, runtimes, segundos, destinos, envio, True, True, proj)
     if sum(contagem.values()) and not fim.tem_instrucao(proj):  # o assistente abriria sem saber do kit
         fim.imprimir_fim(*lista_de_hoje)
         return
@@ -151,8 +151,8 @@ def _volta(nome, codigo, interrompido, kit, conferir):
     """Lê o projeto de novo. Só diz que terminou quando nada falta ao assistente."""
     print()
     try:
-        pendencias, destinos, remoto = conferir()
-        contagem, lista = passos.separar(pendencias, destinos, problemas.NPX, remoto)
+        pendencias, destinos, envio = conferir()
+        contagem, lista = passos.separar(pendencias, destinos, problemas.NPX, envio)
     except Exception:  # o assistente pode ter deixado um arquivo que não se lê: sem traceback
         _passagem("Para continuar, abra o %s nesta pasta e escreva:" % nome, kit, [NAO_CONFERIU])
         return

@@ -388,11 +388,15 @@ def _convidar(url):
     linhas = ["", "Para a equipe usar o mesmo ambiente:",
               "1. Dê a cada pessoa acesso ao repositório, no site do servidor.",
               "2. Mande a ela a mensagem abaixo (é só copiar):", "",
-              "   O ambiente de IA do projeto está num repositório à parte.",
-              "   Baixe o código do projeto, abra o terminal na pasta dele e rode:",
+              "   O ambiente de IA do projeto está num repositório",
+              "   à parte. Baixe o código do projeto, abra o terminal",
+              "   na pasta dele e rode:",
               "     npx @bsdesenv/prumo instalar",
-              '   Escolha "Usar o ambiente da equipe" e cole este endereço:',
-              "     " + V.endereco_para_equipe(url)]
+              '   Escolha "Usar o ambiente da equipe" e cole este',
+              "   endereço:",
+              "     " + V.endereco_para_equipe(url),
+              "   Se este projeto já tem o prumo aí, rode antes:",
+              "     npx @bsdesenv/prumo remover"]
     for linha in _frases_no_terminal(linhas):
         print(linha)
 

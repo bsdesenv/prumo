@@ -35,7 +35,6 @@ def conferir(nome, ok):
 
 
 NPX = "npx @bsdesenv/prumo@9.9.9"
-HOST = "servidor.exemplo"
 SEM_APARTE = D.ATALHOS["junto"]
 APARTE = D.ATALHOS["aparte"]
 
@@ -103,8 +102,8 @@ DO_DEV = [P_COMMIT, P_RM, P_ECHO, P_TIRAR, P_VERSIONAR, P_VERSIONADO, P_IGNORAR,
           P_TRAVA_OUTRA, P_HOOKS, P_SEM_GIT_G, P_SEM_GIT_T, P_MODELO_C]
 
 
-def separar(pendencias, destinos=SEM_APARTE, remoto=None):
-    return P.separar(list(pendencias), destinos, NPX, remoto)
+def separar(pendencias, destinos=SEM_APARTE, envio=None):
+    return P.separar(list(pendencias), destinos, NPX, envio)
 
 
 def titulos(passos):
@@ -236,10 +235,11 @@ conferir("modelo só do Claude Code: o Claude Code no título, sem explicar o Op
 _, passos = separar([], APARTE)
 conferir("com o grupo aparte e sem servidor: o passo do passos_ambiente, com as letras a a d",
          passos == PA.passos_do_ambiente(APARTE, NPX, None) and len(passos[0]["sub"]) == 4)
-_, passos = separar([], APARTE, remoto=HOST)
-conferir("com o servidor: o remoto recebido vai ao passos_ambiente (só as letras c e d)",
-         passos == PA.passos_do_ambiente(APARTE, NPX, HOST) and len(passos[0]["sub"]) == 2
-         and HOST in passos[0]["titulo"])
+_, passos = separar([], APARTE, envio=PA.A_ENVIAR)
+conferir("com o servidor e o que enviar: o estado do envio vai ao passos_ambiente",
+         passos == PA.passos_do_ambiente(APARTE, NPX, PA.A_ENVIAR) and len(passos) == 1)
+_, passos = separar([], APARTE, envio=PA.EM_DIA)
+conferir("com o servidor e tudo enviado: nenhum passo do ambiente", passos == [])
 _, passos = separar([], SEM_APARTE)
 conferir("sem o grupo aparte: nenhum passo do ambiente", passos == [])
 

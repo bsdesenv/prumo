@@ -350,7 +350,8 @@ def caso_remoto_pty():
     gitdir = S.ligado(p)
     rc, antes, texto = remoto_pty(p, URL, "s")
     conferir("o remoto pelo terminal sai 0 depois da confirmação", rc == 0)
-    conferir("o aviso de saída de dado aparece antes da confirmação", "para fora deste computador" in antes)
+    conferir("o aviso de saída de dado aparece antes da confirmação",
+             "para fora deste computador" in " ".join(antes.split()))  # no terminal ele quebra entre palavras
     conferir("a credencial não aparece em nenhuma saída", USUARIO not in texto and SENHA not in texto)
     conferir("o remoto ambiente guarda a URL", gsob(gitdir, p, "remote", "get-url", C.REMOTO).stdout.strip() == URL)
     confirmado = ler(os.path.join(gitdir, C.ARQ_REMOTO_CONFIRMADO))

@@ -97,11 +97,18 @@ def feito(resultado, segundos, tela):
     escritos = (sum(1 for t in resultado["feito"] if t.split(" ", 1)[0] in ("copia", "kit.json:"))
                 + aplicadas_do_kit(do_kit))
     ficou = "e o que você editou ficou" if do_kit.get("trocadas") else "nada sobrescrito"
-    if not resultado["feito"] and not aplicadas_do_kit(do_kit):
+    registro = resultado.get("registro")  # o kit.json mudou no disco: a versão anotada, ou "" sem versão nova
+    a_mais = registro is not None and not any(t.startswith("kit.json:") for t in resultado["feito"])
+    if a_mais and not escritos:
+        rotulo = "Atualizado"
+        valor = (("a versão %s foi anotada no projeto" % registro) if registro
+                 else "o registro do prumo no projeto mudou") + " (1 arquivo)"
+    elif not resultado["feito"] and not aplicadas_do_kit(do_kit):
         rotulo, valor = "Tudo em dia", "nada foi escrito"
     else:
         rotulo = ("Atualizado" if resultado.get("atualizacao") else "Instalado") + ((" em " + ("%.1f s" % segundos).replace(".", ",")) if tela else "")
-        valor = ui.plural(escritos, "arquivo") + ", " + ficou if escritos else "nada sobrescrito"
+        anotado = ", mais o registro da versão" if a_mais else ""
+        valor = ui.plural(escritos, "arquivo") + anotado + ", " + ficou if escritos else "nada sobrescrito"
     return ui.passo_feito(rotulo, valor) if tela else rotulo + "  " + ui.fraco(valor)
 
 
@@ -167,13 +174,13 @@ def rodape(kit):
     return ui.fraco(ui.PAGINA + " · MIT · " + ui.autor(kit))
 
 
-def imprimir_fim(resultado, pendencias, kit, runtimes, segundos, destinos, remoto, tela, com_frase, proj,
+def imprimir_fim(resultado, pendencias, kit, runtimes, segundos, destinos, envio, tela, com_frase, proj,
                  avisos=(), chamada=None, completa=None):
     """Imprime o fim. tela: no terminal, com o fio, a cor e o tempo; sem ela, o mesmo texto em pipe.
     com_frase é falso quando o atualizar chama o instalar e fecha ele mesmo. avisos são as linhas antes da
     chamada; chamada e completa trocam a chamada e a forma da frase, que sem isso é a curta em pipe e, no
     terminal, a completa só quando nenhum dos escolhidos está na máquina."""
-    contagem, lista = passos.separar(pendencias, destinos, problemas.NPX, remoto)
+    contagem, lista = passos.separar(pendencias, destinos, problemas.NPX, envio)
     corpo = _agente(contagem, runtimes) + falta(lista)
     print(feito(resultado, segundos, tela))
     for linha in corpo:

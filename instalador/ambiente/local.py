@@ -13,6 +13,7 @@ import urllib.parse
 
 from instalador import problemas as P
 from instalador import destinos as D
+from instalador import ui
 from instalador.ambiente import junta as J
 from instalador.ambiente import sobreposto as S
 from instalador.ambiente import varredura as V
@@ -356,6 +357,18 @@ def _estado_arquivos(real, gitdir):
     return len(nomes)
 
 
+def por_enviar(projeto):
+    """(há arquivo do ambiente sem salvar, há commit salvo que o servidor não tem), pela última busca. Sem ligação,
+    nenhum dos dois."""
+    real = os.path.realpath(projeto)
+    gitdir = _ligacao(real)
+    if not gitdir:
+        return False, False
+    novos, mudados, _ = _arquivos(gitdir, real)  # o repositório de dentro o salvar não leva
+    r = _git(gitdir, real, "rev-list", "--count", "HEAD", "--not", "--remotes")
+    return bool(novos or mudados), r.returncode == 0 and _txt(r) != "0"
+
+
 def _mapa_do_ambiente(real):
     """As linhas (tarefa, sha) do docs/plans/mapa-tarefas.tsv da árvore do projeto."""
     pares = []
@@ -529,7 +542,10 @@ def remoto(projeto, url):
         print(f"sem terminal: quem escolhe o remoto é o dev, com `{P.AMBIENTE} remoto <url>` num terminal. "
               "Nada foi gravado.")
         return C.SAIDA_RECUSADO
-    print(AVISO.format(host=host))
+    aviso = AVISO.format(host=host)
+    if sys.stdout.isatty():  # no terminal quebra entre palavras; em pipe sai como está
+        aviso = "\n".join(ui.envolver(" ".join(aviso.split()), largura=ui.largura()))
+    print(aviso)
     if _resposta(f"Ligar o ambiente ao servidor {host}? [s/N] ") not in RESPOSTAS_SIM:
         print("Nada foi gravado: o servidor não foi ligado.")
         return C.SAIDA_RECUSADO

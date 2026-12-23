@@ -20,6 +20,7 @@ sys.path.insert(0, KIT)  # o instalador/ é do kit, mesmo quando o script é cha
 from instalador import acoes as acoes_mod, ajuda, destinos, modelos, passos_ambiente, perguntas, problemas, respostas, terminal, ui, versao  # noqa: E402
 from instalador import previsao as previsao_mod  # noqa: E402
 from instalador.ambiente import sobreposto, varredura  # noqa: E402
+from instalador.ambiente.local import por_enviar  # noqa: E402
 from instalador.borda.fonte import ler_manifesto  # noqa: E402
 from instalador.borda.projeto import aviso_opencode_2, opencode_2, sinais  # noqa: E402
 from instalador.nucleo.caminhos import caminho_mem  # noqa: E402
@@ -344,7 +345,7 @@ def perguntar_na_linha(pergunta, ver=None):
 # --- O terminal: o fio do resumo ao peso ----------------------------------------------------------
 # O texto de cada passo mora em instalador/tela/instalacao.py; aqui ficam as perguntas e a execução.
 
-def perguntar_instalar(acoes, proj, embutido=False, atualizacao=False, nada=False):
+def perguntar_instalar(acoes, proj, embutido=False, atualizacao=False, nada=False, anota=False):
     """"Instalar agora?": instalar, ver os arquivos (e perguntar de novo), voltar e corrigir, ou cancelar.
     Chamado pelo atualizar, a pergunta é aplicar as escolhas. Com nada a gravar, é concluir, sem a lista."""
     titulo, rotulo = (("Aplicar as escolhas?", "Aplicar") if embutido else
@@ -354,7 +355,7 @@ def perguntar_instalar(acoes, proj, embutido=False, atualizacao=False, nada=Fals
         titulo, rotulo, faz, feito = "Nada mudou. Concluir?", "Concluir", "termina e mostra o que falta", "Nada mudou"
 
     def ver():
-        terminal.mostrar(arquivos_agrupados(acoes, proj, completo=True) + [ui.trilho()])
+        terminal.mostrar(arquivos_agrupados(acoes, proj, completo=True, anota=anota) + [ui.trilho()])
 
     if not terminal.disponivel():  # o seletor devolveria None, e a instalação seguiria sem pergunta
         return perguntar_na_linha(titulo, None if nada else ver)
@@ -530,6 +531,12 @@ def _da_equipe(a, proj, kit, manifesto, oferece):
     return functools.partial(equipe.entrar, kit, proj, conferir)
 
 
+def _so_o_comando_da_equipe():
+    """Onde não há a entrada da equipe no menu (sem terminal de setas), o comando que faz o mesmo."""
+    return ("Para usar o ambiente que a equipe já guardou num repositório à parte, rode "
+            + problemas.comando(problemas.NPX + " ambiente clonar <url>"))
+
+
 def _ler_destinos(a, proj):
     """O --ambiente e o --destino como destinos por grupo, sobre o git.destinos gravado quando só veio
     --destino; None quando nenhum veio. Devolve o código de saída quando a flag não vale: par mal formado,
@@ -632,7 +639,8 @@ def _perguntar_e_planejar(a, args, etapas, manifesto, proj, kit, tty, interativo
             imprimir_plano(acoes, motor, proj)
         sys.stdout.flush()
         try:
-            escolha = (perguntar_instalar(acoes, proj, a.pelo_atualizar, previsao.get("atualiza"), nada) if tela
+            escolha = (perguntar_instalar(acoes, proj, a.pelo_atualizar, previsao.get("atualiza"), nada,
+                                          previsao.get("anota")) if tela
                        else perguntar_seguir())
         except KeyboardInterrupt:
             cancelada(previsao.get("atualiza"))
@@ -660,7 +668,7 @@ def _simular(acoes, motor, ctx, proj, kit, tela):
     opcional = None  # antes de o ambiente existir, o comando da linha seria recusado
     if sobreposto.ligado(proj):
         opcional = passos_ambiente.opcional_do_ambiente(destinos_dados, problemas.NPX,
-                                                        _host_do_ambiente(proj, destinos_dados))
+                                                        _envio_do_ambiente(proj, destinos_dados))
     if tela:
         simular_tela(acoes, proj, pendencias_do_estado(ctx, acoes, motor), kit,
                      ctx["respostas"]["valor"].get("runtimes"), opcional)
@@ -698,6 +706,9 @@ def main(argv=None):
     tela, tty, interativo = _abrir_a_saida(a, proj)
     args = _montar_args(a, etapas, flags, tela and interativo,
                         _da_equipe(a, proj, kit, manifesto, tela and interativo))
+    if (interativo and not terminal.disponivel() and not a.pelo_atualizar
+            and not os.path.exists(respostas.kit_json_path(proj))):
+        print(_so_o_comando_da_equipe(), flush=True)
     plano = _perguntar_e_planejar(a, args, etapas, manifesto, proj, kit, tty, interativo, tela)
     if isinstance(plano, int):
         return plano
@@ -718,9 +729,7 @@ def _resolver_e_planejar(r, a, etapas, kit, proj, manifesto, tty, interativo, av
         motivo = ("o --recomendado não achou agente no projeto nem nesta máquina" if a.recomendado
                   else "o --simular não pergunta" if a.simular and tty
                   else "sem terminal para perguntar")
-        da_equipe = "" if os.path.exists(respostas.kit_json_path(proj)) else (
-            ". Para usar o ambiente que a equipe já guardou num repositório à parte, rode "
-            + problemas.comando(problemas.NPX + " ambiente clonar <url>"))
+        da_equipe = "" if os.path.exists(respostas.kit_json_path(proj)) else ". " + _so_o_comando_da_equipe()
         return falha(motivo + ", e a etapa maquina precisa dos runtimes: "
                      "passe --runtimes claude, opencode ou os dois" + da_equipe, 2, "sem-terminal")
 
@@ -771,22 +780,67 @@ def _ligar_ambiente(a, ctx, proj, tela):
     return None
 
 
-def _host_do_ambiente(proj, destinos_do_ambiente):
-    """O servidor que o dev já confirmou para o ambiente à parte, ou None: sem grupo à parte, sem ligação
-    ou sem servidor. O fim só manda ligá-lo quando falta."""
+def _envio_do_ambiente(proj, destinos_do_ambiente):
+    """O estado do envio, para o "Falta você": None sem grupo à parte, sem ligação ou sem servidor confirmado;
+    senão, o que há por salvar ou por enviar."""
     if not any(destinos_do_ambiente.get(g) == destinos.APARTE for g in destinos.GRUPOS_PADRAO):
         return None
     gitdir = sobreposto.ligado(proj)
-    return varredura.host_confirmado(gitdir) if gitdir else None
+    if not gitdir or not varredura.host_confirmado(gitdir):
+        return None
+    a_salvar, a_enviar = por_enviar(proj)
+    if a_salvar:
+        return passos_ambiente.A_SALVAR
+    return passos_ambiente.A_ENVIAR if a_enviar else passos_ambiente.EM_DIA
+
+
+def _ler_registro(proj):
+    """O kit.json como está no disco, em bytes; None quando o projeto não tem um."""
+    try:
+        with open(respostas.kit_json_path(proj), "rb") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def _marcar_registro(resultado, proj, antes):
+    """O fim conta o que o disco sofreu: o kit.json que mudou entra, com a versão quando foi ela que mudou."""
+    depois = _ler_registro(proj)
+    if antes is None or depois is None or depois == antes:
+        return
+
+    def versao_de(bruto):
+        try:
+            return json.loads(bruto.decode("utf-8")).get("versao") or ""
+        except (ValueError, AttributeError):
+            return ""
+
+    nova = versao_de(depois)
+    resultado["registro"] = nova if nova != versao_de(antes) else ""
+
+
+def _dica_da_equipe(ctx, proj, registro_antes):
+    """Para quem já tinha o prumo, com o ambiente fora dos commits e sem servidor: o caminho até o da equipe."""
+    dados = ctx["respostas"]["valor"].get("destinos") or {}
+    if (registro_antes is None or not dados or destinos.PROJETO in dados.values()
+            or _envio_do_ambiente(proj, dados) is not None):
+        return
+    print()
+    for linha in ("Recebeu da equipe o endereço do ambiente?",
+                  "Rode " + problemas.comando(problemas.NPX + " remover"),
+                  "e depois " + problemas.comando(problemas.NPX + " instalar")):
+        print(" " * ui.RECUO + ui.fraco(linha))
 
 
 def _executar_tela(a, acoes, motor, ctx, proj, kit, interativo):
     """A execução no terminal: as fases, o erro com o caso do catálogo e o fechamento com o peso."""
     inicio = time.monotonic()
     previsao, em_dia = ctx.get("previsao") or {}, ctx.get("em_dia")
+    registro = _ler_registro(proj)
     # em dia, nada se executa: o fim diz que está em dia e o que ainda falta fazer
     resultado = executar_tela([] if em_dia else acoes, motor, proj, previsao.get("atualiza"))
     resultado["atualizacao"] = previsao.get("atualiza")
+    _marcar_registro(resultado, proj, registro)
     if resultado["interrompido"]:
         return falha("instalar: interrompido com %s; o que foi aplicado fica, e rodar de novo refaz só "
                      "o que falta" % ui.plural(len(resultado["feito"]), "ação aplicada", "ações aplicadas"), 130)
@@ -811,12 +865,13 @@ def _executar_tela(a, acoes, motor, ctx, proj, kit, interativo):
     valor = ctx["respostas"]["valor"]
     destinos_dados = valor.get("destinos") or {}
     fim_de = (resultado, pendencias_do_estado(ctx, acoes, motor) + do_atualizar, kit, valor.get("runtimes"),
-              time.monotonic() - inicio, destinos_dados, _host_do_ambiente(proj, destinos_dados))
+              time.monotonic() - inicio, destinos_dados, _envio_do_ambiente(proj, destinos_dados))
     print(ui.trilho())
     if interativo:  # com pessoa para responder, o fim oferece abrir o assistente
         abrir.encerrar(*fim_de, proj, lambda: _conferir_de_novo(ctx, acoes, motor, do_atualizar))
     else:
         imprimir_fim(*fim_de, True, True, proj)
+    _dica_da_equipe(ctx, proj, registro)
     return 0
 
 
@@ -834,14 +889,16 @@ def _conferir_de_novo(ctx, acoes, motor, do_atualizar):
     agora = montar_ctx(ctx["kit"], proj, ctx["manifesto"], dict(ctx["respostas"], valor=valor, origem=origem))
     destinos_dados = valor.get("destinos") or {}
     return (pendencias_do_estado(agora, acoes, motor) + do_atualizar, destinos_dados,
-            _host_do_ambiente(proj, destinos_dados))
+            _envio_do_ambiente(proj, destinos_dados))
 
 
 def _executar(a, acoes, motor, ctx, proj, kit, tela=False, interativo=False):
     """Escreve o plano, relata e devolve o código de saída."""
     if tela:
         return _executar_tela(a, acoes, motor, ctx, proj, kit, interativo)
+    registro = _ler_registro(proj)
     resultado = imprimir_execucao(acoes, motor, proj)
+    _marcar_registro(resultado, proj, registro)
     if resultado["interrompido"]:
         return falha("instalar: interrompido com %d ação(ões) aplicadas; o que foi aplicado fica, e "
                      "rodar de novo refaz só o que falta" % len(resultado["feito"]), 130)
@@ -861,7 +918,9 @@ def _executar(a, acoes, motor, ctx, proj, kit, tela=False, interativo=False):
         pendencias.extend(pendencias_do_atualizar(atualizar))
     valor = ctx["respostas"]["valor"]
     imprimir_fim(resultado, pendencias, kit, valor.get("runtimes"), 0.0, valor.get("destinos") or {},
-                 _host_do_ambiente(proj, valor.get("destinos") or {}), False, not a.pelo_atualizar, proj)
+                 _envio_do_ambiente(proj, valor.get("destinos") or {}), False, not a.pelo_atualizar, proj)
+    if not a.pelo_atualizar:
+        _dica_da_equipe(ctx, proj, registro)
     return 0
 
 

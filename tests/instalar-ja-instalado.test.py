@@ -232,10 +232,11 @@ conferir("versão antiga: diz de que versão para que versão e quantos arquivos
          and "vai escrever" not in tela and "peças antigas" not in tela, tela)
 conferir("versão antiga: cancelar fala em atualização e não escreve nada",
          codigo == 130 and "atualização cancelada: nada foi escrito" in tela and foto(antigo) == antes, tela)
+antes = foto(antigo)
 codigo, tela, faltou = rodar(antigo, [("Atualizar agora?", "enter")])
-conferir("aplicar: o fim diz Atualizado, com os mesmos 4 arquivos",
-         not faltou and codigo == 0 and "Atualizando" in tela and "Atualizado em" in tela and "4 arquivos" in tela
-         and "Instalado" not in tela, tela)
+conferir("aplicar: o fim diz Atualizado, com os mesmos 4 arquivos e o registro da versão, à parte",
+         not faltou and codigo == 0 and "Atualizando" in tela and "Atualizado em" in tela
+         and "4 arquivos, mais o registro da versão" in tela and "Instalado" not in tela, tela)
 codigo_diag, diag = atualizar(antigo)
 conferir("depois do instalar, o atualizar sai em dia", codigo_diag == 0
          and ler_json(os.path.join(antigo, "spec", "_fontes", "kit.json"))["versao"] == "v9.1.0", diag)
@@ -282,7 +283,13 @@ codigo, tela, faltou = rodar(antigo, [("Atualizar agora?", "enter")])
 conferir("uma peça só: o singular, da versão anterior para a nova",
          not faltou and "vai atualizar 1 arquivo do kit, da v9.1.0 para a v9.2.0" in tela, tela)
 marcar(KITV, "v9.3.0")
-codigo, tela, faltou = rodar(antigo, [("Atualizar agora?", "enter")])
+antes = foto(antigo)
+codigo, tela, faltou = rodar(antigo, [("Atualizar agora?", "baixo,enter"), ("Atualizar agora?", "enter")])
+mudaram = [a for a, conteudo in foto(antigo).items() if antes.get(a) != conteudo]
+conferir("só a versão: Ver os arquivos mostra o kit.json, o fim conta 1 arquivo e é o único que o disco mudou",
+         "spec/_fontes/kit.json" in tela and "a versão v9.3.0 foi anotada no projeto (1 arquivo)" in tela
+         and "nada foi escrito" not in tela and mudaram == [os.path.join("spec", "_fontes", "kit.json")],
+         tela + str(mudaram))
 codigo_diag, diag = atualizar(antigo)
 conferir("sem arquivo nenhum: a tela diz que só anota a versão nova",
          not faltou and "nenhum arquivo do kit muda; vai anotar a v9.3.0 no projeto" in tela and codigo_diag == 0

@@ -16,7 +16,7 @@ from instalador import acoes, git, passos, perguntas, problemas, respostas, term
 from instalador.ambiente import clonar as K
 from instalador.ambiente.contrato import ContratoAmbiente as C
 from instalador.ambiente.local import salvar
-from instalador.ambiente.varredura import endereco_para_equipe
+from instalador.ambiente.varredura import endereco_colado, endereco_para_equipe
 from instalador.tela import abrir, fim
 
 TITULO = "Qual é o endereço do ambiente da equipe?"
@@ -26,6 +26,7 @@ RODAPE = "cole e dê enter · esc cancelar · ← voltar"
 VAZIO = "Cole o endereço, ou aperte Esc para cancelar."
 BUSCANDO = "Buscando o ambiente da equipe..."
 ESPERA = ("Se o git pedir usuário ou senha, responda aqui mesmo, ou na janela que abrir.",
+          "No GitHub e no GitLab, a senha que ele pede é uma chave de acesso (token), não a do site.",
           "Se aparecer uma pergunta em inglês com yes/no, ela quer saber se você confia no servidor: escreva yes.",
           "Pode demorar um pouco. Para desistir, aperte Ctrl+C.")
 NAO_TROUXE = "Não consegui trazer o ambiente desse endereço."
@@ -35,11 +36,24 @@ NAO_E_AMBIENTE = ("Esse endereço respondeu, mas não tem um ambiente do prumo."
                   "Confira o endereço com quem começou o projeto, e se essa pessoa já enviou o ambiente.")
 OUTRO_PROJETO = ("Esse endereço guarda o ambiente de outro projeto.",
                  "Peça o endereço certo a quem começou o projeto.")
+SEM_ACESSO = ("O servidor não aceitou o seu acesso.",
+              "Confira se quem criou o repositório já liberou o seu usuário.",
+              "No GitHub e no GitLab, a senha do site não serve aqui: use uma chave de acesso (token), criada nas "
+              "configurações da sua conta.")
+SINAIS_DE_ACESSO = ("authentication failed", "permission denied", "could not read username", "could not read password",
+                    "password authentication", "invalid username or password", "access denied",
+                    "terminal prompts disabled", "returned error: 401", "returned error: 403")
+DIFEREM = "Estes arquivos daqui são diferentes dos da equipe:"
+ESCOLHAS_DOS_MEUS = [{"valor": "guardar", "rotulo": "Guardar os meus e usar os da equipe",
+                      "dica": "os seus vão para uma pasta fora do projeto"},
+                     {"valor": "cancelar", "rotulo": "Cancelar", "dica": "nada muda"}]
 DE_NOVO = "Nada foi mudado. Cole o endereço de novo, ou aperte Esc para cancelar."
 NADA_MUDOU = "Nada foi mudado no projeto. Depois de resolver, rode de novo:"
 SEM_GIT = ("Esta pasta não é a pasta principal de um projeto com git.",
            "Baixe o código do projeto pelo git, abra o terminal na pasta principal dele e rode de novo:")
 FALTA_O_ASSISTENTE = "O ambiente da equipe não tem o %s. Para incluir, rode:"
+FALTA_UM_PASSO = "Falta um passo para usar %s: rode"
+DEPOIS_DO_PASSO = "e depois abra %s nesta pasta."
 PRONTO = "Pronto: o ambiente da equipe está neste projeto."
 PRIMEIRA_TAREFA = "Abra %s nesta pasta e peça a primeira tarefa."
 COMBINE = ("A instalação ainda não terminou no ambiente da equipe. Antes de continuar, combine com a equipe quem "
@@ -108,8 +122,8 @@ def _perguntar_endereco(ajuda, entrada, saida):
                 if c in "\x7f\x08":
                     texto = texto[:-1]
                 elif c in "\r\n":
-                    if texto.strip():
-                        url = texto.strip()
+                    url = endereco_colado(texto)
+                    if url:
                         tela.fim(ui.passo_feito("Endereço", endereco_para_equipe(url), saida, saida))
                         return url
                     aviso = VAZIO
@@ -118,14 +132,26 @@ def _perguntar_endereco(ajuda, entrada, saida):
             tela.desenhar(_quadro(texto, aviso, ajuda, largura, saida))
 
 
-def _trazer(proj, url):
+def _perguntar_dos_meus(entrada, saida):
+    """O guardar do clonar: mostra os arquivos diferentes e pergunta. Cancelar desfaz tudo, como o Esc."""
+    def perguntar(caminhos):
+        lista = caminhos[:K.LISTADOS]
+        if len(caminhos) > K.LISTADOS:
+            lista.append("e mais %d" % (len(caminhos) - K.LISTADOS))
+        if terminal.selecionar(DIFEREM, ESCOLHAS_DOS_MEUS, 0, entrada, saida, ajuda=lista,
+                               rotulo_feito="Os seus arquivos") != "guardar":
+            raise KeyboardInterrupt
+    return perguntar
+
+
+def _trazer(proj, url, guardar):
     """O clonar, com o aviso antes. Devolve (código, o que ele disse, a recusa dele)."""
     print(ui.trilho(ui.acento("◒") + " " + BUSCANDO))
     for frase in ESPERA:
         _frase(frase, "  ", ui.fraco)
     disse, recusa = io.StringIO(), io.StringIO()
     print(end="", flush=True)
-    codigo = K.clonar(proj, url, disse, recusa)
+    codigo = K.clonar(proj, url, disse, recusa, guardar)
     return codigo, disse.getvalue().splitlines(), recusa.getvalue().strip()
 
 
@@ -136,6 +162,8 @@ def _recusar(codigo, recusa, url):
         frases = OUTRO_PROJETO
     elif codigo == C.SAIDA_RECUSADO and K.NAO_E_AMBIENTE in recusa:
         frases = NAO_E_AMBIENTE
+    elif codigo == C.SAIDA_SERVIDOR_FORA and any(sinal in recusa.lower() for sinal in SINAIS_DE_ACESSO):
+        frases = SEM_ACESSO
     elif codigo in (C.SAIDA_SERVIDOR_FORA, C.SAIDA_USO):
         frases = (NAO_TROUXE, CONFIRA)
     else:  # a recusa do clonar, como ele a dá: a lista de arquivos fica com uma linha por arquivo
@@ -150,8 +178,9 @@ def _recusar(codigo, recusa, url):
     _frase(frases[0], errado)
     for frase in frases[1:]:
         _frase(frase, "  ")
-    # a primeira linha do git é a que diz a causa; só quando o endereço não levava usuário nem senha
-    primeira = recusa.split("\n")[0].split("o servidor não respondeu: ")[-1].strip()
+    # a primeira linha do git que não é aviso diz a causa; só quando o endereço não levava usuário nem senha
+    do_git = [linha.strip() for linha in recusa.split("o servidor não respondeu: ")[-1].splitlines()]
+    primeira = next((linha for linha in do_git if linha and not linha.lower().startswith("warning:")), "")
     if codigo == C.SAIDA_SERVIDOR_FORA and primeira and endereco_para_equipe(url) == url:
         _frase("O git respondeu: " + primeira.replace("<url>", url), "  ", ui.fraco)
     return True
@@ -199,6 +228,22 @@ def _incluir(runtimes, da_equipe):
     _comando(problemas.NPX + " instalar --runtimes " + ",".join(todos))
 
 
+def _sem_o_meu(kit, resultado, runtimes, da_equipe, por_fazer):
+    """O ambiente não tem nenhum assistente da pessoa: o fim é o passo que falta, sem o "Pronto"."""
+    nomes = " e ".join(NO_ASSISTENTE[r] for r in runtimes)
+    print(ui.trilho())
+    print(fim.feito(resultado, 0.0, True))
+    print(ui.trilho())
+    _frase(FALTA_UM_PASSO % nomes, ui.aviso("!") + " ")
+    todos = [r for r in respostas.RUNTIMES if r in runtimes or r in da_equipe]
+    _comando(problemas.NPX + " instalar --runtimes " + ",".join(todos))
+    _frase(DEPOIS_DO_PASSO % nomes, "  ")
+    if por_fazer:
+        _frase(COMBINE, ui.aviso("!") + " ")
+    print(ui.trilho())
+    print(ui.trilho(fim.rodape(kit)))
+
+
 def _fechar(kit, proj, runtimes, conferir):
     """O fim: pronto, é abrir o assistente e pedir a tarefa; com parte do assistente por fazer, o fim de
     sempre, com o combinado. O que é só deste computador (a memória) não conta. Os passos de levar o ambiente
@@ -207,16 +252,20 @@ def _fechar(kit, proj, runtimes, conferir):
         pendencias, _, _ = conferir()
         return pendencias, {}, None
 
-    pendencias, destinos, remoto = sem_servidor()
+    pendencias, destinos, envio = sem_servidor()
     da_equipe = respostas.ler_kit_json(proj).get("runtimes") or []
     usa = [r for r in da_equipe if r in (runtimes or ())] or da_equipe
-    _incluir(runtimes, da_equipe)
     resultado = {"feito": [], "equipe": True}
-    contagem, lista = passos.separar(pendencias, destinos, problemas.NPX, remoto)
+    if da_equipe and runtimes and not set(runtimes) & set(da_equipe):  # nenhum dos dele: não há o que abrir já
+        contagem, _ = passos.separar(pendencias, destinos, problemas.NPX, envio)
+        _sem_o_meu(kit, resultado, runtimes, da_equipe, sum(contagem.values()) - contagem["memoria"])
+        return
+    _incluir(runtimes, da_equipe)
+    contagem, lista = passos.separar(pendencias, destinos, problemas.NPX, envio)
     print(ui.trilho())
     if sum(contagem.values()) - contagem["memoria"]:
         _frase(COMBINE, ui.aviso("!") + " ")
-        abrir.encerrar(resultado, pendencias, kit, usa, 0.0, destinos, remoto, proj, sem_servidor)
+        abrir.encerrar(resultado, pendencias, kit, usa, 0.0, destinos, envio, proj, sem_servidor)
         return
     print(fim.feito(resultado, 0.0, True))
     print(ui.trilho())
@@ -242,7 +291,7 @@ def entrar(kit, proj, conferir, runtimes, entrada, saida):
     ajuda = AJUDA
     while True:
         url = _perguntar_endereco(ajuda, entrada, saida)
-        codigo, disse, recusa = _trazer(proj, url)
+        codigo, disse, recusa = _trazer(proj, url, _perguntar_dos_meus(entrada, saida))
         if codigo == C.SAIDA_FEITO:
             break
         if not _recusar(codigo, recusa, url):

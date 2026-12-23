@@ -85,11 +85,11 @@ os.makedirs(os.path.dirname(os.path.join(PROJ, fim.SKILL)))
 open(os.path.join(PROJ, fim.SKILL), "w").close()
 
 
-def imprimir(resultado=RESULTADO, pendencias=(), runtimes="ambos", destinos=SEM_APARTE, remoto=None, tela=False,
+def imprimir(resultado=RESULTADO, pendencias=(), runtimes="ambos", destinos=SEM_APARTE, envio=None, tela=False,
              com_frase=True, segundos=0.8):
     saida = io.StringIO()
     with redirect_stdout(saida):
-        fim.imprimir_fim(resultado, list(pendencias), KIT, RUNTIMES[runtimes], segundos, destinos, remoto, tela,
+        fim.imprimir_fim(resultado, list(pendencias), KIT, RUNTIMES[runtimes], segundos, destinos, envio, tela,
                          com_frase, PROJ)
     return saida.getvalue()
 
@@ -227,10 +227,24 @@ conferir("o ambiente à parte traz as quatro letras e o exemplo de endereço",
          and 'pede o seu "sim"' in TODOS)
 conferir("sem grupo à parte, o item do ambiente não aparece", "Levar o ambiente" not in imprimir(
     pendencias=DO_DEV, destinos=SEM_APARTE))
-COM_SERVIDOR = imprimir(pendencias=[], destinos=APARTE, remoto="servidor.exemplo")
-conferir("com o servidor já ligado, só enviar e clonar, com o servidor dito",
-         "servidor.exemplo" in COM_SERVIDOR and "ambiente enviar" in COM_SERVIDOR
+COM_SERVIDOR = imprimir(pendencias=[], destinos=APARTE, envio="enviar")
+conferir("com o servidor já ligado e o que enviar, só o passo de enviar",
+         "Enviar ao servidor o que você mudou" in COM_SERVIDOR and "ambiente enviar" in COM_SERVIDOR
          and "ambiente remoto" not in COM_SERVIDOR and "Crie um repositório" not in COM_SERVIDOR)
+conferir("com o servidor já ligado e tudo enviado, o ambiente não aparece",
+         "Falta você" not in imprimir(pendencias=[], destinos=APARTE, envio=""))
+# o número do fim bate com o disco: o kit.json que mudou entra
+SO_VERSAO = imprimir({"feito": [], "registro": "v9.3.0"})
+conferir("só a versão anotada: diz a versão e 1 arquivo, nunca que nada foi escrito",
+         "Atualizado  a versão v9.3.0 foi anotada no projeto (1 arquivo)" in SO_VERSAO
+         and "nada foi escrito" not in SO_VERSAO)
+conferir("o kit.json mudou sem versão nova: 1 arquivo, sem dizer versão",
+         "o registro do prumo no projeto mudou (1 arquivo)" in imprimir({"feito": [], "registro": ""}))
+conferir("com arquivos do kit: o registro da versão é dito à parte, além da contagem",
+         "Atualizado  1 arquivo, mais o registro da versão, nada sobrescrito"
+         in imprimir({"feito": ["copia a"], "registro": "v9.3.0", "atualizacao": True}))
+conferir("o kit.json que já está na contagem não entra duas vezes",
+         "mais o registro" not in imprimir({"feito": ["kit.json: x"], "registro": "v9.3.0"}))
 SEM_PASSO = imprimir(pendencias=DO_AGENTE)
 conferir("sem passo do dev, o bloco diz que não falta nada",
          "Não falta nada para você: o resto é do agente." in SEM_PASSO and "Falta você" not in SEM_PASSO

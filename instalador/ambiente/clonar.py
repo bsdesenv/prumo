@@ -9,15 +9,18 @@ respostas lidas do kit.json recebido, sem perguntar) e grava o host de onde clon
 o clonar não deixa nada por salvar.
 
 Em toda recusa, o que o clonar criou sai: o git-dir, a ligação e os arquivos que ele pôs. O que já existia
-(um sobreposto de antes, um arquivo do projeto) nunca é tocado. O sha da ponte só entra em comando depois de
-casar com ^[0-9a-f]{7,40}$, e a URL nunca é impressa.
+não se apaga: o repositório desligado que sobrou de antes muda de nome, ao lado, e o arquivo do projeto que
+difere só sai do lugar com o guardar de quem chama (vai para ~/.prumo/guardados); numa falha, os dois voltam.
+O sha da ponte só entra em comando depois de casar com ^[0-9a-f]{7,40}$, e a URL nunca é impressa.
 """
 
+import contextlib
 import json
 import os
 import shutil
 import subprocess
 import sys
+import time
 
 from instalador import problemas as P
 from instalador import acoes as acoes_mod
@@ -27,9 +30,10 @@ from instalador import respostas
 from instalador import ui
 from instalador.ambiente import sobreposto as S
 from instalador.ambiente import varredura as V
+from instalador.ambiente.vez import vez
 from instalador.ambiente.contrato import ContratoAmbiente, VARIAVEIS_DO_PROJETO
 from instalador.ambiente.ponte import SHA_RE, Ponte
-from instalador.ambiente.varredura import host_da_url
+from instalador.ambiente.varredura import endereco_colado, host_da_url
 from instalador.borda.fonte import ler_manifesto
 
 C = ContratoAmbiente
@@ -56,6 +60,14 @@ class _Recusa(S.ErroSobreposto):
 def _limpo(texto):
     """O texto que veio do servidor, sem caracteres de controle e com limite, para imprimir."""
     return "".join(c for c in str(texto) if c.isprintable())[:200]
+
+
+def _livre(nome):
+    """O nome, ou o primeiro com número no fim que ainda não existe: nada é escrito por cima."""
+    livre, n = nome, 1
+    while os.path.lexists(livre):
+        livre, n = f"{nome}-{n}", n + 1
+    return livre
 
 
 def _env_limpo():
@@ -171,8 +183,11 @@ def aplicar_no_projeto(real, destinos, trava, grupos, avisar):
 class _Clonagem:
     """Uma execução do clonar. O estado é o que ela criou, para a recusa desfazer."""
 
-    def __init__(self, projeto, url, saida, erro):
+    def __init__(self, projeto, url, saida, erro, guardar=None):
         self.projeto, self.url, self.saida, self.erro = projeto, url, saida, erro
+        self.guardar = guardar  # pergunta se os arquivos diferentes podem ir para fora do projeto
+        self.antigo, self.nao_enviadas = None, 0  # o repositório de antes, com o nome novo
+        self.guardados, self.pasta_dos_guardados = [], None  # (de onde saiu, onde está)
         self.real = os.path.realpath(projeto)
         self.gitdir = os.path.join(C.BASE, C.nome_do_sobreposto(projeto))
         self.criou_gitdir = False
@@ -208,20 +223,31 @@ class _Clonagem:
         if S.ligado(self.real):
             raise _Recusa(C.SAIDA_RECUSADO, f"este projeto já tem o repositório do ambiente ligado: rode `{P.AMBIENTE} "
                           "estado` para ver a situação; o prumo não troca um ambiente que já existe")
-        if os.path.lexists(self.gitdir):
-            raise _Recusa(C.SAIDA_RECUSADO, f"já existe um repositório do ambiente deste projeto, desligado, em {self.gitdir}: "
-                          f"`{P.AMBIENTE} iniciar` o liga de novo, e o prumo não o substitui; para "
-                          "trazer o do servidor, apague essa pasta à mão")
 
-    def buscar(self):
-        """init, remoto e fetch no git-dir novo, sem árvore. Servidor que não responde sai 4."""
+    def guardar_o_antigo(self):
+        """O repositório que sobrou, desligado (como o remover deixa), muda de nome ao lado: nada se perde."""
+        if not os.path.lexists(self.gitdir):
+            return
+        # quem o está trazendo agora ainda não o ligou: espera a vez dele, e olha a ligação de novo
+        with vez(self.gitdir, self.real) if os.path.isdir(self.gitdir) else contextlib.nullcontext():
+            self.preparar()
+            destino = _livre(f"{self.gitdir}-antigo-{time.strftime('%Y-%m-%d-%H%M%S')}")
+            os.rename(self.gitdir, destino)
+        self.antigo = destino
+        r = C.git_sobreposto(destino, self.real, "rev-list", "--count", "HEAD", "--not", "--remotes")
+        self.nao_enviadas = int(r.stdout.strip()) if r.returncode == 0 else 0
+
+    def buscar(self, segurar):
+        """init, remoto e fetch no git-dir novo, sem árvore. Servidor que não responde sai 4. segurar recebe a vez do
+        git-dir, que o clonar mantém até o fim: o assistente roda o receber sozinho."""
         os.makedirs(C.BASE, exist_ok=True)
+        self.guardar_o_antigo()
         self.criou_gitdir = True
         r = subprocess.run(["git", "init", "--bare", "-q", self.gitdir], env=_env_limpo(), capture_output=True,
                            text=True, check=False)
         self.exigir(r, "não deu para criar o repositório do ambiente")
         self.exigir(self.sob("symbolic-ref", "HEAD", REF_LOCAL), "não deu para pôr o ramo no repositório do ambiente")
-        S.garantir_bytes(self.gitdir, self.real)  # antes do checkout: os bytes chegam como estão no servidor
+        segurar(vez(self.gitdir, self.real))  # e grava, antes do checkout, que os bytes chegam como no servidor
         self.exigir(self.sob("remote", "add", C.REMOTO, self.url), "não deu para gravar o servidor")
         r = self.sob("fetch", "-q", "--no-tags", C.REMOTO)
         self.exigir(r, "o servidor não respondeu", C.SAIDA_SERVIDOR_FORA)
@@ -232,6 +258,24 @@ class _Clonagem:
         self.exigir(self.sob("update-ref", REF_LOCAL, topo.stdout.strip()), "não deu para criar o ramo local")
         self.exigir(self.sob("branch", "-q", f"--set-upstream-to={C.REMOTO}/{C.RAMO}", C.RAMO),
                     "não deu para ligar o ramo ao servidor")
+
+    def no_codigo(self, caminho):
+        """O git do projeto tem o caminho (ou algo dentro dele) nos commits ou no índice."""
+        r = _git_do_projeto(self.real, "ls-files", "-z", "--", ":(literal)" + caminho)
+        return r.returncode == 0 and bool(r.stdout)
+
+    def conferir_prumo_proprio(self):
+        """Quem instalou o prumo sozinho aqui tem um kit.json dele, fora do código: dizer isso logo vale mais que
+        a lista de cada arquivo que difere."""
+        meu = os.path.join(self.real, ARQ_KIT_GIT)
+        if not os.path.isfile(meu) or self.no_codigo(ARQ_KIT_GIT):
+            return
+        r = self.sob("cat-file", "-p", f"{REF_LOCAL}:{ARQ_KIT_GIT}")
+        with open(meu, encoding="utf-8", errors="replace") as f:
+            igual = r.stdout == f.read()
+        if r.returncode == 0 and not igual:
+            raise _Recusa(C.SAIDA_RECUSADO, f"este projeto já tem o prumo instalado aqui. Rode `{P.NPX} remover`, "
+                          f'depois `{P.NPX} instalar`, e escolha "Usar o ambiente da equipe"')
 
     def trailer(self, chave):
         r = self.sob("log", "-1", REF_LOCAL, f"--format=%(trailers:key={chave},valueonly)")
@@ -330,8 +374,8 @@ class _Clonagem:
         return r.returncode == 0 and r.stdout.strip() == sha
 
     def separar(self, todas):
-        """(faltam, iguais): o que o checkout vai escrever e o que já está igual no projeto. O que existe e
-        difere recusa, com a lista."""
+        """(faltam, iguais, diferem): o que o checkout vai escrever, o que já está igual no projeto e o que existe
+        com outro conteúdo."""
         faltam, iguais, diferem = [], [], []
         for modo, sha, caminho in todas:
             destino = os.path.join(self.real, caminho)
@@ -346,11 +390,59 @@ class _Clonagem:
                 iguais.append(caminho)
             else:
                 diferem.append(caminho)
-        if diferem:
+        return faltam, iguais, diferem
+
+    def no_lugar(self, caminho):
+        """O que ocupa o caminho: o próprio arquivo, ou o arquivo solto onde o ambiente quer uma pasta."""
+        parte = ""
+        for nome in caminho.split("/"):
+            parte = f"{parte}/{nome}" if parte else nome
+            if not os.path.isdir(os.path.join(self.real, parte)):
+                return parte
+        return caminho
+
+    def conferir_arquivos(self, todas):
+        """(faltam, iguais). O que difere recusa; com o guardar de quem chama, e fora do git do código, sai do
+        lugar antes."""
+        faltam, iguais, diferem = self.separar(todas)
+        if not diferem:
+            return faltam, iguais
+        if self.guardar is None:
             raise _Recusa(C.SAIDA_RECUSADO, "o projeto tem arquivo do ambiente com conteúdo diferente, e o "
                           "prumo não passa por cima dele (mova-o, ou iguale-o ao do ambiente, e rode de novo):\n"
                           + self.lista(diferem))
-        return faltam, iguais
+        ocupados = sorted({self.no_lugar(c) for c in diferem})
+        do_codigo = [c for c in ocupados if self.no_codigo(c)]
+        if do_codigo:
+            raise _Recusa(C.SAIDA_RECUSADO, "estes arquivos estão no git do código, e o prumo não mexe neles:\n"
+                          + self.lista(do_codigo) + "\nPeça a quem começou o projeto para tirá-los do git do código, "
+                          "ou para deixá-los iguais aos do ambiente. Depois, rode de novo.")
+        self.guardar([_limpo(c) for c in ocupados])  # quem não quer não volta daqui: a exceção desfaz tudo
+        self.guardar_os_meus(ocupados)
+        return self.separar(todas)[:2]
+
+    def guardar_os_meus(self, caminhos):
+        self.pasta_dos_guardados = _livre(os.path.join(os.path.expanduser("~"), ".prumo", "guardados",
+                                          f"{os.path.basename(self.real)}-{time.strftime('%Y-%m-%d-%H%M%S')}"))
+        for caminho in caminhos:
+            de, para = os.path.join(self.real, caminho), os.path.join(self.pasta_dos_guardados, caminho)
+            os.makedirs(os.path.dirname(para), exist_ok=True)
+            shutil.move(de, para)
+            self.guardados.append((de, para))
+
+    def devolver(self):
+        """Os guardados voltam ao lugar, e o repositório de antes volta ao nome."""
+        for de, para in reversed(self.guardados):
+            os.makedirs(os.path.dirname(de), exist_ok=True)
+            shutil.move(para, de)
+        if self.pasta_dos_guardados:
+            for pasta, _, _ in os.walk(self.pasta_dos_guardados, topdown=False):
+                try:
+                    os.rmdir(pasta)  # só a vazia sai
+                except OSError:
+                    pass
+        if self.antigo and not os.path.lexists(self.gitdir):
+            os.rename(self.antigo, self.gitdir)
 
     # ---------------------------------------------------------------- o que se escreve
 
@@ -406,14 +498,20 @@ class _Clonagem:
                 pass
         if self.criou_gitdir:
             shutil.rmtree(self.gitdir, ignore_errors=True)
+        self.devolver()
 
     def executar(self):
+        with contextlib.ExitStack() as pilha:  # a vez sai depois de tudo, também do que se desfaz
+            return self._trazer(pilha.enter_context)
+
+    def _trazer(self, segurar):
         try:
             self.preparar()
-            self.buscar()
+            self.buscar(segurar)
             self.conferir_ponte()
+            self.conferir_prumo_proprio()
             destinos, trava, grupos = self.kit_recebido()
-            faltam, iguais = self.separar(self.entradas(destinos, grupos))
+            faltam, iguais = self.conferir_arquivos(self.entradas(destinos, grupos))
             self.por_a_arvore(faltam)
             self.ligar(destinos, grupos)
             host = self.gravar_host()
@@ -429,9 +527,20 @@ class _Clonagem:
         except BaseException:  # Ctrl+C numa busca demorada: sem isto o git-dir fica e a próxima tentativa recusa
             self.desfazer()
             raise
+        return self._contar(host, faltam, iguais)
+
+    def _contar(self, host, faltam, iguais):
         self.dizer(f"Ambiente trazido de {host}: {ui.plural(len(faltam), 'arquivo novo', 'arquivos novos')}, "
                    f"{ui.plural(len(iguais), 'já igual', 'já iguais')}.")
         self.dizer(f"O histórico dele fica em {self.gitdir}, fora do projeto.")
+        if self.antigo:
+            resto = ""
+            if self.nao_enviadas:
+                resto = " (%s)" % ui.plural(self.nao_enviadas, "mudança dele não tinha sido enviada",
+                                            "mudanças dele não tinham sido enviadas")
+            self.dizer(f"O ambiente que este projeto tinha antes ficou guardado em {ui.curto(self.antigo)}{resto}")
+        if self.guardados:
+            self.dizer(f"Os seus arquivos ficaram guardados em {ui.curto(self.pasta_dos_guardados)}")
         return C.SAIDA_FEITO
 
 
@@ -439,17 +548,18 @@ class AmbienteClonar:
     """O subcomando clonar do prumo ambiente."""
 
     @staticmethod
-    def clonar(projeto, url, saida=None, erro=None):
+    def clonar(projeto, url, saida=None, erro=None, guardar=None):
         """Clona o ambiente de url para o projeto e devolve o código de saída: 0 feito, 1 recusado, 2 uso
-        inválido, 4 servidor fora. A saída e o erro padrão são os do processo no momento da chamada."""
+        inválido, 4 servidor fora. A saída e o erro padrão são os do processo no momento da chamada. guardar(caminhos)
+        é quem pergunta, num terminal, se os arquivos diferentes podem sair do projeto; sem ele, recusa."""
         saida, erro = saida or sys.stdout, erro or sys.stderr
-        url = (url or "").strip()
+        url = endereco_colado(url)
         if not url or url.startswith("-"):
             print(f"uso: {P.AMBIENTE} clonar <url do servidor do ambiente>", file=erro)
             return C.SAIDA_USO
         if os.path.isdir(url):  # um servidor local dado por caminho relativo vale de qualquer pasta
             url = os.path.realpath(url)
-        return _Clonagem(projeto, url, saida, erro).executar()
+        return _Clonagem(projeto, url, saida, erro, guardar).executar()
 
 
 clonar = AmbienteClonar.clonar
