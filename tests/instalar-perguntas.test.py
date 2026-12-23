@@ -11,12 +11,13 @@ import os
 import pty
 import re
 import select
-import signal
 import sys
 import time
 
 AQUI = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 sys.path.insert(0, AQUI)
+sys.path.insert(0, os.path.join(AQUI, "tests", "instalar-auditoria"))
+import driver  # noqa: E402
 
 from instalador import destinos as D, item_destinos, perguntas, respostas, terminal  # noqa: E402
 
@@ -100,10 +101,8 @@ def cena_pty(nome, teclas, prazo=15, primeiro=b"\xe2\x97\x86"):
     # a saída leva também o que veio antes do alvo: o bloco da pergunta pode inteiro ter chegado
     # no primeiro read, e a prova do prompt (dica, ›) não pode depender de onde o chunk cortou
     saida = lido_primeiro + ler_ate(fd, b"RESULT:", prazo)
-    if b"RESULT:" not in saida:  # mutação ou filho travado: não deixa o teste pendurado
-        os.kill(pid, signal.SIGKILL)
-    _, status = os.waitpid(pid, 0)
-    os.close(fd)
+    # mutação ou filho travado morre na hora: não deixa o teste pendurado
+    status, _, _ = driver.encerrar(fd, pid, prazo if b"RESULT:" in saida else 0)
     codigo = os.WEXITSTATUS(status) if os.WIFEXITED(status) else -1
     texto = saida.decode("utf-8", "replace")
     for linha in texto.splitlines():
@@ -130,10 +129,7 @@ def cena_pty_passos(nome, passos, prazo=15):
         lido = bytearray(lido.split(alvo, 1)[1]) if alvo in lido else lido
         os.write(fd, teclas)
     saida = ler_ate(fd, b"RESULT:", prazo)
-    if b"RESULT:" not in saida:
-        os.kill(pid, signal.SIGKILL)
-    _, status = os.waitpid(pid, 0)
-    os.close(fd)
+    status, _, _ = driver.encerrar(fd, pid, prazo if b"RESULT:" in saida else 0)
     texto = saida.decode("utf-8", "replace")
     for linha in texto.splitlines():
         if "RESULT:" in linha:

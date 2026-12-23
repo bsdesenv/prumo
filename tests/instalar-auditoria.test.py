@@ -16,12 +16,15 @@ import contextlib
 import io
 import json
 import os
+import select
 import shutil
+import signal
 import subprocess
 import sys
 import tarfile
 import tempfile
 import textwrap
+import time
 
 ORIGEM = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 PASTA = os.path.join(ORIGEM, "tests", "instalar-auditoria")
@@ -106,6 +109,91 @@ def resultado(corrida):
     return None
 
 
+# ---------------------------------------------------------------- a regra do macOS, sem Mac
+@contextlib.contextmanager
+def regra_do_macos(sessao, solta):
+    """Troca o os.waitpid pela regra do macOS: o filho com saída pendente só é colhido depois do que está em
+    `solta` ("lido": o mestre lido até o fim; "fechado": o mestre fechado). A chamada que bloquearia é contada
+    e acusada na hora, em vez de prender o teste."""
+    esperar, ler, fechar = os.waitpid, os.read, os.close
+    visto = {"livre": False, "bloqueantes": 0}
+
+    def livrar(como, fd):
+        if fd == sessao.fd and como in solta:
+            visto["livre"] = True
+
+    def waitpid(pid, opcoes):
+        if not opcoes & os.WNOHANG:
+            visto["bloqueantes"] += 1
+            raise AssertionError("waitpid sem WNOHANG: no macOS não voltaria")
+        if pid == sessao.pid and not visto["livre"]:
+            return 0, 0
+        return esperar(pid, opcoes)
+
+    def read(fd, quanto):
+        try:
+            dado = ler(fd, quanto)
+        except OSError:
+            livrar("lido", fd)
+            raise
+        if not dado:
+            livrar("lido", fd)
+        return dado
+
+    def close(fd):
+        fechar(fd)
+        livrar("fechado", fd)
+
+    os.waitpid, os.read, os.close = waitpid, read, close
+    try:
+        yield visto
+    finally:
+        os.waitpid, os.read, os.close = esperar, ler, fechar
+
+
+def com_saida_pendente(pasta, depois):
+    """Uma Sessao cujo filho já escreveu no terminal, sem ninguém ter lido, e segue por `depois`."""
+    codigo = "import sys, time; print('pendente', flush=True); " + depois
+    sessao = driver.Sessao([sys.executable, "-c", codigo], dict(os.environ), pasta)
+    select.select([sessao.fd], [], [], 30)
+    return sessao
+
+
+def provar_o_fim(pasta):
+    prazos = driver.PRAZO_DRENO, driver.PRAZO_MORTE
+    driver.PRAZO_DRENO = driver.PRAZO_MORTE = 1
+    try:
+        for solta, nome in (("lido", "o que sobrou é lido enquanto se espera"),
+                            ("fechado", "quando ler não basta, o mestre é fechado e a espera segue")):
+            sessao = com_saida_pendente(pasta, "time.sleep(600)")
+            with regra_do_macos(sessao, {solta}) as visto:
+                try:
+                    codigo = sessao.fechar()
+                except (AssertionError, RuntimeError) as falha:
+                    codigo = str(falha)
+            conferir("fim no macOS: %s (código %s)" % (nome, codigo),
+                     codigo == -signal.SIGKILL and visto["bloqueantes"] == 0 and b"pendente" in sessao.bruto)
+
+        sessao = com_saida_pendente(pasta, "sys.exit(3)")
+        with regra_do_macos(sessao, {"lido"}):
+            status, morto, sobra = driver.encerrar(sessao.fd, sessao.pid, 30)
+        conferir("fim no macOS: quem sai sozinho com saída pendente não é morto, e o código é o dele",
+                 not morto and os.WIFEXITED(status) and os.WEXITSTATUS(status) == 3 and b"pendente" in sobra)
+
+        sessao = com_saida_pendente(pasta, "time.sleep(600)")
+        inicio, erro = time.time(), ""
+        with regra_do_macos(sessao, set()):
+            try:
+                sessao.fechar()
+            except (AssertionError, RuntimeError) as falha:
+                erro = str(falha)
+        conferir("fim no macOS: o filho que não termina vira erro com o pid, sem prender o teste",
+                 "o processo %d não terminou" % sessao.pid in erro and time.time() - inicio < 15)
+        os.waitpid(sessao.pid, 0)
+    finally:
+        driver.PRAZO_DRENO, driver.PRAZO_MORTE = prazos
+
+
 # ---------------------------------------------------------------- a árvore de ANTES
 def arvore_antes(destino):
     """Extrai o `git archive` do 86a1eac em `destino` e o faz repositório de um commit (o instalar confere que
@@ -167,6 +255,8 @@ try:
     corrida = driver.rodar(["sleep", "30"], dict(os.environ), tmp, None, prazo=0.4)
     conferir("driver: o comando que não acaba no prazo marca travou e é fechado",
              corrida["travou"] and corrida["codigo"] < 0)
+
+    provar_o_fim(tmp)
 
     quadro = "\u25c6  Titulo\n\u2502    um\n\u2502  \u276f dois\n\u2502    tres\n"
     conferir("driver: opcoes() acha a opção do cursor", driver.opcoes(quadro) == [

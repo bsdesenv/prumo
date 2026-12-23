@@ -13,7 +13,6 @@ import pty
 import re
 import select
 import shutil
-import signal
 import subprocess
 import sys
 import tempfile
@@ -21,6 +20,8 @@ import time
 
 AQUI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, AQUI)
+sys.path.insert(0, os.path.join(AQUI, "tests", "instalar-auditoria"))
+import driver  # noqa: E402
 
 from instalador import problemas as PB
 from instalador import destinos as D  # noqa: E402
@@ -171,10 +172,7 @@ def remoto_pty(projeto, url, resposta):
     os.write(fd, (resposta + "\n").encode())
     depois = ler_ate(fd, b"RESULT:")
     texto = (antes + depois).decode("utf-8", "replace")
-    if "RESULT:" not in texto:
-        os.kill(pid, signal.SIGKILL)
-    os.waitpid(pid, 0)
-    os.close(fd)
+    driver.encerrar(fd, pid, 15 if "RESULT:" in texto else 0)
     casou = re.search(r"RESULT:(\d+)", texto)
     return (int(casou.group(1)) if casou else -1), antes.decode("utf-8", "replace"), texto
 

@@ -26,6 +26,9 @@ import tempfile
 import time
 
 ORIGEM = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+sys.path.insert(0, os.path.join(ORIGEM, "tests", "instalar-auditoria"))
+import driver  # noqa: E402
+
 RESULTADOS = []
 FALHAS = []
 
@@ -166,12 +169,9 @@ def rodar_pty(kit, proj, caso, env, prazo=20):
             lido.extend(parte)
         elif proc.poll() is not None:
             break
-    try:  # terminal fechado: quem fechou está saindo, e matar agora trocaria o código dele
-        proc.wait(timeout=max(0.1, fim - time.time()))
-    except subprocess.TimeoutExpired:
-        proc.kill()
-    proc.wait()
-    os.close(mestre)
+    # terminal fechado: quem fechou está saindo, e matar agora trocaria o código dele
+    _, _, sobra = driver.encerrar(mestre, proc.pid, max(0.1, fim - time.time()), proc.poll)
+    lido.extend(sobra)
     return {"codigo": proc.returncode, "terminal": lido.decode("utf-8", "replace")}
 
 

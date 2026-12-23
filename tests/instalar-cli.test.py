@@ -18,6 +18,9 @@ import tempfile
 import time
 
 ORIGEM = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+sys.path.insert(0, os.path.join(ORIGEM, "tests", "instalar-auditoria"))
+import driver  # noqa: E402
+
 AMBIENTE_DO_KIT = "npx @bsdesenv/prumo@latest ambiente"  # o kit falso não é clone nem tem package.json
 RESULTADOS = []
 FALHAS = []
@@ -179,20 +182,11 @@ def cli_pty(kit, *args_cli, prazo=15, ate=PERGUNTA):
         prontos, _, _ = select.select([mestre], [], [], 0.1)
         if prontos:
             aberto = ler()
-    if not aberto:
-        # quem fechou o terminal está saindo: matar agora trocaria o código dele
-        try:
-            proc.wait(timeout=max(0.1, fim - time.time()))
-        except subprocess.TimeoutExpired:
-            pass
-    morto = proc.poll() is None
-    if morto:
-        proc.kill()
+    # quem fechou o terminal está saindo: matar agora trocaria o código dele. O fim do processo vem antes de ler
+    # o stdout, porque no macOS o filho com saída pendente no terminal não termina, nem solta o pipe
+    _, morto, sobra = driver.encerrar(mestre, proc.pid, 0 if aberto else max(0.1, fim - time.time()), proc.poll)
+    lido.extend(sobra)
     saida = proc.stdout.read().decode("utf-8", "replace")
-    proc.wait()
-    while aberto and select.select([mestre], [], [], 0)[0]:  # o que o filho ainda largou no terminal
-        aberto = ler()
-    os.close(mestre)
     return proc.returncode, saida, lido.decode("utf-8", "replace"), morto
 
 
@@ -216,12 +210,8 @@ def cli_tela(kit, *args_cli, env):
             lido.extend(bloco)
         elif proc.poll() is not None:
             break
-    try:
-        proc.wait(timeout=max(0.1, fim - time.time()))
-    except subprocess.TimeoutExpired:
-        proc.kill()
-        proc.wait()
-    os.close(mestre)
+    _, _, sobra = driver.encerrar(mestre, proc.pid, max(0.1, fim - time.time()), proc.poll)
+    lido.extend(sobra)
     return proc.returncode, lido.decode("utf-8", "replace")
 
 

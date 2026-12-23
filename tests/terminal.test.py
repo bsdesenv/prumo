@@ -10,13 +10,15 @@ import os
 import re
 import pty
 import select
-import signal
 import subprocess
 import sys
 import termios
 import time
 
 AQUI = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+sys.path.insert(0, os.path.join(AQUI, "tests", "instalar-auditoria"))
+import driver  # noqa: E402
+
 RESULTADOS = []
 FALHAS = []
 
@@ -154,10 +156,8 @@ def cena(nome, teclas, espera=b"RESULT:", prazo=15):
     ler_ate(fd, b"\xe2\x97\x86")  # espera o bloco aparecer (◆)
     os.write(fd, teclas)
     saida = ler_ate(fd, espera, prazo)
-    if espera not in saida:  # filho travado: não deixa o teste pendurado
-        os.kill(pid, signal.SIGKILL)
-    _, status = os.waitpid(pid, 0)  # espera o filho antes de fechar o master (senão vem SIGHUP)
-    os.close(fd)
+    # o filho travado morre na hora; o que respondeu é colhido antes de o mestre fechar (senão vem SIGHUP)
+    status, _, _ = driver.encerrar(fd, pid, 15 if espera in saida else 0)
     codigo = os.WEXITSTATUS(status) if os.WIFEXITED(status) else -1
     return codigo, saida.decode("utf-8", "replace")
 
