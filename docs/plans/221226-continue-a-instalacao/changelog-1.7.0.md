@@ -28,7 +28,19 @@ Rascunho para o dono aprovar no lançamento. O número, a data e o `CHANGELOG.md
 
 - **As perguntas dizem o que cada opção faz.** As telas de modelo vão do forte ao leve, nos dois assistentes, com o degrau no título, e o aviso de modelo repetido fala em linguagem simples. Os extras, o Recomendado, o ambiente de IA e a trava de commit explicam o que muda com cada resposta. (plano 221226-continue-a-instalacao)
 
+- **Quem já tem o prumo vê a versão, quantos arquivos mudam e a pergunta certa.** A tela mostra a versão instalada, a nova e quantos arquivos do kit mudam. Depois pergunta "Atualizar agora?", e "Ver os arquivos" mostra a lista, por pasta. Sem nada a mudar, diz que o prumo já está em dia. (plano 221226-continue-a-instalacao)
+
+- **Cada opção de onde fica o ambiente diz de que commits fala.** Nenhuma explicação sai cortada numa janela de 60 colunas para cima. Para dois devs dividirem um mesmo plano, a opção continua sendo "Tudo junto com o projeto". (plano 221226-continue-a-instalacao)
+
 - **Dá para ligar o ambiente à parte a um servidor seu.** Serve para ter cópia e abrir o ambiente em outra máquina, no GitHub, no GitLab ou em outro servidor git. Os passos: crie um repositório privado e vazio; num terminal, na pasta do projeto, rode `ambiente remoto <endereço>` e confirme; depois rode `ambiente enviar`. O `--simular` lembra disso numa linha "opcional", o assistente pergunta se você quer e o README traz os comandos. (plano 221226-continue-a-instalacao)
+
+- **A equipe inteira usa o mesmo ambiente à parte.** Quem começa envia o ambiente; no primeiro envio a um servidor vazio, com a instalação pronta, o prumo dá a mensagem pronta para mandar aos outros. Cada um roda `instalar`, escolhe "Usar o ambiente da equipe" e cola o endereço; se o projeto dele já tem o prumo, roda `remover` antes. Arquivo seu, diferente ou que só você tem, vai para uma pasta fora do projeto depois do seu sim, a tela diz qual, e nada dele segue para a equipe sem você saber. O pedido de usuário e senha aparece na tela, e um endereço errado é explicado e volta à pergunta. (plano 221226-continue-a-instalacao)
+
+- **Dois devs mudam o ambiente ao mesmo tempo, e o prumo junta.** `ambiente enviar` busca, junta e envia, e `ambiente receber` busca e junta. No mesmo trecho de um documento (`.md` ou `.txt`), ficam marcadas "a sua versão" e "a versão do servidor": deixe o que vale e rode `ambiente salvar`, ou volte atrás com `ambiente receber --desistir`. Nas instruções do assistente (agentes, comandos e skills), nos scripts e nas configurações, fica a sua inteira, a do servidor é guardada fora do projeto e a tela diz onde. Nada se perde: arquivo que você mudou e ainda não salvou não é trocado, e só um comando do ambiente roda por vez. (plano 221226-continue-a-instalacao)
+
+- **O assistente recebe e envia por você.** No ambiente à parte, ele recebe no começo da conversa e, ao fechar a tarefa, salva e envia. A regra fica no `CLAUDE.md` (ou no `AGENTS.md`) só de quem usa o ambiente à parte. Se falhar, ele avisa e segue com o código. (plano 221226-continue-a-instalacao)
+
+- **Um segredo que você já tirou do arquivo não trava mais o envio.** Tire o segredo, rode `ambiente salvar` e envie de novo. Os commits que ainda não saíram viram um só, sem ele. O que continua no arquivo é barrado como antes. (plano 221226-continue-a-instalacao)
 
 - **Voltar limpa a tela.** Com ←, a resposta antiga sai da tela. O que ficou em "decidir depois" reabre nessa opção. (plano 221226-continue-a-instalacao)
 
@@ -44,3 +56,5 @@ Rascunho para o dono aprovar no lançamento. O número, a data e o `CHANGELOG.md
 - **Traga a skill.** Rode `atualizar --aplicar`. Sem a skill, "continue a instalação do prumo" não diz ao assistente onde está o kit.
 - **OpenCode com marcador de modelo no projeto.** O `atualizar --aplicar` tira a linha do marcador, sem perguntar nada.
 - **Regras `Write(...)` no `deny` do `.claude/settings.json`.** O `atualizar` avisa quando elas estão lá. Apague essas linhas: o Claude Code as ignora e avisa uma a uma ao abrir, e as `Edit(...)` iguais já protegem.
+- **Já usa o ambiente à parte?** O `CLAUDE.md` precisa da seção nova, "Ambiente à parte". O `instalar --simular` mostra a pendência, e basta dizer "continue a instalação do prumo". O `atualizar --aplicar` libera `ambiente receber`, `salvar`, `enviar` e `estado` no `.claude/settings.json`, para o Claude Code não pedir licença.
+- **Equipe.** Todos precisam da 1.7.0 antes de dois devs enviarem ao mesmo tempo.
