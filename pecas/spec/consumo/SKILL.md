@@ -23,7 +23,7 @@ ambiente é atrito com a trava, não defeito de entrega.
 
 ## 0. A tabela de preço
 
-O `.claude/precos.json` dá o preço que o medidor e o rodapé usam. Ele envelhece: o provedor muda
+Só com o Claude Code no projeto. O OpenCode grava o próprio custo: num projeto só com ele, pule para a seção 1. O `.claude/precos.json` dá o preço que o medidor e o rodapé usam. Ele envelhece: o provedor muda
 preço e lança modelo. Este passo vem antes de medir, e é o único que o `aviso-consumo` lança
 sozinho, quando a tabela falta, passou de 30 dias do `conferido_em` ou não tem um modelo em uso. Na
 saída do medidor, os sinais são as linhas `PRECOS` e `SEM PRECO` e o `custo nao comparavel`.

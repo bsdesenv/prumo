@@ -679,7 +679,7 @@
    "padrao": true,
    "decide": "usuario",
    "descricao": "mostra quanto cada conversa gasta e avisa se subir",
-   "descricao_sem_claude": "mede quanto a IA gastou e onde cortar, quando você pedir"
+   "descricao_sem_claude": "mede o gasto quando você pedir e avisa o que encarece a conversa"
   },
   "rodape": {
    "padrao": true,
