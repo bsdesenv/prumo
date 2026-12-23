@@ -32,7 +32,7 @@ SEM_SERVIDOR = ("opcional: o ambiente de IA está só neste computador. Para lig
                 "ou outro servidor, veja os passos:")
 
 
-def _ha_aparte(destinos):
+def ha_aparte(destinos):
     return any(destinos.get(g) == D.APARTE for g in D.GRUPOS_PADRAO)
 
 
@@ -57,7 +57,7 @@ def passos_do_ambiente(destinos, npx, remoto):
     destinos é o dict de grupos (como em instalador/destinos.py). npx é o comando com a versão do pacote.
     remoto é o host do servidor já confirmado, ou None.
     """
-    if not _ha_aparte(destinos):
+    if not ha_aparte(destinos):
         return []
     if remoto:
         titulo = TITULO_COM_SERVIDOR.format(host=remoto)
@@ -68,7 +68,7 @@ def passos_do_ambiente(destinos, npx, remoto):
 
 def opcional_do_ambiente(destinos, npx, remoto):
     """O que o --simular oferece fora das pendências: None sem grupo aparte ou com servidor."""
-    if remoto or not _ha_aparte(destinos):
+    if remoto or not ha_aparte(destinos):
         return None
     return _passo(SEM_SERVIDOR, npx + " ambiente enviar")
 

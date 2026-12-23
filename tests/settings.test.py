@@ -6,6 +6,7 @@ com o arquivo no disco, não deve. O kit da carga é o deste repositório, e a p
 """
 import json
 import os
+import re
 import sys
 import tempfile
 
@@ -43,6 +44,34 @@ with tempfile.TemporaryDirectory() as _tp:
              any(d == _tpl for _, d in _settings.allows_devidos(_proj, [], {})))
     conferir("allows_devidos: instância de opcional desligado, com o arquivo no disco, não deve o allow",
              not any(d == _tpl for _, d in _settings.allows_devidos(_proj, [], {"opcionais": {"verificar-template": False}})))
+
+# --- o ambiente à parte: os quatro comandos do dia a dia sem pedir licença; o remoto e o --aceitar pedem a pessoa ---
+with open(os.path.join(AQUI, "pecas", "claude", "settings.json"), encoding="utf-8") as f:
+    _allow = json.load(f)["permissions"]["allow"]
+_npx = "npx @bsdesenv/prumo ambiente "
+conferir("allow do kit: do ambiente, só receber, salvar, enviar e estado, o comando exato",
+         sorted(r for r in _allow if "ambiente" in r)
+         == sorted("Bash(%s%s)" % (_npx, c) for c in ("receber", "salvar", "enviar", "estado")))
+with open(os.path.join(AQUI, "COMO-REPLICAR.md"), encoding="utf-8") as f:
+    _bloco = re.search(r"^```markdown\n(## Ambiente à parte\n.*?)^```$", f.read(), re.M | re.S)
+_citados = set(re.findall("`(%s[^`]+)`" % _npx, _bloco.group(1) if _bloco else ""))
+conferir("todo comando que o bloco do Passo 8 manda rodar está no allow",
+         len(_citados) == 3 and all("Bash(%s)" % c in _allow for c in _citados))
+
+# quem instalou antes e tem grupo à parte recebe os quatro pelo atualizar, e a escolha que o projeto já fez fica
+with tempfile.TemporaryDirectory() as _tp:
+    _proj = os.path.join(_tp, "p")
+    _cfg = os.path.join(_proj, ".claude", "settings.json")
+    _destinos = {"git": {"destinos": {"planos": "aparte"}}}
+    _do_ambiente = lambda respostas=_destinos: [r for r, _ in _settings.allows_devidos(_proj, [], respostas)
+                                                if "ambiente" in r]
+    escrever(_cfg, json.dumps({"permissions": {"allow": []}}))
+    conferir("allows_devidos: o projeto à parte sem as regras do ambiente deve as quatro", len(_do_ambiente()) == 4)
+    conferir("allows_devidos: sem grupo à parte, nenhuma regra do ambiente",
+             all(_do_ambiente(r) == [] for r in ({}, {"git": {"destinos": {"planos": "maquina"}}}, {"git": "x"})))
+    escrever(_cfg, json.dumps({"permissions": {"allow": ["Bash(%sreceber)" % _npx], "ask": ["Bash(%senviar)" % _npx]}}))
+    conferir("allows_devidos: a que o projeto já tem, no allow ou no ask, não é devida",
+             sorted(_do_ambiente()) == ["Bash(%sestado)" % _npx, "Bash(%ssalvar)" % _npx])
 
 # --- hooks_devidos: peça falta/sobra não ganha fiação; presente ganha ---
 with tempfile.TemporaryDirectory() as _tp:

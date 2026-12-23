@@ -22,9 +22,11 @@ Como cada pendencia sai do estado:
 """
 import glob
 import os
+import re
 
 from instalador import modelos as modelos_mod
 from instalador import problemas as problemas_mod
+from instalador.passos_ambiente import ha_aparte
 from instalador.respostas import descricao_do_extra, ler_kit_json, OPC
 
 RUNTIMES = ("claude", "opencode")
@@ -32,6 +34,8 @@ SOBRA_FLAG = "--opcional {c}=sim"
 # o marcador de modelo, e o papel que ele pede; a origem do runtime vem do sinal da instancia
 MARCADOR_MODELO = {"<MODELO_PRINCIPAL>": "principal", "<MODELO_LEVE>": "leve",
                    "<MODELO_PLENO>": "pleno"}
+# o sinal da seção do ambiente à parte: o receber, pelo npx ou pelo ambiente.py do kit clonado
+RECEBE_AMBIENTE = re.compile(r"""ambiente(\.py["']?)?\s+receber""")
 
 
 def _ler(caminho):
@@ -130,6 +134,10 @@ def deduzir(ctx, acoes):
     for rel, vale in julgamento:
         if vale and not existe(rel):
             add("agente", rel, f"escreva {rel} com o que é do projeto")
+    instrucao = "CLAUDE.md" if existe("CLAUDE.md") else "AGENTS.md"
+    texto = _ler(os.path.join(proj, instrucao)) if ha_aparte(valor.get("destinos") or {}) else None
+    if texto is not None and not RECEBE_AMBIENTE.search(texto):
+        add("agente", instrucao, f"escreva em {instrucao} a seção do ambiente à parte (Passo 8)")
     if "claude" in runtimes:
         for nome in ("spec-e-a-fonte-de-verdade.md", "MEMORY.md"):
             if not os.path.exists(os.path.join(mem, nome)):
