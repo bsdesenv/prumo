@@ -395,7 +395,7 @@ summary{font-size:17px;padding:16px 0}
           <h2 id="t-porque">Pedreiro bom não confia no olho. <span class="frase-h">Usa prumo.</span></h2>
           <div class="numero">
             <b>48%</b>
-            <p>dos devs só confiam na IA quando conseguem conferir o resultado com facilidade.<a href="https://survey.stackoverflow.co/2026/ai/data/ai-trust">Stack Overflow, pesquisa de 2026, 14.304 respostas</a></p>
+            <p>dos devs confiam na IA com uma condição: poder conferir o resultado com facilidade.<a href="https://survey.stackoverflow.co/2026/ai/data/ai-trust">Stack Overflow, pesquisa de 2026, 14.304 respostas</a></p>
           </div>
           <p class="tese">O prumo é essa conferência, do pedido ao commit.</p>
         </div>
@@ -419,7 +419,7 @@ summary{font-size:17px;padding:16px 0}
         <tbody>
           <tr><td data-rotulo="Sem o prumo">A cada conversa, a IA inventa um jeito de fazer.</td><td data-rotulo="Com o prumo">Ela lê as regras da casa antes da primeira linha.</td></tr>
           <tr><td data-rotulo="Sem o prumo">Você descobre o <code>rm -rf</code> depois que ele rodou.</td><td data-rotulo="Com o prumo">Ele é barrado antes de rodar.</td></tr>
-          <tr><td data-rotulo="Sem o prumo">“Terminei”, diz a IA. O erro aparece em outra tela.</td><td data-rotulo="Com o prumo">Só termina quando teste, lint e documentação passam.</td></tr>
+          <tr><td data-rotulo="Sem o prumo">“Terminei”, diz a IA. O erro aparece em outra tela.</td><td data-rotulo="Com o prumo">Antes do “terminei”, um comando confere a entrega.</td></tr>
           <tr><td data-rotulo="Sem o prumo">A conta chega sem explicação.</td><td data-rotulo="Com o prumo">Você vê em que gastou e onde economizar.</td></tr>
         </tbody>
       </table>
@@ -509,7 +509,7 @@ Duas saidas:
         </article>
         <article class="bloco meio">
           <h3>Cada tarefa no modelo certo.</h3>
-          <p>O simples vai para o modelo leve, o difícil para um mais forte.</p>
+          <p>O simples vai para um modelo leve, o difícil para um mais forte. Você escolhe quais.</p>
           <div class="ondas">
             <div class="onda"><b>etapa 1</b><div><span>o contrato dos campos <em class="medio">médio</em></span></div></div>
             <div class="onda"><b>etapa 2</b><div><span>a consulta <em>leve</em></span><span>a tela <em>leve</em></span><span>a exportação <em>leve</em></span></div></div>
@@ -561,7 +561,7 @@ Duas saidas:
             <text x="64" y="122" text-anchor="middle">código</text><text x="194" y="122" text-anchor="middle">docs</text>
           </svg>
           <h3>A documentação para de envelhecer.</h3>
-          <p>Mudou o código e esqueceu dela? O commit não entra.</p>
+          <p>Rota ou tabela nova sem documentação? O commit não entra.</p>
         </article>
       </div>
     </div>
@@ -587,7 +587,7 @@ Duas saidas:
       <div class="tres">
         <div><h3>Um padrão só.</h3><p>O júnior, o sênior e a IA seguem as mesmas regras, escritas no projeto.</p></div>
         <div><h3>Gasto à vista.</h3><p>Quanto a IA gastou, em quê e onde cortar.</p></div>
-        <div><h3>Sem prisão.</h3><p>São arquivos no seu projeto. Vale no Claude Code e no OpenCode, e um comando remove tudo, com backup.</p></div>
+        <div><h3>Sem prisão.</h3><p>São arquivos no seu projeto. Vale no Claude Code e no OpenCode, e um comando remove o prumo, com backup.</p></div>
       </div>
     </div>
   </section>
@@ -601,8 +601,8 @@ Duas saidas:
           <li><span class="n">2</span><h3>Aperte Enter.</h3><p>O assistente abre, lê o seu projeto e termina a configuração com você. Pelo VS Code, abra uma conversa nova e escreva:<span class="frase">continue a instalação do prumo</span></p></li>
           <li><span class="n">3</span><h3>Peça como sempre pediu.</h3><p>O processo certo começa sozinho.</p></li>
         </ol>
-        <p class="depois">Quer ver antes? Com <code>--simular</code>, nada é gravado. Não gostou? Um comando remove tudo, com backup.</p>
-        <p class="req">Linux, macOS ou Windows com WSL2. O instalador confere o que falta na sua máquina. Comandos e requisitos estão no <a href="https://github.com/bsdesenv/prumo#readme">README</a>.</p>
+        <p class="depois">Quer ver antes? Com <code>--simular</code>, nada é gravado. Não gostou? Um comando remove o prumo, com backup.</p>
+        <p class="req">Linux, macOS ou Windows com WSL2, com o Claude Code ou o OpenCode 1.x. O instalador confere o que falta na sua máquina. Comandos e requisitos estão no <a href="https://github.com/bsdesenv/prumo#readme">README</a>.</p>
       </div>
       <figure style="margin:0">
 <div class="term" data-term="instalador">
@@ -657,9 +657,9 @@ Duas saidas:
       <h2 id="t-faq">Perguntas de quem chega</h2>
       <div>
         <details open><summary>O prumo mexe no meu código?</summary><p>Não. Ele acrescenta arquivos de apoio: as regras do projeto, a configuração do assistente e as travas. Quem altera o código é o assistente, quando você pede.</p></details>
-        <details><summary>Meu código sai da máquina?</summary><p>Pelo prumo, não. Ele não tem servidor nem telemetria. Seu código continua indo só para onde o assistente já manda, o provedor do modelo.</p></details>
+        <details><summary>Meu código sai da máquina?</summary><p>Pelo prumo, não. Ele não tem servidor nem telemetria. Seu código continua indo só para onde o assistente já manda, o provedor do modelo. A consulta à documentação de bibliotecas passa pelo context7, e você pode tirá-lo.</p></details>
         <details><summary>Quanto custa?</summary><p>Nada. É código aberto, licença MIT. Você continua pagando só o seu assistente, e o prumo mostra onde esse gasto pode cair.</p></details>
-        <details><summary>Serve para a minha stack?</summary><p>Serve. Ele não depende de linguagem nem de framework: o assistente lê o seu projeto e propõe os comandos, as convenções e as proteções dele.</p></details>
+        <details><summary>Serve para a minha stack?</summary><p>Serve. Ele não depende de linguagem nem de framework: o assistente lê o seu projeto e propõe os comandos, as convenções e as ferramentas dele.</p></details>
         <details><summary>E com GPT ou Gemini?</summary><p>Sim, pelo OpenCode 1.x. As regras, o processo e as travas valem lá. Alguns avisos são só do Claude Code, e a <a href="https://github.com/bsdesenv/prumo/blob/main/docs/DOCUMENTACAO.md#171-outros-agentes-gpt-gemini-e-codex">documentação mostra quais</a>.</p></details>
         <p class="mais"><a href="https://github.com/bsdesenv/prumo#perguntas-frequentes">Mais perguntas, no README.</a></p>
       </div>
