@@ -87,11 +87,54 @@ def caso_escrito_enquanto_grava(tmp):
 
 def segurar(dev):
     """Toma a vez como outro comando tomaria; quem chamou fecha o arquivo para soltar."""
-    caminho = os.path.join(dev.gitdir(), "prumo", "vez")
+    return segurar_em(dev.gitdir())
+
+
+def segurar_em(gitdir):
+    caminho = os.path.join(gitdir, "prumo", "vez")
     os.makedirs(os.path.dirname(caminho), exist_ok=True)
     arquivo = open(caminho, "a")
     fcntl.flock(arquivo, fcntl.LOCK_EX)
     return arquivo
+
+
+def caso_clonar_segura_a_vez(tmp):
+    """O clonar também pega a vez: o assistente roda o receber sozinho."""
+    mesa = Mesa(tmp, "clonar-vez", ("ana",))
+    caio = Dev(mesa, "caio")
+    pressa = "V.AVISA_APOS, V.DESISTE_APOS = 0.2, 0.6"
+    receber = ("import sys; sys.path.insert(0, %r); import ambiente\n"
+               "from instalador.ambiente import vez as V\n%s\nsys.exit(ambiente.main(['receber']))") % (KIT, pressa)
+    no_meio = ("from instalador.ambiente import clonar as K\n"
+               "original = K.aplicar_no_projeto\n"
+               "def com_um_receber(*a):\n"
+               "    r = subprocess.run([sys.executable, '-c', %r], capture_output=True, text=True)\n"
+               "    print('NO MEIO', r.returncode, r.stdout)\n"
+               "    return original(*a)\n"
+               "K.aplicar_no_projeto = com_um_receber") % receber
+    rc, saida = remendado(caio, no_meio, "clonar", mesa.srv)
+    conferir("um receber no meio do clonar espera a vez e não mexe em nada",
+             rc == 0 and "NO MEIO 1" in saida and ESPERANDO in saida and OCUPADO in saida, saida)
+    gitdir = caio.gitdir()
+    pasta, nome = os.path.split(gitdir)
+    caio.git("config", "--local", "--unset", "prumo.ambiente")  # o que sobra: o repositório desligado
+    arquivo = segurar_em(gitdir)
+    rc, saida = remendado(caio, pressa, "clonar", mesa.srv)
+    conferir("o clonar não renomeia o repositório que outro comando está trazendo",
+             rc == 1 and OCUPADO in saida and os.listdir(pasta) == [nome], saida)
+    arquivo.close()
+    ligou = ("import contextlib\n"
+             "from instalador.ambiente import clonar as K\n"
+             "original = K.vez\n"
+             "@contextlib.contextmanager\n"
+             "def o_outro_terminou(gitdir, projeto):\n"
+             "    with original(gitdir, projeto) as esperou:\n"
+             "        subprocess.run(['git', '-C', projeto, 'config', '--local', 'prumo.ambiente', gitdir])\n"
+             "        yield esperou\n"
+             "K.vez = o_outro_terminou")
+    rc, saida = remendado(caio, ligou, "clonar", mesa.srv)
+    conferir("o outro ligou enquanto se esperava: recusa, sem renomear o ambiente dele",
+             rc == 1 and "já tem o repositório do ambiente ligado" in saida and os.listdir(pasta) == [nome], saida)
 
 
 def caso_uma_vez(tmp):
@@ -415,5 +458,5 @@ def caso_avisos_na_retomada(tmp):
 if __name__ == "__main__":
     sys.exit(D.provar("ambiente-uma-vez", (
         caso_escrito_enquanto_grava, caso_uma_vez, caso_salvar_na_fila, caso_dois_comandos, caso_byte_a_byte, caso_lista_cresceu,
-        caso_link, caso_link_dos_dois_lados, caso_refeito_no_estado, caso_repositorio_dentro,
+        caso_link, caso_clonar_segura_a_vez, caso_link_dos_dois_lados, caso_refeito_no_estado, caso_repositorio_dentro,
         caso_avisos_na_retomada)))

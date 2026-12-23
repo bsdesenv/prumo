@@ -117,6 +117,17 @@ _OPCOES_DIFF = ("--no-color", "--no-ext-diff", "--no-textconv", "--no-renames",
                 "--src-prefix=a/", "--dst-prefix=b/")
 
 
+def endereco_colado(texto):
+    """O endereço como se cola de um site ou de uma conversa: sem as aspas e sem o `git clone` na frente."""
+    url = (texto or "").strip()
+    for _ in range(2):  # as aspas podem estar fora do comando ou só no endereço
+        if len(url) > 1 and url[0] == url[-1] and url[0] in "\"'":
+            url = url[1:-1].strip()
+        if url.startswith("git clone "):
+            url = url[len("git clone "):].strip()
+    return url
+
+
 def endereco_para_equipe(url):
     """O endereço do servidor como se passa a outra pessoa: sem usuário, senha nem token. Só o usuário git do
     ssh fica: é a conta de serviço do servidor, não de alguém, e sem ele o endereço não abre."""

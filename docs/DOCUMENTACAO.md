@@ -443,11 +443,15 @@ Para a equipe usar o mesmo ambiente:
 1. Dê a cada pessoa acesso ao repositório, no site do servidor.
 2. Mande a ela a mensagem abaixo (é só copiar):
 
-   O ambiente de IA do projeto está num repositório à parte.
-   Baixe o código do projeto, abra o terminal na pasta dele e rode:
+   O ambiente de IA do projeto está num repositório
+   à parte. Baixe o código do projeto, abra o terminal
+   na pasta dele e rode:
      npx @bsdesenv/prumo instalar
-   Escolha "Usar o ambiente da equipe" e cole este endereço:
+   Escolha "Usar o ambiente da equipe" e cole este
+   endereço:
      https://github.com/equipe/projeto-ambiente.git
+   Se este projeto já tem o prumo aí, rode antes:
+     npx @bsdesenv/prumo remover
 ```
 
 O endereço sai sem usuário, senha nem token; de um endereço ssh, fica só o usuário `git`. O `prumo ambiente estado` o repete numa linha. O Beto baixa o código do projeto, roda o instalar, escolhe os assistentes e, em "Como você quer instalar?", a terceira opção, "Usar o ambiente da equipe", que só aparece em projeto que ainda não tem o prumo:
@@ -458,7 +462,7 @@ O endereço sai sem usuário, senha nem token; de um endereço ssh, fica só o u
   │  Exemplo: https://github.com/equipe/projeto-ambiente.git
 ```
 
-O Enter traz o ambiente, pelo mesmo caminho do `ambiente clonar`. Antes da busca sai o aviso de que o git pode pedir usuário, senha ou a confirmação do servidor, e a pergunta dele aparece no terminal. Endereço que não responde, ou que não tem um ambiente do prumo, volta à pergunta, com o Esc para cancelar. Arquivo do projeto diferente do que chega encerra com a recusa do `clonar`, sem mexer em nada. Ambiente sem resposta sobre a trava de commit faz o instalador perguntar, e um assistente que o Beto marcou e o ambiente não tem sai numa linha, com o comando que o inclui. Com tudo pronto no repositório, o fim é:
+O Enter traz o ambiente, pelo mesmo caminho do `ambiente clonar`. Antes da busca sai o aviso de que o git pode pedir usuário, senha ou a confirmação do servidor, e a pergunta dele aparece no terminal. Endereço que não responde, ou que não tem um ambiente do prumo, volta à pergunta, com o Esc para cancelar. Endereço colado entre aspas ou com `git clone` na frente vale como o endereço. Acesso recusado pelo servidor ganha a explicação própria, com a chave de acesso (token) no lugar da senha do site. Arquivo do projeto diferente do que chega vira pergunta: guardar os seus em `~/.prumo/guardados/<projeto>-<data e hora>/` e usar os da equipe, ou cancelar, sem mudar nada. Se o arquivo está no git do código, o prumo não mexe nele e diz o que pedir a quem começou o projeto. Quem removeu o prumo e volta não perde nada: o repositório que sobrou em `~/.prumo/ambientes/` muda de nome, e a tela diz onde ficou e quantas mudanças não tinham sido enviadas. Quem instalou o prumo sozinho antes do convite roda o `remover` e depois o instalar; o próprio instalar lembra disso, no fim, enquanto o ambiente dele está fora dos commits e sem servidor. Sem seletor no terminal (`TERM=dumb`), o instalar mostra o `ambiente clonar <url>` antes da primeira pergunta. Ambiente sem resposta sobre a trava de commit faz o instalador perguntar, e um assistente que o Beto marcou e o ambiente não tem sai numa linha, com o comando que o inclui; se o ambiente não tem nenhum dos dele, o fim é esse passo, sem o "Pronto". Com tudo pronto no repositório, o fim é:
 
 ```equipe
   o  Pronto: o ambiente da equipe está neste projeto.
@@ -472,7 +476,7 @@ O comando tem sete subcomandos, rodados na raiz do projeto:
 | Comando | O que faz | Saídas |
 |---|---|---|
 | `prumo ambiente iniciar` | Cria o sobreposto, ou religa o que já existe, e faz o primeiro salvar. Idempotente | `0` feito; `1` o projeto não tem grupo à parte |
-| `prumo ambiente clonar <url>` | Traz o ambiente de um servidor para a raiz do projeto de outra máquina ou de outro dev. Recusa o que pisaria arquivo do projeto e desfaz o que criou | `0` feito; `1` recusado, com o motivo; `4` o servidor não respondeu |
+| `prumo ambiente clonar <url>` | Traz o ambiente de um servidor para a raiz do projeto de outra máquina ou de outro dev. Recusa o que pisaria arquivo do projeto, recusa o projeto que já tem um prumo próprio, guarda ao lado o repositório desligado que sobrou de antes e desfaz o que criou quando falha | `0` feito; `1` recusado, com o motivo; `4` o servidor não respondeu |
 | `prumo ambiente estado` | Mostra a ligação, o remoto, o que falta salvar ou enviar, os termos, os aceitos em vigor e os alertas, com o endereço para a equipe quando há servidor. Não busca nada | `0`, sempre |
 | `prumo ambiente salvar` | Commita o que está nos caminhos permitidos, com a ponte nos três trailers. Não envia | `0` feito ou nada novo; `1` sem ligação ou sem grupo à parte; `3` terminou o que tinha parado no meio, e há o que olhar antes |
 | `prumo ambiente enviar [--aceitar]` | Confere o host confirmado, busca o `main` do servidor, junta com o que está aqui quando os dois lados andaram, varre os commits que vão sair, avisa e manda o que já está salvo. No primeiro envio a um servidor vazio, mostra a mensagem pronta para a equipe. Se o servidor andar entre a busca e o envio, junta de novo, até três vezes | `0` enviado ou nada a enviar; `1` recusado, como o histórico do servidor refeito por fora; `3` não enviou: falta você terminar a junção, há arquivo sem salvar no caminho ou o servidor mudou nas três tentativas; `4` o servidor não respondeu |
@@ -1993,6 +1997,8 @@ continue a instalação do prumo
 ```
 
 Embaixo vem o rodapé, numa linha: o endereço do pacote, a licença e o autor.
+
+Com o servidor já ligado, o item do ambiente só aparece quando há o que enviar, com o título "Enviar ao servidor o que você mudou". Quando só a versão é anotada no `kit.json`, a primeira linha do fim diz isso e conta o arquivo, no lugar de "nada foi escrito".
 
 Sem servidor, `ambiente enviar` não envia nada: sai com `1` e diz o passo a passo para criar o repositório:
 

@@ -1,6 +1,6 @@
 """Separa as pendências do fim da instalação: o que é do agente (só contado) e o que é do dev (um passo por item).
 
-separar(pendencias, destinos, runtimes, npx, remoto) devolve (contagem, passos):
+separar(pendencias, destinos, runtimes, npx, envio) devolve (contagem, passos):
 
 - contagem: as tarefas do agente por tipo, com as chaves documentos, arquivos, modulos, memoria e resto;
 - passos: o que falta ao dev, na ordem: o commit, onde fica o ambiente, a trava de commit, os modelos,
@@ -140,7 +140,7 @@ def repartir(pendencias):
     return do_agente, do_dev
 
 
-def separar(pendencias, destinos, npx, remoto):
+def separar(pendencias, destinos, npx, envio):
     """Devolve (contagem do agente por tipo, passos do dev na ordem do módulo)."""
     contagem = {"documentos": 0, "arquivos": 0, "modulos": 0, "memoria": 0, "resto": 0}
     grupos = {nome: [] for nome in GRUPOS_DO_DEV}
@@ -151,4 +151,4 @@ def separar(pendencias, destinos, npx, remoto):
         else:
             _somar(grupos[do_dev[0]], do_dev[1])
     passos = [passo for nome in GRUPOS_DO_DEV for passo in grupos[nome]]
-    return contagem, passos + passos_ambiente.passos_do_ambiente(destinos, npx, remoto)
+    return contagem, passos + passos_ambiente.passos_do_ambiente(destinos, npx, envio)

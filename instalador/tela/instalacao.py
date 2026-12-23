@@ -362,10 +362,13 @@ def _soma(pares):
     return sum(n for _, n in pares)
 
 
-def arquivos_agrupados(acoes, proj, completo=False):
+def arquivos_agrupados(acoes, proj, completo=False, anota=False):
     """Os arquivos do plano por pasta de cima, com a contagem; completo, com cada um embaixo (a peça
-    que é pasta aparece uma vez, com quantos arquivos leva)."""
+    que é pasta aparece uma vez, com quantos arquivos leva). anota: o kit.json que já existe vai mudar para
+    guardar a versão, e entra na lista."""
     no_projeto, fora = destinos(acoes, proj)
+    if anota:
+        no_projeto.append((os.path.relpath(respostas.kit_json_path(proj), proj).replace(os.sep, "/"), 1))
     grupos = {}
     for d, n in no_projeto:
         cabeca = d.split("/", 1)[0] + ("/" if "/" in d else "")
