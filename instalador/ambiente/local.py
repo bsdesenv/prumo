@@ -29,8 +29,8 @@ SEM_ATALHO = ("o projeto não tem grupo à parte, então não há ambiente: esco
 SEM_LIGACAO = f"o ambiente ainda não foi iniciado: rode `{P.AMBIENTE} iniciar`."
 AVISO = ("Enviar para {host} leva o ambiente deste projeto para fora deste computador, com o histórico e o que\n"
          "estiver salvo. Antes de enviar, o prumo procura segredos e os termos da lista (nomes que não podem sair do\n"
-         "projeto). Se achar algo, recusa. Quem escolhe o servidor é você. A URL com credencial não é impressa: para\n"
-         "senha, use o gerenciador de credenciais do git.")
+         "projeto). Se achar algo, recusa. Quem escolhe o servidor é você. Se o endereço tiver senha ou token, eles\n"
+         "não aparecem na tela.")
 
 
 def _ambiente_limpo():

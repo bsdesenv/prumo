@@ -436,7 +436,7 @@ O atalho `aparte` põe os quatro grupos num repositório git à parte, o **sobre
 
 **Ligar o servidor.** O repositório à parte nasce sem remoto: nada sai da máquina até você escolher. Para mandá-lo a um servidor, crie lá um repositório vazio, com o nome que quiser, e rode `prumo ambiente remoto <url>` na raiz do projeto, num terminal. Na máquina, o remoto se chama sempre `ambiente` e o ramo é sempre `main`: os nomes são do kit, e o ramo `main` é o que aparece no servidor. A URL com usuário e senha embutidos é aceita. Quem chega depois, outro dev ou outra máquina, usa o instalar (abaixo); sem terminal, roda `prumo ambiente clonar <url>` na raiz do projeto.
 
-**O caminho da equipe.** A Ana começa o projeto, guarda o ambiente no repositório à parte e o envia. O primeiro envio que dá certo, num servidor vazio, termina com a mensagem pronta:
+**O caminho da equipe.** A Ana começa o projeto, guarda o ambiente no repositório à parte e o envia. O primeiro envio a um servidor vazio marca que falta chamar a equipe, e o primeiro envio com a instalação pronta termina com a mensagem, uma vez só:
 
 ```equipe
 Para a equipe usar o mesmo ambiente:
@@ -444,17 +444,18 @@ Para a equipe usar o mesmo ambiente:
 2. Mande a ela a mensagem abaixo (é só copiar):
 
    O ambiente de IA do projeto está num repositório
-   à parte. Baixe o código do projeto, abra o terminal
-   na pasta dele e rode:
+   à parte. Baixe o código do projeto e abra o
+   terminal na pasta dele.
+   Se este projeto já tem o prumo aí, rode antes:
+     npx @bsdesenv/prumo remover
+   Depois rode:
      npx @bsdesenv/prumo instalar
    Escolha "Usar o ambiente da equipe" e cole este
    endereço:
      https://github.com/equipe/projeto-ambiente.git
-   Se este projeto já tem o prumo aí, rode antes:
-     npx @bsdesenv/prumo remover
 ```
 
-O endereço sai sem usuário, senha nem token; de um endereço ssh, fica só o usuário `git`. O `prumo ambiente estado` o repete numa linha. O Beto baixa o código do projeto, roda o instalar, escolhe os assistentes e, em "Como você quer instalar?", a terceira opção, "Usar o ambiente da equipe", que só aparece em projeto que ainda não tem o prumo:
+Enquanto o segundo passo da instalação não termina, o `enviar` manda o que há e, no lugar da mensagem, diz que ela aparece no próximo envio. Se algum arquivo do ambiente ainda está no git do código, a lista e o `git rm --cached` saem antes da mensagem: tire, faça o commit e envie o código antes de chamar a equipe. O endereço sai sem usuário, senha nem token; de um endereço ssh, fica só o usuário `git`. O `prumo ambiente estado` o repete numa linha. O Beto baixa o código do projeto, roda o instalar, escolhe os assistentes e, em "Como você quer instalar?", a terceira opção, "Usar o ambiente da equipe", que só aparece em projeto que ainda não tem o prumo:
 
 ```equipe
   ◆  Qual é o endereço do ambiente da equipe?
@@ -462,7 +463,7 @@ O endereço sai sem usuário, senha nem token; de um endereço ssh, fica só o u
   │  Exemplo: https://github.com/equipe/projeto-ambiente.git
 ```
 
-O Enter traz o ambiente, pelo mesmo caminho do `ambiente clonar`. Antes da busca sai o aviso de que o git pode pedir usuário, senha ou a confirmação do servidor, e a pergunta dele aparece no terminal. Endereço que não responde, ou que não tem um ambiente do prumo, volta à pergunta, com o Esc para cancelar. Endereço colado entre aspas ou com `git clone` na frente vale como o endereço. Acesso recusado pelo servidor ganha a explicação própria, com a chave de acesso (token) no lugar da senha do site. Arquivo do projeto diferente do que chega vira pergunta: guardar os seus em `~/.prumo/guardados/<projeto>-<data e hora>/` e usar os da equipe, ou cancelar, sem mudar nada. Se o arquivo está no git do código, o prumo não mexe nele e diz o que pedir a quem começou o projeto. Quem removeu o prumo e volta não perde nada: o repositório que sobrou em `~/.prumo/ambientes/` muda de nome, e a tela diz onde ficou e quantas mudanças não tinham sido enviadas. Quem instalou o prumo sozinho antes do convite roda o `remover` e depois o instalar; o próprio instalar lembra disso, no fim, enquanto o ambiente dele está fora dos commits e sem servidor. Sem seletor no terminal (`TERM=dumb`), o instalar mostra o `ambiente clonar <url>` antes da primeira pergunta. Ambiente sem resposta sobre a trava de commit faz o instalador perguntar, e um assistente que o Beto marcou e o ambiente não tem sai numa linha, com o comando que o inclui; se o ambiente não tem nenhum dos dele, o fim é esse passo, sem o "Pronto". Com tudo pronto no repositório, o fim é:
+O Enter traz o ambiente, pelo mesmo caminho do `ambiente clonar`. Antes da busca sai o aviso de que o git pode pedir usuário, senha ou a confirmação do servidor, e a pergunta dele aparece no terminal. Endereço que não responde, ou que não tem um ambiente do prumo, volta à pergunta, com o Esc para cancelar. Endereço colado entre aspas ou com `git clone` na frente vale como o endereço. Acesso recusado pelo servidor ganha a explicação própria: num endereço https, a chave de acesso (token) no lugar da senha do site; na chave ssh recusada, cadastrá-la no site ou pedir o endereço https. Arquivo das pastas do ambiente que aqui é diferente do que chega, ou que só existe aqui (um plano seu, por exemplo), vira pergunta: guardar os seus em `~/.prumo/guardados/<projeto>-<data e hora>/` e usar os da equipe, ou cancelar, sem mudar nada. Nada seu vai à equipe sem você saber: para levar algum, copie-o de volta. Se não der para guardar, o prumo diz o arquivo, e os seus ficam no lugar. Arquivo do ambiente que está no git do código, e pasta do ambiente que aqui é um link, recusam antes de qualquer mudança: a tela manda atualizar o código (`git pull`) e, se o arquivo continuar no git, tirá-lo com `git rm --cached`, fazer o commit e rodar o instalar de novo. Quem removeu o prumo e volta não perde nada: o repositório que sobrou em `~/.prumo/ambientes/` muda de nome, e a tela diz onde ficou e quantas mudanças não tinham sido enviadas. Quem instalou o prumo sozinho antes do convite roda o `remover` e depois o instalar; o próprio instalar lembra disso, no fim, quando o projeto está em dia e sem servidor, e avisa que o `remover` guarda uma cópia. Sem seletor no terminal (`TERM=dumb`), o instalar mostra o `ambiente clonar <url>` antes da primeira pergunta. Ambiente sem resposta sobre a trava de commit faz o instalador perguntar, e um assistente que o Beto marcou e o ambiente não tem sai numa linha, com o comando que o inclui; se o ambiente não tem nenhum dos dele, o fim é esse passo, sem o "Pronto". Com tudo pronto no repositório, o fim é:
 
 ```equipe
   o  Pronto: o ambiente da equipe está neste projeto.
@@ -476,7 +477,7 @@ O comando tem sete subcomandos, rodados na raiz do projeto:
 | Comando | O que faz | Saídas |
 |---|---|---|
 | `prumo ambiente iniciar` | Cria o sobreposto, ou religa o que já existe, e faz o primeiro salvar. Idempotente | `0` feito; `1` o projeto não tem grupo à parte |
-| `prumo ambiente clonar <url>` | Traz o ambiente de um servidor para a raiz do projeto de outra máquina ou de outro dev. Recusa o que pisaria arquivo do projeto, recusa o projeto que já tem um prumo próprio, guarda ao lado o repositório desligado que sobrou de antes e desfaz o que criou quando falha | `0` feito; `1` recusado, com o motivo; `4` o servidor não respondeu |
+| `prumo ambiente clonar <url>` | Traz o ambiente de um servidor para a raiz do projeto de outra máquina ou de outro dev. Recusa o que pisaria arquivo do projeto, o arquivo do ambiente que está no git do código e a pasta do ambiente que é um link, avisa o que só existe aqui e vai à equipe no próximo salvar, recusa o projeto que já tem um prumo próprio, guarda ao lado o repositório desligado que sobrou de antes e desfaz o que criou quando falha | `0` feito; `1` recusado, com o motivo; `4` o servidor não respondeu |
 | `prumo ambiente estado` | Mostra a ligação, o remoto, o que falta salvar ou enviar, os termos, os aceitos em vigor e os alertas, com o endereço para a equipe quando há servidor. Não busca nada | `0`, sempre |
 | `prumo ambiente salvar` | Commita o que está nos caminhos permitidos, com a ponte nos três trailers. Não envia | `0` feito ou nada novo; `1` sem ligação ou sem grupo à parte; `3` terminou o que tinha parado no meio, e há o que olhar antes |
 | `prumo ambiente enviar [--aceitar]` | Confere o host confirmado, busca o `main` do servidor, junta com o que está aqui quando os dois lados andaram, varre os commits que vão sair, avisa e manda o que já está salvo. No primeiro envio a um servidor vazio, mostra a mensagem pronta para a equipe. Se o servidor andar entre a busca e o envio, junta de novo, até três vezes | `0` enviado ou nada a enviar; `1` recusado, como o histórico do servidor refeito por fora; `3` não enviou: falta você terminar a junção, há arquivo sem salvar no caminho ou o servidor mudou nas três tentativas; `4` o servidor não respondeu |
@@ -486,7 +487,7 @@ O comando tem sete subcomandos, rodados na raiz do projeto:
 
 Os códigos de saída: `0` feito, ou nada a fazer; `1` recusado, com o motivo; `2` uso inválido; `3` falta um passo seu, porque o outro lado andou; `4` o servidor não respondeu, e o `estado` sai sempre com `0`: o que falta é alerta.
 
-**O aviso de saída de dado.** O `remoto` mostra o aviso antes de pedir a confirmação: enviar o ambiente a um servidor leva a ele os commits do sobreposto, com a ponte e o que estiver salvo. Quem escolhe o servidor é você. Cada `enviar` repete o aviso com o host, a quantidade de commits, os arquivos (até 20, depois "e mais N"), os achados que você já aceitou e quantos arquivos ficaram sem salvar. É aviso, não pergunta. A URL com credencial não é impressa: para senha, use o gerenciador de credenciais do git. O envio só vai ao host que você confirmou com `prumo ambiente remoto <url>`, e um `git remote add` pelo git cru não basta para enviar.
+**O aviso de saída de dado.** O `remoto` mostra o aviso antes de pedir a confirmação: enviar o ambiente a um servidor leva a ele os commits do sobreposto, com a ponte e o que estiver salvo. Quem escolhe o servidor é você. Cada `enviar` repete o aviso com o host, a quantidade de commits, os arquivos (até 20, depois "e mais N"), os achados que você já aceitou e quantos arquivos ficaram sem salvar. É aviso, não pergunta. Se o endereço tiver senha ou token, eles não aparecem na tela; para senha, use o gerenciador de credenciais do git. O envio só vai ao host que você confirmou com `prumo ambiente remoto <url>`, e um `git remote add` pelo git cru não basta para enviar.
 
 **Dois devs no mesmo ambiente.** Cada um salva e envia, como faria se o ambiente estivesse no repositório do projeto. O que só um mudou entra sozinho, e o mesmo arquivo mudado em trechos diferentes também: a junção é a do próprio git, num commit de dois pais, sem reescrever o histórico nem forçar o envio. Quando os dois mudaram o mesmo trecho de um texto para gente (`.md` ou `.txt` que não seja agente, comando, skill, gancho nem fixture), o arquivo fica com as duas versões marcadas como "a sua versão" e "a versão do servidor". Deixe o que vale, apague as marcas (o assistente faz isso, se você pedir), rode `prumo ambiente salvar` e depois `prumo ambiente enviar`. Enquanto há marca, o `salvar` recusa e diz a linha, o `enviar` e o `receber` dizem o que falta, e o `estado` mostra o alerta. Se um apagou o arquivo e o outro mudou, fica a versão mudada. Renomear conta como apagar um arquivo e criar outro: se um renomeou e o outro mudou, ficam os dois. O que um programa lê (`settings.json`, `kit.json`, `opencode.json`, ganchos, scripts, agentes, comandos, skills) e o que não é texto nunca leva marca: fica a sua versão, inteira, e a do servidor é copiada para `prumo/do-servidor` na pasta do repositório do ambiente, no caminho que a mensagem diz. A junção também espera o `salvar`: se quiser algo da versão do servidor, traga para o arquivo antes. O `estado` lista esses arquivos.
 
@@ -1825,7 +1826,8 @@ prumo --help | --version
   resumo diz o que muda, com os números do diagnóstico do `atualizar`: "vai atualizar N arquivos do
   kit, criar N e apagar N que saíram, da vA para a vB", o que a pessoa editou fica como está, e o que
   espera por estar no grupo de um arquivo editado. A pergunta é "Atualizar agora?" e o fim diz
-  "Atualizado". Sem nada a gravar, a tela diz que o prumo já está em dia e não pergunta; quem reabriu
+  "Atualizado"; "Ver os arquivos" lista o que o resumo conta, separado em atualizar, criar, apagar e
+  anotar a versão, com os mesmos números. Sem nada a gravar, a tela diz que o prumo já está em dia e não pergunta; quem reabriu
   as escolhas (`--reconfigurar` ou "Voltar e corrigir") lê "Nada mudou. Concluir?", com Concluir,
   Voltar e corrigir e Cancelar. Nesse projeto, "Voltar e
   corrigir" reabre todas as escolhas, também as gravadas.
@@ -1908,7 +1910,7 @@ por causa da máquina.
 No terminal, o resumo diz em português o que vai acontecer, com os nomes das perguntas, e quantos
 arquivos vão ser escritos no projeto e na memória do agente; "Instalar agora?" oferece instalar, ver
 os arquivos agrupados por pasta, voltar e corrigir, ou cancelar. O fim tem três blocos quando o
-instalador não pergunta se abre o assistente (abaixo), nesta ordem: uma linha do que foi feito; "Falta você", com só os passos do dev, cada um com uma frase e o comando que o responde; e a frase para o agente. Os passos do agente não entram nessa lista: o fim conta as tarefas dele por tipo (os documentos que ele escreve, os arquivos que preenche, os módulos que decide, a memória que anota) e diz, em duas linhas, onde fica a lista inteira: o rótulo e, embaixo, o comando. Os passos do ambiente à parte (criar o repositório, ligar o servidor e enviar) entram no "Falta você" com as suas letras. Sem passo do dev, o bloco diz "Não falta nada para você: o resto é do agente." O rodapé fecha o fim, numa linha cinza, igual nos dois modos. O erro conhecido mostra, no próprio
+instalador não pergunta se abre o assistente (abaixo), nesta ordem: uma linha do que foi feito; "Falta você", com só os passos do dev, cada um com uma frase e o comando que o responde; e a frase para o agente. Com tarefa do assistente por fazer (a memória não conta), o item do servidor começa por "Depois de terminar com o assistente:". Os passos do agente não entram nessa lista: o fim conta as tarefas dele por tipo (os documentos que ele escreve, os arquivos que preenche, os módulos que decide, a memória que anota) e diz, em duas linhas, onde fica a lista inteira: o rótulo e, embaixo, o comando. Os passos do ambiente à parte (criar o repositório, ligar o servidor e enviar) entram no "Falta você" com as suas letras. Sem passo do dev, o bloco diz "Não falta nada para você: o resto é do agente." O rodapé fecha o fim, numa linha cinza, igual nos dois modos. O erro conhecido mostra, no próprio
 erro, o caso do catálogo de problemas (a causa e os passos, com os comandos no amarelo); em pipe, a
 mensagem e a linha `roteiro:`.
 
@@ -1963,8 +1965,8 @@ Falta você
      npx @bsdesenv/prumo@1.6.2 instalar --trava sim
 2. Escolher os modelos que ficaram sem resposta (Claude Code).
      npx @bsdesenv/prumo@1.6.2 instalar
-3. Levar o ambiente a um servidor (opcional: sem isto ele fica só neste
-   computador, com histórico)
+3. Depois de terminar com o assistente: levar o ambiente a um servidor
+   (opcional: sem isto ele fica só neste computador, com histórico)
      a) Crie um repositório novo, privado e vazio (sem README, sem
         .gitignore e sem licença).
         Copie o endereço dele, que termina em .git, como

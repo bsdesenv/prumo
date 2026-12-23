@@ -77,6 +77,13 @@ def na_pasta_do_projeto(fn):
         os.chdir(antes)
 
 
+class _QualquerFuncao:
+    """Igual a toda função: o enviar recebe a conta de "o assistente ainda tem o que fazer"."""
+
+    def __eq__(self, outro):
+        return callable(outro)
+
+
 def caso_despacho():
     esperado = [
         (["iniciar"], "iniciar", (PROJ,), {}),
@@ -84,8 +91,8 @@ def caso_despacho():
         (["estado"], "estado", (PROJ,), {}),
         (["remoto", URL], "remoto", (PROJ, URL), {}),
         (["clonar", URL], "clonar", (PROJ, URL), {}),
-        (["enviar"], "enviar", (PROJ,), {"aceitar": False}),
-        (["enviar", "--aceitar"], "enviar", (PROJ,), {"aceitar": True}),
+        (["enviar"], "enviar", (PROJ,), {"aceitar": False, "por_terminar": _QualquerFuncao()}),
+        (["enviar", "--aceitar"], "enviar", (PROJ,), {"aceitar": True, "por_terminar": _QualquerFuncao()}),
         (["receber"], "receber", (PROJ,), {}),
     ]
     with dublados():

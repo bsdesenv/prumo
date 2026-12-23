@@ -71,9 +71,9 @@ TIPOS = {
     "onde": (r"Escolher onde fica o ambiente de IA", [PREF_INSTALAR]),
     "trava": (r"Ligar a trava de commit, que barra", [PREF_INSTALAR + r" --trava sim"]),
     "modelos": (r"Escolher os modelos que ficaram sem resposta \(([^)]+)\)", [PREF_INSTALAR]),
-    "ambiente": (r"Levar o ambiente a um servidor",
+    "ambiente": (r"(?:Depois de terminar com o assistente: l|L)evar o ambiente a um servidor",
                  [PREF_AMBIENTE + r" remoto <URL>", PREF_AMBIENTE + r" enviar", PREF_INSTALAR]),
-    "servidor": (r"Enviar ao servidor o que você mudou", [PREF_AMBIENTE + r" enviar"]),
+    "servidor": (r"(?:Depois de terminar com o assistente: e|E)nviar ao servidor o que você mudou", [PREF_AMBIENTE + r" enviar"]),
     "recomendado": (r"Para responder tudo com o padrão, rode de novo com --recomendado:",
                     [PREF_INSTALAR + r" --recomendado"]),
 }

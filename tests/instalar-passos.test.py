@@ -250,7 +250,10 @@ conferir("a ordem: commit, onde fica o ambiente, trava, modelos, ambiente à par
          [p["comando"] for p in passos[:4]] == [
              'git add .gitignore && git commit -m "chore: ignora material de IA"', NPX + " instalar",
              NPX + " instalar --trava sim", NPX + " instalar"]
-         and passos[4]["titulo"].startswith("Levar o ambiente a um servidor") and len(passos) == 5)
+         and passos[4]["titulo"].startswith("Depois de terminar com o assistente: levar o ambiente a um servidor") and len(passos) == 5)
+conferir("sem nada por fazer no assistente (só a memória), o título do ambiente não fala dele",
+         separar([p for p in todas if p not in DO_AGENTE], APARTE)[1][-1]["titulo"].startswith(
+             "Levar o ambiente a um servidor"))
 conferir("a ordem não depende da ordem das pendências",
          separar(list(reversed(todas)), APARTE)[1] == passos)
 conferir("a contagem do agente sai junto dos passos", contagem["documentos"] == 1 and contagem["resto"] == 3)

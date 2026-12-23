@@ -25,8 +25,8 @@ AJUDA = ["É o endereço que quem começou o projeto mandou.",
 RODAPE = "cole e dê enter · esc cancelar · ← voltar"
 VAZIO = "Cole o endereço, ou aperte Esc para cancelar."
 BUSCANDO = "Buscando o ambiente da equipe..."
+ESPERA_DA_CHAVE = "No GitHub e no GitLab, a senha que ele pede é uma chave de acesso (token), não a do site."
 ESPERA = ("Se o git pedir usuário ou senha, responda aqui mesmo, ou na janela que abrir.",
-          "No GitHub e no GitLab, a senha que ele pede é uma chave de acesso (token), não a do site.",
           "Se aparecer uma pergunta em inglês com yes/no, ela quer saber se você confia no servidor: escreva yes.",
           "Pode demorar um pouco. Para desistir, aperte Ctrl+C.")
 NAO_TROUXE = "Não consegui trazer o ambiente desse endereço."
@@ -40,10 +40,12 @@ SEM_ACESSO = ("O servidor não aceitou o seu acesso.",
               "Confira se quem criou o repositório já liberou o seu usuário.",
               "No GitHub e no GitLab, a senha do site não serve aqui: use uma chave de acesso (token), criada nas "
               "configurações da sua conta.")
+SEM_CHAVE = ("Este endereço usa uma chave ssh.",
+             "Cadastre a sua no site do servidor, ou peça o endereço que começa com https.")
 SINAIS_DE_ACESSO = ("authentication failed", "permission denied", "could not read username", "could not read password",
                     "password authentication", "invalid username or password", "access denied",
                     "terminal prompts disabled", "returned error: 401", "returned error: 403")
-DIFEREM = "Estes arquivos daqui são diferentes dos da equipe:"
+DIFEREM = "Estes arquivos daqui são diferentes dos da equipe, ou só existem aqui:"
 ESCOLHAS_DOS_MEUS = [{"valor": "guardar", "rotulo": "Guardar os meus e usar os da equipe",
                       "dica": "os seus vão para uma pasta fora do projeto"},
                      {"valor": "cancelar", "rotulo": "Cancelar", "dica": "nada muda"}]
@@ -144,10 +146,14 @@ def _perguntar_dos_meus(entrada, saida):
     return perguntar
 
 
+def _por_https(url):
+    return url.lower().startswith(("http://", "https://"))
+
+
 def _trazer(proj, url, guardar):
     """O clonar, com o aviso antes. Devolve (código, o que ele disse, a recusa dele)."""
     print(ui.trilho(ui.acento("◒") + " " + BUSCANDO))
-    for frase in ESPERA:
+    for frase in (ESPERA[0], *((ESPERA_DA_CHAVE,) if _por_https(url) else ()), *ESPERA[1:]):
         _frase(frase, "  ", ui.fraco)
     disse, recusa = io.StringIO(), io.StringIO()
     print(end="", flush=True)
@@ -162,8 +168,10 @@ def _recusar(codigo, recusa, url):
         frases = OUTRO_PROJETO
     elif codigo == C.SAIDA_RECUSADO and K.NAO_E_AMBIENTE in recusa:
         frases = NAO_E_AMBIENTE
+    elif codigo == C.SAIDA_SERVIDOR_FORA and "permission denied (publickey" in recusa.lower():
+        frases = SEM_CHAVE
     elif codigo == C.SAIDA_SERVIDOR_FORA and any(sinal in recusa.lower() for sinal in SINAIS_DE_ACESSO):
-        frases = SEM_ACESSO
+        frases = SEM_ACESSO if _por_https(url) else SEM_ACESSO[:2]  # a chave de acesso é do endereço https
     elif codigo in (C.SAIDA_SERVIDOR_FORA, C.SAIDA_USO):
         frases = (NAO_TROUXE, CONFIRA)
     else:  # a recusa do clonar, como ele a dá: a lista de arquivos fica com uma linha por arquivo
@@ -172,8 +180,9 @@ def _recusar(codigo, recusa, url):
                 print(ui.trilho(linha))
             else:
                 _frase(linha[:1].upper() + linha[1:], errado if n == 0 else "  ")
-        _frase(NADA_MUDOU)
-        _comando(problemas.NPX + " instalar")
+        if K.NO_GIT not in recusa:  # essa já diz o que fazer e como rodar de novo
+            _frase(NADA_MUDOU)
+            _comando(problemas.NPX + " instalar")
         return False
     _frase(frases[0], errado)
     for frase in frases[1:]:
@@ -258,12 +267,12 @@ def _fechar(kit, proj, runtimes, conferir):
     resultado = {"feito": [], "equipe": True}
     if da_equipe and runtimes and not set(runtimes) & set(da_equipe):  # nenhum dos dele: não há o que abrir já
         contagem, _ = passos.separar(pendencias, destinos, problemas.NPX, envio)
-        _sem_o_meu(kit, resultado, runtimes, da_equipe, sum(contagem.values()) - contagem["memoria"])
+        _sem_o_meu(kit, resultado, runtimes, da_equipe, passos.por_terminar(contagem))
         return
     _incluir(runtimes, da_equipe)
     contagem, lista = passos.separar(pendencias, destinos, problemas.NPX, envio)
     print(ui.trilho())
-    if sum(contagem.values()) - contagem["memoria"]:
+    if passos.por_terminar(contagem):
         _frase(COMBINE, ui.aviso("!") + " ")
         abrir.encerrar(resultado, pendencias, kit, usa, 0.0, destinos, envio, proj, sem_servidor)
         return

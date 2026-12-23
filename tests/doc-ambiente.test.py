@@ -129,7 +129,7 @@ DOC_F2 = [
     ("o código de saída 4", "`4` o servidor não respondeu"),
     ("o estado sai sempre 0", "o `estado` sai sempre com `0`"),
     ("o aviso de saída de dado", "O aviso de saída de dado"),
-    ("a URL com credencial não é impressa", "A URL com credencial não é impressa"),
+    ("a URL com credencial não é impressa", "Se o endereço tiver senha ou token, eles não aparecem na tela"),
     ("a varredura confere cada commit que vai sair", "confere cada commit que vai sair"),
     ("o valor do achado mascarado", "só os 4 primeiros caracteres"),
     ("onde mora a lista de termos", "fica em `$HOME/.prumo/ambientes/<nome>.git/prumo/termos`, um termo por linha"),

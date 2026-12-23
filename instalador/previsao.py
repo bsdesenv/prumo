@@ -20,7 +20,7 @@ FICA = ("editada", "sobra")
 
 def prever(kit, proj, acoes, destinos_escolhidos):
     """{"de", "para": as versões; "mudam", "novos", "saem", "esperam", "ficam": quantos arquivos do kit;
-    "anota": a versão será anotada no kit.json;
+    "arquivos": os caminhos de mudam, novos e saem; "anota": a versão será anotada no kit.json;
     "atualiza": é atualização; "escreve": a instalação gravaria algo}. None quando o diagnóstico não roda."""
     gravado = respostas.ler_kit_json(proj)
     novo = gravado
@@ -37,8 +37,9 @@ def prever(kit, proj, acoes, destinos_escolhidos):
         por.setdefault(estado, set()).add(p["caminho"])
     novos = por.get("falta", set()) | {nome(proj, os.path.join(proj, a["destino"])) for a in acoes
                                        if a["tipo"] == "copia" and acoes_mod.escreveria(a, proj)}
-    conta = {"mudam": sum(len(por.get(e, ())) for e in MUDA), "novos": len(novos),
-             "saem": len(por.get("aposentada", ())), "esperam": len(por.get("espera", ())),
+    arquivos = {"mudam": sorted(set().union(*(por.get(e, set()) for e in MUDA))), "novos": sorted(novos),
+                "saem": sorted(por.get("aposentada", ()))}  # os mesmos das contas: a lista nunca diverge delas
+    conta = {**{chave: len(lista) for chave, lista in arquivos.items()}, "esperam": len(por.get("espera", ())),
              "ficam": sum(len(por.get(e, ())) for e in FICA)}
     de, para = gravado.get("versao") or "", versao.do_kit(kit)
     # a versão só é anotada quando nenhuma peça fica para trás
@@ -49,4 +50,4 @@ def prever(kit, proj, acoes, destinos_escolhidos):
                    or any(acoes_mod.escreveria(a, proj) for a in acoes if a["tipo"] not in ("atualizar", "copia"))
                    or (acoes_mod.aparte_pedido(None, destinos_escolhidos) and not sobreposto.ligado(proj)))
     atualiza = bool(conta["mudam"] or conta["saem"] or (de and de != para and escreve))
-    return dict(conta, de=de, para=para, anota=anota, atualiza=atualiza, escreve=escreve)
+    return dict(conta, arquivos=arquivos, de=de, para=para, anota=anota, atualiza=atualiza, escreve=escreve)
