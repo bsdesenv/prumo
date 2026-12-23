@@ -21,7 +21,7 @@ CHEGAM = [".claude/skills/spec/SKILL.md", ".claude/skills/spec-analyze/SKILL.md"
           ".claude/medir-consumo.py", ".claude/medir-consumo.test.py", ".claude/tabela_precos.py"]
 SO_DO_CLAUDE = [".claude/statusline.py", ".claude/medir-mcp.py", ".claude/hooks/aviso-consumo.py",
                 ".claude/agents", ".claude/settings.local.json", ".mcp.json"]
-TEXTO = "mede quanto a IA gastou e onde cortar, quando você pedir"
+TEXTO = "mede o gasto quando você pedir e avisa o que encarece a conversa"
 
 passou = falhou = 0
 
@@ -89,14 +89,14 @@ git(kit, "add", "-A")
 git(kit, "commit", "-q", "--allow-empty", "-m", "kit de antes: as peças só no Claude Code")
 
 
-def instalar(nome):
+def instalar(nome, *extra):
     proj = os.path.join(T, nome)
     escrever(os.path.join(proj, "a.txt"), "x\n")
     git(proj, "init", "-q")
     git(proj, "add", "-A")
     git(proj, "commit", "-q", "-m", "projeto")
     cod, saida = rodar(proj, sys.executable, os.path.join(kit, "instalar.py"), "--projeto", proj,
-                       "--recomendado", "--runtimes", "opencode", "--sem-perguntas")
+                       "--recomendado", "--runtimes", "opencode", "--sem-perguntas", *extra)
     conferir(nome + ": o instalar só para o OpenCode sai 0", cod == 0, saida)
     return proj, saida
 
@@ -213,6 +213,15 @@ conferir("mutação: sem o critério, o projeto só com OpenCode volta a ver o p
          medidor.count(criterio) == 1 and inteiro(medir(sem_banco, "medir-mutante.py")[1]))
 
 
+# ---- a frase do custo fala em aviso porque o aviso-cache.js chega com o extra
+ligado, _ = instalar("custo-ligado")
+desligado, _ = instalar("custo-desligado", "--opcional", "custo=nao")
+conferir("só OpenCode, custo ligado: o aviso-cache.js chega com o extra",
+         os.path.isfile(os.path.join(ligado, ".opencode", "plugins", "aviso-cache.js")))
+conferir("só OpenCode, custo=nao: o aviso-cache.js não chega",
+         not os.path.exists(os.path.join(desligado, ".opencode", "plugins", "aviso-cache.js")))
+
+
 # ---- o extra oferecido
 def extras(runtimes, liga):
     """Os itens perguntados e o resultado, respondendo os extras com `liga`."""
@@ -236,7 +245,7 @@ mods, r, vazio = extras(["opencode"], ["custo"])
 conferir("só OpenCode: o custo é oferecido e o rodapé não", mods["opcoes"] == ["custo", "release"], mods["opcoes"])
 conferir("só OpenCode: a descrição do custo diz que é a pedido", mods["dicas"]["custo"] == TEXTO, mods["dicas"])
 texto = cartao(mods)
-conferir("só OpenCode: o cartão do recomendado diz o mesmo", "custo: " + TEXTO in texto and "mostra" not in texto, texto)
+conferir("só OpenCode: o cartão do recomendado diz o mesmo", "custo: " + TEXTO in " ".join(texto.split()) and "mostra" not in texto, texto)
 tela = "\n".join(resumo_tela(r, [], vazio, {}, None))
 conferir("só OpenCode: o Resumo traz o custo nos extras", re.search(r"extras +custo", tela), tela)
 conferir("só OpenCode: o rodapé segue o custo ligado", r["valor"]["opcionais.rodape"] is True)

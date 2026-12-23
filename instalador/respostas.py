@@ -180,7 +180,10 @@ def detectados(proj, manifesto=None):
 
 
 def descricao_do_extra(cfg, runtimes):
-    """A frase do extra para os assistentes escolhidos: sem o Claude Code não há aviso nem rodapé."""
+    """A frase do extra para os assistentes escolhidos.
+
+    Sem o Claude Code não há rodapé, e o aviso que sobra é o do OpenCode (o aviso-cache): por isso a frase é outra.
+    """
     sem_claude = bool(runtimes) and "claude" not in runtimes
     return (sem_claude and cfg.get("descricao_sem_claude")) or cfg.get("descricao", "")
 
