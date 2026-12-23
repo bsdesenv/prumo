@@ -85,7 +85,7 @@ Verificação:
 2. `grep -qF 'await Promise.all(Array.from(' pecas/opencode/plugins/safety-net.test.mjs && node pecas/opencode/plugins/safety-net.test.mjs | grep -qF '680 passaram, 0 falharam'`
 3. `grep -qF 'if [ "$julgados" -ne "$TOTAL" ]' pecas/claude/hooks/safety-net.test.sh && grep -qF 'if (passou + falhou !== linhas.length)' pecas/opencode/plugins/safety-net.test.mjs`
 4. `grep -qF 'conferir "interrompida no meio, nenhuma parte fica viva" 0' tests/safety-net-sobras.test.sh && sh tests/safety-net-sobras.test.sh`
-5. `grep -qF 'for f in safety-net.sh safety-net.test.sh safety-net.fixtures.txt; do' tests/safety-net-sobras.test.sh`
+5. `grep -qF 'for f in safety-net.sh safety-net.test.sh safety-net.fixtures.txt; do' tests/safety-net-sobras.test.sh && [ "$(grep -cF 'safety-net.fixtures.txt' tests/safety-net-sobras.test.sh)" -eq 2 ]`
 6. `grep -qF 'conferir "caso escrito fora das partes derruba a rodada" parou' tests/safety-net-sobras.test.sh && grep -qF 'conferir "interrompida com partes já terminadas, nada fica na raiz" 0' tests/safety-net-sobras.test.sh`
 
 #### AC-2803 — Os testes de uma tarefa rodam juntos
@@ -195,7 +195,7 @@ justificativa: 3 tarefas numa etapa só, sem arquivo em comum; o CHANGELOG das t
 
 ## Rollback
 
-Reverter os commits do 221226-2 que mexem em código, do mais novo para o mais antigo: as correções vêm depois das tarefas que corrigem, e o parágrafo do `sh testar.sh <testes>` na DOCUMENTACAO.md veio no commit da T-2800. Nada fica no projeto instalado além de testes, medidor e texto de skill, que a atualização seguinte repõe.
+Reverter os commits do 221226-2 que mexem fora de `docs/plans/`, do mais novo para o mais antigo: as correções vêm depois das tarefas que corrigem, e o parágrafo do `sh testar.sh <testes>` na DOCUMENTACAO.md veio no commit da T-2800. Nada fica no projeto instalado além de testes, medidor e texto de skill, que a atualização seguinte repõe.
 
 ## Fecho
 
@@ -213,7 +213,7 @@ Reverter os commits do 221226-2 que mexem em código, do mais novo para o mais a
 - As três tarefas (23/12/2026) vieram do ramo `ensaio/221226-2`, um commit por tarefa: T-2804 (fbdee21), T-2803 (7b93447) e T-2800 (6bb7ab4). O código ficou igual ao do ramo. Nenhuma linha de caso saiu dos testes: mudaram a criação das pastas temporárias, a limpeza delas e o texto do medidor que a D3 troca.
 - A trava recebe o mesmo nos dois testes: 1227 chamadas em cada um, com a mesma entrada, o mesmo ambiente, a mesma pasta e a mesma resposta, comparadas uma a uma.
 - Correção depois da aprovação, na T-2804, pelo achado da `## Conferência`: 6820d23. O `set -e` que o juiz sugeriu, sozinho, cortaria a limpeza de uma rodada interrompida com parte já terminada (provado: sobram 3 pastas na raiz). Entrou com o `set +e` na limpeza e um teste para cada um, que reprova sem a correção.
-- Correções pelo segundo juiz: e608a0a, na T-2803 (teste repetido na lista roda uma vez só, e um teste cobra a lista de termos no portão; cada um reprova sem a correção), ba5cd24, na T-2800 (uma sobra no teste do medidor), e dd3e9ce, na T-2800 (os textos do ajuste por agente).
+- Correções pelo segundo juiz: e608a0a, na T-2803 (teste repetido na lista roda uma vez só, e um teste cobra a lista de termos no portão; cada um reprova sem a correção), ba5cd24, na T-2800 (uma sobra no teste do medidor), e dd3e9ce, na T-2800 (os textos do ajuste por agente). Na releitura dele, mais um, na T-2800: a tabela da atualização à mão também cita o `condutor`, que faltava nela, e o ajuste nos juízes.
 - Os nomes que a skill `consumo` ensina, `experimental:` com `cacheTtl`, `promptCacheTtl` e `subagentPromptCacheTtl`, e a ordem entre eles foram conferidos na documentação do Claude Code em 23/12/2026. O ajuste por agente existe da 2.1.248 em diante.
 - Tempo do portão, na mesma sessão, com a carga abaixo de 10 no começo: 440 s e 490 s no `cceeed7`; 279 s, 352 s, 275 s e 324 s com o plano, as duas últimas no d5f23df, com `testar: 161 harnesses verdes`. O teste da trava levou 427 s e 479 s antes, e de 117 s a 198 s depois.
 
@@ -227,7 +227,7 @@ O dono pediu juízes três vezes em 22/12/2026. Todos Sonnet, porque quem escrev
 
 - 4ª rodada, em 23/12/2026, 1 juiz (`direção`), porque o plano esperou na fila: 1 BLOQUEIA (o código do ensaio só existia numa pasta temporária), 3 CORRIGE, 3 NOTA. Fechamento: Sonnet · não fecha, por uma frase das novidades que prometia mais do que a medida; a frase foi corrigida, e o ponto vai ao dono junto com o pedido de aprovação.
 - 5ª rodada, em 23/12/2026, 1 juiz isento (`trava e segurança`), sobre o diff da T-2804, rodando o teste antigo e o novo: 1 CORRIGE (caso escrito entre o último bloco e a soma sumia calado) e 1 NOTA (o limite do SIGINT, nas Suposições). As sabotagens reprovaram nos dois testes, com a mesma lista de casos: a trava que nunca barra, uma regra da tabela, a calibração, os links, o idioma, o relógio e a trava que só funciona com TMPDIR; e, no plugin, a tabela e a que nunca barra. Interrompido com TERM, INT e HUP, do preparo ao relógio e com partes já terminadas, não deixou pasta nem processo. Segunda passada, sobre o 6820d23: fecha.
-- 6ª rodada, em 23/12/2026, 1 juiz (`coerência e execução`, Sonnet), sobre o conjunto: 3 CORRIGE (teste repetido na lista, a exigência da lista de termos sem teste e o Rollback desatualizado) e 3 NOTA. `MONTAGEM: o texto da T-2803 na DOCUMENTACAO.md foi no commit da T-2800, que é quem escreve esse arquivo · docs/DOCUMENTACAO.md:2577 · 221226-2, T-2803 e T-2800`: fica como está, com um dev só, e o Rollback diz.
+- 6ª rodada, em 23/12/2026, 1 juiz (`coerência e execução`, Sonnet), sobre o conjunto: 3 CORRIGE (teste repetido na lista, a exigência da lista de termos sem teste e o Rollback desatualizado) e 3 NOTA. `MONTAGEM: o texto da T-2803 na DOCUMENTACAO.md foi no commit da T-2800, que é quem escreve esse arquivo · docs/DOCUMENTACAO.md:2577 · 221226-2, T-2803 e T-2800`: fica como está, com um dev só, e o Rollback diz. Segunda passada, sobre o a3cb2f6: fecha, com 1 CORRIGE (o Rollback deixava de fora o commit que só muda texto, e o `git revert` parava em conflito) e 2 NOTA (a verificação 5 da AC-2804, que uma amostragem posta depois do laço passaria, e o ajuste dos juízes e do `condutor` na atualização à mão). Os três corrigidos.
 
 Aceitos: todos. A 3ª rodada inverteu o plano: a hora de cache como padrão saiu e o portão rápido, que era a causa, entrou.
 Rebatidos: a nota da 6ª rodada de que o `cacheTtl` se perde no `atualizar`. Provado num projeto de teste: ele não toca no arquivo do agente, e o ajuste fica.
