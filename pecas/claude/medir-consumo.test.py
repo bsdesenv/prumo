@@ -1186,8 +1186,7 @@ with tempfile.TemporaryDirectory() as tmp:
     l_c12 = next((l for l in g12.splitlines() if l.startswith("GRAVACAO regravacao")), "")
     l_taxa = next((l for l in g12.splitlines() if l.startswith("TAXA DE ACERTO do cache")), "")
     l_ev = next((l for l in g12.splitlines() if l.startswith("REGRAVACOES inteiras")), "")
-    l_ttl = {g: next((l for l in g12.splitlines() if l.startswith(f"TTL recomendado {g}")), "")
-             for g in ("principal",)}
+    l_ttl_principal = next((l for l in g12.splitlines() if l.startswith("TTL recomendado principal")), "")
     conferir("cinco causas: pausa, troca de modelo, troca de versão, compactação pelo marcador e desconhecida",
              all(f"{c} US$" in l_c12 for c in ("pausa", "troca de modelo", "troca de versao", "compactacao", "desconhecida"))
              and "outra" not in l_c12)
@@ -1212,7 +1211,7 @@ with tempfile.TemporaryDirectory() as tmp:
              "pequena" not in l_ev and "retomada" in next(
                  (l for l in g8.splitlines() if l.startswith("REGRAVACOES inteiras")), ""))
     conferir("TTL: uma pausa de 5 a 60 min em 8 turnos, abaixo do limite de 1,6 x C / n, recomenda 1 h",
-             l_ttl["principal"].startswith("TTL recomendado principal: 1 h (pausas de 5 a 60 min: 1 em 8 turnos"))
+             l_ttl_principal.startswith("TTL recomendado principal: 1 h (pausas de 5 a 60 min: 1 em 8 turnos"))
     rodar(home12, raiz12, "--dias", "7", "--gravar-baseline")
     m12 = ler_json(os.path.join(raiz12, ".claude", "consumo-baseline.json"))["runtimes"]["claude"]
     conferir("linha de base guarda a taxa de acerto dos dois baldes, e o delta a compara",
