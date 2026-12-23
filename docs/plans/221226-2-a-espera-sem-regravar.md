@@ -43,7 +43,7 @@ Com o portão perto dos 5 minutos, a conta fica entre as duas linhas, e quem dec
 
 ## O que mudou desde 22/12/2026
 
-- **Dois casos novos no fim do teste da trava** (E25 do 221226, a trava com o idioma do sistema em C). A junção automática não acusa conflito e os deixa depois da soma das partes, onde a função que os conta não existe: somem, e o teste segue verde. Provado em 23/12. Eles vão para dentro das partes, e bloco escrito fora delas passa a derrubar a rodada (D1).
+- **Dois casos novos no fim do teste da trava** (E25 do 221226, a trava com o idioma do sistema em C). A junção automática não acusa conflito e os deixa depois da soma das partes, onde a função que os conta não existe: somem, e o teste segue verde. Provado em 23/12 com a junção automática inteira: `1067 passaram, 0 falharam`, saída 0. Eles vão para dentro das partes, e bloco escrito fora delas passa a derrubar a rodada (D1).
 - **Prazo de 30 minutos por teste no `testar.sh`** (E33). A lista de testes de uma tarefa ganha o mesmo prazo (D2).
 - **16 testes novos**, 160 no total, alguns de tela, que caem por tempo esgotado com a máquina cheia. Com as 12 vagas e as quatro fatias da versão de 22/12, o pico de carga do portão numa máquina livre passava de 22 para 51. Com 8 vagas e duas fatias, foi de 23 e de 39 nas duas rodadas (D1 e D2).
 - **A instalação deixou de rodar a bateria inteira da trava** (E16). O ganho para quem instala, que a versão de 22/12 contava, acabou; ficou o de quem a roda na dúvida.
@@ -86,6 +86,7 @@ Verificação:
 3. `grep -qF 'if [ "$julgados" -ne "$TOTAL" ]' pecas/claude/hooks/safety-net.test.sh && grep -qF 'if (passou + falhou !== linhas.length)' pecas/opencode/plugins/safety-net.test.mjs`
 4. `grep -qF 'conferir "interrompida no meio, nenhuma parte fica viva" 0' tests/safety-net-sobras.test.sh && sh tests/safety-net-sobras.test.sh`
 5. `! grep -qF 'NR % 20' tests/safety-net-sobras.test.sh`
+6. `grep -qF 'conferir "caso escrito fora das partes derruba a rodada" parou' tests/safety-net-sobras.test.sh && grep -qF 'conferir "interrompida com partes já terminadas, nada fica na raiz" 0' tests/safety-net-sobras.test.sh`
 
 #### AC-2803 — Os testes de uma tarefa rodam juntos
 
@@ -138,6 +139,7 @@ Verificação:
 
 - O ganho em token é estimativa, sobre um projeto só, este. Em projeto de cliente está medido só o tempo dos dois testes da trava.
 - Os tempos são de uma máquina de 32 núcleos. Numa de 8 ou menos, o ganho é de tempo, não de cache.
+- Limite: com o `sh` do Debian e do Ubuntu, a parte roda com o SIGINT ignorado, e a trava chamada dali também. Uma trava que se matasse com SIGINT num caso só seria reprovada pelo teste antigo e passa no novo. No bash 5, que é o do portão no Linux, não há diferença: ela reprova. No bash 3.2 do macOS isso não foi medido.
 - Na assinatura, quanto a cota pesa gravação e leitura não é público. A economia está em preço de API.
 
 ## Perguntas em aberto
@@ -158,7 +160,7 @@ justificativa: 3 tarefas numa etapa só, sem arquivo em comum; o CHANGELOG das t
 - escreve: pecas/claude/hooks/safety-net.test.sh, pecas/opencode/plugins/safety-net.test.mjs, tests/safety-net-sobras.test.sh
 - possui: -
 - le: -
-- contexto: a D1 e a D5. O código está no `5d7d956` do ramo `ensaio/221226-2`, com a correção dos dois achados do juiz: trazer esse commit. O que ele tem: em safety-net.test.sh, três funções, `fatia <vez>` (a tabela, só com o caso cujo número dá resto `<vez>` na divisão por FATIAS), `calibracao` e `demais_blocos`; a função `copia_trava`, que os dois blocos usam, vem antes deles. No fim do arquivo, `parte <nome> <função>` roda cada uma num processo próprio e grava a conta em `$KIT_TMP/conta-<nome>`; depois do `wait`, a soma: parte sem conta é uma falha, e a diferença entre os casos julgados e os do arquivo é outra. O temporário da parte vai na variável `TMP_PARTE`, que não é exportada: exportar TMPDIR mudava o ambiente em que a trava é julgada. Quem apaga as pastas é a rodada, e não a parte. FATIAS é 2. O caso do relógio roda sozinho, depois das partes. Os dois casos da E25 ficam dentro de `demais_blocos`, e um `set -e` depois da soma derruba a rodada se alguém escrever bloco dali para baixo. Em safety-net.test.mjs, o laço da tabela é uma fila em `Promise.all`, com a metade de `availableParallelism()`, de 1 a 4, e a mesma comparação. Em safety-net-sobras.test.sh, os casos da interrupção com as partes no meio, com a tabela inteira. O corpo dos casos e o safety-net.fixtures.txt não mudam
+- contexto: a D1 e a D5. O código está no `5d7d956` do ramo `ensaio/221226-2`, com a correção dos dois achados do juiz: trazer esse commit. O que ele tem: em safety-net.test.sh, três funções, `fatia <vez>` (a tabela, só com o caso cujo número dá resto `<vez>` na divisão por FATIAS), `calibracao` e `demais_blocos`; a função `copia_trava`, que os dois blocos usam, vem antes deles. No fim do arquivo, `parte <nome> <função>` roda cada uma num processo próprio e grava a conta em `$KIT_TMP/conta-<nome>`; depois do `wait`, a soma: parte sem conta é uma falha, e a diferença entre os casos julgados e os do arquivo é outra. O temporário da parte vai na variável `TMP_PARTE`, que não é exportada: exportar TMPDIR mudava o ambiente em que a trava é julgada. Quem apaga as pastas é a rodada, e não a parte. FATIAS é 2. O caso do relógio roda sozinho, depois das partes. Os dois casos da E25 ficam dentro de `demais_blocos`. Um `set -e` antes das funções, que as partes e a limpeza de saída desligam, derruba a rodada se alguém escrever caso fora das partes. Em safety-net.test.mjs, o laço da tabela é uma fila em `Promise.all`, com a metade de `availableParallelism()`, de 1 a 4, e a mesma comparação. Em safety-net-sobras.test.sh, os casos da interrupção com as partes no meio, com a tabela inteira. O corpo dos casos e o safety-net.fixtures.txt não mudam
 - prova: ANTES, um caso por vez; DEPOIS, dentro do portão com a máquina calma, o safety-net.test.sh de 427 a 479 s a 117 a 198 s e o safety-net.test.mjs de 227 a 315 s a 58 a 138 s, com os mesmos 1069 e 680 verdes; cada chamada à trava com a mesma entrada, o mesmo ambiente e a mesma pasta nos dois testes, comparadas uma a uma; reprovam pelo motivo certo três casos com o esperado trocado, um caso fora da fila, uma fatia, a calibração e os demais blocos mortos no meio, a trava que para de barrar e um bloco escrito depois da soma; interrompido com TERM, INT e HUP, nenhuma parte viva e nenhum arquivo
 - verifica: grep -qF 'parte "fatia-$vez" fatia "$vez"' pecas/claude/hooks/safety-net.test.sh && sh testar.sh pecas/claude/hooks/safety-net.test.sh pecas/opencode/plugins/safety-net.test.mjs tests/safety-net-sobras.test.sh
 - executor: pleno
@@ -206,6 +208,9 @@ Reverter os três commits, em qualquer ordem. Nada fica no projeto instalado al�
 
 - Aprovado pelo dono em 23/12/2026, com o pedido de cuidado total. O 221226 foi fechado antes, porque só cabe um plano ativo.
 - Linha de base (23/12/2026, no `cceeed7`, que tem o mesmo código do commit da aprovação): `sh testar.sh` deu `testar: 161 harnesses verdes em 490s`, saída 0.
+- As três tarefas (23/12/2026) vieram do ramo `ensaio/221226-2`, um commit por tarefa: T-2804 (fbdee21), T-2803 (7b93447) e T-2800 (6bb7ab4). O código ficou igual ao do ramo. Nenhuma linha de caso saiu dos testes: mudaram a criação das pastas temporárias, a limpeza delas e o texto do medidor que a D3 troca.
+- A trava recebe o mesmo nos dois testes: 1227 chamadas em cada um, com a mesma entrada, o mesmo ambiente, a mesma pasta e a mesma resposta, comparadas uma a uma.
+- Correção depois da aprovação, na T-2804, pelo achado da `## Conferência`: 6820d23. O `set -e` que o juiz sugeriu, sozinho, cortaria a limpeza de uma rodada interrompida com parte já terminada (provado: sobram 3 pastas na raiz). Entrou com o `set +e` na limpeza e um teste para cada um, que reprova sem a correção.
 
 ## Conferência
 
@@ -216,6 +221,7 @@ O dono pediu juízes três vezes em 22/12/2026. Todos Sonnet, porque quem escrev
 - 3ª rodada, 2 juízes (`lema`, `execução`): 0 BLOQUEIA, 11 CORRIGE. Um deles implementou as tarefas num clone. Os dois disseram que o plano não fechava.
 
 - 4ª rodada, em 23/12/2026, 1 juiz (`direção`), porque o plano esperou na fila: 1 BLOQUEIA (o código do ensaio só existia numa pasta temporária), 3 CORRIGE, 3 NOTA. Fechamento: Sonnet · não fecha, por uma frase das novidades que prometia mais do que a medida; a frase foi corrigida, e o ponto vai ao dono junto com o pedido de aprovação.
+- 5ª rodada, em 23/12/2026, 1 juiz isento (`trava e segurança`), sobre o diff da T-2804, rodando o teste antigo e o novo: 1 CORRIGE (caso escrito entre o último bloco e a soma sumia calado) e 1 NOTA (o limite do SIGINT, nas Suposições). As sabotagens reprovaram nos dois testes, com a mesma lista de casos: a trava que nunca barra, uma regra da tabela, a calibração, os links, o idioma, o relógio e a trava que só funciona com TMPDIR; e, no plugin, a tabela e a que nunca barra. Interrompido com TERM, INT e HUP, do preparo ao relógio e com partes já terminadas, não deixou pasta nem processo. Segunda passada, sobre o 6820d23: fecha.
 
 Aceitos: todos. A 3ª rodada inverteu o plano: a hora de cache como padrão saiu e o portão rápido, que era a causa, entrou.
 Rebatidos: nenhum.
