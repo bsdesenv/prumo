@@ -1505,7 +1505,7 @@ Com C tokens de contexto e n tokens novos gravados por turno, 1 h compensa quand
 60 min a cada 1,6 × C ÷ n turnos, ou menos. A linha `TTL recomendado` do medidor faz essa conta,
 uma para a principal e uma por tipo de subagente com 100 turnos ou mais, e é conta, não ordem: mudar o
 TTL é decisão sua. O da principal fica no seu `settings.json`; o de um tipo, no cabeçalho do agente
-(`experimental:` com `cacheTtl: 1h`). Se a espera é de teste ou portão acima de 5 minutos, encurte-o
+(`experimental:` com `cacheTtl: 1h`, do Claude Code 2.1.248 em diante). Se a espera é de teste ou portão acima de 5 minutos, encurte-o
 primeiro: sem a espera, 1 h só custa mais. O TTL que a linha do cache do `aviso-contexto` usa é o da última gravação da conversa principal.
 
 **O que quebra o cache**
