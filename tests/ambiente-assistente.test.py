@@ -29,7 +29,7 @@ DO_ASSISTENTE = {".opencode/.gitignore": "node_modules\npackage.json\npackage-lo
                  ".opencode/node_modules/aws/index.js": "1\n",
                  ".claude/skills/x/node_modules/y.js": "1\n", "spec/node_modules/z.js": "1\n",
                  ".claude/agent-memory-local/revisor/MEMORY.md": "só minha\n",
-                 ".claude/scheduled_tasks.json": "[]\n"}
+                 ".claude/scheduled_tasks.json": "[]\n", ".claude/scheduled_tasks.lock": "1\n"}
 NAO_SALVO = "Mudanças que ainda não foram salvas: %d "
 
 

@@ -32,6 +32,7 @@ DO_ASSISTENTE = (
     ".claude/worktrees/",  # code.claude.com/docs/en/worktrees
     ".claude/agent-memory-local/",  # code.claude.com/docs/en/sub-agents, escopo local
     ".claude/scheduled_tasks.json",  # code.claude.com/docs/en/scheduled-tasks
+    ".claude/scheduled_tasks.lock",  # Claude Code 2.1.355: a sessão que cuida das tarefas agendadas
 )
 
 # O que é desta máquina e nunca vai ao repositório à parte: a negação o tira do sobreposto, e a
