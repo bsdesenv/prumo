@@ -8,6 +8,7 @@ primeira vez. Onde não se sabe contar (algo alheio no meio, largura mudada, TER
 Mutações que o deixam vermelho: o apagar_desde do terminal.py vira nada; a conta ignora a quebra.
 """
 import fcntl
+import json
 import os
 import struct
 import subprocess
@@ -78,7 +79,7 @@ class Corrida:
     """Um comando num pty, lido como o terminal o mostraria."""
 
     def __init__(self, argv, env, cwd, linhas=60, colunas=80):
-        self.linhas, self.colunas = linhas, colunas
+        self.linhas, self.colunas, self.repo = linhas, colunas, cwd
         self.sessao = driver.Sessao(["sh", "-c", 'echo %s; exec "$@"' % ANTES, "sh"] + argv, env, cwd,
                                     linhas, colunas)
 
@@ -97,13 +98,15 @@ class Corrida:
         return tela
 
 
-def instalador(runtimes, cena, linhas=60, colunas=80, instalado=False, **ambiente):
-    """Roda `cena(corrida)` sobre o instalar, num projeto novo; instalado, sobre o --reconfigurar dele."""
+def instalador(runtimes, cena, linhas=60, colunas=80, instalado=None, **ambiente):
+    """Roda `cena(corrida)` sobre o instalar, num projeto novo. Com `instalado` (as flags a mais da primeira
+    instalação), sobre o --reconfigurar dele."""
     with medir.corrida_nova(runtimes) as (_, repo, env):
         env.update(ambiente)
         comando = [sys.executable, os.path.join(KIT, "instalar.py"), "--projeto", repo]
-        if instalado:
-            subprocess.run(comando + ["--runtimes", runtimes, "--recomendado", "--sem-perguntas"], env=env,
+        if instalado is not None:
+            nomes = "claude,opencode" if runtimes == "ambos" else runtimes
+            subprocess.run(comando + ["--runtimes", nomes, "--recomendado", "--sem-perguntas"] + instalado, env=env,
                            check=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
             comando.append("--reconfigurar")
         corrida = Corrida(comando, env, repo, linhas, colunas)
@@ -236,7 +239,12 @@ def adiado(c):
 
 def reconfigurar(c):
     """Com resposta gravada, decidir depois fica com ela, e a tela diz isso."""
-    ate_o_ambiente(c)
+    c.responder(AGENTES, "enter")
+    c.responder(EXTRAS, "enter")
+    c.responder(CLAUDE, "direita", "direita")  # do opus gravado ao decidir depois
+    tela = c.responder(CLAUDE, "esquerda", "esquerda", "enter")
+    conferir("no --reconfigurar o decidir depois do modelo diz que fica como está",
+             "Fica como está." in tela and "pergunta de novo" not in tela[tela.rindex("◆"):], tela)
     c.responder(AMBIENTE, "enter")
     c.responder(TRAVA, ("ir", "não"), "enter")
     c.responder(INSTALAR, *VOLTAR_E_CORRIGIR)
@@ -252,6 +260,41 @@ def reconfigurar(c):
     tela = c.em(INSTALAR)
     conferir("e fica: vale a trava gravada, não o não que a pessoa deu antes de voltar",
              "trava ligada" in tela and "trava desligada" not in tela, tela)
+
+
+def modelo_adiado(c):
+    """O modelo deixado para depois volta marcado, pelo ← e pelo Voltar e corrigir, e segue sem gravar."""
+    c.responder(AGENTES, "enter")
+    c.responder(ENTRADA, "baixo", "enter")
+    c.responder(EXTRAS, "enter")
+    c.responder(CLAUDE, "direita", "direita", "enter")  # o forte, de opus a decidir depois
+    c.responder(AMBIENTE, "esquerda")
+    tela = c.responder(CLAUDE, "enter")
+    conferir("← reabre o modelo no decidir depois", "decidir depois" in marcado(tela), tela)
+    c.responder(AMBIENTE, "enter")
+    c.responder(TRAVA, "enter")
+    c.responder(INSTALAR, *VOLTAR_E_CORRIGIR)
+    c.responder(AGENTES, "enter")
+    c.responder(EXTRAS, "enter")
+    tela = c.responder(CLAUDE, "enter")
+    conferir("Voltar e corrigir reabre o modelo no decidir depois", "decidir depois" in marcado(tela), tela)
+    c.responder(AMBIENTE, "enter")
+    c.responder(TRAVA, "enter")
+    c.responder(INSTALAR, "enter")
+    c.sessao.esperar_tela()
+    with open(os.path.join(c.repo, "spec", "_fontes", "kit.json"), encoding="utf-8") as f:
+        claude = json.load(f)["modelos"]["claude"]
+    conferir("e o kit.json fica sem o modelo forte, como o de quem adiou direto",
+             sorted(claude) == ["leve", "pleno"], c.tela())
+
+
+def opencode_adiado(c):
+    ate_o_ambiente(c)
+    c.responder("modelo forte no OpenCode", ("ir", "decidir depois"), "enter")
+    c.responder("modelo médio no OpenCode", "esquerda")
+    tela = c.responder("modelo forte no OpenCode", "enter")
+    conferir("no OpenCode, ← reabre o modelo gravado no decidir depois, que diz que fica como está",
+             "decidir depois" in marcado(tela) and "fica como está" in marcado(tela), tela)
 
 
 def estreito(c):
@@ -301,7 +344,9 @@ def main():
     instalador("claude", baixo, linhas=12)
     instalador("claude", largura)
     instalador("claude", adiado)
-    instalador("claude", reconfigurar, instalado=True)
+    instalador("claude", reconfigurar, instalado=[])
+    instalador("claude", modelo_adiado)
+    instalador("ambos", opencode_adiado, instalado=["--modelo", "opencode:pleno=google/gemini-mini"])
     instalador("ambos", estreito, colunas=60)
     instalador("claude", dumb, TERM="dumb")
 

@@ -356,7 +356,7 @@ def provas_do_enviar_aceite(tmp):
     escapes = ler(os.path.join(a["gitdir"], C.ARQ_ESCAPES))
     conferir("o aceite grava o motivo em prumo/escapes", "prova do aceite" in escapes)
     conferir("o servidor recebe o main depois do aceite", ref_do(a["srv"], "refs/heads/main") == head(a["gitdir"], a["projeto"]))
-    conferir("o aviso do envio lista os aceitos em vigor", "aceitos em vigor:" in texto and PLANO in texto)
+    conferir("o aviso do envio lista os aceitos em vigor", "Achados que você já aceitou enviar:" in texto and PLANO in texto)
 
     _, texto_e = chamar(L.estado, a["projeto"])
     conferir("com a busca feita e tudo enviado, o estado diz 0 commits por enviar",
@@ -425,9 +425,9 @@ def provas_do_enviar_avanco(tmp):
     salvar(b, "docs/plans/151226-novo.md", b"novo\n", "segundo")
     rc, texto = chamar(T.AmbienteTroca.enviar, b["projeto"])
     conferir("enviar com a faixa limpa sai 0", rc == 0)
-    conferir("o aviso diz o host, os commits, os arquivos, os aceitos e a ponte",
-             "envio a local: 1 commit(s)" in texto and "arquivos (1)" in texto and "aceitos em vigor: nenhum" in texto
-             and "ponte: origem sem origin" in texto)
+    conferir("o aviso diz o host, os commits e os arquivos; sem aceito e sem origin, nenhuma linha deles",
+             "Vai para local: 1 commit, com 1 arquivo\n" in texto and "Enviado: 1 commit a local." in texto
+             and "Achados" not in texto and "acompanha" not in texto)
     conferir("o enviar atualiza o rastreio para o que foi enviado",
              ref_do(b["srv"], "refs/heads/main") == head(b["gitdir"], b["projeto"]))
 

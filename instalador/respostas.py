@@ -468,9 +468,9 @@ def resolver(proj, manifesto, args, perguntar=None):
             if "trava" in etapas and "trava" not in origem and na_raiz_git(proj) and trava_livre(proj):
                 itens.append(item("trava", "simnao", anteriores.get("trava"), True, passo=passos["trava"]))
             for it in itens:
-                if it["chave"] in ("destinos", "trava"):  # o "decidir depois" que a volta tem de reabrir
+                if it["tipo"] in ("destinos", "modelo") or it["chave"] == "trava":  # o que volta no "decidir depois"
                     it["depois"] = args.get("depois", set())
-                    chaves = ("trava",) if it["chave"] == "trava" else ("destinos", "ignorar", "versionar")
+                    chaves = ("destinos", "ignorar", "versionar") if it["chave"] == "destinos" else (it["chave"],)
                     it["gravado"] = reconf and any(c in gravados for c in chaves)
             if itens and perguntou_runtimes:
                 itens[0]["voltar_antes"] = True  # ← na primeira deste lote volta à pergunta de agentes

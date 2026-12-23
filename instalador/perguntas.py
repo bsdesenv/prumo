@@ -16,7 +16,7 @@ mudou com o fluxo do terminal.
 import sys
 
 from instalador import modelos, terminal, ui
-from instalador.textos_perguntas import efeitos_git as _efeitos_git
+from instalador.textos_perguntas import DEPOIS, FICA, efeitos_git as _efeitos_git
 
 SIM = ("s", "sim")
 NAO = ("n", "nao", "não")
@@ -165,7 +165,9 @@ def _opcoes_terminal(item):
     opcoes = []
     if item.get("consentimento") and tipo != "simnao":
         opcoes.append({"valor": "pendente", "rotulo": "decidir depois", "fixa": True})
-        if tipo == "modelo" and item.get("runtime") == "opencode":
+        if item.get("gravado"):
+            opcoes[0]["dica"] = "fica como está"
+        elif tipo == "modelo" and item.get("runtime") == "opencode":
             opcoes[0]["dica"] = "segue com o modelo que você já usa"
     if tipo == "modelo":
         dicas = item.get("dicas") or {}
@@ -248,8 +250,6 @@ EXPLICA_PAPEL = {  # os três papéis do Claude Code, na tela de três linhas
 }
 FRASE_ESCADA = ("Cada tarefa vai ao mais barato que dá conta e só sobe se precisar. Por isso, escolha três "
                 "modelos diferentes.")
-DEPOIS = "Fica para depois: o instalar pergunta de novo na próxima vez."
-FICA = "Fica como está."  # no --reconfigurar, sem resposta vale o que estava gravado
 ROTULO_EXTRA = {"custo": "custo", "rodape": "rodapé", "release": "commits"}
 
 
@@ -366,7 +366,7 @@ def _form_claude(claude, atual, entrada, saida, pode):
             continue
         opcoes = [{"valor": v, "rotulo": v} for v in it.get("opcoes", [])]
         if it.get("consentimento"):
-            opcoes.append({"valor": "pendente", "rotulo": "decidir depois", "efeito": DEPOIS})
+            opcoes.append({"valor": "pendente", "rotulo": "decidir depois", "efeito": FICA if it.get("gravado") else DEPOIS})
         valores = [o["valor"] for o in opcoes]
         linhas.append({"chave": it["chave"], "rotulo": modelos.nome_degrau("claude", papel), "opcoes": opcoes,
                        "efeito": EXPLICA_PAPEL[papel],
@@ -528,16 +528,13 @@ def _tela(itens, entrada, saida):
                 novas = _form_claude(claude, atual, entrada, saida, pode)
                 for it in claude:  # o "decidir depois" da tela apaga o valor que estava antes
                     respostas.pop(it["chave"], None)
+                    _adiar(it, it["chave"] not in novas)
                 respostas.update(novas)
             elif passo.startswith("opencode:"):
                 it = opencode[int(passo.split(":")[1])]
                 ajuda = list(it.get("ajuda") or []) + ([FRASE_ESCADA] if it is opencode[0] else [])
-                valor = _interativa(dict(_com_ja_escolhidos(it, opencode, respostas), ajuda=ajuda,
-                                         padrao=atual(it["chave"]), _pode_voltar=pode), entrada, saida)
-                if valor is None:
-                    respostas.pop(it["chave"], None)
-                else:
-                    respostas[it["chave"]] = valor
+                item = dict(_com_ja_escolhidos(it, opencode, respostas), ajuda=ajuda)
+                _uma(item, atual, respostas, entrada, saida, pode)
             elif passo == "ambiente":
                 from instalador.tela import instalacao  # a tela importa as perguntas: o import fica aqui
                 d = instalacao.perguntar_ambiente(atual("ignorar"), atual("versionar"), entrada, saida, pode,

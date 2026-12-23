@@ -224,24 +224,27 @@ def _ponte(gitdir, projeto):
 
 
 def _aviso(gitdir, projeto, host, head, commits):
-    """O que vai no envio: o host, os commits, os aceitos em vigor, os arquivos, a ponte e o que ficou sem salvar."""
+    """O que vai no envio: o host, os commits, os arquivos, os aceitos em vigor, a ponte e o que ficou sem salvar."""
     arquivos = sorted({a for c in commits for a in V.arquivos_do_commit(gitdir, c)})
     aceitos = sorted(V.aceitos(gitdir))
     ponte = _ponte(gitdir, projeto)
-    print(f"envio a {host}: {len(commits)} commit(s)")
-    print("aceitos em vigor:" if aceitos else "aceitos em vigor: nenhum")
-    for linha in aceitos:
-        print("  " + linha)
-    print(f"arquivos ({len(arquivos)}):")
+    print(f"Vai para {host}: {ui.plural(len(commits), 'commit')}, com {ui.plural(len(arquivos), 'arquivo')}")
     for caminho in arquivos[:LIMITE_LISTA]:
         print("  " + caminho)
     if len(arquivos) > LIMITE_LISTA:
-        print(f"  mais {len(arquivos) - LIMITE_LISTA}")
-    print(f"ponte: origem {ponte[C.TRAILER_ORIGEM] or 'sem origin'}, "
-          f"integração {ponte[C.TRAILER_INTEGRACAO] or 'vazia'}")
-    sem_salvar = _sem_salvar(gitdir, projeto, head)
-    if sem_salvar:
-        print(f"{len(sem_salvar)} arquivo(s) do ambiente ficaram sem salvar e não vão")
+        print(f"  e mais {len(arquivos) - LIMITE_LISTA}")
+    if aceitos:
+        print("Achados que você já aceitou enviar:")
+        for linha in aceitos:
+            print("  " + linha)
+    if ponte[C.TRAILER_ORIGEM]:
+        ramo = ponte[C.TRAILER_INTEGRACAO]
+        print(f"Este ambiente acompanha {ponte[C.TRAILER_ORIGEM]}" + (f", no ramo {ramo}." if ramo else "."))
+    n = len(_sem_salvar(gitdir, projeto, head))
+    if n:
+        ficaram = ("1 arquivo mudou depois do último salvar e não vai" if n == 1
+                   else f"{n} arquivos mudaram depois do último salvar e não vão")
+        print(f"{ficaram} agora. Para levar, rode `{P.AMBIENTE} salvar` e envie de novo.")
 
 
 def _enviar(gitdir, projeto, aceitar):
@@ -301,7 +304,7 @@ def _enviar(gitdir, projeto, aceitar):
     saida = _saida(r)
     if r.returncode == 0:
         _g(gitdir, projeto, "update-ref", REF_RASTREIO, head)
-        print(f"enviado: {len(commits)} commit(s) a {host}")
+        print(f"Enviado: {ui.plural(len(commits), 'commit')} a {host}.")
         return C.SAIDA_FEITO
     if "recusado:" in saida:
         print(saida)

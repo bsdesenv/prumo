@@ -525,6 +525,11 @@ def main():
              perguntas._opcoes_terminal(respostas.item_modelo("opencode", "leve", ["a/b"]))[0].get("dica")
              == "segue com o modelo que você já usa"
              and "dica" not in perguntas._opcoes_terminal(respostas.item_modelo("claude", "leve", None))[0])
+    for runtime in ("claude", "opencode"):
+        it = respostas.item_modelo(runtime, "leve", ["a/b"], "a/b" if runtime == "opencode" else "haiku")
+        it["gravado"] = True
+        conferir("%s com modelo gravado: decidir depois diz que fica como está" % runtime,
+                 perguntas._opcoes_terminal(it)[0]["dica"] == "fica como está")
     trava = respostas.item("trava", "simnao", None, True)
     opcoes = perguntas._opcoes_terminal(trava)
     conferir("trava: sim, não e decidir depois, com o cursor no sim e cada uma com a sua dica",
