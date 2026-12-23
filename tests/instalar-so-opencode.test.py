@@ -151,17 +151,19 @@ conferir("os arquivos que o consumo grava também não", not vira_claude(novo))
 
 
 # ---- o medidor roda no projeto
-def medir(casa):
+def medir(casa, script="medir-consumo.py"):
     """O medidor lê o banco do OpenCode no HOME: cada caso com o seu, sem o que o instalar criou no do teste."""
-    p = subprocess.run([sys.executable, os.path.join(".claude", "medir-consumo.py")], cwd=novo,
+    p = subprocess.run([sys.executable, os.path.join(".claude", script)], cwd=novo,
                        env=dict(os.environ, HOME=casa), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                        universal_newlines=True)
     return p.returncode, p.stdout
 
 
-cod, saida = medir(tempfile.mkdtemp(dir=T))
-conferir("sem banco do OpenCode, o medidor sai 0 e diz que não achou",
-         cod == 0 and "OPENCODE: banco nao encontrado" in saida, saida)
+SEM_BANCO = "== OPENCODE: nenhuma conversa do OpenCode gravada nesta máquina\n\n"
+sem_banco = tempfile.mkdtemp(dir=T)
+cod, saida = medir(sem_banco)
+conferir("sem banco do OpenCode, o medidor sai 0 e a saída inteira é só a frase", cod == 0 and saida == SEM_BANCO,
+         repr(saida))
 com_banco = tempfile.mkdtemp(dir=T)
 pasta = os.path.join(com_banco, ".local", "share", "opencode")
 os.makedirs(pasta)
@@ -176,7 +178,39 @@ con.execute("INSERT INTO message VALUES ('m1', 's1', ?, ?)", (int(time.time() * 
 con.commit()
 con.close()
 cod, saida = medir(com_banco)
-conferir("com o banco, o medidor sai 0 e mostra o gasto", cod == 0 and "US$ 1.25" in saida, saida)
+COM_BANCO = """== OPENCODE (historico inteiro)
+chamadas de API: 1 | contexto lido: 6k | custo equivalente: US$ 1.25
+"""
+conferir("com o banco, o medidor sai 0 e mostra o gasto, só do OpenCode",
+         cod == 0 and saida.startswith(COM_BANCO) and not re.search("(?i)precos|claude", saida), saida)
+print(saida)
+
+# o critério é o runtimes do kit.json: sem o arquivo, ilegível ou com o Claude Code, o relatório inteiro
+kit_json = os.path.join(novo, "spec", "_fontes", "kit.json")
+gravado = ler(kit_json)
+
+
+def inteiro(saida):
+    return all(x in saida for x in ("precos.json ausente ou invalido", "PRECOS tabela", "== CLAUDE CODE",
+                                    SEM_BANCO.strip()))
+
+
+for nome, texto in (("Claude Code", '{"runtimes": ["claude"]}'), ("os dois", '{"runtimes": ["claude", "opencode"]}'),
+                    ("kit.json ilegível", "{"), ("sem kit.json", None)):
+    if texto is None:
+        os.rename(kit_json, kit_json + ".fora")
+    else:
+        escrever(kit_json, texto)
+    cod, saida = medir(sem_banco)
+    conferir(nome + ": o medidor traz o preço, o Claude Code e o OpenCode", cod == 0 and inteiro(saida), saida)
+    if texto is None:
+        os.rename(kit_json + ".fora", kit_json)
+escrever(kit_json, gravado)
+medidor = ler(os.path.join(novo, ".claude", "medir-consumo.py"))
+criterio = '["runtimes"] == ["opencode"]'
+escrever(os.path.join(novo, ".claude", "medir-mutante.py"), medidor.replace(criterio, '["runtimes"] == []'))
+conferir("mutação: sem o critério, o projeto só com OpenCode volta a ver o preço e o Claude Code",
+         medidor.count(criterio) == 1 and inteiro(medir(sem_banco, "medir-mutante.py")[1]))
 
 
 # ---- o extra oferecido

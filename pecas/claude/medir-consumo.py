@@ -70,10 +70,23 @@ from tabela_precos import caminho_precos, carregar_precos as _carregar_precos, l
 CAMINHO_PRECOS = caminho_precos(os.path.dirname(os.path.abspath(__file__)))
 
 
+def so_opencode(raiz=RAIZ):
+    """True so com o kit.json do projeto dizendo que o unico assistente e o OpenCode: ele grava o proprio
+    custo, entao nem tabela de preco nem Claude Code. Sem o arquivo, ou ilegivel, vale o relatorio inteiro."""
+    try:
+        with open(os.path.join(raiz, "spec", "_fontes", "kit.json"), encoding="utf-8") as f:
+            return json.load(f)["runtimes"] == ["opencode"]
+    except Exception:
+        return False
+
+
+SO_OPENCODE = so_opencode()
+
+
 def carregar_precos(caminho=CAMINHO_PRECOS):
     """(modelos, gravacao) do precos.json. Ausente ou invalido: sem modelos (todo modelo sai em
     SEM PRECO) e a gravacao padrao, com uma linha no stderr."""
-    return _carregar_precos(caminho, avisar=True)
+    return _carregar_precos(caminho, avisar=not SO_OPENCODE)
 
 
 MODELOS, GRAVACAO = carregar_precos(CAMINHO_PRECOS)
@@ -1518,7 +1531,7 @@ def delta(antes, agora, incomparavel=None):
 def main():
     desde, dias = corte(sys.argv)
     sessao = sessao_pedida(sys.argv)
-    vencida = precos_vencidos()
+    vencida = None if SO_OPENCODE else precos_vencidos()
     if vencida:  # antes de tudo: com a tabela a conferir, todo numero em US$ abaixo vale menos
         print(texto_precos(vencida) + "\n")
     base = {}
@@ -1530,9 +1543,11 @@ def main():
             print(f"linha de base ilegivel, ignorada: {BASELINE}")
     resumo = {}
     for chave, titulo, medir in (("claude", "CLAUDE CODE", medir_claude), ("opencode", "OPENCODE", medir_opencode)):
+        if SO_OPENCODE and chave == "claude":
+            continue
         dados = medir(desde, sessao)
-        if dados is None:
-            print(f"== {titulo}: banco nao encontrado\n")
+        if dados is None:  # so o opencode devolve None: o banco dele nao existe
+            print(f"== {titulo}: nenhuma conversa do OpenCode gravada nesta máquina\n")
             continue
         metricas = resumir(titulo, dados, dias, chave == "claude")
         if metricas:
