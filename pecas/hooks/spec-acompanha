@@ -200,7 +200,7 @@ if [ "$NEUTRA" -eq 1 ]; then
     APARADO="${APARADO%"${APARADO##*[![:space:]]}"}"
     if [ "${#APARADO}" -ge "$MOTIVO_MINIMO" ]; then
       registrar_escape SPEC_OK "$APARADO" || {
-        echo "spec-acompanha: SPEC_OK nao foi gravado em prumo/escapes do repositorio; sem o registro, o commit nao passa." >&2
+        echo "spec-acompanha: SPEC_OK não foi gravado em prumo/escapes do repositório; sem o registro, o commit não passa." >&2
         exit 1
       }
       exit 0
@@ -227,13 +227,13 @@ vermelho() { printf '\033[31m%s\033[0m\n' "$1" >&2; }
 aviso()    { printf '%s\n' "$1" >&2; }
 
 # A primeira linha e a decisao: o VS Code so mostra ela.
-vermelho "commit-msg: este commit toca codigo que a spec/ descreve e nao traz a spec/ junto."
+vermelho "commit-msg: este commit toca código que a spec/ descreve e não traz a spec/ junto."
 aviso ""
 if [ "$MOTIVO_CURTO" -eq 1 ]; then
   if [ "$NEUTRA" -eq 1 ]; then
-    aviso "O SPEC_OK existe, mas o motivo tem menos de $MOTIVO_MINIMO caracteres. Diga por que a spec ja esta correta."
+    aviso "O SPEC_OK existe, mas o motivo tem menos de $MOTIVO_MINIMO caracteres. Diga por que a spec já está correta."
   else
-    aviso "O trailer Spec-OK existe, mas o motivo tem menos de $MOTIVO_MINIMO caracteres. Diga por que a spec ja esta correta."
+    aviso "O trailer Spec-OK existe, mas o motivo tem menos de $MOTIVO_MINIMO caracteres. Diga por que a spec já está correta."
   fi
   aviso ""
 fi
@@ -241,24 +241,24 @@ aviso "Gatilhos:"
 printf '%s' "$DISPAROU" >&2
 aviso ""
 aviso "Pergunta que resolve:"
-aviso "  o que existe no sistema depois deste commit que nao existia antes,"
-aviso "  e a spec/ nao menciona? (entidade, tabela, coluna, rota, endpoint,"
-aviso "  perfil, permissao, termo de dominio, dependencia)"
+aviso "  o que existe no sistema depois deste commit que não existia antes,"
+aviso "  e a spec/ não menciona? (entidade, tabela, coluna, rota, endpoint,"
+aviso "  perfil, permissão, termo de domínio, dependência)"
 aviso ""
 aviso "Duas saidas:"
 if [ "$MODO_SPEC" = "stage" ]; then
   aviso "  1. incluir o doc aceito no commit (git add <doc aceito> ...)"
 else
-  aviso "  1. atualizar o doc aceito (a spec fica fora do git: vale o mtime, desde o ultimo commit)"
+  aviso "  1. atualizar o doc aceito (a spec fica fora do git: vale o mtime, desde o último commit)"
 fi
 if [ "$NEUTRA" -eq 1 ]; then
-  aviso "  2. se a spec ja esta correta, passar o motivo pelo ambiente, com $MOTIVO_MINIMO caracteres ou mais"
-  aviso "     (a mensagem e neutra, e o trailer nao vale; o motivo fica em prumo/escapes):"
+  aviso "  2. se a spec já está correta, passar o motivo pelo ambiente, com $MOTIVO_MINIMO caracteres ou mais"
+  aviso "     (a mensagem é neutra, e o trailer não vale; o motivo fica em prumo/escapes):"
   aviso '       SPEC_OK="<motivo>" git commit -m "fix(modulo): ..."'
 else
-  aviso "  2. se a spec ja esta correta, acrescentar uma linha de trailer a mensagem"
-  aviso "     (uma linha, ate 90 caracteres, por causa do footer-max-line-length do commitlint):"
+  aviso "  2. se a spec já está correta, acrescentar uma linha de trailer a mensagem"
+  aviso "     (uma linha, até 90 caracteres, por causa do footer-max-line-length do commitlint):"
   aviso "       Spec-OK: <motivo>"
-  aviso "     git commit -m \"fix(modulo): ...\" -m \"Spec-OK: corrige o calculo, o modulo ja esta descrito\""
+  aviso "     git commit -m \"fix(modulo): ...\" -m \"Spec-OK: corrige o cálculo, o módulo já está descrito\""
 fi
 exit 1

@@ -442,7 +442,7 @@ for ponto in '^trap falha_da_trava EXIT$' '^ler_conf$'; do
     awk -v p="$ponto" '{ print } $0 ~ p && !f { print "X=$NAO_DEFINIDA_NA_MUTACAO"; f = 1 }' "$HOOK" > "$CONF_DIR/safety-net.sh"
     msg="$(printf '%s' '{"tool_name":"Bash","tool_input":{"command":"ls"}}' | SAFETY_NET_LOG="$LOG_TMP" bash "$CONF_DIR/safety-net.sh" 2>&1 >/dev/null)"
     codigo_real=$?
-    case "$msg" in *"a trava falhou (saida 1)"*) cita=1 ;; *) cita=0 ;; esac
+    case "$msg" in *"a trava falhou (saída 1)"*) cita=1 ;; *) cita=0 ;; esac
     if grep -q NAO_DEFINIDA_NA_MUTACAO "$CONF_DIR/safety-net.sh" && [ "$codigo_real" -eq 2 ] && [ "$cita" -eq 1 ]; then
         PASSOU=$((PASSOU + 1))
     else
@@ -463,7 +463,7 @@ chmod -R u+rwx "$CONF_DIR" 2>/dev/null
 rm -rf "$CONF_DIR"
 
 # ============================================
-# Trava que falha barra: sem python3 no PATH, e com entrada que nao e um JSON com tool_name, sai 2
+# Trava que falha barra: sem python3 no PATH, e com entrada que não é um JSON com tool_name, sai 2
 # com o motivo. A chamada valida de cada ferramenta segue nas fixtures acima. O PATH sem python3 tem
 # so o que o script usa antes de barrar.
 # ============================================
@@ -500,11 +500,11 @@ else
 "
 fi
 rm -rf "$LOG_NOVO"
-barra_caso "entrada que nao e JSON" '{' "$PATH" "nao e um JSON com tool_name"
-barra_caso "entrada vazia" '' "$PATH" "nao e um JSON com tool_name"
-barra_caso "entrada que nao e objeto" '[1]' "$PATH" "nao e um JSON com tool_name"
-barra_caso "entrada sem tool_name" '{"tool_input": {"command": "ls"}}' "$PATH" "nao e um JSON com tool_name"
-barra_caso "Bash com tool_input que nao e objeto" '{"tool_name": "Bash", "tool_input": "ls"}' "$PATH" "sem tool_input legivel"
+barra_caso "entrada que nao e JSON" '{' "$PATH" "não é um JSON com tool_name"
+barra_caso "entrada vazia" '' "$PATH" "não é um JSON com tool_name"
+barra_caso "entrada que nao e objeto" '[1]' "$PATH" "não é um JSON com tool_name"
+barra_caso "entrada sem tool_name" '{"tool_input": {"command": "ls"}}' "$PATH" "não é um JSON com tool_name"
+barra_caso "Bash com tool_input que nao e objeto" '{"tool_name": "Bash", "tool_input": "ls"}' "$PATH" "sem tool_input legível"
 # Erro interno do juiz: um python3 que falha so quando recebe o codigo dele.
 PY_REAL="$(command -v python3)"
 printf '#!/bin/sh\ncase "$2" in *"import fnmatch"*) exit 1 ;; esac\nexec "%s" "$@"\n' "$PY_REAL" > "$SEM_PY/python3"
@@ -575,7 +575,7 @@ print(json.dumps({"tool_name": f, "cwd": os.environ["CWD"], "tool_input": dados}
     onde=direto
     case "$1" in "$LINK_DIR"/*) onde="pelo link" ;; esac
     # Barrar pelo motivo certo: erro interno do juiz tambem sai 2, e nao prova a lista.
-    if [ "$2" = BLOQUEIA ] && [ "$codigo_real" -eq 2 ] && printf '%s' "$motivo" | grep -q 'arquivo intocavel'; then
+    if [ "$2" = BLOQUEIA ] && [ "$codigo_real" -eq 2 ] && printf '%s' "$motivo" | grep -q 'arquivo intocável'; then
         PASSOU=$((PASSOU + 1))
     elif [ "$2" = PASSA ] && [ "$codigo_real" -eq 0 ]; then
         PASSOU=$((PASSOU + 1))
@@ -623,7 +623,7 @@ print(json.dumps({"tool_name": f, "cwd": os.environ["CWD"], "tool_input": dados}
 ')"
     motivo="$(printf '%s' "$entrada" | SAFETY_NET_LOG="$LOG_TMP" bash "$SEMLISTA/$HOOK_REL/safety-net.sh" 2>&1 >/dev/null)"
     codigo_real=$?
-    if [ "$codigo_real" -eq 2 ] && printf '%s' "$motivo" | grep -q 'ilegivel' \
+    if [ "$codigo_real" -eq 2 ] && printf '%s' "$motivo" | grep -q 'ilegível' \
             && printf '%s' "$motivo" | grep -qF 'npx @bsdesenv/prumo instalar'; then
         PASSOU=$((PASSOU + 1))
     else
@@ -843,9 +843,9 @@ kit_caso PASSA - "$NK" Bash "git -C $NKO commit --no-verify -m fixture"
 kit_caso BLOQUEIA "a lista de termos" "$KT" Edit "$LT/termos"
 kit_caso BLOQUEIA "a lista de termos" "$KT" Write "$LT/termos"
 kit_caso BLOQUEIA "a lista de termos" "$KT" Patch "$LT/termos"
-kit_caso BLOQUEIA "configuracao global do git" "$KT" Edit "$KH/.gitconfig"
-kit_caso BLOQUEIA "configuracao global do git" "$KT" Write "$KH/.config/git/config"
-kit_caso BLOQUEIA "configuracao global do git" "$KT" Patch "$KH/.gitconfig"
+kit_caso BLOQUEIA "configuração global do git" "$KT" Edit "$KH/.gitconfig"
+kit_caso BLOQUEIA "configuração global do git" "$KT" Write "$KH/.config/git/config"
+kit_caso BLOQUEIA "configuração global do git" "$KT" Patch "$KH/.gitconfig"
 kit_caso PASSA - "$KT" Edit "$KT/README.md"
 kit_caso PASSA - "$NK" Edit "$LT/termos"
 kit_caso PASSA - "$NK" Write "$KH/.gitconfig"
@@ -988,13 +988,13 @@ EOF"
 # A mensagem do D1 sai so no bloqueio de varias linhas
 hook_caso BLOQUEIA "cd x
 rm -rf /"
-if printf '%s\n' "$SAIDA_HOOK" | grep -qxF 'Se o texto so cita o comando, grave-o com o Write (no commit, git commit -F <arquivo>).'; then
+if printf '%s\n' "$SAIDA_HOOK" | grep -qxF 'Se o texto só cita o comando, grave-o com o Write (no commit, git commit -F <arquivo>).'; then
     registra 0 ""
 else
     registra 1 "a linha do D1 nao saiu no bloqueio de varias linhas"
 fi
 hook_caso BLOQUEIA "rm -rf /"
-if printf '%s\n' "$SAIDA_HOOK" | grep -qF 'Se o texto so cita'; then
+if printf '%s\n' "$SAIDA_HOOK" | grep -qF 'Se o texto só cita'; then
     registra 1 "a linha do D1 saiu no bloqueio de uma linha"
 else
     registra 0 ""

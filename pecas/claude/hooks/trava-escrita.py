@@ -616,6 +616,6 @@ try:
     codigo = main()
 except Exception as erro:
     sys.stderr.write(f"trava-escrita: a trava falhou ({type(erro).__name__}: {erro}) e a chamada fica barrada;"
-                     " rodar o harness dela e levar a correcao ao prumo.\n")
+                     " rodar o harness dela e levar a correção ao prumo.\n")
     codigo = 2
 sys.exit(codigo)

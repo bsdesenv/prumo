@@ -11,7 +11,7 @@ set -u
 falha_da_trava() {
     local saida=$?
     case $saida in 0|2) return ;; esac
-    printf 'safety-net: a trava falhou (saida %s) e a chamada fica barrada; rodar o harness dela e levar a correcao ao prumo.\n' "$saida" >&2
+    printf 'safety-net: a trava falhou (saída %s) e a chamada fica barrada; rodar o harness dela e levar a correção ao prumo.\n' "$saida" >&2
     exit 2
 }
 trap falha_da_trava EXIT
@@ -122,22 +122,22 @@ log_action() {
 block() {
     local reason="$1"
     log_action "BLOQUEADO" "$reason"
-    printf 'safety-net: comando bloqueado\nMotivo: %s\nComando: %s\nSe a acao e intencional, peca ao usuario para rodar manualmente.\n' "$reason" "$CMD" >&2
-    case $CMD in *$'\n'*) printf '%s\n' 'Se o texto so cita o comando, grave-o com o Write (no commit, git commit -F <arquivo>).' >&2 ;; esac
+    printf 'safety-net: comando bloqueado\nMotivo: %s\nComando: %s\nSe a ação é intencional, peça ao usuário para rodar manualmente.\n' "$reason" "$CMD" >&2
+    case $CMD in *$'\n'*) printf '%s\n' 'Se o texto só cita o comando, grave-o com o Write (no commit, git commit -F <arquivo>).' >&2 ;; esac
     exit "$BLOCKED_EXIT_CODE"
 }
 
 # Trava que libera quando falha parece cobertura. Sem python3, ou com entrada que nao e um JSON com
 # tool_name, a trava nao sabe o que conferir: barra, e o motivo diz o que fazer.
 command -v python3 >/dev/null 2>&1 \
-    || block "falta o python3 no PATH, e sem ele a trava nao le a chamada: instalar o python3 e repetir"
+    || block "falta o python3 no PATH, e sem ele a trava não lê a chamada: instalar o python3 e repetir"
 TOOL_NAME="$(printf '%s' "$INPUT" | python3 -c '
 import json, sys
 nome = json.load(sys.stdin).get("tool_name")
 if not isinstance(nome, str) or not nome:
     sys.exit(1)
 print(nome)
-' 2>/dev/null)" || block "entrada do hook que nao e um JSON com tool_name: a trava nao sabe o que conferir"
+' 2>/dev/null)" || block "entrada do hook que não é um JSON com tool_name: a trava não sabe o que conferir"
 
 # ============================================
 # 0. ARQUIVO INTOCAVEL NAO SE LE
@@ -757,14 +757,14 @@ else:
 lista = "Edit" if ferramenta in ("Edit", "Write") else "Read"
 if (alvos or buscas or greps) and not padroes[lista]:
     print(ferramenta)
-    print("arquivo intocavel - lista " + lista + "(...) ilegivel em .claude/settings.json: sem ela o juiz nao sabe o que liberar. "
+    print("arquivo intocável - lista " + lista + "(...) ilegível em .claude/settings.json: sem ela o juiz não sabe o que liberar. "
           + "Para usar a trava neste projeto, rode npx @bsdesenv/prumo instalar.")
     sys.exit()
 for caminho, base in alvos:
     regra = negado(caminho, base, lista=lista)
     if regra:
         print(ferramenta + " " + caminho)
-        print("arquivo intocavel - " + caminho + " casa com " + regra + " do .claude/settings.json")
+        print("arquivo intocável - " + caminho + " casa com " + regra + " do .claude/settings.json")
         sys.exit()
 # A mensagem traz o --exclude pronto: quem foi barrado refaz a busca sem pedir a ninguem.
 for nome, diretorio, busca in buscas:
@@ -778,9 +778,9 @@ for nome, diretorio, busca in buscas:
         relativos = [os.path.relpath(a, raiz) for a in achados]
         resto = " e mais " + str(len(relativos) - 5) if len(relativos) > 5 else ""
         print(ferramenta)
-        print("arquivo intocavel - busca recursiva em " + os.path.relpath(diretorio, raiz) + " le "
+        print("arquivo intocável - busca recursiva em " + os.path.relpath(diretorio, raiz) + " lê "
               + ", ".join(relativos[:5]) + resto + ", da lista do .claude/settings.json."
-              + " Estreite o diretorio, use --include, ou exclua: " + saida)
+              + " Estreite o diretório, use --include, ou exclua: " + saida)
         sys.exit()
 # O git grep varre pelo pathspec, entao a mensagem traz a exclusao de pathspec pronta, com os
 # caminhos relativos ao diretorio em que ele roda. O -- so entra se o comando ainda nao tem
@@ -793,7 +793,7 @@ for g in greps:
         resto = " e mais " + str(len(relativos) - 5) if len(relativos) > 5 else ""
         como = "exclua, somando ao pathspec: " if (g["ps"] or g["dashdash"]) else "exclua: -- "
         print(ferramenta)
-        print("arquivo intocavel - git grep em " + os.path.relpath(g["dir"], raiz) + " le "
+        print("arquivo intocável - git grep em " + os.path.relpath(g["dir"], raiz) + " lê "
               + ", ".join(relativos[:5]) + resto + ", da lista do .claude/settings.json."
               + " Estreite o pathspec ou " + como + saida)
         sys.exit()
@@ -804,7 +804,7 @@ for g in greps:
 conferir_intocavel() {
     local saida
     saida="$({ printf '%s\n' "$INPUT"; printf '%s' "${ANALISADO:-}"; } | RAIZ="$RAIZ" SETTINGS="$SETTINGS" python3 -c "$JUIZ_INTOCAVEL" 2>/dev/null)" \
-        || block "erro interno do juiz de arquivo intocavel: rodar o harness do safety-net e levar a correcao ao prumo"
+        || block "erro interno do juiz de arquivo intocável: rodar o harness do safety-net e levar a correção ao prumo"
     [ -n "$saida" ] || return 0
     [ "$TOOL_NAME" = "Bash" ] || CMD="${saida%%$'\n'*}"
     block "${saida#*$'\n'}"
@@ -903,25 +903,25 @@ RE_CONTEUDO = re.compile(r"^(https?://[^/]+/)?(api/v3/)?/?repos/[^/]+/[^/]+/(con
 # posicao do valor.
 MARCA_MENSAGEM = re.compile(r"Plano:|Frente:|Spec-OK:|Doc-OK:|(?<![A-Za-z0-9_-])T-[0-9]+")
 MSG_MARCA = ("git commit com a marca {} na mensagem, e este projeto usa a mensagem neutra: tire a marca do -m ou "
-             "do -F. A tarefa vai pelo ambiente (PRUMO_TAREFA=T-NNN git commit ...), e os escapes tambem "
+             "do -F. A tarefa vai pelo ambiente (PRUMO_TAREFA=T-NNN git commit ...), e os escapes também "
              "(SPEC_OK=, DOC_OK=, MENSAGEM_OK= com o motivo)")
 LIMITE_MENSAGEM = 1 << 20
 
-MSG_GANCHOS = ("git {} numa copia do kit sem os ganchos da trava: core.hooksPath nao aponta para .githooks. "
+MSG_GANCHOS = ("git {} numa cópia do kit sem os ganchos da trava: core.hooksPath não aponta para .githooks. "
                "Ligar com: git config core.hooksPath .githooks")
-MSG_LINHA = ("git {} numa copia do kit com config ou repositorio trocado pela linha de comando "
+MSG_LINHA = ("git {} numa cópia do kit com config ou repositório trocado pela linha de comando "
              "(-c, --config-env, --git-dir, --work-tree): recusado")
-MSG_NO_VERIFY = "git {} com --no-verify (ou prefixo) pula os ganchos da trava: recusado numa copia do kit"
-MSG_N = "git commit com -n (ou -n em grupo curto) pula o pre-commit da trava: recusado numa copia do kit"
-MSG_AMBIENTE = ("git commit ou push com config ou repositorio trocado pelo ambiente "
-                "(GIT_CONFIG_*, GIT_DIR, GIT_WORK_TREE): recusado numa copia do kit")
-MSG_PRUMO = "PRUMO_SO_PADROES desliga a lista de termos fora do CI: recusado numa copia do kit"
-MSG_TERMOS = "grava prumo.termos, a chave da lista de termos: a lista e do dono, e o comando do agente nao a grava"
-MSG_GH = ("gh api de escrita em contents ou git: o conteudo que chega ao GitHub por aqui nao passa "
-          "pela trava de termos: recusado numa copia do kit")
-MSG_GRAPHQL = "gh api graphql: o kit nao usa graphql e a trava nao confere o corpo dele: recusado"
-MSG_LISTA = "arquivo intocavel - a lista de termos (prumo.termos) numa copia do kit: so o dono a edita"
-MSG_GITCONFIG = "arquivo intocavel - configuracao global do git numa copia do kit: so o dono a edita"
+MSG_NO_VERIFY = "git {} com --no-verify (ou prefixo) pula os ganchos da trava: recusado numa cópia do kit"
+MSG_N = "git commit com -n (ou -n em grupo curto) pula o pre-commit da trava: recusado numa cópia do kit"
+MSG_AMBIENTE = ("git commit ou push com config ou repositório trocado pelo ambiente "
+                "(GIT_CONFIG_*, GIT_DIR, GIT_WORK_TREE): recusado numa cópia do kit")
+MSG_PRUMO = "PRUMO_SO_PADROES desliga a lista de termos fora do CI: recusado numa cópia do kit"
+MSG_TERMOS = "grava prumo.termos, a chave da lista de termos: a lista é do dono, e o comando do agente não a grava"
+MSG_GH = ("gh api de escrita em contents ou git: o conteúdo que chega ao GitHub por aqui não passa "
+          "pela trava de termos: recusado numa cópia do kit")
+MSG_GRAPHQL = "gh api graphql: o kit não usa graphql e a trava não confere o corpo dele: recusado"
+MSG_LISTA = "arquivo intocável - a lista de termos (prumo.termos) numa cópia do kit: só o dono a edita"
+MSG_GITCONFIG = "arquivo intocável - configuração global do git numa cópia do kit: só o dono a edita"
 
 def tokens(comando):
     texto = comando.replace("`", " ; ").replace("$(", " ; ").replace("\n", " ; ")
@@ -1290,7 +1290,7 @@ if achado:
 conferir_kit() {
     local saida cmd_caso motivo_caso
     saida="$({ printf '%s\n' "$INPUT"; printf '%s' "${ANALISADO:-}"; } | RAIZ="$RAIZ" python3 -c "$JUIZ_KIT" 2>/dev/null)" \
-        || block "erro interno do juiz de copia do kit: rodar o harness do safety-net e levar a correcao ao prumo"
+        || block "erro interno do juiz de cópia do kit: rodar o harness do safety-net e levar a correção ao prumo"
     [ -n "$saida" ] || return 0
     cmd_caso="$(printf '%s\n' "$saida" | head -n 1)"
     motivo_caso="$(printf '%s\n' "$saida" | tail -n +2)"
@@ -1308,7 +1308,7 @@ esac
 CMD="$(printf '%s' "$INPUT" | python3 -c '
 import json, sys
 print(json.load(sys.stdin).get("tool_input", {}).get("command", ""))
-' 2>/dev/null)" || { CMD="(nao lido)"; block "entrada do Bash sem tool_input legivel: a trava nao le o comando"; }
+' 2>/dev/null)" || { CMD="(nao lido)"; block "entrada do Bash sem tool_input legível: a trava não lê o comando"; }
 
 [ -n "$CMD" ] || exit "$ALLOWED_EXIT_CODE"
 
@@ -1364,7 +1364,7 @@ acha() {
     case $st in
         0|1) return "$st" ;;
     esac
-    block "a regra da trava falhou (grep saiu $st): a chamada fica barrada; levar a correcao ao prumo"
+    block "a regra da trava falhou (grep saiu $st): a chamada fica barrada; levar a correção ao prumo"
 }
 
 # Comando encadeado (&&, ||, ;, |, `, $()) nao pode ser liberado so pelo prefixo da whitelist —
@@ -1477,33 +1477,33 @@ check() {
 # casa o mesmo texto de antes, entao so se soma.
 GIT_ARG='("[^"]*"|'"'"'[^'"'"']*'"'"'|[^[:space:]]+)'
 GIT_RE="git([[:space:]]+(-[cC]|--git-dir|--work-tree|--namespace|--super-prefix|--exec-path|--config-env)[[:space:]]+${GIT_ARG}|[[:space:]]+-[^[:space:]]+)*"
-check "$GIT_RE"'[[:space:]]+reset[[:space:]]+--hard' "git reset --hard - destroi alteracoes nao commitadas permanentemente"
+check "$GIT_RE"'[[:space:]]+reset[[:space:]]+--hard' "git reset --hard - destrói alterações não commitadas permanentemente"
 check "$GIT_RE"'[[:space:]]+reset[[:space:]]+--merge' "git reset --merge - pode perder dados"
-check "$GIT_RE"'[[:space:]]+checkout[[:space:]]+--([[:space:]]|$)' "git checkout -- - sobrescreve arquivo com versao do HEAD"
-check "$GIT_RE"'[[:space:]]+checkout[[:space:]]+\.' "git checkout . - descarta todas as alteracoes locais"
-check "$GIT_RE"'[[:space:]]+restore([[:space:]]+--staged)?[[:space:]]+\.' "git restore . - descarta/remove alteracoes locais em massa"
+check "$GIT_RE"'[[:space:]]+checkout[[:space:]]+--([[:space:]]|$)' "git checkout -- - sobrescreve arquivo com versão do HEAD"
+check "$GIT_RE"'[[:space:]]+checkout[[:space:]]+\.' "git checkout . - descarta todas as alterações locais"
+check "$GIT_RE"'[[:space:]]+restore([[:space:]]+--staged)?[[:space:]]+\.' "git restore . - descarta/remove alterações locais em massa"
 check "$GIT_RE"'[[:space:]]+restore[[:space:]]+--source=' "git restore --source - restaura de outro commit, pode sobrescrever"
-check "$GIT_RE"'[[:space:]]+clean[[:space:]]+-[a-z]*[fd]' "git clean -f/-fd/-fdx - remove arquivos nao rastreados em massa"
+check "$GIT_RE"'[[:space:]]+clean[[:space:]]+-[a-z]*[fd]' "git clean -f/-fd/-fdx - remove arquivos não rastreados em massa"
 check "$GIT_RE"'[[:space:]]+push[[:space:]]+([^;|&]*[[:space:]])?(--delete\b|-[a-z]*d[a-z]*\b)' "git push --delete/-d - deleta ref remota"
-check "$GIT_RE"'[[:space:]]+branch[[:space:]]+-d\b' "git branch -D - deleta branch com commits nao mergeados"
+check "$GIT_RE"'[[:space:]]+branch[[:space:]]+-d\b' "git branch -D - deleta branch com commits não mergeados"
 check "$GIT_RE"'[[:space:]]+stash[[:space:]]+drop' "git stash drop - deleta stash com trabalho em progresso"
 check "$GIT_RE"'[[:space:]]+stash[[:space:]]+clear' "git stash clear - deleta todas as stashes"
 check "$GIT_RE"'[[:space:]]+rebase[[:space:]]+(-i|--interactive)' "git rebase -i - pode dropar commits permanentemente"
 check "$GIT_RE"'[[:space:]]+rebase[[:space:]]+--skip' "git rebase --skip - pula commits durante rebase"
-check "$GIT_RE"'[[:space:]]+filter-branch' "git filter-branch - rewrite massivo do historico"
-check "$GIT_RE"'[[:space:]]+filter-repo' "git filter-repo - rewrite massivo do historico"
-check "$GIT_RE"'[[:space:]]+reflog[[:space:]]+expire' "git reflog expire - elimina reflog (ultimo recurso de recuperacao)"
+check "$GIT_RE"'[[:space:]]+filter-branch' "git filter-branch - rewrite massivo do histórico"
+check "$GIT_RE"'[[:space:]]+filter-repo' "git filter-repo - rewrite massivo do histórico"
+check "$GIT_RE"'[[:space:]]+reflog[[:space:]]+expire' "git reflog expire - elimina reflog (último recurso de recuperação)"
 check "$GIT_RE"'[[:space:]]+gc[[:space:]]+--prune=now' "git gc --prune=now - coleta lixo imediatamente"
-check "$GIT_RE"'[[:space:]]+submodule[[:space:]]+deinit[[:space:]]+-f' "git submodule deinit -f - remove submodulos e dados"
-check "$GIT_RE"'[[:space:]]+submodule[[:space:]]+update.*--force' "git submodule update --force - forca atualizacao de submodulos"
-check "$GIT_RE"'[[:space:]]+remote[[:space:]]+remove' "git remote remove - remove configuracao de remote"
+check "$GIT_RE"'[[:space:]]+submodule[[:space:]]+deinit[[:space:]]+-f' "git submodule deinit -f - remove submódulos e dados"
+check "$GIT_RE"'[[:space:]]+submodule[[:space:]]+update.*--force' "git submodule update --force - força atualização de submódulos"
+check "$GIT_RE"'[[:space:]]+remote[[:space:]]+remove' "git remote remove - remove configuração de remote"
 check "$GIT_RE"'[[:space:]]+remote[[:space:]]+set-url' "git remote set-url - altera URL do remote"
-check "$GIT_RE"'[[:space:]]+worktree[[:space:]]+remove[[:space:]]+-f' "git worktree remove -f - remove worktree forcado"
+check "$GIT_RE"'[[:space:]]+worktree[[:space:]]+remove[[:space:]]+-f' "git worktree remove -f - remove worktree forçado"
 # O force vale em qualquer posicao depois do push (git push origin main -f) e em grupo curto (-fd, -uf); o
 # --force-with-lease continua liberado. A ancora depois do -f e do -d e \b, como no hook antigo: colado num
 # separador (git push -f;ls, (git push -f), git push -f&&ls) ainda e force; so o espaco ou o fim deixava passar.
 if acha "${GIT_RE}[[:space:]]+push[[:space:]]+([^;|&]*[[:space:]])?(--force\b|-[a-z]*f[a-z]*\b)" && ! acha 'force-with-lease'; then
-    block "git push --force/-f - sobrescreve historico remoto"
+    block "git push --force/-f - sobrescreve histórico remoto"
 fi
 
 # --- SISTEMA DESTRUTIVO ---
@@ -1588,10 +1588,10 @@ sys.exit(0 if em_comando("(?:rimraf|del-cli)", pacote) else 1)
 ' 2>/dev/null
 }
 if rm_recursivo_forcado; then
-    block "rm recursivo e forcado - remove diretorio inteiro sem confirmacao"
+    block "rm recursivo e forçado - remove diretório inteiro sem confirmação"
 fi
 if rimraf_em_comando; then
-    block "rimraf/del-cli - rm -rf com outro nome, remove diretorio inteiro sem confirmacao"
+    block "rimraf/del-cli - rm -rf com outro nome, remove diretório inteiro sem confirmação"
 fi
 # --- PAYLOAD DE INTERPRETADOR ---
 # O hook le o TEXTO do comando. Ate 02/09/2026 nenhuma regra olhava dentro do payload
@@ -1609,25 +1609,25 @@ eh_payload_de_interpretador() {
     return 1
 }
 if eh_payload_de_interpretador; then
-    check '\bshutil\.rmtree\(' "shutil.rmtree() em payload de interpretador - apaga arvore de diretorio"
-    check '\bos\.(remove|unlink|rmdir|removedirs)\(' "os.remove/unlink/rmdir em payload - apaga arquivo ou diretorio"
+    check '\bshutil\.rmtree\(' "shutil.rmtree() em payload de interpretador - apaga árvore de diretório"
+    check '\bos\.(remove|unlink|rmdir|removedirs)\(' "os.remove/unlink/rmdir em payload - apaga arquivo ou diretório"
     check '\.unlink\(' "unlink() em payload - apaga arquivo"
-    check '(\bfs\.(promises\.)?|require\([\x27"]fs[\x27"]\)\.|\bfsp\.|\bfse\.)(rm|unlink|rmdir|remove)(sync)?\(' "fs.rm/unlink/rmdir em payload - apaga arquivo ou diretorio"
-    check '\b(rmsync|unlinksync|rmdirsync)\(' "fs.rmSync/unlinkSync/rmdirSync em payload - apaga arquivo ou diretorio"
-    check '\brimraf\b' "rimraf em payload - apaga arvore de diretorio"
+    check '(\bfs\.(promises\.)?|require\([\x27"]fs[\x27"]\)\.|\bfsp\.|\bfse\.)(rm|unlink|rmdir|remove)(sync)?\(' "fs.rm/unlink/rmdir em payload - apaga arquivo ou diretório"
+    check '\b(rmsync|unlinksync|rmdirsync)\(' "fs.rmSync/unlinkSync/rmdirSync em payload - apaga arquivo ou diretório"
+    check '\brimraf\b' "rimraf em payload - apaga árvore de diretório"
     check '\b(os\.system|os\.popen|subprocess\.[a-z_]+|execsync|spawnsync|exec)\([^)]*\brm[[:space:]]+-' "rm chamado de dentro do payload do interpretador"
 fi
 
-check 'find[[:space:]].*-delete\b' "find -delete - remove arquivos em lote sem confirmacao"
+check 'find[[:space:]].*-delete\b' "find -delete - remove arquivos em lote sem confirmação"
 check 'find[[:space:]].*-exec[[:space:]]+rm' "find -exec rm - remove arquivos em lote via exec"
-check 'chmod[[:space:]]+(-r[[:space:]]+)?777\b' "chmod 777 - permissoes totais, risco de seguranca"
-check 'chmod[[:space:]]+(-r[[:space:]]+)?a\+rwx' "chmod a+rwx - permissoes totais, risco de seguranca"
-check '\bsudo[[:space:]]+rm\b' "sudo rm - escala privilegios para destruir dados"
+check 'chmod[[:space:]]+(-r[[:space:]]+)?777\b' "chmod 777 - permissões totais, risco de segurança"
+check 'chmod[[:space:]]+(-r[[:space:]]+)?a\+rwx' "chmod a+rwx - permissões totais, risco de segurança"
+check '\bsudo[[:space:]]+rm\b' "sudo rm - escala privilégios para destruir dados"
 if acha '\bsudo\b' && acha '\bsudo\b.*-[a-z]*r[a-z]*f'; then
-    block "sudo com -rf - escala privilegios + destruicao recursiva"
+    block "sudo com -rf - escala privilégios + destruição recursiva"
 fi
 check '\bmkfs(\.[a-z0-9]+)?\b' "mkfs - formata filesystem"
-check '\bdd[[:space:]].*if=' "dd - escrita em baixo nivel no disco"
+check '\bdd[[:space:]].*if=' "dd - escrita em baixo nível no disco"
 # shred so vale em POSICAO DE COMANDO. A regra antiga (palavra solta) barrava a palavra
 # citada em grep, heredoc ou mensagem de commit encadeada. Posicao de comando: inicio de
 # linha, depois de ; | & ( { ` $( ou then/do/else/!, depois de -exec, dentro de sh -c "...",
@@ -1641,17 +1641,17 @@ sys.exit(0 if em_comando("shred") else 1)
 ' 2>/dev/null
 }
 if shred_em_comando; then
-    block "shred - sobrescreve e apaga arquivos de forma irreversivel"
+    block "shred - sobrescreve e apaga arquivos de forma irreversível"
 fi
-check 'history[[:space:]]+-c\b' "history -c - limpa historico de comandos"
+check 'history[[:space:]]+-c\b' "history -c - limpa histórico de comandos"
 
 # --- DOCKER DESTRUTIVO ---
 check 'docker[[:space:]]+system[[:space:]]+prune' "docker system prune - remove containers/imagens/volumes em massa"
 check 'docker[[:space:]]+volume[[:space:]]+prune' "docker volume prune - remove volumes em massa"
 check 'docker[[:space:]]+network[[:space:]]+prune' "docker network prune - remove networks em massa"
 check 'docker[[:space:]]+container[[:space:]]+prune' "docker container prune - remove containers parados em massa"
-check 'docker[[:space:]]+image[[:space:]]+prune' "docker image prune - remove imagens nao utilizadas em massa"
-check 'docker[[:space:]]+rm[[:space:]]+-f' "docker rm -f - forca remocao de container"
+check 'docker[[:space:]]+image[[:space:]]+prune' "docker image prune - remove imagens não utilizadas em massa"
+check 'docker[[:space:]]+rm[[:space:]]+-f' "docker rm -f - força remoção de container"
 check 'docker[[:space:]]+rmi[[:space:]]' "docker rmi - remove imagem"
 check 'docker[[:space:]]+volume[[:space:]]+rm' "docker volume rm - remove volume com dados"
 check 'docker[[:space:]]+network[[:space:]]+rm' "docker network rm - remove network"
@@ -1659,7 +1659,7 @@ check 'docker[[:space:]]+network[[:space:]]+rm' "docker network rm - remove netw
 # --- KUBERNETES DESTRUTIVO ---
 check 'kubectl[[:space:]]+delete' "kubectl delete - deleta recursos de infraestrutura"
 check 'kubectl[[:space:]]+.*--all\b' "kubectl --all - afeta todos os recursos"
-check 'kubectl[[:space:]]+.*--force\b' "kubectl --force - forca operacao destrutiva"
+check 'kubectl[[:space:]]+.*--force\b' "kubectl --force - força operação destrutiva"
 
 # --- SQL E ORM DESTRUTIVO ---
 # O banco de desenvolvimento pode ter dado real e ser compartilhado com o time, e o
@@ -1670,7 +1670,7 @@ check 'kubectl[[:space:]]+.*--force\b' "kubectl --force - forca operacao destrut
 # Quando a acao for legitima, ela e do humano, rodando a mao. Nao ha escape aqui.
 check '\bdrop[[:space:]]+(table|database|schema|view|index|sequence|trigger|synonym|procedure|function|package|materialized[[:space:]]+view)\b' "DROP - remove estrutura do banco"
 check '\btruncate[[:space:]]+(table[[:space:]]+)?[a-z_]' "TRUNCATE - remove todos os dados da tabela"
-check '\bdelete[[:space:]]+from\b' "DELETE FROM - remove registro. Com WHERE ou sem, nao se roda por aqui"
+check '\bdelete[[:space:]]+from\b' "DELETE FROM - remove registro. Com WHERE ou sem, não se roda por aqui"
 check '\balter[[:space:]]+table\b.*\bdrop\b' "ALTER TABLE ... DROP - remove coluna ou constraint"
 # Nome da tabela e qualquer token sem espaco: so letra e _ deixava passar tb_mod1_x,
 # schema.tabela e "TABELA", que e o nome real nos bancos dos projetos.
@@ -1689,15 +1689,15 @@ check '\bdb::[[:space:]]*unprepared\(' "DB::unprepared - executa SQL cru sem bin
 # porque o tinker por heredoc poe o codigo em outra linha.
 if acha 'artisan[[:space:]]+tinker' \
     && acha '::[[:space:]]*factory[[:space:]]*\('; then
-    block "factory em tinker - make() e create() gravam na base de verdade; factory so em teste"
+    block "factory em tinker - make() e create() gravam na base de verdade; factory só em teste"
 fi
 # Mudar schema e semear dado sao acoes do humano, pelo mesmo motivo do bloco acima, salvo a
 # calibracao BANCO_NASCE_DE_MIGRATION do conf (base greenfield, sem dado real). A regra de
 # schema do projeto (quem altera e por qual caminho) mora em spec/regras.md.
 # O regex nao casa migrate:status (whitelisted acima) por exigir fim de palavra apos "migrate".
 if [ "${BANCO_NASCE_DE_MIGRATION:-0}" != "1" ]; then
-    check 'php[[:space:]]+artisan[[:space:]]+migrate([[:space:]]|$)' "php artisan migrate - altera o schema do banco; quem roda e o humano, ver a regra de schema em spec/regras.md${AVISO_CONF:+ $AVISO_CONF}"
-    check 'php[[:space:]]+artisan[[:space:]]+db:seed' "db:seed - grava dado no banco; quem roda e o humano, ver spec/regras.md${AVISO_CONF:+ $AVISO_CONF}"
+    check 'php[[:space:]]+artisan[[:space:]]+migrate([[:space:]]|$)' "php artisan migrate - altera o schema do banco; quem roda é o humano, ver a regra de schema em spec/regras.md${AVISO_CONF:+ $AVISO_CONF}"
+    check 'php[[:space:]]+artisan[[:space:]]+db:seed' "db:seed - grava dado no banco; quem roda é o humano, ver spec/regras.md${AVISO_CONF:+ $AVISO_CONF}"
 fi
 check 'php[[:space:]]+artisan[[:space:]]+migrate:rollback' "migrate:rollback - reverte migrations (pode perder dados)"
 check 'php[[:space:]]+artisan[[:space:]]+migrate:reset' "migrate:reset - reverte todas as migrations"
@@ -1705,7 +1705,7 @@ check 'php[[:space:]]+artisan[[:space:]]+migrate:fresh' "migrate:fresh - recria 
 check 'php[[:space:]]+artisan[[:space:]]+db:wipe' "db:wipe - limpa banco de dados"
 
 # --- EXECUCAO DE CODIGO ARBITRARIO ---
-check '\b(curl|wget)\b.*\|.*\b(ba)?sh\b' "pipe para shell - executa codigo arbitrario baixado"
+check '\b(curl|wget)\b.*\|.*\b(ba)?sh\b' "pipe para shell - executa código arbitrário baixado"
 # O mesmo codigo baixado entregue ao shell sem pipe: processo de substituicao (bash <(curl ...), source <(...),
 # . <(...), bash < <(...)), here-string, e a saida do curl como argumento de sh -c / bash -c / eval, entre aspas
 # ou nao, com $( ) ou crase, ou como o proprio comando ($(curl ...)). Posicao de comando, como o rm: guardar a
@@ -1730,11 +1730,11 @@ sys.exit(0 if any(re.search(p, texto) for p in padroes) else 1)
 ' 2>/dev/null
 }
 if curl_entregue_ao_shell; then
-    block "curl/wget entregue ao shell por substituicao - executa codigo arbitrario baixado"
+    block "curl/wget entregue ao shell por substituicao - executa código arbitrário baixado"
 fi
 
 # ============================================
 # 3. COMANDOS NAO RECONHECIDOS -> permitir com log
 # ============================================
-log_action "NAO_RECONHECIDO" "comando nao classificado explicitamente"
+log_action "NAO_RECONHECIDO" "comando não classificado explicitamente"
 exit "$ALLOWED_EXIT_CODE"

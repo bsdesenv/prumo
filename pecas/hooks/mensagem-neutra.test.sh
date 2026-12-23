@@ -179,7 +179,7 @@ novo_repo n4 neutra
 printf 'x\n' >"$tmp/n4/.git/prumo"
 mudar "$tmp/n4" a.txt
 MENSAGEM_OK="motivo com dez letras" git -C "$tmp/n4" commit -q -m "feat: T-100 x" 2>"$tmp/err"; conferir "MENSAGEM_OK sem poder gravar recusa" 1 $?
-dizer "MENSAGEM_OK sem registro diz por que" "nao foi gravado"
+dizer "MENSAGEM_OK sem registro diz por que" "não foi gravado"
 mudar "$N1" a.txt
 MENSAGEM_OK="motivo com dez letras" git -C "$N1" commit -q -m "feat: x" -m "Spec-OK: motivo com dez letras" 2>"$tmp/err"; conferir "MENSAGEM_OK passa com trailer Spec-OK no texto (a guarda so olha a marca)" 0 $?
 # Motivo so de espacos: aparado fica vazio, recusa e nada grava. Espaco na borda nao conta para o minimo.
@@ -212,7 +212,7 @@ novo_repo n6 neutra
 printf 'x\n' >"$tmp/n6/.git/prumo"
 mudar "$tmp/n6" lib/x.txt
 SPEC_OK="motivo com dez letras" git -C "$tmp/n6" commit -q -m "feat: x" 2>"$tmp/err"; conferir "SPEC_OK sem poder gravar recusa" 1 $?
-dizer "SPEC_OK sem registro diz por que" "SPEC_OK nao foi gravado"
+dizer "SPEC_OK sem registro diz por que" "SPEC_OK não foi gravado"
 novo_repo n10 neutra
 mudar "$tmp/n10" lib/x.txt
 SPEC_OK="          " git -C "$tmp/n10" commit -q -m "feat: x" 2>"$tmp/err"; conferir "SPEC_OK com 10 espacos recusa" 1 $?

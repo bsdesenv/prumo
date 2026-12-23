@@ -171,7 +171,7 @@ if [ -f "$hooks/pre-commit" ]; then
   printf '#!/bin/sh\nexit 0\n' >"$hooks/pre-commit.d/30-sem-bit"
   precommit "$hooks/pre-commit" backend/extensao.txt
   conferir "pre-commit.d: arquivo sem permissao de execucao barra" 1 $?
-  grep -q 'permissao de execucao' "$tmp/err"
+  grep -q 'permissão de execução' "$tmp/err"
   conferir "pre-commit.d: e a mensagem diz o que fazer" 0 $?
   rm -r "$hooks/pre-commit.d" backend/extensao.txt
 
@@ -497,7 +497,7 @@ mig=backend/database/migrations/2026_10_04_000000_cria_x.php
 
 acompanha m-nenhuma "$mig"
 conferir "spec-acompanha: migration nova sem spec reprova" 1 $?
-head -n 1 "$tmp/err" | grep -q '^.\{0,10\}commit-msg: este commit toca codigo que a spec/ descreve e nao traz a spec/ junto\.'
+head -n 1 "$tmp/err" | grep -q '^.\{0,10\}commit-msg: este commit toca código que a spec/ descreve e não traz a spec/ junto\.'
 conferir "spec-acompanha: a primeira linha e a decisao" 0 $?
 acompanha m-nenhuma "$mig" spec/produto.md
 conferir "spec-acompanha: migration nova com spec/produto.md passa" 0 $?
@@ -581,7 +581,7 @@ acompanha_mtime() {
 envelhecer
 acompanha_mtime m-nenhuma "$mig"
 conferir "spec-acompanha mtime: migration nova com a spec velha reprova" 1 $?
-head -n 1 "$tmp/err" | grep -q 'commit-msg: este commit toca codigo que a spec/ descreve'
+head -n 1 "$tmp/err" | grep -q 'commit-msg: este commit toca código que a spec/ descreve'
 conferir "spec-acompanha mtime: a primeira linha e a decisao" 0 $?
 grep -q 'atualizar o doc aceito' "$tmp/err"
 conferir "spec-acompanha mtime: a saida 1 pede atualizar o doc aceito" 0 $?
@@ -746,7 +746,7 @@ git tag -a v1.0.3 -m v1.0.3
 export PRE_PUSH_COMANDO_VERIFICAR=false
 empurrar_responde "$h" n
 conferir "pre-push trabalho: verificacao vermelha com terminal nao para" 0 $?
-grep -q 'divergem do codigo' "$tmp/err"
+grep -q 'divergem do código' "$tmp/err"
 conferir "pre-push trabalho: com terminal avisa a divergencia" 0 $?
 
 git commit -q --allow-empty -m "fix: i"
@@ -754,7 +754,7 @@ i=$(git rev-parse HEAD)
 git tag -a v1.0.4 -m v1.0.4
 empurrar_sem_terminal "$i"
 conferir "pre-push trabalho: verificacao vermelha sem terminal para" 1 $?
-head -n 1 "$tmp/err" | grep -q '^pre-push: a doc ou o inventario divergem do codigo; rode sh '
+head -n 1 "$tmp/err" | grep -q '^pre-push: a doc ou o inventário divergem do código; rode sh '
 conferir "pre-push trabalho: a primeira linha carrega a decisao da verificacao" 0 $?
 empurrar_sem_terminal "$i"
 conferir "pre-push trabalho: segundo push do mesmo SHA com verificacao vermelha passa" 0 $?
@@ -763,7 +763,7 @@ git commit -q --allow-empty -m "fix: j"
 j=$(git rev-parse HEAD)
 empurrar_sem_terminal "$j"
 conferir "pre-push trabalho: release pendente e verificacao vermelha sem terminal param" 1 $?
-grep -q 'divergem do codigo' "$tmp/err" && grep -q 'vai subir sem release' "$tmp/err"
+grep -q 'divergem do código' "$tmp/err" && grep -q 'vai subir sem release' "$tmp/err"
 conferir "pre-push trabalho: a parada unica traz as duas mensagens" 0 $?
 empurrar_sem_terminal "$j"
 conferir "pre-push trabalho: segundo push depois da parada unica passa" 0 $?
