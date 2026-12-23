@@ -441,8 +441,39 @@ if [ "$c" -eq 0 ] && [ "${dentro%, grupo*}" = "${fora%, grupo*}" ] \
   && [ "${dentro#*, grupo}" = " do pai: True, stdin nulo: True" ]; then r=0; else r=1; fi
 confere "o harness enxerga o mesmo stdin, grupo e sinais" "$r" "$TMP/s19"
 
+L=$TMP/lista
+base "$L"
+for par in um:dois dois:um; do
+  cat > "$L/${par%:*}.test.sh" <<EOF
+#!/bin/sh
+: > ${par%:*}.marca
+for i in 1 2 3; do [ -e ${par#*:}.marca ] && exit 0; sleep 1; done
+exit 1
+EOF
+done
+roda "$L" "$TMP/l1" um.test.sh dois.test.sh; c=$?
+if [ "$c" -eq 0 ] && tail -1 "$TMP/l1" | grep -q 'parcial, 2 harnesses'; then r=0; else r=1; fi
+confere "lista: dois testes que se esperam passam juntos" "$r" "$TMP/l1"
+N=$TMP/lista-nome
+base "$N"
+printf '#!/bin/sh\n: > um.marca\n' > "$N/um.test.sh"
+printf '#!/bin/sh\nexit 1\n' > "$N/ruim.test.sh"
+roda "$N" "$TMP/l3" um.test.sh nao.test.sh; d=$?
+if [ -e "$N/um.marca" ]; then d=rodou; fi
+roda "$N" "$TMP/l2" ruim.test.sh; c=$?
+if [ "$c" -eq 1 ] && [ "$d" = 2 ]; then r=0; else r=1; fi
+confere "lista: vermelho sai 1, nome errado sai 2" "$r" "$TMP/l3"
+( unset GITHUB_ACTIONS; export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1; roda "$L" "$TMP/l4" um.test.sh dois.test.sh ); c=$?
+confere "lista: roda sem ganchos e sem lista de termos" "$c" "$TMP/l4"
+TESTAR_PRAZO=2 roda "$TMP/preso" "$TMP/l6" trava.test.sh; c=$?
+if [ "$c" -eq 1 ] && grep -qx 'FALHA  trava.test.sh (passou de 2 s: encerrado)' "$TMP/l6"; then r=0; else r=1; fi
+confere "lista: o teste que trava é encerrado no prazo" "$r" "$TMP/l6"
+( unset GITHUB_ACTIONS; export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1; roda "$L" "$TMP/l5" ); c=$?
+if [ "$c" -eq 1 ] && grep -q 'ganchos do kit' "$TMP/l5"; then r=0; else r=1; fi
+confere "sem argumentos: o portão inteiro, com as exigências" "$r" "$TMP/l5"
+
 if [ "$falhas" -eq 0 ]; then
-  echo "testar-saida: 20 casos verdes"
+  echo "testar-saida: 25 casos verdes"
   exit 0
 fi
 echo "testar-saida: $falhas caso(s) falharam"

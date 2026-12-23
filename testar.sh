@@ -6,7 +6,8 @@
 # nova entra sozinha, sem lista para esquecer de atualizar. Cada um roda pelo interpretador do
 # próprio shebang, porque nem todos têm bit de execução.
 #
-# Uso (de qualquer diretório): sh testar.sh [-v]
+# Uso (de qualquer diretório): sh testar.sh [-v] [testes]
+# Com testes nos argumentos, só eles rodam, ao mesmo tempo: é a verificação de uma tarefa. O portão é sem argumentos.
 # Sem -v, a rodada verde imprime só o resumo: a linha de cada harness verde não ocupa o contexto de quem lê.
 # Com -v, cada harness verde ganha a sua linha, como antes. A falha aparece igual nos dois modos.
 #
@@ -15,13 +16,13 @@
 
 set -u
 VERBOSO=0
-[ "${1:-}" = -v ] && VERBOSO=1
+[ "${1:-}" = -v ] && { VERBOSO=1; shift; }
 cd "$(dirname "$0")" || exit 1
 
 # Fora do CI, o portão local só roda com os ganchos ligados e a lista de termos apontada (D3). Sem eles,
 # o commit e o push não passam pela trava, e a conferência para antes dos harnesses com a instrução.
 # A lista não é impressa: a trava responde só pelo código de saída (2 = sem lista).
-if [ "${GITHUB_ACTIONS:-}" != true ]; then
+if [ $# -eq 0 ] && [ "${GITHUB_ACTIONS:-}" != true ]; then
   if [ "$(git config --get core.hooksPath 2>/dev/null)" != .githooks ]; then
     echo "testar: os ganchos do kit não estão ligados. Ligue uma vez por clone: git config core.hooksPath .githooks" >&2
     exit 1
@@ -57,16 +58,29 @@ codigo() {
 # Os mais longos entram primeiro na fila, para não sobrarem sozinhos na cauda; nome que não existe é ignorado.
 # A fila só muda a ordem de execução: a impressão segue a ordem da lista.
 #
-# Os que medem o tempo contra um teto (SERIAIS) não rodam na fase em paralelo: a carga de 8 harnesses mexe no
+# Os que medem o tempo contra um teto (SERIAIS) não rodam na fase em paralelo: a carga dos outros mexe no
 # relógio. Rodam depois dela, sozinhos, um por vez, na ordem de SERIAIS, e contam como os demais. Aqui o nome que
 # não está na lista é erro: o harness de relógio que sai do portão sem aviso não passa. O safety-net.test.sh (teto
 # de 2 s, com folga), o guarda-segredo (o relógio dele só pega explosão) e os de prazo de espera ficam na fase em
 # paralelo.
-LONGOS='tests/instalacao.test.sh
-tests/guarda-mutacao.test.py
+LONGOS='tests/atualizacao-pacote.test.sh
+tests/instalacao.test.sh
+tests/fluxo-opcionais.test.sh
 pecas/claude/hooks/safety-net.test.sh
+manutencao/avaliacao/avaliar.test.py
+pecas/opencode/plugins/safety-net.test.mjs
+tests/instalar-equipe.test.py
+tests/atualizar.test.py
 tests/safety-net-sobras.test.sh
-pecas/opencode/plugins/safety-net.test.mjs'
+tests/guarda-mutacao.test.py
+pecas/scripts/frentes/assumir.test.sh
+pecas/scripts/verificar.test.sh
+tests/ambiente-uma-vez.test.py
+tests/instalar-abrir.test.py
+tests/ambiente-juncao-perdas.test.py
+tests/igualdade-escolhas.test.py
+tests/atualizar-caracterizacao.test.py
+pecas/claude/hooks/prumo_frente/trava-frente.test.py'
 SERIAIS='tests/guarda-tempo.test.py'
 INICIO=$(date +%s)
 T=$(mktemp -d) || exit 1
@@ -74,9 +88,18 @@ trap 'rm -rf "$T"' EXIT
 JOBS=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
 [ "$JOBS" -gt 8 ] && JOBS=8
 [ "$JOBS" -lt 1 ] && JOBS=1
+[ $# -gt 0 ] && [ "$JOBS" -lt 2 ] && JOBS=2
 git ls-files -z --cached --others --exclude-standard '*.test.py' '*.test.sh' '*.test.mjs' | tr '\0' '\n' > "$T/lista"
 printf '%s\n' "$LONGOS" > "$T/longos"
 printf '%s\n' "$SERIAIS" > "$T/seriais"
+# Com harnesses nos argumentos, só eles rodam, juntos: é a verificação de uma tarefa, e não o portão.
+if [ $# -gt 0 ]; then
+  for h in "$@"; do
+    grep -qxF -- "$h" "$T/lista" || { echo "testar: não é harness do kit: $h" >&2; exit 2; }
+  done
+  printf '%s\n' "$@" > "$T/lista"
+  grep -xF -f "$T/lista" "$T/seriais" > "$T/pedidos"; mv "$T/pedidos" "$T/seriais"
+fi
 # Nome de SERIAIS fora da lista: erro antes de rodar qualquer harness.
 awk 'FILENAME == ARGV[1] { S[++ns] = $0; next }
   { achou[$0] = 1 }
@@ -163,7 +186,7 @@ awk -v ps="$T/pares-seriais" 'FILENAME == ARGV[1] { S[++ns] = $0; next }
     for (i = 1; i <= nl; i++) if ((L[i] in num) && !(L[i] in feito)) { print num[L[i]]; print L[i]; feito[L[i]] = 1 }
     for (i = 1; i <= n; i++) if (!(nome[i] in feito)) { print i; print nome[i] }
   }' "$T/seriais" "$T/longos" "$T/lista" | tr '\n' '\0' | xargs -0 -n 2 -P "$JOBS" sh "$T/rodar.sh" "$T" "$PRAZO"
-tr '\n' '\0' < "$T/pares-seriais" | xargs -0 -n 2 -P 1 sh "$T/rodar.sh" "$T" "$PRAZO"
+[ -s "$T/pares-seriais" ] && tr '\n' '\0' < "$T/pares-seriais" | xargs -0 -n 2 -P 1 sh "$T/rodar.sh" "$T" "$PRAZO"
 
 ok=0
 falhas=""
@@ -198,18 +221,20 @@ done < "$T/lista"
 # O portão da versão confere o package.json com as docs que citam prumo@X, o CHANGELOG e a imagem do site.
 # Entre lançamentos, a tag é a própria versão do package.json: pega só divergência de verdade; o publicar
 # roda o mesmo verificador com a tag real.
-VERSAO=$(python3 -I -c 'import json; print(json.load(open("package.json", encoding="utf-8"))["version"])' 2>/dev/null)
-saida=$(sh manutencao/verificar-versao.sh "v$VERSAO" 2>&1); cod=$?
-if [ "$cod" -eq 0 ]; then
-  ok=$((ok + 1))
-  [ "$VERBOSO" -eq 1 ] && printf 'ok     manutencao/verificar-versao.sh: %s\n' "$saida"
-else
-  falhas="$falhas manutencao/verificar-versao.sh"
-  printf 'FALHA  manutencao/verificar-versao.sh%s\n' "$(codigo "$cod")"
-  if [ -z "$saida" ]; then
-    echo "       (saída vazia)"
+if [ $# -eq 0 ]; then
+  VERSAO=$(python3 -I -c 'import json; print(json.load(open("package.json", encoding="utf-8"))["version"])' 2>/dev/null)
+  saida=$(sh manutencao/verificar-versao.sh "v$VERSAO" 2>&1); cod=$?
+  if [ "$cod" -eq 0 ]; then
+    ok=$((ok + 1))
+    [ "$VERBOSO" -eq 1 ] && printf 'ok     manutencao/verificar-versao.sh: %s\n' "$saida"
   else
-    printf '%s\n' "$saida" | sed 's/^/     ! /'
+    falhas="$falhas manutencao/verificar-versao.sh"
+    printf 'FALHA  manutencao/verificar-versao.sh%s\n' "$(codigo "$cod")"
+    if [ -z "$saida" ]; then
+      echo "       (saída vazia)"
+    else
+      printf '%s\n' "$saida" | sed 's/^/     ! /'
+    fi
   fi
 fi
 
@@ -217,4 +242,8 @@ if [ -n "$falhas" ]; then
   echo "testar: $ok verdes, falharam:$falhas"
   exit 1
 fi
-echo "testar: $ok harnesses verdes em $(($(date +%s) - INICIO))s"
+if [ $# -gt 0 ]; then
+  echo "testar: parcial, $ok harnesses verdes em $(($(date +%s) - INICIO))s (o portão é sem argumentos)"
+else
+  echo "testar: $ok harnesses verdes em $(($(date +%s) - INICIO))s"
+fi

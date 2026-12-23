@@ -18,4 +18,4 @@ As regras de operação valem pelas fontes, que não se copiam aqui:
   prompt entregue.
 - Saída de Bash curta; chamadas independentes na mesma resposta.
 - No fim de cada fase, meça com `python3 pecas/claude/medir-consumo.py`.
-- O portão de entrega neste repositório é `sh testar.sh`; o `verificar-entrega.sh` de `pecas/` é o modelo dos projetos.
+- O portão de entrega neste repositório é `sh testar.sh`; o `verificar-entrega.sh` de `pecas/` é o modelo dos projetos. O `verifica` com mais de um teste usa `sh testar.sh <testes>`.

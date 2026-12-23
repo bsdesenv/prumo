@@ -164,7 +164,7 @@ justificativa: 3 tarefas numa etapa só, sem arquivo em comum; o CHANGELOG das t
 - executor: pleno
 - decidir: portabilidade: as partes no sh do Linux e no do macOS, sem vetor e sem `wait -n`
 
-### T-2803 — O testar.sh roda juntos os testes de uma tarefa e começa pelos longos de hoje [pendente]
+### T-2803 — O testar.sh roda juntos os testes de uma tarefa e começa pelos longos de hoje [concluida]
 - refs: AC-2803
 - depende: -
 - escreve: CLAUDE.md, testar.sh, tests/testar-saida.test.sh
