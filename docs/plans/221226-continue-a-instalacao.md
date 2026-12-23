@@ -350,7 +350,7 @@ Depois da conferência frase a frase no produto, nove frases foram trocadas. Ent
 
 O dono testou o pacote 1.6.100 num projeto que já tinha o prumo e num novo. Estranhou a frase "Entra nos commits: nada. Dois devs no mesmo plano: não funciona." A regra de produto dele: dois devs usam o mesmo ambiente de IA da mesma forma que se ele tivesse sido commitado com o projeto. Um dev começa, sobe o ambiente para um repositório à parte e avisa os demais para apontar o prumo para lá.
 
-**Decisão do dono, em 22/12/2026:** a 1.7.0 leva E28 a E32 e não espera pelo resto. O E33 entrou depois, em 23/12/2026: é defeito achado no CI, e sem o macOS verde a versão não sai.
+**Decisão do dono, em 22/12/2026:** a 1.7.0 leva E28 a E32 e não espera pelo resto. O E33, o E35 e o E36 entraram depois, em 23/12/2026: são defeitos. O E33 apareceu no CI, e sem o macOS verde a versão não sai. Os outros dois apareceram na prova com os assistentes de verdade: o OpenCode ficava sem enviar, e todo commit trazia um aviso interno.
 
 | Item | O que a pessoa vê | Como se prova | Estado |
 |---|---|---|---|
@@ -361,6 +361,8 @@ O dono testou o pacote 1.6.100 num projeto que já tinha o prumo e num novo. Est
 | E32 | O assistente recebe o ambiente no começo da conversa e o envia ao fechar a tarefa. Se falhar, avisa e segue. A regra fica no `CLAUDE.md` só de quem usa o ambiente à parte. | `tests/instalar-pendencias.test.py`, `tests/settings.test.py`, `tests/atualizar.test.py` e `tests/roteiro.test.sh` | feito (09e7b9d) |
 | E33 | Nenhuma tela muda. A sessão de terminal dos testes deixa de esperar para sempre, e o portão encerra e nomeia o teste que trava. | `tests/instalar-auditoria.test.py` (a regra do macOS) e `tests/testar-saida.test.sh` | feito (c183905 e 623a3fd) |
 | E34 | A página responde pela equipe, e as telas são as de agora. | Os geradores rodaram de novo, e as telas e a imagem do instalador saíram iguais byte a byte. | feito (ed781e1) |
+| E35 | O que o assistente cria para si, como o `node_modules` do OpenCode, não vai ao ambiente da equipe. A regra do `CLAUDE.md` diz quem guarda o arquivo que o git do código ignora. | `tests/ambiente-assistente.test.py`, e os dois assistentes de verdade: recebem no começo e enviam no fim, sem ninguém pedir. | feito (597fa7d, e6a5267, c80e146, 4fc3346, df8322e e 40c2824) |
+| E36 | O commit comum não recebe mais um aviso sobre tarefa de plano. Ele só sai com um plano aprovado e tarefa aberta, e em linguagem simples. | `pecas/hooks/mapa.test.sh` | feito (1506943 e 61922d9) |
 
 Fica para a versão seguinte, nesta ordem:
 
@@ -416,9 +418,15 @@ Nenhum caso até agora.
 - CI no 623a3fd (rodada 51296080282): Ubuntu 22.04 e 24.04 verdes, e o macOS verde, 151 harnesses em 1792 s, depois de três pedidos sem máquina.
 - Portão no 623a3fd: 151 verdes em 313 s.
 - Portão no f08f815, ainda sem a entrada da equipe: 159 verdes em 310 s.
-- Portão do conjunto final da terceira rodada: a preencher.
-- Portão da linha da 1.7.0 com a terceira rodada: a preencher.
-- CI do conjunto final: a preencher.
+- Portão do conjunto final da terceira rodada, no 10aa88b, o último commit de código: 160 verdes em 309 s. O ed781e1 só muda a página e o README, e os testes deles passaram.
+- Portão do conjunto com o E35, no c80e146: 161 verdes em 653 s.
+- Portão da linha da 1.7.0 com a terceira rodada, no 8004b82: 150 verdes em 542 s. O pacote tem 5.207.543 bytes, a 35 KB do teto da linha (5 MiB).
+- Prova pela porta do npm, com o pacote do 8004b82 e o número de teste 1.6.101: a Ana e o Beto, 33 conferências, nenhuma falha; quem está na 1.6.2 publicada e atualiza, com o Claude Code, com o OpenCode e com os dois, 24 conferências, nenhuma falha. Depois do `remover`, só ficam os arquivos da pessoa.
+- Prova com o GitHub de verdade, no mesmo pacote e num repositório privado de teste: a Ana envia, o Beto erra o endereço, lê o motivo, acerta e recebe tudo; os dois mudam lugares diferentes, a mesma linha e enviam no mesmo instante. 15 conferências, nenhuma falha. Cada `enviar` levou de 8 a 14 s, e cada `receber`, de 2 a 12 s.
+- Ensaio do lançamento: o commit da 1.7.0 numa cópia descartável, com o número e as novidades. `verificar-versao.sh v1.7.0` em 0. Portão: 148 verdes em 861 s, com a máquina em carga 55 por outro trabalho; `instalar-abrir` e `instalar-equipe` estouraram o prazo e, repetidos com a máquina livre, passaram. O pacote do ensaio tem 5.211.027 bytes.
+- CI no 15cb11d (rodada 51325614861): Ubuntu 22.04 e 24.04 verdes, e o macOS verde, 160 harnesses em 1988 s, depois de um pedido sem máquina.
+- Prova com o assistente de verdade (o dono aprovou, com teto de US$ 1): uma tarefa comum, sem que o pedido fale do ambiente, no Haiku. O Claude Code recebeu antes de mexer em arquivo, commitou, salvou e enviou, e a Ana recebeu a mudança: cinco conferências de cinco, US$ 0,006. O OpenCode recebeu e salvou, mas o envio foi recusado (E35), US$ 0,016. Com o conserto, no 1506943: o Claude Code, três vezes seguidas, cinco de cinco em todas, com o `receber` como primeiro comando e o `enviar` como último; o OpenCode, cinco de cinco. Todas as provas do dia custaram menos de US$ 0,10.
+- O que a bancada ensinou: o Claude Code ignora o `CLAUDE.md` dentro da pasta temporária dele, e lá uma das provas falhou por isso. Numa pasta comum ele o carrega. Sem tela, numa pasta em que a pessoa nunca aceitou a confiança, ele também ignora as permissões do projeto; no terminal e na extensão do VS Code, ele pergunta antes da primeira conversa.
 
 ## Conferência
 
@@ -481,10 +489,13 @@ Duas lentes de juiz, com três rodadas cada (22 e 23/12/2026).
 
 - a junção (E31) · rodada 1 · 5 BLOQUEIA, 3 CORRIGE
 - a junção · rodada 2 · 3 BLOQUEIA, 5 CORRIGE, com os 8 da anterior fechados
-- a junção · rodada 3 · 0 BLOQUEIA, 2 CORRIGE, 4 NOTA, com os 8 da anterior fechados · passa
+- a junção · rodada 3 · 0 BLOQUEIA, 2 CORRIGE, 4 NOTA, com os 8 da anterior fechados · passa; os 2 CORRIGE foram consertados no 66bf912 e no f08f815
 - as telas · rodada 1 · 5 BLOQUEIA, 5 CORRIGE
 - as telas · rodada 2 · 4 BLOQUEIA, 3 CORRIGE, 1 NOTA
 - as telas · rodada 3 · 0 BLOQUEIA, 1 CORRIGE, 2 NOTA, com 10 fechados · passa; o CORRIGE, a mensagem para a equipe que sumia, foi consertado no 10aa88b
+- o conserto do ambiente (E35 e E36) · rodada 1, no c80e146 · 0 BLOQUEIA, 4 CORRIGE, 3 NOTA
+- o conserto · rodada 2, no 1506943 · 0 BLOQUEIA, 2 CORRIGE, 1 NOTA, com os 4 da anterior respondidos
+- o conserto · rodada 3, no 40c2824 · 0 BLOQUEIA, 0 CORRIGE, 1 NOTA · passa
 
 O que os juízes pegaram, e como ficou:
 
