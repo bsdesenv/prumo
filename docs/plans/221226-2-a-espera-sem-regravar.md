@@ -85,7 +85,7 @@ Verificação:
 2. `grep -qF 'await Promise.all(Array.from(' pecas/opencode/plugins/safety-net.test.mjs && node pecas/opencode/plugins/safety-net.test.mjs | grep -qF '680 passaram, 0 falharam'`
 3. `grep -qF 'if [ "$julgados" -ne "$TOTAL" ]' pecas/claude/hooks/safety-net.test.sh && grep -qF 'if (passou + falhou !== linhas.length)' pecas/opencode/plugins/safety-net.test.mjs`
 4. `grep -qF 'conferir "interrompida no meio, nenhuma parte fica viva" 0' tests/safety-net-sobras.test.sh && sh tests/safety-net-sobras.test.sh`
-5. `! grep -qF 'NR % 20' tests/safety-net-sobras.test.sh`
+5. `grep -qF 'for f in safety-net.sh safety-net.test.sh safety-net.fixtures.txt; do' tests/safety-net-sobras.test.sh`
 6. `grep -qF 'conferir "caso escrito fora das partes derruba a rodada" parou' tests/safety-net-sobras.test.sh && grep -qF 'conferir "interrompida com partes já terminadas, nada fica na raiz" 0' tests/safety-net-sobras.test.sh`
 
 #### AC-2803 — Os testes de uma tarefa rodam juntos
@@ -96,6 +96,7 @@ Verificação:
 - **E** com um teste vermelho a saída é 1, e com um nome que não é teste do kit é 2, sem rodar nada
 - **E** a lista roda sem os ganchos ligados e sem a lista de termos
 - **E** teste da lista que passa do prazo é encerrado e sai pelo nome, como no portão
+- **E** teste repetido na lista roda uma vez só
 - **E** sem argumentos o portão é o de antes, com as exigências dele
 - **E** o CLAUDE.md manda usar a lista no `verifica` com mais de um teste
 
@@ -106,6 +107,7 @@ Verificação:
 4. `sh tests/testar-saida.test.sh | grep -qF 'ok     sem argumentos: o portão inteiro, com as exigências'`
 5. `sh tests/testar-saida.test.sh | grep -qF 'ok     lista: o teste que trava é encerrado no prazo'`
 6. `grep -qF 'sh testar.sh <testes>' CLAUDE.md`
+7. `sh tests/testar-saida.test.sh | grep -qF 'ok     lista: teste repetido roda uma vez só'`
 
 ### US-2801 — O ajuste do cache vai só para quem ganha com ele
 
@@ -121,7 +123,7 @@ Como quem mede o consumo, quero a recomendação de prazo por tipo de agente, pa
 
 Verificação:
 1. `grep -qF 'startswith("TTL recomendado etapa: 1 h")' pecas/claude/medir-consumo.test.py && grep -qF 'em uso: 1 h em 100% da gravação' pecas/claude/medir-consumo.test.py && python3 pecas/claude/medir-consumo.test.py`
-2. `! grep -qF 'TTL recomendado subagentes: ' pecas/claude/medir-consumo.test.py`
+2. `grep -qF 'conferir("TTL: a linha que somava os subagentes saiu"' pecas/claude/medir-consumo.test.py && python3 pecas/claude/medir-consumo.test.py`
 3. `grep -qF '("etapa", 99, 6, False), (None, 120, 6, False)' pecas/claude/medir-consumo.test.py && python3 pecas/claude/medir-consumo.test.py`
 
 #### AC-2805 — A skill `consumo` propõe o ajuste no lugar certo
@@ -172,7 +174,7 @@ justificativa: 3 tarefas numa etapa só, sem arquivo em comum; o CHANGELOG das t
 - escreve: CLAUDE.md, testar.sh, tests/testar-saida.test.sh
 - possui: -
 - le: -
-- contexto: a D2. O código está no `55678e7` do ramo `ensaio/221226-2`: trazer esse commit. O que ele tem: o teto de JOBS fica em 8, e a lista LONGOS vai do maior para o menor na medição de 23/12. Depois de tirar o `-v`, os argumentos são a lista: JOBS de 2 para cima; a conferência dos ganchos e da lista de termos só roda sem argumentos; cada nome é conferido em `$T/lista` (fora dela, mensagem e saída 2), que vira a lista pedida, e `$T/seriais` vira a interseção; o xargs dos seriais não roda com o arquivo vazio, e recebe o "$PRAZO" como o da fila; com a lista, pula o verificar-versao.sh; a última linha verde vira `testar: parcial, N harnesses verdes em Xs (o portão é sem argumentos)`. No teste, os cinco casos da lista, depois dos casos do prazo que o desenv já tem
+- contexto: a D2. O código está no `55678e7` do ramo `ensaio/221226-2`: trazer esse commit. O que ele tem: o teto de JOBS fica em 8, e a lista LONGOS vai do maior para o menor na medição de 23/12. Depois de tirar o `-v`, os argumentos são a lista: JOBS de 2 para cima; a conferência dos ganchos e da lista de termos só roda sem argumentos; cada nome é conferido em `$T/lista` (fora dela, mensagem e saída 2), que vira a lista pedida, e `$T/seriais` vira a interseção; o xargs dos seriais não roda com o arquivo vazio, e recebe o "$PRAZO" como o da fila; com a lista, pula o verificar-versao.sh; a última linha verde vira `testar: parcial, N harnesses verdes em Xs (o portão é sem argumentos)`. Nome repetido conta uma vez. No teste, os casos da lista, depois dos casos do prazo que o desenv já tem, e as duas exigências do portão sem argumentos: os ganchos e a lista de termos
 - prova: ANTES, o `testar.sh` ignora os argumentos e roda tudo; DEPOIS, roda só os pedidos, ao mesmo tempo, com o prazo, e o portão sem argumentos exige o que exigia
 - verifica: sh testar.sh tests/testar-saida.test.sh tests/versao.test.py | tail -1 | grep -qF 'parcial, 2 harnesses verdes'
 - executor: mecanico
@@ -193,7 +195,7 @@ justificativa: 3 tarefas numa etapa só, sem arquivo em comum; o CHANGELOG das t
 
 ## Rollback
 
-Reverter os três commits, em qualquer ordem. Nada fica no projeto instalado além de testes, medidor e texto de skill, que a atualização seguinte repõe.
+Reverter os commits do 221226-2 que mexem em código, do mais novo para o mais antigo: as correções vêm depois das tarefas que corrigem, e o parágrafo do `sh testar.sh <testes>` na DOCUMENTACAO.md veio no commit da T-2800. Nada fica no projeto instalado além de testes, medidor e texto de skill, que a atualização seguinte repõe.
 
 ## Fecho
 
@@ -211,6 +213,9 @@ Reverter os três commits, em qualquer ordem. Nada fica no projeto instalado al�
 - As três tarefas (23/12/2026) vieram do ramo `ensaio/221226-2`, um commit por tarefa: T-2804 (fbdee21), T-2803 (7b93447) e T-2800 (6bb7ab4). O código ficou igual ao do ramo. Nenhuma linha de caso saiu dos testes: mudaram a criação das pastas temporárias, a limpeza delas e o texto do medidor que a D3 troca.
 - A trava recebe o mesmo nos dois testes: 1227 chamadas em cada um, com a mesma entrada, o mesmo ambiente, a mesma pasta e a mesma resposta, comparadas uma a uma.
 - Correção depois da aprovação, na T-2804, pelo achado da `## Conferência`: 6820d23. O `set -e` que o juiz sugeriu, sozinho, cortaria a limpeza de uma rodada interrompida com parte já terminada (provado: sobram 3 pastas na raiz). Entrou com o `set +e` na limpeza e um teste para cada um, que reprova sem a correção.
+- Correções pelo segundo juiz: e608a0a, na T-2803 (teste repetido na lista roda uma vez só, e um teste cobra a lista de termos no portão; cada um reprova sem a correção), ba5cd24, na T-2800 (uma sobra no teste do medidor), e dd3e9ce, na T-2800 (os textos do ajuste por agente).
+- Os nomes que a skill `consumo` ensina, `experimental:` com `cacheTtl`, `promptCacheTtl` e `subagentPromptCacheTtl`, e a ordem entre eles foram conferidos na documentação do Claude Code em 23/12/2026. O ajuste por agente existe da 2.1.248 em diante.
+- Tempo do portão, na mesma sessão, com a carga abaixo de 10 no começo: 440 s e 490 s no `cceeed7`; 279 s, 352 s, 275 s e 324 s com o plano, as duas últimas no d5f23df, com `testar: 161 harnesses verdes`. O teste da trava levou 427 s e 479 s antes, e de 117 s a 198 s depois.
 
 ## Conferência
 
@@ -222,7 +227,8 @@ O dono pediu juízes três vezes em 22/12/2026. Todos Sonnet, porque quem escrev
 
 - 4ª rodada, em 23/12/2026, 1 juiz (`direção`), porque o plano esperou na fila: 1 BLOQUEIA (o código do ensaio só existia numa pasta temporária), 3 CORRIGE, 3 NOTA. Fechamento: Sonnet · não fecha, por uma frase das novidades que prometia mais do que a medida; a frase foi corrigida, e o ponto vai ao dono junto com o pedido de aprovação.
 - 5ª rodada, em 23/12/2026, 1 juiz isento (`trava e segurança`), sobre o diff da T-2804, rodando o teste antigo e o novo: 1 CORRIGE (caso escrito entre o último bloco e a soma sumia calado) e 1 NOTA (o limite do SIGINT, nas Suposições). As sabotagens reprovaram nos dois testes, com a mesma lista de casos: a trava que nunca barra, uma regra da tabela, a calibração, os links, o idioma, o relógio e a trava que só funciona com TMPDIR; e, no plugin, a tabela e a que nunca barra. Interrompido com TERM, INT e HUP, do preparo ao relógio e com partes já terminadas, não deixou pasta nem processo. Segunda passada, sobre o 6820d23: fecha.
+- 6ª rodada, em 23/12/2026, 1 juiz (`coerência e execução`, Sonnet), sobre o conjunto: 3 CORRIGE (teste repetido na lista, a exigência da lista de termos sem teste e o Rollback desatualizado) e 3 NOTA. `MONTAGEM: o texto da T-2803 na DOCUMENTACAO.md foi no commit da T-2800, que é quem escreve esse arquivo · docs/DOCUMENTACAO.md:2577 · 221226-2, T-2803 e T-2800`: fica como está, com um dev só, e o Rollback diz.
 
 Aceitos: todos. A 3ª rodada inverteu o plano: a hora de cache como padrão saiu e o portão rápido, que era a causa, entrou.
-Rebatidos: nenhum.
+Rebatidos: a nota da 6ª rodada de que o `cacheTtl` se perde no `atualizar`. Provado num projeto de teste: ele não toca no arquivo do agente, e o ajuste fica.
 Ao dono: o experimento da `etapa` no Sonnet e a correção da conta repetida no medidor.
