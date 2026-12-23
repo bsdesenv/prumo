@@ -14,8 +14,8 @@ confere o projeto e escolhe o roteiro, para instalar ou para atualizar.
 
 ### A IA já sabe programar. Falta trabalhar do jeito do seu projeto.
 
-O prumo instala no projeto as regras da casa, um processo do tamanho de cada tarefa<br>
-e travas que barram o erro antes de ele custar. Para Claude Code e OpenCode.
+O prumo dá à IA as regras da sua casa, barra o comando que destrói<br>
+e confere cada entrega. Para Claude Code e OpenCode.
 
 [Site](https://prumo.bsdesenv.com.br) · [Documentação](docs/DOCUMENTACAO.md) · [Novidades](CHANGELOG.md) · [Problemas comuns](PROBLEMAS.md)
 
