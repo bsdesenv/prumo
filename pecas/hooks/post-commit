@@ -5,10 +5,10 @@
 # troca o sha antigo pelo novo no rebase e no amend.
 #
 # So age com `git.mensagem` `neutra` no spec/_fontes/kit.json; com `kit` ou sem a chave, sai sem
-# gravar. A tarefa vem da variavel PRUMO_TAREFA. Sem ela nada e gravado, e o aviso so sai quando ha um
-# plano aprovado com tarefa ainda aberta; a variavel escrita errada avisa sempre. Durante um rebase ou um
-# git am (pastas rebase-merge e rebase-apply) o aviso nao sai, porque la o commit nao e novo. Sai 0
-# sempre: este hook nao desfaz o commit.
+# gravar. A tarefa vem da variavel PRUMO_TAREFA. Sem ela nada e gravado, e o aviso so sai quando um plano
+# em execucao tem tarefa aberta, ou tarefa [concluida] que ainda nao esta no mapa; a variavel escrita
+# errada avisa sempre. Durante um rebase ou um git am (pastas rebase-merge e rebase-apply) o aviso nao
+# sai, porque la o commit nao e novo. Sai 0 sempre: este hook nao desfaz o commit.
 
 RAIZ=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
 cd "$RAIZ" || exit 0
@@ -47,22 +47,28 @@ caminho_git() {
 }
 
 # A leitura do plano em execucao do verificar-plano.sh: o primeiro `> ... status:` fora do bloco plano
-# vale aprovado ou em-implementacao (a feature), e algum `### T-NNN` do bloco plano nao termina em
-# [concluida]. Um awk so para todos os planos.
-ha_tarefa_aberta() {
+# vale aprovado ou em-implementacao (a feature), e as tarefas sao os `### T-NNN` do bloco plano, fora de
+# outra cerca. O roteiro commita com a tarefa ja marcada [concluida]: a marcada que nao esta no mapa e a
+# do commit que acabou de sair. Um awk so para o mapa e todos os planos.
+plano_pede_tarefa() {
   set --
   for f in docs/plans/*.md spec/features/*.md; do
     [ -f "$f" ] && [ "${f##*/}" != README.md ] && set -- "$@" "$f"
   done
   [ $# -gt 0 ] || return 1
+  # O mapa vai primeiro, e e o unico arquivo fora de docs/ e spec/: vazio, o awk nem o le.
+  m=$(caminho_git --git-common-dir) && [ -r "$m/prumo/mapa" ] && set -- "$m/prumo/mapa" "$@"
   awk '
-    FNR == 1 { bloco = 0; status = "" }
+    FILENAME !~ /^(docs|spec)\// { no_mapa[$1] = 1; next }
+    FNR == 1 { bloco = 0; cerca = 0; status = "" }
     !bloco && status == "" && /^>/ && match($0, /status: [a-z-]+/) { status = substr($0, RSTART + 8, RLENGTH - 8) }
+    cerca { if (/^```+[ \t\r]*$/ && match($0, /^`+/) && RLENGTH >= cerca) cerca = 0; next }
     /^```plano[ \t\r]*$/ { bloco = 1; next }
+    !bloco && match($0, /^```+/) { cerca = RLENGTH; next }
     /^```[ \t\r]*$/ { bloco = 0 }
     bloco && (status == "aprovado" || status == "em-implementacao") && /^###[ \t]+T-[0-9]+/ &&
-      !/\[concluida\][ \t\r]*$/ { aberta = 1; exit }
-    END { exit !aberta }
+      (!/\[concluida\][ \t\r]*$/ || !($2 in no_mapa)) { pede = 1; exit }
+    END { exit !pede }
   ' "$@" 2>/dev/null
 }
 
@@ -81,7 +87,7 @@ esac
 
 if [ -z "$TAREFA" ]; then
   # Variavel preenchida e errada: a pessoa tentou, e o aviso sai com ou sem plano.
-  [ -n "${PRUMO_TAREFA:-}" ] || ha_tarefa_aberta || exit 0
+  [ -n "${PRUMO_TAREFA:-}" ] || plano_pede_tarefa || exit 0
   for p in rebase-merge rebase-apply; do
     d=$(caminho_git --git-path "$p") || continue
     [ -d "$d" ] && exit 0

@@ -12,7 +12,7 @@ Rascunho para o dono aprovar no lançamento. O número, a data e o `CHANGELOG.md
 
 - **Aviso quando o hook do kit não está ligado.** O `aviso-travas` diz que, nesse caso, a guarda da mensagem só vale pelo safety-net, e como religar. **Mudança de comportamento: antes, esse aviso não existia; agora ele sai.** (plano 141226-2-ambiente-f1-escolha-por-grupo)
 
-- **Mapa local do commit.** O `post-commit` grava `T-NNN` e o sha num mapa local, e o `post-rewrite` troca o sha depois de rebase ou de `commit --amend`. **Mudança de comportamento: sem `PRUMO_TAREFA`, nada é gravado; se há um plano aprovado com tarefa ainda aberta, o commit sai com um aviso que diz o que fazer no próximo.** (plano 141226-2-ambiente-f1-escolha-por-grupo)
+- **Mapa local do commit.** O `post-commit` grava `T-NNN` e o sha num mapa local, e o `post-rewrite` troca o sha depois de rebase ou de `commit --amend`. **Mudança de comportamento: sem `PRUMO_TAREFA`, nada é gravado; se um plano em execução tem tarefa aberta, ou tarefa concluída que ainda não está no mapa, o commit sai com um aviso que diz o que fazer no próximo.** (plano 141226-2-ambiente-f1-escolha-por-grupo)
 
 - **O medidor diz quando não mede.** O retrabalho da sessão conta os commits pelo mapa. **Mudança de comportamento: antes, com a mensagem neutra, o retrabalho saía sem os commits. Agora, sem mapa ou sem entrada, a linha diz "não medido" com o motivo, em vez de zerar.** (plano 141226-2-ambiente-f1-escolha-por-grupo)
 

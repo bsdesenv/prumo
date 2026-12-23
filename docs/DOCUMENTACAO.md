@@ -414,7 +414,7 @@ Com `git.destinos`, ele manda: gravar `destinos` apaga o `ignorar` e o `versiona
 
 **Os vínculos e os escapes** vão pelo ambiente, e não pela mensagem:
 
-- `PRUMO_TAREFA=T-NNN git commit ...` liga o commit à tarefa no mapa local. Sem ela, o `post-commit` não grava nada, e só avisa quando há um plano aprovado com tarefa ainda aberta. A variável escrita errada (`T-12a`) avisa sempre.
+- `PRUMO_TAREFA=T-NNN git commit ...` liga o commit à tarefa no mapa local. Sem ela, o `post-commit` não grava nada, e só avisa quando um plano em execução tem tarefa aberta, ou tarefa `[concluida]` que ainda não está no mapa. A variável escrita errada (`T-12a`) avisa sempre.
 - `SPEC_OK="<motivo>"` dispensa a spec no `commit-msg`, com um motivo de verdade.
 - `MENSAGEM_OK="<motivo>"` deixa a marca passar na mensagem neutra, com motivo de 10 caracteres ou mais.
 
