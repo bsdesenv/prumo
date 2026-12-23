@@ -3,6 +3,8 @@
 # falha como antes; com -v, a saída é a de antes, byte a byte. Cada caso roda uma cópia do testar.sh num
 # repositório git temporário, com harnesses falsos e um manutencao/verificar-versao.sh falso.
 # A falha diz o código de saída (AC-1904): com sinal, o número e o sinal; sem nenhuma saída, a linha (saída vazia).
+# Os casos 11 a 14 provam o prazo por harness, com a variável TESTAR_PRAZO em segundos: o que trava é encerrado,
+# com o que abriu, e sai pelo nome; o rápido não muda, nem o que o harness enxerga.
 #
 # Uso (de qualquer diretório): sh tests/testar-saida.test.sh
 
@@ -270,8 +272,84 @@ EOF
 if [ "$c" -eq 1 ] && [ "$ruido" -eq 0 ] && cmp -s "$TMP/s10b" "$TMP/e10"; then r=0; else r=1; fi
 confere "runner morto sem código: (não rodou), falha e sem ruído" "$r" "$TMP/s10"
 
+# vivo PID: o processo existe e não é só o resto à espera de ser recolhido
+vivo() {
+  case $(ps -o stat= -p "$1" 2>/dev/null) in '' | Z*) return 1 ;; *) return 0 ;; esac
+}
+
+# 11. harness preso, com filho e neto: é nomeado, o outro harness roda, nenhum
+# processo sobra e a conta fecha em vermelho
+P=$TMP/preso
+falso "$P"
+cat > "$P/trava.test.sh" <<'EOF'
+#!/bin/sh
+echo "caso 1 ok"
+echo $$ > harness.pid
+sh -c 'echo $$ > filho.pid; sleep 60 & echo $! > neto.pid; wait' &
+sleep 60
+EOF
+TESTAR_PRAZO=2 roda "$P" "$TMP/s16"; c=$?
+grep -v -E 'Killed|Terminated' "$TMP/s16" > "$TMP/s16b"
+cat > "$TMP/e16" <<'EOF'
+FALHA  trava.test.sh (passou de 2 s: encerrado)
+       caso 1 ok
+testar: 2 verdes, falharam: trava.test.sh
+EOF
+if [ "$c" -eq 1 ] && cmp -s "$TMP/s16b" "$TMP/e16"; then r=0; else r=1; fi
+confere "harness preso: FALHA pelo nome e pelo prazo, e os outros rodam" "$r" "$TMP/s16"
+r=0
+for f in harness.pid filho.pid neto.pid; do
+  if [ ! -s "$P/$f" ] || vivo "$(cat "$P/$f")"; then r=1; echo "      | $f: $(cat "$P/$f" 2>/dev/null)"; fi
+done
+confere "harness preso: ele, o filho e o neto são encerrados" "$r"
+
+# 12. harness Python preso: o que ele já imprimiu (ainda em memória) e a linha em que parou aparecem. O SIGINT é
+# reposto no falso, para o caso valer também com o portão rodando em segundo plano.
+Y=$TMP/preso-python
+falso "$Y"
+cat > "$Y/preso.test.py" <<'EOF'
+import signal, time
+signal.signal(signal.SIGINT, signal.default_int_handler)
+print("caso 1 ok")
+time.sleep(60)
+EOF
+TESTAR_PRAZO=2 roda "$Y" "$TMP/s17"; c=$?
+if [ "$c" -eq 1 ] && grep -qx 'FALHA  preso.test.py (passou de 2 s: encerrado)' "$TMP/s17" \
+  && grep -qx '       caso 1 ok' "$TMP/s17" && grep -q 'time.sleep(60)' "$TMP/s17" \
+  && grep -q 'KeyboardInterrupt' "$TMP/s17"; then r=0; else r=1; fi
+confere "harness Python preso: a saída em memória e a linha em que parou" "$r" "$TMP/s17"
+
+# 13. harness rápido com o prazo ligado: a saída é a mesma, ninguém é marcado e o portão não espera o vigia
+# (com o cano aberto por um vigia, ou por um sleep dele, a captura esperaria o prazo)
+antes=$(date +%s)
+saida=$(TESTAR_PRAZO=100 sh "$V/testar.sh" -v 2>&1); c=$?
+depois=$(date +%s)
+printf '%s\n' "$saida" > "$TMP/s18"
+if [ "$c" -eq 0 ] && sem_tempo "$TMP/s18" | cmp -s - "$TMP/e3" && [ $((depois - antes)) -lt 50 ]; then r=0; else r=1; fi
+confere "harness rápido com prazo: saída igual e sem espera" "$r" "$TMP/s18"
+
+# 14. o que o harness enxerga é o de fora do portão: stdin no /dev/null, o grupo do processo pai e os sinais
+Z=$TMP/enxerga
+falso "$Z"
+cat > "$Z/enxerga.test.py" <<'EOF'
+import os, signal
+nomes = ("SIGINT", "SIGQUIT", "SIGTERM")
+visto = ["%s=%s" % (n, signal.getsignal(getattr(signal, n))) for n in nomes]
+visto = [v.split(" at ")[0] for v in visto]
+visto.append("grupo do pai: %s" % (os.getpgrp() == os.getpgid(os.getppid())))
+visto.append("stdin nulo: %s" % os.path.samestat(os.fstat(0), os.stat(os.devnull)))
+print(", ".join(visto))
+EOF
+fora=$(python3 "$Z/enxerga.test.py" < /dev/null)
+roda "$Z" "$TMP/s19" -v; c=$?
+dentro=$(sed -n 's/^ok     enxerga.test.py: //p' "$TMP/s19")
+# o grupo de fora não se compara: chamado direto, o pai do falso é este script
+if [ "$c" -eq 0 ] && [ "${dentro%, grupo*}" = "${fora%, grupo*}" ] \
+  && [ "${dentro#*, grupo}" = " do pai: True, stdin nulo: True" ]; then r=0; else r=1; fi
+confere "o harness enxerga o mesmo stdin, grupo e sinais" "$r" "$TMP/s19"
+
 if [ "$falhas" -eq 0 ]; then
-  echo "testar-saida: 10 casos verdes"
+  echo "testar-saida: 15 casos verdes"
   exit 0
 fi
 echo "testar-saida: $falhas caso(s) falharam"

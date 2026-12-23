@@ -25,7 +25,9 @@ jobs:
           - python: "3.12"
             os: macos-15
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60  # o macOS já levava de 36 a 38 min e foi cortado aos 40 em 11/12/2026
+    # O macOS leva de 31 a 38 min, e o testar.sh encerra e nomeia o teste que passa de 30 min: o corte do CI
+    # fica acima da soma, para nunca vir antes do nome (em 22/12/2026 cortou aos 60, seis vezes, sem dizer qual).
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
