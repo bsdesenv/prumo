@@ -20,6 +20,7 @@ from instalador.ambiente import sobreposto as S
 from instalador.passos_ambiente import como_criar_o_repositorio
 from instalador.ambiente import varredura as V
 from instalador.ambiente.contrato import ContratoAmbiente as C
+from instalador.ambiente.ponte import Ponte
 
 REF_MAIN = f"refs/heads/{C.RAMO}"
 REF_RASTREIO = f"refs/remotes/{C.REMOTO}/{C.RAMO}"
@@ -264,6 +265,12 @@ def _anexar(caminho, linhas):
         f.write("".join(linha + "\n" for linha in linhas))
 
 
+def _gravar_aceite(gitdir, achados, motivo):
+    impressoes = sorted({V.impressao(a) for a in achados} - V.aceitos(gitdir))
+    _anexar(os.path.join(gitdir, C.ARQ_ACEITOS), impressoes)
+    _anexar(os.path.join(gitdir, C.ARQ_ESCAPES), [f"{i}\t{motivo}" for i in impressoes])
+
+
 def _aceitar(gitdir, achados):
     """Pede a confirmação e o motivo, e grava os achados em prumo/aceitos e o motivo em prumo/escapes. Só num
     terminal (o enviar confere antes). Devolve True quando aceitou."""
@@ -282,9 +289,7 @@ def _aceitar(gitdir, achados):
     if not motivo:
         print("recusado: o aceite pede um motivo")
         return False
-    impressoes = sorted({V.impressao(a) for a in achados} - V.aceitos(gitdir))
-    _anexar(os.path.join(gitdir, C.ARQ_ACEITOS), impressoes)
-    _anexar(os.path.join(gitdir, C.ARQ_ESCAPES), [f"{i}\t{motivo}" for i in impressoes])
+    _gravar_aceite(gitdir, achados, motivo)
     return True
 
 
@@ -297,6 +302,31 @@ def _ponte(gitdir, projeto):
             if linha.startswith(chave + ":"):
                 valores[chave] = _sem_credencial(linha.split(":", 1)[1].strip())
     return valores
+
+
+def _sem_o_que_saiu(gitdir, projeto, base, head, aceitar):
+    """O commit a enviar quando o que a varredura barra nos commits não enviados já saiu do arquivo: eles viram um só,
+    com o conteúdo de agora, sobre o que o servidor tem. Nada do servidor nem do projeto muda, e o ramo anda de uma
+    vez. Sem o que refazer, o próprio head; None quando a pessoa não aceitou o que ainda está no arquivo."""
+    pai = ["-p", base] if base else []
+    trailers = "\n".join(f"{chave}: {valor}" for chave, valor in Ponte.trailers(projeto).items())
+    r = _g(gitdir, projeto, "commit-tree", f"{head}^{{tree}}", *pai, "-m", "ambiente: salvar", "-m", trailers)
+    if r.returncode:
+        raise _Recusa(f"o git não refez os commits não enviados ({_saida(r)})")
+    refeito = r.stdout.strip()
+    saiu, herdados, restam = V.comparar_com_o_refeito(gitdir, base, head, refeito)
+    # o que continua no arquivo recusa como antes; com o --aceitar, o que já saiu não vai junto
+    if not saiu or V.caminhos_fora_da_faixa(gitdir, base, refeito) or (restam and not aceitar):
+        return head
+    if restam and not _aceitar(gitdir, restam):
+        return None
+    _gravar_aceite(gitdir, herdados, "o mesmo achado, já aceito, nos commits refeitos num só")
+    r = _g(gitdir, projeto, "update-ref", REF_MAIN, refeito, head)
+    if r.returncode:
+        raise _Recusa(f"o git não refez os commits não enviados ({_saida(r)})")
+    print("Um commit que ainda não tinha saído trazia um segredo que você já tirou do arquivo. Refiz os commits não "
+          "enviados num só, sem ele.")
+    return refeito
 
 
 def _aviso(gitdir, projeto, host, head, commits):
@@ -369,6 +399,10 @@ def _tentar_envio(gitdir, projeto, url, host, aceitar):
         if codigo != C.SAIDA_FEITO:
             return codigo
         head = _head(gitdir, projeto)
+    if V.achados_da_faixa(gitdir, base, head) or V.caminhos_fora_da_faixa(gitdir, base, head):
+        head = _sem_o_que_saiu(gitdir, projeto, base, head, aceitar)
+        if head is None:
+            return C.SAIDA_RECUSADO
     commits = V.commits_da_faixa(gitdir, base, head)
     fora = V.caminhos_fora_da_faixa(gitdir, base, head)
     for commit, caminho in fora:
@@ -380,7 +414,8 @@ def _tentar_envio(gitdir, projeto, url, host, aceitar):
     if achados and not aceitar:
         for achado in achados:
             print("recusado: " + _linha(achado))
-        print(f"para aceitar um achado, rode `{P.AMBIENTE} enviar --aceitar` num terminal")
+        print(f"Para resolver, tire do arquivo, rode `{P.AMBIENTE} salvar` e depois `{P.AMBIENTE} enviar`. Só se for "
+              f"alarme falso, rode `{P.AMBIENTE} enviar --aceitar` num terminal.")
         return C.SAIDA_RECUSADO
     if achados and not _aceitar(gitdir, achados):
         return C.SAIDA_RECUSADO
