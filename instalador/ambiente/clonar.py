@@ -5,7 +5,8 @@ lê a ponte do último commit e confere tudo antes de escrever no projeto: a ori
 traz (só o que o kit.json recebido deixa entrar) e os arquivos que o projeto já tem (o diferente recusa, o
 igual passa). Só então põe a árvore (read-tree e checkout-index sem -f, só dos que faltam), liga os dois
 lados, aplica o exclude e a trava do projeto pelo planejar do instalador (o mesmo que o instalar usa, com as
-respostas lidas do kit.json recebido, sem perguntar), grava o host de onde clonou e regrava o git.resumo.
+respostas lidas do kit.json recebido, sem perguntar) e grava o host de onde clonou. O kit.json fica como veio:
+o clonar não deixa nada por salvar.
 
 Em toda recusa, o que o clonar criou sai: o git-dir, a ligação e os arquivos que ele pôs. O que já existia
 (um sobreposto de antes, um arquivo do projeto) nunca é tocado. O sha da ponte só entra em comando depois de
@@ -324,7 +325,6 @@ class _Clonagem:
             self.por_a_arvore(faltam)
             self.ligar(destinos, grupos)
             host = self.gravar_host()
-            S.gravar_resumo(self.real)
             self.aplicar_no_projeto(destinos, trava, grupos)  # por último: a trava num caminho que sumiu desligaria os hooks
         except _Recusa as r:
             self.desfazer()

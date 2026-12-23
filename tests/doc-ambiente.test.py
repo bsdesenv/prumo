@@ -125,7 +125,7 @@ DOC_F2 = [
     ("o código de saída 0", "`0` feito, ou nada a fazer"),
     ("o código de saída 1", "`1` recusado, com o motivo"),
     ("o código de saída 2", "`2` uso inválido"),
-    ("o código de saída 3", "`3` não mexeu, porque o outro lado andou"),
+    ("o código de saída 3", "`3` falta um passo seu, porque o outro lado andou"),
     ("o código de saída 4", "`4` o servidor não respondeu"),
     ("o estado sai sempre 0", "o `estado` sai sempre com `0`"),
     ("o aviso de saída de dado", "O aviso de saída de dado"),

@@ -13,6 +13,7 @@ import urllib.parse
 
 from instalador import problemas as P
 from instalador import destinos as D
+from instalador.ambiente import junta as J
 from instalador.ambiente import sobreposto as S
 from instalador.ambiente import varredura as V
 from instalador.ambiente.contrato import VARIAVEIS_DO_PROJETO, ContratoAmbiente as C
@@ -35,8 +36,10 @@ def _ambiente_limpo():
 
 
 def _git(gitdir, real, *args, entrada=None):
-    """O git do sobreposto, com a pasta do projeto como árvore. Devolve o CompletedProcess, em bytes."""
-    cmd = ["git", "--git-dir", gitdir, "--work-tree", real, *args]
+    """O git do sobreposto, com a pasta do projeto como árvore e só os ganchos do ambiente. Devolve o
+    CompletedProcess, em bytes."""
+    hooks = os.path.join(gitdir, "hooks")
+    cmd = ["git", "--git-dir", gitdir, "--work-tree", real, "-c", f"core.hooksPath={hooks}", *args]
     return subprocess.run(cmd, env=_ambiente_limpo(), cwd=real, input=entrada, capture_output=True, check=False)
 
 
@@ -146,9 +149,8 @@ def _ha_no_indice(gitdir, real):
 def _commit(gitdir, real, trailers, *so):
     """O commit do ambiente, com os trailers da ponte (vazios também contam). Só o gancho do sobreposto roda.
     Com `so`, o commit leva só esses caminhos, nem o que já está no índice."""
-    hooks = os.path.join(gitdir, "hooks")
     linhas = ["ambiente: salvar", "", *(f"{chave}: {valor}" for chave, valor in trailers.items())]
-    _ou_erro(_git(gitdir, real, "-c", f"core.hooksPath={hooks}", "commit", "-q", "-m", "\n".join(linhas), "--", *so),
+    _ou_erro(_git(gitdir, real, "commit", "-q", "-m", "\n".join(linhas), "--", *so),
              "o commit do ambiente foi recusado")
 
 
@@ -165,9 +167,28 @@ def _salvar(real, gitdir, planos_aparte):
     return C.SAIDA_FEITO
 
 
+def _concluir(real, gitdir, juncao):
+    """O salvar com a junção esperando: recusa enquanto houver marca; sem marca, salva e fecha a junção."""
+    if J.marcas(gitdir, real, juncao):
+        print("salvar: não salvei.")
+        for linha in J.o_que_falta(gitdir, real, juncao):
+            print(linha)
+        return C.SAIDA_RECUSADO
+    Ponte.publicar_mapa(real, _destinos(real).get("planos") == D.APARTE)
+    novos, mudados = _arquivos(gitdir, real)
+    _adicionar(gitdir, real, "-f", novos)
+    _adicionar(gitdir, real, "-u", mudados)
+    J.concluir(gitdir, real, juncao)
+    print(f"salvar: junção terminada. Para levar ao servidor, rode `{P.AMBIENTE} enviar`.")
+    return C.SAIDA_FEITO
+
+
 def _salvar_kit(real, gitdir):
     """Salva no ambiente o kit.json que o remoto regravou, para o enviar levar o servidor escrito. Com a spec
-    no git do projeto ele não é do ambiente. Se o commit não sair, o servidor segue ligado e o enviar avisa."""
+    no git do projeto ele não é do ambiente. Se o commit não sair, o servidor segue ligado e o enviar avisa.
+    Com a junção esperando, um commit só dele a perderia."""
+    if J.ler(gitdir):
+        return
     try:
         if os.fsencode(S.ARQ_KIT) in _arquivos(gitdir, real)[1]:
             _commit(gitdir, real, Ponte.trailers(real), S.ARQ_KIT)
@@ -182,15 +203,22 @@ def iniciar(projeto):
         return C.SAIDA_RECUSADO
     gitdir = S.criar(projeto, destinos)
     print(f"iniciar: ambiente em {gitdir}")
+    juncao = J.pendente(gitdir, projeto)
+    if juncao:
+        return _concluir(projeto, gitdir, juncao)
     return _salvar(projeto, gitdir, destinos.get("planos") == D.APARTE)
 
 
 def salvar(projeto):
+    # antes dos destinos: o kit.json pode ser um dos arquivos marcados, e então não lê
+    gitdir = _ligacao(projeto)
+    juncao = J.pendente(gitdir, projeto) if gitdir else None
+    if juncao:
+        return _concluir(projeto, gitdir, juncao)
     destinos = _destinos(projeto)
     if not _tem_aparte(destinos):
         print(SEM_ATALHO)
         return C.SAIDA_RECUSADO
-    gitdir = _ligacao(projeto)
     if not gitdir:
         print(SEM_LIGACAO)
         return C.SAIDA_RECUSADO
@@ -341,9 +369,18 @@ def estado(projeto):
     for impressao in aceitos:
         print("  " + impressao)
     alertas += _alertas_do_ambiente(real, gitdir)
+    juncao = J.ler(gitdir)
+    if juncao:
+        alertas.append("junção com o servidor não terminada. " + "\n".join(J.o_que_falta(gitdir, real, juncao)))
     for alerta in alertas:
         print("ALERTA: " + alerta)
-    print("Próximo passo: " + _proximo_passo(sem_salvar, tem_remoto, confirmado, a_frente))
+    if not juncao:
+        passo = _proximo_passo(sem_salvar, tem_remoto, confirmado, a_frente)
+    elif juncao["aplicada"]:
+        passo = f"termine a junção, com `{P.AMBIENTE} salvar`, ou volte com `{P.AMBIENTE} receber --desistir`."
+    else:
+        passo = f"rode `{P.AMBIENTE} receber` para terminar o que parou no meio."
+    print("Próximo passo: " + passo)
     return C.SAIDA_FEITO
 
 

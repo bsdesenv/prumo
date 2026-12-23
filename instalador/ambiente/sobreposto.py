@@ -124,14 +124,19 @@ def _gitdir_para(projeto, real):
     return os.path.join(C.BASE, C.nome_do_sobreposto(projeto))
 
 
+def copiar_ganchos(gitdir):
+    """Os dois ganchos e a varredura, do pacote para o git-dir."""
+    for nome in GANCHOS_COPIADOS:
+        _copiar(os.path.join(GANCHOS, nome), os.path.join(gitdir, "hooks", nome))
+    _copiar(os.path.join(AQUI, VARREDURA), os.path.join(gitdir, "hooks", VARREDURA))
+
+
 def regravar(gitdir, destinos, grupos=None):
     """Põe de volta os ganchos, a varredura, o info/exclude e o prumo/caminhos do git-dir, a partir dos destinos."""
     grupos = grupos or D.GRUPOS_PADRAO
     negacoes = "\n".join(D.negacoes_sobreposto(destinos, grupos)) + "\n"
     caminhos = "\n".join(D.caminhos_aparte(destinos, grupos)) + "\n"
-    for nome in GANCHOS_COPIADOS:
-        _copiar(os.path.join(GANCHOS, nome), os.path.join(gitdir, "hooks", nome))
-    _copiar(os.path.join(AQUI, VARREDURA), os.path.join(gitdir, "hooks", VARREDURA))
+    copiar_ganchos(gitdir)
     _escrever(os.path.join(gitdir, "info", "exclude"), negacoes.encode("utf-8"), MODO_TEXTO)
     _escrever(os.path.join(gitdir, C.ARQ_CAMINHOS), caminhos.encode("utf-8"), MODO_TEXTO)
 

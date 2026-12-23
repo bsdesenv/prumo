@@ -208,16 +208,18 @@ def provas_do_receber(tmp):
     conferir("receber põe o local no main do servidor", head(a["gitdir"], a["projeto"]) == ref_do(a["srv"], "refs/heads/main"))
     conferir("receber não mexe nas refs do servidor", refs(a["srv"]) == antes)
 
-    # a divergência: o local tem um commit que o servidor não tem, e o servidor tem outro
-    antes_local = head(a["gitdir"], a["projeto"])
+    # os dois lados andaram: o receber junta, sem enviar
     salvar(a, "docs/plans/151226-local.md", b"local\n", "commit so local")
     empurrar_do_outro(outro, "docs/plans/151226-outro.md", b"outro\n", "commit so do servidor")
-    local_antes = head(a["gitdir"], a["projeto"])
+    local_antes, antes = head(a["gitdir"], a["projeto"]), refs(a["srv"])
     rc, texto = chamar(T.AmbienteTroca.receber, a["projeto"])
-    conferir("receber com divergência sai 3", rc == 3)
-    conferir("receber com divergência deixa o local intacto", head(a["gitdir"], a["projeto"]) == local_antes != antes_local)
-    conferir("receber com divergência mostra os commits de cada lado pelo assunto",
-             "commit so local" in texto and "commit so do servidor" in texto)
+    pais = sob(a["gitdir"], a["projeto"], "log", "-1", "--format=%P").stdout.split()
+    conferir("receber com commits dos dois lados junta e sai 0",
+             rc == 0 and pais == [local_antes, ref_do(a["srv"], "refs/heads/main")] and "Juntei" in texto)
+    conferir("a junção do receber traz o arquivo do servidor e mantém o daqui",
+             ler(os.path.join(a["projeto"], "docs/plans/151226-outro.md")) == "outro\n"
+             and ler(os.path.join(a["projeto"], "docs/plans/151226-local.md")) == "local\n")
+    conferir("a junção do receber não manda nada", refs(a["srv"]) == antes)
 
     # a árvore suja: o avanço toca o arquivo que o dev mudou
     b = ambiente(tmp, "suja")
@@ -398,7 +400,7 @@ def provas_do_rastreio(tmp):
 
 
 def provas_do_enviar_avanco(tmp):
-    # a divergência do enviar: o servidor tem commit que não está aqui, e o envio sai 3 sem mandar
+    # o servidor tem commit que não está aqui: o enviar junta e manda
     a = ambiente(tmp, "rejeitado")
     publicar(a, PLANO, b"um\n", "primeiro")
     outro = outro_clone(a)
@@ -406,7 +408,9 @@ def provas_do_enviar_avanco(tmp):
     salvar(a, "docs/plans/151226-local.md", b"local\n", "local")
     antes = ref_do(a["srv"], "refs/heads/main")
     rc, _ = chamar(T.AmbienteTroca.enviar, a["projeto"])
-    conferir("enviar rejeitado por não ser avanço sai 3 e não manda", rc == 3 and ref_do(a["srv"], "refs/heads/main") == antes)
+    pais = sob(a["gitdir"], a["projeto"], "log", "-1", "--format=%P").stdout.split()
+    conferir("enviar com o servidor à frente junta e manda",
+             rc == 0 and antes in pais and ref_do(a["srv"], "refs/heads/main") == head(a["gitdir"], a["projeto"]))
 
     # o envio certo: sai 0, diz o host, os commits, os arquivos e a ponte, e atualiza o rastreio
     b = ambiente(tmp, "feliz")

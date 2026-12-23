@@ -159,11 +159,8 @@ def provas_de_sucesso(tmp):
     conferir("o prumo/remoto-confirmado leva uma linha só, o host de onde clonou",
              ler(os.path.join(gitdir, C.ARQ_REMOTO_CONFIRMADO)) == "local\n")
     kit = json.loads(ler(os.path.join(projeto, "spec/_fontes/kit.json")))
-    conferir("o git.resumo do kit.json recebido é regravado, e o resto do kit.json fica",
-             kit["git"]["resumo"] == D.resumo(TUDO_APARTE, D.GRUPOS_PADRAO, "local") != "velho"
-             and kit["git"]["destinos"] == TUDO_APARTE and kit["git"]["trava"] is True)
-    conferir("o sobreposto só vê como mudado o kit.json do resumo",
-             sob(gitdir, projeto, "status", "--porcelain").stdout.strip() == "M spec/_fontes/kit.json")
+    conferir("o kit.json fica como veio do servidor", kit == KIT_APARTE)
+    conferir("o clonar não deixa nada por salvar", sob(gitdir, projeto, "status", "--porcelain").stdout.strip() == "")
 
     # ASM-2302: o checkout-index sem -f não sobrescreve arquivo que já existe.
     alvo = os.path.join(projeto, "CLAUDE.md")
@@ -250,16 +247,16 @@ def provas_de_arquivos(tmp):
              and not os.path.exists(os.path.join(projeto, "codigo_do_servidor.py")))
 
     projeto = novo_clone(tmp, "app-falha-tardia")
-    original = K.S.gravar_resumo
+    original = K._Clonagem.gravar_host
 
-    def falha(_projeto):
+    def falha(_clonagem):
         raise S.ErroSobreposto("o kit.json não lê")
 
-    K.S.gravar_resumo = falha
+    K._Clonagem.gravar_host = falha
     try:
         codigo, saida, erro = rodar(projeto, servidor)
     finally:
-        K.S.gravar_resumo = original
+        K._Clonagem.gravar_host = original
     conferir("a falha depois de ligar desfaz tudo: arquivos, ligação e git-dir saem (1)",
              codigo == 1 and "não lê" in erro and sem_rastro(projeto)
              and git("config", "--local", "--get", "core.hooksPath", cwd=projeto).returncode != 0)

@@ -1,9 +1,9 @@
 """O receber e o enviar do prumo ambiente (AC-2308, AC-2312, AC-2313): o que chega ao sobreposto e o que sai dele.
 
-Só a biblioteca padrão, o contrato, a varredura e o sobreposto. O receber só avança por avanço rápido e nunca
+Só a biblioteca padrão, o contrato, a varredura e o sobreposto. O receber nunca
 envia. O enviar confere o host confirmado e os caminhos, busca o main do servidor, varre a faixa que o servidor
 não tem, avisa e só então dá o push, com o gancho pre-push por cima. Ele manda só o que já está salvo: o salvar
-não entra aqui.
+não entra aqui. Quando os dois lados andaram, os dois comandos juntam antes (junta.py).
 
 Todo git do sobreposto passa por ContratoAmbiente.git_sobreposto, rodado na pasta do projeto (o ls-files lista a
 partir dela). O servidor é sempre buscado pela URL de envio efetiva, para o que se confere ser o que recebe o push.
@@ -15,6 +15,7 @@ import sys
 
 from instalador import problemas as P
 from instalador import ui
+from instalador.ambiente import junta as J
 from instalador.ambiente import sobreposto as S
 from instalador.passos_ambiente import como_criar_o_repositorio
 from instalador.ambiente import varredura as V
@@ -22,7 +23,8 @@ from instalador.ambiente.contrato import ContratoAmbiente as C
 
 REF_MAIN = f"refs/heads/{C.RAMO}"
 REF_RASTREIO = f"refs/remotes/{C.REMOTO}/{C.RAMO}"
-LIMITE_LISTA = 20  # os arquivos do aviso e os commits de cada lado da divergência, até este número
+LIMITE_LISTA = 20  # os arquivos do aviso e os commits de cada lado, até este número
+TENTATIVAS = 3  # quantas vezes o enviar junta de novo quando o servidor anda no meio do envio
 
 
 class _ServidorFora(Exception):
@@ -54,8 +56,9 @@ def _saida(r):
 
 
 def _g(gitdir, projeto, *args):
-    """O git do sobreposto, rodado na pasta do projeto."""
-    return C.git_sobreposto(gitdir, projeto, "-C", projeto, *args)
+    """O git do sobreposto, rodado na pasta do projeto, só com os ganchos do ambiente: os do usuário não rodam."""
+    hooks = f"core.hooksPath={os.path.join(gitdir, 'hooks')}"
+    return C.git_sobreposto(gitdir, projeto, "-C", projeto, "-c", hooks, *args)
 
 
 def _lista(gitdir, projeto, *args):
@@ -108,7 +111,7 @@ def _sem_salvar(gitdir, projeto, head):
 
 
 def _lados(gitdir, projeto, head, sha):
-    """Os commits de cada lado da divergência, pelo assunto: o que está aqui e o que está no servidor."""
+    """Os commits de cada lado, pelo assunto: o que está aqui e o que está no servidor."""
     for titulo, faixa in (("neste ambiente:", f"{sha}..{head}"), ("no servidor:", f"{head}..{sha}")):
         print(titulo)
         saida = _g(gitdir, projeto, "log", f"--max-count={LIMITE_LISTA}", "--format=%h %s", faixa).stdout
@@ -134,12 +137,63 @@ def _executar(fn, projeto):
     except _ServidorFora as erro:
         print(f"o servidor não respondeu: {erro}")
         return C.SAIDA_SERVIDOR_FORA
-    except (_Recusa, V.ErroVarredura) as erro:
+    except (_Recusa, J.ErroJuncao, V.ErroVarredura) as erro:
         print(f"recusado: {erro}")
+        return C.SAIDA_RECUSADO
+    except OSError as erro:
+        print(f"recusado: {erro}. O que você tinha salvo continua no histórico: resolva e rode de novo")
         return C.SAIDA_RECUSADO
 
 
+def _barrado_por_sujo(gitdir, projeto, head, sha, difs, comando):
+    """Arquivo com mudança não salva no caminho: nada é mexido."""
+    # o arquivo solto onde o que chega quer uma pasta, ou o contrário, também está no caminho
+    sujos = [s for s in _sem_salvar(gitdir, projeto, head)
+             if any(s == d[-1] or s.startswith(d[-1] + "/") or d[-1].startswith(s + "/") for d in difs)]
+    if not sujos:
+        return False
+    print("não mexi em nada: chegaria mudança em arquivo que você mudou e ainda não salvou:")
+    for caminho in sujos:
+        print("  " + caminho)
+    if head:
+        _lados(gitdir, projeto, head, sha)
+    print(f"Rode `{P.AMBIENTE} salvar` e depois `{P.AMBIENTE} {comando}`.")
+    return True
+
+
+def _juntar(gitdir, projeto, head, sha, comando):
+    """Junta o main do servidor com o daqui. 0 juntou; 3 há arquivo sem salvar no caminho, ou arquivo mudado nos
+    dois lados para a pessoa olhar."""
+    J.conferir_chegada(gitdir, projeto, head, sha)
+    commits = len(V.commits_da_faixa(gitdir, head, sha))
+    junta, marcados, inteiros, avisos = J.calcular(gitdir, projeto, head, sha)
+    difs = J.diferencas(gitdir, projeto, head, junta)
+    if _barrado_por_sujo(gitdir, projeto, head, sha, difs, comando):
+        return C.SAIDA_OUTRO_ANDOU
+    J.comecar(gitdir, projeto, head, sha, junta, marcados, inteiros)
+    print(f"Juntei o que o servidor tinha ({ui.plural(commits, 'commit')}, {ui.plural(len({d[-1] for d in difs} | set(inteiros)), 'arquivo')}) "
+          "com o que você mudou.")
+    for aviso in avisos:
+        print(aviso)
+    if marcados or inteiros:
+        J.explicar(gitdir, J.ler(gitdir))
+        return C.SAIDA_OUTRO_ANDOU
+    return C.SAIDA_FEITO
+
+
+def _falta_terminar(gitdir, projeto, comando):
+    estado = J.pendente(gitdir, projeto)
+    if not estado:
+        return False
+    print(f"não {comando}: falta terminar a junção com o servidor.")
+    for linha in J.o_que_falta(gitdir, projeto, estado):
+        print(linha)
+    return True
+
+
 def _receber(gitdir, projeto):
+    if _falta_terminar(gitdir, projeto, "recebi"):
+        return C.SAIDA_OUTRO_ANDOU
     if not _url(gitdir, projeto):
         print(f"sem remoto: nada a receber. Quem escolhe o remoto é o dev, com `{P.AMBIENTE} remoto <url>` "
               "num terminal.")
@@ -153,26 +207,26 @@ def _receber(gitdir, projeto):
         print("nada a receber")
         return C.SAIDA_FEITO
     if head and not _ancestral(gitdir, projeto, head, sha):
-        print("não mexi em nada: o servidor e o ambiente divergiram. Os commits de cada lado:")
-        _lados(gitdir, projeto, head, sha)
+        return _juntar(gitdir, projeto, head, sha, "receber")
+    J.conferir_chegada(gitdir, projeto, head, sha)
+    if _barrado_por_sujo(gitdir, projeto, head, sha, J.diferencas(gitdir, projeto, head, sha), "receber"):
         return C.SAIDA_OUTRO_ANDOU
-    tocados = _lista(gitdir, projeto, "diff", "--name-only", "-z", "--no-renames", head, sha) if head \
-        else _lista(gitdir, projeto, "ls-tree", "-r", "--name-only", "-z", sha)
-    sujos = sorted(set(_sem_salvar(gitdir, projeto, head)) & set(tocados))
-    if sujos:
-        print("não mexi em nada: o avanço tocaria arquivo do ambiente que está sujo:")
-        for caminho in sujos:
-            print("  " + caminho)
-        if head:
-            _lados(gitdir, projeto, head, sha)
-        return C.SAIDA_OUTRO_ANDOU
-    r = _g(gitdir, projeto, "merge", "--ff-only", sha)
-    if r.returncode:
-        print(f"não mexi em nada: o avanço falhou ({_saida(r)})")
-        if head:
-            _lados(gitdir, projeto, head, sha)
-        return C.SAIDA_OUTRO_ANDOU
+    J.comecar(gitdir, projeto, head, sha, sha)
     print(f"recebido: o ambiente está em {sha[:12]}")
+    return C.SAIDA_FEITO
+
+
+def _desistir(gitdir, projeto):
+    estado = J.ler(gitdir)
+    if not estado or _head(gitdir, projeto) != estado["nosso"]:
+        print("não há junção para desistir")
+        return C.SAIDA_FEITO
+    pasta, guardados = J.desistir(gitdir, projeto, estado)
+    print("Desisti da junção: o ambiente voltou ao que você tinha salvo, e o servidor não mudou.")
+    if guardados:
+        print(f"O que você tinha escrito depois da junção ficou em {pasta}:")
+        for caminho in guardados:
+            print("  " + caminho)
     return C.SAIDA_FEITO
 
 
@@ -251,6 +305,8 @@ def _enviar(gitdir, projeto, aceitar):
     if aceitar and not sys.stdin.isatty():
         print("recusado: o --aceitar só vale num terminal; nada foi enviado")
         return C.SAIDA_RECUSADO
+    if _falta_terminar(gitdir, projeto, "enviei"):
+        return C.SAIDA_OUTRO_ANDOU
     url = _url(gitdir, projeto, push=True)
     if not url:
         linhas = ["recusado: o ambiente ainda não tem servidor, e quem escolhe o servidor é você. Para ligar um:"]
@@ -267,19 +323,31 @@ def _enviar(gitdir, projeto, aceitar):
         print(f"recusado: o envio iria a {host}, e o confirmado é {confirmado}; confirme de novo com "
               f"`{P.AMBIENTE} remoto <url>`")
         return C.SAIDA_RECUSADO
+    S.copiar_ganchos(gitdir)  # o ambiente ligado antes deste kit tem a varredura antiga no pre-push
+    for _ in range(TENTATIVAS):
+        codigo = _tentar_envio(gitdir, projeto, url, host, aceitar)
+        if codigo is not None:
+            return codigo
+    print(f"não enviei: o servidor mudou a cada tentativa. Rode `{P.AMBIENTE} enviar` de novo daqui a pouco.")
+    return C.SAIDA_OUTRO_ANDOU
+
+
+def _tentar_envio(gitdir, projeto, url, host, aceitar):
+    """Uma busca, a junção quando precisa e o push. None: o servidor andou entre a busca e o push."""
     base = _busca_main(gitdir, projeto, url)
     head = _head(gitdir, projeto)
     if head is None:
         print(f"nada a enviar: o ambiente ainda não foi salvo (rode `{P.AMBIENTE} salvar`)")
         return C.SAIDA_FEITO
-    commits = V.commits_da_faixa(gitdir, base, head)
-    if not commits:
+    if not V.commits_da_faixa(gitdir, base, head):
         print("nada a enviar: o servidor já tem o que está salvo")
         return C.SAIDA_FEITO
     if base and not _ancestral(gitdir, projeto, base, head):
-        print("não enviei: o servidor tem commit que não está aqui, e o envio não seria avanço. Rode "
-              f"`{P.AMBIENTE} receber` e depois o enviar")
-        return C.SAIDA_OUTRO_ANDOU
+        codigo = _juntar(gitdir, projeto, head, base, "enviar")
+        if codigo != C.SAIDA_FEITO:
+            return codigo
+        head = _head(gitdir, projeto)
+    commits = V.commits_da_faixa(gitdir, base, head)
     fora = V.caminhos_fora_da_faixa(gitdir, base, head)
     for commit, caminho in fora:
         print(f"recusado: {caminho} no commit {commit[:12]} não pode sair do ambiente "
@@ -298,9 +366,7 @@ def _enviar(gitdir, projeto, aceitar):
         print("recusado: ainda há achados depois do aceite; nada foi enviado")
         return C.SAIDA_RECUSADO
     _aviso(gitdir, projeto, host, head, commits)
-    hooks = os.path.join(gitdir, "hooks")
-    r = _g(gitdir, projeto, "-c", f"core.hooksPath={hooks}", "push", "--porcelain", C.REMOTO,
-           f"{REF_MAIN}:{REF_MAIN}")
+    r = _g(gitdir, projeto, "push", "--porcelain", C.REMOTO, f"{REF_MAIN}:{REF_MAIN}")
     saida = _saida(r)
     if r.returncode == 0:
         _g(gitdir, projeto, "update-ref", REF_RASTREIO, head)
@@ -309,20 +375,24 @@ def _enviar(gitdir, projeto, aceitar):
     if "recusado:" in saida:
         print(saida)
         return C.SAIDA_RECUSADO
-    if "[rejected]" in saida or "non-fast-forward" in saida or "fetch first" in saida:
-        print(f"recusado pelo servidor: o envio não é avanço. Rode `{P.AMBIENTE} receber` e depois o enviar")
-        return C.SAIDA_OUTRO_ANDOU
+    if any(sinal in saida for sinal in ("[rejected]", "non-fast-forward", "fetch first", "cannot lock ref")):
+        return None
     print(f"o servidor não respondeu ao envio: {saida}")
     return C.SAIDA_SERVIDOR_FORA
 
 
 class AmbienteTroca:
-    """O receber (só avança, nunca envia) e o enviar (confere, varre, avisa e manda) do sobreposto ligado."""
+    """O receber (traz e junta, nunca envia) e o enviar (confere, varre, avisa e manda) do sobreposto ligado."""
 
     @staticmethod
     def receber(projeto):
         """Devolve o código do contrato: 0, 1, 3 ou 4."""
         return _executar(_receber, projeto)
+
+    @staticmethod
+    def desistir(projeto):
+        """Volta atrás a junção não terminada. Devolve o código do contrato."""
+        return _executar(_desistir, projeto)
 
     @staticmethod
     def enviar(projeto, aceitar=False):
