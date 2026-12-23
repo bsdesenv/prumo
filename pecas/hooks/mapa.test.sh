@@ -121,7 +121,7 @@ conferir "o hook sai 0 com tarefa" 0 "$?"
 (cd "$r" && env -u PRUMO_TAREFA "$hooks/post-commit") 2>/dev/null
 conferir "o hook sai 0 sem tarefa" 0 "$?"
 
-echo "o aviso so sai com plano aprovado e tarefa aberta"
+echo "o aviso so sai com plano em execucao e tarefa aberta, ou marcada fora do mapa"
 r=$(novo_repo aviso neutra sem)
 m=$(mapa_de "$r")
 # rodar <tarefa ou vazio>: o hook direto no HEAD, com o stderr em "$tmp/err"
@@ -159,8 +159,25 @@ plano "$r" docs/plans/p.md aprovado pendente
 avisa "plano aprovado com tarefa pendente"
 plano "$r" docs/plans/p.md aprovado concluida em-andamento
 avisa "plano aprovado com tarefa em andamento"
+# O roteiro commita com a tarefa ja marcada: a marcada que o mapa nao tem e a deste commit.
+plano "$r" docs/plans/p.md aprovado concluida
+avisa "plano de uma tarefa so, marcada, sem mapa"
+mkdir -p "$r/.git/prumo"
+: >"$m"
+avisa "plano de uma tarefa so, marcada, mapa vazio"
+plano "$r" docs/plans/p.md rascunho pendente
+calado "mapa vazio com plano em rascunho"
+printf 'T-001\t1111111\n' >"$m"
 plano "$r" docs/plans/p.md aprovado concluida concluida
-calado "plano aprovado com todas concluidas"
+avisa "commit da ultima tarefa, ja marcada"
+printf 'T-001\t1111111\nT-002\t2222222\n' >"$m"
+calado "todas marcadas e todas no mapa"
+# Exemplo de bloco plano dentro de outra cerca e texto; o bloco de verdade depois de uma cerca vale.
+printf '\n````markdown\n```plano\n### T-009 — Exemplo [pendente]\n```\n````\n' >>"$r/docs/plans/p.md"
+calado "exemplo em cerca de quatro crases"
+printf '> status: aprovado\n\n```sh\nls\n```\n\n```plano\n### T-009 — Tarefa [pendente]\n```\n' >"$r/docs/plans/p.md"
+avisa "bloco plano depois de outra cerca"
+plano "$r" docs/plans/p.md aprovado concluida concluida
 # O status e o de cada arquivo: o rascunho ao lado do aprovado fechado nao herda o status dele.
 plano "$r" docs/plans/q.md rascunho pendente
 calado "aprovado fechado ao lado de rascunho aberto"
