@@ -363,6 +363,7 @@ O dono testou o pacote 1.6.100 num projeto que já tinha o prumo e num novo. Est
 | E34 | A página responde pela equipe, e as telas são as de agora. | Os geradores rodaram de novo, e as telas e a imagem do instalador saíram iguais byte a byte. | feito (ed781e1) |
 | E35 | O que o assistente cria para si, como o `node_modules` do OpenCode, não vai ao ambiente da equipe. A regra do `CLAUDE.md` diz quem guarda o arquivo que o git do código ignora. | `tests/ambiente-assistente.test.py`, e os dois assistentes de verdade: recebem no começo e enviam no fim, sem ninguém pedir. | feito (597fa7d, e6a5267, c80e146, 4fc3346, df8322e e 40c2824) |
 | E36 | O commit comum não recebe mais um aviso sobre tarefa de plano. Ele só sai com um plano aprovado e tarefa aberta, e em linguagem simples. | `pecas/hooks/mapa.test.sh` | feito (1506943 e 61922d9) |
+| E37 | Quem vem da 1.6.2 fica sabendo que o gancho da spec e o `condutor` antigos precisam ser trocados: o `atualizar` avisa na tela, e o guia diz o que fazer. | `tests/atualizar-etapa-antiga.test.py` | feito (0715a60, na linha do lançamento; chega ao `desenv` com a volta) |
 
 Fica para a versão seguinte, nesta ordem:
 
@@ -378,12 +379,12 @@ Fica para a versão seguinte, nesta ordem:
 
 Falta para fechar a fase:
 
-1. O dono vê a página no navegador.
-2. O resto do teste do dono no VS Code, se ele quiser: a extensão, o terminal do editor e as telas que o 201226 deixou para cá (Fecho dele, item 7). O teste da equipe ele dispensou em 23/12/2026, com as provas da Ana e do Beto feitas aqui e no GitHub.
-3. O CI do ramo do lançamento, com o número 1.7.0: é a linha sem a peça que fica para a 1.8.0, e ela só rodou nesta máquina.
-4. A versão, a tag, a `main`, o npm e o site, que são do dono.
+1. O dono leva a versão à `main`: `git push origin lancamento/1.7.0:main`. A sessão não pode: o `.claude/settings.local.json` nega esse envio, e ele não se contorna.
+2. Com a `main` na 1.7.0, a sessão cria a tag anotada `v1.7.0`, o `publicar.yml` prepara o pacote e o dono aprova no npm. O site vai ao ar sozinho.
+3. A 1.7.0 volta ao `desenv`: `git merge --no-ff ensaio/volta-1.7.0`, com os conflitos já resolvidos e os testes passados.
+4. O resto do teste do dono no VS Code, se ele quiser: a extensão, o terminal do editor e as telas que o 201226 deixou para cá (Fecho dele, item 7). O teste da equipe ele dispensou em 23/12/2026, com as provas da Ana e do Beto feitas aqui e no GitHub.
 
-Feitos: o portão e o CI do conjunto final, com o macOS, e a medição de consumo, os dois na `## Execução`.
+Feitos: o portão e o CI do conjunto final e do ramo do lançamento, com o macOS, e a medição de consumo, na `## Execução`. O dono viu a página e disse que ela sobe junto com a versão (23/12/2026).
 
 ### NÃO CONFERIDO
 
@@ -431,6 +432,10 @@ Nenhum caso até agora.
 - CI no 6f6b918 (rodada 51350408780), o conjunto com o E35 e o E36: verde nas três máquinas, com 161 harnesses em cada uma. Ubuntu 22.04 em 575 s, Ubuntu 24.04 em 1016 s e macOS em 2338 s. É a prova que faltava do gancho no `awk` do macOS.
 - Prova com o assistente de verdade (o dono aprovou, com teto de US$ 1): uma tarefa comum, sem que o pedido fale do ambiente, no Haiku. O Claude Code recebeu antes de mexer em arquivo, commitou, salvou e enviou, e a Ana recebeu a mudança: cinco conferências de cinco, US$ 0,006. O OpenCode recebeu e salvou, mas o envio foi recusado (E35), US$ 0,016. Com o conserto, no 1506943: o Claude Code, três vezes seguidas, cinco de cinco em todas, com o `receber` como primeiro comando e o `enviar` como último; o OpenCode, cinco de cinco. Todas as provas do dia custaram menos de US$ 0,10.
 - O que a bancada ensinou: o Claude Code ignora o `CLAUDE.md` dentro da pasta temporária dele, e lá uma das provas falhou por isso. Numa pasta comum ele o carrega. Sem tela, numa pasta em que a pessoa nunca aceitou a confiança, ele também ignora as permissões do projeto; no terminal e na extensão do VS Code, ele pergunta antes da primeira conversa.
+- As novidades da 1.7.0 (23/12/2026): o ensaio do lançamento tinha levado só o rascunho deste plano, e faltavam os do 201226 e do 211226. A seção do `CHANGELOG.md` agora junta os três. Ao cruzar com o código apareceram duas peças que ficam no projeto de quem vem da 1.6.2 e que as peças novas contradizem: é o E37.
+- Portão do que será publicado, no 0715a60: 151 verdes em 368 s. Depois dele só mudou texto, no 7fddbc3 (7 linhas do `CHANGELOG.md` e do `ATUALIZAR.md`), com os testes de documentação verdes e o do pacote com 164 conferências e 5.220.080 bytes.
+- CI do ramo do lançamento: verde nas três máquinas no 0715a60 (rodada 51379407303) e no 7fddbc3 (rodada 51381273164), que é o que será publicado. O macOS do 7fddbc3 rodou em 34 min, no terceiro pedido de máquina.
+- A volta da 1.7.0 ao `desenv`, ensaiada no ramo local `ensaio/volta-1.7.0`: no 8d73631, 161 verdes em 690 s. No 99479e0, com o E37, 158 verdes e 3 vermelhos por tempo esgotado, com a carga da máquina perto de 50; repetidos, passaram os três, o `instalar-equipe` só na segunda vez, sozinho e com a máquina calma.
 
 ## Conferência
 
@@ -500,6 +505,9 @@ Duas lentes de juiz, com três rodadas cada (22 e 23/12/2026).
 - o conserto do ambiente (E35 e E36) · rodada 1, no c80e146 · 0 BLOQUEIA, 4 CORRIGE, 3 NOTA
 - o conserto · rodada 2, no 1506943 · 0 BLOQUEIA, 2 CORRIGE, 1 NOTA, com os 4 da anterior respondidos
 - o conserto · rodada 3, no 40c2824 · 0 BLOQUEIA, 0 CORRIGE, 1 NOTA · passa
+- as novidades e as peças antigas (E37) · rodada 1, no texto que juntou os três rascunhos · 1 BLOQUEIA, 3 CORRIGE, 1 NOTA
+- as novidades e o E37 · rodada 2, no 0715a60 · 1 BLOQUEIA, 1 CORRIGE, 1 NOTA, com os 5 da anterior resolvidos e o aviso provado em seis projetos
+- as novidades · rodada 3, os 44 itens contra os 75 de origem · 1 BLOQUEIA, 2 NOTA · corrigidos os três no 7fddbc3 com a redação do juiz, que passa o texto com o primeiro resolvido
 
 O que os juízes pegaram, e como ficou:
 
