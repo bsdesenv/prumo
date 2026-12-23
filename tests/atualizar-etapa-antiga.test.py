@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """O atualizar avisa da `etapa` antiga, e só dela: a entrada da etapa em `lacunas_aposentadas` acha o arquivo que
 traz a frase velha (a árvore suja fora do `escreve` que devolve `STATUS: bloqueado`), com o rótulo da própria
-entrada, e não acha a `etapa` nova. A entrada do servidor segue com o rótulo "servidor".
+entrada, e não acha a `etapa` nova. A entrada do servidor segue com o rótulo "servidor". A frase da `etapa` cita o
+`condutor`, e a `spec-acompanha` da 1.6.2, com o `GATILHOS` preenchido ou não, ganha o aviso "gancho"; a da versão, não.
 Uso: python3 tests/atualizar-etapa-antiga.test.py
 """
 import json
@@ -40,6 +41,7 @@ conferir("a entrada da etapa tem rótulo e os dois arquivos da etapa",
          ENTRADA.get("rotulo") == "etapa" and ENTRADA["arquivos"] == [".claude/agents/etapa.md", ".opencode/agents/etapa.md"])
 conferir("a frase da entrada cita o Passo 4 e cabe em 25 palavras",
          "Passo 4" in ENTRADA["frase"] and len(ENTRADA["frase"].replace("`", "").split()) <= 25)
+conferir("a frase da etapa cita o condutor junto", "o `condutor` junto" in ENTRADA["frase"])
 for arq in ENTRADA["arquivos"]:
     conferir(f"a etapa nova ({fonte(arq)}) não traz a frase velha", VELHA not in ler(fonte(arq)))
     # a frase velha é a da 1.6.2, quando a tag existe na cópia
@@ -75,6 +77,36 @@ with tempfile.TemporaryDirectory() as proj:
     linhas = [ln for ln in saida.splitlines() if "é a `etapa` antiga" in ln]
     conferir("o atualizar imprime a linha com o rótulo etapa, só do arquivo velho",
              len(linhas) == 1 and linhas[0].lstrip().startswith("etapa") and ENTRADA["arquivos"][0] in linhas[0])
+
+    # A spec-acompanha é do projeto, e o atualizar não a troca: a cópia antiga só se descobre pelo aviso.
+    gancho = os.path.join("spec", "_fontes", "hooks", "spec-acompanha")
+    destino = os.path.join(proj, gancho)
+
+    def avisos_do_gancho():
+        return [p for p in pendencias.lacunas_aposentadas(MANIFESTO, proj) if p["onde"] == gancho]
+
+    def linhas_do_atualizar():
+        saida = subprocess.run([sys.executable, os.path.join(AQUI, "atualizar.py"), "--projeto", proj], env=env,
+                               capture_output=True, text=True, cwd=proj, stdin=subprocess.DEVNULL).stdout
+        return [ln for ln in saida.splitlines() if ln.lstrip().startswith("gancho")]
+
+    conferir("com a spec-acompanha da versão instalada, nenhum aviso do gancho",
+             os.path.isfile(destino) and avisos_do_gancho() == [] and linhas_do_atualizar() == [])
+    r = subprocess.run(["git", "-C", AQUI, "show", "v1.6.2:pecas/hooks/spec-acompanha"], capture_output=True, text=True)
+    # sem a tag na cópia (clone raso), o trecho que a 1.6.2 imprime
+    antiga = r.stdout if r.returncode == 0 else (
+        'GATILHOS=(\n)\naviso "  2. se a spec ja esta correta, acrescentar uma linha de trailer a mensagem"\n')
+    preenchida = antiga.replace("GATILHOS=(\n", 'GATILHOS=(\n  "src/modelos/|spec/produto.md|entidades|A"\n', 1)
+    for nome, texto in (("intacta", antiga), ("com o GATILHOS preenchido", preenchida)):
+        with open(destino, "w", encoding="utf-8") as f:
+            f.write(texto)
+        r = avisos_do_gancho()
+        linhas = linhas_do_atualizar()
+        conferir(f"a spec-acompanha da 1.6.2 {nome} ganha um aviso, com o rótulo gancho e o que fazer",
+                 len(r) == 1 and r[0]["rotulo"] == "gancho" and "GATILHOS" in r[0]["texto"]
+                 and "Passo 4" in r[0]["texto"])
+        conferir(f"o atualizar imprime a linha do gancho ({nome})", len(linhas) == 1 and gancho in linhas[0])
+    conferir("o preenchimento do teste entrou na cópia", preenchida != antiga)
 
 if falhas:
     print(f"\n{len(falhas)} falha(s)")

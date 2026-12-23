@@ -375,8 +375,8 @@ MARCADOR = "<CAMINHO_ABSOLUTO_ARTISAN>"
 FRASE = ("O `%s` ainda tem o servidor `laravel-boost` com o marcador `" + MARCADOR + "`, que nunca foi "
          "preenchido: apague a entrada ou ponha o caminho certo.")
 DADO = REAL.get("lacunas_aposentadas")
-conferir("o maquina.json tem a chave lacunas_aposentadas, com a entrada do servidor, a da etapa antiga e a do Write",
-         isinstance(DADO, list) and [d.get("entrada") for d in DADO] == ["laravel-boost", "etapa", "Write"]
+conferir("o maquina.json tem a chave lacunas_aposentadas, com o servidor, a etapa antiga, o Write e o gancho da spec",
+         isinstance(DADO, list) and [d.get("entrada") for d in DADO] == ["laravel-boost", "etapa", "Write", "spec-acompanha"]
          and "rotulo" not in DADO[0] and DADO[1].get("rotulo") == "etapa")
 ENTRADA = DADO[0] if isinstance(DADO, list) and DADO else {}
 conferir("a entrada guarda o marcador, os arquivos, o nome da entrada e a frase com {destino}",
