@@ -1182,6 +1182,23 @@ neutra_caso PASSA - "$KIT_TMP/kit-neutro" 'git commit -F spec/_fontes/kit.json'
 neutra_caso BLOQUEIA "--no-verify" "$KIT_TMP/kit-neutro" 'git commit --no-verify -m "feat: x"'
 neutra_caso PASSA - "$KIT_TMP" 'git commit -m "feat: x (T-2100)"'
 
+# ============================================
+# E25: a trava roda com o locale do sistema em C e sem UTF-8 (LC_ALL=C e PYTHONUTF8=0). O código que ela
+# passa ao python3 -c tem acento: o PYTHONUTF8=1 que o hook exporta no topo deixa o ls -la passar, e a
+# remoção recursiva e forçada sai 2 com o motivo dela, e não com a falha da trava.
+# ============================================
+e25_ls="$(python3 -c 'import json; print(json.dumps({"tool_name": "Bash", "tool_input": {"command": "ls -la"}}))')"
+e25_rm="$(python3 -c 'import json; print(json.dumps({"tool_name": "Bash", "tool_input": {"command": "rm -rf /tmp/x"}}))')"
+printf '%s' "$e25_ls" | LC_ALL=C PYTHONUTF8=0 SAFETY_NET_LOG="$LOG_TMP" bash "$HOOK" >/dev/null 2>&1
+e25_cod_ls=$?
+e25_motivo="$(printf '%s' "$e25_rm" | LC_ALL=C PYTHONUTF8=0 SAFETY_NET_LOG="$LOG_TMP" bash "$HOOK" 2>&1 >/dev/null)"
+e25_cod_rm=$?
+e25_ok=1; [ "$e25_cod_ls" -eq 0 ] && e25_ok=0
+registra "$e25_ok" "locale C sem UTF-8: o ls -la devia sair 0, saiu $e25_cod_ls"
+e25_ok=1
+if [ "$e25_cod_rm" -eq 2 ] && printf '%s\n' "$e25_motivo" | grep -qF "remove diretório inteiro"; then e25_ok=0; fi
+registra "$e25_ok" "locale C sem UTF-8: a remoção recursiva e forçada devia sair 2 com 'remove diretório inteiro', saiu $e25_cod_rm: $e25_motivo"
+
 echo "safety-net: $PASSOU passaram, $FALHOU falharam"
 
 if [ "$FALHOU" -gt 0 ]; then

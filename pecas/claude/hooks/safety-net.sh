@@ -3,6 +3,8 @@
 # e leitura de arquivo intocavel pelas ferramentas que nao obedecem ao permissions.deny.
 # Equivalente simplificado do plugin opencode cc-safety-net.
 set -u
+# O código que o hook passa ao python3 -c tem acento: com LC_ALL=C e PYTHONUTF8=0 no ambiente, até o ls -la saía barrado.
+export PYTHONUTF8=1
 
 # A trava sai com 0 (passa) ou 2 (barra), e com nada mais: o Claude Code trata outra saida como
 # erro e deixa a chamada passar. Qualquer falha dela mesma (variavel que falta sob `set -u`, comando
@@ -1730,7 +1732,7 @@ sys.exit(0 if any(re.search(p, texto) for p in padroes) else 1)
 ' 2>/dev/null
 }
 if curl_entregue_ao_shell; then
-    block "curl/wget entregue ao shell por substituicao - executa código arbitrário baixado"
+    block "curl/wget entregue ao shell por substituição - executa código arbitrário baixado"
 fi
 
 # ============================================
