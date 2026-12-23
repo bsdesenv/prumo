@@ -256,7 +256,7 @@ if [ "$NEUTRA" -eq 1 ]; then
   aviso "     (a mensagem é neutra, e o trailer não vale; o motivo fica em prumo/escapes):"
   aviso '       SPEC_OK="<motivo>" git commit -m "fix(modulo): ..."'
 else
-  aviso "  2. se a spec já está correta, acrescentar uma linha de trailer a mensagem"
+  aviso "  2. se a spec já está correta, acrescentar uma linha de trailer à mensagem"
   aviso "     (uma linha, até 90 caracteres, por causa do footer-max-line-length do commitlint):"
   aviso "       Spec-OK: <motivo>"
   aviso "     git commit -m \"fix(modulo): ...\" -m \"Spec-OK: corrige o cálculo, o módulo já está descrito\""
