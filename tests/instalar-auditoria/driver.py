@@ -7,7 +7,8 @@ Espaco, Voltar e Ctrl-C. Uma resposta também pode ser ("ir", "texto"): o driver
 traz o texto e manda as setas até o cursor chegar nela.
 
 Vale no Python 3.8 e no macOS: usa só pty.fork, select e os.waitpid, e lê o fim da saída tanto pelo erro de E/S
-(Linux) quanto pela leitura vazia (macOS).
+(Linux) quanto pela leitura vazia (macOS). Todo teste com pseudoterminal termina o filho pelo encerrar(), que
+nunca espera sem prazo.
 """
 import fcntl
 import os
@@ -30,6 +31,8 @@ RE_TITULO = re.compile(r"◆  ([^│\n]*)")
 RE_OPCAO = re.compile(r"^\s*│  (❯|\s) (?=\S)(.*)$")
 QUIETO = 0.25  # a tela chega numa escrita só; este tempo sem saída nova a dá por inteira
 GAP_TECLAS = 0.03
+PRAZO_DRENO = 5  # depois do SIGKILL, lendo o que sobrou no terminal
+PRAZO_MORTE = 10  # depois de o mestre ser fechado
 
 
 class ErroTela(Exception):
@@ -111,6 +114,69 @@ def _codigo(status):
     if os.WIFEXITED(status):
         return os.WEXITSTATUS(status)
     return -os.WTERMSIG(status) if os.WIFSIGNALED(status) else -1
+
+
+def encerrar(mestre, pid, prazo=0, espiar=None):
+    """Colhe o filho de um pseudoterminal e fecha o mestre, sem nunca esperar sem prazo.
+
+    No macOS, o processo que sai com saída que ninguém leu no terminal só termina quando alguém lê essa saída
+    ou fecha o mestre, mesmo morto por SIGKILL: um waitpid sem prazo ali não volta. Por isso a espera lê
+    enquanto olha. `prazo` é o tempo para o filho sair sozinho; depois dele o grupo leva SIGKILL.
+
+    `espiar` devolve None enquanto o filho vive; sem ele, é o os.waitpid sem bloquear (o de um Popen é o
+    poll). Devolve (o que o espiar deu, se o filho foi morto aqui, o que ainda se leu do terminal)."""
+    if espiar is None:
+        def espiar():
+            achado, status = os.waitpid(pid, os.WNOHANG)
+            return status if achado else None
+    sobra, aberto = bytearray(), True
+
+    def ler(espera):
+        nonlocal aberto
+        if not aberto:
+            time.sleep(espera)
+            return False
+        if not select.select([mestre], [], [], espera)[0]:
+            return False
+        try:
+            bloco = os.read(mestre, 65536)
+        except OSError:  # terminal fechado é OSError no Linux e leitura vazia no macOS
+            bloco = b""
+        sobra.extend(bloco)
+        aberto = bool(bloco)
+        return aberto
+
+    def esperar(segundos):
+        limite = time.time() + segundos
+        while True:
+            fim = espiar()
+            if fim is not None or time.time() >= limite:
+                return fim
+            ler(0.05)
+
+    fim = esperar(prazo)
+    morto = fim is None
+    if morto:
+        for alvo in (-pid, pid):
+            try:
+                os.kill(alvo, signal.SIGKILL)
+            except OSError:
+                continue
+            break
+        fim = esperar(PRAZO_DRENO)
+    limite = time.time() + 1
+    while time.time() < limite and ler(0):  # o que ficou no terminal depois do fim
+        pass
+    try:
+        os.close(mestre)
+    except OSError:
+        pass
+    aberto = False
+    if fim is None:
+        fim = esperar(PRAZO_MORTE)
+        if fim is None:
+            raise RuntimeError("o processo %d não terminou nem depois do SIGKILL e de o terminal ser fechado" % pid)
+    return fim, morto, bytes(sobra)
 
 
 class Sessao:
@@ -247,31 +313,9 @@ class Sessao:
         """Fecha o filho: espera o fim, ou mata o grupo se ele não acabou. Devolve o código de saída."""
         if self.codigo is not None:
             return self.codigo
-        limite = time.time() + (3 if self.acabou else 0)
-        status = None
-        while True:
-            pid, estado = os.waitpid(self.pid, os.WNOHANG)
-            if pid:
-                status = estado
-                break
-            if time.time() >= limite:
-                break
-            time.sleep(0.05)
-        if status is None:
-            for alvo, sinal in ((-self.pid, signal.SIGKILL), (self.pid, signal.SIGKILL)):
-                try:
-                    os.kill(alvo, sinal)
-                except OSError:
-                    continue
-                break
-            _, status = os.waitpid(self.pid, 0)
-            self.codigo = -signal.SIGKILL
-        else:
-            self.codigo = _codigo(status)
-        try:
-            os.close(self.fd)
-        except OSError:
-            pass
+        status, morto, sobra = encerrar(self.fd, self.pid, 3 if self.acabou else 0)
+        self.bruto.extend(sobra)
+        self.codigo = -signal.SIGKILL if morto else _codigo(status)
         return self.codigo
 
 

@@ -20,6 +20,9 @@ import tarfile
 import tempfile
 
 AQUI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(AQUI, "tests", "instalar-auditoria"))
+import driver  # noqa: E402
+
 # O produto resolve o caminho do projeto (realpath); no macOS o TMPDIR passa pelo link /var.
 tempfile.tempdir = os.path.realpath(tempfile.gettempdir())
 # O gerador do historico roda a trava de generico: a lista de termos vem so da chave prumo.termos, inventada,
@@ -1300,7 +1303,8 @@ try:
         if not bloco:
             break
         pedaco.extend(bloco)
-    _, st = os.waitpid(pid, 0)
+    st, _, sobra = driver.encerrar(fd, pid, 15)
+    pedaco.extend(sobra)
     saida = pedaco.decode("utf-8", "replace")
     limpa = re.sub(r"\x1b\[[0-9;]*m", "", saida)
     conferir("em pty a abertura e o projeto conferido aparecem no fio, sem o painel do instalar",
@@ -1335,7 +1339,8 @@ try:
         if not bloco:
             break
         pedaco.extend(bloco)
-    _, st = os.waitpid(pid, 0)
+    st, _, sobra = driver.encerrar(fd, pid, 15)
+    pedaco.extend(sobra)
     saida_sem_cor = pedaco.decode("utf-8", "replace")
     conferir("em pty NO_COLOR/TERM=dumb mantém o fio, sem ANSI",
              "  │  " in saida_sem_cor and "Diagnóstico" in saida_sem_cor

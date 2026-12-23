@@ -18,6 +18,8 @@ import time
 
 AQUI = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 sys.path.insert(0, AQUI)
+sys.path.insert(0, os.path.join(AQUI, "tests", "instalar-auditoria"))
+import driver  # noqa: E402
 
 from instalador import problemas as PB
 from instalador import destinos as D  # noqa: E402
@@ -167,10 +169,7 @@ def enviar_no_pty(projeto):
     saida += ler_ate(fd, b"Motivo")
     os.write(fd, b"prova do aceite\n")
     saida += ler_ate(fd, b"RESULT:")
-    if b"RESULT:" not in saida:
-        os.kill(pid, 9)
-    _, status = os.waitpid(pid, 0)
-    os.close(fd)
+    status, _, _ = driver.encerrar(fd, pid, 15 if b"RESULT:" in saida else 0)
     texto = saida.decode("utf-8", "replace")
     codigo = None
     for linha in texto.splitlines():
@@ -186,17 +185,7 @@ def recusa_no_terminal(projeto):
         os.chdir(projeto)
         os.execve(sys.executable, [sys.executable, os.path.join(AQUI, "ambiente.py"), "enviar"],
                   dict(os.environ, COLUMNS="80"))
-    saida = b""
-    while True:
-        try:
-            pedaco = os.read(fd, 4096)
-        except OSError:
-            break
-        if not pedaco:
-            break
-        saida += pedaco
-    os.waitpid(pid, 0)
-    os.close(fd)
+    _, _, saida = driver.encerrar(fd, pid, 30)  # lê tudo até o filho sair, com prazo
     return saida.decode("utf-8", "replace").replace("\r", "")
 
 

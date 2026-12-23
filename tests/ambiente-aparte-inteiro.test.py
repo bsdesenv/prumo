@@ -14,6 +14,9 @@ import tempfile
 import time
 
 AQUI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(AQUI, "tests", "instalar-auditoria"))
+import driver  # noqa: E402
+
 FALHAS = []
 
 
@@ -67,10 +70,7 @@ def responder_sim(env, pasta, *args):
         if not respondeu and b"[s/N]" in lido:
             os.write(fd, b"s\n")
             respondeu = True
-    else:
-        os.kill(pid, 9)
-    _, status = os.waitpid(pid, 0)
-    os.close(fd)
+    status, _, _ = driver.encerrar(fd, pid, 15 if time.time() < fim else 0)
     return (os.WEXITSTATUS(status) if os.WIFEXITED(status) else -1), lido.decode("utf-8", "replace")
 
 
