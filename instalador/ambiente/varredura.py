@@ -24,11 +24,15 @@ ErroVarredura sai quando o git não pode ler o histórico: quem chama recusa, po
 """
 
 import collections
+import contextlib
 import fnmatch
+import functools
 import os
 import re
 import subprocess
 import sys
+import threading
+import time
 
 # Sem versão: o gancho fica no projeto depois de o kit mudar de versão, e o comando tem de valer ainda.
 COMANDO = "npx @bsdesenv/prumo ambiente"
@@ -45,6 +49,40 @@ ARQ_REMOTO_CONFIRMADO = "prumo/remoto-confirmado"
 VARIAVEIS_DO_PROJETO = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")
 
 Achado = collections.namedtuple("Achado", "commit arquivo linha tipo valor")
+
+# O passo longo diz o que faz depois de DIZER_APOS segundos e, a cada BATIDA, renova a hora dos arquivos de SINAIS:
+# é por ela que quem espera a vez sabe que o dono dela está trabalhando.
+DIZER_APOS, BATIDA = 3, 1
+SINAIS = set()
+CONFERINDO = "Conferindo se há senha ou chave no que vai sair..."
+
+
+@contextlib.contextmanager
+def dizendo(frase, vivo=True):
+    """Um passo que pode demorar. Sem `vivo`, o que depende da rede, ele diz o que faz e não dá sinal."""
+    fim = threading.Event()
+
+    def acompanhar():
+        inicio, dito = time.monotonic(), DIZER_APOS <= 0
+        while not fim.wait(BATIDA):
+            for caminho in list(SINAIS) if vivo else ():
+                try:
+                    os.utime(caminho)
+                except OSError:
+                    pass
+            if not dito and time.monotonic() - inicio >= DIZER_APOS:
+                print(frase, flush=True)
+                dito = True
+
+    if DIZER_APOS <= 0:
+        print(frase, flush=True)
+    fio = threading.Thread(target=acompanhar, daemon=True)
+    fio.start()
+    try:
+        yield
+    finally:
+        fim.set()
+        fio.join()
 
 
 class ErroVarredura(Exception):
@@ -88,15 +126,22 @@ def impressao(achado):
     return "\t".join((achado.commit, achado.arquivo, str(achado.linha), achado.tipo))
 
 
+# O que toda linha com achado de formato ou de atribuição tem, em minúsculas. Só a linha que passa aqui vai às
+# expressões: quase nenhuma passa, e a leitura de um arquivo grande cai a uma fração.
+_SINAL = re.compile("-----begin|akia|gh[pousr]_|github_pat_|glpat-|xox|aiza|://|password|passwd|senha|pwd|token|"
+                    "secret|api_key|apikey|chave")
+
+
 def achados_da_linha(texto, termos):
     """Os (tipo, valor) de uma linha: formatos conhecidos, atribuições a chave sensível e os termos da lista."""
-    achados = [(tipo, m.group(0)) for tipo, rx in _FORMATOS for m in rx.finditer(texto)]
-    for m in _ATRIBUICAO.finditer(texto):
-        chave, valor = m.group(1).lower(), m.group(2)
-        for sufixos, minimo, tipo in _REGRAS_ATRIBUICAO:
-            if chave.endswith(sufixos) and len(valor) >= minimo:
-                achados.append((tipo, valor))
-    baixo = texto.lower()
+    baixo, achados = texto.lower(), []
+    if _SINAL.search(baixo):
+        achados = [(tipo, m.group(0)) for tipo, rx in _FORMATOS for m in rx.finditer(texto)]
+        for m in _ATRIBUICAO.finditer(texto):
+            chave, valor = m.group(1).lower(), m.group(2)
+            for sufixos, minimo, tipo in _REGRAS_ATRIBUICAO:
+                if chave.endswith(sufixos) and len(valor) >= minimo:
+                    achados.append((tipo, valor))
     achados += [("termo da lista", t) for t in termos if t.lower() in baixo]
     return achados
 
@@ -209,7 +254,7 @@ def _do_diff(diff):
             arquivo = linha.rsplit(" b/", 1)[-1]
             em_hunk = False
             continue
-        m = _HUNK.match(linha)
+        m = linha.startswith("@@") and _HUNK.match(linha)
         if m:
             nova, em_hunk = int(m.group(1)), True
             continue
@@ -261,6 +306,13 @@ def _da_juncao(gitdir, sha, pais):
 
 
 def _com_o_texto(gitdir, sha, termos):
+    """Lido uma vez por processo: o commit não muda, e o enviar o pergunta várias vezes. O pre-push é outro processo,
+    e lê de novo."""
+    return _lido(gitdir, sha, tuple(termos))
+
+
+@functools.lru_cache(maxsize=None)
+def _lido(gitdir, sha, termos):
     """[(Achado, o texto inteiro que o causou)] de um commit; no binário, o sha do conteúdo. O texto serve para
     reconhecer o mesmo achado noutro commit, e não é impresso."""
     achados = []
@@ -279,7 +331,7 @@ def _com_o_texto(gitdir, sha, termos):
                     for tipo, v in achados_da_linha(linha, termos)]
     achados += [(Achado(sha, arquivo, 0, "binario", ""),
                  _git(gitdir, "rev-parse", f"{sha}:{arquivo}", falha_ok=True).stdout) for arquivo in binarios]
-    return achados
+    return tuple(achados)
 
 
 def achados_do_commit(gitdir, sha, termos):
@@ -316,8 +368,9 @@ def achados_da_faixa(gitdir, base, topo):
     termos = termos_do_projeto(gitdir)
     ja_aceitos = aceitos(gitdir)
     saida = []
-    for sha in commits_da_faixa(gitdir, base, topo):
-        saida += [a for a in achados_do_commit(gitdir, sha, termos) if impressao(a) not in ja_aceitos]
+    with dizendo(CONFERINDO):
+        for sha in commits_da_faixa(gitdir, base, topo):
+            saida += [a for a in achados_do_commit(gitdir, sha, termos) if impressao(a) not in ja_aceitos]
     return saida
 
 

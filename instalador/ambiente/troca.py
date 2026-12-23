@@ -113,7 +113,8 @@ def _busca_main(gitdir, projeto, origem):
     if not shas:
         return None
     # --refmap vazio: a busca não move o rastreio antes da conferência
-    f = _g(gitdir, projeto, "fetch", "--quiet", "--refmap=", origem, REF_MAIN)
+    with V.dizendo("Buscando o que está no servidor...", vivo=False):
+        f = _g(gitdir, projeto, "fetch", "--quiet", "--refmap=", origem, REF_MAIN)
     if f.returncode:
         raise _ServidorFora(_saida(f))
     _conferir_reescrita(gitdir, projeto, shas[0])
@@ -452,7 +453,8 @@ def _tentar_envio(gitdir, projeto, url, host, aceitar):
         print("recusado: ainda há achados depois do aceite; nada foi enviado")
         return C.SAIDA_RECUSADO
     _aviso(gitdir, projeto, host, head, commits)
-    r = _g(gitdir, projeto, "push", "--porcelain", C.REMOTO, f"{REF_MAIN}:{REF_MAIN}")
+    with V.dizendo("Conferindo de novo e enviando ao servidor..."):
+        r = _g(gitdir, projeto, "push", "--porcelain", C.REMOTO, f"{REF_MAIN}:{REF_MAIN}")
     saida = _saida(r)
     if r.returncode == 0:
         _g(gitdir, projeto, "update-ref", REF_RASTREIO, head)
