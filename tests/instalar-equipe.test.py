@@ -196,8 +196,10 @@ class Mesa:
             if texto is None:
                 continue
             for marcador in inst.get("lacunas", []):
-                texto = texto.replace(marcador, "x")
+                # a lacuna entre aspas é de arquivo JSON: o que entra no lugar continua entre aspas
+                texto = texto.replace(marcador, '"x"' if marcador.startswith('"') else "x")
             ana.escrever(inst["destino"], texto)
+        json.loads(ana.ler(".claude/settings.json"))  # o que sai daqui tem de ser um projeto terminado de verdade
         rc, saida = ana.amb("salvar")
         assert rc == 0, saida
 
@@ -721,10 +723,17 @@ def o_envio_no_fim(tmp, mesa):
     conferir("quem está em dia com o servidor não vê passo de envio nem a linha da equipe",
              "nviar ao servidor" not in saida and "Recebeu da equipe" not in saida, saida)
     ana.escrever("spec/estado.md", "# Estado\n\nmudei\n")
-    saida = reabrir()  # o instalar que executa salva o ambiente antes do fim: falta só o enviar
-    conferir("com mudança não enviada: o passo de enviar, com o título e o comando",
-             "nviar ao servidor o que você mudou" in corrido(saida) and "ambiente.py enviar" in saida
+    saida = reabrir()
+    conferir("a spec editada não vira tarefa do assistente: só o que falta salvar e enviar, sem nome de script",
+             "1. Enviar ao servidor o que você mudou" in saida and "ambiente.py salvar" in saida
+             and "ambiente.py enviar" in saida and "Depois de terminar" not in saida
+             and "cuida do restante" not in saida and "saiu" not in saida and "atualizar.py" not in saida
              and "Recebeu da equipe" not in saida, saida)
+    ana.amb("salvar")
+    saida = reabrir()
+    conferir("salvo e não enviado: o passo de enviar, com o título e o comando",
+             "1. Enviar ao servidor o que você mudou" in saida and "ambiente.py enviar" in saida
+             and "ambiente.py salvar" not in saida, saida)
     ana.amb("enviar")
     saida = reabrir()
     conferir("depois de enviar, o passo some", "nviar ao servidor" not in saida, saida)
