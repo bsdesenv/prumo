@@ -143,11 +143,12 @@ def _ha_no_indice(gitdir, real):
     return r.returncode == 1
 
 
-def _commit(gitdir, real, trailers):
-    """O commit do ambiente, com os trailers da ponte (vazios também contam). Só o gancho do sobreposto roda."""
+def _commit(gitdir, real, trailers, *so):
+    """O commit do ambiente, com os trailers da ponte (vazios também contam). Só o gancho do sobreposto roda.
+    Com `so`, o commit leva só esses caminhos, nem o que já está no índice."""
     hooks = os.path.join(gitdir, "hooks")
     linhas = ["ambiente: salvar", "", *(f"{chave}: {valor}" for chave, valor in trailers.items())]
-    _ou_erro(_git(gitdir, real, "-c", f"core.hooksPath={hooks}", "commit", "-q", "-m", "\n".join(linhas)),
+    _ou_erro(_git(gitdir, real, "-c", f"core.hooksPath={hooks}", "commit", "-q", "-m", "\n".join(linhas), "--", *so),
              "o commit do ambiente foi recusado")
 
 
@@ -162,6 +163,16 @@ def _salvar(real, gitdir, planos_aparte):
     _commit(gitdir, real, Ponte.trailers(real))
     print("salvar: commit feito no ambiente")
     return C.SAIDA_FEITO
+
+
+def _salvar_kit(real, gitdir):
+    """Salva no ambiente o kit.json que o remoto regravou, para o enviar levar o servidor escrito. Com a spec
+    no git do projeto ele não é do ambiente. Se o commit não sair, o servidor segue ligado e o enviar avisa."""
+    try:
+        if os.fsencode(S.ARQ_KIT) in _arquivos(gitdir, real)[1]:
+            _commit(gitdir, real, Ponte.trailers(real), S.ARQ_KIT)
+    except S.ErroSobreposto:
+        pass
 
 
 def iniciar(projeto):
@@ -398,12 +409,13 @@ def remoto(projeto, url):
               "Nada foi gravado.")
         return C.SAIDA_RECUSADO
     print(AVISO.format(host=host))
-    if _resposta(f"Confirmar o remoto {host}? [s/N] ") not in RESPOSTAS_SIM:
-        print("remoto não gravado.")
+    if _resposta(f"Ligar o ambiente ao servidor {host}? [s/N] ") not in RESPOSTAS_SIM:
+        print("Nada foi gravado: o servidor não foi ligado.")
         return C.SAIDA_RECUSADO
     _aplicar_remoto(real, gitdir, url, host)
-    S.gravar_resumo(real)
-    print(f"remoto confirmado: {host}")
+    if S.gravar_resumo(real):
+        _salvar_kit(real, gitdir)
+    print(f"Servidor ligado: {host}. Nada foi enviado ainda: para levar, rode `{P.AMBIENTE} enviar`.")
     return C.SAIDA_FEITO
 
 

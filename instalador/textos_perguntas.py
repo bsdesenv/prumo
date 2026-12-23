@@ -50,6 +50,10 @@ TEXTOS = {
 }
 
 
+DEPOIS = "Fica para depois: o instalar pergunta de novo na próxima vez."
+FICA = "Fica como está."  # no --reconfigurar, sem resposta vale o que estava gravado
+
+
 def efeitos_git():
     """O que cada valor da tela do git faz, com o comando que desfaz: o consentimento é sobre o fato."""
     desfaz = problemas.comando(problemas.NPX + " instalar --ignorar nao")

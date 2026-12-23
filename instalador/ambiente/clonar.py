@@ -23,6 +23,7 @@ from instalador import acoes as acoes_mod
 from instalador import destinos as D
 from instalador import git as git_do_kit
 from instalador import respostas
+from instalador import ui
 from instalador.ambiente import sobreposto as S
 from instalador.ambiente.contrato import ContratoAmbiente, VARIAVEIS_DO_PROJETO
 from instalador.ambiente.ponte import SHA_RE, Ponte
@@ -333,8 +334,9 @@ class _Clonagem:
             self.desfazer()
             print(f"recusado: {_limpo(e)}", file=self.erro)
             return C.SAIDA_RECUSADO
-        self.dizer(f"ambiente clonado de {host}: {len(faltam)} arquivo(s) novo(s), {len(iguais)} já igual(is); "
-                   f"repositório do ambiente ligado em {self.gitdir}")
+        self.dizer(f"Ambiente trazido de {host}: {ui.plural(len(faltam), 'arquivo novo', 'arquivos novos')}, "
+                   f"{ui.plural(len(iguais), 'já igual', 'já iguais')}.")
+        self.dizer(f"O histórico dele fica em {self.gitdir}, fora do projeto.")
         return C.SAIDA_FEITO
 
 
