@@ -395,9 +395,9 @@ def provas(base):
 
     perg4 = Pergunta({})
     resolve(projeto(base, "so-opencode"), perg4, runtimes=["opencode"], etapas=["maquina"])
-    conferir("sem claude, a pergunta de módulos traz só o release",
+    conferir("sem claude, a pergunta de módulos traz o custo e o release, sem o rodapé",
              chaves_por_chamada(perg4) == [["modulos"]]
-             and perg4.chamadas[0][0]["opcoes"] == ["release"])
+             and perg4.chamadas[0][0]["opcoes"] == ["custo", "release"])
 
     # projeto vazio escolhendo claude: custo e rodapé entram na pergunta de módulos
     perg_claude = Pergunta({"runtimes": ["claude"]})
@@ -413,8 +413,8 @@ def provas(base):
     resolve(projeto(base, "vazio-opencode"), perg_oc, etapas=["maquina"])
     mods_oc = next((i for c in perg_oc.chamadas for i in c if i["chave"] == "modulos"), {})
     passos_oc = [i.get("passo") for c in perg_oc.chamadas for i in c]
-    conferir("projeto vazio + opencode: a pergunta de módulos traz só o release",
-             mods_oc.get("opcoes") == ["release"] and passos_oc == [(1, None), (2, 2)])
+    conferir("projeto vazio + opencode: a pergunta de módulos traz o custo e o release",
+             mods_oc.get("opcoes") == ["custo", "release"] and passos_oc == [(1, None), (2, 2)])
 
     # projeto com .claude que escolhe só opencode também não vê custo nem rodapé
     p_oc = projeto(base, "claude-vira-opencode")
@@ -422,8 +422,8 @@ def provas(base):
     perg_oc2 = Pergunta({"runtimes": ["opencode"]})
     resolve(p_oc, perg_oc2, etapas=["maquina"])
     mods_oc2 = next((i for c in perg_oc2.chamadas for i in c if i["chave"] == "modulos"), {})
-    conferir("projeto com .claude + opencode: custo e rodapé saem da pergunta",
-             mods_oc2.get("opcoes") == ["release"])
+    conferir("projeto com .claude + opencode: o rodapé sai da pergunta",
+             mods_oc2.get("opcoes") == ["custo", "release"])
 
     # o projeto so com OpenCode tem .claude/ (a trava e o settings.json, de sinal runtime) e nao usa o Claude;
     # o que usa o Claude Code continua detectado, com ou sem marca do kit
@@ -594,8 +594,8 @@ def provas(base):
     # --- o resumo não promete custo e rodapé sem o Claude ---
     p_oc = projeto(base, "resumo-so-opencode", git=True)
     r = cli(kit, "--projeto", p_oc, "--runtimes", "opencode", "--simular")
-    conferir("sem o Claude nos runtimes, o resumo mostra — no custo e no rodapé",
-             r.returncode == 0 and "custo — · rodapé —" in r.stdout)
+    conferir("sem o Claude nos runtimes, o resumo mostra o custo e — no rodapé",
+             r.returncode == 0 and "custo sim · rodapé —" in r.stdout)
     r = cli(kit, "--projeto", p_oc, "--etapa", "ignorar", "--simular")
     conferir("sem runtimes, custo e rodapé ficam pendentes no resumo",
              r.returncode == 0 and "custo pendente · rodapé pendente" in r.stdout)
@@ -657,11 +657,11 @@ def provas(base):
                                 "trava": (True, "flag")}))
     psem = projeto(base, "recomendado-sem-git")
     rs = resolve(psem, recomendado=True, etapas=tudo, runtimes=["opencode"])
-    conferir("--recomendado: sem git na raiz, o git fica pendente; sem o Claude, nem custo, nem rodapé, nem modelo",
+    conferir("--recomendado: sem git na raiz, o git fica pendente; sem o Claude, o custo sim e nem rodapé, nem modelo",
              confere_pares(rs, {"ignorar": (None, "pendente"), "versionar": (None, "pendente"),
                                 "trava": (None, "pendente"), "modelo.opencode.principal": (None, "pendente"),
-                                "opcionais.release": (False, "flag")})
-             and pares(rs)["opcionais.custo"][1] != "flag")
+                                "opcionais.release": (False, "flag"), "opcionais.custo": (True, "flag")})
+             and pares(rs)["opcionais.rodape"][1] != "flag")
 
     # --- no terminal, a pergunta de agentes marca o que está instalado nesta máquina ---
     bin_falso = os.path.join(base, "bin-falso")

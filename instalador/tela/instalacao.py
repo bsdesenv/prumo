@@ -69,17 +69,17 @@ def resumo_escolhas(r):
         v = valor.get(chave)
         return "sim" if v is True else "nao" if v is False else (v or "pendente")
 
-    def do_claude(chave):
-        """Custo e rodapé só existem no Claude: sem ele nos runtimes, "—"; sem runtimes, pendente."""
+    def do_assistente(chave, so_do_claude=False):
+        """Extra que depende dos assistentes: sem eles, pendente; o que só o Claude tem, sem ele, "—"."""
         rts_ = valor.get("runtimes")
         if not rts_:
             return "pendente"
-        return sim_nao(chave) if "claude" in rts_ else "—"
+        return "—" if so_do_claude and "claude" not in rts_ else sim_nao(chave)
 
     linhas = [
         "agentes   " + (", ".join(valor.get("runtimes") or []) or "pendente"),
         "módulos   custo %s · rodapé %s · release %s"
-        % (do_claude("custo"), do_claude("rodape"), sim_nao("release")),
+        % (do_assistente("custo"), do_assistente("rodape", True), sim_nao("release")),
         # A escolha por grupo manda sobre o par legado: mostra o destino, não o ignorar e o versionar pendentes.
         ("git       %s · trava %s" % (D.rotulo(valor["destinos"]), tri("trava"))) if valor.get("destinos") else
         "git       ignorar %s · versionar %s · trava %s" % (
@@ -399,7 +399,7 @@ def resumo_tela(r, acoes, proj, resolvidos, aviso_opencode, pergunta=False):
 
     campo("agentes", ", ".join(NOMES_AGENTE.get(x, x) for x in rts) or "decidir depois")
     extras = [perguntas.ROTULO_EXTRA[k] for k in ("custo", "rodape", "release")
-              if valor.get("opcionais." + k) is True and (k == "release" or "claude" in rts)]
+              if valor.get("opcionais." + k) is True and (k != "rodape" or "claude" in rts)]
     campo("extras", perguntas._lista(extras))
     for n, runtime in enumerate(x for x in respostas.RUNTIMES if x in rts):
         partes = []

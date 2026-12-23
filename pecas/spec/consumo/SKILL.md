@@ -105,7 +105,7 @@ Correção que piorou a qualidade é a primeira linha do parecer novo, antes de 
 
 | A saída mostra | Alavanca no ambiente |
 |---|---|
-| `PREAMBULO` alto ou crescendo | O tamanho do `CLAUDE.md`, as descrições de skill e de agente, as ferramentas de MCP (`python3 .claude/medir-mcp.py`) |
+| `PREAMBULO` alto ou crescendo | O tamanho do `CLAUDE.md`, as descrições de skill e de agente, as ferramentas de MCP (no Claude Code, `python3 .claude/medir-mcp.py`) |
 | Contexto médio alto, muitas chamadas no amarelo do rodapé | A disciplina do `/clear`, a janela de autocompact no `settings.json`, as leituras grandes na sessão principal |
 | `GRAVACAO`: compactação alta | O `/clear` no fim da tarefa (regra 2 da "Operação barata") e as faixas do rodapé, que avisam antes dela |
 | `GRAVACAO`: regravação por pausa alta | O custo da pausa e a linha do cache (até que horas ele vale, e o que custa reler) no aviso de fim de resposta do `aviso-contexto`, e o `/clear` antes de parar |

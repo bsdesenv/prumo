@@ -313,7 +313,9 @@ def _previa_recomendado(mods, claude, opencode, git, rec, saida):
         extras = rec.get("modulos", [])
         gasto = [ROTULO_EXTRA[k] for k in ("custo", "rodape") if k in extras]
         extras_txt = []
-        if gasto:
+        if gasto and mods.get("sem_claude"):
+            extras_txt.append("custo: " + mods["dicas"]["custo"])
+        elif gasto:
             extras_txt.append(_lista(gasto) + (": mostram" if len(gasto) > 1 else ": mostra")
                               + " quanto cada conversa gasta")
         if "release" in extras:

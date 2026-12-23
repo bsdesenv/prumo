@@ -1198,7 +1198,7 @@ conferir("comando que barra: a peca que falta no disco, mas que a copia traz, na
 # Claude Code fica fora, e nenhum comando do settings.json barra por peca ausente. Roda contra o kit em HEAD.
 TRAVA_RT = [p["destino"] for p in reais if p["sinal"] == "runtime" and p.get("trava")]
 INST_RT = [".claude/settings.json", ".claude/hooks/safety-net.fixtures.txt"]
-FORA_CLAUDE = [".claude/hooks/trava-escrita.py", ".claude/hooks/aviso-plano.py", ".claude/skills/spec/SKILL.md"]
+FORA_CLAUDE = [".claude/hooks/trava-escrita.py", ".claude/hooks/aviso-plano.py", ".claude/statusline.py"]
 
 
 def so_opencode(t, extra=None, nome="proj"):
@@ -1220,6 +1220,8 @@ with tempfile.TemporaryDirectory() as t:
     r = roda_kit(pr, t, "--aplicar")
     conferir("so OpenCode: instala com saida 0 e a trava, o settings.json e a lista de casos entram",
              r.returncode == 0 and len(TRAVA_RT) == 4 and all(os.path.isfile(os.path.join(pr, d)) for d in TRAVA_RT + INST_RT))
+    conferir("so OpenCode: o processo e o medidor entram",
+             all(os.path.isfile(os.path.join(pr, d)) for d in (".claude/skills/spec/SKILL.md", ".claude/medir-consumo.py")))
     conferir("so OpenCode: o resto do Claude Code fica fora",
              not any(os.path.exists(os.path.join(pr, d)) for d in FORA_CLAUDE))
     conferir("so OpenCode: sem hook que barra por peca ausente, e o settings.json do kit vem inteiro",

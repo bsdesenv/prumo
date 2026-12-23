@@ -283,7 +283,7 @@ Três números decidem, e os três estão nas primeiras linhas da saída:
 | Sinal | Reprova quando | O que corrigir |
 |---|---|---|
 | Respostas com **uma só** ferramenta | acima de 60% | A regra do lote não pegou. É a linha 1 de "Operação barata" no `CLAUDE.md` |
-| Contexto médio por chamada | acima de 200k | Sessão que não termina. `/clear` entre tarefas, e conferir que o `statusLine` está no `.claude/settings.json` |
+| Contexto médio por chamada | acima de 200k | Sessão que não termina. `/clear` entre tarefas, e, no Claude Code, conferir que o `statusLine` está no `.claude/settings.json` |
 | `O QUE OCUPA O CONTEXTO` | screenshot ou snapshot no topo | O orçamento de tela não está sendo respeitado |
 
 O custo de uma sessão é a soma do contexto de cada chamada, e o contexto só cresce: dobrar o número de idas ao servidor mais que dobra a conta. Por isso o primeiro sinal vale mais que os outros dois somados.
@@ -313,7 +313,7 @@ Reportar ao usuário, sempre com o número e nunca só o veredito:
 
 A linha de base só muda com `--gravar-baseline`, depois de uma mudança deliberada; onde a camada de IA é versionada, ela vai no commit. Sem os arquivos de sessão que o script lê, `N/A`.
 
-A 9B é o retrato com número. O juízo, com as melhorias pesadas contra o risco à qualidade, é da skill `consumo`, que o `aviso-consumo` lança sozinho; onde ela estiver instalada, o relatório aponta o último parecer de consumo em vez de propor melhorias aqui.
+A 9B é o retrato com número. O juízo, com as melhorias pesadas contra o risco à qualidade, é da skill `consumo`, que no Claude Code o `aviso-consumo` lança sozinho; onde ela estiver instalada, o relatório aponta o último parecer de consumo em vez de propor melhorias aqui.
 
 ### 10. Documentação contra o código
 

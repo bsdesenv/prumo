@@ -93,21 +93,24 @@ conferir("toda instancia tem sinal claude, opencode, spec ou runtime",
          all(i["sinal"] in ("claude", "opencode", "spec", "runtime") for i in instancias))
 
 # O sinal runtime marca o que vale nos dois assistentes: o que o plugin do OpenCode usa (a trava e o harness, o
-# trava-pleno, a trava-frente, a trava-aprovacao, o settings.json e a lista de casos) e a skill prumo. A trava-escrita
-# e do Claude Code e nao tem o sinal; nenhuma entrada de runtime e opcional, porque a trava nunca sai
-RUNTIME = {"pecas/spec/prumo/SKILL.md",
+# trava-pleno, a trava-frente, a trava-aprovacao, o settings.json e a lista de casos), a skill prumo, o processo
+# (spec e spec-analyze) e o medidor de gasto com o que ele importa. A trava-escrita e do Claude Code e nao tem o sinal
+RUNTIME = {"pecas/spec/prumo/SKILL.md", "pecas/spec/SKILL.md", "pecas/spec/analyze/SKILL.md",
+           "pecas/spec/consumo/SKILL.md", "pecas/claude/medir-consumo.py", "pecas/claude/medir-consumo.test.py",
+           "pecas/claude/tabela_precos.py",
            "pecas/claude/hooks/safety-net.sh", "pecas/claude/hooks/safety-net.test.sh",
            "pecas/claude/hooks/trava-pleno.py", "pecas/claude/hooks/trava-pleno.test.py",
            "pecas/claude/hooks/trava-frente.py", "pecas/claude/hooks/prumo_frente",
            "pecas/claude/hooks/trava-aprovacao.py", "pecas/claude/hooks/trava-aprovacao.test.py",
            "pecas/claude/settings.json", "pecas/claude/hooks/safety-net.fixtures.txt"}
 com_runtime = {e["origem"] for e in entradas if e["sinal"] == "runtime"}
-conferir("o sinal runtime marca as onze entradas dos dois assistentes, e so elas" + (f" ({sorted(com_runtime ^ RUNTIME)})"
+conferir("o sinal runtime marca as dezessete entradas dos dois assistentes, e so elas" + (f" ({sorted(com_runtime ^ RUNTIME)})"
          if com_runtime != RUNTIME else ""), com_runtime == RUNTIME)
 conferir("a trava-escrita fica no sinal claude: no projeto so com OpenCode ela nao se instala",
          all(e["sinal"] == "claude" for e in entradas if e["origem"].startswith("pecas/claude/hooks/trava-escrita")))
-conferir("entrada de runtime nao tem opcional",
-         all(not e.get("opcional") and not e.get("requer") for e in entradas if e["sinal"] == "runtime"))
+conferir("a trava, de sinal runtime, nao tem opcional: nunca sai",
+         all(not e.get("opcional") and not e.get("requer") for e in entradas if e["sinal"] == "runtime"
+             and (e["origem"].startswith("pecas/claude/hooks/") or e["origem"] == "pecas/claude/settings.json")))
 
 # Opcional fora do catalogo fica sem pergunta nem padrao no instalador
 fora = [e["opcional"] for e in entradas if "opcional" in e and e["opcional"] not in catalogo]
