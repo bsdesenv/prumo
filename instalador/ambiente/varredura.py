@@ -260,13 +260,14 @@ def _da_juncao(gitdir, sha, pais):
     return adicionadas, binarios
 
 
-def achados_do_commit(gitdir, sha, termos):
-    """Os achados de um commit: a mensagem (com os trailers), as linhas somadas e os binários. Na junção, a linha
-    que nenhum pai tem: o que a pessoa escreveu ao resolver."""
+def _com_o_texto(gitdir, sha, termos):
+    """[(Achado, o texto inteiro que o causou)] de um commit; no binário, o sha do conteúdo. O texto serve para
+    reconhecer o mesmo achado noutro commit, e não é impresso."""
     achados = []
     mensagem = _git(gitdir, "log", "-1", "--no-show-signature", "--format=%B", sha).stdout
     for n, linha in enumerate(mensagem.split("\n"), 1):
-        achados += [Achado(sha, "mensagem", n, tipo, mascara(v)) for tipo, v in achados_da_linha(linha, termos)]
+        achados += [(Achado(sha, "mensagem", n, tipo, mascara(v)), linha)
+                    for tipo, v in achados_da_linha(linha, termos)]
     pais = _pais(gitdir, sha)
     if len(pais) > 1:
         adicionadas, binarios = _da_juncao(gitdir, sha, pais)
@@ -274,9 +275,40 @@ def achados_do_commit(gitdir, sha, termos):
         adicionadas, binarios = _do_diff(_git(gitdir, "diff-tree", "--root", "-r", "-p", "--no-commit-id",
                                               *_OPCOES_DIFF, *(pais + [sha])).stdout)
     for arquivo, n, linha in adicionadas:
-        achados += [Achado(sha, arquivo, n, tipo, mascara(v)) for tipo, v in achados_da_linha(linha, termos)]
-    achados += [Achado(sha, arquivo, 0, "binario", "") for arquivo in binarios]
-    return _sem_repetidos(achados)
+        achados += [(Achado(sha, arquivo, n, tipo, mascara(v)), linha)
+                    for tipo, v in achados_da_linha(linha, termos)]
+    achados += [(Achado(sha, arquivo, 0, "binario", ""),
+                 _git(gitdir, "rev-parse", f"{sha}:{arquivo}", falha_ok=True).stdout) for arquivo in binarios]
+    return achados
+
+
+def achados_do_commit(gitdir, sha, termos):
+    """Os achados de um commit: a mensagem (com os trailers), as linhas somadas e os binários. Na junção, a linha
+    que nenhum pai tem: o que a pessoa escreveu ao resolver."""
+    return _sem_repetidos([achado for achado, _ in _com_o_texto(gitdir, sha, termos)])
+
+
+def comparar_com_o_refeito(gitdir, base, topo, refeito):
+    """(saiu, herdados, restam), comparando a faixa base..topo com `refeito`, a versão de agora num commit só sobre a
+    base. saiu: algo que a faixa tem de barrado, e não foi aceito, já não está nele. herdados: os achados dele que já
+    tinham sido aceitos na faixa, para não perguntar de novo. restam: os que ninguém aceitou."""
+    termos, ja = termos_do_projeto(gitdir), aceitos(gitdir)
+
+    def marcados(sha):
+        return [((a.arquivo, a.tipo, texto), a) for a, texto in _com_o_texto(gitdir, sha, termos)]
+
+    faixa = [par for sha in commits_da_faixa(gitdir, base, topo) for par in marcados(sha)]
+    agora = marcados(refeito)
+    aceitas = {chave for chave, a in faixa if impressao(a) in ja}
+    ainda = {chave for chave, _ in agora}
+    fora = ({c for _, c in caminhos_fora_da_faixa(gitdir, base, topo)}
+            - {c for _, c in caminhos_fora_da_faixa(gitdir, base, refeito)})
+    # só o que estava num arquivo sai dele: o achado que é só da mensagem continua recusando
+    saiu = bool(fora) or any(chave not in ainda for chave, a in faixa
+                             if a.arquivo != "mensagem" and impressao(a) not in ja)
+    herdados = _sem_repetidos([a for chave, a in agora if chave in aceitas])
+    restam = _sem_repetidos([a for chave, a in agora if chave not in aceitas and impressao(a) not in ja])
+    return saiu, herdados, restam
 
 
 def achados_da_faixa(gitdir, base, topo):
@@ -367,7 +399,8 @@ def pre_push(gitdir, url, linhas):
             print("recusado: " + _linha(achado))
             recusas += 1
     if recusas:
-        print(f"para aceitar um achado, rode `{COMANDO} enviar --aceitar` num terminal")
+        print(f"para resolver, tire o achado do arquivo, rode `{COMANDO} salvar` e envie de novo. Só se for alarme "
+              f"falso, rode `{COMANDO} enviar --aceitar` num terminal")
     return 1 if recusas else 0
 
 
