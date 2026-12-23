@@ -293,7 +293,8 @@ def caminho_inteiro(tmp):
         entrada = corrido(s.quadro_atual())
         s.enviar(("ir", OPCAO), "enter")
         assert s.esperar_tela()
-        pergunta = corrido(s.quadro_atual())
+        pergunta_crua = s.quadro_atual()
+        pergunta = corrido(pergunta_crua)
         digitar(s, mesa.srv + "\r")
         codigo, saida = terminar(s)
     junto = corrido(saida)
@@ -318,6 +319,8 @@ def caminho_inteiro(tmp):
              beto.git("config", "--get", "core.hooksPath") == "spec/_fontes/hooks", saida)
     conferir("Beto: nada fica por salvar", "Mudanças que ainda não foram salvas: 0" in beto.amb("estado")[1])
 
+    blocos_da_documentacao(convite + "\n" + pergunta_crua + "\n" + saida, mesa.srv)
+
     ana.escrever("spec/estado.md", "# Estado\n\nda Ana\n")
     ana.amb("salvar")
     ana.amb("enviar")
@@ -330,6 +333,19 @@ def caminho_inteiro(tmp):
     rc, saida = ana.amb("receber")
     conferir("Ana vê a mudança do Beto", rc == 0 and ana.ler("spec/produto.md") == "# Do Beto\n", saida)
     return mesa
+
+
+def blocos_da_documentacao(saida, servidor):
+    """Os blocos ```equipe da documentação: cada linha é uma linha que as duas pessoas viram, com o endereço do
+    servidor desta corrida trocado pelo do exemplo."""
+    with open(os.path.join(KIT, "docs", "DOCUMENTACAO.md"), encoding="utf-8") as f:
+        texto = f.read()
+    blocos = [b.split("\n```", 1)[0] for b in texto.split("```equipe\n")[1:]]
+    exemplo = "https://github.com/equipe/projeto-ambiente.git"
+    vistas = {l.rstrip() for l in saida.replace(servidor, exemplo).splitlines()}
+    faltam = [l for b in blocos for l in b.splitlines() if l.strip() and l.rstrip() not in vistas]
+    conferir("a documentação mostra a tela da equipe com as linhas que saem de verdade",
+             len(blocos) == 3 and not faltam, "\n".join(faltam))
 
 
 def por_terminar_e_assistente_a_mais(tmp):

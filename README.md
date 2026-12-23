@@ -213,15 +213,15 @@ agente já manda, o provedor do modelo. O prumo usa a internet para quatro coisa
 nova, uma vez por dia; consultar documentação de bibliotecas pelo context7, que vem configurado e você pode tirar;
 nas frentes de dev, falar com o repositório remoto (git fetch e git push) e ler o resultado do CI
 pelo gh, a ferramenta de linha de comando do GitHub; e, com o ambiente de IA num repositório à parte,
-enviar e receber esse ambiente, e trazê-lo a outra máquina (`enviar`, `receber` e `clonar`), só com o
-servidor que você escolheu.
+enviar e receber esse ambiente, e trazê-lo a outra máquina (`enviar`, `receber` e `clonar`, que o
+instalar também usa), só com o servidor que você escolheu.
 
-Para levar o ambiente a outro dev ou a outra máquina, crie um repositório privado e vazio no seu servidor (GitHub, GitLab ou outro), com o nome que quiser. Depois, na pasta do projeto, ligue-o ao ambiente com `npx @bsdesenv/prumo@1.6.2 ambiente remoto <endereço>`, num terminal, que pede sua confirmação, e envie com `npx @bsdesenv/prumo@1.6.2 ambiente enviar`; só a partir daí algo sai da máquina. O assistente também leva você passo a passo, e a [documentação técnica](docs/DOCUMENTACAO.md#o-repositório-à-parte-o-comando-prumo-ambiente) traz o resto. Quem chega depois traz o ambiente pelo mesmo servidor.
+**Dois devs, um ambiente.** A Ana começa o projeto e guarda o ambiente num repositório à parte. Ela cria um repositório privado e vazio no servidor (GitHub, GitLab ou outro) e, na pasta do projeto, roda `npx @bsdesenv/prumo@1.6.2 ambiente remoto <endereço>`, num terminal, que pede a confirmação dela, e depois `npx @bsdesenv/prumo@1.6.2 ambiente enviar`; só a partir daí algo sai da máquina. O primeiro envio mostra a mensagem pronta para mandar à equipe. O Beto, na pasta do projeto, roda `npx @bsdesenv/prumo@1.6.2 instalar`, escolhe "Usar o ambiente da equipe" e cola o endereço. Daí em diante os dois mudam o que precisarem: o assistente recebe no começo da conversa e envia ao fechar a tarefa, e o prumo junta o que os dois mudaram. Se os dois mudaram o mesmo trecho de um texto, o assistente mostra as duas versões e a pessoa escolhe. A [documentação técnica](docs/DOCUMENTACAO.md#o-repositório-à-parte-o-comando-prumo-ambiente) traz o resto.
 
 A medição de custo não busca nada: ela só compara a data da tabela de preços e, quando a data vence,
 é o agente que confere a tabela na página do provedor.
 
-Se você guardar o ambiente de IA (planos, regras e instruções do agente) num repositório à parte, ele nasce sem servidor: nada sai da máquina até você escolher um servidor e confirmar, num terminal. Para outro dev ou outra máquina, o ambiente chega por esse servidor.
+Se você guardar o ambiente de IA (planos, regras e instruções do agente) num repositório à parte, ele nasce sem servidor: nada sai da máquina até você escolher um servidor e confirmar, num terminal. Para outro dev ou outra máquina, o ambiente chega por esse servidor, pela opção "Usar o ambiente da equipe".
 </details>
 
 <details>

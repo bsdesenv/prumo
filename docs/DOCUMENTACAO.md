@@ -397,7 +397,7 @@ Os atalhos da tela são quatro, e o Personalizado escolhe o destino de cada grup
 | Tudo junto com o projeto (`junto`) | os quatro grupos em `projeto` | o ambiente inteiro | tudo, ao receber o projeto pelo git | serve |
 | A spec junto, o resto só nesta máquina (`spec`) | `spec` em `projeto`; o resto em `maquina` | só a `spec/` | só a spec | não serve: os planos não chegam ao outro dev |
 | Tudo só nesta máquina (`maquina`) | os quatro grupos em `maquina` | nada | nada | não serve |
-| Num repositório à parte (`aparte`) | os quatro grupos em `aparte`, num repositório fora do projeto | nada do projeto: o ambiente fica fora dos commits | só quem recebe o ambiente do servidor que você escolheu | não serve: o plano fica fora do git do projeto, e `frentes.sh assumir` o recusa. O outro dev recebe o ambiente pelo `prumo ambiente clonar` |
+| Num repositório à parte (`aparte`) | os quatro grupos em `aparte`, num repositório fora do projeto | nada do projeto: o ambiente fica fora dos commits | só quem recebe o ambiente do servidor que você escolheu | não serve: o plano fica fora do git do projeto, e `frentes.sh assumir` o recusa. O outro dev recebe o ambiente pelo instalar, em "Usar o ambiente da equipe" |
 
 A combinação "spec só nesta máquina com os planos no projeto" é recusada: o `spec/` barrado barraria o `spec/estado.md`, e o pre-commit não tem exceção. Pela flag, `--ambiente junto|spec|maquina|aparte` escolhe o atalho, e `--destino GRUPO=projeto|maquina|aparte` troca o destino de um grupo sobre ele. O `--ambiente aparte` e o `--destino GRUPO=aparte` criam o sobreposto em `$HOME/.prumo/ambientes/<nome>.git` e recusam com a saída `2` fora da raiz git. Nenhuma das duas vale junto com `--ignorar` ou `--versionar`, que seguem valendo como antes e não gravam o `git.destinos`.
 
@@ -434,7 +434,38 @@ Cada escape grava a data, a chave e o motivo em `prumo/escapes`, dentro do `git-
 
 O atalho `aparte` põe os quatro grupos num repositório git à parte, o **sobreposto**, que mora em `$HOME/.prumo/ambientes/<nome>.git`, fora da pasta do projeto. O `<nome>` é o nome da pasta do projeto, um hífen e 8 hexadecimais do caminho real: duas cópias do mesmo projeto na mesma máquina têm ambientes diferentes. A ligação mora nos dois lados, e nenhum `.git` novo entra na pasta do projeto: no `.git/config` do projeto (`prumo.ambiente`) e no sobreposto (`core.worktree`, `core.bare`, `status.showUntrackedFiles` e `prumo.projeto`).
 
-**Ligar o servidor.** O repositório à parte nasce sem remoto: nada sai da máquina até você escolher. Para mandá-lo a um servidor, crie lá um repositório vazio, com o nome que quiser, e rode `prumo ambiente remoto <url>` na raiz do projeto, num terminal. Na máquina, o remoto se chama sempre `ambiente` e o ramo é sempre `main`: os nomes são do kit, e o ramo `main` é o que aparece no servidor. A URL com usuário e senha embutidos é aceita. Quem chega depois, outro dev ou outra máquina, clona o código pela forja e roda `prumo ambiente clonar <url>` na raiz desse clone.
+**Ligar o servidor.** O repositório à parte nasce sem remoto: nada sai da máquina até você escolher. Para mandá-lo a um servidor, crie lá um repositório vazio, com o nome que quiser, e rode `prumo ambiente remoto <url>` na raiz do projeto, num terminal. Na máquina, o remoto se chama sempre `ambiente` e o ramo é sempre `main`: os nomes são do kit, e o ramo `main` é o que aparece no servidor. A URL com usuário e senha embutidos é aceita. Quem chega depois, outro dev ou outra máquina, usa o instalar (abaixo); sem terminal, roda `prumo ambiente clonar <url>` na raiz do projeto.
+
+**O caminho da equipe.** A Ana começa o projeto, guarda o ambiente no repositório à parte e o envia. O primeiro envio que dá certo, num servidor vazio, termina com a mensagem pronta:
+
+```equipe
+Para a equipe usar o mesmo ambiente:
+1. Dê a cada pessoa acesso ao repositório, no site do servidor.
+2. Mande a ela a mensagem abaixo (é só copiar):
+
+   O ambiente de IA do projeto está num repositório à parte.
+   Baixe o código do projeto, abra o terminal na pasta dele e rode:
+     npx @bsdesenv/prumo instalar
+   Escolha "Usar o ambiente da equipe" e cole este endereço:
+     https://github.com/equipe/projeto-ambiente.git
+```
+
+O endereço sai sem usuário, senha nem token; de um endereço ssh, fica só o usuário `git`. O `prumo ambiente estado` o repete numa linha. O Beto baixa o código do projeto, roda o instalar, escolhe os assistentes e, em "Como você quer instalar?", a terceira opção, "Usar o ambiente da equipe", que só aparece em projeto que ainda não tem o prumo:
+
+```equipe
+  ◆  Qual é o endereço do ambiente da equipe?
+  │  É o endereço que quem começou o projeto mandou.
+  │  Exemplo: https://github.com/equipe/projeto-ambiente.git
+```
+
+O Enter traz o ambiente, pelo mesmo caminho do `ambiente clonar`. Antes da busca sai o aviso de que o git pode pedir usuário, senha ou a confirmação do servidor, e a pergunta dele aparece no terminal. Endereço que não responde, ou que não tem um ambiente do prumo, volta à pergunta, com o Esc para cancelar. Arquivo do projeto diferente do que chega encerra com a recusa do `clonar`, sem mexer em nada. Ambiente sem resposta sobre a trava de commit faz o instalador perguntar, e um assistente que o Beto marcou e o ambiente não tem sai numa linha, com o comando que o inclui. Com tudo pronto no repositório, o fim é:
+
+```equipe
+  o  Pronto: o ambiente da equipe está neste projeto.
+     Abra o Claude Code nesta pasta e peça a primeira tarefa.
+```
+
+Se quem começou ainda não terminou o segundo passo, o fim é o de sempre, com a linha que manda combinar com a equipe quem faz. A memória do assistente, que é de cada computador, não conta. Daí em diante os dois mudam o ambiente e o prumo junta; a seção "Ambiente à parte" do `CLAUDE.md` faz o assistente receber no começo da conversa e enviar ao fechar a tarefa.
 
 O comando tem sete subcomandos, rodados na raiz do projeto:
 
@@ -442,9 +473,9 @@ O comando tem sete subcomandos, rodados na raiz do projeto:
 |---|---|---|
 | `prumo ambiente iniciar` | Cria o sobreposto, ou religa o que já existe, e faz o primeiro salvar. Idempotente | `0` feito; `1` o projeto não tem grupo à parte |
 | `prumo ambiente clonar <url>` | Traz o ambiente de um servidor para a raiz do projeto de outra máquina ou de outro dev. Recusa o que pisaria arquivo do projeto e desfaz o que criou | `0` feito; `1` recusado, com o motivo; `4` o servidor não respondeu |
-| `prumo ambiente estado` | Mostra a ligação, o remoto, o que falta salvar ou enviar, os termos, os aceitos em vigor e os alertas. Não busca nada | `0`, sempre |
+| `prumo ambiente estado` | Mostra a ligação, o remoto, o que falta salvar ou enviar, os termos, os aceitos em vigor e os alertas, com o endereço para a equipe quando há servidor. Não busca nada | `0`, sempre |
 | `prumo ambiente salvar` | Commita o que está nos caminhos permitidos, com a ponte nos três trailers. Não envia | `0` feito ou nada novo; `1` sem ligação ou sem grupo à parte; `3` terminou o que tinha parado no meio, e há o que olhar antes |
-| `prumo ambiente enviar [--aceitar]` | Confere o host confirmado, busca o `main` do servidor, junta com o que está aqui quando os dois lados andaram, varre os commits que vão sair, avisa e manda o que já está salvo. Se o servidor andar entre a busca e o envio, junta de novo, até três vezes | `0` enviado ou nada a enviar; `1` recusado, como o histórico do servidor refeito por fora; `3` não enviou: falta você terminar a junção, há arquivo sem salvar no caminho ou o servidor mudou nas três tentativas; `4` o servidor não respondeu |
+| `prumo ambiente enviar [--aceitar]` | Confere o host confirmado, busca o `main` do servidor, junta com o que está aqui quando os dois lados andaram, varre os commits que vão sair, avisa e manda o que já está salvo. No primeiro envio a um servidor vazio, mostra a mensagem pronta para a equipe. Se o servidor andar entre a busca e o envio, junta de novo, até três vezes | `0` enviado ou nada a enviar; `1` recusado, como o histórico do servidor refeito por fora; `3` não enviou: falta você terminar a junção, há arquivo sem salvar no caminho ou o servidor mudou nas três tentativas; `4` o servidor não respondeu |
 | `prumo ambiente receber` | Busca o `main` do servidor, avança, ou junta quando os dois lados andaram. Nunca envia | `0` feito ou nada a receber; `1` recusado, como o arquivo que o ambiente não pode ter ou o histórico do servidor refeito por fora; `3` há arquivo sem salvar no caminho ou falta terminar a junção; `4` o servidor não respondeu |
 | `prumo ambiente receber --desistir` | Volta atrás a junção não terminada, ao que você tinha salvo. O que você escreveu depois dela fica guardado fora do projeto, em `prumo/desistido`, e nada ali é gravado por cima | `0` feito ou nada a desistir; `1` há coisa sua no lugar de um arquivo que precisa voltar |
 | `prumo ambiente remoto <url>` | Escolhe o servidor. Mostra o aviso de saída de dado e pede a confirmação num terminal; sem terminal, não grava. Com a spec à parte, salva no ambiente o `kit.json`, que passa a dizer o nome do servidor que você deu | `0` gravado; `1` sem terminal, ou não confirmado; `2` URL inválida |
@@ -1910,7 +1941,7 @@ que sabe contar: se outra coisa foi escrita no meio, se a largura mudou, ou sem 
 linha, `TERM=dumb`, pipe), a tela fica como está. O que já rolou para fora dela fica no histórico do
 terminal, e nada escrito antes das perguntas é apagado.
 
-Numa instalação nova no terminal, depois dos agentes vem a entrada: "Como você quer instalar?".
+Numa instalação nova no terminal, depois dos agentes vem a entrada: "Como você quer instalar?". Em projeto que ainda não tem o prumo, além das duas abaixo há **Usar o ambiente da equipe**, para quem recebeu o endereço de um ambiente que outra pessoa guardou (o caminho está em [O repositório à parte](#o-repositório-à-parte-o-comando-prumo-ambiente)).
 **Recomendado** usa os padrões e é pronto em três telas: os assistentes, a entrada e "Instalar agora?". Ele não pergunta mais nada: os extras ligados por padrão, os modelos do Claude (forte opus, médio sonnet, leve haiku) e o git (a configuração da IA só nesta máquina, a `spec/` no git, a `docs/` fora e a trava ligada). A tela mostra cada valor antes do Enter, e o Enter vale como resposta a cada um deles, git incluído. Os modelos do OpenCode não entram no Recomendado, porque a lista é a desta máquina: os três papéis dele ficam sem resposta, e o fim traz o passo "Escolher os modelos que ficaram sem resposta", que pergunta só isso. A prévia segue as condições das perguntas: custo e rodapé só com o Claude, commits pelo sinal do projeto, o git só na raiz e a trava só sem hook próprio.
 **Personalizar** abre os extras, os modelos do Claude numa tela (forte, médio e leve, nessa
 ordem, `←/→` trocando o modelo e um aviso quando dois papéis ficam com o mesmo), os do OpenCode nas
