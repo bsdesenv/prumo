@@ -200,7 +200,7 @@ Tarefa pequena pula as fases do meio: a profundidade é escolhida, não fixa (se
 | Requisito | Como conferir | Se faltar |
 |---|---|---|
 | Linux, macOS ou WSL2 | — | É onde o kit é provado: o CI roda cada mudança no Linux e no macOS, com o bash 3.2 e as ferramentas BSD que vêm no Mac. O Windows fora do WSL não é suportado: os hooks e os scripts são de shell |
-| O kit na raiz da pasta dos projetos, ou o `npx` | `ls ../prumo/COMO-REPLICAR.md`, da raiz do projeto | `git clone https://github.com/bsdesenv/prumo.git` na pasta dos projetos. Clonado em outro lugar, `export PRUMO=<caminho>` no perfil do shell, ou o caminho dito no pedido. O `npx @bsdesenv/prumo@1.6.2 instalar` dispensa o clone (seção 16B.1) |
+| O kit na raiz da pasta dos projetos, ou o `npx` | `ls ../prumo/COMO-REPLICAR.md`, da raiz do projeto | `git clone https://github.com/bsdesenv/prumo.git` na pasta dos projetos. Clonado em outro lugar, `export PRUMO=<caminho>` no perfil do shell, ou o caminho dito no pedido. O `npx @bsdesenv/prumo@1.7.0 instalar` dispensa o clone (seção 16B.1) |
 | git e bash | `git --version`, `bash --version` | O roteiro para: os hooks de commit e os verificadores rodam neles |
 | `python3` 3.8 ou mais novo | `python3 -V` | O roteiro para. Num projeto já instalado, as travas barram, com o motivo, toda chamada que conferem (o Bash, as ferramentas de arquivo do OpenCode e o `Agent`) até ele ser instalado; o rodapé de custo e os medidores somem calados |
 | Claude Code 2.1.295 ou mais novo | `claude --version` | Trava que falha sem decidir (script que não roda, tempo estourado) deixa a chamada passar, em vez de barrar |
@@ -255,7 +255,7 @@ A mesma frase serve para atualizar: o agente roda o teste da seção 5.2 e segue
 indica, seja qual for a palavra do pedido. Com o kit fora da convenção, diga no pedido onde ele está.
 
 Além da frase, o `instalar` roda por linha de comando: pelo clone,
-`python3 "$K/instalar.py" --projeto .`, ou pelo `npx @bsdesenv/prumo@1.6.2 instalar`. O contrato,
+`python3 "$K/instalar.py" --projeto .`, ou pelo `npx @bsdesenv/prumo@1.7.0 instalar`. O contrato,
 as perguntas e as etapas estão na [seção 16B](#16b-o-instalador-por-linha-de-comando).
 
 ### 5.4. O que vai acontecer (instalação nova)
@@ -290,7 +290,7 @@ O roteiro traz quinze conferências. As seis que mais pegam problema:
 
 ```bash
 # 1. Nenhuma lacuna esquecida (não pode sobrar pendência para o agente)
-npx @bsdesenv/prumo@1.6.2 instalar --simular
+npx @bsdesenv/prumo@1.7.0 instalar --simular
 ```
 
 **A trava (conferência 2).** Quem confere é o assistente, na conversa: peça a ele que rode os dois comandos abaixo, um de cada vez, pela ferramenta de terminal da conversa, aberta na raiz do projeto. No seu terminal a trava não roda, e o resultado não prova nada.
@@ -1784,7 +1784,7 @@ kit, como nos roteiros.
 | Porta | Como se chama | O que muda |
 |---|---|---|
 | Clone | `python3 "$K/instalar.py"` e `python3 "$K/atualizar.py"` | O motor roda do kit clonado, e o git do kit guarda o histórico das peças |
-| npm | `npx @bsdesenv/prumo@1.6.2 instalar` e `npx @bsdesenv/prumo@1.6.2 atualizar` | O `npx` baixa o pacote e o shim [`bin/prumo.mjs`](../bin/prumo.mjs) repassa ao Python; não há kit clonado |
+| npm | `npx @bsdesenv/prumo@1.7.0 instalar` e `npx @bsdesenv/prumo@1.7.0 atualizar` | O `npx` baixa o pacote e o shim [`bin/prumo.mjs`](../bin/prumo.mjs) repassa ao Python; não há kit clonado |
 | Agente | A frase da [seção 5.3](#53-o-comando) | O agente lê o roteiro e chama o `instalar` nos Passos 2, 6 e 7; o passo a passo é do [`COMO-REPLICAR.md`](../COMO-REPLICAR.md) |
 
 A versão é sempre fixa, nunca `@latest`: a mesma do [`package.json`](../package.json), da tag e do
@@ -2016,14 +2016,14 @@ O agente termina lendo o seu projeto:
   decide os extras que dependem do código   6 módulos
   anota a memória                           2 itens
   A lista inteira, sem escrever nada:
-    npx @bsdesenv/prumo@1.6.2 instalar --simular
+    npx @bsdesenv/prumo@1.7.0 instalar --simular
 
 Falta você
 1. Ligar a trava de commit, que barra arquivo da IA e código sem a
    spec/.
-     npx @bsdesenv/prumo@1.6.2 instalar --trava sim
+     npx @bsdesenv/prumo@1.7.0 instalar --trava sim
 2. Escolher os modelos que ficaram sem resposta (Claude Code).
-     npx @bsdesenv/prumo@1.6.2 instalar
+     npx @bsdesenv/prumo@1.7.0 instalar
 3. Depois de terminar com o assistente: levar o ambiente a um servidor
    (opcional: sem isto ele fica só neste computador, com histórico)
      a) Crie um repositório novo, privado e vazio (sem README, sem
@@ -2042,16 +2042,16 @@ Falta você
         Os nomes dos botões são os dos sites e podem mudar.
      b) Ligar o ambiente ao servidor. O comando mostra o que vai sair e
         pede o seu "sim".
-          npx @bsdesenv/prumo@1.6.2 ambiente remoto <URL>
+          npx @bsdesenv/prumo@1.7.0 ambiente remoto <URL>
      c) Enviar leva o ambiente para fora deste computador. O passo b
         pede o seu "sim" antes.
-          npx @bsdesenv/prumo@1.6.2 ambiente enviar
+          npx @bsdesenv/prumo@1.7.0 ambiente enviar
      d) Noutro computador: rode o instalar na pasta do projeto, escolha
         "Usar o ambiente da equipe" e cole o endereço.
-          npx @bsdesenv/prumo@1.6.2 instalar
+          npx @bsdesenv/prumo@1.7.0 instalar
 
 Para responder tudo com o padrão, rode de novo com --recomendado:
-     npx @bsdesenv/prumo@1.6.2 instalar --recomendado
+     npx @bsdesenv/prumo@1.7.0 instalar --recomendado
 
 Abra o Claude Code nesta pasta e cole:
 continue a instalação do prumo
@@ -2074,11 +2074,11 @@ No GitLab: botão "+" no alto, "New project/repository", "Create blank project",
 Desmarque "Initialize repository with a README", clique "Create project", depois no botão "Code" e copie o "Clone with HTTPS".
 Os nomes dos botões são os dos sites e podem mudar.
 b) Ligar o ambiente ao servidor. O comando mostra o que vai sair e pede o seu "sim".
-   npx @bsdesenv/prumo@1.6.2 ambiente remoto <URL>
+   npx @bsdesenv/prumo@1.7.0 ambiente remoto <URL>
 c) Enviar leva o ambiente para fora deste computador. O passo b pede o seu "sim" antes.
-   npx @bsdesenv/prumo@1.6.2 ambiente enviar
+   npx @bsdesenv/prumo@1.7.0 ambiente enviar
 d) Noutro computador: rode o instalar na pasta do projeto, escolha "Usar o ambiente da equipe" e cole o endereço.
-   npx @bsdesenv/prumo@1.6.2 instalar
+   npx @bsdesenv/prumo@1.7.0 instalar
 ```
 
 O segundo passo é do agente: ele lê o projeto, propõe o que a stack pede e só grava o que o dev aceitar.
@@ -2277,7 +2277,7 @@ pelo GitHub.
 - Nenhum segredo. O mantenedor aprova cada versão com 2FA, pela aba Staged Packages do npmjs.com ou
   por `npm stage approve`.
 - Tag feita em branch não publica. O `verificar-versao.sh` barra antes do publish se a tag, o
-  `package.json`, o título do CHANGELOG, uma referência `@bsdesenv/prumo@1.6.2` nas docs ou os
+  `package.json`, o título do CHANGELOG, uma referência `@bsdesenv/prumo@1.7.0` nas docs ou os
   exemplos do `bin/prumo.mjs` não disserem a mesma coisa.
 
 A publicação usa OIDC (`id-token: write`), sem token guardado; o `NPM_TOKEN` não existe. Ela exige
@@ -2490,7 +2490,7 @@ mexe no kit.
 
 Esta seção cobre os sintomas do dia a dia do ambiente já instalado. Os problemas de **instalar,
 atualizar e remover** têm lista própria, gerada de `instalador/problemas.py`, e o mesmo conteúdo sai
-por `npx @bsdesenv/prumo@1.6.2 problemas` ou em [PROBLEMAS.md](../PROBLEMAS.md).
+por `npx @bsdesenv/prumo@1.7.0 problemas` ou em [PROBLEMAS.md](../PROBLEMAS.md).
 
 | Sintoma | Causa provável | Como resolver |
 |---|---|---|
