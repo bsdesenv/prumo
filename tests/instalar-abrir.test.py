@@ -10,11 +10,13 @@ controle de tarefas. Com argumentos, roda só os casos cujo nome contém algum d
 """
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
 import sys
 import tempfile
+import termios
 import time
 
 ORIGEM = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
@@ -286,8 +288,18 @@ def escolher(s, *teclas):
     s.ler_ate_o_fim(PRAZO)
 
 
+def modo_do_terminal(caso, quando):
+    """O `stty -g` guardado, sem o PENDIN: o kernel do macOS o liga ao voltar ao modo canônico, até a próxima
+    leitura (tests/terminal.test.py). O `lflag=` só existe na saída do BSD."""
+    return re.sub(r"lflag=([0-9a-f]+)", lambda m: "lflag=%x" % (int(m.group(1), 16) & ~termios.PENDIN),
+                  caso.lido(quando))
+
+
 def terminal_igual(caso):
-    return caso.lido("antes") != "" and caso.lido("antes") == caso.lido("depois")
+    antes, depois = modo_do_terminal(caso, "antes"), modo_do_terminal(caso, "depois")
+    if antes != depois:
+        print("       modo do terminal, antes e depois:\n         %s\n         %s" % (antes, depois))
+    return antes != "" and antes == depois
 
 
 def fim_limpo(caso, t):
