@@ -146,7 +146,7 @@ if modo == "ctrlz-preso":  # para sem devolver o terminal, e conta com quem o ab
     while os.read(0, 1) != b"q":  # sem Enter: só chega com o terminal ainda em modo cru
         pass
 if modo == "ctrlz-normal":
-    diz("ESPERANDO")
+    diz("ESPERANDO " + str(os.getpid()))
     sys.stdin.readline()
 '''
 
@@ -262,6 +262,19 @@ def esperar(s, marca, desde=0, prazo=PRAZO):
         if s._ler(0.1) == "fim":
             break
     return marca in limpar(bytes(s.bruto[desde:]))
+
+
+def esperar_estado(pid, parado, prazo=PRAZO):
+    """Espera o processo parar (True) ou voltar a rodar (False), pelo que o sistema diz dele. False se o prazo passou.
+    O prompt volta quando o primeiro do grupo para. O assistente que ainda não parou, porque a máquina está cheia,
+    lê no lugar do shell o que se digita: a pessoa não é tão rápida, mas o teste é."""
+    limite = time.time() + prazo
+    while time.time() < limite:
+        r = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True)
+        if r.stdout.strip() and r.stdout.strip().startswith("T") == parado:
+            return True
+        time.sleep(0.05)
+    return False
 
 
 def ate_a_pergunta(s):
@@ -622,6 +635,9 @@ def cadeia_ctrl_z():
             os.write(s.fd, b"\x1a")
             solto = esperar(s, "PRONTO>", marca, 30)
             parado = limpar(bytes(s.bruto[marca:]))
+            if modo == "ctrlz-normal":  # nos outros modos o assistente para antes do instalador
+                pid = int(re.findall(r"ESPERANDO (\d+)", limpar(bytes(s.bruto)))[-1])
+                solto = esperar_estado(pid, True) and solto
             marca = len(s.bruto)
             os.write(s.fd, b"fg\r")
             if modo != "ctrlz-normal":
@@ -629,9 +645,10 @@ def cadeia_ctrl_z():
                 time.sleep(1)  # o instalador ainda mexe no terminal depois de o fg acordar o assistente
                 os.write(s.fd, b"q")
             else:
+                voltou = esperar_estado(pid, False)
                 time.sleep(1.5)
                 s._aquietar(1.0)
-                voltou = "PRONTO>" not in limpar(bytes(s.bruto[marca:]))  # um fg só: não parou de novo
+                voltou = voltou and "PRONTO>" not in limpar(bytes(s.bruto[marca:]))  # um fg só: não parou de novo
                 os.write(s.fd, b"q\r")
             fim = esperar(s, "fechou antes de terminar", marca) and esperar(s, "PRONTO>", marca)
             resto = limpar(bytes(s.bruto[marca:]))
