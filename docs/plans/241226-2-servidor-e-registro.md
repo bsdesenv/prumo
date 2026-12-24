@@ -156,7 +156,7 @@ Verificação:
 
 ## Suposições
 
-- A pergunta que o Claude Code manda à extensão aparece na tela dela. A prova confere que o pedido sai (`can_use_tool`), e não a tela.
+- A pergunta que o Claude Code manda à extensão aparece na tela dela. A prova confere que o pedido sai (`can_use_tool`), e não a tela; a tela, o dono conferiu em 24/12/2026.
 - Ninguém fora do kit lê o `safety-net.log`: nenhum documento manda olhá-lo.
 
 ## Perguntas em aberto
@@ -229,12 +229,6 @@ Reverter os quatro commits, do último para o primeiro. As regras que o `atualiz
 - `sh testar.sh` inteiro verde, e o CI verde nas três máquinas.
 - `python3 -I docs/plans/241226-2-servidor-e-registro/provas/assistentes.py` com os 13 casos certos, nos dois assistentes.
 
-### NÃO CONFERIDO
-
-| Item | Destino | Prova que fecha |
-|---|---|---|
-| A pergunta aparece na tela da extensão do VS Code | T-3000 | o dono pede ao assistente para gravar um servidor de teste, no modo automático, e vê a pergunta |
-
 ## Comunicados
 
 - **C-241226-1534-241226-2-servidor-e-registro → 241226-2-servidor-e-registro:** @344a01e MONTAGEM escreve-sem-o-teste: o escreve da T-3000 não lista tests/settings.test.py e tests/gravacao.test.py, que chamam a função de regras cuja forma mudou. Só a forma da chamada mudou neles, no commit da tarefa
@@ -252,6 +246,7 @@ Reverter os quatro commits, do último para o primeiro. As regras que o `atualiz
 - Correção da T-3000, no `f3cf765`: o `settings.json` do kit volta a um item por linha, com o mesmo conteúdo, e o aviso da linha que aprova todos pede os dois nomes um por linha. Com uma lista de volta numa linha só, reprova o caso `o settings.json do kit está na forma que o atualizar regrava`.
 - Correção da T-3002, no `db8e611`: o aviso do registro antigo pega também o `safety-net.log.tmp`, e os dois comentários do `safety-net.sh` dizem o que o código faz hoje, sem uma linha de código mudada. A tabela da trava dá os mesmos 1069 casos. Sem a entrada do `.tmp` no `maquina.json`, reprova o caso da sobra.
 - T-3003: o kit leva um `.claude/.gitignore` com três linhas, e o `git add -A` de quem instalou e o de quem só clonou deixam o `settings.local.json` e o registro antigo de fora. O `atualizar` avisa, com o comando ou a linha, até ficar resolvido, e não troca o `.claude/.gitignore` próprio. Os casos novos reprovam em oito mudanças feitas numa cópia: sem a instância, sem cada uma de duas linhas do arquivo, sem cada um dos dois avisos, com o aviso que não some, com o `.gitignore` da raiz mudado e sem a condição de o arquivo existir. Essa condição, pedida no bloco, faltava na primeira entrega e entrou na triagem, com um caso próprio. O portão, um só para os três commits, fecha em `testar: 162 harnesses verdes`, na primeira rodada.
+- Conferido pelo dono, em 24/12/2026: na extensão do VS Code, no modo automático, com o pacote do `7513d31` instalado num projeto de prova, o pedido de pôr um servidor no `.mcp.json` abriu a pergunta "Make this edit to .mcp.json?", com Yes e No, antes de gravar.
 
 ## Conferência
 
