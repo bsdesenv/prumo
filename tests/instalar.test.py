@@ -398,9 +398,11 @@ def pty_roteiro(proj, passos, prazo=30, argumentos=(), kit=None, env=None):
             visto = achado + len(alvo)
             time.sleep(0.15)  # o seletor liga o modo raw depois de desenhar
             os.write(fd, teclas)
-        while ler(5):
-            if not select.select([fd], [], [], 0.5)[0]:
-                break
+        # Até o processo acabar: numa máquina lenta a instalação passa segundos calada, e fechar o terminal antes a
+        # mata no meio. Com um texto que faltou, ela espera uma tecla que não vem, e fechar o terminal a encerra.
+        fim = time.time() + 120
+        while faltou is None and time.time() < fim and ler(fim - time.time()):
+            pass
     finally:
         try:
             os.close(fd)
