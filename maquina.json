@@ -827,7 +827,7 @@
   },
   {
    "marcador": "CMD=",
-   "arquivos": [".claude/hooks/safety-net.log"],
+   "arquivos": [".claude/hooks/safety-net.log", ".claude/hooks/safety-net.log.tmp"],
    "entrada": "safety-net.log",
    "rotulo": "trava",
    "frase": "O `{destino}` guarda comandos inteiros, que podem ter senha, e a trava não o grava mais: apague-o. Se já foi ao git, troque as senhas."

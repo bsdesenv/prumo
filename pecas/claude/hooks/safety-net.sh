@@ -117,9 +117,8 @@ print(nome)
 
 # A guarda do segredo (T-2406) julga o Bash antes de qualquer checagem de hoje: sai 0 quando passa, e
 # quando barra sai 2 com a mensagem dela na saida de erro, que segue direto. Saida que nao e 0 nem 2,
-# e guarda ausente, barram: a trava que falha nao libera. As outras ferramentas nao a chamam. Os tres
-# barramentos vao ao log no formato do block, com o motivo e o comando; o comando so se le do JSON
-# depois, porque o caminho que passa nao paga um python3 a mais.
+# e guarda ausente, barram: a trava que falha nao libera. As outras ferramentas nao a chamam.
+# Nos tres barramentos o motivo sai so na tela, e nada do comando vai a arquivo.
 if [ "$TOOL_NAME" = "Bash" ]; then
     GUARDA="$(dirname "$0")/guarda/guarda.py"
     GUARDA_COD=0
@@ -800,8 +799,8 @@ for g in greps:
         sys.exit()
 '
 
-# Saida do juiz: vazia libera; senao, linha 1 e o alvo e linha 2 o motivo. No Bash o log
-# fica com o comando inteiro, que e o que se precisa para reproduzir.
+# Saida do juiz: vazia libera; senao, linha 1 e o alvo e linha 2 o motivo. No Bash a tela
+# mostra o comando inteiro, que e o que se precisa para reproduzir.
 conferir_intocavel() {
     local saida
     saida="$({ printf '%s\n' "$INPUT"; printf '%s' "${ANALISADO:-}"; } | RAIZ="$RAIZ" SETTINGS="$SETTINGS" python3 -c "$JUIZ_INTOCAVEL" 2>/dev/null)" \

@@ -18,7 +18,7 @@ usuário, na abertura da sessão, quando sai tag mais nova.
 
 - **A trava para de gravar os comandos que barra ou não reconhece.** Eles podiam trazer senha, e o `.claude/hooks/safety-net.log` guardava cada um inteiro. O motivo do bloqueio continua na tela, para o assistente e para você, e nenhuma proteção mudou: sai só o arquivo que ninguém lê. (plano 241226-2-servidor-e-registro)
 
-- **O registro antigo da trava: apague o arquivo.** Quem instalou antes encontra o `.claude/hooks/safety-net.log`, e o `atualizar` avisa, com o caminho e o que fazer, enquanto ele existir. É só apagá-lo; troque as senhas só se ele já foi ao git. (plano 241226-2-servidor-e-registro)
+- **O registro antigo da trava: apague o arquivo.** Quem instalou antes encontra o `.claude/hooks/safety-net.log`, e o `atualizar` avisa, com o caminho e o que fazer, enquanto ele existir. A sobra dele, o `safety-net.log.tmp`, tem o mesmo aviso. É só apagá-lo; troque as senhas só se ele já foi ao git. (plano 241226-2-servidor-e-registro)
 
 ## v1.8.0 (24/12/2026)
 

@@ -3,8 +3,8 @@
 
 Cada caso da trava leva uma senha inventada, que não pode aparecer em arquivo nenhum do projeto de prova: o comando
 que a trava não reconhece e deixa passar, o barrado por uma regra e o barrado pela guarda. O motivo do bloqueio sai
-na tela, e a pasta dos hooks não ganha arquivo. Depois, o atualizar mostra o `.claude/hooks/safety-net.log` no
-formato antigo, com a frase, o caminho e o rótulo `trava`, até o arquivo ser apagado.
+na tela, e a pasta dos hooks não ganha arquivo. Depois, o atualizar mostra o `.claude/hooks/safety-net.log`, e a
+sua sobra `safety-net.log.tmp`, no formato antigo, com a frase, o caminho e o rótulo `trava`, até o arquivo ser apagado.
 Uso: python3 tests/registro-da-trava.test.py
 """
 import json
@@ -123,15 +123,27 @@ with tempfile.TemporaryDirectory() as tmp:
 
     antigo = os.path.join(proj, ".claude", "hooks", "safety-net.log")
     conferir("sem registro antigo, o atualizar não imprime nenhuma linha da trava", linhas_da_trava() == [])
+    REGISTRO_ANTIGO = ("[2026-12-08T10:00:00-03:00] BLOQUEADO: REASON=git reset --hard - destrói alterações não commitadas "
+                       "permanentemente CMD=git reset --hard\n")
     with open(antigo, "w", encoding="utf-8") as f:
-        f.write("[2026-12-08T10:00:00-03:00] BLOQUEADO: REASON=git reset --hard - destrói alterações não commitadas "
-                "permanentemente CMD=git reset --hard\n")
+        f.write(REGISTRO_ANTIGO)
     linhas = linhas_da_trava()
     aviso = (len(linhas) == 1 and ".claude/hooks/safety-net.log" in linhas[0]
              and "guarda comandos inteiros" in linhas[0] and "apague-o" in linhas[0])
     conferir("o aviso traz o caminho, a frase e o rótulo trava", aviso)
     os.remove(antigo)
     conferir("o registro antigo ganha um aviso, que some quando ele é apagado", aviso and linhas_da_trava() == [])
+
+    # A sobra da rotação, o safety-net.log.tmp, sozinha no projeto: leva o mesmo aviso.
+    sobra = os.path.join(proj, ".claude", "hooks", "safety-net.log.tmp")
+    with open(sobra, "w", encoding="utf-8") as f:
+        f.write(REGISTRO_ANTIGO)
+    linhas = linhas_da_trava()
+    aviso_sobra = (len(linhas) == 1 and ".claude/hooks/safety-net.log.tmp" in linhas[0]
+                   and "guarda comandos inteiros" in linhas[0] and "apague-o" in linhas[0])
+    os.remove(sobra)
+    conferir("a sobra do registro antigo, o safety-net.log.tmp, ganha o mesmo aviso, que some quando ela é apagada",
+             aviso_sobra and linhas_da_trava() == [])
 
 if falhas:
     print(f"\n{len(falhas)} falha(s)")
