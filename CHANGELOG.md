@@ -10,7 +10,7 @@ usuário, na abertura da sessão, quando sai tag mais nova.
 
 - **A linha que aprovava todo servidor saiu.** Os dois servidores do kit (`chrome-devtools-mcp` e `context7`) são aprovados pelo nome no `.claude/settings.json`, e não mais no `settings.local.json`, que é de cada pessoa. No terminal, um servidor novo espera o seu sim. (plano 241226-2-servidor-e-registro)
 
-- **Quem já instalou recebe a pergunta no `atualizar --aplicar`.** O `settings.json` ganha as três regras de pergunta, e o resto dele fica igual. Se a linha que aprova todo servidor ainda estiver lá, o `atualizar` avisa, com a linha certa para pôr no lugar, até ela sair. O `remover` tira as três regras do kit, e a que a pessoa pôs fica. (plano 241226-2-servidor-e-registro)
+- **Quem já instalou recebe a pergunta no `atualizar --aplicar`.** O `settings.json` ganha as três regras de pergunta, e o resto dele fica igual. Se a linha que aprova todo servidor ainda estiver lá, o `atualizar` avisa, com os dois nomes para pôr no lugar, um por linha, até ela sair. O `remover` tira as três regras do kit, e a que a pessoa pôs fica. (plano 241226-2-servidor-e-registro)
 
 - **O OpenCode também pergunta antes de gravar um servidor MCP.** O `.mcp.json`, o `opencode.json` e o `opencode.jsonc` pedem o seu sim em qualquer pasta, como no Claude Code. A sua regra que nega, e a que libera um caminho, continuam valendo, e o `plan` e o `explore` seguem sem gravar nada. Chega com o plugin, na atualização. (plano 241226-2-servidor-e-registro)
 

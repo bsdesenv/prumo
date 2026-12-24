@@ -1,7 +1,10 @@
 {
   "_comentario": "Base generica. As linhas de build do framework de front entram no lugar marcado do deny, e os comandos de verificacao obrigatoria deste stack no lugar marcado do allow (ver docs/LEIA-ME.md). O allow so tem leitura e verificacao, nada que escreva, mova ou apague, fora os quatro comandos do ambiente a parte (receber, salvar, enviar e estado), que o assistente roda sozinho; o remoto e o --aceitar pedem a pessoa. O hook PreToolUse roda mesmo no que esta liberado, entao a trava de comando destrutivo segue cobrindo. Sem esse allow, cada lint, cada git diff e cada sed custa um turno inteiro de permissao, e turno negado paga o contexto inteiro sem produzir nada.",
   "_comentario_servidores": "Servidor MCP roda um programa na maquina a cada sessao. A pergunta vem na hora de gravar, pelo permissions.ask, que vale em todo modo; o gancho nao serve, porque o modo automatico o ignora. Os dois do kit sao aprovados pelo nome: no terminal, servidor novo espera a aprovacao da pessoa. Na extensao do VS Code, o que esta gravado liga sozinho.",
-  "enabledMcpjsonServers": ["chrome-devtools-mcp", "context7"],
+  "enabledMcpjsonServers": [
+    "chrome-devtools-mcp",
+    "context7"
+  ],
   "_comentario_esforco": "A sessao abre em high (F1, 13/11/2026): em xhigh, o raciocinio da principal era 22% do custo. Subir com /effort xhigh quando a tarefa pedir. O settings do projeto vence o do usuario.",
   "effortLevel": "high",
   "_comentario_atribuicao": "Nenhum commit nem PR leva a marca do Claude Code (Co-Authored-By, Generated with): o attribution vazio a esconde, em todo projeto. O commit-msg do kit recusa a marca que escapar.",
@@ -10,7 +13,11 @@
     "pr": ""
   },
   "permissions": {
-    "ask": ["Edit(.mcp.json)", "Edit(opencode.json)", "Edit(opencode.jsonc)"],
+    "ask": [
+      "Edit(.mcp.json)",
+      "Edit(opencode.json)",
+      "Edit(opencode.jsonc)"
+    ],
     "deny": [
       "Read(**/vendor/**)",
       "Edit(**/vendor/**)",

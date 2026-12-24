@@ -823,7 +823,7 @@
    "arquivos": [".claude/settings.json"],
    "entrada": "enableAllProjectMcpServers",
    "rotulo": "servidor",
-   "frase": "O `{destino}` aprova todo servidor MCP: troque a linha `{entrada}` por `\"enabledMcpjsonServers\": [\"chrome-devtools-mcp\", \"context7\"]`. No terminal, servidor novo passa a pedir o seu sim."
+   "frase": "O `{destino}` aprova todo servidor MCP: no lugar da linha `{entrada}`, ponha a lista `enabledMcpjsonServers` com `chrome-devtools-mcp` e `context7`, um por linha. No terminal, servidor novo passa a pedir o seu sim."
   },
   {
    "marcador": "CMD=",

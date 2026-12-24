@@ -64,7 +64,12 @@ conferir("os dois servidores do kit são aprovados pelo nome no settings.json, e
 r = avisos(MANIFESTO, json.dumps({"enableAllProjectMcpServers": True}, indent=2))
 conferir("o settings.json que aprova todo servidor ganha um aviso, que some quando a linha sai",
          [p["onde"] for p in r] == [".claude/settings.json"] and r[0]["rotulo"] == "servidor"
-         and "troque a linha" in r[0]["texto"] and avisos(MANIFESTO, PECA) == [])
+         and "no lugar da linha" in r[0]["texto"] and "um por linha" in r[0]["texto"]
+         and avisos(MANIFESTO, PECA) == [])
+
+# O atualizar regrava só este settings, e só na forma do json.dumps: lista numa linha só tira a peça dessa forma.
+conferir("o settings.json do kit está na forma que o atualizar regrava",
+         PECA == json.dumps(json.loads(PECA), indent=2, ensure_ascii=False) + "\n")
 
 print(f"deny-da-peca: {len(FALHAS)} falha(s)")
 sys.exit(1 if FALHAS else 0)
