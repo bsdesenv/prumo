@@ -237,9 +237,14 @@ Reverter os quatro commits, do último para o primeiro. As regras que o `atualiz
 
 ## Comunicados
 
+- **C-241226-1534-241226-2-servidor-e-registro → 241226-2-servidor-e-registro:** @344a01e MONTAGEM escreve-sem-o-teste: o escreve da T-3000 não lista tests/settings.test.py e tests/gravacao.test.py, que chamam a função de regras cuja forma mudou. Só a forma da chamada mudou neles, no commit da tarefa
+- **fechado: C-241226-1534-241226-2-servidor-e-registro · 24/12/2026:** @344a01e resolvido no ff88a49, com os dois testes verdes
+
 ## Execução
 
 - T-3000: o `settings.json` do kit pergunta antes de gravar os três arquivos e aprova só os dois servidores do kit, pelo nome; o `atualizar` põe as três regras em quem já instalou e avisa da linha que aprova todos, e o `remover` tira as três. Os seis casos novos passam, e cada um reprova quando a regra dele é desfeita. Nos assistentes reais, os 9 casos do Claude Code saem certos, e os 3 do OpenCode esperam a T-3001. O portão fecha em `testar: 161 harnesses verdes`, na segunda rodada: a primeira pegou dois testes com a forma antiga da função, o `assistentes.py` sem `encoding` e uma corrida que já existia, do `tests/instalar-equipe.test.py`, que copia o kit enquanto o teste da trava cria e apaga pastas em `pecas/`.
+- Emenda da sessão, em 24/12/2026: o `tests/instalar-equipe.test.py` e o `tests/instalar-abrir.test.py` copiam a pasta viva do kit, e o teste da trava cria e apaga `pecas/.safety-net-*` ao mesmo tempo. A cópia passa a pular essas pastas, num commit próprio, junto da etapa 2.
+- Erro da sessão: o plano foi aprovado no `b85cb4a` com o `tests/codificacao.test.py` vermelho, por quatro `open()` sem `encoding` no `provas/assistentes.py`. O portão tinha rodado só no `344a01e`, antes do plano. O `ff88a49` corrige.
 
 ## Conferência
 
