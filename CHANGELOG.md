@@ -4,9 +4,11 @@ Uma seção por versão, e cada versão é uma tag. O `atualizar.py` grava a ver
 (`spec/_fontes/kit.json`) quando todas as cópias diretas ficam em dia, e o `aviso-kit.py` avisa o
 usuário, na abertura da sessão, quando sai tag mais nova.
 
-## Não lançado
+## v1.8.1 (24/12/2026)
 
-- **O Claude Code pergunta antes de gravar um servidor MCP.** Antes, o `settings.json` aprovava todo servidor, e o assistente gravava o `.mcp.json`, o `opencode.json` e o `opencode.jsonc` sem perguntar. Agora o `permissions.ask` pede o seu sim antes de gravar qualquer um dos três, em todo modo de permissão, na extensão do VS Code e no terminal. (plano 241226-2-servidor-e-registro)
+- **O Claude Code pergunta antes de gravar um servidor MCP.** Antes, o `settings.json` do kit aprovava todo servidor, e em alguns modos de permissão o assistente gravava o `.mcp.json`, o `opencode.json` ou o `opencode.jsonc` sem perguntar. Agora ele pede o seu sim antes de editar qualquer um dos três, em todo modo, na extensão do VS Code e no terminal. (plano 241226-2-servidor-e-registro)
+
+- **O que a pergunta não alcança.** Ela vale para a edição de arquivo. Gravar o servidor por comando de terminal ainda passa sem pergunta no OpenCode e no modo sem permissões do Claude Code. A lista inteira está na seção 10.1C da documentação. (plano 241226-2-servidor-e-registro)
 
 - **A linha que aprovava todo servidor saiu.** Os dois servidores do kit (`chrome-devtools-mcp` e `context7`) são aprovados pelo nome no `.claude/settings.json`, e não mais no `settings.local.json`, que é de cada pessoa. No terminal, um servidor novo espera o seu sim. (plano 241226-2-servidor-e-registro)
 
