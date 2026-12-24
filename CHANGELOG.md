@@ -14,11 +14,15 @@ usuário, na abertura da sessão, quando sai tag mais nova.
 
 - **A busca recursiva anda a pasta do `cd`.** Depois de um `cd` ou `pushd`, a busca anda a pasta de origem e a do `cd`, porque a guarda não sabe se o `cd` rodou. `cd <pasta com .env>; grep -r x .` barra numa origem limpa, e `cd sub; grep -rn x leiame.md` passa numa origem com `.env`, porque o arquivo não é pasta em nenhuma das pastas possíveis. O `cd` que passa por um link (`cd -P link/..`) vale as duas leituras, a do texto e a do disco, e o lançador (`sudo`, `timeout`, `docker exec`) anda as mesmas pastas. O `cd` que a guarda não resolve (`cd -`, `popd`, `cd "$X"`) faz a busca recursiva sem caminho escrito barrar, pedindo o caminho da pasta. O `CDPATH` fica entre os limites declarados.
 
+- **No OpenCode, a trava confere a pasta em que o comando roda.** O comando que vem com uma pasta de trabalho própria (`workdir`) era julgado como se rodasse na pasta da sessão, e lia um arquivo protegido sem barrar. Agora a trava recebe a pasta do comando. (plano 161226-2-guarda-f1-segredo)
+
 - **Dá para perguntar à guarda antes de rodar.** `guarda.py --explicar "<comando>"` diz se o comando barra, com o motivo, sem rodá-lo. `guarda.py --casos <arquivo>` julga um arquivo de casos e mostra só os que divergem.
 
 - **Limites escritos, sem remendo.** Onde só se fecha imitando um programa (uma substituição `$(...)`, o link que a busca segue, um link lido por `sudo`), a guarda declara o limite na documentação (seção 10.1B) e não tenta adivinhar.
 
 - **Os dois testes da trava rodam em partes, ao mesmo tempo.** O `safety-net.test.sh` e o `safety-net.test.mjs` julgam os mesmos casos e, numa máquina de vários núcleos, levam menos tempo. Parte que morre ou caso que fica sem julgamento reprova. Quem roda a bateria no próprio projeto espera menos. (plano 221226-2-a-espera-sem-regravar)
+
+- **Um caso do teste da trava mudou de lado, e o `atualizar` diz qual linha trocar.** A guarda barra `cd <pasta> && git grep --no-index` com `':!.env'`, porque não sabe se o `cd` rodou, e ensina a forma que passa, `':!*.env*'`. A tabela de casos (`.claude/hooks/safety-net.fixtures.txt`) é do projeto, e o kit não a troca: sem o ajuste de uma palavra, o teste da trava acusa 1 caso, com a proteção em dia. (plano 161226-2-guarda-f1-segredo)
 
 - **O medidor recomenda o prazo do cache por tipo de agente.** Antes, uma linha só somava todos os subagentes e escondia quem passa a fase esperando. Agora sai uma linha por tipo com 100 turnos ou mais, e ela diz quanto da gravação já está em 1 hora. (plano 221226-2-a-espera-sem-regravar)
 

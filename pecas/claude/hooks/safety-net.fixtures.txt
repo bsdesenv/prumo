@@ -364,9 +364,9 @@ BLOQUEIA cd {REPO} && git grep --untracked --no-exclude-standard -n X -- ':!*.lo
 BLOQUEIA git -C {REPO} grep --no-index -n X
 BLOQUEIA cd {REPO} && git grep --no-index -n X
 BLOQUEIA cd {REPO} && git grep --no-index -n X -- ':!.env'
-# A guarda nao segue o cd: ela anda a pasta onde o comando roda, e o ':!.env' casa o caminho a partir dela. O .env do
-# repositorio fica numa subpasta (repo/.env), que o ':!.env' nao alcanca. O git de fato leria so a raiz do repositorio, e
-# o .env dela sai, mas a guarda nao sabe disso e barra.
+# A busca anda a pasta de origem e a do cd, porque a guarda nao sabe se o cd rodou. Na de origem o segredo e repo/.env, e o
+# ':!.env' so casa o .env da pasta do comando: barra, e o motivo ensina o ':!*.env*', que passa. O git de fato leria so a
+# raiz do repositorio, sem o .env dela.
 BLOQUEIA cd {REPO} && git grep --no-index -n X -- ':!.env' ':!*.lock' ':!*package-lock.json' ':!pnpm-lock.yaml'
 PASSA cd {REPO} && git grep --no-index -n X -- '*.js'
 

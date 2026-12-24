@@ -810,6 +810,13 @@
    "entrada": "spec-acompanha",
    "rotulo": "gancho",
    "frase": "O `{destino}` é o antigo: com a mensagem de commit neutra, ele pede uma linha que o commit recusa. Copie o novo do kit e reponha o seu `GATILHOS` (Passo 4 do ATUALIZAR.md)."
+  },
+  {
+   "marcador": "PASSA cd {REPO} && git grep --no-index -n X -- ':!.env'",
+   "arquivos": [".claude/hooks/safety-net.fixtures.txt"],
+   "entrada": "safety-net",
+   "rotulo": "trava",
+   "frase": "O teste da trava falha em 1 caso de `{destino}`: com a trava nova no lugar, troque `PASSA` por `BLOQUEIA` na linha `{marcador} …`."
   }
  ]
 }

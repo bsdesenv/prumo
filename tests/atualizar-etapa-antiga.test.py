@@ -3,6 +3,7 @@
 traz a frase velha (a árvore suja fora do `escreve` que devolve `STATUS: bloqueado`), com o rótulo da própria
 entrada, e não acha a `etapa` nova. A entrada do servidor segue com o rótulo "servidor". A frase da `etapa` cita o
 `condutor`, e a `spec-acompanha` da 1.6.2, com o `GATILHOS` preenchido ou não, ganha o aviso "gancho"; a da versão, não.
+A tabela de casos da trava (`.claude/hooks/safety-net.fixtures.txt`) segue a mesma regra, com o rótulo "trava": a da 1.7.0 ganha o aviso, a de hoje não, e todo comando que muda de veredito entre as tags e hoje cita um marcador declarado.
 Uso: python3 tests/atualizar-etapa-antiga.test.py
 """
 import json
@@ -107,6 +108,83 @@ with tempfile.TemporaryDirectory() as proj:
                  and "Passo 4" in r[0]["texto"])
         conferir(f"o atualizar imprime a linha do gancho ({nome})", len(linhas) == 1 and gancho in linhas[0])
     conferir("o preenchimento do teste entrou na cópia", preenchida != antiga)
+
+    # A tabela de casos da trava é do projeto, e o atualizar não a troca: a cópia antiga só se descobre pelo aviso.
+    tabela = os.path.join(".claude", "hooks", "safety-net.fixtures.txt")
+    destino_tabela = os.path.join(proj, tabela)
+    os.makedirs(os.path.dirname(destino_tabela), exist_ok=True)
+    ENTRADA_TABELA = next((d for d in MANIFESTO.get("lacunas_aposentadas", []) if d.get("entrada") == "safety-net"), {})
+    conferir("a entrada safety-net de lacunas_aposentadas aponta a tabela da trava, com o rótulo trava",
+             ENTRADA_TABELA.get("rotulo") == "trava" and ENTRADA_TABELA.get("arquivos") == [tabela])
+    MARCADOR_TABELA = ENTRADA_TABELA.get("marcador", "<sem marcador>")
+
+    def avisos_da_tabela():
+        return [p for p in pendencias.lacunas_aposentadas(MANIFESTO, proj) if p["onde"] == tabela]
+
+    def linhas_da_trava():
+        saida = subprocess.run([sys.executable, os.path.join(AQUI, "atualizar.py"), "--projeto", proj], env=env,
+                               capture_output=True, text=True, cwd=proj, stdin=subprocess.DEVNULL).stdout
+        return [ln for ln in saida.splitlines() if ln.lstrip().startswith("trava")]
+
+    with open(destino_tabela, "w", encoding="utf-8") as f:
+        f.write(ler(os.path.join("pecas", "claude", "hooks", "safety-net.fixtures.txt")))
+    conferir("com a tabela de hoje do kit, nenhum aviso da trava", avisos_da_tabela() == [] and linhas_da_trava() == [])
+    r = subprocess.run(["git", "-C", AQUI, "show", "v1.7.0:pecas/claude/hooks/safety-net.fixtures.txt"],
+                       capture_output=True, text=True)
+    # sem a tag na cópia (clone raso), as linhas que a 1.7.0 traz com o caso que mudou de lado
+    antiga = r.stdout if r.returncode == 0 else (
+        "BLOQUEIA cd {REPO} && git grep --no-index -n X -- ':!.env'\n"
+        "PASSA cd {REPO} && git grep --no-index -n X -- ':!.env' ':!*.lock'\n"
+        "PASSA grep -rn minha_tabela src\n")
+    trocada = antiga.replace("minha_tabela", "clientes")
+    for nome, texto in (("intacta", antiga), ("com minha_tabela trocado por clientes", trocada)):
+        with open(destino_tabela, "w", encoding="utf-8") as f:
+            f.write(texto)
+        r = avisos_da_tabela()
+        linhas = linhas_da_trava()
+        conferir(f"a tabela da 1.7.0 {nome} ganha um aviso, com o rótulo trava e os dois vereditos",
+                 len(r) == 1 and r[0]["rotulo"] == "trava" and "PASSA" in r[0]["texto"] and "BLOQUEIA" in r[0]["texto"])
+        conferir(f"o atualizar imprime uma linha só com o rótulo trava ({nome})", len(linhas) == 1)
+    conferir("o nome trocado entrou na cópia", trocada != antiga)
+    # trocar PASSA por BLOQUEIA na linha que começa com o marcador tira o aviso
+    virada = "\n".join(ln.replace("PASSA ", "BLOQUEIA ", 1) if ln.startswith(MARCADOR_TABELA) else ln
+                       for ln in trocada.split("\n"))
+    with open(destino_tabela, "w", encoding="utf-8") as f:
+        f.write(virada)
+    conferir("trocado PASSA por BLOQUEIA na linha do marcador, o aviso da trava some",
+             avisos_da_tabela() == [] and linhas_da_trava() == [])
+
+
+def vereditos(texto):
+    """Comando -> (veredito, linha), das linhas PASSA e BLOQUEIA de uma tabela de casos da trava."""
+    out = {}
+    for ln in texto.splitlines():
+        v, _, cmd = ln.strip().partition(" ")
+        if v in ("PASSA", "BLOQUEIA"):
+            out[cmd] = (v, ln.strip())
+    return out
+
+
+# Em cada tag que tem a tabela, todo comando que muda de veredito até hoje tem de conter um marcador que
+# lacunas_aposentadas declara para ela; sem o marcador, o atualizar não avisa a quem trocou a linha.
+tabela_de_hoje = vereditos(ler(os.path.join("pecas", "claude", "hooks", "safety-net.fixtures.txt")))
+marcadores = [d["marcador"] for d in MANIFESTO["lacunas_aposentadas"] if tabela in d.get("arquivos", [])]
+tags = subprocess.run(["git", "-C", AQUI, "tag", "--list", "v*"], capture_output=True, text=True).stdout.split()
+if not tags:
+    print("ok     a classe da tabela da trava: não havia tag na cópia")
+achadas = []
+for tag in tags:
+    r = subprocess.run(["git", "-C", AQUI, "show", tag + ":pecas/claude/hooks/safety-net.fixtures.txt"],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        continue
+    for cmd, (v_tag, linha) in vereditos(r.stdout).items():
+        if cmd in tabela_de_hoje and tabela_de_hoje[cmd][0] != v_tag and not any(m in linha for m in marcadores):
+            achadas.append((tag, linha))
+for tag, linha in achadas:
+    conferir(f"{tag}: o comando muda de veredito sem marcador declarado em lacunas_aposentadas: {linha}", False)
+if tags and not achadas:
+    conferir(f"a classe da tabela da trava: em {len(tags)} tags, cada veredito que mudou tem marcador declarado", True)
 
 if falhas:
     print(f"\n{len(falhas)} falha(s)")
