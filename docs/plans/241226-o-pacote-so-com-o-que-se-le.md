@@ -105,7 +105,7 @@ limite: 1
 devs: 1
 justificativa: uma tarefa só; a regra, os testes que a cobram e os textos saem no mesmo commit, senão o portão fica vermelho no meio
 
-### T-2900 — O pacote leva só o texto antigo que alguém lê [pendente]
+### T-2900 — O pacote leva só o texto antigo que alguém lê [concluida]
 - refs: AC-2900, AC-2901, AC-2902
 - depende: -
 - escreve: CHANGELOG.md, docs/DOCUMENTACAO.md, docs/LEIA-ME.md, instalador/borda/fonte.py, manutencao/gerar-historico.py, manutencao/historico-retido, tests/empacotamento.test.sh, tests/gerar-historico.test.py
@@ -127,6 +127,7 @@ Reverter o commit da T-2900. O pacote volta a levar todos os textos, e nada no p
 ## Execução
 
 - Ensaio, em 24/12/2026, antes da aprovação: as verificações dos três critérios passam no ramo `ensaio/241226`. No código de hoje falham as quatro da regra nova, e passam as três que cobram o que não pode mudar.
+- T-2900 no desenv, commit `534de2a`: o `verifica` passa e o portão fecha em `testar: 161 harnesses verdes`. O `tests/empacotamento.test.sh` mediu o pacote em 1403536 bytes.
 
 ### NÃO CONFERIDO
 
