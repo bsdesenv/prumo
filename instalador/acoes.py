@@ -13,8 +13,9 @@ daqui). Formas, cada acao com "tipo":
   pasta-fora  {"destino"[, "bytecode"]}             rmdir de pasta vazia; com conteudo, pulado; com "bytecode",
                                                     o __pycache__ leva antes os .pyc que tem
   reescreve   {"destino", "ausentes"}               tira do settings.json (JSON legivel) o que cita peca
-                                                    ausente, o statusLine, os allows e as quatro negacoes
-                                                    Agent(...) do kit, e a regra e o evento que esvaziam;
+                                                    ausente, o statusLine, os allows, as quatro negacoes
+                                                    Agent(...) e as perguntas (ask) do kit, e a regra e o
+                                                    evento que esvaziam;
                                                     sem nada a tirar, pulado. Vai antes de todo apaga: a
                                                     execucao para na primeira falha, e o arquivo nao pode
                                                     ficar chamando o que ja saiu
@@ -70,6 +71,8 @@ from instalador.borda import gravacao
 
 # As negacoes que o kit poe no deny so para rotear aos agentes dele; sem os agentes, so atrapalham.
 NEGACOES_DO_KIT = ("Agent(Explore)", "Agent(Plan)", "Agent(general-purpose)", "Agent(claude)")
+# As perguntas do kit: o settings.json pede o sim antes de gravar o .mcp.json, o opencode.json e o opencode.jsonc.
+PERGUNTAS_DO_KIT = ("Edit(.mcp.json)", "Edit(opencode.json)", "Edit(opencode.jsonc)")
 SUBCHAVES = ("opcionais", "git", "modelos")  # o kitjson mescla estas, em todos os níveis; as outras chaves de topo substituem
 
 
@@ -391,9 +394,9 @@ def citados(texto, destinos):
 
 def settings_sem_kit(cfg, ausentes):
     """O settings.json sem o que o kit pos e nao pode ficar, numa copia: o hook e o statusLine cujo
-    comando cita peca ausente, os allows que a citam, as quatro negacoes Agent(...) e a regra e o
-    evento que esse corte deixou vazios. O resto fica como estava, inclusive o vazio que o projeto
-    ja tinha. Pura: quem grava e o _reescreve."""
+    comando cita peca ausente, os allows que a citam, as quatro negacoes Agent(...), as perguntas
+    do kit no ask e a regra e o evento que esse corte deixou vazios. O resto fica como estava,
+    inclusive o vazio que o projeto ja tinha. Pura: quem grava e o _reescreve."""
     novo = copy.deepcopy(cfg)
     hooks = novo.get("hooks")
     if isinstance(hooks, dict):
@@ -424,7 +427,8 @@ def settings_sem_kit(cfg, ausentes):
         del novo["statusLine"]
     perm = novo.get("permissions")
     if isinstance(perm, dict):
-        for chave, sai in (("allow", lambda r: citados(r, ausentes)), ("deny", lambda r: r in NEGACOES_DO_KIT)):
+        for chave, sai in (("allow", lambda r: citados(r, ausentes)), ("deny", lambda r: r in NEGACOES_DO_KIT),
+                           ("ask", lambda r: r in PERGUNTAS_DO_KIT)):
             lista = perm.get(chave)
             if not isinstance(lista, list):
                 continue

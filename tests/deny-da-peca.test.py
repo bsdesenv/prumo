@@ -54,5 +54,17 @@ conferir("o aviso diz o que apagar e o que já protege",
          bool(r) and r[0]["rotulo"] == "deny" and "`Write(...)`" in r[0]["texto"]
          and "`Edit(...)`" in r[0]["texto"] and "apague essas linhas" in r[0]["texto"])
 
+PERGUNTAS = json.loads(PECA)["permissions"].get("ask")
+conferir("o settings.json do kit pergunta antes de gravar o .mcp.json, o opencode.json e o opencode.jsonc",
+         PERGUNTAS == ["Edit(.mcp.json)", "Edit(opencode.json)", "Edit(opencode.jsonc)"])
+conferir("o settings.json do kit não aprova todo servidor", "enableAllProjectMcpServers" not in PECA)
+conferir("os dois servidores do kit são aprovados pelo nome no settings.json, e não no settings.local.json",
+         json.loads(PECA).get("enabledMcpjsonServers") == ["chrome-devtools-mcp", "context7"]
+         and "enabledMcpjsonServers" not in json.loads(ler("pecas/claude/settings.local.json")))
+r = avisos(MANIFESTO, json.dumps({"enableAllProjectMcpServers": True}, indent=2))
+conferir("o settings.json que aprova todo servidor ganha um aviso, que some quando a linha sai",
+         [p["onde"] for p in r] == [".claude/settings.json"] and r[0]["rotulo"] == "servidor"
+         and "troque a linha" in r[0]["texto"] and avisos(MANIFESTO, PECA) == [])
+
 print(f"deny-da-peca: {len(FALHAS)} falha(s)")
 sys.exit(1 if FALHAS else 0)

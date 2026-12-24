@@ -85,7 +85,7 @@ def _prep_acertar(proj):
 
 
 def _chama_acertar(proj):
-    settings.acertar_allows(proj, [("Bash(ls -la)", ".claude/x.py")], True)
+    settings.acertar_allows(proj, [("Bash(ls -la)", ".claude/x.py", "allow")], True)
 
 
 def _prep_trocar(proj):

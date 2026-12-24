@@ -554,6 +554,30 @@ with tempfile.TemporaryDirectory() as tmp:
     escrever(f"{p2}/spec/_fontes/kit.json", json.dumps({"runtimes": ["claude"], "opcionais": {"custo": False}}))
     conferir("opcional desligado, com a peca ainda no disco: nao deve allow", "allow" not in rodar2().stdout)
     escrever(f"{p2}/spec/_fontes/kit.json", json.dumps({"runtimes": ["claude"]}))
+    # Pergunta do kit: o settings.json pede antes de gravar o .mcp.json, o opencode.json e o opencode.jsonc
+    escrever(f"{kit}/pecas/claude/settings.json", json.dumps({"permissions": {"ask": [
+        "Edit(.mcp.json)", "Edit(opencode.json)", "Edit(opencode.jsonc)"]}}))
+    antes_perg = dict(atr, permissions={"allow": ["Edit(.mcp.json)", "Edit", "Bash(meu:*)"], "deny": ["Read(**/vendor/**)"]})
+    escrever(f"{p2}/.claude/settings.json", json.dumps(antes_perg, indent=2) + "\n")
+    r = rodar2()
+    conferir("pergunta do kit: o allow do projeto nao a dispensa, e cada uma das tres e pendencia",
+             all(f'falta a pergunta do kit para {d}; o --aplicar poe "Edit({d})"' in r.stdout
+                 for d in (".mcp.json", "opencode.json", "opencode.jsonc"))
+             and r.returncode == 1 and json.loads(ler(f"{p2}/.claude/settings.json")) == antes_perg)
+    rodar2("--aplicar")
+    conferir("as três regras de pergunta entram no settings.json de quem já instalou, e o resto fica igual",
+             json.loads(ler(f"{p2}/.claude/settings.json")) == dict(atr, permissions={
+                 "allow": ["Edit(.mcp.json)", "Edit", "Bash(meu:*)"], "deny": ["Read(**/vendor/**)"],
+                 "ask": ["Edit(.mcp.json)", "Edit(opencode.json)", "Edit(opencode.jsonc)"]}) and rodar2().returncode == 0)
+    escrever(f"{p2}/.claude/settings.json", json.dumps(dict(atr, permissions={
+        "ask": ["Edit(opencode.json)"], "deny": ["Edit(opencode.jsonc)"]}), indent=2) + "\n")
+    r = rodar2()
+    conferir("pergunta que o projeto põe em ask ou em deny nao volta: as outras, sim",
+             "para .mcp.json; o --aplicar" in r.stdout and "para opencode.json; o --aplicar" not in r.stdout
+             and "para opencode.jsonc; o --aplicar" not in r.stdout)
+    escrever(f"{kit}/pecas/claude/settings.json", json.dumps({"permissions": {"allow": [
+        "Bash(sh .claude/g.sh:*)", "Bash(node .opencode/c.js)", "Bash(ls:*)"]}}))
+    escrever(f"{p2}/.claude/settings.json", json.dumps(dict(atr, permissions={"allow": []}), indent=2) + "\n")
     proprio = json.dumps(dict(atr, permissions={"allow": []}), indent=4) + "\n"
     escrever(f"{p2}/.claude/settings.json", proprio)
     r = rodar2("--aplicar")

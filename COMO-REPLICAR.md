@@ -399,10 +399,10 @@ O kit não traz servidor MCP, caminho nem comando de uma stack só. Isso o agent
 
 1. **Descobrir.** Procure o servidor MCP que a stack oferece. Olhe as dependências de desenvolvimento, a documentação da stack e o `.mcp.json` que já existir. O nome do servidor sai do projeto, nunca da lembrança.
 2. **Propor, um de cada vez.** Uma frase de até 25 palavras por servidor. Ela diz o que ele faz, o que roda na máquina (o comando do `.mcp.json`) e de onde vem (o pacote e o publicador). Diga também quais agentes o recebem: no Claude Code, a sessão e o `pleno`; no OpenCode, só o `pleno`. O sim de um servidor não vale para outro.
-3. **O agente só grava com o sim do dev.** Servidor MCP roda código na máquina, e o `.mcp.json` o liga a cada sessão. Por isso o consentimento é item a item, dado na conversa.
+3. **O agente só grava com o sim do dev.** Servidor MCP roda código na máquina, e o `.mcp.json` o liga a cada sessão. Por isso o consentimento é item a item, dado na conversa. Quando o agente grava, o próprio assistente pergunta de novo, na tela: essa pergunta vem depois do sim da conversa.
 4. **Onde gravar, no Claude Code.** O servidor vai ao `mcpServers.<nome>` do `.mcp.json`, com `type`, `command` e `args`. Depois acrescente `mcp__<nome>` à linha `tools:` do `.claude/agents/pleno.md`: só o `pleno` lista a ferramenta.
 5. **Onde gravar, no OpenCode.** O servidor vai ao `mcp.<nome>` do `opencode.json`, com `type: "local"` e `command`. Grave também as duas permissões, para que só o `pleno` o alcance. A `permission` do nível de cima nega `<nome>*`, e a `permission` do `agent.pleno` o permite. Sem elas, os juízes e o `mecanico` também o alcançariam.
-6. **Não gravar em `enabledMcpjsonServers`.** Esse campo aprova o servidor antes da confiança da pasta. O agente não o alarga: o kit o deixa só com os servidores dos modelos.
+6. **Não gravar em `enabledMcpjsonServers`.** Esse campo aprova o servidor antes da confiança da pasta. Ele mora no `.claude/settings.json`, que vale para a equipe, e não no `settings.local.json`, que é de cada dev. O agente não o alarga: o kit o deixa só com os servidores dos modelos.
 7. **Sem o sim, ou sem resposta, não grave nada.** Anote no `AMBIENTE-IA.md` o que foi proposto e ficou de fora, para a próxima sessão retomar.
 
 O mesmo vale para o que o passo 1 achou: caminhos, comandos de teste e de lint e convenções. O agente propõe cada item e só grava com o sim.

@@ -10,13 +10,16 @@ from collections import namedtuple
 
 from instalador.borda import fonte
 from instalador.borda import gravacao
-from instalador.nucleo.allows import citados, cobre
+from instalador.nucleo.allows import citados, cobre, partes
 from instalador.nucleo.estado import desligada
 from instalador.nucleo.hooks import confere, entradas
 from instalador.passos_ambiente import ha_aparte
 
 # A regra do comando do ambiente à parte: ele vai pelo npx e não cita peça, e só quem tem grupo à parte a deve.
 ALLOW_AMBIENTE = "Bash(npx @bsdesenv/prumo ambiente "
+
+# Como o diagnóstico chama a regra que falta, e como o --aplicar a chama depois de posta, por lista do settings.json.
+ROTULOS = {"allow": ("o allow do kit", "allow do kit posto"), "ask": ("a pergunta do kit", "pergunta do kit posta")}
 
 
 def ler_settings(caminho):
@@ -48,7 +51,7 @@ def _ler_cfg(caminho):
 
 
 def allows_devidos(proj, itens, respostas):
-    """O allow que o settings.json do projeto deve ao do kit: lista de (regra do kit, destino). A
+    """O allow e o ask que o settings.json do projeto deve ao do kit: lista de (regra do kit, destino, lista). A
     regra do kit que cita peca ou instancia do manifesto presente no projeto e devida quando nenhuma
     regra do allow, do ask ou do deny do projeto a alcanca (cobre): sem ela, cada
     chamada ao script pede permissao, e o diagnostico nao acusava (o settings.json e instancia,
@@ -59,7 +62,9 @@ def allows_devidos(proj, itens, respostas):
     (ALLOW_AMBIENTE) nao cita peca: e devida quando o kit.json (respostas, git.destinos) tem grupo à parte,
     pela mesma conta do que o projeto ja tem. A regra do kit cuja peca
     nao existe fica: tirar regravaria o settings.json de toda instalacao nova, e o opcional que o
-    agente decide depois perderia o allow."""
+    agente decide depois perderia o allow. As perguntas do kit (o ask,
+    antes de gravar um servidor MCP) sao devidas quando nenhuma regra de ask ou de deny do projeto as
+    alcanca: o allow do projeto nao conta, porque a pergunta vence o allow."""
     kit = ler_settings(os.path.join(fonte.KIT, "pecas", "claude", "settings.json"))
     cfg = ler_settings(os.path.join(proj, ".claude", "settings.json"))
     if kit is None or cfg is None:
@@ -73,37 +78,42 @@ def allows_devidos(proj, itens, respostas):
         instancias = {i["destino"]: i for i in json.load(f).get("instancias", []) if not i["destino"].startswith("$MEM/")}
     destinos = set(estado) | set(instancias)
     locais = regras(cfg, "allow") + regras(cfg, "ask") + regras(cfg, "deny")
+    perguntas = regras(cfg, "ask") + regras(cfg, "deny")
     git = respostas.get("git") if isinstance(respostas.get("git"), dict) else {}
     aparte = ha_aparte(git["destinos"] if isinstance(git.get("destinos"), dict) else {})
     devidos = []
+    for r in regras(kit, "ask"):
+        if not any(cobre(x, r, destinos, proj) for x in perguntas):
+            devidos.append((r, partes(r)[1], "ask"))
     for r in regras(kit, "allow"):
         if aparte and r.startswith(ALLOW_AMBIENTE) and not any(cobre(x, r, destinos, proj) for x in locais):
-            devidos.append((r, "o ambiente à parte"))
+            devidos.append((r, "o ambiente à parte", "allow"))
         for d in citados(r, destinos):
             dentro = estado[d] not in ("fora", "falta", "sobra") if d in estado else not desligada(instancias[d], respostas)
-            if dentro and os.path.exists(os.path.join(proj, d)) and (r, d) not in devidos \
+            if dentro and os.path.exists(os.path.join(proj, d)) and (r, d, "allow") not in devidos \
                     and not any(cobre(x, r, destinos, proj) for x in locais):
-                devidos.append((r, d))
+                devidos.append((r, d, "allow"))
     return devidos
 
 
 def detectar_allows(proj, devidos):
     """O que falta de allow do kit no settings.json, pela regra do attribution: regrava so quando o resto
-    fica byte a byte; senao, cada uma sai com o trecho exato a colar. Lista de Mudanca (dados: a regra);
+    fica byte a byte; senao, cada uma sai com o trecho exato a colar. Lista de Mudanca (dados: (lista, regra));
     nao grava."""
     texto, cfg = _ler_cfg(os.path.join(proj, ".claude", "settings.json"))
     perm = cfg.get("permissions", {})
     canonico = json.dumps(cfg, indent=2, ensure_ascii=False) + "\n" == texto and isinstance(perm, dict) \
-        and isinstance(perm.get("allow", []), list)
+        and isinstance(perm.get("allow", []), list) and isinstance(perm.get("ask", []), list)
     mudancas = []
-    for r, d in devidos:
+    for r, d, lista in devidos:
         regra = json.dumps(r, ensure_ascii=False)
+        falta, posto = ROTULOS[lista]
         if not canonico:
-            mudancas.append(Mudanca(f"falta o allow do kit para {d}; a mao, porque o settings.json tem formato proprio: "
-                                    f"colar em permissions.allow: {regra}", r, None, None))
+            mudancas.append(Mudanca(f"falta {falta} para {d}; a mao, porque o settings.json tem formato proprio: "
+                                    f"colar em permissions.{lista}: {regra}", r, None, None))
         else:
-            mudancas.append(Mudanca(f"falta o allow do kit para {d}; o --aplicar poe {regra}", r,
-                                    f"allow do kit posto, {regra}", r))
+            mudancas.append(Mudanca(f"falta {falta} para {d}; o --aplicar poe {regra}", r,
+                                    f"{posto}, {regra}", (lista, r)))
     return mudancas
 
 
@@ -119,7 +129,8 @@ def aplicar_allows(proj, mudancas):
             linhas.append(m.linha)
             pendentes.append(m.pendente)
         else:
-            cfg.setdefault("permissions", perm).setdefault("allow", []).append(m.dados)
+            lista, regra = m.dados
+            cfg.setdefault("permissions", perm).setdefault(lista, []).append(regra)
             linhas.append(m.feito)
             gravar = True
     if gravar:

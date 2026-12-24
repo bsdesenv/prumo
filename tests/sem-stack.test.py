@@ -4,7 +4,7 @@
 A varredura le o escopo (o que o instalador copia, o que da as telas e o --help, e a documentacao de quem
 chega), tira as exclusoes da D19 e reprova a linha que cita um termo da lista fechada. Ela e uma funcao que
 recebe a raiz, e roda na arvore real e em copias de teste. O teste tambem instala o kit num projeto com artisan
-e composer.json, nos dois runtimes, e confere que nenhum servidor MCP alem dos gerais fica nos quatro lugares.
+e composer.json, nos dois runtimes, e confere que nenhum servidor MCP alem dos gerais fica nos cinco lugares.
 As mutacoes rodam numa copia do escopo em pasta temporaria, nunca na arvore.
 """
 import fnmatch
@@ -67,8 +67,9 @@ TRECHOS_EXCLUIDOS = {
 CHAVE_APOSENTADA = ("maquina.json", "lacunas_aposentadas")
 
 SERVIDORES_GERAIS = {"chrome-devtools-mcp", "context7"}
-# Os quatro lugares do servidor MCP: instancias do maquina.json (AC-2517), nunca pecas.
-QUATRO_LUGARES = {".mcp.json", "opencode.json", ".claude/agents/pleno.md", ".claude/settings.local.json"}
+# Os cinco lugares do servidor MCP: instancias do maquina.json (AC-2517), nunca pecas.
+CINCO_LUGARES = {".mcp.json", "opencode.json", ".claude/agents/pleno.md", ".claude/settings.json",
+                 ".claude/settings.local.json"}
 
 
 def conferir(nome, ok, detalhe=""):
@@ -144,7 +145,7 @@ def varrer(raiz):
 
 
 def servidores_do_projeto(projeto):
-    """Os servidores MCP dos quatro lugares que o agente mexe: {lugar: conjunto de nomes}. Lugar ausente nao entra."""
+    """Os servidores MCP dos cinco lugares que o agente mexe: {lugar: conjunto de nomes}. Lugar ausente nao entra."""
     lugares = {}
     caminho = os.path.join(projeto, ".mcp.json")
     if os.path.exists(caminho):
@@ -157,14 +158,14 @@ def servidores_do_projeto(projeto):
         linhas = [l for l in ler(caminho).decode("utf-8").splitlines() if l.startswith("tools:")]
         lugares["pleno.md (tools:)"] = {f.split("__")[1] for l in linhas for f in l[len("tools:"):].replace(",", " ").split()
                                          if f.startswith("mcp__")}
+    caminho = os.path.join(projeto, ".claude/settings.json")
+    if os.path.exists(caminho):
+        lugares["settings.json"] = set(json.loads(ler(caminho).decode("utf-8")).get("enabledMcpjsonServers", []))
     caminho = os.path.join(projeto, ".claude/settings.local.json")
     if os.path.exists(caminho):
         local = json.loads(ler(caminho).decode("utf-8"))
-        nomes = set(local.get("enabledMcpjsonServers", []))
-        for valor in local.get("permissions", {}).get("allow", []):
-            if valor.startswith("mcp__"):
-                nomes.add(valor.split("__")[1])
-        lugares["settings.local.json"] = nomes
+        lugares["settings.local.json"] = {valor.split("__")[1] for valor in local.get("permissions", {}).get("allow", [])
+                                          if valor.startswith("mcp__")}
     return lugares
 
 
@@ -218,8 +219,8 @@ def main():
              not sumidas, str(sumidas))
     dest_pecas = {e["destino"] for e in maquina["pecas"]}
     dest_instancias = {e["destino"] for e in maquina["instancias"]}
-    conferir("os quatro lugares do servidor sao instancias do maquina.json, nunca pecas",
-             QUATRO_LUGARES <= dest_instancias and not QUATRO_LUGARES & dest_pecas)
+    conferir("os cinco lugares do servidor sao instancias do maquina.json, nunca pecas",
+             CINCO_LUGARES <= dest_instancias and not CINCO_LUGARES & dest_pecas)
     texto = ler(os.path.join(AQUI, "maquina.json")).decode("utf-8")
     conferir("a chave lacunas_aposentadas guarda termos da lista, e a varredura a tira do texto",
              bool(RE_TERMOS.search(json.dumps(maquina[CHAVE_APOSENTADA[1]]))) and sem_a_chave(texto, CHAVE_APOSENTADA[1]) != texto)
@@ -231,8 +232,8 @@ def main():
              "; ".join("%s:%d: %s" % h for h in base_real[:20]) + (" ... (%d)" % len(base_real) if len(base_real) > 20 else ""))
 
     # A instalacao num projeto com artisan e composer.json, nos dois runtimes.
-    esperado = {"claude": {".mcp.json", "pleno.md (tools:)", "settings.local.json"}, "opencode": {"opencode.json"},
-                "claude,opencode": {".mcp.json", "pleno.md (tools:)", "settings.local.json", "opencode.json"}}
+    esperado = {"claude": {".mcp.json", "pleno.md (tools:)", "settings.local.json", "settings.json"}, "opencode": {"opencode.json", "settings.json"},
+                "claude,opencode": {".mcp.json", "pleno.md (tools:)", "settings.local.json", "settings.json", "opencode.json"}}
     with tempfile.TemporaryDirectory(prefix="sem-stack-") as base:
         for runtimes, lugares_esperados in esperado.items():
             lugares = servidores_do_projeto(instalar_num_projeto_laravel(base, runtimes))

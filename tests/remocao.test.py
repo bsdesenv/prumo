@@ -446,6 +446,9 @@ def main():
         conferir("settings preenchido: sem os allows das peças e sem as quatro negações Agent(...)",
                  novo1["permissions"]["allow"] == ["Bash(git status:*)", "Bash(php artisan test:*)"]
                  and novo1["permissions"]["deny"] == ["Read(**/vendor/**)", "Agent(meu)"])
+        pergunta = {"permissions": {"ask": ["Edit(.mcp.json)", "Edit(opencode.json)", "Edit(opencode.jsonc)", "Edit(meu.json)"]}}
+        conferir("as regras de pergunta do kit saem do settings.json, e a que a pessoa pôs fica",
+                 acoes.settings_sem_kit(pergunta, set()) == {"permissions": {"ask": ["Edit(meu.json)"]}})
         conferir("settings preenchido: sem regra nem evento vazio, e o que é do projeto fica",
                  all(r.get("hooks") for regras in novo1["hooks"].values() for r in regras)
                  and sorted(novo1["hooks"]) == ["PostToolUse", "PreToolUse"]

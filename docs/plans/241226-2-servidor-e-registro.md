@@ -171,7 +171,7 @@ devs: 1
 motivo_serial: as quatro escrevem no CHANGELOG e na documentação
 justificativa: as quatro tarefas escrevem no CHANGELOG e na documentação, e a T-3002 e a T-3003 dividem o teste novo; em fila, cada commit fecha verde
 
-### T-3000 — O Claude Code pergunta antes de gravar servidor [pendente]
+### T-3000 — O Claude Code pergunta antes de gravar servidor [concluida]
 - refs: AC-3000, AC-3002
 - depende: -
 - escreve: CHANGELOG.md, COMO-REPLICAR.md, README.md, docs/DOCUMENTACAO.md, instalador/acoes.py, instalador/borda/settings.py, maquina.json, pecas/claude/settings.json, pecas/claude/settings.local.json, tests/atualizar.test.py, tests/deny-da-peca.test.py, tests/instalar-pendencias.test.py, tests/remocao.test.py, tests/sem-stack.test.py
@@ -238,6 +238,8 @@ Reverter os quatro commits, do último para o primeiro. As regras que o `atualiz
 ## Comunicados
 
 ## Execução
+
+- T-3000: o `settings.json` do kit pergunta antes de gravar os três arquivos e aprova só os dois servidores do kit, pelo nome; o `atualizar` põe as três regras em quem já instalou e avisa da linha que aprova todos, e o `remover` tira as três. Os seis casos novos passam, e cada um reprova quando a regra dele é desfeita. Nos assistentes reais, os 9 casos do Claude Code saem certos, e os 3 do OpenCode esperam a T-3001. O portão fecha em `testar: 161 harnesses verdes`, na segunda rodada: a primeira pegou dois testes com a forma antiga da função, o `assistentes.py` sem `encoding` e uma corrida que já existia, do `tests/instalar-equipe.test.py`, que copia o kit enquanto o teste da trava cria e apaga pastas em `pecas/`.
 
 ## Conferência
 

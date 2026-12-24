@@ -817,6 +817,13 @@
    "entrada": "safety-net",
    "rotulo": "trava",
    "frase": "O teste da trava falha em 1 caso de `{destino}`: com a trava nova no lugar, troque `PASSA` por `BLOQUEIA` na linha `{marcador} …`."
+  },
+  {
+   "marcador": "\"enableAllProjectMcpServers\": true",
+   "arquivos": [".claude/settings.json"],
+   "entrada": "enableAllProjectMcpServers",
+   "rotulo": "servidor",
+   "frase": "O `{destino}` aprova todo servidor MCP: troque a linha `{entrada}` por `\"enabledMcpjsonServers\": [\"chrome-devtools-mcp\", \"context7\"]`. No terminal, servidor novo passa a pedir o seu sim."
   }
  ]
 }

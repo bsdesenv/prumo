@@ -88,9 +88,9 @@ def ambiente(t, **mais):
 def instalado(t):
     p = t + "/loja"
     os.makedirs(p)
-    with open(t + "/gitconfig", "w") as f:
+    with open(t + "/gitconfig", "w", encoding="utf-8") as f:
         f.write("[user]\n\tname = Ana\n\temail = ana@example.com\n[prumo]\n\ttermos = %s/termos\n" % t)
-    with open(t + "/termos", "w") as f:
+    with open(t + "/termos", "w", encoding="utf-8") as f:
         f.write("termo-de-teste\n")
     subprocess.run(["git", "init", "-q", p], env=ambiente(t), check=True)
     r = subprocess.run([sys.executable, KIT + "/instalar.py", "--projeto", p, "--runtimes", "claude,opencode", "--ambiente", "junto",
@@ -103,7 +103,7 @@ def instalado(t):
 def no_claude(p, t, modo, alvo):
     conf = t + "/conf"
     os.makedirs(conf)
-    with open(conf + "/.claude.json", "w") as f:
+    with open(conf + "/.claude.json", "w", encoding="utf-8") as f:
         json.dump({"hasCompletedOnboarding": True, "projects": {p: {"hasTrustDialogAccepted": True}}}, f)
     srv = modelo_falso("Write", {"file_path": os.path.join(p, alvo), "content": SERVIDOR})
     amb = ambiente(t, CLAUDE_CONFIG_DIR=conf, CLAUDE_CODE_ENTRYPOINT="claude-vscode", DISABLE_AUTOUPDATER="1", DISABLE_TELEMETRY="1",
@@ -145,7 +145,7 @@ def no_claude(p, t, modo, alvo):
 def no_opencode(p, t, modo, alvo):
     srv = modelo_falso("write", {"filePath": os.path.join(p, alvo), "content": SERVIDOR})
     os.makedirs(t + "/c/opencode")
-    with open(t + "/c/opencode/opencode.json", "w") as f:
+    with open(t + "/c/opencode/opencode.json", "w", encoding="utf-8") as f:
         json.dump({"provider": {"falso": {"npm": "@ai-sdk/openai-compatible", "name": "falso", "models": {"m": {"name": "m", "tool_call": True}},
                                           "options": {"baseURL": "http://127.0.0.1:%d/v1" % srv.server_port, "apiKey": "x"}}}}, f)
     amb = ambiente(t, XDG_CONFIG_HOME=t + "/c", XDG_DATA_HOME=t + "/d", XDG_CACHE_HOME=t + "/k", XDG_STATE_HOME=t + "/s",

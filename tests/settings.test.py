@@ -41,9 +41,9 @@ with tempfile.TemporaryDirectory() as _tp:
     escrever(os.path.join(_proj, "spec", "_fontes", "verificar-template.sh"), "instancia\n")
     _tpl = "spec/_fontes/verificar-template.sh"
     conferir("allows_devidos: instância presente, com o opcional sem resposta, deve o allow",
-             any(d == _tpl for _, d in _settings.allows_devidos(_proj, [], {})))
+             any(d == _tpl for _, d, _ in _settings.allows_devidos(_proj, [], {})))
     conferir("allows_devidos: instância de opcional desligado, com o arquivo no disco, não deve o allow",
-             not any(d == _tpl for _, d in _settings.allows_devidos(_proj, [], {"opcionais": {"verificar-template": False}})))
+             not any(d == _tpl for _, d, _ in _settings.allows_devidos(_proj, [], {"opcionais": {"verificar-template": False}})))
 
 # --- o ambiente à parte: os quatro comandos do dia a dia sem pedir licença; o remoto e o --aceitar pedem a pessoa ---
 with open(os.path.join(AQUI, "pecas", "claude", "settings.json"), encoding="utf-8") as f:
@@ -63,7 +63,7 @@ with tempfile.TemporaryDirectory() as _tp:
     _proj = os.path.join(_tp, "p")
     _cfg = os.path.join(_proj, ".claude", "settings.json")
     _destinos = {"git": {"destinos": {"planos": "aparte"}}}
-    _do_ambiente = lambda respostas=_destinos: [r for r, _ in _settings.allows_devidos(_proj, [], respostas)
+    _do_ambiente = lambda respostas=_destinos: [r for r, _, _ in _settings.allows_devidos(_proj, [], respostas)
                                                 if "ambiente" in r]
     escrever(_cfg, json.dumps({"permissions": {"allow": []}}))
     conferir("allows_devidos: o projeto à parte sem as regras do ambiente deve as quatro", len(_do_ambiente()) == 4)

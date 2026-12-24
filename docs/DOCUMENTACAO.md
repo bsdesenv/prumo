@@ -49,7 +49,7 @@ arquivos. Da máquina, pede pouco: git, `python3` e o runtime (seção 5.1).
 O prumo serve a qualquer stack: ele não depende de uma linguagem nem de um framework.
 No segundo passo da instalação, o agente lê o seu projeto e propõe o que a sua stack pede.
 Ele propõe os caminhos, os comandos de teste e de lint, as convenções e os servidores MCP, um de cada vez.
-Servidor MCP roda um programa na sua máquina, e por isso o agente só grava o que você aceitar.
+Servidor MCP roda um programa na sua máquina, e por isso o agente só grava o que você aceitar. O Claude Code e o OpenCode também perguntam, na hora de gravar.
 A trava de comandos ainda traz os que apagam o banco no Laravel, e não os de outras stacks.
 Um `DROP` em SQL é barrado em qualquer stack.
 
@@ -1731,11 +1731,14 @@ ainda tem marcador faz o fim mandar dizer ao agente "continue a atualização do
 antigas é ignorado e sai no `--aplicar`.
 
 **O `settings.json` é instância, mas o que ele deve ao kit se confere.** Copiado uma vez na
-instalação, ele não recebe o que o kit acrescenta depois. O `atualizar.py` cobra dele quatro
+instalação, ele não recebe o que o kit acrescenta depois. O `atualizar.py` cobra dele cinco
 coisas, todas pelas peças que o projeto tem: o hook do kit ligado no evento certo, o
-`"onFailure": "block"` nas travas, o `attribution` vazio e o `allow` dos scripts do kit. A regra de
+`"onFailure": "block"` nas travas, o `attribution` vazio, o `allow` dos scripts do kit e as
+perguntas do `ask`. A regra de
 `allow` que falta entra, salvo se uma regra do projeto já alcançar o script, até por curinga, como
-`Bash(python3:*)`, ou se o projeto o puser no `ask` ou no `deny`. Nenhuma regra sai. O `--aplicar` regrava só quando o resto do arquivo fica igual byte a byte. Com formato
+`Bash(python3:*)`, ou se o projeto o puser no `ask` ou no `deny`. A pergunta do kit que falta
+(`Edit(...)` do `.mcp.json`, do `opencode.json` ou do `opencode.jsonc`) entra quando nenhuma regra de
+`ask` ou de `deny` do projeto a alcança: o `allow` não a dispensa. Nenhuma regra sai. O `--aplicar` regrava só quando o resto do arquivo fica igual byte a byte. Com formato
 próprio, a pendência traz o trecho exato a colar, e não segura a versão.
 
 **O modelo do OpenCode que ficou sem preencher se acerta.** Com `<MODELO_PRINCIPAL>`, `<MODELO_LEVE>`
