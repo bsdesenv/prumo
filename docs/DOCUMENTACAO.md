@@ -1075,7 +1075,7 @@ Ele barra acidente, não intenção: o que lê o arquivo por um caminho que a li
 
 | Onde | `.claude/hooks/guarda/` no projeto; o código do kit fica em `pecas/claude/hooks/guarda/` |
 | Quem chama | O `safety-net.sh`, no Claude Code, e o plugin do OpenCode, antes de todo comando `Bash` |
-| O que faz | Diz se o comando lê, escreve ou manda para fora um arquivo de segredo, e barra com o motivo |
+| O que faz | Diz se o comando nomeia um arquivo de segredo para ler, criar, mudar, apagar ou enviar, e barra com o motivo |
 | Como se testa | No kit: `python3 tests/guarda-casos.test.py` (o leitor dos casos) e `python3 tests/guarda-dados.test.py` (as tabelas) |
 
 **O que é.** A guarda é um programa Python que usa só a biblioteca padrão. Ela lê o comando como o shell o lê (separa os comandos encadeados, os redirecionamentos e as substituições) e diz se algum deles toca num arquivo de segredo. Ela não roda o comando. Ela não lista programa perigoso, container nem linguagem: lista só quem recebe texto sem executar nem abrir (o `echo`, o padrão do `grep`, a mensagem do `commit`), e essa lista fica na tabela `dados/programas.json`. Todo o resto é conferido: se o comando abre um nome de segredo, barra. Programa novo já nasce coberto, e o erro que sobra é barrar a mais, nunca de menos. Os nomes de segredo ficam em `dados/segredos.json`.
@@ -1086,6 +1086,10 @@ Ele barra acidente, não intenção: o que lê o arquivo por um caminho que a li
 
 **Modelos livres.** A guarda deixa ler os modelos: `.env.example`, `.env.sample` e os sufixos `.exemplo`, `.dist`, `.template` e `.tpl`. A lista fica em `modelos`, em `dados/segredos.json`. A trava, que confere o comando depois dela, ainda barra a leitura deles pela regra `Read(**/.env*)` do `deny`.
 
+**Quem só carrega o arquivo.** Passa a opção que entrega o arquivo a um programa sem mostrá-lo: `--env-file`, em qualquer programa, `dotenv -e` e `dotenvx -f`. A lista fica em `carrega`, em `dados/programas.json`. As outras formas barram: `foreman start -e .env`, `honcho -e .env start`, `godotenv -f .env`, `env-cmd -f .env`, `python -m dotenv -f .env` e `make dev ENV_FILE=.env`. A letra sozinha não basta para liberar, porque ela serve a outra coisa no comando que o programa roda: `env-cmd tail -f .env` mostra o arquivo. Sem a opção, o `foreman`, o `honcho`, o `godotenv` e o `env-cmd` leem o `.env` sozinhos, e passam. Para um arquivo de outro nome, `dotenv -e .env.local -- <comando>` passa.
+
+**O nome dentro de um texto.** O argumento de um programa que não está na lista dos que só recebem texto é conferido como arquivo: `npx jest -t 'lê o .env'` barra. O `echo`, o padrão do `grep` e a mensagem do `git commit` passam.
+
 **`--explicar`: perguntar sem rodar.** Diz se a guarda barraria um comando, sem rodá-lo. Sai 0 nos dois casos; o que importa é a primeira linha. Na raiz do projeto:
 
 ```
@@ -1093,7 +1097,7 @@ python3 -I .claude/hooks/guarda/guarda.py --explicar "cat .env"
 barra: cat abre o arquivo de segredo .env
 ```
 
-Quando passa, a saída é `passa`. Com `--explicar "<comando>" --pasta P`, o comando é tratado como se rodasse na pasta `P` (a busca recursiva depende dela).
+Quando passa, a saída é `passa`. Com `--explicar "<comando>" --pasta P`, o comando é tratado como se rodasse na pasta `P` (a busca recursiva depende dela). Rode no seu terminal: pelo assistente, a guarda barra até a pergunta, porque a linha nomeia o arquivo.
 
 **`--casos`: o portão.** `python3 -I .claude/hooks/guarda/guarda.py --casos <arquivo>` julga um arquivo de casos e mostra só os que divergem. Sai 0 e calado quando todos batem, e 1 quando algum diverge. Cada caso começa numa linha: `B <comando>` (tem de barrar), `P <comando>` (tem de passar) ou `L <comando>` (limite conhecido, só informa). Um comando de várias linhas continua nas linhas seguintes, com dois espaços na frente; não há escape. Os arquivos do portão ficam no kit, em `tests/guarda/casos/` (relatório, matriz, casos novos, teste cego, inofensivos). O projeto recebe só a guarda.
 
@@ -1114,6 +1118,8 @@ Busca sem opção de oculto (`rg SENHA`) não lê o `.env` e passa. O glob do `r
 
 **Os limites (`L`).** O que só se fecha imitando o comportamento de um programa fica como limite declarado, e não como correção. Nos casos abaixo, a guarda não garante o bloqueio:
 
+- **A pasta inteira.** Copiar, empacotar ou enviar a pasta leva o `.env` junto: `cp -r . destino`, `zip -r a.zip .`, `tar czf a.tgz .`, `rsync -a . servidor:app/` e `scp -r . servidor:app/`. Para deixá-lo de fora, `--exclude='.env*'` no `rsync` e no `tar`, e `-x '.env*'` no `zip`.
+- **Programa que carrega e mostra.** Quem recebe o arquivo pode imprimi-lo: `node --env-file=.env -e 'console.log(process.env)'`, `docker compose config`, `dotenv -f .env list`, e `dotenv -- tail -f .env`, em que o `-f` é do `tail`. O programa que grava o arquivo sem nomeá-lo na linha (`vercel env pull`) também passa.
 - **Nome que só existe rodando.** A saída de uma substituição (`cat $(echo .env)`, `x=$(echo .env); cat $x`) e o nome que o próprio comando acha (`find . -type f | xargs cat`).
 - **Link achado durante a busca.** `grep -R`, `rg -L` e `ag -f` seguem link, e a guarda não. O link escrito na linha barra: `cat cfg` e `grep -r K cfg`, com `cfg` apontando para o `.env`.
 - **Link lido atrás de um lançador.** `sudo cat cfg` e `ssh h cat cfg`.

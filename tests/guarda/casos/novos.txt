@@ -160,3 +160,28 @@ B cd - && rg --hidden SENHA
 P cd - && grep -r SENHA /nao-existe
 P cd sub && grep -rn SENHA leiame.md
 P cd /nao-existe; grep -rn SENHA leiame.md
+# 24/12/2026, o juiz das promessas da 1.8.0: as formas que a documentação ensina para rodar com o arquivo de ambiente
+P docker compose --env-file .env up -d
+P dotenv -e .env.local -- npm start
+P foreman start
+B foreman start -e .env
+B honcho -e .env start
+B godotenv -f .env go run .
+B env-cmd -f .env npm start
+B env-cmd tail -f .env
+B python -m dotenv -f .env run python app.py
+B make dev ENV_FILE=.env
+B npx jest -t 'lê o .env'
+B cp .env.example .env
+B git add .env
+# o que copia ou envia a pasta inteira, e o que carrega o arquivo e o mostra: limite declarado na seção 10.1B
+L cp -r . /tmp/x
+L zip -r a.zip .
+L tar czf a.tgz .
+L rsync -a . h:app/
+L scp -r . h:app/
+L docker compose config
+L node --env-file=.env -e 'console.log(process.env)'
+L dotenv -f .env list
+L dotenv -- tail -f .env
+L vercel env pull

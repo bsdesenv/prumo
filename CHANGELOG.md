@@ -6,7 +6,9 @@ usuário, na abertura da sessão, quando sai tag mais nova.
 
 ## Não lançado
 
-- **O `.env` não sai pelo Bash: a guarda de segredo barra o que a trava deixava passar.** Antes, a trava conferia a leitura do segredo por uma lista de programas que leem arquivo, e o relatório de uma instalação da 1.6.2 achou 8 dos 13 casos furados, nos dois runtimes. Agora a trava chama a guarda (`.claude/hooks/guarda/`) antes de qualquer outra checagem do Bash, e a guarda barra a leitura, a escrita e o envio de arquivo de segredo (`.env`, `*.env`, `.envrc` e `.env.` com qualquer sufixo). Criar ou mudar o `.env` pelo assistente também barra, até a partir do exemplo (`cp .env.example .env`): esse passo é da pessoa, no terminal dela. Rodar o projeto com o arquivo segue passando (`docker compose --env-file .env`, `node --env-file=.env`). Os modelos (`.env.example`, `.env.sample`, `.exemplo`, `.dist`, `.template`, `.tpl`) a guarda deixa ler, mas a regra `Read(**/.env*)` do `settings.json` continua barrando a leitura deles, como na 1.7.0. (plano 161226-2-guarda-f1-segredo)
+- **O comando que nomeia o `.env` barra: a guarda de segredo pega o que a trava deixava passar.** Antes, a trava conferia a leitura do segredo por uma lista de programas que leem arquivo, e o relatório de uma instalação da 1.6.2 achou 8 dos 13 casos furados, nos dois runtimes. Agora a trava chama a guarda (`.claude/hooks/guarda/`) antes de qualquer outra checagem do Bash, e a guarda barra o comando que nomeia um arquivo de segredo (`.env`, `*.env`, `.envrc` e `.env.` com qualquer sufixo) para ler, criar, mudar, apagar ou enviar. Ver se ele existe passa (`ls`, `[ -f .env ]`). Os modelos (`.env.example`, `.env.sample`, `.exemplo`, `.dist`, `.template`, `.tpl`) a guarda deixa ler, mas a regra `Read(**/.env*)` do `settings.json` continua barrando a leitura deles, como na 1.7.0. (plano 161226-2-guarda-f1-segredo)
+
+- **O que muda no dia a dia com a guarda.** Preparar o `.env` vira passo da pessoa, no terminal dela: `cp .env.example .env`, `touch .env`, `rm .env` e `git add .env`, que passavam, barram. Para rodar o projeto com o arquivo, passam a opção `--env-file .env`, no programa que a tem, e `dotenv -e .env -- <comando>`, e passa o programa que lê o `.env` sozinho (`foreman start`, `docker compose up`). As outras formas de nomeá-lo barram: `foreman start -e .env`, `godotenv -f .env`, `env-cmd -f .env`, `make dev ENV_FILE=.env`. O nome dentro de um texto entre aspas também barra, quando o programa não é dos que só recebem texto: `npx jest -t 'lê o .env'` barra, e o `echo` e a mensagem do `git commit` passam. (plano 161226-2-guarda-f1-segredo)
 
 - **Sem a pasta da guarda, a trava barra todo Bash.** Quem perde a pasta `.claude/hooks/guarda/` fica sem Bash até restaurá-la, inclusive para o `atualizar`. O reparo é no terminal, fora do agente: `npx @bsdesenv/prumo atualizar --aplicar` traz a pasta que falta, ou `npx @bsdesenv/prumo instalar` reinstala.
 
@@ -16,9 +18,9 @@ usuário, na abertura da sessão, quando sai tag mais nova.
 
 - **No OpenCode, a trava confere a pasta em que o comando roda.** O comando que vem com uma pasta de trabalho própria (`workdir`) era julgado como se rodasse na pasta da sessão, e lia um arquivo protegido sem barrar. Agora a trava recebe a pasta do comando. (plano 161226-2-guarda-f1-segredo)
 
-- **Dá para perguntar à guarda antes de rodar.** `guarda.py --explicar "<comando>"` diz se o comando barra, com o motivo, sem rodá-lo. `guarda.py --casos <arquivo>` julga um arquivo de casos e mostra só os que divergem.
+- **Dá para perguntar à guarda antes de rodar.** `guarda.py --explicar "<comando>"` diz se o comando barra, com o motivo, sem rodá-lo. `guarda.py --casos <arquivo>` julga um arquivo de casos e mostra só os que divergem. Rode no seu terminal: pelo assistente, a guarda barra até a pergunta, porque a linha nomeia o arquivo.
 
-- **Limites escritos, sem remendo.** Onde só se fecha imitando um programa (uma substituição `$(...)`, o link que a busca segue, um link lido por `sudo`), a guarda declara o limite na documentação (seção 10.1B) e não tenta adivinhar.
+- **Limites escritos, sem remendo.** Onde só se fecha imitando um programa (uma substituição `$(...)`, o link que a busca segue, um link lido por `sudo`), a guarda declara o limite na documentação (seção 10.1B) e não tenta adivinhar. Dois limites pesam mais: copiar ou enviar a pasta inteira (`scp -r .`, `rsync -a .`, `zip -r a.zip .`) leva o `.env` junto, e o programa que carrega o arquivo pode mostrá-lo (`docker compose config`). Os dois já passavam na 1.7.0.
 
 - **Os dois testes da trava rodam em partes, ao mesmo tempo.** O `safety-net.test.sh` e o `safety-net.test.mjs` julgam os mesmos casos e, numa máquina de vários núcleos, levam menos tempo. Parte que morre ou caso que fica sem julgamento reprova. Quem roda a bateria no próprio projeto espera menos. (plano 221226-2-a-espera-sem-regravar)
 
@@ -26,7 +28,7 @@ usuário, na abertura da sessão, quando sai tag mais nova.
 
 - **O medidor recomenda o prazo do cache por tipo de agente.** Antes, uma linha só somava todos os subagentes e escondia quem passa a fase esperando. Agora sai uma linha por tipo com 100 turnos ou mais, e ela diz quanto da gravação já está em 1 hora. (plano 221226-2-a-espera-sem-regravar)
 
-- **O pacote ficou bem menor: de 5,0 MB para 1,4 MB.** Ele levava o texto de toda versão antiga de toda peça, e nove
+- **O pacote ficou bem menor: de 5,2 MB para 1,4 MB.** Ele levava o texto de toda versão antiga de toda peça, e nove
   décimos desse texto ninguém lia. Agora leva só o dos modelos que o `remover` compara e o do `pre-commit`, que a
   atualização usa para guardar as listas do projeto. Das outras peças vai a impressão digital de cada versão, e a cópia
   antiga continua reconhecida. (plano 241226-o-pacote-so-com-o-que-se-le)
