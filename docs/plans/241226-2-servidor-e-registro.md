@@ -195,7 +195,7 @@ justificativa: as quatro tarefas escrevem no CHANGELOG e na documentação, e a 
 - executor: mecanico
 - decidir: -
 
-### T-3002 — A trava para de guardar comandos [pendente]
+### T-3002 — A trava para de guardar comandos [concluida]
 - refs: AC-3003, AC-3005
 - depende: T-3001
 - escreve: CHANGELOG.md, docs/DOCUMENTACAO.md, manutencao/agentes/condutor.md, manutencao/agentes/etapa.md, manutencao/agentes/levantamento.md, manutencao/agentes/mecanico.md, manutencao/agentes/pleno.md, manutencao/gerar-demonstracoes.py, maquina.json, pecas/claude/agents/condutor.md, pecas/claude/agents/etapa.md, pecas/claude/agents/levantamento.md, pecas/claude/agents/mecanico.md, pecas/claude/agents/pleno.md, pecas/opencode/agents/condutor.md, pecas/opencode/agents/etapa.md, pecas/opencode/agents/mecanico.md, pecas/opencode/agents/pleno.md, pecas/spec/templates/operacao-barata.md, pecas/claude/hooks/safety-net.sh, pecas/claude/hooks/safety-net.test.sh, pecas/hooks/versionamento.test.sh, pecas/opencode/plugins/safety-net.test.mjs, tests/instalar-pendencias.test.py, tests/registro-da-trava.test.py
@@ -246,6 +246,7 @@ Reverter os quatro commits, do último para o primeiro. As regras que o `atualiz
 - Emenda da sessão, em 24/12/2026: o `tests/instalar-equipe.test.py` e o `tests/instalar-abrir.test.py` copiam a pasta viva do kit, e o teste da trava cria e apaga `pecas/.safety-net-*` ao mesmo tempo. A cópia passa a pular essas pastas, num commit próprio, junto da etapa 2.
 - Erro da sessão: o plano foi aprovado no `b85cb4a` com o `tests/codificacao.test.py` vermelho, por quatro `open()` sem `encoding` no `provas/assistentes.py`. O portão tinha rodado só no `344a01e`, antes do plano. O `ff88a49` corrige.
 - T-3001: no OpenCode, o plugin do kit pergunta antes de gravar os três arquivos, sem trocar a regra da pessoa, e barra o mover por cima e o nome com outra maiúscula. O plugin é o do ensaio, sem uma linha mudada. Os catorze casos novos passam, e cada um reprova em pelo menos uma das nove regras desfeitas numa cópia. A emenda da cópia foi no `efafa92`: com uma pasta de prova ilegível em `pecas/`, a cópia dos dois testes falha antes e passa depois. O portão fecha em `testar: 161 harnesses verdes`, na primeira rodada, e o `assistentes.py` dá os 13 casos certos, nos dois assistentes.
+- T-3002: a trava não grava mais comando nenhum, e o `atualizar` avisa do registro antigo até ele ser apagado. No `safety-net.sh` só saíram linhas, 39, e nenhuma entrou; com a gravação saiu a leitura do comando que, no ramo da guarda, só servia a ela. A tabela da trava dá os mesmos 1069 casos, e a do OpenCode, os mesmos 694. Com a trava antiga numa cópia, os três casos da senha e seis da tabela reprovam; sem a entrada no `maquina.json`, reprova o do aviso. O portão fecha em `testar: 162 harnesses verdes`, na primeira rodada.
 
 ## Conferência
 

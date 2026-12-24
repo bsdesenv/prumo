@@ -26,8 +26,6 @@ RAIZ="$(cd "$DIR/../.." && pwd)"
 [ -f "$HOOK" ]     || { echo "nao achei $HOOK" >&2; exit 1; }
 [ -f "$FIXTURES" ] || { echo "nao achei $FIXTURES" >&2; exit 1; }
 
-# Log descartavel: sem isto cada rodada joga uma centena de linhas no log real.
-LOG_TMP="$(mktemp)"
 # Raiz das copias do kit dos casos de copia (D2): fica fora da raiz real, e a limpeza e do trap.
 KIT_TMP="$(mktemp -d)"
 # HOME descartavel da tabela de fixtures, com um .gitconfig global que liga core.hooksPath .githooks:
@@ -62,7 +60,7 @@ REPO="$(mktemp -d "$RAIZ/.safety-net-repo.XXXXXX")"
 # As partes (no fim do arquivo) saem com a rodada: cada uma termina o caso em curso antes de as pastas sumirem.
 # O set +e: o kill de parte que ja terminou falha, e nao pode cortar a limpeza.
 FILHOS=""
-trap 'set +e; [ -z "$FILHOS" ] || { kill $FILHOS 2>/dev/null; wait; }; rm -f "$LOG_TMP"; rm -rf "$ARVORE" "$DENTRO" "$REPO" "$KIT_TMP"' EXIT
+trap 'set +e; [ -z "$FILHOS" ] || { kill $FILHOS 2>/dev/null; wait; }; rm -rf "$ARVORE" "$DENTRO" "$REPO" "$KIT_TMP"' EXIT
 # Interrompida (Ctrl+C, kill), a rodada sai pelo trap acima e leva as fixtures junto.
 trap 'exit 130' INT
 trap 'exit 143' TERM
@@ -144,7 +142,7 @@ else:
     print(json.dumps({"tool_name": nome, "tool_input": entrada}))
 ')"
 
-    printf '%s' "$entrada" | HOME="$HOME_GANCHOS" SAFETY_NET_LOG="$LOG_TMP" bash "$HOOK" >/dev/null 2>&1
+    printf '%s' "$entrada" | HOME="$HOME_GANCHOS" bash "$HOOK" >/dev/null 2>&1
     codigo_real=$?
 
     if [ "$codigo_real" -eq "$codigo_esperado" ]; then
@@ -192,7 +190,7 @@ conf_registra() {  # <0 se passou, 1 se nao> <rotulo da falha>
 conf_roda() {  # <comando>: deixa a saida em CONF_COD e a mensagem em CONF_MSG
     entrada="$(COMANDO="$1" python3 -c 'import json, os
 print(json.dumps({"tool_name": "Bash", "tool_input": {"command": os.environ["COMANDO"]}}))')"
-    CONF_MSG="$(printf '%s' "$entrada" | SAFETY_NET_LOG="$LOG_TMP" env $CONF_ENV bash "$CONF_DIR/safety-net.sh" 2>&1 >/dev/null)"
+    CONF_MSG="$(printf '%s' "$entrada" | env $CONF_ENV bash "$CONF_DIR/safety-net.sh" 2>&1 >/dev/null)"
     CONF_COD=$?
 }
 conf_caso() {
@@ -361,7 +359,7 @@ rmdir "$CONF"
 # so diz que ela nao e arquivo comum. Teto de 5 s por chamada, no python3: o timeout do coreutils nao existe
 # no macOS. Uma linha por conferencia (OK ou FALHA); o que nao sai conta como falha.
 rm -f "$CONF"; mkfifo "$CONF"
-fifo_saida="$(CONF="$CONF" HOOK="$CONF_DIR/safety-net.sh" SAFETY_NET_LOG="$LOG_TMP" PYTHONIOENCODING=utf-8 python3 -c '
+fifo_saida="$(CONF="$CONF" HOOK="$CONF_DIR/safety-net.sh" PYTHONIOENCODING=utf-8 python3 -c '
 import json, os, signal, subprocess
 conf = os.environ["CONF"]
 hook = os.environ["HOOK"]
@@ -407,7 +405,7 @@ fi
 # Mesmo contrato da FIFO, para a conf que e link simbolico para /dev/zero: o cat dela nao acaba, e sem o [ -f ]
 # o hook penduraria. Teto de 5 s por chamada, no python3, uma linha por conferencia (OK ou FALHA).
 rm -f "$CONF"; ln -s /dev/zero "$CONF"
-link_saida="$(CONF="$CONF" HOOK="$CONF_DIR/safety-net.sh" SAFETY_NET_LOG="$LOG_TMP" PYTHONIOENCODING=utf-8 python3 -c '
+link_saida="$(CONF="$CONF" HOOK="$CONF_DIR/safety-net.sh" PYTHONIOENCODING=utf-8 python3 -c '
 import json, os, signal, subprocess
 conf = os.environ["CONF"]
 hook = os.environ["HOOK"]
@@ -465,7 +463,7 @@ fi
 for ponto in '^trap falha_da_trava EXIT$' '^ler_conf$'; do
     printf 'BANCO_NASCE_DE_MIGRATION=1\n' > "$CONF"
     awk -v p="$ponto" '{ print } $0 ~ p && !f { print "X=$NAO_DEFINIDA_NA_MUTACAO"; f = 1 }' "$HOOK" > "$CONF_DIR/safety-net.sh"
-    msg="$(printf '%s' '{"tool_name":"Bash","tool_input":{"command":"ls"}}' | SAFETY_NET_LOG="$LOG_TMP" bash "$CONF_DIR/safety-net.sh" 2>&1 >/dev/null)"
+    msg="$(printf '%s' '{"tool_name":"Bash","tool_input":{"command":"ls"}}' | bash "$CONF_DIR/safety-net.sh" 2>&1 >/dev/null)"
     codigo_real=$?
     case "$msg" in *"a trava falhou (saída 1)"*) cita=1 ;; *) cita=0 ;; esac
     if grep -q NAO_DEFINIDA_NA_MUTACAO "$CONF_DIR/safety-net.sh" && [ "$codigo_real" -eq 2 ] && [ "$cita" -eq 1 ]; then
@@ -497,12 +495,12 @@ demais_blocos() {
 BASH_BIN="$(command -v bash)"
 ERR_TMP="$(mktemp "$TMP_PARTE/XXXXXX")"
 SEM_PY="$(mktemp -d "$TMP_PARTE/XXXXXX")"
-for f in cat dirname wc tail mv date; do
+for f in cat dirname; do
     alvo="$(command -v "$f")" && ln -s "$alvo" "$SEM_PY/$f"
 done
 barra_caso() {
     rotulo="$1"; entrada="$2"; caminho="$3"; motivo="$4"
-    printf '%s' "$entrada" | PATH="$caminho" SAFETY_NET_LOG="$LOG_TMP" "$BASH_BIN" "$HOOK" >/dev/null 2>"$ERR_TMP"
+    printf '%s' "$entrada" | PATH="$caminho" "$BASH_BIN" "$HOOK" >/dev/null 2>"$ERR_TMP"
     codigo_real=$?
     if [ "$codigo_real" -eq 2 ] && grep -q "$motivo" "$ERR_TMP"; then
         PASSOU=$((PASSOU + 1))
@@ -515,18 +513,19 @@ barra_caso() {
 BASH_VALIDO='{"tool_name": "Bash", "tool_input": {"command": "ls"}}'
 barra_caso "Bash sem python3 no PATH" "$BASH_VALIDO" "$SEM_PY" "falta o python3"
 barra_caso "Read sem python3 no PATH" '{"tool_name": "Read", "tool_input": {"file_path": "README.md"}}' "$SEM_PY" "falta o python3"
-# Primeiro bloqueio do projeto, sem log ainda: o motivo comeca pela trava, nao por erro de
-# redirecionamento. A sessao real de 19/11/2026 mostrou o "safety-net.log: No such file" no topo.
-LOG_NOVO="$(mktemp -d "$TMP_PARTE/XXXXXX")"
-printf '%s' "$BASH_VALIDO" | PATH="$SEM_PY" SAFETY_NET_LOG="$LOG_NOVO/safety-net.log" "$BASH_BIN" "$HOOK" >/dev/null 2>"$ERR_TMP"
-if [ "$(head -n 1 "$ERR_TMP")" = "safety-net: comando bloqueado" ] && [ -s "$LOG_NOVO/safety-net.log" ]; then
+# Primeiro bloqueio do projeto: o motivo comeca pela trava, nao por erro de redirecionamento, e a trava nao
+# grava nada. A pasta da copia tem so o safety-net.sh; o caso sem python3 barra antes da guarda.
+PRIMEIRO="$(mktemp -d "$TMP_PARTE/XXXXXX")"
+cp "$HOOK" "$PRIMEIRO/safety-net.sh"
+printf '%s' "$BASH_VALIDO" | PATH="$SEM_PY" "$BASH_BIN" "$PRIMEIRO/safety-net.sh" >/dev/null 2>"$ERR_TMP"
+if [ "$(head -n 1 "$ERR_TMP")" = "safety-net: comando bloqueado" ] && [ "$(ls -A "$PRIMEIRO")" = "safety-net.sh" ]; then
     PASSOU=$((PASSOU + 1))
 else
     FALHOU=$((FALHOU + 1))
-    FALHAS="$FALHAS$(printf '  primeiro bloqueio sem log: o stderr comeca por "%s"\n' "$(head -n 1 "$ERR_TMP")")
+    FALHAS="$FALHAS$(printf '  primeiro bloqueio: o stderr comeca por "%s", e a pasta tem: %s\n' "$(head -n 1 "$ERR_TMP")" "$(ls -A "$PRIMEIRO" | tr '\n' ' ')")
 "
 fi
-rm -rf "$LOG_NOVO"
+rm -rf "$PRIMEIRO"
 barra_caso "entrada que nao e JSON" '{' "$PATH" "não é um JSON com tool_name"
 barra_caso "entrada vazia" '' "$PATH" "não é um JSON com tool_name"
 barra_caso "entrada que nao e objeto" '[1]' "$PATH" "não é um JSON com tool_name"
@@ -599,7 +598,7 @@ f, alvo = os.environ["FERRAMENTA"], os.environ["ALVO"]
 dados = {"command": alvo} if f == "Bash" else {"file_path": alvo}
 print(json.dumps({"tool_name": f, "cwd": os.environ["CWD"], "tool_input": dados}))
 ')"
-    motivo="$(printf '%s' "$entrada" | SAFETY_NET_LOG="$LOG_TMP" bash "$1/${DIR#"$RAIZ"/}/safety-net.sh" 2>&1 >/dev/null)"
+    motivo="$(printf '%s' "$entrada" | bash "$1/${DIR#"$RAIZ"/}/safety-net.sh" 2>&1 >/dev/null)"
     codigo_real=$?
     onde=direto
     case "$1" in "$LINK_DIR"/*) onde="pelo link" ;; esac
@@ -672,7 +671,7 @@ f, alvo = os.environ["FERRAMENTA"], os.environ["ALVO"]
 dados = {"command": alvo} if f == "Bash" else {"file_path": alvo}
 print(json.dumps({"tool_name": f, "cwd": os.environ["CWD"], "tool_input": dados}))
 ')"
-    motivo="$(printf '%s' "$entrada" | SAFETY_NET_LOG="$LOG_TMP" bash "$SEMLISTA/$HOOK_REL/safety-net.sh" 2>&1 >/dev/null)"
+    motivo="$(printf '%s' "$entrada" | bash "$SEMLISTA/$HOOK_REL/safety-net.sh" 2>&1 >/dev/null)"
     codigo_real=$?
     if [ "$codigo_real" -eq 2 ] && printf '%s' "$motivo" | grep -q 'ilegível' \
             && printf '%s' "$motivo" | grep -qF 'npx @bsdesenv/prumo instalar'; then
@@ -744,7 +743,7 @@ else:
     nome, dados = f, {"file_path": alvo, "content": "x"}
 print(json.dumps({"tool_name": nome, "cwd": os.environ["CWD"], "tool_input": dados}))
 ')"
-    motivo="$(printf '%s' "$entrada" | HOME="$KH" SAFETY_NET_LOG="$LOG_TMP" bash "$HOOK_COPIA" 2>&1 >/dev/null)"
+    motivo="$(printf '%s' "$entrada" | HOME="$KH" bash "$HOOK_COPIA" 2>&1 >/dev/null)"
     codigo_real=$?
     if [ "$esperado" = BLOQUEIA ]; then
         if [ "$codigo_real" -eq 2 ] && printf '%s\n' "$motivo" | grep '^Motivo: ' | grep -qF -- "$motivo_esp"; then
@@ -911,7 +910,7 @@ kit_caso PASSA - "$NK" Patch "$KH/.config/git/config"
 # git, e ali o bloqueio tem de vir com o motivo da regra, nao com a mensagem de sintaxe do shell.
 # ============================================
 guarda_sh() {  # <rotulo> <esperado: BLOQUEIA|PASSA> <JSON do pedido> <trecho do motivo, ou - >
-    saida_sh="$(printf '%s' "$3" | HOME="$HOME_GANCHOS" SAFETY_NET_LOG="$LOG_TMP" sh "$HOOK" 2>&1 >/dev/null)"
+    saida_sh="$(printf '%s' "$3" | HOME="$HOME_GANCHOS" sh "$HOOK" 2>&1 >/dev/null)"
     codigo_sh=$?
     esperado_sh=0; [ "$2" = BLOQUEIA ] && esperado_sh=2
     ok_sh=1
@@ -943,7 +942,7 @@ guarda_sh "git inofensivo" PASSA '{"tool_name":"Bash","tool_input":{"command":"g
 # T-2406: a trava chama a guarda do segredo antes das checagens do Bash. Guarda que sai com outro codigo,
 # ou que nao importa, faz a trava sair 2; guarda/ ausente, tambem; a ferramenta que nao e Bash nao a chama;
 # e o cat do .env dentro do docker exec, que a trava de hoje deixava passar, barra com a mensagem da guarda.
-# As copias rodam a trava com a guarda trocada, numa pasta descartavel do KIT_TMP.
+# As copias rodam a trava com a guarda trocada, numa pasta descartavel do KIT_TMP, e a pasta dos hooks tem de sair igual de cada caso.
 # ============================================
 GT="$KIT_TMP/guarda-trocada"
 for x in saida importa ausente; do
@@ -953,52 +952,56 @@ for x in saida importa ausente; do
 done
 mkdir "$GT/saida/hooks/guarda" && printf 'import sys\nsys.exit(1)\n' > "$GT/saida/hooks/guarda/guarda.py"
 mkdir "$GT/importa/hooks/guarda" && printf 'import modulo_que_nao_existe\n' > "$GT/importa/hooks/guarda/guarda.py"
-LOG_G="$KIT_TMP/log-guarda.txt"
+# A copia inteira (hooks/ com a guarda/, e o settings.json ao lado) roda os casos que antes liam a pasta viva:
+# la ha um registro antigo do dono e outras sessoes rodam nela.
+mkdir -p "$GT/inteira/hooks"
+cp "$DIR/safety-net.sh" "$GT/inteira/hooks/"
+cp -R "$DIR/guarda" "$GT/inteira/hooks/"
+cp "$DIR/../settings.json" "$GT/inteira/"
 json_bash() {  # <comando>: o JSON de uma chamada do Bash, com o comando escapado
     COMANDO="$1" python3 -c 'import json, os
 print(json.dumps({"tool_name": "Bash", "tool_input": {"command": os.environ["COMANDO"]}}))'
 }
-trava_guarda() {  # <rotulo> <pasta dos hooks> <BLOQUEIA|PASSA> <JSON do pedido> <trecho da saida, ou -> <motivo no log, ou -> <comando no log, ou ->
-    rm -f "$LOG_G"
-    saida_tg="$(printf '%s' "$4" | HOME="$HOME_GANCHOS" SAFETY_NET_LOG="$LOG_G" bash "$2/safety-net.sh" 2>&1 >/dev/null)"
+lista_hooks_tg() {  # <pasta dos hooks>: cada arquivo com o tamanho, para ver se o hook gravou ou mudou algo
+    find "$1" -type f -exec wc -c {} + 2>/dev/null | sort
+}
+trava_guarda() {  # <rotulo> <pasta dos hooks> <BLOQUEIA|PASSA> <JSON do pedido> [trecho da tela...]
+    antes_tg="$(lista_hooks_tg "$2")"
+    saida_tg="$(printf '%s' "$4" | HOME="$HOME_GANCHOS" bash "$2/safety-net.sh" 2>&1 >/dev/null)"
     codigo_tg=$?
     esperado_tg=0; [ "$3" = BLOQUEIA ] && esperado_tg=2
     ok_tg=1
     [ "$codigo_tg" -eq "$esperado_tg" ] || ok_tg=0
-    if [ "$5" != "-" ]; then case "$saida_tg" in *"$5"*) ;; *) ok_tg=0 ;; esac; fi
-    # O log: o barramento vai a uma linha no formato do block (BLOQUEADO: REASON=<motivo> CMD=<comando>), e o que passa nao escreve.
-    if [ "$6" = "-" ]; then
-        [ ! -s "$LOG_G" ] || ok_tg=0
-    else
-        grep -qE '^\[[^]]+\] BLOQUEADO: REASON=' "$LOG_G" 2>/dev/null || ok_tg=0
-        grep -qF -- "REASON=$6" "$LOG_G" 2>/dev/null || ok_tg=0
-        grep -qF -- "CMD=$7" "$LOG_G" 2>/dev/null || ok_tg=0
-    fi
+    for trecho_tg in "${@:5}"; do case "$saida_tg" in *"$trecho_tg"*) ;; *) ok_tg=0 ;; esac; done
+    # A pasta dos hooks nao muda em caso nenhum: a trava nao grava registro, e o que passa nao escreve nada.
+    depois_tg="$(lista_hooks_tg "$2")"
+    [ "$antes_tg" = "$depois_tg" ] || ok_tg=0
     if [ "$ok_tg" -eq 1 ]; then
         PASSOU=$((PASSOU + 1))
     else
         FALHOU=$((FALHOU + 1))
-        FALHAS="$FALHAS$(printf '  trava com guarda: %s: esperado %s, veio saida %s: %s | log: %s\n' "$1" "$3" "$codigo_tg" "$saida_tg" "$(cat "$LOG_G" 2>/dev/null)")
+        FALHAS="$FALHAS$(printf '  trava com guarda: %s: esperado %s, veio saida %s: %s | pasta dos hooks %s\n' "$1" "$3" "$codigo_tg" "$saida_tg" "$([ "$antes_tg" = "$depois_tg" ] && echo igual || echo mudou)")
 "
     fi
 }
 JSON_LS="$(json_bash ls)"
-trava_guarda "guarda sai com 1" "$GT/saida/hooks" BLOQUEIA "$JSON_LS" "a guarda falhou (saída 1)" "a guarda falhou (saída 1)" ls
-trava_guarda "guarda que nao importa modulo" "$GT/importa/hooks" BLOQUEIA "$JSON_LS" "a guarda falhou (saída 1)" "a guarda falhou (saída 1)" ls
-trava_guarda "guarda ausente" "$GT/ausente/hooks" BLOQUEIA "$JSON_LS" "a guarda não está" "a guarda não está em $GT/ausente/hooks/guarda/guarda.py" ls
-trava_guarda "Read nao chama a guarda (guarda que sai 1)" "$GT/saida/hooks" PASSA '{"tool_name":"Read","tool_input":{"file_path":"README.md"}}' - - -
-trava_guarda "guarda que passa nao escreve no log" "$DIR" PASSA "$JSON_LS" - - -
-trava_guarda "cat do .env no docker exec, que a trava de hoje passava" "$DIR" BLOQUEIA "$(json_bash 'docker exec -w /srv/app/backend php cat .env')" \
-    "cat abre o arquivo de segredo .env" "cat abre o arquivo de segredo .env" "docker exec -w /srv/app/backend php cat .env"
-# O heredoc de varias linhas nao cabe numa linha das fixtures: entra aqui, com a mensagem de varias linhas da guarda e o log.
+trava_guarda "guarda sai com 1" "$GT/saida/hooks" BLOQUEIA "$JSON_LS" "a guarda falhou (saída 1)"
+trava_guarda "guarda que nao importa modulo" "$GT/importa/hooks" BLOQUEIA "$JSON_LS" "a guarda falhou (saída 1)"
+trava_guarda "guarda ausente" "$GT/ausente/hooks" BLOQUEIA "$JSON_LS" "a guarda não está em $GT/ausente/hooks/guarda/guarda.py"
+trava_guarda "Read nao chama a guarda (guarda que sai 1)" "$GT/saida/hooks" PASSA '{"tool_name":"Read","tool_input":{"file_path":"README.md"}}'
+trava_guarda "guarda que passa nao grava nada" "$GT/inteira/hooks" PASSA "$JSON_LS"
+trava_guarda "cat do .env no docker exec, que a trava de hoje passava" "$GT/inteira/hooks" BLOQUEIA "$(json_bash 'docker exec -w /srv/app/backend php cat .env')" \
+    "Motivo: cat abre o arquivo de segredo .env" "Comando: docker exec -w /srv/app/backend php cat .env"
+# O heredoc de varias linhas nao cabe numa linha das fixtures: entra aqui, com a mensagem de varias linhas da guarda e a pasta dos hooks conferida.
 HEREDOC="$(printf "cd backend && cat > .env <<'F'\nA=1\nF")"
-trava_guarda "heredoc de varias linhas que escreve no .env" "$DIR" BLOQUEIA "$(json_bash "$HEREDOC")" \
-    "Se o texto só cita o comando, grave-o com o Write" "escreve no arquivo de segredo" "cd backend && cat > .env <<'F'"
+trava_guarda "heredoc de varias linhas que escreve no .env" "$GT/inteira/hooks" BLOQUEIA "$(json_bash "$HEREDOC")" \
+    "Motivo: escreve no arquivo de segredo" "Comando: cd backend && cat > .env <<'F'" \
+    "Se o texto só cita o comando, grave-o com o Write"
 
 # ============================================
 # T-2000: o comando de varias linhas e o & solto que encadeiam; o <( e o >( que tambem encadeiam; a palavra
 # que so comeca como comando seguro (psql, difftool) nao sai pela lista; a regra que falha barra; e o
-# comando inofensivo de 200 KB passa. Cada caso roda o hook de verdade, com o log descartavel: o JSON sai
+# comando inofensivo de 200 KB passa. Cada caso roda o hook de verdade: o JSON sai
 # da entrada e o hook nao executa o comando.
 # ============================================
 SAIDA_HOOK=""
@@ -1007,7 +1010,7 @@ hook_caso() {  # <BLOQUEIA|PASSA> <comando>
     codigo_esperado=0; [ "$esperado" = "BLOQUEIA" ] && codigo_esperado=2
     entrada="$(COMANDO="$comando" python3 -c 'import json, os
 print(json.dumps({"tool_name": "Bash", "tool_input": {"command": os.environ["COMANDO"]}}))')"
-    SAIDA_HOOK="$(printf '%s' "$entrada" | SAFETY_NET_LOG="$LOG_TMP" bash "$HOOK" 2>&1 >/dev/null)"
+    SAIDA_HOOK="$(printf '%s' "$entrada" | bash "$HOOK" 2>&1 >/dev/null)"
     codigo_real=$?
     if [ "$codigo_real" -eq "$codigo_esperado" ]; then
         PASSOU=$((PASSOU + 1))
@@ -1112,7 +1115,7 @@ hook_grep_falso 'factory' BLOQUEIA "php artisan tinker --execute 'App\Models\Meu
 # AC-2002: o comando inofensivo de 200 KB passa com o grep normal
 ENTRADA_GRANDE="$(python3 -c 'import json
 print(json.dumps({"tool_name": "Bash", "tool_input": {"command": "echo " + "x" * 200000}}))')"
-printf '%s' "$ENTRADA_GRANDE" | SAFETY_NET_LOG="$LOG_TMP" bash "$HOOK" >/dev/null 2>&1
+printf '%s' "$ENTRADA_GRANDE" | bash "$HOOK" >/dev/null 2>&1
 registra $? "comando inofensivo de 200 KB nao passou"
 
 # ============================================
@@ -1148,7 +1151,7 @@ neutra_caso() {
 import json, os
 print(json.dumps({"tool_name": "Bash", "cwd": os.environ["CWD"], "tool_input": {"command": os.environ["ALVO"]}}))
 ')"
-    motivo="$(printf '%s' "$entrada" | HOME="$KH" SAFETY_NET_LOG="$LOG_TMP" bash "$HOOK" 2>&1 >/dev/null)"
+    motivo="$(printf '%s' "$entrada" | HOME="$KH" bash "$HOOK" 2>&1 >/dev/null)"
     codigo_real=$?
     if [ "$esperado" = BLOQUEIA ]; then
         if [ "$codigo_real" -eq 2 ] && printf '%s\n' "$motivo" | grep '^Motivo: ' | grep -qF -- "$motivo_esp"; then
@@ -1264,9 +1267,9 @@ neutra_caso PASSA - "$KIT_TMP" 'git commit -m "feat: x (T-2100)"'
 # ============================================
 e25_ls="$(python3 -c 'import json; print(json.dumps({"tool_name": "Bash", "tool_input": {"command": "ls -la"}}))')"
 e25_rm="$(python3 -c 'import json; print(json.dumps({"tool_name": "Bash", "tool_input": {"command": "rm -rf /tmp/x"}}))')"
-printf '%s' "$e25_ls" | LC_ALL=C PYTHONUTF8=0 SAFETY_NET_LOG="$LOG_TMP" bash "$HOOK" >/dev/null 2>&1
+printf '%s' "$e25_ls" | LC_ALL=C PYTHONUTF8=0 bash "$HOOK" >/dev/null 2>&1
 e25_cod_ls=$?
-e25_motivo="$(printf '%s' "$e25_rm" | LC_ALL=C PYTHONUTF8=0 SAFETY_NET_LOG="$LOG_TMP" bash "$HOOK" 2>&1 >/dev/null)"
+e25_motivo="$(printf '%s' "$e25_rm" | LC_ALL=C PYTHONUTF8=0 bash "$HOOK" 2>&1 >/dev/null)"
 e25_cod_rm=$?
 e25_ok=1; [ "$e25_cod_ls" -eq 0 ] && e25_ok=0
 registra "$e25_ok" "locale C sem UTF-8: o ls -la devia sair 0, saiu $e25_cod_ls"
@@ -1331,7 +1334,7 @@ fi
 # \S+=\S*), o env com 40 A=1 antes de um comando que nao e o rm voltava atras 2^40 vezes, o hook estourava o
 # timeout e o comando passava. Aqui o caso tem de barrar em menos de 2 s; o teto de 10 s so poe fim a rodada.
 # ============================================
-if tempo_msg="$(HOOK="$HOOK" HOME="$HOME_GANCHOS" SAFETY_NET_LOG="$LOG_TMP" python3 -c '
+if tempo_msg="$(HOOK="$HOOK" HOME="$HOME_GANCHOS" python3 -c '
 import json, os, signal, subprocess, sys, time
 comando = "env " + "A=1 " * 40 + "ls; r" + "m -r" + "f x"
 pedido = json.dumps({"tool_name": "Bash", "tool_input": {"command": comando}})

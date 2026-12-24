@@ -253,7 +253,7 @@ if [ -f "$hooks/pre-commit" ]; then
   [ -f "$trava" ] || trava="$raiz/.claude/hooks/safety-net.sh"
   if [ -f "$trava" ]; then
     python3 -c 'import json, sys; print(json.dumps({"tool_name": "Bash", "tool_input": {"command": sys.argv[1]}}))' "$ensinado" |
-      (cd "$en" && SAFETY_NET_LOG="$tmp/safety-net.log" bash "$trava") >/dev/null 2>&1
+      (cd "$en" && bash "$trava") >/dev/null 2>&1
     conferir "pre-commit: a trava deixa passar o comando ensinado" 0 $?
   else
     echo "pulado: o comando ensinado contra a trava (nao ha safety-net.sh no kit nem em .claude/hooks/)"

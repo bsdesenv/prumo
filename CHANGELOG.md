@@ -16,6 +16,10 @@ usuário, na abertura da sessão, quando sai tag mais nova.
 
 - **No OpenCode, mover um arquivo por cima de um desses três, ou escrever o nome com outra maiúscula, é barrado.** Esses dois caminhos passavam sem a pergunta. A trava diz o motivo e o jeito certo: gravar com o `edit` ou o `write`, no nome certo, onde a pergunta aparece. (plano 241226-2-servidor-e-registro)
 
+- **A trava para de gravar os comandos que barra ou não reconhece.** Eles podiam trazer senha, e o `.claude/hooks/safety-net.log` guardava cada um inteiro. O motivo do bloqueio continua na tela, para o assistente e para você, e nenhuma proteção mudou: sai só o arquivo que ninguém lê. (plano 241226-2-servidor-e-registro)
+
+- **O registro antigo da trava: apague o arquivo.** Quem instalou antes encontra o `.claude/hooks/safety-net.log`, e o `atualizar` avisa, com o caminho e o que fazer, enquanto ele existir. É só apagá-lo; troque as senhas só se ele já foi ao git. (plano 241226-2-servidor-e-registro)
+
 ## v1.8.0 (24/12/2026)
 
 - **A guarda de segredo barra, no `.env`, o que a trava deixava passar.** Antes, a trava conferia a leitura do segredo por uma lista de programas que leem arquivo, e o relatório de uma instalação da 1.6.2 achou 8 dos 13 casos furados, nos dois runtimes. Agora a trava chama a guarda (`.claude/hooks/guarda/`) antes de qualquer outra checagem do Bash, e a guarda barra o comando que lê, cria, reescreve, apaga ou envia, pelo nome, um arquivo de segredo (`.env`, `*.env`, `.envrc` e `.env.` com qualquer sufixo). Ver se ele existe, mudar a permissão e tirá-lo do git passam (`ls`, `[ -f .env ]`, `chmod`, `git rm --cached`). Os modelos (`.env.example`, `.env.sample`, `.exemplo`, `.dist`, `.template`, `.tpl`) a guarda deixa ler, mas a regra `Read(**/.env*)` do `settings.json` continua barrando a leitura deles, como na 1.7.0. (plano 161226-2-guarda-f1-segredo)

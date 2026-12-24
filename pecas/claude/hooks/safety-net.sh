@@ -21,11 +21,6 @@ trap falha_da_trava EXIT
 # ============================================
 # CONFIGURACAO
 # ============================================
-# Override existe para o harness de teste apontar o log para um arquivo descartavel,
-# em vez de sujar o log real com centenas de linhas de fixture.
-LOG_FILE="${SAFETY_NET_LOG:-$(dirname "$0")/safety-net.log}"
-LOG_MAX_LINHAS=5000      # acima disto, rotaciona
-LOG_MANTER_LINHAS=2000   # quanto sobra depois da rotacao
 ALLOWED_EXIT_CODE=0
 BLOCKED_EXIT_CODE=2   # exit 2 = bloqueia a tool call no Claude Code (exit 1 so reporta erro e deixa passar)
 
@@ -101,29 +96,8 @@ fi
 INPUT="$(cat)"
 CMD="(não lido)"
 
-# Rotaciona antes de escrever: sem isto o log so cresce (chegou a 720KB em 07/08/2026).
-rotacionar_log() {
-    local linhas
-    # Sem log ainda, nada a rotacionar; e o "<" de arquivo que falta escreve o erro antes do motivo.
-    [ -f "$LOG_FILE" ] || return 0
-    linhas="$(wc -l < "$LOG_FILE" 2>/dev/null || echo 0)"
-    [ "$linhas" -le "$LOG_MAX_LINHAS" ] && return 0
-    tail -n "$LOG_MANTER_LINHAS" "$LOG_FILE" > "$LOG_FILE.tmp" 2>/dev/null \
-        && mv "$LOG_FILE.tmp" "$LOG_FILE" 2>/dev/null
-}
-
-log_action() {
-    local action="$1" reason="$2"
-    rotacionar_log
-    local agora
-    agora="$(date '+%Y-%m-%dT%H:%M:%S%z' 2>/dev/null)"
-    agora="${agora%??}:${agora#"${agora%??}"}"   # -0300 vira -03:00, como o date -Iseconds do GNU
-    printf '[%s] %s: REASON=%s CMD=%s\n' "$agora" "$action" "$reason" "$CMD" >> "$LOG_FILE" 2>/dev/null
-}
-
 block() {
     local reason="$1"
-    log_action "BLOQUEADO" "$reason"
     printf 'safety-net: comando bloqueado\nMotivo: %s\nComando: %s\nSe a ação é intencional, peça ao usuário para rodar manualmente.\n' "$reason" "$CMD" >&2
     case $CMD in *$'\n'*) printf '%s\n' 'Se o texto só cita o comando, grave-o com o Write (no commit, git commit -F <arquivo>).' >&2 ;; esac
     exit "$BLOCKED_EXIT_CODE"
@@ -162,15 +136,6 @@ if [ "$TOOL_NAME" = "Bash" ]; then
     fi
     if [ "$GUARDA_COD" -ne 0 ]; then
         printf '%s\n' "$GUARDA_MSG" >&2
-        case $GUARDA_MSG in
-            *$'\n'Motivo:\ *) GUARDA_MOTIVO="${GUARDA_MSG#*$'\n'Motivo: }"; GUARDA_MOTIVO="${GUARDA_MOTIVO%%$'\n'*}" ;;
-            *) GUARDA_MOTIVO="${GUARDA_MSG#safety-net: }"; GUARDA_MOTIVO="${GUARDA_MOTIVO%%$'\n'*}" ;;
-        esac
-        CMD="$(printf '%s' "$INPUT" | python3 -c '
-import json, sys
-print(json.load(sys.stdin).get("tool_input", {}).get("command", ""))
-' 2>/dev/null)" || CMD="(não lido)"
-        log_action "BLOQUEADO" "$GUARDA_MOTIVO"
         exit 2
     fi
 fi
@@ -1769,8 +1734,4 @@ if curl_entregue_ao_shell; then
     block "curl/wget entregue ao shell por substituição - executa código arbitrário baixado"
 fi
 
-# ============================================
-# 3. COMANDOS NAO RECONHECIDOS -> permitir com log
-# ============================================
-log_action "NAO_RECONHECIDO" "comando não classificado explicitamente"
 exit "$ALLOWED_EXIT_CODE"

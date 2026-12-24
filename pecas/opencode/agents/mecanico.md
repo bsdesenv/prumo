@@ -37,7 +37,7 @@ Não ler `produto.md`, `estado.md`, `glossario.md` nem a skill de inventário: t
 8. **Nada fora do critério.** O que parecer faltar vai a `RESTA`.
 9. **Teste existente muda o ambiente, nunca o que prova, salvo a afirmação que o AC da tarefa mudou.** O `escreve` é previsão. Quem executa muda também o arquivo de fora dele que o AC ou o teste pedir, e o diz no retorno. Não toca no arquivo de outra frente, no de tarefa que roda ao mesmo tempo, nem no de trava. AC, contrato e decisão do plano não mudam na execução. No teste, muda só a afirmação que o AC mudou: nada se apaga, pula nem afrouxa.
 10. **Orçamento:** seu teto é de 30 respostas, ou o que o prompt der na linha `Orçamento:`, o que for menor. O teto encerra o agente sem relatório, e o que ele fez some do retorno. Conte as respostas; ao chegar a 27 (90%), pare e entregue o que tem, no formato de `## Retorno`, com `STATUS: bloqueado` e `orçamento` na primeira linha de `RESTA`, seguido do que falta. Leituras e buscas independentes vão na mesma resposta.
-11. **Busca que passa:** `grep -rn` na raiz do projeto é barrado, porque o log da trava em `.claude/hooks/` cai na regra de ler `*.log`. Busque com `git grep -n`, ou com `grep -rn --exclude-dir=.claude`.
+11. **Busca que passa:** `grep -rn` na raiz do projeto é barrado quando alcança arquivo que a trava protege (segredo, `*.log`). Busque com `git grep -n`, ou com `grep -rn --exclude-dir=.claude`.
 
 ## Retorno
 

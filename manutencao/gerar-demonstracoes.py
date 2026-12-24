@@ -178,8 +178,7 @@ def trava(tmp):
     """O safety-net recebe o pedido de Bash da IA, como no PreToolUse, e barra antes do shell."""
     raiz = projeto(tmp)
     pedido = json.dumps({"tool_name": "Bash", "tool_input": {"command": "rm -rf src/relatorios"}})
-    saida = rodar(["sh", os.path.join(PECAS, "claude", "hooks", "safety-net.sh")], raiz, pedido,
-                  {"SAFETY_NET_LOG": os.path.join(tmp, "safety-net.log")})
+    saida = rodar(["sh", os.path.join(PECAS, "claude", "hooks", "safety-net.sh")], raiz, pedido)
     return "# a IA pede: rm -rf src/relatorios", saida
 
 

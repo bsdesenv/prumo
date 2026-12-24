@@ -27,10 +27,8 @@ try {
   // Sem git, o repositorio descartavel abaixo falha com a mensagem certa.
 }
 
-// O log do hook vai para um arquivo descartavel, como no harness de shell: o teste nao suja o log
-// real de bloqueios (nem cria um no kit).
+// Pasta temporaria dos registros dos stubs (a trava-frente e o safety-net do projeto), apagada ao sair.
 const LOG = mkdtempSync(join(tmpdir(), "safety-net-log."))
-process.env.SAFETY_NET_LOG = join(LOG, "safety-net.log")
 // O stub da trava-frente (abaixo) anota aqui cada chamada, com o JSON que recebeu.
 const REGISTRO = join(LOG, "trava-frente.jsonl")
 process.env.TRAVA_FRENTE_REGISTRO = REGISTRO
