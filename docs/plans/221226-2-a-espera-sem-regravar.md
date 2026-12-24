@@ -1,6 +1,6 @@
 # A espera mais curta: o teste da trava em partes, os de uma tarefa juntos e o prazo do cache por agente
 
-> 22/12/2026 · kit `prumo` · arquivo vivo · status: aprovado em 23/12/2026 · devs: 1 · depois: 221226
+> 22/12/2026 · kit `prumo` · arquivo vivo · status: concluído em 23/12/2026 (aprovado no mesmo dia) · devs: 1 · depois: 221226
 > Lema: máxima economia de tokens mantendo a qualidade. Nasce da pergunta do dono em 22/12/2026 (um `pleno` chama o Haiku no meio da tarefa?).
 > Linha de base: `sh testar.sh` verde no commit em que o plano for aprovado.
 > Atualizado em 23/12/2026 sobre o desenv `cceeed7`, que já tem a 1.7.0 publicada e a guarda de comandos. O código das três tarefas está pronto no ramo local `ensaio/221226-2`, um commit por tarefa: T-2804 em `5d7d956`, T-2803 em `55678e7` e T-2800 em `8206511`. Trazido ao desenv depois da aprovação (`## Execução`). O `guardado/221226-2-testes-rapidos` é a versão de 22/12, só para consulta.
@@ -27,7 +27,7 @@ Foram 2 rodadas de cada lado, cada uma começada com a carga abaixo de 10. O pic
 - São os mesmos casos, e tudo verde: 1069 num teste e 680 no outro.
 - O teste novo não fica verde à toa. No ensaio de 22/12, sete sabotagens, sete reprovações pelo motivo certo: três casos com o esperado trocado (em cada um dos dois testes), um caso que some da fila, uma fatia, a calibração e os demais blocos mortos no meio, e a trava que para de barrar. O Fecho as repete sobre o commit.
 - Interrompido em cinco momentos, com três sinais, não deixa processo nem arquivo.
-- No CI, o portão do desenv leva 2338 s no macOS, de 1016 a 1165 s no ubuntu-24.04 e de 575 a 972 s no ubuntu-22.04 (rodadas 51350408780 e 51411065447). O ganho ali se mede no Fecho: são máquinas de 3 e 4 núcleos.
+- No CI, o portão do desenv leva de 2034 a 2338 s no macOS, de 1016 a 1165 s no ubuntu-24.04 e de 575 a 972 s no ubuntu-22.04 (rodadas 51350408780 e 51411065447). Ali não houve ganho (`## Execução`): são máquinas de 3 e 4 núcleos, que o portão já enchia.
 - Num projeto instalado, os dois testes da trava rodam só na dúvida ou quando a trava foi editada nele (COMO-REPLICAR.md:595, ATUALIZAR.md:355). Quem os roda espera menos.
 - **O portão cabe nos 5 minutos do cache só com a máquina livre.** Com outras sessões trabalhando, passa. Por isso o ganho em token da conta de 22/12 (US$ 7,76 na `etapa` em 9 dias) não se conta como certo. O certo é o tempo, em cada uma das rodadas do portão, e o teste da trava, que deixa de segurá-lo.
 - Os testes de uma tarefa rodam em fila, ligados por `&&`. Os mesmos 6, sob a mesma carga: 130 s em fila, 51 s juntos. É ganho de tempo, não de token.
@@ -140,7 +140,7 @@ Verificação:
 ## Suposições
 
 - O ganho em token é estimativa, sobre um projeto só, este. Em projeto de cliente está medido só o tempo dos dois testes da trava.
-- Os tempos são de uma máquina de 32 núcleos. Numa de 8 ou menos, o ganho é de tempo, não de cache.
+- Os tempos são de uma máquina de 32 núcleos. Numa de 3 ou 4, como as do CI, o portão inteiro leva o mesmo que antes. O teste da trava sozinho ganha também em 4 núcleos: 244 s antes e 88 s depois; o do plugin, 118 s e 63 s. Em 8 e em 16 núcleos, o portão não foi medido.
 - Limite: com o `sh` do Debian e do Ubuntu, a parte roda com o SIGINT ignorado, e a trava chamada dali também. Uma trava que se matasse com SIGINT num caso só seria reprovada pelo teste antigo e passa no novo. No bash 5, que é o do portão no Linux, não há diferença: ela reprova. No bash 3.2 do macOS isso não foi medido.
 - Na assinatura, quanto a cota pesa gravação e leitura não é público. A economia está em preço de API.
 
@@ -199,10 +199,17 @@ Reverter os commits do 221226-2 que mexem fora de `docs/plans/`, do mais novo pa
 
 ## Fecho
 
-- `sh testar.sh` verde. O tempo, medido na mesma sessão, com a carga abaixo de 10 no começo e duas rodadas de cada lado: a melhor de depois menor que a melhor de antes (cópia do `cceeed7`), com os números no registro.
-- Dois juízes sobre o diff da T-2804, um de cada vez. O primeiro repete as sabotagens da prova e a interrupção no meio; o segundo vê o conjunto.
-- O CI verde nas três máquinas, com o tempo do portão ao lado do de antes (2338 s no macOS). O bash 3.2 do macOS só se prova lá.
-- No `docs/plans/README.md`, uma pendência: na primeira fase rodada depois, `medir-consumo.py --dias N`, só com os dias de depois da troca. Se a linha da `etapa` disser 1 h (de 14 a 22/12 ela esperou 1 vez a cada 15 turnos), o cabeçalho da `etapa` deste repositório vai ao dono como proposta. O plano fecha sem esperar por isso.
+Fechado em 23/12/2026. Feitos, com os números na `## Execução` e na `## Conferência`:
+
+- O portão verde, com o tempo medido antes e depois: a pior rodada de depois (390 s) ficou abaixo da melhor de antes (440 s).
+- Os dois juízes sobre a T-2804 e o conjunto, um de cada vez. Os dois fecharam.
+- O CI verde nas três máquinas, com o bash 3.2 do macOS. O tempo ali não mudou.
+- A medição da `etapa` depois da troca está na lista de pendências do índice, e não prende o plano.
+
+### NÃO CONFERIDO
+
+- O limite do SIGINT (`## Suposições`) no bash 3.2 do macOS: o teste passa lá, mas a sabotagem não foi repetida nele.
+- O ganho em token: depende de quanto as esperas passam dos 5 minutos no uso real, e quem mede é a pendência do índice.
 
 ## Comunicados
 
@@ -216,6 +223,10 @@ Reverter os commits do 221226-2 que mexem fora de `docs/plans/`, do mais novo pa
 - Correções pelo segundo juiz: e608a0a, na T-2803 (teste repetido na lista roda uma vez só, e um teste cobra a lista de termos no portão; cada um reprova sem a correção), ba5cd24, na T-2800 (uma sobra no teste do medidor), e dd3e9ce, na T-2800 (os textos do ajuste por agente). Na releitura dele, mais um, na T-2800: a tabela da atualização à mão também cita o `condutor`, que faltava nela, e o ajuste nos juízes.
 - Os nomes que a skill `consumo` ensina, `experimental:` com `cacheTtl`, `promptCacheTtl` e `subagentPromptCacheTtl`, e a ordem entre eles foram conferidos na documentação do Claude Code em 23/12/2026. O ajuste por agente existe da 2.1.248 em diante.
 - Tempo do portão, na mesma sessão, com a carga abaixo de 10 no começo: 440 s e 490 s no `cceeed7`; 279 s, 352 s, 275 s e 324 s com o plano, as duas últimas no d5f23df, com `testar: 161 harnesses verdes`. O teste da trava levou 427 s e 479 s antes, e de 117 s a 198 s depois.
+- O portão no commit enviado (435ffb3): `testar: 161 harnesses verdes em 390s`, saída 0, com outra conferência rodando ao mesmo tempo. No a3cb2f6 e no d5bc884, 336 s e 306 s.
+- CI verde nas três máquinas, no 435ffb3 (rodada 51458239692), com o bash 3.2.57 no macOS: 1069 casos da trava, 680 do plugin e 16 do teste de sobras em cada uma. O macOS só achou máquina no terceiro pedido.
+- O CI não ficou mais rápido. Com os mesmos 161 testes, antes (6f6b918 e b51c316) e depois: macOS, 2338 s e 2034 s, depois 2376 s; ubuntu-24.04, 1016 s e 1165 s, depois 1157 s; ubuntu-22.04, 575 s e 972 s, depois 999 s. Entre as duas rodadas de antes a diferença já era maior que essa. Por isso o portão de antes (cceeed7) e o enviado rodaram também aqui, ao mesmo tempo, cada um preso a 4 núcleos: 830 s e 809 s, os dois com os 161 verdes. Em máquina pequena, o plano não pesa nem ganha.
+- Consumo de 22 e 23/12/2026, com todas as sessões do projeto: acerto do cache de 97,1% na principal e 93,1% nos subagentes. O medidor novo já separa por tipo: `etapa` com 1 h (uma pausa a cada 14 turnos) e `condutor` com 1 h (uma a cada 5); `pleno`, `mecanico` e os dois juízes, com 5 min.
 
 ## Conferência
 
