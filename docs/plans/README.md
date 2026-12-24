@@ -75,11 +75,11 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
 | 21/12/2026 | [A execução livre dentro da frente e a montagem que barra o uso entre frentes](211226-montagem-de-plano.md) | concluído em 22/12/2026; saiu na 1.7.0, junto com o 201226 |
 | 22/12/2026 | [Continue a instalação: o fim do instalador abre o assistente, e a frase vira três palavras](221226-continue-a-instalacao.md) | concluído em 23/12/2026; saiu na 1.7.0; o resto do teste do dono no VS Code, se ele quiser, está na lista abaixo |
 | 22/12/2026 | [A espera mais curta: o teste da trava em partes, os de uma tarefa juntos e o prazo do cache por agente](221226-2-a-espera-sem-regravar.md) | concluído em 23/12/2026; sai na versão seguinte à 1.7.0 |
-| 24/12/2026 | [O pacote leva só o texto antigo que alguém lê](241226-o-pacote-so-com-o-que-se-le.md) | aprovado em 24/12/2026 |
+| 24/12/2026 | [O pacote leva só o texto antigo que alguém lê](241226-o-pacote-so-com-o-que-se-le.md) | concluído em 24/12/2026 |
 
 ## Em andamento
 
-- o [241226](241226-o-pacote-so-com-o-que-se-le.md), o pacote menor: aprovado em 24/12/2026, em execução.
+- nenhum
 
 A ordem do dono em 24/12/2026: a 1.8.0 (a guarda do 161226-2, a espera mais curta do 221226-2 e o pacote menor do 241226); a 1.8.1, pequena, com o servidor MCP novo que passa a pedir o sim e o registro da trava fora do commit; a 1.9.0, com dois devs no mesmo plano; depois, uma versão para a F2 da guarda e outra para a F3.
 

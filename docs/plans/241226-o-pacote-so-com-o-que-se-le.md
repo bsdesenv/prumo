@@ -1,6 +1,6 @@
 # O pacote leva só o texto antigo que alguém lê
 
-> 24/12/2026 · kit `prumo` · arquivo vivo · status: aprovado em 24/12/2026 · devs: 1 ·
+> 24/12/2026 · kit `prumo` · arquivo vivo · status: concluído em 24/12/2026 (aprovado no mesmo dia) · devs: 1 ·
 > Lema: tirar o peso morto, e não comprimi-lo. Nasce da pendência "o historico/ que para de crescer", que o dono pôs à frente da 1.8.0 em 24/12/2026.
 > Linha de base: `sh testar.sh` verde no commit em que o plano for aprovado.
 > O código está pronto no ramo local `ensaio/241226`, num commit só, sobre o desenv `28074c4`. Vem ao desenv depois da aprovação.
@@ -128,11 +128,7 @@ Reverter o commit da T-2900. O pacote volta a levar todos os textos, e nada no p
 
 - Ensaio, em 24/12/2026, antes da aprovação: as verificações dos três critérios passam no ramo `ensaio/241226`. No código de hoje falham as quatro da regra nova, e passam as três que cobram o que não pode mudar.
 - T-2900 no desenv, commit `534de2a`: o `verifica` passa e o portão fecha em `testar: 161 harnesses verdes`. O `tests/empacotamento.test.sh` mediu o pacote em 1403536 bytes.
-
-### NÃO CONFERIDO
-
-| Item | Destino | Prova que fecha |
-|---|---|---|
-| A montagem do pacote no macOS e no Python 3.8 | T-2900 | o CI verde nas três máquinas |
+- Conferido: a montagem do pacote no macOS e no Python 3.8, com o CI verde nas três máquinas (rodada 51608483870, no b8b8ad2).
+- As duas rodadas de antes, na máquina de Intel do macOS (51591370584 e 51597010514), saíram vermelhas só por tempo, em testes que não são do pacote; o macOS voltou ao arm64 no 1142a37.
 
 ## Conferência
