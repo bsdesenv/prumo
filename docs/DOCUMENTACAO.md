@@ -1084,7 +1084,7 @@ Ele barra acidente, não intenção: o que lê o arquivo por um caminho que a li
 
 **Nomes de segredo.** Contam como segredo: `.env`, qualquer `*.env` (como `prod.env`), `.envrc` e qualquer `.env.` com sufixo (`.env.foo`). Os nomes fixos ficam em `nomes`, em `dados/segredos.json`: `.env.local`, `.env.bak`, `.env.old`, `.env.backup`, `.env.prod`, `.env.production`, `.env.dev`, `.env.development`, `.env.test`, `.env.testing`, `.env.staging` e `.env~`.
 
-**Modelos livres.** Os modelos ficam livres para ler: `.env.example`, `.env.sample` e os sufixos `.exemplo`, `.dist`, `.template` e `.tpl`. A lista fica em `modelos`, em `dados/segredos.json`.
+**Modelos livres.** A guarda deixa ler os modelos: `.env.example`, `.env.sample` e os sufixos `.exemplo`, `.dist`, `.template` e `.tpl`. A lista fica em `modelos`, em `dados/segredos.json`. A trava, que confere o comando depois dela, ainda barra a leitura deles pela regra `Read(**/.env*)` do `deny`.
 
 **`--explicar`: perguntar sem rodar.** Diz se a guarda barraria um comando, sem rodá-lo. Sai 0 nos dois casos; o que importa é a primeira linha. Na raiz do projeto:
 
