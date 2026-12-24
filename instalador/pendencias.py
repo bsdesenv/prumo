@@ -128,7 +128,7 @@ def da_maquina_no_git(proj):
                  "`git pull` tira o arquivo dos outros, e quem mexeu no dele guarda uma cópia antes.")
     elif os.path.exists(os.path.join(proj, SETTINGS_LOCAL)) \
             and os.path.exists(os.path.join(proj, CLAUDE_GITIGNORE)) \
-            and _git(proj, "check-ignore", "-q", "--", SETTINGS_LOCAL)[0] != 0:
+            and _git(proj, "check-ignore", "-q", "--", SETTINGS_LOCAL)[0] == 1:
         texto = ("O `.claude/settings.local.json` é de cada pessoa e iria no próximo `git add -A`: ponha a linha "
                  "`settings.local.json` no `.claude/.gitignore`.")
     else:

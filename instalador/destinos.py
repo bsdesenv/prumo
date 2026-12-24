@@ -25,8 +25,9 @@ ARTEFATOS_EXECUCAO = ("safety-net.log", "safety-net.log.tmp", ".DS_Store")
 
 # O que é desta máquina e fica fora do git em qualquer destino. settings.local.json é de cada dev
 # (instalador/borda/settings.py:52). Por onde: o settings.local.json e o registro, pelo .claude/.gitignore
-# que o kit copia (pecas/claude/gitignore), que vale também no clone de quem não instalou; o .DS_Store,
-# pelas exclusões do comando de guardar (instalador/git.py) e do ambiente à parte (SEMPRE_NA_MAQUINA).
+# que o kit copia (pecas/claude/gitignore), que, com o ambiente no git do projeto, vale também no clone de
+# quem não instalou; o .DS_Store, pelas exclusões do comando de guardar (instalador/git.py) e do ambiente à
+# parte (SEMPRE_NA_MAQUINA).
 DA_MAQUINA = (".claude/settings.local.json", ".claude/hooks/safety-net.log") + tuple(
     "**/" + a for a in ARTEFATOS_EXECUCAO)
 

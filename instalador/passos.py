@@ -118,6 +118,8 @@ def _do_dev(pend, npx):
     comando = _comando(texto)
     if categoria in ("git", "trava") and onde == ".git":
         return "commits", _passo(T_SEM_REPOSITORIO, comando)
+    if categoria == "git" and pend.get("rotulo") == "git":  # o que é de cada pessoa: o texto já diz o que fazer
+        return "commits", _passo(texto)
     if categoria == "git" and onde in ONDE_DO_AMBIENTE:
         return "onde", _passo(T_ONDE_FICA, npx + " instalar")
     if categoria == "git" and "caminhos" in pend:  # o que foi escolhido para o git e ainda não está nele

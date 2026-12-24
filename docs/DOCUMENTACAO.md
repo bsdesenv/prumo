@@ -2025,8 +2025,8 @@ que você escolheu para o projeto e que ainda não tem nenhum arquivo versionado
 `git add` só, que leva a mudança do `.gitignore` quando houver, e o commit `chore: ambiente de IA`.
 O que é só desta máquina (`.claude/settings.local.json` e o `.DS_Store`) fica fora do comando. O
 `.claude/.gitignore`, que vem do kit, deixa o `settings.local.json` e o registro antigo da trava
-fora do git também para quem só clona. Quem já versiona a `spec/` não ganha passo por arquivo
-modificado.
+fora do git; para quem só clona, isso vale quando o ambiente vai no git do projeto. Quem já versiona a
+`spec/` não ganha passo por arquivo modificado.
 
 Com pessoa no terminal para responder (sem `--recomendado`, `--sem-perguntas` nem `--simular`), o fim
 mostra uma coisa só:

@@ -269,6 +269,53 @@ with tempfile.TemporaryDirectory() as tmp:
                      ("o --aplicar sai 0", r.returncode == 0),
                      ("o arquivo volta com os bytes do kit", os.path.exists(gi) and ler_bytes(gi) == kit_gi)])
 
+    # O "Falta você" do instalar diz o que o atualizar diz: o git rm --cached, ou a linha que falta, nunca o contrário.
+    # No destino junto: um projeto com o settings.local.json no git, e outro com um .claude/.gitignore próprio sem a linha.
+    def falta_voce(raiz):
+        """A tela do instalar a partir do "Falta você", com os espaços e as quebras de linha juntados."""
+        r = subprocess.run([sys.executable, os.path.join(kit, "instalar.py"), "--projeto", raiz, "--runtimes", "claude",
+                            "--ambiente", "junto", "--trava", "nao", "--sem-perguntas"],
+                           env=env, capture_output=True, text=True, encoding="utf-8", cwd=raiz, stdin=subprocess.DEVNULL)
+        tela = " ".join(r.stdout.replace("\u2502", " ").split())
+        i = tela.find("Falta você")
+        return tela[i:] if i >= 0 else ""
+
+    com_git = os.path.join(tmp, "junto-settings-no-git")
+    os.makedirs(com_git)
+    git(com_git, env, "init", "-q")
+    escrever(os.path.join(com_git, ".gitignore"), GITIGNORE_DA_RAIZ)
+    commit(com_git, env, "prova: a raiz")
+    falta_voce(com_git)  # o instalar monta o .claude/, com o .claude/.gitignore do kit
+    escrever(os.path.join(com_git, ".claude", "settings.local.json"), '{"local": "da pessoa"}\n')
+    git(com_git, env, "add", "-f", ".claude/settings.local.json")
+    tela_com_git = falta_voce(com_git)
+
+    sem_linha = os.path.join(tmp, "junto-sem-a-linha")
+    os.makedirs(sem_linha)
+    git(sem_linha, env, "init", "-q")
+    escrever(os.path.join(sem_linha, ".gitignore"), GITIGNORE_DA_RAIZ)
+    commit(sem_linha, env, "prova: a raiz")
+    escrever(os.path.join(sem_linha, ".claude", ".gitignore"), "# o meu\nhooks/meu.log\n")
+    escrever(os.path.join(sem_linha, ".claude", "settings.local.json"), '{"local": "da pessoa"}\n')
+    tela_sem_linha = falta_voce(sem_linha)
+    conferir_partes("o instalar diz o mesmo que o atualizar: o git rm --cached, ou a linha que falta, e nunca o contrário",
+                    [("sai o git rm --cached, com o settings.local.json no git", "git rm --cached .claude/settings.local.json" in tela_com_git),
+                     ("sai a linha que falta, com o .claude/.gitignore próprio sem ela", "ponha a linha `settings.local.json`" in tela_sem_linha),
+                     ("nenhum dos dois diz do .gitignore e de", "do .gitignore e de" not in tela_com_git + tela_sem_linha)])
+
+    # Com a pasta .claude num link, para uma pasta de fora que tem o settings.local.json e um .gitignore próprio sem a linha:
+    # o git não consegue ver o caminho (erro 128), e o aviso da linha se cala.
+    fora = os.path.join(tmp, "fora-do-projeto")
+    escrever(os.path.join(fora, "settings.local.json"), '{"local": "da pessoa"}\n')
+    escrever(os.path.join(fora, ".gitignore"), "# o meu\nhooks/meu.log\n")
+    num_link = os.path.join(tmp, "com-link")
+    os.makedirs(num_link)
+    git(num_link, env, "init", "-q")
+    os.symlink(fora, os.path.join(num_link, ".claude"))
+    sys.path.insert(0, AQUI)
+    from instalador import pendencias  # noqa: E402
+    conferir("com a pasta .claude num link, o aviso da linha se cala", pendencias.da_maquina_no_git(num_link) == [])
+
 if falhas:
     print(f"\n{len(falhas)} falha(s)")
     sys.exit(1)

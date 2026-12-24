@@ -20,7 +20,7 @@ usuário, na abertura da sessão, quando sai tag mais nova.
 
 - **O registro antigo da trava: apague o arquivo.** Quem instalou antes encontra o `.claude/hooks/safety-net.log`, e o `atualizar` avisa, com o caminho e o que fazer, enquanto ele existir. A sobra dele, o `safety-net.log.tmp`, tem o mesmo aviso. É só apagá-lo; troque as senhas só se ele já foi ao git. (plano 241226-2-servidor-e-registro)
 
-- **O que é só da pessoa não vai mais no commit da equipe.** O `.claude/.gitignore` do kit deixa o `settings.local.json` e o registro antigo da trava fora do git, em todo projeto, também para quem só clona. O `.gitignore` da raiz não muda. Quem já instalou recebe o `.claude/.gitignore` no `atualizar --aplicar`, e quem tem um próprio fica com o dele. (plano 241226-2-servidor-e-registro)
+- **O que é só da pessoa não vai mais no commit da equipe.** Com o ambiente no git do projeto, o `.claude/.gitignore` do kit vai junto e deixa de fora o `settings.local.json` e o registro antigo da trava, também para quem só clona. Nos outros destinos, a pasta `.claude/` de quem instala já ficava fora do git do projeto. O `.gitignore` da raiz não muda. Quem já instalou recebe o `.claude/.gitignore` no `atualizar --aplicar`, e quem tem um próprio fica com o dele. (plano 241226-2-servidor-e-registro)
 
 - **O `atualizar` avisa do que está no git por engano.** Quando o `.claude/settings.local.json` já está no git, ele diz o `git rm --cached` para tirá-lo; quando o `.claude/.gitignore` próprio não o cobre, diz a linha para pôr nele. O aviso some quando fica resolvido. (plano 241226-2-servidor-e-registro)
 
