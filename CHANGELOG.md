@@ -4,7 +4,7 @@ Uma seção por versão, e cada versão é uma tag. O `atualizar.py` grava a ver
 (`spec/_fontes/kit.json`) quando todas as cópias diretas ficam em dia, e o `aviso-kit.py` avisa o
 usuário, na abertura da sessão, quando sai tag mais nova.
 
-## Não lançado
+## v1.8.0 (24/12/2026)
 
 - **A guarda de segredo barra, no `.env`, o que a trava deixava passar.** Antes, a trava conferia a leitura do segredo por uma lista de programas que leem arquivo, e o relatório de uma instalação da 1.6.2 achou 8 dos 13 casos furados, nos dois runtimes. Agora a trava chama a guarda (`.claude/hooks/guarda/`) antes de qualquer outra checagem do Bash, e a guarda barra o comando que lê, cria, reescreve, apaga ou envia, pelo nome, um arquivo de segredo (`.env`, `*.env`, `.envrc` e `.env.` com qualquer sufixo). Ver se ele existe, mudar a permissão e tirá-lo do git passam (`ls`, `[ -f .env ]`, `chmod`, `git rm --cached`). Os modelos (`.env.example`, `.env.sample`, `.exemplo`, `.dist`, `.template`, `.tpl`) a guarda deixa ler, mas a regra `Read(**/.env*)` do `settings.json` continua barrando a leitura deles, como na 1.7.0. (plano 161226-2-guarda-f1-segredo)
 
