@@ -490,7 +490,7 @@ def conferir_ambiente(a, proj, gravado, avisos, ui_mod):
         imprimir_detalhe("  ajuste    ", f".claude/settings.json: atribuicao {atr}", ui_mod)
         if atr != "aplicada":
             avisos.append(atr)
-    velhas = pendencias_mod.lacunas_aposentadas(fonte.ler_manifesto(fonte.KIT), proj)
+    velhas = pendencias_mod.lacunas_aposentadas(fonte.ler_manifesto(fonte.KIT), proj) + pendencias_mod.da_maquina_no_git(proj)
     for p in velhas:
         imprimir_detalhe(f"  {p['rotulo']:<8}  ", p["texto"], ui_mod)  # o arquivo é do dev: o kit não o mexe
     return len(velhas)

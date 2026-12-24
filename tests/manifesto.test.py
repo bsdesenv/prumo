@@ -103,9 +103,10 @@ RUNTIME = {"pecas/spec/prumo/SKILL.md", "pecas/spec/SKILL.md", "pecas/spec/analy
            "pecas/claude/hooks/trava-frente.py", "pecas/claude/hooks/prumo_frente",
            "pecas/claude/hooks/guarda",
            "pecas/claude/hooks/trava-aprovacao.py", "pecas/claude/hooks/trava-aprovacao.test.py",
-           "pecas/claude/settings.json", "pecas/claude/hooks/safety-net.fixtures.txt"}
+           "pecas/claude/settings.json", "pecas/claude/hooks/safety-net.fixtures.txt",
+           "pecas/claude/gitignore"}
 com_runtime = {e["origem"] for e in entradas if e["sinal"] == "runtime"}
-conferir("o sinal runtime marca as dezoito entradas dos dois assistentes, e so elas" + (f" ({sorted(com_runtime ^ RUNTIME)})"
+conferir("o sinal runtime marca as dezenove entradas dos dois assistentes, e so elas" + (f" ({sorted(com_runtime ^ RUNTIME)})"
          if com_runtime != RUNTIME else ""), com_runtime == RUNTIME)
 # A guarda e a pasta que a trava (safety-net.sh) chama: sem ela a trava instalada fica sem o segredo, entao
 # vai no grupo da trava e no core, que nenhuma escolha do usuario tira

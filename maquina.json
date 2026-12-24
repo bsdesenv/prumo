@@ -521,6 +521,13 @@
    "lacunas": []
   },
   {
+   "origem": "pecas/claude/gitignore",
+   "destino": ".claude/.gitignore",
+   "sinal": "runtime",
+   "executavel": false,
+   "lacunas": []
+  },
+  {
    "origem": "pecas/claude/hooks/safety-net.fixtures.txt",
    "destino": ".claude/hooks/safety-net.fixtures.txt",
    "sinal": "runtime",

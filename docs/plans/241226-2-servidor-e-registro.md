@@ -207,7 +207,7 @@ justificativa: as quatro tarefas escrevem no CHANGELOG e na documentação, e a 
 - executor: mecanico
 - decidir: -
 
-### T-3003 — O que é da máquina fica fora do git em todo destino [pendente]
+### T-3003 — O que é da máquina fica fora do git em todo destino [concluida]
 - refs: AC-3004, AC-3005
 - depende: T-3002
 - escreve: CHANGELOG.md, docs/DOCUMENTACAO.md, docs/plans/README.md, docs/site/index.html, instalador/destinos.py, instalador/pendencias.py, atualizar.py, maquina.json, pecas/claude/gitignore, tests/instalacao.test.sh, tests/instalar-copias.test.py, tests/manifesto.test.py, tests/registro-da-trava.test.py
@@ -249,6 +249,9 @@ Reverter os quatro commits, do último para o primeiro. As regras que o `atualiz
 - T-3002: a trava não grava mais comando nenhum, e o `atualizar` avisa do registro antigo até ele ser apagado. No `safety-net.sh` só saíram linhas, 39, e nenhuma entrou; com a gravação saiu a leitura do comando que, no ramo da guarda, só servia a ela. A tabela da trava dá os mesmos 1069 casos, e a do OpenCode, os mesmos 694. Com a trava antiga numa cópia, os três casos da senha e seis da tabela reprovam; sem a entrada no `maquina.json`, reprova o do aviso. O portão fecha em `testar: 162 harnesses verdes`, na primeira rodada.
 - Emenda da sessão, em 24/12/2026: dois comentários do `safety-net.sh` (perto das linhas 121 e 803) ainda dizem que a trava grava no registro. Eles mudam num commit próprio, junto da etapa 4, e nenhuma linha de código muda com eles. A linha da documentação que a T-3003 cita também foi acertada.
 - Emenda da sessão, em 24/12/2026, com os achados do juiz: o `settings.json` do kit volta a ter um item por linha, com um teste que cobra a forma; o aviso da linha que aprova todos manda pôr os dois nomes um por linha, porque a lista numa linha só tiraria o arquivo da pessoa da mesma forma; e o aviso do registro antigo pega também o `safety-net.log.tmp`. Vão em commits próprios, antes da T-3003.
+- Correção da T-3000, no `f3cf765`: o `settings.json` do kit volta a um item por linha, com o mesmo conteúdo, e o aviso da linha que aprova todos pede os dois nomes um por linha. Com uma lista de volta numa linha só, reprova o caso `o settings.json do kit está na forma que o atualizar regrava`.
+- Correção da T-3002, no `db8e611`: o aviso do registro antigo pega também o `safety-net.log.tmp`, e os dois comentários do `safety-net.sh` dizem o que o código faz hoje, sem uma linha de código mudada. A tabela da trava dá os mesmos 1069 casos. Sem a entrada do `.tmp` no `maquina.json`, reprova o caso da sobra.
+- T-3003: o kit leva um `.claude/.gitignore` com três linhas, e o `git add -A` de quem instalou e o de quem só clonou deixam o `settings.local.json` e o registro antigo de fora. O `atualizar` avisa, com o comando ou a linha, até ficar resolvido, e não troca o `.claude/.gitignore` próprio. Os casos novos reprovam em oito mudanças feitas numa cópia: sem a instância, sem cada uma de duas linhas do arquivo, sem cada um dos dois avisos, com o aviso que não some, com o `.gitignore` da raiz mudado e sem a condição de o arquivo existir. Essa condição, pedida no bloco, faltava na primeira entrega e entrou na triagem, com um caso próprio. O portão, um só para os três commits, fecha em `testar: 162 harnesses verdes`, na primeira rodada.
 
 ## Conferência
 

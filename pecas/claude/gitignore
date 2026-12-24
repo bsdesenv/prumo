@@ -1,0 +1,6 @@
+# O que é desta máquina e não vai ao git da equipe: o settings.local.json é de cada pessoa.
+settings.local.json
+
+# O registro antigo da trava e a sobra dele: guardam comandos inteiros, que podem ter senha.
+hooks/safety-net.log
+hooks/safety-net.log.tmp

@@ -20,6 +20,10 @@ usuário, na abertura da sessão, quando sai tag mais nova.
 
 - **O registro antigo da trava: apague o arquivo.** Quem instalou antes encontra o `.claude/hooks/safety-net.log`, e o `atualizar` avisa, com o caminho e o que fazer, enquanto ele existir. A sobra dele, o `safety-net.log.tmp`, tem o mesmo aviso. É só apagá-lo; troque as senhas só se ele já foi ao git. (plano 241226-2-servidor-e-registro)
 
+- **O que é só da pessoa não vai mais no commit da equipe.** O `.claude/.gitignore` do kit deixa o `settings.local.json` e o registro antigo da trava fora do git, em todo projeto, também para quem só clona. O `.gitignore` da raiz não muda. Quem já instalou recebe o `.claude/.gitignore` no `atualizar --aplicar`, e quem tem um próprio fica com o dele. (plano 241226-2-servidor-e-registro)
+
+- **O `atualizar` avisa do que está no git por engano.** Quando o `.claude/settings.local.json` já está no git, ele diz o `git rm --cached` para tirá-lo; quando o `.claude/.gitignore` próprio não o cobre, diz a linha para pôr nele. O aviso some quando fica resolvido. (plano 241226-2-servidor-e-registro)
+
 ## v1.8.0 (24/12/2026)
 
 - **A guarda de segredo barra, no `.env`, o que a trava deixava passar.** Antes, a trava conferia a leitura do segredo por uma lista de programas que leem arquivo, e o relatório de uma instalação da 1.6.2 achou 8 dos 13 casos furados, nos dois runtimes. Agora a trava chama a guarda (`.claude/hooks/guarda/`) antes de qualquer outra checagem do Bash, e a guarda barra o comando que lê, cria, reescreve, apaga ou envia, pelo nome, um arquivo de segredo (`.env`, `*.env`, `.envrc` e `.env.` com qualquer sufixo). Ver se ele existe, mudar a permissão e tirá-lo do git passam (`ls`, `[ -f .env ]`, `chmod`, `git rm --cached`). Os modelos (`.env.example`, `.env.sample`, `.exemplo`, `.dist`, `.template`, `.tpl`) a guarda deixa ler, mas a regra `Read(**/.env*)` do `settings.json` continua barrando a leitura deles, como na 1.7.0. (plano 161226-2-guarda-f1-segredo)

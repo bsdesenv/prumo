@@ -19,7 +19,7 @@ from instalador import copias, respostas  # noqa: E402
 HARNESS = [
     ".claude/skills/spec-analyze/SKILL.md", "spec/_fontes/feature.md", "spec/_fontes/backup.sh",
     "spec/_fontes/verificar-inventario.sh", "spec/_fontes/hooks/spec-acompanha", ".claude/settings.json",
-    ".claude/settings.local.json", ".claude/hooks/safety-net.fixtures.txt", ".claude/agents/mecanico.md",
+    ".claude/settings.local.json", ".claude/.gitignore", ".claude/hooks/safety-net.fixtures.txt", ".claude/agents/mecanico.md",
     ".claude/agents/pleno.md", ".claude/agents/levantamento.md", ".claude/agents/navegador.md",
     ".opencode/agents/mecanico.md", ".opencode/agents/navegador.md", ".opencode/agents/pleno.md",
     ".claude/agents/etapa.md", ".opencode/agents/etapa.md", ".mcp.json", "opencode.json", "spec/_fontes/verificar-entrega.sh",

@@ -2020,11 +2020,13 @@ manda rodar o `caminho`, o comando que mostra a pasta do kit nesta máquina. Em 
 As duas dependem dessa skill: sem o `.claude/skills/prumo/SKILL.md` no projeto, e fora do clone, no lugar da
 frase sai o pedido para rodar o `instalar`, e a pergunta se abre o assistente não aparece.
 
-Com a instalação terminada (há `spec/produto.md`), o "Falta você" também pede para guardar no git o que
-você escolheu para o projeto e que ainda não tem nenhum arquivo versionado, como a `spec/`: um `git add`
-só, que leva a mudança do `.gitignore` quando houver, e o commit `chore: ambiente de IA`. O que é só desta
-máquina (`.claude/settings.local.json` e o `.DS_Store`) fica fora do comando. Quem já
-versiona a `spec/` não ganha passo por arquivo modificado.
+Com a instalação terminada (há `spec/produto.md`), o "Falta você" também pede para guardar no git o
+que você escolheu para o projeto e que ainda não tem nenhum arquivo versionado, como a `spec/`: um
+`git add` só, que leva a mudança do `.gitignore` quando houver, e o commit `chore: ambiente de IA`.
+O que é só desta máquina (`.claude/settings.local.json` e o `.DS_Store`) fica fora do comando. O
+`.claude/.gitignore`, que vem do kit, deixa o `settings.local.json` e o registro antigo da trava
+fora do git também para quem só clona. Quem já versiona a `spec/` não ganha passo por arquivo
+modificado.
 
 Com pessoa no terminal para responder (sem `--recomendado`, `--sem-perguntas` nem `--simular`), o fim
 mostra uma coisa só:
@@ -2046,7 +2048,7 @@ mostra uma coisa só:
 Um fim de instalação com passos do dev, no pipe e sem cor:
 
 ```tela
-Instalado  229 arquivos, nada sobrescrito
+Instalado  230 arquivos, nada sobrescrito
 
 O agente termina lendo o seu projeto:
   escreve a spec/ e o CLAUDE.md             4 documentos

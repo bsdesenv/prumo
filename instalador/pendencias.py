@@ -19,6 +19,8 @@ Como cada pendencia sai do estado:
   não é pendência: a etapa modelos a tira, e sem modelo escolhido ele usa o que a pessoa já usa.
 - servidor: o marcador que uma versao velha do kit instalou e ainda esta no .mcp.json ou no opencode.json do
   projeto (chave lacunas_aposentadas do manifesto); e passo do dev, o kit nao mexe no arquivo.
+- git: o .claude/settings.local.json (de cada pessoa) já no git, ou fora do .claude/.gitignore do projeto (da_maquina_no_git):
+  o comando ou a linha, num repositório git; e passo do dev.
 """
 import glob
 import os
@@ -28,6 +30,7 @@ from instalador import modelos as modelos_mod
 from instalador import problemas as problemas_mod
 from instalador.passos_ambiente import ha_aparte
 from instalador.respostas import descricao_do_extra, ler_kit_json, OPC
+from instalador.respostas import git as _git
 
 RUNTIMES = ("claude", "opencode")
 SOBRA_FLAG = "--opcional {c}=sim"
@@ -109,6 +112,30 @@ def lacunas_aposentadas(manifesto, proj):
     return out
 
 
+SETTINGS_LOCAL = ".claude/settings.local.json"
+CLAUDE_GITIGNORE = ".claude/.gitignore"
+
+
+def da_maquina_no_git(proj):
+    """A pendência git do que é desta máquina: o .claude/settings.local.json já no git, ou que o
+    .claude/.gitignore do projeto não cobre. Só num repositório git. Sem o .claude/.gitignore, cala: o kit o traz
+    na instalação ou no atualizar --aplicar. Devolve o formato de lacunas_aposentadas, com o rótulo git."""
+    if _git(proj, "rev-parse", "--is-inside-work-tree")[0] != 0:
+        return []
+    if _git(proj, "ls-files", "--", SETTINGS_LOCAL)[1]:
+        texto = ("O `.claude/settings.local.json` está no git, e é de cada pessoa: rode `git rm --cached "
+                 ".claude/settings.local.json` e faça o commit. O seu continua no disco. Avise a equipe: o próximo "
+                 "`git pull` tira o arquivo dos outros, e quem mexeu no dele guarda uma cópia antes.")
+    elif os.path.exists(os.path.join(proj, SETTINGS_LOCAL)) \
+            and os.path.exists(os.path.join(proj, CLAUDE_GITIGNORE)) \
+            and _git(proj, "check-ignore", "-q", "--", SETTINGS_LOCAL)[0] != 0:
+        texto = ("O `.claude/settings.local.json` é de cada pessoa e iria no próximo `git add -A`: ponha a linha "
+                 "`settings.local.json` no `.claude/.gitignore`.")
+    else:
+        return []
+    return [{"categoria": "git", "onde": SETTINGS_LOCAL, "rotulo": "git", "texto": texto}]
+
+
 def deduzir(ctx, acoes):
     proj, mem, man = ctx["proj"], ctx["mem"], ctx["manifesto"]
     valor = ctx["respostas"]["valor"]
@@ -170,6 +197,7 @@ def deduzir(ctx, acoes):
                        "--modelo claude:%s=ID" % (nome, problemas_mod.NPX, papel))
 
     out.extend(lacunas_aposentadas(man, proj))
+    out.extend(da_maquina_no_git(proj))
 
     for chave in man.get("opcionais", {}):
         if origem.get(OPC + chave) == "pendente":

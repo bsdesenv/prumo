@@ -159,7 +159,7 @@ r=0; [ -f "$B/.opencode/agents/mecanico.md" ] || r=1
 conferir "o --runtimes opencode sozinho: leva o .opencode/agents/mecanico.md" 0 "$r"
 (cd "$B/.claude" && find . -type f ! -path './hooks/guarda/*' ! -path './hooks/prumo_frente/*' | LC_ALL=C sort) \
   > "$T/oc.claude"
-printf './%s\n' medir-consumo.py medir-consumo.test.py tabela_precos.py hooks/safety-net.fixtures.txt hooks/safety-net.sh hooks/safety-net.test.sh hooks/trava-aprovacao.py \
+printf './%s\n' .gitignore medir-consumo.py medir-consumo.test.py tabela_precos.py hooks/safety-net.fixtures.txt hooks/safety-net.sh hooks/safety-net.test.sh hooks/trava-aprovacao.py \
   hooks/trava-aprovacao.test.py hooks/trava-frente.py hooks/trava-pleno.py hooks/trava-pleno.test.py settings.json \
   skills/consumo/SKILL.md skills/prumo/SKILL.md skills/spec-analyze/SKILL.md skills/spec/SKILL.md \
   | LC_ALL=C sort > "$T/oc.esperado"
