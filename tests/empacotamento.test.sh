@@ -71,11 +71,12 @@ cp "$GERADOR" "$T/kit/manutencao/gerar-historico.py"
 cp "$KIT/manutencao/verificar-generico.sh" "$T/kit/manutencao/verificar-generico.sh"
 cp "$REMOCAO" "$T/kit/instalador/remocao.py"
 
-# Uma versão antiga de peça com e-mail real, retida: o hash fica no histórico, o conteúdo não vai ao
-# tarball. O e-mail se monta por partes, porque este arquivo passa pela trava de genérico do kit.
+# Uma versão antiga de instância com e-mail real, retida: o hash fica no histórico, o conteúdo não vai ao
+# tarball. É instância porque o texto antigo de peça comum não vai de qualquer jeito, e a prova passaria à toa.
+# O e-mail se monta por partes, porque este arquivo passa pela trava de genérico do kit.
 arroba=@
 peca=$(cd "$T/kit" && python3 -c 'import json, os
-print(next(p["origem"] for p in json.load(open("maquina.json", encoding="utf-8"))["pecas"] if os.path.isfile(p["origem"])))')
+print(next(p["origem"] for p in json.load(open("maquina.json", encoding="utf-8"))["instancias"] if os.path.isfile(p["origem"])))')
 cp "$T/kit/$peca" "$T/peca.orig"
 printf 'contato: ana.souza%sempresa-real.com.br\n' "$arroba" >> "$T/kit/$peca"
 git -C "$T/kit" add "$peca" && git -C "$T/kit" commit -qm "versão com e-mail"
@@ -184,9 +185,10 @@ with open(os.path.join(kit, "manutencao", "historico-retido"), encoding="utf-8")
         linha = linha.split("#", 1)[0].strip()
         if linha:
             retido.add(linha)
+# O texto antigo vai só de quem tem leitor: as instâncias (o remover) e o pre-commit (a migração das listas).
 objetos = set()
-for entrada in historico["pecas"].values():
-    objetos.update(entrada["historico"])
+for origem in [i["origem"] for i in manifesto["instancias"]] + ["pecas/hooks/pre-commit"]:
+    objetos.update(historico["pecas"][origem]["historico"])
 objetos -= retido
 if not os.path.isdir(os.path.join(kit, "historico", "objetos")):
     sys.exit("o prepack nao gerou historico/objetos")
@@ -244,6 +246,7 @@ import tempfile
 kit, lista, pkg = sys.argv[1:4]
 sys.path.insert(0, pkg)
 from instalador import remocao  # noqa: E402  o do pacote, não o do working tree
+from instalador.borda import fonte, migracao  # noqa: E402
 
 with open(os.path.join(pkg, "maquina.json"), encoding="utf-8") as f:
     manifesto = json.load(f)
@@ -312,14 +315,31 @@ for origem in ("pecas/scripts/verificar-inventario.sh", "pecas/spec/analyze/SKIL
                 reconhecidas += 1
             else:
                 falhas.append("o remover do pacote nao reconhece a versao %s de %s" % (h[:10], origem))
+
+# O pre-commit: a cópia de cada versão antiga, com uma pasta a mais na lista do projeto, dá no pacote a mesma
+# base e o mesmo ajuste que dá no clone, que tem o git.
+HOOK = "pecas/hooks/pre-commit"
+migradas = 0
+for h in sorted(versoes(HOOK)):
+    copia = git("cat-file", "blob", h).decode().replace("NAO_VERSIONAR=(\n", 'NAO_VERSIONAR=(\n  "so-do-projeto/"\n', 1)
+    respostas = []
+    for onde in (kit, pkg):
+        fonte.usar(onde)
+        respostas.append(migracao.base_do_hook(copia, HOOK))
+    if respostas[0] and respostas[0] == respostas[1] and "so-do-projeto/" in respostas[0][1]["naoversionar"]:
+        migradas += 1
+    else:
+        falhas.append("o pacote nao acha a versao %s do pre-commit de que a copia saiu" % h[:10])
+if migradas < 2:
+    falhas.append("menos de duas versoes do pre-commit conferidas")
 for f in falhas:
     print("       " + f)
-print("%d versao(oes) antiga(s) reconhecida(s)" % reconhecidas)
+print("%d versao(oes) antiga(s) reconhecida(s), %d do pre-commit migrada(s)" % (reconhecidas, migradas))
 sys.exit(1 if falhas else 0)
 PY
 python3 "$T/instancias.py" "$T/kit" "$T/lista.txt" "$T/pkgx/package" > "$T/instancias.out" 2>&1
 r=$?
-conferir "o pacote leva o histórico e o texto das instâncias, e o remover dele reconhece a cópia da v1.4.0" 0 "$r"
+conferir "o pacote leva o texto das instâncias e do pre-commit: o remover reconhece a cópia antiga, e a migração, a base" 0 "$r"
 sed 's/^/       /' "$T/instancias.out"
 
 for f in pecas/claude/hooks/safety-net.test.sh pecas/claude/hooks/trava-pleno.test.py \
@@ -353,18 +373,15 @@ for f in "$KIT"/tests/*.test.* "$KIT"/scripts/*/*.test.*; do
 done
 
 tamanho=$(wc -c < "$TARBALL" | tr -d ' ')
-# Teto de 6 MiB, subido em 22/12/2026. Motivo: o historico/ guarda o texto de cada commit
-# (a base de quem adaptou a partir de um clone fora de tag, gerar-historico.py), então
-# soma o texto de cada commit de peça; é a quarta vez que o teto sobe por esse motivo.
-# O candidato "o historico/ que para de crescer" (texto só nas tags ou diferenças entre
-# versões) o devolve; ele está em docs/plans/README.md e é plano próprio.
-limite=$((6 * 1024 * 1024))
+# Teto de 2 MiB. O pacote dá 1,4 MB desde que o historico/ leva só o texto antigo que alguém lê (24/12/2026);
+# antes o teto subiu quatro vezes, até 6 MiB. Estourou? Veja o que entrou antes de subir.
+limite=$((2 * 1024 * 1024))
 if [ "$tamanho" -lt "$limite" ]; then
   r=0
 else
   r=1
 fi
-conferir "tarball abaixo de 6 MB ($tamanho bytes)" 0 "$r"
+conferir "tarball abaixo de 2 MB ($tamanho bytes)" 0 "$r"
 
 objetos_esperados=$(sed -n '3p' "$T/contagens.txt")
 objetos_tarball=$(grep -c '^historico/objetos/' "$T/lista.txt")

@@ -2229,19 +2229,22 @@ a versão que ainda não saiu, e por isso não vale ali.
 |---|---|---|
 | Versão do kit | `git describe` | `v` mais o `version` do [`package.json`](../package.json) |
 | Histórico de cada origem | `git log --follow` das peças do manifesto | `historico/pecas.json` |
-| Versão antiga de uma peça (a base das listas do `pre-commit`) | `git cat-file` do blob | `historico/objetos/<hash>` |
+| Texto antigo das instâncias e do `pre-commit` | `git cat-file` do blob | `historico/objetos/<hash>` |
 | Kit alterado depois de pronto | `git status -z` das peças do manifesto; se o git falha, recusa | comparação de cada arquivo de peça com o `atual` registrado |
 
 O [`manutencao/gerar-historico.py`](../manutencao/gerar-historico.py) roda no `prepack` e grava `historico/pecas.json`, com
-o blob atual e todos os blobs que cada origem já teve, e `historico/objetos/`, com o conteúdo de
-cada um. Leva todos os blobs, e não só os das tags: quem instalou de um clone fora de tag tem a
-cópia reconhecida como `defasada`. Antes de gravar, passa cada versão pela trava de genérico, no
-caminho de origem: o pacote é público, e a história guarda o que a árvore de hoje já não tem. Versão
-atual com achado para o prepack; versão antiga com achado também para, até o hash dela entrar em
+o blob atual e todos os blobs que cada origem já teve, e `historico/objetos/`, com o texto antigo só
+de quem tem leitor: as instâncias, que o `remover` compara depois de preencher o modelo, e o
+`pre-commit`, de que a migração acha a versão da cópia. Das outras peças vai só o hash, que é o que
+diz se a cópia é antiga; leitor novo de texto entra em `com_texto`, no gerador. Leva todos os blobs, e
+não só os das tags: quem instalou de um clone fora de tag tem a cópia reconhecida como `defasada`.
+Antes de gravar, passa pela trava de genérico, no caminho de origem, a versão atual de cada peça e
+cada texto antigo que vai: o pacote é público, e a história guarda o que a árvore de hoje já não tem.
+Versão atual com achado para o prepack; texto antigo com achado também para, até o hash dele entrar em
 `manutencao/historico-retido`. O hash retido fica no `pecas.json`, e a cópia igual a ele continua
 `defasada`; só o conteúdo daquela versão fica fora. Falha em clone raso,
 e a pasta fica fora do git; ela entra no pacote porque o `files` do `package.json` vence o
-`.gitignore` da raiz. O pacote cabe no orçamento de 3 MB, que o `tests/empacotamento.test.sh` confere; ele cresce a cada versão nova de peça, porque o `historico/` guarda todas.
+`.gitignore` da raiz. O pacote cabe no orçamento de 2 MB, que o `tests/empacotamento.test.sh` confere.
 
 No pacote, o `--aplicar`, o `--trocar` e o `--aceitar` recusam se algum arquivo de peça do
 manifesto não bate com o `atual` registrado: o arquivo foi alterado depois do prepack, e a cópia não

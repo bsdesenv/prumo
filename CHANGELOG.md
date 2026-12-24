@@ -22,6 +22,11 @@ usuário, na abertura da sessão, quando sai tag mais nova.
 
 - **O medidor recomenda o prazo do cache por tipo de agente.** Antes, uma linha só somava todos os subagentes e escondia quem passa a fase esperando. Agora sai uma linha por tipo com 100 turnos ou mais, e ela diz quanto da gravação já está em 1 hora. (plano 221226-2-a-espera-sem-regravar)
 
+- **O pacote ficou bem menor: de 5,0 MB para 1,4 MB.** Ele levava o texto de toda versão antiga de toda peça, e nove
+  décimos desse texto ninguém lia. Agora leva só o dos modelos que o `remover` compara e o do `pre-commit`, que a
+  atualização usa para guardar as listas do projeto. Das outras peças vai a impressão digital de cada versão, e a cópia
+  antiga continua reconhecida. (plano 241226-o-pacote-so-com-o-que-se-le)
+
 ## v1.7.0 (23/12/2026)
 
 ### Instalar e atualizar

@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
-"""Historico do pacote: grava KIT/historico com o blob atual de cada peca e de cada instancia do manifesto, e todas as suas versoes.
+"""Historico do pacote: grava KIT/historico com o hash de toda versao de cada peca e instancia do manifesto, e o
+texto antigo so de quem tem leitor.
 
 Uso:
   python3 manutencao/gerar-historico.py [KIT]   KIT padrao: a pasta acima desta
 
-Roda no prepack. O pacote do npm nao tem git, entao o atualizar.py le daqui o que o git daria: a base
-do merge e o historico que diz se uma copia e defasada. Entram os blobs de todos os commits, nao so os
-das tags: quem adaptou a partir de um clone fora de tag precisa da base dele no pacote.
+Roda no prepack. O pacote do npm nao tem git, entao o atualizar.py le daqui o que o git daria: os hashes que
+dizem se uma copia e defasada. Entram os de todos os commits, nao so os das tags: quem instalou de um clone fora
+de tag tem a copia reconhecida.
 
-A instancia (o modelo que o instalar copia e preenche: inventario, analise, settings.json, agentes) entra
-no mesmo pecas.json, com o texto de cada versao em objetos/. O remover precisa do texto, nao so do hash:
-a copia que o instalar so preencheu de modelo (o campo model) difere da versao antiga, e ele a reconhece
-preenchendo o modelo antigo antes de comparar. Sem o historico, o modelo que mudou depois da copia deixa
-de reconhecer a copia intacta.
+O texto de cada versao vai em objetos/ so para as origens de com_texto(), as que alguem le:
+  - a instancia (o modelo que o instalar copia e preenche: inventario, analise, settings.json, agentes): a copia
+    so preenchida de modelo (o campo model) difere da versao antiga, e o remover a reconhece preenchendo o
+    modelo antigo antes de comparar;
+  - o pre-commit: a migracao acha de que versao dele saiu a copia com listas do projeto.
+O texto antigo das outras pecas ninguem le, e por isso ele nao vai: era nove decimos do historico.
 
 O pacote e publico, e a historia guarda o que a arvore de hoje ja nao tem. Cada versao passa pela trava
 de generico do kit, no caminho de origem, com a lista local quando a maquina a tem:
@@ -33,6 +35,9 @@ import sys
 import tempfile
 
 KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, KIT)
+from instalador.nucleo.pre_commit import HOOK_ORIGEM  # noqa: E402
+
 TRAVA = os.path.join("manutencao", "verificar-generico.sh")
 RETIDO = os.path.join("manutencao", "historico-retido")
 # Achado da trava no modo --historico: origem@hash:linha: motivo: trecho. O trecho nunca se repete aqui:
@@ -135,6 +140,11 @@ def origens(kit, manifesto):
             sair("a peca " + p["origem"] + " nao existe no kit")
 
 
+def com_texto(kit, dados):
+    """As origens cujo texto antigo alguem le: as instancias (remocao.py) e o pre-commit (migracao.py)."""
+    return {HOOK_ORIGEM} | set(origens(kit, dados.get("instancias", [])))
+
+
 def main():
     kit = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else KIT)
     topo = git(kit, "rev-parse", "--show-toplevel")
@@ -149,11 +159,12 @@ def main():
 
     with open(os.path.join(kit, "maquina.json"), encoding="utf-8") as f:
         dados = json.load(f)
-    # Peca e instancia: as duas origens levam historico e texto. A instancia nao tem destino aqui, so a origem.
+    # Peca e instancia: as duas levam os hashes. A instancia nao tem destino aqui, so a origem.
     manifesto = list(dados["pecas"]) + list(dados.get("instancias", []))
 
     # Tudo em memoria antes de apagar a pasta: se algo falha, o historico anterior fica como estava.
     retido = retidos(kit)
+    lidas = com_texto(kit, dados)
     pecas, objetos, atuais = {}, {}, {}
     for origem in sorted(set(origens(kit, manifesto))):
         hashes = sorted(set(historico(kit, origem)))
@@ -163,7 +174,7 @@ def main():
         pecas[origem] = {"atual": atual, "historico": hashes}
         with open(os.path.join(kit, origem), "rb") as f:
             atuais[atual] = f.read()
-        for h in hashes:
+        for h in hashes if origem in lidas else ():
             if h in objetos or h in retido:
                 continue
             r = git(kit, "cat-file", "blob", h)

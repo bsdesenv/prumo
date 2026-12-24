@@ -130,7 +130,8 @@ def sujas(com_instancias=False):
 
 
 def texto_do_blob(h):
-    """Conteúdo de uma versão da peça que o kit já teve: do git do kit, ou do historico/ do pacote."""
+    """Conteúdo de uma versão que o kit já teve: do git do kit, ou do historico/ do pacote. O pacote só leva o
+    texto antigo das instâncias e do pre-commit (com_texto, no gerar-historico.py): leitor novo entra lá."""
     if not re.fullmatch(r"[0-9a-f]{40}", h):
         return None
     if GIT:

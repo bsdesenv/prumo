@@ -3,8 +3,9 @@
 contra o proprio git.
 
 Prova que cada origem sai aberta em arquivos, com o atual igual ao blob da arvore e o historico igual
-ao do git log --follow (a renomeacao entra); que os objetos tem o conteudo de cada blob; que duas
-execucoes dao os mesmos bytes; e que clone raso e subpasta saem 1 dizendo por que.
+ao do git log --follow (a renomeacao entra); que os objetos tem o conteudo de cada blob das instancias e
+do pre-commit, e de mais ninguem; que duas execucoes dao os mesmos bytes; e que clone raso e subpasta saem
+1 dizendo por que.
 
 E prova a trava de generico no historico: versao atual com achado sai 1; versao antiga com achado sai 1
 listando o hash, sem repetir o trecho, ate o hash entrar no historico-retido, que tira o conteudo e
@@ -51,6 +52,14 @@ def git(cwd, env, *args):
 def commit(kit, env, msg):
     git(kit, env, "add", "-A")
     git(kit, env, "commit", "-q", "-m", msg)
+
+
+def por_gerador(pasta):
+    """O gerador e o que ele importa do kit, na pasta que vai roda-lo."""
+    os.makedirs(os.path.join(pasta, "manutencao"), exist_ok=True)
+    shutil.copy(os.path.join(AQUI, "manutencao", "gerar-historico.py"), os.path.join(pasta, "manutencao"))
+    shutil.copytree(os.path.join(AQUI, "instalador"), os.path.join(pasta, "instalador"), dirs_exist_ok=True,
+                    ignore=shutil.ignore_patterns("__pycache__"))
 
 
 def rodar(pasta, env):
@@ -100,14 +109,15 @@ with tempfile.TemporaryDirectory() as tmp:
         {"origem": "arq.txt", "destino": "arq.txt"},
         {"origem": "novo.md", "destino": "novo.md"},
         {"origem": "pasta", "destino": "pasta"},
+        {"origem": "pecas/hooks/pre-commit", "destino": "spec/_fontes/hooks/pre-commit"},
     ], "instancias": [
         {"origem": "inst/agente.md", "destino": ".claude/agents/agente.md"},
     ]}))
     agente_v1 = "---\nname: agente\nmodel: <MODELO_PLENO>\n---\ncorpo v1\n"
     escrever(os.path.join(kit, "inst", "agente.md"), agente_v1)
-    os.makedirs(os.path.join(kit, "manutencao"), exist_ok=True)
-    shutil.copy(os.path.join(AQUI, "manutencao/gerar-historico.py"), os.path.join(kit, "manutencao/gerar-historico.py"))
-    escrever(os.path.join(kit, ".gitignore"), "/historico/\n")  # como no kit: o gerado nao entra nos commits
+    escrever(os.path.join(kit, "pecas", "hooks", "pre-commit"), "#!/bin/sh\n# v1\n")
+    por_gerador(kit)
+    escrever(os.path.join(kit, ".gitignore"), "/historico/\n__pycache__/\n")  # como no kit: o gerado nao entra nos commits
     trava = os.path.join(kit, "manutencao", "verificar-generico.sh")
     os.makedirs(os.path.dirname(trava), exist_ok=True)
     shutil.copy(os.path.join(AQUI, "manutencao", "verificar-generico.sh"), trava)
@@ -116,6 +126,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     escrever(os.path.join(kit, "arq.txt"), "v2\n")
     escrever(os.path.join(kit, "inst", "agente.md"), agente_v1.replace("<MODELO_PLENO>", "<MODELO_NOVO>"))
+    escrever(os.path.join(kit, "pecas", "hooks", "pre-commit"), "#!/bin/sh\n# v2\n")
     commit(kit, env, "arq.txt v2")
 
     # Renomeia com conteudo quase igual: so o --follow liga o novo.md ao antigo.md.
@@ -146,7 +157,8 @@ with tempfile.TemporaryDirectory() as tmp:
         dados = json.load(f)
     pecas = dados["pecas"]
     conferir("pecas.json: formato 1, e a pasta aberta em arquivos sem __pycache__",
-             dados.get("formato") == 1 and sorted(pecas) == ["arq.txt", "inst/agente.md", "novo.md", "pasta/a.txt", "pasta/b.txt"])
+             dados.get("formato") == 1 and sorted(pecas) == ["arq.txt", "inst/agente.md", "novo.md", "pasta/a.txt", "pasta/b.txt",
+                                                            "pecas/hooks/pre-commit"])
     for origem, p in pecas.items():
         conferir(f"{origem}: atual e o blob da arvore",
                  p["atual"] == git(kit, env, "rev-parse", "HEAD:" + origem).decode().strip())
@@ -155,9 +167,10 @@ with tempfile.TemporaryDirectory() as tmp:
     conferir("pasta/b.txt: o blob que so existe no merge entra no historico", blob_merge in pecas["pasta/b.txt"]["historico"])
 
     objetos = os.path.join(kit, "historico", "objetos")
-    hashes = {h for p in pecas.values() for h in p["historico"]}
-    conferir("objetos: um arquivo por blob do historico, com o conteudo do git cat-file",
-             arvore(objetos) == {h: git(kit, env, "cat-file", "blob", h) for h in hashes})
+    # So a instancia (o remover) e o pre-commit (a migracao) tem quem leia o texto antigo.
+    hashes = {h for o in ("inst/agente.md", "pecas/hooks/pre-commit") for h in pecas[o]["historico"]}
+    conferir("objetos: um arquivo por versao da instancia e do pre-commit, com o conteudo do git cat-file, e mais nenhum",
+             len(hashes) == 4 and arvore(objetos) == {h: git(kit, env, "cat-file", "blob", h) for h in hashes})
 
     # A instancia leva o historico e o TEXTO de cada versao: o remover preenche o modelo antes de comparar.
     ag = pecas.get("inst/agente.md", {"atual": "", "historico": []})
@@ -189,40 +202,50 @@ with tempfile.TemporaryDirectory() as tmp:
     escrever(os.path.join(kit, "arq.txt"), "v4\n")
     commit(kit, env, "arq.txt sem e-mail")
     r = rodar(kit, env)
+    conferir("versao antiga com e-mail numa peca sem leitor nao para o prepack, e o texto dela nao vai",
+             r.returncode == 0 and plantado not in arvore(objetos))
+
+    inst = os.path.join(kit, "inst", "agente.md")
+    escrever(inst, agente_v1 + "contato: " + real + "\n")
+    commit(kit, env, "agente com e-mail")
+    plantado = git(kit, env, "rev-parse", "HEAD:inst/agente.md").decode().strip()
+    escrever(inst, agente_v1 + "v4\n")
+    commit(kit, env, "agente sem e-mail")
+    r = rodar(kit, env)
     conferir("versao antiga com e-mail real sai 1 e lista o hash a reter",
              r.returncode == 1 and plantado in r.stderr and "historico-retido" in r.stderr)
     conferir("a saida nao repete o trecho acusado", real not in r.stderr + r.stdout)
 
-    escrever(retido, "# versao com e-mail\n" + plantado + "  # arq.txt\n")
+    escrever(retido, "# versao com e-mail\n" + plantado + "  # inst/agente.md\n")
     r = rodar(kit, env)
     with open(os.path.join(kit, "historico", "pecas.json"), encoding="utf-8") as f:
         pecas = json.load(f)["pecas"]
     conferir("com o hash retido, sai 0 e conta a versao retida", r.returncode == 0 and "1 versao(oes) retida" in r.stdout)
     conferir("o hash retido fica no historico da peca (a copia igual ainda e defasada)",
-             plantado in pecas["arq.txt"]["historico"])
+             plantado in pecas["inst/agente.md"]["historico"])
     conferir("o conteudo retido fica fora dos objetos", not os.path.exists(os.path.join(objetos, plantado)))
 
-    escrever(os.path.join(kit, "novo.md"), "linha 1\nProjeto Zorbax\n")
-    commit(kit, env, "novo.md com termo")
-    escrever(os.path.join(kit, "novo.md"), "linha 1\nlinha 2\nlinha 3\nlinha 4\nlinha 5\n")
-    commit(kit, env, "novo.md sem termo")
-    termo = git(kit, env, "rev-parse", "HEAD~1:novo.md").decode().strip()
+    escrever(inst, "linha 1\nProjeto Zorbax\n")
+    commit(kit, env, "agente com termo")
+    escrever(inst, agente_v1 + "v5\n")
+    commit(kit, env, "agente sem termo")
+    termo = git(kit, env, "rev-parse", "HEAD~1:inst/agente.md").decode().strip()
     r = rodar(kit, env_sem_chave)
     conferir("sem a chave prumo.termos, o gerador sai 1 e repassa a recusa da trava",
              r.returncode == 1 and "sem a lista de termos" in r.stderr)
     escrever(lista, "zorbax\n")
     r = rodar(kit, env)
     conferir("com a lista, o termo numa versao antiga sai 1 e lista o hash, com o motivo da lista local",
-             r.returncode == 1 and termo in r.stderr and "# novo.md (termo da lista local)" in r.stderr)
+             r.returncode == 1 and termo in r.stderr and "# inst/agente.md (termo da lista local)" in r.stderr)
     # O gerador so repassa o motivo: a linha com a linha da lista sai da trava. Roda a trava como o gerador
     # a chama (--historico, na mesma configuracao), e a linha tem de casar o ACHADO do gerador.
     pasta_hist = os.path.join(tmp, "achado-de-termo")
     os.makedirs(os.path.join(pasta_hist, "objetos"))
     with open(os.path.join(pasta_hist, "objetos", termo), "wb") as f:
         f.write(git(kit, env, "cat-file", "blob", termo))
-    atual_novo = git(kit, env, "rev-parse", "HEAD:novo.md").decode().strip()
+    atual_inst = git(kit, env, "rev-parse", "HEAD:inst/agente.md").decode().strip()
     with open(os.path.join(pasta_hist, "pecas.json"), "w", encoding="utf-8") as f:
-        json.dump({"formato": 1, "pecas": {"novo.md": {"atual": atual_novo, "historico": [termo]}}}, f)
+        json.dump({"formato": 1, "pecas": {"inst/agente.md": {"atual": atual_inst, "historico": [termo]}}}, f)
     t = subprocess.run(["sh", trava, "--historico", pasta_hist], cwd=kit, env=env, capture_output=True, text=True)
     spec = importlib.util.spec_from_file_location("gerar_historico", os.path.join(AQUI, "manutencao", "gerar-historico.py"))
     gerador = importlib.util.module_from_spec(spec)
@@ -230,7 +253,7 @@ with tempfile.TemporaryDirectory() as tmp:
     linhas = t.stdout.splitlines()
     achado = gerador.ACHADO.match(linhas[0]) if len(linhas) == 1 else None
     conferir("a trava, rodada como o gerador a chama, acusa o termo com a linha da lista, e a linha casa o ACHADO do gerador",
-             t.returncode == 1 and linhas == [f"novo.md@{termo}:2: termo da lista local: linha 1 da lista"]
+             t.returncode == 1 and linhas == [f"inst/agente.md@{termo}:2: termo da lista local: linha 1 da lista"]
              and achado is not None and achado["motivo"] == "termo da lista local")
     conferir("a trava nao imprime o termo casado", "zorbax" not in (t.stdout + t.stderr).lower())
     escrever(lista, "termo-de-teste\n")
@@ -251,15 +274,13 @@ with tempfile.TemporaryDirectory() as tmp:
 
     raso = os.path.join(tmp, "raso")
     git(tmp, env, "clone", "-q", "--depth", "1", "file://" + kit, raso)
-    os.makedirs(os.path.join(raso, "manutencao"), exist_ok=True)
-    shutil.copy(os.path.join(AQUI, "manutencao/gerar-historico.py"), os.path.join(raso, "manutencao/gerar-historico.py"))
+    por_gerador(raso)
     r = rodar(raso, env)
     conferir("clone raso sai 1 dizendo que e raso", r.returncode == 1 and "raso" in r.stderr)
     conferir("clone raso nao grava historico", not os.path.exists(os.path.join(raso, "historico")))
 
     sub = os.path.join(kit, "sub")
-    os.makedirs(os.path.join(sub, "manutencao"))
-    shutil.copy(os.path.join(AQUI, "manutencao/gerar-historico.py"), os.path.join(sub, "manutencao"))
+    por_gerador(sub)
     r = rodar(sub, env)
     conferir("pasta dentro de outro repositorio sai 1 dizendo que nao e a raiz",
              r.returncode == 1 and "raiz" in r.stderr)

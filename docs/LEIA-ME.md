@@ -127,7 +127,8 @@ ficou para trás, e roda no `pre-push` da tag, antes de ela existir no remoto, e
 
 **Antes da tag, na máquina que tem a lista local**, rode `python3 manutencao/gerar-historico.py` e
 `sh manutencao/verificar-generico.sh --historico`, e os dois têm de sair 0. O primeiro é o mesmo
-prepack que o CI roda: confere cada versão das peças com a lista. O segundo confere o `historico/`
+prepack que o CI roda: confere com a lista a versão atual de cada peça e o texto antigo que vai ao
+pacote (o das instâncias e o do `pre-commit`). O segundo confere o `historico/`
 que ele gerou. O pacote é público e a história guarda o que a árvore de hoje já não tem. O CI publica
 sem a lista, então a camada de termos do histórico só roda aqui. Versão antiga acusada vai a
 `manutencao/historico-retido`, na linha que o gerador imprime, num commit antes da tag. A lista não
