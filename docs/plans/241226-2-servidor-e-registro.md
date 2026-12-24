@@ -1,6 +1,6 @@
 # O assistente pergunta antes de gravar um servidor, e a trava para de guardar comandos
 
-> 24/12/2026 · kit `prumo` · arquivo vivo · status: proposto · devs: 1 ·
+> 24/12/2026 · kit `prumo` · arquivo vivo · status: aprovado em 24/12/2026 · devs: 1 ·
 > Lema: a pergunta vem na hora em que o servidor é gravado, e vale nos três lugares onde se usa o prumo: a extensão do VS Code, o Claude Code no terminal e o OpenCode no terminal.
 > Linha de base: `sh testar.sh` verde no commit em que o plano for aprovado.
 > As regras das T-3000 e T-3001 estão prontas no ramo local `ensaio/241226-2` (`587a468`), sobre o desenv `1ede855`. Vem o conteúdo, e não o commit: a autoria do ensaio é de prova.
@@ -65,7 +65,7 @@ Os três primeiros são da F2 da guarda ([161226](161226-guarda-de-comandos.md))
 - **D4. No OpenCode, a regra entra pelo plugin do kit, no gancho `config`,** depois da soma das configurações. A pergunta entra logo depois da regra geral da pessoa: a regra dela por caminho vem depois, e vence, esteja no `edit` ou na chave geral. Em 7 configurações e 5 agentes, o ensaio só mudou `allow` para `ask`, e só nesses arquivos; a proibição por pasta continua proibindo. O `plan` e o `explore`, que nascem sem gravar nada, seguem assim. O plugin é peça comum, e chega a quem já instalou sem ninguém fazer nada. As funções novas não são exportadas: o OpenCode chama toda função exportada como se fosse um plugin (visto no ensaio).
 - **D4b. Dois caminhos que escapariam da pergunta do OpenCode são barrados, com o motivo e o jeito que pergunta:** mover um arquivo por cima de um dos três (`*** Move to:` do `apply_patch`, que só confere a origem) e escrever o nome com outra maiúscula, que no macOS é o mesmo arquivo. O caminho é normalizado antes de comparar: `.mcp.json/.` é o `.mcp.json`. O Claude Code pergunta no segundo caso e não tem o primeiro.
 - **D5. A linha que aprova todos sai, e os dois servidores do kit são aprovados pelo nome no `settings.json`.** Assim o segundo dev também não é perguntado sobre eles. Os nomes saem do `settings.local.json`, que é de cada pessoa. Quem já instalou recebe um aviso para trocar uma linha pela outra. Ele vale para a linha que o kit pôs no `settings.json`: a mesma chave no `settings.local.json` é resposta da própria pessoa ao Claude Code, e não é cobrada.
-- **D6. A trava para de gravar comandos.** O motivo do bloqueio continua na tela, para o assistente e para a pessoa. Nenhuma proteção muda: sai só o arquivo que ninguém lê. *(É tirar algo da trava, e por isso pede o sim do dono, junto com a aprovação do plano.)*
+- **D6. A trava para de gravar comandos.** O motivo do bloqueio continua na tela, para o assistente e para a pessoa. Nenhuma proteção muda: sai só o arquivo que ninguém lê. *(É tirar algo da trava: aprovado pelo dono em 24/12/2026, junto com o plano.)*
 - **D7. O registro antigo é apagado pela pessoa ou pelo assistente dela, por um aviso.** O `atualizar` diz onde ele está, por que apagar e quando trocar a senha. O kit não apaga sozinho um arquivo de conteúdo que ele não conhece.
 - **D8. Um `.claude/.gitignore` do kit, com três linhas,** deixa o `settings.local.json` e o registro antigo fora do git em todo destino. Vai no clone, e protege o segundo dev sem ele rodar nada. É modelo que a instalação copia uma vez: se o projeto já tem o dele, o kit não o troca.
 - **D9. O projeto que já versionou o `settings.local.json`, ou que tem um `.claude/.gitignore` próprio sem a linha, recebe um aviso com o comando ou a linha.** O kit não mexe no índice do git.
@@ -161,7 +161,7 @@ Verificação:
 
 ## Perguntas em aberto
 
-- Nenhuma. A D6 vai ao dono junto com a aprovação.
+- Nenhuma. O dono aprovou a D6 junto com o plano, em 24/12/2026.
 
 ## Grafo de execução
 
