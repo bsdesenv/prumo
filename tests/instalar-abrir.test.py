@@ -169,7 +169,8 @@ def nova(prefixo):
 def montar_kit():
     """A cópia sem .git, na forma do pacote: o histórico, que o prepack gravaria, leva o arquivo de agora."""
     shutil.copytree(ORIGEM, KIT, symlinks=True,
-                    ignore=shutil.ignore_patterns(".git", ".claude", "docs", "tests", "__pycache__", "node_modules"))
+                    ignore=shutil.ignore_patterns(".git", ".claude", ".safety-net-*", "docs", "tests", "__pycache__",
+                                                  "node_modules"))
     pecas = {}
     for raiz, _, arquivos in os.walk(KIT):
         for nome in arquivos:

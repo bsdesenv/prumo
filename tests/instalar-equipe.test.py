@@ -972,7 +972,7 @@ def mutante(tmp, nome, arquivo, de, para):
     """Uma cópia do kit com o trecho trocado; o trecho que não se acha é falha do próprio teste."""
     destino = os.path.join(tmp, "kit-" + nome)
     shutil.copytree(KIT, destino, symlinks=True,
-                    ignore=shutil.ignore_patterns(".git", "__pycache__", "plans", "node_modules"))
+                    ignore=shutil.ignore_patterns(".git", ".safety-net-*", "__pycache__", "plans", "node_modules"))
     caminho = os.path.join(destino, arquivo)
     with open(caminho, encoding="utf-8") as f:
         texto = f.read()
