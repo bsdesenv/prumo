@@ -1134,6 +1134,31 @@ Busca sem opção de oculto (`rg SENHA`) não lê o `.env` e passa. O glob do `r
 
 **Sem a pasta da guarda.** A trava só chama a guarda se ela estiver ao lado dela, em `.claude/hooks/guarda/`. Sem a pasta, a trava barra todo comando `Bash`, inclusive o do `atualizar`, com uma linha dizendo que a guarda não está lá e que é preciso restaurar a pasta `guarda/` do kit. O agente não consegue se consertar pelo `Bash`. O reparo é no terminal, fora do agente: `npx @bsdesenv/prumo atualizar --aplicar` traz a pasta que falta, e `npx @bsdesenv/prumo instalar` reinstala. O limite da trava vale aqui também: é proteção contra acidente, não segurança (seção 10.1).
 
+### 10.1C. O servidor MCP: quem pergunta antes de gravar
+
+Um servidor MCP é um programa que roda na sua máquina a cada sessão, e o comando dele não passa pela trava de `Bash`. Por isso a pergunta vem antes de gravar: depois, só o terminal do Claude Code espera o seu sim para ligar o servidor.
+
+São três os arquivos que guardam servidor: `.mcp.json`, `opencode.json` e `opencode.jsonc`, em qualquer pasta do projeto. A pergunta vale para os dois assistentes.
+
+| Quem grava pela ferramenta de arquivo | O que acontece |
+|---|---|
+| Claude Code nos modos padrão, que aceita edições, automático e sem permissões | Pergunta antes de gravar |
+| OpenCode | Pergunta antes de gravar |
+| OpenCode, `plan` e `explore` | Não gravam |
+
+A tabela foi medida em 24/12/2026, com o Claude Code 2.1.357 e o OpenCode 1.19.5. No Claude Code, a pergunta é o `permissions.ask` do `settings.json`. No OpenCode, o plugin do kit a põe logo depois da regra geral da pessoa.
+
+**O que é barrado no OpenCode.** Dois caminhos escapam da pergunta do OpenCode, e a trava os barra, com o motivo e o jeito certo. O primeiro é mover um arquivo por cima de um dos três, com o `*** Move to:` do `apply_patch`, porque o OpenCode só confere a origem do movimento. O segundo é escrever o nome com outra maiúscula, como `.MCP.json`, que no macOS é o mesmo arquivo. O caminho é normalizado antes de comparar, e `.mcp.json/.` é o `.mcp.json`. A mensagem manda gravar com o `edit` ou o `write`, no nome certo, que é onde a pergunta aparece.
+
+**A regra da pessoa vale.** No Claude Code, só um `ask` ou um `deny` seu nesses arquivos dispensa a pergunta do kit; um `allow` não vence a pergunta. No OpenCode, a pergunta entra depois da sua regra geral (`*`), então um `*: allow` no fim ainda pergunta. A sua regra por caminho vem depois dela e vence, esteja no `edit` ou na chave geral, e a proibição por pasta continua proibindo.
+
+**Os limites, por inteiro.** A pergunta não cobre:
+
+- Gravar o servidor por comando de terminal (`>`, `tee`, `claude mcp add`). No OpenCode e no modo sem permissões do Claude Code, isso passa sem pergunta.
+- Gravar por um link simbólico, no OpenCode. O link se cria por comando de terminal, e a gravação nele não pergunta. O Claude Code recusa.
+- Os outros arquivos que ligam programa. Um agente em `.claude/agents/` pode trazer o próprio servidor, um arquivo em `.opencode/plugins/` roda na partida, e o `.claude/settings.json` guarda as três regras do kit e os ganchos. No Claude Code, o modo padrão pergunta antes de gravar em qualquer um deles. O modo que aceita edições pergunta em `.claude/` e grava em `.opencode/plugins/` sem perguntar. No automático, o assistente decide. No sem permissões e no OpenCode, a gravação passa.
+- O servidor que chega pelo `git pull`. No terminal do Claude Code, ele espera a aprovação. Na extensão e no OpenCode, liga.
+
 ### 10.2. `pre-commit` e `commit-msg`: a spec honesta
 
 | Onde | `spec/_fontes/hooks/pre-commit`, `spec/_fontes/hooks/commit-msg` e `spec/_fontes/hooks/spec-acompanha` |

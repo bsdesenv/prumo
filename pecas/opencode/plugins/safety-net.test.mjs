@@ -528,6 +528,133 @@ if (ESCRITA_PLUGIN.length > 0 && fora_da_aprovacao.length === 0) {
   falhas.push(`  toda ferramenta de ESCRITA passa pela trava-aprovacao: fora do APROVACAO: ${fora_da_aprovacao.join(", ") || "conjunto nao achado"}`)
 }
 
+// O OpenCode pergunta antes de gravar servidor MCP: .mcp.json, opencode.json e opencode.jsonc, em qualquer pasta.
+// O julgamento é o do OpenCode, escrito aqui à parte do plugin: as chaves de permissão que casam com edit valem na
+// ordem do objeto (a string inteira e a geral "*" inclusive), a ÚLTIMA regra que casa com o caminho decide, e as do
+// agente valem depois das gerais. O "*" casa qualquer texto, inclusive "/".
+const globCasa = (padrao, texto) => new RegExp("^" + [...padrao].map((c) => (c === "*" ? ".*" : c === "?" ? "." : c.replace(/[.+^${}()|[\]\\]/g, "\\$&"))).join("") + "$", "s").test(texto)
+const regrasDeEdit = (permissao) => {
+  if (permissao === undefined) return []
+  if (typeof permissao === "string") return [["*", permissao]]
+  return Object.entries(permissao)
+    .filter(([chave]) => globCasa(chave, "edit"))
+    .flatMap(([, regra]) => (typeof regra === "string" ? [["*", regra]] : Object.entries(regra)))
+}
+const decisaoDoOpencode = (config, caminho, agente = null) => [
+  ...regrasDeEdit(config.permission),
+  ...(agente ? regrasDeEdit(config.agent?.[agente]?.permission) : []),
+].filter(([padrao]) => globCasa(padrao, caminho)).pop()?.[1]
+
+// Um caso de config. Cada cenário monta a configuração, chama o gancho config e julga os caminhos em `checar`
+// ([caminho, agente ou null, decisão esperada]). O arquivo comum (src/a.js) tem de manter a decisão de antes, e o
+// `intacto` exige a configuração igual à de antes. Um caso conta uma vez, com todos os cenários dele.
+async function casoConfig(nome, cenarios) {
+  const erros = []
+  for (const { config, checar, intacto = false } of cenarios) {
+    const antes = JSON.parse(JSON.stringify(config))
+    try {
+      if (typeof hooks.config !== "function") throw new Error("o gancho config não existe")
+      await hooks.config(config)
+    } catch (e) {
+      erros.push(e.message)
+      continue
+    }
+    for (const [caminho, agente, esperado] of checar) {
+      const veio = decisaoDoOpencode(config, caminho, agente)
+      if (veio !== esperado) erros.push(`${agente ? `${agente} ` : ""}${caminho}: esperado ${esperado}, veio ${veio}`)
+    }
+    if (decisaoDoOpencode(config, "src/a.js") !== decisaoDoOpencode(antes, "src/a.js")) erros.push("src/a.js mudou de decisão")
+    if (intacto && JSON.stringify(config) !== JSON.stringify(antes)) erros.push("a configuração mudou e devia ficar como estava")
+  }
+  if (erros.length === 0) {
+    passou++
+  } else {
+    falhou++
+    falhas.push(`  ${nome}: ${erros.join("; ")}`)
+  }
+}
+
+// Gravações que escapariam da pergunta do OpenCode: têm de barrar na ponte, com a mensagem que diz o motivo e o jeito certo.
+async function servidorBarra(nome, casos) {
+  const erros = []
+  for (const [ferramenta, args, rotulo] of casos) {
+    let erro = null
+    try {
+      await ponte["tool.execute.before"]({ tool: ferramenta }, { args })
+    } catch (e) {
+      erro = e
+    }
+    if (erro === null) erros.push(`${rotulo} passou`)
+    else if (!erro.message.includes("liga servidor na próxima sessão") || !erro.message.includes("edit ou o write")) erros.push(`${rotulo} barrou sem a mensagem certa`)
+  }
+  if (erros.length === 0) {
+    passou++
+  } else {
+    falhou++
+    falhas.push(`  ${nome}: ${erros.join("; ")}`)
+  }
+}
+
+await casoConfig("servidor pergunta: sem regra da pessoa, os três arquivos perguntam na raiz e em subpasta", [{
+  config: {},
+  checar: [[".mcp.json", null, "ask"], ["opencode.json", null, "ask"], ["opencode.jsonc", null, "ask"],
+    ["sub/.mcp.json", null, "ask"], ["sub/opencode.json", null, "ask"], ["sub/opencode.jsonc", null, "ask"]],
+}])
+await casoConfig("servidor pergunta: edit em texto ask, nada muda", [{
+  config: { permission: { edit: "ask" } }, intacto: true,
+  checar: [[".mcp.json", null, "ask"], ["sub/opencode.json", null, "ask"]],
+}])
+await casoConfig("servidor pergunta: edit em texto deny segue negando", [{
+  config: { permission: { edit: "deny" } }, intacto: true,
+  checar: [[".mcp.json", null, "deny"], ["opencode.json", null, "deny"], ["opencode.jsonc", null, "deny"]],
+}])
+await casoConfig("servidor pergunta: a permissão inteira em texto, allow pergunta e deny segue negando", [
+  { config: { permission: "allow" }, checar: [[".mcp.json", null, "ask"], ["sub/opencode.jsonc", null, "ask"]] },
+  { config: { permission: "deny" }, intacto: true, checar: [[".mcp.json", null, "deny"], ["sub/opencode.json", null, "deny"]] },
+])
+await casoConfig("servidor pergunta: regra por pasta que nega segue negando naquela pasta", [{
+  config: { permission: { edit: { "pasta/*": "deny" } } },
+  checar: [["pasta/.mcp.json", null, "deny"], ["pasta/sub/opencode.json", null, "deny"], [".mcp.json", null, "ask"]],
+}])
+await casoConfig("servidor pergunta: o plan e o explore seguem negando", [{
+  config: { agent: { plan: { permission: { edit: { "outra/*": "allow" } } } } },
+  checar: [[".mcp.json", "plan", "deny"], ["opencode.jsonc", "plan", "deny"], [".mcp.json", "explore", "deny"], [".mcp.json", null, "ask"]],
+}])
+await casoConfig("servidor pergunta: *: allow no fim ainda pergunta, e a liberação do próprio arquivo vence", [
+  { config: { permission: { edit: { "pasta/*": "deny", "*": "allow" } } }, checar: [[".mcp.json", null, "ask"], ["sub/.mcp.json", null, "ask"]] },
+  { config: { permission: { edit: { "*": "allow", "*.mcp.json": "allow" } } }, checar: [[".mcp.json", null, "allow"], ["opencode.json", null, "ask"]] },
+])
+await casoConfig("servidor pergunta: a regra da pessoa no agente vale", [
+  { config: { agent: { plan: { permission: { edit: { "pasta/*": "allow" } } } } }, checar: [["pasta/.mcp.json", "plan", "allow"], [".mcp.json", "plan", "deny"], [".mcp.json", null, "ask"]] },
+  { config: { agent: { plan: { permission: { edit: { "*.mcp.json": "allow" } } } } }, checar: [[".mcp.json", "plan", "allow"], [".mcp.json", null, "ask"]] },
+])
+await casoConfig("servidor pergunta: pasta negada pela pessoa segue negada, e a raiz pergunta", [{
+  config: { permission: { edit: { "*": "allow", "pacotes/*": "deny" } } },
+  checar: [["pacotes/.mcp.json", null, "deny"], ["pacotes/sub/opencode.jsonc", null, "deny"], [".mcp.json", null, "ask"]],
+}])
+await casoConfig("servidor pergunta: ** e */* por pasta seguem negando sub", [
+  { config: { permission: { edit: { "*": "allow", "**/*": "deny" } } }, checar: [["sub/.mcp.json", null, "deny"], [".mcp.json", null, "ask"]] },
+  { config: { permission: { edit: { "*": "allow", "*/*": "deny" } } }, checar: [["sub/.mcp.json", null, "deny"], [".mcp.json", null, "ask"]] },
+])
+await casoConfig("servidor pergunta: a regra em objeto na chave geral segue negando sub", [{
+  config: { permission: { "*": { "*": "allow", "sub/*": "deny" } } },
+  checar: [["sub/.mcp.json", null, "deny"], [".mcp.json", null, "ask"]],
+}])
+await servidorBarra("servidor pergunta: mover por cima e trocar a maiúscula barram", [
+  ["apply_patch", { patchText: patch("*** Update File: src/app.js\n*** Move to: .mcp.json\n@@\n-x\n+y") }, "apply_patch que move para .mcp.json"],
+  ["apply_patch", { patchText: patch("*** Update File: src/app.js\n*** Move to: opencode.jsonc\n@@\n-x\n+y") }, "apply_patch que move para opencode.jsonc"],
+  ["apply_patch", { patchText: patch("*** Update File: .MCP.json\n@@\n-x\n+y") }, "apply_patch que edita .MCP.json"],
+  ["write", { filePath: ".MCP.json", content: "x" }, "write em .MCP.json"],
+  ["edit", { filePath: "Opencode.json", oldString: "x", newString: "y" }, "edit em Opencode.json"],
+])
+await servidorBarra("servidor pergunta: o caminho escrito de outro jeito também barra", [
+  ["apply_patch", { patchText: patch("*** Update File: src/app.js\n*** Move to: .mcp.json/\n@@\n-x\n+y") }, "mover para .mcp.json/"],
+  ["apply_patch", { patchText: patch("*** Update File: src/app.js\n*** Move to: sub/.mcp.json/.\n@@\n-x\n+y") }, "mover para sub/.mcp.json/."],
+  ["apply_patch", { patchText: patch("*** Update File: src/app.js\n*** Move to: opencode.json/x/..\n@@\n-x\n+y") }, "mover para opencode.json/x/.."],
+  ["write", { filePath: ".MCP.json/.", content: "x" }, "write em .MCP.json/."],
+])
+await ponteSemBarrar("apply_patch", { patchText: patch("*** Update File: src/app.js\n*** Move to: src/renomeado.js\n@@\n-x\n+y") }, 1, "servidor pergunta: mover para um nome comum passa")
+
 console.log(`plugin opencode: ${passou} passaram, ${falhou} falharam`)
 if (falhou) {
   console.log("\nFalhas:")

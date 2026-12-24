@@ -183,7 +183,7 @@ justificativa: as quatro tarefas escrevem no CHANGELOG e na documentação, e a 
 - executor: mecanico
 - decidir: -
 
-### T-3001 — O OpenCode pergunta antes de gravar servidor [pendente]
+### T-3001 — O OpenCode pergunta antes de gravar servidor [concluida]
 - refs: AC-3001
 - depende: T-3000
 - escreve: CHANGELOG.md, docs/DOCUMENTACAO.md, docs/plans/README.md, pecas/opencode/plugins/safety-net.js, pecas/opencode/plugins/safety-net.test.mjs
@@ -245,6 +245,7 @@ Reverter os quatro commits, do último para o primeiro. As regras que o `atualiz
 - T-3000: o `settings.json` do kit pergunta antes de gravar os três arquivos e aprova só os dois servidores do kit, pelo nome; o `atualizar` põe as três regras em quem já instalou e avisa da linha que aprova todos, e o `remover` tira as três. Os seis casos novos passam, e cada um reprova quando a regra dele é desfeita. Nos assistentes reais, os 9 casos do Claude Code saem certos, e os 3 do OpenCode esperam a T-3001. O portão fecha em `testar: 161 harnesses verdes`, na segunda rodada: a primeira pegou dois testes com a forma antiga da função, o `assistentes.py` sem `encoding` e uma corrida que já existia, do `tests/instalar-equipe.test.py`, que copia o kit enquanto o teste da trava cria e apaga pastas em `pecas/`.
 - Emenda da sessão, em 24/12/2026: o `tests/instalar-equipe.test.py` e o `tests/instalar-abrir.test.py` copiam a pasta viva do kit, e o teste da trava cria e apaga `pecas/.safety-net-*` ao mesmo tempo. A cópia passa a pular essas pastas, num commit próprio, junto da etapa 2.
 - Erro da sessão: o plano foi aprovado no `b85cb4a` com o `tests/codificacao.test.py` vermelho, por quatro `open()` sem `encoding` no `provas/assistentes.py`. O portão tinha rodado só no `344a01e`, antes do plano. O `ff88a49` corrige.
+- T-3001: no OpenCode, o plugin do kit pergunta antes de gravar os três arquivos, sem trocar a regra da pessoa, e barra o mover por cima e o nome com outra maiúscula. O plugin é o do ensaio, sem uma linha mudada. Os catorze casos novos passam, e cada um reprova em pelo menos uma das nove regras desfeitas numa cópia. A emenda da cópia foi no `efafa92`: com uma pasta de prova ilegível em `pecas/`, a cópia dos dois testes falha antes e passa depois. O portão fecha em `testar: 161 harnesses verdes`, na primeira rodada, e o `assistentes.py` dá os 13 casos certos, nos dois assistentes.
 
 ## Conferência
 

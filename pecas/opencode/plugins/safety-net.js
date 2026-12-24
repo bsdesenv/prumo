@@ -34,7 +34,7 @@
 
 import { spawn } from "node:child_process"
 import { existsSync } from "node:fs"
-import { basename, join, resolve } from "node:path"
+import { basename, join, resolve, posix } from "node:path"
 
 const EXIT_BLOQUEIA = 2
 
@@ -74,6 +74,59 @@ function rodarHook(programa, script, payload) {
     proc.stdin.write(JSON.stringify(payload))
     proc.stdin.end()
   })
+}
+
+// Os arquivos em que se grava servidor MCP, nos dois assistentes. O servidor roda um programa na máquina a cada
+// sessão, e o OpenCode o liga sem perguntar: a pergunta vem na gravação. Ela entra aqui, depois da soma das
+// configurações, e não no opencode.json do projeto: lá, a chave em objeto troca o "ask" ou o "deny" em texto da pessoa.
+const DE_SERVIDOR = [".mcp.json", "opencode.json", "opencode.jsonc"]
+const casa = (padrao, nome) => new RegExp("^" + padrao.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".") + "$", "s").test(nome)
+const emObjeto = (regra) => (typeof regra === "string" ? { "*": regra } : { ...regra })
+
+// As regras que valem para gravar, na ordem em que o OpenCode as lê: a última que casa com o caminho decide.
+const paraGravar = (permissao) => Object.entries(emObjeto(permissao))
+  .filter(([nome]) => casa(nome, "edit")).flatMap(([, regra]) => Object.entries(emObjeto(regra)))
+const decidido = (permissao, arquivo) => paraGravar(permissao).filter(([padrao]) => casa(padrao, arquivo)).pop()?.[1]
+// As do kit entram logo depois da geral da pessoa: a dela por caminho vem depois, e vence. A regra repetida fica no
+// último lugar em que aparece, que é o que decide.
+const comRegras = (permissao, regras) => {
+  const dela = paraGravar(permissao)
+  const i = dela.findLastIndex(([padrao]) => /^\*+$/.test(padrao)) + 1
+  const edit = new Map()
+  for (const [padrao, acao] of [...dela.slice(0, i), ...Object.entries(regras), ...dela.slice(i)]) {
+    edit.delete(padrao)
+    edit.set(padrao, acao)
+  }
+  return { ...emObjeto(permissao), edit: Object.fromEntries(edit) }
+}
+
+// Soma a pergunta à configuração, sem trocar regra da pessoa. O plan e o explore do OpenCode nascem sem gravar nada, e
+// seguem assim: a pergunta de cima abriria exceção neles.
+const perguntarNoServidor = (config) => {
+  const pergunta = {}, nega = {}
+  for (const arquivo of DE_SERVIDOR) {
+    const decisao = decidido(config.permission, arquivo)
+    if (decisao === "ask" || decisao === "deny") continue
+    pergunta["*" + arquivo] = "ask"
+    if (decisao === undefined) nega["*" + arquivo] = "deny"
+  }
+  if (Object.keys(pergunta).length) config.permission = comRegras(config.permission, pergunta)
+  for (const nome of ["plan", "explore"]) {
+    const dele = config.agent?.[nome]
+    const faltam = Object.entries(nega).filter(([padrao]) => decidido(dele?.permission, padrao.slice(1)) === undefined)
+    if (faltam.length) config.agent = { ...config.agent, [nome]: { ...dele, permission: comRegras(dele?.permission, Object.fromEntries(faltam)) } }
+  }
+}
+
+// A pergunta do OpenCode casa o nome como veio e, no apply_patch que move, só a origem. O que escaparia dela é barrado:
+// o destino do "Move to" e o nome com outra maiúscula, que no macOS é o mesmo arquivo.
+const servidorSemPergunta = (args) => {
+  const nome = (caminho) => posix.basename(posix.normalize(String(caminho ?? "").trim().replaceAll("\\", "/")))
+  const doPatch = (cabecalho) => String(args?.patchText ?? "").split(/\r?\n/)
+    .filter((linha) => linha.startsWith(cabecalho)).map((linha) => nome(linha.slice(cabecalho.length)))
+  const gravados = [nome(args?.filePath), ...doPatch("*** Add File:"), ...doPatch("*** Update File:")]
+  return doPatch("*** Move to:").find((n) => DE_SERVIDOR.includes(n.toLowerCase()))
+    ?? gravados.find((n) => !DE_SERVIDOR.includes(n) && DE_SERVIDOR.includes(n.toLowerCase()))
 }
 
 export const SafetyNet = async ({ directory }) => {
@@ -157,8 +210,13 @@ export const SafetyNet = async ({ directory }) => {
   }
 
   return {
+    config: async (config) => perguntarNoServidor(config),
     "tool.execute.before": async (input, output) => {
       await passarPelaTravaPrincipal(input, output)
+      const servidor = ESCRITA.has(input.tool) && servidorSemPergunta(output.args)
+      if (servidor) {
+        throw new Error(`safety-net: gravação bloqueada\nMotivo: o ${servidor} liga servidor na próxima sessão, e por este caminho a pessoa não é perguntada\nGrave com o edit ou o write, no nome certo: a pergunta aparece.`)
+      }
       await passarPelaTravaDeEscrita("trava-frente", ESCRITA, input, output)
       await passarPelaTravaDeEscrita("trava-aprovacao", APROVACAO, input, output)
     },
