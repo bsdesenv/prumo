@@ -13,8 +13,9 @@ jobs:
       contents: read
     # Três rodadas: o Python de hoje e o 3.8, a versão mínima que o conferir-maquina.sh cobra, no
     # Linux (o 3.8 roda no ubuntu-22.04, que ainda o tem no setup-python); e o macOS, com o userland
-    # BSD e o bash 3.2 do sistema. O macOS é o de Intel porque o macos-15 (arm64) ficou sem máquina em
-    # 15 pedidos, em 22 e 23/12/2026, e nada aqui depende do processador. O GitHub o mantém até agosto de 2027.
+    # BSD e o bash 3.2 do sistema, no processador da Apple (arm64), que é o de quem usa Mac hoje. Quando falta
+    # máquina, o GitHub cancela o pedido em 15 min, e se refaz com `gh run rerun <rodada> --failed`. O de Intel
+    # (macos-15-intel) acha máquina na hora, mas levou 60 min e estourou o tempo de cinco testes, em 24/12/2026.
     strategy:
       fail-fast: false
       matrix:
@@ -24,7 +25,7 @@ jobs:
           - python: "3.8"
             os: ubuntu-22.04
           - python: "3.12"
-            os: macos-15-intel
+            os: macos-15
     runs-on: ${{ matrix.os }}
     # O macOS leva de 31 a 38 min, e o testar.sh encerra e nomeia o teste que passa de 30 min: o corte do CI
     # fica acima da soma, para nunca vir antes do nome (em 22/12/2026 cortou aos 60, seis vezes, sem dizer qual).
