@@ -20,6 +20,18 @@ usuário, na abertura da sessão, quando sai tag mais nova.
 
 - **Ctrl+C num comando `prumo ambiente` sai com uma frase.** Antes, a tela enchia de mensagem de erro do programa. (plano 241226-3-dois-devs-no-mesmo-plano)
 
+- **Duas pessoas dividem o mesmo plano com o ambiente num repositório à parte.** Antes, isso só dava com tudo junto do projeto. Agora os comandos das frentes (`frentes.sh prompts`, `assumir`, `frente`, `comunicar`, `comunicados`, `faixa` e `pode-sair`) funcionam também com o plano no repositório à parte, ligado a um servidor. O código vai pelo git do projeto; o plano e os recados vão pelo ambiente. (plano 241226-3-dois-devs-no-mesmo-plano)
+
+- **Quem fica com cada parte se decide no servidor do ambiente.** Se as duas pessoas pedem a mesma parte, vale quem chegou primeiro ao servidor. Fora o que chega do servidor, a sua pasta só muda depois de ele aceitar o envio: sem conseguir enviar, nada fica gravado. Se você mexeu no plano e não salvou, ou salvou e não enviou, o comando para e diz o que rodar antes. (plano 241226-3-dois-devs-no-mesmo-plano)
+
+- **O recado vai na hora, e sozinho.** Com o plano no repositório à parte, o `comunicar` envia só o recado, tenha você o que tiver pela metade. Se ele não puder ir (o servidor não responde ou recusa, o plano ainda não está lá, ou há recado ou anotação sua nos comunicados que ainda não foi), fica gravado na sua cópia, e a mensagem diz o motivo e como enviar. (plano 241226-3-dois-devs-no-mesmo-plano)
+
+- **O que é dos dois se lê no servidor, e não na sua pasta.** Os recados, quem está em cada parte e o `pode sair` do plano vêm do servidor do ambiente, mesmo com mudança sua por salvar. Se a outra pessoa assumiu a sua parte, ou se o plano que está lá ficou quebrado, a conferência antes do envio do código (`frentes.sh faixa`) para e diz, e o texto que o assistente recebe manda rodá-la. O `pode-sair` também para quando há mudança sua no plano que ainda não foi enviada. Se o servidor não responde, o comando diz que não conferiu, em vez de dizer que não há nada novo; a `faixa` avisa e deixa o envio seguir. (plano 241226-3-dois-devs-no-mesmo-plano)
+
+- **Pegar uma parte não apaga arquivo do ambiente.** Se o servidor do código ainda guarda uma cópia velha de um arquivo do ambiente, o comando para, deixa a sua como estava e diz como tirar a cópia de lá. (plano 241226-3-dois-devs-no-mesmo-plano)
+
+- **Aviso quando a fundação (a parte comum) está marcada como pronta e o código não chegou.** Ao pegar a sua parte, o assistente avisa se não acha no servidor do projeto o commit de uma tarefa que vem antes das duas. É um aviso, e não uma recusa. (plano 241226-3-dois-devs-no-mesmo-plano)
+
 ## v1.8.1 (24/12/2026)
 
 - **O Claude Code pergunta antes de gravar um servidor MCP.** Antes, o `settings.json` do kit aprovava todo servidor, e em alguns modos de permissão o assistente gravava o `.mcp.json`, o `opencode.json` ou o `opencode.jsonc` sem perguntar. Agora ele pede o seu sim antes de editar qualquer um dos três, em todo modo, na extensão do VS Code e no terminal. (plano 241226-2-servidor-e-registro)

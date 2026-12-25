@@ -17,6 +17,14 @@
 # começa por `@<sha curto da base>`: `git merge-base HEAD origin/<integracao>`, depois do
 # `git fetch origin <integracao>`.
 #
+# Com o plano no ambiente à parte, o `comunicados` recebe antes e o `comunicar` só busca (`receber --so-busca`); o que
+# é das duas pessoas se lê do que o servidor tem (a ref), e não do arquivo da pasta. O `comunicar` põe a linha numa
+# cópia do plano do servidor e a leva na hora pelo `ambiente enviar --so`, tenha a pessoa o que tiver por salvar ou por
+# enviar; a saída padrão segue sendo só o id. O alvo, o caso e o id olham a cópia somada ao plano da pasta. Não leva
+# quando a seção `## Comunicados` daqui tem linha que não veio do servidor, porque as duas entrariam no mesmo lugar,
+# nem quando o comando não envia: então grava no plano daqui, como no plano junto, sai 0 e diz por que não foi e como
+# levar. Sem servidor ligado, grava aqui sem dizer nada. O `comunicados` sem o servidor diz que não o conferiu.
+#
 # O `vistos:` do registro guarda a chave de cada linha que esta frente já viu (recado, "mesmo caso"
 # e "fechado" que ela mostrou ou gravou): os dois números do `cksum` da linha do arquivo (sem espaço
 # nem CR no fim, tabulação como espaço), unidos por ponto. Novo é o que não está lá, qualquer que
@@ -47,7 +55,11 @@ VALIDADOR="$SCRIPTS/verificar-plano.sh"
 CASCA="$SCRIPTS/frentes.sh"
 TMP=""
 trap '[ -n "$TMP" ] && rm -rf "$TMP"' EXIT
-trap 'exit 1' HUP INT TERM
+trap 'exit 1' HUP TERM
+# No Ctrl+C, o que o `prumo ambiente` já disse (que foi enviado, por exemplo) sai antes. O 3 é o stderr de fora: o
+# trap roda com a saída ainda desviada para o amb.log.
+exec 3>&2
+trap 'cat "$TMP/amb.log" >&3 2> /dev/null; exit 1' INT
 
 sub=${1:-}
 [ $# -gt 0 ] && shift
@@ -115,6 +127,29 @@ DATA="$(printf '%s' "$AGORA" | cut -c1-2)/$(printf '%s' "$AGORA" | cut -c3-4)/20
 # A branch de integração: `integracao:` do convencoes.md (padrão desenv).
 INTEG=$(integracao_de "$RAIZ")
 
+# Plano no ambiente à parte: o que os outros gravaram chega pelo receber. No comunicar ele só busca, para um conflito
+# na pasta não segurar o recado, e é calado: se não der, o envio diz o motivo. Saída 3: o servidor foi consultado, só a
+# pasta não recebeu.
+receber() {
+  amb receber "$@" > "$TMP/amb.log" 2>&1
+}
+SEM_CONFERIR=""
+if plano_a_parte docs/plans/_.md || plano_a_parte spec/features/_.md; then
+  if [ "$sub" = "comunicar" ]; then
+    receber --so-busca
+  else
+    receber
+    cod=$?
+    if [ "$cod" -ne 0 ]; then
+      cat "$TMP/amb.log" >&2
+      [ "$cod" -eq 3 ] || {
+        SEM_CONFERIR=1
+        echo "comunicados: não consegui receber do servidor do ambiente; mostro o que há aqui." >&2
+      }
+    fi
+  fi
+fi
+
 # ---- a frente da sessão, pelo frentes.sh frente (item 3 de ## Contratos) ----
 R_PLANO=""
 R_FRENTE=""
@@ -151,12 +186,29 @@ somar_vistos() {
     }' f=1 "$1" f=2 "$REG" > "$REG.novo.$$" && mv -f "$REG.novo.$$" "$REG"
 }
 
-# Os planos da pasta: docs/plans e spec/features.
-PLANOS=""
-for f in "$RAIZ"/docs/plans/*.md "$RAIZ"/spec/features/*.md; do
-  [ -f "$f" ] && PLANOS="$PLANOS$f
+# Soma a PLANOS os .md da pasta dada.
+somar_planos() {
+  for f in "$1"/*.md; do
+    [ -f "$f" ] && PLANOS="$PLANOS$f
 "
-done
+  done
+}
+
+# Os planos de docs/plans e spec/features, um caminho por linha, em PLANOS. $1 diz de onde: `pasta`, os daqui;
+# `servidor`, as cópias do commit BASE onde a pasta é do ambiente à parte, e os daqui onde não é ou falta a ref;
+# `soma`, os dois.
+listar_planos() {
+  PLANOS=""
+  BASE=$(ref_servidor) || BASE=""
+  [ -z "$BASE" ] || planos_servidor "$TMP/servidor" "$BASE" || exit 1
+  for d in docs/plans spec/features; do
+    if [ "$1" != pasta ] && [ -n "$BASE" ] && plano_a_parte "$d/_.md"; then
+      somar_planos "$TMP/servidor/$d"
+      [ "$1" = soma ] || continue
+    fi
+    somar_planos "$RAIZ/$d"
+  done
+}
 
 # As frentes abertas de um plano (item 3: com tarefa aberta), uma por linha; nada se o plano não
 # está aberto ou não tem bloco plano legível. Com devs 1 a frente é o plano; com 2 ou mais,
@@ -185,11 +237,12 @@ contar_abertas() {
   printf '%s' "$PLANOS" | while IFS= read -r f; do
     [ -n "$f" ] && abertas_de "$f" >> "$TMP/abertas" < /dev/null
   done
+  sort -u -o "$TMP/abertas" "$TMP/abertas"
   NABERTAS=$(grep -c . "$TMP/abertas" 2> /dev/null)
   NABERTAS=${NABERTAS:-0}
 }
 
-# Os casos de todos os planos da pasta, em $TMP/casos.tsv (um registro por linha, em tabulação):
+# Os casos dos planos de PLANOS, em $TMP/casos.tsv, um registro por linha, em tabulação:
 #   E <id> <destino> <arquivo> <texto> <linha>     entrada
 #   M <id> <data> <texto> <linha>                  mesmo caso
 #   F <id> <data> <texto> <linha>                  fechado
@@ -236,6 +289,7 @@ ler_casos() {
 if [ "$sub" = "comunicados" ]; then
   if ! sessao_ler; then
     # Um dev só e um plano aberto: não há outra frente a quem ouvir, e a frente não é exigida (AC-912).
+    listar_planos pasta
     contar_abertas
     if [ "$NABERTAS" -le 1 ]; then
       echo "sem comunicados novos"
@@ -244,6 +298,7 @@ if [ "$sub" = "comunicados" ]; then
     echo "sem frente gravada"
     exit 1
   fi
+  listar_planos servidor
   ler_casos
   # Os casos que interessam à frente, cada recado seguido das respostas dele: <tipo> <o que se
   # mostra> <linha>. Tipo E é o recado aberto para ela; A é o recado que só aparece como contexto
@@ -282,9 +337,10 @@ if [ "$sub" = "comunicados" ]; then
       if ($1 != "E" && !saiu) mostrar(recado, c_recado)
       mostrar($2, c); saiu = 1
     }' f=1 "$REG" f=2 "$TMP/chaves" f=3 "$TMP/interessam.tsv")
+  [ -z "$SEM_CONFERIR" ] || echo "não conferi o servidor do ambiente: pode haver comunicado novo"
   if [ -n "$novos" ]; then
     printf '%s\n' "$novos"
-  else
+  elif [ -z "$SEM_CONFERIR" ]; then
     echo "sem comunicados novos"
   fi
   somar_vistos "$TMP/mostradas"
@@ -293,6 +349,7 @@ fi
 
 # ---- comunicar ----
 sessao_ler || {
+  listar_planos pasta
   # Um dev só e exatamente um plano aberto: a frente é o plano, e não há registro a exigir.
   contar_abertas
   if [ "$NABERTAS" -eq 1 ] && ! grep -q '\.' "$TMP/abertas"; then
@@ -318,29 +375,33 @@ case $devs in "" | *[!0-9]*) devs=1 ;; esac
 N=""
 [ "$devs" -ge 2 ] && N=${R_FRENTE##*.}
 
-ler_casos
-
 # Valida o alvo antes de qualquer gravação (saída 2).
-case $modo in
-  entrada)
-    if [ "$alvo" != "todas" ]; then
-      contar_abertas
-      grep -qxF -- "$alvo" "$TMP/abertas" || {
-        echo "comunicar: o destino $alvo não é frente aberta nem todas." >&2
+confere_alvo() {
+  listar_planos soma
+  ler_casos
+  case $modo in
+    entrada)
+      if [ "$alvo" != "todas" ]; then
+        contar_abertas
+        grep -qxF -- "$alvo" "$TMP/abertas" || {
+          echo "comunicar: o destino $alvo não é frente aberta nem todas." >&2
+          exit 2
+        }
+      fi
+      ;;
+    *)
+      awk -F'\t' -v id="$alvo" '$1 == "E" && $2 == id { f = 1 } END { exit !f }' "$TMP/casos.tsv" || {
+        echo "comunicar: o caso $alvo não existe." >&2
         exit 2
       }
-    fi
-    ;;
-  *)
-    awk -F'\t' -v id="$alvo" '$1 == "E" && $2 == id { f = 1 } END { exit !f }' "$TMP/casos.tsv" || {
-      echo "comunicar: o caso $alvo não existe." >&2
-      exit 2
-    }
-    ;;
-esac
+      ;;
+  esac
+}
+confere_alvo
 
-# A base da citação: o merge-base com origin/<integracao>, depois do fetch (D5 e D23).
-GIT_TERMINAL_PROMPT=0 git -C "$RAIZ" fetch -q origin "$INTEG" > /dev/null 2>&1 || true
+# A base da citação: o merge-base com origin/<integracao>, depois do fetch (D5 e D23). Sem o 3: a limpeza que o git
+# deixa ao fundo depois de um fetch seguraria quem lê a saída por um cano.
+GIT_TERMINAL_PROMPT=0 git -C "$RAIZ" fetch -q origin "$INTEG" > /dev/null 2>&1 3>&- || true
 git -C "$RAIZ" rev-parse -q --verify "refs/remotes/origin/$INTEG^{commit}" > /dev/null 2>&1 || {
   echo "escreva integracao: no convencoes.md" >&2
   exit 1
@@ -352,39 +413,43 @@ base=$(git -C "$RAIZ" merge-base HEAD "origin/$INTEG" 2> /dev/null) || base=""
 }
 SHA=$(git -C "$RAIZ" rev-parse --short "$base") || exit 1
 
-# A linha a gravar.
-case $modo in
-  entrada)
-    ref="C-$AGORA-$R_FRENTE"
-    suf=$(awk -F'\t' -v base="$ref" '
+# A linha a gravar; o sufixo do id olha os comunicados que há agora.
+compor_linha() {
+  case $modo in
+    entrada)
+      ref="C-$AGORA-$R_FRENTE"
+      suf=$(awk -F'\t' -v base="$ref" '
       $1 == "E" { usado[$2] = 1 }
       END {
-        if (!(base in usado)) { print "-"; exit }
-        letras = "bcdefghijklmnopqrstuvwxyz"
-        for (k = 1; k <= 25; k++) { c = substr(letras, k, 1); if (!((base c) in usado)) { print c; exit } }
-        print "!"
-      }' "$TMP/casos.tsv")
-    [ "$suf" != "!" ] || {
-      echo "comunicar: já há 26 comunicados desta frente neste minuto; tente no próximo." >&2
-      exit 1
-    }
-    [ "$suf" = "-" ] && suf=""
-    ID="$ref$suf"
-    LINHA="- **$ID → $alvo:** @$SHA $texto"
-    ;;
-  mesmo)
-    ID=$alvo
-    LINHA="- **mesmo caso: $ID · $DATA:** @$SHA $texto"
-    ;;
-  fechado)
-    ID=$alvo
-    LINHA="- **fechado: $ID · $DATA:** @$SHA $texto"
-    ;;
-esac
+          if (!(base in usado)) { print "-"; exit }
+          letras = "bcdefghijklmnopqrstuvwxyz"
+          for (k = 1; k <= 25; k++) { c = substr(letras, k, 1); if (!((base c) in usado)) { print c; exit } }
+          print "!"
+        }' "$TMP/casos.tsv")
+      [ "$suf" != "!" ] || {
+        echo "comunicar: já há 26 comunicados desta frente neste minuto; tente no próximo." >&2
+        exit 1
+      }
+      [ "$suf" = "-" ] && suf=""
+      ID="$ref$suf"
+      LINHA="- **$ID → $alvo:** @$SHA $texto"
+      ;;
+    mesmo)
+      ID=$alvo
+      LINHA="- **mesmo caso: $ID · $DATA:** @$SHA $texto"
+      ;;
+    fechado)
+      ID=$alvo
+      LINHA="- **fechado: $ID · $DATA:** @$SHA $texto"
+      ;;
+  esac
+}
+compor_linha
 
-# Insere a linha no fim da seção `## Comunicados` (ou da `### Frente <n>` dela), criando o que faltar.
-# O texto vai pelo ambiente: o awk -v tira as barras invertidas.
-LINHA=$LINHA N=$N awk '
+# A linha no fim da seção `## Comunicados` (ou da `### Frente <n>` dela) do plano $1, criando o que faltar. O texto
+# vai pelo ambiente: o awk -v tira as barras invertidas.
+inserir() {
+  LINHA=$LINHA N=$N awk '
   { L[NR] = $0 }
   END {
     nl = NR; linha = ENVIRON["LINHA"]; n = ENVIRON["N"]
@@ -429,10 +494,72 @@ LINHA=$LINHA N=$N awk '
       else print linha
       if ((criar || p == ancora) && p < nl && L[p + 1] !~ /^[ \t\r]*$/) print ""
     }
-  }' "$PLANO_ABS" > "$TMP/novo.md" || exit 1
-cat "$TMP/novo.md" > "$PLANO_ABS" || exit 1
+  }' "$1" > "$TMP/novo.md" && cat "$TMP/novo.md" > "$1"
+}
+
+# As linhas com texto da seção `## Comunicados` do plano $1, o título dela junto.
+secao_de() {
+  awk '/^```/ { fence = !fence } !fence && /^##? / { sec = ($0 ~ /^## Comunicados[ \t\r]*$/) }
+    sec { sub(/[ \t\r]+$/, ""); if ($0 != "") print }' "$1"
+}
+
+# O recado vai numa cópia do plano do servidor, e o comando a leva: o que a pessoa tem na pasta não vai junto. Se o
+# servidor andou, tudo é refeito dele. 1 com o MOTIVO, e com o que fazer em DEPOIS.
+enviar_a_parte() {
+  tent=0
+  while :; do
+    tent=$((tent + 1))
+    # a pasta é lida antes da ref: o que chegar a ela entre as duas leituras já está no servidor lido
+    secao_de "$PLANO_ABS" > "$TMP/pasta.txt"
+    # o id olha a cópia de agora somada à pasta
+    confere_alvo
+    compor_linha
+    [ -n "$BASE" ] && do_ambiente cat-file -e "$BASE:$R_PLANO" 2> /dev/null || {
+      MOTIVO="porque este computador não tem o plano do servidor do ambiente"
+      return 1
+    }
+    # a linha que esta pasta já recebeu, e que o servidor mudou depois, não é daqui
+    : > "$TMP/recebido.md"
+    tinha=$(do_ambiente merge-base HEAD "$BASE" 2> /dev/null) &&
+      plano_servidor "$R_PLANO" "$tinha" > "$TMP/recebido.md"
+    { secao_de "$TMP/servidor/$R_PLANO" && secao_de "$TMP/recebido.md"; } > "$TMP/servidor.txt" || exit 1
+    # o recado novo entraria no mesmo lugar do que só a pasta tem, e a junção daria conflito
+    awk 'FILENAME == ARGV[1] { ja[$0] = 1; next } !($0 in ja) { f = 1 } END { exit !f }' \
+      "$TMP/servidor.txt" "$TMP/pasta.txt" && {
+      MOTIVO="porque a seção ## Comunicados daqui tem recado ou anotação que o servidor não tem, e vão juntos"
+      return 1
+    }
+    mkdir -p "$TMP/envio/${R_PLANO%/*}" && cp "$TMP/servidor/$R_PLANO" "$TMP/envio/$R_PLANO" &&
+      inserir "$TMP/envio/$R_PLANO" || exit 1
+    printf 'docs(plans): comunicado %s\n' "$ID" > "$TMP/msg"
+    amb enviar --so "$R_PLANO" --de "$TMP/envio" --base "$BASE" --mensagem "$TMP/msg" > "$TMP/amb.log" 2>&1
+    cod=$?
+    [ "$cod" -ne 0 ] || return 0
+    [ "$cod" -eq 3 ] && [ "$tent" -lt 3 ] || break
+    receber --so-busca
+  done
+  cat "$TMP/amb.log" >&2
+  MOTIVO="pelo motivo acima"
+  # 4 é o servidor fora: não há o que resolver aqui
+  [ "$cod" -eq 4 ] || {
+    MOTIVO="pelo motivo acima: resolva-o antes"
+    DEPOIS="Depois:"
+  }
+  return 1
+}
+
+MOTIVO=""
+DEPOIS="Vai no envio do fim da etapa, depois do git push do código:"
+if plano_a_parte "$R_PLANO" && [ -n "$(do_ambiente config --get remote.ambiente.url)" ] && enviar_a_parte; then
+  # enviado e não trazido: o comando diz o que falta. Vale o ramo daqui: o arquivo pode ter sido escrito sem ele.
+  do_ambiente show "HEAD:$R_PLANO" 2> /dev/null | grep -qxF -- "$LINHA" || cat "$TMP/amb.log" >&2
+else
+  inserir "$PLANO_ABS" || exit 1
+fi
 # Quem escreveu já viu.
 printf '%s\n' "$LINHA" | chaves_de > "$TMP/mostradas"
 somar_vistos "$TMP/mostradas"
+[ -z "$MOTIVO" ] ||
+  echo "comunicar: $ID está gravado aqui, mas não foi ao servidor, $MOTIVO. $DEPOIS npx @bsdesenv/prumo ambiente salvar && npx @bsdesenv/prumo ambiente enviar" >&2
 echo "$ID"
 exit 0

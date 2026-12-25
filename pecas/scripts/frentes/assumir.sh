@@ -29,6 +29,17 @@
 #       do git, essa frase não) voltam ao (2), até três vezes;
 #   (9) troca para `frente/<frente>` (criado de origin/<i>; se já existe, só troca), grava o registro pelo
 #       `frentes.sh frente` e imprime o prompt, saída 0.
+# Projeto com plano no ambiente à parte (docs/plans ou spec/features): o worktree temporário do (2) leva, por cima
+# do código de origin/<i>, o ambiente como o servidor o tem e esta pasta já aceitou (o merge-base do HEAD dele com
+# refs/remotes/ambiente/main), e o plano é procurado nos dois lugares. O
+# `ambiente receber` roda antes, salvo quando o alvo <plano>.<n> é um plano do git do código. O lado vem do plano
+# achado (plano_a_parte, do comum.sh). Sendo à parte, o (8) entrega o commit e o envio ao `ambiente enviar --so
+# --de` o worktree temporário: nada é escrito na pasta antes de o servidor aceitar, e quem escreve nela é o
+# comando. O `--base` é o commit do servidor de que o worktree saiu; saída 3 dele (o servidor
+# andou) volta ao (2), até três vezes. No (9), a troca de branch não sobrescreve o que o git do código ignora (o
+# ambiente inteiro). O (4) também recusa o plano com mudança por salvar, ou salva e não enviada, no ambiente, que o git do
+# código não vê; não
+# valem ali a recusa do plano ignorado nem a de integração main ou master. O resto é o mesmo código dos dois caminhos.
 # Nunca --force, --no-verify, reset ou stash. O worktree temporário e a pasta de trabalho saem por trap
 # de EXIT, e HUP, INT e TERM viram saída 1 (o trap roda quando o comando em curso termina).
 #
@@ -37,6 +48,8 @@
 # (`pwd -P`: no macOS /var é /private/var), o caminho dos hooks resolvido a mão e o dono lido da ref
 # local já buscada. `PRUMO_AGORA` (ddmmaa-hhmm) troca o relógio do comunicado da troca, para o teste.
 set -u
+# Rodado de dentro de um hook, o git herdaria o repositório e o índice dele.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR
 LC_ALL=C
 export LC_ALL
 GIT_TERMINAL_PROMPT=0
@@ -55,6 +68,10 @@ CASCA="$SCRIPTS/frentes.sh"
 TMP=""
 WT=""
 RAIZ=""
+AMB=0
+AP_GD=""
+APARTE=0
+BASE=""
 
 # Tira o worktree temporário (do git e do disco) e a pasta de trabalho. Roda em toda saída.
 desmonta_wt() {
@@ -65,6 +82,7 @@ desmonta_wt() {
     WT=""
   fi
 }
+
 limpa() {
   desmonta_wt
   if [ -n "$TMP" ]; then
@@ -181,6 +199,57 @@ buscar() {
   return 0
 }
 
+# Se o plano do alvo pode estar no ambiente: só o <plano>.<n> que o worktree já traz do git do código dispensa o
+# receber, e o servidor do ambiente.
+precisa_receber() {
+  case $alvo in
+    *.*)
+      for d in docs/plans spec/features; do
+        ! plano_a_parte "$d/${alvo%.*}.md" && [ -f "$WT/$d/${alvo%.*}.md" ] && return 1
+      done
+      ;;
+  esac
+  return 0
+}
+
+# O plano do ambiente chega à pasta daqui antes de ser lido.
+recebe() {
+  amb receber >&2
+  cod=$?
+  [ "$cod" -ne 0 ] || return 0
+  if [ "$cod" -eq 3 ] && [ -f "$AP_GD/prumo/juncao" ]; then
+    echo "assumir: há uma junção para terminar no ambiente, como está acima: termine-a e rode o assumir de novo." >&2
+  else
+    echo "assumir: não consegui receber o plano do servidor do ambiente, pelo motivo acima (nada foi gravado)." >&2
+  fi
+  return 1
+}
+
+# O que o ambiente tem salvo, por cima do código, num índice à parte. A pasta de planos que é dele só vale dele:
+# a cópia velha que o git do código ainda tenha sai antes (um link no caminho dela fica como está).
+sobrepoe() {
+  for d in docs/plans spec/features; do
+    ! plano_a_parte "$d/_.md" || [ -L "$WT/${d%/*}" ] || rm -rf "$WT/$d"
+  done
+  # A cópia sai do que o servidor tem e esta pasta já aceitou: nenhum script chega a ela sem ter passado pela
+  # conferência do receber, e o `enviar --so` confere que o servidor não andou desse commit. Sem a ref, o daqui, e o
+  # `enviar` diz o que falta no servidor.
+  if ref=$(ref_servidor); then
+    BASE=$(do_ambiente merge-base HEAD "$ref" 2> /dev/null) || return 0
+  else
+    BASE=$(do_ambiente rev-parse -q --verify HEAD 2> /dev/null) || return 0
+  fi
+  for passo in "read-tree $BASE" "checkout-index -a -f"; do
+    # shellcheck disable=SC2086
+    GIT_INDEX_FILE="$TMP/indice" git -C "$WT" --git-dir="$AP_GD" --work-tree="$WT" -c core.fsmonitor=false \
+      -c core.hooksPath=/dev/null $passo > "$TMP/wt.log" 2>&1 || {
+      echo "assumir: não consegui copiar o ambiente salvo para o worktree temporário (nada foi gravado):" >&2
+      sed -n '1,3p' "$TMP/wt.log" >&2
+      return 1
+    }
+  done
+}
+
 # O worktree temporário em origin/<i>, desanexado, sem os hooks do checkout (post-checkout não é o
 # que se quer valendo aqui). Refeito a cada tentativa: a leitura é sempre do que acabou de chegar.
 monta_wt() {
@@ -190,6 +259,10 @@ monta_wt() {
     echo "assumir: não consegui montar o worktree temporário:" >&2
     sed -n '1,3p' "$TMP/wt.log" >&2
     return 1
+  fi
+  if [ "$AMB" -eq 1 ]; then
+    ! precisa_receber || recebe || return 1
+    sobrepoe || return 1
   fi
   # Os scripts, no mesmo caminho relativo de onde este está: o caminho entra no texto dos prompts e
   # do README, e é o que o prompt manda rodar. Se origin os tem, vale o de origin.
@@ -206,8 +279,7 @@ monta_wt() {
   return 0
 }
 
-# Lê o plano de $1 (caminho no worktree): preenche DEVS, ABERTO, COMPART, ESTADO e OD (o dev_<n> de
-# origin, vazio sem nome) em $TMP/dados.
+# Lê o plano de $1: preenche DEVS, ABERTO e ESTADO, e o que o validador entrega em $TMP/dados.
 ler_plano() {
   sh "$VALIDADOR" --dados "$1" > "$TMP/dados" 2> /dev/null || return 1
   DEVS=$(awk -F'\t' '$1 == "devs" { print $2 }' "$TMP/dados")
@@ -217,8 +289,8 @@ ler_plano() {
   return 0
 }
 
-# O alvo vira PLANO, PLANO_REL, PASTA_REL, N e FRENTE, lidos do worktree. Plano que só existe
-# na pasta de trabalho (ignorado pelo git, ou ainda não enviado) é saída 1: a pasta precisa ser versionada.
+# O alvo vira PLANO, PLANO_REL, PASTA_REL, N e FRENTE, lidos do worktree temporário. Plano que só existe na pasta
+# de trabalho (ignorado pelo git, não enviado ou nunca salvo no ambiente) é saída 1.
 resolve_alvo() {
   PLANO=""
   N=""
@@ -249,6 +321,10 @@ resolve_alvo() {
       if [ -z "$PLANO_REL" ]; then
         for d in docs/plans spec/features; do
           if [ -f "$RAIZ/$d/$pn.md" ]; then
+            ! plano_a_parte "$d/$pn.md" || {
+              echo "assumir: o plano $pn só existe nesta pasta: rode npx @bsdesenv/prumo ambiente salvar e npx @bsdesenv/prumo ambiente enviar, e assuma de novo (nada foi gravado)." >&2
+              exit 1
+            }
             echo "assumir: o plano $pn não está em origin/$INTEG: a pasta do plano precisa ser versionada (o plano está ignorado pelo git, ou ainda não foi enviado)." >&2
             exit 1
           fi
@@ -305,6 +381,15 @@ resolve_alvo() {
   return 0
 }
 
+# O histórico de onde o plano mora: origin/<i> ou, à parte, o do ambiente daqui (já recebido).
+historia() {
+  if [ "$APARTE" -eq 1 ]; then
+    git --git-dir="$AP_GD" log HEAD "$@" 2> /dev/null
+  else
+    git -C "$RAIZ" log "refs/remotes/origin/$INTEG" "$@" 2> /dev/null
+  fi
+}
+
 # Quem é o dono em origin: 0 quando sou eu (o nome e, havendo o commit `docs(plans): <nome> assume a
 # frente <frente>` em origin/<i>, o e-mail do autor), 1 quando o nome é outro ou não há dono, 3 quando
 # o nome é o meu e o e-mail do commit não é: outra pessoa com o mesmo nome. Sem esse commit (o nome
@@ -313,7 +398,7 @@ sou_dono() {
   [ -n "$OD" ] || return 1
   [ "$OD" = "$nome" ] || return 1
   assunto="docs(plans): $nome assume a frente $FRENTE"
-  ae=$(git -C "$RAIZ" log "refs/remotes/origin/$INTEG" -F --grep="$assunto" --format='%ae%x09%s' 2> /dev/null |
+  ae=$(historia -F --grep="$assunto" --format='%ae%x09%s' |
     S=$assunto awk -F'\t' '$2 == ENVIRON["S"] { print $1; exit }')
   if [ -n "$ae" ] && [ "$ae" != "$meu_email" ]; then
     return 3
@@ -331,6 +416,27 @@ registro_atual() {
   [ -n "$R_FRENTE" ]
 }
 
+# À parte, a fundação pode constar concluída sem o código ter sido enviado: o mapa de tarefas do ambiente
+# diz o commit de cada uma, e algum tem de estar em origin/<i>. Só avisa.
+avisa_fundacao() {
+  [ "$APARTE" -eq 1 ] || return 0
+  ler_plano "$RAIZ/$PLANO_REL" || return 0
+  status_de "$RAIZ/$PLANO_REL" > "$TMP/status.tsv"
+  falta=""
+  for t in $(awk -F'\t' 'NR == FNR { st[$1] = $2; next } $1 == "tarefa" && $5 == "0" && st[$2] == "concluida" { print $2 }' \
+    "$TMP/status.tsv" "$TMP/dados"); do
+    achou=0
+    for c in $(T=$t awk -F'\t' '$1 == ENVIRON["T"] && $2 !~ /[^0-9a-f]/ { print $2 }' "$RAIZ/docs/plans/mapa-tarefas.tsv" 2> /dev/null); do
+      if git -C "$RAIZ" merge-base --is-ancestor "$c" "refs/remotes/origin/$INTEG" 2> /dev/null; then
+        achou=1
+        break
+      fi
+    done
+    [ "$achou" -eq 1 ] || falta="$falta $t"
+  done
+  [ -z "$falta" ] || echo "assumir: aviso: a fundação consta concluída, mas não achei em origin/$INTEG o commit de:$falta. Confira se o código dela foi enviado." >&2
+}
+
 # Plano em execução: aprovado (nas features, em-implementacao) e aberto (D1). Sai 1 se não.
 confere_execucao() {
   case $ESTADO in
@@ -346,7 +452,7 @@ confere_execucao() {
   fi
 }
 
-# Gera os prompts no worktree temporário, do plano de origin, e guarda o da frente antes de o
+# Gera os prompts no worktree temporário, do plano que está nele, e guarda o da frente antes de o
 # worktree sair: o prompt entregue é sempre o gerado na hora, e a cópia salva no repositório pode estar
 # velha (uma emenda no plano, o molde trocado pela atualização do kit) sem recusar ninguém. Sai 1 com o
 # motivo quando o plano não deixa gerar.
@@ -394,7 +500,7 @@ grava_dev() {
 }
 
 # O comunicado da troca de dono, na `### Frente <n>` de `## Comunicados` (D5), com o id da própria
-# frente (item 2) e o `@<sha>` da base, que é o próprio origin/<i> do worktree.
+# frente (item 2) e o `@<sha>` da base, que é o próprio origin/<i>.
 grava_comunicado() {
   agora=${PRUMO_AGORA:-$(date +%d%m%y-%H%M)}
   ref="C-$agora-$FRENTE"
@@ -406,7 +512,7 @@ grava_comunicado() {
     fi
   done
   [ -n "$id" ] || return 1
-  sha=$(git -C "$WT" rev-parse --short HEAD) || return 1
+  sha=$(git -C "$RAIZ" rev-parse --short "refs/remotes/origin/$INTEG") || return 1
   LINHA="- **$id → $FRENTE:** @$sha a frente $FRENTE passou de $de para $nome." N=$N awk '
     { L[NR] = $0 }
     END {
@@ -475,6 +581,11 @@ if [ -z "$(git -C "$RAIZ" config --get remote.origin.url 2> /dev/null)" ]; then
   exit 1
 fi
 
+if plano_a_parte docs/plans/_.md || plano_a_parte spec/features/_.md; then
+  AMB=1
+  AP_GD=$(git -C "$RAIZ" config --local --get prumo.ambiente)
+fi
+
 HOOKS=$(hooks_principal)
 tent=0
 while :; do
@@ -482,6 +593,12 @@ while :; do
   buscar || exit 1
   monta_wt || exit 1
   resolve_alvo
+  APARTE=0
+  ! plano_a_parte "$PLANO_REL" || APARTE=1
+  [ "$APARTE" -eq 0 ] || [ ! -L "$WT/$PLANO_REL" ] || {
+    echo "assumir: $PLANO_REL é um link, e o assumir não grava através de link (nada foi gravado)." >&2
+    exit 1
+  }
 
   # (3) Quem já é o dono e tem esta pasta registrada nesta frente só confere e recebe o prompt.
   sou_dono
@@ -489,6 +606,7 @@ while :; do
   if [ "$dono" -eq 0 ] && registro_atual && [ "$R_FRENTE" = "$FRENTE" ] && [ "$R_DEV" = "$nome" ]; then
     confere_execucao
     gera_prompts
+    avisa_fundacao
     cat "$TMP/prompt.md"
     exit 0
   fi
@@ -498,14 +616,28 @@ while :; do
     echo "assumir: a árvore tem mudança não commitada: commite ou guarde antes de assumir (nada foi gravado)." >&2
     exit 1
   fi
+  if [ "$APARTE" -eq 1 ] && por_salvar "$PLANO_REL" "$PASTA_REL"; then
+    echo "assumir: o plano $PLANO tem mudança que você ainda não salvou: rode npx @bsdesenv/prumo ambiente salvar antes de assumir (nada foi gravado)." >&2
+    exit 1
+  fi
+  # salvo aqui e não enviado: a cópia sai do servidor, e a frente partiria do plano sem a emenda
+  if [ "$APARTE" -eq 1 ] && [ -n "$(do_ambiente rev-list -1 "$BASE..HEAD" -- "$PLANO_REL" "$PASTA_REL" 2> /dev/null)" ]; then
+    echo "assumir: o plano $PLANO tem mudança salva que o servidor do ambiente ainda não tem: rode npx @bsdesenv/prumo ambiente enviar antes de assumir (nada foi gravado)." >&2
+    exit 1
+  fi
   if registro_atual && [ "$R_FRENTE" != "$FRENTE" ]; then
-    echo "assumir: esta pasta está na frente $R_FRENTE, que ainda tem tarefa aberta. Para $FRENTE use outra pasta: git worktree add <pasta> -b frente/$FRENTE origin/$INTEG" >&2
+    if [ "$AMB" -eq 0 ]; then
+      outra="Para $FRENTE use outra pasta: git worktree add <pasta> -b frente/$FRENTE origin/$INTEG"
+    else
+      outra="Termine a $R_FRENTE ou, para $FRENTE, faça outra cópia do projeto: git clone e, nela, npx @bsdesenv/prumo, opção \"Usar o ambiente da equipe\"."
+    fi
+    echo "assumir: esta pasta está na frente $R_FRENTE, que ainda tem tarefa aberta. $outra" >&2
     exit 1
   fi
 
   # (5) O plano.
   for p in "$PLANO_REL" "$PASTA_REL/README.md" "$PASTA_REL/frente-1/prompt.md"; do
-    if git -C "$RAIZ" check-ignore -q -- "$p" 2> /dev/null; then
+    if [ "$APARTE" -eq 0 ] && git -C "$RAIZ" check-ignore -q -- "$p" 2> /dev/null; then
       echo "assumir: a pasta do plano precisa ser versionada: $p está ignorado pelo git." >&2
       exit 1
     fi
@@ -550,7 +682,7 @@ while :; do
     echo "assumir: frente/$FRENTE já está no worktree $ocupado. Trabalhe lá." >&2
     exit 1
   fi
-  if [ "$gravar" -eq 1 ]; then
+  if [ "$gravar" -eq 1 ] && [ "$APARTE" -eq 0 ]; then
     case $INTEG in
       main | master)
         echo "assumir: a integração é $INTEG e o assumir não envia para ela. Grave dev_$N: $nome no plano por PR e depois rode: frentes.sh frente $PLANO $N --nome \"$nome\"" >&2
@@ -584,10 +716,6 @@ while :; do
     printf '%s\n' "$val" | sed -n '1,8p' >&2
     exit 1
   fi
-  git -C "$WT" add -- "$PLANO_REL" "$PASTA_REL/README.md" > /dev/null 2>&1 || {
-    echo "assumir: não consegui preparar o commit." >&2
-    exit 1
-  }
   printf 'docs(plans): %s assume a frente %s\n' "$nome" "$FRENTE" > "$TMP/msg"
   git interpret-trailers --in-place --if-exists replace --if-missing add \
     --trailer "Plano: $PLANO" --trailer "Frente: $FRENTE" "$TMP/msg" || exit 1
@@ -595,6 +723,31 @@ while :; do
   nome_git=$(git -C "$RAIZ" config user.name 2> /dev/null | tr -d ' \t')
   autor=""
   case $nome_git in "" | root | ubuntu) autor=$nome ;; esac
+  if [ "$APARTE" -eq 1 ]; then
+    # Só o comando fala com o servidor do ambiente e escreve na pasta: confere, varre, commita, envia e a traz.
+    # Vão o plano e a pasta dele como estão no worktree temporário.
+    (
+      [ -z "$autor" ] || {
+        GIT_AUTHOR_NAME=$autor
+        GIT_COMMITTER_NAME=$autor
+        export GIT_AUTHOR_NAME GIT_COMMITTER_NAME
+      }
+      amb enviar --so "$PLANO_REL" "$PASTA_REL" --de "$WT" --base "$BASE" --mensagem "$TMP/msg"
+    ) >&2
+    cod=$?
+    [ "$cod" -ne 0 ] || break
+    if [ "$cod" -eq 3 ]; then
+      [ "$tent" -ge 3 ] || continue
+      echo "assumir: o ambiente mudou nas três tentativas (o do servidor ou o desta pasta); rode de novo." >&2
+    else
+      echo "assumir: o plano não foi ao servidor do ambiente, pelo motivo acima. Nada ficou gravado." >&2
+    fi
+    exit 1
+  fi
+  git -C "$WT" add -- "$PLANO_REL" "$PASTA_REL/README.md" > /dev/null 2>&1 || {
+    echo "assumir: não consegui preparar o commit." >&2
+    exit 1
+  }
   if ! saida=$(git -C "$WT" -c maintenance.auto=false -c core.hooksPath="$HOOKS" ${autor:+-c "user.name=$autor"} commit -q -F "$TMP/msg" 2>&1); then
     echo "assumir: o commit foi recusado. Nada foi enviado:" >&2
     printf '%s\n' "$saida" >&2
@@ -629,14 +782,30 @@ desmonta_wt
 if [ "$gravar" -eq 1 ]; then
   buscar || exit 1
 fi
+# O checkout sobrescreve o ignorado sem perguntar, e o ambiente à parte inteiro é ignorado pelo git do código.
+PROTEGE=""
+[ "$AMB" -eq 0 ] || PROTEGE=--no-overwrite-ignore
+
+# Depois de uma troca recusada: se o que barrou foi arquivo daqui que o alvo ($1) também guarda, diz o que fazer e sai.
+copia_velha() {
+  [ "$AMB" -eq 1 ] && grep -q 'untracked working tree files would be overwritten' "$TMP/co.log" || return 0
+  echo "assumir: nada foi trocado: o código em $1 guarda cópia velha de arquivo do ambiente, e a troca apagaria o seu:" >&2
+  grep '^[[:blank:]]' "$TMP/co.log" | sed -n '1,8p' >&2
+  echo "O seu nome já está no plano. Salve o ambiente (npx @bsdesenv/prumo ambiente salvar); noutro clone do código, tire a cópia (git rm --cached <arquivo>, commit e envio); e rode o assumir de novo." >&2
+  exit 1
+}
 if git -C "$RAIZ" show-ref --verify --quiet "refs/heads/frente/$FRENTE"; then
-  git -C "$RAIZ" checkout -q "frente/$FRENTE" > "$TMP/co.log" 2>&1 || {
+  # shellcheck disable=SC2086
+  git -C "$RAIZ" checkout -q $PROTEGE "frente/$FRENTE" > "$TMP/co.log" 2>&1 || {
+    copia_velha "frente/$FRENTE"
     echo "assumir: não consegui trocar para frente/$FRENTE:" >&2
     sed -n '1,3p' "$TMP/co.log" >&2
     exit 1
   }
 else
-  git -C "$RAIZ" checkout -q --no-track -b "frente/$FRENTE" "refs/remotes/origin/$INTEG" > "$TMP/co.log" 2>&1 || {
+  # shellcheck disable=SC2086
+  git -C "$RAIZ" checkout -q $PROTEGE --no-track -b "frente/$FRENTE" "refs/remotes/origin/$INTEG" > "$TMP/co.log" 2>&1 || {
+    copia_velha "origin/$INTEG"
     echo "assumir: não consegui criar frente/$FRENTE a partir de origin/$INTEG:" >&2
     sed -n '1,3p' "$TMP/co.log" >&2
     exit 1
@@ -647,5 +816,6 @@ fi
   sed -n '1,3p' "$TMP/reg.err" >&2
   exit 1
 }
+avisa_fundacao
 cat "$TMP/prompt.md"
 exit 0

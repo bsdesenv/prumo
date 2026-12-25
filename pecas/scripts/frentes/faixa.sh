@@ -9,10 +9,14 @@
 #           arquivo é de outra frente aberta, e 1 com uma linha por arquivo.
 #
 # Com um dev só (uma frente em execução, ou nenhuma gravada) sai 0 em silêncio antes do fetch: não
-# há outra frente a conferir e nem se pede a ref. Com duas ou mais, a ref `origin/<integracao>`
-# que não existe depois do fetch sai 1 com `escreva integracao: no convencoes.md`. O commit que o
+# há outra frente a conferir e nem se pede a ref. Com duas ou mais, a ref `origin/<integracao>` que
+# não existe depois do fetch sai 1 com `escreva integracao: no convencoes.md`. O commit que o
 # `--no-verify` deixou passar no pre-commit é pego aqui. Commit de merge não traz arquivo próprio:
 # o `git log` o mostra sem diff, e o que ele integrou entra pelos commits da faixa.
+#
+# Com o plano no ambiente à parte, quem está numa frente de um plano repartido busca antes o que o
+# servidor dele tem, sem mexer na pasta, e lê os donos de lá; sem resposta, avisa e segue; com o plano
+# dela ausente ou quebrado lá, sai 1 e diz que não conferiu.
 #
 # Portabilidade (Linux e macOS): POSIX sh e awk, LC_ALL=C, sem `mktemp` sem molde, caminhos
 # físicos, nomes lidos com `-z`, e a rede só no `git fetch` (sem prompt: GIT_TERMINAL_PROMPT=0).
@@ -35,8 +39,29 @@ sub=${1:-}
 }
 
 preparar
-ler_donos || exit 0
+
+# Com o plano à parte e esta pasta numa frente de um plano repartido, o dono se confere no que o servidor do ambiente
+# tem. Só se busca: nada é escrito na pasta no momento do push.
+reg=$(git -C "$RAIZ" rev-parse --git-path prumo-frente 2> /dev/null) || reg=""
+if [ -f "$reg" ] && grep -q '^frente:.*\.[0-9][0-9]*$' "$reg" &&
+  plano_a_parte "$(sed -n 's/^plano:[ ]*//p' "$reg")"; then
+  amb receber --so-busca > "$TMP/amb.log" 2>&1 ||
+    echo "não conferi o servidor do ambiente; vale o que este computador já tinha recebido dele." >&2
+  if ref=$(ref_servidor); then
+    planos_servidor "$TMP/servidor" "$ref" || exit 1
+  fi
+fi
+
+ler_donos
 frente_da_sessao
+# O plano desta frente que o servidor não tem, ou que o validador deixa fora dos donos, não diz de quem é cada arquivo:
+# calar seria dizer que conferiu. O nome sai da coluna da frente: a do plano diz `compartilhado` no arquivo dos dois.
+if [ -d "$TMP/servidor" ] && [ -n "$ATUAL" ] &&
+  ! cut -f 4 "$TMP/donos" | sed 's/\.[0-9]*$//' | grep -qxF -- "${ATUAL%.*}"; then
+  echo "faixa: não conferi: o plano ${ATUAL%.*}, como está no servidor do ambiente, não diz de quem é cada arquivo: falta lá, está quebrado ou briga com outro plano aberto. Rode npx @bsdesenv/prumo ambiente receber; sh spec/_fontes/verificar-plano.sh --donos diz a causa. Acerte o plano, salve, envie e repita a faixa." >&2
+  exit 1
+fi
+[ -s "$TMP/donos" ] || exit 0
 so_a_propria && exit 0
 
 GIT_TERMINAL_PROMPT=0 git -C "$RAIZ" fetch -q origin "$INTEG" > /dev/null 2>&1 < /dev/null || true

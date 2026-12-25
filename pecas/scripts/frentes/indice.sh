@@ -23,7 +23,8 @@
 #
 # A frente da sessão se lê por `frentes.sh frente` (item 3), de modo que o registro de plano fechado
 # e o de ex-dono valem como sem frente gravada. Os donos vêm de um só `verificar-plano.sh --donos`
-# por pasta de plano. Todo git roda com `git -C <raiz>`, e o comando vale de qualquer subpasta.
+# por pasta de plano; a cópia do servidor do ambiente que o faixa.sh deixa em $TMP/servidor vale no
+# lugar da pasta. Todo git roda com `git -C <raiz>`, e o comando vale de qualquer subpasta.
 #
 # Portabilidade (Linux e macOS): POSIX sh e awk, LC_ALL=C, sem `sed -i`, sem `readlink -f`, sem
 # `mktemp` sem molde, caminhos físicos (`pwd -P`: no macOS /var é /private/var), nomes de arquivo
@@ -98,8 +99,10 @@ em_squash() {
 ler_donos() {
   : > "$TMP/donos.bruto"
   for d in docs/plans spec/features; do
-    [ -d "$RAIZ/$d" ] || continue
-    sh "$VALIDADOR" --donos "$RAIZ/$d" >> "$TMP/donos.bruto" 2> /dev/null || {
+    od="$RAIZ/$d"
+    [ ! -d "$TMP/servidor/$d" ] || od="$TMP/servidor/$d"
+    [ -d "$od" ] || continue
+    sh "$VALIDADOR" --donos "$od" >> "$TMP/donos.bruto" 2> /dev/null || {
       echo "indice: não consegui ler os donos (verificar-plano.sh --donos saiu com erro em $d)." >&2
       exit 1
     }

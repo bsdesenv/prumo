@@ -136,12 +136,17 @@ dados_de() {
 }
 
 # O dono da frente n em origin/<integracao>, pela ref local já buscada (sem fetch). Vazio quando
-# não há origin, plano lá, ou dev_<n> preenchido.
+# não há origin, plano lá, ou dev_<n> preenchido. Com o plano no ambiente à parte, vale o que o
+# servidor do ambiente tem (sem rede: plano_servidor).
 dono_em_origem() {
   rel=$1
   n=$2
-  git -C "$RAIZ" rev-parse -q --verify "refs/remotes/origin/$INTEG^{commit}" > /dev/null 2>&1 || return 0
-  git -C "$RAIZ" show "refs/remotes/origin/$INTEG:$rel" > "$TMP/origem.md" 2> /dev/null || return 0
+  if plano_a_parte "$rel"; then
+    plano_servidor "$rel" > "$TMP/origem.md" || return 0
+  else
+    git -C "$RAIZ" rev-parse -q --verify "refs/remotes/origin/$INTEG^{commit}" > /dev/null 2>&1 || return 0
+    git -C "$RAIZ" show "refs/remotes/origin/$INTEG:$rel" > "$TMP/origem.md" 2> /dev/null || return 0
+  fi
   dados_de "$TMP/origem.md" "$TMP/origem.d" || return 0
   d=$(awk -F'\t' -v n="$n" '$1 == "dev" && $2 == n { print $3; exit }' "$TMP/origem.d")
   [ "$d" = "-" ] && d=""

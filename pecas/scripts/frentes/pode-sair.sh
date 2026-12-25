@@ -11,6 +11,9 @@
 #               arquivo de outra frente na faixa não enviada.
 #               Sai 0 se nada recusa; 1 nos demais casos.
 #
+# Com o plano no ambiente à parte, recebe dele antes de ler; o que não chegar à pasta recusa, com o motivo, e o plano
+# daqui que o servidor não tem (por salvar, ou salvo e não enviado) também.
+#
 # Entram todos os planos abertos (proposto ou em execução, inclusive o inválido em conflito ou esperando
 # `depois:`). O plano fora do git (ignorado e nunca commitado) tem a linha lida da árvore, com o aviso de
 # que a mudança desde a tag não foi conferida. Prompt e README salvos velhos não recusam: o `assumir` gera
@@ -51,6 +54,25 @@ recusa() {
   printf '%s\n' "$1" >> "$SAIDA"
   FALHOU=1
 }
+
+# Com o plano no ambiente à parte, o `pode sair` do outro só se lê depois de chegar a esta pasta.
+if plano_a_parte docs/plans/_.md || plano_a_parte spec/features/_.md; then
+  if ! amb receber > "$TMP/amb.log" 2>&1; then
+    recusa "ambiente: a pasta não tem o que o servidor tem; siga o que vai abaixo, rode npx @bsdesenv/prumo ambiente receber e repita o pode-sair"
+    sed 's/^/  /' "$TMP/amb.log" >> "$SAIDA"
+  elif ref=$(ref_servidor); then
+    # a volta: o `pode sair` que só esta pasta tem também não vale
+    set --
+    for d in docs/plans spec/features; do
+      plano_a_parte "$d/_.md" && set -- "$@" ":(glob)$d/*.md"
+    done
+    if ! difere=$(do_ambiente diff --name-only --no-ext-diff --no-textconv "$ref" -- "$@" &&
+      do_ambiente ls-files --others -- "$@") || [ -n "$difere" ]; then
+      recusa "ambiente: há plano daqui que o servidor não tem; rode npx @bsdesenv/prumo ambiente salvar, npx @bsdesenv/prumo ambiente enviar e repita o pode-sair"
+      printf '%s\n' "$difere" | sed 's/^/  /' >> "$SAIDA"
+    fi
+  fi
+fi
 
 # O intervalo: desde a última tag, ou o histórico todo quando não há tag.
 tag=$(git -C "$RAIZ" describe --tags --abbrev=0 HEAD 2> /dev/null) || tag=""

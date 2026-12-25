@@ -295,8 +295,10 @@ gerar_frente() {
   return 0
 }
 
-# O plano (ou a pasta dele) está ignorado pelo git? 0 quando sim.
+# O plano (ou a pasta dele) está ignorado pelo git? 0 quando sim. O que mora no ambiente à parte é
+# ignorado no git do código por desenho.
 plano_ignorado() {
+  plano_a_parte "$PLANO_REL" && return 1
   git -C "$RAIZ" check-ignore -q -- "$PLANO_REL" && return 0
   git -C "$RAIZ" check-ignore -q -- "$PASTA_REL/README.md" && return 0
   git -C "$RAIZ" check-ignore -q -- "$PASTA_REL/frente-1/prompt.md" && return 0
