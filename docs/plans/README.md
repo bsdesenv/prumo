@@ -62,7 +62,7 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
 | 08/12/2026 | [Nenhum termo chega ao GitHub](081226-nenhum-termo-chega-ao-github.md) | concluído em 09/12/2026 |
 | 09/12/2026 | [Auditoria arquitetural: as travas que deixam passar, o executor que morre no teto e a doc que diverge](091226-auditoria-arquitetural.md) | concluído em 10/12/2026 |
 | 09/12/2026 | [Qualidade estrutural: a instância que o atualizar não traz, a sobra do remover e uma fonte só por regra](091226-qualidade-estrutural.md) | concluído em 13/12/2026 |
-| 10/12/2026 | [Onde mora o ambiente de IA: três cenários por projeto](101226-ambiente-fora-do-repositorio.md) | decidido em 14/12/2026: aprovado; a F1 (141226-2) concluída em 15/12/2026; a F2 (151226) proposta; seguem F3 e F4 |
+| 10/12/2026 | [Onde mora o ambiente de IA: três cenários por projeto](101226-ambiente-fora-do-repositorio.md) | decidido em 14/12/2026: aprovado; a F1 (141226-2) concluída em 15/12/2026; a F2 (151226) saiu na 1.7.0; a F4, dois devs no mesmo plano, saiu na 1.9.0, menos a tarefa de trava, que vai à F2 da guarda; segue a F3 |
 | 10/12/2026 | [A trava que não passa calada: várias linhas, o psql, a regra que falha e a conf lida como dado](101226-2-a-conf-lida-sem-executar.md) | concluído em 11/12/2026; CI verde nas três pernas; a 1.6.1 (versão, tag e publicação) é do dono |
 | 11/12/2026 | [Parecer de consumo de 11/12/2026](111226-parecer-de-consumo.md) | decidido em 14/12/2026: melhorias 1, 2 e 3 aprovadas |
 | 14/12/2026 | [Consumo: as três melhorias aprovadas no parecer de 11/12/2026](141226-consumo-tres-melhorias.md) | arquivado em 14/12/2026: as três tarefas concluídas; os quatro itens abertos vão ao próximo parecer de consumo |
@@ -77,13 +77,13 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
 | 22/12/2026 | [A espera mais curta: o teste da trava em partes, os de uma tarefa juntos e o prazo do cache por agente](221226-2-a-espera-sem-regravar.md) | concluído em 23/12/2026; saiu na 1.8.0 |
 | 24/12/2026 | [O pacote leva só o texto antigo que alguém lê](241226-o-pacote-so-com-o-que-se-le.md) | concluído em 24/12/2026; saiu na 1.8.0 |
 | 24/12/2026 | [O assistente pergunta antes de gravar um servidor, e a trava para de guardar comandos](241226-2-servidor-e-registro.md) | concluído em 25/12/2026; saiu na 1.8.1 |
-| 24/12/2026 | [Duas pessoas dividem o mesmo plano, com o ambiente à parte](241226-3-dois-devs-no-mesmo-plano.md) | aprovado em 25/12/2026: é a 1.9.0 |
+| 24/12/2026 | [Duas pessoas dividem o mesmo plano, com o ambiente à parte](241226-3-dois-devs-no-mesmo-plano.md) | concluído em 25/12/2026; saiu na 1.9.0 |
 
 ## Em andamento
 
-- o [241226-3](241226-3-dois-devs-no-mesmo-plano.md), dois devs no mesmo plano, a 1.9.0: aprovado em 25/12/2026, em execução.
+- nenhum plano aprovado em execução.
 
-A ordem do dono em 24/12/2026: a 1.8.0 (a guarda do 161226-2, a espera mais curta do 221226-2 e o pacote menor do 241226), publicada no mesmo dia; a 1.8.1, pequena, com o servidor MCP novo que passa a pedir o sim e o registro da trava fora do commit, publicada em 25/12/2026; a 1.9.0, com dois devs no mesmo plano; depois, uma versão para a F2 da guarda e outra para a F3.
+A ordem do dono em 24/12/2026: a 1.8.0 (a guarda do 161226-2, a espera mais curta do 221226-2 e o pacote menor do 241226), publicada no mesmo dia; a 1.8.1, pequena, com o servidor MCP novo que passa a pedir o sim e o registro da trava fora do commit, publicada em 25/12/2026; a 1.9.0, com dois devs no mesmo plano, publicada em 25/12/2026; depois, uma versão para a F2 da guarda e outra para a F3.
 
 Candidato, sem plano aberto:
 

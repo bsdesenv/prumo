@@ -1,6 +1,6 @@
 # Duas pessoas dividem o mesmo plano, com o ambiente à parte
 
-> 24/12/2026 · kit `prumo` · arquivo vivo · status: aprovado em 25/12/2026 · devs: 1 ·
+> 24/12/2026 · kit `prumo` · arquivo vivo · status: concluído em 25/12/2026 (aprovado em 25/12/2026) · devs: 1 ·
 > Lema: os mesmos comandos, onde quer que o plano more; o que é dos dois se lê e se escreve no servidor, na hora.
 > Linha de base: `sh testar.sh` verde no commit em que o plano for aprovado.
 > O conteúdo das seis tarefas está pronto e provado no ramo local `ensaio/241226-3c`, um commit por tarefa, sobre o desenv `9c6d65b`. Cada tarefa traz o seu commit, na ordem.
