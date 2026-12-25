@@ -390,7 +390,7 @@ devs: 1
 motivo_serial: as seis escrevem no CHANGELOG, e as peças das frentes mudam em três delas
 justificativa: o conteúdo de cada tarefa é um commit do ramo de ensaio, em cima do anterior; em fila, cada commit fecha verde
 
-### T-3100 — O mapa de tarefas fica com as linhas dos dois [pendente]
+### T-3100 — O mapa de tarefas fica com as linhas dos dois [concluida]
 - refs: AC-3100
 - depende: -
 - escreve: CHANGELOG.md, docs/DOCUMENTACAO.md, instalador/ambiente/sobreposto.py, tests/ambiente-dois-devs.test.py
@@ -476,6 +476,8 @@ Reverter os seis commits, do último para o primeiro. Num projeto que já gravou
 ## Comunicados
 
 ## Execução
+
+- T-3100: quando os dois terminam tarefa no mesmo período, os dois envios saem 0 e o mapa fica com as linhas dos dois, inclusive em quem ligou o ambiente antes da regra. O conteúdo é o do ensaio, sem uma linha mudada.
 
 ## Conferência
 

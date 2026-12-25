@@ -4,6 +4,10 @@ Uma seção por versão, e cada versão é uma tag. O `atualizar.py` grava a ver
 (`spec/_fontes/kit.json`) quando todas as cópias diretas ficam em dia, e o `aviso-kit.py` avisa o
 usuário, na abertura da sessão, quando sai tag mais nova.
 
+## Não lançado
+
+- **Duas pessoas no ambiente à parte: o segundo envio não para mais.** O arquivo que liga cada tarefa ao commit dela (`docs/plans/mapa-tarefas.tsv`) fazia o envio da segunda pessoa parar, porque as duas tinham escrito nele. Agora as linhas das duas ficam. O problema vinha da 1.7.0, e nada se perdia. (plano 241226-3-dois-devs-no-mesmo-plano)
+
 ## v1.8.1 (24/12/2026)
 
 - **O Claude Code pergunta antes de gravar um servidor MCP.** Antes, o `settings.json` do kit aprovava todo servidor, e em alguns modos de permissão o assistente gravava o `.mcp.json`, o `opencode.json` ou o `opencode.jsonc` sem perguntar. Agora ele pede o seu sim antes de editar qualquer um dos três, em todo modo, na extensão do VS Code e no terminal. (plano 241226-2-servidor-e-registro)

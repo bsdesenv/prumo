@@ -15,6 +15,7 @@ FALHAS = []
 PRODUTO = "spec/produto.md"
 ESTADO = "spec/estado.md"
 PLANO = "docs/plans/151226-x.md"
+MAPA = "docs/plans/mapa-tarefas.tsv"
 TEXTO = "# Produto\n\nprimeiro\n\nb\n\nc\n\nd\n\nultimo\n"
 AWS = "AK" + "IA" + "IOSFODNN7" + "EXAMPLE"
 # O ambiente.py com o servidor andando depois da busca: o que a corrida faz, na hora certa.
@@ -386,6 +387,27 @@ def caso_tres(tmp):
              == ["de ana\n", "de beto\n", "de caio\n"])
 
 
+def caso_mapa_de_tarefas(tmp):
+    """Os dois terminam tarefa no mesmo período: o mapa, em que cada um só acrescenta linha, fica com as dos dois."""
+    mesa = Mesa(tmp, "mapa")
+    ana, beto = mesa.devs
+    ana.manda(MAPA, "T-001\t%s\n" % ("a" * 40))
+    beto.amb("receber")
+    # o ambiente ligado antes da regra também junta: a junção leva os próprios atributos
+    with open(os.path.join(beto.gitdir(), "info", "attributes"), "w", encoding="utf-8") as f:
+        f.write("* -text -ident !eol !filter !merge !working-tree-encoding !conflict-marker-size\n")
+    for dev, tarefa, letra in ((ana, "T-002", "b"), (beto, "T-003", "c")):
+        dev.escrever(MAPA, "%s%s\t%s\n" % (dev.ler(MAPA), tarefa, letra * 40))
+        dev.amb("salvar")
+    envios = [d.amb("enviar") for d in mesa.devs]
+    conferir("os dois terminam tarefa no mesmo período: os dois envios saem 0", all(rc == 0 for rc, _ in envios),
+             "".join(s for _, s in envios))
+    em_dia(mesa, "mapa de tarefas")
+    linhas = ana.ler(MAPA).splitlines()
+    conferir("o mapa fica com as linhas dos dois, sem marca de conflito",
+             sorted(x.split("\t")[0] for x in linhas) == ["T-001", "T-002", "T-003"], str(linhas))
+
+
 def provar(nome, casos):
     """Cada caso numa mesa nova, e o código de saída da prova."""
     tmp = os.path.realpath(tempfile.mkdtemp(prefix="dois-devs-"))
@@ -400,4 +422,5 @@ def provar(nome, casos):
 
 if __name__ == "__main__":
     sys.exit(provar("ambiente-dois-devs", (caso_sem_conflito, caso_mesmo_trecho, caso_desistir, caso_apaga_e_muda, caso_sujo, caso_solto,
-                 caso_logo_depois_de_clonar, caso_corrida, caso_tres)))
+                 caso_logo_depois_de_clonar, caso_corrida, caso_tres,
+                 caso_mapa_de_tarefas)))

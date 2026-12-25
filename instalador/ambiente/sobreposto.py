@@ -32,7 +32,8 @@ MODO_EXECUTAVEL = 0o755
 MODO_TEXTO = 0o644
 SAIDA_SEM_CHAVE = 5  # git config --unset de uma chave que não existe
 # Acima de todo .gitattributes (o da raiz do projeto também vale para o ambiente): disco e histórico têm os mesmos bytes.
-ATRIBUTOS = "* -text -ident !eol !filter !merge !working-tree-encoding !conflict-marker-size\n"
+ATRIBUTOS = ("* -text -ident !eol !filter !merge !working-tree-encoding !conflict-marker-size\n"
+             "docs/plans/mapa-tarefas.tsv merge=union\n")
 ARQ_REFEITO = "prumo/historico-refeito"
 HISTORICO_REFEITO = (
     "o histórico do servidor foi refeito por fora. Não juntei, para não trazer de volta o que alguém tirou; fale com "
