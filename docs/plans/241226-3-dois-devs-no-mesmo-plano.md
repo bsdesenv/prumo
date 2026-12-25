@@ -487,6 +487,7 @@ Reverter os commits do plano, do último para o primeiro. Num projeto que já gr
 - Correção do CI, na T-3103: o shellcheck fixado, que só o CI roda, reprovou uma linha do `assumir.sh`; ela passou a recusar a pasta sem nome (`${WT:?}`). É a única linha de código fora do ensaio.
 - T-3105: o dia inteiro de duas pessoas, cada uma com a sua parte do plano no ambiente à parte, roda do começo ao fim num teste; o README, a documentação e a tela do instalador dizem que os dois lugares servem para dividir um plano. O conteúdo é o do ensaio, sem uma linha mudada.
 - Correção do juiz, na T-3103: antes de gravar, o `assumir` recusa se o git do código ainda guarda cópia de arquivo do ambiente que a troca de branch mudaria, e diz de que lado tirar; recusa também o plano cujo nome não serve para branch. Dez proteções, cada uma com teste que reprova sem ela.
+- Fecho, em 25/12/2026, no commit e8d5733: `sh testar.sh` com 165 grupos verdes; o CI verde nas três máquinas; o pacote montado desse commit, com o `npx` de verdade e servidores locais, passou nas 26 conferências do dia dos dois; um projeto da 1.8.1 com plano dividido em andamento atualizou nas 47 conferências, e o `prompts --conferir` não chamou nenhum texto de velho.
 
 ## Conferência
 
