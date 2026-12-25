@@ -1,14 +1,15 @@
 #!/bin/sh
 # O README da pasta do plano (D19, D20, item 15 de ## Contratos): a tabela das frentes, o diagrama
-# Mermaid do plano, "qual arquivo é de quem" e o comando dos commits de cada frente.
+# Mermaid do plano, "qual arquivo é de quem" e o comando dos commits de cada frente (este só com o plano
+# no git do projeto).
 # Chamado só pelo prompts.sh (o prompts grava e confere o README junto dos prompts).
 #
 #   readme.sh <plano.md>      imprime o README do plano; com devs 1 não imprime nada (saída 0);
 #                             1 quando o validador não lê o plano
 #
 # Entrada, e só ela: o `verificar-plano.sh --dados` (devs, compartilhados, `dev <n>` e as tarefas com
-# etapa, frente, depende e escreve). Status, comunicados e relógio não entram: a mesma entrada dá o
-# mesmo byte, e só o `quem pegou` muda quando o `dev_<n>` muda.
+# etapa, frente, depende e escreve) e onde o plano mora. Status, comunicados e relógio não entram: a mesma
+# entrada dá o mesmo byte, e só o `quem pegou` muda quando o `dev_<n>` muda.
 #
 # Portabilidade (Linux e macOS): POSIX sh e awk, LC_ALL=C (sort, awk e sed do BSD dão o mesmo byte),
 # valores passados ao awk por ENVIRON e por arquivo (o -v interpreta barras), sem gsub com & ou \ no
@@ -208,14 +209,17 @@ IDS=$(awk -F'\t' '{ printf "%s%s", (c++ ? ", " : ""), $1 }' "$TMP/ord")
     printf '\n-\n'
   fi
 
-  # (d) os commits de cada frente, de 1 a devs.
-  printf '\n## Commits de uma frente\n\n'
-  printf '%s\n\n' "O rodapé \`Frente: <id>\` marca cada commit; este é o comando que lista os de uma frente:"
-  i=1
-  while [ "$i" -le "$DEVS" ]; do
-    printf '%s\n' "- frente $i: \`git log --grep '^Frente: $PLANO.$i\$'\`"
-    i=$((i + 1))
-  done
+  # (d) os commits de cada frente, de 1 a devs. Com o plano no ambiente à parte a mensagem é neutra, sem o
+  # rodapé `Frente:`: não há o que procurar, e a seção não sai.
+  if ! plano_a_parte "$PLANO_REL"; then
+    printf '\n## Commits de uma frente\n\n'
+    printf '%s\n\n' "O rodapé \`Frente: <id>\` marca cada commit; este é o comando que lista os de uma frente:"
+    i=1
+    while [ "$i" -le "$DEVS" ]; do
+      printf '%s\n' "- frente $i: \`git log --grep '^Frente: $PLANO.$i\$'\`"
+      i=$((i + 1))
+    done
+  fi
 } > "$TMP/readme" || exit 1
 
 cat "$TMP/readme"

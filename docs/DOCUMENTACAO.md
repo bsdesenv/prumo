@@ -495,6 +495,8 @@ Os códigos de saída: `0` feito, ou nada a fazer; `1` recusado, com o motivo; `
 
 **Dois devs no mesmo ambiente.** Cada um salva e envia, como faria se o ambiente estivesse no repositório do projeto. O que só um mudou entra sozinho, e o mesmo arquivo mudado em trechos diferentes também: a junção é a do próprio git, num commit de dois pais, sem reescrever o histórico nem forçar o envio. O `docs/plans/mapa-tarefas.tsv`, em que cada um só acrescenta linha, fica com as linhas dos dois. Quando os dois mudaram o mesmo trecho de um texto para gente (`.md` ou `.txt` que não seja agente, comando, skill, gancho nem fixture), o arquivo fica com as duas versões marcadas como "a sua versão" e "a versão do servidor". Deixe o que vale, apague as marcas (o assistente faz isso, se você pedir), rode `prumo ambiente salvar` e depois `prumo ambiente enviar`. Enquanto há marca, o `salvar` recusa e diz a linha, o `enviar` e o `receber` dizem o que falta, e o `estado` mostra o alerta. Se um apagou o arquivo e o outro mudou, fica a versão mudada. Renomear conta como apagar um arquivo e criar outro: se um renomeou e o outro mudou, ficam os dois. O que um programa lê (`settings.json`, `kit.json`, `opencode.json`, ganchos, scripts, agentes, comandos, skills) e o que não é texto nunca leva marca: fica a sua versão, inteira, e a do servidor é copiada para `prumo/do-servidor` na pasta do repositório do ambiente, no caminho que a mensagem diz. A junção também espera o `salvar`: se quiser algo da versão do servidor, traga para o arquivo antes. O `estado` lista esses arquivos.
 
+**Dois devs no mesmo plano.** O plano pode morar no ambiente: o que muda nas frentes está em [Frentes](#frentes-uma-feature-um-ou-mais-devs), em "Com o plano no ambiente à parte".
+
 **O que a junção não faz.** Arquivo do ambiente com mudança não salva no caminho segura tudo: nada é mexido até o `salvar`. Do servidor só entra arquivo comum, ou link para um deles, dentro da lista do ambiente: código do projeto é recusado, no avanço e na junção. A lista conferida é a daqui somada à do `kit.json` que chega: quando um lado põe um grupo à parte, o `receber` do outro traz os arquivos e ajusta o exclude; se algum deles ainda está no git do código naquela cópia, a mensagem manda atualizar o código antes. A tela diz que parte passou a ser guardada, e avisa quando ela traz ganchos e configurações que o assistente roda. Parado no meio, o comando seguinte aplica a lista que faltou. Nenhum gancho do projeto nem do seu git roda nesses comandos, fora os do próprio ambiente, e a assinatura de commit do seu git não vale para o commit de junção. Parada no meio (Ctrl+C, disco cheio, processo morto), o comando seguinte termina o que faltava; se há arquivo para você olhar, ele explica e para, e quem fecha a junção é o `salvar` depois. O arquivo que você muda enquanto o que chega é gravado fica como você deixou: a versão que chegava vai para `prumo/do-servidor`, e a junção espera o `salvar`. Um comando do ambiente por vez em cada cópia: o segundo espera até 30 segundos e depois recusa, dizendo que processo está com a vez, salvo se o primeiro ainda está juntando, gravando, conferindo ou enviando, e então segue esperando e diz isso. Passo que leva mais de 3 segundos diz o que está fazendo (onde o sistema de arquivos não sabe travar, o comando avisa e segue sem a trava); o `estado` só lê e não espera. O `salvar` que esperou e encontra a junção parada mostra o que há e não a fecha: o seguinte fecha. No commit de junção, a varredura do `enviar` olha, no arquivo que resultou, as linhas que nenhum dos dois lados tinha, que é o que você escreveu ao resolver.
 
 **Link e repositório dentro do ambiente.** Link simbólico vale quando o alvo é um caminho relativo que cai num arquivo do próprio ambiente, como o `AGENTS.md` para o `CLAUDE.md`; qualquer outro é recusado no `salvar`, no `receber` e no `clonar`. O link cujo alvo saiu (alguém o renomeou ou apagou) não trava quem recebe: ele entra, com um aviso que diz o que fazer. Uma pasta com git próprio dentro do ambiente fica de fora do `salvar`, que diz qual é.
@@ -669,18 +671,18 @@ depois de nova tentativa, em decisão do dono (merge, tag, publicação, cota ou
 uso. No limite, a etapa para entre tarefas, e o condutor retoma pela linha `retomar` quando o runtime
 voltar.
 
-**O git da frente.** Cada frente trabalha no branch `frente/<id>`, saído da `desenv`, com um commit por
-tarefa verde. Ao fim de cada etapa: `git fetch`, rebase na `origin/desenv`, suíte verde e `git push
-origin HEAD:desenv`, sem trocar de branch. No mesmo computador, cada frente tem o seu worktree. Conflito
-no rebase em arquivo da outra frente para a etapa: a etapa para, e o caso vai ao dono, porque o recorte
-errou. A skill `spec` traz o fluxo na seção "Executar uma etapa", e o `roteamento.md` do projeto, na
-seção do worktree da frente.
+**O git da frente.** Cada frente trabalha no branch `frente/<id>`, saído da `desenv`, com um commit por tarefa
+verde. Ao fim de cada etapa: `git fetch`, rebase na `origin/desenv`, suíte verde e
+`git push origin HEAD:desenv`, sem trocar de branch. No mesmo computador, cada frente tem o seu worktree (a
+sua cópia do projeto, com o plano no ambiente à parte). Conflito no rebase em arquivo da outra frente para a
+etapa: a etapa para, e o caso vai ao dono, porque o recorte errou. A skill `spec` traz o fluxo na seção
+"Executar uma etapa", e o `roteamento.md` do projeto, na seção do worktree da frente.
 
 **Comunicados entre frentes.** Cada frente escreve só no próprio arquivo vivo, na seção `## Comunicados`
 (com dois devs ou mais, na subseção `### Frente <n>` dela), com entradas datadas e sempre com prova
 (arquivo:linha, ou comando e saída). Ninguém escreve no arquivo vivo da outra frente. Todo achado que
 toca arquivo, contrato ou regra de outra frente, bloqueie ou não, vira comunicado. Ao fim de cada etapa,
-depois do rebase, a frente lê essa seção no arquivo vivo da outra e trata o que a afeta antes de seguir.
+depois do rebase, a frente roda `sh spec/_fontes/frentes.sh comunicados` e trata o que a afeta antes de seguir.
 O arquivo é público como o repositório: não leva dado pessoal, nome de pessoa, instituição, outro projeto,
 caminho local, chave, token, senha nem dado crítico de infraestrutura. O comando, o id e o commit citado
 estão na seção seguinte.
@@ -699,8 +701,8 @@ segue a frente, com a data e a hora da máquina, por exemplo `C-051226-1432-minh
 
 **A pasta do plano.** Com dois devs ou mais, o que sai do plano fica numa pasta ao lado de `<plano>.md`,
 com o mesmo nome sem `.md`: o `README.md` da pasta, com a tabela das frentes, o grafo e quem pegou cada
-uma, e o `frente-<n>/prompt.md` de cada frente, de 1 a `devs`. A pasta precisa estar no git, porque é por
-ele que o prompt chega aos outros devs. Todo arquivo gerado começa pela linha do id, que diz a frente, as
+uma, e o `frente-<n>/prompt.md` de cada frente, de 1 a `devs`. A pasta precisa estar no git do projeto, ou
+no ambiente à parte, porque é por um deles que o prompt chega aos outros devs. Todo arquivo gerado começa pela linha do id, que diz a frente, as
 tarefas e o comando que o gerou. Quem edita essa linha à mão faz o `--conferir` acusar o arquivo como velho.
 
 **Prompts.** `sh spec/_fontes/frentes.sh prompts <plano>` gera o prompt de cada frente e o README a partir
@@ -726,9 +728,44 @@ sem gravar nada, quando:
 - falta no plano a orientação de uma das frentes, e o prompt não pode ser gerado;
 - a integração é `main` ou `master`: o nome entra por PR.
 
-Cada frente tem o seu worktree. Quem grava a frente da sessão é a própria sessão do dev: no Claude Code, a
-trava barra `frentes.sh frente <plano>` e `assumir` vindos de subagente. `sh spec/_fontes/frentes.sh frente`,
-sem argumento, mostra a frente que vale.
+Cada frente tem o seu worktree (com o plano no ambiente à parte, a sua cópia do projeto). Quem grava a frente da
+sessão é a própria sessão do dev: no Claude Code, a trava barra `frentes.sh frente <plano>` e `assumir` vindos de
+subagente. `sh spec/_fontes/frentes.sh frente`, sem argumento, mostra a frente que vale.
+
+**Com o plano no ambiente à parte.** Dois devs dividem um plano também quando os planos moram no [repositório à
+parte](#o-repositório-à-parte-o-comando-prumo-ambiente), com um servidor ligado. O que muda:
+
+- a aprovação termina com `prumo ambiente salvar` e `prumo ambiente enviar`: é assim que o plano chega ao outro dev;
+- o `assumir` recebe o ambiente, confere o dono nele e prepara o plano, o README e os prompts numa cópia temporária;
+  a sua pasta só muda depois de o servidor aceitar o envio. Se o servidor andou, recebe de novo, até três vezes.
+  Plano com mudança por salvar no ambiente é recusado, como a árvore suja: salve antes. Com mudança salva e não
+  enviada, também: envie antes, para a frente nascer do plano inteiro. As recusas do plano fora do git e da
+  integração `main` ou `master` não valem;
+- quem está com uma frente aberta e vai pegar outra faz uma segunda cópia do projeto (`git clone` e, nela,
+  `npx @bsdesenv/prumo`, "Usar o ambiente da equipe"): o worktree não traz o ambiente. Não copie a pasta pronta: as duas
+  dividiriam o mesmo repositório do ambiente, e uma desfaria o que a outra salvou;
+- ele avisa, sem recusar, quando a fundação (a parte comum) consta concluída e não acha em `origin/<integração>` o
+  commit de uma tarefa dela;
+- o `comunicar` envia o recado na hora, e só ele, tenha você o que tiver por salvar. Sem resposta do servidor, com o
+  plano ainda fora dele, ou com recado ou anotação na seção `## Comunicados` daqui que ainda não foi, ele fica gravado no
+  plano daqui e vai no envio do fim da etapa, depois do `git push` do código (`prumo ambiente salvar` e `prumo ambiente enviar`). O
+  envio recusado (um segredo no texto, o servidor não confirmado) também o deixa aqui, com o motivo;
+- os recados, o dono de cada frente e o `pode sair` saem do que o servidor do ambiente tem, e não do arquivo da
+  pasta: `comunicados`, `faixa` e `pode-sair` perguntam a ele antes de responder, mesmo com mudança por salvar aqui.
+  Sem o servidor, o `comunicados` diz que não conferiu, a `faixa` avisa e deixa enviar, e o `pode-sair` recusa. Ele recusa também
+  quando há plano mudado aqui que ainda não foi enviado: a versão sai pelo que os dois veem. A `faixa` recusa quando o
+  plano que está no servidor falta ou está quebrado, porque aí não há como saber de quem é cada arquivo;
+- a emenda do plano e o fechamento dele (`status: concluído`) também vão na hora: `prumo ambiente receber` antes, e
+  `salvar` e `enviar` depois;
+- o commit leva só código, com a mensagem neutra e a tarefa em `PRUMO_TAREFA`. A marca `[concluida]` e a linha da
+  `## Execução` vão no plano depois do envio do código, e então `salvar` e `enviar`. Todo recado vai antes da marca
+  e, retomando, a tarefa do `.git/prumo/mapa` com sha no HEAD está feita e não se refaz. Com `main` ou `master`, o
+  branch enviado não leva o nome do plano nem o da frente;
+- sem o rodapé `Frente:`, o README da pasta não traz a seção dos commits de uma frente.
+
+Nos dois casos, com dois devs ou mais, o achado menor da revisão vai à `### Frente <n>` da `## Execução`, e não ao
+`spec/estado.md`: num arquivo só para os dois, as linhas dão conflito. À parte, a linha entra no fim da etapa, com a
+marca `[concluida]`.
 
 **Commit que recusa arquivo de outra frente.** O `pre-commit` chama a peça `frente-commit` antes do filtro de
 arquivos, e ela roda `sh spec/_fontes/frentes.sh indice`. O commit cujo índice tem arquivo dono de outra frente
@@ -796,6 +833,7 @@ ou mais, `Frente: <frente>`, a partir do `T-NNN` do assunto. O agente não digit
 gravada e um `T-NNN` de outra frente, o commit sai com `T-NNN é da frente X; esta pasta está na frente Y`. Com
 um dev só, o commit ganha só o `Plano:`. Para ver os commits de uma frente, use `git log --grep '^Frente: <id>$'`.
 Commits feitos antes de o rodapé chegar ao remoto ficam sem `Frente:`, e nenhum commit antigo se reescreve.
+Com a mensagem neutra o rodapé não é gravado.
 
 ### A profundidade é escolhida, não fixa
 

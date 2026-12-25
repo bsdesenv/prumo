@@ -4,7 +4,8 @@
 # Cada caso monta um repositório descartável numa pasta mktemp, com os scripts copiados para
 # spec/_fontes/ (como num projeto instalado) e um plano de teste com devs 2. Nomes fictícios, nada
 # de rede. O README da pasta do plano sai do readme.sh (os casos dele estão no readme.test.sh); aqui
-# se confere o que o prompts.sh faz com ele: gravar junto e conferir.
+# se confere o que o prompts.sh faz com ele: gravar junto e conferir. No fim, os textos do plano no
+# ambiente à parte, com o commit-msg das peças do kit.
 #
 # Uso: sh pecas/scripts/frentes/prompts.test.sh
 
@@ -686,6 +687,129 @@ saida=$(frentes "$R" prompts "docs/plans/$P.md")
 confere raiz-com-espaco "$PASTA/frente-1/prompt.md
 $PASTA/frente-2/prompt.md" "$saida"
 confere raiz-com-espaco "" "$(frentes "$R" prompts --conferir "$P")"
+
+# ---- o plano no ambiente à parte: os textos mudam (@aparte@), e os do plano junto não (@junto@) ----
+# repo_no_ambiente <dir> <integracao> <o que o ambiente guarda>: repositório com o plano P e um ambiente à
+# parte que cobre o caminho dado; o git do código ignora o que o ambiente guarda.
+repo_no_ambiente() {
+  novo_repo "$1"
+  mkdir -p "$1.ambiente/prumo"
+  printf '%s\n' "$3" > "$1.ambiente/prumo/caminhos"
+  git -C "$1" config prumo.ambiente "$1.ambiente"
+  printf '%s\n' "$3" > "$1/.git/info/exclude"
+  printf '## Commit e release\n\nintegracao: %s\n' "$2" > "$1/spec/convencoes.md"
+  plano_md > "$1/docs/plans/$P.md"
+  commitar "$1" "codigo"
+}
+# linha <arquivo> <começo>: a linha do prompt que começa por <começo>.
+linha() {
+  P_C=$2 awk 'index($0, ENVIRON["P_C"]) == 1' "$1"
+}
+
+# ---- aparte-ordem: a faixa, o código, a marca, o salvar e o enviar, nessa ordem, com push e com PR ----
+for b in desenv main; do
+  R=$T/ap-$b
+  repo_no_ambiente "$R" "$b" "docs/plans/"
+  frentes "$R" prompts "$P" > /dev/null
+  confere aparte-ordem 0 "$?"
+  confere aparte-ordem 0 "$(frentes "$R" prompts --conferir "$P"; echo $?)"
+  pa="$R/$PASTA/frente-1/prompt.md"
+  todo=$(cat "$pa")
+  # o commit do código vem antes do fim da etapa, e a marca só depois do envio dele
+  case $todo in
+    *'PRUMO_TAREFA=T-NNN git commit'*'depois do envio do código.'*'- No fim de cada etapa, nesta ordem:'*) ok ;;
+    *) falha aparte-ordem "$b: o commit do código não vem antes do fim da etapa" ;;
+  esac
+  fim=$(linha "$pa" "- No fim de cada etapa")
+  if [ "$b" = main ]; then envio='git push origin HEAD:refs/heads/<assunto>'; else envio="git push origin HEAD:$b"; fi
+  case $fim in
+    *'frentes.sh faixa` (recusou: não envie, e diga ao dev) e `'"$envio"*'comunique o que houver antes de marcar'*'só então a marca `[concluida]`'*'ambiente salvar'*'ambiente enviar'*) ok ;;
+    *) falha aparte-ordem "$b: fora de ordem: $fim" ;;
+  esac
+  contem aparte-ordem 'confere o dono no servidor do ambiente' "$todo"
+  # retomada pelo mapa local, recado antes da marca e a nota menor só no fim da etapa
+  contem aparte-ordem 'a tarefa do `.git/prumo/mapa` com sha no HEAD já foi commitada: não refaça, só envie e marque.' "$todo"
+  contem aparte-ordem 'antes de marcar: com todas marcadas, o `comunicar` recusa;' "$fim"
+  contem aparte-ordem 'A linha entra no fim da etapa, com a marca: antes disso, o plano por salvar impede a sua pasta de receber o que o outro enviou.' "$todo"
+  contem aparte-ordem 'envia só ele.' "$todo"
+  contem aparte-ordem 'comunicados`, que recebe o ambiente antes de mostrar.' "$todo"
+  contem aparte-ordem 'Se disser que não foi, o recado vai com o `ambiente salvar` e o `ambiente enviar` do fim da etapa.' "$todo"
+  contem aparte-ordem "se confere lendo no servidor o que ela entrega: \`git show origin/$b:<arquivo>\`, com um arquivo do \`escreve\` dela." "$(linha "$pa" "4. Depois de")"
+  contem aparte-ordem 'ambiente estado` não mostra nada por enviar.' "$(linha "$pa" "Suas tarefas estão")"
+  confere aparte-ordem 1 "$(linha "$pa" "Suas tarefas estão" | grep -c .)"
+  for m in '@junto@' '@aparte@' '@push@' '@pr@' 'ainda não existe' 'em origin. Recusado'; do
+    nao_contem aparte-ordem "$m" "$todo"
+  done
+  if [ "$b" = main ]; then
+    contem aparte-ordem 'sem plano nem frente no nome; abra um PR, também sem eles no título;' "$fim"
+    contem aparte-ordem 'Não envie para `main`: o merge é do dono.' "$fim"
+    nao_contem aparte-ordem 'refs/heads/frente' "$todo"
+    nao_contem aparte-ordem "refs/heads/$P" "$todo"
+    nao_contem aparte-ordem 'git push origin HEAD:main' "$todo"
+    nao_contem aparte-ordem 'envie o seu branch' "$todo"
+  else
+    contem aparte-ordem 'e não a cada commit.' "$fim"
+  fi
+done
+
+# ---- aparte-sem-marca: a mensagem não leva T-NNN, Plano: nem Frente:, e a nota menor vai à frente ----
+pa="$T/ap-desenv/$PASTA/frente-1/prompt.md"
+todo=$(cat "$pa")
+nao_contem aparte-sem-marca 'com o `T-NNN` na mensagem' "$todo"
+nao_contem aparte-sem-marca '`Plano:`' "$todo"
+nao_contem aparte-sem-marca '`Frente:`' "$todo"
+contem aparte-sem-marca 'A mensagem não leva plano, frente nem tarefa: o commit-msg recusa.' "$todo"
+contem aparte-sem-marca 'vira linha na sua subseção `### Frente 1` da `## Execução`, e não no `spec/estado.md`' "$todo"
+# O commit que o prompt ensina passa no commit-msg da mensagem neutra; com o T-NNN na mensagem, não passa.
+R=$T/ap-desenv
+mkdir -p "$R/spec/_fontes/hooks" "$R/src/pedidos"
+# Os hooks: no kit, pecas/hooks ao lado de pecas/scripts; instalado, spec/_fontes/hooks dentro da pasta dos scripts.
+if [ -d "$SCRIPTS/../hooks" ]; then
+  HOOKS=$SCRIPTS/../hooks
+else
+  HOOKS=$SCRIPTS/hooks
+fi
+cp "$HOOKS/commit-msg" "$HOOKS/spec-acompanha" "$R/spec/_fontes/hooks/"
+chmod +x "$R/spec/_fontes/hooks/commit-msg" "$R/spec/_fontes/hooks/spec-acompanha"
+printf '{"git": {"mensagem": "neutra"}}\n' > "$R/spec/_fontes/kit.json"
+git -C "$R" config core.hooksPath spec/_fontes/hooks
+ensinado=$(sed -n 's/.*`\(PRUMO_TAREFA=[^`]*\)`.*/\1/p' "$pa" | sed 's/T-NNN/T-002/')
+de='<o que mudou, nas palavras do projeto>'
+contem aparte-sem-marca "PRUMO_TAREFA=T-002 git commit -m \"$de\"" "$ensinado"
+printf 'a\n' > "$R/src/pedidos/criar.ts"
+git -C "$R" add src/pedidos/criar.ts
+antes=${ensinado%%"$de"*}
+depois=${ensinado#*"$de"}
+(cd "$R" && eval "$antes"'cria o pedido'"$depois") > "$T/commit.log" 2>&1
+confere aparte-sem-marca 0 "$?"
+confere aparte-sem-marca "cria o pedido" "$(git -C "$R" log -1 --format=%B)"
+printf 'b\n' > "$R/src/pedidos/criar.ts"
+git -C "$R" add src/pedidos/criar.ts
+(cd "$R" && eval "$antes"'T-002 cria o pedido'"$depois") > "$T/commit.log" 2>&1
+confere aparte-sem-marca 1 "$?"
+contem aparte-sem-marca 'a mensagem leva "T-002"' "$(cat "$T/commit.log")"
+
+# ---- junto-sem-ambiente: com o plano no git do projeto, nada do ambiente à parte, mesmo havendo um ----
+for b in desenv main; do
+  for amb in sem so-spec; do
+    R=$T/junto-$b-$amb
+    if [ "$amb" = sem ]; then
+      repo_com_plano "$R"
+      mkdir -p "$R/spec"
+      printf '## Commit e release\n\nintegracao: %s\n' "$b" > "$R/spec/convencoes.md"
+    else
+      repo_no_ambiente "$R" "$b" "spec/"
+    fi
+    frentes "$R" prompts "$P" > /dev/null
+    confere junto-sem-ambiente 0 "$?"
+    todo=$(cat "$R/$PASTA/frente-1/prompt.md")
+    contem junto-sem-ambiente 'ele confere o dono em origin' "$todo"
+    contem junto-sem-ambiente 'com o `T-NNN` na mensagem' "$todo"
+    for m in ambiente PRUMO_TAREFA 'spec/estado.md' '@junto@' '@aparte@' '@push@' '@pr@'; do
+      nao_contem junto-sem-ambiente "$m" "$todo"
+    done
+  done
+done
 
 printf '%d caso(s): %d passaram, %d falharam\n' "$((passou + falhou))" "$passou" "$falhou"
 [ "$falhou" -eq 0 ] && exit 0

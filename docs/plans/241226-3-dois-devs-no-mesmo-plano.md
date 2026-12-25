@@ -438,7 +438,7 @@ justificativa: o conteúdo de cada tarefa é um commit do ramo de ensaio, em cim
 - executor: mecanico
 - decidir: -
 
-### T-3104 — O texto de partida segue o lugar do plano [pendente]
+### T-3104 — O texto de partida segue o lugar do plano [concluida]
 - refs: AC-3101, AC-3108, AC-3116
 - depende: T-3103
 - escreve: CHANGELOG.md, docs/DOCUMENTACAO.md, manutencao/agentes/etapa.md, pecas/claude/agents/etapa.md, pecas/opencode/agents/etapa.md, pecas/scripts/frentes/prompts.sh, pecas/scripts/frentes/prompts.test.sh, pecas/scripts/frentes/readme.sh, pecas/scripts/frentes/readme.test.sh, pecas/spec/SKILL.md, pecas/spec/templates/ambiente-ia.md, pecas/spec/templates/juiz.md, pecas/spec/templates/roteamento.md, tests/doc-ambiente.test.py, tests/skill-spec.test.py
@@ -481,6 +481,7 @@ Reverter os seis commits, do último para o primeiro. Num projeto que já gravou
 - T-3101: o recado enviado depois de escrito aparece uma vez, até ser visto, e o comando não quebra em pasta com espaço no nome. O conteúdo é o do ensaio, sem uma linha mudada.
 - T-3102: o `ambiente enviar --so` leva só os caminhos pedidos, em cima do que o servidor tem; se o envio é recusado, nada muda no computador da pessoa. O conteúdo é o do ensaio, sem uma linha mudada.
 - T-3103: com o plano no ambiente à parte, cada pessoa assume a sua parte e manda recado, e o dono e o recado ficam no servidor do ambiente, sem commit novo no do código. O conteúdo é o do ensaio, sem uma linha mudada.
+- T-3104: com o plano no ambiente à parte, o texto de partida manda enviar primeiro o código e depois o plano, e ensina um commit que o ambiente aceita; com o plano junto do projeto, o texto não muda. O conteúdo é o do ensaio, sem uma linha mudada.
 
 ## Conferência
 

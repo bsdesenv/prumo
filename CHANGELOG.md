@@ -32,6 +32,12 @@ usuário, na abertura da sessão, quando sai tag mais nova.
 
 - **Aviso quando a fundação (a parte comum) está marcada como pronta e o código não chegou.** Ao pegar a sua parte, o assistente avisa se não acha no servidor do projeto o commit de uma tarefa que vem antes das duas. É um aviso, e não uma recusa. (plano 241226-3-dois-devs-no-mesmo-plano)
 
+- **O texto que cada pessoa recebe para começar segue o lugar do plano.** Com o plano no repositório à parte, o assistente faz o commit só com o código, sem nada do plano na mensagem. Confere se a parte ainda é sua, envia o código, depois marca a tarefa como pronta e envia o ambiente. Onde a entrega é por pedido de revisão, o nome do branch enviado não leva o nome do plano. Com o plano junto do projeto, o texto não muda. (plano 241226-3-dois-devs-no-mesmo-plano)
+
+- **Ao aprovar o plano, ele já vai para a outra pessoa.** Com duas pessoas e o plano no repositório à parte, o assistente recebe o ambiente antes de conferir o plano, e o envia na aprovação e de novo quando a parte comum termina. (plano 241226-3-dois-devs-no-mesmo-plano)
+
+- **A anotação pequena vai para a parte de cada um.** Com duas pessoas ou mais, o que aparece para arrumar depois vai para a parte de quem achou, dentro do plano, e não mais para o `spec/estado.md`: com as duas escrevendo nele, as linhas davam conflito. Vale com o plano junto do projeto e à parte. (plano 241226-3-dois-devs-no-mesmo-plano)
+
 ## v1.8.1 (24/12/2026)
 
 - **O Claude Code pergunta antes de gravar um servidor MCP.** Antes, o `settings.json` do kit aprovava todo servidor, e em alguns modos de permissão o assistente gravava o `.mcp.json`, o `opencode.json` ou o `opencode.jsonc` sem perguntar. Agora ele pede o seu sim antes de editar qualquer um dos três, em todo modo, na extensão do VS Code e no terminal. (plano 241226-2-servidor-e-registro)

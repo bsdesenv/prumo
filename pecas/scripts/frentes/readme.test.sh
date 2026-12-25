@@ -448,6 +448,24 @@ cod=$?
 confere readme-um-dev-nada 0 "$cod"
 confere readme-um-dev-nada "" "$saida"
 
+# ---- aparte-sem-rodape: com o plano no ambiente à parte não há rodapé, e a seção dos commits não sai ----
+R6=$T/aparte
+repo_com_plano "$R6"
+gera "$R6"
+junto=$(sed '/^## Commits de uma frente$/,$d' "$R6/$PASTA/README.md")
+mkdir -p "$R6.ambiente/prumo"
+printf 'docs/plans/\n' > "$R6.ambiente/prumo/caminhos"
+git -C "$R6" config prumo.ambiente "$R6.ambiente"
+gera "$R6"
+confere aparte-sem-rodape 0 "$?"
+aparte=$(cat "$R6/$PASTA/README.md")
+nao_contem aparte-sem-rodape "## Commits de uma frente" "$aparte"
+nao_contem aparte-sem-rodape "Frente: " "$aparte"
+nao_contem aparte-sem-rodape "git log" "$aparte"
+# O resto do arquivo é o mesmo do plano junto do projeto.
+confere aparte-sem-rodape "$junto" "$aparte"
+confere aparte-sem-rodape 0 "$(frentes "$R6" prompts --conferir "$P"; echo $?)"
+
 # ---- readme-uso: argumento demais ou desconhecido sai 2 sem imprimir README ----
 R=$T/base
 for args in "" "--x" "a b"; do

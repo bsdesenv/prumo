@@ -37,7 +37,7 @@ Achado: `<id · prova · problema>`. Orçamento: 6 respostas. Retorno no formato
 
 A triagem é da sessão. Ela aceita o achado ou o rebate com prova. O cruzado só entra no achado contestado: rebate que depende de juízo, e não de prova, vai a um juiz novo com o prompt do cruzado; reproduzir a prova (rodar o comando, ler a linha) é checagem mecânica e vai ao `levantamento`.
 
-- **Severidade:** a da tabela "Triagem do que voltar", em "O passo de revisão" da `SKILL.md`. `BLOQUEIA` e `CORRIGE` se corrigem antes de seguir; `NOTA` vira uma linha em `spec/estado.md`. O errado se rebate com prova; a decisão do dono vira pergunta ao dono.
+- **Severidade:** a da tabela "Triagem do que voltar", em "O passo de revisão" da `SKILL.md`. `BLOQUEIA` e `CORRIGE` se corrigem antes de seguir; `NOTA` vira uma linha em `spec/estado.md`, ou, com `devs` 2 ou mais, na `### Frente <n>` da `## Execução` do plano (à parte, no fim da etapa). O errado se rebate com prova; a decisão do dono vira pergunta ao dono.
 - **Corrija antes de seguir** vale para o achado no código da tarefa, dentro do escopo dela; achado no plano vai ao dono, com a linha `MONTAGEM: <o que> · <arquivo:linha> · <plano e tarefa envolvidos>` e a correção proposta.
 - **LIMITE:** o juiz que volta com `LIMITE:` tem duas saídas, sem terceira: 1 rodada só do que ficou sem conferir, com orçamento de 6, ou o ponto ao dono. O `LIMITE` entra no registro.
 - **Fechamento:** é um, e só com `BLOQUEIA`. Se o painel trouxe `BLOQUEIA`, depois das correções roda 1 juiz de fechamento, só sobre a correção e os `BLOQUEIA`, com orçamento de 6; se não fecha, vai ao dono, sem segunda rodada.

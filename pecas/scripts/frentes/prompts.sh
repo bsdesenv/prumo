@@ -13,7 +13,8 @@
 #
 # Entradas do prompt, e só elas (item 13 de ## Contratos): o `verificar-plano.sh --dados` (devs,
 # compartilhados e as tarefas com etapa, frente, refs, depende e escreve), a seção
-# `## Orientação por frente` (objetivo:, da fundação:, cuidado:) e a `integracao:` do convencoes.md.
+# `## Orientação por frente` (objetivo:, da fundação:, cuidado:), a `integracao:` do convencoes.md e onde o
+# plano mora (no git do projeto ou no ambiente à parte).
 # Status, dev_<n>, comunicados e relógio não entram: a mesma entrada dá o mesmo byte.
 #
 # O README da pasta do plano (D20) sai do frentes/readme.sh, da mesma pasta, só do `--dados`: traz o
@@ -135,8 +136,10 @@ carregar() {
   return 0
 }
 
-# ---- o molde (item 13). Linhas "@push@ " e "@pr@ " são as duas que a integração main ou master
-# troca; o gerador fica com uma de cada par. A linha do id vem primeiro (item 15, AC-947).
+# ---- o molde (item 13). A linha do id vem primeiro (item 15, AC-947). O começo da linha diz quando ela
+# sai, e o gerador fica com uma de cada par: "@junto@ " com o plano no git do projeto e "@aparte@ " com o
+# plano no ambiente à parte (plano_a_parte); "@push@ " com a integração que recebe o envio e "@pr@ " com
+# main ou master. A linha que leva os dois começa pelo de onde o plano mora: "@aparte@ @push@ ".
 molde() {
   cat <<'EOF'
 > id {frente} · plano [{plano}.md](../../{plano}.md) · tarefas {tarefas-ids} · gerado por `{frentes} prompts {plano}`: não edite
@@ -155,28 +158,38 @@ Você executa só a frente {n} de {devs} do plano `{caminho}`. O plano é a font
 {cuidado}
 
 ## Antes da primeira edição
-1. Rode sempre `sh {frentes} assumir {frente}` (pode repetir: ele confere o dono em origin). Recusado, pare e diga ao dev o motivo.
+@junto@ 1. Rode sempre `sh {frentes} assumir {frente}` (pode repetir: ele confere o dono em origin). Recusado, pare e diga ao dev o motivo.
+@aparte@ 1. Rode sempre `sh {frentes} assumir {frente}` (pode repetir: ele confere o dono no servidor do ambiente). Recusado, pare e diga ao dev o motivo.
 2. Trabalhe no branch `frente/{frente}`.
 3. Do plano, leia só `## Contratos`, os blocos das suas tarefas com o `contexto` de cada uma, os `#### AC-` listados nos `refs` delas e as decisões `D` que o `contexto` citar. Nunca o plano inteiro.
-4. Depois do `git fetch`, a próxima é a primeira de "Suas tarefas" que não está `[concluida]` e cujas dependências estão concluídas na `origin/{integracao}` ou no seu branch.
+@junto@ 4. Depois do `git fetch`, a próxima é a primeira de "Suas tarefas" que não está `[concluida]` e cujas dependências estão concluídas na `origin/{integracao}` ou no seu branch.
+@aparte@ 4. Depois de `git fetch` e de `sh {frentes} comunicados`, que recebe o ambiente, a próxima é a primeira de "Suas tarefas" que não está `[concluida]` e cujas dependências estão concluídas no plano, com o código delas em `origin/{integracao}` ou no seu branch. O código de uma dependência se confere lendo no servidor o que ela entrega: `git show origin/{integracao}:<arquivo>`, com um arquivo do `escreve` dela.
 
 ## Suas tarefas, na ordem
 {tarefas}
 
 ## Regras
 - O `escreve` é previsão. Mude também o arquivo de fora dele que o AC ou o teste pedir, e diga no retorno. Não toque no arquivo de outra frente, no de tarefa que roda ao mesmo tempo, nem no de trava; o commit recusa arquivo de outra frente. AC, contrato e decisão do plano não mudam na execução. Nos compartilhados ({compartilhados}) escreva só na sua própria entrada, e, no plano, só no status das suas tarefas e na sua subseção `### Frente {n}`.
-- Um commit por tarefa, com o `T-NNN` na mensagem, só com a `prova` e o `verifica` dela verdes. A marca `[concluida]` e a sua linha na `## Execução` vão nesse mesmo commit, nunca num commit à parte. O rodapé `Plano:` e `Frente:` o hook do commit-msg grava: não o digite.
-- Achou algo que toca arquivo, contrato ou regra de outra frente, bloqueie ou não: comunicar, com `sh {frentes} comunicar <frente|todas> "<achado com arquivo:linha, ou comando e saída>"` (o comando grava o `@<commit-base>` antes do texto, e o `arquivo:linha` vale nesse commit). Se o subcomando sair com o uso (ainda não existe), grave à mão no formato que o `Cuidado` traz, com o `@` da base, `git rev-parse --short "$(git merge-base HEAD origin/{integracao})"` depois de `git fetch origin {integracao}`. Não conserte o arquivo dela.
-- No começo de cada etapa: `git fetch`, `git rebase --autostash` na `origin/{integracao}` e `sh {frentes} comunicados`. Se o subcomando sair com o uso (ainda não existe), leia só a seção `## Comunicados` do plano, como está em `origin/{integracao}`.
-@push@ - No fim de cada etapa e logo depois de cada comunicado: `git fetch`, `git rebase --autostash` na `origin/{integracao}`, portão do projeto verde e `git push origin HEAD:{integracao}`, nunca `--force`. Conflito no rebase: quem integra junta as duas mudanças e roda a suíte. Se elas se contradizem, ou o arquivo é da outra frente, registre em `## Comunicados` e siga com outra tarefa.
-@pr@ - No fim de cada etapa e logo depois de cada comunicado: `git fetch`, `git rebase --autostash` na `origin/{integracao}` e portão do projeto verde. Não envie para `{integracao}`: envie o seu branch e abra um PR; o merge é do dono. Conflito no rebase: quem integra junta as duas mudanças e roda a suíte. Se elas se contradizem, ou o arquivo é da outra frente, registre em `## Comunicados` e siga com outra tarefa.
+@junto@ - Um commit por tarefa, com o `T-NNN` na mensagem, só com a `prova` e o `verifica` dela verdes. A marca `[concluida]` e a sua linha na `## Execução` vão nesse mesmo commit, nunca num commit à parte. O rodapé `Plano:` e `Frente:` o hook do commit-msg grava: não o digite.
+@aparte@ - Um commit de código por tarefa, só com a `prova` e o `verifica` dela verdes: `PRUMO_TAREFA=T-NNN git commit -m "<o que mudou, nas palavras do projeto>"`. A mensagem não leva plano, frente nem tarefa: o commit-msg recusa. A marca `[concluida]` e a sua linha na `## Execução` vão no plano, depois do envio do código. Retomando, a tarefa do `.git/prumo/mapa` com sha no HEAD já foi commitada: não refaça, só envie e marque.
+@aparte@ - O achado menor da revisão, e o que você achar para arrumar fora da tarefa, vira linha na sua subseção `### Frente {n}` da `## Execução`, e não no `spec/estado.md`: num arquivo só para os dois, as linhas dão conflito. A linha entra no fim da etapa, com a marca: antes disso, o plano por salvar impede a sua pasta de receber o que o outro enviou.
+@junto@ - Achou algo que toca arquivo, contrato ou regra de outra frente, bloqueie ou não: comunicar, com `sh {frentes} comunicar <frente|todas> "<achado com arquivo:linha, ou comando e saída>"` (o comando grava o `@<commit-base>` antes do texto, e o `arquivo:linha` vale nesse commit). Se o subcomando sair com o uso (ainda não existe), grave à mão no formato que o `Cuidado` traz, com o `@` da base, `git rev-parse --short "$(git merge-base HEAD origin/{integracao})"` depois de `git fetch origin {integracao}`. Não conserte o arquivo dela.
+@aparte@ - Achou algo que toca arquivo, contrato ou regra de outra frente, bloqueie ou não: comunicar, com `sh {frentes} comunicar <frente|todas> "<achado com arquivo:linha, ou comando e saída>"` (o comando grava o `@<commit-base>` antes do texto, e o `arquivo:linha` vale nesse commit). O comando grava o recado e envia só ele. Se disser que não foi, o recado vai com o `ambiente salvar` e o `ambiente enviar` do fim da etapa. Não conserte o arquivo dela.
+@junto@ - No começo de cada etapa: `git fetch`, `git rebase --autostash` na `origin/{integracao}` e `sh {frentes} comunicados`. Se o subcomando sair com o uso (ainda não existe), leia só a seção `## Comunicados` do plano, como está em `origin/{integracao}`.
+@aparte@ - No começo de cada etapa: `git fetch`, `git rebase --autostash` na `origin/{integracao}` e `sh {frentes} comunicados`, que recebe o ambiente antes de mostrar.
+@junto@ @push@ - No fim de cada etapa e logo depois de cada comunicado: `git fetch`, `git rebase --autostash` na `origin/{integracao}`, portão do projeto verde e `git push origin HEAD:{integracao}`, nunca `--force`. Conflito no rebase: quem integra junta as duas mudanças e roda a suíte. Se elas se contradizem, ou o arquivo é da outra frente, registre em `## Comunicados` e siga com outra tarefa.
+@aparte@ @push@ - No fim de cada etapa, nesta ordem: `git fetch`, `git rebase --autostash` na `origin/{integracao}`, portão do projeto verde, `sh {frentes} faixa` (recusou: não envie, e diga ao dev) e `git push origin HEAD:{integracao}`, nunca `--force`; comunique o que houver antes de marcar: com todas marcadas, o `comunicar` recusa; só então a marca `[concluida]`, a sua linha na `## Execução`, `npx @bsdesenv/prumo ambiente salvar` e `npx @bsdesenv/prumo ambiente enviar`. Numa frente, o envio do ambiente vem depois do envio do código, e não a cada commit. Conflito no rebase: quem integra junta as duas mudanças e roda a suíte. Se elas se contradizem, ou o arquivo é da outra frente, registre em `## Comunicados` e siga com outra tarefa.
+@junto@ @pr@ - No fim de cada etapa e logo depois de cada comunicado: `git fetch`, `git rebase --autostash` na `origin/{integracao}` e portão do projeto verde. Não envie para `{integracao}`: envie o seu branch e abra um PR; o merge é do dono. Conflito no rebase: quem integra junta as duas mudanças e roda a suíte. Se elas se contradizem, ou o arquivo é da outra frente, registre em `## Comunicados` e siga com outra tarefa.
+@aparte@ @pr@ - No fim de cada etapa, nesta ordem: `git fetch`, `git rebase --autostash` na `origin/{integracao}`, portão do projeto verde, `sh {frentes} faixa` (recusou: não envie, e diga ao dev) e `git push origin HEAD:refs/heads/<assunto>`, em que `<assunto>` diz o que mudou, nas palavras do projeto, sem plano nem frente no nome; abra um PR, também sem eles no título; comunique o que houver antes de marcar: com todas marcadas, o `comunicar` recusa; só então a marca `[concluida]`, a sua linha na `## Execução`, `npx @bsdesenv/prumo ambiente salvar` e `npx @bsdesenv/prumo ambiente enviar`. Não envie para `{integracao}`: o merge é do dono. Numa frente, o envio do ambiente vem depois do envio do código, e não a cada commit. Conflito no rebase: quem integra junta as duas mudanças e roda a suíte. Se elas se contradizem, ou o arquivo é da outra frente, registre em `## Comunicados` e siga com outra tarefa.
 - Dependência da fundação que ainda não está em `origin/{integracao}`: não faça a tarefa, siga nas que não dependem dela e diga ao dev o que espera.
 - Merge na `main`, tag, publicação e mudança no que `## Contratos`, um `AC-` ou uma decisão `D` fixam são do dono: pare e pergunte.
 - Dúvida que o plano não responde: pergunte ao dev, não escolha por conta própria.
 
 ## Pronto quando
-@push@ Suas tarefas estão `[concluida]`, `sh {validador} {caminho}` sai 0, o portão do projeto está verde, o trabalho está em `origin/{integracao}` e a sua subseção de `## Execução` diz o que foi feito e o que ficou.
-@pr@ Suas tarefas estão `[concluida]`, `sh {validador} {caminho}` sai 0, o portão do projeto está verde, o trabalho está num PR para `{integracao}` e a sua subseção de `## Execução` diz o que foi feito e o que ficou.
+@junto@ @push@ Suas tarefas estão `[concluida]`, `sh {validador} {caminho}` sai 0, o portão do projeto está verde, o trabalho está em `origin/{integracao}` e a sua subseção de `## Execução` diz o que foi feito e o que ficou.
+@aparte@ @push@ Suas tarefas estão `[concluida]`, `sh {validador} {caminho}` sai 0, o portão do projeto está verde, o trabalho está em `origin/{integracao}`, a sua subseção de `## Execução` diz o que foi feito e o que ficou e `npx @bsdesenv/prumo ambiente estado` não mostra nada por enviar.
+@junto@ @pr@ Suas tarefas estão `[concluida]`, `sh {validador} {caminho}` sai 0, o portão do projeto está verde, o trabalho está num PR para `{integracao}` e a sua subseção de `## Execução` diz o que foi feito e o que ficou.
+@aparte@ @pr@ Suas tarefas estão `[concluida]`, `sh {validador} {caminho}` sai 0, o portão do projeto está verde, o trabalho está num PR para `{integracao}`, a sua subseção de `## Execução` diz o que foi feito e o que ficou e `npx @bsdesenv/prumo ambiente estado` não mostra nada por enviar.
 EOF
 }
 
@@ -262,8 +275,9 @@ gerar_frente() {
 
   molde > "$TMP/molde"
   case $INTEG in main | master) modo=pr ;; *) modo=push ;; esac
+  if plano_a_parte "$PLANO_REL"; then casa=aparte; else casa=junto; fi
   P_FRENTE=$gf P_PLANO=$PLANO P_N=$gn P_DEVS=$DEVS P_CAMINHO=$PLANO_REL P_FRENTES=$FRENTES_REL \
-    P_VALIDADOR=$VALIDADOR_REL P_INTEG=$INTEG P_COMP=$COMPART P_IDS=$ids P_MODO=$modo \
+    P_VALIDADOR=$VALIDADOR_REL P_INTEG=$INTEG P_COMP=$COMPART P_IDS=$ids P_MODO=$modo P_CASA=$casa \
     F_OBJ="$TMP/o/$gn.objetivo" F_FUN="$TMP/o/$gn.fundacao" F_CUI="$TMP/o/$gn.cuidado" F_TAR="$TMP/tarefas.$gn" \
     awk '
       function troca(s, de, para,   r, i) {
@@ -274,6 +288,8 @@ gerar_frente() {
       function arq(f,   l) { while ((getline l < f) > 0) print l; close(f) }
       {
         l = $0
+        if (sub(/^@junto@ /, "", l)) { if (ENVIRON["P_CASA"] != "junto") next }
+        else if (sub(/^@aparte@ /, "", l)) { if (ENVIRON["P_CASA"] != "aparte") next }
         if (sub(/^@push@ /, "", l)) { if (ENVIRON["P_MODO"] != "push") next }
         else if (sub(/^@pr@ /, "", l)) { if (ENVIRON["P_MODO"] != "pr") next }
         if (l == "{objetivo}") { arq(ENVIRON["F_OBJ"]); next }

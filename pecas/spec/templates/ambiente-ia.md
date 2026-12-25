@@ -356,7 +356,7 @@ Implementa, verifica, commita. Verificação obrigatória:
 <comandos reais de lint e teste deste projeto>
 ```
 
-Um commit por tarefa. Zero scope creep: achou outra coisa para arrumar, registra em `estado.md` e segue.
+Um commit por tarefa. Zero scope creep: achou outra coisa para arrumar, registra em `estado.md` e segue. Com mais de um dev, o registro vai à `### Frente <n>` dele na `## Execução` do plano (à parte, no fim da etapa): num arquivo só para os dois, as linhas dão conflito.
 
 ### Passo 6: a spec continua verdadeira
 

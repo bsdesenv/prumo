@@ -265,8 +265,9 @@ COMUNICADO = {
         r"escreve só no próprio arquivo vivo", r"Ninguém escreve no arquivo vivo da outra frente"],
     "entradas datadas, com prova": [
         r"entradas datadas", r"sempre com prova \(arquivo:linha, ou comando e saída\)"],
-    "lê a seção da outra depois do rebase e trata antes de seguir": [
-        r"depois do rebase, a frente lê essa seção no arquivo vivo da outra e trata o que a afeta antes de seguir"],
+    "roda o comunicados depois do rebase e trata antes de seguir": [
+        r"depois do rebase, a frente roda `sh spec/_fontes/frentes\.sh comunicados`, que mostra o que é novo para "
+        r"ela, e trata o que a afeta antes de seguir"],
     "a lista do que não pode entrar": ["público como o repositório"] + LISTA_PROIBIDA,
     "a checagem de segredo roda antes do commit": [r"checagem de segredo ou de dado pessoal, ela roda antes do commit"],
     "a mensagem direta é só complemento": [r"Mensagem direta entre sessões é só complemento"],

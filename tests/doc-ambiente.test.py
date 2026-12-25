@@ -6,6 +6,8 @@
   MENSAGEM_OK, o mapa local, e os avisos de git clean -x, git stash -a e worktree.
 - SKILL e as três cópias do etapa.md: o commit vai com PRUMO_TAREFA=T-NNN; o T-NNN e o Spec-OK só entram na
   mensagem quando ela não é neutra; o título e a descrição da MR e o nome do branch não levam marca do kit.
+- Com 2 ou mais devs: a nota menor vai à `### Frente <n>` (SKILL, juiz.md, ambiente-ia.md e as três cópias do
+  etapa.md) e, com o plano no ambiente à parte, a aprovação e a fundação salvam e enviam o ambiente (SKILL).
 - F2 (AC-2317): README e DOCUMENTACAO falam em quatro atalhos (o `aparte`), os sete subcomandos do
   `prumo ambiente` com os códigos de saída, o aviso de saída de dado, a lista de termos e onde ela mora, de quem
   são os arquivos termos, aceitos e escapes, o que o remover faz com o sobreposto e os limites (o worktree novo, o worktree ligado,
@@ -24,6 +26,8 @@ README = "README.md"
 DOC = "docs/DOCUMENTACAO.md"
 SKILL = "pecas/spec/SKILL.md"
 ETAPAS = ["manutencao/agentes/etapa.md", "pecas/claude/agents/etapa.md", "pecas/opencode/agents/etapa.md"]
+JUIZ = "pecas/spec/templates/juiz.md"
+GUIA = "pecas/spec/templates/ambiente-ia.md"
 ANTIGO = "ignorar e versionar"
 
 FALHAS = []
@@ -153,6 +157,62 @@ DOC_F2 = [
      "O git cru com os ganchos desligados contorna o comando e os ganchos"),
 ]
 
+# Com 2 ou mais devs, o `spec/estado.md` é um arquivo só para os dois: a nota menor vai à frente de cada um.
+NA_FRENTE = "na `### Frente <n>` da `## Execução` do plano"
+NOTA_FRASES = [
+    (SKILL, "o que aparece fora da tarefa",
+     "Com `devs` 2 ou mais, o registro vai à sua `### Frente <n>` da `## Execução` do plano"),
+    (SKILL, "o achado menor da revisão", "| Menor | Vira uma linha em `spec/estado.md`; com `devs` 2 ou mais, " + NA_FRENTE),
+    (JUIZ, "a NOTA do juiz", "`NOTA` vira uma linha em `spec/estado.md`, ou, com `devs` 2 ou mais, " + NA_FRENTE),
+    (GUIA, "o guia do ambiente",
+     "Com mais de um dev, o registro vai à `### Frente <n>` dele na `## Execução` do plano"),
+] + [(etapa, "a triagem da etapa", "menor vira linha em `spec/estado.md` (com `devs` 2 ou mais, " + NA_FRENTE)
+     for etapa in ETAPAS]
+
+# Com o plano no ambiente à parte, quem leva o plano ao outro dev é o ambiente.
+SALVA_E_ENVIA = "`npx @bsdesenv/prumo ambiente salvar` e `npx @bsdesenv/prumo ambiente enviar`"
+APARTE_FRASES = [
+    ("a aprovação envia o plano",
+     "Com `devs` 2 ou mais e os planos no ambiente à parte, a aprovação termina com " + SALVA_E_ENVIA),
+    ("a fundação envia o código e depois o ambiente",
+     "Com o plano no ambiente à parte, a frente 0 termina com o `git push` do código e, depois dele, " + SALVA_E_ENVIA),
+    ("a etapa envia o código, e só depois marca a tarefa e envia o ambiente",
+     "primeiro o `git push` do código; só depois a marca `[concluida]` no plano, " + SALVA_E_ENVIA),
+    ("a nota menor aberta vai ao estado.md quando o plano fecha",
+     "| Nota menor ainda aberta na `### Frente <n>` quando o plano fecha | `estado.md` |"),
+    ("a nota menor, à parte, no fim da etapa (regra 7)",
+     "o registro vai à sua `### Frente <n>` da `## Execução` do plano (à parte, no fim da etapa)"),
+    ("a nota menor, à parte, no fim da etapa (triagem)",
+     "na `### Frente <n>` da `## Execução` do plano (à parte, no fim da etapa) |"),
+    ("o passo 4: a marca depois do último recado, e a retomada pelo mapa",
+     "Numa frente com o plano no ambiente à parte (`devs` 2 ou mais), a marca vem depois do `git push` e do último recado; até lá, a tarefa do `.git/prumo/mapa` com sha no HEAD está feita e não se refaz"),
+    ("na ordem do fim da etapa, o recado vem antes da marca",
+     "Todo recado vai antes da marca: com todas as tarefas da frente marcadas, o `comunicar` recusa."),
+    ("o dono da frente se decide no servidor do ambiente",
+     "O `assumir` confere e grava o dono no servidor do ambiente"),
+    ("a aprovação recebe o ambiente antes de conferir o plano",
+     "(com os planos no ambiente à parte, `npx @bsdesenv/prumo ambiente receber` antes"),
+    ("o comunicar envia só o recado, na hora", "O `comunicar` envia só o recado, na hora"),
+    ("recado, dono e pode-sair vêm do servidor",
+     "Os recados, o dono de cada frente e o `pode-sair` saem do que o servidor tem, e não do arquivo daqui."),
+    ("a emenda e o fechamento recebem antes e enviam depois",
+     "(a emenda que o dono aprovou, o `status: concluído` do fechamento) começa com `npx @bsdesenv/prumo ambiente "
+     "receber` e termina com `ambiente salvar` e `ambiente enviar`"),
+    ("a segunda frente pede outra cópia do projeto", "usa outra cópia do projeto, e não um worktree"),
+]
+
+# A etapa: no ambiente à parte, a marca vem depois do push, o recado antes dela, e a retomada lê o mapa local.
+APARTE_ETAPA = [
+    ("a marca vem depois do git push",
+     "a marca e a `## Execução` vêm depois do `git push`, com `npx @bsdesenv/prumo ambiente salvar` e `enviar`"),
+    ("a marca só é adiada numa frente, com dois devs ou mais",
+     "Numa frente com o plano no ambiente à parte (`devs` 2 ou mais), o commit é só do código"),
+    ("a nota menor, à parte, entra no fim da etapa",
+     "na `### Frente <n>` da `## Execução` do plano; à parte, no fim da etapa)"),
+    ("o recado vai antes da marca",
+     "no ambiente à parte, o `comunicar` a envia sozinho: todo recado vai antes da marca"),
+]
+
 readme = ler(README)
 doc = ler(DOC)
 conferir_frases("README", readme, README_FRASES)
@@ -168,6 +228,21 @@ conferir("DOCUMENTACAO: não diz mais que os atalhos são três", "Os atalhos da
 conferir_frases("SKILL", ler(SKILL), COMMIT_FRASES)
 for etapa in ETAPAS:
     conferir_frases(etapa, ler(etapa), COMMIT_FRASES)
+for rel, nome, trecho in NOTA_FRASES:
+    conferir(f"{rel}: {nome} vai à frente, com dois devs", trecho in ler(rel))
+conferir_frases("SKILL", ler(SKILL), APARTE_FRASES)
+RETOMA = "Numa frente à parte, a tarefa do `.git/prumo/mapa` com sha no HEAD está feita, mesmo sem a marca: não refazer."
+for etapa in ETAPAS:
+    item_2 = next((l for l in open(os.path.join(RAIZ, etapa), encoding="utf-8").read().split("\n") if l.startswith("2. **Começar")), "")
+    conferir(f"{etapa}: o item 2 diz como retomar numa frente à parte", RETOMA in item_2)
+conferir("juiz.md: a nota menor, à parte, entra no fim da etapa",
+         "`## Execução` do plano (à parte, no fim da etapa)" in ler(JUIZ))
+conferir("ambiente-ia.md: a nota menor, à parte, entra no fim da etapa",
+         "`## Execução` do plano (à parte, no fim da etapa)" in ler(GUIA))
+conferir("DOCUMENTACAO: à parte, o recado antes da marca e a retomada pelo mapa",
+         "Todo recado vai antes da marca e, retomando, a tarefa do `.git/prumo/mapa` com sha no HEAD está feita" in " ".join(doc.split()))
+for etapa in ETAPAS:
+    conferir_frases(etapa, ler(etapa), APARTE_ETAPA)
 
 # A documentação do instalador e do ambiente: as frases sem stack, os blocos de tela e as chaves novas.
 FRASES_SEM_STACK = [
