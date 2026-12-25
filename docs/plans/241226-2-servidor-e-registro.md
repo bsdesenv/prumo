@@ -1,6 +1,6 @@
 # O assistente pergunta antes de gravar um servidor, e a trava para de guardar comandos
 
-> 24/12/2026 · kit `prumo` · arquivo vivo · status: aprovado em 24/12/2026 · devs: 1 ·
+> 24/12/2026 · kit `prumo` · arquivo vivo · status: concluído em 25/12/2026 (aprovado em 24/12/2026) · devs: 1 ·
 > Lema: a pergunta vem na hora em que o servidor é gravado, e vale nos três lugares onde se usa o prumo: a extensão do VS Code, o Claude Code no terminal e o OpenCode no terminal.
 > Linha de base: `sh testar.sh` verde no commit em que o plano for aprovado.
 > As regras das T-3000 e T-3001 estão prontas no ramo local `ensaio/241226-2` (`587a468`), sobre o desenv `1ede855`. Vem o conteúdo, e não o commit: a autoria do ensaio é de prova.
