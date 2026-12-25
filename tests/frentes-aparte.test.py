@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Ana e Beto dividem um plano com o ambiente à parte: o dia dos dois, e os dois assumindo ao mesmo
-tempo.
+"""Ana e Beto dividem um plano com o ambiente à parte: o dia dos dois, os dois assumindo ao mesmo tempo, e o dia
+inteiro numa história só, do texto gerado ao plano igual nos dois lados.
 
 A cena é a de frentes-aparte/apoio.py, montada uma vez; cada história parte dela.
 """
@@ -188,10 +188,94 @@ def disputa(cena):
                            and q.git("branch", "--show-current") == "desenv", cabeca)
 
 
+def vazamentos(cena):
+    """O que o repositório do código mostra de plano, de frente, de tarefa ou do ambiente, em tudo o que recebeu."""
+    ambiente = cena.no_ambiente("ls-tree", "-r", "--name-only", "main").splitlines()
+    refs = cena.no_codigo("for-each-ref", "--format=%(refname)").splitlines()
+    arvore, textos = [], []
+    for commit in cena.no_codigo("rev-list", "--all").split():
+        textos.append(cena.no_codigo("log", "-1", "--format=%an%n%B", commit))
+        for caminho in cena.no_codigo("ls-tree", "-r", "--name-only", commit).splitlines():
+            arvore.append(caminho)
+            textos.append(cena.no_codigo("show", "%s:%s" % (commit, caminho)))
+    marca = re.compile(r"(?i)%s|\bfrente\b|\bT-\d{3}\b" % re.escape(A.P))
+    achados = [t for t in refs + arvore + textos if marca.search(t)]
+    achados += [c for c in arvore if c in ambiente or c.startswith(("docs/", "spec/", ".claude", ".opencode"))]
+    return refs, achados
+
+
+def dia_inteiro(cena):
+    ana, beto = cena.ana, cena.beto
+    n = "o dia inteiro: "
+    print("== o dia inteiro ==")
+    cena.publicar()
+    A.conferir(n + "a Ana gera os textos, salva e envia",
+               all(cena.no_ambiente("show", "main:" + PROMPT % f) for f in (1, 2)) and ana.limpo() == ("", ""),
+               ana.limpo())
+    for quem, frente in ((ana, 1), (beto, 2)):
+        c, o, e = quem.assumir(frente)
+        A.conferir(n + "%s assume a frente %d" % (quem.nome, frente), c == 0, o + e)
+
+    for quem, arq, tarefa in ((ana, CRIAR, "T-002"), (beto, RELATORIO, "T-003")):
+        A.gravar(quem.raiz, arq, "export const %s = 1\n" % quem.nome.lower(), "a")
+        quem.git("add", arq)
+        passos = (("commit", "-q", "-m", "feat: muda o pedido de " + quem.nome), ("fetch", "-q"),
+                  ("rebase", "--autostash", "origin/desenv"), ("push", "-q", "origin", "HEAD:desenv"))
+        for a in passos:
+            c, o, e = quem.rodar("git", *a, env={"PRUMO_TAREFA": tarefa})
+            A.conferir(n + "%s: git %s" % (quem.nome, a[0]), c == 0, o + e)
+
+    antes = beto.git("rev-parse", "HEAD")
+    A.gravar(beto.raiz, CRIAR, "// do Beto, no arquivo da Ana\n", "a")
+    beto.git("add", CRIAR)
+    c, o, e = beto.rodar("git", "commit", "-q", "-m", "feat: invade", env={"PRUMO_TAREFA": "T-003"})
+    A.conferir(n + "o pre-commit barra o Beto no arquivo da Ana",
+               c != 0 and CRIAR in o + e and A.P + ".1" in o + e and beto.git("rev-parse", "HEAD") == antes, o + e)
+    beto.git("restore", "--staged", "--worktree", CRIAR)
+
+    recado = "o contrato do pedido ganhou o campo total"
+    os.rename(cena.ambiente, cena.ambiente + ".fora")
+    c, o, e = ana.frentes("comunicar", A.P + ".2", recado)
+    A.conferir(n + "a Ana escreve o recado com o servidor do ambiente fora do ar",
+               c == 0 and "está gravado aqui" in e and recado in ana.ler(), o + e)
+    c, o, e = beto.frentes("comunicados")
+    A.conferir(n + "o Beto olha e não vê", c == 0 and recado not in o and "mostro o que há aqui" in e, o + e)
+    os.rename(cena.ambiente + ".fora", cena.ambiente)
+    A.exigir(ana.amb("salvar"), "salvar")
+    c, s = ana.amb("enviar")
+    A.conferir(n + "o servidor volta e a Ana salva e envia, como o aviso disse",
+               c == 0 and recado in cena.plano_no_servidor(), s)
+    c, o, e = beto.frentes("comunicados")
+    A.conferir(n + "o Beto olha e vê", c == 0 and o.count(recado) == 1, o + e)
+    c, o, e = beto.frentes("comunicados")
+    A.conferir(n + "e não vê de novo", c == 0 and recado not in o, o + e)
+
+    concluir(ana, "T-002", 1, "T-002: o pedido é criado, por Ana.")
+    concluir(beto, "T-003", 2, "T-003: o relatório lista o pedido, por Beto.")
+    for quem in (ana, beto):
+        c, s = quem.amb("salvar")
+        A.conferir(n + "%s salva" % quem.nome, c == 0, s)
+        c, s = quem.amb("enviar")
+        A.conferir(n + "%s envia" % quem.nome, c == 0, s)
+    c, s = ana.amb("receber")
+    A.conferir(n + "a Ana recebe o do Beto", c == 0, s)
+    A.conferir(n + "o plano é o mesmo nos dois lados e no servidor, sem marca de conflito",
+               ana.ler() == beto.ler() == cena.plano_no_servidor() + "\n" and "<<<<<<<" not in ana.ler(), ana.ler()[-900:])
+    A.conferir(n + "com o que cada um gravou", all(t in ana.ler() for t in (recado, "por Ana.", "por Beto."))
+               and ana.ler().count("[concluida]") == 3, ana.ler()[-900:])
+    A.conferir(n + "o mapa é o mesmo nos dois lados, com a tarefa de cada um, sem marca de conflito",
+               ana.ler(A.MAPA) == beto.ler(A.MAPA) and "<<<<<<<" not in ana.ler(A.MAPA)
+               and sorted(x.split("\t")[0] for x in ana.ler(A.MAPA).splitlines()) == ["T-002", "T-003"],
+               (ana.ler(A.MAPA), beto.ler(A.MAPA)))
+    refs, achados = vazamentos(cena)
+    A.conferir(n + "o repositório do código não tem nome de plano, de frente, de tarefa nem arquivo do ambiente",
+               refs == ["refs/heads/desenv"] and not achados, (refs, achados[:5]))
+
+
 def historias(tmp):
     cena = A.Cena(tmp)
     cena.guardar()
-    for historia in (dia_dos_dois, disputa):
+    for historia in (dia_dos_dois, disputa, dia_inteiro):
         cena.restaurar()
         historia(cena)
 

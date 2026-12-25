@@ -96,10 +96,10 @@ O instalador pergunta **Como você quer instalar?**. No **Recomendado**, não h�
 
 No **Personalizar**, o instalador pergunta **Onde fica o ambiente de IA deste projeto?** O ambiente de IA são as regras do projeto (a spec), os planos, a configuração do agente e as instruções. São quatro atalhos. Para cada um, o que entra nos commits do projeto, o que a equipe vê e se serve para trabalhar com outro dev:
 
-- **Tudo junto com o projeto:** tudo entra nos commits do projeto, e a equipe vê tudo. É a opção para dois devs dividirem um mesmo plano.
+- **Tudo junto com o projeto:** tudo entra nos commits do projeto, e a equipe vê tudo. Dois devs podem dividir um mesmo plano.
 - **A spec junto, o resto só nesta máquina:** só a spec (a pasta `spec/`) entra nos commits do projeto, e a equipe vê só ela. Não serve para dividir um plano com outro dev, porque os planos não chegam a ele.
 - **Tudo só nesta máquina:** nada do ambiente entra nos commits do projeto, e a equipe não vê nada. Não serve para outro dev.
-- **Num repositório à parte (`aparte`):** o ambiente de IA fica num repositório separado, guardado fora da pasta do projeto e fora dos commits dele. Nada sai desta máquina sem você escolher o servidor, e o que sai é só o ambiente de IA, nunca o código. Outro dev recebe o ambiente pelo mesmo servidor, mas não serve para dois devs dividirem um mesmo plano.
+- **Num repositório à parte (`aparte`):** o ambiente de IA fica num repositório separado, guardado fora da pasta do projeto e fora dos commits dele. Nada sai desta máquina sem você escolher o servidor, e o que sai é só o ambiente de IA, nunca o código. Outro dev recebe o ambiente pelo mesmo servidor, e os dois podem dividir um mesmo plano.
 
 Há também o **Personalizado**, que escolhe parte por parte. O que cada escolha grava e o que se perde ao trocar estão na [documentação](docs/DOCUMENTACAO.md), seção 6.
 
@@ -234,6 +234,8 @@ A Ana começa o projeto e guarda o ambiente num repositório à parte. Ela cria 
 O Beto, na pasta do projeto, roda `npx @bsdesenv/prumo@1.8.1 instalar`, escolhe "Usar o ambiente da equipe" e cola o endereço.
 
 Daí em diante os dois mudam o que precisarem: o assistente recebe no começo da conversa e envia ao fechar a tarefa, e o prumo junta o que os dois mudaram. Se os dois mudaram o mesmo trecho de um texto, o assistente mostra as duas versões e a pessoa escolhe. A [documentação técnica](docs/DOCUMENTACAO.md#o-repositório-à-parte-o-comando-prumo-ambiente) traz o resto.
+
+Os dois também podem dividir um mesmo plano. A Ana pede o plano ao assistente, diz que são duas pessoas e aprova; o assistente envia o plano ao servidor do ambiente, e ele chega ao Beto. Quando a parte que vem antes das duas está pronta e o código dela enviado, a Ana diz ao assistente "sou a frente 1" e o Beto, "sou a frente 2" (frente é a parte de cada um). O código de cada um vai pelo git do projeto; o plano, o que já está pronto e os recados entre os dois vão pelo ambiente. A mensagem do commit não leva nada do plano.
 </details>
 
 <details>

@@ -450,7 +450,7 @@ justificativa: o conteúdo de cada tarefa é um commit do ramo de ensaio, em cim
 - executor: mecanico
 - decidir: -
 
-### T-3105 — O dia inteiro da Ana e do Beto, e os documentos [pendente]
+### T-3105 — O dia inteiro da Ana e do Beto, e os documentos [concluida]
 - refs: AC-3111
 - depende: T-3104
 - escreve: CHANGELOG.md, README.md, docs/DOCUMENTACAO.md, instalador/item_destinos.py, tests/frentes-aparte.test.py, tests/instalar.test.py
@@ -483,6 +483,7 @@ Reverter os seis commits, do último para o primeiro. Num projeto que já gravou
 - T-3103: com o plano no ambiente à parte, cada pessoa assume a sua parte e manda recado, e o dono e o recado ficam no servidor do ambiente, sem commit novo no do código. O conteúdo é o do ensaio, sem uma linha mudada.
 - T-3104: com o plano no ambiente à parte, o texto de partida manda enviar primeiro o código e depois o plano, e ensina um commit que o ambiente aceita; com o plano junto do projeto, o texto não muda. O conteúdo é o do ensaio, sem uma linha mudada.
 - Correção do CI, na T-3103: o shellcheck fixado, que só o CI roda, reprovou uma linha do `assumir.sh`; ela passou a recusar a pasta sem nome (`${WT:?}`). É a única linha de código fora do ensaio.
+- T-3105: o dia inteiro de duas pessoas, cada uma com a sua parte do plano no ambiente à parte, roda do começo ao fim num teste; o README, a documentação e a tela do instalador dizem que os dois lugares servem para dividir um plano. O conteúdo é o do ensaio, sem uma linha mudada.
 
 ## Conferência
 

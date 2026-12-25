@@ -38,6 +38,8 @@ usuário, na abertura da sessão, quando sai tag mais nova.
 
 - **A anotação pequena vai para a parte de cada um.** Com duas pessoas ou mais, o que aparece para arrumar depois vai para a parte de quem achou, dentro do plano, e não mais para o `spec/estado.md`: com as duas escrevendo nele, as linhas davam conflito. Vale com o plano junto do projeto e à parte. (plano 241226-3-dois-devs-no-mesmo-plano)
 
+- **O instalador e a documentação dizem que o repositório à parte também serve para duas pessoas no mesmo plano.** Mudam a tela "Onde fica o ambiente de IA deste projeto?", o README e a documentação, que explica o que é diferente nesse caso. (plano 241226-3-dois-devs-no-mesmo-plano)
+
 ## v1.8.1 (24/12/2026)
 
 - **O Claude Code pergunta antes de gravar um servidor MCP.** Antes, o `settings.json` do kit aprovava todo servidor, e em alguns modos de permissão o assistente gravava o `.mcp.json`, o `opencode.json` ou o `opencode.jsonc` sem perguntar. Agora ele pede o seu sim antes de editar qualquer um dos três, em todo modo, na extensão do VS Code e no terminal. (plano 241226-2-servidor-e-registro)

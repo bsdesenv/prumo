@@ -958,12 +958,13 @@ def provas():
     conferir("cada atalho diz o que vai nos commits do projeto e se serve para dois devs no mesmo plano",
              all(t in tela for t in (
                  "Tudo vai nos commits do projeto: a spec, os planos, a configuração e as instruções.",
-                 "É a opção para dividir um mesmo plano entre dois devs.",
+                 "A equipe recebe junto com o código. Dois devs podem dividir um mesmo plano.",
                  "Só a spec/ vai nos commits do projeto, e a equipe a recebe junto com o código.",
                  "Os planos e a configuração do agente ficam só nesta máquina.",
                  "Nada vai nos commits do projeto. Tudo fica só nesta máquina, e a equipe não recebe nada.",
                  "Os commits do projeto não levam nada do ambiente: ele tem os próprios commits, num repositório só dele, que começa nesta máquina.",
                  "Para a equipe usar também, o assistente ajuda a ligá-lo ao GitHub, GitLab ou outro servidor.",
+                 "Ligado, dois devs podem dividir um mesmo plano.",
                  "o ambiente tem o próprio git, separado do código")))
     conferir("o atalho escolhido chega ao resumo, junto da trava, e cancelar não escreve nada",
              "git Tudo junto com o projeto · trava ligada" in tela and "instalação cancelada: nada foi escrito" in tela

@@ -15,16 +15,17 @@ PERSONALIZADO = "personalizado"
 AJUDA = ["São as regras do projeto (spec/), os planos e a configuração do agente."]
 
 # Embaixo de cada atalho: o que vai nos commits do projeto e o que a equipe recebe. Dividir um mesmo plano
-# entre dois devs só dá com tudo junto, até as frentes aprenderem o resto.
+# entre dois devs dá com tudo junto e com o repositório à parte: nos outros, os planos não chegam ao outro.
 PREVIA = {
     "junto": ["Tudo vai nos commits do projeto: a spec, os planos, a configuração e as instruções.",
-              "A equipe recebe junto com o código. É a opção para dividir um mesmo plano entre dois devs."],
+              "A equipe recebe junto com o código. Dois devs podem dividir um mesmo plano."],
     "spec": ["Só a spec/ vai nos commits do projeto, e a equipe a recebe junto com o código.",
              "Os planos e a configuração do agente ficam só nesta máquina."],
     "maquina": ["Nada vai nos commits do projeto. Tudo fica só nesta máquina, e a equipe não recebe nada."],
     "aparte": ["Os commits do projeto não levam nada do ambiente: ele tem os próprios commits, num "
                "repositório só dele, que começa nesta máquina.",
-               "Para a equipe usar também, o assistente ajuda a ligá-lo ao GitHub, GitLab ou outro servidor."],
+               "Para a equipe usar também, o assistente ajuda a ligá-lo ao GitHub, GitLab ou outro servidor. "
+               "Ligado, dois devs podem dividir um mesmo plano."],
     PERSONALIZADO: ["Você escolhe, parte por parte, o que vai com o projeto e o que fica aqui."],
 }
 # Na opção do repositório à parte, quando a tela anterior oferece o da equipe: sem isto nasce um segundo.
