@@ -194,6 +194,17 @@ sub_comunicados() {
     sec && dentro { print }' "$1"
 }
 
+# chegar <plano> <n> <linha>: a linha de outra frente entra sob a "### Frente <n>", como num pull.
+chegar() {
+  LINHA=$3 awk -v n="$2" '{ print } /^## / { sec = ($0 == "## Comunicados") }
+    sec && $0 == ("### Frente " n) { print ""; print ENVIRON["LINHA"] }' "$1" > "$1.chegou"
+  mv "$1.chegou" "$1"
+}
+
+# vistos <dir>: a linha `vistos:` do registro. chave <linha>: a chave dela.
+vistos() { grep '^vistos:' "$1/.git/prumo-frente"; }
+chave() { printf '%s\n' "$1" | cksum | awk '{ print $1 "." $2 }'; }
+
 # curto <dir> <ref>: sha curto de uma ref.
 curto() { git -C "$1" rev-parse --short "$2"; }
 
@@ -247,7 +258,7 @@ contem comunicar-na-subsecao-mesmo "- **mesmo caso: C-$AG-$P.1 · 05/12/2026:** 
 contem comunicar-na-subsecao-fechado "- **fechado: C-$AG-$P.1 · 05/12/2026:** @$base resolvido no commit abc" "$sub2"
 nao_contem comunicar-na-subsecao-mesmo "mesmo caso" "$(sub_comunicados "$R/docs/plans/$P.md" 1)"
 
-# ---- comunicados: o caso aparece uma vez e some na segunda leitura ----
+# ---- comunicados: o caso aparece uma vez e não se repete ----
 R=$T/c2
 montar "$R" 2
 frentes "$R" frente "$P" 1 > /dev/null
@@ -265,24 +276,130 @@ confere comunicados 1 "$(printf '%s\n' "$saida" | grep -c "^C-$AG-$P.1 → $P.2:
 contem comunicados "um achado, src/a.ts:3" "$saida"
 saida=$(frentes "$R" comunicados)
 cod=$?
-confere comunicados-segunda-leitura "sem comunicados novos" "$saida"
-confere comunicados-segunda-leitura 0 "$cod"
-# só o mais novo que a marca volta: a frente 1 escreve outro, a 2 lê com a marca de 15:00
-frentes "$R" frente "$P" 1 > /dev/null
-PRUMO_AGORA=051226-1501
-id2=$(frentes "$R" comunicar "$P.2" "outro achado")
+confere comunicados-nao-repete "sem comunicados novos" "$saida"
+confere comunicados-nao-repete 0 "$cod"
+# regravar a mesma frente não traz de volta
 frentes "$R" frente "$P" 2 > /dev/null
-sed 's/^lido: .*/lido: 051226-1500/' "$R/.git/prumo-frente" > "$R/.git/prumo-frente.t"
-mv "$R/.git/prumo-frente.t" "$R/.git/prumo-frente"
-PRUMO_AGORA=051226-1502
-saida=$(frentes "$R" comunicados)
-contem comunicados-mais-novo "$id2 → $P.2: " "$saida"
-nao_contem comunicados-mais-novo "um achado" "$saida"
-contem comunicados-marca "lido: 051226-1502" "$(frentes "$R" frente)"
-# registro novo (marca mais antiga): o caso de 14:32 também aparece
+confere comunicados-nao-repete "sem comunicados novos" "$(frentes "$R" comunicados)"
+confere comunicados-nao-repete 1 "$(grep -c '^vistos: [0-9]*\.[0-9]*$' "$R/.git/prumo-frente")"
+nao_contem comunicados-nao-repete "vistos:" "$(frentes "$R" frente)"
+# outra frente começa sem nada visto: o caso de 14:32 volta a aparecer
 frentes "$R" frente "$P" 1 > /dev/null
 frentes "$R" frente "$P" 2 > /dev/null
 contem comunicados-registro-novo "um achado, src/a.ts:3" "$(frentes "$R" comunicados)"
+
+# ---- comunicados-chega-tarde: escrito antes da última leitura, recebido depois dela ----
+R=$T/c2t
+montar "$R" 2
+frentes "$R" frente "$P" 2 > /dev/null
+PRUMO_AGORA=051226-1015
+confere comunicados-chega-tarde "sem comunicados novos" "$(frentes "$R" comunicados)"
+tarde="- **C-051226-1000-$P.1 → $P.2:** @abc1234 o contrato mudou"
+chegar "$R/docs/plans/$P.md" 1 "$tarde"
+PRUMO_AGORA=051226-1035
+saida=$(frentes "$R" comunicados)
+confere comunicados-chega-tarde "C-051226-1000-$P.1 → $P.2: @abc1234 o contrato mudou" "$saida"
+# a chave é a do cksum da linha, e o CR ou o espaço no fim não fazem linha nova
+confere comunicados-chega-tarde "vistos: $(chave "$tarde")" "$(vistos "$R")"
+awk -v a="$tarde" '$0 == a { $0 = $0 " \r" } { print }' "$R/docs/plans/$P.md" > "$R/docs/plans/$P.md.t"
+mv "$R/docs/plans/$P.md.t" "$R/docs/plans/$P.md"
+confere comunicados-nao-repete "sem comunicados novos" "$(frentes "$R" comunicados)"
+
+# ---- comunicados-mesmo-caso-novo: o recado já visto volta como contexto, só com o que é novo ----
+R=$T/c2m
+montar "$R" 2
+frentes "$R" frente "$P" 2 > /dev/null
+id=C-051226-1000-$P.1
+chegar "$R/docs/plans/$P.md" 1 "- **$id → $P.2:** @abc1234 o contrato mudou"
+chegar "$R/docs/plans/$P.md" 0 "- **mesmo caso: $id · 05/12/2026:** @abc1234 primeiro a somar"
+saida=$(frentes "$R" comunicados)
+contem comunicados-mesmo-caso-novo "primeiro a somar" "$saida"
+chegar "$R/docs/plans/$P.md" 0 "- **mesmo caso: $id · 05/12/2026:** @abc1234 segundo a somar"
+saida=$(frentes "$R" comunicados)
+confere comunicados-mesmo-caso-novo "$id → $P.2: @abc1234 o contrato mudou
+  mesmo caso · 05/12/2026: @abc1234 segundo a somar" "$saida"
+confere comunicados-mesmo-caso-novo "sem comunicados novos" "$(frentes "$R" comunicados)"
+
+# ---- comunicados-resposta-ao-meu: quem escreveu vê o "mesmo caso" do outro, e não o que ele gravou ----
+R=$T/c2r
+montar "$R" 2
+frentes "$R" frente "$P" 1 > /dev/null
+PRUMO_AGORA=$AG
+id=$(frentes "$R" comunicar "$P.2" "a pergunta")
+base=$(curto "$R" "$(git -C "$R" merge-base HEAD origin/desenv)")
+# comunicar, nas três formas, marca o que gravou
+minha="- **$id → $P.2:** @$base a pergunta"
+confere comunicados-resposta-ao-meu "vistos: $(chave "$minha")" "$(vistos "$R")"
+# sem nada visto (foi a outra frente e voltou), o meu recado que ninguém respondeu não volta
+frentes "$R" frente "$P" 2 > /dev/null
+frentes "$R" frente "$P" 1 > /dev/null
+confere comunicados-resposta-ao-meu "sem comunicados novos" "$(frentes "$R" comunicados)"
+frentes "$R" comunicar --mesmo "$id" "um detalhe meu" > /dev/null
+contem comunicados-resposta-ao-meu " $(chave "- **mesmo caso: $id · 05/12/2026:** @$base um detalhe meu")" "$(vistos "$R")"
+confere comunicados-resposta-ao-meu "sem comunicados novos" "$(frentes "$R" comunicados)"
+chegar "$R/docs/plans/$P.md" 2 "- **mesmo caso: $id · 05/12/2026:** @abc1234 a resposta"
+saida=$(frentes "$R" comunicados)
+confere comunicados-resposta-ao-meu "$id → $P.2: @$base a pergunta
+  mesmo caso · 05/12/2026: @abc1234 a resposta" "$saida"
+confere comunicados-resposta-ao-meu "sem comunicados novos" "$(frentes "$R" comunicados)"
+frentes "$R" comunicar --fechado "$id" "feito" > /dev/null
+contem comunicados-resposta-ao-meu " $(chave "- **fechado: $id · 05/12/2026:** @$base feito")" "$(vistos "$R")"
+
+# ---- comunicados-registro-antigo: sem `vistos:`, o aberto aparece uma vez, e a marca antiga sai ----
+R=$T/c2a
+montar "$R" 2
+frentes "$R" frente "$P" 2 > /dev/null
+chegar "$R/docs/plans/$P.md" 1 "- **C-051226-1000-$P.1 → $P.2:** @abc1234 o contrato mudou"
+printf 'plano: docs/plans/%s.md\nfrente: %s.2\nlido: 311299-2359\ndev: Ana\n' "$P" "$P" > "$R/.git/prumo-frente"
+contem comunicados-registro-antigo "o contrato mudou" "$(frentes "$R" comunicados)"
+confere comunicados-registro-antigo "sem comunicados novos" "$(frentes "$R" comunicados)"
+confere comunicados-registro-antigo "plano frente dev vistos " "$(sed 's/:.*//' "$R/.git/prumo-frente" | tr '\n' ' ')"
+
+# ---- comunicados-fechado-avisa-uma-vez: o fechamento responde a quem já viu o recado ----
+R=$T/c2f
+montar "$R" 2
+# um registro por lado, no mesmo plano: trocar o arquivo é trocar de checkout
+reg=$R/.git/prumo-frente
+usar() { cp "$T/c2f.$1" "$reg"; }
+guardar() { cp "$reg" "$T/c2f.$1"; }
+PRUMO_AGORA=$AG
+frentes "$R" frente "$P" 1 > /dev/null
+id=$(frentes "$R" comunicar todas "quem usa o contrato?")
+guardar autor
+frentes "$R" frente "$P" 0 > /dev/null
+guardar nunca-viu
+contem comunicados-fechado-avisa-uma-vez "quem usa o contrato?" "$(frentes "$R" comunicados)"
+guardar leitor
+frentes "$R" frente "$P" 2 > /dev/null
+contem comunicados-fechado-avisa-uma-vez "quem usa o contrato?" "$(frentes "$R" comunicados)"
+base=$(curto "$R" "$(git -C "$R" merge-base HEAD origin/desenv)")
+frentes "$R" comunicar --fechado "$id" "ninguém usa" > /dev/null
+confere comunicados-fechado-avisa-uma-vez "sem comunicados novos" "$(frentes "$R" comunicados)"
+aviso="$id → todas: @$base quem usa o contrato?
+  fechado · 05/12/2026: @$base ninguém usa"
+for lado in autor leitor; do
+  usar "$lado"
+  confere comunicados-fechado-avisa-uma-vez "$aviso" "$(frentes "$R" comunicados)"
+  confere comunicados-fechado-avisa-uma-vez "sem comunicados novos" "$(frentes "$R" comunicados)"
+done
+usar nunca-viu
+confere comunicados-fechado-avisa-uma-vez "sem comunicados novos" "$(frentes "$R" comunicados)"
+printf 'plano: docs/plans/%s.md\nfrente: %s.0\nlido: 010100-0000\ndev: Ana\n' "$P" "$P" > "$reg"
+confere comunicados-fechado-avisa-uma-vez "sem comunicados novos" "$(frentes "$R" comunicados)"
+
+# ---- comunicados-caminho-com-espaco: a pasta do projeto tem espaço e colchete ----
+# A vizinha `pasta 1` casaria com `pasta [1]` se o caminho do plano fosse tratado como curinga.
+mkdir -p "$T/pasta 1/docs/plans"
+vivo 2 pendente pendente pendente > "$T/pasta 1/docs/plans/$P.md"
+R="$T/pasta [1]"
+montar "$R" 2
+frentes "$R" frente "$P" 1 > /dev/null
+PRUMO_AGORA=$AG
+saida=$(frentes "$R" comunicar "$P.2" "achado na pasta com espaco")
+confere comunicados-caminho-com-espaco "C-$AG-$P.1" "$saida"
+contem comunicados-caminho-com-espaco "achado na pasta com espaco" "$(sub_comunicados "$R/docs/plans/$P.md" 1)"
+frentes "$R" frente "$P" 2 > /dev/null
+contem comunicados-caminho-com-espaco "achado na pasta com espaco" "$(frentes "$R" comunicados)"
 
 # ---- todas, mesmo caso e fechado na leitura ----
 R=$T/c3

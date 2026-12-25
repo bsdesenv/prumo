@@ -694,7 +694,7 @@ conferir "um-dev-so: o commit, sem frente gravada" "0|" "$?|$saida"
 # O registro de um plano que já fechou: vale como sem frente gravada, e nada barra nem escreve.
 REG=$(git -C "$U" rev-parse --git-path prumo-frente)
 case $REG in /*) ;; *) REG=$U/$REG ;; esac
-printf 'plano: docs/plans/051101-1-antigo.md\nfrente: 051101-1-antigo\nlido: 010100-0000\ndev: Ana\n' > "$REG"
+printf 'plano: docs/plans/051101-1-antigo.md\nfrente: 051101-1-antigo\nvistos:\ndev: Ana\n' > "$REG"
 saida=$(frentes "$U" frente)
 conferir "um-dev-so: o registro velho não vale" "1|sem frente gravada" "$?|$saida"
 saida=$(trava "$U" Edit src/types/pedido.ts)

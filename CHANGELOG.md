@@ -8,6 +8,14 @@ usuário, na abertura da sessão, quando sai tag mais nova.
 
 - **Duas pessoas no ambiente à parte: o segundo envio não para mais.** O arquivo que liga cada tarefa ao commit dela (`docs/plans/mapa-tarefas.tsv`) fazia o envio da segunda pessoa parar, porque as duas tinham escrito nele. Agora as linhas das duas ficam. O problema vinha da 1.7.0, e nada se perdia. (plano 241226-3-dois-devs-no-mesmo-plano)
 
+- **O recado enviado com atraso agora aparece.** O recado escrito antes da sua última leitura, e enviado só depois dela, nunca era mostrado. Agora é. Vale também com tudo junto do projeto. (plano 241226-3-dois-devs-no-mesmo-plano)
+
+- **Em pasta com espaço no nome, o recado volta a funcionar.** Ali ele não era gravado nem lido. (plano 241226-3-dois-devs-no-mesmo-plano)
+
+- **Quem escreveu o recado vê a resposta e o fechamento.** Antes, eles não apareciam para quem abriu o assunto. (plano 241226-3-dois-devs-no-mesmo-plano)
+
+- **Quem atualizar no meio de um plano vê os recados abertos mais uma vez.** É só dessa vez, e não há nada a fazer. (plano 241226-3-dois-devs-no-mesmo-plano)
+
 ## v1.8.1 (24/12/2026)
 
 - **O Claude Code pergunta antes de gravar um servidor MCP.** Antes, o `settings.json` do kit aprovava todo servidor, e em alguns modos de permissão o assistente gravava o `.mcp.json`, o `opencode.json` ou o `opencode.jsonc` sem perguntar. Agora ele pede o seu sim antes de editar qualquer um dos três, em todo modo, na extensão do VS Code e no terminal. (plano 241226-2-servidor-e-registro)

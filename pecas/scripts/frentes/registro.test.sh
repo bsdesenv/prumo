@@ -193,7 +193,7 @@ confere frente-sem-status "" "$(git -C "$R" status --short)"
 saida=$(frentes "$R" frente)
 cod=$?
 confere frente-sem-status 0 "$cod"
-contem frente-sem-status "lido: 010100-0000" "$saida"
+nao_contem frente-sem-status "vistos:" "$saida"
 # O registro nasce no caminho de git rev-parse --git-path.
 [ -f "$R/.git/prumo-frente" ] && ok || falha frente-sem-status "o registro não está em .git/prumo-frente"
 
@@ -360,18 +360,18 @@ for v in traco vazio outra sem; do
   confere "registro-de-ex-dono-neutra-$v" "frente $P.1 está com Ana" "$saida"
 done
 
-# ---- a marca lido sobrevive a regravar a mesma frente ----
+# ---- o vistos: sobrevive a regravar a mesma frente, e outra frente começa vazia ----
 R=$T/r8
 novo_repo "$R" Ana
 plano_md 2 pendente pendente pendente > "$R/docs/plans/$P.md"
 commitar "$R" "plano"
 frentes "$R" frente "$P" 1 > /dev/null
-sed 's/^lido: .*/lido: 061226-1000/' "$R/.git/prumo-frente" > "$R/.git/prumo-frente.t"
+sed 's/^vistos:.*/vistos: 11.2 33.4/' "$R/.git/prumo-frente" > "$R/.git/prumo-frente.t"
 mv "$R/.git/prumo-frente.t" "$R/.git/prumo-frente"
 frentes "$R" frente "$P" 1 > /dev/null
-contem frente-guarda-lido "lido: 061226-1000" "$(frentes "$R" frente)"
+confere frente-guarda-vistos "vistos: 11.2 33.4" "$(grep '^vistos:' "$R/.git/prumo-frente")"
 frentes "$R" frente "$P" 2 > /dev/null
-contem frente-outra-zera-lido "lido: 010100-0000" "$(frentes "$R" frente)"
+confere frente-outra-zera-vistos "vistos:" "$(grep '^vistos:' "$R/.git/prumo-frente")"
 
 # ---- nome com & \ | e aspas volta como foi dado; e o comando roda de uma subpasta ----
 R=$T/r9

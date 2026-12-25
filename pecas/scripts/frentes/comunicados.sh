@@ -5,7 +5,7 @@
 #   comunicar <destino> <texto>        grava a entrada, imprime o id, saída 0
 #   comunicar --mesmo <id> <texto>     grava "mesmo caso" num caso que já existe
 #   comunicar --fechado <id> <texto>   grava "fechado" num caso que já existe
-#   comunicados                        mostra os casos abertos novos para esta frente e atualiza a marca
+#   comunicados                        mostra dos casos o que esta frente ainda não viu
 #
 # Saídas do comunicar: 1 sem frente gravada e sem a ref origin/<integracao> (então escreva
 # `integracao:` no convencoes.md), 2 para destino que não é frente aberta nem `todas`, id que não
@@ -17,13 +17,19 @@
 # começa por `@<sha curto da base>`: `git merge-base HEAD origin/<integracao>`, depois do
 # `git fetch origin <integracao>`.
 #
-# A marca `lido` do registro guarda o minuto da última leitura (ddmmaa-hhmm); só é novo o caso
-# cujo id é de minuto posterior a ela.
+# O `vistos:` do registro guarda a chave de cada linha que esta frente já viu (recado, "mesmo caso"
+# e "fechado" que ela mostrou ou gravou): os dois números do `cksum` da linha do arquivo (sem espaço
+# nem CR no fim, tabulação como espaço), unidos por ponto. Novo é o que não está lá, qualquer que
+# seja a hora do id: o recado escrito antes da última leitura e recebido depois dela aparece.
+# O `comunicados` mostra os casos abertos para esta frente ou para `todas` e, dos que ela escreveu,
+# só os que têm "mesmo caso" novo. Caso fechado mostra só o `fechado`, uma vez, a quem já viu o
+# recado; quem nunca o viu não vê nada. Quando só a resposta é nova ("mesmo caso" ou `fechado`), o
+# recado sai antes, como contexto.
 #
 # `PRUMO_AGORA` (ddmmaa-hhmm) troca o relógio, para o teste fixar o minuto.
 #
 # Portabilidade (Linux e macOS): POSIX sh e awk, LC_ALL=C, `date +%d%m%y-%H%M` (a única chamada ao
-# relógio), sem `sed -i`, sem intervalo `{n}` em expressão regular, `mktemp -d` com molde e a pasta
+# relógio), `cksum` (POSIX), sem `sed -i`, sem intervalo `{n}` em expressão regular, `mktemp -d` com molde e a pasta
 # temporária só lida pelo próprio script. A reescrita do plano passa por arquivo temporário.
 set -u
 LC_ALL=C
@@ -112,15 +118,37 @@ INTEG=$(integracao_de "$RAIZ")
 # ---- a frente da sessão, pelo frentes.sh frente (item 3 de ## Contratos) ----
 R_PLANO=""
 R_FRENTE=""
-R_LIDO=""
 sessao_ler() {
   saida=$(sh "$CASCA" frente 2> /dev/null) || return 1
   R_PLANO=$(printf '%s\n' "$saida" | sed -n 's/^plano:[ ]*//p' | head -1)
   R_FRENTE=$(printf '%s\n' "$saida" | sed -n 's/^frente:[ ]*//p' | head -1)
-  R_LIDO=$(printf '%s\n' "$saida" | sed -n 's/^lido:[ ]*//p' | head -1)
-  { [ -n "$R_PLANO" ] && [ -n "$R_FRENTE" ]; } || return 1
-  [ -n "$R_LIDO" ] || R_LIDO=010100-0000
-  return 0
+  [ -n "$R_PLANO" ] && [ -n "$R_FRENTE" ]
+}
+
+# O registro deste checkout, onde mora o `vistos:`.
+REG=$(git -C "$RAIZ" rev-parse --git-path prumo-frente 2> /dev/null) || REG=""
+case $REG in "" | /*) ;; *) REG="$RAIZ/$REG" ;; esac
+
+# A chave de cada linha da entrada padrão: os dois números do cksum dela, unidos por ponto. O texto
+# só passa pelo cano, nunca por um comando ou nome de arquivo.
+chaves_de() {
+  while IFS= read -r l; do printf '%s\n' "$l" | cksum; done | awk '{ print $1 "." $2 }'
+}
+
+# Soma ao `vistos:` do registro as chaves do arquivo dado (uma por linha), sem repetir.
+somar_vistos() {
+  [ -f "$REG" ] || return 0
+  awk '
+    function somar(c) { if (!(c in ja)) { ja[c] = 1; v[++n] = c } }
+    f == 1 { novas[++m] = $0; next }
+    /^vistos:/ { for (i = 2; i <= NF; i++) somar($i); next }
+    /^(plano|frente|dev):/ { print }
+    END {
+      for (i = 1; i <= m; i++) somar(novas[i])
+      printf "vistos:"
+      for (i = 1; i <= n; i++) printf " %s", v[i]
+      print ""
+    }' f=1 "$1" f=2 "$REG" > "$REG.novo.$$" && mv -f "$REG.novo.$$" "$REG"
 }
 
 # Os planos da pasta: docs/plans e spec/features.
@@ -129,11 +157,6 @@ for f in "$RAIZ"/docs/plans/*.md "$RAIZ"/spec/features/*.md; do
   [ -f "$f" ] && PLANOS="$PLANOS$f
 "
 done
-
-# Status das tarefas de um plano (o status mora no título da tarefa): <T-NNN>\t<status>.
-status_de() {
-  awk '/^### T-[0-9]+ / { id = $2; s = $0; if (match(s, /\[[a-z-]+\][ \t\r]*$/)) { s = substr(s, RSTART + 1); sub(/\].*$/, "", s); print id "\t" s } }' "$1"
-}
 
 # As frentes abertas de um plano (item 3: com tarefa aberta), uma por linha; nada se o plano não
 # está aberto ou não tem bloco plano legível. Com devs 1 a frente é o plano; com 2 ou mais,
@@ -167,15 +190,24 @@ contar_abertas() {
 }
 
 # Os casos de todos os planos da pasta, em $TMP/casos.tsv (um registro por linha, em tabulação):
-#   E <id> <destino> <arquivo> <texto>     entrada
-#   M <id> <data> <texto>                  mesmo caso
-#   F <id> <data> <texto>                  fechado
+#   E <id> <destino> <arquivo> <texto> <linha>     entrada
+#   M <id> <data> <texto> <linha>                  mesmo caso
+#   F <id> <data> <texto> <linha>                  fechado
+# A <linha> é a do arquivo, já como a chave a lê.
 # Só a seção `## Comunicados` exata, fora de bloco de código; o formato antigo não entra.
 ler_casos() {
   : > "$TMP/casos.tsv"
   [ -n "$PLANOS" ] || return 0
-  # shellcheck disable=SC2046
-  set -- $(printf '%s' "$PLANOS" | tr '\n' ' ')
+  # Um plano por linha: separa só na quebra de linha (o caminho pode ter espaço) e sem curinga.
+  ifs_era=$IFS
+  case $- in *f*) curinga_era=-f ;; *) curinga_era=+f ;; esac
+  set -f
+  IFS='
+'
+  # shellcheck disable=SC2086
+  set -- $PLANOS
+  IFS=$ifs_era
+  set "$curinga_era"
   awk '
     FNR == 1 { fence = 0; sec = 0 }
     /^```/ { fence = !fence; next }
@@ -183,19 +215,19 @@ ler_casos() {
     /^##? / { sec = ($0 ~ /^## Comunicados[ \t\r]*$/); next }
     !sec { next }
     /^- \*\*/ {
-      l = $0; sub(/\r$/, "", l)
+      l = $0; sub(/[ \t\r]+$/, "", l); gsub(/\t/, " ", l)
       i = index(l, ":**"); if (!i) next
       cab = substr(l, 5, i - 5)
-      corpo = substr(l, i + 3); sub(/^[ \t]+/, "", corpo); gsub(/\t/, " ", corpo)
+      corpo = substr(l, i + 3); sub(/^[ \t]+/, "", corpo)
       if (cab ~ /^C-/) {
         j = index(cab, " → "); if (!j) next
-        print "E\t" substr(cab, 1, j - 1) "\t" substr(cab, j + length(" → ")) "\t" FILENAME "\t" corpo
+        print "E\t" substr(cab, 1, j - 1) "\t" substr(cab, j + length(" → ")) "\t" FILENAME "\t" corpo "\t" l
       } else if (cab ~ /^mesmo caso: /) {
         r = substr(cab, 13); j = index(r, " · "); if (!j) next
-        print "M\t" substr(r, 1, j - 1) "\t" substr(r, j + length(" · ")) "\t" corpo
+        print "M\t" substr(r, 1, j - 1) "\t" substr(r, j + length(" · ")) "\t" corpo "\t" l
       } else if (cab ~ /^fechado: /) {
         r = substr(cab, 10); j = index(r, " · "); if (!j) next
-        print "F\t" substr(r, 1, j - 1) "\t" substr(r, j + length(" · ")) "\t" corpo
+        print "F\t" substr(r, 1, j - 1) "\t" substr(r, j + length(" · ")) "\t" corpo "\t" l
       }
     }' "$@" > "$TMP/casos.tsv"
 }
@@ -213,41 +245,49 @@ if [ "$sub" = "comunicados" ]; then
     exit 1
   fi
   ler_casos
-  novos=$(awk -F'\t' -v eu="$R_FRENTE" -v lido="$R_LIDO" '
-    function chave(id) {
-      return (substr(id, 7, 2) substr(id, 5, 2) substr(id, 3, 2) substr(id, 10, 4)) + 0
-    }
+  # Os casos que interessam à frente, cada recado seguido das respostas dele: <tipo> <o que se
+  # mostra> <linha>. Tipo E é o recado aberto para ela; A é o recado que só aparece como contexto
+  # (o que ela escreveu, ou o de caso fechado); M é o "mesmo caso" de caso aberto; F é o `fechado`.
+  # Só estas linhas pedem chave.
+  awk -F'\t' -v eu="$R_FRENTE" '
     function autor(id,   r, k) {
       r = substr(id, 15)
       if (r == eu) return 1
       k = length(eu)
       return (length(r) == k + 1 && substr(r, 1, k) == eu && substr(r, k + 1) ~ /^[b-z]$/)
     }
-    BEGIN { marca = (substr(lido, 5, 2) substr(lido, 3, 2) substr(lido, 1, 2) substr(lido, 8, 4)) + 0 }
-    $1 == "F" { fechado[$2] = 1; next }
-    $1 == "M" { nm[$2]++; rd[$2, nm[$2]] = $3; rt[$2, nm[$2]] = $4; next }
-    $1 == "E" && substr($2, 1, 2) == "C-" && length($2) > 14 { n++; id[n] = $2; dest[n] = $3; txt[n] = $5 }
+    $1 == "F" { nf[$2]++; rf[$2, nf[$2]] = "  fechado · " $3 ": " $4 "\t" $5; next }
+    $1 == "M" { nm[$2]++; rm[$2, nm[$2]] = "  mesmo caso · " $3 ": " $4 "\t" $5; next }
+    $1 == "E" && substr($2, 1, 2) == "C-" && length($2) > 14 { n++; id[n] = $2; dest[n] = $3; txt[n] = $5; lin[n] = $6 }
     END {
       for (i = 1; i <= n; i++) {
-        if (id[i] in fechado) continue
-        if (dest[i] != eu && dest[i] != "todas") continue
-        if (autor(id[i])) continue
-        if (chave(id[i]) <= marca) continue
-        print id[i] " → " dest[i] ": " txt[i]
-        for (k = 1; k <= nm[id[i]]; k++) print "  mesmo caso · " rd[id[i], k] ": " rt[id[i], k]
+        minha = autor(id[i])
+        if (!minha && dest[i] != eu && dest[i] != "todas") continue
+        fechado = id[i] in nf
+        print (minha || fechado ? "A" : "E") "\t" id[i] " → " dest[i] ": " txt[i] "\t" lin[i]
+        if (fechado) { for (k = 1; k <= nf[id[i]]; k++) print "F\t" rf[id[i], k] }
+        else for (k = 1; k <= nm[id[i]]; k++) print "M\t" rm[id[i], k]
       }
-    }' "$TMP/casos.tsv")
+    }' "$TMP/casos.tsv" > "$TMP/interessam.tsv"
+  awk -F'\t' '{ print $3 }' "$TMP/interessam.tsv" | chaves_de > "$TMP/chaves"
+  # O novo é o que não está no `vistos:`; o que sai vai para $TMP/mostradas.
+  : > "$TMP/mostradas"
+  novos=$(MOSTRADAS="$TMP/mostradas" awk -F'\t' '
+    function mostrar(texto, c) { print texto; print c > ENVIRON["MOSTRADAS"] }
+    f == 1 { if (sub(/^vistos:/, "")) { m = split($0, v, " "); for (i = 1; i <= m; i++) visto[v[i]] = 1 } next }
+    f == 2 { chave[FNR] = $0; next }
+    { c = chave[FNR] }
+    $1 == "A" || $1 == "E" { recado = $2; c_recado = c; saiu = 0 }
+    $1 != "A" && !(c in visto) && ($1 != "F" || (c_recado in visto)) {
+      if ($1 != "E" && !saiu) mostrar(recado, c_recado)
+      mostrar($2, c); saiu = 1
+    }' f=1 "$REG" f=2 "$TMP/chaves" f=3 "$TMP/interessam.tsv")
   if [ -n "$novos" ]; then
     printf '%s\n' "$novos"
   else
     echo "sem comunicados novos"
   fi
-  # Atualiza a marca de leitura (só a linha `lido:` do registro).
-  REG=$(git -C "$RAIZ" rev-parse --git-path prumo-frente 2> /dev/null) || REG=""
-  case $REG in "") ;; /*) ;; *) REG="$RAIZ/$REG" ;; esac
-  if [ -n "$REG" ] && [ -f "$REG" ]; then
-    sed "s/^lido:.*/lido: $AGORA/" "$REG" > "$REG.novo.$$" && mv -f "$REG.novo.$$" "$REG"
-  fi
+  somar_vistos "$TMP/mostradas"
   exit 0
 fi
 
@@ -391,5 +431,8 @@ LINHA=$LINHA N=$N awk '
     }
   }' "$PLANO_ABS" > "$TMP/novo.md" || exit 1
 cat "$TMP/novo.md" > "$PLANO_ABS" || exit 1
+# Quem escreveu já viu.
+printf '%s\n' "$LINHA" | chaves_de > "$TMP/mostradas"
+somar_vistos "$TMP/mostradas"
 echo "$ID"
 exit 0

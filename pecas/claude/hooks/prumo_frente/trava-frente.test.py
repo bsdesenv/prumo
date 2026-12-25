@@ -264,14 +264,14 @@ with tempfile.TemporaryDirectory() as tmp:
     fechado_md = plano_md(1, [("T-001", "concluida", "src/velha.ts", 0)])
     i = novo_projeto(tmp, "i", {"051226-1-velho": fechado_md, "051226-2-novo": plano_md(1, [("T-101", "pendente", "src/nova.ts", 0)])})
     with open(os.path.join(i, ".git", "prumo-frente"), "w", encoding="utf-8") as arq:
-        arq.write("plano: docs/plans/051226-1-velho.md\nfrente: 051226-1-velho\nlido: 010100-0000\ndev: Ana\n")
+        arq.write("plano: docs/plans/051226-1-velho.md\nfrente: 051226-1-velho\nvistos:\ndev: Ana\n")
     conferir("registro-velho-passa", passa(i, "Edit", {"file_path": "src/nova.ts"}))
     conferir("registro-de-plano-fechado-passa-no-bash",
              passa(i, "Bash", bash("git commit --no-verify -m x"), agente="pleno"))
     # Mas com duas frentes abertas o registro velho não vale: barra o que tem dono, pedindo a frente.
     j = novo_projeto(tmp, "j", {"051226-1-velho": fechado_md, P: plano_md(2, DOIS_DEVS)})
     with open(os.path.join(j, ".git", "prumo-frente"), "w", encoding="utf-8") as arq:
-        arq.write("plano: docs/plans/051226-1-velho.md\nfrente: 051226-1-velho\nlido: 010100-0000\ndev: Ana\n")
+        arq.write("plano: docs/plans/051226-1-velho.md\nfrente: 051226-1-velho\nvistos:\ndev: Ana\n")
     conferir("registro-de-plano-fechado-vale-como-sem-frente",
              barra(j, "Edit", {"file_path": DA_1}, msg_sem_frente(DA_1, f"{P}.1", P, "T-002")))
 

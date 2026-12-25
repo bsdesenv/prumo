@@ -3,13 +3,13 @@
 # Chamado pela casca frentes.sh, que passa o subcomando ("frente") como primeiro argumento.
 #
 #   frente <plano> [<n>] [--nome <nome>]   grava e imprime "frente <frente> (plano <plano>)", saída 0
-#   frente                                 mostra o registro que vale (4 chaves), saída 0, ou
+#   frente                                 mostra o registro que vale (plano, frente e dev), saída 0, ou
 #                                          "sem frente gravada" e saída 1
 #
 # O registro é o arquivo `prumo-frente` no caminho de `git rev-parse --git-path prumo-frente`:
 # por checkout e por worktree, fora da árvore e fora do git. Quatro chaves, uma por linha:
-# `plano:` (caminho a partir da raiz), `frente:`, `lido:` (ddmmaa-hhmm, a marca do `comunicados`)
-# e `dev:`. Vale como sem frente gravada o registro de plano que já não está aberto, de frente
+# `plano:` (caminho a partir da raiz), `frente:`, `vistos:` (as linhas de comunicado que a frente já
+# viu, do `comunicados.sh`) e `dev:`. Vale como sem frente gravada o registro de plano que já não está aberto, de frente
 # sem tarefa aberta, ou de ex-dono (o `dev:` difere do `dev_<n>` preenchido em `origin/<integracao>`).
 #
 # Portabilidade (Linux e macOS): POSIX sh e awk, LC_ALL=C, sem `sed -i`, sem `readlink -f`,
@@ -152,12 +152,12 @@ dono_em_origem() {
 ler_registro() {
   R_PLANO=""
   R_FRENTE=""
-  R_LIDO=""
+  R_VISTOS=""
   R_DEV=""
   [ -f "$REG" ] || return 1
   R_PLANO=$(sed -n 's/^plano:[ ]*//p' "$REG" | head -1)
   R_FRENTE=$(sed -n 's/^frente:[ ]*//p' "$REG" | head -1)
-  R_LIDO=$(sed -n 's/^lido:[ ]*//p' "$REG" | head -1)
+  R_VISTOS=$(sed -n 's/^vistos:[ ]*//p' "$REG" | head -1)
   R_DEV=$(sed -n 's/^dev:[ ]*//p' "$REG" | head -1)
   { [ -n "$R_PLANO" ] && [ -n "$R_FRENTE" ]; } || return 1
   return 0
@@ -180,8 +180,7 @@ registro_vale() {
     rn=""
   fi
   # Tarefa aberta da frente: o status mora no título da tarefa no plano, não no --dados.
-  awk '/^### T-[0-9]+ / { id = $2; s = $0; if (match(s, /\[[a-z-]+\][ \t\r]*$/)) { s = substr(s, RSTART + 1); sub(/\].*$/, "", s); print id "\t" s } }' \
-    "$RAIZ/$R_PLANO" > "$TMP/status.tsv"
+  status_de "$RAIZ/$R_PLANO" > "$TMP/status.tsv"
   abertas=$(awk -F'\t' -v n="$rn" '
     NR == FNR { st[$1] = $2; next }
     $1 == "tarefa" && (n == "" || $5 == n) && st[$2] != "concluida" { c++ }
@@ -200,7 +199,7 @@ registro_vale() {
 # ---- frente sem argumento: mostra o registro que vale ----
 if [ "$np" -eq 0 ]; then
   if ler_registro && registro_vale; then
-    printf 'plano: %s\nfrente: %s\nlido: %s\ndev: %s\n' "$R_PLANO" "$R_FRENTE" "$R_LIDO" "$R_DEV"
+    printf 'plano: %s\nfrente: %s\ndev: %s\n' "$R_PLANO" "$R_FRENTE" "$R_DEV"
     exit 0
   fi
   echo "sem frente gravada"
@@ -255,14 +254,14 @@ if [ -n "$n" ] && [ "$n" -ge 1 ]; then
   fi
 fi
 
-# A marca de leitura sobrevive a regravar a mesma frente; frente nova começa na marca mais antiga
-# (010100-0000), para o primeiro `comunicados` mostrar tudo o que está aberto para ela.
-lido=010100-0000
-if ler_registro && [ "$R_PLANO" = "$PLANO_REL" ] && [ "$R_FRENTE" = "$FRENTE" ] && [ -n "$R_LIDO" ]; then
-  lido=$R_LIDO
+# O que a frente já viu sobrevive a regravar a mesma frente; outra frente começa sem nada visto,
+# para o primeiro `comunicados` mostrar tudo o que está aberto para ela.
+vistos=""
+if ler_registro && [ "$R_PLANO" = "$PLANO_REL" ] && [ "$R_FRENTE" = "$FRENTE" ]; then
+  vistos=$R_VISTOS
 fi
 
-printf 'plano: %s\nfrente: %s\nlido: %s\ndev: %s\n' "$PLANO_REL" "$FRENTE" "$lido" "$nome" > "$REG.novo.$$" || exit 1
+printf 'plano: %s\nfrente: %s\nvistos:%s\ndev: %s\n' "$PLANO_REL" "$FRENTE" "${vistos:+ $vistos}" "$nome" > "$REG.novo.$$" || exit 1
 mv -f "$REG.novo.$$" "$REG" || exit 1
 echo "frente $FRENTE (plano $PLANO)"
 exit 0

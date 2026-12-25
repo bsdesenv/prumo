@@ -402,7 +402,7 @@ justificativa: o conteúdo de cada tarefa é um commit do ramo de ensaio, em cim
 - executor: mecanico
 - decidir: -
 
-### T-3101 — O recado aparece até ser visto [pendente]
+### T-3101 — O recado aparece até ser visto [concluida]
 - refs: AC-3109, AC-3110
 - depende: T-3100
 - escreve: CHANGELOG.md, docs/DOCUMENTACAO.md, pecas/claude/hooks/prumo_frente/trava-frente.test.py, pecas/scripts/frentes/assumir.sh, pecas/scripts/frentes/comum.sh, pecas/scripts/frentes/comunicados.sh, pecas/scripts/frentes/frentes.test.sh, pecas/scripts/frentes/registro.sh, pecas/scripts/frentes/registro.test.sh, tests/frentes-cenario.test.sh
@@ -478,6 +478,7 @@ Reverter os seis commits, do último para o primeiro. Num projeto que já gravou
 ## Execução
 
 - T-3100: quando os dois terminam tarefa no mesmo período, os dois envios saem 0 e o mapa fica com as linhas dos dois, inclusive em quem ligou o ambiente antes da regra. O conteúdo é o do ensaio, sem uma linha mudada.
+- T-3101: o recado enviado depois de escrito aparece uma vez, até ser visto, e o comando não quebra em pasta com espaço no nome. O conteúdo é o do ensaio, sem uma linha mudada.
 
 ## Conferência
 

@@ -751,8 +751,13 @@ não digita o id. Cada texto começa por `@<sha curto>`, o commit da base (`git 
 depois de `git fetch`), e todo `arquivo:linha` do texto vale nesse commit (`git show <sha>:<arquivo>`). Sem a
 ref da integração, `comunicar` sai 1 e não grava nada, com a mensagem `escreva integracao: no convencoes.md`.
 Caso que outra frente já comunicou: `comunicar --mesmo <id> "<texto>"`. Quem recebe fecha o próprio caso com
-`comunicar --fechado <id> "<commit ou motivo>"`. `sh spec/_fontes/frentes.sh comunicados` mostra o que chegou
-para a frente desde a última leitura. Ao barrar um arquivo, a `trava-frente` cita o caso aberto que já fala
+`comunicar --fechado <id> "<commit ou motivo>"`. `sh spec/_fontes/frentes.sh comunicados` mostra as linhas que a
+frente ainda não viu: dos casos abertos, os recados para ela ou para `todas` e os `mesmo caso:`, também os
+somados a um recado que ela escreveu; do caso fechado, só o `fechado:`, uma vez, a quem já viu o recado (quem
+nunca o viu não vê nada). O que conta é a linha, não a hora dela: o recado escrito antes da última leitura e
+recebido depois aparece. Um `mesmo caso:` ou um `fechado:` novo sai com o recado acima, como contexto. O registro da
+frente (`.git/prumo-frente`) guarda no `vistos:` uma soma (`cksum`) de cada linha mostrada ou gravada por ela;
+gravar outra frente no mesmo checkout começa sem nada visto. Ao barrar um arquivo, a `trava-frente` cita o caso aberto que já fala
 dele, para a frente somar a ele em vez de abrir outro.
 
 **CI.** `sh spec/_fontes/frentes.sh ci` diz o resultado do CI do último commit enviado pela frente: `verde`,

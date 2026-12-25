@@ -511,8 +511,7 @@ while :; do
     fi
   done
   confere_execucao
-  awk '/^### T-[0-9]+ / { id = $2; s = $0; if (match(s, /\[[a-z-]+\][ \t\r]*$/)) { s = substr(s, RSTART + 1); sub(/\].*$/, "", s); print id "\t" s } }' \
-    "$WT/$PLANO_REL" > "$TMP/status.tsv"
+  status_de "$WT/$PLANO_REL" > "$TMP/status.tsv"
   abertas0=$(awk -F'\t' '
     NR == FNR { st[$1] = $2; next }
     $1 == "tarefa" && $5 == "0" && st[$2] != "concluida" { c++ }
