@@ -229,7 +229,7 @@ recebe() {
 # a cópia velha que o git do código ainda tenha sai antes (um link no caminho dela fica como está).
 sobrepoe() {
   for d in docs/plans spec/features; do
-    ! plano_a_parte "$d/_.md" || [ -L "$WT/${d%/*}" ] || rm -rf "$WT/$d"
+    ! plano_a_parte "$d/_.md" || [ -L "$WT/${d%/*}" ] || rm -rf "${WT:?}/$d"
   done
   # A cópia sai do que o servidor tem e esta pasta já aceitou: nenhum script chega a ela sem ter passado pela
   # conferência do receber, e o `enviar --so` confere que o servidor não andou desse commit. Sem a ref, o daqui, e o

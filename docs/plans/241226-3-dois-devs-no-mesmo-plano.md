@@ -482,6 +482,7 @@ Reverter os seis commits, do último para o primeiro. Num projeto que já gravou
 - T-3102: o `ambiente enviar --so` leva só os caminhos pedidos, em cima do que o servidor tem; se o envio é recusado, nada muda no computador da pessoa. O conteúdo é o do ensaio, sem uma linha mudada.
 - T-3103: com o plano no ambiente à parte, cada pessoa assume a sua parte e manda recado, e o dono e o recado ficam no servidor do ambiente, sem commit novo no do código. O conteúdo é o do ensaio, sem uma linha mudada.
 - T-3104: com o plano no ambiente à parte, o texto de partida manda enviar primeiro o código e depois o plano, e ensina um commit que o ambiente aceita; com o plano junto do projeto, o texto não muda. O conteúdo é o do ensaio, sem uma linha mudada.
+- Correção do CI, na T-3103: o shellcheck fixado, que só o CI roda, reprovou uma linha do `assumir.sh`; ela passou a recusar a pasta sem nome (`${WT:?}`). É a única linha de código fora do ensaio.
 
 ## Conferência
 
