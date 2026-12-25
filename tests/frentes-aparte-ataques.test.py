@@ -86,6 +86,25 @@ def adulterar(cena, mudar):
     os.rename(cena.ambiente + ".novo", cena.ambiente)
 
 
+def no_codigo(cena, ramo, mudar):
+    """A Ana, noutro clone do código, muda os arquivos e envia o branch a origin."""
+    ana, outro = cena.ana, os.path.join(cena.raiz, "codigo-da-ana")
+    if not os.path.isdir(outro):
+        A.exigir(ana.rodar("git", "clone", "-q", cena.codigo, outro, pasta=cena.raiz), "clonar o código")
+        A.exigir(ana.rodar("git", "checkout", "-q", "-B", ramo, pasta=outro), "ramo")
+    mudar(outro)
+    for passo in (("add", "-A", "-f"), ("commit", "-qm", "muda o código"), ("push", "-q", "origin", ramo)):
+        A.exigir(ana.rodar("git", *passo, pasta=outro), passo[0])
+
+
+def guardar_copia(cena, ramo, arquivos, texto="cópia velha do código\n"):
+    no_codigo(cena, ramo, lambda outro: [A.gravar(outro, rel, texto) for rel in arquivos])
+
+
+def tirar_copia(cena, ramo, arquivos):
+    no_codigo(cena, ramo, lambda outro: [os.remove(os.path.join(outro, rel)) for rel in arquivos])
+
+
 def link_no_servidor(cena, alvo):
     def mudar(oficina):
         p = os.path.join(oficina, README)
@@ -137,6 +156,14 @@ def link_para_fora(cena):
     os.symlink(os.path.relpath(alvo, os.path.dirname(A.PLANO)), os.path.join(beto.raiz, A.PLANO))
     beto.salvar_e_enviar()
     recusa(cena, "b salvo", beto, 2, "é um link")
+    novo_caso(cena, "(b) docs do código de origin como link para uma pasta de fora")
+    alheio = os.path.join(cena.raiz, "de-fora/plans/alheio.md")
+    A.gravar(cena.raiz, "de-fora/plans/alheio.md", INTOCADO)
+    no_codigo(cena, "desenv", lambda outro: os.symlink(os.path.join(cena.raiz, "de-fora"), os.path.join(outro, "docs")))
+    c, o, e = beto.assumir(2)
+    A.conferir("b docs: a pasta de fora fica inteira, e o plano da pessoa também (saída %s)" % c,
+               os.path.isfile(alheio) and A.ler(alheio) == INTOCADO and os.path.isfile(os.path.join(beto.raiz, A.PLANO)),
+               o + e)
 
 
 def script_alterado(cena):
@@ -804,54 +831,143 @@ def recado_nao_trazido(cena):
 
 
 def copia_velha_no_codigo(cena):
-    """O checkout sobrescreve o ignorado sem perguntar: a cópia velha que origin guarda apagaria o que não foi salvo."""
-    ana, beto, nota = cena.ana, cena.beto, "docs/plans/nota.md"
-    outro = os.path.join(cena.raiz, "codigo-da-ana")
+    """O git do código ainda guarda arquivo do ambiente, no destino da troca ou no branch da pasta: o assumir recusa
+    antes de gravar, e termina depois de feito o que a mensagem manda."""
+    beto, nota, rascunho, frente = cena.beto, "docs/plans/nota.md", "docs/plans/rascunho.md", "frente/%s.2" % A.P
 
-    def no_origin(ramo, *arquivos):
-        A.exigir(ana.rodar("git", "clone", "-q", cena.codigo, outro, pasta=cena.raiz), "clonar o código")
-        A.exigir(ana.rodar("git", "checkout", "-q", "-B", ramo, pasta=outro), "ramo")
-        for rel in arquivos:
-            A.gravar(outro, rel, "cópia velha do código\n")
-        for passo in (("add", "-f", *arquivos), ("commit", "-qm", "cópia velha"), ("push", "-q", "origin", ramo)):
-            A.exigir(ana.rodar("git", *passo, pasta=outro), passo[0])
+    def recusado(nome, arquivos, *trechos, sem=()):
+        antes, servidor = foto(beto), ponta(cena)
+        c, o, e = beto.assumir(2)
+        A.conferir("z %s: sai 1 (saída %s), diz os arquivos e o que fazer" % (nome, c),
+                   c == 1 and "guarda cópia velha" in e and "nada foi gravado" in e
+                   and all("  %s\n" % a in e for a in arquivos) and all(x in e for x in trechos)
+                   and not any(x in e for x in sem), o + e)
+        depois = foto(beto)
+        A.conferir("z %s: a pasta e o servidor ficam como estavam" % nome,
+                   antes == depois and ponta(cena) == servidor, dif(antes, depois))
 
-    for rotulo, ramo, onde in (("na integração", "desenv", "origin/desenv"),
-                               ("no branch da frente que já existe", "frente/%s.2" % A.P, "frente/%s.2" % A.P)):
-        novo_caso(cena, "(z) cópia velha de arquivo do ambiente " + rotulo)
+    def termina(nome):
+        antes = {rel: beto.ler(rel) if os.path.exists(os.path.join(beto.raiz, rel)) else None for rel in (nota, rascunho)}
+        c, o, e = beto.assumir(2)
+        depois = {rel: beto.ler(rel) if os.path.exists(os.path.join(beto.raiz, rel)) else None for rel in antes}
+        A.conferir("z %s: tirada a cópia, o assumir termina (saída %s), sem mexer na nota nem no rascunho" % (nome, c),
+                   c == 0 and beto.git("branch", "--show-current") == frente and antes == depois
+                   and "dev_2: Beto" in beto.ler() and "dev_2: Beto" in cena.plano_no_servidor(), (o + e, antes, depois))
+
+    aqui, la = "No branch desta pasta", "a cópia sai por outro clone"
+
+    for nome, ramo in (("na integração", "desenv"), ("no branch da frente que já existe", frente)):
+        novo_caso(cena, "(z) cópia velha de arquivo do ambiente " + nome)
         A.gravar(beto.raiz, nota, "salvo\n")
         beto.salvar_e_enviar()
         A.gravar(beto.raiz, nota, "salvo\nPOR SALVAR\n")
-        rascunho = "docs/plans/rascunho.md"
         A.gravar(beto.raiz, rascunho, "NUNCA SALVO\n")
+        arquivos = (nota, rascunho, A.PLANO)
+        guardar_copia(cena, ramo, arquivos)
+
         if ramo == "desenv":
-            arquivos = (nota, rascunho, A.PLANO)
-            no_origin(ramo, *arquivos)
+            recusado(nome, arquivos, "Em origin/desenv, " + la, sem=(aqui, "worktree"))
+            tirar_copia(cena, ramo, arquivos)
         else:
-            arquivos = (nota, rascunho)
-            no_origin(ramo, *arquivos)
             A.exigir(beto.rodar("git", "fetch", "-q", "origin"), "fetch")
             A.exigir(beto.rodar("git", "branch", "-q", ramo, "origin/" + ramo), "branch local")
-        c, o, e = beto.assumir(2)
-        A.conferir("z %s: sai 1 (saída %s), diz os arquivos e o que fazer" % (rotulo, c),
-                   c == 1 and "nada foi trocado" in e and "o código em %s guarda cópia velha" % onde in e
-                   and all(a in e for a in arquivos) and "ambiente salvar" in e and "git rm --cached" in e, o + e)
-        A.conferir("z %s: a nota, o rascunho e o plano da pessoa ficam, no branch em que ela estava" % rotulo,
-                   beto.ler(nota) == "salvo\nPOR SALVAR\n" and beto.ler(rascunho) == "NUNCA SALVO\n"
-                   and "dev_2: Beto" in beto.ler() and "dev_2: Beto" in cena.plano_no_servidor()
-                   and beto.git("branch", "--show-current") == "desenv", beto.git("branch", "--show-current"))
-        # tirada a cópia do código, como a mensagem manda
-        for passo in (("rm", "-q", "--cached", *arquivos), ("commit", "-qm", "tira a cópia"),
-                      ("push", "-q", "origin", ramo)):
-            A.exigir(ana.rodar("git", *passo, pasta=outro), passo[0])
-        if ramo != "desenv":
-            A.exigir(beto.rodar("git", "fetch", "-q", "origin"), "fetch")
-            A.exigir(beto.rodar("git", "branch", "-q", "-f", ramo, "origin/" + ramo), "branch local")
-        c, o, e = beto.assumir(2)
-        A.conferir("z %s: tirada a cópia, o assumir termina (saída %s), sem perder nada" % (rotulo, c),
-                   c == 0 and beto.git("branch", "--show-current") == "frente/%s.2" % A.P
-                   and beto.ler(nota) == "salvo\nPOR SALVAR\n" and beto.ler(rascunho) == "NUNCA SALVO\n",
-                   (o + e, beto.git("branch", "--show-current")))
+            nova = os.path.join(cena.raiz, "pasta nova")
+            recusado(nome, arquivos, "Em %s, a cópia sai por um worktree: git worktree add <pasta" % ramo, sem=(aqui, la))
+            for pasta, passo in ((beto.raiz, ("worktree", "add", "-q", nova, ramo)), (nova, ("rm", "-q") + arquivos),
+                                 (nova, ("commit", "-qm", "tira a cópia")), (beto.raiz, ("worktree", "remove", nova))):
+                A.exigir(beto.rodar("git", *passo, pasta=pasta), "a saída da mensagem: " + " ".join(passo[:2]))
+        termina(nome)
+
+    novo_caso(cena, "(z) a cópia velha é de arquivo que a equipe já apagou do ambiente")
+    dez = (nota,) + tuple("docs/plans/nota%d.md" % i for i in range(1, 10))
+    guardar_copia(cena, "desenv", dez)
+    recusado("apagado no ambiente", dez[:8], "  e mais 2\n", la, sem=(aqui,))
+    tirar_copia(cena, "desenv", dez)
+    termina("apagado no ambiente")
+
+    def no_branch_daqui(titulo):
+        novo_caso(cena, "(z) o desenv daqui guarda cópia da nota e do plano, " + titulo)
+        A.gravar(beto.raiz, nota, "a nota\n")
+        beto.salvar_e_enviar()
+        iguais = {rel: beto.ler(rel) for rel in (nota, A.PLANO)}
+        no_codigo(cena, "desenv", lambda outro: [A.gravar(outro, rel, texto) for rel, texto in iguais.items()])
+        A.exigir(beto.rodar("git", "pull", "-q", "--ff-only", "origin", "desenv"), "pull")
+
+    def tira_aqui():
+        for passo in (("rm", "-q", "--cached", nota, A.PLANO), ("commit", "-qm", "tira a cópia")):
+            A.exigir(beto.rodar("git", *passo), "a saída da mensagem: " + passo[0])
+
+    no_branch_daqui("e origin já as tirou")
+    tirar_copia(cena, "desenv", (nota, A.PLANO))
+    recusado("no branch daqui", (nota, A.PLANO), aqui, sem=(la,))
+    tira_aqui()
+    termina("no branch daqui")
+    A.conferir("z no branch daqui: o ambiente não vê exclusão", beto.limpo() == ("", ""), beto.limpo())
+    A.exigir(beto.rodar("git", "checkout", "-q", "desenv"), "voltar ao desenv")
+    A.conferir("z no branch daqui: voltar ao desenv também não mexe na nota", beto.ler(nota) == "a nota\n")
+
+    no_branch_daqui("a pessoa já mudou a nota, e origin já as tirou")
+    A.gravar(beto.raiz, nota, "a nota, mudada\n")
+    tirar_copia(cena, "desenv", (nota, A.PLANO))
+    recusado("mudada aqui", (nota, A.PLANO), aqui, sem=(la,))
+    tira_aqui()
+    termina("mudada aqui")
+
+    no_branch_daqui("e origin guarda outra")
+    guardar_copia(cena, "desenv", (nota,))
+    recusado("nos dois lados", (nota,), aqui, la)
+
+
+def arquivo_da_maquina_nao_e_sobrescrito(cena):
+    """O que é só desta máquina o git do código também ignora: a cópia que origin guarda não entra no lugar dele."""
+    beto, rel = cena.beto, ".claude/settings.local.json"
+    novo_caso(cena, "(z) origin guarda o arquivo local da pessoa")
+    A.gravar(beto.raiz, rel, '{"meu": 1}\n')
+    guardar_copia(cena, "desenv", (rel,), "{}\n")
+    c, o, e = beto.assumir(2)
+    A.conferir("z local: o assumir não troca (saída %s), diz o arquivo, e ele fica" % c,
+               c == 1 and rel in e and "O seu nome já está no plano" in e and beto.ler(rel) == '{"meu": 1}\n'
+               and beto.git("branch", "--show-current") == "desenv", o + e)
+
+
+def arquivo_do_codigo_na_pasta_do_ambiente(cena):
+    """O que a lista do ambiente nega é desta máquina ou do código: a troca de branch cuida dele como de outro qualquer."""
+    beto = cena.beto
+    negados = (".opencode/.gitignore", ".opencode/node_modules/p/i.js", ".claude/worktrees/w/a.txt")
+    novo_caso(cena, "(z) arquivo do código em pasta do ambiente")
+    guardar_copia(cena, "desenv", negados + (".opencode/bun.lock",), "um\n")
+    A.exigir(beto.rodar("git", "pull", "-q", "--ff-only", "origin", "desenv"), "pull")
+    guardar_copia(cena, "desenv", negados, "dois\n")
+    tirar_copia(cena, "desenv", (".opencode/bun.lock",))
+    c, o, e = beto.assumir(2)
+    A.conferir("z negado: o assumir troca (saída %s), e a pasta fica com o que o código tem" % c,
+               c == 0 and [beto.ler(rel) for rel in negados] == ["dois\n"] * 3
+               and not os.path.exists(os.path.join(beto.raiz, ".opencode/bun.lock")) and "cópia velha" not in e, o + e)
+
+
+def plano_velho_so_no_codigo(cena):
+    """O código ainda guarda um plano que o ambiente não tem: ele não conta entre os planos abertos."""
+    beto = cena.beto
+    novo_caso(cena, "(z) plano velho que só o código guarda")
+    no_codigo(cena, "desenv", lambda outro: A.gravar(outro, "docs/plans/200101-velho.md",
+                                                     A.plano().replace(A.P, "200101-velho")))
+    A.exigir(beto.rodar("git", "pull", "-q", "--ff-only", "origin", "desenv"), "pull")
+    c, o, e = beto.frentes("assumir", "2", "--nome", "Beto")
+    A.conferir("z velho: `assumir 2` acha um plano só, o do ambiente (saída %s)" % c,
+               c == 0 and "dev_2: Beto" in cena.plano_no_servidor(), o + e)
+
+
+def nome_que_nao_vira_branch(cena):
+    """O plano com espaço no nome é recusado antes de o servidor receber o nome da pessoa."""
+    ana, beto, nome = cena.ana, cena.beto, A.P + " do cliente"
+    novo_caso(cena, "(z) plano com espaço no nome")
+    os.rename(os.path.join(ana.raiz, A.PLANO), os.path.join(ana.raiz, "docs/plans/%s.md" % nome))
+    shutil.rmtree(os.path.join(ana.raiz, A.PASTA))
+    ana.salvar_e_enviar()
+    c, o, e = beto.frentes("assumir", nome + ".2", "--nome", "Beto")
+    A.conferir("z espaço: sai 1 (saída %s), diz o porquê, e o servidor fica sem dono na 2" % c,
+               c == 1 and "o git não aceita %s como nome de branch" % nome in e and "nada foi gravado" in e
+               and "dev_2: Beto" not in cena.no_ambiente("show", "main:docs/plans/%s.md" % nome), o + e)
 
 
 def nome_que_sai_da_pasta(cena):
@@ -1205,7 +1321,9 @@ CASOS = (historico_refeito, link_para_fora, script_alterado, segredo_no_plano, s
          servidor_que_anda, sinal_no_envio, controles, nota_solta, pessoa_no_meio, antes_do_envio, nunca_salvo,
          servidor_vazio, juncao_por_terminar, depois_do_aceite, autor_e_versao, segunda_frente, recado_nao_publica,
          mistura, o_outro_no_meio, recado_no_meio, recados_juntos, rascunho_na_copia, recado_nao_trazido,
-         copia_velha_no_codigo, faixa_le_o_servidor_sem_escrever_na_pasta, anotacao_a_mao_segura_o_recado,
+         copia_velha_no_codigo, arquivo_da_maquina_nao_e_sobrescrito, arquivo_do_codigo_na_pasta_do_ambiente,
+         plano_velho_so_no_codigo, nome_que_nao_vira_branch,
+         faixa_le_o_servidor_sem_escrever_na_pasta, anotacao_a_mao_segura_o_recado,
          conflito_em_outro_arquivo_nao_segura_o_recado, um_dev_sem_servidor_comunica_calado,
          um_dev_conta_so_os_planos_da_pasta, pode_sair_recusa_plano_que_o_servidor_nao_tem,
          ctrl_c_depois_do_aceite_diz_que_foi_enviado, arquivo_que_o_git_nao_mostra_e_pulado,

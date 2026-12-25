@@ -64,7 +64,7 @@ As recusas têm uma causa só: as peças que dividem o plano nasceram quando ele
 - **D11. Com duas pessoas, a nota menor vai à parte de cada uma no plano,** e não ao fim do `spec/estado.md`, que é um arquivo só para as duas e daria conflito a cada etapa. Ao fechar o plano, a que ficou por fazer vai ao `spec/estado.md`.
 - **D12. A recusa por integração `main` ou `master` vale só para o plano que mora no repositório do código.** O servidor do ambiente não é a `main` do projeto.
 - **D13. Duas partes abertas da mesma pessoa, à parte, pedem duas cópias do projeto.** O worktree do git não traz o ambiente. A mensagem diz as duas saídas: terminar a parte aberta, ou clonar de novo e usar o ambiente da equipe.
-- **D14. À parte, a troca de branch não apaga arquivo do ambiente.** O git do código ignora o ambiente inteiro, e o `git checkout` sobrescreve arquivo ignorado sem perguntar. Se o servidor do código ainda guarda uma cópia velha de um arquivo do ambiente, o `assumir` para na troca, deixa tudo como estava e diz como tirar a cópia de lá. O nome da pessoa já ficou no plano: rodar de novo termina.
+- **D14. À parte, a troca de branch não apaga arquivo do ambiente.** O git do código ignora o ambiente inteiro, e o `git checkout` sobrescreve arquivo ignorado sem perguntar. Se o git do código ainda guarda cópia de um arquivo do ambiente que a troca apagaria, trocaria ou traria de volta, o `assumir` recusa antes de gravar qualquer coisa e diz de que lado tirar a cópia: no branch da pasta, no da frente ou em `origin`. Rodar de novo termina.
 - **D15. O que é dos dois se lê e se escreve no servidor, na hora.** É a cobrança do dono, em 25/12/2026: se cada um olha só a própria pasta, os dois estão desatualizados. Vale para quem está em cada parte, para os recados e para o `pode sair`. As peças leem a cópia do servidor que o comando acabou de baixar, e não o arquivo da pasta. Com o servidor respondendo, quem perdeu a parte descobre no `frentes.sh faixa`, que o texto de partida manda rodar antes de cada `git push`: ele usa `ambiente receber --so-busca`, que pergunta ao servidor sem mexer na pasta. Se o plano de lá falta ou está quebrado, ela recusa: calar seria dizer que conferiu. O `pode-sair` recebe antes de julgar. Se não conseguiu, ou se há plano mudado aqui que o servidor não tem, recusa. A marca de tarefa pronta vai com o código, no fim da etapa (D6). A trava de arquivo, que roda a cada edição, não vai à rede.
 
 ## Histórias
@@ -226,9 +226,9 @@ Verificação:
 
 #### AC-3117 — A troca de branch não apaga arquivo do ambiente
 
-- **Dado** o servidor do código ainda com uma cópia velha de um arquivo do ambiente
+- **Dado** o git do código ainda com uma cópia velha de um arquivo do ambiente, no destino da troca ou no branch da pasta
 - **Quando** a pessoa assume uma parte
-- **Então** o arquivo dela continua como estava
+- **Então** nada é gravado, e o arquivo dela continua como estava
 - **E** a mensagem diz como tirar a cópia do código, e rodar de novo termina
 
 Verificação:
@@ -377,6 +377,8 @@ Verificação:
 - Duas respostas idênticas, palavra por palavra, no mesmo dia, contam como uma. Num caso fechado, só o fechamento aparece.
 - Quem mexe no plano enquanto o `assumir` trabalha fica com a parte e com a edição, e recebe o resto no `receber` seguinte, depois de salvar.
 - Onde a revisão junta por squash, o commit da fundação some no servidor, e o aviso da D6 aparece com o código já lá. É aviso, e o texto de partida diz como conferir: ler no servidor o arquivo que a tarefa entrega.
+- O `assumir` cuida da troca que ele faz. O `git pull` e o `git checkout` comuns ainda apagam ou trocam o arquivo do ambiente que um branch do código guarda, e o `salvar` seguinte grava a falta. O `salvar` da 1.8.1 já fazia assim. O que foi salvo fica no histórico do ambiente. Vai à versão seguinte.
+- Se o branch da pasta e o destino guardam a mesma cópia, a troca não mexe nela, e o `assumir` segue. O git do código passa a ver a mudança do ambiente nesse arquivo.
 
 ## Perguntas em aberto
 
@@ -465,7 +467,7 @@ justificativa: o conteúdo de cada tarefa é um commit do ramo de ensaio, em cim
 
 ## Rollback
 
-Reverter os seis commits, do último para o primeiro. Num projeto que já gravou `vistos:`, a versão antiga não acha a linha `lido:` e repete todo recado aberto a cada leitura, sem perder nenhum; `frentes.sh frente <plano> <n>` regrava o registro e acerta. O que já foi gravado no plano (`dev_<n>`) é o mesmo texto de hoje.
+Reverter os commits do plano, do último para o primeiro. Num projeto que já gravou `vistos:`, a versão antiga não acha a linha `lido:` e repete todo recado aberto a cada leitura, sem perder nenhum; `frentes.sh frente <plano> <n>` regrava o registro e acerta. O que já foi gravado no plano (`dev_<n>`) é o mesmo texto de hoje.
 
 ## Fecho
 
@@ -484,6 +486,7 @@ Reverter os seis commits, do último para o primeiro. Num projeto que já gravou
 - T-3104: com o plano no ambiente à parte, o texto de partida manda enviar primeiro o código e depois o plano, e ensina um commit que o ambiente aceita; com o plano junto do projeto, o texto não muda. O conteúdo é o do ensaio, sem uma linha mudada.
 - Correção do CI, na T-3103: o shellcheck fixado, que só o CI roda, reprovou uma linha do `assumir.sh`; ela passou a recusar a pasta sem nome (`${WT:?}`). É a única linha de código fora do ensaio.
 - T-3105: o dia inteiro de duas pessoas, cada uma com a sua parte do plano no ambiente à parte, roda do começo ao fim num teste; o README, a documentação e a tela do instalador dizem que os dois lugares servem para dividir um plano. O conteúdo é o do ensaio, sem uma linha mudada.
+- Correção do juiz, na T-3103: antes de gravar, o `assumir` recusa se o git do código ainda guarda cópia de arquivo do ambiente que a troca de branch mudaria, e diz de que lado tirar; recusa também o plano cujo nome não serve para branch. Dez proteções, cada uma com teste que reprova sem ela.
 
 ## Conferência
 
@@ -496,5 +499,7 @@ O dono pediu juízes isentos para toda ideia, e, em 24/12/2026, a certeza de que
 - 5ª rodada, em 25/12/2026, 1 juiz de `direção`, em duas partes, sobre a cobrança do dono: se o plano é dos dois e muda o tempo todo, por que ler e escrever na pasta? Da leitura: muda, 4 CORRIGE (o `comunicados` que dizia não haver recado sem ter olhado; quem perdeu a parte e seguia dono no próprio computador; o `pode-sair` que liberava o que o outro segurou; a aprovação sem receber). Da escrita: entra, com 2 BLOQUEIA e 2 CORRIGE (a parte assumida sem a mudança que não foi enviada; dois recados pendentes em conflito; o alvo do recado lido da pasta; o recebimento que trocava a saída do envio). O desenho mudou, e nasceu a D15.
 - 6ª rodada, em 25/12/2026, 3 juízes novos sobre a versão da D15 e o código dela. `engenheiro sênior de frameworks SDD`: não fecha, 1 BLOQUEIA (o ramo que as tarefas citam ainda não estava no projeto), 4 CORRIGE (o `pode-sair` que aceitava o `sim` que só a pasta daqui tinha; três textos que mandavam ler o arquivo da outra parte; a emenda e o fechamento do plano que não subiam; a saída de conflito das tarefas, que o git não aceita), 2 NOTA. Do desenho, D1 a D15, disse que aprova, e que o painel e o "estou nesta tarefa" ficam bem de fora. `trava e segurança`: não fecha, 3 CORRIGE (a `faixa` que mexia na pasta e podia deixar o plano em conflito na hora do envio; o recebimento que falhava pela metade sem dizer; a anotação à mão na seção dos recados, que virava conflito), 4 NOTA; os três furos da 4ª rodada estão fechados. `coerência e execução`: não fecha, 4 CORRIGE, todos em texto deste plano, 2 NOTA; rodou as seis tarefas e o `Rollback` ao pé da letra, e tudo saiu como escrito. Nasceu o `ambiente receber --so-busca`.
 - 7ª rodada, em 25/12/2026, sobre os consertos da 6ª. `trava e segurança`, em duas voltas: os três da 6ª fechados; 3 CORRIGE novos, com o conserto provado por ele (a `faixa` que se calava com o plano quebrado no servidor; o recado que ficava retido quando o outro corrigia ou limpava a seção; o `comunicados` que pedia parte a quem trabalha só), 3 NOTA. Na volta, 1 CORRIGE: a regra nova da `faixa` recusava plano bom que só tem arquivo compartilhado a escrever. Deu por fechado com a troca de uma linha, que ele provou. `coerência e execução`: 1 CORRIGE, no texto (com o servidor fora, a `faixa` avisa e deixa enviar, e o plano não dizia), 4 NOTA. Todos aceitos, e cada defeito de código ganhou caso de teste.
+- 8ª rodada, em 25/12/2026, sobre o código que entrou no `desenv`, 1 juiz de `trava e segurança` que não tinha visto o plano: não fecha, 3 CORRIGE (a troca de branch tirava da pasta o arquivo do ambiente que o branch da pessoa ainda guardava no código, e a exclusão ia ao servidor; duas proteções sem teste que reprovasse sem elas), 1 NOTA (plano com espaço no nome). Na primeira correção, que devolvia o arquivo depois da troca, um juiz novo achou 2 CORRIGE: ela não cobria o próprio plano, e deixava voltar o arquivo já apagado do ambiente. A correção virou uma conferência só, antes de gravar. Na volta, os dois fecharam, com 1 CORRIGE na mensagem, que levava a um laço quando a cópia estava no branch da frente: aceito, e o teste passou a seguir só o que a mensagem manda.
+- Em 25/12/2026, 1 juiz de `direção` sobre o que fazer com o git comum: a 1.9.0 sai antes, porque o defeito já está publicado, e o desenho da versão seguinte muda em quatro pontos, anotados na fila.
 
-Aceitos: todos os BLOQUEIA e os CORRIGE das sete rodadas, menos um. O `T-NNN` repetido de um plano antigo, que cala o aviso da fundação, ficou nos limites declarados: o validador já avisa do número repetido. Cada ataque virou caso de teste.
+Aceitos: todos os BLOQUEIA e os CORRIGE das oito rodadas, menos um. O `T-NNN` repetido de um plano antigo, que cala o aviso da fundação, ficou nos limites declarados: o validador já avisa do número repetido. Cada ataque virou caso de teste.

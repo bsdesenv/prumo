@@ -36,10 +36,10 @@
 # achado (plano_a_parte, do comum.sh). Sendo à parte, o (8) entrega o commit e o envio ao `ambiente enviar --so
 # --de` o worktree temporário: nada é escrito na pasta antes de o servidor aceitar, e quem escreve nela é o
 # comando. O `--base` é o commit do servidor de que o worktree saiu; saída 3 dele (o servidor
-# andou) volta ao (2), até três vezes. No (9), a troca de branch não sobrescreve o que o git do código ignora (o
-# ambiente inteiro). O (4) também recusa o plano com mudança por salvar, ou salva e não enviada, no ambiente, que o git do
-# código não vê; não
-# valem ali a recusa do plano ignorado nem a de integração main ou master. O resto é o mesmo código dos dois caminhos.
+# andou) volta ao (2), até três vezes. A troca de branch não mexe em arquivo do ambiente: se o git do código
+# ainda guarda cópia de um, e ela muda na troca, o (4) recusa. Ele também recusa o plano com mudança por salvar, ou salva e
+# não enviada, no ambiente, que o git do código não vê; não valem ali a recusa do plano ignorado nem a de integração
+# main ou master. O resto é o mesmo código dos dois caminhos.
 # Nunca --force, --no-verify, reset ou stash. O worktree temporário e a pasta de trabalho saem por trap
 # de EXIT, e HUP, INT e TERM viram saída 1 (o trap roda quando o comando em curso termina).
 #
@@ -81,6 +81,37 @@ desmonta_wt() {
     git -C "$RAIZ" worktree prune > /dev/null 2>&1
     WT=""
   fi
+}
+
+# O git do código ainda guarda arquivo do ambiente que a troca para o destino apagaria, trocaria pela cópia ou traria
+# de volta: recusa antes de gravar, e diz de que lado tirar. O nome negado (!) do prumo/caminhos é do código.
+confere_copias() {
+  set --
+  while IFS= read -r linha || [ -n "$linha" ]; do
+    case $linha in
+      "") ;;
+      "!"*/) set -- "$@" ":(exclude,glob)${linha#?}**" ;;
+      "!"*) set -- "$@" ":(exclude,glob)${linha#?}" ":(exclude,glob)${linha#?}/**" ;;
+      *) set -- "$@" ":(literal)$linha" ;;
+    esac
+  done < "$AP_GD/prumo/caminhos"
+  git -C "$RAIZ" -c core.quotePath=false diff --name-status --no-renames HEAD "$destino" -- "$@" > "$TMP/copias" || exit 1
+  [ -s "$TMP/copias" ] || return 0
+  echo "assumir: o git do código ainda guarda cópia velha de arquivo do ambiente, e a troca de branch mexeria no seu (nada foi gravado):" >&2
+  sed -n '1,8{s/^[A-Z][[:blank:]]*/  /;p;}' "$TMP/copias" >&2
+  resto=$(($(wc -l < "$TMP/copias") - 8))
+  [ "$resto" -le 0 ] || echo "  e mais $resto" >&2
+  if grep -q '^[^A]' "$TMP/copias"; then
+    echo "No branch desta pasta, tire a cópia do git, e o arquivo fica: git rm --cached <arquivo> e commit." >&2
+  fi
+  if grep -q '^[^D]' "$TMP/copias"; then
+    case $destino in
+      refs/heads/*) echo "Em frente/$FRENTE, a cópia sai por um worktree: git worktree add <pasta nova, fora do projeto> frente/$FRENTE; nela, git rm <arquivo> e commit; aqui, git worktree remove <a pasta>." >&2 ;;
+      *) echo "Em origin/$INTEG, a cópia sai por outro clone do código: git rm --cached <arquivo>, commit e envio." >&2 ;;
+    esac
+  fi
+  echo "Depois, rode o assumir de novo." >&2
+  exit 1
 }
 
 limpa() {
@@ -376,6 +407,10 @@ resolve_alvo() {
     exit 2
   fi
   FRENTE="$PLANO.$N"
+  git check-ref-format "refs/heads/frente/$FRENTE" || {
+    echo "assumir: o git não aceita $PLANO como nome de branch: tire do nome do plano o espaço e os sinais, e assuma de novo (nada foi gravado)." >&2
+    exit 1
+  }
   OD=$(awk -F'\t' -v n="$N" '$1 == "dev" && $2 == n { print $3; exit }' "$TMP/dados")
   [ "$OD" = "-" ] && OD=""
   return 0
@@ -612,6 +647,9 @@ while :; do
   fi
 
   # (4) A pasta de trabalho.
+  destino="refs/heads/frente/$FRENTE"
+  git -C "$RAIZ" show-ref --verify --quiet "$destino" || destino="refs/remotes/origin/$INTEG"
+  [ "$AMB" -eq 0 ] || confere_copias
   if [ -n "$(git -C "$RAIZ" status --porcelain --untracked-files=no 2> /dev/null)" ]; then
     echo "assumir: a árvore tem mudança não commitada: commite ou guarde antes de assumir (nada foi gravado)." >&2
     exit 1
@@ -779,38 +817,24 @@ done
 desmonta_wt
 
 # (9) Troca para o branch da frente, grava o registro e imprime o prompt.
-if [ "$gravar" -eq 1 ]; then
+# À parte, o commit do dono não foi a origin, e o destino é o que o (4) conferiu.
+if [ "$gravar" -eq 1 ] && [ "$APARTE" -eq 0 ]; then
   buscar || exit 1
 fi
-# O checkout sobrescreve o ignorado sem perguntar, e o ambiente à parte inteiro é ignorado pelo git do código.
-PROTEGE=""
-[ "$AMB" -eq 0 ] || PROTEGE=--no-overwrite-ignore
-
-# Depois de uma troca recusada: se o que barrou foi arquivo daqui que o alvo ($1) também guarda, diz o que fazer e sai.
-copia_velha() {
-  [ "$AMB" -eq 1 ] && grep -q 'untracked working tree files would be overwritten' "$TMP/co.log" || return 0
-  echo "assumir: nada foi trocado: o código em $1 guarda cópia velha de arquivo do ambiente, e a troca apagaria o seu:" >&2
-  grep '^[[:blank:]]' "$TMP/co.log" | sed -n '1,8p' >&2
-  echo "O seu nome já está no plano. Salve o ambiente (npx @bsdesenv/prumo ambiente salvar); noutro clone do código, tire a cópia (git rm --cached <arquivo>, commit e envio); e rode o assumir de novo." >&2
+acao="trocar para frente/$FRENTE"
+set -- "frente/$FRENTE"
+if [ "$destino" = "refs/remotes/origin/$INTEG" ]; then
+  acao="criar frente/$FRENTE a partir de origin/$INTEG"
+  set -- --no-track -b "frente/$FRENTE" "$destino"
+fi
+# O checkout sobrescreve sem perguntar o que o git do código ignora, e o ambiente à parte faz ignorar pastas inteiras.
+[ "$AMB" -eq 0 ] || set -- --no-overwrite-ignore "$@"
+git -C "$RAIZ" checkout -q "$@" > "$TMP/co.log" 2>&1 || {
+  echo "assumir: não consegui $acao:" >&2
+  sed -n '1,3p' "$TMP/co.log" >&2
+  echo "O seu nome já está no plano: resolva o que o git diz acima e rode o assumir de novo." >&2
   exit 1
 }
-if git -C "$RAIZ" show-ref --verify --quiet "refs/heads/frente/$FRENTE"; then
-  # shellcheck disable=SC2086
-  git -C "$RAIZ" checkout -q $PROTEGE "frente/$FRENTE" > "$TMP/co.log" 2>&1 || {
-    copia_velha "frente/$FRENTE"
-    echo "assumir: não consegui trocar para frente/$FRENTE:" >&2
-    sed -n '1,3p' "$TMP/co.log" >&2
-    exit 1
-  }
-else
-  # shellcheck disable=SC2086
-  git -C "$RAIZ" checkout -q $PROTEGE --no-track -b "frente/$FRENTE" "refs/remotes/origin/$INTEG" > "$TMP/co.log" 2>&1 || {
-    copia_velha "origin/$INTEG"
-    echo "assumir: não consegui criar frente/$FRENTE a partir de origin/$INTEG:" >&2
-    sed -n '1,3p' "$TMP/co.log" >&2
-    exit 1
-  }
-fi
 (cd "$RAIZ" && sh "$CASCA" frente "$PLANO" "$N" --nome "$nome" > /dev/null 2> "$TMP/reg.err") || {
   echo "assumir: não consegui gravar o registro da frente:" >&2
   sed -n '1,3p' "$TMP/reg.err" >&2

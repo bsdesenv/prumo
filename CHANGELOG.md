@@ -28,7 +28,7 @@ usuário, na abertura da sessão, quando sai tag mais nova.
 
 - **O que é dos dois se lê no servidor, e não na sua pasta.** Os recados, quem está em cada parte e o `pode sair` do plano vêm do servidor do ambiente, mesmo com mudança sua por salvar. Se a outra pessoa assumiu a sua parte, ou se o plano que está lá ficou quebrado, a conferência antes do envio do código (`frentes.sh faixa`) para e diz, e o texto que o assistente recebe manda rodá-la. O `pode-sair` também para quando há mudança sua no plano que ainda não foi enviada. Se o servidor não responde, o comando diz que não conferiu, em vez de dizer que não há nada novo; a `faixa` avisa e deixa o envio seguir. (plano 241226-3-dois-devs-no-mesmo-plano)
 
-- **Pegar uma parte não apaga arquivo do ambiente.** Se o servidor do código ainda guarda uma cópia velha de um arquivo do ambiente, o comando para, deixa a sua como estava e diz como tirar a cópia de lá. (plano 241226-3-dois-devs-no-mesmo-plano)
+- **Pegar uma parte não apaga arquivo do ambiente.** Se o git do código ainda guarda uma cópia velha de um arquivo do ambiente, no servidor ou no seu branch, o comando para antes de gravar, deixa o seu arquivo como estava e diz como tirar a cópia. O `git pull` e o `git checkout` comuns ainda não têm essa proteção: salve o ambiente antes de ir a um branch antigo. (plano 241226-3-dois-devs-no-mesmo-plano)
 
 - **Aviso quando a fundação (a parte comum) está marcada como pronta e o código não chegou.** Ao pegar a sua parte, o assistente avisa se não acha no servidor do projeto o commit de uma tarefa que vem antes das duas. É um aviso, e não uma recusa. (plano 241226-3-dois-devs-no-mesmo-plano)
 
