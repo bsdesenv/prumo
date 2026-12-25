@@ -8,6 +8,9 @@ import fcntl
 import importlib.util
 import json
 import os
+import shutil
+import signal
+import subprocess
 import sys
 import threading
 import time
@@ -96,6 +99,25 @@ def segurar_em(gitdir):
     arquivo = open(caminho, "a")
     fcntl.flock(arquivo, fcntl.LOCK_EX)
     return arquivo
+
+
+def caso_ctrl_c(tmp):
+    """Ctrl+C num comando do ambiente: uma frase e 130, também pelo `prumo`, em que o node espera o motor."""
+    mesa = Mesa(tmp, "ctrl-c", ("ana",))
+    ana = mesa.devs[0]
+    arquivo = segurar(ana)  # com a vez tomada, o receber fica parado na espera
+    for nome, comando in (("ambiente.py", [sys.executable, os.path.join(KIT, "ambiente.py")]),
+                          ("prumo ambiente", [shutil.which("node"), os.path.join(KIT, "bin", "prumo.mjs"), "ambiente"])):
+        p = subprocess.Popen([*comando, "receber"], cwd=ana.projeto, env=ana.env, start_new_session=True,
+                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        antes = p.stdout.readline()
+        os.killpg(p.pid, signal.SIGINT)
+        saida = antes + p.communicate(timeout=60)[0]
+        conferir("%s: Ctrl+C sai 130 com uma frase, sem o erro do Python" % nome,
+                 ESPERANDO in antes and p.returncode == 130 and "interrompido (Ctrl+C)" in saida
+                 and "ambiente" in saida and "estado`" in saida and "Traceback" not in saida,
+                 "%s %s" % (p.returncode, saida))
+    arquivo.close()
 
 
 def caso_clonar_segura_a_vez(tmp):
@@ -458,5 +480,5 @@ def caso_avisos_na_retomada(tmp):
 if __name__ == "__main__":
     sys.exit(D.provar("ambiente-uma-vez", (
         caso_escrito_enquanto_grava, caso_uma_vez, caso_salvar_na_fila, caso_dois_comandos, caso_byte_a_byte, caso_lista_cresceu,
-        caso_link, caso_clonar_segura_a_vez, caso_link_dos_dois_lados, caso_refeito_no_estado, caso_repositorio_dentro,
+        caso_link, caso_clonar_segura_a_vez, caso_ctrl_c, caso_link_dos_dois_lados, caso_refeito_no_estado, caso_repositorio_dentro,
         caso_avisos_na_retomada)))

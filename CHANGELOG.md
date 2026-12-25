@@ -16,6 +16,10 @@ usuário, na abertura da sessão, quando sai tag mais nova.
 
 - **Quem atualizar no meio de um plano vê os recados abertos mais uma vez.** É só dessa vez, e não há nada a fazer. (plano 241226-3-dois-devs-no-mesmo-plano)
 
+- **`prumo ambiente enviar --so` e `receber --so-busca`, para as peças do kit.** O primeiro envia só os arquivos indicados, com o conteúdo que está na pasta dita em `--de`, em cima do que o servidor do ambiente tem. O que você tem por salvar, ou salvo e ainda não enviado, não vai junto. A pasta do projeto só muda depois de o servidor aceitar. O segundo só atualiza a cópia do servidor que este computador guarda, sem mexer na pasta. Quem usa os dois é o próprio kit: você não precisa rodar. (plano 241226-3-dois-devs-no-mesmo-plano)
+
+- **Ctrl+C num comando `prumo ambiente` sai com uma frase.** Antes, a tela enchia de mensagem de erro do programa. (plano 241226-3-dois-devs-no-mesmo-plano)
+
 ## v1.8.1 (24/12/2026)
 
 - **O Claude Code pergunta antes de gravar um servidor MCP.** Antes, o `settings.json` do kit aprovava todo servidor, e em alguns modos de permissão o assistente gravava o `.mcp.json`, o `opencode.json` ou o `opencode.jsonc` sem perguntar. Agora ele pede o seu sim antes de editar qualquer um dos três, em todo modo, na extensão do VS Code e no terminal. (plano 241226-2-servidor-e-registro)

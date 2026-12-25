@@ -414,7 +414,7 @@ justificativa: o conteúdo de cada tarefa é um commit do ramo de ensaio, em cim
 - executor: mecanico
 - decidir: -
 
-### T-3102 — O ambiente envia só o que a peça pediu [pendente]
+### T-3102 — O ambiente envia só o que a peça pediu [concluida]
 - refs: AC-3106, AC-3107
 - depende: T-3101
 - escreve: CHANGELOG.md, ambiente.py, bin/prumo.mjs, docs/DOCUMENTACAO.md, instalador/ambiente/contrato.py, instalador/ambiente/publicar.py, instalador/ambiente/troca.py, tests/ambiente-enviar-so.test.py, tests/ambiente-uma-vez.test.py, tests/frentes-aparte/apoio.py
@@ -479,6 +479,7 @@ Reverter os seis commits, do último para o primeiro. Num projeto que já gravou
 
 - T-3100: quando os dois terminam tarefa no mesmo período, os dois envios saem 0 e o mapa fica com as linhas dos dois, inclusive em quem ligou o ambiente antes da regra. O conteúdo é o do ensaio, sem uma linha mudada.
 - T-3101: o recado enviado depois de escrito aparece uma vez, até ser visto, e o comando não quebra em pasta com espaço no nome. O conteúdo é o do ensaio, sem uma linha mudada.
+- T-3102: o `ambiente enviar --so` leva só os caminhos pedidos, em cima do que o servidor tem; se o envio é recusado, nada muda no computador da pessoa. O conteúdo é o do ensaio, sem uma linha mudada.
 
 ## Conferência
 

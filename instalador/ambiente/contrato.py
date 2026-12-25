@@ -4,6 +4,11 @@ Só a biblioteca padrão, e nada aqui grava no projeto. O sobreposto mora fora d
 $HOME/.prumo/ambientes/<nome>.git. git_sobreposto roda o git nele com --git-dir e --work-tree explícitos e sem
 GIT_DIR, GIT_WORK_TREE e GIT_INDEX_FILE no ambiente do processo filho, para não cruzar com o git do projeto
 quando o comando roda dentro de um hook.
+
+Os scripts das frentes (pecas/scripts/frentes/) leem o ambiente sem passar por este módulo: a chave prumo.ambiente, os
+arquivos prumo/caminhos e prumo/juncao do git-dir, o HEAD e refs/remotes/ambiente/main. Quem mudar um deles muda os dois
+lados. Do receber eles leem também a saída: 0 ou 3, o servidor foi consultado (sem remoto não há o que consultar); 1 ou
+4, não foi. O receber --so-busca só busca, e sai 0, 1 ou 4.
 """
 
 import hashlib
@@ -68,12 +73,13 @@ class ContratoAmbiente:
         return f"{os.path.basename(real)}-{curto}"
 
     @classmethod
-    def git_sobreposto(cls, gitdir, projeto, *args):
-        """Roda o git no sobreposto, com --git-dir e --work-tree explícitos e o ambiente limpo. Devolve o CompletedProcess."""
+    def git_sobreposto(cls, gitdir, projeto, *args, **mais):
+        """Roda o git no sobreposto, com --git-dir e --work-tree explícitos e o ambiente limpo. Devolve o CompletedProcess.
+        `mais` são variáveis do git que este comando leva (o índice temporário e a assinatura do enviar --so)."""
         return subprocess.run(
             # o monitor de arquivos da pessoa não roda, nem decide o que mudou
             ["git", "--git-dir", gitdir, "--work-tree", projeto, "-c", "core.fsmonitor=false", *args],
-            env=_ambiente_limpo(),
+            env=dict(_ambiente_limpo(), **mais),
             capture_output=True,
             text=True,
             errors="surrogateescape",  # nome de arquivo que não é UTF-8 não derruba o comando

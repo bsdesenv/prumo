@@ -1,4 +1,5 @@
 """O receber e o enviar do prumo ambiente (AC-2308, AC-2312, AC-2313): o que chega ao sobreposto e o que sai dele.
+O enviar --so, que manda só alguns caminhos, mora no publicar.py e usa o que está aqui.
 
 Só a biblioteca padrão, o contrato, a varredura e o sobreposto. O receber nunca
 envia. O enviar confere o host confirmado e os caminhos, busca o main do servidor, varre a faixa que o servidor
@@ -61,15 +62,15 @@ def _saida(r):
     return _sem_credencial((r.stdout + r.stderr).strip())
 
 
-def _g(gitdir, projeto, *args):
+def _g(gitdir, projeto, *args, **mais):
     """O git do sobreposto, rodado na pasta do projeto, só com os ganchos do ambiente: os do usuário não rodam."""
     hooks = f"core.hooksPath={os.path.join(gitdir, 'hooks')}"
-    return C.git_sobreposto(gitdir, projeto, "-C", projeto, "-c", hooks, *args)
+    return C.git_sobreposto(gitdir, projeto, "-C", projeto, "-c", hooks, *args, **mais)
 
 
-def _lista(gitdir, projeto, *args):
+def _lista(gitdir, projeto, *args, **mais):
     """Os caminhos de uma saída com -z. Falha do git vira _Recusa."""
-    r = _g(gitdir, projeto, *args)
+    r = _g(gitdir, projeto, *args, **mais)
     if r.returncode:
         raise _Recusa(f"o git não leu o ambiente ({_saida(r)})")
     return [n for n in r.stdout.split("\0") if n]
@@ -245,8 +246,17 @@ def _falta_terminar(gitdir, projeto, comando):
     return True
 
 
+def _so_buscar(gitdir, projeto):
+    """Só o rastreio fica em dia, e dele se lê o que o outro mandou: a pasta, o ramo e o índice não mudam."""
+    if _url(gitdir, projeto) and _busca_main(gitdir, projeto, C.REMOTO) is None:
+        print("o servidor não tem o ambiente: nada a buscar")
+        return C.SAIDA_RECUSADO
+    return C.SAIDA_FEITO
+
+
 def _receber(gitdir, projeto):
     if _falta_terminar(gitdir, projeto, "recebi"):
+        _so_buscar(gitdir, projeto)
         return C.SAIDA_OUTRO_ANDOU
     if not _url(gitdir, projeto):
         print(f"sem remoto: nada a receber. Quem escolhe o remoto é o dev, com `{P.AMBIENTE} remoto <url>` "
@@ -256,12 +266,22 @@ def _receber(gitdir, projeto):
     if sha is None:
         print("o servidor ainda não tem o main: nada a receber")
         return C.SAIDA_FEITO
+    return _chegar(gitdir, projeto, sha)
+
+
+def _chegar(gitdir, projeto, sha):
+    """Leva até a pasta o commit do servidor já buscado: avança ou junta. 0 chegou; 3 falta a pessoa."""
     head = _head(gitdir, projeto)
     if head == sha or (head and _ancestral(gitdir, projeto, sha, head)):
         print("nada a receber")
         return C.SAIDA_FEITO
     if head and not _ancestral(gitdir, projeto, head, sha):
         return _juntar(gitdir, projeto, head, sha, "receber")
+    return _trazer(gitdir, projeto, head, sha)
+
+
+def _trazer(gitdir, projeto, head, sha):
+    """Leva o ramo, o índice e a pasta até `sha`, que descende de `head`. 0 trouxe; 3 há coisa da pessoa no caminho."""
     nova, avisos = _conferir_chegada(gitdir, projeto, head, sha)
     if _barrado_por_sujo(gitdir, projeto, head, sha, J.diferencas(gitdir, projeto, head, sha), "receber"):
         return C.SAIDA_OUTRO_ANDOU
@@ -327,9 +347,9 @@ def _aceitar(gitdir, achados):
     return True
 
 
-def _ponte(gitdir, projeto):
-    """Os trailers de origem e de integração do último commit, sem credencial."""
-    msg = _g(gitdir, projeto, "log", "-1", "--format=%B", "HEAD").stdout
+def _ponte(gitdir, projeto, commit):
+    """Os trailers de origem e de integração do commit que vai, sem credencial."""
+    msg = _g(gitdir, projeto, "log", "-1", "--format=%B", commit).stdout
     valores = {C.TRAILER_ORIGEM: "", C.TRAILER_INTEGRACAO: ""}
     for linha in msg.splitlines():
         for chave in valores:
@@ -363,11 +383,12 @@ def _sem_o_que_saiu(gitdir, projeto, base, head, aceitar):
     return refeito
 
 
-def _aviso(gitdir, projeto, host, head, commits):
-    """O que vai no envio: o host, os commits, os arquivos, os aceitos em vigor, a ponte e o que ficou sem salvar."""
+def _aviso(gitdir, projeto, host, head, commits, so):
+    """O que vai no envio: o host, os commits, os arquivos, os aceitos em vigor, a ponte e, fora do --so (que leva só
+    o pedido), o que ficou sem salvar."""
     arquivos = sorted({a for c in commits for a in V.arquivos_do_commit(gitdir, c)})
     aceitos = sorted(V.aceitos(gitdir))
-    ponte = _ponte(gitdir, projeto)
+    ponte = _ponte(gitdir, projeto, head)
     print(f"Vai para {host}: {ui.plural(len(commits), 'commit')}, com {ui.plural(len(arquivos), 'arquivo')}")
     for caminho in arquivos[:LIMITE_LISTA]:
         print("  " + caminho)
@@ -379,7 +400,7 @@ def _aviso(gitdir, projeto, host, head, commits):
             print("  " + linha)
     if ponte[C.TRAILER_ORIGEM]:
         print(f"Este é o ambiente do projeto que está em {ponte[C.TRAILER_ORIGEM]}")
-    n = len(_sem_salvar(gitdir, projeto, head))
+    n = 0 if so else len(_sem_salvar(gitdir, projeto, head))
     if n:
         ficaram = ("1 arquivo mudou depois do último salvar e não vai" if n == 1
                    else f"{n} arquivos mudaram depois do último salvar e não vão")
@@ -439,29 +460,38 @@ def mensagem_da_equipe(gitdir, projeto, titulo):
         print(linha)
 
 
-def _enviar(gitdir, projeto, aceitar):
-    if aceitar and not sys.stdin.isatty():
-        print("recusado: o --aceitar só vale num terminal; nada foi enviado")
-        return C.SAIDA_RECUSADO
+def _antes_de_enviar(gitdir, projeto):
+    """O que vale para todo envio, antes de falar com o servidor: nenhuma junção por terminar, o servidor ligado e
+    confirmado, e os ganchos repostos. Devolve (código, url, host); com código diferente de 0, não se envia."""
     if _falta_terminar(gitdir, projeto, "enviei"):
-        return C.SAIDA_OUTRO_ANDOU
+        return C.SAIDA_OUTRO_ANDOU, "", ""
     url = _url(gitdir, projeto, push=True)
     if not url:
         linhas = ["recusado: o ambiente ainda não tem servidor, e quem escolhe o servidor é você. Para ligar um:"]
         for linha in _frases_no_terminal(linhas + como_criar_o_repositorio(P.NPX)):
             print(P.comando(linha))
-        return C.SAIDA_RECUSADO
+        return C.SAIDA_RECUSADO, "", ""
     host = V.host_da_url(url)
     confirmado = V.host_confirmado(gitdir)
     if confirmado is None:
         print(f"recusado: o servidor {host} não está confirmado neste ambiente; confirme com "
               f"`{P.AMBIENTE} remoto <url>` num terminal")
-        return C.SAIDA_RECUSADO
+        return C.SAIDA_RECUSADO, "", ""
     if confirmado != host:
         print(f"recusado: o envio iria a {host}, e o confirmado é {confirmado}; confirme de novo com "
               f"`{P.AMBIENTE} remoto <url>`")
-        return C.SAIDA_RECUSADO
+        return C.SAIDA_RECUSADO, "", ""
     S.copiar_ganchos(gitdir)  # o ambiente ligado antes deste kit tem a varredura antiga no pre-push
+    return C.SAIDA_FEITO, url, host
+
+
+def _enviar(gitdir, projeto, aceitar):
+    if aceitar and not sys.stdin.isatty():
+        print("recusado: o --aceitar só vale num terminal; nada foi enviado")
+        return C.SAIDA_RECUSADO
+    codigo, url, host = _antes_de_enviar(gitdir, projeto)
+    if codigo != C.SAIDA_FEITO:
+        return codigo
     for _ in range(TENTATIVAS):
         codigo = _tentar_envio(gitdir, projeto, url, host, aceitar)
         if codigo is not None:
@@ -489,6 +519,12 @@ def _tentar_envio(gitdir, projeto, url, host, aceitar):
         head = _sem_o_que_saiu(gitdir, projeto, base, head, aceitar)
         if head is None:
             return C.SAIDA_RECUSADO
+    return _conferir_e_enviar(gitdir, projeto, host, base, head, aceitar)
+
+
+def _conferir_e_enviar(gitdir, projeto, host, base, head, aceitar=False, so=False):
+    """O trecho comum do enviar e do enviar --so: os caminhos, a varredura, o aviso e o push de `head` em linha reta
+    sobre `base`. None: o servidor andou entre a busca e o push."""
     commits = V.commits_da_faixa(gitdir, base, head)
     fora = V.caminhos_fora_da_faixa(gitdir, base, head)
     for commit, caminho in fora:
@@ -508,9 +544,9 @@ def _tentar_envio(gitdir, projeto, url, host, aceitar):
     if V.achados_da_faixa(gitdir, base, head):
         print("recusado: ainda há achados depois do aceite; nada foi enviado")
         return C.SAIDA_RECUSADO
-    _aviso(gitdir, projeto, host, head, commits)
+    _aviso(gitdir, projeto, host, head, commits, so)
     with V.dizendo("Conferindo de novo e enviando ao servidor..."):
-        r = _g(gitdir, projeto, "push", "--porcelain", C.REMOTO, f"{REF_MAIN}:{REF_MAIN}")
+        r = _g(gitdir, projeto, "push", "--porcelain", C.REMOTO, f"{head}:{REF_MAIN}")
     saida = _saida(r)
     if r.returncode == 0:
         _g(gitdir, projeto, "update-ref", REF_RASTREIO, head)
@@ -534,6 +570,11 @@ class AmbienteTroca:
     def receber(projeto):
         """Devolve o código do contrato: 0, 1, 3 ou 4."""
         return _executar(_receber, projeto)
+
+    @staticmethod
+    def buscar(projeto):
+        """Só busca o main do servidor. Devolve o código do contrato: 0, 1 ou 4."""
+        return _executar(_so_buscar, projeto)
 
     @staticmethod
     def desistir(projeto):
