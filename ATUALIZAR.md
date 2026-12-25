@@ -8,7 +8,7 @@
 > Se a atualização ficou no meio, a frase é *"continue a atualização do prumo"*: no Claude Code e no OpenCode, a skill `prumo` acha o kit. Sem nenhum dos dois, o terminal mostra a frase completa.
 >
 > A atualização roda pelo npx, com a versão fixada, ou pelo clone. O npx dispensa o kit clonado:
-> `npx @bsdesenv/prumo@1.8.1 atualizar` só diagnostica, e `--aplicar` escreve. Pelo clone, os
+> `npx @bsdesenv/prumo@1.9.0 atualizar` só diagnostica, e `--aplicar` escreve. Pelo clone, os
 > mesmos comandos são `python3 "$K/atualizar.py"` e `python3 "$K/atualizar.py" --aplicar`. O `git` e
 > o `python3` continuam requisitos nos dois caminhos.
 
@@ -34,7 +34,7 @@
 
 ```bash
 K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do [ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}
-if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.8.1 caminho 2>/dev/null) || K=; fi
+if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.9.0 caminho 2>/dev/null) || K=; fi
 [ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos (ou export PRUMO=<caminho do kit>), ou instale o Node para usar o npx"; exit 1; }
 if [ -d "$K/.git" ]; then
   if [ -z "$(git -C "$K" status --porcelain --untracked-files=no)" ]; then GIT_TERMINAL_PROMPT=0 git -C "$K" pull --ff-only --quiet || echo "kit: o pull não avançou; segue com o kit como está"; else echo "kit: há mudança local no kit; segue sem pull"; fi
@@ -54,7 +54,7 @@ Inegociável, e é o primeiro passo porque, onde a camada de IA não é versiona
 
 ```bash
 K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do [ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}
-if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.8.1 caminho 2>/dev/null) || K=; fi
+if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.9.0 caminho 2>/dev/null) || K=; fi
 [ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos (ou export PRUMO=<caminho do kit>), ou instale o Node para usar o npx"; exit 1; }
 bash "$K/backup.sh"
 ```
@@ -71,7 +71,7 @@ As **cópias diretas** estão no `maquina.json` do kit, e o `atualizar.py` diz o
 
 ```bash
 K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do [ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}
-if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.8.1 caminho 2>/dev/null) || K=; fi
+if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.9.0 caminho 2>/dev/null) || K=; fi
 [ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos (ou export PRUMO=<caminho do kit>), ou instale o Node para usar o npx"; exit 1; }
 MEM=~/.claude/projects/$(pwd | sed 's/[^A-Za-z0-9]/-/g')/memory
 python3 "$K/atualizar.py"   # so diagnostica: ok, modo, defasada, falta, editada, migrar, fora e sobra
@@ -80,13 +80,13 @@ python3 "$K/atualizar.py"   # so diagnostica: ok, modo, defasada, falta, editada
 Sem o kit clonado, o mesmo diagnóstico sai pelo npx — e ele também não escreve nada:
 
 ```bash
-npx @bsdesenv/prumo@1.8.1 atualizar
+npx @bsdesenv/prumo@1.9.0 atualizar
 ```
 
 A cópia sem edição se reconhece pelo histórico do git do kit: `defasada` é igual a uma versão antiga
 da origem, e `editada` é diferente de todas — pode ser edição local ou cópia de instalação antiga
 que o histórico não conhece. O kit é soberano nas peças dele: o Passo 3 troca a primeira sozinho, e a
-segunda só com o sim de quem atualiza. Cada estado tem roteiro em `npx @bsdesenv/prumo@1.8.1 problemas` (a lista inteira está em
+segunda só com o sim de quem atualiza. Cada estado tem roteiro em `npx @bsdesenv/prumo@1.9.0 problemas` (a lista inteira está em
 `PROBLEMAS.md`).
 
 As **instâncias que faltam** (entraram no kit depois da instalação, ou alguém as apagou) não têm lista aqui: o `atualizar.py` as lê do `maquina.json`, acusa cada uma como `falta`, com o motivo, e o `--aplicar` do Passo 3 as põe no projeto e imprime `voltou`. Só conta a que a instalação traria para as escolhas deste projeto: o agente que ele usa e o opcional ligado. Leia essas linhas; não refaça a conferência à mão. O executor que falta é o que mais custa (`PROMETIDO E INEXISTENTE`, abaixo).
@@ -176,7 +176,7 @@ E as que **não** se compara assim, porque foram escritas para este projeto:
 
 **Nessas, a novidade do kit entra por edição pontual, nunca por `cp`.** O passo 4 lista o que procurar em cada uma. A exceção é a linha do Passo 4 que manda copiar.
 
-**Escolhas.** Em terminal, o `--aplicar` pergunta a escolha nova que o kit trouxe (hoje, versionar `spec/` e `docs/`) e oferece reabrir as anteriores (agentes, módulos, ignore, versionar, trava), com a resposta atual como padrão. Quem não está em terminal lê a linha `escolhas` do diagnóstico, que diz o gravado e o comando, que é o da linha: `npx @bsdesenv/prumo@1.8.1 instalar --projeto . --reconfigurar` (com o kit clonado, `python3 "$K/instalar.py" --projeto . --reconfigurar`). Escolha não se muda por edição de arquivo.
+**Escolhas.** Em terminal, o `--aplicar` pergunta a escolha nova que o kit trouxe (hoje, versionar `spec/` e `docs/`) e oferece reabrir as anteriores (agentes, módulos, ignore, versionar, trava), com a resposta atual como padrão. Quem não está em terminal lê a linha `escolhas` do diagnóstico, que diz o gravado e o comando, que é o da linha: `npx @bsdesenv/prumo@1.9.0 instalar --projeto . --reconfigurar` (com o kit clonado, `python3 "$K/instalar.py" --projeto . --reconfigurar`). Escolha não se muda por edição de arquivo.
 
 ## Passo 3 — Trazer as cópias diretas
 
@@ -187,7 +187,7 @@ python3 "$K/atualizar.py" --aplicar
 Sem o kit clonado, o mesmo `--aplicar` pelo npx:
 
 ```bash
-npx @bsdesenv/prumo@1.8.1 atualizar --aplicar
+npx @bsdesenv/prumo@1.9.0 atualizar --aplicar
 ```
 
 O diagnóstico do Passo 2 não escreve; é o `--aplicar` que escreve. Ele copia o que está `defasada`,
@@ -400,7 +400,7 @@ Relatar: o que foi substituído, o que foi portado à mão, o que ficou pendente
 
 ```bash
 K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do [ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}
-if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.8.1 caminho 2>/dev/null) || K=; fi
+if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.9.0 caminho 2>/dev/null) || K=; fi
 [ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos (ou export PRUMO=<caminho do kit>), ou instale o Node para usar o npx"; exit 1; }
 DESDE=$(python3 -c "import json; print(json.load(open('.claude/consumo-baseline.json'))['data'])" 2>/dev/null || date -d '-14 days' +%F 2>/dev/null || date -v-14d +%F)
 { echo "# kit $(git -C "$K" rev-parse --short HEAD) em $(date +%F): commits de peca de consumo desde $DESDE"

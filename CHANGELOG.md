@@ -4,7 +4,9 @@ Uma seção por versão, e cada versão é uma tag. O `atualizar.py` grava a ver
 (`spec/_fontes/kit.json`) quando todas as cópias diretas ficam em dia, e o `aviso-kit.py` avisa o
 usuário, na abertura da sessão, quando sai tag mais nova.
 
-## Não lançado
+## v1.9.0 (25/12/2026)
+
+- **Duas pessoas dividem o mesmo plano com o ambiente num repositório à parte.** Antes, isso só dava com tudo junto do projeto. Agora os comandos das frentes (`frentes.sh prompts`, `assumir`, `frente`, `comunicar`, `comunicados`, `faixa` e `pode-sair`) funcionam também com o plano no repositório à parte, ligado a um servidor. O código vai pelo git do projeto; o plano e os recados vão pelo ambiente. (plano 241226-3-dois-devs-no-mesmo-plano)
 
 - **Duas pessoas no ambiente à parte: o segundo envio não para mais.** O arquivo que liga cada tarefa ao commit dela (`docs/plans/mapa-tarefas.tsv`) fazia o envio da segunda pessoa parar, porque as duas tinham escrito nele. Agora as linhas das duas ficam. O problema vinha da 1.7.0, e nada se perdia. (plano 241226-3-dois-devs-no-mesmo-plano)
 
@@ -19,8 +21,6 @@ usuário, na abertura da sessão, quando sai tag mais nova.
 - **`prumo ambiente enviar --so` e `receber --so-busca`, para as peças do kit.** O primeiro envia só os arquivos indicados, com o conteúdo que está na pasta dita em `--de`, em cima do que o servidor do ambiente tem. O que você tem por salvar, ou salvo e ainda não enviado, não vai junto. A pasta do projeto só muda depois de o servidor aceitar. O segundo só atualiza a cópia do servidor que este computador guarda, sem mexer na pasta. Quem usa os dois é o próprio kit: você não precisa rodar. (plano 241226-3-dois-devs-no-mesmo-plano)
 
 - **Ctrl+C num comando `prumo ambiente` sai com uma frase.** Antes, a tela enchia de mensagem de erro do programa. (plano 241226-3-dois-devs-no-mesmo-plano)
-
-- **Duas pessoas dividem o mesmo plano com o ambiente num repositório à parte.** Antes, isso só dava com tudo junto do projeto. Agora os comandos das frentes (`frentes.sh prompts`, `assumir`, `frente`, `comunicar`, `comunicados`, `faixa` e `pode-sair`) funcionam também com o plano no repositório à parte, ligado a um servidor. O código vai pelo git do projeto; o plano e os recados vão pelo ambiente. (plano 241226-3-dois-devs-no-mesmo-plano)
 
 - **Quem fica com cada parte se decide no servidor do ambiente.** Se as duas pessoas pedem a mesma parte, vale quem chegou primeiro ao servidor. Fora o que chega do servidor, a sua pasta só muda depois de ele aceitar o envio: sem conseguir enviar, nada fica gravado. Se você mexeu no plano e não salvou, ou salvou e não enviou, o comando para e diz o que rodar antes. (plano 241226-3-dois-devs-no-mesmo-plano)
 
