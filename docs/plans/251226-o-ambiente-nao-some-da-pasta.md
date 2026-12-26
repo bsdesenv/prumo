@@ -245,7 +245,7 @@ justificativa: o gancho (T-3204) não divide arquivo com a primeira e corre ao l
 - executor: pleno
 - decidir: pergunta: dar os caminhos ao `git log` pelo `--stdin` | em blocos, para que muitos arquivos de uma vez não estourem a linha de comando
 
-### T-3202 — O ambiente obedece a uma pasta só [pendente]
+### T-3202 — O ambiente obedece a uma pasta só [concluida]
 - refs: AC-3209
 - depende: T-3201
 - escreve: instalador/ambiente/local.py, instalador/ambiente/sobreposto.py, instalador/ambiente/troca.py, tests/ambiente-some-da-pasta.test.py, tests/ambiente-sobreposto.test.py

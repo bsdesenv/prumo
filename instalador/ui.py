@@ -220,6 +220,17 @@ def envolver(txt, recuo=0, largura=None):
     return linhas
 
 
+def frases_no_terminal(linhas):
+    """No terminal, a frase quebra entre palavras na largura da tela; a linha com recuo (o comando) fica inteira.
+    Em pipe, sai como está."""
+    if not sys.stdout.isatty():
+        return linhas
+    saida = []
+    for linha in linhas:
+        saida.extend([linha] if linha.startswith(" ") else envolver(linha, largura=largura()))
+    return saida
+
+
 def envolver_na_cor(linha, largura):
     """A linha que cabe fica como está; a que não cabe quebra entre palavras, cada pedaço na cor dela."""
     puro = sem_ansi(linha)

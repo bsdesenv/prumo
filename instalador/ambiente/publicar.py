@@ -61,8 +61,12 @@ def _commit_so(gitdir, projeto, pasta, base, caminhos, mensagem, indice):
 
 def _trazer(gitdir, projeto, novo):
     """O commit que o servidor aceitou chega à pasta. Nada do que der errado aqui muda a resposta do envio: o que ficou
-    é dito, com o comando que termina."""
+    é dito, com o comando que termina. Com outra pasta como dona do ambiente, não traz: ela o recebe pelo receber."""
     try:
+        dona = S.outra_pasta(gitdir, projeto)
+        if dona:
+            print(f"O que foi enviado chega à pasta {dona} com um `{P.AMBIENTE} receber` feito lá.")
+            return
         codigo = T._chegar(gitdir, projeto, novo)
     except (Exception, KeyboardInterrupt) as erro:  # o servidor já aceitou
         print(f"não consegui trazer o commit: {str(erro) or 'interrompido'}. Rode `{P.AMBIENTE} receber`.")

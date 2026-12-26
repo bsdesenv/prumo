@@ -179,6 +179,7 @@ def _apagar(real, gitdir, pedidos):
 def iniciar(projeto):
     gitdir = _ligacao(projeto)
     if gitdir:  # antes dos destinos: o kit.json pode ser um dos que sumiram
+        S.recusar_outra_pasta(gitdir, projeto, so_worktree=True)
         with vez(gitdir, projeto):
             A.devolver(gitdir, projeto)
     destinos = _destinos(projeto)
@@ -205,6 +206,7 @@ def salvar(projeto, apagar=(), da_pasta=()):
         else:
             print(SEM_LIGACAO)
         return C.SAIDA_RECUSADO
+    S.recusar_outra_pasta(gitdir, projeto)
     with vez(gitdir, projeto) as esperou, A.anotando(gitdir, projeto):
         if apagar:
             return _apagar(projeto, gitdir, apagar)
@@ -283,9 +285,10 @@ def _estado_sincronia(real, gitdir, tem_remoto):
     return a_frente
 
 
-def _estado_arquivos(real, gitdir):
+def _estado_arquivos(real, gitdir, dona):
     """Os arquivos do ambiente que ainda não foram salvos, à parte os salvos que sumiram da pasta e os que ficam de
-    fora. Devolve quantos são os por salvar e os sumidos."""
+    fora. `dona` é a outra pasta do ambiente, ou None: só a pasta dona os traz de volta com o receber. Devolve quantos
+    são os por salvar e os sumidos."""
     visto = A.olhar(gitdir, real)
     sujos = A.por_salvar(visto)
     novos = set(visto.novos)
@@ -296,7 +299,8 @@ def _estado_arquivos(real, gitdir):
           f"({n_novos} novo(s), {len(sujos) - n_novos} mudado(s) ou apagado(s)).")
     A.listar([n.decode("utf-8", "replace") for n in sujos])
     if visto.sumidos:
-        print(f"Arquivos salvos que não estão na pasta: {len(visto.sumidos)}. O receber os traz de volta.")
+        frase = "" if dona else " O receber os traz de volta."
+        print(f"Arquivos salvos que não estão na pasta: {len(visto.sumidos)}.{frase}")
         A.listar([A.legivel(c) for c in visto.sumidos])
     IX.dizer_repositorios(visto.dentro)
     A.dizer_do_codigo(visto.do_codigo)
@@ -325,15 +329,18 @@ def _mapa_do_ambiente(real):
     return pares
 
 
-def _alertas_do_ambiente(real, gitdir):
-    """Os alertas que não dependem do remoto: hooksPath global, a ponte, o mapa, a pasta movida e o resumo."""
+def _alertas_do_ambiente(real, gitdir, dona):
+    """Os alertas que não dependem do remoto: hooksPath global, a ponte, o mapa, a pasta (a única ou a movida) e o
+    resumo. `dona` é a outra pasta do ambiente, calculada uma vez pelo estado."""
     alertas = []
     hooks = _txt(_git_do_projeto(real, "config", "--global", "--get", "core.hooksPath"))
     if hooks:
         alertas.append(f"core.hooksPath global ligado ({hooks}): o git sem o comando roda os ganchos dali, e "
                        "o ambiente não os vê. O salvar e o enviar usam os ganchos do repositório do ambiente")
     dono = _txt(_git(gitdir, real, "config", "--get", C.CHAVE_PROJETO))
-    if dono and dono != real:
+    if dona:
+        alertas.append(S.uma_pasta_so(dona))
+    elif dono and dono != real:
         alertas.append(f"o projeto mudou de pasta: o ambiente ainda aponta para {dono}. Rode "
                        f"`{P.AMBIENTE} iniciar` para religar")
     log = _git(gitdir, real, "log", "-1", "--format=%B")
@@ -394,7 +401,8 @@ def estado(projeto, por_terminar=None):
     alertas = []
     tem_remoto, confirmado, chamar = _estado_remoto(real, gitdir, alertas, por_terminar)
     a_frente = _estado_sincronia(real, gitdir, tem_remoto)
-    sem_salvar, sumidos = _estado_arquivos(real, gitdir)
+    dona = S.outra_pasta(gitdir, real)
+    sem_salvar, sumidos = _estado_arquivos(real, gitdir, dona)
     termos = V.termos_do_projeto(gitdir)
     caminho_termos = os.path.join(gitdir, C.ARQ_TERMOS)
     print(f"Termos proibidos de sair do projeto: {len(termos) or 'nenhum'} (a lista fica em {caminho_termos})")
@@ -407,7 +415,7 @@ def estado(projeto, por_terminar=None):
           else "Envios aceitos por você apesar do alerta: nenhum")
     for impressao in aceitos:
         print("  " + impressao)
-    alertas += _alertas_do_ambiente(real, gitdir)
+    alertas += _alertas_do_ambiente(real, gitdir, dona)
     refeito = os.path.isfile(os.path.join(gitdir, S.ARQ_REFEITO))
     if refeito:
         alertas.append(S.HISTORICO_REFEITO)
@@ -416,7 +424,9 @@ def estado(projeto, por_terminar=None):
         alertas.append("junção com o servidor não terminada. " + "\n".join(J.o_que_falta(gitdir, real, juncao)))
     for alerta in alertas:
         print("ALERTA: " + alerta)
-    if refeito:
+    if dona:
+        passo = f"use o ambiente pela pasta {dona}: salve, receba e envie por lá."
+    elif refeito:
         passo = 'siga "Servidor com o histórico refeito", no alerta acima; até lá, não há o que enviar nem receber.'
     elif not juncao:
         passo = _proximo_passo(sem_salvar, tem_remoto, confirmado, a_frente, sumidos)

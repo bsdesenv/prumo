@@ -225,6 +225,8 @@ def provas_de_reuso(projeto, gitdir, tmp):
 
     nova = os.path.join(tmp, "casa", "movido")
     os.rename(projeto, nova)
+    conferir("a pasta movida, antes de criar de novo, não é de outra pasta: outra_pasta dá None",
+             S.outra_pasta(gitdir, os.path.realpath(nova)) is None)
     g_nova = S.criar(nova, SPEC_PROJETO)
     conferir("o projeto movido religa ao mesmo git-dir, sem criar outro",
              g_nova == gitdir and S.ligado(nova) == gitdir and os.path.isfile(os.path.join(gitdir, "HEAD")))
@@ -236,11 +238,32 @@ def provas_de_reuso(projeto, gitdir, tmp):
 
     copia = os.path.join(tmp, "casa", "copia")
     shutil.copytree(nova, copia)
+    conferir("a cópia, antes de criar o ambiente dela, obedece à pasta do original",
+             S.outra_pasta(gitdir, os.path.realpath(copia)) == os.path.realpath(nova))
     g_copia = S.criar(copia, SPEC_PROJETO)
     conferir("uma cópia do projeto (com o mesmo .git/config) ganha outro git-dir e não rouba o original",
              g_copia != gitdir and sob(gitdir, nova, "config", "--get", "core.worktree").stdout.strip()
              == os.path.realpath(nova) and S.ligado(nova) == gitdir and S.ligado(copia) == g_copia)
+    provas_de_worktree_do_bare(tmp)
     return nova
+
+
+def provas_de_worktree_do_bare(tmp):
+    """Um repositório bare com duas worktrees do mesmo ambiente: a dona apagada não deixa a outra com dona."""
+    base = novo_projeto(os.path.join(tmp, "casa", "base"))
+    git("add", "-A", cwd=base)
+    git("commit", "-qm", "inicio", cwd=base)
+    bare = os.path.join(tmp, "casa", "bare.git")
+    git("clone", "-q", "--bare", base, bare, cwd=tmp)
+    w1, w2 = os.path.join(tmp, "casa", "w1"), os.path.join(tmp, "casa", "w2")
+    git("--git-dir", bare, "worktree", "add", "-q", "--detach", w1, cwd=tmp)
+    git("--git-dir", bare, "worktree", "add", "-q", "--detach", w2, cwd=tmp)
+    gitdir = S.criar(w1, SPEC_PROJETO)
+    conferir("na worktree, a outra worktree do mesmo ambiente é a dona da pasta",
+             S.outra_pasta(gitdir, os.path.realpath(w2)) == os.path.realpath(w1))
+    shutil.rmtree(w1)
+    conferir("com a worktree dona apagada, a outra não tem dona no bare: None",
+             S.outra_pasta(gitdir, os.path.realpath(w2)) is None)
 
 
 def provas_de_desligar(tmp):

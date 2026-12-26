@@ -119,17 +119,58 @@ def _configurar(gitdir, real):
         _conferir(C.git_sobreposto(gitdir, real, "config", "--local", chave, valor), f"{chave} não gravou")
 
 
-def _outro_dono(gitdir, real):
-    """True quando o git-dir é de outra pasta que ainda existe e aponta para ele: uma cópia do projeto não rouba
-    o sobreposto do original. Um projeto movido (a pasta antiga sumiu) não conta."""
-    antigo = C.git_sobreposto(gitdir, real, "config", "--get", C.CHAVE_PROJETO).stdout.strip()
-    return bool(antigo) and antigo != real and os.path.isdir(antigo) and ligado(antigo) == gitdir
+def _pasta_principal(real):
+    """O caminho da primeira entrada `worktree` do git worktree list da pasta, pelo realpath; "" quando o git falha.
+    Numa worktree é a pasta principal do projeto; num repositório bare, o próprio bare, que não tem ligação."""
+    r = _git_do_projeto(real, "worktree", "list", "--porcelain")
+    for linha in (r.stdout.splitlines() if r.returncode == 0 else []):
+        if linha.startswith("worktree "):
+            return os.path.realpath(linha[len("worktree "):])
+    return ""
+
+
+def _e_worktree_de(real, dona):
+    """True quando as duas pastas leem o mesmo .git/config: uma é worktree da outra. Não usa --path-format, que pede
+    um git novo: a saída é relativa à pasta, e por isso junta com ela."""
+    def comum(pasta):
+        r = _git_do_projeto(pasta, "rev-parse", "--git-common-dir")
+        return os.path.realpath(os.path.join(pasta, r.stdout.strip())) if r.returncode == 0 else ""
+    return bool(comum(real)) and comum(real) == comum(dona)
+
+
+def outra_pasta(gitdir, real):
+    """A pasta a que o ambiente obedece, quando não é `real`; senão, None. Vale a pasta gravada no git-dir enquanto
+    ela existe. Se sumiu, vale a pasta principal do git do código: a worktree de um projeto que mudou de lugar
+    obedece à pasta nova. Só conta a pasta que ainda aponta para este git-dir."""
+    gravada = C.git_sobreposto(gitdir, real, "config", "--get", C.CHAVE_PROJETO).stdout.strip()
+    dona = os.path.realpath(gravada) if gravada else ""
+    if not dona or dona == real:
+        return None
+    candidato = dona if os.path.isdir(dona) else _pasta_principal(real)
+    if candidato and candidato != real and os.path.isdir(candidato) and ligado(candidato) == gitdir:
+        return candidato
+    return None
+
+
+def uma_pasta_so(dona):
+    """O texto único da recusa e do alerta: a pasta do ambiente, e como se faz uma segunda cópia."""
+    return (f"o ambiente deste projeto obedece a uma pasta só, e ela é {dona}. Salve, receba e envie por lá. "
+            "Para uma segunda cópia com o ambiente, faça um `git clone` do projeto noutra pasta e, nela, rode "
+            f"`{P.AMBIENTE} clonar <endereço>`.")
+
+
+def recusar_outra_pasta(gitdir, real, so_worktree=False):
+    """Levanta ErroSobreposto quando o ambiente obedece a outra pasta. Com so_worktree, só recusa a worktree dela: a
+    cópia feita com cp -R segue criando o ambiente dela."""
+    dona = outra_pasta(gitdir, real)
+    if dona and (not so_worktree or _e_worktree_de(real, dona)):
+        raise ErroSobreposto(uma_pasta_so(dona) + " Nada foi mudado.")
 
 
 def _gitdir_para(projeto, real):
     """O git-dir do projeto: o que a ligação aponta, se ainda existe e não é de outra pasta viva; senão, o do nome."""
     antigo = ligado(projeto)
-    if antigo and _tem_head(antigo) and not _outro_dono(antigo, real):
+    if antigo and _tem_head(antigo) and not outra_pasta(antigo, real):
         return antigo
     return os.path.join(C.BASE, C.nome_do_sobreposto(projeto))
 

@@ -43,17 +43,6 @@ class _Recusa(Exception):
     """Uma leitura do git falhou e sem ela não há prova: saída 1."""
 
 
-def _frases_no_terminal(linhas):
-    """No terminal, a frase quebra entre palavras na largura da tela; a linha com recuo (o comando) fica inteira.
-    Em pipe, sai como está."""
-    if not sys.stdout.isatty():
-        return linhas
-    saida = []
-    for linha in linhas:
-        saida.extend([linha] if linha.startswith(" ") else ui.envolver(linha, largura=ui.largura()))
-    return saida
-
-
 def _sem_credencial(texto):
     """A URL com usuário e senha nunca sai: o trecho `://usuario:senha@` vira `://***@`."""
     return re.sub(r"://[^/\s@]*@", "://***@", texto)
@@ -144,13 +133,16 @@ def _gitdir(projeto):
     return gitdir
 
 
-def _executar(fn, projeto):
-    """Roda a operação no projeto real e traduz as falhas para a saída do contrato."""
+def _executar(fn, projeto, so_na_dona=False):
+    """Roda a operação no projeto real e traduz as falhas para a saída do contrato. so_na_dona recusa, antes de tudo,
+    a pasta que não é a do ambiente."""
     projeto = os.path.realpath(projeto)
     gitdir = _gitdir(projeto)
     if not gitdir:
         return C.SAIDA_RECUSADO
     try:
+        if so_na_dona:
+            S.recusar_outra_pasta(gitdir, projeto)
         with vez(gitdir, projeto):
             return fn(gitdir, projeto)
     except _ServidorFora as erro:
@@ -425,7 +417,7 @@ def _avisar_do_codigo(gitdir, projeto):
               "também os guarda:", *("  " + c for c in lista), "Tire-os de lá (o arquivo fica no disco):",
               "  " + G.comando(lista), "Faça um commit e envie o código, antes de chamar a equipe.",
               "Se não tirar agora, o seu próximo git pull pode parar."]
-    for linha in _frases_no_terminal(linhas):
+    for linha in ui.frases_no_terminal(linhas):
         print(linha)
 
 
@@ -436,8 +428,8 @@ def _convidar(gitdir, projeto, por_terminar):
     if not os.path.isfile(marca):
         return
     if por_terminar and por_terminar():
-        for linha in _frases_no_terminal(["", "Antes de chamar a equipe, termine a instalação com o assistente. "
-                                          "A mensagem para a equipe aparece no próximo envio."]):
+        for linha in ui.frases_no_terminal(["", "Antes de chamar a equipe, termine a instalação com o assistente. "
+                                            "A mensagem para a equipe aparece no próximo envio."]):
             print(linha)
         return
     mensagem_da_equipe(gitdir, projeto, "Para a equipe usar o mesmo ambiente:")
@@ -462,7 +454,7 @@ def mensagem_da_equipe(gitdir, projeto, titulo):
               '   Escolha "Usar o ambiente da equipe" e cole este',
               "   endereço:",
               "     " + V.endereco_para_equipe(url)]
-    for linha in _frases_no_terminal(linhas):
+    for linha in ui.frases_no_terminal(linhas):
         print(linha)
 
 
@@ -474,7 +466,7 @@ def _antes_de_enviar(gitdir, projeto):
     url = _url(gitdir, projeto, push=True)
     if not url:
         linhas = ["recusado: o ambiente ainda não tem servidor, e quem escolhe o servidor é você. Para ligar um:"]
-        for linha in _frases_no_terminal(linhas + como_criar_o_repositorio(P.NPX)):
+        for linha in ui.frases_no_terminal(linhas + como_criar_o_repositorio(P.NPX)):
             print(P.comando(linha))
         return C.SAIDA_RECUSADO, "", ""
     host = V.host_da_url(url)
@@ -575,7 +567,7 @@ class AmbienteTroca:
     @staticmethod
     def receber(projeto):
         """Devolve o código do contrato: 0, 1, 3 ou 4."""
-        return _executar(_receber, projeto)
+        return _executar(_receber, projeto, so_na_dona=True)
 
     @staticmethod
     def buscar(projeto):
@@ -585,7 +577,7 @@ class AmbienteTroca:
     @staticmethod
     def desistir(projeto):
         """Volta atrás a junção não terminada. Devolve o código do contrato."""
-        return _executar(_desistir, projeto)
+        return _executar(_desistir, projeto, so_na_dona=True)
 
     @staticmethod
     def enviar(projeto, aceitar=False, por_terminar=None):
@@ -597,4 +589,4 @@ class AmbienteTroca:
                 _convidar(gitdir, real, por_terminar)
             return codigo
 
-        return _executar(agir, projeto)
+        return _executar(agir, projeto, so_na_dona=True)

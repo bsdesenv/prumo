@@ -21,6 +21,7 @@ D = _carregar("bancada", "ambiente-dois-devs.test.py")
 Dev, Mesa, conferir, rodar, KIT = D.Dev, D.Mesa, D.conferir, D.rodar, D.KIT
 sys.path.insert(0, KIT)
 from instalador import destinos  # noqa: E402
+from instalador import problemas as P  # noqa: E402
 
 PLANO, PRODUTO, TEXTO = D.PLANO, D.PRODUTO, D.TEXTO
 OUTRO = "docs/plans/151226-y.md"
@@ -654,8 +655,175 @@ def caso_juncao_e_codigo(tmp):
              rc == 0 and "junção terminada" in saida and salvo(ana, PLANO) == VELHO.strip(), saida)
 
 
+def worktree(mesa, nome):
+    """Uma worktree do projeto da Ana, noutra pasta, com um branch dela."""
+    outra = os.path.join(mesa.raiz, nome)
+    mesa.ana.git("worktree", "add", "-q", outra, "-b", nome)
+    return outra
+
+
+def copia_do_projeto(mesa):
+    """Uma cópia do projeto da Ana feita com cp -R: o mesmo .git/config, e o ambiente segue sendo o dela."""
+    copia = os.path.join(mesa.raiz, "copia")
+    shutil.copytree(mesa.ana.projeto, copia, symlinks=True)
+    return copia
+
+
+def amb_em(dev, pasta, *args):
+    """O ambiente.py do kit rodado na pasta dada, com o ambiente da pessoa."""
+    return rodar([sys.executable, os.path.join(KIT, "ambiente.py"), *args], pasta, dev.env)
+
+
+def escrever_em(pasta, rel, texto):
+    arquivo = os.path.join(pasta, rel)
+    os.makedirs(os.path.dirname(arquivo), exist_ok=True)
+    with open(arquivo, "w", encoding="utf-8") as f:
+        f.write(texto)
+
+
+def arvore(pasta):
+    """Os bytes de todos os arquivos da pasta, por caminho: o que uma recusa não pode mudar."""
+    saida = {}
+    for raiz, _, arquivos in os.walk(pasta):
+        for nome in arquivos:
+            arquivo = os.path.join(raiz, nome)
+            with open(arquivo, "rb") as f:
+                saida[os.path.relpath(arquivo, pasta)] = f.read()
+    return saida
+
+
+def foto_inteira(dev, mesa, *pastas):
+    """O que uma recusa não pode mudar: o git-dir do ambiente, as pastas dadas, o servidor e a ligação do projeto."""
+    return {"gitdir": arvore(dev.gitdir()), "pastas": [arvore(p) for p in pastas], "servidor": mesa.topo(),
+            "ligacao": dev.git("config", "--local", "prumo.ambiente")}
+
+
+def recusou(saida, dev):
+    """A recusa diz a pasta do ambiente, e como se faz uma segunda cópia."""
+    return os.path.realpath(dev.projeto) in saida and "git clone" in saida and P.AMBIENTE + " clonar" in saida
+
+
+def caso_worktree_salvar(tmp):
+    mesa = bancada(tmp, "worktree-salvar")
+    ana = mesa.ana
+    outra = worktree(mesa, "outra")
+    ana.escrever(PRODUTO, "editado na pasta da ana\n")
+    antes = foto_inteira(ana, mesa, ana.projeto, outra)
+    rc, saida = amb_em(ana, outra, "salvar")
+    conferir("na worktree o salvar recusa e nada muda",
+             rc == 1 and recusou(saida, ana) and foto_inteira(ana, mesa, ana.projeto, outra) == antes, saida)
+
+
+def caso_worktree_os_outros(tmp):
+    mesa = bancada(tmp, "worktree-outros")
+    ana = mesa.ana
+    outra = worktree(mesa, "outra")
+    ana.escrever(PRODUTO, "editado para o da pasta\n")
+    for args in (("salvar", "--apagar", OUTRO), ("salvar", "--da-pasta", PRODUTO), ("receber",), ("enviar",),
+                 ("iniciar",)):
+        antes = foto_inteira(ana, mesa, ana.projeto, outra)
+        rc, saida = amb_em(ana, outra, *args)
+        conferir("na worktree, " + " ".join(args) + " recusa e nada muda",
+                 rc == 1 and recusou(saida, ana) and foto_inteira(ana, mesa, ana.projeto, outra) == antes, saida)
+
+
+def caso_worktree_desistir(tmp):
+    mesa = juncao_pendente(tmp, "worktree-desistir")
+    ana = mesa.ana
+    outra = worktree(mesa, "outra")
+    antes = foto_inteira(ana, mesa, ana.projeto, outra)
+    rc, saida = amb_em(ana, outra, "receber", "--desistir")
+    conferir("na worktree, receber --desistir recusa, e a junção segue como estava",
+             rc == 1 and recusou(saida, ana) and foto_inteira(ana, mesa, ana.projeto, outra) == antes
+             and "<<<<<<<" in (ana.ler(PLANO) or ""), saida)
+
+
+def caso_copia_recusa(tmp):
+    mesa = bancada(tmp, "copia-recusa")
+    ana = mesa.ana
+    gitdir = ana.gitdir()
+    copia = copia_do_projeto(mesa)
+    ana.escrever(PRODUTO, "editado na pasta original\n")
+    for args in (("salvar",), ("receber",), ("enviar",)):
+        antes = foto_inteira(ana, mesa, ana.projeto, copia)
+        rc, saida = amb_em(ana, copia, *args)
+        conferir("na cópia com cp -R, " + args[0] + " recusa e nada muda",
+                 rc == 1 and recusou(saida, ana) and foto_inteira(ana, mesa, ana.projeto, copia) == antes, saida)
+    rc, saida = amb_em(ana, copia, "iniciar")
+    ligacao_copia = rodar(["git", "config", "--local", "prumo.ambiente"], copia, ana.env)[1].strip()
+    rc2, outra = ana.amb("salvar")
+    conferir("o iniciar da cópia sai 0 e cria o ambiente dela; a pasta original segue ligada e salvando",
+             rc == 0 and ligacao_copia != gitdir and ana.gitdir() == gitdir and rc2 == 0
+             and "commit feito" in outra and salvo(ana, PRODUTO) == "editado na pasta original", saida + outra)
+
+
+def caso_estado_fora_da_pasta(tmp):
+    mesa = bancada(tmp, "estado-pasta")
+    ana = mesa.ana
+    outra = worktree(mesa, "outra")
+    copia = copia_do_projeto(mesa)
+    for nome, pasta in (("na worktree", outra), ("na cópia", copia)):
+        rc, saida = amb_em(ana, pasta, "estado")
+        linhas = saida.splitlines()
+        alerta = next((l for l in linhas if l.startswith("ALERTA: o ambiente deste projeto")), "")
+        proximo = next((l for l in linhas if l.startswith("Próximo passo:")), "")
+        conferir("o estado " + nome + " sai 0, com o alerta da pasta certa, e não manda receber nem iniciar",
+                 rc == 0 and os.path.realpath(ana.projeto) in alerta and "git clone" in alerta
+                 and P.AMBIENTE + " clonar" in alerta and "mudou de pasta" not in saida
+                 and "receber" not in proximo and "iniciar" not in proximo
+                 and "O receber os traz de volta" not in saida, saida)
+
+
+def caso_so_na_pasta(tmp):
+    mesa = bancada(tmp, "so-na-pasta")
+    ana = mesa.ana
+    outra = worktree(mesa, "outra")
+    copia = copia_do_projeto(mesa)
+    de = os.path.join(mesa.raiz, "de")
+    escrever_em(de, PLANO, TEXTO + "recado novo\n")
+    escrever_em(de, OUTRO, "plano y novo\n")
+    msg = os.path.join(mesa.raiz, "msg")
+    escrever_em(mesa.raiz, "msg", "recado\n")
+    rc_b, saida_b = amb_em(ana, outra, "receber", "--so-busca")
+    rc_c, saida_c = amb_em(ana, copia, "receber", "--so-busca")
+    conferir("receber --so-busca sai 0 na worktree e na cópia", rc_b == rc_c == 0, saida_b + saida_c)
+    rc_e, saida_e = rodar([sys.executable, os.path.join(KIT, "ambiente.py"), "enviar", "--so", OUTRO, "--de", de,
+                           "--base", mesa.topo(), "--mensagem", msg], outra, ana.env)
+    conferir("enviar --so sai 0 na worktree", rc_e == 0, saida_e)
+    rc_s, saida_s = rodar([sys.executable, os.path.join(KIT, "ambiente.py"), "enviar", "--so", PLANO, "--de", de,
+                           "--base", mesa.topo(), "--mensagem", msg], copia, ana.env)
+    conferir("enviar --so sai 0 na cópia", rc_s == 0, saida_s)
+    rc_salvar, saida_salvar = ana.amb("salvar")
+    rc_receber, saida_receber = ana.amb("receber")
+    conferir("o recado da cópia chega à pasta da Ana e ao servidor pelo salvar e o receber dela",
+             rc_salvar == rc_receber == 0 and "recado novo" in (ana.ler(PLANO) or "")
+             and "recado novo" in do_servidor(mesa, PLANO), saida_salvar + saida_receber)
+
+
+def caso_mudou_de_lugar(tmp):
+    mesa = bancada(tmp, "mudou-de-lugar")
+    ana = mesa.ana
+    outra = worktree(mesa, "outra")
+    nova = os.path.join(mesa.raiz, "nova")
+    os.rename(ana.projeto, nova)
+    ana.projeto = nova
+    ana.git("worktree", "repair")
+    ana.escrever(PRODUTO, "editado depois de mudar de lugar\n")
+    commits = n_commits(ana)
+    rc, saida = ana.amb("salvar")
+    conferir("a pasta que mudou de lugar continua salvando",
+             rc == 0 and n_commits(ana) == commits + 1 and salvo(ana, PRODUTO) == "editado depois de mudar de lugar",
+             saida)
+    antes = foto_inteira(ana, mesa, ana.projeto, outra)
+    rc, saida = amb_em(ana, outra, "salvar")
+    conferir("a worktree do projeto que mudou de lugar recusa e aponta para a pasta nova, sem mudar nada",
+             rc == 1 and recusou(saida, ana) and foto_inteira(ana, mesa, ana.projeto, outra) == antes, saida)
+
+
 if __name__ == "__main__":
     sys.exit(D.provar("ambiente-some-da-pasta", (
         caso_volta, caso_outras_limpezas, caso_edicao, caso_bloqueado, caso_apagar, caso_renomeado, caso_juncao,
         caso_enviar_esvaziado, caso_branch_antigo, caso_mudou_de_nome, caso_receber_no_antigo, caso_falta_no_antigo,
-        caso_copia_no_codigo, caso_link, caso_grupo_que_entra, caso_juncao_e_codigo, caso_nomes_demais)))
+        caso_copia_no_codigo, caso_link, caso_grupo_que_entra, caso_juncao_e_codigo, caso_nomes_demais,
+        caso_worktree_salvar, caso_worktree_os_outros, caso_worktree_desistir, caso_copia_recusa,
+        caso_estado_fora_da_pasta, caso_so_na_pasta, caso_mudou_de_lugar)))
