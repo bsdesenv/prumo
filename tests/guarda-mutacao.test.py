@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Harness da mutação da guarda: tira de cada vez uma entrada das tabelas de dados/, troca de cada vez um trecho do código
-(segredo.py, busca.py, disco.py e o prazo do guarda.py), e confere que algum caso falha.
+(segredo.py, busca.py, disco.py, o prazo do guarda.py e o visiveis do usos.py), e confere que algum caso falha.
 
 Uso:  python3 tests/guarda-mutacao.test.py   (de qualquer diretório)
 
@@ -16,7 +16,8 @@ memória com o trecho trocado e posto no lugar do original. Cada troca prova uma
 (inclusão, exclusão, poda), as formas das opções, onde a busca anda, como o shell abre a palavra. O trecho que não aparece
 exatamente uma vez reprova: o código mudou, e o mutante tem de acompanhar. O mutante que quebra conta como quem barra, que
 é o que o hook faz com o erro. O prazo (PRAZOS) tem outra via: o guarda.py compilado sem o trecho julga uma função lenta, e o
-veredito dele (DEMOROU) tem de sair.
+veredito dele (DEMOROU) tem de sair. O visiveis do usos.py (VISIVEIS) também: o usos.py compilado sem o trecho tem de mudar o
+que ele mostra como comando.
 
 Os casos que têm de matar são os do portão (tests/guarda/casos/*.txt, na pasta limpa) e as sondas: um caso por entrada,
 montado da própria entrada (`sudo echo .env` passa por causa do `sudo` em `lancadores`; `rg --hidden SENHA .` barra na
@@ -480,6 +481,36 @@ def guarda_mutado(trecho=None, troca=""):
     return modulo
 
 
+# Funda além do FUNDO: cada nível é um bloco entregue ao shell ao lado de um `x | sh`, que faz o visiveis recorrer.
+FUNDA = "meucmd alvo"
+for nivel in range(6):
+    FUNDA = "bash <<'E%d'\n%s\nE%d\nfoo | sh" % (nivel, FUNDA, nivel)
+
+# O que o visiveis do usos.py não pode perder: (nome, trecho, o que fica no lugar, o comando da prova, se ele tem de mostrar
+# o `meucmd` como comando lido).
+VISIVEIS = [
+    ("o pedaço que não se leu não some", "nao_lidos.append(p)", "pass", "ssh h 'meucmd alvo; foo | sh'", True),
+    ("o bloco entregue ao shell abre ao lado do pedaço ilegível",
+     'nao_lidos += [t for u in lidos if u.programa in programas["shells"] for t in u.recebe]', "pass",
+     "sh <<'E'\nmeucmd alvo\nE\nfoo | sh", True),
+    ("a recursão tem fundo", "if fundo < FUNDO else [_so_palavras(t)]", "if True else [_so_palavras(t)]", FUNDA, False),
+]
+
+
+def mostra_mutado(programas, comando, trecho=None, troca=""):
+    """O visiveis do usos.py compilado em memória, com o trecho trocado, mostra o `meucmd` como comando lido? None se o
+    trecho não aparece exatamente uma vez."""
+    with open(os.path.join(PACOTE, "usos.py"), encoding="utf-8") as f:
+        fonte = f.read()
+    if trecho is not None:
+        if fonte.count(trecho) != 1:
+            return None
+        fonte = fonte.replace(trecho, troca)
+    modulo = types.ModuleType("usos_mutado")
+    exec(compile(fonte, "usos_mutado.py", "exec"), modulo.__dict__)
+    return any(u.programa == "meucmd" and u.lido for u in modulo.visiveis(comando, RAIZ, programas))
+
+
 def mutante(modulo, fonte, trecho, troca):
     """O julga do segredo com o trecho trocado no módulo (segredo, busca ou disco), compilado em memória e posto no lugar do
     original só durante a chamada. None se o trecho não aparece exatamente uma vez. O erro do mutante conta como quem barra."""
@@ -659,6 +690,20 @@ try:
         len(PRAZOS), len(mortas_prazo), len(vivas_prazo), len(velhas_prazo), lista("sobrevive", vivas_prazo),
         lista("trecho não aparece uma vez", velhas_prazo)), aprova(vivas_prazo + velhas_prazo))
     conferir("o trecho do prazo que não existe é acusado", guarda_mutado("zz-nao-ha", "") is None)
+
+    # o visiveis do usos.py
+    reais = [mostra_mutado(TABELAS["programas"], c) for _, _, _, c, _ in VISIVEIS]
+    conferir("as provas do visiveis dão o veredito delas no usos.py inteiro (%s)" % reais, reais == [v[4] for v in VISIVEIS])
+    mortas_vis, vivas_vis, velhas_vis = [], [], []
+    for rotulo, trecho, troca, comando, esperado in VISIVEIS:
+        achado = mostra_mutado(TABELAS["programas"], comando, trecho, troca)
+        if achado is None:
+            velhas_vis.append(rotulo)
+        else:
+            (mortas_vis if achado != esperado else vivas_vis).append(rotulo)
+    conferir("cada trecho do visiveis trocado faz a prova falhar: %d trechos, %d mortos, %d sobreviventes, %d sem trecho%s%s" % (
+        len(VISIVEIS), len(mortas_vis), len(vivas_vis), len(velhas_vis), lista("sobrevive", vivas_vis),
+        lista("trecho não aparece uma vez", velhas_vis)), aprova(vivas_vis + velhas_vis))
 
     # a sobrevivente posta de propósito: uma entrada que nenhum caso toca aparece na lista e faria o teste falhar
     postas = copy.deepcopy(TABELAS)

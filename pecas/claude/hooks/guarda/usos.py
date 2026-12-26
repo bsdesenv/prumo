@@ -6,6 +6,7 @@ já nascem cobertos, e o erro que sobra é barrar a mais, nunca de menos.
 
 - usos(texto, pasta): um `Uso` por comando que o shell rodaria, na ordem, com o `sh -c`, o `eval` e o heredoc já abertos.
   Levanta `NaoLi` quando o leitor não lê.
+- visiveis(texto, pasta, programas): o mesmo, sem levantar `NaoLi`: o que o leitor não lê não some.
 - As palavras chegam como o shell as vê: aspas juntadas, `$'..'` decodificado e a variável que o texto já atribuiu trocada
   pelo valor, até dentro da palavra (`${x}v`). Variável com mais de um valor (`for`, `if`/`else`) vale por ramo: a palavra
   leva uma forma por valor. O texto expandido nunca é relido como comando: o que se relê é o que o leitor entregou.
@@ -22,6 +23,7 @@ from leitor import NaoLi, codigos, escrito_por, eventos
 FUNDO = 4                       # quantas vezes o texto de uma palavra é relido como comando
 ALTERNATIVAS = 256              # quantas formas uma palavra pode ter, por causa das variáveis de vários valores
 REFERENCIA = re.compile(r"\$(?:\{(\w+)(?:\[[^\]]*\])?\}|(\w+))")
+__all__ = ("visiveis",)         # a entrada de quem julga o que não pode sumir
 
 
 class Palavra(str):
@@ -36,6 +38,8 @@ class Palavra(str):
 
 class Uso:
     """Classe simples: o import do dataclasses custa ~7 ms em toda chamada da guarda."""
+
+    lido = True             # falso no texto que não se leu como comando: as palavras são só o que havia nele
 
     def __init__(self, palavras, inicio=0, so_texto=None, le=None, escreve=None, recebe=None):
         # o programa e os argumentos, com as aspas e as variáveis resolvidas; onde começa o comando de dentro
@@ -198,7 +202,8 @@ def _uso_de(cmd, variaveis, programas):
     return uso
 
 
-def _ler(texto, programas, variaveis, fundo):
+def _ler(texto, programas, variaveis, fundo, nao_lidos):
+    """Os Uso do texto e, por dentro, dos textos que ele entrega. O de dentro que não se lê vai para `nao_lidos`."""
     out = []
     for tipo, cmd in eventos(texto, programas):
         if tipo != "cmd":
@@ -212,8 +217,9 @@ def _ler(texto, programas, variaveis, fundo):
         for i, p in enumerate(cmd.palavras):
             if fundo < FUNDO and i and i not in uso.so_texto and re.search(r"\s", p):
                 try:
-                    dentro = _ler(p, programas, dict(variaveis), fundo + 1)
+                    dentro = _ler(p, programas, dict(variaveis), fundo + 1, nao_lidos)
                 except NaoLi:
+                    nao_lidos.append(p)
                     continue
                 out += dentro
                 if any(os.path.basename(q) in programas["roda_texto"] for q in uso.palavras[:uso.inicio + 1]):
@@ -224,4 +230,28 @@ def _ler(texto, programas, variaveis, fundo):
 def usos(texto, pasta, programas=None):
     """Os comandos que o shell rodaria, na ordem. `pasta` é onde ele roda: vale como o $PWD. Levanta NaoLi."""
     programas = dados.carregar()[0] if programas is None else programas
-    return _ler(texto, programas, {"PWD": (pasta,)} if pasta else {}, 0)
+    return _ler(texto, programas, {"PWD": (pasta,)} if pasta else {}, 0, [])
+
+
+def _so_palavras(texto):
+    uso = Uso(re.findall(r"[^\s;|&()'\"`]+", texto), recebe=[texto])
+    uso.lido = False
+    return uso
+
+
+def visiveis(texto, pasta, programas, fundo=0):
+    """Os Uso, sem levantar NaoLi. O shell que roda o que outro imprime (`x | sh`) não se lê: relê sem os shells, para mostrar
+    os comandos visíveis, e abre à parte o que se entrega a eles. Só o pedaço que nem assim se lê vale palavra por palavra."""
+    nao_lidos, variaveis = [], {"PWD": (pasta,)} if pasta else {}
+    try:
+        lidos = _ler(texto, programas, dict(variaveis), fundo, nao_lidos)
+    except (NaoLi, RecursionError):
+        nao_lidos = []
+        try:
+            lidos = _ler(texto, dict(programas, shells=[]), dict(variaveis), fundo, nao_lidos)
+        except (NaoLi, RecursionError):
+            return [_so_palavras(texto)]
+        nao_lidos += [t for u in lidos if u.programa in programas["shells"] for t in u.recebe]
+    for t in nao_lidos:
+        lidos += visiveis(t, pasta, programas, fundo + 1) if fundo < FUNDO else [_so_palavras(t)]
+    return lidos

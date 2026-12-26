@@ -244,7 +244,7 @@ limite: 2
 devs: 1
 justificativa: o gargalo é o guarda.py, que as tarefas da guarda escrevem em fila; correm ao lado o deny, que é do settings.json, e a documentação, ao lado da atualização
 
-### T-3300 — O que o leitor não lê inteiro deixa de sumir [pendente]
+### T-3300 — O que o leitor não lê inteiro deixa de sumir [concluida]
 - refs: AC-3308
 - depende: -
 - escreve: pecas/claude/hooks/guarda/usos.py, tests/guarda-usos.test.py, tests/guarda-mutacao.test.py

@@ -3,7 +3,8 @@
 
 Cobre as palavras como o shell as vê (aspas juntadas, `$'..'`, variável expandida até dentro da palavra, por ramo do
 `for` e do `if`), o texto expandido que não é relido como comando, a leitura e a escrita por redirecionamento, o cano, o
-`find -exec sh -c`, o NaoLi, e que nenhuma lista de programa ou de opção mora em código: tudo vem dos dados. Confere
+`find -exec sh -c`, o NaoLi, o `visiveis` (o que o leitor não lê
+inteiro não some), e que nenhuma lista de programa ou de opção mora em código: tudo vem dos dados. Confere
 também o teto de 600 linhas, a sintaxe do Python 3.8 e que o módulo não carrega o que o protótipo tinha sem chamador.
 """
 import ast
@@ -210,6 +211,44 @@ mudado = copy.deepcopy(PROGRAMAS)
 mudado["roda_texto"].append("meurun")
 conferir("dados: roda_texto", 1 in primeiro("meurun 'cat .env'", mudado).so_texto
          and 1 not in primeiro("meurun 'cat .env'").so_texto)
+
+# ---- o visiveis: o que o leitor não lê não some
+def visiveis(texto):
+    return pacote.visiveis(texto, PASTA, PROGRAMAS)
+
+
+def mostra(texto, programa="meucmd"):
+    """O programa aparece como comando lido?"""
+    return any(u.programa == programa and u.lido for u in visiveis(texto))
+
+
+def por_palavra(texto):
+    """As palavras de cada Uso do que não se leu como comando."""
+    return [[str(p) for p in u.palavras] for u in visiveis(texto) if not u.lido]
+
+
+conferir("o comando ao lado do `x | sh` de dentro do ssh aparece", mostra("ssh h 'meucmd alvo; foo | sh'"))
+conferir("o usos() segue como antes: ali o comando de dentro não aparece", de("ssh h 'meucmd alvo; foo | sh'", "meucmd") is None)
+conferir("o comando ao lado do `x | sh` de fora aparece, onde o usos() é NaoLi",
+         mostra("meucmd alvo; foo | sh") and nao_leu("meucmd alvo; foo | sh"))
+BLOCO = "sh <<'EOF'\nmeucmd alvo\nEOF\n"
+conferir("o bloco entregue ao shell abre mesmo ao lado de um pedaço ilegível",
+         all(mostra(BLOCO + resto) for resto in ("foo | sh", "ssh h 'cat )'", "ssh h 'foo | sh'")))
+conferir("o que o echo entrega ao shell também abre", mostra("echo 'meucmd alvo' | sh; foo | sh"))
+conferir("o texto de dentro que não se lê vira palavras",
+         por_palavra("ssh h 'meucmd (alvo'") == [["meucmd", "alvo"]]
+         and [u.recebe for u in visiveis("ssh h 'meucmd (alvo'") if not u.lido] == [["meucmd (alvo"]])
+conferir("a linha que nem sem os shells se lê vira palavras, sem levantar", por_palavra("meucmd 'alvo") == [["meucmd", "alvo"]])
+conferir("variáveis demais: vira palavras, sem levantar",
+         por_palavra("if t; then x=1; else x=2; fi; meucmd " + "${x}" * 9) != [])
+FUNDA = "meucmd alvo"
+for nivel in range(pacote.FUNDO + 2):
+    FUNDA = "bash <<'E%d'\n%s\nE%d\nfoo | sh" % (nivel, FUNDA, nivel)
+conferir("além do FUNDO, o que se entrega ao shell vira palavras, e não some",
+         not mostra(FUNDA) and any("meucmd" in ps for ps in por_palavra(FUNDA)))
+conferir("o que se lê sai igual pelos dois",
+         [(u.lido, u.palavras) for u in visiveis("x=a; ssh h 'cat $x' | wc -l")]
+         == [(True, u.palavras) for u in usos("x=a; ssh h 'cat $x' | wc -l")])
 
 # ---- o módulo
 with open(os.path.join(PACOTE, "usos.py"), encoding="utf-8") as f:
