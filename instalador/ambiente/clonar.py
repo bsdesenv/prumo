@@ -420,7 +420,7 @@ class _Clonagem:
         raise _Recusa(C.SAIDA_RECUSADO, f"estes arquivos {NO_GIT}, e a equipe os guarda no ambiente à parte:\n"
                       + self.lista(lista) + "\n1. Atualize o código: git pull\n"
                       "2. Se eles continuarem no git, tire-os de lá (o arquivo fica no disco):\n"
-                      f"     {imprimivel(G.comando(lista))}\n   e faça um commit.\n"
+                      f"     {G.comando(lista)}\n   e faça um commit.\n"
                       f"Depois, rode de novo:\n  {P.comando(P.NPX + ' instalar')}")
 
     def arquivos_so_daqui(self, destinos, grupos):

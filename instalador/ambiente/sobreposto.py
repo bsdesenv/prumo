@@ -237,9 +237,7 @@ def dica_de_apagar(caminho, projeto, gitdir, chega=False):
     `chega`: ele vem do servidor, e ainda não está no índice, mas vai estar quando a pessoa ler."""
     if not chega and not no_indice(gitdir, projeto, caminho):
         return ""
-    from instalador.ambiente import pasta  # aqui dentro: a pasta carrega este módulo
-
-    return f" Para tirar do ambiente, rode `{P.AMBIENTE} salvar --apagar {shlex.quote(pasta.legivel(caminho))}`."
+    return f" Para tirar do ambiente, rode `{P.AMBIENTE} salvar --apagar {argumentos([caminho])}`."
 
 
 def aviso_de_link(caminho, destino, projeto, gitdir, chega=False):
@@ -417,6 +415,7 @@ def gravar_escolha(projeto, destinos, do_ambiente=None):
             dados["git"] = _com_resumo(dict(dados["git"], **{CHAVE_DESTINOS: destinos}), frase)
             sha = git("hash-object", "-w", "--no-filters", "--stdin", entrada=_texto_do_kit(dados)).decode().strip()
             git("update-index", "--add", "--cacheinfo", f"100644,{sha},{nome}")
+        pasta.recusar(gitdir, os.fsencode(nome))
     elif not repete:
         args = ("--literal-pathspecs", "add", "-f", "--", nome)
         git(*args)

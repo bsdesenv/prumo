@@ -66,6 +66,7 @@ class ContratoAmbiente:
     ARQ_ESCAPES = "prumo/escapes"
     ARQ_REMOTO_CONFIRMADO = "prumo/remoto-confirmado"
     ARQ_NO_CODIGO = "prumo/no-codigo"  # "<blob><TAB><hora><TAB><caminho>" terminado em NUL: a cópia vista do código
+    ARQ_SAIU = "prumo/saiu"  # os caminhos, cada um com NUL, que o post-checkout viu fora da pasta
 
     # O mapa de tarefas dentro do ambiente, relativo à raiz do projeto.
     MAPA_TAREFAS = "docs/plans/mapa-tarefas.tsv"

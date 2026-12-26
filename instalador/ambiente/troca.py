@@ -419,9 +419,9 @@ def _avisar_do_codigo(gitdir, projeto):
     achados = [c for c in todos if c in no_ambiente]
     if not achados:
         return
-    lista = [A.legivel(c) for c in G.resumir(todos, achados)]
+    lista = G.resumir(todos, achados)
     linhas = ["", "Antes de chamar a equipe: estes arquivos ainda estão no git do código, e o ambiente à parte "
-              "também os guarda:", *("  " + c for c in lista), "Tire-os de lá (o arquivo fica no disco):",
+              "também os guarda:", *("  " + A.legivel(c) for c in lista), "Tire-os de lá (o arquivo fica no disco):",
               "  " + G.comando(lista), "Faça um commit e envie o código, antes de chamar a equipe.",
               "Se não tirar agora, o seu próximo git pull pode parar."]
     for linha in ui.frases_no_terminal(linhas):

@@ -906,7 +906,11 @@ def caso_copia_regravada(tmp):
              fora and rc == 0 and not ok and PLANO + ": " + EDITADA in depois, saida + outra + mais + depois)
     ana.git("rm", "-q", "--cached", PLANO)
     ana.git("commit", "-qm", "o plano sai do codigo")
-    conferir("e tirar a cópia do código acaba com isso", *edita("sem a cópia, entra\n"))
+    ok, fica = edita("sem a cópia, o recusado continua\n")
+    rc, mais = ana.amb("salvar", "--da-pasta", PLANO)
+    ok2, depois = edita("decidido, entra\n")
+    conferir("tirar a cópia do código não solta o que foi recusado; o --da-pasta solta, e dali em diante entra",
+             not ok and rc == 0 and ok2, fica + mais + depois)
 
 
 def caso_hora(tmp):
@@ -1225,7 +1229,7 @@ def caso_nome_com_escape(tmp):
     rc, saida = ana.amb("salvar", "--apagar", "docs/plans/alvo\x1b.md")  # o remove só o traria de volta
     assert rc == 0, saida
     limpa("o aviso de link quebrado escreve o link, o alvo e o comando de apagar", ("salvar",), 0,
-          "docs/plans/l\\x1b.md é um link para docs/plans/alvo\\x1b.md", "salvar --apagar 'docs/plans/l\\x1b.md'")
+          "docs/plans/l\\x1b.md é um link para docs/plans/alvo\\x1b.md", "salvar --apagar <arquivo ou pasta>")
 
     escrever_em(ana.gitdir(), "prumo/aceitos", "0" * 40 + "\t" + nome + "\t1\ttermo\n")
     limpa("o estado escreve o nome dos envios aceitos", ("estado",), 0, "\t" + limpo + "\t1\ttermo")

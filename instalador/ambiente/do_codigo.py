@@ -193,7 +193,8 @@ def resumir(todos, achados):
 
 
 def comando(entradas):
-    """O git rm --cached dos caminhos, "pasta/" para o que há nela."""
+    """O git rm dos caminhos, "pasta/" para o que há nela: só do git, porque o arquivo fica no disco (--cached), e com
+    o -f, sem o qual ele recusa o que tem no índice uma versão diferente do arquivo e do último commit."""
     args = S.argumentos([e.rstrip("/") for e in entradas])
     pasta = "-r " if args == S.FORMA or any(e.endswith("/") for e in entradas) else ""
-    return "git rm %s--cached %s" % (pasta, args)
+    return "git rm %s-f --cached %s" % (pasta, args)

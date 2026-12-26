@@ -18,7 +18,8 @@ D, conferir = T.D, T.conferir
 PLANO, TEXTO, EDITADA, COPIA = T.PLANO, T.TEXTO, T.EDITADA, T.COPIA
 # o nome que a tela não mostra como é: copiado dela, o comando pegaria outro arquivo
 ESTRANHO = "docs/plans/l\nn.md"
-TIRAR_DO_CODIGO = "git rm --cached "
+TIRAR_DO_CODIGO = "git rm -f --cached "
+OUTRO = T.OUTRO
 
 
 def bytes_na_pasta(dev, rel, dados):
@@ -59,15 +60,7 @@ def caso_hora_zerada(tmp):
         ana.git("add", "-A")
         ana.git("reset", "-q")
 
-    saida = edita_a_copia(mesa, ana, "add desfeito", add_e_reset)
-    comando = [x.strip() for x in saida.splitlines() if x.strip().startswith(TIRAR_DO_CODIGO)]
-    for linha in comando[:1]:
-        ana.git(*shlex.split(linha)[1:])
-    ana.git("commit", "-qm", "o ambiente sai do codigo")
-    ana.escrever(PLANO, "a minha versao\n")
-    rc, saida, outra = T.salvar_e_enviar(ana)
-    conferir("o comando que a tela dá, com o commit, acaba com isso",
-             rc == 0 and T.do_servidor(mesa, PLANO) == "a minha versao", saida + outra)
+    edita_a_copia(mesa, ana, "add desfeito", add_e_reset)
 
     mesa = T.bancada(tmp, "autostash", tirar=False)
     ana = mesa.ana
@@ -79,6 +72,87 @@ def caso_hora_zerada(tmp):
         ana.git("pull", "-q", "--rebase", "--autostash")
 
     edita_a_copia(mesa, ana, "pull com autostash", pull_com_autostash)
+
+
+def tirar_como_a_tela_diz(ana, saida):
+    """Roda o git rm que a tela deu e commita. Devolve se ele foi aceito."""
+    comandos = [x.strip() for x in saida.splitlines() if x.strip().startswith(TIRAR_DO_CODIGO)]
+    for linha in comandos[:1]:
+        ana.git(*shlex.split(linha)[1:])
+    ana.git("commit", "-qm", "o ambiente sai do codigo")
+    return bool(comandos) and not ana.git("ls-files", "--", *shlex.split(comandos[0])[4:])
+
+
+def continua_de_fora(mesa, ana, caso, saida, servidor):
+    """Seguido o passo 2 antes do 1, o que foi recusado continua recusado; o passo 1 decide."""
+    tirou = tirar_como_a_tela_diz(ana, saida)
+    rc, mais, outra = T.salvar_e_enviar(ana)
+    conferir(caso + ": o comando que a tela dá é aceito, e o recusado continua de fora depois do commit",
+             tirou and rc == 0 and mesa.topo() == servidor and OUTRO + ": " + EDITADA in mais
+             and "salvar --da-pasta " in mais, saida + mais + outra)
+    os.remove(T.caminho(ana, OUTRO))
+    rc, mais = ana.amb("receber")
+    ana.escrever(OUTRO, "editada em cima da salva\n")
+    rc2, outra, _ = T.salvar_e_enviar(ana)
+    conferir(caso + ": apagado da pasta, volta o salvo, e a edição em cima dele entra",
+             rc == rc2 == 0 and T.do_servidor(mesa, OUTRO) == "editada em cima da salva", mais + outra)
+
+
+def caso_recusado(tmp):
+    """A versão velha do código na pasta, editada: tirar a cópia do código não a solta."""
+    def add_e_editar(ana):
+        ana.git("add", "-A")
+        ana.git("reset", "-q")
+        ana.escrever(OUTRO, "um\n")
+        ana.git("add", "-A")
+
+    for n, (caso, por_a_velha) in enumerate((
+            ("reset --hard", lambda ana: ana.git("reset", "-q", "--hard")),
+            ("checkout dos arquivos", lambda ana: ana.git("checkout", "--", ".")),
+            ("stash", lambda ana: ana.git("stash", "-q")),
+            ("índice com uma terceira versão", add_e_editar))):
+        mesa = T.bancada(tmp, "recusado%d" % n, tirar=False)
+        ana = mesa.ana
+        por_a_velha(ana)
+        servidor = mesa.topo()
+        ana.escrever(OUTRO, ana.ler(OUTRO) + "minha linha\n")
+        rc, saida, _ = T.salvar_e_enviar(ana)
+        continua_de_fora(mesa, ana, caso, saida, servidor)
+
+    mesa = T.bancada(tmp, "recusado-antigo")
+    ana = mesa.ana
+    servidor = mesa.topo()
+    ana.git("checkout", "-q", "antigo")
+    ana.escrever(OUTRO, ana.ler(OUTRO) + "minha linha\n")
+    rc, saida, _ = T.salvar_e_enviar(ana)
+    continua_de_fora(mesa, ana, "branch antigo", saida, servidor)
+
+    # a ida e a volta não deixam marca no que o git tirou e o ambiente devolveu
+    for mesa, ana, _, como in T.com_e_sem_gancho(tmp, "recusado-volta", T.bancada):
+        ana.git("checkout", "-q", "antigo")
+        rc, saida = ana.amb("salvar")
+        ana.git("checkout", "-q", "main")
+        if ana.ler(OUTRO) is None:
+            ana.amb("receber")
+        ana.escrever(OUTRO, "de volta\n")
+        rc2, outra, _ = T.salvar_e_enviar(ana)
+        conferir("salvar no branch antigo, voltar e editar entra, " + como,
+                 rc == rc2 == 0 and T.do_servidor(mesa, OUTRO) == "de volta", saida + outra)
+
+    mesa = T.bancada(tmp, "recusado-stash")
+    ana = mesa.ana
+    servidor = mesa.topo()
+    ana.git("checkout", "-q", "antigo")
+    ana.escrever(OUTRO, "velho y\nminha linha\n")
+    ana.git("stash", "-q")
+    ana.git("checkout", "-q", "main")
+    ana.git("stash", "pop")  # com conflito: o main apagou o que o stash mudou
+    ana.git("rm", "-q", "--cached", OUTRO)
+    rc, saida, _ = T.salvar_e_enviar(ana)
+    ana.git("stash", "drop", "-q")
+    rc2, outra, _ = T.salvar_e_enviar(ana)
+    conferir("o que o salvar recusou com o stash ainda ali continua de fora sem ele",
+             rc == rc2 == 0 and mesa.topo() == servidor and OUTRO + ": " in outra, saida + outra)
 
 
 def caso_marcado(tmp):
@@ -113,6 +187,24 @@ def caso_marcado(tmp):
         rc, saida = ana.amb("salvar")
         conferir("escolher o lado %s resolve, mesmo sendo um texto que o código já teve" % caso,
                  rc == 0 and "junção terminada" in saida and T.salvo(ana, PLANO) == T.VELHO.strip(), saida)
+
+    # o lado que é também o que o git do código tem ali pode ter sido ele
+    daqui = T.TEXTO.replace("b\n", "b da Ana\n")
+    for n, comando in enumerate((("stash", "-q"), ("checkout", "--", "."), ("reset", "-q", "--hard"))):
+        mesa = T.bancada(tmp, "lado-no-codigo%d" % n, tirar=False)
+        ana, beto = mesa.ana, T.beto_de(mesa)
+        ana.escrever(PLANO, daqui)
+        ana.amb("salvar")
+        ana.git("commit", "-qm", "o plano da ana", PLANO)
+        beto.manda(PLANO, T.TEXTO.replace("b\n", "b do Beto\n"))
+        rc, saida = ana.amb("receber")
+        assert rc == 3 and "<<<<<<<" in ana.ler(PLANO), saida
+        ana.git(*comando)
+        servidor = mesa.topo()
+        rc, saida = ana.amb("salvar")
+        conferir("o git pôs o lado de cá por cima das marcas (%s): a junção não termina calada" % comando[0],
+                 ana.ler(PLANO) == daqui and rc == 1 and mesa.topo() == servidor
+                 and "salvar --da-pasta " + PLANO in saida, saida)
 
 
 def caso_fim_de_linha(tmp):
@@ -185,6 +277,65 @@ def caso_comando_com_nome_estranho(tmp):
              len(prontos) >= 2 and all("<arquivo ou pasta>" in x for x in prontos), saida)
 
 
+GEMEO = "docs/plans/l\\nn.md"  # o nome que o ESTRANHO escapado é: outro arquivo
+A_FORMA = "<arquivo ou pasta>"
+# o aviso do primeiro envio e do estado, sem a instalação pronta que a mensagem da equipe pede
+ANTES_DE_CHAMAR = """import sys
+sys.path.insert(0, {kit!r})
+from instalador.ambiente import troca
+troca._avisar_do_codigo(sys.argv[1], ".")
+"""
+
+
+def com_o_gemeo(tmp, nome):
+    """A Ana com o ESTRANHO e o gêmeo dele salvos e no servidor."""
+    mesa = T.bancada(tmp, nome)
+    ana = mesa.ana
+    ana.escrever(ESTRANHO, "um\n")
+    ana.escrever(GEMEO, "o gemeo\n")
+    rc, saida, outra = T.salvar_e_enviar(ana)
+    assert rc == 0, saida + outra
+    return mesa, ana
+
+
+def caso_outros_comandos_prontos(tmp):
+    """Toda tela que dá um comando com o nome segue a mesma regra."""
+    mesa, ana = com_o_gemeo(tmp, "pronto-juncao")
+    beto = T.beto_de(mesa)
+    beto.amb("salvar", "--apagar", ESTRANHO)
+    beto.amb("enviar")
+    ana.escrever(ESTRANHO, "mudado aqui\n")
+    ana.amb("salvar")
+    rc, saida = ana.amb("receber")
+    conferir("um lado apagou e o outro mudou: o --apagar do receber não aponta para o gêmeo",
+             "salvar --apagar " + A_FORMA in saida and "salvar --apagar 'docs" not in saida, saida)
+
+    mesa, ana = com_o_gemeo(tmp, "pronto-envio")
+    ana.amb("salvar", "--apagar", GEMEO)
+    ana.escrever(GEMEO, "do codigo\n")
+    ana.git("add", "-f", GEMEO, ESTRANHO)
+    ana.git("commit", "-qm", "os dois no codigo")
+    rc, saida = D.rodar([sys.executable, "-c", ANTES_DE_CHAMAR.format(kit=T.KIT), ana.gitdir()], ana.projeto, ana.env)
+    conferir("antes de chamar a equipe: o git rm não tira o gêmeo do git do código",
+             "git rm -r -f --cached " + A_FORMA in saida, saida)
+
+    mesa = T.bancada(tmp, "pronto-clone", tirar=False)
+    ana = mesa.ana
+    estranho = ".claude/l\nn.md"
+    ana.escrever(estranho, "um\n")
+    ana.escrever(".claude/settings.local.json", "{}\n")
+    ana.git("add", "-f", ".claude")
+    ana.git("commit", "-qm", "no codigo")
+    rc, saida, outra = T.salvar_e_enviar(ana)
+    assert rc == 0, saida + outra
+    ana.git("push", "-q", "origin", "main")
+    beto = D.Dev(mesa, "beto")
+    T.ignorar(beto)
+    rc, saida = beto.amb("clonar", mesa.srv)
+    conferir("o clonar com os arquivos no código: o git rm sai na forma",
+             rc != 0 and "git rm -r -f --cached " + A_FORMA in saida, saida)
+
+
 if __name__ == "__main__":
-    sys.exit(D.provar("ambiente-copia-do-codigo", (caso_hora_zerada, caso_marcado, caso_fim_de_linha,
-                                                   caso_comando_com_nome_estranho)))
+    sys.exit(D.provar("ambiente-copia-do-codigo", (caso_hora_zerada, caso_recusado, caso_marcado, caso_fim_de_linha,
+                                                   caso_comando_com_nome_estranho, caso_outros_comandos_prontos)))

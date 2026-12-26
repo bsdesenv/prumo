@@ -25,6 +25,8 @@ from instalador.ambiente.sobreposto import legivel
 from instalador.ambiente.telas import (COPIA, FALTA, MAX_LISTA, OUTRA, dizer_do_codigo, linha_do_kit, listar,
                                        para_a_pasta, pronto)
 
+# No lugar de (o blob, a hora) na anotação: recusado, fica de fora mesmo depois de a cópia sair do git do código.
+FORA = (b"-", b"-")
 KIT = os.fsencode(S.ARQ_KIT.replace(os.sep, "/"))
 
 # salvos: o índice inteiro da lista. novos, mudados e renomeados (o nome antigo) são o que o salvar grava; sumidos,
@@ -123,19 +125,51 @@ def _renomeados(gitdir, projeto, faltam, novos, salvos):
     return [c for c in pares if c not in guarda], {c: n for c, n in pares.items() if c in guarda}
 
 
-def _anotado(gitdir):
-    """{caminho: (o blob, a hora) da cópia do git do código de quando a pasta estava igual ao salvo}."""
+def _registros(gitdir, arquivo):
+    """Os registros de um arquivo do git-dir, cada um terminado em NUL; sem o arquivo, nenhum."""
     try:
-        with open(os.path.join(gitdir, C.ARQ_NO_CODIGO), "rb") as f:
-            registros = f.read().split(b"\0")
+        with open(os.path.join(gitdir, arquivo), "rb") as f:
+            return [r for r in f.read().split(b"\0") if r]
     except FileNotFoundError:
-        return {}
-    return {nome: (sha, hora) for sha, hora, nome in (r.split(b"\t", 2) for r in registros if r)}
+        return []
+
+
+def _anotado(gitdir):
+    """{caminho: (o blob, a hora) da cópia do git do código de quando a pasta estava igual ao salvo, ou FORA}. Do que
+    o gancho anotou como fora da pasta, a marca já não vale: o conteúdo recusado saiu dela."""
+    linhas = (r.split(b"\t", 2) for r in _registros(gitdir, C.ARQ_NO_CODIGO))
+    saiu = set(_registros(gitdir, C.ARQ_SAIU))
+    return {nome: (sha, hora) for sha, hora, nome in linhas if (sha, hora) != FORA or nome not in saiu}
+
+
+def _gravar_anotado(gitdir, anotado):
+    S._escrever(os.path.join(gitdir, C.ARQ_NO_CODIGO),
+                b"".join(b"%s\t%s\t%s\0" % (sha, hora, caminho) for caminho, (sha, hora) in anotado.items()))
+    with contextlib.suppress(FileNotFoundError):
+        os.remove(os.path.join(gitdir, C.ARQ_SAIU))
+
+
+def recusar(gitdir, caminho):
+    """Marca o caminho como recusado."""
+    _gravar_anotado(gitdir, {**_anotado(gitdir), caminho: FORA})
+
+
+def _recusados(gitdir, projeto, salvos, caminhos):
+    """Dos caminhos em que a pasta difere do salvo, os que o salvar deixa de fora por virem do git do código; o marcado
+    de uma junção passa pelas perguntas dele."""
+    juncao = J.ler(gitdir)
+    marcados = {os.fsencode(c) for c in juncao["marcados"]} if juncao and juncao["aplicada"] else set()
+    fora = set(do_codigo(gitdir, projeto, salvos, [c for c in caminhos if c not in marcados]))
+    dos_marcados = [os.fsdecode(c) for c in caminhos if c in marcados]
+    if dos_marcados:
+        fora.update(marcados_do_codigo(gitdir, projeto, juncao, dos_marcados))
+    return fora
 
 
 def anotar(gitdir, projeto):
-    """Refaz a anotação: onde a pasta está igual ao salvo, a cópia que o git do código tem agora; onde difere, fica a
-    linha que havia; o que ele não rastreia sai."""
+    """Refaz a anotação. Onde a pasta está igual ao salvo, a cópia que o git do código tem agora. Onde difere, o que o
+    salvar recusa leva a marca, que continua depois de a cópia sair do git do código e cai quando a pasta volta a ser
+    o salvo ou o arquivo sai dela; no que ele não recusa, fica a linha que havia."""
     linhas = linhas_de(os.path.join(gitdir, C.ARQ_CAMINHOS))
     if all(n.startswith("!") for n in linhas):
         return
@@ -143,18 +177,21 @@ def anotar(gitdir, projeto):
     codigo = G.no_indice(projeto, spec)
     antes = _anotado(gitdir)
     agora = {}
-    if codigo:
-        motivo = "não deu para ler o índice do ambiente"
-        salvos = set(_listar(gitdir, projeto, motivo, "ls-files", "-z", "--", *spec))
-        mexidos = set(_listar(gitdir, projeto, motivo, "ls-files", "-z", "-m", "--", *spec))
+    motivo = "não deu para ler o índice do ambiente"
+    mexidos = set(_listar(gitdir, projeto, motivo, "ls-files", "-z", "-m", "--", *spec))
+    if codigo or mexidos:
+        salvos = _salvos(gitdir, projeto, spec)
         vistas = G.vistas(projeto, codigo)
         for caminho in codigo:
             vista = vistas.get(caminho) if caminho in salvos and caminho not in mexidos else antes.get(caminho)
             if vista:
                 agora[caminho] = vista
-    if agora != antes:
-        S._escrever(os.path.join(gitdir, C.ARQ_NO_CODIGO),
-                    b"".join(b"%s\t%s\t%s\0" % (sha, hora, caminho) for caminho, (sha, hora) in agora.items()))
+        presentes = [c for c in mexidos if c in salvos and _esta(projeto, c, salvos[c][0])]
+        recusados = _recusados(gitdir, projeto, salvos, presentes)
+        recusados.update(c for c in presentes if antes.get(c) == FORA and c not in codigo)
+        agora.update(dict.fromkeys(recusados, FORA))
+    if agora != antes or os.path.exists(os.path.join(gitdir, C.ARQ_SAIU)):
+        _gravar_anotado(gitdir, agora)
 
 
 @contextlib.contextmanager
@@ -222,7 +259,8 @@ def do_codigo(gitdir, projeto, salvos, caminhos):
     """Dos caminhos em que a pasta difere do salvo, os que vieram do git do código: {caminho: (motivo, rastreado)}.
     É cópia o que é igual a uma versão que ele guarda desse caminho, em qualquer branch, a não ser que a história do
     branch de agora passe pela versão salva antes de chegar à da pasta. Não sendo cópia, a edição de um arquivo que ele
-    rastreia só entra se não foi feita em cima de outra cópia. O salvo entra nas comparações como o código o gravaria.
+    rastreia só entra se não foi feita em cima de outra cópia, e a do que ele já não rastreia, se não leva a marca de
+    recusada. O salvo entra nas comparações como o código o gravaria.
     Onde só o modo mudou, a versão é o modo com o conteúdo: o conteúdo é o salvo, e o que pode ser velho é o modo.
     Antes do primeiro salvar do ambiente, tudo entra."""
     if not caminhos or git(gitdir, projeto, "rev-parse", "--verify", "-q", "HEAD").returncode:
@@ -255,6 +293,9 @@ def do_codigo(gitdir, projeto, salvos, caminhos):
     for caminho in editados:
         if caminho not in salvos or caminho in outras:
             fora[caminho] = (OUTRA, True if caminho in salvos else None)
+    anotado = _anotado(gitdir)
+    fora.update({c: (OUTRA, False) for c in na_pasta
+                 if c not in copias and c not in codigo and anotado.get(c) == FORA})
     return fora
 
 
@@ -269,23 +310,27 @@ def _da_arvore(gitdir, projeto, commit, caminhos):
 
 def marcados_do_codigo(gitdir, projeto, juncao, marcados):
     """Dos marcados de uma junção que estão na pasta, os que vieram do git do código, pelas duas perguntas do salvar:
-    é igual a uma versão que ele guarda, em qualquer branch, ou foi mexido em cima de outra cópia. O que é igual à
-    versão daqui ou à do servidor é um dos lados escolhido, e resolve."""
+    é igual a uma versão que ele guarda, em qualquer branch, ou foi mexido em cima de outra cópia (ou leva a marca de
+    recusado). O que é igual à versão daqui ou à do servidor é um dos lados escolhido, e resolve, a não ser que seja
+    também o que o git do código tem ali: aí pode ter sido ele."""
     spec = [b":(literal)" + os.fsencode(c) for c in marcados]
     salvos = _salvos(gitdir, projeto, spec)
     presentes = [c for c in map(os.fsencode, marcados) if _esta(projeto, c, salvos.get(c, (None,))[0])]
     blobs, conhece = _na_pasta(projeto, presentes)
+    codigo = G.rastreados(projeto, presentes)
     for lado in (juncao["nosso"], juncao["deles"]):
         dele = _da_arvore(gitdir, projeto, lado, presentes)
         no_lado = _no_codigo(gitdir, projeto, dele, list(dele))
-        blobs = {c: b for c, b in blobs.items() if c not in dele or b not in (dele[c][1], no_lado[c])}
-    codigo = G.rastreados(projeto, list(blobs))
+        blobs = {c: b for c, b in blobs.items()
+                 if c not in dele or b not in (dele[c][1], no_lado[c]) or b == codigo.get(c)}
     candidatos = [c for c, b in blobs.items() if c in codigo or b in conhece]
     guarda = G.historia(projeto, candidatos, "--all", "--reflog", "HEAD")
     copias = {c for c in candidatos if blobs[c] == codigo.get(c) or blobs[c] in [b for _, b in guarda.get(c, ())]}
     editados = [c for c in blobs if c in codigo and c in salvos and c not in copias]
     no_codigo = _no_codigo(gitdir, projeto, salvos, editados)
-    return sorted(copias | _em_outra_copia(gitdir, projeto, codigo, salvos, no_codigo, editados))
+    anotado = _anotado(gitdir)
+    recusados = {c for c in blobs if c not in codigo and anotado.get(c) == FORA}
+    return sorted(copias | recusados | _em_outra_copia(gitdir, projeto, codigo, salvos, no_codigo, editados))
 
 
 def olhar(gitdir, projeto, tudo=False):

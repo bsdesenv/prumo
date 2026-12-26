@@ -38,6 +38,8 @@ fora() {
 }
 ANTES=$(fora)
 [ "$ANTES" -gt 0 ] || exit 0
+# O que saiu da pasta leva junto o que estava nele: a marca de recusado que o ambiente tinha sobre isso cai.
+[ -s "$A/prumo/no-codigo" ] && amb diff-files -z --name-only --diff-filter=D >>"$A/prumo/saiu"
 # O checkout-index para no primeiro caminho bloqueado: o printf se cala sobre a lista que ele não leu.
 printf '%s\n' "$TIRADOS" 2>/dev/null | amb checkout-index -q --stdin
 FICOU=$(fora)
