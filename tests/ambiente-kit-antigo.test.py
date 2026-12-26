@@ -7,6 +7,8 @@ A bancada é a do ambiente-some-da-pasta. O branch antigo guarda o kit.json de a
 import importlib.util
 import json
 import os
+import re
+import shlex
 import sys
 
 
@@ -216,9 +218,27 @@ def beto_com_o_kit_no_codigo(mesa):
     return beto
 
 
-def montar_devolvida(tmp, tirada):
-    """A mesa, a Ana e o Beto, e a Ana devolve a spec ao projeto pelo instalar, commita e envia o código."""
-    mesa = T.bancada(tmp, "devolvida%d" % tirada, tirar=tirada)
+def devolver_a_spec(ana):
+    """A Ana devolve a spec ao projeto pelo instalar, commita e envia o código."""
+    rc, saida = prumo(ana, "instalar.py", "--runtimes", "claude", "--destino", "spec=projeto")
+    assert "spec/" not in lista(ana), saida
+    ana.git("add", "-A", "spec")
+    ana.git("commit", "-qm", "a spec volta ao projeto")
+    ana.git("push", "-q", "origin", "main")
+
+
+def trazer_a_spec(ana):
+    """E a traz de volta ao ambiente, saindo do git do código."""
+    rc, saida = prumo(ana, "instalar.py", "--runtimes", "claude", "--destino", "spec=aparte")
+    assert "spec/" in lista(ana), saida
+    ana.git("rm", "-rqf", "--cached", "spec")
+    ana.git("commit", "-qm", "a spec sai de novo")
+    ana.git("push", "-q", "origin", "main")
+
+
+def montar_devolvida(tmp, tirada, nome="devolvida"):
+    """A mesa, a Ana e o Beto, com a spec já devolvida ao projeto."""
+    mesa = T.bancada(tmp, "%s%d" % (nome, tirada), tirar=tirada)
     ana = mesa.ana
     if tirada:  # o kit.json salvo é um que o código nunca teve
         ana.escrever(KITJ, DA_EQUIPE)
@@ -230,11 +250,7 @@ def montar_devolvida(tmp, tirada):
         ana.git("commit", "-qm", "o ambiente sai do codigo, menos o kit")
         beto = beto_com_o_kit_no_codigo(mesa)
     beto.git("branch", "antes")
-    rc, saida = prumo(ana, "instalar.py", "--runtimes", "claude", "--destino", "spec=projeto")
-    assert "spec/" not in lista(ana), saida
-    ana.git("add", "-A", "spec")
-    ana.git("commit", "-qm", "a spec volta ao projeto")
-    ana.git("push", "-q", "origin", "main")
+    devolver_a_spec(ana)
     return mesa, ana, beto
 
 
@@ -308,7 +324,140 @@ def caso_escolha_com_o_velho(tmp):
                  and no_servidor["git"]["destinos"]["agente"] == "maquina", saida + mais + outra)
 
 
+NOVA = "spec/nova.md"
+
+
+def passos_da_tela(saida):
+    """Os três comandos que a recusa dá, como estão na tela."""
+    if "nesta ordem:\n" not in saida:
+        return []
+    return [shlex.split(x) for x in saida.split("nesta ordem:\n", 1)[1].splitlines()[:3]]
+
+
+def com_envio_por_receber(tmp, nome, arquivo, texto):
+    """O Caio envia spec ao ambiente, a Ana devolve a spec sem receber, e o Beto puxa o código e salva um plano. As
+    peças do kit já estão no ambiente, como num projeto instalado."""
+    mesa = T.bancada(tmp, nome)
+    prumo(mesa.ana, "atualizar.py")
+    rc, saida, outra = T.salvar_e_enviar(mesa.ana)
+    assert rc == 0, saida + outra
+    ana, beto, caio = mesa.ana, T.beto_de(mesa), D.Dev(mesa, "caio")
+    T.ignorar(caio)
+    rc, saida = caio.amb("clonar", mesa.srv)
+    assert rc == 0, saida
+    caio.escrever(arquivo, texto)
+    rc, saida, outra = T.salvar_e_enviar(caio)
+    assert rc == 0, saida + outra
+    devolver_a_spec(ana)
+    beto.git("pull", "-q")
+    beto.escrever(PLANO, TEXTO + "do beto\n")
+    rc, saida = beto.amb("salvar")
+    assert rc == 0, saida
+    return mesa, ana, beto, caio
+
+
+def caso_chega_do_grupo_que_saiu(tmp):
+    """A spec devolvida com um envio dela por receber: a recusa dá a saída, e ela funciona."""
+    for como, arquivo, texto in (("nova", NOVA, "nova do caio\n"), ("mudada", T.PRODUTO, "produto do caio\n")):
+        mesa, ana, beto, _ = com_envio_por_receber(tmp, "saiu-" + como, arquivo, texto)
+        for quem, dev in (("a Ana", ana), ("o Beto", beto)):
+            caso = "spec %s por receber, %s" % (como, quem)
+            antes = dev.ler(arquivo)
+            (rc, saida), (rc2, outra) = dev.amb("receber"), dev.amb("enviar")
+            passos = passos_da_tela(saida)
+            conferir(caso + ": o receber e o enviar saem 1 com os três comandos, sem escrever na pasta",
+                     rc == rc2 == 1 and len(passos) == 3 and passos_da_tela(outra) == passos and arquivo in saida
+                     and "o grupo spec é do projeto" in saida and "commit de spec/" in saida
+                     and dev.ler(arquivo) == antes, saida + outra)
+            feitos = [rodar(passo, dev.projeto, dev.env) for passo in passos]
+            tela = "".join(s for _, s in feitos)
+            conferir(caso + ": os três comandos, como a tela os dá, saem 0",
+                     len(feitos) == 3 and all(rc == 0 for rc, _ in feitos), tela)
+            conferir(caso + ": o que chegou está na pasta, e a spec é do projeto",
+                     dev.ler(arquivo) == texto and "spec/" not in lista(dev), tela + repr(dev.ler(arquivo)))
+        rc, saida = beto.amb("enviar")
+        conferir("spec %s por receber: o plano do Beto chega ao servidor" % como,
+                 rc == 0 and T.do_servidor(mesa, PLANO) == (TEXTO + "do beto").strip(), saida)
+
+    mesa, ana, _, caio = com_envio_por_receber(tmp, "saiu-fora", NOVA, "nova do caio\n")
+    caio.sob("add", "-f", "app.py")
+    caio.sob("commit", "-qm", "fora de todo grupo", "--no-verify")
+    caio.sob("push", "-q", "--no-verify", "ambiente", "HEAD:main")
+    rc, saida = ana.amb("receber")
+    conferir("com um arquivo de fora de todo grupo no meio, fica a recusa de sempre, sem os comandos",
+             rc == 1 and "o ambiente não pode ter" in saida and "app.py" in saida and not passos_da_tela(saida)
+             and ana.ler(NOVA) is None, saida)
+
+
+def caso_spec_de_volta_sem_gancho(tmp):
+    """A equipe devolve a spec e a traz de volta: o pull tira o kit.json do Beto, e a lista se completa pelo salvo."""
+    for primeiro in ("receber", "salvar"):
+        mesa, ana, beto = montar_devolvida(tmp, True, "volta-%s-" % primeiro)
+        beto.git("pull", "-q")
+        rc, saida = beto.amb("receber")
+        assert rc == 0, saida
+        trazer_a_spec(ana)
+        ana.escrever(T.PRODUTO, "produto da ana\n")
+        rc, saida, outra = T.salvar_e_enviar(ana)
+        assert rc == 0, saida + outra
+        beto.git("pull", "-q")
+        assert beto.ler(KITJ) is None, "o pull não tirou o kit.json"
+        rc, saida = beto.amb(primeiro)
+        rc2, mais = beto.amb("receber")
+        conferir("spec de volta ao ambiente, o %s primeiro: o Beto recebe a da Ana" % primeiro,
+                 rc == rc2 == 0 and "spec/" in lista(beto) and beto.ler(T.PRODUTO) == "produto da ana\n", saida + mais)
+        beto.escrever(T.PRODUTO, "produto do beto\n")
+        rc, saida, outra = T.salvar_e_enviar(beto)
+        conferir("spec de volta ao ambiente, o %s primeiro: a edição dele na spec vai ao servidor" % primeiro,
+                 rc == 0 and T.do_servidor(mesa, T.PRODUTO) == "produto do beto", saida + outra)
+
+
+def caso_branch_sem_o_kit(tmp):
+    """Num branch de antes de o ambiente existir, sem o kit.json na história, a lista não muda."""
+    _, ana, _ = montar_devolvida(tmp, True, "antes-de-tudo")
+    vazia = ana.git("hash-object", "-t", "tree", "--stdin")
+    ana.git("checkout", "-q", "-B", "virgem", ana.git("commit-tree", vazia, "-m", "antes de tudo"))
+    assert ana.ler(KITJ) is None, "o kit.json ficou"
+    rc, saida = ana.amb("salvar")
+    ficou = "spec/" not in lista(ana) and ana.ler(T.PRODUTO) is None
+    ana.git("checkout", "-q", "main")
+    conferir("branch de antes do ambiente: a lista não muda, a spec não é escrita e a volta ao branch passa",
+             rc == 0 and ficou and ana.git("branch", "--show-current") == "main" and ana.ler(T.PRODUTO) is not None,
+             saida)
+
+
+def caso_kit_recusado_com_saida(tmp):
+    """Devolvida e trazida de volta, o kit.json recusado tem saída na tela: o --da-pasta."""
+    mesa, ana, _ = montar_devolvida(tmp, True, "recusado")
+    trazer_a_spec(ana)
+    rc, saida = ana.amb("salvar")
+    dado = re.search(r"rode `([^`]*salvar --da-pasta %s)`" % re.escape(KITJ), saida)
+    dados = json.loads(ana.ler(KITJ))
+    ana.escrever(KITJ, json.dumps(dict(dados, da_equipe="outro"), indent=1) + "\n")
+    feito = rodar(shlex.split(dado[1]), ana.projeto, ana.env) if dado else (None, "")
+    (rc, mais), (rc2, depois) = ana.amb("enviar"), ana.amb("salvar")
+    conferir("o kit.json recusado: o --da-pasta da tela sai 0, o campo novo chega ao servidor e nada mais reclama",
+             feito[0] == rc == rc2 == 0 and json.loads(T.do_servidor(mesa, KITJ)).get("da_equipe") == "outro"
+             and KITJ not in depois, saida + feito[1] + mais + depois)
+
+
+def caso_anotacao_ilegivel(tmp):
+    """A anotação torta e o prumo/saiu trocado por pasta contam como sem anotação."""
+    mesa = T.bancada(tmp, "torta")
+    ana = mesa.ana
+    with open(os.path.join(ana.gitdir(), "prumo", "no-codigo"), "wb") as f:
+        f.write(b"torta\0a\tb\0")
+    os.mkdir(os.path.join(ana.gitdir(), "prumo", "saiu"))
+    ana.escrever(PLANO, TEXTO + "da ana\n")
+    rc, saida, outra = T.salvar_e_enviar(ana)
+    conferir("anotação ilegível: o salvar e o enviar seguem, sem traceback",
+             rc == 0 and "Traceback" not in saida + outra and T.do_servidor(mesa, PLANO) == (TEXTO + "da ana").strip(),
+             saida + outra)
+
+
 if __name__ == "__main__":
     sys.exit(D.provar("ambiente-kit-antigo", (caso_destinos_no_projeto, caso_menos_grupos,
                                               caso_grupo_que_o_outro_pos, caso_troca_de_destino, caso_devolvida,
-                                              caso_escolha_com_o_velho)))
+                                              caso_escolha_com_o_velho, caso_chega_do_grupo_que_saiu,
+                                              caso_spec_de_volta_sem_gancho, caso_branch_sem_o_kit,
+                                              caso_kit_recusado_com_saida, caso_anotacao_ilegivel)))

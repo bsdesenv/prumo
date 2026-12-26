@@ -126,11 +126,11 @@ def _renomeados(gitdir, projeto, faltam, novos, salvos):
 
 
 def _registros(gitdir, arquivo):
-    """Os registros de um arquivo do git-dir, cada um terminado em NUL; sem o arquivo, nenhum."""
+    """Os registros de um arquivo do git-dir, cada um terminado em NUL; sem o arquivo, ou sem poder lê-lo, nenhum."""
     try:
         with open(os.path.join(gitdir, arquivo), "rb") as f:
             return [r for r in f.read().split(b"\0") if r]
-    except FileNotFoundError:
+    except OSError:
         return []
 
 
@@ -139,13 +139,14 @@ def _anotado(gitdir):
     o gancho anotou como fora da pasta, a marca já não vale: o conteúdo recusado saiu dela."""
     linhas = (r.split(b"\t", 2) for r in _registros(gitdir, C.ARQ_NO_CODIGO))
     saiu = set(_registros(gitdir, C.ARQ_SAIU))
-    return {nome: (sha, hora) for sha, hora, nome in linhas if (sha, hora) != FORA or nome not in saiu}
+    inteiras = (linha for linha in linhas if len(linha) == 3)  # a torta conta como sem anotação
+    return {nome: (sha, hora) for sha, hora, nome in inteiras if (sha, hora) != FORA or nome not in saiu}
 
 
 def _gravar_anotado(gitdir, anotado):
     S._escrever(os.path.join(gitdir, C.ARQ_NO_CODIGO),
                 b"".join(b"%s\t%s\t%s\0" % (sha, hora, caminho) for caminho, (sha, hora) in anotado.items()))
-    with contextlib.suppress(FileNotFoundError):
+    with contextlib.suppress(OSError):
         os.remove(os.path.join(gitdir, C.ARQ_SAIU))
 
 

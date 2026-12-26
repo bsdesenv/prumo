@@ -11,6 +11,7 @@ import os
 import subprocess
 import tempfile
 
+from instalador import destinos as D
 from instalador import problemas as P
 from instalador.ambiente import sobreposto as S
 from instalador.ambiente import varredura as V
@@ -101,17 +102,42 @@ def conferir_chegada(gitdir, projeto, antes, depois, tambem=()):
         avisos.append(S.aviso_de_link(c, destino, projeto, gitdir, chega=True))
         return False
 
-    ruins = {c for modo, sha, c in chegam if ruim(modo, sha, c) or _passa_por_link(projeto, c)
+    duros = {c for modo, sha, c in chegam if ruim(modo, sha, c) or _passa_por_link(projeto, c)
              or any(parte.lower() in NOMES_PROIBIDOS for parte in c.split("/"))}
-    ruins.update(fora([c for _, _, c in chegam]))
+    ruins = duros | set(fora([c for _, _, c in chegam]))
     tortos = [c for _, _, c in chegam if any("\udc80" <= x <= "\udcff" for x in c)]  # o byte que não é UTF-8
     if tortos:
         raise ErroJuncao("o servidor traz arquivo com nome que não é UTF-8, e não mexi em nada. Quem o enviou dá "
                          "outro nome:\n" + "\n".join("  " + S.legivel(c) for c in sorted(tortos)))
     if ruins:
-        raise ErroJuncao("o servidor traz arquivo que o ambiente não pode ter (fora da lista dele, ou um link para fora dele):\n"
+        saida = None if duros else _saida_do_grupo(gitdir, projeto, ruins)
+        raise ErroJuncao(saida or
+                         "o servidor traz arquivo que o ambiente não pode ter (fora da lista dele, ou um link para fora dele):\n"
                          + "\n".join("  " + S.legivel(c) for c in sorted(ruins)))
     return avisos
+
+
+def _saida_do_grupo(gitdir, projeto, caminhos):
+    """A recusa com a saída, quando tudo o que se recusa está fora da lista só por ser de um grupo do kit que nesta
+    cópia não vai à parte; senão, None."""
+    destinos = S.git_que_vale(projeto, gitdir).get(S.CHAVE_DESTINOS)
+    grupos = {}
+    for caminho in caminhos:
+        grupo = next((g for g, dele in D.GRUPOS_PADRAO.items() if V.permitido(caminho, dele, D.SEMPRE_NA_MAQUINA)), None)
+        if not isinstance(destinos, dict) or destinos.get(grupo) not in (D.PROJETO, D.MAQUINA):
+            return None
+        grupos[grupo] = destinos[grupo]
+    instalar = P.comando(P.NPX + " instalar")
+    passos = [instalar + "".join(f" --destino {g}={D.APARTE}" for g in grupos), f"{P.AMBIENTE} receber",
+              instalar + "".join(f" --destino {g}={d}" for g, d in grupos.items())]
+    onde = " e ".join(f"o grupo {g} é " + ("do projeto" if d == D.PROJETO else "só desta máquina")
+                      for g, d in grupos.items())
+    do_projeto = [c for g, d in grupos.items() if d == D.PROJETO for c in D.GRUPOS_PADRAO[g]]
+    depois = f"Depois, faça o commit de {' '.join(do_projeto)} no git do projeto." if do_projeto else ""
+    return "\n".join(["o servidor traz arquivo que nesta cópia não vai ao ambiente, e não mexi em nada:",
+                      *("  " + S.legivel(c) for c in sorted(caminhos)),
+                      f"Nesta cópia {onde}, e o ambiente ainda traz arquivo dele. Para recebê-lo, rode, nesta ordem:",
+                      *("  " + p for p in passos), depois]).rstrip()
 
 
 def _commit(gitdir, projeto, arvore, pais):

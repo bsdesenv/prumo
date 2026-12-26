@@ -128,20 +128,25 @@ def _lista_daqui(gitdir):
 def completar_lista(gitdir, projeto, commit):
     """A chegada que aumentou a lista e parou no meio: o que o kit.json daqui e o do commit já põem à parte, e ainda
     não está na lista, passa a valer. O que só um deles diz é decisão que ainda não foi salva, ou já foi desfeita.
-    E o kit.json que vale e devolve a spec ao projeto a tira da lista. Quando quem vale é o salvo no ambiente (o da
-    pasta é de um branch antigo), a lista não muda."""
+    E o kit.json que vale e devolve a spec ao projeto a tira da lista. Com o salvo no lugar do de um branch antigo, a
+    lista não muda; sem kit.json na pasta porque o código deixou de guardá-lo, o salvo a completa, e o que falta volta."""
     r = C.git_sobreposto(gitdir, projeto, "cat-file", "-p", f"{commit}:{ARQ_KIT_GIT}")
+    salvo = S.kit_deixado(projeto, gitdir)
     try:
-        do_commit = ler_recebido(r.stdout)[0]
-        with open(os.path.join(projeto, ARQ_KIT_GIT), encoding="utf-8") as f:
-            destinos, trava, grupos = ler_recebido(f.read())
+        if salvo is None:
+            with open(os.path.join(projeto, ARQ_KIT_GIT), "rb") as f:
+                na_pasta = f.read()
+        destinos, trava, grupos = ler_recebido(salvo or na_pasta)
+        do_commit = destinos if salvo else ler_recebido(r.stdout)[0]
     except (_Recusa, OSError, ValueError):
         return
     dos_dois = {g: D.APARTE if do_commit.get(g) == destinos.get(g) == D.APARTE else D.MAQUINA for g in grupos}
     cresce = set(D.caminhos_aparte(dos_dois, grupos)) - set(_lista_daqui(gitdir))
     devolvida = S.tira_a_spec(projeto, gitdir)
-    if (cresce or devolvida) and S.kit_salvo(projeto, gitdir) is None:
+    if (cresce or devolvida) and (salvo is not None or S.kit_salvo(projeto, gitdir) is None):
         aplicar_lista(gitdir, projeto, (destinos, trava, grupos))
+        if salvo is not None:
+            A.devolver(gitdir, projeto)
         if devolvida:
             print("Pelo kit.json, a spec agora é do projeto: ela saiu do ambiente à parte nesta cópia.")
 

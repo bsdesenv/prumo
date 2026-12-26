@@ -155,12 +155,21 @@ def conhecidos(projeto, blobs):
     return {blob for blob, linha in zip(blobs, saida.splitlines()) if not linha.endswith(b" missing")}
 
 
+def _passos(projeto, caminho):
+    """Os blobs do caminho na história do branch de agora, do mais antigo ao mais novo; o da saída é o zerado."""
+    return [blob for _, blob in historia(projeto, [caminho], "HEAD").get(caminho, ())]
+
+
 def voltou_a_guardar(projeto, caminho):
     """O código tinha deixado de guardar o caminho e voltou a guardar: ele está no índice, e a história do branch de
     agora tem uma saída dele."""
-    if caminho not in rastreados(projeto, [caminho]):
-        return False
-    return any(not blob.strip(b"0") for _, blob in historia(projeto, [caminho], "HEAD").get(caminho, ()))
+    return caminho in rastreados(projeto, [caminho]) and any(not b.strip(b"0") for b in _passos(projeto, caminho))
+
+
+def deixou_de_guardar(projeto, caminho):
+    """O passo mais novo do caminho na história do branch de agora é uma saída."""
+    passos = _passos(projeto, caminho)
+    return bool(passos) and not passos[-1].strip(b"0")
 
 
 def historia(projeto, caminhos, *refs):

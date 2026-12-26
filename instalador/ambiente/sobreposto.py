@@ -483,15 +483,31 @@ def tira_a_spec(projeto, gitdir):
     return bool(destinos) and destinos.get("spec") != D.APARTE and coberto(gitdir, ARQ_KIT.replace(os.sep, "/"))
 
 
+def kit_deixado(projeto, gitdir):
+    """O kit_salvo, quando a pasta está sem kit.json porque o git do código deixou de guardá-lo no branch de agora."""
+    from instalador.ambiente import do_codigo as G  # aqui dentro: ele carrega este módulo
+
+    if os.path.lexists(os.path.join(projeto, ARQ_KIT)):
+        return None
+    chave = os.fsencode(ARQ_KIT.replace(os.sep, "/"))
+    return kit_salvo(projeto, gitdir) if G.deixou_de_guardar(os.path.realpath(projeto), chave) else None
+
+
 def o_que_fazer_com_o_kit(projeto, gitdir):
-    """A frase para o kit.json que o salvar deixa de fora. Não oferece git rm nem --da-pasta: o que vai à parte se
-    muda pelo instalar, com os grupos em que o da pasta difere do salvo já preenchidos."""
-    salvo = C.git_sobreposto(gitdir, projeto, "cat-file", "-p", ":" + ARQ_KIT.replace(os.sep, "/")).stdout
+    """A frase para o kit.json que o salvar deixa de fora. Não oferece git rm: o que vai à parte se muda pelo instalar,
+    com os grupos em que o da pasta difere do salvo já preenchidos. O --da-pasta só sai quando o da pasta deixa a spec
+    no ambiente."""
+    nome = ARQ_KIT.replace(os.sep, "/")
+    salvo = C.git_sobreposto(gitdir, projeto, "cat-file", "-p", ":" + nome).stdout
     daqui, antes = _destinos_da_pasta(projeto), _destinos_de(salvo)
     trocas = " ".join(f"--destino {g}={daqui[g]}" for g in D.GRUPOS_PADRAO
                       if daqui.get(g) in (D.PROJETO, D.MAQUINA, D.APARTE) and daqui[g] != antes.get(g))
-    return ("O que vai à parte segue o kit.json salvo no ambiente. Num branch antigo, volte ao seu branch. Se a equipe "
-            f"mudou o que vai à parte, rode `{P.comando(P.NPX + ' instalar')} {trocas or '--destino <grupo>=<destino>'}`.")
+    frase = ("O que vai à parte segue o kit.json salvo no ambiente. Num branch antigo, volte ao seu branch. Se a equipe "
+             f"mudou o que vai à parte, rode `{P.comando(P.NPX + ' instalar')} "
+             f"{trocas or '--destino <grupo>=<destino>'}`.")
+    if daqui.get("spec") == D.APARTE:
+        frase += f" Se a versão certa é a da pasta, rode `{P.AMBIENTE} salvar --da-pasta {nome}`."
+    return frase
 
 
 def git_que_vale(projeto, gitdir=None):
