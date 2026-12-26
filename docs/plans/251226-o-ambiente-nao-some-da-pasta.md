@@ -50,16 +50,17 @@ A primeira situação é a de todo projeto que tinha o ambiente junto do código
 
 - **D1. O arquivo salvo que não está na pasta volta.** O `salvar`, o `receber` e o `iniciar` começam por aí, antes de ler o `kit.json`, que também pode ter sumido. Nada é escrito por cima do que existe. A tela diz quantos voltaram, quais, e o comando para apagar de vez. Vale também com uma junção por terminar: o arquivo marcado que falta volta com as marcas, e a falta nunca a resolve.
 - **D2. Apagar é um pedido: `ambiente salvar --apagar <arquivo ou pasta>`.** Tira da pasta e do ambiente num salvar só. Recusa, sem mexer em nada, o que não está no ambiente e o que tem mudança por salvar: salvar antes deixa a cópia no histórico. Com uma junção por terminar, só sai o arquivo que ela marcou, que fica resolvido como apagado; sem outro por resolver, a junção termina ali.
-- **D3. Trocar o nome não é apagar.** O arquivo que falta e tem o mesmo conteúdo num arquivo novo mudou de nome: o antigo sai com um `salvar` comum. Arquivo vazio não conta como troca de nome.
+- **D3. Trocar o nome não é apagar.** O arquivo que falta e tem o mesmo conteúdo num arquivo novo mudou de nome quando o git do código não guarda aquele caminho, no índice nem em branch nenhum (a conta da D5, item 1): o antigo sai com um `salvar` comum. Se o código o guarda, o sumiço pode ser dele: o arquivo volta, e a tela diz que há um novo com o mesmo conteúdo e dá o `ambiente salvar --apagar <nome antigo>`, para quem trocou o nome. Arquivo vazio não conta como troca de nome.
 - **D4. O que o próprio prumo apaga não volta.** A `atualizar`, quando tira uma peça, e o `frentes.sh prompts`, quando tira o prompt de uma frente que não existe mais, dizem isso ao ambiente. Aqui vale só o que está no ambiente, mesmo editado: a peça tirada já foi para o backup. As mensagens do kit que mandam apagar um arquivo do ambiente passam a dizer o `--apagar`.
-- **D5. O que veio do git do código fica de fora.** Vale para o arquivo em que a pasta difere do salvo, e para o que o ambiente não tem. São duas perguntas, nesta ordem:
+- **D5. O que veio do git do código fica de fora.** Vale para o arquivo em que a pasta difere do salvo, e para o que o ambiente não tem. Nas comparações, o salvo entra como o git do código o gravaria naquele caminho: com o fim de linha dele, sem os filtros. São duas perguntas, nesta ordem:
   1. **É cópia do código?** É, quando o conteúdo da pasta é igual a uma versão que o git do código guarda desse mesmo caminho, em qualquer branch, esteja ele rastreado ou não. Fica de fora. A exceção é o branch que foi além: na história do branch de agora, a versão salva aparece antes da que está na pasta. É o caso de quem commita o plano no código e só depois salva, e esse entra.
-  2. **É edição num arquivo que o código ainda rastreia?** Entra, quantas vezes for editado, se a cópia do código é a mesma de quando a pasta estava igual ao salvo. O ambiente anota essa cópia (o blob do índice do código) ao fim de cada `iniciar`, `salvar` e `receber`. Com outra cópia, ou sem anotação, a edição foi feita em cima de outra versão, e fica de fora. O que o ambiente não tem também fica.
+  2. **É edição num arquivo que o código ainda rastreia?** Entra, quantas vezes for editado, quando a cópia do código tem o conteúdo salvo (editar um é editar o outro), ou quando é a anotada. O ambiente anota, onde a pasta está igual ao salvo, ao fim de cada `iniciar`, `salvar`, `receber` e `enviar`, duas coisas: o blob do índice do código e a hora em que o git do código viu o arquivo na pasta (o `mtime` da entrada, do `git ls-files --debug`). Quando o git escreve a cópia de novo (troca de branch, `reset --hard`, `checkout` do arquivo), a hora muda; quando a pessoa edita, não muda. Com outra cópia, outra hora, sem anotação ou sem a hora lida, a edição fica de fora. O que o ambiente não tem também fica.
   Todo o resto é salvo como sempre. O que falta na pasta, e o código rastreia, não volta nem é gravado como apagado; o que mudou de nome (D3) sai.
-  Entrar no ambiente não passa por aqui: o primeiro `iniciar` salva tudo, e o grupo de arquivos que passa a ir à parte é posto no índice do ambiente na hora em que a escolha muda. Terminar uma junção também não passa: o que a pessoa resolveu entra como está na pasta. Só não vale dentro do branch antigo: se o arquivo marcado está igual à cópia que o código rastreia ali, o `salvar` recusa terminar a junção e manda voltar ao branch da pessoa.
-  A pessoa decide por último: `ambiente salvar --da-pasta <arquivo ou pasta>` diz que a versão certa é a da pasta.
+  Entrar no ambiente não passa por aqui: o primeiro `iniciar` salva tudo, e o grupo de arquivos que passa a ir à parte é posto no índice do ambiente na hora em que a escolha muda. Terminar uma junção passa só pela pergunta 2: o que a pessoa resolveu entra como está na pasta, mas o arquivo marcado que o código rastreia no branch, mexido em cima de outra cópia, não termina a junção nem sai pelo `--apagar`, e a tela manda voltar ao branch da pessoa.
+  A pessoa decide por último: `ambiente salvar --da-pasta <arquivo ou pasta>` diz que a versão certa é a da pasta. Do arquivo que o ambiente não tem, a tela diz isso e oferece só o `--da-pasta`.
+  **O `kit.json` que vale é o do ambiente, quando o da pasta veio do git do código.** Todo comando que pergunta ao `kit.json` quais grupos vão à parte pergunta ao da pasta; se o da pasta é o que os itens 1 e 2 deixam de fora, ou falta, pergunta ao que o ambiente tem salvo. Vale para o `salvar`, o `receber`, o `iniciar`, o `instalar`, o `atualizar` e a lista de caminhos do ambiente.
 - **D6. O ambiente obedece a uma pasta só.** Numa worktree ou numa cópia feita com `cp -R`, o `salvar`, o `receber`, o `enviar` e o `iniciar` da worktree recusam, dizem qual é a pasta e como se faz uma segunda cópia (`git clone` e `ambiente clonar`). O `estado`, o `enviar --so` e o `receber --so-busca` seguem. A pasta que mudou de lugar segue como hoje.
-- **D7. Um gancho devolve na hora, e só o que o git tirou.** O `post-checkout` e o `post-merge` do kit, no git do código, trazem de volta os arquivos que o commit de antes rastreava e o de agora não, no mesmo comando que os tirou. Só com git e `sh`, sem rede e sem Python; nunca escrevem por cima nem fazem o comando da pessoa falhar. Valem para quem ligou a trava do git; os outros têm a D1.
+- **D7. Um gancho devolve na hora o que aquele comando tirou, e mais nada.** O `post-checkout` e o `post-merge` do kit, no git do código, trazem de volta, no mesmo comando que os tirou, os arquivos que o commit de antes rastreava e o de agora não (`git diff --name-only --no-renames --diff-filter=D`), com o `checkout-index`, que só cria o que falta. Não há conta de troca de nome: o que o git do código tira é caminho que ele guarda (D3). Só com git e `sh`, sem rede e sem Python; o git do ambiente roda sem o monitor de arquivos (`core.fsmonitor`) e sem as variáveis do git do projeto, na lista do `git rev-parse --local-env-vars`. Nunca escrevem por cima nem fazem o comando da pessoa falhar; quando algum dos tirados, que o ambiente tem, não volta, uma linha diz quantos e manda rodar o `ambiente receber`. Valem para quem ligou a trava do git; os outros têm a D1.
 - **D8. O que sai do servidor aparece primeiro.** O `enviar` abre com a lista do que vai ser apagado lá, inteira, com a pasta no lugar dos arquivos quando ela sai toda. O `receber` diz o que o outro apagou.
 - **D9. O `instalar` e o `atualizar --aplicar` devolvem antes de escrever.** Num projeto ligado a um ambiente, o que falta na pasta volta antes de qualquer pergunta ou arquivo novo. O `atualizar` sem `--aplicar` e o `instalar --simular`, que prometem não mudar nada, dizem o que falta e mandam rodar o `receber`. Na worktree, os dois recusam antes de escrever, como na D6.
 
@@ -76,7 +77,8 @@ Como quem troca de branch várias vezes por dia, quero os planos e as regras no 
 - **Então** ao fim do segundo comando os arquivos estão na pasta, com o conteúdo salvo e a permissão de execução
 - **E** uma linha diz quantos voltaram
 - **E** vale o mesmo no `git switch` e no `git pull` que tira a cópia do código
-- **E** o plano que a Ana renomeou e ainda não salvou não volta com o nome antigo num `git checkout -b`
+- **E** o plano que a Ana renomeou e ainda não salvou não volta com o nome antigo num `git checkout -b`; na ida ao branch antigo e na volta, o nome antigo volta, e o `salvar` seguinte diz o `--apagar`
+- **E** o arquivo que não dá para devolver não impede os outros, e uma linha diz quantos faltaram e manda rodar o `receber`
 - **E** num projeto sem ambiente à parte, ou numa worktree, os dois ganchos não escrevem, não imprimem e saem 0
 
 #### AC-3201 — Sem o gancho, o receber e o salvar trazem de volta
@@ -109,9 +111,10 @@ Como quem organiza os planos, quero apagar um arquivo de vez com um comando, par
 
 #### AC-3204 — Trocar o nome continua sendo um salvar
 
-- **Dado** um arquivo salvo que mudou de nome ou de pasta, com o mesmo conteúdo
+- **Dado** um arquivo salvo, que o git do código nunca guardou, e que mudou de nome ou de pasta com o mesmo conteúdo
 - **Quando** a Ana roda `salvar`
 - **Então** o nome antigo sai, o novo entra, e nada volta
+- **E** quando o código guarda o nome antigo, ele volta, e a tela diz que há um arquivo novo com o mesmo conteúdo e dá o `salvar --apagar`: o plano copiado de modelo, sem mudar nada, não tira o original do servidor
 
 #### AC-3205 — A peça que a atualização tirou não volta
 
@@ -130,6 +133,8 @@ Como quem trabalha com duas pessoas no mesmo plano, quero que o branch antigo de
 - **Então** o servidor continua com a versão nova, o `salvar` diz quais arquivos ficaram de fora e por quê, e o `enviar` não os conta como mudança por salvar
 - **E** o plano que mudou de nome no ambiente não volta com o nome antigo
 - **E** se ela tira a cópia do git do código dentro desse branch, a versão velha continua de fora
+- **E** a cópia velha editada fica de fora também quando a cópia já saiu do código, e não termina uma junção
+- **E** o `kit.json` desse branch não muda quais grupos vão à parte, em nenhum comando
 - **E** o arquivo que esse branch não guarda é salvo como sempre
 
 #### AC-3207 — Receber dentro do branch antigo
@@ -137,13 +142,16 @@ Como quem trabalha com duas pessoas no mesmo plano, quero que o branch antigo de
 - **Dado** o mesmo branch, e uma mudança do Beto num desses arquivos
 - **Quando** a Ana roda `receber`
 - **Então** nada muda na pasta, a saída é 3, e a mensagem diz que o branch guarda uma cópia do código e o que fazer: voltar ao branch dela, ou o `salvar --da-pasta` se a versão certa é a da pasta
-- **E** se a versão velha ficou na pasta depois que o código deixou de guardá-la, a mensagem manda apagar o arquivo e rodar o `receber`
+- **E** se a versão velha ficou na pasta depois que o código deixou de guardá-la, a mensagem manda apagar o arquivo e rodar o `receber`; do arquivo que o ambiente não tem, ela diz isso e oferece só o `--da-pasta`
 
 #### AC-3208 — Quem ainda não tirou a cópia do código continua salvando
 
 - **Dado** um projeto que acabou de escolher o ambiente à parte, com a cópia ainda no git do código
 - **Quando** a Ana edita a mesma linha e salva três vezes seguidas
 - **Então** as três vão ao ambiente
+- **E** trocar de branch onde a cópia é a mesma, e editar, entra; a cópia igual ao salvo, regravada pelo git e depois editada, entra; depois de um `git reset --hard`, a edição em cima da cópia fica de fora
+- **E** resolver as marcas de uma junção no branch dela termina a junção
+- **E** com fim de linha do Windows (`core.autocrlf` ou `* text=auto`), editar, commitar no código e salvar entra, só o modo mudado entra, e o que é igual ao salvo não aparece como mudança
 - **E** o grupo de arquivos que passa a ir à parte pelo `atualizar --escolhas` entra no `salvar` seguinte, com a cópia ainda no código
 - **E** o plano que ela commitou no código antes de salvar também entra; se o ambiente já tinha uma versão que o código não tem, ele fica de fora com o motivo na tela, e o `salvar --da-pasta` o leva
 
@@ -204,8 +212,10 @@ Como quem reinstala para consertar uma pasta vazia, quero que o prumo devolva o 
 - No branch antigo, a pasta fica com as regras e os planos antigos: são arquivos do código naquele branch, e o prumo não mexe neles.
 - Se o branch antigo também guarda estes dois ganchos, eles somem com o resto, e quem devolve é o `receber` ou o `salvar`.
 - Entre a pasta esvaziada e a volta dos arquivos, as travas não estão lá.
-- Com a cópia ainda no código, um `git reset --hard` seguido de uma edição, sem nenhum comando do ambiente no meio, leva a versão antiga editada. O `estado` avisa enquanto a cópia estiver lá.
-- Dentro do branch antigo, editar a cópia velha e depois tirá-la do git do código leva a edição feita sobre a versão velha. O `salvar` lista o que vai, e a versão anterior está no histórico do ambiente.
+- Com a cópia ainda no código, um `git stash` seguido de `git stash pop`, e uma edição antes de qualquer comando do ambiente, pede o `--da-pasta`, uma vez.
+- Dentro do branch antigo, editar a cópia velha e depois tirá-la do git do código leva a edição feita sobre a versão velha. O mesmo pelo `git stash`: guardar a cópia velha editada, voltar ao branch e dar o `git stash pop` deixa a versão velha na pasta, e ela entra quando o stash deixa de existir. O `salvar` lista o que vai, e a versão anterior está no histórico do ambiente.
+- Trocar o nome de um arquivo que o git do código já guardou, em qualquer branch, não vale num `salvar` comum: o antigo volta, e quem trocou o nome roda o `salvar --apagar` que a tela dá.
+- Se a pasta dona mudou de nome, uma cópia antiga dela feita com `cp -R` pode assumir o lugar e enviar a versão velha.
 - O arquivo que volta a ser, inteiro, igual a uma versão que o código guarda pede o `--da-pasta`: pela pasta, não dá para saber se foi a pessoa ou o git que o deixou assim. Pede também, uma vez, quem ainda tem a cópia no código, salva no ambiente, edita, commita no código e só depois salva.
 - A cópia de um branch que já foi apagado só é reconhecida enquanto o git do código se lembra dela (o reflog).
 - Depois de um `git stash -a`, trazer os arquivos de volta faz o `git stash pop` recusar os que já existem.

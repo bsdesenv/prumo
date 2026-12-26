@@ -241,6 +241,26 @@ def s9(tmp):
         rc, "sim" if ana.gitdir() == antes else "NÃO")
 
 
+def s10(tmp):
+    """O branch antigo de quem migrou: o kit.json de lá deixa todos os grupos no projeto."""
+    m = mesa(tmp, "s10")
+    ligar(m)
+    a = m.ana
+    a.git("checkout", "-q", "antigo")
+    no_projeto = ", ".join('"%s": "projeto"' % grupo for grupo in TUDO)
+    a.escrever("spec/_fontes/kit.json", '{"git": {"destinos": {%s}}}\n' % no_projeto)
+    a.git("add", "-f", "spec/_fontes/kit.json")
+    a.git("commit", "-qm", "o kit.json de antes de migrar")
+    a.escrever("docs/plans/novo.md", NOVO)
+    for cmd in ("salvar", "receber", "enviar"):
+        rc, s = a.amb(cmd)
+        yield "%s no branch antigo: saída %d: %s" % (cmd, rc, linha(s))
+    a.git("checkout", "-q", "main")
+    rc, s = a.amb("salvar")
+    yield "de volta ao main, salvar: saída %d: %s | CLAUDE.md %s" % (rc, linha(s), pasta(a, "CLAUDE.md"))
+    yield "no servidor: plano %s, CLAUDE.md %s" % (servidor(m), servidor(m, "CLAUDE.md"))
+
+
 def rodar_um(caso):
     with tempfile.TemporaryDirectory(prefix="medir-") as tmp:
         try:
@@ -249,7 +269,7 @@ def rodar_um(caso):
             return caso, ["ERRO DA SONDA: %r" % erro]
 
 
-CASOS = [s1, s2, s3, s4, s5, s6, s7, s8, s9]
+CASOS = [s1, s2, s3, s4, s5, s6, s7, s8, s9, s10]
 if __name__ == "__main__":
     pedidos = sys.argv[1:]
     casos = [c for c in CASOS if not pedidos or c.__name__ in pedidos]
