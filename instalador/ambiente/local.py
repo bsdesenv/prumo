@@ -210,6 +210,8 @@ def iniciar(projeto, escolhidos=None):
         _completar_lista(gitdir, projeto, juncao)
         if parou:
             return C.SAIDA_OUTRO_ANDOU
+        if escolhidos:
+            S.gravar_escolha(projeto, escolhidos)
         if juncao:
             return _concluir(projeto, gitdir, juncao)
         return _salvar(projeto, gitdir, destinos.get("planos") == D.APARTE)

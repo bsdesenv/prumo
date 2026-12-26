@@ -365,10 +365,36 @@ def _bloco_git(bruto):
     return git if isinstance(git, dict) else {}
 
 
+def _coberto(gitdir, nome):
+    """O caminho está na lista de agora (prumo/caminhos): é do ambiente. O índice ainda pode guardar o que saiu dela."""
+    with open(os.path.join(gitdir, C.ARQ_CAMINHOS), encoding="utf-8") as f:
+        return any(nome == c or nome.startswith(c.rstrip("/") + "/") for c in f.read().splitlines())
+
+
+def gravar_escolha(projeto, destinos):
+    """A escolha que muda o destino de um grupo vai ao índice do ambiente na hora, com o kit.json que o instalar acabou
+    de escrever: com a cópia dele ainda no código, o salvar o deixaria de fora, e o comando seguinte desfaria a escolha.
+    A resposta que só repete a salva não grava nada."""
+    gitdir = ligado(projeto)
+    nome = ARQ_KIT.replace(os.sep, "/")
+    if not _coberto(gitdir, nome) or not os.path.isfile(os.path.join(projeto, ARQ_KIT)):
+        return
+    from instalador.ambiente import pasta  # aqui dentro: a pasta carrega este módulo
+
+    salvo = pasta.git(gitdir, os.path.realpath(projeto), "cat-file", "blob", ":" + nome)
+    if salvo.returncode == 0 and _bloco_git(salvo.stdout).get(CHAVE_DESTINOS) == destinos:
+        return
+    args = ("--literal-pathspecs", "add", "-f", "--", nome)
+    pasta.ou_erro(pasta.git(gitdir, os.path.realpath(projeto), *args), "não deu para gravar a escolha no ambiente")
+    if gravar_resumo(projeto):  # o resumo acompanha os destinos, e vai junto
+        pasta.ou_erro(pasta.git(gitdir, os.path.realpath(projeto), *args), "não deu para gravar a escolha no ambiente")
+
+
 def kit_salvo(projeto, gitdir=None):
     """O kit.json salvo no ambiente, em bytes, quando é ele que diz os grupos à parte: o da pasta falta, ou veio do git
     do código, pela conta do que o salvar deixa de fora (num branch antigo, é o velho). Senão, None, e vale o da pasta:
-    sem ambiente, antes do primeiro salvar, com o kit.json fora do ambiente, com o salvo sem destinos e no dia a dia."""
+    sem ambiente, antes do primeiro salvar, com o kit.json fora da lista de agora, com o salvo sem destinos e no dia a
+    dia."""
     gitdir = gitdir or ligado(projeto)
     if not gitdir or not _tem_head(gitdir):
         return None
@@ -389,6 +415,8 @@ def kit_salvo(projeto, gitdir=None):
         return None  # o dia a dia: a pasta é o salvo, e basta uma pergunta ao git
     if outra_pasta(gitdir, real):
         return None  # a cópia da pasta começa o ambiente dela, e lê o dela
+    if not _coberto(gitdir, nome):
+        return None  # a spec voltou ao projeto: o que o índice guarda dele já não diz nada
     salvo = pasta.git(gitdir, real, "cat-file", "blob", sha.decode("ascii")).stdout
     if not isinstance(_bloco_git(salvo).get(CHAVE_DESTINOS), dict):
         return None
