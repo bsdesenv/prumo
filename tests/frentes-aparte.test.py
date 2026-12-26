@@ -361,10 +361,28 @@ def prompt_que_saiu(cena):
                and ana.frentes("prompts", "--conferir", A.PLANO)[0] == 1, o + e + saida)
 
 
+def um_dev_so(cena):
+    """O plano cai para um dev: os dois prompts saem da pasta e do ambiente."""
+    ana = cena.ana
+    prompts = [PROMPT % f for f in (1, 2)]
+    A.gravar(ana.raiz, A.PLANO, tres_frentes(ana).replace("devs: 2", "devs: 1"))
+    A.exigir(ana.amb("salvar"), "salvar o plano de um dev")
+    c, o, e = ana.frentes("prompts", "--conferir", A.PLANO)
+    A.conferir("com um dev só, o --conferir reprova os prompts que sobraram",
+               c == 1 and all("prompt órfão: %s. Rode:" % p in o for p in prompts), (c, o, e))
+    c, o, e = ana.frentes("prompts", A.PLANO)
+    rc, saida = ana.amb("salvar")
+    no_ambiente = ana.sobreposto("ls-tree", "-r", "--name-only", "HEAD").splitlines()
+    A.conferir("e o prompts os tira do ambiente, e o salvar não os traz de volta",
+               c == 0 and o == "um dev só: sem prompt\n" and rc == 0
+               and not any(os.path.exists(os.path.join(ana.raiz, p)) or p in no_ambiente for p in prompts)
+               and ana.frentes("prompts", "--conferir", A.PLANO)[0] == 0, (c, o, e, saida))
+
+
 def historias(tmp):
     cena = A.Cena(tmp)
     cena.guardar()
-    for historia in (dia_dos_dois, disputa, dia_inteiro, prompt_que_saiu):
+    for historia in (dia_dos_dois, disputa, dia_inteiro, prompt_que_saiu, um_dev_so):
         cena.restaurar()
         historia(cena)
 

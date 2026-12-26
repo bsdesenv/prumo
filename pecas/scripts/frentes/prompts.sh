@@ -321,7 +321,8 @@ plano_ignorado() {
   return 1
 }
 
-# Os prompts órfãos: frente-<n>/prompt.md com <n> numérico fora de 1 a devs, dentro da pasta do plano.
+# Os prompts órfãos: frente-<n>/prompt.md com <n> numérico fora de 1 a devs, dentro da pasta do plano. Com um dev só
+# não há prompt, e todos sobram.
 listar_orfaos() {
   for of in "$RAIZ/$PASTA_REL"/frente-*/prompt.md; do
     [ -f "$of" ] || continue
@@ -330,12 +331,41 @@ listar_orfaos() {
     case $on in "" | *[!0-9]*) continue ;; esac
     oi=1
     oesperado=0
-    while [ "$oi" -le "$DEVS" ]; do
+    while [ "$DEVS" -gt 1 ] && [ "$oi" -le "$DEVS" ]; do
       [ "$on" = "$oi" ] && oesperado=1
       oi=$((oi + 1))
     done
     [ "$oesperado" -eq 1 ] || printf '%s\n' "$of"
   done
+}
+
+# conferir_orfaos: uma linha por prompt órfão; havendo algum, falhas=1.
+conferir_orfaos() {
+  listar_orfaos > "$TMP/orfaos"
+  while IFS= read -r o; do
+    [ -n "$o" ] || continue
+    echo "prompt órfão: $(rel "$o"). Rode: $FRENTES_REL prompts $PLANO"
+    falhas=1
+  done < "$TMP/orfaos"
+}
+
+apagar_orfaos() {
+  listar_orfaos > "$TMP/orfaos"
+  while IFS= read -r o; do
+    [ -n "$o" ] || continue
+    _o_rel=$(rel "$o")
+    if plano_a_parte "$PLANO_REL" && do_ambiente ls-files --error-unmatch -- "$_o_rel" > /dev/null 2>&1; then
+      # o ambiente guarda o órfão: sai por ele; o que está por salvar nele vai antes, que o --apagar recusa
+      if por_salvar "$_o_rel"; then
+        _o_saida=$(amb salvar 2>&1) || { echo "prompts: não salvei o ambiente, e o prompt órfão $_o_rel não saiu: $_o_saida" >&2; exit 1; }
+      fi
+      _o_saida=$(amb salvar --apagar "$_o_rel" 2>&1) || { echo "prompts: o prompt órfão $_o_rel não saiu do ambiente: $_o_saida" >&2; exit 1; }
+    else
+      rm -f "$o"
+    fi
+    rmdir "$(dirname -- "$o")" 2> /dev/null || true
+    echo "prompts: prompt órfão apagado: $_o_rel" >&2
+  done < "$TMP/orfaos"
 }
 
 # gerar_todos: gera os prompts de 1 a devs; se algum falta orientação, diz todos e retorna 1.
@@ -468,8 +498,12 @@ carregar "$planof" || {
 }
 
 if [ "$DEVS" -lt 2 ]; then
-  echo "um dev só: sem prompt"
-  exit 0
+  falhas=0
+  if ! plano_ignorado; then
+    if [ "$acao" = "conferir" ]; then conferir_orfaos; else apagar_orfaos; fi
+  fi
+  [ "$falhas" -eq 0 ] && echo "um dev só: sem prompt"
+  exit "$falhas"
 fi
 
 if plano_ignorado; then
@@ -497,12 +531,7 @@ case $acao in
       fi
       i=$((i + 1))
     done
-    listar_orfaos > "$TMP/orfaos"
-    while IFS= read -r o; do
-      [ -n "$o" ] || continue
-      echo "prompt órfão: $(rel "$o"). Rode: $FRENTES_REL prompts $PLANO"
-      falhas=1
-    done < "$TMP/orfaos"
+    conferir_orfaos
     gerar_readme || exit 1
     salvo="$PASTA_REL/README.md"
     if [ ! -f "$RAIZ/$salvo" ]; then
@@ -533,20 +562,5 @@ salvo="$PASTA_REL/README.md"
 if [ ! -f "$RAIZ/$salvo" ] || ! cmp -s "$TMP/ger/README.md" "$RAIZ/$salvo"; then
   cat "$TMP/ger/README.md" > "$RAIZ/$salvo" || exit 1
 fi
-listar_orfaos > "$TMP/orfaos"
-while IFS= read -r o; do
-  [ -n "$o" ] || continue
-  _o_rel=$(rel "$o")
-  if plano_a_parte "$PLANO_REL" && do_ambiente ls-files --error-unmatch -- "$_o_rel" > /dev/null 2>&1; then
-    # o ambiente guarda o órfão: sai por ele; o que está por salvar nele vai antes, que o --apagar recusa
-    if por_salvar "$_o_rel"; then
-      _o_saida=$(amb salvar 2>&1) || { echo "prompts: não salvei o ambiente, e o prompt órfão $_o_rel não saiu: $_o_saida" >&2; exit 1; }
-    fi
-    _o_saida=$(amb salvar --apagar "$_o_rel" 2>&1) || { echo "prompts: o prompt órfão $_o_rel não saiu do ambiente: $_o_saida" >&2; exit 1; }
-  else
-    rm -f "$o"
-  fi
-  rmdir "$(dirname -- "$o")" 2> /dev/null || true
-  echo "prompts: prompt órfão apagado: $_o_rel" >&2
-done < "$TMP/orfaos"
+apagar_orfaos
 exit 0

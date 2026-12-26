@@ -428,6 +428,25 @@ confere um-dev 0 "$cod"
 confere um-dev "um dev só: sem prompt" "$saida"
 confere um-dev "051226-8-um-dev-so.md" "$(ls "$R/docs/plans")"
 
+# ---- um-dev-sobra: de duas frentes para um dev só, o --conferir reprova os prompts que sobraram e o prompts os apaga ----
+R=$T/um-dev-sobra
+repo_com_plano "$R"
+frentes "$R" prompts "$P" > /dev/null
+trocar "$R/docs/plans/$P.md" "devs: 2" "devs: 1"
+saida=$(frentes "$R" prompts --conferir "$P")
+cod=$?
+confere um-dev-sobra 1 "$cod"
+confere um-dev-sobra "prompt órfão: $PASTA/frente-1/prompt.md. Rode: $F prompts $P
+prompt órfão: $PASTA/frente-2/prompt.md. Rode: $F prompts $P" "$saida"
+saida=$(frentes "$R" prompts "$P")
+cod=$?
+confere um-dev-sobra 0 "$cod"
+confere um-dev-sobra "prompts: prompt órfão apagado: $PASTA/frente-1/prompt.md
+prompts: prompt órfão apagado: $PASTA/frente-2/prompt.md
+um dev só: sem prompt" "$saida"
+[ -e "$R/$PASTA/frente-1" ] || [ -e "$R/$PASTA/frente-2" ] && falha um-dev-sobra "a pasta de uma frente ficou" || ok
+confere um-dev-sobra "um dev só: sem prompt" "$(frentes "$R" prompts --conferir "$P")"
+
 # ---- prompt-por-id, prompt-por-tarefa ----
 R=$T/base
 confere prompt-por-id "$(cat "$R/$PASTA/frente-1/prompt.md")" "$(frentes "$R" prompt "$P.1")"
