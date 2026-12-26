@@ -211,8 +211,8 @@ def _calcular(gitdir, projeto, nosso, deles):
             # a versão que fica sai do commit, nunca do disco: ali o nome que só muda maiúscula pode ser outro
             modo, sha = meus.get(caminho) or dele[caminho]
             if caminho not in meus or caminho not in dele:
-                avisos.append(f"{caminho}: um lado apagou e o outro mudou; ficou a versão mudada. Para apagar de vez, "
-                              "com a junção terminada: "
+                avisos.append(f"{_legivel(caminho)}: um lado apagou e o outro mudou; ficou a versão mudada. Para apagar "
+                              "de vez, com a junção terminada: "
                               f"`{P.AMBIENTE} salvar --apagar {shlex.quote(_legivel(caminho))}`.")
             elif modo != LINK and _para_gente(caminho) and _marcado(os.path.join(arvore, caminho)):
                 sha = _sha(git("hash-object", "-w", "--no-filters", "--", caminho))
@@ -452,7 +452,7 @@ def marcas(gitdir, projeto, estado):
         with open(arquivo, "rb") as f:
             for n, linha in enumerate(_linhas(f.read()), 1):
                 if linha in (MARCA_INICIO, MARCA_FIM) or (linha == MARCA_MEIO and not meio_e_texto):
-                    sobras.append(f"{caminho}, linha {n}")
+                    sobras.append(f"{_legivel(caminho)}, linha {n}")
                     break
     return sobras
 
@@ -470,10 +470,10 @@ def resolver_apagando(gitdir, estado, caminhos):
 
 
 def _ficaram_inteiros(gitdir, estado):
-    linhas = [f"{c}: mudou nos dois lados; ficou a sua versão; a do servidor está em "
-              f"{_copia(gitdir, estado['deles'], c)}" for c in estado["inteiros"]]
+    linhas = [f"{_legivel(c)}: mudou nos dois lados; ficou a sua versão; a do servidor está em "
+              f"{_legivel(_copia(gitdir, estado['deles'], c))}" for c in estado["inteiros"]]
     linhas += [f"{_legivel(c)}: mudou enquanto o que chegava era gravado; ficou como você deixou; "
-               + (f"a versão que chegava está em {copia}" if copia else "no servidor ele foi apagado")
+               + (f"a versão que chegava está em {_legivel(copia)}" if copia else "no servidor ele foi apagado")
                for c, copia in estado["mexidos"].items()]
     return linhas + ["Se quiser algo de lá, traga para o arquivo."] if linhas else []
 
@@ -485,7 +485,7 @@ def explicar(gitdir, estado):
         print(f'O mesmo trecho mudou nos dois lados. Ficaram as duas versões, marcadas como "{SUA}" e '
               f'"{DO_SERVIDOR}", em:')
         for caminho in estado["marcados"]:
-            print("  " + caminho)
+            print("  " + _legivel(caminho))
         print("Deixe o que vale e apague as marcas; se você pedir, o assistente faz isso.")
     for linha in _ficaram_inteiros(gitdir, estado):
         print(linha)
@@ -506,7 +506,8 @@ def o_que_falta(gitdir, projeto, estado):
     linhas += _ficaram_inteiros(gitdir, estado)
     faltam = ausentes(projeto, estado)
     if faltam:
-        linhas += ["A junção marcou e não está na pasta, e a falta não a resolve:", *("  " + c for c in faltam),
+        linhas += ["A junção marcou e não está na pasta, e a falta não a resolve:",
+                   *("  " + _legivel(c) for c in faltam),
                    f"O `{P.AMBIENTE} receber` traz de volta; num branch antigo do código, volte antes ao seu. Para "
                    f"apagar de vez: `{P.AMBIENTE} salvar --apagar <arquivo>`."]
     if sobras:

@@ -523,9 +523,44 @@ def caso_apagou_e_mudou(tmp):
              and mesa.no_servidor("show", "main:" + PRODUTO) == "as duas", saida + outra + enviou)
 
 
+def caso_nome_com_escape(tmp):
+    """O nome que o outro dev enviou com a sequência de escape do terminal sai escapado nas telas da junção."""
+    mesa = Mesa(tmp, "escape")
+    ana, beto = mesa.devs
+    some, marca, dado = "spec/some\x1b[2J.md", "spec/marca\x1b[2J.md", "spec/dado\x1b[2J.json"
+    for rel, texto in ((some, TEXTO), (marca, TEXTO), (dado, JSON)):
+        ana.manda(rel, texto)
+    beto.amb("receber")
+    beto.apagar(some)
+    beto.escrever(marca, TEXTO.replace("primeiro", "do beto"))
+    beto.manda(dado, JSON.replace('"d": 4', '"d": 40'))
+    ana.escrever(some, TEXTO + "mudado\n")
+    ana.escrever(marca, TEXTO.replace("primeiro", "da ana"))
+    ana.escrever(dado, JSON.replace('"d": 4', '"d": 400'))
+    ana.amb("salvar")
+
+    def limpa(tela, *nomes):
+        return "\x1b" not in tela and all(n.replace("\x1b", "\\x1b") in tela for n in nomes)
+
+    rc, saida = ana.amb("receber")
+    conferir("nome com escape: o receber que junta não manda o escape ao terminal",
+             rc == 3 and limpa(saida, marca, dado), saida)
+    rc, saida = ana.amb("estado")
+    conferir("nem o estado, com o aviso de apagado e mudado, as marcas e o que ficou inteiro",
+             limpa(saida, some + ": um lado apagou", marca + ", linha ", dado + ": mudou nos dois lados",
+                   dado + "\n"), saida)
+    os.remove(os.path.join(ana.projeto, marca))
+    rc, saida = ana.amb("estado")
+    conferir("nem a lista do marcado que sumiu da pasta",
+             "não está na pasta" in saida and limpa(saida, "  " + marca + "\n"), saida)
+    linhas = "\n".join(junta._ficaram_inteiros(ana.gitdir(), {"inteiros": [], "deles": mesa.topo(),
+                                                             "mexidos": {marca: "/copia/" + marca}}))
+    conferir("nem a cópia do que foi mexido enquanto a junção gravava", limpa(linhas, "/copia/" + marca), linhas)
+
+
 if __name__ == "__main__":
     sys.exit(D.provar("ambiente-juncao-perdas", (
         caso_renomeacao, caso_arquivo_e_pasta, caso_nao_pisa, caso_parada_sem_explicar,
         caso_desistir_nao_grava_por_cima, caso_pasta_e_arquivo, caso_segredo_com_pai_binario,
         caso_config_nao_muda_a_juncao, caso_nome_do_servidor, caso_historico_refeito, caso_nome_que_nao_e_utf8,
-        caso_apagou_e_mudou)))
+        caso_apagou_e_mudou, caso_nome_com_escape)))
