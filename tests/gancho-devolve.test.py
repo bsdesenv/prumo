@@ -7,9 +7,9 @@ checkout -b, worktree, clone raso, rebase) e confere a pasta. Os ganchos ficam n
 (core.hooksPath), como manda o limite declarado: o branch antigo não leva o gancho embora. Tudo fica numa
 pasta temporária, que sai no fim.
 """
-import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -21,6 +21,9 @@ from instalador import destinos as D  # noqa: E402
 
 ORIGEM = os.path.join(AQUI, "pecas", "hooks")
 NULO = "0" * 40
+AVISO_FALTA = ("prumo: {} arquivo(s) do ambiente não voltaram à pasta. Rode `npx @bsdesenv/prumo ambiente receber`, "
+               "que os traz um a um e diz o motivo.\n")
+AVISO_VOLTA = "prumo: voltaram {} arquivo(s) do ambiente à pasta, com o conteúdo salvo.\n"
 FALHAS = []
 LABS = []
 
@@ -110,8 +113,17 @@ class Lab:
         self.g("config", "--local", "prumo.ambiente", self.amb)
         self.ga("config", "--local", "prumo.projeto", os.path.realpath(self.proj))
 
-    def run(self, *args, cwd=None):
-        return subprocess.run(args, cwd=cwd or self.proj, env=self.env, capture_output=True, text=True)
+    def run(self, *args, cwd=None, mais=None, prazo=None):
+        """`mais` junta variáveis ao ambiente. Passado o `prazo`, encerra o grupo que abriu, e o código é None."""
+        p = subprocess.Popen(args, cwd=cwd or self.proj, env={**self.env, **(mais or {})}, text=True,
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+        try:
+            saida, erro = p.communicate(timeout=prazo)
+        except subprocess.TimeoutExpired:
+            os.killpg(p.pid, signal.SIGKILL)
+            saida, erro = p.communicate()
+            return subprocess.CompletedProcess(args, None, saida, erro)
+        return subprocess.CompletedProcess(args, p.returncode, saida, erro)
 
     def g(self, *args, cwd=None):
         return self.run("git", *args, cwd=cwd)
@@ -175,53 +187,116 @@ def caso_renomeado_nao_volta():
              c.returncode == 0 and not lab.existe("docs/plans/x.md") and "prumo:" not in c.stderr)
 
 
-def ida_e_volta_com_nomes_trocados(lab, trocas):
-    """Os salvos na pasta, os nomes trocados sem salvar, e a ida e volta ao branch antigo."""
+def caso_renomeado_ida_e_volta():
+    estranho = 'docs/plans/é\n"estranho".md'
+    outro = 'docs/plans/outro é\ncom "aspas".md'
+    lab = Lab({estranho: "salvo estranho"})
     # como no projeto real, o git do código ignora o que foi à parte, e por isso o troca sem perguntar
     escrever(os.path.join(lab.proj, ".git", "info", "exclude"), "/docs/\n/spec/\n/.claude/\n/CLAUDE.md\n")
     lab.g("checkout", "-q", "antigo")
     lab.g("checkout", "-q", "main")
-    for de, para in trocas:
+    for de, para in (("docs/plans/x.md", "docs/plans/y.md"), ("docs/plans/plano é.md", outro)):
         os.rename(os.path.join(lab.proj, de), os.path.join(lab.proj, para))
     ida = lab.g("checkout", "-q", "antigo")
     volta = lab.g("checkout", "-q", "main")
-    return ida, volta
+    conferir("renome por salvar, ida e volta: o nome antigo volta com o salvo, e o novo continua la",
+             ida.returncode == 0 and volta.returncode == 0 and volta.stderr == AVISO_VOLTA.format(6)
+             and lab.conteudo("docs/plans/x.md") == "novo" and lab.conteudo("docs/plans/plano é.md") == "novo com acento"
+             and lab.conteudo("docs/plans/y.md") == "novo" and lab.conteudo(outro) == "novo com acento")
+    conferir("o nome com quebra de linha e aspas volta", lab.conteudo(estranho) == "salvo estranho")
 
 
-def olhado(lab):
-    """[renomeados, novos] do pasta.olhar, noutro processo para o git dele só ver o HOME da prova."""
-    codigo = ("import json, sys; sys.path.insert(0, sys.argv[1]); from instalador.ambiente import pasta; "
-              "v = pasta.olhar(sys.argv[2], sys.argv[3]); "
-              "print(json.dumps([sorted(c.decode() for c in lista) for lista in (v.renomeados, v.novos)]))")
-    r = lab.run(sys.executable, "-c", codigo, AQUI, lab.amb, lab.proj)
-    return json.loads(r.stdout) if r.returncode == 0 else r.stderr
+def ida_e_volta_com_novos(montar, extra=None, **kw):
+    """No branch antigo, `montar` põe na pasta arquivos que o ambiente não tem. Devolve o lab e a volta."""
+    lab = Lab(extra)
+    lab.g("checkout", "-q", "antigo")
+    montar(lab)
+    return lab, lab.run("git", "checkout", "-q", "main", **kw)
 
 
-def caso_renomeado_ida_e_volta():
+def tudo_voltou(lab, volta, quantos=5):
+    return (volta.returncode == 0 and volta.stderr == AVISO_VOLTA.format(quantos)
+            and lab.conteudo("docs/plans/x.md") == "novo" and lab.conteudo("docs/plans/plano é.md") == "novo com acento"
+            and lab.conteudo("CLAUDE.md") == "novas" and lab.exe(".claude/hooks/safety-net.sh"))
+
+
+def link_para_fifo(lab):
+    cano = os.path.join(lab.T, "cano")
+    os.mkfifo(cano)
+    os.symlink(cano, os.path.join(lab.proj, "docs/plans/a-link"))
+
+
+def link_quebrado(lab):
+    escrever(os.path.join(lab.proj, "docs/plans/a-copia.md"), "novo")
+    os.symlink("nada", os.path.join(lab.proj, "docs/plans/b-quebrado"))
+
+
+def repositorio_dentro(lab):
+    escrever(os.path.join(lab.proj, "docs/plans/a-copia.md"), "novo")
+    dentro = os.path.join(lab.proj, "docs/plans/b-repo")
+    lab.g("init", "-q", dentro)
+    lab.g("commit", "-q", "--allow-empty", "-m", "a", cwd=dentro)
+
+
+def caso_arquivo_novo(nome, montar):
+    lab, volta = ida_e_volta_com_novos(montar, prazo=30)
+    conferir(f"com {nome} entre os arquivos novos, o gancho termina e devolve tudo", tudo_voltou(lab, volta))
+
+
+def muitos():
+    """3.000 arquivos de nome comprido: a lista passa do que cabe num argumento e num cano."""
+    return {f"docs/plans/pasta-de-nome-comprido/arquivo-de-plano-com-nome-comprido-{i:04d}.md": f"conteudo {i}"
+            for i in range(3000)}
+
+
+def caso_muitos_iguais():
+    extra = muitos()
+
+    def copiar(lab):
+        for c, texto in extra.items():
+            escrever(os.path.join(lab.proj, "docs/plans/copias", os.path.basename(c)), texto)
+
+    lab, volta = ida_e_volta_com_novos(copiar, extra, prazo=120)
+    conferir("3.000 arquivos novos iguais aos que sumiram: todos voltam, e o shell nao reclama",
+             tudo_voltou(lab, volta, 3005) and all(lab.conteudo(c) == texto for c, texto in extra.items()))
+
+
+def caso_fsmonitor():
     lab = Lab()
-    estranho = 'docs/plans/outro é\ncom "aspas".md'
-    ida, volta = ida_e_volta_com_nomes_trocados(
-        lab, [("docs/plans/x.md", "docs/plans/y.md"), ("docs/plans/plano é.md", estranho)])
-    conferir("renome por salvar, ida e volta: o nome antigo nao volta, e os outros sumidos voltam",
-             ida.returncode == 0 and volta.returncode == 0 and "prumo: voltaram 3 arquivo(s)" in volta.stderr
-             and not lab.existe("docs/plans/x.md") and not lab.existe("docs/plans/plano é.md")
-             and lab.conteudo("docs/plans/y.md") == "novo" and lab.conteudo(estranho) == "novo com acento"
-             and lab.conteudo("CLAUDE.md") == "novas" and lab.exe(".claude/hooks/safety-net.sh"))
-    conferir("renome por salvar, ida e volta: o pasta.olhar segue vendo a troca de nome",
-             olhado(lab) == [["docs/plans/plano é.md", "docs/plans/x.md"], sorted(["docs/plans/y.md", estranho])])
+    marcas = os.path.join(lab.T, "marcas")
+    script = os.path.join(lab.T, "fsmonitor.sh")
+    # o que responde "nada mudou", e anota de que repositório o chamaram
+    escrever(script, f"#!/bin/sh\necho \"$GIT_DIR\" >> '{marcas}'\nprintf 'x\\0'\n", True)
+    lab.g("config", "--global", "core.fsmonitor", script)
+    lab.g("checkout", "-q", "antigo")
+    lab.g("-c", "core.hooksPath=/dev/null", "checkout", "-q", "main")
+    escrever(marcas, "")
+    r = lab.run("sh", lab.gancho("post-checkout"), "antigo", "main", "1")
+    conferir("core.fsmonitor da pessoa: nao roda sobre o ambiente, e tudo volta",
+             lab.amb not in ler(marcas) and tudo_voltou(lab, r))
 
 
-def caso_na_duvida_volta():
-    estranho = 'docs/plans/é\n"estranho".md'
-    lab = Lab({"docs/plans/g1.md": "gemeo", "docs/plans/g2.md": "gemeo", "docs/plans/vazio.md": "",
-               estranho: "salvo estranho"})
-    escrever(os.path.join(lab.proj, "docs/plans/outro-vazio.md"), "")
-    ida, volta = ida_e_volta_com_nomes_trocados(lab, [("docs/plans/g1.md", "docs/plans/g3.md")])
-    conferir("dois sumidos iguais e um novo: nao da para saber qual mudou de nome, e os dois voltam",
-             ida.returncode == 0 and volta.returncode == 0 and lab.existe("docs/plans/g1.md")
-             and lab.existe("docs/plans/g2.md"))
-    conferir("o vazio nao e troca de nome, e o nome com quebra de linha e aspas volta",
-             lab.conteudo("docs/plans/vazio.md") == "" and lab.conteudo(estranho) == "salvo estranho")
+def caso_variavel_do_git(variavel, onde):
+    lab = Lab()
+    lab.g("checkout", "-q", "antigo")
+    volta = lab.run("git", "checkout", "-q", "main", mais={variavel: os.path.join(lab.proj, onde)})
+    conferir(f"com {variavel} no ambiente: volta", tudo_voltou(lab, volta))
+
+
+def caso_caminho_bloqueado():
+    lab = Lab(muitos())
+    lab.g("checkout", "-q", "antigo")
+    lab.g("-c", "core.hooksPath=/dev/null", "checkout", "-q", "main")
+    fora = os.path.join(lab.T, "fora")
+    os.makedirs(fora)
+    os.symlink(fora, os.path.join(lab.proj, ".claude"))
+    escrever(os.path.join(lab.proj, "docs"), "meu")
+    r = lab.run("sh", lab.gancho("post-checkout"), "antigo", "main", "1")
+    conferir(".claude trocada por link e um arquivo no lugar de docs: nada escrito atraves do link nem por cima",
+             os.listdir(fora) == [] and os.path.islink(os.path.join(lab.proj, ".claude"))
+             and lab.conteudo("docs") == "meu")
+    conferir("e uma linha so diz quantos faltam e o comando, sem mensagem do shell",
+             r.returncode == 0 and r.stdout == "" and r.stderr == AVISO_FALTA.format(3005))
 
 
 def com_leitor_fechado(lab, *args):
@@ -337,6 +412,7 @@ def caso_link_para_fora():
     r = lab.run("sh", lab.gancho("post-checkout"), "antigo", "main", "1")
     conferir("docs virou link para fora: nada escrito fora do projeto, sai 0, e o que cabe volta",
              r.returncode == 0 and os.listdir(fora) == [] and lab.conteudo("CLAUDE.md") == "novas")
+    conferir("docs virou link: diz o que voltou e o que ficou", r.stderr == AVISO_VOLTA.format(1) + AVISO_FALTA.format(2))
 
 
 def caso_checkout_de_arquivo():
@@ -366,7 +442,14 @@ def main():
         caso_pull()
         caso_renomeado_nao_volta()
         caso_renomeado_ida_e_volta()
-        caso_na_duvida_volta()
+        caso_arquivo_novo("um link para um FIFO", link_para_fifo)
+        caso_arquivo_novo("um link quebrado", link_quebrado)
+        caso_arquivo_novo("um repositorio git", repositorio_dentro)
+        caso_muitos_iguais()
+        caso_fsmonitor()
+        caso_variavel_do_git("GIT_OBJECT_DIRECTORY", ".git/objects")
+        caso_variavel_do_git("GIT_COMMON_DIR", ".git")
+        caso_caminho_bloqueado()
         caso_leitor_fechado("checkout", "checkout")
         caso_leitor_fechado("switch", "switch")
         caso_leitor_fechado("merge", "merge (post-merge)")

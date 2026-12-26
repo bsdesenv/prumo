@@ -1,7 +1,8 @@
 #!/usr/bin/env sh
 # post-checkout: quando o git tira do projeto um arquivo que o branch de agora não rastreia, o ambiente à
-# parte devolve o que ele ainda guarda, na hora, no mesmo comando (D7, AC-3200). Só o que o git tirou: o
-# checkout-index sem -f só cria o que falta, e nada é escrito por cima do que existe.
+# parte devolve o que ele ainda guarda, na hora, no mesmo comando (D7, AC-3200). Só o que aquele comando
+# tirou, e o checkout-index sem -f só cria o que falta: nada é escrito por cima do que existe, nem através de
+# um link. O que não voltou é dito numa linha, com o comando que traz.
 #
 # Argumentos do git: $1 o commit de antes, $2 o de agora, $3 1 na troca de branch e 0 na de arquivo. O
 # post-merge chama este arquivo com ORIG_HEAD HEAD 1. Só com git, sh e o básico do POSIX, sem rede e sem
@@ -17,30 +18,32 @@ A=$(git config --local --get prumo.ambiente 2>/dev/null) || exit 0
 [ "${3:-}" = 1 ] || exit 0
 TOPO=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
 R=$(cd "$TOPO" 2>/dev/null && pwd -P) || exit 0
+cd "$R" || exit 0
+# Os nomes vão um por linha, com as aspas do git: o awk compara iguais e o checkout-index as desfaz.
+TIRADOS=$(git -c core.quotePath=true diff --name-only --no-renames --diff-filter=D "$1" "$2" -- 2>/dev/null)
+[ -n "$TIRADOS" ] || exit 0
+# Daqui em diante o git é o do ambiente: saem as variáveis do git do projeto, pela lista que o próprio git dá.
+# shellcheck disable=SC2046
+unset $(git rev-parse --local-env-vars)
 P=$(git --git-dir="$A" config --local --get prumo.projeto 2>/dev/null) || exit 0
 [ -n "$P" ] && P=$(cd "$P" 2>/dev/null && pwd -P) || exit 0
 [ "$P" = "$R" ] || exit 0
 
-unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
-cd "$R" || exit 0
-# Os nomes vão um por linha, com as aspas do git: o grep compara iguais e o checkout-index as desfaz.
-amb() { git --git-dir="$A" --work-tree="$R" -c core.quotePath=true "$@" 2>/dev/null; }
-sumidos() { amb diff-files --no-abbrev --diff-filter=D; }
-SUMIDOS=$(sumidos)
-[ -n "$SUMIDOS" ] || exit 0
-# Trocar o nome não é apagar (D3): o sumido com o conteúdo de um arquivo novo não volta, e o vazio não conta.
-# Com mais sumidos que novos daquele conteúdo, não dá para saber qual mudou de nome, e voltam todos.
-# A barra não é nome de ninguém: sem ela a lista podia sair vazia, e há grep em que o vazio casa com tudo.
-RENOMEADOS=$({
-  amb hash-object --stdin </dev/null
-  amb ls-files -o -X "$A/info/exclude" | amb hash-object --no-filters --stdin-paths
-  printf '%s\n' "$SUMIDOS"
-} | awk 'NR == 1 { vazio = $1; next }
-         /^:100/ { s[$3]++; sha[++m] = $3; sub(/^[^\t]*\t/, ""); nome[m] = $0; next }
-         !/^:/ && $1 != vazio { n[$1]++ }
-         END { print "/"; for (i = 1; i <= m; i++) if (s[sha[i]] <= n[sha[i]]) print nome[i] }')
-git -c core.quotePath=true diff --name-only --no-renames --diff-filter=D "$1" "$2" -- 2>/dev/null |
-  grep -vxF -e "$RENOMEADOS" | amb checkout-index -q --stdin
-VOLTOU=$(($(printf '%s\n' "$SUMIDOS" | grep -c .) - $(sumidos | grep -c .)))
-[ "$VOLTOU" -gt 0 ] && echo "prumo: voltaram $VOLTOU arquivo(s) do ambiente à pasta, com o conteúdo salvo." >&2
+amb() { git --git-dir="$A" --work-tree="$R" -c core.quotePath=true -c core.fsmonitor=false "$@" 2>/dev/null; }
+# Quantos dos tirados o ambiente tem e não estão na pasta. As duas listas entram no awk pela entrada, sem limite
+# de argumentos; a linha "/", que não é nome de arquivo, as separa.
+fora() {
+  { printf '%s\n' "$TIRADOS" /; amb diff-files --name-only --diff-filter=D; } |
+    awk '$0 == "/" { depois = 1; next } !depois { tirado[$0]; next } $0 in tirado { n++ } END { print n + 0 }'
+}
+ANTES=$(fora)
+[ "$ANTES" -gt 0 ] || exit 0
+# O checkout-index para no primeiro caminho bloqueado: o printf se cala sobre a lista que ele não leu.
+printf '%s\n' "$TIRADOS" 2>/dev/null | amb checkout-index -q --stdin
+FICOU=$(fora)
+[ "$ANTES" -gt "$FICOU" ] &&
+  echo "prumo: voltaram $((ANTES - FICOU)) arquivo(s) do ambiente à pasta, com o conteúdo salvo." >&2
+[ "$FICOU" -gt 0 ] &&
+  echo "prumo: $FICOU arquivo(s) do ambiente não voltaram à pasta. Rode \`npx @bsdesenv/prumo ambiente receber\`," \
+    "que os traz um a um e diz o motivo." >&2
 exit 0
