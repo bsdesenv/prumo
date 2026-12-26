@@ -27,7 +27,7 @@ python3 -I -B diferencial.py       # as 1.540 formas, contra a trava da 1.9.1 (u
 python3 -I -B inofensivos.py       # os 1.283 comandos do dia a dia
 python3 -I -B medir_pecas.py       # os 102 casos das peças da trava
 python3 -I -B hoje.py sondas-contexto.txt --todos
-python3 -I -B contexto.py          # as mesmas sondas, no protótipo
+python3 -I -B julgar.py sondas-contexto.txt    # as mesmas sondas, no protótipo; com `-`, lê a entrada padrão
 python3 -I -B hoje.py pecas-casos.txt
 python3 -I -B tempo.py             # em pares, com a máquina livre
 FIM
