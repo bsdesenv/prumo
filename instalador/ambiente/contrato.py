@@ -61,7 +61,7 @@ class ContratoAmbiente:
     ARQ_ACEITOS = "prumo/aceitos"
     ARQ_ESCAPES = "prumo/escapes"
     ARQ_REMOTO_CONFIRMADO = "prumo/remoto-confirmado"
-    ARQ_NO_CODIGO = "prumo/no-codigo"  # "<blob><TAB><caminho>" terminado em NUL: a cópia do código vista no salvar
+    ARQ_NO_CODIGO = "prumo/no-codigo"  # "<blob><TAB><hora><TAB><caminho>" terminado em NUL: a cópia vista do código
 
     # O mapa de tarefas dentro do ambiente, relativo à raiz do projeto.
     MAPA_TAREFAS = "docs/plans/mapa-tarefas.tsv"

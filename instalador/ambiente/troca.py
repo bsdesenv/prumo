@@ -492,13 +492,14 @@ def _enviar(gitdir, projeto, aceitar):
     if aceitar and not sys.stdin.isatty():
         print("recusado: o --aceitar só vale num terminal; nada foi enviado")
         return C.SAIDA_RECUSADO
-    codigo, url, host = _antes_de_enviar(gitdir, projeto)
-    if codigo != C.SAIDA_FEITO:
-        return codigo
-    for _ in range(TENTATIVAS):
-        codigo = _tentar_envio(gitdir, projeto, url, host, aceitar)
-        if codigo is not None:
+    with A.anotando(gitdir, projeto):  # o envio também junta, e quem marca anota a cópia do código
+        codigo, url, host = _antes_de_enviar(gitdir, projeto)
+        if codigo != C.SAIDA_FEITO:
             return codigo
+        for _ in range(TENTATIVAS):
+            codigo = _tentar_envio(gitdir, projeto, url, host, aceitar)
+            if codigo is not None:
+                return codigo
     print(f"não enviei: o servidor mudou a cada tentativa. Rode `{P.AMBIENTE} enviar` de novo daqui a pouco.")
     return C.SAIDA_OUTRO_ANDOU
 

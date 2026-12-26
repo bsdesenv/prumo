@@ -7,6 +7,7 @@ import importlib.util
 import os
 import re
 import shutil
+import subprocess
 import sys
 
 
@@ -49,6 +50,24 @@ def contar(projeto, *args, **mais):
     return ler(projeto, *args, **mais)
 G.POR_VEZ, G._ler = 2, contar
 print(tudo() == inteiro, maior[0], len(inteiro[2]))
+"""
+SEM_HORA = """import re, sys
+sys.path.insert(0, {kit!r})
+import ambiente
+from instalador.ambiente import do_codigo as G
+G.BLOCO = re.compile(rb"outro formato")
+sys.exit(ambiente.main(["salvar"]))
+"""
+HORAS = """import os, sys
+sys.path.insert(0, {kit!r})
+from instalador.ambiente import do_codigo as G
+codigo = G.no_indice(".", [])
+vistas = G.vistas(".", codigo)
+certas = 0
+for nome, (_, hora) in vistas.items():
+    seg, nano = divmod(os.lstat(nome).st_mtime_ns, 10 ** 9)
+    certas += hora in (b"%d:%d" % (seg, nano), b"%d:0" % seg)
+print(len(codigo), len(vistas), certas)
 """
 REGRAVAR = """import json, os, sys
 sys.path.insert(0, {kit!r})
@@ -523,6 +542,9 @@ def beto_de(mesa):
     mesa.ana.git("push", "-q", "origin", "main")
     beto = Dev(mesa, "beto")
     ignorar(beto)
+    if beto.git("ls-files", "--", REGRAS):  # o código ainda guarda a cópia: o Beto a tira antes de clonar
+        beto.git("rm", "-rq", *TIRAR[3:])
+        beto.git("commit", "-qm", "sai no clone do beto")
     rc, saida = beto.amb("clonar", mesa.srv)
     assert rc == 0, saida
     return beto
@@ -791,6 +813,209 @@ def caso_juncao_e_codigo(tmp):
     rc, saida = ana.amb("salvar", "--da-pasta", PLANO)
     conferir("e o --da-pasta fecha a junção com o que está na pasta",
              rc == 0 and "junção terminada" in saida and salvo(ana, PLANO) == VELHO.strip(), saida)
+
+
+def commitar(dev, rel, texto=None):
+    """Põe no git do código o que está na pasta, ou o texto dado."""
+    if texto is not None:
+        dev.escrever(rel, texto)
+    dev.git("add", "-f", rel)
+    dev.git("commit", "-qm", "no codigo")
+
+
+def caso_anotacao(tmp):
+    """A cópia sai do git do código, e o branch antigo a devolve velha: o blob é o anotado, a hora não."""
+    for manda in (False, True):
+        montar = (lambda t, n: bancada(t, n, tirar=False))
+        for mesa, ana, _, como in com_e_sem_gancho(tmp, "anotada-%d" % manda, montar):
+            ana.git(*TIRAR)
+            ana.git("commit", "-qm", "o ambiente sai do codigo")
+            if manda:
+                ana.amb("enviar")
+            servidor = mesa.topo()
+            ana.git("checkout", "-q", "antigo")
+            ana.escrever(PLANO, ana.ler(PLANO) + "minha linha\n")
+            rc, saida, outra = salvar_e_enviar(ana)
+            conferir("a cópia antiga editada depois de a cópia sair do código não entra, %s%s"
+                     % (como, ", com um enviar no meio" if manda else ""),
+                     rc == 0 and mesa.topo() == servidor and do_servidor(mesa, PLANO) == TEXTO.strip()
+                     and PLANO + ": " + EDITADA in saida, saida + outra)
+
+
+def caso_copia_regravada(tmp):
+    """Com a cópia ainda no código: o que o git regrava fica de fora, e o que a pessoa edita entra."""
+    mesa = bancada(tmp, "regravada", tirar=False)
+    ana = mesa.ana
+
+    def edita(texto):
+        ana.escrever(PLANO, texto)
+        rc, saida, outra = salvar_e_enviar(ana)
+        return rc == 0 and do_servidor(mesa, PLANO) == texto.strip(), saida + outra
+
+    ana.git("checkout", "-q", "-b", "mesma-copia")
+    ana.git("checkout", "-q", "main")
+    conferir("trocar de branch onde a cópia é a mesma, e editar, entra", *edita("depois da troca\n"))
+
+    commitar(ana, PLANO)  # a cópia passa a ser igual ao salvo, sem comando do ambiente no meio
+    ida_ao_antigo(ana)
+    conferir("a cópia igual ao salvo, regravada pelo git, e depois editada, entra", *edita("depois de regravar\n"))
+
+    ana.git("reset", "-q", "--hard")
+    servidor = mesa.topo()
+    ana.escrever(PLANO, ana.ler(PLANO) + "minha linha\n")
+    rc, saida, outra = salvar_e_enviar(ana)
+    conferir("depois do git reset --hard, a edição em cima da cópia fica de fora",
+             rc == 0 and mesa.topo() == servidor and PLANO + ": " + EDITADA in saida, saida + outra)
+
+    mesa = bancada(tmp, "stash", tirar=False)
+    ana = mesa.ana
+    ana.git("stash", "-q")
+    ana.git("stash", "pop", "-q")
+    servidor = mesa.topo()
+    ana.escrever(PLANO, "depois do stash\n")
+    rc, saida, outra = salvar_e_enviar(ana)
+    fora = rc == 0 and mesa.topo() == servidor and PLANO + ": " + EDITADA in saida
+    rc, mais = ana.amb("salvar", "--da-pasta", PLANO)
+    ok, depois = edita("e a seguinte entra\n")
+    conferir("depois do git stash e do pop, a edição pede o --da-pasta uma vez", fora and rc == 0 and ok,
+             saida + outra + mais + depois)
+
+
+def caso_hora(tmp):
+    mesa = bancada(tmp, "sem-hora", tirar=False)
+    ana = mesa.ana
+    servidor = mesa.topo()
+    ana.escrever(PLANO, "com a hora ilegível\n")
+    rc, saida = rodar([sys.executable, "-c", SEM_HORA.format(kit=KIT)], ana.projeto, ana.env)
+    conferir("sem a hora lida, a anotação não vale, e a edição fica de fora",
+             rc == 0 and salvo(ana, PLANO) == TEXTO.strip() and mesa.topo() == servidor
+             and PLANO + ": " + EDITADA in saida, saida)
+
+    repo = os.path.join(mesa.raiz, "horas")
+    rodar(["git", "init", "-q", repo], mesa.raiz, ana.env)
+    nomes = ["com espaço.md", "pasta/com\n\"quebra\".md", "  mtime: 1:2", "vazio.md"]
+    for nome in nomes:
+        os.makedirs(os.path.dirname(os.path.join(repo, nome)), exist_ok=True)
+        with open(os.path.join(repo, nome), "w", encoding="utf-8") as f:
+            f.write("" if nome == "vazio.md" else "x\n")
+    try:
+        with open(os.path.join(os.fsencode(repo), b"n\xff.md"), "w") as f:
+            f.write("x\n")
+        nomes.append("n")
+    except OSError:  # o disco do macOS não guarda nome que não é UTF-8
+        pass
+    rodar(["git", "add", "-A"], repo, ana.env)
+    rc, saida = rodar([sys.executable, "-c", HORAS.format(kit=KIT)], repo, ana.env)
+    cru = subprocess.run(["git", "ls-files", "-z", "--debug"], cwd=repo, env=ana.env, capture_output=True, check=False)
+    conferir("a hora de cada arquivo sai do `git ls-files --debug`, com nome de qualquer byte (reprovando, o formato "
+             "do git mudou: ver o BLOCO do do_codigo.py)",
+             rc == 0 and saida.split()[:2] == [str(len(nomes))] * 2 and saida.split()[2] == str(len(nomes)),
+             saida + cru.stdout.decode("utf-8", "replace").replace("\0", "\\0"))
+
+
+def caso_juncao_editada(tmp):
+    """Com a junção por terminar, o marcado que o git trocou pela cópia velha, e que a pessoa editou."""
+    for mesa, ana, _, como in com_e_sem_gancho(tmp, "marcado-editado", juncao_pendente):
+        head, servidor = ana.head(), mesa.topo()
+        ana.git("checkout", "-q", "antigo")
+        ana.escrever(PLANO, ana.ler(PLANO) + "minha linha\n")
+        rc, saida = ana.amb("salvar")
+        rc2, outra = ana.amb("enviar")
+        rc3, apagou = ana.amb("salvar", "--apagar", PLANO)
+        conferir("a cópia antiga editada não termina a junção, nem sai pelo --apagar, " + como,
+                 rc == 1 and rc2 == 3 and rc3 == 1 and ana.head() == head and mesa.topo() == servidor
+                 and ana.ler(PLANO) == VELHO + "minha linha\n" and "salvar --da-pasta " + PLANO in saida
+                 and "Volte ao seu branch" in apagou, saida + outra + apagou)
+
+
+def juncao_com_copia(tmp, nome, antes_de_juntar=None):
+    """A junção com a cópia ainda no git do código, parada no receber, ou no enviar."""
+    mesa = bancada(tmp, nome, tirar=False)
+    ana = mesa.ana
+    beto = beto_de(mesa)
+    beto.manda(PLANO, "do beto\n")
+    ana.escrever(PLANO, "da ana\n")
+    ana.amb("salvar")
+    if antes_de_juntar:
+        antes_de_juntar(ana)
+    rc, saida = ana.amb("enviar" if antes_de_juntar else "receber")
+    assert rc == 3 and "<<<<<<<" in ana.ler(PLANO), saida
+    return mesa
+
+
+def caso_juncao_com_copia(tmp):
+    for nome, antes, como in (("receber", None, "parada no receber"),
+                              ("enviar", lambda ana: commitar(ana, PLANO), "parada no enviar")):
+        mesa = juncao_com_copia(tmp, "copia-" + nome, antes)
+        ana = mesa.ana
+        ana.escrever(PLANO, "as duas\n")
+        rc, saida, outra = salvar_e_enviar(ana)
+        conferir("com a cópia ainda no código, resolver as marcas no branch termina a junção, " + como,
+                 rc == 0 and "junção terminada" in saida and do_servidor(mesa, PLANO) == "as duas", saida + outra)
+
+    mesa = juncao_com_copia(tmp, "copia-reset")
+    ana = mesa.ana
+    head, servidor = ana.head(), mesa.topo()
+    ana.git("reset", "-q", "--hard")
+    ana.escrever(PLANO, ana.ler(PLANO) + "minha linha\n")
+    rc, saida = ana.amb("salvar")
+    conferir("o git reset --hard com a junção por terminar não deixa a cópia editada fechá-la",
+             rc == 1 and ana.head() == head and mesa.topo() == servidor and "salvar --da-pasta " + PLANO in saida,
+             saida)
+
+
+def caso_nunca_teve(tmp):
+    """Um arquivo que só o branch antigo guarda, e que a pessoa recria: apagar e receber não traria nada."""
+    mesa = bancada(tmp, "nunca-teve")
+    ana = mesa.ana
+    so_do_codigo, texto = "docs/plans/010101-so-do-codigo.md", "um plano que o ambiente nunca teve\n"
+    ana.git("checkout", "-q", "antigo")
+    commitar(ana, so_do_codigo, texto)
+    for onde in ("antigo", "main"):
+        ana.git("checkout", "-q", onde)
+        ana.escrever(so_do_codigo, texto)
+        rc, saida, outra = salvar_e_enviar(ana)
+        dele = saida.split(so_do_codigo + ": " + COPIA)[-1].split("salvar --da-pasta")[0]
+        conferir("do que o ambiente não tem, a tela diz isso e oferece só o --da-pasta, no branch " + onde,
+                 rc == 0 and so_do_codigo not in no_servidor(mesa) and so_do_codigo + ": " + COPIA in saida
+                 and "O ambiente não tem estes arquivos" in dele and "apague da pasta" not in dele
+                 and "salvar --da-pasta " in saida and so_do_codigo in saida.split("salvar --da-pasta")[-1],
+                 saida + outra)
+
+
+def atributos(ana):
+    commitar(ana, ".gitattributes", "* text=auto\n")
+
+
+def caso_fim_de_linha(tmp):
+    """O ambiente guarda os bytes da pasta; o git do código, o fim de linha convertido."""
+    for nome, preparar, como in (("autocrlf", lambda ana: ana.git("config", "core.autocrlf", "true"),
+                                  "com core.autocrlf=true"), ("atributos", atributos, "com * text=auto")):
+        mesa = bancada(tmp, "crlf-" + nome, tirar=False)
+        ana = mesa.ana
+        preparar(ana)
+
+        def foi(texto):
+            rc, saida, outra = salvar_e_enviar(ana)
+            tamanho = mesa.no_servidor("cat-file", "-s", "main:" + PLANO).strip()
+            return rc == 0 and tamanho == str(len(texto.encode("utf-8"))) and "Ficou de fora" not in saida, saida + outra
+
+        ana.escrever(PLANO, "um\r\n")
+        ana.amb("salvar")
+        commitar(ana, PLANO)  # o salvo passa à história do código, já convertido
+        commitar(ana, PLANO, "dois dois\r\n")
+        conferir("fim de linha do Windows, editar, commitar no código e salvar entra, " + como, *foi("dois dois\r\n"))
+        ana.escrever(PLANO, "três três três\r\n")
+        conferir("fim de linha do Windows, editar com a cópia igual ao salvo entra, " + como,
+                 *foi("três três três\r\n"))
+        commitar(ana, PLANO)
+        os.chmod(caminho(ana, PLANO), 0o755)
+        ok, saida = foi("três três três\r\n")
+        conferir("fim de linha do Windows, só o modo mudado entra, " + como,
+                 ok and mesa.no_servidor("ls-tree", "main", PLANO).startswith("100755"), saida)
+        rc, saida = ana.amb("estado")
+        conferir("o que é igual ao salvo não aparece como mudança, " + como,
+                 rc == 0 and "não foram salvas: 0" in saida and "Ficou de fora" not in saida, saida)
 
 
 def worktree(mesa, nome):
@@ -1078,4 +1303,5 @@ if __name__ == "__main__":
         caso_copia_no_codigo, caso_link, caso_grupo_que_entra, caso_juncao_e_codigo, caso_nomes_demais,
         caso_worktree_salvar, caso_worktree_os_outros, caso_worktree_desistir, caso_copia_recusa,
         caso_estado_fora_da_pasta, caso_so_na_pasta, caso_mudou_de_lugar, caso_sai_primeiro,
-        caso_receber_diz_apagado, caso_receita)))
+        caso_receber_diz_apagado, caso_receita, caso_anotacao, caso_copia_regravada, caso_hora, caso_juncao_editada,
+        caso_juncao_com_copia, caso_nunca_teve, caso_fim_de_linha)))

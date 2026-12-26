@@ -7,6 +7,7 @@ do git: o arquivo fica no disco.
 """
 import collections
 import os
+import re
 import shlex
 import subprocess
 
@@ -15,6 +16,9 @@ from instalador.ambiente.contrato import VARIAVEIS_DO_PROJETO
 
 # Quantos caminhos vão num comando do git. Em blocos, e não pelo --stdin, que os separa por linha.
 POR_VEZ = 200
+# O bloco que o ls-files --debug escreve depois de cada nome; dele sai a hora do arquivo, em segundos:nanossegundos.
+BLOCO = re.compile(rb"  ctime: \d+:\d+\n  mtime: (\d+:\d+)\n  dev: \d+\tino: \d+\n  uid: \d+\tgid: \d+\n"
+                   rb"  size: \d+\tflags: [0-9a-f]+\n")
 
 
 def _env():
@@ -73,6 +77,29 @@ def rastreados(projeto, caminhos):
     return achados
 
 
+def _horas(projeto, pathspec):
+    """{caminho: a hora em que o git do código viu o arquivo na pasta, a do índice dele}. O nome vem antes de cada
+    bloco, com qualquer byte. Com um bloco diferente do esperado, nenhuma: não se sabe onde começa o nome seguinte."""
+    nome, *partes = _ler(projeto, "ls-files", "-z", "--debug", "--", *pathspec).split(b"\0")
+    achados = {}
+    for parte in partes:
+        bloco = BLOCO.match(parte)
+        if not bloco:
+            return {}
+        achados[nome] = bloco[1]
+        nome = parte[bloco.end():]
+    return achados
+
+
+def vistas(projeto, codigo):
+    """{caminho: (o blob do índice do código, a hora)} dos caminhos de `codigo`. Quando o git escreve a cópia de novo
+    (troca de branch, reset, checkout do arquivo), a hora muda; quando a pessoa edita, não. Sem hora, sem vista."""
+    horas = {}
+    for bloco in _blocos(list(codigo)):
+        horas.update(_horas(projeto, [b":(literal)" + c for c in bloco]))
+    return {c: (codigo[c], hora) for c, hora in horas.items() if c in codigo}
+
+
 def _sem_filtros(projeto):
     """As opções que desligam os filtros configurados: o ambiente não roda programa da pessoa."""
     r = subprocess.run(["git", "-C", projeto, "config", "-z", "--name-only", "--get-regexp", r"^filter\."], env=_env(),
@@ -94,6 +121,13 @@ def na_pasta(projeto, caminhos):
         texto = os.fsencode(os.readlink(os.path.join(projeto, os.fsdecode(caminho))))
         blobs[caminho] = _ler(projeto, "hash-object", "--stdin", entrada=texto).strip()
     return blobs
+
+
+def como_gravaria(projeto, textos):
+    """{caminho: o blob que o git do código daria a esse conteúdo ali}, com o fim de linha dele e sem os filtros."""
+    desligar = _sem_filtros(projeto)
+    return {c: _ler(projeto, *desligar, "hash-object", b"--path=" + c, "--stdin", entrada=dados).strip()
+            for c, dados in textos.items()}
 
 
 def conhecidos(projeto, blobs):

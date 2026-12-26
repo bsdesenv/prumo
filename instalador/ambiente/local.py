@@ -103,18 +103,17 @@ def _salvar(real, gitdir, planos_aparte, da_pasta=()):
 
 
 def _concluir(real, gitdir, juncao, da_pasta=()):
-    """O salvar com a junção esperando: recusa enquanto houver marca, ou com o marcado fora da pasta ou trocado pela
+    """O salvar com a junção esperando: recusa enquanto houver marca, ou com o marcado fora da pasta ou em cima de outra
     cópia do git do código; sem isso, salva e fecha a junção."""
     if J.marcas(gitdir, real, juncao) or J.ausentes(real, juncao):
         print("salvar: não salvei.")
         for linha in J.o_que_falta(gitdir, real, juncao):
             print(linha)
         return C.SAIDA_RECUSADO
-    trocados = A.iguais_ao_codigo(real, [os.fsencode(c) for c in juncao["marcados"]])
-    trocados = [c for c in trocados if c not in da_pasta]
+    trocados = [c for c in A.marcados_em_outra_copia(gitdir, real, juncao["marcados"]) if c not in da_pasta]
     if trocados:
-        print("salvar: não salvei. Neste branch do código, o que estava marcado na junção está igual à cópia que o git "
-              "do código guarda:")
+        print("salvar: não salvei. Neste branch do código, o que estava marcado na junção pode ter sido trocado pela "
+              "cópia que o git do código guarda:")
         A.listar([A.legivel(c) for c in trocados])
         print(f"Volte ao seu branch e rode `{P.AMBIENTE} salvar`: o que sair da pasta na volta volta com as marcas. Se "
               f"o seu branch também guarda essa cópia, rode `{P.AMBIENTE} receber --desistir`, e depois "
@@ -153,9 +152,9 @@ def _apagar_marcado(real, gitdir, juncao, nomes):
     """O `--apagar` do que a junção marcou: sai da pasta e do índice, e fica resolvido como apagado. Sem outro por
     resolver, a junção termina como no salvar."""
     alvos = [os.fsencode(c) for c in nomes]
-    if A.iguais_ao_codigo(real, alvos):
-        print("não apaguei nada: neste branch do código, a pasta tem a cópia que o git do código guarda. Volte ao seu "
-              "branch e rode de novo.")
+    if A.marcados_em_outra_copia(gitdir, real, nomes):
+        print("não apaguei nada: neste branch do código, a pasta pode ter a cópia que o git do código guarda. Volte ao "
+              "seu branch e rode de novo.")
         return C.SAIDA_RECUSADO
     A.apagar(gitdir, real, alvos)
     J.resolver_apagando(gitdir, juncao, nomes)  # só depois: parado antes, o salvar não a fecha sem o arquivo
