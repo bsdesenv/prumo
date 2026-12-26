@@ -1,6 +1,6 @@
 # A lista de guarda de cada projeto, e as regras da trava em dado
 
-> 26/12/2026 · kit `prumo` · arquivo vivo · status: proposto · devs: 1 ·
+> 26/12/2026 · kit `prumo` · arquivo vivo · status: aprovado em 26/12/2026 · devs: 1 ·
 > Executa a F2 do parecer [161226-guarda-de-comandos](161226-guarda-de-comandos.md), que o dono aprovou em 16/12/2026. O porquê, o estudo e as decisões dele estão lá.
 > Lema: a trava aprende as ferramentas do projeto, e só a pessoa a afrouxa.
 > Linha de base: `sh testar.sh` verde no commit em que o plano for aprovado.
@@ -50,7 +50,7 @@ O protótipo, as 91 regras e os casos estão em [provas/](261226-a-lista-de-guar
 
 ## Decisões
 
-- **D1. Duas listas, um formato.** O kit traz o que é igual em todo projeto: apagar arquivo, git, código que apaga, baixar e rodar, e SQL. São 44 regras. O que é de uma ferramenta vai para a lista do projeto, `.claude/guarda.json`. O SQL fica no kit porque é a mesma linguagem em todo banco; quem confirma é o dono (Q-3300).
+- **D1. Duas listas, um formato.** O kit traz o que é igual em todo projeto: apagar arquivo, git, código que apaga, baixar e rodar, e SQL. São 44 regras. O que é de uma ferramenta vai para a lista do projeto, `.claude/guarda.json`. O SQL fica no kit porque é a mesma linguagem em todo banco (Q-3300, confirmado pelo dono em 26/12/2026).
 - **D2. A regra é dado, com exemplo.** Ela barra quando todos os campos que tem casam, e em cada campo basta um dos valores:
   - `programa`: o nome do programa, com `*`. Sozinho, só vale quando o programa é o próprio comando;
   - `subcomando`: palavras nesta ordem depois do programa, pulando opção (`volume rm`);
@@ -82,7 +82,7 @@ O protótipo, as 91 regras e os casos estão em [provas/](261226-a-lista-de-guar
 - **D9. O que sai da trava antiga.** Só o que é de uma ferramenta: as seções do Docker, do kubectl, do ORM e do framework, a conf, o modo `--conf` e a chave dela. Do `programas.json`, sai o `sail`. O SQL, e tudo o que é igual em todo projeto, segue nela até a F3.
 - **D10. O aviso no fim da resposta.** Uma linha para cada problema: a lista não existe, a lista não se lê, ou perdeu regra em relação ao último commit, dizendo qual. Com tudo certo, nada. Quem tira regra é a pessoa, e o aviso conta à equipe.
 - **D11. A mensagem de bloqueio ensina.** Diz o motivo, a regra, de qual lista ela veio e o que fazer em vez disso.
-- **D12. A lista do projeto só tem regra que barra.** O parecer previa também as tabelas de programas nas duas listas. Um programa declarado por engano como leitor ou lançador afrouxaria o juiz do segredo, e assim a lista não afrouxa nada. O efeito, que vai às novidades: `sail exec app ls .env` passa a barrar.
+- **D12. A lista do projeto só tem regra que barra.** O parecer previa também as tabelas de programas nas duas listas, e o dono aprovou a mudança em 26/12/2026. Um programa declarado por engano como leitor ou lançador afrouxaria o juiz do segredo, e assim a lista não afrouxa nada. O efeito, que vai às novidades: `sail exec app ls .env` passa a barrar.
 
 ## Histórias
 
@@ -235,7 +235,7 @@ Verificação:
 
 ## Perguntas em aberto
 
-- **Q-3300 (do dono).** A regra de não apagar tabela, em SQL, já vem pronta no prumo para todo projeto, ou só entra na lista de cada um? A recomendação é vir pronta: o SQL é igual em todo banco, e ela já existe hoje. Se for para a lista, as 6 regras se juntam às 12 da D7.
+Nenhuma. A Q-3300, respondida pelo dono em 26/12/2026: a regra de não apagar tabela, em SQL, vem pronta no prumo para todo projeto, como hoje.
 
 ## Grafo de execução
 
@@ -359,7 +359,7 @@ A 1.9.1 não conhece a lista e a ignora. Quem voltar a ela tem de novo as regras
 - A comparação das 1.540 formas e as bases públicas do parecer de novo, com o código final: nenhum comando das seções que saíram passa a mais, e os furos nas bases não passam dos 18 do protótipo.
 - 2 juízes de trava e segurança no diff, com casos rodados: um tenta passar um comando que apaga e afrouxar a lista; o outro tenta trabalhar um dia comum e ser barrado à toa. Os dois recebem a régua do Contexto: forma rara é limite escrito, e não outra rodada.
 - Pela porta do `npx`: da 1.9.1 para o pacote montado, com a conf ligada e desligada, nos dois assistentes; e uma instalação nova.
-- O segundo passo com o assistente de verdade, em dois projetos de exemplo com ferramentas diferentes: as listas saem completas, as regras barram o que apaga nas ferramentas deles, e o dia a dia passa. O gasto, de até US$ 3, está no pedido de aprovação.
+- O segundo passo com o assistente de verdade, em dois projetos de exemplo com ferramentas diferentes: as listas saem completas, as regras barram o que apaga nas ferramentas deles, e o dia a dia passa. O gasto, de até US$ 3, foi aprovado pelo dono em 26/12/2026.
 - As provas deste plano saem no fim: o protótipo vira código, e os casos viram testes.
 
 ## Conferência

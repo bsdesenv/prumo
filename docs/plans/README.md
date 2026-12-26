@@ -80,11 +80,11 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
 | 24/12/2026 | [Duas pessoas dividem o mesmo plano, com o ambiente à parte](241226-3-dois-devs-no-mesmo-plano.md) | concluído em 25/12/2026; saiu na 1.9.0 |
 | 25/12/2026 | [O arquivo do ambiente à parte não some com o git comum](251226-o-ambiente-nao-some-da-pasta.md) | concluído em 26/12/2026; saiu na 1.9.1 |
 | 25/12/2026 | [O painel do ambiente, no README](251226-2-o-painel-no-readme.md) | proposto |
-| 26/12/2026 | [A lista de guarda de cada projeto, e as regras da trava em dado](261226-a-lista-de-guarda-do-projeto.md) | proposto |
+| 26/12/2026 | [A lista de guarda de cada projeto, e as regras da trava em dado](261226-a-lista-de-guarda-do-projeto.md) | aprovado em 26/12/2026; sai na 1.10.0 |
 
 ## Em andamento
 
-- a próxima versão, a 1.10.0, à espera do sim do dono: [A lista de guarda de cada projeto](261226-a-lista-de-guarda-do-projeto.md), a F2 da guarda.
+- a próxima versão, a 1.10.0, aprovada pelo dono em 26/12/2026: [A lista de guarda de cada projeto](261226-a-lista-de-guarda-do-projeto.md), a F2 da guarda.
 - à espera do sim do dono, sem data: [O painel do ambiente, no README](251226-2-o-painel-no-readme.md), o desenho em quatro fases.
 
 A ordem do dono em 24/12/2026: a 1.8.0 (a guarda do 161226-2, a espera mais curta do 221226-2 e o pacote menor do 241226), publicada no mesmo dia; a 1.8.1, pequena, com o servidor MCP novo que passa a pedir o sim e o registro da trava fora do commit, publicada em 25/12/2026; a 1.9.0, com dois devs no mesmo plano, publicada em 25/12/2026; depois, uma versão para a F2 da guarda e outra para a F3.
