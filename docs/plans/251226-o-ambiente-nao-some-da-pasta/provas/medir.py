@@ -50,7 +50,7 @@ def ignorar(dev):
     sys.path.insert(0, KIT)
     from instalador import destinos as D
     linhas = D.linhas_exclude(TUDO, D.GRUPOS_PADRAO)
-    with open(os.path.join(dev.projeto, ".git", "info", "exclude"), "a") as f:
+    with open(os.path.join(dev.projeto, ".git", "info", "exclude"), "a", encoding="utf-8") as f:
         f.write("\n".join(linhas) + "\n")
 
 
@@ -60,7 +60,7 @@ def ligar(m, tirar_do_codigo=True):
     rc, s = ana.amb("iniciar")
     assert rc == 0, s
     ana.sob("remote", "add", "ambiente", m.srv)
-    with open(os.path.join(ana.gitdir(), "prumo", "remoto-confirmado"), "w") as f:
+    with open(os.path.join(ana.gitdir(), "prumo", "remoto-confirmado"), "w", encoding="utf-8") as f:
         f.write("local\n")
     if tirar_do_codigo:
         tira(ana)
@@ -224,7 +224,7 @@ def s9(tmp):
     so_planos = {"spec": "projeto", "planos": "aparte", "agente": "projeto", "instrucoes": "projeto"}
     m = B.Mesa(tmp, "s9", devs=("ana",), destinos=so_planos)
     ana = m.devs[0]
-    with open(os.path.join(ana.projeto, ".git", "info", "exclude"), "a") as f:
+    with open(os.path.join(ana.projeto, ".git", "info", "exclude"), "a", encoding="utf-8") as f:
         f.write("docs/plans/\nspec/estado.md\n")
     ana.git("add", "-A")
     ana.git("commit", "-qm", "spec no codigo")

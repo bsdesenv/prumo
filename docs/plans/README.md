@@ -78,6 +78,8 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
 | 24/12/2026 | [O pacote leva só o texto antigo que alguém lê](241226-o-pacote-so-com-o-que-se-le.md) | concluído em 24/12/2026; saiu na 1.8.0 |
 | 24/12/2026 | [O assistente pergunta antes de gravar um servidor, e a trava para de guardar comandos](241226-2-servidor-e-registro.md) | concluído em 25/12/2026; saiu na 1.8.1 |
 | 24/12/2026 | [Duas pessoas dividem o mesmo plano, com o ambiente à parte](241226-3-dois-devs-no-mesmo-plano.md) | concluído em 25/12/2026; saiu na 1.9.0 |
+| 25/12/2026 | [O arquivo do ambiente à parte não some com o git comum](251226-o-ambiente-nao-some-da-pasta.md) | aprovado |
+| 25/12/2026 | [O painel do ambiente, no README](251226-2-o-painel-no-readme.md) | proposto |
 
 ## Em andamento
 

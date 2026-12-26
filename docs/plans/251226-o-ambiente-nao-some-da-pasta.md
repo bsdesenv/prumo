@@ -221,7 +221,7 @@ limite: 2
 devs: 1
 justificativa: o gancho (T-3204) não divide arquivo com a primeira e corre ao lado dela; as outras escrevem no salvar e no receber, e vão em fila
 
-### T-3200 — O que sumiu da pasta volta, e apagar é um pedido [pendente]
+### T-3200 — O que sumiu da pasta volta, e apagar é um pedido [em-andamento]
 - refs: AC-3201, AC-3202, AC-3203, AC-3204
 - depende: -
 - escreve: ambiente.py, instalador/ambiente/clonar.py, instalador/ambiente/local.py, instalador/ambiente/pasta.py, instalador/ambiente/troca.py, tests/ambiente-chegada.test.py, tests/ambiente-comando.test.py, tests/ambiente-dois-devs.test.py, tests/ambiente-juncao-perdas.test.py, tests/ambiente-local.test.py, tests/ambiente-ponte.test.py, tests/ambiente-some-da-pasta.test.py, tests/ambiente-uma-vez.test.py
@@ -270,7 +270,7 @@ justificativa: o gancho (T-3204) não divide arquivo com a primeira e corre ao l
 - executor: mecanico
 - decidir: -
 
-### T-3204 — O gancho devolve na hora [pendente]
+### T-3204 — O gancho devolve na hora [em-andamento]
 - refs: AC-3200
 - depende: -
 - escreve: maquina.json, pecas/claude/hooks/aviso-travas.py, pecas/claude/hooks/aviso-travas.test.py, pecas/hooks/post-checkout, pecas/hooks/post-merge, tests/gancho-devolve.test.py, tests/manifesto.test.py
