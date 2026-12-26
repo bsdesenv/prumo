@@ -41,21 +41,14 @@ def lista(dev):
         return sorted(x for x in f.read().split() if not x.startswith("!"))
 
 
-def salvar_o_novo(ana, destinos=T.TUDO):
-    """O kit.json de hoje no ambiente, como o instalar o regrava: um texto que o git do código nunca teve."""
-    ana.escrever(KITJ, kit(destinos))
-    for args in (("salvar",), ("enviar",)):
-        rc, saida = ana.amb(*args)
-        assert rc == 0, saida
-
-
 def com_kit_velho(destinos):
-    """A bancada, com o branch antigo guardando um kit.json de `destinos`, e a Ana de volta no dela."""
+    """A bancada, com o branch antigo gravando um kit.json de `destinos` por cima da versão que o ambiente salvou, e a
+    Ana de volta no dela. Na história dele, a salva vem antes da velha."""
     def montar(tmp, nome):
         mesa = T.bancada(tmp, nome)
         ana = mesa.ana
-        salvar_o_novo(ana)
         ana.git("checkout", "-q", "antigo")
+        assert ana.ler(KITJ).strip() == T.salvo(ana, KITJ), "o branch antigo não parte da versão salva"
         ana.escrever(KITJ, kit(destinos))
         ana.git("add", "-f", KITJ)
         ana.git("commit", "-qm", "o kit antigo")
@@ -70,23 +63,18 @@ def no_servidor_de(mesa):
     return {rel: T.do_servidor(mesa, rel) for rel in SALVOS}
 
 
-def inteiro(agora, antes):
-    """Nada sumiu nem voltou atrás. O settings.json pode trazer os ganchos que o instalador pôs ali: é edição dele."""
-    return all(agora[r] == antes[r] or r == T.AJUSTES and '"hooks"' in (agora[r] or "") for r in SALVOS)
-
-
 def voltar(mesa, ana, gancho, caso, antes, servidor):
     """Ao branch da pessoa: pelo gancho na hora, ou pelo receber. Nada falta na pasta nem no servidor."""
     ana.git("checkout", "-qf", "main")
     if gancho:
-        conferir(caso + ": o gancho já devolve tudo na volta", inteiro(T.foto(ana), antes),
+        conferir(caso + ": o gancho já devolve tudo na volta", T.foto(ana) == antes,
                  str([r for r in SALVOS if ana.ler(r) != antes[r]]))
     saidas = [ana.amb(comando) for comando in ("receber", "salvar", "enviar")]
     tela = "".join(s for _, s in saidas)
     conferir(caso + ": na volta, receber, salvar e enviar saem 0 e nada falta na pasta",
-             all(rc == 0 for rc, _ in saidas) and inteiro(T.foto(ana), antes),
+             all(rc == 0 for rc, _ in saidas) and T.foto(ana) == antes,
              tela + str([r for r in SALVOS if ana.ler(r) != antes[r]]))
-    conferir(caso + ": e o servidor continua com tudo", inteiro(no_servidor_de(mesa), servidor), tela)
+    conferir(caso + ": e o servidor continua com tudo", no_servidor_de(mesa) == servidor, tela)
 
 
 def diz_o_que_ficou(saida):
@@ -149,6 +137,12 @@ def caso_menos_grupos(tmp):
                          json.loads(ana.ler(KITJ))["git"] == json.loads(kit(SO_PLANOS))["git"], ana.ler(KITJ))
             if comando == "atualizar --aplicar":
                 conferir(caso + ": a tela diz a escolha que vale", T.destinos.ROTULOS["aparte"] in saida, saida)
+            if comando.startswith("instalar"):
+                # a cópia do settings.json neste branch é igual ao salvo: editar uma é editar a outra
+                posto = ana.ler(T.AJUSTES)
+                conferir(caso + ": o que o instalador pôs no settings.json ali vai ao ambiente",
+                         posto != antes[T.AJUSTES] and T.salvo(ana, T.AJUSTES) == posto.strip(), saida)
+                antes, servidor = dict(antes, **{T.AJUSTES: posto}), dict(servidor, **{T.AJUSTES: posto.strip()})
             voltar(mesa, ana, gancho, caso, antes, servidor)
 
 

@@ -210,8 +210,9 @@ def _em_outra_copia(gitdir, projeto, codigo, salvos, no_codigo, caminhos):
 def do_codigo(gitdir, projeto, salvos, caminhos):
     """Dos caminhos em que a pasta difere do salvo, os que vieram do git do código: {caminho: (motivo, rastreado)}.
     É cópia o que é igual a uma versão que ele guarda desse caminho, em qualquer branch, a não ser que a história do
-    branch de agora passe pela versão salva antes de chegar à da pasta. Não sendo cópia, a edição de um arquivo que ele
-    rastreia só entra se não foi feita em cima de outra cópia. O salvo entra nas comparações como o código o gravaria.
+    branch de agora passe pela versão salva antes de chegar à da pasta; o kit.json não tem essa exceção, porque diz o
+    que vai à parte. Não sendo cópia, a edição de um arquivo que ele rastreia só entra se não foi feita em cima de outra
+    cópia. O salvo entra nas comparações como o código o gravaria.
     Onde só o modo mudou, a versão é o modo com o conteúdo: o conteúdo é o salvo, e o que pode ser velho é o modo.
     Antes do primeiro salvar do ambiente, tudo entra."""
     if not caminhos or git(gitdir, projeto, "rev-parse", "--verify", "-q", "HEAD").returncode:
@@ -238,7 +239,8 @@ def do_codigo(gitdir, projeto, salvos, caminhos):
         versao, salva = na_pasta[caminho], None
         if caminho in salvos:
             salva = como(caminho, salvos[caminho][0].encode("ascii"), no_codigo[caminho])
-        if not (salva in ramo and versao in ramo and ramo.index(salva) < ramo.index(versao)):
+        andou = caminho != os.fsencode(S.ARQ_KIT) and salva in ramo and versao in ramo
+        if not (andou and ramo.index(salva) < ramo.index(versao)):
             fora[caminho] = (COPIA, caminho in codigo if caminho in salvos else None)
     editados = [c for c in na_pasta if c not in copias and c in codigo and c not in so_modo]
     outras = _em_outra_copia(gitdir, projeto, codigo, salvos, no_codigo, [c for c in editados if c in salvos])
