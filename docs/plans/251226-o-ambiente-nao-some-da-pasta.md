@@ -1,0 +1,332 @@
+# O arquivo do ambiente à parte não some com o git comum
+
+> 25/12/2026 · kit `prumo` · arquivo vivo · status: proposto · devs: 1 ·
+> Lema: o que sumiu da pasta volta; apagar é um pedido.
+> Linha de base: `sh testar.sh` verde no commit em que o plano for aprovado.
+
+pode sair: sim — é a 1.9.1, sozinha, e nada nela depende das versões seguintes. Vem antes da guarda, com o sim do dono em 25/12/2026, porque hoje se perde arquivo sem aviso.
+
+## Contexto
+
+Com o ambiente num repositório à parte, os planos, a spec e as regras do assistente ficam na pasta do projeto, e o git do código os ignora. O git do código troca e apaga arquivo ignorado sem perguntar, e os comandos do ambiente tomam essa falta por um pedido da pessoa.
+
+Medido na 1.9.0, em 25/12/2026, com servidores locais e um computador de mentira por pessoa ([provas/medir.py](251226-o-ambiente-nao-some-da-pasta/provas/medir.py)):
+
+| O que a Ana faz | O que acontece |
+|---|---|
+| Vai a um branch que ainda guarda a cópia antiga e volta | some da pasta tudo o que é do ambiente, inclusive o `CLAUDE.md`, as travas e o `kit.json`. O `receber` diz "nada a receber", e o `salvar` manda escolher o destino no instalador |
+| O mesmo, só com os planos na cópia antiga | **o `salvar` e o `enviar` apagam o plano no servidor**, com saída 0 e sem aviso |
+| Roda `salvar` e `enviar` dentro do branch antigo | **a versão velha entra por cima da nova no servidor**, com saída 0 e sem aviso |
+| Troca o nome de um plano, salva, e depois roda `salvar` e `enviar` no branch antigo | o plano volta ao servidor com o nome e o texto antigos, ao lado do novo |
+| Roda o `instalar` na pasta esvaziada, como a mensagem do `salvar` manda | **o `CLAUDE.md` e os planos da equipe saem do servidor, e o `kit.json` vira outro** no `salvar` e no `enviar` seguintes |
+| Limpa a pasta com `git clean -fdx` | some tudo. Se a limpeza foi só em `docs/`, os planos são apagados no servidor, sem aviso |
+| Roda `salvar` e `enviar` numa `git worktree`, onde os agentes trabalham | **todos os planos são apagados no servidor**, com saída 0 |
+| Roda `iniciar` numa `git worktree` | a pasta original perde a ligação com o ambiente dela |
+| Edita um plano, não salva, e vai ao branch antigo | a edição se perde. O git a troca sem guardar cópia |
+
+Cada apagado desses chega à pasta do Beto no `receber` seguinte dele. O que foi salvo um dia continua no histórico do ambiente, e volta por lá.
+
+A primeira situação é a de todo projeto que tinha o ambiente junto do código e o tirou: os branches antigos guardam a cópia, e cada ida e volta esvazia a pasta.
+
+## Alternativas medidas e deixadas
+
+- **Só trazer de volta o que o git do código já teve.** Era o desenho da fila. Não pega o `git clean -fdx` nem a worktree num projeto que nasceu com o ambiente à parte: ali o código nunca teve os arquivos, e a exclusão iria ao servidor.
+- **O `sparse-checkout` do git, para o código não tocar nesses caminhos.** Testado no git 2.43: protege a ida ao branch antigo, e na volta o git apaga os arquivos do mesmo jeito.
+- **Uma configuração do git que recuse a troca.** Não existe: o `--no-overwrite-ignore` é só opção de comando, e o git não tem gancho que rode antes de trocar de branch.
+- **Avisar e não trazer.** A pessoa ficaria com a pasta vazia e um comando a mais para rodar. O que o prumo pode fazer sozinho não vira instrução.
+- **Comparar a cópia do código, o salvo e a pasta com o `git merge-file`.** Foi a primeira versão da D5. O juiz provou que ela segura a segunda edição na mesma linha (`[em-andamento]` para `[concluida]`) de quem ainda não tirou a cópia do código.
+- **O gancho devolver tudo o que falta na pasta.** Também foi a primeira versão. O juiz provou que, a cada `git checkout -b`, ela traria de volta o plano que a pessoa acabou de renomear e ainda não salvou.
+- **Barrar o envio que apaga muitos arquivos.** Pede um número que ninguém sabe escolher, e um plano só já é perda.
+- **Levar os ganchos do git para fora da pasta do projeto.** Eles somem junto quando o branch antigo também os guarda. Muda o `core.hooksPath` de quem já instalou, e cabe na F2 da guarda, que protege os arquivos da própria trava.
+
+## Fora de escopo
+
+- A edição que não foi salva e que o git trocou: nenhum comando a alcança. A documentação diz como evitar.
+- O `ambiente enviar --so`, que as frentes usam: ele não olha a pasta.
+- Trazer do histórico por comando próprio: a receita de dois comandos do git entra na documentação, com teste.
+- Mudar a trava para vigiar `git checkout`.
+
+## Decisões
+
+- **D1. O arquivo salvo que não está na pasta volta.** O `salvar`, o `receber` e o `iniciar` começam por aí, antes de ler o `kit.json`, que também pode ter sumido. Nada é escrito por cima do que existe. A tela diz quantos voltaram, quais, e o comando para apagar de vez. Com uma junção por terminar, os arquivos marcados dela não voltam: apagar um deles continua sendo um jeito de resolvê-la.
+- **D2. Apagar é um pedido: `ambiente salvar --apagar <arquivo ou pasta>`.** Tira da pasta e do ambiente num salvar só. Recusa, sem mexer em nada, o que não está no ambiente e o que tem mudança por salvar: salvar antes deixa a cópia no histórico.
+- **D3. Trocar o nome não é apagar.** O arquivo que falta e tem o mesmo conteúdo num arquivo novo mudou de nome: o antigo sai com um `salvar` comum. Arquivo vazio não conta como troca de nome.
+- **D4. O que o próprio prumo apaga não volta.** A `atualizar`, quando tira uma peça, e o `frentes.sh prompts`, quando tira o prompt de uma frente que não existe mais, dizem isso ao ambiente. Aqui vale só o que está no ambiente, mesmo editado: a peça tirada já foi para o backup. As mensagens do kit que mandam apagar um arquivo do ambiente passam a dizer o `--apagar`.
+- **D5. O que veio do git do código fica de fora.** Vale para o arquivo em que a pasta difere do salvo, e para o que o ambiente não tem. São duas perguntas, nesta ordem:
+  1. **É cópia do código?** É, quando o conteúdo da pasta é igual a uma versão que o git do código guarda desse mesmo caminho, em qualquer branch, esteja ele rastreado ou não. Fica de fora. A exceção é o branch que foi além: na história do branch de agora, a versão salva aparece antes da que está na pasta. É o caso de quem commita o plano no código e só depois salva, e esse entra.
+  2. **É edição num arquivo que o código ainda rastreia?** Entra, quantas vezes for editado, se a cópia do código é a mesma de quando a pasta estava igual ao salvo. O ambiente anota essa cópia (o blob do índice do código) ao fim de cada `iniciar`, `salvar` e `receber`. Com outra cópia, ou sem anotação, a edição foi feita em cima de outra versão, e fica de fora. O que o ambiente não tem também fica.
+  Todo o resto é salvo como sempre. O que falta na pasta, e o código rastreia, não volta nem é gravado como apagado; o que mudou de nome (D3) sai.
+  Entrar no ambiente não passa por aqui: o primeiro `iniciar` salva tudo, e o grupo de arquivos que passa a ir à parte é posto no índice do ambiente na hora em que a escolha muda. Terminar uma junção também não passa: o que a pessoa resolveu entra como está na pasta. Só não vale dentro do branch antigo: se o arquivo marcado está igual à cópia que o código rastreia ali, o `salvar` recusa terminar a junção e manda voltar ao branch da pessoa.
+  A pessoa decide por último: `ambiente salvar --da-pasta <arquivo ou pasta>` diz que a versão certa é a da pasta.
+- **D6. O ambiente obedece a uma pasta só.** Numa worktree ou numa cópia feita com `cp -R`, o `salvar`, o `receber`, o `enviar` e o `iniciar` da worktree recusam, dizem qual é a pasta e como se faz uma segunda cópia (`git clone` e `ambiente clonar`). O `estado`, o `enviar --so` e o `receber --so-busca` seguem. A pasta que mudou de lugar segue como hoje.
+- **D7. Um gancho devolve na hora, e só o que o git tirou.** O `post-checkout` e o `post-merge` do kit, no git do código, trazem de volta os arquivos que o commit de antes rastreava e o de agora não, no mesmo comando que os tirou. Só com git e `sh`, sem rede e sem Python; nunca escrevem por cima nem fazem o comando da pessoa falhar. Valem para quem ligou a trava do git; os outros têm a D1.
+- **D8. O que sai do servidor aparece primeiro.** O `enviar` abre com a lista do que vai ser apagado lá, inteira, com a pasta no lugar dos arquivos quando ela sai toda. O `receber` diz o que o outro apagou.
+- **D9. O `instalar` e o `atualizar --aplicar` devolvem antes de escrever.** Num projeto ligado a um ambiente, o que falta na pasta volta antes de qualquer pergunta ou arquivo novo. O `atualizar` sem `--aplicar` e o `instalar --simular`, que prometem não mudar nada, dizem o que falta e mandam rodar o `receber`. Na worktree, os dois recusam antes de escrever, como na D6.
+
+## Histórias
+
+### US-3200 — O que o git tirou da pasta volta sozinho
+
+Como quem troca de branch várias vezes por dia, quero os planos e as regras no lugar, para o assistente não ficar sem eles.
+
+#### AC-3200 — A ida a um branch antigo e a volta
+
+- **Dado** o ambiente todo à parte, a trava do git ligada, e um branch do código que ainda guarda a cópia antiga
+- **Quando** a Ana roda `git checkout` para ele e depois para o branch dela
+- **Então** ao fim do segundo comando os arquivos estão na pasta, com o conteúdo salvo e a permissão de execução
+- **E** uma linha diz quantos voltaram
+- **E** vale o mesmo no `git switch` e no `git pull` que tira a cópia do código
+- **E** o plano que a Ana renomeou e ainda não salvou não volta com o nome antigo num `git checkout -b`
+- **E** num projeto sem ambiente à parte, ou numa worktree, os dois ganchos não escrevem, não imprimem e saem 0
+
+#### AC-3201 — Sem o gancho, o receber e o salvar trazem de volta
+
+- **Dado** a pasta esvaziada por `git clean -fdx`, por `git reset --hard` ou por uma troca de branch sem a trava ligada, com o `kit.json` também fora
+- **Quando** a Ana roda `receber` ou `salvar`
+- **Então** tudo volta, o comando sai 0, nada é gravado como apagado, e a tela diz quantos voltaram e como apagar de vez
+- **E** o arquivo que ela editou e não salvou fica como está
+- **E** onde há outra coisa no caminho (uma pasta com o nome do arquivo, um link para fora), nada é escrito ali: a tela diz qual, e os outros voltam
+
+#### AC-3202 — O estado diz o que sumiu
+
+- **Dado** arquivos salvos que não estão na pasta
+- **Quando** a Ana roda `estado`
+- **Então** ele diz quantos faltam, sem contá-los como mudança por salvar, e o próximo passo é o `receber`
+
+### US-3201 — Apagar é um pedido
+
+Como quem organiza os planos, quero apagar um arquivo de vez com um comando, para a falta por acidente nunca virar exclusão.
+
+#### AC-3203 — Apagar de vez
+
+- **Dado** um arquivo salvo, na pasta ou já fora dela
+- **Quando** a Ana roda `ambiente salvar --apagar docs/plans/x.md`
+- **Então** ele sai da pasta e do ambiente num commit só, e o `enviar` o tira do servidor
+- **E** uma pasta vale por tudo o que há nela
+- **E** o caminho que não está no ambiente, ou que tem mudança por salvar, recusa com saída 1 e nada muda
+- **E** com uma junção por terminar, apagar o arquivo marcado e rodar `salvar` a fecha sem ele, como hoje
+
+#### AC-3204 — Trocar o nome continua sendo um salvar
+
+- **Dado** um arquivo salvo que mudou de nome ou de pasta, com o mesmo conteúdo
+- **Quando** a Ana roda `salvar`
+- **Então** o nome antigo sai, o novo entra, e nada volta
+
+#### AC-3205 — A peça que a atualização tirou não volta
+
+- **Dado** um projeto com o ambiente à parte e uma peça que a versão nova do kit não tem mais
+- **Quando** a Ana roda `atualizar --aplicar` e depois `ambiente salvar`
+- **Então** a peça continua fora, e o commit do ambiente registra a saída dela
+
+### US-3202 — A versão velha do código não entra no ambiente
+
+Como quem trabalha com duas pessoas no mesmo plano, quero que o branch antigo de um não desfaça o trabalho do outro.
+
+#### AC-3206 — Salvar dentro do branch antigo
+
+- **Dado** um branch do código que guarda a cópia antiga, e o ambiente com versão mais nova
+- **Quando** a Ana roda `salvar` e `enviar` nele, tendo mexido ou não na cópia
+- **Então** o servidor continua com a versão nova, o `salvar` diz quais arquivos ficaram de fora e por quê, e o `enviar` não os conta como mudança por salvar
+- **E** o plano que mudou de nome no ambiente não volta com o nome antigo
+- **E** se ela tira a cópia do git do código dentro desse branch, a versão velha continua de fora
+- **E** o arquivo que esse branch não guarda é salvo como sempre
+
+#### AC-3207 — Receber dentro do branch antigo
+
+- **Dado** o mesmo branch, e uma mudança do Beto num desses arquivos
+- **Quando** a Ana roda `receber`
+- **Então** nada muda na pasta, a saída é 3, e a mensagem diz que o branch guarda uma cópia do código e o que fazer: voltar ao branch dela, ou o `salvar --da-pasta` se a versão certa é a da pasta
+- **E** se a versão velha ficou na pasta depois que o código deixou de guardá-la, a mensagem manda apagar o arquivo e rodar o `receber`
+
+#### AC-3208 — Quem ainda não tirou a cópia do código continua salvando
+
+- **Dado** um projeto que acabou de escolher o ambiente à parte, com a cópia ainda no git do código
+- **Quando** a Ana edita a mesma linha e salva três vezes seguidas
+- **Então** as três vão ao ambiente
+- **E** o grupo de arquivos que passa a ir à parte pelo `atualizar --escolhas` entra no `salvar` seguinte, com a cópia ainda no código
+- **E** o plano que ela commitou no código antes de salvar também entra; se o ambiente já tinha uma versão que o código não tem, ele fica de fora com o motivo na tela, e o `salvar --da-pasta` o leva
+
+### US-3203 — O ambiente obedece a uma pasta só
+
+Como quem usa agentes em pastas separadas, quero que um deles não apague os planos de todos.
+
+#### AC-3209 — Na worktree e na cópia, o ambiente recusa
+
+- **Dado** uma `git worktree` do projeto, ou uma cópia dele com `cp -R`
+- **Quando** alguém roda ali `salvar`, `receber` ou `enviar`, ou `iniciar` na worktree
+- **Então** a saída é 1, nada muda no ambiente, na pasta nem na ligação da pasta original, e a mensagem diz qual é a pasta do ambiente e como se faz uma segunda cópia
+- **E** o `estado` diz a mesma coisa num alerta, e o `enviar --so` e o `receber --so-busca` seguem funcionando
+
+### US-3206 — Instalar e atualizar não passam por cima da equipe
+
+Como quem reinstala para consertar uma pasta vazia, quero que o prumo devolva o que é da equipe, e não que comece do zero.
+
+#### AC-3212 — O instalar e o atualizar numa pasta esvaziada
+
+- **Dado** um projeto ligado ao ambiente da equipe, com a pasta esvaziada pela troca de branch, e o `kit.json` também fora
+- **Quando** a Ana roda `instalar` ou `atualizar --aplicar`, e depois `salvar` e `enviar`
+- **Então** o que faltava volta antes da primeira pergunta, e no servidor o `CLAUDE.md`, os planos e o `kit.json` continuam os da equipe
+- **E** o `atualizar` sem `--aplicar` não escreve nada e manda rodar o `receber`
+
+#### AC-3213 — O que o próprio prumo apaga não volta
+
+- **Dado** um plano no ambiente à parte que perdeu uma frente
+- **Quando** a Ana roda `frentes.sh prompts` e depois `salvar`
+- **Então** o prompt da frente que saiu continua fora, e o `prompts --conferir` passa
+
+### US-3204 — Quem envia e quem recebe veem o que sai
+
+#### AC-3210 — O que sai do servidor aparece primeiro
+
+- **Dado** um salvar que apagou arquivos
+- **Quando** a Ana roda `enviar`, e o Beto, `receber`
+- **Então** a saída do `enviar` começa pela lista do que sai do servidor, inteira, e só depois vem o resto
+- **E** a saída do `receber` do Beto diz o que foi apagado por quem enviou
+
+### US-3205 — Quem já perdeu acha o caminho de volta
+
+#### AC-3211 — A receita da documentação funciona
+
+- **Dado** um plano apagado no servidor por uma versão anterior
+- **Quando** a Ana segue a receita de "Problemas conhecidos"
+- **Então** o arquivo volta à pasta e, com `salvar` e `enviar`, ao servidor
+- **E** o texto diz como não perder a edição por salvar: `salvar` antes de trocar de branch
+
+## Suposições
+
+- Apagar arquivo do ambiente é raro: plano se arquiva pelo status, e não se apaga. O passo a mais do `--apagar` custa pouco perto da perda que evita.
+- Quem usa a 1.9.0 ao lado de quem usa a 1.9.1 ainda pode mandar uma exclusão ao servidor. O `receber` da 1.9.1 mostra, e a receita traz de volta.
+
+## Limites declarados
+
+- A edição por salvar que o git troca ao ir a um branch antigo se perde. `salvar` antes, ou `git checkout --no-overwrite-ignore`, evita.
+- No branch antigo, a pasta fica com as regras e os planos antigos: são arquivos do código naquele branch, e o prumo não mexe neles.
+- Se o branch antigo também guarda estes dois ganchos, eles somem com o resto, e quem devolve é o `receber` ou o `salvar`.
+- Entre a pasta esvaziada e a volta dos arquivos, as travas não estão lá.
+- Com a cópia ainda no código, um `git reset --hard` seguido de uma edição, sem nenhum comando do ambiente no meio, leva a versão antiga editada. O `estado` avisa enquanto a cópia estiver lá.
+- Dentro do branch antigo, editar a cópia velha e depois tirá-la do git do código leva a edição feita sobre a versão velha. O `salvar` lista o que vai, e a versão anterior está no histórico do ambiente.
+- O arquivo que volta a ser, inteiro, igual a uma versão que o código guarda pede o `--da-pasta`: pela pasta, não dá para saber se foi a pessoa ou o git que o deixou assim. Pede também, uma vez, quem ainda tem a cópia no código, salva no ambiente, edita, commita no código e só depois salva.
+- A cópia de um branch que já foi apagado só é reconhecida enquanto o git do código se lembra dela (o reflog).
+- Depois de um `git stash -a`, trazer os arquivos de volta faz o `git stash pop` recusar os que já existem.
+- Arquivo que mudou de nome e de conteúdo ao mesmo tempo volta com o nome antigo; a tela diz o `--apagar`.
+
+## Perguntas em aberto
+
+- Nenhuma.
+
+## Grafo de execução
+
+```plano
+limite: 2
+devs: 1
+justificativa: o gancho (T-3204) não divide arquivo com a primeira e corre ao lado dela; as outras escrevem no salvar e no receber, e vão em fila
+
+### T-3200 — O que sumiu da pasta volta, e apagar é um pedido [pendente]
+- refs: AC-3201, AC-3202, AC-3203, AC-3204
+- depende: -
+- escreve: ambiente.py, instalador/ambiente/clonar.py, instalador/ambiente/local.py, instalador/ambiente/pasta.py, instalador/ambiente/troca.py, tests/ambiente-chegada.test.py, tests/ambiente-comando.test.py, tests/ambiente-dois-devs.test.py, tests/ambiente-juncao-perdas.test.py, tests/ambiente-local.test.py, tests/ambiente-ponte.test.py, tests/ambiente-some-da-pasta.test.py, tests/ambiente-uma-vez.test.py
+- possui: -
+- le: -
+- contexto: D1, D2 e D3. Nasce o `instalador/ambiente/pasta.py`, dono de "o que a pasta tem de diferente do que está salvo": `olhar(gitdir, projeto)` devolve novos, mudados, sumidos, renomeados e pastas com git próprio, e substitui o `_arquivos` do local.py (chamado também em clonar.py:420) e o `_sem_salvar` do troca.py, que saem. `repor(gitdir, projeto)` devolve à pasta os sumidos com `git checkout-index -z --stdin`, sem `-f`, e o caminho bloqueado não impede os outros; volta com a lista do que voltou e a do que não deu, e pula os marcados de uma junção pendente. `apagar(gitdir, projeto, caminhos)` tira do índice e da pasta. O `--apagar` recusa com uma junção por terminar, e o commit dele leva só os caminhos pedidos (`_commit(..., *so)`, local.py:185). Quando a junção termina, o marcado que falta é gravado como apagado. Os sumidos contam no `_barrado_por_sujo`, para o `enviar`, que não repõe, não juntar com a pasta vazia; no `estado` aparecem à parte, e não contam como mudança por salvar nem no `_aviso`. Renomeado: o blob do sumido é igual ao `git hash-object` de um novo, e não é o do arquivo vazio. O `salvar`, o `iniciar` de quem já tem ambiente e o `_receber` chamam `repor` antes de ler o kit.json. Os testes que hoje apagam com `os.remove` e salvam (o `Dev.apagar` do ambiente-dois-devs, e os que o usam) passam ao `salvar --apagar`. Os cenários s2, s4, s6 e s7 do provas/medir.py viram os primeiros casos do teste novo
+- prova: ANTES, no provas/medir.py com a 1.9.0, o s2 termina com o plano fora da pasta, e o s4 e o s7, fora do servidor; DEPOIS, o plano está nos dois lugares. Reprovam a versão que grava a falta, a que escreve por cima da edição por salvar e a que para no primeiro caminho bloqueado
+- verifica: ! grep -rqE '_arquivos\(gitdir|def _sem_salvar' instalador/ambiente && grep -qF 'o caminho bloqueado não impede os outros de voltar' tests/ambiente-some-da-pasta.test.py && grep -qF 'a edição por salvar fica como está' tests/ambiente-some-da-pasta.test.py && grep -qF 'apagar de vez num commit só' tests/ambiente-some-da-pasta.test.py && sh testar.sh tests/ambiente-some-da-pasta.test.py tests/ambiente-local.test.py tests/ambiente-clonar.test.py tests/ambiente-troca.test.py tests/ambiente-dois-devs.test.py tests/ambiente-chegada.test.py tests/ambiente-juncao.test.py tests/ambiente-juncao-perdas.test.py tests/ambiente-uma-vez.test.py tests/ambiente-ponte.test.py tests/ambiente-comando.test.py tests/ambiente-assistente.test.py tests/instalar-equipe.test.py tests/arquitetura.test.py
+- executor: pleno
+- decidir: pergunta: conferir os caminhos bloqueados antes, pelo disco | tentar um a um e ler a recusa do git, para o `repor` não parar no primeiro
+
+### T-3201 — O que veio do git do código fica de fora [pendente]
+- refs: AC-3206, AC-3207, AC-3208
+- depende: T-3200
+- escreve: ambiente.py, instalador/ambiente/contrato.py, instalador/ambiente/local.py, instalador/ambiente/pasta.py, instalador/ambiente/sobreposto.py, instalador/ambiente/troca.py, instalador/tela/escolhas.py, tests/ambiente-some-da-pasta.test.py
+- possui: -
+- le: -
+- contexto: D5. A conta é uma função do pasta.py que recebe os caminhos em que a pasta difere do salvo e devolve os que ficam de fora, cada um com o motivo; no `olhar`, o grupo se chama `do_codigo`. As versões que o código guarda são as do índice dele (`git ls-files -s -z -- <caminhos>`) e as do `git log --all --reflog HEAD --full-history -m --raw -z --no-abbrev --no-renames --format= -- <caminhos>`, com o blob velho e o novo de cada linha. A exceção lê a mesma saída só a partir do HEAD, e vale quando a primeira aparição da versão salva é anterior à primeira da que está na pasta. O blob da pasta sai do `git hash-object --path` do código; no link, do texto do `readlink`, porque o `hash-object` o segue. No arquivo não rastreado, o `log` só roda quando o `cat-file --batch-check` do código conhece o blob (com GIT_NO_LAZY_FETCH=1): no dia a dia, nada muda no tempo do `salvar`. A anotação é o arquivo `prumo/no-codigo` do git-dir (o nome vai ao contrato.py), com `<blob><TAB><caminho>` terminado em NUL, refeita no fim do `iniciar`, do `regravar`, do `salvar` e do `receber`, com qualquer saída (num `finally`): pasta igual ao salvo, o blob de agora; diferente, a linha que tinha; não rastreado pelo código, sem linha. O `regravar` do sobreposto.py lê o `prumo.projeto` do git-dir, sem mudar a assinatura; sem essa chave (o clonar.py o chama antes de gravá-la), ou com a pasta dela ausente, não anota nem falha. O `repor` pula o sumido que o código rastreia. Quem põe no índice do ambiente os arquivos do grupo que entra é o `criar` do sobreposto.py e o `regravar_ambiente` do escolhas.py, só quando o `prumo/caminhos` já existia e ganhou linha; no `regravar` não, porque o clonar.py:419 o chama e quebraria. Por isso o `estado` e o `por_enviar` contam o índice diferente do HEAD como por salvar. No `_concluir` do local.py, os marcados entram como estão na pasta, sem a conta: de fora, as marcas de conflito iriam ao commit. O marcado que o código rastreia neste branch, e que está igual à cópia do índice dele, não fecha a junção: o `salvar` recusa, a não ser com o `--da-pasta`, e manda voltar ao branch. O `salvar --da-pasta` usa a leitura de caminhos do `--apagar`, salva o que está na pasta e anota o blob de agora. O `salvar`, o `estado` e o aviso do `enviar` não contam o `do_codigo` como mudança por salvar e o mostram com o motivo; o `_barrado_por_sujo` ganha a mensagem própria; o `estado` não grava a anotação. A mensagem tem uma resposta por caso: o código ainda guarda o arquivo neste branch (num branch antigo está certo assim, e os do ambiente voltam quando você sair dele); o código não o guarda mais (apague o arquivo e rode o `receber`); a versão certa é a da pasta (o `--da-pasta`, pronto para copiar)
+- prova: ANTES, o s3 do provas/medir.py deixa a versão velha no servidor; DEPOIS, a nova. Reprovam a versão que segura todo arquivo rastreado (as três edições na mesma linha), a que só segura a cópia pura (a cópia antiga editada), a que só olha o índice do código (a cópia tirada dentro do branch antigo) e a que esquece o que mudou de nome
+- verifica: grep -qF 'a cópia antiga editada também fica de fora' tests/ambiente-some-da-pasta.test.py && grep -qF 'três edições da mesma linha, com a cópia ainda no código, vão as três' tests/ambiente-some-da-pasta.test.py && grep -qF 'o plano que mudou de nome não volta com o nome antigo' tests/ambiente-some-da-pasta.test.py && grep -qF 'o grupo que passa a ir à parte entra com a cópia ainda no código' tests/ambiente-some-da-pasta.test.py && grep -qF 'a junção resolvida com um texto que o código já teve entra inteira' tests/ambiente-some-da-pasta.test.py && grep -qF 'tirar a cópia no branch antigo não leva a versão velha' tests/ambiente-some-da-pasta.test.py && grep -qF 'o salvar --da-pasta leva o que ficou de fora' tests/ambiente-some-da-pasta.test.py && grep -qF 'o plano commitado no código antes de salvar entra' tests/ambiente-some-da-pasta.test.py && grep -qF 'o arquivo novo igual a outro do código entra' tests/ambiente-some-da-pasta.test.py && grep -qF 'a junção pendente não se fecha dentro do branch antigo' tests/ambiente-some-da-pasta.test.py && grep -qF 'o que falta e o código rastreia não volta nem sai' tests/ambiente-some-da-pasta.test.py && sh testar.sh tests/ambiente-some-da-pasta.test.py tests/ambiente-clonar.test.py tests/ambiente-juncao.test.py tests/ambiente-local.test.py tests/ambiente-troca.test.py tests/ambiente-dois-devs.test.py tests/ambiente-sobreposto.test.py tests/ambiente-contrato.test.py tests/instalar-equipe.test.py tests/atualizar-ambiente.test.py
+- executor: pleno
+- decidir: pergunta: dar os caminhos ao `git log` pelo `--stdin` | em blocos, para que muitos arquivos de uma vez não estourem a linha de comando
+
+### T-3202 — O ambiente obedece a uma pasta só [pendente]
+- refs: AC-3209
+- depende: T-3201
+- escreve: instalador/ambiente/local.py, instalador/ambiente/sobreposto.py, instalador/ambiente/troca.py, tests/ambiente-some-da-pasta.test.py, tests/ambiente-sobreposto.test.py
+- possui: -
+- le: -
+- contexto: D6. O `_outro_dono` do sobreposto.py já responde se o ambiente é de outra pasta que ainda existe e aponta para ele: vira público e ganha o caso da worktree, em que as duas pastas leem o mesmo `.git/config`. A recusa vem antes de tudo o que escreve (o `repor`, o `J.pendente`, o `_completar_lista` e o `S.criar`), e vale também no `receber --desistir`. É uma só, em sobreposto.py, chamada pelo `salvar`, pelo `iniciar` (só na worktree: a cópia com `cp -R` segue criando o ambiente dela, como hoje) e, no troca.py, pelo receber e pelo enviar inteiros. O `estado` mostra o alerta no lugar do que manda rodar `iniciar`, que hoje serve à pasta que mudou de lugar e continua para ela
+- prova: ANTES, no s9 do provas/medir.py, `salvar` e `enviar` saem 0 e o servidor fica sem nenhum plano, e o `iniciar` troca a ligação da pasta original; DEPOIS, saem 1 e nada muda. Reprova a versão que também recusa a pasta que só mudou de lugar
+- verifica: grep -qF 'a pasta que mudou de lugar continua salvando' tests/ambiente-some-da-pasta.test.py && grep -qF 'na worktree o salvar recusa e nada muda' tests/ambiente-some-da-pasta.test.py && sh testar.sh tests/ambiente-some-da-pasta.test.py tests/ambiente-sobreposto.test.py tests/ambiente-local.test.py tests/ambiente-enviar-so.test.py tests/ambiente-aparte-inteiro.test.py
+- executor: mecanico
+- decidir: -
+
+### T-3203 — O instalar e o atualizar devolvem antes de escrever [pendente]
+- refs: AC-3205, AC-3212
+- depende: T-3202
+- motivo_depende: os dois comandos chamam o repor e a recusa da worktree, que a T-3202 fecha
+- escreve: atualizar.py, instalador/tela/escolhas.py, instalar.py, tests/atualizar-ambiente.test.py, tests/instalar-equipe.test.py
+- possui: -
+- le: -
+- contexto: D4 e D9. Nos dois comandos, a primeira coisa depois de achar o projeto é: com o ambiente ligado, a recusa da T-3202 na worktree e, fora dela, o `repor` do pasta.py, antes de ler o kit.json e da primeira pergunta; no `atualizar` sem `--aplicar` e no `instalar --simular` (instalar.py:740), só a mensagem. No atualizar.py, os itens que saíram com o estado `retirada` ou `apagada` vão ao `regravar_ambiente` (instalador/tela/escolhas.py:209), que passa ao `apagar` do pasta.py só os que estão no índice do ambiente, mesmo editados; sem ambiente ligado, nada muda
+- prova: ANTES, `instalar --ambiente aparte --runtimes claude --recomendado` na pasta esvaziada, com `salvar` e `enviar`, tira o CLAUDE.md e o plano do servidor; DEPOIS, eles e o kit.json são os da equipe. Reprovam a versão que só devolve no fim e a que recusa a lista inteira por causa de uma peça que é do código
+- verifica: grep -qF 'instalar na pasta esvaziada mantém o ambiente da equipe no servidor' tests/instalar-equipe.test.py && grep -qF 'a peça aposentada continua fora depois do salvar' tests/atualizar-ambiente.test.py && grep -qF 'o atualizar sem aplicar só avisa' tests/atualizar-ambiente.test.py && sh testar.sh tests/instalar-equipe.test.py tests/atualizar-ambiente.test.py tests/atualizar.test.py tests/instalacao.test.sh
+- executor: mecanico
+- decidir: -
+
+### T-3204 — O gancho devolve na hora [pendente]
+- refs: AC-3200
+- depende: -
+- escreve: maquina.json, pecas/claude/hooks/aviso-travas.py, pecas/claude/hooks/aviso-travas.test.py, pecas/hooks/post-checkout, pecas/hooks/post-merge, tests/gancho-devolve.test.py, tests/manifesto.test.py
+- possui: -
+- le: -
+- contexto: D7. O `post-checkout` lê `git config --local --get prumo.ambiente`; sai 0 sem ambiente, sem o HEAD dele, com o terceiro argumento 0 (troca de arquivo, e não de branch) ou quando o `prumo.projeto` do ambiente não é a raiz desta pasta. Limpa GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE e GIT_PREFIX, e manda `git diff --name-only --no-renames --diff-filter=D -z "$1" "$2" 2>/dev/null` para `git --git-dir --work-tree checkout-index -q -z --stdin`, que não escreve por cima nem cria o que o ambiente não tem. Se ele para no meio (a pasta `docs` virou um link), a devolução fica parcial, e o `receber` completa. A contagem é a diferença do `ls-files -d` antes e depois; a linha sai no stderr, e a saída é sempre 0. O `post-merge` chama o mesmo código com `ORIG_HEAD HEAD 1`. As duas peças entram no maquina.json como o `post-rewrite` (:503), e no `GANCHOS` do aviso-travas.py (:29). A bancada do experimento está em provas/repor.sh, com a versão antiga do gancho
+- prova: ANTES, a volta ao branch deixa a pasta sem os arquivos; DEPOIS, eles estão lá quando o comando termina. Reprovam a versão que escreve na worktree, a que traz o plano renomeado e a que falha num clone raso ou no meio de um rebase
+- verifica: sh -n pecas/hooks/post-checkout && sh -n pecas/hooks/post-merge && grep -qF 'o plano renomeado e por salvar não volta num checkout -b' tests/gancho-devolve.test.py && sh testar.sh tests/gancho-devolve.test.py tests/manifesto.test.py pecas/claude/hooks/aviso-travas.test.py pecas/hooks/mapa.test.sh tests/empacotamento.test.sh
+- executor: mecanico
+- decidir: -
+
+### T-3205 — O que sai do servidor aparece primeiro, e o prumo apaga pelo caminho certo [pendente]
+- refs: AC-3210, AC-3213
+- depende: T-3202
+- escreve: instalador/ambiente/sobreposto.py, instalador/ambiente/troca.py, instalador/pendencias.py, pecas/scripts/frentes/comum.sh, pecas/scripts/frentes/prompts.sh, tests/ambiente-some-da-pasta.test.py, tests/frentes-aparte-ataques.test.py, tests/frentes-aparte.test.py
+- possui: -
+- le: -
+- contexto: D4 e D8. No `_aviso` do troca.py, a lista do que sai vem do `diff --name-only --no-renames --diff-filter=D` entre o que o servidor tem e o que vai, resumida pelo `G.resumir`, sem corte e antes de tudo; no receber, a mesma conta entre o que estava aqui e o que chegou. No prompts.sh (:536-541), com o plano à parte, o prompt órfão sai por `ambiente salvar --apagar`; o que não está no ambiente sai pelo `rm` de hoje, e o que tem mudança por salvar é salvo antes do `--apagar`, que o recusaria. A versão mínima do prumo no comum.sh (`_c_min`, :98) passa a 1.9.1, e o frentes-aparte-ataques.test.py (:445) a acompanha. As mensagens que mandam apagar um arquivo (o `aviso_de_link`, sobreposto.py:167, e a "sobra", pendencias.py:222-228) acrescentam o comando só quando o arquivo está no índice do ambiente. O trecho "apague o arquivo" fica, porque a dica da tela (instalador/tela/instalacao.py:273) o procura
+- prova: ANTES, o `enviar` mostra o apagado como um arquivo qualquer; DEPOIS, a primeira linha diz o que sai. ANTES, com a T-3200 e sem esta, o prompt órfão volta no `salvar` e o `prompts --conferir` reprova em laço; DEPOIS, passa
+- verifica: grep -qF 'o prompt da frente que saiu continua fora depois do salvar' tests/frentes-aparte.test.py && grep -qF 'o enviar abre com o que sai do servidor' tests/ambiente-some-da-pasta.test.py && grep -qF 'o receber diz o que o outro apagou' tests/ambiente-some-da-pasta.test.py && sh testar.sh tests/ambiente-some-da-pasta.test.py tests/ambiente-troca.test.py tests/ambiente-sobreposto.test.py tests/instalar-pendencias.test.py tests/frentes-aparte.test.py tests/frentes-aparte-ataques.test.py
+- executor: mecanico
+- decidir: -
+
+### T-3206 — A documentação, a skill e a receita [pendente]
+- refs: AC-3211
+- depende: T-3203, T-3204, T-3205
+- motivo_depende: a documentação descreve o instalar e o atualizar da T-3203 e os dois ganchos da T-3204
+- escreve: CHANGELOG.md, PROBLEMAS.md, docs/DOCUMENTACAO.md, docs/plans/README.md, instalador/problemas.py, pecas/spec/SKILL.md, tests/ambiente-some-da-pasta.test.py, tests/doc-ambiente.test.py
+- possui: -
+- le: -
+- contexto: Na DOCUMENTACAO.md, a tabela dos comandos do ambiente (:481) ganha o `salvar --apagar` e o `salvar --da-pasta`, a linha do `git clean -x` (:538) passa a dizer que os arquivos voltam, e a dos hooks do git (:168 e :2642) ganha os dois novos. Na skill, uma linha onde ela fala do ambiente à parte: apagar é `ambiente salvar --apagar`; o que a tela diz que ficou de fora só entra com `--da-pasta`, e quem decide é a pessoa. Em problemas.py, o caso novo `sumiu`: "Os planos ou as regras sumiram da pasta, ou voltaram a uma versão antiga", com o `ambiente receber`, a receita do histórico (`git --git-dir="$(git config prumo.ambiente)" log --diff-filter=D --name-only -- <pasta>` e o `checkout <commit>^ -- <arquivo>`) e o cuidado com a edição por salvar. O teste roda a receita como ela está escrita, lida do problemas.py. No índice dos planos saem os dois itens que este plano fecha: o do git comum e o da cópia com `cp -R`
+- prova: a receita, lida do próprio texto e rodada num projeto que perdeu o plano pela 1.9.0, o traz de volta à pasta e ao servidor. Reprova a receita com um comando trocado
+- verifica: grep -qF 'a receita do problemas.py, como está escrita, traz o plano de volta' tests/ambiente-some-da-pasta.test.py && grep -qF 'salvar --apagar' pecas/spec/SKILL.md && sh testar.sh tests/ambiente-some-da-pasta.test.py tests/doc-ambiente.test.py tests/problemas.test.py tests/doc-hooks.test.py
+- executor: mecanico
+- decidir: -
+```
+
+## Rollback
+
+A 1.9.0 lê o mesmo ambiente: nenhum formato muda. Voltar a versão traz de volta os defeitos, e os dois ganchos novos continuam inofensivos. Quem quiser tirá-los apaga os dois arquivos de `spec/_fontes/hooks/`.
+
+## Fecho
+
+- `sh testar.sh` inteiro verde, e o CI verde nas três máquinas: o git do macOS e o do Ubuntu 22.04 são mais antigos ou mais novos que o daqui.
+- 2 juízes de trava e segurança no diff, com casos rodados: tentar perder um arquivo e tentar escrever fora da pasta.
+- O pacote montado do último commit, pela porta do `npx`, num projeto da 1.9.0 com o ambiente à parte e um branch antigo: a ida e a volta, o `git clean -fdx` e a worktree.
+- O `instalar` com o assistente numa pasta esvaziada, pela mesma porta: a equipe não perde nada no servidor.
+
+## Comunicados
+
+## Execução
+
+## Conferência
+
+- 1ª rodada, em 25/12/2026, 1 juiz de `direção`, com casos rodados: não fecha. 3 BLOQUEIA e 4 CORRIGE, todos aceitos. BLOQUEIA: a conta da D5 segurava a segunda edição na mesma linha (virou a anotação da cópia do código); o plano renomeado voltava pelo branch antigo (entrou na D5 e no AC-3206); o `instalar` na pasta esvaziada tirava do servidor o ambiente da equipe, e o plano o deixava como dúvida (viraram a D9, o AC-3212 e a T-3203). CORRIGE: o clonar.py usa a função que sai; o próprio kit apaga arquivo do ambiente em mais lugares (D4, AC-3213); o gancho trazia o plano renomeado e por salvar (D7); a lista da atualização mistura peça do código com peça do ambiente (D4). Aceita também a nota do arquivo vazio (D3). O juiz conferiu a D1 contra o desenho da fila e a D6 contra os fluxos do kit, sem achar quebra.
+- 2ª rodada, em 25/12/2026, o mesmo juiz, com um protótipo da D5 e do gancho rodado em repositórios descartáveis: os 7 achados resolvidos, e não fecha. 1 BLOQUEIA: tirar a cópia no branch antigo levava a versão velha ao servidor (a marca, no AC-3206). 3 CORRIGE: quem commita o plano no código ficava preso (o `--da-pasta`); a anotação sem a linha do arquivo não dizia o que fazer (o item 4 da D5); a entrada no ambiente não tinha conta (o item 1). A ordem de quatro itens da D5 é a simplificação que ele propôs. Aceitas também as notas do commit nulo no gancho e do prompt órfão com mudança.
+- 3ª rodada, em 25/12/2026, 2 juízes. O de trava, rodando a regra das marcas, achou mais 1 BLOQUEIA e 3 CORRIGE, todos por marca que ficava velha; o de coerência e execução, sem ver o outro, chegou a dois deles e trouxe mais 6 CORRIGE sobre o que o executor teria de adivinhar (a ordem da recusa, o `--apagar` com junção pendente, os testes e as mensagens fora do `escreve`, o `--simular`, os `verifica` que passavam sem o critério), todos aceitos. As marcas saíram: a cópia do código passou a ser reconhecida pelo conteúdo, na história do próprio git, sem estado guardado na máquina.
+- 4ª rodada, em 25/12/2026, o juiz de trava, tentando derrubar a regra nova com um protótipo rodado em todos os casos das rodadas anteriores e em mais seis: a regra se sustenta, com cinco ajustes, todos aceitos (procurar em todos os branches; o que é "antes" na história; a junção terminada não passa pela conta; onde o grupo que entra vai ao índice; o link), e fica mais simples de escrever que a das marcas.
+- 5ª rodada, em 25/12/2026, o juiz de coerência e execução, sobre o texto final: os 11 achados dele resolvidos, e 2 CORRIGE novos, aceitos com o texto que ele propôs: a junção pendente fechada dentro do branch antigo levava a versão velha, e o `regravar` chamado pelo `clonar` não tinha de onde ler o projeto. O primeiro veio da leitura do código, sem rodar; o teste da T-3201 o cobra. Não houve outra rodada depois deles.
