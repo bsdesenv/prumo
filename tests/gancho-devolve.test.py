@@ -7,6 +7,7 @@ checkout -b, worktree, clone raso, rebase) e confere a pasta. Os ganchos ficam n
 (core.hooksPath), como manda o limite declarado: o branch antigo não leva o gancho embora. Tudo fica numa
 pasta temporária, que sai no fim.
 """
+import json
 import os
 import shutil
 import subprocess
@@ -14,6 +15,10 @@ import sys
 import tempfile
 
 AQUI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, AQUI)
+
+from instalador import destinos as D  # noqa: E402
+
 ORIGEM = os.path.join(AQUI, "pecas", "hooks")
 NULO = "0" * 40
 FALHAS = []
@@ -60,7 +65,10 @@ def ler(caminho):
 class Lab:
     """Um projeto, o ambiente à parte e a pasta dos ganchos, numa pasta temporária."""
 
-    def __init__(self):
+    def __init__(self, extra=None):
+        """`extra` junta arquivos aos dois lados: {caminho: conteúdo salvo}, com "velho" no branch antigo."""
+        antigo = {**ANTIGO, **{c: ("velho", False) for c in extra or {}}}
+        salvo = {**SALVO, **{c: (texto, False) for c, texto in (extra or {}).items()}}
         self.T = tempfile.mkdtemp(prefix="gancho-devolve-")
         LABS.append(self.T)
         self.proj = os.path.join(self.T, "projeto com espaço e acento é")
@@ -77,7 +85,7 @@ class Lab:
         os.makedirs(self.proj)
         self.g("init", "-q")
         self.g("config", "core.hooksPath", self.gh)
-        for c, (texto, exe) in ANTIGO.items():
+        for c, (texto, exe) in antigo.items():
             escrever(os.path.join(self.proj, c), texto, exe)
         escrever(os.path.join(self.proj, "app.py"), "print('app')\n")
         self.g("add", "-A")
@@ -85,11 +93,16 @@ class Lab:
         self.g("branch", "antigo")
         self.g("rm", "-rq", "--cached", "docs", "spec", ".claude", "CLAUDE.md")
         self.g("commit", "-qm", "sai do codigo")
-        for c, (texto, exe) in SALVO.items():
+        for c, (texto, exe) in salvo.items():
             escrever(os.path.join(self.proj, c), texto, exe)
         subprocess.run(["git", "init", "-q", "--bare", self.amb], env=self.env, check=True)
         self.ga("config", "core.bare", "false")
-        self.ga("add", "-f", "--", *SALVO)
+        aparte = {g: D.APARTE for g in D.GRUPOS_PADRAO}
+        escrever(os.path.join(self.amb, "info", "exclude"),
+                 "\n".join(D.negacoes_sobreposto(aparte, D.GRUPOS_PADRAO)) + "\n")
+        escrever(os.path.join(self.amb, "prumo", "caminhos"),
+                 "\n".join(D.caminhos_aparte(aparte, D.GRUPOS_PADRAO)) + "\n")
+        self.ga("add", "-f", "--", *salvo)
         self.ga("commit", "-qm", "ambiente")
         for pasta in ("docs", "spec", ".claude"):
             shutil.rmtree(os.path.join(self.proj, pasta), ignore_errors=True)
@@ -160,6 +173,83 @@ def caso_renomeado_nao_volta():
     c = lab.g("checkout", "-q", "igual")
     conferir("o plano renomeado e por salvar não volta entre dois branches iguais: sai 0, nada impresso",
              c.returncode == 0 and not lab.existe("docs/plans/x.md") and "prumo:" not in c.stderr)
+
+
+def ida_e_volta_com_nomes_trocados(lab, trocas):
+    """Os salvos na pasta, os nomes trocados sem salvar, e a ida e volta ao branch antigo."""
+    # como no projeto real, o git do código ignora o que foi à parte, e por isso o troca sem perguntar
+    escrever(os.path.join(lab.proj, ".git", "info", "exclude"), "/docs/\n/spec/\n/.claude/\n/CLAUDE.md\n")
+    lab.g("checkout", "-q", "antigo")
+    lab.g("checkout", "-q", "main")
+    for de, para in trocas:
+        os.rename(os.path.join(lab.proj, de), os.path.join(lab.proj, para))
+    ida = lab.g("checkout", "-q", "antigo")
+    volta = lab.g("checkout", "-q", "main")
+    return ida, volta
+
+
+def olhado(lab):
+    """[renomeados, novos] do pasta.olhar, noutro processo para o git dele só ver o HOME da prova."""
+    codigo = ("import json, sys; sys.path.insert(0, sys.argv[1]); from instalador.ambiente import pasta; "
+              "v = pasta.olhar(sys.argv[2], sys.argv[3]); "
+              "print(json.dumps([sorted(c.decode() for c in lista) for lista in (v.renomeados, v.novos)]))")
+    r = lab.run(sys.executable, "-c", codigo, AQUI, lab.amb, lab.proj)
+    return json.loads(r.stdout) if r.returncode == 0 else r.stderr
+
+
+def caso_renomeado_ida_e_volta():
+    lab = Lab()
+    estranho = 'docs/plans/outro é\ncom "aspas".md'
+    ida, volta = ida_e_volta_com_nomes_trocados(
+        lab, [("docs/plans/x.md", "docs/plans/y.md"), ("docs/plans/plano é.md", estranho)])
+    conferir("renome por salvar, ida e volta: o nome antigo nao volta, e os outros sumidos voltam",
+             ida.returncode == 0 and volta.returncode == 0 and "prumo: voltaram 3 arquivo(s)" in volta.stderr
+             and not lab.existe("docs/plans/x.md") and not lab.existe("docs/plans/plano é.md")
+             and lab.conteudo("docs/plans/y.md") == "novo" and lab.conteudo(estranho) == "novo com acento"
+             and lab.conteudo("CLAUDE.md") == "novas" and lab.exe(".claude/hooks/safety-net.sh"))
+    conferir("renome por salvar, ida e volta: o pasta.olhar segue vendo a troca de nome",
+             olhado(lab) == [["docs/plans/plano é.md", "docs/plans/x.md"], sorted(["docs/plans/y.md", estranho])])
+
+
+def caso_na_duvida_volta():
+    estranho = 'docs/plans/é\n"estranho".md'
+    lab = Lab({"docs/plans/g1.md": "gemeo", "docs/plans/g2.md": "gemeo", "docs/plans/vazio.md": "",
+               estranho: "salvo estranho"})
+    escrever(os.path.join(lab.proj, "docs/plans/outro-vazio.md"), "")
+    ida, volta = ida_e_volta_com_nomes_trocados(lab, [("docs/plans/g1.md", "docs/plans/g3.md")])
+    conferir("dois sumidos iguais e um novo: nao da para saber qual mudou de nome, e os dois voltam",
+             ida.returncode == 0 and volta.returncode == 0 and lab.existe("docs/plans/g1.md")
+             and lab.existe("docs/plans/g2.md"))
+    conferir("o vazio nao e troca de nome, e o nome com quebra de linha e aspas volta",
+             lab.conteudo("docs/plans/vazio.md") == "" and lab.conteudo(estranho) == "salvo estranho")
+
+
+def com_leitor_fechado(lab, *args):
+    """O código de saída com o stderr num cano que já não tem leitor: não depende de corrida."""
+    r, w = os.pipe()
+    os.close(r)
+    try:
+        return subprocess.run(args, cwd=lab.proj, env=lab.env, stdout=subprocess.DEVNULL, stderr=w).returncode
+    finally:
+        os.close(w)
+
+
+def caso_leitor_fechado(verbo, rotulo):
+    lab = Lab()
+    lab.g("checkout", "-q", "antigo")
+    rc = com_leitor_fechado(lab, "git", verbo, "-q", "main")
+    conferir(f"{rotulo} com o leitor do stderr fechado: sai 0 e o salvo volta",
+             rc == 0 and lab.conteudo("CLAUDE.md") == "novas" and lab.conteudo("docs/plans/x.md") == "novo")
+
+
+def caso_nome_que_vira_argumento():
+    lab = Lab()
+    lab.g("checkout", "-q", "antigo")
+    for nome in ("HEAD", "ORIG_HEAD"):
+        escrever(os.path.join(lab.proj, nome), "um arquivo qualquer\n")
+    m = lab.g("merge", "-q", "main")
+    conferir("arquivos HEAD e ORIG_HEAD na raiz: o merge sai 0, o salvo volta e e dito",
+             m.returncode == 0 and "prumo: voltaram 5 arquivo(s)" in m.stderr and lab.conteudo("CLAUDE.md") == "novas")
 
 
 def caso_edicao_nao_e_escrita_por_cima():
@@ -275,6 +365,12 @@ def main():
         caso_ida_e_volta("switch")
         caso_pull()
         caso_renomeado_nao_volta()
+        caso_renomeado_ida_e_volta()
+        caso_na_duvida_volta()
+        caso_leitor_fechado("checkout", "checkout")
+        caso_leitor_fechado("switch", "switch")
+        caso_leitor_fechado("merge", "merge (post-merge)")
+        caso_nome_que_vira_argumento()
         caso_edicao_nao_e_escrita_por_cima()
         caso_sem_ambiente("projeto sem ambiente", sem_ambiente)
         caso_sem_ambiente("ambiente apontado que nao existe", ambiente_que_nao_existe)

@@ -219,7 +219,7 @@ with tempfile.TemporaryDirectory() as tmp:
     for h in ("post-checkout", "post-merge"):
         os.chmod(os.path.join(neutro, "spec", "_fontes", "hooks", h), 0o755)
 
-    mensagens =[json.loads(s)["systemMessage"] for s in saidas if s]
+    mensagens = [json.loads(s)["systemMessage"] for s in saidas if s]
     conferir("nenhuma mensagem ao usuario fala em vermelho, amarelo, regrava ou TTL",
              bool(mensagens) and not any(p in m.lower() for m in mensagens
                                          for p in ("vermelho", "amarelo", "regrava", "ttl")))

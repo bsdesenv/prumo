@@ -323,6 +323,9 @@ A 1.9.0 lê o mesmo ambiente: nenhum formato muda. Voltar a versão traz de volt
 
 ## Execução
 
+- Sobra da trava, sem correção: `git merge --squash`, `git merge --no-commit` e o conflito fechado com `git commit` não rodam o `post-merge`, e o arquivo não volta na hora; a D1 cobre no `salvar` ou no `receber` seguinte.
+- Sobra da trava, sem correção: se o main troca a pasta do ambiente por um submódulo ainda não clonado, o gancho enche essa pasta, e o `git submodule update --init` sai 1.
+
 ## Conferência
 
 - 1ª rodada, em 25/12/2026, 1 juiz de `direção`, com casos rodados: não fecha. 3 BLOQUEIA e 4 CORRIGE, todos aceitos. BLOQUEIA: a conta da D5 segurava a segunda edição na mesma linha (virou a anotação da cópia do código); o plano renomeado voltava pelo branch antigo (entrou na D5 e no AC-3206); o `instalar` na pasta esvaziada tirava do servidor o ambiente da equipe, e o plano o deixava como dúvida (viraram a D9, o AC-3212 e a T-3203). CORRIGE: o clonar.py usa a função que sai; o próprio kit apaga arquivo do ambiente em mais lugares (D4, AC-3213); o gancho trazia o plano renomeado e por salvar (D7); a lista da atualização mistura peça do código com peça do ambiente (D4). Aceita também a nota do arquivo vazio (D3). O juiz conferiu a D1 contra o desenho da fila e a D6 contra os fluxos do kit, sem achar quebra.
@@ -330,3 +333,13 @@ A 1.9.0 lê o mesmo ambiente: nenhum formato muda. Voltar a versão traz de volt
 - 3ª rodada, em 25/12/2026, 2 juízes. O de trava, rodando a regra das marcas, achou mais 1 BLOQUEIA e 3 CORRIGE, todos por marca que ficava velha; o de coerência e execução, sem ver o outro, chegou a dois deles e trouxe mais 6 CORRIGE sobre o que o executor teria de adivinhar (a ordem da recusa, o `--apagar` com junção pendente, os testes e as mensagens fora do `escreve`, o `--simular`, os `verifica` que passavam sem o critério), todos aceitos. As marcas saíram: a cópia do código passou a ser reconhecida pelo conteúdo, na história do próprio git, sem estado guardado na máquina.
 - 4ª rodada, em 25/12/2026, o juiz de trava, tentando derrubar a regra nova com um protótipo rodado em todos os casos das rodadas anteriores e em mais seis: a regra se sustenta, com cinco ajustes, todos aceitos (procurar em todos os branches; o que é "antes" na história; a junção terminada não passa pela conta; onde o grupo que entra vai ao índice; o link), e fica mais simples de escrever que a das marcas.
 - 5ª rodada, em 25/12/2026, o juiz de coerência e execução, sobre o texto final: os 11 achados dele resolvidos, e 2 CORRIGE novos, aceitos com o texto que ele propôs: a junção pendente fechada dentro do branch antigo levava a versão velha, e o `regravar` chamado pelo `clonar` não tinha de onde ler o projeto. O primeiro veio da leitura do código, sem rodar; o teste da T-3201 o cobra. Não houve outra rodada depois deles.
+
+Conferência do diff da T-3204 (5d1d652), em 26/12/2026:
+
+Painel: trava e segurança (T-3204)
+
+- trava e segurança · juiz-forte · 0 BLOQUEIA, 3 CORRIGE, 3 NOTA
+
+Aceitos: os 3 CORRIGE, cada um com teste que reprova o 5d1d652: o gancho com o leitor do stderr fechado fazia o comando da pessoa falhar (D7); sem o `--` no `git diff`, um arquivo `HEAD` ou `ORIG_HEAD` na raiz deixava o merge sem devolver nada; a ida e volta desfazia a troca de nome por salvar (D3). Das 3 NOTA, o espaço perdido no aviso-travas.test.py foi corrigido, e as outras duas estão em `## Execução`.
+Rebatidos: nenhum.
+Ao dono: nada.
