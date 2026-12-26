@@ -110,7 +110,9 @@ A segunda melhor: a fase 1 do painel, que é pequena, logo depois do item 1. Mos
 | Prévia do Markdown no VS Code | vigia o arquivo e cada imagem dele, e se redesenha quando mudam | código do VS Code, `markdown-language-features/src/preview/preview.ts` |
 | Quem já faz algo assim | o Upptime mantém o README como painel de estado, por commits; o snk guarda o SVG num branch à parte e o mostra no README principal | os dois repositórios |
 | O limpador de HTML do GitHub no exemplo | não tirou nada do que o painel usa | API de Markdown do GitHub |
+| O exemplo no GitHub de verdade, sem login | 26 imagens, nenhuma quebrada, no claro, no escuro e no celular | captura da página do exemplo, no branch `desenv` |
 | Claro e escuro | um desenho só, que segue o tema da página | Chrome; faltam Firefox e Safari |
+| Celular no GitHub | sobram 324 px de largura, e os quatro números empilham: vão em dois desenhos de dois | a mesma captura; fica para a fase 2 |
 | Peso do README com as 26 imagens | 253 KB, 134 KB comprimido | protótipo do desenho |
 | A letra do prumo dentro do desenho | 9 KB por imagem com só as letras usadas; 48 KB com a fonte inteira; com a fonte do sistema, a cara muda em cada computador | protótipo do desenho |
 | 200 envios guardados em história | 6,1 MB no repositório, e por isso o branch guarda só o retrato de agora (P4) | protótipo do desenho |
