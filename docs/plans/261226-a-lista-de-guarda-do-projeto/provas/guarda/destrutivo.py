@@ -25,6 +25,7 @@ LISTAS = ("kit", "projeto")
 CHAVES = ("id", "programa", "subcomando", "opcoes", "argumentos", "texto", "exceto", "para_o_shell", "motivo", "em_vez",
           "barra", "passa")
 EXECS = ("-exec", "-execdir", "-ok", "-okdir")
+EXECUTAM = ("eval", "source", ".")
 
 
 class ErroRegra(Exception):
@@ -100,7 +101,7 @@ def _ao_shell(r, uso, programas, lidos):
     marcas = tuple("%s(%s)" % (s, n) for s in "$<" for n in nomes)
     if uso.programa in marcas:
         return True
-    return (uso.programa in programas["shells"] + programas["roda_como_shell"]) and any(
+    return (uso.programa in programas["shells"] or uso.programa in EXECUTAM) and any(
         p.startswith(marcas) for p in uso.palavras[uso.inicio + 1:] + uso.recebe + uso.le)
 
 

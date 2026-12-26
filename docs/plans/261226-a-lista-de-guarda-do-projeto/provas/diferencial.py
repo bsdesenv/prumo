@@ -1,9 +1,9 @@
-"""O diferencial das seções que saem da trava antiga na F2: docker, kubectl, SQL, ORM e Laravel.
+"""O diferencial do que sai da trava antiga na F2 (docker, kubectl, ORM e Laravel), e do SQL, que segue nela até a F3.
 
 Cada exemplo das 12 regras herdadas e das 6 de SQL, mais os casos de stack da tabela de hoje, em 20 formas de escrever um
 comando. A trava antiga (base/) é rodada de verdade, com o comando como texto na entrada; nenhum comando é executado. A nova é
 o protótipo, dentro deste processo, com as regras do kit e as herdadas. Lista o que a antiga barra por stack e a nova solta, e
-o contrário. Uso: python3 -I -B diferencial.py (menos de um minuto).
+o contrário. Uso: python3 -I -B diferencial.py (menos de dois minutos).
 """
 import collections
 import concurrent.futures as cf
@@ -73,7 +73,7 @@ casos = [(n, f, FORMAS[f].format(c=c, a=aspas(c)), origem) for n, (c, origem) in
 CACHE = os.path.join(AQUI, "diferencial-antiga.json")
 sabidos = json.load(open(CACHE, encoding="utf-8")) if os.path.exists(CACHE) else {}
 faltam = [x[2] for x in casos if x[2] not in sabidos]
-with cf.ThreadPoolExecutor(8) as ex:
+with cf.ThreadPoolExecutor(min(16, os.cpu_count() or 4)) as ex:
     sabidos.update(zip(faltam, ex.map(antiga, faltam)))
 json.dump(sabidos, open(CACHE, "w", encoding="utf-8"), ensure_ascii=False)
 velhos = [sabidos[x[2]] for x in casos]

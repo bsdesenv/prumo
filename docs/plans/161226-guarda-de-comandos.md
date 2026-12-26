@@ -30,6 +30,11 @@ Decisões da sessão, por serem de baixo risco. Ficam registradas para o dono re
 - **A trava pode ficar sem a lista da stack até o segundo passo.** Palavras do dono: "Não vejo problema sem guarda até o segundo passo, pq antes do prumo não havia guarda pra quem instala e o prumo se dá por instalado após o segundo passo. O segundo passo só precisa ter instruções certeiras de como ele deve criar a lista de guarda daquele ambiente que se está."
 - **Decisão da sessão, a partir das duas:** a lista de guarda da stack é do ambiente. O que a trava conhece de uma stack sai do kit e vai para uma lista em JSON do ambiente, que o agente cria no segundo passo. O kit fica com as regras que valem para qualquer projeto, o formato da lista e as instruções. Quem desenha a lista é a F2.
 
+## Decisões do dono (26/12/2026)
+
+- **A trava impede a catástrofe, e não um mundo de possibilidades.** Palavras do dono, na escrita da F2: "Catástrofes, é isso que temos que impedir. Não há como dar segurança a um mundo de possibilidades. Isso gera gambiarra, antiprofissionalismos e redesenho contínuo."
+- **A régua que sai disso,** para a F2 e a F3: entra o que um assistente faria sem querer, num dia comum, e não teria volta. A forma rara vira limite escrito, sem código e sem outra rodada de juiz.
+
 ## Por que cada caso novo vira remendo
 
 - **O tamanho.** A trava é um arquivo de shell de 1.740 linhas (947 na v1.0.0), com dois programas Python dentro e 66 regras de regex. Teve 20 commits entre 01/12 e 14/12.

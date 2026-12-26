@@ -26,8 +26,7 @@ cat <<FIM
 cd $p
 python3 -I -B diferencial.py       # as 1.540 formas, contra a trava da 1.9.1 (uns 2 minutos)
 python3 -I -B inofensivos.py       # os 1.283 comandos do dia a dia
-python3 -I -B medir_pecas.py       # os casos das peças da trava
-python3 -I -B julgar.py texto-casos.txt        # as formas de entregar um texto a um programa
+python3 -I -B julgar.py pecas-casos.txt        # os casos das peças da trava
 python3 -I -B hoje.py sondas-contexto.txt --todos
 python3 -I -B julgar.py sondas-contexto.txt    # as mesmas sondas, no protótipo (com - no lugar do arquivo, a entrada padrão)
 python3 -I -B hoje.py pecas-casos.txt
