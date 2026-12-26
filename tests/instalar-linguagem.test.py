@@ -7,7 +7,8 @@ palavras, o "Falta você" com o passo certo em cada cenário, o mesmo fim nos pa
 português, os cancelamentos, a continuação do Recomendado e os cenários do estado do remoto e da máquina.
 
 O nome de uma opção (--etapa) não conta como termo: é o que o dev digita. Cada conferência tem a sua mutação:
-a mesma regra, aplicada a um texto estragado, reprova. Sai 1 se alguma prova falhar ou se passar de 90 s.
+a mesma regra, aplicada a um texto estragado, reprova. Sai 1 se alguma prova falhar ou, fora do
+CI, se passar de 90 s.
 """
 import hashlib
 import glob
@@ -707,7 +708,10 @@ with medir.corrida_nova("claude") as (_, repo_foto, env_foto):
     conferir("um arquivo novo no HOME muda a foto", foto(repo_foto, env_foto["HOME"]) != com_arquivo)
 
 segundos = time.monotonic() - INICIO
-conferir("o portão leva menos de %d s (levou %.0f s)" % (LIMITE_SEGUNDOS, segundos), segundos < LIMITE_SEGUNDOS)
+if os.environ.get("GITHUB_ACTIONS") == "true":  # na máquina do CI o relógio mede a máquina, e não o portão
+    print("  info   o portão levou %.0f s; o limite de %d s vale fora do CI" % (segundos, LIMITE_SEGUNDOS))
+else:
+    conferir("o portão leva menos de %d s (levou %.0f s)" % (LIMITE_SEGUNDOS, segundos), segundos < LIMITE_SEGUNDOS)
 
 print(f"\n{total[0] - len(falhas)}/{total[0]} provas ok" + (f"; falharam: {len(falhas)}" if falhas else ""))
 sys.exit(1 if falhas else 0)
