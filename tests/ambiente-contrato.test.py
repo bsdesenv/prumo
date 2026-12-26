@@ -76,9 +76,14 @@ def provas(tmp, home):
     conferir("o mapa de tarefas no ambiente é docs/plans/mapa-tarefas.tsv",
              C.MAPA_TAREFAS == "docs/plans/mapa-tarefas.tsv")
 
-    # As variáveis do git que saem do processo: a varredura roda sozinha no gancho e repete a lista do contrato
+    # As variáveis do git que saem do processo: a varredura roda sozinha no gancho, e as frentes são de shell; as duas
+    # repetem a lista do contrato
     conferir("a lista de variáveis do git da varredura.py é a mesma do contrato",
              V.VARIAVEIS_DO_PROJETO == contrato.VARIAVEIS_DO_PROJETO)
+    with open(os.path.join(AQUI, "pecas", "scripts", "frentes", "comum.sh"), encoding="utf-8") as f:
+        no_shell = re.search(r"^sem_git_do_projeto\(\) \{(.*?)^\}", f.read(), re.M | re.S)
+    conferir("a lista de variáveis do git do comum.sh das frentes é a mesma do contrato",
+             no_shell and set(re.findall(r"GIT_[A-Z_]+", no_shell.group(1))) == set(contrato.VARIAVEIS_DO_PROJETO))
     do_git = set(subprocess.run(["git", "rev-parse", "--local-env-vars"], capture_output=True, text=True,
                                 check=True).stdout.split())
     faltam = sorted(do_git - {"GIT_CONFIG", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT"}
