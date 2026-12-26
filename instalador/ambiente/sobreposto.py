@@ -15,6 +15,7 @@ import json
 import os
 import posixpath
 import shlex
+import shutil
 import stat
 import subprocess
 
@@ -76,8 +77,9 @@ def _tem_head(gitdir):
 
 
 def ligado(projeto):
-    """O git-dir que o projeto aponta (prumo.ambiente no .git/config local), ou None."""
-    if not _e_raiz_git(projeto):
+    """O git-dir que o projeto aponta (prumo.ambiente no .git/config local), ou None. Sem o git na máquina, None: a
+    primeira tela do instalar pergunta por ele antes de a pessoa saber que o git falta."""
+    if not shutil.which("git") or not _e_raiz_git(projeto):
         return None
     r = _git_do_projeto(projeto, "config", "--local", "--get", C.CHAVE_AMBIENTE)
     valor = r.stdout.strip()
