@@ -1,0 +1,139 @@
+{
+ "caminhos": [
+  ".claude/guarda.json",
+  ".claude/hooks/guarda",
+  ".claude/hooks/safety-net.sh",
+  ".claude/hooks/trava-*.py",
+  ".claude/hooks/prumo_frente",
+  ".claude/settings.json",
+  ".claude/settings.local.json",
+  ".opencode/plugins/safety-net.js"
+ ],
+ "le": [
+  "cat",
+  "head",
+  "tail",
+  "less",
+  "more",
+  "bat",
+  "nl",
+  "wc",
+  "grep",
+  "egrep",
+  "fgrep",
+  "rgrep",
+  "rg",
+  "ag",
+  "ack",
+  "jq",
+  "diff",
+  "cmp",
+  "comm",
+  "cut",
+  "md5sum",
+  "sha1sum",
+  "sha256sum",
+  "shasum",
+  "cksum",
+  "cd",
+  "pushd",
+  "sed",
+  "awk",
+  "gawk",
+  "yq",
+  "[",
+  "[[",
+  "test",
+  "ls",
+  "stat",
+  "file",
+  "du",
+  "tree",
+  "basename",
+  "dirname",
+  "realpath",
+  "readlink",
+  "which",
+  "type",
+  "chmod",
+  "chown",
+  "echo",
+  "printf",
+  "export",
+  "local",
+  "readonly",
+  "declare",
+  "source",
+  "."
+ ],
+ "escreve_com": {
+  "sed": [
+   "-i*",
+   "--in-place*",
+   "-*i"
+  ],
+  "awk": [
+   "-i",
+   "inplace"
+  ],
+  "gawk": [
+   "-i",
+   "inplace"
+  ],
+  "yq": [
+   "-i*",
+   "--inplace*"
+  ]
+ },
+ "git": {
+  "add": [],
+  "commit": [],
+  "diff": [],
+  "log": [],
+  "show": [],
+  "status": [],
+  "blame": [],
+  "ls-files": [],
+  "ls-tree": [],
+  "check-ignore": [],
+  "cat-file": [],
+  "hash-object": [],
+  "rev-parse": [],
+  "grep": [],
+  "reset": [],
+  "restore": [
+   "--staged"
+  ],
+  "rm": [
+   "--cached"
+  ]
+ },
+ "find": [
+  "-delete",
+  "-exec",
+  "-execdir",
+  "-fls",
+  "-fprint",
+  "-fprintf",
+  "-ok",
+  "-okdir"
+ ],
+ "roda": [
+  "python3",
+  "python",
+  "sh",
+  "bash",
+  "dash",
+  "node"
+ ],
+ "tira": [
+  "mv",
+  "rm",
+  "rmdir",
+  "unlink"
+ ],
+ "modulo_que_le": [
+  "-m",
+  "json.tool"
+ ]
+}

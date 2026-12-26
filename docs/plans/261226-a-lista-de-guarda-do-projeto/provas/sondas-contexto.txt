@@ -1,0 +1,14 @@
+docker compose down -v
+terraform destroy
+npx prisma migrate reset
+redis-cli flushall
+rails db:drop
+python3 manage.py flush
+aws s3 rm s3://b --recursive
+mongosh --eval 'db.dropDatabase()'
+podman volume rm dados
+php artisan migrate:fresh
+./vendor/bin/sail artisan migrate:fresh
+docker volume rm dados
+cat > m.sql <<'EOF'\ndrop table t;\nEOF
+npm run db:reset

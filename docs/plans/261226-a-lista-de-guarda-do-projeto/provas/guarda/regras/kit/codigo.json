@@ -1,0 +1,18 @@
+[
+ {"id": "codigo-apaga-python", "texto": "\\bshutil\\.rmtree\\(|\\bos\\.(remove|unlink|rmdir|removedirs)\\(|\\.unlink\\(",
+  "motivo": "o código entregue ao interpretador apaga arquivo ou diretório",
+  "barra": ["python3 -c 'import shutil; shutil.rmtree(\"d\")'", "python3 -c 'import os; os.remove(\"a.md\")'", "python3 -c 'from pathlib import Path; Path(\"a.md\").unlink()'"],
+  "passa": ["python3 -c 'print(open(\"a.md\").read()[:80])'", "python3 .claude/medir-consumo.py --dias 7"]},
+ {"id": "codigo-apaga-node", "texto": "(\\bfs\\.(promises\\.)?|require\\(['\"]fs['\"]\\)\\.|\\bfsp\\.|\\bfse\\.)(rm|unlink|rmdir|remove)(sync)?\\(|\\b(rmsync|unlinksync|rmdirsync)\\(|\\brimraf\\s*\\(|require\\(['\"]rimraf",
+  "motivo": "o código entregue ao interpretador apaga arquivo ou diretório",
+  "barra": ["node -e 'require(\"fs\").rmSync(\"dist\", {recursive: true})'", "node -e 'require(\"fs\").unlinkSync(\"package.json\")'"],
+  "passa": ["node -e 'console.log(require(\"./package.json\").version)'"]},
+ {"id": "codigo-apaga-outras", "texto": "\\bFileUtils\\.(rm|remove)|\\bFile\\.delete\\b|\\bunlink\\s*[(\"']|\\brmtree\\b|\\bunlink_recursive\\b",
+  "motivo": "o código entregue ao interpretador apaga arquivo ou diretório",
+  "barra": ["ruby -e 'FileUtils.rm_rf(\"d\")'", "perl -e 'unlink \"a.md\"'", "ruby -e 'File.delete(\"a\")'"],
+  "passa": ["ruby -e 'puts 1'", "perl -e 'print 1'"]},
+ {"id": "codigo-chama-rm", "texto": "(os\\.system|os\\.popen|subprocess\\.[a-z_]+|execsync|spawnsync|exec)\\([^)]*\\brm\\s+-",
+  "motivo": "o código entregue ao interpretador chama o rm",
+  "barra": ["python3 -c 'import os; os.system(\"rm -r d\")'", "node -e 'require(\"child_process\").execSync(\"rm -rf d\")'"],
+  "passa": ["python3 -c 'import os; os.system(\"ls\")'"]}
+]
