@@ -344,16 +344,152 @@ def caso_juncao(tmp):
     os.remove(caminho(ana, PRODUTO))
     os.remove(caminho(ana, PLANO))
     rc, saida = ana.amb("receber")
-    conferir("com a junção por terminar, o marcado apagado não volta, e o resto volta",
-             rc == 3 and ana.ler(PRODUTO) is None and ana.ler(PLANO) == TEXTO, saida)
-    head = ana.head()
-    rc, saida = ana.amb("salvar", "--apagar", PLANO)
-    conferir("o --apagar recusa com uma junção por terminar",
-             rc == 1 and "junção" in saida and ana.head() == head and ana.ler(PLANO) == TEXTO, saida)
+    conferir("com a junção por terminar, o que sumiu volta, o marcado com as marcas",
+             rc == 3 and "<<<<<<<" in (ana.ler(PRODUTO) or "") and ana.ler(PLANO) == TEXTO, saida)
+    marcado, head, servidor = ana.ler(PRODUTO), ana.head(), mesa.topo()
+    for pedidos in ((PLANO,), (PRODUTO, PLANO)):
+        rc, saida = ana.amb("salvar", "--apagar", *pedidos)
+        conferir("com a junção por terminar, o --apagar do que ela não marcou recusa e nada muda: %d pedido(s)"
+                 % len(pedidos),
+                 rc == 1 and "só dá para apagar um arquivo que ela marcou" in saida and ana.head() == head
+                 and ana.ler(PLANO) == TEXTO and ana.ler(PRODUTO) == marcado, saida)
+    def sumir(novo_nome=None):
+        if ana.ler(PRODUTO) is None:  # sem a volta anterior, o caso reprova em vez de parar
+            return
+        if novo_nome:
+            os.rename(caminho(ana, PRODUTO), caminho(ana, novo_nome))
+        else:
+            os.remove(caminho(ana, PRODUTO))
+
+    sumir()
     rc, saida = ana.amb("salvar")
-    conferir("apagar o marcado e salvar fecha a junção sem ele",
-             rc == 0 and "junção terminada" in saida and PRODUTO not in no_ambiente(ana) and ana.ler(PRODUTO) is None,
-             saida)
+    rc2, outra = ana.amb("enviar")
+    conferir("o marcado apagado da pasta volta no salvar: a junção continua, e o servidor não muda",
+             rc == 1 and rc2 == 3 and ana.ler(PRODUTO) == marcado and ana.head() == head and mesa.topo() == servidor,
+             saida + outra)
+    sumir("spec/outro-nome.md")
+    rc, saida = ana.amb("salvar")
+    conferir("o marcado que mudou de nome também volta, e não resolve a junção",
+             rc == 1 and ana.ler(PRODUTO) == marcado and ana.head() == head, saida)
+
+
+def trava(dev):
+    """A trava do git ligada, com os dois ganchos fora do projeto: o branch antigo não os leva embora."""
+    pasta = os.path.join(dev.mesa.raiz, "ganchos")
+    os.makedirs(pasta)
+    for nome in ("post-checkout", "post-merge"):
+        shutil.copy(os.path.join(KIT, "pecas", "hooks", nome), pasta)
+        os.chmod(os.path.join(pasta, nome), 0o755)
+    dev.git("config", "core.hooksPath", pasta)
+
+
+def com_e_sem_gancho(tmp, nome, montar):
+    for gancho in (False, True):
+        mesa = montar(tmp, nome + ("-com" if gancho else "-sem"))
+        if gancho:
+            trava(mesa.ana)
+        yield mesa, mesa.ana, gancho, "com o gancho" if gancho else "sem o gancho"
+
+
+def caso_juncao_some(tmp):
+    """A pasta perde o marcado, pelo git, com a junção por terminar: ele volta, e nada se resolve sozinho."""
+    for mesa, ana, gancho, como in com_e_sem_gancho(tmp, "juncao-some", juncao_pendente):
+        antes, head, servidor = foto(ana), ana.head(), mesa.topo()
+        ana.git("checkout", "-q", "antigo")
+        rc, saida = ana.amb("salvar")
+        ana.git("checkout", "-q", "main")
+        na_volta = ana.ler(PLANO)
+        rc2, outra = ana.amb("salvar")
+        rc3, enviou = ana.amb("enviar")
+        conferir("a ida ao branch antigo e a volta não resolvem a junção, " + como,
+                 rc == rc2 == 1 and rc3 == 3 and na_volta == (antes[PLANO] if gancho else None) and foto(ana) == antes
+                 and ana.head() == head and mesa.topo() == servidor, saida + outra + enviou)
+
+        ana.git("clean", "-qfdx")
+        esvaziada = ana.ler(PLANO) is None and ana.ler(KITJ) is None
+        rc, saida = ana.amb("salvar")
+        rc2, outra = ana.amb("enviar")
+        voltou = (esvaziada and rc == 1 and rc2 == 3 and foto(ana) == antes and ana.head() == head
+                  and mesa.topo() == servidor)
+        ana.escrever(PLANO, "as duas\n")
+        rc, enviou, mais = salvar_e_enviar(ana)
+        conferir("git clean -fdx com a junção por terminar: tudo volta, o marcado com as marcas, e resolvida ela chega "
+                 "inteira ao servidor, " + como,
+                 voltou and rc == 0 and do_servidor(mesa, PLANO) == "as duas" and no_servidor(mesa) == no_ambiente(ana),
+                 saida + outra + enviou + mais)
+
+
+def caso_juncao_falta(tmp):
+    """O marcado fora da pasta sem poder voltar: num branch que o rastreia, ou com outra coisa no lugar."""
+    mesa = juncao_pendente(tmp, "juncao-falta")
+    ana = mesa.ana
+    head, servidor = ana.head(), mesa.topo()
+    ana.git("checkout", "-q", "antigo")
+    os.remove(caminho(ana, PLANO))
+    rc, saida = ana.amb("salvar")
+    rc2, outra = ana.amb("enviar")
+    conferir("o marcado que falta num branch que o rastreia não volta nem fecha a junção",
+             rc == 1 and rc2 == 3 and ana.ler(PLANO) is None and "não está na pasta, e a falta não a resolve" in saida
+             and ana.head() == head and mesa.topo() == servidor, saida + outra)
+    ana.escrever(PLANO, VELHO)
+    rc, saida = ana.amb("salvar", "--apagar", PLANO)
+    conferir("o --apagar do marcado não tira do branch antigo a cópia do código",
+             rc == 1 and "Volte ao seu branch" in saida and ana.ler(PLANO) == VELHO, saida)
+    ana.git("checkout", "-q", "main")
+    ana.escrever(PLANO + "/dentro.md", "uma pasta no lugar\n")
+    rc, saida = ana.amb("salvar")
+    conferir("a pasta no lugar do marcado também não fecha a junção",
+             rc == 1 and PLANO + ": há uma pasta" in saida and ana.head() == head and mesa.topo() == servidor, saida)
+
+
+def dois_marcados(tmp, nome):
+    """A Ana e o Beto mudaram a mesma linha de dois arquivos, e o receber dela parou nas marcas dos dois."""
+    mesa = bancada(tmp, nome)
+    ana = mesa.ana
+    beto = beto_de(mesa)
+    beto.escrever(PRODUTO, "produto do beto\n")
+    beto.manda(PLANO, "do beto\n")
+    ana.escrever(PRODUTO, "produto da ana\n")
+    ana.escrever(PLANO, "da ana\n")
+    ana.amb("salvar")
+    rc, saida = ana.amb("receber")
+    assert rc == 3 and "<<<<<<<" in ana.ler(PLANO) and "<<<<<<<" in ana.ler(PRODUTO), saida
+    return mesa
+
+
+def caso_apagar_marcado(tmp):
+    for mesa, ana, _, como in com_e_sem_gancho(tmp, "apagar-um", juncao_pendente):
+        servidor = no_servidor(mesa)
+        rc, saida = ana.amb("salvar", "--apagar", PLANO)
+        rc2, outra = ana.amb("enviar")
+        conferir("apagar o único marcado termina a junção, e o enviar tira do servidor só ele, " + como,
+                 rc == rc2 == 0 and "junção terminada" in saida and ana.ler(PLANO) is None
+                 and no_servidor(mesa) == [c for c in servidor if c != PLANO], saida + outra)
+
+    for mesa, ana, _, como in com_e_sem_gancho(tmp, "apagar-dois", dois_marcados):
+        marcado, head, servidor = ana.ler(PRODUTO), ana.head(), no_servidor(mesa)
+        rc, saida = ana.amb("salvar", "--apagar", PLANO)
+        conferir("com dois marcados, apagar um deixa o outro por resolver, e a tela diz qual, " + como,
+                 rc == 0 and "A junção continua por terminar" in saida and PRODUTO + ", linha" in saida
+                 and ana.ler(PLANO) is None and ana.ler(PRODUTO) == marcado and ana.head() == head, saida)
+        ida_ao_antigo(ana)
+        ana.git("clean", "-qfdx")
+        rc, saida = ana.amb("salvar")
+        ficou = rc == 1 and ana.ler(PLANO) is None and ana.ler(PRODUTO) == marcado and ana.head() == head
+        ana.escrever(PRODUTO, "as duas\n")
+        rc, enviou, mais = salvar_e_enviar(ana)
+        conferir("o apagado a pedido não volta, nem com o branch antigo e a limpeza, e o servidor perde só ele, " + como,
+                 ficou and rc == 0 and no_servidor(mesa) == [c for c in servidor if c != PLANO]
+                 and do_servidor(mesa, PRODUTO) == "as duas", saida + enviou + mais)
+
+    mesa = dois_marcados(tmp, "apagar-desistir")
+    ana = mesa.ana
+    head, servidor = ana.head(), mesa.topo()
+    rc, saida = ana.amb("salvar", "--apagar", PLANO)
+    rc2, outra = ana.amb("receber", "--desistir")
+    conferir("desistir depois de apagar um marcado o traz de volta como estava salvo",
+             rc == rc2 == 0 and ana.ler(PLANO) == "da ana\n" and ana.ler(PRODUTO) == "produto da ana\n"
+             and ana.head() == head and mesa.topo() == servidor, saida + outra)
 
 
 def caso_enviar_esvaziado(tmp):
@@ -938,7 +1074,7 @@ def caso_receita(tmp):
 if __name__ == "__main__":
     sys.exit(D.provar("ambiente-some-da-pasta", (
         caso_volta, caso_outras_limpezas, caso_edicao, caso_bloqueado, caso_apagar, caso_renomeado, caso_juncao,
-        caso_enviar_esvaziado, caso_branch_antigo, caso_mudou_de_nome, caso_receber_no_antigo, caso_falta_no_antigo,
+        caso_juncao_some, caso_juncao_falta, caso_apagar_marcado, caso_enviar_esvaziado, caso_branch_antigo, caso_mudou_de_nome, caso_receber_no_antigo, caso_falta_no_antigo,
         caso_copia_no_codigo, caso_link, caso_grupo_que_entra, caso_juncao_e_codigo, caso_nomes_demais,
         caso_worktree_salvar, caso_worktree_os_outros, caso_worktree_desistir, caso_copia_recusa,
         caso_estado_fora_da_pasta, caso_so_na_pasta, caso_mudou_de_lugar, caso_sai_primeiro,

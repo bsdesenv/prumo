@@ -7,6 +7,7 @@ A mesa é a de ambiente-dois-devs.test.py, e o processo morto na escrita é o de
 import importlib.util
 import json
 import os
+import re
 import shutil
 import sys
 
@@ -466,8 +467,65 @@ def caso_nome_que_nao_e_utf8(tmp):
              rc == 0 and "do beto" in ana.ler(PRODUTO), saida)
 
 
+def apagou_e_mudou(tmp, nome, quem_apaga, marcado=False):
+    """Um apaga o plano e o outro o muda; com `marcado`, o produto também mudou nos dois lados. Devolve a mesa, o que
+    o receber da Ana disse e o comando de apagar que a tela deu, já em argumentos."""
+    mesa = Mesa(tmp, nome)
+    ana, beto = mesa.devs
+    muda = TEXTO + "mudado\n"
+    if marcado:
+        beto.escrever(PRODUTO, TEXTO.replace("primeiro", "do beto"))
+    if quem_apaga == "beto":
+        beto.manda(PLANO, None)
+        ana.escrever(PLANO, muda)
+    else:
+        ana.apagar(PLANO)
+        beto.manda(PLANO, muda)
+    if marcado:
+        ana.escrever(PRODUTO, TEXTO.replace("primeiro", "da ana"))
+    ana.amb("salvar")
+    rc, saida = ana.amb("receber")
+    assert rc == (3 if marcado else 0) and ana.ler(PLANO) == muda, saida
+    achado = re.search(r"salvar --apagar (\S+?)`\.", saida)
+    return mesa, saida, ["salvar", "--apagar", achado.group(1)] if achado else []
+
+
+def caso_apagou_e_mudou(tmp):
+    """A tela diz o comando de apagar, e os dois desfechos chegam certos ao servidor."""
+    for quem in ("beto", "ana"):
+        for apaga, desfecho in ((False, "o arquivo"), (True, "a exclusão")):
+            mesa, saida, comando = apagou_e_mudou(tmp, "um-%s-%d" % (quem, apaga), quem)
+            ana = mesa.devs[0]
+            antes = mesa.no_servidor("ls-tree", "-r", "--name-only", "main").split()
+            rc, outra = ana.amb(*comando) if comando and apaga else (0, "")
+            rc2, enviou = ana.amb("enviar")
+            fica = sorted(set(antes) - {PLANO} if apaga else {*antes, PLANO})
+            conferir("apagado por %s e mudado pelo outro: a tela diz o comando, e ficar com %s chega ao servidor"
+                     % (quem, desfecho),
+                     comando[2:] == [PLANO] and rc == rc2 == 0
+                     and mesa.no_servidor("ls-tree", "-r", "--name-only", "main").split() == fica
+                     and (apaga or mesa.no_servidor("show", "main:" + PLANO).endswith("mudado")),
+                     saida + outra + enviou)
+
+    mesa, saida, comando = apagou_e_mudou(tmp, "um-com-marcado", "beto", marcado=True)
+    ana = mesa.devs[0]
+    head = ana.head()
+    rc, outra = ana.amb(*comando) if comando else (0, "")
+    conferir("com outro arquivo marcado, o comando espera a junção terminar, como a tela diz",
+             "com a junção terminada" in saida and rc == 1 and ana.head() == head and ana.ler(PLANO) is not None,
+             saida + outra)
+    ana.escrever(PRODUTO, "as duas\n")
+    ana.amb("salvar")
+    rc, outra = ana.amb(*comando) if comando else (1, "")
+    rc2, enviou = ana.amb("enviar")
+    conferir("terminada a junção, o comando da tela apaga e o servidor fica com o resolvido",
+             rc == rc2 == 0 and PLANO not in mesa.no_servidor("ls-tree", "-r", "--name-only", "main")
+             and mesa.no_servidor("show", "main:" + PRODUTO) == "as duas", saida + outra + enviou)
+
+
 if __name__ == "__main__":
     sys.exit(D.provar("ambiente-juncao-perdas", (
         caso_renomeacao, caso_arquivo_e_pasta, caso_nao_pisa, caso_parada_sem_explicar,
         caso_desistir_nao_grava_por_cima, caso_pasta_e_arquivo, caso_segredo_com_pai_binario,
-        caso_config_nao_muda_a_juncao, caso_nome_do_servidor, caso_historico_refeito, caso_nome_que_nao_e_utf8)))
+        caso_config_nao_muda_a_juncao, caso_nome_do_servidor, caso_historico_refeito, caso_nome_que_nao_e_utf8,
+        caso_apagou_e_mudou)))

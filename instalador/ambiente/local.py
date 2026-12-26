@@ -103,9 +103,9 @@ def _salvar(real, gitdir, planos_aparte, da_pasta=()):
 
 
 def _concluir(real, gitdir, juncao, da_pasta=()):
-    """O salvar com a junção esperando: recusa enquanto houver marca, ou com o marcado trocado pela cópia do git do
-    código; sem isso, salva e fecha a junção."""
-    if J.marcas(gitdir, real, juncao):
+    """O salvar com a junção esperando: recusa enquanto houver marca, ou com o marcado fora da pasta ou trocado pela
+    cópia do git do código; sem isso, salva e fecha a junção."""
+    if J.marcas(gitdir, real, juncao) or J.ausentes(real, juncao):
         print("salvar: não salvei.")
         for linha in J.o_que_falta(gitdir, real, juncao):
             print(linha)
@@ -116,8 +116,9 @@ def _concluir(real, gitdir, juncao, da_pasta=()):
         print("salvar: não salvei. Neste branch do código, o que estava marcado na junção está igual à cópia que o git "
               "do código guarda:")
         A.listar([A.legivel(c) for c in trocados])
-        print("Volte ao seu branch e, antes de salvar, refaça a junção: sem isso, o arquivo que sair da pasta na volta é "
-              f"salvo como apagado. Rode `{P.AMBIENTE} receber --desistir`, e depois `{P.AMBIENTE} receber`.")
+        print(f"Volte ao seu branch e rode `{P.AMBIENTE} salvar`: o que sair da pasta na volta volta com as marcas. Se "
+              f"o seu branch também guarda essa cópia, rode `{P.AMBIENTE} receber --desistir`, e depois "
+              f"`{P.AMBIENTE} receber`.")
         print("Se a versão certa é a da pasta:")
         print("  " + A.para_a_pasta(trocados))
         return C.SAIDA_RECUSADO
@@ -148,12 +149,41 @@ def _completar_lista(gitdir, projeto, juncao):
     clonar.completar_lista(gitdir, projeto, juncao["junta"] if juncao else "HEAD")
 
 
-def _apagar(real, gitdir, pedidos):
-    """O `salvar --apagar`: um commit só com a saída dos caminhos pedidos, e então o índice e a pasta."""
-    if J.ler(gitdir):
-        print(f"não apaguei nada: há uma junção com o servidor por terminar. Termine-a com `{P.AMBIENTE} salvar`; para "
-              "resolver um arquivo marcado apagando-o, apague-o da pasta antes.")
+def _apagar_marcado(real, gitdir, juncao, nomes):
+    """O `--apagar` do que a junção marcou: sai da pasta e do índice, e fica resolvido como apagado. Sem outro por
+    resolver, a junção termina como no salvar."""
+    alvos = [os.fsencode(c) for c in nomes]
+    if A.iguais_ao_codigo(real, alvos):
+        print("não apaguei nada: neste branch do código, a pasta tem a cópia que o git do código guarda. Volte ao seu "
+              "branch e rode de novo.")
         return C.SAIDA_RECUSADO
+    A.apagar(gitdir, real, alvos)
+    J.resolver_apagando(gitdir, juncao, nomes)  # só depois: parado antes, o salvar não a fecha sem o arquivo
+    print(ui.plural(len(alvos), "arquivo saiu", "arquivos saíram") + " da pasta, e a junção o conta como apagado:")
+    A.listar([A.legivel(c) for c in alvos])
+    A.devolver(gitdir, real)
+    _completar_lista(gitdir, real, juncao)
+    if J.marcas(gitdir, real, juncao) or J.ausentes(real, juncao):
+        print("A junção continua por terminar.")
+        for linha in J.o_que_falta(gitdir, real, juncao):
+            print(linha)
+        return C.SAIDA_FEITO
+    return _concluir(real, gitdir, juncao)
+
+
+def _apagar(real, gitdir, pedidos, esperou):
+    """O `salvar --apagar`: um commit só com a saída dos caminhos pedidos, e então o índice e a pasta. Com uma junção
+    por terminar, só sai o que ela marcou, e para quem já a viu."""
+    juncao = J.ler(gitdir)
+    if juncao and juncao["aplicada"] and not juncao.get("desistindo"):
+        juncao = J.pendente(gitdir, real)[0]  # a que terminou antes de a anotação sair é esquecida aqui
+    if juncao:
+        nomes = sorted({A.relativo(real, p) for p in pedidos})
+        if esperou or not juncao["aplicada"] or juncao.get("desistindo") or not set(nomes) <= set(juncao["marcados"]):
+            print(f"não apaguei nada: há uma junção com o servidor por terminar. Termine-a com `{P.AMBIENTE} salvar`. "
+                  f"Antes disso, só dá para apagar um arquivo que ela marcou: `{P.AMBIENTE} salvar --apagar <arquivo>`.")
+            return C.SAIDA_RECUSADO
+        return _apagar_marcado(real, gitdir, juncao, nomes)
     alvos, recusas = A.a_apagar(gitdir, real, pedidos)
     if recusas:
         print("não apaguei nada:")
@@ -209,7 +239,7 @@ def salvar(projeto, apagar=(), da_pasta=()):
     S.recusar_outra_pasta(gitdir, projeto)
     with vez(gitdir, projeto) as esperou, A.anotando(gitdir, projeto):
         if apagar:
-            return _apagar(projeto, gitdir, apagar)
+            return _apagar(projeto, gitdir, apagar, esperou)
         A.devolver(gitdir, projeto)
         if da_pasta:
             da_pasta, recusas = A.da_pasta(gitdir, projeto, da_pasta)

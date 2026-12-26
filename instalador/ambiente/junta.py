@@ -8,6 +8,7 @@ o que era da pessoa já está num commit, e o que parou no meio o comando seguin
 import hashlib
 import json
 import os
+import shlex
 import subprocess
 import tempfile
 
@@ -210,7 +211,9 @@ def _calcular(gitdir, projeto, nosso, deles):
             # a versão que fica sai do commit, nunca do disco: ali o nome que só muda maiúscula pode ser outro
             modo, sha = meus.get(caminho) or dele[caminho]
             if caminho not in meus or caminho not in dele:
-                avisos.append(f"{caminho}: um lado apagou e o outro mudou; ficou a versão mudada.")
+                avisos.append(f"{caminho}: um lado apagou e o outro mudou; ficou a versão mudada. Para apagar de vez, "
+                              "com a junção terminada: "
+                              f"`{P.AMBIENTE} salvar --apagar {shlex.quote(_legivel(caminho))}`.")
             elif modo != LINK and _para_gente(caminho) and _marcado(os.path.join(arvore, caminho)):
                 sha = _sha(git("hash-object", "-w", "--no-filters", "--", caminho))
                 marcados.append(caminho)
@@ -454,6 +457,18 @@ def marcas(gitdir, projeto, estado):
     return sobras
 
 
+def ausentes(projeto, estado):
+    """Os marcados que não estão na pasta: a falta não resolve a junção."""
+    return [c for c in estado["marcados"]
+            if _passa_por_link(projeto, c) or not os.path.isfile(os.path.join(projeto, c))]
+
+
+def resolver_apagando(gitdir, estado, caminhos):
+    """O que a pessoa pediu para apagar sai dos marcados. O índice, já sem ele, é o que o commit da junção leva."""
+    estado["marcados"] = [c for c in estado["marcados"] if c not in caminhos]
+    _anotar(gitdir, estado)
+
+
 def _ficaram_inteiros(gitdir, estado):
     linhas = [f"{c}: mudou nos dois lados; ficou a sua versão; a do servidor está em "
               f"{_copia(gitdir, estado['deles'], c)}" for c in estado["inteiros"]]
@@ -489,11 +504,16 @@ def o_que_falta(gitdir, projeto, estado):
     linhas = list(estado["avisos"])
     linhas += ["Ainda há marca da junção em:", *("  " + s for s in sobras)] if sobras else []
     linhas += _ficaram_inteiros(gitdir, estado)
+    faltam = ausentes(projeto, estado)
+    if faltam:
+        linhas += ["A junção marcou e não está na pasta, e a falta não a resolve:", *("  " + c for c in faltam),
+                   f"O `{P.AMBIENTE} receber` traz de volta; num branch antigo do código, volte antes ao seu. Para "
+                   f"apagar de vez: `{P.AMBIENTE} salvar --apagar <arquivo>`."]
     if sobras:
         linhas.append(f"Deixe o que vale, apague as marcas e rode `{P.AMBIENTE} salvar`.")
-    elif estado["inteiros"] or estado["mexidos"]:
+    elif not faltam and (estado["inteiros"] or estado["mexidos"]):
         linhas.append(f"Para terminar a junção, rode `{P.AMBIENTE} salvar`.")
-    else:
+    elif not faltam:
         linhas.append(f"As marcas já saíram: rode `{P.AMBIENTE} salvar` para terminar a junção.")
     return linhas + [f"Para voltar ao que era antes: {P.AMBIENTE} receber --desistir"]
 

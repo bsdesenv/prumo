@@ -2,7 +2,7 @@
 volta, e o que a pessoa pede para apagar sai.
 
 O arquivo salvo que não está na pasta não é um pedido para apagar: o git do código troca e apaga o que ignora sem
-perguntar. Saem com um salvar comum só o que mudou de nome e o marcado de uma junção que a pessoa está resolvendo.
+perguntar. Sai com um salvar comum só o que mudou de nome, e a falta nunca resolve uma junção.
 Pelo mesmo motivo, o que o git do código pôs na pasta, ou o que foi editado em cima de uma cópia dele, não é salvo sem
 a pessoa pedir. Os caminhos são em bytes, relativos à raiz do projeto. Também mora aqui o git do sobreposto que o
 local.py usa.
@@ -228,19 +228,18 @@ def olhar(gitdir, projeto, tudo=False):
                          "-z", "--no-renames", "--", *spec)
     faltam = [c for c, (modo, _) in salvos.items() if not _esta(projeto, c, modo)]
     juncao = J.ler(gitdir)
-    # só o que a pessoa já viu marcado: antes disso a falta não resolve nada
+    # só o que a pessoa já viu marcado
     marcados = {os.fsencode(c) for c in juncao["marcados"]} if juncao and juncao["aplicada"] else set()
-    resolvidos = [c for c in faltam if c in marcados]
-    faltam = [c for c in faltam if c not in marcados]
     # o marcado entra como a pessoa o deixou: de fora, iriam ao commit as marcas
     mudaram = [c for c in mexidos if c not in faltam and c not in marcados]
     de_fora = do_codigo(gitdir, projeto, salvos, [*novos, *mudaram, *faltam])
     novos = [n for n in novos if n not in de_fora]
-    renomeados = _renomeados(gitdir, projeto, faltam, novos, salvos)
+    # o marcado não sai nem por troca de nome: a falta não resolve a junção
+    renomeados = _renomeados(gitdir, projeto, [c for c in faltam if c not in marcados], novos, salvos)
     for caminho in renomeados:  # quem mudou de nome sai, rastreado ou não
         de_fora.pop(caminho, None)
-    fora = {*faltam, *resolvidos, *de_fora}
-    mudados = sorted({c for c in mexidos if c not in fora} | set(resolvidos))
+    fora = {*faltam, *de_fora}
+    mudados = sorted(c for c in mexidos if c not in fora)
     sumidos = [c for c in faltam if c not in renomeados and c not in de_fora]
     return Pasta(salvos, novos, mudados, sumidos, renomeados, dentro, preparados, de_fora)
 
@@ -371,10 +370,14 @@ def dizer_do_codigo(fora, titulo="Ficou de fora, por causa do git do código:"):
         print("  " + para_a_pasta(presentes))
 
 
+def relativo(projeto, pedido):
+    """O caminho pedido, a partir da raiz do projeto e com barra."""
+    return os.path.relpath(os.path.join(projeto, pedido), projeto).replace(os.sep, "/")
+
+
 def _abrangidos(visto, projeto, pedido):
     """(os salvos e os que não estão no ambiente que o pedido abrange). Uma pasta vale por tudo o que há nela."""
-    rel = os.path.relpath(os.path.join(projeto, pedido), projeto)
-    caminho = os.fsencode(rel.replace(os.sep, "/"))
+    caminho = os.fsencode(relativo(projeto, pedido))
     if caminho in visto.salvos:
         return [caminho], []
     pasta = caminho + b"/"
