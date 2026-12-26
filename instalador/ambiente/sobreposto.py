@@ -193,6 +193,24 @@ def garantir_bytes(gitdir, projeto):
     _escrever(caminho, dados, MODO_TEXTO)
 
 
+def legivel(caminho):
+    """O nome para imprimir: o byte que não é UTF-8 e o caractere de controle saem escapados."""
+    texto = os.fsencode(caminho).decode("utf-8", "backslashreplace")
+    return "".join(x if x.isprintable() else repr(x)[1:-1] for x in texto)
+
+
+FORMA = "<arquivo ou pasta>"  # o que um comando pronto leva no lugar dos nomes que ele não pode levar
+
+
+def argumentos(nomes):
+    """Os nomes como vão num comando pronto para copiar, o que tem espaço ou sinal entre aspas. Com um que a tela
+    mostra diferente do que é, vai a FORMA: o copiado pegaria outro arquivo, ou nenhum."""
+    if any(legivel(n) != n for n in nomes):
+        return FORMA
+    aspas = (lambda n: '"%s"' % n if " " in n else n) if os.name == "nt" else shlex.quote
+    return " ".join(map(aspas, nomes))
+
+
 def destino_do_link(caminho, alvo):
     """Onde o link cai dentro do projeto, ou None: alvo absoluto, que sai dele, ou com ".." depois de um nome, que o
     sistema resolveria por onde o nome levar."""
@@ -225,9 +243,7 @@ def dica_de_apagar(caminho, projeto, gitdir, chega=False):
 
 
 def aviso_de_link(caminho, destino, projeto, gitdir, chega=False):
-    from instalador.ambiente import pasta  # aqui dentro: a pasta carrega este módulo
-
-    return (f"{pasta.legivel(caminho)} é um link para {pasta.legivel(destino)}, que não existe mais. Aponte-o para o "
+    return (f"{legivel(caminho)} é um link para {legivel(destino)}, que não existe mais. Aponte-o para o "
             f"arquivo certo, ou apague-o, e rode `{P.AMBIENTE} salvar`."
             f"{dica_de_apagar(caminho, projeto, gitdir, chega)}")
 
@@ -343,6 +359,10 @@ def _ler_kit(bruto, caminho):
         raise ErroSobreposto(f"{caminho} não lê como JSON: o resumo não foi gravado") from e
 
 
+def _texto_do_kit(dados):
+    return (json.dumps(dados, indent=1, ensure_ascii=False) + "\n").encode("utf-8")  # o formato do acoes.py
+
+
 def _com_resumo(git, frase):
     """O bloco git com o resumo: no lugar, se já há; senão, logo depois de destinos. As outras chaves ficam."""
     if CHAVE_RESUMO in git:
@@ -365,40 +385,56 @@ def _bloco_git(bruto):
     return git if isinstance(git, dict) else {}
 
 
-def _coberto(gitdir, nome):
+def coberto(gitdir, nome):
     """O caminho está na lista de agora (prumo/caminhos): é do ambiente. O índice ainda pode guardar o que saiu dela."""
     with open(os.path.join(gitdir, C.ARQ_CAMINHOS), encoding="utf-8") as f:
         return any(nome == c or nome.startswith(c.rstrip("/") + "/") for c in f.read().splitlines())
 
 
-def gravar_escolha(projeto, destinos):
+def gravar_escolha(projeto, destinos, do_ambiente=None):
     """A escolha que muda o destino de um grupo vai ao índice do ambiente na hora, com o kit.json que o instalar acabou
     de escrever: com a cópia dele ainda no código, o salvar o deixaria de fora, e o comando seguinte desfaria a escolha.
-    A resposta que só repete a salva não grava nada."""
+    A resposta que só repete a salva não grava nada. `do_ambiente` é o kit_salvo de antes de o instalar escrever: o da
+    pasta tinha vindo do git do código, então a gravação parte do salvo, troca só os destinos e o resumo, e o da pasta
+    fica de fora."""
     gitdir = ligado(projeto)
+    real = os.path.realpath(projeto)
     nome = ARQ_KIT.replace(os.sep, "/")
-    if not _coberto(gitdir, nome) or not os.path.isfile(os.path.join(projeto, ARQ_KIT)):
+    if not coberto(gitdir, nome) or not os.path.isfile(os.path.join(projeto, ARQ_KIT)):
         return
     from instalador.ambiente import pasta  # aqui dentro: a pasta carrega este módulo
 
-    salvo = pasta.git(gitdir, os.path.realpath(projeto), "cat-file", "blob", ":" + nome)
-    if salvo.returncode == 0 and _bloco_git(salvo.stdout).get(CHAVE_DESTINOS) == destinos:
-        return
-    args = ("--literal-pathspecs", "add", "-f", "--", nome)
-    pasta.ou_erro(pasta.git(gitdir, os.path.realpath(projeto), *args), "não deu para gravar a escolha no ambiente")
-    if gravar_resumo(projeto):  # o resumo acompanha os destinos, e vai junto
-        pasta.ou_erro(pasta.git(gitdir, os.path.realpath(projeto), *args), "não deu para gravar a escolha no ambiente")
+    def git(*args, entrada=None):
+        r = pasta.git(gitdir, real, *args, entrada=entrada)
+        return pasta.ou_erro(r, "não deu para gravar a escolha no ambiente").stdout
+
+    salvo = pasta.git(gitdir, real, "cat-file", "blob", ":" + nome)
+    repete = salvo.returncode == 0 and _bloco_git(salvo.stdout).get(CHAVE_DESTINOS) == destinos
+    if do_ambiente is not None:
+        if not repete:
+            dados = json.loads(do_ambiente)
+            frase = D.resumo(destinos, D.GRUPOS_PADRAO, _host_confirmado(projeto))
+            dados["git"] = _com_resumo(dict(dados["git"], **{CHAVE_DESTINOS: destinos}), frase)
+            sha = git("hash-object", "-w", "--no-filters", "--stdin", entrada=_texto_do_kit(dados)).decode().strip()
+            git("update-index", "--add", "--cacheinfo", f"100644,{sha},{nome}")
+    elif not repete:
+        args = ("--literal-pathspecs", "add", "-f", "--", nome)
+        git(*args)
+        if gravar_resumo(projeto):  # o resumo acompanha os destinos, e vai junto
+            git(*args)
 
 
 def kit_salvo(projeto, gitdir=None):
-    """O kit.json salvo no ambiente, em bytes, quando é ele que diz os grupos à parte: o da pasta falta, ou veio do git
-    do código, pela conta do que o salvar deixa de fora (num branch antigo, é o velho). Senão, None, e vale o da pasta:
-    sem ambiente, antes do primeiro salvar, com o kit.json fora da lista de agora, com o salvo sem destinos e no dia a
-    dia."""
+    """O kit.json salvo no ambiente, em bytes, quando é ele que diz os grupos à parte: o da pasta falta, ou é cópia do
+    git do código, pela conta do que o salvar deixa de fora. Senão, None, e vale o da pasta: sem ambiente, antes do
+    primeiro salvar, com o salvo sem destinos, no dia a dia e quando a cópia é a que vale, porque a lista daqui já não
+    tem o caminho dela (a escolha foi feita aqui) ou ela diz que a spec é do projeto e o código, depois de deixar de
+    guardá-la, voltou a guardar (a equipe devolveu a spec). O salvo que o branch de agora já tinha antes da versão da
+    pasta nem conta como cópia."""
     gitdir = gitdir or ligado(projeto)
     if not gitdir or not _tem_head(gitdir):
         return None
-    from instalador.ambiente import pasta  # aqui dentro: a pasta carrega este módulo
+    from instalador.ambiente import do_codigo as G, pasta  # aqui dentro: os dois carregam este módulo
 
     real = os.path.realpath(projeto)
     nome = ARQ_KIT.replace(os.sep, "/")
@@ -415,15 +451,48 @@ def kit_salvo(projeto, gitdir=None):
         return None  # o dia a dia: a pasta é o salvo, e basta uma pergunta ao git
     if outra_pasta(gitdir, real):
         return None  # a cópia da pasta começa o ambiente dela, e lê o dela
-    if not _coberto(gitdir, nome):
-        return None  # a spec voltou ao projeto: o que o índice guarda dele já não diz nada
     salvo = pasta.git(gitdir, real, "cat-file", "blob", sha.decode("ascii")).stdout
     if not isinstance(_bloco_git(salvo).get(CHAVE_DESTINOS), dict):
         return None
+    if na_pasta is None:
+        return salvo
     chave = os.fsencode(nome)
-    if na_pasta is not None and chave not in pasta.do_codigo(gitdir, real, {chave: (modo, sha)}, [chave]):
+    if not coberto(gitdir, nome) or chave not in pasta.do_codigo(gitdir, real, {chave: (modo, sha)}, [chave]):
+        return None
+    if _destinos_de(na_pasta).get("spec") == D.PROJETO and G.voltou_a_guardar(real, chave):
         return None
     return salvo
+
+
+def _destinos_de(bruto):
+    """Os destinos do texto de um kit.json, ou {}."""
+    destinos = _bloco_git(bruto).get(CHAVE_DESTINOS)
+    return destinos if isinstance(destinos, dict) else {}
+
+
+def _destinos_da_pasta(projeto):
+    try:
+        with open(os.path.join(projeto, ARQ_KIT), "rb") as f:
+            return _destinos_de(f.read())
+    except OSError:
+        return {}
+
+
+def tira_a_spec(projeto, gitdir):
+    """O kit.json da pasta não põe a spec à parte, e a lista daqui ainda a tem."""
+    destinos = _destinos_da_pasta(projeto)
+    return bool(destinos) and destinos.get("spec") != D.APARTE and coberto(gitdir, ARQ_KIT.replace(os.sep, "/"))
+
+
+def o_que_fazer_com_o_kit(projeto, gitdir):
+    """A frase para o kit.json que o salvar deixa de fora. Não oferece git rm nem --da-pasta: o que vai à parte se
+    muda pelo instalar, com os grupos em que o da pasta difere do salvo já preenchidos."""
+    salvo = C.git_sobreposto(gitdir, projeto, "cat-file", "-p", ":" + ARQ_KIT.replace(os.sep, "/")).stdout
+    daqui, antes = _destinos_da_pasta(projeto), _destinos_de(salvo)
+    trocas = " ".join(f"--destino {g}={daqui[g]}" for g in D.GRUPOS_PADRAO
+                      if daqui.get(g) in (D.PROJETO, D.MAQUINA, D.APARTE) and daqui[g] != antes.get(g))
+    return ("O que vai à parte segue o kit.json salvo no ambiente. Num branch antigo, volte ao seu branch. Se a equipe "
+            f"mudou o que vai à parte, rode `{P.comando(P.NPX + ' instalar')} {trocas or '--destino <grupo>=<destino>'}`.")
 
 
 def git_que_vale(projeto, gitdir=None):
@@ -459,7 +528,7 @@ def gravar_resumo(projeto, renomear=False):
         return False
     frase = D.resumo(git[CHAVE_DESTINOS], D.GRUPOS_PADRAO, host)
     dados["git"] = _com_resumo(git, frase)
-    novo = (json.dumps(dados, indent=1, ensure_ascii=False) + "\n").encode("utf-8")  # o formato do acoes.py
+    novo = _texto_do_kit(dados)
     if novo == bruto:
         return False
     _escrever(caminho, novo)

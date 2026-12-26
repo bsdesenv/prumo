@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""O kit.json de um branch antigo não diz o que vai à parte: quem diz é o salvo no ambiente.
+"""Entre o kit.json que o git do código põe na pasta e o salvo no ambiente, vale o mais novo: o de um branch antigo
+não diz o que vai à parte, e o que a equipe devolveu ao projeto diz.
 
-A bancada é a do ambiente-some-da-pasta, com um kit.json velho commitado no branch antigo.
+A bancada é a do ambiente-some-da-pasta. O branch antigo guarda o kit.json de antes de o ambiente ir à parte.
 """
 import importlib.util
 import json
@@ -42,21 +43,8 @@ def lista(dev):
 
 
 def com_kit_velho(destinos):
-    """A bancada, com o branch antigo gravando um kit.json de `destinos` por cima da versão que o ambiente salvou, e a
-    Ana de volta no dela. Na história dele, a salva vem antes da velha."""
-    def montar(tmp, nome):
-        mesa = T.bancada(tmp, nome)
-        ana = mesa.ana
-        ana.git("checkout", "-q", "antigo")
-        assert ana.ler(KITJ).strip() == T.salvo(ana, KITJ), "o branch antigo não parte da versão salva"
-        ana.escrever(KITJ, kit(destinos))
-        ana.git("add", "-f", KITJ)
-        ana.git("commit", "-qm", "o kit antigo")
-        ana.git("checkout", "-q", "main")
-        rc, saida = ana.amb("receber")
-        assert rc == 0, saida
-        return mesa
-    return montar
+    """A bancada em que o commit de antes de o ambiente ir à parte tem um kit.json de `destinos`."""
+    return lambda tmp, nome: T.bancada(tmp, nome, kit_antigo=kit(destinos))
 
 
 def no_servidor_de(mesa):
@@ -77,8 +65,17 @@ def voltar(mesa, ana, gancho, caso, antes, servidor):
     conferir(caso + ": e o servidor continua com tudo", no_servidor_de(mesa) == servidor, tela)
 
 
-def diz_o_que_ficou(saida):
+def do_kit_sem_comando_perigoso(saida):
+    """O kit.json de fora manda voltar ao branch ou ao instalar; nenhum git rm nem --da-pasta o leva."""
+    comandos = [x for x in saida.splitlines() if x.strip().startswith("git rm") or "salvar --da-pasta" in x]
+    return (KITJ + ": " in saida and "volte ao seu branch" in saida and "--destino " in saida
+            and not any(KITJ in x for x in comandos))
+
+
+def diz_o_que_ficou(saida, do_kit=True):
+    """`do_kit` falso no receber: ele só diz o que está no caminho do que chega."""
     return (PLANO + ": " + T.COPIA in saida and "salvar --da-pasta " in saida
+            and (not do_kit or do_kit_sem_comando_perigoso(saida))
             and "não tem grupo à parte" not in saida and "atalho 4" not in saida)
 
 
@@ -102,7 +99,7 @@ def caso_destinos_no_projeto(tmp):
         head = ana.head()
         rc, saida = ana.amb("receber")
         conferir(caso + ": o receber diz o que ficou de fora, sem mexer em nada nem mandar ao instalador",
-                 rc == 3 and diz_o_que_ficou(saida) and ana.head() == head, saida)
+                 rc == 3 and diz_o_que_ficou(saida, do_kit=False) and ana.head() == head, saida)
         ana.escrever(OUTRO, "o que eu quero\n")
         rc, saida = ana.amb("salvar", "--da-pasta", OUTRO)
         conferir(caso + ": o salvar --da-pasta leva o pedido e diz o resto, e a lista não encolhe",
@@ -203,6 +200,115 @@ def caso_troca_de_destino(tmp):
              ".claude" not in lista(ana), saida + str(lista(ana)))
 
 
+DA_EQUIPE = json.dumps({"git": {"destinos": T.TUDO}, "da_equipe": "novo"}, indent=1) + "\n"
+
+
+def beto_com_o_kit_no_codigo(mesa):
+    """O Beto de uma equipe que nunca tirou o kit.json do código: ele sai do índice só para o clonar passar."""
+    mesa.ana.git("push", "-q", "origin", "main")
+    beto = D.Dev(mesa, "beto")
+    T.ignorar(beto)
+    beto.git("rm", "-q", "--cached", KITJ)
+    os.remove(T.caminho(beto, KITJ))
+    rc, saida = beto.amb("clonar", mesa.srv)
+    assert rc == 0, saida
+    beto.git("reset", "-q")
+    return beto
+
+
+def montar_devolvida(tmp, tirada):
+    """A mesa, a Ana e o Beto, e a Ana devolve a spec ao projeto pelo instalar, commita e envia o código."""
+    mesa = T.bancada(tmp, "devolvida%d" % tirada, tirar=tirada)
+    ana = mesa.ana
+    if tirada:  # o kit.json salvo é um que o código nunca teve
+        ana.escrever(KITJ, DA_EQUIPE)
+        rc, saida, outra = T.salvar_e_enviar(ana)
+        assert rc == 0, saida + outra
+        beto = T.beto_de(mesa)
+    else:  # o código segue com o kit.json, e só com ele
+        ana.git("rm", "-rq", "--cached", "docs/plans", ".claude", T.REGRAS, T.PRODUTO, T.GANCHO)
+        ana.git("commit", "-qm", "o ambiente sai do codigo, menos o kit")
+        beto = beto_com_o_kit_no_codigo(mesa)
+    beto.git("branch", "antes")
+    rc, saida = prumo(ana, "instalar.py", "--runtimes", "claude", "--destino", "spec=projeto")
+    assert "spec/" not in lista(ana), saida
+    ana.git("add", "-A", "spec")
+    ana.git("commit", "-qm", "a spec volta ao projeto")
+    ana.git("push", "-q", "origin", "main")
+    return mesa, ana, beto
+
+
+def caso_devolvida(tmp):
+    for tirada in (True, False):
+        caso = "spec devolvida, " + ("cópia tirada" if tirada else "kit.json nunca tirado do código")
+        mesa, ana, beto = montar_devolvida(tmp, tirada)
+        rc, saida, outra = T.salvar_e_enviar(ana)
+        conferir(caso + ": a Ana salva e envia sem aviso do que saiu do ambiente",
+                 rc == 0 and "Ficou de fora" not in outra and "depois do último salvar" not in outra, saida + outra)
+        produto = T.do_servidor(mesa, T.PRODUTO)
+        beto.git("pull", "-q")
+        rc, saida = beto.amb("salvar", "--da-pasta", KITJ)
+        conferir(caso + ": o --da-pasta do kit.json que tira a spec recusa com a frase do instalar",
+                 rc == 1 and "--destino spec=projeto" in saida and "git rm" not in saida, saida)
+
+        beto.escrever(T.PRODUTO, "produto do beto, no código\n")
+        beto.git("commit", "-qm", "produto", T.PRODUTO)
+        beto.escrever(PLANO, TEXTO + "do beto\n")
+        saidas = [beto.amb(comando) for comando in ("salvar", "enviar", "receber")]
+        tela = "".join(s for _, s in saidas)
+        conferir(caso + ": o Beto puxa e trabalha como sempre, e a lista dele já não tem a spec",
+                 all(rc == 0 for rc, _ in saidas) and "spec/" not in lista(beto), tela + str(lista(beto)))
+        conferir(caso + ": o plano vai ao servidor do ambiente, e a spec não",
+                 T.do_servidor(mesa, PLANO) == (TEXTO + "do beto").strip()
+                 and T.do_servidor(mesa, T.PRODUTO) == produto, tela)
+        beto.git("push", "-q", "origin", "main")
+
+        ana.git("pull", "-q")
+        saidas = [ana.amb("receber")]
+        ana.escrever(OUTRO, "plano da ana\n")
+        saidas += [ana.amb(comando) for comando in ("salvar", "enviar")]
+        tela = "".join(s for _, s in saidas)
+        conferir(caso + ": e a Ana recebe e envia",
+                 all(rc == 0 for rc, _ in saidas) and ana.ler(PLANO) == TEXTO + "do beto\n"
+                 and T.do_servidor(mesa, OUTRO) == "plano da ana" and "spec/" not in lista(ana), tela)
+
+        servidor = mesa.topo()
+        beto.git("checkout", "-q", "antes")
+        ida = [beto.amb(comando) for comando in ("salvar", "enviar")]
+        beto.git("checkout", "-q", "main")
+        volta = [beto.amb(comando) for comando in ("receber", "salvar", "enviar")]
+        tela = "".join(s for _, s in ida + volta)
+        conferir(caso + ": no branch de antes da devolução e de volta, nada muda no servidor, e a spec segue fora",
+                 all(rc in (0, 3) for rc, _ in ida) and all(rc == 0 for rc, _ in volta)
+                 and T.do_servidor(mesa, T.PRODUTO) == produto and "spec/" not in lista(beto)
+                 and beto.ler(T.PRODUTO) == "produto do beto, no código\n", tela + str(lista(beto)))
+
+        rc, saida = prumo(ana, "instalar.py", "--runtimes", "claude", "--destino", "spec=aparte")
+        rc2, mais, outra = T.salvar_e_enviar(ana)
+        conferir(caso + ": a Ana traz a spec de volta, com o que o Beto deixou no código",
+                 rc2 == 0 and "spec/" in lista(ana)
+                 and T.do_servidor(mesa, T.PRODUTO) == "produto do beto, no código", saida + mais + outra)
+
+
+def caso_escolha_com_o_velho(tmp):
+    """O kit.json velho está na pasta quando a pessoa escolhe um destino: o ambiente fica com o que só o novo tinha."""
+    for como in ("stash", "antigo"):
+        mesa = T.bancada(tmp, "escolha-" + como, tirar=como == "antigo")
+        ana = mesa.ana
+        ana.escrever(KITJ, DA_EQUIPE)
+        rc, saida, outra = T.salvar_e_enviar(ana)
+        assert rc == 0, saida + outra
+        ana.git("stash") if como == "stash" else ana.git("checkout", "-q", "antigo")
+        assert "da_equipe" not in ana.ler(KITJ), "a pasta não ficou com o kit.json velho"
+        rc, saida = prumo(ana, "instalar.py", "--runtimes", "claude", "--destino", "agente=maquina")
+        rc2, mais, outra = T.salvar_e_enviar(ana)
+        no_servidor = json.loads(T.do_servidor(mesa, KITJ))
+        conferir("escolher um destino com o kit.json velho na pasta (%s): o servidor fica com o novo e a escolha" % como,
+                 rc2 == 0 and no_servidor.get("da_equipe") == "novo"
+                 and no_servidor["git"]["destinos"]["agente"] == "maquina", saida + mais + outra)
+
+
 if __name__ == "__main__":
     sys.exit(D.provar("ambiente-kit-antigo", (caso_destinos_no_projeto, caso_menos_grupos,
-                                              caso_grupo_que_o_outro_pos, caso_troca_de_destino)))
+                                              caso_grupo_que_o_outro_pos, caso_troca_de_destino, caso_devolvida,
+                                              caso_escolha_com_o_velho)))

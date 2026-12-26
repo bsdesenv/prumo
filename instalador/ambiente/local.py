@@ -190,8 +190,9 @@ def _apagar(real, gitdir, pedidos, esperou):
     return C.SAIDA_FEITO
 
 
-def iniciar(projeto, escolhidos=None):
-    """`escolhidos` são os destinos que o instalar acabou de resolver: a escolha dele vale na hora."""
+def iniciar(projeto, escolhidos=None, do_ambiente=None):
+    """`escolhidos` são os destinos que o instalar acabou de resolver: a escolha dele vale na hora. `do_ambiente` é o
+    kit_salvo de antes de ele escrever."""
     gitdir = S.ligado(projeto)
     if gitdir:  # antes dos destinos: o kit.json pode ser um dos que sumiram
         # antes também de olhar se o repositório existe: da worktree, criar outro trocaria a ligação de todas as pastas
@@ -211,7 +212,7 @@ def iniciar(projeto, escolhidos=None):
         if parou:
             return C.SAIDA_OUTRO_ANDOU
         if escolhidos:
-            S.gravar_escolha(projeto, escolhidos)
+            S.gravar_escolha(projeto, escolhidos, do_ambiente)
         if juncao:
             return _concluir(projeto, gitdir, juncao)
         return _salvar(projeto, gitdir, destinos.get("planos") == D.APARTE)
@@ -322,7 +323,7 @@ def _estado_arquivos(real, gitdir, dona):
         print(f"Arquivos salvos que não estão na pasta: {len(visto.sumidos)}.{frase}")
         A.listar([A.legivel(c) for c in visto.sumidos])
     IX.dizer_repositorios(visto.dentro)
-    A.dizer_do_codigo(visto.do_codigo)
+    A.dizer_do_codigo(gitdir, real, visto.do_codigo)
     return len(sujos), len(visto.sumidos)
 
 

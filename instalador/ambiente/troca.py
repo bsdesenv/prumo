@@ -164,7 +164,8 @@ def _barrado_por_sujo(gitdir, projeto, head, sha, difs, comando):
     sujos = [s for s in map(os.fsdecode, A.por_salvar(visto)) if s in caminhos]
     faltam = [s for s in map(os.fsdecode, visto.sumidos) if s in caminhos and s not in sujos]
     do_codigo = {c: v for c, v in visto.do_codigo.items() if os.fsdecode(c) in caminhos}
-    A.dizer_do_codigo(do_codigo, "não mexi em nada: chegaria mudança no que o salvar deixa de fora aqui:")
+    A.dizer_do_codigo(gitdir, projeto, do_codigo,
+                      "não mexi em nada: chegaria mudança no que o salvar deixa de fora aqui:")
     ditos = sujos + faltam + list(map(os.fsdecode, do_codigo))
     # o que o salvar não leva (está noutro repositório) ou não resolve (está onde chega uma pasta, ou o contrário)
     presos = [c for c in J.no_caminho(projeto, difs) if c not in ditos]
@@ -402,13 +403,13 @@ def _aviso(gitdir, projeto, host, base, head, commits, so):
         print(f"Este é o ambiente do projeto que está em {ponte[C.TRAILER_ORIGEM]}")
     if so:
         return
-    visto = A.olhar(gitdir, projeto, tudo=True)
+    visto = A.olhar(gitdir, projeto)  # pela lista de agora: o que saiu dela o salvar já não leva
     n = len(A.por_salvar(visto))
     if n:
         ficaram = ("1 arquivo mudou depois do último salvar e não vai" if n == 1
                    else f"{n} arquivos mudaram depois do último salvar e não vão")
         print(f"{ficaram} agora. Para levar, rode `{P.AMBIENTE} salvar` e envie de novo.")
-    A.dizer_do_codigo(visto.do_codigo)
+    A.dizer_do_codigo(gitdir, projeto, visto.do_codigo)
 
 
 def _avisar_do_codigo(gitdir, projeto):

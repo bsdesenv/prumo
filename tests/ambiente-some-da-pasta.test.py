@@ -85,9 +85,10 @@ def caminho(dev, rel):
     return os.path.join(dev.projeto, rel)
 
 
-def bancada(tmp, nome, tirar=True):
+def bancada(tmp, nome, tirar=True, kit_antigo=None):
     """A Ana tinha o ambiente no código. O branch antigo ainda o guarda, com a versão velha; o main já não, ou, sem
-    `tirar`, também guarda."""
+    `tirar`, também guarda. Com `kit_antigo`, o kit.json que o branch antigo guarda é esse, de antes de o ambiente ir
+    à parte."""
     mesa = Mesa.__new__(Mesa)
     mesa.raiz = os.path.join(tmp, nome)
     os.makedirs(mesa.raiz)
@@ -99,11 +100,13 @@ def bancada(tmp, nome, tirar=True):
     ana = Dev(mesa, "ana")
     kit = '{"git": {"destinos": {"spec": "aparte", "planos": "aparte", "agente": "aparte", "instrucoes": "aparte"}}}\n'
     for rel, texto in (("app.py", "x = 1\n"), (PLANO, "velho\n"), (OUTRO, "velho y\n"), (PRODUTO, "velho p\n"),
-                       (REGRAS, "regras velhas\n"), (KITJ, kit), (GANCHO, "#!/bin/sh\n"), (AJUSTES, "{}\n")):
+                       (REGRAS, "regras velhas\n"), (KITJ, kit_antigo or kit), (GANCHO, "#!/bin/sh\n"),
+                       (AJUSTES, "{}\n")):
         ana.escrever(rel, texto)
     ana.git("add", "-A")
     ana.git("commit", "-qm", "tudo junto")
     ana.git("branch", "antigo")
+    ana.escrever(KITJ, kit)
     with open(caminho(ana, ".git/info/exclude"), "a", encoding="utf-8") as f:
         f.write("\n".join(destinos.linhas_exclude(TUDO, destinos.GRUPOS_PADRAO)) + "\n")
     rc, saida = ana.amb("iniciar")

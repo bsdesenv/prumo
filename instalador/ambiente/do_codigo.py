@@ -8,7 +8,6 @@ do git: o arquivo fica no disco.
 import collections
 import os
 import re
-import shlex
 import subprocess
 
 from instalador.ambiente import sobreposto as S
@@ -156,8 +155,17 @@ def conhecidos(projeto, blobs):
     return {blob for blob, linha in zip(blobs, saida.splitlines()) if not linha.endswith(b" missing")}
 
 
+def voltou_a_guardar(projeto, caminho):
+    """O código tinha deixado de guardar o caminho e voltou a guardar: ele está no índice, e a história do branch de
+    agora tem uma saída dele."""
+    if caminho not in rastreados(projeto, [caminho]):
+        return False
+    return any(not blob.strip(b"0") for _, blob in historia(projeto, [caminho], "HEAD").get(caminho, ()))
+
+
 def historia(projeto, caminhos, *refs):
-    """{caminho: os (modo, blob) que os commits alcançados por `refs` guardam dele, do mais antigo ao mais novo}."""
+    """{caminho: os (modo, blob) que os commits alcançados por `refs` guardam dele, do mais antigo ao mais novo}. Onde
+    ele saiu, o blob é o zerado."""
     linhas = collections.defaultdict(list)
     for bloco in _blocos(caminhos):
         partes = iter(_ler(projeto, "-c", "log.diffMerges=separate", "-c", "log.follow=false", "--literal-pathspecs",
@@ -168,7 +176,8 @@ def historia(projeto, caminhos, *refs):
             if meta.startswith(b":"):
                 campos = meta[1:].split()
                 linhas[next(partes)].append(((campos[0], campos[2]), (campos[1], campos[3])))  # o velho e o novo
-    return {c: [v for par in reversed(pares) for v in par if v[1].strip(b"0")] for c, pares in linhas.items()}
+    return {c: [v for velho, novo in reversed(pares) for v in ((velho, novo) if velho[1].strip(b"0") else (novo,))]
+            for c, pares in linhas.items()}
 
 
 def resumir(todos, achados):
@@ -184,7 +193,7 @@ def resumir(todos, achados):
 
 
 def comando(entradas):
-    """O git rm --cached da lista, com o nome que tem espaço ou sinal entre aspas."""
-    aspas = (lambda c: '"%s"' % c if " " in c else c) if os.name == "nt" else shlex.quote
-    pasta = "-r " if any(e.endswith("/") for e in entradas) else ""
-    return "git rm %s--cached %s" % (pasta, " ".join(aspas(e.rstrip("/")) for e in entradas))
+    """O git rm --cached dos caminhos, "pasta/" para o que há nela."""
+    args = S.argumentos([e.rstrip("/") for e in entradas])
+    pasta = "-r " if args == S.FORMA or any(e.endswith("/") for e in entradas) else ""
+    return "git rm %s--cached %s" % (pasta, args)

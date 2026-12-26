@@ -81,7 +81,7 @@ def por_no_indice(gitdir, real, da_pasta=()):
     if presos:
         print("Ficou de fora, porque está no lugar de um arquivo salvo que não está na pasta:")
         A.listar([A.legivel(n) for n in presos])
-    A.dizer_do_codigo({c: v for c, v in visto.do_codigo.items() if c not in pedidos})
+    A.dizer_do_codigo(gitdir, real, {c: v for c, v in visto.do_codigo.items() if c not in pedidos})
 
 
 def dizer_repositorios(dentro):

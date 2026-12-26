@@ -12,7 +12,6 @@ local.py usa.
 import collections
 import contextlib
 import os
-import shlex
 import stat
 import subprocess
 
@@ -22,12 +21,11 @@ from instalador.ambiente import do_codigo as G
 from instalador.ambiente import junta as J
 from instalador.ambiente import sobreposto as S
 from instalador.ambiente.contrato import VARIAVEIS_DO_PROJETO, ContratoAmbiente as C
+from instalador.ambiente.sobreposto import legivel
+from instalador.ambiente.telas import (COPIA, FALTA, MAX_LISTA, OUTRA, dizer_do_codigo, linha_do_kit, listar,
+                                       para_a_pasta, pronto)
 
-MAX_LISTA = 20
-# Por que um arquivo fica de fora, dito na tela ao lado do nome.
-COPIA = "é igual a uma versão que o git do código guarda"
-OUTRA = "foi editado em cima de outra cópia do git do código"
-FALTA = "não está na pasta, e o git do código o rastreia"
+KIT = os.fsencode(S.ARQ_KIT.replace(os.sep, "/"))
 
 # salvos: o índice inteiro da lista. novos, mudados e renomeados (o nome antigo) são o que o salvar grava; sumidos,
 # o que volta, e iguais, {sumido: o novo de mesmo conteúdo} dos que o git do código também guarda; dentro, as pastas
@@ -223,9 +221,8 @@ def _em_outra_copia(gitdir, projeto, codigo, salvos, no_codigo, caminhos):
 def do_codigo(gitdir, projeto, salvos, caminhos):
     """Dos caminhos em que a pasta difere do salvo, os que vieram do git do código: {caminho: (motivo, rastreado)}.
     É cópia o que é igual a uma versão que ele guarda desse caminho, em qualquer branch, a não ser que a história do
-    branch de agora passe pela versão salva antes de chegar à da pasta; o kit.json não tem essa exceção, porque diz o
-    que vai à parte. Não sendo cópia, a edição de um arquivo que ele rastreia só entra se não foi feita em cima de outra
-    cópia. O salvo entra nas comparações como o código o gravaria.
+    branch de agora passe pela versão salva antes de chegar à da pasta. Não sendo cópia, a edição de um arquivo que ele
+    rastreia só entra se não foi feita em cima de outra cópia. O salvo entra nas comparações como o código o gravaria.
     Onde só o modo mudou, a versão é o modo com o conteúdo: o conteúdo é o salvo, e o que pode ser velho é o modo.
     Antes do primeiro salvar do ambiente, tudo entra."""
     if not caminhos or git(gitdir, projeto, "rev-parse", "--verify", "-q", "HEAD").returncode:
@@ -251,8 +248,7 @@ def do_codigo(gitdir, projeto, salvos, caminhos):
         versao, salva = na_pasta[caminho], None
         if caminho in salvos:
             salva = como(caminho, salvos[caminho][0].encode("ascii"), no_codigo[caminho])
-        andou = caminho != os.fsencode(S.ARQ_KIT) and salva in ramo and versao in ramo
-        if not (andou and ramo.index(salva) < ramo.index(versao)):
+        if not (salva in ramo and versao in ramo and ramo.index(salva) < ramo.index(versao)):
             fora[caminho] = (COPIA, caminho in codigo if caminho in salvos else None)
     editados = [c for c in na_pasta if c not in copias and c in codigo and c not in so_modo]
     outras = _em_outra_copia(gitdir, projeto, codigo, salvos, no_codigo, [c for c in editados if c in salvos])
@@ -346,20 +342,9 @@ def no_lugar_de(novos, sumidos):
     return [n for n in novos if n in pais or sumidos.intersection(_pais(n))]
 
 
-def legivel(caminho):
-    return J._legivel(os.fsdecode(caminho))
-
-
 def aceito_legivel(impressao):
     """A linha de um achado aceito para a tela: os campos, separados por tab, cada um legível."""
     return "\t".join(legivel(campo) for campo in impressao.split("\t"))
-
-
-def listar(linhas):
-    for linha in linhas[:MAX_LISTA]:
-        print("  " + linha)
-    if len(linhas) > MAX_LISTA:
-        print(f"  mais {len(linhas) - MAX_LISTA}")
 
 
 def apagados(gitdir, projeto, antes, depois, titulo, presentes=None):
@@ -432,62 +417,12 @@ def devolver(gitdir, projeto):
               "sumiço pode ter sido dele:")
         listar([f"{legivel(c)}: igual a {legivel(iguais[c])}" for c in pares])
         print("Se foi você que trocou o nome, apague o antigo:")
-        print("  " + _pronto("--apagar", pares))
+        print("  " + pronto("--apagar", pares))
     if presos:
         print("Não trouxe de volta, e não mexi no que está no lugar:")
         listar([f"{legivel(c)}: {_o_que_esta_la(projeto, c)}" for c in presos])
         print(f"Tire do caminho o que está lá e rode `{P.AMBIENTE} receber`. Para apagar o arquivo de vez, "
               f"`{P.AMBIENTE} salvar --apagar <arquivo>`.")
-
-
-def _so_a_forma(caminhos):
-    """Um comando pronto não leva estes nomes: são demais para uma linha, ou algum a tela mostra diferente do que é, e
-    o copiado pegaria outro arquivo, ou nenhum."""
-    return len(caminhos) > MAX_LISTA or any(legivel(c) != os.fsdecode(c) for c in caminhos)
-
-
-def _pronto(opcao, caminhos):
-    """O salvar com a opção, pronto para copiar, ou a forma dele."""
-    if _so_a_forma(caminhos):
-        return f"{P.AMBIENTE} salvar {opcao} <arquivo ou pasta>"
-    return f"{P.AMBIENTE} salvar {opcao} " + " ".join(shlex.quote(os.fsdecode(c)) for c in caminhos)
-
-
-def _tirar_do_codigo(caminhos):
-    """O git rm --cached desses arquivos, pronto para copiar, ou a forma dele."""
-    if _so_a_forma(caminhos):
-        return "git rm -r --cached <arquivo ou pasta>"
-    return G.comando([os.fsdecode(c) for c in caminhos])
-
-
-def para_a_pasta(caminhos):
-    return _pronto("--da-pasta", caminhos)
-
-
-def dizer_do_codigo(fora, titulo="Ficou de fora, por causa do git do código:"):
-    """Os que ficam de fora, cada um com o motivo, e o que fazer em cada caso."""
-    if not fora:
-        return
-    print(titulo)
-    for rastreado, o_que_fazer in (
-            (True, "O git do código guarda uma cópia disso neste branch. Num branch antigo está certo assim: volte ao "
-                   "seu branch, e o que é do ambiente volta."),
-            (False, f"O git do código já não guarda isso: apague da pasta e rode `{P.AMBIENTE} receber`."),
-            (None, "O ambiente não tem estes arquivos, e tirá-los da pasta não traz nada de volta: ele só os guarda se "
-                   "você pedir.")):
-        grupo = sorted(c for c, (_, r) in fora.items() if r is rastreado)
-        if grupo:
-            listar([f"{legivel(c)}: {fora[c][0]}" for c in grupo])
-            print(o_que_fazer)
-            copias = [c for c in grupo if fora[c][0] != FALTA]
-            if rastreado and copias:
-                print("Se este já é o seu branch, acabe com isso de vez. Tire-os de lá (o arquivo fica no disco) e faça "
-                      "um commit:")
-                print("  " + _tirar_do_codigo(copias))
-    presentes = sorted(c for c, (motivo, _) in fora.items() if motivo != FALTA)
-    if presentes:
-        print("Se a versão certa é a da pasta:")
-        print("  " + para_a_pasta(presentes))
 
 
 def relativo(projeto, pedido):
@@ -523,6 +458,8 @@ def a_apagar(gitdir, projeto, pedidos):
         elif sujos:
             recusas.append(f"{legivel(pedido)}: tem mudança por salvar "
                            f"({', '.join(legivel(c) for c in sujos[:MAX_LISTA])})")
+        elif KIT in de_fora:
+            recusas.append(linha_do_kit(gitdir, projeto, visto.do_codigo[KIT][0]))
         elif de_fora:
             recusas.append(f"{legivel(pedido)}: a pasta tem uma versão que veio do git do código. Se é ela que vale, "
                            f"rode antes `{para_a_pasta(de_fora)}`")
@@ -540,6 +477,8 @@ def da_pasta(gitdir, projeto, pedidos):
         if not dentro and not novos:
             recusas.append(f"{legivel(pedido)}: não é arquivo do ambiente")
         alvos.update(dentro, novos)
+    if KIT in alvos and S.tira_a_spec(projeto, gitdir):  # salvo assim, o enviar o recusaria
+        recusas.append(linha_do_kit(gitdir, projeto, visto.do_codigo.get(KIT, ("tira a spec do ambiente",))[0]))
     return alvos, recusas
 
 

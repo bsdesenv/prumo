@@ -8,7 +8,6 @@ o que era da pessoa já está num commit, e o que parou no meio o comando seguin
 import hashlib
 import json
 import os
-import shlex
 import subprocess
 import tempfile
 
@@ -75,12 +74,6 @@ def _passa_por_link(projeto, caminho):
     return any(os.path.islink(os.path.join(projeto, *partes[:n])) for n in range(1, len(partes) + 1))
 
 
-def _legivel(caminho):
-    """O nome para imprimir: o byte que não é UTF-8 e o caractere de controle saem escapados."""
-    texto = os.fsencode(caminho).decode("utf-8", "backslashreplace")
-    return "".join(x if x.isprintable() else repr(x)[1:-1] for x in texto)
-
-
 def conferir_chegada(gitdir, projeto, antes, depois, tambem=()):
     """Do servidor só entra arquivo comum, ou link para um deles, dentro do que o ambiente pode ter: ele não põe código
     no projeto. `tambem` são as linhas de prumo/caminhos da lista que está chegando. Devolve os avisos: o link cujo
@@ -114,10 +107,10 @@ def conferir_chegada(gitdir, projeto, antes, depois, tambem=()):
     tortos = [c for _, _, c in chegam if any("\udc80" <= x <= "\udcff" for x in c)]  # o byte que não é UTF-8
     if tortos:
         raise ErroJuncao("o servidor traz arquivo com nome que não é UTF-8, e não mexi em nada. Quem o enviou dá "
-                         "outro nome:\n" + "\n".join("  " + _legivel(c) for c in sorted(tortos)))
+                         "outro nome:\n" + "\n".join("  " + S.legivel(c) for c in sorted(tortos)))
     if ruins:
         raise ErroJuncao("o servidor traz arquivo que o ambiente não pode ter (fora da lista dele, ou um link para fora dele):\n"
-                         + "\n".join("  " + _legivel(c) for c in sorted(ruins)))
+                         + "\n".join("  " + S.legivel(c) for c in sorted(ruins)))
     return avisos
 
 
@@ -203,7 +196,7 @@ def _calcular(gitdir, projeto, nosso, deles):
         chocam = (nomes - set(meus) - set(dele)) | {c for c in conflitos if any(n.startswith(c + "/") for n in nomes)}
         if chocam:
             raise ErroJuncao("o mesmo nome é arquivo num lado e pasta no outro: "
-                             + ", ".join(_legivel(n) for n in sorted(chocam))
+                             + ", ".join(S.legivel(n) for n in sorted(chocam))
                              + f". Nada mudou no projeto. Dê outro nome ao seu, rode `{P.AMBIENTE} salvar` e depois "
                              f"`{P.AMBIENTE} receber`.")
         marcados, inteiros, avisos, escolhas = [], [], [], []
@@ -211,9 +204,9 @@ def _calcular(gitdir, projeto, nosso, deles):
             # a versão que fica sai do commit, nunca do disco: ali o nome que só muda maiúscula pode ser outro
             modo, sha = meus.get(caminho) or dele[caminho]
             if caminho not in meus or caminho not in dele:
-                avisos.append(f"{_legivel(caminho)}: um lado apagou e o outro mudou; ficou a versão mudada. Para apagar "
+                avisos.append(f"{S.legivel(caminho)}: um lado apagou e o outro mudou; ficou a versão mudada. Para apagar "
                               "de vez, com a junção terminada: "
-                              f"`{P.AMBIENTE} salvar --apagar {shlex.quote(_legivel(caminho))}`.")
+                              f"`{P.AMBIENTE} salvar --apagar {S.argumentos([caminho])}`.")
             elif modo != LINK and _para_gente(caminho) and _marcado(os.path.join(arvore, caminho)):
                 sha = _sha(git("hash-object", "-w", "--no-filters", "--", caminho))
                 marcados.append(caminho)
@@ -350,7 +343,7 @@ def _levar(gitdir, projeto, antes, depois, guardar=None):
             if os.path.isfile(destino):
                 guardar(caminho)
         if not cabe:
-            raise ErroJuncao(f"há coisa sua no lugar de {_legivel(caminho)}: tire de lá e rode de novo")
+            raise ErroJuncao(f"há coisa sua no lugar de {S.legivel(caminho)}: tire de lá e rode de novo")
         if modo == "000000":
             _apagar(projeto, destino)
         else:
@@ -452,7 +445,7 @@ def marcas(gitdir, projeto, estado):
         with open(arquivo, "rb") as f:
             for n, linha in enumerate(_linhas(f.read()), 1):
                 if linha in (MARCA_INICIO, MARCA_FIM) or (linha == MARCA_MEIO and not meio_e_texto):
-                    sobras.append(f"{_legivel(caminho)}, linha {n}")
+                    sobras.append(f"{S.legivel(caminho)}, linha {n}")
                     break
     return sobras
 
@@ -470,10 +463,10 @@ def resolver_apagando(gitdir, estado, caminhos):
 
 
 def _ficaram_inteiros(gitdir, estado):
-    linhas = [f"{_legivel(c)}: mudou nos dois lados; ficou a sua versão; a do servidor está em "
-              f"{_legivel(_copia(gitdir, estado['deles'], c))}" for c in estado["inteiros"]]
-    linhas += [f"{_legivel(c)}: mudou enquanto o que chegava era gravado; ficou como você deixou; "
-               + (f"a versão que chegava está em {_legivel(copia)}" if copia else "no servidor ele foi apagado")
+    linhas = [f"{S.legivel(c)}: mudou nos dois lados; ficou a sua versão; a do servidor está em "
+              f"{S.legivel(_copia(gitdir, estado['deles'], c))}" for c in estado["inteiros"]]
+    linhas += [f"{S.legivel(c)}: mudou enquanto o que chegava era gravado; ficou como você deixou; "
+               + (f"a versão que chegava está em {S.legivel(copia)}" if copia else "no servidor ele foi apagado")
                for c, copia in estado["mexidos"].items()]
     return linhas + ["Se quiser algo de lá, traga para o arquivo."] if linhas else []
 
@@ -485,7 +478,7 @@ def explicar(gitdir, estado):
         print(f'O mesmo trecho mudou nos dois lados. Ficaram as duas versões, marcadas como "{SUA}" e '
               f'"{DO_SERVIDOR}", em:')
         for caminho in estado["marcados"]:
-            print("  " + _legivel(caminho))
+            print("  " + S.legivel(caminho))
         print("Deixe o que vale e apague as marcas; se você pedir, o assistente faz isso.")
     for linha in _ficaram_inteiros(gitdir, estado):
         print(linha)
@@ -507,7 +500,7 @@ def o_que_falta(gitdir, projeto, estado):
     faltam = ausentes(projeto, estado)
     if faltam:
         linhas += ["A junção marcou e não está na pasta, e a falta não a resolve:",
-                   *("  " + _legivel(c) for c in faltam),
+                   *("  " + S.legivel(c) for c in faltam),
                    f"O `{P.AMBIENTE} receber` traz de volta; num branch antigo do código, volte antes ao seu. Para "
                    f"apagar de vez: `{P.AMBIENTE} salvar --apagar <arquivo>`."]
     if sobras:
@@ -563,4 +556,4 @@ def contar_guardados(guardados):
     if guardados:
         print("O que você tinha escrito depois da junção ficou em:")
         for arquivo in guardados:
-            print("  " + _legivel(arquivo))
+            print("  " + S.legivel(arquivo))

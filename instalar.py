@@ -799,7 +799,7 @@ def _ligar_ambiente(a, ctx, proj, tela):
     escolhidos = ctx["respostas"]["valor"].get("destinos")
     if not acoes_mod.aparte_pedido(a.etapa, escolhidos):
         return None
-    codigo, valor = acoes_mod.ligar_ambiente(proj, escolhidos)
+    codigo, valor = acoes_mod.ligar_ambiente(proj, escolhidos, ctx.get("kit_do_ambiente"))
     if codigo:
         return falha("instalar: o ambiente à parte não ficou pronto: " + valor, 1)
     rotulo = "ambiente à parte"
@@ -922,6 +922,8 @@ def _conferir_de_novo(ctx, acoes, motor, do_atualizar):
 
 def _executar(a, acoes, motor, ctx, proj, kit, tela=False, interativo=False):
     """Escreve o plano, relata e devolve o código de saída."""
+    # antes de escrever, porque depois o da pasta já é outro: o salvo, quando o que está lá veio do git do código
+    ctx["kit_do_ambiente"] = sobreposto.kit_salvo(proj) if os.path.exists(respostas.kit_json_path(proj)) else None
     if tela:
         return _executar_tela(a, acoes, motor, ctx, proj, kit, interativo)
     registro = _ler_registro(proj)
