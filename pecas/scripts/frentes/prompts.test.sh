@@ -476,6 +476,43 @@ trocar "$R/docs/plans/$P.md" "devs: 2" "devs: 1"
 confere um-dev-da-pessoa "um dev só: sem prompt" "$(frentes "$R" prompts "$P")"
 [ -f "$R/$PASTA/README.md" ] && ok || falha um-dev-da-pessoa "o README da pessoa saiu"
 
+# ---- um-dev-da-pessoa-fica: o que o git não guarda igual, e o link, ficam, com o motivo, e o --conferir passa ----
+nao_guarda="o git ainda não guarda o que está nele. Commite ou salve no ambiente e rode de novo, ou apague-o."
+e_link="é um link, ou está numa pasta que é link. Confira e apague à mão, se for o caso."
+R=$T/um-dev-fica
+FORA=$T/um-dev-fora
+mkdir -p "$FORA/sete"
+printf 'de fora\n' > "$FORA/sete/prompt.md"
+printf 'de fora\n' > "$FORA/oito.md"
+repo_com_plano "$R"
+frentes "$R" prompts "$P" > /dev/null
+commitar "$R" "prompts"
+printf 'minha nota\n' >> "$R/$PASTA/frente-1/prompt.md"
+# a pasta da frente 2, commitada e igual, vira link para fora: o git a guarda, e mesmo assim fica
+mv "$R/$PASTA/frente-2" "$FORA/dois"
+ln -s "$FORA/dois" "$R/$PASTA/frente-2"
+ln -s "$FORA/sete" "$R/$PASTA/frente-7"
+mkdir -p "$R/$PASTA/frente-8" "$R/$PASTA/frente-9"
+ln -s "$FORA/oito.md" "$R/$PASTA/frente-8/prompt.md"
+printf 'escrito à mão\n' > "$R/$PASTA/frente-9/prompt.md"
+trocar "$R/docs/plans/$P.md" "devs: 2" "devs: 1"
+saida=$(frentes "$R" prompts "$P")
+confere um-dev-fica 0 "$?"
+contem um-dev-fica "prompts: o $PASTA/frente-1/prompt.md fica: $nao_guarda" "$saida"
+contem um-dev-fica "prompts: o $PASTA/frente-9/prompt.md fica: $nao_guarda" "$saida"
+for n in 2 7 8; do
+  contem um-dev-fica "prompts: o $PASTA/frente-$n/prompt.md fica: $e_link" "$saida"
+done
+contem um-dev-fica "prompts: README órfão apagado: $PASTA/README.md" "$saida"
+contem um-dev-fica "minha nota" "$(cat "$R/$PASTA/frente-1/prompt.md" 2>&1)"
+confere um-dev-fica "escrito à mão" "$(cat "$R/$PASTA/frente-9/prompt.md" 2>&1)"
+for f in dois/prompt.md sete/prompt.md oito.md; do
+  [ -f "$FORA/$f" ] && ok || falha um-dev-fica "apagou pelo link: $f"
+done
+saida=$(frentes "$R" prompts --conferir "$P")
+confere um-dev-fica-conferir 0 "$?"
+nao_contem um-dev-fica-conferir "órfão" "$saida"
+
 # ---- prompt-por-id, prompt-por-tarefa ----
 R=$T/base
 confere prompt-por-id "$(cat "$R/$PASTA/frente-1/prompt.md")" "$(frentes "$R" prompt "$P.1")"
@@ -536,6 +573,10 @@ frentes "$R" prompts "$P" > /dev/null
 mkdir -p "$R/$PASTA/frente-3"
 printf 'sobrou\n' > "$R/$PASTA/frente-3/prompt.md"
 saida=$(frentes "$R" prompts --conferir "$P")
+confere conferir-orfao-nao-commitado 0 "$?"
+confere conferir-orfao-nao-commitado "prompts: o $PASTA/frente-3/prompt.md fica: $nao_guarda" "$saida"
+commitar "$R" "sobra"
+saida=$(frentes "$R" prompts --conferir "$P")
 cod=$?
 confere conferir-orfao 1 "$cod"
 confere conferir-orfao-na-pasta "prompt órfão: $PASTA/frente-3/prompt.md. Rode: $F prompts $P" "$saida"
@@ -545,6 +586,7 @@ printf 'guia humano\n' > "$R/$PASTA/frente-3/guia.md"
 mkdir -p "$R/$PASTA/frente-4"
 printf 'sobrou\n' > "$R/$PASTA/frente-4/prompt.md"
 printf 'resto\n' > "$R/$PASTA/anotacao.md"
+commitar "$R" "mais sobras"
 saida=$(frentes "$R" prompts "$P")
 cod=$?
 confere orfao-apagado-guia-fica 0 "$cod"

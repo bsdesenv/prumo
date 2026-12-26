@@ -53,15 +53,21 @@ plano_a_parte() {
 
 # shellcheck disable=SC2154
 por_salvar() {
-  _c_gd=$(git -C "$RAIZ" config --local --get prumo.ambiente 2> /dev/null) || return 1
-  ! git -C "$RAIZ" --git-dir="$_c_gd" --work-tree="$RAIZ" -c core.fsmonitor=false diff --no-ext-diff --no-textconv \
-    --quiet HEAD -- "$@" 2> /dev/null
+  git -C "$RAIZ" config --local --get prumo.ambiente > /dev/null 2>&1 || return 1
+  ! do_ambiente diff --no-ext-diff --no-textconv --quiet HEAD -- "$@" 2> /dev/null
 }
 
 # shellcheck disable=SC2154
 do_ambiente() {
   _c_gd=$(git -C "$RAIZ" config --local --get prumo.ambiente 2> /dev/null) || return 1
-  git -C "$RAIZ" --git-dir="$_c_gd" --work-tree="$RAIZ" -c core.fsmonitor=false -c core.quotePath=false "$@"
+  # num gancho, o git do código deixa as variáveis dele (VARIAVEIS_DO_PROJETO, em instalador/ambiente/contrato.py):
+  # saem só daqui, no subshell
+  (
+    unset GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_COMMON_DIR GIT_DIR GIT_GRAFT_FILE GIT_IMPLICIT_WORK_TREE \
+      GIT_INDEX_FILE GIT_NO_REPLACE_OBJECTS GIT_OBJECT_DIRECTORY GIT_PREFIX GIT_REPLACE_REF_BASE GIT_SHALLOW_FILE \
+      GIT_WORK_TREE
+    git -C "$RAIZ" --git-dir="$_c_gd" --work-tree="$RAIZ" -c core.fsmonitor=false -c core.quotePath=false "$@"
+  )
 }
 
 ref_servidor() {

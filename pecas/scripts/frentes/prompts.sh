@@ -5,11 +5,11 @@
 #   prompts <plano>                        grava <pasta do plano>/frente-<n>/prompt.md (n de 1 a devs) e o
 #                                          <pasta do plano>/README.md (frentes/readme.sh), apaga o prompt
 #                                          órfão e imprime os caminhos dos prompts; com devs 1, apaga os
-#                                          prompts e o README gerado que o git já guarda,
-#                                          "um dev só: sem prompt" e saída 0
+#                                          prompts e o README gerado, "um dev só: sem prompt" e saída 0. Só
+#                                          apaga o que o git guarda igual e não é link (por_que_fica)
 #   prompts --conferir <plano>             não grava: 0 quando os prompts e o README são iguais ao gerado,
 #                                          1 com uma linha por falha (prompt falta|velho|órfão, README
-#                                          falta|velho)
+#                                          falta|velho|órfão); o órfão que o prompts não apaga só ganha aviso
 #   prompt <alvo>                          imprime o prompt salvo; alvo: <plano>.<n>, T-NNN ou <n>
 #
 # Entradas do prompt, e só elas (item 13 de ## Contratos): o `verificar-plano.sh --dados` (devs,
@@ -322,27 +322,8 @@ plano_ignorado() {
   return 1
 }
 
-# O README que o prompts gerou abre com a marca dele e, com um dev só, sobra como os prompts. Só sai o que o git que o
-# guarda (o do projeto, ou o ambiente) tem igual: o que ele não guardou pode ter mudança da pessoa.
-# 0 sai; 1 não há README com a marca; 2 fica.
-readme_sobra() {
-  rs="$PASTA_REL/README.md"
-  [ -f "$RAIZ/$rs" ] || return 1
-  case $(head -n 1 "$RAIZ/$rs" | tr -d '\r') in
-    "> id $PLANO · plano "*"gerado por "*" prompts $PLANO"?": não edite") ;;
-    *) return 1 ;;
-  esac
-  if plano_a_parte "$PLANO_REL"; then
-    do_ambiente ls-files --error-unmatch -- "$rs" > /dev/null 2>&1 && ! por_salvar "$rs" && return 0
-  else
-    git -C "$RAIZ" ls-files --error-unmatch -- "$rs" > /dev/null 2>&1 &&
-      git -C "$RAIZ" diff --no-ext-diff --no-textconv --quiet HEAD -- "$rs" 2> /dev/null && return 0
-  fi
-  return 2
-}
-
 # Os órfãos: frente-<n>/prompt.md com <n> numérico fora de 1 a devs, dentro da pasta do plano. Com um dev só não há
-# prompt: todos sobram, e o README gerado com eles.
+# prompt: todos sobram, e o README que o prompts gerou (abre com a marca dele) com eles.
 listar_orfaos() {
   for of in "$RAIZ/$PASTA_REL"/frente-*/prompt.md; do
     [ -f "$of" ] || continue
@@ -357,35 +338,48 @@ listar_orfaos() {
     done
     [ "$oesperado" -eq 1 ] || printf '%s\n' "$of"
   done
-  if [ "$DEVS" -lt 2 ] && readme_sobra; then printf '%s\n' "$RAIZ/$PASTA_REL/README.md"; fi
+  rs="$RAIZ/$PASTA_REL/README.md"
+  [ "$DEVS" -lt 2 ] && [ -f "$rs" ] || return 0
+  case $(head -n 1 "$rs" | tr -d '\r') in
+    "> id $PLANO · plano "*"gerado por "*" prompts $PLANO"?": não edite") printf '%s\n' "$rs" ;;
+  esac
 }
 
-# nome_do_orfao <caminho>: como a tela o chama.
-nome_do_orfao() {
-  case $1 in */README.md) echo README ;; *) echo prompt ;; esac
+# por_que_fica <caminho a partir de $RAIZ>: o prompts só apaga o que o git que guarda o arquivo (o do projeto, ou o
+# ambiente) tem igual, e que não é link nem está numa pasta que é link. Imprime o motivo do que fica; nada, se sai.
+por_que_fica() {
+  pf=$1
+  while [ "$pf" != . ]; do
+    if [ -L "$RAIZ/$pf" ]; then
+      echo "é um link, ou está numa pasta que é link. Confira e apague à mão, se for o caso."
+      return 0
+    fi
+    pf=$(dirname -- "$pf")
+  done
+  if plano_a_parte "$1"; then pgit=do_ambiente; else pgit=git; fi
+  pg=$($pgit rev-parse -q --verify "HEAD:$1") && [ "$pg" = "$($pgit hash-object --path="$1" -- "$1")" ] ||
+    echo "o git ainda não guarda o que está nele. Commite ou salve no ambiente e rode de novo, ou apague-o."
 }
 
-# conferir_orfaos: uma linha por órfão; havendo algum, falhas=1.
-conferir_orfaos() {
-  listar_orfaos > "$TMP/orfaos"
-  while IFS= read -r o; do
-    [ -n "$o" ] || continue
-    echo "$(nome_do_orfao "$o") órfão: $(rel "$o"). Rode: $FRENTES_REL prompts $PLANO"
-    falhas=1
-  done < "$TMP/orfaos"
-}
-
-apagar_orfaos() {
+# tratar_orfaos: o órfão que fica ganha o aviso com o motivo; o que pode sair é apagado, ou, no --conferir, acusado
+# (falhas=1). O que o comando não apaga não reprova a conferência.
+tratar_orfaos() {
   listar_orfaos > "$TMP/orfaos"
   while IFS= read -r o; do
     [ -n "$o" ] || continue
     _o_rel=$(rel "$o")
-    _o_nome=$(nome_do_orfao "$o")
-    if plano_a_parte "$PLANO_REL" && do_ambiente ls-files --error-unmatch -- "$_o_rel" > /dev/null 2>&1; then
-      # o ambiente guarda o órfão: sai por ele; o que está por salvar nele vai antes, que o --apagar recusa
-      if por_salvar "$_o_rel"; then
-        _o_saida=$(amb salvar 2>&1) || { echo "prompts: não salvei o ambiente, e o $_o_nome órfão $_o_rel não saiu: $_o_saida" >&2; exit 1; }
-      fi
+    case $o in */README.md) _o_nome=README ;; *) _o_nome=prompt ;; esac
+    _o_motivo=$(por_que_fica "$_o_rel")
+    if [ -n "$_o_motivo" ]; then
+      echo "prompts: o $_o_rel fica: $_o_motivo" >&2
+      continue
+    fi
+    if [ "$acao" = "conferir" ]; then
+      echo "$_o_nome órfão: $_o_rel. Rode: $FRENTES_REL prompts $PLANO"
+      falhas=1
+      continue
+    fi
+    if plano_a_parte "$_o_rel"; then
       _o_saida=$(amb salvar --apagar "$_o_rel" 2>&1) || { echo "prompts: o $_o_nome órfão $_o_rel não saiu do ambiente: $_o_saida" >&2; exit 1; }
     else
       rm -f "$o"
@@ -526,15 +520,7 @@ carregar "$planof" || {
 
 if [ "$DEVS" -lt 2 ]; then
   falhas=0
-  if ! plano_ignorado; then
-    if [ "$acao" = "conferir" ]; then
-      conferir_orfaos
-    else
-      apagar_orfaos
-      readme_sobra
-      [ $? -ne 2 ] || echo "prompts: o $PASTA_REL/README.md fica: o git ainda não guarda o que está nele. Commite ou salve no ambiente e rode de novo, ou apague-o." >&2
-    fi
-  fi
+  plano_ignorado || tratar_orfaos
   [ "$falhas" -eq 0 ] && echo "um dev só: sem prompt"
   exit "$falhas"
 fi
@@ -564,7 +550,7 @@ case $acao in
       fi
       i=$((i + 1))
     done
-    conferir_orfaos
+    tratar_orfaos
     gerar_readme || exit 1
     salvo="$PASTA_REL/README.md"
     if [ ! -f "$RAIZ/$salvo" ]; then
@@ -595,5 +581,5 @@ salvo="$PASTA_REL/README.md"
 if [ ! -f "$RAIZ/$salvo" ] || ! cmp -s "$TMP/ger/README.md" "$RAIZ/$salvo"; then
   cat "$TMP/ger/README.md" > "$RAIZ/$salvo" || exit 1
 fi
-apagar_orfaos
+tratar_orfaos
 exit 0

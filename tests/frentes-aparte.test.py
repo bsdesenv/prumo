@@ -6,6 +6,7 @@ A cena é a de frentes-aparte/apoio.py, montada uma vez; cada história parte de
 """
 import os
 import re
+import shutil
 import subprocess
 import sys
 
@@ -297,7 +298,7 @@ def tres_frentes(quem):
 
 def prompt_que_saiu(cena):
     """O plano perde a frente 3: o prompt dela sai da pasta e do ambiente, e o salvar não o traz de volta. O que o
-    ambiente não tem sai só da pasta, o editado fica no histórico, e a falha do ambiente não apaga por fora."""
+    ambiente não tem igual fica na pasta, com o aviso, e a falha do ambiente não apaga por fora."""
     ana = cena.ana
     orfao = PROMPT % 3
     disco, restam = os.path.join(ana.raiz, orfao), "".join(PROMPT % f + "\n" for f in (1, 2))
@@ -323,8 +324,9 @@ def prompt_que_saiu(cena):
     A.gravar(ana.raiz, A.PLANO, duas)
     antes = ana.chamadas()
     c, o, e = ana.frentes("prompts", A.PLANO)
-    A.conferir("o órfão que o ambiente não tem sai da pasta sem chamar o ambiente",
-               c == 0 and o == restam and not os.path.exists(disco) and ana.chamadas() == antes, (c, o, e))
+    aviso = "prompts: o %s fica: o git ainda não guarda o que está nele." % orfao
+    A.conferir("o órfão que o ambiente não tem fica, com o aviso, sem chamar o ambiente",
+               c == 0 and o == restam and aviso in e and os.path.isfile(disco) and ana.chamadas() == antes, (c, o, e))
 
     perder_a_terceira()
     c, o, e = sem_ambiente()
@@ -339,20 +341,22 @@ def prompt_que_saiu(cena):
 
     perder_a_terceira()
     A.gravar(ana.raiz, orfao, "anotação da Ana\n", "a")
-    c, o, e = sem_ambiente()
-    A.conferir("sem conseguir salvar a edição, o órfão fica como está",
-               c == 1 and o == restam and "não salvei o ambiente, e o prompt órfão %s não saiu: sem rede" % orfao in e
-               and "anotação da Ana" in ana.ler(orfao), (c, o, e))
+    antes = ana.chamadas()
     c, o, e = ana.frentes("prompts", A.PLANO)
-    A.conferir("o órfão editado sai, e a edição fica no histórico do ambiente",
+    A.conferir("o órfão editado e não salvo fica como está, sem chamar o ambiente",
+               c == 0 and o == restam and aviso in e and "anotação da Ana" in ana.ler(orfao)
+               and ana.chamadas() == antes, (c, o, e))
+    A.exigir(ana.amb("salvar"), "salvar a anotação")
+    c, o, e = ana.frentes("prompts", A.PLANO)
+    A.conferir("salva a edição, o órfão sai, e ela fica no histórico do ambiente",
                c == 0 and o == restam and not os.path.exists(disco) and orfao not in no_ambiente()
                and "+anotação da Ana" in ana.sobreposto("log", "-p", "--", orfao), (c, o, e))
 
     print("== mutação: o órfão sai só da pasta ==")
     perder_a_terceira()
     peca = "spec/_fontes/frentes/prompts.sh"
-    certa, mutada = ana.ler(peca), 'if false && do_ambiente'
-    A.gravar(ana.raiz, peca, certa.replace('if plano_a_parte "$PLANO_REL" && do_ambiente', mutada))
+    certa, mutada = ana.ler(peca), 'if false; then'
+    A.gravar(ana.raiz, peca, certa.replace('if plano_a_parte "$_o_rel"; then', mutada))
     c, o, e = ana.frentes("prompts", A.PLANO)
     fora = not os.path.exists(disco)
     rc, saida = ana.amb("salvar")
@@ -362,7 +366,8 @@ def prompt_que_saiu(cena):
 
 
 def um_dev_so(cena):
-    """O plano cai para um dev: os dois prompts e o README saem da pasta e do ambiente."""
+    """O plano cai para um dev: os dois prompts e o README saem da pasta, do ambiente e do servidor, também com as
+    variáveis que o git do código deixa num gancho."""
     ana = cena.ana
     prompts, readme = [PROMPT % f for f in (1, 2)], A.PASTA + "/README.md"
     A.gravar(ana.raiz, A.PLANO, tres_frentes(ana).replace("devs: 2", "devs: 1"))
@@ -371,19 +376,78 @@ def um_dev_so(cena):
     A.conferir("com um dev só, o --conferir reprova os prompts e o README que sobraram",
                c == 1 and all("prompt órfão: %s. Rode:" % p in o for p in prompts)
                and "README órfão: %s. Rode:" % readme in o, (c, o, e))
-    c, o, e = ana.frentes("prompts", A.PLANO)
+    do_gancho = {"GIT_INDEX_FILE": os.path.join(ana.raiz, ".git", "index"),
+                 "GIT_OBJECT_DIRECTORY": os.path.join(ana.raiz, ".git", "objects")}
+    c, o, e = ana.frentes("prompts", A.PLANO, env=do_gancho)
     rc, saida = ana.amb("salvar")
+    ana.salvar_e_enviar()
     no_ambiente = ana.sobreposto("ls-tree", "-r", "--name-only", "HEAD").splitlines()
-    A.conferir("e o prompts os tira do ambiente, e o salvar não os traz de volta",
-               c == 0 and o == "um dev só: sem prompt\n" and rc == 0
-               and not any(os.path.exists(os.path.join(ana.raiz, p)) or p in no_ambiente for p in prompts + [readme])
+    no_servidor = A.git_no(cena.ambiente, "ls-tree", "-r", "--name-only", "main").splitlines()
+    A.conferir("e o prompts os tira do ambiente e do servidor, e o salvar não os traz de volta",
+               c == 0 and o == "um dev só: sem prompt\n" and rc == 0 and A.PLANO in no_servidor
+               and not any(os.path.exists(os.path.join(ana.raiz, p)) or p in no_ambiente or p in no_servidor
+                           for p in prompts + [readme])
                and ana.frentes("prompts", "--conferir", A.PLANO)[0] == 0, (c, o, e, saida))
+
+
+def duas_para_um(cena):
+    """Ana com os textos de duas frentes salvos no ambiente e o plano já de um dev."""
+    ana = cena.ana
+    A.exigir(ana.frentes("prompts", A.PLANO), "prompts de duas frentes")
+    A.exigir(ana.amb("salvar"), "salvar as duas frentes")
+    A.gravar(ana.raiz, A.PLANO, ana.ler().replace("devs: 2", "devs: 1"))
+    return ana
+
+
+def fica(ana, prompt, motivo):
+    """O prompts e o --conferir depois dele: o arquivo fica, com o motivo, e nenhum dos dois reprova."""
+    c, o, e = ana.frentes("prompts", A.PLANO)
+    cc, co, ce = ana.frentes("prompts", "--conferir", A.PLANO)
+    aviso = "prompts: o %s fica: %s" % (prompt, motivo)
+    A.conferir("o prompts diz o arquivo que fica e o motivo: " + aviso,
+               c == 0 and aviso in e and cc == 0 and aviso in ce and "órfão" not in co, (c, o, e, cc, co, ce))
+
+
+def link_e_escrito_a_mao(cena):
+    """O link para uma pasta de fora e o prompt escrito à mão, nunca salvo, ficam; o que o ambiente guarda sai."""
+    ana = duas_para_um(cena)
+    sete, nove, fora = PROMPT % 7, PROMPT % 9, os.path.join(ana.base, "fora")
+    A.gravar(fora, "prompt.md", "de fora\n")
+    os.symlink(fora, os.path.join(ana.raiz, os.path.dirname(sete)))
+    A.gravar(ana.raiz, nove, "escrito à mão\n")
+    fica(ana, sete, "é um link")
+    fica(ana, nove, "o git ainda não guarda")
+    A.conferir("o arquivo de fora do projeto e o escrito à mão continuam lá",
+               os.path.isfile(os.path.join(fora, "prompt.md"))
+               and os.path.isfile(os.path.join(ana.raiz, nove)) and ana.ler(nove) == "escrito à mão\n")
+    A.conferir("o README que o ambiente guarda igual sai",
+               not os.path.exists(os.path.join(ana.raiz, A.PASTA, "README.md")))
+
+
+def nota_sem_salvar(cena):
+    ana = duas_para_um(cena)
+    um = PROMPT % 1
+    A.gravar(ana.raiz, um, "minha nota\n", "a")
+    fica(ana, um, "o git ainda não guarda")
+    A.conferir("a nota sem salvar continua na pasta",
+               os.path.isfile(os.path.join(ana.raiz, um)) and "minha nota" in ana.ler(um))
+
+
+def pasta_salva_que_virou_link(cena):
+    """A pasta da frente, salva e igual, vira link para fora: o ambiente a guarda, e mesmo assim fica."""
+    ana = duas_para_um(cena)
+    dois, fora = PROMPT % 2, os.path.join(ana.base, "fora")
+    shutil.move(os.path.join(ana.raiz, os.path.dirname(dois)), fora)
+    os.symlink(fora, os.path.join(ana.raiz, os.path.dirname(dois)))
+    fica(ana, dois, "é um link")
+    A.conferir("o prompt que o link alcança continua fora do projeto", os.path.isfile(os.path.join(fora, "prompt.md")))
 
 
 def historias(tmp):
     cena = A.Cena(tmp)
     cena.guardar()
-    for historia in (dia_dos_dois, disputa, dia_inteiro, prompt_que_saiu, um_dev_so):
+    for historia in (dia_dos_dois, disputa, dia_inteiro, prompt_que_saiu, um_dev_so, link_e_escrito_a_mao,
+                     nota_sem_salvar, pasta_salva_que_virou_link):
         cena.restaurar()
         historia(cena)
 
