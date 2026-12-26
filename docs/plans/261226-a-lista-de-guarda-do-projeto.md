@@ -256,7 +256,7 @@ justificativa: o gargalo é o guarda.py, que as tarefas da guarda escrevem em fi
 - executor: pleno
 - decidir: pergunta: uma lista de não lidos que o `_ler` recebe | um Uso marcado como não lido, para o `usos()` seguir igual ao de hoje
 
-### T-3301 — As peças da trava só mudam pela mão da pessoa, na edição de arquivo [pendente]
+### T-3301 — As peças da trava só mudam pela mão da pessoa, na edição de arquivo [concluida]
 - refs: AC-3305
 - depende: -
 - escreve: pecas/claude/settings.json, pecas/opencode/plugins/safety-net.js, instalador/borda/settings.py, instalador/acoes.py, tests/settings.test.py, tests/atualizar.test.py, tests/remocao.test.py, tests/deny-da-peca.test.py, pecas/opencode/plugins/safety-net.test.mjs

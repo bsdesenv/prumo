@@ -16,7 +16,9 @@
     "ask": [
       "Edit(.mcp.json)",
       "Edit(opencode.json)",
-      "Edit(opencode.jsonc)"
+      "Edit(opencode.jsonc)",
+      "Edit(**/.claude/settings.json)",
+      "Edit(**/.claude/settings.local.json)"
     ],
     "deny": [
       "Read(**/vendor/**)",
@@ -77,6 +79,12 @@
       "Edit(**/*.swp)",
       "Read(**/*~)",
       "Edit(**/*~)",
+      "Edit(**/.claude/guarda.json)",
+      "Edit(**/.claude/hooks/guarda/**)",
+      "Edit(**/.claude/hooks/safety-net.sh)",
+      "Edit(**/.claude/hooks/trava-*.py)",
+      "Edit(**/.claude/hooks/prumo_frente/**)",
+      "Edit(**/.opencode/plugins/safety-net.js)",
       "__FRONT_BUILD_DIRS__",
       "Agent(Explore)",
       "Agent(Plan)",

@@ -587,6 +587,20 @@ with tempfile.TemporaryDirectory() as tmp:
     conferir("formato proprio: a pendencia do allow nao segura a versao", "versao gravada" in r.stdout)
     os.remove(f"{kit}/pecas/claude/settings.json")
 
+    # O deny das peças da trava: o --aplicar põe a que o deny do projeto não cobre, e a que ele cobre fica como está
+    escrever(f"{kit}/pecas/claude/settings.json", json.dumps({"permissions": {"deny": [
+        "Edit(**/.claude/guarda.json)", "Edit(**/.opencode/plugins/safety-net.js)"]}}))
+    escrever(f"{p2}/.claude/settings.json", json.dumps(dict(atr, permissions={"deny": ["Edit(**/.claude/**)"]}), indent=2) + "\n")
+    r = rodar2()
+    conferir("deny das peças: a que o deny do projeto não cobre falta, e a que ele cobre não aparece",
+             'falta a proteção do kit para **/.opencode/plugins/safety-net.js; o --aplicar poe "Edit(**/.opencode/plugins/safety-net.js)"'
+             in r.stdout and "guarda.json" not in r.stdout)
+    rodar2("--aplicar")
+    conferir("deny das peças: o --aplicar acrescenta a que falta, e o resto do deny fica igual",
+             json.loads(ler(f"{p2}/.claude/settings.json"))["permissions"]["deny"]
+             == ["Edit(**/.claude/**)", "Edit(**/.opencode/plugins/safety-net.js)"] and rodar2().returncode == 0)
+    os.remove(f"{kit}/pecas/claude/settings.json")
+
     # opencode 2.x na maquina: o plugin do kit e da API da 1.x e sumiria sem erro
     fb = os.path.join(tmp, "bin")
     escrever(f"{fb}/opencode", "#!/bin/sh\necho 2.3.0\n", exe=True)

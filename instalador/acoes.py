@@ -71,8 +71,13 @@ from instalador.borda import gravacao
 
 # As negacoes que o kit poe no deny so para rotear aos agentes dele; sem os agentes, so atrapalham.
 NEGACOES_DO_KIT = ("Agent(Explore)", "Agent(Plan)", "Agent(general-purpose)", "Agent(claude)")
-# As perguntas do kit: o settings.json pede o sim antes de gravar o .mcp.json, o opencode.json e o opencode.jsonc.
-PERGUNTAS_DO_KIT = ("Edit(.mcp.json)", "Edit(opencode.json)", "Edit(opencode.jsonc)")
+# As perguntas do kit: o settings.json pede o sim antes de gravar o .mcp.json, o opencode.json, o opencode.jsonc e os dois settings.
+PERGUNTAS_DO_KIT = ("Edit(.mcp.json)", "Edit(opencode.json)", "Edit(opencode.jsonc)",
+                    "Edit(**/.claude/settings.json)", "Edit(**/.claude/settings.local.json)")
+# As proteções do kit: o deny que segura as peças da trava (a lista, a pasta guarda/, o safety-net, os trava-*.py,
+# a prumo_frente/ e o plugin do OpenCode). Quem as muda é a pessoa.
+PROTECOES_DO_KIT = ("Edit(**/.claude/guarda.json)", "Edit(**/.claude/hooks/guarda/**)", "Edit(**/.claude/hooks/safety-net.sh)",
+                    "Edit(**/.claude/hooks/trava-*.py)", "Edit(**/.claude/hooks/prumo_frente/**)", "Edit(**/.opencode/plugins/safety-net.js)")
 SUBCHAVES = ("opcionais", "git", "modelos")  # o kitjson mescla estas, em todos os níveis; as outras chaves de topo substituem
 
 
@@ -428,7 +433,7 @@ def settings_sem_kit(cfg, ausentes):
         del novo["statusLine"]
     perm = novo.get("permissions")
     if isinstance(perm, dict):
-        for chave, sai in (("allow", lambda r: citados(r, ausentes)), ("deny", lambda r: r in NEGACOES_DO_KIT),
+        for chave, sai in (("allow", lambda r: citados(r, ausentes)), ("deny", lambda r: r in NEGACOES_DO_KIT or r in PROTECOES_DO_KIT),
                            ("ask", lambda r: r in PERGUNTAS_DO_KIT)):
             lista = perm.get(chave)
             if not isinstance(lista, list):

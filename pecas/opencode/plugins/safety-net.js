@@ -76,10 +76,12 @@ function rodarHook(programa, script, payload) {
   })
 }
 
-// Os arquivos em que se grava servidor MCP, nos dois assistentes. O servidor roda um programa na máquina a cada
-// sessão, e o OpenCode o liga sem perguntar: a pergunta vem na gravação. Ela entra aqui, depois da soma das
-// configurações, e não no opencode.json do projeto: lá, a chave em objeto troca o "ask" ou o "deny" em texto da pessoa.
-const DE_SERVIDOR = [".mcp.json", "opencode.json", "opencode.jsonc"]
+// Os arquivos de configuração que a pessoa aprova na gravação: servidor MCP, nos dois assistentes (o servidor roda um
+// programa na máquina a cada sessão, e o OpenCode o liga sem perguntar), e os dois settings do Claude Code (o allow e o
+// deny deles valem em toda sessão). Comparados pelo fim do caminho: o settings.json de outra pasta não é este. A pergunta
+// entra aqui, depois da soma das configurações, e não no opencode.json do projeto: lá, a chave em objeto troca o "ask"
+// ou o "deny" em texto da pessoa.
+const PEDEM_SIM = [".mcp.json", "opencode.json", "opencode.jsonc", ".claude/settings.json", ".claude/settings.local.json"]
 const casa = (padrao, nome) => new RegExp("^" + padrao.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".") + "$", "s").test(nome)
 const emObjeto = (regra) => (typeof regra === "string" ? { "*": regra } : { ...regra })
 
@@ -102,9 +104,9 @@ const comRegras = (permissao, regras) => {
 
 // Soma a pergunta à configuração, sem trocar regra da pessoa. O plan e o explore do OpenCode nascem sem gravar nada, e
 // seguem assim: a pergunta de cima abriria exceção neles.
-const perguntarNoServidor = (config) => {
+const perguntarNaConfiguracao = (config) => {
   const pergunta = {}, nega = {}
-  for (const arquivo of DE_SERVIDOR) {
+  for (const arquivo of PEDEM_SIM) {
     const decisao = decidido(config.permission, arquivo)
     if (decisao === "ask" || decisao === "deny") continue
     pergunta["*" + arquivo] = "ask"
@@ -118,15 +120,18 @@ const perguntarNoServidor = (config) => {
   }
 }
 
+// O nome da lista que o caminho termina, ou undefined. Compara o fim do caminho, com a barra antes: ".claude/settings.json"
+// casa "/x/.claude/settings.json", e "settings.json" de outra pasta não casa.
+const naLista = (caminho) => PEDEM_SIM.find((nome) => caminho === nome || caminho.endsWith("/" + nome))
 // A pergunta do OpenCode casa o nome como veio e, no apply_patch que move, só a origem. O que escaparia dela é barrado:
 // o destino do "Move to" e o nome com outra maiúscula, que no macOS é o mesmo arquivo.
-const servidorSemPergunta = (args) => {
-  const nome = (caminho) => posix.basename(posix.normalize(String(caminho ?? "").trim().replaceAll("\\", "/")))
+const gravacaoSemPergunta = (args) => {
+  const alvo = (caminho) => posix.normalize(String(caminho ?? "").trim().replaceAll("\\", "/")).replace(/\/+$/, "")
   const doPatch = (cabecalho) => String(args?.patchText ?? "").split(/\r?\n/)
-    .filter((linha) => linha.startsWith(cabecalho)).map((linha) => nome(linha.slice(cabecalho.length)))
-  const gravados = [nome(args?.filePath), ...doPatch("*** Add File:"), ...doPatch("*** Update File:")]
-  return doPatch("*** Move to:").find((n) => DE_SERVIDOR.includes(n.toLowerCase()))
-    ?? gravados.find((n) => !DE_SERVIDOR.includes(n) && DE_SERVIDOR.includes(n.toLowerCase()))
+    .filter((linha) => linha.startsWith(cabecalho)).map((linha) => alvo(linha.slice(cabecalho.length)))
+  const gravados = [alvo(args?.filePath), ...doPatch("*** Add File:"), ...doPatch("*** Update File:")]
+  const achados = (caminhos) => caminhos.map((c) => naLista(c.toLowerCase())).find(Boolean)
+  return achados(doPatch("*** Move to:")) ?? achados(gravados.filter((c) => !naLista(c)))
 }
 
 export const SafetyNet = async ({ directory }) => {
@@ -210,12 +215,12 @@ export const SafetyNet = async ({ directory }) => {
   }
 
   return {
-    config: async (config) => perguntarNoServidor(config),
+    config: async (config) => perguntarNaConfiguracao(config),
     "tool.execute.before": async (input, output) => {
       await passarPelaTravaPrincipal(input, output)
-      const servidor = ESCRITA.has(input.tool) && servidorSemPergunta(output.args)
-      if (servidor) {
-        throw new Error(`safety-net: gravação bloqueada\nMotivo: o ${servidor} liga servidor na próxima sessão, e por este caminho a pessoa não é perguntada\nGrave com o edit ou o write, no nome certo: a pergunta aparece.`)
+      const escapou = ESCRITA.has(input.tool) && gravacaoSemPergunta(output.args)
+      if (escapou) {
+        throw new Error(`safety-net: gravação bloqueada\nMotivo: o ${escapou} é configuração que a pessoa aprova, e por este caminho ela não é perguntada\nGrave com o edit ou o write, no nome certo: a pergunta aparece.`)
       }
       await passarPelaTravaDeEscrita("trava-frente", ESCRITA, input, output)
       await passarPelaTravaDeEscrita("trava-aprovacao", APROVACAO, input, output)

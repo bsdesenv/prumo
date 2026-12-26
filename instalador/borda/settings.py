@@ -19,7 +19,11 @@ from instalador.passos_ambiente import ha_aparte
 ALLOW_AMBIENTE = "Bash(npx @bsdesenv/prumo ambiente "
 
 # Como o diagnóstico chama a regra que falta, e como o --aplicar a chama depois de posta, por lista do settings.json.
-ROTULOS = {"allow": ("o allow do kit", "allow do kit posto"), "ask": ("a pergunta do kit", "pergunta do kit posta")}
+ROTULOS = {"allow": ("o allow do kit", "allow do kit posto"), "ask": ("a pergunta do kit", "pergunta do kit posta"),
+           "deny": ("a proteção do kit", "proteção do kit posta")}
+
+# As proteções do kit que cabem ao projeto: o deny das peças da trava, em .claude/ ou .opencode/.
+PASTAS_DA_TRAVA = ("/.claude/", "/.opencode/")
 
 
 def ler_settings(caminho):
@@ -85,6 +89,10 @@ def allows_devidos(proj, itens, respostas):
     for r in regras(kit, "ask"):
         if not any(cobre(x, r, destinos, proj) for x in perguntas):
             devidos.append((r, partes(r)[1], "ask"))
+    # O deny das peças da trava: o do projeto que já alcança a regra vale, e as outras do deny são do projeto.
+    for r in regras(kit, "deny"):
+        if any(p in r for p in PASTAS_DA_TRAVA) and not any(cobre(x, r, destinos, proj) for x in regras(cfg, "deny")):
+            devidos.append((r, partes(r)[1], "deny"))
     for r in regras(kit, "allow"):
         if aparte and r.startswith(ALLOW_AMBIENTE) and not any(cobre(x, r, destinos, proj) for x in locais):
             devidos.append((r, "o ambiente à parte", "allow"))

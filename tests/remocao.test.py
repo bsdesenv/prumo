@@ -449,6 +449,14 @@ def main():
         pergunta = {"permissions": {"ask": ["Edit(.mcp.json)", "Edit(opencode.json)", "Edit(opencode.jsonc)", "Edit(meu.json)"]}}
         conferir("as regras de pergunta do kit saem do settings.json, e a que a pessoa pôs fica",
                  acoes.settings_sem_kit(pergunta, set()) == {"permissions": {"ask": ["Edit(meu.json)"]}})
+        with open(os.path.join(AQUI, "pecas", "claude", "settings.json"), encoding="utf-8") as f:
+            do_kit = json.load(f)["permissions"]
+        da_trava = {l: [r for r in do_kit[l] if "/.claude/" in r or "/.opencode/" in r] for l in ("ask", "deny")}
+        conferir("o remover tira as oito regras da trava que o settings.json do kit traz, e a regra de deny da pessoa fica",
+                 [len(da_trava["ask"]), len(da_trava["deny"])] == [2, 6]
+                 and acoes.settings_sem_kit({"permissions": {"ask": da_trava["ask"],
+                                             "deny": ["Read(**/vendor/**)", *da_trava["deny"]]}}, set())
+                 == {"permissions": {"deny": ["Read(**/vendor/**)"]}})
         conferir("settings preenchido: sem regra nem evento vazio, e o que é do projeto fica",
                  all(r.get("hooks") for regras in novo1["hooks"].values() for r in regras)
                  and sorted(novo1["hooks"]) == ["PostToolUse", "PreToolUse"]

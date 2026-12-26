@@ -121,5 +121,19 @@ with tempfile.TemporaryDirectory() as _tp:
                                                                            for d in _settings.hooks_devidos(_proj, _item("ok"))
                                                                            if d[0] == "PostToolBatch"))
 
+# --- o deny das peças da trava: quem já tem o settings.json recebe as seis; o que o projeto tirou do deny do kit não volta ---
+SEIS = ["Edit(**/.claude/guarda.json)", "Edit(**/.claude/hooks/guarda/**)", "Edit(**/.claude/hooks/safety-net.sh)",
+        "Edit(**/.claude/hooks/trava-*.py)", "Edit(**/.claude/hooks/prumo_frente/**)", "Edit(**/.opencode/plugins/safety-net.js)"]
+with tempfile.TemporaryDirectory() as _tp:
+    _proj = os.path.join(_tp, "p")
+    _cfg = os.path.join(_proj, ".claude", "settings.json")
+    _do_deny = lambda: sorted(r for r, _, lista in _settings.allows_devidos(_proj, [], {}) if lista == "deny")
+    escrever(_cfg, json.dumps({"permissions": {"deny": ["Read(**/vendor/**)"]}}))
+    conferir("o deny das peças chega a quem já tem o settings.json", _do_deny() == sorted(SEIS))
+    escrever(_cfg, json.dumps({"permissions": {"deny": []}}))
+    conferir("o deny que o projeto tirou não volta", _do_deny() == sorted(SEIS))
+    escrever(_cfg, json.dumps({"permissions": {"deny": ["Edit(**/.claude/**)"]}}))
+    conferir("o deny que o projeto já cobre não se repõe", _do_deny() == ["Edit(**/.opencode/plugins/safety-net.js)"])
+
 print(f"settings: {len(falhas)} falha(s)")
 sys.exit(1 if falhas else 0)

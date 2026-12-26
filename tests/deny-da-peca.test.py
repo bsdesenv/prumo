@@ -56,7 +56,12 @@ conferir("o aviso diz o que apagar e o que já protege",
 
 PERGUNTAS = json.loads(PECA)["permissions"].get("ask")
 conferir("o settings.json do kit pergunta antes de gravar o .mcp.json, o opencode.json e o opencode.jsonc",
-         PERGUNTAS == ["Edit(.mcp.json)", "Edit(opencode.json)", "Edit(opencode.jsonc)"])
+         PERGUNTAS[:3] == ["Edit(.mcp.json)", "Edit(opencode.json)", "Edit(opencode.jsonc)"] and len(PERGUNTAS) == 5)
+conferir("o settings.json do kit pergunta antes de gravar os dois settings",
+         {"Edit(**/.claude/settings.json)", "Edit(**/.claude/settings.local.json)"} <= set(PERGUNTAS))
+conferir("o deny do kit protege as peças da trava nos dois assistentes",
+         {"Edit(**/.claude/guarda.json)", "Edit(**/.claude/hooks/guarda/**)", "Edit(**/.claude/hooks/safety-net.sh)",
+          "Edit(**/.claude/hooks/trava-*.py)", "Edit(**/.claude/hooks/prumo_frente/**)", "Edit(**/.opencode/plugins/safety-net.js)"} <= set(DENY))
 conferir("o settings.json do kit não aprova todo servidor", "enableAllProjectMcpServers" not in PECA)
 conferir("os dois servidores do kit são aprovados pelo nome no settings.json, e não no settings.local.json",
          json.loads(PECA).get("enabledMcpjsonServers") == ["chrome-devtools-mcp", "context7"]

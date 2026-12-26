@@ -583,7 +583,7 @@ async function servidorBarra(nome, casos) {
       erro = e
     }
     if (erro === null) erros.push(`${rotulo} passou`)
-    else if (!erro.message.includes("liga servidor na próxima sessão") || !erro.message.includes("edit ou o write")) erros.push(`${rotulo} barrou sem a mensagem certa`)
+    else if (!erro.message.includes("é configuração que a pessoa aprova") || !erro.message.includes("edit ou o write")) erros.push(`${rotulo} barrou sem a mensagem certa`)
   }
   if (erros.length === 0) {
     passou++
@@ -652,6 +652,27 @@ await servidorBarra("servidor pergunta: o caminho escrito de outro jeito também
   ["write", { filePath: ".MCP.json/.", content: "x" }, "write em .MCP.json/."],
 ])
 await ponteSemBarrar("apply_patch", { patchText: patch("*** Update File: src/app.js\n*** Move to: src/renomeado.js\n@@\n-x\n+y") }, 1, "servidor pergunta: mover para um nome comum passa")
+
+// O settings.json do Claude Code entra na pergunta pelo fim do caminho: o de .claude/ pergunta, em qualquer pasta acima, e
+// o settings.json de outra pasta não.
+await casoConfig("servidor pergunta: o settings do Claude Code pergunta em .claude/, e o settings.json de outra pasta não", [{
+  config: {},
+  checar: [[".claude/settings.json", null, "ask"], [".claude/settings.local.json", null, "ask"], ["/proj/.claude/settings.json", null, "ask"],
+    ["sub/settings.json", null, undefined], ["settings.json", null, undefined], ["config/settings.json", null, undefined]],
+}])
+// O OpenCode barra a gravação que pularia a pergunta: o settings do .claude/ escrito por outro nome, e o que sai pelo Move to.
+await servidorBarra("servidor pergunta: o settings do Claude Code não sai da pergunta por caixa ou por mover", [
+  ["apply_patch", { patchText: patch("*** Update File: src/app.js\n*** Move to: .claude/settings.json\n@@\n-x\n+y") }, "apply_patch que move para .claude/settings.json"],
+  ["write", { filePath: ".CLAUDE/Settings.json", content: "x" }, "write em .CLAUDE/Settings.json"],
+])
+await ponteSemBarrar("apply_patch", { patchText: patch("*** Update File: src/app.js\n*** Move to: config/settings.json\n@@\n-x\n+y") }, 1, "servidor pergunta: mover para o settings.json de outra pasta passa")
+await ponteSemBarrar("write", { filePath: "config/Settings.json", content: "x" }, 1, "servidor pergunta: gravar o Settings.json de outra pasta passa")
+// A lista da trava: o safety-net de verdade barra a edição de .claude/guarda.json antes de qualquer pergunta. O deny é o
+// que o settings.json do kit traz (provado no tests/deny-da-peca.test.py), escrito aqui para o caso não depender de pecas/.
+const LISTA = join(FALSO, "lista")
+copiaTrava(LISTA)
+writeFileSync(join(LISTA, ".claude", "settings.json"), JSON.stringify({ permissions: { deny: ["Edit(**/.claude/guarda.json)"] } }))
+await falhando("BLOQUEIA", LISTA, [{ tool: "edit" }, { args: { filePath: join(LISTA, ".claude", "guarda.json"), oldString: "a", newString: "b" } }], "casa com Edit(**/.claude/guarda.json)", "edit em .claude/guarda.json")
 
 console.log(`plugin opencode: ${passou} passaram, ${falhou} falharam`)
 if (falhou) {
