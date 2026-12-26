@@ -557,6 +557,8 @@ Os arquivos `termos`, `aceitos` e `escapes` são do dev. Ficam em texto simples 
 - Com a spec de volta ao projeto, o servidor do ambiente ainda guarda a antiga, e quem chega não consegue o `ambiente clonar` enquanto ela estiver lá. Nesse caso, não siga o `git rm` que a tela do `ambiente clonar` dá: ele tiraria a spec do projeto.
 - Quando a equipe devolve a spec ao projeto, a mudança de spec salva só no ambiente fica no histórico dele, e a não salva é trocada pela do código no `git pull`: receba e salve antes.
 - Sem o gancho, o arquivo recusado que some e é recriado à mão pede o `--da-pasta` uma vez.
+- Se você devolver a spec ao projeto com a junção por terminar, rode `ambiente receber --desistir` e refaça os quatro comandos que a tela deu.
+- Com a spec devolvida ao projeto, não rode o `ambiente iniciar` num branch de antes do ambiente. Se rodou e o git não deixa voltar ao seu branch, tire a pasta `spec/` dali.
 - Se a pasta dona mudou de nome, uma cópia antiga dela feita com `cp -R` pode assumir o lugar e enviar a versão velha.
 - No branch antigo, a pasta fica com as regras e os planos antigos: são arquivos do código naquele branch, e o prumo não mexe neles.
 - Se o branch antigo também guarda os ganchos `post-checkout` e `post-merge`, eles somem com o resto; quem devolve os arquivos é o `receber` ou o `salvar`.

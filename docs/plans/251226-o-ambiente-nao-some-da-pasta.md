@@ -1,6 +1,6 @@
 # O arquivo do ambiente à parte não some com o git comum
 
-> 25/12/2026 · kit `prumo` · arquivo vivo · status: aprovado · devs: 1 ·
+> 25/12/2026 · kit `prumo` · arquivo vivo · status: concluído em 26/12/2026 (aprovado em 25/12/2026) · devs: 1 ·
 > Lema: o que sumiu da pasta volta; apagar é um pedido.
 > Linha de base: `sh testar.sh` verde no commit em que o plano for aprovado.
 
@@ -225,6 +225,8 @@ Como quem reinstala para consertar uma pasta vazia, quero que o prumo devolva o 
 - Com a spec de volta ao projeto, o servidor do ambiente ainda guarda a antiga, e quem chega não consegue o `ambiente clonar` enquanto ela estiver lá. Nesse caso, não siga o `git rm` que a tela do `ambiente clonar` dá: ele tiraria a spec do projeto.
 - Quando a equipe devolve a spec ao projeto, a mudança de spec salva só no ambiente fica no histórico dele, e a não salva é trocada pela do código no `git pull`: receba e salve antes.
 - Sem o gancho, o arquivo recusado que some e é recriado à mão pede o `--da-pasta` uma vez.
+- Se você devolver a spec ao projeto com a junção por terminar, rode `ambiente receber --desistir` e refaça os quatro comandos que a tela deu.
+- Com a spec devolvida ao projeto, não rode o `ambiente iniciar` num branch de antes do ambiente. Se rodou e o git não deixa voltar ao seu branch, tire a pasta `spec/` dali.
 - Trocar o nome de um arquivo que o git do código já guardou, em qualquer branch, não vale num `salvar` comum: o antigo volta, e quem trocou o nome roda o `salvar --apagar` que a tela dá.
 - Se a pasta dona mudou de nome, uma cópia antiga dela feita com `cp -R` pode assumir o lugar e enviar a versão velha.
 - O arquivo que volta a ser, inteiro, igual a uma versão que o código guarda pede o `--da-pasta`: pela pasta, não dá para saber se foi a pessoa ou o git que o deixou assim. Pede também, uma vez, quem ainda tem a cópia no código, salva no ambiente, edita, commita no código e só depois salva.
@@ -343,11 +345,18 @@ A 1.9.0 lê o mesmo ambiente: nenhum formato muda. Voltar a versão traz de volt
 
 ## Comunicados
 
+- **C-261226-1040-251226-o-ambiente-nao-some-da-pasta → 251226-o-ambiente-nao-some-da-pasta:** @f5743b8 MONTAGEM nova: a T-3201 mandava comparar o texto com `hash-object --path`, que roda o filtro que a pessoa configurou (LFS, `ident`), e não dizia o que fazer com o arquivo em que só o modo mudou. O executor decidiu os dois.
+- **C-261226-1040-251226-o-ambiente-nao-some-da-pastab → 251226-o-ambiente-nao-some-da-pasta:** @f5743b8 MONTAGEM nova: a D1 mandava gravar como apagado o arquivo marcado que some no meio de uma junção, e a D7 manda devolver o que o git tirou da pasta. As duas não valem juntas; ficou a devolução, e apagar um marcado passou ao `salvar --apagar`.
+- **C-261226-1040-251226-o-ambiente-nao-some-da-pastac → 251226-o-ambiente-nao-some-da-pasta:** @f5743b8 MONTAGEM nova: a D5 abria a exceção do branch que foi além do que o código tinha sem dizer se ela vale para o `kit.json`, que diz o que vai à parte e que o código também pode guardar.
+- **C-261226-1040-251226-o-ambiente-nao-some-da-pastad → 251226-o-ambiente-nao-some-da-pasta:** @f5743b8 MONTAGEM nova: a bancada do branch antigo gravava o `kit.json` velho por cima do novo, e um branch antigo não faz isso: o arquivo velho chega pelo `checkout`. A regra que nasceu dela, a cópia do código nunca decide, prendia duas pessoas quando a equipe devolvia a spec ao projeto, e foi refeita: vale o mais novo.
+
 ## Execução
 
 - Sobra da trava, sem correção: `git merge --squash`, `git merge --no-commit` e o conflito fechado com `git commit` não rodam o `post-merge`, e o arquivo não volta na hora; a D1 cobre no `salvar` ou no `receber` seguinte.
 - Sobra da trava, sem correção: se o main troca a pasta do ambiente por um submódulo ainda não clonado, o gancho enche essa pasta, e o `git submodule update --init` sai 1.
-- Sobra da T-3205, sem correção e anterior a ela: o plano que cai de 2 frentes para 1 passa a ser de um dev só, e o `frentes.sh prompts` termina antes de procurar o prompt que sobrou. O `prompts --conferir` passa, e o prompt antigo fica na pasta e no ambiente até um `salvar --apagar`.
+- Sobra da T-3205, fechada no fecho, em 26/12/2026: o plano que cai de 2 frentes para 1 deixava o prompt antigo na pasta e no ambiente, e o `prompts --conferir` passava. Agora o `prompts` tira os que sobraram e o README que gerou.
+- Entrou no fecho, em 26/12/2026, fora do que a T-3205 pedia: o `frentes.sh prompts` apagava e regravava texto que a pessoa escreveu, como na 1.9.0. Agora só troca ou apaga o que ele mesmo gravou e ninguém editou (o registro `prumo-textos`, no git-dir do projeto), ou o que o git guarda igual, e nunca através de um link.
+- Entraram no fecho, sem tarefa própria: o módulo `instalador/ambiente/telas.py`, com as mensagens do que fica de fora; o arquivo `prumo/saiu`, no git-dir do ambiente, em que o `post-checkout` anota o que a troca de branch tirou; e a marca do recusado na anotação `prumo/no-codigo`.
 - Sobra da T-3205, sem correção: quando o `enviar` precisa juntar antes, a linha "Juntei o que o servidor tinha" vem antes da lista do que sai do servidor. A lista continua antes do que vai e do envio.
 - Corrigido em 26/12/2026: com a junção por terminar, o marcado que o git tirava da pasta (sem o gancho, ou num `git clean`) era gravado como apagado, e o `enviar` o tirava do servidor. A D1 perdeu a exceção, e apagar um marcado passou ao `salvar --apagar`.
 
@@ -368,3 +377,16 @@ Painel: trava e segurança (T-3204)
 Aceitos: os 3 CORRIGE, cada um com teste que reprova o 5d1d652: o gancho com o leitor do stderr fechado fazia o comando da pessoa falhar (D7); sem o `--` no `git diff`, um arquivo `HEAD` ou `ORIG_HEAD` na raiz deixava o merge sem devolver nada; a ida e volta desfazia a troca de nome por salvar (D3). Das 3 NOTA, o espaço perdido no aviso-travas.test.py foi corrigido, e as outras duas estão em `## Execução`.
 Rebatidos: nenhum.
 Ao dono: nada.
+
+Conferência do fecho, em 26/12/2026, sobre o diff inteiro e com casos rodados. Dois juízes por rodada: um tenta perder arquivo da pessoa, o outro tenta escrever fora da pasta, quebrar o git ou a máquina e achar texto falso.
+
+- 1ª rodada, no 1970f74: não fecha. Perder arquivo: 2 BLOQUEIA e 2 CORRIGE, sobre a junção por terminar e o `kit.json` do branch antigo. Escrever fora: 0 BLOQUEIA e 6 CORRIGE.
+- 2ª rodada, no 6a7ec63: os achados da 1ª resolvidos, e não fecha. Perder arquivo: 3 BLOQUEIA e 2 CORRIGE novos, sobre a hora `0:0` do índice, o marcado que ninguém tocou e o `kit.json` salvo. Escrever fora: 1 BLOQUEIA, igual à 1.9.0, no `frentes.sh prompts`, e 1 CORRIGE.
+- 3ª rodada, no a2cfed2, com dois juízes que não tinham visto as outras: não fecha. Perder arquivo: 3 BLOQUEIA e 3 CORRIGE, um deles nascido da regra do `kit.json` da rodada anterior. Frentes e textos: 1 BLOQUEIA, igual à 1.9.0, e 4 CORRIGE.
+- 4ª rodada, no f5743b8: frentes e textos fecham, 0 BLOQUEIA e 0 CORRIGE no código. Perder arquivo: os 6 anteriores resolvidos, e 1 BLOQUEIA e 2 CORRIGE num caso só, a equipe que devolve a spec ao projeto.
+- 5ª rodada, no 297d806, só sobre esse caso: fecha, 0 BLOQUEIA. As 2 NOTA viraram limites.
+
+Rebatidos: o `diff.orderFile` quebrado da própria pessoa, porque o git dela já falha igual; o tempo com 800 arquivos CRLF; e trocar a hora do índice por uma conta de conteúdo ou pelo reflog, mais complexa e menos segura.
+Ao dono: quem ainda guarda os planos também no git do código pode ter de confirmar com `--da-pasta` mais de uma vez, até tirar a cópia de lá. Num dia comum medido pelo juiz, 1 confirmação em 8 salvamentos com a cópia e nenhuma sem ela. Na 1.9.0 não há confirmação, mas a ida a um branch antigo apaga o plano no servidor.
+
+Provas no 297d806: `sh testar.sh` inteiro verde num clone limpo, 170 harnesses; pela porta do `npx`, da 1.9.0 publicada para o pacote montado, 179 conferências e nenhuma falha, com o branch antigo, a pasta limpa pelo git, a worktree e o `instalar` na pasta esvaziada.
