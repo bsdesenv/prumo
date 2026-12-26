@@ -129,6 +129,7 @@ def _saida_do_grupo(gitdir, projeto, caminhos):
         grupos[grupo] = destinos[grupo]
     instalar = P.comando(P.NPX + " instalar")
     passos = [instalar + "".join(f" --destino {g}={D.APARTE}" for g in grupos), f"{P.AMBIENTE} receber",
+              f"{P.AMBIENTE} enviar",  # antes de sair da lista: o que foi salvo dele já não sairia depois
               instalar + "".join(f" --destino {g}={d}" for g, d in grupos.items())]
     onde = " e ".join(f"o grupo {g} é " + ("do projeto" if d == D.PROJETO else "só desta máquina")
                       for g, d in grupos.items())
@@ -137,7 +138,8 @@ def _saida_do_grupo(gitdir, projeto, caminhos):
     return "\n".join(["o servidor traz arquivo que nesta cópia não vai ao ambiente, e não mexi em nada:",
                       *("  " + S.legivel(c) for c in sorted(caminhos)),
                       f"Nesta cópia {onde}, e o ambiente ainda traz arquivo dele. Para recebê-lo, rode, nesta ordem:",
-                      *("  " + p for p in passos), depois]).rstrip()
+                      *("  " + p for p in passos), "Se o receber marcar algum arquivo, resolva antes de seguir.",
+                      depois]).rstrip()
 
 
 def _commit(gitdir, projeto, arvore, pais):

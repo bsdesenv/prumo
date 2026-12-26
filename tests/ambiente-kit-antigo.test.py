@@ -5,6 +5,7 @@ não diz o que vai à parte, e o que a equipe devolveu ao projeto diz.
 A bancada é a do ambiente-some-da-pasta. O branch antigo guarda o kit.json de antes de o ambiente ir à parte.
 """
 import importlib.util
+import itertools
 import json
 import os
 import re
@@ -328,15 +329,17 @@ NOVA = "spec/nova.md"
 
 
 def passos_da_tela(saida):
-    """Os três comandos que a recusa dá, como estão na tela."""
+    """Os comandos que a recusa dá, como estão na tela: as linhas recuadas depois de "nesta ordem"."""
     if "nesta ordem:\n" not in saida:
         return []
-    return [shlex.split(x) for x in saida.split("nesta ordem:\n", 1)[1].splitlines()[:3]]
+    linhas = saida.split("nesta ordem:\n", 1)[1].splitlines()
+    return [shlex.split(x) for x in itertools.takewhile(lambda x: x.startswith("  "), linhas)]
 
 
-def com_envio_por_receber(tmp, nome, arquivo, texto):
-    """O Caio envia spec ao ambiente, a Ana devolve a spec sem receber, e o Beto puxa o código e salva um plano. As
-    peças do kit já estão no ambiente, como num projeto instalado."""
+def com_envio_por_receber(tmp, nome, arquivo, texto, depois=None):
+    """O Caio envia spec ao ambiente, a Ana devolve a spec sem receber, e a Ana e o Beto salvam um plano cada, o Beto
+    com o código puxado. `depois` é o (arquivo, texto) da spec que o projeto muda depois da devolução. As peças do kit
+    já estão no ambiente, como num projeto instalado."""
     mesa = T.bancada(tmp, nome)
     prumo(mesa.ana, "atualizar.py")
     rc, saida, outra = T.salvar_e_enviar(mesa.ana)
@@ -349,35 +352,48 @@ def com_envio_por_receber(tmp, nome, arquivo, texto):
     rc, saida, outra = T.salvar_e_enviar(caio)
     assert rc == 0, saida + outra
     devolver_a_spec(ana)
+    if depois:
+        ana.escrever(*depois)
+        ana.git("add", depois[0])
+        ana.git("commit", "-qm", "a spec muda no projeto")
+        ana.git("push", "-q", "origin", "main")
     beto.git("pull", "-q")
-    beto.escrever(PLANO, TEXTO + "do beto\n")
-    rc, saida = beto.amb("salvar")
-    assert rc == 0, saida
+    for dev, plano, linha in ((ana, OUTRO, "plano da ana\n"), (beto, PLANO, TEXTO + "do beto\n")):
+        dev.escrever(plano, linha)
+        rc, saida = dev.amb("salvar")
+        assert rc == 0, saida
     return mesa, ana, beto, caio
 
 
 def caso_chega_do_grupo_que_saiu(tmp):
     """A spec devolvida com um envio dela por receber: a recusa dá a saída, e ela funciona."""
-    for como, arquivo, texto in (("nova", NOVA, "nova do caio\n"), ("mudada", T.PRODUTO, "produto do caio\n")):
-        mesa, ana, beto, _ = com_envio_por_receber(tmp, "saiu-" + como, arquivo, texto)
+    nova, mudada = (NOVA, "nova do caio\n"), (T.PRODUTO, "produto do caio\n")
+    for n, (como, (arquivo, texto), depois) in enumerate((
+            ("nova", nova, None), ("mudada", mudada, None),
+            ("nova, e o projeto cria outro depois", nova, ("spec/depois.md", "do projeto\n")),
+            ("nova, e o projeto muda um depois", nova, (T.PRODUTO, "produto do projeto\n")))):
+        mesa, ana, beto, _ = com_envio_por_receber(tmp, "saiu%d" % n, arquivo, texto, depois)
         for quem, dev in (("a Ana", ana), ("o Beto", beto)):
-            caso = "spec %s por receber, %s" % (como, quem)
+            caso = "spec %s: %s" % (como, quem)
             antes = dev.ler(arquivo)
             (rc, saida), (rc2, outra) = dev.amb("receber"), dev.amb("enviar")
             passos = passos_da_tela(saida)
-            conferir(caso + ": o receber e o enviar saem 1 com os três comandos, sem escrever na pasta",
-                     rc == rc2 == 1 and len(passos) == 3 and passos_da_tela(outra) == passos and arquivo in saida
-                     and "o grupo spec é do projeto" in saida and "commit de spec/" in saida
-                     and dev.ler(arquivo) == antes, saida + outra)
-            feitos = [rodar(passo, dev.projeto, dev.env) for passo in passos]
+            conferir(caso + ": o receber e o enviar saem 1 com os quatro comandos, sem escrever na pasta",
+                     rc == rc2 == 1 and len(passos) == 4 and passos_da_tela(outra) == passos and arquivo in saida
+                     and "o grupo spec é do projeto" in saida and "resolva antes de seguir" in saida
+                     and "commit de spec/" in saida and dev.ler(arquivo) == antes, saida + outra)
+            feitos = [rodar(passo, dev.projeto, dev.env) for passo in passos] + [dev.amb("enviar")]
             tela = "".join(s for _, s in feitos)
-            conferir(caso + ": os três comandos, como a tela os dá, saem 0",
-                     len(feitos) == 3 and all(rc == 0 for rc, _ in feitos), tela)
+            conferir(caso + ": os quatro, como a tela os dá, e o enviar seguinte saem 0",
+                     len(feitos) == 5 and all(rc == 0 for rc, _ in feitos), tela)
             conferir(caso + ": o que chegou está na pasta, e a spec é do projeto",
-                     dev.ler(arquivo) == texto and "spec/" not in lista(dev), tela + repr(dev.ler(arquivo)))
-        rc, saida = beto.amb("enviar")
-        conferir("spec %s por receber: o plano do Beto chega ao servidor" % como,
-                 rc == 0 and T.do_servidor(mesa, PLANO) == (TEXTO + "do beto").strip(), saida)
+                     dev.ler(arquivo) == texto and (not depois or dev.ler(depois[0]) == depois[1])
+                     and "spec/" not in lista(dev), tela + repr(dev.ler(arquivo)))
+        rc, saida = ana.amb("receber")
+        conferir("spec %s: os planos dos dois estão no servidor, e a Ana recebe depois do Beto sem pedir nada" % como,
+                 rc == 0 and "nesta ordem" not in saida and "recusado" not in saida
+                 and T.do_servidor(mesa, PLANO) == (TEXTO + "do beto").strip()
+                 and T.do_servidor(mesa, OUTRO) == "plano da ana", saida)
 
     mesa, ana, _, caio = com_envio_por_receber(tmp, "saiu-fora", NOVA, "nova do caio\n")
     caio.sob("add", "-f", "app.py")
