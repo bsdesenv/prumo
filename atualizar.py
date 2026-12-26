@@ -82,7 +82,6 @@ sys.path.insert(0, KIT)  # o instalador/ é do kit, mesmo quando o script é cha
 from instalador import acoes as acoes_mod  # noqa: E402
 from instalador.ajuda import AnalisadorPt  # noqa: E402
 from instalador import copias as copias_mod  # noqa: E402
-from instalador import modelos as modelos_mod  # noqa: E402
 from instalador import pendencias as pendencias_mod  # noqa: E402
 from instalador import problemas as problemas_mod  # noqa: E402
 from instalador import versao as versao_mod  # noqa: E402
@@ -98,7 +97,8 @@ from instalador.nucleo.caminhos import citadas, nome  # noqa: E402,F401
 from instalador.nucleo.estado import desligada, problema_de  # noqa: E402,F401
 from instalador.nucleo.features import inserir_devs  # noqa: E402,F401
 from instalador.nucleo.pre_commit import HOOK_ORIGEM, LISTAS_HOOK, listas_do_hook, migracao_do_hook  # noqa: E402,F401
-from instalador.tela.escolhas import cancelado_nas_perguntas, decidir, em_terminal, em_tty, escolhas_na_atualizacao, linha_escolhas, regravar_ambiente  # noqa: E402
+from instalador.ambiente import sobreposto as sobreposto_mod  # noqa: E402
+from instalador.tela.escolhas import acertar_modelos_opencode, cancelado_nas_perguntas, decidir, devolver_do_ambiente, em_terminal, em_tty, escolhas_na_atualizacao, linha_escolhas, regravar_ambiente  # noqa: E402
 from instalador.tela.relatorio import frase_de_atualizacao, imprimir_detalhe, imprimir_final_tty, imprimir_resumo_tty  # noqa: E402,F401
 
 GIT = fonte.usar(KIT)  # o kit desta carga: o fonte guarda o KIT e o GIT, e o instalar lê o GIT daqui
@@ -167,47 +167,6 @@ def aplicar(proj, itens, gravado, ui_mod=None):
         feitos += 1
     gravado.pop("adaptadas", None)  # o registro de adaptacao do modelo antigo nao vale mais
     return feitos, parados, backup, escritos
-
-
-def modelos_do_kit_json(gravado):
-    """Os modelos do opencode que o kit.json guarda, por papel; fica de fora o que não é texto e o marcador
-    do kit, que não é modelo."""
-    por = gravado.get("modelos")
-    por = por.get("opencode") if isinstance(por, dict) else None
-    if not isinstance(por, dict):
-        return {}
-    return {p: v for p, v in por.items() if isinstance(v, str) and v and v not in modelos_mod.MARCADORES_MODELO}
-
-
-def acertar_modelos_opencode(a, proj, gravado, avisos, ui_mod):
-    """Com o marcador do kit no lugar do modelo, o OpenCode não começa: a linha sai, ou ganha o modelo do
-    kit.json, pela mesma função da etapa modelos do instalar. O que a pessoa escreveu fica. Devolve
-    quantos avisos saíram que não seguram a saída."""
-    if not sinais(proj, gravado)["opencode"]:
-        return 0
-    com, ilegiveis = modelos_mod.lacunas_opencode(proj)
-    for rel, motivo in ilegiveis:  # o arquivo é de quem usa: avisa, e não segura a saída
-        imprimir_detalhe("  modelo    ", f"{rel}: {motivo}; o modelo dele não foi conferido", ui_mod)
-    if not com:
-        return len(ilegiveis)
-    escolhas = modelos_do_kit_json(gravado)
-    if not a.aplicar:
-        papeis = modelos_mod.AGENTES_POR_PAPEL["opencode"]
-        for rel in com:
-            usados = [papeis[rel]] if rel in papeis else ["principal", "leve"]  # sem papel, é o opencode.json
-            faz = "grava o modelo do kit.json" if any(p in escolhas for p in usados) else "tira a linha"
-            imprimir_detalhe("  modelo    ", f"{rel}: modelo sem preencher, e o OpenCode não começa assim "
-                                             f"(o --aplicar {faz})", ui_mod)
-            avisos.append(f"{rel}: modelo sem preencher")
-        return len(ilegiveis)
-    parte = modelos_mod.aplicar(proj, {"opencode": escolhas or modelos_mod.SEM_ESCOLHA},
-                                {"opencode": dict.fromkeys(escolhas, "kit.json")}, so=com)
-    for linha in parte["feito"]:
-        imprimir_detalhe("  modelo    ", linha, ui_mod)
-    for linha in parte["falhou"]:
-        avisos.append("modelo do opencode não gravado: " + linha)
-        imprimir_detalhe("  modelo    ", avisos[-1], ui_mod)
-    return len(ilegiveis)
 
 
 def com_lacunas(escritos):
@@ -563,6 +522,12 @@ def main(argv=None, resultado=None):
     resultado.update(codigo=1, aplicadas=0, pendentes=[], avisos=[], motivo=None)
     a = ler_argumentos(argv)
     proj = os.path.realpath(a.projeto)
+    try:  # antes do kit.json: o que falta na pasta volta, ou só se diz o que falta (sem --aplicar)
+        devolver_do_ambiente(proj, a.aplicar or a.escolhas)
+    except sobreposto_mod.ErroSobreposto as erro:
+        resultado["motivo"] = str(erro)
+        print(f"atualizar: {erro}", file=sys.stderr)
+        return 1
     arq_versao = os.path.join(proj, "spec", "_fontes", "kit.json")
     codigo, versao = validar_entrada(arq_versao, resultado)
     if codigo:
@@ -584,11 +549,11 @@ def main(argv=None, resultado=None):
         return codigo
     relatar_estados(a, proj, itens, parados, feitos, enfeita, ui_mod)
     ajustar_pecas(a, proj, itens, gravado, pendente, avisos, ui_mod)
-    regravar_ambiente(proj, gravado, a.aplicar, avisos, ui_mod)  # o sobreposto ligado, só com --aplicar
+    regravar_ambiente(proj, gravado, a.aplicar, avisos, ui_mod, itens)  # o sobreposto ligado, só com --aplicar
     notas = conferir_ambiente(a, proj, gravado, avisos, ui_mod)
     resultado["esperam"] = [nome(proj, i["destino"]) for i in pendente  # paradas pela editada do mesmo grupo
                             if i["estado"] in ("migrar", "defasada", "falta", "modo") and i["grupo"] in parados]
-    if not modelos_depois:
+    if not modelos_depois and sinais(proj, gravado)["opencode"]:
         notas += acertar_modelos_opencode(a, proj, gravado, avisos, ui_mod)
     gravar_kit_json(a, arq_versao, versao, gravado, antes, pendente, enfeita, ui_mod)
     return fechar_relatorio(a, proj, itens, pendente, avisos, escritos, feitos, notas, enfeita, ui_mod,

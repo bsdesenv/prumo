@@ -12,6 +12,7 @@ import atexit
 import contextlib
 import hashlib
 import io
+import json
 import os
 import shutil
 import subprocess
@@ -161,16 +162,127 @@ r = atualizar(p3, "--aplicar")
 conferir("um projeto sem grupo à parte não ganha sobreposto nem linha do ambiente",
          not os.path.exists(g3) and S.ligado(p3) is None and "repositório do ambiente" not in r.stdout)
 
+
+def gravar(caminho, texto):
+    os.makedirs(os.path.dirname(caminho), exist_ok=True)
+    with open(caminho, "w", encoding="utf-8") as f:
+        f.write(texto)
+
+
+def blob_de(texto):
+    dados = texto.encode()
+    return hashlib.sha1(b"blob %d\0" % len(dados) + dados).hexdigest()
+
+
+def aposentar_no_kit(destinos):
+    """No clone do kit, o manifesto declara estes destinos aposentados, cada um como o kit o entregou."""
+    caminho = os.path.join(KIT, "maquina.json")
+    dados = json.loads(ler(caminho))
+    dados["aposentadas"] = [{"destino": d, "entregues": [blob_de(t)], "motivo": "saiu do kit"} for d, t in destinos]
+    gravar(caminho, json.dumps(dados, ensure_ascii=False) + "\n")
+    rodar("git", "-C", KIT, "commit", "-qam", "aposenta")
+
+
+def no_ambiente(gitdir):
+    return rodar("git", "--git-dir", gitdir, "ls-tree", "-r", "--name-only", "HEAD").stdout.split()
+
+
+def aposentada_fica_fora(nome):
+    """Um projeto com uma peça do ambiente que o kit aposentou e outra, só do código, que também saiu: o atualizar
+    --aplicar tira as duas da pasta, e o salvar seguinte registra a saída. Devolve (a peça fica fora, a saída)."""
+    proj, gitdir = projeto(nome, "aparte")
+    velha, codigo = os.path.join(proj, "spec", "velha.md"), os.path.join(proj, "docs", "velho-do-codigo.md")
+    gravar(velha, "velha\n")
+    gravar(codigo, "do codigo\n")
+    rodar(sys.executable, os.path.join(AQUI, "ambiente.py"), "salvar", cwd=proj)
+    antes = no_ambiente(gitdir)
+    aposentar_no_kit([("spec/velha.md", "velha\n"), ("docs/velho-do-codigo.md", "do codigo\n")])
+    r = atualizar(proj, "--aplicar")
+    r2 = rodar(sys.executable, os.path.join(AQUI, "ambiente.py"), "salvar", cwd=proj)
+    depois = no_ambiente(gitdir)
+    fora = "spec/velha.md" in antes and "spec/velha.md" not in depois and not os.path.exists(velha)
+    return fora and r2.returncode == 0 and not os.path.exists(velha), r.stdout + r.stderr + r2.stdout + r2.stderr
+
+
+# a peça que o atualizar tira da pasta sai do índice do ambiente, e o salvar registra a saída
+ok, saida = aposentada_fica_fora("aposentada")
+conferir("a peça aposentada continua fora depois do salvar", ok)
+if not ok:
+    print(saida[-800:])
+
+# o atualizar sem --aplicar só avisa: a peça sumida volta no receber, e nada é escrito
+p7, g7 = projeto("sumida", "aparte")
+gravar(os.path.join(p7, "spec", "nota.md"), "nota\n")  # só do ambiente: o código não tem este arquivo
+rodar(sys.executable, os.path.join(AQUI, "ambiente.py"), "salvar", cwd=p7)
+os.remove(os.path.join(p7, "spec", "nota.md"))
+sobre7, projf7 = foto(g7), foto(p7)
+r = atualizar(p7)
+ok = foto(g7) == sobre7 and foto(p7) == projf7 and "não está na pasta" in r.stdout and "receber`" in r.stdout
+conferir("o atualizar sem aplicar só avisa", ok)
+if not ok:
+    print(foto(g7) == sobre7, foto(p7) == projf7, r.stdout[:400], r.stderr[-300:])
+
+# o --aplicar na pasta esvaziada traz de volta o que falta, kit.json incluso, antes de ler o kit.json
+p8, g8 = projeto("esvaziada", "aparte")
+kit8, a8 = os.path.join(p8, "spec", "_fontes", "kit.json"), os.path.join(p8, "spec", "nota.md")
+gravar(a8, "nota\n")  # só do ambiente: o código não tem este arquivo
+rodar(sys.executable, os.path.join(AQUI, "ambiente.py"), "salvar", cwd=p8)
+kit8_antes, a8_antes = ler(kit8), ler(a8)
+os.remove(kit8)
+os.remove(a8)
+r = atualizar(p8, "--aplicar")
+voltou = r.stdout.find("do ambiente não estav")  # um arquivo ou mais: "estava" ou "estavam"
+ok = json.loads(ler(kit8)).get("git") == json.loads(kit8_antes).get("git") and ler(a8) == a8_antes \
+    and 0 <= voltou < r.stdout.find("atualizar: kit")
+conferir("o --aplicar na pasta esvaziada, kit.json incluso, traz tudo de volta antes de ler o kit.json", ok)
+if not ok:
+    print(r.stdout[-600:], r.stderr[-300:])
+
+# a worktree do ambiente recusa o atualizar antes de escrever, com e sem --aplicar
+p9, g9 = projeto("worktree", "aparte")
+wt = os.path.join(TMP, "worktree-de-worktree")
+rodar("git", "worktree", "add", "-q", wt, "-b", "wt", cwd=p9)
+sobre9, projf9 = foto(g9), foto(wt)
+oks = []
+for modo in ((), ("--aplicar",)):
+    r = atualizar(wt, *modo)
+    oks.append(r.returncode == 1 and "obedece a uma pasta só" in r.stderr and foto(g9) == sobre9 and foto(wt) == projf9)
+    if not oks[-1]:
+        print(modo, r.returncode, r.stdout[-400:], r.stderr[-400:])
+conferir("a worktree do ambiente recusa o atualizar antes de escrever, com e sem --aplicar", all(oks))
+
+# mutações: o trecho trocado no clone do kit reprova a prova; o arquivo volta ao que era depois de cada uma
+ESCOLHAS_KIT = os.path.join(KIT, "instalador", "tela", "escolhas.py")
+
+
+def fica_fora_com_mutante(nome, de, para):
+    src = ler(ESCOLHAS_KIT)
+    if src.count(de) != 1:
+        return False, "trecho da mutação não achado"
+    gravar(ESCOLHAS_KIT, src.replace(de, para, 1))
+    try:
+        return aposentada_fica_fora(nome)
+    finally:
+        gravar(ESCOLHAS_KIT, src)
+
+
+ok, saida = fica_fora_com_mutante("aposentada-sem-tirar", "    _tirar_do_ambiente(gitdir, proj, itens, avisos, ui_mod)\n", "")
+conferir("mutação: sem tirar do índice, a peça aposentada volta no salvar", not ok and "trecho" not in saida)
+ok, saida = fica_fora_com_mutante("aposentada-segura-a-lista",
+                                  "    saem = [c for c in caminhos if c in no_indice]\n",
+                                  "    saem = caminhos if all(c in no_indice for c in caminhos) else []\n")
+conferir("mutação: uma peça que não está no índice segura a lista inteira (a prova reprova)", not ok and "trecho" not in saida)
+
 # mutação 1: a função que ignora o --aplicar muda o sobreposto sem ele (a checagem do diagnóstico falha)
 p5, g5 = projeto("mutacao-funcao", "aparte")
 estragar(g5)
 fonte_escolhas = os.path.join(AQUI, "instalador", "tela", "escolhas.py")
 src = ler(fonte_escolhas)
-trecho = "    if not aplicar or destinos is None"
+trecho = "    if not aplicar or not gitdir:"
 mutante = types.ModuleType("escolhas_mutante")
 mutante.__file__ = fonte_escolhas
 if src.count(trecho) == 1:
-    exec(compile(src.replace(trecho, "    if destinos is None", 1), fonte_escolhas, "exec"), mutante.__dict__)
+    exec(compile(src.replace(trecho, "    if not gitdir:", 1), fonte_escolhas, "exec"), mutante.__dict__)
     os.environ["HOME"] = CASA
     gravado = {"git": {"destinos": dict(D.ATALHOS["aparte"])}}
     with contextlib.redirect_stdout(io.StringIO()):
@@ -182,7 +294,7 @@ else:
 
 # mutação 2: o atualizar.py sem a chamada não regrava nada (a checagem do --aplicar falha)
 estragar(g5)
-chamada = "    regravar_ambiente(proj, gravado, a.aplicar, avisos, ui_mod)"
+chamada = "    regravar_ambiente(proj, gravado, a.aplicar, avisos, ui_mod, itens)"
 src = ler(os.path.join(AQUI, "atualizar.py"))
 if src.count(chamada) == 1:
     atualizar(p5, "--aplicar")

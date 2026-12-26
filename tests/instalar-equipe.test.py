@@ -1161,6 +1161,84 @@ def mutacoes_do_que_e_do_beto(tmp):
              and "consegui guardar CLAUDE.md" in corrido(saida), saida)
 
 
+PLANO_DA_EQUIPE = "docs/plans/251226-teste.md"
+REMOVIDOS = ("CLAUDE.md", PLANO_DA_EQUIPE, "spec/_fontes/kit.json", "spec/produto.md")
+
+
+def fotografia(*raizes):
+    """O conteúdo de todo arquivo sob estas pastas, para provar que nada mudou."""
+    saida = {}
+    for raiz in raizes:
+        for base, _, arquivos in os.walk(raiz):
+            for arq in arquivos:
+                caminho = os.path.join(base, arq)
+                with open(caminho, "rb") as f:
+                    saida[caminho] = f.read()
+    return saida
+
+
+def no_servidor(mesa, rel):
+    return subprocess.run(["git", "--git-dir", mesa.srv, "show", "main:" + rel],
+                          env={"PATH": os.environ["PATH"], "HOME": mesa.raiz, "GIT_CONFIG_GLOBAL": os.devnull},
+                          capture_output=True).stdout
+
+
+def roteiro_da_pasta_esvaziada(mesa):
+    """A pasta de quem tem o ambiente da equipe, esvaziada do que é do ambiente; depois o instalar, o salvar e o
+    enviar. Devolve as provas por nome, sem conferir: quem chama decide o que conta."""
+    sys.path.insert(0, KIT)
+    from instalador.ambiente.contrato import ContratoAmbiente as C
+    ana = mesa.ana
+    ana.escrever(PLANO_DA_EQUIPE, "# Plano da equipe\n")
+    ana.amb("salvar")
+    ana.amb("enviar")
+    beto = mesa.beto("beto-esvaziada")
+    rc_clonar, _ = beto.amb("clonar", mesa.srv)
+    for rel in REMOVIDOS:
+        os.remove(os.path.join(beto.projeto, rel))
+    gitdir = os.path.join(beto.casa, ".prumo", "ambientes", C.nome_do_sobreposto(beto.projeto))
+    antes = fotografia(beto.projeto, gitdir)
+    rc_s, saida_s = beto.instalar("--runtimes", "claude", "--ambiente", "aparte", "--recomendado", "--simular")
+    depois_s = fotografia(beto.projeto, gitdir)
+    simular = rc_s == 0 and "do ambiente não est" in saida_s and "receber`" in saida_s and depois_s == antes
+    rc, saida = beto.instalar("--runtimes", "claude", "--ambiente", "aparte", "--recomendado")
+    pos = saida.find("do ambiente não estav")
+    # a devolução vem antes do cabeçalho do instalar e da primeira linha de arquivo (o ✓ do kit.json)
+    antes_do_resto = [i for i in (saida.find("  projeto   "), saida.find("  ✓ ")) if i >= 0]
+    ordem = (rc == 0 and pos >= 0 and len(antes_do_resto) == 2 and pos < min(antes_do_resto)
+             and "?" not in saida[:pos] and "[S/n]" not in saida[:pos])
+    beto.amb("salvar")
+    rc_e, _ = beto.amb("enviar")
+    kit_json = "spec/_fontes/kit.json"
+    servidor = (rc_clonar == 0 and rc_e == 0
+                and all(no_servidor(mesa, rel) == open(os.path.join(ana.projeto, rel), "rb").read()
+                        for rel in ("CLAUDE.md", PLANO_DA_EQUIPE))
+                and all(json.loads(no_servidor(mesa, kit_json)).get(k) == json.loads(ana.ler(kit_json)).get(k)
+                        for k in ("git", "opcionais")))
+    outra = os.path.join(mesa.raiz, "worktree-do-beto")
+    beto.git("worktree", "add", "-q", outra, "-b", "wt-beto")
+    antes_wt = fotografia(outra, gitdir)
+    rc_w, saida_w = beto.rodar([sys.executable, os.path.join(mesa.kit, "instalar.py"), "--projeto", outra,
+                                "--sem-perguntas"], cwd=mesa.raiz)
+    worktree = rc_w == 1 and "obedece a uma pasta só" in saida_w and fotografia(outra, gitdir) == antes_wt
+    return {"servidor": servidor, "ordem": ordem, "simular": simular, "worktree": worktree,
+            "saida": saida, "saida_simular": saida_s, "saida_worktree": saida_w}
+
+
+def instalar_na_pasta_esvaziada(tmp):
+    prova = roteiro_da_pasta_esvaziada(Mesa(tmp, "esvaziada"))
+    conferir("instalar na pasta esvaziada mantém o ambiente da equipe no servidor", prova["servidor"])
+    conferir("instalar na pasta esvaziada devolve antes de tudo o que o instalar imprime", prova["ordem"], prova["saida"])
+    conferir("instalar --simular não escreve nada e manda rodar o receber", prova["simular"], prova["saida_simular"])
+    conferir("instalar na worktree do ambiente sai 1 sem escrever nada", prova["worktree"], prova["saida_worktree"])
+
+
+def mutacao_sem_devolver(tmp):
+    kit = mutante(tmp, "sem-devolver", "instalar.py", "devolver_do_ambiente(proj, not a.simular)", "pass")
+    prova = roteiro_da_pasta_esvaziada(Mesa(tmp, "m-sem-devolver", kit=kit))
+    conferir("mutação: sem devolver antes da escrita, o servidor perde a equipe (a prova reprova)", not prova["servidor"])
+
+
 def main():
     provas_do_endereco()
     with tempfile.TemporaryDirectory() as tmp:
@@ -1186,6 +1264,8 @@ def main():
         credencial_nunca_aparece(tmp)
         mutacoes(tmp)
         mutacoes_do_que_e_do_beto(tmp)
+        instalar_na_pasta_esvaziada(tmp)
+        mutacao_sem_devolver(tmp)
     print("equipe: %d falha(s)   (%d ok)" % (len(FALHAS), TOTAL[0] - len(FALHAS)))
     return 1 if FALHAS else 0
 

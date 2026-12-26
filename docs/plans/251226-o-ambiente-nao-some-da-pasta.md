@@ -257,7 +257,7 @@ justificativa: o gancho (T-3204) não divide arquivo com a primeira e corre ao l
 - executor: mecanico
 - decidir: -
 
-### T-3203 — O instalar e o atualizar devolvem antes de escrever [pendente]
+### T-3203 — O instalar e o atualizar devolvem antes de escrever [concluida]
 - refs: AC-3205, AC-3212
 - depende: T-3202
 - motivo_depende: os dois comandos chamam o repor e a recusa da worktree, que a T-3202 fecha

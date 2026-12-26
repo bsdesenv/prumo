@@ -26,6 +26,7 @@ from instalador.borda.projeto import aviso_opencode_2, opencode_2, sinais  # noq
 from instalador.nucleo.caminhos import caminho_mem  # noqa: E402
 # O texto que a instalação mostra mora na tela.
 from instalador.tela import abrir, equipe  # noqa: E402
+from instalador.tela.escolhas import devolver_do_ambiente  # noqa: E402
 from instalador.tela.fim import aplicadas_do_kit, frase, imprimir_fim  # noqa: E402
 from instalador.tela.instalacao import (  # noqa: E402
     NOMES_AGENTE, arquivos_agrupados, contador_copias, falha, imprimir_falha, imprimir_plano,
@@ -585,12 +586,17 @@ def _ler_destinos(a, proj):
 
 
 def _conferir_projeto(a, proj, kit):
-    """O --projeto: pasta que existe, fora do kit, com o kit.json (se houver) legível. Devolve o
-    código de saída do que não vale, ou None."""
+    """O --projeto: pasta que existe, fora do kit, com o kit.json (se houver) legível. Antes de ler o kit.json,
+    devolve à pasta o que falta do ambiente (com --simular, só diz o que falta). Devolve o código de saída do
+    que não vale, ou None."""
     if not os.path.isdir(proj):
         return falha(f"--projeto: a pasta {a.projeto} não existe; crie-a ou aponte para o projeto", 1, "projeto-invalido")
     if os.path.commonpath([proj, kit]) == kit:
         return falha("--projeto não pode ser o kit nem uma pasta dentro dele; aponte para o projeto", 1, "projeto-invalido")
+    try:  # antes do kit.json: o que falta na pasta volta, ou, com --simular, só se diz o que falta
+        devolver_do_ambiente(proj, not a.simular)
+    except sobreposto.ErroSobreposto as erro:
+        return falha(f"instalar: {erro}", 1)
     if kit_json_ilegivel(proj):
         return falha(f"instalar: o {respostas.kit_json_path(proj)} não é um JSON legível: "
                      "corrija ou apague o arquivo e rode de novo", 1, "kit-json-invalido")

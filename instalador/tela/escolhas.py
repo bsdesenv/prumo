@@ -12,10 +12,14 @@ import sys
 
 from instalador import acoes as acoes_mod
 from instalador import destinos as D
+from instalador import modelos as modelos_mod
 from instalador import problemas as problemas_mod
 from instalador import respostas as respostas_mod
+from instalador import ui
+from instalador.ambiente import pasta as pasta_mod
 from instalador.ambiente import sobreposto as sobreposto_mod
 from instalador.ambiente.contrato import ContratoAmbiente
+from instalador.ambiente.vez import vez
 from instalador.borda import fonte
 from instalador.nucleo.caminhos import citadas, nome
 from instalador.nucleo.pre_commit import HOOK_ORIGEM
@@ -206,12 +210,16 @@ def sair_do_sobreposto(proj, antes, novo):
         print(f"  ambiente  o repositório do ambiente não foi acertado: {erro}")
 
 
-def regravar_ambiente(proj, gravado, aplicar, avisos, ui_mod):
+def regravar_ambiente(proj, gravado, aplicar, avisos, ui_mod, itens=()):
     """O sobreposto ligado de um projeto com grupo à parte: o atualizar --aplicar regrava os ganchos, a varredura e
-    o info/exclude dele, como regrava os hooks do projeto. Sem --aplicar não toca em nada. O que não regravou vira aviso."""
+    o info/exclude dele, como regrava os hooks do projeto. Sem --aplicar não toca em nada. O que não regravou vira aviso.
+    Antes, o que a atualização retirou da pasta sai do índice do ambiente (_tirar_do_ambiente), com os itens dela."""
     destinos = _destinos_gravados(gravado)
     gitdir = _sobreposto_vivo(proj)
-    if not aplicar or destinos is None or not gitdir or not any(destinos[g] == D.APARTE for g in D.GRUPOS_PADRAO):
+    if not aplicar or not gitdir:
+        return
+    _tirar_do_ambiente(gitdir, proj, itens, avisos, ui_mod)
+    if destinos is None or not any(destinos[g] == D.APARTE for g in D.GRUPOS_PADRAO):
         return
     try:
         sobreposto_mod.regravar_com_o_novo(gitdir, proj, destinos)
@@ -360,6 +368,84 @@ def decidir(proj, itens, aceitar, trocar):
             i["decisao"] = perguntar_peca(proj, i, itens)
         else:
             i["decisao"] = "manter"
+
+
+def devolver_do_ambiente(proj, escreve):
+    """O começo do instalar e do atualizar num projeto ligado a um ambiente: o que falta na pasta volta antes de
+    qualquer pergunta (com escreve), ou só se diz o que falta e se manda rodar o receber (sem escreve). Na worktree
+    do ambiente, recusa nos dois modos. Sem ambiente ligado, não faz nada."""
+    gitdir = _sobreposto_vivo(proj)
+    if not gitdir:
+        return
+    sobreposto_mod.recusar_outra_pasta(gitdir, proj, so_worktree=True)
+    if escreve:
+        with vez(gitdir, proj):
+            pasta_mod.devolver(gitdir, proj)
+        return
+    sumidos = pasta_mod.olhar(gitdir, proj).sumidos
+    if sumidos:
+        print(ui.plural(len(sumidos), "arquivo do ambiente não está na pasta",
+                        "arquivos do ambiente não estão na pasta") + ":")
+        pasta_mod.listar([pasta_mod.legivel(c) for c in sumidos])
+        print(f"Para trazer de volta, rode `{problemas_mod.AMBIENTE} receber`.")
+
+
+def _tirar_do_ambiente(gitdir, proj, itens, avisos, ui_mod):
+    """Tira do índice do ambiente e da pasta o que a atualização retirou ou apagou e que o índice tem, mesmo
+    editado. O que é só do código não entra na lista, e as outras seguem. O próximo salvar registra a saída."""
+    caminhos = [os.fsencode(nome(proj, i["destino"])) for i in itens if i["estado"] in ("retirada", "apagada")]
+    if not caminhos:
+        return
+    try:
+        no_indice = set(pasta_mod.olhar(gitdir, proj).salvos)
+        saem = [c for c in caminhos if c in no_indice]
+        if saem:
+            with vez(gitdir, proj):
+                pasta_mod.apagar(gitdir, proj, saem)
+            imprimir_detalhe("  ajuste    ", "ambiente: " + ui.plural(len(saem), "arquivo saiu", "arquivos saíram")
+                             + " do repositório do ambiente", ui_mod)
+    except (sobreposto_mod.ErroSobreposto, OSError) as erro:
+        avisos.append(f"o repositório do ambiente não tirou o que a atualização retirou: {erro}")
+        imprimir_detalhe("  erro      ", avisos[-1], ui_mod)
+
+
+def modelos_do_kit_json(gravado):
+    """Os modelos do opencode que o kit.json guarda, por papel; fica de fora o que não é texto e o marcador
+    do kit, que não é modelo."""
+    por = gravado.get("modelos")
+    por = por.get("opencode") if isinstance(por, dict) else None
+    if not isinstance(por, dict):
+        return {}
+    return {p: v for p, v in por.items() if isinstance(v, str) and v and v not in modelos_mod.MARCADORES_MODELO}
+
+
+def acertar_modelos_opencode(a, proj, gravado, avisos, ui_mod):
+    """Com o marcador do kit no lugar do modelo, o OpenCode não começa: a linha sai, ou ganha o modelo do
+    kit.json, pela mesma função da etapa modelos do instalar. O que a pessoa escreveu fica. Devolve
+    quantos avisos saíram que não seguram a saída."""
+    com, ilegiveis = modelos_mod.lacunas_opencode(proj)
+    for rel, motivo in ilegiveis:  # o arquivo é de quem usa: avisa, e não segura a saída
+        imprimir_detalhe("  modelo    ", f"{rel}: {motivo}; o modelo dele não foi conferido", ui_mod)
+    if not com:
+        return len(ilegiveis)
+    escolhas = modelos_do_kit_json(gravado)
+    if not a.aplicar:
+        papeis = modelos_mod.AGENTES_POR_PAPEL["opencode"]
+        for rel in com:
+            usados = [papeis[rel]] if rel in papeis else ["principal", "leve"]  # sem papel, é o opencode.json
+            faz = "grava o modelo do kit.json" if any(p in escolhas for p in usados) else "tira a linha"
+            imprimir_detalhe("  modelo    ", f"{rel}: modelo sem preencher, e o OpenCode não começa assim "
+                                             f"(o --aplicar {faz})", ui_mod)
+            avisos.append(f"{rel}: modelo sem preencher")
+        return len(ilegiveis)
+    parte = modelos_mod.aplicar(proj, {"opencode": escolhas or modelos_mod.SEM_ESCOLHA},
+                                {"opencode": dict.fromkeys(escolhas, "kit.json")}, so=com)
+    for linha in parte["feito"]:
+        imprimir_detalhe("  modelo    ", linha, ui_mod)
+    for linha in parte["falhou"]:
+        avisos.append("modelo do opencode não gravado: " + linha)
+        imprimir_detalhe("  modelo    ", avisos[-1], ui_mod)
+    return len(ilegiveis)
 
 
 def em_tty():
