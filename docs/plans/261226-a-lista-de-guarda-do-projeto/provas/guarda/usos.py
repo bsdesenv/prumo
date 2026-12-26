@@ -9,6 +9,9 @@ já nascem cobertos, e o erro que sobra é barrar a mais, nunca de menos.
 - As palavras chegam como o shell as vê: aspas juntadas, `$'..'` decodificado e a variável que o texto já atribuiu trocada
   pelo valor, até dentro da palavra (`${x}v`). Variável com mais de um valor (`for`, `if`/`else`) vale por ramo: a palavra
   leva uma forma por valor. O texto expandido nunca é relido como comando: o que se relê é o que o leitor entregou.
+- visiveis(texto, pasta, programas): os mesmos, para quem julga o que o comando faz. O `recebe` soma o que chega pela opção
+  colada, pelo grupo no cano, pela substituição e pelo arquivo que a própria linha gravou; o que um shell roda é lido como
+  comando.
 
 As listas de programa e de opção não moram aqui: vêm de `programas` (dados/programas.json, `dados.carregar()[0]`). O que fica
 é a gramática: o `--` que fecha as opções, o `NOME=valor` do `env`, o `git grep`, o `xargs` e a forma das opções curtas.
@@ -22,6 +25,7 @@ from leitor import NaoLi, codigos, escrito_por, eventos
 FUNDO = 4                       # quantas vezes o texto de uma palavra é relido como comando
 ALTERNATIVAS = 256              # quantas formas uma palavra pode ter, por causa das variáveis de vários valores
 REFERENCIA = re.compile(r"\$(?:\{(\w+)(?:\[[^\]]*\])?\}|(\w+))")
+PEDACOS = re.compile(r"[\s=@]+|^-[A-Za-z]")    # onde o nome de um arquivo pode estar na palavra: --file=x, @x, -fx
 
 
 class Palavra(str):
@@ -198,12 +202,14 @@ def _uso_de(cmd, variaveis, programas):
     return uso
 
 
-def _ler(texto, programas, variaveis, fundo, nao_lidos):
+def _ler(texto, programas, variaveis, fundo, nao_lidos, de):
+    """`de` guarda o Comando do leitor de cada Uso, que o `_entrega` consulta."""
     out = []
     for tipo, cmd in eventos(texto, programas):
         if tipo != "cmd":
             continue
         uso = _uso_de(cmd, variaveis, programas)
+        de[uso] = cmd
         for a in cmd.atribuicoes:
             atribui(variaveis, a)
         out.append(uso)
@@ -212,7 +218,7 @@ def _ler(texto, programas, variaveis, fundo, nao_lidos):
         for i, p in enumerate(cmd.palavras):
             if fundo < FUNDO and i and i not in uso.so_texto and re.search(r"\s", p):
                 try:
-                    dentro = _ler(p, programas, dict(variaveis), fundo + 1, nao_lidos)
+                    dentro = _ler(p, programas, dict(variaveis), fundo + 1, nao_lidos, de)
                 except NaoLi:
                     nao_lidos.append(p)
                     continue
@@ -225,26 +231,99 @@ def _ler(texto, programas, variaveis, fundo, nao_lidos):
 def usos(texto, pasta, programas=None):
     """Os comandos que o shell rodaria, na ordem. `pasta` é onde ele roda: vale como o $PWD. Levanta NaoLi."""
     programas = dados.carregar()[0] if programas is None else programas
-    return _ler(texto, programas, {"PWD": (pasta,)} if pasta else {}, 0, [])
+    return _ler(texto, programas, {"PWD": (pasta,)} if pasta else {}, 0, [], {})
 
 
 def _so_palavras(texto):
     return Uso(re.findall(r"[^\s;|&()'\"`]+", texto), recebe=[texto])
 
 
+def _coladas(uso):
+    """O valor colado na opção curta (-e"..."): sem saber onde ele começa, vai a partir de cada letra."""
+    out = []
+    for i, p in uso.conferidas():
+        opcao = i > uso.inicio and re.search(r"\s", p) and re.match(r"-[A-Za-z]+", p)
+        if opcao:
+            out += [p[k:] for k in range(2, opcao.end() + 1)]
+    return out
+
+
+def _citados(uso, cmd, gravados):
+    """O que a linha gravou antes e este comando cita: o arquivo, pelo nome, e a variável que veio de um $(...)."""
+    palavras = uso.le + uso.palavras
+    chaves = [os.path.normpath(x) for p in palavras for x in PEDACOS.split(p) if x]
+    chaves += ["$" + (m.group(1) or m.group(2))
+               for p in palavras + cmd.textos for m in REFERENCIA.finditer(getattr(p, "original", p))]
+    return list(dict.fromkeys(t for c in dict.fromkeys(chaves) for t in gravados.get(c, ())))
+
+
+def _so_confere(uso, programas):
+    """`bash -n`, `php -l` e afins leem para achar erro, e não rodam nada."""
+    opcoes = ["*"] + uso.palavras[uso.inicio + 1:uso.inicio + 3]
+    return any("%s %s" % (uso.programa, o) in programas["confere"] for o in opcoes)
+
+
+def _comandos(uso, cmd, textos, gravados, programas):
+    """Do que chega, o que é comando: tudo no shell, no source e no arquivo gravado que se executa (`./d.sh`); no
+    `bash d.sh x`, só o script, e o resto é dado dele. O `#!` de outra linguagem não é comando: segue como texto."""
+    if cmd.roteiro:
+        return gravados.get(os.path.normpath(uso.palavras[cmd.roteiro]), [])
+    if uso.programa in programas["shells"] + programas["roda_como_shell"]:
+        return textos
+    ele = uso.palavras[uso.inicio]
+    outra = [m.group(1) for m in (re.match(r"#!(?:\S*/env\s+|\s*)(\S+)", t) for t in textos) if m]
+    roda = "/" in ele and os.path.normpath(ele) in gravados and all(os.path.basename(o) in programas["shells"] for o in outra)
+    return textos if roda else []
+
+
+def _entrega(lidos, de, programas):
+    """Soma ao `recebe` o que a linha entrega sem passar pelas palavras do comando, e devolve o que um shell roda.
+    Anda na ordem: o que um comando passa adiante e o que ele grava servem aos de depois."""
+    passa, gravados, rodados = {}, {}, []
+    for uso in lidos:
+        cmd = de.get(uso)
+        if cmd is None:                                                     # o que só foi lido palavra por palavra
+            continue
+        dentro = [c for d in [cmd.subst] + cmd.dentro for es in d for tipo, c in es if tipo == "cmd"]
+        do_dentro = [t for c in dentro for t in passa.get(c, ())]
+        do_cano = [t for c in [cmd.cano] + cmd.grupo for t in passa.get(c, ())]
+        citado = _citados(uso, cmd, gravados)
+        passa[cmd] = list(dict.fromkeys(cmd.textos + (escrito_por(cmd) or []) + citado + do_dentro + do_cano))
+        alvos = uso.escreve + cmd.grava + (uso.palavras[uso.inicio + 1:] if uso.programa == "tee" else [])
+        for a in alvos:
+            if a[:1] != "-" and not a.startswith("/dev/"):
+                gravados.setdefault(os.path.normpath(a), []).extend(passa[cmd])
+        for a in cmd.atribuicoes:
+            gravados.setdefault("$" + re.match(r"\w+", a).group(), []).extend(do_dentro)
+        uso.recebe += _coladas(uso)
+        if _so_confere(uso, programas):
+            uso.recebe = []
+        elif (uso.programa and not entrada_e_texto(uso, programas)
+              and uso.programa not in programas["so_manuseia"] + programas["so_olha"]["programas"]):
+            entregue = citado + do_dentro + do_cano
+            comandos = _comandos(uso, cmd, entregue, gravados, programas)
+            rodados += comandos
+            uso.recebe += [t for t in entregue if t not in comandos]
+            # Os nomes do que roda no grupo e na substituição, para a regra do que vai ao shell: `(curl x) | sh`.
+            uso.recebe += [" ".join(c.palavras) for c in cmd.grupo]
+            uso.recebe += ["$(%s)" % os.path.basename(c.palavras[0]) for c in dentro if c.palavras]
+    return rodados
+
+
 def visiveis(texto, pasta, programas, fundo=0):
     """Os Uso, sem levantar NaoLi. O shell que roda o que outro imprime (`x | sh`) não se lê: relê sem os shells, para mostrar
     os comandos visíveis, e abre à parte o que se entrega a eles. Só o pedaço que nem assim se lê vale palavra por palavra."""
-    nao_lidos, variaveis = [], {"PWD": (pasta,)} if pasta else {}
+    nao_lidos, de, variaveis = [], {}, {"PWD": (pasta,)} if pasta else {}
     try:
-        lidos = _ler(texto, programas, dict(variaveis), fundo, nao_lidos)
+        lidos = _ler(texto, programas, dict(variaveis), fundo, nao_lidos, de)
     except (NaoLi, RecursionError):
         nao_lidos = []
         try:
-            lidos = _ler(texto, dict(programas, shells=[]), dict(variaveis), fundo, nao_lidos)
+            lidos = _ler(texto, dict(programas, shells=[]), dict(variaveis), fundo, nao_lidos, de)
         except (NaoLi, RecursionError):
             return [_so_palavras(texto)]
         nao_lidos += [t for u in lidos if u.programa in programas["shells"] for t in u.recebe]
-    for t in nao_lidos:
+    nao_lidos += _entrega(lidos, de, programas)
+    for t in dict.fromkeys(nao_lidos):
         lidos += visiveis(t, pasta, programas, fundo + 1) if fundo < FUNDO else [_so_palavras(t)]
     return lidos

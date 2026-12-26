@@ -1,139 +1,15 @@
 {
- "caminhos": [
-  ".claude/guarda.json",
-  ".claude/hooks/guarda",
-  ".claude/hooks/safety-net.sh",
-  ".claude/hooks/trava-*.py",
-  ".claude/hooks/prumo_frente",
-  ".claude/settings.json",
-  ".claude/settings.local.json",
-  ".opencode/plugins/safety-net.js"
- ],
- "le": [
-  "cat",
-  "head",
-  "tail",
-  "less",
-  "more",
-  "bat",
-  "nl",
-  "wc",
-  "grep",
-  "egrep",
-  "fgrep",
-  "rgrep",
-  "rg",
-  "ag",
-  "ack",
-  "jq",
-  "diff",
-  "cmp",
-  "comm",
-  "cut",
-  "md5sum",
-  "sha1sum",
-  "sha256sum",
-  "shasum",
-  "cksum",
-  "cd",
-  "pushd",
-  "sed",
-  "awk",
-  "gawk",
-  "yq",
-  "[",
-  "[[",
-  "test",
-  "ls",
-  "stat",
-  "file",
-  "du",
-  "tree",
-  "basename",
-  "dirname",
-  "realpath",
-  "readlink",
-  "which",
-  "type",
-  "chmod",
-  "chown",
-  "echo",
-  "printf",
-  "export",
-  "local",
-  "readonly",
-  "declare",
-  "source",
-  "."
- ],
- "escreve_com": {
-  "sed": [
-   "-i*",
-   "--in-place*",
-   "-*i"
-  ],
-  "awk": [
-   "-i",
-   "inplace"
-  ],
-  "gawk": [
-   "-i",
-   "inplace"
-  ],
-  "yq": [
-   "-i*",
-   "--inplace*"
-  ]
- },
- "git": {
-  "add": [],
-  "commit": [],
-  "diff": [],
-  "log": [],
-  "show": [],
-  "status": [],
-  "blame": [],
-  "ls-files": [],
-  "ls-tree": [],
-  "check-ignore": [],
-  "cat-file": [],
-  "hash-object": [],
-  "rev-parse": [],
-  "grep": [],
-  "reset": [],
-  "restore": [
-   "--staged"
-  ],
-  "rm": [
-   "--cached"
-  ]
- },
- "find": [
-  "-delete",
-  "-exec",
-  "-execdir",
-  "-fls",
-  "-fprint",
-  "-fprintf",
-  "-ok",
-  "-okdir"
- ],
- "roda": [
-  "python3",
-  "python",
-  "sh",
-  "bash",
-  "dash",
-  "node"
- ],
- "tira": [
-  "mv",
-  "rm",
-  "rmdir",
-  "unlink"
- ],
- "modulo_que_le": [
-  "-m",
-  "json.tool"
- ]
+ "caminhos": [".claude/guarda.json", ".claude/hooks/guarda", ".claude/hooks/safety-net.sh", ".claude/hooks/trava-*.py", ".claude/hooks/prumo_frente", ".claude/settings.json", ".claude/settings.local.json", ".opencode/plugins/safety-net.js"],
+ "le": ["cat", "head", "tail", "less", "more", "bat", "batcat", "nl", "wc", "tac", "rev", "column", "fold", "paste", "join", "grep", "egrep", "fgrep", "rgrep", "zgrep", "rg", "ag", "ack", "jq", "yq", "diff", "colordiff", "cmp", "comm", "cut", "sort", "uniq", "od", "xxd", "hexdump", "strings", "base64", "zcat", "md5sum", "sha1sum", "sha256sum", "sha512sum", "shasum", "cksum", "sed", "awk", "gawk", "tar", "bsdtar", "zip", "shellcheck", "prettier", "eslint", "flake8", "mypy", "pylint", "curl", "cd", "pushd", "[", "[[", "test", "ls", "stat", "file", "du", "tree", "basename", "dirname", "realpath", "readlink", "which", "type", "chmod", "chown", "mkdir", "echo", "printf", "export", "local", "readonly", "declare", "source", "."],
+ "escreve_com": {"sed": ["-i*", "--in-place*", "-*i"], "awk": ["-i"], "gawk": ["-i"], "yq": ["-i*", "--inplace*"], "sort": ["-o*", "--output*"], "xxd": ["-r*"], "tar": ["-x*", "-[!-]*x*", "--extract", "--get", "*x*"], "bsdtar": ["-x*", "-[!-]*x*", "--extract", "*x*"], "curl": ["-O*", "-[!-]*O*", "--remote-name*", "-o*", "--output*"], "prettier": ["-w", "--write"], "eslint": ["--fix"]},
+ "copia": {"cp": ["-t", "--target-directory"], "mv": ["-t", "--target-directory"], "install": ["-t", "--target-directory"], "ln": ["-t", "--target-directory"], "rsync": [], "scp": []},
+ "tira": ["mv", "rm", "rmdir", "unlink"],
+ "na_pasta": ["mv", "rm", "rmdir", "unlink", "cp", "install", "ln", "rsync", "scp", "tar", "bsdtar", "unzip", "wget", "curl", "patch", "git"],
+ "na_pasta_atual": ["tar", "bsdtar", "unzip", "wget", "curl", "patch"],
+ "git": {"add": [], "commit": [], "diff": [], "log": [], "show": [], "status": [], "blame": [], "ls-files": [], "ls-tree": [], "check-ignore": [], "check-attr": [], "cat-file": [], "hash-object": [], "rev-parse": [], "rev-list": [], "grep": [], "reset": [], "restore": ["--staged"], "rm": ["--cached"]},
+ "git_com_valor": ["-C", "-c", "--git-dir", "--work-tree"],
+ "find_roda": ["-exec", "-execdir", "-ok", "-okdir"],
+ "roda": ["python3", "python", "sh", "bash", "dash", "node"],
+ "modulo_que_le": ["json.tool", "py_compile", "flake8", "mypy", "pylint", "pytest"],
+ "outro_disco": ["docker", "docker-compose", "podman", "nerdctl", "kubectl", "oc", "ssh", "vagrant"]
 }

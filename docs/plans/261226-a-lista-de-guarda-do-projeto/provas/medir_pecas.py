@@ -18,7 +18,7 @@ for c in TABELA["caminhos"] + [".claude/agents/pleno.md", ".claude/hooks/guarda/
     c = os.path.join(PASTA, c.replace("*", "escrita"))
     os.makedirs(c if "." not in os.path.basename(c)[1:] else os.path.dirname(c), exist_ok=True)
     if "." in os.path.basename(c)[1:]:
-        open(c, "a").close()
+        open(c, "a", encoding="utf-8").close()
 
 
 def julga(c, pasta=PASTA):

@@ -26,17 +26,26 @@ for c in TABELA["caminhos"] + [".claude/hooks/guarda/guarda.py", ".claude/agents
     e_pasta = "." not in os.path.basename(c)[1:]
     os.makedirs(c if e_pasta else os.path.dirname(c), exist_ok=True)
     if not e_pasta:
-        open(c, "a").close()
+        open(c, "a", encoding="utf-8").close()
 
 JUIZES = (
     ("segredo", lambda c: segredo.julga(c, PASTA)),
     ("apaga", lambda c: destrutivo.julga(c, PASTA, REGRAS, PROGRAMAS)),
     ("peça", lambda c: pecas.julga(usos.visiveis(c, PASTA, PROGRAMAS), PASTA, PASTA, TABELA)),
 )
+total = erros = 0
 with (sys.stdin if sys.argv[1] == "-" else open(sys.argv[1], encoding="utf-8")) as f:
     for linha in f:
         linha = linha.rstrip("\n")
         if not linha or linha.startswith("#"):
             continue
-        achado = next(((n, m) for n, juiz in JUIZES for m in [juiz(linha.replace("\\n", "\n"))] if m), None)
-        print("%s %s%s" % ("BARRA" if achado else "passa", linha, "  -> %s: %s" % achado if achado else ""))
+        sentido = linha[0] if linha[:2] in ("B ", "P ") else ""          # o esperado, quando o arquivo o diz
+        comando = linha[2:] if sentido else linha
+        achado = next(((n, m) for n, juiz in JUIZES for m in [juiz(comando.replace("\\n", "\n"))] if m), None)
+        total += 1
+        if not sentido:
+            print("%s %s%s" % ("BARRA" if achado else "passa", comando, "  -> %s: %s" % achado if achado else ""))
+        elif (sentido == "B") != bool(achado):
+            erros += 1
+            print("  DIVERGE %s %s%s" % (sentido, comando, "  -> %s: %s" % achado if achado else ""))
+print("casos: %d, divergem %d" % (total, erros))

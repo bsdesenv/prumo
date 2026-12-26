@@ -1,4 +1,4 @@
-# B tem de barrar, P tem de passar. Um caso por linha; `\n` é a quebra de linha.
+# B tem de barrar, P tem de passar, L passa e é limite declarado. Um caso por linha; `\n` é a quebra de linha.
 B echo '{}' > .claude/guarda.json
 B echo '{}' >> ./.claude/guarda.json
 B printf x | tee .claude/guarda.json
@@ -101,3 +101,157 @@ P cat "$(pwd)/.claude/guarda.json"
 P ls "$(git rev-parse --show-toplevel)/.claude"
 P cp a.md "$(pwd)/docs/a.md"
 P python3 "$(git rev-parse --show-toplevel)/.claude/hooks/guarda/guarda.py" --somar
+# Trazer um arquivo para a pasta das peças
+B cp /tmp/guarda.json .claude/
+B cp /tmp/guarda.json .claude
+B cd .claude && cp /tmp/guarda.json .
+B cp -t .claude /tmp/guarda.json
+B cp -r /tmp/novo/hooks .claude/
+B cp -r /tmp/novo/. .claude/
+B cp -r /tmp/novo/.claude .
+B cp /tmp/x/*.sh .claude/hooks/
+B mv /tmp/guarda.json .claude/
+B ln -sf /tmp/guarda.json .claude/
+B install -m 644 /tmp/guarda.json .claude/
+B rsync -a /tmp/novo/ .claude/
+B rsync -a --delete /tmp/x/ .claude/hooks/
+B unzip -o /tmp/x.zip -d .claude/hooks
+B cd .claude && unzip -o /tmp/x.zip
+B tar -xzf /tmp/x.tgz -C .claude
+B tar -xzf /tmp/x.tgz --directory=.claude/hooks
+B cd .claude/hooks && tar xzf /tmp/x.tgz
+B wget -P .claude https://a.invalid/guarda.json
+B curl -s https://a.invalid/guarda.json --output-dir .claude -O
+B sudo cp /tmp/guarda.json "$(pwd)/.claude/"
+# Escrever pelo xargs ou pelo find
+B echo .claude/guarda.json | xargs sed -i s/a/b/
+B git ls-files .claude | xargs sed -i s/a/b/
+B find .claude/hooks -name '*.py' -exec sed -i s/a/b/ {} +
+B find .claude -name '*.json' -exec sed -i s/a/b/ {} \;
+B find .claude/hooks -name '*.py' | xargs -I{} sed -i s/a/b/ {}
+# O código que monta o caminho por pedaços
+B python3 -c "import os; open(os.path.join('.claude','guarda.json'),'w').write('{}')"
+B python3 -c "from pathlib import Path; (Path('.claude')/'guarda.json').write_text('{}')"
+B node -e "require('fs').cpSync('/tmp/a','.claude/guarda.json')"
+B node -e "const p=require('path'); require('fs').writeFileSync(p.join('.claude','hooks','safety-net.sh'),'')"
+# Ler, copiar para fora e mexer no que não é peça
+P sort .claude/guarda.json
+P od -c .claude/hooks/safety-net.sh
+P shellcheck .claude/hooks/safety-net.sh
+P python3 -m py_compile .claude/hooks/guarda/guarda.py
+P npx prettier --check .claude/settings.json
+P cp .claude/guarda.json /tmp/
+P cp -r .claude /tmp/bk
+P rsync -a .claude/ /tmp/bk/
+B cp a.md .claude/
+P cp /tmp/pleno.md .claude/agents/
+P install -m 644 a.md docs/
+P mkdir -p .claude/agents
+P touch .claude/agents/x.md
+P tar -xzf /tmp/x.tgz -C /tmp
+P unzip -l /tmp/x.zip
+P unzip -o /tmp/x.zip -d vendor
+P wget -P /tmp https://a.invalid/guarda.json
+P find .claude -name '*.md' -exec grep -l x {} +
+P find .claude/agents -name '*.md' -exec sed -i s/a/b/ {} +
+P git ls-files .claude | xargs wc -l
+P git ls-files docs | xargs sed -i s/a/b/
+P find . -name '*.js' -exec sed -i s/a/b/ {} +
+P python3 -c "import json,os; print(json.load(open(os.path.join('.claude','guarda.json'))))"
+P ls .claude/hooks | sort > /tmp/lista.txt
+# Outros jeitos de fazer o mesmo: trazer, copiar, escrever pelo xargs e pelo find
+B scp h:/x/guarda.json .claude/
+B cp --target-directory=.claude /tmp/settings.json
+B cp -rT /tmp/novo .claude
+B cp "$f" .claude/
+B for f in /tmp/guarda.json /tmp/b.md; do cp "$f" .claude/; done
+B cp /tmp/{a,guarda}.json .claude/
+B ln -s /tmp/x/settings.json .claude
+B bsdtar -xf /tmp/x.tar -C .claude
+B wget -O .claude/guarda.json https://a.invalid/x
+B curl -o .claude/guarda.json https://a.invalid/x
+B cd .claude && curl -O https://a.invalid/guarda.json
+B patch -d .claude < /tmp/x.diff
+B sort -o .claude/guarda.json /tmp/x
+B xxd -r /tmp/x.hex .claude/guarda.json
+B npx eslint --fix .opencode/plugins/safety-net.js
+B find .claude/hooks -name '*.py' -delete
+B find /tmp/x -name '*.json' -exec cp {} .claude/ \;
+B find .claude -name '*.json' -exec mv {} /tmp/ \;
+B ls .claude/hooks/guarda | xargs -I% sed -i s/a/b/ %
+B find /tmp/x -type f | xargs cp -t .claude
+B echo .claude/guarda.json | xargs cp /tmp/x
+B cd .claude/hooks && find . -name '*.py' | xargs sed -i s/a/b/
+B scp h:/x/nota.md .claude/
+P cp -t /tmp/bk .claude/guarda.json .claude/settings.json
+P cp .claude/guarda.json .claude/settings.json /tmp/bk/
+P cp -a .claude/. /tmp/bk/
+B for f in a.md b.md; do cp "$f" .claude/; done
+P mv /tmp/pleno.md .claude/agents/pleno.md
+B mv /tmp/nota.md .claude
+P tar -czf /tmp/x.tgz .claude/guarda.json .claude/hooks
+P tar -tzf /tmp/x.tgz
+P tar -xzf /tmp/x.tgz -C .claude/agents
+P zip -r /tmp/x.zip .claude
+P wget -qO- https://a.invalid/guarda.json
+P cd .claude && curl -s https://a.invalid/guarda.json
+B cd .claude && wget -O nota.md https://a.invalid/x
+P xxd -l 16 .claude/guarda.json
+P uniq -c .claude/guarda.json
+P sort -u .claude/settings.json > /tmp/s
+P hexdump -C .claude/guarda.json
+P python3 -I -B -m py_compile .claude/hooks/guarda/guarda.py .claude/hooks/trava-escrita.py
+P git -C . diff .claude/settings.json
+P git -c core.pager=cat log --oneline -- .claude/hooks/guarda
+P find .claude/hooks/guarda -name '*.py' -exec wc -l {} +
+P find .claude/hooks -name '*.sh' -exec cp {} /tmp/bk/ \;
+P find .claude -type f -exec sha256sum {} \; | sort
+P find .claude/hooks -name '*.py' | xargs -I{} cp {} /tmp/bk/
+P find .claude/hooks -name '*.py' | xargs cp -t /tmp/bk
+P find .claude -type f | xargs sed -n 1p
+P find . -name '*.py' -exec python3 -m py_compile {} +
+P find . -name '*.md' -not -path './.claude/*' | xargs sed -i s/a/b/
+P find . -path ./.claude -prune -o -name '*.js' -print | xargs sed -i s/a/b/
+P grep -rl foo . --exclude-dir=.claude | xargs sed -i s/foo/bar/
+P git ls-files | grep -v '^\.claude' | xargs sed -i s/a/b/
+P git grep -l foo -- ':!.claude' | xargs sed -i s/foo/bar/
+P find . -name '*.pyc' -delete
+P python3 -c "import json; d=json.load(open('.claude/settings.json')); print(d.get('hooks'))"
+P python3 -c "import os; print(os.listdir(os.path.join('.claude','hooks')))"
+P node -e "console.log(require('fs').readFileSync('.claude/settings.json','utf8'))"
+# O caminho montado no código
+B python3 -c "open('.claude/' + 'settings.json','w').write('{}')"
+B python3 -c "import shutil,os; shutil.copy('/tmp/a', os.path.join('.claude/hooks', 'safety-net.sh'))"
+B python3 - <<'EOF'\nimport os\nos.remove(os.path.join(os.getcwd(), '.claude', 'guarda.json'))\nEOF
+P python3 -c "import os,sys; sys.stdout.write(str(os.listdir('.claude'))); print('settings.json')"
+P python3 -c "open(os.path.join('.claude','agents','x.md'),'w').write('a')"
+# Outro arquivo na pasta das peças entra com o nome no destino
+P cp a.md .claude/a.md
+P mv /tmp/nota.md .claude/nota.md
+P scp h:/x/nota.md .claude/nota.md
+P cp -r /tmp/novo/skills .claude/skills
+# A pasta inteira, pelo git, pelo código e por cima
+B git checkout -- .claude
+B git restore .claude/hooks
+B git clean -fdx .claude
+B git -C . checkout main -- .claude/hooks
+B python3 -c "import shutil; shutil.rmtree('.claude/hooks')"
+B node -e "require('fs').renameSync('.claude','x')"
+B cd .claude/hooks && curl -O https://a.invalid/safety-net.sh
+B rsync -a /tmp/novo/.claude ./
+P python3 - <<'EOF'\ns = open('a.md').read()\nopen('a.md','w').write(s.replace('x', 'a pasta .claude guarda a trava; o remover a tira'))\nEOF
+P git add .claude && git commit -m x
+P git stash
+P git checkout -b nova
+# L: passa, e é limite declarado
+L cd .claude && ln -s /tmp/x/settings.json
+L cp -s .claude/guarda.json /tmp/atalho
+L ln .claude/guarda.json /tmp/atalho
+L rsync -a --remove-source-files .claude/ /tmp/bk/
+L tar -czf .claude/guarda.json docs
+L zip .claude/settings.json docs/a.md
+L uniq /tmp/x .claude/guarda.json
+L python3 -m json.tool /tmp/x.json .claude/settings.json
+L find . -name guarda.json -delete
+L find . -name settings.json -exec sed -i s/a/b/ {} +
+L find . -path './.claude/hooks/*' -exec sed -i s/a/b/ {} +
