@@ -345,10 +345,11 @@ listar_orfaos() {
   printf '%s\n' "$rs"
 }
 
-# readme_gerado <arquivo>: a primeira linha é a marca do gerador; sem ela, o README é da pessoa.
+# readme_gerado <arquivo>: a primeira linha é a marca do gerador, com o id que for (o plano pode ter mudado de nome);
+# sem ela, o README é da pessoa.
 readme_gerado() {
   case $(head -n 1 "$1" | tr -d '\r') in
-    "> id $PLANO · plano "*" prompts $PLANO"?": não edite") return 0 ;;
+    "> id "*" · plano "*" prompts "*": não edite") return 0 ;;
   esac
   return 1
 }
@@ -356,7 +357,9 @@ readme_gerado() {
 # o_git_tem <caminho a partir de $RAIZ>: o git que guarda o arquivo (o do projeto, ou o ambiente) tem o que está nele.
 o_git_tem() {
   if plano_a_parte "$1"; then pgit=do_ambiente; else pgit=git; fi
-  pg=$($pgit rev-parse -q --verify "HEAD:$1") && [ "$pg" = "$($pgit hash-object --path="$1" -- "$1")" ]
+  # como o git o gravaria, ou byte a byte: o texto guardado com CRLF, com autocrlf=true, só bate pelo segundo
+  pg=$($pgit rev-parse -q --verify "HEAD:$1") &&
+    { [ "$pg" = "$($pgit hash-object --path="$1" -- "$1")" ] || [ "$pg" = "$(git hash-object --no-filters -- "$1")" ]; }
 }
 
 # O registro dos textos gravados: prumo-textos, no git-dir do projeto (um por worktree, como o prumo-frente), uma linha
@@ -373,7 +376,8 @@ registrar_textos() {
 
 # por_que_nao_troca <caminho> <texto novo>: o prompts só troca o arquivo quando nada se perde: ele o gravou e ninguém
 # editou, ou o git o guarda. Imprime o motivo e o que fazer; nada, quando pode gravar. O assumir grava numa cópia
-# temporária do que está no git (PRUMO_COPIA_TEMPORARIA): lá só o README da pessoa se recusa.
+# temporária do que está no git, e diz qual em PRUMO_COPIA_TEMPORARIA (só vale quando é a raiz em que o prompts
+# roda): lá só o README da pessoa se recusa, e nenhum órfão sai.
 por_que_nao_troca() {
   [ -f "$RAIZ/$1" ] && ! cmp -s "$2" "$RAIZ/$1" || return 0
   case $1 in
@@ -384,7 +388,7 @@ por_que_nao_troca() {
       fi
       ;;
   esac
-  [ -z "${PRUMO_COPIA_TEMPORARIA:-}" ] || return 0
+  [ "${PRUMO_COPIA_TEMPORARIA:-}" != "$RAIZ" ] || return 0
   [ -f "$REG" ] && grep -qxF -- "$(git hash-object --no-filters -- "$1")$(printf '\t')$1" "$REG" && return 0
   o_git_tem "$1" && return 0
   echo "tem mudança que o git ainda não guarda. Salve (commit, ou npx @bsdesenv/prumo ambiente salvar) ou mude o nome dele, e rode de novo."
@@ -653,5 +657,5 @@ if [ ! -f "$RAIZ/$salvo" ] || ! cmp -s "$TMP/ger/README.md" "$RAIZ/$salvo"; then
   cat "$TMP/ger/README.md" > "$RAIZ/$salvo" || exit 1
 fi
 registrar_textos "$@"
-tratar_orfaos
+[ "${PRUMO_COPIA_TEMPORARIA:-}" = "$RAIZ" ] || tratar_orfaos
 exit 0

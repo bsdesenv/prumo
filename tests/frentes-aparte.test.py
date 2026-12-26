@@ -540,12 +540,26 @@ def assumir_de_novo_com_texto_velho_no_servidor(cena):
     A.conferir("o dono que repete o assumir recebe o prompt", c == 0 and "emenda." in o, (c, o, e))
 
 
+def assumir_um_plano_que_encolheu(cena):
+    """Três frentes salvas e enviadas, e o plano volta a duas sem o prompts: o assumir não tenta tirar o órfão do
+    ambiente pela cópia temporária."""
+    ana = cena.ana
+    duas = tres_frentes(ana)
+    ana.salvar_e_enviar()
+    A.gravar(ana.raiz, A.PLANO, duas)
+    ana.salvar_e_enviar()
+    c, o, e = ana.assumir(1)
+    A.conferir("o assumir de um plano que encolheu entrega o prompt e grava o dono",
+               c == 0 and "# Prompt da frente %s.1" % A.P in o and "dev_1: Ana" in cena.plano_no_servidor(), (c, o, e))
+
+
 def historias(tmp):
     cena = A.Cena(tmp)
     cena.guardar()
     for historia in (dia_dos_dois, disputa, dia_inteiro, prompt_que_saiu, um_dev_so, link_e_escrito_a_mao,
                      nota_sem_salvar, pasta_salva_que_virou_link, gravar_por_link, assumir_num_gancho,
-                     nao_troca_o_que_e_da_pessoa, assumir_de_novo_com_texto_velho_no_servidor):
+                     nao_troca_o_que_e_da_pessoa, assumir_de_novo_com_texto_velho_no_servidor,
+                     assumir_um_plano_que_encolheu):
         cena.restaurar()
         historia(cena)
 

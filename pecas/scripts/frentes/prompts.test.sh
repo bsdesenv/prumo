@@ -594,6 +594,44 @@ for passo in sem-commit commitado; do
   nao_contem "nao-troca-readme-$passo" "README velho" "$saida"
 done
 
+# ---- plano-renomeado: o plano muda de nome com a pasta, tudo commitado: o README, com o id antigo, segue do gerador ----
+R=$T/renomeado
+repo_com_plano "$R"
+frentes "$R" prompts "$P" > /dev/null
+commitar "$R" "prompts"
+outro=051226-9-pedido-renomeado
+git -C "$R" mv "$PASTA" "docs/plans/$outro"
+git -C "$R" mv "docs/plans/$P.md" "docs/plans/$outro.md"
+commitar "$R" "novo nome"
+frentes "$R" prompts "$outro" > /dev/null
+confere plano-renomeado 0 "$?"
+contem plano-renomeado "> id $outro · " "$(head -n 1 "$R/docs/plans/$outro/README.md")"
+
+# ---- variavel-por-acaso: PRUMO_COPIA_TEMPORARIA que não é a raiz em que o prompts roda não desliga a proteção ----
+R=$T/por-acaso
+repo_com_plano "$R"
+frentes "$R" prompts "$P" > /dev/null
+commitar "$R" "prompts"
+printf 'minha nota\n' >> "$R/$PASTA/frente-1/prompt.md"
+saida=$(PRUMO_COPIA_TEMPORARIA=1; export PRUMO_COPIA_TEMPORARIA; frentes "$R" prompts "$P")
+confere variavel-por-acaso 1 "$?"
+contem variavel-por-acaso "minha nota" "$(cat "$R/$PASTA/frente-1/prompt.md")"
+
+# ---- texto-com-crlf: o git guarda o texto com CRLF e o autocrlf está ligado: não há o que salvar ----
+R=$T/crlf
+repo_com_plano "$R"
+frentes "$R" prompts "$P" > /dev/null
+for n in 1 2; do
+  awk '{ printf "%s\r\n", $0 }' "$R/$PASTA/frente-$n/prompt.md" > "$T/crlf.md" && cat "$T/crlf.md" > "$R/$PASTA/frente-$n/prompt.md"
+done
+commitar "$R" "prompts com CRLF"
+git -C "$R" config core.autocrlf true
+confere texto-com-crlf-limpo "" "$(git -C "$R" status --porcelain)"
+orienta Sexto
+frentes "$R" prompts "$P" > /dev/null
+confere texto-com-crlf 0 "$?"
+contem texto-com-crlf "Sexto contrato" "$(cat "$R/$PASTA/frente-2/prompt.md")"
+
 # ---- prompt-por-id, prompt-por-tarefa ----
 R=$T/base
 confere prompt-por-id "$(cat "$R/$PASTA/frente-1/prompt.md")" "$(frentes "$R" prompt "$P.1")"
