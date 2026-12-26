@@ -2093,7 +2093,7 @@ mostra uma coisa só:
 Um fim de instalação com passos do dev, no pipe e sem cor:
 
 ```tela
-Instalado  230 arquivos, nada sobrescrito
+Instalado  232 arquivos, nada sobrescrito
 
 O agente termina lendo o seu projeto:
   escreve a spec/ e o CLAUDE.md             4 documentos
