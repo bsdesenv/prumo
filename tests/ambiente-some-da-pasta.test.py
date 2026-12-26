@@ -325,16 +325,20 @@ def caso_apagar(tmp):
 def caso_renomeado(tmp):
     mesa = bancada(tmp, "nome")
     ana = mesa.ana
+    antes, outro = "docs/plans/151226-so-do-ambiente.md", "docs/plans/151226-outro-do-ambiente.md"
+    ana.escrever(antes, "um plano que o código nunca guardou\n")
+    ana.escrever(outro, "outro que ele nunca guardou\n")
+    ana.amb("salvar")
     novo, movido = "docs/plans/151226-renomeado.md", "spec/antes-era-plano.md"
-    os.rename(caminho(ana, PLANO), caminho(ana, novo))
-    os.rename(caminho(ana, OUTRO), caminho(ana, movido))
+    os.rename(caminho(ana, antes), caminho(ana, novo))
+    os.rename(caminho(ana, outro), caminho(ana, movido))
     rc, saida = ana.amb("receber")
     conferir("o que mudou de nome ou de pasta não volta no receber",
-             rc == 0 and ana.ler(PLANO) is None and ana.ler(OUTRO) is None, saida)
-    rc, saida = ana.amb("salvar")
-    conferir("trocar o nome continua sendo um salvar",
-             rc == 0 and {novo, movido} <= set(no_ambiente(ana)) and not {PLANO, OUTRO} & set(no_ambiente(ana))
-             and ana.ler(PLANO) is None and "voltou" not in saida, saida)
+             rc == 0 and ana.ler(antes) is None and ana.ler(outro) is None, saida)
+    rc, saida, enviou = salvar_e_enviar(ana)
+    conferir("trocar o nome do que o código nunca guardou continua sendo um salvar",
+             rc == 0 and {novo, movido} <= set(no_servidor(mesa)) and not {antes, outro} & set(no_servidor(mesa))
+             and ana.ler(antes) is None and "voltou" not in saida, saida + enviou)
 
     ana.escrever("spec/vazio.md", "")
     ana.escrever("spec/igual-a.md", "o mesmo\n")
@@ -350,6 +354,17 @@ def caso_renomeado(tmp):
     conferir("um arquivo novo vale por um só: o outro, de mesmo conteúdo, volta",
              len([c for c in no_ambiente(ana) if c.startswith("spec/igual-")]) == 2
              and [ana.ler("spec/igual-a.md"), ana.ler("spec/igual-b.md")].count("o mesmo\n") == 1, saida)
+
+
+def caso_modelo(tmp):
+    """Um plano copiado para servir de modelo, sem mudar nada, e a ida ao branch antigo."""
+    for mesa, ana, _, como in com_e_sem_gancho(tmp, "modelo", bancada):
+        novo = "docs/plans/151226-modelo.md"
+        ana.escrever(novo, TEXTO)
+        ida_ao_antigo(ana)
+        rc, saida, outra = salvar_e_enviar(ana)
+        conferir("o plano copiado de modelo não tira o original do servidor, " + como,
+                 rc == 0 and ana.ler(PLANO) == TEXTO and {PLANO, novo} <= set(no_servidor(mesa)), saida + outra)
 
 
 def caso_juncao(tmp):
@@ -639,7 +654,10 @@ def caso_mudou_de_nome(tmp):
     novo = "docs/plans/151226-novo-nome.md"
     os.rename(caminho(ana, PLANO), caminho(ana, novo))
     rc, saida, outra = salvar_e_enviar(ana)
-    assert rc == 0, saida + outra
+    conferir("trocar o nome do que o código guarda: o antigo volta, e a tela dá o --apagar",
+             rc == 0 and ana.ler(PLANO) == TEXTO and PLANO + ": igual a " + novo in saida
+             and "salvar --apagar " + PLANO in saida and {PLANO, novo} <= set(no_servidor(mesa)), saida + outra)
+    ana.amb("salvar", "--apagar", PLANO)  # sem a volta, o caso reprova em vez de parar
     ana.git("checkout", "-q", "antigo")
     voltou = ana.ler(PLANO)
     rc, saida, outra = salvar_e_enviar(ana)
@@ -1298,7 +1316,8 @@ def caso_receita(tmp):
 
 if __name__ == "__main__":
     sys.exit(D.provar("ambiente-some-da-pasta", (
-        caso_volta, caso_outras_limpezas, caso_edicao, caso_bloqueado, caso_apagar, caso_renomeado, caso_juncao,
+        caso_volta, caso_outras_limpezas, caso_edicao, caso_bloqueado, caso_apagar, caso_renomeado, caso_modelo,
+        caso_juncao,
         caso_juncao_some, caso_juncao_falta, caso_apagar_marcado, caso_enviar_esvaziado, caso_branch_antigo, caso_mudou_de_nome, caso_receber_no_antigo, caso_falta_no_antigo,
         caso_copia_no_codigo, caso_link, caso_grupo_que_entra, caso_juncao_e_codigo, caso_nomes_demais,
         caso_worktree_salvar, caso_worktree_os_outros, caso_worktree_desistir, caso_copia_recusa,

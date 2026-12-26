@@ -2,7 +2,8 @@
 volta, e o que a pessoa pede para apagar sai.
 
 O arquivo salvo que não está na pasta não é um pedido para apagar: o git do código troca e apaga o que ignora sem
-perguntar. Sai com um salvar comum só o que mudou de nome, e a falta nunca resolve uma junção.
+perguntar. Sai com um salvar comum só o que mudou de nome e o git do código nunca guardou, e a falta nunca resolve uma
+junção.
 Pelo mesmo motivo, o que o git do código pôs na pasta, ou o que foi editado em cima de uma cópia dele, não é salvo sem
 a pessoa pedir. Os caminhos são em bytes, relativos à raiz do projeto. Também mora aqui o git do sobreposto que o
 local.py usa.
@@ -29,9 +30,10 @@ OUTRA = "foi editado em cima de outra cópia do git do código"
 FALTA = "não está na pasta, e o git do código o rastreia"
 
 # salvos: o índice inteiro da lista. novos, mudados e renomeados (o nome antigo) são o que o salvar grava; sumidos,
-# o que volta; dentro, as pastas com um git próprio; preparados, o que está no índice e não num commit; do_codigo, o
-# que difere do salvo e fica de fora: {caminho: (motivo, o git do código o rastreia)}.
-Pasta = collections.namedtuple("Pasta", "salvos novos mudados sumidos renomeados dentro preparados do_codigo")
+# o que volta, e iguais, {sumido: o novo de mesmo conteúdo} dos que o git do código também guarda; dentro, as pastas
+# com um git próprio; preparados, o que está no índice e não num commit; do_codigo, o que difere do salvo e fica de
+# fora: {caminho: (motivo, o git do código o rastreia, ou None quando o ambiente não o tem)}.
+Pasta = collections.namedtuple("Pasta", "salvos novos mudados sumidos renomeados iguais dentro preparados do_codigo")
 
 
 def ambiente_limpo():
@@ -96,24 +98,31 @@ def _salvos(gitdir, projeto, spec):
 
 
 def _renomeados(gitdir, projeto, faltam, novos, salvos):
-    """Os que faltam e têm o mesmo conteúdo num arquivo novo: cada novo vale por um só, e o vazio por nenhum."""
+    """(os que faltam e mudaram de nome, {o que falta: o novo de mesmo conteúdo} dos que o git do código também
+    guarda). Cada novo vale por um só, e o vazio por nenhum. O que o código guarda, no índice ou num branch que for,
+    não conta como troca de nome: o sumiço pode ser dele."""
     cheios = []
     for n in novos:
         destino = os.path.join(projeto, os.fsdecode(n))
         if faltam and not os.path.islink(destino) and os.path.isfile(destino) and os.path.getsize(destino):
             cheios.append(n)
-    livres = collections.Counter()
+    livres = collections.defaultdict(list)
     for i in range(0, len(cheios), G.POR_VEZ):
-        r = git(gitdir, projeto, "hash-object", "--no-filters", "--", *cheios[i:i + G.POR_VEZ])
-        livres.update(ou_erro(r, "não deu para ler os arquivos novos").stdout.split())
-    saem = []
+        bloco = cheios[i:i + G.POR_VEZ]
+        r = git(gitdir, projeto, "hash-object", "--no-filters", "--", *bloco)
+        for novo, sha in zip(bloco, ou_erro(r, "não deu para ler os arquivos novos").stdout.split()):
+            livres[sha].append(novo)
+    candidatos = [c for c in faltam if salvos[c][0] in J.REGULARES and salvos[c][1] in livres]
+    if not candidatos:
+        return [], {}
+    guarda = {*G.rastreados(projeto, candidatos), *G.historia(projeto, candidatos, "--all", "--reflog", "HEAD")}
     nomes_novos = {os.path.basename(n) for n in cheios}
-    for caminho in sorted(faltam, key=lambda c: os.path.basename(c) not in nomes_novos):  # o mesmo nome primeiro
-        modo, sha = salvos[caminho]
-        if modo in J.REGULARES and livres[sha]:
-            livres[sha] -= 1
-            saem.append(caminho)
-    return saem
+    pares = {}
+    # quem pode ter mudado de nome escolhe primeiro, e entre eles o do mesmo nome
+    for caminho in sorted(candidatos, key=lambda c: (c in guarda, os.path.basename(c) not in nomes_novos)):
+        if livres[salvos[caminho][1]]:
+            pares[caminho] = livres[salvos[caminho][1]].pop()
+    return [c for c in pares if c not in guarda], {c: n for c, n in pares.items() if c in guarda}
 
 
 def _anotado(gitdir):
@@ -259,7 +268,7 @@ def olhar(gitdir, projeto, tudo=False):
     if tudo:
         spec, dos_novos = G.especificacao([n for n in linhas if n.startswith("!")]), []
     elif all(n.startswith("!") for n in linhas):
-        return Pasta({}, [], [], [], [], [], [], {})
+        return Pasta({}, [], [], [], [], {}, [], [], {})
     else:
         spec = dos_novos = G.especificacao(linhas)
     salvos = _salvos(gitdir, projeto, spec)
@@ -280,13 +289,11 @@ def olhar(gitdir, projeto, tudo=False):
     de_fora = do_codigo(gitdir, projeto, salvos, [*novos, *mudaram, *faltam])
     novos = [n for n in novos if n not in de_fora]
     # o marcado não sai nem por troca de nome: a falta não resolve a junção
-    renomeados = _renomeados(gitdir, projeto, [c for c in faltam if c not in marcados], novos, salvos)
-    for caminho in renomeados:  # quem mudou de nome sai, rastreado ou não
-        de_fora.pop(caminho, None)
+    renomeados, iguais = _renomeados(gitdir, projeto, [c for c in faltam if c not in marcados], novos, salvos)
     fora = {*faltam, *de_fora}
     mudados = sorted(c for c in mexidos if c not in fora)
     sumidos = [c for c in faltam if c not in renomeados and c not in de_fora]
-    return Pasta(salvos, novos, mudados, sumidos, renomeados, dentro, preparados, de_fora)
+    return Pasta(salvos, novos, mudados, sumidos, renomeados, iguais, dentro, preparados, de_fora)
 
 
 def por_salvar(visto):
@@ -342,7 +349,7 @@ def apagados(gitdir, projeto, antes, depois, titulo, presentes=None):
 
 def repor(gitdir, projeto):
     """Devolve à pasta os sumidos, do índice, sem -f: nada é escrito por cima. Devolve (os que voltaram, os que não
-    deu). O que passa por um link nem é pedido ao git. Um caminho bloqueado para o git no meio da lista, então o que
+    deu, os iguais da Pasta). O que passa por um link nem é pedido ao git. Um caminho bloqueado para o git no meio da lista, então o que
     ficou vai um a um; e o que voltou se vê no disco, porque o texto e o código da recusa mudam com a versão."""
     visto = olhar(gitdir, projeto)
     sumidos = visto.sumidos
@@ -360,7 +367,7 @@ def repor(gitdir, projeto):
         if not esta(caminho):
             tirar([caminho])
     voltaram = [c for c in sumidos if esta(c)]
-    return voltaram, [c for c in sumidos if c not in voltaram]
+    return voltaram, [c for c in sumidos if c not in voltaram], visto.iguais
 
 
 def _o_que_esta_la(projeto, caminho):
@@ -376,12 +383,19 @@ def _o_que_esta_la(projeto, caminho):
 
 def devolver(gitdir, projeto):
     """O repor, dito na tela: o começo do salvar, do receber e do iniciar."""
-    voltaram, presos = repor(gitdir, projeto)
+    voltaram, presos, iguais = repor(gitdir, projeto)
     if voltaram:
         print(ui.plural(len(voltaram), "arquivo do ambiente não estava na pasta e voltou",
                         "arquivos do ambiente não estavam na pasta e voltaram") + ":")
         listar([legivel(c) for c in voltaram])
         print(f"Para apagar de vez: `{P.AMBIENTE} salvar --apagar <arquivo ou pasta>`.")
+    pares = [c for c in voltaram if c in iguais]
+    if pares:
+        print("Destes, há um arquivo novo com o mesmo conteúdo. O git do código também guarda o nome antigo, então o "
+              "sumiço pode ter sido dele:")
+        listar([f"{legivel(c)}: igual a {legivel(iguais[c])}" for c in pares])
+        print("Se foi você que trocou o nome, apague o antigo:")
+        print("  " + _pronto("--apagar", pares))
     if presos:
         print("Não trouxe de volta, e não mexi no que está no lugar:")
         listar([f"{legivel(c)}: {_o_que_esta_la(projeto, c)}" for c in presos])
@@ -389,11 +403,15 @@ def devolver(gitdir, projeto):
               f"`{P.AMBIENTE} salvar --apagar <arquivo>`.")
 
 
-def para_a_pasta(caminhos):
-    """O comando do --da-pasta, pronto para copiar; com nomes demais para uma linha, a forma dele."""
+def _pronto(opcao, caminhos):
+    """O salvar com a opção, pronto para copiar; com nomes demais para uma linha, a forma dele."""
     if len(caminhos) > MAX_LISTA:
-        return f"{P.AMBIENTE} salvar --da-pasta <arquivo ou pasta>"
-    return f"{P.AMBIENTE} salvar --da-pasta " + " ".join(shlex.quote(legivel(c)) for c in caminhos)
+        return f"{P.AMBIENTE} salvar {opcao} <arquivo ou pasta>"
+    return f"{P.AMBIENTE} salvar {opcao} " + " ".join(shlex.quote(legivel(c)) for c in caminhos)
+
+
+def para_a_pasta(caminhos):
+    return _pronto("--da-pasta", caminhos)
 
 
 def dizer_do_codigo(fora, titulo="Ficou de fora, por causa do git do código:"):
