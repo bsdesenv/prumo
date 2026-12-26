@@ -482,11 +482,70 @@ def assumir_num_gancho(cena):
                c == 0 and "dev_2: Beto" in cena.plano_no_servidor(), (c, o, e))
 
 
+def nao_troca_o_que_e_da_pessoa(cena):
+    """À parte, como no projeto: gerar de novo sem salvar passa; a nota não salva e o README da pessoa não se trocam."""
+    ana, um, readme = cena.ana, PROMPT % 1, A.PASTA + "/README.md"
+
+    def orientar(de, para):
+        A.gravar(ana.raiz, A.PLANO, ana.ler().replace("cuidado: %s\n" % de, "cuidado: %s\n" % para))
+
+    def recusa(nome, arquivo, motivo):
+        antes = ana.ler(arquivo)
+        c, o, e = ana.frentes("prompts", A.PLANO)
+        A.conferir(nome, c == 1 and "não gravei nada" in e and "  %s: %s" % (arquivo, motivo) in e
+                   and ana.ler(arquivo) == antes, (c, o, e))
+
+    A.exigir(ana.frentes("prompts", A.PLANO), "prompts")
+    orientar("-", "outro.")
+    c, o, e = ana.frentes("prompts", A.PLANO)
+    A.conferir("gerar duas vezes sem salvar passa", c == 0 and "outro." in ana.ler(um), (c, o, e))
+    A.gravar(ana.raiz, um, "minha nota\n", "a")
+    orientar("outro.", "terceiro.")
+    recusa("a nota não salva recusa a troca", um, "tem mudança")
+    for devs in ((2, 1), (1, 2)):
+        A.gravar(ana.raiz, A.PLANO, ana.ler().replace("devs: %d" % devs[0], "devs: %d" % devs[1]))
+        if devs[1] == 1:
+            A.exigir(ana.frentes("prompts", A.PLANO), "prompts de um dev")
+    recusa("de duas para uma e de volta, a nota continua", um, "tem mudança")
+    A.exigir(ana.amb("salvar"), "salvar a nota")
+    c, o, e = ana.frentes("prompts", A.PLANO)
+    A.conferir("editado e salvo, o prompt é trocado", c == 0 and "minha nota" not in ana.ler(um), (c, o, e))
+    registro = os.path.join(ana.raiz, ".git", "prumo-textos")
+    A.conferir("o registro dos textos gravados fica no git-dir do projeto", os.path.isfile(registro), registro)
+    if os.path.isfile(registro):
+        os.remove(registro)
+    orientar("terceiro.", "quarto.")
+    recusa("sem o registro, o gerado e não salvo não se troca", um, "tem mudança")
+
+    cena.restaurar()
+    A.gravar(ana.raiz, readme, "# minhas notas\n")
+    recusa("o README da pessoa, nunca salvo, não se troca", readme, "é seu")
+    A.exigir(ana.amb("salvar"), "salvar o README da pessoa")
+    recusa("o README da pessoa, salvo, também não", readme, "é seu")
+    c, o, e = ana.frentes("prompts", "--conferir", A.PLANO)
+    A.conferir("o --conferir diz que o README é dela e não o chama de velho",
+               "é seu (não tem a linha do gerador)" in e and "README velho" not in o, (c, o, e))
+
+
+def assumir_de_novo_com_texto_velho_no_servidor(cena):
+    """A emenda foi ao servidor sem os textos de novo, e os textos novos estão salvos e não enviados: o dono que repete
+    o assumir recebe o prompt, porque a cópia temporária do assumir não tem nada da pessoa."""
+    ana = cena.ana
+    A.exigir(ana.assumir(1), "a Ana assumir")
+    A.gravar(ana.raiz, A.PLANO, ana.ler().replace("cuidado: -\n", "cuidado: emenda.\n"))
+    ana.salvar_e_enviar()
+    A.exigir(ana.frentes("prompts", A.PLANO), "prompts da emenda")
+    A.exigir(ana.amb("salvar"), "salvar os textos da emenda")
+    c, o, e = ana.assumir(1)
+    A.conferir("o dono que repete o assumir recebe o prompt", c == 0 and "emenda." in o, (c, o, e))
+
+
 def historias(tmp):
     cena = A.Cena(tmp)
     cena.guardar()
     for historia in (dia_dos_dois, disputa, dia_inteiro, prompt_que_saiu, um_dev_so, link_e_escrito_a_mao,
-                     nota_sem_salvar, pasta_salva_que_virou_link, gravar_por_link, assumir_num_gancho):
+                     nota_sem_salvar, pasta_salva_que_virou_link, gravar_por_link, assumir_num_gancho,
+                     nao_troca_o_que_e_da_pessoa, assumir_de_novo_com_texto_velho_no_servidor):
         cena.restaurar()
         historia(cena)
 

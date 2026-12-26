@@ -536,6 +536,64 @@ for caso in arquivo:frente-2/prompt.md readme:README.md pasta-da-frente:frente-2
   [ -e "$R/$PASTA/frente-1/prompt.md" ] && falha "$nome" "gravou o prompt 1" || ok
 done
 
+# ---- nao-troca: o prompts só troca o que ele gravou e ninguém editou, ou o que o git guarda ----
+recusa="prompts: não gravei nada, para não passar por cima do que você escreveu:"
+salve="tem mudança que o git ainda não guarda. Salve (commit, ou npx @bsdesenv/prumo ambiente salvar) ou mude o nome dele, e rode de novo."
+seu="é seu (não tem a linha do gerador). Mude o nome dele e rode de novo."
+orienta() { sed "s/^da fundação: .*contrato.*/da fundação: $1 contrato./" "$R/docs/plans/$P.md" > "$T/p.md" && cat "$T/p.md" > "$R/docs/plans/$P.md"; }
+R=$T/nao-troca
+repo_com_plano "$R"
+frentes "$R" prompts "$P" > /dev/null
+orienta Segundo
+frentes "$R" prompts "$P" > /dev/null
+confere nao-troca-duas-vezes 0 "$?"
+contem nao-troca-duas-vezes "Segundo contrato" "$(cat "$R/$PASTA/frente-2/prompt.md")"
+printf 'minha nota\n' >> "$R/$PASTA/frente-1/prompt.md"
+orienta Terceiro
+saida=$(frentes "$R" prompts "$P")
+confere nao-troca-nota 1 "$?"
+confere nao-troca-nota "$recusa
+  $PASTA/frente-1/prompt.md: $salve" "$saida"
+contem nao-troca-nota "minha nota" "$(cat "$R/$PASTA/frente-1/prompt.md")"
+contem nao-troca-nota-nada-gravado "Segundo contrato" "$(cat "$R/$PASTA/frente-2/prompt.md")"
+trocar "$R/docs/plans/$P.md" "devs: 2" "devs: 1"
+frentes "$R" prompts "$P" > /dev/null
+trocar "$R/docs/plans/$P.md" "devs: 1" "devs: 2"
+saida=$(frentes "$R" prompts "$P")
+confere nao-troca-volta 1 "$?"
+contem nao-troca-volta "minha nota" "$(cat "$R/$PASTA/frente-1/prompt.md")"
+commitar "$R" "a nota"
+frentes "$R" prompts "$P" > /dev/null
+confere nao-troca-salvo 0 "$?"
+nao_contem nao-troca-salvo "minha nota" "$(cat "$R/$PASTA/frente-1/prompt.md")"
+commitar "$R" "gerado"
+orienta Quarto
+frentes "$R" prompts "$P" > /dev/null
+rm -f "$R/.git/prumo-textos"
+orienta Quinto
+saida=$(frentes "$R" prompts "$P")
+confere nao-troca-sem-registro 1 "$?"
+contem nao-troca-sem-registro "$PASTA/frente-2/prompt.md: $salve" "$saida"
+commitar "$R" "salvo"
+frentes "$R" prompts "$P" > /dev/null
+confere nao-troca-sem-registro-salvo 0 "$?"
+R=$T/nao-troca-readme
+repo_com_plano "$R"
+mkdir -p "$R/$PASTA"
+printf '# minhas notas\n' > "$R/$PASTA/README.md"
+for passo in sem-commit commitado; do
+  [ "$passo" = commitado ] && commitar "$R" "notas"
+  saida=$(frentes "$R" prompts "$P")
+  confere "nao-troca-readme-$passo" 1 "$?"
+  confere "nao-troca-readme-$passo" "$recusa
+  $PASTA/README.md: $seu" "$saida"
+  confere "nao-troca-readme-$passo" "# minhas notas" "$(cat "$R/$PASTA/README.md")"
+  [ -e "$R/$PASTA/frente-1/prompt.md" ] && falha "nao-troca-readme-$passo" "gravou o prompt 1" || ok
+  saida=$(frentes "$R" prompts --conferir "$P")
+  contem "nao-troca-readme-$passo" "prompts: o $PASTA/README.md é seu (não tem a linha do gerador): a divisão está sem README gerado." "$saida"
+  nao_contem "nao-troca-readme-$passo" "README velho" "$saida"
+done
+
 # ---- prompt-por-id, prompt-por-tarefa ----
 R=$T/base
 confere prompt-por-id "$(cat "$R/$PASTA/frente-1/prompt.md")" "$(frentes "$R" prompt "$P.1")"
@@ -668,6 +726,8 @@ saida=$(frentes "$R" prompts --conferir "$P")
 cod=$?
 confere conferir-readme-velho 1 "$cod"
 confere conferir-readme-velho "README velho: $PASTA/README.md. Rode: $F prompts $P" "$saida"
+# o editado e não salvo o prompts não troca: a pessoa o tira do caminho
+rm -f "$README_R"
 frentes "$R" prompts "$P" > /dev/null
 confere conferir-readme-velho 0 "$(frentes "$R" prompts --conferir "$P"; echo $?)"
 D1=Beltrano
@@ -689,6 +749,7 @@ saida=$(frentes "$R" prompts --conferir "$P")
 cod=$?
 confere linha-do-id-readme-editada-velha 1 "$cod"
 confere linha-do-id-readme-editada-velha "README velho: $PASTA/README.md. Rode: $F prompts $P" "$saida"
+rm -f "$README_R"
 frentes "$R" prompts "$P" > /dev/null
 confere linha-do-id-readme-editada-velha 0 "$(frentes "$R" prompts --conferir "$P"; echo $?)"
 

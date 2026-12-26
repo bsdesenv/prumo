@@ -568,6 +568,19 @@ confere comunicar-por-link 1 "$?"
 contem comunicar-por-link "comunicar: $PLANO é um link, e o comunicar não grava através de link" "$saida"
 confere comunicar-por-link "$antes" "$(cksum < "$T/plano-do-recado.md")"
 
+# ---- readme-da-pessoa: o README do plano, sem a linha do gerador, é da pessoa: o assumir não passa por cima ----
+caso dapessoa Ana ana@exemplo.test
+readme_da_pessoa() { printf '# minhas notas\n' > "$1/$PASTA/README.md"; }
+mudar_origin "$O" "o README é da pessoa" readme_da_pessoa
+git -C "$C" pull -q
+antes=$(sha_de "$O")
+wts=$(wts_de "$C")
+saida=$(assumir "$C" "$P.1")
+confere readme-da-pessoa 1 "$?"
+contem readme-da-pessoa "$PASTA/README.md: é seu (não tem a linha do gerador). Mude o nome dele e rode de novo." "$saida"
+confere readme-da-pessoa "# minhas notas" "$(git -C "$O" show "refs/heads/desenv:$PASTA/README.md")"
+sem_rastro readme-da-pessoa "$C" "$O" "$antes" "$wts"
+
 # ---- integracao-main: não envia, manda gravar o nome por PR ----
 caso main Ana ana@exemplo.test
 git -C "$O" branch main desenv

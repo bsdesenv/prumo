@@ -727,9 +727,13 @@ tarefas e o comando que o gerou. Quem edita essa linha à mão faz o `--conferir
 **Prompts.** `sh spec/_fontes/frentes.sh prompts <plano>` gera o prompt de cada frente e o README a partir
 do grafo e da seção `## Orientação por frente` do plano. O modelo não redige o prompt, então ele não diverge
 do plano, e o prompt não traz status nem nome de dev. `prompts --conferir <plano>` não grava nada e acusa
-prompt faltando, velho ou órfão; `prompt <alvo>` imprime o prompt salvo. Se o plano cai para um dev, o
-`prompts` apaga os prompts e o README que gerou, este só quando o git (o do projeto ou o do ambiente) já o
-guarda como está; senão ele fica, e a tela diz. Antes do push que encerra a frente 0,
+prompt faltando, velho ou órfão; `prompt <alvo>` imprime o prompt salvo. Se o plano perde frentes, o
+`prompts` apaga os prompts que sobraram e, com um dev só, também o README que gerou. Só sai o que o git (o do
+projeto ou o do ambiente) já guarda como está e não é link; o resto fica, e a tela diz por quê. O `prompts`
+também não grava por cima do que a pessoa escreveu: só troca o texto que ele mesmo gravou e ninguém editou
+(o resumo de cada um fica em `prumo-textos`, no git-dir do projeto) ou o que o git já guarda, e o `README.md`
+sem a linha do gerador é da pessoa e nunca é trocado. Havendo um que não pode trocar, não grava nenhum e diz
+qual, por quê e o que fazer. Antes do push que encerra a frente 0,
 um leitor em contexto novo confere os prompts, sem hash e sem linha no plano: a leitura não barra ninguém. O
 `assumir` não confere o prompt salvo; gera o prompt na hora, do plano em `origin/<integração>`, e entrega o gerado,
 então uma emenda no plano, ou o molde trocado pela atualização do kit, não trava nenhuma frente. Um plano antigo

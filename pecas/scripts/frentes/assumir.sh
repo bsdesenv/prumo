@@ -492,7 +492,7 @@ confere_execucao() {
 # velha (uma emenda no plano, o molde trocado pela atualização do kit) sem recusar ninguém. Sai 1 com o
 # motivo quando o plano não deixa gerar.
 gera_prompts() {
-  if ! (cd "$WT" && sh "$GER" prompts "$PLANO" > /dev/null 2> "$TMP/prompts.err"); then
+  if ! (cd "$WT" && PRUMO_COPIA_TEMPORARIA=1 sh "$GER" prompts "$PLANO" > /dev/null 2> "$TMP/prompts.err"); then
     echo "assumir: não consegui gerar os prompts de $PLANO:" >&2
     sed -n '1,3p' "$TMP/prompts.err" >&2
     exit 1
@@ -744,7 +744,7 @@ while :; do
       exit 1
     }
   fi
-  if ! (cd "$WT" && sh "$GER" prompts "$PLANO" > /dev/null 2> "$TMP/prompts.err"); then
+  if ! (cd "$WT" && PRUMO_COPIA_TEMPORARIA=1 sh "$GER" prompts "$PLANO" > /dev/null 2> "$TMP/prompts.err"); then
     echo "assumir: não consegui gerar o README de novo:" >&2
     sed -n '1,3p' "$TMP/prompts.err" >&2
     exit 1

@@ -7,7 +7,8 @@
 #                                          órfão e imprime os caminhos dos prompts; com devs 1, apaga os
 #                                          prompts e o README gerado, "um dev só: sem prompt" e saída 0. Só
 #                                          apaga o que o git guarda igual e não é link (por_que_fica), e não
-#                                          grava nenhum texto se o caminho de um deles tiver link
+#                                          grava nenhum texto se o caminho de um deles tiver link ou se um
+#                                          deles tiver o que se perderia na troca (por_que_nao_troca)
 #   prompts --conferir <plano>             não grava: 0 quando os prompts e o README são iguais ao gerado,
 #                                          1 com uma linha por falha (prompt falta|velho|órfão, README
 #                                          falta|velho|órfão); o órfão que o prompts não apaga só ganha aviso
@@ -340,10 +341,53 @@ listar_orfaos() {
     [ "$oesperado" -eq 1 ] || printf '%s\n' "$of"
   done
   rs="$RAIZ/$PASTA_REL/README.md"
-  [ "$DEVS" -lt 2 ] && [ -f "$rs" ] || return 0
-  case $(head -n 1 "$rs" | tr -d '\r') in
-    "> id $PLANO · plano "*"gerado por "*" prompts $PLANO"?": não edite") printf '%s\n' "$rs" ;;
+  [ "$DEVS" -lt 2 ] && [ -f "$rs" ] && readme_gerado "$rs" || return 0
+  printf '%s\n' "$rs"
+}
+
+# readme_gerado <arquivo>: a primeira linha é a marca do gerador; sem ela, o README é da pessoa.
+readme_gerado() {
+  case $(head -n 1 "$1" | tr -d '\r') in
+    "> id $PLANO · plano "*" prompts $PLANO"?": não edite") return 0 ;;
   esac
+  return 1
+}
+
+# o_git_tem <caminho a partir de $RAIZ>: o git que guarda o arquivo (o do projeto, ou o ambiente) tem o que está nele.
+o_git_tem() {
+  if plano_a_parte "$1"; then pgit=do_ambiente; else pgit=git; fi
+  pg=$($pgit rev-parse -q --verify "HEAD:$1") && [ "$pg" = "$($pgit hash-object --path="$1" -- "$1")" ]
+}
+
+# O registro dos textos gravados: prumo-textos, no git-dir do projeto (um por worktree, como o prumo-frente), uma linha
+# "<git hash-object --no-filters>\t<caminho>" por caminho. A linha fica quando a frente sai do plano: ela só deixa
+# trocar o arquivo que continua igual ao que o prompts gravou.
+registrar_textos() {
+  for salvo; do
+    printf '%s\t%s\n' "$(git hash-object --no-filters -- "$salvo")" "$salvo"
+  done > "$TMP/textos"
+  [ -f "$REG" ] || : > "$REG"
+  awk -F'\t' 'NR == FNR { novo[$2] = 1; print; next } !($2 in novo)' "$TMP/textos" "$REG" > "$REG.novo.$$" &&
+    mv -f "$REG.novo.$$" "$REG"
+}
+
+# por_que_nao_troca <caminho> <texto novo>: o prompts só troca o arquivo quando nada se perde: ele o gravou e ninguém
+# editou, ou o git o guarda. Imprime o motivo e o que fazer; nada, quando pode gravar. O assumir grava numa cópia
+# temporária do que está no git (PRUMO_COPIA_TEMPORARIA): lá só o README da pessoa se recusa.
+por_que_nao_troca() {
+  [ -f "$RAIZ/$1" ] && ! cmp -s "$2" "$RAIZ/$1" || return 0
+  case $1 in
+    */README.md)
+      if ! readme_gerado "$RAIZ/$1"; then
+        echo "é seu (não tem a linha do gerador). Mude o nome dele e rode de novo."
+        return 0
+      fi
+      ;;
+  esac
+  [ -z "${PRUMO_COPIA_TEMPORARIA:-}" ] || return 0
+  [ -f "$REG" ] && grep -qxF -- "$(git hash-object --no-filters -- "$1")$(printf '\t')$1" "$REG" && return 0
+  o_git_tem "$1" && return 0
+  echo "tem mudança que o git ainda não guarda. Salve (commit, ou npx @bsdesenv/prumo ambiente salvar) ou mude o nome dele, e rode de novo."
 }
 
 # por_que_fica <caminho a partir de $RAIZ>: o prompts só apaga o que o git que guarda o arquivo (o do projeto, ou o
@@ -353,8 +397,7 @@ por_que_fica() {
     echo "é um link, ou está numa pasta que é link. Confira e apague à mão, se for o caso."
     return 0
   fi
-  if plano_a_parte "$1"; then pgit=do_ambiente; else pgit=git; fi
-  pg=$($pgit rev-parse -q --verify "HEAD:$1") && [ "$pg" = "$($pgit hash-object --path="$1" -- "$1")" ] ||
+  o_git_tem "$1" ||
     echo "o git ainda não guarda o que está nele. Commite ou salve no ambiente e rode de novo, ou apague-o."
 }
 
@@ -553,6 +596,8 @@ case $acao in
     if [ ! -f "$RAIZ/$salvo" ]; then
       echo "README falta: $salvo. Rode: $FRENTES_REL prompts $PLANO"
       falhas=1
+    elif ! readme_gerado "$RAIZ/$salvo"; then
+      echo "prompts: o $salvo é seu (não tem a linha do gerador): a divisão está sem README gerado." >&2
     elif ! cmp -s "$TMP/ger/README.md" "$RAIZ/$salvo"; then
       echo "README velho: $salvo. Rode: $FRENTES_REL prompts $PLANO"
       falhas=1
@@ -577,6 +622,22 @@ for salvo; do
     exit 1
   fi
 done
+# Nem por cima do que a pessoa escreveu: havendo um arquivo que não se troca, nada é gravado.
+REG=$(git rev-parse --git-path prumo-textos) || exit 1
+: > "$TMP/recusas"
+for salvo; do
+  case $salvo in
+    */README.md) novo=$TMP/ger/README.md ;;
+    *) novo=${salvo%/prompt.md} && novo=$TMP/ger/${novo##*/frente-}.md ;;
+  esac
+  motivo=$(por_que_nao_troca "$salvo" "$novo")
+  [ -z "$motivo" ] || printf '  %s: %s\n' "$salvo" "$motivo" >> "$TMP/recusas"
+done
+if [ -s "$TMP/recusas" ]; then
+  echo "prompts: não gravei nada, para não passar por cima do que você escreveu:" >&2
+  cat "$TMP/recusas" >&2
+  exit 1
+fi
 i=1
 while [ "$i" -le "$DEVS" ]; do
   salvo="$PASTA_REL/frente-$i/prompt.md"
@@ -591,5 +652,6 @@ salvo="$PASTA_REL/README.md"
 if [ ! -f "$RAIZ/$salvo" ] || ! cmp -s "$TMP/ger/README.md" "$RAIZ/$salvo"; then
   cat "$TMP/ger/README.md" > "$RAIZ/$salvo" || exit 1
 fi
+registrar_textos "$@"
 tratar_orfaos
 exit 0
