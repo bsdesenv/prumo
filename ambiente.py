@@ -25,7 +25,8 @@ from instalador.ambiente.troca import AmbienteTroca  # noqa: E402
 from instalador.ambiente.varredura import endereco_colado  # noqa: E402
 
 SUBCOMANDOS = ("iniciar", "clonar", "estado", "salvar", "enviar", "receber", "remoto")
-USO = (f"uso: {P.AMBIENTE} iniciar | clonar <url> | estado | salvar | enviar [--aceitar] | "
+USO = (f"uso: {P.AMBIENTE} iniciar | clonar <url> | estado | salvar [--apagar <caminho>...] | "
+       "enviar [--aceitar] | "
        "enviar --so <caminho>... --de <pasta> --base <commit> --mensagem <arquivo> | receber | remoto <url>")
 
 
@@ -42,7 +43,10 @@ Rode os comandos na raiz do projeto.
   estado              mostra a ligação, o servidor, o que falta salvar ou
                       enviar, e o próximo passo.
   salvar              grava no repositório as mudanças dos arquivos do
-                      ambiente.
+                      ambiente. O arquivo salvo que sumiu da pasta volta.
+  salvar --apagar <arquivo ou pasta>...
+                      apaga de vez: tira da pasta e do ambiente, num salvar
+                      só. Recusa o que tem mudança por salvar.
   enviar [--aceitar]  leva ao servidor o que já foi salvo. Antes, procura
                       segredos e termos proibidos. --aceitar deixa passar um
                       achado, só num terminal e com a sua confirmação.
@@ -64,8 +68,10 @@ Rode os comandos na raiz do projeto.
 
 def _forma_ok(cmd, resto):
     """Se os argumentos depois do subcomando são os que ele aceita."""
-    if cmd in ("iniciar", "estado", "salvar"):
+    if cmd in ("iniciar", "estado"):
         return not resto
+    if cmd == "salvar":
+        return not resto or resto[0] == "--apagar" and len(resto) > 1 and not any(c.startswith("-") for c in resto[1:])
     if cmd == "receber":
         return resto in ([], ["--desistir"], ["--so-busca"])
     if cmd in ("clonar", "remoto"):

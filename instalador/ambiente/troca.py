@@ -19,6 +19,7 @@ from instalador import problemas as P
 from instalador import ui
 from instalador.ambiente import do_codigo as G
 from instalador.ambiente import junta as J
+from instalador.ambiente import pasta as A
 from instalador.ambiente import clonar as K
 from instalador.ambiente import sobreposto as S
 from instalador.passos_ambiente import como_criar_o_repositorio
@@ -127,18 +128,6 @@ def _busca_main(gitdir, projeto, origem):
     return shas[0]
 
 
-def _sem_salvar(gitdir, projeto, head):
-    """Os arquivos do ambiente que não estão salvos: mudados ou apagados, no índice ou não, e os novos."""
-    excluir = os.path.join(gitdir, "info", "exclude")
-    fora = G.especificacao([n for n in K._lista_daqui(gitdir) if n.startswith("!")])  # o salvar não os leva
-    mudados = _lista(gitdir, projeto, "ls-files", "-z", "-m", "-d", "--", *fora)
-    novos = _lista(gitdir, projeto, "ls-files", "-z", "-o", "-X", excluir)
-    if head:
-        mudados += _lista(gitdir, projeto, "diff", "--cached", "--name-only", "-z", "--no-renames", "HEAD", "--",
-                          *fora)
-    return sorted(set(mudados) | {n for n in novos if not n.endswith("/")})  # a pasta com git próprio não vai
-
-
 def _lados(gitdir, projeto, head, sha):
     """Os commits de cada lado, pelo assunto: o que está aqui e o que está no servidor."""
     for titulo, faixa in (("neste ambiente:", f"{sha}..{head}"), ("no servidor:", f"{head}..{sha}")):
@@ -176,18 +165,26 @@ def _executar(fn, projeto):
 
 
 def _barrado_por_sujo(gitdir, projeto, head, sha, difs, comando):
-    """Arquivo com mudança não salva no caminho, ou coisa da pessoa onde um arquivo chega: nada é mexido."""
+    """Arquivo com mudança não salva no caminho ou fora da pasta, ou coisa da pessoa onde um arquivo chega: nada é
+    mexido."""
     caminhos = {d[-1] for d in difs}
-    sujos = [s for s in _sem_salvar(gitdir, projeto, head) if s in caminhos]
+    visto = A.olhar(gitdir, projeto, tudo=True)
+    sujos = [s for s in map(os.fsdecode, A.por_salvar(visto)) if s in caminhos]
+    faltam = [s for s in map(os.fsdecode, visto.sumidos) if s in caminhos and s not in sujos]
     # o que o salvar não leva (está noutro repositório) ou não resolve (está onde chega uma pasta, ou o contrário)
-    presos = [c for c in J.no_caminho(projeto, difs) if c not in sujos]
+    presos = [c for c in J.no_caminho(projeto, difs) if c not in sujos + faltam]
     if presos:
         print("não mexi em nada: chegaria um arquivo onde já há coisa sua, e o salvar não resolve:")
         for caminho in presos:
             print("  " + caminho)
         print(f"Tire o que está ali (mova ou renomeie) e rode `{P.AMBIENTE} {comando}` de novo.")
+    if faltam:
+        print("não mexi em nada: chegaria mudança em arquivo salvo que não está na pasta:")
+        for caminho in faltam:
+            print("  " + caminho)
+        print(f"Rode `{P.AMBIENTE} salvar`, que o traz de volta, e depois `{P.AMBIENTE} {comando}`.")
     if not sujos:
-        return bool(presos)
+        return bool(presos or faltam)
     print("não mexi em nada: chegaria mudança em arquivo que você mudou e ainda não salvou:")
     for caminho in sujos:
         print("  " + caminho)
@@ -255,6 +252,7 @@ def _so_buscar(gitdir, projeto):
 
 
 def _receber(gitdir, projeto):
+    A.devolver(gitdir, projeto)  # antes de tudo: o que chega é comparado com a pasta, e a lista sai do kit.json
     if _falta_terminar(gitdir, projeto, "recebi"):
         _so_buscar(gitdir, projeto)
         return C.SAIDA_OUTRO_ANDOU
@@ -400,7 +398,7 @@ def _aviso(gitdir, projeto, host, head, commits, so):
             print("  " + linha)
     if ponte[C.TRAILER_ORIGEM]:
         print(f"Este é o ambiente do projeto que está em {ponte[C.TRAILER_ORIGEM]}")
-    n = 0 if so else len(_sem_salvar(gitdir, projeto, head))
+    n = 0 if so else len(A.por_salvar(A.olhar(gitdir, projeto, tudo=True)))
     if n:
         ficaram = ("1 arquivo mudou depois do último salvar e não vai" if n == 1
                    else f"{n} arquivos mudaram depois do último salvar e não vão")

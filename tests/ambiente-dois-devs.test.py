@@ -95,7 +95,8 @@ class Dev:
             return f.read()
 
     def apagar(self, rel):
-        os.remove(os.path.join(self.projeto, rel))
+        rc, saida = self.amb("salvar", "--apagar", rel)
+        assert rc == 0, saida
 
     def manda(self, rel, texto):
         """Escreve (None apaga), salva e envia."""

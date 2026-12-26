@@ -1134,7 +1134,7 @@ def faixa_nao_se_cala_com_o_plano_quebrado_no_servidor(cena):
     arquivo = "- escreve: src/pedidos/criar.ts"
     for rotulo, mudar in (("com um erro de digitação", lambda: A.gravar(
                               beto.raiz, A.PLANO, beto.ler().replace(arquivo, arquivo.replace(":", "")))),
-                          ("tirado de lá", lambda: os.remove(os.path.join(beto.raiz, A.PLANO)))):
+                          ("tirado de lá", lambda: A.exigir(beto.amb("salvar", "--apagar", A.PLANO), "apagar"))):
         novo_caso(cena, "(d6) a faixa com o plano do servidor " + rotulo)
         A.exigir(ana.assumir(1), "assume a 1")
         A.exigir(beto.assumir(2), "assume a 2")
@@ -1166,7 +1166,7 @@ def faixa_nao_recusa_plano_bom(cena):
                c == 0 and "src/comum.ts\tcompartilhado\t" in donos and "\t%s\t" % A.P not in donos, donos + o + e)
     novo_caso(cena, "(d7) um dev só, num plano com ponto e número no fim do nome")
     A.gravar(ana.raiz, "docs/plans/%s.md" % nome, de_um_dev(ana.ler()).replace(A.P, nome))
-    os.remove(os.path.join(ana.raiz, A.PLANO))
+    A.exigir(ana.amb("salvar", "--apagar", A.PLANO), "apagar")
     ana.salvar_e_enviar()
     A.exigir(ana.frentes("frente", nome, "--nome", "Ana"), "frente")
     c, o, e = ana.frentes("faixa")

@@ -263,11 +263,11 @@ def caso_pathspec():
     conferir("o projeto sem .opencode no pathspec segue sem erro, e o índice do projeto segue vazio",
              indice_do_projeto(p) == "")
     escrever(os.path.join(p, "docs", "plans", "151226-x.md"), "plano mudado\n")
-    os.remove(os.path.join(p, "spec", "regras.md"))
+    rc4, _ = rodar(["salvar", "--apagar", "spec/regras.md"], p)
     rc2, _ = rodar(["salvar"], p)
     tree2 = arvore(gitdir, p)
     conferir("o arquivo mudado entra pelo ls-files -m, e o apagado sai do ambiente",
-             rc2 == 0 and "spec/regras.md" not in tree2
+             rc4 == rc2 == 0 and "spec/regras.md" not in tree2
              and gsob(gitdir, p, "show", "HEAD:docs/plans/151226-x.md").stdout == "plano mudado\n")
     n = commits(gitdir, p)
     rc3, _ = rodar(["salvar"], p)

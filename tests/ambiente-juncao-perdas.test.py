@@ -253,11 +253,12 @@ def caso_pasta_e_arquivo(tmp):
     ana.escrever("spec/dir/f.md", "1\n")
     ana.manda("spec/arq", "x\n")
     beto.amb("receber")
-    beto.apagar("spec/dir/f.md")
+    # o conteúdo vai junto: é troca de nome, e o salvar a leva num passo só
+    os.remove(os.path.join(beto.projeto, "spec", "dir", "f.md"))
     os.rmdir(os.path.join(beto.projeto, "spec", "dir"))
-    beto.escrever("spec/dir", "agora arquivo\n")
-    beto.apagar("spec/arq")
-    beto.escrever("spec/arq/n.md", "agora pasta\n")
+    beto.escrever("spec/dir", "1\n")
+    os.remove(os.path.join(beto.projeto, "spec", "arq"))
+    beto.escrever("spec/arq/n.md", "x\n")
     beto.escrever(PRODUTO, TEXTO.replace("primeiro", "beto"))
     rc, saida = beto.amb("salvar")
     conferir("salvar de pasta que virou arquivo, e o contrário, vai de primeira",

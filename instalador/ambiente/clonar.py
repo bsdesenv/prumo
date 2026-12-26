@@ -31,7 +31,7 @@ from instalador import respostas
 from instalador import ui
 from instalador.ambiente import do_codigo as G
 from instalador.ambiente.guardados import Guardados, imprimivel, livre
-from instalador.ambiente import local as L
+from instalador.ambiente import pasta as A
 from instalador.ambiente import sobreposto as S
 from instalador.ambiente import varredura as V
 from instalador.ambiente.vez import vez
@@ -417,7 +417,7 @@ class _Clonagem:
         """O que o próximo salvar levaria à equipe e ela não tem: a mesma conta do estado, antes do checkout."""
         self.exigir(self.sob("config", "--local", "core.bare", "false"), "não deu para ler o projeto")
         S.regravar(self.gitdir, destinos, grupos)  # só escreve no git-dir: o que entra e o que fica de fora
-        return [os.fsdecode(n).rstrip("/") for n in L._arquivos(self.gitdir, self.real)[0]]
+        return [os.fsdecode(n) for n in A.olhar(self.gitdir, self.real).novos]
 
     def no_lugar(self, caminho):
         """O que ocupa o caminho: o próprio arquivo, ou o arquivo solto onde o ambiente quer uma pasta."""
