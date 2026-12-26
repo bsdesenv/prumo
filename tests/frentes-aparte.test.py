@@ -362,20 +362,21 @@ def prompt_que_saiu(cena):
 
 
 def um_dev_so(cena):
-    """O plano cai para um dev: os dois prompts saem da pasta e do ambiente."""
+    """O plano cai para um dev: os dois prompts e o README saem da pasta e do ambiente."""
     ana = cena.ana
-    prompts = [PROMPT % f for f in (1, 2)]
+    prompts, readme = [PROMPT % f for f in (1, 2)], A.PASTA + "/README.md"
     A.gravar(ana.raiz, A.PLANO, tres_frentes(ana).replace("devs: 2", "devs: 1"))
     A.exigir(ana.amb("salvar"), "salvar o plano de um dev")
     c, o, e = ana.frentes("prompts", "--conferir", A.PLANO)
-    A.conferir("com um dev só, o --conferir reprova os prompts que sobraram",
-               c == 1 and all("prompt órfão: %s. Rode:" % p in o for p in prompts), (c, o, e))
+    A.conferir("com um dev só, o --conferir reprova os prompts e o README que sobraram",
+               c == 1 and all("prompt órfão: %s. Rode:" % p in o for p in prompts)
+               and "README órfão: %s. Rode:" % readme in o, (c, o, e))
     c, o, e = ana.frentes("prompts", A.PLANO)
     rc, saida = ana.amb("salvar")
     no_ambiente = ana.sobreposto("ls-tree", "-r", "--name-only", "HEAD").splitlines()
     A.conferir("e o prompts os tira do ambiente, e o salvar não os traz de volta",
                c == 0 and o == "um dev só: sem prompt\n" and rc == 0
-               and not any(os.path.exists(os.path.join(ana.raiz, p)) or p in no_ambiente for p in prompts)
+               and not any(os.path.exists(os.path.join(ana.raiz, p)) or p in no_ambiente for p in prompts + [readme])
                and ana.frentes("prompts", "--conferir", A.PLANO)[0] == 0, (c, o, e, saida))
 
 

@@ -428,24 +428,53 @@ confere um-dev 0 "$cod"
 confere um-dev "um dev só: sem prompt" "$saida"
 confere um-dev "051226-8-um-dev-so.md" "$(ls "$R/docs/plans")"
 
-# ---- um-dev-sobra: de duas frentes para um dev só, o --conferir reprova os prompts que sobraram e o prompts os apaga ----
+# ---- um-dev-sobra: de duas frentes para um dev só, o --conferir reprova os prompts e o README que sobraram e o
+# prompts os apaga ----
 R=$T/um-dev-sobra
 repo_com_plano "$R"
 frentes "$R" prompts "$P" > /dev/null
+commitar "$R" "prompts"
 trocar "$R/docs/plans/$P.md" "devs: 2" "devs: 1"
 saida=$(frentes "$R" prompts --conferir "$P")
 cod=$?
 confere um-dev-sobra 1 "$cod"
 confere um-dev-sobra "prompt órfão: $PASTA/frente-1/prompt.md. Rode: $F prompts $P
-prompt órfão: $PASTA/frente-2/prompt.md. Rode: $F prompts $P" "$saida"
+prompt órfão: $PASTA/frente-2/prompt.md. Rode: $F prompts $P
+README órfão: $PASTA/README.md. Rode: $F prompts $P" "$saida"
 saida=$(frentes "$R" prompts "$P")
 cod=$?
 confere um-dev-sobra 0 "$cod"
 confere um-dev-sobra "prompts: prompt órfão apagado: $PASTA/frente-1/prompt.md
 prompts: prompt órfão apagado: $PASTA/frente-2/prompt.md
+prompts: README órfão apagado: $PASTA/README.md
 um dev só: sem prompt" "$saida"
-[ -e "$R/$PASTA/frente-1" ] || [ -e "$R/$PASTA/frente-2" ] && falha um-dev-sobra "a pasta de uma frente ficou" || ok
+[ -e "$R/$PASTA" ] && falha um-dev-sobra "a pasta do plano, vazia, ficou" || ok
 confere um-dev-sobra "um dev só: sem prompt" "$(frentes "$R" prompts --conferir "$P")"
+
+# ---- um-dev-readme-fica: o README que o git ainda não guarda como está fica, e a tela diz; o da pessoa, sem a marca,
+# fica sem aviso ----
+fica="prompts: o $PASTA/README.md fica: o git ainda não guarda o que está nele. Commite ou salve no ambiente e rode de novo, ou apague-o."
+for caso in editado sem-commit; do
+  R=$T/um-dev-$caso
+  repo_com_plano "$R"
+  frentes "$R" prompts "$P" > /dev/null
+  if [ "$caso" = editado ]; then
+    commitar "$R" "prompts"
+    printf 'anotação\n' >> "$R/$PASTA/README.md"
+  fi
+  trocar "$R/docs/plans/$P.md" "devs: 2" "devs: 1"
+  nao_contem "um-dev-readme-$caso" "README órfão" "$(frentes "$R" prompts --conferir "$P")"
+  contem "um-dev-readme-$caso" "$fica" "$(frentes "$R" prompts "$P")"
+  [ -f "$R/$PASTA/README.md" ] && ok || falha "um-dev-readme-$caso" "o README saiu"
+done
+R=$T/um-dev-da-pessoa
+repo_com_plano "$R"
+mkdir -p "$R/$PASTA"
+printf '# Minhas notas\n' > "$R/$PASTA/README.md"
+commitar "$R" "notas"
+trocar "$R/docs/plans/$P.md" "devs: 2" "devs: 1"
+confere um-dev-da-pessoa "um dev só: sem prompt" "$(frentes "$R" prompts "$P")"
+[ -f "$R/$PASTA/README.md" ] && ok || falha um-dev-da-pessoa "o README da pessoa saiu"
 
 # ---- prompt-por-id, prompt-por-tarefa ----
 R=$T/base
