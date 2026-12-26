@@ -93,11 +93,12 @@ def _horas(projeto, pathspec):
 
 def vistas(projeto, codigo):
     """{caminho: (o blob do índice do código, a hora)} dos caminhos de `codigo`. Quando o git escreve a cópia de novo
-    (troca de branch, reset, checkout do arquivo), a hora muda; quando a pessoa edita, não. Sem hora, sem vista."""
+    (troca de branch, reset, checkout do arquivo), a hora muda; quando a pessoa edita, não. Sem hora, sem vista, e a
+    zerada, que o reset depois de um add e o autostash deixam, é sem hora."""
     horas = {}
     for bloco in _blocos(list(codigo)):
         horas.update(_horas(projeto, [b":(literal)" + c for c in bloco]))
-    return {c: (codigo[c], hora) for c, hora in horas.items() if c in codigo}
+    return {c: (codigo[c], hora) for c, hora in horas.items() if c in codigo and hora != b"0:0"}
 
 
 def _sem_filtros(projeto):
@@ -120,6 +121,22 @@ def na_pasta(projeto, caminhos):
     for caminho in links:
         texto = os.fsencode(os.readlink(os.path.join(projeto, os.fsdecode(caminho))))
         blobs[caminho] = _ler(projeto, "hash-object", "--stdin", entrada=texto).strip()
+    return blobs
+
+
+def crus(projeto, caminhos):
+    """{caminho: o blob dos bytes como estão}, dos arquivos comuns com fim de linha do Windows: só neles o que o git do
+    código gravaria pode não ser o que ele já guarda."""
+    com_crlf = []
+    for caminho in caminhos:
+        arquivo = os.path.join(projeto, os.fsdecode(caminho))
+        if not os.path.islink(arquivo):
+            with open(arquivo, "rb") as f:
+                if b"\r\n" in f.read():
+                    com_crlf.append(caminho)
+    blobs = {}
+    for bloco in _blocos(com_crlf):
+        blobs.update(zip(bloco, _ler(projeto, "hash-object", "--no-filters", "--", *bloco).split()))
     return blobs
 
 

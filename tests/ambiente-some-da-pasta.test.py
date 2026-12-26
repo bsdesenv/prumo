@@ -812,8 +812,10 @@ def caso_juncao_e_codigo(tmp):
     ana = mesa.ana
     ana.escrever(PLANO, VELHO)
     rc, saida = ana.amb("salvar")
-    conferir("a junção resolvida com um texto que o código já teve entra inteira",
-             rc == 0 and "junção terminada" in saida and salvo(ana, PLANO) == VELHO.strip(), saida)
+    rc2, outra = ana.amb("salvar", "--da-pasta", PLANO)
+    conferir("a junção resolvida com um texto que o código já teve pede o --da-pasta",
+             rc == 1 and "salvar --da-pasta " + PLANO in saida and rc2 == 0 and "junção terminada" in outra
+             and salvo(ana, PLANO) == VELHO.strip(), saida + outra)
 
     mesa = juncao_pendente(tmp, "dentro")
     ana = mesa.ana
@@ -896,9 +898,12 @@ def caso_copia_regravada(tmp):
     rc, saida, outra = salvar_e_enviar(ana)
     fora = rc == 0 and mesa.topo() == servidor and PLANO + ": " + EDITADA in saida
     rc, mais = ana.amb("salvar", "--da-pasta", PLANO)
-    ok, depois = edita("e a seguinte entra\n")
-    conferir("depois do git stash e do pop, a edição pede o --da-pasta uma vez", fora and rc == 0 and ok,
-             saida + outra + mais + depois)
+    ok, depois = edita("e a seguinte também pede\n")
+    conferir("depois do git stash e do pop, com a cópia no código, cada edição pede o --da-pasta",
+             fora and rc == 0 and not ok and PLANO + ": " + EDITADA in depois, saida + outra + mais + depois)
+    ana.git("rm", "-q", "--cached", PLANO)
+    ana.git("commit", "-qm", "o plano sai do codigo")
+    conferir("e tirar a cópia do código acaba com isso", *edita("sem a cópia, entra\n"))
 
 
 def caso_hora(tmp):

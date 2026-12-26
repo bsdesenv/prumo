@@ -95,14 +95,14 @@ def _concluir(real, gitdir, juncao, da_pasta=()):
         for linha in J.o_que_falta(gitdir, real, juncao):
             print(linha)
         return C.SAIDA_RECUSADO
-    trocados = [c for c in A.marcados_em_outra_copia(gitdir, real, juncao["marcados"]) if c not in da_pasta]
+    trocados = [c for c in A.marcados_do_codigo(gitdir, real, juncao, juncao["marcados"]) if c not in da_pasta]
     if trocados:
-        print("salvar: não salvei. Neste branch do código, o que estava marcado na junção pode ter sido trocado pela "
-              "cópia que o git do código guarda:")
+        print("salvar: não salvei. O que estava marcado na junção pode ter sido trocado pela cópia que o git do código "
+              "guarda:")
         A.listar([A.legivel(c) for c in trocados])
-        print(f"Volte ao seu branch e rode `{P.AMBIENTE} salvar`: o que sair da pasta na volta volta com as marcas. Se "
-              f"o seu branch também guarda essa cópia, rode `{P.AMBIENTE} receber --desistir`, e depois "
-              f"`{P.AMBIENTE} receber`.")
+        print(f"Volte ao seu branch, apague da pasta o que continuar lá e rode `{P.AMBIENTE} salvar`: o que sai da "
+              f"pasta volta com as marcas. Se o seu branch também guarda essa cópia, rode `{P.AMBIENTE} receber "
+              f"--desistir`, e depois `{P.AMBIENTE} receber`.")
         print("Se a versão certa é a da pasta:")
         print("  " + A.para_a_pasta(trocados))
         return C.SAIDA_RECUSADO
@@ -137,7 +137,7 @@ def _apagar_marcado(real, gitdir, juncao, nomes):
     """O `--apagar` do que a junção marcou: sai da pasta e do índice, e fica resolvido como apagado. Sem outro por
     resolver, a junção termina como no salvar."""
     alvos = [os.fsencode(c) for c in nomes]
-    if A.marcados_em_outra_copia(gitdir, real, nomes):
+    if A.marcados_do_codigo(gitdir, real, juncao, nomes):
         print("não apaguei nada: neste branch do código, a pasta pode ter a cópia que o git do código guarda. Volte ao "
               "seu branch e rode de novo.")
         return C.SAIDA_RECUSADO

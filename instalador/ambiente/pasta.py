@@ -176,9 +176,20 @@ def _modo(projeto, caminho):
     return b"100755" if modo & stat.S_IXUSR else b"100644"
 
 
+def _na_pasta(projeto, caminhos):
+    """({caminho: o blob que o git do código daria ao que está na pasta}, os blobs desses que ele tem). Se ele não tem
+    o que gravaria e tem os bytes como estão, o arquivo que ele guarda com fim de linha do Windows, valem os bytes."""
+    blobs = G.na_pasta(projeto, caminhos)
+    conhece = G.conhecidos(projeto, list(blobs.values()))
+    crus = G.crus(projeto, [c for c, b in blobs.items() if b not in conhece])
+    tem = G.conhecidos(projeto, list(crus.values()))
+    blobs.update({c: b for c, b in crus.items() if b in tem})
+    return blobs, conhece | tem
+
+
 def _no_codigo(gitdir, projeto, salvos, caminhos):
-    """{caminho: o blob que o git do código daria ao salvo}. Só o que tem fim de linha do Windows pode mudar de blob,
-    e só esse custa um comando."""
+    """{caminho: o blob que o git do código daria ao salvo}, pela mesma regra do _na_pasta. Só o que tem fim de linha
+    do Windows pode mudar de blob, e só esse custa um comando."""
     blobs = {c: salvos[c][1] for c in caminhos}
     comuns = [c for c in caminhos if salvos[c][0] in J.REGULARES]
     if not comuns:
@@ -193,7 +204,9 @@ def _no_codigo(gitdir, projeto, salvos, caminhos):
             textos[caminho] = saida[inicio:fim]
         inicio = fim + 1
     if textos:
-        blobs.update(G.como_gravaria(projeto, textos))
+        gravaria = G.como_gravaria(projeto, textos)
+        tem = G.conhecidos(projeto, [*gravaria.values(), *(salvos[c][1] for c in textos)])
+        blobs.update({c: b for c, b in gravaria.items() if b in tem or salvos[c][1] not in tem})
     return blobs
 
 
@@ -220,9 +233,8 @@ def do_codigo(gitdir, projeto, salvos, caminhos):
     codigo = G.rastreados(projeto, caminhos)
     presentes = [c for c in caminhos if _esta(projeto, c, salvos.get(c, (None,))[0])]
     fora = {c: (FALTA, True) for c in set(caminhos) - set(presentes) if c in codigo}
-    blobs = G.na_pasta(projeto, presentes)
+    blobs, conhece = _na_pasta(projeto, presentes)
     # o log só para o que pode ser cópia: no arquivo que o git do código nem conhece, não há o que procurar
-    conhece = G.conhecidos(projeto, list(blobs.values()))
     candidatos = [c for c, b in blobs.items() if c in codigo or b in conhece]
     no_codigo = _no_codigo(gitdir, projeto, salvos, [c for c in candidatos if c in salvos])
     so_modo = {c for c, b in no_codigo.items() if blobs[c] == b}
@@ -250,16 +262,34 @@ def do_codigo(gitdir, projeto, salvos, caminhos):
     return fora
 
 
-def marcados_em_outra_copia(gitdir, projeto, marcados):
-    """Dos marcados de uma junção, os que estão na pasta, o git do código rastreia aqui e foram mexidos em cima de
-    outra cópia: a mesma conta do salvar."""
-    codigo = G.rastreados(projeto, [os.fsencode(c) for c in marcados])
-    if not codigo:
-        return []
-    salvos = _salvos(gitdir, projeto, [b":(literal)" + c for c in codigo])
-    presentes = [c for c in codigo if c in salvos and _esta(projeto, c, salvos[c][0])]
-    no_codigo = _no_codigo(gitdir, projeto, salvos, presentes)
-    return sorted(_em_outra_copia(gitdir, projeto, codigo, salvos, no_codigo, presentes))
+def _da_arvore(gitdir, projeto, commit, caminhos):
+    """{caminho: (modo, blob)} dos caminhos num commit do ambiente; sem commit, nenhum."""
+    if not commit:
+        return {}
+    args = ("--literal-pathspecs", "ls-tree", "-z", commit, "--", *caminhos)
+    registros = (r.split(b"\t", 1) for r in _listar(gitdir, projeto, "não deu para ler o ambiente", *args))
+    return {nome: (meta.split()[0].decode("ascii"), meta.split()[2]) for meta, nome in registros}
+
+
+def marcados_do_codigo(gitdir, projeto, juncao, marcados):
+    """Dos marcados de uma junção que estão na pasta, os que vieram do git do código, pelas duas perguntas do salvar:
+    é igual a uma versão que ele guarda, em qualquer branch, ou foi mexido em cima de outra cópia. O que é igual à
+    versão daqui ou à do servidor é um dos lados escolhido, e resolve."""
+    spec = [b":(literal)" + os.fsencode(c) for c in marcados]
+    salvos = _salvos(gitdir, projeto, spec)
+    presentes = [c for c in map(os.fsencode, marcados) if _esta(projeto, c, salvos.get(c, (None,))[0])]
+    blobs, conhece = _na_pasta(projeto, presentes)
+    for lado in (juncao["nosso"], juncao["deles"]):
+        dele = _da_arvore(gitdir, projeto, lado, presentes)
+        no_lado = _no_codigo(gitdir, projeto, dele, list(dele))
+        blobs = {c: b for c, b in blobs.items() if c not in dele or b not in (dele[c][1], no_lado[c])}
+    codigo = G.rastreados(projeto, list(blobs))
+    candidatos = [c for c, b in blobs.items() if c in codigo or b in conhece]
+    guarda = G.historia(projeto, candidatos, "--all", "--reflog", "HEAD")
+    copias = {c for c in candidatos if blobs[c] == codigo.get(c) or blobs[c] in [b for _, b in guarda.get(c, ())]}
+    editados = [c for c in blobs if c in codigo and c in salvos and c not in copias]
+    no_codigo = _no_codigo(gitdir, projeto, salvos, editados)
+    return sorted(copias | _em_outra_copia(gitdir, projeto, codigo, salvos, no_codigo, editados))
 
 
 def olhar(gitdir, projeto, tudo=False):
@@ -410,11 +440,24 @@ def devolver(gitdir, projeto):
               f"`{P.AMBIENTE} salvar --apagar <arquivo>`.")
 
 
+def _so_a_forma(caminhos):
+    """Um comando pronto não leva estes nomes: são demais para uma linha, ou algum a tela mostra diferente do que é, e
+    o copiado pegaria outro arquivo, ou nenhum."""
+    return len(caminhos) > MAX_LISTA or any(legivel(c) != os.fsdecode(c) for c in caminhos)
+
+
 def _pronto(opcao, caminhos):
-    """O salvar com a opção, pronto para copiar; com nomes demais para uma linha, a forma dele."""
-    if len(caminhos) > MAX_LISTA:
+    """O salvar com a opção, pronto para copiar, ou a forma dele."""
+    if _so_a_forma(caminhos):
         return f"{P.AMBIENTE} salvar {opcao} <arquivo ou pasta>"
-    return f"{P.AMBIENTE} salvar {opcao} " + " ".join(shlex.quote(legivel(c)) for c in caminhos)
+    return f"{P.AMBIENTE} salvar {opcao} " + " ".join(shlex.quote(os.fsdecode(c)) for c in caminhos)
+
+
+def _tirar_do_codigo(caminhos):
+    """O git rm --cached desses arquivos, pronto para copiar, ou a forma dele."""
+    if _so_a_forma(caminhos):
+        return "git rm -r --cached <arquivo ou pasta>"
+    return G.comando([os.fsdecode(c) for c in caminhos])
 
 
 def para_a_pasta(caminhos):
@@ -436,6 +479,11 @@ def dizer_do_codigo(fora, titulo="Ficou de fora, por causa do git do código:"):
         if grupo:
             listar([f"{legivel(c)}: {fora[c][0]}" for c in grupo])
             print(o_que_fazer)
+            copias = [c for c in grupo if fora[c][0] != FALTA]
+            if rastreado and copias:
+                print("Se este já é o seu branch, acabe com isso de vez. Tire-os de lá (o arquivo fica no disco) e faça "
+                      "um commit:")
+                print("  " + _tirar_do_codigo(copias))
     presentes = sorted(c for c, (motivo, _) in fora.items() if motivo != FALTA)
     if presentes:
         print("Se a versão certa é a da pasta:")
