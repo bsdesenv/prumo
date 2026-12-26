@@ -214,7 +214,7 @@ def regravar_ambiente(proj, gravado, aplicar, avisos, ui_mod):
     if not aplicar or destinos is None or not gitdir or not any(destinos[g] == D.APARTE for g in D.GRUPOS_PADRAO):
         return
     try:
-        sobreposto_mod.regravar(gitdir, destinos)
+        sobreposto_mod.regravar_com_o_novo(gitdir, proj, destinos)
     except (sobreposto_mod.ErroSobreposto, D.ErroDestinos, OSError) as erro:
         avisos.append(f"o repositório do ambiente {gitdir} não foi regravado: {erro}")
         imprimir_detalhe("  erro      ", avisos[-1], ui_mod)

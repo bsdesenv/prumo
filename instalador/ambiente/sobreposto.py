@@ -184,6 +184,36 @@ def regravar(gitdir, destinos, grupos=None):
     copiar_ganchos(gitdir)
     _escrever(os.path.join(gitdir, "info", "exclude"), negacoes.encode("utf-8"), MODO_TEXTO)
     _escrever(os.path.join(gitdir, C.ARQ_CAMINHOS), caminhos.encode("utf-8"), MODO_TEXTO)
+    _anotar(gitdir)
+
+
+def _anotar(gitdir):
+    """A cópia do código anotada, quando o git-dir já diz de que pasta é: o clonar regrava antes disso."""
+    projeto = C.git_sobreposto(gitdir, gitdir, "config", "--get", C.CHAVE_PROJETO).stdout.strip()
+    if projeto and os.path.isdir(projeto):
+        from instalador.ambiente import pasta  # aqui dentro: a pasta carrega este módulo
+
+        pasta.anotar(gitdir, projeto)
+
+
+def regravar_com_o_novo(gitdir, projeto, destinos, grupos=None):
+    """O regravar, e o que há sob as linhas que a lista ganhou entra no índice do ambiente: quem pôs o grupo à parte
+    quer o que está na pasta, mesmo com a cópia ainda no código. Sem lista de antes, o primeiro salvar leva tudo."""
+    grupos = grupos or D.GRUPOS_PADRAO
+    lista = os.path.join(gitdir, C.ARQ_CAMINHOS)
+    antes = None
+    if os.path.isfile(lista):
+        with open(lista, encoding="utf-8") as f:
+            antes = f.read().splitlines()
+    regravar(gitdir, destinos, grupos)
+    garantir_bytes(gitdir, projeto)  # antes de pôr no índice: o ambiente guarda byte a byte
+    agora = D.caminhos_aparte(destinos, grupos)
+    ganhou = [c for c in agora if antes is not None and not c.startswith("!") and c not in antes]
+    if ganhou:
+        from instalador.ambiente import pasta  # aqui dentro: a pasta carrega este módulo
+
+        pasta.incluir(gitdir, projeto, ganhou + [c for c in agora if c.startswith("!")])
+        _anotar(gitdir)
 
 
 def completar_regra(gitdir):
@@ -216,8 +246,7 @@ def criar(projeto, destinos, grupos=None):
     if not _tem_head(gitdir):
         _iniciar(gitdir, real)
     _configurar(gitdir, real)
-    regravar(gitdir, destinos, grupos)
-    garantir_bytes(gitdir, real)
+    regravar_com_o_novo(gitdir, real, destinos, grupos)
     _conferir(_git_do_projeto(projeto, "config", "--local", C.CHAVE_AMBIENTE, gitdir), "a ligação não gravou")
     return gitdir
 

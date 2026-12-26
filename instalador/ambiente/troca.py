@@ -171,8 +171,11 @@ def _barrado_por_sujo(gitdir, projeto, head, sha, difs, comando):
     visto = A.olhar(gitdir, projeto, tudo=True)
     sujos = [s for s in map(os.fsdecode, A.por_salvar(visto)) if s in caminhos]
     faltam = [s for s in map(os.fsdecode, visto.sumidos) if s in caminhos and s not in sujos]
+    do_codigo = {c: v for c, v in visto.do_codigo.items() if os.fsdecode(c) in caminhos}
+    A.dizer_do_codigo(do_codigo, "não mexi em nada: chegaria mudança no que o salvar deixa de fora aqui:")
+    ditos = sujos + faltam + list(map(os.fsdecode, do_codigo))
     # o que o salvar não leva (está noutro repositório) ou não resolve (está onde chega uma pasta, ou o contrário)
-    presos = [c for c in J.no_caminho(projeto, difs) if c not in sujos + faltam]
+    presos = [c for c in J.no_caminho(projeto, difs) if c not in ditos]
     if presos:
         print("não mexi em nada: chegaria um arquivo onde já há coisa sua, e o salvar não resolve:")
         for caminho in presos:
@@ -184,7 +187,7 @@ def _barrado_por_sujo(gitdir, projeto, head, sha, difs, comando):
             print("  " + caminho)
         print(f"Rode `{P.AMBIENTE} salvar`, que o traz de volta, e depois `{P.AMBIENTE} {comando}`.")
     if not sujos:
-        return bool(presos or faltam)
+        return bool(presos or faltam or do_codigo)
     print("não mexi em nada: chegaria mudança em arquivo que você mudou e ainda não salvou:")
     for caminho in sujos:
         print("  " + caminho)
@@ -253,18 +256,19 @@ def _so_buscar(gitdir, projeto):
 
 def _receber(gitdir, projeto):
     A.devolver(gitdir, projeto)  # antes de tudo: o que chega é comparado com a pasta, e a lista sai do kit.json
-    if _falta_terminar(gitdir, projeto, "recebi"):
-        _so_buscar(gitdir, projeto)
-        return C.SAIDA_OUTRO_ANDOU
-    if not _url(gitdir, projeto):
-        print(f"sem remoto: nada a receber. Quem escolhe o remoto é o dev, com `{P.AMBIENTE} remoto <url>` "
-              "num terminal.")
-        return C.SAIDA_FEITO
-    sha = _busca_main(gitdir, projeto, C.REMOTO)
-    if sha is None:
-        print("o servidor ainda não tem o main: nada a receber")
-        return C.SAIDA_FEITO
-    return _chegar(gitdir, projeto, sha)
+    with A.anotando(gitdir, projeto):
+        if _falta_terminar(gitdir, projeto, "recebi"):
+            _so_buscar(gitdir, projeto)
+            return C.SAIDA_OUTRO_ANDOU
+        if not _url(gitdir, projeto):
+            print(f"sem remoto: nada a receber. Quem escolhe o remoto é o dev, com `{P.AMBIENTE} remoto <url>` "
+                  "num terminal.")
+            return C.SAIDA_FEITO
+        sha = _busca_main(gitdir, projeto, C.REMOTO)
+        if sha is None:
+            print("o servidor ainda não tem o main: nada a receber")
+            return C.SAIDA_FEITO
+        return _chegar(gitdir, projeto, sha)
 
 
 def _chegar(gitdir, projeto, sha):
@@ -398,11 +402,15 @@ def _aviso(gitdir, projeto, host, head, commits, so):
             print("  " + linha)
     if ponte[C.TRAILER_ORIGEM]:
         print(f"Este é o ambiente do projeto que está em {ponte[C.TRAILER_ORIGEM]}")
-    n = 0 if so else len(A.por_salvar(A.olhar(gitdir, projeto, tudo=True)))
+    if so:
+        return
+    visto = A.olhar(gitdir, projeto, tudo=True)
+    n = len(A.por_salvar(visto))
     if n:
         ficaram = ("1 arquivo mudou depois do último salvar e não vai" if n == 1
                    else f"{n} arquivos mudaram depois do último salvar e não vão")
         print(f"{ficaram} agora. Para levar, rode `{P.AMBIENTE} salvar` e envie de novo.")
+    A.dizer_do_codigo(visto.do_codigo)
 
 
 def _avisar_do_codigo(gitdir, projeto):

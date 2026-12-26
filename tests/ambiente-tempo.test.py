@@ -123,9 +123,9 @@ def caso_dono_trabalhando(tmp):
     ana.escrever(PRODUTO, "novo\n")
     caminho = os.path.join(ana.gitdir(), "prumo", "vez")
     remendo = ("import time\n"
-               "from instalador.ambiente import local as L, varredura as R\n"
-               "R.BATIDA, por = 0.01, L._por_no_indice\n"
-               "def lento(gitdir, real):\n"
+               "from instalador.ambiente import indice as IX, varredura as R\n"
+               "R.BATIDA, por = 0.01, IX.por_no_indice\n"
+               "def lento(gitdir, real, *mais):\n"
                "    vez = os.path.join(gitdir, 'prumo', 'vez')\n"
                "    os.utime(vez, (1e9, 1e9))\n"
                "    with R.dizendo('x'):\n"
@@ -134,8 +134,8 @@ def caso_dono_trabalhando(tmp):
                "                break\n"
                "            time.sleep(0.01)\n"
                "    print('sinal', os.path.getmtime(vez) > 1.1e9)\n"
-               "    return por(gitdir, real)\n"
-               "L._por_no_indice = lento")
+               "    return por(gitdir, real, *mais)\n"
+               "IX.por_no_indice = lento")
     rc, saida = remendado(ana, remendo, "salvar")
     conferir("o comando num passo longo dá sinal na vez que é dele", rc == 0 and "sinal True" in saida, saida)
     ana.escrever(PRODUTO, "mais novo\n")

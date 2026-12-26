@@ -3,11 +3,16 @@ volta, e o que a pessoa pede para apagar sai.
 
 O arquivo salvo que não está na pasta não é um pedido para apagar: o git do código troca e apaga o que ignora sem
 perguntar. Saem com um salvar comum só o que mudou de nome e o marcado de uma junção que a pessoa está resolvendo.
-Os caminhos são em bytes, relativos à raiz do projeto. Também mora aqui o git do sobreposto que o local.py usa.
+Pelo mesmo motivo, o que o git do código pôs na pasta, ou o que foi editado em cima de uma cópia dele, não é salvo sem
+a pessoa pedir. Os caminhos são em bytes, relativos à raiz do projeto. Também mora aqui o git do sobreposto que o
+local.py usa.
 """
 
 import collections
+import contextlib
 import os
+import shlex
+import stat
 import subprocess
 
 from instalador import problemas as P
@@ -18,11 +23,15 @@ from instalador.ambiente import sobreposto as S
 from instalador.ambiente.contrato import VARIAVEIS_DO_PROJETO, ContratoAmbiente as C
 
 MAX_LISTA = 20
-POR_VEZ = 200  # quantos nomes vão num comando do git
+# Por que um arquivo fica de fora, dito na tela ao lado do nome.
+COPIA = "é igual a uma versão que o git do código guarda"
+OUTRA = "foi editado em cima de outra cópia do git do código"
+FALTA = "não está na pasta, e o git do código o rastreia"
 
 # salvos: o índice inteiro da lista. novos, mudados e renomeados (o nome antigo) são o que o salvar grava; sumidos,
-# o que volta; dentro, as pastas com um git próprio; preparados, o que está no índice e não num commit.
-Pasta = collections.namedtuple("Pasta", "salvos novos mudados sumidos renomeados dentro preparados")
+# o que volta; dentro, as pastas com um git próprio; preparados, o que está no índice e não num commit; do_codigo, o
+# que difere do salvo e fica de fora: {caminho: (motivo, o git do código o rastreia)}.
+Pasta = collections.namedtuple("Pasta", "salvos novos mudados sumidos renomeados dentro preparados do_codigo")
 
 
 def ambiente_limpo():
@@ -83,8 +92,8 @@ def _renomeados(gitdir, projeto, faltam, novos, salvos):
         if faltam and not os.path.islink(destino) and os.path.isfile(destino) and os.path.getsize(destino):
             cheios.append(n)
     livres = collections.Counter()
-    for i in range(0, len(cheios), POR_VEZ):
-        r = git(gitdir, projeto, "hash-object", "--no-filters", "--", *cheios[i:i + POR_VEZ])
+    for i in range(0, len(cheios), G.POR_VEZ):
+        r = git(gitdir, projeto, "hash-object", "--no-filters", "--", *cheios[i:i + G.POR_VEZ])
         livres.update(ou_erro(r, "não deu para ler os arquivos novos").stdout.split())
     saem = []
     nomes_novos = {os.path.basename(n) for n in cheios}
@@ -96,6 +105,102 @@ def _renomeados(gitdir, projeto, faltam, novos, salvos):
     return saem
 
 
+def _anotado(gitdir):
+    """{caminho: a cópia do git do código de quando a pasta estava igual ao salvo}."""
+    try:
+        with open(os.path.join(gitdir, C.ARQ_NO_CODIGO), "rb") as f:
+            registros = f.read().split(b"\0")
+    except FileNotFoundError:
+        return {}
+    return {nome: sha for sha, nome in (r.split(b"\t", 1) for r in registros if r)}
+
+
+def anotar(gitdir, projeto):
+    """Refaz a anotação: onde a pasta está igual ao salvo, a cópia que o git do código tem agora; onde difere, fica a
+    linha que havia; o que ele não rastreia sai."""
+    linhas = linhas_de(os.path.join(gitdir, C.ARQ_CAMINHOS))
+    if all(n.startswith("!") for n in linhas):
+        return
+    spec = G.especificacao(linhas)
+    codigo = G.no_indice(projeto, spec)
+    antes = _anotado(gitdir)
+    agora = {}
+    if codigo:
+        motivo = "não deu para ler o índice do ambiente"
+        salvos = set(_listar(gitdir, projeto, motivo, "ls-files", "-z", "--", *spec))
+        mexidos = set(_listar(gitdir, projeto, motivo, "ls-files", "-z", "-m", "--", *spec))
+        for caminho, sha in codigo.items():
+            if caminho in salvos and caminho not in mexidos:
+                agora[caminho] = sha
+            elif caminho in antes:
+                agora[caminho] = antes[caminho]
+    if agora != antes:
+        S._escrever(os.path.join(gitdir, C.ARQ_NO_CODIGO),
+                    b"".join(sha + b"\t" + caminho + b"\0" for caminho, sha in agora.items()))
+
+
+@contextlib.contextmanager
+def anotando(gitdir, projeto):
+    """Anota na saída, qualquer que seja ela."""
+    try:
+        yield
+    finally:
+        anotar(gitdir, projeto)
+
+
+def _modo(projeto, caminho):
+    """O modo que o git daria ao que está na pasta."""
+    modo = os.lstat(os.path.join(projeto, os.fsdecode(caminho))).st_mode
+    if stat.S_ISLNK(modo):
+        return b"120000"
+    return b"100755" if modo & stat.S_IXUSR else b"100644"
+
+
+def do_codigo(gitdir, projeto, salvos, caminhos):
+    """Dos caminhos em que a pasta difere do salvo, os que vieram do git do código: {caminho: (motivo, rastreado)}.
+    É cópia o que é igual a uma versão que ele guarda desse caminho, em qualquer branch, a não ser que a história do
+    branch de agora passe pela versão salva antes de chegar à da pasta. Não sendo cópia, a edição de um arquivo que ele
+    rastreia só entra se a cópia dele é a anotada. Onde só o modo mudou, a versão é o modo com o conteúdo: o conteúdo é
+    o salvo, e o que pode ser velho é o modo. Antes do primeiro salvar do ambiente, tudo entra."""
+    if not caminhos or git(gitdir, projeto, "rev-parse", "--verify", "-q", "HEAD").returncode:
+        return {}
+    codigo = G.rastreados(projeto, caminhos)
+    presentes = [c for c in caminhos if _esta(projeto, c, salvos.get(c, (None,))[0])]
+    fora = {c: (FALTA, True) for c in set(caminhos) - set(presentes) if c in codigo}
+    blobs = G.na_pasta(projeto, presentes)
+    so_modo = {c for c, b in blobs.items() if c in salvos and b == salvos[c][1]}
+
+    def como(caminho, modo, blob):
+        return (modo, blob) if caminho in so_modo else blob
+
+    na_pasta = {c: como(c, _modo(projeto, c), b) for c, b in blobs.items()}
+    # o log só para o que pode ser cópia: no arquivo que o git do código nem conhece, não há o que procurar
+    conhece = G.conhecidos(projeto, list(blobs.values()))
+    guarda = G.historia(projeto, [c for c, b in blobs.items() if c in codigo or b in conhece],
+                        "--all", "--reflog", "HEAD")
+    copias = {c for c, v in na_pasta.items() if v == codigo.get(c) or v in [como(c, *par) for par in guarda.get(c, ())]}
+    do_ramo = G.historia(projeto, [c for c in copias if c in salvos], "HEAD")
+    anotado = _anotado(gitdir)
+    for caminho, versao in na_pasta.items():
+        if caminho in copias:
+            ramo = [*(como(caminho, *par) for par in do_ramo.get(caminho, ())), codigo.get(caminho)]
+            modo, sha = salvos.get(caminho, ("", None))
+            salva = como(caminho, modo.encode("ascii"), sha)
+            if not (salva in ramo and versao in ramo and ramo.index(salva) < ramo.index(versao)):
+                fora[caminho] = (COPIA, caminho in codigo)
+        elif (caminho in codigo and caminho not in so_modo
+              and not (caminho in salvos and anotado.get(caminho) == codigo[caminho])):
+            fora[caminho] = (OUTRA, True)
+    return fora
+
+
+def iguais_ao_codigo(projeto, caminhos):
+    """Dos caminhos, os que estão na pasta iguais à cópia que o git do código rastreia aqui."""
+    codigo = G.rastreados(projeto, caminhos)
+    blobs = G.na_pasta(projeto, [c for c in caminhos if c in codigo and _esta(projeto, c)])
+    return [c for c, blob in blobs.items() if blob == codigo[c]]
+
+
 def olhar(gitdir, projeto, tudo=False):
     """A Pasta. Pelo pathspec de prumo/caminhos, com as negadas fora; com `tudo`, o índice inteiro e todo arquivo que
     o info/exclude não ignora, que é o que uma chegada pode pisar. Os novos saem pelo info/exclude, e não pelo
@@ -104,7 +209,7 @@ def olhar(gitdir, projeto, tudo=False):
     if tudo:
         spec, dos_novos = G.especificacao([n for n in linhas if n.startswith("!")]), []
     elif all(n.startswith("!") for n in linhas):
-        return Pasta({}, [], [], [], [], [], [])
+        return Pasta({}, [], [], [], [], [], [], {})
     else:
         spec = dos_novos = G.especificacao(linhas)
     salvos = {}
@@ -127,14 +232,21 @@ def olhar(gitdir, projeto, tudo=False):
     marcados = {os.fsencode(c) for c in juncao["marcados"]} if juncao and juncao["aplicada"] else set()
     resolvidos = [c for c in faltam if c in marcados]
     faltam = [c for c in faltam if c not in marcados]
+    # o marcado entra como a pessoa o deixou: de fora, iriam ao commit as marcas
+    mudaram = [c for c in mexidos if c not in faltam and c not in marcados]
+    de_fora = do_codigo(gitdir, projeto, salvos, [*novos, *mudaram, *faltam])
+    novos = [n for n in novos if n not in de_fora]
     renomeados = _renomeados(gitdir, projeto, faltam, novos, salvos)
-    fora = {*faltam, *resolvidos}
+    for caminho in renomeados:  # quem mudou de nome sai, rastreado ou não
+        de_fora.pop(caminho, None)
+    fora = {*faltam, *resolvidos, *de_fora}
     mudados = sorted({c for c in mexidos if c not in fora} | set(resolvidos))
-    return Pasta(salvos, novos, mudados, [c for c in faltam if c not in renomeados], renomeados, dentro, preparados)
+    sumidos = [c for c in faltam if c not in renomeados and c not in de_fora]
+    return Pasta(salvos, novos, mudados, sumidos, renomeados, dentro, preparados, de_fora)
 
 
 def por_salvar(visto):
-    """O que existe de mudança por salvar: o que sumiu da pasta não conta."""
+    """O que existe de mudança por salvar: o que sumiu da pasta não conta, nem o que fica de fora."""
     return sorted({*visto.novos, *visto.mudados, *visto.renomeados, *visto.preparados})
 
 
@@ -211,28 +323,78 @@ def devolver(gitdir, projeto):
               f"`{P.AMBIENTE} salvar --apagar <arquivo>`.")
 
 
+def para_a_pasta(caminhos):
+    """O comando do --da-pasta, pronto para copiar; com nomes demais para uma linha, a forma dele."""
+    if len(caminhos) > MAX_LISTA:
+        return f"{P.AMBIENTE} salvar --da-pasta <arquivo ou pasta>"
+    return f"{P.AMBIENTE} salvar --da-pasta " + " ".join(shlex.quote(legivel(c)) for c in caminhos)
+
+
+def dizer_do_codigo(fora, titulo="Ficou de fora, por causa do git do código:"):
+    """Os que ficam de fora, cada um com o motivo, e o que fazer em cada caso."""
+    if not fora:
+        return
+    print(titulo)
+    for rastreado, o_que_fazer in (
+            (True, "O git do código guarda uma cópia disso neste branch. Num branch antigo está certo assim: volte ao "
+                   "seu branch, e o que é do ambiente volta."),
+            (False, f"O git do código já não guarda isso: apague da pasta e rode `{P.AMBIENTE} receber`.")):
+        grupo = sorted(c for c, (_, r) in fora.items() if r is rastreado)
+        if grupo:
+            listar([f"{legivel(c)}: {fora[c][0]}" for c in grupo])
+            print(o_que_fazer)
+    presentes = sorted(c for c, (motivo, _) in fora.items() if motivo != FALTA)
+    if presentes:
+        print("Se a versão certa é a da pasta:")
+        print("  " + para_a_pasta(presentes))
+
+
+def _abrangidos(visto, projeto, pedido):
+    """(os salvos e os que não estão no ambiente que o pedido abrange). Uma pasta vale por tudo o que há nela."""
+    rel = os.path.relpath(os.path.join(projeto, pedido), projeto)
+    caminho = os.fsencode(rel.replace(os.sep, "/"))
+    if caminho in visto.salvos:
+        return [caminho], []
+    pasta = caminho + b"/"
+    soltos = [*visto.novos, *(c for c in visto.do_codigo if c not in visto.salvos)]
+    return ([c for c in visto.salvos if c.startswith(pasta)],
+            [n for n in soltos if n == caminho or n.startswith(pasta)])
+
+
 def a_apagar(gitdir, projeto, pedidos):
     """(os arquivos salvos que os pedidos abrangem, as recusas). Uma pasta vale por tudo o que há nela. Recusa o que
-    não está no ambiente e o que tem mudança por salvar; o que já não está na pasta não tem o que perder."""
+    não está no ambiente, o que tem mudança por salvar e o que o salvar deixa de fora; o que já não está na pasta não
+    tem o que perder."""
     visto = olhar(gitdir, projeto)
     pendentes = {*visto.mudados, *visto.preparados}
+    deixados = {c for c, (motivo, _) in visto.do_codigo.items() if motivo != FALTA}
     alvos, recusas = set(), []
     for pedido in pedidos:
-        rel = os.path.relpath(os.path.join(projeto, pedido), projeto)
-        caminho = os.fsencode(rel.replace(os.sep, "/"))
-        dentro, novos = [caminho], []
-        if caminho not in visto.salvos:
-            pasta = caminho + b"/"
-            dentro = [c for c in visto.salvos if c.startswith(pasta)]
-            novos = [n for n in visto.novos if n == caminho or n.startswith(pasta)]
+        dentro, novos = _abrangidos(visto, projeto, pedido)
         sujos = sorted({c for c in dentro if c in pendentes} | set(novos))
+        de_fora = sorted(deixados.intersection(dentro))
         if not dentro:
             recusas.append(f"{pedido}: não está no ambiente")
         elif sujos:
             recusas.append(f"{pedido}: tem mudança por salvar ({', '.join(legivel(c) for c in sujos[:MAX_LISTA])})")
+        elif de_fora:
+            recusas.append(f"{pedido}: a pasta tem uma versão que veio do git do código. Se é ela que vale, rode antes "
+                           f"`{para_a_pasta(de_fora)}`")
         else:
             alvos.update(dentro)
     return sorted(alvos), recusas
+
+
+def da_pasta(gitdir, projeto, pedidos):
+    """(os arquivos que os pedidos do --da-pasta abrangem, as recusas)."""
+    visto = olhar(gitdir, projeto)
+    alvos, recusas = set(), []
+    for pedido in pedidos:
+        dentro, novos = _abrangidos(visto, projeto, pedido)
+        if not dentro and not novos:
+            recusas.append(f"{pedido}: não é arquivo do ambiente")
+        alvos.update(dentro, novos)
+    return alvos, recusas
 
 
 def tirar_do_indice(gitdir, projeto, caminhos, indice=None):
@@ -247,3 +409,15 @@ def apagar(gitdir, projeto, caminhos):
     for caminho in caminhos:
         if _esta(projeto, caminho):
             J._apagar(projeto, os.path.join(projeto, os.fsdecode(caminho)))
+
+
+def incluir(gitdir, projeto, linhas):
+    """Põe no índice o que há na pasta sob as linhas dadas de prumo/caminhos, com a cópia ainda no código ou não."""
+    spec = G.especificacao(linhas)
+    excluir = os.path.join(gitdir, "info", "exclude")
+    novos = [n for n in _listar(gitdir, projeto, "não deu para listar os arquivos novos", "ls-files", "-z", "-o", "-X",
+                                excluir, "--", *spec) if not n.endswith(b"/")]
+    if novos:
+        ou_erro(git(gitdir, projeto, "--literal-pathspecs", "add", "-f", "--pathspec-from-file=-",
+                    "--pathspec-file-nul", entrada=b"\0".join(novos) + b"\0"),
+                "não deu para pôr no índice do ambiente")

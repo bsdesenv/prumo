@@ -30,14 +30,40 @@ GANCHO = "spec/_fontes/hooks/pre-push"
 AJUSTES = ".claude/settings.json"
 TUDO = {"spec": "aparte", "planos": "aparte", "agente": "aparte", "instrucoes": "aparte"}
 SALVOS = (AJUSTES, REGRAS, PLANO, OUTRO, PRODUTO, GANCHO, KITJ)
+TIRAR = ("rm", "-rq", "--cached", "docs/plans", "spec", ".claude", REGRAS)
+VELHO, COPIA = "velho\n", "é igual a uma versão que o git do código guarda"
+EDITADA = "foi editado em cima de outra cópia do git do código"
+# Os caminhos em blocos de 2: nenhum comando leva mais, e a resposta é a mesma de um comando só.
+EM_BLOCOS = """import os, sys
+sys.path.insert(0, {kit!r})
+from instalador.ambiente import do_codigo as G
+caminhos = [os.fsencode(c) for c in {salvos!r}]
+def tudo():
+    return G.rastreados(".", caminhos), G.na_pasta(".", caminhos), G.historia(".", caminhos, "--all", "HEAD")
+inteiro, ler, maior = tudo(), G._ler, [0]
+def contar(projeto, *args, **mais):
+    maior[0] = max(maior[0], len(args) - args.index("--") - 1)
+    return ler(projeto, *args, **mais)
+G.POR_VEZ, G._ler = 2, contar
+print(tudo() == inteiro, maior[0], len(inteiro[2]))
+"""
+REGRAVAR = """import json, os, sys
+sys.path.insert(0, {kit!r})
+from instalador.tela import escolhas
+avisos = []
+with open("spec/_fontes/kit.json") as f:
+    escolhas.regravar_ambiente(os.getcwd(), json.load(f), True, avisos, None)
+sys.exit("\\n".join(avisos) or 0)
+"""
 
 
 def caminho(dev, rel):
     return os.path.join(dev.projeto, rel)
 
 
-def bancada(tmp, nome):
-    """A Ana tinha o ambiente no código. O branch antigo ainda o guarda, com a versão velha; o main já não."""
+def bancada(tmp, nome, tirar=True):
+    """A Ana tinha o ambiente no código. O branch antigo ainda o guarda, com a versão velha; o main já não, ou, sem
+    `tirar`, também guarda."""
     mesa = Mesa.__new__(Mesa)
     mesa.raiz = os.path.join(tmp, nome)
     os.makedirs(mesa.raiz)
@@ -61,8 +87,9 @@ def bancada(tmp, nome):
     ana.sob("remote", "add", "ambiente", mesa.srv)
     with open(os.path.join(ana.gitdir(), "prumo", "remoto-confirmado"), "w", encoding="utf-8") as f:
         f.write("local\n")
-    ana.git("rm", "-rq", "--cached", "docs/plans", "spec", ".claude", REGRAS)
-    ana.git("commit", "-qm", "o ambiente sai do codigo")
+    if tirar:
+        ana.git(*TIRAR)
+        ana.git("commit", "-qm", "o ambiente sai do codigo")
     for rel, texto in ((PLANO, TEXTO), (OUTRO, "plano y\n"), (PRODUTO, "produto novo\n"), (REGRAS, "regras novas\n")):
         ana.escrever(rel, texto)
     os.chmod(caminho(ana, GANCHO), 0o755)
@@ -347,7 +374,288 @@ def caso_enviar_esvaziado(tmp):
 
 ESTADO = D.ESTADO
 
+
+def ignorar(dev):
+    with open(caminho(dev, ".git/info/exclude"), "a", encoding="utf-8") as f:
+        f.write("\n".join(destinos.linhas_exclude(TUDO, destinos.GRUPOS_PADRAO)) + "\n")
+
+
+def beto_de(mesa):
+    mesa.ana.git("push", "-q", "origin", "main")
+    beto = Dev(mesa, "beto")
+    ignorar(beto)
+    rc, saida = beto.amb("clonar", mesa.srv)
+    assert rc == 0, saida
+    return beto
+
+
+def salvo(dev, rel):
+    return dev.sob("show", "HEAD:" + rel)
+
+
+def do_servidor(mesa, rel):
+    return mesa.no_servidor("show", "main:" + rel)
+
+
+def salvar_e_enviar(dev):
+    rc, saida = dev.amb("salvar")
+    rc2, outra = dev.amb("enviar")
+    return rc or rc2, saida, outra
+
+
+def caso_branch_antigo(tmp):
+    mesa = bancada(tmp, "antigo")
+    ana = mesa.ana
+    head, servidor = ana.head(), mesa.topo()
+    ana.git("checkout", "-q", "antigo")
+    rc, saida, outra = salvar_e_enviar(ana)
+    conferir("no branch antigo, o salvar e o enviar deixam o servidor com a versão nova e dizem o que ficou de fora",
+             rc == 0 and ana.head() == head and mesa.topo() == servidor and ana.ler(PLANO) == VELHO
+             and PLANO + ": " + COPIA in saida and REGRAS + ": " + COPIA in saida
+             and "volte ao seu branch" in saida and "salvar --da-pasta " in saida, saida + outra)
+    conferir("o modo velho que o branch antigo traz também fica de fora: o gancho segue executável no servidor",
+             not os.access(caminho(ana, GANCHO), os.X_OK) and GANCHO + ": " + COPIA in saida
+             and mesa.no_servidor("ls-tree", "main", GANCHO).startswith("100755"), saida)
+
+    anotacao = os.path.join(ana.gitdir(), "prumo", "no-codigo")
+    if os.path.exists(anotacao):
+        os.remove(anotacao)
+    rc, saida = ana.amb("estado")
+    conferir("o estado mostra o que fica de fora sem contar como mudança por salvar, e não grava a anotação",
+             rc == 0 and "não foram salvas: 0" in saida and PLANO + ": " + COPIA in saida
+             and not os.path.exists(anotacao), saida)
+
+    ana.escrever(PLANO, VELHO + "mais uma linha\n")
+    rc, saida, outra = salvar_e_enviar(ana)
+    conferir("a cópia antiga editada também fica de fora",
+             rc == 0 and ana.head() == head and mesa.topo() == servidor and PLANO + ": " + EDITADA in saida,
+             saida + outra)
+
+    ana.escrever("docs/plans/151226-z.md", "z\n")
+    rc, saida, outra = salvar_e_enviar(ana)
+    conferir("o arquivo que o branch antigo não guarda é salvo como sempre, e o enviar não conta os de fora",
+             rc == 0 and do_servidor(mesa, "docs/plans/151226-z.md") == "z"
+             and do_servidor(mesa, PLANO) == TEXTO.strip() and "depois do último salvar" not in outra
+             and PLANO + ": " + EDITADA in outra, saida + outra)
+
+    rc, saida = ana.amb("salvar", "--apagar", PLANO)
+    conferir("o --apagar recusa o que o salvar deixa de fora, com o comando pronto",
+             rc == 1 and "salvar --da-pasta " + PLANO in saida and ana.ler(PLANO) is not None, saida)
+    servidor = mesa.topo()
+    rc, saida = ana.amb("salvar", "--da-pasta", "app.py")
+    rc2, _ = ana.amb("salvar", "--da-pasta")
+    conferir("o --da-pasta recusa o que não é do ambiente, e sem caminho é uso errado", rc == 1 and rc2 == 2, saida)
+    rc, saida = ana.amb("salvar", "--da-pasta", PLANO)
+    conferir("o salvar --da-pasta leva o que ficou de fora",
+             rc == 0 and salvo(ana, PLANO) == "velho\nmais uma linha" and salvo(ana, OUTRO) == "plano y"
+             and mesa.topo() == servidor and OUTRO + ": " + COPIA in saida and PLANO + ":" not in saida, saida)
+    rc, saida = ana.amb("salvar", "--da-pasta", "docs/plans")
+    conferir("e uma pasta vale por tudo o que há nela", rc == 0 and salvo(ana, OUTRO) == "velho y", saida)
+
+
+def caso_nomes_demais(tmp):
+    mesa = bancada(tmp, "nomes")
+    ana = mesa.ana
+    nomes = [f"docs/plans/151226-m{i:02d}.md" for i in range(21)]
+    for rel in nomes:  # o ambiente salva a versão nova antes de o código ter estes planos
+        ana.escrever(rel, "novo\n")
+    rc, saida = ana.amb("salvar")
+    assert rc == 0 and all(salvo(ana, rel) == "novo" for rel in nomes), saida
+    for rel in nomes:  # o código guarda a versão velha, e a pasta fica igual a ele
+        ana.escrever(rel, VELHO)
+    ana.git("add", "-f", *nomes)
+    ana.git("commit", "-qm", "planos velhos no codigo")
+    rc, saida = ana.amb("salvar")
+    cita_dois = [linha for linha in saida.splitlines() if sum(rel in linha for rel in nomes) > 1]
+    conferir("com nomes demais, o comando do --da-pasta sai curto",
+             rc == 0 and all(salvo(ana, rel) == "novo" and ana.ler(rel) == VELHO for rel in nomes)
+             and "salvar --da-pasta <arquivo ou pasta>" in saida and "  mais 1\n" in saida and not cita_dois, saida)
+
+
+def caso_mudou_de_nome(tmp):
+    mesa = bancada(tmp, "nome-antigo")
+    ana = mesa.ana
+    novo = "docs/plans/151226-novo-nome.md"
+    os.rename(caminho(ana, PLANO), caminho(ana, novo))
+    rc, saida, outra = salvar_e_enviar(ana)
+    assert rc == 0, saida + outra
+    ana.git("checkout", "-q", "antigo")
+    voltou = ana.ler(PLANO)
+    rc, saida, outra = salvar_e_enviar(ana)
+    sem = PLANO not in no_servidor(mesa) and novo in no_servidor(mesa)
+    ana.escrever(PLANO, "editado no branch antigo\n")
+    rc2, mais, _ = salvar_e_enviar(ana)
+    conferir("o plano que mudou de nome não volta com o nome antigo",
+             voltou == VELHO and rc == rc2 == 0 and sem and PLANO not in no_servidor(mesa)
+             and PLANO not in no_ambiente(ana) and PLANO + ": " + EDITADA in mais, saida + mais)
+
+
+def caso_receber_no_antigo(tmp):
+    mesa = bancada(tmp, "receber")
+    ana = mesa.ana
+    beto = beto_de(mesa)
+    beto.manda(PLANO, "do beto\n")
+    ana.git("checkout", "-q", "antigo")
+    antes, head = foto(ana), ana.head()
+    rc, saida = ana.amb("receber")
+    conferir("no branch antigo o receber não muda nada, sai 3 e diz o que fazer",
+             rc == 3 and foto(ana) == antes and ana.head() == head and PLANO + ": " + COPIA in saida
+             and "volte ao seu branch" in saida and "salvar --da-pasta " in saida, saida)
+
+    ana.git(*TIRAR)
+    rc, saida, outra = salvar_e_enviar(ana)
+    conferir("tirar a cópia no branch antigo não leva a versão velha",
+             rc != 1 and ana.head() == head and do_servidor(mesa, PLANO) == "do beto"
+             and do_servidor(mesa, REGRAS) == "regras novas" and PLANO + ": " + COPIA in saida, saida + outra)
+    rc, saida = ana.amb("receber")
+    conferir("com a versão velha na pasta e o código sem guardá-la, o receber manda apagar e receber",
+             rc == 3 and ana.ler(PLANO) == VELHO and "apague da pasta e rode" in saida, saida)
+    for rel in SALVOS:
+        os.remove(caminho(ana, rel))
+    rc, saida = ana.amb("receber")
+    conferir("apagado, o receber traz a versão do servidor", rc == 0 and ana.ler(PLANO) == "do beto\n", saida)
+
+
+def caso_falta_no_antigo(tmp):
+    mesa = bancada(tmp, "falta")
+    ana = mesa.ana
+    head = ana.head()
+    ana.git("checkout", "-q", "antigo")
+    os.remove(caminho(ana, PLANO))
+    rc, saida = ana.amb("salvar")
+    rc2, outra = ana.amb("receber")
+    conferir("o que falta e o código rastreia não volta nem sai",
+             rc == rc2 == 0 and ana.ler(PLANO) is None and ana.head() == head and salvo(ana, PLANO) == TEXTO.strip()
+             and PLANO + ": não está na pasta" in saida, saida + outra)
+
+
+def caso_copia_no_codigo(tmp):
+    mesa = bancada(tmp, "ainda", tirar=False)
+    ana = mesa.ana
+    foram = []
+    for n in ("uma", "duas", "três"):
+        ana.escrever(PRODUTO, "a mesma linha, " + n + "\n")
+        rc, saida = ana.amb("salvar")
+        foram.append(rc == 0 and salvo(ana, PRODUTO) == "a mesma linha, " + n)
+    conferir("três edições da mesma linha, com a cópia ainda no código, vão as três", all(foram), saida)
+
+    ana.escrever("docs/plans/151226-copia.md", VELHO)
+    rc, saida = ana.amb("salvar")
+    conferir("o arquivo novo igual a outro do código entra",
+             rc == 0 and salvo(ana, "docs/plans/151226-copia.md") == VELHO.strip(), saida)
+
+    def commitar(texto):
+        ana.escrever(PLANO, texto)
+        ana.git("add", "-f", PLANO)
+        ana.git("commit", "-qm", "plano no codigo")
+
+    commitar(TEXTO)
+    commitar("o plano, no código\n")
+    rc, saida = ana.amb("salvar")
+    conferir("o plano commitado no código antes de salvar entra",
+             rc == 0 and salvo(ana, PLANO) == "o plano, no código", saida)
+    ana.escrever(PLANO, "só no ambiente\n")
+    ana.amb("salvar")
+    commitar("outra no código\n")
+    rc, saida = ana.amb("salvar")
+    conferir("com versão no ambiente que o código não tem, o commitado fica de fora, com o motivo",
+             rc == 0 and salvo(ana, PLANO) == "só no ambiente" and PLANO + ": " + COPIA in saida, saida)
+    rc, saida = ana.amb("salvar", "--da-pasta", PLANO)
+    conferir("e o --da-pasta o leva", rc == 0 and salvo(ana, PLANO) == "outra no código", saida)
+
+    rc, saida = rodar([sys.executable, "-c", EM_BLOCOS.format(kit=KIT, salvos=SALVOS)], ana.projeto, ana.env)
+    conferir("muitos arquivos vão ao git do código em blocos, com a mesma resposta",
+             rc == 0 and saida.split() == ["True", "2", str(len(SALVOS))], saida)
+
+
+def caso_link(tmp):
+    mesa = bancada(tmp, "link", tirar=False)
+    ana = mesa.ana
+    atalho = "docs/plans/atalho.md"
+
+    def apontar(alvo):
+        if os.path.lexists(caminho(ana, atalho)):
+            os.remove(caminho(ana, atalho))
+        os.symlink(alvo, caminho(ana, atalho))
+
+    apontar(os.path.basename(PLANO))
+    ana.amb("salvar")
+    ana.git("add", "-f", atalho)
+    ana.git("commit", "-qm", "o atalho")
+    ana.git("branch", "com-atalho")
+    ana.git("rm", "-q", "--cached", atalho)
+    ana.git("commit", "-qm", "sem o atalho")
+    apontar(os.path.basename(OUTRO))
+    ana.amb("salvar")
+    head = ana.head()
+    os.remove(caminho(ana, atalho))
+    ana.git("checkout", "-q", "com-atalho")
+    rc, saida = ana.amb("salvar")
+    conferir("o link antigo que o branch traz de volta vale pelo texto, e fica de fora",
+             rc == 0 and ana.head() == head and atalho + ": " + COPIA in saida, saida)
+
+
+def caso_grupo_que_entra(tmp):
+    so_planos = {"spec": "projeto", "planos": "aparte", "agente": "maquina", "instrucoes": "maquina"}
+    spec_tambem = dict(so_planos, spec="aparte")
+    for nome, comando in (("pelo atualizar", [sys.executable, "-c", REGRAVAR.format(kit=KIT)]),
+                          ("pelo iniciar", [sys.executable, os.path.join(KIT, "ambiente.py"), "iniciar"])):
+        mesa = Mesa(tmp, "grupo" + nome[-3:], devs=("ana",), destinos=so_planos)
+        ana = mesa.devs[0]
+        ana.git("add", "-f", "spec")
+        ana.git("commit", "-qm", "a spec no codigo")
+        ana.escrever(KITJ, '{"git": {"destinos": %s}}\n' % str(spec_tambem).replace("'", '"'))
+        rc, saida = rodar(comando, ana.projeto, ana.env)
+        ana.escrever(PRODUTO, "editado depois da escolha\n")
+        rc2, outra = ana.amb("salvar")
+        conferir("o grupo que passa a ir à parte entra com a cópia ainda no código, " + nome,
+                 rc == rc2 == 0 and salvo(ana, PRODUTO) == "editado depois da escolha"
+                 and {ESTADO, KITJ} <= set(no_ambiente(ana)) and "Ficou de fora" not in outra, saida + outra)
+
+
+def juncao_pendente(tmp, nome):
+    """A Ana e o Beto mudaram a mesma linha do plano, e o receber dela parou nas marcas."""
+    mesa = bancada(tmp, nome)
+    ana = mesa.ana
+    beto = beto_de(mesa)
+    beto.manda(PLANO, "do beto\n")
+    ana.escrever(PLANO, "da ana\n")
+    ana.amb("salvar")
+    rc, saida = ana.amb("receber")
+    assert rc == 3 and "<<<<<<<" in ana.ler(PLANO), saida
+    return mesa
+
+
+def caso_juncao_e_codigo(tmp):
+    mesa = juncao_pendente(tmp, "resolvida")
+    ana = mesa.ana
+    ana.escrever(PLANO, VELHO)
+    rc, saida = ana.amb("salvar")
+    conferir("a junção resolvida com um texto que o código já teve entra inteira",
+             rc == 0 and "junção terminada" in saida and salvo(ana, PLANO) == VELHO.strip(), saida)
+
+    mesa = juncao_pendente(tmp, "dentro")
+    ana = mesa.ana
+    head, servidor = ana.head(), mesa.topo()
+    ana.git("checkout", "-q", "antigo")
+    rc, saida = ana.amb("salvar")
+    rc2, outra = ana.amb("enviar")
+    conferir("a junção pendente não se fecha dentro do branch antigo",
+             ana.ler(PLANO) == VELHO and rc == 1 and rc2 == 3 and ana.head() == head and mesa.topo() == servidor
+             and "Volte ao seu branch" in saida and "salvar --da-pasta " + PLANO in saida, saida + outra)
+    ana.git("checkout", "-q", "main")
+    rc, saida = ana.amb("receber", "--desistir")
+    rc2, outra = ana.amb("receber")
+    conferir("de volta ao branch, desistir e receber refazem a junção, sem perder o plano",
+             rc == 0 and rc2 == 3 and "<<<<<<<" in (ana.ler(PLANO) or ""), saida + outra)
+    ana.git("checkout", "-q", "antigo")
+    rc, saida = ana.amb("salvar", "--da-pasta", PLANO)
+    conferir("e o --da-pasta fecha a junção com o que está na pasta",
+             rc == 0 and "junção terminada" in saida and salvo(ana, PLANO) == VELHO.strip(), saida)
+
+
 if __name__ == "__main__":
     sys.exit(D.provar("ambiente-some-da-pasta", (
         caso_volta, caso_outras_limpezas, caso_edicao, caso_bloqueado, caso_apagar, caso_renomeado, caso_juncao,
-        caso_enviar_esvaziado)))
+        caso_enviar_esvaziado, caso_branch_antigo, caso_mudou_de_nome, caso_receber_no_antigo, caso_falta_no_antigo,
+        caso_copia_no_codigo, caso_link, caso_grupo_que_entra, caso_juncao_e_codigo, caso_nomes_demais)))

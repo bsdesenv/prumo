@@ -233,7 +233,7 @@ justificativa: o gancho (T-3204) não divide arquivo com a primeira e corre ao l
 - executor: pleno
 - decidir: pergunta: conferir os caminhos bloqueados antes, pelo disco | tentar um a um e ler a recusa do git, para o `repor` não parar no primeiro
 
-### T-3201 — O que veio do git do código fica de fora [pendente]
+### T-3201 — O que veio do git do código fica de fora [concluida]
 - refs: AC-3206, AC-3207, AC-3208
 - depende: T-3200
 - escreve: ambiente.py, instalador/ambiente/contrato.py, instalador/ambiente/local.py, instalador/ambiente/pasta.py, instalador/ambiente/sobreposto.py, instalador/ambiente/troca.py, instalador/tela/escolhas.py, tests/ambiente-some-da-pasta.test.py
