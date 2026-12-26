@@ -390,3 +390,5 @@ Rebatidos: o `diff.orderFile` quebrado da própria pessoa, porque o git dela já
 Ao dono: quem ainda guarda os planos também no git do código pode ter de confirmar com `--da-pasta` mais de uma vez, até tirar a cópia de lá. Num dia comum medido pelo juiz, 1 confirmação em 8 salvamentos com a cópia e nenhuma sem ela. Na 1.9.0 não há confirmação, mas a ida a um branch antigo apaga o plano no servidor.
 
 Provas no 297d806: `sh testar.sh` inteiro verde num clone limpo, 170 harnesses; pela porta do `npx`, da 1.9.0 publicada para o pacote montado, 179 conferências e nenhuma falha, com o branch antigo, a pasta limpa pelo git, a worktree e o `instalar` na pasta esvaziada.
+
+Publicação, em 26/12/2026: `main` e tag `v1.9.1` no 7ae183e, com o CI verde nas três máquinas no `desenv` e na `main`. O pacote montado da `main` do GitHub passou nas mesmas 179 conferências pela porta do `npx`, e é, pelo shasum, o que o npm serve.
