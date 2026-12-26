@@ -47,7 +47,10 @@ ARQ_ESCAPES = "prumo/escapes"
 ARQ_REMOTO_CONFIRMADO = "prumo/remoto-confirmado"
 
 # Variáveis que o git do projeto pode deixar no ambiente (um hook as traz): saem do processo do git da varredura.
-VARIAVEIS_DO_PROJETO = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")
+VARIAVEIS_DO_PROJETO = (
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_DIR", "GIT_GRAFT_FILE", "GIT_IMPLICIT_WORK_TREE",
+    "GIT_INDEX_FILE", "GIT_NO_REPLACE_OBJECTS", "GIT_OBJECT_DIRECTORY", "GIT_PREFIX", "GIT_REPLACE_REF_BASE",
+    "GIT_SHALLOW_FILE", "GIT_WORK_TREE")
 
 Achado = collections.namedtuple("Achado", "commit arquivo linha tipo valor")
 

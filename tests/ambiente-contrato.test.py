@@ -76,6 +76,16 @@ def provas(tmp, home):
     conferir("o mapa de tarefas no ambiente é docs/plans/mapa-tarefas.tsv",
              C.MAPA_TAREFAS == "docs/plans/mapa-tarefas.tsv")
 
+    # As variáveis do git que saem do processo: a varredura roda sozinha no gancho e repete a lista do contrato
+    conferir("a lista de variáveis do git da varredura.py é a mesma do contrato",
+             V.VARIAVEIS_DO_PROJETO == contrato.VARIAVEIS_DO_PROJETO)
+    do_git = set(subprocess.run(["git", "rev-parse", "--local-env-vars"], capture_output=True, text=True,
+                                check=True).stdout.split())
+    faltam = sorted(do_git - {"GIT_CONFIG", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT"}
+                    - set(contrato.VARIAVEIS_DO_PROJETO))
+    conferir("nenhuma variável de `git rev-parse --local-env-vars` falta, fora as de configuração %s" % faltam,
+             do_git and not faltam)
+
     # O git do sobreposto: o comando monta --git-dir e --work-tree; o ambiente do filho sai limpo
     gitdir = os.path.join(tmp, "sob.git")
     os.environ["GIT_DIR"] = "/do/projeto/.git"

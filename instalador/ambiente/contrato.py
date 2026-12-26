@@ -2,8 +2,8 @@
 
 Só a biblioteca padrão, e nada aqui grava no projeto. O sobreposto mora fora da árvore, em
 $HOME/.prumo/ambientes/<nome>.git. git_sobreposto roda o git nele com --git-dir e --work-tree explícitos e sem
-GIT_DIR, GIT_WORK_TREE e GIT_INDEX_FILE no ambiente do processo filho, para não cruzar com o git do projeto
-quando o comando roda dentro de um hook.
+as VARIAVEIS_DO_PROJETO no ambiente do processo filho, para não cruzar com o git do projeto quando o comando roda
+dentro de um hook.
 
 Os scripts das frentes (pecas/scripts/frentes/) leem o ambiente sem passar por este módulo: a chave prumo.ambiente, os
 arquivos prumo/caminhos e prumo/juncao do git-dir, o HEAD e refs/remotes/ambiente/main. Quem mudar um deles muda os dois
@@ -15,8 +15,12 @@ import hashlib
 import os
 import subprocess
 
-# Variáveis que o git do projeto pode deixar no ambiente (um hook as traz): saem do processo do sobreposto.
-VARIAVEIS_DO_PROJETO = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")
+# Variáveis que o git do projeto pode deixar no ambiente (um hook as traz): saem do processo do sobreposto. São as de
+# `git rev-parse --local-env-vars`, menos as de configuração (GIT_CONFIG*), que a pessoa passa de propósito.
+VARIAVEIS_DO_PROJETO = (
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_DIR", "GIT_GRAFT_FILE", "GIT_IMPLICIT_WORK_TREE",
+    "GIT_INDEX_FILE", "GIT_NO_REPLACE_OBJECTS", "GIT_OBJECT_DIRECTORY", "GIT_PREFIX", "GIT_REPLACE_REF_BASE",
+    "GIT_SHALLOW_FILE", "GIT_WORK_TREE")
 
 
 class _Base:

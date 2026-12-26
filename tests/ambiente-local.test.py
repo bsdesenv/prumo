@@ -35,7 +35,7 @@ TMP = tempfile.mkdtemp(prefix="ambiente-local-")
 CASA = os.path.join(TMP, "casa")
 GLOBAL = os.path.join(TMP, "gitconfig-global")
 VARS = ("HOME", "GIT_CONFIG_GLOBAL", "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_AUTHOR_NAME",
-        "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL")
+        "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "GIT_OBJECT_DIRECTORY", "GIT_COMMON_DIR")
 IDENTIDADE = {"GIT_AUTHOR_NAME": "prova", "GIT_AUTHOR_EMAIL": "prova@exemplo.test",
               "GIT_COMMITTER_NAME": "prova", "GIT_COMMITTER_EMAIL": "prova@exemplo.test"}
 ARROBA = chr(64)
@@ -399,12 +399,32 @@ def caso_remoto_local():
                  "local" in json.loads(ler(os.path.join(p, S.ARQ_KIT)))["git"]["resumo"])
 
 
+def caso_objetos_ficam_no_ambiente():
+    """GIT_OBJECT_DIRECTORY e GIT_COMMON_DIR herdados não levam os objetos do salvar para fora do ambiente."""
+    p = projeto_novo("objetos", SO_PLANOS)
+    rodar(["iniciar"], p)
+    gitdir = S.ligado(p)
+    alheio = os.path.join(TMP, "alheio.git")
+    git("init", "-q", "--bare", alheio)
+    escrever(os.path.join(p, "spec", "estado.md"), "estado novo\n")
+    os.environ.update(GIT_OBJECT_DIRECTORY=os.path.join(alheio, "objects"), GIT_COMMON_DIR=alheio)
+    try:
+        rc, saida = rodar(["salvar"], p)
+    finally:
+        for k in ("GIT_OBJECT_DIRECTORY", "GIT_COMMON_DIR"):
+            del os.environ[k]
+    fsck = gsob(gitdir, p, "fsck", "--full")
+    conferir("com as variáveis de objetos no ambiente, o commit do salvar fica inteiro no sobreposto",
+             rc == 0 and fsck.returncode == 0 and commits(gitdir, p) == 2
+             and gsob(gitdir, p, "show", "HEAD:spec/estado.md").stdout == "estado novo\n")
+
+
 def main():
     antigo = {k: os.environ.get(k) for k in VARS}
     os.makedirs(CASA)
     escrever(GLOBAL, "")
     os.environ.update(IDENTIDADE, HOME=CASA, GIT_CONFIG_GLOBAL=GLOBAL)
-    for k in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"):
+    for k in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_COMMON_DIR"):
         os.environ.pop(k, None)
     try:
         caso_iniciar_sem_commit()
@@ -417,6 +437,7 @@ def main():
         caso_remoto_pty()
         caso_remoto_local()
         caso_usos()
+        caso_objetos_ficam_no_ambiente()
     finally:
         for k, v in antigo.items():
             if v is None:
