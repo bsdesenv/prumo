@@ -15,6 +15,9 @@
 #   por_salvar <caminho>...   o ambiente à parte tem mudança por salvar nesses caminhos, que o git do código
 #                          não vê. Arquivo que o ambiente nunca salvou não conta.
 #   do_ambiente <args>...  o git no repositório do ambiente à parte, na raiz do projeto.
+#   sem_git_do_projeto     tira do shell as variáveis que o git do código deixa num gancho.
+#   link_no_caminho <caminho> [<raiz>]   imprime o trecho do caminho (a partir da raiz, $RAIZ sem ela) que é link: o
+#                          arquivo ou uma pasta acima dele; 1 sem link. Por um link nada se apaga nem se grava.
 #   ref_servidor           o commit do main do servidor do ambiente como o computador o conhece (o `receber` o
 #                          atualiza, mesmo quando a pasta não pode receber); 1 sem ele.
 #   plano_servidor <caminho> [<commit>]   o plano como o servidor o tem; sem a ref, o da pasta. 1 sem o plano.
@@ -57,15 +60,32 @@ por_salvar() {
   ! do_ambiente diff --no-ext-diff --no-textconv --quiet HEAD -- "$@" 2> /dev/null
 }
 
+# A lista é a VARIAVEIS_DO_PROJETO, de instalador/ambiente/contrato.py: mudar lá muda aqui.
+sem_git_do_projeto() {
+  unset GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_COMMON_DIR GIT_DIR GIT_GRAFT_FILE GIT_IMPLICIT_WORK_TREE \
+    GIT_INDEX_FILE GIT_NO_REPLACE_OBJECTS GIT_OBJECT_DIRECTORY GIT_PREFIX GIT_REPLACE_REF_BASE GIT_SHALLOW_FILE \
+    GIT_WORK_TREE
+}
+
+# shellcheck disable=SC2154
+link_no_caminho() {
+  _c_p=$1
+  while [ "$_c_p" != . ] && [ "$_c_p" != / ]; do
+    if [ -L "${2:-$RAIZ}/$_c_p" ]; then
+      printf '%s\n' "$_c_p"
+      return 0
+    fi
+    _c_p=$(dirname -- "$_c_p")
+  done
+  return 1
+}
+
 # shellcheck disable=SC2154
 do_ambiente() {
   _c_gd=$(git -C "$RAIZ" config --local --get prumo.ambiente 2> /dev/null) || return 1
-  # num gancho, o git do código deixa as variáveis dele (VARIAVEIS_DO_PROJETO, em instalador/ambiente/contrato.py):
-  # saem só daqui, no subshell
+  # as variáveis do gancho saem só daqui, no subshell: quem chamou segue com elas
   (
-    unset GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_COMMON_DIR GIT_DIR GIT_GRAFT_FILE GIT_IMPLICIT_WORK_TREE \
-      GIT_INDEX_FILE GIT_NO_REPLACE_OBJECTS GIT_OBJECT_DIRECTORY GIT_PREFIX GIT_REPLACE_REF_BASE GIT_SHALLOW_FILE \
-      GIT_WORK_TREE
+    sem_git_do_projeto
     git -C "$RAIZ" --git-dir="$_c_gd" --work-tree="$RAIZ" -c core.fsmonitor=false -c core.quotePath=false "$@"
   )
 }

@@ -548,6 +548,12 @@ enviar_a_parte() {
   return 1
 }
 
+# O recado não se grava através de link, nem aqui nem no envio, que escreve na pasta.
+if link=$(link_no_caminho "$R_PLANO"); then
+  echo "comunicar: $link é um link, e o comunicar não grava através de link (nada foi gravado). Ponha no lugar dele o arquivo ou a pasta de verdade e rode de novo." >&2
+  exit 1
+fi
+
 MOTIVO=""
 DEPOIS="Vai no envio do fim da etapa, depois do git push do código:"
 if plano_a_parte "$R_PLANO" && [ -n "$(do_ambiente config --get remote.ambiente.url)" ] && enviar_a_parte; then

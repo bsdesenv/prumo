@@ -443,11 +443,50 @@ def pasta_salva_que_virou_link(cena):
     A.conferir("o prompt que o link alcança continua fora do projeto", os.path.isfile(os.path.join(fora, "prompt.md")))
 
 
+def gravar_por_link(cena):
+    """Com um link no arquivo, na pasta da frente ou na pasta do plano, o prompts diz qual é, não grava texto nenhum e
+    o de fora fica como estava. O recado também não se grava num plano que é link."""
+    ana, um = cena.ana, PROMPT % 1
+    fora = os.path.join(ana.base, "fora")
+
+    frente = os.path.dirname(PROMPT % 2)
+    for rel, destino, arquivo in ((PROMPT % 2, "arquivo.md", "arquivo.md"), (frente, "dois", "dois/prompt.md"),
+                                  (A.PASTA, "plano", "plano/frente-1/prompt.md")):
+        cena.restaurar()
+        A.gravar(fora, arquivo, "de fora\n")
+        alvo = os.path.join(ana.raiz, rel)
+        os.makedirs(os.path.dirname(alvo), exist_ok=True)
+        os.symlink(os.path.join(fora, destino), alvo)
+        c, o, e = ana.frentes("prompts", A.PLANO)
+        A.conferir("o prompts recusa o link, diz qual é e não grava: " + rel,
+                   c == 1 and "prompts: %s é um link" % rel in e and A.ler(os.path.join(fora, arquivo)) == "de fora\n"
+                   and (rel == A.PASTA or not os.path.exists(os.path.join(ana.raiz, um))), (c, o, e))
+
+    cena.restaurar()
+    A.exigir(ana.assumir(1), "a Ana assumir a frente 1")
+    plano = os.path.join(ana.raiz, A.PLANO)
+    de_fora = os.path.join(ana.base, "plano-de-fora.md")
+    shutil.move(plano, de_fora)
+    os.symlink(de_fora, plano)
+    antes = A.ler(de_fora)
+    c, o, e = ana.frentes("comunicar", "todas", "recado")
+    A.conferir("o comunicar não grava no plano que é link",
+               c == 1 and "comunicar: %s é um link" % A.PLANO in e and A.ler(de_fora) == antes, (c, o, e))
+
+
+def assumir_num_gancho(cena):
+    """O assumir com os objetos do git do código na variável, como num gancho: o ambiente segue o dele."""
+    beto = cena.beto
+    c, o, e = beto.assumir(2, env={"GIT_OBJECT_DIRECTORY": os.path.join(beto.raiz, ".git", "objects")})
+    A.conferir("o assumir com GIT_OBJECT_DIRECTORY grava o dono no servidor do ambiente",
+               c == 0 and "dev_2: Beto" in cena.plano_no_servidor(), (c, o, e))
+
+
 def historias(tmp):
     cena = A.Cena(tmp)
     cena.guardar()
     for historia in (dia_dos_dois, disputa, dia_inteiro, prompt_que_saiu, um_dev_so, link_e_escrito_a_mao,
-                     nota_sem_salvar, pasta_salva_que_virou_link):
+                     nota_sem_salvar, pasta_salva_que_virou_link, gravar_por_link, assumir_num_gancho):
         cena.restaurar()
         historia(cena)
 

@@ -513,6 +513,29 @@ saida=$(frentes "$R" prompts --conferir "$P")
 confere um-dev-fica-conferir 0 "$?"
 nao_contem um-dev-fica-conferir "órfão" "$saida"
 
+# ---- gravar-por-link: com um link no arquivo, na pasta da frente ou na pasta do plano, o prompts diz qual é, não grava
+# nenhum texto e o de fora fica como estava ----
+for caso in arquivo:frente-2/prompt.md readme:README.md pasta-da-frente:frente-2 pasta-do-plano:; do
+  nome=gravar-por-link-${caso%%:*}
+  R=$T/$nome
+  FORA=$T/$nome-fora
+  no=${caso#*:}
+  link=$PASTA${no:+/$no}
+  repo_com_plano "$R"
+  mkdir -p "$FORA" "$(dirname -- "$R/$link")"
+  case $no in
+    *.md) alvo=$FORA/arquivo.md && printf 'de fora\n' > "$alvo" ;;
+    *) alvo=$FORA/pasta && mkdir -p "$alvo" && printf 'de fora\n' > "$alvo/prompt.md" ;;
+  esac
+  ln -s "$alvo" "$R/$link"
+  antes=$(find "$FORA" -type f -exec cksum {} + | sort)
+  saida=$(frentes "$R" prompts "$P")
+  confere "$nome" 1 "$?"
+  confere "$nome" "prompts: $link é um link, e o prompts não grava através de link (nada foi gravado). Tire o link e rode de novo: $F prompts $P" "$saida"
+  confere "$nome" "$antes" "$(find "$FORA" -type f -exec cksum {} + | sort)"
+  [ -e "$R/$PASTA/frente-1/prompt.md" ] && falha "$nome" "gravou o prompt 1" || ok
+done
+
 # ---- prompt-por-id, prompt-por-tarefa ----
 R=$T/base
 confere prompt-por-id "$(cat "$R/$PASTA/frente-1/prompt.md")" "$(frentes "$R" prompt "$P.1")"

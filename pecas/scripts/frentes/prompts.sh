@@ -6,7 +6,8 @@
 #                                          <pasta do plano>/README.md (frentes/readme.sh), apaga o prompt
 #                                          órfão e imprime os caminhos dos prompts; com devs 1, apaga os
 #                                          prompts e o README gerado, "um dev só: sem prompt" e saída 0. Só
-#                                          apaga o que o git guarda igual e não é link (por_que_fica)
+#                                          apaga o que o git guarda igual e não é link (por_que_fica), e não
+#                                          grava nenhum texto se o caminho de um deles tiver link
 #   prompts --conferir <plano>             não grava: 0 quando os prompts e o README são iguais ao gerado,
 #                                          1 com uma linha por falha (prompt falta|velho|órfão, README
 #                                          falta|velho|órfão); o órfão que o prompts não apaga só ganha aviso
@@ -317,8 +318,8 @@ gerar_frente() {
 plano_ignorado() {
   plano_a_parte "$PLANO_REL" && return 1
   git -C "$RAIZ" check-ignore -q -- "$PLANO_REL" && return 0
-  git -C "$RAIZ" check-ignore -q -- "$PASTA_REL/README.md" && return 0
-  git -C "$RAIZ" check-ignore -q -- "$PASTA_REL/frente-1/prompt.md" && return 0
+  git -C "$RAIZ" check-ignore -q -- "$PASTA_REL/README.md" 2> /dev/null && return 0
+  git -C "$RAIZ" check-ignore -q -- "$PASTA_REL/frente-1/prompt.md" 2> /dev/null && return 0
   return 1
 }
 
@@ -348,14 +349,10 @@ listar_orfaos() {
 # por_que_fica <caminho a partir de $RAIZ>: o prompts só apaga o que o git que guarda o arquivo (o do projeto, ou o
 # ambiente) tem igual, e que não é link nem está numa pasta que é link. Imprime o motivo do que fica; nada, se sai.
 por_que_fica() {
-  pf=$1
-  while [ "$pf" != . ]; do
-    if [ -L "$RAIZ/$pf" ]; then
-      echo "é um link, ou está numa pasta que é link. Confira e apague à mão, se for o caso."
-      return 0
-    fi
-    pf=$(dirname -- "$pf")
-  done
+  if link_no_caminho "$1" > /dev/null; then
+    echo "é um link, ou está numa pasta que é link. Confira e apague à mão, se for o caso."
+    return 0
+  fi
   if plano_a_parte "$1"; then pgit=do_ambiente; else pgit=git; fi
   pg=$($pgit rev-parse -q --verify "HEAD:$1") && [ "$pg" = "$($pgit hash-object --path="$1" -- "$1")" ] ||
     echo "o git ainda não guarda o que está nele. Commite ou salve no ambiente e rode de novo, ou apague-o."
@@ -567,6 +564,19 @@ esac
 # gerar: tudo ou nada (se a orientação de uma frente falta, ou o README não sai, nada se grava)
 gerar_todos || exit 1
 gerar_readme || exit 1
+# Nada se grava através de link, e todos os caminhos são conferidos antes do primeiro: a divisão não fica pela metade.
+set -- "$PASTA_REL/README.md"
+i=1
+while [ "$i" -le "$DEVS" ]; do
+  set -- "$@" "$PASTA_REL/frente-$i/prompt.md"
+  i=$((i + 1))
+done
+for salvo; do
+  if link=$(link_no_caminho "$salvo"); then
+    echo "prompts: $link é um link, e o prompts não grava através de link (nada foi gravado). Tire o link e rode de novo: $FRENTES_REL prompts $PLANO" >&2
+    exit 1
+  fi
+done
 i=1
 while [ "$i" -le "$DEVS" ]; do
   salvo="$PASTA_REL/frente-$i/prompt.md"

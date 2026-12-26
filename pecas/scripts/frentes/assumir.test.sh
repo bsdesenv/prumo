@@ -540,6 +540,34 @@ confere branch-frente-ocupado 1 "$?"
 contem branch-frente-ocupado "ocupado2-outro" "$saida"
 sem_rastro branch-frente-ocupado "$C" "$O" "$antes" "$wts"
 
+# ---- plano-por-link: o plano commitado é um link para fora: o assumir não grava por ele ----
+caso porlink Ana ana@exemplo.test
+plano_md > "$T/plano-de-fora.md"
+vira_link() {
+  rm "$1/$PLANO"
+  ln -s "$T/plano-de-fora.md" "$1/$PLANO"
+}
+mudar_origin "$O" "o plano vira link" vira_link
+git -C "$C" pull -q
+antes=$(sha_de "$O")
+wts=$(wts_de "$C")
+saida=$(assumir "$C" "$P.1")
+confere plano-por-link 1 "$?"
+contem plano-por-link "assumir: $PLANO é um link, e o assumir não grava através de link" "$saida"
+confere plano-por-link "$(plano_md)" "$(cat "$T/plano-de-fora.md")"
+sem_rastro plano-por-link "$C" "$O" "$antes" "$wts"
+
+# ---- comunicar-por-link: o plano da pasta vira link para fora: o comunicar não grava por ele ----
+caso comlink Ana ana@exemplo.test
+assumir "$C" "$P.1" > /dev/null
+mv "$C/$PLANO" "$T/plano-do-recado.md"
+ln -s "$T/plano-do-recado.md" "$C/$PLANO"
+antes=$(cksum < "$T/plano-do-recado.md")
+saida=$(frentes "$C" comunicar todas "recado")
+confere comunicar-por-link 1 "$?"
+contem comunicar-por-link "comunicar: $PLANO é um link, e o comunicar não grava através de link" "$saida"
+confere comunicar-por-link "$antes" "$(cksum < "$T/plano-do-recado.md")"
+
 # ---- integracao-main: não envia, manda gravar o nome por PR ----
 caso main Ana ana@exemplo.test
 git -C "$O" branch main desenv

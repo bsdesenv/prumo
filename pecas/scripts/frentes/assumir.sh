@@ -48,8 +48,6 @@
 # (`pwd -P`: no macOS /var é /private/var), o caminho dos hooks resolvido a mão e o dono lido da ref
 # local já buscada. `PRUMO_AGORA` (ddmmaa-hhmm) troca o relógio do comunicado da troca, para o teste.
 set -u
-# Rodado de dentro de um hook, o git herdaria o repositório e o índice dele.
-unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR
 LC_ALL=C
 export LC_ALL
 GIT_TERMINAL_PROMPT=0
@@ -63,6 +61,8 @@ SCRIPTS=$(CDPATH= cd -- "$AQUI/.." && pwd -P)
 }
 # shellcheck source=comum.sh
 . "$AQUI/comum.sh"
+# Rodado de dentro de um hook, o git herdaria o repositório, o índice e os objetos dele.
+sem_git_do_projeto
 VALIDADOR="$SCRIPTS/verificar-plano.sh"
 CASCA="$SCRIPTS/frentes.sh"
 TMP=""
@@ -630,10 +630,10 @@ while :; do
   resolve_alvo
   APARTE=0
   ! plano_a_parte "$PLANO_REL" || APARTE=1
-  [ "$APARTE" -eq 0 ] || [ ! -L "$WT/$PLANO_REL" ] || {
-    echo "assumir: $PLANO_REL é um link, e o assumir não grava através de link (nada foi gravado)." >&2
+  if link=$(link_no_caminho "$PLANO_REL" "$WT"); then
+    echo "assumir: $link é um link, e o assumir não grava através de link (nada foi gravado)." >&2
     exit 1
-  }
+  fi
 
   # (3) Quem já é o dono e tem esta pasta registrada nesta frente só confere e recebe o prompt.
   sou_dono
