@@ -1,0 +1,7 @@
+#!/usr/bin/env sh
+# post-merge: o merge e o pull que tiram do projeto a cópia do código chamam o post-checkout da mesma pasta,
+# com ORIG_HEAD HEAD 1 (D7). Sai 0 sempre, também sem ORIG_HEAD e sem o vizinho.
+
+D=$(dirname "$0")
+[ -f "$D/post-checkout" ] && sh "$D/post-checkout" ORIG_HEAD HEAD 1
+exit 0

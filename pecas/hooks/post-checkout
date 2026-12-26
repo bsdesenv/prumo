@@ -1,0 +1,28 @@
+#!/usr/bin/env sh
+# post-checkout: quando o git tira do projeto um arquivo que o branch de agora não rastreia, o ambiente à
+# parte devolve o que ele ainda guarda, na hora, no mesmo comando (D7, AC-3200). Só o que o git tirou: o
+# checkout-index sem -f só cria o que falta, e nada é escrito por cima do que existe.
+#
+# Argumentos do git: $1 o commit de antes, $2 o de agora, $3 1 na troca de branch e 0 na de arquivo. O
+# post-merge chama este arquivo com ORIG_HEAD HEAD 1. Só com git e sh, sem rede e sem Python. Sai 0 sempre:
+# o código de saída daqui vira o do checkout, e um gancho não pode fazer o comando da pessoa falhar.
+# Vale só para o projeto cujo prumo.projeto é esta pasta: numa worktree, ou com outro projeto, não escreve
+# nem imprime.
+
+A=$(git config --local --get prumo.ambiente 2>/dev/null) || exit 0
+[ -n "$A" ] && [ -f "$A/HEAD" ] || exit 0
+[ "${3:-}" = 1 ] || exit 0
+TOPO=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+R=$(cd "$TOPO" 2>/dev/null && pwd -P) || exit 0
+P=$(git --git-dir="$A" config --local --get prumo.projeto 2>/dev/null) || exit 0
+[ -n "$P" ] && P=$(cd "$P" 2>/dev/null && pwd -P) || exit 0
+[ "$P" = "$R" ] || exit 0
+
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
+cd "$R" || exit 0
+ANTES=$(git --git-dir="$A" --work-tree="$R" ls-files -d 2>/dev/null | wc -l | tr -d ' ')
+git diff --name-only --no-renames --diff-filter=D -z "$1" "$2" 2>/dev/null | git --git-dir="$A" --work-tree="$R" checkout-index -q -z --stdin 2>/dev/null
+DEPOIS=$(git --git-dir="$A" --work-tree="$R" ls-files -d 2>/dev/null | wc -l | tr -d ' ')
+VOLTOU=$((ANTES - DEPOIS))
+[ "$VOLTOU" -gt 0 ] && echo "prumo: voltaram $VOLTOU arquivo(s) do ambiente à pasta, com o conteúdo salvo." >&2
+exit 0

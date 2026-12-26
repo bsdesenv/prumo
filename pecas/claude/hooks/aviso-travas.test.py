@@ -43,7 +43,7 @@ with tempfile.TemporaryDirectory() as tmp:
     shutil.copy2(os.path.join(ORIGEM, "aviso-travas.py"), hooks)
     shutil.copy2(os.path.join(ORIGEM, "safety-net.sh"), hooks)
     HOOK, SAFETY, CONF = (os.path.join(hooks, n) for n in ("aviso-travas.py", "safety-net.sh", "safety-net.conf"))
-    for h in ("pre-commit", "commit-msg", "post-commit", "post-rewrite"):
+    for h in ("pre-commit", "commit-msg", "post-commit", "post-rewrite", "post-checkout", "post-merge"):
         escrever(os.path.join(proj, "spec", "_fontes", "hooks", h), "#!/bin/sh\nexit 0\n", exe=True)
     subprocess.run(["git", "init", "-q", proj], check=True)
     escrever(os.path.join(bin_, "opencode"), "#!/bin/sh\necho 1.19.5\n", exe=True)
@@ -174,7 +174,7 @@ with tempfile.TemporaryDirectory() as tmp:
               "o kit. Para religar: git config core.hooksPath spec/_fontes/hooks")
     neutro = os.path.join(tmp, "neutro")
     subprocess.run(["git", "init", "-q", neutro], check=True)
-    for h in ("pre-commit", "commit-msg", "post-commit", "post-rewrite"):
+    for h in ("pre-commit", "commit-msg", "post-commit", "post-rewrite", "post-checkout", "post-merge"):
         escrever(os.path.join(neutro, "spec", "_fontes", "hooks", h), "#!/bin/sh\nexit 0\n", exe=True)
     KIT_JSON = os.path.join(neutro, "spec", "_fontes", "kit.json")
 
@@ -210,8 +210,16 @@ with tempfile.TemporaryDirectory() as tmp:
                                            "post-commit spec/_fontes/hooks/post-rewrite")
     for h in ("post-commit", "post-rewrite"):
         os.chmod(os.path.join(neutro, "spec", "_fontes", "hooks", h), 0o755)
+    for h in ("post-checkout", "post-merge"):
+        os.chmod(os.path.join(neutro, "spec", "_fontes", "hooks", h), 0o644)
+    conferir("post-checkout e post-merge sem permissao: avisa os dois, com o chmod dos dois",
+             aviso("Stop", onde=neutro) == "A trava de commit está desligada: o git ignora post-checkout, post-merge, "
+                                           "sem permissão de execução. Para ligar: chmod +x spec/_fontes/hooks/"
+                                           "post-checkout spec/_fontes/hooks/post-merge")
+    for h in ("post-checkout", "post-merge"):
+        os.chmod(os.path.join(neutro, "spec", "_fontes", "hooks", h), 0o755)
 
-    mensagens = [json.loads(s)["systemMessage"] for s in saidas if s]
+    mensagens =[json.loads(s)["systemMessage"] for s in saidas if s]
     conferir("nenhuma mensagem ao usuario fala em vermelho, amarelo, regrava ou TTL",
              bool(mensagens) and not any(p in m.lower() for m in mensagens
                                          for p in ("vermelho", "amarelo", "regrava", "ttl")))

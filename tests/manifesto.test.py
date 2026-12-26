@@ -89,6 +89,12 @@ conferir("passo 6: toda copia de hoje tem entrada em pecas ou instancias"
 faltam = [e["origem"] for e in entradas if not os.path.exists(os.path.join(AQUI, e["origem"]))]
 conferir("toda origem existe no kit" + (f" (faltam {faltam})" if faltam else ""), not faltam)
 
+# A devolucao do git (D7): o post-checkout e o post-merge entram como spec, executaveis, em spec/_fontes/hooks.
+DEVOLVEM = ("post-checkout", "post-merge")
+conferir("o post-checkout e o post-merge entram como spec e executaveis em spec/_fontes/hooks",
+         all(any(e["origem"] == f"pecas/hooks/{h}" and e["destino"] == f"spec/_fontes/hooks/{h}"
+                 and e["sinal"] == "spec" and e.get("executavel") is True for e in entradas) for h in DEVOLVEM))
+
 conferir("toda instancia tem sinal claude, opencode, spec ou runtime",
          all(i["sinal"] in ("claude", "opencode", "spec", "runtime") for i in instancias))
 

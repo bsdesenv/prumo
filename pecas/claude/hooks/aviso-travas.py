@@ -26,7 +26,8 @@ import subprocess
 import sys
 
 PASTA = os.path.join("spec", "_fontes", "hooks")
-GANCHOS = ("pre-commit", "commit-msg", "pre-push", "post-commit", "post-rewrite")  # os hooks do git que o kit distribui
+# os hooks do git que o kit distribui
+GANCHOS = ("pre-commit", "commit-msg", "pre-push", "post-commit", "post-rewrite", "post-checkout", "post-merge")
 SAFETY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "safety-net.sh")  # o da mesma pasta
 
 

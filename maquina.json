@@ -507,6 +507,20 @@
    "lacunas": []
   },
   {
+   "origem": "pecas/hooks/post-checkout",
+   "destino": "spec/_fontes/hooks/post-checkout",
+   "sinal": "spec",
+   "executavel": true,
+   "lacunas": []
+  },
+  {
+   "origem": "pecas/hooks/post-merge",
+   "destino": "spec/_fontes/hooks/post-merge",
+   "sinal": "spec",
+   "executavel": true,
+   "lacunas": []
+  },
+  {
    "origem": "pecas/claude/settings.json",
    "destino": ".claude/settings.json",
    "sinal": "runtime",

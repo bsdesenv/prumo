@@ -270,7 +270,7 @@ justificativa: o gancho (T-3204) não divide arquivo com a primeira e corre ao l
 - executor: mecanico
 - decidir: -
 
-### T-3204 — O gancho devolve na hora [em-andamento]
+### T-3204 — O gancho devolve na hora [concluida]
 - refs: AC-3200
 - depende: -
 - escreve: maquina.json, pecas/claude/hooks/aviso-travas.py, pecas/claude/hooks/aviso-travas.test.py, pecas/hooks/post-checkout, pecas/hooks/post-merge, tests/gancho-devolve.test.py, tests/manifesto.test.py
