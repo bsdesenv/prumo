@@ -15,7 +15,7 @@ Para continuar uma instalação que ficou no meio, o `instalar` deduz o que falt
 
 ```bash
 K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do [ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}
-if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.9.0 caminho 2>/dev/null) || K=; fi
+if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.9.1 caminho 2>/dev/null) || K=; fi
 [ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos (ou export PRUMO=<caminho do kit>), ou instale o Node para usar o npx"; exit 1; }
 python3 "$K/instalar.py" --projeto . --simular
 ```
@@ -40,7 +40,7 @@ Esta seção vale para retomar uma instalação que ficou no meio **neste roteir
 
 ```bash
 K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do [ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}
-if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.9.0 caminho 2>/dev/null) || K=; fi
+if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.9.1 caminho 2>/dev/null) || K=; fi
 [ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos (ou export PRUMO=<caminho do kit>), ou instale o Node para usar o npx"; exit 1; }
 if [ -d "$K/.git" ]; then
   if [ -z "$(git -C "$K" status --porcelain --untracked-files=no)" ]; then GIT_TERMINAL_PROMPT=0 git -C "$K" pull --ff-only --quiet || echo "kit: o pull não avançou; segue com o kit como está"; else echo "kit: há mudança local no kit; segue sem pull"; fi
@@ -194,7 +194,7 @@ Se não estiver coberta, perguntar ao usuário qual dos dois mecanismos da tabel
 
 ```bash
 K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do [ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}
-if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.9.0 caminho 2>/dev/null) || K=; fi
+if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.9.1 caminho 2>/dev/null) || K=; fi
 [ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos (ou export PRUMO=<caminho do kit>), ou instale o Node para usar o npx"; exit 1; }
 python3 "$K/instalar.py" --projeto . --etapa ignorar --ignorar maquina
 ```
@@ -289,7 +289,7 @@ Vai no `README.md` do item 7, quase literal. Serve para duas coisas: quem já co
 
 ```bash
 K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do [ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}
-if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.9.0 caminho 2>/dev/null) || K=; fi
+if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.9.1 caminho 2>/dev/null) || K=; fi
 [ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos (ou export PRUMO=<caminho do kit>), ou instale o Node para usar o npx"; exit 1; }
 
 MEM=~/.claude/projects/$(pwd | sed 's/[^A-Za-z0-9]/-/g')/memory
@@ -423,7 +423,7 @@ Se listar algo, **perguntar antes**: o `core.hooksPath` faz esses hooks pararem 
 
 ```bash
 K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do [ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}
-if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.9.0 caminho 2>/dev/null) || K=; fi
+if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.9.1 caminho 2>/dev/null) || K=; fi
 [ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos (ou export PRUMO=<caminho do kit>), ou instale o Node para usar o npx"; exit 1; }
 python3 "$K/instalar.py" --projeto . --etapa trava --trava sim
 ```
@@ -551,7 +551,7 @@ O `--simular` lista o que ainda falta. Quem decide é o dev, não o assistente. 
 
 ```bash
 K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do [ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}
-if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.9.0 caminho 2>/dev/null) || K=; fi
+if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.9.1 caminho 2>/dev/null) || K=; fi
 [ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos (ou export PRUMO=<caminho do kit>), ou instale o Node para usar o npx"; exit 1; }
 python3 "$K/instalar.py" --projeto . --simular
 ```
@@ -563,7 +563,7 @@ Depois, para cada item que ainda aparece, um de cada vez:
 3. Para gravar, use a chamada que o item pede nos Passos 2, 6 ou 7, com a resposta do dev.
 4. O que só o dev pode fazer, como criar o repositório privado ou confirmar o endereço, o assistente mostra como, na hora, e espera ele terminar.
 
-**O ambiente num repositório à parte, ainda sem servidor.** No `--simular`, ele aparece na linha "opcional", depois das pendências e fora da contagem. Ele está só neste computador. Pergunte ao dev: "Quer ligar este repositório a um servidor seu (GitHub, GitLab ou outro)?" e diga que serve para ter cópia e abrir o ambiente em outra máquina. Com o sim, pergunte qual servidor, se o dev não disse, e rode `npx @bsdesenv/prumo@1.9.0 ambiente enviar`: sem servidor, ele não envia nada e mostra os passos, que servem para qualquer servidor git e que você passa um por vez. Só quando a escolha for o GitHub e o `gh` já estiver logado nesta máquina, ofereça criar o repositório por ele, privado e vazio (`gh repo create <nome> --private`). O `ambiente remoto <URL>` quem roda é o dev, num terminal, porque pede o "sim" dele. Depois disso, o `ambiente enviar` você pode rodar. No primeiro envio que dá certo, o comando mostra uma mensagem pronta para a equipe: passe-a à pessoa, inteira, para ela mandar a quem trabalha no projeto.
+**O ambiente num repositório à parte, ainda sem servidor.** No `--simular`, ele aparece na linha "opcional", depois das pendências e fora da contagem. Ele está só neste computador. Pergunte ao dev: "Quer ligar este repositório a um servidor seu (GitHub, GitLab ou outro)?" e diga que serve para ter cópia e abrir o ambiente em outra máquina. Com o sim, pergunte qual servidor, se o dev não disse, e rode `npx @bsdesenv/prumo@1.9.1 ambiente enviar`: sem servidor, ele não envia nada e mostra os passos, que servem para qualquer servidor git e que você passa um por vez. Só quando a escolha for o GitHub e o `gh` já estiver logado nesta máquina, ofereça criar o repositório por ele, privado e vazio (`gh repo create <nome> --private`). O `ambiente remoto <URL>` quem roda é o dev, num terminal, porque pede o "sim" dele. Depois disso, o `ambiente enviar` você pode rodar. No primeiro envio que dá certo, o comando mostra uma mensagem pronta para a equipe: passe-a à pessoa, inteira, para ela mandar a quem trabalha no projeto.
 
 No OpenCode, ofereça também um modelo mais barato para as tarefas simples: o papel `leve`, com `--modelo opencode:leve=<id>` (o id tem de constar em `opencode models` desta máquina). Diga que, sem escolha, o OpenCode segue com o modelo que a pessoa já usa.
 

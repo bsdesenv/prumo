@@ -26,7 +26,7 @@ e confere cada entrega. Para Claude Code e OpenCode.
 </div>
 
 ```bash
-npx @bsdesenv/prumo@1.9.0 instalar
+npx @bsdesenv/prumo@1.9.1 instalar
 ```
 
 ---
@@ -89,7 +89,7 @@ O instalador confere o Node, o Python e o git antes de perguntar, e diz o que fa
 depois que você confirma:
 
 ```bash
-npx @bsdesenv/prumo@1.9.0 instalar
+npx @bsdesenv/prumo@1.9.1 instalar
 ```
 
 O instalador pergunta **Como você quer instalar?**. No **Recomendado**, não há mais o que escolher: a spec vai junto com o projeto e o resto do ambiente fica só nesta máquina. Quem chega a um projeto cuja equipe guardou o ambiente num repositório à parte escolhe **Usar o ambiente da equipe**.
@@ -148,7 +148,7 @@ O fim é o mesmo. A frase para o agente leva também a pasta do clone, que muda 
 | Não sabe onde fica algo | `/<nome-do-projeto>` é o mapa do projeto: onde fica cada coisa e como cada parte do código é escrita |
 | As regras parecem velhas | `/spec-analyze` compara a `spec/` com o código. Só relata, não muda nada |
 | A conta subiu | `/consumo` mede o gasto real, pelos registros que o agente já guarda na sua máquina, e sugere até cinco economias, para você aprovar |
-| Saiu versão nova | `npx @bsdesenv/prumo@1.9.0 atualizar --aplicar`; se o fim pedir, escreva ao agente `continue a atualização do prumo` |
+| Saiu versão nova | `npx @bsdesenv/prumo@1.9.1 atualizar --aplicar`; se o fim pedir, escreva ao agente `continue a atualização do prumo` |
 
 Os comandos com barra são do Claude Code. No OpenCode, peça pelo nome.
 
@@ -156,11 +156,11 @@ Os comandos com barra são do Claude Code. No OpenCode, peça pelo nome.
 
 | Comando | O que faz |
 |---|---|
-| `npx @bsdesenv/prumo@1.9.0 instalar` | Instala no projeto, com perguntas |
-| `npx @bsdesenv/prumo@1.9.0 atualizar` | Mostra o que ficou velho e o que você editou, sem mudar nada |
-| `npx @bsdesenv/prumo@1.9.0 atualizar --aplicar` | Traz o que é novo; o que você editou só é trocado se você aceitar |
-| `npx @bsdesenv/prumo@1.9.0 remover` | Tira o que é do prumo, com backup antes; só apaga se você disser sim |
-| `npx @bsdesenv/prumo@1.9.0 problemas` | Lista os problemas conhecidos e como resolver cada um |
+| `npx @bsdesenv/prumo@1.9.1 instalar` | Instala no projeto, com perguntas |
+| `npx @bsdesenv/prumo@1.9.1 atualizar` | Mostra o que ficou velho e o que você editou, sem mudar nada |
+| `npx @bsdesenv/prumo@1.9.1 atualizar --aplicar` | Traz o que é novo; o que você editou só é trocado se você aceitar |
+| `npx @bsdesenv/prumo@1.9.1 remover` | Tira o que é do prumo, com backup antes; só apaga se você disser sim |
+| `npx @bsdesenv/prumo@1.9.1 problemas` | Lista os problemas conhecidos e como resolver cada um |
 
 <details>
 <summary>Opções</summary>
@@ -229,9 +229,9 @@ Se você guardar o ambiente de IA (planos, regras e instruções do agente) num 
 <br>
 Sim. Com tudo junto com o projeto, o colega recebe o ambiente junto com o código. Ele também pode ficar num repositório só dele, como neste exemplo.
 
-A Ana começa o projeto e guarda o ambiente num repositório à parte. Ela cria um repositório privado e vazio no servidor (GitHub, GitLab ou outro) e, na pasta do projeto, roda `npx @bsdesenv/prumo@1.9.0 ambiente remoto <endereço>`, num terminal, que pede a confirmação dela, e depois `npx @bsdesenv/prumo@1.9.0 ambiente enviar`; só a partir daí algo sai da máquina. O primeiro envio mostra a mensagem pronta para mandar à equipe.
+A Ana começa o projeto e guarda o ambiente num repositório à parte. Ela cria um repositório privado e vazio no servidor (GitHub, GitLab ou outro) e, na pasta do projeto, roda `npx @bsdesenv/prumo@1.9.1 ambiente remoto <endereço>`, num terminal, que pede a confirmação dela, e depois `npx @bsdesenv/prumo@1.9.1 ambiente enviar`; só a partir daí algo sai da máquina. O primeiro envio mostra a mensagem pronta para mandar à equipe.
 
-O Beto, na pasta do projeto, roda `npx @bsdesenv/prumo@1.9.0 instalar`, escolhe "Usar o ambiente da equipe" e cola o endereço.
+O Beto, na pasta do projeto, roda `npx @bsdesenv/prumo@1.9.1 instalar`, escolhe "Usar o ambiente da equipe" e cola o endereço.
 
 Daí em diante os dois mudam o que precisarem: o assistente recebe no começo da conversa e envia ao fechar a tarefa, e o prumo junta o que os dois mudaram. Se os dois mudaram o mesmo trecho de um texto, o assistente mostra as duas versões e a pessoa escolhe. A [documentação técnica](docs/DOCUMENTACAO.md#o-repositório-à-parte-o-comando-prumo-ambiente) traz o resto.
 
@@ -304,7 +304,7 @@ quem está em qual. O detalhe está na
 <details>
 <summary>E se eu não gostar?</summary>
 <br>
-<code>npx @bsdesenv/prumo@1.9.0 remover</code> tira só o que é do prumo, com um backup antes. O que
+<code>npx @bsdesenv/prumo@1.9.1 remover</code> tira só o que é do prumo, com um backup antes. O que
 você editou fica no projeto e aparece listado no fim.
 </details>
 
