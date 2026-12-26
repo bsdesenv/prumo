@@ -37,7 +37,8 @@ def _conferir_links(gitdir, real, novos):
         else:
             ruins.append(c)
     if ruins:
-        raise S.ErroSobreposto("não salvei: " + ", ".join(ruins) + " é um link para o que o ambiente não guarda. "
+        raise S.ErroSobreposto("não salvei: " + ", ".join(map(A.legivel, ruins))
+                               + " é um link para o que o ambiente não guarda. "
                                "Troque o link pelo arquivo, ou aponte-o, com caminho relativo, para um arquivo do "
                                f"ambiente, e rode `{P.AMBIENTE} salvar` de novo.")
 
@@ -85,6 +86,6 @@ def por_no_indice(gitdir, real, da_pasta=()):
 
 def dizer_repositorios(dentro):
     for pasta in dentro:
-        nome = pasta.decode("utf-8", "replace")
+        nome = A.legivel(pasta)
         print(f"{nome} tem um git próprio e ficou de fora: o ambiente não guarda um repositório dentro do outro. Para "
               f"levar os arquivos, tire a pasta .git de dentro dela e rode `{P.AMBIENTE} salvar` de novo.")

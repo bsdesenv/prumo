@@ -9,6 +9,7 @@ import os
 import tempfile
 
 from instalador import problemas as P
+from instalador.ambiente import pasta as A
 from instalador.ambiente import sobreposto as S
 from instalador.ambiente import troca as T
 from instalador.ambiente import varredura as V
@@ -35,7 +36,7 @@ def _commit_so(gitdir, projeto, pasta, base, caminhos, mensagem, indice):
     partes = T._lista(gitdir, pasta, "diff", "--cached", "--raw", "-z", "--no-renames", base, **mais)
     links = [nome for meta, nome in zip(partes[::2], partes[1::2]) if meta.split()[1] == "120000"]
     if links:
-        raise T._Recusa("o --so não leva link: " + ", ".join(links) + ". Troque o link pelo arquivo")
+        raise T._Recusa("o --so não leva link: " + ", ".join(map(A.legivel, links)) + ". Troque o link pelo arquivo")
     if not partes:
         return base
     trailers = []
@@ -88,8 +89,8 @@ def _enviar_so(gitdir, projeto, pasta, caminhos, base, mensagem):
     caminhos = [c.rstrip("/") + "/" if os.path.isdir(os.path.join(pasta, c)) else c for c in caminhos]
     fora = V.caminhos_fora(gitdir, caminhos)
     if fora:
-        raise T._Recusa("o ambiente não guarda: " + ", ".join(fora) + " (fora da lista de caminhos, prumo/caminhos, ou "
-                        "é proibido)")
+        raise T._Recusa("o ambiente não guarda: " + ", ".join(map(A.legivel, fora))
+                        + " (fora da lista de caminhos, prumo/caminhos, ou é proibido)")
     if not os.path.isfile(mensagem):
         raise T._Recusa(f"não achei o arquivo da mensagem: {mensagem}")
     codigo, url, host = T._antes_de_enviar(gitdir, projeto)

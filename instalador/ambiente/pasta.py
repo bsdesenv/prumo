@@ -318,6 +318,11 @@ def legivel(caminho):
     return J._legivel(os.fsdecode(caminho))
 
 
+def aceito_legivel(impressao):
+    """A linha de um achado aceito para a tela: os campos, separados por tab, cada um legível."""
+    return "\t".join(legivel(campo) for campo in impressao.split("\t"))
+
+
 def listar(linhas):
     for linha in linhas[:MAX_LISTA]:
         print("  " + linha)
@@ -464,12 +469,13 @@ def a_apagar(gitdir, projeto, pedidos):
         sujos = sorted({c for c in dentro if c in pendentes} | set(novos))
         de_fora = sorted(deixados.intersection(dentro))
         if not dentro:
-            recusas.append(f"{pedido}: não está no ambiente")
+            recusas.append(f"{legivel(pedido)}: não está no ambiente")
         elif sujos:
-            recusas.append(f"{pedido}: tem mudança por salvar ({', '.join(legivel(c) for c in sujos[:MAX_LISTA])})")
+            recusas.append(f"{legivel(pedido)}: tem mudança por salvar "
+                           f"({', '.join(legivel(c) for c in sujos[:MAX_LISTA])})")
         elif de_fora:
-            recusas.append(f"{pedido}: a pasta tem uma versão que veio do git do código. Se é ela que vale, rode antes "
-                           f"`{para_a_pasta(de_fora)}`")
+            recusas.append(f"{legivel(pedido)}: a pasta tem uma versão que veio do git do código. Se é ela que vale, "
+                           f"rode antes `{para_a_pasta(de_fora)}`")
         else:
             alvos.update(dentro)
     return sorted(alvos), recusas
@@ -482,7 +488,7 @@ def da_pasta(gitdir, projeto, pedidos):
     for pedido in pedidos:
         dentro, novos = _abrangidos(visto, projeto, pedido)
         if not dentro and not novos:
-            recusas.append(f"{pedido}: não é arquivo do ambiente")
+            recusas.append(f"{legivel(pedido)}: não é arquivo do ambiente")
         alvos.update(dentro, novos)
     return alvos, recusas
 

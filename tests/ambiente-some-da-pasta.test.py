@@ -21,6 +21,7 @@ def _carregar(nome, arquivo):
 
 D = _carregar("bancada", "ambiente-dois-devs.test.py")
 Dev, Mesa, conferir, rodar, KIT = D.Dev, D.Mesa, D.conferir, D.rodar, D.KIT
+morrer = _carregar("juncao", "ambiente-juncao.test.py").morrer  # o ambiente.py morto no meio de uma escrita
 sys.path.insert(0, KIT)
 from instalador import destinos  # noqa: E402
 from instalador import problemas as P  # noqa: E402
@@ -28,6 +29,7 @@ from instalador.ambiente import pasta, sobreposto  # noqa: E402
 
 PLANO, PRODUTO, TEXTO = D.PLANO, D.PRODUTO, D.TEXTO
 OUTRO = "docs/plans/151226-y.md"
+OUTRO_SERVIDOR = "https://outro.exemplo.test/org/ambiente.git"
 REGRAS = "CLAUDE.md"
 KITJ = "spec/_fontes/kit.json"
 GANCHO = "spec/_fontes/hooks/pre-push"
@@ -1101,7 +1103,7 @@ def caso_worktree_os_outros(tmp):
     outra = worktree(mesa, "outra")
     ana.escrever(PRODUTO, "editado para o da pasta\n")
     for args in (("salvar", "--apagar", OUTRO), ("salvar", "--da-pasta", PRODUTO), ("receber",), ("enviar",),
-                 ("iniciar",)):
+                 ("iniciar",), ("remoto", OUTRO_SERVIDOR)):
         antes = foto_inteira(ana, mesa, ana.projeto, outra)
         rc, saida = amb_em(ana, outra, *args)
         conferir("na worktree, " + " ".join(args) + " recusa e nada muda",
@@ -1125,7 +1127,7 @@ def caso_copia_recusa(tmp):
     gitdir = ana.gitdir()
     copia = copia_do_projeto(mesa)
     ana.escrever(PRODUTO, "editado na pasta original\n")
-    for args in (("salvar",), ("receber",), ("enviar",)):
+    for args in (("salvar",), ("receber",), ("enviar",), ("remoto", OUTRO_SERVIDOR)):
         antes = foto_inteira(ana, mesa, ana.projeto, copia)
         rc, saida = amb_em(ana, copia, *args)
         conferir("na cópia com cp -R, " + args[0] + " recusa e nada muda",
@@ -1136,6 +1138,89 @@ def caso_copia_recusa(tmp):
     conferir("o iniciar da cópia sai 0 e cria o ambiente dela; a pasta original segue ligada e salvando",
              rc == 0 and ligacao_copia != gitdir and ana.gitdir() == gitdir and rc2 == 0
              and "commit feito" in outra and salvo(ana, PRODUTO) == "editado na pasta original", saida + outra)
+
+
+def caso_worktree_juncao_parada(tmp):
+    mesa = bancada(tmp, "worktree-parada")
+    ana = mesa.ana
+    beto_de(mesa).manda(PLANO, "do beto\n")
+    rc, saida = morrer(ana, 1, "receber")  # morre antes do primeiro arquivo: a junção fica por aplicar
+    assert rc == 9 and os.path.isfile(os.path.join(ana.gitdir(), "prumo", "juncao")), saida
+    outra = worktree(mesa, "outra")
+    de = os.path.join(mesa.raiz, "de")
+    escrever_em(de, OUTRO, "plano y novo\n")
+    escrever_em(mesa.raiz, "msg", "recado\n")
+
+    def intacto():
+        return (arvore(ana.projeto), arvore(outra), mesa.topo(), ana.head(),
+                ana.ler(os.path.join(ana.gitdir(), "prumo", "juncao")))
+
+    antes = intacto()
+    rc, saida = rodar([sys.executable, os.path.join(KIT, "ambiente.py"), "enviar", "--so", OUTRO, "--de", de,
+                       "--base", mesa.topo(), "--mensagem", os.path.join(mesa.raiz, "msg")], outra, ana.env)
+    conferir("com a junção parada no meio, o enviar --so de outra pasta não a retoma: recusa e diz a pasta",
+             rc == 1 and recusou(saida, ana) and intacto() == antes, saida)
+    rc, saida = ana.amb("receber")
+    conferir("e o receber da pasta dona termina o que parou", rc == 0 and ana.ler(PLANO) == "do beto\n", saida)
+
+
+def caso_worktree_sem_repositorio(tmp):
+    mesa = bancada(tmp, "worktree-sem-repo")
+    ana = mesa.ana
+    gitdir = ana.gitdir()
+    outra = os.path.join(mesa.raiz, "outra")
+    ana.git("worktree", "add", "-q", outra, "antigo")  # o branch que ainda tem o kit.json no código
+    os.rename(gitdir, gitdir + ".fora")
+    repositorios = sorted(os.listdir(os.path.dirname(gitdir)))
+    antes = (arvore(ana.projeto), arvore(outra), ana.git("config", "--local", "prumo.ambiente"))
+    rc, saida = amb_em(ana, outra, "iniciar")
+    conferir("com o repositório do ambiente sumido, o iniciar da worktree não cria outro: recusa e diz a pasta",
+             rc == 1 and recusou(saida, ana) and sorted(os.listdir(os.path.dirname(gitdir))) == repositorios
+             and (arvore(ana.projeto), arvore(outra), ana.git("config", "--local", "prumo.ambiente")) == antes, saida)
+    rc, saida = ana.amb("iniciar")
+    conferir("e o da pasta dona cria de novo, no mesmo lugar", rc == 0 and ana.gitdir() == gitdir
+             and os.path.isfile(os.path.join(gitdir, "HEAD")), saida)
+
+
+def caso_nome_com_escape(tmp):
+    """O nome com sequência de escape do terminal chega à tela escrito, e nunca cru."""
+    mesa = bancada(tmp, "escape")
+    ana = mesa.ana
+    beto = beto_de(mesa)
+    nome, limpo = "docs/plans/a\x1b[31m.md", "docs/plans/a\\x1b[31m.md"
+
+    def limpa(o_que, args, rc_esperado, *trechos):
+        rc, saida = ana.amb(*args)
+        conferir(o_que, rc == rc_esperado and "\x1b" not in saida and all(t in saida for t in trechos), repr(saida))
+
+    ana.escrever(nome, "um\n")
+    limpa("o estado escreve o nome por salvar", ("estado",), 0, limpo)
+    ana.escrever("docs/plans/d\x1b/x.md", "x\n")
+    ana.git("init", "-q", caminho(ana, "docs/plans/d\x1b"))
+    limpa("o salvar escreve o nome da pasta com git próprio", ("salvar",), 0, "docs/plans/d\\x1b")
+    limpa("o enviar escreve o nome do que vai", ("enviar",), 0, limpo)
+    limpa("o --apagar escreve o pedido que recusa", ("salvar", "--apagar", "x\x1b"), 1, "x\\x1b: não está no ambiente")
+
+    rc, saida = beto.amb("receber")
+    assert rc == 0, saida
+    beto.manda(nome, "do beto\n")
+    ana.escrever(nome, "da ana\n")
+    limpa("o receber escreve o nome que você mudou e não salvou", ("receber",), 3, "ainda não salvou", limpo)
+
+    os.symlink("/fora\x1b", caminho(ana, "docs/plans/l\x1b.md"))
+    limpa("a recusa de link escreve o nome", ("salvar",), 1, "docs/plans/l\\x1b.md é um link")
+    os.remove(caminho(ana, "docs/plans/l\x1b.md"))
+    ana.escrever("docs/plans/alvo\x1b.md", "alvo\n")
+    os.symlink("alvo\x1b.md", caminho(ana, "docs/plans/l\x1b.md"))
+    rc, saida = ana.amb("salvar")
+    assert rc == 0, saida
+    rc, saida = ana.amb("salvar", "--apagar", "docs/plans/alvo\x1b.md")  # o remove só o traria de volta
+    assert rc == 0, saida
+    limpa("o aviso de link quebrado escreve o link, o alvo e o comando de apagar", ("salvar",), 0,
+          "docs/plans/l\\x1b.md é um link para docs/plans/alvo\\x1b.md", "salvar --apagar 'docs/plans/l\\x1b.md'")
+
+    escrever_em(ana.gitdir(), "prumo/aceitos", "0" * 40 + "\t" + nome + "\t1\ttermo\n")
+    limpa("o estado escreve o nome dos envios aceitos", ("estado",), 0, "\t" + limpo + "\t1\ttermo")
 
 
 def caso_estado_fora_da_pasta(tmp):
@@ -1321,6 +1406,7 @@ if __name__ == "__main__":
         caso_juncao_some, caso_juncao_falta, caso_apagar_marcado, caso_enviar_esvaziado, caso_branch_antigo, caso_mudou_de_nome, caso_receber_no_antigo, caso_falta_no_antigo,
         caso_copia_no_codigo, caso_link, caso_grupo_que_entra, caso_juncao_e_codigo, caso_nomes_demais,
         caso_worktree_salvar, caso_worktree_os_outros, caso_worktree_desistir, caso_copia_recusa,
+        caso_worktree_juncao_parada, caso_worktree_sem_repositorio, caso_nome_com_escape,
         caso_estado_fora_da_pasta, caso_so_na_pasta, caso_mudou_de_lugar, caso_sai_primeiro,
         caso_receber_diz_apagado, caso_receita, caso_anotacao, caso_copia_regravada, caso_hora, caso_juncao_editada,
         caso_juncao_com_copia, caso_nunca_teve, caso_fim_de_linha)))

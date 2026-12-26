@@ -141,11 +141,11 @@ def _e_worktree_de(real, dona):
 
 def outra_pasta(gitdir, real):
     """A pasta a que o ambiente obedece, quando não é `real`; senão, None. Vale a pasta gravada no git-dir enquanto
-    ela existe. Se sumiu, vale a pasta principal do git do código: a worktree de um projeto que mudou de lugar
-    obedece à pasta nova. Só conta a pasta que ainda aponta para este git-dir."""
+    ela existe. Se sumiu, ou se o próprio git-dir sumiu, vale a pasta principal do git do código: a worktree de um
+    projeto que mudou de lugar obedece à pasta nova. Só conta a pasta que ainda aponta para este git-dir."""
     gravada = C.git_sobreposto(gitdir, real, "config", "--get", C.CHAVE_PROJETO).stdout.strip()
     dona = os.path.realpath(gravada) if gravada else ""
-    if not dona or dona == real:
+    if dona == real or (not dona and _tem_head(gitdir)):
         return None
     candidato = dona if os.path.isdir(dona) else _pasta_principal(real)
     if candidato and candidato != real and os.path.isdir(candidato) and ligado(candidato) == gitdir:
@@ -216,12 +216,17 @@ def dica_de_apagar(caminho, projeto, gitdir, chega=False):
     `chega`: ele vem do servidor, e ainda não está no índice, mas vai estar quando a pessoa ler."""
     if not chega and not no_indice(gitdir, projeto, caminho):
         return ""
-    return f" Para tirar do ambiente, rode `{P.AMBIENTE} salvar --apagar {shlex.quote(caminho)}`."
+    from instalador.ambiente import pasta  # aqui dentro: a pasta carrega este módulo
+
+    return f" Para tirar do ambiente, rode `{P.AMBIENTE} salvar --apagar {shlex.quote(pasta.legivel(caminho))}`."
 
 
 def aviso_de_link(caminho, destino, projeto, gitdir, chega=False):
-    return (f"{caminho} é um link para {destino}, que não existe mais. Aponte-o para o arquivo certo, ou apague-o, e "
-            f"rode `{P.AMBIENTE} salvar`.{dica_de_apagar(caminho, projeto, gitdir, chega)}")
+    from instalador.ambiente import pasta  # aqui dentro: a pasta carrega este módulo
+
+    return (f"{pasta.legivel(caminho)} é um link para {pasta.legivel(destino)}, que não existe mais. Aponte-o para o "
+            f"arquivo certo, ou apague-o, e rode `{P.AMBIENTE} salvar`."
+            f"{dica_de_apagar(caminho, projeto, gitdir, chega)}")
 
 
 def copiar_ganchos(gitdir):

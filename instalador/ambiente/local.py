@@ -206,9 +206,11 @@ def _apagar(real, gitdir, pedidos, esperou):
 
 
 def iniciar(projeto):
-    gitdir = _ligacao(projeto)
+    gitdir = S.ligado(projeto)
     if gitdir:  # antes dos destinos: o kit.json pode ser um dos que sumiram
+        # antes também de olhar se o repositório existe: da worktree, criar outro trocaria a ligação de todas as pastas
         S.recusar_outra_pasta(gitdir, projeto, so_worktree=True)
+    if gitdir and _tem_head(gitdir):
         with vez(gitdir, projeto):
             A.devolver(gitdir, projeto)
     destinos = _destinos(projeto)
@@ -326,7 +328,7 @@ def _estado_arquivos(real, gitdir, dona):
     n_novos = len(novos.intersection(sujos))
     print(f"Mudanças que ainda não foram salvas: {len(sujos)} "
           f"({n_novos} novo(s), {len(sujos) - n_novos} mudado(s) ou apagado(s)).")
-    A.listar([n.decode("utf-8", "replace") for n in sujos])
+    A.listar([A.legivel(n) for n in sujos])
     if visto.sumidos:
         frase = "" if dona else " O receber os traz de volta."
         print(f"Arquivos salvos que não estão na pasta: {len(visto.sumidos)}.{frase}")
@@ -443,7 +445,7 @@ def estado(projeto, por_terminar=None):
     print("Envios aceitos por você apesar do alerta:" if aceitos
           else "Envios aceitos por você apesar do alerta: nenhum")
     for impressao in aceitos:
-        print("  " + impressao)
+        print("  " + A.aceito_legivel(impressao))
     alertas += _alertas_do_ambiente(real, gitdir, dona)
     refeito = os.path.isfile(os.path.join(gitdir, S.ARQ_REFEITO))
     if refeito:
@@ -525,6 +527,7 @@ def remoto(projeto, url):
     if not gitdir:
         print(SEM_LIGACAO)
         return C.SAIDA_RECUSADO
+    S.recusar_outra_pasta(gitdir, real)
     url = (url or "").strip()
     host = V.host_da_url(url)
     if not _host_de_remoto(url, host):

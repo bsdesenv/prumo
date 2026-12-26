@@ -441,15 +441,21 @@ def _zero(sha):
     return not sha or set(sha) <= {"0"}
 
 
-def _linha(achado):
-    return f"{achado.commit[:12]} {achado.arquivo}:{achado.linha} {achado.tipo} {achado.valor}".rstrip()
+def _legivel(nome):
+    """O nome para imprimir, com o caractere de controle escapado. O gancho roda sozinho, sem o resto do pacote."""
+    return "".join(x if x.isprintable() else repr(x)[1:-1] for x in nome)
+
+
+def linha_do_achado(achado):
+    return f"{achado.commit[:12]} {_legivel(achado.arquivo)}:{achado.linha} {achado.tipo} {achado.valor}".rstrip()
 
 
 def pre_commit(gitdir, worktree, indice=None):
     """A conferência dos caminhos do índice (AC-2311). O índice é o que o git passou ao gancho, quando passou."""
     fora = caminhos_fora(gitdir, arquivos_do_indice(gitdir, worktree, indice))
     for caminho in fora:
-        print(f"recusado: {caminho} não pode entrar no repositório do ambiente (fora de prumo/caminhos, ou negado)")
+        print(f"recusado: {_legivel(caminho)} não pode entrar no repositório do ambiente (fora de prumo/caminhos, ou "
+              "negado)")
     return 1 if fora else 0
 
 
@@ -475,11 +481,11 @@ def pre_push(gitdir, url, linhas):
             continue
         base = None if _zero(sha_remoto) or not _existe(gitdir, sha_remoto) else sha_remoto
         for sha, caminho in caminhos_fora_da_faixa(gitdir, base, sha_local):
-            print(f"recusado: {caminho} no commit {sha[:12]} não pode sair do repositório do ambiente "
+            print(f"recusado: {_legivel(caminho)} no commit {sha[:12]} não pode sair do repositório do ambiente "
                   "(fora de prumo/caminhos, ou negado)")
             recusas += 1
         for achado in achados_da_faixa(gitdir, base, sha_local):
-            print("recusado: " + _linha(achado))
+            print("recusado: " + linha_do_achado(achado))
             recusas += 1
     if recusas:
         print(f"para resolver, tire o achado do arquivo, rode `{COMANDO} salvar` e envie de novo. Só se for alarme "

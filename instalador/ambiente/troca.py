@@ -171,18 +171,18 @@ def _barrado_por_sujo(gitdir, projeto, head, sha, difs, comando):
     if presos:
         print("não mexi em nada: chegaria um arquivo onde já há coisa sua, e o salvar não resolve:")
         for caminho in presos:
-            print("  " + caminho)
+            print("  " + A.legivel(caminho))
         print(f"Tire o que está ali (mova ou renomeie) e rode `{P.AMBIENTE} {comando}` de novo.")
     if faltam:
         print("não mexi em nada: chegaria mudança em arquivo salvo que não está na pasta:")
         for caminho in faltam:
-            print("  " + caminho)
+            print("  " + A.legivel(caminho))
         print(f"Rode `{P.AMBIENTE} salvar`, que o traz de volta, e depois `{P.AMBIENTE} {comando}`.")
     if not sujos:
         return bool(presos or faltam or do_codigo)
     print("não mexi em nada: chegaria mudança em arquivo que você mudou e ainda não salvou:")
     for caminho in sujos:
-        print("  " + caminho)
+        print("  " + A.legivel(caminho))
     if head:
         _lados(gitdir, projeto, head, sha)
     print(f"Rode `{P.AMBIENTE} salvar` e depois `{P.AMBIENTE} {comando}`.")
@@ -200,7 +200,7 @@ def _conferir_chegada(gitdir, projeto, head, sha):
         no_codigo = K.no_git_do_codigo(projeto, chegam)
         if no_codigo:
             raise _Recusa("o ambiente passou a guardar arquivo que nesta cópia ainda está no git do código, e não "
-                          "mexi em nada:\n" + "\n".join("  " + c for c in no_codigo)
+                          "mexi em nada:\n" + "\n".join("  " + A.legivel(c) for c in no_codigo)
                           + f"\nAtualize o código (`git pull`) e rode `{P.AMBIENTE} receber` de novo.")
     return nova, avisos
 
@@ -230,6 +230,11 @@ def _juntar(gitdir, projeto, head, sha, comando):
 
 
 def _falta_terminar(gitdir, projeto, comando):
+    dona = S.outra_pasta(gitdir, projeto)
+    if dona:  # só o enviar --so chega aqui de outra pasta, e dali não se retoma junção nem lista
+        if J.ler(gitdir):
+            raise _Recusa(S.uma_pasta_so(dona) + " Há uma junção com o servidor por terminar lá. Nada foi mudado.")
+        return False
     estado, parou = J.pendente(gitdir, projeto)
     K.completar_lista(gitdir, projeto, estado["junta"] if estado else "HEAD")
     if parou or not estado:
@@ -304,10 +309,6 @@ def _desistir(gitdir, projeto):
     return C.SAIDA_FEITO
 
 
-def _linha(achado):
-    return f"{achado.commit[:12]} {achado.arquivo}:{achado.linha} {achado.tipo} {achado.valor}".rstrip()
-
-
 def _anexar(caminho, linhas):
     if not linhas:
         return
@@ -327,7 +328,7 @@ def _aceitar(gitdir, achados):
     terminal (o enviar confere antes). Devolve True quando aceitou."""
     print("Achados que o envio aceita, se você confirmar:")
     for achado in achados:
-        print("  " + _linha(achado))
+        print("  " + V.linha_do_achado(achado))
     try:
         resposta = input("Aceitar estes achados? (s/N) ").strip().lower()
         if resposta not in ("s", "sim"):
@@ -390,13 +391,13 @@ def _aviso(gitdir, projeto, host, base, head, commits, so):
     ponte = _ponte(gitdir, projeto, head)
     print(f"Vai para {host}: {ui.plural(len(commits), 'commit')}, com {ui.plural(len(arquivos), 'arquivo')}")
     for caminho in arquivos[:LIMITE_LISTA]:
-        print("  " + caminho)
+        print("  " + A.legivel(caminho))
     if len(arquivos) > LIMITE_LISTA:
         print(f"  e mais {len(arquivos) - LIMITE_LISTA}")
     if aceitos:
         print("Achados que você já aceitou enviar:")
         for linha in aceitos:
-            print("  " + linha)
+            print("  " + A.aceito_legivel(linha))
     if ponte[C.TRAILER_ORIGEM]:
         print(f"Este é o ambiente do projeto que está em {ponte[C.TRAILER_ORIGEM]}")
     if so:
@@ -417,7 +418,7 @@ def _avisar_do_codigo(gitdir, projeto):
     achados = [c for c in todos if c in no_ambiente]
     if not achados:
         return
-    lista = G.resumir(todos, achados)
+    lista = [A.legivel(c) for c in G.resumir(todos, achados)]
     linhas = ["", "Antes de chamar a equipe: estes arquivos ainda estão no git do código, e o ambiente à parte "
               "também os guarda:", *("  " + c for c in lista), "Tire-os de lá (o arquivo fica no disco):",
               "  " + G.comando(lista), "Faça um commit e envie o código, antes de chamar a equipe.",
@@ -532,14 +533,14 @@ def _conferir_e_enviar(gitdir, projeto, host, base, head, aceitar=False, so=Fals
     commits = V.commits_da_faixa(gitdir, base, head)
     fora = V.caminhos_fora_da_faixa(gitdir, base, head)
     for commit, caminho in fora:
-        print(f"recusado: {caminho} no commit {commit[:12]} não pode sair do ambiente "
+        print(f"recusado: {A.legivel(caminho)} no commit {commit[:12]} não pode sair do ambiente "
               "(está fora da lista de caminhos, prumo/caminhos, ou é proibido)")
     if fora:
         return C.SAIDA_RECUSADO
     achados = V.achados_da_faixa(gitdir, base, head)
     if achados and not aceitar:
         for achado in achados:
-            print("recusado: " + _linha(achado))
+            print("recusado: " + V.linha_do_achado(achado))
         print(f"Para resolver, tire do arquivo, rode `{P.AMBIENTE} salvar` e depois `{P.AMBIENTE} enviar`. Só se for "
               f"alarme falso, rode `{P.AMBIENTE} enviar --aceitar` num terminal.")
         return C.SAIDA_RECUSADO
