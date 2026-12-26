@@ -1,6 +1,6 @@
 # O arquivo do ambiente à parte não some com o git comum
 
-> 25/12/2026 · kit `prumo` · arquivo vivo · status: proposto · devs: 1 ·
+> 25/12/2026 · kit `prumo` · arquivo vivo · status: aprovado · devs: 1 ·
 > Lema: o que sumiu da pasta volta; apagar é um pedido.
 > Linha de base: `sh testar.sh` verde no commit em que o plano for aprovado.
 
