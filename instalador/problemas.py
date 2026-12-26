@@ -175,6 +175,28 @@ CATALOGO = [
         ],
     },
     {
+        "id": "sumiu",
+        "etapas": ["instalar", "atualizar"],
+        "sintoma": "Os planos ou as regras sumiram da pasta, ou voltaram a uma versão antiga.",
+        "causa": "O git do código troca e apaga, sem perguntar, o arquivo que ele ignora, por exemplo ao ir a um branch antigo que ainda guarda a cópia. Até a 1.9.0, o salvar e o enviar levavam essa falta, ou o texto velho, ao servidor.",
+        "resolver": [
+            f"Na raiz do projeto, no seu branch, rode `{NPX} ambiente receber`: ele traz de volta o que está salvo e sumiu da pasta.",
+            "Se o arquivo não voltou, ele foi apagado no ambiente. Ache o commit que o apagou com o comando do log que tem `--diff-filter=D`.",
+            "Se o arquivo está na pasta com o texto antigo, rode o comando do log que tem `-p`, trocando `<arquivo>` pelo caminho dele. Ele mostra, do commit mais novo ao mais velho, o que mudou no arquivo. Ache o commit que pôs o texto antigo: nele, o texto certo está nas linhas com `-`.",
+            "Nos dois casos, traga a versão anterior ao commit que você achou com o comando do checkout, trocando `<commit>` por ele e `<arquivo>` pelo caminho do arquivo. O checkout troca o arquivo da pasta: o que não foi salvo nele se perde.",
+            f"Rode `{NPX} ambiente salvar` e depois `{NPX} ambiente enviar`.",
+            f"Rode `{NPX} ambiente salvar` antes de trocar de branch: a edição que não foi salva não volta, e o git do código a troca sem perguntar.",
+        ],
+        "comandos": [
+            f"{NPX} ambiente receber",
+            'git --git-dir="$(git config prumo.ambiente)" log --diff-filter=D --name-only -- <pasta>',
+            'git --git-dir="$(git config prumo.ambiente)" log -p -- <arquivo>',
+            'git --git-dir="$(git config prumo.ambiente)" checkout <commit>^ -- <arquivo>',
+            f"{NPX} ambiente salvar",
+            f"{NPX} ambiente enviar",
+        ],
+    },
+    {
         "id": "opencode-modelos",
         "etapas": ["instalar"],
         "sintoma": "O `--modelo opencode` foi recusado porque `opencode models` não listou nada.",

@@ -4,6 +4,24 @@ Uma seção por versão, e cada versão é uma tag. O `atualizar.py` grava a ver
 (`spec/_fontes/kit.json`) quando todas as cópias diretas ficam em dia, e o `aviso-kit.py` avisa o
 usuário, na abertura da sessão, quando sai tag mais nova.
 
+## Não lançado
+
+- **O arquivo salvo que sumiu da pasta volta.** O git do código, ao trocar de branch, fazer merge ou pull, apagava o arquivo do ambiente à parte que ele ignora, e o `salvar` e o `enviar` levavam a falta ao servidor. Agora o `salvar`, o `receber` e o `iniciar` devolvem o que está salvo antes de qualquer outra coisa, sem escrever por cima. Com a trava do git ligada, o `post-checkout` e o `post-merge` devolvem na hora. (plano 251226-o-ambiente-nao-some-da-pasta)
+
+- **Apagar arquivo do ambiente é um pedido.** `prumo ambiente salvar --apagar <arquivo ou pasta>` tira o arquivo da pasta e do ambiente num commit só. Ele recusa o que não está no ambiente, o que tem mudança por salvar, a junção que não terminou e o que o salvar deixou de fora. (plano 251226-o-ambiente-nao-some-da-pasta)
+
+- **A versão do git do código não entra sozinha no ambiente.** Um arquivo igual a uma versão que o código guarda, ou editado em cima de outra cópia do código, como a de um branch antigo, fica de fora do `salvar`, e a tela diz por quê. Quem ainda tem a cópia no git do código e edita o arquivo continua salvando. Quem sabe que a versão certa é a da pasta roda `prumo ambiente salvar --da-pasta <arquivo ou pasta>`. (plano 251226-o-ambiente-nao-some-da-pasta)
+
+- **O ambiente obedece a uma pasta só.** Numa worktree, ou numa cópia feita com `cp -R`, o `salvar`, o `receber`, o `enviar` e o `iniciar` da worktree recusam e dizem qual é a pasta dona. Para uma segunda cópia com ambiente, use `git clone` e `prumo ambiente clonar`. (plano 251226-o-ambiente-nao-some-da-pasta)
+
+- **O instalar e o atualizar devolvem antes de escrever.** Num projeto ligado a um ambiente à parte, os dois trazem de volta o que sumiu da pasta antes de qualquer pergunta. O `atualizar` sem `--aplicar` e o `instalar --simular` só dizem o que falta. (plano 251226-o-ambiente-nao-some-da-pasta)
+
+- **O que sai do servidor aparece primeiro.** O `enviar` abre com a lista do que vai apagar no servidor, e o `receber` diz o que o outro apagou. (plano 251226-o-ambiente-nao-some-da-pasta)
+
+- **Receita para quem já perdeu o plano.** `prumo problemas sumiu` mostra como trazer de volta o plano ou a regra que a versão antiga apagou, ou em que escreveu o texto velho por cima do novo, com o histórico do ambiente. (plano 251226-o-ambiente-nao-some-da-pasta)
+
+- **As peças das frentes pedem a 1.9.1.** Com o plano no ambiente à parte, o `frentes.sh` precisa do `salvar --apagar`, que existe a partir da 1.9.1. (plano 251226-o-ambiente-nao-some-da-pasta)
+
 ## v1.9.0 (25/12/2026)
 
 - **Duas pessoas dividem o mesmo plano com o ambiente num repositório à parte.** Antes, isso só dava com tudo junto do projeto. Agora os comandos das frentes (`frentes.sh prompts`, `assumir`, `frente`, `comunicar`, `comunicados`, `faixa` e `pode-sair`) funcionam também com o plano no repositório à parte, ligado a um servidor. O código vai pelo git do projeto; o plano e os recados vão pelo ambiente. (plano 241226-3-dois-devs-no-mesmo-plano)

@@ -18,6 +18,7 @@ npx @bsdesenv/prumo@1.9.0 problemas editada
 | instalar, atualizar | `kit-json-invalido` | O `spec/_fontes/kit.json` existe, mas não é um objeto JSON legível. |
 | instalar, atualizar | `kit-sujo` | O kit tem mudança não commitada em peça do manifesto, o arquivo do pacote difere do histórico, ou não deu para conferir o git do kit. |
 | instalar, atualizar, remover | `kit-incompleto` | Falta o `maquina.json` legível, o motor das etapas ou o histórico do pacote. |
+| instalar, atualizar | `sumiu` | Os planos ou as regras sumiram da pasta, ou voltaram a uma versão antiga. |
 | instalar | `opencode-modelos` | O `--modelo opencode` foi recusado porque `opencode models` não listou nada. |
 | instalar | `atualizar-falhou` | A instalação parou no motor de atualização, com o motivo ao lado do ✗. |
 | instalar, remover | `acao-falhou` | Uma ação falhou no meio da execução, com o motivo ao lado do ✗, e o comando parou. |
@@ -594,6 +595,32 @@ Falta o `maquina.json` legível, o motor das etapas ou o histórico do pacote.
 ```sh
 npx --yes @bsdesenv/prumo@1.9.0 instalar
 npx @bsdesenv/prumo@1.9.0 atualizar
+```
+
+### sumiu
+
+Os planos ou as regras sumiram da pasta, ou voltaram a uma versão antiga.
+
+**Causa:** O git do código troca e apaga, sem perguntar, o arquivo que ele ignora, por exemplo ao ir a um branch antigo que ainda guarda a cópia. Até a 1.9.0, o salvar e o enviar levavam essa falta, ou o texto velho, ao servidor.
+
+**Como resolver:**
+
+1. Na raiz do projeto, no seu branch, rode `npx @bsdesenv/prumo@1.9.0 ambiente receber`: ele traz de volta o que está salvo e sumiu da pasta.
+2. Se o arquivo não voltou, ele foi apagado no ambiente. Ache o commit que o apagou com o comando do log que tem `--diff-filter=D`.
+3. Se o arquivo está na pasta com o texto antigo, rode o comando do log que tem `-p`, trocando `<arquivo>` pelo caminho dele. Ele mostra, do commit mais novo ao mais velho, o que mudou no arquivo. Ache o commit que pôs o texto antigo: nele, o texto certo está nas linhas com `-`.
+4. Nos dois casos, traga a versão anterior ao commit que você achou com o comando do checkout, trocando `<commit>` por ele e `<arquivo>` pelo caminho do arquivo. O checkout troca o arquivo da pasta: o que não foi salvo nele se perde.
+5. Rode `npx @bsdesenv/prumo@1.9.0 ambiente salvar` e depois `npx @bsdesenv/prumo@1.9.0 ambiente enviar`.
+6. Rode `npx @bsdesenv/prumo@1.9.0 ambiente salvar` antes de trocar de branch: a edição que não foi salva não volta, e o git do código a troca sem perguntar.
+
+**Comandos:**
+
+```sh
+npx @bsdesenv/prumo@1.9.0 ambiente receber
+git --git-dir="$(git config prumo.ambiente)" log --diff-filter=D --name-only -- <pasta>
+git --git-dir="$(git config prumo.ambiente)" log -p -- <arquivo>
+git --git-dir="$(git config prumo.ambiente)" checkout <commit>^ -- <arquivo>
+npx @bsdesenv/prumo@1.9.0 ambiente salvar
+npx @bsdesenv/prumo@1.9.0 ambiente enviar
 ```
 
 ### acao-falhou

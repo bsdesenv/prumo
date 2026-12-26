@@ -301,6 +301,28 @@ conferir_frases("DOCUMENTACAO", doc, [
     ("o --sem-perguntas sem padrão", "`--sem-perguntas` não assume padrão"),
     ("a ajuda em português", "sai em português, com os exemplos primeiro"),
 ])
+conferir_frases("DOCUMENTACAO", doc, [
+    ("o salvar --apagar na tabela", "`prumo ambiente salvar --apagar <arquivo ou pasta>...`"),
+    ("o salvar --da-pasta na tabela", "`prumo ambiente salvar --da-pasta <arquivo ou pasta>...`"),
+    ("o enviar abre com o que sai do servidor", "`Sai do servidor: N arquivos`"),
+    ("o receber diz o que o outro apagou", "`Quem enviou apagou: N arquivos`"),
+    ("o estado lista o que falta na pasta", "Lista o que falta na pasta"),
+    ("os dois ganchos na lista dos hooks do git", "pre-push, post-checkout, post-merge e spec-acompanha"),
+    ("os dois ganchos na tabela de quando rodam", "com a trava do git ligada, `post-checkout` e `post-merge`"),
+    ("o arquivo que some da pasta volta", "**O arquivo que some da pasta volta.**"),
+    ("apagar é um pedido, com a recusa dita", "recusa o que não está no ambiente, o que tem mudança por salvar, o que tem junção por terminar"),
+    ("salvar antes de trocar de branch", "rode `prumo ambiente salvar` antes de trocar de branch"),
+    ("uma pasta só", "**O ambiente obedece a uma pasta só.**"),
+    ("a worktree recusa e diz a pasta", "O `salvar`, o `receber`, o `enviar` e o `iniciar` nele recusam e dizem qual é a pasta do ambiente"),
+    ("o git clean -x volta com o receber", "O que foi salvo volta com o `receber` ou o `salvar`"),
+    ("o git stash pop recusa o que existe", "o `git stash pop` recusa os que existem"),
+    ("o instalar e o atualizar devolvem", "**O instalar e o atualizar devolvem antes de escrever.**"),
+    ("o gancho do branch antigo", "quem devolve os arquivos é o `receber` ou o `salvar`"),
+])
+conferir_frases("SKILL", ler(SKILL), [
+    ("apagar é salvar --apagar, e não rm", "Apagar é `npx @bsdesenv/prumo ambiente salvar --apagar <arquivo>`, e não `rm`"),
+    ("o da-pasta só com a pessoa", "só entra com `npx @bsdesenv/prumo ambiente salvar --da-pasta <arquivo>`, e quem decide é a pessoa"),
+])
 
 print(f"doc-ambiente: {TOTAL - len(FALHAS)} passaram, {len(FALHAS)} falharam")
 sys.exit(1 if FALHAS else 0)

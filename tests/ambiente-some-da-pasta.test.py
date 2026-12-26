@@ -5,6 +5,7 @@ A bancada é a do ambiente-dois-devs: servidores bare locais, HOME e GIT_CONFIG_
 """
 import importlib.util
 import os
+import re
 import shutil
 import sys
 
@@ -872,6 +873,68 @@ def caso_receber_diz_apagado(tmp):
              and "  " + OUTRO in saida4.splitlines(), saida4)
 
 
+def seguir_receita(ana, qual, marca):
+    """Roda, na ordem, os comandos lidos do problemas.py. Há um log para cada dano: `qual` diz o deste, e `marca` é a
+    linha que mostra, na saída dele, o commit que estragou. Devolve (todos saíram 0, as saídas)."""
+    comandos = [P.comando(c) for c in P.por_id("sumiu")["comandos"]]
+    logs = [c for c in comandos if " log " in c]
+    dono, codigos, saidas = "", [], []
+    for cmd in comandos:
+        if cmd in logs and cmd != logs[qual]:
+            continue
+        cmd = cmd.replace("<pasta>", "docs/plans").replace("<arquivo>", PLANO)
+        if dono:
+            cmd = cmd.replace("<commit>", dono)
+        if "ambiente.py" in cmd:
+            rc, saida = ana.amb(*cmd.split(" ", 2)[2].split())
+        else:
+            rc, saida = rodar(["sh", "-c", cmd], ana.projeto, ana.env)
+        if " log " in cmd:
+            blocos = re.split(r"(?m)^commit ", saida)[1:]
+            dono = next((b[:40] for b in blocos if marca in b.splitlines()), "")
+            conferir("o log da receita acha o commit que estragou o plano", bool(dono), saida)
+        codigos.append(rc)
+        saidas.append(saida)
+    return all(rc == 0 for rc in codigos), "\n".join(saidas)
+
+
+def caso_receita(tmp):
+    """A receita do problemas.py, como está escrita, traz o plano de volta, nos dois danos da 1.9.0: o plano apagado e o
+    texto velho por cima do novo. Nos dois, o Beto commita e envia o dano com git cru, e a Ana recebe."""
+    mesa = bancada(tmp, "receita")
+    ana = mesa.ana
+    beto = beto_de(mesa)
+
+    def estragar(*caminhos):
+        beto.sob("-c", "core.hooksPath=/dev/null", "commit", "-qm", "o dano", *caminhos)
+        beto.sob("-c", "core.hooksPath=/dev/null", "push", "-q", "ambiente", "HEAD:main")
+        return ana.amb("receber")
+
+    beto.sob("rm", "-q", PLANO)
+    rc, saida = estragar()
+    conferir("o receber da Ana sai 0 e tira da pasta o plano que o Beto apagou",
+             rc == 0 and ana.ler(PLANO) is None, saida)
+    conferir("antes da receita, o plano saiu também do servidor", PLANO not in no_servidor(mesa))
+    rc, saida = ana.amb("receber")
+    conferir("o receber sozinho não o traz", rc == 0 and ana.ler(PLANO) is None, saida)
+    conferir("o texto do caso diz salvar antes de trocar de branch", any(
+        "ambiente salvar" in linha and "antes de trocar de branch" in linha for linha in P.por_id("sumiu")["resolver"]))
+
+    ok, saidas = seguir_receita(ana, 0, PLANO)
+    conferir("cada passo da receita sai 0", ok, saidas)
+    conferir("a receita do problemas.py, como está escrita, traz o plano de volta",
+             ana.ler(PLANO) == TEXTO and do_servidor(mesa, PLANO) == TEXTO.strip(), saidas)
+
+    beto.amb("receber")
+    beto.escrever(PLANO, VELHO)
+    rc, saida = estragar("--", PLANO)
+    conferir("antes da receita, o texto velho está na pasta e no servidor",
+             rc == 0 and ana.ler(PLANO) == VELHO and do_servidor(mesa, PLANO) == VELHO.strip(), saida)
+    ok, saidas = seguir_receita(ana, 1, "+" + VELHO.strip())
+    conferir("com o texto velho por cima, a receita sai 0 e o texto novo volta à pasta e ao servidor",
+             ok and ana.ler(PLANO) == TEXTO and do_servidor(mesa, PLANO) == TEXTO.strip(), saidas)
+
+
 if __name__ == "__main__":
     sys.exit(D.provar("ambiente-some-da-pasta", (
         caso_volta, caso_outras_limpezas, caso_edicao, caso_bloqueado, caso_apagar, caso_renomeado, caso_juncao,
@@ -879,4 +942,4 @@ if __name__ == "__main__":
         caso_copia_no_codigo, caso_link, caso_grupo_que_entra, caso_juncao_e_codigo, caso_nomes_demais,
         caso_worktree_salvar, caso_worktree_os_outros, caso_worktree_desistir, caso_copia_recusa,
         caso_estado_fora_da_pasta, caso_so_na_pasta, caso_mudou_de_lugar, caso_sai_primeiro,
-        caso_receber_diz_apagado)))
+        caso_receber_diz_apagado, caso_receita)))

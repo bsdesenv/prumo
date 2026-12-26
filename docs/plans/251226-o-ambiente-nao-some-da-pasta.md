@@ -294,7 +294,7 @@ justificativa: o gancho (T-3204) não divide arquivo com a primeira e corre ao l
 - executor: mecanico
 - decidir: -
 
-### T-3206 — A documentação, a skill e a receita [pendente]
+### T-3206 — A documentação, a skill e a receita [concluida]
 - refs: AC-3211
 - depende: T-3203, T-3204, T-3205
 - motivo_depende: a documentação descreve o instalar e o atualizar da T-3203 e os dois ganchos da T-3204
