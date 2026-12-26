@@ -104,7 +104,7 @@ def conferir_chegada(gitdir, projeto, antes, depois, tambem=()):
             return False
         if destino in todos or any(n.startswith(destino + "/") for n in todos):  # outro link, ou uma pasta
             return True
-        avisos.append(S.aviso_de_link(c, destino))
+        avisos.append(S.aviso_de_link(c, destino, projeto, gitdir, chega=True))
         return False
 
     ruins = {c for modo, sha, c in chegam if ruim(modo, sha, c) or _passa_por_link(projeto, c)

@@ -14,6 +14,19 @@ import apoio as A  # noqa: E402
 
 PROMPT = A.PASTA + "/frente-%d/prompt.md"
 CRIAR, RELATORIO = "src/pedidos/criar.ts", "src/relatorio/relatorio.ts"
+TERCEIRA = """
+### T-004 — Extrato [pendente]
+- refs: AC-003
+- depende: T-001
+- escreve: src/relatorio/extrato.ts
+- possui: -
+- le: ContratoPedido
+- contexto: -
+- prova: o extrato lista o pedido
+- verifica: npm test -- t-004
+- executor: mecanico
+- frente: 3
+"""
 
 
 def devs(texto):
@@ -81,7 +94,7 @@ def dia_dos_dois(cena):
     falsa = os.path.join(beto.raiz, "kit-prova")
     comum = os.path.join(beto.raiz, "spec/_fontes/frentes/comum.sh")
     os.makedirs(falsa)
-    for versao, esperada in ((None, "1.9.0"), ("v9.8.7", "9.8.7"), ("v9.8.7-3-gabc", "9.8.7"), ("v1.8.1", "1.9.0"),
+    for versao, esperada in ((None, "1.9.1"), ("v9.8.7", "9.8.7"), ("v9.8.7-3-gabc", "9.8.7"), ("v1.8.1", "1.9.1"),
                              ("v1.10.0", "1.10.0")):
         if versao:
             A.gravar(falsa, "spec/_fontes/kit.json", '{\n  "versao": "%s"\n}\n' % versao)
@@ -272,10 +285,86 @@ def dia_inteiro(cena):
                refs == ["refs/heads/desenv"] and not achados, (refs, achados[:5]))
 
 
+def tres_frentes(quem):
+    """O plano daqui ganha uma terceira frente, e os três prompts são gerados. Devolve o texto de duas frentes."""
+    duas = quem.ler()
+    tres = duas.replace("devs: 2", "devs: 3").replace("- frente: 2\n```", "- frente: 2\n" + TERCEIRA + "```")
+    orientacao = "### Frente 3\nobjetivo: a frente 3.\nda fundação: o contrato do pedido.\ncuidado: -\n\n"
+    A.gravar(quem.raiz, A.PLANO, tres.replace("## Comunicados", orientacao + "## Comunicados"))
+    A.exigir(quem.frentes("prompts", A.PLANO), "prompts de três frentes")
+    return duas
+
+
+def prompt_que_saiu(cena):
+    """O plano perde a frente 3: o prompt dela sai da pasta e do ambiente, e o salvar não o traz de volta. O que o
+    ambiente não tem sai só da pasta, o editado fica no histórico, e a falha do ambiente não apaga por fora."""
+    ana = cena.ana
+    orfao = PROMPT % 3
+    disco, restam = os.path.join(ana.raiz, orfao), "".join(PROMPT % f + "\n" for f in (1, 2))
+    npx = os.path.join(ana.base, "bin", "npx")
+    bom = A.ler(npx)
+
+    def no_ambiente():
+        return ana.sobreposto("ls-tree", "-r", "--name-only", "HEAD").splitlines()
+
+    def perder_a_terceira():
+        duas = tres_frentes(ana)
+        A.exigir(ana.amb("salvar"), "salvar as três frentes")
+        A.conferir("o prompt da terceira frente está no ambiente", orfao in no_ambiente(), no_ambiente())
+        A.gravar(ana.raiz, A.PLANO, duas)
+
+    def sem_ambiente():
+        A.gravar(ana.base, "bin/npx", "#!/bin/sh\necho 'sem rede' >&2\nexit 1\n")
+        c, o, e = ana.frentes("prompts", A.PLANO)
+        A.gravar(ana.base, "bin/npx", bom)
+        return c, o, e
+
+    duas = tres_frentes(ana)
+    A.gravar(ana.raiz, A.PLANO, duas)
+    antes = ana.chamadas()
+    c, o, e = ana.frentes("prompts", A.PLANO)
+    A.conferir("o órfão que o ambiente não tem sai da pasta sem chamar o ambiente",
+               c == 0 and o == restam and not os.path.exists(disco) and ana.chamadas() == antes, (c, o, e))
+
+    perder_a_terceira()
+    c, o, e = sem_ambiente()
+    A.conferir("com o ambiente falhando, o prompts sai 1, diz o que não saiu e não apaga por fora",
+               c == 1 and o == restam and "o prompt órfão %s não saiu do ambiente: sem rede" % orfao in e
+               and os.path.isfile(disco), (c, o, e))
+    c, o, e = ana.frentes("prompts", A.PLANO)
+    rc, saida = ana.amb("salvar")
+    A.conferir("o prompt da frente que saiu continua fora depois do salvar",
+               c == 0 and o == restam and rc == 0 and not os.path.exists(disco) and orfao not in no_ambiente()
+               and ana.frentes("prompts", "--conferir", A.PLANO)[0] == 0, o + e + saida)
+
+    perder_a_terceira()
+    A.gravar(ana.raiz, orfao, "anotação da Ana\n", "a")
+    c, o, e = sem_ambiente()
+    A.conferir("sem conseguir salvar a edição, o órfão fica como está",
+               c == 1 and o == restam and "não salvei o ambiente, e o prompt órfão %s não saiu: sem rede" % orfao in e
+               and "anotação da Ana" in ana.ler(orfao), (c, o, e))
+    c, o, e = ana.frentes("prompts", A.PLANO)
+    A.conferir("o órfão editado sai, e a edição fica no histórico do ambiente",
+               c == 0 and o == restam and not os.path.exists(disco) and orfao not in no_ambiente()
+               and "+anotação da Ana" in ana.sobreposto("log", "-p", "--", orfao), (c, o, e))
+
+    print("== mutação: o órfão sai só da pasta ==")
+    perder_a_terceira()
+    peca = "spec/_fontes/frentes/prompts.sh"
+    certa, mutada = ana.ler(peca), 'if false && do_ambiente'
+    A.gravar(ana.raiz, peca, certa.replace('if plano_a_parte "$PLANO_REL" && do_ambiente', mutada))
+    c, o, e = ana.frentes("prompts", A.PLANO)
+    fora = not os.path.exists(disco)
+    rc, saida = ana.amb("salvar")
+    A.conferir("com o rm no lugar do salvar --apagar, o salvar traz o órfão de volta e o --conferir reprova",
+               mutada in ana.ler(peca) and c == 0 and fora and rc == 0 and os.path.isfile(disco)
+               and ana.frentes("prompts", "--conferir", A.PLANO)[0] == 1, o + e + saida)
+
+
 def historias(tmp):
     cena = A.Cena(tmp)
     cena.guardar()
-    for historia in (dia_dos_dois, disputa, dia_inteiro):
+    for historia in (dia_dos_dois, disputa, dia_inteiro, prompt_que_saiu):
         cena.restaurar()
         historia(cena)
 

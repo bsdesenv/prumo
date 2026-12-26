@@ -27,6 +27,7 @@ import os
 import re
 
 from instalador import modelos as modelos_mod
+from instalador.ambiente import sobreposto as sobreposto_mod
 from instalador import problemas as problemas_mod
 from instalador.passos_ambiente import ha_aparte
 from instalador.respostas import descricao_do_extra, ler_kit_json, OPC
@@ -210,6 +211,12 @@ def deduzir(ctx, acoes):
             and not glob.glob(os.path.join(proj, ".claude", "skills", "*-qa", "SKILL.md")):
         add("agente", ".claude/skills/", "navegador ligado: escreva a skill de QA .claude/skills/<projeto>-qa/SKILL.md")
 
+    def dica(item):
+        """A frase que manda apagar o arquivo do ambiente, quando ele está no índice dele; '' fora disso."""
+        gitdir = sobreposto_mod.ligado(proj)
+        d = sobreposto_mod.dica_de_apagar(item["destino"], proj, gitdir) if gitdir else ""
+        return "." + d if d else ""
+
     # sobra: o que a resposta desligou e ainda está no projeto
     for item in list(man.get("pecas", [])) + list(man.get("instancias", [])):
         caminho = _caminho(item, ctx)
@@ -219,11 +226,11 @@ def deduzir(ctx, acoes):
         req = item.get("requer") or []
         if req and all(valor.get(OPC + k) is False for k in req):
             add("sobra", caminho, f"{item['destino']} é dos módulos {', '.join(req)}, desligados: "
-                              f"apague o arquivo ou religue um deles")
+                              f"apague o arquivo ou religue um deles" + dica(item))
         elif chave and valor.get(OPC + chave) is False:
             add("sobra", caminho, f"{item['destino']} é do opcional {chave}, desligado: apague o arquivo "
-                              f"ou religue com {SOBRA_FLAG.format(c=chave)}")
+                              f"ou religue com {SOBRA_FLAG.format(c=chave)}" + dica(item))
         elif rts is not None and item.get("sinal") in RUNTIMES and item["sinal"] not in runtimes:
             add("sobra", caminho, f"{item['destino']} é do runtime {item['sinal']}, fora de --runtimes: "
-                              f"apague o arquivo ou inclua {item['sinal']} em --runtimes")
+                              f"apague o arquivo ou inclua {item['sinal']} em --runtimes" + dica(item))
     return out

@@ -282,7 +282,7 @@ justificativa: o gancho (T-3204) não divide arquivo com a primeira e corre ao l
 - executor: mecanico
 - decidir: -
 
-### T-3205 — O que sai do servidor aparece primeiro, e o prumo apaga pelo caminho certo [pendente]
+### T-3205 — O que sai do servidor aparece primeiro, e o prumo apaga pelo caminho certo [concluida]
 - refs: AC-3210, AC-3213
 - depende: T-3202
 - escreve: instalador/ambiente/sobreposto.py, instalador/ambiente/troca.py, instalador/pendencias.py, pecas/scripts/frentes/comum.sh, pecas/scripts/frentes/prompts.sh, tests/ambiente-some-da-pasta.test.py, tests/frentes-aparte-ataques.test.py, tests/frentes-aparte.test.py
@@ -325,6 +325,8 @@ A 1.9.0 lê o mesmo ambiente: nenhum formato muda. Voltar a versão traz de volt
 
 - Sobra da trava, sem correção: `git merge --squash`, `git merge --no-commit` e o conflito fechado com `git commit` não rodam o `post-merge`, e o arquivo não volta na hora; a D1 cobre no `salvar` ou no `receber` seguinte.
 - Sobra da trava, sem correção: se o main troca a pasta do ambiente por um submódulo ainda não clonado, o gancho enche essa pasta, e o `git submodule update --init` sai 1.
+- Sobra da T-3205, sem correção e anterior a ela: o plano que cai de 2 frentes para 1 passa a ser de um dev só, e o `frentes.sh prompts` termina antes de procurar o prompt que sobrou. O `prompts --conferir` passa, e o prompt antigo fica na pasta e no ambiente até um `salvar --apagar`.
+- Sobra da T-3205, sem correção: quando o `enviar` precisa juntar antes, a linha "Juntei o que o servidor tinha" vem antes da lista do que sai do servidor. A lista continua antes do que vai e do envio.
 
 ## Conferência
 

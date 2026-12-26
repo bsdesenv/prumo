@@ -274,6 +274,28 @@ def listar(linhas):
         print(f"  mais {len(linhas) - MAX_LISTA}")
 
 
+def apagados(gitdir, projeto, antes, depois, titulo, presentes=None):
+    """As linhas que dizem o que `depois` apagou em relação a `antes`, inteiro: a pasta no lugar dos arquivos quando
+    sai toda. Com `presentes` (um commit), só o que ele ainda tinha. Sem `antes`, ou sem apagado, nenhuma linha."""
+    if not antes:
+        return []
+
+    def nomes_de(*args):
+        return [os.fsdecode(c) for c in _listar(gitdir, projeto, "não deu para ler o que foi apagado", *args)]
+
+    def arvore(sha):
+        return nomes_de("ls-tree", "-r", "--name-only", "-z", sha)
+
+    achados = nomes_de("diff", "--name-only", "--no-renames", "--diff-filter=D", "-z", antes, depois)
+    if presentes:
+        aqui = set(arvore(presentes))
+        achados = [c for c in achados if c in aqui]
+    if not achados:
+        return []
+    resumo = G.resumir(arvore(antes) + arvore(depois), achados)
+    return [f"{titulo}: {ui.plural(len(achados), 'arquivo')}", *("  " + legivel(c) for c in resumo)]
+
+
 def repor(gitdir, projeto):
     """Devolve à pasta os sumidos, do índice, sem -f: nada é escrito por cima. Devolve (os que voltaram, os que não
     deu). O que passa por um link nem é pedido ao git. Um caminho bloqueado para o git no meio da lista, então o que

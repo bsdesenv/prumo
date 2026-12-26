@@ -94,12 +94,15 @@ def caso_link_com_alvo_que_saiu(tmp):
     rc, saida = beto.amb("receber")
     conferir("o link cujo alvo o outro renomeou é recebido, com o aviso",
              rc == 0 and os.path.islink(os.path.join(beto.projeto, "spec", "l.md")) and aviso in saida, saida)
+    tirar = "salvar --apagar spec/l.md`."  # o link está no ambiente de quem lê o aviso: o comando vem junto
+    conferir("o link que chega traz o comando de tirar do ambiente", tirar in saida, saida)
     beto.escrever(ESTADO, "segue\n")
     rc, saida = beto.amb("salvar")
-    conferir("e o salvar segue, repetindo o aviso", rc == 0 and aviso in saida and "commit feito" in saida, saida)
+    conferir("e o salvar segue, repetindo o aviso",
+             rc == 0 and aviso in saida and tirar in saida and "commit feito" in saida, saida)
     caio = Dev(mesa, "caio")
     rc, saida = caio.amb("clonar", mesa.srv)
-    conferir("e o clonar também", rc == 0 and aviso.split(". ")[0] in saida, saida)
+    conferir("e o clonar também", rc == 0 and aviso.split(". ")[0] in saida and tirar in saida, saida)
 
     os.remove(os.path.join(ana.projeto, "spec", "l.md"))
     os.symlink("estado.md", os.path.join(ana.projeto, "spec", "l.md"))

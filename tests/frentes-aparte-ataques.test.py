@@ -442,9 +442,9 @@ def autor_e_versao(cena):
     A.gravar(beto.raiz, "spec/_fontes/kit.json", re.sub(r'"versao": "[^"]*"', '"versao": "v1.8.1"', A.ler(kit)))
     A.conferir("r: o kit.json diz v1.8.1", '"versao": "v1.8.1"' in A.ler(kit))
     c, o, e = beto.assumir(2)
-    A.conferir("r: assume (saída %s), pedindo a 1.9.0" % c,
+    A.conferir("r: assume (saída %s), pedindo a 1.9.1" % c,
                c == 0 and "dev_2: Beto" in cena.plano_no_servidor()
-               and any("prumo@1.9.0 ambiente enviar --so" in x for x in beto.chamadas()), o + e)
+               and any("prumo@1.9.1 ambiente enviar --so" in x for x in beto.chamadas()), o + e)
 
 
 def segunda_frente(cena):

@@ -215,11 +215,13 @@ def _juntar(gitdir, projeto, head, sha, comando):
     difs = J.diferencas(gitdir, projeto, head, junta)
     if _barrado_por_sujo(gitdir, projeto, head, sha, difs, comando):
         return C.SAIDA_OUTRO_ANDOU
+    base = _g(gitdir, projeto, "merge-base", head, sha).stdout.strip() or None
+    saiu = A.apagados(gitdir, projeto, base, sha, "Quem enviou apagou", presentes=head)  # lido antes de mexer na pasta
     espera = J.comecar(gitdir, projeto, head, sha, junta, marcados, inteiros, avisos)
     K.aplicar_lista(gitdir, projeto, nova)
     print(f"Juntei o que o servidor tinha ({ui.plural(commits, 'commit')}, {ui.plural(len({d[-1] for d in difs} | set(inteiros)), 'arquivo')}) "
           "com o que você mudou.")
-    for aviso in avisos:
+    for aviso in saiu + avisos:
         print(aviso)
     if espera:
         J.explicar(gitdir, J.ler(gitdir))
@@ -279,9 +281,10 @@ def _trazer(gitdir, projeto, head, sha):
     nova, avisos = _conferir_chegada(gitdir, projeto, head, sha)
     if _barrado_por_sujo(gitdir, projeto, head, sha, J.diferencas(gitdir, projeto, head, sha), "receber"):
         return C.SAIDA_OUTRO_ANDOU
+    saiu = A.apagados(gitdir, projeto, head, sha, "Quem enviou apagou")  # lido antes de mexer na pasta
     espera = J.comecar(gitdir, projeto, head, sha, sha, avisos=avisos)
     K.aplicar_lista(gitdir, projeto, nova)
-    for aviso in avisos:
+    for aviso in saiu + avisos:
         print(aviso)
     if espera:
         J.explicar(gitdir, J.ler(gitdir))
@@ -377,9 +380,11 @@ def _sem_o_que_saiu(gitdir, projeto, base, head, aceitar):
     return refeito
 
 
-def _aviso(gitdir, projeto, host, head, commits, so):
-    """O que vai no envio: o host, os commits, os arquivos, os aceitos em vigor, a ponte e, fora do --so (que leva só
-    o pedido), o que ficou sem salvar."""
+def _aviso(gitdir, projeto, host, base, head, commits, so):
+    """O que sai do servidor vai primeiro, inteiro. Depois, o que vai no envio: o host, os commits, os arquivos, os
+    aceitos em vigor, a ponte e, fora do --so (que leva só o pedido), o que ficou sem salvar."""
+    for linha in A.apagados(gitdir, projeto, base, head, "Sai do servidor"):
+        print(linha)
     arquivos = sorted({a for c in commits for a in V.arquivos_do_commit(gitdir, c)})
     aceitos = sorted(V.aceitos(gitdir))
     ponte = _ponte(gitdir, projeto, head)
@@ -542,7 +547,7 @@ def _conferir_e_enviar(gitdir, projeto, host, base, head, aceitar=False, so=Fals
     if V.achados_da_faixa(gitdir, base, head):
         print("recusado: ainda há achados depois do aceite; nada foi enviado")
         return C.SAIDA_RECUSADO
-    _aviso(gitdir, projeto, host, head, commits, so)
+    _aviso(gitdir, projeto, host, base, head, commits, so)
     with V.dizendo("Conferindo de novo e enviando ao servidor..."):
         r = _g(gitdir, projeto, "push", "--porcelain", C.REMOTO, f"{head}:{REF_MAIN}")
     saida = _saida(r)

@@ -342,7 +342,7 @@ class _Clonagem:
                 return False
             if destino in todos or any(n.startswith(destino + "/") for n in todos):  # outro link, ou uma pasta
                 return True
-            self.avisar(S.aviso_de_link(c, destino))
+            self.avisar(S.aviso_de_link(c, destino, self.real, self.gitdir))
             return False
 
         fora = [c for modo, sha, c in todas if c not in permitidos or ruim(modo, sha, c)]

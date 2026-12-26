@@ -33,7 +33,7 @@ def _conferir_links(gitdir, real, novos):
             continue
         destino = S.destino_do_link(c, os.readlink(p))
         if _quebrou_depois(gitdir, real, c, os.readlink(p), destino):
-            print(S.aviso_de_link(c, destino))
+            print(S.aviso_de_link(c, destino, real, gitdir))
         else:
             ruins.append(c)
     if ruins:

@@ -14,6 +14,7 @@ ORIGEM = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 sys.path.insert(0, ORIGEM)
 from instalador import pendencias  # noqa: E402
 from instalador import passos  # noqa: E402
+from instalador import problemas as P  # noqa: E402
 
 falhas = []
 total = [0]
@@ -264,6 +265,34 @@ os.remove(os.path.join(MEM, "MEMORY.md"))
 escrever(os.path.join(MEM, "m.md"))
 conferir("peca de $MEM de runtime que saiu: sobra",
          len(com(deduzir({"runtimes": ["opencode"]}), onde=os.path.join(MEM, "m.md"))) == 1)
+
+# sobra num projeto ligado ao ambiente: o comando só vem para o arquivo que está no índice dele
+SOBRAS = (".claude/medir.py", ".claude/precos.json", ".opencode/plugins/x.js")
+DESLIGADO = {"opcionais.custo": False, "opcionais.rodape": False}
+
+
+def textos_de_sobra():
+    achadas = {p["onde"]: p["texto"] for p in com(deduzir(DESLIGADO), "sobra")}
+    return [achadas.get(os.path.join(PROJ, rel), "") for rel in SOBRAS]
+
+
+def git(*args):
+    subprocess.run(["git", *args], check=True, capture_output=True)
+
+
+novo()
+escrever(os.path.join(PROJ, ".opencode/plugins/x.js"))
+antes = textos_de_sobra()
+conferir("sem ambiente, a sobra manda apagar o arquivo, sem comando",
+         all("apague o arquivo" in t and "salvar --apagar" not in t for t in antes))
+git("init", "-q", PROJ)
+git("init", "-q", os.path.join(TMP, "amb"))
+git("-C", PROJ, "config", "prumo.ambiente", os.path.join(TMP, "amb", ".git"))
+conferir("fora do indice do ambiente, o texto da sobra e o de antes", textos_de_sobra() == antes)
+git("--git-dir", os.path.join(TMP, "amb", ".git"), "--work-tree", PROJ, "add", "-f", "--", *SOBRAS)
+conferir("no indice do ambiente, a sobra traz o comando depois do texto de antes",
+         textos_de_sobra() == [t + ". Para tirar do ambiente, rode `%s salvar --apagar %s`." % (P.AMBIENTE, rel)
+                               for t, rel in zip(antes, SOBRAS)])
 
 # lacuna de modelo: a pendência aponta para o comando do instalar, nunca para a mão
 novo()

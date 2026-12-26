@@ -17,6 +17,7 @@ AQUI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, AQUI)
 
 from instalador import destinos as D  # noqa: E402
+from instalador import problemas as P  # noqa: E402
 from instalador.ambiente import sobreposto as S  # noqa: E402
 from instalador.ambiente.contrato import ContratoAmbiente as C  # noqa: E402
 
@@ -345,7 +346,26 @@ def provas_de_resumo(tmp, home):
              recusou and ler(os.path.join(rp, S.ARQ_KIT)) == "{ quebrado")
 
 
+def provas_do_aviso_de_link(tmp):
+    pasta, rel = os.path.join(tmp, "aviso"), "docs/com espaco.md"
+    escrever(os.path.join(pasta, rel), "x\n")
+    git("init", "-q", pasta)
+    gitdir = os.path.join(pasta, ".git")
+    antes = (rel + " é um link para docs/alvo.md, que não existe mais. Aponte-o para o arquivo certo, ou apague-o, e "
+             "rode `%s salvar`." % P.AMBIENTE)
+    dica = " Para tirar do ambiente, rode `%s salvar --apagar 'docs/com espaco.md'`." % P.AMBIENTE
+
+    def aviso(**mais):
+        return S.aviso_de_link(rel, "docs/alvo.md", pasta, gitdir, **mais)
+
+    conferir("fora do índice, o aviso do link é o de antes", aviso() == antes)
+    conferir("o link que vem do servidor leva o comando antes de estar no índice", aviso(chega=True) == antes + dica)
+    sob(gitdir, pasta, "add", "--", rel)
+    conferir("no índice, o aviso do link leva o comando, com o nome entre aspas", aviso() == antes + dica)
+
+
 def provas(tmp, home):
+    provas_do_aviso_de_link(tmp)
     projeto, gitdir = provas_de_criacao(tmp, home)
     provas_de_listagem(projeto, gitdir)  # antes do commit: o ls-files -o só vê o que ainda não é rastreado
     provas_de_commit(projeto, gitdir)

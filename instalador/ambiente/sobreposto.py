@@ -13,6 +13,7 @@ regravar copia os ganchos e a varredura do pacote para o git-dir, com +x.
 import json
 import os
 import posixpath
+import shlex
 import stat
 import subprocess
 
@@ -205,9 +206,22 @@ def link_ruim(caminho, alvo, arquivos):
     return destino_do_link(caminho, alvo) not in arquivos
 
 
-def aviso_de_link(caminho, destino):
+def no_indice(gitdir, projeto, caminho):
+    """O arquivo está no índice do ambiente: o `salvar --apagar` o leva."""
+    return C.git_sobreposto(gitdir, projeto, "ls-files", "--error-unmatch", "--", ":(literal)" + caminho).returncode == 0
+
+
+def dica_de_apagar(caminho, projeto, gitdir, chega=False):
+    """Quando o arquivo está no índice do ambiente, a frase que manda apagá-lo com o `salvar --apagar`; senão ''.
+    `chega`: ele vem do servidor, e ainda não está no índice, mas vai estar quando a pessoa ler."""
+    if not chega and not no_indice(gitdir, projeto, caminho):
+        return ""
+    return f" Para tirar do ambiente, rode `{P.AMBIENTE} salvar --apagar {shlex.quote(caminho)}`."
+
+
+def aviso_de_link(caminho, destino, projeto, gitdir, chega=False):
     return (f"{caminho} é um link para {destino}, que não existe mais. Aponte-o para o arquivo certo, ou apague-o, e "
-            f"rode `{P.AMBIENTE} salvar`.")
+            f"rode `{P.AMBIENTE} salvar`.{dica_de_apagar(caminho, projeto, gitdir, chega)}")
 
 
 def copiar_ganchos(gitdir):

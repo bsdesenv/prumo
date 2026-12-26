@@ -22,6 +22,7 @@ Dev, Mesa, conferir, rodar, KIT = D.Dev, D.Mesa, D.conferir, D.rodar, D.KIT
 sys.path.insert(0, KIT)
 from instalador import destinos  # noqa: E402
 from instalador import problemas as P  # noqa: E402
+from instalador.ambiente import pasta, sobreposto  # noqa: E402
 
 PLANO, PRODUTO, TEXTO = D.PLANO, D.PRODUTO, D.TEXTO
 OUTRO = "docs/plans/151226-y.md"
@@ -820,10 +821,62 @@ def caso_mudou_de_lugar(tmp):
              rc == 1 and recusou(saida, ana) and foto_inteira(ana, mesa, ana.projeto, outra) == antes, saida)
 
 
+ARQS = ["docs/plans/arq%02d.md" % i for i in range(25)]
+
+
+def caso_sai_primeiro(tmp):
+    mesa = bancada(tmp, "sai-primeiro")
+    ana = mesa.ana
+    for rel in ARQS + ["docs/plans/extra/a.md", "docs/plans/extra/b.md", "docs/plans/mix/c.md", "docs/plans/mix/d.md"]:
+        ana.escrever(rel, "x\n")
+    rc, saida, outra = salvar_e_enviar(ana)
+    conferir("sem apagado, o enviar não abre com lista do servidor", rc == 0 and "Sai do servidor" not in outra, outra)
+    rc, saida = ana.amb("salvar", "--apagar", *ARQS, "docs/plans/extra/a.md", "docs/plans/extra/b.md")
+    rc2, saida2 = ana.amb("enviar")
+    linhas = saida2.splitlines()
+    conferir("o enviar abre com o que sai do servidor",
+             rc == 0 and rc2 == 0 and linhas[:1] == ["Sai do servidor: 27 arquivos"] and "  docs/plans/extra/" in linhas
+             and all("  " + rel in linhas for rel in ARQS), saida2)
+    rc, saida = ana.amb("salvar", "--apagar", "docs/plans/mix/c.md")
+    rc2, saida2 = ana.amb("enviar")
+    conferir("uma pasta com arquivo que fica não vira pasta/",
+             rc == 0 and rc2 == 0
+             and saida2.splitlines()[:2] == ["Sai do servidor: 1 arquivo", "  docs/plans/mix/c.md"]
+             and "  docs/plans/mix/" not in saida2.splitlines(), saida2)
+    try:
+        pasta.apagados(ana.gitdir(), ana.projeto, "0" * 40, "HEAD", "Sai do servidor")
+        disse = "calou"
+    except sobreposto.ErroSobreposto as erro:
+        disse = str(erro)
+    conferir("o git que erra na conta do apagado é dito, e não vira silêncio",
+             "não deu para ler o que foi apagado" in disse, disse)
+
+
+def caso_receber_diz_apagado(tmp):
+    mesa = bancada(tmp, "receber-apagado")
+    ana = mesa.ana
+    beto = beto_de(mesa)
+    rc, saida = ana.amb("salvar", "--apagar", PRODUTO)
+    rc2, saida2 = ana.amb("enviar")
+    rc3, saida3 = beto.amb("receber")
+    conferir("o receber diz o que o outro apagou",
+             rc == 0 and rc2 == 0 and rc3 == 0 and "Quem enviou apagou: 1 arquivo" in saida3.splitlines()
+             and "  " + PRODUTO in saida3.splitlines(), saida3)
+    beto.escrever("docs/plans/151226-beto.md", "beto\n")
+    rc, saida = beto.amb("salvar")
+    rc2, saida2 = ana.amb("salvar", "--apagar", OUTRO)
+    rc3, saida3 = ana.amb("enviar")
+    rc4, saida4 = beto.amb("receber")
+    conferir("o receber diz o que o outro apagou, também na junção",
+             rc == 0 and rc4 in (0, 3) and "Quem enviou apagou: 1 arquivo" in saida4.splitlines()
+             and "  " + OUTRO in saida4.splitlines(), saida4)
+
+
 if __name__ == "__main__":
     sys.exit(D.provar("ambiente-some-da-pasta", (
         caso_volta, caso_outras_limpezas, caso_edicao, caso_bloqueado, caso_apagar, caso_renomeado, caso_juncao,
         caso_enviar_esvaziado, caso_branch_antigo, caso_mudou_de_nome, caso_receber_no_antigo, caso_falta_no_antigo,
         caso_copia_no_codigo, caso_link, caso_grupo_que_entra, caso_juncao_e_codigo, caso_nomes_demais,
         caso_worktree_salvar, caso_worktree_os_outros, caso_worktree_desistir, caso_copia_recusa,
-        caso_estado_fora_da_pasta, caso_so_na_pasta, caso_mudou_de_lugar)))
+        caso_estado_fora_da_pasta, caso_so_na_pasta, caso_mudou_de_lugar, caso_sai_primeiro,
+        caso_receber_diz_apagado)))

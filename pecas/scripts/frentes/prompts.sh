@@ -536,8 +536,17 @@ fi
 listar_orfaos > "$TMP/orfaos"
 while IFS= read -r o; do
   [ -n "$o" ] || continue
-  rm -f "$o"
+  _o_rel=$(rel "$o")
+  if plano_a_parte "$PLANO_REL" && do_ambiente ls-files --error-unmatch -- "$_o_rel" > /dev/null 2>&1; then
+    # o ambiente guarda o órfão: sai por ele; o que está por salvar nele vai antes, que o --apagar recusa
+    if por_salvar "$_o_rel"; then
+      _o_saida=$(amb salvar 2>&1) || { echo "prompts: não salvei o ambiente, e o prompt órfão $_o_rel não saiu: $_o_saida" >&2; exit 1; }
+    fi
+    _o_saida=$(amb salvar --apagar "$_o_rel" 2>&1) || { echo "prompts: o prompt órfão $_o_rel não saiu do ambiente: $_o_saida" >&2; exit 1; }
+  else
+    rm -f "$o"
+  fi
   rmdir "$(dirname -- "$o")" 2> /dev/null || true
-  echo "prompts: prompt órfão apagado: $(rel "$o")" >&2
+  echo "prompts: prompt órfão apagado: $_o_rel" >&2
 done < "$TMP/orfaos"
 exit 0

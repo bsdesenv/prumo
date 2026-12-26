@@ -38,15 +38,16 @@ ARQUIVOS = ("src/types/pedido.ts", "src/pedidos/criar.ts", "src/comum.ts", "src/
 
 NPX = """#!/bin/sh
 # npx de mentira: só o `ambiente` do prumo, pelo kit. PROVA_ANTES_DE_ENVIAR roda antes de um `enviar`. A versão
-# pedida vale: antes da 1.9.0, o `enviar --so` responde com o uso, como a 1.8.1.
+# pedida vale: antes da 1.9.0, o `enviar --so` responde com o uso, como a 1.8.1; antes da 1.9.1, o `salvar --apagar`.
 echo "$*" >> "%(log)s"
 [ "$1" != --yes ] || shift
 case $1 in @bsdesenv/prumo) v= ;; @bsdesenv/prumo@*) v=${1#@bsdesenv/prumo@} ;; *) echo "npx de mentira: $*" >&2; exit 97 ;; esac
 shift
 [ "$1" = ambiente ] || exit 97
 shift
-if [ -n "$v" ] && [ "$v" != 1.9.0 ] && [ "$1 $2" = "enviar --so" ] &&
-  [ "$(printf '%%s\n' "$v" 1.9.0 | sort -t . -k 1,1n -k 2,2n -k 3,3n | sed -n 1p)" = "$v" ]; then
+case "$1 $2" in "enviar --so") min=1.9.0 ;; "salvar --apagar") min=1.9.1 ;; *) min= ;; esac
+if [ -n "$v" ] && [ -n "$min" ] && [ "$v" != "$min" ] &&
+  [ "$(printf '%%s\n' "$v" "$min" | sort -t . -k 1,1n -k 2,2n -k 3,3n | sed -n 1p)" = "$v" ]; then
   echo "uso: npx @bsdesenv/prumo ambiente iniciar | clonar <url> | estado | salvar | enviar [--aceitar] | receber | remoto <url>" >&2
   exit 2
 fi

@@ -92,10 +92,11 @@ planos_servidor() {
 }
 
 # Do `versao` do kit.json vale o começo vX.Y.Z: o clone vX.Y.Z-3-g... não está no npm. A mínima é a primeira que
-# tem o `enviar --so --de`: a atualização com cópia pendente traz as peças novas e deixa o kit.json na anterior.
+# tem o `salvar --apagar` (1.9.1): sem ele, o prompt órfão não sai do ambiente à parte. O `enviar --so --de`, que a
+# atualização com cópia pendente pede, já vem nela (1.9.0).
 # shellcheck disable=SC2154
 amb() {
-  _c_min=1.9.0
+  _c_min=1.9.1
   _c_v=""
   if [ -f "$RAIZ/spec/_fontes/kit.json" ]; then
     _c_v=$(sed -n 's/.*"versao"[[:space:]]*:[[:space:]]*"v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)[-"].*/\1/p' \
