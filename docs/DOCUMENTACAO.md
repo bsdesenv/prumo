@@ -554,7 +554,9 @@ Os arquivos `termos`, `aceitos` e `escapes` são do dev. Ficam em texto simples 
 - `git restore --source=<commit> <arquivo>`, `git checkout-index -f` e ferramenta que fixa a hora dos arquivos põem a cópia do código na pasta sem o prumo perceber; editada depois, ela entra.
 - Com `ident`, `working-tree-encoding` ou filtro (como o LFS) nos arquivos do ambiente, a edição commitada no código antes do `salvar` pede o `salvar --da-pasta`.
 - Editar em cima da cópia do código (num branch antigo, ou depois de um `reset --hard`) e tirá-la do git do código antes de qualquer `salvar` leva a edição feita sobre a versão velha. O mesmo pelo `git stash`: depois de um `stash pop` com conflito, ela entra quando você a tira do git do código e o stash deixa de existir, sem um `salvar` no meio. O `enviar` lista o que vai, e a versão anterior fica no histórico do ambiente.
-- Com a spec de volta ao projeto, o servidor do ambiente ainda guarda a antiga, e quem chega não consegue o `ambiente clonar` enquanto ela estiver lá.
+- Com a spec de volta ao projeto, o servidor do ambiente ainda guarda a antiga, e quem chega não consegue o `ambiente clonar` enquanto ela estiver lá. Nesse caso, não siga o `git rm` que a tela do `ambiente clonar` dá: ele tiraria a spec do projeto.
+- Quando a equipe devolve a spec ao projeto, a mudança de spec salva só no ambiente fica no histórico dele, e a não salva é trocada pela do código no `git pull`: receba e salve antes.
+- Sem o gancho, o arquivo recusado que some e é recriado à mão pede o `--da-pasta` uma vez.
 - Se a pasta dona mudou de nome, uma cópia antiga dela feita com `cp -R` pode assumir o lugar e enviar a versão velha.
 - No branch antigo, a pasta fica com as regras e os planos antigos: são arquivos do código naquele branch, e o prumo não mexe neles.
 - Se o branch antigo também guarda os ganchos `post-checkout` e `post-merge`, eles somem com o resto; quem devolve os arquivos é o `receber` ou o `salvar`.
