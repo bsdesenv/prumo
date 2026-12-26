@@ -577,10 +577,8 @@ def _ler_destinos(a, proj):
             return falha(f"--destino {par!r}: use GRUPO=projeto, GRUPO=maquina ou GRUPO=aparte, com o grupo entre "
                          + ", ".join(destinos.GRUPOS_PADRAO), 2, "uso-invalido")
         trocas[grupo] = destino
-    gravado = respostas.ler_kit_json(proj).get("git")
     try:
-        return acoes_mod.destinos_das_flags(gravado.get("destinos") if isinstance(gravado, dict) else None,
-                                            a.ambiente, trocas)
+        return acoes_mod.destinos_das_flags(sobreposto.git_que_vale(proj).get("destinos"), a.ambiente, trocas)
     except destinos.ErroDestinos as erro:
         return falha(f"instalar: {erro}", 2, "uso-invalido")
 
@@ -798,9 +796,10 @@ def _resolver_e_planejar(r, a, etapas, kit, proj, manifesto, tty, interativo, av
 
 def _ligar_ambiente(a, ctx, proj, tela):
     """O sobreposto do ambiente, depois dos arquivos e do git: None quando não se pede ou deu certo, ou o código de saída."""
-    if not acoes_mod.aparte_pedido(a.etapa, ctx["respostas"]["valor"].get("destinos")):
+    escolhidos = ctx["respostas"]["valor"].get("destinos")
+    if not acoes_mod.aparte_pedido(a.etapa, escolhidos):
         return None
-    codigo, valor = acoes_mod.ligar_ambiente(proj)
+    codigo, valor = acoes_mod.ligar_ambiente(proj, escolhidos)
     if codigo:
         return falha("instalar: o ambiente à parte não ficou pronto: " + valor, 1)
     rotulo = "ambiente à parte"

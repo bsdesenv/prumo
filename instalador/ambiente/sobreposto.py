@@ -10,6 +10,7 @@ ContratoAmbiente.git_sobreposto; o git que lê a ligação do projeto roda sem a
 regravar copia os ganchos e a varredura do pacote para o git-dir, com +x.
 """
 
+import hashlib
 import json
 import os
 import posixpath
@@ -352,12 +353,68 @@ def _com_resumo(git, frase):
     return saida
 
 
+def _bloco_git(bruto):
+    """O bloco git do texto de um kit.json, ou {} quando não lê ou não tem o bloco."""
+    try:
+        dados = json.loads(bruto)
+    except ValueError:
+        return {}
+    git = dados.get("git") if isinstance(dados, dict) else None
+    return git if isinstance(git, dict) else {}
+
+
+def kit_salvo(projeto, gitdir=None):
+    """O kit.json salvo no ambiente, em bytes, quando é ele que diz os grupos à parte: o da pasta falta, ou veio do git
+    do código, pela conta do que o salvar deixa de fora (num branch antigo, é o velho). Senão, None, e vale o da pasta:
+    sem ambiente, antes do primeiro salvar, com o kit.json fora do ambiente, com o salvo sem destinos e no dia a dia."""
+    gitdir = gitdir or ligado(projeto)
+    if not gitdir or not _tem_head(gitdir):
+        return None
+    from instalador.ambiente import pasta  # aqui dentro: a pasta carrega este módulo
+
+    real = os.path.realpath(projeto)
+    nome = ARQ_KIT.replace(os.sep, "/")
+    campos = pasta.git(gitdir, real, "ls-files", "-s", "--", ":(literal)" + nome).stdout.split()
+    if len(campos) < 3 or campos[2] != b"0":
+        return None
+    modo, sha = campos[0].decode("ascii"), campos[1]
+    try:
+        with open(os.path.join(real, ARQ_KIT), "rb") as f:
+            na_pasta = f.read()
+    except OSError:
+        na_pasta = None
+    if na_pasta is not None and hashlib.sha1(b"blob %d\0" % len(na_pasta) + na_pasta).hexdigest().encode() == sha:
+        return None  # o dia a dia: a pasta é o salvo, e basta uma pergunta ao git
+    if outra_pasta(gitdir, real):
+        return None  # a cópia da pasta começa o ambiente dela, e lê o dela
+    salvo = pasta.git(gitdir, real, "cat-file", "blob", sha.decode("ascii")).stdout
+    if not isinstance(_bloco_git(salvo).get(CHAVE_DESTINOS), dict):
+        return None
+    chave = os.fsencode(nome)
+    if na_pasta is not None and chave not in pasta.do_codigo(gitdir, real, {chave: (modo, sha)}, [chave]):
+        return None
+    return salvo
+
+
+def git_que_vale(projeto, gitdir=None):
+    """O bloco git do kit.json que vale: o salvo no ambiente (kit_salvo) ou o da pasta. {} sem nenhum que leia."""
+    salvo = kit_salvo(projeto, gitdir)
+    if salvo is None:
+        try:
+            with open(os.path.join(projeto, ARQ_KIT), "rb") as f:
+                salvo = f.read()
+        except OSError:
+            return {}
+    return _bloco_git(salvo)
+
+
 def gravar_resumo(projeto, renomear=False):
     """Reescreve só git.resumo do kit.json, a partir do git.destinos e do remoto confirmado. Sem kit.json, sem
     git.destinos (o legado) ou com o resumo que já confere, não toca no arquivo: outro nome para o mesmo servidor não
-    regrava o que é de todos, salvo com `renomear`, quando quem o trocou foi a pessoa. Devolve True quando gravou."""
+    regrava o que é de todos, salvo com `renomear`, quando quem o trocou foi a pessoa. O kit.json que veio do git do
+    código também não se regrava. Devolve True quando gravou."""
     caminho = os.path.join(projeto, ARQ_KIT)
-    if not os.path.isfile(caminho):
+    if not os.path.isfile(caminho) or kit_salvo(projeto) is not None:
         return False
     with open(caminho, "rb") as f:
         bruto = f.read()

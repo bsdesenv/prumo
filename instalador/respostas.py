@@ -32,6 +32,7 @@ from instalador import acoes as acoes_mod
 from instalador import assistentes
 from instalador import item_destinos
 from instalador import modelos as modelos_mod
+from instalador.ambiente import sobreposto
 from instalador.terminal import Voltar, apagar_desde, marca
 from instalador.textos_perguntas import AJUDA_FABLE, DICA_MODELO, TEXTOS
 
@@ -278,7 +279,7 @@ def resolver(proj, manifesto, args, perguntar=None):
             anteriores[chave] = kj_git[chave]
     if isinstance(kj_git.get("trava"), bool):
         anteriores["trava"] = kj_git["trava"]
-    kj_destinos = acoes_mod.destinos_validos(kj_git.get("destinos"))
+    kj_destinos = acoes_mod.destinos_validos(sobreposto.git_que_vale(proj).get("destinos"))
     if kj_destinos:
         anteriores["destinos"] = kj_destinos
     for runtime, por_kj in kj_modelos.items():

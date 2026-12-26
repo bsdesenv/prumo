@@ -5,7 +5,6 @@ variáveis do git do projeto, como no resto do pacote. O enviar, o receber e o c
 """
 
 import contextlib
-import json
 import os
 import subprocess
 import sys
@@ -55,22 +54,8 @@ def _ligacao(projeto):
     return gitdir if gitdir and _tem_head(gitdir) else None
 
 
-def _kit_git(projeto):
-    """O bloco git do kit.json, ou {} quando não há kit, não lê ou não tem o bloco."""
-    caminho = os.path.join(projeto, S.ARQ_KIT)
-    if not os.path.isfile(caminho):
-        return {}
-    try:
-        with open(caminho, encoding="utf-8") as f:
-            dados = json.load(f)
-    except (OSError, ValueError):
-        return {}
-    git = dados.get("git") if isinstance(dados, dict) else None
-    return git if isinstance(git, dict) else {}
-
-
-def _destinos(projeto):
-    destinos = _kit_git(projeto).get("destinos")
+def _destinos(projeto, gitdir=None):
+    destinos = S.git_que_vale(projeto, gitdir).get("destinos")
     return destinos if isinstance(destinos, dict) else {}
 
 
@@ -205,7 +190,8 @@ def _apagar(real, gitdir, pedidos, esperou):
     return C.SAIDA_FEITO
 
 
-def iniciar(projeto):
+def iniciar(projeto, escolhidos=None):
+    """`escolhidos` são os destinos que o instalar acabou de resolver: a escolha dele vale na hora."""
     gitdir = S.ligado(projeto)
     if gitdir:  # antes dos destinos: o kit.json pode ser um dos que sumiram
         # antes também de olhar se o repositório existe: da worktree, criar outro trocaria a ligação de todas as pastas
@@ -213,7 +199,7 @@ def iniciar(projeto):
     if gitdir and _tem_head(gitdir):
         with vez(gitdir, projeto):
             A.devolver(gitdir, projeto)
-    destinos = _destinos(projeto)
+    destinos = escolhidos or _destinos(projeto)
     if not _tem_aparte(destinos):
         print(SEM_ATALHO)
         return C.SAIDA_RECUSADO
@@ -262,7 +248,7 @@ def salvar(projeto, apagar=(), da_pasta=()):
             return C.SAIDA_OUTRO_ANDOU
         if juncao:
             return _concluir(projeto, gitdir, juncao, da_pasta)
-        destinos = _destinos(projeto)
+        destinos = _destinos(projeto, gitdir)
         if not _tem_aparte(destinos):
             print(SEM_ATALHO)
             return C.SAIDA_RECUSADO
@@ -384,7 +370,7 @@ def _alertas_do_ambiente(real, gitdir, dona):
     for tarefa, sha_mapa in _mapa_do_ambiente(real):
         if not _existe_no_codigo(real, sha_mapa):
             alertas.append(f"o mapa do ambiente liga {tarefa} a {sha_mapa[:7]}, que não existe no código")
-    kit = _kit_git(real)
+    kit = S.git_que_vale(real, gitdir)
     if isinstance(kit.get("destinos"), dict):
         try:
             confere = D.resumo_confere(kit["destinos"], D.GRUPOS_PADRAO, V.host_confirmado(gitdir) is not None,

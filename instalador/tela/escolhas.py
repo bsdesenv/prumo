@@ -79,6 +79,7 @@ def escolhas_na_atualizacao(proj, gravado):
     repositório, a primeira pergunta é o ambiente: se a pessoa troca, a prévia sai antes e só o sim chama o instalar
     com --ambiente. O instalar grava o kit.json, por isso quem chama relê o arquivo depois. Fora da raiz de um
     repositório (o git decide, também num worktree, em que o .git é arquivo) não há escolha de git."""
+    gravado = _com_o_que_vale(proj, gravado)
     git = _git(gravado)
     if respostas_mod.na_raiz_git(proj):
         if trocar_ambiente(proj, gravado):
@@ -96,6 +97,7 @@ def trocar_ambiente(proj, gravado):
     prévia sai antes, e só o sim chama o instalar com --ambiente. Devolve True quando a troca foi aplicada. Um
     projeto sem git.destinos gravado (só ignorar e versionar, a escolha legada) não é perguntado: a troca parte de
     um atalho gravado, e a escolha legada segue pelo --reconfigurar de sempre."""
+    gravado = _com_o_que_vale(proj, gravado)
     if acoes_mod.destinos_validos(_git(gravado).get("destinos")) is None:
         return False
     atual = atalho_atual(gravado)
@@ -214,7 +216,7 @@ def regravar_ambiente(proj, gravado, aplicar, avisos, ui_mod, itens=()):
     """O sobreposto ligado de um projeto com grupo à parte: o atualizar --aplicar regrava os ganchos, a varredura e
     o info/exclude dele, como regrava os hooks do projeto. Sem --aplicar não toca em nada. O que não regravou vira aviso.
     Antes, o que a atualização retirou da pasta sai do índice do ambiente (_tirar_do_ambiente), com os itens dela."""
-    destinos = _destinos_gravados(gravado)
+    destinos = _destinos_gravados(_com_o_que_vale(proj, gravado))
     gitdir = _sobreposto_vivo(proj)
     if not aplicar or not gitdir:
         return
@@ -228,6 +230,13 @@ def regravar_ambiente(proj, gravado, aplicar, avisos, ui_mod, itens=()):
         imprimir_detalhe("  erro      ", avisos[-1], ui_mod)
         return
     imprimir_detalhe("  ajuste    ", "ambiente: ganchos, varredura e info/exclude do repositório do ambiente regravados", ui_mod)
+
+
+def _com_o_que_vale(proj, gravado):
+    """O gravado com o bloco git do kit.json salvo no ambiente, quando o da pasta veio do git do código. Só para ler: não
+    é o que vai ao disco."""
+    salvo = sobreposto_mod.kit_salvo(proj)
+    return gravado if salvo is None else dict(gravado, git=json.loads(salvo)["git"])
 
 
 def atalho_atual(gravado):
@@ -273,6 +282,7 @@ def confirmar_no_fio(texto, padrao):
 def linha_escolhas(proj, gravado):
     """Uma linha com o que está gravado e o comando que muda. Sem terminal, é tudo o que a atualização
     diz sobre escolhas: quem decide é quem roda o comando."""
+    gravado = _com_o_que_vale(proj, gravado)
     git = _git(gravado)
     opc = gravado.get("opcionais") if isinstance(gravado.get("opcionais"), dict) else {}
     partes = []

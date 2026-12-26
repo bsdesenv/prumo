@@ -281,14 +281,14 @@ def aparte_pedido(etapas, destinos):
             and any(destinos.get(g) == D.APARTE for g in D.GRUPOS_PADRAO))
 
 
-def ligar_ambiente(proj):
+def ligar_ambiente(proj, destinos):
     """Cria ou religa o sobreposto do projeto e faz o primeiro salvar, sem imprimir (o iniciar do prumo
     ambiente). Idempotente: reinstalar religa e não faz commit novo. Devolve (0, git-dir) ou (código, motivo).
     Depois regrava o git.resumo com o remoto confirmado, para reinstalar com remoto não o voltar a "sem remoto"."""
     saida = io.StringIO()
     try:
         with contextlib.redirect_stdout(saida):
-            codigo = ambiente_local.iniciar(proj)
+            codigo = ambiente_local.iniciar(proj, destinos)
         if codigo:
             return codigo, " ".join(saida.getvalue().split())
         sobreposto_mod.gravar_resumo(proj)

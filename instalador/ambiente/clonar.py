@@ -103,9 +103,11 @@ def lista_que_cresceu(gitdir, projeto, commit):
         return None
     try:
         destinos, trava, grupos = ler_recebido(r.stdout)
-        with open(os.path.join(projeto, ARQ_KIT_GIT), encoding="utf-8") as f:
-            _, _, _ = locais = ler_recebido(f.read())
-        destinos = dict(destinos, **{g: D.APARTE for g, v in locais[0].items() if v == D.APARTE})
+        daqui = S.kit_salvo(projeto, gitdir)  # o kit.json de um branch antigo não diz o que é daqui
+        if daqui is None:
+            with open(os.path.join(projeto, ARQ_KIT_GIT), "rb") as f:
+                daqui = f.read()
+        destinos = dict(destinos, **{g: D.APARTE for g, v in ler_recebido(daqui)[0].items() if v == D.APARTE})
         cresce = set(D.caminhos_aparte(destinos, grupos)) - set(_lista_daqui(gitdir))
     except (_Recusa, OSError, ValueError):
         return None  # sem uma lista que se leia, vale a daqui
@@ -123,7 +125,8 @@ def _lista_daqui(gitdir):
 
 def completar_lista(gitdir, projeto, commit):
     """A chegada que aumentou a lista e parou no meio: o que o kit.json daqui e o do commit já põem à parte, e ainda
-    não está na lista, passa a valer. O que só um deles diz é decisão que ainda não foi salva, ou já foi desfeita."""
+    não está na lista, passa a valer. O que só um deles diz é decisão que ainda não foi salva, ou já foi desfeita.
+    Com o kit.json de um branch antigo na pasta, não se completa: ele só tiraria grupo da lista."""
     r = C.git_sobreposto(gitdir, projeto, "cat-file", "-p", f"{commit}:{ARQ_KIT_GIT}")
     try:
         do_commit = ler_recebido(r.stdout)[0]
@@ -132,7 +135,7 @@ def completar_lista(gitdir, projeto, commit):
     except (_Recusa, OSError, ValueError):
         return
     dos_dois = {g: D.APARTE if do_commit.get(g) == destinos.get(g) == D.APARTE else D.MAQUINA for g in grupos}
-    if set(D.caminhos_aparte(dos_dois, grupos)) - set(_lista_daqui(gitdir)):
+    if set(D.caminhos_aparte(dos_dois, grupos)) - set(_lista_daqui(gitdir)) and S.kit_salvo(projeto, gitdir) is None:
         aplicar_lista(gitdir, projeto, (destinos, trava, grupos))
 
 
