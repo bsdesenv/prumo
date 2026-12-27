@@ -321,7 +321,7 @@ justificativa: o gargalo é o guarda.py, que as tarefas da guarda escrevem em fi
 - decidir: pergunta: a herança como mais uma ação do plano de cópias | como passo próprio depois das cópias, para a previsão do instalar também a contar
 - justificativa_pleno: os dois caminhos (instalar e atualizar) chamam a mesma função e se provam no mesmo teste; o JSON das regras é cópia das provas
 
-### T-3306 — O segundo passo e a documentação [pendente]
+### T-3306 — O segundo passo e a documentação [concluida]
 - refs: AC-3300
 - depende: T-3304
 - motivo_depende: a documentação descreve os três modos, e o teste dela os roda

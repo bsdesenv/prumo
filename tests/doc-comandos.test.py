@@ -4,7 +4,11 @@
 O nome vale quando o próprio CLI o aceita (problemas.por_id: id ou alias de estado). Cada citação
 que não existe sai como FALHA, com o arquivo e a linha. O nome antigo `editada-core` não pode
 aparecer em texto versionado do kit: fora de docs/plans (histórico) e dos dois testes que o citam para
-provar a ausência (este e o do catálogo). Uso: python3 tests/doc-comandos.test.py [RAIZ]; sem RAIZ, testa o kit em que o
+provar a ausência (este e o do catálogo).
+
+Prova também que a documentação da lista de guarda diz o que o código tem: os campos de uma regra (regras.py) e os modos do
+guarda.py na seção 10.1B, nenhum a mais nem a menos, o exemplo dela aceito pelas conferências do --somar, e nenhum texto
+mandando criar a conf antiga. Uso: python3 tests/doc-comandos.test.py [RAIZ]; sem RAIZ, testa o kit em que o
 teste está.
 """
 import json
@@ -16,7 +20,14 @@ import sys
 AQUI = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 RAIZ = os.path.realpath(sys.argv[1]) if len(sys.argv) > 1 else AQUI
 sys.path.insert(0, RAIZ)
+sys.path.insert(0, os.path.join(RAIZ, "pecas", "claude", "hooks", "guarda"))
+sys.dont_write_bytecode = True
 
+import dados  # noqa: E402
+import destrutivo  # noqa: E402
+import guarda  # noqa: E402
+import lista  # noqa: E402
+import regras  # noqa: E402
 from instalador import problemas  # noqa: E402
 
 ARQUIVOS = ["bin/prumo.mjs", "PROBLEMAS.md", "README.md", "ATUALIZAR.md", "COMO-REPLICAR.md",
@@ -119,6 +130,50 @@ for nome in segredos["nomes"]:
     conferir(f"a seção da guarda cita o nome de segredo `{nome}`", nome.lstrip("*") in secao)
 for modelo in segredos["modelos"]:
     conferir(f"a seção da guarda cita o modelo livre `.{modelo}`", f".{modelo}" in secao)
+
+
+
+def primeira_coluna(cabecalho):
+    """Os nomes entre crases da primeira coluna da tabela da seção que começa por `| <cabecalho> |`."""
+    nomes, dentro = set(), False
+    for linha in secao.splitlines():
+        if linha.startswith(f"| {cabecalho} |"):
+            dentro = True
+        elif not linha.startswith("|"):
+            dentro = False
+        elif dentro:
+            m = re.match(r"\| `([^`]+)` \|", linha)
+            nomes |= {m.group(1)} if m else set()
+    return nomes
+
+
+# A lista de guarda: a tabela de campos e a de modos da 10.1B são o que o código tem, nem mais nem menos.
+for cabecalho, do_codigo in (("Campo", set(regras.CHAVES)), ("Modo", set(guarda.DA_LISTA))):
+    da_doc = primeira_coluna(cabecalho)
+    conferir(f"10.1B, tabela `{cabecalho}`: não falta {sorted(do_codigo - da_doc)} nem sobra {sorted(da_doc - do_codigo)}",
+             da_doc == do_codigo)
+
+# O exemplo da seção passa pelas mesmas conferências do --somar: o campo que não existe e o exemplo errado reprovam.
+try:
+    exemplo = json.loads(re.search(r"^```json\n(.*?)^```", secao, re.M | re.S).group(1))
+    do_exemplo = [dict(regras.validar(r, "10.1B"), lista="projeto") for r in exemplo["regras"]]
+    erros = lista._erros_das_regras(do_exemplo, destrutivo.carregar(), dados.carregar()[0])
+    erros += [f"o assunto {a} não existe" for a in exemplo["assuntos"] if a not in lista.ASSUNTOS]
+    erros += [] if do_exemplo else ["sem regra"]
+except (AttributeError, ValueError, KeyError, regras.ErroRegra) as e:
+    erros = [str(e)]
+conferir(f"o exemplo de regra da 10.1B vale no --somar: {erros}", not erros)
+
+# Em todo texto de quem instala: o modo citado existe, e ninguém manda criar a conf que saiu.
+GUIA = "pecas/spec/templates/ambiente-ia.md"
+modos = set(guarda.MODOS) | set(guarda.DA_LISTA)
+for rel, texto in textos_do_kit():
+    if rel not in ARQUIVOS and rel != GUIA:
+        continue
+    for modo in re.findall(r"guarda\.py[ \t]+(--[a-z-]+)", texto):
+        conferir(f"{rel}: o modo `{modo}` do guarda.py existe", modo in modos)
+    if rel in ("COMO-REPLICAR.md", "docs/DOCUMENTACAO.md", GUIA):
+        conferir(f"{rel} não manda criar a conf antiga", "safety-net.conf" not in texto)
 
 print(f"doc-comandos: {TOTAL - len(FALHAS)} passaram, {len(FALHAS)} falharam")
 sys.exit(1 if FALHAS else 0)

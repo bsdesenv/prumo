@@ -346,7 +346,9 @@ meu-projeto/
 │   ├── settings.json          # permissões (com os embutidos caros negados), rodapé de custo, hook de segurança
 │   ├── skills/                # spec, spec-analyze, consumo, prumo, inventário, QA
 │   ├── agents/                # mecanico, pleno, navegador, levantamento, review, etapa, juiz-forte, juiz-medio
+│   ├── guarda.json            # lista de guarda: o que apaga dado nas ferramentas do projeto
 │   ├── hooks/safety-net.sh    # trava de comando perigoso e de arquivo intocável
+│   ├── hooks/guarda/          # o programa que o safety-net chama: segredo, listas e peças da trava
 │   ├── hooks/aviso-lote.py    # aviso de respostas seguidas com uma ferramenta só
 │   ├── hooks/aviso-fable.py   # a queda do fable para o opus, quando o plano não oferece o fable
 │   ├── hooks/aviso-delegacao.py  # aviso de sessão principal dirigindo Chrome
@@ -1069,9 +1071,9 @@ Trava que falha barra: o `safety-net`, a `trava-pleno` e a `trava-escrita` sem `
 |---|---|---|---|
 | Abertura da sessão, e depois de `/clear` | `aviso-consumo` | medição | Mede o consumo uma vez por dia e, quando piora, lança o parecer em segundo plano; quando a tabela de preço falta, venceu ou não tem um modelo em uso, lança a conferência dela na página do provedor (seção 13) |
 | | `aviso-kit` | aviso ao usuário | Versão nova do kit (seção 16) |
-| | `aviso-travas` | aviso ao usuário | Trava de commit desligada, ou OpenCode fora da linha 1.x |
+| | `aviso-travas` | aviso ao usuário | Trava de commit desligada, problema na lista de guarda, ou OpenCode fora da linha 1.x |
 | Ao receber o pedido | `aviso-contexto` | aviso ao modelo | Contexto acima de 150k: delegar a leitura (seção 13) |
-| Antes de um comando de terminal | `safety-net` | **trava** | Barra comando destrutivo e leitura de arquivo intocável (10.1) |
+| Antes de um comando de terminal | `safety-net` | **trava** | Barra comando destrutivo, leitura de arquivo intocável e mudança nas peças da trava (10.1 e 10.1B) |
 | Antes de chamar um subagente | `trava-pleno` | **trava** | Desvia o `pleno` sem decisão e barra a chamada que sobe (seção 9) |
 | Antes de um comando `Bash`, dentro de subagente | `trava-escrita` | **trava** | Barra a escrita de conteúdo em arquivo do projeto pelo `Bash` (`sed -i`, `perl -i`, redireção ou `tee` de `cat`, `echo`, `printf` ou heredoc, e o `python3 - <<` ou `python3 -c` que grava texto do agente, com `open(..., 'w')` ou `write_text`, num caminho do projeto dado por literais no código, e o interpretador com código na linha, `node -e`, `perl -e`, `ruby -e` e `--eval=`, que abre arquivo do projeto para escrita, com a saída dele redirecionada para o projeto, e o `bash -c`, `sh -c` e `eval`, lidos de novo por dentro) e manda usar `Edit` ou `Write`, que conferem o trecho exato e deixam o registro de quem escreveu. Fora do projeto (scratchpad, `/tmp`), a saída de programa gravada em arquivo, o `cp`, o `mv` e o python de destino calculado (`mkdtemp`, argumento), de conteúdo que é saída de programa, ou só de leitura passam. Comando que o parser não lê também passa |
 | Antes de chamar um subagente, e depois dele | `aviso-fable` | aviso ao modelo | Fable indisponível: troca o fable pelo opus na chamada e diz como fixar o opus (10.3) |
@@ -1081,7 +1083,7 @@ Trava que falha barra: o `safety-net`, a `trava-pleno` e a `trava-escrita` sem `
 | Depois de cada lote de ferramentas | `aviso-lote` | aviso ao modelo | A cada três respostas seguidas com uma ferramenta só, lembra do lote (seção 13) |
 | Ao fim de cada resposta | `aviso-contexto` | aviso ao usuário | Uma linha por situação, uma vez cada: plano aprovado, plano novo, plano concluído, conversa grande, pausa ou troca de modelo que releu a conversa. Depois dela, ou sozinha, a linha do cache: até que horas ele vale e o que custa reler o contexto depois (seção 13). Nada sai com a instalação pela metade, e sem plano em aberto as frases não citam plano (seção 13) |
 | | `aviso-cache` (só OpenCode) | aviso ao usuário | Toast de 15 s com o estado do cache do modelo, no fim da resposta (seção 10) |
-| | `aviso-travas` | aviso ao usuário | Trava de commit desligada |
+| | `aviso-travas` | aviso ao usuário | Trava de commit desligada, ou problema na lista de guarda |
 | A cada turno | `statusline.py` | rodapé | Contexto, custo e esforço da sessão, fora do contexto do modelo |
 | `git commit` | `pre-commit` e `commit-msg` | **trava** | Material de IA fora do commit, a spec junto, arquivo de outra frente (com frentes em execução) e, se o projeto versiona pelo commit, Conventional Commits (10.2 e 10.2B) |
 | `git push` | `pre-push` | **trava** | Se o projeto versiona pelo commit: push sem tag na branch de deploy (10.2B) |
@@ -1113,7 +1115,7 @@ Teste: `node .opencode/plugins/aviso-cache.test.mjs`.
 | Onde | `.claude/hooks/safety-net.sh` e `.opencode/plugins/safety-net.js` |
 |---|---|
 | Quando roda | Antes de **todo** comando de terminal que o agente tenta executar, e de toda leitura pelas ferramentas nativas do OpenCode |
-| O que faz | Lê o comando e bloqueia o que for destrutivo antes de ele chegar ao shell. E bloqueia leitura de arquivo intocável: confere o caminho contra os `Read(...)` do `permissions.deny`. Ler, escrever ou mandar para fora um arquivo de segredo (`.env`) passa pela guarda, na seção 10.1B |
+| O que faz | Lê o comando e bloqueia o que for destrutivo antes de ele chegar ao shell. E bloqueia leitura de arquivo intocável: confere o caminho contra os `Read(...)` do `permissions.deny`. Ler, escrever ou mandar para fora um arquivo de segredo (`.env`) passa pela guarda, na seção 10.1B, que também lê a lista de guarda do projeto |
 | Como se testa | `sh .claude/hooks/safety-net.test.sh` e `node .opencode/plugins/safety-net.test.mjs`. Pedem `git` instalado e a raiz gravável: as fixtures do `git grep` rodam num repositório descartável que o harness cria dentro da raiz e apaga ao sair. O de shell pode passar de um minuto |
 
 Ele existe em dois runtimes porque a mesma proteção precisa valer nos dois. As regras são as
@@ -1140,20 +1142,26 @@ Ele barra acidente, não intenção: o que lê o arquivo por um caminho que a li
 
 **O que a trava promete.** Ela é proteção contra acidente, não segurança: barra os comandos destrutivos conhecidos, na forma comum, para o agente e para quem digita sem olhar. Não promete barrar quem quer contornar a regra de propósito. Segurança de verdade é outra camada: sandbox, um usuário de banco sem permissão de apagar e branch protegida no repositório remoto.
 
-**A conf do `safety-net` (`.claude/hooks/safety-net.conf`).** Com `BANCO_NASCE_DE_MIGRATION=1` ela libera `migrate` e `db:seed` onde a base é greenfield. O hook lê a conf como dado, sem executá-la, e ela vale inteira ou não vale: toda linha tem de ser vazia, comentário com `#` no começo, `BANCO_NASCE_DE_MIGRATION=0` ou `BANCO_NASCE_DE_MIGRATION=1`, e a chave não pode aparecer com 0 e com 1 ao mesmo tempo. `export`, aspas e comentário depois do valor não se aceitam. Conf que não vale não libera nada e não para o resto do trabalho: `migrate` e `db:seed` seguem barrados, e a mensagem de bloqueio do `migrate` e do `db:seed`, nos dois runtimes, traz a linha com problema e a correção. A conf que existe mas não é arquivo comum (diretório, FIFO, link para dispositivo) também não vale: não libera nada e não para o trabalho, e o aviso é `safety-net.conf não é um arquivo comum`. No Claude Code, o `aviso-travas` repete esse aviso na abertura da sessão e no fim de cada resposta, até a conf ser corrigida. Para conferir sem rodar comando nenhum, `.claude/hooks/safety-net.sh --conf` sai 0, calado, quando a conf vale ou não existe, e sai 2 com uma linha quando não vale. A variável de ambiente `BANCO_NASCE_DE_MIGRATION` não libera mais nada: só a conf libera.
+**A lista do projeto.** O que apaga dado numa ferramenta deste projeto (o banco, o contêiner, a nuvem) não é regra do kit: vem de `.claude/guarda.json`, explicada na seção 10.1B.
 
 **Comando de várias linhas.** Quebra de linha, `&`, `<(` e `>(` contam como encadeado, e um comando assim não sai mais pela lista de seguros: as regras decidem. Os redirecionamentos `2>&1` e `&> arquivo` não contam. O preço é que um texto de várias linhas que só cita um comando perigoso (numa mensagem de commit ou num `cat > arquivo <<EOF`) pode ser barrado. A mensagem diz a saída: grave o texto com o `Write`, e no commit use `git commit -F <arquivo>`.
 
 **Regra que não roda barra.** Se uma regra da trava não consegue rodar (o `grep` dela falha), a chamada é barrada com a mensagem dizendo que a regra falhou. Antes, alguns pontos passavam calados. Trava que falha barra, é a regra do cabeçalho do hook.
 
-### 10.1B. A guarda de segredo: o `.env` no Bash
+### 10.1B. A guarda: segredo, listas e peças da trava
 
 | Onde | `.claude/hooks/guarda/` no projeto; o código do kit fica em `pecas/claude/hooks/guarda/` |
 | Quem chama | O `safety-net.sh`, no Claude Code, e o plugin do OpenCode, antes de todo comando `Bash` |
-| O que faz | Diz se o comando lê, cria, reescreve, apaga ou envia, pelo nome, um arquivo de segredo, e barra com o motivo |
-| Como se testa | No kit: `python3 tests/guarda-casos.test.py` (o leitor dos casos) e `python3 tests/guarda-dados.test.py` (as tabelas) |
+| O que faz | Barra, com o motivo, o comando que toca um arquivo de segredo, que apaga ou reverte sem volta, ou que muda uma peça da própria trava |
+| Como se testa | No kit: `python3 tests/guarda-casos.test.py` (o leitor dos casos), `guarda-dados.test.py` (as tabelas), `guarda-destrutivo.test.py` (as regras), `guarda-lista.test.py` (a lista do projeto) e `guarda-pecas.test.py` (as peças) |
 
-**O que é.** A guarda é um programa Python que usa só a biblioteca padrão. Ela lê o comando como o shell o lê (separa os comandos encadeados, os redirecionamentos e as substituições) e diz se algum deles toca num arquivo de segredo. Ela não roda o comando. Ela não lista programa perigoso, container nem linguagem: lista só quem recebe texto sem executar nem abrir (o `echo`, o padrão do `grep`, a mensagem do `commit`), e essa lista fica na tabela `dados/programas.json`. Todo o resto é conferido: se o comando abre um nome de segredo, barra. Programa novo já nasce coberto, e o erro que sobra é barrar a mais, nunca de menos. Os nomes de segredo ficam em `dados/segredos.json`.
+**O que é.** A guarda é um programa Python que usa só a biblioteca padrão. Ela lê o comando como o shell o lê (separa os comandos encadeados, os redirecionamentos e as substituições) e não o roda. Três juízes dão o veredito: o do segredo, o do que apaga ou reverte (`destrutivo.py`, com o formato das regras em `regras.py` e a lista do projeto em `lista.py`) e o das peças da trava (`pecas.py`).
+
+**Sem a pasta da guarda.** A trava só chama a guarda se ela estiver ao lado dela, em `.claude/hooks/guarda/`. Sem a pasta, a trava barra todo comando `Bash`, inclusive o do `atualizar`, com uma linha dizendo que a guarda não está lá e que é preciso restaurar a pasta `guarda/` do kit. O agente não consegue se consertar pelo `Bash`. O reparo é no terminal, fora do agente: `npx @bsdesenv/prumo atualizar --aplicar` traz a pasta que falta, e `npx @bsdesenv/prumo instalar` reinstala. O limite da trava vale aqui também: é proteção contra acidente, não segurança (seção 10.1).
+
+#### O segredo
+
+O juiz do segredo não lista programa perigoso, container nem linguagem: lista só quem recebe texto sem executar nem abrir (o `echo`, o padrão do `grep`, a mensagem do `commit`), e essa lista fica na tabela `dados/programas.json`. Todo o resto é conferido: se o comando abre um nome de segredo, barra. Programa novo já nasce coberto, e o erro que sobra é barrar a mais, nunca de menos. Os nomes de segredo ficam em `dados/segredos.json`.
 
 **A trava chama a guarda.** O `safety-net.sh` chama a guarda para o `Bash` antes de qualquer outra checagem, e só soma bloqueio: se a guarda barra, o comando barra com a linha dela; se passa, a trava segue como antes. Se a guarda não consegue julgar (JSON quebrado, erro inesperado), o comando também barra, porque a trava que falha não libera.
 
@@ -1163,7 +1171,7 @@ Ele barra acidente, não intenção: o que lê o arquivo por um caminho que a li
 
 **Quem só carrega o arquivo.** Passa a opção que entrega o arquivo a um programa sem mostrá-lo: `--env-file`, `--envfile` e `--secret`, em qualquer programa, `dotenv -e`, `dotenv -f` e `dotenvx -f`. A lista fica em `carrega`, em `dados/programas.json`. Barram, por exemplo, `foreman start -e .env`, `honcho -e .env start`, `godotenv -f .env`, `env-cmd -f .env`, `python -m dotenv -f .env` e `make dev ENV_FILE=.env`. O `-e` ou o `-f` não basta para liberar um programa, porque serve a outra coisa no comando que ele roda: `env-cmd tail -f .env` mostra o arquivo. Sem a opção, o `foreman`, o `honcho`, o `godotenv` e o `env-cmd` leem o `.env` sozinhos, e passam. Para um arquivo de outro nome, `dotenv -e .env.local -- <comando>` passa.
 
-**O nome dentro de um texto.** O argumento de um programa que não está na lista dos que só recebem texto é conferido como arquivo: `npx jest -t 'lê o .env'` barra. O `echo`, o padrão do `grep` e a mensagem do `git commit` passam.
+**O nome dentro de um texto.** O argumento de um programa que não está na lista dos que só recebem texto é conferido como arquivo: `npx jest -t 'lê o .env'` barra. O `echo`, o padrão do `grep`, a mensagem do `git commit` e o que se procura com `-S` e `-G` no git (`git log -S '.env'`) passam.
 
 **`--explicar`: perguntar sem rodar.** Diz se a guarda barraria um comando, sem rodá-lo. Sai 0 nos dois casos; o que importa é a primeira linha. Na raiz do projeto:
 
@@ -1207,13 +1215,112 @@ Busca sem opção de oculto (`rg SENHA`) não lê o `.env` e passa. O glob do `r
 
 **Campo de código com nome de objeto.** Um campo como `process.env.DB` passa, porque `process` é um dos objetos que a guarda conhece (a lista está em `dados/segredos.json`, na chave `objetos_de_codigo`, junto de `this`, `self`, `config`, `app`, `meta`, `Bun` e `Deno`). Um objeto fora dessa lista faz o mesmo formato barrar como se fosse o arquivo de segredo: `node -e "console.log(c.env.DB)"` e `ruby -e 'puts Rails.env.test?'` barram com `abre o arquivo de segredo`. Isso é barrar a mais, e não um limite. Para conferir: `python3 -I .claude/hooks/guarda/guarda.py --explicar 'node -e "console.log(process.env.DB)"'` diz `passa`.
 
-**Sem a pasta da guarda.** A trava só chama a guarda se ela estiver ao lado dela, em `.claude/hooks/guarda/`. Sem a pasta, a trava barra todo comando `Bash`, inclusive o do `atualizar`, com uma linha dizendo que a guarda não está lá e que é preciso restaurar a pasta `guarda/` do kit. O agente não consegue se consertar pelo `Bash`. O reparo é no terminal, fora do agente: `npx @bsdesenv/prumo atualizar --aplicar` traz a pasta que falta, e `npx @bsdesenv/prumo instalar` reinstala. O limite da trava vale aqui também: é proteção contra acidente, não segurança (seção 10.1).
+#### O que apaga ou reverte: as duas listas
+
+A guarda barra o comando que uma regra descreve. A regra é um dado, num arquivo JSON, e não código. São duas listas, com o mesmo formato, lidas pelo mesmo programa:
+
+| Lista | Onde | O que traz | Quem muda |
+|---|---|---|---|
+| Do kit | `.claude/hooks/guarda/dados/regras/` | 44 regras iguais em todo projeto: apagar arquivo, git, código que apaga, baixar e rodar, e SQL | A atualização do prumo |
+| Do projeto | `.claude/guarda.json` | O que apaga dado nas ferramentas deste projeto | O assistente soma; a pessoa muda e tira |
+
+A lista do projeto tem três chaves: `leia` (uma frase para quem abre o arquivo), `assuntos` e `regras`.
+
+**Os cinco assuntos.** No segundo passo da instalação, o assistente responde cinco assuntos, cada um com o que o projeto usa, ou "não usa":
+
+- `banco`: o banco, a fila, o cache, a busca e os comandos do framework que mexem nos dados;
+- `conteiner`: o que sobe, para ou apaga contêiner, imagem, volume e rede;
+- `nuvem`: a linha de comando do provedor de nuvem, da orquestração e da infraestrutura;
+- `publicacao`: o que publica pacote, sobe versão ou põe no ar;
+- `atalhos`: os scripts do próprio projeto que fazem algum dos outros, como um `db:reset`.
+
+**Os campos de uma regra.** A regra barra quando todos os campos que ela tem casam, e em cada campo basta um dos valores. Toda regra tem `id`, `motivo`, `barra` e `passa`, e tem `programa`, a não ser a que só olha o `texto`.
+
+| Campo | O que quer dizer |
+|---|---|
+| `id` | O nome da regra, único nas duas listas |
+| `motivo` | Por que barra. Sai na mensagem |
+| `em_vez` | O que fazer no lugar. Sai na mensagem |
+| `barra` | Exemplos que têm de barrar |
+| `passa` | Exemplos que têm de passar, com o mesmo programa: mostram que a regra não barra demais |
+| `programa` | O nome do programa, com `*`. Sozinho, só vale quando o programa é o próprio comando |
+| `subcomando` | Palavras nesta ordem depois do programa, pulando opção (`volume rm`) |
+| `opcoes` | Grupos de opções, e precisa de uma de cada grupo. `-r` vale dentro de `-rf`, e o `*` cobre a abreviação (`--r*`) |
+| `argumentos` | Uma palavra em qualquer lugar depois do programa, com `*` |
+| `texto` | Expressão regular sobre o que se entrega ao programa. Só para SQL e código |
+| `para_o_shell` | `true`: a regra vale quando a saída do programa vai a um shell |
+| `exceto` | A regra não vale quando todos os operandos casam com este padrão |
+
+Um exemplo, com o `estoquectl`, que é uma ferramenta inventada. É o que o assistente escreve em `.claude/guarda.novas.json`:
+
+```json
+{"assuntos": {"banco": "estoquectl, o banco deste projeto"},
+ "regras": [{"id": "estoquectl-zera",
+             "programa": ["estoquectl"], "subcomando": ["zerar"],
+             "motivo": "apaga todos os dados do banco",
+             "em_vez": "estoquectl exportar, e peça à pessoa",
+             "barra": ["estoquectl zerar", "sudo estoquectl zerar --tudo"],
+             "passa": ["estoquectl listar"]}]}
+```
+
+Somada a regra, `estoquectl zerar` é barrado, e a mensagem diz o motivo, a regra, a lista e o que fazer:
+
+```
+safety-net: comando bloqueado
+Motivo: apaga todos os dados do banco (regra estoquectl-zera, lista do projeto)
+Em vez disso: estoquectl exportar, e peça à pessoa
+Comando: estoquectl zerar
+Se a ação é intencional, peça ao usuário para rodar manualmente.
+```
+
+**Os três modos.** Rodam na raiz do projeto, com `python3 .claude/hooks/guarda/guarda.py` antes. O `settings.json` do kit já os deixa no `allow`.
+
+| Modo | O que faz |
+|---|---|
+| `--conferir` | Mostra a resposta de cada assunto, roda os exemplos e diz o que falta, o que procurar e o formato da resposta. Sai 1 enquanto faltar algo |
+| `--somar` | Põe na lista o que está em `.claude/guarda.novas.json`. Entra tudo ou nada; entrando, o rascunho sai |
+| `--aviso` | Uma linha por problema: a lista não existe, não se lê ou perdeu regra em relação ao último commit. Com tudo certo, nada. Sai 0 |
+
+O `--somar` recusa, e diz todos os erros de uma vez: o exemplo que devia barrar e não barra por esta regra; o exemplo que devia passar e é barrado; a regra sem exemplo, com campo que não existe ou com o `id` de uma do kit; o `id` que já está na lista com outro conteúdo; o assunto que não existe ou que já tem outra resposta.
+
+**Quem muda o quê.** O assistente só soma: regra nova e resposta de assunto vazio. Mudar ou tirar uma regra ou uma resposta é com a pessoa, no editor. As regras do kit vêm pela atualização.
+
+**A lista que não se lê barra tudo.** Com JSON quebrado, regra fora do formato ou marcas de junção do git, todo comando do terminal é barrado, e a mensagem diz o arquivo, a linha e o que fazer. Só passa o `--conferir`, sozinho na linha, e a pessoa conserta o arquivo no editor. A lista que não existe não é falha: valem só as regras do kit.
+
+**O aviso.** No Claude Code, o `aviso-travas` mostra à pessoa as linhas do `--aviso`, na abertura da sessão e no fim de cada resposta. Regra tirada da lista aparece ali até a mudança ir ao commit.
+
+#### As peças da trava
+
+São peças: a lista `.claude/guarda.json`, a pasta `guarda/`, o `safety-net.sh`, os `trava-*.py`, a pasta `prumo_frente/` e o plugin do OpenCode. O assistente não as muda sem querer:
+
+- **Nas ferramentas de arquivo**, nos dois assistentes, cada uma tem sua linha `Edit(...)` no `deny`.
+- **No terminal**, o comando que cita uma peça só passa se o programa só lê, se é a própria peça que roda ou se é o prumo. De quem copia, só o destino conta. O código que cita uma peça (`python3 -c`, heredoc) passa quando não tem nada que escreva. A lista dos programas está em `dados/pecas.json`.
+- **As pastas** `.claude/hooks` e `.opencode/plugins` valem inteiras, e a pasta que guarda uma peça vale como ela: apagar ou trocar a `.claude` é mexer na trava. Outro arquivo entra ali pela ferramenta de edição, ou com o nome no destino (`cp a.md .claude/a.md`).
+- **Os dois `settings` e os arquivos de servidor** (seção 10.1C) também valem como peça no terminal. Na edição, eles pedem o seu sim.
+
+Valem as peças da pasta do próprio projeto. A cópia noutra pasta não é peça.
+
+#### O que a trava promete
+
+A trava impede a catástrofe: o que um assistente faria sem querer, num dia comum, e não teria volta. Ela não promete segurar quem quer burlar, nem cobrir todo jeito raro de escrever um comando.
+
+**Os limites das listas e das peças:**
+
+- Quem quer burlar consegue. A trava impede o acidente, e a mudança numa peça aparece no git.
+- O programa que mexe numa peça, ou apaga dado, sem dizer isso no comando, passa: a trava lê o comando, não o que o programa faz por dentro. O assunto `atalhos` cobre os scripts do projeto que o assistente conhece.
+- O código que cita uma peça e tem uma palavra de escrita é barrado, mesmo que só a leia ou que escreva noutro arquivo. Leia com `cat` ou `jq`, e escreva o outro pela ferramenta de edição.
+- Entre a instalação e o segundo passo, os comandos das ferramentas do projeto passam.
+- O texto que chega a um programa por dentro da linha (pelo cano de um laço, ou por um arquivo gravado e usado ali mesmo) não é seguido.
+- Há jeitos raros de trocar uma peça que passam: por uma lista de arquivos (`xargs`), com o caminho montado em pedaços, com uma opção de valor depois do destino, com `cp -t` ou de dentro de um contêiner.
+- O nome trocado do programa (um link, um alias) escapa da regra.
+- Sem a `.claude/` no git, não há com o que comparar, e o aviso não diz a regra que sumiu.
+- O OpenCode não tem aviso no fim da resposta. Nele, a falta da lista aparece na tela do `instalar` e do `atualizar` e no `--conferir`. A lista quebrada barra nos dois assistentes.
 
 ### 10.1C. O servidor MCP: quem pergunta antes de gravar
 
-Um servidor MCP é um programa que roda na sua máquina a cada sessão, e o comando dele não passa pela trava de `Bash`. Por isso a pergunta vem antes de gravar: depois, só o terminal do Claude Code espera o seu sim para ligar o servidor.
+Um servidor MCP é um programa que roda na sua máquina a cada sessão, e o comando dele não passa pela trava de `Bash`. Por isso a pergunta vem antes de gravar: depois, só o terminal do Claude Code espera o seu sim para ligar o servidor. Os dois `settings` do Claude Code pedem o mesmo sim, porque é neles que a trava se desliga.
 
-São três os arquivos que guardam servidor: `.mcp.json`, `opencode.json` e `opencode.jsonc`, em qualquer pasta do projeto. A pergunta vale para os dois assistentes.
+São cinco os arquivos que pedem o sim, em qualquer pasta do projeto: os três que guardam servidor (`.mcp.json`, `opencode.json` e `opencode.jsonc`) e os dois `settings` (`.claude/settings.json` e `.claude/settings.local.json`). A pergunta vale para os dois assistentes.
 
 | Quem grava pela ferramenta de arquivo | O que acontece |
 |---|---|
@@ -1221,17 +1328,17 @@ São três os arquivos que guardam servidor: `.mcp.json`, `opencode.json` e `ope
 | OpenCode | Pergunta antes de gravar |
 | OpenCode, `plan` e `explore` | Não gravam |
 
-A tabela foi medida em 24/12/2026, com o Claude Code 2.1.357 e o OpenCode 1.19.5. No Claude Code, a pergunta é o `permissions.ask` do `settings.json`. No OpenCode, o plugin do kit a põe logo depois da regra geral da pessoa.
+A tabela foi medida em 24/12/2026, com o Claude Code 2.1.357 e o OpenCode 1.19.5, nos arquivos de servidor; os dois `settings` usam a mesma pergunta. No Claude Code, a pergunta é o `permissions.ask` do `settings.json`. No OpenCode, o plugin do kit a põe logo depois da regra geral da pessoa.
 
-**O que é barrado no OpenCode.** Dois caminhos escapam da pergunta do OpenCode, e a trava os barra, com o motivo e o jeito certo. O primeiro é mover um arquivo por cima de um dos três, com o `*** Move to:` do `apply_patch`, porque o OpenCode só confere a origem do movimento. O segundo é escrever o nome com outra maiúscula, como `.MCP.json`, que no macOS é o mesmo arquivo. O caminho é normalizado antes de comparar, e `.mcp.json/.` é o `.mcp.json`. A mensagem manda gravar com o `edit` ou o `write`, no nome certo, que é onde a pergunta aparece.
+**O que é barrado no OpenCode.** Dois caminhos escapam da pergunta do OpenCode, e a trava os barra, com o motivo e o jeito certo. O primeiro é mover um arquivo por cima de um dos cinco, com o `*** Move to:` do `apply_patch`, porque o OpenCode só confere a origem do movimento. O segundo é escrever o nome com outra maiúscula, como `.MCP.json`, que no macOS é o mesmo arquivo. O caminho é normalizado antes de comparar, e `.mcp.json/.` é o `.mcp.json`. A mensagem manda gravar com o `edit` ou o `write`, no nome certo, que é onde a pergunta aparece.
 
 **A regra da pessoa vale.** No Claude Code, só um `ask` ou um `deny` seu nesses arquivos dispensa a pergunta do kit; um `allow` não vence a pergunta. No OpenCode, a pergunta entra depois da sua regra geral (`*`), então um `*: allow` no fim ainda pergunta. A sua regra por caminho vem depois dela e vence, esteja no `edit` ou na chave geral, e a proibição por pasta continua proibindo.
 
 **Os limites, por inteiro.** A pergunta não cobre:
 
-- Gravar o servidor por comando de terminal (`>`, `tee`, `claude mcp add`). No OpenCode e no modo sem permissões do Claude Code, isso passa sem pergunta.
+- Gravar o servidor por um comando que não cita o arquivo (`claude mcp add`), ou num arquivo de servidor de uma subpasta. No OpenCode e no modo sem permissões do Claude Code, isso passa sem pergunta. O comando que escreve no arquivo da raiz do projeto (`>`, `tee`) é barrado, porque ali ele é peça da trava.
 - Gravar por um link simbólico, no OpenCode. O link se cria por comando de terminal, e a gravação nele não pergunta. O Claude Code recusa.
-- Os outros arquivos que ligam programa. Um agente em `.claude/agents/` pode trazer o próprio servidor, um arquivo em `.opencode/plugins/` roda na partida, e o `.claude/settings.json` guarda as três regras do kit e os ganchos. No Claude Code, o modo padrão pergunta antes de gravar em qualquer um deles. O modo que aceita edições pergunta em `.claude/` e grava em `.opencode/plugins/` sem perguntar. No automático, o assistente decide. No sem permissões e no OpenCode, a gravação passa.
+- Os outros arquivos que ligam programa. Um agente em `.claude/agents/` pode trazer o próprio servidor, e um arquivo novo em `.opencode/plugins/` roda na partida. Pela ferramenta de arquivo, o modo padrão do Claude Code pergunta antes de gravar em qualquer um deles. O modo que aceita edições pergunta em `.claude/` e grava em `.opencode/plugins/` sem perguntar. No automático, o assistente decide. No sem permissões e no OpenCode, a gravação passa. Pelo terminal, a pasta `.opencode/plugins/` é peça da trava.
 - O servidor que chega pelo `git pull`. No terminal do Claude Code, ele espera a aprovação. Na extensão e no OpenCode, liga.
 
 ### 10.2. `pre-commit` e `commit-msg`: a spec honesta
@@ -1748,6 +1855,7 @@ A fronteira do kit não é *genérico contra específico*. É **template contra 
 | `pecas/spec/analyze/SKILL.md` com marcador | `.claude/skills/spec-analyze/` com os comandos do projeto |
 | `pecas/memory/spec-e-a-fonte-de-verdade.md` | `~/.claude/projects/<slug>/memory/` |
 | `pecas/claude/settings.json` com marcador | `.claude/settings.json` resolvido |
+| `pecas/claude/guarda.json` com marcador | `.claude/guarda.json`, com os cinco assuntos respondidos pelo `--somar` |
 | `pecas/mcp/mcp.json` com lacuna | `.mcp.json` com o caminho real |
 
 Cópia direta, sem instanciação: `pecas/spec/SKILL.md`, `pecas/spec/consumo/SKILL.md`, `pecas/spec/prumo/SKILL.md` (a skill que continua a instalação e a atualização pela frase curta, nos dois assistentes), `instalar-review.sh`, `verificar-plano.sh`, `verificar-preambulo.sh`, `verificar.test.sh`, `verificar-entrega.test.sh` e quatro das cinco memórias (`planos-em-docs-plans`, `executor-nome-modelo-runtime`, `estruturar-resposta-em-passos` e `buscar-o-padrao-antes-de-decidir`), que valem iguais em todo projeto.
@@ -1831,14 +1939,16 @@ ainda tem marcador faz o fim mandar dizer ao agente "continue a atualização do
 antigas é ignorado e sai no `--aplicar`.
 
 **O `settings.json` é instância, mas o que ele deve ao kit se confere.** Copiado uma vez na
-instalação, ele não recebe o que o kit acrescenta depois. O `atualizar.py` cobra dele cinco
+instalação, ele não recebe o que o kit acrescenta depois. O `atualizar.py` cobra dele seis
 coisas, todas pelas peças que o projeto tem: o hook do kit ligado no evento certo, o
-`"onFailure": "block"` nas travas, o `attribution` vazio, o `allow` dos scripts do kit e as
-perguntas do `ask`. A regra de
+`"onFailure": "block"` nas travas, o `attribution` vazio, o `allow` dos scripts do kit, as
+perguntas do `ask` e a proteção das peças da trava no `deny`. A regra de
 `allow` que falta entra, salvo se uma regra do projeto já alcançar o script, até por curinga, como
 `Bash(python3:*)`, ou se o projeto o puser no `ask` ou no `deny`. A pergunta do kit que falta
-(`Edit(...)` do `.mcp.json`, do `opencode.json` ou do `opencode.jsonc`) entra quando nenhuma regra de
-`ask` ou de `deny` do projeto a alcança: o `allow` não a dispensa. Nenhuma regra sai. O `--aplicar` regrava só quando o resto do arquivo fica igual byte a byte. Com formato
+(`Edit(...)` do `.mcp.json`, do `opencode.json`, do `opencode.jsonc` ou de um dos dois `settings`) entra
+quando nenhuma regra de `ask` ou de `deny` do projeto a alcança: o `allow` não a dispensa. A proteção que
+falta (`Edit(...)` no `deny` para a lista, a pasta `guarda/`, o `safety-net.sh`, os `trava-*.py`, a
+`prumo_frente/` e o plugin do OpenCode) entra quando nenhum `deny` do projeto a alcança. Nenhuma regra sai. O `--aplicar` regrava só quando o resto do arquivo fica igual byte a byte. Com formato
 próprio, a pendência traz o trecho exato a colar, e não segura a versão.
 
 **O modelo do OpenCode que ficou sem preencher se acerta.** Com `<MODELO_PRINCIPAL>`, `<MODELO_LEVE>`
@@ -2459,7 +2569,7 @@ uma pasta com `__init__.py`, e a docstring dele diz o papel:
 | Camada | Papel | Módulos |
 |---|---|---|
 | `nucleo/` | Decide sobre dado. Não toca o disco nem a tela. | `allows`, `caminhos`, `estado`, `features`, `hooks`, `pre_commit` |
-| `borda/` | Lê o projeto e o kit, e entrega o que leu ao núcleo. O disco, o git e os processos de fora moram aqui. | `diagnostico`, `fonte`, `instancias`, `migracao`, `projeto`, `settings` |
+| `borda/` | Lê o projeto e o kit, e entrega o que leu ao núcleo. O disco, o git e os processos de fora moram aqui. | `diagnostico`, `fonte`, `heranca`, `instancias`, `migracao`, `projeto`, `settings` |
 | `tela/` | Cor, símbolo, seletores e perguntas à pessoa. | `escolhas`, `instalacao`, `relatorio` |
 
 O `borda/instancias.py` acha as instâncias que a instalação traria para as escolhas do projeto e que
