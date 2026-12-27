@@ -1245,7 +1245,7 @@ A lista do projeto tem três chaves: `leia` (uma frase para quem abre o arquivo)
 | `programa` | O nome do programa, com `*`. Sozinho, só vale quando o programa é o próprio comando |
 | `subcomando` | Palavras nesta ordem depois do programa, pulando opção (`volume rm`). Maiúscula conta: quem usa `flushall` e `FLUSHALL` lista os dois |
 | `opcoes` | Grupos de opções, e precisa de uma de cada grupo. `-r` vale dentro de `-rf`, e o `*` cobre a abreviação (`--r*`) |
-| `argumentos` | Uma palavra em qualquer lugar depois do programa, com `*` |
+| `argumentos` | Uma palavra em qualquer lugar depois do programa, com `*`. No programa que só apaga, como o `dropdb`, `[!-]*` barra com um nome, e o `dropdb --help` fica de exemplo em `passa` |
 | `texto` | Expressão regular sobre o que se entrega ao programa. Só para SQL e código |
 | `para_o_shell` | `true`: a regra vale quando a saída do programa vai a um shell |
 | `exceto` | A regra não vale quando todos os operandos casam com este padrão |
@@ -1308,6 +1308,10 @@ A trava impede a catástrofe: o que um assistente faria sem querer, num dia comu
 - Quem quer burlar consegue. A trava impede o acidente, e a mudança numa peça aparece no git.
 - O programa que mexe numa peça, ou apaga dado, sem dizer isso no comando, passa: a trava lê o comando, não o que o programa faz por dentro. O assunto `atalhos` cobre os scripts do projeto que o assistente conhece.
 - O código que cita uma peça e tem uma palavra de escrita é barrado, mesmo que só a leia ou que escreva noutro arquivo. Leia com `cat` ou `jq`, e escreva o outro pela ferramenta de edição.
+- O comando montado dentro de um código (`python3 -c` que chama o Docker), guardado numa variável e rodado depois (`CMD='...'; $CMD`) ou posto no `crontab` não é lido.
+- O asterisco sozinho não conta como peça: na pasta das peças, um comando só com `*` passa. O caminho com a pasta (`.claude/*`) barra.
+- `pytest`, `ruff` e outros que só leem, com um arquivo de `.claude/hooks` na linha, são barrados: a guarda não os tem na lista dos que só leem.
+- Uma chave repetida no JSON da lista vale pela última. O `--somar` nunca escreve assim.
 - Entre a instalação e o segundo passo, os comandos das ferramentas do projeto passam.
 - O texto que chega a um programa por dentro da linha (pelo cano de um laço, ou por um arquivo gravado e usado ali mesmo) não é seguido.
 - Há jeitos raros de trocar uma peça que passam: por uma lista de arquivos (`xargs`), com o caminho montado em pedaços, com uma opção de valor depois do destino, com `cp -t` ou de dentro de um contêiner.
