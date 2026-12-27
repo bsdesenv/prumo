@@ -1309,7 +1309,7 @@ A trava impede a catástrofe: o que um assistente faria sem querer, num dia comu
 - O programa que mexe numa peça, ou apaga dado, sem dizer isso no comando, passa: a trava lê o comando, não o que o programa faz por dentro. O assunto `atalhos` cobre os scripts do projeto que o assistente conhece.
 - O código que cita uma peça e tem uma palavra de escrita é barrado, mesmo que só a leia ou que escreva noutro arquivo. Leia com `cat` ou `jq`, e escreva o outro pela ferramenta de edição.
 - O comando montado dentro de um código (`python3 -c` que chama o Docker), guardado numa variável e rodado depois (`CMD='...'; $CMD`) ou posto no `crontab` não é lido.
-- O asterisco sozinho não conta como peça: na pasta das peças, um comando só com `*` passa. O caminho com a pasta (`.claude/*`) barra.
+- O asterisco sozinho não conta como peça: na raiz do projeto e na pasta das peças, um comando só com `*` passa. O caminho com a pasta (`.claude/*`) barra.
 - `pytest`, `ruff` e outros que só leem, com um arquivo de `.claude/hooks` na linha, são barrados: a guarda não os tem na lista dos que só leem.
 - Uma chave repetida no JSON da lista vale pela última. O `--somar` nunca escreve assim.
 - Entre a instalação e o segundo passo, os comandos das ferramentas do projeto passam.

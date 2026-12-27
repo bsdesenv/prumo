@@ -1,6 +1,6 @@
 # A lista de guarda de cada projeto, e as regras da trava em dado
 
-> 26/12/2026 · kit `prumo` · arquivo vivo · status: aprovado em 26/12/2026 · devs: 1 ·
+> 26/12/2026 · kit `prumo` · arquivo vivo · status: concluído em 27/12/2026 · devs: 1 ·
 > Executa a F2 do parecer [161226-guarda-de-comandos](161226-guarda-de-comandos.md), que o dono aprovou em 16/12/2026. O porquê, o estudo e as decisões dele estão lá.
 > Lema: a trava aprende as ferramentas do projeto, e só a pessoa a afrouxa.
 > Linha de base: `sh testar.sh` verde no commit em que o plano for aprovado.
@@ -25,7 +25,7 @@ Medido em 26/12/2026 com a trava da 1.9.1 e com o protótipo. Os comandos entram
 | 1.283 comandos do dia a dia, e 68 que leem, copiam ou rodam as peças | barra 1 | nenhum a mais |
 | Tempo de uma chamada da guarda, em 240 pares | 54 ms | 9 ms a mais |
 
-O protótipo, as 91 regras e os casos estão em [provas/](261226-a-lista-de-guarda-do-projeto/provas), e o [montar.sh](261226-a-lista-de-guarda-do-projeto/provas/montar.sh) monta a pasta em que cada medida se repete. Nos 1.540 casos, 80 citam o `.env`: quem os barra é o juiz do segredo, que fica como está.
+O protótipo, as 91 regras e os casos saíram no fecho e ficam no git, no commit 221da65, em `docs/plans/261226-a-lista-de-guarda-do-projeto/provas`; o `montar.sh` monta a pasta em que cada medida se repete. Nos 1.540 casos, 80 citam o `.env`: quem os barra é o juiz do segredo, que fica como está.
 
 ## Alternativas medidas e deixadas
 
@@ -232,6 +232,9 @@ Verificação:
 - Sem o `.claude/` no git, não há com o que comparar, e o aviso não diz a regra que sumiu.
 - O OpenCode não tem aviso no fim da resposta, para nenhum problema da trava. Quem usa só ele sabe que a lista falta pela tela do `instalar` e do `atualizar` e pelo `--conferir`. A lista quebrada barra nos dois.
 - O nome trocado do programa (um link, um alias) escapa da regra.
+- Achados no fecho, e deixados pela régua. Passam: o comando montado dentro de um código (`python3 -c`, `node -e`, `php -r`), guardado numa variável e rodado depois, ou posto no `crontab`; o `docker rm -fv=false`; o asterisco sozinho na pasta das peças; `git restore -WS .`; uma chave repetida no JSON da lista, que vale pela última.
+- Barram à toa: `pytest`, `ruff`, `bat` e `tac` com um arquivo de `.claude/hooks` na linha; `git restore --staged .claude/settings.json`; o texto de `gcloud compute ssh vm --command='cat > x' <<EOF`.
+- O `--conferir` mostra uma regra malformada por vez. Com o `safety-net.sh` editado e a pessoa mandando trocar, ele é copiado antes da `guarda/`. Com a trava editada, o ensaio do `atualizar` ainda anuncia a herança.
 
 ## Perguntas em aberto
 
@@ -375,3 +378,33 @@ Fechamento: juiz-medio · não fecha. Ele achou mais um jeito de trocar uma peç
 Ao dono: os achados, quase todos de forma rara, tinham levado o protótipo a um módulo novo e a 345 linhas de código. O dono pôs a régua do Contexto, e o plano foi cortado: saíram a tarefa e a decisão de seguir o texto por dentro da linha, a junção de conflito pelo `--somar` e o juiz das peças longo. Ficaram dos achados os comandos do próprio prumo, a cópia para a pasta das peças, a opção depois do destino, o sim da pessoa no `settings.json` e os testes que faltavam no `escreve`. O corte não passou por outra rodada: foi conferido com os casos, com a comparação das 1.540 formas e com o validador.
 
 ## Comunicados
+
+## Execução
+
+- As 8 tarefas saíram de 26 a 27/12/2026, do 6b87f26 ao 5ff8da4, e as correções do fecho, do a1ae7e2 ao 221da65.
+- Desvio da T-3301: subiu de `mecanico` para `pleno`.
+- Desvio da T-3305: a lista herdada nasce antes das cópias, porque depois delas a lista do modelo, vazia, já existe.
+- MONTAGEM, T-3301: o `tests/atualizar-sem-escrita.test.py` só passa com o `settings.json` já no commit, e a tarefa não dizia.
+- MONTAGEM, T-3302: o `escreve` e o `verifica` não tinham o `tests/guarda-segredo.test.py`, que a mudança alcança.
+- MONTAGEM, T-3304: o `escreve` citava `pecas/claude/.gitignore`, e o arquivo é `pecas/claude/gitignore`.
+- A base pública de 975 casos do parecer não existe mais em disco, nem a lista dos 18 furos. No lugar da conta de furos, os textos dos testes dos dois projetos (cc-safety-net e nah) foram baixados de novo e passados pelas duas travas, à procura do que a 1.9.1 barrava e a nova solta.
+
+Conferência do fecho, em 27/12/2026, no 5ff8da4, com casos rodados:
+
+Painel: 2 juízes · passar um comando que apaga · trabalhar um dia comum
+
+- passar um comando que apaga · juiz-forte · 1 BLOQUEIA, 1 CORRIGE, 6 NOTA
+- trabalhar um dia comum · juiz-forte · 0 BLOQUEIA, 4 CORRIGE, 4 NOTA
+
+Aceitos: o BLOQUEIA, que era o bloco entregue ao `ssh`, ao `su` e ao `sudo -i`, barrado na 1.9.1 e solto aqui; os 5 CORRIGE, entre eles o `SELECT *` barrado num projeto com `opencode.json`; e das NOTA, a ordem da cópia, a conf de quem mantém a trava editada, a sobra do Docker na trava antiga e dois textos. As outras são os limites do fecho, acima.
+Rebatidos: nenhum.
+Fechamento, em 27/12/2026, no 221da65, sobre as correções: juiz-forte · fecha · 0 BLOQUEIA, 0 CORRIGE, 4 NOTA. Ele comparou 2.271 comandos entre o 5ff8da4 e o 221da65, com os 1.234 inofensivos: nenhum comando comum passou a barrar. As NOTA são os limites do fecho, e mais uma forma rara que passa: `sudo -iu deploy <<EOF`.
+Ao dono: nada.
+
+Provas no 221da65:
+
+- `sh testar.sh` inteiro verde num clone limpo, 175 harnesses, e o CI verde nas três máquinas.
+- As 1.540 formas, pela trava inteira e com a lista herdada: 1.408 barradas nas duas, 132 só na nova, nenhuma solta.
+- Das bases públicas, 2.400 textos numa amostra regular de 17.826: 1 solto, o `docker rm -fv=false`.
+- Pela porta do `npx`, da 1.9.1 publicada para o pacote montado: 221 conferências em 11 casos, nenhuma falha.
+- O segundo passo com o Claude Code de verdade (Sonnet), numa loja em Node e num sistema em Python: cinco assuntos respondidos nos dois, 8 e 15 regras. Dos comandos escolhidos antes, 22 de 22 que apagam barrados e 40 de 40 do dia a dia passando. No segundo projeto, a pessoa precisou dizer "pode somar". O gasto foi de US$ 1,70, com as rodadas em que a bancada recusava a gravação. Dali veio a frase da ajuda sobre o programa que só apaga.
