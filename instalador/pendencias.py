@@ -38,6 +38,8 @@ SOBRA_FLAG = "--opcional {c}=sim"
 # o marcador de modelo, e o papel que ele pede; a origem do runtime vem do sinal da instancia
 MARCADOR_MODELO = {"<MODELO_PRINCIPAL>": "principal", "<MODELO_LEVE>": "leve",
                    "<MODELO_PLENO>": "pleno"}
+# o marcador da lista de guarda: quem o responde é o --somar, e a pendência diz o comando em vez de mandar preencher à mão
+MARCADOR_LISTA = "__O_QUE_O_PROJETO_USA__"
 # o sinal da seção do ambiente à parte: o receber, pelo npx ou pelo ambiente.py do kit clonado
 RECEBE_AMBIENTE = re.compile(r"""ambiente(\.py["']?)?\s+receber""")
 
@@ -182,6 +184,10 @@ def deduzir(ctx, acoes):
             continue
         onde, achados = achou
         nomes = [m for m in achados if m not in MARCADOR_MODELO]
+        if MARCADOR_LISTA in nomes:
+            nomes.remove(MARCADOR_LISTA)
+            add("agente", onde, "responda o que o projeto usa em cada assunto da lista de guarda: rode "
+                                "`python3 .claude/hooks/guarda/guarda.py --conferir`, que diz o que procurar e como somar")
         if nomes:
             add("agente", onde, "preencha " + ", ".join(nomes) + " com o que é do projeto")
         if inst.get("sinal") == "claude":

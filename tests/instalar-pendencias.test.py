@@ -330,6 +330,34 @@ def lido(rel):
         return f.read()
 
 
+# a lista de guarda: a instancia do manifesto real, respondida pelo --somar da guarda instalada no projeto
+novo()
+LISTA = {"pecas": [], "opcionais": REAL["opcionais"],
+         "instancias": [i for i in REAL["instancias"] if i["destino"] == ".claude/guarda.json"]}
+escrever(os.path.join(PROJ, ".claude", "guarda.json"), lido("pecas/claude/guarda.json"))
+shutil.copytree(os.path.join(ORIGEM, "pecas", "claude", "hooks", "guarda"), os.path.join(PROJ, ".claude", "hooks", "guarda"),
+                ignore=shutil.ignore_patterns("__pycache__"))
+
+
+def da_lista():
+    return [p for p in deduzir(manifesto=LISTA) if p["onde"] and p["onde"].startswith(".claude/guarda.json:")]
+
+
+def somar(assuntos):
+    escrever(os.path.join(PROJ, ".claude", "guarda.novas.json"), json.dumps({"assuntos": dict.fromkeys(assuntos, "x")}))
+    return subprocess.run(["python3", "-I", "-B", os.path.join(PROJ, ".claude", "hooks", "guarda", "guarda.py"), "--somar"],
+                          capture_output=True).returncode
+
+
+antes = da_lista()
+parcial = somar(["banco", "conteiner", "nuvem", "publicacao"])
+com_quatro = da_lista()
+resto = somar(["atalhos"])
+conferir("a pendencia da lista cita o conferir e some com os cinco respondidos",
+         len(antes) == 1 and antes[0]["categoria"] == "agente" and "guarda.py --conferir" in antes[0]["texto"]
+         and "preencha" not in antes[0]["texto"] and parcial == 0 and com_quatro != [] and resto == 0 and da_lista() == [])
+
+
 def copia_do_projeto(rel, trocas):
     """A copia que o projeto tem: a origem com as lacunas antigas preenchidas, e as que `trocas` deixa."""
     texto = lido(rel)

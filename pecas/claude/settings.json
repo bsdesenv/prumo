@@ -135,6 +135,9 @@
       "Bash(npx @bsdesenv/prumo ambiente salvar)",
       "Bash(npx @bsdesenv/prumo ambiente enviar)",
       "Bash(npx @bsdesenv/prumo ambiente estado)",
+      "Bash(python3 .claude/hooks/guarda/guarda.py --conferir)",
+      "Bash(python3 .claude/hooks/guarda/guarda.py --somar)",
+      "Bash(python3 .claude/hooks/guarda/guarda.py --aviso)",
       "__COMANDOS_DE_VERIFICACAO__"
     ]
   },

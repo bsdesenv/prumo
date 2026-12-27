@@ -542,6 +542,13 @@
    "lacunas": []
   },
   {
+   "origem": "pecas/claude/guarda.json",
+   "destino": ".claude/guarda.json",
+   "sinal": "runtime",
+   "executavel": false,
+   "lacunas": ["__O_QUE_O_PROJETO_USA__"]
+  },
+  {
    "origem": "pecas/claude/hooks/safety-net.fixtures.txt",
    "destino": ".claude/hooks/safety-net.fixtures.txt",
    "sinal": "runtime",

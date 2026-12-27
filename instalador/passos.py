@@ -104,7 +104,7 @@ def _contar(contagem, pend):
         tipo = "memoria"
     elif categoria == "agente" and texto.startswith("escreva"):
         tipo = "documentos"
-    elif categoria == "agente" and texto.startswith("preencha"):
+    elif categoria == "agente" and texto.startswith(("preencha", "responda")):     # "responda": a lista de guarda
         tipo = "arquivos"
     else:
         tipo = "resto"

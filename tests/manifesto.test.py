@@ -110,9 +110,9 @@ RUNTIME = {"pecas/spec/prumo/SKILL.md", "pecas/spec/SKILL.md", "pecas/spec/analy
            "pecas/claude/hooks/guarda",
            "pecas/claude/hooks/trava-aprovacao.py", "pecas/claude/hooks/trava-aprovacao.test.py",
            "pecas/claude/settings.json", "pecas/claude/hooks/safety-net.fixtures.txt",
-           "pecas/claude/gitignore"}
+           "pecas/claude/gitignore", "pecas/claude/guarda.json"}
 com_runtime = {e["origem"] for e in entradas if e["sinal"] == "runtime"}
-conferir("o sinal runtime marca as dezenove entradas dos dois assistentes, e so elas" + (f" ({sorted(com_runtime ^ RUNTIME)})"
+conferir("o sinal runtime marca as vinte entradas dos dois assistentes, e so elas" + (f" ({sorted(com_runtime ^ RUNTIME)})"
          if com_runtime != RUNTIME else ""), com_runtime == RUNTIME)
 # A guarda e a pasta que a trava (safety-net.sh) chama: sem ela a trava instalada fica sem o segredo, entao
 # vai no grupo da trava e no core, que nenhuma escolha do usuario tira
@@ -174,7 +174,10 @@ conferir("o pecas/claude/medir-mcp.py e peca do opcional custo, sinal claude e s
 # Um .claude chamado por python3 no settings sem destino no manifesto fica sem instalar no projeto
 chamados = {c for s in strings(json.loads(ler(os.path.join(AQUI, "pecas", "claude", "settings.json"))))
             for c in re.findall(r'python3\s+"?(?:\$CLAUDE_PROJECT_DIR/)?(\.claude/[^\s"\':)]+)', s)}
-sem_destino = sorted(chamados - {e["destino"] for e in entradas})
+# a entrada que é pasta vale por arquivo: o chamado dentro dela tem destino quando a origem traz o arquivo
+sem_destino = sorted(c for c in chamados if not any(
+    c == e["destino"] or c.startswith(e["destino"] + "/")
+    and os.path.isfile(os.path.join(AQUI, e["origem"], c[len(e["destino"]) + 1:])) for e in entradas))
 conferir("todo .claude que o pecas/claude/settings.json chama por python3 tem destino no manifesto"
          + (f" (faltam {sem_destino})" if sem_destino else ""), bool(chamados) and not sem_destino)
 

@@ -1,0 +1,11 @@
+{
+ "leia": "Lista de guarda deste projeto: quem muda uma regra é a pessoa, no editor; o assistente só soma, pelo `python3 .claude/hooks/guarda/guarda.py --somar`.",
+ "assuntos": {
+  "banco": "__O_QUE_O_PROJETO_USA__",
+  "conteiner": "__O_QUE_O_PROJETO_USA__",
+  "nuvem": "__O_QUE_O_PROJETO_USA__",
+  "publicacao": "__O_QUE_O_PROJETO_USA__",
+  "atalhos": "__O_QUE_O_PROJETO_USA__"
+ },
+ "regras": []
+}

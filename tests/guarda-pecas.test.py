@@ -71,6 +71,8 @@ for raiz in (PROJETO, OUTRA):
     arquivos(raiz, ".claude/guarda.json", ".claude/settings.json", ".claude/settings.local.json",
              ".claude/hooks/safety-net.sh", ".claude/hooks/trava-escrita.py", ".opencode/plugins/safety-net.js", ".mcp.json",
              "opencode.json", "opencode.jsonc", ".claude/agents/pleno.md", "docs/a.md")
+    with open(os.path.join(raiz, ".claude", "guarda.json"), "w", encoding="utf-8") as f:     # a vazia não se lê, e barraria tudo
+        f.write('{"regras": []}\n')
 os.environ["CLAUDE_PROJECT_DIR"] = PROJETO      # o Claude Code a entrega ao gancho, e o caso que a usa a lê daqui
 
 LIDOS = [(s, c) for s, c, _ in portao.ler(CASOS)]

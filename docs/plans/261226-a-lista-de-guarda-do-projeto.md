@@ -294,7 +294,7 @@ justificativa: o gargalo é o guarda.py, que as tarefas da guarda escrevem em fi
 - decidir: pergunta: a lista de quem só lê nesta tabela | a que a guarda já tem (`so_olha`, `padrao`), com o que falta somado, para não manter duas
 - justificativa_pleno: o juiz, a tabela e os casos se provam no mesmo teste; a tabela e os casos vêm prontos das provas
 
-### T-3304 — A lista do projeto: conferir, somar e avisar [pendente]
+### T-3304 — A lista do projeto: conferir, somar e avisar [concluida]
 - refs: AC-3300, AC-3301, AC-3302, AC-3306
 - depende: T-3303
 - escreve: pecas/claude/hooks/guarda/lista.py, pecas/claude/hooks/guarda/guarda.py, pecas/claude/guarda.json, pecas/claude/settings.json, pecas/claude/.gitignore, maquina.json, instalador/pendencias.py, tests/guarda-lista.test.py, tests/guarda-entrada.test.py, tests/guarda-mutacao.test.py, tests/instalar-pendencias.test.py, tests/instalacao.test.sh, pecas/opencode/plugins/safety-net.test.mjs

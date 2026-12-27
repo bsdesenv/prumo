@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A entrada da guarda: o hook do Bash, e as duas formas de conferir um comando à mão.
+"""A entrada da guarda: o hook do Bash, as duas formas de conferir um comando à mão e os três modos da lista do projeto.
 
 Sem argumento, lê o JSON do hook na entrada padrão: sai 0 (passa) ou 2 (barra, com o motivo na saída de erro). Ferramenta
 que não é Bash passa. O que a guarda não consegue julgar (JSON quebrado, erro inesperado) barra, porque a trava que falha
@@ -7,6 +7,7 @@ não libera.
 
 - `--explicar "<comando>" [--pasta P]`: diz se o comando barra ou passa, com o motivo e o que fazer, sem rodá-lo.
 - `--casos <arquivo> [--pasta P]`: julga os casos B e P do arquivo e mostra só o que diverge (sai 1 se houver).
+- `--conferir`, `--somar` e `--aviso`: a lista de guarda do projeto (lista.py).
 
 Este arquivo é o ponto de entrada, rodado como arquivo e não como pasta, para não gerar __pycache__. Antes de importar o
 resto, ele põe a própria pasta no sys.path: do Python 3.11 em diante, o `-I` não a põe sozinho.
@@ -22,6 +23,7 @@ import adaptador  # noqa: E402
 import casos  # noqa: E402
 import dados  # noqa: E402
 import destrutivo  # noqa: E402
+import lista  # noqa: E402
 import pecas  # noqa: E402
 import segredo  # noqa: E402
 
@@ -30,7 +32,8 @@ DEMOROU = destrutivo.Motivo(
     "não deu para conferir o comando em %d segundos: diga uma pasta menor, ou um comando mais curto" % PRAZO)
 USO = ('uso: guarda.py                                  (o hook: o JSON na entrada padrão)\n'
        '     guarda.py --explicar "<comando>" [--pasta P]\n'
-       '     guarda.py --casos <arquivo> [--pasta P]\n')
+       '     guarda.py --casos <arquivo> [--pasta P]\n'
+       '     guarda.py --conferir | --somar | --aviso      (a lista de guarda do projeto)\n')
 
 
 class PassouDoPrazo(Exception):
@@ -49,7 +52,7 @@ def julgar(comando, pasta):
     signal.signal(signal.SIGALRM, passou)
     signal.setitimer(signal.ITIMER_REAL, PRAZO, 1)
     try:
-        motivo = segredo.julga(comando, pasta) or destrutivo.julga(comando, pasta) or pecas.julga(comando, pasta)
+        motivo = segredo.julga(comando, pasta) or lista.julga(comando, pasta) or pecas.julga(comando, pasta)
     except PassouDoPrazo:
         return DEMOROU
     finally:
@@ -87,13 +90,12 @@ def conferir_casos(arquivo, pasta):
         sys.stderr.write("%s\n" % erro)
         return 1
     programas, segredos = dados.carregar()
-    tabela = destrutivo.carregar()
     divergencias = 0
     for sentido, comando, linha in lidos:
         if sentido == "L":
             continue
         motivo = (segredo.julga(comando, pasta, programas, segredos)
-                  or destrutivo.julga(comando, pasta, tabela, programas)
+                  or lista.julga(comando, pasta, programas)
                   or pecas.julga(comando, pasta, programas=programas))
         if (motivo is not None) != (sentido == "B"):
             print("%s:%d esperado %s, deu %s: %s" % (arquivo, linha, sentido, motivo or "passa", comando))
@@ -102,11 +104,14 @@ def conferir_casos(arquivo, pasta):
 
 
 MODOS = {"--explicar": explicar, "--casos": conferir_casos}
+DA_LISTA = {"--conferir": lista.conferir, "--somar": lista.somar, "--aviso": lista.aviso}
 
 
 def main(argv):
     if not argv:
         return hook()
+    if len(argv) == 1 and argv[0] in DA_LISTA:
+        return DA_LISTA[argv[0]]()
     if argv[0] not in MODOS or len(argv) not in (2, 4) or (len(argv) == 4 and argv[2] != "--pasta"):
         sys.stderr.write(USO)
         return 1

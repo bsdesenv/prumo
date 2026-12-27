@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Harness da mutação da guarda: tira de cada vez uma entrada das tabelas de dados/, troca de cada vez um trecho do código
-(segredo.py, busca.py, disco.py, o prazo do guarda.py, o visiveis do usos.py, o destrutivo.py, o regras.py e o pecas.py), e
-confere que algum caso falha.
+(segredo.py, busca.py, disco.py, o prazo do guarda.py, o visiveis do usos.py, o destrutivo.py, o regras.py o pecas.py e o
+lista.py), e confere que algum caso falha.
 
 Uso:  python3 tests/guarda-mutacao.test.py   (de qualquer diretório)
 
@@ -18,8 +18,8 @@ memória com o trecho trocado e posto no lugar do original. Cada troca prova uma
 exatamente uma vez reprova: o código mudou, e o mutante tem de acompanhar. O mutante que quebra conta como quem barra, que
 é o que o hook faz com o erro. O prazo (PRAZOS) tem outra via: o guarda.py compilado sem o trecho julga uma função lenta, e o
 veredito dele (DEMOROU) tem de sair. O visiveis do usos.py (VISIVEIS) também: o usos.py compilado sem o trecho tem de mudar o
-que ele mostra como comando. O destrutivo.py e o regras.py (DESTRUTIVOS) e o pecas.py (PECAS) também: cada troca tem de
-falhar a prova dela.
+que ele mostra como comando. O destrutivo.py e o regras.py (DESTRUTIVOS), o pecas.py (PECAS) e o lista.py (LISTA)
+também: cada troca tem de falhar a prova dela.
 
 Os casos que têm de matar são os do portão (tests/guarda/casos/*.txt, menos os das peças, na pasta limpa) e as sondas: um
 caso por entrada, montado da própria entrada (`sudo echo .env` passa por causa do `sudo` em `lancadores`; `rg --hidden SENHA .` barra na
@@ -28,8 +28,10 @@ a que não dá reprova o teste, com o comando na saída: nenhuma é descartada. 
 saída a lista, e ela reprova o teste. Não há lista de sobreviventes aceitos: o que não muda o que a guarda faz sai dos dados
 ou do código, ou ganha a sonda ou o caso que o mate.
 """
+import contextlib
 import copy
 import glob
+import io
 import json
 import os
 import shutil
@@ -570,6 +572,76 @@ PECAS = [
 ]
 
 
+# O que a lista do projeto não pode perder. Cada prova aponta o módulo compilado para uma lista e um rascunho de prova.
+def regra_de_prova(nome="x-zera", programa="x", **mais):
+    return dict({"id": nome, "programa": [programa], "subcomando": ["zerar"], "motivo": "m",
+                 "barra": [programa + " zerar"], "passa": [programa + " listar"]}, **mais)
+
+
+def na_lista(m, lista, rascunho=None):
+    """Põe a lista (texto, ou as regras dela) e o rascunho numa pasta nova, e aponta o módulo para eles."""
+    onde = tempfile.mkdtemp(dir=RAIZ)
+    m.LISTA, m.RASCUNHO = os.path.join(onde, "guarda.json"), os.path.join(onde, "guarda.novas.json")
+    for arquivo, texto in ((m.LISTA, lista), (m.RASCUNHO, rascunho)):
+        if texto is not None:
+            with open(arquivo, "w", encoding="utf-8") as f:
+                f.write(texto if isinstance(texto, str) else json.dumps({"regras": texto}))
+    return onde
+
+
+def somar_calado(m):
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as erros:
+        codigo = m.somar()
+    return codigo, erros.getvalue()
+
+
+def recusa_sem_gravar(rascunho):
+    def prova(m):
+        na_lista(m, [regra_de_prova()], rascunho)
+        with open(m.LISTA, encoding="utf-8") as f:
+            antes = f.read()
+        codigo, _ = somar_calado(m)
+        with open(m.LISTA, encoding="utf-8") as f:
+            return codigo == 1 and f.read() == antes
+    return prova
+
+
+def todos_os_erros(m):
+    na_lista(m, [], [regra_de_prova("um", barra=["ls"]), regra_de_prova("dois", barra=["ls"])])
+    erros = somar_calado(m)[1]
+    return "regra um:" in erros and "regra dois:" in erros
+
+
+def grava_sem_seguir_link(m):
+    onde = na_lista(m, None, [regra_de_prova()])
+    fora = os.path.join(onde, "fora.json")
+    with open(fora, "w", encoding="utf-8") as f:
+        f.write('{"regras": []}')
+    os.symlink(fora, m.LISTA)
+    somar_calado(m)
+    with open(fora, encoding="utf-8") as f:
+        return f.read() == '{"regras": []}' and not os.path.islink(m.LISTA)
+
+
+def quebrada_barra(m):
+    na_lista(m, "{")
+    return m.julga("ls", RAIZ) is not None
+
+
+LISTA = [
+    ("não grava antes de conferir", "lista.py", "    if erros:\n        sys.stderr.write(",
+     "    _gravar(nova)\n    if erros:\n        sys.stderr.write(", recusa_sem_gravar([regra_de_prova("y", barra=["ls"])])),
+    ("os erros saem todos, não só o primeiro", "lista.py", "for e in erros)", "for e in erros[:1])", todos_os_erros),
+    ("a regra que já está não se troca", "lista.py", 'iguais = [r for r in regras if r["id"] == crua["id"]]',
+     'regras, iguais = [r for r in regras if r["id"] != crua["id"]], []',
+     recusa_sem_gravar([regra_de_prova(programa="y")])),
+    ("o link no lugar da lista não se segue", "lista.py", "os.replace(temporario, LISTA)",
+     "os.replace(temporario, os.path.realpath(LISTA))", grava_sem_seguir_link),
+    ("a lista quebrada não vale como vazia", "lista.py", "    except ErroLista as erro:\n        confere =",
+     "    except ErroLista as erro:\n        return None\n        confere =", quebrada_barra),
+]
+
+
 def trocar_cada(provas):
     """(o que não passa no código inteiro, o que sobrevive à troca, o que não acha o trecho), como nomes."""
     ruins = [rotulo for rotulo, arquivo, _, _, prova in provas if not prova(compilado(arquivo))]
@@ -792,6 +864,11 @@ try:
     conferir("cada trecho das peças trocado faz a prova falhar: %d trechos, %d sobreviventes, %d sem trecho%s%s" % (
         len(PECAS), len(vivas_pec), len(velhas_pec), lista("sobrevive", vivas_pec),
         lista("trecho não aparece uma vez", velhas_pec)), aprova(vivas_pec + velhas_pec))
+    ruins, vivas_lis, velhas_lis = trocar_cada(LISTA)
+    conferir("as provas da lista passam no código inteiro%s" % lista("não passa", ruins), not ruins)
+    conferir("cada trecho da lista trocado faz a prova falhar: %d trechos, %d sobreviventes, %d sem trecho%s%s" % (
+        len(LISTA), len(vivas_lis), len(velhas_lis), lista("sobrevive", vivas_lis),
+        lista("trecho não aparece uma vez", velhas_lis)), aprova(vivas_lis + velhas_lis))
 
     # a sobrevivente posta de propósito: uma entrada que nenhum caso toca aparece na lista e faria o teste falhar
     postas = copy.deepcopy(TABELAS)

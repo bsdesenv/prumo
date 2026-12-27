@@ -673,6 +673,11 @@ const LISTA = join(FALSO, "lista")
 copiaTrava(LISTA)
 writeFileSync(join(LISTA, ".claude", "settings.json"), JSON.stringify({ permissions: { deny: ["Edit(**/.claude/guarda.json)"] } }))
 await falhando("BLOQUEIA", LISTA, [{ tool: "edit" }, { args: { filePath: join(LISTA, ".claude", "guarda.json"), oldString: "a", newString: "b" } }], "casa com Edit(**/.claude/guarda.json)", "edit em .claude/guarda.json")
+// A lista do projeto: a regra que ela soma barra o bash pelo plugin, e a mensagem diz de que lista veio. O `estoquectl` é
+// uma ferramenta inventada.
+writeFileSync(join(LISTA, ".claude", "guarda.json"), JSON.stringify({ regras: [{ id: "estoquectl-zera", programa: ["estoquectl"],
+  subcomando: ["zerar"], motivo: "apaga todos os dados do banco", barra: ["estoquectl zerar"], passa: ["estoquectl listar"] }] }))
+await falhando("BLOQUEIA", LISTA, [{ tool: "bash" }, { args: { command: "sudo estoquectl zerar" } }], "(regra estoquectl-zera, lista do projeto)", "a regra da lista do projeto barra pelo plugin")
 
 console.log(`plugin opencode: ${passou} passaram, ${falhou} falharam`)
 if (falhou) {

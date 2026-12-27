@@ -2123,11 +2123,11 @@ mostra uma coisa só:
 Um fim de instalação com passos do dev, no pipe e sem cor:
 
 ```tela
-Instalado  241 arquivos, nada sobrescrito
+Instalado  243 arquivos, nada sobrescrito
 
 O agente termina lendo o seu projeto:
   escreve a spec/ e o CLAUDE.md             4 documentos
-  preenche o que só o projeto sabe          10 arquivos
+  preenche o que só o projeto sabe          11 arquivos
   decide os extras que dependem do código   6 módulos
   anota a memória                           2 itens
   A lista inteira, sem escrever nada:

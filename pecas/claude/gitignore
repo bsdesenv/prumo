@@ -4,3 +4,6 @@ settings.local.json
 # O registro antigo da trava e a sobra dele: guardam comandos inteiros, que podem ter senha.
 hooks/safety-net.log
 hooks/safety-net.log.tmp
+
+# O rascunho das regras de guarda: o `guarda.py --somar` o tira quando entra tudo.
+guarda.novas.json
