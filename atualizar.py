@@ -366,7 +366,7 @@ def relatar_estados(a, proj, itens, parados, feitos, enfeita, ui_mod):
         imprimir_resumo_tty(ui_mod, itens, feitos if a.aplicar else 0, a.aplicar)
     for estado in ORDEM:
         for i in itens:
-            if i["estado"] == estado:
+            if i["estado"] == estado and not i.get("herdada"):
                 nota, n = "", nome(proj, i["destino"])
                 if estado in ("editada", "sobra"):
                     grupo = "" if i.get("sozinha", True) or estado == "sobra" else f"; o grupo {i['grupo']} espera junto"
@@ -399,7 +399,7 @@ def relatar_estados(a, proj, itens, parados, feitos, enfeita, ui_mod):
                     palavra = "%-9s" % estado
                 imprimir_detalhe(f"  {palavra} ", f"{n}{nota}", ui_mod)
     for i in itens:  # a instância que voltou: o relatório diz o que e por quê
-        if i.get("instancia") and i["estado"] == "ok":
+        if i.get("instancia") and i["estado"] == "ok" and not i.get("herdada"):
             imprimir_detalhe("  voltou    ", f"{nome(proj, i['destino'])}  ({i['porque']})", ui_mod)
     for i in itens:  # ninguém escolheu apagar a aposentada: o relatório diz o que o kit tirou
         if i["estado"] == "retirada":

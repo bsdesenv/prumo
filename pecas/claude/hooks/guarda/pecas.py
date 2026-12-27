@@ -27,8 +27,9 @@ DO_PROJETO = re.compile(r"\$\((?:pwd|git)[^)]*\)(?=/|$)")   # `$(pwd)` e `$(git 
 CODIGO = re.compile(r"[\s('\"]")
 ESCREVE = re.compile(r"['\"][wax]\+?['\"]|write|dump\(|remove|unlink|rename|replace|move|copy|rmtree", re.I)
 CAMINHO = re.compile(r"[\w.$~*?{}\[\]/-]+")      # o que pode ser um caminho dentro do código
-EM_VEZ = ("regra nova se soma com `python3 .claude/hooks/guarda/guarda.py --somar`; o resto se muda pela ferramenta de "
-          "edição, que pergunta")
+EM_VEZ = ("regra nova se soma com `python3 .claude/hooks/guarda/guarda.py --somar`; o settings.json, o arquivo de "
+          "servidor e um gancho seu se mudam pela ferramenta de edição, que pergunta; a trava e a lista, só a pessoa, no "
+          "editor dela")
 
 
 class Pecas:
@@ -40,6 +41,8 @@ class Pecas:
     def cita(self, palavra, pastas):
         """A peça que a palavra cita, ou a pasta que guarda as peças."""
         palavra = palavra.partition("=")[2] or palavra
+        if palavra and not palavra.strip("*/"):     # o `*` sozinho não é caminho: o do SQL não é a raiz do projeto
+            return None
         for caminho in (c for pasta in pastas for c in disco.caminhos(palavra, pasta)):
             for c in (os.path.normpath(caminho), os.path.realpath(caminho)):
                 f = os.path.relpath(c, self.raiz) + "/"

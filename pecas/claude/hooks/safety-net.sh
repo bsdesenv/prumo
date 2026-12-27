@@ -1373,7 +1373,6 @@ case "$TEXTO_LIVRE" in
     "cp "*|"mv "*|"touch "*|"mkdir "*|"cat "*|"less "*|"head "*|"tail "*|"grep "*|"awk "*|"sed "*) allow_simple ;;
     "ls"|"ls "*|"pwd"|"cd "*|"echo "*|"which "*|"whoami"|"uname"|"uname "*|"ps"|"ps "*|"top"|"top "*|"htop"|"htop "*|"df"|"df "*|"du"|"du "*|"free"|"free "*) allow_simple ;;
     "ping "*) allow_simple ;;
-    "docker ps"|"docker ps "*|"docker images"|"docker images "*|"docker inspect "*|"docker logs "*) allow_simple ;;
 esac
 
 if acha '^rm[[:space:]]+[^-/][^[:space:]]*$'; then

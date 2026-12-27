@@ -57,7 +57,7 @@ def barra(comando, pasta=PROJETO):
 
 def ensina(motivo):
     return bool(motivo) and "peça da trava, e quem muda é a pessoa" in motivo and "guarda.py --somar" in motivo.em_vez \
-        and "edição, que pergunta" in motivo.em_vez
+        and "edição, que pergunta" in motivo.em_vez and "só a pessoa" in motivo.em_vez
 
 
 def mostrar(titulo, comandos):

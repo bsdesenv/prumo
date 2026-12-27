@@ -1243,7 +1243,7 @@ A lista do projeto tem três chaves: `leia` (uma frase para quem abre o arquivo)
 | `barra` | Exemplos que têm de barrar |
 | `passa` | Exemplos que têm de passar, com o mesmo programa: mostram que a regra não barra demais |
 | `programa` | O nome do programa, com `*`. Sozinho, só vale quando o programa é o próprio comando |
-| `subcomando` | Palavras nesta ordem depois do programa, pulando opção (`volume rm`) |
+| `subcomando` | Palavras nesta ordem depois do programa, pulando opção (`volume rm`). Maiúscula conta: quem usa `flushall` e `FLUSHALL` lista os dois |
 | `opcoes` | Grupos de opções, e precisa de uma de cada grupo. `-r` vale dentro de `-rf`, e o `*` cobre a abreviação (`--r*`) |
 | `argumentos` | Uma palavra em qualquer lugar depois do programa, com `*` |
 | `texto` | Expressão regular sobre o que se entrega ao programa. Só para SQL e código |
@@ -1294,7 +1294,7 @@ São peças: a lista `.claude/guarda.json`, a pasta `guarda/`, o `safety-net.sh`
 
 - **Nas ferramentas de arquivo**, nos dois assistentes, cada uma tem sua linha `Edit(...)` no `deny`.
 - **No terminal**, o comando que cita uma peça só passa se o programa só lê, se é a própria peça que roda ou se é o prumo. De quem copia, só o destino conta. O código que cita uma peça (`python3 -c`, heredoc) passa quando não tem nada que escreva. A lista dos programas está em `dados/pecas.json`.
-- **As pastas** `.claude/hooks` e `.opencode/plugins` valem inteiras, e a pasta que guarda uma peça vale como ela: apagar ou trocar a `.claude` é mexer na trava. Outro arquivo entra ali pela ferramenta de edição, ou com o nome no destino (`cp a.md .claude/a.md`).
+- **As pastas** `.claude/hooks` e `.opencode/plugins` valem inteiras, e a pasta que guarda uma peça vale como ela: apagar ou trocar a `.claude` é mexer na trava. Arquivo que não é peça entra na `.claude/` pela ferramenta de edição ou com o nome no destino (`cp a.md .claude/a.md`); em `.claude/hooks` e `.opencode/plugins`, só pela ferramenta de edição (`cp meu.sh .claude/hooks/meu.sh` barra).
 - **Os dois `settings` e os arquivos de servidor** (seção 10.1C) também valem como peça no terminal. Na edição, eles pedem o seu sim.
 
 Valem as peças da pasta do próprio projeto. A cópia noutra pasta não é peça.

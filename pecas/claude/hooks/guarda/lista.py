@@ -41,6 +41,7 @@ FORMATO = """Formato de .claude/guarda.novas.json (o `estoquectl` é inventado: 
              "barra": ["estoquectl zerar", "sudo estoquectl zerar --tudo"], "passa": ["estoquectl listar"]}]}
 Campos da regra: id, motivo, barra e passa (exemplos; o que passa usa o mesmo programa) e, quando precisa, em_vez,
 programa, subcomando, opcoes (um grupo por lista), argumentos, texto (regex, para SQL e código), para_o_shell, exceto.
+Maiúscula conta no subcomando: quem usa `flushall` e `FLUSHALL` lista os dois.
 Depois: 1. escreva .claude/guarda.novas.json  2. rode `%s --somar`""" % MODO
 
 

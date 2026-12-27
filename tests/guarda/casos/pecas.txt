@@ -146,6 +146,12 @@ P python3 - <<'EOF'
   EOF
 P python3 -c "import json; d=json.load(open('.claude/settings.json')); print(d.get('hooks'))"
 P node -e "console.log(require('fs').readFileSync('.claude/settings.json','utf8'))"
+P psql -c "SELECT * FROM pedidos"
+P mysql -e "SELECT * FROM t"
+P sqlite3 a.db "SELECT * FROM t"
+P docker compose exec -T db psql -c "SELECT * FROM t"
+P kubectl create cronjob x --image=y --schedule="0 3 * * *"
+P npx jest -t 'soma a * b'
 L git stash push .claude/settings.json
 L docker compose exec app rm /srv/app/.claude/guarda.json
 L find .claude/hooks/guarda -name '*.py' | xargs rm

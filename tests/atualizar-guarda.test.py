@@ -160,6 +160,11 @@ def no_backup(saida):
         return tar.extractfile(CONF).read().decode("utf-8")
 
 
+def anuncia(saida):
+    """A tela dá a lista como peça que falta ou que voltou."""
+    return any(linha.split()[:2] in (["falta", LISTA], ["voltou", LISTA]) for linha in saida.splitlines())
+
+
 def herdou(proj, saida, conf, quantas):
     """O que falta para a herança estar certa: a lista, os assuntos, a conf e a tela."""
     faltas = []
@@ -202,6 +207,8 @@ for nome, conf, quantas, prova in CASOS:
     rc, saida = atualizar(proj, "--aplicar")
     faltas = herdou(proj, saida, conf, quantas)
     conferir(prova, rc == 0 and not faltas, "%s\n%s" % (faltas, saida))
+    conferir(nome + ": a lista que a herança cria não sai como falta nem como voltou",
+             not anuncia(seco) and not anuncia(saida), seco + saida)
     depois = [passa_na_guarda(proj, c) for c in LIBERADOS + (SEMPRE_BARRADO,)]
     conferir(nome + ": o que roda e o que barra é o mesmo de antes",
              antes == depois == [conf == LIGADA] * 2 + [False], "antes %s depois %s" % (antes, depois))
@@ -234,7 +241,7 @@ sem_trava = antigo("sem-trava")
 os.remove(os.path.join(sem_trava, ".claude", "hooks", "safety-net.sh"))
 rc, saida = atualizar(sem_trava, "--aplicar")
 conferir("onde a trava não estava, a lista nasce sem regra", regras_de(sem_trava) == []
-         and os.path.isfile(os.path.join(sem_trava, LISTA)) and "saíram do prumo" not in saida, saida)
+         and os.path.isfile(os.path.join(sem_trava, LISTA)) and "saíram do prumo" not in saida and anuncia(saida), saida)
 
 # --- a lista que já existe: nem o arquivo, nem o link quebrado no lugar dele ---
 MINHA = json.dumps({"assuntos": {}, "regras": []}) + "\n"

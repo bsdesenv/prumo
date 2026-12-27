@@ -1,6 +1,6 @@
 """A herança da lista de guarda: onde a trava já estava e a lista não, a lista nasce com as regras que saíram do kit.
 
-As regras, e as que a conf liberava, moram no instalador/guarda-herdada.json. A conf é lida como a trava a lê: vale
+As regras, e as que a conf liberava, moram no instalador/guarda-herdada.json. A conf é lida como a trava da 1.9.1 a lia: vale
 inteira ou não vale. Ela sai, com cópia no backup. A lista que já existe não é tocada. A detecção roda antes de
 qualquer cópia: depois delas a trava está lá em todo projeto, e a lista do modelo, vazia, também.
 

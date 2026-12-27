@@ -327,11 +327,16 @@ with tempfile.TemporaryDirectory() as t:
     proj = projeto("todas-faltam", *existem, base=completo)
     rc, saida = rodar(env, proj)
     da_saida = {d for d in INSTANCIAS if linha(saida, "falta", d) is not None}
+    lista = ".claude/guarda.json"  # com a trava instalada, quem a cria é a herança, e a tela a diz só na linha da guarda
+    if re.search(r"^  guarda +o --aplicar cria %s " % re.escape(lista), saida, re.M):
+        da_saida.add(lista)
     conferir("com todas as instancias apagadas, o diagnostico acusa cada uma do manifesto e sai 1",
              rc == 1 and da_saida == set(INSTANCIAS), "rc=%d, sem acusar: %s" % (rc, sorted(set(INSTANCIAS) - da_saida)))
     rc, saida = rodar(env, proj, "--aplicar")
     conferir("com todas apagadas, o --aplicar traz de volta cada uma, e o diagnostico seguinte fecha em 0",
-             all(existe(proj, d) and linha(saida, "voltou", d) == PORQUE for d in INSTANCIAS) and rodar(env, proj)[0] == 0,
+             all(existe(proj, d) and linha(saida, "voltou", d) == PORQUE for d in INSTANCIAS if d != lista)
+             and existe(proj, lista) and re.search(r"^  guarda +criada %s " % re.escape(lista), saida, re.M) is not None
+             and rodar(env, proj)[0] == 0,
              "rc=%d" % rc)
     conferir("nenhuma instancia do manifesto fica sem quem a traga (a saida do atualizar que o roteiro manda ler, ou a lista dele)",
              not sem_quem_traga(da_saida, ROTEIRO), "%d sem quem a traga" % len(sem_quem_traga(da_saida, ROTEIRO)))
