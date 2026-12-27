@@ -414,19 +414,20 @@ const copiaTrava = (dir) => {
 const SEMLISTA = join(FALSO, "semlista")
 copiaTrava(SEMLISTA)
 await falhando("BLOQUEIA", SEMLISTA, [{ tool: "read" }, { args: { filePath: join(SEMLISTA, ".env") } }], COMANDO, "hook sem o settings.json diz o comando")
-// Conf que nao vale (D5 do plano 101226-2) nao libera nada e nao barra o resto: o ls passa, e o migrate
-// barra com o arquivo, a linha e a correcao na mensagem (AC-2006). Os dois casos de conf passam por aqui.
+// A conf saiu do kit: a que sobrar ao lado do hook nao libera nada, e o motivo do bloqueio que o plugin entrega
+// e o da regra da lista do projeto.
 const MIGRATE = [{ tool: "bash" }, { args: { command: "php artisan migrate" } }]
-for (const [nome, conf] of [["conf-exit", "exit 1\n"], ["conf-sintaxe", "if then fi (\n"]]) {
+const HERDADA = JSON.stringify({ regras: [{ id: "artisan-migrate", programa: ["artisan"], subcomando: ["migrate"], motivo: "altera o schema do banco", barra: ["php artisan migrate"], passa: ["php artisan test"] }] })
+for (const [nome, conf] of [["conf-que-liberava", "BANCO_NASCE_DE_MIGRATION=1\n"], ["conf-quebrada", "if then fi (\n"]]) {
   const dir = join(FALSO, nome)
   copiaTrava(dir)
   writeFileSync(join(dir, ".claude", "hooks", "safety-net.conf"), conf)
-  await falhando("PASSA", dir, BASH, "", `${nome} com conf que nao vale: ls passa`)
-  await falhando("BLOQUEIA", dir, MIGRATE, "safety-net.conf, linha 1", `${nome} com conf que nao vale: migrate barra e cita o arquivo e a linha`)
-  await falhando("BLOQUEIA", dir, MIGRATE, "Correção: apague a linha", `${nome} com conf que nao vale: migrate barra com a correcao`)
+  writeFileSync(join(dir, ".claude", "guarda.json"), HERDADA)
+  await falhando("PASSA", dir, BASH, "", `${nome}: ls passa`)
+  await falhando("BLOQUEIA", dir, MIGRATE, "regra artisan-migrate", `${nome}: migrate barra pela regra da lista`)
+  await falhando("BLOQUEIA", dir, MIGRATE, "lista do projeto", `${nome}: o motivo diz a lista`)
 }
 // Comando de duas linhas (D1): a quebra de linha conta como encadeado, e o destrutivo na segunda barra.
-// A pasta nao tem conf, para o caso nao depender dela.
 const DUAS_LINHAS = join(FALSO, "duas-linhas")
 copiaTrava(DUAS_LINHAS)
 await falhando("BLOQUEIA", DUAS_LINHAS, [{ tool: "bash" }, { args: { command: "cd x\ngit reset --hard origin/main" } }], "git reset --hard", "comando em duas linhas barra o destrutivo da segunda")

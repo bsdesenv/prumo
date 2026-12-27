@@ -36,8 +36,6 @@ PASTAS = ["instalador"]
 
 # As exclusoes da D19, cada uma com o motivo. Arquivo inteiro, por prefixo de caminho:
 PREFIXOS_EXCLUIDOS = (
-    # (1) a trava: e protecao, nao configuracao, e o que ela conhece de uma stack sai na F2 da guarda (D20).
-    "pecas/claude/hooks/", "pecas/opencode/plugins/", "tests/guarda/",
     # (6) a manutencao do kit esta fora do escopo (o escopo de hoje nao a alcanca; a lista fica como a D19 a diz).
     "manutencao/",
 )
@@ -54,19 +52,17 @@ ARQUIVOS_EXCLUIDOS = (
 )
 # (4) o exemplo de varios ecossistemas, pelo trecho exato (o numero da linha anda; o trecho nao).
 EXEMPLO_DE_ECOSSISTEMAS = "ex.: *.vue, *.svelte, *.blade.php"
-# (5) a frase do limite da trava (D20), pelo trecho exato, nos três documentos que a dizem: so o trecho sai da
-# linha, e o resto da linha passa de novo pela busca.
-FRASE_DO_LIMITE = "A trava de comandos ainda traz os que apagam o banco no Laravel, e não os de outras stacks."
 TRECHOS_EXCLUIDOS = {
     "maquina.json": [EXEMPLO_DE_ECOSSISTEMAS],
     "pecas/scripts/verificar-template.sh": [EXEMPLO_DE_ECOSSISTEMAS],
-    "README.md": [FRASE_DO_LIMITE],
-    "docs/DOCUMENTACAO.md": [FRASE_DO_LIMITE],
-    "docs/LEIA-ME.md": [FRASE_DO_LIMITE],
 }
 # (7) a chave lacunas_aposentadas do maquina.json, pela chave: guarda o nome da entrada e do marcador que uma
 # versao velha instalou, para o atualizar os reconhecer (T-2515). O mesmo termo fora da chave reprova.
 CHAVE_APOSENTADA = ("maquina.json", "lacunas_aposentadas")
+
+# A trava: as pastas dela no kit, e o que da conf, da chave dela e do modo --conf nao pode voltar (os testes fora).
+PASTAS_DA_TRAVA = ("pecas/claude/hooks/", "pecas/opencode/plugins/")
+RE_CONF = re.compile(r"BANCO_NASCE_DE_MIGRATION|safety-net\.conf|--conf\b")
 
 SERVIDORES_GERAIS = {"chrome-devtools-mcp", "context7"}
 # Os cinco lugares do servidor MCP: instancias do maquina.json (AC-2517), nunca pecas.
@@ -146,6 +142,12 @@ def varrer(raiz):
     return achados
 
 
+def sobras_da_conf(raiz):
+    """Os arquivos da trava, fora os testes, que ainda citam a conf, a chave dela ou o modo --conf."""
+    return [rel for rel in candidatos(raiz) if rel.startswith(PASTAS_DA_TRAVA) and not excluido(rel)
+            and RE_CONF.search(ler(os.path.join(raiz, rel)).decode("utf-8", errors="replace"))]
+
+
 def servidores_do_projeto(projeto):
     """Os servidores MCP dos cinco lugares que o agente mexe: {lugar: conjunto de nomes}. Lugar ausente nao entra."""
     lugares = {}
@@ -211,7 +213,7 @@ def main():
     conferir("o escopo e as exclusoes por arquivo existem no kit", not faltam, str(faltam))
     sem_trecho = [f for f, trechos in TRECHOS_EXCLUIDOS.items() for t in trechos
                   if t not in ler(os.path.join(AQUI, f)).decode("utf-8")]
-    conferir("cada trecho excluido (o exemplo de ecossistemas e a frase do limite) existe no seu arquivo", not sem_trecho,
+    conferir("cada trecho excluido (o exemplo de ecossistemas) existe no seu arquivo", not sem_trecho,
              str(sem_trecho))
     maquina = json.loads(ler(os.path.join(AQUI, "maquina.json")).decode("utf-8"))
     conferir("o maquina.json tem a chave lacunas_aposentadas, na raiz", CHAVE_APOSENTADA[1] in maquina)
@@ -232,6 +234,12 @@ def main():
     base_real = varrer(AQUI)
     conferir("nenhuma linha do escopo cita um termo da lista fora das exclusoes", not base_real,
              "; ".join("%s:%d: %s" % h for h in base_real[:20]) + (" ... (%d)" % len(base_real) if len(base_real) > 20 else ""))
+
+    da_trava = [r for r in candidatos(AQUI) if r.startswith(PASTAS_DA_TRAVA) and not excluido(r)]
+    sobras = sobras_da_conf(AQUI) + ["%s:%d: %s" % h for h in base_real if h[0].startswith(PASTAS_DA_TRAVA)]
+    conferir("a trava nao cita stack, e a conf nao existe mais",
+             "pecas/claude/hooks/safety-net.sh" in da_trava and "pecas/opencode/plugins/safety-net.js" in da_trava
+             and not sobras, str(sobras))
 
     # A instalacao num projeto com artisan e composer.json, nos dois runtimes.
     esperado = {"claude": {".mcp.json", "pleno.md (tools:)", "settings.local.json", "settings.json"}, "opencode": {"opencode.json", "settings.json"},
@@ -266,26 +274,26 @@ def main():
         def primeira_linha(texto):
             return texto.replace("\n", " laravel\n", 1)
 
-        def frase_com_termo_a_mais(texto):
-            return texto.replace(FRASE_DO_LIMITE, FRASE_DO_LIMITE.replace("no Laravel,", "no Laravel, no Quasar,"), 1)
+        def exemplo_com_termo_a_mais(texto):
+            return texto.replace(EXEMPLO_DE_ECOSSISTEMAS, "ex.: *.vue, *.svelte, *.quasar, *.blade.php", 1)
 
         def resto_da_linha_com_termo(texto):
-            return texto.replace(FRASE_DO_LIMITE, FRASE_DO_LIMITE + " Veja o artisan.", 1)
+            return texto.replace(EXEMPLO_DE_ECOSSISTEMAS, EXEMPLO_DE_ECOSSISTEMAS + " Veja o artisan.", 1)
 
         def termo_na_chave(texto):
             return texto.replace('"entrada": "laravel-boost"', '"entrada": "laravel-boost", "extra": "eloquent blade"', 1)
 
-        excluido_da_trava = next(r for r in candidatos(AQUI) if r.startswith("pecas/claude/hooks/"))
         mutacoes = [
             ("o laravel-boost de volta em pecas/mcp/mcp.json", "pecas/mcp/mcp.json", False,
              lambda t: t.replace('"mcpServers": {', '"mcpServers": {\n    "laravel-boost": {"command": "php"},', 1)),
             ("um termo numa linha do COMO-REPLICAR.md", "COMO-REPLICAR.md", False, primeira_linha),
             ("um termo no maquina.json fora da chave lacunas_aposentadas", "maquina.json", False,
              lambda t: t.replace("{\n", '{\n "intruso": "artisan",\n', 1)),
-            ("a frase do limite com um termo a mais, dentro dela (README.md)", "README.md", False, frase_com_termo_a_mais),
-            ("a frase do limite com um termo a mais, no resto da linha (docs/LEIA-ME.md)", "docs/LEIA-ME.md", False,
+            ("o exemplo de ecossistemas com um termo a mais, dentro dele", "maquina.json", False, exemplo_com_termo_a_mais),
+            ("o exemplo de ecossistemas com um termo a mais, no resto da linha", "pecas/scripts/verificar-template.sh", False,
              resto_da_linha_com_termo),
-            ("um termo no arquivo excluido da trava (%s)" % excluido_da_trava, excluido_da_trava, True,
+            ("um termo numa linha do README.md", "README.md", False, primeira_linha),
+            ("um termo numa linha da trava", "pecas/claude/hooks/safety-net.sh", False,
              lambda t: t + "\n# laravel artisan quasar\n"),
             ("um termo no arquivo excluido medir-consumo.py", ARQUIVOS_EXCLUIDOS[0], True,
              lambda t: t + "\n# laravel artisan quasar\n"),
@@ -295,6 +303,10 @@ def main():
             novos = mutar(rel, trocar)
             conferir("mutacao %s: %s" % ("passa" if deve_passar else "reprova", nome), (not novos) if deve_passar else bool(novos),
                      str(novos[:3]))
+        aviso = os.path.join(copia, "pecas/claude/hooks/aviso-travas.py")
+        with open(aviso, "ab") as f:
+            f.write(b'\nRESTO = "safety-net.conf"\n')
+        conferir("mutacao reprova: a conf citada de novo na trava", sobras_da_conf(copia) == ["pecas/claude/hooks/aviso-travas.py"])
 
     if falhas:
         print("sem-stack: %d falha(s)" % len(falhas))

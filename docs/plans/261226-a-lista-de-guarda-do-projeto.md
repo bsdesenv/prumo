@@ -334,7 +334,7 @@ justificativa: o gargalo é o guarda.py, que as tarefas da guarda escrevem em fi
 - executor: pleno
 - decidir: pergunta: um exemplo de regra na DOCUMENTACAO com ferramenta inventada, igual ao da tela | com o git, que todo leitor conhece
 
-### T-3307 — A ferramenta e a conf saem da trava antiga [pendente]
+### T-3307 — A ferramenta e a conf saem da trava antiga [concluida]
 - refs: AC-3303, AC-3307, AC-3310
 - depende: T-3305, T-3306
 - motivo_depende: as seções só saem depois que a atualização leva as regras ao projeto, e a frase dos documentos sai junto da exceção no teste

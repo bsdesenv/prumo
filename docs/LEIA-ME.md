@@ -8,7 +8,6 @@ versão. Mora fora do repositório de qualquer projeto, e cada projeto recebe s�
 instalação: é o que impede o material do kit de entrar no commit de quem o usa.
 
 O prumo serve a qualquer stack: ele não depende de uma linguagem nem de um framework.
-A trava de comandos ainda traz os que apagam o banco no Laravel, e não os de outras stacks.
 
 ## A regra que sustenta o kit
 

@@ -250,15 +250,13 @@ FRASES_SEM_STACK = [
     "No segundo passo da instalação, o agente lê o seu projeto e propõe o que a sua stack pede.",
     "Ele propõe os caminhos, os comandos de teste e de lint, as convenções e os servidores MCP, um de cada vez.",
     "Servidor MCP roda um programa na sua máquina, e por isso o agente só grava o que você aceitar.",
-    "A trava de comandos ainda traz os que apagam o banco no Laravel, e não os de outras stacks.",
 ]
 CRU = open(os.path.join(RAIZ, DOC), encoding="utf-8").read()
 LINHAS = CRU.split("\n")
 for frase in FRASES_SEM_STACK:
     conferir(f"DOCUMENTACAO: a frase '{frase[:36]}' numa linha só", any(frase in linha for linha in LINHAS))
-conferir("DOCUMENTACAO: só a linha do limite cita a stack (Laravel, Quasar, artisan, laravel-boost)",
-         all("A trava de comandos ainda traz" in linha for linha in LINHAS
-             if any(p in linha for p in ("Laravel", "Quasar", "artisan", "laravel-boost"))))
+conferir("DOCUMENTACAO: nenhuma linha cita a stack (Laravel, Quasar, artisan, laravel-boost)",
+         not any(p in linha for linha in LINHAS for p in ("Laravel", "Quasar", "artisan", "laravel-boost")))
 
 
 def blocos_tela(texto):

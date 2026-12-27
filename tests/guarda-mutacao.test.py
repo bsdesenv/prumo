@@ -687,7 +687,7 @@ def ler_portao():
     """Os casos B e P do portão, na pasta limpa: (sentido, comando, 'arquivo:linha')."""
     achados = []
     for arquivo in sorted(glob.glob(os.path.join(CASOS, "*.txt"))):
-        if os.path.basename(arquivo) == "pecas.txt":        # pedem a guarda instalada: quem os julga é o guarda-pecas.test.py
+        if os.path.basename(arquivo) in ("pecas.txt", "herdadas.txt"):  # pedem um projeto montado: guarda-pecas e guarda-herdadas
             continue
         achados += [(s, c, "%s:%d" % (os.path.basename(arquivo), linha))
                     for s, c, linha in portao.ler(arquivo) if s != "L"]

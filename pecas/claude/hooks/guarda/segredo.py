@@ -10,7 +10,7 @@ explica barra, e o que a guarda não consegue ler também, se o texto cita o seg
   gramática do que olha.
 - Campo de código (`process.env.X`, `import.meta.env[...]`) não é citação. O objeto de código sozinho (`app.env`) é nome de
   arquivo, e só deixa de ser citação quando o programa não abre o argumento como arquivo e a pasta onde o comando roda não
-  tem arquivo com esse nome (`php artisan config:show app.env`, sem `app.env` no disco). Depois de um `cd`, o disco da pasta
+  tem arquivo com esse nome (`estoquectl config:show app.env`, sem `app.env` no disco). Depois de um `cd`, o disco da pasta
   não responde pela nova, e o nome conta.
 - A palavra vale como o shell a abre (disco.py): as chaves, o curinga e o link, que vale pelo alvo. O disco só responde pelo
   comando que roda nele: atrás de um lançador (`docker exec`, `ssh`) ou depois de um `cd`, a guarda só olha o nome.

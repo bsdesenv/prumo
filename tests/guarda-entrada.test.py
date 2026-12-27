@@ -165,7 +165,7 @@ conferir("--casos de um P que barra mostra a divergência e sai 1",
          r.returncode == 1 and len(linhas) == 1
          and linhas[0] == "%s:1 esperado P, deu cat abre o arquivo de segredo .env: cat .env" % ARQUIVO_CASOS)
 for arquivo in sorted(glob.glob(os.path.join(CASOS, "*.txt"))):
-    if os.path.basename(arquivo) == "pecas.txt":    # pedem a guarda instalada num projeto: quem os julga é o guarda-pecas.test.py
+    if os.path.basename(arquivo) in ("pecas.txt", "herdadas.txt"):  # pedem um projeto montado: guarda-pecas e guarda-herdadas
         continue
     r = guarda(["--casos", arquivo, "--pasta", LIMPA])
     conferir("--casos sobre %s, com pasta limpa, sai 0 sem divergência" % os.path.basename(arquivo),

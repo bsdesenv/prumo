@@ -395,10 +395,6 @@
         "-D"
       ]
     },
-    "sail exec": {
-      "soltos": 1,
-      "com_valor": []
-    },
     "ddev exec": {
       "soltos": 0,
       "com_valor": [

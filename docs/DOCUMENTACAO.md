@@ -50,7 +50,6 @@ O prumo serve a qualquer stack: ele não depende de uma linguagem nem de um fram
 No segundo passo da instalação, o agente lê o seu projeto e propõe o que a sua stack pede.
 Ele propõe os caminhos, os comandos de teste e de lint, as convenções e os servidores MCP, um de cada vez.
 Servidor MCP roda um programa na sua máquina, e por isso o agente só grava o que você aceitar. O Claude Code e o OpenCode também perguntam, na hora de gravar.
-A trava de comandos ainda traz os que apagam o banco no Laravel, e não os de outras stacks.
 Um `DROP` em SQL é barrado em qualquer stack.
 
 Depois de instalado, um projeto ganha três coisas:

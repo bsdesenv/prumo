@@ -4,9 +4,9 @@
 Prova os dois sentidos: avisa com core.hooksPath ausente ou apontando para outra pasta, com hook sem
 permissao de execucao e com o opencode 2.x num projeto que usa o opencode; cala com tudo ligado, com
 o opencode 1.x, fora de repositorio git, sem hooks do kit e em entrada quebrada. O opencode so se
-confere na abertura: no fim de cada resposta, so o que e rapido. A conf do safety-net avisa nos dois
-eventos quando nao vale (a linha e a correcao), e cala quando vale, quando some, e com o safety-net
-sem o modo --conf, ausente ou que dorme alem de 2 s.
+confere na abertura: no fim de cada resposta, so o que e rapido. A lista de guarda avisa nos dois
+eventos, uma linha por problema (nao existe, nao se le, perdeu regra do ultimo commit), e cala quando
+esta certa, e com a guarda ausente, sem o modo --aviso ou que dorme alem de 2 s.
 """
 import json
 import os
@@ -35,23 +35,22 @@ def escrever(caminho, texto, exe=False):
 
 with tempfile.TemporaryDirectory() as tmp:
     proj, bin_ = os.path.join(tmp, "proj"), os.path.join(tmp, "bin")
-    # O hook roda de uma copia, com o safety-net da copia: a conf de quem usa o kit (se houver, na
-    # pasta de origem) nunca entra no teste, e a conf dos casos da trava fica so nesta pasta temporaria.
+    # O hook roda de uma copia sem a guarda ao lado: a lista de quem usa o kit nunca entra no teste. Os
+    # casos da lista rodam numa copia propria, mais abaixo.
     ORIGEM = os.path.dirname(os.path.abspath(__file__))
     hooks = os.path.join(tmp, "hooks")
     os.makedirs(hooks)
     shutil.copy2(os.path.join(ORIGEM, "aviso-travas.py"), hooks)
-    shutil.copy2(os.path.join(ORIGEM, "safety-net.sh"), hooks)
-    HOOK, SAFETY, CONF = (os.path.join(hooks, n) for n in ("aviso-travas.py", "safety-net.sh", "safety-net.conf"))
+    HOOK = os.path.join(hooks, "aviso-travas.py")
     for h in ("pre-commit", "commit-msg", "post-commit", "post-rewrite", "post-checkout", "post-merge"):
         escrever(os.path.join(proj, "spec", "_fontes", "hooks", h), "#!/bin/sh\nexit 0\n", exe=True)
     subprocess.run(["git", "init", "-q", proj], check=True)
     escrever(os.path.join(bin_, "opencode"), "#!/bin/sh\necho 1.19.5\n", exe=True)
 
-    def rodar(evento="Stop", entrada=None, onde=proj):
+    def rodar(evento="Stop", entrada=None, onde=proj, hook=HOOK):
         e = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         e.update(CLAUDE_PROJECT_DIR=onde, PATH=bin_ + os.pathsep + e["PATH"])
-        r = subprocess.run([sys.executable, HOOK], capture_output=True, text=True, env=e,
+        r = subprocess.run([sys.executable, hook], capture_output=True, text=True, env=e,
                            input=entrada if entrada is not None else json.dumps({"hook_event_name": evento}))
         saidas.append(r.stdout.strip())
         return r.returncode, r.stdout.strip()
@@ -124,49 +123,67 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run(["git", "init", "-q", sem], check=True)
     conferir("repositorio sem os hooks do kit: silencio", rodar(onde=sem) == (0, ""))
 
-    # A conf do safety-net: so a saida 2 com a linha vira aviso, nos dois eventos.
-    LINHA = ("safety-net.conf, linha 1: BLOCKED_EXIT_CODE=0. Por isso ela não libera nada. Correção: apague a "
-             "linha, ou deixe só BANCO_NASCE_DE_MIGRATION=1 (libera migrate e db:seed) ou BANCO_NASCE_DE_MIGRATION=0.")
+    def nos_dois(onde, hook=HOOK):
+        return aviso("Stop", onde=onde, hook=hook), aviso("SessionStart", onde=onde, hook=hook)
 
-    def conf(texto):
+    # A lista de guarda: o projeto com o aviso e a guarda instalados, e a lista ao lado, como a guarda a procura.
+    com_lista = os.path.join(tmp, "com-lista")
+    hooks_l = os.path.join(com_lista, ".claude", "hooks")
+    shutil.copytree(os.path.join(ORIGEM, "guarda"), os.path.join(hooks_l, "guarda"),
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copy2(os.path.join(ORIGEM, "aviso-travas.py"), hooks_l)
+    subprocess.run(["git", "init", "-q", com_lista], check=True)
+    LISTA = os.path.join(com_lista, ".claude", "guarda.json")
+    GUARDA_PY = os.path.join(hooks_l, "guarda", "guarda.py")
+    REGRA = {"id": "x-zera", "programa": ["x"], "motivo": "m", "barra": ["x a"], "passa": ["x b"]}
+
+    def lista(texto):
         if texto is None:
-            if os.path.exists(CONF):
-                os.remove(CONF)
+            if os.path.exists(LISTA):
+                os.remove(LISTA)
         else:
-            escrever(CONF, texto)
+            escrever(LISTA, texto)
 
-    def nos_dois(onde):
-        return aviso("Stop", onde=onde), aviso("SessionStart", onde=onde)
+    def na_lista():
+        return nos_dois(com_lista, os.path.join(hooks_l, "aviso-travas.py"))
 
-    ligado = os.path.join(tmp, "conf")
-    subprocess.run(["git", "init", "-q", ligado], check=True)
-    for h in ("pre-commit", "commit-msg"):
-        escrever(os.path.join(ligado, "spec", "_fontes", "hooks", h), "#!/bin/sh\nexit 0\n", exe=True)
-    subprocess.run(["git", "-C", ligado, "config", "core.hooksPath", "spec/_fontes/hooks"], check=True)
-    conf(None)
-    conferir("conf sem arquivo: silencio nos dois eventos", nos_dois(ligado) == ("", ""))
-    conf("BLOCKED_EXIT_CODE=0\n")
-    conferir("conf que nao vale: a linha e a correcao, no Stop e na abertura", nos_dois(ligado) == (LINHA, LINHA))
-    conf("BANCO_NASCE_DE_MIGRATION=1\n")
-    conferir("conf corrigida: silencio nos dois eventos", nos_dois(ligado) == ("", ""))
-    conf("BLOCKED_EXIT_CODE=0\n")
-    escrever(SAFETY, "#!/bin/sh\nexit 2\n")
-    conferir("hook sem o modo, que sai 2 sem a linha: nao vira aviso", nos_dois(ligado) == ("", ""))
-    shutil.copy2(os.path.join(ORIGEM, "safety-net.sh"), SAFETY)
-    conferir("conf que nao vale com o safety-net real: aviso de novo", nos_dois(ligado) == (LINHA, LINHA))
-    os.remove(SAFETY)
-    conferir("safety-net ausente: silencio e o hook sai 0", rodar("Stop", onde=ligado) == (0, "")
-             and rodar("SessionStart", onde=ligado) == (0, ""))
-    escrever(SAFETY, "#!/bin/sh\nsleep 5\n")
+    def git_l(*args):
+        subprocess.run(["git", "-C", com_lista, "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+                        "-c", "commit.gpgsign=false", *args], check=True, capture_output=True)
+
+    lista(None)
+    ausente = na_lista()
+    lista("{")
+    quebrada = na_lista()
+    lista(json.dumps({"regras": [REGRA]}))
+    git_l("add", ".claude/guarda.json")
+    git_l("commit", "-q", "-m", "lista")
+    certa = na_lista()
+    lista(json.dumps({"regras": []}))
+    sem_regra = na_lista()
+    lista(None)
+    apagada = na_lista()
+    PERDEU = "a lista de guarda perdeu regra em relação ao último commit: x-zera"
+    NAO_EXISTE = "a lista de guarda não existe (.claude/guarda.json): valem só as regras do kit"
+    conferir("a lista com problema avisa uma linha por problema, e a certa nada",
+             ausente == (NAO_EXISTE,) * 2 and certa == ("", "") and sem_regra == (PERDEU,) * 2
+             and apagada == (NAO_EXISTE + "\n" + PERDEU,) * 2 and quebrada[0] == quebrada[1]
+             and quebrada[0].startswith("a lista de guarda não se lê") and "\n" not in quebrada[0])
+    with open(GUARDA_PY, encoding="utf-8") as f:
+        guarda_real = f.read()
+    escrever(GUARDA_PY, "import sys\nprint('uso')\nsys.exit(1)\n")
+    conferir("guarda sem o modo, que sai 1: nao vira aviso", na_lista() == ("", ""))
+    os.remove(GUARDA_PY)
+    conferir("guarda ausente: silencio e o hook sai 0",
+             all(rodar(e, onde=com_lista, hook=os.path.join(hooks_l, "aviso-travas.py")) == (0, "")
+                 for e in ("Stop", "SessionStart")))
+    escrever(GUARDA_PY, "import time\ntime.sleep(5)\n")
     inicio = time.time()
-    dormiu = nos_dois(ligado)
+    dormiu = na_lista()
     gasto = time.time() - inicio
-    conferir("safety-net que dorme alem de 2 s: silencio, sem passar de 2 s por evento",
+    conferir("guarda que dorme alem de 2 s: silencio, sem passar de 2 s por evento",
              dormiu == ("", "") and gasto < 6)
-    shutil.copy2(os.path.join(ORIGEM, "safety-net.sh"), SAFETY)
-    conf("BANCO_NASCE_DE_MIGRATION=1\n")
-    conferir("conf valida com o safety-net do kit: silencio nos dois eventos", nos_dois(ligado) == ("", ""))
-    conf(None)
+    escrever(GUARDA_PY, guarda_real)
 
     # A mensagem neutra com o core.hooksPath de fora do kit (o husky): a frase da guarda soma a da trava,
     # so nesse caso. Com o hooksPath do kit, ou sem neutra, nada novo aparece.

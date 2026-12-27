@@ -440,3 +440,5 @@ P git commit -S -am 'sobre o .env'
 P git commit -m '- tira o .env do repositório'
 # Limite do -S e do -G: a palavra depois deles conta como texto, e este passa, mesmo apagando.
 L git restore -WS .
+# o lançador de uma ferramenta não é do kit (D12 do 261226): até o `ls` atrás dele é citação que ninguém explica
+B sail exec app ls .env

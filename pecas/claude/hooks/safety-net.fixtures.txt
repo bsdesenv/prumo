@@ -84,19 +84,7 @@ PASSA git commit -m "fix: algo"
 PASSA git checkout -b nova-branch
 PASSA git branch
 
-# --- laravel e schema: migration so o usuario roda ---
-BLOQUEIA php artisan migrate
-BLOQUEIA php artisan migrate --force
-BLOQUEIA php artisan migrate:fresh
-BLOQUEIA php artisan migrate:rollback
-BLOQUEIA php artisan migrate:reset
-BLOQUEIA php artisan db:wipe
-BLOQUEIA php artisan db:seed
-PASSA php artisan migrate:status
-PASSA php artisan route:list
-PASSA php artisan test --compact
-
-# --- sql e orm destrutivo ---
+# --- sql destrutivo ---
 # Banco de dev pode ter dado real e ser compartilhado: remocao nao passa, com WHERE ou sem.
 BLOQUEIA DROP TABLE minha_tabela
 BLOQUEIA drop database meu_banco
@@ -117,18 +105,7 @@ BLOQUEIA RENAME TABLE meu_schema.minha_tabela TO minha_tabela_old
 BLOQUEIA RENAME "MINHA_TABELA" TO "MINHA_TABELA_OLD"
 BLOQUEIA ALTER TABLE minha_tabela RENAME TO minha_tabela_old
 BLOQUEIA ALTER TABLE tb_mod1_minha_tabela RENAME COLUMN minha_coluna TO coluna_nova
-BLOQUEIA php artisan tinker --execute 'DB::table("minha_tabela")->delete();'
-BLOQUEIA php artisan tinker --execute 'MeuModel::where("id", 5)->forceDelete();'
-BLOQUEIA php artisan tinker --execute 'DB::statement("TRUNCATE TABLE minha_tabela");'
-BLOQUEIA php artisan tinker --execute 'Schema::dropIfExists("temp");'
-BLOQUEIA php artisan tinker --execute 'DB::unprepared("drop view v");'
-# factory em tinker: make() grava os pais declarados como X::factory() (incidente de 29/09/2026)
-BLOQUEIA php artisan tinker --execute 'App\Models\MeuModel::factory()->make();'
-BLOQUEIA php artisan tinker --execute "echo App\Models\MeuModel::factory()->make()->getAttributes();"
-PASSA php -r 'App\Models\MeuModel::factory()->make();'
 PASSA select count(*) from minha_tabela
-PASSA php artisan tinker --execute 'echo DB::table("minha_tabela")->count();'
-PASSA php artisan tinker --execute 'DB::statement("EXPLAIN PLAN FOR SELECT 1 FROM DUAL");'
 
 # --- sistema ---
 BLOQUEIA chmod 777 storage
@@ -146,16 +123,7 @@ PASSA vendor/bin/pint --dirty
 
 # --- encadeamento: whitelist nao pode liberar pelo prefixo ---
 BLOQUEIA git status && rm -rf /tmp/x
-BLOQUEIA ls && php artisan migrate
 PASSA git status && git log --oneline -3
-
-# --- docker e kubernetes ---
-BLOQUEIA docker system prune -a
-BLOQUEIA docker volume rm meu_volume
-BLOQUEIA kubectl delete pod meu-pod
-BLOQUEIA kubectl scale deployment --all --replicas=0
-PASSA docker ps
-PASSA docker logs meu_container
 
 # --- payload de interpretador: o caminho que a trava nao via ate 02/09/2026 ---
 # O allow global de muitas maquinas libera python3 -c, python3 - e node -e sem prompt,
@@ -203,8 +171,8 @@ PASSA list:src
 # factories do deny troca essas linhas para PASSA.
 BLOQUEIA edit:.env
 BLOQUEIA write:backend/.env.example
-BLOQUEIA edit:vendor/laravel/framework/src/Foundation/Application.php
-BLOQUEIA write:storage/logs/laravel.log
+BLOQUEIA edit:vendor/pacote/lib/src/Application.php
+BLOQUEIA write:storage/logs/app.log
 BLOQUEIA write:bootstrap/cache/config.php
 BLOQUEIA edit:composer.lock
 BLOQUEIA edit:database/seeders/DatabaseSeeder.php
@@ -387,7 +355,6 @@ PASSA ls -la vendor
 PASSA vendor/bin/pint --dirty
 PASSA vendor/bin/pest
 PASSA composer dump-autoload
-PASSA php artisan route:list
 PASSA ls -R src
 PASSA find src -name '*.vue'
 PASSA tree -L 2 src
@@ -466,7 +433,6 @@ PASSA rm -r x; echo -f
 PASSA rm x -- -rf
 PASSA rm -- -rf
 PASSA sudo apt update
-PASSA sudo -u www-data php artisan queue:work
 PASSA sudo -E env
 PASSA sudo systemctl restart x
 PASSA sudo -n true
@@ -476,7 +442,6 @@ PASSA sudo -i
 PASSA sudo --user=x ls
 PASSA FOO=1 npm test
 PASSA NODE_ENV=production node app.js
-PASSA A=1 B=2 php artisan test
 PASSA CI=1 rm file
 PASSA X="a b" echo hi
 PASSA FOO=1 grep -rn x src
@@ -575,13 +540,6 @@ PASSA git fetch -p
 PASSA git log --format=%h -n 5
 PASSA git checkout feature
 PASSA git commit -m "fix: flag"
-
-# --- 10/12/2026 (auditoria arquitetural, T-1819): Schema::drop* cobre todos os metodos (dropColumns, dropAllTables); ->dropColumn( em closure de Schema::table e Schema::connection('x')->drop... ficam como limite registrado, por risco de falso positivo ---
-BLOQUEIA php artisan tinker --execute="Schema::dropColumns('t',['a'])"
-BLOQUEIA php artisan tinker --execute="Schema::dropAllTables()"
-BLOQUEIA php artisan tinker --execute="Schema::dropIfExists('t')"
-BLOQUEIA php artisan tinker --execute="Schema::drop('t')"
-PASSA php artisan tinker --execute="Schema::hasColumn('t','a')"
 
 # --- 10/12/2026 (auditoria arquitetural, T-1821): curl/wget entregue ao shell sem pipe (substituicao de processo, sh -c, eval, here-string, $(curl) como comando); a regra do pipe nao muda e o grep de curl|wget segue barrado (decisao do dono, QF-002) ---
 BLOQUEIA grep -nE 'curl|wget' backup.sh

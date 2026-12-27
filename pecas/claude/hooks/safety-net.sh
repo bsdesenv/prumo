@@ -8,8 +8,7 @@ export PYTHONUTF8=1
 
 # A trava sai com 0 (passa) ou 2 (barra), e com nada mais: o Claude Code trata outra saida como
 # erro e deixa a chamada passar. Qualquer falha dela mesma (variavel que falta sob `set -u`, comando
-# que o shell nao tem, um bash que le o script de outro jeito) vira 2, com o motivo. O conf e dado e
-# nada dele roda, entao nada rearma o trap.
+# que o shell nao tem, um bash que le o script de outro jeito) vira 2, com o motivo.
 falha_da_trava() {
     local saida=$?
     case $saida in 0|2) return ;; esac
@@ -24,71 +23,8 @@ trap falha_da_trava EXIT
 ALLOWED_EXIT_CODE=0
 BLOCKED_EXIT_CODE=2   # exit 2 = bloqueia a tool call no Claude Code (exit 1 so reporta erro e deixa passar)
 
-# Calibracao por projeto: o conf e instancia, mora ao lado do hook e so liga o que esta listado
-# aqui. BANCO_NASCE_DE_MIGRATION=1 libera `php artisan migrate` e `php artisan db:seed`, para o
-# projeto greenfield cuja base nasce de migration e seed e nao tem dado real; a decisao se
-# registra em spec/regras.md. O resto da politica nao e calibravel: mecanismo ou regra nova se
-# muda no prumo, nunca nesta copia.
-# O conf e DADO, nunca codigo: nada dele se expande nem se executa (nada de `. "$CONF"`). Ele vale
-# inteiro ou nao vale: toda linha e vazia, comentario (#), BANCO_NASCE_DE_MIGRATION=0 ou =1 (com branco
-# ou \r sobrando nas pontas), e a chave nao aparece com 0 e com 1. Conf que nao vale nao libera nada,
-# nao barra o que e inofensivo, e deixa o aviso (AVISO_CONF) que o migrate e o db:seed levam na mensagem
-# de bloqueio e que `safety-net.sh --conf` imprime para o aviso-travas. A variavel vinda do ambiente
-# tambem nao vale: so a conf libera.
-CONF="$(dirname "$0")/safety-net.conf"
-BANCO_NASCE_DE_MIGRATION=0
-AVISO_CONF=""
-
-# Le a conf como texto, linha a linha, so com expansao de parametro (bash 3.2): a ultima linha sem \n
-# entra, a linha so de \r vale como vazia, e cat que falha (existe e nao abre) e conf que nao vale,
-# nunca conf vazia. A conf que existe e nao e arquivo comum (diretorio, fifo, dispositivo) nao e lida,
-# porque o cat penduraria, e nao vale. A primeira linha que nao vale decide o aviso. O texto da linha
-# sai cortado em 80 e so com imprimiveis (local LC_ALL=C: byte fora do ASCII imprimivel vira "?").
-ler_conf() {
-    local LC_ALL=C
-    local conteudo resto linha l erro="" n=0 tem0=0 tem1=0 fim=0
-    BANCO_NASCE_DE_MIGRATION=0
-    AVISO_CONF=""
-    [ -e "$CONF" ] || return 0
-    [ -f "$CONF" ] || { AVISO_CONF="safety-net.conf não é um arquivo comum. Por isso ela não libera nada. Correção: troque $CONF por um arquivo de texto."; return 0; }
-    if ! conteudo="$(cat -- "$CONF" 2>/dev/null)"; then
-        AVISO_CONF="safety-net.conf não abre para leitura. Por isso ela não libera nada. Correção: chmod u+r $CONF."
-        return 0
-    fi
-    resto="$conteudo"
-    while [ "$fim" = 0 ]; do
-        case $resto in
-            *$'\n'*) linha="${resto%%$'\n'*}"; resto="${resto#*$'\n'}" ;;
-            *) linha="$resto"; fim=1 ;;
-        esac
-        n=$((n + 1))
-        l="${linha%"${linha##*[![:space:]]}"}"
-        l="${l#"${l%%[![:space:]]*}"}"
-        case $l in
-            ''|'#'*) ;;
-            BANCO_NASCE_DE_MIGRATION=0) tem0=1; [ "$tem1" = 0 ] || erro="a chave aparece com 0 e com 1" ;;
-            BANCO_NASCE_DE_MIGRATION=1) tem1=1; [ "$tem0" = 0 ] || erro="a chave aparece com 0 e com 1" ;;
-            *) erro="${l:0:80}"; erro="${erro//[![:print:]]/?}" ;;
-        esac
-        [ -z "$erro" ] || break
-    done
-    if [ -n "$erro" ]; then
-        AVISO_CONF="safety-net.conf, linha $n: $erro. Por isso ela não libera nada. Correção: apague a linha, ou deixe só BANCO_NASCE_DE_MIGRATION=1 (libera migrate e db:seed) ou BANCO_NASCE_DE_MIGRATION=0."
-    elif [ "$tem1" = 1 ]; then
-        BANCO_NASCE_DE_MIGRATION=1
-    fi
-    return 0
-}
-ler_conf
-
-# Modo --conf (o contrato modo-conf): so confere a conf, antes de ler a entrada, sem o block(), que
-# ainda nao existe aqui. Sai 0, calado, quando ela vale ou nao existe; sai 2 com UMA linha quando nao
-# vale. Nunca 1: o trap do comeco troca o 1 por 2.
-if [ "${1:-}" = "--conf" ]; then
-    [ -z "$AVISO_CONF" ] && exit 0
-    printf '%s\n' "$AVISO_CONF"
-    exit 2
-fi
+# O que e de uma ferramenta mora na lista do projeto (.claude/guarda.json), que a guarda julga. A regra
+# daqui vale em todo projeto, e se muda no prumo, nunca nesta copia.
 
 # ============================================
 # EXTRAIR COMANDO DO JSON DE ENTRADA (parser real, nao regex/sed)
@@ -1392,7 +1328,7 @@ is_chained "$ANALISADO" && CHAINED=1
 # entre aspas simples, qualquer coisa menos a aspa simples. Fora disso nada sai e o comando segue como era:
 # o valor com aspa escapada ou $'..' esconderia um comando da blacklist. Nenhuma entrada com glob no
 # allow_simple: um * no meio casaria "prumo_tarefa=t-1 <comando destrutivo> git commit". O texto retirado
-# alimenta so os dois case da whitelist; ANALISADO, ANALISADO_LOWER (blacklist, intocavel, kit) e CHAINED
+# alimenta so o case da whitelist; ANALISADO, ANALISADO_LOWER (blacklist, intocavel, kit) e CHAINED
 # seguem sobre o texto original. O sed roda com LC_ALL=C, que prende as faixas ao ASCII, e sem [[ nem
 # BASH_REMATCH: o teste do harness le o hook tambem pelo sh.
 RE_PREFIXO_KIT="^(prumo_tarefa|spec_ok|mensagem_ok|doc_ok)=([A-Za-z0-9_.,:@%+=/-]*|\"[A-Za-z0-9 _.,:@%+=/-]*\"|'[^']*')[[:space:]]+"
@@ -1438,16 +1374,7 @@ case "$TEXTO_LIVRE" in
     "ls"|"ls "*|"pwd"|"cd "*|"echo "*|"which "*|"whoami"|"uname"|"uname "*|"ps"|"ps "*|"top"|"top "*|"htop"|"htop "*|"df"|"df "*|"du"|"du "*|"free"|"free "*) allow_simple ;;
     "ping "*) allow_simple ;;
     "docker ps"|"docker ps "*|"docker images"|"docker images "*|"docker inspect "*|"docker logs "*) allow_simple ;;
-    "php artisan migrate:status"|"php artisan migrate:status "*|"php artisan route:list"|"php artisan route:list "*|"php artisan tinker") allow_simple ;;
 esac
-
-if [ "${BANCO_NASCE_DE_MIGRATION:-0}" = "1" ]; then
-    # O espaco exigido depois de "migrate" separa daqui os migrate:fresh/reset/rollback,
-    # que continuam na blacklist mesmo com a calibracao ligada.
-    case "$TEXTO_LIVRE" in
-        "php artisan migrate"|"php artisan migrate "*|"php artisan db:seed"|"php artisan db:seed "*) allow_simple ;;
-    esac
-fi
 
 if acha '^rm[[:space:]]+[^-/][^[:space:]]*$'; then
     allow_simple
@@ -1463,7 +1390,7 @@ fi
 # 2. BLACKLIST - Padroes DESTRUTIVOS (bloquear)
 # ============================================
 
-# O "--" nao e detalhe: sem ele, padrao que comeca com "-" (ex.: "->delete\(") e lido
+# O "--" nao e detalhe: sem ele, padrao que comeca com "-" (ex.: "-delete") e lido
 # como opcao pelo grep e a regra some em silencio, sem erro. O grep desta maquina e o
 # ugrep, que reclama alto em alguns casos e ignora em outros. Regra que nao dispara e
 # pior que regra ausente, porque parece cobertura.
@@ -1645,23 +1572,7 @@ if shred_em_comando; then
 fi
 check 'history[[:space:]]+-c\b' "history -c - limpa histórico de comandos"
 
-# --- DOCKER DESTRUTIVO ---
-check 'docker[[:space:]]+system[[:space:]]+prune' "docker system prune - remove containers/imagens/volumes em massa"
-check 'docker[[:space:]]+volume[[:space:]]+prune' "docker volume prune - remove volumes em massa"
-check 'docker[[:space:]]+network[[:space:]]+prune' "docker network prune - remove networks em massa"
-check 'docker[[:space:]]+container[[:space:]]+prune' "docker container prune - remove containers parados em massa"
-check 'docker[[:space:]]+image[[:space:]]+prune' "docker image prune - remove imagens não utilizadas em massa"
-check 'docker[[:space:]]+rm[[:space:]]+-f' "docker rm -f - força remoção de container"
-check 'docker[[:space:]]+rmi[[:space:]]' "docker rmi - remove imagem"
-check 'docker[[:space:]]+volume[[:space:]]+rm' "docker volume rm - remove volume com dados"
-check 'docker[[:space:]]+network[[:space:]]+rm' "docker network rm - remove network"
-
-# --- KUBERNETES DESTRUTIVO ---
-check 'kubectl[[:space:]]+delete' "kubectl delete - deleta recursos de infraestrutura"
-check 'kubectl[[:space:]]+.*--all\b' "kubectl --all - afeta todos os recursos"
-check 'kubectl[[:space:]]+.*--force\b' "kubectl --force - força operação destrutiva"
-
-# --- SQL E ORM DESTRUTIVO ---
+# --- SQL DESTRUTIVO ---
 # O banco de desenvolvimento pode ter dado real e ser compartilhado com o time, e o
 # hook nao tem como saber se e o caso. Nenhuma
 # remocao de dado ou de estrutura passa por aqui, com WHERE ou sem, em teste ou fora
@@ -1676,33 +1587,6 @@ check '\balter[[:space:]]+table\b.*\bdrop\b' "ALTER TABLE ... DROP - remove colu
 # schema.tabela e "TABELA", que e o nome real nos bancos dos projetos.
 check '\brename[[:space:]]+(table[[:space:]]+)?[^[:space:]]+[[:space:]]+to\b' "RENAME - altera estrutura do banco"
 check '\balter[[:space:]]+(table|index|view|sequence)\b.*\brename\b' "ALTER ... RENAME - renomeia tabela, coluna ou constraint"
-
-# Mesmas acoes pela camada do ORM, que o regex de SQL nao alcanca.
-check '->[[:space:]]*(force)?delete\(' "->delete() / ->forceDelete() - remove registro pelo ORM"
-check '->[[:space:]]*truncate\(' "->truncate() - esvazia a tabela pelo ORM"
-check '\bschema::[[:space:]]*drop[a-z]*\b' "Schema::drop* - remove estrutura pelo ORM (drop, dropIfExists, dropColumns, dropAllTables...)"
-check '\bdb::[[:space:]]*unprepared\(' "DB::unprepared - executa SQL cru sem bind, caminho comum de DDL"
-
-# --- LARAVEL/PHP DESTRUTIVO ---
-# make() de factory grava os pais declarados como X::factory(): em 29/09/2026 um tinker "sem
-# persistir" deixou registros falsos na base. Factory so em teste. Duas condicoes em separado
-# porque o tinker por heredoc poe o codigo em outra linha.
-if acha 'artisan[[:space:]]+tinker' \
-    && acha '::[[:space:]]*factory[[:space:]]*\('; then
-    block "factory em tinker - make() e create() gravam na base de verdade; factory só em teste"
-fi
-# Mudar schema e semear dado sao acoes do humano, pelo mesmo motivo do bloco acima, salvo a
-# calibracao BANCO_NASCE_DE_MIGRATION do conf (base greenfield, sem dado real). A regra de
-# schema do projeto (quem altera e por qual caminho) mora em spec/regras.md.
-# O regex nao casa migrate:status (whitelisted acima) por exigir fim de palavra apos "migrate".
-if [ "${BANCO_NASCE_DE_MIGRATION:-0}" != "1" ]; then
-    check 'php[[:space:]]+artisan[[:space:]]+migrate([[:space:]]|$)' "php artisan migrate - altera o schema do banco; quem roda é o humano, ver a regra de schema em spec/regras.md${AVISO_CONF:+ $AVISO_CONF}"
-    check 'php[[:space:]]+artisan[[:space:]]+db:seed' "db:seed - grava dado no banco; quem roda é o humano, ver spec/regras.md${AVISO_CONF:+ $AVISO_CONF}"
-fi
-check 'php[[:space:]]+artisan[[:space:]]+migrate:rollback' "migrate:rollback - reverte migrations (pode perder dados)"
-check 'php[[:space:]]+artisan[[:space:]]+migrate:reset' "migrate:reset - reverte todas as migrations"
-check 'php[[:space:]]+artisan[[:space:]]+migrate:fresh' "migrate:fresh - recria banco (DROP ALL TABLES)"
-check 'php[[:space:]]+artisan[[:space:]]+db:wipe' "db:wipe - limpa banco de dados"
 
 # --- EXECUCAO DE CODIGO ARBITRARIO ---
 check '\b(curl|wget)\b.*\|.*\b(ba)?sh\b' "pipe para shell - executa código arbitrário baixado"

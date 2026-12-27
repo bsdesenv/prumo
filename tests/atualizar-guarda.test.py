@@ -141,6 +141,16 @@ def passa_na_guarda(proj, comando):
     return guarda(proj, "--explicar", comando)[1].strip() == "passa"
 
 
+def trava_de_antes(proj):
+    """Uma cópia do projeto com o safety-net.sh da 1.9.1, o último que trazia as regras de ferramenta: é o "antes"."""
+    velho = subprocess.run(["git", "-C", AQUI, "show", "v1.9.1:pecas/claude/hooks/safety-net.sh"],
+                           capture_output=True, encoding="utf-8", check=True).stdout
+    copia = proj + "-antes"
+    shutil.copytree(proj, copia, symlinks=True)
+    escrever(os.path.join(copia, ".claude", "hooks", "safety-net.sh"), velho)
+    return copia
+
+
 def no_backup(saida):
     """O conteúdo da conf guardada no backup que a tela cita, ou None."""
     achou = [p for p in saida.split() if p.endswith(".tgz") and "prumo-guarda-" in p]
@@ -182,7 +192,8 @@ conferir("o projeto novo não herda: a lista nasce sem regra", regras_de(MOLDE) 
 # --- o atualizar, nas quatro formas da conf ---
 for nome, conf, quantas, prova in CASOS:
     proj = antigo("atu-" + nome.replace(" ", "-"), conf)
-    antes = [passa_na_trava(proj, c) for c in LIBERADOS + (SEMPRE_BARRADO,)]
+    de_antes = trava_de_antes(proj)
+    antes = [passa_na_trava(de_antes, c) for c in LIBERADOS + (SEMPRE_BARRADO,)]
     rc_seco, seco = atualizar(proj)
     conferir(nome + ": sem --aplicar, diz o que faria e não grava",
              rc_seco == 1 and "o --aplicar cria %s com %d regras" % (LISTA, quantas) in seco

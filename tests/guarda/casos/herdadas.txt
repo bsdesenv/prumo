@@ -1,0 +1,66 @@
+# Origem: a tabela e o teste da trava da 1.9.1, nas regras de ferramenta que saíram do kit e vão à lista do projeto.
+# Pedem a lista da herança (instalador/guarda-herdada.json): quem os julga é o guarda-herdadas.test.py, pela trava inteira.
+# B barra, P passa. O veredito é o da 1.9.1 sem a conf; o marcador lá embaixo diz o que a conf ligada liberava.
+
+# --- o banco, pelo framework ---
+B php artisan migrate:fresh
+B php artisan migrate:rollback
+B php artisan migrate:reset
+B php artisan db:wipe
+P php artisan migrate:status
+P php artisan route:list
+P php artisan test --compact
+P sudo -u www-data php artisan queue:work
+P A=1 B=2 php artisan test
+
+# o que a whitelist da trava não libera pelo prefixo: a quebra de linha, o & e o <( )
+B cd x
+  php artisan migrate:fresh
+B cd x & php artisan migrate:fresh
+B echo oi
+  php artisan migrate:fresh
+B echo oi & php artisan migrate:fresh
+B git status
+  php artisan migrate:fresh
+B git status & php artisan migrate:fresh
+B ls
+  php artisan migrate:fresh
+B ls & php artisan migrate:fresh
+B cat x
+  php artisan migrate:fresh
+B cat x & php artisan migrate:fresh
+B cat <(php artisan migrate:fresh)
+
+# --- o ORM, que o SQL não alcança ---
+B php artisan tinker --execute 'DB::table("minha_tabela")->delete();'
+B php artisan tinker --execute 'MeuModel::where("id", 5)->forceDelete();'
+B php artisan tinker --execute 'DB::statement("TRUNCATE TABLE minha_tabela");'
+B php artisan tinker --execute 'Schema::dropIfExists("temp");'
+B php artisan tinker --execute 'DB::unprepared("drop view v");'
+B php artisan tinker --execute="Schema::dropColumns('t',['a'])"
+B php artisan tinker --execute="Schema::dropAllTables()"
+B php artisan tinker --execute="Schema::dropIfExists('t')"
+B php artisan tinker --execute="Schema::drop('t')"
+P php artisan tinker --execute="Schema::hasColumn('t','a')"
+P php artisan tinker --execute 'echo DB::table("minha_tabela")->count();'
+P php artisan tinker --execute 'DB::statement("EXPLAIN PLAN FOR SELECT 1 FROM DUAL");'
+
+# --- factory em tinker: make() grava os pais declarados como X::factory() (incidente de 29/09/2026) ---
+B php artisan tinker --execute 'App\Models\MeuModel::factory()->make();'
+B php artisan tinker --execute "echo App\Models\MeuModel::factory()->make()->getAttributes();"
+P php -r 'App\Models\MeuModel::factory()->make();'
+
+# --- contêiner e orquestração ---
+B docker system prune -a
+B docker volume rm meu_volume
+B kubectl delete pod meu-pod
+B kubectl scale deployment --all --replicas=0
+P docker ps
+P docker logs meu_container
+
+# A conf ligada liberava: daqui ao fim, com a lista sem as duas regras dela, passa.
+B php artisan migrate
+B php artisan migrate --force
+B php artisan db:seed
+B php artisan db:seed --class=DatabaseSeeder
+B ls && php artisan migrate
