@@ -1,0 +1,10 @@
+{
+ "caminhos": [".claude/guarda.json", ".claude/settings.json", ".claude/settings.local.json", ".claude/hooks", ".opencode/plugins", ".mcp.json", "opencode.json", "opencode.jsonc"],
+ "le": ["cat", "head", "tail", "less", "more", "nl", "wc", "cut", "sort", "uniq", "grep", "egrep", "fgrep", "rg", "ag", "jq", "yq", "diff", "cmp", "comm", "md5sum", "sha1sum", "sha256sum", "shasum", "od", "xxd", "hexdump", "strings", "sed", "awk", "gawk", "tar", "zip", "shellcheck", "eslint", "prettier", "cd", "pushd", "[", "[[", "test", "ls", "stat", "file", "du", "tree", "find", "basename", "dirname", "realpath", "readlink", "which", "type", "chmod", "mkdir", "echo", "printf", "export", "source", ".", "gh"],
+ "escreve_com": {"sed": ["-i*", "--in-place*", "-*i"], "awk": ["-i"], "gawk": ["-i"], "yq": ["-i*", "--inplace*"], "sort": ["-o*", "--output*"], "tar": ["-x*", "-[!-]*x*", "x*", "zx*", "--extract"], "find": ["-delete"], "eslint": ["--fix"], "prettier": ["-w", "--write"]},
+ "copia": ["cp", "install", "ln", "rsync", "scp"],
+ "roda": ["python3", "python", "node", "perl", "ruby", "php", "sh", "bash", "dash", "zsh"],
+ "git_que_troca": ["checkout", "restore", "clean", "rm", "mv"],
+ "git_que_so_tira_do_indice": ["--cached", "--staged"],
+ "do_prumo": ["prumo", "prumo.mjs", "instalar.py", "atualizar.py", "ambiente.py"]
+}

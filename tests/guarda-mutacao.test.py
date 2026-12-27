@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Harness da mutação da guarda: tira de cada vez uma entrada das tabelas de dados/, troca de cada vez um trecho do código
-(segredo.py, busca.py, disco.py, o prazo do guarda.py, o visiveis do usos.py, o destrutivo.py e o regras.py), e confere que
-algum caso falha.
+(segredo.py, busca.py, disco.py, o prazo do guarda.py, o visiveis do usos.py, o destrutivo.py, o regras.py e o pecas.py), e
+confere que algum caso falha.
 
 Uso:  python3 tests/guarda-mutacao.test.py   (de qualquer diretório)
 
@@ -18,10 +18,11 @@ memória com o trecho trocado e posto no lugar do original. Cada troca prova uma
 exatamente uma vez reprova: o código mudou, e o mutante tem de acompanhar. O mutante que quebra conta como quem barra, que
 é o que o hook faz com o erro. O prazo (PRAZOS) tem outra via: o guarda.py compilado sem o trecho julga uma função lenta, e o
 veredito dele (DEMOROU) tem de sair. O visiveis do usos.py (VISIVEIS) também: o usos.py compilado sem o trecho tem de mudar o
-que ele mostra como comando. O destrutivo.py e o regras.py (DESTRUTIVOS) também: cada troca tem de falhar a prova dela.
+que ele mostra como comando. O destrutivo.py e o regras.py (DESTRUTIVOS) e o pecas.py (PECAS) também: cada troca tem de
+falhar a prova dela.
 
-Os casos que têm de matar são os do portão (tests/guarda/casos/*.txt, na pasta limpa) e as sondas: um caso por entrada,
-montado da própria entrada (`sudo echo .env` passa por causa do `sudo` em `lancadores`; `rg --hidden SENHA .` barra na
+Os casos que têm de matar são os do portão (tests/guarda/casos/*.txt, menos os das peças, na pasta limpa) e as sondas: um
+caso por entrada, montado da própria entrada (`sudo echo .env` passa por causa do `sudo` em `lancadores`; `rg --hidden SENHA .` barra na
 pasta com .env por causa do `--hidden` em `busca`). A sonda dá antes o veredito dela na tabela inteira e no código inteiro, e
 a que não dá reprova o teste, com o comando na saída: nenhuma é descartada. Mutação sem caso que falhe é sobrevivente: a
 saída a lista, e ela reprova o teste. Não há lista de sobreviventes aceitos: o que não muda o que a guarda faz sai dos dados
@@ -540,6 +541,48 @@ DESTRUTIVOS = [
 ]
 
 
+# O que o juiz das peças não pode perder, pelo mesmo critério. A raiz é a de um projeto de prova, e o `outra`, outra pasta.
+PROJETO = pasta("pecas-projeto", ".claude/guarda.json")
+OUTRA = pasta("pecas-outra", ".claude/guarda.json")
+
+
+def barra_a_peca(comando):
+    return lambda m: m.julga(comando, PROJETO, PROJETO) is not None
+
+
+def passa_a_peca(comando, onde=PROJETO):
+    return lambda m: m.julga(comando, onde, PROJETO) is None
+
+
+PECAS = [
+    ("a peça citada depois de um cd", "pecas.py", "pastas = disco.depois_do_cd(uso, pastas) or pastas", "pass",
+     barra_a_peca("cd .claude && rm guarda.json")),
+    ("a cópia para a pasta das peças", "pecas.py", ' or (p + "/").startswith(f)', "",
+     barra_a_peca("cp guarda.json .claude/")),
+    ("de quem copia, só o destino conta", "pecas.py", "return soltas[-1:]", "return soltas",
+     passa_a_peca("cp -r .claude /tmp/copia")),
+    ("a peça de outra pasta não é peça", "pecas.py", "Pecas(raiz), [pasta]", "Pecas(pasta), [pasta]",
+     passa_a_peca("rm .claude/guarda.json", OUTRA)),
+    ("o heredoc que só lê passa", "pecas.py", "if ESCREVE.search(codigo) else []", "if True else []",
+     passa_a_peca("python3 - <<'EOF'\nprint(open('.claude/guarda.json').read())\nEOF")),
+    ("o `atualizar --trocar` do prumo passa", "pecas.py", 'if nome.partition("@")[0] in t["do_prumo"]:', "if False:",
+     passa_a_peca("npx @bsdesenv/prumo atualizar --aplicar --trocar .claude/hooks/safety-net.sh")),
+]
+
+
+def trocar_cada(provas):
+    """(o que não passa no código inteiro, o que sobrevive à troca, o que não acha o trecho), como nomes."""
+    ruins = [rotulo for rotulo, arquivo, _, _, prova in provas if not prova(compilado(arquivo))]
+    vivas, velhas = [], []
+    for rotulo, arquivo, trecho, troca, prova in provas:
+        mutado = compilado(arquivo, trecho, troca)
+        if mutado is None:
+            velhas.append(rotulo)
+        elif prova(mutado):
+            vivas.append(rotulo)
+    return ruins, vivas, velhas
+
+
 def mutante(modulo, fonte, trecho, troca):
     """O julga do segredo com o trecho trocado no módulo (segredo, busca ou disco), compilado em memória e posto no lugar do
     original só durante a chamada. None se o trecho não aparece exatamente uma vez. O erro do mutante conta como quem barra."""
@@ -572,6 +615,8 @@ def ler_portao():
     """Os casos B e P do portão, na pasta limpa: (sentido, comando, 'arquivo:linha')."""
     achados = []
     for arquivo in sorted(glob.glob(os.path.join(CASOS, "*.txt"))):
+        if os.path.basename(arquivo) == "pecas.txt":        # pedem a guarda instalada: quem os julga é o guarda-pecas.test.py
+            continue
         achados += [(s, c, "%s:%d" % (os.path.basename(arquivo), linha))
                     for s, c, linha in portao.ler(arquivo) if s != "L"]
     return achados
@@ -735,18 +780,18 @@ try:
         lista("trecho não aparece uma vez", velhas_vis)), aprova(vivas_vis + velhas_vis))
 
     # o destrutivo.py e o regras.py
-    ruins = [rotulo for rotulo, arquivo, _, _, prova in DESTRUTIVOS if not prova(compilado(arquivo))]
+    ruins, vivas_des, velhas_des = trocar_cada(DESTRUTIVOS)
     conferir("as provas do destrutivo passam no código inteiro%s" % lista("não passa", ruins), not ruins)
-    vivas_des, velhas_des = [], []
-    for rotulo, arquivo, trecho, troca, prova in DESTRUTIVOS:
-        mutado = compilado(arquivo, trecho, troca)
-        if mutado is None:
-            velhas_des.append(rotulo)
-        elif prova(mutado):
-            vivas_des.append(rotulo)
     conferir("cada trecho do destrutivo trocado faz a prova falhar: %d trechos, %d sobreviventes, %d sem trecho%s%s" % (
         len(DESTRUTIVOS), len(vivas_des), len(velhas_des), lista("sobrevive", vivas_des),
         lista("trecho não aparece uma vez", velhas_des)), aprova(vivas_des + velhas_des))
+
+    # o pecas.py
+    ruins, vivas_pec, velhas_pec = trocar_cada(PECAS)
+    conferir("as provas das peças passam no código inteiro%s" % lista("não passa", ruins), not ruins)
+    conferir("cada trecho das peças trocado faz a prova falhar: %d trechos, %d sobreviventes, %d sem trecho%s%s" % (
+        len(PECAS), len(vivas_pec), len(velhas_pec), lista("sobrevive", vivas_pec),
+        lista("trecho não aparece uma vez", velhas_pec)), aprova(vivas_pec + velhas_pec))
 
     # a sobrevivente posta de propósito: uma entrada que nenhum caso toca aparece na lista e faria o teste falhar
     postas = copy.deepcopy(TABELAS)

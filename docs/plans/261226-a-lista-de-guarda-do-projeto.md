@@ -280,7 +280,7 @@ justificativa: o gargalo é o guarda.py, que as tarefas da guarda escrevem em fi
 - decidir: pergunta: o segredo e o destrutivo lerem a linha cada um | uma leitura só, passada aos dois, sem mudar o que o segredo barra no que não lê
 - justificativa_pleno: as regras em JSON vêm prontas das provas; o trabalho é o juiz, a mensagem e os testes, que mudam juntos
 
-### T-3303 — No terminal, quem cita uma peça da trava só lê [pendente]
+### T-3303 — No terminal, quem cita uma peça da trava só lê [concluida]
 - refs: AC-3305
 - depende: T-3301, T-3302
 - motivo_depende: o teste das peças cobra a linha de cada uma no `deny`, que a T-3301 põe

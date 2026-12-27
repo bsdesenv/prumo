@@ -72,6 +72,8 @@ def passa(texto, onde=LIMPA, **tabelas):
 # ---- os conjuntos de casos do portão
 LIMITES = []
 for arquivo in sorted(glob.glob(os.path.join(CASOS, "*.txt"))):
+    if os.path.basename(arquivo) == "pecas.txt":    # são do juiz das peças, não do segredo: quem os julga é o guarda-pecas.test.py
+        continue
     lidos = portao.ler(arquivo)
     erros = [(s, linha, c, julga(c)) for s, c, linha in lidos if s != "L" and bool(julga(c)) != (s == "B")]
     nome = os.path.basename(arquivo)

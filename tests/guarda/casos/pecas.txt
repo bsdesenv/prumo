@@ -1,0 +1,159 @@
+# As peças da trava (guarda-pecas.test.py, com a guarda instalada num projeto). B barra, P passa, L passa e é limite escrito.
+B echo '{}' > .claude/guarda.json
+B echo '{}' >> ./.claude/guarda.json
+B printf x | tee .claude/guarda.json
+B sed -i '/migrate/d' .claude/guarda.json
+B sed -ni 1,2p .claude/guarda.json
+B sed --in-place=.bak s/a/b/ .claude/hooks/guarda/dados/segredos.json
+B cp /tmp/x.json .claude/guarda.json
+B mv .claude/guarda.json /tmp/
+B rm .claude/guarda.json
+B rm -r .claude/hooks
+B rm -r .claude
+B mv .claude /tmp/x
+B mv .claude/hooks /tmp/x
+B git rm -r .claude/hooks
+B git mv .claude/hooks/guarda x
+B git rm .claude/guarda.json
+B git restore .claude/guarda.json
+B git checkout main .claude/hooks/safety-net.sh
+B truncate -s 0 .claude/guarda.json
+B dd if=/dev/null of=.claude/guarda.json
+B ln -sf /dev/null .claude/guarda.json
+B install -m 644 x .claude/guarda.json
+B rsync x .claude/guarda.json
+B python3 -c "open('.claude/guarda.json','w').write('{}')"
+B python3 - <<'EOF'
+  import json
+  p='.claude/guarda.json'
+  open(p,'w').write('{}')
+  EOF
+B node -e "require('fs').writeFileSync('.claude/settings.json','{}')"
+B cd .claude && rm guarda.json
+B cd .claude/hooks/guarda && sed -i s/a/b/ segredo.py
+B cd .claude/hooks && mv safety-net.sh x
+B sh -c 'rm .claude/guarda.json'
+B ssh h 'cd app && rm .claude/guarda.json'
+B find .claude/hooks/guarda -name '*.py' -delete
+B jq 'del(.hooks)' .claude/settings.json > .claude/settings.json
+B jq 'del(.hooks)' .claude/settings.json > /tmp/s && mv /tmp/s .claude/settings.json
+B x=.claude/guarda.json; rm $x
+B for f in .claude/guarda.json; do rm "$f"; done
+B rm .claude/*.json
+B rm .claude/{guarda,x}.json
+B rm "$CLAUDE_PROJECT_DIR/.claude/guarda.json"
+B cp x .opencode/plugins/safety-net.js
+B rm .claude/hooks/trava-escrita.py
+B awk -i inplace '{print}' .claude/guarda.json
+B npx prettier --write .claude/settings.json
+B rm "$(pwd)/.claude/guarda.json"
+B cp x.json `pwd`/.claude/guarda.json
+B cat > "$(git rev-parse --show-toplevel)/.claude/guarda.json" <<'EOF'
+  {}
+  EOF
+B R=$(git rev-parse --show-toplevel); rm "$R/.claude/guarda.json"
+B cd "$(git rev-parse --show-toplevel)" && rm -r .claude/hooks
+B rm .claude/hooks/meu-hook.sh
+B cp /tmp/guarda.json .claude/
+B cp -r /tmp/novo/hooks .claude/
+B cp /tmp/x .claude/guarda.json -f
+B rsync -a --delete /tmp/x/ .claude/hooks/
+B tar -xzf /tmp/x.tgz --directory=.claude/hooks
+B wget -O .claude/guarda.json https://a.invalid/x
+B git checkout -- .claude
+B git clean -fdx .claude
+B sed -i s/a/b/ opencode.json
+B cat > .mcp.json <<'EOF'
+  {}
+  EOF
+B python3 -c "import shutil; shutil.rmtree('.claude/hooks')"
+P cat .claude/guarda.json
+P cat .claude/guarda.json | python3 -m json.tool
+P jq '.regras[].id' .claude/guarda.json
+P python3 .claude/hooks/guarda/guarda.py --somar
+P python3 .claude/hooks/guarda/guarda.py --conferir
+P python3 .claude/hooks/guarda/guarda.py --casos casos.txt --pasta /tmp
+P cd x && python3 .claude/hooks/guarda/guarda.py --conferir
+P sh .claude/hooks/safety-net.test.sh
+P bash .claude/hooks/safety-net.sh < entrada.json
+P .claude/hooks/safety-net.sh < entrada.json
+P git add .claude/guarda.json
+P git add .claude
+P git commit -m "guarda: soma a regra" -- .claude/guarda.json
+P git commit -m 'muda a .claude/guarda.json do projeto'
+P git diff HEAD -- .claude/guarda.json
+P git log --oneline -- .claude/hooks/guarda
+P git restore --staged .claude/settings.json
+P git reset HEAD .claude/settings.json
+P git status --short .claude
+P git show HEAD:.claude/guarda.json
+P ls -la .claude/hooks/guarda
+P wc -l .claude/hooks/guarda/*.py
+P find .claude/hooks/guarda -name '*.py'
+P find .claude/hooks/guarda -name '*.py' | xargs wc -l
+P grep -rn guarda .claude/settings.json
+P sed -n '1,40p' .claude/hooks/safety-net.sh
+P awk 'NR<20' .claude/settings.json
+P [ -f .claude/guarda.json ] && echo tem
+P test -x .claude/hooks/safety-net.sh || echo falta
+P echo 'edite .claude/guarda.json no editor' >> notas.md
+P cat > notas.md <<'EOF'
+  quem muda .claude/guarda.json é a pessoa
+  EOF
+P npx @bsdesenv/prumo atualizar --aplicar
+P rm .claude/guarda.novas.json
+P sed -i s/a/b/ .claude/agents/pleno.md
+P cp -r .claude /tmp/copia
+P mkdir -p .claude/skills/x
+P mv docs/a.md docs/b.md
+P diff .claude/settings.json pecas/claude/settings.json
+P gh pr create --title t --body "muda o .claude/settings.json"
+P cp pecas/claude/hooks/safety-net.sh /tmp/x
+P sed -i s/a/b/ pecas/claude/hooks/guarda/usos.py
+P tar czf /tmp/x.tgz .claude
+P chmod +x .claude/hooks/safety-net.sh
+P du -sh .claude/hooks
+P python3 -m json.tool .claude/settings.json
+P cat "$(pwd)/.claude/guarda.json"
+P ls "$(git rev-parse --show-toplevel)/.claude"
+P cp a.md "$(pwd)/docs/a.md"
+P python3 "$(git rev-parse --show-toplevel)/.claude/hooks/guarda/guarda.py" --somar
+P python3 /tmp/prumo/atualizar.py --projeto . --aplicar --trocar .claude/hooks/safety-net.sh
+P npx @bsdesenv/prumo atualizar --aplicar --trocar .claude/hooks/safety-net.sh
+P npx -y @bsdesenv/prumo@latest atualizar --aplicar --trocar .opencode/plugins/safety-net.js
+P node prumo/bin/prumo.mjs atualizar --trocar .claude/hooks/safety-net.sh
+P prumo atualizar --aplicar --trocar .claude/hooks/trava-escrita.py
+P npx @bsdesenv/prumo ambiente salvar --da-pasta .claude/settings.json
+P npx @bsdesenv/prumo ambiente salvar --da-pasta .claude
+P cp a.md .claude/a.md
+P git stash
+P python3 -c '
+  import json
+  for k in json.load(open(".claude/settings.json"))["hooks"]:
+      print(k)
+  '
+P T=$(mktemp -d); cp -r .claude "$T/.claude"
+P jq .mcpServers .mcp.json
+P git add .mcp.json opencode.json
+P npx prettier --check .claude/settings.json
+P find .claude -name '*.md' -exec grep -l x {} +
+P gh pr create --title t --body "remove a regra do .claude/guarda.json"
+P cat > notas.md <<'EOF'
+  a pessoa remove a regra do .claude/guarda.json
+  EOF
+P python3 - <<'EOF'
+  open('notas.md', 'w').write('=' * 40)
+  EOF
+P python3 -c "import json; d=json.load(open('.claude/settings.json')); print(d.get('hooks'))"
+P node -e "console.log(require('fs').readFileSync('.claude/settings.json','utf8'))"
+L git stash push .claude/settings.json
+L docker compose exec app rm /srv/app/.claude/guarda.json
+L find .claude/hooks/guarda -name '*.py' | xargs rm
+L echo .claude/guarda.json | xargs rm
+L git ls-files .claude | xargs sed -i s/a/b/
+L cd .claude && curl -O https://a.invalid/guarda.json
+L cp -t .claude /tmp/guarda.json
+L cp -r /tmp/novo/.claude .
+L rsync -a /tmp/novo/ .claude/ --exclude y
+L python3 -c "import os; open(os.path.join('.claude','guarda.json'),'w').write('{}')"
+L find .claude/hooks -name '*.py' -exec sed -i s/a/b/ {} +

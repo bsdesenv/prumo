@@ -22,6 +22,7 @@ import adaptador  # noqa: E402
 import casos  # noqa: E402
 import dados  # noqa: E402
 import destrutivo  # noqa: E402
+import pecas  # noqa: E402
 import segredo  # noqa: E402
 
 PRAZO = 5                       # segundos: o comando que a guarda não confere nesse tempo barra
@@ -37,8 +38,8 @@ class PassouDoPrazo(Exception):
 
 
 def julgar(comando, pasta):
-    """O veredito dos dois juízes, o segredo e o destrutivo, dentro do PRAZO. Passado o prazo, é DEMOROU, mesmo que um trecho
-    engula o sinal; e o sinal se repete a cada segundo, para a guarda sair logo do trecho que o engoliu."""
+    """O veredito dos três juízes, o segredo, o destrutivo e o das peças, dentro do PRAZO. Passado o prazo, é DEMOROU,
+    mesmo que um trecho engula o sinal; e o sinal se repete a cada segundo, para a guarda sair logo do trecho que o engoliu."""
     estourou = []
 
     def passou(*_):
@@ -48,7 +49,7 @@ def julgar(comando, pasta):
     signal.signal(signal.SIGALRM, passou)
     signal.setitimer(signal.ITIMER_REAL, PRAZO, 1)
     try:
-        motivo = segredo.julga(comando, pasta) or destrutivo.julga(comando, pasta)
+        motivo = segredo.julga(comando, pasta) or destrutivo.julga(comando, pasta) or pecas.julga(comando, pasta)
     except PassouDoPrazo:
         return DEMOROU
     finally:
@@ -92,7 +93,8 @@ def conferir_casos(arquivo, pasta):
         if sentido == "L":
             continue
         motivo = (segredo.julga(comando, pasta, programas, segredos)
-                  or destrutivo.julga(comando, pasta, tabela, programas))
+                  or destrutivo.julga(comando, pasta, tabela, programas)
+                  or pecas.julga(comando, pasta, programas=programas))
         if (motivo is not None) != (sentido == "B"):
             print("%s:%d esperado %s, deu %s: %s" % (arquivo, linha, sentido, motivo or "passa", comando))
             divergencias += 1
