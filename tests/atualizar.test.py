@@ -972,7 +972,8 @@ def versao(t):
 exp_tmp = tempfile.mkdtemp()
 KITEXP = os.path.join(exp_tmp, "kit")
 subprocess.run(["git", "clone", "-q", AQUI, KITEXP], check=True, capture_output=True)
-_modulos = [os.path.join("instalador", m) for m in os.listdir(os.path.join(AQUI, "instalador")) if m.endswith(".py")]
+_modulos = [os.path.join("instalador", m) for m in os.listdir(os.path.join(AQUI, "instalador"))
+            if m.endswith((".py", ".json"))]  # o .json é o dado que os módulos leem
 for _camada in ("nucleo", "borda", "tela"):
     _pasta = os.path.join("instalador", _camada)
     if os.path.isdir(os.path.join(AQUI, _pasta)):

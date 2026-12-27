@@ -10,6 +10,7 @@ from instalador import acoes as acoes_mod
 from instalador import destinos as D
 from instalador import respostas, versao
 from instalador.ambiente import sobreposto
+from instalador.borda import heranca
 from instalador.borda.projeto import opencode_2, sinais
 from instalador.nucleo.caminhos import nome
 
@@ -38,7 +39,7 @@ def prever(kit, proj, acoes, destinos_escolhidos):
     novos = por.get("falta", set()) | {nome(proj, os.path.join(proj, a["destino"])) for a in acoes
                                        if a["tipo"] == "copia" and acoes_mod.escreveria(a, proj)}
     arquivos = {"mudam": sorted(set().union(*(por.get(e, set()) for e in MUDA))), "novos": sorted(novos),
-                "saem": sorted(por.get("aposentada", ()))}  # os mesmos das contas: a lista nunca diverge delas
+                "saem": sorted(por.get("aposentada", set()) | set(heranca.sai(proj)))}  # os mesmos das contas: a lista nunca diverge delas
     conta = {**{chave: len(lista) for chave, lista in arquivos.items()}, "esperam": len(por.get("espera", ())),
              "ficam": sum(len(por.get(e, ())) for e in FICA)}
     de, para = gravado.get("versao") or "", versao.do_kit(kit)

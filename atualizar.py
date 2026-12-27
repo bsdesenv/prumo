@@ -89,6 +89,7 @@ from instalador.borda.diagnostico import copiar, dentro_do_projeto, diagnosticar
 from instalador.borda.instancias import faltantes  # noqa: E402
 from instalador.borda import fonte  # noqa: E402
 from instalador.borda import gravacao  # noqa: E402
+from instalador.borda import heranca  # noqa: E402
 from instalador.borda.fonte import alteradas, blob, executavel, historico, sujas, texto_do_blob  # noqa: E402,F401
 from instalador.borda.migracao import VALIDADOR, base_do_hook, ler_texto, migravel_hook, migrar_features, migrar_hook, sem_devs  # noqa: E402,F401
 from instalador.borda.projeto import OCULTA, atribuicao, aviso_opencode_2, opencode_2, sinais  # noqa: E402,F401
@@ -325,7 +326,8 @@ def barrar_kit_sujo(a, resultado, ui_mod):
 
 
 def decidir_e_aplicar(a, proj, itens, parados, gravado, avisos, enfeita, ui_mod, resultado):
-    """(codigo, feitos, parados, escritos): a escolha de cada editada e sobra e, com --aplicar, a troca; 130 se cancelado."""
+    """(codigo, feitos, parados, escritos): a escolha de cada editada e sobra, a herança da lista de guarda
+    e, com --aplicar, a troca; 130 se cancelado."""
     escolhiveis = {nome(proj, i["destino"]) for i in itens if i["estado"] in ("editada", "sobra")}
     for dado in a.trocar:
         if nome(proj, os.path.normpath(os.path.join(proj, os.path.expanduser(dado)))) not in escolhiveis \
@@ -339,6 +341,17 @@ def decidir_e_aplicar(a, proj, itens, parados, gravado, avisos, enfeita, ui_mod,
             decidir(proj, itens, a.aceitar, a.trocar)
         except KeyboardInterrupt:
             return cancelado_nas_perguntas(enfeita, ui_mod, resultado), feitos, parados, escritos
+    try:  # antes das cópias: depois delas a lista do modelo, vazia, já existe
+        linhas, sairam = heranca.herdar(proj, a.aplicar)
+    except (OSError, ValueError) as e:
+        resultado["motivo"] = "a lista de guarda não foi criada: %s" % e
+        imprimir_detalhe("  erro      ", resultado["motivo"], ui_mod)
+        return 1, feitos, parados, escritos
+    if linhas:
+        resultado.update(heranca=linhas, sairam=sairam)
+    for linha in linhas:
+        imprimir_detalhe("  guarda    ", linha, ui_mod)
+    if a.aplicar:
         resultado["trocadas"] = sum(1 for i in itens if i["estado"] in ("migrar", "defasada", "modo", "aposentada"))
         feitos, parados, _, escritos = aplicar(proj, itens, gravado, ui_mod)
         resultado["aplicadas"] = feitos
@@ -513,8 +526,9 @@ def main(argv=None, resultado=None):
     """argv como o da linha de comando (None: sys.argv). Quem chama no mesmo processo, como o
     instalar, passa um dict em resultado, e o main o preenche com o que a saida diz em texto:
     {"codigo", "aplicadas", "trocadas" (as que já estavam no projeto, em versão antiga), "pendentes":
-    [{"estado", "caminho"}], "esperam": [caminho], "avisos": [str], "motivo"}. Um "kit_json" no dict vale no
-    lugar do gravado no projeto.
+    [{"estado", "caminho"}], "esperam": [caminho], "avisos": [str], "motivo"}; com a lista de guarda herdada,
+    também "heranca" (as linhas da tela) e "sairam" (caminhos). Um "kit_json" no dict vale no lugar do gravado
+    no projeto.
     Com "modelos_com_quem_chama" no dict, o modelo do opencode fica para a etapa modelos de quem chama."""
     if resultado is None:
         resultado = {}
@@ -549,7 +563,8 @@ def main(argv=None, resultado=None):
         return codigo
     relatar_estados(a, proj, itens, parados, feitos, enfeita, ui_mod)
     ajustar_pecas(a, proj, itens, gravado, pendente, avisos, ui_mod)
-    regravar_ambiente(proj, gravado, a.aplicar, avisos, ui_mod, itens)  # o sobreposto ligado, só com --aplicar
+    saidas = itens + [{"destino": os.path.join(proj, c), "estado": "retirada"} for c in resultado.get("sairam", ())]
+    regravar_ambiente(proj, gravado, a.aplicar, avisos, ui_mod, saidas)  # o sobreposto ligado, só com --aplicar
     notas = conferir_ambiente(a, proj, gravado, avisos, ui_mod)
     resultado["esperam"] = [nome(proj, i["destino"]) for i in pendente  # paradas pela editada do mesmo grupo
                             if i["estado"] in ("migrar", "defasada", "falta", "modo") and i["grupo"] in parados]

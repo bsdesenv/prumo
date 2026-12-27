@@ -307,7 +307,7 @@ justificativa: o gargalo é o guarda.py, que as tarefas da guarda escrevem em fi
 - decidir: pergunta: a linha do erro de uma regra fora do formato achada pelo texto do `id` | pela posição que o json devolve, para a pessoa ir direto ao lugar
 - justificativa_pleno: a lista, os três modos e a instância nascem do mesmo formato e se provam juntos; só o modelo e o .gitignore são mecânicos
 
-### T-3305 — A atualização cria a lista com o que saiu do kit [pendente]
+### T-3305 — A atualização cria a lista com o que saiu do kit [concluida]
 - refs: AC-3303, AC-3304
 - depende: T-3304
 - motivo_depende: a herança escreve no formato da lista e parte do modelo dela, que nascem na T-3304

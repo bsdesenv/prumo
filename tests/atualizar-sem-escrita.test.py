@@ -90,7 +90,7 @@ for destino in (KIT, ANTIGO):
 sobrepor = ["atualizar.py", "maquina.json", os.path.join("pecas", "claude", "settings.json")]
 for raiz, dirs, arqs in os.walk(os.path.join(AQUI, "instalador")):
     dirs[:] = [d for d in dirs if d != "__pycache__"]
-    sobrepor += [os.path.relpath(os.path.join(raiz, a), AQUI) for a in arqs if a.endswith(".py")]
+    sobrepor += [os.path.relpath(os.path.join(raiz, a), AQUI) for a in arqs if a.endswith((".py", ".json"))]  # o .json é o dado que os módulos leem
 for rel in sobrepor:
     os.makedirs(os.path.dirname(os.path.join(KIT, rel)) or KIT, exist_ok=True)
     shutil.copy(os.path.join(AQUI, rel), os.path.join(KIT, rel))

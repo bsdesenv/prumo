@@ -94,12 +94,12 @@ def copiar(i):
         os.chmod(i["destino"], os.stat(i["destino"]).st_mode | 0o111)
 
 
-def fazer_backup(proj, caminhos):
+def fazer_backup(proj, caminhos, motivo="atualizacao"):
     """Tar com as copias que saem, antes de escrever. Devolve o caminho, ou None quando nao pôde ser
     gravado: sem backup, nada se troca."""
     pasta = os.path.join(os.path.expanduser("~"), "backups-ia")
     slug = re.sub(r"[^A-Za-z0-9]", "-", os.path.basename(proj.rstrip(os.sep)))
-    destino = os.path.join(pasta, "prumo-atualizacao-%s-%s.tgz" % (slug, time.strftime("%Y%m%d-%H%M%S")))
+    destino = os.path.join(pasta, "prumo-%s-%s-%s.tgz" % (motivo, slug, time.strftime("%Y%m%d-%H%M%S")))
     try:
         os.makedirs(pasta, mode=0o700, exist_ok=True)
         fd = os.open(destino, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)

@@ -159,6 +159,7 @@ antigo = projeto("antigo")
 editado = projeto("editado")
 fundido = projeto("fundido", "--modelo", "claude:principal=sonnet", "--modelo", "claude:pleno=sonnet")
 sem_custo = projeto("sem-custo", "--opcional", "custo=nao", "--opcional", "rodape=nao")
+herdeiro = projeto("herdeiro")
 
 # --- a resposta desta rodada entra na conta antes de ser gravada ---
 codigo, tela, faltou = rodar(sem_custo, [("Instalar agora?", "enter")], ["--opcional", "custo=sim"])
@@ -209,6 +210,21 @@ codigo, tela, faltou = rodar(em_dia, [("Instalar agora?", "enter")])
 conferir("mesma versão com a trava desligada nesta máquina: pergunta, e liga",
          not faltou and codigo == 0 and "nenhum arquivo do kit muda; vai gravar o que falta" in tela
          and git(em_dia, "config", "--get", "core.hooksPath").strip() != "", tela)
+
+# --- a trava já estava e a lista não: a conta diz a conf que sai, e o fim diz o que foi herdado ---
+os.remove(os.path.join(herdeiro, ".claude", "guarda.json"))
+conf = os.path.join(herdeiro, ".claude", "hooks", "safety-net.conf")
+escrever(conf, "BANCO_NASCE_DE_MIGRATION=1\n")
+antes = foto(herdeiro)
+codigo, tela, faltou = rodar(herdeiro, [("Atualizar agora?", "baixo,enter"), ("Atualizar agora?", "ctrl-c")])
+junta = " ".join(x.strip().lstrip("|│").strip() for x in tela.splitlines())
+conferir("a lista que falta: a conta cria 1 arquivo e apaga a conf, e cancelar não escreve",
+         not faltou and codigo == 130 and "criar 1" in junta and "apagar 1 arquivo" in junta
+         and ".claude/hooks/safety-net.conf" in tela and foto(herdeiro) == antes, tela)
+codigo, tela, faltou = rodar(herdeiro, [("Atualizar agora?", "enter")])
+conferir("a lista que falta: o fim diz com quantas regras ela nasceu e que a conf saiu",
+         not faltou and codigo == 0 and "com 10 regras que saíram do prumo" in tela and "safety-net.conf saiu" in tela
+         and not os.path.exists(conf), tela)
 
 # --- a v9.1.0 muda três peças soltas; a de um grupo fica para o projeto editado ---
 manifesto = ler_json(os.path.join(KITV, "maquina.json"))["pecas"]

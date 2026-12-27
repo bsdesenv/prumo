@@ -21,6 +21,7 @@ from instalador import acoes as acoes_mod, ajuda, destinos, modelos, passos, pas
 from instalador import previsao as previsao_mod  # noqa: E402
 from instalador.ambiente import do_codigo, sobreposto, varredura  # noqa: E402
 from instalador.ambiente.local import por_enviar  # noqa: E402
+from instalador.borda import heranca  # noqa: E402
 from instalador.borda.fonte import ler_manifesto  # noqa: E402
 from instalador.borda.projeto import aviso_opencode_2, opencode_2, sinais  # noqa: E402
 from instalador.nucleo.caminhos import caminho_mem  # noqa: E402
@@ -28,6 +29,7 @@ from instalador.nucleo.caminhos import caminho_mem  # noqa: E402
 from instalador.tela import abrir, equipe  # noqa: E402
 from instalador.tela.escolhas import devolver_do_ambiente  # noqa: E402
 from instalador.tela.fim import aplicadas_do_kit, frase, imprimir_fim  # noqa: E402
+from instalador.tela.relatorio import imprimir_detalhe  # noqa: E402
 from instalador.tela.instalacao import (  # noqa: E402
     NOMES_AGENTE, arquivos_agrupados, contador_copias, falha, imprimir_falha, imprimir_plano,
     linha_de_etapa, mostrar_pendencias, pendencias_do_atualizar, resumo_escolhas, resumo_tela, rotulo_destino,
@@ -352,6 +354,12 @@ def perguntar_na_linha(pergunta, ver=None):
             ver()
             continue
         print("Responda %s." % validas, file=sys.stderr)
+
+
+def _dizer_heranca(resultado):
+    """O que o atualizar herdou para a lista de guarda: ele roda calado aqui dentro, e a tela tem de dizer."""
+    for linha in (resultado.get("atualizar") or {}).get("heranca") or ():
+        imprimir_detalhe("  guarda    ", linha, ui)
 
 
 # --- O terminal: o fio do resumo ao peso ----------------------------------------------------------
@@ -869,6 +877,7 @@ def _executar_tela(a, acoes, motor, ctx, proj, kit, interativo):
     resultado = executar_tela([] if em_dia else acoes, motor, proj, previsao.get("atualiza"))
     resultado["atualizacao"] = previsao.get("atualiza")
     _marcar_registro(resultado, proj, registro)
+    _dizer_heranca(resultado)
     if resultado["interrompido"]:
         return falha("instalar: interrompido com %s; o que foi aplicado fica, e rodar de novo refaz só "
                      "o que falta" % ui.plural(len(resultado["feito"]), "ação aplicada", "ações aplicadas"), 130)
@@ -924,11 +933,14 @@ def _executar(a, acoes, motor, ctx, proj, kit, tela=False, interativo=False):
     """Escreve o plano, relata e devolve o código de saída."""
     # antes de escrever, porque depois o da pasta já é outro: o salvo, quando o que está lá veio do git do código
     ctx["kit_do_ambiente"] = sobreposto.kit_salvo(proj) if os.path.exists(respostas.kit_json_path(proj)) else None
+    if heranca.deve(proj):  # quem cria a lista é o atualizar, com o que saiu do kit: o modelo vazio não entra antes
+        acoes = [x for x in acoes if x.get("destino") != heranca.LISTA]
     if tela:
         return _executar_tela(a, acoes, motor, ctx, proj, kit, interativo)
     registro = _ler_registro(proj)
     resultado = imprimir_execucao(acoes, motor, proj)
     _marcar_registro(resultado, proj, registro)
+    _dizer_heranca(resultado)
     if resultado["interrompido"]:
         return falha("instalar: interrompido com %d ação(ões) aplicadas; o que foi aplicado fica, e "
                      "rodar de novo refaz só o que falta" % len(resultado["feito"]), 130)

@@ -49,6 +49,8 @@ PADROES_EXCLUIDOS = (
 ARQUIVOS_EXCLUIDOS = (
     # (3) a tabela de cabecas de comando (:173) e uma lista de varios ecossistemas, e a docstring (:415) a explica.
     "pecas/claude/medir-consumo.py",
+    # (8) o dado da heranca: as regras que sairam do kit, que o instalador poe na lista de quem ja as tinha.
+    "instalador/guarda-herdada.json",
 )
 # (4) o exemplo de varios ecossistemas, pelo trecho exato (o numero da linha anda; o trecho nao).
 EXEMPLO_DE_ECOSSISTEMAS = "ex.: *.vue, *.svelte, *.blade.php"
