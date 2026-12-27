@@ -387,6 +387,7 @@ Ao dono: os achados, quase todos de forma rara, tinham levado o protótipo a um 
 - MONTAGEM, T-3301: o `tests/atualizar-sem-escrita.test.py` só passa com o `settings.json` já no commit, e a tarefa não dizia.
 - MONTAGEM, T-3302: o `escreve` e o `verifica` não tinham o `tests/guarda-segredo.test.py`, que a mudança alcança.
 - MONTAGEM, T-3304: o `escreve` citava `pecas/claude/.gitignore`, e o arquivo é `pecas/claude/gitignore`.
+- Depois do fechamento, em 27/12/2026: a regra da worktree voltou a barrar só a forma forçada, como na 1.9.1. Sem a força, o git recusa a que tem mudança, os commits ficam, e o `assumir` do próprio kit manda removê-la assim. O juiz das novidades (juiz-medio, 5 CORRIGE, todos aceitos) achou a barreira.
 - A base pública de 975 casos do parecer não existe mais em disco, nem a lista dos 18 furos. No lugar da conta de furos, os textos dos testes dos dois projetos (cc-safety-net e nah) foram baixados de novo e passados pelas duas travas, à procura do que a 1.9.1 barrava e a nova solta.
 
 Conferência do fecho, em 27/12/2026, no 5ff8da4, com casos rodados:

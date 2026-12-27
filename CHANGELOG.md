@@ -6,21 +6,21 @@ usuário, na abertura da sessão, quando sai tag mais nova.
 
 ## v1.10.0 (27/12/2026)
 
-- **A trava passa a conhecer as ferramentas do seu projeto.** Até aqui, ela barrava sempre os mesmos comandos, e quase todos os de banco eram de Laravel. Agora cada projeto tem a sua lista, em `.claude/guarda.json`. O assistente olha o que o projeto usa em cinco assuntos (banco, contêiner, nuvem, publicação e atalhos) e soma as regras que faltam, cada uma com exemplos do que barra e do que passa. A regra com exemplo errado não entra. (plano 261226-a-lista-de-guarda-do-projeto)
+- **A trava passa a conhecer as ferramentas do seu projeto.** Até aqui, ela barrava os mesmos comandos em todo projeto e, além do SQL, das ferramentas de banco só conhecia as do Laravel. Agora cada projeto tem a sua lista, em `.claude/guarda.json`. O assistente olha o que o projeto usa em cinco assuntos (banco, contêiner, nuvem, publicação e atalhos) e soma as regras que faltam, cada uma com exemplos do que barra e do que passa. A regra com exemplo errado não entra. (plano 261226-a-lista-de-guarda-do-projeto)
 
-- **Ao atualizar, o que já era barrado continua barrado.** As regras de Docker, Kubernetes, Laravel e Eloquent saíram do kit e foram para a lista do seu projeto. O `atualizar` cria essa lista sozinho. Se ela já existe, fica como está. (plano 261226-a-lista-de-guarda-do-projeto)
+- **Ao atualizar, o que era barrado no uso comum continua barrado.** As regras de Docker, Kubernetes, Laravel e Eloquent saíram do kit e foram para a lista do seu projeto. O `atualizar` cria essa lista sozinho. Se ela já existe, fica como está. No Laravel, o `migrate` e os outros passam a ser barrados também pelo `sail artisan` e pelo `./artisan`. (plano 261226-a-lista-de-guarda-do-projeto)
 
-- **Depois de atualizar, peça ao assistente que complete a lista.** Ele roda `python3 .claude/hooks/guarda/guarda.py --conferir`, que diz o que falta, o que procurar no projeto e como somar. Confira o resultado: a lista é um arquivo do projeto, vai no commit e vale para a equipe. (plano 261226-a-lista-de-guarda-do-projeto)
+- **Depois de atualizar, peça ao assistente que complete a lista.** Ele roda `python3 .claude/hooks/guarda/guarda.py --conferir`, que diz o que falta, o que procurar no projeto e como somar. Confira o resultado. Se a sua pasta `.claude/` vai para o git, no projeto ou no repositório à parte, a lista vai junto e vale para a equipe. Se não vai, a lista vale só nesta máquina. (plano 261226-a-lista-de-guarda-do-projeto)
 
 - **O `safety-net.conf` acabou.** Se você o usava para liberar `migrate` e `db:seed`, eles seguem liberados: a lista nasce sem essas duas regras. O arquivo sai do projeto, a cópia fica em `~/backups-ia`, e a tela mostra o caminho. (plano 261226-a-lista-de-guarda-do-projeto)
 
-- **O assistente soma regra, mas não tira nem muda.** Tirar ou mudar uma regra é com você, no editor. No Claude Code, a regra que sumiu da lista aparece como aviso no fim da resposta até a mudança ir ao commit. (plano 261226-a-lista-de-guarda-do-projeto)
+- **O assistente soma regra, mas não tira nem muda.** Tirar ou mudar uma regra é com você, no editor. No Claude Code, com a lista no git, a regra que sumiu aparece como aviso no fim da resposta até a mudança ir ao commit. (plano 261226-a-lista-de-guarda-do-projeto)
 
-- **O assistente não mexe mais na própria trava sem querer.** Um comando que apaga, move ou reescreve a lista, a trava ou os arquivos dela é barrado, também quando o alvo é a pasta `.claude` inteira. Para editar o `settings.json` e o `settings.local.json`, o assistente passa a pedir o seu sim. (plano 261226-a-lista-de-guarda-do-projeto)
+- **O assistente não mexe mais na própria trava sem querer.** Um comando que apaga, move ou reescreve a lista, a trava ou os arquivos dela é barrado, também quando o alvo é a pasta `.claude` inteira. Pelo terminal, ele também não grava mais nos dois `settings`, nos arquivos de servidor (`.mcp.json` e `opencode.json`) nem em um gancho seu dentro de `.claude/hooks`. Para editar o `settings.json` e o `settings.local.json`, o assistente passa a pedir o seu sim. (plano 261226-a-lista-de-guarda-do-projeto)
 
-- **Mais formas de apagar são barradas em todo projeto.** Entre elas, desligar ou esvaziar o histórico de segurança do git, forçar o envio com `+branch` e apagar arquivos por dentro de um código entregue ao Python, Node, PHP ou Ruby. (plano 261226-a-lista-de-guarda-do-projeto)
+- **Mais formas de apagar são barradas em todo projeto.** Entre elas, apagar uma tag, desligar ou esvaziar o histórico de segurança do git, forçar o envio com `+branch` e apagar arquivos por dentro de um código em PHP ou Ruby (em Python e Node, já eram). (plano 261226-a-lista-de-guarda-do-projeto)
 
-- **A mensagem de bloqueio diz a regra, a lista e o que fazer no lugar.** Assim dá para saber se a regra é do kit ou do seu projeto. (plano 261226-a-lista-de-guarda-do-projeto)
+- **A mensagem de bloqueio diz a regra e a lista e, quando a regra traz, o que fazer no lugar.** Assim dá para saber se a regra é do kit ou do seu projeto. (plano 261226-a-lista-de-guarda-do-projeto)
 
 - **Se a lista ficar com erro de escrita, todo comando do terminal é barrado até o conserto.** A mensagem diz o arquivo, a linha e o que fazer. Acontece, por exemplo, com as marcas que o git deixa quando duas pessoas mudam o mesmo trecho. Conserte no seu editor. (plano 261226-a-lista-de-guarda-do-projeto)
 
