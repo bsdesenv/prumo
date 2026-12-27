@@ -65,7 +65,10 @@ class Regras:
 
     def nomeia(self, nome):
         """O nome de arquivo é de segredo? O miolo vem antes da regex, que é cara e roda em cada nome da pasta."""
-        return any(m in nome for m in self.miolos) and bool(self.achados(nome))
+        for miolo in self.miolos:       # sem any(): o gerador, refeito a cada nome, custa mais que a procura
+            if miolo in nome:
+                return bool(self.achados(nome))
+        return False
 
     def achados(self, texto, antes_de_ler=False):
         """Os pedaços do texto que citam o segredo, cada um com o dizer se é só um nome que parece campo de código."""

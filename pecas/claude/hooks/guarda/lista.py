@@ -11,7 +11,6 @@ conserta é a pessoa. O assistente só soma: nada que já está nela muda por aq
 import json
 import os
 import re
-import subprocess
 import sys
 
 import dados
@@ -238,6 +237,7 @@ def somar():
 
 def _git(*args):
     """A saída do git na pasta do projeto, ou "" quando ele não responde."""
+    import subprocess                   # só o --aviso chama o git, e importá-lo pesa em todo julgamento
     try:
         r = subprocess.run(["git", *args], cwd=PROJETO, capture_output=True, encoding="utf-8", timeout=5)
     except (OSError, ValueError, subprocess.SubprocessError):

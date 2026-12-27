@@ -11,16 +11,21 @@ não libera.
 
 Este arquivo é o ponto de entrada, rodado como arquivo e não como pasta, para não gerar __pycache__. Antes de importar o
 resto, ele põe a própria pasta no sys.path: do Python 3.11 em diante, o `-I` não a põe sozinho.
+
+Sem cache, cada chamada compila o pacote: o que só um modo usa é importado dentro dele, e o processo de um comando só não
+paga a coleta de lixo.
 """
+import gc
 import os
 import signal
 import sys
 
+if __name__ == "__main__":
+    gc.disable()
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import adaptador  # noqa: E402
-import casos  # noqa: E402
 import dados  # noqa: E402
 import destrutivo  # noqa: E402
 import lista  # noqa: E402
@@ -84,6 +89,7 @@ def explicar(comando, pasta):
 
 def conferir_casos(arquivo, pasta):
     """Julga os casos B (tem de barrar) e P (tem de passar) e mostra só o que diverge. L só informa, e não conta."""
+    import casos
     try:
         lidos = casos.ler(arquivo)
     except (casos.ErroFormato, OSError) as erro:
@@ -120,4 +126,6 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    codigo = main(sys.argv[1:])
+    gc.freeze()                 # a coleta do fim do processo pula o que já está carregado
+    sys.exit(codigo)
