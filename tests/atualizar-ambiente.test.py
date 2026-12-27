@@ -294,7 +294,7 @@ else:
 
 # mutação 2: o atualizar.py sem a chamada não regrava nada (a checagem do --aplicar falha)
 estragar(g5)
-chamada = "    regravar_ambiente(proj, gravado, a.aplicar, avisos, ui_mod, itens)"
+chamada = "    regravar_ambiente(proj, gravado, a.aplicar, avisos, ui_mod, saidas)"
 src = ler(os.path.join(AQUI, "atualizar.py"))
 if src.count(chamada) == 1:
     atualizar(p5, "--aplicar")
