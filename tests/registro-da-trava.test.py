@@ -137,9 +137,10 @@ with tempfile.TemporaryDirectory() as tmp:
     regra = os.path.join(tmp, "regra")
     os.makedirs(regra)
     projeto_com_trava(regra)
-    saida, tela = pedir(regra, env, "mysql -u loja -p%s loja && git reset --hard" % SENHA_DOIS)
+    # um comando que a guarda solta e a trava barra, para quem responde ser a trava
+    saida, tela = pedir(regra, env, "mysql -u loja -p%s loja && sudo ls -rf x" % SENHA_DOIS)
     conferir("comando barrado por regra da trava sai 2, com o motivo na tela",
-             saida == 2 and "git reset --hard - destrói alterações" in tela)
+             saida == 2 and "sudo com -rf - escala privilégios" in tela)
     conferir("a senha do comando barrado por regra não está em arquivo nenhum do projeto", senha_em_arquivo(regra, SENHA_DOIS) == [])
 
     SENHA_TRES = "senha-inventada-tres"

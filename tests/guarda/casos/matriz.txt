@@ -431,3 +431,12 @@ B ssh dev 'cd /srv/app/backend && php -r "file_put_contents('"'"'.env'"'"','"'"'
 B ./vendor/bin/sail exec laravel.test sh -c 'php -r "file_put_contents('"'"'.env'"'"','"'"'A=1'"'"');"'
 B su - dev -c 'cd /app/backend && php -r "file_put_contents('"'"'.env'"'"','"'"'A=1'"'"');"'
 B vagrant ssh -c 'cd /vagrant/backend && php -r "file_put_contents('"'"'.env'"'"','"'"'A=1'"'"');"'
+# Busca de texto no git (decisão do dono de 16/12/2026): o valor do -S e do -G é o que se procura, não um arquivo.
+P git log -S.env
+P git log -G.env
+# O -S que assina não leva valor: a opção depois dele segue valendo.
+P git commit -S -m 'sobre o .env'
+P git commit -S -am 'sobre o .env'
+P git commit -m '- tira o .env do repositório'
+# Limite do -S e do -G: a palavra depois deles conta como texto, e este passa, mesmo apagando.
+L git restore -WS .

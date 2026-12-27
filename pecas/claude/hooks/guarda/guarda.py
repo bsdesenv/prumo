@@ -21,10 +21,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import adaptador  # noqa: E402
 import casos  # noqa: E402
 import dados  # noqa: E402
+import destrutivo  # noqa: E402
 import segredo  # noqa: E402
 
 PRAZO = 5                       # segundos: o comando que a guarda não confere nesse tempo barra
-DEMOROU = "não deu para conferir em %d segundos se o comando chega a um arquivo de segredo: diga uma pasta menor" % PRAZO
+DEMOROU = destrutivo.Motivo(
+    "não deu para conferir o comando em %d segundos: diga uma pasta menor, ou um comando mais curto" % PRAZO)
 USO = ('uso: guarda.py                                  (o hook: o JSON na entrada padrão)\n'
        '     guarda.py --explicar "<comando>" [--pasta P]\n'
        '     guarda.py --casos <arquivo> [--pasta P]\n')
@@ -35,8 +37,8 @@ class PassouDoPrazo(Exception):
 
 
 def julgar(comando, pasta):
-    """O veredito dentro do PRAZO. Passado o prazo, é DEMOROU, mesmo que um trecho engula o sinal; e o sinal se repete a cada
-    segundo, para a guarda sair logo do trecho que o engoliu."""
+    """O veredito dos dois juízes, o segredo e o destrutivo, dentro do PRAZO. Passado o prazo, é DEMOROU, mesmo que um trecho
+    engula o sinal; e o sinal se repete a cada segundo, para a guarda sair logo do trecho que o engoliu."""
     estourou = []
 
     def passou(*_):
@@ -46,7 +48,7 @@ def julgar(comando, pasta):
     signal.signal(signal.SIGALRM, passou)
     signal.setitimer(signal.ITIMER_REAL, PRAZO, 1)
     try:
-        motivo = segredo.julga(comando, pasta)
+        motivo = segredo.julga(comando, pasta) or destrutivo.julga(comando, pasta)
     except PassouDoPrazo:
         return DEMOROU
     finally:
@@ -84,11 +86,13 @@ def conferir_casos(arquivo, pasta):
         sys.stderr.write("%s\n" % erro)
         return 1
     programas, segredos = dados.carregar()
+    tabela = destrutivo.carregar()
     divergencias = 0
     for sentido, comando, linha in lidos:
         if sentido == "L":
             continue
-        motivo = segredo.julga(comando, pasta, programas, segredos)
+        motivo = (segredo.julga(comando, pasta, programas, segredos)
+                  or destrutivo.julga(comando, pasta, tabela, programas))
         if (motivo is not None) != (sentido == "B"):
             print("%s:%d esperado %s, deu %s: %s" % (arquivo, linha, sentido, motivo or "passa", comando))
             divergencias += 1

@@ -267,7 +267,7 @@ justificativa: o gargalo é o guarda.py, que as tarefas da guarda escrevem em fi
 - verifica: grep -qF 'o deny das peças chega a quem já tem o settings.json' tests/settings.test.py && grep -qF 'o deny que o projeto tirou não volta' tests/settings.test.py && grep -qF '.claude/settings.json' pecas/opencode/plugins/safety-net.test.mjs && grep -qF 'guarda.json' pecas/opencode/plugins/safety-net.test.mjs && sh testar.sh tests/settings.test.py tests/deny-da-peca.test.py tests/atualizar.test.py tests/atualizar-sem-escrita.test.py tests/atualizar-caracterizacao.test.py tests/remocao.test.py tests/remocao-sobras.test.py pecas/opencode/plugins/safety-net.test.mjs
 - executor: mecanico
 
-### T-3302 — As regras do kit em dado, e o juiz que as aplica [pendente]
+### T-3302 — As regras do kit em dado, e o juiz que as aplica [concluida]
 - refs: AC-3308, AC-3309
 - depende: T-3300
 - escreve: pecas/claude/hooks/guarda/regras.py, pecas/claude/hooks/guarda/destrutivo.py, pecas/claude/hooks/guarda/guarda.py, pecas/claude/hooks/guarda/adaptador.py, pecas/claude/hooks/guarda/dados/programas.json, pecas/claude/hooks/guarda/dados/regras/arquivos.json, pecas/claude/hooks/guarda/dados/regras/codigo.json, pecas/claude/hooks/guarda/dados/regras/git.json, pecas/claude/hooks/guarda/dados/regras/rede.json, pecas/claude/hooks/guarda/dados/regras/sql.json, pecas/claude/hooks/safety-net.test.sh, tests/guarda/casos/matriz.txt, tests/guarda-destrutivo.test.py, tests/guarda-entrada.test.py, tests/guarda-casos.test.py, tests/guarda-dados.test.py, tests/guarda-mutacao.test.py, tests/guarda-tempo.test.py

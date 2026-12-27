@@ -70,6 +70,9 @@ for arquivo in ("README.md", ".env.example", "src/app.php", ".git/objects/ab/cd"
 for comando in ("npm test", "git status && git log -3", "docker compose exec app test -f .env"):
     medir(comando, comando, LIMPA, 0)
 
+# o que o destrutivo barra paga a leitura dos dois juízes e das regras
+medir("git push origin +main", "git push origin +main", LIMPA, 2)
+
 # a busca recursiva em 10 mil arquivos: 100 pastas de 100
 GRANDE = os.path.join(RAIZ, "grande")
 for d in range(100):

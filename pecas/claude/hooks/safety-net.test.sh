@@ -933,9 +933,9 @@ else
     FALHAS="$FALHAS$(printf '  sh -n no hook: %s\n' "$saida_n")
 "
 fi
-guarda_sh "git com opcao global" BLOQUEIA '{"tool_name":"Bash","tool_input":{"command":"git -c color.ui=never reset --hard"}}' "git reset --hard"
-guarda_sh "git com argumento entre aspas" BLOQUEIA '{"tool_name":"Bash","tool_input":{"command":"git -c \"a b\" reset --hard"}}' "git reset --hard"
-guarda_sh "git com argumento entre aspas simples" BLOQUEIA '{"tool_name":"Bash","tool_input":{"command":"git -c '"'a b'"' reset --hard"}}' "git reset --hard"
+guarda_sh "git com opcao global" BLOQUEIA '{"tool_name":"Bash","tool_input":{"command":"git -c color.ui=never reset --hard"}}' "regra git-reset-hard"
+guarda_sh "git com argumento entre aspas" BLOQUEIA '{"tool_name":"Bash","tool_input":{"command":"git -c \"a b\" reset --hard"}}' "regra git-reset-hard"
+guarda_sh "git com argumento entre aspas simples" BLOQUEIA '{"tool_name":"Bash","tool_input":{"command":"git -c '"'a b'"' reset --hard"}}' "regra git-reset-hard"
 guarda_sh "git inofensivo" PASSA '{"tool_name":"Bash","tool_input":{"command":"git -c color.ui=never status"}}' -
 
 # ============================================
@@ -1101,15 +1101,18 @@ hook_grep_falso() {  # <padrao que o grep falso recusa> <BLOQUEIA|PASSA> <comand
 }
 for comando_grep in "git reset --hard" "cd x && git reset --hard" "npm test"; do
     hook_grep_falso "" BLOQUEIA "$comando_grep"
-    if printf '%s\n' "$SAIDA_HOOK" | grep -qF 'a regra da trava falhou'; then
+    # o que a guarda barra, ela responde antes da trava: o motivo é o dela
+    case $comando_grep in npm*) motivo_grep='a regra da trava falhou' ;; *) motivo_grep='(regra git-reset-hard, lista do kit)' ;; esac
+    if printf '%s\n' "$SAIDA_HOOK" | grep -qF "$motivo_grep"; then
         registra 0 ""
     else
         registra 1 "sem a mensagem da regra que falha: $comando_grep"
     fi
 done
-# Um caso por ponto do D3: so o grep daquele ponto recusa; reverter o ponto faz o caso passar
-hook_grep_falso '--force\b' BLOQUEIA "git push --force origin feature"
-hook_grep_falso 'python3?' BLOQUEIA "python3 -c \"import shutil; shutil.rmtree('x')\""
+# Um caso por ponto do D3: so o grep daquele ponto recusa; reverter o ponto faz o caso passar. O comando e um que a
+# guarda solta, para quem responde ser a trava
+hook_grep_falso '--force\b' BLOQUEIA "git push origin feature"
+hook_grep_falso 'python3?' BLOQUEIA "python3 -c \"print('x')\""
 hook_grep_falso 'r[a-z]*f' BLOQUEIA "sudo ls -rf /tmp/x"
 hook_grep_falso 'factory' BLOQUEIA "php artisan tinker --execute 'App\Models\MeuModel::factory()->make();'"
 # AC-2002: o comando inofensivo de 200 KB passa com o grep normal
@@ -1236,24 +1239,24 @@ neutra_caso PASSA - "$NEU" "git commit -m \"\$(cat <<'EOF'${NL}feat: x${NL}${NL}
 neutra_caso PASSA - "$NEU" "PRUMO_TAREFA=T-2100 git commit -m \"\$(cat <<'EOF'${NL}feat: x${NL}EOF${NL})\""
 # Mutacao: o prefixo do kit seguido de comando da blacklist e de git commit segue bloqueado, e o valor com
 # aspa escapada ou \$'..' nao esconde o comando (a retirada so vale com o alfabeto fechado)
-neutra_caso BLOQUEIA "git reset --hard" "$NEU" 'PRUMO_TAREFA=T-2100 git reset --hard git commit -m x'
-neutra_caso BLOQUEIA "git reset --hard" "$NEU" 'SPEC_OK="motivo longo" git reset --hard'
-neutra_caso BLOQUEIA "git reset --hard" "$NEU" 'PRUMO_TAREFA=T-2100 git reset --hard && git commit -m x'
-neutra_caso BLOQUEIA "git reset --hard" "$NEU" 'PRUMO_TAREFA=T-2100 git commit -m x && git reset --hard'
-neutra_caso BLOQUEIA "git reset --hard" "$NEU" 'PRUMO_TAREFA="a\" git commit -m \"b" git reset --hard'
-neutra_caso BLOQUEIA "git reset --hard" "$NEU" 'SPEC_OK='"'"'a\'"'"' git reset --hard git commit -m x'
-neutra_caso BLOQUEIA "git reset --hard" "$NEU" 'PRUMO_TAREFA=$'"'"'a\'"'"' git commit -m \'"'"'b'"'"' git reset --hard'
-neutra_caso BLOQUEIA "git reset --hard" "$NEU" 'PRUMO_TAREFA=$(true) git commit -m x; git reset --hard'
-neutra_caso BLOQUEIA "git reset --hard" "$NEU" 'PRUMO_TAREFA=a`true` git reset --hard git commit -m x'
-neutra_caso BLOQUEIA "git reset --hard" "$NEU" 'OUTRA=1 PRUMO_TAREFA=T-1 git reset --hard git commit -m x'
-neutra_caso BLOQUEIA "git push --force" "$NEU" 'PRUMO_TAREFA=T-2100 git push origin main --force'
+neutra_caso BLOQUEIA "regra git-reset-hard" "$NEU" 'PRUMO_TAREFA=T-2100 git reset --hard git commit -m x'
+neutra_caso BLOQUEIA "regra git-reset-hard" "$NEU" 'SPEC_OK="motivo longo" git reset --hard'
+neutra_caso BLOQUEIA "regra git-reset-hard" "$NEU" 'PRUMO_TAREFA=T-2100 git reset --hard && git commit -m x'
+neutra_caso BLOQUEIA "regra git-reset-hard" "$NEU" 'PRUMO_TAREFA=T-2100 git commit -m x && git reset --hard'
+neutra_caso BLOQUEIA "regra git-reset-hard" "$NEU" 'PRUMO_TAREFA="a\" git commit -m \"b" git reset --hard'
+neutra_caso BLOQUEIA "regra git-reset-hard" "$NEU" 'SPEC_OK='"'"'a\'"'"' git reset --hard git commit -m x'
+neutra_caso BLOQUEIA "regra git-reset-hard" "$NEU" 'PRUMO_TAREFA=$'"'"'a\'"'"' git commit -m \'"'"'b'"'"' git reset --hard'
+neutra_caso BLOQUEIA "regra git-reset-hard" "$NEU" 'PRUMO_TAREFA=$(true) git commit -m x; git reset --hard'
+neutra_caso BLOQUEIA "regra git-reset-hard" "$NEU" 'PRUMO_TAREFA=a`true` git reset --hard git commit -m x'
+neutra_caso BLOQUEIA "regra git-reset-hard" "$NEU" 'OUTRA=1 PRUMO_TAREFA=T-1 git reset --hard git commit -m x'
+neutra_caso BLOQUEIA "regra git-push-forca" "$NEU" 'PRUMO_TAREFA=T-2100 git push origin main --force'
 # Sem neutra, e na copia do kit, nada muda
 for proj in kit sem ilegivel tipo tipo2; do
     neutra_caso PASSA - "$NEU_RAIZ/$proj" 'git commit -m "feat: x (T-2100)"'
     neutra_caso PASSA - "$NEU_RAIZ/$proj" 'git commit -m "feat: x" -m "Plano: p"'
     neutra_caso PASSA - "$NEU_RAIZ/$proj" 'git commit -F com-marca.txt'
     neutra_caso PASSA - "$NEU_RAIZ/$proj" 'PRUMO_TAREFA=T-2100 git commit -m "feat: x"'
-    neutra_caso BLOQUEIA "git reset --hard" "$NEU_RAIZ/$proj" 'PRUMO_TAREFA=T-2100 git reset --hard git commit -m x'
+    neutra_caso BLOQUEIA "regra git-reset-hard" "$NEU_RAIZ/$proj" 'PRUMO_TAREFA=T-2100 git reset --hard git commit -m x'
 done
 neutra_caso PASSA - "$KIT_TMP/kit-neutro" 'git commit -m "feat: x (T-2100)"'
 neutra_caso PASSA - "$KIT_TMP/kit-neutro" 'git commit -F spec/_fontes/kit.json'
@@ -1274,8 +1277,8 @@ e25_cod_rm=$?
 e25_ok=1; [ "$e25_cod_ls" -eq 0 ] && e25_ok=0
 registra "$e25_ok" "locale C sem UTF-8: o ls -la devia sair 0, saiu $e25_cod_ls"
 e25_ok=1
-if [ "$e25_cod_rm" -eq 2 ] && printf '%s\n' "$e25_motivo" | grep -qF "remove diretório inteiro"; then e25_ok=0; fi
-registra "$e25_ok" "locale C sem UTF-8: a remoção recursiva e forçada devia sair 2 com 'remove diretório inteiro', saiu $e25_cod_rm: $e25_motivo"
+if [ "$e25_cod_rm" -eq 2 ] && printf '%s\n' "$e25_motivo" | grep -qF "apaga a árvore inteira"; then e25_ok=0; fi
+registra "$e25_ok" "locale C sem UTF-8: a remoção recursiva e forçada devia sair 2 com 'apaga a árvore inteira', saiu $e25_cod_rm: $e25_motivo"
 }
 
 # No dash, o que roda com & ignora o SIGINT, e a trava chamada dali tambem: a trava que se matasse com SIGINT num caso so

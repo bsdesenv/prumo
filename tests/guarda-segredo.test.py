@@ -126,8 +126,9 @@ for olha in ("ls -la .env", "test -f .env && echo existe", "chmod 600 .env", "gi
              "docker compose --env-file .env up -d", "grep -rn TODO --exclude=.env src", "git diff -- ':!.env'",
              "echo 'copie .env.example para .env'", "git commit -m 'sobre o .env'", "grep -n '\\.env' README.md"):
     conferir("só olha ou só cita: %s passa" % olha, passa(olha))
-conferir("git log -p e -S com o segredo barram, e o -S colado também",
-         barra("git log -p -- .env") and barra("git log -S.env") and barra("git log -G .env") and barra("git log -G.env"))
+conferir("git log -p com o segredo barra, e o valor do -S e do -G, colado ou não, é texto que se procura",
+         barra("git log -p -- .env") and barra("git log -S senha -p -- .env")
+         and passa("git log -S.env") and passa("git log -G .env") and passa("git log -G.env"))
 conferir("find com -exec, -delete e -fprint sobre o segredo barra",
          all(barra("find . -name .env %s" % o) for o in ("-exec cat {} ;", "-delete", "-fprint x")))
 for campo in ("node -e 'console.log(process.env.HOME)'", "node -e \"console.log(process.env['HOME'])\"",

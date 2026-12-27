@@ -23,7 +23,6 @@ from leitor import NaoLi, codigos, escrito_por, eventos
 FUNDO = 4                       # quantas vezes o texto de uma palavra é relido como comando
 ALTERNATIVAS = 256              # quantas formas uma palavra pode ter, por causa das variáveis de vários valores
 REFERENCIA = re.compile(r"\$(?:\{(\w+)(?:\[[^\]]*\])?\}|(\w+))")
-__all__ = ("visiveis",)         # a entrada de quem julga o que não pode sumir
 
 
 class Palavra(str):
@@ -152,7 +151,9 @@ def indices_de_texto(ps, inicio, programas):
         if busca and (p in programas["da_arquivo"] or re.fullmatch(r"-[A-Za-z]*f", p)) and i + 1 < len(ps):
             tem_padrao, i = tem_padrao or not p.endswith("-from"), i + 2     # -f ARQ traz os padrões; o valor é arquivo
             continue
-        if i + 1 < len(ps) and (p in opcoes or (curtas and re.fullmatch(r"-[A-Za-z]*[%s]" % curtas, p))):
+        # o -S do git commit assina e não leva valor: a opção que vem depois dele não é o texto
+        sem_valor = nome == "git" and not busca and i + 1 < len(ps) and re.fullmatch(r"--?[A-Za-z][A-Za-z-]*", ps[i + 1])
+        if i + 1 < len(ps) and not sem_valor and (p in opcoes or (curtas and re.fullmatch(r"-[A-Za-z]*[%s]" % curtas, p))):
             out.add(i + 1)
             tem_padrao, i = True, i + 2
             continue

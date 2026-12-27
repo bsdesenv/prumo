@@ -124,6 +124,28 @@ conferir("--explicar não roda o comando: `touch marca` passa e não cria a marc
 r = guarda(["--explicar"])
 conferir("argumento que falta sai 1 com o uso", r.returncode == 1 and "uso:" in r.stderr)
 
+# ---- o que apaga: o segundo juiz, na mesma chamada, e a mensagem com a regra, a lista e o que fazer em vez disso
+FORCADO = "git push origin +main"
+r = guarda([], hook_claude(FORCADO, LIMPA))
+conferir("o que apaga barra: o motivo diz a regra e a lista, e a linha seguinte o que fazer em vez disso",
+         r.returncode == 2 and r.stdout == ""
+         and "\nMotivo: sobrescreve o histórico remoto (regra git-push-forca-refspec, lista do kit)\n"
+             "Em vez disso: git push --force-with-lease\nComando: %s\n" % FORCADO in r.stderr)
+r = guarda([], hook_claude("shred x", LIMPA))
+conferir("a regra sem `em_vez` não põe a linha, e não herda a do segredo",
+         r.returncode == 2 and "(regra shred, lista do kit)\nComando: shred x\n" in r.stderr
+         and "segredo" not in r.stderr)
+r = guarda(["--explicar", FORCADO], cwd=LIMPA)
+conferir("--explicar do que apaga diz o motivo e o que fazer em vez disso",
+         r.stdout == "barra: sobrescreve o histórico remoto (regra git-push-forca-refspec, lista do kit)\n"
+                     "em vez disso: git push --force-with-lease\n")
+r = guarda(["--explicar", "shred x"], cwd=LIMPA)
+conferir("--explicar da regra sem `em_vez` diz só o motivo", r.stdout.count("\n") == 1 and r.stdout.startswith("barra: "))
+with open(ARQUIVO_CASOS, "w", encoding="utf-8") as f:
+    f.write("B %s\nB cat .env\nP git push origin main\n" % FORCADO)
+r = guarda(["--casos", ARQUIVO_CASOS, "--pasta", LIMPA])
+conferir("--casos julga pelos dois juízes", r.returncode == 0 and r.stdout == "")
+
 # ---- AC-2406: o --casos
 with open(ARQUIVO_CASOS, "w", encoding="utf-8") as f:
     f.write("B cat .env\nP ls\n# comentário\n\nP grep -r SENHA .\n")

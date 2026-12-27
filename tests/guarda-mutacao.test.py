@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Harness da mutação da guarda: tira de cada vez uma entrada das tabelas de dados/, troca de cada vez um trecho do código
-(segredo.py, busca.py, disco.py, o prazo do guarda.py e o visiveis do usos.py), e confere que algum caso falha.
+(segredo.py, busca.py, disco.py, o prazo do guarda.py, o visiveis do usos.py, o destrutivo.py e o regras.py), e confere que
+algum caso falha.
 
 Uso:  python3 tests/guarda-mutacao.test.py   (de qualquer diretório)
 
@@ -17,7 +18,7 @@ memória com o trecho trocado e posto no lugar do original. Cada troca prova uma
 exatamente uma vez reprova: o código mudou, e o mutante tem de acompanhar. O mutante que quebra conta como quem barra, que
 é o que o hook faz com o erro. O prazo (PRAZOS) tem outra via: o guarda.py compilado sem o trecho julga uma função lenta, e o
 veredito dele (DEMOROU) tem de sair. O visiveis do usos.py (VISIVEIS) também: o usos.py compilado sem o trecho tem de mudar o
-que ele mostra como comando.
+que ele mostra como comando. O destrutivo.py e o regras.py (DESTRUTIVOS) também: cada troca tem de falhar a prova dela.
 
 Os casos que têm de matar são os do portão (tests/guarda/casos/*.txt, na pasta limpa) e as sondas: um caso por entrada,
 montado da própria entrada (`sudo echo .env` passa por causa do `sudo` em `lancadores`; `rg --hidden SENHA .` barra na
@@ -467,18 +468,22 @@ def provar_prazo(guarda, prova):
         signal.setitimer(signal.ITIMER_REAL, 0)
 
 
-def guarda_mutado(trecho=None, troca=""):
-    """O guarda.py compilado em memória, com o trecho trocado: o módulo, ou None se o trecho não aparece exatamente uma vez."""
-    with open(os.path.join(PACOTE, "guarda.py"), encoding="utf-8") as f:
+def compilado(arquivo, trecho=None, troca=""):
+    """O módulo do pacote compilado em memória, com o trecho trocado, ou None se o trecho não aparece exatamente uma vez."""
+    with open(os.path.join(PACOTE, arquivo), encoding="utf-8") as f:
         fonte = f.read()
     if trecho is not None:
         if fonte.count(trecho) != 1:
             return None
         fonte = fonte.replace(trecho, troca)
-    modulo = types.ModuleType("guarda_mutado")
-    modulo.__file__ = os.path.join(PACOTE, "guarda.py")
-    exec(compile(fonte, "guarda_mutado.py", "exec"), modulo.__dict__)
+    modulo = types.ModuleType(arquivo[:-3] + "_mutado")
+    modulo.__file__ = os.path.join(PACOTE, arquivo)
+    exec(compile(fonte, modulo.__name__ + ".py", "exec"), modulo.__dict__)
     return modulo
+
+
+def guarda_mutado(trecho=None, troca=""):
+    return compilado("guarda.py", trecho, troca)
 
 
 # Funda além do FUNDO: cada nível é um bloco entregue ao shell ao lado de um `x | sh`, que faz o visiveis recorrer.
@@ -500,15 +505,39 @@ VISIVEIS = [
 def mostra_mutado(programas, comando, trecho=None, troca=""):
     """O visiveis do usos.py compilado em memória, com o trecho trocado, mostra o `meucmd` como comando lido? None se o
     trecho não aparece exatamente uma vez."""
-    with open(os.path.join(PACOTE, "usos.py"), encoding="utf-8") as f:
-        fonte = f.read()
-    if trecho is not None:
-        if fonte.count(trecho) != 1:
-            return None
-        fonte = fonte.replace(trecho, troca)
-    modulo = types.ModuleType("usos_mutado")
-    exec(compile(fonte, "usos_mutado.py", "exec"), modulo.__dict__)
+    modulo = compilado("usos.py", trecho, troca)
+    if modulo is None:
+        return None
     return any(u.programa == "meucmd" and u.lido for u in modulo.visiveis(comando, RAIZ, programas))
+
+
+# O que o destrutivo não pode perder. A prova recebe o módulo compilado e diz se ele ainda faz o certo.
+def barra_com_motivo(m):
+    achado = m.julga("git push origin +main", RAIZ)
+    return bool(achado) and "(regra git-push-forca-refspec, lista do kit)" in achado and bool(achado.em_vez)
+
+
+def recusa_sem_exemplo(m):
+    try:
+        m.validar({"id": "x", "programa": ["x"], "motivo": "m", "barra": ["x"]}, "prova")
+    except m.ErroRegra:
+        return True
+    return False
+
+
+DESTRUTIVOS = [
+    ("o texto que só se mostra não conta", "destrutivo.py",
+     '''livres = [p if i not in uso.so_texto else "" for i, p in enumerate(uso.palavras)]''', "livres = list(uso.palavras)",
+     lambda m: m.julga("echo git push --force", RAIZ) is None),
+    ("a opção depois do `--` não conta", "destrutivo.py", '''resto[:resto.index("--") + 1] if "--" in resto else resto''',
+     "resto", lambda m: m.julga("rm -r -- x -f", RAIZ) is None),
+    ("o texto no meio não esconde o subcomando", "destrutivo.py", "not resto[j] or ", "",
+     lambda m: m.julga("git restore -SW .", RAIZ) is not None),
+    ("o motivo diz a regra e a lista", "destrutivo.py",
+     '''"%s (regra %s, lista do %s)" % (r["motivo"], r["id"], r["lista"])''', '"barrado"', barra_com_motivo),
+    ("a regra sem exemplo não carrega", "regras.py", '''("id", "motivo", "barra", "passa")''', '("id", "motivo")',
+     recusa_sem_exemplo),
+]
 
 
 def mutante(modulo, fonte, trecho, troca):
@@ -704,6 +733,20 @@ try:
     conferir("cada trecho do visiveis trocado faz a prova falhar: %d trechos, %d mortos, %d sobreviventes, %d sem trecho%s%s" % (
         len(VISIVEIS), len(mortas_vis), len(vivas_vis), len(velhas_vis), lista("sobrevive", vivas_vis),
         lista("trecho não aparece uma vez", velhas_vis)), aprova(vivas_vis + velhas_vis))
+
+    # o destrutivo.py e o regras.py
+    ruins = [rotulo for rotulo, arquivo, _, _, prova in DESTRUTIVOS if not prova(compilado(arquivo))]
+    conferir("as provas do destrutivo passam no código inteiro%s" % lista("não passa", ruins), not ruins)
+    vivas_des, velhas_des = [], []
+    for rotulo, arquivo, trecho, troca, prova in DESTRUTIVOS:
+        mutado = compilado(arquivo, trecho, troca)
+        if mutado is None:
+            velhas_des.append(rotulo)
+        elif prova(mutado):
+            vivas_des.append(rotulo)
+    conferir("cada trecho do destrutivo trocado faz a prova falhar: %d trechos, %d sobreviventes, %d sem trecho%s%s" % (
+        len(DESTRUTIVOS), len(vivas_des), len(velhas_des), lista("sobrevive", vivas_des),
+        lista("trecho não aparece uma vez", velhas_des)), aprova(vivas_des + velhas_des))
 
     # a sobrevivente posta de propósito: uma entrada que nenhum caso toca aparece na lista e faria o teste falhar
     postas = copy.deepcopy(TABELAS)
