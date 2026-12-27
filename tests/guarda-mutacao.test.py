@@ -497,7 +497,7 @@ for nivel in range(6):
 # O que o visiveis do usos.py não pode perder: (nome, trecho, o que fica no lugar, o comando da prova, se ele tem de mostrar
 # o `meucmd` como comando lido).
 VISIVEIS = [
-    ("o pedaço que não se leu não some", "nao_lidos.append(p)", "pass", "ssh h 'meucmd alvo; foo | sh'", True),
+    ("o pedaço que não se leu não some", "nao_lidos.append(texto)", "pass", "ssh h 'meucmd alvo; foo | sh'", True),
     ("o bloco entregue ao shell abre ao lado do pedaço ilegível",
      'nao_lidos += [t for u in lidos if u.programa in programas["shells"] for t in u.recebe]', "pass",
      "sh <<'E'\nmeucmd alvo\nE\nfoo | sh", True),

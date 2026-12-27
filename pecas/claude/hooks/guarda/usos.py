@@ -203,6 +203,23 @@ def _uso_de(cmd, variaveis, programas):
     return uso
 
 
+def _abre_shell(uso, programas):
+    """O que chega pela entrada deste uso roda como comando? No shell sem `-c`, e em quem fica como o programa por não ter
+    comando depois dele (`ssh host`, `su - deploy`, `sudo -i`)."""
+    nome = uso.programa
+    leva = nome in programas["shells"] or nome in programas["roda_texto"] or nome in programas["lancadores"]
+    return leva and not any(re.fullmatch(r"-[A-Za-z]*c", p) for p in uso.palavras[uso.inicio + 1:])
+
+
+def _de_dentro(texto, programas, variaveis, fundo, nao_lidos):
+    """Os Uso do texto entregue. O que não se lê vai para `nao_lidos`, e dá None."""
+    try:
+        return _ler(texto, programas, dict(variaveis), fundo + 1, nao_lidos)
+    except NaoLi:
+        nao_lidos.append(texto)
+        return None
+
+
 def _ler(texto, programas, variaveis, fundo, nao_lidos):
     """Os Uso do texto e, por dentro, dos textos que ele entrega. O de dentro que não se lê vai para `nao_lidos`."""
     out = []
@@ -215,16 +232,22 @@ def _ler(texto, programas, variaveis, fundo, nao_lidos):
         out.append(uso)
         # Texto com espaço entregue a quem não é de texto pode ser comando (ssh host "...", find -exec sh -c '...'): confere-se
         # também por dentro, sobre a palavra que o leitor entregou: o valor de uma variável não é lido como comando.
+        # A entrada de quem a leva a um shell também é comando (ssh host <<EOF, ssh host 'bash -s' <<EOF). O `bash <<EOF`
+        # escrito sem aspas o leitor já abriu.
+        abre = uso.programa not in programas["shells"] and _abre_shell(uso, programas)
         for i, p in enumerate(cmd.palavras):
             if fundo < FUNDO and i and i not in uso.so_texto and re.search(r"\s", p):
-                try:
-                    dentro = _ler(p, programas, dict(variaveis), fundo + 1, nao_lidos)
-                except NaoLi:
-                    nao_lidos.append(p)
+                valor = re.sub(r"^--[\w-]+=", "", p)        # --command='...': o comando é o valor
+                dentro = _de_dentro(valor, programas, variaveis, fundo, nao_lidos)
+                if dentro is None:
                     continue
                 out += dentro
+                abre = abre or any(_abre_shell(u, programas) for u in dentro)
                 if any(os.path.basename(q) in programas["roda_texto"] for q in uso.palavras[:uso.inicio + 1]):
                     uso.so_texto.add(i)
+        if fundo < FUNDO and abre:
+            for entrada in cmd.textos + (escrito_por(cmd.cano) or []):
+                out += _de_dentro(entrada, programas, variaveis, fundo, nao_lidos) or []
     return out
 
 

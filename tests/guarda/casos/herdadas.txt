@@ -58,6 +58,41 @@ B kubectl scale deployment --all --replicas=0
 P docker ps
 P docker logs meu_container
 
+# --- o bloco que vai ao shell do ssh, do su e do sudo -i é comando ---
+B ssh host <<'EOF'
+  cd /app
+  docker volume rm dados
+  EOF
+B ssh host 'bash -s' <<EOF
+  kubectl delete ns prod
+  EOF
+B cat <<EOF | ssh host
+  php artisan migrate:fresh
+  EOF
+B sudo -i <<EOF
+  docker volume rm dados
+  EOF
+B su - deploy <<EOF
+  kubectl delete ns prod
+  EOF
+B sudo su - deploy <<EOF
+  php artisan migrate:fresh
+  EOF
+B gcloud compute ssh vm --command='docker volume rm dados'
+P ssh host 'cat > notas.txt' <<EOF
+  docker volume rm dados
+  EOF
+P ssh host 'psql app' <<EOF
+  docker volume rm dados
+  EOF
+P ssh host "bash -c 'cat > notas.txt'" <<EOF
+  docker volume rm dados
+  EOF
+P su deploy -c 'cat > notas.txt' <<EOF
+  docker volume rm dados
+  EOF
+P gcloud compute ssh vm --command='docker ps'
+
 # A conf ligada liberava: daqui ao fim, com a lista sem as duas regras dela, passa.
 B php artisan migrate
 B php artisan migrate --force
