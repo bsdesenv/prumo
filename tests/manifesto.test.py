@@ -120,6 +120,9 @@ guarda = [e for e in entradas if e["origem"] == "pecas/claude/hooks/guarda"]
 conferir("a guarda e core, do grupo safety-net, e se instala em .claude/hooks/guarda",
          len(guarda) == 1 and guarda[0].get("core") is True and guarda[0].get("grupo") == "safety-net"
          and guarda[0]["destino"] == ".claude/hooks/guarda")
+ordem = [e["destino"] for e in pecas]
+conferir("a guarda se copia antes da trava, que a chama: a atualizacao cortada no meio nao deixa a trava nova sem ela",
+         ordem.index(".claude/hooks/guarda") < ordem.index(".claude/hooks/safety-net.sh"))
 conferir("a trava-escrita fica no sinal claude: no projeto so com OpenCode ela nao se instala",
          all(e["sinal"] == "claude" for e in entradas if e["origem"].startswith("pecas/claude/hooks/trava-escrita")))
 conferir("a trava, de sinal runtime, nao tem opcional: nunca sai",

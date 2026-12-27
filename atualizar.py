@@ -341,8 +341,13 @@ def decidir_e_aplicar(a, proj, itens, parados, gravado, avisos, enfeita, ui_mod,
             decidir(proj, itens, a.aceitar, a.trocar)
         except KeyboardInterrupt:
             return cancelado_nas_perguntas(enfeita, ui_mod, resultado), feitos, parados, escritos
+    # a trava que a pessoa mantém segue a velha, que lê a conf: sem herança agora, e a lista vazia não entra
+    mantida = a.aplicar and any(i["grupo"] == "safety-net" and i["estado"] == "editada" and i.get("decisao") != "trocar"
+                                for i in itens)
+    if mantida:
+        itens[:] = [i for i in itens if not i.get("herdada")]
     try:  # antes das cópias: depois delas a lista do modelo, vazia, já existe
-        linhas, sairam = heranca.herdar(proj, a.aplicar)
+        linhas, sairam = ([], []) if mantida else heranca.herdar(proj, a.aplicar)
     except (OSError, ValueError) as e:
         resultado["motivo"] = "a lista de guarda não foi criada: %s" % e
         imprimir_detalhe("  erro      ", resultado["motivo"], ui_mod)

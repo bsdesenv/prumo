@@ -236,6 +236,17 @@ for nome, conf, quantas in (("ligada", LIGADA, 10), ("que não vale", NAO_VALEM[
     conferir("instalar por cima da 1.9.1 também herda" + ("" if quantas == 10 else ", com a conf que não vale"),
              not faltas, "%s\n%s" % (faltas, saida))
 
+# --- a trava que a pessoa mantém segue lendo a conf: a herança espera a troca ---
+proj = antigo("mantida", LIGADA)
+trava = os.path.join(proj, ".claude", "hooks", "safety-net.sh")
+escrever(trava, ler(trava) + "# meu\n")
+rc, saida = atualizar(proj, "--aplicar")
+conferir("com a trava mantida, a conf fica e a lista não nasce",
+         rc == 1 and ler(os.path.join(proj, CONF)) == LIGADA and not os.path.lexists(os.path.join(proj, LISTA)), saida)
+rc, saida = atualizar(proj, "--aplicar", "--trocar", ".claude/hooks/safety-net.sh")
+faltas = herdou(proj, saida, LIGADA, 10)
+conferir("trocada a trava, a herança vem", rc == 0 and not faltas, "%s\n%s" % (faltas, saida))
+
 # --- sem a trava não há o que herdar: ela chega com a lista do modelo ---
 sem_trava = antigo("sem-trava")
 os.remove(os.path.join(sem_trava, ".claude", "hooks", "safety-net.sh"))

@@ -47,6 +47,13 @@
    "grupo": "instalar-review.sh"
   },
   {
+   "origem": "pecas/claude/hooks/guarda",
+   "destino": ".claude/hooks/guarda",
+   "sinal": "runtime",
+   "grupo": "safety-net",
+   "core": true
+  },
+  {
    "origem": "pecas/claude/hooks/safety-net.sh",
    "destino": ".claude/hooks/safety-net.sh",
    "sinal": "runtime",
@@ -219,13 +226,6 @@
    "destino": ".claude/hooks/prumo_frente",
    "sinal": "runtime",
    "grupo": "trava-frente",
-   "core": true
-  },
-  {
-   "origem": "pecas/claude/hooks/guarda",
-   "destino": ".claude/hooks/guarda",
-   "sinal": "runtime",
-   "grupo": "safety-net",
    "core": true
   },
   {
