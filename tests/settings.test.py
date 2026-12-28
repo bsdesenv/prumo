@@ -135,5 +135,21 @@ with tempfile.TemporaryDirectory() as _tp:
     escrever(_cfg, json.dumps({"permissions": {"deny": ["Edit(**/.claude/**)"]}}))
     conferir("o deny que o projeto já cobre não se repõe", _do_deny() == ["Edit(**/.opencode/plugins/safety-net.js)"])
 
+# --- o deny do *.env: a linha chega a quem manteve a do .env, e só a ele ---
+with tempfile.TemporaryDirectory() as _tp:
+    _proj = os.path.join(_tp, "p")
+    _cfg = os.path.join(_proj, ".claude", "settings.json")
+    _do_env = lambda: sorted(r for r, _, lista in _settings.allows_devidos(_proj, [], {})
+                             if lista == "deny" and r in ("Read(**/*.env)", "Edit(**/*.env)"))
+    escrever(_cfg, json.dumps({"permissions": {"deny": ["Read(**/.env*)", "Edit(**/.env*)"]}}))
+    _com_as_duas = _do_env()
+    escrever(_cfg, json.dumps({"permissions": {"deny": ["Read(**/vendor/**)"]}}))
+    _sem_nenhuma = _do_env()
+    escrever(_cfg, json.dumps({"permissions": {"deny": ["Read(**/.env*)", "Edit(**/.env*)", "Edit(**/*.env)"]}}))
+    _ja_tem_edit = _do_env()
+    conferir("o deny do *.env chega a quem manteve o do .env, e só a ele",
+             _com_as_duas == ["Edit(**/*.env)", "Read(**/*.env)"] and _sem_nenhuma == []
+             and _ja_tem_edit == ["Read(**/*.env)"])
+
 print(f"settings: {len(falhas)} falha(s)")
 sys.exit(1 if falhas else 0)

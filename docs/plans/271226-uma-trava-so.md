@@ -253,7 +253,7 @@ justificativa: o gargalo é a guarda, que as outras tarefas usam; corre ao lado 
 - verifica: grep -qF 'redireção de um grupo: sai como um comando sem palavras' tests/guarda-leitor.test.py && sh testar.sh tests/guarda-leitor.test.py tests/guarda-usos.test.py tests/guarda-casos.test.py tests/guarda-segredo.test.py tests/guarda-mutacao.test.py tests/guarda-destrutivo.test.py
 - executor: mecanico
 
-### T-3401 — O instalador leva as linhas novas do deny e, ao remover, tira o que o kit aposentou [pendente]
+### T-3401 — O instalador leva as linhas novas do deny e, ao remover, tira o que o kit aposentou [concluida]
 - refs: AC-3408, AC-3409
 - depende: -
 - escreve: pecas/claude/settings.json, instalador/borda/settings.py, instalador/remocao.py, tests/settings.test.py, tests/deny-da-peca.test.py, tests/remocao.test.py

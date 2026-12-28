@@ -12,6 +12,7 @@ O que é do kit:
   dessas versões só pelos modelos que o instalar grava (o que o kit.json registra, mais o padrão que
   ele aplica; o modelo da versão se preenche antes de comparar): a gravação é do instalar, não do
   projeto (o mesmo critério das adaptadas);
+- o que o kit já entregou e aposentou (as aposentadas do manifesto), se está como ele o entregou;
 - o spec/_fontes/kit.json, que é do kit inteiro.
 
 O que NÃO é do kit (vira pendência, nunca apaga):
@@ -50,6 +51,7 @@ from instalador.respostas import HOOKS_PATH, PADRAO_MODELO, kit_json_path, ler_k
 from instalador.respostas import git as _git
 from instalador.ambiente import sobreposto as sob
 from instalador.ambiente.contrato import ContratoAmbiente as C
+from instalador.nucleo.aposentadas import declaradas, estado_de
 
 
 SETTINGS = ".claude/settings.json"
@@ -73,6 +75,14 @@ def _json_dict(texto):
         return isinstance(json.loads(texto), dict)
     except ValueError:
         return False
+
+
+def _sem_ordem(cfg):
+    """O settings.json com as listas de permissão em ordem fixa: o atualizar soma a regra no fim, e a ordem não muda nada."""
+    perm = cfg.get("permissions")
+    if not isinstance(perm, dict):
+        return cfg
+    return dict(cfg, permissions={k: sorted(v, key=str) if isinstance(v, list) else v for k, v in perm.items()})
 
 
 def _bytecode(caminho):
@@ -262,6 +272,21 @@ def planejar(ctx, opcoes):
         else:
             add("editado", destino, "preenchida pelo projeto; apague à mão")
 
+    # --- o que o kit já entregou e aposentou: quem remove sem ter atualizado ainda tem ---
+    for destino, entregues in declaradas(man).items():
+        universo.add(destino)
+        caminho = os.path.join(proj, destino)
+        if not os.path.lexists(caminho):
+            continue
+        try:
+            b = atualizar.blob(caminho)
+        except OSError:
+            b = None  # sem blob não é arquivo comum: fica, como a apagavel trata
+        if estado_de(b, entregues) == "aposentada":
+            acoes.append({"tipo": "apaga", "destino": destino})
+        else:
+            add("editado", destino, "editado por você; apague à mão")
+
     # --- o que fica por causa de outra coisa que fica, e o settings.json que não se apaga ---
     def apagando():
         return {a["destino"] for a in acoes if a["tipo"] == "apaga"}
@@ -297,9 +322,9 @@ def planejar(ctx, opcoes):
                 versoes = [f.read()] + versoes_da_instancia(inst)
         except (OSError, ValueError):
             return False
-        resto = acoes_mod.settings_sem_kit(cfg, ausentes)
+        resto = _sem_ordem(acoes_mod.settings_sem_kit(cfg, ausentes))
         for t in versoes:
-            if _json_dict(t) and acoes_mod.settings_sem_kit(json.loads(t), ausentes) == resto:
+            if _json_dict(t) and _sem_ordem(acoes_mod.settings_sem_kit(json.loads(t), ausentes)) == resto:
                 return True
         return False
     caminho_s = os.path.join(proj, SETTINGS)

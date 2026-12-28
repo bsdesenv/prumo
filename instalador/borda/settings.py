@@ -25,6 +25,10 @@ ROTULOS = {"allow": ("o allow do kit", "allow do kit posto"), "ask": ("a pergunt
 # As proteções do kit que cabem ao projeto: o deny das peças da trava, em .claude/ ou .opencode/.
 PASTAS_DA_TRAVA = ("/.claude/", "/.opencode/")
 
+# A guarda tem por segredo também o nome que termina em .env (prod.env), que o .env* não alcança. A regra dele vai a quem
+# ainda tem a vizinha no deny: quem a tirou decidiu.
+VIZINHAS_DO_ENV = {"Read(**/*.env)": "Read(**/.env*)", "Edit(**/*.env)": "Edit(**/.env*)"}
+
 
 def ler_settings(caminho):
     """O settings.json como dict, ou None se falta, nao e JSON ou nao e objeto."""
@@ -89,9 +93,11 @@ def allows_devidos(proj, itens, respostas):
     for r in regras(kit, "ask"):
         if not any(cobre(x, r, destinos, proj) for x in perguntas):
             devidos.append((r, partes(r)[1], "ask"))
-    # O deny das peças da trava: o do projeto que já alcança a regra vale, e as outras do deny são do projeto.
+    # O deny das peças da trava e o do *.env: o do projeto que já alcança a regra vale, e as outras do deny são do projeto.
+    deny_proj = regras(cfg, "deny")
     for r in regras(kit, "deny"):
-        if any(p in r for p in PASTAS_DA_TRAVA) and not any(cobre(x, r, destinos, proj) for x in regras(cfg, "deny")):
+        if (any(p in r for p in PASTAS_DA_TRAVA) or VIZINHAS_DO_ENV.get(r) in deny_proj) \
+                and not any(cobre(x, r, destinos, proj) for x in deny_proj):
             devidos.append((r, partes(r)[1], "deny"))
     for r in regras(kit, "allow"):
         if aparte and r.startswith(ALLOW_AMBIENTE) and not any(cobre(x, r, destinos, proj) for x in locais):

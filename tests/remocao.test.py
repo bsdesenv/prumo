@@ -486,6 +486,57 @@ def main():
         conferir("settings igual ao modelo do kit: sai inteiro, sem reescrever",
                  ".claude/settings.json" in apaga3 and not any(a["tipo"] == "reescreve" for a in acoes3))
 
+        # --- o que o kit entregou e aposentou: o remover o reconhece, e a regra que sai do settings.json é só a da peça ---
+        def blob_de_texto(texto):
+            dados = texto.encode("utf-8")
+            return hashlib.sha1(b"blob %d\0" % len(dados) + dados).hexdigest()
+
+        # o kit com as regras do *.env no meio do deny; o projeto as tem no fim, como o atualizar as soma
+        kit_env = os.path.join(base, "kit-env")
+        shutil.copytree(kit, kit_env)
+        deny_kit = ["Read(**/vendor/**)", "Read(**/*.env)", "Edit(**/*.env)", "Read(**/node_modules/**)",
+                    *SETTINGS_DO_KIT["permissions"]["deny"][1:]]
+        com_env = json.loads(json.dumps(SETTINGS_DO_KIT))
+        com_env["permissions"]["deny"] = deny_kit
+        escrever(os.path.join(kit_env, "settings-kit.json"), json.dumps(com_env, indent=2) + "\n")
+        fim = json.loads(json.dumps(com_env))
+        fim["permissions"]["deny"] = [r for r in deny_kit if "*.env" not in r] + ["Read(**/*.env)", "Edit(**/*.env)"]
+        p_fim = proj_de("deny-somado-no-fim", {".claude/settings.json": json.dumps(fim, indent=2) + "\n"})
+        acoes_fim, _, _ = remocao.planejar(dict(ctx_de(kit_env, p_fim, mem), git=None), {})
+        conferir("a regra do deny que o atualizar somou no fim não faz do settings.json um arquivo da pessoa",
+                 any(a["tipo"] == "apaga" and a["destino"] == ".claude/settings.json" for a in acoes_fim)
+                 and not any(a["tipo"] == "reescreve" for a in acoes_fim))
+
+        # o que o kit entregou sai; o que a pessoa editou fica, como pendência
+        man_ap = dict(MANIFESTO, aposentadas=[
+            {"destino": "velha/igual.txt", "entregues": [blob_de_texto("versao que o kit entregou\n")],
+             "motivo": "saiu do kit"},
+            {"destino": "velha/mudada.txt", "entregues": [blob_de_texto("versao antiga do kit\n")],
+             "motivo": "saiu do kit"}])
+        p_ap = proj_de("aposentadas", {"velha/igual.txt": "versao que o kit entregou\n",
+                                       "velha/mudada.txt": "versao que a pessoa editou\n"})
+        acoes_ap, pend_ap, _ = remocao.planejar(dict(ctx_de(kit, p_ap, mem), git=None, manifesto=man_ap), {})
+        apaga_ap = {a["destino"] for a in acoes_ap if a["tipo"] == "apaga"}
+        conferir("a aposentada como o kit entregou sai, e a editada fica como pendência",
+                 "velha/igual.txt" in apaga_ap and "velha/mudada.txt" not in apaga_ap
+                 and any(p["onde"] == "velha/mudada.txt" and "apague à mão" in p["texto"] for p in pend_ap))
+
+        # a permissão da peça aposentada sai do settings.json, e o que é da pessoa fica
+        velha = "velha\n"
+        p_perm = proj_de("permissao-da-aposentada", {
+            ".claude/hooks/velha.test.sh": velha,
+            ".claude/settings.json": json.dumps({"effortLevel": "high", "permissions": {
+                "deny": ["Read(**/vendor/**)", "Agent(meu)"],
+                "allow": ["Bash(git status:*)", "Bash(bash .claude/hooks/velha.test.sh)"]}}, indent=2) + "\n"})
+        man_perm = dict(MANIFESTO, aposentadas=[{"destino": ".claude/hooks/velha.test.sh",
+                                                 "entregues": [blob_de_texto(velha)], "motivo": "saiu do kit"}])
+        acoes_perm, _, _ = remocao.planejar(dict(ctx_de(kit, p_perm, mem), git=None, manifesto=man_perm), {})
+        res_perm = acoes.executar(acoes_perm, p_perm)
+        novo_perm = json.load(open(os.path.join(p_perm, ".claude/settings.json"), encoding="utf-8"))
+        conferir("a permissão da peça aposentada sai do settings.json",
+                 res_perm["falhou"] == [] and novo_perm == {"effortLevel": "high", "permissions": {
+                     "deny": ["Read(**/vendor/**)", "Agent(meu)"], "allow": ["Bash(git status:*)"]}})
+
         # o plugin core editado segura o que ele usa
         p4 = proj_de("plugin-editado", {
             ".opencode/plugins/safety-net.js": "plugin editado por mim\n",

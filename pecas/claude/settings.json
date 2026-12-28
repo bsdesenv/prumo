@@ -29,6 +29,8 @@
       "Edit(.env)",
       "Read(**/.env*)",
       "Edit(**/.env*)",
+      "Read(**/*.env)",
+      "Edit(**/*.env)",
       "Read(**/storage/**)",
       "Edit(**/storage/**)",
       "Read(**/bootstrap/cache/**)",

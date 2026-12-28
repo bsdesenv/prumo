@@ -5,6 +5,7 @@ O Claude Code confere a escrita pelas regras Edit(...), que valem para toda ferr
 a Write(caminho) com um aviso por regra ao abrir. O settings.json é do dev, que o atualizar não troca: o
 aviso sai pela chave lacunas_aposentadas do maquina.json.
 """
+import fnmatch
 import json
 import os
 import sys
@@ -14,6 +15,7 @@ AQUI = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 sys.path.insert(0, AQUI)
 
 from instalador import pendencias  # noqa: E402
+from instalador.nucleo.allows import partes  # noqa: E402
 
 FALHAS = []
 
@@ -37,6 +39,12 @@ def avisos(manifesto, texto):
         return pendencias.lacunas_aposentadas(manifesto, proj)
 
 
+def casa(regra, ferramenta, caminho):
+    """A regra Ferramenta(padrão) do deny alcança o caminho, pelo fnmatch das globs."""
+    f, arg = partes(regra)
+    return f == ferramenta and arg is not None and fnmatch.fnmatchcase(caminho, arg)
+
+
 PECA = ler("pecas/claude/settings.json")
 DENY = json.loads(PECA)["permissions"]["deny"]
 MANIFESTO = json.loads(ler("maquina.json"))
@@ -44,6 +52,12 @@ MANIFESTO = json.loads(ler("maquina.json"))
 conferir("o deny da peça não tem regra Write(...)", not [r for r in DENY if r.startswith("Write(")])
 conferir("o deny da peça protege a escrita pelas regras Edit(...)",
          {"Edit(.env)", "Edit(**/.git/**)", "Edit(**/.idea/**)"} <= set(DENY))
+
+# Um nome de segredo da guarda, com o * trocado por uma letra, tem de cair em uma leitura e em uma edição do deny.
+SEGREDOS = json.loads(ler("pecas/claude/hooks/guarda/dados/segredos.json"))["nomes"]
+conferir("cada nome de segredo da guarda tem a leitura e a edição no deny do kit",
+         all(any(casa(r, "Read", f"pasta/{n.replace('*', 'a')}") for r in DENY)
+             and any(casa(r, "Edit", f"pasta/{n.replace('*', 'a')}") for r in DENY) for n in SEGREDOS))
 
 conferir("o settings.json novo não ganha aviso", avisos(MANIFESTO, PECA) == [])
 velho = json.dumps({"permissions": {"deny": ["Edit(**/.idea/**)", "Write(**/.idea/**)"]}}, indent=2)
