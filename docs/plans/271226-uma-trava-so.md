@@ -1,6 +1,6 @@
 # Uma trava só, que erra menos e demora menos
 
-> 27/12/2026 · kit `prumo` · arquivo vivo · status: aprovado · devs: 1 ·
+> 27/12/2026 · kit `prumo` · arquivo vivo · status: concluído · devs: 1 ·
 > Executa a F3 do parecer [161226-guarda-de-comandos](161226-guarda-de-comandos.md), que o dono aprovou em 16/12/2026. O porquê, o estudo e as decisões dele estão lá.
 > Lema: a trava antiga sai inteira, e ninguém perde proteção.
 > Linha de base: `sh testar.sh` verde no commit em que o plano for aprovado.
@@ -369,3 +369,4 @@ Fecho em 28/12/2026, no 5208060. A suíte inteira entra nesta lista; o CI fica d
 - **Os 82 que a antiga barra e citam apagar:** conferidos um a um, 79; nenhum apaga algo que não seja temporário do próprio comando. Os outros 3 rodavam scripts que já não existem no disco.
 - **Os 7 que a `trava-escrita` solta:** olhados um a um, sem perda. Em 2 não há escrita fora do temporário; em 5 a antiga barrava à toa, porque não via um `cd` escrito depois de `);`. O limite do `cd` para pasta desconhecida foi à documentação.
 - **A barrada à toa que sobrou:** um `.log` em pasta de `$(mktemp)`.
+- **CI** no 63bfe98: as três máquinas verdes. O macOS ficou sem máquina do GitHub em quatro envios e, no 5208060, reprovou um `sed` do teste de instalação que o BSD recusa (63bfe98).
