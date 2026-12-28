@@ -3,7 +3,7 @@
 Instância é arquivo que o kit copia uma vez e nunca troca, porque o conteúdo é do projeto. A existência é do
 kit: a que a instalação traria para as escolhas do projeto (o sinal vale, e o opcional dela, se tem, está
 ligado) e não está no projeto volta sempre. A lista de guarda que a herança cria nesta rodada sai marcada `herdada`: a
-tela a diz na linha da guarda, e não como a que falta ou voltou. A que a trava lê (o settings.json e a lista de casos, de sinal
+tela a diz na linha da guarda, e não como a que falta ou voltou. A que a trava lê (o settings.json e a lista do projeto, de sinal
 runtime e fora de skills/) só conta com a trava instalada. O opcional desligado, ou ainda pendente, não volta e não é cobrado.
 
 Lê o projeto e o kit. O kit vem de `fonte.KIT` na hora da chamada, nunca por import de nome.
@@ -19,7 +19,7 @@ from instalador.borda.projeto import sinais
 
 def _trava_instalada(itens, parados, aplicando):
     """A trava está instalada quando uma peça com `trava` que o sinal deixa entrar existe no disco: só então
-    o settings.json e a lista de casos, que ela e o plugin do OpenCode leem, fazem falta. Aplicando, a peça
+    o settings.json e a lista do projeto, que ela e o plugin do OpenCode leem, fazem falta. Aplicando, a peça
     que falta e o --aplicar traz agora (o grupo dela não está parado) já conta: ela chega na mesma volta."""
     return any(i.get("trava") and i["estado"] != "fora"
                and (os.path.exists(i["destino"])

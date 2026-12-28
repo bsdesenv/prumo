@@ -5,7 +5,7 @@
   "grupo: pecas que so funcionam juntas (o harness e o que ele testa) atualizam juntas, ou nenhuma.",
   "sinal: o que o projeto tem para a peca valer. claude: .claude/; opencode: .opencode/ ou opencode.json;",
   "spec: spec/_fontes/; hooks: spec/_fontes/hooks/. $MEM e a pasta de memoria do Claude Code do projeto.",
-  "runtime: vale com qualquer runtime escolhido, e marca o que o OpenCode tambem usa (a trava, a lista de casos, o processo e o medidor de gasto). O Claude Code se detecta pelo CLAUDE.md da raiz ou por arquivo sob .claude/ que nao seja deste sinal.",
+  "runtime: vale com qualquer runtime escolhido, e marca o que o OpenCode tambem usa (a trava, a lista do projeto, o processo e o medidor de gasto). O Claude Code se detecta pelo CLAUDE.md da raiz ou por arquivo sob .claude/ que nao seja deste sinal.",
   "opcional: o modulo da instalacao (custo, release); com a resposta false no kit.json, a peca fica fora.",
   "trava: o hook do modelo com onFailure block. Com a peca ausente o comando sai com 2 e diz o que instalar; o aviso sai com 0.",
   "requer: a peca de uso comum de modulos (lista de opcionais): entra enquanto um deles nao estiver desligado, e sai so quando todos estiverem. A tabela_precos.py serve o custo e o rodape.",

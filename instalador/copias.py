@@ -12,7 +12,7 @@ RUNTIMES = ("claude", "opencode")
 
 def _vale(sinal, runtimes):
     """A regra do sinal: spec e hooks valem em qualquer projeto; runtime vale com ao menos um runtime na
-    lista (o que o plugin do OpenCode usa: a trava e a lista de casos); claude e opencode so com o
+    lista (o que o plugin do OpenCode usa: a trava e a lista do projeto); claude e opencode so com o
     proprio runtime na lista. O atualizar.sinais chama esta funcao, sem regra propria."""
     if sinal == "runtime":
         return any(r in RUNTIMES for r in runtimes)
