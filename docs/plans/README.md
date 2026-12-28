@@ -82,6 +82,7 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
 | 25/12/2026 | [O painel do ambiente, no README](251226-2-o-painel-no-readme.md) | proposto |
 | 26/12/2026 | [A lista de guarda de cada projeto, e as regras da trava em dado](261226-a-lista-de-guarda-do-projeto.md) | concluído em 27/12/2026; saiu na 1.10.0 |
 | 27/12/2026 | [Uma trava só, que erra menos e demora menos](271226-uma-trava-so.md) | concluído em 28/12/2026; sai na 1.11.0 |
+| 28/12/2026 | [Parecer de consumo de 28/12/2026](281226-parecer-de-consumo.md) | proposto: o experimento 1 fica, com o gatilho novo a conferir em 11/01/2027; as duas melhorias esperam o dono |
 
 ## Em andamento
 

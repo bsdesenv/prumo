@@ -37,6 +37,7 @@ Nenhum aprovado. Os experimentos 1 e 2 abaixo partem dos valores desta janela.
 - `Economia:` US$ 193.74 × (7 ÷ 14) × 1,0 (fração: todo o general-purpose) × 0,315 (redução: queda de 63% no custo por chamada, de US$ 0.082 para US$ 0.030 no `pleno`, descontada pela metade pelo trabalho que renderá mais chamadas) = **~US$ 31 por semana**, teto: parte das chamadas do `general-purpose` já era Sonnet.
 - `Risco:` trabalho do `general-purpose` que pedia o modelo da sessão (julgamento amplo, skills embutidas do harness que o disparam) passa a ser negado, ou a ir ao `pleno` com menos folga. Os juízes de 09/12 rodaram em `general-purpose`, modelo sonnet (`docs/plans/091226-qualidade-estrutural/provas/juizes.txt:3`; também `docs/plans/051226-7-os-juizes-do-prumo.md:589` e `:604`); esse trabalho vai a `juiz-forte`/`juiz-medio`, já em `.claude/agents/`, e não ao `pleno` a US$ 0.030. O que mais o `general-purpose` fazia segue sem leitura de transcript.
 - `Indicador:` na janela seguinte (100 chamadas ou mais): `RETRABALHO` acima de 45% (partida 39,2%), ou `CUSTO POR ENTREGA` acima de US$ 6.54 apesar do custo menor, ou `negacao do ambiente` por `Agent` acima de 10. Qualquer um manda reverter.
+- `Decisão (28/12/2026):` o gatilho de 45% deste item foi substituído pelo de [281226-parecer-de-consumo](281226-parecer-de-consumo.md): o experimento 1 fica, com conferência em 11/01/2027.
 
 ### 2. Avisar o `max` ligado há muitas respostas
 
