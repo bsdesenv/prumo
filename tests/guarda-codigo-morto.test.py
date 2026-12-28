@@ -27,7 +27,8 @@ KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PACOTE = os.path.join(KIT, "pecas", "claude", "hooks", "guarda")
 
 # Os mapas do JSON cujas chaves são nomes de programa, isto é, dado e não esquema. Abaixo deles, o "*" é o nome.
-MAPAS = {("so_texto", "opcoes"), ("carrega", "curtas"), ("busca",), ("lancadores",), ("escreve_com",)}
+MAPAS = {("so_texto", "opcoes"), ("carrega", "curtas"), ("busca",), ("lancadores",), ("escreve_com",),
+         ("intocavel", "listagem")}
 BLOCOS = ("body", "orelse", "finalbody")
 ENCERRAM = (ast.Return, ast.Raise, ast.Continue, ast.Break)
 

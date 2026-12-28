@@ -3,7 +3,7 @@
 
 A regra é uma só: a busca que lê o oculto barra quando há segredo na pasta que ela anda e o filtro dela não o tira pelo
 nome. Cada linha de tabela é `sentido árvore comando`: B barra, P passa e L passa por limite declarado em
-docs/DOCUMENTACAO.md, seção 10.1B (se um dia barrar, o limite saiu e a doc muda). `<árvore>` num comando vira o caminho dela.
+docs/DOCUMENTACAO.md (se um dia barrar, o limite saiu e a doc muda). `<árvore>` num comando vira o caminho dela.
 Cada `# título` abre uma seção da tabela, conferida numa linha.
 
 Uso:  python3 tests/guarda-busca.test.py   (de qualquer diretório)
@@ -392,14 +392,14 @@ def sem_alarme():
 
 
 conferir("PRAZO: julgar devolve DEMOROU, e o alarme fica desligado",
-         com_prazo(lambda: guarda.julgar(BUSCA, PASTA["com"])) == guarda.DEMOROU and sem_alarme())
+         com_prazo(lambda: guarda.julgar("Bash", {"command": BUSCA}, PASTA["com"])[1]) == guarda.DEMOROU and sem_alarme())
 saiu, mensagem = com_prazo(hook)
 conferir("PRAZO: o hook sai 2 e diz que não deu para conferir, e o alarme fica desligado",
          saiu == 2 and "não deu para conferir" in mensagem and BUSCA in mensagem and sem_alarme())
 real = guarda.PassouDoPrazo
 guarda.PassouDoPrazo = type("EngoleOSError", (OSError,), {})
 try:
-    engolido = com_prazo(lambda: guarda.julgar(BUSCA, PASTA["com"]))
+    engolido = com_prazo(lambda: guarda.julgar("Bash", {"command": BUSCA}, PASTA["com"])[1])
 finally:
     guarda.PassouDoPrazo = real
 conferir("PRAZO: quem engole o sinal (o os.walk, com o PassouDoPrazo como OSError) não faz a busca passar",

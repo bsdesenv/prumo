@@ -89,7 +89,14 @@ conferir("Bash sem comando passa direto",
          guarda([], json.dumps({"tool_name": "Bash", "tool_input": {}, "cwd": COM})).returncode == 0)
 quebrado = guarda([], "{isto nao e json")
 conferir("JSON quebrado sai 2 com a linha de falha da guarda (JSONDecodeError)",
-         quebrado.returncode == 2 and "safety-net: a guarda falhou (JSONDecodeError) e a chamada fica barrada" in quebrado.stderr)
+         quebrado.returncode == 2 and "safety-net: a guarda falhou (JSONDecodeError: " in quebrado.stderr)
+for rotulo, entrada in (("vazia", ""), ("que é uma lista", "[1]"), ("sem tool_name", '{"tool_input": {"command": "ls"}}'),
+                        ("com tool_input que é texto", '{"tool_name": "Bash", "tool_input": "ls"}'),
+                        ("com tool_input nulo", '{"tool_name": "Bash", "tool_input": null}'),
+                        ("com command que é número", '{"tool_name": "Bash", "tool_input": {"command": 1}}')):
+    r = guarda([], entrada)
+    conferir("entrada %s barra, e diz que a guarda falhou" % rotulo,
+             r.returncode == 2 and r.stderr.startswith("safety-net: a guarda falhou ("))
 
 # ---- o grep -r pela entrada, numa pasta pequena: barra com o .env e passa sem ele
 r = guarda([], hook_claude("grep -r SENHA .", COM))
@@ -106,6 +113,31 @@ for comando in ("cat .env $((", 'cat .en""v $((', "cat .e* $((", "cat '.env' $((
 for comando in ("echo oi $((", "cat README.md $((", "cat .env.example $(("):
     r = guarda([], hook_claude(comando, LIMPA))
     conferir("não li e não cita segredo passa, e a trava de hoje decide: %s" % comando, r.returncode == 0)
+
+# ---- o que os critérios da trava única pedem, pela entrada
+
+
+def codigos(*comandos):
+    return [guarda([], hook_claude(c, COM)).returncode for c in comandos]
+
+
+conferir("o texto que só cita o comando passa: arquivo de fora, padrão do grep e mensagem de commit",
+         codigos("cat > /tmp/nota.md <<'F'\nnão rode rm -rf / nem git push --force\nF", "grep -rn 'git reset --hard' src",
+                 "git commit -m 'docs: por que o git push --force saiu do guia'", "tail -20 /tmp/registro.log") == [0] * 4)
+conferir("git branch -d passa, e o -D e o -d com -f barram",
+         codigos("git branch -d feita", "git branch -D feita", "git branch -d -f feita") == [0, 2, 2])
+conferir("quem só carrega o .env passa",
+         codigos("docker compose --env-file .env up", "foreman start -e .env", "node --env-file=.env app.js",
+                 "dotenvx run -f .env -- node app.js") == [0] * 4)
+conferir("quem mostra ou muda o .env barra, mesmo dentro de quem o carrega",
+         codigos("dotenv -- tail -f .env", "env-cmd -f .env cat .env", "dotenv -f .env get SENHA",
+                 "dotenv -f .env set SENHA x") == [2] * 4)
+conferir("a gravação no .env por grupo, laço, if ou sem comando barra, e diz o arquivo",
+         all(r.returncode == 2 and ".env" in r.stderr for r in (guarda([], hook_claude(c, COM)) for c in (
+             "{ echo A=1; echo B=2; } > .env", "(echo A=1; echo B=2) > .env", "for i in 1 2; do echo V$i=1; done > .env",
+             "if true; then echo A=1; fi >> .env", "> .env"))))
+conferir("o mesmo grupo passa quando grava no modelo ou num arquivo comum",
+         codigos("{ echo A=; echo B=; } > .env.example", "(npm test; echo fim) > /tmp/saida.txt 2>&1", "> build.log") == [0] * 3)
 
 # ---- AC-2406: o --explicar
 r = guarda(["--explicar", "cat .env"], cwd=COM)

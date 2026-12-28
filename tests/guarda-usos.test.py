@@ -111,6 +111,17 @@ conferir("< expandido", de("x=.en; cat < ${x}v", "cat").le == [".env"])
 conferir("> é o que escreve", de("echo oi > .env", "echo").escreve == [".env"])
 conferir(">> é o que escreve", de("echo oi >> .env", "echo").escreve == [".env"])
 conferir("a redireção de um grupo é o que ele escreve", [u.escreve for u in usos("{ a; b; } > .env")] == [[], [], [".env"]])
+
+# ---- a pasta de cada comando
+conferir("a pasta acompanha o cd, e o $PWD também",
+         [(u.pasta, u.palavras[-1]) for u in usos("cd /tmp; cat $PWD/x")] == [("/proj", "/tmp"), ("/tmp", "/tmp/x")])
+conferir("o cd de dentro do parêntese não muda a pasta de fora", [u.pasta for u in usos("(cd /tmp; ls); cat x")][-1] == "/proj")
+conferir("depois do cd que só o shell resolve, a pasta é desconhecida e o $PWD fica como está",
+         [(u.pasta, u.palavras[-1]) for u in usos("cd $X; cat $PWD/x")][-1] == (None, "$PWD/x"))
+conferir("os NOME=valor da frente ficam em atribuicoes, os do env também",
+         [de("A=1 cmd x", "cmd").atribuicoes, de("env B=2 cmd x", "cmd").atribuicoes] == [["A=1"], ["B=2"]])
+conferir("o texto já escrito que o comando recebe fica em escritos",
+         [de("cat <<< oi", "cat").escritos, de("echo oi | cat", "cat").escritos] == [["oi"], ["oi"]])
 conferir("> expandido e de aspas juntadas", de('x=.en; echo oi > ${x}v', "echo").escreve == [".env"]
          and de('echo oi > .en""v', "echo").escreve == [".env"])
 conferir("sem redireção, nada lê nem escreve", de("cat a", "cat").le == [] and de("cat a", "cat").escreve == [])

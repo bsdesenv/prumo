@@ -25,6 +25,7 @@ import dados  # noqa: E402
 import destrutivo  # noqa: E402
 import regras  # noqa: E402
 import segredo  # noqa: E402
+import usos  # noqa: E402
 
 HERDADAS = r"""[
  {"id": "container-prune", "programa": ["docker", "podman", "nerdctl"], "argumentos": ["prune"],
@@ -82,7 +83,8 @@ FORMAS = (
     ("se", "if true; then {c}; fi"), ("para", "for i in 1 2; do {c}; done"), ("fundo", "{c} &"), ("timeout", "timeout 5 {c}"),
     ("sh -c", "sh -c {a}"), ("bash -lc", "bash -lc {a}"), ("ssh", "ssh h {a}"), ("docker exec", "docker exec app sh -c {a}"),
     ("compose exec", "docker compose exec -T app sh -c {a}"), ("substituição", "x=$({c})"),
-    ("heredoc sh", "sh <<'EOF'\n{c}\nEOF"),
+    ("heredoc sh", "sh <<'EOF'\n{c}\nEOF"), ("depois do fundo", "ls & {c}"), ("linha de baixo", "ls\n{c}"),
+    ("substituição de processo", "cat <({c})"),
 )
 ILEGIVEL = "{c}; foo | sh"       # o shell que roda o que outro imprime não se lê
 
@@ -98,7 +100,7 @@ def conferir(nome, condicao):
 
 
 def julga(comando, tabela=TABELA):
-    return destrutivo.julga(comando, RAIZ, tabela, PROGRAMAS)
+    return destrutivo.do_comando(usos.visiveis(comando, RAIZ, PROGRAMAS), tabela, PROGRAMAS)
 
 
 def aspas(c):
@@ -129,8 +131,8 @@ def recusa(nome, regra, trecho):
 BARRAM = [c for r in TABELA for c in r["barra"]]
 conferir("o kit traz 44 regras, e as herdadas são 12", len(KIT_REGRAS) == 44 and len(TABELA) == 56)
 conferir("nenhum id se repete", len({r["id"] for r in TABELA}) == len(TABELA))
-conferir("são 20 formas", len(FORMAS) == 20)
-soltos("cada exemplo barra nas 20 formas", [f.format(c=c, a=aspas(c)) for c in BARRAM for _, f in FORMAS])
+conferir("são 23 formas", len(FORMAS) == 23)
+soltos("cada exemplo barra nas 23 formas", [f.format(c=c, a=aspas(c)) for c in BARRAM for _, f in FORMAS])
 soltos("ao lado de um pedaço ilegível também barra", ["ssh h " + aspas(ILEGIVEL.format(c=c)) for c in BARRAM])
 
 presos = [(c, m) for c, m in ((c, julga(c)) for r in TABELA for c in r["passa"]) if m]

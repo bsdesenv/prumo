@@ -11,7 +11,8 @@ import os
 
 PASTA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dados")
 CHAVES_PROGRAMAS = ("so_texto", "padrao", "da_o_padrao", "da_arquivo", "git_le_mensagem", "lancadores", "roda_texto",
-                    "shells", "recebe_texto", "so_procura", "so_olha", "carrega", "busca")
+                    "shells", "recebe_texto", "so_procura", "so_olha", "carrega", "busca",
+                    "intocavel")
 CHAVES_SEGREDOS = ("nomes", "modelos", "objetos_de_codigo")
 # O que cada chave de um programa de busca quer dizer está no busca.py. Que nome é segredo não mora aqui: vem de segredos.json.
 BUSCA_LISTAS = ("abre", "com_valor", "inclui", "exclui", "poda", "globs")
@@ -103,6 +104,20 @@ def _busca(valor):
                 raise ErroDados("%s: %s deve ser texto não vazio" % (onde, chave))
 
 
+def _intocavel(valor):
+    _chaves(valor, ("aqui", "imprime", "listagem", "git"), "programas.json intocavel")
+    _textos(valor["aqui"], "intocavel.aqui")
+    _textos(valor["imprime"], "intocavel.imprime")
+    _mapa(_chaves(valor["git"], ("globais_com_valor", "com_valor"), "intocavel.git"), "intocavel.git")
+    if not isinstance(valor["listagem"], dict) or not valor["listagem"]:
+        raise ErroDados("intocavel.listagem: deve ser um objeto não vazio")
+    for programa, regra in valor["listagem"].items():
+        onde = "intocavel.listagem.%s" % programa
+        if regra != {"antes_das_opcoes": True}:
+            _chaves(regra, ("com_valor", "pede") if "pede" in regra else ("com_valor",), onde)
+            _mapa(regra, onde)
+
+
 def _quem(d):
     """Os programas de cada lista que a exclusão olha."""
     return {
@@ -129,10 +144,12 @@ def _programas(d):
     so_olha = _chaves(d["so_olha"], ("programas", "git", "find"), "programas.json so_olha")
     for chave, lista in so_olha.items():
         _textos(lista, "so_olha.%s" % chave)
-    carrega = _chaves(d["carrega"], ("longas", "curtas"), "programas.json carrega")
-    _textos(carrega["longas"], "carrega.longas")
+    carrega = _chaves(d["carrega"], ("longas", "curtas", "roda_outro", "subcomandos", "usam"), "programas.json carrega")
+    for chave in ("longas", "roda_outro", "subcomandos", "usam"):
+        _textos(carrega[chave], "carrega.%s" % chave)
     _mapa(carrega["curtas"], "carrega.curtas")
     _busca(d["busca"])
+    _intocavel(d["intocavel"])
     quem = _quem(d)
     for a, b in EXCLUEM:
         dividem = sorted(quem[a] & quem[b])

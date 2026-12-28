@@ -7,10 +7,11 @@ tabela não é o `so_olha` do programas.json: o que se soma lá afrouxa o juiz d
 Valem as peças da pasta do projeto desta guarda, achada pelo lugar deste arquivo: a cópia noutra pasta não é peça, e a guarda
 que não mora numa `.claude/hooks/guarda` não julga nada.
 
-- julga(texto, pasta): o Motivo, ou None.
+- do_comando(lidos, pasta): o Motivo, ou None. `lidos` vem do usos.visiveis.
 
 Não segura quem quer burlar: a forma rara de escrever passa, e a pessoa vê a mudança no git.
 """
+import copy
 import fnmatch
 import json
 import os
@@ -19,7 +20,6 @@ import re
 import dados
 import destrutivo
 import disco
-from usos import visiveis
 
 _LUGAR = os.path.dirname(os.path.abspath(__file__)).split(os.sep)
 PROJETO = os.sep.join(_LUGAR[:-3]) or os.sep if _LUGAR[-3:] == [".claude", "hooks", "guarda"] else None
@@ -82,14 +82,15 @@ class Pecas:
         return next(filter(None, citadas), None)
 
 
-def julga(texto, pasta, raiz=PROJETO, programas=None):
+def do_comando(lidos, pasta, raiz=PROJETO):
     """O Motivo do primeiro comando que pode mudar uma peça de `raiz`, ou None."""
     if raiz is None:
         return None
     pecas, pastas = Pecas(raiz), [pasta]
-    for uso in visiveis(texto, pasta, dados.carregar()[0] if programas is None else programas):
+    for uso in lidos:
         if not uso.lido:                            # o que não se leu como comando é código ou prosa
             continue
+        uso = copy.copy(uso)                        # os outros juízes leem os mesmos usos
         uso.palavras, uso.escreve = ([DO_PROJETO.sub(lambda _: pecas.raiz, p) for p in ps]
                                      for ps in (uso.palavras, uso.escreve))
         citada = pecas.citada(uso, pastas)

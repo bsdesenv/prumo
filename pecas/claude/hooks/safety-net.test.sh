@@ -244,7 +244,7 @@ barra_caso "entrada vazia" '' "$PATH" "não é um JSON com tool_name"
 barra_caso "entrada que nao e objeto" '[1]' "$PATH" "não é um JSON com tool_name"
 barra_caso "entrada sem tool_name" '{"tool_input": {"command": "ls"}}' "$PATH" "não é um JSON com tool_name"
 # O Bash cai antes na guarda (T-2406), que nao le o tool_input e barra com a falha dela.
-barra_caso "Bash com tool_input que nao e objeto" '{"tool_name": "Bash", "tool_input": "ls"}' "$PATH" "a guarda falhou (AttributeError)"
+barra_caso "Bash com tool_input que nao e objeto" '{"tool_name": "Bash", "tool_input": "ls"}' "$PATH" "a entrada do Bash não é um objeto"
 # Erro interno do juiz: um python3 que falha so quando recebe o codigo dele.
 PY_REAL="$(command -v python3)"
 printf '#!/bin/sh\ncase "$2" in *"import fnmatch"*) exit 1 ;; esac\nexec "%s" "$@"\n' "$PY_REAL" > "$SEM_PY/python3"

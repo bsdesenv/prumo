@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""A entrada da guarda: o hook do Bash, as duas formas de conferir um comando à mão e os três modos da lista do projeto.
+"""A entrada da guarda: o hook, as duas formas de conferir um comando à mão e os três modos da lista do projeto.
 
-Sem argumento, lê o JSON do hook na entrada padrão: sai 0 (passa) ou 2 (barra, com o motivo na saída de erro). Ferramenta
-que não é Bash passa. O que a guarda não consegue julgar (JSON quebrado, erro inesperado) barra, porque a trava que falha
-não libera.
+Sem argumento, lê o JSON do hook na entrada padrão: sai 0 (passa) ou 2 (barra, com o motivo na saída de erro). O Bash passa
+por todos os juízes, e a ferramenta de arquivo, pelo dos intocáveis; a que escreve, também pelo do kit. As outras passam. O
+que a guarda não consegue julgar (JSON quebrado, erro inesperado) barra, porque a trava que falha não libera.
 
 - `--explicar "<comando>" [--pasta P]`: diz se o comando barra ou passa, com o motivo e o que fazer, sem rodá-lo.
 - `--casos <arquivo> [--pasta P]`: julga os casos B e P do arquivo e mostra só o que diverge (sai 1 se houver).
@@ -28,9 +28,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import adaptador  # noqa: E402
 import dados  # noqa: E402
 import destrutivo  # noqa: E402
+import intocavel  # noqa: E402
+import kit  # noqa: E402
 import lista  # noqa: E402
+import neutra  # noqa: E402
 import pecas  # noqa: E402
 import segredo  # noqa: E402
+import usos  # noqa: E402
 
 PRAZO = 5                       # segundos: o comando que a guarda não confere nesse tempo barra
 DEMOROU = destrutivo.Motivo(
@@ -45,10 +49,33 @@ class PassouDoPrazo(Exception):
     """Não é um TimeoutError: esse é um OSError, e o os.walk e o glob o engolem."""
 
 
-def julgar(comando, pasta):
-    """O veredito dos três juízes, o segredo, o destrutivo e o das peças, dentro do PRAZO. Passado o prazo, é DEMOROU,
-    mesmo que um trecho engula o sinal; e o sinal se repete a cada segundo, para a guarda sair logo do trecho que o engoliu."""
-    estourou = []
+def do_comando(comando, pasta, tabelas=None):
+    """O motivo do primeiro juiz que barra o comando, ou None. O segredo lê o comando por conta própria, porque nele o que
+    não se lê barra; os outros dividem uma leitura."""
+    programas, segredos = tabelas or dados.carregar()
+    motivo = segredo.julga(comando, pasta, programas, segredos)
+    if motivo is None:
+        lidos = usos.visiveis(comando, pasta, programas)
+        motivo = (lista.do_comando(lidos, comando, pasta, programas) or pecas.do_comando(lidos, pasta)
+                  or intocavel.do_comando(lidos, programas) or kit.do_comando(lidos, pasta)
+                  or neutra.do_comando(lidos))
+    return motivo
+
+
+def _da_chamada(ferramenta, entrada, pasta):
+    if ferramenta == "Bash":
+        comando = entrada.get("command") or ""
+        return comando, do_comando(comando, pasta) if comando else None
+    achado = intocavel.da_ferramenta(ferramenta, entrada, pasta)
+    if achado is None and ferramenta in ("Edit", "Write"):
+        achado = kit.da_escrita(ferramenta, entrada, pasta)
+    return achado or (ferramenta, None)
+
+
+def julgar(ferramenta, entrada, pasta):
+    """(o que a mensagem mostra, o motivo ou None) de uma chamada, dentro do PRAZO. Passado o prazo, é DEMOROU, mesmo que um
+    trecho engula o sinal; e o sinal se repete a cada segundo, para a guarda sair logo do trecho que o engoliu."""
+    estourou, alvo, motivo = [], entrada.get("command") or ferramenta, None
 
     def passou(*_):
         estourou.append(True)
@@ -57,32 +84,29 @@ def julgar(comando, pasta):
     signal.signal(signal.SIGALRM, passou)
     signal.setitimer(signal.ITIMER_REAL, PRAZO, 1)
     try:
-        motivo = segredo.julga(comando, pasta) or lista.julga(comando, pasta) or pecas.julga(comando, pasta)
+        alvo, motivo = _da_chamada(ferramenta, entrada, pasta)
     except PassouDoPrazo:
-        return DEMOROU
+        pass
     finally:
         signal.setitimer(signal.ITIMER_REAL, 0)
-    return DEMOROU if estourou else motivo
+    return alvo, DEMOROU if estourou else motivo
 
 
 def hook():
     """O veredito do JSON do hook: 0 passa, 2 barra com a mensagem na saída de erro."""
     try:
-        ferramenta, comando, pasta = adaptador.ler(sys.stdin.read())
-        if ferramenta != "Bash" or not comando:
-            return 0
-        motivo = julgar(comando, pasta)
+        alvo, motivo = julgar(*adaptador.ler(sys.stdin.read()))
     except Exception as erro:
         sys.stderr.write(adaptador.falha(erro))
         return adaptador.BARRA
     if motivo is not None:
-        sys.stderr.write(adaptador.bloqueio(motivo, comando))
+        sys.stderr.write(adaptador.bloqueio(motivo, alvo))
     return adaptador.codigo(motivo)
 
 
 def explicar(comando, pasta):
     """Diz se o comando barra (com o motivo e o que fazer em vez disso) ou passa. Não roda o comando."""
-    motivo = julgar(comando, pasta)
+    motivo = julgar("Bash", {"command": comando}, pasta)[1]
     print("passa" if motivo is None else adaptador.explicacao(motivo))
     return 0
 
@@ -95,14 +119,12 @@ def conferir_casos(arquivo, pasta):
     except (casos.ErroFormato, OSError) as erro:
         sys.stderr.write("%s\n" % erro)
         return 1
-    programas, segredos = dados.carregar()
+    tabelas = dados.carregar()
     divergencias = 0
     for sentido, comando, linha in lidos:
         if sentido == "L":
             continue
-        motivo = (segredo.julga(comando, pasta, programas, segredos)
-                  or lista.julga(comando, pasta, programas)
-                  or pecas.julga(comando, pasta, programas=programas))
+        motivo = do_comando(comando, pasta, tabelas)
         if (motivo is not None) != (sentido == "B"):
             print("%s:%d esperado %s, deu %s: %s" % (arquivo, linha, sentido, motivo or "passa", comando))
             divergencias += 1

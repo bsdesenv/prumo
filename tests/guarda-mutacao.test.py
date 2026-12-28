@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 """Harness da mutação da guarda: tira de cada vez uma entrada das tabelas de dados/, troca de cada vez um trecho do código
-(segredo.py, busca.py, disco.py, o prazo do guarda.py, o visiveis do usos.py, o destrutivo.py, o regras.py o pecas.py e o
-lista.py), e confere que algum caso falha.
+(segredo.py, busca.py, disco.py, o prazo do guarda.py, o visiveis do usos.py, o destrutivo.py, o regras.py, o pecas.py, o
+lista.py, o intocavel.py, o kit.py e o neutra.py), e confere que algum caso falha.
 
 Uso:  python3 tests/guarda-mutacao.test.py   (de qualquer diretório)
 
 A mutação é em memória: o teste carrega as duas tabelas (dados.carregar), copia, tira uma entrada da cópia e passa a cópia
-ao segredo.julga, que aceita as tabelas como argumento. O arquivo do kit nunca é editado. Entrada é cada texto de cada
-lista (`nomes`, `modelos`, `objetos_de_codigo`, `so_texto.*`, `padrao`, `lancadores`, `carrega.*`, `busca`, ...), e cada
-programa de um mapa (`so_texto.opcoes`, `carrega.curtas`, `busca`, `lancadores`; na `busca`, o alias `egrep` é um programa).
-Fora de lista, entrada é o booleano ligado e o número maior que zero (`busca.*.sempre`, `busca.*.pathspec`,
-`lancadores.*.soltos`), que a mutação desliga e zera.
+ao juiz que a usa, que aceita as tabelas como argumento: o segredo.julga, ou o intocavel.do_comando nas entradas de
+`intocavel`, que só ele lê. O arquivo do kit nunca é editado. Entrada é cada texto de cada lista (`nomes`, `modelos`,
+`objetos_de_codigo`, `so_texto.*`, `padrao`, `lancadores`, `carrega.*`, `busca`, `intocavel.*`, ...), e cada programa de um
+mapa (`so_texto.opcoes`, `carrega.curtas`, `busca`, `lancadores`, `intocavel.listagem`; na `busca`, o alias `egrep` é um
+programa). Fora de lista, entrada é o booleano ligado e o número maior que zero (`busca.*.sempre`, `busca.*.pathspec`,
+`lancadores.*.soltos`, `intocavel.listagem.find.antes_das_opcoes`), que a mutação desliga e zera.
 
 O trecho de código (TROCAS) é um pedaço do segredo.py, do busca.py ou do disco.py, e o mutante é o módulo compilado em
 memória com o trecho trocado e posto no lugar do original. Cada troca prova uma parte da regra: o filtro de nome da busca
@@ -18,15 +19,17 @@ memória com o trecho trocado e posto no lugar do original. Cada troca prova uma
 exatamente uma vez reprova: o código mudou, e o mutante tem de acompanhar. O mutante que quebra conta como quem barra, que
 é o que o hook faz com o erro. O prazo (PRAZOS) tem outra via: o guarda.py compilado sem o trecho julga uma função lenta, e o
 veredito dele (DEMOROU) tem de sair. O visiveis do usos.py (VISIVEIS) também: o usos.py compilado sem o trecho tem de mudar o
-que ele mostra como comando. O destrutivo.py e o regras.py (DESTRUTIVOS), o pecas.py (PECAS) e o lista.py (LISTA)
-também: cada troca tem de falhar a prova dela.
+que ele mostra como comando. O destrutivo.py e o regras.py (DESTRUTIVOS), o pecas.py (PECAS), o lista.py (LISTA), o
+intocavel.py (INTOCAVEIS), o kit.py (KIT_PROPRIO) e o neutra.py (NEUTRAS) também: o módulo compilado sem o trecho julga o
+que o usos.visiveis leu, e cada troca tem de falhar a prova dela.
 
 Os casos que têm de matar são os do portão (tests/guarda/casos/*.txt, menos os das peças, na pasta limpa) e as sondas: um
-caso por entrada, montado da própria entrada (`sudo echo .env` passa por causa do `sudo` em `lancadores`; `rg --hidden SENHA .` barra na
-pasta com .env por causa do `--hidden` em `busca`). A sonda dá antes o veredito dela na tabela inteira e no código inteiro, e
-a que não dá reprova o teste, com o comando na saída: nenhuma é descartada. Mutação sem caso que falhe é sobrevivente: a
-saída a lista, e ela reprova o teste. Não há lista de sobreviventes aceitos: o que não muda o que a guarda faz sai dos dados
-ou do código, ou ganha a sonda ou o caso que o mate.
+caso por entrada, montado da própria entrada (`sudo echo .env` passa por causa do `sudo` em `lancadores`; `rg --hidden
+SENHA .` barra na pasta com .env por causa do `--hidden` em `busca`). As de `intocavel` têm a fila delas, num projeto com a
+própria lista de arquivos intocáveis. A sonda dá antes o veredito dela na tabela inteira e no código inteiro, e a que não dá
+reprova o teste, com o comando na saída: nenhuma é descartada. Mutação sem caso que falhe é sobrevivente: a saída a lista, e ela reprova o
+teste. Não há lista de sobreviventes aceitos: o que não muda o que a guarda faz sai dos dados ou do código, ou ganha a sonda
+ou o caso que o mate.
 """
 import contextlib
 import copy
@@ -36,6 +39,7 @@ import json
 import os
 import shutil
 import signal
+import subprocess
 import sys
 import tempfile
 import time
@@ -51,10 +55,13 @@ import busca  # noqa: E402
 import casos as portao  # noqa: E402
 import dados  # noqa: E402
 import disco  # noqa: E402
+import intocavel  # noqa: E402
 import segredo  # noqa: E402
+import usos  # noqa: E402
 
 # Os mapas cujas chaves são nomes de programa: tirar a chave tira o programa inteiro.
-MAPAS = {("so_texto", "opcoes"), ("carrega", "curtas"), ("busca",), ("lancadores",)}
+MAPAS = {("so_texto", "opcoes"), ("carrega", "curtas"), ("busca",), ("lancadores",), ("intocavel", "listagem")}
+PROGRAMAS = dados.carregar()[0]
 
 resultados = []
 RAIZ = os.path.realpath(tempfile.mkdtemp(prefix="guarda-mutacao-"))     # o link do /tmp (macOS) dobraria as pastas do `cd`
@@ -93,6 +100,58 @@ os.symlink(PASTAS["alvo"], os.path.join(PASTAS["volta"], "a", "lk"))
 # o que o shell abre antes de a guarda ver: o `~` e a variável do ambiente, postos para a pasta do link
 os.environ["HOME"] = PASTAS["link"]
 os.environ["GUARDA_MUTACAO_LINK"] = PASTAS["link"]
+
+
+def git(onde, *args):
+    ambiente = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    ambiente.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="t", GIT_COMMITTER_NAME="t",
+                    GIT_AUTHOR_EMAIL="t@localhost", GIT_COMMITTER_EMAIL="t@localhost")
+    subprocess.run(["git", "-C", onde, *args], check=True, capture_output=True, env=ambiente)
+
+
+def escrever(onde, arquivo, texto):
+    alvo = os.path.join(PASTAS[onde], arquivo)
+    os.makedirs(os.path.dirname(alvo), exist_ok=True)
+    with open(alvo, "w", encoding="utf-8") as f:
+        f.write(texto)
+
+
+# o projeto dos intocáveis, com a lista dele: repositório para o git grep, a pasta da lista dentro de `sub` e um link
+PASTAS["intocavel"] = pasta("intocavel", "composer.lock", "vendor/a.php", "src/a.js")
+DENY = ["Read(**/composer.lock)", "Read(**/vendor/**)", "Edit(**/so-edita.txt)"]
+escrever("intocavel", ".claude/settings.json", json.dumps({"permissions": {"deny": DENY}}))
+git(PASTAS["intocavel"], "init", "-q")
+git(PASTAS["intocavel"], "add", "composer.lock", "vendor/a.php", "src/a.js")
+git(PASTAS["intocavel"], "commit", "-q", "--no-verify", "-m", "x")
+for arquivo in ("sub/vendor/a.php", "sub/src/a.js"):
+    escrever("intocavel", arquivo, "")
+os.symlink("composer.lock", os.path.join(PASTAS["intocavel"], "atalho"))
+# as cópias do kit, com e sem os ganchos, e os projetos com a mensagem neutra e sem ela
+for chave, mensagem, copia, ganchos in (("kit", None, True, True), ("kit sem ganchos", None, True, False),
+                                        ("neutra", "neutra", False, False), ("sem neutra", "kit", False, False),
+                                        ("kit neutro", "neutra", True, True)):
+    PASTAS[chave] = pasta(chave.replace(" ", "-"), "README.md")
+    git(PASTAS[chave], "init", "-q")
+    if copia:
+        escrever(chave, "manutencao/verificar-generico.sh", "")
+    if ganchos:
+        git(PASTAS[chave], "config", "core.hooksPath", ".githooks")
+    if mensagem:
+        escrever(chave, "spec/_fontes/kit.json", json.dumps({"git": {"mensagem": mensagem}}))
+        escrever(chave, "marca.txt", "feat: x\n\nPlano: p\n")
+
+# o intocavel.py lê a lista ao lado da pasta `hooks` dele: o teste aponta para a do projeto de prova
+intocavel.RAIZ = PASTAS["intocavel"]
+intocavel.SETTINGS = os.path.join(intocavel.RAIZ, ".claude", "settings.json")
+
+
+def lidos(comando, onde=RAIZ):
+    return usos.visiveis(comando, onde, PROGRAMAS)
+
+
+def julga_intocavel(comando, onde, programas, segredos):
+    """O intocavel.do_comando com a assinatura do segredo.julga, para as entradas que só ele lê."""
+    return intocavel.do_comando(usos.visiveis(comando, onde, programas), programas)
 
 
 # ---- as entradas
@@ -215,6 +274,14 @@ def sondas(tabelas):
         de("programas", ("carrega", "curtas", prog), "P", "%s %s .env" % (prog, lista[0]))
         for i, x in enumerate(lista):
             de("programas", ("carrega", "curtas", prog, i), "P", "%s %s .env" % (prog, x))
+    # quem roda outro comando: a opção depois dele é do outro; o subcomando que roda não a anula, e o que lê o arquivo, sim
+    for i, x in enumerate(p["carrega"]["roda_outro"]):
+        de("programas", ("carrega", "roda_outro", i), "B", "%s tail %s .env" % (x, p["carrega"]["curtas"][x][0]))
+    for i, x in enumerate(p["carrega"]["subcomandos"]):
+        de("programas", ("carrega", "subcomandos", i), "P", "dotenvx %s -f .env" % x)
+    for i, x in enumerate(p["carrega"]["usam"]):
+        de("programas", ("carrega", "usam", i), "B", "dotenv -f .env %s" % x)
+    sondas_do_intocavel(p, de)
     for prog, regra in p["busca"].items():
         propria = p["busca"][regra] if isinstance(regra, str) else regra
         abre = propria.get("abre", [""])[0].replace("=", " ")
@@ -246,6 +313,34 @@ def sondas(tabelas):
     return achadas
 
 
+def sondas_do_intocavel(p, de):
+    """As sondas de `intocavel.*`, todas no projeto de prova dos intocáveis."""
+    t = p["intocavel"]
+
+    def sonda(caminho, sentido, comando):
+        de("programas", ("intocavel",) + caminho, sentido, comando, pasta="intocavel")
+
+    for i, x in enumerate(t["aqui"]):
+        antes = "nice " if x == "time" else ""
+        sonda(("aqui", i), "B", "%s%s%s cat composer.lock" % (antes, x, " alvo" * p["lancadores"][x]["soltos"]))
+    for i, x in enumerate(t["imprime"]):
+        sonda(("imprime", i), "B", "%s x composer.lock" % x)        # o `x` é o padrão de quem tem um
+    for prog, regra in t["listagem"].items():
+        pede = " " + regra["pede"][0] if "pede" in regra else ""
+        sonda(("listagem", prog), "B", "%s%s vendor" % (prog, pede))
+        if regra.get("antes_das_opcoes"):                           # a palavra depois da primeira opção não é pasta
+            sonda(("listagem", prog, "antes_das_opcoes"), "P", "%s src -name vendor" % prog)
+        for i, x in enumerate(regra.get("pede", ())):
+            sonda(("listagem", prog, "pede", i), "B", "%s %s vendor" % (prog, x))
+        for i, x in enumerate(regra.get("com_valor", ())):          # o valor da opção não é pasta
+            sonda(("listagem", prog, "com_valor", i), "P", "%s%s %s vendor src" % (prog, pede, x))
+    for i, x in enumerate(t["git"]["globais_com_valor"]):           # sem o valor pulado, o `grep` não se acha
+        sonda(("git", "globais_com_valor", i), "B", "git %s . grep x" % x)
+    for i, x in enumerate(t["git"]["com_valor"]):                   # o `-e` e o `-f` dão o padrão: o outro é o primeiro solto
+        valor = "" if x in ("-e", "-f") else " 3"
+        sonda(("git", "com_valor", i), "P", "git grep %s%s composer.lock src" % (x, valor))
+
+
 # ---- os trechos do código
 # (nome, módulo, trecho, o que fica no lugar, sonda). Trocar o trecho deixa a guarda mais dura ou mais frouxa, e a sonda
 # (sentido e comando que o código inteiro dá, e a pasta) tem de mudar. Sem sonda, é o portão ou as das entradas que matam.
@@ -257,7 +352,8 @@ TROCAS = [
     ("nome de campo sem arquivo", "segredo", "abre_arquivo or not fraca or (pasta", "True or (pasta", None),
     ("curinga sem ponto não alcança o oculto", "segredo", 'return ultima.startswith(".") and any(', "return any(", None),
     ("o glob que exclui é carregado, não citado", "segredo",
-     "elif GLOB_EXCLUIDO.match(p) or (curtas and p.startswith(curtas)):", "elif curtas and p.startswith(curtas):",
+     "elif GLOB_EXCLUIDO.match(p) or (curtas and p.startswith(curtas) and i < ate):",
+     "elif curtas and p.startswith(curtas) and i < ate:",
      ("P", "rg SENHA -g '!*.env' .", "com")),
     ("o carregado não é citação", "segredo", "if i not in carregadas and toca(p, abre, pasta)", "if toca(p, abre, pasta)", None),
     ("quem só olha passa", "segredo", 'conferidas = [] if _so_olha(uso, programas["so_olha"]) else uso.conferidas()',
@@ -418,11 +514,12 @@ TROCAS = [
 
 # O prazo do guarda.py: (nome, trecho, o que fica no lugar, a prova de PROVAS que o trecho tem de falhar).
 PRAZOS = [
-    ("o que passa do prazo barra", "except PassouDoPrazo:\n        return DEMOROU", "except PassouDoPrazo:\n        return None",
+    ("o que passa do prazo barra", "except PassouDoPrazo:\n        pass", "except PassouDoPrazo:\n        return alvo, None",
      "demora"),
     ("o sinal se repete a cada segundo", "signal.setitimer(signal.ITIMER_REAL, PRAZO, 1)",
      "signal.setitimer(signal.ITIMER_REAL, PRAZO, 0)", "engole uma vez"),
-    ("o prazo vencido vale mesmo engolido", "return DEMOROU if estourou else motivo", "return motivo", "engole sempre"),
+    ("o prazo vencido vale mesmo engolido", "return alvo, DEMOROU if estourou else motivo", "return alvo, motivo",
+     "engole sempre"),
     ("o prazo não é um TimeoutError", "class PassouDoPrazo(Exception):", "class PassouDoPrazo(TimeoutError):", "engole OSError"),
     ("o relógio para quando o veredito sai", "finally:\n        signal.setitimer(signal.ITIMER_REAL, 0)", "finally:\n        pass",
      "relógio solto"),
@@ -455,10 +552,10 @@ def provar_prazo(guarda, prova):
     guarda.PRAZO = PRAZO_DA_PROVA
     julga = {"demora": lenta(), "engole uma vez": lenta(Exception, so_uma=True), "engole OSError": lenta(OSError),
              "engole sempre": lenta(Exception), "relógio solto": lambda *_: None}[prova]
-    guarda.segredo = types.SimpleNamespace(julga=julga)
+    guarda.do_comando = julga
     try:
         inicio = time.time()
-        achado = guarda.julgar("x", RAIZ)
+        achado = guarda.julgar("Bash", {"command": "x"}, RAIZ)[1]
         if prova == "relógio solto":
             time.sleep(PRAZO_DA_PROVA + 0.5)               # o relógio solto dispara aqui, fora do julgar
             return "quieto" if achado is None else achado
@@ -501,7 +598,8 @@ VISIVEIS = [
     ("o bloco entregue ao shell abre ao lado do pedaço ilegível",
      'nao_lidos += [t for u in lidos if u.programa in programas["shells"] for t in u.recebe]', "pass",
      "sh <<'E'\nmeucmd alvo\nE\nfoo | sh", True),
-    ("a recursão tem fundo", "if fundo < FUNDO else [_so_palavras(t)]", "if True else [_so_palavras(t)]", FUNDA, False),
+    ("a recursão tem fundo", "if fundo < FUNDO else [_so_palavras(t, pasta)]", "if True else [_so_palavras(t, pasta)]",
+     FUNDA, False),
 ]
 
 
@@ -515,8 +613,12 @@ def mostra_mutado(programas, comando, trecho=None, troca=""):
 
 
 # O que o destrutivo não pode perder. A prova recebe o módulo compilado e diz se ele ainda faz o certo.
+def no_destrutivo(m, comando):
+    return m.do_comando(lidos(comando), m.carregar(), PROGRAMAS)
+
+
 def barra_com_motivo(m):
-    achado = m.julga("git push origin +main", RAIZ)
+    achado = no_destrutivo(m, "git push origin +main")
     return bool(achado) and "(regra git-push-forca-refspec, lista do kit)" in achado and bool(achado.em_vez)
 
 
@@ -531,11 +633,9 @@ def recusa_sem_exemplo(m):
 DESTRUTIVOS = [
     ("o texto que só se mostra não conta", "destrutivo.py",
      '''livres = [p if i not in uso.so_texto else "" for i, p in enumerate(uso.palavras)]''', "livres = list(uso.palavras)",
-     lambda m: m.julga("echo git push --force", RAIZ) is None),
+     lambda m: no_destrutivo(m, "echo git push --force") is None),
     ("a opção depois do `--` não conta", "destrutivo.py", '''resto[:resto.index("--") + 1] if "--" in resto else resto''',
-     "resto", lambda m: m.julga("rm -r -- x -f", RAIZ) is None),
-    ("o texto no meio não esconde o subcomando", "destrutivo.py", "not resto[j] or ", "",
-     lambda m: m.julga("git restore -SW .", RAIZ) is not None),
+     "resto", lambda m: no_destrutivo(m, "rm -r -- x -f") is None),
     ("o motivo diz a regra e a lista", "destrutivo.py",
      '''"%s (regra %s, lista do %s)" % (r["motivo"], r["id"], r["lista"])''', '"barrado"', barra_com_motivo),
     ("a regra sem exemplo não carrega", "regras.py", '''("id", "motivo", "barra", "passa")''', '("id", "motivo")',
@@ -549,11 +649,11 @@ OUTRA = pasta("pecas-outra", ".claude/guarda.json")
 
 
 def barra_a_peca(comando):
-    return lambda m: m.julga(comando, PROJETO, PROJETO) is not None
+    return lambda m: m.do_comando(lidos(comando, PROJETO), PROJETO, raiz=PROJETO) is not None
 
 
 def passa_a_peca(comando, onde=PROJETO):
-    return lambda m: m.julga(comando, onde, PROJETO) is None
+    return lambda m: m.do_comando(lidos(comando, onde), onde, raiz=PROJETO) is None
 
 
 PECAS = [
@@ -625,7 +725,7 @@ def grava_sem_seguir_link(m):
 
 def quebrada_barra(m):
     na_lista(m, "{")
-    return m.julga("ls", RAIZ) is not None
+    return m.do_comando(lidos("ls"), "ls", RAIZ, PROGRAMAS) is not None
 
 
 LISTA = [
@@ -639,6 +739,94 @@ LISTA = [
      "os.replace(temporario, os.path.realpath(LISTA))", grava_sem_seguir_link),
     ("a lista quebrada não vale como vazia", "lista.py", "    except ErroLista as erro:\n        confere =",
      "    except ErroLista as erro:\n        return None\n        confere =", quebrada_barra),
+]
+
+
+# O que o juiz dos intocáveis não pode perder. O módulo compilado aponta para o projeto de prova e a lista dele.
+def apontado(m, settings=".claude/settings.json"):
+    m.RAIZ = PASTAS["intocavel"]
+    m.SETTINGS = os.path.join(m.RAIZ, settings)
+    return m
+
+
+def no_intocavel(m, comando, onde="intocavel"):
+    return apontado(m).do_comando(lidos(comando, PASTAS[onde]), PROGRAMAS)
+
+
+def na_ferramenta(m, ferramenta, **entrada):
+    return apontado(m).da_ferramenta(ferramenta, entrada, PASTAS["intocavel"])
+
+
+INTOCAVEIS = [
+    ("a lista que não se lê barra", "intocavel.py", 'if not lista.regras["Read"]:', "if False:",
+     lambda m: apontado(m, "nao-ha.json").do_comando(lidos("cat composer.lock", PASTAS["intocavel"]), PROGRAMAS) is not None),
+    ("o link vale pelo alvo", "intocavel.py", "(absoluto, os.path.realpath(absoluto), _no_projeto(absoluto))",
+     "(absoluto, _no_projeto(absoluto))", lambda m: no_intocavel(m, "cat atalho") is not None),
+    ("o que o lançador leva a outro lugar não conta", "intocavel.py",
+     "if fora & {os.path.basename(p) for p in uso.palavras[:uso.inicio + 1]}:", "if False:",
+     lambda m: no_intocavel(m, "docker exec app cat composer.lock") is None),
+    ("o comando entregue ao outro lugar também não", "intocavel.py", "if uso.palavras in de_la:", "if False:",
+     lambda m: no_intocavel(m, "ssh host 'cat composer.lock'") is None),
+    ("o `<` é lido aqui", "intocavel.py", "for arquivo in uso.le:", "for arquivo in ():",
+     lambda m: no_intocavel(m, "wc < composer.lock") is not None),
+    ("o find só lista o que vem antes da opção", "intocavel.py",
+     """return depois[:next((i for i, p in enumerate(depois) if p.startswith(("-", "(", "!"))), len(depois))] or ["."]""",
+     'return depois or ["."]', lambda m: no_intocavel(m, "find src -name vendor") is None),
+    ("sem o `--`, a revisão não é pathspec", "intocavel.py",
+     'while soltas and disco.git(pasta, "rev-parse", "--verify", "-q", soltas[0]) is not None:', "while False:",
+     lambda m: no_intocavel(m, "git grep x HEAD") is not None),
+    ("o pathspec que exclui não nomeia", "intocavel.py", 'if "exclude" in palavras or "!" in curtas or "^" in curtas:',
+     "if False:", lambda m: no_intocavel(m, "git grep x -- . ':!composer.lock' ':!vendor'") is None),
+    ("a pasta da lista não se anda", "intocavel.py", "entra = lambda pasta: not _varrido(lista, pasta, raiz, podar)",
+     "entra = lambda pasta: True", lambda m: no_intocavel(m, "grep -rn x sub") is None),
+    ("quem escreve vale pela lista do Edit", "intocavel.py",
+     'tipo = "Edit" if ferramenta in ("Edit", "Write") else "Read"', 'tipo = "Read"',
+     lambda m: na_ferramenta(m, "Edit", file_path="so-edita.txt") is not None),
+]
+
+
+# O que o juiz da cópia do kit não pode perder.
+def no_kit(m, comando, onde="kit"):
+    return m.do_comando(lidos(comando, PASTAS[onde]), PASTAS[onde])
+
+
+KIT_PROPRIO = [
+    ("a cópia sem os ganchos barra", "kit.py", 'if disco.git(pasta, "config", "--get", "core.hooksPath") != ".githooks":',
+     "if False:", lambda m: no_kit(m, "git commit -m x", "kit sem ganchos") is not None),
+    ("o -n do commit pula o gancho", "kit.py", 'return MSG_N if sub == "commit" and "-n" in nomes else None', "return None",
+     lambda m: no_kit(m, "git commit -n -m x") is not None),
+    ("o --no-verify abreviado conta", "kit.py", 'any(len(n) >= 6 and "--no-verify".startswith(n) for n in nomes)',
+     '"--no-verify" in nomes', lambda m: no_kit(m, "git commit --no-veri -m x") is not None),
+    ("a letra que leva valor fecha o grupo curto", "kit.py",
+     "if opcao in com_valor or letra in coladas:\n                    break",
+     "if opcao in com_valor or letra in coladas:\n                    pass",
+     lambda m: no_kit(m, "git commit -mn x") is None),
+    ("o git que é só argumento não é comando", "kit.py", ' and (i == u.inicio or not u.lido)', "",
+     lambda m: no_kit(m, "echo git push --no-verify") is None),
+    ("o -C muda a pasta do git", "kit.py", 'if a[1] == "C":', "if False:",
+     lambda m: no_kit(m, "git -C %s commit -m x" % PASTAS["kit sem ganchos"], "limpa") is not None),
+    ("o gh api com GET só lê", "kit.py",
+     'metodos[-1] in ("POST", "PUT", "PATCH", "DELETE") if metodos else any(nome in CAMPOS for nome, _ in pares)',
+     "any(nome in CAMPOS for nome, _ in pares)",
+     lambda m: no_kit(m, "gh api -X GET repos/o/r/contents/a.md -f ref=main") is None),
+    ("o git config que só lê a chave passa", "kit.py",
+     "return CHAVE in soltas and bool(GRAVA.intersection(args) or soltas[soltas.index(CHAVE) + 1:])", "return CHAVE in soltas",
+     lambda m: no_kit(m, "git config --get prumo.termos") is None),
+]
+
+
+# O que a mensagem neutra não pode perder.
+def na_neutra(m, comando, onde="neutra"):
+    return m.do_comando(lidos(comando, PASTAS[onde]))
+
+
+NEUTRAS = [
+    ("só o projeto de mensagem neutra barra a marca", "neutra.py", 'return json.load(f)["git"]["mensagem"] == "neutra"',
+     "return True", lambda m: na_neutra(m, 'git commit -m "feat: T-9"', "sem neutra") is None),
+    ("o arquivo do -F é mensagem", "neutra.py", "elif opcao in ARQUIVO:", "elif False:",
+     lambda m: na_neutra(m, "git commit -F marca.txt") is not None),
+    ("na cópia do kit a marca passa", "neutra.py", " and not kit.copia_do_kit(dela)", "",
+     lambda m: na_neutra(m, 'git commit -m "feat: T-9"', "kit neutro") is None),
 ]
 
 
@@ -694,9 +882,9 @@ def ler_portao():
     return achados
 
 
-def invalidas(fila, tabelas):
+def invalidas(fila, tabelas, julga=segredo.julga):
     """As sondas que não dão o veredito delas na tabela e no código inteiros: cada uma mataria qualquer mutação, de graça."""
-    return [x for x in fila if veredito(x[1], x[2], tabelas) != (x[0] == "B")]
+    return [x for x in fila if veredito(x[1], x[2], tabelas, julga) != (x[0] == "B")]
 
 
 def matar(tabelas, fila, julga=segredo.julga):
@@ -729,14 +917,17 @@ def recusada_pela_carga(tabelas):
     return False
 
 
-def rodar(tabelas, fila, apenas=None):
-    """Tira cada entrada, uma de cada vez, e devolve (mortas, sobreviventes), os dois como rótulos. A da busca que deixa a
-    tabela inválida morre pela carga, antes de a guarda julgar."""
+def rodar(tabelas, fila, do_intocavel, apenas=None):
+    """Tira cada entrada, uma de cada vez, e devolve (mortas, sobreviventes), os dois como rótulos. A da busca ou do
+    `intocavel` que deixa a tabela inválida morre pela carga, antes de a guarda julgar. A do `intocavel` roda a fila dela."""
     mortas, vivas = [], []
     for entrada in entradas(tabelas, apenas):
-        copia = sem(tabelas, entrada)
-        recusada = entrada[1][0] == "busca" and recusada_pela_carga(copia)
-        (mortas if recusada or matar(copia, fila) else vivas).append(nome(tabelas, entrada))
+        copia, rotulo = sem(tabelas, entrada), nome(tabelas, entrada)
+        recusada = entrada[1][0] in ("busca", "intocavel") and recusada_pela_carga(copia)
+        dele = entrada[1][0] == "intocavel"
+        da_fila, julga = (do_intocavel, julga_intocavel) if dele else (fila, segredo.julga)
+        proprias = [x for x in da_fila if x[3] == "sonda de %s" % rotulo]     # quase sempre é ela que mata: vai na frente
+        (mortas if recusada or matar(copia, proprias + da_fila, julga) else vivas).append(rotulo)
     return mortas, vivas
 
 
@@ -764,14 +955,17 @@ def lista(titulo, itens):
 try:
     TABELAS = dict(zip(("programas", "segredos"), dados.carregar()))
     PORTAO = [(s, c, "limpa", r) for s, c, r in ler_portao()]
-    SONDAS = [(s, c, onde, "sonda de %s" % nome(TABELAS, e)) for s, c, onde, e in sondas(TABELAS)]
+    SONDAS, INTOCAVEL = [], []
+    for s, c, onde, e in sondas(TABELAS):
+        (INTOCAVEL if e[1][0] == "intocavel" else SONDAS).append((s, c, onde, "sonda de %s" % nome(TABELAS, e)))
     conferir("o portão tem casos (%d)" % len(PORTAO), len(PORTAO) > 1000)
 
     # nenhuma sonda é descartada calada: a inválida reprova. Ela sai da fila para não matar de graça na conta que vem depois
-    ruins = invalidas(SONDAS, TABELAS)
+    ruins = invalidas(SONDAS, TABELAS) + invalidas(INTOCAVEL, TABELAS, julga_intocavel)
     conferir("as sondas dão o veredito delas na tabela inteira (%d, %d inválidas)%s" % (
-        len(SONDAS), len(ruins), lista("inválida", ["%s %r, %s" % (s, c, r) for s, c, _, r in ruins])), not ruins)
+        len(SONDAS + INTOCAVEL), len(ruins), lista("inválida", ["%s %r, %s" % (s, c, r) for s, c, _, r in ruins])), not ruins)
     SONDAS = [x for x in SONDAS if x not in ruins]
+    INTOCAVEL = [x for x in INTOCAVEL if x not in ruins]
     posta = ("B", "echo oi", "limpa", "sonda posta")
     conferir("a sonda posta de propósito, que não vale, é acusada", invalidas(SONDAS[:1] + [posta], TABELAS) == [posta])
     sem_sonda = [nome(TABELAS, e) for e in entradas(TABELAS) if e not in {x[3] for x in sondas(TABELAS)}]
@@ -780,7 +974,7 @@ try:
     # a mutação: as sondas na frente, que são rápidas e matam quase tudo, e o portão atrás
     inicio = time.time()
     fila = SONDAS + PORTAO
-    mortas, vivas = rodar(TABELAS, fila)
+    mortas, vivas = rodar(TABELAS, fila, INTOCAVEL)
     gasto = time.time() - inicio
     conferir("cada entrada tirada faz algum caso falhar: %d entradas, %d mortas, %d sobreviventes (%.1f s)%s" % (
         len(mortas) + len(vivas), len(mortas), len(vivas), gasto, lista("sobrevive", vivas)), aprova(vivas))
@@ -864,18 +1058,21 @@ try:
     conferir("cada trecho das peças trocado faz a prova falhar: %d trechos, %d sobreviventes, %d sem trecho%s%s" % (
         len(PECAS), len(vivas_pec), len(velhas_pec), lista("sobrevive", vivas_pec),
         lista("trecho não aparece uma vez", velhas_pec)), aprova(vivas_pec + velhas_pec))
-    ruins, vivas_lis, velhas_lis = trocar_cada(LISTA)
-    conferir("as provas da lista passam no código inteiro%s" % lista("não passa", ruins), not ruins)
-    conferir("cada trecho da lista trocado faz a prova falhar: %d trechos, %d sobreviventes, %d sem trecho%s%s" % (
-        len(LISTA), len(vivas_lis), len(velhas_lis), lista("sobrevive", vivas_lis),
-        lista("trecho não aparece uma vez", velhas_lis)), aprova(vivas_lis + velhas_lis))
+    # o lista.py, o intocavel.py, o kit.py e o neutra.py
+    for de_quem, provas in (("da lista", LISTA), ("do intocavel", INTOCAVEIS), ("do kit", KIT_PROPRIO),
+                            ("da neutra", NEUTRAS)):
+        ruins, vivas_juiz, velhas_juiz = trocar_cada(provas)
+        conferir("as provas %s passam no código inteiro%s" % (de_quem, lista("não passa", ruins)), not ruins)
+        conferir("cada trecho %s trocado faz a prova falhar: %d trechos, %d sobreviventes, %d sem trecho%s%s" % (
+            de_quem, len(provas), len(vivas_juiz), len(velhas_juiz), lista("sobrevive", vivas_juiz),
+            lista("trecho não aparece uma vez", velhas_juiz)), aprova(vivas_juiz + velhas_juiz))
 
     # a sobrevivente posta de propósito: uma entrada que nenhum caso toca aparece na lista e faria o teste falhar
     postas = copy.deepcopy(TABELAS)
     postas["programas"]["so_texto"]["tudo"].append("zz-sem-caso")
     postas["segredos"]["objetos_de_codigo"].append("zzSemCaso")
     alvo = [e for e in entradas(postas) if valor_de(postas, e) in ("zz-sem-caso", "zzSemCaso")]
-    mortas_postas, vivas_postas = rodar(postas, SONDAS + PORTAO, apenas=alvo)
+    mortas_postas, vivas_postas = rodar(postas, SONDAS + PORTAO, INTOCAVEL, apenas=alvo)
     conferir("a entrada posta de propósito, sem caso, aparece como sobrevivente: %s" % vivas_postas,
              sorted(vivas_postas) == sorted(["programas.so_texto.tudo[zz-sem-caso]",
                                             "segredos.objetos_de_codigo[zzSemCaso]"]) and not mortas_postas)
@@ -883,7 +1080,7 @@ try:
              not aprova(vivas_postas))
     # o contrário: a entrada que a sonda toca morre
     real = [e for e in entradas(TABELAS) if valor_de(TABELAS, e) == "echo" and e[1][:2] == ("so_texto", "tudo")]
-    mortas_reais, vivas_reais = rodar(TABELAS, SONDAS + PORTAO, apenas=real)
+    mortas_reais, vivas_reais = rodar(TABELAS, SONDAS + PORTAO, INTOCAVEL, apenas=real)
     conferir("a entrada com sonda (`echo` em so_texto.tudo) morre", len(mortas_reais) == 1 and not vivas_reais)
 finally:
     shutil.rmtree(RAIZ, ignore_errors=True)

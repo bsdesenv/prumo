@@ -107,15 +107,33 @@ def _original(palavra):
     return antes if antes == palavra else "%s (= %s)" % (antes, palavra)
 
 
+def _ate_o_comando(uso, curtas, carrega):
+    """Até que índice vale a opção curta do programa. Quem roda outro comando com o arquivo carregado a tem antes dele
+    (`env-cmd -f X npm start`): depois, ela é do outro (`env-cmd tail -f X`). O subcomando que lê ou muda o arquivo, em vez
+    de só carregá-lo (`dotenv -f X list`), a anula."""
+    if uso.programa not in carrega["roda_outro"]:
+        return len(uso.palavras)
+    i = uso.inicio + 1
+    while i < len(uso.palavras):
+        p = uso.palavras[i]
+        if p in carrega["usam"]:
+            return 0
+        if p == "--" or not (p.startswith("-") or p in carrega["subcomandos"]):
+            return i
+        i += 2 if p in curtas else 1
+    return i
+
+
 def _carregadas(uso, carrega):
     """Os índices das palavras que só carregam ou excluem o arquivo, sem mostrá-lo: `--env-file X`, `--exclude=X`, `-g !X`."""
     longas, curtas = carrega["longas"], tuple(carrega["curtas"].get(uso.programa, ()))
+    ate = _ate_o_comando(uso, curtas, carrega)
     out = set()
     for i, p in enumerate(uso.palavras):
         opcao, igual, _ = p.partition("=")
-        if opcao in longas or p in curtas:
+        if opcao in longas or (p in curtas and i < ate):
             out.add(i if igual else i + 1)
-        elif GLOB_EXCLUIDO.match(p) or (curtas and p.startswith(curtas)):
+        elif GLOB_EXCLUIDO.match(p) or (curtas and p.startswith(curtas) and i < ate):
             out.add(i)
     return out
 

@@ -1,4 +1,4 @@
-"""O que apaga ou reverte: julga os Uso do `visiveis` pelas regras em dado (dados/regras/, um JSON por assunto).
+"""O que apaga ou reverte: julga os comandos lidos pelas regras em dado (dados/regras/, um JSON por assunto).
 
 O formato de uma regra, e o que cada campo quer dizer, está no regras.py.
 """
@@ -8,7 +8,7 @@ import re
 
 import dados
 import regras as formato
-from usos import inicio_de_dentro, visiveis
+from usos import inicio_de_dentro
 
 PASTA = os.path.join(dados.PASTA, "regras")
 EXECS = ("-exec", "-execdir", "-ok", "-okdir")
@@ -41,12 +41,10 @@ def _opcao(alvo, p):
 
 
 def _em_ordem(resto, sequencia):
-    """As palavras da sequência, na ordem, pulando opção, a palavra logo depois dela (que pode ser o valor) e a que é só
-    texto, que chega vazia."""
+    """As palavras da sequência, na ordem, pulando opção e a palavra logo depois dela, que pode ser o valor."""
     j = 0
     for palavra in sequencia:
-        while j < len(resto) and resto[j] != palavra and (
-                not resto[j] or resto[j].startswith("-") or (j and resto[j - 1].startswith("-"))):
+        while j < len(resto) and resto[j] != palavra and (resto[j].startswith("-") or (j and resto[j - 1].startswith("-"))):
             j += 1
         if j >= len(resto) or resto[j] != palavra:
             return False
@@ -105,11 +103,8 @@ def _acerta(r, uso, livres, textos, programas, lidos):
     return "texto" not in r or any(r["texto"].search(t) for t in textos)
 
 
-def julga(texto, pasta, tabela=None, programas=None):
+def do_comando(lidos, tabela, programas):
     """O Motivo da primeira regra que casa, ou None. O texto que o programa só mostra ou procura não conta."""
-    tabela = carregar() if tabela is None else tabela
-    programas = dados.carregar()[0] if programas is None else programas
-    lidos = visiveis(texto, pasta, programas)
     for uso in lidos:
         livres = [p if i not in uso.so_texto else "" for i, p in enumerate(uso.palavras)]
         soltas = [p for p in livres if p]

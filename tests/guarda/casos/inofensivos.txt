@@ -1569,3 +1569,4 @@ P K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo
   if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.6.2 caminho 2>/dev/null) || K=; fi
   [ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos (ou export PRUMO=<caminho do kit>), ou instale o Node para usar o npx"; exit 1; }
 P [ -f spec/produto.md ] && echo "JA TEM AMBIENTE -> ATUALIZAR.md" || echo "NAO TEM -> COMO-REPLICAR.md"
+P grep "drop table" x 2>&1

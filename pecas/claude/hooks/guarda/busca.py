@@ -2,7 +2,7 @@
 
 A regra é uma só, para todo programa de busca: a busca que lê o oculto barra quando há segredo na pasta que ela anda e o
 filtro dela não o tira pelo nome. A guarda não imita o programa: não segue link, não lê a ordem dos globs e não conhece os
-tipos do `rg`. O que só se fecha assim é limite declarado (docs/DOCUMENTACAO.md, seção 10.1B).
+tipos do `rg`. O que só se fecha assim é limite declarado na docs/DOCUMENTACAO.md.
 
 - A busca anda as pastas onde o comando pode estar: a de origem, que nunca sai (o leitor não diz se o `cd` rodou), e a de cada
   `cd` ou `pushd` com caminho escrito, a partir de cada pasta possível (`disco.depois_do_cd`). O que a guarda não resolve (`cd -`, `popd`, o que só o
@@ -10,6 +10,8 @@ tipos do `rg`. O que só se fecha assim é limite declarado (docs/DOCUMENTACAO.m
   O lançador local (`sudo`, `timeout`) roda na pasta do shell, e o remoto (`docker exec`, `ssh`), numa que a guarda não vê:
   nos dois a busca anda as mesmas pastas, que é o mais conservador.
 - chega(uso, regras, programas, pastas): o motivo (texto) ou None.
+- andada(uso, programas, nomes, pastas) e arquivos(raiz, filtro, desde): a decisão e a andada da busca que lê o oculto,
+  que o juiz dos arquivos intocáveis (intocavel.py) divide com este.
 - Cada programa é uma entrada em `busca`, no dados/programas.json. Programa novo é dado, sem código:
   - `abre`: as opções que o fazem ler o oculto (`-u -u` é a opção repetida), ou `sempre`, quando ele o lê sem opção;
   - `com_valor`: as opções que levam a palavra seguinte, para ela não virar pasta;
@@ -78,14 +80,14 @@ class Filtro:
         return pasta != VCS and not any(fnmatchcase(pasta, g) for g in self.poda)
 
 
-def _regra(uso, buscas):
+def regra_de(uso, buscas):
     """(nome, regra) do programa de busca, ou (nome, None) quando o programa não é de busca."""
     nome = "git grep" if uso.programa == "git" and "grep" in uso.palavras[uso.inicio + 1:] else uso.programa
     regra = buscas.get(nome)
     return nome, buscas[regra] if isinstance(regra, str) else regra
 
 
-def _argumentos(uso, com_valor):
+def argumentos(uso, com_valor):
     """(posição do valor, opção, valor) das opções até o `--`. O grupo curto dá uma opção por letra, e a letra que pede
     valor leva o resto do grupo ou a palavra seguinte, que é a única com posição."""
     ps = uso.palavras
@@ -122,7 +124,7 @@ def _abre(argumentos, filtro, regra, nomes):
     return None
 
 
-def _dados_ao_grep(uso, valores, programas):
+def dados_ao_grep(uso, valores, programas):
     """As palavras que são caminho dado ao grep: o que sobra depois do padrão, que é a primeira palavra solta (ou o valor de
     `-e`), dos valores de opção e dos números. Com `-f` (arquivo de padrões) não há padrão solto."""
     ps = uso.palavras
@@ -133,17 +135,21 @@ def _dados_ao_grep(uso, valores, programas):
     return [ps[i] for i in soltas if i not in uso.so_texto] if explicito else [ps[i] for i in soltas[1:]]
 
 
-def _raizes(uso, valores, programas, pastas):
+def _raizes(uso, valores, programas, pastas, so_dados):
     """(pasta andada, pasta de partida) em cada pasta possível: as dadas ou, sem nenhuma, a própria. O grep que só recebe caminho
-    que não é pasta não anda nada, salvo o que só o shell abre (`$x`). None: pasta desconhecida e caminho não escrito inteiro."""
+    que não é pasta não anda nada, salvo o que só o shell abre (`$x`). `so_dados` (a lista de
+    intocáveis): só o caminho dado ao grep conta, sem a cautela do segredo.
+    None: pasta desconhecida e caminho não escrito inteiro."""
     soltas = [p for i, p in enumerate(uso.palavras)
               if i > uso.inicio and not p.startswith("-") and i not in valores and i not in uso.so_texto]
-    dados = _dados_ao_grep(uso, valores, programas)
+    dados = dados_ao_grep(uso, valores, programas)
     if pastas is None:
         if not (dados and all(os.path.isabs(disco.aberta(p)) for p in dados)):
             return None
         return [(c, "/") for p in dados for c in disco.diretorios(p, ["/"])]
     nada = dados and not uso.inicio and uso.programa.endswith("grep") and not any(disco.SO_O_SHELL_ABRE.search(p) for p in dados)
+    if so_dados:                        # a lista de intocáveis anda só o que foi dado, sem a cautela do segredo
+        soltas, nada = dados, dados
     raizes = []
     for pasta in pastas:
         dadas = [c for p in soltas for c in disco.diretorios(p, [pasta])]
@@ -151,36 +157,46 @@ def _raizes(uso, valores, programas, pastas):
     return raizes
 
 
-def _segredo_em(raiz, regras, filtro, desde):
-    """O primeiro arquivo de segredo que a busca lê a partir de `raiz`, ou None. Com `desde`, o filtro casa o caminho a partir
-    dele, e não o nome."""
+def arquivos(raiz, filtro, desde, nomeia=None, entra=None):
+    """Os arquivos que a busca lê a partir de `raiz`. Com `desde`, o filtro casa o caminho a partir dele, e não o nome.
+    `nomeia` diz o nome que interessa, e `entra`, a pasta que se anda."""
     for onde, pastas, nomes in os.walk(raiz):
-        pastas[:] = [p for p in pastas if filtro.anda(p)]
+        dentro = os.path.join(onde, "")                     # uma vez por pasta: por arquivo, custa mais que a própria andada
+        pastas[:] = [p for p in pastas if filtro.anda(p) and (entra is None or entra(dentro + p))]
         for nome in nomes:
-            if regras.nomeia(nome):
-                caminho = os.path.join(onde, nome)
+            if nomeia is None or nomeia(nome):
+                caminho = dentro + nome
                 if filtro.le(os.path.relpath(caminho, desde) if desde else nome):
-                    return os.path.normpath(caminho)
-    return None
+                    yield caminho
+
+
+def andada(uso, programas, nomes, pastas, so_dados=False):
+    """(programa, regra, filtro, a opção que abre o oculto, onde anda) da busca que lê o oculto, ou None. `nomes`: os que o
+    glob do `rg` abre sem opção. Onde anda e `so_dados` são os do _raizes."""
+    programa, regra = regra_de(uso, programas["busca"])
+    if regra is None:
+        return None
+    opcoes = list(argumentos(uso, regra["com_valor"]))
+    filtro = Filtro(opcoes, uso.palavras, regra)
+    abre = _abre(opcoes, filtro, regra, nomes)
+    if abre is None:
+        return None
+    valores = {posicao for posicao, _, _ in opcoes if posicao is not None}
+    return programa, regra, filtro, abre, _raizes(uso, valores, programas, pastas, so_dados)
 
 
 def chega(uso, regras, programas, pastas):
     """O motivo se a busca chega a um segredo que ela não exclui, ou None. `pastas`: onde o comando pode estar, ou None."""
-    programa, regra = _regra(uso, programas["busca"])
-    if regra is None:
+    busca = andada(uso, programas, regras.sem_glob, pastas)
+    if busca is None:
         return None
-    argumentos = list(_argumentos(uso, regra["com_valor"]))
-    filtro = Filtro(argumentos, uso.palavras, regra)
-    abre = _abre(argumentos, filtro, regra, regras.sem_glob)
-    if abre is None:
-        return None
-    valores = {posicao for posicao, _, _ in argumentos if posicao is not None}
-    raizes = _raizes(uso, valores, programas, pastas)
+    programa, regra, filtro, abre, raizes = busca
     if raizes is None:
         return DESCONHECIDA
     for raiz, pasta in raizes:
-        achado = _segredo_em(raiz, regras, filtro, pasta if regra.get("pathspec") else None)
+        achado = next(arquivos(raiz, filtro, pasta if regra.get("pathspec") else None, regras.nomeia), None)
         if achado:
             chamada = " ".join(p for p in (programa, abre) if p)
+            achado = os.path.normpath(achado)
             return "%s chega ao arquivo de segredo %s: exclua-o da busca (%s)" % (chamada, achado, regra["exclusao"])
     return None

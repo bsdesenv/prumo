@@ -264,7 +264,7 @@ justificativa: o gargalo é a guarda, que as outras tarefas usam; corre ao lado 
 - verifica: grep -qF 'cada nome de segredo da guarda tem a leitura e a edição no deny do kit' tests/deny-da-peca.test.py && grep -qF 'e só a ele' tests/settings.test.py && grep -qF 'a aposentada como o kit entregou sai' tests/remocao.test.py && sh testar.sh tests/settings.test.py tests/deny-da-peca.test.py tests/remocao.test.py tests/remover.test.py tests/aposentadoria.test.py tests/atualizar.test.py tests/atualizar-caracterizacao.test.py
 - executor: mecanico
 
-### T-3402 — A guarda julga a chamada inteira, com uma leitura só [pendente]
+### T-3402 — A guarda julga a chamada inteira, com uma leitura só [concluida]
 - refs: AC-3400, AC-3401, AC-3402, AC-3403, AC-3404
 - depende: T-3400
 - escreve: pecas/claude/hooks/guarda/, pecas/claude/hooks/safety-net.test.sh, tests/guarda-busca.test.py, tests/guarda-codigo-morto.test.py, tests/guarda-destrutivo.test.py, tests/guarda-entrada.test.py, tests/guarda-intocavel.test.py, tests/guarda-kit.test.py, tests/guarda-mutacao.test.py, tests/guarda-neutra.test.py, tests/guarda-pecas.test.py, tests/guarda-tempo.test.py, tests/guarda-usos.test.py, tests/guarda/casos/inofensivos.txt, tests/guarda/casos/novos.txt, docs/DOCUMENTACAO.md, docs/site/index.html

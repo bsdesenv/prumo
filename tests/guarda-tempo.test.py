@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Harness do tempo da guarda (AC-2409): a guarda, como processo, pela entrada, contra o Python vazio da mesma máquina.
+"""Harness do tempo da guarda (AC-3404): a guarda, como processo, pela entrada, contra o Python vazio da mesma máquina.
 
 Cada caso alterna 20 chamadas da guarda (`python3 -I -B guarda.py`, com o JSON do hook na entrada padrão) com 20 do Python
-vazio (`python3 -I -B -c pass`), na mesma rodada, e a mediana da guarda tem de ficar até 6x a mediana do vazio: os três
-comandos de tempo e o `grep -r SENHA .` numa pasta de 10 mil arquivos, com e sem o `.env`. O teste imprime os ms e a razão de
-cada caso. O teto não muda para uma máquina passar: as medidas voltam ao dono. As pastas de prova ficam em tempfile e saem no
-fim.
+vazio (`python3 -I -B -c pass`), na mesma rodada, e a mediana da guarda tem de ficar até 7x a mediana do vazio nos comandos de
+tempo, e até 10x no `grep -r SENHA .` numa pasta de 10 mil arquivos, com e sem o `.env`. Era 6x enquanto a guarda era uma parte
+da trava; a trava inteira de antes ficava entre 16x e 33x. A guarda e as pastas ficam num projeto de prova, porque a lista do
+`deny` só custa dentro dele. O teste imprime os ms e a razão de cada caso. O teto não muda para uma máquina passar: as medidas
+voltam ao dono. O projeto fica em tempfile e sai no fim.
 
 Uso:  python3 tests/guarda-tempo.test.py   (de qualquer diretório)
 """
@@ -21,10 +22,14 @@ import time
 sys.dont_write_bytecode = True                  # rodar o teste não pode deixar __pycache__ no pacote
 
 KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-GUARDA = os.path.join(KIT, "pecas", "claude", "hooks", "guarda", "guarda.py")
-RAZAO = 6                                       # o teto do AC-2409: vezes a mediana do Python vazio
+PECAS = os.path.join(KIT, "pecas", "claude")
+RAZAO = 7                                       # o teto do AC-3404: vezes a mediana do Python vazio
+RAZAO_DA_BUSCA = 10                             # o da busca, em que dois juízes andam pelos 10 mil arquivos
 CHAMADAS = 20
-RAIZ = tempfile.mkdtemp(prefix="guarda-tempo-")
+RAIZ = os.path.realpath(tempfile.mkdtemp(prefix="guarda-tempo-"))
+GUARDA = os.path.join(RAIZ, ".claude", "hooks", "guarda", "guarda.py")
+shutil.copytree(os.path.join(PECAS, "hooks", "guarda"), os.path.dirname(GUARDA))
+shutil.copy(os.path.join(PECAS, "settings.json"), os.path.join(RAIZ, ".claude"))
 casos = []
 
 
@@ -45,7 +50,7 @@ def cronometrar(args, entrada, cwd):
     return (time.perf_counter() - inicio) * 1000, processo
 
 
-def medir(rotulo, comando, cwd, quer):
+def medir(rotulo, comando, cwd, quer, teto=RAZAO):
     """A razão entre as medianas, com a guarda e o vazio alternados; confere o teto e o código de saída. Devolve a guarda."""
     entrada = hook_claude(comando, cwd)
     da_guarda, do_vazio, codigos = [], [], set()
@@ -57,8 +62,8 @@ def medir(rotulo, comando, cwd, quer):
     guarda, vazio = statistics.median(da_guarda), statistics.median(do_vazio)
     medida = "guarda %.1f ms, vazio %.1f ms, razão %.2f" % (guarda, vazio, guarda / vazio)
     print("  %-52s %s" % (rotulo, medida))
-    conferir("%s: razão até %dx e sai %d (%s; saiu %s)" % (rotulo, RAZAO, quer, medida, sorted(codigos)),
-             guarda / vazio <= RAZAO and codigos == {quer})
+    conferir("%s: razão até %dx e sai %d (%s; saiu %s)" % (rotulo, teto, quer, medida, sorted(codigos)),
+             guarda / vazio <= teto and codigos == {quer})
     return processo
 
 
@@ -79,11 +84,11 @@ for d in range(100):
     os.makedirs(os.path.join(GRANDE, "d%d" % d))
     for f in range(100):
         open(os.path.join(GRANDE, "d%d" % d, "f%d.txt" % f), "w").close()
-sem = medir("grep -r SENHA . (10 mil arquivos, sem .env)", "grep -r SENHA .", GRANDE, 0)
+sem = medir("grep -r SENHA . (10 mil arquivos, sem .env)", "grep -r SENHA .", GRANDE, 0, RAZAO_DA_BUSCA)
 conferir("sem o .env, a mesma busca passa e não diz nada, nem na saída de erro nem na padrão",
          sem.stderr == "" and sem.stdout == "")
 open(os.path.join(GRANDE, "d99", ".env"), "w").close()
-com = medir("grep -r SENHA . (10 mil arquivos, com .env)", "grep -r SENHA .", GRANDE, 2)
+com = medir("grep -r SENHA . (10 mil arquivos, com .env)", "grep -r SENHA .", GRANDE, 2, RAZAO_DA_BUSCA)
 conferir("com o .env no fundo, o bloqueio sai com a mensagem na saída de erro e nada na padrão",
          com.stderr.startswith("safety-net: comando bloqueado\n") and com.stdout == "")
 

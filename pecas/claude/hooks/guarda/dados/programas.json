@@ -543,6 +543,7 @@
   "carrega": {
     "longas": [
       "--env-file",
+      "--env-file-if-exists",
       "--envfile",
       "--exclude",
       "--exclude-dir",
@@ -559,8 +560,39 @@
       ],
       "dotenvx": [
         "-f"
+      ],
+      "env-cmd": [
+        "-f"
+      ],
+      "foreman": [
+        "-e"
+      ],
+      "godotenv": [
+        "-f"
+      ],
+      "honcho": [
+        "-e"
       ]
-    }
+    },
+    "roda_outro": [
+      "dotenv",
+      "dotenvx",
+      "env-cmd",
+      "foreman",
+      "godotenv",
+      "honcho"
+    ],
+    "subcomandos": [
+      "encrypt",
+      "run",
+      "start"
+    ],
+    "usam": [
+      "get",
+      "list",
+      "set",
+      "unset"
+    ]
   },
   "busca": {
     "grep": {
@@ -699,6 +731,23 @@
       ],
       "pathspec": true,
       "exclusao": "':!*.env*'"
+    }
+  },
+  "intocavel": {
+    "aqui": ["builtin", "busybox", "command", "doas", "env", "exec", "ionice", "nice", "nohup", "setsid", "stdbuf", "sudo",
+             "time", "timeout"],
+    "imprime": [".", "awk", "base64", "bat", "cat", "comm", "cut", "diff", "gawk", "head",
+                "hexdump", "jq", "less", "more", "nl", "od", "sed", "sort", "source", "strings", "tac", "tail", "uniq",
+                "xxd", "zgrep"],
+    "listagem": {
+      "find": {"antes_das_opcoes": true},
+      "ls": {"pede": ["-R", "--recursive"], "com_valor": ["-I", "-T", "-w"]},
+      "tree": {"com_valor": ["-H", "-I", "-L", "-P", "-T", "-o"]}
+    },
+    "git": {
+      "globais_com_valor": ["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--config-env"],
+      "com_valor": ["-A", "-B", "-C", "-e", "-f", "-m", "--max-depth", "--max-count", "--context", "--after-context",
+                    "--before-context", "--threads", "--parent-basename"]
     }
   }
 }

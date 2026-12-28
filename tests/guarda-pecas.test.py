@@ -22,9 +22,12 @@ PACOTE = os.path.join(KIT, "pecas", "claude", "hooks", "guarda")
 CASOS = os.path.join(KIT, "tests", "guarda", "casos", "pecas.txt")
 sys.path.insert(0, PACOTE)
 import casos as portao  # noqa: E402
+import dados  # noqa: E402
 import pecas  # noqa: E402
+import usos  # noqa: E402
 
 RAIZ = os.path.realpath(tempfile.mkdtemp(prefix="guarda-pecas-"))
+PROGRAMAS = dados.carregar()[0]
 PROJETO, OUTRA = os.path.join(RAIZ, "projeto"), os.path.join(RAIZ, "outra")
 GUARDA = os.path.join(PROJETO, ".claude", "hooks", "guarda", "guarda.py")
 resultados = []
@@ -52,7 +55,7 @@ def hook(comando):
 
 
 def barra(comando, pasta=PROJETO):
-    return pecas.julga(comando, pasta, PROJETO)
+    return pecas.do_comando(usos.visiveis(comando, pasta, PROGRAMAS), pasta, PROJETO)
 
 
 def ensina(motivo):
@@ -73,6 +76,8 @@ for raiz in (PROJETO, OUTRA):
              "opencode.json", "opencode.jsonc", ".claude/agents/pleno.md", "docs/a.md")
     with open(os.path.join(raiz, ".claude", "guarda.json"), "w", encoding="utf-8") as f:     # a vazia não se lê, e barraria tudo
         f.write('{"regras": []}\n')
+    with open(os.path.join(raiz, ".claude", "settings.json"), "w", encoding="utf-8") as f:   # idem: a lista dos intocáveis
+        f.write('{"permissions": {"deny": ["Read(**/*.log)"]}}\n')
 os.environ["CLAUDE_PROJECT_DIR"] = PROJETO      # o Claude Code a entrega ao gancho, e o caso que a usa a lê daqui
 
 LIDOS = [(s, c) for s, c, _ in portao.ler(CASOS)]
@@ -113,7 +118,7 @@ conferir("a cópia para a pasta das peças barra",
 conferir("os comandos do prumo passam",
          mostrar("barrou", [c for c in PASSAM if "prumo" in c or "atualizar.py" in c or "guarda.py" in c if barra(c)]))
 conferir("a guarda que não está numa .claude/hooks/guarda não julga as peças",
-         pecas.PROJETO is None and pecas.julga("rm .claude/guarda.json", PROJETO) is None)
+         pecas.PROJETO is None and pecas.do_comando(usos.visiveis("rm .claude/guarda.json", PROJETO, PROGRAMAS), PROJETO) is None)
 
 # ---- o settings.json do kit: cada peça que a edição recusa está na tabela, e os dois settings pedem o sim
 with open(os.path.join(KIT, "pecas", "claude", "settings.json"), encoding="utf-8") as f:

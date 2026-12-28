@@ -5,7 +5,7 @@ um) e `regras`. A lista é a que está ao lado da pasta `hooks` desta guarda, e 
 existe não é falha: valem as do kit. A que não se lê barra todo comando, menos o `--conferir` sozinho na linha, e quem a
 conserta é a pessoa. O assistente só soma: nada que já está nela muda por aqui.
 
-- julga(comando, pasta): o destrutivo, com as regras do kit e as do projeto.
+- do_comando(lidos, comando, pasta, programas): o destrutivo, com as regras do kit e as do projeto.
 - conferir(), somar(), aviso(): os três modos do guarda.py; cada um devolve o código de saída.
 """
 import json
@@ -15,7 +15,9 @@ import sys
 
 import dados
 import destrutivo
+import disco
 import regras as formato
+import usos
 
 GUARDA = os.path.join(os.path.dirname(os.path.realpath(__file__)), "guarda.py")
 CLAUDE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -102,8 +104,8 @@ def ler():
     return lida, prontas
 
 
-def julga(comando, pasta, programas=None):
-    """O destrutivo.julga com as duas listas. Com a do projeto ilegível, barra tudo menos o --conferir sozinho na linha."""
+def do_comando(lidos, comando, pasta, programas):
+    """O destrutivo.do_comando com as duas listas. Com a do projeto ilegível, barra tudo menos o --conferir sozinho na linha."""
     try:
         do_projeto = ler()[1]
     except ErroLista as erro:
@@ -113,12 +115,12 @@ def julga(comando, pasta, programas=None):
         motivo = destrutivo.Motivo("a lista de guarda do projeto não se lê, e todo comando fica barrado: %s" % erro)
         motivo.em_vez = "a pessoa conserta o arquivo no editor; `%s --conferir` diz o que há" % MODO
         return motivo
-    return destrutivo.julga(comando, pasta, destrutivo.carregar() + do_projeto, programas)
+    return destrutivo.do_comando(lidos, destrutivo.carregar() + do_projeto, programas)
 
 
 def _barra(comando, tabela, programas):
     """O Motivo da tabela para o exemplo de uma regra: ele só é lido, nunca roda."""
-    return destrutivo.julga(comando, PROJETO, tabela, programas)
+    return destrutivo.do_comando(usos.visiveis(comando, PROJETO, programas), tabela, programas)
 
 
 def _erros_das_regras(novas, antigas, programas):
@@ -237,21 +239,11 @@ def somar():
     return 0
 
 
-def _git(*args):
-    """A saída do git na pasta do projeto, ou "" quando ele não responde."""
-    import subprocess                   # só o --aviso chama o git, e importá-lo pesa em todo julgamento
-    try:
-        r = subprocess.run(["git", *args], cwd=PROJETO, capture_output=True, encoding="utf-8", timeout=5)
-    except (OSError, ValueError, subprocess.SubprocessError):
-        return ""
-    return r.stdout.strip() if r.returncode == 0 else ""
-
-
 def _ids_do_commit():
     """Os `id` da lista no último commit: o do ambiente à parte, se o projeto tem um e a lista está nele, ou o do código."""
-    ambiente = _git("config", "--local", "--get", "prumo.ambiente")
+    ambiente = disco.git(PROJETO, "config", "--local", "--get", "prumo.ambiente") or ""
     for onde in ([["--git-dir", ambiente, "--work-tree", PROJETO]] if ambiente else []) + [[]]:
-        texto = _git(*onde, "show", "HEAD:./" + NOME)
+        texto = disco.git(PROJETO, *onde, "show", "HEAD:./" + NOME) or ""
         if texto:
             try:
                 return {str(r["id"]) for r in json.loads(texto.lstrip("\ufeff"))["regras"]}

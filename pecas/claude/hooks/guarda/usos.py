@@ -18,10 +18,12 @@ import os
 import re
 
 import dados
+import disco
+from disco import ALTERNATIVAS
 from leitor import NaoLi, codigos, escrito_por, eventos
 
 FUNDO = 4                       # quantas vezes o texto de uma palavra é relido como comando
-ALTERNATIVAS = 256              # quantas formas uma palavra pode ter, por causa das variáveis de vários valores
+ATRIBUICAO = re.compile(r"\w+=")
 REFERENCIA = re.compile(r"\$(?:\{(\w+)(?:\[[^\]]*\])?\}|(\w+))")
 
 
@@ -39,6 +41,9 @@ class Uso:
     """Classe simples: o import do dataclasses custa ~7 ms em toda chamada da guarda."""
 
     lido = True             # falso no texto que não se leu como comando: as palavras são só o que havia nele
+    pasta = None            # onde ele roda, se cada `cd` de antes deu certo; None quando só o shell sabe
+    atribuicoes = ()        # os NOME=valor postos na frente dele, os do `env` também
+    escritos = ()           # o texto que o comando recebe já escrito na linha: heredoc, here-string, o echo do cano
 
     def __init__(self, palavras, inicio=0, so_texto=None, le=None, escreve=None, recebe=None):
         # o programa e os argumentos, com as aspas e as variáveis resolvidas; onde começa o comando de dentro
@@ -197,9 +202,10 @@ def _uso_de(cmd, variaveis, programas):
         # O texto que o leitor já abriu (sh -c, eval) é conferido comando a comando, e não como palavra.
         abertos = codigos(cmd, programas)
         uso.so_texto |= {i for i, p in enumerate(cmd.palavras) if p in abertos}
+    uso.atribuicoes = cmd.atribuicoes + [p for p in ps[:inicio] if ATRIBUICAO.match(p)]
+    uso.escritos = cmd.textos + (escrito_por(cmd.cano) or [])
     if not entrada_e_texto(uso, programas):
-        textos = list(cmd.textos) + (escrito_por(cmd.cano) or []) + produtores(cmd.cano)
-        uso.recebe = [expande(t, variaveis) for t in textos]
+        uso.recebe = [expande(t, variaveis) for t in uso.escritos + produtores(cmd.cano)]
     return uso
 
 
@@ -222,11 +228,22 @@ def _de_dentro(texto, programas, variaveis, fundo, nao_lidos):
 
 def _ler(texto, programas, variaveis, fundo, nao_lidos):
     """Os Uso do texto e, por dentro, dos textos que ele entrega. O de dentro que não se lê vai para `nao_lidos`."""
-    out = []
+    out, fora = [], []
+    onde = antes = variaveis["PWD"][0] if "PWD" in variaveis else None
     for tipo, cmd in eventos(texto, programas):
-        if tipo != "cmd":
+        if tipo == "(":
+            fora.append((onde, antes))
             continue
+        if tipo == ")":
+            onde, antes = fora.pop()             # o `cd` de dentro do parêntese não muda a pasta de fora
+            continue
+        if onde:
+            variaveis["PWD"] = (onde,)
+        else:
+            variaveis.pop("PWD", None)
         uso = _uso_de(cmd, variaveis, programas)
+        uso.pasta = onde
+        onde, antes = disco.provavel(uso, onde, antes)
         for a in cmd.atribuicoes:
             atribui(variaveis, a)
         out.append(uso)
@@ -257,9 +274,9 @@ def usos(texto, pasta, programas=None):
     return _ler(texto, programas, {"PWD": (pasta,)} if pasta else {}, 0, [])
 
 
-def _so_palavras(texto):
+def _so_palavras(texto, pasta):
     uso = Uso(re.findall(r"[^\s;|&()'\"`]+", texto), recebe=[texto])
-    uso.lido = False
+    uso.lido, uso.pasta = False, pasta
     return uso
 
 
@@ -274,8 +291,8 @@ def visiveis(texto, pasta, programas, fundo=0):
         try:
             lidos = _ler(texto, dict(programas, shells=[]), dict(variaveis), fundo, nao_lidos)
         except (NaoLi, RecursionError):
-            return [_so_palavras(texto)]
+            return [_so_palavras(texto, pasta)]
         nao_lidos += [t for u in lidos if u.programa in programas["shells"] for t in u.recebe]
     for t in nao_lidos:
-        lidos += visiveis(t, pasta, programas, fundo + 1) if fundo < FUNDO else [_so_palavras(t)]
+        lidos += visiveis(t, pasta, programas, fundo + 1) if fundo < FUNDO else [_so_palavras(t, pasta)]
     return lidos
