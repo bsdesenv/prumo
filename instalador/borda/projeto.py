@@ -11,7 +11,7 @@ from instalador import copias as copias_mod
 from instalador import respostas as respostas_mod
 from instalador.borda import fonte
 from instalador.borda import gravacao
-from instalador.nucleo.aposentadas import declaradas
+from instalador.nucleo.aposentadas import declaradas, grupos
 from instalador.nucleo.caminhos import caminho_mem
 
 
@@ -108,7 +108,9 @@ def pecas(proj):
 
 
 def aposentadas(proj):
-    """As aposentadas do manifesto com o destino resolvido no projeto: [(caminho, blobs entregues)]."""
+    """As aposentadas do manifesto com o destino resolvido no projeto: [(caminho, blobs entregues, grupo)]."""
     with open(os.path.join(fonte.KIT, "maquina.json"), encoding="utf-8") as f:
         manifesto = json.load(f)
-    return [(os.path.join(proj, destino), entregues) for destino, entregues in declaradas(manifesto).items()]
+    de = grupos(manifesto)
+    return [(os.path.join(proj, destino), entregues, de.get(destino))
+            for destino, entregues in declaradas(manifesto).items()]

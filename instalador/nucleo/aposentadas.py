@@ -33,6 +33,15 @@ def declaradas(manifesto):
             for e in manifesto["aposentadas"] if _declaracao_valida(e)}
 
 
+def grupos(manifesto):
+    """{destino: grupo} das declaradas que têm grupo: a retirada delas espera o grupo parado."""
+    validas = declaradas(manifesto)
+    if not validas:
+        return {}
+    pares = ((e, os.path.normpath(e["destino"])) for e in manifesto["aposentadas"] if _declaracao_valida(e))
+    return {destino: e["grupo"] for e, destino in pares if isinstance(e.get("grupo"), str)}
+
+
 def estado_de(blob_do_arquivo, entregues):
     """"aposentada" quando o arquivo é o que o kit entregou (a atualização o apaga); "sobra" quando é outra
     coisa (a pessoa o editou, ou não é arquivo comum: fica, e quem decide é ela). Sem blob, não é arquivo comum."""

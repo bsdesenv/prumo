@@ -2,7 +2,7 @@
  "_comentario": [
   "Copias diretas: o projeto recebe a origem como esta, com o modo dela. O atualizar.py le esta lista, e o",
   "ATUALIZAR.md e o COMO-REPLICAR.md apontam para ela, sem lista propria. Origem que e pasta vale por arquivo.",
-  "grupo: pecas que so funcionam juntas (o harness e o que ele testa) atualizam juntas, ou nenhuma.",
+  "grupo: pecas que so funcionam juntas (o harness e o que ele testa) atualizam juntas, ou nenhuma. As travas que leem a guarda ficam num grupo so, o safety-net. O grupo com peca de trava tambem troca inteiro: a escolha nao o parte.",
   "sinal: o que o projeto tem para a peca valer. claude: .claude/; opencode: .opencode/ ou opencode.json;",
   "spec: spec/_fontes/; hooks: spec/_fontes/hooks/. $MEM e a pasta de memoria do Claude Code do projeto.",
   "runtime: vale com qualquer runtime escolhido, e marca o que o OpenCode tambem usa (a trava, a lista do projeto, o processo e o medidor de gasto). O Claude Code se detecta pelo CLAUDE.md da raiz ou por arquivo sob .claude/ que nao seja deste sinal.",
@@ -15,7 +15,7 @@
   "opcionais: o catalogo das escolhas. padrao (true, sinal ou null, que e pendente), decide (usuario ou agente), descricao e, quando muda sem o Claude Code, descricao_sem_claude.",
   "ignorar: os caminhos do Passo 2 (time e escolha). O COMO-REPLICAR.md aponta para ca, sem lista propria.",
   "pastas: as pastas vazias do Passo 6, com o sinal que as faz valer.",
-  "aposentadas: o arquivo que o kit entregou e deixou de ter, ou renomeou. destino no projeto; entregues: o blob do git (git hash-object, ou git log --follow --raw --no-abbrev) de todo conteudo que o kit deu a esse caminho; motivo. A atualizacao apaga o arquivo que esta como o kit o entregou; o editado fica, e a pessoa decide. Caminho de peca de hoje nunca vale aqui."
+  "aposentadas: o arquivo que o kit entregou e deixou de ter, ou renomeou. destino no projeto; entregues: o blob do git (git hash-object, ou git log --follow --raw --no-abbrev) de todo conteudo que o kit deu a esse caminho; motivo. A atualizacao apaga o arquivo que esta como o kit o entregou; o editado fica, e a pessoa decide. Com grupo, a retirada espera o grupo parado, como as pecas dele. Caminho de peca de hoje nunca vale aqui."
  ],
  "pecas": [
   {
@@ -210,7 +210,7 @@
    "origem": "pecas/claude/hooks/trava-frente.py",
    "destino": ".claude/hooks/trava-frente.py",
    "sinal": "runtime",
-   "grupo": "trava-frente",
+   "grupo": "safety-net",
    "core": true,
    "trava": true
   },
@@ -218,7 +218,7 @@
    "origem": "pecas/claude/hooks/prumo_frente",
    "destino": ".claude/hooks/prumo_frente",
    "sinal": "runtime",
-   "grupo": "trava-frente",
+   "grupo": "safety-net",
    "core": true
   },
   {
@@ -240,7 +240,7 @@
    "origem": "pecas/claude/hooks/trava-escrita.py",
    "destino": ".claude/hooks/trava-escrita.py",
    "sinal": "claude",
-   "grupo": "trava-escrita",
+   "grupo": "safety-net",
    "core": true,
    "trava": true
   },
@@ -248,7 +248,7 @@
    "origem": "pecas/claude/hooks/trava-escrita.test.py",
    "destino": ".claude/hooks/trava-escrita.test.py",
    "sinal": "claude",
-   "grupo": "trava-escrita",
+   "grupo": "safety-net",
    "core": true
   },
   {
@@ -758,7 +758,8 @@
    "entregues": [
     "3903c4d245a5949492352e4ed539266d8737acc6"
    ],
-   "motivo": "o leitor da guarda abre o comando de dentro"
+   "motivo": "o leitor da guarda abre o comando de dentro",
+   "grupo": "safety-net"
   },
   {
    "destino": "spec/_fontes/fixtures/plano/reprova-dev-nome-repetido.md",
@@ -816,7 +817,8 @@
     "d7a01faafe3d8a858939685db90bb3f7508fd8d6",
     "e95ef4dfebfc32e3adcd24224be1eff235e892d9"
    ],
-   "motivo": "o teste da trava fica no kit, que a testa antes de cada versão"
+   "motivo": "o teste da trava fica no kit, que a testa antes de cada versão",
+   "grupo": "safety-net"
   },
   {
    "destino": ".claude/hooks/safety-net.fixtures.txt",
@@ -827,7 +829,8 @@
     "e81a1006657e3a3231271923be64e57318cb1b31",
     "f26cdc6727f65251a35118b7216e5ce65cba16a2"
    ],
-   "motivo": "a tabela de casos virou teste do kit"
+   "motivo": "a tabela de casos virou teste do kit",
+   "grupo": "safety-net"
   }
  ],
  "lacunas_aposentadas": [

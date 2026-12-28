@@ -33,11 +33,11 @@ def aposentadas_no_projeto(proj, vivos):
     (link numa pasta do caminho) é sobra, e quem decide é a pessoa. Caminho que uma peça de hoje entrega
     nunca entra: apagar peça viva é erro da declaração."""
     itens = []
-    for destino, entregues in aposentadas(proj):
+    for destino, entregues, grupo in aposentadas(proj):
         if os.path.normpath(destino) in vivos or not os.path.lexists(destino):
             continue
         comum = os.path.isfile(destino) and not os.path.islink(destino) and dentro_do_projeto(proj, destino)
-        itens.append({"origem": None, "destino": destino, "grupo": None, "sinal": None, "aposentada": True,
+        itens.append({"origem": None, "destino": destino, "grupo": grupo, "sinal": None, "aposentada": True,
                       "estado": estado_de(blob(destino) if comum else None, entregues)})
     return itens
 

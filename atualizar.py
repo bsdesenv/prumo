@@ -26,7 +26,9 @@ ja aplicam); sem terminal, mantem e avisa. A copia que sai vai antes a um tgz em
 caminho sai na tela antes de escrever. No pre-commit trocado, as listas do projeto vao antes ao
 kit.json (git.naoversionar, git.liberar, git.versionar_apesar), tambem com o resto editado: a troca
 nao tira proteção que o projeto pos. A peca mantida fica desatualizada, e o grupo dela espera junto:
-o harness e o que ele testa andam juntos. Nao ha porte a mao, adaptacao registrada nem merge: o
+o harness e o que ele testa andam juntos. As travas que leem a guarda formam um grupo so (safety-net), e o
+grupo de trava troca inteiro: a escolhida com outra editada mantida no grupo tambem fica, e a tela diz
+quais citar juntas. Nao ha porte a mao, adaptacao registrada nem merge: o
 registro antigo "adaptadas" do kit.json e ignorado e sai no --aplicar.
 
 A copia intacta se reconhece pelo historico, nao por versao gravada: assim atualiza tambem o
@@ -95,7 +97,7 @@ from instalador.borda.migracao import VALIDADOR, base_do_hook, ler_texto, migrav
 from instalador.borda.projeto import OCULTA, atribuicao, aviso_opencode_2, opencode_2, sinais  # noqa: E402,F401
 from instalador.borda.settings import acertar_allows, allows_devidos, hooks_devidos, hooks_orfaos, ligar_hooks, trocar_orfaos  # noqa: E402
 from instalador.nucleo.caminhos import citadas, nome  # noqa: E402,F401
-from instalador.nucleo.estado import desligada, problema_de  # noqa: E402,F401
+from instalador.nucleo.estado import desligada, problema_de, segurar_a_trava  # noqa: E402,F401
 from instalador.nucleo.features import inserir_devs  # noqa: E402,F401
 from instalador.nucleo.pre_commit import HOOK_ORIGEM, LISTAS_HOOK, listas_do_hook, migracao_do_hook  # noqa: E402,F401
 from instalador.ambiente import sobreposto as sobreposto_mod  # noqa: E402
@@ -139,7 +141,7 @@ def aplicar(proj, itens, gravado, ui_mod=None):
             escritos.append(i)
         feitos += 1
     for i in itens:
-        if i["estado"] == "aposentada":  # cópia intacta do que o kit tirou: sem grupo, sem backup, sem pergunta
+        if i["estado"] == "aposentada" and i["grupo"] not in parados:  # intacta: sem backup, sem pergunta
             if not dentro_do_projeto(proj, i["destino"]):  # defesa: o diagnóstico já manda o de fora para sobra
                 i["estado"] = "sobra"
                 continue
@@ -341,6 +343,7 @@ def decidir_e_aplicar(a, proj, itens, parados, gravado, avisos, enfeita, ui_mod,
             decidir(proj, itens, a.aceitar, a.trocar)
         except KeyboardInterrupt:
             return cancelado_nas_perguntas(enfeita, ui_mod, resultado), feitos, parados, escritos
+        segurar_a_trava(itens)
     # a trava que a pessoa mantém segue a velha, que lê a conf: sem herança agora, e a lista vazia não entra
     mantida = a.aplicar and any(i["grupo"] == "safety-net" and i["estado"] == "editada" and i.get("decisao") != "trocar"
                                 for i in itens)
@@ -380,12 +383,16 @@ def relatar_estados(a, proj, itens, parados, feitos, enfeita, ui_mod):
                         nota = f"  (o --aplicar pergunta se {verbo}{grupo})"
                     else:
                         nota = f"  (mantida: fica desatualizada{grupo}; --trocar {n} troca)"
+                    if i.get("segura"):
+                        juntas = " ".join(f"--trocar {nome(proj, x['destino'])}" for x in itens
+                                          if x["grupo"] == i["grupo"] and (x.get("segura") or x["estado"] == "editada"))
+                        nota = f"  (não trocada: o grupo {i['grupo']} é de trava e troca inteiro; cite juntas: {juntas})"
                     if i.get("aposentada") and not dentro_do_projeto(proj, i["destino"]):
                         nota = "  (o kit aposentou este arquivo, mas o caminho passa por um link que sai do projeto: " \
                                "o kit não apaga fora dele)"
                     elif i.get("aposentada"):
                         nota += "  (o kit aposentou este arquivo, mas o conteúdo daqui não é o que ele entregou)"
-                elif estado == "aposentada":
+                elif estado == "aposentada" and i["grupo"] not in parados:
                     nota = "  (o kit aposentou este arquivo, que está como ele entregou; o --aplicar apaga)"
                 elif estado == "migrar":
                     nota = "  (as listas do projeto viram git.naoversionar, git.liberar e git.versionar_apesar " \
@@ -572,7 +579,8 @@ def main(argv=None, resultado=None):
     regravar_ambiente(proj, gravado, a.aplicar, avisos, ui_mod, saidas)  # o sobreposto ligado, só com --aplicar
     notas = conferir_ambiente(a, proj, gravado, avisos, ui_mod)
     resultado["esperam"] = [nome(proj, i["destino"]) for i in pendente  # paradas pela editada do mesmo grupo
-                            if i["estado"] in ("migrar", "defasada", "falta", "modo") and i["grupo"] in parados]
+                            if i["estado"] in ("migrar", "defasada", "falta", "modo", "aposentada")
+                            and i["grupo"] in parados]
     if not modelos_depois and sinais(proj, gravado)["opencode"]:
         notas += acertar_modelos_opencode(a, proj, gravado, avisos, ui_mod)
     gravar_kit_json(a, arq_versao, versao, gravado, antes, pendente, enfeita, ui_mod)
