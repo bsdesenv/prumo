@@ -46,7 +46,7 @@ O experimento 1 fica, por decisão do dono em 28/12/2026. O gatilho de 45% já d
 ### 1. Medidor: tirar os commits repetidos e mostrar o `fix` repetido na mesma tarefa
 
 - `Evidência:` `RETRABALHO 59.0% (206/349)` e `CUSTO POR ENTREGA US$ 4.28`; sem os repetidos, 55,6% (140/252) e US$ 5.92. De 22 a 28/12: 249 commits no git, 152 sem os repetidos.
-- `Mudança:` `pecas/claude/medir-consumo.py`, `historico()` (`:880-913`), que hoje conta todo commit de `git log --no-merges`: entre os commits com a mesma data de autor (`%aI`) e o mesmo assunto, contar só o de data de commit (`%cI`) mais antiga, nas entregas, no retrabalho e na janela. Na saída da qualidade, uma linha nova: quantos `fix` da janela são o segundo ou mais da mesma tarefa citada no assunto (hoje não existe). Teste em `pecas/claude/medir-consumo.test.py` e a linha do `RETRABALHO` na skill `consumo`.
+- `Mudança:` `pecas/claude/medir-consumo.py`, `historico()` (`:880-913`), que hoje conta todo commit de `git log --no-merges`: entre os commits com a mesma data de autor (`%aI`) e o mesmo assunto, contar só o de data de commit (`%cI`) mais antiga, nas entregas, no retrabalho e na janela. Na saída da qualidade, uma linha nova: quantos `fix` da janela são o segundo ou mais da mesma tarefa citada no assunto (hoje não existe). O assunto cita a tarefa como `T-NNN` ou `E<n>` junto do plano; esse reconhecimento é novo e não altera o `TAREFA` de `medir-consumo.py:153`, que o mapa e o grafo usam. Só com `T-NNN` sairiam 23 dos 111 `fix`, e não 47. Teste em `pecas/claude/medir-consumo.test.py` e a linha do `RETRABALHO` na skill `consumo`.
 - `Economia:` nenhuma direta; é instrumento. Sem ele, o próximo parecer decide reversão com número inflado.
 - `Risco:` juntar dois commits diferentes com assunto e segundo iguais, o que é raro. A série de 27/11 a 10/12 não muda (39,2% com e sem).
 - `Indicador:` o teste do medidor, com histórico que tem cópia e histórico que não tem.
@@ -80,4 +80,4 @@ Ainda não há, e a condição da skill já vale (correção chegada e mais de 1
 
 - 1 juiz · veredito: não fecha · 7 achados, todos aceitos e corrigidos acima (D4 no cache, custo por entrega, a comparação dos `fix` sem plano retirada, um só critério de cópia, o motivo do "manter" e o gatilho novo, o segundo `fix` como retrabalho, a prova e o alcance da remoção do aviso).
 - Não refeito aqui: a contagem de 417. As pausas da `etapa` foram recontadas pelas funções do medidor e dão a mesma ordem (32,2, 16,4 e -0,3 em 17 dias).
-- Sem juiz de fechamento sobre as correções.
+- Juiz de fechamento rodou em 28/12/2026: os 6 achados anteriores estão resolvidos. O veredito não fechou só por esta frase, aplicada depois.
