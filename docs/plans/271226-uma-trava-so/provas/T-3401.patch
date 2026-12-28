@@ -1,0 +1,245 @@
+diff --git a/instalador/borda/settings.py b/instalador/borda/settings.py
+index 7248443..f9b0929 100644
+--- a/instalador/borda/settings.py
++++ b/instalador/borda/settings.py
+@@ -25,6 +25,10 @@ ROTULOS = {"allow": ("o allow do kit", "allow do kit posto"), "ask": ("a pergunt
+ # As proteções do kit que cabem ao projeto: o deny das peças da trava, em .claude/ ou .opencode/.
+ PASTAS_DA_TRAVA = ("/.claude/", "/.opencode/")
+ 
++# A guarda tem por segredo também o nome que termina em .env (prod.env), que o .env* não alcança. A regra dele vai a quem
++# ainda tem a vizinha no deny: quem a tirou decidiu.
++VIZINHAS_DO_ENV = {"Read(**/*.env)": "Read(**/.env*)", "Edit(**/*.env)": "Edit(**/.env*)"}
++
+ 
+ def ler_settings(caminho):
+     """O settings.json como dict, ou None se falta, nao e JSON ou nao e objeto."""
+@@ -89,9 +93,11 @@ def allows_devidos(proj, itens, respostas):
+     for r in regras(kit, "ask"):
+         if not any(cobre(x, r, destinos, proj) for x in perguntas):
+             devidos.append((r, partes(r)[1], "ask"))
+-    # O deny das peças da trava: o do projeto que já alcança a regra vale, e as outras do deny são do projeto.
++    # O deny das peças da trava e o do *.env: o do projeto que já alcança a regra vale, e as outras do deny são do projeto.
++    deny_proj = regras(cfg, "deny")
+     for r in regras(kit, "deny"):
+-        if any(p in r for p in PASTAS_DA_TRAVA) and not any(cobre(x, r, destinos, proj) for x in regras(cfg, "deny")):
++        if (any(p in r for p in PASTAS_DA_TRAVA) or VIZINHAS_DO_ENV.get(r) in deny_proj) \
++                and not any(cobre(x, r, destinos, proj) for x in deny_proj):
+             devidos.append((r, partes(r)[1], "deny"))
+     for r in regras(kit, "allow"):
+         if aparte and r.startswith(ALLOW_AMBIENTE) and not any(cobre(x, r, destinos, proj) for x in locais):
+diff --git a/instalador/remocao.py b/instalador/remocao.py
+index dd139bf..82dfd86 100644
+--- a/instalador/remocao.py
++++ b/instalador/remocao.py
+@@ -12,6 +12,7 @@ O que é do kit:
+   dessas versões só pelos modelos que o instalar grava (o que o kit.json registra, mais o padrão que
+   ele aplica; o modelo da versão se preenche antes de comparar): a gravação é do instalar, não do
+   projeto (o mesmo critério das adaptadas);
++- o que o kit já entregou e aposentou (as aposentadas do manifesto), se está como ele o entregou;
+ - o spec/_fontes/kit.json, que é do kit inteiro.
+ 
+ O que NÃO é do kit (vira pendência, nunca apaga):
+@@ -50,6 +51,7 @@ from instalador.respostas import HOOKS_PATH, PADRAO_MODELO, kit_json_path, ler_k
+ from instalador.respostas import git as _git
+ from instalador.ambiente import sobreposto as sob
+ from instalador.ambiente.contrato import ContratoAmbiente as C
++from instalador.nucleo.aposentadas import declaradas, estado_de
+ 
+ 
+ SETTINGS = ".claude/settings.json"
+@@ -75,6 +77,14 @@ def _json_dict(texto):
+         return False
+ 
+ 
++def _sem_ordem(cfg):
++    """O settings.json com as listas de permissão em ordem fixa: o atualizar soma a regra no fim, e a ordem não muda nada."""
++    perm = cfg.get("permissions")
++    if not isinstance(perm, dict):
++        return cfg
++    return dict(cfg, permissions={k: sorted(v, key=str) if isinstance(v, list) else v for k, v in perm.items()})
++
++
+ def _bytecode(caminho):
+     """É um __pycache__ só de .pyc (arquivo de verdade): o que o Python grava ao rodar o hook, e o kit regera."""
+     if os.path.basename(caminho) != "__pycache__" or os.path.islink(caminho) or not os.path.isdir(caminho):
+@@ -262,6 +272,21 @@ def planejar(ctx, opcoes):
+         else:
+             add("editado", destino, "preenchida pelo projeto; apague à mão")
+ 
++    # --- o que o kit já entregou e aposentou: quem remove sem ter atualizado ainda tem ---
++    for destino, entregues in declaradas(man).items():
++        universo.add(destino)
++        caminho = os.path.join(proj, destino)
++        if not os.path.lexists(caminho):
++            continue
++        try:
++            b = atualizar.blob(caminho)
++        except OSError:
++            b = None  # sem blob não é arquivo comum: fica, como a apagavel trata
++        if estado_de(b, entregues) == "aposentada":
++            acoes.append({"tipo": "apaga", "destino": destino})
++        else:
++            add("editado", destino, "editado por você; apague à mão")
++
+     # --- o que fica por causa de outra coisa que fica, e o settings.json que não se apaga ---
+     def apagando():
+         return {a["destino"] for a in acoes if a["tipo"] == "apaga"}
+@@ -297,9 +322,9 @@ def planejar(ctx, opcoes):
+                 versoes = [f.read()] + versoes_da_instancia(inst)
+         except (OSError, ValueError):
+             return False
+-        resto = acoes_mod.settings_sem_kit(cfg, ausentes)
++        resto = _sem_ordem(acoes_mod.settings_sem_kit(cfg, ausentes))
+         for t in versoes:
+-            if _json_dict(t) and acoes_mod.settings_sem_kit(json.loads(t), ausentes) == resto:
++            if _json_dict(t) and _sem_ordem(acoes_mod.settings_sem_kit(json.loads(t), ausentes)) == resto:
+                 return True
+         return False
+     caminho_s = os.path.join(proj, SETTINGS)
+diff --git a/pecas/claude/settings.json b/pecas/claude/settings.json
+index 434f5b0..3eaa258 100644
+--- a/pecas/claude/settings.json
++++ b/pecas/claude/settings.json
+@@ -29,6 +29,8 @@
+       "Edit(.env)",
+       "Read(**/.env*)",
+       "Edit(**/.env*)",
++      "Read(**/*.env)",
++      "Edit(**/*.env)",
+       "Read(**/storage/**)",
+       "Edit(**/storage/**)",
+       "Read(**/bootstrap/cache/**)",
+diff --git a/tests/deny-da-peca.test.py b/tests/deny-da-peca.test.py
+index 1b6f4c3..0e3f5b8 100644
+--- a/tests/deny-da-peca.test.py
++++ b/tests/deny-da-peca.test.py
+@@ -5,6 +5,7 @@ O Claude Code confere a escrita pelas regras Edit(...), que valem para toda ferr
+ a Write(caminho) com um aviso por regra ao abrir. O settings.json é do dev, que o atualizar não troca: o
+ aviso sai pela chave lacunas_aposentadas do maquina.json.
+ """
++import fnmatch
+ import json
+ import os
+ import sys
+@@ -14,6 +15,7 @@ AQUI = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+ sys.path.insert(0, AQUI)
+ 
+ from instalador import pendencias  # noqa: E402
++from instalador.nucleo.allows import partes  # noqa: E402
+ 
+ FALHAS = []
+ 
+@@ -37,6 +39,12 @@ def avisos(manifesto, texto):
+         return pendencias.lacunas_aposentadas(manifesto, proj)
+ 
+ 
++def casa(regra, ferramenta, caminho):
++    """A regra Ferramenta(padrão) do deny alcança o caminho, pelo fnmatch das globs."""
++    f, arg = partes(regra)
++    return f == ferramenta and arg is not None and fnmatch.fnmatchcase(caminho, arg)
++
++
+ PECA = ler("pecas/claude/settings.json")
+ DENY = json.loads(PECA)["permissions"]["deny"]
+ MANIFESTO = json.loads(ler("maquina.json"))
+@@ -45,6 +53,12 @@ conferir("o deny da peça não tem regra Write(...)", not [r for r in DENY if r.
+ conferir("o deny da peça protege a escrita pelas regras Edit(...)",
+          {"Edit(.env)", "Edit(**/.git/**)", "Edit(**/.idea/**)"} <= set(DENY))
+ 
++# Um nome de segredo da guarda, com o * trocado por uma letra, tem de cair em uma leitura e em uma edição do deny.
++SEGREDOS = json.loads(ler("pecas/claude/hooks/guarda/dados/segredos.json"))["nomes"]
++conferir("cada nome de segredo da guarda tem a leitura e a edição no deny do kit",
++         all(any(casa(r, "Read", f"pasta/{n.replace('*', 'a')}") for r in DENY)
++             and any(casa(r, "Edit", f"pasta/{n.replace('*', 'a')}") for r in DENY) for n in SEGREDOS))
++
+ conferir("o settings.json novo não ganha aviso", avisos(MANIFESTO, PECA) == [])
+ velho = json.dumps({"permissions": {"deny": ["Edit(**/.idea/**)", "Write(**/.idea/**)"]}}, indent=2)
+ r = avisos(MANIFESTO, velho)
+diff --git a/tests/remocao.test.py b/tests/remocao.test.py
+index 2b38912..4da841a 100644
+--- a/tests/remocao.test.py
++++ b/tests/remocao.test.py
+@@ -486,6 +486,57 @@ def main():
+         conferir("settings igual ao modelo do kit: sai inteiro, sem reescrever",
+                  ".claude/settings.json" in apaga3 and not any(a["tipo"] == "reescreve" for a in acoes3))
+ 
++        # --- o que o kit entregou e aposentou: o remover o reconhece, e a regra que sai do settings.json é só a da peça ---
++        def blob_de_texto(texto):
++            dados = texto.encode("utf-8")
++            return hashlib.sha1(b"blob %d\0" % len(dados) + dados).hexdigest()
++
++        # o kit com as regras do *.env no meio do deny; o projeto as tem no fim, como o atualizar as soma
++        kit_env = os.path.join(base, "kit-env")
++        shutil.copytree(kit, kit_env)
++        deny_kit = ["Read(**/vendor/**)", "Read(**/*.env)", "Edit(**/*.env)", "Read(**/node_modules/**)",
++                    *SETTINGS_DO_KIT["permissions"]["deny"][1:]]
++        com_env = json.loads(json.dumps(SETTINGS_DO_KIT))
++        com_env["permissions"]["deny"] = deny_kit
++        escrever(os.path.join(kit_env, "settings-kit.json"), json.dumps(com_env, indent=2) + "\n")
++        fim = json.loads(json.dumps(com_env))
++        fim["permissions"]["deny"] = [r for r in deny_kit if "*.env" not in r] + ["Read(**/*.env)", "Edit(**/*.env)"]
++        p_fim = proj_de("deny-somado-no-fim", {".claude/settings.json": json.dumps(fim, indent=2) + "\n"})
++        acoes_fim, _, _ = remocao.planejar(dict(ctx_de(kit_env, p_fim, mem), git=None), {})
++        conferir("a regra do deny que o atualizar somou no fim não faz do settings.json um arquivo da pessoa",
++                 any(a["tipo"] == "apaga" and a["destino"] == ".claude/settings.json" for a in acoes_fim)
++                 and not any(a["tipo"] == "reescreve" for a in acoes_fim))
++
++        # o que o kit entregou sai; o que a pessoa editou fica, como pendência
++        man_ap = dict(MANIFESTO, aposentadas=[
++            {"destino": "velha/igual.txt", "entregues": [blob_de_texto("versao que o kit entregou\n")],
++             "motivo": "saiu do kit"},
++            {"destino": "velha/mudada.txt", "entregues": [blob_de_texto("versao antiga do kit\n")],
++             "motivo": "saiu do kit"}])
++        p_ap = proj_de("aposentadas", {"velha/igual.txt": "versao que o kit entregou\n",
++                                       "velha/mudada.txt": "versao que a pessoa editou\n"})
++        acoes_ap, pend_ap, _ = remocao.planejar(dict(ctx_de(kit, p_ap, mem), git=None, manifesto=man_ap), {})
++        apaga_ap = {a["destino"] for a in acoes_ap if a["tipo"] == "apaga"}
++        conferir("a aposentada como o kit entregou sai, e a editada fica como pendência",
++                 "velha/igual.txt" in apaga_ap and "velha/mudada.txt" not in apaga_ap
++                 and any(p["onde"] == "velha/mudada.txt" and "apague à mão" in p["texto"] for p in pend_ap))
++
++        # a permissão da peça aposentada sai do settings.json, e o que é da pessoa fica
++        velha = "velha\n"
++        p_perm = proj_de("permissao-da-aposentada", {
++            ".claude/hooks/velha.test.sh": velha,
++            ".claude/settings.json": json.dumps({"effortLevel": "high", "permissions": {
++                "deny": ["Read(**/vendor/**)", "Agent(meu)"],
++                "allow": ["Bash(git status:*)", "Bash(bash .claude/hooks/velha.test.sh)"]}}, indent=2) + "\n"})
++        man_perm = dict(MANIFESTO, aposentadas=[{"destino": ".claude/hooks/velha.test.sh",
++                                                 "entregues": [blob_de_texto(velha)], "motivo": "saiu do kit"}])
++        acoes_perm, _, _ = remocao.planejar(dict(ctx_de(kit, p_perm, mem), git=None, manifesto=man_perm), {})
++        res_perm = acoes.executar(acoes_perm, p_perm)
++        novo_perm = json.load(open(os.path.join(p_perm, ".claude/settings.json"), encoding="utf-8"))
++        conferir("a permissão da peça aposentada sai do settings.json",
++                 res_perm["falhou"] == [] and novo_perm == {"effortLevel": "high", "permissions": {
++                     "deny": ["Read(**/vendor/**)", "Agent(meu)"], "allow": ["Bash(git status:*)"]}})
++
+         # o plugin core editado segura o que ele usa
+         p4 = proj_de("plugin-editado", {
+             ".opencode/plugins/safety-net.js": "plugin editado por mim\n",
+diff --git a/tests/settings.test.py b/tests/settings.test.py
+index 2a6da24..bdbcee0 100644
+--- a/tests/settings.test.py
++++ b/tests/settings.test.py
+@@ -135,5 +135,21 @@ with tempfile.TemporaryDirectory() as _tp:
+     escrever(_cfg, json.dumps({"permissions": {"deny": ["Edit(**/.claude/**)"]}}))
+     conferir("o deny que o projeto já cobre não se repõe", _do_deny() == ["Edit(**/.opencode/plugins/safety-net.js)"])
+ 
++# --- o deny do *.env: a linha chega a quem manteve a do .env, e só a ele ---
++with tempfile.TemporaryDirectory() as _tp:
++    _proj = os.path.join(_tp, "p")
++    _cfg = os.path.join(_proj, ".claude", "settings.json")
++    _do_env = lambda: sorted(r for r, _, lista in _settings.allows_devidos(_proj, [], {})
++                             if lista == "deny" and r in ("Read(**/*.env)", "Edit(**/*.env)"))
++    escrever(_cfg, json.dumps({"permissions": {"deny": ["Read(**/.env*)", "Edit(**/.env*)"]}}))
++    _com_as_duas = _do_env()
++    escrever(_cfg, json.dumps({"permissions": {"deny": ["Read(**/vendor/**)"]}}))
++    _sem_nenhuma = _do_env()
++    escrever(_cfg, json.dumps({"permissions": {"deny": ["Read(**/.env*)", "Edit(**/.env*)", "Edit(**/*.env)"]}}))
++    _ja_tem_edit = _do_env()
++    conferir("o deny do *.env chega a quem manteve o do .env, e só a ele",
++             _com_as_duas == ["Edit(**/*.env)", "Read(**/*.env)"] and _sem_nenhuma == []
++             and _ja_tem_edit == ["Read(**/*.env)"])
++
+ print(f"settings: {len(falhas)} falha(s)")
+ sys.exit(1 if falhas else 0)
