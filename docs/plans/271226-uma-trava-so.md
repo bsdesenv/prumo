@@ -242,7 +242,7 @@ limite: 2
 devs: 1
 justificativa: o gargalo é a guarda, que as outras tarefas usam; corre ao lado só o deny, que é do settings.json e do instalador
 
-### T-3400 — A gravação por grupo no arquivo de segredo barra [pendente]
+### T-3400 — A gravação por grupo no arquivo de segredo barra [concluida]
 - refs: AC-3400
 - depende: -
 - escreve: pecas/claude/hooks/guarda/leitor/estrutura.py, tests/guarda-leitor.test.py, tests/guarda-usos.test.py, tests/guarda/casos/novos.txt

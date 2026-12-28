@@ -185,3 +185,13 @@ L node --env-file=.env -e 'console.log(process.env)'
 L dotenv -f .env list
 L dotenv -- tail -f .env
 L vercel env pull
+# a redireção de um grupo, ou sem comando nenhum, grava do mesmo jeito que a de um comando
+B { echo A=1; echo B=2; } > .env
+B (echo A=1; echo B=2) > .env
+B { echo A=1; } >> .env
+B > .env
+B for i in 1 2; do echo V$i=1; done > .env
+B if true; then echo A=1; fi > .env
+P { echo A=1; echo B=2; } > .env.example
+P (npm test; echo fim) > /tmp/saida.txt 2>&1
+P > build.log

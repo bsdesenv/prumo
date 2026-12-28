@@ -110,6 +110,7 @@ conferir("< é o que lê", de("cat < .env", "cat").le == [".env"])
 conferir("< expandido", de("x=.en; cat < ${x}v", "cat").le == [".env"])
 conferir("> é o que escreve", de("echo oi > .env", "echo").escreve == [".env"])
 conferir(">> é o que escreve", de("echo oi >> .env", "echo").escreve == [".env"])
+conferir("a redireção de um grupo é o que ele escreve", [u.escreve for u in usos("{ a; b; } > .env")] == [[], [], [".env"]])
 conferir("> expandido e de aspas juntadas", de('x=.en; echo oi > ${x}v', "echo").escreve == [".env"]
          and de('echo oi > .en""v', "echo").escreve == [".env"])
 conferir("sem redireção, nada lê nem escreve", de("cat a", "cat").le == [] and de("cat a", "cat").escreve == [])

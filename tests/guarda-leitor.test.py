@@ -104,6 +104,11 @@ leu = [c for tipo, c in eventos("cmd <in >out 2>&1 >>log") if c][0]
 conferir("redireção: entrada e saídas ficam à parte", (leu.palavras, leu.entradas, leu.saidas) ==
          (["cmd"], ["in"], [(">", "out"), (">>", "log")]))
 
+conferir("redireção de um grupo: sai como um comando sem palavras, depois dos de dentro",
+         [[(c.palavras, c.saidas) for _, c in eventos(t) if c] for t in ("{ a; b; } > f", "(a; b) > f", "if a; then b; fi > f")] ==
+         [[(["a"], []), (["b"], []), ([], [(">", "f")])]] * 3)
+conferir("redireção sem comando nenhum também sai", [(c.palavras, c.saidas) for _, c in eventos("> f") if c] == [([], [(">", "f")])])
+
 # ---- estrutura: $(...), crase e <(...)
 conferir("$(...) roda por dentro e deixa a marca na palavra", comandos("echo $(cat .env)") == [["cat", ".env"], ["echo", "$(cat)"]])
 conferir("crase é $(...)", comandos("echo `cat .env`") == [["cat", ".env"], ["echo", "$(cat)"]])

@@ -205,7 +205,7 @@ class Leitor(Lexico):
                 cmd.dentro.append(dentro)
                 inicio = False
         cmd.ha_cano = self.no_cano()
-        if cmd.palavras or cmd.entradas or cmd.textos or cmd.atribuicoes:
+        if cmd.palavras or cmd.entradas or cmd.saidas or cmd.textos or cmd.atribuicoes:
             self.eventos.append(("cmd", cmd))
         return cmd
 
