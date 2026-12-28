@@ -1345,7 +1345,7 @@ O que só se fecha imitando o funcionamento de um programa fica escrito aqui, e 
 
 **Na trava de escrita dos subagentes** (`trava-escrita`).
 
-- Passam a edição por um script que o subagente gravou em `/tmp` e depois rodou; a que vai num texto entregue a outro programa (`find . -exec sh -c 'echo x > f' \;`); e a que vem depois de um `cd` dentro de um cano (`cd /tmp | cat; echo x > a`).
+- Passam a edição por um script que o subagente gravou em `/tmp` e depois rodou; a que vai num texto entregue a outro programa (`find . -exec sh -c 'echo x > f' \;`); e a que vem depois de um `cd` dentro de um cano (`cd /tmp | cat; echo x > a`). Passa também a escrita por caminho relativo depois de um `cd` para pasta que só o shell sabe (`T=$(cat caminho); cd $T`), ainda que essa pasta seja o próprio projeto.
 - Barra à toa o `docker exec db sh -c 'echo x > f'` num contêiner que não monta o projeto.
 
 **Depois de atualizar.** Uma permissão para um programa que o kit já não instala pode sobrar no `settings.json`. Ela não faz nada, e o `remover` a tira.

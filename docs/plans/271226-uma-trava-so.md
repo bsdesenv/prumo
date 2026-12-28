@@ -33,7 +33,7 @@ Medido em 27/12/2026 com a 1.10.0 e com o protótipo. Os comandos entram como te
 - **Cada regra da antiga virou comando**, para achar o que não tinha caso em teste nenhum: 308 comandos, saídos das 50 expressões dela. A nova só solta o que a D6 libera e uma palavra inventada antes do `sh`. Foi assim que o `sudo rm`, que tinha ficado de fora, voltou.
 - **As travas dos subagentes** leram os mesmos 12.000 comandos, como se cada um viesse de um deles. A `trava-escrita` vê 34 gravações que perdia, com o caminho do arquivo numa variável, e deixa de barrar 8 que gravavam numa pasta temporária. A `trava-frente` dá o mesmo veredito em todos.
 
-O protótipo é uma série de cinco remendos, um por tarefa, aplicados na ordem do plano numa cópia limpa, com a suíte inteira rodada em cada estado. Da T-3404, o remendo traz só o código da trava: os passos que tiram o teste e a tabela do kit ficam para a execução. Os remendos estão em [provas](271226-uma-trava-so/provas), com os dois scripts que repetem as medidas.
+O protótipo é uma série de cinco remendos, um por tarefa, aplicados na ordem do plano numa cópia limpa, com a suíte inteira rodada em cada estado. Da T-3404, o remendo traz só o código da trava: os passos que tiram o teste e a tabela do kit ficam para a execução. Os remendos, com os dois scripts que repetem as medidas, saíram no fecho e estão no histórico do git (`git show 5208060:docs/plans/271226-uma-trava-so/provas/dia_a_dia.py`).
 
 ## Alternativas medidas e deixadas
 
@@ -351,3 +351,21 @@ Ao dono: nada.
 ## Comunicados
 
 ## Execução
+
+Fecho em 28/12/2026, no 5208060. A suíte inteira entra nesta lista; o CI fica de fora.
+
+- **Porta do `npx`**, da 1.10.0 publicada para o pacote montado (versão 1.11.0 só no clone de prova), no Claude Code e no OpenCode. Com a tabela intocada, o teste e a tabela saem, o `deny` ganha o `*.env` e o diagnóstico seguinte sai 0. Com a tabela editada, ela fica e aparece como `sobra`, e a versão segue em 1.10.0 até a escolha; com `--aceitar`, sai com cópia em `~/backups-ia`. A instalação nova não leva nenhum dos dois.
+- **Assistentes de verdade**, com modelo falso: Claude Code 2.1.358 (extensão) e 2.1.355 (terminal) e OpenCode 1.19.5. O `ls` passa, o `git push --force` barra pela trava, e o `Read` do `.env` é barrado. No Claude Code quem barra o `Read` é o `deny` (o gancho da trava só pega o `Bash`, como na 1.10.0); no OpenCode, a trava.
+- **12.000 comandos**, de uma lista parada de 30.559 (as conversas crescem enquanto se mede): a 1.10.0 barra 793, e a nova 506. Só a antiga barra 307, e só a nova, 20.
+- **Os 20 só da nova:** 10 commits em cópia do kit sem os ganchos ou com configuração na linha; 3 leituras de `.github/`; 4 buscas recursivas sobre o registro da trava, a maior parte em texto entregue a um script de sonda (limite declarado); 2 leituras desse registro por variável; e 1 registro numa pasta de `$(mktemp)`, que parece barrar à toa.
+- **Os 307 só da antiga:** 29 têm verbo que apaga ou nome de segredo fora de aspas simples de texto. Pelos trechos são `rm` sem `-f` ou pelo nome, limpeza de pasta do próprio `mktemp` e citações. Nenhum caso de perda foi achado; os 82 que citam apagar foram conferidos um a um (item abaixo). A sonda das formas em Python com variável foi barrada pela trava e não se fez; a regra `codigo-apaga-python` não olha o argumento.
+- **Regra por regra** (50 expressões, 308 comandos): a nova solta 8, todos `git clean -d`, `git branch -d` (D6) ou `curl | x sh`.
+- **Gravação por grupo**, 6 jeitos: a 1.10.0 barra nenhum, a nova os 6.
+- **Travas dos subagentes**, nos 12.000: a `trava-escrita` barra 38 que passavam (contados, não olhados um a um) e solta 7 (olhados um a um, abaixo); a `trava-frente` dá o mesmo veredito.
+- **Testar a trava**, em pares: 952 casos em 156 e 171 s; os quatro testes novos em 4,9 e 4,5 s.
+- **Tempo de uma chamada** (20 pares, carga de 22 a 24, com a suíte ao lado): `ls` 571 e 197 ms, `git status` 969 e 186, `git commit` 487 e 96, `Edit` 223 e 147, `Read` 140 e 131.
+- **Linhas das travas:** 5.504 e 4.306, na conta do plano. O número de leitores não se recontou.
+- **Suíte inteira** no 5208060, em worktree limpa: 177 harnesses verdes em 501s. O CI fica para a sessão registrar.
+- **Os 82 que a antiga barra e citam apagar:** conferidos um a um, 79; nenhum apaga algo que não seja temporário do próprio comando. Os outros 3 rodavam scripts que já não existem no disco.
+- **Os 7 que a `trava-escrita` solta:** olhados um a um, sem perda. Em 2 não há escrita fora do temporário; em 5 a antiga barrava à toa, porque não via um `cd` escrito depois de `);`. O limite do `cd` para pasta desconhecida foi à documentação.
+- **A barrada à toa que sobrou:** um `.log` em pasta de `$(mktemp)`.
