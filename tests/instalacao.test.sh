@@ -134,7 +134,7 @@ conferir "a instalação não leva o teste nem a tabela da trava" \
 # No projeto, a prova de que a trava está de pé é o --explicar: passa o comando comum e barra o que apaga.
 conferir "a trava instalada responde ao --explicar" "passa|barra" \
   "$(cd "$A" && for c in 'git status' 'git reset --hard'; do python3 .claude/hooks/guarda/guarda.py --explicar "$c" |
-    sed -n '1s/:.*//p;1{/^passa$/p}'; done | paste -sd'|' -)"
+    sed -n '1s/:.*//p;1{/^passa$/p;}'; done | paste -sd'|' -)"
 # A pasta guarda/ instalada é a do kit, arquivo a arquivo (o __pycache__ fica de fora): um arquivo que a instalação
 # deixe de levar, ou troque, reprova aqui.
 diff -r -x __pycache__ "$P/prumo/pecas/claude/hooks/guarda" "$A/.claude/hooks/guarda" > "$T/guarda.diff" 2>&1
