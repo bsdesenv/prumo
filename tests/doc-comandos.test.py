@@ -7,7 +7,7 @@ aparecer em texto versionado do kit: fora de docs/plans (histórico) e dos dois 
 provar a ausência (este e o do catálogo).
 
 Prova também que a documentação da lista de guarda diz o que o código tem: os campos de uma regra (regras.py) e os modos do
-guarda.py na seção 10.1B, nenhum a mais nem a menos, o exemplo dela aceito pelas conferências do --somar, e nenhum texto
+guarda.py na seção 10.1, nenhum a mais nem a menos, o exemplo dela aceito pelas conferências do --somar, e nenhum texto
 mandando criar a conf antiga. Uso: python3 tests/doc-comandos.test.py [RAIZ]; sem RAIZ, testa o kit em que o
 teste está.
 """
@@ -112,10 +112,10 @@ conferir(f"`{ANTIGO}` não aparece em texto do kit: {', '.join(citam_antigo) or 
 # modelos de dados/segredos.json (que a própria guarda lê) e os limites. Se a seção sumir, o teste reprova.
 GUARDA_SEGREDOS = os.path.join(RAIZ, "pecas", "claude", "hooks", "guarda", "dados", "segredos.json")
 DOC = lidos.get("docs/DOCUMENTACAO.md", "")
-inicio = DOC.find("### 10.1B.")
-fim = DOC.find("### 10.2.", inicio) if inicio >= 0 else -1
+inicio = DOC.find("\n### 10.1. A trava de comandos\n")
+fim = DOC.find("\n### 10.1C.", inicio) if inicio >= 0 else -1
 secao = DOC[inicio:fim] if inicio >= 0 and fim > inicio else ""
-conferir("docs/DOCUMENTACAO.md tem a seção 10.1B (a guarda de segredo)", bool(secao))
+conferir("docs/DOCUMENTACAO.md tem a seção 10.1 (a trava de comandos)", bool(secao))
 conferir("a seção da guarda cita `--explicar`", "--explicar" in secao)
 conferir("a seção da guarda cita `--casos`", "--casos" in secao)
 conferir("a seção da guarda cita os limites", "Os limites" in secao)
@@ -147,22 +147,22 @@ def primeira_coluna(cabecalho):
     return nomes
 
 
-# A lista de guarda: a tabela de campos e a de modos da 10.1B são o que o código tem, nem mais nem menos.
+# A lista de guarda: a tabela de campos e a de modos da 10.1 são o que o código tem, nem mais nem menos.
 for cabecalho, do_codigo in (("Campo", set(regras.CHAVES)), ("Modo", set(guarda.DA_LISTA))):
     da_doc = primeira_coluna(cabecalho)
-    conferir(f"10.1B, tabela `{cabecalho}`: não falta {sorted(do_codigo - da_doc)} nem sobra {sorted(da_doc - do_codigo)}",
+    conferir(f"10.1, tabela `{cabecalho}`: não falta {sorted(do_codigo - da_doc)} nem sobra {sorted(da_doc - do_codigo)}",
              da_doc == do_codigo)
 
 # O exemplo da seção passa pelas mesmas conferências do --somar: o campo que não existe e o exemplo errado reprovam.
 try:
     exemplo = json.loads(re.search(r"^```json\n(.*?)^```", secao, re.M | re.S).group(1))
-    do_exemplo = [dict(regras.validar(r, "10.1B"), lista="projeto") for r in exemplo["regras"]]
+    do_exemplo = [dict(regras.validar(r, "10.1"), lista="projeto") for r in exemplo["regras"]]
     erros = lista._erros_das_regras(do_exemplo, destrutivo.carregar(), dados.carregar()[0])
     erros += [f"o assunto {a} não existe" for a in exemplo["assuntos"] if a not in lista.ASSUNTOS]
     erros += [] if do_exemplo else ["sem regra"]
 except (AttributeError, ValueError, KeyError, regras.ErroRegra) as e:
     erros = [str(e)]
-conferir(f"o exemplo de regra da 10.1B vale no --somar: {erros}", not erros)
+conferir(f"o exemplo de regra da 10.1 vale no --somar: {erros}", not erros)
 
 # Em todo texto de quem instala: o modo citado existe, e ninguém manda criar a conf que saiu.
 GUIA = "pecas/spec/templates/ambiente-ia.md"

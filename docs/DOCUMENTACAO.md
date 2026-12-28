@@ -1072,7 +1072,7 @@ Trava que falha barra: o `safety-net`, a `trava-pleno` e a `trava-escrita` sem `
 | | `aviso-kit` | aviso ao usuário | Versão nova do kit (seção 16) |
 | | `aviso-travas` | aviso ao usuário | Trava de commit desligada, problema na lista de guarda, ou OpenCode fora da linha 1.x |
 | Ao receber o pedido | `aviso-contexto` | aviso ao modelo | Contexto acima de 150k: delegar a leitura (seção 13) |
-| Antes de um comando de terminal | `safety-net` | **trava** | Barra comando destrutivo, leitura de arquivo intocável e mudança nas peças da trava (10.1 e 10.1B) |
+| Antes de um comando de terminal | `safety-net` | **trava** | Barra comando destrutivo, leitura de arquivo intocável e mudança nas peças da trava (10.1) |
 | Antes de chamar um subagente | `trava-pleno` | **trava** | Desvia o `pleno` sem decisão e barra a chamada que sobe (seção 9) |
 | Antes de um comando `Bash`, dentro de subagente | `trava-escrita` | **trava** | Barra a escrita de conteúdo em arquivo do projeto pelo `Bash` (`sed -i`, `perl -i`, redireção ou `tee` de `cat`, `echo`, `printf` ou heredoc, e o `python3 - <<` ou `python3 -c` que grava texto do agente, com `open(..., 'w')` ou `write_text`, num caminho do projeto dado por literais no código, e o interpretador com código na linha, `node -e`, `perl -e`, `ruby -e` e `--eval=`, que abre arquivo do projeto para escrita, com a saída dele redirecionada para o projeto, e o `bash -c`, `sh -c` e `eval`, lidos de novo por dentro) e manda usar `Edit` ou `Write`, que conferem o trecho exato e deixam o registro de quem escreveu. Fora do projeto (scratchpad, `/tmp`), a saída de programa gravada em arquivo, o `cp`, o `mv` e o python de destino calculado (`mkdtemp`, argumento), de conteúdo que é saída de programa, ou só de leitura passam. Comando que o parser não lê também passa |
 | Antes de chamar um subagente, e depois dele | `aviso-fable` | aviso ao modelo | Fable indisponível: troca o fable pelo opus na chamada e diz como fixar o opus (10.3) |
@@ -1109,81 +1109,73 @@ Com a instalação pela metade (há `spec/_fontes/kit.json` e ainda falta `spec/
 
 Teste: `node .opencode/plugins/aviso-cache.test.mjs`.
 
-### 10.1. `safety-net`: comando perigoso
+### 10.1. A trava de comandos
 
-| Onde | `.claude/hooks/safety-net.sh` e `.opencode/plugins/safety-net.js` |
+| Onde | `.claude/hooks/safety-net.sh` e a pasta `.claude/hooks/guarda/` (no kit, `pecas/claude/hooks/`); no OpenCode, também `.opencode/plugins/safety-net.js` |
 |---|---|
-| Quando roda | Antes de **todo** comando de terminal que o agente tenta executar, e de toda leitura pelas ferramentas nativas do OpenCode |
-| O que faz | Lê o comando e bloqueia o que for destrutivo antes de ele chegar ao shell. E bloqueia leitura de arquivo intocável: confere o caminho contra os `Read(...)` do `permissions.deny`. Ler, escrever ou mandar para fora um arquivo de segredo (`.env`) passa pela guarda, na seção 10.1B, que também lê a lista de guarda do projeto |
-| Como se testa | `python3 .claude/hooks/guarda/guarda.py --explicar "<comando>"` diz se o comando barra ou passa, sem rodá-lo. No OpenCode, `node .opencode/plugins/safety-net.test.mjs` prova a ponte do plugin, e pede `git` instalado e a raiz gravável |
+| O que faz | Barra, com o motivo, o comando que toca um arquivo de segredo, apaga ou reverte sem volta, muda a própria trava ou lê um arquivo intocável |
+| Como se testa | `python3 .claude/hooks/guarda/guarda.py --explicar "<comando>"` diz se o comando barra ou passa, sem rodá-lo. No OpenCode, `node .opencode/plugins/safety-net.test.mjs` prova a ponte do plugin, e pede `git` instalado e a raiz gravável. No kit, os testes são `tests/guarda-*.test.py` |
 
-Ele existe em dois runtimes porque a mesma proteção precisa valer nos dois. As regras são as
-mesmas; o que muda é a ponte com cada programa.
+**Quem chama.** No Claude Code, o gancho do terminal chama o `safety-net.sh` antes de todo comando `Bash`. As ferramentas de arquivo dele obedecem ao `deny` sozinhas. No OpenCode, o plugin chama o mesmo script antes do `bash` e também antes de `read`, `grep`, `glob`, `list`, `edit`, `write` e `apply_patch`.
 
-A lista de arquivo intocável (`.env`, `vendor/`, lock file) mora no `permissions.deny` do
-`.claude/settings.json`, e a ferramenta nativa do Claude Code obedece a ela sozinha. O Bash não:
-`cat .env` passava, muitas vezes sem nem pedir permissão. O `safety-net` lê a mesma lista a cada
-chamada e barra quatro coisas, no Bash e no OpenCode:
+O `safety-net.sh` só entrega a chamada à guarda (`guarda.py`) e garante que a resposta seja passar ou barrar. A guarda é um programa Python que usa só a biblioteca padrão. Ela lê o comando como o shell o lê (separa os comandos encadeados, os redirecionamentos e as substituições) e não o roda.
 
-- o arquivo que um comando abre (`cat .env`);
-- a busca recursiva que passa por um (`grep -rn x backend/` lê o `.env` sem citá-lo). A
-  mensagem traz o `--exclude` que resolve;
-- a listagem recursiva de uma pasta da lista (`ls -R node_modules`);
-- o `git grep` cujo pathspec alcança arquivo rastreado da lista (`git grep x` na raiz lê o lock
-  file versionado). Ele não tem operando de caminho, só pathspec, e por isso precisa de regra
-  própria: a trava confere os arquivos que ele varreria, a partir do diretório em que roda
-  (`cd x &&` e `git -C x`). A mensagem nomeia até cinco deles e traz a exclusão pronta,
-  `-- ':!caminho'`, ou somada ao pathspec que já existe. Cuidado com lock file em subpasta:
-  `':!package-lock.json'` sozinho não fecha o subdiretório, e o que fecha é
-  `':!*package-lock.json'`. `git log -S`, `git show` e `git diff` ficam fora dessa conferência.
+#### Os seis juízes
 
-Ele barra acidente, não intenção: o que lê o arquivo por um caminho que a lista e a guarda não enxergam passa. Os limites estão na seção 10.1B.
+Um comando de terminal passa por eles nesta ordem, e o primeiro que barra encerra:
 
-**O que a trava promete.** Ela é proteção contra acidente, não segurança: barra os comandos destrutivos conhecidos, na forma comum, para o agente e para quem digita sem olhar. Não promete barrar quem quer contornar a regra de propósito. Segurança de verdade é outra camada: sandbox, um usuário de banco sem permissão de apagar e branch protegida no repositório remoto.
+| Ordem | Juiz | O que barra | O que lê |
+|---|---|---|---|
+| 1 | Segredo (`segredo.py`) | Abrir, gravar ou enviar um arquivo de segredo | O comando, o disco, `dados/segredos.json` e `dados/programas.json` |
+| 2 | Listas (`lista.py`) | O que uma regra descreve: apagar ou reverter sem volta | As regras do kit (`dados/regras/`) e o `.claude/guarda.json` do projeto |
+| 3 | Peças (`pecas.py`) | Mudar a própria trava | `dados/pecas.json` |
+| 4 | Intocáveis (`intocavel.py`) | Ler um arquivo que o projeto fechou | Os `Read(...)` do `permissions.deny` do `.claude/settings.json` |
+| 5 | Cópia do kit (`kit.py`) | Numa cópia do próprio prumo, pular ou desligar a conferência de termos: `git` sem os ganchos ou com `--no-verify`, gravar a chave da lista, `gh api` que escreve conteúdo | O `git config`, o endereço do repositório e a presença do verificador de termos |
+| 6 | Mensagem neutra (`neutra.py`) | Num projeto de mensagem neutra, `git commit` com marca de plano (`Plano:`, `T-NNN`) | O `git.mensagem` do `spec/_fontes/kit.json`, o `-m` e o arquivo do `-F` |
 
-**A lista do projeto.** O que apaga dado numa ferramenta deste projeto (o banco, o contêiner, a nuvem) não é regra do kit: vem de `.claude/guarda.json`, explicada na seção 10.1B.
+O juiz do segredo lê o comando à parte, porque nele o comando que não se lê e cita um segredo barra. Os outros cinco dividem uma leitura. No OpenCode, a ferramenta de arquivo passa pelo juiz dos intocáveis (`Read(...)` para quem lê, `Edit(...)` para quem escreve). A que escreve passa também pelo da cópia do kit.
 
-**Comando de várias linhas.** Quebra de linha, `&`, `<(` e `>(` contam como encadeado, e um comando assim não sai mais pela lista de seguros: as regras decidem. Os redirecionamentos `2>&1` e `&> arquivo` não contam. O preço é que um texto de várias linhas que só cita um comando perigoso (numa mensagem de commit ou num `cat > arquivo <<EOF`) pode ser barrado. A mensagem diz a saída: grave o texto com o `Write`, e no commit use `git commit -F <arquivo>`.
+#### Quando algo falha
 
-**Regra que não roda barra.** Se uma regra da trava não consegue rodar (o `grep` dela falha), a chamada é barrada com a mensagem dizendo que a regra falhou. Antes, alguns pontos passavam calados. Trava que falha barra, é a regra do cabeçalho do hook.
+Trava que falha barra:
 
-### 10.1B. A guarda: segredo, listas e peças da trava
+- **Falta o `python3`, o `safety-net.sh` ou a pasta `guarda/`.** Todo comando fica barrado, inclusive o do `atualizar`, com o que fazer. O assistente não consegue se consertar pelo terminal. O reparo é seu, fora do assistente: `npx @bsdesenv/prumo atualizar --aplicar` traz o que falta, e `npx @bsdesenv/prumo instalar` reinstala.
+- **A guarda dá erro ao julgar.** A chamada fica barrada.
+- **A conferência passa de 5 segundos.** O comando fica barrado, e a mensagem pede uma pasta menor.
+- **O `.claude/guarda.json` não se lê.** Todo comando fica barrado (ver as duas listas, abaixo).
+- **O `deny` não se lê.** Barra o que dependia dele, como um `cat`.
 
-| Onde | `.claude/hooks/guarda/` no projeto; o código do kit fica em `pecas/claude/hooks/guarda/` |
-| Quem chama | O `safety-net.sh`, no Claude Code, e o plugin do OpenCode, antes de todo comando `Bash` |
-| O que faz | Barra, com o motivo, o comando que toca um arquivo de segredo, que apaga ou reverte sem volta, ou que muda uma peça da própria trava |
-| Como se testa | No kit: `python3 tests/guarda-casos.test.py` (o leitor dos casos), `guarda-dados.test.py` (as tabelas), `guarda-destrutivo.test.py` (as regras), `guarda-lista.test.py` (a lista do projeto) e `guarda-pecas.test.py` (as peças) |
+#### Perguntar sem rodar
 
-**O que é.** A guarda é um programa Python que usa só a biblioteca padrão. Ela lê o comando como o shell o lê (separa os comandos encadeados, os redirecionamentos e as substituições) e não o roda. Três juízes dão o veredito: o do segredo, o do que apaga ou reverte (`destrutivo.py`, com o formato das regras em `regras.py` e a lista do projeto em `lista.py`) e o das peças da trava (`pecas.py`).
-
-**Sem a pasta da guarda.** A trava só chama a guarda se ela estiver ao lado dela, em `.claude/hooks/guarda/`. Sem a pasta, a trava barra todo comando `Bash`, inclusive o do `atualizar`, com uma linha dizendo que a guarda não está lá e que é preciso restaurar a pasta `guarda/` do kit. O agente não consegue se consertar pelo `Bash`. O reparo é no terminal, fora do agente: `npx @bsdesenv/prumo atualizar --aplicar` traz a pasta que falta, e `npx @bsdesenv/prumo instalar` reinstala. O limite da trava vale aqui também: é proteção contra acidente, não segurança (seção 10.1).
-
-#### O segredo
-
-O juiz do segredo não lista programa perigoso, container nem linguagem: lista só quem recebe texto sem executar nem abrir (o `echo`, o padrão do `grep`, a mensagem do `commit`), e essa lista fica na tabela `dados/programas.json`. Todo o resto é conferido: se o comando abre um nome de segredo, barra. Programa novo já nasce coberto, e o erro que sobra é barrar a mais, nunca de menos. Os nomes de segredo ficam em `dados/segredos.json`.
-
-**A trava chama a guarda.** O `safety-net.sh` chama a guarda para o `Bash` antes de qualquer outra checagem, e só soma bloqueio: se a guarda barra, o comando barra com a linha dela; se passa, a trava segue como antes. Se a guarda não consegue julgar (JSON quebrado, erro inesperado), o comando também barra, porque a trava que falha não libera.
-
-**Nomes de segredo.** Contam como segredo: `.env`, qualquer `*.env` (como `prod.env`), `.envrc` e qualquer `.env.` com sufixo (`.env.foo`). Os nomes fixos ficam em `nomes`, em `dados/segredos.json`: `.env.local`, `.env.bak`, `.env.old`, `.env.backup`, `.env.prod`, `.env.production`, `.env.dev`, `.env.development`, `.env.test`, `.env.testing`, `.env.staging` e `.env~`.
-
-**Modelos livres.** A guarda deixa ler os modelos: `.env.example`, `.env.sample` e os sufixos `.exemplo`, `.dist`, `.template` e `.tpl`. A lista fica em `modelos`, em `dados/segredos.json`. A trava, que confere o comando depois dela, ainda barra a leitura deles pela regra `Read(**/.env*)` do `deny`.
-
-**Quem só carrega o arquivo.** Passa a opção que entrega o arquivo a um programa sem mostrá-lo: `--env-file`, `--envfile` e `--secret`, em qualquer programa, `dotenv -e`, `dotenv -f` e `dotenvx -f`. A lista fica em `carrega`, em `dados/programas.json`. Barram, por exemplo, `foreman start -e .env`, `honcho -e .env start`, `godotenv -f .env`, `env-cmd -f .env`, `python -m dotenv -f .env` e `make dev ENV_FILE=.env`. O `-e` ou o `-f` não basta para liberar um programa, porque serve a outra coisa no comando que ele roda: `env-cmd tail -f .env` mostra o arquivo. Sem a opção, o `foreman`, o `honcho`, o `godotenv` e o `env-cmd` leem o `.env` sozinhos, e passam. Para um arquivo de outro nome, `dotenv -e .env.local -- <comando>` passa.
-
-**O nome dentro de um texto.** O argumento de um programa que não está na lista dos que só recebem texto é conferido como arquivo: `npx jest -t 'lê o .env'` barra. O `echo`, o padrão do `grep`, a mensagem do `git commit` e o que se procura com `-S` e `-G` no git (`git log -S '.env'`) passam.
-
-**`--explicar`: perguntar sem rodar.** Diz se a guarda barraria um comando, sem rodá-lo. Sai 0 nos dois casos; o que importa é a primeira linha. Na raiz do projeto:
+Na raiz do projeto:
 
 ```
 python3 -I .claude/hooks/guarda/guarda.py --explicar "cat .env"
 barra: cat abre o arquivo de segredo .env
+em vez disso: tire do comando o arquivo de segredo (ver se existe, listar e mudar permissão passam); se a ação é intencional, peça ao usuário para rodar manualmente
 ```
 
-Quando passa, a saída é `passa`. Com `--explicar "<comando>" --pasta P`, o comando é tratado como se rodasse na pasta `P` (a busca recursiva depende dela). Rode no seu terminal: pelo assistente, a guarda barra até a pergunta, porque a linha nomeia o arquivo.
+Quando passa, a saída é `passa`. O programa sai 0 nos dois casos, e o que importa é a primeira linha. Com `--explicar "<comando>" --pasta P`, o comando é tratado como se rodasse na pasta `P`.
 
-**`--casos`: o portão.** `python3 -I .claude/hooks/guarda/guarda.py --casos <arquivo>` julga um arquivo de casos e mostra só os que divergem. Sai 0 e calado quando todos batem, e 1 quando algum diverge. Cada caso começa numa linha: `B <comando>` (tem de barrar), `P <comando>` (tem de passar) ou `L <comando>` (limite conhecido, só informa). Um comando de várias linhas continua nas linhas seguintes, com dois espaços na frente; não há escape. Os arquivos do portão ficam no kit, em `tests/guarda/casos/` (relatório, matriz, casos novos, teste cego, inofensivos). O projeto recebe só a guarda.
+Rode no seu terminal. Pelo assistente, perguntar sobre um comando que barraria também é barrado, porque o texto passa pela mesma trava.
 
-**A busca recursiva.** A regra é uma só: a busca que lê arquivo oculto barra quando há segredo na pasta que ela percorre, a não ser que o comando o exclua pelo nome. Com inclusão, só entra o arquivo que casa uma delas (`--include='*.php'` passa); sem inclusão, só sai o que casa uma exclusão. Para excluir o segredo:
+No kit, `guarda.py --casos <arquivo>` é o portão. Ele julga um arquivo de casos e mostra só os que divergem (sai 1 se houver). Cada caso começa numa linha: `B <comando>` tem de barrar, `P <comando>` tem de passar e `L <comando>` é um limite conhecido, que só informa. Um comando de várias linhas continua nas seguintes, com dois espaços na frente. Os arquivos ficam em `tests/guarda/casos/`.
+
+#### O segredo
+
+O juiz não lista programa perigoso, contêiner nem linguagem. Ele lista só quem recebe texto sem executar nem abrir, como o `echo`, o padrão do `grep` e a mensagem do `commit`. Todo o resto é conferido: se o comando abre um nome de segredo, barra. Assim, programa novo já nasce coberto, e o erro comum é barrar a mais.
+
+**Os nomes.** Contam como segredo: `.env`, qualquer `*.env` (como `prod.env`), `.envrc` e qualquer `.env.` com sufixo (`.env.foo`). Os nomes fixos ficam em `dados/segredos.json`: `.env.local`, `.env.bak`, `.env.old`, `.env.backup`, `.env.prod`, `.env.production`, `.env.dev`, `.env.development`, `.env.test`, `.env.testing`, `.env.staging` e `.env~`.
+
+**Os modelos.** O juiz do segredo deixa ler `.env.example`, `.env.sample` e os sufixos `.exemplo`, `.dist`, `.template` e `.tpl`. O juiz dos intocáveis ainda barra a leitura deles, pela regra `Read(**/.env*)` do `deny`.
+
+**Quem só carrega o arquivo.** Passa a opção que entrega o arquivo a um programa sem mostrá-lo: `--env-file`, `--env-file-if-exists`, `--envfile` e `--secret`, além de `dotenv -e` e `-f`, `dotenvx -f`, `foreman -e`, `honcho -e`, `godotenv -f` e `env-cmd -f`. A opção vale para o programa em que está escrita, antes do comando que ele roda: `foreman start -e .env` passa, e `env-cmd tail -f .env` barra. O subcomando que lê ou muda o arquivo (`get`, `list`, `set`, `unset`) barra. Também barram `python -m dotenv -f .env` e `make dev ENV_FILE=.env`.
+
+**O nome dentro de um texto.** O argumento de um programa que abre arquivo é conferido como arquivo: `npx jest -t 'lê o .env'` barra. O `echo`, o padrão do `grep`, a mensagem do `git commit` e o que se procura com `-S` e `-G` no git (`git log -S '.env'`) passam.
+
+**Campo de código.** `process.env.DB` passa, porque `process` é um objeto que a guarda conhece (a lista está em `dados/segredos.json`, junto de `this`, `self`, `config`, `app`, `meta`, `Bun` e `Deno`). Com um objeto fora dela, o mesmo formato barra à toa: `node -e "console.log(c.env.DB)"` e `ruby -e 'puts Rails.env.test?'`.
+
+**A busca recursiva.** A busca que lê arquivo oculto barra quando há segredo na pasta que ela percorre, a não ser que o comando o exclua pelo nome. Com inclusão, só entra o arquivo que casa (`--include='*.php'` passa). Para excluir o segredo:
 
 | Programa | Exclusão |
 |---|---|
@@ -1192,36 +1184,29 @@ Quando passa, a saída é `passa`. Com `--explicar "<comando>" --pasta P`, o com
 | `ag -u` | `--ignore '*.env*'` |
 | `git grep --no-index` | `-- ':!*.env*'` |
 
-Busca sem opção de oculto (`rg SENHA`) não lê o `.env` e passa. O glob do `rg` que casa um nome de segredo (`-g '*'`) lê o oculto mesmo sem a opção, e barra. O curinga da linha vale o que o shell entrega: `cat *` e `grep -r x *` barram quando um `prod.env` está na pasta. Cada programa de busca é uma entrada em `busca`, no `dados/programas.json`, e programa novo entra por ali, sem código.
+Busca sem opção de oculto (`rg SENHA`) não lê o `.env` e passa. Já o filtro do `rg` que casa um nome de segredo (`-g '*'`) lê o oculto, e barra. O curinga vale o que o shell entrega: `cat *` e `grep -r x *` barram quando há um `prod.env` na pasta.
 
-**A pasta que a busca percorre.** A busca anda as pastas onde o comando pode estar: a de origem e, depois de cada `cd` ou `pushd` com caminho escrito, a do `cd`, a partir de cada pasta possível. A guarda não sabe se o `cd` rodou (`;`, `&&`, subshell e cano dão a mesma lista), e por isso a origem nunca sai: `cd sub && grep -r x .` barra com um `.env` na origem, e `cd <pasta com .env>; grep -r x .` barra numa origem sem segredo. O operando da busca vale em cada pasta possível, e o que não é pasta em nenhuma delas não anda nada (`cd sub; grep -rn x leiame.md` passa). O `cd` sem caminho vale o HOME, e o caminho que não é pasta em nenhuma delas não soma nada, porque o `cd` falha. Quando o caminho passa por um link (`cd link/..`), a pasta vale as duas leituras, a do texto e a do disco, porque o `cd -P` e o `set -P` seguem o link. O lançador não muda a lista: `sudo`, `env` e `timeout` rodam na pasta do shell, e `docker exec` e `ssh` numa que a guarda não vê, e nos dois a busca anda as mesmas pastas. Quando a guarda não resolve a pasta (`cd -`, `popd`, `pushd` sem caminho, `cd "$X"` sem valor, `cd $(...)`) ou passa de 16 pastas possíveis, a busca recursiva que não escreve o caminho inteiro da pasta barra, e a mensagem pede esse caminho (`grep -r x /caminho/da/pasta`). A citação do arquivo (`cat .env`) não muda: depois de um `cd`, ela vale só pelo nome.
+**A pasta que a busca percorre.** A guarda não sabe se um `cd` rodou. Por isso ela olha a pasta de origem e também a de cada `cd` ou `pushd` com caminho escrito: `cd sub && grep -r x .` barra com um `.env` na origem. Quando ela não resolve a pasta (`cd -`, `popd`, `cd "$X"`) ou há pastas demais, a busca que não escreve o caminho inteiro barra, e a mensagem pede esse caminho. A citação do arquivo (`cat .env`) não muda: depois de um `cd`, ela vale só pelo nome.
 
-**O prazo.** A guarda tem 5 segundos para conferir cada comando. O que ela não confere nesse tempo barra, e a mensagem pede uma pasta menor.
+#### Os arquivos intocáveis
 
-**Os limites (`L`).** O que só se fecha imitando o comportamento de um programa fica como limite declarado, e não como correção. Nos casos abaixo, a guarda não garante o bloqueio:
+A lista (`.env`, `vendor/`, arquivo de trava de dependências) mora no `permissions.deny` do `.claude/settings.json`. A ferramenta nativa do Claude Code obedece a ela sozinha, e o terminal não. O juiz lê a mesma lista e barra quatro coisas:
 
-- **A pasta inteira.** Copiar, empacotar ou enviar a pasta leva o `.env` junto: `cp -r . destino`, `zip -r a.zip .`, `tar czf a.tgz .`, `rsync -a . servidor:app/` e `scp -r . servidor:app/`. Para deixar de fora todo arquivo de segredo, também o das subpastas, `--exclude='*.env*'` no `rsync` e no `tar`, e `-x '*.env*'` no `zip`; o curinga tira junto os modelos, como o `.env.example`.
-- **Programa que carrega e mostra.** Quem recebe o arquivo pode imprimi-lo: `node --env-file=.env -e 'console.log(process.env)'`, `docker compose config`, `dotenv -f .env list`, e `dotenv -- tail -f .env`, em que o `-f` é do `tail`. O programa que grava o arquivo sem nomeá-lo na linha (`vercel env pull`) também passa.
-- **Nome que só existe rodando.** A saída de uma substituição (`cat $(echo .env)`, `x=$(echo .env); cat $x`) e o nome que o próprio comando acha (`find . -type f | xargs cat`).
-- **Link achado durante a busca.** `grep -R`, `rg -L` e `ag -f` seguem link, e a guarda não. O link escrito na linha barra: `cat cfg` e `grep -r K cfg`, com `cfg` apontando para o `.env`.
-- **Link lido atrás de um lançador.** `sudo cat cfg` e `ssh h cat cfg`.
-- **O que muda o curinga no shell.** `shopt -s dotglob` e `GLOBIGNORE` fazem o `*` alcançar o oculto.
-- **Caixa e tipo do `rg`.** `--glob-case-insensitive -g '.ENV'`, e o tipo ou o glob que alcança um sufixo livre: `rg -t php` e `rg -g '*.php'` leem um `.env.php`.
-- **Segredo que não é oculto.** `rg` e `ag` sem `--hidden` sobre um arquivo como `docker/db.env`. O `git grep` sobre segredo já versionado, e o `git grep --untracked`.
-- **Configuração do `rg` fora da linha.** Um `.rgignore` com `!.env`, ou o `RIPGREP_CONFIG_PATH`.
-- **`CDPATH`.** Com ele, `cd sub` pode abrir uma pasta que o caminho escrito não nomeia, e a guarda anda só o caminho escrito.
-- **Opção longa abreviada.** O `grep` do GNU aceita `--recur` no lugar de `--recursive`, e a guarda só conhece a forma inteira.
+- o arquivo que um programa de leitura mostra (`cat`, `head`, `sed`, `grep`, `diff`) ou que entra por `<`. Fora desses, passa: `wc -l composer.lock` e `python3 x.py composer.lock`;
+- a busca recursiva que passa por um (`grep -rn x .` lê o `composer.lock` sem citá-lo). A mensagem traz a exclusão que resolve;
+- a listagem recursiva de uma pasta da lista (`ls -R node_modules`);
+- o `git grep` que alcança um arquivo da lista guardado no git. A mensagem nomeia até cinco e traz a exclusão pronta, `-- ':!caminho'`. Com arquivo em subpasta, o que fecha é `':!*package-lock.json'`. `git log -S`, `git show` e `git diff` ficam fora.
 
-**Campo de código com nome de objeto.** Um campo como `process.env.DB` passa, porque `process` é um dos objetos que a guarda conhece (a lista está em `dados/segredos.json`, na chave `objetos_de_codigo`, junto de `this`, `self`, `config`, `app`, `meta`, `Bun` e `Deno`). Um objeto fora dessa lista faz o mesmo formato barrar como se fosse o arquivo de segredo: `node -e "console.log(c.env.DB)"` e `ruby -e 'puts Rails.env.test?'` barram com `abre o arquivo de segredo`. Isso é barrar a mais, e não um limite. Para conferir: `python3 -I .claude/hooks/guarda/guarda.py --explicar 'node -e "console.log(process.env.DB)"'` diz `passa`.
+O que roda atrás de `docker exec` ou `ssh` lê o arquivo de lá, e não conta.
 
 #### O que apaga ou reverte: as duas listas
 
-A guarda barra o comando que uma regra descreve. A regra é um dado, num arquivo JSON, e não código. São duas listas, com o mesmo formato, lidas pelo mesmo programa:
+A guarda barra o comando que uma regra descreve. A regra é um dado, num arquivo JSON, e não código. São duas listas, com o mesmo formato:
 
 | Lista | Onde | O que traz | Quem muda |
 |---|---|---|---|
 | Do kit | `.claude/hooks/guarda/dados/regras/` | 45 regras iguais em todo projeto: apagar arquivo, git, código que apaga, baixar e rodar, e SQL | A atualização do prumo |
-| Do projeto | `.claude/guarda.json` | O que apaga dado nas ferramentas deste projeto | O assistente soma; a pessoa muda e tira |
+| Do projeto | `.claude/guarda.json` | O que apaga dado nas ferramentas deste projeto (o banco, o contêiner, a nuvem) | O assistente soma; a pessoa muda e tira |
 
 A lista do projeto tem três chaves: `leia` (uma frase para quem abre o arquivo), `assuntos` e `regras`.
 
@@ -1294,30 +1279,76 @@ São peças: a lista `.claude/guarda.json`, a pasta `guarda/`, o `safety-net.sh`
 
 - **Nas ferramentas de arquivo**, nos dois assistentes, cada uma tem sua linha `Edit(...)` no `deny`.
 - **No terminal**, o comando que cita uma peça só passa se o programa só lê, se é a própria peça que roda ou se é o prumo. De quem copia, só o destino conta. O código que cita uma peça (`python3 -c`, heredoc) passa quando não tem nada que escreva. A lista dos programas está em `dados/pecas.json`.
-- **As pastas** `.claude/hooks` e `.opencode/plugins` valem inteiras, e a pasta que guarda uma peça vale como ela: apagar ou trocar a `.claude` é mexer na trava. Arquivo que não é peça entra na `.claude/` pela ferramenta de edição ou com o nome no destino (`cp a.md .claude/a.md`); em `.claude/hooks` e `.opencode/plugins`, só pela ferramenta de edição (`cp meu.sh .claude/hooks/meu.sh` barra).
+- **As pastas** `.claude/hooks` e `.opencode/plugins` valem inteiras, e a pasta que guarda uma peça vale como ela: apagar ou trocar a `.claude` é mexer na trava. Arquivo que não é peça entra na `.claude/` pela ferramenta de edição ou com o nome no destino (`cp a.md .claude/a.md`); em `.claude/hooks` e `.opencode/plugins`, só pela ferramenta de edição.
 - **Os dois `settings` e os arquivos de servidor** (seção 10.1C) também valem como peça no terminal. Na edição, eles pedem o seu sim.
 
 Valem as peças da pasta do próprio projeto. A cópia noutra pasta não é peça.
 
 #### O que a trava promete
 
-A trava impede a catástrofe: o que um assistente faria sem querer, num dia comum, e não teria volta. Ela não promete segurar quem quer burlar, nem cobrir todo jeito raro de escrever um comando.
+A trava impede a catástrofe: o que um assistente faria sem querer, num dia comum, e não teria volta. Ela não segura quem quer burlar, nem cobre todo jeito raro de escrever um comando. É proteção contra acidente, não segurança, e a mudança numa peça aparece no git. Segurança de verdade é outra camada: sandbox, um usuário de banco sem permissão de apagar e branch protegida no repositório remoto.
 
-**Os limites das listas e das peças:**
+#### Os limites
 
-- Quem quer burlar consegue. A trava impede o acidente, e a mudança numa peça aparece no git.
-- O programa que mexe numa peça, ou apaga dado, sem dizer isso no comando, passa: a trava lê o comando, não o que o programa faz por dentro. O assunto `atalhos` cobre os scripts do projeto que o assistente conhece.
-- O código que cita uma peça e tem uma palavra de escrita é barrado, mesmo que só a leia ou que escreva noutro arquivo. Leia com `cat` ou `jq`, e escreva o outro pela ferramenta de edição.
-- O comando montado dentro de um código (`python3 -c` que chama o Docker), guardado numa variável e rodado depois (`CMD='...'; $CMD`) ou posto no `crontab` não é lido.
-- O asterisco sozinho não conta como peça: na raiz do projeto e na pasta das peças, um comando só com `*` passa. O caminho com a pasta (`.claude/*`) barra.
-- `pytest`, `ruff` e outros que só leem, com um arquivo de `.claude/hooks` na linha, são barrados: a guarda não os tem na lista dos que só leem.
+O que só se fecha imitando o funcionamento de um programa fica escrito aqui, e não vira código.
+
+**Vale para a trava toda.**
+
+- Ela lê o comando, não o que o programa faz por dentro. O programa que apaga dado ou mexe numa peça sem dizer isso passa. O assunto `atalhos` cobre os scripts do projeto que o assistente conhece.
+- O texto gravado num arquivo e rodado depois passa (`echo 'git reset --hard' > x.sh && sh x.sh`). Passa também o que chega pelo cano de um laço.
+- O comando montado dentro de um código (`python3 -c` que chama o Docker), guardado numa variável (`CMD='...'; $CMD`) ou posto no `crontab` não é lido.
+- O nome trocado do programa (um link, um alias) escapa da regra.
+
+**No segredo, passam.**
+
+- **A pasta inteira.** Copiar, empacotar ou enviar a pasta leva o `.env` junto: `cp -r . destino`, `zip -r a.zip .`, `tar czf a.tgz .`, `rsync -a . servidor:app/` e `scp -r . servidor:app/`. Para deixar o segredo de fora, `--exclude='*.env*'` no `rsync` e no `tar`, e `-x '*.env*'` no `zip`. O curinga tira junto os modelos.
+- **Programa que carrega e mostra.** `node --env-file=.env -e 'console.log(process.env)'` e `docker compose config`. O programa que grava o arquivo sem nomeá-lo (`vercel env pull`) também passa.
+- **Nome que só existe rodando.** `cat $(echo .env)`, `x=$(echo .env); cat $x` e `find . -type f | xargs cat`.
+- **Link que a guarda não segue.** O achado durante a busca (`grep -R`, `rg -L`, `ag -f`) e o lido atrás de `ssh` ou `docker exec` (`ssh h cat cfg`). O link escrito na linha barra: `cat cfg`, com `cfg` apontando para o `.env`.
+- **O que muda o curinga no shell.** `shopt -s dotglob` e `GLOBIGNORE` fazem o `*` alcançar o oculto.
+- **Caixa e tipo do `rg`.** `--glob-case-insensitive -g '.ENV'`, `rg -t php` e `rg -g '*.php'` leem um `.env.php`.
+- **Segredo que não é oculto.** `rg` e `ag` sem `--hidden` sobre um arquivo como `docker/db.env`.
+- **`git grep` de segredo já no git.** Quem o barra são as linhas de segredo do `deny`. Sem elas, passa, também com `--untracked`.
+- **Configuração do `rg` fora da linha** (um `.rgignore` com `!.env`, ou o `RIPGREP_CONFIG_PATH`), o `CDPATH` e a opção longa abreviada (`grep --recur`).
+
+**No segredo, barram à toa.**
+
+- Um `a.env` de exemplo dentro de um código em Python.
+- O texto de uma gravação no `.env` usado como padrão do `grep`, escrito na linha ou vindo de um laço.
+
+**Nos intocáveis.**
+
+- Gravar num arquivo do `deny` com `>` ou `cp` passa (`echo x > composer.lock`). No terminal, a lista vale para quem lê. Segredo e peça seguem barrados.
+- Passam: `cd $X && cat composer.lock`, com a pasta que só o shell resolve; a pilha do `pushd` e do `popd`; o `cd` dentro de um cano (`cd /tmp | cat; cat composer.lock`); o arquivo de padrões do `grep -f`; e `git --icase-pathspecs grep x -- COMPOSER.LOCK`.
+- Barram a mais, numa pasta com arquivo do `deny`: `rg --no-ignore x pasta`, `rg -t sh x pasta` e `rgrep x pasta`. A guarda não conhece os tipos do `rg`. Barra também `diff -r --exclude vendor`.
+
+**Nas listas de regras.**
+
+- Passam: apagar um arquivo por `sudo sh -c`, `sudo /bin/rm x`, `sudo LANG=C rm x`, `sudo timeout 5 rm x` e `... | sudo xargs rm`.
+- Passam `git restore :/` e `git checkout HEAD :/`. Já `git restore ./` e `git checkout ./` barram, como o `.`.
+- Barra à toa `git restore --staged .`, que só tira os arquivos do próximo commit (`git reset -q` faz o mesmo e passa).
+- Barram à toa `sudo -n docker rm c1` e `sudo -E npm rm x`: a opção antes do programa faz a regra tomar o `rm` dele pelo do sistema.
+- Barra à toa um texto com espaço entregue a um programa que a trava não conhece (`notify 'git reset --hard'`).
 - Uma chave repetida no JSON da lista vale pela última. O `--somar` nunca escreve assim.
 - Entre a instalação e o segundo passo, os comandos das ferramentas do projeto passam.
-- O texto que chega a um programa por dentro da linha (pelo cano de um laço, ou por um arquivo gravado e usado ali mesmo) não é seguido.
-- Há jeitos raros de trocar uma peça que passam: por uma lista de arquivos (`xargs`), com o caminho montado em pedaços, com uma opção de valor depois do destino, com `cp -t` ou de dentro de um contêiner.
-- O nome trocado do programa (um link, um alias) escapa da regra.
+
+**Nas peças.**
+
+- O código que cita uma peça e tem uma palavra de escrita é barrado, mesmo que só a leia ou que escreva noutro arquivo. Leia com `cat` ou `jq`, e escreva o outro pela ferramenta de edição.
+- `pytest`, `ruff` e outros que só leem, com um arquivo de `.claude/hooks` na linha, são barrados.
+- O asterisco sozinho não conta como peça: na raiz do projeto e na pasta das peças, um comando só com `*` passa. O caminho com a pasta (`.claude/*`) barra.
+- Há jeitos raros de trocar uma peça que passam: por uma lista de arquivos (`xargs`), com o caminho montado em pedaços, com uma opção de valor depois do destino, com `cp -t` ou de dentro de um contêiner, pelo caminho de lá.
 - Sem a `.claude/` no git, não há com o que comparar, e o aviso não diz a regra que sumiu.
 - O OpenCode não tem aviso no fim da resposta. Nele, a falta da lista aparece na tela do `instalar` e do `atualizar` e no `--conferir`. A lista quebrada barra nos dois assistentes.
+
+**Na cópia do kit.** Um envio com `--no-verify` passa atrás de um lançador com opção de valor que a guarda não conhece: `sudo --chroot X`, `nice --adjustment 5` e `ionice --class 2`.
+
+**Na trava de escrita dos subagentes** (`trava-escrita`).
+
+- Passam a edição por um script que o subagente gravou em `/tmp` e depois rodou; a que vai num texto entregue a outro programa (`find . -exec sh -c 'echo x > f' \;`); e a que vem depois de um `cd` dentro de um cano (`cd /tmp | cat; echo x > a`).
+- Barra à toa o `docker exec db sh -c 'echo x > f'` num contêiner que não monta o projeto.
+
+**Depois de atualizar.** Uma permissão para um programa que o kit já não instala pode sobrar no `settings.json`. Ela não faz nada, e o `remover` a tira.
 
 ### 10.1C. O servidor MCP: quem pergunta antes de gravar
 

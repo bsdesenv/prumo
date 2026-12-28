@@ -299,7 +299,7 @@ justificativa: o gargalo é a guarda, que as outras tarefas usam; corre ao lado 
 - decidir: pergunta: a citação do teste antigo num roteiro vira a prova pelo `--explicar` | o passo sai, porque o kit já testa a trava antes de cada versão
 - justificativa_pleno: os dois arquivos são citados em vinte lugares, e o portão só fica verde com todos juntos; o código vem pronto do remendo
 
-### T-3405 — A documentação conta uma trava só [pendente]
+### T-3405 — A documentação conta uma trava só [concluida]
 - refs: AC-3410
 - depende: T-3404
 - escreve: docs/DOCUMENTACAO.md, ATUALIZAR.md, docs/plans/README.md, tests/doc-comandos.test.py
@@ -338,6 +338,15 @@ Rebatidos: 1. A mensagem de commit escrita com `cat <<'EOF'` barraria: os casos 
 Fechamento: não houve `BLOQUEIA`.
 Depois do painel, os testes acharam mais três. A regra do `sudo rm` mudava um veredito da tabela enquanto ela ainda é do projeto: passou da T-3402 para a T-3404, que aposenta a tabela. O teto único de tempo, de 8 vezes, reprovava sozinho na busca em 10 mil arquivos: virou dois (D10). E, com `.claude/hooks` num link para outra pasta, a lista de arquivos intocáveis parava de valer, o que na 1.10.0 não acontece: o conserto é de uma linha no `intocavel.py`, com o caso no teste.
 Ao dono: a D6, o que muda no que a trava barra, e a D10, o teto de tempo.
+
+Juiz de trava do diff da etapa 4, em 28/12/2026
+
+- trava e segurança · juiz-medio · 0 BLOQUEIA, 1 CORRIGE, 5 NOTA
+
+Aceitos: o CORRIGE, porque `git restore ./` e `git checkout ./` passavam e a 1.10.0 os barrava: a regra ganhou o `./`, com os casos nos exemplos dela, que o `guarda-destrutivo` roda nas 23 formas. E a conta mínima da tabela histórica: o teste reprova abaixo de 382 casos que barram ou 203 que passam.
+Limites escritos na documentação, sem código: `sudo /bin/rm x`, `sudo LANG=C rm x`, `sudo timeout 5 rm x` e `... | sudo xargs rm` passam, como antes; `git restore :/` e `git checkout HEAD :/` passam, como antes; o texto de uma gravação no `.env` usado como padrão do `grep`, vindo de um laço, barra sem precisar; e o assistente que roda o `--explicar` sobre um comando que barraria é barrado.
+Fechamento: não houve `BLOQUEIA`. O `tests/aposentadoria.test.py`, que saiu 1 numa cópia sem `.git`, se confere pelo portão inteiro.
+Ao dono: nada.
 
 ## Comunicados
 
