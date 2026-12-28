@@ -4,6 +4,30 @@ Uma seção por versão, e cada versão é uma tag. O `atualizar.py` grava a ver
 (`spec/_fontes/kit.json`) quando todas as cópias diretas ficam em dia, e o `aviso-kit.py` avisa o
 usuário, na abertura da sessão, quando sai tag mais nova.
 
+## v1.11.0 (28/12/2026)
+
+- **Uma trava só.** Antes, cada comando passava por duas travas. A antiga saiu inteira, e a nova faz o que as duas faziam. (plano 271226-uma-trava-so)
+
+- **Cada comando espera bem menos.** Nas medidas do kit, a espera num `ls` caiu para um terço, e num `git status`, para um quinto. (plano 271226-uma-trava-so)
+
+- **Menos bloqueio à toa.** Em 12.000 comandos que o assistente já rodou de verdade, a trava antiga barrava 793, e a nova barra 506. Entre os que agora passam: `git branch -d`, `git clean -d`, `git clean -nd`, `git restore .github/ci.yml`, `sudo cp -rf`, apagar a pasta temporária que o próprio comando criou e `foreman start -e .env`. (plano 271226-uma-trava-so)
+
+- **Alguns comandos passam a ser barrados.** Gravar no `.env` por um grupo de comandos, um laço ou um `>` sozinho. Apagar com `sudo -n rm` ou `doas rm`. `git checkout HEAD .` e `git checkout main .`, que descartam tudo. `dotenv -- tail -f .env`, que mostra o arquivo. E, sem precisar, `rg --no-ignore` e `rg -t` numa pasta que tem um arquivo protegido. (plano 271226-uma-trava-so)
+
+- **O assistente deixa de ler e editar qualquer arquivo `*.env`**, como o `producao.env`. As duas regras novas entram no `settings.json` de quem ainda tem as do `.env`. Se você tirou essas, nada muda para você. (plano 271226-uma-trava-so)
+
+- **Os subagentes também não gravam mais no projeto por um grupo de comandos ou um laço.** (plano 271226-uma-trava-so)
+
+- **O teste da trava e a tabela de casos dele saíram do seu projeto.** O kit testa a trava antes de cada versão. Para saber o que ela diz de um comando, sem rodá-lo: `python3 .claude/hooks/guarda/guarda.py --explicar "<comando>"`. (plano 271226-uma-trava-so)
+
+- **Ao atualizar, veja se sobrou a tabela antiga.** O `atualizar --aplicar` apaga os dois arquivos que estão como o kit os entregou. A tabela que você editou, ou que o assistente adaptou na instalação, fica e aparece como `sobra`. O resto é atualizado, mas a versão do projeto só muda depois da sua escolha. Antes de apagar, leve os seus casos para o `.claude/guarda.json`, como exemplos das regras. O `--aceitar` apaga a sobra e guarda uma cópia em `~/backups-ia`. (plano 271226-uma-trava-so)
+
+- **Se você somou regra sua no `safety-net.sh`, anote-a antes de trocar o arquivo.** O `atualizar` o dá por editado, e a trava antiga fica até você escolher. O arquivo novo não tem regra dentro: depois da troca, some a sua ao `.claude/guarda.json`. O `--aceitar` também troca esse arquivo, com cópia em `~/backups-ia`. (plano 271226-uma-trava-so)
+
+- **Depois de atualizar, peça ao assistente que tire das instruções o teste antigo.** O `CLAUDE.md` e a `spec/` são seus, e o kit não os troca. O Passo 4 do `ATUALIZAR.md` diz o que procurar. A permissão de rodar o teste fica no `settings.json`, sem efeito, até o `remover`. (plano 271226-uma-trava-so)
+
+- **O `remover` leva também o que o kit aposentou**, mesmo de quem não atualizou antes. O que você editou fica, e a tela mostra. (plano 271226-uma-trava-so)
+
 ## v1.10.0 (27/12/2026)
 
 - **A trava passa a conhecer as ferramentas do seu projeto.** Até aqui, ela barrava os mesmos comandos em todo projeto e, além do SQL, das ferramentas de banco só conhecia as do Laravel. Agora cada projeto tem a sua lista, em `.claude/guarda.json`. O assistente olha o que o projeto usa em cinco assuntos (banco, contêiner, nuvem, publicação e atalhos) e soma as regras que faltam, cada uma com exemplos do que barra e do que passa. A regra com exemplo errado não entra. (plano 261226-a-lista-de-guarda-do-projeto)

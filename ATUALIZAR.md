@@ -8,7 +8,7 @@
 > Se a atualização ficou no meio, a frase é *"continue a atualização do prumo"*: no Claude Code e no OpenCode, a skill `prumo` acha o kit. Sem nenhum dos dois, o terminal mostra a frase completa.
 >
 > A atualização roda pelo npx, com a versão fixada, ou pelo clone. O npx dispensa o kit clonado:
-> `npx @bsdesenv/prumo@1.10.0 atualizar` só diagnostica, e `--aplicar` escreve. Pelo clone, os
+> `npx @bsdesenv/prumo@1.11.0 atualizar` só diagnostica, e `--aplicar` escreve. Pelo clone, os
 > mesmos comandos são `python3 "$K/atualizar.py"` e `python3 "$K/atualizar.py" --aplicar`. O `git` e
 > o `python3` continuam requisitos nos dois caminhos.
 
@@ -34,7 +34,7 @@
 
 ```bash
 K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do [ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}
-if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.10.0 caminho 2>/dev/null) || K=; fi
+if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.11.0 caminho 2>/dev/null) || K=; fi
 [ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos (ou export PRUMO=<caminho do kit>), ou instale o Node para usar o npx"; exit 1; }
 if [ -d "$K/.git" ]; then
   if [ -z "$(git -C "$K" status --porcelain --untracked-files=no)" ]; then GIT_TERMINAL_PROMPT=0 git -C "$K" pull --ff-only --quiet || echo "kit: o pull não avançou; segue com o kit como está"; else echo "kit: há mudança local no kit; segue sem pull"; fi
@@ -54,7 +54,7 @@ Inegociável, e é o primeiro passo porque, onde a camada de IA não é versiona
 
 ```bash
 K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do [ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}
-if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.10.0 caminho 2>/dev/null) || K=; fi
+if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.11.0 caminho 2>/dev/null) || K=; fi
 [ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos (ou export PRUMO=<caminho do kit>), ou instale o Node para usar o npx"; exit 1; }
 bash "$K/backup.sh"
 ```
@@ -71,7 +71,7 @@ As **cópias diretas** estão no `maquina.json` do kit, e o `atualizar.py` diz o
 
 ```bash
 K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do [ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}
-if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.10.0 caminho 2>/dev/null) || K=; fi
+if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.11.0 caminho 2>/dev/null) || K=; fi
 [ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos (ou export PRUMO=<caminho do kit>), ou instale o Node para usar o npx"; exit 1; }
 MEM=~/.claude/projects/$(pwd | sed 's/[^A-Za-z0-9]/-/g')/memory
 python3 "$K/atualizar.py"   # so diagnostica: ok, modo, defasada, falta, editada, migrar, fora e sobra
@@ -80,13 +80,13 @@ python3 "$K/atualizar.py"   # so diagnostica: ok, modo, defasada, falta, editada
 Sem o kit clonado, o mesmo diagnóstico sai pelo npx — e ele também não escreve nada:
 
 ```bash
-npx @bsdesenv/prumo@1.10.0 atualizar
+npx @bsdesenv/prumo@1.11.0 atualizar
 ```
 
 A cópia sem edição se reconhece pelo histórico do git do kit: `defasada` é igual a uma versão antiga
 da origem, e `editada` é diferente de todas — pode ser edição local ou cópia de instalação antiga
 que o histórico não conhece. O kit é soberano nas peças dele: o Passo 3 troca a primeira sozinho, e a
-segunda só com o sim de quem atualiza. Cada estado tem roteiro em `npx @bsdesenv/prumo@1.10.0 problemas` (a lista inteira está em
+segunda só com o sim de quem atualiza. Cada estado tem roteiro em `npx @bsdesenv/prumo@1.11.0 problemas` (a lista inteira está em
 `PROBLEMAS.md`).
 
 As **instâncias que faltam** (entraram no kit depois da instalação, ou alguém as apagou) não têm lista aqui: o `atualizar.py` as lê do `maquina.json`, acusa cada uma como `falta`, com o motivo, e o `--aplicar` do Passo 3 as põe no projeto e imprime `voltou`. Só conta a que a instalação traria para as escolhas deste projeto: o agente que ele usa e o opcional ligado. Leia essas linhas; não refaça a conferência à mão. O executor que falta é o que mais custa (`PROMETIDO E INEXISTENTE`, abaixo).
@@ -167,7 +167,7 @@ E as que **não** se compara assim, porque foram escritas para este projeto:
 
 **Nessas, a novidade do kit entra por edição pontual, nunca por `cp`.** O passo 4 lista o que procurar em cada uma. A exceção é a linha do Passo 4 que manda copiar.
 
-**Escolhas.** Em terminal, o `--aplicar` pergunta a escolha nova que o kit trouxe (hoje, versionar `spec/` e `docs/`) e oferece reabrir as anteriores (agentes, módulos, ignore, versionar, trava), com a resposta atual como padrão. Quem não está em terminal lê a linha `escolhas` do diagnóstico, que diz o gravado e o comando, que é o da linha: `npx @bsdesenv/prumo@1.10.0 instalar --projeto . --reconfigurar` (com o kit clonado, `python3 "$K/instalar.py" --projeto . --reconfigurar`). Escolha não se muda por edição de arquivo.
+**Escolhas.** Em terminal, o `--aplicar` pergunta a escolha nova que o kit trouxe (hoje, versionar `spec/` e `docs/`) e oferece reabrir as anteriores (agentes, módulos, ignore, versionar, trava), com a resposta atual como padrão. Quem não está em terminal lê a linha `escolhas` do diagnóstico, que diz o gravado e o comando, que é o da linha: `npx @bsdesenv/prumo@1.11.0 instalar --projeto . --reconfigurar` (com o kit clonado, `python3 "$K/instalar.py" --projeto . --reconfigurar`). Escolha não se muda por edição de arquivo.
 
 ## Passo 3 — Trazer as cópias diretas
 
@@ -178,7 +178,7 @@ python3 "$K/atualizar.py" --aplicar
 Sem o kit clonado, o mesmo `--aplicar` pelo npx:
 
 ```bash
-npx @bsdesenv/prumo@1.10.0 atualizar --aplicar
+npx @bsdesenv/prumo@1.11.0 atualizar --aplicar
 ```
 
 O diagnóstico do Passo 2 não escreve; é o `--aplicar` que escreve. Ele copia o que está `defasada`,
@@ -250,13 +250,14 @@ Para cada item abaixo, **conferir se já existe antes de acrescentar**. Projeto 
 | `.claude/settings.json` | O bloco **`env`** com `CLAUDE_CODE_AUTO_COMPACT_WINDOW` e `BASH_MAX_OUTPUT_LENGTH`, o bloco **`statusLine`** apontando para `.claude/statusline.py`, os agentes `Agent(Explore)`, `Agent(Plan)`, `Agent(general-purpose)` e `Agent(claude)` no **`deny`**, e os hooks **`PostToolBatch`** (aviso-lote), **`PreToolUse`** do Chrome (aviso-delegacao) e do `Agent|Task` (trava-pleno) e do `Bash` (trava-escrita, ao lado do safety-net), **`UserPromptSubmit`** e **`Stop`** (aviso-contexto, que no `Stop` termina toda resposta com a linha do cache), **`PostToolUse`** de Bash/Read (aviso-leitura) e de Write/Edit/MultiEdit (aviso-plano), mais o bloco **`allow`** com leitura e comandos de verificação, inclusive `verificar-plano.sh:*`, `verificar-entrega.sh` e `verificar-entrega.test.sh`: sem eles, cada rodada pede permissão. Sem o hook de lote, a regra é texto lido e não obedecido (medição: 96,3% com uma ferramenta só). Sem `env` e `deny`, o contexto cresce sem limite e agentes embutidos rodando por engano consomem o modelo principal. O `deny` serve para impedir, não para economizar: negar ferramenta comum ou `Skill(...)` não encurta o preâmbulo (achado de 07/10/2026), só o `Agent(...)` sai da lista de ferramentas do modelo. Modelo em `pecas/claude/settings.json` do kit |
 | `spec/estado.md` | Se as lacunas fechadas já passarem de umas dez, mover o texto delas para `spec/_arquivo/lacunas-fechadas.md`, deixando no `estado.md` a direção atual, as abertas e as restrições. Ele é o arquivo mais relido da `spec/`: no projeto de origem eram 65 KB lidos 379 vezes, dos quais 55 KB já decididos. Deixar o ponteiro para o arquivo, e ajustar a checagem 7 do `spec-analyze` para varrer os dois |
 | `spec/convencoes-processo.md` | Seção **"Onde grava: os dois artefatos"**, separando `docs/plans/` de `spec/features/`. Modelo em `pecas/spec/templates/convencoes-processo.md`; em `convencoes.md` fica só o ponteiro. **Sem ela a `spec/features/` fica vazia para sempre**, que é o defeito que motivou esta atualização |
-| `CLAUDE.md`, `spec/convencoes.md`, `spec/regras.md` e `spec/_IAdoc/AMBIENTE-IA.md` | Tirar o comando do teste da trava e a citação da tabela de casos, que saíram do projeto. No lugar, para conferir um comando sem rodá-lo: `python3 .claude/hooks/guarda/guarda.py --explicar "<comando>"` |
+| `CLAUDE.md`, `spec/convencoes.md`, `spec/regras.md` e `spec/_IAdoc/AMBIENTE-IA.md` | Tirar o comando do teste da trava e a citação da tabela de casos, que saíram do projeto. No lugar, para conferir um comando sem rodá-lo: `python3 .claude/hooks/guarda/guarda.py --explicar "<comando>"`. Sai também o texto que manda mudar o que a trava barra no `safety-net.sh`, ou somar caso na tabela: a regra deste projeto vai ao `.claude/guarda.json`, pelo `guarda.py --somar`, com o que ela barra e o que deixa passar. Modelos em `pecas/spec/templates/regras.md` e `ambiente-ia.md` |
+| `.claude/hooks/safety-net.sh` | Se este projeto somou regra própria nele, como o modelo antigo do `spec/regras.md` mandava, o `atualizar` o dá por editado e a trava nova espera. Anotar cada regra antes, rodar `--trocar .claude/hooks/safety-net.sh` e somar as regras à lista pelo `guarda.py --somar`: o arquivo novo não tem regra dentro. O `--aceitar` também o troca, com cópia em `~/backups-ia` |
 | `spec/regras.md` | Regra nova: a trava de comando vale nos dois runtimes, e o plugin do OpenCode não duplica regra. Modelo da razão em "A trava do comando" de `pecas/spec/templates/ambiente-ia.md`, e da regra de teste no parágrafo "Trava sem fixture não é trava" de `pecas/spec/templates/regras.md` |
 | `spec/estado.md` | Nas restrições de processo: por que nada é versionado, e a linha do último backup |
 | `.claude/skills/spec-analyze/SKILL.md` | Checagem **7B** (backup), e a nota na checagem 8 de que `features/` vazia é `DIVERGE`, não `N/A`. Modelo em `pecas/spec/analyze/SKILL.md` |
 | `.claude/guarda.json` | A conf `.claude/hooks/safety-net.conf` saiu do kit, e não há o que portar à mão. O `atualizar`, ou o `instalar` por cima, cria a lista `.claude/guarda.json` sozinho, com as regras de ferramenta que saíram do kit, e tira a conf. A cópia dela fica num `tgz` em `~/backups-ia`, com o caminho na tela. Se a conf valia com `BANCO_NASCE_DE_MIGRATION=1`, a lista nasce sem as duas regras que ela liberava, a de migrar e a de semear o banco. A lista que já existe não é tocada. Depois, rodar `python3 .claude/hooks/guarda/guarda.py --conferir` e responder os assuntos. Se este projeto liberou `migrate`/`db:seed` **editando o `safety-net.sh`**, rodar `--trocar .claude/hooks/safety-net.sh`; a pessoa tira essas duas regras da lista, no editor, e a decisão fica registrada em `spec/regras.md` |
 | `.claude/guarda.json` | O teste da trava e a tabela de casos dele saíram do projeto: o kit testa a trava antes de cada versão. O `atualizar` apaga os dois que estão como o kit os entregou. O que foi editado aqui fica, e aparece como `sobra`, que o `--aceitar` apaga com cópia em `~/backups-ia`. Antes de apagar uma tabela editada, levar os casos deste projeto para a lista: eles servem de exemplo nas regras dela (`barra` e `passa`) |
-| `CLAUDE.md`, `AGENTS.md`, as skills e os agentes do projeto | Instrução que manda o assistente ler, criar, mudar ou enviar o `.env` por comando: a guarda nova barra. Criar ou mudar o arquivo (`cp .env.example .env`, `echo ... >> .env`): passar o passo à pessoa, no terminal dela. Rodar o projeto com ele: usar `--env-file .env`, se o programa tem essa opção, ou `dotenv -e .env -- <comando>`, ou tirar o nome quando o programa lê o `.env` sozinho (`foreman start` no lugar de `foreman start -e .env`) |
+| `CLAUDE.md`, `AGENTS.md`, as skills e os agentes do projeto | Instrução que manda o assistente ler, criar, mudar ou enviar o `.env` por comando: a guarda nova barra. Criar ou mudar o arquivo (`cp .env.example .env`, `echo ... >> .env`): passar o passo à pessoa, no terminal dela. Rodar o projeto com ele: usar a opção que só o carrega, como `--env-file .env`, `dotenv -e .env -- <comando>` ou `foreman start -e .env`, que passa desde a 1.11.0 |
 | `spec/regras.md` | A regra de **remoção de dado** (`DELETE`, `TRUNCATE`, `DROP`, `->delete()`, `Schema::drop`), e a **segunda metade da regra de dado sensível** (nunca ler dado real para log, teste ou contexto). Modelo na seção "Duas que escapam" de `pecas/spec/templates/regras.md`. Sem elas o `safety-net` barra e ninguém entende por quê |
 | `spec/convencoes.md` | A seção **"Quando a tarefa exige teste"**, se o projeto tiver suíte. Modelo em `pecas/spec/templates/convencoes.md`. Define contra qual banco a suíte roda, que é o que decide se ela pega violação de dialeto |
 | `spec/_fontes/review.md` | O item **5B (Teste)** na checklist do revisor, e a extensão do item 5 (Banco) para remoção e dado sensível. Modelo em `pecas/spec/templates/review.md`. Reinstalar com `./spec/_fontes/instalar-review.sh` |
@@ -391,7 +392,7 @@ Relatar: o que foi substituído, o que foi portado à mão, o que ficou pendente
 
 ```bash
 K=${PRUMO:-$(d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); for n in prumo .prumo; do [ -f "$d/$n/COMO-REPLICAR.md" ] && echo "$d/$n" && exit; done; done)}
-if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.10.0 caminho 2>/dev/null) || K=; fi
+if [ -z "$K" ] && command -v npx >/dev/null 2>&1; then K=$(npx --yes @bsdesenv/prumo@1.11.0 caminho 2>/dev/null) || K=; fi
 [ -n "$K" ] || { echo "kit não achado: clone o prumo na raiz da pasta dos projetos (ou export PRUMO=<caminho do kit>), ou instale o Node para usar o npx"; exit 1; }
 DESDE=$(python3 -c "import json; print(json.load(open('.claude/consumo-baseline.json'))['data'])" 2>/dev/null || date -d '-14 days' +%F 2>/dev/null || date -v-14d +%F)
 { echo "# kit $(git -C "$K" rev-parse --short HEAD) em $(date +%F): commits de peca de consumo desde $DESDE"
