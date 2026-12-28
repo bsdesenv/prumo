@@ -19,6 +19,8 @@ sys.dont_write_bytecode = True                  # rodar o teste não pode deixar
 KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CLAUDE = os.path.join(KIT, "pecas", "claude")
 TABELA = os.path.join(KIT, "tests", "guarda", "tabela.txt")
+# A tabela só cresce: um caso apagado baixa a conta, e o teste tem de reprovar em vez de sair 0.
+MINIMO = {"BLOQUEIA": (382, "barram"), "PASSA": (203, "passam")}
 TMP = os.path.realpath(tempfile.mkdtemp(prefix="guarda-tabela-"))
 PROJETO = os.path.join(TMP, "projeto")
 ARVORE, REPO = os.path.join(PROJETO, "arvore"), os.path.join(PROJETO, "repo")
@@ -87,6 +89,10 @@ try:
 finally:
     os.chdir(KIT)
     shutil.rmtree(TMP, ignore_errors=True)
+
+for quer, (minimo, texto) in MINIMO.items():
+    if conta[quer] < minimo:
+        errados.append("a tabela tem %d que %s, abaixo do mínimo de %d" % (conta[quer], texto, minimo))
 
 for e in errados:
     print("FALHA  " + e)
