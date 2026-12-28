@@ -1247,10 +1247,10 @@ conferir("comando que barra: a peca que falta no disco, mas que a copia traz, na
          "hook que barra" not in rr.stdout and "hook aponta" not in rr.stdout and depois == canon(so_dentro)
          and "falta" in rr.stdout)
 
-# O projeto so com OpenCode (V2): o sinal runtime traz a trava, o settings.json e a lista de casos; o resto do
+# O projeto so com OpenCode (V2): o sinal runtime traz a trava, o settings.json e a lista do projeto; o resto do
 # Claude Code fica fora, e nenhum comando do settings.json barra por peca ausente. Roda contra o kit em HEAD.
 TRAVA_RT = [p["destino"] for p in reais if p["sinal"] == "runtime" and p.get("trava")]
-INST_RT = [".claude/settings.json", ".claude/hooks/safety-net.fixtures.txt"]
+INST_RT = [".claude/settings.json", ".claude/guarda.json"]
 FORA_CLAUDE = [".claude/hooks/trava-escrita.py", ".claude/hooks/aviso-plano.py", ".claude/statusline.py"]
 
 
@@ -1271,7 +1271,7 @@ def roda_kit(pr, t, *args):
 with tempfile.TemporaryDirectory() as t:
     pr = so_opencode(t)
     r = roda_kit(pr, t, "--aplicar")
-    conferir("so OpenCode: instala com saida 0 e a trava, o settings.json e a lista de casos entram",
+    conferir("so OpenCode: instala com saida 0 e a trava, o settings.json e a lista do projeto entram",
              r.returncode == 0 and len(TRAVA_RT) == 4 and all(os.path.isfile(os.path.join(pr, d)) for d in TRAVA_RT + INST_RT))
     conferir("so OpenCode: o processo e o medidor entram",
              all(os.path.isfile(os.path.join(pr, d)) for d in (".claude/skills/spec/SKILL.md", ".claude/medir-consumo.py")))
@@ -1289,7 +1289,7 @@ with tempfile.TemporaryDirectory() as t:
     conferir("so OpenCode: o diagnostico sem --aplicar tambem sai 0", roda_kit(pr, t).returncode == 0)
 
 with tempfile.TemporaryDirectory() as t:
-    custom = "casos do projeto\n"
+    custom = "regras do projeto\n"
     pr = so_opencode(t, {INST_RT[1]: custom})
     for d in TRAVA_RT:
         origem = [p["origem"] for p in reais if p["destino"] == d][0]
@@ -1298,9 +1298,9 @@ with tempfile.TemporaryDirectory() as t:
     r = roda_kit(pr, t)
     conferir("trava instalada, sem aplicar: diz o que falta, sai 1 e nao escreve",
              r.returncode == 1 and re.search(r"^  falta +\.claude/settings\.json  \(o kit instala este arquivo", r.stdout, re.M)
-             and not os.path.exists(os.path.join(pr, INST_RT[0])) and "safety-net.fixtures.txt" not in r.stdout)
+             and not os.path.exists(os.path.join(pr, INST_RT[0])) and "guarda.json" not in r.stdout)
     r = roda_kit(pr, t, "--aplicar")
-    conferir("trava instalada: o --aplicar copia o settings.json que falta e nao sobrescreve a lista de casos",
+    conferir("trava instalada: o --aplicar copia o settings.json que falta e nao sobrescreve a lista do projeto",
              re.search(r"^  voltou +\.claude/settings\.json  \(o kit instala este arquivo", r.stdout, re.M)
              and ler(os.path.join(pr, INST_RT[0])) == ler(os.path.join(KITEXP, "pecas/claude/settings.json"))
              and ler(os.path.join(pr, INST_RT[1])) == custom)

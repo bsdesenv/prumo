@@ -36,7 +36,7 @@ fonte.usar(AQUI)  # o sinais lê o maquina.json do kit pela fonte.KIT, como o at
 with open(os.path.join(AQUI, "maquina.json")) as f:
     reais = json.load(f)["pecas"]
 TRAVA_RT = [p["destino"] for p in reais if p["sinal"] == "runtime" and p.get("trava")]
-INST_RT = [".claude/settings.json", ".claude/hooks/safety-net.fixtures.txt"]
+INST_RT = [".claude/settings.json", ".claude/guarda.json"]
 
 # Quem usa o Claude Code continua detectado: o CLAUDE.md da raiz, ou arquivo sob .claude/ que nao seja de sinal
 # runtime nem artefato da trava, com marca do kit ou sem ela; o settings.json e a trava, de sinal runtime, nao contam

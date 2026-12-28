@@ -156,7 +156,7 @@ def provocar(origem, nome, recuo):
     cfg = ler_json(cfg_path)
     cfg.pop("attribution", None)
     perm = cfg.setdefault("permissions", {})
-    perm["allow"] = [r for r in perm.get("allow", []) if "safety-net.test.sh" not in r and "verificar-" not in r]
+    perm["allow"] = [r for r in perm.get("allow", []) if "verificar-" not in r]
     ligou = tirou = False
     for ev, regras in cfg.get("hooks", {}).items():
         for rg in regras:

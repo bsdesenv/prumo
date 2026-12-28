@@ -342,7 +342,7 @@ r=$?
 conferir "o pacote leva o texto das instâncias e do pre-commit: o remover reconhece a cópia antiga, e a migração, a base" 0 "$r"
 sed 's/^/       /' "$T/instancias.out"
 
-for f in pecas/claude/hooks/safety-net.test.sh pecas/claude/hooks/trava-pleno.test.py \
+for f in pecas/claude/hooks/trava-pleno.test.py \
   pecas/opencode/plugins/safety-net.test.mjs pecas/opencode/plugins/aviso-cache.test.mjs pecas/scripts/verificar.test.sh pecas/scripts/fixtures/plano/passa-fila.md; do
   grep -qxF "$f" "$T/lista.txt"
   conferir "teste ou fixture de peça no tarball: $f" 0 "$?"

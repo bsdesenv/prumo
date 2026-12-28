@@ -60,18 +60,15 @@ codigo() {
 #
 # Os que medem o tempo contra um teto (SERIAIS) não rodam na fase em paralelo: a carga dos outros mexe no
 # relógio. Rodam depois dela, sozinhos, um por vez, na ordem de SERIAIS, e contam como os demais. Aqui o nome que
-# não está na lista é erro: o harness de relógio que sai do portão sem aviso não passa. O safety-net.test.sh (teto
-# de 2 s, com folga), o guarda-segredo (o relógio dele só pega explosão) e os de prazo de espera ficam na fase em
-# paralelo.
+# não está na lista é erro: o harness de relógio que sai do portão sem aviso não passa. O guarda-segredo (o relógio
+# dele só pega explosão) e os de prazo de espera ficam na fase em paralelo.
 LONGOS='tests/atualizacao-pacote.test.sh
 tests/instalacao.test.sh
 tests/fluxo-opcionais.test.sh
-pecas/claude/hooks/safety-net.test.sh
 manutencao/avaliacao/avaliar.test.py
 pecas/opencode/plugins/safety-net.test.mjs
 tests/instalar-equipe.test.py
 tests/atualizar.test.py
-tests/safety-net-sobras.test.sh
 tests/guarda-mutacao.test.py
 pecas/scripts/frentes/assumir.test.sh
 pecas/scripts/verificar.test.sh

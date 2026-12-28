@@ -62,13 +62,6 @@
    "trava": true
   },
   {
-   "origem": "pecas/claude/hooks/safety-net.test.sh",
-   "destino": ".claude/hooks/safety-net.test.sh",
-   "sinal": "runtime",
-   "grupo": "safety-net",
-   "core": true
-  },
-  {
    "origem": "pecas/opencode/plugins/safety-net.js",
    "destino": ".opencode/plugins/safety-net.js",
    "sinal": "opencode",
@@ -549,13 +542,6 @@
    "lacunas": ["__O_QUE_O_PROJETO_USA__"]
   },
   {
-   "origem": "pecas/claude/hooks/safety-net.fixtures.txt",
-   "destino": ".claude/hooks/safety-net.fixtures.txt",
-   "sinal": "runtime",
-   "executavel": false,
-   "lacunas": []
-  },
-  {
    "origem": "pecas/claude/agents/mecanico.md",
    "destino": ".claude/agents/mecanico.md",
    "sinal": "claude",
@@ -816,6 +802,32 @@
     "49973d8ad7c9ad0192bb664db91ac0ca75abf5c2"
    ],
    "motivo": "o aviso escreve-sem-o-teste saiu"
+  },
+  {
+   "destino": ".claude/hooks/safety-net.test.sh",
+   "entregues": [
+    "2dcb7fba5306c139d34913214a7c093d241ee395",
+    "4013a1866f6851abafb4126b24073b59abf334a5",
+    "577bfef1866fab4f17bc6a76d8d99c8fea9b0e27",
+    "62e6e8f61dd946a250dc094a6a5b7d732d070ac1",
+    "6b1c60df311585abe1890e88fa6166177809278b",
+    "bcda2b1254aeac7507687d27260dc1e73b3b2964",
+    "cf2fff683fafe1ded12b51faf28d46401e4a6c05",
+    "d7a01faafe3d8a858939685db90bb3f7508fd8d6",
+    "e95ef4dfebfc32e3adcd24224be1eff235e892d9"
+   ],
+   "motivo": "o teste da trava fica no kit, que a testa antes de cada versão"
+  },
+  {
+   "destino": ".claude/hooks/safety-net.fixtures.txt",
+   "entregues": [
+    "86a88f05683b1b970cdae4542dfe2f014a707f29",
+    "8a2e44c9da76f9a8d29c7e4e92bde348b3344498",
+    "8bc817aceb60b487a5960371581d9f07e5f79067",
+    "e81a1006657e3a3231271923be64e57318cb1b31",
+    "f26cdc6727f65251a35118b7216e5ce65cba16a2"
+   ],
+   "motivo": "a tabela de casos virou teste do kit"
   }
  ],
  "lacunas_aposentadas": [
@@ -845,13 +857,6 @@
    "entrada": "spec-acompanha",
    "rotulo": "gancho",
    "frase": "O `{destino}` é o antigo: com a mensagem de commit neutra, ele pede uma linha que o commit recusa. Copie o novo do kit e reponha o seu `GATILHOS` (Passo 4 do ATUALIZAR.md)."
-  },
-  {
-   "marcador": "PASSA cd {REPO} && git grep --no-index -n X -- ':!.env'",
-   "arquivos": [".claude/hooks/safety-net.fixtures.txt"],
-   "entrada": "safety-net",
-   "rotulo": "trava",
-   "frase": "O teste da trava falha em 1 caso de `{destino}`: com a trava nova no lugar, troque `PASSA` por `BLOQUEIA` na linha `{marcador} …`."
   },
   {
    "marcador": "\"enableAllProjectMcpServers\": true",

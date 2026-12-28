@@ -50,7 +50,6 @@ COPIAS_PASSO_6 = [
     ("pecas/hooks/spec-acompanha", "spec/_fontes/hooks/spec-acompanha"),
     ("pecas/claude/settings.json", ".claude/settings.json"),
     ("pecas/claude/settings.local.json", ".claude/settings.local.json"),
-    ("pecas/claude/hooks/safety-net.fixtures.txt", ".claude/hooks/safety-net.fixtures.txt"),
     ("pecas/claude/agents/mecanico.md", ".claude/agents/mecanico.md"),
     ("pecas/claude/agents/pleno.md", ".claude/agents/pleno.md"),
     ("pecas/claude/agents/levantamento.md", ".claude/agents/levantamento.md"),
@@ -98,21 +97,21 @@ conferir("o post-checkout e o post-merge entram como spec e executaveis em spec/
 conferir("toda instancia tem sinal claude, opencode, spec ou runtime",
          all(i["sinal"] in ("claude", "opencode", "spec", "runtime") for i in instancias))
 
-# O sinal runtime marca o que vale nos dois assistentes: o que o plugin do OpenCode usa (a trava e o harness, o
-# trava-pleno, a trava-frente, a trava-aprovacao, o settings.json e a lista de casos), a skill prumo, o processo
+# O sinal runtime marca o que vale nos dois assistentes: o que o plugin do OpenCode usa (a trava e a guarda, o
+# trava-pleno, a trava-frente, a trava-aprovacao, o settings.json e a lista do projeto), a skill prumo, o processo
 # (spec e spec-analyze) e o medidor de gasto com o que ele importa. A trava-escrita e do Claude Code e nao tem o sinal
 RUNTIME = {"pecas/spec/prumo/SKILL.md", "pecas/spec/SKILL.md", "pecas/spec/analyze/SKILL.md",
            "pecas/spec/consumo/SKILL.md", "pecas/claude/medir-consumo.py", "pecas/claude/medir-consumo.test.py",
            "pecas/claude/tabela_precos.py",
-           "pecas/claude/hooks/safety-net.sh", "pecas/claude/hooks/safety-net.test.sh",
+           "pecas/claude/hooks/safety-net.sh",
            "pecas/claude/hooks/trava-pleno.py", "pecas/claude/hooks/trava-pleno.test.py",
            "pecas/claude/hooks/trava-frente.py", "pecas/claude/hooks/prumo_frente",
            "pecas/claude/hooks/guarda",
            "pecas/claude/hooks/trava-aprovacao.py", "pecas/claude/hooks/trava-aprovacao.test.py",
-           "pecas/claude/settings.json", "pecas/claude/hooks/safety-net.fixtures.txt",
+           "pecas/claude/settings.json",
            "pecas/claude/gitignore", "pecas/claude/guarda.json"}
 com_runtime = {e["origem"] for e in entradas if e["sinal"] == "runtime"}
-conferir("o sinal runtime marca as vinte entradas dos dois assistentes, e so elas" + (f" ({sorted(com_runtime ^ RUNTIME)})"
+conferir("o sinal runtime marca as dezoito entradas dos dois assistentes, e so elas" + (f" ({sorted(com_runtime ^ RUNTIME)})"
          if com_runtime != RUNTIME else ""), com_runtime == RUNTIME)
 # A guarda e a pasta que a trava (safety-net.sh) chama: sem ela a trava instalada fica sem o segredo, entao
 # vai no grupo da trava e no core, que nenhuma escolha do usuario tira

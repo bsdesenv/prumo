@@ -36,7 +36,7 @@ O kit tem dois roteiros, e escolher o errado destrói trabalho. **Rodar isto pri
 | Não tem | `$K/COMO-REPLICAR.md` | Escreve a `spec/` do zero, entrevistando o usuário. Não há o que perder |
 | Já tem | `$K/ATUALIZAR.md` | Traz só as peças de máquina novas e porta o resto à mão, sem tocar no conteúdo do projeto |
 
-**Nunca rodar o `COMO-REPLICAR` num projeto que já tem o ambiente.** Ele copia por cima o `spec-analyze` calibrado para os caminhos daquele projeto, as fixtures com os nomes reais de tabela e de branch, e os arquivos de `spec/` que descrevem aquele produto. Nada disso é versionado, então não há como recuperar. O sintoma não aparece na hora: aparece semanas depois, quando a auditoria passa a reportar `N/A` em tudo.
+**Nunca rodar o `COMO-REPLICAR` num projeto que já tem o ambiente.** Ele copia por cima o `spec-analyze` calibrado para os caminhos daquele projeto, a lista de guarda do projeto, e os arquivos de `spec/` que descrevem aquele produto. Nada disso é versionado, então não há como recuperar. O sintoma não aparece na hora: aparece semanas depois, quando a auditoria passa a reportar `N/A` em tudo.
 
 "Instalar", "refazer" e "padronizar" no pedido do usuário **não** significam que é instalação nova. Quem decide é o teste acima, não a palavra que ele usou.
 

@@ -111,7 +111,7 @@ conferir "opencode.json instalado não tem o bloco mcp (D19)" "False" \
 # 1. As instâncias que a instalação tem de produzir: a lista é deste harness, não do roteiro.
 for i in .claude/skills/spec-analyze/SKILL.md spec/_fontes/feature.md spec/_fontes/backup.sh \
   spec/_fontes/verificar-inventario.sh spec/_fontes/hooks/spec-acompanha .claude/settings.json \
-  .claude/settings.local.json .claude/hooks/safety-net.fixtures.txt .claude/agents/mecanico.md \
+  .claude/settings.local.json .claude/agents/mecanico.md \
   .claude/agents/pleno.md .claude/agents/levantamento.md .claude/agents/navegador.md \
   .opencode/agents/mecanico.md .opencode/agents/navegador.md .opencode/agents/pleno.md \
   .claude/agents/etapa.md .opencode/agents/etapa.md .mcp.json \
@@ -127,6 +127,14 @@ for i in .claude/skills/spec-analyze/SKILL.md spec/_fontes/feature.md spec/_font
 done
 find "$A/.claude/hooks/guarda" -name __pycache__ > "$T/pyc"
 conferir "a instalação não leva __pycache__ da guarda" 0 "$(wc -l < "$T/pyc" | tr -d ' ')"
+# O teste e a tabela da trava ficam no kit (AC-3407): de safety-net, o projeto leva só o gancho, o plugin e o teste dele.
+conferir "a instalação não leva o teste nem a tabela da trava" \
+  ".claude/hooks/safety-net.sh .opencode/plugins/safety-net.js .opencode/plugins/safety-net.test.mjs " \
+  "$(cd "$A" && find .claude .opencode -type f -name 'safety-net*' | LC_ALL=C sort | tr '\n' ' ')"
+# No projeto, a prova de que a trava está de pé é o --explicar: passa o comando comum e barra o que apaga.
+conferir "a trava instalada responde ao --explicar" "passa|barra" \
+  "$(cd "$A" && for c in 'git status' 'git reset --hard'; do python3 .claude/hooks/guarda/guarda.py --explicar "$c" |
+    sed -n '1s/:.*//p;1{/^passa$/p}'; done | paste -sd'|' -)"
 # A pasta guarda/ instalada é a do kit, arquivo a arquivo (o __pycache__ fica de fora): um arquivo que a instalação
 # deixe de levar, ou troque, reprova aqui.
 diff -r -x __pycache__ "$P/prumo/pecas/claude/hooks/guarda" "$A/.claude/hooks/guarda" > "$T/guarda.diff" 2>&1
@@ -136,7 +144,7 @@ conferir "o embutido caro fica negado (Agent(claude) no deny)" 1 "$(cat "$T/n")"
 
 # O runtime sozinho (--runtimes opencode): num projeto de fixture à parte, com o mesmo Laravel mínimo. Sai 0, leva o
 # .opencode e, no .claude, só o que o OpenCode também usa (o sinal runtime do maquina.json): as travas, a guarda, o
-# settings.json da lista, os casos, as skills do processo e o medidor de gasto. Nada só do Claude Code (agentes,
+# settings.json e a lista do projeto, as skills do processo e o medidor de gasto. Nada só do Claude Code (agentes,
 # avisos, rodapé, settings.local.json).
 B="$P/loja-opencode"
 mkdir -p "$B/app/Models" "$B/routes" "$B/frontend/src/pages"
@@ -159,13 +167,13 @@ r=0; [ -f "$B/.opencode/agents/mecanico.md" ] || r=1
 conferir "o --runtimes opencode sozinho: leva o .opencode/agents/mecanico.md" 0 "$r"
 (cd "$B/.claude" && find . -type f ! -path './hooks/guarda/*' ! -path './hooks/prumo_frente/*' | LC_ALL=C sort) \
   > "$T/oc.claude"
-printf './%s\n' .gitignore guarda.json medir-consumo.py medir-consumo.test.py tabela_precos.py hooks/safety-net.fixtures.txt hooks/safety-net.sh hooks/safety-net.test.sh hooks/trava-aprovacao.py \
+printf './%s\n' .gitignore guarda.json medir-consumo.py medir-consumo.test.py tabela_precos.py hooks/safety-net.sh hooks/trava-aprovacao.py \
   hooks/trava-aprovacao.test.py hooks/trava-frente.py hooks/trava-pleno.py hooks/trava-pleno.test.py settings.json \
   skills/consumo/SKILL.md skills/prumo/SKILL.md skills/spec-analyze/SKILL.md skills/spec/SKILL.md \
   | LC_ALL=C sort > "$T/oc.esperado"
 diff "$T/oc.esperado" "$T/oc.claude" > "$T/oc.diff" 2>&1
 r=$?
-conferir "o --runtimes opencode sozinho: o .claude leva só as travas, a lista, os casos, o processo e o medidor" 0 "$r"
+conferir "o --runtimes opencode sozinho: o .claude leva só as travas, a lista, o processo e o medidor" 0 "$r"
 [ "$r" -eq 0 ] || sed 's/^/       /' "$T/oc.diff"
 diff -r -x __pycache__ "$P/prumo/pecas/claude/hooks/guarda" "$B/.claude/hooks/guarda" > "$T/oc-guarda.diff" 2>&1
 conferir "o --runtimes opencode sozinho: a pasta guarda/ instalada é a do kit, arquivo a arquivo" 0 $?

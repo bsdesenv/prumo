@@ -129,7 +129,7 @@ def recusa(nome, regra, trecho):
 
 
 BARRAM = [c for r in TABELA for c in r["barra"]]
-conferir("o kit traz 44 regras, e as herdadas são 12", len(KIT_REGRAS) == 44 and len(TABELA) == 56)
+conferir("o kit traz 45 regras, e as herdadas são 12", len(KIT_REGRAS) == 45 and len(TABELA) == 57)
 conferir("nenhum id se repete", len({r["id"] for r in TABELA}) == len(TABELA))
 conferir("são 23 formas", len(FORMAS) == 23)
 soltos("cada exemplo barra nas 23 formas", [f.format(c=c, a=aspas(c)) for c in BARRAM for _, f in FORMAS])

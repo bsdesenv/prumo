@@ -5,13 +5,19 @@ Sem a declaração, o projeto que atualiza fica com o arquivo antigo para sempre
 arquivos de cada origem) da maior tag de versão com os de agora, lendo a tag pelo git, sem checkout. A maior
 versão, e não o `git describe`: ela não depende do histórico, que o clone raso não tem. Origem que é pasta vale
 por arquivo, como na atualização. Sem tag no clone, diz que pulou a comparação e sai 0.
+
+O teste e a tabela da trava, que a 1.10.0 ainda entregava, saem pelo atualizar de quem os tem como o kit entregou, e a
+tabela editada fica: num projeto de verdade, instalado numa pasta temporária. Sem a tag v1.10.0 no clone, os dois casos
+não rodam.
 """
 import copy
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 
 KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, KIT)
@@ -88,6 +94,72 @@ else:
     sem_declarar = faltando(antes, atual)
     conferir(f"todo destino da {tag} que saiu esta em aposentadas"
              + "".join(f"\n         falta: {d}" for d in sem_declarar), antes and not sem_declarar)
+
+TESTE, TABELA = ".claude/hooks/safety-net.test.sh", ".claude/hooks/safety-net.fixtures.txt"
+ULTIMA_COM_ELES = "v1.10.0"
+
+
+def da_tag(t, destino):
+    """O conteúdo que a tag entregava no destino, ou None."""
+    r = subprocess.run(["git", "-C", KIT, "show", f"{t}:pecas/claude/hooks/{os.path.basename(destino)}"], capture_output=True)
+    return r.stdout if r.returncode == 0 else None
+
+
+def copia_do_kit(pasta, env):
+    """O kit como está na árvore, commitado numa cópia: o instalar recusa peça com mudança ainda sem commit."""
+    copia = os.path.join(pasta, "kit")
+    for rel in git("ls-files", "-z", "--cached", "--others", "--exclude-standard").split("\0")[:-1]:
+        if os.path.isfile(os.path.join(KIT, rel)):
+            os.makedirs(os.path.dirname(os.path.join(copia, rel)), exist_ok=True)
+            shutil.copy2(os.path.join(KIT, rel), os.path.join(copia, rel))
+    for args in (["init", "-q"], ["add", "-A"],
+                 ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--no-gpg-sign", "-m", "x"]):
+        subprocess.run(["git", "-C", copia, *args], env=env, check=True, capture_output=True)
+    return copia
+
+
+def projeto_instalado(pasta):
+    """Um projeto com o kit de hoje, a cópia do kit de onde ele saiu e o ambiente que o atualizar também usa."""
+    env = {**os.environ, "HOME": pasta, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "PRUMO_SEM_DETECCAO": "1"}
+    for var in ("PRUMO_SO_PADROES", "GITHUB_ACTIONS", "GITHUB_EVENT_NAME", "NO_COLOR"):
+        env.pop(var, None)
+    kit, proj = copia_do_kit(pasta, env), os.path.join(pasta, "projeto")
+    subprocess.run(["git", "init", "-q", proj], env=env, check=True, capture_output=True)
+    subprocess.run([sys.executable, os.path.join(kit, "instalar.py"), "--projeto", proj, "--runtimes", "claude",
+                    "--ignorar", "nao", "--versionar", "nenhum", "--trava", "nao", "--sem-perguntas"],
+                   env=env, cwd=proj, check=True, capture_output=True, stdin=subprocess.DEVNULL)
+    return kit, proj, env
+
+
+def atualizar(kit, proj, env, conteudos):
+    """Põe os arquivos no projeto, aplica a atualização sem terminal e devolve a saída."""
+    for destino, dados in conteudos.items():
+        with open(os.path.join(proj, destino), "wb") as f:
+            f.write(dados)
+    return subprocess.run([sys.executable, os.path.join(kit, "atualizar.py"), "--projeto", proj, "--aplicar"], env=env,
+                          cwd=proj, capture_output=True, text=True, stdin=subprocess.DEVNULL).stdout
+
+
+if ULTIMA_COM_ELES in git("tag", "-l", "v*").split():
+    declaradas = {a["destino"]: set(a["entregues"]) for a in atual["aposentadas"]}
+    entregues = {d: {subprocess.run(["git", "-C", KIT, "hash-object", "--stdin"], input=c, capture_output=True,
+                                    check=True).stdout.decode().strip()
+                     for c in (da_tag(t, d) for t in git("tag", "-l", "v*").split()) if c is not None}
+                 for d in (TESTE, TABELA)}
+    with tempfile.TemporaryDirectory() as pasta:
+        kit, proj, env = projeto_instalado(pasta)
+        ha = lambda destino: os.path.isfile(os.path.join(proj, destino))
+        antigos = {d: da_tag(ULTIMA_COM_ELES, d) for d in (TESTE, TABELA)}
+        atualizar(kit, proj, env, antigos)
+        conferir("o teste e a tabela da trava saem de quem os tem como o kit entregou",
+                 not ha(TESTE) and not ha(TABELA)
+                 and all(entregues[d] and entregues[d] <= declaradas.get(d, set()) for d in (TESTE, TABELA)))
+        editada = antigos[TABELA] + b"PASSA ls caso-do-projeto\n"
+        saida = atualizar(kit, proj, env, {TESTE: antigos[TESTE], TABELA: editada})
+        with open(os.path.join(proj, TABELA), "rb") if ha(TABELA) else open(os.devnull, "rb") as f:
+            ficou = f.read()
+        conferir("a tabela da trava editada fica, como sobra",
+                 ficou == editada and not ha(TESTE) and re.search(r"^ *sobra +" + re.escape(TABELA), saida, re.M))
 
 falhas = [n for n, ok in casos if not ok]
 for n, ok in casos:

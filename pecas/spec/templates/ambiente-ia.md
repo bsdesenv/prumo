@@ -243,16 +243,14 @@ Uma implementação, todos os runtimes. O Claude Code chama o script por hook `P
 
 Trava que vale num runtime e não no outro não é trava: é sorte, dependendo de qual programa você abriu.
 
-A mesma trava faz valer a lista de arquivo intocável onde o `permissions.deny` não chega. A ferramenta nativa do Claude Code obedece a ela sozinha; o Bash dos dois runtimes e as ferramentas `read`, `grep`, `glob` e `list` do OpenCode, não — e o `allow` costuma liberar `cat`, `grep` e `head` sem prompt. O hook lê os `Read(...)` do `settings.json` a cada chamada e confere o operando de caminho (`cat .env`), a árvore da busca recursiva (`grep -rn x backend/` lê o `.env` sem nomeá-lo), a listagem recursiva de pasta da lista (`ls -R node_modules`) e o `git grep` cujo pathspec alcança arquivo rastreado da lista (`git grep x` na raiz lê o lock file versionado), com a exclusão pronta na mensagem; `git log -S`, `git show` e `git diff` ficam fora dessa conferência. Padrão novo na lista vale sem mexer no hook. Barra acidente, não intenção: leitura por interpretador, glob que o shell só expande depois e `find -exec cat` passam, e o comentário do hook os lista.
+A mesma trava faz valer a lista de arquivo intocável onde o `permissions.deny` não chega. A ferramenta nativa do Claude Code obedece a ela sozinha; o Bash dos dois runtimes e as ferramentas `read`, `grep`, `glob` e `list` do OpenCode, não — e o `allow` costuma liberar `cat`, `grep` e `head` sem prompt. A trava lê os `Read(...)` do `settings.json` a cada chamada e confere o operando de caminho (`cat .env`), a árvore da busca recursiva (`grep -rn x backend/` lê o `.env` sem nomeá-lo), a listagem recursiva de pasta da lista (`ls -R node_modules`) e o `git grep` cujo pathspec alcança arquivo rastreado da lista (`git grep x` na raiz lê o lock file versionado), com a exclusão pronta na mensagem; `git log -S`, `git show` e `git diff` ficam fora dessa conferência. Padrão novo na lista vale sem mexer na trava. Barra acidente, não intenção: leitura por interpretador, glob que o shell só expande depois e `find -exec cat` passam, e a `DOCUMENTACAO.md` do kit lista o que passa.
 
 ```bash
-sh .claude/hooks/safety-net.test.sh            # as regras
-node .opencode/plugins/safety-net.test.mjs     # a ponte do OpenCode
+python3 .claude/hooks/guarda/guarda.py --explicar "<comando>"   # o que a trava diz dele, sem rodar
+node .opencode/plugins/safety-net.test.mjs                       # a ponte do OpenCode
 ```
 
-Os dois leem o mesmo `.claude/hooks/safety-net.fixtures.txt`. **Caso novo entra lá, nunca no código de um dos dois.** Três marcadores viram coisa real na hora do teste: `{RAIZ}`, a raiz do projeto; `{ARVORE}`, uma árvore descartável com um `.env`; `{REPO}`, um repositório git descartável dentro da raiz, com lock files próprios. Por isso os dois harnesses pedem `git` instalado e raiz gravável.
-
-Um detalhe que explica por que este harness costuma faltar: rodar as fixtures pela linha de comando faz o próprio hook barrar o teste, porque o comando de teste contém as strings que ele bloqueia. Por isso os casos moram num arquivo lido do disco, e a linha que invoca o runner não tem padrão destrutivo nenhum.
+O kit testa a trava antes de cada versão, e por isso o projeto não leva os casos dela. O que se confere aqui é se ela está de pé e o que ela diz de um comando.
 
 **Ferramenta nova, regra nova.** O que apaga dado numa ferramenta deste projeto está em `.claude/guarda.json`, a lista de guarda, e não no script. Quando o projeto passar a usar uma ferramenta que apaga ou desfaz sem volta, some a regra: escreva-a em `.claude/guarda.novas.json` e rode `python3 .claude/hooks/guarda/guarda.py --somar`. O formato sai no `--conferir`. O assistente só soma; mudar ou tirar regra é com a pessoa, no editor.
 
@@ -283,7 +281,7 @@ O escape mora na mensagem porque precisa deixar rastro: o `Spec-OK:` fica no `gi
 
 Em `<caminho do kit>`, fora de qualquer projeto: a fonte de tudo isto. Monta a estrutura em projeto novo (`COMO-REPLICAR.md`) e atualiza o que já a tem (`ATUALIZAR.md`): o `atualizar.py` traz as cópias diretas e grava a versão em `spec/_fontes/kit.json`, e o `aviso-kit` avisa na abertura da sessão quando sai versão nova. Nada com nome de projeto entra lá.
 
-**Trava, validador e receita não se mudam aqui.** São as peças `core` do `maquina.json` do prumo (o `safety-net`, a `trava-pleno`, a `trava-escrita`, o `commit-msg`, o `verificar-plano.sh`, o `verificar.test.sh` com as fixtures, e as skills `spec` e `consumo`): mecanismo ou política nova se muda no kit e desce a todo projeto pela atualização, senão cada projeto anda com uma receita diferente. A edição local volta como `editada` e para o grupo dela. A peculiaridade deste projeto entra pela instância que a peça lê (fixtures, listas, `.claude/guarda.json`); sem lugar para ela, é lacuna do kit.
+**Trava, validador e receita não se mudam aqui.** São as peças `core` do `maquina.json` do prumo (o `safety-net`, a `trava-pleno`, a `trava-escrita`, o `commit-msg`, o `verificar-plano.sh`, o `verificar.test.sh` com as fixtures, e as skills `spec` e `consumo`): mecanismo ou política nova se muda no kit e desce a todo projeto pela atualização, senão cada projeto anda com uma receita diferente. A edição local volta como `editada` e para o grupo dela. A peculiaridade deste projeto entra pela instância que a peça lê (listas, `.claude/guarda.json`); sem lugar para ela, é lacuna do kit.
 
 ### 3.10 Consumo: de onde vêm as regras da "Operação barata"
 
@@ -420,8 +418,8 @@ escrever isto, o passo 3 e o passo 4 do COMO-REPLICAR ficaram rasos.
 | Mudar o modelo do revisor | `spec/_fontes/review-frontmatter-<runtime>.txt`, nunca `inherit`, depois `./spec/_fontes/instalar-review.sh` |
 | Mudar o que o hook de commit barra | `spec/_fontes/hooks/pre-commit` (o que não se versiona) ou `spec/_fontes/hooks/spec-acompanha` (gatilhos da spec), e rodar `versionamento.test.sh` |
 | Mudar o que o `commit-msg` ou o `pre-push` barra no versionamento (se o projeto versiona) | `spec/_fontes/hooks/`, e rodar `versionamento.test.sh` |
-| Mudar o que a trava de comando barra | `.claude/hooks/safety-net.sh`, e rodar os dois harness. Nunca o plugin do OpenCode, que não tem regra dentro |
-| Acrescentar caso de teste da trava | `.claude/hooks/safety-net.fixtures.txt`, que os dois harness leem |
+| Mudar o que a trava de comando barra | `.claude/guarda.json`, pelo `guarda.py --somar`, para o que apaga dado nas ferramentas deste projeto. A regra igual em todo projeto se muda no prumo |
+| Saber o que a trava diz de um comando | `python3 .claude/hooks/guarda/guarda.py --explicar "<comando>"`, que não o roda |
 | Mudar o que carrega em todo turno | `CLAUDE.md`, com parcimônia |
 
 **Nunca edite a cópia instalada.** `<listar os arquivos gerados deste projeto>` são geradas. Edite a fonte e reinstale.
@@ -504,8 +502,8 @@ python3 .claude/medir-mcp.py
 ./spec/_fontes/instalar-review.sh
 cp <kit>/spec/SKILL.md <caminho da skill spec>
 
-# Verificação, depois de mexer no safety-net (as duas, sempre)
-sh .claude/hooks/safety-net.test.sh
+# A trava: o que ela diz de um comando, sem rodar, e a ponte do OpenCode
+python3 .claude/hooks/guarda/guarda.py --explicar "<comando>"
 node .opencode/plugins/safety-net.test.mjs
 
 # Verificação, depois de mexer no commit-msg, no spec-acompanha ou no pre-push

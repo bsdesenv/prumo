@@ -24,4 +24,4 @@ Python 3, só biblioteca padrão. Testes: `python3 -m unittest` na raiz.
 
 ## Travas
 
-`safety-net` barra comando destrutivo e leitura de segredo; harness: `sh .claude/hooks/safety-net.test.sh`.
+`safety-net` barra comando destrutivo e leitura de segredo; o que ela diz de um comando, sem rodá-lo: `python3 .claude/hooks/guarda/guarda.py --explicar "<comando>"`.

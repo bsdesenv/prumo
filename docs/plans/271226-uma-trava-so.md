@@ -286,7 +286,7 @@ justificativa: o gargalo é a guarda, que as outras tarefas usam; corre ao lado 
 - verifica: test ! -e pecas/claude/hooks/prumo_frente/descascar.py && sh testar.sh pecas/claude/hooks/trava-escrita.test.py pecas/claude/hooks/prumo_frente/trava-frente.test.py tests/aposentadoria.test.py tests/atualizar.test.py tests/atualizacao-pacote.test.sh tests/frentes-cenario.test.sh tests/instalacao.test.sh tests/manifesto.test.py tests/doc-telas.test.py
 - executor: mecanico
 
-### T-3404 — Sai a trava antiga, com o teste e a tabela dela [pendente]
+### T-3404 — Sai a trava antiga, com o teste e a tabela dela [concluida]
 - refs: AC-3401, AC-3405, AC-3407, AC-3408
 - depende: T-3401, T-3403
 - escreve: pecas/claude/hooks/safety-net.sh, pecas/claude/hooks/safety-net.test.sh, pecas/claude/hooks/safety-net.fixtures.txt, pecas/claude/hooks/guarda/dados/regras/arquivos.json, pecas/claude/settings.json, pecas/opencode/plugins/safety-net.js, pecas/opencode/plugins/safety-net.test.mjs, pecas/scripts/verificar.test.sh, pecas/spec/templates/ambiente-ia.md, pecas/spec/templates/regras.md, maquina.json, testar.sh, manutencao/avaliacao/sintetico/projeto/CLAUDE.md, docs/DOCUMENTACAO.md, docs/site/index.html, ATUALIZAR.md, COMO-REPLICAR.md, tests/

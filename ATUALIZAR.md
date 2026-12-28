@@ -22,7 +22,7 @@
 | O que faz | Escreve a `spec/` do zero, entrevistando o usuário | Traz só as peças de máquina novas, sem tocar no conteúdo do projeto |
 | Risco | Nenhum, não há o que perder | **Sobrescrever instância calibrada.** É o que este arquivo existe para evitar |
 
-**Rodar o `COMO-REPLICAR` num projeto que já tem o ambiente apaga trabalho.** Ele copia por cima o `spec-analyze` calibrado, as fixtures com os nomes reais de tabela e de branch, e os arquivos de `spec/` que descrevem aquele produto. Nada disso está versionado, então não há como recuperar.
+**Rodar o `COMO-REPLICAR` num projeto que já tem o ambiente apaga trabalho.** Ele copia por cima o `spec-analyze` calibrado, a lista de guarda do projeto e os arquivos de `spec/` que descrevem aquele produto. Nada disso está versionado, então não há como recuperar.
 
 **Rodar antes de tudo.** Se o projeto ainda não tem o ambiente, este roteiro não serve: pare e siga o [`COMO-REPLICAR.md`](COMO-REPLICAR.md).
 
@@ -128,14 +128,6 @@ for rt in claude opencode; do
       done
 done
 
-echo "=== as fixtures do safety-net cobrem o git grep? ==="
-grep -qF '{REPO}' .claude/hooks/safety-net.fixtures.txt 2>/dev/null && echo "  ok     bloco {REPO} (git grep)" \
-  || echo "  FALTA  o bloco {REPO} em .claude/hooks/safety-net.fixtures.txt (Passo 4: acrescentar como veio, com os dois harnesses novos copiados antes)"
-
-echo "=== as fixtures do safety-net cobrem a escrita do OpenCode? ==="
-grep -qF 'apply_patch:' .claude/hooks/safety-net.fixtures.txt 2>/dev/null && echo "  ok     bloco de escrita (edit, write, apply_patch)" \
-  || echo "  FALTA  o bloco de escrita em .claude/hooks/safety-net.fixtures.txt (Passo 4: acrescentar; seeders e factories viram PASSA se o projeto os tirou do deny)"
-
 echo "=== o inventario e a analise usam comando que so o GNU tem? ==="
 grep -qs -e '-printf' spec/_fontes/verificar-inventario.sh \
   && echo "  FALTA  o -printf em spec/_fontes/verificar-inventario.sh (Passo 4: trocar o -printf por | sed 's#.*/##' nos exemplos que o projeto manteve; o -printf nao existe no macOS)" \
@@ -168,7 +160,6 @@ E as que **não** se compara assim, porque foram escritas para este projeto:
 | `spec/_fontes/verificar-documentacao.sh` `verificar-comentarios.sh` `verificar-template.sh` | Os caminhos, as extensões e os arquivos de menu e de rota deste stack |
 | `spec/_fontes/verificar-entrega.sh` | O bloco de variáveis do topo: o lint, as pastas e extensões do front, o formatador do back e as pastas e extensões dele |
 | `spec/_fontes/backup.sh` | O bloco `CAMADA`: vazio onde a camada de IA é versionada |
-| `.claude/hooks/safety-net.fixtures.txt` | Nomes reais de tabela, branch, container. A seção `{REPO}` do `git grep` é a exceção: não leva nome do projeto |
 | `.claude/settings.json` | Os diretórios de build deste front |
 | `.mcp.json` `opencode.json` `.opencode/agents/*.md` | Caminhos e modelos |
 | `CLAUDE.md` | Tudo |
@@ -215,9 +206,9 @@ recomendado: segue a regra do agente, a condição do projeto, como na instalaç
   também com o resto da cópia editado. A peça mantida fica desatualizada, a versão gravada não avança,
   e o grupo dela espera junto, porque o `maquina.json` agrupa o que só funciona junto: o validador de
   plano com o harness e as fixtures, cada hook com o teste dele, o medidor com o teste e com o
-  `precos.json` e o `safety-net` com os dois harnesses. Não há porte à mão nem registro de
+  `precos.json` e o `safety-net` com a guarda e o plugin do OpenCode. Não há porte à mão nem registro de
   adaptação: o `adaptadas` de versões antigas é ignorado e sai no `--aplicar`. Peculiaridade do
-  projeto entra pela instância que a peça lê (fixtures, listas, `.claude/guarda.json`); se não tem onde morar, é lacuna
+  projeto entra pela instância que a peça lê (listas, `.claude/guarda.json`); se não tem onde morar, é lacuna
   do kit, e a mudança se faz no prumo, que desce a todos pela atualização.
 - **`migrar`**: o kit deixou de portar à mão algo que este projeto fazia. Hoje, duas coisas: o `pre-commit` com listas próprias (as listas vão para o `kit.json`, e a cópia do kit entra) e a feature com grafo pendente e sem `devs:` (ganha `devs: 1`, um dev sem frentes). O `--aplicar` faz as duas e diz o que mudou; sem ele, o diagnóstico só aponta.
 - **`sobra`**: arquivo que o kit apagou de uma pasta de cópia direta, como as fixtures. A mesma
@@ -259,12 +250,12 @@ Para cada item abaixo, **conferir se já existe antes de acrescentar**. Projeto 
 | `.claude/settings.json` | O bloco **`env`** com `CLAUDE_CODE_AUTO_COMPACT_WINDOW` e `BASH_MAX_OUTPUT_LENGTH`, o bloco **`statusLine`** apontando para `.claude/statusline.py`, os agentes `Agent(Explore)`, `Agent(Plan)`, `Agent(general-purpose)` e `Agent(claude)` no **`deny`**, e os hooks **`PostToolBatch`** (aviso-lote), **`PreToolUse`** do Chrome (aviso-delegacao) e do `Agent|Task` (trava-pleno) e do `Bash` (trava-escrita, ao lado do safety-net), **`UserPromptSubmit`** e **`Stop`** (aviso-contexto, que no `Stop` termina toda resposta com a linha do cache), **`PostToolUse`** de Bash/Read (aviso-leitura) e de Write/Edit/MultiEdit (aviso-plano), mais o bloco **`allow`** com leitura e comandos de verificação, inclusive `verificar-plano.sh:*`, `verificar-entrega.sh` e `verificar-entrega.test.sh`: sem eles, cada rodada pede permissão. Sem o hook de lote, a regra é texto lido e não obedecido (medição: 96,3% com uma ferramenta só). Sem `env` e `deny`, o contexto cresce sem limite e agentes embutidos rodando por engano consomem o modelo principal. O `deny` serve para impedir, não para economizar: negar ferramenta comum ou `Skill(...)` não encurta o preâmbulo (achado de 07/10/2026), só o `Agent(...)` sai da lista de ferramentas do modelo. Modelo em `pecas/claude/settings.json` do kit |
 | `spec/estado.md` | Se as lacunas fechadas já passarem de umas dez, mover o texto delas para `spec/_arquivo/lacunas-fechadas.md`, deixando no `estado.md` a direção atual, as abertas e as restrições. Ele é o arquivo mais relido da `spec/`: no projeto de origem eram 65 KB lidos 379 vezes, dos quais 55 KB já decididos. Deixar o ponteiro para o arquivo, e ajustar a checagem 7 do `spec-analyze` para varrer os dois |
 | `spec/convencoes-processo.md` | Seção **"Onde grava: os dois artefatos"**, separando `docs/plans/` de `spec/features/`. Modelo em `pecas/spec/templates/convencoes-processo.md`; em `convencoes.md` fica só o ponteiro. **Sem ela a `spec/features/` fica vazia para sempre**, que é o defeito que motivou esta atualização |
-| `spec/convencoes.md` | Na seção de verificação: os dois comandos de harness do `safety-net` |
+| `CLAUDE.md`, `spec/convencoes.md`, `spec/regras.md` e `spec/_IAdoc/AMBIENTE-IA.md` | Tirar o comando do teste da trava e a citação da tabela de casos, que saíram do projeto. No lugar, para conferir um comando sem rodá-lo: `python3 .claude/hooks/guarda/guarda.py --explicar "<comando>"` |
 | `spec/regras.md` | Regra nova: a trava de comando vale nos dois runtimes, e o plugin do OpenCode não duplica regra. Modelo da razão em "A trava do comando" de `pecas/spec/templates/ambiente-ia.md`, e da regra de teste no parágrafo "Trava sem fixture não é trava" de `pecas/spec/templates/regras.md` |
 | `spec/estado.md` | Nas restrições de processo: por que nada é versionado, e a linha do último backup |
 | `.claude/skills/spec-analyze/SKILL.md` | Checagem **7B** (backup), e a nota na checagem 8 de que `features/` vazia é `DIVERGE`, não `N/A`. Modelo em `pecas/spec/analyze/SKILL.md` |
 | `.claude/guarda.json` | A conf `.claude/hooks/safety-net.conf` saiu do kit, e não há o que portar à mão. O `atualizar`, ou o `instalar` por cima, cria a lista `.claude/guarda.json` sozinho, com as regras de ferramenta que saíram do kit, e tira a conf. A cópia dela fica num `tgz` em `~/backups-ia`, com o caminho na tela. Se a conf valia com `BANCO_NASCE_DE_MIGRATION=1`, a lista nasce sem as duas regras que ela liberava, a de migrar e a de semear o banco. A lista que já existe não é tocada. Depois, rodar `python3 .claude/hooks/guarda/guarda.py --conferir` e responder os assuntos. Se este projeto liberou `migrate`/`db:seed` **editando o `safety-net.sh`**, rodar `--trocar .claude/hooks/safety-net.sh`; a pessoa tira essas duas regras da lista, no editor, e a decisão fica registrada em `spec/regras.md` |
-| `.claude/hooks/safety-net.fixtures.txt` | Se o arquivo já existia, mesclar os casos novos do kit mantendo os nomes reais deste projeto. **A seção do `git grep`** (`# --- arquivo intocavel: git grep que alcanca arquivo da lista ---`, o comentário e os casos `cd {REPO}` e `git -C {REPO}`, até a seção seguinte) **entra acrescentada como veio**, sem trocar nome nenhum: o harness cria o repositório descartável com os nomes da própria fixture, que por isso não são do projeto. Só passa com os dois harnesses novos (cópia direta do Passo 3), os únicos que entendem `{REPO}`, então copiá-los antes. Supõe que o `permissions.deny` mantém `Read(**/package-lock.json)`, `Read(**/composer.lock)`, `Read(**/pnpm-lock.yaml)` e `Read(**/.env*)`: projeto que tenha enxugado a lista repõe as quatro, que não custam nada onde o arquivo não existe, e sem elas o harness falha. **Um caso mudou de lado:** a linha que começa com `PASSA cd {REPO} && git grep --no-index -n X -- ':!.env'` vira `BLOQUEIA`, porque a guarda nova não sabe se o `cd` rodou. O `atualizar` avisa com o rótulo `trava`, e a troca vale só com a trava nova no lugar: quem manteve a trava antiga deixa a linha como está |
+| `.claude/guarda.json` | O teste da trava e a tabela de casos dele saíram do projeto: o kit testa a trava antes de cada versão. O `atualizar` apaga os dois que estão como o kit os entregou. O que foi editado aqui fica, e aparece como `sobra`, que o `--aceitar` apaga com cópia em `~/backups-ia`. Antes de apagar uma tabela editada, levar os casos deste projeto para a lista: eles servem de exemplo nas regras dela (`barra` e `passa`) |
 | `CLAUDE.md`, `AGENTS.md`, as skills e os agentes do projeto | Instrução que manda o assistente ler, criar, mudar ou enviar o `.env` por comando: a guarda nova barra. Criar ou mudar o arquivo (`cp .env.example .env`, `echo ... >> .env`): passar o passo à pessoa, no terminal dela. Rodar o projeto com ele: usar `--env-file .env`, se o programa tem essa opção, ou `dotenv -e .env -- <comando>`, ou tirar o nome quando o programa lê o `.env` sozinho (`foreman start` no lugar de `foreman start -e .env`) |
 | `spec/regras.md` | A regra de **remoção de dado** (`DELETE`, `TRUNCATE`, `DROP`, `->delete()`, `Schema::drop`), e a **segunda metade da regra de dado sensível** (nunca ler dado real para log, teste ou contexto). Modelo na seção "Duas que escapam" de `pecas/spec/templates/regras.md`. Sem elas o `safety-net` barra e ninguém entende por quê |
 | `spec/convencoes.md` | A seção **"Quando a tarefa exige teste"**, se o projeto tiver suíte. Modelo em `pecas/spec/templates/convencoes.md`. Define contra qual banco a suíte roda, que é o que decide se ela pega violação de dialeto |
@@ -305,7 +296,7 @@ Para cada item abaixo, **conferir se já existe antes de acrescentar**. Projeto 
 | `CLAUDE.md` | O portão em **Stack e comandos**, e na checklist uma linha só com ele verde no lugar das linhas soltas de lint, formatador, inventário e documentação |
 | `CLAUDE.md` e `spec/_IAdoc/AMBIENTE-IA.md` | **Tirar do `CLAUDE.md` o que não muda decisão.** Ele entra em toda chamada de todo agente. Se ainda traz a tabela completa de travas (cada uma, quando dispara e o que faz) e a medição que sustenta as regras, mover a primeira para a seção 3.7 do `AMBIENTE-IA.md` e a segunda para a 3.10, que é nova, e deixar no `CLAUDE.md` só as travas que mudam decisão, com os comandos dos harnesses. No projeto de origem foi de 18 para 13 KB, uns 1,4k tokens a menos por chamada. Se a 3.10 já existe, conferir só os números |
 | `spec/roteamento.md` | O `claude` entre os embutidos que nunca se usam, ao lado de `Explore`, `Plan` e `general-purpose`, e o parágrafo **"Esforço de raciocínio"**: sessão em `high`, `xhigh` para plano, arquitetura e debug não óbvio, e por que o esforço não se escolhe por disparo. Modelo em `pecas/spec/templates/roteamento.md` |
-| `spec/regras.md` | Na regra dos arquivos intocáveis: a frase que estende o `safety-net` ao `git grep` cujo pathspec alcança arquivo rastreado da lista. O `safety-net.sh` novo e os dois harnesses vêm pelo Passo 3 e as fixtures pela linha delas acima. No texto da regra de delegar, o `claude` entre os embutidos negados. Modelo em `pecas/spec/templates/regras.md` |
+| `spec/regras.md` | Na regra dos arquivos intocáveis: a frase que estende o `safety-net` ao `git grep` cujo pathspec alcança arquivo rastreado da lista. O `safety-net.sh` novo e a guarda vêm pelo Passo 3. No texto da regra de delegar, o `claude` entre os embutidos negados. Modelo em `pecas/spec/templates/regras.md` |
 | `opencode.json` | O `model` e o `small_model` de hoje usam os placeholders `<MODELO_PRINCIPAL>` e `<MODELO_LEVE>`, e o `explore` segue o principal; o instalador grava as respostas do bloco `modelos` do `kit.json`. Sem resposta, a linha do modelo não entra e o OpenCode usa o que a pessoa já usa. O bloco **`compaction`** com `auto`, `prune` e `reserved: 10000`: o `auto` compacta sozinho quando o contexto enche, o `prune` descarta resultado antigo de ferramenta e o `reserved` é o buffer de tokens que a compactação usa. Modelo em `pecas/mcp/opencode.json` do kit |
 | `~/.claude/settings.json`, que é da máquina e não do projeto | `effortLevel` em `high`, uma vez por máquina. Este roteiro não escreve nas configurações do usuário: conferir com `grep effortLevel ~/.claude/settings.json` e, se faltar, dizer ao usuário o que pôr |
 | `.claude/skills/spec-analyze/SKILL.md` | Na checagem **9B**: a nota de que as linhas `COMPOSICAO DO CUSTO`, `SAIDA`, `PREAMBULO`, `RACIOCINIO`, `GRAVACAO` e `CUSTO POR ENTREGA` do medidor entram no relatório com o número, sem reprovar sozinhas. Modelo em `pecas/spec/analyze/SKILL.md` |
@@ -353,8 +344,8 @@ Depois, o bloco:
 ```bash
 for t in trava-pleno trava-aprovacao trava-escrita; do [ ! -f .claude/hooks/$t.test.py ] || { python3 .claude/hooks/$t.test.py >/dev/null 2>&1 && echo "$t ok" || echo "$t FALHOU"; }; done
                                                # nenhuma linha FALHOU
-# Trava editada neste projeto: rode a bateria inteira, em segundo plano, porque leva vários minutos:
-#   sh .claude/hooks/safety-net.test.sh e, com o OpenCode, node .opencode/plugins/safety-net.test.mjs
+python3 .claude/hooks/guarda/guarda.py --explicar "git status"   # passa: a guarda está no lugar e responde
+node .opencode/plugins/safety-net.test.mjs     # zero falhas, se o projeto usa opencode: a ponte do plugin
 sh spec/_fontes/hooks/versionamento.test.sh    # zero falhas, depois do --aplicar: o pre-commit já é o do kit, e as listas do projeto estão no kit.json
 node .opencode/plugins/aviso-cache.test.mjs    # zero falhas, se o projeto usa opencode: o aviso de cache
 sh spec/_fontes/verificar-inventario.sh        # sem nenhuma FALHA, se o projeto tem inventário
@@ -388,7 +379,7 @@ ls -l AGENTS.md                                # symlink para CLAUDE.md
 git status --porcelain                         # nada de IA aparecendo
 ```
 
-Os dois harnesses do `safety-net` pedem `git` instalado e a raiz do projeto gravável: as fixtures do `git grep` rodam num repositório descartável que eles criam dentro da raiz e apagam ao sair, e sem `git` ou sem permissão de escrita abortam com `nao consegui montar o repositorio descartavel`. O de shell pode passar de um minuto, então rodar com timeout longo ou em segundo plano.
+O teste do plugin do OpenCode pede `git` instalado e a raiz do projeto gravável: ele cria uma pasta descartável dentro da raiz e a apaga ao sair.
 
 E, por último, rodar a skill `spec-analyze` inteira, que é o passo mais caro. Ela é o teste de que a `spec/` continua verdadeira depois do mexido, e a checagem 7B vai cobrar o backup do passo 1. Ela lê a `spec/` do disco e não precisa de nada desta sessão, e cada turno dela relê o contexto inteiro: fechar o Passo 7 primeiro e rodá-la depois de um `/clear`.
 
@@ -416,6 +407,6 @@ DESDE=$(python3 -c "import json; print(json.load(open('.claude/consumo-baseline.
 
 ## O erro que este arquivo existe para evitar
 
-Rodar `cp` do kit por cima de uma instância. Acontece por parecer eficiente: são dez arquivos, o `cp` é uma linha, e o resultado parece igual. O que se perde são as checagens do `spec-analyze` calibradas para os caminhos daquele projeto, as fixtures com os nomes reais, e a `spec/` inteira descrevendo aquele produto. Nada disso está no git.
+Rodar `cp` do kit por cima de uma instância. Acontece por parecer eficiente: são dez arquivos, o `cp` é uma linha, e o resultado parece igual. O que se perde são as checagens do `spec-analyze` calibradas para os caminhos daquele projeto, a lista de guarda dele, e a `spec/` inteira descrevendo aquele produto. Nada disso está no git.
 
 O sintoma não aparece na hora: aparece semanas depois, quando a auditoria passa a reportar `N/A` em tudo e ninguém entende por quê.

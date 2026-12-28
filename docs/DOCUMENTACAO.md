@@ -235,7 +235,7 @@ Existem **dois** roteiros, e escolher o errado destrói trabalho. O teste que de
 | Já tem | [`ATUALIZAR.md`](../ATUALIZAR.md) | Traz só as peças novas do kit, sem tocar no conteúdo daquele projeto |
 
 **Nunca rode o `COMO-REPLICAR` num projeto que já tem o ambiente.** Ele sobrescreve o que foi
-calibrado para aquele projeto — a auditoria com os comandos reais, as fixtures com os nomes reais,
+calibrado para aquele projeto — a auditoria com os comandos reais, a lista de guarda do projeto,
 a `spec/` que descreve aquele produto. Nada disso é versionado no git, então não há como
 recuperar. E o sintoma não aparece na hora: aparece semanas depois, quando a auditoria começa a
 responder "não se aplica" para tudo.
@@ -305,7 +305,7 @@ Depois, as outras travas instaladas, sem nenhuma linha `FALHOU`:
 for t in trava-pleno trava-aprovacao trava-escrita; do [ ! -f .claude/hooks/$t.test.py ] || { python3 .claude/hooks/$t.test.py >/dev/null 2>&1 && echo "$t ok" || echo "$t FALHOU"; }; done
 ```
 
-O kit já roda a bateria inteira antes de cada versão. Havendo dúvida sobre a trava nesta máquina, rode-a aqui, em segundo plano, porque leva vários minutos: `sh .claude/hooks/safety-net.test.sh` e, no OpenCode, `node .opencode/plugins/safety-net.test.mjs`.
+O kit já testa a trava antes de cada versão. Para saber o que ela diz de um comando, sem rodá-lo: `python3 .claude/hooks/guarda/guarda.py --explicar "<comando>"`. No OpenCode, `node .opencode/plugins/safety-net.test.mjs` prova a ponte do plugin nesta máquina.
 
 ```bash
 # 3. Os executores existem de verdade (a tabela de roteamento promete estes nomes;
@@ -1115,7 +1115,7 @@ Teste: `node .opencode/plugins/aviso-cache.test.mjs`.
 |---|---|
 | Quando roda | Antes de **todo** comando de terminal que o agente tenta executar, e de toda leitura pelas ferramentas nativas do OpenCode |
 | O que faz | Lê o comando e bloqueia o que for destrutivo antes de ele chegar ao shell. E bloqueia leitura de arquivo intocável: confere o caminho contra os `Read(...)` do `permissions.deny`. Ler, escrever ou mandar para fora um arquivo de segredo (`.env`) passa pela guarda, na seção 10.1B, que também lê a lista de guarda do projeto |
-| Como se testa | `sh .claude/hooks/safety-net.test.sh` e `node .opencode/plugins/safety-net.test.mjs`. Pedem `git` instalado e a raiz gravável: as fixtures do `git grep` rodam num repositório descartável que o harness cria dentro da raiz e apaga ao sair. O de shell pode passar de um minuto |
+| Como se testa | `python3 .claude/hooks/guarda/guarda.py --explicar "<comando>"` diz se o comando barra ou passa, sem rodá-lo. No OpenCode, `node .opencode/plugins/safety-net.test.mjs` prova a ponte do plugin, e pede `git` instalado e a raiz gravável |
 
 Ele existe em dois runtimes porque a mesma proteção precisa valer nos dois. As regras são as
 mesmas; o que muda é a ponte com cada programa.
@@ -1220,7 +1220,7 @@ A guarda barra o comando que uma regra descreve. A regra é um dado, num arquivo
 
 | Lista | Onde | O que traz | Quem muda |
 |---|---|---|---|
-| Do kit | `.claude/hooks/guarda/dados/regras/` | 44 regras iguais em todo projeto: apagar arquivo, git, código que apaga, baixar e rodar, e SQL | A atualização do prumo |
+| Do kit | `.claude/hooks/guarda/dados/regras/` | 45 regras iguais em todo projeto: apagar arquivo, git, código que apaga, baixar e rodar, e SQL | A atualização do prumo |
 | Do projeto | `.claude/guarda.json` | O que apaga dado nas ferramentas deste projeto | O assistente soma; a pessoa muda e tira |
 
 A lista do projeto tem três chaves: `leia` (uma frase para quem abre o arquivo), `assuntos` e `regras`.
@@ -1853,7 +1853,6 @@ A fronteira do kit não é *genérico contra específico*. É **template contra 
 | `verificar-inventario.sh` | `spec/_fontes/verificar-inventario.sh`, com os caminhos do stack |
 | `verificar-documentacao.sh` `verificar-comentarios.sh` `verificar-template.sh` | `spec/_fontes/`, com os caminhos, as extensões e os arquivos de menu e de rota do stack |
 | `verificar-entrega.sh` | `spec/_fontes/verificar-entrega.sh`, com o lint, as pastas e extensões do front e o formatador do back no bloco do topo |
-| `pecas/claude/hooks/safety-net.fixtures.txt` | `.claude/hooks/safety-net.fixtures.txt`, com os nomes reais de tabela, branch e container. O bloco `{REPO}` do `git grep` é a exceção: não leva nome do projeto e se copia como veio, e só os dois harnesses do `safety-net` o entendem |
 | `pecas/spec/templates/qa.md` | `.claude/skills/<projeto>-qa/SKILL.md` |
 | `pecas/spec/analyze/SKILL.md` com marcador | `.claude/skills/spec-analyze/` com os comandos do projeto |
 | `pecas/memory/spec-e-a-fonte-de-verdade.md` | `~/.claude/projects/<slug>/memory/` |
@@ -1902,15 +1901,15 @@ Ele tem sete passos, e a ordem importa:
 
 O erro que este roteiro existe para evitar: rodar `cp` do kit por cima de uma instância. Parece
 eficiente — são dez arquivos, o `cp` é uma linha, o resultado parece igual. O que se perde é a
-auditoria calibrada, as fixtures com os nomes reais e a `spec/` inteira daquele produto.
+auditoria calibrada, a lista de guarda e a `spec/` inteira daquele produto.
 
 ### O mecanismo: manifesto, histórico e versão
 
 **O manifesto.** O `maquina.json` lista as cópias diretas: de onde cada uma sai no kit (`origem`),
 para onde vai no projeto (`destino`) e cinco marcas. O `sinal` diz o que o projeto precisa ter
 para a peça valer (`.claude/`, `.opencode/`, `spec/_fontes/`, e `runtime`, que vale com qualquer
-runtime escolhido e marca a trava e as cópias de que ela precisa: `safety-net.sh`, `trava-pleno.py`,
-`settings.json` e `safety-net.fixtures.txt`; a `trava-escrita.py` segue `claude`); o `trava` marca,
+runtime escolhido e marca a trava e as cópias de que ela precisa: `safety-net.sh`, `guarda/`,
+`trava-pleno.py`, `settings.json` e `guarda.json`; a `trava-escrita.py` segue `claude`); o `trava` marca,
 com `true`, as peças cujo hook barra, com `onFailure: block`; o `grupo` junta as peças que só
 funcionam juntas, como um harness e o que ele testa, e que por isso atualizam juntas ou nenhuma; o
 `opcional` liga a peça a uma chave do catálogo (`custo`, `release`, `verificar-*` e `navegador`;
@@ -2236,7 +2235,7 @@ mostra uma coisa só:
 Um fim de instalação com passos do dev, no pipe e sem cor:
 
 ```tela
-Instalado  245 arquivos, nada sobrescrito
+Instalado  243 arquivos, nada sobrescrito
 
 O agente termina lendo o seu projeto:
   escreve a spec/ e o CLAUDE.md             4 documentos

@@ -34,7 +34,7 @@ Esta seção vale para retomar uma instalação que ficou no meio **neste roteir
 [ -f spec/produto.md ] && echo "JA TEM AMBIENTE -> PARE: o roteiro e o ATUALIZAR.md" || echo "NAO TEM -> siga este roteiro"
 ```
 
-**Se o projeto já tem o ambiente, pare aqui e siga o [`ATUALIZAR.md`](ATUALIZAR.md), qualquer que seja a palavra do pedido.** "Instalar", "refazer" e "padronizar" não querem dizer instalação nova. Este roteiro escreve a `spec/` do zero e copia por cima o que foi calibrado para o projeto: o `spec-analyze` com os caminhos dele, as fixtures com os nomes reais de tabela e de branch, e a `spec/` que descreve aquele produto. Nada disso está no git, então não há como recuperar.
+**Se o projeto já tem o ambiente, pare aqui e siga o [`ATUALIZAR.md`](ATUALIZAR.md), qualquer que seja a palavra do pedido.** "Instalar", "refazer" e "padronizar" não querem dizer instalação nova. Este roteiro escreve a `spec/` do zero e copia por cima o que foi calibrado para o projeto: o `spec-analyze` com os caminhos dele, a lista de guarda, e a `spec/` que descreve aquele produto. Nada disso está no git, então não há como recuperar.
 
 **Depois, traga o kit em dia e confira a máquina**, antes de ler o resto. Trazer o kit em dia só vale pelo clone: com o clone, o bloco faz o pull; sem clone, ele usa o pacote do npx, e a versão é a do pacote.
 
@@ -71,7 +71,6 @@ Se o pull trouxe commit, releia este arquivo do começo: o roteiro pode ter muda
 | `.claude/skills/<projeto>-qa/SKILL.md` | `pecas/spec/templates/qa.md` | Instância. Só com MCP de navegador |
 | `~/.claude/projects/<slug>/memory/` | `pecas/memory/` | Duas cópias diretas, duas instâncias |
 | `.claude/settings.json` `settings.local.json` `hooks/safety-net.sh` | `pecas/claude/` | Cópia, com o marcador de build do front resolvido |
-| `.claude/hooks/safety-net.test.sh` e `safety-net.fixtures.txt` | `pecas/claude/hooks/` | Cópia. As fixtures ganham os nomes reais de tabela e de branch do projeto, menos o bloco `{REPO}` (o `git grep`), que se copia como veio |
 | `.claude/guarda.json` | `pecas/claude/guarda.json` | Instância: a lista de guarda, com o que apaga dado nas ferramentas do projeto. Nasce sem regra; quem a preenche é o passo 6, pelo `--conferir` e pelo `--somar` |
 | `.opencode/plugins/safety-net.js` e `safety-net.test.mjs` | `pecas/opencode/plugins/` | Cópia direta |
 | `.opencode/plugins/aviso-cache.js` e `aviso-cache.test.mjs` | `pecas/opencode/plugins/` | Cópia direta |
@@ -312,9 +311,7 @@ Depois de preencher as lacunas de cada um, `sh spec/_fontes/verificar.test.sh` t
 
 Com o `opencode` nos runtimes, o `instalar` cria `.opencode/plugins` ao copiar o plugin. O OpenCode cria sozinho o `.opencode/node_modules` ao abrir, então não há `npm install` a rodar. O kit fica na 1.x do OpenCode, porque o `safety-net.js` é da API de plugin da 1.x, e na 2.x a trava some sem erro; o `atualizar.py` acusa o CLI na 2.x.
 
-**Conferir a trava antes de seguir**, porque trava que ninguém testou não é trava: rodar os comandos do item 7 de [Como saber se deu certo](#como-saber-se-deu-certo), que dizem também quando rodar a bateria inteira. Se o projeto não usa opencode, apagar o plugin e o teste dele em vez de deixá-los quebrados.
-
-A bateria inteira pede `git` instalado e a raiz do projeto gravável: as fixtures do `git grep` rodam num repositório descartável que o harness cria dentro da raiz e apaga ao sair, e sem `git` ou sem permissão de escrita ele aborta com `nao consegui montar o repositorio descartavel`. Os dois harnesses vão sempre junto com as fixtures, porque só eles entendem o marcador `{REPO}`.
+**Conferir a trava antes de seguir**, porque trava que ninguém testou não é trava: rodar os comandos do item 7 de [Como saber se deu certo](#como-saber-se-deu-certo). Se o projeto não usa opencode, apagar o plugin e o teste dele em vez de deixá-los quebrados.
 
 Depois resolver as lacunas, todas do passo 1:
 
@@ -341,7 +338,6 @@ Depois resolver as lacunas, todas do passo 1:
 | `spec/_fontes/verificar-template.sh` | O caminho e a extensão do front, as marcas do bloco de template e a lista de globais que o framework injeta. Não havendo template declarativo, apagar o arquivo e as fixtures; o harness pula o bloco com aviso |
 | `spec/_fontes/verificar-entrega.sh` | As seis variáveis do bloco do topo que vêm com `<...>`: `LINT` (o comando do lint do front, que recebe os arquivos no fim da linha), `LINT_PASTAS` e `LINT_EXTENSOES` (onde e o quê ele recebe; nunca `spec/_fontes/fixtures/`: as `reprova-*` existem para reprovar os verificadores, e a pasta fica fora do lint porque não é código do projeto e pode reprovar nele), `FORMATADOR` (o do back, que corrige no lugar), `FORMATADOR_PASTAS` e `FORMATADOR_EXTENSOES` (onde e o quê ele recebe; só as pastas do back, nunca `spec/_fontes/fixtures/`: ele corrige no lugar e reescreveria as fixtures, que são a entrada dos verificadores). Vazio pula a etapa, exceto em `FORMATADOR_PASTAS`, onde vazio tira o filtro e vale para todas as pastas; `<...>` esquecido sai vermelho. Preencher só com o que o projeto já roda, e **rodar o portão antes de gravar**: a régua prova o mecanismo, não que as pastas e os comandos preenchidos são os do projeto |
 | `spec/_fontes/hooks/spec-acompanha` | Preencher `GATILHOS` com os caminhos reais do passo 1: onde vivem models, migrations, controllers, policies, middleware, rotas do backend, telas e roteador do front. Cada linha é `"caminho\|docs aceitos\|o que conferir\|modo"`: os docs aceitos separados por espaço (pasta vale como prefixo, ex. `spec/features/`), e o modo `A` para o que só conta quando nasce (model, controller, tela) ou `*` para o que muda o que a spec afirma mesmo editado (rotas, policy, middleware, dependência). Gatilho largo vira escape em série; na dúvida, `A` |
-| `.claude/hooks/safety-net.fixtures.txt` | Trocar os nomes genéricos (`minha_tabela`, `minha-branch`, `src/pages/exemplo.vue`) pelos reais, e acrescentar o que for destrutivo **neste** stack. Fixture com nome que não existe testa menos do que parece. **A exceção é o bloco `{REPO}`** (a seção do `git grep`): o harness cria o repositório com os nomes da fixture, que por isso não são do projeto e se copiam como vieram. Ele supõe que o `permissions.deny` mantém `Read(**/package-lock.json)`, `Read(**/composer.lock)`, `Read(**/pnpm-lock.yaml)` e `Read(**/.env*)`: projeto que enxugar a lista mantém essas quatro, que não custam nada onde o arquivo não existe, e sem elas o harness falha. O bloco de escrita (`edit:`, `write:`, `apply_patch:`) supõe seeders e factories no `deny` da base: projeto que os liberou troca essas linhas para `PASSA` |
 | `.claude/skills/spec-analyze/SKILL.md` | Nas checagens 1 a 4, trocar os `<...>` por comandos que **rodam neste projeto**. Executar cada um antes de gravar: comando de auditoria que erra na primeira rodada nunca mais é usado |
 | Memória do runtime | Instanciar `$K/pecas/memory/spec-e-a-fonte-de-verdade.md` com a data e o caminho reais, gravar em `$MEM/`, e escrever o `$MEM/MEMORY.md` a partir de `$K/pecas/memory/MEMORY.md` com uma linha por memória instalada |
 
@@ -593,7 +589,7 @@ Rodar os quinze, e não declarar pronto sem eles:
    for t in trava-pleno trava-aprovacao trava-escrita; do [ ! -f .claude/hooks/$t.test.py ] || { python3 .claude/hooks/$t.test.py >/dev/null 2>&1 && echo "$t ok" || echo "$t FALHOU"; }; done
    ```
 
-   O kit já roda a bateria inteira antes de cada versão. Havendo dúvida sobre a trava nesta máquina, rode-a aqui, em segundo plano, porque leva vários minutos: `sh .claude/hooks/safety-net.test.sh` e, no OpenCode, `node .opencode/plugins/safety-net.test.mjs`.
+   O kit já testa a trava antes de cada versão. Para saber o que ela diz de um comando, sem rodá-lo: `python3 .claude/hooks/guarda/guarda.py --explicar "<comando>"`. No OpenCode, `node .opencode/plugins/safety-net.test.mjs` prova a ponte do plugin nesta máquina.
 8. **Backup de pé:** `./spec/_fontes/backup.sh` gera o tar, `tar -tzf` mostra a `spec/`, o arquivo de instrução e a pasta de memória, e a data entra em `estado.md`. Só se aplica onde a camada de IA não é versionada, que é o caso padrão deste kit.
 9. **Executor existe de verdade:** para cada tier nomeado na tabela de `spec/roteamento.md`, conferir que o arquivo do agente está no disco (`ls .claude/agents/ .opencode/agents/`). O `explore` do OpenCode não tem arquivo: é declarado no `opencode.json`, e se confere com `grep explore opencode.json`. Tabela que promete executor barato inexistente faz toda tarefa trivial rodar no modelo principal, e isso não gera erro nenhum: só fatura. Foi o defeito mais caro e mais invisível que este kit já produziu.
 10. **Inventário não mente:** `sh spec/_fontes/verificar-inventario.sh` sem nenhuma `FALHA`. Se o projeto não tem inventário, esta e a anterior sobre inventário não se aplicam, e o `spec-analyze` reporta `N/A` na checagem 3.

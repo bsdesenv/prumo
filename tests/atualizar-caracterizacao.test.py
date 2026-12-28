@@ -164,8 +164,8 @@ PECAS = [
          core=True, exe=True, textos=v(PRE1, PRE2, PRE3)),
     dict(origem="pecas/claude/hooks/safety-net.sh", destino=".claude/hooks/safety-net.sh", sinal="runtime",
          grupo="safety-net", core=True, trava=True, exe=True, textos=v("trava\n")),
-    dict(origem="pecas/claude/hooks/safety-net.test.sh", destino=".claude/hooks/safety-net.test.sh", sinal="runtime",
-         grupo="safety-net", core=True, textos=v("teste da trava\n")),
+    dict(origem="pecas/claude/hooks/guarda/guarda.py", destino=".claude/hooks/guarda/guarda.py", sinal="runtime",
+         grupo="safety-net", core=True, textos=v("guarda da trava\n")),
     # a skill do prumo, como no kit de verdade: sem ela no projeto a frase para o assistente não sai
     dict(origem="pecas/spec/prumo/SKILL.md", destino=".claude/skills/prumo/SKILL.md", sinal="runtime",
          grupo="prumo", core=True, textos=v("skill\n")),
@@ -178,7 +178,7 @@ INSTANCIAS = [
 ]
 FX = {"fx/1.txt": v("fx1 v1\n", "fx1 v2\n"), "fx/2.txt": v(None, "fx2\n")}
 EXTRAS = {"pecas/claude/settings.json": json.dumps(KIT_SETTINGS, indent=2, ensure_ascii=False) + "\n",
-          "pecas/claude/hooks/safety-net.fixtures.txt": "casos\n", "ic.sh": "instancia\n",
+          "ic.sh": "instancia\n",
           "pecas/scripts/verificar-plano.sh": VALIDADOR}
 CHAVES_DO_MANIFESTO = ("origem", "destino", "sinal", "grupo", "core", "trava", "opcional", "requer", "lacunas")
 HEAD = {}  # destino -> (texto no HEAD do kit, executavel), para o projeto que tem a peca em dia
@@ -188,7 +188,6 @@ for _p in PECAS:
 HEAD["spec/_fontes/fx/1.txt"] = ("fx1 v2\n", False)
 HEAD["spec/_fontes/fx/2.txt"] = ("fx2\n", False)
 HEAD[".claude/settings.json"] = (EXTRAS["pecas/claude/settings.json"], False)
-HEAD[".claude/hooks/safety-net.fixtures.txt"] = ("casos\n", False)
 HEAD[".claude/ic.sh"] = ("instancia\n", False)
 
 
@@ -646,7 +645,7 @@ c("sinal claude: um arquivo qualquer sob .claude/", lambda pr, h: (esc(pr, ".cla
   kj(pr, {})), ve=("falta",))
 c("sinal claude: o .claude/ so com o que o runtime traz nao e Claude Code", lambda pr, h: (
   esc(pr, ".claude/settings.json", "{}\n"), esc(pr, ".claude/hooks/safety-net.sh", "trava\n", True),
-  esc(pr, ".claude/hooks/safety-net.test.sh", "teste da trava\n"), esc(pr, ".claude/hooks/safety-net.log", "x\n"),
+  esc(pr, ".claude/hooks/guarda/guarda.py", "guarda da trava\n"), esc(pr, ".claude/hooks/safety-net.log", "x\n"),
   esc(pr, ".claude/hooks/__pycache__/x.pyc", "x\n"), esc(pr, ".claude/.safety-net-1/x", "x\n"),
   esc(pr, ".claude/.DS_Store", "x\n"), kj(pr, {})), ve=("fora",))
 c("sinal opencode: a pasta .opencode", lambda pr, h: (os.makedirs(os.path.join(pr, ".opencode")), kj(pr, {})), ve=("falta",))
@@ -666,7 +665,7 @@ c("runtimes na resposta: o que nao e lista nao vale, e a deteccao fica", lambda 
   kj(pr, {"runtimes": "claude"})), ve=("falta",))
 c("projeto Claude e OpenCode, sem resposta: os dois pelas marcas", lambda pr, h: (claude(pr),
   os.makedirs(os.path.join(pr, ".opencode"))), ve=("falta",))
-c("so OpenCode: a trava no disco traz o settings.json e a lista de casos", so_opencode([".claude/hooks/safety-net.sh"]),
+c("so OpenCode: a trava no disco traz o settings.json", so_opencode([".claude/hooks/safety-net.sh"]),
   ve=("falta",))
 c("so OpenCode: a instancia que existe nao se sobrescreve", so_opencode([".claude/hooks/safety-net.sh",
   (".claude/settings.json", '{"meu": 1}\n')]), ve=("falta",))

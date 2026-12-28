@@ -19,7 +19,7 @@ from instalador import copias, respostas  # noqa: E402
 HARNESS = [
     ".claude/skills/spec-analyze/SKILL.md", "spec/_fontes/feature.md", "spec/_fontes/backup.sh",
     "spec/_fontes/verificar-inventario.sh", "spec/_fontes/hooks/spec-acompanha", ".claude/settings.json",
-    ".claude/settings.local.json", ".claude/.gitignore", ".claude/hooks/safety-net.fixtures.txt", ".claude/agents/mecanico.md",
+    ".claude/settings.local.json", ".claude/.gitignore", ".claude/agents/mecanico.md",
     ".claude/agents/pleno.md", ".claude/agents/levantamento.md", ".claude/agents/navegador.md",
     ".opencode/agents/mecanico.md", ".opencode/agents/navegador.md", ".opencode/agents/pleno.md",
     ".claude/agents/etapa.md", ".opencode/agents/etapa.md", ".mcp.json", "opencode.json", "spec/_fontes/verificar-entrega.sh",
@@ -123,9 +123,9 @@ with tempfile.TemporaryDirectory() as tmp:
     no_claude = {d for d in destinos(acoes) + previstas_oc if d.startswith(".claude")}
     conferir("opencode so: do .claude entra so o que tem sinal runtime, e a memoria fica fora",
              no_claude == runtime_dest and not any(d.startswith(mem) for d in destinos(acoes) + previstas_oc))
-    conferir("opencode so: a trava, o settings.json e a lista de casos entram; a trava-escrita fica fora",
+    conferir("opencode so: a trava, o settings.json e a lista do projeto entram; a trava-escrita fica fora",
              {".claude/hooks/safety-net.sh", ".claude/hooks/trava-pleno.py"} <= set(previstas_oc)
-             and {".claude/settings.json", ".claude/hooks/safety-net.fixtures.txt"} <= set(destinos(acoes))
+             and {".claude/settings.json", ".claude/guarda.json"} <= set(destinos(acoes))
              and ".claude/hooks/trava-escrita.py" not in previstas_oc)
     sem_rt = copias.planejar(ctx_de(projeto("sem-runtime"), mem, []))
     conferir("sem runtime, o sinal runtime nao entra",

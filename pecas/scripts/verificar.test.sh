@@ -12,7 +12,7 @@
 # rodada de investigacao cada.
 #
 # A regra de trava com fixture ja existia para o `safety-net`; este arquivo a estende para os
-# verificadores estaticos, no mesmo formato de `.claude/hooks/safety-net.test.sh`.
+# verificadores estaticos.
 #
 # Cada fixture e nomeada pelo que se espera dela: `reprova-*` deve sair 1, `passa-*` deve sair 0.
 # Os dois sentidos importam: regua que so testa o que pega vira alarme falso e acaba desligada, e

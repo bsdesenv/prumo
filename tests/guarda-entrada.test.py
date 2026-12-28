@@ -16,6 +16,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 sys.dont_write_bytecode = True                  # rodar o teste não pode deixar __pycache__ no pacote
 
@@ -204,6 +205,59 @@ for arquivo in sorted(glob.glob(os.path.join(CASOS, "*.txt"))):
              r.returncode == 0 and r.stdout == "")
 r = guarda(["--casos", os.path.join(RAIZ, "nao-existe.txt")])
 conferir("--casos de arquivo que não existe sai 1 com a mensagem", r.returncode == 1 and r.stderr != "")
+
+# ---- o safety-net.sh: entrega a chamada à guarda, e só sai 0 ou 2
+PROJETO = pasta("projeto", ".claude/hooks/", "src/app.php")
+HOOKS = os.path.join(PROJETO, ".claude", "hooks")
+shutil.copy(os.path.join(os.path.dirname(PACOTE), "safety-net.sh"), HOOKS)
+shutil.copytree(PACOTE, os.path.join(HOOKS, "guarda"), ignore=shutil.ignore_patterns("__pycache__"))
+for nome in ("settings.json", "guarda.json"):
+    shutil.copy(os.path.join(KIT, "pecas", "claude", nome), os.path.join(PROJETO, ".claude"))
+APAGA = "rm " + "-rf /"
+
+
+def trava(comando, shell="bash", hooks=HOOKS, **env):
+    """O safety-net.sh como o runtime o chama, com o JSON na entrada padrão."""
+    return subprocess.run([shutil.which(shell), os.path.join(hooks, "safety-net.sh")], input=hook_claude(comando, PROJETO),
+                          cwd=PROJETO, env=dict(os.environ, **env), capture_output=True, encoding="utf-8")
+
+
+def outra_guarda(nome, corpo=None):
+    """Uma pasta de hooks com o safety-net.sh e, no lugar da guarda, o `corpo` dado."""
+    hooks = pasta(nome, "guarda/" if corpo is not None else "x")
+    shutil.copy(os.path.join(HOOKS, "safety-net.sh"), hooks)
+    if corpo is not None:
+        with open(os.path.join(hooks, "guarda", "guarda.py"), "w", encoding="utf-8") as f:
+            f.write(corpo)
+    return hooks
+
+
+antes = sorted(os.path.join(r_, n) for r_, _, fs in os.walk(HOOKS) for n in fs)
+for shell in ("bash", "sh"):
+    r = trava("ls", shell)
+    conferir("safety-net.sh pelo %s: o que passa sai 0 e não diz nada" % shell, (r.returncode, r.stdout, r.stderr) == (0, "", ""))
+    r = trava(APAGA, shell)
+    conferir("safety-net.sh pelo %s: o que barra sai 2 com a mensagem da guarda" % shell,
+             r.returncode == 2 and r.stderr.startswith("safety-net: comando bloqueado\n"))
+r = trava(APAGA, LC_ALL="C", PYTHONUTF8="0")
+conferir("com o locale C, o que barra sai 2 com o motivo acentuado", r.returncode == 2 and "apaga a árvore inteira" in r.stderr)
+conferir("com o locale C, o comando com acento passa", trava("echo ação", LC_ALL="C", PYTHONUTF8="0").returncode == 0)
+conferir("o comando inofensivo de 200 KB passa", trava("echo " + "x" * 200000).returncode == 0)
+inicio = time.monotonic()
+r = trava("env " + "A=1 " * 40 + "ls; " + APAGA)
+conferir("40 atribuições antes do comando que apaga: barra, e em menos de 2 s", r.returncode == 2 and time.monotonic() - inicio < 2)
+conferir("a trava não grava nada na pasta dela",
+         sorted(os.path.join(r_, n) for r_, _, fs in os.walk(HOOKS) for n in fs) == antes)
+so_dirname = pasta("bin")
+os.symlink(shutil.which("dirname"), os.path.join(so_dirname, "dirname"))
+r = trava("ls", PATH=so_dirname)
+conferir("sem o python3, barra e diz o que instalar", r.returncode == 2 and "falta o python3" in r.stderr)
+r = trava("ls", hooks=outra_guarda("sem-guarda"))
+conferir("sem a pasta guarda/, barra e diz o que restaurar", r.returncode == 2 and "restaurar a pasta guarda/" in r.stderr)
+for rotulo, corpo in (("sai 1", "raise SystemExit(1)"), ("não compila", "def ("), ("morre por sinal", "import os; os.kill(os.getpid(), 9)")):
+    r = trava("ls", hooks=outra_guarda("guarda que " + rotulo, corpo))
+    conferir("a guarda que %s barra a chamada, com a saída na mensagem" % rotulo,
+             r.returncode == 2 and "a guarda falhou (saída " in r.stderr)
 
 # ---- AC-2413: rodar a guarda não deixa sobra
 COPIA = os.path.join(RAIZ, "copia", "guarda")

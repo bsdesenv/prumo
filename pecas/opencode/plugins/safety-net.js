@@ -6,8 +6,8 @@
 // executava bash sem rede nenhuma, e a mesma tarefa era barrada num runtime e passava
 // no outro. Guarda que depende de qual programa voce abriu nao e guarda.
 //
-// Por que nao reimplementa as regras aqui: elas ja existem em .claude/hooks/safety-net.sh,
-// com as fixtures de regressao. Duas copias das mesmas regras divergem, e a copia
+// Por que nao reimplementa as regras aqui: elas ja existem na guarda, que o .claude/hooks/safety-net.sh
+// chama. Duas copias das mesmas regras divergem, e a copia
 // desatualizada e sempre a que esta rodando quando alguem precisa dela. Este arquivo
 // so entrega a chamada ao script e obedece o exit code:
 //   exit 0 = deixar passar
@@ -27,8 +27,8 @@
 // o apply_patch inclusive: ela monta o arquivo que o patch deixa e decide como no edit, e nega o plano
 // que vai a `status: aprovado` com FALHA no validador.
 //
-// Testar as regras e no harness do script, nao aqui:
-//   sh .claude/hooks/safety-net.test.sh
+// O que a guarda diz de um comando, sem roda-lo, e o que as outras travas testam:
+//   python3 .claude/hooks/guarda/guarda.py --explicar "<comando>"
 //   python3 .claude/hooks/trava-pleno.test.py
 //   python3 .claude/hooks/trava-aprovacao.test.py
 
@@ -175,7 +175,7 @@ export const SafetyNet = async ({ directory }) => {
     }
     if (codigo !== 0) {
       throw new Error(`safety-net: a trava falhou (${codigo === null ? "não rodou" : `saída ${codigo}`}) e a `
-        + `chamada fica barrada; rodar o harness dela e levar a correção ao prumo. ${stderr.trim()}`)
+        + `chamada fica barrada; levar a correção ao prumo. ${stderr.trim()}`)
     }
 
     // Texto solto no stdout nao e decisao; JSON quebrado e trava que falhou.
